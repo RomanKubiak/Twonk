@@ -15,8 +15,10 @@
 
 int main(int argc, char *argv[]) {
     bool fullscreen = false;
+    bool debug_input = false;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--fullscreen") == 0) fullscreen = true;
+        if (strcmp(argv[i], "--debug-input") == 0) debug_input = true;
     }
 
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_EVENTS) != 0) {
@@ -46,9 +48,13 @@ int main(int argc, char *argv[]) {
 
     printf("groovecan zero2w: SDL %d.%d.%d, video driver %s\n",
            SDL_MAJOR_VERSION, SDL_MINOR_VERSION, SDL_PATCHLEVEL, SDL_GetCurrentVideoDriver());
+    printf("touch devices: %d\n", SDL_GetNumTouchDevices());
+    fflush(stdout);
 
-    // Touch arrives as synthesized mouse events in logical coordinates, so the
-    // same code works with a desktop mouse. No pointer on the touch panel.
+    // Touch comes in as SDL_FINGER* events (KMSDRM does not synthesize mouse
+    // events from it). The mouse path is kept for desktop testing; mouse events
+    // synthesized from touch are ignored so a touch is not handled twice.
+    // No pointer on the touch panel.
     if (fullscreen) SDL_ShowCursor(SDL_DISABLE);
 
     int x = WINDOW_W / 2, y = WINDOW_H / 2;
@@ -57,15 +63,33 @@ int main(int argc, char *argv[]) {
     while (running) {
         SDL_Event ev;
         while (SDL_PollEvent(&ev)) {
+            if (debug_input) {
+                if (ev.type == SDL_FINGERDOWN || ev.type == SDL_FINGERUP || ev.type == SDL_FINGERMOTION)
+                    printf("finger %#x id=%lld x=%.3f y=%.3f\n", ev.type, (long long)ev.tfinger.fingerId,
+                           ev.tfinger.x, ev.tfinger.y);
+                if (ev.type == SDL_MOUSEBUTTONDOWN || ev.type == SDL_MOUSEBUTTONUP)
+                    printf("mouse %#x button=%d x=%d y=%d\n", ev.type, ev.button.button, ev.button.x, ev.button.y);
+                fflush(stdout);
+            }
             if (ev.type == SDL_QUIT) running = false;
             if (ev.type == SDL_KEYDOWN && ev.key.keysym.sym == SDLK_ESCAPE) running = false;
-            if (ev.type == SDL_MOUSEBUTTONDOWN && ev.button.button == SDL_BUTTON_LEFT) {
+            // Finger coordinates are normalized 0..1 over the logical canvas
+            if (ev.type == SDL_FINGERDOWN || ev.type == SDL_FINGERMOTION) {
+                held = true;
+                x = (int)(ev.tfinger.x * WINDOW_W);
+                y = (int)(ev.tfinger.y * WINDOW_H);
+            }
+            if (ev.type == SDL_FINGERUP) held = false;
+            if (ev.type == SDL_MOUSEBUTTONDOWN && ev.button.which != SDL_TOUCH_MOUSEID &&
+                ev.button.button == SDL_BUTTON_LEFT) {
                 held = true;
                 x = ev.button.x;
                 y = ev.button.y;
             }
-            if (ev.type == SDL_MOUSEBUTTONUP && ev.button.button == SDL_BUTTON_LEFT) held = false;
-            if (ev.type == SDL_MOUSEMOTION && held) {
+            if (ev.type == SDL_MOUSEBUTTONUP && ev.button.which != SDL_TOUCH_MOUSEID &&
+                ev.button.button == SDL_BUTTON_LEFT)
+                held = false;
+            if (ev.type == SDL_MOUSEMOTION && ev.motion.which != SDL_TOUCH_MOUSEID && held) {
                 x = ev.motion.x;
                 y = ev.motion.y;
             }

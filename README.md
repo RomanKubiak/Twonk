@@ -33,4 +33,4 @@ zero2w/deploy.sh pi@groovecan.local [run]
 
 - The Debian bookworm container with arm64 multiarch packages matches 64-bit Raspberry Pi OS bookworm, so there is no sysroot to sync. On the Pi you only need `sudo apt install libsdl2-2.0-0`.
 - Cross settings live in [zero2w/cmake/toolchain-aarch64.cmake](zero2w/cmake/toolchain-aarch64.cmake). To add a library, install `libfoo-dev:arm64` in the [Containerfile](zero2w/Containerfile) and use `pkg_check_modules` in CMake.
-- On Raspberry Pi OS Lite (no desktop), SDL uses KMS/DRM directly. `--fullscreen` scales the 1024x600 logical canvas to the attached display (7" HDMI touch panel; touch comes through as mouse events). If SDL picks the wrong backend, set `SDL_VIDEODRIVER=kmsdrm`.
+- On Raspberry Pi OS Lite (no desktop), SDL uses KMS/DRM directly. `--fullscreen` scales the 1024x600 logical canvas to the attached display (7" HDMI touch panel; touch is handled as SDL finger events, `--debug-input` logs them). If SDL picks the wrong backend, set `SDL_VIDEODRIVER=kmsdrm`.
