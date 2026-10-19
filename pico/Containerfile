@@ -1,0 +1,26 @@
+# Build environment for the groovecan RP2040 firmware (Pico C SDK).
+FROM docker.io/library/debian:bookworm-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        build-essential cmake ninja-build git ca-certificates python3 pkg-config \
+        gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib \
+        libusb-1.0-0-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# Pinned Pico SDK; only tinyusb is needed (USB stdio) - no wireless stacks on RP2040
+ARG PICO_SDK_TAG=2.1.1
+RUN git clone --depth 1 --branch ${PICO_SDK_TAG} https://github.com/raspberrypi/pico-sdk.git /opt/pico-sdk \
+    && git -C /opt/pico-sdk submodule update --init --depth 1 lib/tinyusb
+ENV PICO_SDK_PATH=/opt/pico-sdk
+
+# Pinned picotool, prebuilt so the SDK does not fetch/build it during every project build
+ARG PICOTOOL_TAG=2.1.1
+RUN git clone --depth 1 --branch ${PICOTOOL_TAG} https://github.com/raspberrypi/picotool.git /tmp/picotool \
+    && cmake -S /tmp/picotool -B /tmp/picotool/build -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/opt/picotool -DPICOTOOL_FLAT_INSTALL=1 \
+    && cmake --build /tmp/picotool/build --target install \
+    && rm -rf /tmp/picotool
+ENV picotool_DIR=/opt/picotool/picotool
+ENV PATH=/opt/picotool/picotool:${PATH}
+
+WORKDIR /src

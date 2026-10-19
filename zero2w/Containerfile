@@ -1,0 +1,14 @@
+# Cross build environment for groovecan on Raspberry Pi Zero 2 W (aarch64, SDL2).
+# Debian bookworm matches 64-bit Raspberry Pi OS bookworm (glibc 2.36, SDL 2.26),
+# so binaries built here run on the Pi with the stock libsdl2-2.0-0 package.
+FROM docker.io/library/debian:bookworm-slim
+
+RUN dpkg --add-architecture arm64 \
+    && apt-get update && apt-get install -y --no-install-recommends \
+        build-essential cmake ninja-build pkg-config file ca-certificates \
+        crossbuild-essential-arm64 \
+        libsdl2-dev:arm64 \
+        libsdl2-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /src
