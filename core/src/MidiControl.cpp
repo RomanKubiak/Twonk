@@ -13,7 +13,9 @@
 
 struct MidiControl::Impl {
     std::unique_ptr<RtMidiIn> midiIn;        ///< Input port (nullptr until open()).
-    std::unordered_map<int, std::string> bindings;  ///< CC number -> parameter id.
+    std::unique_ptr<RtMidiOut> midiOut;      ///< Output port for parameter feedback.
+    std::unordered_map<int, std::string> bindings;  ///< CC number -> parameter id (input).
+    std::unordered_map<std::string, int> reverse;   ///< parameter id -> CC number (feedback).
     std::vector<unsigned char> message;      ///< Scratch for getMessage().
 };
 
@@ -30,10 +32,13 @@ bool MidiControl::open(int port)
         else
             impl->midiIn->openPort(static_cast<unsigned int>(port), "groovecan in");
         impl->midiIn->ignoreTypes(true, true, true);  // drop sysex/timing/active-sense
+        impl->midiOut = std::make_unique<RtMidiOut>(RtMidi::LINUX_ALSA, "groovecan");
+        impl->midiOut->openVirtualPort("groovecan feedback");  // parameter -> controller
         return true;
     } catch (const RtMidiError& error) {
         std::fprintf(stderr, "midi: open failed: %s\n", error.getMessage().c_str());
         impl->midiIn.reset();
+        impl->midiOut.reset();
         return false;
     }
 }
@@ -41,6 +46,23 @@ bool MidiControl::open(int port)
 void MidiControl::bind(int cc, const std::string& paramId)
 {
     impl->bindings[cc] = paramId;
+    impl->reverse[paramId] = cc;
+}
+
+void MidiControl::sync(const Parameter& param)
+{
+    if (!impl->midiOut)
+        return;
+    const auto it = impl->reverse.find(param.id());
+    if (it == impl->reverse.end())
+        return;
+    try {
+        const unsigned char cc = static_cast<unsigned char>(it->second);
+        const unsigned char value = static_cast<unsigned char>(param.normalized() * 127.0f + 0.5f);
+        std::vector<unsigned char> out{0xB0, cc, value};
+        impl->midiOut->sendMessage(&out);
+    } catch (const RtMidiError&) {
+    }
 }
 
 void MidiControl::poll(Parameters& params)

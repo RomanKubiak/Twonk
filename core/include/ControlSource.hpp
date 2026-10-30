@@ -1,6 +1,7 @@
 #pragma once
 
 class Parameters;
+class Parameter;
 
 /// @file ControlSource.hpp
 /// @brief Interface for external parameter automation (MIDI, I2C-HUI, ...).
@@ -18,6 +19,11 @@ public:
     /// @brief Short name for logs/UI.
     virtual const char* name() const = 0;
 
-    /// @brief Drain pending input and write it to @p params. Control thread; must not block.
+    /// @brief Drain pending input and write it to @p params (surface -> parameters). Control thread.
     virtual void poll(Parameters& params) = 0;
+
+    /// @brief Reflect a changed parameter back to the surface (parameters -> surface): update a HUI
+    ///        display, motor fader or LED. Called on the control thread after a change is applied.
+    ///        The default ignores it, for input-only surfaces.
+    virtual void sync(const Parameter& param) { (void)param; }
 };

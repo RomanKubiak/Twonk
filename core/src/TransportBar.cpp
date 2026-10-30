@@ -1,5 +1,6 @@
 #include "TransportBar.hpp"
 
+#include "Parameters.hpp"
 #include "Theme.hpp"
 #include "Widgets.hpp"
 
@@ -23,9 +24,10 @@ const char* stateName(Transport::State state)
 
 }
 
-TransportBar::TransportBar(Transport& transport, Sequencer& sequencer)
+TransportBar::TransportBar(Transport& transport, Sequencer& sequencer, Parameters& params)
     : transport(transport)
     , sequencer(sequencer)
+    , params(params)
 {
 }
 
@@ -56,12 +58,13 @@ void TransportBar::draw(ImVec2 pos, float width)
 
     const float labelSize = Theme::px(12.0f);
     Widgets::text(ImVec2(x, y - Theme::px(1.0f)), "TEMPO", labelSize, Theme::ink(Theme::labelAlpha));
+    Parameter* tempo = params.find("transport.tempo");
     char tempoText[16];
-    std::snprintf(tempoText, sizeof tempoText, "%.0f BPM", std::round(transport.tempo()));
+    std::snprintf(tempoText, sizeof tempoText, "%d BPM", tempo ? tempo->intValue() : 0);
     ImGui::SetCursorScreenPos(ImVec2(x + Theme::px(46.0f), y));
     const int tempoDelta = Widgets::stepper("tempo", tempoText, ImVec2(Theme::px(150.0f), controlHeight));
-    if (tempoDelta != 0)
-        transport.setTempo(std::round(transport.tempo()) + tempoDelta);
+    if (tempoDelta != 0 && tempo)
+        tempo->nudge(tempoDelta);
     x += Theme::px(46.0f + 150.0f) + gap * 2.0f;
 
     Widgets::text(ImVec2(x, y - Theme::px(1.0f)), "SYNC", labelSize, Theme::ink(Theme::labelAlpha));

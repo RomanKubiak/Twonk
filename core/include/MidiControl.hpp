@@ -29,6 +29,7 @@ public:
 
     const char* name() const override { return "MIDI"; }
     void poll(Parameters& params) override;
+    void sync(const Parameter& param) override;  ///< Send a bound parameter back out as a CC.
 
 private:
     struct Impl;

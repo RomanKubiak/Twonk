@@ -31,7 +31,7 @@ private:
     float drawTrack(Track& track, int index, ImVec2 pos, float width);
     void drawHeader(Track& track, int index, ImVec2 pos, float width);      ///< @brief Track name + options hexagon.
     void drawSteps(Track& track, ImVec2 pos, float width);                  ///< @brief The 16 step hexagons.
-    void drawProperties(Track& track, int index, ImVec2 pos, float width); ///< @brief The slide-open properties panel.
+    void drawProperties(int index, ImVec2 pos, float width); ///< @brief The slide-open properties panel (all parameters).
 
     Sequencer& sequencer;             ///< Edited sequencer (not owned).
     Parameters& params;               ///< Parameters the properties panel edits (not owned).

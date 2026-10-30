@@ -59,6 +59,11 @@ void Parameter::setNormalized(float t)
     set(paramMin + std::min(1.0f, std::max(0.0f, t)) * (paramMax - paramMin));
 }
 
+float Parameter::normalized() const
+{
+    return paramMax > paramMin ? (value() - paramMin) / (paramMax - paramMin) : 0.0f;
+}
+
 Parameter& Parameters::add(std::string id, std::string label, ParamKind kind, float min, float max, float step,
                            float value, ParamRole role, int index, std::vector<std::string> options)
 {

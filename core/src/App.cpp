@@ -18,8 +18,8 @@
 
 namespace {
 // Parameter layout: index 0 is the tempo, then paramsPerTrack per track (see App::registerParameters).
-constexpr int paramsPerTrack = 5;
-enum TrackParam { pSource, pTune, pDecay, pInstrument, pVariation };
+constexpr int paramsPerTrack = 9;
+enum TrackParam { pSource, pTune, pDecay, pInstrument, pVariation, pLength, pDivision, pMute, pOutput };
 int trackParamIndex(int track, TrackParam which) { return 1 + track * paramsPerTrack + which; }
 }
 
@@ -30,7 +30,7 @@ App::App(Options options)
     , synthView("SYNTH", "coming later")
     , mixerView("MIXER", "8 Teensy voice outputs + Behringer in/out")
     , settingsView(engine)
-    , transportBar(transport, sequencer)
+    , transportBar(transport, sequencer, params)
     , positionBar(sequencer)
     , menuBar({&sequencerView, &samplerView, &synthView, &mixerView, &settingsView})
 {
@@ -138,6 +138,11 @@ bool App::init()
             }
             controls.push_back(std::move(midi));
         }
+
+        // push the current parameter state to every surface once (HUI displays, LEDs, motor faders)
+        for (int i = 0; i < params.count(); ++i)
+            for (std::unique_ptr<ControlSource>& control : controls)
+                control->sync(params.at(i));
     }
     return true;
 }
@@ -295,6 +300,16 @@ void App::registerParameters()
         params.add(p + ".sample.inst", "Instrument", ParamKind::integer, 0, maxInstrument, 1,
                    std::min<float>(static_cast<float>(i), maxInstrument), ParamRole::trackSampleInstrument, i);
         params.add(p + ".sample.var", "Variation", ParamKind::integer, 0, 24, 1, 0, ParamRole::trackSampleVariation, i);
+        const Track& track = sequencer.tracks()[static_cast<std::size_t>(i)];
+        params.add(p + ".length", "Length", ParamKind::integer, 1, Track::maxSteps, 1,
+                   static_cast<float>(track.length()), ParamRole::trackLength, i);
+        params.add(p + ".division", "Division", ParamKind::integer, 0,
+                   static_cast<float>(Track::divisions.size() - 1), 1, static_cast<float>(track.division()),
+                   ParamRole::trackDivision, i);
+        params.add(p + ".mute", "Mute", ParamKind::boolean, 0, 1, 1, track.isMuted() ? 1.0f : 0.0f,
+                   ParamRole::trackMute, i);
+        params.add(p + ".output", "Out", ParamKind::integer, 1, 8, 1, static_cast<float>(track.output()),
+                   ParamRole::trackOutput, i);
     }
     appliedGen.assign(static_cast<std::size_t>(params.count()), 0);
 }
@@ -344,9 +359,29 @@ void App::applyParameter(const Parameter& param)
         if (validTrack)
             loadTrackInstrument(track);
         break;
+    case ParamRole::trackLength:
+        if (validTrack)
+            tracks[track].setLength(param.intValue());
+        break;
+    case ParamRole::trackDivision:
+        if (validTrack)
+            tracks[track].setDivision(param.intValue());
+        break;
+    case ParamRole::trackMute:
+        if (validTrack)
+            tracks[track].setMuted(param.boolValue());
+        break;
+    case ParamRole::trackOutput:
+        if (validTrack)
+            tracks[track].setOutput(param.intValue());
+        break;
     default:
         break;  // tune/decay/variation are read when a step triggers; nothing to apply here
     }
+
+    // Sync the change out to the control surfaces (HUI displays, motor faders, LEDs).
+    for (std::unique_ptr<ControlSource>& control : controls)
+        control->sync(param);
 }
 
 bool App::saveScreenshot() const

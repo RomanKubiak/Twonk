@@ -57,6 +57,8 @@ public:
     void nudge(int steps);
     /// @brief Set a normalized [0,1] value (used by MIDI CC / HUI). Safe from any thread.
     void setNormalized(float t);
+    /// @brief Current value as [0,1] across the range (for sending back to a surface).
+    float normalized() const;
 
     /// @brief Monotonic counter bumped on every @ref set; the applier compares it to its last-seen.
     std::uint64_t generation() const { return changeGeneration.load(std::memory_order_acquire); }
