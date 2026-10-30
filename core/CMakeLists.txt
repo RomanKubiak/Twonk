@@ -65,8 +65,11 @@ add_executable(groovecan
     src/Engine.cpp
     src/Main.cpp
     src/MenuBar.cpp
+    src/MidiControl.cpp
+    src/Parameters.cpp
     src/PlaceholderView.cpp
     src/PositionBar.cpp
+    src/SystemStats.cpp
     src/Sampler.cpp
     src/Sequencer.cpp
     src/SequencerView.cpp

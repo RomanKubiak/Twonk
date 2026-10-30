@@ -1,5 +1,6 @@
 #include "App.hpp"
 
+#include "MidiControl.hpp"
 #include "Theme.hpp"
 
 #include "imgui.h"
@@ -8,14 +9,23 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
+#include <filesystem>
 #include <string>
 #include <thread>
 #include <utility>
 
+namespace {
+// Parameter layout: index 0 is the tempo, then paramsPerTrack per track (see App::registerParameters).
+constexpr int paramsPerTrack = 5;
+enum TrackParam { pSource, pTune, pDecay, pInstrument, pVariation };
+int trackParamIndex(int track, TrackParam which) { return 1 + track * paramsPerTrack + which; }
+}
+
 App::App(Options options)
     : options(std::move(options))
-    , sequencerView(sequencer)
+    , sequencerView(sequencer, params)
     , samplerView("SAMPLER", "Teensy kits and sample slots")
     , synthView("SYNTH", "coming later")
     , mixerView("MIXER", "8 Teensy voice outputs + Behringer in/out")
@@ -94,14 +104,40 @@ bool App::init()
 
     lastStep.assign(sequencer.tracks().size(), -1);
 
-    // Audio/MIDI engine. Skipped in headless screenshot runs, which have no audio device and must
-    // stay deterministic; a failure to open audio is non-fatal so the UI still comes up.
+    // Discover SFZ instruments deployed next to the binary (packs/), for sample-source tracks.
+    char* packsBase = SDL_GetBasePath();
+    const std::string packsDir = std::string(packsBase ? packsBase : "./") + "packs";
+    SDL_free(packsBase);
+    {
+        namespace fs = std::filesystem;
+        std::error_code ec;
+        for (fs::recursive_directory_iterator it(packsDir, ec), end; !ec && it != end; it.increment(ec))
+            if (it->is_regular_file() && it->path().extension() == ".sfz")
+                sfzInstruments.push_back(it->path().string());
+        std::sort(sfzInstruments.begin(), sfzInstruments.end());
+    }
+    registerParameters();
+
+    // Audio/MIDI engine + external control. Skipped in headless screenshot runs, which have no audio
+    // device and must stay deterministic; a failure to open audio is non-fatal so the UI still comes up.
     if (options.screenshotPath.empty()) {
         char* prefPath = SDL_GetPrefPath("groovecan", "groovecan");
         engine.setConfigPath(std::string(prefPath ? prefPath : "") + "settings.conf");
         SDL_free(prefPath);
         if (!engine.start())
             std::fprintf(stderr, "engine failed to start; continuing without audio\n");
+
+        // MIDI control: a virtual input port, with default CC bindings for the synth tune/decay so
+        // an external controller automates the same parameters the UI edits.
+        auto midi = std::make_unique<MidiControl>();
+        if (midi->open(-1)) {
+            const int tracks = std::min<int>(8, static_cast<int>(sequencer.tracks().size()));
+            for (int i = 0; i < tracks; ++i) {
+                midi->bind(20 + i, "track." + std::to_string(i) + ".synth.tune");
+                midi->bind(30 + i, "track." + std::to_string(i) + ".synth.decay");
+            }
+            controls.push_back(std::move(midi));
+        }
     }
     return true;
 }
@@ -175,6 +211,7 @@ void App::drawFrame()
     ImGui_ImplSDL2_NewFrame();
     ImGui::NewFrame();
 
+    pollControls();
     transport.update();
     sequencer.update(transport.tick(), transport.isPlaying());
     triggerSteps();
@@ -208,8 +245,8 @@ void App::drawFrame()
 void App::triggerSteps()
 {
     // Control-thread producer: when a track advances onto a new active step, enqueue a note for the
-    // audio thread. Timing is at UI-frame granularity for now; moving the sequencer clock into the
-    // audio callback is the next step for sample-accurate triggers.
+    // audio thread, routed by the track's source parameter. Timing is at UI-frame granularity for
+    // now; moving the sequencer clock into the audio callback is the next step for sample accuracy.
     if (!engine.isRunning())
         return;
 
@@ -217,15 +254,98 @@ void App::triggerSteps()
     if (lastStep.size() != tracks.size())
         lastStep.assign(tracks.size(), -1);
 
-    // Demo mapping: each track drives one slot of the synthesized kit seeded in Engine::start().
-    constexpr int demoKitSlots = 8;
     for (std::size_t i = 0; i < tracks.size(); ++i) {
         const int step = tracks[i].position();
         if (step == lastStep[i])
             continue;
         lastStep[i] = step;
-        if (step >= 0 && tracks[i].step(step) && !tracks[i].isMuted())
-            engine.noteOn(static_cast<int>(i % demoKitSlots));
+        if (step < 0 || !tracks[i].step(step) || tracks[i].isMuted())
+            continue;
+
+        const int track = static_cast<int>(i);
+        if (params.at(trackParamIndex(track, pSource)).intValue() == 0) {
+            // synth: tune -> pitch (0.5x..2x), decay -> per-note amp decay seconds
+            const float tune = params.at(trackParamIndex(track, pTune)).value();
+            const float decay = params.at(trackParamIndex(track, pDecay)).value();
+            const float pitch = std::exp2(2.0f * (tune - 0.5f));
+            const float decaySeconds = 0.02f + decay * decay * 2.0f;
+            engine.noteOn(track % 8, 0.85f, pitch, decaySeconds);
+        } else {
+            // sample: SFZ instrument on the track's slot, variation selects the key
+            const int variation = params.at(trackParamIndex(track, pVariation)).intValue();
+            engine.sampleNoteOn(track, 36 + variation, 100);
+        }
+    }
+}
+
+void App::registerParameters()
+{
+    params.add("transport.tempo", "Tempo", ParamKind::integer, 40, 300, 1, transport.tempo(),
+               ParamRole::tempo, -1);
+    const int tracks = static_cast<int>(sequencer.tracks().size());
+    const float maxInstrument =
+        sfzInstruments.empty() ? 0.0f : static_cast<float>(sfzInstruments.size() - 1);
+    for (int i = 0; i < tracks; ++i) {
+        const std::string p = "track." + std::to_string(i);
+        // Order must match the TrackParam enum / trackParamIndex().
+        params.add(p + ".source", "Source", ParamKind::option, 0, 1, 1, 0, ParamRole::trackSource, i,
+                   {"SYNTH", "SAMPLE"});
+        params.add(p + ".synth.tune", "Tune", ParamKind::real, 0, 1, 0.05f, 0.5f, ParamRole::trackSynthTune, i);
+        params.add(p + ".synth.decay", "Decay", ParamKind::real, 0, 1, 0.05f, 1.0f, ParamRole::trackSynthDecay, i);
+        params.add(p + ".sample.inst", "Instrument", ParamKind::integer, 0, maxInstrument, 1,
+                   std::min<float>(static_cast<float>(i), maxInstrument), ParamRole::trackSampleInstrument, i);
+        params.add(p + ".sample.var", "Variation", ParamKind::integer, 0, 24, 1, 0, ParamRole::trackSampleVariation, i);
+    }
+    appliedGen.assign(static_cast<std::size_t>(params.count()), 0);
+}
+
+void App::pollControls()
+{
+    for (std::unique_ptr<ControlSource>& control : controls)
+        control->poll(params);
+    // Apply whatever changed since last frame, whoever changed it (UI, MIDI, I2C-HUI).
+    for (int i = 0; i < params.count(); ++i) {
+        Parameter& param = params.at(i);
+        const std::uint64_t gen = param.generation();
+        if (gen != appliedGen[static_cast<std::size_t>(i)]) {
+            appliedGen[static_cast<std::size_t>(i)] = gen;
+            applyParameter(param);
+        }
+    }
+}
+
+void App::applyParameter(const Parameter& param)
+{
+    const int track = param.index();
+    std::vector<Track>& tracks = sequencer.tracks();
+    const bool validTrack = track >= 0 && track < static_cast<int>(tracks.size());
+
+    auto loadTrackInstrument = [&](int t) {
+        if (engine.isRunning() && !sfzInstruments.empty()) {
+            const int idx = std::min<int>(params.at(trackParamIndex(t, pInstrument)).intValue(),
+                                          static_cast<int>(sfzInstruments.size()) - 1);
+            engine.loadSfz(t, sfzInstruments[static_cast<std::size_t>(idx)]);
+        }
+    };
+
+    switch (param.role()) {
+    case ParamRole::tempo:
+        transport.setTempo(param.value());
+        break;
+    case ParamRole::trackSource:
+        if (validTrack) {
+            const bool sample = param.intValue() == 1;
+            tracks[track].setSource(sample ? Track::Source::sample : Track::Source::synth);
+            if (sample)
+                loadTrackInstrument(track);  // make sure the chosen SFZ is loaded
+        }
+        break;
+    case ParamRole::trackSampleInstrument:
+        if (validTrack)
+            loadTrackInstrument(track);
+        break;
+    default:
+        break;  // tune/decay/variation are read when a step triggers; nothing to apply here
     }
 }
 

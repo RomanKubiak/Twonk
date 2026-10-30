@@ -1,5 +1,6 @@
 #include "Sampler.hpp"
 
+#include <cmath>
 #include <cstddef>
 #include <utility>
 
@@ -40,7 +41,7 @@ Sampler::Voice& Sampler::allocateVoice()
     return *oldest;
 }
 
-void Sampler::noteOn(int slot, float velocity, float pitch)
+void Sampler::noteOn(int slot, float velocity, float pitch, float decaySeconds)
 {
     if (slot < 0 || slot >= slotCount || !slots[slot].valid() || pitch <= 0.0f)
         return;
@@ -52,6 +53,10 @@ void Sampler::noteOn(int slot, float velocity, float pitch)
     voice.gain = velocity;
     voice.envelope = 0.0f;
     voice.envelopeStep = 1.0f / (attackSeconds * outputSampleRate);
+    voice.decayEnv = 1.0f;
+    voice.decayCoef = decaySeconds > 0.0f
+                          ? std::exp(-1.0f / (decaySeconds * static_cast<float>(outputSampleRate)))
+                          : 1.0f;
     voice.stage = Stage::attack;
     voice.age = ageCounter++;
 }
@@ -100,12 +105,15 @@ void Sampler::render(float* output, unsigned int frameCount, unsigned int channe
                 }
             }
 
-            const float value = sample * voice.envelope * voice.gain;
+            const float value = sample * voice.envelope * voice.gain * voice.decayEnv;
             float* out = output + static_cast<std::size_t>(frame) * channels;
             for (unsigned int channel = 0; channel < channels; ++channel)
                 out[channel] += value;
 
+            voice.decayEnv *= voice.decayCoef;
             voice.position += voice.step;
+            if (voice.decayEnv < 0.0005f)
+                voice.stage = Stage::idle;  // the decay control silenced it
             if (voice.stage == Stage::idle)
                 break;
         }

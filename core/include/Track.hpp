@@ -12,6 +12,9 @@ class Track {
 public:
     static constexpr int maxSteps = 64;  ///< Maximum steps in a track.
 
+    /// @brief Where a track's sound comes from: the synth @ref Sampler or the SFZ @ref SfzEngine.
+    enum class Source { synth, sample };
+
     /// @brief A selectable clock division.
     struct Division {
         const char* label;  ///< Display label, e.g. "1/16".
@@ -47,6 +50,9 @@ public:
     bool isMuted() const { return muted; }              ///< @brief Whether the track is muted.
     void setMuted(bool mute) { muted = mute; }          ///< @brief Mute or unmute the track.
 
+    Source source() const { return trackSource; }           ///< @brief The track's sound source.
+    void setSource(Source source) { trackSource = source; } ///< @brief Set the sound source.
+
     int sampleTrack() const { return sample; }   ///< @brief Teensy sample slot the steps trigger.
     void setSampleTrack(int track);              ///< @brief Set the sample slot.
     int output() const { return audioOutput; }   ///< @brief Output number (1..8) the steps route to.
@@ -66,6 +72,7 @@ private:
     int stepCount = 16;                     ///< Active step count.
     int divisionIndex = defaultDivision;    ///< Index into @ref divisions.
     bool muted = false;                     ///< Mute state.
+    Source trackSource = Source::synth;     ///< Sound source (synth drum vs SFZ sample).
     int sample = 1;                         ///< Teensy sample slot.
     int audioOutput = 1;                    ///< Output number (1..8).
     int currentStep = -1;                   ///< Current step, -1 while stopped.

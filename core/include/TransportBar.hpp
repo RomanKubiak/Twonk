@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Sequencer.hpp"
+#include "SystemStats.hpp"
 #include "Transport.hpp"
 
 #include "imgui.h"
@@ -22,4 +23,5 @@ public:
 private:
     Transport& transport;  ///< Controlled transport (not owned).
     Sequencer& sequencer;  ///< Sequencer read for the position readout (not owned).
+    SystemStats stats;     ///< CPU/memory meter shown in the bar.
 };

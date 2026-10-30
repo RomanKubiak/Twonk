@@ -1,7 +1,9 @@
 #pragma once
 
+#include "ControlSource.hpp"
 #include "Engine.hpp"
 #include "MenuBar.hpp"
+#include "Parameters.hpp"
 #include "PlaceholderView.hpp"
 #include "PositionBar.hpp"
 #include "Sequencer.hpp"
@@ -12,6 +14,8 @@
 
 #include <SDL.h>
 
+#include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -50,6 +54,9 @@ private:
     void handleTouch(const SDL_Event& event);  ///< @brief Feed a touch finger straight to ImGui.
     void drawFrame();                          ///< @brief Build and render one UI frame.
     void triggerSteps();                       ///< @brief Fire engine notes on sequencer step onsets.
+    void registerParameters();                 ///< @brief Register the automatable parameters.
+    void pollControls();                       ///< @brief Poll control sources, then apply changed params.
+    void applyParameter(const Parameter& param);  ///< @brief Apply one changed parameter to the model/engine.
     bool saveScreenshot() const;               ///< @brief Save the current frame as a BMP.
 
     Options options;                        ///< Parsed options.
@@ -59,6 +66,11 @@ private:
     bool quit = false;                      ///< Main-loop exit flag.
     SDL_FingerID primaryFinger = -1;        ///< The finger currently fed to ImGui, or -1.
     std::vector<int> lastStep;              ///< Per-track step last triggered, for onset detection.
+
+    Parameters params;                      ///< All automatable parameters (UI + external sources write them).
+    std::vector<std::unique_ptr<ControlSource>> controls;  ///< External automation (MIDI, I2C-HUI, ...).
+    std::vector<std::uint64_t> appliedGen;  ///< Last-applied generation per parameter.
+    std::vector<std::string> sfzInstruments; ///< Available SFZ instrument paths (for sample tracks).
 
     Engine engine;                ///< Audio/MIDI backend.
     Transport transport;          ///< Play state and tempo.

@@ -27,10 +27,11 @@ public:
     void setSample(int slot, Sample sample);
 
     /// @brief Trigger a slot on a free (or stolen) voice. Realtime; audio thread only.
-    /// @param slot     Slot to play.
-    /// @param velocity Gain in [0, 1].
-    /// @param pitch    Playback rate multiplier (1.0 = original pitch).
-    void noteOn(int slot, float velocity, float pitch);
+    /// @param slot          Slot to play.
+    /// @param velocity      Gain in [0, 1].
+    /// @param pitch         Playback rate multiplier (1.0 = original pitch); the "tune" control.
+    /// @param decaySeconds  Extra per-note exponential amp decay; large = the sample's own decay.
+    void noteOn(int slot, float velocity, float pitch, float decaySeconds = 100.0f);
 
     /// @brief Release any voices currently playing a slot. Realtime; audio thread only.
     /// @param slot Slot to release.
@@ -54,6 +55,8 @@ private:
         float gain = 0.0f;          ///< Velocity gain.
         float envelope = 0.0f;      ///< Current amplitude envelope level.
         float envelopeStep = 0.0f;  ///< Per-frame envelope increment for the current stage.
+        float decayEnv = 1.0f;      ///< Per-note "decay" amp multiplier (the synth decay control).
+        float decayCoef = 1.0f;     ///< Per-frame multiplier applied to @ref decayEnv.
         Stage stage = Stage::idle;  ///< Current amplitude stage.
         unsigned int age = 0;       ///< Allocation order, for voice stealing.
 

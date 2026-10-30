@@ -1,5 +1,6 @@
 #include "SequencerView.hpp"
 
+#include "Parameters.hpp"
 #include "StepGrid.hpp"
 #include "Theme.hpp"
 #include "Widgets.hpp"
@@ -11,13 +12,19 @@
 namespace {
 
 constexpr float rowGap = 2.0f;
-constexpr float propertiesHeight = 104.0f;
+constexpr float propertiesHeight = 152.0f;
 constexpr float expandSpeed = 12.0f;
+
+// Parameter layout mirrors App::registerParameters(): index 0 is tempo, then 5 per track.
+constexpr int paramsPerTrack = 5;
+enum TrackParam { pSource, pTune, pDecay, pInstrument, pVariation };
+int trackParamIndex(int track, TrackParam which) { return 1 + track * paramsPerTrack + which; }
 
 }
 
-SequencerView::SequencerView(Sequencer& sequencer)
+SequencerView::SequencerView(Sequencer& sequencer, Parameters& params)
     : sequencer(sequencer)
+    , params(params)
     , expanded(sequencer.tracks().size(), false)
     , expandAmount(sequencer.tracks().size(), 0.0f)
 {
@@ -77,7 +84,7 @@ float SequencerView::drawTrack(Track& track, int index, ImVec2 pos, float width)
         const float panelHeight = Theme::px(propertiesHeight) * amount;
         const ImVec2 panelPos(pos.x, pos.y + used + Theme::px(rowGap));
         ImGui::PushClipRect(panelPos, ImVec2(panelPos.x + width, panelPos.y + panelHeight), true);
-        drawProperties(track, panelPos, width);
+        drawProperties(track, index, panelPos, width);
         ImGui::PopClipRect();
         used += Theme::px(rowGap) + panelHeight;
     }
@@ -119,7 +126,7 @@ void SequencerView::drawSteps(Track& track, ImVec2 pos, float width)
     }
 }
 
-void SequencerView::drawProperties(Track& track, ImVec2 pos, float width)
+void SequencerView::drawProperties(Track& track, int index, ImVec2 pos, float width)
 {
     ImDrawList* drawList = ImGui::GetWindowDrawList();
     const float left = StepGrid::headerX(pos.x);
@@ -182,4 +189,43 @@ void SequencerView::drawProperties(Track& track, ImVec2 pos, float width)
     ImGui::SetCursorScreenPos(ImVec2(x, y));
     if (const int delta = Widgets::stepper("output", value, ImVec2(Theme::px(120.0f), controlHeight)))
         track.setOutput(track.output() + delta);
+
+    // third row: sound source and its parameters, edited through the parameter model so MIDI /
+    // I2C-HUI can automate the same values.
+    x = left + pad;
+    y += controlHeight + pad;
+    Parameter& source = params.at(trackParamIndex(index, pSource));
+    label(x, y, "SOURCE");
+    x += Theme::px(66.0f);
+    for (int s = 0; s < 2; ++s) {
+        ImGui::SetCursorScreenPos(ImVec2(x, y));
+        ImGui::PushID(100 + s);
+        if (Widgets::button("src", source.options()[static_cast<size_t>(s)].c_str(),
+                            ImVec2(Theme::px(82.0f), controlHeight), source.intValue() == s))
+            source.set(static_cast<float>(s));
+        ImGui::PopID();
+        x += Theme::px(82.0f) + Theme::px(4.0f);
+    }
+    x += Theme::px(16.0f);
+
+    auto knob = [&](const char* id, const char* name, Parameter& param, bool percent, float labelW) {
+        label(x, y, name);
+        x += labelW;
+        if (percent)
+            std::snprintf(value, sizeof value, "%d%%", static_cast<int>(std::lround(param.value() * 100.0f)));
+        else
+            std::snprintf(value, sizeof value, "%d", param.intValue());
+        ImGui::SetCursorScreenPos(ImVec2(x, y));
+        if (const int delta = Widgets::stepper(id, value, ImVec2(Theme::px(118.0f), controlHeight)))
+            param.nudge(delta);
+        x += Theme::px(118.0f) + Theme::px(16.0f);
+    };
+
+    if (source.intValue() == 0) {
+        knob("tune", "TUNE", params.at(trackParamIndex(index, pTune)), true, Theme::px(44.0f));
+        knob("decay", "DECAY", params.at(trackParamIndex(index, pDecay)), true, Theme::px(52.0f));
+    } else {
+        knob("inst", "INST", params.at(trackParamIndex(index, pInstrument)), false, Theme::px(40.0f));
+        knob("var", "VAR", params.at(trackParamIndex(index, pVariation)), false, Theme::px(38.0f));
+    }
 }

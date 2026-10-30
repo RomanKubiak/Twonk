@@ -30,7 +30,8 @@ struct NoteEvent {
     int slot = 0;                         ///< Sampler/SFZ slot.
     int key = 0;                          ///< SFZ: MIDI key (variation/pitch); unused for the synth.
     float velocity = 0.8f;                ///< Synth: gain [0,1]. SFZ: MIDI velocity as a float.
-    float pitch = 1.0f;                   ///< Synth: playback rate multiplier.
+    float pitch = 1.0f;                   ///< Synth: playback rate multiplier (tune).
+    float decay = 100.0f;                 ///< Synth: extra per-note amp decay in seconds.
 };
 
 /// @brief Deterministic xorshift noise in [-1, 1] for the synthesized kit.
@@ -187,7 +188,7 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
         const bool noteOn = event.type == NoteEvent::Type::on;
         if (event.source == NoteEvent::Source::synth) {
             if (noteOn)
-                impl->sampler.noteOn(event.slot, event.velocity, event.pitch);
+                impl->sampler.noteOn(event.slot, event.velocity, event.pitch, event.decay);
             else
                 impl->sampler.noteOff(event.slot);
         } else {
@@ -299,14 +300,15 @@ void Engine::loadSample(int slot, Sample sample)
     impl->sampler.setSample(slot, std::move(sample));
 }
 
-void Engine::noteOn(int slot, float velocity, float pitch)
+void Engine::noteOn(int slot, float velocity, float pitch, float decaySeconds)
 {
-    impl->events.push(NoteEvent{NoteEvent::Type::on, NoteEvent::Source::synth, slot, 0, velocity, pitch});
+    impl->events.push(NoteEvent{NoteEvent::Type::on, NoteEvent::Source::synth, slot, 0, velocity,
+                                pitch, decaySeconds});
 }
 
 void Engine::noteOff(int slot)
 {
-    impl->events.push(NoteEvent{NoteEvent::Type::off, NoteEvent::Source::synth, slot, 0, 0.0f, 1.0f});
+    impl->events.push(NoteEvent{NoteEvent::Type::off, NoteEvent::Source::synth, slot, 0, 0.0f, 1.0f, 100.0f});
 }
 
 bool Engine::loadSfz(int slot, const std::string& sfzPath)

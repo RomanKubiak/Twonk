@@ -59,6 +59,13 @@ case "${1:-release}" in
         host=${2:?usage: $0 deploy user@host [run]}
         [ -f build/aarch64/groovecan ] || cross Release
         rsync -a build/aarch64/groovecan build/aarch64/fonts "$host":groovecan/
+        # SFZ instrument packs (generated from the zips by samples/tools/build_packs.py) so
+        # sample-source tracks have their samples next to the binary
+        if [ -d ../samples/packs ]; then
+            rsync -a --delete ../samples/packs/ "$host":groovecan/packs/
+        else
+            echo "note: ../samples/packs missing - run samples/tools/build_packs.py to deploy samples" >&2
+        fi
         # the boot service holds the display; restart it with the new binary
         ssh "$host" 'systemctl is-enabled -q groovecan 2>/dev/null && sudo systemctl restart groovecan || true'
         if [ "${3:-}" = run ]; then

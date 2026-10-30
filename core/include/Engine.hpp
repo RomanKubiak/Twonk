@@ -51,11 +51,12 @@ public:
     /// @param sample Sample to move in.
     void loadSample(int slot, Sample sample);
 
-    /// @brief Enqueue a note-on for the audio thread. Lock-free; safe from the control thread.
-    /// @param slot     Sampler slot to trigger.
-    /// @param velocity Gain in [0, 1].
-    /// @param pitch    Playback rate multiplier (1.0 = original pitch).
-    void noteOn(int slot, float velocity = 0.8f, float pitch = 1.0f);
+    /// @brief Enqueue a synth-engine note-on. Lock-free; safe from the control thread.
+    /// @param slot         Sampler slot to trigger.
+    /// @param velocity     Gain in [0, 1].
+    /// @param pitch        Playback rate multiplier (the "tune" control; 1.0 = original pitch).
+    /// @param decaySeconds Extra per-note amp decay (the "decay" control); large = the sample's own.
+    void noteOn(int slot, float velocity = 0.8f, float pitch = 1.0f, float decaySeconds = 100.0f);
 
     /// @brief Enqueue a note-off for the audio thread. Lock-free; safe from the control thread.
     /// @param slot Sampler slot to release.

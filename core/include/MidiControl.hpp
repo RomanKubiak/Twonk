@@ -1,0 +1,36 @@
+#pragma once
+
+#include "ControlSource.hpp"
+
+#include <memory>
+#include <string>
+
+/// @file MidiControl.hpp
+/// @brief MIDI control source: maps incoming MIDI CC to parameters.
+
+/// @brief A @ref ControlSource that reads a MIDI input port and maps Control Change messages to
+/// parameters, so a knob/fader controller automates the same parameters the UI edits.
+///
+/// Non-blocking: @ref poll drains queued messages on the control thread. Bindings (CC -> parameter)
+/// are set with @ref bind, or learned later. RtMidi is kept out of this header via @ref Impl.
+class MidiControl : public ControlSource {
+public:
+    MidiControl();
+    ~MidiControl();
+    MidiControl(const MidiControl&) = delete;
+    MidiControl& operator=(const MidiControl&) = delete;
+
+    /// @brief Open a MIDI input port by index, or a virtual port when @p port < 0.
+    /// @return @c true on success.
+    bool open(int port = -1);
+
+    /// @brief Map a MIDI CC number to a parameter id (0..1 of the CC scales the parameter's range).
+    void bind(int cc, const std::string& paramId);
+
+    const char* name() const override { return "MIDI"; }
+    void poll(Parameters& params) override;
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl;
+};

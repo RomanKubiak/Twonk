@@ -83,6 +83,15 @@ void TransportBar::draw(ImVec2 pos, float width)
         x += Theme::px(52.0f) + Theme::px(4.0f);
     }
 
+    // system load: CPU across all cores and memory in use
+    stats.update();
+    char cpuText[24];
+    char memText[24];
+    std::snprintf(cpuText, sizeof cpuText, "CPU %2.0f%%", stats.cpuPercent());
+    std::snprintf(memText, sizeof memText, "MEM %d MB", stats.memUsedMb());
+    Widgets::text(ImVec2(x, y - Theme::px(1.0f)), cpuText, labelSize, Theme::ink(Theme::labelAlpha));
+    Widgets::text(ImVec2(x, y + Theme::px(16.0f)), memText, labelSize, Theme::ink(Theme::labelAlpha));
+
     char positionText[24];
     std::snprintf(positionText, sizeof positionText, "%03d.%d.%d", sequencer.bar(), sequencer.beat(),
                   sequencer.sixteenth());
