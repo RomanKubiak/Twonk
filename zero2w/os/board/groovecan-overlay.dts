@@ -1,0 +1,16 @@
+// groovecan tweaks for the Zero 2 W, loaded with dtoverlay=groovecan (after dwc2).
+/dts-v1/;
+/plugin/;
+
+/ {
+	compatible = "brcm,bcm2835";
+
+	// High speed to the 3B is unreliable (the boot ROM gets -71 errors and the second stage
+	// falls back to full speed), so keep the gadget at full speed: 12 Mbit/s is plenty here.
+	fragment@0 {
+		target = <&usb>;
+		__overlay__ {
+			maximum-speed = "full-speed";
+		};
+	};
+};

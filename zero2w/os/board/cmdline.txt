@@ -1,0 +1,1 @@
+earlycon=pl011,mmio32,0x20201000 keep_bootcon ignore_loglevel console=ttyAMA0,115200 video=Composite-1:720x576@50ie,tv_mode=PAL

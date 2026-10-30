@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Build the groovecan core app (Pi 3B touch UI) inside the pinned podman image.
+#   ./build.sh                     cross build (aarch64)  -> build/aarch64/groovecan
+#   ./build.sh debug               cross build, Debug
+#   ./build.sh host                native x86_64 build    -> build/host/groovecan (run on the desktop)
+#   ./build.sh screenshot [ARGS]   host build, render headless -> build/screenshot.png
+#   ./build.sh deploy HOST [run]   copy to HOST:~/groovecan (and run it fullscreen on KMS/DRM)
+#   ./build.sh install-service HOST   start the app at boot (groovecan.service, restarts on crash)
+#   ./build.sh clean               remove build/
+#   ./build.sh shell               interactive shell in the build container
+#   ./build.sh image               (re)build the container image only
+set -euo pipefail
+
+cd "$(dirname "$0")"
+IMAGE=groovecan-core-build:latest
+
+image() { podman build -t "$IMAGE" -f Containerfile .; }
+ensure_image() { podman image exists "$IMAGE" || image; }
+run() {
+    local tty=; [ -t 0 ] && tty=-it
+    podman run --rm $tty --userns=keep-id -v "$PWD":/src:Z -w /src "$@"
+}
+submodules() { [ -f third_party/imgui/imgui.h ] || git submodule update --init third_party/imgui; }
+
+cross() {
+    submodules
+    ensure_image
+    run "$IMAGE" bash -c "cmake -S . -B build/aarch64 -G Ninja -DCMAKE_BUILD_TYPE=$1 \
+                -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-aarch64.cmake \
+             && cmake --build build/aarch64 && file build/aarch64/groovecan"
+}
+
+host() {
+    submodules
+    ensure_image
+    run "$IMAGE" bash -c "cmake -S . -B build/host -G Ninja -DCMAKE_BUILD_TYPE=Debug && cmake --build build/host"
+}
+
+case "${1:-release}" in
+    image) image ;;
+    clean) rm -rf build ;;
+    shell) ensure_image; run "$IMAGE" bash ;;
+    release) cross Release ;;
+    debug) cross Debug ;;
+    host) host ;;
+    screenshot)
+        shift
+        host
+        # dummy video driver + software renderer: no display needed
+        run -e SDL_VIDEODRIVER=dummy -e SDL_RENDER_DRIVER=software "$IMAGE" \
+            build/host/groovecan --screenshot build/screenshot.bmp "$@"
+        if command -v convert >/dev/null; then
+            convert build/screenshot.bmp build/screenshot.png && echo "build/screenshot.png"
+        fi
+        ;;
+    deploy)
+        host=${2:?usage: $0 deploy user@host [run]}
+        [ -f build/aarch64/groovecan ] || cross Release
+        rsync -a build/aarch64/groovecan build/aarch64/fonts "$host":groovecan/
+        # the boot service holds the display; restart it with the new binary
+        ssh "$host" 'systemctl is-enabled -q groovecan 2>/dev/null && sudo systemctl restart groovecan || true'
+        if [ "${3:-}" = run ]; then
+            ssh -t "$host" 'sudo systemctl stop groovecan 2>/dev/null; cd groovecan && SDL_VIDEODRIVER=kmsdrm ./groovecan --fullscreen'
+        fi
+        ;;
+    install-service)
+        host=${2:?usage: $0 install-service user@host}
+        scp groovecan.service "$host":/tmp/
+        ssh "$host" 'sudo install -m 644 /tmp/groovecan.service /etc/systemd/system/ && sudo systemctl daemon-reload \
+            && pkill -x groovecan; sudo systemctl enable --now groovecan && systemctl --no-pager status groovecan | head -5'
+        ;;
+    *) sed -n '2,11p' "$0"; exit 1 ;;
+esac

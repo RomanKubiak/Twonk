@@ -1,0 +1,22 @@
+#!/bin/sh
+# Reset the Pi Zero 2 W by pulling its RUN pad low through the MCP23017 on the 3B's IO HAT.
+# The pin is only ever an input (released, RUN pulled up on the Zero) or an output driving 0,
+# so it never pushes the MCP's supply (maybe 5 V) into the Zero's 3.3 V RUN pin.
+#   zero-reset [ms]      pulse length, default 100
+set -eu
+
+BUS=1
+ADDR=0x21      # second MCP23017 on the IO HAT
+BIT=1          # GPA1 -> Zero RUN
+IODIR=0x00     # IODIRA
+OLAT=0x14      # OLATA
+MS=${1:-100}
+
+mask=$((1 << BIT))
+iodir=$(i2cget -y $BUS $ADDR $IODIR)
+olat=$(i2cget -y $BUS $ADDR $OLAT)
+
+i2cset -y $BUS $ADDR $OLAT $((olat & ~mask & 0xff))     # latch 0 before enabling the output
+i2cset -y $BUS $ADDR $IODIR $((iodir & ~mask & 0xff))   # output low: RUN pulled down
+sleep "$(awk "BEGIN { print $MS / 1000 }")"
+i2cset -y $BUS $ADDR $IODIR $((iodir | mask))           # input again: Zero starts

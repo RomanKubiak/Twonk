@@ -1,0 +1,32 @@
+# First-gen Pi Zero / Zero W (BCM2835, 32-bit ARMv6) booted over USB by rpiboot on the Pi 3B.
+# Every file here is fetched over USB. The firmware auto-selects the matching bcm2835-rpi-zero*.dtb.
+arm_64bit=0
+kernel=zImage
+initramfs rootfs.cpio.gz followkernel
+disable_splash=1
+boot_delay=0
+
+# USB port in device mode: the Zero is a USB gadget of the 3B.
+# groovecan overlay (after dwc2) forces the gadget to full speed: high speed to the 3B is
+# unreliable over this hub/cable (boot ROM -71 errors, "not running at top speed"), so the
+# high-speed gadget never enumerates on the host. 12 Mbit/s is plenty for ECM + ACM.
+dtoverlay=dwc2,dr_mode=peripheral
+dtoverlay=groovecan
+
+# Composite video on the TV pad, HDMI off. Mode/standard: video= in cmdline.txt
+dtoverlay=vc4-kms-v3d,composite,nohdmi,cma-64
+avoid_warnings=2
+
+# I2C-1 on GPIO2/3: Micro Dot pHAT (IS31FL3730 at 0x61-0x63)
+dtparam=i2c_arm=on,i2c_arm_baudrate=400000
+
+# SPI0 for the Waveshare 1.3inch OLED HAT (CE0, DC = GPIO24, RST = GPIO25)
+dtparam=spi=on
+
+# Debug console on GPIO14/15 (header pins 8/10): the PL011 (ttyAMA0) instead of the mini UART,
+# Bluetooth is not used. The firmware's own log goes to the same UART.
+enable_uart=1
+dtoverlay=disable-bt
+uart_2ndstage=1
+
+dtparam=act_led_trigger=heartbeat

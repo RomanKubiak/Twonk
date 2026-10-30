@@ -1,0 +1,14 @@
+# Cross build environment for the groovecan core app on the Raspberry Pi 3B
+# (64-bit Raspberry Pi OS trixie). Debian trixie with arm64 multiarch packages matches the Pi's
+# glibc and SDL 2.32, so binaries built here run with the Pi's stock libsdl2-2.0-0.
+FROM docker.io/library/debian:trixie-slim
+
+RUN dpkg --add-architecture arm64 \
+    && apt-get update && apt-get install -y --no-install-recommends \
+        build-essential cmake ninja-build pkg-config file ca-certificates \
+        crossbuild-essential-arm64 \
+        libsdl2-dev:arm64 \
+        libsdl2-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /src

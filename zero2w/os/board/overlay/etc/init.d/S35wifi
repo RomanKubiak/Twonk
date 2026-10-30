@@ -1,0 +1,27 @@
+#!/bin/sh
+# WiFi maintenance link: joins the network in /etc/wpa_supplicant.conf (installed from
+# os/local/ at build time) and gets an address by DHCP. Does nothing without that file.
+
+CONF=/etc/wpa_supplicant.conf
+
+case "$1" in
+    start)
+        [ -f $CONF ] || exit 0
+        printf "Starting WiFi: "
+        for i in 1 2 3 4 5 6 7 8 9 10; do
+            [ -d /sys/class/net/wlan0 ] && break
+            sleep 1
+        done
+        if [ ! -d /sys/class/net/wlan0 ]; then
+            echo "no wlan0"
+            exit 0
+        fi
+        wpa_supplicant -B -D nl80211 -i wlan0 -c $CONF -P /var/run/wpa_supplicant.pid
+        udhcpc -b -q -i wlan0 -x hostname:groovecan-zero -p /var/run/udhcpc.wlan0.pid >/dev/null 2>&1
+        echo OK
+        ;;
+    stop)
+        [ -f /var/run/udhcpc.wlan0.pid ] && kill "$(cat /var/run/udhcpc.wlan0.pid)" 2>/dev/null
+        [ -f /var/run/wpa_supplicant.pid ] && kill "$(cat /var/run/wpa_supplicant.pid)" 2>/dev/null
+        ;;
+esac

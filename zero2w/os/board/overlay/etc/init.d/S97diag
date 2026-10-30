@@ -1,0 +1,36 @@
+#!/bin/sh
+# Debug aid while the USB link does not work and there is no serial console: put the USB
+# gadget state on the Micro Dot pHAT (dotalive scrolls /run/dotalive.txt). Remove the file
+# (rm /run/dotalive.txt) to get the wave back.
+
+OUT=/run/dotalive.txt
+
+reg() { printf "%s %s\n" "$1" "$(devmem $((0x3F980000 + $2)) 32 2>/dev/null | sed 's/^0x//')"; }
+
+report() {
+    for u in /sys/class/udc/*; do
+        [ -e "$u" ] || { echo "NO UDC"; continue; }
+        echo "UDC $(basename $u) $(cat $u/state 2>/dev/null)"
+    done
+    echo "GADGET UDC=$(cat /sys/kernel/config/usb_gadget/groovecan/UDC 2>/dev/null)"
+    reg GOTGCTL 0x000
+    reg GUSBCFG 0x00C
+    reg GINTSTS 0x014
+    reg DCFG 0x800
+    reg DCTL 0x804
+    reg DSTS 0x808
+    dmesg | grep -iE "dwc2|udc|gadget|configfs|usb" | sed 's/^\[[^]]*\] *//' | tail -12
+    echo "END"
+}
+
+loop() {
+    sleep 40
+    while :; do
+        report > $OUT.new && mv $OUT.new $OUT
+        sleep 60
+    done
+}
+
+case "$1" in
+    start) loop </dev/null >/dev/null 2>&1 & ;;
+esac

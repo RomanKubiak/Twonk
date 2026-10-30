@@ -1,0 +1,31 @@
+# groovecan additions on top of the RPi bcmrpi_defconfig (ARMv6, first-gen Pi Zero / Zero W).
+# Everything the image needs is forced built-in so post-build.sh can drop /lib/modules and the
+# initramfs stays small. Unlisted options keep their bcmrpi_defconfig value.
+CONFIG_LOCALVERSION="-groovecan"
+
+# USB device mode: dwc2 peripheral (dtoverlay=dwc2,dr_mode=peripheral) + configfs gadget,
+# CDC-ECM network (usb0, S30gadget) and ACM serial (ttyGS0).
+CONFIG_USB_DWC2=y
+CONFIG_USB_DWC2_DUAL_ROLE=y
+CONFIG_USB_GADGET=y
+CONFIG_USB_LIBCOMPOSITE=y
+CONFIG_USB_CONFIGFS=y
+CONFIG_USB_CONFIGFS_ECM=y
+CONFIG_USB_CONFIGFS_ACM=y
+CONFIG_CONFIGFS_FS=y
+
+# Composite video out (TV pad): vc4 KMS + fbdev emulation gives /dev/fb0 for fbanim.
+CONFIG_DRM=y
+CONFIG_DRM_VC4=y
+CONFIG_DRM_FBDEV_EMULATION=y
+
+# I2C (Micro Dot pHAT, dotalive) and SPI (1.3" OLED HAT, oledstatus).
+CONFIG_I2C=y
+CONFIG_I2C_CHARDEV=y
+CONFIG_I2C_BCM2835=y
+CONFIG_SPI=y
+CONFIG_SPI_BCM2835=y
+CONFIG_SPI_SPIDEV=y
+
+# RAM root filesystem (rootfs.cpio.gz served by rpiboot).
+CONFIG_BLK_DEV_INITRD=y

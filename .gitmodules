@@ -1,0 +1,9 @@
+[submodule "zero2w/buildroot"]
+	path = zero2w/buildroot
+	url = https://gitlab.com/buildroot.org/buildroot.git
+[submodule "core/third_party/imgui"]
+	path = core/third_party/imgui
+	url = https://github.com/ocornut/imgui.git
+[submodule "mangler"]
+	path = mangler
+	url = atom@ctrlr.org:/srv/git/mangler.git

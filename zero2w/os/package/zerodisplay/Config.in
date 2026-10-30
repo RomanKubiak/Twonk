@@ -1,0 +1,7 @@
+config BR2_PACKAGE_ZERODISPLAY
+	bool "zerodisplay"
+	help
+	  Status displays for the groovecan Zero: dotalive for the
+	  Pimoroni Micro Dot pHAT (3x IS31FL3730, I2C) and oledstatus
+	  for the Waveshare 1.3inch OLED HAT (SH1106, SPI). Each exits
+	  when its display is not fitted.

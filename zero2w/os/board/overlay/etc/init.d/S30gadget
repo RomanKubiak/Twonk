@@ -1,0 +1,68 @@
+#!/bin/sh
+# USB gadget to the 3B through configfs: CDC ECM network (usb0) + ACM serial (ttyGS0).
+# Bound from userspace, so the 3B sees the Zero only once the system is up. If the 3B does not
+# configure it, unbind and bind again (a soft replug) a few times.
+
+G=/sys/kernel/config/usb_gadget/groovecan
+
+setup() {
+    mountpoint -q /sys/kernel/config || mount -t configfs none /sys/kernel/config
+    mkdir -p $G
+    echo 0x1d6b > $G/idVendor          # Linux Foundation
+    echo 0x0104 > $G/idProduct         # Multifunction Composite Gadget
+    echo 0x0100 > $G/bcdDevice
+    echo 0x0200 > $G/bcdUSB
+    echo 0xEF > $G/bDeviceClass        # composite with IAD
+    echo 0x02 > $G/bDeviceSubClass
+    echo 0x01 > $G/bDeviceProtocol
+    mkdir -p $G/strings/0x409
+    echo groovecan > $G/strings/0x409/manufacturer
+    echo groovecan-zero > $G/strings/0x409/product
+    cat /proc/device-tree/serial-number > $G/strings/0x409/serialnumber 2>/dev/null
+
+    mkdir -p $G/configs/c.1/strings/0x409
+    echo "ECM + ACM" > $G/configs/c.1/strings/0x409/configuration
+    echo 250 > $G/configs/c.1/MaxPower
+
+    mkdir -p $G/functions/ecm.usb0 $G/functions/acm.usb0
+    # fixed MACs: the 3B's NetworkManager profile matches the host side
+    echo 02:67:63:00:00:02 > $G/functions/ecm.usb0/dev_addr
+    echo 02:67:63:00:00:01 > $G/functions/ecm.usb0/host_addr
+    ln -sf $G/functions/ecm.usb0 $G/configs/c.1/
+    ln -sf $G/functions/acm.usb0 $G/configs/c.1/
+}
+
+# After an rpiboot (USB) boot the GPU firmware's USB stack can leave the PHY clock gated in
+# PCGCTL (dwc2 register 0xE00, at 0x3F980E00 on BCM2710); dwc2 only clears it on its
+# hibernation paths, so ungate it before every bind.
+ungate() { devmem 0x3F980E00 32 0 2>/dev/null; }
+bind() { ungate; ls /sys/class/udc | head -n1 > $G/UDC; }
+unbind() { echo "" > $G/UDC 2>/dev/null; }
+state() { cat /sys/class/udc/*/state 2>/dev/null; }
+# unbinding tears down the usb0 netdev (and the IP S40network put on it), and a rebind brings
+# back a fresh usb0 with no address, so reassert the static IP after every bind.
+cfg_ip() {
+    ip addr replace 10.55.0.2/24 dev usb0 2>/dev/null
+    ip link set usb0 up 2>/dev/null
+    ip route replace default via 10.55.0.1 dev usb0 2>/dev/null
+}
+
+case "$1" in
+    start)
+        printf "Starting USB gadget: "
+        setup
+        bind && echo OK || echo FAIL
+        cfg_ip
+        # soft replug until the 3B configures it (background, does not hold up the boot)
+        (
+            for i in 1 2 3 4 5; do
+                sleep 5
+                [ "$(state)" = configured ] && { cfg_ip; exit 0; }
+                unbind; sleep 1; bind; cfg_ip
+            done
+        ) </dev/null >/dev/null 2>&1 &
+        ;;
+    stop)
+        unbind
+        ;;
+esac

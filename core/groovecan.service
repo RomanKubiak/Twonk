@@ -1,0 +1,15 @@
+[Unit]
+Description=groovecan touch UI (KMS/DRM, fullscreen)
+# no network needed: start as soon as udev has set up the display and touch devices
+After=systemd-udev-trigger.service
+
+[Service]
+User=atom
+WorkingDirectory=/home/atom/groovecan
+Environment=SDL_VIDEODRIVER=kmsdrm
+ExecStart=/home/atom/groovecan/groovecan --fullscreen
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
