@@ -19,7 +19,7 @@ App::App(Options options)
     , samplerView("SAMPLER", "Teensy kits and sample slots")
     , synthView("SYNTH", "coming later")
     , mixerView("MIXER", "8 Teensy voice outputs + Behringer in/out")
-    , settingsView("SETTINGS", "MIDI, clock and display settings")
+    , settingsView(engine)
     , transportBar(transport, sequencer)
     , positionBar(sequencer)
     , menuBar({&sequencerView, &samplerView, &synthView, &mixerView, &settingsView})
@@ -96,8 +96,13 @@ bool App::init()
 
     // Audio/MIDI engine. Skipped in headless screenshot runs, which have no audio device and must
     // stay deterministic; a failure to open audio is non-fatal so the UI still comes up.
-    if (options.screenshotPath.empty() && !engine.start())
-        std::fprintf(stderr, "engine failed to start; continuing without audio\n");
+    if (options.screenshotPath.empty()) {
+        char* prefPath = SDL_GetPrefPath("groovecan", "groovecan");
+        engine.setConfigPath(std::string(prefPath ? prefPath : "") + "settings.conf");
+        SDL_free(prefPath);
+        if (!engine.start())
+            std::fprintf(stderr, "engine failed to start; continuing without audio\n");
+    }
     return true;
 }
 

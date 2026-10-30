@@ -9,8 +9,10 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <string>
 #include <utility>
 
 /// @file Engine.cpp
@@ -143,10 +145,32 @@ struct Engine::Impl {
     Sampler sampler;                        ///< The polyphonic sampler rendered by the callback.
     SpscQueue<NoteEvent, 1024> events;      ///< Control thread -> audio thread triggers.
     std::atomic<std::uint64_t> frames{0};   ///< Sample clock: frames rendered since start.
+    std::vector<ma_device_info> playbackInfos;  ///< Last enumerated playback devices (stable ids).
+    Engine::Config requested;               ///< Config the stream was opened with (for reopen).
+    int audioIndex = -1;                     ///< Current audio device index; -1 = system default.
+    int midiIndex = -1;                      ///< Current MIDI port index; -1 = none open.
+    std::string configPath;                  ///< Persistence file, or empty to disable it.
+    std::string audioName;                   ///< Chosen audio device name (empty = default).
+    std::string midiName;                    ///< Chosen MIDI port name (empty = none).
+
+    /// @brief Write the chosen audio/MIDI names to @ref configPath (no-op if it is empty).
+    void save() const;
 
     /// @brief miniaudio realtime callback: drain triggers, render the sampler, advance the clock.
     static void callback(ma_device* device, void* output, const void* input, ma_uint32 frameCount);
 };
+
+void Engine::Impl::save() const
+{
+    if (configPath.empty())
+        return;
+    std::FILE* file = std::fopen(configPath.c_str(), "w");
+    if (!file)
+        return;
+    std::fprintf(file, "audio=%s\n", audioName.c_str());
+    std::fprintf(file, "midi=%s\n", midiName.c_str());
+    std::fclose(file);
+}
 
 void Engine::Impl::callback(ma_device* device, void* output, const void* input, ma_uint32 frameCount)
 {
@@ -208,6 +232,8 @@ bool Engine::start(const Config& config)
 
     activeSampleRate = impl->device.sampleRate;
     activeChannels = impl->device.playback.channels;
+    impl->requested = config;
+    impl->audioIndex = -1;
 
     // Prepare the sampler before the callback can run: set the rate and seed a synthesized demo
     // kit (slots 0..7). Real WAV kits from samples/ replace these later through loadSample().
@@ -231,6 +257,7 @@ bool Engine::start(const Config& config)
 
     running = true;
     std::printf("engine: audio %u Hz, %u ch (miniaudio ALSA)\n", activeSampleRate, activeChannels);
+    applyPersistedSelection();
     return true;
 }
 
@@ -268,4 +295,168 @@ void Engine::noteOff(int slot)
 uint64_t Engine::framesRendered() const
 {
     return impl->frames.load(std::memory_order_relaxed);
+}
+
+std::vector<Engine::AudioDevice> Engine::audioDevices()
+{
+    std::vector<AudioDevice> result;
+    impl->playbackInfos.clear();
+    if (!impl->contextReady)
+        return result;
+
+    ma_device_info* playback = nullptr;
+    ma_uint32 count = 0;
+    if (ma_context_get_devices(&impl->context, &playback, &count, nullptr, nullptr) != MA_SUCCESS)
+        return result;
+
+    result.reserve(count);
+    for (ma_uint32 i = 0; i < count; ++i) {
+        // Keep real hardware cards only. miniaudio's ALSA ids are ":card,dev" for hw devices and a
+        // plain word for the virtual PCMs (null, default, pulse, jack, rate converters, up/downmix,
+        // ...), which are noise in a device picker. playbackInfos stays in sync with the result so
+        // setAudioDevice()'s index is valid.
+        if (playback[i].id.alsa[0] != ':')
+            continue;
+        impl->playbackInfos.push_back(playback[i]);  // copy for a stable id across frames
+        result.push_back({playback[i].name, playback[i].isDefault != 0});
+    }
+    return result;
+}
+
+bool Engine::setAudioDevice(int index)
+{
+    if (!running)
+        return false;
+
+    ma_device_uninit(&impl->device);
+    impl->deviceReady = false;
+
+    ma_device_config deviceConfig = ma_device_config_init(ma_device_type_playback);
+    deviceConfig.playback.format = ma_format_f32;
+    deviceConfig.playback.channels = impl->requested.channels;
+    deviceConfig.sampleRate = impl->requested.sampleRate;
+    deviceConfig.performanceProfile = ma_performance_profile_low_latency;
+    deviceConfig.dataCallback = &Impl::callback;
+    deviceConfig.pUserData = impl.get();
+    const bool pick = index >= 0 && index < static_cast<int>(impl->playbackInfos.size());
+    deviceConfig.playback.pDeviceID = pick ? &impl->playbackInfos[index].id : nullptr;
+
+    if (ma_device_init(&impl->context, &deviceConfig, &impl->device) != MA_SUCCESS) {
+        // Fall back to the default device so audio is not left dead.
+        deviceConfig.playback.pDeviceID = nullptr;
+        if (ma_device_init(&impl->context, &deviceConfig, &impl->device) != MA_SUCCESS) {
+            std::fprintf(stderr, "engine: setAudioDevice reopen failed\n");
+            running = false;
+            return false;
+        }
+        index = -1;
+    }
+    impl->deviceReady = true;
+    activeSampleRate = impl->device.sampleRate;
+    activeChannels = impl->device.playback.channels;
+    impl->sampler.setOutputSampleRate(activeSampleRate);
+
+    if (ma_device_start(&impl->device) != MA_SUCCESS) {
+        std::fprintf(stderr, "engine: setAudioDevice start failed\n");
+        return false;
+    }
+    impl->audioIndex = index;
+    impl->audioName = index >= 0 ? impl->playbackInfos[index].name : std::string();
+    impl->save();
+    std::printf("engine: audio device -> %s (%u Hz, %u ch)\n",
+                index >= 0 ? impl->playbackInfos[index].name : "default", activeSampleRate, activeChannels);
+    return true;
+}
+
+int Engine::currentAudioDevice() const
+{
+    return impl->audioIndex;
+}
+
+std::vector<std::string> Engine::midiPorts()
+{
+    std::vector<std::string> result;
+    if (!impl->midiOut)
+        return result;
+    try {
+        const unsigned int count = impl->midiOut->getPortCount();
+        result.reserve(count);
+        for (unsigned int i = 0; i < count; ++i)
+            result.push_back(impl->midiOut->getPortName(i));
+    } catch (const RtMidiError& error) {
+        std::fprintf(stderr, "engine: midiPorts: %s\n", error.getMessage().c_str());
+    }
+    return result;
+}
+
+bool Engine::setMidiPort(int index)
+{
+    if (!impl->midiOut)
+        return false;
+    try {
+        if (impl->midiOut->isPortOpen())
+            impl->midiOut->closePort();
+        if (index >= 0)
+            impl->midiOut->openPort(static_cast<unsigned int>(index), "groovecan out");
+        impl->midiIndex = index;
+        impl->midiName = index >= 0 ? impl->midiOut->getPortName(static_cast<unsigned int>(index)) : std::string();
+        impl->save();
+        return true;
+    } catch (const RtMidiError& error) {
+        std::fprintf(stderr, "engine: setMidiPort: %s\n", error.getMessage().c_str());
+        return false;
+    }
+}
+
+int Engine::currentMidiPort() const
+{
+    return impl->midiIndex;
+}
+
+void Engine::setConfigPath(std::string path)
+{
+    impl->configPath = std::move(path);
+}
+
+void Engine::applyPersistedSelection()
+{
+    if (impl->configPath.empty())
+        return;
+    std::FILE* file = std::fopen(impl->configPath.c_str(), "r");
+    if (!file)
+        return;
+
+    std::string audioWanted;
+    std::string midiWanted;
+    char line[512];
+    while (std::fgets(line, sizeof line, file)) {
+        std::string text(line);
+        while (!text.empty() && (text.back() == '\n' || text.back() == '\r'))
+            text.pop_back();
+        if (text.rfind("audio=", 0) == 0)
+            audioWanted = text.substr(6);
+        else if (text.rfind("midi=", 0) == 0)
+            midiWanted = text.substr(5);
+    }
+    std::fclose(file);
+
+    // Match by name, not index: the device list order changes as USB cards come and go.
+    if (!audioWanted.empty()) {
+        const std::vector<AudioDevice> devices = audioDevices();
+        for (std::size_t i = 0; i < devices.size(); ++i) {
+            if (devices[i].name == audioWanted) {
+                setAudioDevice(static_cast<int>(i));
+                break;
+            }
+        }
+    }
+    if (!midiWanted.empty()) {
+        const std::vector<std::string> ports = midiPorts();
+        for (std::size_t i = 0; i < ports.size(); ++i) {
+            if (ports[i] == midiWanted) {
+                setMidiPort(static_cast<int>(i));
+                break;
+            }
+        }
+    }
 }

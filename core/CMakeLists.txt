@@ -62,6 +62,7 @@ add_executable(groovecan
     src/Sampler.cpp
     src/Sequencer.cpp
     src/SequencerView.cpp
+    src/SettingsView.cpp
     src/Theme.cpp
     src/Track.cpp
     src/Transport.cpp

@@ -6,6 +6,7 @@
 #include "PositionBar.hpp"
 #include "Sequencer.hpp"
 #include "SequencerView.hpp"
+#include "SettingsView.hpp"
 #include "Transport.hpp"
 #include "TransportBar.hpp"
 
@@ -66,7 +67,7 @@ private:
     PlaceholderView samplerView;  ///< Sampler view (placeholder).
     PlaceholderView synthView;    ///< Synth view (placeholder).
     PlaceholderView mixerView;    ///< Mixer view (placeholder).
-    PlaceholderView settingsView; ///< Settings view (placeholder).
+    SettingsView settingsView;    ///< Audio/MIDI device settings.
     TransportBar transportBar;    ///< Top transport bar.
     PositionBar positionBar;      ///< Position row under the transport.
     MenuBar menuBar;              ///< Bottom view-switcher.
