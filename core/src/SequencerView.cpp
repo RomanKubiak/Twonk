@@ -204,24 +204,26 @@ void SequencerView::drawProperties(int index, ImVec2 pos, float width)
     }
     x += Theme::px(16.0f);
 
-    auto knob = [&](const char* id, const char* name, Parameter& param, bool percent, float labelW) {
+    auto knob = [&](const char* id, const char* name, Parameter& param, float labelW, float stepW) {
         label(x, y, name);
         x += labelW;
-        if (percent)
+        if (param.kind() == ParamKind::option)
+            std::snprintf(value, sizeof value, "%s", param.optionLabel());
+        else if (param.kind() == ParamKind::real)
             std::snprintf(value, sizeof value, "%d%%", static_cast<int>(std::lround(param.value() * 100.0f)));
         else
             std::snprintf(value, sizeof value, "%d", param.intValue());
         ImGui::SetCursorScreenPos(ImVec2(x, y));
-        if (const int delta = Widgets::stepper(id, value, ImVec2(Theme::px(118.0f), controlHeight)))
+        if (const int delta = Widgets::stepper(id, value, ImVec2(stepW, controlHeight)))
             param.nudge(delta);
-        x += Theme::px(118.0f) + Theme::px(16.0f);
+        x += stepW + Theme::px(16.0f);
     };
 
     if (source.intValue() == 0) {
-        knob("tune", "TUNE", params.at(trackParamIndex(index, pTune)), true, Theme::px(44.0f));
-        knob("decay", "DECAY", params.at(trackParamIndex(index, pDecay)), true, Theme::px(52.0f));
+        knob("tune", "TUNE", params.at(trackParamIndex(index, pTune)), Theme::px(44.0f), Theme::px(118.0f));
+        knob("decay", "DECAY", params.at(trackParamIndex(index, pDecay)), Theme::px(52.0f), Theme::px(118.0f));
     } else {
-        knob("inst", "INST", params.at(trackParamIndex(index, pInstrument)), false, Theme::px(40.0f));
-        knob("var", "VAR", params.at(trackParamIndex(index, pVariation)), false, Theme::px(38.0f));
+        knob("inst", "INST", params.at(trackParamIndex(index, pInstrument)), Theme::px(40.0f), Theme::px(210.0f));
+        knob("var", "VAR", params.at(trackParamIndex(index, pVariation)), Theme::px(38.0f), Theme::px(90.0f));
     }
 }

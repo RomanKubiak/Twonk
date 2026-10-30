@@ -290,6 +290,14 @@ void App::registerParameters()
     const int tracks = static_cast<int>(sequencer.tracks().size());
     const float maxInstrument =
         sfzInstruments.empty() ? 0.0f : static_cast<float>(sfzInstruments.size() - 1);
+    // Friendly instrument names from the SFZ filenames, e.g. "tr808_bd.sfz" -> "tr808 bd".
+    std::vector<std::string> instrumentNames;
+    instrumentNames.reserve(sfzInstruments.size());
+    for (const std::string& path : sfzInstruments) {
+        std::string name = std::filesystem::path(path).stem().string();
+        std::replace(name.begin(), name.end(), '_', ' ');
+        instrumentNames.push_back(name);
+    }
     for (int i = 0; i < tracks; ++i) {
         const std::string p = "track." + std::to_string(i);
         // Order must match the TrackParam enum / trackParamIndex().
@@ -297,8 +305,9 @@ void App::registerParameters()
                    {"SYNTH", "SAMPLE"});
         params.add(p + ".synth.tune", "Tune", ParamKind::real, 0, 1, 0.05f, 0.5f, ParamRole::trackSynthTune, i);
         params.add(p + ".synth.decay", "Decay", ParamKind::real, 0, 1, 0.05f, 1.0f, ParamRole::trackSynthDecay, i);
-        params.add(p + ".sample.inst", "Instrument", ParamKind::integer, 0, maxInstrument, 1,
-                   std::min<float>(static_cast<float>(i), maxInstrument), ParamRole::trackSampleInstrument, i);
+        params.add(p + ".sample.inst", "Instrument", ParamKind::option, 0, maxInstrument, 1,
+                   std::min<float>(static_cast<float>(i), maxInstrument), ParamRole::trackSampleInstrument, i,
+                   instrumentNames);
         params.add(p + ".sample.var", "Variation", ParamKind::integer, 0, 24, 1, 0, ParamRole::trackSampleVariation, i);
         const Track& track = sequencer.tracks()[static_cast<std::size_t>(i)];
         params.add(p + ".length", "Length", ParamKind::integer, 1, Track::maxSteps, 1,
