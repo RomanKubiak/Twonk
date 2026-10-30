@@ -61,6 +61,21 @@ public:
     /// @param slot Sampler slot to release.
     void noteOff(int slot);
 
+    /// @brief Load an SFZ instrument into a sample-engine slot. Control thread; not realtime-safe.
+    /// @param slot    Sample-engine slot.
+    /// @param sfzPath Path to the .sfz file.
+    /// @return @c true if the instrument loaded.
+    bool loadSfz(int slot, const std::string& sfzPath);
+
+    /// @brief Enqueue an SFZ note-on (the sample engine). Lock-free; safe from the control thread.
+    /// @param slot     Sample-engine slot (a loaded SFZ instrument).
+    /// @param key      MIDI key selecting the variation/pitch.
+    /// @param velocity MIDI velocity in [1, 127].
+    void sampleNoteOn(int slot, int key, int velocity = 100);
+
+    /// @brief Enqueue an SFZ note-off (the sample engine). Lock-free; safe from the control thread.
+    void sampleNoteOff(int slot, int key);
+
     /// @brief An audio output device offered by the backend.
     struct AudioDevice {
         std::string name;        ///< Human-readable device name.

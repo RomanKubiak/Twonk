@@ -1,6 +1,7 @@
 #include "Engine.hpp"
 
 #include "Sampler.hpp"
+#include "SfzEngine.hpp"
 #include "SpscQueue.hpp"
 
 #include "miniaudio.h"
@@ -23,10 +24,13 @@ namespace {
 /// @brief A trigger crossing from the control thread to the audio thread through the queue.
 struct NoteEvent {
     enum class Type { on, off };
-    Type type = Type::on;  ///< Note on or off.
-    int slot = 0;          ///< Sampler slot.
-    float velocity = 0.8f; ///< Gain for note-on.
-    float pitch = 1.0f;    ///< Playback rate multiplier for note-on.
+    enum class Source { synth, sample };  ///< Which engine: the synth @ref Sampler or the SFZ @ref SfzEngine.
+    Type type = Type::on;                 ///< Note on or off.
+    Source source = Source::synth;        ///< Target engine.
+    int slot = 0;                         ///< Sampler/SFZ slot.
+    int key = 0;                          ///< SFZ: MIDI key (variation/pitch); unused for the synth.
+    float velocity = 0.8f;                ///< Synth: gain [0,1]. SFZ: MIDI velocity as a float.
+    float pitch = 1.0f;                   ///< Synth: playback rate multiplier.
 };
 
 /// @brief Deterministic xorshift noise in [-1, 1] for the synthesized kit.
@@ -142,7 +146,8 @@ struct Engine::Impl {
     bool contextReady = false;              ///< Whether @ref context needs uninit.
     bool deviceReady = false;               ///< Whether @ref device needs uninit.
     std::unique_ptr<RtMidiOut> midiOut;     ///< MIDI out to the Teensy/RP2350 (opened later).
-    Sampler sampler;                        ///< The polyphonic sampler rendered by the callback.
+    Sampler sampler;                        ///< The synthesized-drum engine.
+    SfzEngine sfz;                          ///< The SFZ sample engine (liquidsfz), summed with the sampler.
     SpscQueue<NoteEvent, 1024> events;      ///< Control thread -> audio thread triggers.
     std::atomic<std::uint64_t> frames{0};   ///< Sample clock: frames rendered since start.
     std::vector<ma_device_info> playbackInfos;  ///< Last enumerated playback devices (stable ids).
@@ -179,13 +184,24 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
 
     NoteEvent event;
     while (impl->events.pop(event)) {
-        if (event.type == NoteEvent::Type::on)
-            impl->sampler.noteOn(event.slot, event.velocity, event.pitch);
-        else
-            impl->sampler.noteOff(event.slot);
+        const bool noteOn = event.type == NoteEvent::Type::on;
+        if (event.source == NoteEvent::Source::synth) {
+            if (noteOn)
+                impl->sampler.noteOn(event.slot, event.velocity, event.pitch);
+            else
+                impl->sampler.noteOff(event.slot);
+        } else {
+            if (noteOn)
+                impl->sfz.noteOn(event.slot, event.key, static_cast<int>(event.velocity));
+            else
+                impl->sfz.noteOff(event.slot, event.key);
+        }
     }
 
-    impl->sampler.render(static_cast<float*>(output), frameCount, device->playback.channels);
+    float* out = static_cast<float*>(output);
+    const ma_uint32 channels = device->playback.channels;
+    impl->sampler.render(out, frameCount, channels);   // synthesized drums
+    impl->sfz.render(out, frameCount, channels);        // SFZ samples, summed on top
     impl->frames.fetch_add(frameCount, std::memory_order_relaxed);
 }
 
@@ -238,6 +254,7 @@ bool Engine::start(const Config& config)
     // Prepare the sampler before the callback can run: set the rate and seed a synthesized demo
     // kit (slots 0..7). Real WAV kits from samples/ replace these later through loadSample().
     impl->sampler.setOutputSampleRate(activeSampleRate);
+    impl->sfz.setOutputSampleRate(activeSampleRate);
     for (int slot = 0; slot < 8; ++slot)
         impl->sampler.setSample(slot, makeDrumSample(slot, activeSampleRate));
 
@@ -284,12 +301,28 @@ void Engine::loadSample(int slot, Sample sample)
 
 void Engine::noteOn(int slot, float velocity, float pitch)
 {
-    impl->events.push(NoteEvent{NoteEvent::Type::on, slot, velocity, pitch});
+    impl->events.push(NoteEvent{NoteEvent::Type::on, NoteEvent::Source::synth, slot, 0, velocity, pitch});
 }
 
 void Engine::noteOff(int slot)
 {
-    impl->events.push(NoteEvent{NoteEvent::Type::off, slot, 0.0f, 1.0f});
+    impl->events.push(NoteEvent{NoteEvent::Type::off, NoteEvent::Source::synth, slot, 0, 0.0f, 1.0f});
+}
+
+bool Engine::loadSfz(int slot, const std::string& sfzPath)
+{
+    return impl->sfz.loadInstrument(slot, sfzPath);
+}
+
+void Engine::sampleNoteOn(int slot, int key, int velocity)
+{
+    impl->events.push(NoteEvent{NoteEvent::Type::on, NoteEvent::Source::sample, slot, key,
+                                static_cast<float>(velocity), 1.0f});
+}
+
+void Engine::sampleNoteOff(int slot, int key)
+{
+    impl->events.push(NoteEvent{NoteEvent::Type::off, NoteEvent::Source::sample, slot, key, 0.0f, 1.0f});
 }
 
 uint64_t Engine::framesRendered() const

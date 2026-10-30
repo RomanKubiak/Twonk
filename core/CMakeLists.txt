@@ -15,6 +15,7 @@ endif()
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2)
 pkg_check_modules(ALSA REQUIRED IMPORTED_TARGET alsa)
+pkg_check_modules(SNDFILE REQUIRED IMPORTED_TARGET sndfile)
 find_package(Threads REQUIRED)
 
 set(IMGUI_DIR ${CMAKE_SOURCE_DIR}/third_party/imgui)
@@ -51,6 +52,13 @@ target_link_libraries(audio_backends PUBLIC
     PkgConfig::ALSA Threads::Threads ${CMAKE_DL_LIBS} m
 )
 
+# liquidsfz: SFZ sample playback (MPL-2.0). Vendored lib/, built without the project's strict
+# warnings; libsndfile loads the WAVs. The sampler synth engine stays; this is the sample engine.
+file(GLOB LIQUIDSFZ_SOURCES ${CMAKE_SOURCE_DIR}/third_party/liquidsfz/*.cc)
+add_library(liquidsfz STATIC ${LIQUIDSFZ_SOURCES})
+target_include_directories(liquidsfz PUBLIC ${CMAKE_SOURCE_DIR}/third_party/liquidsfz)
+target_link_libraries(liquidsfz PUBLIC PkgConfig::SNDFILE Threads::Threads)
+
 add_executable(groovecan
     src/App.cpp
     src/Clock.cpp
@@ -63,6 +71,7 @@ add_executable(groovecan
     src/Sequencer.cpp
     src/SequencerView.cpp
     src/SettingsView.cpp
+    src/SfzEngine.cpp
     src/Theme.cpp
     src/Track.cpp
     src/Transport.cpp
@@ -72,13 +81,14 @@ add_executable(groovecan
 
 target_include_directories(groovecan PRIVATE include)
 target_compile_options(groovecan PRIVATE -Wall -Wextra)
-target_link_libraries(groovecan PRIVATE imgui audio_backends)
+target_link_libraries(groovecan PRIVATE imgui audio_backends liquidsfz)
 
 if(CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64")
     # Cortex-A53 (BCM2837B0 on the Pi 3B+)
     target_compile_options(groovecan PRIVATE -mcpu=cortex-a53)
     target_compile_options(imgui PRIVATE -mcpu=cortex-a53)
     target_compile_options(audio_backends PRIVATE -mcpu=cortex-a53)
+    target_compile_options(liquidsfz PRIVATE -mcpu=cortex-a53)
 endif()
 
 # The UI font ships next to the binary (fonts/), found through SDL_GetBasePath()

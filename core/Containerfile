@@ -11,6 +11,8 @@ RUN dpkg --add-architecture arm64 \
         libsdl2-dev \
         libasound2-dev:arm64 \
         libasound2-dev \
+        libsndfile1-dev:arm64 \
+        libsndfile1-dev \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /src
