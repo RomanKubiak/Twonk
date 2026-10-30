@@ -1,2 +1,4 @@
 build/
 .wget-hsts
+# generated from the sample zips by samples/tools/build_packs.py
+samples/packs/
