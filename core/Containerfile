@@ -9,6 +9,8 @@ RUN dpkg --add-architecture arm64 \
         crossbuild-essential-arm64 \
         libsdl2-dev:arm64 \
         libsdl2-dev \
+        libasound2-dev:arm64 \
+        libasound2-dev \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /src

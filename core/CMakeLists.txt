@@ -14,6 +14,8 @@ endif()
 # when cross-compiling, and at the host libs for a native desktop build.
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2)
+pkg_check_modules(ALSA REQUIRED IMPORTED_TARGET alsa)
+find_package(Threads REQUIRED)
 
 set(IMGUI_DIR ${CMAKE_SOURCE_DIR}/third_party/imgui)
 add_library(imgui STATIC
@@ -28,13 +30,36 @@ target_include_directories(imgui PUBLIC ${IMGUI_DIR} ${IMGUI_DIR}/backends)
 target_compile_definitions(imgui PUBLIC IMGUI_DISABLE_OBSOLETE_FUNCTIONS)
 target_link_libraries(imgui PUBLIC PkgConfig::SDL2)
 
+# Audio (miniaudio) and MIDI (RtMidi) backends, built like imgui: third-party, so without the
+# project's strict warnings. The MA_* defines are PUBLIC so every unit that includes miniaudio.h
+# agrees on the ma_device layout; __LINUX_ALSA__ selects RtMidi's ALSA backend.
+add_library(audio_backends STATIC
+    third_party/miniaudio/miniaudio.cpp
+    third_party/rtmidi/RtMidi.cpp
+)
+target_include_directories(audio_backends PUBLIC
+    ${CMAKE_SOURCE_DIR}/third_party/miniaudio
+    ${CMAKE_SOURCE_DIR}/third_party/rtmidi
+)
+target_compile_definitions(audio_backends PUBLIC
+    MA_ENABLE_ONLY_SPECIFIC_BACKENDS MA_ENABLE_ALSA
+    MA_NO_DECODING MA_NO_ENCODING MA_NO_GENERATION
+    __LINUX_ALSA__
+)
+# miniaudio dlopens ALSA at runtime and needs dl + m + threads; RtMidi links ALSA directly.
+target_link_libraries(audio_backends PUBLIC
+    PkgConfig::ALSA Threads::Threads ${CMAKE_DL_LIBS} m
+)
+
 add_executable(groovecan
     src/App.cpp
     src/Clock.cpp
+    src/Engine.cpp
     src/Main.cpp
     src/MenuBar.cpp
     src/PlaceholderView.cpp
     src/PositionBar.cpp
+    src/Sampler.cpp
     src/Sequencer.cpp
     src/SequencerView.cpp
     src/Theme.cpp
@@ -46,12 +71,13 @@ add_executable(groovecan
 
 target_include_directories(groovecan PRIVATE include)
 target_compile_options(groovecan PRIVATE -Wall -Wextra)
-target_link_libraries(groovecan PRIVATE imgui)
+target_link_libraries(groovecan PRIVATE imgui audio_backends)
 
 if(CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64")
     # Cortex-A53 (BCM2837B0 on the Pi 3B+)
     target_compile_options(groovecan PRIVATE -mcpu=cortex-a53)
     target_compile_options(imgui PRIVATE -mcpu=cortex-a53)
+    target_compile_options(audio_backends PRIVATE -mcpu=cortex-a53)
 endif()
 
 # The UI font ships next to the binary (fonts/), found through SDL_GetBasePath()

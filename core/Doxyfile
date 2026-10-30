@@ -1,0 +1,46 @@
+# groovecan core - Doxygen config. Generate with:  cd core && doxygen
+# Output (HTML + graphs) lands in build/doxygen/html/index.html (build/ is git-ignored).
+# Needs doxygen and graphviz (dot) installed on the host:  apt install doxygen graphviz
+
+PROJECT_NAME           = "groovecan core"
+PROJECT_BRIEF          = "Pi 3B touch UI, sequencer and audio/MIDI engine"
+OUTPUT_DIRECTORY       = build/doxygen
+
+# Sources: our headers and implementation only; the vendored libraries are not documented.
+INPUT                  = include src
+RECURSIVE              = YES
+EXCLUDE                = third_party build
+
+# Document everything, including private and static members, so the graphs are complete even where
+# a comment is still missing.
+EXTRACT_ALL            = YES
+EXTRACT_PRIVATE        = YES
+EXTRACT_STATIC         = YES
+WARN_IF_UNDOCUMENTED   = YES
+
+# C++ project; let the source browser cross-link.
+OPTIMIZE_OUTPUT_FOR_C  = NO
+SOURCE_BROWSER         = YES
+REFERENCED_BY_RELATION = YES
+REFERENCES_RELATION    = YES
+
+# Output: HTML with the collapsible tree, no LaTeX.
+GENERATE_HTML          = YES
+GENERATE_LATEX         = NO
+GENERATE_TREEVIEW      = YES
+
+# Graphs via Graphviz. This is the reason for Doxygen: class, collaboration, include, call and
+# directory dependency graphs, as interactive SVG.
+HAVE_DOT               = YES
+DOT_IMAGE_FORMAT       = svg
+INTERACTIVE_SVG        = YES
+CLASS_GRAPH            = YES
+COLLABORATION_GRAPH    = YES
+GROUP_GRAPHS           = YES
+INCLUDE_GRAPH          = YES
+INCLUDED_BY_GRAPH      = YES
+CALL_GRAPH             = YES
+CALLER_GRAPH           = YES
+GRAPHICAL_HIERARCHY    = YES
+DIRECTORY_GRAPH        = YES
+DOT_MULTI_TARGETS      = YES

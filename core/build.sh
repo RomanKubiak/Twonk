@@ -5,6 +5,8 @@
 #   ./build.sh host                native x86_64 build    -> build/host/groovecan (run on the desktop)
 #   ./build.sh screenshot [ARGS]   host build, render headless -> build/screenshot.png
 #   ./build.sh deploy HOST [run]   copy to HOST:~/groovecan (and run it fullscreen on KMS/DRM)
+#   ./build.sh gdbserver HOST [port]  debug build -> deploy -> run under gdbserver (default :2345)
+#                                     for the VS Code "Debug core on Pi" launch config
 #   ./build.sh install-service HOST   start the app at boot (groovecan.service, restarts on crash)
 #   ./build.sh clean               remove build/
 #   ./build.sh shell               interactive shell in the build container
@@ -63,11 +65,22 @@ case "${1:-release}" in
             ssh -t "$host" 'sudo systemctl stop groovecan 2>/dev/null; cd groovecan && SDL_VIDEODRIVER=kmsdrm ./groovecan --fullscreen'
         fi
         ;;
+    gdbserver)
+        host=${2:?usage: $0 gdbserver user@host [port]}
+        port=${3:-2345}
+        cross Debug
+        rsync -a build/aarch64/groovecan build/aarch64/fonts "$host":groovecan/
+        ssh "$host" "command -v gdbserver >/dev/null || { echo 'install it on the Pi: sudo apt install gdbserver' >&2; exit 1; }" || exit 1
+        # free the display and any stale server, then run the app under gdbserver on KMS/DRM
+        echo "gdbserver on $host:$port - attach with the VS Code 'Debug core on Pi' config"
+        ssh -t "$host" "sudo systemctl stop groovecan 2>/dev/null; pkill -x gdbserver 2>/dev/null; \
+            cd groovecan && SDL_VIDEODRIVER=kmsdrm gdbserver :$port ./groovecan --fullscreen"
+        ;;
     install-service)
         host=${2:?usage: $0 install-service user@host}
         scp groovecan.service "$host":/tmp/
         ssh "$host" 'sudo install -m 644 /tmp/groovecan.service /etc/systemd/system/ && sudo systemctl daemon-reload \
             && pkill -x groovecan; sudo systemctl enable --now groovecan && systemctl --no-pager status groovecan | head -5'
         ;;
-    *) sed -n '2,11p' "$0"; exit 1 ;;
+    *) sed -n '2,13p' "$0"; exit 1 ;;
 esac

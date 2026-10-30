@@ -5,24 +5,32 @@
 
 #include <vector>
 
-// x0x step view: per track an options hexagon and 16 hexagon steps of the current page. Tapping
-// the options hexagon slides the track's properties open below it, pushing the next tracks down.
+/// @brief x0x step view: per track an options hexagon and 16 hexagon steps of the current page.
+///
+/// Tapping the options hexagon slides the track's properties open below it, pushing the next
+/// tracks down (@ref expandAmount animates the slide).
 class SequencerView : public View {
 public:
+    /// @brief Construct bound to the sequencer it edits (not owned; must outlive the view).
     explicit SequencerView(Sequencer& sequencer);
 
     const char* name() const override { return "SEQUENCER"; }
     void draw(ImVec2 pos, ImVec2 size) override;
 
+    /// @brief Open or close a track's properties panel.
+    /// @param trackIndex Track to change.
+    /// @param expanded   Target open state.
+    /// @param animate    Slide into the new state instead of snapping.
     void setExpanded(int trackIndex, bool expanded, bool animate = true);
 
 private:
+    /// @brief Draw one track row; returns its height so the next row can stack below.
     float drawTrack(Track& track, int index, ImVec2 pos, float width);
-    void drawHeader(Track& track, int index, ImVec2 pos, float width);
-    void drawSteps(Track& track, ImVec2 pos, float width);
-    void drawProperties(Track& track, ImVec2 pos, float width);
+    void drawHeader(Track& track, int index, ImVec2 pos, float width);      ///< @brief Track name + options hexagon.
+    void drawSteps(Track& track, ImVec2 pos, float width);                  ///< @brief The 16 step hexagons.
+    void drawProperties(Track& track, ImVec2 pos, float width);            ///< @brief The slide-open properties panel.
 
-    Sequencer& sequencer;
-    std::vector<bool> expanded;
-    std::vector<float> expandAmount;
+    Sequencer& sequencer;             ///< Edited sequencer (not owned).
+    std::vector<bool> expanded;       ///< Per-track target open state.
+    std::vector<float> expandAmount;  ///< Per-track animation progress in [0, 1].
 };

@@ -24,3 +24,21 @@ This file records the local C++ naming and layout conventions so future users or
 - Prefer simple classes with narrow responsibilities.
 - Keep comments sparse and only where they clarify non-obvious behavior.
 - Keep SDK-required C configuration macros in their expected uppercase form.
+
+## Documentation
+
+- Every class and public method carries a documentation comment in **Doxygen** format. Doxygen is
+  not obsolete - it is still the only mature C++ tool that also renders dependency, collaboration,
+  include and call graphs (through Graphviz `dot`), which is what we want. A nicer HTML front end
+  (Doxygen Awesome CSS, or Sphinx + Breathe over Doxygen's XML) is optional and does not change the
+  comments.
+- Use the `///` triple-slash form with `@` commands (not `/** */`, not `\brief`):
+  - Every class: one `/// @brief` line, plus a short paragraph when the role is not obvious.
+  - Every public method: `/// @brief`, then `@param` / `@param[out]` for each argument, `@return`
+    for non-void results, and `@note` / `@warning` for realtime-safety or lifetime caveats.
+  - Templates document `@tparam`; a header may open with a `/// @file` + `@brief`.
+  - Member variables that are kept get a trailing `///< ` comment.
+- Keep briefs to one sentence; let the naming carry the rest (see the sparse-comments rule above).
+- Private helpers are documented when their behavior is non-obvious; trivial ones need not be.
+- The generator config lives in `core/Doxyfile` (`cd core && doxygen` -> `build/doxygen/html`); it
+  has `HAVE_DOT` on for the graphs and excludes `third_party/`.

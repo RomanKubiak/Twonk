@@ -91,11 +91,19 @@ bool App::init()
         sequencerView.setExpanded(options.expandTrack, true, false);
     if (options.startPlaying)
         transport.play();
+
+    lastStep.assign(sequencer.tracks().size(), -1);
+
+    // Audio/MIDI engine. Skipped in headless screenshot runs, which have no audio device and must
+    // stay deterministic; a failure to open audio is non-fatal so the UI still comes up.
+    if (options.screenshotPath.empty() && !engine.start())
+        std::fprintf(stderr, "engine failed to start; continuing without audio\n");
     return true;
 }
 
 void App::shutdown()
 {
+    engine.stop();
     if (imguiReady) {
         ImGui_ImplSDLRenderer2_Shutdown();
         ImGui_ImplSDL2_Shutdown();
@@ -164,6 +172,7 @@ void App::drawFrame()
 
     transport.update();
     sequencer.update(transport.tick(), transport.isPlaying());
+    triggerSteps();
 
     const ImVec2 displaySize = ImGui::GetIO().DisplaySize;
     ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
@@ -189,6 +198,30 @@ void App::drawFrame()
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
     SDL_RenderClear(renderer);
     ImGui_ImplSDLRenderer2_RenderDrawData(ImGui::GetDrawData(), renderer);
+}
+
+void App::triggerSteps()
+{
+    // Control-thread producer: when a track advances onto a new active step, enqueue a note for the
+    // audio thread. Timing is at UI-frame granularity for now; moving the sequencer clock into the
+    // audio callback is the next step for sample-accurate triggers.
+    if (!engine.isRunning())
+        return;
+
+    std::vector<Track>& tracks = sequencer.tracks();
+    if (lastStep.size() != tracks.size())
+        lastStep.assign(tracks.size(), -1);
+
+    // Demo mapping: each track drives one slot of the synthesized kit seeded in Engine::start().
+    constexpr int demoKitSlots = 8;
+    for (std::size_t i = 0; i < tracks.size(); ++i) {
+        const int step = tracks[i].position();
+        if (step == lastStep[i])
+            continue;
+        lastStep[i] = step;
+        if (step >= 0 && tracks[i].step(step) && !tracks[i].isMuted())
+            engine.noteOn(static_cast<int>(i % demoKitSlots));
+    }
 }
 
 bool App::saveScreenshot() const

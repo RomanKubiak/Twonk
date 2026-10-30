@@ -1,0 +1,56 @@
+{
+    "version": "2.0.0",
+    "options": {
+        "cwd": "/home/atom/Documents/DipTrace/Projects/groovecan/core"
+    },
+    "tasks": [
+        {
+            "label": "core: build (host)",
+            "type": "shell",
+            "command": "./build.sh host",
+            "group": { "kind": "build", "isDefault": true },
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "core: build (aarch64 debug)",
+            "type": "shell",
+            "command": "./build.sh debug",
+            "group": "build",
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "core: build (aarch64 release)",
+            "type": "shell",
+            "command": "./build.sh release",
+            "group": "build",
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "core: deploy + run on Pi",
+            "type": "shell",
+            "command": "./build.sh deploy atom@groovecan run",
+            "problemMatcher": []
+        },
+        {
+            "label": "core: deploy debug to Pi",
+            "type": "shell",
+            "command": "./build.sh debug && ./build.sh deploy atom@groovecan",
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "core: gdbserver on Pi",
+            "detail": "Build debug, deploy, run under gdbserver :2345. Used by the 'Debug core on Pi (gdbserver)' launch.",
+            "type": "shell",
+            "command": "./build.sh gdbserver atom@groovecan 2345",
+            "isBackground": true,
+            "problemMatcher": {
+                "pattern": { "regexp": "^$" },
+                "background": {
+                    "activeOnStart": true,
+                    "beginsPattern": ".*gdbserver on .*",
+                    "endsPattern": ".*Listening on port.*"
+                }
+            }
+        }
+    ]
+}

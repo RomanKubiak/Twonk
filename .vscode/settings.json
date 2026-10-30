@@ -1,3 +1,9 @@
 {
-    "cmake.sourceDirectory": "/home/atom/Documents/DipTrace/Projects/groovecan/core"
+    "cmake.sourceDirectory": "/home/atom/Documents/DipTrace/Projects/groovecan/core",
+    "// build note": "The real build runs in the podman image via core/build.sh (tasks.json), not VS Code's host CMake; configure-on-open is off so CMake Tools does not try (and fail) to configure on the host.",
+    "cmake.configureOnOpen": false,
+    "C_Cpp.default.cppStandard": "c++17",
+    "files.associations": {
+        "*.hpp": "cpp"
+    }
 }
