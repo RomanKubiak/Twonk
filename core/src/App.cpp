@@ -11,6 +11,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <string>
 #include <thread>
@@ -115,6 +116,19 @@ bool App::init()
             if (it->is_regular_file() && it->path().extension() == ".sfz")
                 sfzInstruments.push_back(it->path().string());
         std::sort(sfzInstruments.begin(), sfzInstruments.end());
+        // count the variations (<region> lines) in each instrument, to bound its VAR parameter
+        sfzVariationCounts.reserve(sfzInstruments.size());
+        for (const std::string& path : sfzInstruments) {
+            int count = 0;
+            if (std::FILE* f = std::fopen(path.c_str(), "r")) {
+                char line[256];
+                while (std::fgets(line, sizeof line, f))
+                    if (std::strstr(line, "<region>"))
+                        ++count;
+                std::fclose(f);
+            }
+            sfzVariationCounts.push_back(count > 0 ? count : 1);
+        }
     }
     registerParameters();
 
@@ -345,11 +359,15 @@ void App::applyParameter(const Parameter& param)
     const bool validTrack = track >= 0 && track < static_cast<int>(tracks.size());
 
     auto loadTrackInstrument = [&](int t) {
-        if (engine.isRunning() && !sfzInstruments.empty()) {
-            const int idx = std::min<int>(params.at(trackParamIndex(t, pInstrument)).intValue(),
-                                          static_cast<int>(sfzInstruments.size()) - 1);
+        if (sfzInstruments.empty())
+            return;
+        const int idx = std::min<int>(params.at(trackParamIndex(t, pInstrument)).intValue(),
+                                      static_cast<int>(sfzInstruments.size()) - 1);
+        if (engine.isRunning())
             engine.loadSfz(t, sfzInstruments[static_cast<std::size_t>(idx)]);
-        }
+        // bound VAR to this instrument's variation count
+        const int count = sfzVariationCounts[static_cast<std::size_t>(idx)];
+        params.at(trackParamIndex(t, pVariation)).setRange(0.0f, static_cast<float>(std::max(0, count - 1)));
     };
 
     switch (param.role()) {

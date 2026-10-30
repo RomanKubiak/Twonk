@@ -54,6 +54,13 @@ void Parameter::nudge(int steps)
     set(value() + static_cast<float>(steps) * paramStep);
 }
 
+void Parameter::setRange(float min, float max)
+{
+    paramMin = min;
+    paramMax = max >= min ? max : min;
+    set(value());  // re-clamp into the new range and bump the generation
+}
+
 void Parameter::setNormalized(float t)
 {
     set(paramMin + std::min(1.0f, std::max(0.0f, t)) * (paramMax - paramMin));

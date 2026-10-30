@@ -55,6 +55,9 @@ public:
     void set(float v);
     /// @brief Add @p steps * @ref step to the value, clamped. Safe from any thread.
     void nudge(int steps);
+    /// @brief Change the value range (and re-clamp the value). Control thread only. Used when a
+    ///        parameter's span depends on state, e.g. the variation count of a loaded instrument.
+    void setRange(float min, float max);
     /// @brief Set a normalized [0,1] value (used by MIDI CC / HUI). Safe from any thread.
     void setNormalized(float t);
     /// @brief Current value as [0,1] across the range (for sending back to a surface).

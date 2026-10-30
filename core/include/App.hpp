@@ -71,6 +71,7 @@ private:
     std::vector<std::unique_ptr<ControlSource>> controls;  ///< External automation (MIDI, I2C-HUI, ...).
     std::vector<std::uint64_t> appliedGen;  ///< Last-applied generation per parameter.
     std::vector<std::string> sfzInstruments; ///< Available SFZ instrument paths (for sample tracks).
+    std::vector<int> sfzVariationCounts;     ///< Variation (region) count per instrument, same order.
 
     Engine engine;                ///< Audio/MIDI backend.
     Transport transport;          ///< Play state and tempo.
