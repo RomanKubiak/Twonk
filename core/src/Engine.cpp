@@ -183,6 +183,8 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
     (void)input;
     auto* impl = static_cast<Impl*>(device->pUserData);
 
+    impl->sfz.applyPendingLoads();  // swap in new SFZ instruments before routing this block's notes
+
     NoteEvent event;
     while (impl->events.pop(event)) {
         const bool noteOn = event.type == NoteEvent::Type::on;

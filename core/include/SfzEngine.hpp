@@ -24,16 +24,19 @@ public:
     /// @brief Set the output sample rate (control thread, before loading).
     void setOutputSampleRate(unsigned int rate);
 
-    /// @brief Load an SFZ instrument into a slot (control thread; not realtime-safe).
+    /// @brief Load an SFZ instrument into a slot (control thread).
     /// @param slot    Slot index in [0, @ref slotCount).
     /// @param sfzPath Path to the .sfz file.
-    /// @return @c true if the instrument loaded.
-    /// @warning Not safe to call on a slot that the audio thread is currently playing; load while
-    ///          that slot is idle (hot-swap during playback is a later refinement).
+    /// @return @c true if the instrument loaded and was queued for the audio thread.
+    ///
+    /// Hot-swap safe: the file is loaded here, then handed to the audio thread through a lock-free
+    /// queue; the audio thread swaps it in at a callback boundary and hands the old instrument back
+    /// to be deleted here. The audio thread never touches an instrument being destroyed.
     bool loadInstrument(int slot, const std::string& sfzPath);
 
-    /// @brief Whether a slot has a loaded instrument.
-    bool loaded(int slot) const;
+    /// @brief Install any queued instrument swaps. Realtime; audio thread only; call once at the
+    ///        start of a callback, before @ref noteOn, so new notes reach the freshly loaded synth.
+    void applyPendingLoads();
 
     /// @brief Trigger a note on a slot's instrument. Realtime; audio thread only.
     void noteOn(int slot, int key, int velocity);
