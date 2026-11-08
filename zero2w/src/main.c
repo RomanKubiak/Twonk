@@ -1,111 +1,553 @@
+// groovecan zero visualizer - fullscreen GLSL fragment-shader player.
+//
+// Renders a fragment shader to the Pi Zero's composite output via KMS/DRM + GBM +
+// EGL + OpenGL ES 2.0 (no X, no SDL - the appliance has only libdrm + Mesa/vc4).
+// Everything else comes from the RPi3B over OSC/UDP (see core OscSender / VideoControl):
+//
+//   3B -> Zero   /<uniform> ,f v      set any float uniform by name (u_hit, u_trk0, p_speed, ...)
+//                /zero/list           ask for the shader catalog (also the 3B's keep-alive ping)
+//                /zero/shader ,s f    switch to shader file f (the old one stays if f fails)
+//   Zero -> 3B   /zero/begin ,ii      n shaders, index of the running one (-1 if none)
+//                /zero/item ,isi      index, file name, parameter count
+//                /zero/param ,iisfffs shader, param index, uniform, min, max, default, label
+//                /zero/end ,i         n shaders (the catalog is complete)
+//                /zero/current ,s     the running shader (reply to /zero/shader)
+//                /zero/error ,s       why the last /zero/shader failed
+//
+// A shader declares its tunable parameters inline, one per float uniform:
+//   uniform float p_speed;   // @param 0.0 4.0 1.0 Speed
+// (min max default label). The 3B turns them into knobs and modulation targets.
+//
+// Usage: zeroapp [shader.frag]   (default hex.frag in the shader dir)
+// Env:   ZEROAPP_OSC_PORT (default 8000), ZEROAPP_SHADER_DIR (default /usr/share/zeroapp)
+
+#include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
 #include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <time.h>
+#include <unistd.h>
 
-#include <SDL.h>
+#include <arpa/inet.h>
+#include <sys/select.h>
+#include <sys/socket.h>
 
-// 7" 1024x600 HDMI touch panel, ~6.7 px/mm
-#define WINDOW_W 1024
-#define WINDOW_H 600
+#include <xf86drm.h>
+#include <xf86drmMode.h>
+#include <gbm.h>
+#include <EGL/egl.h>
+#include <GLES2/gl2.h>
 
-// Smallest touchable thing: ~15 mm, sized for big fingers. Keep at least
-// TOUCH_GAP between neighbouring targets.
-#define TOUCH_TARGET 96
-#define TOUCH_GAP 16
+// ---- uniforms ------------------------------------------------------------
+// Every float uniform the 3B has sent, by name. Locations are re-resolved whenever the
+// program changes, so a value set before a shader switch carries over to the new shader.
+#define MAX_UNIFORMS 96
+#define NAME_LEN 32
+struct uniform { char name[NAME_LEN]; float value; GLint loc; };
+static struct uniform g_uniforms[MAX_UNIFORMS];
+static int g_uniform_count;
 
-int main(int argc, char *argv[]) {
-    bool fullscreen = false;
-    bool debug_input = false;
-    for (int i = 1; i < argc; i++) {
-        if (strcmp(argv[i], "--fullscreen") == 0) fullscreen = true;
-        if (strcmp(argv[i], "--debug-input") == 0) debug_input = true;
+static GLuint g_prog;
+static GLint u_time_loc = -1, u_res_loc = -1;
+
+static struct uniform *uniform_get(const char *name) {
+    for (int i = 0; i < g_uniform_count; i++)
+        if (strcmp(g_uniforms[i].name, name) == 0) return &g_uniforms[i];
+    if (g_uniform_count >= MAX_UNIFORMS || strlen(name) >= NAME_LEN) return NULL;
+    struct uniform *u = &g_uniforms[g_uniform_count++];
+    snprintf(u->name, sizeof u->name, "%s", name);
+    u->value = 0.0f;
+    u->loc = g_prog ? glGetUniformLocation(g_prog, name) : -1;
+    return u;
+}
+
+static void uniforms_resolve(void) {
+    for (int i = 0; i < g_uniform_count; i++)
+        g_uniforms[i].loc = glGetUniformLocation(g_prog, g_uniforms[i].name);
+    u_time_loc = glGetUniformLocation(g_prog, "u_time");
+    u_res_loc = glGetUniformLocation(g_prog, "u_resolution");
+}
+
+// ---- shader catalog ------------------------------------------------------
+#define MAX_SHADERS 32
+#define MAX_PARAMS 8
+#define FILE_LEN 64
+#define LABEL_LEN 32
+struct param { char uniform[NAME_LEN]; char label[LABEL_LEN]; float min, max, def; };
+struct shader { char file[FILE_LEN]; int nparams; struct param params[MAX_PARAMS]; };
+static struct shader g_shaders[MAX_SHADERS];
+static int g_shader_count;
+static char g_dir[256];
+static char g_current[FILE_LEN];   // file name of the running shader ("" = none)
+
+static char *read_file(const char *path) {
+    FILE *f = fopen(path, "rb");
+    if (!f) { fprintf(stderr, "open shader %s: %s\n", path, strerror(errno)); return NULL; }
+    fseek(f, 0, SEEK_END);
+    long n = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    char *buf = malloc(n + 1);
+    if (!buf || fread(buf, 1, n, f) != (size_t)n) { fclose(f); free(buf); return NULL; }
+    buf[n] = 0;
+    fclose(f);
+    return buf;
+}
+
+// Collect "uniform float NAME; // @param MIN MAX DEFAULT LABEL" lines from a shader source.
+static void parse_params(const char *src, struct shader *s) {
+    s->nparams = 0;
+    for (const char *line = src; line && *line && s->nparams < MAX_PARAMS;) {
+        const char *eol = strchr(line, '\n');
+        size_t len = eol ? (size_t)(eol - line) : strlen(line);
+        char buf[256];
+        if (len >= sizeof buf) len = sizeof buf - 1;
+        memcpy(buf, line, len);
+        buf[len] = 0;
+        line = eol ? eol + 1 : NULL;
+
+        const char *tag = strstr(buf, "@param");
+        struct param p = {0};
+        if (!tag || sscanf(buf, " uniform float %31[A-Za-z0-9_]", p.uniform) != 1) continue;
+        int used = 0;
+        if (sscanf(tag + 6, " %f %f %f %n", &p.min, &p.max, &p.def, &used) < 3) continue;
+        const char *label = tag + 6 + used;
+        snprintf(p.label, sizeof p.label, "%s", *label ? label : p.uniform);
+        for (char *e = p.label + strlen(p.label); e > p.label && (e[-1] == ' ' || e[-1] == '\r'); ) *--e = 0;
+        if (p.max <= p.min) p.max = p.min + 1.0f;
+        s->params[s->nparams++] = p;
+    }
+}
+
+static int cmp_shader(const void *a, const void *b) {
+    return strcmp(((const struct shader *)a)->file, ((const struct shader *)b)->file);
+}
+
+// Rescan the shader dir: called on every catalog request, so shaders pushed with
+// `os.sh app` show up on the 3B without restarting anything.
+static void catalog_scan(void) {
+    g_shader_count = 0;
+    DIR *d = opendir(g_dir);
+    if (!d) { fprintf(stderr, "shader dir %s: %s\n", g_dir, strerror(errno)); return; }
+    struct dirent *e;
+    while ((e = readdir(d)) && g_shader_count < MAX_SHADERS) {
+        size_t n = strlen(e->d_name);
+        if (n < 6 || n >= FILE_LEN || strcmp(e->d_name + n - 5, ".frag") != 0) continue;
+        char path[512];
+        snprintf(path, sizeof path, "%s/%s", g_dir, e->d_name);
+        char *src = read_file(path);
+        if (!src) continue;
+        struct shader *s = &g_shaders[g_shader_count++];
+        snprintf(s->file, sizeof s->file, "%.63s", e->d_name);
+        parse_params(src, s);
+        free(src);
+    }
+    closedir(d);
+    qsort(g_shaders, g_shader_count, sizeof g_shaders[0], cmp_shader);
+}
+
+static int catalog_find(const char *file) {
+    for (int i = 0; i < g_shader_count; i++)
+        if (strcmp(g_shaders[i].file, file) == 0) return i;
+    return -1;
+}
+
+// ---- GL helpers ----------------------------------------------------------
+static char g_gl_error[256];
+
+static GLuint compile(GLenum type, const char *src) {
+    GLuint s = glCreateShader(type);
+    glShaderSource(s, 1, &src, NULL);
+    glCompileShader(s);
+    GLint ok = 0;
+    glGetShaderiv(s, GL_COMPILE_STATUS, &ok);
+    if (!ok) {
+        char log[2048] = {0};
+        glGetShaderInfoLog(s, sizeof log, NULL, log);
+        fprintf(stderr, "shader compile failed:\n%s\n", log);
+        snprintf(g_gl_error, sizeof g_gl_error, "compile: %.200s", log);
+        glDeleteShader(s);
+        return 0;
+    }
+    return s;
+}
+
+static const char *VERT =
+    "attribute vec2 pos;\n"
+    "void main(){ gl_Position = vec4(pos, 0.0, 1.0); }\n";
+
+// Build vertex + fragment into a program. Returns 0 (and leaves the running one alone) on error.
+static GLuint build_program(const char *frag) {
+    GLuint vs = compile(GL_VERTEX_SHADER, VERT);
+    GLuint fs = vs ? compile(GL_FRAGMENT_SHADER, frag) : 0;
+    if (!vs || !fs) { if (vs) glDeleteShader(vs); return 0; }
+    GLuint prog = glCreateProgram();
+    glAttachShader(prog, vs);
+    glAttachShader(prog, fs);
+    glBindAttribLocation(prog, 0, "pos");
+    glLinkProgram(prog);
+    glDeleteShader(vs);   // flagged; freed with the program
+    glDeleteShader(fs);
+    GLint ok = 0;
+    glGetProgramiv(prog, GL_LINK_STATUS, &ok);
+    if (!ok) {
+        char log[2048] = {0};
+        glGetProgramInfoLog(prog, sizeof log, NULL, log);
+        fprintf(stderr, "link failed:\n%s\n", log);
+        snprintf(g_gl_error, sizeof g_gl_error, "link: %.200s", log);
+        glDeleteProgram(prog);
+        return 0;
+    }
+    return prog;
+}
+
+// Load a shader from @p path and make it current. On success its @param defaults are applied,
+// so a shader looks right on its own before the 3B starts streaming values.
+static bool load_shader(const char *path) {
+    char *frag = read_file(path);
+    if (!frag) { snprintf(g_gl_error, sizeof g_gl_error, "cannot read %s", path); return false; }
+    GLuint prog = build_program(frag);
+    struct shader meta;
+    parse_params(frag, &meta);
+    free(frag);
+    if (!prog) return false;
+
+    if (g_prog) glDeleteProgram(g_prog);
+    g_prog = prog;
+    glUseProgram(g_prog);
+    uniforms_resolve();
+    for (int i = 0; i < meta.nparams; i++) {
+        struct uniform *u = uniform_get(meta.params[i].uniform);
+        if (u) u->value = meta.params[i].def;
+    }
+    const char *base = strrchr(path, '/');
+    snprintf(g_current, sizeof g_current, "%s", base ? base + 1 : path);
+    printf("zeroapp: shader %s (%d params)\n", g_current, meta.nparams);
+    return true;
+}
+
+// ---- DRM / GBM -----------------------------------------------------------
+struct drm {
+    int fd;
+    drmModeModeInfo mode;
+    uint32_t conn_id, crtc_id;
+    drmModeCrtc *saved_crtc;
+};
+
+static int drm_open(struct drm *d) {
+    // The composite pipe is on the first (usually only) DRM device here.
+    const char *dev = "/dev/dri/card0";
+    d->fd = open(dev, O_RDWR | O_CLOEXEC);
+    if (d->fd < 0) { fprintf(stderr, "open %s: %s\n", dev, strerror(errno)); return -1; }
+
+    drmModeRes *res = drmModeGetResources(d->fd);
+    if (!res) { fprintf(stderr, "drmModeGetResources: %s\n", strerror(errno)); return -1; }
+
+    drmModeConnector *conn = NULL;
+    for (int i = 0; i < res->count_connectors; i++) {
+        conn = drmModeGetConnector(d->fd, res->connectors[i]);
+        if (conn && conn->connection == DRM_MODE_CONNECTED && conn->count_modes > 0) break;
+        if (conn) { drmModeFreeConnector(conn); conn = NULL; }
+    }
+    if (!conn) { fprintf(stderr, "no connected connector\n"); drmModeFreeResources(res); return -1; }
+
+    d->mode = conn->modes[0];                 // the current/preferred mode (composite PAL)
+    d->conn_id = conn->connector_id;
+
+    // Pick the CRTC the connector's encoder drives.
+    drmModeEncoder *enc = drmModeGetEncoder(d->fd, conn->encoder_id);
+    d->crtc_id = enc ? enc->crtc_id : res->crtcs[0];
+    if (enc) drmModeFreeEncoder(enc);
+    d->saved_crtc = drmModeGetCrtc(d->fd, d->crtc_id);
+
+    printf("zeroapp: %s %ux%u@%u\n", conn->modes[0].name,
+           d->mode.hdisplay, d->mode.vdisplay, d->mode.vrefresh);
+    drmModeFreeConnector(conn);
+    drmModeFreeResources(res);
+    return 0;
+}
+
+// Per-bo framebuffer, cached on the gbm_bo so we add it to DRM only once.
+struct fb { uint32_t id; };
+static void fb_destroy(struct gbm_bo *bo, void *data) {
+    struct fb *fb = data;
+    if (fb) {
+        if (fb->id) drmModeRmFB(gbm_device_get_fd(gbm_bo_get_device(bo)), fb->id);
+        free(fb);
+    }
+}
+static uint32_t fb_for_bo(int fd, struct gbm_bo *bo) {
+    struct fb *fb = gbm_bo_get_user_data(bo);
+    if (fb) return fb->id;
+    fb = calloc(1, sizeof *fb);
+    uint32_t w = gbm_bo_get_width(bo), h = gbm_bo_get_height(bo);
+    uint32_t stride = gbm_bo_get_stride(bo), handle = gbm_bo_get_handle(bo).u32;
+    if (drmModeAddFB(fd, w, h, 24, 32, stride, handle, &fb->id)) {
+        fprintf(stderr, "drmModeAddFB: %s\n", strerror(errno));
+        free(fb);
+        return 0;
+    }
+    gbm_bo_set_user_data(bo, fb, fb_destroy);
+    return fb->id;
+}
+
+static void page_flip_handler(int fd, unsigned frame, unsigned sec, unsigned usec, void *data) {
+    (void)fd; (void)frame; (void)sec; (void)usec;
+    *(int *)data = 0;   // clear the caller's "waiting" flag
+}
+
+// ---- OSC ----------------------------------------------------------------
+static int osc_open(int port) {
+    int fd = socket(AF_INET, SOCK_DGRAM, 0);
+    if (fd < 0) return -1;
+    int flags = fcntl(fd, F_GETFL, 0);
+    fcntl(fd, F_SETFL, flags | O_NONBLOCK);
+    struct sockaddr_in a = {0};
+    a.sin_family = AF_INET;
+    a.sin_addr.s_addr = htonl(INADDR_ANY);
+    a.sin_port = htons((uint16_t)port);
+    if (bind(fd, (struct sockaddr *)&a, sizeof a) < 0) { close(fd); return -1; }
+    return fd;
+}
+
+static int pad4(int n) { return (n + 3) & ~3; }
+
+// Outgoing message builder: osc_begin(path, types), then one osc_put_* per type tag.
+struct osc_out { unsigned char buf[512]; int n; bool overflow; };
+
+static void osc_put_raw(struct osc_out *m, const void *p, int len) {
+    if (m->n + len > (int)sizeof m->buf) { m->overflow = true; return; }
+    memcpy(m->buf + m->n, p, len);
+    m->n += len;
+}
+static void osc_put_s(struct osc_out *m, const char *s) {
+    int len = (int)strlen(s) + 1, padded = pad4(len);
+    if (m->n + padded > (int)sizeof m->buf) { m->overflow = true; return; }
+    memset(m->buf + m->n, 0, padded);
+    memcpy(m->buf + m->n, s, len);
+    m->n += padded;
+}
+static void osc_put_i(struct osc_out *m, int32_t v) {
+    uint32_t be = htonl((uint32_t)v);
+    osc_put_raw(m, &be, 4);
+}
+static void osc_put_f(struct osc_out *m, float f) {
+    uint32_t v;
+    memcpy(&v, &f, 4);
+    osc_put_i(m, (int32_t)v);
+}
+static void osc_begin(struct osc_out *m, const char *path, const char *types) {
+    m->n = 0;
+    m->overflow = false;
+    osc_put_s(m, path);
+    char tt[16];
+    snprintf(tt, sizeof tt, ",%s", types);
+    osc_put_s(m, tt);
+}
+static void osc_send(int fd, const struct osc_out *m, const struct sockaddr_in *to) {
+    if (!m->overflow) sendto(fd, m->buf, m->n, 0, (const struct sockaddr *)to, sizeof *to);
+}
+
+static void send_catalog(int fd, const struct sockaddr_in *to) {
+    catalog_scan();
+    struct osc_out m;
+    osc_begin(&m, "/zero/begin", "ii");
+    osc_put_i(&m, g_shader_count);
+    osc_put_i(&m, catalog_find(g_current));
+    osc_send(fd, &m, to);
+    for (int i = 0; i < g_shader_count; i++) {
+        const struct shader *s = &g_shaders[i];
+        osc_begin(&m, "/zero/item", "isi");
+        osc_put_i(&m, i);
+        osc_put_s(&m, s->file);
+        osc_put_i(&m, s->nparams);
+        osc_send(fd, &m, to);
+        for (int p = 0; p < s->nparams; p++) {
+            const struct param *pp = &s->params[p];
+            osc_begin(&m, "/zero/param", "iisfffs");
+            osc_put_i(&m, i);
+            osc_put_i(&m, p);
+            osc_put_s(&m, pp->uniform);
+            osc_put_f(&m, pp->min);
+            osc_put_f(&m, pp->max);
+            osc_put_f(&m, pp->def);
+            osc_put_s(&m, pp->label);
+            osc_send(fd, &m, to);
+        }
+    }
+    osc_begin(&m, "/zero/end", "i");
+    osc_put_i(&m, g_shader_count);
+    osc_send(fd, &m, to);
+}
+
+static void send_string(int fd, const struct sockaddr_in *to, const char *path, const char *s) {
+    struct osc_out m;
+    osc_begin(&m, path, "s");
+    osc_put_s(&m, s);
+    osc_send(fd, &m, to);
+}
+
+// Handle one incoming OSC message. Bundles are not used by the 3B and are ignored.
+static void osc_handle(int fd, const unsigned char *buf, int n, const struct sockaddr_in *from) {
+    int alen = (int)strnlen((const char *)buf, n);
+    if (alen >= n || buf[0] != '/') return;
+    const char *path = (const char *)buf;
+    int off = pad4(alen + 1);
+    const char *types = "";
+    if (off < n && buf[off] == ',') {
+        int tlen = (int)strnlen((const char *)(buf + off), n - off);
+        if (off + tlen >= n) return;
+        types = (const char *)(buf + off + 1);
+        off += pad4(tlen + 1);
     }
 
-    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_EVENTS) != 0) {
-        fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
+    if (strcmp(path, "/zero/list") == 0) {
+        send_catalog(fd, from);
+        return;
+    }
+    if (strcmp(path, "/zero/shader") == 0) {
+        if (types[0] != 's' || off >= n) return;
+        char file[FILE_LEN];
+        int slen = (int)strnlen((const char *)(buf + off), n - off);
+        if (slen >= n - off) return;
+        snprintf(file, sizeof file, "%s", (const char *)(buf + off));
+        // plain file names from the shader dir only - never a path from the network
+        if (strchr(file, '/') || strstr(file, ".frag") == NULL) {
+            send_string(fd, from, "/zero/error", "bad shader name");
+        } else if (strcmp(file, g_current) != 0) {
+            char p[512];
+            snprintf(p, sizeof p, "%s/%s", g_dir, file);
+            g_gl_error[0] = 0;
+            if (!load_shader(p)) send_string(fd, from, "/zero/error", g_gl_error[0] ? g_gl_error : "load failed");
+        }
+        send_string(fd, from, "/zero/current", g_current);
+        return;
+    }
+
+    // Anything else: a float uniform, "/u_hit ,f 0.8" -> uniform float u_hit.
+    if (types[0] != 'f' || off + 4 > n) return;
+    uint32_t v = ((uint32_t)buf[off] << 24) | ((uint32_t)buf[off + 1] << 16) | ((uint32_t)buf[off + 2] << 8) | buf[off + 3];
+    float f;
+    memcpy(&f, &v, sizeof f);
+    struct uniform *u = uniform_get(path + 1);
+    if (u) u->value = f;
+}
+
+static void osc_drain(int fd) {
+    unsigned char buf[1024];
+    struct sockaddr_in from;
+    socklen_t flen = sizeof from;
+    ssize_t n;
+    while ((n = recvfrom(fd, buf, sizeof buf - 1, 0, (struct sockaddr *)&from, &flen)) > 0) {
+        buf[n] = 0;
+        osc_handle(fd, buf, (int)n, &from);
+        flen = sizeof from;
+    }
+}
+
+// ---- main ----------------------------------------------------------------
+int main(int argc, char **argv) {
+    const char *dir = getenv("ZEROAPP_SHADER_DIR");
+    snprintf(g_dir, sizeof g_dir, "%s", dir ? dir : "/usr/share/zeroapp");
+    const char *arg = argc > 1 ? argv[1] : "hex.frag";
+    char path[512];
+    if (strchr(arg, '/')) snprintf(path, sizeof path, "%s", arg);
+    else snprintf(path, sizeof path, "%s/%s", g_dir, arg);
+
+    struct drm d = {0};
+    if (drm_open(&d)) return 1;
+
+    struct gbm_device *gbm = gbm_create_device(d.fd);
+    struct gbm_surface *gs = gbm_surface_create(
+        gbm, d.mode.hdisplay, d.mode.vdisplay, GBM_FORMAT_XRGB8888,
+        GBM_BO_USE_SCANOUT | GBM_BO_USE_RENDERING);
+    if (!gbm || !gs) { fprintf(stderr, "gbm init failed\n"); return 1; }
+
+    EGLDisplay dpy = eglGetDisplay((EGLNativeDisplayType)gbm);
+    eglInitialize(dpy, NULL, NULL);
+    eglBindAPI(EGL_OPENGL_ES_API);
+    EGLint cfg_attr[] = {
+        EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
+        EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8,
+        EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT, EGL_NONE };
+    EGLConfig cfg;
+    EGLint ncfg;
+    // Prefer a config whose native visual matches our GBM format.
+    EGLConfig cfgs[32];
+    eglChooseConfig(dpy, cfg_attr, cfgs, 32, &ncfg);
+    cfg = cfgs[0];
+    for (int i = 0; i < ncfg; i++) {
+        EGLint id;
+        eglGetConfigAttrib(dpy, cfgs[i], EGL_NATIVE_VISUAL_ID, &id);
+        if (id == GBM_FORMAT_XRGB8888) { cfg = cfgs[i]; break; }
+    }
+    EGLint ctx_attr[] = { EGL_CONTEXT_CLIENT_VERSION, 2, EGL_NONE };
+    EGLContext ctx = eglCreateContext(dpy, cfg, EGL_NO_CONTEXT, ctx_attr);
+    EGLSurface surf = eglCreateWindowSurface(dpy, cfg, (EGLNativeWindowType)gs, NULL);
+    if (ctx == EGL_NO_CONTEXT || surf == EGL_NO_SURFACE) {
+        fprintf(stderr, "EGL context/surface failed\n");
         return 1;
     }
+    eglMakeCurrent(dpy, surf, surf, ctx);
 
-    Uint32 flags = fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0;
-    SDL_Window *win = SDL_CreateWindow("groovecan", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-                                       WINDOW_W, WINDOW_H, flags);
-    if (!win) {
-        fprintf(stderr, "SDL_CreateWindow: %s\n", SDL_GetError());
-        SDL_Quit();
-        return 1;
-    }
+    // The startup shader must work; later switches over OSC fall back to the running one.
+    if (!load_shader(path)) return 1;
 
-    SDL_Renderer *ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
-    if (!ren) ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_SOFTWARE);
-    if (!ren) {
-        fprintf(stderr, "SDL_CreateRenderer: %s\n", SDL_GetError());
-        SDL_DestroyWindow(win);
-        SDL_Quit();
-        return 1;
-    }
-    // Fixed logical resolution, scaled to whatever display is attached
-    SDL_RenderSetLogicalSize(ren, WINDOW_W, WINDOW_H);
+    // Fullscreen triangle (covers clip space; gl_FragCoord drives the shader).
+    static const GLfloat tri[] = { -1.f, -1.f, 3.f, -1.f, -1.f, 3.f };
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, tri);
+    glViewport(0, 0, d.mode.hdisplay, d.mode.vdisplay);
 
-    printf("groovecan zero2w: SDL %d.%d.%d, video driver %s\n",
-           SDL_MAJOR_VERSION, SDL_MINOR_VERSION, SDL_PATCHLEVEL, SDL_GetCurrentVideoDriver());
-    printf("touch devices: %d\n", SDL_GetNumTouchDevices());
-    fflush(stdout);
+    int osc = osc_open(getenv("ZEROAPP_OSC_PORT") ? atoi(getenv("ZEROAPP_OSC_PORT")) : 8000);
+    if (osc < 0) fprintf(stderr, "zeroapp: OSC disabled (bind failed)\n");
 
-    // Touch comes in as SDL_FINGER* events (KMSDRM does not synthesize mouse
-    // events from it). The mouse path is kept for desktop testing; mouse events
-    // synthesized from touch are ignored so a touch is not handled twice.
-    // No pointer on the touch panel.
-    if (fullscreen) SDL_ShowCursor(SDL_DISABLE);
+    // First frame -> set the CRTC, then page-flip from here on.
+    struct gbm_bo *bo = NULL, *prev = NULL;
+    struct timespec t0;
+    clock_gettime(CLOCK_MONOTONIC, &t0);
 
-    int x = WINDOW_W / 2, y = WINDOW_H / 2;
-    bool held = false;
-    bool running = true;
-    while (running) {
-        SDL_Event ev;
-        while (SDL_PollEvent(&ev)) {
-            if (debug_input) {
-                if (ev.type == SDL_FINGERDOWN || ev.type == SDL_FINGERUP || ev.type == SDL_FINGERMOTION)
-                    printf("finger %#x id=%lld x=%.3f y=%.3f\n", ev.type, (long long)ev.tfinger.fingerId,
-                           ev.tfinger.x, ev.tfinger.y);
-                if (ev.type == SDL_MOUSEBUTTONDOWN || ev.type == SDL_MOUSEBUTTONUP)
-                    printf("mouse %#x button=%d x=%d y=%d\n", ev.type, ev.button.button, ev.button.x, ev.button.y);
-                fflush(stdout);
-            }
-            if (ev.type == SDL_QUIT) running = false;
-            if (ev.type == SDL_KEYDOWN && ev.key.keysym.sym == SDLK_ESCAPE) running = false;
-            // Finger coordinates are normalized 0..1 over the logical canvas
-            if (ev.type == SDL_FINGERDOWN || ev.type == SDL_FINGERMOTION) {
-                held = true;
-                x = (int)(ev.tfinger.x * WINDOW_W);
-                y = (int)(ev.tfinger.y * WINDOW_H);
-            }
-            if (ev.type == SDL_FINGERUP) held = false;
-            if (ev.type == SDL_MOUSEBUTTONDOWN && ev.button.which != SDL_TOUCH_MOUSEID &&
-                ev.button.button == SDL_BUTTON_LEFT) {
-                held = true;
-                x = ev.button.x;
-                y = ev.button.y;
-            }
-            if (ev.type == SDL_MOUSEBUTTONUP && ev.button.which != SDL_TOUCH_MOUSEID &&
-                ev.button.button == SDL_BUTTON_LEFT)
-                held = false;
-            if (ev.type == SDL_MOUSEMOTION && ev.motion.which != SDL_TOUCH_MOUSEID && held) {
-                x = ev.motion.x;
-                y = ev.motion.y;
+    bool first = true;
+    while (1) {
+        if (osc >= 0) osc_drain(osc);
+
+        struct timespec now;
+        clock_gettime(CLOCK_MONOTONIC, &now);
+        float t = (now.tv_sec - t0.tv_sec) + (now.tv_nsec - t0.tv_nsec) * 1e-9f;
+
+        if (u_time_loc >= 0) glUniform1f(u_time_loc, t);
+        if (u_res_loc >= 0) glUniform2f(u_res_loc, (float)d.mode.hdisplay, (float)d.mode.vdisplay);
+        for (int i = 0; i < g_uniform_count; i++)
+            if (g_uniforms[i].loc >= 0) glUniform1f(g_uniforms[i].loc, g_uniforms[i].value);
+
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+        eglSwapBuffers(dpy, surf);
+
+        bo = gbm_surface_lock_front_buffer(gs);
+        uint32_t fb = fb_for_bo(d.fd, bo);
+        if (first) {
+            drmModeSetCrtc(d.fd, d.crtc_id, fb, 0, 0, &d.conn_id, 1, &d.mode);
+            first = false;
+        } else {
+            int waiting = 1;
+            if (drmModePageFlip(d.fd, d.crtc_id, fb, DRM_MODE_PAGE_FLIP_EVENT, &waiting) == 0) {
+                drmEventContext ev = { .version = 2, .page_flip_handler = page_flip_handler };
+                while (waiting) {
+                    fd_set fds;
+                    FD_ZERO(&fds);
+                    FD_SET(d.fd, &fds);
+                    if (select(d.fd + 1, &fds, NULL, NULL, NULL) <= 0) break;
+                    drmHandleEvent(d.fd, &ev);   // calls page_flip_handler -> clears waiting
+                }
+            } else {
+                drmModeSetCrtc(d.fd, d.crtc_id, fb, 0, 0, &d.conn_id, 1, &d.mode);
             }
         }
-
-        SDL_SetRenderDrawColor(ren, 16, 16, 24, 255);
-        SDL_RenderClear(ren);
-        if (held) SDL_SetRenderDrawColor(ren, 255, 210, 80, 255);
-        else SDL_SetRenderDrawColor(ren, 255, 160, 0, 255);
-        SDL_Rect r = { x - TOUCH_TARGET / 2, y - TOUCH_TARGET / 2, TOUCH_TARGET, TOUCH_TARGET };
-        SDL_RenderFillRect(ren, &r);
-        SDL_RenderPresent(ren);
+        if (prev) gbm_surface_release_buffer(gs, prev);
+        prev = bo;
     }
-
-    SDL_DestroyRenderer(ren);
-    SDL_DestroyWindow(win);
-    SDL_Quit();
     return 0;
 }

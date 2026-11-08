@@ -6,10 +6,10 @@
 set -eu
 
 BUS=1
-ADDR=0x21      # second MCP23017 on the IO HAT
-BIT=1          # GPA1 -> Zero RUN
-IODIR=0x00     # IODIRA
-OLAT=0x14      # OLATA
+ADDR=0x21      # MCP23017 on the IO HAT wired to the Zero RUN pad
+BIT=0          # GPB0 (chip pin 1) -> Zero RUN
+IODIR=0x01     # IODIRB
+OLAT=0x15      # OLATB
 MS=${1:-100}
 
 mask=$((1 << BIT))

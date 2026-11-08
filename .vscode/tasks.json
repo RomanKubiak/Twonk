@@ -1,14 +1,59 @@
 {
+    // build / run / deploy / debug are the everyday tasks; the targets are the Pi 3B and, for the
+    // shaders in shaders/, the Pi Zero behind it. A Zero that is off only warns on run and debug.
     "version": "2.0.0",
     "options": {
         "cwd": "/home/atom/Documents/DipTrace/Projects/groovecan/core"
     },
     "tasks": [
         {
+            "label": "build",
+            "detail": "Release build for the Pi 3B (aarch64).",
+            "type": "shell",
+            "command": "./build.sh release",
+            "group": { "kind": "build", "isDefault": true },
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "run",
+            "detail": "Copy shaders to the Zero, build, deploy and run on the Pi in this terminal. Ctrl-C hands the screen back to the boot service.",
+            "type": "shell",
+            "command": "(../zero2w/os/os.sh shaders atom@groovecan || echo 'warning: shaders not copied, is the Zero up?') && ./build.sh release && ./build.sh deploy atom@groovecan run",
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "deploy",
+            "detail": "Build, install on the Pi 3B and restart the app, then copy shaders to the Zero.",
+            "type": "shell",
+            "command": "./build.sh release && ./build.sh deploy atom@groovecan && ../zero2w/os/os.sh shaders atom@groovecan",
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "debug",
+            "detail": "Copy shaders to the Zero, install a debug build on the Pi and stop the service. Used by the 'Debug core on Pi (gdb over SSH)' launch.",
+            "type": "shell",
+            "command": "(../zero2w/os/os.sh shaders atom@groovecan || echo 'warning: shaders not copied, is the Zero up?') && ./build.sh debug && ./build.sh deploy atom@groovecan && ssh atom@groovecan sudo systemctl stop groovecan",
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "debug: restart app",
+            "detail": "After a debug session: the boot service takes the screen back (still the debug build until the next deploy).",
+            "type": "shell",
+            "command": "ssh atom@groovecan sudo systemctl start groovecan",
+            "problemMatcher": []
+        },
+        {
+            "label": "shaders: copy to Zero",
+            "detail": "Make the running Zero's shaders match shaders/ and restart its app. Lasts until the Zero reboots.",
+            "type": "shell",
+            "command": "../zero2w/os/os.sh shaders atom@groovecan",
+            "problemMatcher": []
+        },
+        {
             "label": "core: build (host)",
             "type": "shell",
             "command": "./build.sh host",
-            "group": { "kind": "build", "isDefault": true },
+            "group": "build",
             "problemMatcher": "$gcc"
         },
         {
@@ -19,29 +64,10 @@
             "problemMatcher": "$gcc"
         },
         {
-            "label": "core: build (aarch64 release)",
-            "type": "shell",
-            "command": "./build.sh release",
-            "group": "build",
-            "problemMatcher": "$gcc"
-        },
-        {
-            "label": "core: deploy + run on Pi",
-            "type": "shell",
-            "command": "./build.sh deploy atom@groovecan run",
-            "problemMatcher": []
-        },
-        {
-            "label": "core: deploy debug to Pi",
-            "type": "shell",
-            "command": "./build.sh debug && ./build.sh deploy atom@groovecan",
-            "problemMatcher": "$gcc"
-        },
-        {
             "label": "core: gdbserver on Pi",
             "detail": "Build debug, deploy, run under gdbserver :2345. Used by the 'Debug core on Pi (gdbserver)' launch.",
             "type": "shell",
-            "command": "./build.sh gdbserver atom@groovecan 2345",
+            "command": "(../zero2w/os/os.sh shaders atom@groovecan || echo 'warning: shaders not copied, is the Zero up?') && ./build.sh gdbserver atom@groovecan 2345",
             "isBackground": true,
             "problemMatcher": {
                 "pattern": { "regexp": "^$" },

@@ -14,7 +14,12 @@ CONFIG_USB_CONFIGFS_ECM=y
 CONFIG_USB_CONFIGFS_ACM=y
 CONFIG_CONFIGFS_FS=y
 
-# Composite video out (TV pad): vc4 KMS + fbdev emulation gives /dev/fb0 for fbanim.
+# Composite video out (TV pad): vc4 KMS gives /dev/dri/card0 (GLES via Mesa, for zeroapp)
+# and fbdev emulation gives /dev/fb0 for fbanim. DRM_VC4 hard-depends on SND && SND_SOC, so
+# those must be built-in too or DRM_VC4 silently falls back to =m (and post-build deletes
+# /lib/modules, leaving no vc4 at boot -> no /dev/dri).
+CONFIG_SND=y
+CONFIG_SND_SOC=y
 CONFIG_DRM=y
 CONFIG_DRM_VC4=y
 CONFIG_DRM_FBDEV_EMULATION=y

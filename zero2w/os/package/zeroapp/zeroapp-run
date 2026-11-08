@@ -1,0 +1,11 @@
+#!/bin/sh
+# Supervisor for zeroapp: run it, and relaunch if it exits or is killed.
+# This is what makes hot-updates work: push a new /usr/bin/zeroapp from the 3B,
+# then `killall zeroapp` (or `/etc/init.d/S90zeroapp restart`) and the loop
+# re-execs the fresh binary - no reboot, no image rebuild.
+SHADER="${ZEROAPP_SHADER:-hex.frag}"
+while true; do
+    /usr/bin/zeroapp "$SHADER"
+    echo "zeroapp exited ($?); relaunching in 1s" >&2
+    sleep 1
+done

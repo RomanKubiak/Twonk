@@ -1,0 +1,13 @@
+config BR2_PACKAGE_ZEROAPP
+	bool "zeroapp"
+	depends on BR2_PACKAGE_HAS_LIBEGL
+	depends on BR2_PACKAGE_HAS_LIBGLES
+	depends on BR2_PACKAGE_HAS_LIBGBM
+	select BR2_PACKAGE_LIBDRM
+	help
+	  groovecan zero GLSL shader visualizer: renders a fragment shader
+	  fullscreen over KMS/DRM + GBM + EGL + OpenGL ES 2.0 and reacts to
+	  OSC uniforms streamed from the RPi3B. Built from zero2w/src.
+
+comment "zeroapp needs an EGL/GLES/GBM provider (enable mesa3d, vc4 gallium)"
+	depends on !(BR2_PACKAGE_HAS_LIBEGL && BR2_PACKAGE_HAS_LIBGLES && BR2_PACKAGE_HAS_LIBGBM)

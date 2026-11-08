@@ -1,0 +1,26 @@
+#!/bin/sh
+# Start the groovecan zero visualizer under its respawn supervisor.
+PIDFILE=/var/run/zeroapp.pid
+
+case "$1" in
+    start)
+        printf "Starting zeroapp: "
+        start-stop-daemon -S -q -b -m -p $PIDFILE -x /usr/bin/zeroapp-run && echo OK || echo FAIL
+        ;;
+    stop)
+        printf "Stopping zeroapp: "
+        start-stop-daemon -K -q -p $PIDFILE
+        killall zeroapp 2>/dev/null
+        rm -f $PIDFILE
+        echo OK
+        ;;
+    restart)
+        "$0" stop
+        sleep 1
+        "$0" start
+        ;;
+    *)
+        echo "usage: $0 {start|stop|restart}"
+        exit 1
+        ;;
+esac

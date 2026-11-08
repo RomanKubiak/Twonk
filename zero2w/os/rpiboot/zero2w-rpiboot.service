@@ -10,7 +10,7 @@ Before=shutdown.target
 
 [Service]
 # The Zero is powered by the USB hub and survives a 3B reboot or a service restart: pull its
-# RUN pad (MCP23017 0x21 GPA1) so it always starts from the boot ROM with the current files.
+# RUN pad (MCP23017 0x21 GPB0) so it always starts from the boot ROM with the current files.
 ExecStartPre=-/usr/local/sbin/zero-reset
 ExecStart=/usr/bin/rpiboot -l -d /srv/zero2w/boot
 Restart=always

@@ -1,4 +1,4 @@
-// groovecan tweaks for the Zero 2 W, loaded with dtoverlay=groovecan (after dwc2).
+// groovecan tweaks for the Pi Zero (W), loaded with dtoverlay=groovecan (after dwc2).
 /dts-v1/;
 /plugin/;
 
@@ -11,6 +11,25 @@
 		target = <&usb>;
 		__overlay__ {
 			maximum-speed = "full-speed";
+		};
+	};
+
+	// Debug console on header pins 8/10. The mainline Zero W tree routes the PL011 to the
+	// Bluetooth chip (GPIO30-33) and the Raspberry Pi disable-bt overlay does not undo that, so
+	// the firmware's log reached the header but the kernel's did not. Mux the PL011 onto
+	// GPIO14/15 instead and drop the Bluetooth serdev child so ttyAMA0 is a plain tty again.
+	fragment@1 {
+		target = <&uart0>;
+		__overlay__ {
+			pinctrl-names = "default";
+			pinctrl-0 = <&uart0_gpio14>;
+		};
+	};
+
+	fragment@2 {
+		target-path = "/soc/serial@7e201000/bluetooth";
+		__overlay__ {
+			status = "disabled";
 		};
 	};
 };

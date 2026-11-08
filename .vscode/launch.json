@@ -16,9 +16,7 @@
             "MIMode": "gdb",
             "miDebuggerPath": "/usr/bin/gdb",
             "preLaunchTask": "core: build (host)",
-            "setupCommands": [
-                { "text": "set source-map /src /home/atom/Documents/DipTrace/Projects/groovecan/core", "ignoreFailures": true }
-            ]
+            "sourceFileMap": { "/src": "/home/atom/Documents/DipTrace/Projects/groovecan/core" }
         },
         {
             "name": "Debug core on Pi (gdbserver)",
@@ -31,9 +29,9 @@
             "miDebuggerPath": "/usr/bin/gdb-multiarch",
             "preLaunchTask": "core: gdbserver on Pi",
             "setupCommands": [
-                { "text": "set sysroot target:", "ignoreFailures": true },
-                { "text": "set source-map /src /home/atom/Documents/DipTrace/Projects/groovecan/core", "ignoreFailures": true }
-            ]
+                { "text": "set sysroot target:", "ignoreFailures": true }
+            ],
+            "sourceFileMap": { "/src": "/home/atom/Documents/DipTrace/Projects/groovecan/core" }
         },
         {
             "name": "Debug core on Pi (gdb over SSH)",
@@ -49,10 +47,13 @@
                 "pipeArgs": ["atom@groovecan"],
                 "debuggerPath": "/usr/bin/gdb"
             },
-            "preLaunchTask": "core: deploy debug to Pi",
-            "setupCommands": [
-                { "text": "set source-map /src /home/atom/Documents/DipTrace/Projects/groovecan/core", "ignoreFailures": true }
-            ]
+            "environment": [
+                { "name": "SDL_VIDEODRIVER", "value": "kmsdrm" },
+                { "name": "GROOVECAN_OSC_TARGET", "value": "10.55.0.2:8000" }
+            ],
+            "preLaunchTask": "debug",
+            "postDebugTask": "debug: restart app",
+            "sourceFileMap": { "/src": "/home/atom/Documents/DipTrace/Projects/groovecan/core" }
         }
     ]
 }

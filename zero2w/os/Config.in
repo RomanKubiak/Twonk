@@ -1,1 +1,2 @@
 source "$BR2_EXTERNAL_GROOVECAN_PATH/package/zerodisplay/Config.in"
+source "$BR2_EXTERNAL_GROOVECAN_PATH/package/zeroapp/Config.in"

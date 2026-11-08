@@ -34,3 +34,8 @@ find "$TARGET_DIR/lib/firmware" -xtype l -delete 2>/dev/null || true
 rm -rf "$TARGET_DIR/lib/modules"
 
 grep -q '10.55.0.1' "$TARGET_DIR/etc/hosts" || echo '10.55.0.1	groovecan' >> "$TARGET_DIR/etc/hosts"
+
+# Debug login over the USB ACM gadget (ttyGS0 -> /dev/ttyACM* on the 3B), so the Zero is
+# reachable even when networking/dropbear is down. Root has no password on this appliance.
+grep -q ttyGS0 "$TARGET_DIR/etc/inittab" || \
+    echo 'ttyGS0::respawn:/sbin/getty -L 115200 ttyGS0 vt100' >> "$TARGET_DIR/etc/inittab"
