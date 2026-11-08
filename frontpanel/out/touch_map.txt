@@ -1,0 +1,88 @@
+groovecan front panel -- touch surface signal map
+
+4x MPR121 on one I2C bus, 12 electrodes each; one 1x14, 1.27 mm landing per device.
+Header pin 1 and 14 are GND, pins 2..13 are ELE0..ELE11. The MPR121 breakout mounts
+on the BACK: solder to these 1.27 mm holes on the front and pass a ribbon under the FR4.
+
+J1  MPR121 @ 0x5A   strips 1..4   pad 1 at X146.92 Y79.00, 1.27 mm pitch, 1x14
+    pin  2  ELE0   strip  1  slider wedge A (wide at the bottom)
+    pin  3  ELE1   strip  1  slider wedge B (wide at the top)
+    pin  4  ELE2   strip  1  hexagon button
+    pin  5  ELE3   strip  2  slider wedge A (wide at the bottom)
+    pin  6  ELE4   strip  2  slider wedge B (wide at the top)
+    pin  7  ELE5   strip  2  hexagon button
+    pin  8  ELE6   strip  3  slider wedge A (wide at the bottom)
+    pin  9  ELE7   strip  3  slider wedge B (wide at the top)
+    pin 10  ELE8   strip  3  hexagon button
+    pin 11  ELE9   strip  4  slider wedge A (wide at the bottom)
+    pin 12  ELE10  strip  4  slider wedge B (wide at the top)
+    pin 13  ELE11  strip  4  hexagon button
+
+J2  MPR121 @ 0x5B   strips 5..8   pad 1 at X182.92 Y79.00, 1.27 mm pitch, 1x14
+    pin  2  ELE0   strip  5  slider wedge A (wide at the bottom)
+    pin  3  ELE1   strip  5  slider wedge B (wide at the top)
+    pin  4  ELE2   strip  5  hexagon button
+    pin  5  ELE3   strip  6  slider wedge A (wide at the bottom)
+    pin  6  ELE4   strip  6  slider wedge B (wide at the top)
+    pin  7  ELE5   strip  6  hexagon button
+    pin  8  ELE6   strip  7  slider wedge A (wide at the bottom)
+    pin  9  ELE7   strip  7  slider wedge B (wide at the top)
+    pin 10  ELE8   strip  7  hexagon button
+    pin 11  ELE9   strip  8  slider wedge A (wide at the bottom)
+    pin 12  ELE10  strip  8  slider wedge B (wide at the top)
+    pin 13  ELE11  strip  8  hexagon button
+
+J3  MPR121 @ 0x5C   strips 9..12   pad 1 at X225.92 Y79.00, 1.27 mm pitch, 1x14
+    pin  2  ELE0   strip  9  slider wedge A (wide at the bottom)
+    pin  3  ELE1   strip  9  slider wedge B (wide at the top)
+    pin  4  ELE2   strip  9  hexagon button
+    pin  5  ELE3   strip 10  slider wedge A (wide at the bottom)
+    pin  6  ELE4   strip 10  slider wedge B (wide at the top)
+    pin  7  ELE5   strip 10  hexagon button
+    pin  8  ELE6   strip 11  slider wedge A (wide at the bottom)
+    pin  9  ELE7   strip 11  slider wedge B (wide at the top)
+    pin 10  ELE8   strip 11  hexagon button
+    pin 11  ELE9   strip 12  slider wedge A (wide at the bottom)
+    pin 12  ELE10  strip 12  slider wedge B (wide at the top)
+    pin 13  ELE11  strip 12  hexagon button
+
+J4  MPR121 @ 0x5D   strips 13..16   pad 1 at X261.92 Y79.00, 1.27 mm pitch, 1x14
+    pin  2  ELE0   strip 13  slider wedge A (wide at the bottom)
+    pin  3  ELE1   strip 13  slider wedge B (wide at the top)
+    pin  4  ELE2   strip 13  hexagon button
+    pin  5  ELE3   strip 14  slider wedge A (wide at the bottom)
+    pin  6  ELE4   strip 14  slider wedge B (wide at the top)
+    pin  7  ELE5   strip 14  hexagon button
+    pin  8  ELE6   strip 15  slider wedge A (wide at the bottom)
+    pin  9  ELE7   strip 15  slider wedge B (wide at the top)
+    pin 10  ELE8   strip 15  hexagon button
+    pin 11  ELE9   strip 16  slider wedge A (wide at the bottom)
+    pin 12  ELE10  strip 16  slider wedge B (wide at the top)
+    pin 13  ELE11  strip 16  hexagon button
+
+Sliders 48 mm tall, Y92.75..140.75; hex buttons r3.2 at Y148.0; bank A = steps 1-8, bank B = steps 9-16.
+Each wedge is 1.40 mm wide at its wide end and 0.35 mm at its narrow end.
+Everything below Y70 is free for the control section.
+
+ZIG-ZAG LIGHT SLOT -- no LED touches the copper.
+
+  A thin dashed zig-zag (a Z running the slider) is milled through the FR4: it swings
+  +/-1.15 mm inside a 3.2 mm cleared lane, 3.2 mm per half period, in 1.5 mm dashes
+  1.0 mm apart (the bridges keep the panel rigid), plus a short Z under each button LED:
+    32 dashes per strip x 16 strips = 512 dashes total.
+  Copper is pulled 0.60 mm off the whole lane, not just the slot, so no floating
+  sliver is left between the two wedges.
+
+  TOOLING (out/touch_drill.nc, a separate setup from the 2 mm panel mill):
+    tool 1  0.5 mm end mill  -- the zig-zag light slot
+    tool 2  0.7 mm drill     -- the 56 landing holes (1.27 mm pitch, 0.15 mm ring)
+  The main panel (gen_panel.py) uses the 2.0 mm end mill.
+
+  One 5 mm wide WS2812B-2020 strip at 160 LED/m (6.25 mm pitch) per strip, glued to
+  the BACK of the panel behind the slot, cut into 16 lengths of 10:
+    LED 1..8  slider bargraph, bottom to top, lighting the zig-zag
+    LED 9     between slider and button, no slot -- leave it black
+    LED 10    button indicator, lighting the button Z
+  160 LEDs total = 1.00 m of strip; chain the 16 columns left to right.
+
+Slider position = B / (A + B). Press = A + B over the idle baseline.

@@ -1,0 +1,5 @@
+(sym_lib_table
+	(version 7)
+	(lib (name "mixer") (type "KiCad") (uri "${KIPRJMOD}/mixer.kicad_sym") (options "") (descr ""))
+	(lib (name "hardware") (type "KiCad") (uri "Y:/Documents/DipTrace/Projects/groovecan/hardware.kicad_sym") (options "") (descr ""))
+)

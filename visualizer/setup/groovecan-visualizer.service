@@ -1,0 +1,20 @@
+# systemd unit: boot the Pi Zero straight into the visualizer, headless.
+# Install:
+#   sudo cp groovecan-visualizer.service /etc/systemd/system/
+#   sudo systemctl enable --now groovecan-visualizer
+# Adjust User= and the path to this checkout to match your Zero.
+[Unit]
+Description=groovecan audio-reactive visualizer (glslViewer -> composite)
+After=multi-user.target sound.target
+
+[Service]
+Type=simple
+User=pi
+# AUDIO_ID must be the capture device carrying the 3B mix (see: glslViewer --audio).
+Environment=AUDIO_ID=0
+ExecStart=/home/pi/groovecan/visualizer/run.sh
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

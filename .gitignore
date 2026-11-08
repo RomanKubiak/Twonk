@@ -2,3 +2,10 @@ build/
 .wget-hsts
 # generated from the sample zips by samples/tools/build_packs.py
 samples/packs/
+# Python bytecode
+__pycache__/
+# KiCad's local history (a git repository of its own) and per-machine files
+hardware/.history/
+hardware/*-backups/
+hardware/fp-info-cache
+*.lck

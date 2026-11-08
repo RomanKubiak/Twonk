@@ -1,0 +1,27 @@
+# --- groovecan visualizer: append to /boot/firmware/config.txt on the Pi Zero ---
+# Composite video on the "TV" pads + a GLES-capable, composite-stable graphics path,
+# at a low framebuffer resolution so the VideoCore IV can keep up.
+
+# GLES driver. The FKMS overlay is the most stable combination of OpenGL ES and
+# composite output on the original Zero / VideoCore IV. Build glslViewer with
+# DRIVERS=gbm to match (see README).
+dtoverlay=vc4-fkms-v3d
+max_framebuffers=2
+
+# Give the GPU enough memory for EGL/GLES.
+gpu_mem=128
+
+# Composite output. Keep HDMI off so composite is the active display.
+enable_tvout=1
+sdtv_mode=2        # 2 = PAL, 0 = NTSC
+sdtv_aspect=1      # 1 = 4:3
+disable_overscan=1
+
+# Low internal resolution = big speed win, and composite blurs it smooth anyway.
+# PAL ~ 720x576i, NTSC ~ 720x480i; these downscaled values render much faster.
+framebuffer_width=360
+framebuffer_height=288
+
+# Needed only if you use the cable-only USB-audio GADGET feed (not the USB dongle).
+# Leave commented if the Zero takes audio from a USB sound card instead.
+#dtoverlay=dwc2

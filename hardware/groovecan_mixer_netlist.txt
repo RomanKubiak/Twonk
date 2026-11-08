@@ -1,0 +1,80 @@
+groovecan 8-channel mixer, stereo out
+77 nets, 83 parts, 314 labels
+
++5V           : U1.16, U2.16, U3.16, U4.16, U20.4, U21.4, U22.4, U9.4, U9.12, Rv1.1, JPWR.1, Cb1.1, JSPI.1, JSPI.2, RuRST.1, RuSHD.1, RuMUT.1, RuZCE.1, RuCSP.1, RuCSG.1, CdA1.1, CdA2.1, CdA3.1, CdA4.1, CdO1.1, CdO2.1, CdO3.1, CdPd.1, CdPa.1
+-5V           : U20.11, U21.11, U22.11, U9.13, JPWR.3, Cb2.2, CdO1n.1, CdO2n.1, CdO3n.1, CdPan.1
+BLEV1         : U3.22, U20.2, U20.1
+BLEV2         : U3.4, U20.6, U20.7
+BLEV3         : U3.18, U20.9, U20.8
+BLEV4         : U3.8, U20.13, U20.14
+BLEV5         : U4.22, U21.2, U21.1
+BLEV6         : U4.4, U21.6, U21.7
+BLEV7         : U4.18, U21.9, U21.8
+BLEV8         : U4.8, U21.13, U21.14
+CS_PGA        : U9.2, JSPI.8, RuCSG.2
+CS_POT        : U1.11, U2.11, U3.11, U4.11, JSPI.7, RuCSP.2
+GND           : U1.1, U1.5, U1.9, U1.17, U1.21, U2.1, U2.5, U2.9, U2.17, U2.21, U3.1, U3.5, U3.9, U3.17, U3.21, U4.1, U4.5, U4.9, U4.17, U4.21, J1.2, J2.2, J3.2, J4.2, J5.2, J6.2, J7.2, J8.2, U9.5, U9.10, U9.15, RoL.2, RoR.2, JOUT.2, Rv2.2, Cvr.2, JPWR.2, Cb1.2, Cb2.1, JSPI.3, JSPI.4, CdA1.2, CdA2.2, CdA3.2, CdA4.2, CdO1.2, CdO1n.2, CdO2.2, CdO2n.2, CdO3.2, CdO3n.2, CdPd.2, CdPa.2, CdPan.2
+IN1           : U1.23, Cin1.2, Rb1.1
+IN2           : U1.3, Cin2.2, Rb2.1
+IN3           : U1.19, Cin3.2, Rb3.1
+IN4           : U1.7, Cin4.2, Rb4.1
+IN5           : U2.23, Cin5.2, Rb5.1
+IN6           : U2.3, Cin6.2, Rb6.1
+IN7           : U2.19, Cin7.2, Rb7.1
+IN8           : U2.7, Cin8.2, Rb8.1
+LBUS          : RpL1.2, RpL2.2, RpL3.2, RpL4.2, RpL5.2, RpL6.2, RpL7.2, RpL8.2, U22.2, RfL.1
+LSUM          : U22.1, RfL.2, CcL.1
+MISO_PGA_NC   : U9.7
+MISO_POT_NC   : U4.13
+MOSI          : U1.12, U9.3, JSPI.6
+MUTE          : U9.8, JSPI.10, RuMUT.2
+OUTL          : CoL.2, RoL.1, JOUT.1
+OUTR          : CoR.2, RoR.1, JOUT.3
+PANA1         : U3.23, RpL1.1
+PANA2         : U3.3, RpL2.1
+PANA3         : U3.19, RpL3.1
+PANA4         : U3.7, RpL4.1
+PANA5         : U4.23, RpL5.1
+PANA6         : U4.3, RpL6.1
+PANA7         : U4.19, RpL7.1
+PANA8         : U4.7, RpL8.1
+PANB1         : U3.24, RpR1.1
+PANB2         : U3.2, RpR2.1
+PANB3         : U3.20, RpR3.1
+PANB4         : U3.6, RpR4.1
+PANB5         : U4.24, RpR5.1
+PANB6         : U4.2, RpR6.1
+PANB7         : U4.20, RpR7.1
+PANB8         : U4.6, RpR8.1
+PGAIN_L       : CcL.2, U9.16
+PGAIN_R       : CcR.2, U9.9
+PGAOUT_L      : U9.14, CoL.1
+PGAOUT_R      : U9.11, CoR.1
+RAWIN1        : J1.1, Cin1.1
+RAWIN2        : J2.1, Cin2.1
+RAWIN3        : J3.1, Cin3.1
+RAWIN4        : J4.1, Cin4.1
+RAWIN5        : J5.1, Cin5.1
+RAWIN6        : J6.1, Cin6.1
+RAWIN7        : J7.1, Cin7.1
+RAWIN8        : J8.1, Cin8.1
+RBUS          : RpR1.2, RpR2.2, RpR3.2, RpR4.2, RpR5.2, RpR6.2, RpR7.2, RpR8.2, U22.6, RfR.1
+RST           : U1.15, U2.15, U3.15, U4.15, JSPI.9, RuRST.2
+RSUM          : U22.7, RfR.2, CcR.1
+SCLK          : U1.14, U2.14, U3.14, U4.14, U9.6, JSPI.5
+SDO_1         : U1.13, U2.12
+SDO_2         : U2.13, U3.12
+SDO_3         : U3.13, U4.12
+SHDN          : U1.10, U2.10, U3.10, U4.10, RuSHD.2
+U22_SPARE     : U22.13, U22.14
+VREF          : U1.24, U1.2, U1.20, U1.6, U2.24, U2.2, U2.20, U2.6, Rb1.2, Rb2.2, Rb3.2, Rb4.2, Rb5.2, Rb6.2, Rb7.2, Rb8.2, U22.3, U22.5, U22.9, U22.8, U22.12
+VREFRAW       : Rv1.2, Rv2.1, Cvr.1, U22.10
+WLEV1         : U1.22, U20.3
+WLEV2         : U1.4, U20.5
+WLEV3         : U1.18, U20.10
+WLEV4         : U1.8, U20.12
+WLEV5         : U2.22, U21.3
+WLEV6         : U2.4, U21.5
+WLEV7         : U2.18, U21.10
+WLEV8         : U2.8, U21.12
+ZCEN          : U9.1, RuZCE.2
