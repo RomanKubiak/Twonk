@@ -49,25 +49,25 @@ void SettingsView::draw(ImVec2 pos, ImVec2 size)
         std::snprintf(status, sizeof status, "ENGINE  %u Hz  %u ch", engine.sampleRate(), engine.channels());
     else
         std::snprintf(status, sizeof status, "ENGINE  stopped");
-    Widgets::textLeft(cursor, ImVec2(cursor.x + width, cursor.y + rowHeight), status, font, Theme::ink(Theme::labelAlpha));
+    widgets::textLeft(cursor, ImVec2(cursor.x + width, cursor.y + rowHeight), status, font, Theme::ink(Theme::labelAlpha));
     const float refreshWidth = Theme::px(120.0f);
     ImGui::SetCursorScreenPos(ImVec2(origin.x + size.x - pad - scrollbar - refreshWidth, cursor.y));
-    if (Widgets::button("refresh", "REFRESH", ImVec2(refreshWidth, rowHeight)))
+    if (widgets::button("refresh", "REFRESH", ImVec2(refreshWidth, rowHeight)))
         refresh();
     cursor.y += rowHeight + 2.0f * gap;
 
     // Audio output devices.
-    Widgets::textLeft(cursor, ImVec2(cursor.x + width, cursor.y + labelHeight), "AUDIO OUTPUT", font, Theme::ink(Theme::labelAlpha));
+    widgets::textLeft(cursor, ImVec2(cursor.x + width, cursor.y + labelHeight), "AUDIO OUTPUT", font, Theme::ink(Theme::labelAlpha));
     cursor.y += labelHeight;
     if (audioList.empty()) {
-        Widgets::textLeft(cursor, ImVec2(cursor.x + width, cursor.y + rowHeight), "no devices", font, Theme::ink(Theme::outlineAlpha));
+        widgets::textLeft(cursor, ImVec2(cursor.x + width, cursor.y + rowHeight), "no devices", font, Theme::ink(Theme::outlineAlpha));
         cursor.y += rowHeight + gap;
     }
     for (std::size_t i = 0; i < audioList.size(); ++i) {
         ImGui::PushID(static_cast<int>(i));
         ImGui::SetCursorScreenPos(cursor);
         const bool current = static_cast<int>(i) == engine.currentAudioDevice();
-        if (Widgets::button("audio", audioList[i].name.c_str(), ImVec2(width, rowHeight), current))
+        if (widgets::button("audio", audioList[i].name.c_str(), ImVec2(width, rowHeight), current))
             engine.setAudioDevice(static_cast<int>(i));
         ImGui::PopID();
         cursor.y += rowHeight + gap;
@@ -75,11 +75,11 @@ void SettingsView::draw(ImVec2 pos, ImVec2 size)
     cursor.y += gap;
 
     // MIDI output ports, with an explicit "none".
-    Widgets::textLeft(cursor, ImVec2(cursor.x + width, cursor.y + labelHeight), "MIDI OUTPUT", font, Theme::ink(Theme::labelAlpha));
+    widgets::textLeft(cursor, ImVec2(cursor.x + width, cursor.y + labelHeight), "MIDI OUTPUT", font, Theme::ink(Theme::labelAlpha));
     cursor.y += labelHeight;
     ImGui::PushID(-1);
     ImGui::SetCursorScreenPos(cursor);
-    if (Widgets::button("midinone", "(none)", ImVec2(width, rowHeight), engine.currentMidiPort() < 0))
+    if (widgets::button("midinone", "(none)", ImVec2(width, rowHeight), engine.currentMidiPort() < 0))
         engine.setMidiPort(-1);
     ImGui::PopID();
     cursor.y += rowHeight + gap;
@@ -87,7 +87,7 @@ void SettingsView::draw(ImVec2 pos, ImVec2 size)
         ImGui::PushID(1000 + static_cast<int>(i));
         ImGui::SetCursorScreenPos(cursor);
         const bool current = static_cast<int>(i) == engine.currentMidiPort();
-        if (Widgets::button("midi", midiList[i].c_str(), ImVec2(width, rowHeight), current))
+        if (widgets::button("midi", midiList[i].c_str(), ImVec2(width, rowHeight), current))
             engine.setMidiPort(static_cast<int>(i));
         ImGui::PopID();
         cursor.y += rowHeight + gap;

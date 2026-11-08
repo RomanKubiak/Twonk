@@ -85,3 +85,8 @@ Parameter* Parameters::find(const std::string& id)
     const auto it = byId.find(id);
     return it == byId.end() ? nullptr : list[it->second].get();
 }
+
+const Parameter* Parameters::find(const std::string& id) const
+{
+    return const_cast<Parameters*>(this)->find(id);
+}

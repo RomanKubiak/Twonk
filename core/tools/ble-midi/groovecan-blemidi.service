@@ -1,0 +1,15 @@
+[Unit]
+Description=groovecan BLE MIDI peripheral (advertise BLE-MIDI, bridge to ALSA)
+After=bluetooth.service
+Wants=bluetooth.service
+
+[Service]
+Type=simple
+# Runs as root: registering a GATT app + advertisement on the BlueZ system bus and
+# driving the ALSA sequencer is simplest as root (no extra D-Bus policy needed).
+ExecStart=/usr/bin/python3 /opt/groovecan-blemidi/ble_midi_bridge.py
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

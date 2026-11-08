@@ -1,6 +1,6 @@
 #include "Engine.hpp"
 
-#include "Sampler.hpp"
+#include "DrumSynth.hpp"
 #include "SfzEngine.hpp"
 #include "SpscQueue.hpp"
 
@@ -8,149 +8,66 @@
 #include "RtMidi.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <string>
 #include <utility>
 
 /// @file Engine.cpp
-/// @brief Audio callback, lock-free trigger queue, sample clock and a synthesized demo kit.
+/// @brief Audio callback, lock-free trigger queue and sample clock.
 
 namespace {
 
 /// @brief A trigger crossing from the control thread to the audio thread through the queue.
 struct NoteEvent {
-    enum class Type { on, off };
-    enum class Source { synth, sample };  ///< Which engine: the synth @ref Sampler or the SFZ @ref SfzEngine.
-    Type type = Type::on;                 ///< Note on or off.
-    Source source = Source::synth;        ///< Target engine.
-    int slot = 0;                         ///< Sampler/SFZ slot.
-    int key = 0;                          ///< SFZ: MIDI key (variation/pitch); unused for the synth.
-    float velocity = 0.8f;                ///< Synth: gain [0,1]. SFZ: MIDI velocity as a float.
-    float pitch = 1.0f;                   ///< Synth: playback rate multiplier (tune).
-    float decay = 100.0f;                 ///< Synth: extra per-note amp decay in seconds.
+    enum class Type { on, off, cc, bend, drum };  ///< Note on/off, CC or pitch bend for an SFZ slot, or a drum synth hit.
+    Type type = Type::on;                   ///< What this event does.
+    int slot = 0;                           ///< SFZ slot (= track), or drum synth voice.
+    int key = 0;                            ///< MIDI key, CC number, or the 14-bit bend value.
+    int value = 0;                          ///< Velocity or CC value.
+    std::uint32_t delay = 0;                ///< Frames to wait after reaching the audio thread.
+    DrumSynth::Hit hit{};                   ///< What a drum synth hit plays.
 };
-
-/// @brief Deterministic xorshift noise in [-1, 1] for the synthesized kit.
-float noise(std::uint32_t& state)
-{
-    state ^= state << 13;
-    state ^= state >> 17;
-    state ^= state << 5;
-    return static_cast<float>(state) / 2147483647.5f - 1.0f;
-}
-
-/// @brief Synthesize a short drum-ish sample, a stand-in until the real WAV kits are loaded.
-/// @param index Voice flavour (0 kick, 1 snare, 2 clap, 3 tom, 4 closed hat, 5 open hat, 6 perc, 7 fx).
-/// @param rate  Output sample rate; the sample is rendered at it so playback needs no resampling.
-Sample makeDrumSample(int index, unsigned int rate)
-{
-    constexpr float twoPi = 6.28318530718f;
-    Sample sample;
-    sample.sampleRate = rate;
-    const auto seconds = [rate](float sec) { return static_cast<std::size_t>(sec * rate); };
-    std::uint32_t rng = 0x9e3779b9u ^ (static_cast<std::uint32_t>(index) * 2654435761u);
-
-    std::size_t length = seconds(0.25f);
-    float phase = 0.0f;
-    switch (index) {
-    case 0:  // kick: pitch drop + fast amp decay
-        length = seconds(0.28f);
-        sample.frames.resize(length);
-        for (std::size_t i = 0; i < length; ++i) {
-            const float t = static_cast<float>(i) / rate;
-            const float f = 45.0f + 75.0f * std::exp(-t / 0.03f);
-            phase += twoPi * f / rate;
-            sample.frames[i] = std::sin(phase) * std::exp(-t / 0.09f) * 0.9f;
-        }
-        break;
-    case 1:  // snare: 180 Hz body + noise
-        length = seconds(0.18f);
-        sample.frames.resize(length);
-        for (std::size_t i = 0; i < length; ++i) {
-            const float t = static_cast<float>(i) / rate;
-            const float body = std::sin(twoPi * 180.0f * t) * std::exp(-t / 0.05f);
-            sample.frames[i] = (0.5f * body + 0.6f * noise(rng) * std::exp(-t / 0.08f)) * 0.8f;
-        }
-        break;
-    case 2:  // clap: noise with an early amplitude wobble
-        length = seconds(0.16f);
-        sample.frames.resize(length);
-        for (std::size_t i = 0; i < length; ++i) {
-            const float t = static_cast<float>(i) / rate;
-            const float ripple = t < 0.04f ? 0.5f + 0.5f * std::cos(twoPi * 60.0f * t) : 1.0f;
-            sample.frames[i] = noise(rng) * std::exp(-t / 0.06f) * ripple * 0.7f;
-        }
-        break;
-    case 3:  // tom: low sine with a slight drop
-        length = seconds(0.25f);
-        sample.frames.resize(length);
-        for (std::size_t i = 0; i < length; ++i) {
-            const float t = static_cast<float>(i) / rate;
-            const float f = 80.0f + 40.0f * std::exp(-t / 0.05f);
-            phase += twoPi * f / rate;
-            sample.frames[i] = std::sin(phase) * std::exp(-t / 0.12f) * 0.85f;
-        }
-        break;
-    case 4:  // closed hat: very short noise
-        length = seconds(0.05f);
-        sample.frames.resize(length);
-        for (std::size_t i = 0; i < length; ++i) {
-            const float t = static_cast<float>(i) / rate;
-            sample.frames[i] = noise(rng) * std::exp(-t / 0.012f) * 0.5f;
-        }
-        break;
-    case 5:  // open hat: longer noise
-        length = seconds(0.3f);
-        sample.frames.resize(length);
-        for (std::size_t i = 0; i < length; ++i) {
-            const float t = static_cast<float>(i) / rate;
-            sample.frames[i] = noise(rng) * std::exp(-t / 0.12f) * 0.45f;
-        }
-        break;
-    case 6:  // perc: two detuned squares
-        length = seconds(0.15f);
-        sample.frames.resize(length);
-        for (std::size_t i = 0; i < length; ++i) {
-            const float t = static_cast<float>(i) / rate;
-            const float a = std::sin(twoPi * 540.0f * t) > 0.0f ? 1.0f : -1.0f;
-            const float b = std::sin(twoPi * 800.0f * t) > 0.0f ? 1.0f : -1.0f;
-            sample.frames[i] = (0.5f * a + 0.5f * b) * std::exp(-t / 0.06f) * 0.4f;
-        }
-        break;
-    default:  // fx/clave: short high sine
-        length = seconds(0.06f);
-        sample.frames.resize(length);
-        for (std::size_t i = 0; i < length; ++i) {
-            const float t = static_cast<float>(i) / rate;
-            sample.frames[i] = std::sin(twoPi * 1200.0f * t) * std::exp(-t / 0.02f) * 0.7f;
-        }
-        break;
-    }
-
-    // Fade the tail to zero so a one-shot never ends on a click.
-    const std::size_t fade = std::min(length, seconds(0.002f));
-    for (std::size_t k = 0; k < fade; ++k)
-        sample.frames[length - 1 - k] *= static_cast<float>(k) / fade;
-    return sample;
-}
 
 }  // namespace
 
-/// @brief Opaque backend state: miniaudio context/device, the sampler, the trigger queue, the clock.
+/// @brief Opaque backend state: miniaudio context/device, the SFZ engine, the trigger queue, the clock.
 struct Engine::Impl {
     ma_context context{};                   ///< miniaudio context (bound to the ALSA backend).
     ma_device device{};                     ///< Playback device driving the callback.
     bool contextReady = false;              ///< Whether @ref context needs uninit.
     bool deviceReady = false;               ///< Whether @ref device needs uninit.
     std::unique_ptr<RtMidiOut> midiOut;     ///< MIDI out to the Teensy/RP2350 (opened later).
-    Sampler sampler;                        ///< The synthesized-drum engine.
-    SfzEngine sfz;                          ///< The SFZ sample engine (liquidsfz), summed with the sampler.
+    SfzEngine sfz;                          ///< The SFZ sample engine (liquidsfz).
+    DrumSynth drums;                        ///< The drum synth voices.
     SpscQueue<NoteEvent, 1024> events;      ///< Control thread -> audio thread triggers.
+    /// @brief Delayed events waiting on the audio thread (ratchet sub-hits); @c delay counts down.
+    std::array<NoteEvent, 512> pending{};
+    std::size_t pendingCount = 0;           ///< Used entries of @ref pending.
+    std::array<NoteEvent, 512> due{};       ///< Scratch: pending events falling due this block.
     std::atomic<std::uint64_t> frames{0};   ///< Sample clock: frames rendered since start.
+    /// @brief Output analysis: one-pole band splits (state kept across blocks) and the published
+    ///        per-block levels, which the control thread reads for the visualizer mod sources.
+    struct Analysis {
+        float lowState = 0.0f;   ///< Low-pass state of the ~200 Hz split.
+        float bandState = 0.0f;  ///< Low-pass state of the ~3 kHz split.
+        float lowCoef = 0.0f;    ///< One-pole coefficient for the low split.
+        float bandCoef = 0.0f;   ///< One-pole coefficient for the high split.
+        std::atomic<float> rms{0.0f}, peak{0.0f}, low{0.0f}, mid{0.0f}, high{0.0f};
+        void setSampleRate(unsigned int rate);
+        void process(const float* out, ma_uint32 frameCount, ma_uint32 channels);
+    } analysis;
+    ma_device capture{};                    ///< Input device; only metered, never mixed.
+    bool captureReady = false;              ///< Whether @ref capture needs uninit.
+    LevelMeter outputMeter;                 ///< Levels of the mixdown.
+    LoudnessMeter outputLoudness;           ///< Loudness of the mixdown.
+    LevelMeter inputMeter;                  ///< Levels of the input.
+    LoudnessMeter inputLoudness;            ///< Loudness of the input.
     std::vector<ma_device_info> playbackInfos;  ///< Last enumerated playback devices (stable ids).
     Engine::Config requested;               ///< Config the stream was opened with (for reopen).
     int audioIndex = -1;                     ///< Current audio device index; -1 = system default.
@@ -162,8 +79,15 @@ struct Engine::Impl {
     /// @brief Write the chosen audio/MIDI names to @ref configPath (no-op if it is empty).
     void save() const;
 
-    /// @brief miniaudio realtime callback: drain triggers, render the sampler, advance the clock.
+    /// @brief miniaudio realtime callback: drain triggers, render the SFZ engine, advance the clock.
     static void callback(ma_device* device, void* output, const void* input, ma_uint32 frameCount);
+    /// @brief miniaudio callback of the input device: measure it.
+    static void captureCallback(ma_device* device, void* output, const void* input, ma_uint32 frameCount);
+    /// @brief Open the input of the interface being played through (optional: failure is not fatal).
+    void openCapture(unsigned int sampleRate);
+    void closeCapture();                    ///< @brief Close the input device.
+    /// @brief Hand one event to its engine at @p frame within the current block. Audio thread.
+    void dispatch(const NoteEvent& event, unsigned int frame);
 };
 
 void Engine::Impl::save() const
@@ -178,6 +102,43 @@ void Engine::Impl::save() const
     std::fclose(file);
 }
 
+void Engine::Impl::Analysis::setSampleRate(unsigned int rate)
+{
+    const auto coef = [rate](float hz) { return 1.0f - std::exp(-6.28318530718f * hz / static_cast<float>(rate)); };
+    lowCoef = coef(200.0f);
+    bandCoef = coef(3000.0f);
+    lowState = bandState = 0.0f;
+}
+
+void Engine::Impl::Analysis::process(const float* out, ma_uint32 frameCount, ma_uint32 channels)
+{
+    if (frameCount == 0 || channels == 0)
+        return;
+    float sum = 0.0f, top = 0.0f, lowSum = 0.0f, midSum = 0.0f, highSum = 0.0f;
+    for (ma_uint32 i = 0; i < frameCount; ++i) {
+        float x = 0.0f;
+        for (ma_uint32 c = 0; c < channels; ++c)
+            x += out[i * channels + c];
+        x /= static_cast<float>(channels);
+        lowState += lowCoef * (x - lowState);
+        bandState += bandCoef * (x - bandState);
+        const float lowPart = lowState;
+        const float midPart = bandState - lowState;
+        const float highPart = x - bandState;
+        sum += x * x;
+        top = std::max(top, std::fabs(x));
+        lowSum += lowPart * lowPart;
+        midSum += midPart * midPart;
+        highSum += highPart * highPart;
+    }
+    const float n = static_cast<float>(frameCount);
+    rms.store(std::sqrt(sum / n), std::memory_order_relaxed);
+    peak.store(top, std::memory_order_relaxed);
+    low.store(std::sqrt(lowSum / n), std::memory_order_relaxed);
+    mid.store(std::sqrt(midSum / n), std::memory_order_relaxed);
+    high.store(std::sqrt(highSum / n), std::memory_order_relaxed);
+}
+
 void Engine::Impl::callback(ma_device* device, void* output, const void* input, ma_uint32 frameCount)
 {
     (void)input;
@@ -185,27 +146,122 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
 
     impl->sfz.applyPendingLoads();  // swap in new SFZ instruments before routing this block's notes
 
+    // Immediate events play at the block start; delayed ones join the pending list. liquidsfz
+    // needs each slot's events in time order, so the immediate ones go first, then the pending
+    // ones that fall due in this block, sorted by their frame offset.
     NoteEvent event;
     while (impl->events.pop(event)) {
-        const bool noteOn = event.type == NoteEvent::Type::on;
-        if (event.source == NoteEvent::Source::synth) {
-            if (noteOn)
-                impl->sampler.noteOn(event.slot, event.velocity, event.pitch, event.decay);
-            else
-                impl->sampler.noteOff(event.slot);
+        if (event.delay == 0 || impl->pendingCount == impl->pending.size())
+            impl->dispatch(event, 0);
+        else
+            impl->pending[impl->pendingCount++] = event;
+    }
+    std::array<NoteEvent, 512>& due = impl->due;
+    std::size_t dueCount = 0;
+    for (std::size_t i = 0; i < impl->pendingCount;) {
+        NoteEvent& p = impl->pending[i];
+        if (p.delay < frameCount) {
+            due[dueCount++] = p;
+            p = impl->pending[--impl->pendingCount];  // swap-remove; order is restored below
         } else {
-            if (noteOn)
-                impl->sfz.noteOn(event.slot, event.key, static_cast<int>(event.velocity));
-            else
-                impl->sfz.noteOff(event.slot, event.key);
+            p.delay -= frameCount;
+            ++i;
         }
     }
+    std::sort(due.begin(), due.begin() + static_cast<std::ptrdiff_t>(dueCount),
+              [](const NoteEvent& a, const NoteEvent& b) { return a.delay < b.delay; });
+    for (std::size_t i = 0; i < dueCount; ++i)
+        impl->dispatch(due[i], due[i].delay);
 
     float* out = static_cast<float*>(output);
     const ma_uint32 channels = device->playback.channels;
-    impl->sampler.render(out, frameCount, channels);   // synthesized drums
-    impl->sfz.render(out, frameCount, channels);        // SFZ samples, summed on top
+    impl->sfz.render(out, frameCount, channels);        // into miniaudio's pre-silenced buffer
+    impl->drums.render(out, frameCount, channels);
+    impl->analysis.process(out, frameCount, channels);  // levels for the visualizer
+    impl->outputMeter.process(out, channels > 1 ? out + 1 : out, frameCount, channels);
+    impl->outputLoudness.process(out, frameCount);
     impl->frames.fetch_add(frameCount, std::memory_order_relaxed);
+}
+
+void Engine::Impl::captureCallback(ma_device* device, void* output, const void* input, ma_uint32 frameCount)
+{
+    (void)output;
+    auto* impl = static_cast<Impl*>(device->pUserData);
+    const float* in = static_cast<const float*>(input);
+    const ma_uint32 channels = device->capture.channels;
+    impl->inputMeter.process(in, channels > 1 ? in + 1 : in, frameCount, channels);
+    impl->inputLoudness.process(in, frameCount);
+}
+
+void Engine::Impl::openCapture(unsigned int sampleRate)
+{
+    closeCapture();
+
+    // Prefer the input of the same interface as the output (the names match on ALSA).
+    ma_device_info* playback = nullptr;
+    ma_device_info* inputs = nullptr;
+    ma_uint32 playbackCount = 0;
+    ma_uint32 inputCount = 0;
+    ma_device_id id{};
+    bool found = false;
+    if (ma_context_get_devices(&context, &playback, &playbackCount, &inputs, &inputCount) == MA_SUCCESS) {
+        for (ma_uint32 i = 0; i < inputCount && !found; ++i) {
+            if (std::strcmp(inputs[i].name, device.playback.name) == 0) {
+                id = inputs[i].id;
+                found = true;
+            }
+        }
+    }
+
+    ma_device_config config = ma_device_config_init(ma_device_type_capture);
+    config.capture.format = ma_format_f32;
+    config.capture.channels = 2;
+    config.capture.pDeviceID = found ? &id : nullptr;
+    config.sampleRate = sampleRate;
+    config.periodSizeInMilliseconds = 20;  // only meters listen: no need for a tight period
+    config.dataCallback = &Impl::captureCallback;
+    config.pUserData = this;
+    if (ma_device_init(&context, &config, &capture) != MA_SUCCESS) {
+        std::fprintf(stderr, "engine: no audio input\n");
+        return;
+    }
+    captureReady = true;
+    inputMeter.setSampleRate(capture.sampleRate);
+    inputLoudness.configure(capture.sampleRate, capture.capture.channels);
+    if (ma_device_start(&capture) != MA_SUCCESS) {
+        std::fprintf(stderr, "engine: audio input failed to start\n");
+        closeCapture();
+        return;
+    }
+    std::printf("engine: audio input -> %s (%u Hz, %u ch)\n", capture.capture.name, capture.sampleRate, capture.capture.channels);
+}
+
+void Engine::Impl::closeCapture()
+{
+    if (captureReady)
+        ma_device_uninit(&capture);
+    captureReady = false;
+}
+
+void Engine::Impl::dispatch(const NoteEvent& event, unsigned int frame)
+{
+    switch (event.type) {
+    case NoteEvent::Type::cc:
+        sfz.sendCc(event.slot, event.key, event.value, frame);
+        return;
+    case NoteEvent::Type::bend:
+        sfz.pitchBend(event.slot, event.key, frame);
+        return;
+    case NoteEvent::Type::on:
+        sfz.noteOn(event.slot, event.key, event.value, frame);
+        return;
+    case NoteEvent::Type::off:
+        sfz.noteOff(event.slot, event.key, frame);
+        return;
+    case NoteEvent::Type::drum:
+        drums.hit(event.slot, event.hit, frame);
+        return;
+    }
 }
 
 Engine::Engine() : impl(std::make_unique<Impl>()) {}
@@ -254,12 +310,12 @@ bool Engine::start(const Config& config)
     impl->requested = config;
     impl->audioIndex = -1;
 
-    // Prepare the sampler before the callback can run: set the rate and seed a synthesized demo
-    // kit (slots 0..7). Real WAV kits from samples/ replace these later through loadSample().
-    impl->sampler.setOutputSampleRate(activeSampleRate);
+    // Prepare the sample engine before the callback can run.
     impl->sfz.setOutputSampleRate(activeSampleRate);
-    for (int slot = 0; slot < 8; ++slot)
-        impl->sampler.setSample(slot, makeDrumSample(slot, activeSampleRate));
+    impl->drums.setSampleRate(activeSampleRate);
+    impl->analysis.setSampleRate(activeSampleRate);
+    impl->outputMeter.setSampleRate(activeSampleRate);
+    impl->outputLoudness.configure(activeSampleRate, activeChannels);
 
     if (ma_device_start(&impl->device) != MA_SUCCESS) {
         std::fprintf(stderr, "engine: ma_device_start failed\n");
@@ -278,12 +334,15 @@ bool Engine::start(const Config& config)
     running = true;
     std::printf("engine: audio %u Hz, %u ch (miniaudio ALSA)\n", activeSampleRate, activeChannels);
     applyPersistedSelection();
+    if (!impl->captureReady)  // otherwise the persisted device already opened its input
+        impl->openCapture(activeSampleRate);
     return true;
 }
 
 void Engine::stop()
 {
     impl->midiOut.reset();
+    impl->closeCapture();
     if (impl->deviceReady) {
         ma_device_uninit(&impl->device);
         impl->deviceReady = false;
@@ -297,20 +356,12 @@ void Engine::stop()
     activeChannels = 0;
 }
 
-void Engine::loadSample(int slot, Sample sample)
+namespace {
+/// @brief A delay in seconds as whole frames at @p rate (0 before the device is open).
+std::uint32_t delayFrames(double seconds, unsigned int rate)
 {
-    impl->sampler.setSample(slot, std::move(sample));
+    return seconds > 0.0 && rate > 0 ? static_cast<std::uint32_t>(seconds * rate + 0.5) : 0u;
 }
-
-void Engine::noteOn(int slot, float velocity, float pitch, float decaySeconds)
-{
-    impl->events.push(NoteEvent{NoteEvent::Type::on, NoteEvent::Source::synth, slot, 0, velocity,
-                                pitch, decaySeconds});
-}
-
-void Engine::noteOff(int slot)
-{
-    impl->events.push(NoteEvent{NoteEvent::Type::off, NoteEvent::Source::synth, slot, 0, 0.0f, 1.0f, 100.0f});
 }
 
 bool Engine::loadSfz(int slot, const std::string& sfzPath)
@@ -318,20 +369,110 @@ bool Engine::loadSfz(int slot, const std::string& sfzPath)
     return impl->sfz.loadInstrument(slot, sfzPath);
 }
 
-void Engine::sampleNoteOn(int slot, int key, int velocity)
+void Engine::sampleNoteOn(int slot, int key, int velocity, double delaySeconds)
 {
-    impl->events.push(NoteEvent{NoteEvent::Type::on, NoteEvent::Source::sample, slot, key,
-                                static_cast<float>(velocity), 1.0f});
+    impl->events.push(NoteEvent{NoteEvent::Type::on, slot, key, velocity, delayFrames(delaySeconds, activeSampleRate)});
 }
 
 void Engine::sampleNoteOff(int slot, int key)
 {
-    impl->events.push(NoteEvent{NoteEvent::Type::off, NoteEvent::Source::sample, slot, key, 0.0f, 1.0f});
+    impl->events.push(NoteEvent{NoteEvent::Type::off, slot, key, 0, 0});
+}
+
+void Engine::sampleCc(int slot, int cc, int value)
+{
+    impl->events.push(NoteEvent{NoteEvent::Type::cc, slot, cc, value, 0});
+}
+
+void Engine::samplePitchBend(int slot, int value)
+{
+    impl->events.push(NoteEvent{NoteEvent::Type::bend, slot, std::clamp(value, 0, 16383), 0, 0});
+}
+
+void Engine::drumHit(int voice, DrumSynth::Hit hit, double gateSeconds, double delaySeconds)
+{
+    hit.gate = delayFrames(gateSeconds, activeSampleRate);
+    NoteEvent event;
+    event.type = NoteEvent::Type::drum;
+    event.slot = voice;
+    event.delay = delayFrames(delaySeconds, activeSampleRate);
+    event.hit = hit;
+    impl->events.push(event);
+}
+
+void Engine::setDrumParam(int voice, int param, float value)
+{
+    impl->drums.setParam(voice, param, value);
+}
+
+void Engine::setDrumMix(int voice, float gainLeft, float gainRight)
+{
+    impl->drums.setMix(voice, gainLeft, gainRight);
+}
+
+LevelMeter::Reading Engine::drumLevels(int voice) const
+{
+    return running ? impl->drums.level(voice) : LevelMeter::Reading{};
 }
 
 uint64_t Engine::framesRendered() const
 {
     return impl->frames.load(std::memory_order_relaxed);
+}
+
+Engine::BusLevels Engine::inputLevels() const
+{
+    BusLevels bus;
+    bus.available = running && impl->captureReady;
+    if (bus.available) {
+        bus.level = impl->inputMeter.read();
+        bus.loudness = impl->inputLoudness.read();
+    }
+    return bus;
+}
+
+Engine::BusLevels Engine::outputLevels() const
+{
+    BusLevels bus;
+    bus.available = running;
+    if (bus.available) {
+        bus.level = impl->outputMeter.read();
+        bus.loudness = impl->outputLoudness.read();
+    }
+    return bus;
+}
+
+LevelMeter::Reading Engine::trackLevels(int slot) const
+{
+    return running ? impl->sfz.level(slot) : LevelMeter::Reading{};
+}
+
+void Engine::setTrackMix(int slot, float gainLeft, float gainRight)
+{
+    impl->sfz.setMix(slot, gainLeft, gainRight);
+}
+
+void Engine::resetLoudness()
+{
+    if (!running)
+        return;
+    impl->outputLoudness.reset();
+    if (impl->captureReady)
+        impl->inputLoudness.reset();
+}
+
+Engine::AudioLevels Engine::levels() const
+{
+    AudioLevels result;
+    if (!running)
+        return result;
+    const Impl::Analysis& a = impl->analysis;
+    result.rms = a.rms.load(std::memory_order_relaxed);
+    result.peak = a.peak.load(std::memory_order_relaxed);
+    result.low = a.low.load(std::memory_order_relaxed);
+    result.mid = a.mid.load(std::memory_order_relaxed);
+    result.high = a.high.load(std::memory_order_relaxed);
+    return result;
 }
 
 std::vector<Engine::AudioDevice> Engine::audioDevices()
@@ -365,6 +506,7 @@ bool Engine::setAudioDevice(int index)
     if (!running)
         return false;
 
+    impl->closeCapture();
     ma_device_uninit(&impl->device);
     impl->deviceReady = false;
 
@@ -391,12 +533,17 @@ bool Engine::setAudioDevice(int index)
     impl->deviceReady = true;
     activeSampleRate = impl->device.sampleRate;
     activeChannels = impl->device.playback.channels;
-    impl->sampler.setOutputSampleRate(activeSampleRate);
+    impl->analysis.setSampleRate(activeSampleRate);
+    impl->sfz.setOutputSampleRate(activeSampleRate);
+    impl->drums.setSampleRate(activeSampleRate);
+    impl->outputMeter.setSampleRate(activeSampleRate);
+    impl->outputLoudness.configure(activeSampleRate, activeChannels);
 
     if (ma_device_start(&impl->device) != MA_SUCCESS) {
         std::fprintf(stderr, "engine: setAudioDevice start failed\n");
         return false;
     }
+    impl->openCapture(activeSampleRate);
     impl->audioIndex = index;
     impl->audioName = index >= 0 ? impl->playbackInfos[index].name : std::string();
     impl->save();

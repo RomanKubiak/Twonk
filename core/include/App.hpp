@@ -1,19 +1,30 @@
 #pragma once
 
 #include "ControlSource.hpp"
+#include "DrumSynthView.hpp"
 #include "Engine.hpp"
 #include "MenuBar.hpp"
+#include "MixerView.hpp"
+#include "ModSources.hpp"
+#include "OscSender.hpp"
 #include "Parameters.hpp"
+#include "SamplePacks.hpp"
 #include "PlaceholderView.hpp"
 #include "PositionBar.hpp"
+#include "SamplerView.hpp"
 #include "Sequencer.hpp"
-#include "SequencerView.hpp"
+#include "Session.hpp"
+#include "SessionDialog.hpp"
+#include "SessionStore.hpp"
 #include "SettingsView.hpp"
 #include "Transport.hpp"
 #include "TransportBar.hpp"
+#include "VideoControl.hpp"
+#include "VideoView.hpp"
 
 #include <SDL.h>
 
+#include <chrono>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -37,6 +48,13 @@ public:
         bool startPlaying = false;  ///< Start the transport at launch.
         int expandTrack = -1;       ///< Track whose properties open at launch, or -1.
         std::string view;           ///< View to start on, or empty for the default.
+        int videoEdit = -1;         ///< Shader parameter whose modulation editor opens at launch, or -1.
+        int stepMenuTrack = -1;     ///< Track whose step menu opens at launch, or -1.
+        int stepMenuStep = 0;       ///< Step of that menu.
+        int synthPage = 0;          ///< Page of the drum synth's properties shown at launch.
+        int autosaveSeconds = 30;   ///< How often the state is checked and, if changed, autosaved.
+        std::string sessionDir;     ///< Directory for session files; empty = the app's data directory.
+        std::string dialog;         ///< Session dialog to show at launch ("open", "save"), or empty.
     };
 
     /// @brief Construct with parsed options.
@@ -54,9 +72,32 @@ private:
     void handleTouch(const SDL_Event& event);  ///< @brief Feed a touch finger straight to ImGui.
     void drawFrame();                          ///< @brief Build and render one UI frame.
     void triggerSteps();                       ///< @brief Fire engine notes on sequencer step onsets.
+    /// @brief Play a step of a sampler track. @return its hit level, or a negative value if it has no sound.
+    float triggerSample(int track, const Track::Step& data, double stepSeconds, int hits);
+    /// @brief Play a step of a drum synth track.
+    void triggerDrum(int track, const Track::Step& data, double stepSeconds, int hits);
+    void pushDrumSound();                      ///< @brief Give the engine every drum synth parameter.
+    /// @brief The screen showing track @p track.
+    SequencerView& viewOfTrack(int track);
+    /// @brief Decay the trigger envelopes one frame (they feed the OSC stream and the mod sources).
+    void decayEnvelopes();
+    /// @brief Stream beat/trigger envelopes to the visualizer over OSC (no-op unless a target is set).
+    void sendOsc();
     void registerParameters();                 ///< @brief Register the automatable parameters.
     void pollControls();                       ///< @brief Poll control sources, then apply changed params.
     void applyParameter(const Parameter& param);  ///< @brief Apply one changed parameter to the model/engine.
+    /// @brief Write a per-track SFZ (the machine's regions + the chosen filter) and return its path.
+    /// @param slot       Track/sample-engine slot.
+    /// @param machine    Machine index in @ref packs, or <0 for none (returns "").
+    /// @param filterType 0 OFF (no filter), 1 LP, 2 HP, 3 BP.
+    std::string writeTrackSfz(int slot, int machine, int filterType);
+    void sendTrackSampleCc(int track);         ///< @brief Push the track's filter/envelope CCs to the sample engine.
+    void loadTrackMachine(int track);          ///< @brief Load a track's machine into its engine slot.
+    void updateTrackMix();                     ///< @brief Push every track's fader, pan, mute and solo to the engine.
+    void loadAllTracks();                      ///< @brief Load every track's machine.
+    void retryEngine();                        ///< @brief Keep trying to open the audio device if it failed.
+    void autosave();                           ///< @brief Queue the state for the ring if it changed.
+    void updateSessions();                     ///< @brief Open a chosen session; run the autosave timer.
     bool saveScreenshot() const;               ///< @brief Save the current frame as a BMP.
 
     Options options;                        ///< Parsed options.
@@ -66,20 +107,32 @@ private:
     bool quit = false;                      ///< Main-loop exit flag.
     SDL_FingerID primaryFinger = -1;        ///< The finger currently fed to ImGui, or -1.
     std::vector<int> lastStep;              ///< Per-track step last triggered, for onset detection.
+    OscSender osc;                          ///< Optional OSC feed to the Pi Zero visualizer.
+    std::vector<float> trackEnv;            ///< Per-track trigger envelope (set on hit, decays each frame).
+    float hitEnv = 0.0f;                    ///< Global trigger envelope: any track firing kicks it up.
+    std::chrono::steady_clock::time_point nextAutosave;     ///< When the state is next checked.
+    std::chrono::steady_clock::time_point nextEngineRetry;  ///< When the audio device is next tried.
+    int engineRetries = 0;                  ///< Attempts made to open the audio device after a failure.
 
     Parameters params;                      ///< All automatable parameters (UI + external sources write them).
     std::vector<std::unique_ptr<ControlSource>> controls;  ///< External automation (MIDI, I2C-HUI, ...).
     std::vector<std::uint64_t> appliedGen;  ///< Last-applied generation per parameter.
-    std::vector<std::string> sfzInstruments; ///< Available SFZ instrument paths (for sample tracks).
-    std::vector<int> sfzVariationCounts;     ///< Variation (region) count per instrument, same order.
+    SamplePacks packs;                      ///< Drum-machine SFZ catalog for sample tracks.
+    std::string prefsDir;                   ///< Writable dir for per-track generated SFZ files.
+    ModSources modSources;                  ///< Everything that can modulate a shader parameter.
+    VideoControl video;                     ///< Pi Zero shader selection + modulation matrix.
 
     Engine engine;                ///< Audio/MIDI backend.
     Transport transport;          ///< Play state and tempo.
     Sequencer sequencer;          ///< Tracks and global position.
-    SequencerView sequencerView;  ///< x0x step view.
-    PlaceholderView samplerView;  ///< Sampler view (placeholder).
+    SessionStore sessionStore;    ///< Session files and the writer thread.
+    Session session;              ///< Live state <-> session text.
+    SessionDialog sessionDialog;  ///< Open/save file browser.
+    SamplerView samplerView;      ///< The SAMPLER screen (x0x step view).
+    DrumSynthView drumSynthView;  ///< The DRUMSYNTH screen.
     PlaceholderView synthView;    ///< Synth view (placeholder).
-    PlaceholderView mixerView;    ///< Mixer view (placeholder).
+    MixerView mixerView;          ///< Track strips and level meters.
+    VideoView videoView;          ///< Visualizer shader + modulation routing.
     SettingsView settingsView;    ///< Audio/MIDI device settings.
     TransportBar transportBar;    ///< Top transport bar.
     PositionBar positionBar;      ///< Position row under the transport.

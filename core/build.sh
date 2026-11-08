@@ -8,6 +8,7 @@
 #   ./build.sh gdbserver HOST [port]  debug build -> deploy -> run under gdbserver (default :2345)
 #                                     for the VS Code "Debug core on Pi" launch config
 #   ./build.sh install-service HOST   start the app at boot (groovecan.service, restarts on crash)
+#   ./build.sh deploy-blemidi HOST    install the BLE MIDI peripheral bridge on the Pi
 #   ./build.sh clean               remove build/
 #   ./build.sh shell               interactive shell in the build container
 #   ./build.sh image               (re)build the container image only
@@ -69,7 +70,8 @@ case "${1:-release}" in
         # the boot service holds the display; restart it with the new binary
         ssh "$host" 'systemctl is-enabled -q groovecan 2>/dev/null && sudo systemctl restart groovecan || true'
         if [ "${3:-}" = run ]; then
-            ssh -t "$host" 'sudo systemctl stop groovecan 2>/dev/null; cd groovecan && SDL_VIDEODRIVER=kmsdrm ./groovecan --fullscreen'
+            # when it is stopped (Ctrl-C included) the boot service takes the screen back
+            ssh -t "$host" 'trap : INT; sudo systemctl stop groovecan 2>/dev/null; cd groovecan && SDL_VIDEODRIVER=kmsdrm GROOVECAN_OSC_TARGET=10.55.0.2:8000 ./groovecan --fullscreen; systemctl is-enabled -q groovecan 2>/dev/null && sudo systemctl start groovecan'
         fi
         ;;
     gdbserver)
@@ -88,6 +90,13 @@ case "${1:-release}" in
         scp groovecan.service "$host":/tmp/
         ssh "$host" 'sudo install -m 644 /tmp/groovecan.service /etc/systemd/system/ && sudo systemctl daemon-reload \
             && pkill -x groovecan; sudo systemctl enable --now groovecan && systemctl --no-pager status groovecan | head -5'
+        ;;
+    deploy-blemidi)
+        host=${2:?usage: $0 deploy-blemidi user@host}
+        ssh "$host" 'mkdir -p /tmp/groovecan-blemidi'
+        scp tools/ble-midi/ble_midi_bridge.py tools/ble-midi/groovecan-blemidi.service \
+            tools/ble-midi/install.sh "$host":/tmp/groovecan-blemidi/
+        ssh "$host" 'chmod +x /tmp/groovecan-blemidi/install.sh && /tmp/groovecan-blemidi/install.sh'
         ;;
     *) sed -n '2,13p' "$0"; exit 1 ;;
 esac

@@ -1,40 +1,124 @@
 #pragma once
 
+#include "SamplePacks.hpp"
 #include "Sequencer.hpp"
 #include "View.hpp"
 
+#include <string>
 #include <vector>
 
 class Parameters;
+class Parameter;
 
-/// @brief x0x step view: per track an options hexagon and 16 hexagon steps of the current page.
+/// @brief A step cell drawn this frame (screen position), used to hit-test touches.
+struct StepCell {
+    int track;      ///< Track index.
+    int step;       ///< Step index.
+    ImVec2 center;  ///< Centre on screen.
+    float radius;   ///< Hexagon circumradius.
+};
+
+/// @brief A step-sequencer screen (x0x): per track a hexagon naming it and 16 hexagon steps of the page.
 ///
-/// Tapping the options hexagon slides the track's properties open below it, pushing the next
-/// tracks down (@ref expandAmount animates the slide).
+/// The base of the sampler and drum synth screens: they differ in what a track is called, its
+/// colours, its properties and its picker, and each shows its own block of the sequencer's tracks.
+///
+/// Tapping a track's options hexagon opens full-screen edit mode: the edited track moves to the
+/// top as the only visible row and its properties panel fills the rest of the view down to the
+/// menu bar. Tapping the hexagon again leaves edit mode.
+///
+/// Steps take three touch gestures:
+/// - tap: toggle the step;
+/// - drag sideways from a step: paint - every step the finger crosses (in any row) is set to the
+///   opposite of the first step's state, so one stroke fills or clears a run; a mostly vertical
+///   drag scrolls the track list instead;
+/// - long press: opens the step menu, a hex flower around the step whose six petals set the step's
+///   VEL, PITCH, CUT, RESO, DECAY and STUTTER (ratchet: 1-16 sub-hits, drawn as that many small
+///   hexagons in the step). Drag a petal up/down to change it, tap a petal to reset it, tap the
+///   middle to toggle the step, tap outside to close.
 class SequencerView : public View {
 public:
-    /// @brief Construct bound to the sequencer it edits and the parameters its properties panel
-    ///        drives (neither owned; both must outlive the view).
-    SequencerView(Sequencer& sequencer, Parameters& params);
+    /// @brief Construct over the sequencer it edits and the parameters its panels drive (not owned).
+    /// @param firstTrack Index of the first track this screen shows.
+    /// @param trackCount How many tracks it shows.
+    SequencerView(Sequencer& sequencer, Parameters& params, int firstTrack, int trackCount);
 
-    const char* name() const override { return "SEQUENCER"; }
     void draw(ImVec2 pos, ImVec2 size) override;
 
-    /// @brief Open or close a track's properties panel.
-    /// @param trackIndex Track to change.
-    /// @param expanded   Target open state.
-    /// @param animate    Slide into the new state instead of snapping.
+    /// @brief Open or close a track's full-screen edit mode.
+    /// @param trackIndex Track to edit, or <0 to leave edit mode.
+    /// @param expanded   Target edit state.
+    /// @param animate    Unused; kept for call-site compatibility.
     void setExpanded(int trackIndex, bool expanded, bool animate = true);
 
-private:
-    /// @brief Draw one track row; returns its height so the next row can stack below.
-    float drawTrack(Track& track, int index, ImVec2 pos, float width);
-    void drawHeader(Track& track, int index, ImVec2 pos, float width);      ///< @brief Track name + options hexagon.
-    void drawSteps(Track& track, ImVec2 pos, float width);                  ///< @brief The 16 step hexagons.
-    void drawProperties(int index, ImVec2 pos, float width); ///< @brief The slide-open properties panel (all parameters).
+    /// @brief Open the step menu of @p step on @p trackIndex (as a long press on it would).
+    void openStepMenu(int trackIndex, int step);
 
-    Sequencer& sequencer;             ///< Edited sequencer (not owned).
-    Parameters& params;               ///< Parameters the properties panel edits (not owned).
-    std::vector<bool> expanded;       ///< Per-track target open state.
-    std::vector<float> expandAmount;  ///< Per-track animation progress in [0, 1].
+protected:
+    /// @brief What a track is called on its hexagon.
+    struct TrackNames {
+        std::string title;     ///< Large text.
+        std::string subtitle;  ///< Small text under it.
+    };
+
+    virtual TrackNames trackNames(int index) const = 0;           ///< @brief The names of a track.
+    virtual const TrackPalette& trackPalette(int index) const = 0;///< @brief The colours of a track.
+    /// @brief The full-screen properties panel for the edited track.
+    virtual void drawProperties(int index, ImVec2 pos, ImVec2 size) = 0;
+    virtual const char* pickerTitle() const = 0;                  ///< @brief The picker's heading.
+    virtual int pickerCount(int index) const = 0;                 ///< @brief Choices in the picker.
+    virtual int pickerCurrent(int index) const = 0;               ///< @brief The chosen one, or -1.
+    virtual std::string pickerName(int index, int item) const = 0;///< @brief The name of a choice.
+    virtual void pickerChoose(int index, int item) = 0;           ///< @brief Act on a choice.
+
+    /// @brief LEN, MUTE, OUT and DIVISION, as two rows of the panel. @return the y below them.
+    float drawCommonRows(int index, float x, float y, float width);
+
+    Sequencer& sequencer;     ///< Edited sequencer (not owned).
+    Parameters& params;       ///< Parameters the panels edit (not owned).
+    bool pickerOpen = false;  ///< The picker overlay is showing.
+
+private:
+    /// @brief Whether @p index is one of this screen's tracks.
+    bool ownsTrack(int index) const { return index >= firstTrack && index < firstTrack + trackCount; }
+
+    /// @brief Draw one track row (options hexagon + 16 step hexagons). @return its height.
+    float drawTrackRow(Track& track, int index, ImVec2 pos, float width, bool editing);
+    void drawHeader(Track& track, int index, ImVec2 pos, float width, bool editing);  ///< @brief Options hexagon.
+    void drawSteps(Track& track, int trackIndex, ImVec2 pos, float width);  ///< @brief The 16 step hexagons.
+    /// @brief The full-screen picker overlay.
+    void drawPicker(int index, ImVec2 pos, ImVec2 size);
+    /// @brief Long press / paint / tap state machine over the step cells (run once per frame after
+    ///        the rows are drawn, while the cells' positions are known).
+    void updateGesture();
+    /// @brief Step under a screen point, or nullptr. @return the cell drawn there this frame.
+    const StepCell* cellAt(ImVec2 point) const;
+    /// @brief The step menu (hex flower) for @ref menuTrack / @ref menuStep, over the whole view.
+    void drawStepMenu(ImVec2 pos, ImVec2 size);
+    int firstTrack;          ///< First track of this screen.
+    int trackCount;          ///< Tracks of this screen.
+    int editingTrack = -1;   ///< Track in full-screen edit mode, or -1 for the list.
+
+    /// @brief What a finger that went down on a step is doing.
+    enum class Gesture {
+        none,      ///< No finger on a step.
+        pending,   ///< Down, not yet moved or held long enough to decide.
+        paint,     ///< Sideways drag: setting every crossed step to @ref paintOn.
+        scroll,    ///< Vertical drag: the list scrolls, steps are left alone.
+        consumed,  ///< Long press opened the menu: ignore the rest of this touch.
+    };
+    Gesture gesture = Gesture::none;  ///< Current step gesture.
+    int pressTrack = -1;              ///< Track of the step the finger went down on.
+    int pressStep = -1;               ///< That step's index.
+    ImVec2 pressPos{};                ///< Where the finger went down.
+    bool paintOn = false;             ///< State painted onto crossed steps.
+    std::vector<StepCell> cells;       ///< Step cells drawn this frame, for hit-testing.
+
+    int menuTrack = -1;               ///< Track whose step menu is open, or -1.
+    int menuStep = -1;                ///< Step the menu edits.
+    ImVec2 menuAnchor{};              ///< Centre of that step on screen when the menu opened.
+    bool menuAnchorPending = false;   ///< Opened without a touch: anchor on the step's cell once drawn.
+    int menuPress = -1;               ///< Petal (0-5), 6 = middle, -2 = outside, -1 = no touch.
+    bool menuMoved = false;           ///< The current menu touch has dragged (not a tap).
+    float menuValue = 0.0f;           ///< Value of the dragged petal when the finger went down.
 };

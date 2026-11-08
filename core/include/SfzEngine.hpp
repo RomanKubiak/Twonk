@@ -1,5 +1,7 @@
 #pragma once
 
+#include "LevelMeter.hpp"
+
 #include <memory>
 #include <string>
 
@@ -8,8 +10,7 @@
 
 /// @brief Polyphonic SFZ sample engine: one liquidsfz synth per instrument slot.
 ///
-/// The hand-rolled @ref Sampler stays the synthesized-drum engine; this is the parallel sample
-/// engine, so a track can be synth- or sample-sourced and the two are summed in the callback.
+/// Each sequencer track plays through one slot.
 /// @ref setOutputSampleRate and @ref loadInstrument run on the control thread; @ref noteOn,
 /// @ref noteOff and @ref render are called only from the audio callback.
 class SfzEngine {
@@ -38,11 +39,28 @@ public:
     ///        start of a callback, before @ref noteOn, so new notes reach the freshly loaded synth.
     void applyPendingLoads();
 
+    // Event timing: @p frame is the offset into the next @ref render block. Within one block the
+    // events of a slot must be added in non-decreasing @p frame order (liquidsfz plays them in order).
+
     /// @brief Trigger a note on a slot's instrument. Realtime; audio thread only.
-    void noteOn(int slot, int key, int velocity);
+    void noteOn(int slot, int key, int velocity, unsigned int frame = 0);
 
     /// @brief Release a note on a slot's instrument. Realtime; audio thread only.
-    void noteOff(int slot, int key);
+    void noteOff(int slot, int key, unsigned int frame = 0);
+
+    /// @brief Send a MIDI CC to a slot's instrument (drives the SFZ @c _oncc modulations: filter
+    ///        cutoff/resonance, the amp envelope and the step level). Realtime; audio thread only.
+    void sendCc(int slot, int cc, int value, unsigned int frame = 0);
+
+    /// @brief Set a slot's pitch bend (14-bit, 8192 = centre; the track SFZ maps it to +-12
+    ///        semitones). Realtime; audio thread only.
+    void pitchBend(int slot, int value, unsigned int frame = 0);
+
+    /// @brief Set a slot's left and right gain (ramped over the next block). Any thread.
+    void setMix(int slot, float gainLeft, float gainRight);
+
+    /// @brief The post-fader level of a slot. Any thread.
+    LevelMeter::Reading level(int slot) const;
 
     /// @brief Mix all loaded instruments into the interleaved output. Realtime; audio thread only.
     /// @param output     Interleaved output, @p frameCount * @p channels floats.

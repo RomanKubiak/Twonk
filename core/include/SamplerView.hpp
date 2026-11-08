@@ -1,0 +1,35 @@
+#pragma once
+
+#include "SamplePacks.hpp"
+#include "SequencerView.hpp"
+
+class Parameter;
+
+/// @brief The SAMPLER screen: tracks playing drum-machine SFZ packs.
+class SamplerView : public SequencerView {
+public:
+    /// @brief Construct over the sequencer, parameters and sample-pack catalog (none owned).
+    SamplerView(Sequencer& sequencer, Parameters& params, SamplePacks& packs);
+
+    const char* name() const override { return "SAMPLER"; }
+
+protected:
+    TrackNames trackNames(int index) const override;
+    const TrackPalette& trackPalette(int index) const override;
+    void drawProperties(int index, ImVec2 pos, ImVec2 size) override;
+    const char* pickerTitle() const override;
+    int pickerCount(int index) const override;
+    int pickerCurrent(int index) const override;
+    std::string pickerName(int index, int item) const override;
+    void pickerChoose(int index, int item) override;
+
+private:
+    /// @brief The sound a track plays, or nullptr when no packs are installed.
+    const Sound* trackSound(int index) const;
+    /// @brief One labelled slider row bound to a parameter. @p valueText is drawn at the right end.
+    void sliderRow(const char* id, const char* label, Parameter& param, const char* valueText,
+                   ImVec2 pos, float width);
+
+    SamplePacks& packs;       ///< Machine/sound catalog the picker lists (not owned).
+    bool pickerSound = false; ///< Picker is choosing a sound (true) or a machine (false).
+};

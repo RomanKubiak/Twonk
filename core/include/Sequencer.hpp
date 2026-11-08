@@ -14,11 +14,15 @@ public:
     static constexpr int beatsPerBar = 4;                         ///< Beats per bar (4/4).
     static constexpr int stepsPerPage = 16;                       ///< Steps shown on one page.
     static constexpr int pageCount = Track::maxSteps / stepsPerPage;  ///< Pages to cover a track.
+    static constexpr int samplerTracks = 8;                       ///< The first tracks play samples.
+    static constexpr int drumSynthTracks = 8;                     ///< The tracks after them play the drum synth.
 
     Sequencer();
 
     /// @brief The mutable list of tracks.
     std::vector<Track>& tracks() { return trackList; }
+    /// @brief The tracks, read-only.
+    const std::vector<Track>& tracks() const { return trackList; }
 
     /// @brief Advance all tracks and the global position.
     /// @param tick    Current transport tick (24 PPQN).

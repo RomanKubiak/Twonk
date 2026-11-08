@@ -1,6 +1,7 @@
 #include "Track.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <utility>
 
 Track::Track(std::string name, int sampleTrack, int output)
@@ -10,15 +11,52 @@ Track::Track(std::string name, int sampleTrack, int output)
     setOutput(output);
 }
 
+namespace {
+int clampIndex(int index) { return std::clamp(index, 0, Track::maxSteps - 1); }
+}
+
+bool Track::Step::tweaked() const
+{
+    return level != 1.0f || pitch != 0 || cutoff != 0.0f || reso != 0.0f || decay != 0.0f || ratchet != 1;
+}
+
+void Track::Step::resetSettings()
+{
+    const bool wasOn = on;
+    *this = Step{};
+    on = wasOn;
+}
+
 bool Track::step(int index) const
 {
-    return index >= 0 && index < maxSteps && steps[index];
+    return index >= 0 && index < maxSteps && steps[static_cast<std::size_t>(index)].on;
 }
 
 void Track::setStep(int index, bool on)
 {
     if (index >= 0 && index < maxSteps)
-        steps[index] = on;
+        steps[static_cast<std::size_t>(index)].on = on;
+}
+
+const Track::Step& Track::stepAt(int index) const
+{
+    return steps[static_cast<std::size_t>(clampIndex(index))];
+}
+
+Track::Step& Track::stepAt(int index)
+{
+    return steps[static_cast<std::size_t>(clampIndex(index))];
+}
+
+void Track::clampStep(int index)
+{
+    Step& s = stepAt(index);
+    s.level = std::clamp(s.level, 0.0f, 1.0f);
+    s.pitch = std::clamp(s.pitch, -12, 12);
+    s.cutoff = std::clamp(s.cutoff, -1.0f, 1.0f);
+    s.reso = std::clamp(s.reso, -1.0f, 1.0f);
+    s.decay = std::clamp(s.decay, -1.0f, 1.0f);
+    s.ratchet = std::clamp(s.ratchet, 1, maxRatchet);
 }
 
 void Track::toggleStep(int index)

@@ -1,0 +1,245 @@
+#include "SamplerView.hpp"
+
+#include "Parameters.hpp"
+#include "Theme.hpp"
+#include "TrackParams.hpp"
+#include "Widgets.hpp"
+
+#include <cmath>
+#include <cstddef>
+#include <cstdio>
+
+using namespace trackparams;
+
+namespace {
+
+// Format a real parameter as an integer percentage of its range, for the slider value readout.
+void percentText(char* out, int size, const Parameter& param)
+{
+    std::snprintf(out, static_cast<std::size_t>(size), "%d%%", static_cast<int>(std::lround(param.normalized() * 100.0f)));
+}
+
+}  // namespace
+
+SamplerView::SamplerView(Sequencer& sequencer, Parameters& params, SamplePacks& packs)
+    : SequencerView(sequencer, params, 0, Sequencer::samplerTracks)
+    , packs(packs)
+{
+}
+
+const Sound* SamplerView::trackSound(int index) const
+{
+    const int m = packs.clampMachine(params.at(trackParamIndex(index, pMachine)).intValue());
+    const int sound = m >= 0 ? packs.clampSound(m, params.at(trackParamIndex(index, pSound)).intValue()) : -1;
+    return sound >= 0 ? &packs.machines()[static_cast<std::size_t>(m)].sounds[static_cast<std::size_t>(sound)] : nullptr;
+}
+
+const TrackPalette& SamplerView::trackPalette(int index) const
+{
+    static const TrackPalette defaults;
+    const Sound* sound = trackSound(index);
+    return sound ? sound->palette : defaults;
+}
+
+SequencerView::TrackNames SamplerView::trackNames(int index) const
+{
+    const Sound* sound = trackSound(index);
+    if (!sound)
+        return {std::to_string(index + 1), ""};
+    const int m = packs.clampMachine(params.at(trackParamIndex(index, pMachine)).intValue());
+    return {sound->shortName, packs.machines()[static_cast<std::size_t>(m)].shortName};
+}
+
+const char* SamplerView::pickerTitle() const
+{
+    return pickerSound ? "SOUND" : "MACHINE";
+}
+
+int SamplerView::pickerCount(int index) const
+{
+    if (!pickerSound)
+        return static_cast<int>(packs.machines().size());
+    const int machine = packs.clampMachine(params.at(trackParamIndex(index, pMachine)).intValue());
+    return machine >= 0 ? packs.soundCount(machine) : 0;
+}
+
+int SamplerView::pickerCurrent(int index) const
+{
+    const int machine = packs.clampMachine(params.at(trackParamIndex(index, pMachine)).intValue());
+    if (!pickerSound)
+        return machine;
+    return machine >= 0 ? packs.clampSound(machine, params.at(trackParamIndex(index, pSound)).intValue()) : -1;
+}
+
+std::string SamplerView::pickerName(int index, int item) const
+{
+    if (!pickerSound)
+        return packs.machines()[static_cast<std::size_t>(item)].displayName;
+    const int machine = packs.clampMachine(params.at(trackParamIndex(index, pMachine)).intValue());
+    return packs.machines()[static_cast<std::size_t>(machine)].sounds[static_cast<std::size_t>(item)].name;
+}
+
+void SamplerView::pickerChoose(int index, int item)
+{
+    if (pickerSound) {
+        params.at(trackParamIndex(index, pSound)).set(static_cast<float>(item));
+    } else {
+        params.at(trackParamIndex(index, pMachine)).set(static_cast<float>(item));
+        params.at(trackParamIndex(index, pSound)).set(0.0f);  // reset to the new machine's first sound
+    }
+}
+
+void SamplerView::sliderRow(const char* id, const char* label, Parameter& param, const char* valueText,
+                              ImVec2 pos, float width)
+{
+    const float rowH = Theme::px(34.0f);
+    const float labelW = Theme::px(84.0f);
+    const float valueW = Theme::px(56.0f);
+    const ImU32 labelColor = Theme::ink(Theme::labelAlpha);
+    widgets::textLeft(pos, ImVec2(pos.x + labelW, pos.y + rowH), label, Theme::px(12.0f), labelColor);
+
+    const float sliderX = pos.x + labelW;
+    const float sliderW = width - labelW - valueW;
+    ImGui::SetCursorScreenPos(ImVec2(sliderX, pos.y));
+    float t = param.normalized();
+    if (widgets::slider(id, ImVec2(sliderW, rowH), &t))
+        param.setNormalized(t);
+
+    widgets::textLeft(ImVec2(sliderX + sliderW + Theme::px(8.0f), pos.y),
+                      ImVec2(pos.x + width, pos.y + rowH), valueText, Theme::px(13.0f),
+                      Theme::ink(Theme::textAlpha));
+}
+
+void SamplerView::drawProperties(int index, ImVec2 pos, ImVec2 size)
+{
+    if (index < 0 || index >= static_cast<int>(sequencer.tracks().size()))
+        return;  // defensive: never index the parameter list with an invalid track
+
+    const Theme::AccentScope accent(trackPalette(index).accent);
+
+    // Edited-track properties, laid out top to bottom. A wide, always-visible scrollbar (as in the
+    // settings view) scrolls the panel if the controls overflow the available height.
+    const float scrollbar = Theme::px(28.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarSize, scrollbar);
+    ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarRounding, Theme::px(6.0f));
+    ImGui::PushStyleColor(ImGuiCol_ScrollbarBg, Theme::ink(Theme::idleAlpha * 0.6f));
+    ImGui::PushStyleColor(ImGuiCol_ScrollbarGrab, Theme::ink(Theme::outlineAlpha));
+    ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabHovered, Theme::ink(Theme::touchedAlpha));
+    ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabActive, Theme::ink(Theme::enabledAlpha));
+
+    // panel backdrop
+    ImGui::GetWindowDrawList()->AddRectFilled(pos, ImVec2(pos.x + size.x, pos.y + size.y),
+                                              Theme::ink(Theme::idleAlpha * 0.6f), Theme::px(7.0f));
+
+    ImGui::SetCursorScreenPos(pos);
+    ImGui::BeginChild("properties", size, ImGuiChildFlags_None,
+                      ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_AlwaysVerticalScrollbar);
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+
+    const float pad = Theme::px(10.0f);
+    const float gap = Theme::px(8.0f);
+    const float rowH = Theme::px(34.0f);
+    const float left = origin.x + pad;
+    const float width = size.x - 2.0f * pad - scrollbar;
+    float y = origin.y + pad;
+
+    auto P = [&](int which) -> Parameter& { return params.at(trackParamIndex(index, which)); };
+    char value[32];
+
+    const float groupChrome = Theme::px(26.0f);  // groupBox title strip + bottom pad
+
+    // TRACK group: the general track properties, tightened. MACHINE + SOUND share the top row; then
+    // velocity; then LENGTH/MUTE/OUT share a row; then DIVISION.
+    {
+        const int rows = 4;
+        const float innerH = static_cast<float>(rows) * rowH + static_cast<float>(rows - 1) * gap;
+        const ImVec4 in = widgets::groupBox(ImVec2(left, y), ImVec2(width, innerH + groupChrome), "TRACK");
+        const float tx = in.x;
+        const float tw = in.z - in.x;
+        float ty = in.y;
+
+        // Row 1: MACHINE + SOUND pickers.
+        const float pickerW = (tw - gap) / 2.0f;
+        const int machine = packs.clampMachine(P(pMachine).intValue());
+        const char* machineName = machine >= 0 ? packs.machines()[static_cast<std::size_t>(machine)].displayName.c_str()
+                                               : "(no packs)";
+        ImGui::SetCursorScreenPos(ImVec2(tx, ty));
+        if (widgets::button("pickmachine", machineName, ImVec2(pickerW, rowH)))
+            { pickerOpen = true; pickerSound = false; }
+        const int soundIdx = machine >= 0 ? packs.clampSound(machine, P(pSound).intValue()) : -1;
+        const char* soundName = soundIdx >= 0
+            ? packs.machines()[static_cast<std::size_t>(machine)].sounds[static_cast<std::size_t>(soundIdx)].name.c_str()
+            : "-";
+        ImGui::SetCursorScreenPos(ImVec2(tx + pickerW + gap, ty));
+        if (widgets::button("picksound", soundName, ImVec2(pickerW, rowH)))
+            { pickerOpen = true; pickerSound = true; }
+        ty += rowH + gap;
+
+        std::snprintf(value, sizeof value, "%d", P(pVelocity).intValue());
+        sliderRow("vel", "VELOCITY", P(pVelocity), value, ImVec2(tx, ty), tw);
+        ty += rowH + gap;
+
+        drawCommonRows(index, tx, ty, tw);
+
+        y += innerH + groupChrome + gap;
+    }
+
+    // FILTER + AMP ENVELOPE in one row below.
+    {
+        // One hex-box slider bound to a parameter (fill by sliding up/down, value drawn inside).
+        auto hexBox = [&](const char* id, const char* lbl, int which, ImVec2 cell, ImVec2 cellSize) {
+            char v[16];
+            percentText(v, sizeof v, P(which));
+            ImGui::SetCursorScreenPos(cell);
+            float t = P(which).normalized();
+            if (widgets::hexSlider(id, cellSize, &t, v, lbl, widgets::Side::bottom))
+                P(which).setNormalized(t);
+        };
+        const float hexH = Theme::px(92.0f);
+        const float shapeH = hexH + groupChrome;
+        const float filterW = (width - gap) * 0.46f;
+        const float envW = width - gap - filterW;
+
+        // FILTER group: OFF/LP/HP/BP as a vertical column, with CUTOFF and RESO as hex boxes beside it.
+        {
+            const ImVec4 in = widgets::groupBox(ImVec2(left, y), ImVec2(filterW, shapeH), "FILTER");
+            const float ih = in.w - in.y;
+            Parameter& filter = P(pFilter);
+            const float typeW = Theme::px(56.0f);
+            const float btnH = (ih - 3.0f * gap) / 4.0f;
+            for (std::size_t f = 0; f < filter.options().size(); ++f) {
+                ImGui::SetCursorScreenPos(ImVec2(in.x, in.y + static_cast<float>(f) * (btnH + gap)));
+                ImGui::PushID(static_cast<int>(f));
+                if (widgets::button("flt", filter.options()[f].c_str(), ImVec2(typeW, btnH),
+                                    filter.intValue() == static_cast<int>(f)))
+                    filter.set(static_cast<float>(f));
+                ImGui::PopID();
+            }
+            const float hx = in.x + typeW + gap * 2.0f;
+            const float hw = (in.z - hx - gap) / 2.0f;
+            hexBox("cutoff", "CUTOFF", pCutoff, ImVec2(hx, in.y), ImVec2(hw, ih));
+            hexBox("reso", "RESO", pReso, ImVec2(hx + hw + gap, in.y), ImVec2(hw, ih));
+        }
+
+        // AMP ENVELOPE group: ATTACK / DECAY / SUSTAIN / RELEASE hex boxes.
+        {
+            const ImVec4 in = widgets::groupBox(ImVec2(left + filterW + gap, y), ImVec2(envW, shapeH), "AMP ENVELOPE");
+            const float iw = in.z - in.x;
+            const float ih = in.w - in.y;
+            struct { const char* id; const char* label; int which; } env[] = {
+                {"atk", "ATTACK", pEnvA}, {"dec", "DECAY", pEnvD}, {"sus", "SUSTAIN", pEnvS}, {"rel", "RELEASE", pEnvR},
+            };
+            const float cellW = (iw - 3.0f * gap) / 4.0f;
+            for (int e = 0; e < 4; ++e)
+                hexBox(env[e].id, env[e].label, env[e].which,
+                       ImVec2(in.x + static_cast<float>(e) * (cellW + gap), in.y), ImVec2(cellW, ih));
+        }
+        y += shapeH + gap;
+    }
+
+    ImGui::SetCursorScreenPos(ImVec2(left, y));
+    ImGui::Dummy(ImVec2(width, gap));
+    ImGui::EndChild();
+    ImGui::PopStyleColor(4);
+    ImGui::PopStyleVar(2);
+}

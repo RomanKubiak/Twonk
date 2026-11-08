@@ -26,7 +26,7 @@ void PositionBar::draw(ImVec2 pos, float width)
     char label[16];
     std::snprintf(label, sizeof label, "P%d", sequencer.page() + 1);
     ImGui::SetCursorScreenPos(ImVec2(StepGrid::headerX(pos.x) + Theme::px(2.0f), pos.y + pad));
-    if (Widgets::button("page", label, ImVec2(cellWidth - Theme::px(4.0f), rowHeight)))
+    if (widgets::button("page", label, ImVec2(cellWidth - Theme::px(4.0f), rowHeight)))
         sequencer.setPage((sequencer.page() + 1) % Sequencer::pageCount);
 
     // global position: one marker per 1/16 of the bar, under the step columns
@@ -39,7 +39,7 @@ void PositionBar::draw(ImVec2 pos, float width)
         ImU32 fill = Theme::ink(grouped ? Theme::groupAlpha : Theme::idleAlpha);
         if (column == stepInBar)
             fill = Theme::accent(Theme::enabledAlpha);
-        Widgets::hexMarker(center, radius, fill);
+        widgets::hexMarker(center, radius, fill);
     }
 
     ImGui::GetWindowDrawList()->AddLine(ImVec2(pos.x, pos.y + height() - 1.0f),

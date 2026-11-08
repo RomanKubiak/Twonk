@@ -1,0 +1,175 @@
+#pragma once
+
+#include "OscSender.hpp"
+
+#include <array>
+#include <chrono>
+#include <cstdint>
+#include <map>
+#include <string>
+#include <vector>
+
+class ModSources;
+class Parameter;
+class Parameters;
+
+/// @file VideoControl.hpp
+/// @brief The Pi Zero visualizer: shader catalog, shader selection and the modulation matrix.
+
+/// @brief Drives the Zero's shader over OSC: which shader runs, and what each of its parameters is.
+///
+/// The Zero reports its shaders and their `@param` uniforms (see zero2w/src/main.c); each becomes
+/// a slot here. A slot's value each frame is
+///
+///     clamp(base + sum_r amount_r * source_r, 0, 1)  ->  mapped onto the uniform's [min, max]
+///
+/// where the sources are any @ref ModSources entry (clock, sequencer, audio, or any parameter) and
+/// there may be up to @ref maxRoutes routes per slot. The shader choice (`video.shader`), each
+/// slot's base (`video.param.N`) and each route's amount (`video.param.N.mod.R`) are themselves
+/// @ref Parameter "Parameters", so MIDI and a HUI can drive them like any other control.
+///
+/// Routings are kept per shader and saved to a config file, so switching shaders restores that
+/// shader's knobs. Everything runs on the control thread from @ref update.
+class VideoControl {
+public:
+    static constexpr int maxParams = 8;  ///< Shader parameters exposed per shader.
+    static constexpr int maxRoutes = 8;  ///< Modulation routes per shader parameter.
+
+    /// @brief One `@param` uniform of a shader.
+    struct ShaderParam {
+        std::string uniform;  ///< GLSL uniform name, sent as OSC "/<uniform>".
+        std::string label;    ///< Display name.
+        float min = 0.0f;     ///< Value at normalized 0.
+        float max = 1.0f;     ///< Value at normalized 1.
+        float def = 0.0f;     ///< Default value (shader units).
+    };
+
+    /// @brief One shader offered by the Zero.
+    struct Shader {
+        std::string file;                 ///< File name on the Zero, e.g. "hex.frag".
+        std::string name;                 ///< Display name, e.g. "HEX".
+        std::vector<ShaderParam> params;  ///< At most @ref maxParams.
+    };
+
+    /// @brief State of the OSC link to the Zero.
+    enum class Link { noTarget, offline, online };
+
+    /// @brief Construct over the shared registry, sources and OSC link (none owned).
+    VideoControl(Parameters& params, ModSources& sources, OscSender& osc);
+
+    /// @brief Register the `video.*` parameters. Call once, after the other parameters.
+    void registerParameters();
+
+    /// @brief Set the file routings are saved to, and load it. Empty disables persistence.
+    /// @note Call after @ref registerParameters and after the @ref ModSources are built.
+    void setConfigPath(std::string path);
+
+    /// @brief Per-frame work: read Zero replies, keep the link alive, react to parameter
+    ///        changes, compute the slot values and send them. Control thread.
+    void update();
+
+    /// @brief Ask the Zero for its shader catalog now (otherwise it is polled every few seconds).
+    void refresh();
+
+    Link link() const;                                        ///< @brief Current link state.
+    const std::vector<Shader>& shaders() const { return catalog; }  ///< @brief The Zero's shaders.
+    /// @brief Index of the selected shader in @ref shaders, or -1 until the catalog is known.
+    int currentShader() const;
+    /// @brief The selected shader, or nullptr until the catalog is known.
+    const Shader* current() const;
+    /// @brief Last error the Zero reported (e.g. a shader compile log), or "".
+    const std::string& lastError() const { return zeroError; }
+    /// @brief Shader the Zero says is running ("" until it replied).
+    const std::string& running() const { return zeroCurrent; }
+    /// @brief Select a shader by catalog index (through the `video.shader` parameter).
+    void selectShader(int index);
+
+    Parameter& base(int slot);                ///< @brief The slot's base value parameter (normalized).
+    Parameter& amount(int slot, int route);   ///< @brief A route's amount parameter, in [-1, 1].
+    int routeCount(int slot) const;           ///< @brief Number of routes on a slot.
+    /// @brief Source index (into @ref ModSources) of a route, or -1 if its source no longer exists.
+    int routeSource(int slot, int route) const;
+    /// @brief Stored source key of a route (shown when the source is missing).
+    const std::string& routeKey(int slot, int route) const;
+    /// @brief Add a route from @p source with amount 0.5. @return its index, or -1 if full.
+    int addRoute(int slot, int source);
+    /// @brief Point an existing route at another source.
+    void setRouteSource(int slot, int route, int source);
+    /// @brief Remove a route; later routes (and their amounts) move up one.
+    void removeRoute(int slot, int route);
+
+    /// @brief The shader choice and every shader's routing as text (the format of the config file).
+    std::string routingText();
+    /// @brief Replace the shader choice and routings from @ref routingText output.
+    void setRoutingText(const std::string& text);
+    /// @brief Counts the user's changes to the routing (not the Zero's catalog replies).
+    std::uint64_t edits() const { return editCount; }
+
+    /// @brief The slot's modulated value this frame, normalized [0, 1].
+    float output(int slot) const;
+    /// @brief The slot's modulated value this frame in shader units.
+    float outputValue(int slot) const;
+
+private:
+    /// @brief One live route: the source key (persisted) and its resolved index.
+    struct Route {
+        std::string key;  ///< ModSources key.
+        int source = -1;  ///< Resolved index, -1 if missing.
+    };
+
+    /// @brief Stored routing of one shader.
+    struct Preset {
+        std::array<float, maxParams> base{};                              ///< Base per slot.
+        std::array<std::vector<std::pair<std::string, float>>, maxParams> routes;  ///< (key, amount).
+    };
+
+    using SteadyClock = std::chrono::steady_clock;
+
+    void handle(const OscMessage& message);      ///< @brief Apply one Zero reply.
+    void commitCatalog();                        ///< @brief Adopt the fully received pending catalog.
+    void switchTo(const std::string& file);      ///< @brief Store the live routing and load @p file's.
+    void requestShader();                        ///< @brief Ask the Zero to run @ref currentFile if it does not.
+    void storeLive();                            ///< @brief Save the live routing into the current preset.
+    void loadLive();                             ///< @brief Load the current shader's preset (or defaults) live.
+    void resyncGenerations();                    ///< @brief Mark the current parameter values as seen.
+    void markDirty();                            ///< @brief Schedule a save.
+    void load();                                 ///< @brief Read @ref configPath.
+    void readRouting(std::istream& in);          ///< @brief Parse routing text into the presets.
+    void save();                                 ///< @brief Write @ref configPath.
+    int findShader(const std::string& file) const;  ///< @brief Catalog index of @p file, or -1.
+
+    Parameters& params;   ///< Shared registry (not owned).
+    ModSources& sources;  ///< Modulation sources (not owned).
+    OscSender& osc;       ///< Link to the Zero (not owned).
+
+    Parameter* shaderParam = nullptr;                                     ///< `video.shader`.
+    std::array<Parameter*, maxParams> baseParams{};                       ///< `video.param.N`.
+    std::array<std::array<Parameter*, maxRoutes>, maxParams> amountParams{};  ///< `video.param.N.mod.R`.
+    std::array<std::vector<Route>, maxParams> routes;                     ///< Live routes per slot.
+    std::array<float, maxParams> outputs{};                               ///< Last computed values.
+
+    std::vector<Shader> catalog;           ///< Committed catalog from the Zero.
+    std::vector<Shader> pending;           ///< Catalog being received.
+    std::vector<int> pendingParamCounts;   ///< Announced parameter count per pending shader.
+    int pendingCount = -1;                 ///< Announced shader count; -1 when not receiving.
+    int pendingCurrentIndex = -1;          ///< Index the Zero reported running in /zero/begin.
+
+    std::string currentFile;               ///< Selected shader file ("" = none yet).
+    bool liveFromDefaults = true;          ///< Live routing came from placeholder defaults.
+    std::map<std::string, Preset> presets; ///< Routing per shader file.
+    std::string zeroCurrent;               ///< What the Zero says it runs.
+    std::string zeroError;                 ///< Last /zero/error text.
+
+    std::uint64_t shaderGen = 0;                         ///< Seen generation of `video.shader`.
+    std::array<std::uint64_t, maxParams> baseGen{};      ///< Seen generations of the bases.
+    std::array<std::array<std::uint64_t, maxRoutes>, maxParams> amountGen{};  ///< ... of the amounts.
+
+    std::string configPath;                ///< Persistence file, or "".
+    bool dirty = false;                    ///< Unsaved changes.
+    std::uint64_t editCount = 0;           ///< See @ref edits.
+    SteadyClock::time_point dirtySince;    ///< When the oldest unsaved change happened.
+    SteadyClock::time_point lastPing;      ///< Last /zero/list sent.
+    SteadyClock::time_point lastReply;     ///< Last message from the Zero.
+    bool everPinged = false;               ///< Whether a /zero/list was sent yet.
+    bool everReplied = false;              ///< Whether the Zero ever answered.
+};

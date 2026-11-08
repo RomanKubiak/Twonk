@@ -1,5 +1,6 @@
 #include "App.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -16,7 +17,13 @@ void printUsage(const char* program)
                 "  --frames N              frames before the screenshot, default 90\n"
                 "  --play                  start the transport at launch\n"
                 "  --expand N              open the properties of track N (0-based)\n"
-                "  --view NAME             start on a view (sequencer, sampler, synth, mixer, settings)\n",
+                "  --view NAME             start on a view (sampler, drumsynth, synth, mixer, video, settings)\n"
+                "  --synth-page N          show page N of the drum synth's properties (0-based)\n"
+                "  --video-edit N          open the modulation editor of shader parameter N (0-based)\n"
+                "  --step-menu T:S         open the step menu of track T, step S (0-based)\n"
+                "  --autosave-seconds N    how often to autosave the state if it changed, default 30\n"
+                "  --session-dir DIR       keep session files in DIR instead of the app's data directory\n"
+                "  --dialog open|save      show a session dialog at launch\n",
                 program);
 }
 
@@ -50,6 +57,21 @@ int main(int argc, char** argv)
             options.expandTrack = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--view") == 0 && hasValue) {
             options.view = argv[++i];
+        } else if (std::strcmp(arg, "--synth-page") == 0 && hasValue) {
+            options.synthPage = std::atoi(argv[++i]);
+        } else if (std::strcmp(arg, "--video-edit") == 0 && hasValue) {
+            options.videoEdit = std::atoi(argv[++i]);
+        } else if (std::strcmp(arg, "--autosave-seconds") == 0 && hasValue) {
+            options.autosaveSeconds = std::max(1, std::atoi(argv[++i]));
+        } else if (std::strcmp(arg, "--session-dir") == 0 && hasValue) {
+            options.sessionDir = argv[++i];
+        } else if (std::strcmp(arg, "--dialog") == 0 && hasValue) {
+            options.dialog = argv[++i];
+        } else if (std::strcmp(arg, "--step-menu") == 0 && hasValue) {
+            if (std::sscanf(argv[++i], "%d:%d", &options.stepMenuTrack, &options.stepMenuStep) != 2) {
+                printUsage(argv[0]);
+                return 2;
+            }
         } else {
             printUsage(argv[0]);
             return std::strcmp(arg, "--help") == 0 ? 0 : 2;

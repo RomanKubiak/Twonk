@@ -7,6 +7,10 @@ After=systemd-udev-trigger.service
 User=atom
 WorkingDirectory=/home/atom/groovecan
 Environment=SDL_VIDEODRIVER=kmsdrm
+# Visualizer OSC link (Pi Zero running zeroapp on :8000): uniforms out, shader catalog
+# back; drives the VIDEO tab. Resolved once at startup; the Zero may come up later (it is
+# polled every few seconds). Remove the line to disable the link.
+Environment=GROOVECAN_OSC_TARGET=10.55.0.2:8000
 ExecStart=/home/atom/groovecan/groovecan --fullscreen
 Restart=on-failure
 RestartSec=2

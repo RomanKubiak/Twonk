@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <initializer_list>
+#include <string>
 
 namespace {
 
@@ -41,6 +42,10 @@ Sequencer::Sequencer()
     trackList[7].setLength(12);
     trackList[7].setDivision(3);
     setSteps(trackList[7], {0, 3, 5, 8});
+
+    // the drum synth tracks start out empty, so the sampler's demo pattern is not doubled
+    for (int i = 1; i <= drumSynthTracks; ++i)
+        trackList.emplace_back("Drum " + std::to_string(i), 1, 1);
 }
 
 void Sequencer::update(int64_t tick, bool running)

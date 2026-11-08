@@ -11,9 +11,26 @@
 class Track {
 public:
     static constexpr int maxSteps = 64;  ///< Maximum steps in a track.
+    static constexpr int maxRatchet = 16;  ///< Most sub-hits a step can be divided into.
 
-    /// @brief Where a track's sound comes from: the synth @ref Sampler or the SFZ @ref SfzEngine.
-    enum class Source { synth, sample };
+    /// @brief One step: on/off plus its own settings, applied on top of the track's.
+    ///
+    /// The tone offsets are relative to the track controls so a step follows the track when those
+    /// move; all defaults mean "play exactly as the track".
+    struct Step {
+        bool on = false;     ///< The step triggers.
+        float level = 1.0f;  ///< Hit level in [0, 1], multiplied into the track's level.
+        int pitch = 0;       ///< Pitch offset in semitones, [-12, 12].
+        float cutoff = 0.0f; ///< Filter cutoff offset in [-1, 1] of the track cutoff's range.
+        float reso = 0.0f;   ///< Resonance offset in [-1, 1] of the track resonance's range.
+        float decay = 0.0f;  ///< Decay offset in [-1, 1] of the track decay's range.
+        int ratchet = 1;     ///< Sub-hits the step is divided into ("stutter"), [1, @ref maxRatchet].
+
+        /// @brief Whether any setting other than on/off differs from the track's.
+        bool tweaked() const;
+        /// @brief Reset every setting except on/off to the track's.
+        void resetSettings();
+    };
 
     /// @brief A selectable clock division.
     struct Division {
@@ -39,6 +56,12 @@ public:
     bool step(int index) const;        ///< @brief Whether step @p index is active.
     void setStep(int index, bool on);  ///< @brief Set step @p index on or off.
     void toggleStep(int index);        ///< @brief Flip step @p index.
+    /// @brief Step @p index with its settings (clamped into [0, @ref maxSteps)).
+    const Step& stepAt(int index) const;
+    /// @brief Mutable step @p index (clamped into [0, @ref maxSteps)); call @ref clampStep after editing.
+    Step& stepAt(int index);
+    /// @brief Clamp every setting of step @p index into its valid range (after editing it).
+    void clampStep(int index);
 
     int length() const { return stepCount; }  ///< @brief Number of active steps.
     void setLength(int length);               ///< @brief Set the step count, clamped to [1, @ref maxSteps].
@@ -49,9 +72,6 @@ public:
 
     bool isMuted() const { return muted; }              ///< @brief Whether the track is muted.
     void setMuted(bool mute) { muted = mute; }          ///< @brief Mute or unmute the track.
-
-    Source source() const { return trackSource; }           ///< @brief The track's sound source.
-    void setSource(Source source) { trackSource = source; } ///< @brief Set the sound source.
 
     int sampleTrack() const { return sample; }   ///< @brief Teensy sample slot the steps trigger.
     void setSampleTrack(int track);              ///< @brief Set the sample slot.
@@ -68,11 +88,10 @@ public:
 
 private:
     std::string trackName;                  ///< Display name.
-    std::array<bool, maxSteps> steps{};     ///< Per-step on/off state.
+    std::array<Step, maxSteps> steps{};     ///< Per-step state and settings.
     int stepCount = 16;                     ///< Active step count.
     int divisionIndex = defaultDivision;    ///< Index into @ref divisions.
     bool muted = false;                     ///< Mute state.
-    Source trackSource = Source::synth;     ///< Sound source (synth drum vs SFZ sample).
     int sample = 1;                         ///< Teensy sample slot.
     int audioOutput = 1;                    ///< Output number (1..8).
     int currentStep = -1;                   ///< Current step, -1 while stopped.

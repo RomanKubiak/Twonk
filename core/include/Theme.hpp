@@ -34,7 +34,23 @@ public:
     static ImU32 ink(float alpha);   ///< @brief The ink colour at @p alpha opacity.
     static ImU32 accent(float alpha);///< @brief The accent colour at @p alpha opacity.
     static ImU32 onEnabled();        ///< @brief Text/content colour drawn over an enabled fill.
+    /// @brief The colour between @p a (t = 0) and @p b (t = 1).
+    static ImU32 mix(ImU32 a, ImU32 b, float t);
+    /// @brief Near-black or white, whichever reads better on @p color.
+    static ImU32 contrastOn(ImU32 color);
+
+    /// @brief Makes @ref accent return a track's colour for as long as it is in scope.
+    class AccentScope {
+    public:
+        explicit AccentScope(ImU32 color);
+        ~AccentScope();
+        AccentScope(const AccentScope&) = delete;
+        AccentScope& operator=(const AccentScope&) = delete;
+    private:
+        ImVec4 previous;  ///< The accent to restore.
+    };
 
 private:
     static inline float currentScale = 1.0f;  ///< Global scale set by apply().
+    static inline ImVec4 currentAccent{1.0f, 0.36f, 0.12f, 1.0f};  ///< Colour @ref accent returns.
 };

@@ -29,7 +29,7 @@ void MenuBar::draw(ImVec2 pos, float width)
     for (size_t i = 0; i < viewList.size(); ++i) {
         ImGui::SetCursorScreenPos(ImVec2(pos.x + pad + i * (buttonWidth + gap), pos.y + pad));
         ImGui::PushID(static_cast<int>(i));
-        if (Widgets::button("view", viewList[i]->name(), ImVec2(buttonWidth, buttonHeight), i == currentIndex))
+        if (widgets::button("view", viewList[i]->name(), ImVec2(buttonWidth, buttonHeight), i == currentIndex))
             currentIndex = i;
         ImGui::PopID();
     }

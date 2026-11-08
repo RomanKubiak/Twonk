@@ -1,0 +1,56 @@
+#pragma once
+
+#include <cstdint>
+#include <string>
+
+class Parameters;
+class SamplePacks;
+class Sequencer;
+class VideoControl;
+
+/// @file Session.hpp
+/// @brief The whole instrument state as text: what a session file holds.
+
+/// @brief Converts the live state to and from the session body text.
+///
+/// The body is one record per line and unknown records are skipped, so newer files still open in
+/// older builds:
+///
+///     page 0
+///     param track.0.sample.cutoff 0.5      any parameter, by id
+///     machine 0 tr808                      a track's machine and sound, by name, so saves
+///     sound 0 kick                         survive packs being added or removed
+///     step 0 4 on level=0.5 ratchet=3      only steps that are on or have their own settings
+///     v shader=hex.frag                    visualizer routing (see VideoControl)
+///
+/// Runs on the control thread.
+class Session {
+public:
+    /// @brief Construct over the state it reads and writes (none owned).
+    Session(Sequencer& sequencer, Parameters& params, SamplePacks& packs, VideoControl& video);
+
+    /// @brief The current state as body text.
+    std::string capture();
+
+    /// @brief Get the state if it changed since the last @ref mark, @ref apply or successful call.
+    /// @param[out] body The body text when changed.
+    /// @return @c true if @p body was filled.
+    bool captureIfChanged(std::string& body);
+
+    /// @brief Treat the current state as already saved.
+    void mark();
+
+    /// @brief Replace the live state with @p body.
+    void apply(const std::string& body);
+
+private:
+    std::string captureCore() const;  ///< @brief Everything except the visualizer routing.
+    std::string captureVideo();       ///< @brief The visualizer routing as `v` lines.
+
+    Sequencer& sequencer;  ///< Tracks and steps (not owned).
+    Parameters& params;    ///< Parameters (not owned).
+    SamplePacks& packs;    ///< Machine/sound names (not owned).
+    VideoControl& video;   ///< Visualizer routing (not owned).
+    std::string lastCore;  ///< @ref captureCore at the last mark.
+    std::uint64_t lastVideoEdits = 0;  ///< The visualizer's edit count at the last mark.
+};

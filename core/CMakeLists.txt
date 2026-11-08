@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(groovecan_core VERSION 0.1.0 LANGUAGES CXX)
+project(groovecan_core VERSION 0.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -56,6 +56,12 @@ target_link_libraries(audio_backends PUBLIC
 # warnings; libsndfile loads the WAVs. The sampler synth engine stays; this is the sample engine.
 file(GLOB LIQUIDSFZ_SOURCES ${CMAKE_SOURCE_DIR}/third_party/liquidsfz/*.cc)
 add_library(liquidsfz STATIC ${LIQUIDSFZ_SOURCES})
+
+# libebur128: EBU R128 loudness (MIT). Vendored, built without the project's strict warnings.
+add_library(ebur128 STATIC ${CMAKE_SOURCE_DIR}/third_party/libebur128/ebur128.c)
+target_include_directories(ebur128 PUBLIC ${CMAKE_SOURCE_DIR}/third_party/libebur128
+                                   PRIVATE ${CMAKE_SOURCE_DIR}/third_party/libebur128/queue)
+
 target_include_directories(liquidsfz PUBLIC ${CMAKE_SOURCE_DIR}/third_party/liquidsfz)
 target_link_libraries(liquidsfz PUBLIC PkgConfig::SNDFILE Threads::Threads)
 
@@ -66,31 +72,58 @@ add_executable(groovecan
     src/Main.cpp
     src/MenuBar.cpp
     src/MidiControl.cpp
+    src/ModSources.cpp
+    src/OscSender.cpp
     src/Parameters.cpp
     src/PlaceholderView.cpp
     src/PositionBar.cpp
+    src/SamplePacks.cpp
     src/SystemStats.cpp
-    src/Sampler.cpp
     src/Sequencer.cpp
     src/SequencerView.cpp
+    src/SamplerView.cpp
+    src/DrumSynth.cpp
+    src/DrumPresets.cpp
+    src/DrumSynthView.cpp
     src/SettingsView.cpp
     src/SfzEngine.cpp
     src/Theme.cpp
     src/Track.cpp
     src/Transport.cpp
     src/TransportBar.cpp
-    src/Widgets.cpp
+    src/VideoControl.cpp
+    src/VideoView.cpp
+    src/LevelMeter.cpp
+    src/MixerView.cpp
+    src/Widgets/Fader.cpp
+    src/Session.cpp
+    src/SessionStore.cpp
+    src/SessionDialog.cpp
+    src/Widgets/Common.cpp
+    src/Widgets/Text.cpp
+    src/Widgets/Button.cpp
+    src/Widgets/IconButton.cpp
+    src/Widgets/HexStep.cpp
+    src/Widgets/HexOptions.cpp
+    src/Widgets/Stepper.cpp
+    src/Widgets/Slider.cpp
+    src/Widgets/BipolarSlider.cpp
+    src/Widgets/HexSlider.cpp
+    src/Widgets/HexPetal.cpp
+    src/Widgets/HexIconButton.cpp
+    src/Widgets/Group.cpp
 )
 
 target_include_directories(groovecan PRIVATE include)
 target_compile_options(groovecan PRIVATE -Wall -Wextra)
-target_link_libraries(groovecan PRIVATE imgui audio_backends liquidsfz)
+target_link_libraries(groovecan PRIVATE imgui audio_backends liquidsfz ebur128)
 
 if(CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64")
     # Cortex-A53 (BCM2837B0 on the Pi 3B+)
     target_compile_options(groovecan PRIVATE -mcpu=cortex-a53)
     target_compile_options(imgui PRIVATE -mcpu=cortex-a53)
     target_compile_options(audio_backends PRIVATE -mcpu=cortex-a53)
+    target_compile_options(ebur128 PRIVATE -O2 -mcpu=cortex-a53)
     target_compile_options(liquidsfz PRIVATE -mcpu=cortex-a53)
 endif()
 

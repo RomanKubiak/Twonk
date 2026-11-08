@@ -1,6 +1,8 @@
 #pragma once
 
-#include "Sample.hpp"
+#include "DrumSynth.hpp"
+#include "LevelMeter.hpp"
+
 
 #include <cstdint>
 #include <memory>
@@ -10,13 +12,13 @@
 /// @file Engine.hpp
 /// @brief Realtime audio + MIDI backend for the groovecan core.
 
-/// @brief Owns the realtime audio device, the @ref Sampler and the MIDI output.
+/// @brief Owns the realtime audio device, the @ref SfzEngine and the MIDI output.
 ///
 /// miniaudio runs the audio callback - the realtime thread that drains a lock-free event queue,
-/// renders the sampler voices and advances the sample clock. The control thread (the UI/sequencer
-/// loop) only enqueues events through @ref noteOn / @ref noteOff; it never touches the sampler
+/// renders the SFZ instruments and advances the sample clock. The control thread (the UI/sequencer
+/// loop) only enqueues events through @ref sampleNoteOn and friends; it never touches the voices
 /// directly, so no locks are needed. RtMidi carries MIDI out to the Teensy/RP2350 later. The
-/// miniaudio, RtMidi and Sampler types are kept out of this header through a private @ref Impl.
+/// miniaudio, RtMidi and liquidsfz types are kept out of this header through a private @ref Impl.
 ///
 /// Output is stereo for now; the CM6206 six-channel routing comes once the card is in hand.
 class Engine {
@@ -46,22 +48,6 @@ public:
     /// @brief Stop and release the audio device and MIDI output. Safe to call when not running.
     void stop();
 
-    /// @brief Load a sample into a sampler slot. Control thread only; the slot must be idle.
-    /// @param slot   Slot index.
-    /// @param sample Sample to move in.
-    void loadSample(int slot, Sample sample);
-
-    /// @brief Enqueue a synth-engine note-on. Lock-free; safe from the control thread.
-    /// @param slot         Sampler slot to trigger.
-    /// @param velocity     Gain in [0, 1].
-    /// @param pitch        Playback rate multiplier (the "tune" control; 1.0 = original pitch).
-    /// @param decaySeconds Extra per-note amp decay (the "decay" control); large = the sample's own.
-    void noteOn(int slot, float velocity = 0.8f, float pitch = 1.0f, float decaySeconds = 100.0f);
-
-    /// @brief Enqueue a note-off for the audio thread. Lock-free; safe from the control thread.
-    /// @param slot Sampler slot to release.
-    void noteOff(int slot);
-
     /// @brief Load an SFZ instrument into a sample-engine slot. Control thread; not realtime-safe.
     /// @param slot    Sample-engine slot.
     /// @param sfzPath Path to the .sfz file.
@@ -72,10 +58,54 @@ public:
     /// @param slot     Sample-engine slot (a loaded SFZ instrument).
     /// @param key      MIDI key selecting the variation/pitch.
     /// @param velocity MIDI velocity in [1, 127].
-    void sampleNoteOn(int slot, int key, int velocity = 100);
+    /// @param delaySeconds Play this long after the event reaches the audio thread (see @ref noteOn).
+    void sampleNoteOn(int slot, int key, int velocity = 100, double delaySeconds = 0.0);
 
     /// @brief Enqueue an SFZ note-off (the sample engine). Lock-free; safe from the control thread.
     void sampleNoteOff(int slot, int key);
+
+    /// @brief Enqueue a CC for a sample-engine slot, driving the SFZ @c _oncc modulations (filter
+    ///        cutoff/resonance and amp envelope). Lock-free; safe from the control thread.
+    /// @param slot  Sample-engine slot (= track).
+    /// @param cc    MIDI controller number.
+    /// @param value Controller value in [0, 127].
+    void sampleCc(int slot, int cc, int value);
+
+    /// @brief Enqueue a pitch bend for a sample-engine slot (14-bit, 8192 = centre). The track SFZ
+    ///        maps the full bend to +-12 semitones. Lock-free; safe from the control thread.
+    void samplePitchBend(int slot, int value);
+
+    /// @brief Enqueue a drum synth hit. Lock-free; safe from the control thread.
+    /// @param voice        Drum synth voice (= drum synth track).
+    /// @param hit          The step's settings; its gate is filled in from @p gateSeconds.
+    /// @param gateSeconds  How long the hit's sustain holds.
+    /// @param delaySeconds Play this long after the event reaches the audio thread.
+    void drumHit(int voice, DrumSynth::Hit hit, double gateSeconds, double delaySeconds = 0.0);
+
+    /// @brief Set a drum synth sound parameter (see @ref DrumSynth::Param). Safe from any thread.
+    void setDrumParam(int voice, int param, float value);
+
+    /// @brief Set a drum synth voice's left and right gain. Safe from any thread.
+    void setDrumMix(int voice, float gainLeft, float gainRight);
+
+    /// @brief A drum synth voice's post-fader level.
+    LevelMeter::Reading drumLevels(int voice) const;
+
+    /// @brief A stereo bus: its levels plus its loudness.
+    struct BusLevels {
+        LevelMeter::Reading level;       ///< Peak, RMS, VU.
+        LoudnessMeter::Reading loudness; ///< LUFS.
+        bool available = false;          ///< The bus exists (the device opened).
+    };
+
+    BusLevels inputLevels() const;   ///< @brief The audio interface's input.
+    BusLevels outputLevels() const;  ///< @brief The mixdown.
+    /// @brief A track's post-fader level.
+    LevelMeter::Reading trackLevels(int slot) const;
+    /// @brief Set a track's left and right gain. Safe from the control thread.
+    void setTrackMix(int slot, float gainLeft, float gainRight);
+    /// @brief Restart the integrated loudness of the input and the mixdown.
+    void resetLoudness();
 
     /// @brief An audio output device offered by the backend.
     struct AudioDevice {
@@ -122,11 +152,23 @@ public:
     /// @brief Total audio frames rendered since start; the sample clock, read from any thread.
     uint64_t framesRendered() const;
 
+    /// @brief Linear levels of the output mix measured over the last audio block.
+    struct AudioLevels {
+        float rms = 0.0f;   ///< RMS of the full mix.
+        float peak = 0.0f;  ///< Absolute peak of the full mix.
+        float low = 0.0f;   ///< RMS below ~200 Hz (kick/bass).
+        float mid = 0.0f;   ///< RMS between ~200 Hz and ~3 kHz.
+        float high = 0.0f;  ///< RMS above ~3 kHz (hats/air).
+    };
+
+    /// @brief The latest output levels (zero while stopped). Lock-free; safe from any thread.
+    AudioLevels levels() const;
+
 private:
     /// @brief Re-select the audio device and MIDI port saved by name in the config file.
     void applyPersistedSelection();
 
-    struct Impl;                          ///< Hides the miniaudio/RtMidi/Sampler types.
+    struct Impl;                          ///< Hides the miniaudio/RtMidi/liquidsfz types.
     std::unique_ptr<Impl> impl;           ///< Opaque backend state.
     bool running = false;                 ///< True between a successful start() and stop().
     unsigned int activeSampleRate = 0;    ///< Negotiated sample rate, reported by the device.

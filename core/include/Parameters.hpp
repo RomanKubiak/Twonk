@@ -19,9 +19,13 @@ enum class ParamKind { real, integer, boolean, option };
 /// the id string, so the UI, MIDI and I2C-HUI all funnel through one apply path.
 enum class ParamRole {
     none, tempo,
-    trackSource, trackMute, trackLength, trackDivision, trackOutput,
-    trackSynthTune, trackSynthDecay, trackSynthTone,
-    trackSampleInstrument, trackSampleVariation,
+    trackMute, trackLength, trackDivision, trackOutput,
+    trackLevel, trackPan, trackSolo,
+    trackMachine, trackSound, trackVelocity,
+    trackFilter, trackCutoff, trackReso,
+    trackEnvA, trackEnvD, trackEnvS, trackEnvR,
+    drumPreset,  ///< Which preset a drum synth track last loaded; a label, nothing to apply.
+    drumSound,   ///< A drum synth sound parameter; its index is voice * DrumSynth::paramCount + param.
 };
 
 /// @brief One automatable parameter: immutable metadata plus a thread-safe value.
@@ -89,6 +93,8 @@ public:
 
     /// @brief Look up a parameter by id, or nullptr.
     Parameter* find(const std::string& id);
+    /// @brief Look up a parameter by id, or nullptr.
+    const Parameter* find(const std::string& id) const;
 
     int count() const { return static_cast<int>(list.size()); }
     Parameter& at(int i) { return *list[i]; }
