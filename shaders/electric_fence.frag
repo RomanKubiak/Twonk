@@ -1,3 +1,24 @@
+// Converted from Shadertoy for zeroapp (GLSL ES 1.00) by shaders/tools/shadertoy2zero.py.
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+
+uniform vec2  u_resolution;
+uniform float u_time;
+uniform float u_hit;     // any track's trigger, from the 3B
+
+uniform float p_speed;   // @param 0.0 4.0 1.0 Speed
+uniform float p_bright;  // @param 0.0 2.0 1.0 Bright
+uniform float p_beat;    // @param 0.0 1.0 0.0 Beat
+
+#define iTime (u_time * p_speed)
+#define iResolution vec3(u_resolution, 1.0)
+#define iDate vec4(0.0, 0.0, 0.0, iTime)
+#define iMouse vec4(0.0)
+#define iFrame int(iTime * 60.0)
+
 const float PI = 3.141593;
 const float TWO_PI = PI * 2.0;
 
@@ -40,7 +61,7 @@ void mainImage( out vec4 fragColor, in vec2 fragCoord ){
     uv = rotate2D((noise(iTime * 0.05 + 534.453) - 0.5) * TWO_PI, uv);
     
     float tiles = sin(iTime * 0.5 + 12.5) * 6.0 + 9.0;
-    int LAYERS = 6;
+    const int LAYERS = 6;  // ES 1.00: loop bounds must be constant
     
     vec3 pal = pallete();
     vec3 col = pal * 0.6;
@@ -55,7 +76,7 @@ void mainImage( out vec4 fragColor, in vec2 fragCoord ){
         float h = hex((scale * uv * tiles) + cameraAnim, thicknessAnim);
         vec3 c = float(i) * pal * h;
         
-        c *= mix(0.9, -noise(iTime * 0.5 + 1515.11) * 0.6, step(0.5, float(i % 2)));
+        c *= mix(0.9, -noise(iTime * 0.5 + 1515.11) * 0.6, step(0.5, mod(float(i), 2.0))  /* ES 1.00 has no integer % */);
         c += mix(0.2, -0.2, hex(5.0 * uv, 0.6)) * h;
    
       	col += (1.0 - length(uv)) * c;
@@ -63,4 +84,11 @@ void mainImage( out vec4 fragColor, in vec2 fragCoord ){
     }
            
     fragColor = vec4(col, 1.0);
+}
+
+void main()
+{
+    vec4 color = vec4(0.0, 0.0, 0.0, 1.0);
+    mainImage(color, gl_FragCoord.xy);
+    gl_FragColor = vec4(color.rgb * p_bright * (1.0 + p_beat * u_hit), 1.0);
 }
