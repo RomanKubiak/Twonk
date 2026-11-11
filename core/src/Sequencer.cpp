@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <initializer_list>
+#include <vector>
 #include <string>
 
 namespace {
@@ -21,16 +22,10 @@ void setSteps(Track& track, std::initializer_list<int> indices)
 
 Sequencer::Sequencer()
 {
-    // Demo kit on the TR-808 block of the Teensy sample set (slots 1..116)
-    trackList.emplace_back("Kick", 1, 1);
-    trackList.emplace_back("Snare", 26, 2);
-    trackList.emplace_back("Clap", 52, 3);
-    trackList.emplace_back("Closed HH", 69, 5);
-    trackList.emplace_back("Open HH", 72, 5);
-    trackList.emplace_back("Low Tom", 59, 4);
-    trackList.emplace_back("Hi Tom", 54, 4);
-    trackList.emplace_back("Cowbell", 100, 7);
+    for (int i = 0; i < poolSize; ++i)
+        trackList.emplace_back("Track " + std::to_string(i + 1), 1, 1);
 
+    // demo kit on the sampler tracks (the TR-808)
     setSteps(trackList[0], {0, 4, 8, 12});
     setSteps(trackList[1], {4, 12});
     setSteps(trackList[2], {12, 15});
@@ -42,10 +37,62 @@ Sequencer::Sequencer()
     trackList[7].setLength(12);
     trackList[7].setDivision(3);
     setSteps(trackList[7], {0, 3, 5, 8});
-
     // the drum synth tracks start out empty, so the sampler's demo pattern is not doubled
-    for (int i = 1; i <= drumSynthTracks; ++i)
-        trackList.emplace_back("Drum " + std::to_string(i), 1, 1);
+    resetLanes();
+}
+
+bool Sequencer::isActive(int track) const
+{
+    const std::vector<int>& l = lane(kindOf(track));
+    return std::find(l.begin(), l.end(), track) != l.end();
+}
+
+int Sequencer::addTrack(Kind kind)
+{
+    for (int slot = 0; slot < capacity; ++slot) {
+        const int track = trackOf(kind, slot);
+        if (!isActive(track)) {
+            lanes[kind == Kind::sampler ? 0 : 1].push_back(track);
+            ++layoutCount;
+            return track;
+        }
+    }
+    return -1;
+}
+
+void Sequencer::removeTrack(int track)
+{
+    if (track < 0 || track >= poolSize)
+        return;
+    std::vector<int>& l = lanes[kindOf(track) == Kind::sampler ? 0 : 1];
+    const auto it = std::find(l.begin(), l.end(), track);
+    if (it == l.end())
+        return;
+    l.erase(it);
+    Track& t = trackList[static_cast<std::size_t>(track)];
+    for (int s = 0; s < Track::maxSteps; ++s)
+        t.stepAt(s) = Track::Step{};
+    ++layoutCount;
+}
+
+void Sequencer::setLane(Kind kind, const std::vector<int>& tracks)
+{
+    std::vector<int>& l = lanes[kind == Kind::sampler ? 0 : 1];
+    l.clear();
+    for (int track : tracks)
+        if (track >= 0 && track < poolSize && kindOf(track) == kind && std::find(l.begin(), l.end(), track) == l.end())
+            l.push_back(track);
+    ++layoutCount;
+}
+
+void Sequencer::resetLanes()
+{
+    for (Kind kind : {Kind::sampler, Kind::drumSynth}) {
+        std::vector<int> tracks;
+        for (int slot = 0; slot < startTracks; ++slot)
+            tracks.push_back(trackOf(kind, slot));
+        setLane(kind, tracks);
+    }
 }
 
 void Sequencer::update(int64_t tick, bool running)

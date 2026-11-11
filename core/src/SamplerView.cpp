@@ -22,7 +22,7 @@ void percentText(char* out, int size, const Parameter& param)
 }  // namespace
 
 SamplerView::SamplerView(Sequencer& sequencer, Parameters& params, SamplePacks& packs)
-    : SequencerView(sequencer, params, 0, Sequencer::samplerTracks)
+    : SequencerView(sequencer, params, Sequencer::Kind::sampler)
     , packs(packs)
 {
 }

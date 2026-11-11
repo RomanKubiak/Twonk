@@ -1,0 +1,431 @@
+#include "ChannelMixer.hpp"
+
+#include "Effects.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <array>
+#include <atomic>
+#include <cstddef>
+#include <vector>
+
+/// @file ChannelMixer.cpp
+/// @brief Inserts, faders, sends and buses on the audio thread.
+
+namespace {
+
+/// @brief A gain set from any thread and ramped across a block on the audio thread.
+struct Gain {
+    std::atomic<float> target;
+    float current;
+    explicit Gain(float value = 1.0f) : target(value), current(value) {}
+
+    /// @brief Start a ramp to the target. @return the per-sample step.
+    float begin(unsigned int frames)
+    {
+        return (target.load(std::memory_order_relaxed) - current) / static_cast<float>(std::max(1u, frames));
+    }
+    void end() { current = target.load(std::memory_order_relaxed); }
+};
+
+constexpr std::size_t scratchFrames = 8192;
+
+}  // namespace
+
+struct ChannelMixer::Impl {
+    std::array<fx::Slot, slotCount> slots;
+
+    /// @brief Input frames on their way from the capture thread to the playback thread.
+    struct InputRing {
+        static constexpr std::size_t capacity = 1 << 14;  ///< Stereo frames; a power of two.
+        std::vector<float> data = std::vector<float>(capacity * 2);
+        std::atomic<std::size_t> written{0}, read{0};
+    } ring;
+    std::vector<float> inLeft = std::vector<float>(scratchFrames), inRight = std::vector<float>(scratchFrames);
+
+    /// @brief A track's input modulation.
+    struct Mod {
+        struct Event { unsigned int frame; bool on; int mode; float depth; unsigned int id; };
+        std::array<Event, 16> events{};
+        std::size_t eventCount = 0;
+        int mode = 0;            ///< Running mode, 0 = none.
+        float target = 0.0f;     ///< Depth it is heading for.
+        float depth = 0.0f;      ///< Current depth, ramped so switching does not click.
+        unsigned int id = 0;     ///< Id of the running start.
+    };
+    std::array<Mod, trackCount> mods{};
+    float modRamp = 0.02f;       ///< Per-sample approach of the depth (about 1 ms).
+    std::array<Gain, trackCount> left, right;
+    std::array<std::array<Gain, busCount>, trackCount> sends;
+    std::array<LevelMeter, trackCount> meters;
+    std::array<Gain, busCount> busGain;
+    std::array<LevelMeter, busCount> busMeters;
+    std::array<std::vector<float>, busCount> busLeft, busRight;
+    std::array<bool, busCount> busFed{};          ///< Something was sent to the bus this block.
+    std::array<unsigned int, busCount> busQuiet{};///< Frames since anything was sent to it.
+    std::vector<float> masterLeft = std::vector<float>(scratchFrames), masterRight = std::vector<float>(scratchFrames);
+    std::vector<float> inputLeft = std::vector<float>(scratchFrames), inputRight = std::vector<float>(scratchFrames);
+
+    unsigned int blockFrames = 0;
+
+    Impl()
+    {
+        for (std::array<Gain, busCount>& s : sends)
+            for (Gain& g : s)
+                g.target.store(0.0f), g.current = 0.0f;
+        for (int b = 0; b < busCount; ++b) {
+            busLeft[static_cast<std::size_t>(b)].assign(scratchFrames, 0.0f);
+            busRight[static_cast<std::size_t>(b)].assign(scratchFrames, 0.0f);
+        }
+    }
+};
+
+ChannelMixer::ChannelMixer() : impl(std::make_unique<Impl>()) {}
+
+ChannelMixer::~ChannelMixer() = default;
+
+void ChannelMixer::setSampleRate(unsigned int rate)
+{
+    if (rate == 0)
+        return;
+    for (fx::Slot& slot : impl->slots)
+        slot.setSampleRate(static_cast<float>(rate));
+    for (LevelMeter& meter : impl->meters)
+        meter.setSampleRate(rate);
+    for (LevelMeter& meter : impl->busMeters)
+        meter.setSampleRate(rate);
+    impl->modRamp = 1.0f - std::exp(-1.0f / (0.001f * static_cast<float>(rate)));
+}
+
+void ChannelMixer::setMix(int track, float gainLeft, float gainRight)
+{
+    if (track < 0 || track >= trackCount)
+        return;
+    impl->left[static_cast<std::size_t>(track)].target.store(gainLeft, std::memory_order_relaxed);
+    impl->right[static_cast<std::size_t>(track)].target.store(gainRight, std::memory_order_relaxed);
+}
+
+LevelMeter::Reading ChannelMixer::level(int track) const
+{
+    return track >= 0 && track < trackCount ? impl->meters[static_cast<std::size_t>(track)].read() : LevelMeter::Reading{};
+}
+
+void ChannelMixer::setSend(int track, int bus, float gain)
+{
+    if (track >= 0 && track < trackCount && bus >= 0 && bus < busCount)
+        impl->sends[static_cast<std::size_t>(track)][static_cast<std::size_t>(bus)].target.store(gain, std::memory_order_relaxed);
+}
+
+void ChannelMixer::setBusLevel(int bus, float gain)
+{
+    if (bus >= 0 && bus < busCount)
+        impl->busGain[static_cast<std::size_t>(bus)].target.store(gain, std::memory_order_relaxed);
+}
+
+LevelMeter::Reading ChannelMixer::busLevel(int bus) const
+{
+    return bus >= 0 && bus < busCount ? impl->busMeters[static_cast<std::size_t>(bus)].read() : LevelMeter::Reading{};
+}
+
+void ChannelMixer::setInsertType(int slot, int type)
+{
+    if (slot >= 0 && slot < slotCount)
+        impl->slots[static_cast<std::size_t>(slot)].setType(type);
+}
+
+void ChannelMixer::setInsertParam(int slot, int param, float value)
+{
+    if (slot >= 0 && slot < slotCount)
+        impl->slots[static_cast<std::size_t>(slot)].setParam(param, value);
+}
+
+void ChannelMixer::beginBlock(unsigned int frames)
+{
+    impl->blockFrames = std::min<unsigned int>(frames, scratchFrames);
+
+    // this block's share of the input: little latency, and never an unbounded lag between the
+    // two devices' clocks (the excess is dropped, a shortage is filled with silence)
+    Impl::InputRing& ring = impl->ring;
+    const std::size_t written = ring.written.load(std::memory_order_acquire);
+    std::size_t read = ring.read.load(std::memory_order_relaxed);
+    const std::size_t n = impl->blockFrames;
+    const std::size_t maxLag = n + 1024;
+    if (written - read > maxLag)
+        read = written - n - 256;
+    for (std::size_t i = 0; i < n; ++i) {
+        if (read != written) {
+            const std::size_t at = (read & (Impl::InputRing::capacity - 1)) * 2;
+            impl->inLeft[i] = ring.data[at];
+            impl->inRight[i] = ring.data[at + 1];
+            ++read;
+        } else {
+            impl->inLeft[i] = impl->inRight[i] = 0.0f;
+        }
+    }
+    ring.read.store(read, std::memory_order_release);
+    for (int b = 0; b < busCount; ++b) {
+        std::fill_n(impl->busLeft[static_cast<std::size_t>(b)].begin(), impl->blockFrames, 0.0f);
+        std::fill_n(impl->busRight[static_cast<std::size_t>(b)].begin(), impl->blockFrames, 0.0f);
+    }
+}
+
+bool ChannelMixer::restsWhenSilent(int track) const
+{
+    if (track < 0 || track >= trackCount)
+        return false;
+    const std::size_t t = static_cast<std::size_t>(track);
+    const Impl::Mod& mod = impl->mods[t];
+    if (mod.eventCount != 0 || mod.depth != 0.0f)
+        return false;
+    for (int i = 0; i < insertCount; ++i)
+        if (impl->slots[static_cast<std::size_t>(trackSlot(track, i))].currentType() != fx::none)
+            return false;
+    const LevelMeter::Reading reading = impl->meters[t].read();
+    return reading.peak[0] < 1e-6f && reading.peak[1] < 1e-6f && reading.rms[0] < 1e-6f && reading.rms[1] < 1e-6f;
+}
+
+void ChannelMixer::addTrack(int track, float* left, float* right, unsigned int frames, float* output, unsigned int channels)
+{
+    if (track < 0 || track >= trackCount)
+        return;
+    const std::size_t t = static_cast<std::size_t>(track);
+
+    // a silent track with no effect running and a meter already at rest has nothing to add: skip
+    // it (a drum synth voice between hits, an empty sampler slot)
+    Impl::Mod& mod = impl->mods[t];
+    if (restsWhenSilent(track)) {
+        bool silent = true;
+        for (unsigned int i = 0; i < frames && silent; ++i)
+            silent = left[i] == 0.0f && right[i] == 0.0f;
+        if (silent)
+            return;
+    }
+
+    // the step's input modulation, before the inserts
+    if (mod.eventCount > 0 || mod.mode != 0 || mod.depth > 0.0f) {
+        std::size_t next = 0;
+        const unsigned int n = std::min(frames, impl->blockFrames);
+        for (unsigned int i = 0; i < n; ++i) {
+            while (next < mod.eventCount && mod.events[next].frame <= i) {
+                const Impl::Mod::Event& e = mod.events[next++];
+                if (e.on) {
+                    mod.mode = e.mode;
+                    mod.target = e.depth;
+                    mod.id = e.id;
+                } else if (e.id == mod.id) {
+                    mod.target = 0.0f;  // the mode stays until the depth has faded out
+                }
+            }
+            mod.depth += (mod.target - mod.depth) * impl->modRamp;
+            if (mod.target == 0.0f && mod.depth < 1e-4f) {
+                mod.depth = 0.0f;
+                mod.mode = 0;
+            }
+            if (mod.mode == 0)
+                continue;
+            const float in = mod.mode == 1 || mod.mode == 3 ? impl->inLeft[i] : impl->inRight[i];
+            const float factor = mod.mode <= 2 ? in : 0.5f + 0.5f * in;  // ring: times the input; AM: input lifted to 0..1
+            const float gain = 1.0f + mod.depth * (factor - 1.0f);
+            left[i] *= gain;
+            right[i] *= gain;
+        }
+        mod.eventCount = 0;
+    }
+
+    for (int i = 0; i < insertCount; ++i)
+        impl->slots[static_cast<std::size_t>(trackSlot(track, i))].process(left, right, frames);
+
+    // the fader, ramped across the block so a moving fader does not click
+    Gain& gl = impl->left[t];
+    Gain& gr = impl->right[t];
+    const float stepLeft = gl.begin(frames);
+    const float stepRight = gr.begin(frames);
+    float l = gl.current, r = gr.current;
+    for (unsigned int i = 0; i < frames; ++i) {
+        l += stepLeft;
+        r += stepRight;
+        left[i] *= l;
+        right[i] *= r;
+    }
+    gl.end();
+    gr.end();
+    impl->meters[t].process(left, right, frames, 1);
+
+    const unsigned int busFrames = std::min(frames, impl->blockFrames);
+    for (int b = 0; b < busCount; ++b) {
+        Gain& send = impl->sends[t][static_cast<std::size_t>(b)];
+        if (send.current == 0.0f && send.target.load(std::memory_order_relaxed) == 0.0f)
+            continue;
+        impl->busFed[static_cast<std::size_t>(b)] = true;
+        const float step = send.begin(busFrames);
+        float g = send.current;
+        float* bl = impl->busLeft[static_cast<std::size_t>(b)].data();
+        float* br = impl->busRight[static_cast<std::size_t>(b)].data();
+        for (unsigned int i = 0; i < busFrames; ++i) {
+            g += step;
+            bl[i] += left[i] * g;
+            br[i] += right[i] * g;
+        }
+        send.end();
+    }
+
+    for (unsigned int i = 0; i < frames; ++i) {
+        float* out = output + static_cast<std::size_t>(i) * channels;
+        out[0] += left[i];
+        if (channels > 1)
+            out[1] += right[i];
+    }
+}
+
+void ChannelMixer::endBlock(float* output, unsigned int frames, unsigned int channels)
+{
+    const unsigned int n = std::min(frames, impl->blockFrames);
+    for (int b = 0; b < busCount; ++b) {
+        // a bus nothing was sent to for two seconds, whose meter is at rest, is skipped - unless
+        // an insert could make sound on its own (the ladder's feedback can self-oscillate)
+        const std::size_t bi = static_cast<std::size_t>(b);
+        impl->busQuiet[bi] = impl->busFed[bi] ? 0u : std::min(impl->busQuiet[bi] + n, 1u << 30);
+        impl->busFed[bi] = false;
+        if (impl->busQuiet[bi] > 96000u) {
+            bool selfSounding = false;
+            for (int i = 0; i < insertCount && !selfSounding; ++i) {
+                const int type = impl->slots[static_cast<std::size_t>(busSlot(b, i))].currentType();
+                selfSounding = type != fx::none && type != fx::eq && type != fx::comp;
+            }
+            const LevelMeter::Reading reading = impl->busMeters[bi].read();
+            if (!selfSounding && reading.peak[0] < 1e-6f && reading.peak[1] < 1e-6f && reading.rms[0] < 1e-6f && reading.rms[1] < 1e-6f)
+                continue;
+        }
+        float* left = impl->busLeft[static_cast<std::size_t>(b)].data();
+        float* right = impl->busRight[static_cast<std::size_t>(b)].data();
+        for (int i = 0; i < insertCount; ++i)
+            impl->slots[static_cast<std::size_t>(busSlot(b, i))].process(left, right, n);
+        for (int stage = 0; stage < 2; ++stage)  // the bus's EQ, then its compressor
+            impl->slots[static_cast<std::size_t>(stripSlot(b, stage))].process(left, right, n);
+        Gain& gain = impl->busGain[static_cast<std::size_t>(b)];
+        const float step = gain.begin(n);
+        float g = gain.current;
+        for (unsigned int i = 0; i < n; ++i) {
+            g += step;
+            left[i] *= g;
+            right[i] *= g;
+        }
+        gain.end();
+        impl->busMeters[static_cast<std::size_t>(b)].process(left, right, n, 1);
+        for (unsigned int i = 0; i < n; ++i) {
+            float* out = output + static_cast<std::size_t>(i) * channels;
+            out[0] += left[i];
+            if (channels > 1)
+                out[1] += right[i];
+        }
+    }
+}
+
+int ChannelMixer::stripType(int slot)
+{
+    return (slot - stripBase) % 2 == 0 ? fx::eq : fx::comp;
+}
+
+float ChannelMixer::reduction(int slot) const
+{
+    return slot >= 0 && slot < slotCount ? impl->slots[static_cast<std::size_t>(slot)].reduction() : 0.0f;
+}
+
+namespace {
+
+/// @brief Run the slots @p ids over an interleaved block, through stereo scratch.
+template <std::size_t N>
+void processInterleaved(std::array<fx::Slot, ChannelMixer::slotCount>& slots, const std::array<int, N>& ids, const float* in, float* out,
+                        unsigned int frames, unsigned int channels, float* left, float* right)
+{
+    for (unsigned int i = 0; i < frames; ++i) {
+        left[i] = in[static_cast<std::size_t>(i) * channels];
+        right[i] = channels > 1 ? in[static_cast<std::size_t>(i) * channels + 1] : left[i];
+    }
+    for (int id : ids)
+        slots[static_cast<std::size_t>(id)].process(left, right, frames);
+    for (unsigned int i = 0; i < frames; ++i) {
+        float* o = out + static_cast<std::size_t>(i) * channels;
+        o[0] = left[i];
+        if (channels > 1)
+            o[1] = right[i];
+    }
+}
+
+/// @brief Whether any of the slots @p ids holds an effect.
+template <std::size_t N>
+bool anyEffect(const std::array<fx::Slot, ChannelMixer::slotCount>& slots, const std::array<int, N>& ids)
+{
+    for (int id : ids)
+        if (slots[static_cast<std::size_t>(id)].currentType() != fx::none)
+            return true;
+    return false;
+}
+
+}  // namespace
+
+void ChannelMixer::processMaster(float* output, unsigned int frames, unsigned int channels)
+{
+    // inserts, then the master's EQ and compressor
+    static const std::array<int, insertCount + 2> ids = [] {
+        std::array<int, insertCount + 2> list{};
+        for (int i = 0; i < insertCount; ++i)
+            list[static_cast<std::size_t>(i)] = masterSlot(i);
+        list[insertCount] = stripSlot(busCount, 0);
+        list[insertCount + 1] = stripSlot(busCount, 1);
+        return list;
+    }();
+    if (!anyEffect(impl->slots, ids))
+        return;
+    for (unsigned int done = 0; done < frames;) {
+        const unsigned int n = std::min<unsigned int>(frames - done, scratchFrames);
+        float* block = output + static_cast<std::size_t>(done) * channels;
+        processInterleaved(impl->slots, ids, block, block, n, channels, impl->masterLeft.data(), impl->masterRight.data());
+        done += n;
+    }
+}
+
+bool ChannelMixer::processInput(const float* input, float* output, unsigned int frames, unsigned int channels)
+{
+    static const std::array<int, insertCount> ids = [] {
+        std::array<int, insertCount> list{};
+        for (int i = 0; i < insertCount; ++i)
+            list[static_cast<std::size_t>(i)] = inputSlot(i);
+        return list;
+    }();
+    if (!anyEffect(impl->slots, ids))
+        return false;
+    for (unsigned int done = 0; done < frames;) {
+        const unsigned int n = std::min<unsigned int>(frames - done, scratchFrames);
+        const std::size_t offset = static_cast<std::size_t>(done) * channels;
+        processInterleaved(impl->slots, ids, input + offset, output + offset, n, channels, impl->inputLeft.data(), impl->inputRight.data());
+        done += n;
+    }
+    return true;
+}
+
+void ChannelMixer::pushInput(const float* input, unsigned int frames, unsigned int channels)
+{
+    Impl::InputRing& ring = impl->ring;
+    std::size_t written = ring.written.load(std::memory_order_relaxed);
+    const std::size_t read = ring.read.load(std::memory_order_acquire);
+    for (unsigned int i = 0; i < frames; ++i) {
+        if (written - read >= Impl::InputRing::capacity)
+            break;  // the playback side is not reading: drop rather than overwrite what it may be reading
+        const std::size_t at = (written & (Impl::InputRing::capacity - 1)) * 2;
+        const float* frame = input + static_cast<std::size_t>(i) * channels;
+        ring.data[at] = frame[0];
+        ring.data[at + 1] = channels > 1 ? frame[1] : frame[0];
+        ++written;
+    }
+    ring.written.store(written, std::memory_order_release);
+}
+
+void ChannelMixer::inputMod(int track, bool on, int mode, float depth, unsigned int id, unsigned int frame)
+{
+    if (track < 0 || track >= trackCount)
+        return;
+    Impl::Mod& mod = impl->mods[static_cast<std::size_t>(track)];
+    if (mod.eventCount < mod.events.size())
+        mod.events[mod.eventCount++] = Impl::Mod::Event{frame, on, mode, std::clamp(depth, 0.0f, 1.0f), id};
+}

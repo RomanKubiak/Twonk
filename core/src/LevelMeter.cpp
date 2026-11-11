@@ -13,11 +13,6 @@ constexpr float vuOmega = 14.0f;          ///< VU movement natural frequency (ra
 constexpr float vuDamping = 0.81f;        ///< VU movement damping: about 1% overshoot.
 constexpr float halfPi = 1.5707963f;      ///< Scales a sine's rectified mean to its peak.
 
-float publishable(double lufs)
-{
-    return std::isfinite(lufs) ? static_cast<float>(lufs) : -999.0f;
-}
-
 }  // namespace
 
 void LevelMeter::setSampleRate(unsigned int rate)
@@ -82,32 +77,42 @@ LevelMeter::Reading LevelMeter::read() const
     return reading;
 }
 
-LoudnessMeter::~LoudnessMeter()
-{
-    if (state)  // never set when the device did not open
-        ebur128_destroy(&state);
-    for (std::atomic<ebur128_state*>* slot : {&incoming, &retired})
-        if (ebur128_state* s = slot->exchange(nullptr))
-            ebur128_destroy(&s);
-}
-
-ebur128_state* LoudnessMeter::create() const
-{
-    // M, S, I in histogram mode: no allocation while processing, and a fixed memory use however
-    // long the machine runs. No true peak: 4x oversampling is by far its most expensive part.
-    return sampleRate > 0 && channelCount > 0
-               ? ebur128_init(channelCount, sampleRate, EBUR128_MODE_S | EBUR128_MODE_I | EBUR128_MODE_HISTOGRAM)
-               : nullptr;
-}
-
 void LoudnessMeter::configure(unsigned int rate, unsigned int channels)
 {
-    if (state)
-        ebur128_destroy(&state);
-    sampleRate = rate;
+    // the BS.1770 K-weighting at this rate (the filter design libebur128 and the standard use)
+    const double fs = static_cast<double>(rate);
+    {
+        const double f0 = 1681.974450955533, gain = 3.999843853973347, q = 0.7071752369554196;
+        const double k = std::tan(3.14159265358979323846 * f0 / fs);
+        const double vh = std::pow(10.0, gain / 20.0);
+        const double vb = std::pow(vh, 0.4996667741545416);
+        const double a0 = 1.0 + k / q + k * k;
+        shelf.b0 = static_cast<float>((vh + vb * k / q + k * k) / a0);
+        shelf.b1 = static_cast<float>(2.0 * (k * k - vh) / a0);
+        shelf.b2 = static_cast<float>((vh - vb * k / q + k * k) / a0);
+        shelf.a1 = static_cast<float>(2.0 * (k * k - 1.0) / a0);
+        shelf.a2 = static_cast<float>((1.0 - k / q + k * k) / a0);
+    }
+    {
+        const double f0 = 38.13547087602444, q = 0.5003270373238773;
+        const double k = std::tan(3.14159265358979323846 * f0 / fs);
+        const double a0 = 1.0 + k / q + k * k;
+        highPass.b0 = 1.0f;
+        highPass.b1 = -2.0f;
+        highPass.b2 = 1.0f;
+        highPass.a1 = static_cast<float>(2.0 * (k * k - 1.0) / a0);
+        highPass.a2 = static_cast<float>((1.0 - k / q + k * k) / a0);
+    }
+    shelf.z1.fill(0.0f); shelf.z2.fill(0.0f);
+    highPass.z1.fill(0.0f); highPass.z2.fill(0.0f);
     channelCount = channels;
-    state = create();
-    framesSincePublish = 0;
+    stepFrames = std::max(1u, rate / 10);
+    framesInStep = 0;
+    sum = 0.0;
+    steps.fill(0.0);
+    stepCount = stepAt = 0;
+    histogram.fill(0);
+    resetWanted.store(false, std::memory_order_relaxed);
     momentary.store(-999.0f, std::memory_order_relaxed);
     shortTerm.store(-999.0f, std::memory_order_relaxed);
     integrated.store(-999.0f, std::memory_order_relaxed);
@@ -115,25 +120,94 @@ void LoudnessMeter::configure(unsigned int rate, unsigned int channels)
 
 void LoudnessMeter::process(const float* interleaved, unsigned int frames)
 {
-    if (ebur128_state* next = incoming.exchange(nullptr, std::memory_order_acq_rel)) {
-        retired.store(state, std::memory_order_release);
-        state = next;
+    if (channelCount == 0)
+        return;
+    if (resetWanted.exchange(false, std::memory_order_acq_rel)) {
+        histogram.fill(0);
+        integrated.store(-999.0f, std::memory_order_relaxed);
     }
-    if (!state)
-        return;
-    ebur128_add_frames_float(state, interleaved, frames);
+    const unsigned int measured = std::min<unsigned int>(channelCount, maxChannels);
+    unsigned int i = 0;
+    while (i < frames) {
+        const unsigned int n = std::min(frames - i, stepFrames - framesInStep);
+        for (unsigned int c = 0; c < measured; ++c) {
+            // both K-weighting stages in transposed direct form II, the state kept in registers
+            float s1 = shelf.z1[c], s2 = shelf.z2[c], h1 = highPass.z1[c], h2 = highPass.z2[c];
+            double acc = 0.0;
+            const float* x = interleaved + static_cast<std::size_t>(i) * channelCount + c;
+            for (unsigned int f = 0; f < n; ++f) {
+                const float in = x[static_cast<std::size_t>(f) * channelCount];
+                const float y = shelf.b0 * in + s1;
+                s1 = shelf.b1 * in - shelf.a1 * y + s2;
+                s2 = shelf.b2 * in - shelf.a2 * y;
+                const float k = y + h1;  // b0 = 1
+                h1 = -2.0f * y - highPass.a1 * k + h2;
+                h2 = y - highPass.a2 * k;
+                acc += static_cast<double>(k) * static_cast<double>(k);
+            }
+            shelf.z1[c] = s1; shelf.z2[c] = s2; highPass.z1[c] = h1; highPass.z2[c] = h2;
+            sum += acc;
+        }
+        framesInStep += n;
+        i += n;
+        if (framesInStep == stepFrames)
+            publish();
+    }
+}
 
-    framesSincePublish += frames;
-    if (framesSincePublish < sampleRate / 10)
+namespace {
+double toLufs(double meanSquare) { return meanSquare > 0.0 ? -0.691 + 10.0 * std::log10(meanSquare) : -999.0; }
+}
+
+void LoudnessMeter::publish()
+{
+    steps[static_cast<std::size_t>(stepAt)] = sum / static_cast<double>(stepFrames);
+    stepAt = (stepAt + 1) % shortSteps;
+    stepCount = std::min(stepCount + 1, shortSteps);
+    sum = 0.0;
+    framesInStep = 0;
+
+    auto window = [&](int count) {
+        double total = 0.0;
+        for (int s = 1; s <= count; ++s)
+            total += steps[static_cast<std::size_t>((stepAt - s + shortSteps) % shortSteps)];
+        return total / static_cast<double>(count);
+    };
+    if (stepCount >= 4) {
+        // a gating block: 400 ms, every 100 ms (75 % overlap)
+        const double block = window(4);
+        const double lufs = toLufs(block);
+        momentary.store(static_cast<float>(lufs), std::memory_order_relaxed);
+        if (lufs > -70.0) {
+            const int bin = std::clamp(static_cast<int>((lufs + 70.0) * 10.0), 0, bins - 1);
+            ++histogram[static_cast<std::size_t>(bin)];
+        }
+    }
+    if (stepCount >= shortSteps)
+        shortTerm.store(static_cast<float>(toLufs(window(shortSteps))), std::memory_order_relaxed);
+
+    // integrated: the mean of the blocks over the absolute gate sets the relative gate 10 LU
+    // under it; the result is the mean of the blocks over both
+    auto binEnergy = [](int bin) { return std::pow(10.0, ((static_cast<double>(bin) + 0.5) / 10.0 - 70.0 + 0.691) / 10.0); };
+    double energy = 0.0, count = 0.0;
+    for (int b = 0; b < bins; ++b)
+        if (histogram[static_cast<std::size_t>(b)] != 0) {
+            energy += binEnergy(b) * histogram[static_cast<std::size_t>(b)];
+            count += histogram[static_cast<std::size_t>(b)];
+        }
+    if (count == 0.0)
         return;
-    framesSincePublish = 0;
-    double value = 0.0;
-    if (ebur128_loudness_momentary(state, &value) == EBUR128_SUCCESS)
-        momentary.store(publishable(value), std::memory_order_relaxed);
-    if (ebur128_loudness_shortterm(state, &value) == EBUR128_SUCCESS)
-        shortTerm.store(publishable(value), std::memory_order_relaxed);
-    if (ebur128_loudness_global(state, &value) == EBUR128_SUCCESS)
-        integrated.store(publishable(value), std::memory_order_relaxed);
+    const double gate = toLufs(energy / count) - 10.0;
+    const int first = std::clamp(static_cast<int>(std::ceil((gate + 70.0) * 10.0 - 0.5)), 0, bins);
+    energy = 0.0;
+    count = 0.0;
+    for (int b = first; b < bins; ++b)
+        if (histogram[static_cast<std::size_t>(b)] != 0) {
+            energy += binEnergy(b) * histogram[static_cast<std::size_t>(b)];
+            count += histogram[static_cast<std::size_t>(b)];
+        }
+    if (count > 0.0)
+        integrated.store(static_cast<float>(toLufs(energy / count)), std::memory_order_relaxed);
 }
 
 LoudnessMeter::Reading LoudnessMeter::read() const
@@ -143,13 +217,4 @@ LoudnessMeter::Reading LoudnessMeter::read() const
     reading.shortTerm = shortTerm.load(std::memory_order_relaxed);
     reading.integrated = integrated.load(std::memory_order_relaxed);
     return reading;
-}
-
-void LoudnessMeter::reset()
-{
-    if (ebur128_state* old = retired.exchange(nullptr, std::memory_order_acq_rel))
-        ebur128_destroy(&old);
-    if (ebur128_state* unused = incoming.exchange(create(), std::memory_order_acq_rel))
-        ebur128_destroy(&unused);
-    integrated.store(-999.0f, std::memory_order_relaxed);
 }

@@ -83,11 +83,10 @@ void petalText(const Track::Step& s, int petal, char* out, std::size_t size)
 
 }
 
-SequencerView::SequencerView(Sequencer& sequencer, Parameters& params, int firstTrack, int trackCount)
+SequencerView::SequencerView(Sequencer& sequencer, Parameters& params, Sequencer::Kind kind)
     : sequencer(sequencer)
     , params(params)
-    , firstTrack(firstTrack)
-    , trackCount(trackCount)
+    , kind(kind)
 {
 }
 
@@ -112,6 +111,8 @@ void SequencerView::draw(ImVec2 pos, ImVec2 size)
     cells.clear();
     if (!ownsTrack(menuTrack))
         menuTrack = -1;
+    if (!ownsTrack(removeAsk))
+        removeAsk = -1;
 
     if (editing) {
         // Full-screen edit: the edited track pinned to the top, its properties filling the rest.
@@ -129,6 +130,8 @@ void SequencerView::draw(ImVec2 pos, ImVec2 size)
             drawPicker(idx, pos, size);
         if (menuTrack >= 0)
             drawStepMenu(pos, size);
+        if (removeAsk >= 0)
+            drawRemoveAsk(pos, size);
         return;
     }
 
@@ -138,8 +141,18 @@ void SequencerView::draw(ImVec2 pos, ImVec2 size)
     const float width = size.x;
     ImVec2 rowPos = ImGui::GetCursorScreenPos();
     rowPos.y += Theme::px(rowGap);
-    for (int i = firstTrack; i < firstTrack + trackCount; ++i)
+    const std::vector<int> lane = sequencer.lane(kind);  // a copy: a row may remove its track
+    for (int i : lane)
         rowPos.y += drawTrackRow(tracks[static_cast<std::size_t>(i)], i, rowPos, width, false);
+
+    // the empty space under the last track adds one, while there are any left to add
+    if (static_cast<int>(lane.size()) < Sequencer::capacity) {
+        const float addH = StepGrid::rowHeight(width);
+        ImGui::SetCursorScreenPos(ImVec2(StepGrid::headerX(rowPos.x), rowPos.y));
+        if (widgets::button("addtrack", "+   ADD TRACK", ImVec2(width - 2.0f * StepGrid::margin(), addH)))
+            sequencer.addTrack(kind);
+        rowPos.y += addH + Theme::px(rowGap);
+    }
     ImGui::SetCursorScreenPos(rowPos);
     ImGui::Dummy(ImVec2(width, Theme::px(rowGap)));
     updateGesture();
@@ -155,6 +168,61 @@ void SequencerView::draw(ImVec2 pos, ImVec2 size)
     ImGui::EndChild();
     if (menuTrack >= 0)
         drawStepMenu(pos, size);
+    if (removeAsk >= 0)
+        drawRemoveAsk(pos, size);
+}
+
+void SequencerView::drawRemoveAsk(ImVec2 pos, ImVec2 size)
+{
+    const TrackPalette& palette = trackPalette(removeAsk);
+    const Theme::AccentScope accent(palette.accent);
+    ImGui::SetCursorScreenPos(pos);
+    ImGui::BeginChild("removeask", size, ImGuiChildFlags_None,
+                      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoBackground);
+    ImDrawList* drawList = ImGui::GetWindowDrawList();
+    const ImU32 veil = (Theme::background() & ~IM_COL32_A_MASK) | (static_cast<ImU32>(210) << IM_COL32_A_SHIFT);
+    drawList->AddRectFilled(pos, ImVec2(pos.x + size.x, pos.y + size.y), veil);
+
+    const ImVec2 panelSize(Theme::px(420.0f), Theme::px(150.0f));
+    const ImVec2 p0(pos.x + (size.x - panelSize.x) * 0.5f, pos.y + (size.y - panelSize.y) * 0.5f);
+    const ImVec2 p1(p0.x + panelSize.x, p0.y + panelSize.y);
+
+    // a tap outside the panel keeps the track
+    ImGui::SetCursorScreenPos(pos);
+    ImGui::SetNextItemAllowOverlap();
+    if (ImGui::InvisibleButton("removeoutside", size) && widgets::isTap()) {
+        const ImVec2 m = ImGui::GetIO().MousePos;
+        if (m.x < p0.x || m.x > p1.x || m.y < p0.y || m.y > p1.y)
+            removeAsk = -1;
+    }
+    drawList->AddRectFilled(p0, p1, Theme::background(), Theme::px(9.0f));
+    drawList->AddRect(p0, p1, Theme::ink(Theme::outlineAlpha), Theme::px(9.0f), Theme::px(2.0f));
+
+    const TrackNames names = trackNames(removeAsk >= 0 ? removeAsk : 0);
+    const std::string question = "REMOVE " + names.title + (names.subtitle.empty() ? "" : " " + names.subtitle) + "?";
+    const float pad = Theme::px(14.0f);
+    widgets::textCentered(ImVec2(p0.x, p0.y + pad), ImVec2(p1.x, p0.y + pad + Theme::px(24.0f)), question.c_str(), Theme::px(18.0f),
+                          Theme::ink(Theme::textAlpha));
+    widgets::textCentered(ImVec2(p0.x, p0.y + pad + Theme::px(26.0f)), ImVec2(p1.x, p0.y + pad + Theme::px(44.0f)),
+                          "ITS STEPS, SOUND AND MIXER SETTINGS ARE CLEARED", Theme::px(11.0f), Theme::ink(Theme::labelAlpha));
+    const float buttonH = Theme::px(44.0f);
+    const float buttonW = (panelSize.x - 3.0f * pad) * 0.5f;
+    const float by = p1.y - pad - buttonH;
+    ImGui::SetCursorScreenPos(ImVec2(p0.x + pad, by));
+    if (widgets::button("removecancel", "KEEP", ImVec2(buttonW, buttonH)))
+        removeAsk = -1;
+    ImGui::SetCursorScreenPos(ImVec2(p0.x + 2.0f * pad + buttonW, by));
+    if (widgets::button("removeyes", "REMOVE", ImVec2(buttonW, buttonH), true) && removeAsk >= 0) {
+        const int track = removeAsk;
+        removeAsk = -1;
+        if (editingTrack == track)
+            editingTrack = -1;
+        if (menuTrack == track)
+            menuTrack = -1;
+        pickerOpen = false;
+        sequencer.removeTrack(track);
+    }
+    ImGui::EndChild();
 }
 
 float SequencerView::drawTrackRow(Track& track, int index, ImVec2 pos, float width, bool editing)
@@ -185,7 +253,17 @@ void SequencerView::drawHeader(Track& track, int index, ImVec2 pos, float width,
     look.fill = palette.header;
     look.text = palette.headerText;
     ImGui::SetCursorScreenPos(ImVec2(StepGrid::headerX(pos.x), pos.y));
-    if (widgets::hexOptions("options", ImVec2(StepGrid::cellWidth(width), StepGrid::rowHeight(width)), look)) {
+    const bool tapped = widgets::hexOptions("options", ImVec2(StepGrid::cellWidth(width), StepGrid::rowHeight(width)), look);
+    // holding it asks whether to remove the track
+    const ImGuiIO& io = ImGui::GetIO();
+    if (ImGui::IsItemActive() && !headerHeld && widgets::isTap() && io.MouseDownDuration[ImGuiMouseButton_Left] >= longPressSeconds) {
+        headerHeld = true;
+        removeAsk = index;
+    }
+    const bool longPressed = headerHeld;
+    if (ImGui::IsItemDeactivated())
+        headerHeld = false;
+    if (tapped && !longPressed) {
         editingTrack = editing ? -1 : index;  // tapping the hexagon enters or leaves edit mode
         pickerOpen = false;
     }
@@ -218,7 +296,7 @@ void SequencerView::drawSteps(Track& track, int trackIndex, ImVec2 pos, float wi
         look.grouped = (column / Sequencer::stepsPerBeat) % 2 == 0;
         look.selected = menuTrack == trackIndex && menuStep == step;
         look.tweaked = data.level != 1.0f || data.pitch != 0 || data.cutoff != 0.0f || data.reso != 0.0f ||
-                       data.decay != 0.0f;
+                       data.decay != 0.0f || data.inputMod != 0;
         look.level = data.level;
         look.pieces = data.ratchet;
         widgets::hexStep("step", cellSize, look);  // taps are handled by updateGesture()
@@ -343,8 +421,11 @@ void SequencerView::drawStepMenu(ImVec2 pos, ImVec2 size)
     const float pad = Theme::px(6.0f);
     const float halfW = spacing * 1.5f;
     const float halfH = spacing * 0.8660254f + radius;
+    // the input modulation row runs along the bottom; the flower stays above it
+    const float modH = Theme::px(32.0f);
+    const float modY = pos.y + size.y - pad - modH;
     const ImVec2 center(std::clamp(menuAnchor.x, pos.x + halfW + pad, pos.x + size.x - halfW - pad),
-                        std::clamp(menuAnchor.y, pos.y + halfH + pad, pos.y + size.y - halfH - pad));
+                        std::max(pos.y + halfH + pad, std::min(menuAnchor.y, modY - pad - halfH)));
     ImVec2 centers[petalCount + 1];
     for (int i = 0; i < petalCount; ++i) {
         const float a = petalAngles[i] * 3.14159265f / 180.0f;
@@ -355,6 +436,7 @@ void SequencerView::drawStepMenu(ImVec2 pos, ImVec2 size)
     // One catcher over the whole view: the nearest hexagon centre decides what a touch hits (the
     // hexagons tile, so nearest-centre is exact inside the flower).
     ImGui::SetCursorScreenPos(pos);
+    ImGui::SetNextItemAllowOverlap();  // the modulation buttons, submitted later, take their own touches
     ImGui::InvisibleButton("stepmenucatch", size);
     const ImGuiIO& io = ImGui::GetIO();
     if (ImGui::IsItemActivated()) {
@@ -425,13 +507,38 @@ void SequencerView::drawStepMenu(ImVec2 pos, ImVec2 size)
         widgets::hexPetal(centers[i], radius, petal);
     }
 
-    // hint under (or over) the flower
+    // hint over the flower when there is room, else under the modulation row's label
     const char* hint = "DRAG A PETAL UP/DOWN  -  TAP IT TO RESET  -  TAP OUTSIDE TO CLOSE";
-    const float hintY = center.y + halfH + Theme::px(4.0f) + Theme::px(14.0f) <= pos.y + size.y
-                            ? center.y + halfH + Theme::px(2.0f)
-                            : center.y - halfH - Theme::px(18.0f);
+    const float hintY = center.y - halfH - Theme::px(18.0f) >= pos.y ? center.y - halfH - Theme::px(18.0f) : pos.y + Theme::px(2.0f);
     widgets::textCentered(ImVec2(pos.x, hintY), ImVec2(pos.x + size.x, hintY + Theme::px(16.0f)), hint,
                           Theme::px(11.0f), Theme::ink(Theme::labelAlpha));
+
+    // input modulation of the step's sound (ring or amplitude, by the input's left or right channel)
+    {
+        const float gap = Theme::px(5.0f);
+        const float labelW = Theme::px(52.0f);
+        const float depthW = Theme::px(150.0f);
+        const float x0 = pos.x + pad;
+        const float buttonsW = size.x - 2.0f * pad - labelW - depthW - gap * 2.0f;
+        const float buttonW = (buttonsW - static_cast<float>(Track::inputModCount - 1) * gap) / static_cast<float>(Track::inputModCount);
+        widgets::textLeft(ImVec2(x0, modY), ImVec2(x0 + labelW, modY + modH), "INPUT", Theme::px(12.0f), Theme::ink(Theme::labelAlpha));
+        for (int m = 0; m < Track::inputModCount; ++m) {
+            ImGui::SetCursorScreenPos(ImVec2(x0 + labelW + static_cast<float>(m) * (buttonW + gap), modY));
+            ImGui::PushID(m);
+            if (widgets::button("inmod", Track::modNames[m], ImVec2(buttonW, modH), data.inputMod == m))
+                data.inputMod = m;
+            ImGui::PopID();
+        }
+        const float dx = x0 + labelW + buttonsW + gap * 2.0f;
+        ImGui::SetCursorScreenPos(ImVec2(dx, modY));
+        float depth = data.inputModDepth;
+        if (widgets::slider("indepth", ImVec2(depthW, modH), &depth))
+            data.inputModDepth = depth;
+        char depthText[24];
+        std::snprintf(depthText, sizeof depthText, "DEPTH %d%%", static_cast<int>(std::lround(data.inputModDepth * 100.0f)));
+        widgets::textCentered(ImVec2(dx, modY), ImVec2(dx + depthW, modY + modH), depthText, Theme::px(11.0f), Theme::ink(Theme::textAlpha));
+        track.clampStep(menuStep);
+    }
 
     ImGui::EndChild();
 }

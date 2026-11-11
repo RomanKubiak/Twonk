@@ -57,10 +57,7 @@ target_link_libraries(audio_backends PUBLIC
 file(GLOB LIQUIDSFZ_SOURCES ${CMAKE_SOURCE_DIR}/third_party/liquidsfz/*.cc)
 add_library(liquidsfz STATIC ${LIQUIDSFZ_SOURCES})
 
-# libebur128: EBU R128 loudness (MIT). Vendored, built without the project's strict warnings.
-add_library(ebur128 STATIC ${CMAKE_SOURCE_DIR}/third_party/libebur128/ebur128.c)
-target_include_directories(ebur128 PUBLIC ${CMAKE_SOURCE_DIR}/third_party/libebur128
-                                   PRIVATE ${CMAKE_SOURCE_DIR}/third_party/libebur128/queue)
+# third_party/libebur128 is kept only as the reference the loudness meter is tested against.
 
 target_include_directories(liquidsfz PUBLIC ${CMAKE_SOURCE_DIR}/third_party/liquidsfz)
 target_link_libraries(liquidsfz PUBLIC PkgConfig::SNDFILE Threads::Threads)
@@ -85,6 +82,8 @@ add_executable(groovecan
     src/DrumSynth.cpp
     src/DrumPresets.cpp
     src/DrumSynthView.cpp
+    src/Effects.cpp
+    src/ChannelMixer.cpp
     src/SettingsView.cpp
     src/SfzEngine.cpp
     src/Theme.cpp
@@ -116,14 +115,13 @@ add_executable(groovecan
 
 target_include_directories(groovecan PRIVATE include)
 target_compile_options(groovecan PRIVATE -Wall -Wextra)
-target_link_libraries(groovecan PRIVATE imgui audio_backends liquidsfz ebur128)
+target_link_libraries(groovecan PRIVATE imgui audio_backends liquidsfz)
 
 if(CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64")
     # Cortex-A53 (BCM2837B0 on the Pi 3B+)
     target_compile_options(groovecan PRIVATE -mcpu=cortex-a53)
     target_compile_options(imgui PRIVATE -mcpu=cortex-a53)
     target_compile_options(audio_backends PRIVATE -mcpu=cortex-a53)
-    target_compile_options(ebur128 PRIVATE -O2 -mcpu=cortex-a53)
     target_compile_options(liquidsfz PRIVATE -mcpu=cortex-a53)
 endif()
 

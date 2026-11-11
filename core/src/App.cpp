@@ -1,6 +1,8 @@
 #include "App.hpp"
 
+#include "ChannelMixer.hpp"
 #include "DrumPresets.hpp"
+#include "Effects.hpp"
 #include "MidiControl.hpp"
 #include "Theme.hpp"
 #include "TrackParams.hpp"
@@ -13,6 +15,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -36,7 +39,9 @@ constexpr const char* defaultMachine = "tr808";
 constexpr const char* defaultSounds[] = {"kick", "snare", "clap", "closedhat", "openhat", "lotom", "hitom", "cowbell"};
 
 constexpr auto engineRetryInterval = std::chrono::seconds(2);  ///< Between attempts to open the audio device.
-constexpr int engineRetryLimit = 60;                           ///< Attempts before giving up.
+constexpr int engineRetryLimit = 60;                           ///< Quick attempts before slowing down.
+constexpr auto engineRetrySlowInterval = std::chrono::seconds(10);  ///< Between attempts after that.
+constexpr auto audioStallLimit = std::chrono::milliseconds(1500);   ///< No audio this long: the device is gone.
 
 /// @brief A normalized value in [0, 1] as a MIDI CC value.
 int toCc(float normalized) { return std::clamp(static_cast<int>(std::lround(normalized * 127.0f)), 0, 127); }
@@ -69,6 +74,9 @@ App::~App()
 
 bool App::init()
 {
+    profiling = std::getenv("GROOVECAN_PROFILE") != nullptr;
+    profileStart = std::chrono::steady_clock::now();
+    nextProfile = profileStart + std::chrono::seconds(10);
     // touch is fed to ImGui in handleTouch(), so no emulated mouse events on top of it
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_TIMER) != 0) {
@@ -128,6 +136,7 @@ bool App::init()
     if (options.expandTrack >= 0)
         viewOfTrack(options.expandTrack).setExpanded(options.expandTrack, true, false);
     drumSynthView.setPage(options.synthPage);
+    mixerView.openEffects(options.effects);
     if (options.startPlaying)
         transport.play();
     if (options.videoEdit >= 0)
@@ -142,7 +151,11 @@ bool App::init()
     packs.load(std::string(packsBase ? packsBase : "./") + "packs");
     SDL_free(packsBase);
     registerParameters();
-    pushDrumSound();
+    pushEngineState();
+    activeTracks.clear();
+    for (int track = 0; track < static_cast<int>(sequencer.tracks().size()); ++track)
+        activeTracks.push_back(sequencer.isActive(track));
+    appliedLayout = sequencer.layoutVersion();  // the start layout; the engine loads its instruments itself
 
     // Optional OSC link to the Pi Zero visualizer. Set GROOVECAN_OSC_TARGET=host:port (the Zero's
     // address and zeroapp's port) to enable it; unset = no-op. Opened even for headless screenshots
@@ -262,10 +275,29 @@ void App::handleEvent(const SDL_Event& event)
 
 void App::drawFrame()
 {
+    const auto frameStart = std::chrono::steady_clock::now();
+    struct FrameEnd {  // the UI's own cost, measured up to the present call (which waits for the display)
+        App& app;
+        std::chrono::steady_clock::time_point start;
+        ~FrameEnd() { app.uiNanos += std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start).count(); ++app.uiFrames; }
+    } frameEnd{*this, frameStart};
+    if (profiling) {
+        const auto now = std::chrono::steady_clock::now();
+        if (now >= nextProfile) {
+            const double seconds = std::chrono::duration<double>(now - profileStart).count();
+            std::printf("load: ui %.1f%% (%.0f fps)  %s\n", static_cast<double>(uiNanos) * 1e-9 / seconds * 100.0,
+                        static_cast<double>(uiFrames) / seconds, engine.loadReport().c_str());
+            uiNanos = 0;
+            uiFrames = 0;
+            profileStart = now;
+            nextProfile = now + std::chrono::seconds(10);
+        }
+    }
     ImGui_ImplSDLRenderer2_NewFrame();
     ImGui_ImplSDL2_NewFrame();
     ImGui::NewFrame();
 
+    updateLayout();
     pollControls();
     transport.update();
     sequencer.update(transport.tick(), transport.isPlaying());
@@ -323,7 +355,7 @@ void App::triggerSteps()
         if (step == lastStep[i])
             continue;
         lastStep[i] = step;
-        if (step < 0 || !tracks[i].step(step) || tracks[i].isMuted())
+        if (step < 0 || !tracks[i].step(step) || tracks[i].isMuted() || !sequencer.isActive(static_cast<int>(i)))
             continue;
 
         const int track = static_cast<int>(i);
@@ -335,7 +367,9 @@ void App::triggerSteps()
         const int hits = std::clamp(data.ratchet, 1, Track::maxRatchet);
 
         float level = data.level;
-        if (track < Sequencer::samplerTracks) {
+        if (data.inputMod != 0)
+            engine.inputMod(track, data.inputMod, data.inputModDepth, stepSeconds);
+        if (Sequencer::kindOf(track) == Sequencer::Kind::sampler) {
             level = triggerSample(track, data, stepSeconds, hits);
             if (level < 0.0f)
                 continue;
@@ -361,16 +395,17 @@ float App::triggerSample(int track, const Track::Step& data, double stepSeconds,
     const int note = packs.machines()[static_cast<std::size_t>(machine)]
                          .sounds[static_cast<std::size_t>(soundIdx)].note;
     const int velocity = params.at(trackParamIndex(track, pVelocity)).intValue();
+    const int slot = Sequencer::slotOf(track);
     // The step's tone goes out as the track's controllers before the hit (they are per track in
     // the SFZ synth, so every hit restates them and an untouched step plays the plain track
     // sound): level, cutoff, resonance, decay and pitch bend.
-    engine.sampleCc(track, kCcLevel, toCc(data.level));
-    engine.sampleCc(track, kCcCutoff, toCc(offset(params.at(trackParamIndex(track, pCutoff)).normalized(), data.cutoff)));
-    engine.sampleCc(track, kCcReso, toCc(offset(params.at(trackParamIndex(track, pReso)).normalized(), data.reso)));
-    engine.sampleCc(track, kCcDecay, toCc(offset(params.at(trackParamIndex(track, pEnvD)).normalized(), data.decay)));
-    engine.samplePitchBend(track, 8192 + static_cast<int>(std::lround(data.pitch / 12.0f * 8191.0f)));
+    engine.sampleCc(slot, kCcLevel, toCc(data.level));
+    engine.sampleCc(slot, kCcCutoff, toCc(offset(params.at(trackParamIndex(track, pCutoff)).normalized(), data.cutoff)));
+    engine.sampleCc(slot, kCcReso, toCc(offset(params.at(trackParamIndex(track, pReso)).normalized(), data.reso)));
+    engine.sampleCc(slot, kCcDecay, toCc(offset(params.at(trackParamIndex(track, pEnvD)).normalized(), data.decay)));
+    engine.samplePitchBend(slot, 8192 + static_cast<int>(std::lround(data.pitch / 12.0f * 8191.0f)));
     for (int h = 0; h < hits; ++h)
-        engine.sampleNoteOn(track, note, velocity, stepSeconds * h / hits);
+        engine.sampleNoteOn(slot, note, velocity, stepSeconds * h / hits);
     return static_cast<float>(velocity) / 127.0f * data.level;
 }
 
@@ -383,7 +418,7 @@ void App::triggerDrum(int track, const Track::Step& data, double stepSeconds, in
     hit.reso = data.reso;
     hit.decay = data.decay;
     for (int h = 0; h < hits; ++h)
-        engine.drumHit(track - Sequencer::samplerTracks, hit, stepSeconds / hits, stepSeconds * h / hits);
+        engine.drumHit(Sequencer::slotOf(track), hit, stepSeconds / hits, stepSeconds * h / hits);
 }
 
 void App::decayEnvelopes()
@@ -403,11 +438,12 @@ void App::sendOsc()
         return;
 
     osc.sendFloat("/u_hit", hitEnv);                 // any-track trigger (global flash)
-    // the visualizer has one lane per sampler track; the drum synth track at the same place shares it
-    const std::size_t lanes = std::min<std::size_t>(Sequencer::samplerTracks, trackEnv.size());
-    for (std::size_t i = 0; i < lanes; ++i) {
-        const std::size_t drum = i + Sequencer::samplerTracks;
-        osc.sendFloat("/u_trk" + std::to_string(i), std::max(trackEnv[i], drum < trackEnv.size() ? trackEnv[drum] : 0.0f));
+    // the visualizer has eight lanes; every track whose number ends in the same place shares one
+    for (int lane = 0; lane < Sequencer::groupSize; ++lane) {
+        float env = 0.0f;
+        for (std::size_t t = static_cast<std::size_t>(lane); t < trackEnv.size(); t += Sequencer::groupSize)
+            env = std::max(env, trackEnv[t]);
+        osc.sendFloat("/u_trk" + std::to_string(lane), env);
     }
     osc.sendFloat("/u_bpm", static_cast<float>(transport.tempo()));
     osc.sendFloat("/u_play", transport.isPlaying() ? 1.0f : 0.0f);
@@ -438,8 +474,8 @@ void App::registerParameters()
         params.add(p + ".pan", "Pan", ParamKind::real, -1, 1, 0.02f, 0, ParamRole::trackPan, i);
         params.add(p + ".solo", "Solo", ParamKind::boolean, 0, 1, 1, 0, ParamRole::trackSolo, i);
 
-        if (i >= Sequencer::samplerTracks) {
-            const int voice = i - Sequencer::samplerTracks;
+        if (Sequencer::kindOf(i) == Sequencer::Kind::drumSynth) {
+            const int voice = Sequencer::slotOf(i);
             const int presetIndex = DrumPresets::defaultFor(voice);
             params.add(p + ".synth.preset", "Preset", ParamKind::integer, 0, static_cast<float>(DrumPresets::count() - 1), 1,
                        static_cast<float>(presetIndex), ParamRole::drumPreset, i);
@@ -456,7 +492,7 @@ void App::registerParameters()
         // Machine + sound pick the note; velocity picks the variation.
         params.add(p + ".sample.machine", "Machine", ParamKind::integer, 0, maxMachine, 1,
                    static_cast<float>(startMachine), ParamRole::trackMachine, i);
-        const int startSound = i < defaultSoundCount ? std::max(0, packs.findSound(startMachine, defaultSounds[i])) : 0;
+        const int startSound = std::max(0, packs.findSound(startMachine, defaultSounds[Sequencer::slotOf(i) % defaultSoundCount]));
         params.add(p + ".sample.sound", "Sound", ParamKind::integer, 0,
                    static_cast<float>(std::max(0, packs.soundCount(startMachine) - 1)), 1,
                    static_cast<float>(startSound), ParamRole::trackSound, i);
@@ -470,6 +506,7 @@ void App::registerParameters()
         params.add(p + ".sample.sustain", "Sustain", ParamKind::real, 0, 1, 0.02f, 1.0f, ParamRole::trackEnvS, i);
         params.add(p + ".sample.release", "Release", ParamKind::real, 0, 1, 0.02f, 0.1f, ParamRole::trackEnvR, i);
     }
+    registerMixerParameters(tracks);
     // the visualizer's own parameters (shader, slot bases, route amounts) go last, so the track
     // layout above stays index-stable; the mod sources then list every non-video parameter
     video.registerParameters();
@@ -512,22 +549,22 @@ void App::applyParameter(const Parameter& param)
             loadTrackMachine(track);
         break;
     case ParamRole::trackCutoff:
-        if (validTrack) engine.sampleCc(track, kCcCutoff, toCc(param));
+        if (validTrack) engine.sampleCc(Sequencer::slotOf(track), kCcCutoff, toCc(param));
         break;
     case ParamRole::trackReso:
-        if (validTrack) engine.sampleCc(track, kCcReso, toCc(param));
+        if (validTrack) engine.sampleCc(Sequencer::slotOf(track), kCcReso, toCc(param));
         break;
     case ParamRole::trackEnvA:
-        if (validTrack) engine.sampleCc(track, kCcAttack, toCc(param));
+        if (validTrack) engine.sampleCc(Sequencer::slotOf(track), kCcAttack, toCc(param));
         break;
     case ParamRole::trackEnvD:
-        if (validTrack) engine.sampleCc(track, kCcDecay, toCc(param));
+        if (validTrack) engine.sampleCc(Sequencer::slotOf(track), kCcDecay, toCc(param));
         break;
     case ParamRole::trackEnvS:
-        if (validTrack) engine.sampleCc(track, kCcSustain, toCc(param));
+        if (validTrack) engine.sampleCc(Sequencer::slotOf(track), kCcSustain, toCc(param));
         break;
     case ParamRole::trackEnvR:
-        if (validTrack) engine.sampleCc(track, kCcRelease, toCc(param));
+        if (validTrack) engine.sampleCc(Sequencer::slotOf(track), kCcRelease, toCc(param));
         break;
     case ParamRole::trackLength:
         if (validTrack)
@@ -552,7 +589,12 @@ void App::applyParameter(const Parameter& param)
             tracks[track].setOutput(param.intValue());
         break;
     case ParamRole::drumSound:
-        engine.setDrumParam(param.index() / DrumSynth::paramCount, param.index() % DrumSynth::paramCount, param.value());
+    case ParamRole::fxType:
+    case ParamRole::fxParam:
+    case ParamRole::fxEnable:
+    case ParamRole::trackSend:
+    case ParamRole::busLevel:
+        sendToEngine(param);
         break;
     default:
         break;  // the sound and variation are read when a step triggers; nothing to apply here
@@ -570,14 +612,14 @@ void App::loadTrackMachine(int track)
         return;
     // bound the sound selector to this machine's sounds
     params.at(trackParamIndex(track, pSound)).setRange(0.0f, static_cast<float>(std::max(0, packs.soundCount(m) - 1)));
-    if (!engine.isRunning())
+    if (!engine.isRunning() || !sequencer.isActive(track))  // a track out of use holds no instrument
         return;
     // Load the machine wrapped with the track's current filter type, then push the filter/
     // envelope CCs so the freshly loaded synth matches the sliders.
     const int filterType = params.at(trackParamIndex(track, pFilter)).intValue();
-    const std::string path = writeTrackSfz(track, m, filterType);
+    const std::string path = writeTrackSfz(Sequencer::slotOf(track), m, filterType);
     if (!path.empty())
-        engine.loadSfz(track, path);
+        engine.loadSfz(Sequencer::slotOf(track), path);
     sendTrackSampleCc(track);
 }
 
@@ -586,57 +628,184 @@ void App::updateTrackMix()
     const int count = static_cast<int>(sequencer.tracks().size());
     bool anySolo = false;
     for (int t = 0; t < count; ++t)
-        anySolo = anySolo || params.at(trackParamIndex(t, pSolo)).boolValue();
+        anySolo = anySolo || (sequencer.isActive(t) && params.at(trackParamIndex(t, pSolo)).boolValue());
     for (int t = 0; t < count; ++t) {
         const Parameter& level = params.at(trackParamIndex(t, pLevel));
-        const bool audible = !params.at(trackParamIndex(t, pMute)).boolValue() &&
+        const bool audible = sequencer.isActive(t) && !params.at(trackParamIndex(t, pMute)).boolValue() &&
                              (!anySolo || params.at(trackParamIndex(t, pSolo)).boolValue());
         // the bottom of the fader is off; the track keeps playing silently, so it is in time when raised
         const float gain = audible && level.value() > level.min() + 0.05f ? std::pow(10.0f, level.value() / 20.0f) : 0.0f;
         const float pan = params.at(trackParamIndex(t, pPan)).value();
         const float left = gain * std::min(1.0f, 1.0f - pan);
         const float right = gain * std::min(1.0f, 1.0f + pan);
-        if (t < Sequencer::samplerTracks)
-            engine.setTrackMix(t, left, right);
-        else
-            engine.setDrumMix(t - Sequencer::samplerTracks, left, right);
+        engine.setTrackMix(t, left, right);
+    }
+}
+
+void App::updateLayout()
+{
+    if (sequencer.layoutVersion() == appliedLayout)
+        return;
+    appliedLayout = sequencer.layoutVersion();
+    if (activeTracks.size() != sequencer.tracks().size())
+        activeTracks.assign(sequencer.tracks().size(), false);
+    for (int t = 0; t < static_cast<int>(activeTracks.size()); ++t) {
+        const bool active = sequencer.isActive(t);
+        if (active == activeTracks[static_cast<std::size_t>(t)])
+            continue;
+        activeTracks[static_cast<std::size_t>(t)] = active;
+        const bool sampler = Sequencer::kindOf(t) == Sequencer::Kind::sampler;
+        if (active) {
+            if (sampler)
+                loadTrackMachine(t);
+        } else {
+            // a track taken out of use starts afresh when it is added again
+            resetTrack(t);
+            if (sampler && engine.isRunning())
+                engine.unloadSfz(Sequencer::slotOf(t));
+        }
+    }
+    updateTrackMix();
+}
+
+void App::resetTrack(int track)
+{
+    const std::string prefix = "track." + std::to_string(track) + ".";
+    for (int i = 0; i < params.count(); ++i) {
+        Parameter& param = params.at(i);
+        if (param.id().compare(0, prefix.size(), prefix) == 0 && param.value() != param.defaultValue())
+            param.set(param.defaultValue());
     }
 }
 
 void App::loadAllTracks()
 {
-    for (int t = 0; t < Sequencer::samplerTracks; ++t)
+    for (int t : sequencer.lane(Sequencer::Kind::sampler))
         loadTrackMachine(t);
 }
 
-void App::pushDrumSound()
+void App::pushEngineState()
 {
-    for (int i = 0; i < params.count(); ++i) {
-        const Parameter& param = params.at(i);
-        if (param.role() == ParamRole::drumSound)
-            engine.setDrumParam(param.index() / DrumSynth::paramCount, param.index() % DrumSynth::paramCount, param.value());
+    for (int i = 0; i < params.count(); ++i)
+        sendToEngine(params.at(i));
+}
+
+void App::sendToEngine(const Parameter& param)
+{
+    const int index = param.index();
+    switch (param.role()) {
+    case ParamRole::drumSound:
+        engine.setDrumParam(index / DrumSynth::paramCount, index % DrumSynth::paramCount, param.value());
+        break;
+    case ParamRole::fxType:
+        engine.setInsertType(index, param.intValue());
+        break;
+    case ParamRole::fxParam:
+        engine.setInsertParam(index / fx::paramsPerSlot, index % fx::paramsPerSlot, param.value());
+        break;
+    case ParamRole::fxEnable:
+        engine.setInsertType(index, param.boolValue() ? ChannelMixer::stripType(index) : fx::none);
+        break;
+    case ParamRole::trackSend:
+        engine.setSend(index / ChannelMixer::busCount, index % ChannelMixer::busCount, param.value() * param.value());
+        break;
+    case ParamRole::busLevel:
+        engine.setBusLevel(index, param.value() > param.min() + 0.05f ? std::pow(10.0f, param.value() / 20.0f) : 0.0f);
+        break;
+    default:
+        break;
     }
+}
+
+void App::registerMixerParameters(int tracks)
+{
+    std::vector<std::string> typeNames;
+    for (int type = 0; type < fx::typeCount; ++type)
+        typeNames.push_back(fx::typeInfo(type).name);
+    auto inserts = [&](const std::string& owner, int firstSlot) {
+        for (int i = 0; i < ChannelMixer::insertCount; ++i) {
+            const std::string p = owner + ".fx" + std::to_string(i + 1);
+            const int slot = firstSlot + i;
+            params.add(p + ".type", "FX", ParamKind::option, 0, static_cast<float>(fx::typeCount - 1), 1, 0,
+                       ParamRole::fxType, slot, typeNames);
+            for (int v = 0; v < fx::paramsPerSlot; ++v)
+                params.add(p + ".p" + std::to_string(v + 1), "P" + std::to_string(v + 1), ParamKind::real, 0, 1, 0.02f, 0,
+                           ParamRole::fxParam, slot * fx::paramsPerSlot + v);
+        }
+    };
+    for (int t = 0; t < tracks && t < ChannelMixer::trackCount; ++t) {
+        const std::string p = "track." + std::to_string(t);
+        inserts(p, ChannelMixer::trackSlot(t, 0));
+        for (int b = 0; b < ChannelMixer::busCount; ++b)
+            params.add(p + ".send." + static_cast<char>('a' + b), "Send", ParamKind::real, 0, 1, 0.02f, 0,
+                       ParamRole::trackSend, t * ChannelMixer::busCount + b);
+    }
+    // a channel strip: an EQ (on, flat) and a compressor (off) after the inserts
+    auto strip = [&](const std::string& owner, int stripOwner) {
+        const char* stages[2] = {"eq", "comp"};
+        for (int stage = 0; stage < 2; ++stage) {
+            const int slot = ChannelMixer::stripSlot(stripOwner, stage);
+            const std::string p = owner + "." + stages[stage];
+            params.add(p + ".on", stage == 0 ? "EQ" : "Comp", ParamKind::boolean, 0, 1, 1, stage == 0 ? 1.0f : 0.0f,
+                       ParamRole::fxEnable, slot);
+            const fx::TypeInfo& info = fx::typeInfo(ChannelMixer::stripType(slot));
+            for (int v = 0; v < fx::paramsPerSlot; ++v)
+                params.add(p + ".p" + std::to_string(v + 1), info.params[static_cast<std::size_t>(v)].label, ParamKind::real, 0, 1, 0.02f,
+                           info.params[static_cast<std::size_t>(v)].def, ParamRole::fxParam, slot * fx::paramsPerSlot + v);
+        }
+    };
+    for (int b = 0; b < ChannelMixer::busCount; ++b) {
+        const std::string p = std::string("bus.") + static_cast<char>('a' + b);
+        params.add(p + ".level", "Level", ParamKind::real, -60, 6, 0.5f, 0, ParamRole::busLevel, b);
+        inserts(p, ChannelMixer::busSlot(b, 0));
+        strip(p, b);
+    }
+    inserts("master", ChannelMixer::masterSlot(0));
+    strip("master", ChannelMixer::busCount);
+    inserts("input", ChannelMixer::inputSlot(0));
 }
 
 SequencerView& App::viewOfTrack(int track)
 {
-    if (track < Sequencer::samplerTracks)
+    if (Sequencer::kindOf(track) == Sequencer::Kind::sampler)
         return samplerView;
     return drumSynthView;
 }
 
 void App::retryEngine()
 {
-    // At boot the USB audio interface can appear after the app has started.
-    if (engine.isRunning() || !options.screenshotPath.empty() || engineRetries >= engineRetryLimit)
+    if (!options.screenshotPath.empty())
         return;
     const auto now = std::chrono::steady_clock::now();
+
+    // A running device that stops asking for audio has gone away (a USB interface dropped off the
+    // bus, as on an undervoltage): close it and open it again once it is back.
+    if (engine.isRunning()) {
+        const std::uint64_t frames = engine.framesRendered();
+        if (frames != watchedFrames) {
+            watchedFrames = frames;
+            lastAudioProgress = now;
+            return;
+        }
+        if (now - lastAudioProgress < audioStallLimit)
+            return;
+        std::fprintf(stderr, "engine: audio stopped (device lost?), reopening\n");
+        engine.stop();
+        engineRetries = 0;
+        nextEngineRetry = now;
+    }
+
+    // At boot, and after a loss, the interface can take a while to appear: try often at first,
+    // then every so often for as long as it takes.
     if (now < nextEngineRetry)
         return;
-    nextEngineRetry = now + engineRetryInterval;
+    nextEngineRetry = now + (engineRetries < engineRetryLimit ? engineRetryInterval : engineRetrySlowInterval);
     ++engineRetries;
-    if (engine.start())
+    if (engine.start()) {
         loadAllTracks();
+        watchedFrames = engine.framesRendered();
+        lastAudioProgress = now;
+    }
 }
 
 void App::autosave()
@@ -707,12 +876,13 @@ void App::sendTrackSampleCc(int track)
 {
     if (!engine.isRunning())
         return;
-    engine.sampleCc(track, kCcCutoff, toCc(params.at(trackParamIndex(track, pCutoff))));
-    engine.sampleCc(track, kCcReso, toCc(params.at(trackParamIndex(track, pReso))));
-    engine.sampleCc(track, kCcAttack, toCc(params.at(trackParamIndex(track, pEnvA))));
-    engine.sampleCc(track, kCcDecay, toCc(params.at(trackParamIndex(track, pEnvD))));
-    engine.sampleCc(track, kCcSustain, toCc(params.at(trackParamIndex(track, pEnvS))));
-    engine.sampleCc(track, kCcRelease, toCc(params.at(trackParamIndex(track, pEnvR))));
+    const int slot = Sequencer::slotOf(track);
+    engine.sampleCc(slot, kCcCutoff, toCc(params.at(trackParamIndex(track, pCutoff))));
+    engine.sampleCc(slot, kCcReso, toCc(params.at(trackParamIndex(track, pReso))));
+    engine.sampleCc(slot, kCcAttack, toCc(params.at(trackParamIndex(track, pEnvA))));
+    engine.sampleCc(slot, kCcDecay, toCc(params.at(trackParamIndex(track, pEnvD))));
+    engine.sampleCc(slot, kCcSustain, toCc(params.at(trackParamIndex(track, pEnvS))));
+    engine.sampleCc(slot, kCcRelease, toCc(params.at(trackParamIndex(track, pEnvR))));
 }
 
 bool App::saveScreenshot() const
@@ -739,10 +909,27 @@ int App::run()
         return 1;
 
     const bool screenshot = !options.screenshotPath.empty();
+    auto lastInput = std::chrono::steady_clock::now();
     for (int frame = 0; !quit; ++frame) {
         SDL_Event event;
-        while (SDL_PollEvent(&event))
+        bool input = false;
+        while (SDL_PollEvent(&event)) {
             handleEvent(event);
+            input = true;
+        }
+        // Idle (no finger down, nothing touched for a second): every other display refresh is
+        // enough, and halves the drawing. A touch wakes it at once.
+        const auto now = std::chrono::steady_clock::now();
+        if (input || primaryFinger >= 0)
+            lastInput = now;
+        if (!screenshot && frame % 2 == 1 && now - lastInput > std::chrono::seconds(1)) {
+            if (SDL_WaitEventTimeout(&event, 16)) {
+                handleEvent(event);
+                lastInput = std::chrono::steady_clock::now();
+            } else {
+                continue;
+            }
+        }
         drawFrame();
         if (screenshot && frame + 1 >= options.screenshotFrames)
             return saveScreenshot() ? 0 : 1;

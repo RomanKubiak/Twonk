@@ -1,6 +1,5 @@
 #pragma once
 
-#include "ebur128.h"
 
 #include <array>
 #include <atomic>
@@ -48,9 +47,12 @@ private:
     float sampleRate = 48000.0f;               ///< Sample rate in Hz.
 };
 
-/// @brief EBU R128 / ITU BS.1770 loudness of a stereo signal, through libebur128.
+/// @brief EBU R128 / ITU BS.1770 loudness of a stereo signal.
 ///
-/// Uses libebur128's histogram mode, whose processing path does not allocate.
+/// K-weighting (the BS.1770 shelf and high-pass, run in float), mean square over 100 ms steps,
+/// momentary over 400 ms, short-term over 3 s, and integrated with the absolute (-70 LUFS) and
+/// relative (-10 LU) gates over a 0.1 LU histogram, so memory stays fixed however long it runs.
+/// Nothing allocates after @ref configure.
 class LoudnessMeter {
 public:
     /// @brief A snapshot, in LUFS; below -200 means there is nothing to measure yet.
@@ -60,11 +62,6 @@ public:
         float integrated = -999.0f;  ///< Gated, since the last reset.
     };
 
-    LoudnessMeter() = default;
-    ~LoudnessMeter();
-    LoudnessMeter(const LoudnessMeter&) = delete;
-    LoudnessMeter& operator=(const LoudnessMeter&) = delete;
-
     /// @brief Set the format and restart. Call while the audio callback is stopped.
     void configure(unsigned int rate, unsigned int channels);
 
@@ -73,18 +70,33 @@ public:
 
     Reading read() const;  ///< @brief The current values (updated ten times a second).
 
-    /// @brief Restart the measurement. Control thread; the audio thread picks it up without blocking.
-    void reset();
+    /// @brief Restart the integrated measurement. Any thread; the audio thread picks it up.
+    void reset() { resetWanted.store(true, std::memory_order_release); }
 
 private:
-    ebur128_state* create() const;                 ///< @brief A new state for the current format.
-    ebur128_state* state = nullptr;                ///< In use by the audio thread.
-    std::atomic<ebur128_state*> incoming{nullptr}; ///< control -> audio: replace the state.
-    std::atomic<ebur128_state*> retired{nullptr};  ///< audio -> control: free this state.
-    std::atomic<float> momentary{-999.0f};         ///< Published momentary loudness.
-    std::atomic<float> shortTerm{-999.0f};         ///< Published short-term loudness.
-    std::atomic<float> integrated{-999.0f};        ///< Published integrated loudness.
-    unsigned int sampleRate = 0;                   ///< Configured rate.
-    unsigned int channelCount = 0;                 ///< Configured channels.
-    unsigned int framesSincePublish = 0;           ///< Frames since the values were published.
+    static constexpr int maxChannels = 2;      ///< Channels measured (the first two).
+    static constexpr int shortSteps = 30;      ///< 100 ms steps in the 3 s window.
+    static constexpr int bins = 750;           ///< Histogram: -70 to +5 LUFS in 0.1 LU.
+
+    /// @brief One biquad section of the K-weighting, per channel.
+    struct Section {
+        float b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0;
+        std::array<float, maxChannels> z1{}, z2{};
+    };
+
+    void publish();  ///< @brief End a 100 ms step: store it, gate it, publish the values.
+
+    Section shelf, highPass;                         ///< The two K-weighting stages.
+    std::array<double, shortSteps> steps{};          ///< Mean-square sum of the last steps.
+    int stepCount = 0;                               ///< Steps measured so far (up to shortSteps).
+    int stepAt = 0;                                  ///< Next slot in @ref steps.
+    double sum = 0.0;                                ///< Mean-square sum of the step in progress.
+    unsigned int stepFrames = 4800;                  ///< Frames in a step.
+    unsigned int framesInStep = 0;                   ///< Frames of the step in progress.
+    std::array<std::uint32_t, bins> histogram{};     ///< Gating blocks per 0.1 LU.
+    unsigned int channelCount = 0;                   ///< Configured channels.
+    std::atomic<bool> resetWanted{false};            ///< @ref reset asked for a restart.
+    std::atomic<float> momentary{-999.0f};           ///< Published momentary loudness.
+    std::atomic<float> shortTerm{-999.0f};           ///< Published short-term loudness.
+    std::atomic<float> integrated{-999.0f};          ///< Published integrated loudness.
 };

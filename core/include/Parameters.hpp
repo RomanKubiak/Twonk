@@ -26,6 +26,11 @@ enum class ParamRole {
     trackEnvA, trackEnvD, trackEnvS, trackEnvR,
     drumPreset,  ///< Which preset a drum synth track last loaded; a label, nothing to apply.
     drumSound,   ///< A drum synth sound parameter; its index is voice * DrumSynth::paramCount + param.
+    fxType,      ///< An insert slot's effect; its index is the slot (ChannelMixer::trackSlot/busSlot).
+    fxParam,     ///< A value of an insert slot; its index is slot * fx::paramsPerSlot + value.
+    fxEnable,    ///< A channel strip stage on or off; its index is the slot (ChannelMixer::stripSlot).
+    trackSend,   ///< A track's send; its index is track * ChannelMixer::busCount + bus.
+    busLevel,    ///< A send bus's return level in dB; its index is the bus.
 };
 
 /// @brief One automatable parameter: immutable metadata plus a thread-safe value.
@@ -44,6 +49,7 @@ public:
     float min() const { return paramMin; }
     float max() const { return paramMax; }
     float step() const { return paramStep; }
+    float defaultValue() const { return paramDefault; }  ///< @brief The value it was registered with.
     ParamRole role() const { return paramRole; }
     int index() const { return paramIndex; }
     const std::vector<std::string>& options() const { return paramOptions; }
@@ -77,6 +83,7 @@ private:
     std::string paramLabel;
     ParamKind paramKind;
     float paramMin, paramMax, paramStep;
+    float paramDefault;
     ParamRole paramRole;
     int paramIndex;
     std::vector<std::string> paramOptions;

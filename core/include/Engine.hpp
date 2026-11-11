@@ -54,6 +54,9 @@ public:
     /// @return @c true if the instrument loaded.
     bool loadSfz(int slot, const std::string& sfzPath);
 
+    /// @brief Free a sample-engine slot's instrument. Control thread.
+    void unloadSfz(int slot);
+
     /// @brief Enqueue an SFZ note-on (the sample engine). Lock-free; safe from the control thread.
     /// @param slot     Sample-engine slot (a loaded SFZ instrument).
     /// @param key      MIDI key selecting the variation/pitch.
@@ -82,14 +85,27 @@ public:
     /// @param delaySeconds Play this long after the event reaches the audio thread.
     void drumHit(int voice, DrumSynth::Hit hit, double gateSeconds, double delaySeconds = 0.0);
 
+    /// @brief Modulate a track's sound with the audio input for one step. Lock-free; control thread.
+    /// @param mode Track::Step::inputMod (0 does nothing).
+    /// @param depth In [0, 1].
+    /// @param lengthSeconds How long the step lasts.
+    void inputMod(int track, int mode, float depth, double lengthSeconds);
+
     /// @brief Set a drum synth sound parameter (see @ref DrumSynth::Param). Safe from any thread.
     void setDrumParam(int voice, int param, float value);
 
-    /// @brief Set a drum synth voice's left and right gain. Safe from any thread.
-    void setDrumMix(int voice, float gainLeft, float gainRight);
-
-    /// @brief A drum synth voice's post-fader level.
-    LevelMeter::Reading drumLevels(int voice) const;
+    /// @brief A track's send to a bus (linear gain). Safe from any thread.
+    void setSend(int track, int bus, float gain);
+    /// @brief A send bus's return level (linear gain). Safe from any thread.
+    void setBusLevel(int bus, float gain);
+    /// @brief A send bus's level.
+    LevelMeter::Reading busLevels(int bus) const;
+    /// @brief An insert slot's effect type (see ChannelMixer::trackSlot, fx::Type). Safe from any thread.
+    void setInsertType(int slot, int type);
+    /// @brief One value of an insert slot. Safe from any thread.
+    void setInsertParam(int slot, int param, float value);
+    /// @brief A slot's compressor gain reduction in dB. Safe from any thread.
+    float insertReduction(int slot) const;
 
     /// @brief A stereo bus: its levels plus its loudness.
     struct BusLevels {
@@ -100,10 +116,10 @@ public:
 
     BusLevels inputLevels() const;   ///< @brief The audio interface's input.
     BusLevels outputLevels() const;  ///< @brief The mixdown.
-    /// @brief A track's post-fader level.
-    LevelMeter::Reading trackLevels(int slot) const;
-    /// @brief Set a track's left and right gain. Safe from the control thread.
-    void setTrackMix(int slot, float gainLeft, float gainRight);
+    /// @brief A track's post-fader level (any kind; by track number).
+    LevelMeter::Reading trackLevels(int track) const;
+    /// @brief Set a track's left and right gain (any kind; by track number). Safe from the control thread.
+    void setTrackMix(int track, float gainLeft, float gainRight);
     /// @brief Restart the integrated loudness of the input and the mixdown.
     void resetLoudness();
 
@@ -148,6 +164,9 @@ public:
 
     /// @brief The channel count the device actually opened with (0 until started).
     unsigned int channels() const { return activeChannels; }
+
+    /// @brief The share of real time each audio stage took since the last call, as one line of text.
+    std::string loadReport();
 
     /// @brief Total audio frames rendered since start; the sample clock, read from any thread.
     uint64_t framesRendered() const;

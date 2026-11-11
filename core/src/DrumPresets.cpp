@@ -164,7 +164,7 @@ const std::vector<DrumPreset>& table()
     return presets;
 }
 
-constexpr int defaults[DrumSynth::voiceCount] = {0, 1, 2, 3, 4, 5, 6, 7};
+constexpr int defaults[8] = {0, 1, 2, 3, 4, 5, 6, 7};  // the kit, again for every further eight voices
 
 }  // namespace
 
@@ -180,5 +180,5 @@ const DrumPreset& DrumPresets::at(int index)
 
 int DrumPresets::defaultFor(int voice)
 {
-    return defaults[std::clamp(voice, 0, DrumSynth::voiceCount - 1)];
+    return defaults[std::max(0, voice) % 8];
 }

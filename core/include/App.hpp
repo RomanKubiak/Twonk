@@ -52,6 +52,7 @@ public:
         int stepMenuTrack = -1;     ///< Track whose step menu opens at launch, or -1.
         int stepMenuStep = 0;       ///< Step of that menu.
         int synthPage = 0;          ///< Page of the drum synth's properties shown at launch.
+        int effects = -1;           ///< Track (32-35 = buses A-D, 36 mix, 37 input) whose mixer effects open at launch, or -1.
         int autosaveSeconds = 30;   ///< How often the state is checked and, if changed, autosaved.
         std::string sessionDir;     ///< Directory for session files; empty = the app's data directory.
         std::string dialog;         ///< Session dialog to show at launch ("open", "save"), or empty.
@@ -76,7 +77,9 @@ private:
     float triggerSample(int track, const Track::Step& data, double stepSeconds, int hits);
     /// @brief Play a step of a drum synth track.
     void triggerDrum(int track, const Track::Step& data, double stepSeconds, int hits);
-    void pushDrumSound();                      ///< @brief Give the engine every drum synth parameter.
+    void pushEngineState();                    ///< @brief Give the engine every parameter it keeps itself.
+    void sendToEngine(const Parameter& param); ///< @brief Pass one drum synth, effect, send or bus parameter on.
+    void registerMixerParameters(int tracks);  ///< @brief Inserts and sends of every track, and the buses.
     /// @brief The screen showing track @p track.
     SequencerView& viewOfTrack(int track);
     /// @brief Decay the trigger envelopes one frame (they feed the OSC stream and the mod sources).
@@ -95,6 +98,8 @@ private:
     void loadTrackMachine(int track);          ///< @brief Load a track's machine into its engine slot.
     void updateTrackMix();                     ///< @brief Push every track's fader, pan, mute and solo to the engine.
     void loadAllTracks();                      ///< @brief Load every track's machine.
+    void updateLayout();                       ///< @brief Follow tracks being added and removed.
+    void resetTrack(int track);                ///< @brief Put every parameter of a track back to its start value.
     void retryEngine();                        ///< @brief Keep trying to open the audio device if it failed.
     void autosave();                           ///< @brief Queue the state for the ring if it changed.
     void updateSessions();                     ///< @brief Open a chosen session; run the autosave timer.
@@ -112,7 +117,15 @@ private:
     float hitEnv = 0.0f;                    ///< Global trigger envelope: any track firing kicks it up.
     std::chrono::steady_clock::time_point nextAutosave;     ///< When the state is next checked.
     std::chrono::steady_clock::time_point nextEngineRetry;  ///< When the audio device is next tried.
+    std::uint64_t appliedLayout = ~0ull;    ///< Sequencer::layoutVersion last followed.
+    std::vector<bool> activeTracks;         ///< Tracks in use when the layout was last followed.
+    bool profiling = false;                 ///< GROOVECAN_PROFILE set: print the load every 10 s.
+    std::int64_t uiNanos = 0;               ///< UI time since the last report.
+    int uiFrames = 0;                       ///< Frames since the last report.
+    std::chrono::steady_clock::time_point profileStart, nextProfile;  ///< Report period.
     int engineRetries = 0;                  ///< Attempts made to open the audio device after a failure.
+    std::uint64_t watchedFrames = 0;        ///< Engine::framesRendered when it last moved.
+    std::chrono::steady_clock::time_point lastAudioProgress;  ///< When it last moved.
 
     Parameters params;                      ///< All automatable parameters (UI + external sources write them).
     std::vector<std::unique_ptr<ControlSource>> controls;  ///< External automation (MIDI, I2C-HUI, ...).

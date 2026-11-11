@@ -23,25 +23,12 @@ bool bipolarSlider(const char* id, ImVec2 size, float* value)
     }
     const float v = std::clamp(*value, -1.0f, 1.0f);
 
-    ImDrawList* drawList = ImGui::GetWindowDrawList();
-    const float r = Theme::px(detail::rounding);
-    const float trackHeight = size.y * 0.42f;
-    const ImVec2 trackMin(min.x, (min.y + max.y - trackHeight) * 0.5f);
-    const ImVec2 trackMax(max.x, trackMin.y + trackHeight);
-    drawList->AddRectFilled(trackMin, trackMax, Theme::ink(Theme::idleAlpha), r);
-
+    // the right side in the full accent, the inverted left side lighter
+    const ImU32 fill = Theme::accent(v < 0.0f ? (active ? 0.5f : 0.35f) : (active ? Theme::enabledAlpha : Theme::enabledAlpha * 0.75f));
+    detail::drawBar(min, max, false, 0.5f, 0.5f + v * 0.5f, fill, active);
     const float centerX = (min.x + max.x) * 0.5f;
-    const float valueX = centerX + v * size.x * 0.5f;
-    drawList->AddRectFilled(ImVec2(std::min(centerX, valueX), trackMin.y), ImVec2(std::max(centerX, valueX), trackMax.y),
-                            v < 0.0f ? Theme::accent(active ? 0.55f : 0.35f)
-                                     : Theme::ink(active ? Theme::touchedAlpha : Theme::groupAlpha * 1.6f));
-    drawList->AddLine(ImVec2(centerX, min.y + size.y * 0.15f), ImVec2(centerX, max.y - size.y * 0.15f),
-                      Theme::ink(Theme::outlineAlpha), Theme::px(1.5f));
-
-    const float half = Theme::px(9.0f);
-    const float handleX = std::clamp(valueX, min.x + half, max.x - half);
-    drawList->AddRectFilled(ImVec2(handleX - half, min.y), ImVec2(handleX + half, max.y),
-                            Theme::ink(Theme::enabledAlpha), r);
+    ImGui::GetWindowDrawList()->AddLine(ImVec2(centerX, min.y + size.y * 0.2f), ImVec2(centerX, max.y - size.y * 0.2f),
+                                        Theme::ink(Theme::outlineAlpha), Theme::px(1.5f));
     return active;
 }
 

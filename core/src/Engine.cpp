@@ -1,6 +1,8 @@
 #include "Engine.hpp"
 
+#include "ChannelMixer.hpp"
 #include "DrumSynth.hpp"
+#include "Sequencer.hpp"
 #include "SfzEngine.hpp"
 #include "SpscQueue.hpp"
 
@@ -10,6 +12,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -17,6 +20,9 @@
 #include <cstring>
 #include <string>
 #include <utility>
+#if defined(__SSE__)
+#include <xmmintrin.h>
+#endif
 
 /// @file Engine.cpp
 /// @brief Audio callback, lock-free trigger queue and sample clock.
@@ -25,16 +31,51 @@ namespace {
 
 /// @brief A trigger crossing from the control thread to the audio thread through the queue.
 struct NoteEvent {
-    enum class Type { on, off, cc, bend, drum };  ///< Note on/off, CC or pitch bend for an SFZ slot, or a drum synth hit.
+    enum class Type { on, off, cc, bend, drum, modOn, modOff };  ///< Note on/off, CC or pitch bend for an SFZ slot, or a drum synth hit.
     Type type = Type::on;                   ///< What this event does.
     int slot = 0;                           ///< SFZ slot (= track), or drum synth voice.
     int key = 0;                            ///< MIDI key, CC number, or the 14-bit bend value.
     int value = 0;                          ///< Velocity or CC value.
     std::uint32_t delay = 0;                ///< Frames to wait after reaching the audio thread.
     DrumSynth::Hit hit{};                   ///< What a drum synth hit plays.
+    float amount = 0.0f;                    ///< Depth of an input modulation start.
 };
 
 }  // namespace
+
+/// @brief Make the calling thread flush denormal floats to zero (once per thread). Filters decaying
+///        into silence otherwise reach values the FPU can handle only slowly.
+void flushDenormals()
+{
+    thread_local bool done = false;
+    if (done)
+        return;
+    done = true;
+#if defined(__aarch64__)
+    std::uint64_t fpcr = 0;
+    asm volatile("mrs %0, fpcr" : "=r"(fpcr));
+    asm volatile("msr fpcr, %0" : : "r"(fpcr | (1ull << 24)));  // FZ
+#elif defined(__SSE__)
+    _mm_setcsr(_mm_getcsr() | 0x8040);  // FTZ | DAZ
+#endif
+}
+
+/// @brief Time spent in each stage of the audio callbacks, for the load report.
+struct StageClock {
+    static constexpr int count = 10;
+    std::array<std::atomic<std::uint64_t>, count> nanos{};  ///< Accumulated per stage.
+    std::atomic<std::uint64_t> framesSeen{0};                ///< Playback frames over the same time.
+    using Clock = std::chrono::steady_clock;
+    Clock::time_point mark;
+    void start() { mark = Clock::now(); }
+    void lap(int stage)
+    {
+        const Clock::time_point now = Clock::now();
+        nanos[static_cast<std::size_t>(stage)].fetch_add(static_cast<std::uint64_t>(
+            std::chrono::duration_cast<std::chrono::nanoseconds>(now - mark).count()), std::memory_order_relaxed);
+        mark = now;
+    }
+};
 
 /// @brief Opaque backend state: miniaudio context/device, the SFZ engine, the trigger queue, the clock.
 struct Engine::Impl {
@@ -45,6 +86,7 @@ struct Engine::Impl {
     std::unique_ptr<RtMidiOut> midiOut;     ///< MIDI out to the Teensy/RP2350 (opened later).
     SfzEngine sfz;                          ///< The SFZ sample engine (liquidsfz).
     DrumSynth drums;                        ///< The drum synth voices.
+    ChannelMixer mixer;                     ///< Inserts, faders, sends and buses of every track.
     SpscQueue<NoteEvent, 1024> events;      ///< Control thread -> audio thread triggers.
     /// @brief Delayed events waiting on the audio thread (ratchet sub-hits); @c delay counts down.
     std::array<NoteEvent, 512> pending{};
@@ -62,8 +104,11 @@ struct Engine::Impl {
         void setSampleRate(unsigned int rate);
         void process(const float* out, ma_uint32 frameCount, ma_uint32 channels);
     } analysis;
+    StageClock stages;                      ///< Playback callback stages.
+    StageClock captureStages;               ///< Capture callback stages.
     ma_device capture{};                    ///< Input device; only metered, never mixed.
     bool captureReady = false;              ///< Whether @ref capture needs uninit.
+    std::vector<float> captureScratch = std::vector<float>(8192 * 2);  ///< The input after its effects.
     LevelMeter outputMeter;                 ///< Levels of the mixdown.
     LoudnessMeter outputLoudness;           ///< Loudness of the mixdown.
     LevelMeter inputMeter;                  ///< Levels of the input.
@@ -144,6 +189,8 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
     (void)input;
     auto* impl = static_cast<Impl*>(device->pUserData);
 
+    flushDenormals();
+    impl->stages.start();
     impl->sfz.applyPendingLoads();  // swap in new SFZ instruments before routing this block's notes
 
     // Immediate events play at the block start; delayed ones join the pending list. liquidsfz
@@ -175,11 +222,25 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
 
     float* out = static_cast<float*>(output);
     const ma_uint32 channels = device->playback.channels;
-    impl->sfz.render(out, frameCount, channels);        // into miniaudio's pre-silenced buffer
+    StageClock& clock = impl->stages;
+    clock.lap(0);  // events
+    impl->mixer.beginBlock(frameCount);
+    clock.lap(1);  // input share
+    impl->sfz.render(out, frameCount, channels);        // into miniaudio's pre-silenced buffer, through the mixer
+    clock.lap(2);  // sampler (and its tracks' mixer work)
     impl->drums.render(out, frameCount, channels);
+    clock.lap(3);  // drum synth (and its tracks' mixer work)
+    impl->mixer.endBlock(out, frameCount, channels);    // the send buses
+    clock.lap(4);  // buses
+    impl->mixer.processMaster(out, frameCount, channels);
+    clock.lap(5);  // master
     impl->analysis.process(out, frameCount, channels);  // levels for the visualizer
+    clock.lap(6);  // analysis
     impl->outputMeter.process(out, channels > 1 ? out + 1 : out, frameCount, channels);
+    clock.lap(7);  // meter
     impl->outputLoudness.process(out, frameCount);
+    clock.lap(8);  // loudness
+    clock.framesSeen.fetch_add(frameCount, std::memory_order_relaxed);
     impl->frames.fetch_add(frameCount, std::memory_order_relaxed);
 }
 
@@ -189,8 +250,20 @@ void Engine::Impl::captureCallback(ma_device* device, void* output, const void* 
     auto* impl = static_cast<Impl*>(device->pUserData);
     const float* in = static_cast<const float*>(input);
     const ma_uint32 channels = device->capture.channels;
+    flushDenormals();
+    StageClock& clock = impl->captureStages;
+    clock.start();
+    // the input's effects; only the meters hear them, as the input is not mixed into the output
+    const std::size_t samples = static_cast<std::size_t>(frameCount) * channels;
+    if (samples <= impl->captureScratch.size() && impl->mixer.processInput(in, impl->captureScratch.data(), frameCount, channels))
+        in = impl->captureScratch.data();
+    impl->mixer.pushInput(in, frameCount, channels);  // for the steps that modulate their sound with it
+    clock.lap(0);
     impl->inputMeter.process(in, channels > 1 ? in + 1 : in, frameCount, channels);
+    clock.lap(1);
     impl->inputLoudness.process(in, frameCount);
+    clock.lap(2);
+    clock.framesSeen.fetch_add(frameCount, std::memory_order_relaxed);
 }
 
 void Engine::Impl::openCapture(unsigned int sampleRate)
@@ -261,10 +334,19 @@ void Engine::Impl::dispatch(const NoteEvent& event, unsigned int frame)
     case NoteEvent::Type::drum:
         drums.hit(event.slot, event.hit, frame);
         return;
+    case NoteEvent::Type::modOn:
+    case NoteEvent::Type::modOff:
+        mixer.inputMod(event.slot, event.type == NoteEvent::Type::modOn, event.key, event.amount,
+                       static_cast<unsigned int>(event.value), frame);
+        return;
     }
 }
 
-Engine::Engine() : impl(std::make_unique<Impl>()) {}
+Engine::Engine() : impl(std::make_unique<Impl>())
+{
+    impl->sfz.setMixer(&impl->mixer);
+    impl->drums.setMixer(&impl->mixer);
+}
 
 Engine::~Engine()
 {
@@ -313,6 +395,7 @@ bool Engine::start(const Config& config)
     // Prepare the sample engine before the callback can run.
     impl->sfz.setOutputSampleRate(activeSampleRate);
     impl->drums.setSampleRate(activeSampleRate);
+    impl->mixer.setSampleRate(activeSampleRate);
     impl->analysis.setSampleRate(activeSampleRate);
     impl->outputMeter.setSampleRate(activeSampleRate);
     impl->outputLoudness.configure(activeSampleRate, activeChannels);
@@ -369,6 +452,11 @@ bool Engine::loadSfz(int slot, const std::string& sfzPath)
     return impl->sfz.loadInstrument(slot, sfzPath);
 }
 
+void Engine::unloadSfz(int slot)
+{
+    impl->sfz.unloadInstrument(slot);
+}
+
 void Engine::sampleNoteOn(int slot, int key, int velocity, double delaySeconds)
 {
     impl->events.push(NoteEvent{NoteEvent::Type::on, slot, key, velocity, delayFrames(delaySeconds, activeSampleRate)});
@@ -400,19 +488,82 @@ void Engine::drumHit(int voice, DrumSynth::Hit hit, double gateSeconds, double d
     impl->events.push(event);
 }
 
+void Engine::inputMod(int track, int mode, float depth, double lengthSeconds)
+{
+    if (mode <= 0)
+        return;
+    static unsigned int nextId = 1;  // control thread only
+    const unsigned int id = nextId++;
+    NoteEvent on;
+    on.type = NoteEvent::Type::modOn;
+    on.slot = track;
+    on.key = mode;
+    on.value = static_cast<int>(id);
+    on.amount = depth;
+    impl->events.push(on);
+    NoteEvent off = on;
+    off.type = NoteEvent::Type::modOff;
+    off.delay = std::max<std::uint32_t>(1u, delayFrames(lengthSeconds, activeSampleRate));
+    impl->events.push(off);
+}
+
 void Engine::setDrumParam(int voice, int param, float value)
 {
     impl->drums.setParam(voice, param, value);
 }
 
-void Engine::setDrumMix(int voice, float gainLeft, float gainRight)
+
+void Engine::setSend(int track, int bus, float gain)
 {
-    impl->drums.setMix(voice, gainLeft, gainRight);
+    impl->mixer.setSend(track, bus, gain);
 }
 
-LevelMeter::Reading Engine::drumLevels(int voice) const
+void Engine::setBusLevel(int bus, float gain)
 {
-    return running ? impl->drums.level(voice) : LevelMeter::Reading{};
+    impl->mixer.setBusLevel(bus, gain);
+}
+
+LevelMeter::Reading Engine::busLevels(int bus) const
+{
+    return running ? impl->mixer.busLevel(bus) : LevelMeter::Reading{};
+}
+
+void Engine::setInsertType(int slot, int type)
+{
+    impl->mixer.setInsertType(slot, type);
+}
+
+void Engine::setInsertParam(int slot, int param, float value)
+{
+    impl->mixer.setInsertParam(slot, param, value);
+}
+
+float Engine::insertReduction(int slot) const
+{
+    return running ? impl->mixer.reduction(slot) : 0.0f;
+}
+
+std::string Engine::loadReport()
+{
+    // share of real time each stage took since the last report, then start over
+    auto report = [&](StageClock& clock, const char* const* names, int count) {
+        const double seconds = static_cast<double>(clock.framesSeen.exchange(0)) / std::max(1u, activeSampleRate);
+        std::string out;
+        double total = 0.0;
+        for (int i = 0; i < count; ++i) {
+            const double share = seconds > 0.0 ? static_cast<double>(clock.nanos[static_cast<std::size_t>(i)].exchange(0)) * 1e-9 / seconds * 100.0 : 0.0;
+            total += share;
+            char part[48];
+            std::snprintf(part, sizeof part, " %s %.1f", names[i], share);
+            out += part;
+        }
+        char head[32];
+        std::snprintf(head, sizeof head, "%.1f%% =", total);
+        return head + out;
+    };
+    static constexpr const char* playback[] = {"events", "input", "sampler", "drums", "buses", "master", "analysis", "meter", "loudness"};
+    static constexpr const char* captureNames[] = {"fx+ring", "meter", "loudness"};
+    return "audio " + report(impl->stages, playback, 9) + "  |  input " + report(impl->captureStages, captureNames, 3);
 }
 
 uint64_t Engine::framesRendered() const
@@ -444,12 +595,12 @@ Engine::BusLevels Engine::outputLevels() const
 
 LevelMeter::Reading Engine::trackLevels(int slot) const
 {
-    return running ? impl->sfz.level(slot) : LevelMeter::Reading{};
+    return running ? impl->mixer.level(slot) : LevelMeter::Reading{};
 }
 
 void Engine::setTrackMix(int slot, float gainLeft, float gainRight)
 {
-    impl->sfz.setMix(slot, gainLeft, gainRight);
+    impl->mixer.setMix(slot, gainLeft, gainRight);
 }
 
 void Engine::resetLoudness()
@@ -536,6 +687,7 @@ bool Engine::setAudioDevice(int index)
     impl->analysis.setSampleRate(activeSampleRate);
     impl->sfz.setOutputSampleRate(activeSampleRate);
     impl->drums.setSampleRate(activeSampleRate);
+    impl->mixer.setSampleRate(activeSampleRate);
     impl->outputMeter.setSampleRate(activeSampleRate);
     impl->outputLoudness.configure(activeSampleRate, activeChannels);
 

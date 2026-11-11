@@ -26,11 +26,14 @@ enum Sampler {
 /// @brief What follows on a drum synth track: the preset, then one per @ref DrumSynth::Param.
 enum Drum { pPreset = pCommonCount, pSynth, pDrumCount = pSynth + DrumSynth::paramCount };
 
-/// @brief Index of parameter @p which of track @p track.
+/// @brief Index of parameter @p which of track @p track (blocks follow the pool's kinds).
 inline int trackParamIndex(int track, int which)
 {
-    constexpr int samplers = Sequencer::samplerTracks;
-    const int base = track < samplers ? track * pSamplerCount : samplers * pSamplerCount + (track - samplers) * pDrumCount;
+    constexpr int group = Sequencer::groupSize;
+    constexpr int pair = group * (pSamplerCount + pDrumCount);  // one sampler block and one drum synth block
+    const int inPair = track % (2 * group);
+    const int base = (track / (2 * group)) * pair +
+                     (inPair < group ? inPair * pSamplerCount : group * pSamplerCount + (inPair - group) * pDrumCount);
     return 1 + base + which;
 }
 

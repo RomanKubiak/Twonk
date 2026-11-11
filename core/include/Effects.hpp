@@ -1,0 +1,159 @@
+#pragma once
+
+#include <array>
+#include <atomic>
+#include <cstddef>
+
+/// @file Effects.hpp
+/// @brief Mixer effects: the effect types, their parameters and the slot that runs one.
+
+/// @brief Effects that run in the mixer's insert slots, on tracks and on the send buses.
+///
+/// A slot has a type and @ref paramsPerSlot values in [0, 1]; what each value means depends on the
+/// type, so switching a slot's type never allocates. Each slot holds one instance of every effect
+/// type, ready to run.
+namespace fx {
+
+constexpr int paramsPerSlot = 6;  ///< Values every slot has, whatever its type uses.
+
+/// @brief The effect types.
+enum Type : int { none, ladder, eq, comp, typeCount };
+
+/// @brief One parameter of an effect type.
+struct ParamInfo {
+    const char* label = "";              ///< Short name for the screen.
+    float def = 0.0f;                    ///< Default, in [0, 1].
+    int options = 0;                     ///< > 0: a choice among this many @ref names.
+    const char* const* names = nullptr;  ///< Names of the choices.
+};
+
+/// @brief What an effect type is called and what its parameters are.
+struct TypeInfo {
+    const char* name = "";                         ///< Name in the type buttons.
+    int paramCount = 0;                            ///< Parameters it uses (the first ones).
+    std::array<ParamInfo, paramsPerSlot> params{}; ///< Its parameters.
+};
+
+const TypeInfo& typeInfo(int type);  ///< @brief Effect type @p type (clamped).
+/// @brief Write value @p value of parameter @p param of type @p type as short text, e.g. "1.2k".
+void valueText(int type, int param, float value, char* out, std::size_t size);
+/// @brief Which choice value @p value of an option parameter with @p options choices is.
+int optionIndex(float value, int options);
+/// @brief The value that selects choice @p index of @p options.
+float optionValue(int index, int options);
+
+/// @brief The ladder filter of JUCE 8 (juce::dsp::LadderFilter), ported without the framework.
+///
+/// Same structure and constants as the original: four one-pole stages with a zero, tanh
+/// saturation (a 128-point table) on the input and the resonance path, and 50 ms linear
+/// smoothing of cutoff and resonance. Two channels.
+class LadderFilter {
+public:
+    enum Mode { lp12, lp24, hp12, hp24, bp12, bp24, modeCount };
+
+    void setSampleRate(float rate);
+    void setMode(int mode);            ///< @brief Change the response; resets the state, as JUCE does.
+    void setCutoff(float hz);          ///< @brief Cutoff in Hz.
+    void setResonance(float amount);   ///< @brief Resonance in [0, 1].
+    void setDrive(float drive);        ///< @brief Drive, >= 1.
+    void reset();                      ///< @brief Clear the state; the smoothers jump to their targets.
+    void advance();                    ///< @brief Step the smoothers by one sample.
+    float process(float input, int channel);  ///< @brief One sample of @p channel.
+    float processMono(float input);           ///< @brief One sample of identical channels, computed once.
+    /// @brief A stereo block with the slot's feedback loop and dry/wet mix, all state held in
+    ///        registers. @p mono: the channels are identical, so the filter runs once.
+    void processBlock(float* left, float* right, unsigned int frames, bool mono, float feedback, float wet, float dcCoef,
+                      std::array<float, 2>& last, std::array<float, 2>& dc);
+
+private:
+    /// @brief JUCE's SmoothedValue with linear steps.
+    struct Smoothed {
+        float current = 0.0f, target = 0.0f, step = 0.0f;
+        int countdown = 0, steps = 0;
+        void reset(float rate, float seconds);
+        void setTarget(float value);
+        void jump() { current = target; countdown = 0; }
+        float next();
+    };
+
+    static float saturate(float x);  ///< @brief tanh from JUCE's 128-point table over [-5, 5].
+
+    std::array<std::array<float, 5>, 2> state{};
+    std::array<float, 5> mix{};   ///< Output weights of the input and the four stages (A in JUCE).
+    float comp = 0.5f;            ///< Passband compensation of the resonance.
+    int mode = -1;
+    float cutoffScaler = 0.0f, cutoffHz = 200.0f, resonance = 0.0f;  // JUCE's defaults
+    float drive = 1.2f, gain = 1.0f, drive2 = 1.0f, gain2 = 1.0f;
+    float cutoffTransform = 0.0f, scaledResonance = 0.0f;
+    Smoothed cutoffSmoother, resonanceSmoother;
+};
+
+/// @brief A biquad filter section (RBJ cookbook), two channels, transposed direct form II.
+struct Biquad {
+    float b0 = 1.0f, b1 = 0.0f, b2 = 0.0f, a1 = 0.0f, a2 = 0.0f;
+    std::array<float, 2> z1{}, z2{};
+    bool active = false;  ///< Off: the section passes the signal untouched and costs nothing.
+    void reset() { z1.fill(0.0f); z2.fill(0.0f); }
+};
+
+/// @brief A console EQ: low shelf, mid bell, high shelf, low cut and high cut.
+class Equalizer {
+public:
+    void setSampleRate(float rate) { sampleRate = rate; cached.fill(-1.0f); }
+    /// @brief Take the slot's six values (recomputes only what changed).
+    void configure(const std::array<float, paramsPerSlot>& values);
+    void reset();
+    void process(float* left, float* right, unsigned int frames);
+
+private:
+    std::array<Biquad, 5> sections{};  ///< Low cut, low shelf, mid, high shelf, high cut.
+    std::array<float, paramsPerSlot> cached{};
+    float sampleRate = 48000.0f;
+};
+
+/// @brief A feed-forward compressor, stereo linked, built to go as far as limiting and crushing.
+///
+/// Peak detection, a hard knee and attack/release smoothing in the dB domain. Threshold -60..0 dB,
+/// ratio 1:1 to infinity, attack from instant to 100 ms, release 5 ms to 2 s, makeup up to +40 dB
+/// and a dry/wet mix for parallel compression.
+class Compressor {
+public:
+    void setSampleRate(float rate) { sampleRate = rate; }
+    void reset() { smoothed = 0.0f; }
+    /// @brief Compress a block. @return the most gain reduction in it, in dB (>= 0).
+    float process(float* left, float* right, unsigned int frames, const std::array<float, paramsPerSlot>& values);
+
+private:
+    float smoothed = 0.0f;  ///< Smoothed gain change in dB (<= 0).
+    float sampleRate = 48000.0f;
+};
+
+/// @brief One insert slot: a type, its values, and an instance of every effect.
+class Slot {
+public:
+    Slot();
+    void setSampleRate(float rate);           ///< @brief While the audio device is stopped.
+    void setType(int type);                   ///< @brief Any thread.
+    void setParam(int param, float value);    ///< @brief Any thread.
+    /// @brief Process a stereo block in place. Audio thread.
+    void process(float* left, float* right, unsigned int frames);
+    int currentType() const { return type.load(std::memory_order_relaxed); }  ///< @brief Any thread.
+    /// @brief The compressor's gain reduction over the last block, in dB. Any thread.
+    float reduction() const { return gainReduction.load(std::memory_order_relaxed); }
+
+private:
+    std::atomic<int> type{none};
+    std::atomic<float> gainReduction{0.0f};
+    Equalizer equalizer;
+    Compressor compressor;
+    std::array<std::atomic<float>, paramsPerSlot> params;
+    int active = none;  ///< Type running on the audio thread.
+    float rate = 48000.0f;
+
+    // ladder
+    LadderFilter filter;
+    std::array<float, 2> last{};     ///< Previous output, for the feedback loop.
+    std::array<float, 2> dc{};       ///< DC in the feedback loop, taken out so it cannot lock up.
+};
+
+}  // namespace fx

@@ -43,6 +43,14 @@ struct Touch {
 /// @brief Hit-test an invisible button of @p size and classify the touch.
 Touch touchItem(const char* id, ImVec2 size);
 
+/// @brief Draw a touch bar: the whole of [@p min, @p max] is the control, the value a fill.
+/// @param vertical Filled bottom-up (else left to right).
+/// @param from     Where the fill starts, in [0, 1] along the bar (0.5 for a bipolar value).
+/// @param to       Where it ends: the value. A line marks it.
+/// @param fill     Fill colour.
+/// @param active   A finger is on the bar.
+void drawBar(ImVec2 min, ImVec2 max, bool vertical, float from, float to, ImU32 fill, bool active);
+
 /// @brief Fill @p points with the six corners of a pointy-top hexagon.
 void hexPoints(ImVec2 center, float radius, ImVec2* points);
 

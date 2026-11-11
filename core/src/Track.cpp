@@ -17,7 +17,8 @@ int clampIndex(int index) { return std::clamp(index, 0, Track::maxSteps - 1); }
 
 bool Track::Step::tweaked() const
 {
-    return level != 1.0f || pitch != 0 || cutoff != 0.0f || reso != 0.0f || decay != 0.0f || ratchet != 1;
+    return level != 1.0f || pitch != 0 || cutoff != 0.0f || reso != 0.0f || decay != 0.0f || ratchet != 1 ||
+           inputMod != 0 || inputModDepth != 1.0f;
 }
 
 void Track::Step::resetSettings()
@@ -57,6 +58,8 @@ void Track::clampStep(int index)
     s.reso = std::clamp(s.reso, -1.0f, 1.0f);
     s.decay = std::clamp(s.decay, -1.0f, 1.0f);
     s.ratchet = std::clamp(s.ratchet, 1, maxRatchet);
+    s.inputMod = std::clamp(s.inputMod, 0, inputModCount - 1);
+    s.inputModDepth = std::clamp(s.inputModDepth, 0.0f, 1.0f);
 }
 
 void Track::toggleStep(int index)

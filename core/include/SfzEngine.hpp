@@ -1,9 +1,10 @@
 #pragma once
 
-#include "LevelMeter.hpp"
 
 #include <memory>
 #include <string>
+
+class ChannelMixer;
 
 /// @file SfzEngine.hpp
 /// @brief SFZ sample playback (liquidsfz), one instrument per slot.
@@ -15,7 +16,7 @@
 /// @ref noteOff and @ref render are called only from the audio callback.
 class SfzEngine {
 public:
-    static constexpr int slotCount = 16;  ///< Instrument slots (one SFZ each).
+    static constexpr int slotCount = 16;  ///< Instrument slots (one SFZ each, one per sampler track).
 
     SfzEngine();
     ~SfzEngine();
@@ -56,11 +57,11 @@ public:
     ///        semitones). Realtime; audio thread only.
     void pitchBend(int slot, int value, unsigned int frame = 0);
 
-    /// @brief Set a slot's left and right gain (ramped over the next block). Any thread.
-    void setMix(int slot, float gainLeft, float gainRight);
+    /// @brief Free a slot's instrument (control thread).
+    void unloadInstrument(int slot);
 
-    /// @brief The post-fader level of a slot. Any thread.
-    LevelMeter::Reading level(int slot) const;
+    /// @brief Send each slot's output through @p mixer as its sampler track (not owned). Before start.
+    void setMixer(ChannelMixer* mixer) { channelMixer = mixer; }
 
     /// @brief Mix all loaded instruments into the interleaved output. Realtime; audio thread only.
     /// @param output     Interleaved output, @p frameCount * @p channels floats.
@@ -72,4 +73,5 @@ private:
     struct Impl;                            ///< Hides the liquidsfz types from the header.
     std::unique_ptr<Impl> impl;             ///< Opaque per-slot synth state.
     unsigned int outputSampleRate = 48000;  ///< Output rate applied to new synths.
+    ChannelMixer* channelMixer = nullptr;   ///< Where the slots go, or nullptr to add them to the output.
 };

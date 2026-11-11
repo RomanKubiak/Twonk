@@ -1,0 +1,83 @@
+#pragma once
+
+#include "LevelMeter.hpp"
+#include "Sequencer.hpp"
+
+#include <memory>
+
+/// @file ChannelMixer.hpp
+/// @brief The audio side of the mixer: per-track inserts, faders, meters, sends and buses.
+
+/// @brief Mixes the tracks into the output, through their insert effects and the send buses.
+///
+/// A track's signal: inserts -> fader (gain and pan) -> meter -> output, and post-fader to each
+/// send bus. A bus: inserts -> level -> meter -> output. The sum then goes through the master
+/// inserts. The input has inserts of its own, run on the capture thread. The setters are safe from any thread;
+/// @ref beginBlock, @ref addTrack and @ref endBlock run on the audio thread and do not allocate.
+class ChannelMixer {
+public:
+    static constexpr int trackCount = Sequencer::poolSize;  ///< Tracks (the whole pool).
+    static constexpr int insertCount = 8;  ///< Insert slots per track, bus, the master and the input (an empty one costs nothing).
+    static constexpr int busCount = 4;     ///< Send buses (A-D).
+    /// @brief First slot of the channel strips: an EQ and a compressor on every bus and the master.
+    static constexpr int stripBase = (trackCount + busCount + 2) * insertCount;
+    /// @brief Slots in all: the inserts of the tracks, buses, master and input, then the strips.
+    static constexpr int slotCount = stripBase + (busCount + 1) * 2;
+
+    /// @brief Slot number of insert @p insert of track @p track.
+    static constexpr int trackSlot(int track, int insert) { return track * insertCount + insert; }
+    /// @brief Slot number of insert @p insert of bus @p bus.
+    static constexpr int busSlot(int bus, int insert) { return (trackCount + bus) * insertCount + insert; }
+    /// @brief Slot number of master insert @p insert.
+    static constexpr int masterSlot(int insert) { return (trackCount + busCount) * insertCount + insert; }
+    /// @brief Slot number of input insert @p insert.
+    static constexpr int inputSlot(int insert) { return (trackCount + busCount + 1) * insertCount + insert; }
+    /// @brief Slot of a channel strip stage: @p owner is a bus, or busCount for the master; @p stage 0 EQ, 1 compressor.
+    static constexpr int stripSlot(int owner, int stage) { return stripBase + owner * 2 + stage; }
+    /// @brief The effect a strip slot runs when switched on (fx::eq or fx::comp).
+    static int stripType(int slot);
+
+    ChannelMixer();
+    ~ChannelMixer();
+    ChannelMixer(const ChannelMixer&) = delete;
+    ChannelMixer& operator=(const ChannelMixer&) = delete;
+
+    void setSampleRate(unsigned int rate);  ///< @brief While the audio device is stopped.
+
+    void setMix(int track, float gainLeft, float gainRight);   ///< @brief A track's fader and pan.
+    LevelMeter::Reading level(int track) const;                ///< @brief A track's post-fader level.
+    void setSend(int track, int bus, float gain);              ///< @brief A track's send to a bus.
+    void setBusLevel(int bus, float gain);                     ///< @brief A bus's return level.
+    LevelMeter::Reading busLevel(int bus) const;               ///< @brief A bus's level.
+    void setInsertType(int slot, int type);                    ///< @brief An insert's effect (fx::Type).
+    void setInsertParam(int slot, int param, float value);     ///< @brief One of an insert's values.
+    /// @brief A slot's compressor gain reduction over the last block, in dB. Any thread.
+    float reduction(int slot) const;
+
+    /// @brief Start a block: clear the buses. Audio thread.
+    void beginBlock(unsigned int frames);
+    /// @brief Whether a silent block of @p track would change nothing: no effect running, no input
+    ///        modulation, its meter at rest. A source may then skip rendering it at all. Audio thread.
+    bool restsWhenSilent(int track) const;
+    /// @brief Process a track's stereo block (in place) and add it to @p output and the buses. Audio thread.
+    void addTrack(int track, float* left, float* right, unsigned int frames, float* output, unsigned int channels);
+    /// @brief Process the buses and add them to @p output. Audio thread.
+    void endBlock(float* output, unsigned int frames, unsigned int channels);
+    /// @brief Run the master inserts over the interleaved mix, in place. Audio thread, after @ref endBlock.
+    void processMaster(float* output, unsigned int frames, unsigned int channels);
+    /// @brief Run the input inserts over the interleaved input into @p output. Capture thread.
+    /// @return @c false (and @p output untouched) when the input has no effect, so the caller can use the input as it is.
+    bool processInput(const float* input, float* output, unsigned int frames, unsigned int channels);
+
+    /// @brief Hand the (processed) input to the playback side, for the step modulation. Capture thread.
+    void pushInput(const float* input, unsigned int frames, unsigned int channels);
+    /// @brief Start (@p on) or end the input modulation of a track at @p frame of this block. Audio
+    ///        thread, before the track's @ref addTrack. An end only applies to the start with the
+    ///        same @p id, so the end of one step cannot cut the next step's modulation short.
+    /// @param mode  Track::Step::inputMod (1 ring L, 2 ring R, 3 AM L, 4 AM R).
+    void inputMod(int track, bool on, int mode, float depth, unsigned int id, unsigned int frame);
+
+private:
+    struct Impl;                 ///< Slots, gains, meters and bus buffers.
+    std::unique_ptr<Impl> impl;  ///< Opaque state.
+};

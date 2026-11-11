@@ -1,5 +1,8 @@
 #include "DrumSynth.hpp"
 
+#include "ChannelMixer.hpp"
+#include "Sequencer.hpp"
+
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -605,23 +608,14 @@ struct Voice {
 
 }  // namespace
 
-/// @brief The voices, their channel gains and meters.
+/// @brief The voices and their render scratch.
 struct DrumSynth::Impl {
-    /// @brief One voice's channel gain.
-    struct Mix {
-        std::atomic<float> targetLeft{1.0f};   ///< Wanted left gain.
-        std::atomic<float> targetRight{1.0f};  ///< Wanted right gain.
-        float left = 1.0f;                     ///< Current left gain (audio thread).
-        float right = 1.0f;                    ///< Current right gain (audio thread).
-    };
-
     static constexpr std::size_t scratchFrames = 8192;
     std::array<Voice, voiceCount> voices;
-    std::array<Mix, voiceCount> mix;
-    std::array<LevelMeter, voiceCount> meters;
     std::vector<float> mono = std::vector<float>(scratchFrames);
     std::vector<float> left = std::vector<float>(scratchFrames);
     std::vector<float> right = std::vector<float>(scratchFrames);
+    ChannelMixer* mixer = nullptr;  ///< Where the voices go (not owned), or nullptr.
 };
 
 DrumSynth::DrumSynth() : impl(std::make_unique<Impl>()) {}
@@ -700,8 +694,6 @@ void DrumSynth::setSampleRate(unsigned int rate)
         return;
     for (Voice& voice : impl->voices)
         voice.rate = static_cast<float>(rate);
-    for (LevelMeter& meter : impl->meters)
-        meter.setSampleRate(rate);
 }
 
 void DrumSynth::setParam(int voice, int param, float value)
@@ -719,17 +711,9 @@ void DrumSynth::hit(int voice, const Hit& hit, unsigned int frame)
         v.queued[v.queuedCount++] = Voice::Queued{hit, frame};
 }
 
-void DrumSynth::setMix(int voice, float gainLeft, float gainRight)
+void DrumSynth::setMixer(ChannelMixer* mixer)
 {
-    if (voice < 0 || voice >= voiceCount)
-        return;
-    impl->mix[static_cast<std::size_t>(voice)].targetLeft.store(gainLeft, std::memory_order_relaxed);
-    impl->mix[static_cast<std::size_t>(voice)].targetRight.store(gainRight, std::memory_order_relaxed);
-}
-
-LevelMeter::Reading DrumSynth::level(int voice) const
-{
-    return voice >= 0 && voice < voiceCount ? impl->meters[static_cast<std::size_t>(voice)].read() : LevelMeter::Reading{};
+    impl->mixer = mixer;
 }
 
 void DrumSynth::render(float* output, unsigned int frameCount, unsigned int channels)
@@ -746,6 +730,9 @@ void DrumSynth::render(float* output, unsigned int frameCount, unsigned int chan
         Voice& voice = impl->voices[index];
         float* mono = impl->mono.data();
 
+        const int track = Sequencer::trackOf(Sequencer::Kind::drumSynth, static_cast<int>(index));
+        if (voice.queuedCount == 0 && !voice.sounding() && impl->mixer && impl->mixer->restsWhenSilent(track))
+            continue;  // silent, and nothing downstream would change: no need to make a block of zeros
         if (voice.queuedCount > 0 || voice.sounding()) {
             voice.configure();
             unsigned int position = 0;
@@ -763,27 +750,17 @@ void DrumSynth::render(float* output, unsigned int frameCount, unsigned int chan
             std::fill(mono, mono + frameCount, 0.0f);
         }
 
-        // the channel fader, ramped across the block so a moving fader does not click
-        Impl::Mix& mix = impl->mix[index];
-        const float targetLeft = mix.targetLeft.load(std::memory_order_relaxed);
-        const float targetRight = mix.targetRight.load(std::memory_order_relaxed);
-        const float stepLeft = (targetLeft - mix.left) / static_cast<float>(frameCount);
-        const float stepRight = (targetRight - mix.right) / static_cast<float>(frameCount);
-        for (unsigned int frame = 0; frame < frameCount; ++frame) {
-            mix.left += stepLeft;
-            mix.right += stepRight;
-            impl->left[frame] = mono[frame] * mix.left;
-            impl->right[frame] = mono[frame] * mix.right;
+        std::copy(mono, mono + frameCount, impl->left.data());
+        std::copy(mono, mono + frameCount, impl->right.data());
+        if (impl->mixer) {
+            impl->mixer->addTrack(track, impl->left.data(), impl->right.data(), frameCount, output, channels);
+            continue;
         }
-        mix.left = targetLeft;
-        mix.right = targetRight;
-        impl->meters[index].process(impl->left.data(), impl->right.data(), frameCount, 1);
-
         for (unsigned int frame = 0; frame < frameCount; ++frame) {
             float* out = output + static_cast<std::size_t>(frame) * channels;
-            out[0] += impl->left[frame];
+            out[0] += mono[frame];
             if (channels > 1)
-                out[1] += impl->right[frame];
+                out[1] += mono[frame];
         }
     }
 }

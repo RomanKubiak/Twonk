@@ -2,6 +2,7 @@
 
 #include "Theme.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 namespace {
@@ -10,6 +11,30 @@ constexpr float sqrt3 = 1.7320508f;
 }
 
 namespace widgets {
+
+void detail::drawBar(ImVec2 min, ImVec2 max, bool vertical, float from, float to, ImU32 fill, bool active)
+{
+    ImDrawList* drawList = ImGui::GetWindowDrawList();
+    const float r = Theme::px(rounding * 0.6f);
+    drawList->AddRectFilled(min, max, Theme::ink(active ? Theme::idleAlpha * 1.8f : Theme::idleAlpha), r);
+    const float a = std::clamp(std::min(from, to), 0.0f, 1.0f);
+    const float b = std::clamp(std::max(from, to), 0.0f, 1.0f);
+    const float edge = Theme::px(2.0f);
+    const ImU32 line = Theme::ink(Theme::textAlpha);
+    if (vertical) {
+        const float h = max.y - min.y;
+        if (b > a)
+            drawList->AddRectFilled(ImVec2(min.x, max.y - b * h), ImVec2(max.x, max.y - a * h), fill, r);
+        const float y = std::clamp(max.y - std::clamp(to, 0.0f, 1.0f) * h, min.y + edge * 0.5f, max.y - edge * 0.5f);
+        drawList->AddLine(ImVec2(min.x, y), ImVec2(max.x, y), line, edge);
+    } else {
+        const float w = max.x - min.x;
+        if (b > a)
+            drawList->AddRectFilled(ImVec2(min.x + a * w, min.y), ImVec2(min.x + b * w, max.y), fill, r);
+        const float x = std::clamp(min.x + std::clamp(to, 0.0f, 1.0f) * w, min.x + edge * 0.5f, max.x - edge * 0.5f);
+        drawList->AddLine(ImVec2(x, min.y), ImVec2(x, max.y), line, edge);
+    }
+}
 
 bool isTap()
 {

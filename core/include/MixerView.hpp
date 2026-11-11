@@ -12,17 +12,22 @@ class Parameters;
 class SamplePacks;
 class Sequencer;
 
-/// @brief The MIXER screen: the input's meters, one strip per drum track, and the mixdown's meters.
+/// @brief The MIXER screen: the input, a scrolling row of one strip per track, and the mix.
 ///
-/// Eight strips show at a time: the sampler's tracks or the drum synth's. A track strip has its name, pan, a fader with a post-fader meter, mute and solo. The input and
-/// mixdown strips show stereo peak and RMS bars plus peak, RMS, VU and momentary, short-term and
-/// integrated loudness as numbers.
+/// A strip has pan, its level with the fader's thumb riding in it, mute, solo and FX down the
+/// side, and its name along the rest of the side. FX opens the effects page: two inserts, and the
+/// sends to bus A and B. The input and mix strips show stereo peak and RMS bars plus peak, RMS, VU
+/// and loudness as numbers, an FX button for their own inserts, and on the mix the buttons that
+/// open the send buses.
 class MixerView : public View {
 public:
     /// @brief Construct over the engine it meters and the state its strips edit (none owned).
     MixerView(Engine& engine, Sequencer& sequencer, Parameters& params, SamplePacks& packs);
 
     const char* name() const override { return "MIXER"; }
+
+    /// @brief Open an effects page: a track; bus b as trackCount + b; then the mix; then the input. -1 closes it.
+    void openEffects(int target) { fxTarget = target; }
     void draw(ImVec2 pos, ImVec2 size) override;
 
 private:
@@ -53,8 +58,21 @@ private:
     void bind();                                               ///< @brief Find the parameters once.
     void drawStrip(int track, ImVec2 pos, ImVec2 size, float dt);  ///< @brief One track's strip.
     /// @brief The input or mixdown strip. @p holds has one entry per channel.
+    /// @p effectsTarget is what its FX button opens; @p withBuses adds the send bus buttons.
     void drawBus(const char* id, const char* title, const Engine::BusLevels& bus, std::array<Hold, 2>& holds,
-                 BusText& text, ImVec2 pos, ImVec2 size, float dt);
+                 BusText& text, ImVec2 pos, ImVec2 size, float dt, int effectsTarget, bool withBuses);
+    /// @brief Whether any insert of @p owner ("track.3", "bus.a", "master", "input") holds an effect.
+    bool hasEffects(const std::string& owner) const;
+    /// @brief The effects page of @ref fxTarget, over the whole view.
+    void drawEffects(ImVec2 pos, ImVec2 size);
+    /// @brief A channel strip page: the EQ (@p stage 0) or compressor (1) of a bus or the master.
+    void drawStripStage(const std::string& owner, int stripOwner, int stage, ImVec2 pos, ImVec2 size);
+    /// @brief How many insert slots of @p owner to list: up to the last effect, plus one empty slot.
+    int visibleInserts(const std::string& owner) const;
+    /// @brief The insert slots of @p owner as a list of @p rowH rows, scrolling when they overflow.
+    void drawInsertList(const std::string& owner, ImVec2 pos, ImVec2 size, float rowH, float gap);
+    /// @brief One insert slot of @p owner ("track.3", "bus.a") in the effects page.
+    void drawInsert(const std::string& owner, int insert, ImVec2 pos, ImVec2 size);
     /// @brief Bring a hold up to date and report whether the clip light is on.
     static bool updateHold(Hold& hold, float peak, std::uint32_t clips, float dt);
 
@@ -69,5 +87,7 @@ private:
     BusText inputText;        ///< Input numbers.
     BusText outputText;       ///< Mixdown numbers.
     float textAge = 1.0f;     ///< Seconds since the numbers were refreshed.
-    bool showDrumSynth = false;  ///< The strips show the drum synth's tracks.
+    int fxTarget = -1;          ///< Effects page showing (see @ref openEffects), or -1.
+    int fxPage = 0;             ///< Page of a bus's or the mix's effects: inserts, EQ, compressor.
+    float reductionShown = 0.0f;///< Gain reduction on the meter, falling back slowly.
 };

@@ -22,7 +22,7 @@ float gapPx() { return Theme::px(8.0f); }
 }  // namespace
 
 DrumSynthView::DrumSynthView(Sequencer& sequencer, Parameters& params)
-    : SequencerView(sequencer, params, Sequencer::samplerTracks, Sequencer::drumSynthTracks)
+    : SequencerView(sequencer, params, Sequencer::Kind::drumSynth)
 {
 }
 

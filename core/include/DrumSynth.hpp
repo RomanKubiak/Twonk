@@ -1,6 +1,5 @@
 #pragma once
 
-#include "LevelMeter.hpp"
 #include "Parameters.hpp"
 
 #include <cstddef>
@@ -8,6 +7,8 @@
 #include <memory>
 #include <string>
 #include <vector>
+
+class ChannelMixer;
 
 /// @file DrumSynth.hpp
 /// @brief The synthesized drum voices played by the DRUMSYNTH tracks.
@@ -23,11 +24,11 @@
 /// The amp and pitch envelopes always finish attack and decay; the sustain then holds for the
 /// length of the gate (the step) and the release follows.
 ///
-/// @ref setParam, @ref setMix and @ref level are safe from any thread. @ref hit and @ref render
+/// @ref setParam is safe from any thread. @ref hit and @ref render
 /// run only on the audio thread and never allocate.
 class DrumSynth {
 public:
-    static constexpr int voiceCount = 8;  ///< One voice per drum synth track.
+    static constexpr int voiceCount = 16; ///< One voice per drum synth track.
 
     /// @brief The sound parameters of a voice.
     enum Param : int {
@@ -101,11 +102,8 @@ public:
     /// Within a block the hits of one voice must come in non-decreasing @p frame order.
     void hit(int voice, const Hit& hit, unsigned int frame);
 
-    /// @brief Set a voice's left and right gain (ramped over the next block). Any thread.
-    void setMix(int voice, float gainLeft, float gainRight);
-
-    /// @brief The post-fader level of a voice. Any thread.
-    LevelMeter::Reading level(int voice) const;
+    /// @brief Send each voice through @p mixer as its drum synth track (not owned). Before start.
+    void setMixer(ChannelMixer* mixer);
 
     /// @brief Add every voice to the interleaved output. Audio thread.
     void render(float* output, unsigned int frameCount, unsigned int channels);

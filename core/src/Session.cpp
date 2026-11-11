@@ -32,6 +32,17 @@ std::string trackId(int track, const char* suffix)
     return "track." + std::to_string(track) + suffix;
 }
 
+/// @brief The track a parameter id belongs to ("track.12.level" -> 12), or -1.
+int trackOfId(const std::string& id)
+{
+    if (id.compare(0, 6, "track.") != 0)
+        return -1;
+    const std::size_t dot = id.find('.', 6);
+    return dot == std::string::npos ? -1 : std::atoi(id.c_str() + 6);
+}
+
+constexpr const char* laneNames[2] = {"sampler", "drumsynth"};
+
 }  // namespace
 
 Session::Session(Sequencer& sequencer, Parameters& params, SamplePacks& packs, VideoControl& video)
@@ -45,11 +56,21 @@ Session::Session(Sequencer& sequencer, Parameters& params, SamplePacks& packs, V
 std::string Session::captureCore() const
 {
     std::string out = "page " + std::to_string(sequencer.page()) + "\n";
+    // the tracks in use, in their order; nothing else is written about the others
+    for (int k = 0; k < 2; ++k) {
+        out += std::string("lanes ") + laneNames[k];
+        for (int track : sequencer.lane(k == 0 ? Sequencer::Kind::sampler : Sequencer::Kind::drumSynth))
+            out += " " + std::to_string(track);
+        out += "\n";
+    }
     char number[32];
     for (int i = 0; i < params.count(); ++i) {
         const Parameter& param = params.at(i);
         if (param.id().rfind("video.", 0) == 0)
             continue;  // indexes into the Zero's catalog; the routing lines carry this by name
+        const int owner = trackOfId(param.id());
+        if (owner >= 0 && !sequencer.isActive(owner))
+            continue;
         if (param.role() == ParamRole::trackMachine) {
             const int m = packs.clampMachine(param.intValue());
             if (m >= 0)
@@ -71,6 +92,8 @@ std::string Session::captureCore() const
 
     const std::vector<Track>& tracks = sequencer.tracks();
     for (std::size_t t = 0; t < tracks.size(); ++t) {
+        if (!sequencer.isActive(static_cast<int>(t)))
+            continue;
         for (int s = 0; s < Track::maxSteps; ++s) {
             const Track::Step& step = tracks[t].stepAt(s);
             if (!step.on && !step.tweaked())
@@ -90,6 +113,10 @@ std::string Session::captureCore() const
                 appendField(out, "decay", step.decay);
             if (step.ratchet != 1)
                 appendField(out, "ratchet", static_cast<float>(step.ratchet));
+            if (step.inputMod != 0)
+                appendField(out, "inmod", static_cast<float>(step.inputMod));
+            if (step.inputModDepth != 1.0f)
+                appendField(out, "indepth", step.inputModDepth);
             out += '\n';
         }
     }
@@ -135,6 +162,31 @@ void Session::apply(const std::string& body)
             track.stepAt(s) = Track::Step{};
 
     const int trackCount = static_cast<int>(tracks.size());
+    // the lanes first, so the rest lands on tracks in use; a file from before tracks could be
+    // added or removed has none and gets the start layout, which its track numbers match
+    {
+        bool found = false;
+        std::istringstream scan(body);
+        std::string line;
+        while (std::getline(scan, line)) {
+            if (line.rfind("lanes ", 0) != 0)
+                continue;
+            std::istringstream fields(line.substr(6));
+            std::string name;
+            fields >> name;
+            std::vector<int> lane;
+            int track = 0;
+            while (fields >> track)
+                lane.push_back(track);
+            if (name == laneNames[0])
+                sequencer.setLane(Sequencer::Kind::sampler, lane);
+            else if (name == laneNames[1])
+                sequencer.setLane(Sequencer::Kind::drumSynth, lane);
+            found = true;
+        }
+        if (!found)
+            sequencer.resetLanes();
+    }
     std::string videoText;
     std::istringstream in(body);
     std::string line;
@@ -208,6 +260,8 @@ void Session::apply(const std::string& body)
                 else if (key == "reso") step.reso = value;
                 else if (key == "decay") step.decay = value;
                 else if (key == "ratchet") step.ratchet = static_cast<int>(value);
+                else if (key == "inmod") step.inputMod = static_cast<int>(value);
+                else if (key == "indepth") step.inputModDepth = value;
             }
             track.clampStep(s);
         }

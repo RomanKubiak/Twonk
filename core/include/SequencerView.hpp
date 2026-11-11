@@ -39,9 +39,8 @@ struct StepCell {
 class SequencerView : public View {
 public:
     /// @brief Construct over the sequencer it edits and the parameters its panels drive (not owned).
-    /// @param firstTrack Index of the first track this screen shows.
-    /// @param trackCount How many tracks it shows.
-    SequencerView(Sequencer& sequencer, Parameters& params, int firstTrack, int trackCount);
+    /// @param kind The tracks this screen shows: its lane of the sequencer.
+    SequencerView(Sequencer& sequencer, Parameters& params, Sequencer::Kind kind);
 
     void draw(ImVec2 pos, ImVec2 size) override;
 
@@ -80,7 +79,12 @@ protected:
 
 private:
     /// @brief Whether @p index is one of this screen's tracks.
-    bool ownsTrack(int index) const { return index >= firstTrack && index < firstTrack + trackCount; }
+    bool ownsTrack(int index) const
+    {
+        return index >= 0 && index < Sequencer::poolSize && Sequencer::kindOf(index) == kind && sequencer.isActive(index);
+    }
+    /// @brief The "remove this track?" question over the view, for @ref removeAsk.
+    void drawRemoveAsk(ImVec2 pos, ImVec2 size);
 
     /// @brief Draw one track row (options hexagon + 16 step hexagons). @return its height.
     float drawTrackRow(Track& track, int index, ImVec2 pos, float width, bool editing);
@@ -95,8 +99,9 @@ private:
     const StepCell* cellAt(ImVec2 point) const;
     /// @brief The step menu (hex flower) for @ref menuTrack / @ref menuStep, over the whole view.
     void drawStepMenu(ImVec2 pos, ImVec2 size);
-    int firstTrack;          ///< First track of this screen.
-    int trackCount;          ///< Tracks of this screen.
+    Sequencer::Kind kind;    ///< Which tracks this screen shows.
+    int removeAsk = -1;      ///< Track whose removal is being asked about, or -1.
+    bool headerHeld = false; ///< The current press on a track's hexagon became a long press.
     int editingTrack = -1;   ///< Track in full-screen edit mode, or -1 for the list.
 
     /// @brief What a finger that went down on a step is doing.

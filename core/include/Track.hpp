@@ -12,6 +12,9 @@ class Track {
 public:
     static constexpr int maxSteps = 64;  ///< Maximum steps in a track.
     static constexpr int maxRatchet = 16;  ///< Most sub-hits a step can be divided into.
+    static constexpr int inputModCount = 5;  ///< Choices of Step::inputMod.
+    /// @brief Names of the Step::inputMod choices.
+    static constexpr const char* modNames[inputModCount] = {"OFF", "RING L", "RING R", "AM L", "AM R"};
 
     /// @brief One step: on/off plus its own settings, applied on top of the track's.
     ///
@@ -25,6 +28,10 @@ public:
         float reso = 0.0f;   ///< Resonance offset in [-1, 1] of the track resonance's range.
         float decay = 0.0f;  ///< Decay offset in [-1, 1] of the track decay's range.
         int ratchet = 1;     ///< Sub-hits the step is divided into ("stutter"), [1, @ref maxRatchet].
+        /// Modulation of the track's sound by the audio input while the step plays (as on the early
+        /// Electribes): 0 off, then ring L, ring R, AM L, AM R; see @ref modNames.
+        int inputMod = 0;
+        float inputModDepth = 1.0f;  ///< How much of the modulated sound replaces the plain one, [0, 1].
 
         /// @brief Whether any setting other than on/off differs from the track's.
         bool tweaked() const;

@@ -15,6 +15,7 @@ Parameter::Parameter(std::string id, std::string label, ParamKind kind, float mi
     , paramMin(min)
     , paramMax(max)
     , paramStep(step)
+    , paramDefault(value)
     , paramRole(role)
     , paramIndex(index)
     , paramOptions(std::move(options))
