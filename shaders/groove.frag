@@ -1,20 +1,15 @@
-// groove.frag - audio-reactive hex visualizer for glslViewer on a Raspberry Pi Zero.
+// groove.frag - track-reactive hex field for zeroapp on the Raspberry Pi Zero.
 //
 // Design language matches the groovecan core UI: pointy-top hexagons (a vertex at
 // top/bottom, flat left/right sides), the same tiling the RPi3B software draws its
-// steps and buttons with. The grid pulses per-cell to the audio spectrum and the
-// whole field breathes with the overall level, so it reads well through the soft
+// steps and buttons with. The rings of the grid follow the sequencer's eight track
+// lanes - the first lane (the kick) in the middle, the later ones toward the edges -
+// and the whole field breathes with every hit, so it reads well through the soft
 // analog-composite output of a CRT.
 //
-// Written in glslViewer's native uniform conventions (NOT Shadertoy mainImage):
-//   u_resolution   vec2       viewport size in pixels
-//   u_time         float      seconds since start
-//   u_tex0         sampler2D  the --audio capture device (FFT + waveform rows)
-// To port a Shadertoy shader here: fragCoord -> gl_FragCoord.xy, iResolution ->
-// u_resolution, iTime -> u_time, iChannel0 (audio) -> u_tex0, and write gl_FragColor
-// instead of returning through mainImage's out param.
-//
-// GLES2-safe: texture2D (not texture), no non-constant loop bounds, mediump floats.
+// Uniforms: u_resolution, u_time from zeroapp; u_hit and u_trk0..7 (decaying trigger
+// envelopes) streamed by the 3B over OSC. They are 0 with nothing connected, so the
+// field still shimmers on its own. GLES2-safe: constant loop bounds, mediump floats.
 
 #ifdef GL_ES
 precision mediump float;
@@ -22,35 +17,38 @@ precision mediump float;
 
 uniform vec2  u_resolution;
 uniform float u_time;
-uniform sampler2D u_tex0;   // audio texture; .x holds the sample
+uniform float u_hit;                       // any track firing
+uniform float u_trk0, u_trk1, u_trk2, u_trk3, u_trk4, u_trk5, u_trk6, u_trk7;
 
-// Optional OSC uniforms streamed by the 3B core (default to 0 when no sender is
-// connected, so the shader still works stand-alone on just the audio texture).
-uniform float u_hit;        // decaying global trigger envelope (any track firing)
+uniform float p_zoom;    // @param 3.0 12.0 7.0 Zoom
+uniform float p_react;   // @param 0.0 3.0 1.6 React
+uniform float p_idle;    // @param 0.0 0.4 0.12 Idle
+uniform float p_pump;    // @param 0.0 3.0 1.0 Pump
 
-// ---- audio helpers -------------------------------------------------------
-// The audio texture carries an FFT magnitude row and a waveform row. glslViewer's
-// exact row layout is version-dependent, so sample two heights and take the
-// stronger: this stays correct whichever row is the spectrum, and degrades to a
-// still-animating (time-only) visual when no audio device is attached (texture 0).
-float spectrum(float f) {
-    f = clamp(f, 0.0, 1.0);
-    float a = texture2D(u_tex0, vec2(f, 0.25)).x;
-    float b = texture2D(u_tex0, vec2(f, 0.75)).x;
-    // waveform row sits around 0.5; fold it to an energy so it reads like magnitude
-    b = abs(b - 0.5) * 2.0;
-    return max(a, b);
+// ---- track helpers -------------------------------------------------------
+// A lane's envelope at a position 0 (first lane) .. 1 (last), blended between the two
+// nearest lanes so the rings flow into one another instead of stepping.
+float lane(int i) {
+    if (i <= 0) return u_trk0;
+    if (i == 1) return u_trk1;
+    if (i == 2) return u_trk2;
+    if (i == 3) return u_trk3;
+    if (i == 4) return u_trk4;
+    if (i == 5) return u_trk5;
+    if (i == 6) return u_trk6;
+    return u_trk7;
 }
 
-// Broadband level: average a handful of low/mid bins (where musical energy lives).
+float tracks(float f) {
+    float x = clamp(f, 0.0, 1.0) * 7.0;
+    float i = floor(x);
+    return mix(lane(int(i)), lane(int(i) + 1), x - i);
+}
+
+// Overall activity: the strongest lane, or the global hit.
 float level() {
-    float s = 0.0;
-    s += spectrum(0.02);
-    s += spectrum(0.06);
-    s += spectrum(0.12);
-    s += spectrum(0.22);
-    s += spectrum(0.35);
-    return s * 0.2;
+    float m = max(max(max(u_trk0, u_trk1), max(u_trk2, u_trk3)), max(max(u_trk4, u_trk5), max(u_trk6, u_trk7)));
+    return max(m, u_hit);
 }
 
 // ---- pointy-top hex grid -------------------------------------------------
@@ -81,25 +79,25 @@ void main() {
     // centre + aspect-correct; scale sets how many hex rings fill the screen
     vec2 uv = (gl_FragCoord.xy - 0.5 * u_resolution.xy) / u_resolution.y;
 
-    float lvl = max(level(), u_hit * 0.6);   // OSC beat kicks in even if audio is quiet
+    float lvl = level();
 
     // gentle beat-driven zoom so the whole field pumps with the track
-    float zoom = 7.0 - lvl * 1.5 - u_hit * 0.8;
+    float zoom = p_zoom - (lvl * 1.5 + u_hit * 0.8) * p_pump;
     vec2 p = uv.yx * zoom;                   // .yx -> pointy-top
 
     vec4 hc = hexCoords(p);
     vec2 gv = hc.xy;
     vec2 id = hc.zw;
 
-    // map each cell to a frequency band by its distance from centre: bass in the
-    // middle, highs toward the edges - a radial spectrum analyser made of hexes
+    // map each cell to a track lane by its distance from centre: the first lane in the
+    // middle, the last toward the edges - the sequencer as rings of hexes
     float ring = length(id) / zoom;          // 0 at centre .. ~0.5 at edges
     float band = clamp(ring * 1.8, 0.0, 1.0);
-    float e = spectrum(band * band);         // perceptual-ish: squash the low end
+    float e = tracks(band);
 
     // a little life even in silence, plus per-cell twinkle
-    float idle = 0.12 + 0.08 * sin(u_time * 1.3 + hash(id) * 6.2831);
-    float amp = max(e * 1.6, idle);
+    float idle = p_idle * (1.0 + 0.66 * sin(u_time * 1.3 + hash(id) * 6.2831));
+    float amp = max(e * p_react, idle);
 
     // draw the hex: bright thin rim, soft fill that swells with amp
     float edge = hexEdge(gv);
