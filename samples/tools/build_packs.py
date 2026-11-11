@@ -18,13 +18,20 @@ The zips stay the source of truth; packs/ is regenerated and git-ignored.
     python3 -I build_packs.py            # build every machine
     python3 -I build_packs.py tr808      # build one machine by id
 
-liquidsfz (and libsndfile) load the WAVs at playback, so the samples are kept at their original
-rate/bit depth - no audio processing here.
+The WAVs are resampled to 48 kHz (the rate the core runs at) with sox's very high quality
+linear-phase converter and written as 24-bit, so nothing is requantized. An unpitched hit then
+plays its samples exactly, without the real-time interpolation that a 44.1 kHz file would need.
+Needs sox; without it the files keep their original rate (and the core interpolates them).
 """
 import os
 import re
+import shutil
+import subprocess
 import sys
+import wave
 import zipfile
+
+TARGET_RATE = 48000
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SAMPLES = os.path.dirname(HERE)
@@ -185,6 +192,31 @@ def voice_of(rel, strategy):
     return match.group(0) if match else "misc"
 
 
+def sample_rate(path):
+    """The WAV's sample rate, or None if it cannot be read."""
+    try:
+        with wave.open(path, "rb") as w:
+            return w.getframerate()
+    except (wave.Error, EOFError):
+        if shutil.which("soxi"):
+            out = subprocess.run(["soxi", "-r", path], capture_output=True, text=True)
+            if out.returncode == 0 and out.stdout.strip().isdigit():
+                return int(out.stdout.strip())
+        return None
+
+
+def resample(path):
+    """Resample a WAV to TARGET_RATE in place. Returns True if it was converted."""
+    rate = sample_rate(path)
+    if rate is None or rate == TARGET_RATE or not shutil.which("sox"):
+        return False
+    tmp = path + ".tmp.wav"
+    # -v: very high quality; linear phase; 24-bit output so the conversion is not requantized
+    subprocess.run(["sox", "-q", path, "-b", "24", tmp, "rate", "-v", str(TARGET_RATE)], check=True)
+    os.replace(tmp, path)
+    return True
+
+
 def build_pack(zip_path, pack_id):
     out = os.path.join(PACKS_DIR, pack_id)
     wav_dir = os.path.join(out, "wav")
@@ -204,6 +236,7 @@ def build_pack(zip_path, pack_id):
             os.makedirs(os.path.dirname(target), exist_ok=True)
             with zf.open(name) as src, open(target, "wb") as dst:
                 dst.write(src.read())
+            resample(target)
             groups.setdefault(voice_of(rel, strategy), []).append(rel)
 
     # One SFZ for the whole machine: each sound on its own note from 36, variations spread across
