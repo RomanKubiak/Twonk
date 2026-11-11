@@ -28152,6 +28152,10 @@ static ma_result ma_device_wait__alsa(ma_device* pDevice, ma_snd_pcm_t* pPCM, st
             ma_snd_pcm_state_t state = ((ma_snd_pcm_state_proc)pDevice->pContext->alsa.snd_pcm_state)(pPCM);
             if (state == MA_SND_PCM_STATE_XRUN) {
                 /* The PCM is in a xrun state. This will be recovered from at a higher level. We can disregard this. */
+            } else if (state == MA_SND_PCM_STATE_DISCONNECTED) {
+                /* groovecan: the device was unplugged. Report it instead of polling it forever, so the
+                   worker thread stops and the device can be closed and opened again when it returns. */
+                return MA_DOES_NOT_EXIST;
         } else {
                 ma_log_postf(ma_device_get_log(pDevice), MA_LOG_LEVEL_WARNING, "[ALSA] POLLERR detected. status = %d\n", ((ma_snd_pcm_state_proc)pDevice->pContext->alsa.snd_pcm_state)(pPCM));
             }
@@ -28200,6 +28204,11 @@ static ma_result ma_device_read__alsa(ma_device* pDevice, void* pFramesOut, ma_u
         if (resultALSA >= 0) {
             break;  /* Success. */
         } else {
+            if (resultALSA != -EAGAIN && resultALSA != -EPIPE) {
+                /* groovecan: any other error (the device was unplugged: -ENODEV) ends the loop instead of
+                   retrying forever, so the worker thread can stop and the device can be closed. */
+                return ma_result_from_errno((int)-resultALSA);
+            }
             if (resultALSA == -EAGAIN) {
                 /*ma_log_postf(ma_device_get_log(pDevice), MA_LOG_LEVEL_DEBUG, "EGAIN (read)\n");*/
                 continue;   /* Try again. */
@@ -28255,6 +28264,11 @@ static ma_result ma_device_write__alsa(ma_device* pDevice, const void* pFrames, 
         if (resultALSA >= 0) {
             break;  /* Success. */
         } else {
+            if (resultALSA != -EAGAIN && resultALSA != -EPIPE) {
+                /* groovecan: any other error (the device was unplugged: -ENODEV) ends the loop instead of
+                   retrying forever, so the worker thread can stop and the device can be closed. */
+                return ma_result_from_errno((int)-resultALSA);
+            }
             if (resultALSA == -EAGAIN) {
                 /*ma_log_postf(ma_device_get_log(pDevice), MA_LOG_LEVEL_DEBUG, "EGAIN (write)\n");*/
                 continue;   /* Try again. */
