@@ -7,33 +7,6 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "Debug core (host)",
-            "type": "cppdbg",
-            "request": "launch",
-            "program": "/home/atom/Documents/DipTrace/Projects/groovecan/core/build/host/groovecan",
-            "args": ["--size", "800x480"],
-            "cwd": "/home/atom/Documents/DipTrace/Projects/groovecan/core/build/host",
-            "MIMode": "gdb",
-            "miDebuggerPath": "/usr/bin/gdb",
-            "preLaunchTask": "core: build (host)",
-            "sourceFileMap": { "/src": "/home/atom/Documents/DipTrace/Projects/groovecan/core" }
-        },
-        {
-            "name": "Debug core on Pi (gdbserver)",
-            "type": "cppdbg",
-            "request": "launch",
-            "program": "/home/atom/Documents/DipTrace/Projects/groovecan/core/build/aarch64/groovecan",
-            "miDebuggerServerAddress": "groovecan:2345",
-            "cwd": "/home/atom/Documents/DipTrace/Projects/groovecan/core",
-            "MIMode": "gdb",
-            "miDebuggerPath": "/usr/bin/gdb-multiarch",
-            "preLaunchTask": "core: gdbserver on Pi",
-            "setupCommands": [
-                { "text": "set sysroot target:", "ignoreFailures": true }
-            ],
-            "sourceFileMap": { "/src": "/home/atom/Documents/DipTrace/Projects/groovecan/core" }
-        },
-        {
             "name": "Debug core on Pi (gdb over SSH)",
             "type": "cppdbg",
             "request": "launch",
@@ -53,6 +26,33 @@
             ],
             "preLaunchTask": "debug",
             "postDebugTask": "debug: restart app",
+            "sourceFileMap": { "/src": "/home/atom/Documents/DipTrace/Projects/groovecan/core" }
+        },
+        {
+            "name": "Debug core (host)",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "/home/atom/Documents/DipTrace/Projects/groovecan/core/build/host/groovecan",
+            "args": ["--size", "800x480"],
+            "cwd": "/home/atom/Documents/DipTrace/Projects/groovecan/core/build/host",
+            "MIMode": "gdb",
+            "miDebuggerPath": "/usr/bin/gdb",
+            "preLaunchTask": "core: build (host)",
+            "sourceFileMap": { "/src": "/home/atom/Documents/DipTrace/Projects/groovecan/core" }
+        },
+        {
+            "name": "Debug core on Pi (gdbserver - needs gdb-multiarch)",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "/home/atom/Documents/DipTrace/Projects/groovecan/core/build/aarch64/groovecan",
+            "miDebuggerServerAddress": "groovecan:2345",
+            "cwd": "/home/atom/Documents/DipTrace/Projects/groovecan/core",
+            "MIMode": "gdb",
+            "miDebuggerPath": "/usr/bin/gdb-multiarch",
+            "preLaunchTask": "core: gdbserver on Pi",
+            "setupCommands": [
+                { "text": "set sysroot target:", "ignoreFailures": true }
+            ],
             "sourceFileMap": { "/src": "/home/atom/Documents/DipTrace/Projects/groovecan/core" }
         }
     ]
