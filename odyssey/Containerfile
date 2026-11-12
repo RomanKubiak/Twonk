@@ -1,4 +1,6 @@
-# Build environment for the groovecan RP2040 firmware (Pico C SDK).
+# Build environment for the odyssey RP2350 firmware (Pico C SDK, with PSRAM +
+# TinyUSB). Mirrors pico/Containerfile but pulls the RP2350 toolchain and the
+# tinyusb submodule (MIDI + vendor classes).
 FROM docker.io/library/debian:bookworm-slim
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -7,13 +9,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libusb-1.0-0-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Pinned Pico SDK; only tinyusb is needed (USB stdio) - no wireless stacks on RP2040
+# Pinned Pico SDK (>= 2.1.1 for RP2350 + PSRAM); tinyusb is needed for USB-MIDI.
 ARG PICO_SDK_TAG=2.1.1
 RUN git clone --depth 1 --branch ${PICO_SDK_TAG} https://github.com/raspberrypi/pico-sdk.git /opt/pico-sdk \
     && git -C /opt/pico-sdk submodule update --init --depth 1 lib/tinyusb
 ENV PICO_SDK_PATH=/opt/pico-sdk
 
-# Pinned picotool, prebuilt so the SDK does not fetch/build it during every project build
+# Pinned picotool, prebuilt.
 ARG PICOTOOL_TAG=2.1.1
 RUN git clone --depth 1 --branch ${PICOTOOL_TAG} https://github.com/raspberrypi/picotool.git /tmp/picotool \
     && cmake -S /tmp/picotool -B /tmp/picotool/build -G Ninja \

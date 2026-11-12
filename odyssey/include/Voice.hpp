@@ -1,0 +1,90 @@
+/// @file
+/// @brief One monophonic ARP-Odyssey-style voice.
+#pragma once
+
+#include <cstdint>
+
+#include "Drive.hpp"
+#include "Env.hpp"
+#include "Filter.hpp"
+#include "Lfo.hpp"
+#include "Osc.hpp"
+#include "Patch.hpp"
+
+namespace odyssey {
+
+/// @brief A complete voice: two VCOs, a sub, ring mod and noise into a mixer and
+/// resonant filter, two envelopes, an LFO/S&H mod matrix, and per-voice drive.
+///
+/// The engine holds @ref voiceCount of these, each bound to a MIDI channel
+/// (multitimbral). The host edits @ref patch over USB; audio is produced one
+/// sample at a time by @ref render.
+///
+/// @warning Control calls (note/patch edits) run on core 0 while @ref render
+/// runs on core 1; writes are word-sized and benign but not yet queued.
+class Voice {
+public:
+    /// @brief Prepare the voice and give it a default patch on @p chan.
+    /// @param fs sample rate in Hz.
+    /// @param chan MIDI channel this voice listens to.
+    void init(float fs, std::uint8_t chan);
+
+    /// @brief Start a note (gates the envelopes).
+    /// @param note MIDI note number.
+    /// @param vel MIDI velocity, 1..127.
+    void noteOn(std::uint8_t note, std::uint8_t vel);
+
+    /// @brief Release the held note if it matches.
+    /// @param note MIDI note number.
+    void noteOff(std::uint8_t note);
+
+    /// @brief Re-gate the envelopes (MIDI-clock retrigger).
+    void retrigger();
+
+    /// @brief Set the mod-wheel value (MIDI CC1).
+    /// @param w 0..1.
+    void setWheel(float w) { wheel = w; }
+
+    /// @brief Set the pitch-bend offset.
+    /// @param semitones bend in semitones.
+    void setBend(float semitones) { bend = semitones; }
+
+    /// @brief Whether the voice is currently sounding.
+    bool active() const { return isActive; }
+
+    /// @brief The MIDI channel this voice listens to.
+    std::uint8_t midiChan() const { return patchData.midiChan; }
+
+    /// @brief Mutable access to the patch (the host edits this).
+    Patch& patch() { return patchData; }
+    /// @brief Read-only access to the patch.
+    const Patch& patch() const { return patchData; }
+
+    /// @brief Render one sample.
+    /// @param clockPhase shared MIDI-clock phase for LFO sync.
+    /// @param shMidiEdge a MIDI-clock sample&hold edge this sample.
+    /// @return the post-drive mono output (still to be routed by the mixer).
+    float render(float clockPhase, bool shMidiEdge);
+
+private:
+    Patch patchData{};
+    float fs = 48000.0f;
+
+    Osc o1, o2, osub;
+    Env egAdsr, egAr;
+    Lfo lfo;
+    Filter filt;
+    Drive drv;
+
+    bool isActive = false;
+    std::uint8_t note = 60;
+    std::uint8_t vel = 0;
+    float baseHz = 0.0f;        ///< frequency of the held note
+    float wheel = 0.0f;         ///< mod-wheel 0..1
+    float bend = 0.0f;          ///< pitch-bend in semitones
+
+    unsigned noiseSeed = 0x2545f491u;
+    float pinkState[3] = {0.0f, 0.0f, 0.0f};
+};
+
+}  // namespace odyssey

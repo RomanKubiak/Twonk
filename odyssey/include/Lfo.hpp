@@ -1,0 +1,50 @@
+/// @file
+/// @brief LFO + sample & hold, with optional lock to the MIDI clock.
+#pragma once
+
+#include "Patch.hpp"
+
+namespace odyssey {
+
+/// @brief Low-frequency oscillator with a built-in sample & hold.
+///
+/// When a patch sets the LFO to @ref LfoSync::midi the phase is driven from the
+/// shared MIDI-clock phase instead of free-running, so every synced voice stays
+/// locked to the sequencer.
+class Lfo {
+public:
+    /// @brief Prepare for a sample rate.
+    /// @param fs sample rate in Hz.
+    void init(float fs);
+
+    /// @brief Free-running LFO at @p rateHz.
+    /// @param rateHz LFO rate.
+    /// @param wave LFO waveform.
+    /// @return a value in [-1, 1].
+    float render(float rateHz, LfoWave wave);
+
+    /// @brief MIDI-synced LFO driven by the shared clock phase.
+    /// @param clockPhase phase over the chosen division (fractional part used).
+    /// @param wave LFO waveform.
+    /// @return a value in [-1, 1].
+    float renderSynced(float clockPhase, LfoWave wave);
+
+    /// @brief Sample & hold: latch @p source on a clock edge.
+    /// @param source value to sample.
+    /// @param clockEdge true on the sampling edge.
+    /// @return the held value.
+    float sampleHold(float source, bool clockEdge);
+
+    /// @brief Current phase (used to detect S&H edges on LFO wrap).
+    float phase() const { return phaseValue; }
+    /// @brief Phase on the previous sample.
+    float prevPhase() const { return prevPhaseValue; }
+
+private:
+    float phaseValue = 0.0f;
+    float prevPhaseValue = 0.0f;
+    float fs = 48000.0f;
+    float shValue = 0.0f;       ///< current sample & hold output
+};
+
+}  // namespace odyssey

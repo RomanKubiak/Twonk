@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Build the RP2040 firmware inside the pinned podman image.
-#   ./build.sh            Release build -> build/groovecan.uf2
+# Build the RP2350 odyssey firmware inside the pinned podman image.
+#   ./build.sh            Release build -> build/odyssey.uf2
 #   ./build.sh debug      Debug build
 #   ./build.sh clean      remove build/
 #   ./build.sh shell      interactive shell in the build container
@@ -8,7 +8,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")"
-IMAGE=groovecan-pico-build:latest
+IMAGE=groovecan-odyssey-build:latest
 BUILD_DIR=build
 
 image() { podman build -t "$IMAGE" -f Containerfile .; }
@@ -23,7 +23,7 @@ case "${1:-release}" in
         ensure_image
         type=Release; [ "${1:-release}" = debug ] && type=Debug
         run bash -c "cmake -S . -B $BUILD_DIR -G Ninja -DCMAKE_BUILD_TYPE=$type && cmake --build $BUILD_DIR"
-        echo "-> $BUILD_DIR/groovecan.uf2"
+        echo "-> $BUILD_DIR/odyssey.uf2"
         ;;
     *) sed -n '2,7p' "$0"; exit 1 ;;
 esac

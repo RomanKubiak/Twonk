@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="560" viewBox="0 0 860 560" font-family="DejaVu Sans, Verdana, sans-serif">
+  <style>
+    .bg{fill:#ffffff}
+    .board{fill:#0b3d2e;stroke:#062a20;stroke-width:2;rx:10}
+    .mod{fill:#15315a;stroke:#0c1f3b;stroke-width:2;rx:10}
+    .title{fill:#0b3d2e;font-size:20px;font-weight:bold}
+    .mtitle{fill:#15315a;font-size:20px;font-weight:bold}
+    .pin{fill:#ffd24a;stroke:#9a7a12;stroke-width:1}
+    .pinlbl{fill:#ffffff;font-size:13px}
+    .padlbl{fill:#ffffff;font-size:13px;text-anchor:end}
+    .wire{stroke-width:3;fill:none}
+    .w-pwr{stroke:#d33}
+    .w-gnd{stroke:#222}
+    .w-bck{stroke:#2b8a3e}
+    .w-lrck{stroke:#1c7ed6}
+    .w-din{stroke:#f08c00}
+    .note{fill:#333;font-size:13px}
+    .notehd{fill:#111;font-size:14px;font-weight:bold}
+    .cap{fill:#666;font-size:12px}
+  </style>
+
+  <rect class="bg" x="0" y="0" width="860" height="560"/>
+  <text x="30" y="34" class="title">Core2350B  (RP2350B)</text>
+  <text x="600" y="34" class="mtitle">PCM5102(A) DAC</text>
+
+  <!-- Core2350B board -->
+  <rect class="board" x="30" y="60" width="250" height="300" rx="10"/>
+  <!-- board pins (right edge) -->
+  <!-- 3V3 -->
+  <rect class="pin" x="264" y="86"  width="16" height="16"/>
+  <text x="256" y="99" class="padlbl">3V3</text>
+  <!-- GND -->
+  <rect class="pin" x="264" y="126" width="16" height="16"/>
+  <text x="256" y="139" class="padlbl">GND</text>
+  <!-- GP2 -->
+  <rect class="pin" x="264" y="166" width="16" height="16"/>
+  <text x="256" y="179" class="padlbl">GP2</text>
+  <!-- GP3 -->
+  <rect class="pin" x="264" y="206" width="16" height="16"/>
+  <text x="256" y="219" class="padlbl">GP3</text>
+  <!-- GP4 -->
+  <rect class="pin" x="264" y="246" width="16" height="16"/>
+  <text x="256" y="259" class="padlbl">GP4</text>
+  <text x="46" y="330" class="cap">USB-C to the rpi3b core (power + MIDI/link)</text>
+  <text x="46" y="348" class="cap">VBUS pin = 5V in if you power the DAC from 5V</text>
+
+  <!-- PCM5102 module -->
+  <rect class="mod" x="600" y="60" width="230" height="340" rx="10"/>
+  <!-- module pins (left edge) -->
+  <!-- VIN -->
+  <rect class="pin" x="600" y="86"  width="16" height="16"/>
+  <text x="624" y="99" class="pinlbl">VIN  (3.3-5V)</text>
+  <!-- GND -->
+  <rect class="pin" x="600" y="126" width="16" height="16"/>
+  <text x="624" y="139" class="pinlbl">GND</text>
+  <!-- BCK -->
+  <rect class="pin" x="600" y="166" width="16" height="16"/>
+  <text x="624" y="179" class="pinlbl">BCK  (bit clock)</text>
+  <!-- LCK/LRCK -->
+  <rect class="pin" x="600" y="206" width="16" height="16"/>
+  <text x="624" y="219" class="pinlbl">LCK  (LRCK / word)</text>
+  <!-- DIN -->
+  <rect class="pin" x="600" y="246" width="16" height="16"/>
+  <text x="624" y="259" class="pinlbl">DIN  (data)</text>
+  <!-- SCK -->
+  <rect class="pin" x="600" y="286" width="16" height="16"/>
+  <text x="624" y="299" class="pinlbl">SCK  -> tie to GND</text>
+  <!-- analog out -->
+  <text x="624" y="339" class="pinlbl">L / R / AGND  -> line out jack</text>
+
+  <!-- wires -->
+  <!-- 3V3 -> VIN -->
+  <path class="wire w-pwr"  d="M280,94  C430,94 450,94 600,94"/>
+  <!-- GND -> GND -->
+  <path class="wire w-gnd"  d="M280,134 C430,134 450,134 600,134"/>
+  <!-- GP2 -> BCK -->
+  <path class="wire w-bck"  d="M280,174 C430,174 450,174 600,174"/>
+  <!-- GP3 -> LRCK -->
+  <path class="wire w-lrck" d="M280,214 C430,214 450,214 600,214"/>
+  <!-- GP4 -> DIN -->
+  <path class="wire w-din"  d="M280,254 C430,254 450,254 600,254"/>
+  <!-- SCK to GND -->
+  <path class="wire w-gnd"  d="M600,294 C560,294 300,294 300,140 C300,136 290,134 282,134"/>
+
+  <!-- connection table / notes -->
+  <text x="30" y="410" class="notehd">Connections</text>
+  <text x="30" y="432" class="note">3V3  ──  VIN        power the DAC (or use VBUS/5V)</text>
+  <text x="30" y="452" class="note">GND  ──  GND        common ground (also feeds the DAC SCK pin)</text>
+  <text x="30" y="472" class="note">GP2  ──  BCK        I2S bit clock  (PIN_I2S_BCK)</text>
+  <text x="30" y="492" class="note">GP3  ──  LCK/LRCK   I2S word clock (PIN_I2S_LRCK, = BCK+1)</text>
+  <text x="30" y="512" class="note">GP4  ──  DIN        I2S data       (PIN_I2S_DIN)</text>
+  <text x="30" y="536" class="note">SCK  ──  GND        use the DAC's internal PLL (no master clock needed)</text>
+
+  <text x="470" y="432" class="notehd">Module jumpers (GY-PCM5102A)</text>
+  <text x="470" y="452" class="note">FLT = GND   (normal latency filter)</text>
+  <text x="470" y="472" class="note">DEMP = GND  (de-emphasis off)</text>
+  <text x="470" y="492" class="note">XSMT = 3V3  (un-mute; tie high)</text>
+  <text x="470" y="512" class="note">FMT = GND   (I2S format)</text>
+  <text x="470" y="536" class="cap">GP2/GP3/GP4 are free, low, and clear of the HSTX block (GP12-19).</text>
+</svg>

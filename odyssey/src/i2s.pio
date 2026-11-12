@@ -1,0 +1,38 @@
+; I2S master transmitter, 16-bit stereo: one 32-bit FIFO word per frame, left
+; channel in the high half, MSB first. Data changes on BCK falling, LRCK
+; switches one bit before each channel's MSB (Philips I2S, PCM5102 FMT = 0, the
+; default when FMT is tied low). 2 PIO cycles per bit, 64 per frame, so
+; clkdiv = clk_sys / (64 * fs). side-set bits: 0 = BCK, 1 = LRCK.
+
+.program i2s_out
+.side_set 2
+
+.wrap_target
+    set x, 14          side 0b01
+bit_l:
+    out pins, 1        side 0b00
+    jmp x-- bit_l      side 0b01
+    out pins, 1        side 0b10
+    set x, 14          side 0b11
+bit_r:
+    out pins, 1        side 0b10
+    jmp x-- bit_r      side 0b11
+    out pins, 1        side 0b00
+.wrap
+
+% c-sdk {
+static inline void i2s_out_program_init(PIO pio, uint sm, uint offset, uint pin_din, uint pin_bck) {
+    pio_sm_config c = i2s_out_program_get_default_config(offset);
+    sm_config_set_out_pins(&c, pin_din, 1);
+    sm_config_set_sideset_pins(&c, pin_bck);
+    sm_config_set_out_shift(&c, false, true, 32);       // MSB first, autopull
+    sm_config_set_fifo_join(&c, PIO_FIFO_JOIN_TX);
+    pio_gpio_init(pio, pin_din);
+    pio_gpio_init(pio, pin_bck);
+    pio_gpio_init(pio, pin_bck + 1);
+    uint32_t mask = (1u << pin_din) | (3u << pin_bck);
+    pio_sm_set_pindirs_with_mask(pio, sm, mask, mask);
+    pio_sm_set_pins_with_mask(pio, sm, 0, mask);
+    pio_sm_init(pio, sm, offset, &c);
+}
+%}

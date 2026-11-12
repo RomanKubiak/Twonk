@@ -1,0 +1,266 @@
+#include "Engine.hpp"
+
+#include "Proto.hpp"
+#include "pico/time.h"
+
+namespace odyssey {
+
+namespace {
+
+/// pulses-per-event for a division index (1/1,1/2,1/4,1/8,1/16,1/32 at 24 ppqn)
+constexpr std::uint32_t divPulses[6] = {96, 48, 24, 12, 6, 3};
+
+float f01(std::uint16_t v) { return static_cast<float>(v) / 65535.0f; }
+float frange(std::uint16_t v, float lo, float hi) { return lo + f01(v) * (hi - lo); }
+
+std::uint16_t raw(Param p) { return static_cast<std::uint16_t>(p); }
+
+/// @brief Default CC -> parameter map (the editor / bulk link use ids directly).
+/// @return the mapped @ref Param, or Param::count for an unmapped CC.
+Param ccToParam(std::uint8_t cc) {
+    switch (cc) {
+        case 74: return Param::cutoff;
+        case 71: return Param::reso;
+        case 73: return Param::adsrA;
+        case 72: return Param::adsrR;
+        case 75: return Param::adsrD;
+        case 70: return Param::vco1Pw;
+        case 76: return Param::lfoRate;
+        case 77: return Param::driveAmt;
+        case 91: return Param::sendDelay;
+        case 93: return Param::sendChorus;
+        default: return Param::count;
+    }
+}
+
+}  // namespace
+
+void Engine::init() {
+    for (int i = 0; i < voiceCount; i++)
+        voices[i].init(static_cast<float>(sampleRate), static_cast<std::uint8_t>(i));
+    chorus.init(static_cast<float>(sampleRate));
+    bbd.init(static_cast<float>(sampleRate), 1.5f);     // up to 1.5 s in PSRAM
+    bbd.set(0.3f, 0.35f, true, false);
+    clockPhase = 0.0f;
+    clockInc = 0.0f;
+}
+
+void Engine::noteOn(std::uint8_t chan, std::uint8_t note, std::uint8_t vel) {
+    if (vel == 0) { noteOff(chan, note); return; }
+    for (Voice& v : voices)
+        if (v.midiChan() == chan) v.noteOn(note, vel);
+}
+
+void Engine::noteOff(std::uint8_t chan, std::uint8_t note) {
+    for (Voice& v : voices)
+        if (v.midiChan() == chan) v.noteOff(note);
+}
+
+void Engine::pitchBend(std::uint8_t chan, std::int16_t bend) {
+    float semis = static_cast<float>(bend) / 8192.0f * 2.0f;    // +/-2 semitones
+    for (Voice& v : voices)
+        if (v.midiChan() == chan) v.setBend(semis);
+}
+
+void Engine::controlChange(std::uint8_t chan, std::uint8_t cc, std::uint8_t val) {
+    if (cc == 1) {                      // mod wheel
+        float w = static_cast<float>(val) / 127.0f;
+        for (Voice& v : voices)
+            if (v.midiChan() == chan) v.setWheel(w);
+        return;
+    }
+    Param pid = ccToParam(cc);
+    if (pid == Param::count) return;
+    auto v16 = static_cast<std::uint16_t>(val * 516);           // 127 -> ~65532
+    for (int i = 0; i < voiceCount; i++)
+        if (voices[i].midiChan() == chan) setParam(static_cast<std::uint8_t>(i), raw(pid), v16);
+}
+
+void Engine::setGlobal(std::uint16_t param, std::uint16_t value) {
+    switch (static_cast<Param>(param)) {
+        case Param::chorusRate:  chorus.set(frange(value, 0.05f, 8.0f), chorus.depthAmount(), chorus.wet()); break;
+        case Param::chorusDepth: chorus.set(chorus.rate(), f01(value), chorus.wet()); break;
+        case Param::chorusMix:   chorus.set(chorus.rate(), chorus.depthAmount(), f01(value)); break;
+        case Param::delayTime:   bbd.set(frange(value, 0.01f, 1.4f), bbd.feedbackAmount(), bbd.isStereo(), bbd.isPingpong()); break;
+        case Param::delayFb:     bbd.set(bbd.delayTimeSeconds(), frange(value, 0.0f, 1.1f), bbd.isStereo(), bbd.isPingpong()); break;
+        case Param::delayMix:    delayReturn = f01(value); break;
+        case Param::delayStereo: bbd.set(bbd.delayTimeSeconds(), bbd.feedbackAmount(), value > 32767, bbd.isPingpong()); break;
+        case Param::delayPingpong: bbd.set(bbd.delayTimeSeconds(), bbd.feedbackAmount(), bbd.isStereo(), value > 32767); break;
+        case Param::master:      master = f01(value); break;
+        default: break;
+    }
+}
+
+void Engine::setParam(std::uint8_t voice, std::uint16_t param, std::uint16_t value) {
+    if (voice == globalVoice || param >= raw(Param::chorusRate)) { setGlobal(param, value); return; }
+    if (voice >= voiceCount) return;
+    Patch& p = voices[voice].patch();
+
+    if (param >= raw(Param::modBase) && param < raw(Param::count)) {
+        int slot = (param - raw(Param::modBase)) / 3;
+        int field = (param - raw(Param::modBase)) % 3;
+        if (slot < modSlots) {
+            if (field == 0) p.mods[slot].src = static_cast<ModSrc>(value % static_cast<int>(ModSrc::count));
+            else if (field == 1) p.mods[slot].dst = static_cast<ModDst>(value % static_cast<int>(ModDst::count));
+            else p.mods[slot].depth = frange(value, -1.0f, 1.0f);
+        }
+        return;
+    }
+
+    switch (static_cast<Param>(param)) {
+        case Param::vco1Tune: p.vco1.tune = frange(value, -12.0f, 12.0f); break;
+        case Param::vco1Oct:  p.vco1.octave = static_cast<std::int8_t>(frange(value, -2.0f, 2.0f)); break;
+        case Param::vco1Wave: p.vco1.wave = static_cast<OscWave>(value % 4); break;
+        case Param::vco1Mix:  p.vco1.mix = f01(value); break;
+        case Param::vco1Pw:   p.vco1.pw = frange(value, 0.05f, 0.95f); break;
+        case Param::vco2Tune: p.vco2.tune = frange(value, -12.0f, 12.0f); break;
+        case Param::vco2Oct:  p.vco2.octave = static_cast<std::int8_t>(frange(value, -2.0f, 2.0f)); break;
+        case Param::vco2Wave: p.vco2.wave = static_cast<OscWave>(value % 4); break;
+        case Param::vco2Mix:  p.vco2.mix = f01(value); break;
+        case Param::vco2Pw:   p.vco2.pw = frange(value, 0.05f, 0.95f); break;
+        case Param::vco2Sync: p.vco2.sync = value > 32767; break;
+        case Param::vco2Lfo:  p.vco2.lfoMode = value > 32767; break;
+        case Param::subOct:   p.sub.octave = value > 32767 ? -2 : -1; break;
+        case Param::subLevel: p.sub.level = f01(value); break;
+        case Param::mixVco1:  p.mixVco1 = f01(value); break;
+        case Param::mixVco2:  p.mixVco2 = f01(value); break;
+        case Param::noise:    p.noiseLevel = f01(value); break;
+        case Param::noisePink:p.noisePink = value > 32767; break;
+        case Param::ring:     p.ringLevel = f01(value); break;
+        case Param::cutoff:   p.filter.cutoff = frange(value, 20.0f, 18000.0f); break;
+        case Param::reso:     p.filter.reso = f01(value); break;
+        case Param::kbdTrack: p.filter.kbdTrack = f01(value); break;
+        case Param::hpf:      p.filter.hpf = frange(value, 0.0f, 2000.0f); break;
+        case Param::vcaAdsr:  p.vcaAdsr = value > 32767; break;
+        case Param::adsrA:    p.adsr.attack = frange(value, 0.001f, 4.0f); break;
+        case Param::adsrD:    p.adsr.decay = frange(value, 0.001f, 4.0f); break;
+        case Param::adsrS:    p.adsr.sustain = f01(value); break;
+        case Param::adsrR:    p.adsr.release = frange(value, 0.001f, 6.0f); break;
+        case Param::arA:      p.ar.attack = frange(value, 0.001f, 4.0f); break;
+        case Param::arR:      p.ar.release = frange(value, 0.001f, 6.0f); break;
+        case Param::lfoRate:  p.lfo.rateHz = frange(value, 0.02f, 40.0f); break;
+        case Param::lfoSync:  p.lfo.sync = value > 32767 ? LfoSync::midi : LfoSync::free; break;
+        case Param::lfoDiv:   p.lfo.div = value % 6; break;
+        case Param::lfoWave:  p.lfo.wave = static_cast<LfoWave>(value % 5); break;
+        case Param::shSrc:    p.sh.source = static_cast<ModSrc>(value % static_cast<int>(ModSrc::count)); break;
+        case Param::shClk:    p.sh.clock = static_cast<ShClock>(value % 3); break;
+        case Param::shDiv:    p.sh.div = value % 6; break;
+        case Param::retrigMode: p.retrig.mode = value > 32767 ? RetrigMode::midi : RetrigMode::note; break;
+        case Param::retrigDiv:  p.retrig.div = value % 6; break;
+        case Param::driveModel: p.drive.model = static_cast<DriveModel>(value % 6); break;
+        case Param::driveAmt:   p.drive.drive = f01(value); break;
+        case Param::driveTone:  p.drive.tone = f01(value); break;
+        case Param::driveLevel: p.drive.level = f01(value); break;
+        case Param::outRoute:   p.out.route = static_cast<OutRoute>(value % 3); break;
+        case Param::outLevel:   p.out.level = f01(value); break;
+        case Param::outPan:     p.out.pan = frange(value, -1.0f, 1.0f); break;
+        case Param::sendChorus: p.out.chorusSend = f01(value); break;
+        case Param::sendDelay:  p.out.delaySend = f01(value); break;
+        default: break;
+    }
+}
+
+void Engine::clockTick() {
+    if (clockSamples > 0)
+        clockInc = 1.0f / (24.0f * static_cast<float>(clockSamples));
+    clockSamples = 0;
+    clockPulses++;
+    for (int i = 0; i < voiceCount; i++) {
+        const Patch& p = voices[i].patch();
+        if (p.retrig.mode == RetrigMode::midi && (clockPulses % divPulses[p.retrig.div]) == 0)
+            retrigPending[i] = true;
+        if (p.sh.clock == ShClock::midi && (clockPulses % divPulses[p.sh.div]) == 0)
+            shPending[i] = true;
+    }
+}
+
+void Engine::clockStart() {
+    clockRunning = true;
+    clockPulses = 0;
+    clockPhase = 0.0f;
+    clockSamples = 0;
+}
+
+void Engine::clockStop() { clockRunning = false; }
+
+void Engine::renderBlock(float* left, float* right) {
+    const std::uint32_t t0 = time_us_32();
+
+    std::array<bool, voiceCount> shEdge{};
+    for (int i = 0; i < voiceCount; i++) {
+        if (retrigPending[i]) { voices[i].retrigger(); retrigPending[i] = false; }
+        shEdge[i] = shPending[i];
+        shPending[i] = false;
+    }
+
+    // One stage at a time across the whole block, rather than every stage for
+    // every sample: each stage keeps its own state and coefficients hot, and
+    // the per-stage cost can be measured (see loadPercent / stageLoad).
+    for (int n = 0; n < audioBlock; n++) {
+        busL[n] = busR[n] = busChorus[n] = busDelay[n] = 0.0f;
+        if (clockRunning) {
+            clockSamples++;
+            clockPhase += clockInc;
+            if (clockPhase >= 1.0f) clockPhase -= 1.0f;
+            clockAt[n] = clockPhase;
+        } else {
+            clockAt[n] = clockPhase;
+        }
+    }
+
+    std::uint32_t actives = 0;
+    Mixer mixer;
+    for (int i = 0; i < voiceCount; i++) {
+        if (!voices[i].active()) continue;
+        actives++;
+        const OutPatch& out = voices[i].patch().out;
+        for (int n = 0; n < audioBlock; n++) {
+            float s = voices[i].render(clockAt[n], n == 0 && shEdge[i]);
+            mixer.clear();
+            mixer.add(s, out);
+            busL[n] += mixer.left();
+            busR[n] += mixer.right();
+            busChorus[n] += mixer.chorusSend();
+            busDelay[n] += mixer.delaySend();
+        }
+    }
+    const std::uint32_t t1 = time_us_32();
+
+    for (int n = 0; n < audioBlock; n++)
+        chorus.process(busChorus[n], busL[n], busR[n]);
+    const std::uint32_t t2 = time_us_32();
+
+    for (int n = 0; n < audioBlock; n++) {
+        float dl = busDelay[n];
+        float dr = dl;
+        bbd.process(dl, dr);            // fully wet
+        busL[n] += dl * delayReturn;
+        busR[n] += dr * delayReturn;
+    }
+    const std::uint32_t t3 = time_us_32();
+
+    float blockPeak = 0.0f;
+    for (int n = 0; n < audioBlock; n++) {
+        left[n] = clampUnit(busL[n] * master);
+        right[n] = clampUnit(busR[n] * master);
+        const float a = left[n] < 0.0f ? -left[n] : left[n];
+        const float b = right[n] < 0.0f ? -right[n] : right[n];
+        if (a > blockPeak) blockPeak = a;
+        if (b > blockPeak) blockPeak = b;
+    }
+    peak = blockPeak;
+
+    // percent of real time: a block lasts audioBlock/sampleRate seconds
+    auto pct = [](std::uint32_t us) {
+        return static_cast<std::uint32_t>(static_cast<std::uint64_t>(us) * sampleRate /
+                                          (audioBlock * 10000u));
+    };
+    load = pct(t3 - t0);
+    voiceLoad = pct(t1 - t0);
+    chorusLoad = pct(t2 - t1);
+    delayLoad = pct(t3 - t2);
+    activeCount = actives;
+    blocks++;
+}
+
+}  // namespace odyssey
