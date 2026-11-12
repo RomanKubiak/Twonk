@@ -43,6 +43,8 @@ int main()
     patches.set(0, odyssey::Param::cutoff, 12345);
     patches.set(3, odyssey::Param::reso, 54321);
     patches.set(0, odyssey::Param::master, 1000);      // a global: shared by every voice
+    patches.set(1, odyssey::modDepthParam(SynthPatches::slotVco1Fm), 40000);
+    patches.set(1, odyssey::modSrcParam(SynthPatches::slotVco1Fm), 9000);
 
     const std::string saved = session.capture();
     ck("the file carries the rolls", saved.find("roll 0 32 4 0") != std::string::npos);
@@ -54,7 +56,8 @@ int main()
 
     // defaults are left out, so the file stays small and a new parameter takes its default
     ck("untouched parameters are not written",
-       saved.find("patch 1 ") == std::string::npos);
+       saved.find("patch 2 ") == std::string::npos);
+    ck("an edited mod slot is written", saved.find("patch 1 ") != std::string::npos);
 
     // --- load it back into a fresh state ------------------------------------
     Sequencer sequencer2;
@@ -78,6 +81,16 @@ int main()
     ck("and only on its own voice",
        patches2.raw(1, odyssey::Param::cutoff) != 12345);
     ck("another voice's value came back", patches2.raw(3, odyssey::Param::reso) == 54321);
+    ck("a mod slot's depth came back",
+       patches2.raw(1, odyssey::modDepthParam(SynthPatches::slotVco1Fm)) == 40000);
+    ck("a mod slot's source came back",
+       patches2.raw(1, odyssey::modSrcParam(SynthPatches::slotVco1Fm)) == 9000);
+    ck("and only on its own voice",
+       patches2.raw(0, odyssey::modDepthParam(SynthPatches::slotVco1Fm)) == 32768);
+    ck("a slot's destination is left at what the panel fixes it to",
+       patches2.raw(1, odyssey::modDstParam(SynthPatches::slotVco1Fm)) ==
+           SynthPatches::modDefault(odyssey::modDstParam(SynthPatches::slotVco1Fm)));
+
     ck("a global came back for every voice",
        patches2.raw(0, odyssey::Param::master) == 1000 &&
        patches2.raw(2, odyssey::Param::master) == 1000);
@@ -87,6 +100,8 @@ int main()
     // --- loading must not inherit the previous state ------------------------
     session2.apply("page 0\n");
     ck("a file with no synth records clears the rolls", synth2.pattern(0).notes().empty());
+    ck("and puts the mod slots back to their defaults",
+       patches2.raw(1, odyssey::modDepthParam(SynthPatches::slotVco1Fm)) == 32768);
     ck("and puts the patches back to their defaults",
        patches2.raw(0, odyssey::Param::cutoff) ==
            odyssey::paramFromValue(*odyssey::paramInfo(odyssey::Param::cutoff),

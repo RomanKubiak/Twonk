@@ -16,85 +16,183 @@ namespace {
 constexpr int stepsPerPage = 16;      ///< Steps the roll shows at once, as elsewhere in the app.
 constexpr int pitchRowsMax = 48;      ///< Never draw more rows than this, however tall the screen.
 
-constexpr const char* pageNames[] = {"ROLL", "VCO", "MIX", "FILT", "ENV", "MOD", "OUT"};
+constexpr const char* pageNames[] = {"ROLL", "VCO", "LFO", "VCF", "MIX", "ENV", "FX"};
 
-/// @brief One control on a page.
+/// @brief One column of the panel: a slider, a switch under it, or both.
 ///
-/// The label can be overridden because a parameter's own name is not always
-/// enough in context: VCO1 and VCO2 share every name they have, so a page that
-/// shows both has to say which is which.
-struct PageItem {
-    Param id;
-    const char* label;      ///< nullptr to use the parameter's own
+/// The hardware puts a modulation depth slider next to the thing it modulates with a
+/// source switch beneath it, rather than collecting modulation into a matrix page, so a
+/// column can carry both and they belong together.
+struct Column {
+    const char* caption;    ///< printed under the slider
+    Param slider;           ///< Param::count for a switch-only column
+    bool bipolar;           ///< the slider travels either side of centre
+    Param toggle;           ///< Param::count for no switch
+    const char* swCaption;  ///< printed under the switch, or nullptr
 };
 
-/// @brief A page: its controls and how many columns to lay them out in.
-struct PageDef {
-    const PageItem* items;
+constexpr Param none = Param::count;
+
+/// @brief One of the panel's labelled modules.
+struct Module {
+    const char* title;      ///< the orange box across the top
+    const char* shortTitle; ///< used when the module is too narrow for the full name
+    const Column* columns;
     int count;
-    int columns;
 };
 
-constexpr PageItem vcoPage[] = {
-    {Param::vco1Wave, "1 WAVE"}, {Param::vco1Mix, "1 SAW/PLS"}, {Param::vco1Pw, "1 PW"},
-    {Param::vco1Tune, "1 TUNE"}, {Param::vco1Oct, "1 OCT"},
-    {Param::vco2Wave, "2 WAVE"}, {Param::vco2Mix, "2 SAW/PLS"}, {Param::vco2Pw, "2 PW"},
-    {Param::vco2Tune, "2 TUNE"}, {Param::vco2Oct, "2 OCT"},
-    {Param::vco2Sync, "2 SYNC"}, {Param::vco2Lfo, "2 LFO RNG"},
-};
-constexpr PageItem mixPage[] = {
-    {Param::mixVco1, nullptr}, {Param::mixVco2, nullptr},
-    {Param::subLevel, nullptr}, {Param::subOct, nullptr},
-    {Param::noise, nullptr}, {Param::noisePink, nullptr}, {Param::ring, nullptr},
-};
-constexpr PageItem filterPage[] = {
-    {Param::cutoff, nullptr}, {Param::reso, nullptr}, {Param::kbdTrack, nullptr}, {Param::hpf, nullptr},
-    {Param::driveModel, "DRIVE"}, {Param::driveAmt, "AMOUNT"},
-    {Param::driveTone, "DRV TONE"}, {Param::driveLevel, "DRV LVL"},
-};
-constexpr PageItem envPage[] = {
-    {Param::duoMode, nullptr}, {Param::vcaAdsr, nullptr},
-    {Param::adsrA, nullptr}, {Param::adsrD, nullptr}, {Param::adsrS, nullptr}, {Param::adsrR, nullptr},
-    {Param::arA, nullptr}, {Param::arR, nullptr},
-};
-constexpr PageItem modPage[] = {
-    {Param::lfoWave, nullptr}, {Param::lfoRate, nullptr}, {Param::lfoSync, nullptr}, {Param::lfoDiv, nullptr},
-    {Param::shSrc, nullptr}, {Param::shClk, nullptr}, {Param::shDiv, nullptr},
-    {Param::retrigMode, nullptr}, {Param::retrigDiv, nullptr},
-};
-constexpr PageItem outPage[] = {
-    {Param::outLevel, nullptr}, {Param::outPan, nullptr}, {Param::outRoute, nullptr},
-    {Param::sendChorus, nullptr}, {Param::sendDelay, nullptr},
-    {Param::chorusRate, nullptr}, {Param::chorusDepth, nullptr}, {Param::chorusMix, nullptr},
-    {Param::delayTime, nullptr}, {Param::delayFb, nullptr}, {Param::delayMix, nullptr},
-    {Param::delayStereo, nullptr}, {Param::delayPingpong, nullptr}, {Param::master, nullptr},
+/// @brief A page of modules.
+struct Panel {
+    const Module* modules;
+    int count;
 };
 
-PageDef paramsFor(int page)
+// Mod slots are addressed by what they drive; see SynthPatches::Slot.
+constexpr Param fmDepth(int slot) { return odyssey::modDepthParam(slot); }
+constexpr Param fmSrc(int slot) { return odyssey::modSrcParam(slot); }
+
+// --- VCO -------------------------------------------------------------------
+constexpr Column vco1Cols[] = {
+    {"OCT",     Param::vco1Oct,  true,  none,             nullptr},
+    {"TUNE",    Param::vco1Tune, true,  none,             nullptr},
+    {"SAW/PLS", Param::vco1Mix,  false, Param::vco1Wave,  "WAVE"},
+    {"PW",      Param::vco1Pw,   false, none,             nullptr},
+    {"FM",      fmDepth(0),      true,  fmSrc(0),         "SRC"},
+    {"PWM",     fmDepth(1),      true,  fmSrc(1),         "SRC"},
+};
+constexpr Column vco2Cols[] = {
+    {"OCT",     Param::vco2Oct,  true,  none,             nullptr},
+    {"TUNE",    Param::vco2Tune, true,  none,             nullptr},
+    {"SAW/PLS", Param::vco2Mix,  false, Param::vco2Wave,  "WAVE"},
+    {"PW",      Param::vco2Pw,   false, none,             nullptr},
+    {"FM",      fmDepth(2),      true,  fmSrc(2),         "SRC"},
+    {"PWM",     fmDepth(3),      true,  fmSrc(3),         "SRC"},
+    {nullptr,   none,            false, Param::vco2Sync,  "SYNC"},
+    {nullptr,   none,            false, Param::vco2Lfo,   "LF"},
+};
+constexpr Column noiseCols[] = {
+    {"NOISE",   Param::noise,    false, Param::noisePink, "COLOUR"},
+};
+constexpr Module vcoModules[] = {
+    {"VOLTAGE CONTROLLED OSCILLATOR 1", "VCO 1", vco1Cols, static_cast<int>(std::size(vco1Cols))},
+    {"VOLTAGE CONTROLLED OSCILLATOR 2", "VCO 2", vco2Cols, static_cast<int>(std::size(vco2Cols))},
+    {"NOISE GENERATOR", "NOISE", noiseCols, static_cast<int>(std::size(noiseCols))},
+};
+
+// --- LFO and sample & hold --------------------------------------------------
+constexpr Column lfoCols[] = {
+    {"RATE",  Param::lfoRate, false, Param::lfoWave,  "WAVE"},
+    {nullptr, none,           false, Param::lfoSync,  "SYNC"},
+    {nullptr, none,           false, Param::lfoDiv,   "DIV"},
+    {"RATE MOD", fmDepth(6),  true,  fmSrc(6),        "SRC"},
+};
+constexpr Column shCols[] = {
+    {nullptr, none, false, Param::shSrc, "SOURCE"},
+    {nullptr, none, false, Param::shClk, "CLOCK"},
+    {nullptr, none, false, Param::shDiv, "DIV"},
+};
+constexpr Column retrigCols[] = {
+    {nullptr, none, false, Param::retrigMode, "MODE"},
+    {nullptr, none, false, Param::retrigDiv,  "DIV"},
+};
+constexpr Module lfoModules[] = {
+    {"LOW FREQUENCY OSCILLATOR", "LFO", lfoCols, static_cast<int>(std::size(lfoCols))},
+    {"SAMPLE / HOLD", "S/H", shCols, static_cast<int>(std::size(shCols))},
+    {"RETRIGGER", "RETRIG", retrigCols, static_cast<int>(std::size(retrigCols))},
+};
+
+// --- filter -----------------------------------------------------------------
+constexpr Column vcfCols[] = {
+    {"CUTOFF", Param::cutoff,   false, none,     nullptr},
+    {"RESO",   Param::reso,     false, none,     nullptr},
+    {"KBD",    Param::kbdTrack, false, none,     nullptr},
+    {"FM",     fmDepth(4),      true,  fmSrc(4), "SRC"},
+};
+constexpr Column hpfCols[] = {
+    {"HPF", Param::hpf, false, none, nullptr},
+};
+constexpr Column driveCols[] = {
+    {"DRIVE", Param::driveAmt,   false, Param::driveModel, "MODEL"},
+    {"TONE",  Param::driveTone,  false, none,              nullptr},
+    {"LEVEL", Param::driveLevel, false, none,              nullptr},
+};
+constexpr Module vcfModules[] = {
+    {"VOLTAGE CONTROLLED FILTER", "VCF", vcfCols, static_cast<int>(std::size(vcfCols))},
+    {"HIGH PASS FILTER", "HPF", hpfCols, static_cast<int>(std::size(hpfCols))},
+    {"DRIVE", "DRIVE", driveCols, static_cast<int>(std::size(driveCols))},
+};
+
+// --- mixer ------------------------------------------------------------------
+constexpr Column mixCols[] = {
+    {"VCO 1", Param::mixVco1,  false, none,           nullptr},
+    {"VCO 2", Param::mixVco2,  false, none,           nullptr},
+    {"SUB",   Param::subLevel, false, Param::subOct,  "OCT"},
+    {"NOISE", Param::noise,    false, none,           nullptr},
+    {"RING",  Param::ring,     false, none,           nullptr},
+};
+constexpr Module mixModules[] = {
+    {"AUDIO MIXER", "MIXER", mixCols, static_cast<int>(std::size(mixCols))},
+};
+
+// --- envelopes --------------------------------------------------------------
+constexpr Column adsrCols[] = {
+    {"ATTACK",  Param::adsrA, false, none, nullptr},
+    {"DECAY",   Param::adsrD, false, none, nullptr},
+    {"SUSTAIN", Param::adsrS, false, none, nullptr},
+    {"RELEASE", Param::adsrR, false, none, nullptr},
+};
+constexpr Column arCols[] = {
+    {"ATTACK",  Param::arA, false, none, nullptr},
+    {"RELEASE", Param::arR, false, none, nullptr},
+};
+constexpr Column vcaCols[] = {
+    {"VCA MOD", fmDepth(5), true,  fmSrc(5),        "SRC"},
+    {nullptr,   none,       false, Param::vcaAdsr,  "VCA"},
+    {nullptr,   none,       false, Param::duoMode,  "VOICE"},
+};
+constexpr Module envModules[] = {
+    {"ADSR ENVELOPE GENERATOR", "ADSR", adsrCols, static_cast<int>(std::size(adsrCols))},
+    {"AR ENVELOPE GENERATOR", "AR", arCols, static_cast<int>(std::size(arCols))},
+    {"VOLTAGE CONTROLLED AMPLIFIER", "VCA", vcaCols, static_cast<int>(std::size(vcaCols))},
+};
+
+// --- effects and output -----------------------------------------------------
+constexpr Column chorusCols[] = {
+    {"RATE",  Param::chorusRate,  false, none, nullptr},
+    {"DEPTH", Param::chorusDepth, false, none, nullptr},
+    {"MIX",   Param::chorusMix,   false, none, nullptr},
+};
+constexpr Column delayCols[] = {
+    {"TIME", Param::delayTime, false, none,                   nullptr},
+    {"FB",   Param::delayFb,   false, none,                   nullptr},
+    {"MIX",  Param::delayMix,  false, none,                   nullptr},
+    {nullptr, none,            false, Param::delayStereo,     "ST"},
+    {nullptr, none,            false, Param::delayPingpong,   "PP"},
+};
+constexpr Column outCols[] = {
+    {"LEVEL",  Param::outLevel,   false, Param::outRoute, "ROUTE"},
+    {"PAN",    Param::outPan,     true,  none,            nullptr},
+    {"CHORUS", Param::sendChorus, false, none,            nullptr},
+    {"DELAY",  Param::sendDelay,  false, none,            nullptr},
+    {"MASTER", Param::master,     false, none,            nullptr},
+};
+constexpr Module fxModules[] = {
+    {"CHORUS", "CHORUS", chorusCols, static_cast<int>(std::size(chorusCols))},
+    {"BBD DELAY", "DELAY", delayCols, static_cast<int>(std::size(delayCols))},
+    {"OUTPUT", "OUT", outCols, static_cast<int>(std::size(outCols))},
+};
+
+Panel panelFor(int page)
 {
     switch (page) {
-        case 1: return {vcoPage, static_cast<int>(std::size(vcoPage)), 5};
-        case 2: return {mixPage, static_cast<int>(std::size(mixPage)), 4};
-        case 3: return {filterPage, static_cast<int>(std::size(filterPage)), 4};
-        case 4: return {envPage, static_cast<int>(std::size(envPage)), 4};
-        case 5: return {modPage, static_cast<int>(std::size(modPage)), 5};
-        case 6: return {outPage, static_cast<int>(std::size(outPage)), 5};
-        default: return {nullptr, 0, 1};
+        case 1: return {vcoModules, static_cast<int>(std::size(vcoModules))};
+        case 2: return {lfoModules, static_cast<int>(std::size(lfoModules))};
+        case 3: return {vcfModules, static_cast<int>(std::size(vcfModules))};
+        case 4: return {mixModules, static_cast<int>(std::size(mixModules))};
+        case 5: return {envModules, static_cast<int>(std::size(envModules))};
+        case 6: return {fxModules, static_cast<int>(std::size(fxModules))};
+        default: return {nullptr, 0};
     }
-}
-
-/// @brief Whether @p id is one of the global parameters, shared by every voice.
-bool isGlobal(Param id)
-{
-    return static_cast<std::uint16_t>(id) >= static_cast<std::uint16_t>(Param::chorusRate);
-}
-
-/// @brief Position of @p id in the shared table, or -1.
-int tableIndex(Param id)
-{
-    for (std::size_t i = 0; i < odyssey::paramInfoCount; ++i)
-        if (odyssey::paramInfoTable[i].id == id) return static_cast<int>(i);
-    return -1;
 }
 
 /// @brief Whether a MIDI note is a black key, for shading the roll.
@@ -151,39 +249,115 @@ void SynthView::valueText(Param id, char* out, std::size_t n) const
     else                       std::snprintf(out, n, "%.2f%s", value, info->unit);
 }
 
-void SynthView::paramCell(Param id, const char* labelOverride, ImVec2 pos, ImVec2 size)
+/// @brief Draw one column: a value, a slider, its caption and the switch beneath.
+void SynthView::drawColumn(const void* columnPtr, ImVec2 pos, ImVec2 size, float swH)
 {
-    const ParamInfo* info = odyssey::paramInfo(id);
-    if (info == nullptr) return;
-    const char* label = labelOverride != nullptr ? labelOverride : info->label;
+    const auto& col = *static_cast<const Column*>(columnPtr);
+    const float capH = Theme::px(11.0f);
+    const float gap = Theme::px(2.0f);
 
-    char text[24];
-    valueText(id, text, sizeof text);
-    const std::uint16_t raw = patches.raw(voice, id);
+    float y = pos.y;
+    if (col.slider != none) {
+        const ParamInfo* info = odyssey::paramInfo(col.slider);
+        char text[24];
+        valueText(col.slider, text, sizeof text);
+        widgets::textCentered(ImVec2(pos.x, y), ImVec2(pos.x + size.x, y + capH), text,
+                              Theme::baseFontSize * 0.52f, Theme::ink(Theme::textAlpha));
+        y += capH;
 
-    ImGui::PushID(static_cast<int>(id));
-    ImGui::SetCursorScreenPos(pos);
-
-    if (info->kind == ParamKind::continuous) {
-        float t = static_cast<float>(raw) / 65535.0f;
-        if (widgets::hexSlider("p", size, &t, text, label, widgets::Side::bottom)) {
-            const auto next = static_cast<std::uint16_t>(std::clamp(t, 0.0f, 1.0f) * 65535.0f);
-            patches.set(voice, id, next);
-            link.setParam(voice, id, next);
+        const float sliderH = size.y - capH - capH - swH - gap * 2.0f;
+        if (sliderH > Theme::px(20.0f) && info != nullptr) {
+            float v = static_cast<float>(patches.raw(voice, col.slider)) / 65535.0f;
+            ImGui::PushID(static_cast<int>(col.slider));
+            ImGui::SetCursorScreenPos(ImVec2(pos.x, y));
+            if (widgets::panelSlider("s", ImVec2(size.x, sliderH), &v, col.bipolar)) {
+                const auto next = static_cast<std::uint16_t>(std::clamp(v, 0.0f, 1.0f) * 65535.0f);
+                patches.set(voice, col.slider, next);
+                link.setParam(voice, col.slider, next);
+            }
+            ImGui::PopID();
         }
+        y += sliderH + gap;
+        if (col.caption != nullptr)
+            widgets::textCentered(ImVec2(pos.x, y), ImVec2(pos.x + size.x, y + capH), col.caption,
+                                  Theme::baseFontSize * 0.55f, Theme::ink(Theme::labelAlpha));
+        y += capH + gap;
     } else {
-        // Tapping steps to the next option: compact, and the label says where you are.
-        const int count = static_cast<int>(info->max) + 1;
-        const int current = odyssey::choiceOf(raw, count);
-        char caption[40];
-        std::snprintf(caption, sizeof caption, "%s\n%s", label, text);
-        if (widgets::button("p", caption, size, false)) {
-            const auto value = odyssey::paramFromValue(*info, static_cast<float>((current + 1) % count));
-            patches.set(voice, id, value);
-            link.setParam(voice, id, value);
-        }
+        // a switch on its own sits where the slider's foot would be
+        y = pos.y + size.y - swH;
+    }
+
+    if (col.toggle == none) return;
+    const ParamInfo* info = odyssey::paramInfo(col.toggle);
+    if (info == nullptr) return;
+    const int count = info->kind == ParamKind::continuous ? 2 : static_cast<int>(info->max) + 1;
+    int index = odyssey::choiceOf(patches.raw(voice, col.toggle), count);
+    ImGui::PushID(static_cast<int>(col.toggle) + 4096);
+    ImGui::SetCursorScreenPos(ImVec2(pos.x, y));
+    if (widgets::panelSwitch("w", ImVec2(size.x, swH), col.swCaption, info->options, count, &index)) {
+        const auto value = odyssey::paramFromValue(*info, static_cast<float>(index));
+        patches.set(voice, col.toggle, value);
+        link.setParam(voice, col.toggle, value);
     }
     ImGui::PopID();
+}
+
+void SynthView::drawPanel(ImVec2 pos, ImVec2 size)
+{
+    const Panel panel = panelFor(static_cast<int>(page));
+    if (panel.count == 0) return;
+
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    const float gap = Theme::px(5.0f);
+    const float titleH = Theme::px(15.0f);
+
+    // One switch row height for the whole page, whether or not a given column has a
+    // switch, so every slider is the same length and the captions share a baseline
+    // right across the panel.
+    int columnsTotal = 0;
+    bool anySwitch = false;
+    for (int m = 0; m < panel.count; ++m) {
+        columnsTotal += panel.modules[m].count;
+        for (int c = 0; c < panel.modules[m].count; ++c)
+            if (panel.modules[m].columns[c].toggle != none) anySwitch = true;
+    }
+    if (columnsTotal == 0) return;
+    const float swH = anySwitch ? Theme::px(30.0f) : 0.0f;
+
+    // Modules take the width their columns need, so every slider on the page is the
+    // same size. A column is capped, though: a page with only a few of them would
+    // otherwise stretch them into something that no longer reads as a panel slider,
+    // so a narrow page is centred instead.
+    const float spare = size.x - static_cast<float>(panel.count - 1) * gap;
+    const float colW = std::min(spare / static_cast<float>(columnsTotal), Theme::px(58.0f));
+    const float used = colW * static_cast<float>(columnsTotal) +
+                       static_cast<float>(panel.count - 1) * gap;
+
+    float x = pos.x + (size.x - used) * 0.5f;
+    for (int m = 0; m < panel.count; ++m) {
+        const Module& mod = panel.modules[m];
+        const float w = colW * static_cast<float>(mod.count);
+
+        // the module's own panel area, then its orange name box
+        draw->AddRectFilled(ImVec2(x, pos.y), ImVec2(x + w, pos.y + size.y),
+                            Theme::ink(Theme::idleAlpha * 0.5f), Theme::px(4.0f));
+        draw->AddRectFilled(ImVec2(x, pos.y), ImVec2(x + w, pos.y + titleH),
+                            Theme::accent(Theme::enabledAlpha), Theme::px(4.0f));
+        const float titleFont = Theme::baseFontSize * 0.5f;
+        const float room = w - Theme::px(6.0f);
+        const char* name = widgets::textSize(mod.title, titleFont).x <= room ? mod.title
+                                                                             : mod.shortTitle;
+        widgets::textCentered(ImVec2(x + Theme::px(3.0f), pos.y),
+                              ImVec2(x + w - Theme::px(3.0f), pos.y + titleH), name,
+                              titleFont, Theme::onEnabled());
+
+        const float innerY = pos.y + titleH + Theme::px(3.0f);
+        const float innerH = size.y - titleH - Theme::px(5.0f);
+        for (int c = 0; c < mod.count; ++c)
+            drawColumn(&mod.columns[c], ImVec2(x + static_cast<float>(c) * colW, innerY),
+                       ImVec2(colW, innerH), swH);
+        x += w + gap;
+    }
 }
 
 void SynthView::drawHeader(ImVec2 pos, ImVec2 size)
@@ -232,7 +406,7 @@ void SynthView::drawFooter(ImVec2 pos, ImVec2 size)
         const int pages = (roll.length() + stepsPerPage - 1) / stepsPerPage;
         char label[24];
 
-        std::snprintf(label, sizeof label, "PAGE %d/%d", stepPage + 1, std::max(1, pages));
+        std::snprintf(label, sizeof label, "PAGE %d/%d", stepPage + 1, std::min(99, std::max(1, pages)));
         ImGui::PushID(1);
         if (widgets::button("f", label, cell(Theme::px(92.0f)))) stepPage = (stepPage + 1) % std::max(1, pages);
         ImGui::PopID();
@@ -411,24 +585,6 @@ void SynthView::drawRoll(ImVec2 pos, ImVec2 size)
 
 }
 
-void SynthView::drawParamPage(ImVec2 pos, ImVec2 size)
-{
-    const PageDef list = paramsFor(static_cast<int>(page));
-    if (list.count == 0) return;
-
-    const float gap = Theme::px(6.0f);
-    const int columns = std::max(1, list.columns);
-    const int rows = (list.count + columns - 1) / columns;
-    const float cellW = (size.x - static_cast<float>(columns - 1) * gap) / static_cast<float>(columns);
-    const float cellH = (size.y - static_cast<float>(rows - 1) * gap) / static_cast<float>(rows);
-
-    for (int i = 0; i < list.count; ++i) {
-        const float x = pos.x + static_cast<float>(i % columns) * (cellW + gap);
-        const float y = pos.y + static_cast<float>(i / columns) * (cellH + gap);
-        paramCell(list.items[i].id, list.items[i].label, ImVec2(x, y), ImVec2(cellW, cellH));
-    }
-}
-
 void SynthView::draw(ImVec2 pos, ImVec2 size)
 {
     const float pad = Theme::px(6.0f);
@@ -446,7 +602,7 @@ void SynthView::draw(ImVec2 pos, ImVec2 size)
         if (page == Page::roll)
             drawRoll(bodyPos, bodySize);
         else
-            drawParamPage(bodyPos, bodySize);
+            drawPanel(bodyPos, bodySize);
     }
 
     drawFooter(ImVec2(at.x, at.y + inner.y - footerH), ImVec2(inner.x, footerH));

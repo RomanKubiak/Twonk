@@ -59,6 +59,27 @@ struct __attribute__((packed)) LinkSet {
     std::uint16_t value;    ///< 0..65535
 };
 
+/// @brief The parameter id of a mod-matrix slot's source.
+/// @param slot 0..modSlots-1.
+inline constexpr Param modSrcParam(int slot) {
+    return static_cast<Param>(static_cast<int>(Param::modBase) + slot * 3 + 0);
+}
+/// @brief The parameter id of a mod-matrix slot's destination.
+inline constexpr Param modDstParam(int slot) {
+    return static_cast<Param>(static_cast<int>(Param::modBase) + slot * 3 + 1);
+}
+/// @brief The parameter id of a mod-matrix slot's depth (bipolar, -1..1).
+inline constexpr Param modDepthParam(int slot) {
+    return static_cast<Param>(static_cast<int>(Param::modBase) + slot * 3 + 2);
+}
+
+/// @brief Whether @p id addresses a mod-matrix slot rather than a named parameter.
+inline constexpr bool isModParam(Param id) {
+    const auto raw = static_cast<std::uint16_t>(id);
+    return raw >= static_cast<std::uint16_t>(Param::modBase) &&
+           raw < static_cast<std::uint16_t>(Param::modEnd);
+}
+
 /// @brief Which of @p count options a 0..65535 parameter value selects.
 ///
 /// Options are spread over the range in equal bands, the same way a continuous

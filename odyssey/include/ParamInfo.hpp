@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "Patch.hpp"
 #include "Proto.hpp"
 
 namespace odyssey {
@@ -140,10 +141,30 @@ inline constexpr ParamInfo paramInfoTable[] = {
 
 inline constexpr std::size_t paramInfoCount = sizeof paramInfoTable / sizeof paramInfoTable[0];
 
+// The mod-matrix slots are all the same three shapes, so they are described once
+// rather than listed per slot. Their @ref ParamInfo::id is the base of the matrix,
+// not the slot's own id: nothing reads it, and a lookup goes the other way.
+inline constexpr ParamInfo modSrcInfo{Param::modBase, "SRC", ParamKind::choice, 0.0f,
+                                      static_cast<float>(static_cast<int>(ModSrc::count) - 1),
+                                      "", detail::modSrcNames,
+                                      static_cast<float>(static_cast<int>(ModSrc::lfo))};
+inline constexpr ParamInfo modDstInfo{Param::modBase, "DST", ParamKind::choice, 0.0f,
+                                      static_cast<float>(static_cast<int>(ModDst::count) - 1),
+                                      "", detail::modDstNames, 0.0f};
+inline constexpr ParamInfo modDepthInfo{Param::modBase, "DEPTH", ParamKind::continuous,
+                                        -1.0f, 1.0f, "", nullptr, 0.0f};
+
 /// @brief Look a parameter up.
 /// @param id the parameter.
-/// @return its metadata, or nullptr if it is not in the table (a mod slot).
+/// @return its metadata, or nullptr if there is none.
 inline const ParamInfo* paramInfo(Param id) {
+    if (isModParam(id)) {
+        switch ((static_cast<int>(id) - static_cast<int>(Param::modBase)) % 3) {
+            case 0: return &modSrcInfo;
+            case 1: return &modDstInfo;
+            default: return &modDepthInfo;
+        }
+    }
     for (std::size_t i = 0; i < paramInfoCount; i++)
         if (paramInfoTable[i].id == id) return &paramInfoTable[i];
     return nullptr;

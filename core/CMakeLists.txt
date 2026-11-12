@@ -111,6 +111,8 @@ add_executable(groovecan
     src/Widgets/HexOptions.cpp
     src/Widgets/Stepper.cpp
     src/Widgets/Slider.cpp
+    src/Widgets/PanelSlider.cpp
+    src/Widgets/PanelSwitch.cpp
     src/Widgets/BipolarSlider.cpp
     src/Widgets/HexSlider.cpp
     src/Widgets/HexPetal.cpp

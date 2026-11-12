@@ -46,14 +46,17 @@ private:
     void drawHeader(ImVec2 pos, ImVec2 size);
     void drawFooter(ImVec2 pos, ImVec2 size);
     void drawRoll(ImVec2 pos, ImVec2 size);
-    void drawParamPage(ImVec2 pos, ImVec2 size);
 
-    /// @brief Draw one parameter's control, and send it if it changed.
-    /// @param id the parameter.
-    /// @param labelOverride a caption for this page, or nullptr for the parameter's own.
-    /// @param pos top-left of the cell.
-    /// @param size cell size.
-    void paramCell(odyssey::Param id, const char* labelOverride, ImVec2 pos, ImVec2 size);
+    /// @brief Draw a page of the panel: its modules, their sliders and switches.
+    void drawPanel(ImVec2 pos, ImVec2 size);
+
+    /// @brief Draw one column of a module.
+    /// @param columnPtr the Column to draw, kept opaque so the layout tables stay in the .cpp.
+    /// @param pos top-left of the column.
+    /// @param size column size.
+    /// @param switchHeight height reserved for the switch row, the same for every column of
+    ///        a module so the sliders match and the captions line up.
+    void drawColumn(const void* columnPtr, ImVec2 pos, ImVec2 size, float switchHeight);
 
     /// @brief Format @p id's current value for display.
     void valueText(odyssey::Param id, char* out, std::size_t n) const;

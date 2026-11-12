@@ -164,6 +164,21 @@ std::string Session::captureSynth() const
                        std::to_string(value) + "\n";
         }
     }
+    // The mod slots are not in the table - they are all the same three shapes - so
+    // they are written here, in the same record form and against the same rule of
+    // only writing what differs from the default.
+    for (int i = 0; i < SynthPatches::modSlots * 3; ++i) {
+        const auto id = static_cast<odyssey::Param>(
+            static_cast<int>(odyssey::Param::modBase) + i);
+        const std::uint16_t def = SynthPatches::modDefault(id);
+        for (int v = 0; v < SynthPatches::voiceCount; ++v) {
+            const std::uint16_t value = patches.modValues(v)[static_cast<std::size_t>(i)];
+            if (value != def)
+                out += "patch " + std::to_string(v) + " " +
+                       std::to_string(static_cast<unsigned>(id)) + " " +
+                       std::to_string(value) + "\n";
+        }
+    }
     return out;
 }
 
