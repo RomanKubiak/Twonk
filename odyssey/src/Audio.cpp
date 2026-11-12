@@ -31,7 +31,8 @@ void Audio::render(int bank) {
     for (int i = 0; i < audioBlock; i++) {
         auto l = static_cast<std::uint16_t>(toI16(renderLeft[i]));
         auto r = static_cast<std::uint16_t>(toI16(renderRight[i]));
-        buf[bank][i] = (static_cast<std::uint32_t>(l) << 16) | r;
+        buf[bank][2 * i] = static_cast<std::uint32_t>(l) << 16;      // left slot
+        buf[bank][2 * i + 1] = static_cast<std::uint32_t>(r) << 16;  // right slot
     }
 }
 
@@ -40,7 +41,7 @@ void Audio::dmaIrq() {
         if (dma_channel_get_irq0_status(dmaCh[b])) {
             dma_channel_acknowledge_irq0(dmaCh[b]);
             dma_channel_set_read_addr(dmaCh[b], buf[b], false);
-            dma_channel_set_trans_count(dmaCh[b], audioBlock, false);
+            dma_channel_set_trans_count(dmaCh[b], audioBlock * 2, false);
             render(b);
         }
     }
@@ -57,8 +58,8 @@ void Audio::init(Engine& engineRef) {
     sm = static_cast<unsigned>(pio_claim_unused_sm(pio, true));
     i2s_out_program_init(pio, sm, offset, board::pinI2sDin, board::pinI2sBck);
 
-    // 64 PIO cycles per stereo frame; divider has 8 fractional bits.
-    float div = static_cast<float>(clock_get_hz(clk_sys)) / (64.0f * sampleRate);
+    // 128 PIO cycles per stereo frame (64 BCK, 2 cycles each).
+    float div = static_cast<float>(clock_get_hz(clk_sys)) / (128.0f * sampleRate);
     pio_sm_set_clkdiv(pio, sm, div);
 
     for (int b = 0; b < 2; b++) {
@@ -72,7 +73,7 @@ void Audio::init(Engine& engineRef) {
         channel_config_set_write_increment(&c, false);
         channel_config_set_dreq(&c, pio_get_dreq(pio, sm, true));
         channel_config_set_chain_to(&c, dmaCh[b ^ 1]);
-        dma_channel_configure(dmaCh[b], &c, &pio->txf[sm], buf[b], audioBlock, false);
+        dma_channel_configure(dmaCh[b], &c, &pio->txf[sm], buf[b], audioBlock * 2, false);
         dma_channel_set_irq0_enabled(dmaCh[b], true);
     }
 

@@ -1,5 +1,6 @@
 #include "Engine.hpp"
 
+#include "Fast.hpp"
 #include "Proto.hpp"
 #include "pico/time.h"
 
@@ -238,6 +239,15 @@ void Engine::renderBlock(float* left, float* right) {
         busR[n] += dr * delayReturn;
     }
     const std::uint32_t t3 = time_us_32();
+
+    if (testTone > 0.0f) {      // a known signal instead of the synth
+        const float step = 1000.0f / static_cast<float>(sampleRate);
+        for (int n = 0; n < audioBlock; n++) {
+            busL[n] = busR[n] = fast::sinTurns(tonePhase) * testTone;
+            tonePhase += step;
+            if (tonePhase >= 1.0f) tonePhase -= 1.0f;
+        }
+    }
 
     float blockPeak = 0.0f;
     for (int n = 0; n < audioBlock; n++) {

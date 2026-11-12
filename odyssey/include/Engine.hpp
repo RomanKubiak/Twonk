@@ -76,6 +76,13 @@ public:
     std::uint32_t chorusPercent() const { return chorusLoad; }
     /// @brief Share the BBD delay took.
     std::uint32_t delayPercent() const { return delayLoad; }
+    /// @brief Replace the output with a 1 kHz sine of @p amplitude (0 = off).
+    ///
+    /// A known signal straight into the I2S, bypassing the voices and effects,
+    /// so the DAC and the analogue path can be checked against a level the
+    /// firmware chose exactly.
+    void setTestTone(float amplitude) { testTone = amplitude; }
+
     /// @brief Absolute peak of the last rendered block, 0..1.
     float outputPeak() const { return peak; }
     /// @brief Blocks rendered since start. The I2S clock paces this, so the host
@@ -107,6 +114,8 @@ private:
     std::uint32_t activeCount = 0;
     std::uint32_t blocks = 0;
     float peak = 0.0f;
+    float testTone = 0.0f;      ///< test-tone amplitude, 0 = off
+    float tonePhase = 0.0f;     ///< its phase, in turns
 
     // per-block scratch: the stage buses and the clock phase per sample
     std::array<float, audioBlock> busL{}, busR{}, busChorus{}, busDelay{}, clockAt{};

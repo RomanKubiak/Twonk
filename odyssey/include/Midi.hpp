@@ -51,6 +51,7 @@ public:
     static constexpr unsigned ccChorusLoad = 25;   ///< load share of the chorus.
     static constexpr unsigned ccDelayLoad = 26;    ///< load share of the BBD delay.
     static constexpr unsigned ccPins = 28;         ///< I2S pads seen toggling, as a bit mask.
+    static constexpr unsigned ccTestTone = 30;     ///< in: 1 kHz test tone level, 0 = off.
     static constexpr unsigned ccPeak = 29;         ///< output peak of the last block, 0..127.
     static constexpr unsigned ccBlockRate = 27;    ///< blocks rendered per 100 ms (75 at 48 kHz).
 

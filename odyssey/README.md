@@ -15,8 +15,9 @@ members and methods, and Doxygen `///` comments.
 > USB-MIDI enumerates, 8 MB of PSRAM is detected *and* verified by a read/write
 > test, I2S clocks at exactly 48 kHz (75 blocks of 64 frames per 100 ms), all
 > three I2S pads toggle, and a note produces signal at the engine output.
-> **Not yet confirmed: sound out of the PCM5102** - nothing reached the Pi's
-> audio input, so the DAC wiring still needs checking (see *Wiring*).
+> **Sound out of the PCM5102 is confirmed**: recorded back through the Pi, a
+> 1 kHz test tone measures 1000.1 Hz and the arpeggio's notes land on MIDI
+> 52.00 / 55.00 / 60.00 / 64.00.
 > **Only one voice currently fits**: see *Measured load*. The DSP voicings (BBD
 > coefficients, drive models, resonance) are still first-order `TODO`s.
 
@@ -92,6 +93,12 @@ with nothing but `amidi -d`, or let `core/` read it:
 | 27 | blocks rendered per 100 ms (75 = exactly 48 kHz) |
 | 28 | I2S pads seen toggling: bit 0 BCK, 1 LRCK, 2 DIN |
 | 29 | output peak of the last block, 0..127 |
+| 30 | **in**: 1 kHz test tone level - 0 off, else decibels (127 = full scale, 1 = -75 dBFS) |
+
+CC 30 replaces the whole synth with a 1 kHz sine of a level the firmware picked
+exactly, which is how the I2S frame bug below was found and how to tell a
+firmware problem from an analogue one. [tools/notes.sh](tools/notes.sh) plays a
+looping arpeggio (or `drone`) for probing the wiring.
 
 CC 27 and 28 are the end-to-end check on the audio path: 75 means the I2S clock
 paces the DMA at the right rate, and 7 means all three pads are moving (DIN only
@@ -148,6 +155,15 @@ delay are global sends. [`Audio`](include/Audio.hpp) drives I2S (16-bit stereo,
 from the DMA IRQ on **core 1**; **core 0** runs USB ([Main.cpp](src/Main.cpp),
 [i2s.pio](src/i2s.pio)). The whole program runs from SRAM
 (`pico_set_binary_type(copy_to_ram)`), so XIP stalls never reach the audio IRQ.
+
+## I2S frame size
+
+The PCM5102A is clocked at **64 BCK per frame** (32 bits per channel, the
+16-bit sample in the top half), not 32. With SCK tied low the DAC runs its
+internal PLL off BCK, and at 32 BCK per frame it misreads the stream: a 1 kHz
+sine came back as a full-scale buzz at 2 kHz, rising to 4 kHz as the amplitude
+rose - the word boundary landing in the wrong place, so the samples overflowed.
+At 64 BCK the same tone reproduces at 1000.1 Hz at every level.
 
 ## Wiring the PCM5102
 
@@ -208,9 +224,9 @@ docs/               pcm5102-wiring.svg
 1. **Get a voice under ~15 %**: move modulation and coefficient updates to a
    control rate and keep the per-sample loop to the oscillators, filter and VCA
    (see *Measured load*). This is what blocks running 4 voices.
-2. **Confirm sound out of the PCM5102.** The firmware drives valid I2S (CC 27 =
-   75, CC 28 = 7), but nothing reached the Pi's audio input, so check the DAC
-   wiring - XSMT high and SCK grounded above all.
+2. The analogue path into the Pi is in heavy overload: a tone the DAC emits at
+   about 4 mVrms already records as a hard square, so there is roughly +50 dB in
+   front of the ADC. Nothing to fix in firmware - the DAC wants a **line** input.
 3. Calibrate the drive voicings and the BBD filters against the real circuits.
 4. Define the bulk-link telemetry frame (scope/meters) and the core-side driver.
 5. Replace the placeholder USB VID:PID (0xCAFE:0x4005) before any release; it is

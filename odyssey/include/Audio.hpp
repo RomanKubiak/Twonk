@@ -11,7 +11,8 @@ namespace odyssey {
 class Engine;
 
 /// @brief Drives the PCM5102 over I2S, rendering @ref audioBlock frames per DMA
-/// IRQ by calling Engine::renderBlock. 16-bit stereo at @ref sampleRate.
+/// IRQ by calling Engine::renderBlock. 16-bit samples in 32-bit I2S slots at
+/// @ref sampleRate.
 ///
 /// @note Construct and @ref init this on the core that should service the audio
 /// IRQ (core 1 in this firmware).
@@ -27,7 +28,9 @@ private:
     void render(int bank);
 
     Engine* engine = nullptr;
-    std::uint32_t buf[2][audioBlock]{};     ///< I2S frames, L high / R low
+    /// Two 32-bit words per frame (left then right), each holding the 16-bit
+    /// sample in its top half; see src/i2s.pio.
+    std::uint32_t buf[2][audioBlock * 2]{};
     int dmaCh[2]{};
     unsigned sm = 0;
     float renderLeft[audioBlock]{};

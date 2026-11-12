@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "Engine.hpp"
+#include "Fast.hpp"
 #include "tusb.h"
 
 namespace odyssey {
@@ -17,7 +18,16 @@ void Midi::task() {
         switch (status & 0xF0) {
             case 0x90: engine->noteOn(chan, d1, d2); break;
             case 0x80: engine->noteOff(chan, d1); break;
-            case 0xB0: engine->controlChange(chan, d1, d2); break;
+            case 0xB0:
+                if (chan == statusChannel && d1 == ccTestTone)
+                    // 0 off, else 1..127 as decibels: 127 = full scale, 1 = -75 dBFS,
+                    // wide enough to find a level an over-sensitive input can take
+                    engine->setTestTone(d2 == 0 ? 0.0f
+                                                : fast::exp2((static_cast<float>(d2) - 127.0f) *
+                                                             (0.6f / 6.0205999f)));
+                else
+                    engine->controlChange(chan, d1, d2);
+                break;
             case 0xE0: engine->pitchBend(chan, static_cast<std::int16_t>(((d2 << 7) | d1) - 8192)); break;
             case 0xF0:
                 switch (status) {
