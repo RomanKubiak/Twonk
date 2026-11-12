@@ -29,6 +29,7 @@ struct Column {
     bool bipolar;           ///< the slider travels either side of centre
     Param toggle;           ///< Param::count for no switch
     const char* swCaption;  ///< printed under the switch, or nullptr
+    widgets::CapColour cap; ///< what the slider does, as the panel colours it
 };
 
 constexpr Param none = Param::count;
@@ -53,25 +54,25 @@ constexpr Param fmSrc(int slot) { return odyssey::modSrcParam(slot); }
 
 // --- VCO -------------------------------------------------------------------
 constexpr Column vco1Cols[] = {
-    {"OCT",     Param::vco1Oct,  true,  none,             nullptr},
-    {"TUNE",    Param::vco1Tune, true,  none,             nullptr},
-    {"SAW/PLS", Param::vco1Mix,  false, Param::vco1Wave,  "WAVE"},
-    {"PW",      Param::vco1Pw,   false, none,             nullptr},
-    {"FM",      fmDepth(0),      true,  fmSrc(0),         "SRC"},
-    {"PWM",     fmDepth(1),      true,  fmSrc(1),         "SRC"},
+    {"OCT",     Param::vco1Oct,  true,  none,             nullptr, widgets::CapColour::blue},
+    {"TUNE",    Param::vco1Tune, true,  none,             nullptr, widgets::CapColour::blue},
+    {"SAW/PLS", Param::vco1Mix,  false, Param::vco1Wave,  "WAVE", widgets::CapColour::blue},
+    {"PW",      Param::vco1Pw,   false, none,             nullptr, widgets::CapColour::blue},
+    {"FM",      fmDepth(0),      true,  fmSrc(0),         "SRC", widgets::CapColour::salmon},
+    {"PWM",     fmDepth(1),      true,  fmSrc(1),         "SRC", widgets::CapColour::salmon},
 };
 constexpr Column vco2Cols[] = {
-    {"OCT",     Param::vco2Oct,  true,  none,             nullptr},
-    {"TUNE",    Param::vco2Tune, true,  none,             nullptr},
-    {"SAW/PLS", Param::vco2Mix,  false, Param::vco2Wave,  "WAVE"},
-    {"PW",      Param::vco2Pw,   false, none,             nullptr},
-    {"FM",      fmDepth(2),      true,  fmSrc(2),         "SRC"},
-    {"PWM",     fmDepth(3),      true,  fmSrc(3),         "SRC"},
-    {nullptr,   none,            false, Param::vco2Sync,  "SYNC"},
-    {nullptr,   none,            false, Param::vco2Lfo,   "LF"},
+    {"OCT",     Param::vco2Oct,  true,  none,             nullptr, widgets::CapColour::teal},
+    {"TUNE",    Param::vco2Tune, true,  none,             nullptr, widgets::CapColour::teal},
+    {"SAW/PLS", Param::vco2Mix,  false, Param::vco2Wave,  "WAVE", widgets::CapColour::teal},
+    {"PW",      Param::vco2Pw,   false, none,             nullptr, widgets::CapColour::teal},
+    {"FM",      fmDepth(2),      true,  fmSrc(2),         "SRC", widgets::CapColour::salmon},
+    {"PWM",     fmDepth(3),      true,  fmSrc(3),         "SRC", widgets::CapColour::salmon},
+    {nullptr,   none,            false, Param::vco2Sync,  "SYNC", widgets::CapColour::teal},
+    {nullptr,   none,            false, Param::vco2Lfo,   "LF", widgets::CapColour::teal},
 };
 constexpr Column noiseCols[] = {
-    {"NOISE",   Param::noise,    false, Param::noisePink, "COLOUR"},
+    {"NOISE",   Param::noise,    false, Param::noisePink, "COLOUR", widgets::CapColour::grey},
 };
 constexpr Module vcoModules[] = {
     {"VOLTAGE CONTROLLED OSCILLATOR 1", "VCO 1", vco1Cols, static_cast<int>(std::size(vco1Cols))},
@@ -81,19 +82,19 @@ constexpr Module vcoModules[] = {
 
 // --- LFO and sample & hold --------------------------------------------------
 constexpr Column lfoCols[] = {
-    {"RATE",  Param::lfoRate, false, Param::lfoWave,  "WAVE"},
-    {nullptr, none,           false, Param::lfoSync,  "SYNC"},
-    {nullptr, none,           false, Param::lfoDiv,   "DIV"},
-    {"RATE MOD", fmDepth(6),  true,  fmSrc(6),        "SRC"},
+    {"RATE",  Param::lfoRate, false, Param::lfoWave,  "WAVE", widgets::CapColour::salmon},
+    {nullptr, none,           false, Param::lfoSync,  "SYNC", widgets::CapColour::salmon},
+    {nullptr, none,           false, Param::lfoDiv,   "DIV", widgets::CapColour::salmon},
+    {"RATE MOD", fmDepth(6),  true,  fmSrc(6),        "SRC", widgets::CapColour::salmon},
 };
 constexpr Column shCols[] = {
-    {nullptr, none, false, Param::shSrc, "SOURCE"},
-    {nullptr, none, false, Param::shClk, "CLOCK"},
-    {nullptr, none, false, Param::shDiv, "DIV"},
+    {nullptr, none, false, Param::shSrc, "SOURCE", widgets::CapColour::yellow},
+    {nullptr, none, false, Param::shClk, "CLOCK", widgets::CapColour::yellow},
+    {nullptr, none, false, Param::shDiv, "DIV", widgets::CapColour::yellow},
 };
 constexpr Column retrigCols[] = {
-    {nullptr, none, false, Param::retrigMode, "MODE"},
-    {nullptr, none, false, Param::retrigDiv,  "DIV"},
+    {nullptr, none, false, Param::retrigMode, "MODE", widgets::CapColour::yellow},
+    {nullptr, none, false, Param::retrigDiv,  "DIV", widgets::CapColour::yellow},
 };
 constexpr Module lfoModules[] = {
     {"LOW FREQUENCY OSCILLATOR", "LFO", lfoCols, static_cast<int>(std::size(lfoCols))},
@@ -103,18 +104,18 @@ constexpr Module lfoModules[] = {
 
 // --- filter -----------------------------------------------------------------
 constexpr Column vcfCols[] = {
-    {"CUTOFF", Param::cutoff,   false, none,     nullptr},
-    {"RESO",   Param::reso,     false, none,     nullptr},
-    {"KBD",    Param::kbdTrack, false, none,     nullptr},
-    {"FM",     fmDepth(4),      true,  fmSrc(4), "SRC"},
+    {"CUTOFF", Param::cutoff,   false, none,     nullptr, widgets::CapColour::grey},
+    {"RESO",   Param::reso,     false, none,     nullptr, widgets::CapColour::grey},
+    {"KBD",    Param::kbdTrack, false, none,     nullptr, widgets::CapColour::grey},
+    {"FM",     fmDepth(4),      true,  fmSrc(4), "SRC", widgets::CapColour::salmon},
 };
 constexpr Column hpfCols[] = {
-    {"HPF", Param::hpf, false, none, nullptr},
+    {"HPF", Param::hpf, false, none, nullptr, widgets::CapColour::grey},
 };
 constexpr Column driveCols[] = {
-    {"DRIVE", Param::driveAmt,   false, Param::driveModel, "MODEL"},
-    {"TONE",  Param::driveTone,  false, none,              nullptr},
-    {"LEVEL", Param::driveLevel, false, none,              nullptr},
+    {"DRIVE", Param::driveAmt,   false, Param::driveModel, "MODEL", widgets::CapColour::red},
+    {"TONE",  Param::driveTone,  false, none,              nullptr, widgets::CapColour::grey},
+    {"LEVEL", Param::driveLevel, false, none,              nullptr, widgets::CapColour::red},
 };
 constexpr Module vcfModules[] = {
     {"VOLTAGE CONTROLLED FILTER", "VCF", vcfCols, static_cast<int>(std::size(vcfCols))},
@@ -124,11 +125,11 @@ constexpr Module vcfModules[] = {
 
 // --- mixer ------------------------------------------------------------------
 constexpr Column mixCols[] = {
-    {"VCO 1", Param::mixVco1,  false, none,           nullptr},
-    {"VCO 2", Param::mixVco2,  false, none,           nullptr},
-    {"SUB",   Param::subLevel, false, Param::subOct,  "OCT"},
-    {"NOISE", Param::noise,    false, none,           nullptr},
-    {"RING",  Param::ring,     false, none,           nullptr},
+    {"VCO 1", Param::mixVco1,  false, none,           nullptr, widgets::CapColour::blue},
+    {"VCO 2", Param::mixVco2,  false, none,           nullptr, widgets::CapColour::teal},
+    {"SUB",   Param::subLevel, false, Param::subOct,  "OCT", widgets::CapColour::blue},
+    {"NOISE", Param::noise,    false, none,           nullptr, widgets::CapColour::grey},
+    {"RING",  Param::ring,     false, none,           nullptr, widgets::CapColour::grey},
 };
 constexpr Module mixModules[] = {
     {"AUDIO MIXER", "MIXER", mixCols, static_cast<int>(std::size(mixCols))},
@@ -136,19 +137,19 @@ constexpr Module mixModules[] = {
 
 // --- envelopes --------------------------------------------------------------
 constexpr Column adsrCols[] = {
-    {"ATTACK",  Param::adsrA, false, none, nullptr},
-    {"DECAY",   Param::adsrD, false, none, nullptr},
-    {"SUSTAIN", Param::adsrS, false, none, nullptr},
-    {"RELEASE", Param::adsrR, false, none, nullptr},
+    {"ATTACK",  Param::adsrA, false, none, nullptr, widgets::CapColour::red},
+    {"DECAY",   Param::adsrD, false, none, nullptr, widgets::CapColour::red},
+    {"SUSTAIN", Param::adsrS, false, none, nullptr, widgets::CapColour::red},
+    {"RELEASE", Param::adsrR, false, none, nullptr, widgets::CapColour::red},
 };
 constexpr Column arCols[] = {
-    {"ATTACK",  Param::arA, false, none, nullptr},
-    {"RELEASE", Param::arR, false, none, nullptr},
+    {"ATTACK",  Param::arA, false, none, nullptr, widgets::CapColour::red},
+    {"RELEASE", Param::arR, false, none, nullptr, widgets::CapColour::red},
 };
 constexpr Column vcaCols[] = {
-    {"VCA MOD", fmDepth(5), true,  fmSrc(5),        "SRC"},
-    {nullptr,   none,       false, Param::vcaAdsr,  "VCA"},
-    {nullptr,   none,       false, Param::duoMode,  "VOICE"},
+    {"VCA MOD", fmDepth(5), true,  fmSrc(5),        "SRC", widgets::CapColour::salmon},
+    {nullptr,   none,       false, Param::vcaAdsr,  "VCA", widgets::CapColour::red},
+    {nullptr,   none,       false, Param::duoMode,  "VOICE", widgets::CapColour::red},
 };
 constexpr Module envModules[] = {
     {"ADSR ENVELOPE GENERATOR", "ADSR", adsrCols, static_cast<int>(std::size(adsrCols))},
@@ -158,23 +159,23 @@ constexpr Module envModules[] = {
 
 // --- effects and output -----------------------------------------------------
 constexpr Column chorusCols[] = {
-    {"RATE",  Param::chorusRate,  false, none, nullptr},
-    {"DEPTH", Param::chorusDepth, false, none, nullptr},
-    {"MIX",   Param::chorusMix,   false, none, nullptr},
+    {"RATE",  Param::chorusRate,  false, none, nullptr, widgets::CapColour::salmon},
+    {"DEPTH", Param::chorusDepth, false, none, nullptr, widgets::CapColour::salmon},
+    {"MIX",   Param::chorusMix,   false, none, nullptr, widgets::CapColour::salmon},
 };
 constexpr Column delayCols[] = {
-    {"TIME", Param::delayTime, false, none,                   nullptr},
-    {"FB",   Param::delayFb,   false, none,                   nullptr},
-    {"MIX",  Param::delayMix,  false, none,                   nullptr},
-    {nullptr, none,            false, Param::delayStereo,     "ST"},
-    {nullptr, none,            false, Param::delayPingpong,   "PP"},
+    {"TIME", Param::delayTime, false, none,                   nullptr, widgets::CapColour::yellow},
+    {"FB",   Param::delayFb,   false, none,                   nullptr, widgets::CapColour::yellow},
+    {"MIX",  Param::delayMix,  false, none,                   nullptr, widgets::CapColour::yellow},
+    {nullptr, none,            false, Param::delayStereo,     "ST", widgets::CapColour::yellow},
+    {nullptr, none,            false, Param::delayPingpong,   "PP", widgets::CapColour::yellow},
 };
 constexpr Column outCols[] = {
-    {"LEVEL",  Param::outLevel,   false, Param::outRoute, "ROUTE"},
-    {"PAN",    Param::outPan,     true,  none,            nullptr},
-    {"CHORUS", Param::sendChorus, false, none,            nullptr},
-    {"DELAY",  Param::sendDelay,  false, none,            nullptr},
-    {"MASTER", Param::master,     false, none,            nullptr},
+    {"LEVEL",  Param::outLevel,   false, Param::outRoute, "ROUTE", widgets::CapColour::red},
+    {"PAN",    Param::outPan,     true,  none,            nullptr, widgets::CapColour::red},
+    {"CHORUS", Param::sendChorus, false, none,            nullptr, widgets::CapColour::salmon},
+    {"DELAY",  Param::sendDelay,  false, none,            nullptr, widgets::CapColour::yellow},
+    {"MASTER", Param::master,     false, none,            nullptr, widgets::CapColour::red},
 };
 constexpr Module fxModules[] = {
     {"CHORUS", "CHORUS", chorusCols, static_cast<int>(std::size(chorusCols))},
@@ -270,7 +271,7 @@ void SynthView::drawColumn(const void* columnPtr, ImVec2 pos, ImVec2 size, float
             float v = static_cast<float>(patches.raw(voice, col.slider)) / 65535.0f;
             ImGui::PushID(static_cast<int>(col.slider));
             ImGui::SetCursorScreenPos(ImVec2(pos.x, y));
-            if (widgets::panelSlider("s", ImVec2(size.x, sliderH), &v, col.bipolar)) {
+            if (widgets::panelSlider("s", ImVec2(size.x, sliderH), &v, col.cap, col.bipolar)) {
                 const auto next = static_cast<std::uint16_t>(std::clamp(v, 0.0f, 1.0f) * 65535.0f);
                 patches.set(voice, col.slider, next);
                 link.setParam(voice, col.slider, next);
@@ -322,7 +323,7 @@ void SynthView::drawPanel(ImVec2 pos, ImVec2 size)
             if (panel.modules[m].columns[c].toggle != none) anySwitch = true;
     }
     if (columnsTotal == 0) return;
-    const float swH = anySwitch ? Theme::px(30.0f) : 0.0f;
+    const float swH = anySwitch ? Theme::px(56.0f) : 0.0f;
 
     // Modules take the width their columns need, so every slider on the page is the
     // same size. A column is capped, though: a page with only a few of them would

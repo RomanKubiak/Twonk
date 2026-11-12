@@ -12,50 +12,64 @@ bool panelSwitch(const char* id, ImVec2 size, const char* label, const char* con
                  int count, int* index)
 {
     if (count < 1) return false;
-    const float labelH = label != nullptr ? std::min(Theme::px(13.0f), size.y * 0.38f) : 0.0f;
-    const ImVec2 bodySize(size.x, std::max(Theme::px(12.0f), size.y - labelH));
+    const int at = std::clamp(*index, 0, count - 1);
 
-    const detail::Touch touch = detail::touchItem(id, bodySize);
-    const ImVec2 min = ImGui::GetItemRectMin();
-    const ImVec2 max = ImGui::GetItemRectMax();
+    // The hardware prints a two-position switch's choices above and below the lever, so
+    // which way it is thrown reads without having to know the control. A selector with
+    // more positions cannot do that, so it names where it is set underneath instead.
+    const bool twoWay = count == 2;
+    const float lineH = Theme::px(11.0f);
+    const float capH = label != nullptr ? Theme::px(12.0f) : 0.0f;
+    const float bodyH = std::max(Theme::px(20.0f), size.y - capH - lineH * 2.0f);
+    const float bodyW = std::min(size.x * 0.52f, Theme::px(17.0f));
+    const float font = Theme::baseFontSize * 0.54f;
+
+    const float cx = ImGui::GetCursorScreenPos().x + size.x * 0.5f;
+    const float y0 = ImGui::GetCursorScreenPos().y;
+
+    // upper caption: the choice throwing it up selects
+    if (twoWay)
+        textCentered(ImVec2(cx - size.x * 0.5f, y0), ImVec2(cx + size.x * 0.5f, y0 + lineH),
+                     options[1], font, Theme::ink(Theme::textAlpha));
+
+    // The lever is drawn small, as it is on the panel, but a finger needs more than
+    // that: the whole column, captions included, is the touch target.
+    ImGui::SetCursorScreenPos(ImVec2(cx - size.x * 0.5f, y0));
+    const detail::Touch touch = detail::touchItem(id, ImVec2(size.x, lineH * 2.0f + bodyH));
+    const ImVec2 min(cx - bodyW * 0.5f, y0 + lineH);
+    const ImVec2 max(cx + bodyW * 0.5f, y0 + lineH + bodyH);
 
     bool moved = false;
     if (touch.tapped) {
-        *index = (*index + 1) % count;
+        *index = (at + 1) % count;
         moved = true;
     }
-    const int at = std::clamp(*index, 0, count - 1);
 
     ImDrawList* draw = ImGui::GetWindowDrawList();
-    // A two-position switch is an on/off and lights when it is on. One with more
-    // positions is a selector: lighting an arbitrary position would only draw the
-    // eye to it, so it just shows where it is set.
-    const bool lit = count == 2 && at != 0;
+    // the switch body, dark like the lever housing it sits in
     draw->AddRectFilled(min, max,
-                        lit ? Theme::accent(touch.held ? Theme::enabledAlpha : Theme::enabledAlpha * 0.85f)
-                            : Theme::ink(touch.held ? Theme::touchedAlpha : Theme::groupAlpha),
-                        Theme::px(3.0f));
+                        Theme::ink(touch.held ? Theme::touchedAlpha : Theme::enabledAlpha * 0.82f),
+                        Theme::px(2.0f));
 
-    // the lever: a nub towards the end of travel the switch is at
-    const float nubH = (max.y - min.y) * 0.34f;
-    const float span = (max.y - min.y) - nubH - Theme::px(3.0f);
-    const float frac = count > 1 ? static_cast<float>(at) / static_cast<float>(count - 1) : 0.0f;
-    const float ny = min.y + Theme::px(1.5f) + frac * span;
+    // the lever, towards the end of travel it is thrown to
+    const float nubH = (max.y - min.y) * (twoWay ? 0.45f : 0.28f);
+    const float span = (max.y - min.y) - nubH - Theme::px(2.0f);
+    const float frac = count > 1 ? 1.0f - static_cast<float>(at) / static_cast<float>(count - 1) : 0.0f;
+    const float ny = min.y + Theme::px(1.0f) + frac * span;
     draw->AddRectFilled(ImVec2(min.x + Theme::px(2.0f), ny),
-                        ImVec2(min.x + Theme::px(5.0f), ny + nubH),
-                        lit ? Theme::contrastOn(Theme::accent(Theme::enabledAlpha))
-                            : Theme::ink(Theme::outlineAlpha),
-                        Theme::px(1.0f));
+                        ImVec2(max.x - Theme::px(2.0f), ny + nubH),
+                        Theme::onEnabled(), Theme::px(2.0f));
 
-    textCentered(ImVec2(min.x + Theme::px(5.0f), min.y), max, options[at],
-                 Theme::baseFontSize * 0.56f,
-                 lit ? Theme::onEnabled() : Theme::ink(Theme::textAlpha));
+    // lower caption: the other choice, or where a selector is set
+    const float belowY = max.y;
+    textCentered(ImVec2(cx - size.x * 0.5f, belowY), ImVec2(cx + size.x * 0.5f, belowY + lineH),
+                 twoWay ? options[0] : options[at], font,
+                 twoWay ? Theme::ink(Theme::textAlpha) : Theme::accent(Theme::enabledAlpha));
 
-    // The caption says what the switch is for, so it is set in the text ink rather
-    // than the label ink: at this size the dimmer one was not readable on the panel.
     if (label != nullptr)
-        textCentered(ImVec2(min.x, max.y), ImVec2(max.x, max.y + labelH), label,
-                     Theme::baseFontSize * 0.60f, Theme::ink(Theme::textAlpha));
+        textCentered(ImVec2(cx - size.x * 0.5f, belowY + lineH),
+                     ImVec2(cx + size.x * 0.5f, belowY + lineH + capH), label,
+                     Theme::baseFontSize * 0.58f, Theme::ink(Theme::labelAlpha));
     return moved;
 }
 
