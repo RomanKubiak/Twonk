@@ -305,9 +305,11 @@ void SynthView::drawSeqRow(int rowIndex, ImVec2 pos, ImVec2 size)
 {
     ImDrawList* draw = ImGui::GetWindowDrawList();
     const float titleH = Theme::px(19.0f);
-    const float lampH = Theme::px(11.0f);
-    const float gateH = Theme::px(15.0f);
-    const float numH = Theme::px(13.0f);
+    const float lampH = Theme::px(14.0f);
+    const float gateH = Theme::px(21.0f);
+    // A clear gap under the slider. Without it a press aimed at the top gate landed on
+    // the slider's bottom edge instead, which is its zero, and the cap shot to the floor.
+    const float gateGap = Theme::px(8.0f);
     const float gutter = Theme::px(13.0f);
 
     char title[32];
@@ -321,8 +323,8 @@ void SynthView::drawSeqRow(int rowIndex, ImVec2 pos, ImVec2 size)
 
     const float colW = (size.x - gutter) / static_cast<float>(Seq1601::stages);
     const float innerY = pos.y + titleH + Theme::px(3.0f);
-    const float sliderH = size.y - titleH - Theme::px(7.0f) - lampH -
-                          gateH * Seq1601::gateBuses - numH;
+    const float sliderH = size.y - titleH - Theme::px(6.0f) - lampH - gateGap -
+                          gateH * Seq1601::gateBuses;
     const int playing = seq.currentStage();
     Seq1601::Row& row = seq.row(rowIndex);
 
@@ -339,6 +341,11 @@ void SynthView::drawSeqRow(int rowIndex, ImVec2 pos, ImVec2 size)
                             s == playing ? Theme::accent(Theme::enabledAlpha)
                                          : Theme::ink(past ? Theme::idleAlpha : Theme::groupAlpha),
                             Theme::px(2.0f));
+        char num[4];
+        std::snprintf(num, sizeof num, "%d", s + 1);
+        widgets::textCentered(la, lb, num, Theme::baseFontSize * 0.58f,
+                              s == playing ? Theme::onEnabled()
+                                           : Theme::ink(past ? Theme::labelAlpha : Theme::textAlpha));
         y += lampH;
 
         // the stage the clock is on, behind its whole column
@@ -365,7 +372,7 @@ void SynthView::drawSeqRow(int rowIndex, ImVec2 pos, ImVec2 size)
                                  false, text))
             row.cv[static_cast<std::size_t>(s)] = v;
         ImGui::PopID();
-        y += sliderH;
+        y += sliderH + gateGap;
 
         // The three gate buses belong to the stage, not the row, so they show under
         // both - the same gates, next to whichever row you are working on.
@@ -391,12 +398,6 @@ void SynthView::drawSeqRow(int rowIndex, ImVec2 pos, ImVec2 size)
             }
             y += gateH;
         }
-
-        char num[4];
-        std::snprintf(num, sizeof num, "%d", s + 1);
-        widgets::textCentered(ImVec2(x, y), ImVec2(x + colW, y + numH), num,
-                              Theme::baseFontSize * 0.58f,
-                              past ? Theme::ink(Theme::labelAlpha) : Theme::ink(Theme::textAlpha));
     }
 }
 
@@ -431,10 +432,31 @@ void SynthView::drawSeqRoute(ImVec2 pos, ImVec2 size)
     const float pad = Theme::px(8.0f);
     const float ctlH = Theme::px(30.0f);
     const float rowGap = Theme::px(6.0f);
-    const float ctlW = w - pad * 2.0f;
+    const float nameW = Theme::px(62.0f);     // the "ROW A ->" column
+    const float arrowW = Theme::px(16.0f);
+    const float font = Theme::baseFontSize * 0.68f;
     char buf[48];
 
-    // --- where the two rows go ---------------------------------------------
+    // Every row reads left to right as the signal does: what it comes from, an arrow,
+    // then the control that says where it goes. The caption is beside the control
+    // rather than inside it, so both are legible.
+    auto rowLabel = [&](float x, float y, const char* name, bool strong) {
+        widgets::textLeft(ImVec2(x, y), ImVec2(x + nameW, y + ctlH), name, font,
+                          Theme::ink(strong ? Theme::textAlpha : Theme::labelAlpha));
+        const float ax = x + nameW;
+        const float cy = y + ctlH * 0.5f;
+        draw->AddLine(ImVec2(ax, cy), ImVec2(ax + arrowW - Theme::px(5.0f), cy),
+                      Theme::ink(Theme::outlineAlpha), Theme::px(1.5f));
+        const ImVec2 tip(ax + arrowW - Theme::px(1.0f), cy);
+        const ImVec2 tri[3] = {tip,
+                               ImVec2(tip.x - Theme::px(5.0f), cy - Theme::px(3.5f)),
+                               ImVec2(tip.x - Theme::px(5.0f), cy + Theme::px(3.5f))};
+        draw->AddConvexPolyFilled(tri, 3, Theme::ink(Theme::outlineAlpha));
+    };
+
+    const float ctlX = pos.x + pad + nameW + arrowW + Theme::px(4.0f);
+    const float ctlW = w - pad * 2.0f - nameW - arrowW - Theme::px(4.0f);
+
     float cy = pos.y + titleH + pad;
     for (int r = 0; r < Seq1601::rows; ++r) {
         Seq1601::Row& row = seq.row(r);
@@ -442,10 +464,12 @@ void SynthView::drawSeqRoute(ImVec2 pos, ImVec2 size)
         if (row.dest == Seq1601::Dest::pitch) name = "PITCH";
         else if (row.dest == Seq1601::Dest::param)
             name = odyssey::paramInfoTable[static_cast<std::size_t>(row.param)].label;
-        std::snprintf(buf, sizeof buf, "%c  %s", r == 0 ? 'A' : 'B', name);
+
+        std::snprintf(buf, sizeof buf, "ROW %c", r == 0 ? 'A' : 'B');
+        rowLabel(pos.x + pad, cy, buf, row.dest != Seq1601::Dest::off);
         ImGui::PushID(900 + r);
-        ImGui::SetCursorScreenPos(ImVec2(pos.x + pad, cy));
-        const int delta = widgets::stepper("dest", buf, ImVec2(ctlW, ctlH));
+        ImGui::SetCursorScreenPos(ImVec2(ctlX, cy));
+        const int delta = widgets::stepper("dest", name, ImVec2(ctlW, ctlH));
         ImGui::PopID();
         if (delta != 0) {
             int at = row.dest == Seq1601::Dest::off ? 0
@@ -457,63 +481,61 @@ void SynthView::drawSeqRoute(ImVec2 pos, ImVec2 size)
         }
         cy += ctlH + rowGap;
 
-        // how much of the voltage reaches it
-        std::snprintf(buf, sizeof buf, "%c DEPTH  %.2f", r == 0 ? 'A' : 'B', row.amount);
+        std::snprintf(buf, sizeof buf, "%.2f", static_cast<double>(row.amount));
+        rowLabel(pos.x + pad, cy, "DEPTH", row.dest == Seq1601::Dest::param);
         ImGui::PushID(920 + r);
-        ImGui::SetCursorScreenPos(ImVec2(pos.x + pad, cy));
+        ImGui::SetCursorScreenPos(ImVec2(ctlX, cy));
         const int ad = widgets::stepper("amt", buf, ImVec2(ctlW, ctlH));
         ImGui::PopID();
         if (ad != 0) row.amount = std::clamp(row.amount + 0.05f * static_cast<float>(ad), 0.0f, 1.0f);
-        cy += ctlH + rowGap;
+        cy += ctlH + rowGap * 2.0f;
     }
-    widgets::textCentered(ImVec2(pos.x + pad, cy), ImVec2(pos.x + pad + ctlW, cy + Theme::px(30.0f)),
-                          "a row set to a parameter offsets the patch;\nPITCH plays the synth",
-                          Theme::baseFontSize * 0.55f, Theme::ink(Theme::labelAlpha));
 
     // --- clock, and who holds the notes -------------------------------------
     const float rx = pos.x + w + gap;
+    const float rCtlX = rx + pad + nameW + arrowW + Theme::px(4.0f);
     cy = pos.y + titleH + pad;
 
-    std::snprintf(buf, sizeof buf, "NOTES  %s", seq.playsNotes() ? "SEQUENCER" : "PIANO ROLL");
-    ImGui::SetCursorScreenPos(ImVec2(rx + pad, cy));
-    if (widgets::button("notes", buf, ImVec2(ctlW, ctlH), seq.playsNotes()))
+    rowLabel(rx + pad, cy, "NOTES", true);
+    ImGui::SetCursorScreenPos(ImVec2(rCtlX, cy));
+    if (widgets::button("notes", seq.playsNotes() ? "SEQUENCER" : "PIANO ROLL",
+                        ImVec2(ctlW, ctlH), seq.playsNotes()))
         seq.setPlaysNotes(!seq.playsNotes());
     cy += ctlH + rowGap;
 
-    std::snprintf(buf, sizeof buf, "GATE BUS  %c", static_cast<char>('A' + seq.noteGateBus()));
-    ImGui::SetCursorScreenPos(ImVec2(rx + pad, cy));
+    std::snprintf(buf, sizeof buf, "BUS %c", static_cast<char>('A' + seq.noteGateBus()));
+    rowLabel(rx + pad, cy, "GATED BY", seq.playsNotes());
+    ImGui::SetCursorScreenPos(ImVec2(rCtlX, cy));
     if (widgets::button("gatebus", buf, ImVec2(ctlW, ctlH)))
         seq.setNoteGateBus((seq.noteGateBus() + 1) % Seq1601::gateBuses);
     cy += ctlH + rowGap;
 
-    std::snprintf(buf, sizeof buf, "LENGTH %d", seq.length());
-    ImGui::SetCursorScreenPos(ImVec2(rx + pad, cy));
+    std::snprintf(buf, sizeof buf, "V%d", seq.voice() + 1);
+    rowLabel(rx + pad, cy, "PLAYS", true);
+    ImGui::SetCursorScreenPos(ImVec2(rCtlX, cy));
+    const int voiceDelta = widgets::stepper("seqvoice", buf, ImVec2(ctlW, ctlH));
+    if (voiceDelta != 0) seq.setVoice(seq.voice() + voiceDelta);
+    cy += ctlH + rowGap * 2.0f;
+
+    std::snprintf(buf, sizeof buf, "%d", seq.length());
+    rowLabel(rx + pad, cy, "STAGES", true);
+    ImGui::SetCursorScreenPos(ImVec2(rCtlX, cy));
     const int lenDelta = widgets::stepper("len", buf, ImVec2(ctlW, ctlH));
     if (lenDelta != 0) seq.setLength(seq.length() + lenDelta);
     cy += ctlH + rowGap;
 
-    std::snprintf(buf, sizeof buf, "CLOCK %s",
-                  SynthPattern::divisions[static_cast<std::size_t>(seq.division())].label);
-    ImGui::SetCursorScreenPos(ImVec2(rx + pad, cy));
-    const int divDelta = widgets::stepper("div", buf, ImVec2(ctlW, ctlH));
+    rowLabel(rx + pad, cy, "CLOCK", true);
+    ImGui::SetCursorScreenPos(ImVec2(rCtlX, cy));
+    const int divDelta = widgets::stepper("div", SynthPattern::divisions[
+        static_cast<std::size_t>(seq.division())].label, ImVec2(ctlW, ctlH));
     if (divDelta != 0) seq.setDivision(seq.division() + divDelta);
     cy += ctlH + rowGap;
 
-    std::snprintf(buf, sizeof buf, "VOICE  V%d", seq.voice() + 1);
-    ImGui::SetCursorScreenPos(ImVec2(rx + pad, cy));
-    const int voiceDelta = widgets::stepper("seqvoice", buf, ImVec2(ctlW, ctlH));
-    if (voiceDelta != 0) seq.setVoice(seq.voice() + voiceDelta);
-    cy += ctlH + rowGap;
-
-    std::snprintf(buf, sizeof buf, "TRANSPOSE  %+d", seq.transposeSemitones());
-    widgets::textCentered(ImVec2(rx + pad, cy), ImVec2(rx + pad + ctlW, cy + Theme::px(16.0f)), buf,
-                          Theme::baseFontSize * 0.62f,
-                          seq.playsNotes() ? Theme::ink(Theme::textAlpha) : Theme::ink(Theme::labelAlpha));
-    if (seq.playsNotes())
-        widgets::textCentered(ImVec2(rx + pad, cy + Theme::px(16.0f)),
-                              ImVec2(rx + pad + ctlW, cy + Theme::px(30.0f)),
-                              "the roll transposes while the sequencer plays",
-                              Theme::baseFontSize * 0.55f, Theme::ink(Theme::labelAlpha));
+    std::snprintf(buf, sizeof buf, "%+d", seq.transposeSemitones());
+    rowLabel(rx + pad, cy, "TRANSPOSE", seq.playsNotes());
+    widgets::textLeft(ImVec2(rCtlX + Theme::px(6.0f), cy), ImVec2(rx + w - pad, cy + ctlH), buf,
+                      Theme::baseFontSize * 0.74f,
+                      seq.playsNotes() ? Theme::ink(Theme::textAlpha) : Theme::ink(Theme::labelAlpha));
 }
 
 void SynthView::drawPanel(ImVec2 pos, ImVec2 size)

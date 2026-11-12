@@ -13,7 +13,7 @@ public:
     static constexpr float outlineAlpha = 0.30f;  ///< Outlines.
     static constexpr float touchedAlpha = 0.45f;  ///< Element under a finger.
     static constexpr float enabledAlpha = 0.88f;  ///< Enabled/"on" element.
-    static constexpr float labelAlpha = 0.55f;    ///< Secondary labels.
+    static constexpr float labelAlpha = 0.72f;    ///< Secondary labels.
     static constexpr float textAlpha = 0.92f;     ///< Primary text.
 
     static constexpr float designWidth = 800.0f;  ///< Layout is designed for 800x480 and scaled.

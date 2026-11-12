@@ -76,15 +76,16 @@ void TransportBar::draw(ImVec2 pos, float width)
     x += hexSize.x + gap;
 
     const float labelSize = Theme::px(12.0f);
-    widgets::text(ImVec2(x, y - Theme::px(1.0f)), "TEMPO", labelSize, Theme::ink(Theme::labelAlpha));
+    // No TEMPO caption: the stepper reads "120 BPM", which says it already, and the
+    // room it was taking is better spent on the load readouts further along.
     Parameter* tempo = params.find("transport.tempo");
     char tempoText[16];
     std::snprintf(tempoText, sizeof tempoText, "%d BPM", tempo ? tempo->intValue() : 0);
-    ImGui::SetCursorScreenPos(ImVec2(x + Theme::px(46.0f), y));
+    ImGui::SetCursorScreenPos(ImVec2(x, y));
     const int tempoDelta = widgets::stepper("tempo", tempoText, ImVec2(Theme::px(130.0f), controlHeight));
     if (tempoDelta != 0 && tempo)
         tempo->nudge(tempoDelta);
-    x += Theme::px(46.0f + 130.0f) + gap;
+    x += Theme::px(130.0f) + gap;
 
     widgets::text(ImVec2(x, y - Theme::px(1.0f)), "SYNC", labelSize, Theme::ink(Theme::labelAlpha));
     x += Theme::px(38.0f);
