@@ -3,7 +3,6 @@
 #pragma once
 
 #include <cstddef>
-#include <cstdint>
 
 namespace odyssey {
 
@@ -54,12 +53,8 @@ public:
     bool isPingpong() const { return pingpong; }             ///< ping-pong feedback?
 
 private:
-    /// The lines are 16-bit: PSRAM bandwidth is what this effect costs, so
-    /// halving the bytes halves it. A BBD's own noise floor is well above any
-    /// 16-bit artefact - the hiss added here sits at about -52 dBFS, some 30 dB
-    /// above the quantisation - so nothing audible is given up.
-    std::int16_t* bufL = nullptr;   ///< PSRAM delay line, left
-    std::int16_t* bufR = nullptr;   ///< PSRAM delay line, right
+    float* bufL = nullptr;      ///< PSRAM delay line, left
+    float* bufR = nullptr;      ///< PSRAM delay line, right
     std::size_t len = 0;        ///< samples per channel
     std::size_t wr = 0;         ///< write index
     float fs = 48000.0f;

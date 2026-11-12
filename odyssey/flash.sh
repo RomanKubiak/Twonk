@@ -19,16 +19,21 @@ SELECT="--vid 0xcafe --pid 0x4005"
 # Two steps, because the board changes identity in between: ask the running
 # firmware to reboot (it answers to our own VID:PID, which picotool does not
 # scan by default), then load into the board now in BOOTSEL as 2e8a:*.
+# Every picotool call gets a timeout. A board can answer `reboot` while `info`
+# hangs - which happened, and without a timeout the poll below waited for ever
+# instead of going on to the load that would have worked.
 boot_then_load() {
     local run="$1"
-    $run picotool reboot -u -f $SELECT >/dev/null 2>&1 || true
+    $run timeout 15 picotool reboot -u -f $SELECT >/dev/null 2>&1 || true
     local i=0
     while [ $i -lt 20 ]; do
-        $run picotool info >/dev/null 2>&1 && break
+        $run timeout 5 picotool info >/dev/null 2>&1 && break
         sleep 0.5
         i=$((i + 1))
     done
-    $run picotool load -v -x "$2"
+    # -v reads the flash back, which hangs on a board whose `info` hangs, so the
+    # load is tried plain if the verifying one does not finish.
+    $run timeout 120 picotool load -v -x "$2" || $run timeout 120 picotool load -x "$2"
 }
 
 if [ $# -ge 1 ]; then

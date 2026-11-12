@@ -12,43 +12,43 @@ namespace odyssey {
 
 namespace {
 
-/// The delay line lives in PSRAM, which is reached through the XIP cache and
-/// written straight through, so a scattered read-write per sample costs several
-/// times the arithmetic around it (measured: 10% of real time against 4% with
-/// the line in SRAM). Both heads move one sample per sample, so a block's worth
-/// of each window is contiguous: it is copied into SRAM in one go, worked on
-/// there, and copied back. The windows cannot overlap because @ref set keeps the
-/// delay longer than a block.
+/// The delay line lives in PSRAM, which is reached through the XIP cache, so a
+/// scattered read-write per sample costs several times the arithmetic around it
+/// (measured: 10% of real time against 4% with the line in SRAM). Both heads
+/// move one sample per sample, so a block's worth of each window is contiguous:
+/// it is copied into SRAM in one go, worked on there, and copied back. The
+/// windows cannot overlap because @ref set keeps the delay longer than a block.
+///
+/// Storing the line as 16-bit was tried, to halve the bytes moved; on the board
+/// it measured the same 9%, so the cost is not raw bandwidth and the conversion
+/// was not worth its complexity.
 float stageRdL[audioBlock + 1];
 float stageRdR[audioBlock + 1];
 float stageWrL[audioBlock];
 float stageWrR[audioBlock];
 
-/// The line is stored as 16-bit at this scale, so it holds +-2.0 before
-/// clipping. Feedback can push a sustained signal past 1.0 and the clip then
-/// acts as the output stage's own limit, which is what the hardware does too.
-constexpr float lineScale = 16384.0f;
-constexpr float lineInvScale = 1.0f / lineScale;
-
-/// @brief Read @p n samples out of a ring buffer, converting to float.
-void ringRead(const std::int16_t* buf, std::size_t len, std::size_t from, float* dst, int n) {
-    std::size_t at = from;
-    for (int i = 0; i < n; i++) {
-        dst[i] = static_cast<float>(buf[at]) * lineInvScale;
-        if (++at >= len) at = 0;
+/// @brief Copy @p n samples out of a ring buffer, starting at @p from.
+void ringRead(const float* buf, std::size_t len, std::size_t from, float* dst, int n) {
+    const std::size_t run = len - from;                 // samples before the wrap
+    const auto want = static_cast<std::size_t>(n);
+    if (run >= want) {
+        std::memcpy(dst, buf + from, want * sizeof(float));
+        return;
     }
+    std::memcpy(dst, buf + from, run * sizeof(float));
+    std::memcpy(dst + run, buf, (want - run) * sizeof(float));
 }
 
-/// @brief Write @p n samples into a ring buffer, converting from float.
-void ringWrite(std::int16_t* buf, std::size_t len, std::size_t to, const float* src, int n) {
-    std::size_t at = to;
-    for (int i = 0; i < n; i++) {
-        float v = src[i] * lineScale;
-        if (v > 32767.0f) v = 32767.0f;
-        if (v < -32768.0f) v = -32768.0f;
-        buf[at] = static_cast<std::int16_t>(v);
-        if (++at >= len) at = 0;
+/// @brief Copy @p n samples into a ring buffer, starting at @p to.
+void ringWrite(float* buf, std::size_t len, std::size_t to, const float* src, int n) {
+    const std::size_t run = len - to;
+    const auto want = static_cast<std::size_t>(n);
+    if (run >= want) {
+        std::memcpy(buf + to, src, want * sizeof(float));
+        return;
     }
+    std::memcpy(buf + to, src, run * sizeof(float));
+    std::memcpy(buf, src + run, (want - run) * sizeof(float));
 }
 
 float hiss(unsigned& seed) {
@@ -61,13 +61,13 @@ float hiss(unsigned& seed) {
 bool Bbd::init(float fsHz, float maxDelaySeconds) {
     fs = fsHz;
     len = static_cast<std::size_t>(maxDelaySeconds * fs);
-    bufL = static_cast<std::int16_t*>(Psram::alloc(len * sizeof(std::int16_t)));
-    bufR = static_cast<std::int16_t*>(Psram::alloc(len * sizeof(std::int16_t)));
+    bufL = static_cast<float*>(Psram::alloc(len * sizeof(float)));
+    bufR = static_cast<float*>(Psram::alloc(len * sizeof(float)));
     if (!bufL || !bufR) {
         enabled = false;
         return false;
     }
-    for (std::size_t i = 0; i < len; i++) bufL[i] = bufR[i] = 0;
+    for (std::size_t i = 0; i < len; i++) bufL[i] = bufR[i] = 0.0f;
     wr = 0;
     quiet = len;
     inLpL = inLpR = outLpL = outLpR = 0.0f;
@@ -144,9 +144,7 @@ void Bbd::processBlock(float* l, float* r, int frames) {
         const float nextR = inR + (pp ? outL : outR) * fb;
         stageWrL[n] = nextL;
         stageWrR[n] = nextR;
-        const float floorLevel = 0.5f * lineInvScale;   // rounds to a stored zero
-        const bool sounding = nextL > floorLevel || nextL < -floorLevel ||
-                              nextR > floorLevel || nextR < -floorLevel;
+        const bool sounding = nextL > 1e-6f || nextL < -1e-6f || nextR > 1e-6f || nextR < -1e-6f;
         q = sounding ? 0 : (q < len ? q + 1 : len);
 
         l[n] = outL + hiss(seed);       // fully wet; the engine mixes the return
