@@ -7,10 +7,15 @@
 ///  2. An optional USB vendor/bulk interface for audio-rate modulation: packed
 ///     16-bit parameter frames at far higher throughput than 7-bit MIDI CC.
 ///
-/// Parameters are addressed as (voice, @ref Param). The MIDI layer maps CC
-/// numbers onto these ids; the bulk layer sends them directly.
+/// Parameters are addressed as (voice, @ref Param). The MIDI layer maps a
+/// handful of CC numbers onto these ids for knob control, reaches the whole set
+/// through @ref sysexSet, and the bulk layer sends them directly.
+///
+/// This header is the contract: the host includes it too, so the parameter ids
+/// and the wire format cannot drift between the two sides.
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 #include "Config.hpp"
@@ -51,5 +56,65 @@ struct __attribute__((packed)) LinkSet {
     std::uint16_t param;    ///< a @ref Param value
     std::uint16_t value;    ///< 0..65535
 };
+
+// --- SysEx transport ---------------------------------------------------------
+//
+// Only ten CC numbers are mapped to parameters, which is enough for knobs but
+// not for an editor. SysEx reaches the whole set over an ordinary MIDI port, so
+// the host needs no special driver - unlike the bulk interface, which is there
+// for audio-rate modulation later.
+//
+//   F0 7D 01 <voice> <param hi> <param lo> <value hi> <value lo> F7
+//
+// 0x7D is the manufacturer id reserved for non-commercial use. The param and
+// value fields are 7 bits each, as SysEx data bytes must be; the value's 14 bits
+// are shifted up to the 16-bit range on arrival, the same way a 7-bit CC is.
+
+inline constexpr std::uint8_t sysexStart = 0xF0;
+inline constexpr std::uint8_t sysexEnd = 0xF7;
+inline constexpr std::uint8_t sysexManufacturer = 0x7D;
+inline constexpr std::uint8_t sysexSetParam = 0x01;   ///< the only command so far
+inline constexpr std::size_t sysexSetLength = 9;      ///< bytes, F0 through F7
+
+/// @brief Build a parameter-set message.
+/// @param[out] out buffer of at least @ref sysexSetLength bytes.
+/// @param voice 0..voiceCount-1, or @ref globalVoice.
+/// @param param a @ref Param value.
+/// @param value 0..65535; the low two bits are not transmitted.
+/// @return how many bytes were written.
+inline std::size_t sysexSet(std::uint8_t* out, std::uint8_t voice, std::uint16_t param,
+                            std::uint16_t value) {
+    const std::uint16_t v14 = static_cast<std::uint16_t>(value >> 2);
+    out[0] = sysexStart;
+    out[1] = sysexManufacturer;
+    out[2] = sysexSetParam;
+    out[3] = static_cast<std::uint8_t>(voice & 0x7F);       // globalVoice -> 0x7F
+    out[4] = static_cast<std::uint8_t>((param >> 7) & 0x7F);
+    out[5] = static_cast<std::uint8_t>(param & 0x7F);
+    out[6] = static_cast<std::uint8_t>((v14 >> 7) & 0x7F);
+    out[7] = static_cast<std::uint8_t>(v14 & 0x7F);
+    out[8] = sysexEnd;
+    return sysexSetLength;
+}
+
+/// @brief Decode a parameter-set message.
+/// @param in message bytes, starting at @ref sysexStart.
+/// @param len how many bytes @p in holds.
+/// @param[out] set receives the voice, parameter and 16-bit value.
+/// @return true if @p in is a well-formed parameter-set message.
+inline bool sysexParse(const std::uint8_t* in, std::size_t len, LinkSet& set) {
+    if (len < sysexSetLength) return false;
+    if (in[0] != sysexStart || in[1] != sysexManufacturer || in[2] != sysexSetParam) return false;
+    if (in[8] != sysexEnd) return false;
+    for (std::size_t i = 3; i < 8; i++)
+        if (in[i] & 0x80) return false;         // data bytes must be 7-bit
+    set.voice = in[3] == 0x7F ? globalVoice : in[3];
+    set.pad = 0;
+    set.param = static_cast<std::uint16_t>((in[4] << 7) | in[5]);
+    const std::uint16_t v14 = static_cast<std::uint16_t>((in[6] << 7) | in[7]);
+    // 14 bits spread over 16 so that all-ones reaches full scale
+    set.value = static_cast<std::uint16_t>((v14 << 2) | (v14 >> 12));
+    return true;
+}
 
 }  // namespace odyssey

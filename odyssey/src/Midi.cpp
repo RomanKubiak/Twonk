@@ -9,9 +9,38 @@
 
 namespace odyssey {
 
+void Midi::sysexByte(std::uint8_t byte) {
+    if (byte == sysexStart) {               // a new message, even mid-message
+        sysexHave = 0;
+        inSysex = true;
+    } else if (!inSysex) {
+        return;
+    }
+    if (sysexHave < sizeof sysex) {
+        sysex[sysexHave++] = byte;
+    } else if (byte != sysexEnd) {
+        inSysex = false;                    // longer than anything we know: drop it
+        return;
+    }
+    if (byte != sysexEnd) return;
+
+    inSysex = false;
+    LinkSet set;
+    if (sysexParse(sysex, sysexHave, set)) engine->setParam(set.voice, set.param, set.value);
+}
+
 void Midi::task() {
     std::uint8_t pkt[4];
     while (tud_midi_available() && tud_midi_packet_read(pkt)) {
+        // The USB-MIDI code index tells SysEx fragments from ordinary messages;
+        // a message can be split across packets, so it is fed in byte by byte.
+        const std::uint8_t cin = pkt[0] & 0x0F;
+        if (cin >= 0x4 && cin <= 0x7) {
+            static constexpr std::size_t sysexBytes[] = {0, 0, 0, 0, 3, 1, 2, 3};
+            const std::size_t n = sysexBytes[cin];
+            for (std::size_t i = 0; i < n; i++) sysexByte(pkt[1 + i]);
+            continue;
+        }
         std::uint8_t status = pkt[1];
         std::uint8_t d1 = pkt[2];
         std::uint8_t d2 = pkt[3];

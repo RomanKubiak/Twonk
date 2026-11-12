@@ -2,6 +2,11 @@
 /// @brief USB-MIDI transport: drains USB-MIDI packets and drives the engine.
 #pragma once
 
+#include <cstddef>
+#include <cstdint>
+
+#include "Proto.hpp"
+
 namespace odyssey {
 
 class Engine;
@@ -17,6 +22,10 @@ public:
 
     /// @brief Drain and dispatch any queued USB-MIDI packets.
     void task();
+
+    /// @brief Feed one raw MIDI byte stream fragment of SysEx. Exposed for tests.
+    /// @param byte the next byte of the stream.
+    void sysexByte(std::uint8_t byte);
 
     /// @brief Send the status heartbeat as CCs on @ref statusChannel.
     ///
@@ -57,6 +66,12 @@ public:
     static constexpr unsigned ccBlockRate = 27;    ///< blocks rendered per 100 ms (75 at 48 kHz).
 
 private:
+    /// Accumulates a SysEx message across USB packets, which carry at most
+    /// three data bytes each. Anything longer than a known message is dropped.
+    std::uint8_t sysex[sysexSetLength]{};
+    std::size_t sysexHave = 0;
+    bool inSysex = false;
+
     Engine* engine = nullptr;
 };
 
