@@ -21,7 +21,10 @@ image() { podman build -t "$IMAGE" -f Containerfile .; }
 ensure_image() { podman image exists "$IMAGE" || image; }
 run() {
     local tty=; [ -t 0 ] && tty=-it
-    podman run --rm $tty --userns=keep-id -v "$PWD":/src:Z -w /src "$@"
+    # ../odyssey is mounted read-only because the synth protocol and parameter
+    # table headers are shared with the firmware rather than copied.
+    podman run --rm $tty --userns=keep-id -v "$PWD":/src:Z \
+        -v "$PWD/../odyssey":/odyssey:Z,ro -w /src "$@"
 }
 submodules() { [ -f third_party/imgui/imgui.h ] || git submodule update --init third_party/imgui; }
 

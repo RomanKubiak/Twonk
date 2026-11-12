@@ -98,6 +98,7 @@ add_executable(groovecan
     src/Session.cpp
     src/SessionStore.cpp
     src/SessionDialog.cpp
+    src/OdysseyLink.cpp
     src/Widgets/Common.cpp
     src/Widgets/Text.cpp
     src/Widgets/Button.cpp
@@ -113,7 +114,16 @@ add_executable(groovecan
     src/Widgets/Group.cpp
 )
 
-target_include_directories(groovecan PRIVATE include)
+# The synth protocol and parameter table are shared with the odyssey firmware
+# rather than copied, so ids and wire formats cannot drift. Those headers are
+# plain constants and inline code, with no SDK dependency. The container build
+# mounts the firmware at /odyssey; a plain host build sees it as a sibling.
+if(EXISTS /odyssey/include/Proto.hpp)
+    set(ODYSSEY_INCLUDE /odyssey/include)
+else()
+    set(ODYSSEY_INCLUDE ${CMAKE_SOURCE_DIR}/../odyssey/include)
+endif()
+target_include_directories(groovecan PRIVATE include ${ODYSSEY_INCLUDE})
 target_compile_options(groovecan PRIVATE -Wall -Wextra)
 target_link_libraries(groovecan PRIVATE imgui audio_backends liquidsfz)
 
