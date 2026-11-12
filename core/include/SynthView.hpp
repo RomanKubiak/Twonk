@@ -43,8 +43,8 @@ public:
 
 private:
     /// @brief Which editor page is showing.
-    enum class Page { roll, seq, vco, lfo, vcf, mix, env, fx };
-    static constexpr int pageCount = 8;
+    enum class Page { roll, seq, route, vco, lfo, vcf, mix, env, fx };
+    static constexpr int pageCount = 9;
 
     void drawHeader(ImVec2 pos, ImVec2 size);
     void drawFooter(ImVec2 pos, ImVec2 size);
@@ -53,8 +53,15 @@ private:
     /// @brief Draw a page of the panel: its modules, their sliders and switches.
     void drawPanel(ImVec2 pos, ImVec2 size);
 
-    /// @brief Draw the step sequencer: its two rows, its gates and its routing.
+    /// @brief Draw the step sequencer's stages: two rows of voltages and the gate buses.
     void drawSeq(ImVec2 pos, ImVec2 size);
+
+    /// @brief Draw where the sequencer's outputs go, and who holds the notes.
+    void drawSeqRoute(ImVec2 pos, ImVec2 size);
+
+    /// @brief Draw one row of eight stages as its own module.
+    /// @param rowIndex 0 for row A, 1 for row B.
+    void drawSeqRow(int rowIndex, ImVec2 pos, ImVec2 size);
 
     /// @brief Draw one column of a module.
     /// @param columnPtr the Column to draw, kept opaque so the layout tables stay in the .cpp.

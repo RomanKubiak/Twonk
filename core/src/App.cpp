@@ -215,6 +215,13 @@ bool App::init()
 
 void App::shutdown()
 {
+    // Let go of the synth board first. It is a separate machine and keeps playing
+    // whatever it was last told to: a note left gated here sounds until someone
+    // power-cycles it, and restarting this service would do exactly that.
+    seq1601.stop(odyssey, synthPatches);
+    synthPlayer.stopAll(odyssey);
+    odyssey.allNotesOff();
+
     autosave();
     sessionStore.stop();  // finishes every queued write
     engine.stop();

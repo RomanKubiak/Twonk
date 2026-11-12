@@ -16,7 +16,7 @@ namespace {
 constexpr int stepsPerPage = 16;      ///< Steps the roll shows at once, as elsewhere in the app.
 constexpr int pitchRowsMax = 48;      ///< Never draw more rows than this, however tall the screen.
 
-constexpr const char* pageNames[] = {"ROLL", "SEQ", "VCO", "LFO", "VCF", "MIX", "ENV", "FX"};
+constexpr const char* pageNames[] = {"ROLL", "SEQ", "ROUTE", "VCO", "LFO", "VCF", "MIX", "ENV", "FX"};
 
 /// @brief One column of the panel: a slider, a switch under it, or both.
 ///
@@ -186,12 +186,12 @@ constexpr Module fxModules[] = {
 Panel panelFor(int page)
 {
     switch (page) {
-        case 2: return {vcoModules, static_cast<int>(std::size(vcoModules))};
-        case 3: return {lfoModules, static_cast<int>(std::size(lfoModules))};
-        case 4: return {vcfModules, static_cast<int>(std::size(vcfModules))};
-        case 5: return {mixModules, static_cast<int>(std::size(mixModules))};
-        case 6: return {envModules, static_cast<int>(std::size(envModules))};
-        case 7: return {fxModules, static_cast<int>(std::size(fxModules))};
+        case 3: return {vcoModules, static_cast<int>(std::size(vcoModules))};
+        case 4: return {lfoModules, static_cast<int>(std::size(lfoModules))};
+        case 5: return {vcfModules, static_cast<int>(std::size(vcfModules))};
+        case 6: return {mixModules, static_cast<int>(std::size(mixModules))};
+        case 7: return {envModules, static_cast<int>(std::size(envModules))};
+        case 8: return {fxModules, static_cast<int>(std::size(fxModules))};
         default: return {nullptr, 0};
     }
 }
@@ -301,85 +301,92 @@ void SynthView::drawColumn(const void* columnPtr, ImVec2 pos, ImVec2 size, float
     ImGui::PopID();
 }
 
-void SynthView::drawSeq(ImVec2 pos, ImVec2 size)
+void SynthView::drawSeqRow(int rowIndex, ImVec2 pos, ImVec2 size)
 {
     ImDrawList* draw = ImGui::GetWindowDrawList();
-    const float gap = Theme::px(5.0f);
     const float titleH = Theme::px(19.0f);
-
-    // the stages on the left, what they are wired to on the right
-    const float sideW = Theme::px(186.0f);
-    const float stageW = size.x - sideW - gap;
-
-    draw->AddRectFilled(pos, ImVec2(pos.x + stageW, pos.y + size.y),
-                        Theme::ink(Theme::idleAlpha * 0.5f), Theme::px(4.0f));
-    draw->AddRectFilled(pos, ImVec2(pos.x + stageW, pos.y + titleH),
-                        Theme::accent(Theme::enabledAlpha), Theme::px(4.0f));
-    widgets::textCentered(ImVec2(pos.x, pos.y), ImVec2(pos.x + stageW, pos.y + titleH),
-                          "SEQUENCER 1601", Theme::baseFontSize * 0.66f, Theme::onEnabled());
-
-    // a gutter down the left for the gate buses' names, so they do not sit on stage 1
+    const float lampH = Theme::px(11.0f);
+    const float gateH = Theme::px(15.0f);
+    const float numH = Theme::px(13.0f);
     const float gutter = Theme::px(13.0f);
-    const float colW = (stageW - gutter) / static_cast<float>(Seq1601::stages);
-    const float innerY = pos.y + titleH + Theme::px(3.0f);
-    const float gateH = Theme::px(17.0f);
-    const float labelH = Theme::px(13.0f);
-    const float rowH = (size.y - titleH - Theme::px(8.0f) - gateH * Seq1601::gateBuses - labelH)
-                       / static_cast<float>(Seq1601::rows);
 
+    char title[32];
+    std::snprintf(title, sizeof title, "ROW %c", rowIndex == 0 ? 'A' : 'B');
+    draw->AddRectFilled(pos, ImVec2(pos.x + size.x, pos.y + size.y),
+                        Theme::ink(Theme::idleAlpha * 0.5f), Theme::px(4.0f));
+    draw->AddRectFilled(pos, ImVec2(pos.x + size.x, pos.y + titleH),
+                        Theme::accent(Theme::enabledAlpha), Theme::px(4.0f));
+    widgets::textCentered(ImVec2(pos.x, pos.y), ImVec2(pos.x + size.x, pos.y + titleH), title,
+                          Theme::baseFontSize * 0.66f, Theme::onEnabled());
+
+    const float colW = (size.x - gutter) / static_cast<float>(Seq1601::stages);
+    const float innerY = pos.y + titleH + Theme::px(3.0f);
+    const float sliderH = size.y - titleH - Theme::px(7.0f) - lampH -
+                          gateH * Seq1601::gateBuses - numH;
     const int playing = seq.currentStage();
+    Seq1601::Row& row = seq.row(rowIndex);
+
     for (int s = 0; s < Seq1601::stages; ++s) {
         const float x = pos.x + gutter + static_cast<float>(s) * colW;
         const bool past = s >= seq.length();
+        float y = innerY;
 
-        // the stage the clock is on, behind the whole column
+        // the lamp: which stage the clock is on, the way a sequencer shows it
+        const float lampW = std::min(colW - Theme::px(8.0f), Theme::px(22.0f));
+        const ImVec2 la(x + (colW - lampW) * 0.5f, y + Theme::px(2.0f));
+        const ImVec2 lb(la.x + lampW, y + lampH - Theme::px(2.0f));
+        draw->AddRectFilled(la, lb,
+                            s == playing ? Theme::accent(Theme::enabledAlpha)
+                                         : Theme::ink(past ? Theme::idleAlpha : Theme::groupAlpha),
+                            Theme::px(2.0f));
+        y += lampH;
+
+        // the stage the clock is on, behind its whole column
         if (s == playing)
-            draw->AddRectFilled(ImVec2(x, innerY), ImVec2(x + colW, pos.y + size.y - Theme::px(2.0f)),
-                                Theme::accent(0.16f), Theme::px(3.0f));
+            draw->AddRectFilled(ImVec2(x, y), ImVec2(x + colW, pos.y + size.y - Theme::px(2.0f)),
+                                Theme::accent(0.13f), Theme::px(3.0f));
         else if (past)
-            draw->AddRectFilled(ImVec2(x, innerY), ImVec2(x + colW, pos.y + size.y - Theme::px(2.0f)),
+            draw->AddRectFilled(ImVec2(x, y), ImVec2(x + colW, pos.y + size.y - Theme::px(2.0f)),
                                 Theme::ink(Theme::idleAlpha * 0.7f), Theme::px(3.0f));
 
-        float y = innerY;
-        for (int r = 0; r < Seq1601::rows; ++r) {
-            Seq1601::Row& row = seq.row(r);
-            char text[16];
-            if (row.dest == Seq1601::Dest::pitch) {
-                static const char* names[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
-                const int note = seq.noteFor(s);
-                std::snprintf(text, sizeof text, "%s%d", names[note % 12], note / 12 - 1);
-            } else {
-                std::snprintf(text, sizeof text, "%.2f", row.cv[static_cast<std::size_t>(s)]);
-            }
-            ImGui::PushID(s * 8 + r);
-            ImGui::SetCursorScreenPos(ImVec2(x, y));
-            float v = row.cv[static_cast<std::size_t>(s)];
-            if (widgets::panelSlider("cv", ImVec2(colW, rowH), &v,
-                                     r == 0 ? widgets::CapColour::blue : widgets::CapColour::teal,
-                                     false, text))
-                row.cv[static_cast<std::size_t>(s)] = v;
-            ImGui::PopID();
-            y += rowH;
+        char text[16];
+        if (rowIndex == 0 && row.dest == Seq1601::Dest::pitch) {
+            static const char* names[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+            const int note = seq.noteFor(s);
+            std::snprintf(text, sizeof text, "%s%d", names[note % 12], note / 12 - 1);
+        } else {
+            std::snprintf(text, sizeof text, "%.2f", row.cv[static_cast<std::size_t>(s)]);
         }
+        ImGui::PushID(rowIndex * 64 + s);
+        ImGui::SetCursorScreenPos(ImVec2(x, y));
+        float v = row.cv[static_cast<std::size_t>(s)];
+        if (widgets::panelSlider("cv", ImVec2(colW, sliderH), &v,
+                                 rowIndex == 0 ? widgets::CapColour::blue : widgets::CapColour::teal,
+                                 false, text))
+            row.cv[static_cast<std::size_t>(s)] = v;
+        ImGui::PopID();
+        y += sliderH;
 
-        // the three gate buses, one row each
+        // The three gate buses belong to the stage, not the row, so they show under
+        // both - the same gates, next to whichever row you are working on.
         for (int b = 0; b < Seq1601::gateBuses; ++b) {
-            const ImVec2 a(x + Theme::px(3.0f), y + Theme::px(1.5f));
-            const ImVec2 c(x + colW - Theme::px(3.0f), y + gateH - Theme::px(1.5f));
-            ImGui::PushID(100 + s * 8 + b);
-            ImGui::SetCursorScreenPos(a);
+            const ImVec2 ga(x + Theme::px(3.0f), y + Theme::px(1.5f));
+            const ImVec2 gc(x + colW - Theme::px(3.0f), y + gateH - Theme::px(1.5f));
+            ImGui::PushID(rowIndex * 256 + 64 + s * 4 + b);
+            ImGui::SetCursorScreenPos(ga);
             const widgets::detail::Touch touch =
-                widgets::detail::touchItem("g", ImVec2(c.x - a.x, c.y - a.y));
+                widgets::detail::touchItem("g", ImVec2(gc.x - ga.x, gc.y - ga.y));
             if (touch.tapped) seq.setGate(b, s, !seq.gate(b, s));
             ImGui::PopID();
             const bool on = seq.gate(b, s);
-            draw->AddRectFilled(a, c,
-                                on ? Theme::accent(Theme::enabledAlpha)
+            const bool gating = b == seq.noteGateBus() && seq.playsNotes();
+            draw->AddRectFilled(ga, gc,
+                                on ? Theme::accent(gating ? Theme::enabledAlpha : Theme::enabledAlpha * 0.5f)
                                    : Theme::ink(touch.held ? Theme::touchedAlpha : Theme::groupAlpha),
                                 Theme::px(2.0f));
             if (s == 0) {
                 const char* busName = b == 0 ? "A" : (b == 1 ? "B" : "C");
-                widgets::textCentered(ImVec2(pos.x, a.y), ImVec2(pos.x + gutter, c.y), busName,
+                widgets::textCentered(ImVec2(pos.x, ga.y), ImVec2(pos.x + gutter, gc.y), busName,
                                       Theme::baseFontSize * 0.58f, Theme::ink(Theme::textAlpha));
             }
             y += gateH;
@@ -387,48 +394,58 @@ void SynthView::drawSeq(ImVec2 pos, ImVec2 size)
 
         char num[4];
         std::snprintf(num, sizeof num, "%d", s + 1);
-        widgets::textCentered(ImVec2(x, y), ImVec2(x + colW, y + labelH), num,
+        widgets::textCentered(ImVec2(x, y), ImVec2(x + colW, y + numH), num,
                               Theme::baseFontSize * 0.58f,
                               past ? Theme::ink(Theme::labelAlpha) : Theme::ink(Theme::textAlpha));
     }
+}
 
-    // --- what it is wired to ------------------------------------------------
-    const float sx = pos.x + stageW + gap;
-    draw->AddRectFilled(ImVec2(sx, pos.y), ImVec2(sx + sideW, pos.y + size.y),
-                        Theme::ink(Theme::idleAlpha * 0.5f), Theme::px(4.0f));
-    draw->AddRectFilled(ImVec2(sx, pos.y), ImVec2(sx + sideW, pos.y + titleH),
-                        Theme::accent(Theme::enabledAlpha), Theme::px(4.0f));
-    widgets::textCentered(ImVec2(sx, pos.y), ImVec2(sx + sideW, pos.y + titleH), "OUTPUTS",
-                          Theme::baseFontSize * 0.66f, Theme::onEnabled());
+void SynthView::drawSeq(ImVec2 pos, ImVec2 size)
+{
+    // The two rows sit side by side so every slider is as long as one on the panel,
+    // rather than stacked and half the height each.
+    const float gap = Theme::px(5.0f);
+    const float w = (size.x - gap) * 0.5f;
+    drawSeqRow(0, pos, ImVec2(w, size.y));
+    drawSeqRow(1, ImVec2(pos.x + w + gap, pos.y), ImVec2(w, size.y));
+}
 
-    const float rowGap = Theme::px(3.0f);
-    const float ctlH = Theme::px(26.0f);
-    const float pad = Theme::px(5.0f);
-    float cy = pos.y + titleH + pad;
-    const float ctlW = sideW - pad * 2.0f;
+void SynthView::drawSeqRoute(ImVec2 pos, ImVec2 size)
+{
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    const float gap = Theme::px(5.0f);
+    const float titleH = Theme::px(19.0f);
+    const float w = (size.x - gap) * 0.5f;
 
-    auto destName = [](const Seq1601::Row& r, char* out, std::size_t n) {
-        switch (r.dest) {
-            case Seq1601::Dest::off:   std::snprintf(out, n, "OFF"); break;
-            case Seq1601::Dest::pitch: std::snprintf(out, n, "PITCH"); break;
-            default:
-                std::snprintf(out, n, "%s",
-                              odyssey::paramInfoTable[static_cast<std::size_t>(r.param)].label);
-                break;
-        }
+    auto module = [&](float x, const char* name) {
+        draw->AddRectFilled(ImVec2(x, pos.y), ImVec2(x + w, pos.y + size.y),
+                            Theme::ink(Theme::idleAlpha * 0.5f), Theme::px(4.0f));
+        draw->AddRectFilled(ImVec2(x, pos.y), ImVec2(x + w, pos.y + titleH),
+                            Theme::accent(Theme::enabledAlpha), Theme::px(4.0f));
+        widgets::textCentered(ImVec2(x, pos.y), ImVec2(x + w, pos.y + titleH), name,
+                              Theme::baseFontSize * 0.66f, Theme::onEnabled());
     };
+    module(pos.x, "OUTPUTS");
+    module(pos.x + w + gap, "CLOCK AND NOTES");
 
-    // A row's destination runs OFF, PITCH, then every parameter on the panel, so a
-    // voltage can reach anything the synth has.
+    const float pad = Theme::px(8.0f);
+    const float ctlH = Theme::px(30.0f);
+    const float rowGap = Theme::px(6.0f);
+    const float ctlW = w - pad * 2.0f;
+    char buf[48];
+
+    // --- where the two rows go ---------------------------------------------
+    float cy = pos.y + titleH + pad;
     for (int r = 0; r < Seq1601::rows; ++r) {
         Seq1601::Row& row = seq.row(r);
-        char name[32];
-        char caption[40];
-        destName(row, name, sizeof name);
-        std::snprintf(caption, sizeof caption, "%c  %s", r == 0 ? 'A' : 'B', name);
+        const char* name = "OFF";
+        if (row.dest == Seq1601::Dest::pitch) name = "PITCH";
+        else if (row.dest == Seq1601::Dest::param)
+            name = odyssey::paramInfoTable[static_cast<std::size_t>(row.param)].label;
+        std::snprintf(buf, sizeof buf, "%c  %s", r == 0 ? 'A' : 'B', name);
         ImGui::PushID(900 + r);
-        ImGui::SetCursorScreenPos(ImVec2(sx + pad, cy));
-        const int delta = widgets::stepper("dest", caption, ImVec2(ctlW, ctlH));
+        ImGui::SetCursorScreenPos(ImVec2(pos.x + pad, cy));
+        const int delta = widgets::stepper("dest", buf, ImVec2(ctlW, ctlH));
         ImGui::PopID();
         if (delta != 0) {
             int at = row.dest == Seq1601::Dest::off ? 0
@@ -439,49 +456,64 @@ void SynthView::drawSeq(ImVec2 pos, ImVec2 size)
             else { row.dest = Seq1601::Dest::param; row.param = at - 2; }
         }
         cy += ctlH + rowGap;
+
+        // how much of the voltage reaches it
+        std::snprintf(buf, sizeof buf, "%c DEPTH  %.2f", r == 0 ? 'A' : 'B', row.amount);
+        ImGui::PushID(920 + r);
+        ImGui::SetCursorScreenPos(ImVec2(pos.x + pad, cy));
+        const int ad = widgets::stepper("amt", buf, ImVec2(ctlW, ctlH));
+        ImGui::PopID();
+        if (ad != 0) row.amount = std::clamp(row.amount + 0.05f * static_cast<float>(ad), 0.0f, 1.0f);
+        cy += ctlH + rowGap;
     }
+    widgets::textCentered(ImVec2(pos.x + pad, cy), ImVec2(pos.x + pad + ctlW, cy + Theme::px(30.0f)),
+                          "a row set to a parameter offsets the patch;\nPITCH plays the synth",
+                          Theme::baseFontSize * 0.55f, Theme::ink(Theme::labelAlpha));
 
-    struct Toggle {
-        const char* label;
-        bool on;
-    };
-    char buf[40];
+    // --- clock, and who holds the notes -------------------------------------
+    const float rx = pos.x + w + gap;
+    cy = pos.y + titleH + pad;
 
-    std::snprintf(buf, sizeof buf, "NOTES  %s", seq.playsNotes() ? "SEQ" : "ROLL");
-    ImGui::SetCursorScreenPos(ImVec2(sx + pad, cy));
+    std::snprintf(buf, sizeof buf, "NOTES  %s", seq.playsNotes() ? "SEQUENCER" : "PIANO ROLL");
+    ImGui::SetCursorScreenPos(ImVec2(rx + pad, cy));
     if (widgets::button("notes", buf, ImVec2(ctlW, ctlH), seq.playsNotes()))
         seq.setPlaysNotes(!seq.playsNotes());
     cy += ctlH + rowGap;
 
-    std::snprintf(buf, sizeof buf, "GATE  %c", static_cast<char>('A' + seq.noteGateBus()));
-    ImGui::SetCursorScreenPos(ImVec2(sx + pad, cy));
+    std::snprintf(buf, sizeof buf, "GATE BUS  %c", static_cast<char>('A' + seq.noteGateBus()));
+    ImGui::SetCursorScreenPos(ImVec2(rx + pad, cy));
     if (widgets::button("gatebus", buf, ImVec2(ctlW, ctlH)))
         seq.setNoteGateBus((seq.noteGateBus() + 1) % Seq1601::gateBuses);
     cy += ctlH + rowGap;
 
-    std::snprintf(buf, sizeof buf, "LEN %d", seq.length());
-    ImGui::SetCursorScreenPos(ImVec2(sx + pad, cy));
+    std::snprintf(buf, sizeof buf, "LENGTH %d", seq.length());
+    ImGui::SetCursorScreenPos(ImVec2(rx + pad, cy));
     const int lenDelta = widgets::stepper("len", buf, ImVec2(ctlW, ctlH));
     if (lenDelta != 0) seq.setLength(seq.length() + lenDelta);
     cy += ctlH + rowGap;
 
-    std::snprintf(buf, sizeof buf, "DIV %s",
+    std::snprintf(buf, sizeof buf, "CLOCK %s",
                   SynthPattern::divisions[static_cast<std::size_t>(seq.division())].label);
-    ImGui::SetCursorScreenPos(ImVec2(sx + pad, cy));
+    ImGui::SetCursorScreenPos(ImVec2(rx + pad, cy));
     const int divDelta = widgets::stepper("div", buf, ImVec2(ctlW, ctlH));
     if (divDelta != 0) seq.setDivision(seq.division() + divDelta);
     cy += ctlH + rowGap;
 
-    std::snprintf(buf, sizeof buf, "VOICE V%d", seq.voice() + 1);
-    ImGui::SetCursorScreenPos(ImVec2(sx + pad, cy));
+    std::snprintf(buf, sizeof buf, "VOICE  V%d", seq.voice() + 1);
+    ImGui::SetCursorScreenPos(ImVec2(rx + pad, cy));
     const int voiceDelta = widgets::stepper("seqvoice", buf, ImVec2(ctlW, ctlH));
     if (voiceDelta != 0) seq.setVoice(seq.voice() + voiceDelta);
     cy += ctlH + rowGap;
 
-    std::snprintf(buf, sizeof buf, "TRANSPOSE %+d", seq.transposeSemitones());
-    widgets::textCentered(ImVec2(sx + pad, cy), ImVec2(sx + pad + ctlW, cy + Theme::px(14.0f)), buf,
-                          Theme::baseFontSize * 0.6f,
+    std::snprintf(buf, sizeof buf, "TRANSPOSE  %+d", seq.transposeSemitones());
+    widgets::textCentered(ImVec2(rx + pad, cy), ImVec2(rx + pad + ctlW, cy + Theme::px(16.0f)), buf,
+                          Theme::baseFontSize * 0.62f,
                           seq.playsNotes() ? Theme::ink(Theme::textAlpha) : Theme::ink(Theme::labelAlpha));
+    if (seq.playsNotes())
+        widgets::textCentered(ImVec2(rx + pad, cy + Theme::px(16.0f)),
+                              ImVec2(rx + pad + ctlW, cy + Theme::px(30.0f)),
+                              "the roll transposes while the sequencer plays",
+                              Theme::baseFontSize * 0.55f, Theme::ink(Theme::labelAlpha));
 }
 
 void SynthView::drawPanel(ImVec2 pos, ImVec2 size)
@@ -774,6 +806,8 @@ void SynthView::draw(ImVec2 pos, ImVec2 size)
             drawRoll(bodyPos, bodySize);
         else if (page == Page::seq)
             drawSeq(bodyPos, bodySize);
+        else if (page == Page::route)
+            drawSeqRoute(bodyPos, bodySize);
         else
             drawPanel(bodyPos, bodySize);
     }
