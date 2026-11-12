@@ -1,0 +1,116 @@
+#include "SynthPlayer.hpp"
+
+#include <algorithm>
+
+namespace {
+/// Walking more steps than this after a stall is pointless - just resync.
+constexpr std::int64_t maxCatchUp = 64;
+}  // namespace
+
+SynthPlayer::SynthPlayer() = default;
+
+SynthPattern& SynthPlayer::pattern(int voice)
+{
+    return patterns[static_cast<std::size_t>(std::clamp(voice, 0, voiceCount - 1))];
+}
+
+const SynthPattern& SynthPlayer::pattern(int voice) const
+{
+    return patterns[static_cast<std::size_t>(std::clamp(voice, 0, voiceCount - 1))];
+}
+
+int SynthPlayer::currentStep(int voice) const
+{
+    return voices[static_cast<std::size_t>(std::clamp(voice, 0, voiceCount - 1))].step;
+}
+
+bool SynthPlayer::muted(int voice) const
+{
+    return voices[static_cast<std::size_t>(std::clamp(voice, 0, voiceCount - 1))].mute;
+}
+
+void SynthPlayer::setMuted(int voice, bool mute)
+{
+    voices[static_cast<std::size_t>(std::clamp(voice, 0, voiceCount - 1))].mute = mute;
+}
+
+void SynthPlayer::releaseDue(int voice, std::int64_t absStep, OdysseyLink& link)
+{
+    VoiceState& v = voices[static_cast<std::size_t>(voice)];
+    for (Sounding& s : v.sounding) {
+        if (s.pitch < 0 || s.endStep > absStep) continue;
+        link.noteOff(voice, s.pitch);
+        s.pitch = -1;
+    }
+}
+
+void SynthPlayer::startAt(int voice, std::int64_t absStep, OdysseyLink& link)
+{
+    VoiceState& v = voices[static_cast<std::size_t>(voice)];
+    const SynthPattern& p = patterns[static_cast<std::size_t>(voice)];
+    const int step = static_cast<int>(absStep % p.length());
+    v.step = step;
+    if (v.mute) return;
+
+    p.soundingAt(step, scratch);
+    for (int index : scratch) {
+        const SynthPattern::Note& n = p.notes()[static_cast<std::size_t>(index)];
+        if (n.start != step) continue;                  // only notes that begin here
+        if (!p.audibleAt(index, step)) continue;        // the board would not sound it anyway
+
+        Sounding* slot = nullptr;
+        for (Sounding& s : v.sounding)
+            if (s.pitch < 0) { slot = &s; break; }
+        if (slot == nullptr) continue;                  // more than the voice can hold
+
+        link.noteOn(voice, n.pitch, n.velocity);
+        slot->pitch = n.pitch;
+        slot->endStep = absStep + n.length;
+    }
+}
+
+void SynthPlayer::update(std::int64_t tick, bool running, OdysseyLink& link)
+{
+    if (!running) {
+        if (wasRunning) stopAll(link);
+        wasRunning = false;
+        lastTick = -1;
+        for (VoiceState& v : voices) v.step = -1;
+        return;
+    }
+
+    if (!wasRunning) {          // starting: line up without firing the whole roll
+        wasRunning = true;
+        lastTick = tick - 1;
+    }
+
+    for (int voice = 0; voice < voiceCount; ++voice) {
+        const SynthPattern& p = patterns[static_cast<std::size_t>(voice)];
+        const int perStep = p.ticksPerStep();
+        const std::int64_t nowStep = tick / perStep;
+        const std::int64_t thenStep = lastTick < 0 ? nowStep - 1 : lastTick / perStep;
+        if (nowStep == thenStep) {
+            // no new step for this voice, but a note may still be due to end
+            releaseDue(voice, nowStep, link);
+            continue;
+        }
+        const std::int64_t from = std::max(thenStep + 1, nowStep - maxCatchUp);
+        for (std::int64_t s = from; s <= nowStep; ++s) {
+            releaseDue(voice, s, link);
+            startAt(voice, s, link);
+        }
+    }
+    lastTick = tick;
+}
+
+void SynthPlayer::stopAll(OdysseyLink& link)
+{
+    for (int voice = 0; voice < voiceCount; ++voice) {
+        VoiceState& v = voices[static_cast<std::size_t>(voice)];
+        for (Sounding& s : v.sounding) {
+            if (s.pitch < 0) continue;
+            link.noteOff(voice, s.pitch);
+            s.pitch = -1;
+        }
+    }
+}

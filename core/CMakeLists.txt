@@ -99,6 +99,9 @@ add_executable(groovecan
     src/SessionStore.cpp
     src/SessionDialog.cpp
     src/OdysseyLink.cpp
+    src/SynthPattern.cpp
+    src/SynthPlayer.cpp
+    src/SynthView.cpp
     src/Widgets/Common.cpp
     src/Widgets/Text.cpp
     src/Widgets/Button.cpp

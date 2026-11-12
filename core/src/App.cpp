@@ -57,7 +57,7 @@ App::App(Options options)
     , sessionDialog(session, sessionStore)
     , samplerView(sequencer, params, packs)
     , drumSynthView(sequencer, params)
-    , synthView("SYNTH", "coming later")
+    , synthView(transport, odyssey, synthPlayer)
     , mixerView(engine, sequencer, params, packs)
     , videoView(video, modSources)
     , settingsView(engine)
@@ -136,6 +136,7 @@ bool App::init()
     if (options.expandTrack >= 0)
         viewOfTrack(options.expandTrack).setExpanded(options.expandTrack, true, false);
     drumSynthView.setPage(options.synthPage);
+    synthView.setPage(options.synthTab);
     mixerView.openEffects(options.effects);
     if (options.startPlaying)
         transport.play();
@@ -301,6 +302,8 @@ void App::drawFrame()
     pollControls();
     transport.update();
     sequencer.update(transport.tick(), transport.isPlaying());
+    odyssey.poll(ImGui::GetTime());
+    synthPlayer.update(transport.tick(), transport.isPlaying(), odyssey);
     retryEngine();
     updateSessions();
     triggerSteps();

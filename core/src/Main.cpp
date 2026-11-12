@@ -18,6 +18,7 @@ void printUsage(const char* program)
                 "  --play                  start the transport at launch\n"
                 "  --expand N              open the properties of track N (0-based)\n"
                 "  --view NAME             start on a view (sampler, drumsynth, synth, mixer, video, settings)\n"
+                "  --synthTab N            SYNTH screen tab: 0 roll, 1 vco, 2 mix, 3 filt, 4 env, 5 mod, 6 out\n"
                 "  --synth-page N          show page N of the drum synth's properties (0-based)\n"
                 "  --effects N             open the mixer effects of track N (0-based; 32-35 = bus A-D; 36 mix; 37 input)\n"
                 "  --video-edit N          open the modulation editor of shader parameter N (0-based)\n"
@@ -62,6 +63,8 @@ int main(int argc, char** argv)
             options.effects = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--synth-page") == 0 && hasValue) {
             options.synthPage = std::atoi(argv[++i]);
+        } else if (std::strcmp(arg, "--synthTab") == 0 && hasValue) {
+            options.synthTab = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--video-edit") == 0 && hasValue) {
             options.videoEdit = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--autosave-seconds") == 0 && hasValue) {

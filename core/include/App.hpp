@@ -2,6 +2,8 @@
 
 #include "ControlSource.hpp"
 #include "DrumSynthView.hpp"
+#include "SynthPlayer.hpp"
+#include "SynthView.hpp"
 #include "Engine.hpp"
 #include "MenuBar.hpp"
 #include "MixerView.hpp"
@@ -9,6 +11,7 @@
 #include "OscSender.hpp"
 #include "Parameters.hpp"
 #include "SamplePacks.hpp"
+#include "OdysseyLink.hpp"
 #include "PlaceholderView.hpp"
 #include "PositionBar.hpp"
 #include "SamplerView.hpp"
@@ -52,6 +55,7 @@ public:
         int stepMenuTrack = -1;     ///< Track whose step menu opens at launch, or -1.
         int stepMenuStep = 0;       ///< Step of that menu.
         int synthPage = 0;          ///< Page of the drum synth's properties shown at launch.
+        int synthTab = 0;           ///< Tab of the SYNTH screen shown at launch (0 = ROLL).
         int effects = -1;           ///< Track (32-35 = buses A-D, 36 mix, 37 input) whose mixer effects open at launch, or -1.
         int autosaveSeconds = 30;   ///< How often the state is checked and, if changed, autosaved.
         std::string sessionDir;     ///< Directory for session files; empty = the app's data directory.
@@ -143,7 +147,9 @@ private:
     SessionDialog sessionDialog;  ///< Open/save file browser.
     SamplerView samplerView;      ///< The SAMPLER screen (x0x step view).
     DrumSynthView drumSynthView;  ///< The DRUMSYNTH screen.
-    PlaceholderView synthView;    ///< Synth view (placeholder).
+    OdysseyLink odyssey;          ///< Link to the odyssey synth board, if it is attached.
+    SynthPlayer synthPlayer;      ///< The synth voices' piano rolls, and their playback.
+    SynthView synthView;          ///< The SYNTH screen: piano roll and patch editor.
     MixerView mixerView;          ///< Track strips and level meters.
     VideoView videoView;          ///< Visualizer shader + modulation routing.
     SettingsView settingsView;    ///< Audio/MIDI device settings.
