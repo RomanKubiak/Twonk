@@ -7,8 +7,10 @@
 
 #include "Bbd.hpp"
 #include "Chorus.hpp"
+#include "Command.hpp"
 #include "Config.hpp"
 #include "Mixer.hpp"
+#include "SpscQueue.hpp"
 #include "Voice.hpp"
 
 namespace odyssey {
@@ -16,11 +18,19 @@ namespace odyssey {
 /// @brief Owns @ref voiceCount voices, the stereo chorus and BBD delay, the
 /// mixer, and the MIDI-clock state used for LFO sync and MIDI retrigger.
 ///
-/// Control events (from Midi / Link) call @ref noteOn etc.; audio is produced by
-/// @ref renderBlock, called from the I2S DMA IRQ.
+/// Control events (from Midi / Link) call @ref noteOn etc. on core 0; audio is
+/// produced by @ref renderBlock on core 1, from the I2S DMA IRQ.
 ///
-/// @warning Control methods run on core 0 and @ref renderBlock on core 1; see
-/// the note on @ref Voice about the (currently lock-free) handoff.
+/// Nothing is applied on the calling core: every control method only posts a
+/// @ref Command to a lock-free queue, and @ref renderBlock drains it before it
+/// renders. So the voices, patches and clock state are touched by core 1 alone,
+/// and a note-on can no longer be rendered half-applied. The cost is that
+/// events land on a block boundary (1.3 ms at 64 frames), which the MIDI clock
+/// works around by carrying its own arrival timestamp.
+///
+/// @note The telemetry getters are read from core 0 while core 1 writes them.
+/// Those are single words holding a count or a level, so a stale read is the
+/// worst case and is harmless.
 class Engine {
 public:
     /// @brief Build the voices and effects; allocate the delay in PSRAM.
@@ -55,6 +65,9 @@ public:
     void setParam(std::uint8_t voice, std::uint16_t param, std::uint16_t value);
 
     /// @brief One MIDI clock pulse (24 ppqn).
+    ///
+    /// Timestamped as it is posted, so the tempo estimate keeps its accuracy
+    /// even though the pulse is not applied until the next block.
     void clockTick();
     /// @brief MIDI start / continue.
     void clockStart();
@@ -81,16 +94,45 @@ public:
     /// A known signal straight into the I2S, bypassing the voices and effects,
     /// so the DAC and the analogue path can be checked against a level the
     /// firmware chose exactly.
-    void setTestTone(float amplitude) { testTone = amplitude; }
+    void setTestTone(float amplitude);
 
     /// @brief Absolute peak of the last rendered block, 0..1.
     float outputPeak() const { return peak; }
     /// @brief Blocks rendered since start. The I2S clock paces this, so the host
     /// can check the real frame rate: blocks/s * audioBlock should be sampleRate.
     std::uint32_t blocksRendered() const { return blocks; }
+    /// @brief Tempo detected from the MIDI clock, in BPM (0 if not running).
+    ///
+    /// The quarter-note phase advances @c clockInc per sample and wraps once
+    /// per quarter note, so this is that rate expressed in beats per minute.
+    float tempoBpm() const {
+        return clockRunning ? clockInc * static_cast<float>(sampleRate) * 60.0f : 0.0f;
+    }
+
+    /// @brief Control events dropped because the queue was full.
+    ///
+    /// Should stay at zero: the queue holds far more than a block's worth of
+    /// MIDI. A non-zero value means control is arriving faster than the audio
+    /// core drains it, and notes or parameter edits have been lost.
+    std::uint32_t droppedCommands() const { return dropped; }
 
 private:
+    void post(const Command& cmd);
+    void drain();                   ///< apply every queued command (core 1)
+    void apply(const Command& cmd);
+
+    void applyNoteOn(std::uint8_t chan, std::uint8_t note, std::uint8_t vel);
+    void applyNoteOff(std::uint8_t chan, std::uint8_t note);
+    void applyBend(std::uint8_t chan, std::int16_t bend);
+    void applyCc(std::uint8_t chan, std::uint8_t cc, std::uint8_t val);
+    void applyParam(std::uint8_t voice, std::uint16_t param, std::uint16_t value);
+    void applyClockTick(std::uint32_t atUs);
     void setGlobal(std::uint16_t param, std::uint16_t value);
+
+    /// Control from core 0, applied on core 1. Sized so a full MIDI burst - a
+    /// bulk patch dump is the worst case - fits between two blocks.
+    SpscQueue<Command, 512> commands;
+    std::uint32_t dropped = 0;      ///< writes that found the queue full (core 0)
 
     std::array<Voice, voiceCount> voices;
     Chorus chorus;
@@ -103,7 +145,8 @@ private:
     std::uint32_t clockPulses = 0;      ///< 24 ppqn
     float clockPhase = 0.0f;            ///< quarter-note phase 0..1
     float clockInc = 0.0f;              ///< per-sample advance
-    std::uint32_t clockSamples = 0;     ///< samples since last pulse (for tempo)
+    std::uint32_t lastPulseUs = 0;      ///< arrival of the last clock pulse
+    bool havePulse = false;             ///< whether lastPulseUs means anything yet
     std::array<bool, voiceCount> shPending{};
     std::array<bool, voiceCount> retrigPending{};
 

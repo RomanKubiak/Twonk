@@ -1,5 +1,7 @@
 #include "Engine.hpp"
 
+#include <cstring>
+
 #include "Fast.hpp"
 #include "Proto.hpp"
 #include "pico/time.h"
@@ -46,24 +48,108 @@ void Engine::init() {
     clockInc = 0.0f;
 }
 
+// --- core 0: post only -------------------------------------------------------
+// These run on the USB core. They do no work on the voices at all: the event is
+// copied into the queue and applied by the audio core in drain(). Note that the
+// channel fan-out happens there too, so core 0 never even reads a patch.
+
+void Engine::post(const Command& cmd) {
+    if (!commands.push(cmd)) dropped++;
+}
+
 void Engine::noteOn(std::uint8_t chan, std::uint8_t note, std::uint8_t vel) {
-    if (vel == 0) { noteOff(chan, note); return; }
+    post({CmdKind::noteOn, chan, note, vel});
+}
+
+void Engine::noteOff(std::uint8_t chan, std::uint8_t note) {
+    post({CmdKind::noteOff, chan, note, 0});
+}
+
+void Engine::pitchBend(std::uint8_t chan, std::int16_t bend) {
+    post({CmdKind::bend, chan, 0, static_cast<std::uint32_t>(bend + 8192)});
+}
+
+void Engine::setTestTone(float amplitude) {
+    std::uint32_t bits = 0;
+    std::memcpy(&bits, &amplitude, sizeof bits);
+    post({CmdKind::testTone, 0, 0, bits});
+}
+
+void Engine::clockTick() {
+    post({CmdKind::clockTick, 0, 0, time_us_32()});
+}
+
+void Engine::clockStart() { post({CmdKind::clockStart, 0, 0, 0}); }
+void Engine::clockStop()  { post({CmdKind::clockStop, 0, 0, 0}); }
+
+void Engine::setParam(std::uint8_t voice, std::uint16_t param, std::uint16_t value) {
+    post({CmdKind::param, voice, param, value});
+}
+
+void Engine::controlChange(std::uint8_t chan, std::uint8_t cc, std::uint8_t val) {
+    post({CmdKind::cc, chan, cc, val});
+}
+
+// --- core 1: apply -----------------------------------------------------------
+
+void Engine::drain() {
+    Command cmd;
+    while (commands.pop(cmd)) apply(cmd);
+}
+
+void Engine::apply(const Command& cmd) {
+    switch (cmd.kind) {
+        case CmdKind::noteOn:
+            applyNoteOn(cmd.a, static_cast<std::uint8_t>(cmd.b), static_cast<std::uint8_t>(cmd.c));
+            break;
+        case CmdKind::noteOff:
+            applyNoteOff(cmd.a, static_cast<std::uint8_t>(cmd.b));
+            break;
+        case CmdKind::bend:
+            applyBend(cmd.a, static_cast<std::int16_t>(static_cast<std::int32_t>(cmd.c) - 8192));
+            break;
+        case CmdKind::cc:
+            applyCc(cmd.a, static_cast<std::uint8_t>(cmd.b), static_cast<std::uint8_t>(cmd.c));
+            break;
+        case CmdKind::param:
+            applyParam(cmd.a, cmd.b, static_cast<std::uint16_t>(cmd.c));
+            break;
+        case CmdKind::clockTick:
+            applyClockTick(cmd.c);
+            break;
+        case CmdKind::clockStart:
+            clockRunning = true;
+            clockPulses = 0;
+            clockPhase = 0.0f;
+            havePulse = false;
+            break;
+        case CmdKind::clockStop:
+            clockRunning = false;
+            break;
+        case CmdKind::testTone:
+            std::memcpy(&testTone, &cmd.c, sizeof testTone);
+            break;
+    }
+}
+
+void Engine::applyNoteOn(std::uint8_t chan, std::uint8_t note, std::uint8_t vel) {
+    if (vel == 0) { applyNoteOff(chan, note); return; }
     for (Voice& v : voices)
         if (v.midiChan() == chan) v.noteOn(note, vel);
 }
 
-void Engine::noteOff(std::uint8_t chan, std::uint8_t note) {
+void Engine::applyNoteOff(std::uint8_t chan, std::uint8_t note) {
     for (Voice& v : voices)
         if (v.midiChan() == chan) v.noteOff(note);
 }
 
-void Engine::pitchBend(std::uint8_t chan, std::int16_t bend) {
+void Engine::applyBend(std::uint8_t chan, std::int16_t bend) {
     float semis = static_cast<float>(bend) / 8192.0f * 2.0f;    // +/-2 semitones
     for (Voice& v : voices)
         if (v.midiChan() == chan) v.setBend(semis);
 }
 
-void Engine::controlChange(std::uint8_t chan, std::uint8_t cc, std::uint8_t val) {
+void Engine::applyCc(std::uint8_t chan, std::uint8_t cc, std::uint8_t val) {
     if (cc == 1) {                      // mod wheel
         float w = static_cast<float>(val) / 127.0f;
         for (Voice& v : voices)
@@ -74,7 +160,7 @@ void Engine::controlChange(std::uint8_t chan, std::uint8_t cc, std::uint8_t val)
     if (pid == Param::count) return;
     auto v16 = static_cast<std::uint16_t>(val * 516);           // 127 -> ~65532
     for (int i = 0; i < voiceCount; i++)
-        if (voices[i].midiChan() == chan) setParam(static_cast<std::uint8_t>(i), raw(pid), v16);
+        if (voices[i].midiChan() == chan) applyParam(static_cast<std::uint8_t>(i), raw(pid), v16);
 }
 
 void Engine::setGlobal(std::uint16_t param, std::uint16_t value) {
@@ -92,7 +178,7 @@ void Engine::setGlobal(std::uint16_t param, std::uint16_t value) {
     }
 }
 
-void Engine::setParam(std::uint8_t voice, std::uint16_t param, std::uint16_t value) {
+void Engine::applyParam(std::uint8_t voice, std::uint16_t param, std::uint16_t value) {
     if (voice == globalVoice || param >= raw(Param::chorusRate)) { setGlobal(param, value); return; }
     if (voice >= voiceCount) return;
     Patch& p = voices[voice].patch();
@@ -161,10 +247,21 @@ void Engine::setParam(std::uint8_t voice, std::uint16_t param, std::uint16_t val
     }
 }
 
-void Engine::clockTick() {
-    if (clockSamples > 0)
-        clockInc = 1.0f / (24.0f * static_cast<float>(clockSamples));
-    clockSamples = 0;
+void Engine::applyClockTick(std::uint32_t atUs) {
+    // The pulse is applied on a block boundary, so the interval is taken from
+    // the timestamp core 0 recorded on arrival rather than from a sample count.
+    // USB MIDI delivers in 1 ms frames and can hand over several pulses at once,
+    // so an implausible interval is ignored and the rest is lightly smoothed.
+    if (havePulse) {
+        const std::uint32_t dt = atUs - lastPulseUs;            // wraps correctly
+        if (dt >= 1000 && dt <= 1000000) {                      // about 2.5..2500 BPM
+            const float samples = static_cast<float>(dt) * 1e-6f * static_cast<float>(sampleRate);
+            const float inc = 1.0f / (24.0f * samples);
+            clockInc = clockInc > 0.0f ? clockInc + 0.25f * (inc - clockInc) : inc;
+        }
+    }
+    lastPulseUs = atUs;
+    havePulse = true;
     clockPulses++;
     for (int i = 0; i < voiceCount; i++) {
         const Patch& p = voices[i].patch();
@@ -175,17 +272,10 @@ void Engine::clockTick() {
     }
 }
 
-void Engine::clockStart() {
-    clockRunning = true;
-    clockPulses = 0;
-    clockPhase = 0.0f;
-    clockSamples = 0;
-}
-
-void Engine::clockStop() { clockRunning = false; }
-
 void Engine::renderBlock(float* left, float* right) {
     const std::uint32_t t0 = time_us_32();
+
+    drain();        // everything core 0 posted since the last block
 
     std::array<bool, voiceCount> shEdge{};
     for (int i = 0; i < voiceCount; i++) {
@@ -200,7 +290,6 @@ void Engine::renderBlock(float* left, float* right) {
     for (int n = 0; n < audioBlock; n++) {
         busL[n] = busR[n] = busChorus[n] = busDelay[n] = 0.0f;
         if (clockRunning) {
-            clockSamples++;
             clockPhase += clockInc;
             if (clockPhase >= 1.0f) clockPhase -= 1.0f;
             clockAt[n] = clockPhase;

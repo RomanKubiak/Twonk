@@ -1,0 +1,27 @@
+# Host tests for the parts that do not need the Pico SDK. The two SDK
+# dependencies the engine has - the timer and the external PSRAM - are stubbed
+# in stub/, so the engine, voices and effects are the real sources.
+#
+#   make        build and run
+#   make clean
+CXXFLAGS ?= -O1 -g -std=c++17 -Wall -Wextra -Werror
+SAN       = -fsanitize=address,undefined
+INC       = -I../include -Istub
+
+# The same set CMakeLists.txt compiles, minus the entry point and the USB/I2S/
+# PSRAM hardware layers. Dsp.cpp is the unity translation unit that #includes
+# Osc/Env/Lfo/Filter/Drive/Voice, so those are not listed separately here
+# either - the test builds the engine exactly as the firmware does.
+SRC = ../src/Engine.cpp ../src/Dsp.cpp ../src/Bbd.cpp ../src/Chorus.cpp ../src/Mixer.cpp
+
+# the bump allocator never frees, which is the point, so leak checking is off
+test: test_handoff
+	ASAN_OPTIONS=detect_leaks=0 ./test_handoff
+
+test_handoff: test_handoff.cpp stub/psram_stub.cpp $(SRC) $(wildcard ../include/*.hpp)
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_handoff.cpp stub/psram_stub.cpp $(SRC) -lm
+
+clean:
+	rm -f test_handoff
+
+.PHONY: test clean

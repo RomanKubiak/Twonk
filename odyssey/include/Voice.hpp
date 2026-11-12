@@ -22,8 +22,9 @@ namespace odyssey {
 /// the filter coefficients every @ref controlBlock samples and runs only the
 /// oscillators, filter and VCA for every sample.
 ///
-/// @warning Control calls (note/patch edits) run on core 0 while @ref render
-/// runs on core 1; writes are word-sized and benign but not yet queued.
+/// @note Both the control calls (note and patch edits) and @ref renderBlock run
+/// on core 1: Engine queues everything core 0 posts and applies it between
+/// blocks, so a voice is never rendered while it is being half-updated.
 class Voice {
 public:
     /// @brief Prepare the voice and give it a default patch on @p chan.

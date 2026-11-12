@@ -246,7 +246,10 @@ docs/               pcm5102-wiring.svg
 3. Define the bulk-link telemetry frame (scope/meters) and the core-side driver.
 4. Replace the placeholder USB VID:PID (0xCAFE:0x4005) before any release; it is
    also why `flash.sh` passes `--vid/--pid` to picotool.
-5. Harden the cross-core handoff: control (core 0) mutates the same voices the
-   audio IRQ reads (core 1). Word-sized writes are benign, but note-on/off and
-   clock retrigger should go through an SPSC command queue (see
-   `core/include/SpscQueue.hpp` for the pattern used elsewhere).
+5. ~~Harden the cross-core handoff.~~ Done: control arriving on core 0 is
+   posted to an [SPSC queue](include/SpscQueue.hpp) as a
+   [Command](include/Command.hpp) and applied by the audio core in
+   `Engine::drain()` before each block, so the voices, patches and clock are
+   touched by core 1 alone. Events land on a block boundary (1.3 ms), which the
+   MIDI clock compensates for by timestamping each pulse as it arrives.
+   `Engine::droppedCommands()` should stay at zero.
