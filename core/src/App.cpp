@@ -61,7 +61,7 @@ App::App(Options options)
     , mixerView(engine, sequencer, params, packs)
     , videoView(video, modSources)
     , settingsView(engine)
-    , transportBar(transport, sequencer, params, sessionDialog, sessionStore)
+    , transportBar(transport, sequencer, params, sessionDialog, sessionStore, odyssey)
     , positionBar(sequencer)
     , menuBar({&samplerView, &drumSynthView, &synthView, &mixerView, &videoView, &settingsView})
 {

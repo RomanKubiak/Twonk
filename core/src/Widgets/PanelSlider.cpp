@@ -4,6 +4,20 @@
 
 #include <algorithm>
 
+namespace {
+
+// The instrument's own colours rather than the theme's: the ARP's brown slider
+// caps, which is the point of laying the page out like its panel. The cap is a
+// lozenge - a hexagon drawn out sideways - as it is on the hardware, so a row of
+// them reads as positions even at this size.
+constexpr ImU32 capFill = IM_COL32(168, 106, 58, 255);    ///< the cap's face
+constexpr ImU32 capTop = IM_COL32(205, 143, 94, 255);     ///< its lit upper bevel
+constexpr ImU32 capEdge = IM_COL32(94, 54, 26, 255);      ///< its outline
+constexpr ImU32 capMark = IM_COL32(247, 233, 219, 255);   ///< the line across its middle
+constexpr ImU32 trailFill = IM_COL32(168, 106, 58, 120);  ///< how far it has travelled
+
+}  // namespace
+
 namespace widgets {
 
 bool panelSlider(const char* id, ImVec2 size, float* value01, bool bipolar)
@@ -13,7 +27,7 @@ bool panelSlider(const char* id, ImVec2 size, float* value01, bool bipolar)
     const ImVec2 max = ImGui::GetItemRectMax();
     const bool active = ImGui::IsItemActive();
 
-    const float capH = std::max(Theme::px(9.0f), size.y * 0.07f);
+    const float capH = std::max(Theme::px(12.0f), size.y * 0.075f);
     const float top = min.y + capH * 0.5f;
     const float bottom = max.y - capH * 0.5f;
     const float travel = std::max(1.0f, bottom - top);
@@ -48,16 +62,28 @@ bool panelSlider(const char* id, ImVec2 size, float* value01, bool bipolar)
     if (std::abs(y - fromY) > 1.0f)
         draw->AddRectFilled(ImVec2(cx - slotW * 0.5f, std::min(y, fromY)),
                             ImVec2(cx + slotW * 0.5f, std::max(y, fromY)),
-                            Theme::accent(Theme::enabledAlpha * 0.55f), slotW * 0.5f);
+                            trailFill, slotW * 0.5f);
 
-    // the cap
-    const float capW = size.x * 0.76f;
-    const ImVec2 a(cx - capW * 0.5f, y - capH * 0.5f);
-    const ImVec2 b(cx + capW * 0.5f, y + capH * 0.5f);
-    draw->AddRectFilled(a, b, Theme::accent(active ? Theme::enabledAlpha : Theme::enabledAlpha * 0.85f),
-                        Theme::px(2.0f));
-    draw->AddLine(ImVec2(a.x + Theme::px(1.0f), y), ImVec2(b.x - Theme::px(1.0f), y),
-                  Theme::contrastOn(Theme::accent(Theme::enabledAlpha)), 1.0f);
+    // the cap: a lozenge, pointed at both ends like the hardware's
+    const float capW = size.x * 0.82f;
+    const float bevel = std::min(capW * 0.26f, capH * 0.9f);
+    const float halfW = capW * 0.5f;
+    const float halfH = capH * 0.5f;
+    const ImVec2 hull[6] = {
+        ImVec2(cx - halfW,         y),
+        ImVec2(cx - halfW + bevel, y - halfH),
+        ImVec2(cx + halfW - bevel, y - halfH),
+        ImVec2(cx + halfW,         y),
+        ImVec2(cx + halfW - bevel, y + halfH),
+        ImVec2(cx - halfW + bevel, y + halfH),
+    };
+    draw->AddConvexPolyFilled(hull, 6, active ? capTop : capFill);
+    // the upper half catches the light, which is what gives it its shape
+    const ImVec2 lit[4] = {hull[0], hull[1], hull[2], hull[3]};
+    draw->AddConvexPolyFilled(lit, 4, capTop);
+    draw->AddPolyline(hull, 6, capEdge, Theme::px(1.0f), ImDrawFlags_Closed);
+    draw->AddLine(ImVec2(cx - halfW + bevel, y), ImVec2(cx + halfW - bevel, y), capMark,
+                  std::max(1.0f, Theme::px(1.3f)));
     return active;
 }
 

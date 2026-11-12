@@ -6,6 +6,7 @@
 
 #include "imgui.h"
 
+class OdysseyLink;
 class Parameters;
 class SessionDialog;
 class SessionStore;
@@ -15,8 +16,9 @@ class TransportBar {
 public:
     /// @brief Construct bound to the transport it controls, the sequencer it reads, the parameters
     ///        the tempo is edited through and the session dialog and store (none owned).
+    /// @param link The synth board, whose load is shown beside this machine's (not owned).
     TransportBar(Transport& transport, Sequencer& sequencer, Parameters& params, SessionDialog& dialog,
-                 const SessionStore& store);
+                 const SessionStore& store, const OdysseyLink& link);
 
     /// @brief Bar height in pixels.
     static float height();
@@ -32,5 +34,6 @@ private:
     Parameters& params;    ///< Parameters the tempo is edited through (not owned).
     SessionDialog& dialog; ///< Opened by the open/save hexagons (not owned).
     const SessionStore& store;  ///< Shows when a write is pending (not owned).
-    SystemStats stats;     ///< CPU/memory meter shown in the bar.
+    const OdysseyLink& link;    ///< Synth board, for its load readout (not owned).
+    SystemStats stats;     ///< CPU/memory/temperature meter shown in the bar.
 };

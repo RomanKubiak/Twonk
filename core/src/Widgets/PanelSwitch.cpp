@@ -12,7 +12,7 @@ bool panelSwitch(const char* id, ImVec2 size, const char* label, const char* con
                  int count, int* index)
 {
     if (count < 1) return false;
-    const float labelH = label != nullptr ? std::min(Theme::px(11.0f), size.y * 0.34f) : 0.0f;
+    const float labelH = label != nullptr ? std::min(Theme::px(13.0f), size.y * 0.38f) : 0.0f;
     const ImVec2 bodySize(size.x, std::max(Theme::px(12.0f), size.y - labelH));
 
     const detail::Touch touch = detail::touchItem(id, bodySize);
@@ -48,12 +48,14 @@ bool panelSwitch(const char* id, ImVec2 size, const char* label, const char* con
                         Theme::px(1.0f));
 
     textCentered(ImVec2(min.x + Theme::px(5.0f), min.y), max, options[at],
-                 Theme::baseFontSize * 0.52f,
+                 Theme::baseFontSize * 0.56f,
                  lit ? Theme::onEnabled() : Theme::ink(Theme::textAlpha));
 
+    // The caption says what the switch is for, so it is set in the text ink rather
+    // than the label ink: at this size the dimmer one was not readable on the panel.
     if (label != nullptr)
         textCentered(ImVec2(min.x, max.y), ImVec2(max.x, max.y + labelH), label,
-                     Theme::baseFontSize * 0.52f, Theme::ink(Theme::labelAlpha));
+                     Theme::baseFontSize * 0.60f, Theme::ink(Theme::textAlpha));
     return moved;
 }
 

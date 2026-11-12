@@ -152,7 +152,7 @@ constexpr Column vcaCols[] = {
 };
 constexpr Module envModules[] = {
     {"ADSR ENVELOPE GENERATOR", "ADSR", adsrCols, static_cast<int>(std::size(adsrCols))},
-    {"AR ENVELOPE GENERATOR", "AR", arCols, static_cast<int>(std::size(arCols))},
+    {"AR ENVELOPE GENERATOR", "AR ENV", arCols, static_cast<int>(std::size(arCols))},
     {"VOLTAGE CONTROLLED AMPLIFIER", "VCA", vcaCols, static_cast<int>(std::size(vcaCols))},
 };
 
@@ -253,7 +253,7 @@ void SynthView::valueText(Param id, char* out, std::size_t n) const
 void SynthView::drawColumn(const void* columnPtr, ImVec2 pos, ImVec2 size, float swH)
 {
     const auto& col = *static_cast<const Column*>(columnPtr);
-    const float capH = Theme::px(11.0f);
+    const float capH = Theme::px(13.0f);
     const float gap = Theme::px(2.0f);
 
     float y = pos.y;
@@ -262,7 +262,7 @@ void SynthView::drawColumn(const void* columnPtr, ImVec2 pos, ImVec2 size, float
         char text[24];
         valueText(col.slider, text, sizeof text);
         widgets::textCentered(ImVec2(pos.x, y), ImVec2(pos.x + size.x, y + capH), text,
-                              Theme::baseFontSize * 0.52f, Theme::ink(Theme::textAlpha));
+                              Theme::baseFontSize * 0.56f, Theme::ink(Theme::labelAlpha));
         y += capH;
 
         const float sliderH = size.y - capH - capH - swH - gap * 2.0f;
@@ -280,7 +280,7 @@ void SynthView::drawColumn(const void* columnPtr, ImVec2 pos, ImVec2 size, float
         y += sliderH + gap;
         if (col.caption != nullptr)
             widgets::textCentered(ImVec2(pos.x, y), ImVec2(pos.x + size.x, y + capH), col.caption,
-                                  Theme::baseFontSize * 0.55f, Theme::ink(Theme::labelAlpha));
+                                  Theme::baseFontSize * 0.62f, Theme::ink(Theme::textAlpha));
         y += capH + gap;
     } else {
         // a switch on its own sits where the slider's foot would be
@@ -309,7 +309,7 @@ void SynthView::drawPanel(ImVec2 pos, ImVec2 size)
 
     ImDrawList* draw = ImGui::GetWindowDrawList();
     const float gap = Theme::px(5.0f);
-    const float titleH = Theme::px(15.0f);
+    const float titleH = Theme::px(19.0f);
 
     // One switch row height for the whole page, whether or not a given column has a
     // switch, so every slider is the same length and the captions share a baseline
@@ -343,7 +343,7 @@ void SynthView::drawPanel(ImVec2 pos, ImVec2 size)
                             Theme::ink(Theme::idleAlpha * 0.5f), Theme::px(4.0f));
         draw->AddRectFilled(ImVec2(x, pos.y), ImVec2(x + w, pos.y + titleH),
                             Theme::accent(Theme::enabledAlpha), Theme::px(4.0f));
-        const float titleFont = Theme::baseFontSize * 0.5f;
+        const float titleFont = Theme::baseFontSize * 0.66f;
         const float room = w - Theme::px(6.0f);
         const char* name = widgets::textSize(mod.title, titleFont).x <= room ? mod.title
                                                                              : mod.shortTitle;
@@ -465,22 +465,6 @@ void SynthView::drawFooter(ImVec2 pos, ImVec2 size)
         ImGui::PopID();
     }
 
-    // the board's state, on every page: it is the first thing you want to know
-    char status[96];
-    const OdysseyLink::Telemetry& t = link.telemetry();
-    if (!link.isOpen())
-        std::snprintf(status, sizeof status, "board not found");
-    else if (!t.everSeen)
-        std::snprintf(status, sizeof status, "%s - waiting", link.portName().c_str());
-    else
-        std::snprintf(status, sizeof status, "load %d%%  %d voice%s  %d MB  %d blk",
-                      t.loadPercent, t.voicesActive, t.voicesActive == 1 ? "" : "s",
-                      t.psramMb, t.blocksPer100ms);
-    const ImVec2 statusMin(x, pos.y);
-    const ImVec2 statusMax(pos.x + size.x, pos.y + h);
-    if (statusMax.x > statusMin.x)
-        widgets::textLeft(statusMin, statusMax, status, Theme::baseFontSize * 0.72f,
-                          Theme::ink(link.isOpen() ? Theme::labelAlpha : Theme::labelAlpha * 0.6f));
 }
 
 void SynthView::drawRoll(ImVec2 pos, ImVec2 size)
@@ -589,7 +573,12 @@ void SynthView::draw(ImVec2 pos, ImVec2 size)
 {
     const float pad = Theme::px(6.0f);
     const float headerH = Theme::px(30.0f);
-    const float footerH = Theme::px(28.0f);
+    // Only the roll has a footer, for its own controls. A panel page uses the whole
+    // height instead: its sliders want every pixel, and what the footer used to say
+    // about the board is in the transport bar now, where it shows on every screen.
+    const bool hasFooter = page == Page::roll;
+    const float footerH = hasFooter ? Theme::px(28.0f) : 0.0f;
+    const float footerGap = hasFooter ? pad : 0.0f;
 
     const ImVec2 inner(size.x - pad * 2.0f, size.y - pad * 2.0f);
     const ImVec2 at(pos.x + pad, pos.y + pad);
@@ -597,7 +586,7 @@ void SynthView::draw(ImVec2 pos, ImVec2 size)
     drawHeader(at, ImVec2(inner.x, headerH));
 
     const ImVec2 bodyPos(at.x, at.y + headerH + pad);
-    const ImVec2 bodySize(inner.x, inner.y - headerH - footerH - pad * 2.0f);
+    const ImVec2 bodySize(inner.x, inner.y - headerH - pad - footerH - footerGap);
     if (bodySize.y > 0.0f) {
         if (page == Page::roll)
             drawRoll(bodyPos, bodySize);
@@ -605,5 +594,6 @@ void SynthView::draw(ImVec2 pos, ImVec2 size)
             drawPanel(bodyPos, bodySize);
     }
 
-    drawFooter(ImVec2(at.x, at.y + inner.y - footerH), ImVec2(inner.x, footerH));
+    if (hasFooter)
+        drawFooter(ImVec2(at.x, at.y + inner.y - footerH), ImVec2(inner.x, footerH));
 }

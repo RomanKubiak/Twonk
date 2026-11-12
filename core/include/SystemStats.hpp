@@ -24,6 +24,13 @@ public:
     /// @brief Memory in use, in MiB.
     int memUsedMb() const { return usedMb; }
 
+    /// @brief CPU temperature in degrees C, or 0 if the system does not report one.
+    ///
+    /// Worth watching rather than just interesting: this board throttles itself when it
+    /// gets hot, and a drop in audio performance with no change in the patch is usually
+    /// this rather than anything in the code.
+    float cpuTempC() const { return tempC; }
+
 private:
     using Clock = std::chrono::steady_clock;
 
@@ -33,4 +40,5 @@ private:
     float cpu = 0.0f;                ///< Latest CPU load %.
     float mem = 0.0f;                ///< Latest memory use %.
     int usedMb = 0;                  ///< Latest memory use in MiB.
+    float tempC = 0.0f;              ///< Latest CPU temperature, 0 if unavailable.
 };

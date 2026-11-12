@@ -53,6 +53,21 @@ bool readMem(std::uint64_t& totalKb, std::uint64_t& availKb)
 
 }  // namespace
 
+namespace {
+
+/// @brief CPU temperature in degrees C from the thermal zone, or 0 if there is none.
+float readTemp()
+{
+    std::FILE* f = std::fopen("/sys/class/thermal/thermal_zone0/temp", "r");
+    if (f == nullptr) return 0.0f;
+    long milli = 0;
+    const bool ok = std::fscanf(f, "%ld", &milli) == 1;
+    std::fclose(f);
+    return ok ? static_cast<float>(milli) / 1000.0f : 0.0f;
+}
+
+}  // namespace
+
 void SystemStats::update()
 {
     const Clock::time_point now = Clock::now();
@@ -76,4 +91,5 @@ void SystemStats::update()
         mem = static_cast<float>(100.0 * used / totalKb);
         usedMb = static_cast<int>(used / 1024);
     }
+    tempC = readTemp();
 }

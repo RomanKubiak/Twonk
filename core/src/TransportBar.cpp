@@ -1,5 +1,7 @@
 #include "TransportBar.hpp"
 
+#include "OdysseyLink.hpp"
+
 #include "Parameters.hpp"
 #include "SessionDialog.hpp"
 #include "SessionStore.hpp"
@@ -27,12 +29,13 @@ const char* stateName(Transport::State state)
 }
 
 TransportBar::TransportBar(Transport& transport, Sequencer& sequencer, Parameters& params, SessionDialog& dialog,
-                           const SessionStore& store)
+                           const SessionStore& store, const OdysseyLink& link)
     : transport(transport)
     , sequencer(sequencer)
     , params(params)
     , dialog(dialog)
     , store(store)
+    , link(link)
 {
 }
 
@@ -102,14 +105,49 @@ void TransportBar::draw(ImVec2 pos, float width)
         x += Theme::px(44.0f) + Theme::px(3.0f);
     }
 
-    // system load: CPU across all cores and memory in use
+    // This machine's load: CPU across all cores, its temperature (which is what
+    // throttles it) and memory in use.
     stats.update();
-    char cpuText[24];
-    char memText[24];
-    std::snprintf(cpuText, sizeof cpuText, "CPU %2.0f%%", stats.cpuPercent());
+    char cpuText[32];
+    char memText[32];
+    if (stats.cpuTempC() > 0.0f)
+        std::snprintf(cpuText, sizeof cpuText, "CPU %2.0f%%  %2.0f\xc2\xb0", stats.cpuPercent(),
+                      stats.cpuTempC());
+    else
+        std::snprintf(cpuText, sizeof cpuText, "CPU %2.0f%%", stats.cpuPercent());
     std::snprintf(memText, sizeof memText, "MEM %d MB", stats.memUsedMb());
-    widgets::text(ImVec2(x, y - Theme::px(1.0f)), cpuText, labelSize, Theme::ink(Theme::labelAlpha));
+    // the Pi throttles from about 80 C, so say so before it does
+    const bool hot = stats.cpuTempC() >= 70.0f;
+    widgets::text(ImVec2(x, y - Theme::px(1.0f)), cpuText, labelSize,
+                  hot ? Theme::accent(Theme::enabledAlpha) : Theme::ink(Theme::labelAlpha));
     widgets::text(ImVec2(x, y + Theme::px(16.0f)), memText, labelSize, Theme::ink(Theme::labelAlpha));
+    x += std::max(widgets::textSize(cpuText, labelSize).x, widgets::textSize(memText, labelSize).x);
+
+    // The synth board's own load, kept apart by a rule so the two machines are not
+    // read as one set of numbers.
+    x += Theme::px(10.0f);
+    ImGui::GetWindowDrawList()->AddLine(ImVec2(x, y + Theme::px(1.0f)),
+                                        ImVec2(x, y + controlHeight - Theme::px(3.0f)),
+                                        Theme::ink(Theme::idleAlpha * 2.0f), 1.0f);
+    x += Theme::px(8.0f);
+
+    char synthTop[40];
+    char synthBottom[40];
+    const OdysseyLink::Telemetry& tel = link.telemetry();
+    if (!link.isOpen()) {
+        std::snprintf(synthTop, sizeof synthTop, "SYNTH --");
+        std::snprintf(synthBottom, sizeof synthBottom, "no board");
+    } else if (!tel.everSeen) {
+        std::snprintf(synthTop, sizeof synthTop, "SYNTH --");
+        std::snprintf(synthBottom, sizeof synthBottom, "waiting");
+    } else {
+        std::snprintf(synthTop, sizeof synthTop, "SYNTH %2d%%", tel.loadPercent);
+        std::snprintf(synthBottom, sizeof synthBottom, "%d vc  %d MB", tel.voicesActive, tel.psramMb);
+    }
+    const bool busy = link.isOpen() && tel.everSeen && tel.loadPercent >= 90;
+    widgets::text(ImVec2(x, y - Theme::px(1.0f)), synthTop, labelSize,
+                  busy ? Theme::accent(Theme::enabledAlpha) : Theme::ink(Theme::labelAlpha));
+    widgets::text(ImVec2(x, y + Theme::px(16.0f)), synthBottom, labelSize, Theme::ink(Theme::labelAlpha));
 
     char positionText[24];
     std::snprintf(positionText, sizeof positionText, "%03d.%d.%d", sequencer.bar(), sequencer.beat(),
