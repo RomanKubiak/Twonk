@@ -239,12 +239,11 @@ void Engine::renderBlock(float* left, float* right) {
     const std::uint32_t t2 = time_us_32();
 
     if (delaySend || !bbd.idle()) {
+        for (int n = 0; n < audioBlock; n++) delayR[n] = busDelay[n];
+        bbd.processBlock(busDelay.data(), delayR.data(), audioBlock);   // fully wet
         for (int n = 0; n < audioBlock; n++) {
-            float dl = busDelay[n];
-            float dr = dl;
-            bbd.process(dl, dr);            // fully wet
-            busL[n] += dl * delayReturn;
-            busR[n] += dr * delayReturn;
+            busL[n] += busDelay[n] * delayReturn;
+            busR[n] += delayR[n] * delayReturn;
         }
     }
     const std::uint32_t t3 = time_us_32();

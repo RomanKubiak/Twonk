@@ -4,6 +4,7 @@
 
 #include "Engine.hpp"
 #include "Fast.hpp"
+#include "Proto.hpp"
 #include "tusb.h"
 
 namespace odyssey {
@@ -19,7 +20,10 @@ void Midi::task() {
             case 0x90: engine->noteOn(chan, d1, d2); break;
             case 0x80: engine->noteOff(chan, d1); break;
             case 0xB0:
-                if (chan == statusChannel && d1 == ccTestTone)
+                if (chan == statusChannel && d1 == ccDelayTime)
+                    engine->setParam(globalVoice, static_cast<std::uint16_t>(Param::delayTime),
+                                     static_cast<std::uint16_t>(d2 * 516));
+                else if (chan == statusChannel && d1 == ccTestTone)
                     // 0 off, else 1..127 as decibels: 127 = full scale, 1 = -75 dBFS,
                     // wide enough to find a level an over-sensitive input can take
                     engine->setTestTone(d2 == 0 ? 0.0f

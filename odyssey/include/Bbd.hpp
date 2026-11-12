@@ -3,6 +3,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 
 namespace odyssey {
 
@@ -30,10 +31,15 @@ public:
     /// @param pingpong true to cross the feedback between channels.
     void set(float delaySeconds, float feedback, bool stereo, bool pingpong);
 
-    /// @brief Process one stereo sample in place (fully wet output).
-    /// @param[in,out] l left channel.
-    /// @param[in,out] r right channel.
-    void process(float& l, float& r);
+    /// @brief Process a stereo block in place (fully wet output).
+    ///
+    /// The delay time, filter coefficient and read-head positions only change
+    /// when the controls do, so they are worked out once here rather than for
+    /// every sample, and the line states stay in registers across the block.
+    /// @param[in,out] l left channel block.
+    /// @param[in,out] r right channel block.
+    /// @param frames how many samples.
+    void processBlock(float* l, float* r, int frames);
 
     /// @brief Whether the line has been silent long enough to hold nothing.
     ///
@@ -48,8 +54,12 @@ public:
     bool isPingpong() const { return pingpong; }             ///< ping-pong feedback?
 
 private:
-    float* bufL = nullptr;      ///< PSRAM delay line, left
-    float* bufR = nullptr;      ///< PSRAM delay line, right
+    /// The lines are 16-bit: PSRAM bandwidth is what this effect costs, so
+    /// halving the bytes halves it. A BBD's own noise floor is well above any
+    /// 16-bit artefact - the hiss added here sits at about -52 dBFS, some 30 dB
+    /// above the quantisation - so nothing audible is given up.
+    std::int16_t* bufL = nullptr;   ///< PSRAM delay line, left
+    std::int16_t* bufR = nullptr;   ///< PSRAM delay line, right
     std::size_t len = 0;        ///< samples per channel
     std::size_t wr = 0;         ///< write index
     float fs = 48000.0f;
