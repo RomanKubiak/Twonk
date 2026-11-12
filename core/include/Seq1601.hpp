@@ -25,9 +25,30 @@
 /// It runs on the Core, off the same transport tick as everything else.
 class Seq1601 {
 public:
-    static constexpr int stages = 8;      ///< Stages in a row.
+    static constexpr int rowStages = 8;   ///< Stages in a row.
+    static constexpr int stages = 8;      ///< Stages in a row (kept as the row's own count).
     static constexpr int rows = 2;        ///< Rows of control voltage: A and B.
-    static constexpr int gateBuses = 3;   ///< Gate buses: A, B and C.
+    static constexpr int allStages = rowStages * rows;  ///< Sliders in all: the 1601's sixteen.
+    static constexpr int gateBuses = 3;   ///< Gate buses: 1, 2 and 3.
+
+    /// @brief How the sixteen sliders are divided up, as the 1601's own switch does it.
+    enum class Mode : std::uint8_t {
+        split,   ///< 8/2: two rows of eight, run side by side
+        single,  ///< 16/1: one run of sixteen, A then B
+    };
+
+    /// @brief Whether stages are played in order or picked at random.
+    enum class Order : std::uint8_t { sequential, random };
+
+    /// @brief What gate bus 3 does, beyond being a gate.
+    ///
+    /// On the hardware this switch is wired off the third bus, which is what makes the
+    /// sequence able to change its own length and leave gaps.
+    enum class Bus3 : std::uint8_t {
+        off,    ///< nothing: it is just a third gate
+        skip,   ///< a stage with bus 3 set is passed over
+        reset,  ///< a stage with bus 3 set sends the sequence back to the first
+    };
 
     /// @brief What a row's voltage is wired to.
     enum class Dest : std::uint8_t {
@@ -49,8 +70,25 @@ public:
     // --- edited state -------------------------------------------------------
     Row& row(int index);                      ///< @brief Row A or B.
     const Row& row(int index) const;          ///< @brief Row A or B, read-only.
-    bool gate(int bus, int stage) const;      ///< @brief Whether @p bus fires on @p stage.
+    /// @brief Whether @p bus fires on stage @p stage, which is 0..allStages-1.
+    ///
+    /// Each slider has its own gates, so row B's stage 3 is stage 11 here - the same
+    /// sixteen gate switches the hardware has in a line above its sliders.
+    bool gate(int bus, int stage) const;
     void setGate(int bus, int stage, bool on);///< @brief Set a gate.
+
+    Mode mode() const { return runMode; }     ///< @brief 8/2 or 16/1.
+    void setMode(Mode m);                     ///< @brief Set it, re-clamping the length.
+    Order order() const { return runOrder; }  ///< @brief In order, or at random.
+    void setOrder(Order o) { runOrder = o; }
+    Bus3 bus3() const { return bus3Mode; }    ///< @brief What the third bus does.
+    void setBus3(Bus3 b) { bus3Mode = b; }
+
+    /// @brief The most stages this mode can run: eight per row, or all sixteen.
+    int maxLength() const { return runMode == Mode::single ? allStages : rowStages; }
+
+    /// @brief Whether the clock is on the slider at @p row, @p column.
+    bool stagePlaying(int row, int column) const;
 
     int length() const { return steps; }      ///< @brief Stages played before looping.
     void setLength(int value);                ///< @brief Set the length, clamped to 1..stages.
@@ -89,16 +127,23 @@ public:
 
     int currentStage() const { return stage; }    ///< @brief Playing stage, or -1 when stopped.
 
-    /// @brief The note a pitch row would play on @p stage, as it stands.
-    int noteFor(int stage) const;
+    /// @brief The note a pitch row would play from the slider at @p row, @p column.
+    int noteFor(int row, int column) const;
 
 private:
     void enter(int newStage, OdysseyLink& link, const SynthPatches& patches);
+    int advance(int from) const;              ///< the next position, honouring order and skip
+    int gateIndex(int row, int position) const;  ///< which of the sixteen gates a row reads
+    float cvAt(int row, int position) const;  ///< the voltage a row puts out at @p position
     void sendRow(int index, OdysseyLink& link, const SynthPatches& patches);
     void restoreRow(int index, OdysseyLink& link, const SynthPatches& patches);
 
     std::array<Row, rows> rowData{};
-    std::array<std::array<bool, stages>, gateBuses> gates{};
+    std::array<std::array<bool, allStages>, gateBuses> gates{};
+    Mode runMode = Mode::split;
+    Order runOrder = Order::sequential;
+    Bus3 bus3Mode = Bus3::off;
+    std::uint32_t randomSeed = 0x3f8a1c2du;
     int steps = 8;
     int divisionIndex = SynthPattern::defaultDivision;
     bool notesFromSeq = false;

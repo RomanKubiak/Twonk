@@ -60,6 +60,10 @@ int main()
     seq.row(0).cv[3] = 0.75f;
     seq.setGate(1, 2, true);
     seq.setGate(0, 0, false);
+    seq.setGate(2, 11, true);        // a gate on row B, which is the upper eight
+    seq.setMode(Seq1601::Mode::single);
+    seq.setOrder(Seq1601::Order::random);
+    seq.setBus3(Seq1601::Bus3::reset);
 
     const std::string saved = session.capture();
     ck("the file carries the rolls", saved.find("roll 0 32 4 0") != std::string::npos);
@@ -119,6 +123,10 @@ int main()
        seq2.row(1).amount == 0.25f);
     ck("a stage voltage came back", seq2.row(0).cv[3] == 0.75f);
     ck("the gates came back", seq2.gate(1, 2) && !seq2.gate(0, 0) && seq2.gate(0, 1));
+    ck("a gate on the upper eight came back", seq2.gate(2, 11));
+    ck("the layout, order and bus-3 mode came back",
+       seq2.mode() == Seq1601::Mode::single && seq2.order() == Seq1601::Order::random &&
+       seq2.bus3() == Seq1601::Bus3::reset);
 
     ck("saving it again gives the same file", session2.capture() == saved);
 
@@ -134,6 +142,8 @@ int main()
     ck("and unmutes", !synth2.muted(1));
     ck("and puts the sequencer back to how it starts",
        !seq2.playsNotes() && seq2.length() == 8 &&
+       seq2.mode() == Seq1601::Mode::split && seq2.order() == Seq1601::Order::sequential &&
+       seq2.bus3() == Seq1601::Bus3::off &&
        seq2.row(1).dest == Seq1601::Dest::off && seq2.gate(0, 0));
     ck("a bulk change is noticed, so the board gets resent",
        patches2.generation() > 0);

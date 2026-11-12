@@ -28,9 +28,10 @@ class VideoControl;
 ///     roll 0 16 2 0                        a synth voice's length, division and mute
 ///     note 0 4 60 2 100                    one note: voice, step, pitch, length, velocity
 ///     patch 0 19 32768                     a synth parameter: voice (g = global), id, wire value
-///     seq 8 2 0 0 0                        the step sequencer: length, division, notes, gate, voice
+///     seq 8 2 0 0 0 0 0 0                  the step sequencer: length, division, notes,
+///                                          gate bus, voice, layout, order, bus-3 mode
 ///     seqrow 0 2 14 1.00 0.5 0.5 ...       a row: index, destination, parameter, amount, 8 voltages
-///     seqgate 0 11010010                   a gate bus and its eight stages
+///     seqgate 0 1101001011010010           a gate bus and its sixteen stages
 ///
 /// Runs on the control thread.
 class Session {

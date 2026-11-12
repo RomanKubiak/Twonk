@@ -305,7 +305,6 @@ void SynthView::drawSeqRow(int rowIndex, ImVec2 pos, ImVec2 size)
 {
     ImDrawList* draw = ImGui::GetWindowDrawList();
     const float titleH = Theme::px(19.0f);
-    const float lampH = Theme::px(9.0f);
     const float gateH = Theme::px(21.0f);
     // A clear gap under the slider. Without it a press aimed at the top gate landed on
     // the slider's bottom edge instead, which is its zero, and the cap shot to the floor.
@@ -323,28 +322,21 @@ void SynthView::drawSeqRow(int rowIndex, ImVec2 pos, ImVec2 size)
 
     const float colW = (size.x - gutter) / static_cast<float>(Seq1601::stages);
     const float innerY = pos.y + titleH + Theme::px(3.0f);
-    const float sliderH = size.y - titleH - Theme::px(6.0f) - lampH - gateGap -
+    const float sliderH = size.y - titleH - Theme::px(6.0f) - gateGap -
                           gateH * Seq1601::gateBuses;
-    const int playing = seq.currentStage();
     Seq1601::Row& row = seq.row(rowIndex);
+    const bool single = seq.mode() == Seq1601::Mode::single;
 
-    for (int s = 0; s < Seq1601::stages; ++s) {
+    for (int s = 0; s < Seq1601::rowStages; ++s) {
         const float x = pos.x + gutter + static_cast<float>(s) * colW;
-        const bool past = s >= seq.length();
+        // In 16/1 the run is A then B, so row B's stages are the upper eight.
+        const int flat = rowIndex * Seq1601::rowStages + s;
+        const bool past = single ? flat >= seq.length() : s >= seq.length();
+        const bool playing = seq.stagePlaying(rowIndex, s);
         float y = innerY;
 
-        // the lamp: which stage the clock is on, the way a sequencer shows it
-        const float lampW = std::min(colW - Theme::px(8.0f), Theme::px(22.0f));
-        const ImVec2 la(x + (colW - lampW) * 0.5f, y + Theme::px(2.0f));
-        const ImVec2 lb(la.x + lampW, y + lampH - Theme::px(2.0f));
-        draw->AddRectFilled(la, lb,
-                            s == playing ? Theme::accent(Theme::enabledAlpha)
-                                         : Theme::ink(past ? Theme::idleAlpha : Theme::groupAlpha),
-                            Theme::px(2.0f));
-        y += lampH;
-
         // the stage the clock is on, behind its whole column
-        if (s == playing)
+        if (playing)
             draw->AddRectFilled(ImVec2(x, y), ImVec2(x + colW, pos.y + size.y - Theme::px(2.0f)),
                                 Theme::accent(0.13f), Theme::px(3.0f));
         else if (past)
@@ -352,9 +344,9 @@ void SynthView::drawSeqRow(int rowIndex, ImVec2 pos, ImVec2 size)
                                 Theme::ink(Theme::idleAlpha * 0.7f), Theme::px(3.0f));
 
         char text[16];
-        if (rowIndex == 0 && row.dest == Seq1601::Dest::pitch) {
+        if (row.dest == Seq1601::Dest::pitch) {
             static const char* names[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
-            const int note = seq.noteFor(s);
+            const int note = seq.noteFor(rowIndex, s);
             std::snprintf(text, sizeof text, "%s%d", names[note % 12], note / 12 - 1);
         } else {
             std::snprintf(text, sizeof text, "%.2f", row.cv[static_cast<std::size_t>(s)]);
@@ -378,16 +370,16 @@ void SynthView::drawSeqRow(int rowIndex, ImVec2 pos, ImVec2 size)
             ImGui::SetCursorScreenPos(ga);
             const widgets::detail::Touch touch =
                 widgets::detail::touchItem("g", ImVec2(gc.x - ga.x, gc.y - ga.y));
-            if (touch.tapped) seq.setGate(b, s, !seq.gate(b, s));
+            if (touch.tapped) seq.setGate(b, flat, !seq.gate(b, flat));
             ImGui::PopID();
-            const bool on = seq.gate(b, s);
+            const bool on = seq.gate(b, flat);
             const bool gating = b == seq.noteGateBus() && seq.playsNotes();
             draw->AddRectFilled(ga, gc,
                                 on ? Theme::accent(gating ? Theme::enabledAlpha : Theme::enabledAlpha * 0.5f)
                                    : Theme::ink(touch.held ? Theme::touchedAlpha : Theme::groupAlpha),
                                 Theme::px(2.0f));
             if (s == 0) {
-                const char* busName = b == 0 ? "A" : (b == 1 ? "B" : "C");
+                const char* busName = b == 0 ? "1" : (b == 1 ? "2" : "3");
                 widgets::textCentered(ImVec2(pos.x, ga.y), ImVec2(pos.x + gutter, gc.y), busName,
                                       Theme::baseFontSize * 0.58f, Theme::ink(Theme::textAlpha));
             }
@@ -411,34 +403,38 @@ void SynthView::drawSeqRoute(ImVec2 pos, ImVec2 size)
     ImDrawList* draw = ImGui::GetWindowDrawList();
     const float gap = Theme::px(5.0f);
     const float titleH = Theme::px(19.0f);
-    const float w = (size.x - gap) * 0.5f;
+    const float pad = Theme::px(7.0f);
+    const float ctlH = Theme::px(28.0f);
+    const float rowGap = Theme::px(5.0f);
+    const float nameW = Theme::px(58.0f);
+    const float arrowW = Theme::px(15.0f);
+    const float font = Theme::baseFontSize * 0.66f;
 
-    auto module = [&](float x, const char* name) {
+    // Three sections rather than two: the panel groups what a voltage is patched to,
+    // how the run behaves and who is playing, and nine controls in one column ran off
+    // the bottom of the screen.
+    const int moduleCount = 3;
+    const float w = (size.x - gap * static_cast<float>(moduleCount - 1)) /
+                    static_cast<float>(moduleCount);
+    const float ctlW = w - pad * 2.0f - nameW - arrowW - Theme::px(4.0f);
+
+    auto module = [&](int index, const char* name) {
+        const float x = pos.x + static_cast<float>(index) * (w + gap);
         draw->AddRectFilled(ImVec2(x, pos.y), ImVec2(x + w, pos.y + size.y),
                             Theme::ink(Theme::idleAlpha * 0.5f), Theme::px(4.0f));
         draw->AddRectFilled(ImVec2(x, pos.y), ImVec2(x + w, pos.y + titleH),
                             Theme::accent(Theme::enabledAlpha), Theme::px(4.0f));
         widgets::textCentered(ImVec2(x, pos.y), ImVec2(x + w, pos.y + titleH), name,
-                              Theme::baseFontSize * 0.66f, Theme::onEnabled());
+                              Theme::baseFontSize * 0.64f, Theme::onEnabled());
+        return x;
     };
-    module(pos.x, "OUTPUTS");
-    module(pos.x + w + gap, "CLOCK AND NOTES");
-
-    const float pad = Theme::px(8.0f);
-    const float ctlH = Theme::px(30.0f);
-    const float rowGap = Theme::px(6.0f);
-    const float nameW = Theme::px(62.0f);     // the "ROW A ->" column
-    const float arrowW = Theme::px(16.0f);
-    const float font = Theme::baseFontSize * 0.68f;
-    char buf[48];
 
     // Every row reads left to right as the signal does: what it comes from, an arrow,
-    // then the control that says where it goes. The caption is beside the control
-    // rather than inside it, so both are legible.
+    // then the control that says where it goes.
     auto rowLabel = [&](float x, float y, const char* name, bool strong) {
-        widgets::textLeft(ImVec2(x, y), ImVec2(x + nameW, y + ctlH), name, font,
+        widgets::textLeft(ImVec2(x + pad, y), ImVec2(x + pad + nameW, y + ctlH), name, font,
                           Theme::ink(strong ? Theme::textAlpha : Theme::labelAlpha));
-        const float ax = x + nameW;
+        const float ax = x + pad + nameW;
         const float cy = y + ctlH * 0.5f;
         draw->AddLine(ImVec2(ax, cy), ImVec2(ax + arrowW - Theme::px(5.0f), cy),
                       Theme::ink(Theme::outlineAlpha), Theme::px(1.5f));
@@ -447,11 +443,13 @@ void SynthView::drawSeqRoute(ImVec2 pos, ImVec2 size)
                                ImVec2(tip.x - Theme::px(5.0f), cy - Theme::px(3.5f)),
                                ImVec2(tip.x - Theme::px(5.0f), cy + Theme::px(3.5f))};
         draw->AddConvexPolyFilled(tri, 3, Theme::ink(Theme::outlineAlpha));
+        return x + pad + nameW + arrowW + Theme::px(4.0f);
     };
 
-    const float ctlX = pos.x + pad + nameW + arrowW + Theme::px(4.0f);
-    const float ctlW = w - pad * 2.0f - nameW - arrowW - Theme::px(4.0f);
+    char buf[48];
 
+    // --- what the two rows are patched to -----------------------------------
+    const float mx0 = module(0, "OUTPUTS");
     float cy = pos.y + titleH + pad;
     for (int r = 0; r < Seq1601::rows; ++r) {
         Seq1601::Row& row = seq.row(r);
@@ -461,9 +459,9 @@ void SynthView::drawSeqRoute(ImVec2 pos, ImVec2 size)
             name = odyssey::paramInfoTable[static_cast<std::size_t>(row.param)].label;
 
         std::snprintf(buf, sizeof buf, "ROW %c", r == 0 ? 'A' : 'B');
-        rowLabel(pos.x + pad, cy, buf, row.dest != Seq1601::Dest::off);
+        const float cx = rowLabel(mx0, cy, buf, row.dest != Seq1601::Dest::off);
         ImGui::PushID(900 + r);
-        ImGui::SetCursorScreenPos(ImVec2(ctlX, cy));
+        ImGui::SetCursorScreenPos(ImVec2(cx, cy));
         const int delta = widgets::stepper("dest", name, ImVec2(ctlW, ctlH));
         ImGui::PopID();
         if (delta != 0) {
@@ -477,58 +475,86 @@ void SynthView::drawSeqRoute(ImVec2 pos, ImVec2 size)
         cy += ctlH + rowGap;
 
         std::snprintf(buf, sizeof buf, "%.2f", static_cast<double>(row.amount));
-        rowLabel(pos.x + pad, cy, "DEPTH", row.dest == Seq1601::Dest::param);
+        const float dx = rowLabel(mx0, cy, "DEPTH", row.dest == Seq1601::Dest::param);
         ImGui::PushID(920 + r);
-        ImGui::SetCursorScreenPos(ImVec2(ctlX, cy));
+        ImGui::SetCursorScreenPos(ImVec2(dx, cy));
         const int ad = widgets::stepper("amt", buf, ImVec2(ctlW, ctlH));
         ImGui::PopID();
         if (ad != 0) row.amount = std::clamp(row.amount + 0.05f * static_cast<float>(ad), 0.0f, 1.0f);
         cy += ctlH + rowGap * 2.0f;
     }
 
-    // --- clock, and who holds the notes -------------------------------------
-    const float rx = pos.x + w + gap;
-    const float rCtlX = rx + pad + nameW + arrowW + Theme::px(4.0f);
+    // --- how the run behaves -------------------------------------------------
+    const float mx1 = module(1, "SEQUENCE");
     cy = pos.y + titleH + pad;
 
-    rowLabel(rx + pad, cy, "NOTES", true);
-    ImGui::SetCursorScreenPos(ImVec2(rCtlX, cy));
+    const bool single = seq.mode() == Seq1601::Mode::single;
+    float cx = rowLabel(mx1, cy, "LAYOUT", true);
+    ImGui::SetCursorScreenPos(ImVec2(cx, cy));
+    if (widgets::button("mode", single ? "16 / 1" : "8 / 2", ImVec2(ctlW, ctlH), single))
+        seq.setMode(single ? Seq1601::Mode::split : Seq1601::Mode::single);
+    cy += ctlH + rowGap;
+
+    const bool rnd = seq.order() == Seq1601::Order::random;
+    cx = rowLabel(mx1, cy, "ORDER", true);
+    ImGui::SetCursorScreenPos(ImVec2(cx, cy));
+    if (widgets::button("order", rnd ? "RANDOM" : "SEQUENTIAL", ImVec2(ctlW, ctlH), rnd))
+        seq.setOrder(rnd ? Seq1601::Order::sequential : Seq1601::Order::random);
+    cy += ctlH + rowGap;
+
+    // What the third bus does besides gating: pass a stage over, or send the run back
+    // to the first - which is how the sequence changes its own length.
+    const char* b3 = seq.bus3() == Seq1601::Bus3::skip ? "SKIP"
+                   : (seq.bus3() == Seq1601::Bus3::reset ? "RESET" : "OFF");
+    cx = rowLabel(mx1, cy, "BUS 3", seq.bus3() != Seq1601::Bus3::off);
+    ImGui::SetCursorScreenPos(ImVec2(cx, cy));
+    if (widgets::button("bus3", b3, ImVec2(ctlW, ctlH), seq.bus3() != Seq1601::Bus3::off))
+        seq.setBus3(seq.bus3() == Seq1601::Bus3::off  ? Seq1601::Bus3::skip
+                  : seq.bus3() == Seq1601::Bus3::skip ? Seq1601::Bus3::reset
+                                                      : Seq1601::Bus3::off);
+    cy += ctlH + rowGap;
+
+    std::snprintf(buf, sizeof buf, "%d of %d", seq.length(), seq.maxLength());
+    cx = rowLabel(mx1, cy, "STAGES", true);
+    ImGui::SetCursorScreenPos(ImVec2(cx, cy));
+    const int lenDelta = widgets::stepper("len", buf, ImVec2(ctlW, ctlH));
+    if (lenDelta != 0) seq.setLength(seq.length() + lenDelta);
+    cy += ctlH + rowGap;
+
+    cx = rowLabel(mx1, cy, "CLOCK", true);
+    ImGui::SetCursorScreenPos(ImVec2(cx, cy));
+    const int divDelta = widgets::stepper("div", SynthPattern::divisions[
+        static_cast<std::size_t>(seq.division())].label, ImVec2(ctlW, ctlH));
+    if (divDelta != 0) seq.setDivision(seq.division() + divDelta);
+
+    // --- who is playing -------------------------------------------------------
+    const float mx2 = module(2, "NOTES");
+    cy = pos.y + titleH + pad;
+
+    cx = rowLabel(mx2, cy, "PLAYED BY", true);
+    ImGui::SetCursorScreenPos(ImVec2(cx, cy));
     if (widgets::button("notes", seq.playsNotes() ? "SEQUENCER" : "PIANO ROLL",
                         ImVec2(ctlW, ctlH), seq.playsNotes()))
         seq.setPlaysNotes(!seq.playsNotes());
     cy += ctlH + rowGap;
 
-    std::snprintf(buf, sizeof buf, "BUS %c", static_cast<char>('A' + seq.noteGateBus()));
-    rowLabel(rx + pad, cy, "GATED BY", seq.playsNotes());
-    ImGui::SetCursorScreenPos(ImVec2(rCtlX, cy));
+    std::snprintf(buf, sizeof buf, "BUS %c", static_cast<char>('1' + seq.noteGateBus()));
+    cx = rowLabel(mx2, cy, "GATED BY", seq.playsNotes());
+    ImGui::SetCursorScreenPos(ImVec2(cx, cy));
     if (widgets::button("gatebus", buf, ImVec2(ctlW, ctlH)))
         seq.setNoteGateBus((seq.noteGateBus() + 1) % Seq1601::gateBuses);
     cy += ctlH + rowGap;
 
     std::snprintf(buf, sizeof buf, "V%d", seq.voice() + 1);
-    rowLabel(rx + pad, cy, "PLAYS", true);
-    ImGui::SetCursorScreenPos(ImVec2(rCtlX, cy));
+    cx = rowLabel(mx2, cy, "VOICE", true);
+    ImGui::SetCursorScreenPos(ImVec2(cx, cy));
     const int voiceDelta = widgets::stepper("seqvoice", buf, ImVec2(ctlW, ctlH));
     if (voiceDelta != 0) seq.setVoice(seq.voice() + voiceDelta);
-    cy += ctlH + rowGap * 2.0f;
-
-    std::snprintf(buf, sizeof buf, "%d", seq.length());
-    rowLabel(rx + pad, cy, "STAGES", true);
-    ImGui::SetCursorScreenPos(ImVec2(rCtlX, cy));
-    const int lenDelta = widgets::stepper("len", buf, ImVec2(ctlW, ctlH));
-    if (lenDelta != 0) seq.setLength(seq.length() + lenDelta);
-    cy += ctlH + rowGap;
-
-    rowLabel(rx + pad, cy, "CLOCK", true);
-    ImGui::SetCursorScreenPos(ImVec2(rCtlX, cy));
-    const int divDelta = widgets::stepper("div", SynthPattern::divisions[
-        static_cast<std::size_t>(seq.division())].label, ImVec2(ctlW, ctlH));
-    if (divDelta != 0) seq.setDivision(seq.division() + divDelta);
     cy += ctlH + rowGap;
 
     std::snprintf(buf, sizeof buf, "%+d", seq.transposeSemitones());
-    rowLabel(rx + pad, cy, "TRANSPOSE", seq.playsNotes());
-    widgets::textLeft(ImVec2(rCtlX + Theme::px(6.0f), cy), ImVec2(rx + w - pad, cy + ctlH), buf,
+    cx = rowLabel(mx2, cy, "TRANSPOSE", seq.playsNotes());
+    widgets::textLeft(ImVec2(cx + Theme::px(6.0f), cy), ImVec2(mx2 + w - pad, cy + ctlH), buf,
                       Theme::baseFontSize * 0.74f,
                       seq.playsNotes() ? Theme::ink(Theme::textAlpha) : Theme::ink(Theme::labelAlpha));
 }

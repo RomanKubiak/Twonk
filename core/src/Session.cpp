@@ -200,19 +200,22 @@ std::string Session::captureSeq() const
                       std::to_string(seq.division()) + " " +
                       std::to_string(seq.playsNotes() ? 1 : 0) + " " +
                       std::to_string(seq.noteGateBus()) + " " +
-                      std::to_string(seq.voice()) + "\n";
+                      std::to_string(seq.voice()) + " " +
+                      std::to_string(static_cast<int>(seq.mode())) + " " +
+                      std::to_string(static_cast<int>(seq.order())) + " " +
+                      std::to_string(static_cast<int>(seq.bus3())) + "\n";
     for (int r = 0; r < Seq1601::rows; ++r) {
         const Seq1601::Row& row = seq.row(r);
         out += "seqrow " + std::to_string(r) + " " +
                std::to_string(static_cast<int>(row.dest)) + " " +
                std::to_string(row.param) + " " + formatValue(row.amount);
-        for (int s = 0; s < Seq1601::stages; ++s)
+        for (int s = 0; s < Seq1601::rowStages; ++s)
             out += " " + formatValue(row.cv[static_cast<std::size_t>(s)]);
         out += "\n";
     }
     for (int b = 0; b < Seq1601::gateBuses; ++b) {
         out += "seqgate " + std::to_string(b) + " ";
-        for (int s = 0; s < Seq1601::stages; ++s) out += seq.gate(b, s) ? '1' : '0';
+        for (int s = 0; s < Seq1601::allStages; ++s) out += seq.gate(b, s) ? '1' : '0';
         out += "\n";
     }
     return out;
@@ -304,8 +307,13 @@ void Session::apply(const std::string& body)
         fields >> kind;
         if (kind == "seq") {
             int len = 8, div = 2, notes = 0, bus = 0, v = 0;
+            int mode = 0, order = 0, bus3 = 0;
             if (!(fields >> len >> div >> notes >> bus >> v)) continue;
-            seq.setLength(len);
+            fields >> mode >> order >> bus3;    // absent in a file written before these existed
+            seq.setMode(static_cast<Seq1601::Mode>(std::clamp(mode, 0, 1)));
+            seq.setOrder(static_cast<Seq1601::Order>(std::clamp(order, 0, 1)));
+            seq.setBus3(static_cast<Seq1601::Bus3>(std::clamp(bus3, 0, 2)));
+            seq.setLength(len);                 // after the mode, which sets its ceiling
             seq.setDivision(div);
             seq.setPlaysNotes(notes != 0);
             seq.setNoteGateBus(bus);
@@ -319,7 +327,7 @@ void Session::apply(const std::string& body)
             row.dest = static_cast<Seq1601::Dest>(std::clamp(dest, 0, 2));
             row.param = std::clamp(param, 0, static_cast<int>(odyssey::paramInfoCount) - 1);
             row.amount = std::clamp(amount, 0.0f, 1.0f);
-            for (int s = 0; s < Seq1601::stages; ++s) {
+            for (int s = 0; s < Seq1601::rowStages; ++s) {
                 float cv = 0.5f;
                 if (!(fields >> cv)) break;
                 row.cv[static_cast<std::size_t>(s)] = std::clamp(cv, 0.0f, 1.0f);
@@ -328,7 +336,7 @@ void Session::apply(const std::string& body)
             int b = -1;
             std::string bits;
             if (!(fields >> b >> bits) || b < 0 || b >= Seq1601::gateBuses) continue;
-            for (int s = 0; s < Seq1601::stages; ++s)
+            for (int s = 0; s < Seq1601::allStages; ++s)
                 seq.setGate(b, s, s < static_cast<int>(bits.size()) && bits[static_cast<std::size_t>(s)] == '1');
         } else if (kind == "roll") {
             int v = -1, length = 16, division = SynthPattern::defaultDivision, mute = 0;
