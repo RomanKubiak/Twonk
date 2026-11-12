@@ -6,6 +6,7 @@
 #include "SamplePacks.hpp"
 #include "Sequencer.hpp"
 #include "Session.hpp"
+#include "Seq1601.hpp"
 #include "SynthPatches.hpp"
 #include "SynthPlayer.hpp"
 #include "VideoControl.hpp"
@@ -31,7 +32,8 @@ int main()
     video.registerParameters();   // the app does this before any session is applied
     SynthPlayer synth;
     SynthPatches patches;
-    Session session(sequencer, params, packs, video, synth, patches);
+    Seq1601 seq;
+    Session session(sequencer, params, packs, video, synth, patches, seq);
 
     // --- set something up ---------------------------------------------------
     synth.pattern(0).setLength(32);
@@ -45,6 +47,19 @@ int main()
     patches.set(0, odyssey::Param::master, 1000);      // a global: shared by every voice
     patches.set(1, odyssey::modDepthParam(SynthPatches::slotVco1Fm), 40000);
     patches.set(1, odyssey::modSrcParam(SynthPatches::slotVco1Fm), 9000);
+
+    seq.setLength(5);
+    seq.setDivision(4);
+    seq.setPlaysNotes(true);
+    seq.setNoteGateBus(2);
+    seq.setVoice(3);
+    seq.row(0).dest = Seq1601::Dest::pitch;
+    seq.row(1).dest = Seq1601::Dest::param;
+    seq.row(1).param = 19;
+    seq.row(1).amount = 0.25f;
+    seq.row(0).cv[3] = 0.75f;
+    seq.setGate(1, 2, true);
+    seq.setGate(0, 0, false);
 
     const std::string saved = session.capture();
     ck("the file carries the rolls", saved.find("roll 0 32 4 0") != std::string::npos);
@@ -69,7 +84,8 @@ int main()
     video2.registerParameters();
     SynthPlayer synth2;
     SynthPatches patches2;
-    Session session2(sequencer2, params2, packs2, video2, synth2, patches2);
+    Seq1601 seq2;
+    Session session2(sequencer2, params2, packs2, video2, synth2, patches2, seq2);
     session2.apply(saved);
 
     ck("the roll length came back", synth2.pattern(0).length() == 32);
@@ -95,6 +111,15 @@ int main()
        patches2.raw(0, odyssey::Param::master) == 1000 &&
        patches2.raw(2, odyssey::Param::master) == 1000);
 
+    ck("the sequencer's settings came back",
+       seq2.length() == 5 && seq2.division() == 4 && seq2.playsNotes() &&
+       seq2.noteGateBus() == 2 && seq2.voice() == 3);
+    ck("a row's destination and depth came back",
+       seq2.row(1).dest == Seq1601::Dest::param && seq2.row(1).param == 19 &&
+       seq2.row(1).amount == 0.25f);
+    ck("a stage voltage came back", seq2.row(0).cv[3] == 0.75f);
+    ck("the gates came back", seq2.gate(1, 2) && !seq2.gate(0, 0) && seq2.gate(0, 1));
+
     ck("saving it again gives the same file", session2.capture() == saved);
 
     // --- loading must not inherit the previous state ------------------------
@@ -107,6 +132,9 @@ int main()
            odyssey::paramFromValue(*odyssey::paramInfo(odyssey::Param::cutoff),
                                    odyssey::paramInfo(odyssey::Param::cutoff)->def));
     ck("and unmutes", !synth2.muted(1));
+    ck("and puts the sequencer back to how it starts",
+       !seq2.playsNotes() && seq2.length() == 8 &&
+       seq2.row(1).dest == Seq1601::Dest::off && seq2.gate(0, 0));
     ck("a bulk change is noticed, so the board gets resent",
        patches2.generation() > 0);
 

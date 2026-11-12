@@ -1,6 +1,7 @@
 #pragma once
 
 #include "OdysseyLink.hpp"
+#include "Seq1601.hpp"
 #include "SynthPatches.hpp"
 #include "SynthPlayer.hpp"
 #include "Transport.hpp"
@@ -29,7 +30,9 @@ public:
     /// @param link      The board; may be disconnected.
     /// @param player    Holds the rolls and plays them.
     /// @param patches   The patches the Core holds for the board.
-    SynthView(Transport& transport, OdysseyLink& link, SynthPlayer& player, SynthPatches& patches);
+    /// @param seq       The step sequencer, which shares the screen with the roll.
+    SynthView(Transport& transport, OdysseyLink& link, SynthPlayer& player, SynthPatches& patches,
+              Seq1601& seq);
 
     const char* name() const override { return "SYNTH"; }
 
@@ -40,8 +43,8 @@ public:
 
 private:
     /// @brief Which editor page is showing.
-    enum class Page { roll, vco, mix, filter, env, mod, out };
-    static constexpr int pageCount = 7;
+    enum class Page { roll, seq, vco, lfo, vcf, mix, env, fx };
+    static constexpr int pageCount = 8;
 
     void drawHeader(ImVec2 pos, ImVec2 size);
     void drawFooter(ImVec2 pos, ImVec2 size);
@@ -49,6 +52,9 @@ private:
 
     /// @brief Draw a page of the panel: its modules, their sliders and switches.
     void drawPanel(ImVec2 pos, ImVec2 size);
+
+    /// @brief Draw the step sequencer: its two rows, its gates and its routing.
+    void drawSeq(ImVec2 pos, ImVec2 size);
 
     /// @brief Draw one column of a module.
     /// @param columnPtr the Column to draw, kept opaque so the layout tables stay in the .cpp.
@@ -65,6 +71,7 @@ private:
     OdysseyLink& link;
     SynthPlayer& player;
     SynthPatches& patches;
+    Seq1601& seq;
 
     Page page = Page::roll;
     int voice = 0;                  ///< which odyssey voice is being edited

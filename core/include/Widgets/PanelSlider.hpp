@@ -31,8 +31,11 @@ enum class CapColour : std::uint8_t {
 /// @param value01 Value in [0, 1], bottom to top. Updated while dragged.
 /// @param colour  Which cap colour to use.
 /// @param bipolar Draw the cap's trail from the centre rather than the bottom.
+/// @param valueText Reading to show beside the cap, or nullptr. It rides with the cap -
+///        above it in the lower half of the travel, below it in the upper half - so it
+///        stays on the slider and never falls off either end.
 /// @return @c true while it is being dragged.
 bool panelSlider(const char* id, ImVec2 size, float* value01, CapColour colour,
-                 bool bipolar = false);
+                 bool bipolar = false, const char* valueText = nullptr);
 
 }  // namespace widgets

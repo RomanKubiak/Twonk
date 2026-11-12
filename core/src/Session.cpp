@@ -2,6 +2,7 @@
 
 #include "Parameters.hpp"
 #include "SamplePacks.hpp"
+#include "Seq1601.hpp"
 #include "Sequencer.hpp"
 #include "SynthPatches.hpp"
 #include "SynthPlayer.hpp"
@@ -20,6 +21,14 @@ void setIfChanged(Parameter& param, float value)
 {
     if (param.value() != value)
         param.set(value);
+}
+
+/// @brief A number as the session writes them: short, and read back exactly.
+std::string formatValue(float value)
+{
+    char number[32];
+    std::snprintf(number, sizeof number, "%g", static_cast<double>(value));
+    return number;
 }
 
 void appendField(std::string& out, const char* key, float value)
@@ -48,13 +57,14 @@ constexpr const char* laneNames[2] = {"sampler", "drumsynth"};
 }  // namespace
 
 Session::Session(Sequencer& sequencer, Parameters& params, SamplePacks& packs, VideoControl& video,
-                 SynthPlayer& synth, SynthPatches& patches)
+                 SynthPlayer& synth, SynthPatches& patches, Seq1601& seq)
     : sequencer(sequencer)
     , params(params)
     , packs(packs)
     , video(video)
     , synth(synth)
     , patches(patches)
+    , seq(seq)
 {
 }
 
@@ -179,6 +189,32 @@ std::string Session::captureSynth() const
                        std::to_string(value) + "\n";
         }
     }
+    out += captureSeq();
+    return out;
+}
+
+/// @brief The step sequencer: its settings, its two rows and its gate buses.
+std::string Session::captureSeq() const
+{
+    std::string out = "seq " + std::to_string(seq.length()) + " " +
+                      std::to_string(seq.division()) + " " +
+                      std::to_string(seq.playsNotes() ? 1 : 0) + " " +
+                      std::to_string(seq.noteGateBus()) + " " +
+                      std::to_string(seq.voice()) + "\n";
+    for (int r = 0; r < Seq1601::rows; ++r) {
+        const Seq1601::Row& row = seq.row(r);
+        out += "seqrow " + std::to_string(r) + " " +
+               std::to_string(static_cast<int>(row.dest)) + " " +
+               std::to_string(row.param) + " " + formatValue(row.amount);
+        for (int s = 0; s < Seq1601::stages; ++s)
+            out += " " + formatValue(row.cv[static_cast<std::size_t>(s)]);
+        out += "\n";
+    }
+    for (int b = 0; b < Seq1601::gateBuses; ++b) {
+        out += "seqgate " + std::to_string(b) + " ";
+        for (int s = 0; s < Seq1601::stages; ++s) out += seq.gate(b, s) ? '1' : '0';
+        out += "\n";
+    }
     return out;
 }
 
@@ -227,6 +263,7 @@ void Session::apply(const std::string& body)
         synth.setMuted(v, false);
     }
     patches.reset();
+    seq = Seq1601{};      // a file never inherits the sequencer that was loaded before it
 
     const int trackCount = static_cast<int>(tracks.size());
     // the lanes first, so the rest lands on tracks in use; a file from before tracks could be
@@ -265,7 +302,35 @@ void Session::apply(const std::string& body)
         std::istringstream fields(line);
         std::string kind;
         fields >> kind;
-        if (kind == "roll") {
+        if (kind == "seq") {
+            int len = 8, div = 2, notes = 0, bus = 0, v = 0;
+            if (!(fields >> len >> div >> notes >> bus >> v)) continue;
+            seq.setLength(len);
+            seq.setDivision(div);
+            seq.setPlaysNotes(notes != 0);
+            seq.setNoteGateBus(bus);
+            seq.setVoice(v);
+        } else if (kind == "seqrow") {
+            int r = -1, dest = 0, param = 0;
+            float amount = 1.0f;
+            if (!(fields >> r >> dest >> param >> amount) || r < 0 || r >= Seq1601::rows)
+                continue;
+            Seq1601::Row& row = seq.row(r);
+            row.dest = static_cast<Seq1601::Dest>(std::clamp(dest, 0, 2));
+            row.param = std::clamp(param, 0, static_cast<int>(odyssey::paramInfoCount) - 1);
+            row.amount = std::clamp(amount, 0.0f, 1.0f);
+            for (int s = 0; s < Seq1601::stages; ++s) {
+                float cv = 0.5f;
+                if (!(fields >> cv)) break;
+                row.cv[static_cast<std::size_t>(s)] = std::clamp(cv, 0.0f, 1.0f);
+            }
+        } else if (kind == "seqgate") {
+            int b = -1;
+            std::string bits;
+            if (!(fields >> b >> bits) || b < 0 || b >= Seq1601::gateBuses) continue;
+            for (int s = 0; s < Seq1601::stages; ++s)
+                seq.setGate(b, s, s < static_cast<int>(bits.size()) && bits[static_cast<std::size_t>(s)] == '1');
+        } else if (kind == "roll") {
             int v = -1, length = 16, division = SynthPattern::defaultDivision, mute = 0;
             if (!(fields >> v >> length >> division) || v < 0 || v >= SynthPlayer::voiceCount)
                 continue;

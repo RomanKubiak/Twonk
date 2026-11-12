@@ -34,12 +34,28 @@ void SynthPlayer::setMuted(int voice, bool mute)
     voices[static_cast<std::size_t>(std::clamp(voice, 0, voiceCount - 1))].mute = mute;
 }
 
+void SynthPlayer::setDiverted(int voice, bool on)
+{
+    VoiceState& v = voices[static_cast<std::size_t>(std::clamp(voice, 0, voiceCount - 1))];
+    v.divert = on;
+}
+
+bool SynthPlayer::diverted(int voice) const
+{
+    return voices[static_cast<std::size_t>(std::clamp(voice, 0, voiceCount - 1))].divert;
+}
+
+int SynthPlayer::divertedNote(int voice) const
+{
+    return voices[static_cast<std::size_t>(std::clamp(voice, 0, voiceCount - 1))].lastNote;
+}
+
 void SynthPlayer::releaseDue(int voice, std::int64_t absStep, OdysseyLink& link)
 {
     VoiceState& v = voices[static_cast<std::size_t>(voice)];
     for (Sounding& s : v.sounding) {
         if (s.pitch < 0 || s.endStep > absStep) continue;
-        link.noteOff(voice, s.pitch);
+        if (!v.divert) link.noteOff(voice, s.pitch);
         s.pitch = -1;
     }
 }
@@ -63,7 +79,10 @@ void SynthPlayer::startAt(int voice, std::int64_t absStep, OdysseyLink& link)
             if (s.pitch < 0) { slot = &s; break; }
         if (slot == nullptr) continue;                  // more than the voice can hold
 
-        link.noteOn(voice, n.pitch, n.velocity);
+        if (v.divert)
+            v.lastNote = n.pitch;       // the sequencer reads this as a transposition
+        else
+            link.noteOn(voice, n.pitch, n.velocity);
         slot->pitch = n.pitch;
         slot->endStep = absStep + n.length;
     }
@@ -109,7 +128,7 @@ void SynthPlayer::stopAll(OdysseyLink& link)
         VoiceState& v = voices[static_cast<std::size_t>(voice)];
         for (Sounding& s : v.sounding) {
             if (s.pitch < 0) continue;
-            link.noteOff(voice, s.pitch);
+            if (!v.divert) link.noteOff(voice, s.pitch);
             s.pitch = -1;
         }
     }

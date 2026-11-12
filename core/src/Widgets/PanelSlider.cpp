@@ -1,6 +1,7 @@
 #include "Widgets/PanelSlider.hpp"
 
 #include "Theme.hpp"
+#include "Widgets/Text.hpp"
 
 #include <algorithm>
 #include <iterator>
@@ -43,7 +44,8 @@ ImU32 faded(ImU32 colour, int alpha)
 
 namespace widgets {
 
-bool panelSlider(const char* id, ImVec2 size, float* value01, CapColour colour, bool bipolar)
+bool panelSlider(const char* id, ImVec2 size, float* value01, CapColour colour, bool bipolar,
+                 const char* valueText)
 {
     ImGui::InvisibleButton(id, size);
     const ImVec2 min = ImGui::GetItemRectMin();
@@ -111,6 +113,20 @@ bool panelSlider(const char* id, ImVec2 size, float* value01, CapColour colour, 
     draw->AddPolyline(hull, 6, cap.edge, Theme::px(1.0f), ImDrawFlags_Closed);
     draw->AddLine(ImVec2(cx - halfW + Theme::px(1.0f), y), ImVec2(cx + halfW - Theme::px(1.0f), y),
                   cap.mark, std::max(1.0f, Theme::px(1.4f)));
+
+    // The reading rides with the cap and swaps sides at the half-way point, so it is
+    // always over the slot rather than hanging off an end.
+    if (valueText != nullptr) {
+        const float font = Theme::baseFontSize * 0.60f;
+        const ImVec2 textSz = textSize(valueText, font);
+        const bool below = v > 0.5f;
+        const float ty = below ? y + halfH + Theme::px(2.0f)
+                               : y - halfH - Theme::px(2.0f) - textSz.y;
+        const ImVec2 a(cx - textSz.x * 0.5f - Theme::px(2.0f), ty - Theme::px(1.0f));
+        const ImVec2 b(cx + textSz.x * 0.5f + Theme::px(2.0f), ty + textSz.y + Theme::px(1.0f));
+        draw->AddRectFilled(a, b, Theme::background(), Theme::px(2.0f));
+        text(ImVec2(cx - textSz.x * 0.5f, ty), valueText, font, Theme::ink(Theme::textAlpha));
+    }
     return active;
 }
 

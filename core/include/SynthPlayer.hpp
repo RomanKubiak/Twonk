@@ -42,6 +42,17 @@ public:
     bool muted(int voice) const;
     void setMuted(int voice, bool mute);           ///< @brief Mute or unmute a voice.
 
+    /// @brief Stop sending a voice's notes to the board, and just report them instead.
+    ///
+    /// Used when the step sequencer has taken the notes: the roll keeps running, but what
+    /// it plays becomes a transposition rather than a note. The roll is not silenced or
+    /// bypassed, so switching back picks up mid-pattern.
+    void setDiverted(int voice, bool on);
+    bool diverted(int voice) const;
+
+    /// @brief The last note the roll started on a diverted voice, or -1.
+    int divertedNote(int voice) const;
+
 private:
     /// @brief A note we have pressed and must release.
     struct Sounding {
@@ -53,6 +64,8 @@ private:
         std::array<Sounding, maxSounding> sounding{};
         int step = -1;
         bool mute = false;
+        bool divert = false;    ///< notes are reported rather than played
+        int lastNote = -1;      ///< the last note it would have played
     };
 
     void releaseDue(int voice, std::int64_t absStep, OdysseyLink& link);

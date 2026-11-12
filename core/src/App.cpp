@@ -53,11 +53,11 @@ int toCc(const Parameter& param) { return toCc(param.normalized()); }
 App::App(Options options)
     : options(std::move(options))
     , video(params, modSources, osc)
-    , session(sequencer, params, packs, video, synthPlayer, synthPatches)
+    , session(sequencer, params, packs, video, synthPlayer, synthPatches, seq1601)
     , sessionDialog(session, sessionStore)
     , samplerView(sequencer, params, packs)
     , drumSynthView(sequencer, params)
-    , synthView(transport, odyssey, synthPlayer, synthPatches)
+    , synthView(transport, odyssey, synthPlayer, synthPatches, seq1601)
     , mixerView(engine, sequencer, params, packs)
     , videoView(video, modSources)
     , settingsView(engine)
@@ -137,6 +137,10 @@ bool App::init()
         viewOfTrack(options.expandTrack).setExpanded(options.expandTrack, true, false);
     drumSynthView.setPage(options.synthPage);
     synthView.setPage(options.synthTab);
+    if (options.seqNotes) {        // for trying the sequencer without reaching the screen
+        seq1601.setPlaysNotes(true);
+        seq1601.row(0).dest = Seq1601::Dest::pitch;
+    }
     mixerView.openEffects(options.effects);
     if (options.startPlaying)
         transport.play();
@@ -305,7 +309,16 @@ void App::drawFrame()
     odyssey.poll(ImGui::GetTime());
     synthPatches.syncTo(odyssey);   // not in the synth view: the board must be
                                     // right whether or not that screen is open
+    // The sequencer may have the notes, in which case the roll keeps running but what
+    // it plays transposes the sequence instead of sounding.
+    for (int v = 0; v < SynthPlayer::voiceCount; ++v)
+        synthPlayer.setDiverted(v, seq1601.playsNotes() && v == seq1601.voice());
     synthPlayer.update(transport.tick(), transport.isPlaying(), odyssey);
+    if (seq1601.playsNotes()) {
+        const int note = synthPlayer.divertedNote(seq1601.voice());
+        if (note >= 0) seq1601.setTranspose(note - 60);     // middle C plays it as written
+    }
+    seq1601.update(transport.tick(), transport.isPlaying(), odyssey, synthPatches);
     retryEngine();
     updateSessions();
     triggerSteps();

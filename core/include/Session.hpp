@@ -6,6 +6,7 @@
 class Parameters;
 class SamplePacks;
 class Sequencer;
+class Seq1601;
 class SynthPatches;
 class SynthPlayer;
 class VideoControl;
@@ -27,13 +28,16 @@ class VideoControl;
 ///     roll 0 16 2 0                        a synth voice's length, division and mute
 ///     note 0 4 60 2 100                    one note: voice, step, pitch, length, velocity
 ///     patch 0 19 32768                     a synth parameter: voice (g = global), id, wire value
+///     seq 8 2 0 0 0                        the step sequencer: length, division, notes, gate, voice
+///     seqrow 0 2 14 1.00 0.5 0.5 ...       a row: index, destination, parameter, amount, 8 voltages
+///     seqgate 0 11010010                   a gate bus and its eight stages
 ///
 /// Runs on the control thread.
 class Session {
 public:
     /// @brief Construct over the state it reads and writes (none owned).
     Session(Sequencer& sequencer, Parameters& params, SamplePacks& packs, VideoControl& video,
-            SynthPlayer& synth, SynthPatches& patches);
+            SynthPlayer& synth, SynthPatches& patches, Seq1601& seq);
 
     /// @brief The current state as body text.
     std::string capture();
@@ -54,6 +58,7 @@ private:
     std::string captureVideo();       ///< @brief The visualizer routing as `v` lines.
 
     std::string captureSynth() const;   ///< @brief The synth rolls and patches as records.
+    std::string captureSeq() const;     ///< @brief The step sequencer as records.
 
     Sequencer& sequencer;  ///< Tracks and steps (not owned).
     Parameters& params;    ///< Parameters (not owned).
@@ -61,6 +66,7 @@ private:
     VideoControl& video;   ///< Visualizer routing (not owned).
     SynthPlayer& synth;    ///< The synth voices' piano rolls (not owned).
     SynthPatches& patches; ///< The odyssey patches (not owned).
+    Seq1601& seq;          ///< The step sequencer (not owned).
     std::string lastCore;  ///< @ref captureCore at the last mark.
     std::uint64_t lastVideoEdits = 0;  ///< The visualizer's edit count at the last mark.
 };

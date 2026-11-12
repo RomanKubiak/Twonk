@@ -2,6 +2,7 @@
 
 #include "ControlSource.hpp"
 #include "DrumSynthView.hpp"
+#include "Seq1601.hpp"
 #include "SynthPatches.hpp"
 #include "SynthPlayer.hpp"
 #include "SynthView.hpp"
@@ -57,6 +58,7 @@ public:
         int stepMenuStep = 0;       ///< Step of that menu.
         int synthPage = 0;          ///< Page of the drum synth's properties shown at launch.
         int synthTab = 0;           ///< Tab of the SYNTH screen shown at launch (0 = ROLL).
+        bool seqNotes = false;      ///< Start with the step sequencer playing the synth.
         int effects = -1;           ///< Track (32-35 = buses A-D, 36 mix, 37 input) whose mixer effects open at launch, or -1.
         int autosaveSeconds = 30;   ///< How often the state is checked and, if changed, autosaved.
         std::string sessionDir;     ///< Directory for session files; empty = the app's data directory.
@@ -146,6 +148,7 @@ private:
     SessionStore sessionStore;    ///< Session files and the writer thread.
     OdysseyLink odyssey;          ///< Link to the odyssey synth board, if it is attached.
     SynthPatches synthPatches;    ///< The odyssey patches the Core holds.
+    Seq1601 seq1601;              ///< The 1601-style step sequencer, run on this machine.
     SynthPlayer synthPlayer;      ///< The synth voices' piano rolls, and their playback.
     Session session;              ///< Live state <-> session text.
     SessionDialog sessionDialog;  ///< Open/save file browser.
