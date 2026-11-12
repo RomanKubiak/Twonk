@@ -1,0 +1,174 @@
+/// @file
+/// @brief What each parameter means: label, kind and range.
+///
+/// The host needs this to label a control and to show a real value next to it,
+/// and it has to agree exactly with how the firmware scales the same id in
+/// Engine::applyParam - a range that disagrees would silently show the wrong
+/// number. So the table lives here beside the @ref Param enum, both sides
+/// include it, and test_params drives the firmware to check every range against
+/// it.
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+
+#include "Proto.hpp"
+
+namespace odyssey {
+
+/// @brief How a parameter's 0..65535 maps onto something meaningful.
+enum class ParamKind : std::uint8_t {
+    continuous,  ///< scaled linearly onto [min, max]
+    toggle,      ///< off below half scale, on above
+    choice,      ///< one of @ref ParamInfo::options
+};
+
+/// @brief One parameter's metadata.
+struct ParamInfo {
+    Param id;
+    const char* label;              ///< short enough for a control caption
+    ParamKind kind;
+    float min;                      ///< continuous: low end; otherwise 0
+    float max;                      ///< continuous: high end; choice: count-1
+    const char* unit;               ///< "" when the number speaks for itself
+    const char* const* options;     ///< choice/toggle: names, else nullptr
+};
+
+namespace detail {
+
+inline const char* const waveNames[] = {"SAW", "PULSE", "TRI", "SINE", nullptr};
+inline const char* const lfoWaveNames[] = {"SINE", "TRI", "SQR", "SAW", "S&H", nullptr};
+inline const char* const modSrcNames[] = {"ADSR", "AR", "LFO", "LFO SQ", "S&H",
+                                          "KBD", "VELO", "WHEEL", nullptr};
+inline const char* const modDstNames[] = {"VCO1 PITCH", "VCO2 PITCH", "VCO1 PWM", "VCO2 PWM",
+                                          "CUTOFF", "VCA", "LFO RATE", nullptr};
+inline const char* const shClkNames[] = {"LFO", "KBD", "MIDI", nullptr};
+inline const char* const driveNames[] = {"NONE", "CLIP", "DIODE", "GERM", "RAT", "MUFF", nullptr};
+inline const char* const routeNames[] = {"STEREO", "LEFT", "RIGHT", nullptr};
+inline const char* const divNames[] = {"1/1", "1/2", "1/4", "1/8", "1/16", "1/32", nullptr};
+inline const char* const offOn[] = {"OFF", "ON", nullptr};
+inline const char* const freeMidi[] = {"FREE", "MIDI", nullptr};
+inline const char* const noteMidi[] = {"NOTE", "MIDI", nullptr};
+inline const char* const subOctNames[] = {"-1 OCT", "-2 OCT", nullptr};
+inline const char* const pinkNames[] = {"WHITE", "PINK", nullptr};
+inline const char* const gateAdsr[] = {"GATE", "ADSR", nullptr};
+inline const char* const monoDuo[] = {"MONO", "DUO", nullptr};
+
+}  // namespace detail
+
+/// @brief Every parameter the host can set, in the order an editor shows them.
+///
+/// The ranges mirror Engine::applyParam and Engine::setGlobal exactly. The
+/// mod-matrix slots are not listed: they are generated from @ref Param::modBase
+/// and all share the same three shapes (source, destination, depth).
+inline constexpr ParamInfo paramInfoTable[] = {
+    // --- VCO 1 --------------------------------------------------------------
+    {Param::vco1Tune, "TUNE",    ParamKind::continuous, -12.0f, 12.0f, "st", nullptr},
+    {Param::vco1Oct,  "OCT",     ParamKind::continuous,  -2.0f,  2.0f, "",   nullptr},
+    {Param::vco1Wave, "WAVE",    ParamKind::choice,       0.0f,  3.0f, "",   detail::waveNames},
+    {Param::vco1Mix,  "SAW/PLS", ParamKind::continuous,   0.0f,  1.0f, "",   nullptr},
+    {Param::vco1Pw,   "PW",      ParamKind::continuous,   0.05f, 0.95f, "",  nullptr},
+    // --- VCO 2 --------------------------------------------------------------
+    {Param::vco2Tune, "TUNE",    ParamKind::continuous, -12.0f, 12.0f, "st", nullptr},
+    {Param::vco2Oct,  "OCT",     ParamKind::continuous,  -2.0f,  2.0f, "",   nullptr},
+    {Param::vco2Wave, "WAVE",    ParamKind::choice,       0.0f,  3.0f, "",   detail::waveNames},
+    {Param::vco2Mix,  "SAW/PLS", ParamKind::continuous,   0.0f,  1.0f, "",   nullptr},
+    {Param::vco2Pw,   "PW",      ParamKind::continuous,   0.05f, 0.95f, "",  nullptr},
+    {Param::vco2Sync, "SYNC",    ParamKind::toggle,       0.0f,  1.0f, "",   detail::offOn},
+    {Param::vco2Lfo,  "LFO RNG", ParamKind::toggle,       0.0f,  1.0f, "",   detail::offOn},
+    // --- sub, mix, noise, ring ---------------------------------------------
+    {Param::subOct,   "SUB OCT", ParamKind::choice,       0.0f,  1.0f, "",   detail::subOctNames},
+    {Param::subLevel, "SUB",     ParamKind::continuous,   0.0f,  1.0f, "",   nullptr},
+    {Param::mixVco1,  "VCO1",    ParamKind::continuous,   0.0f,  1.0f, "",   nullptr},
+    {Param::mixVco2,  "VCO2",    ParamKind::continuous,   0.0f,  1.0f, "",   nullptr},
+    {Param::noise,    "NOISE",   ParamKind::continuous,   0.0f,  1.0f, "",   nullptr},
+    {Param::noisePink, "COLOUR", ParamKind::choice,       0.0f,  1.0f, "",   detail::pinkNames},
+    {Param::ring,     "RING",    ParamKind::continuous,   0.0f,  1.0f, "",   nullptr},
+    // --- filter -------------------------------------------------------------
+    {Param::cutoff,   "CUTOFF",  ParamKind::continuous,  20.0f, 18000.0f, "Hz", nullptr},
+    {Param::reso,     "RESO",    ParamKind::continuous,   0.0f,  1.0f, "",   nullptr},
+    {Param::kbdTrack, "KBD",     ParamKind::continuous,   0.0f,  1.0f, "",   nullptr},
+    {Param::hpf,      "HPF",     ParamKind::continuous,   0.0f,  2000.0f, "Hz", nullptr},
+    // --- envelopes, voicing -------------------------------------------------
+    {Param::vcaAdsr,  "VCA",     ParamKind::choice,       0.0f,  1.0f, "",   detail::gateAdsr},
+    {Param::duoMode,  "VOICE",   ParamKind::choice,       0.0f,  1.0f, "",   detail::monoDuo},
+    {Param::adsrA,    "ATTACK",  ParamKind::continuous,   0.001f, 4.0f, "s", nullptr},
+    {Param::adsrD,    "DECAY",   ParamKind::continuous,   0.001f, 4.0f, "s", nullptr},
+    {Param::adsrS,    "SUSTAIN", ParamKind::continuous,   0.0f,  1.0f, "",   nullptr},
+    {Param::adsrR,    "RELEASE", ParamKind::continuous,   0.001f, 6.0f, "s", nullptr},
+    {Param::arA,      "AR ATK",  ParamKind::continuous,   0.001f, 4.0f, "s", nullptr},
+    {Param::arR,      "AR REL",  ParamKind::continuous,   0.001f, 6.0f, "s", nullptr},
+    // --- LFO, sample & hold, retrigger -------------------------------------
+    {Param::lfoRate,  "RATE",    ParamKind::continuous,   0.02f, 40.0f, "Hz", nullptr},
+    {Param::lfoSync,  "SYNC",    ParamKind::choice,       0.0f,  1.0f, "",   detail::freeMidi},
+    {Param::lfoDiv,   "DIV",     ParamKind::choice,       0.0f,  5.0f, "",   detail::divNames},
+    {Param::lfoWave,  "WAVE",    ParamKind::choice,       0.0f,  4.0f, "",   detail::lfoWaveNames},
+    {Param::shSrc,    "S&H SRC", ParamKind::choice,       0.0f,  7.0f, "",   detail::modSrcNames},
+    {Param::shClk,    "S&H CLK", ParamKind::choice,       0.0f,  2.0f, "",   detail::shClkNames},
+    {Param::shDiv,    "S&H DIV", ParamKind::choice,       0.0f,  5.0f, "",   detail::divNames},
+    {Param::retrigMode, "RETRIG", ParamKind::choice,      0.0f,  1.0f, "",   detail::noteMidi},
+    {Param::retrigDiv,  "RT DIV", ParamKind::choice,      0.0f,  5.0f, "",   detail::divNames},
+    // --- drive --------------------------------------------------------------
+    {Param::driveModel, "MODEL", ParamKind::choice,       0.0f,  5.0f, "",   detail::driveNames},
+    {Param::driveAmt,   "DRIVE", ParamKind::continuous,   0.0f,  1.0f, "",   nullptr},
+    {Param::driveTone,  "TONE",  ParamKind::continuous,   0.0f,  1.0f, "",   nullptr},
+    {Param::driveLevel, "LEVEL", ParamKind::continuous,   0.0f,  1.0f, "",   nullptr},
+    // --- output -------------------------------------------------------------
+    {Param::outRoute,   "ROUTE", ParamKind::choice,       0.0f,  2.0f, "",   detail::routeNames},
+    {Param::outLevel,   "LEVEL", ParamKind::continuous,   0.0f,  1.0f, "",   nullptr},
+    {Param::outPan,     "PAN",   ParamKind::continuous,  -1.0f,  1.0f, "",   nullptr},
+    {Param::sendChorus, "CHORUS", ParamKind::continuous,  0.0f,  1.0f, "",   nullptr},
+    {Param::sendDelay,  "DELAY", ParamKind::continuous,   0.0f,  1.0f, "",   nullptr},
+    // --- global -------------------------------------------------------------
+    {Param::chorusRate,  "CH RATE",  ParamKind::continuous, 0.05f, 8.0f, "Hz", nullptr},
+    {Param::chorusDepth, "CH DEPTH", ParamKind::continuous, 0.0f,  1.0f, "",  nullptr},
+    {Param::chorusMix,   "CH MIX",   ParamKind::continuous, 0.0f,  1.0f, "",  nullptr},
+    {Param::delayTime,   "DL TIME",  ParamKind::continuous, 0.01f, 1.4f, "s", nullptr},
+    {Param::delayFb,     "DL FB",    ParamKind::continuous, 0.0f,  1.1f, "",  nullptr},
+    {Param::delayMix,    "DL MIX",   ParamKind::continuous, 0.0f,  1.0f, "",  nullptr},
+    {Param::delayStereo, "DL ST",    ParamKind::toggle,     0.0f,  1.0f, "",  detail::offOn},
+    {Param::delayPingpong, "DL PP",  ParamKind::toggle,     0.0f,  1.0f, "",  detail::offOn},
+    {Param::master,      "MASTER",   ParamKind::continuous, 0.0f,  1.0f, "",  nullptr},
+};
+
+inline constexpr std::size_t paramInfoCount = sizeof paramInfoTable / sizeof paramInfoTable[0];
+
+/// @brief Look a parameter up.
+/// @param id the parameter.
+/// @return its metadata, or nullptr if it is not in the table (a mod slot).
+inline const ParamInfo* paramInfo(Param id) {
+    for (std::size_t i = 0; i < paramInfoCount; i++)
+        if (paramInfoTable[i].id == id) return &paramInfoTable[i];
+    return nullptr;
+}
+
+/// @brief Scale a 0..65535 wire value to the parameter's own units.
+inline float paramToValue(const ParamInfo& info, std::uint16_t raw) {
+    if (info.kind == ParamKind::continuous) {
+        const float t = static_cast<float>(raw) / 65535.0f;
+        return info.min + t * (info.max - info.min);
+    }
+    if (info.kind == ParamKind::toggle) return raw > 32767 ? 1.0f : 0.0f;
+    return static_cast<float>(choiceOf(raw, static_cast<int>(info.max) + 1));  // same band split
+}
+
+/// @brief The wire value that asks for @p value in the parameter's own units.
+inline std::uint16_t paramFromValue(const ParamInfo& info, float value) {
+    if (info.kind == ParamKind::continuous) {
+        const float span = info.max - info.min;
+        float t = span != 0.0f ? (value - info.min) / span : 0.0f;
+        if (t < 0.0f) t = 0.0f;
+        if (t > 1.0f) t = 1.0f;
+        return static_cast<std::uint16_t>(t * 65535.0f + 0.5f);
+    }
+    if (info.kind == ParamKind::toggle) return value >= 0.5f ? 65535 : 0;
+    // choice: aim at the middle of the band so rounding cannot land next door
+    const int count = static_cast<int>(info.max) + 1;
+    int band = static_cast<int>(value + 0.5f);
+    if (band < 0) band = 0;
+    if (band >= count) band = count - 1;
+    const float mid = (static_cast<float>(band) + 0.5f) / static_cast<float>(count);
+    return static_cast<std::uint16_t>(mid * 65535.0f);
+}
+
+}  // namespace odyssey

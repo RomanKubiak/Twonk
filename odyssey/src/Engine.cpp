@@ -187,8 +187,8 @@ void Engine::applyParam(std::uint8_t voice, std::uint16_t param, std::uint16_t v
         int slot = (param - raw(Param::modBase)) / 3;
         int field = (param - raw(Param::modBase)) % 3;
         if (slot < modSlots) {
-            if (field == 0) p.mods[slot].src = static_cast<ModSrc>(value % static_cast<int>(ModSrc::count));
-            else if (field == 1) p.mods[slot].dst = static_cast<ModDst>(value % static_cast<int>(ModDst::count));
+            if (field == 0) p.mods[slot].src = static_cast<ModSrc>(choiceOf(value, static_cast<int>(ModSrc::count)));
+            else if (field == 1) p.mods[slot].dst = static_cast<ModDst>(choiceOf(value, static_cast<int>(ModDst::count)));
             else p.mods[slot].depth = frange(value, -1.0f, 1.0f);
         }
         return;
@@ -197,12 +197,12 @@ void Engine::applyParam(std::uint8_t voice, std::uint16_t param, std::uint16_t v
     switch (static_cast<Param>(param)) {
         case Param::vco1Tune: p.vco1.tune = frange(value, -12.0f, 12.0f); break;
         case Param::vco1Oct:  p.vco1.octave = static_cast<std::int8_t>(frange(value, -2.0f, 2.0f)); break;
-        case Param::vco1Wave: p.vco1.wave = static_cast<OscWave>(value % 4); break;
+        case Param::vco1Wave: p.vco1.wave = static_cast<OscWave>(choiceOf(value, 4)); break;
         case Param::vco1Mix:  p.vco1.mix = f01(value); break;
         case Param::vco1Pw:   p.vco1.pw = frange(value, 0.05f, 0.95f); break;
         case Param::vco2Tune: p.vco2.tune = frange(value, -12.0f, 12.0f); break;
         case Param::vco2Oct:  p.vco2.octave = static_cast<std::int8_t>(frange(value, -2.0f, 2.0f)); break;
-        case Param::vco2Wave: p.vco2.wave = static_cast<OscWave>(value % 4); break;
+        case Param::vco2Wave: p.vco2.wave = static_cast<OscWave>(choiceOf(value, 4)); break;
         case Param::vco2Mix:  p.vco2.mix = f01(value); break;
         case Param::vco2Pw:   p.vco2.pw = frange(value, 0.05f, 0.95f); break;
         case Param::vco2Sync: p.vco2.sync = value > 32767; break;
@@ -228,18 +228,18 @@ void Engine::applyParam(std::uint8_t voice, std::uint16_t param, std::uint16_t v
         case Param::arR:      p.ar.release = frange(value, 0.001f, 6.0f); break;
         case Param::lfoRate:  p.lfo.rateHz = frange(value, 0.02f, 40.0f); break;
         case Param::lfoSync:  p.lfo.sync = value > 32767 ? LfoSync::midi : LfoSync::free; break;
-        case Param::lfoDiv:   p.lfo.div = value % 6; break;
-        case Param::lfoWave:  p.lfo.wave = static_cast<LfoWave>(value % 5); break;
-        case Param::shSrc:    p.sh.source = static_cast<ModSrc>(value % static_cast<int>(ModSrc::count)); break;
-        case Param::shClk:    p.sh.clock = static_cast<ShClock>(value % 3); break;
-        case Param::shDiv:    p.sh.div = value % 6; break;
+        case Param::lfoDiv:   p.lfo.div = choiceOf(value, 6); break;
+        case Param::lfoWave:  p.lfo.wave = static_cast<LfoWave>(choiceOf(value, 5)); break;
+        case Param::shSrc:    p.sh.source = static_cast<ModSrc>(choiceOf(value, static_cast<int>(ModSrc::count))); break;
+        case Param::shClk:    p.sh.clock = static_cast<ShClock>(choiceOf(value, 3)); break;
+        case Param::shDiv:    p.sh.div = choiceOf(value, 6); break;
         case Param::retrigMode: p.retrig.mode = value > 32767 ? RetrigMode::midi : RetrigMode::note; break;
-        case Param::retrigDiv:  p.retrig.div = value % 6; break;
-        case Param::driveModel: p.drive.model = static_cast<DriveModel>(value % 6); break;
+        case Param::retrigDiv:  p.retrig.div = choiceOf(value, 6); break;
+        case Param::driveModel: p.drive.model = static_cast<DriveModel>(choiceOf(value, 6)); break;
         case Param::driveAmt:   p.drive.drive = f01(value); break;
         case Param::driveTone:  p.drive.tone = f01(value); break;
         case Param::driveLevel: p.drive.level = f01(value); break;
-        case Param::outRoute:   p.out.route = static_cast<OutRoute>(value % 3); break;
+        case Param::outRoute:   p.out.route = static_cast<OutRoute>(choiceOf(value, 3)); break;
         case Param::outLevel:   p.out.level = f01(value); break;
         case Param::outPan:     p.out.pan = frange(value, -1.0f, 1.0f); break;
         case Param::sendChorus: p.out.chorusSend = f01(value); break;

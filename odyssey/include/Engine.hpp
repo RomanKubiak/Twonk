@@ -79,6 +79,17 @@ public:
     /// @param[out] right right output block (normalised).
     void renderBlock(float* left, float* right);
 
+    /// @brief Read a voice's patch, to confirm what the board actually holds.
+    /// @param voice voice index; clamped into range.
+    const Patch& voicePatch(int voice) const {
+        const int i = voice < 0 ? 0 : (voice >= voiceCount ? voiceCount - 1 : voice);
+        return voices[static_cast<std::size_t>(i)].patch();
+    }
+    float masterLevel() const { return master; }        ///< master output level
+    float delayReturnLevel() const { return delayReturn; }  ///< delay send return
+    const Chorus& chorusUnit() const { return chorus; } ///< the chorus, read-only
+    const Bbd& delayUnit() const { return bbd; }        ///< the BBD delay, read-only
+
     /// @brief Rough DSP load, 0..100%.
     std::uint32_t loadPercent() const { return load; }
     /// @brief Number of voices sounding in the last block.

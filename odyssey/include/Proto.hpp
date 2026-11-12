@@ -59,6 +59,20 @@ struct __attribute__((packed)) LinkSet {
     std::uint16_t value;    ///< 0..65535
 };
 
+/// @brief Which of @p count options a 0..65535 parameter value selects.
+///
+/// Options are spread over the range in equal bands, the same way a continuous
+/// parameter is scaled. Taking the value modulo the count instead would alias:
+/// a value scaled from a CC, from SysEx or from a slider would land on an
+/// arbitrary option, and only a sender passing a bare small integer would work
+/// - which SysEx cannot do anyway, as it carries 14 of the 16 bits.
+inline constexpr int choiceOf(std::uint16_t value, int count) {
+    if (count <= 1) return 0;
+    const auto band = static_cast<int>((static_cast<std::uint32_t>(value) *
+                                        static_cast<std::uint32_t>(count)) >> 16);
+    return band >= count ? count - 1 : band;
+}
+
 // --- SysEx transport ---------------------------------------------------------
 //
 // Only ten CC numbers are mapped to parameters, which is enough for knobs but
