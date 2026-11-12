@@ -45,6 +45,7 @@ bool Bbd::init(float fsHz, float maxDelaySeconds) {
     }
     for (std::size_t i = 0; i < len; i++) bufL[i] = bufR[i] = 0.0f;
     wr = 0;
+    quiet = len;
     inLpL = inLpR = outLpL = outLpR = 0.0f;
     noiseSeed = 0x1234u;
     enabled = true;
@@ -80,8 +81,12 @@ void Bbd::process(float& l, float& r) {
 
     float fl = pingpong ? wrv : wl;
     float fr = pingpong ? wl : wrv;
-    bufL[wr] = xl + fl * feedback;
-    bufR[wr] = xr + fr * feedback;
+    const float wl2 = xl + fl * feedback;
+    const float wr2 = xr + fr * feedback;
+    bufL[wr] = wl2;
+    bufR[wr] = wr2;
+    const bool sounding = wl2 > 1e-6f || wl2 < -1e-6f || wr2 > 1e-6f || wr2 < -1e-6f;
+    quiet = sounding ? 0 : (quiet < len ? quiet + 1 : len);
     if (++wr >= len) wr = 0;
 
     l = wl;     // fully wet; the engine mixes the return

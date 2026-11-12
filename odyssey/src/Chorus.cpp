@@ -35,24 +35,40 @@ void Chorus::set(float rateHzIn, float depthIn, float mixIn) {
     mix = mixIn;
 }
 
-void Chorus::process(float in, float& l, float& r) {
-    buf[wr] = in;
+void Chorus::processBlock(const float* in, float* l, float* r, int frames) {
+    const float base = 0.012f * fs;             // ~12 ms centre delay
+    const float swing = 0.006f * fs * depth;
 
-    float base = 0.012f * fs;               // ~12 ms centre delay
-    float swing = 0.006f * fs * depth;
-    std::array<float, 3> taps{};
-    for (int k = 0; k < 3; k++) {
-        lfoPhase[k] += rateHz / fs;
-        if (lfoPhase[k] >= 1.0f) lfoPhase[k] -= 1.0f;
-        float mod = fast::sinTurns(lfoPhase[k]);
-        taps[k] = readFrac(buf, wr, base + swing * mod);
+    for (int start = 0; start < frames; start += controlBlock) {
+        const int n = frames - start < controlBlock ? frames - start : controlBlock;
+        const float inv = 1.0f / static_cast<float>(n);
+
+        // tap delays at the start and end of this control block, then walk between
+        std::array<float, 3> tap{}, step{};
+        for (int k = 0; k < 3; k++) {
+            tap[k] = base + swing * fast::sinTurns(lfoPhase[k]);
+            lfoPhase[k] = fast::wrap01(lfoPhase[k] + rateHz * static_cast<float>(n) / fs);
+            const float next = base + swing * fast::sinTurns(lfoPhase[k]);
+            step[k] = (next - tap[k]) * inv;
+        }
+
+        for (int i = 0; i < n; i++) {
+            const float x = in[start + i];
+            buf[wr] = x;
+            quiet = (x > 1e-6f || x < -1e-6f) ? 0 : (quiet < length ? quiet + 1 : length);
+
+            const float a = readFrac(buf, wr, tap[0]);
+            const float b = readFrac(buf, wr, tap[1]);
+            const float c = readFrac(buf, wr, tap[2]);
+            tap[0] += step[0];
+            tap[1] += step[1];
+            tap[2] += step[2];
+            if (++wr >= length) wr = 0;
+
+            l[start + i] += (a * 0.6f + c * 0.4f) * mix;
+            r[start + i] += (b * 0.6f + c * 0.4f) * mix;
+        }
     }
-    if (++wr >= length) wr = 0;
-
-    float wetL = taps[0] * 0.6f + taps[2] * 0.4f;
-    float wetR = taps[1] * 0.6f + taps[2] * 0.4f;
-    l += wetL * mix;
-    r += wetR * mix;
 }
 
 }  // namespace odyssey

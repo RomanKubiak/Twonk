@@ -6,29 +6,26 @@
 
 namespace odyssey {
 
-/// @brief Accumulates each voice's mono output onto the stereo buses (route,
-/// level, pan) and the global chorus / BBD-delay send buses. Overlapping voices
+/// @brief Works out what each voice contributes to the stereo buses (route,
+/// level, pan) and to the global chorus / BBD-delay sends. Overlapping voices
 /// simply add, with the per-voice level acting as the mixer fader.
+///
+/// The gains only change when the patch does, so the engine asks for them once
+/// per block and then multiply-accumulates the voice's samples itself.
 class Mixer {
 public:
-    /// @brief Reset all buses to silence (call once per sample).
-    void clear() { leftBus = rightBus = chorusBus = delayBus = 0.0f; }
+    /// @brief A voice's contribution to each bus, per unit of its output.
+    struct Gains {
+        float left = 0.0f;
+        float right = 0.0f;
+        float chorus = 0.0f;
+        float delay = 0.0f;
+    };
 
-    /// @brief Add one voice's mono sample per its routing.
-    /// @param s the voice sample.
+    /// @brief The bus gains for one voice's routing.
     /// @param o the voice's output routing.
-    void add(float s, const OutPatch& o);
-
-    float left() const { return leftBus; }          ///< main left bus
-    float right() const { return rightBus; }         ///< main right bus
-    float chorusSend() const { return chorusBus; }   ///< mono chorus send
-    float delaySend() const { return delayBus; }     ///< mono delay send
-
-private:
-    float leftBus = 0.0f;
-    float rightBus = 0.0f;
-    float chorusBus = 0.0f;
-    float delayBus = 0.0f;
+    /// @return the gains.
+    static Gains gainsFor(const OutPatch& o);
 };
 
 }  // namespace odyssey

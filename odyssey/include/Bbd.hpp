@@ -35,6 +35,13 @@ public:
     /// @param[in,out] r right channel.
     void process(float& l, float& r);
 
+    /// @brief Whether the line has been silent long enough to hold nothing.
+    ///
+    /// Lets the engine skip the delay while nothing is sent to it, which is the
+    /// normal case: the per-voice sends default to zero. Only true once a whole
+    /// line length has passed with nothing written, so tails are never cut.
+    bool idle() const { return !enabled || quiet >= len; }
+
     float delayTimeSeconds() const { return delaySeconds; }  ///< current delay time
     float feedbackAmount() const { return feedback; }        ///< current feedback
     bool isStereo() const { return stereo; }                 ///< stereo lines?
@@ -54,6 +61,7 @@ private:
 
     float inLpL = 0.0f, inLpR = 0.0f, outLpL = 0.0f, outLpR = 0.0f;
     unsigned noiseSeed = 0x1234u;
+    std::size_t quiet = 0;      ///< samples since anything non-zero was written
     bool enabled = false;
 };
 

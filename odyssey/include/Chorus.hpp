@@ -4,6 +4,8 @@
 
 #include <array>
 
+#include "Config.hpp"
+
 namespace odyssey {
 
 /// @brief Classic tri-chorus: three modulated delay taps spread across the
@@ -20,11 +22,23 @@ public:
     /// @param mix wet amount, 0..1.
     void set(float rateHz, float depth, float mix);
 
-    /// @brief Add the wet signal for one sample into @p l / @p r.
+    /// @brief Add the wet signal for a block into @p l / @p r.
+    ///
+    /// The three LFOs are evaluated once per @ref controlBlock and the tap
+    /// delays interpolated between: at a few Hz they are hugely oversampled
+    /// per sample, and the sines were a good part of the cost.
     /// @param in the mono chorus-send bus.
-    /// @param[in,out] l left output.
-    /// @param[in,out] r right output.
-    void process(float in, float& l, float& r);
+    /// @param[in,out] l left output block.
+    /// @param[in,out] r right output block.
+    /// @param frames how many samples.
+    void processBlock(const float* in, float* l, float* r, int frames);
+
+    /// @brief Whether the line has been silent long enough to hold nothing.
+    ///
+    /// The engine skips the chorus entirely while this is true and no new
+    /// signal is being sent, which is the normal case: the per-voice sends
+    /// default to zero.
+    bool idle() const { return quiet >= length; }
 
     /// @brief Current LFO rate (so the engine can edit one control at a time).
     float rate() const { return rateHz; }
@@ -42,6 +56,7 @@ private:
     float rateHz = 0.5f;
     float depth = 0.5f;
     float mix = 0.3f;
+    int quiet = length;     ///< samples since anything non-zero was written
 };
 
 }  // namespace odyssey

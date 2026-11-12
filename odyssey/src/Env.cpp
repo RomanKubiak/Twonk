@@ -2,8 +2,6 @@
 
 #include "Fast.hpp"
 
-#include <cmath>
-
 namespace odyssey {
 
 namespace {
@@ -20,27 +18,42 @@ void Env::init(float fsHz) {
     level = 0.0f;
     stageValue = EnvStage::idle;
     fs = fsHz;
+    configure(AdsrPatch{});
 }
 
 void Env::gate(bool on) {
     stageValue = on ? EnvStage::attack : EnvStage::release;
 }
 
-float Env::adsr(const AdsrPatch& p) {
+void Env::configure(const AdsrPatch& p) {
+    attackRate = rateFor(p.attack, fs);
+    decayRate = rateFor(p.decay, fs);
+    releaseRate = rateFor(p.release, fs);
+    sustainLevel = p.sustain;
+}
+
+void Env::configure(const ArPatch& p) {
+    attackRate = rateFor(p.attack, fs);
+    decayRate = 1.0f;           // no decay stage: it holds at the peak while gated
+    releaseRate = rateFor(p.release, fs);
+    sustainLevel = 1.0f;
+}
+
+float Env::tick() {
     switch (stageValue) {
         case EnvStage::attack:
-            level += rateFor(p.attack, fs) * (1.02f - level);
+            level += attackRate * (1.02f - level);      // aim past 1 so it arrives
             if (level >= 1.0f) { level = 1.0f; stageValue = EnvStage::decay; }
             break;
         case EnvStage::decay:
-            level += rateFor(p.decay, fs) * (p.sustain - level);
-            if (level <= p.sustain + 1e-3f) stageValue = EnvStage::sustain;
+            level += decayRate * (sustainLevel - level);
+            if (level <= sustainLevel + 1e-3f) stageValue = EnvStage::sustain;
             break;
         case EnvStage::sustain:
-            level = p.sustain;
+            level = sustainLevel;
             break;
         case EnvStage::release:
-            level += rateFor(p.release, fs) * (0.0f - level);
+            level -= releaseRate * level;
             if (level <= 1e-4f) { level = 0.0f; stageValue = EnvStage::idle; }
             break;
         case EnvStage::idle:
@@ -50,24 +63,8 @@ float Env::adsr(const AdsrPatch& p) {
     return level;
 }
 
-float Env::ar(const ArPatch& p) {
-    switch (stageValue) {
-        case EnvStage::attack:
-            level += rateFor(p.attack, fs) * (1.02f - level);
-            if (level >= 1.0f) { level = 1.0f; stageValue = EnvStage::sustain; }
-            break;
-        case EnvStage::decay:       // hold at peak while gated
-        case EnvStage::sustain:
-            level = 1.0f;
-            break;
-        case EnvStage::release:
-            level += rateFor(p.release, fs) * (0.0f - level);
-            if (level <= 1e-4f) { level = 0.0f; stageValue = EnvStage::idle; }
-            break;
-        case EnvStage::idle:
-            level = 0.0f;
-            break;
-    }
+float Env::advance(int samples) {
+    for (int i = 0; i < samples; i++) tick();
     return level;
 }
 

@@ -75,25 +75,29 @@ void Voice::retrigger() {
     egAr.gate(true);
 }
 
-float Voice::render(float clockPhase, bool shMidiEdge) {
+Voice::Controls Voice::updateControls(float clockPhase, bool shMidiEdge, int samples, Env& ampEnv) {
     Patch& p = patchData;
-    if (!isActive) return 0.0f;
+    Controls c;
+
+    // The envelope driving the VCA is ticked per sample by the caller; keep the
+    // other one in step here, since it is only read as a modulation source.
+    (&ampEnv == &egAdsr ? egAr : egAdsr).advance(samples);
 
     // --- modulation sources -------------------------------------------------
     float src[static_cast<int>(ModSrc::count)];
-    src[idx(ModSrc::adsr)] = egAdsr.adsr(p.adsr);
-    src[idx(ModSrc::ar)]   = egAr.ar(p.ar);
-    float lfoVal = (p.lfo.sync == LfoSync::midi)
-                     ? lfo.renderSynced(clockPhase * (p.lfo.div + 1), p.lfo.wave)
-                     : lfo.render(p.lfo.rateHz, p.lfo.wave);
+    src[idx(ModSrc::adsr)] = egAdsr.value();
+    src[idx(ModSrc::ar)]   = egAr.value();
+    const float lfoVal = (p.lfo.sync == LfoSync::midi)
+                           ? lfo.advanceSynced(clockPhase * (p.lfo.div + 1), p.lfo.wave)
+                           : lfo.advance(p.lfo.rateHz, samples, p.lfo.wave);
     src[idx(ModSrc::lfo)]   = lfoVal;
     src[idx(ModSrc::lfoSq)] = lfo.phase() < 0.5f ? 1.0f : -1.0f;
     src[idx(ModSrc::kbd)]   = (static_cast<float>(note) - 60.0f) / 36.0f;
     src[idx(ModSrc::velo)]  = static_cast<float>(vel) / 127.0f;
     src[idx(ModSrc::wheel)] = wheel;
-    float shInSrc = src[idx(p.sh.source)];
-    bool lfoWrapped = lfo.phase() < lfo.prevPhase();
-    bool edge = (p.sh.clock == ShClock::midi) ? shMidiEdge : lfoWrapped;
+    const float shInSrc = src[idx(p.sh.source)];
+    const bool lfoWrapped = lfo.phase() < lfo.prevPhase();
+    const bool edge = (p.sh.clock == ShClock::midi) ? shMidiEdge : lfoWrapped;
     src[idx(ModSrc::sh)] = lfo.sampleHold(shInSrc, edge);
 
     // --- sum the mod matrix per destination --------------------------------
@@ -102,46 +106,68 @@ float Voice::render(float clockPhase, bool shMidiEdge) {
         if (m.depth != 0.0f)
             dst[idx(m.dst)] += m.depth * src[idx(m.src)];
 
-    // --- oscillators --------------------------------------------------------
-    float semi1 = bend + p.vco1.tune + p.vco1.octave * 12.0f + dst[idx(ModDst::vco1Pitch)] * 12.0f;
-    float semi2 = bend + p.vco2.tune + p.vco2.octave * 12.0f + dst[idx(ModDst::vco2Pitch)] * 12.0f;
+    // --- pitch --------------------------------------------------------------
+    const float semi1 = bend + p.vco1.tune + p.vco1.octave * 12.0f + dst[idx(ModDst::vco1Pitch)] * 12.0f;
+    const float semi2 = bend + p.vco2.tune + p.vco2.octave * 12.0f + dst[idx(ModDst::vco2Pitch)] * 12.0f;
     float hz1 = baseHz * fast::semitones(semi1);
     float hz2 = baseHz * fast::semitones(semi2);
     if (p.vco2.lfoMode) hz2 *= 0.01f;
+    const float subHz = hz1 * fast::exp2(static_cast<float>(p.sub.octave));
 
-    float pw1 = p.vco1.pw + dst[idx(ModDst::vco1Pwm)] * 0.45f;
-    float pw2 = p.vco2.pw + dst[idx(ModDst::vco2Pwm)] * 0.45f;
-
-    float s1 = o1.render(hz1, p.vco1.wave, p.vco1.mix, pw1);
-    float s2 = o2.render(hz2, p.vco2.wave, p.vco2.mix, pw2);
-    if (p.vco2.sync) o2.syncFrom(o1);
-
-    // sub: square paired to VCO1 (same pitch mod), -1 or -2 octaves
-    float subHz = hz1 * fast::exp2(static_cast<float>(p.sub.octave));
-    float ssub = osub.square(subHz);
-
-    float nz = p.noisePink ? pinkNoise(noiseSeed, pinkState) : whiteNoise(noiseSeed);
-    float ring = s1 * s2;
-
-    // --- audio mixer into the filter ---------------------------------------
-    float mixed = s1 * p.mixVco1 + s2 * p.mixVco2 + ssub * p.sub.level
-                + nz * p.noiseLevel + ring * p.ringLevel;
+    const float invFs = 1.0f / fs;
+    c.inc1 = hz1 * invFs;
+    c.inc2 = hz2 * invFs;
+    c.incSub = subHz * invFs;
+    c.pw1 = p.vco1.pw + dst[idx(ModDst::vco1Pwm)] * 0.45f;
+    c.pw2 = p.vco2.pw + dst[idx(ModDst::vco2Pwm)] * 0.45f;
+    c.vcaDepth = dst[idx(ModDst::vca)];
+    c.lfoPitchMode = p.vco2.lfoMode;
 
     // --- filter -------------------------------------------------------------
-    float kbdTrk = fast::semitones(p.filter.kbdTrack * (static_cast<float>(note) - 60.0f));
-    float cutoff = p.filter.cutoff * kbdTrk * fast::exp2(dst[idx(ModDst::cutoff)] * 4.0f);
-    float out = filt.process(mixed, cutoff, p.filter.reso, p.filter.hpf);
+    const float kbdTrk = fast::semitones(p.filter.kbdTrack * (static_cast<float>(note) - 60.0f));
+    const float cutoff = p.filter.cutoff * kbdTrk * fast::exp2(dst[idx(ModDst::cutoff)] * 4.0f);
+    filt.setCoeffs(cutoff, p.filter.reso, p.filter.hpf);
+    return c;
+}
 
-    // --- VCA ----------------------------------------------------------------
-    float amp = p.vcaAdsr ? src[idx(ModSrc::adsr)] : src[idx(ModSrc::ar)];
-    amp *= (1.0f + dst[idx(ModDst::vca)]);
-    if (amp < 0.0f) amp = 0.0f;
-    out *= amp;
+void Voice::renderBlock(float* out, int frames, float clockPhase, bool shMidiEdge) {
+    Patch& p = patchData;
+    if (!isActive) {
+        for (int i = 0; i < frames; i++) out[i] = 0.0f;
+        return;
+    }
 
-    EnvStage ampStage = p.vcaAdsr ? egAdsr.stage() : egAr.stage();
-    if (ampStage == EnvStage::idle) isActive = false;
+    // the envelope rates only change when the patch does, so they are set once
+    // per block rather than per sample
+    egAdsr.configure(p.adsr);
+    egAr.configure(p.ar);
+    Env& ampEnv = p.vcaAdsr ? egAdsr : egAr;
 
-    return drv.process(out, p.drive);
+    for (int base = 0; base < frames; base += controlBlock) {
+        const int n = frames - base < controlBlock ? frames - base : controlBlock;
+        const Controls c = updateControls(clockPhase, shMidiEdge && base == 0, n, ampEnv);
+        shMidiEdge = false;
+
+        for (int i = 0; i < n; i++) {
+            const float amp = ampEnv.tick() * (1.0f + c.vcaDepth);
+
+            const float s1 = o1.render(c.inc1, p.vco1.wave, p.vco1.mix, c.pw1);
+            const float s2 = o2.render(c.inc2, p.vco2.wave, p.vco2.mix, c.pw2);
+            if (p.vco2.sync) o2.syncFrom(o1);
+            const float ssub = osub.square(c.incSub);
+            const float nz = p.noisePink ? pinkNoise(noiseSeed, pinkState) : whiteNoise(noiseSeed);
+
+            const float mixed = s1 * p.mixVco1 + s2 * p.mixVco2 + ssub * p.sub.level
+                              + nz * p.noiseLevel + (s1 * s2) * p.ringLevel;
+
+            float v = filt.process(mixed);
+            v *= amp > 0.0f ? amp : 0.0f;
+            out[base + i] = drv.process(v, p.drive);
+        }
+    }
+
+    // the voice frees itself once the envelope driving the VCA has idled
+    if (ampEnv.stage() == EnvStage::idle) isActive = false;
 }
 
 }  // namespace odyssey

@@ -210,33 +210,42 @@ void Engine::renderBlock(float* left, float* right) {
     }
 
     std::uint32_t actives = 0;
-    Mixer mixer;
     for (int i = 0; i < voiceCount; i++) {
         if (!voices[i].active()) continue;
         actives++;
-        const OutPatch& out = voices[i].patch().out;
+        voices[i].renderBlock(voiceBuf.data(), audioBlock, clockAt[0], shEdge[i]);
+        const Mixer::Gains g = Mixer::gainsFor(voices[i].patch().out);
         for (int n = 0; n < audioBlock; n++) {
-            float s = voices[i].render(clockAt[n], n == 0 && shEdge[i]);
-            mixer.clear();
-            mixer.add(s, out);
-            busL[n] += mixer.left();
-            busR[n] += mixer.right();
-            busChorus[n] += mixer.chorusSend();
-            busDelay[n] += mixer.delaySend();
+            const float s = voiceBuf[n];
+            busL[n] += s * g.left;
+            busR[n] += s * g.right;
+            busChorus[n] += s * g.chorus;
+            busDelay[n] += s * g.delay;
         }
     }
     const std::uint32_t t1 = time_us_32();
 
-    for (int n = 0; n < audioBlock; n++)
-        chorus.process(busChorus[n], busL[n], busR[n]);
+    // Both global effects are skipped while nothing is being sent to them and
+    // their lines have emptied - which is the default, since the per-voice
+    // sends start at zero. Together they are a quarter of the CPU otherwise.
+    bool chorusSend = false, delaySend = false;
+    for (int n = 0; n < audioBlock; n++) {
+        chorusSend = chorusSend || busChorus[n] != 0.0f;
+        delaySend = delaySend || busDelay[n] != 0.0f;
+    }
+
+    if (chorusSend || !chorus.idle())
+        chorus.processBlock(busChorus.data(), busL.data(), busR.data(), audioBlock);
     const std::uint32_t t2 = time_us_32();
 
-    for (int n = 0; n < audioBlock; n++) {
-        float dl = busDelay[n];
-        float dr = dl;
-        bbd.process(dl, dr);            // fully wet
-        busL[n] += dl * delayReturn;
-        busR[n] += dr * delayReturn;
+    if (delaySend || !bbd.idle()) {
+        for (int n = 0; n < audioBlock; n++) {
+            float dl = busDelay[n];
+            float dr = dl;
+            bbd.process(dl, dr);            // fully wet
+            busL[n] += dl * delayReturn;
+            busR[n] += dr * delayReturn;
+        }
     }
     const std::uint32_t t3 = time_us_32();
 

@@ -2,28 +2,25 @@
 
 namespace odyssey {
 
-void Mixer::add(float s, const OutPatch& o) {
-    float g = s * o.level;
-    float gl = 0.0f;
-    float gr = 0.0f;
+Mixer::Gains Mixer::gainsFor(const OutPatch& o) {
+    Gains g;
     switch (o.route) {
         case OutRoute::left:
-            gl = g;
+            g.left = o.level;
             break;
         case OutRoute::right:
-            gr = g;
+            g.right = o.level;
             break;
         case OutRoute::stereo: {
-            float p = (o.pan + 1.0f) * 0.5f;        // -1..1 -> 0..1
-            gl = g * (1.0f - p);
-            gr = g * p;
+            const float p = (o.pan + 1.0f) * 0.5f;      // -1..1 -> 0..1
+            g.left = o.level * (1.0f - p);
+            g.right = o.level * p;
             break;
         }
     }
-    leftBus += gl;
-    rightBus += gr;
-    chorusBus += g * o.chorusSend;
-    delayBus += g * o.delaySend;
+    g.chorus = o.level * o.chorusSend;
+    g.delay = o.level * o.delaySend;
+    return g;
 }
 
 }  // namespace odyssey

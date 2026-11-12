@@ -17,8 +17,10 @@ namespace odyssey {
 /// resonant filter, two envelopes, an LFO/S&H mod matrix, and per-voice drive.
 ///
 /// The engine holds @ref voiceCount of these, each bound to a MIDI channel
-/// (multitimbral). The host edits @ref patch over USB; audio is produced one
-/// sample at a time by @ref render.
+/// (multitimbral). The host edits @ref patch over USB; audio is produced a
+/// block at a time by @ref renderBlock, which updates modulation, pitch and
+/// the filter coefficients every @ref controlBlock samples and runs only the
+/// oscillators, filter and VCA for every sample.
 ///
 /// @warning Control calls (note/patch edits) run on core 0 while @ref render
 /// runs on core 1; writes are word-sized and benign but not yet queued.
@@ -60,11 +62,12 @@ public:
     /// @brief Read-only access to the patch.
     const Patch& patch() const { return patchData; }
 
-    /// @brief Render one sample.
+    /// @brief Render @p frames samples, adding nothing: @p out is overwritten.
+    /// @param[out] out the post-drive mono output (still to be routed by the mixer).
+    /// @param frames how many samples to write.
     /// @param clockPhase shared MIDI-clock phase for LFO sync.
-    /// @param shMidiEdge a MIDI-clock sample&hold edge this sample.
-    /// @return the post-drive mono output (still to be routed by the mixer).
-    float render(float clockPhase, bool shMidiEdge);
+    /// @param shMidiEdge a MIDI-clock sample&hold edge falls in this block.
+    void renderBlock(float* out, int frames, float clockPhase, bool shMidiEdge);
 
 private:
     Patch patchData{};
@@ -82,6 +85,18 @@ private:
     float baseHz = 0.0f;        ///< frequency of the held note
     float wheel = 0.0f;         ///< mod-wheel 0..1
     float bend = 0.0f;          ///< pitch-bend in semitones
+
+    /// @brief Everything @ref renderBlock works out once per control block.
+    struct Controls {
+        float inc1 = 0.0f, inc2 = 0.0f, incSub = 0.0f;  ///< phase increments, turns/sample
+        float pw1 = 0.5f, pw2 = 0.5f;
+        float vcaDepth = 0.0f;      ///< mod-matrix contribution to the VCA
+        bool lfoPitchMode = false;  ///< VCO2 running in LFO range
+    };
+    /// @brief Recompute @ref Controls and the filter coefficients.
+    /// @param ampEnv the envelope driving the VCA; the other one is advanced here,
+    ///        since it is only read as a modulation source.
+    Controls updateControls(float clockPhase, bool shMidiEdge, int samples, Env& ampEnv);
 
     unsigned noiseSeed = 0x2545f491u;
     float pinkState[3] = {0.0f, 0.0f, 0.0f};

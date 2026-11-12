@@ -24,14 +24,13 @@ float polyBlep(float t, float dt) {
 
 }  // namespace
 
-void Osc::init(float fsHz) {
+void Osc::init(float) {
     phase = 0.0f;
-    fs = fsHz;
     wrapped = false;
 }
 
-float Osc::advance(float hz) {
-    float dt = hz / fs;
+float Osc::advance(float inc) {
+    const float dt = inc;
     phase += dt;
     wrapped = false;
     if (phase >= 1.0f) {
@@ -41,8 +40,8 @@ float Osc::advance(float hz) {
     return dt;
 }
 
-float Osc::render(float hz, OscWave wave, float mix, float pw) {
-    float dt = advance(hz);
+float Osc::render(float inc, OscWave wave, float mix, float pw) {
+    float dt = advance(inc);
     float t = phase;
 
     float saw = 2.0f * t - 1.0f;
@@ -66,8 +65,8 @@ float Osc::render(float hz, OscWave wave, float mix, float pw) {
     return saw * (1.0f - mix) + pulse * mix;
 }
 
-float Osc::square(float hz) {
-    float dt = advance(hz);
+float Osc::square(float inc) {
+    float dt = advance(inc);
     float t = phase;
     float sq = (t < 0.5f) ? 1.0f : -1.0f;
     sq += polyBlep(t, dt);

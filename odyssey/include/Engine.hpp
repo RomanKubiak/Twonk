@@ -119,6 +119,7 @@ private:
 
     // per-block scratch: the stage buses and the clock phase per sample
     std::array<float, audioBlock> busL{}, busR{}, busChorus{}, busDelay{}, clockAt{};
+    std::array<float, audioBlock> voiceBuf{};   ///< one voice's block before mixing
 };
 
 }  // namespace odyssey

@@ -30,14 +30,14 @@ void Lfo::init(float fsHz) {
     shValue = 0.0f;
 }
 
-float Lfo::render(float rateHz, LfoWave wave) {
+float Lfo::advance(float rateHz, int samples, LfoWave wave) {
     prevPhaseValue = phaseValue;
-    phaseValue += rateHz / fs;
-    if (phaseValue >= 1.0f) phaseValue -= 1.0f;
+    phaseValue += rateHz * static_cast<float>(samples) / fs;
+    phaseValue = fast::wrap01(phaseValue);
     return shape(phaseValue, wave);
 }
 
-float Lfo::renderSynced(float clockPhase, LfoWave wave) {
+float Lfo::advanceSynced(float clockPhase, LfoWave wave) {
     prevPhaseValue = phaseValue;
     phaseValue = fast::wrap01(clockPhase);
     return shape(phaseValue, wave);

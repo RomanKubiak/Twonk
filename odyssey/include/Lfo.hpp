@@ -17,17 +17,18 @@ public:
     /// @param fs sample rate in Hz.
     void init(float fs);
 
-    /// @brief Free-running LFO at @p rateHz.
+    /// @brief Advance a free-running LFO by @p samples and evaluate it.
     /// @param rateHz LFO rate.
+    /// @param samples samples to advance (one control block).
     /// @param wave LFO waveform.
     /// @return a value in [-1, 1].
-    float render(float rateHz, LfoWave wave);
+    float advance(float rateHz, int samples, LfoWave wave);
 
     /// @brief MIDI-synced LFO driven by the shared clock phase.
     /// @param clockPhase phase over the chosen division (fractional part used).
     /// @param wave LFO waveform.
     /// @return a value in [-1, 1].
-    float renderSynced(float clockPhase, LfoWave wave);
+    float advanceSynced(float clockPhase, LfoWave wave);
 
     /// @brief Sample & hold: latch @p source on a clock edge.
     /// @param source value to sample.

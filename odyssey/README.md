@@ -18,7 +18,8 @@ members and methods, and Doxygen `///` comments.
 > **Sound out of the PCM5102 is confirmed**: recorded back through the Pi, a
 > 1 kHz test tone measures 1000.1 Hz and the arpeggio's notes land on MIDI
 > 52.00 / 55.00 / 60.00 / 64.00.
-> **Only one voice currently fits**: see *Measured load*. The DSP voicings (BBD
+> **All four voices run** at 77 % of real time, 83 % with the chorus and 96 %
+> with the BBD delay as well: see *Measured load*. The DSP voicings (BBD
 > coefficients, drive models, resonance) are still first-order `TODO`s.
 
 ## Build
@@ -61,7 +62,10 @@ Each voice is one class, [`Voice`](include/Voice.hpp), composing:
   pitch modulation (an addition to the original Odyssey; in `Voice::render`).
 - Ring mod (VCO1 × VCO2) and white/pink noise into the audio mixer.
 - [`Filter`](include/Filter.hpp) — 24 dB/oct resonant ladder low-pass that
-  self-oscillates near full resonance, then a static high-pass.
+  self-oscillates near full resonance, then a static high-pass. The four
+  sections are solved together with the feedback (zero-delay), so it stays
+  stable at any cutoff and resonance; the naive cascade it replaced diverged
+  once the cutoff passed about a fifth of the sample rate.
 - [`Env`](include/Env.hpp) — ADSR + AR; the **VCA** follows the ADSR or a gate.
 - [`Lfo`](include/Lfo.hpp) — LFO + sample & hold, routed through an 8-slot **mod
   matrix** (sources: ADSR, AR, LFO, LFO-square, S&H, keyboard, velocity,
@@ -106,26 +110,40 @@ moves when the audio is non-zero, so it reads 3 in silence).
 
 ## Measured load
 
-On the board, 150 MHz, one block of 64 frames every 1.33 ms:
+On the board, 150 MHz, one block of 64 frames every 1.33 ms, read off CC 20 and
+CC 24-26:
 
 | | share of real time |
 |---|---|
-| chorus | 13 % |
-| BBD delay (in PSRAM) | 13 % |
-| **one voice** | **45 %** |
+| idle, nothing sounding | 1 % |
+| one voice | 19 % |
+| **four voices** | **77 %** |
+| four voices + chorus | 83 % |
+| four voices + chorus + BBD delay | 96 % |
 
-So today **one voice fits** (72 % total) and two do not. The effects are cheap;
-the voice is the problem. Every sample re-evaluates the pitch, the filter
-coefficient and the envelope rates from scratch - several `exp2`s, a tan
-pre-warp and a `tanh` per sample per voice. The fix is to run modulation and
-coefficient updates at a control rate (every 8-16 samples) and leave only the
-oscillators, filter and VCA in the per-sample loop; that should bring a voice
-near 15 % and let all four run. Until then set `voiceCount` in
-[Config.hpp](include/Config.hpp) to 1.
+The block rate (CC 27) stays at 75 throughout, so nothing underruns. Three
+things got it there from the 103 % that four voices used to cost:
 
-[Fast.hpp](include/Fast.hpp) already replaced the libm calls on that path
+- **Control rate.** A voice re-evaluated its pitch, filter coefficient and
+  envelope rates for every sample - several `exp2`s, a tan pre-warp and a
+  `tanh` each time. Modulation, pitch and coefficients now update once per
+  [`controlBlock`](include/Config.hpp) (16 samples, a 3 kHz control rate) and
+  only the oscillators, filter and VCA run per sample. A voice went from 45 %
+  to 19 %, and rendering the same patches with the control block set to 1
+  instead of 16 gives output identical to 0.00 dB RMS.
+- **Idle effects.** The chorus and BBD each cost 13 % whether or not anything
+  was being sent to them, and the per-voice sends default to zero, so a quarter
+  of the CPU was producing silence. Both are skipped once their lines have
+  emptied, which is also why idle is now 1 %.
+- **Cheaper chorus.** Its three LFOs are evaluated once per control block and
+  the tap delays interpolated between, halving it to 5-6 %.
+
+[Fast.hpp](include/Fast.hpp) had earlier replaced the libm calls on that path
 (`powf`, `tanf`, `tanhf`, `sinf`) with approximations accurate to 0.002 cent on
 pitch, which alone took a voice from 74 % to 45 %.
+
+The BBD is the one effect still worth attention at 13 %; its delay line lives in
+PSRAM and every sample reads and writes it through the XIP cache.
 
 ## Multitimbrality
 
@@ -221,17 +239,14 @@ docs/               pcm5102-wiring.svg
 
 ## Next steps (the `TODO`s)
 
-1. **Get a voice under ~15 %**: move modulation and coefficient updates to a
-   control rate and keep the per-sample loop to the oscillators, filter and VCA
-   (see *Measured load*). This is what blocks running 4 voices.
-2. The analogue path into the Pi is in heavy overload: a tone the DAC emits at
+1. The analogue path into the Pi is in heavy overload: a tone the DAC emits at
    about 4 mVrms already records as a hard square, so there is roughly +50 dB in
    front of the ADC. Nothing to fix in firmware - the DAC wants a **line** input.
-3. Calibrate the drive voicings and the BBD filters against the real circuits.
-4. Define the bulk-link telemetry frame (scope/meters) and the core-side driver.
-5. Replace the placeholder USB VID:PID (0xCAFE:0x4005) before any release; it is
+2. Calibrate the drive voicings and the BBD filters against the real circuits.
+3. Define the bulk-link telemetry frame (scope/meters) and the core-side driver.
+4. Replace the placeholder USB VID:PID (0xCAFE:0x4005) before any release; it is
    also why `flash.sh` passes `--vid/--pid` to picotool.
-6. Harden the cross-core handoff: control (core 0) mutates the same voices the
+5. Harden the cross-core handoff: control (core 0) mutates the same voices the
    audio IRQ reads (core 1). Word-sized writes are benign, but note-on/off and
    clock retrigger should go through an SPSC command queue (see
    `core/include/SpscQueue.hpp` for the pattern used elsewhere).

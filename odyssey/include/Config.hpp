@@ -16,6 +16,17 @@ inline constexpr int audioBlock = 64;
 /// The RP2350B at 150 MHz comfortably runs 4; drop to 2 for heavy patches.
 inline constexpr int voiceCount = 4;
 
+/// Samples between control-rate updates inside a block.
+///
+/// Modulation, pitch and filter coefficients are recomputed every this many
+/// samples rather than every sample; at 48 kHz that is a 3 kHz control rate,
+/// which is far above anything an LFO or envelope needs and keeps the
+/// per-sample loop down to the oscillators, filter and VCA.
+#ifndef ODYSSEY_CONTROL_BLOCK
+#define ODYSSEY_CONTROL_BLOCK 16
+#endif
+inline constexpr int controlBlock = ODYSSEY_CONTROL_BLOCK;
+
 /// Modulation-matrix slots per voice.
 inline constexpr int modSlots = 8;
 
