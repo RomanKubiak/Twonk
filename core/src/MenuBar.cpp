@@ -13,7 +13,7 @@ MenuBar::MenuBar(std::vector<View*> views)
 
 float MenuBar::height()
 {
-    return Theme::px(56.0f);
+    return Theme::px(48.0f);
 }
 
 void MenuBar::draw(ImVec2 pos, float width)

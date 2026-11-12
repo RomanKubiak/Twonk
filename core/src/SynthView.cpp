@@ -305,7 +305,7 @@ void SynthView::drawSeqRow(int rowIndex, ImVec2 pos, ImVec2 size)
 {
     ImDrawList* draw = ImGui::GetWindowDrawList();
     const float titleH = Theme::px(19.0f);
-    const float lampH = Theme::px(14.0f);
+    const float lampH = Theme::px(9.0f);
     const float gateH = Theme::px(21.0f);
     // A clear gap under the slider. Without it a press aimed at the top gate landed on
     // the slider's bottom edge instead, which is its zero, and the cap shot to the floor.
@@ -341,11 +341,6 @@ void SynthView::drawSeqRow(int rowIndex, ImVec2 pos, ImVec2 size)
                             s == playing ? Theme::accent(Theme::enabledAlpha)
                                          : Theme::ink(past ? Theme::idleAlpha : Theme::groupAlpha),
                             Theme::px(2.0f));
-        char num[4];
-        std::snprintf(num, sizeof num, "%d", s + 1);
-        widgets::textCentered(la, lb, num, Theme::baseFontSize * 0.58f,
-                              s == playing ? Theme::onEnabled()
-                                           : Theme::ink(past ? Theme::labelAlpha : Theme::textAlpha));
         y += lampH;
 
         // the stage the clock is on, behind its whole column

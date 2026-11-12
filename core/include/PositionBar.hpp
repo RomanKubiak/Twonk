@@ -2,12 +2,16 @@
 
 #include "Sequencer.hpp"
 
+#include <cstdint>
+
 #include "imgui.h"
 
-/// @brief Thin row under the transport bar.
+/// @brief Thin row under the transport bar: where the pattern has got to.
 ///
-/// Holds the page selector in the header column and the global 1/16 position, laid out on the same
-/// columns as the steps below (see @ref StepGrid) so they line up.
+/// One section per page, with the page being edited framed as a window over them and the
+/// playhead running through whichever section it is in. Tapping a section moves the
+/// window - it replaces the page button and the row of step dots that used to share this
+/// row, and takes a third of the height they did.
 class PositionBar {
 public:
     /// @brief Construct bound to the sequencer it reads (not owned; must outlive the bar).
