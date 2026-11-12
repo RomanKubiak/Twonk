@@ -31,6 +31,14 @@ public:
     /// @brief Send every voice's patch and the globals.
     void pushAll(OdysseyLink& link) const;
 
+    /// @brief Send the patches if the board needs them. Call once per frame.
+    ///
+    /// A board that has just been plugged in is sitting on its own defaults, and a session
+    /// load replaces every patch at once; single edits send themselves as they happen. This
+    /// belongs in the frame loop rather than in the editor, because the board has to be
+    /// right whether or not anyone is looking at the synth screen.
+    void syncTo(OdysseyLink& link);
+
     /// @brief Put every parameter back to its default.
     void reset();
 
@@ -55,4 +63,6 @@ private:
     std::array<std::array<std::uint16_t, odyssey::paramInfoCount>, voiceCount> perVoice{};
     std::array<std::uint16_t, odyssey::paramInfoCount> shared{};
     unsigned bulkGeneration = 0;
+    bool sentToBoard = false;       ///< whether this connection has had the patches
+    unsigned sentGeneration = 0;    ///< the generation it was sent
 };

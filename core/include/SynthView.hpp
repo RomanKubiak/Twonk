@@ -69,8 +69,6 @@ private:
     int topPitch = 72;              ///< pitch at the top row of the roll
     int newLength = 1;              ///< length in steps for a note added by a tap
     int newVelocity = 100;          ///< velocity for a note added by a tap
-    bool pushed = false;            ///< whether the patches have been sent to this board
-    unsigned pushedGeneration = 0;  ///< the patch generation that was sent
 
     std::vector<int> scratch;       ///< reused by the roll drawing
 };

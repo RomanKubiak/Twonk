@@ -58,6 +58,18 @@ void SynthPatches::pushAll(OdysseyLink& link) const
     link.sendPatch(odyssey::globalVoice, shared.data(), odyssey::paramInfoCount);
 }
 
+void SynthPatches::syncTo(OdysseyLink& link)
+{
+    if (!link.isOpen()) {
+        sentToBoard = false;        // so a board plugged back in gets them again
+        return;
+    }
+    if (sentToBoard && sentGeneration == bulkGeneration) return;
+    pushAll(link);
+    sentToBoard = true;
+    sentGeneration = bulkGeneration;
+}
+
 const std::array<std::uint16_t, odyssey::paramInfoCount>& SynthPatches::voiceValues(int voice) const
 {
     return perVoice[static_cast<std::size_t>(std::clamp(voice, 0, voiceCount - 1))];

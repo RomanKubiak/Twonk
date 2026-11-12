@@ -431,18 +431,6 @@ void SynthView::drawParamPage(ImVec2 pos, ImVec2 size)
 
 void SynthView::draw(ImVec2 pos, ImVec2 size)
 {
-    // Send the patches once the board turns up: the Core holds them, and a board
-    // that has just been plugged in is sitting on its own defaults.
-    // Single edits send themselves, but a board that has just appeared is on its
-    // own defaults, and a session load replaces every patch at once.
-    if (link.isOpen() && (!pushed || pushedGeneration != patches.generation())) {
-        patches.pushAll(link);
-        pushed = true;
-        pushedGeneration = patches.generation();
-    } else if (!link.isOpen() && pushed) {
-        pushed = false;      // so a replugged board gets them again
-    }
-
     const float pad = Theme::px(6.0f);
     const float headerH = Theme::px(30.0f);
     const float footerH = Theme::px(28.0f);

@@ -303,6 +303,8 @@ void App::drawFrame()
     transport.update();
     sequencer.update(transport.tick(), transport.isPlaying());
     odyssey.poll(ImGui::GetTime());
+    synthPatches.syncTo(odyssey);   // not in the synth view: the board must be
+                                    // right whether or not that screen is open
     synthPlayer.update(transport.tick(), transport.isPlaying(), odyssey);
     retryEngine();
     updateSessions();
