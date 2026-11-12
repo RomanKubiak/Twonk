@@ -32,6 +32,13 @@ struct ParamInfo {
     float max;                      ///< continuous: high end; choice: count-1
     const char* unit;               ///< "" when the number speaks for itself
     const char* const* options;     ///< choice/toggle: names, else nullptr
+    /// @brief The value a freshly started board holds, in the same units as
+    /// @ref min / @ref max (a choice's option index).
+    ///
+    /// The host starts from these so its idea of a patch matches the board
+    /// before anything is sent. test_params checks them against a freshly
+    /// initialised engine, so they cannot drift from Patch's own defaults.
+    float def;
 };
 
 namespace detail {
@@ -44,7 +51,7 @@ inline const char* const modDstNames[] = {"VCO1 PITCH", "VCO2 PITCH", "VCO1 PWM"
                                           "CUTOFF", "VCA", "LFO RATE", nullptr};
 inline const char* const shClkNames[] = {"LFO", "KBD", "MIDI", nullptr};
 inline const char* const driveNames[] = {"NONE", "CLIP", "DIODE", "GERM", "RAT", "MUFF", nullptr};
-inline const char* const routeNames[] = {"STEREO", "LEFT", "RIGHT", nullptr};
+inline const char* const routeNames[] = {"LEFT", "RIGHT", "STEREO", nullptr};   // OutRoute order
 inline const char* const divNames[] = {"1/1", "1/2", "1/4", "1/8", "1/16", "1/32", nullptr};
 inline const char* const offOn[] = {"OFF", "ON", nullptr};
 inline const char* const freeMidi[] = {"FREE", "MIDI", nullptr};
@@ -63,72 +70,72 @@ inline const char* const monoDuo[] = {"MONO", "DUO", nullptr};
 /// and all share the same three shapes (source, destination, depth).
 inline constexpr ParamInfo paramInfoTable[] = {
     // --- VCO 1 --------------------------------------------------------------
-    {Param::vco1Tune, "TUNE",    ParamKind::continuous, -12.0f, 12.0f, "st", nullptr},
-    {Param::vco1Oct,  "OCT",     ParamKind::continuous,  -2.0f,  2.0f, "",   nullptr},
-    {Param::vco1Wave, "WAVE",    ParamKind::choice,       0.0f,  3.0f, "",   detail::waveNames},
-    {Param::vco1Mix,  "SAW/PLS", ParamKind::continuous,   0.0f,  1.0f, "",   nullptr},
-    {Param::vco1Pw,   "PW",      ParamKind::continuous,   0.05f, 0.95f, "",  nullptr},
+    {Param::vco1Tune, "TUNE",    ParamKind::continuous, -12.0f, 12.0f, "st", nullptr, 0.0f},
+    {Param::vco1Oct,  "OCT",     ParamKind::continuous,  -2.0f,  2.0f, "",   nullptr, 0.0f},
+    {Param::vco1Wave, "WAVE",    ParamKind::choice,       0.0f,  3.0f, "",   detail::waveNames, 0.0f},
+    {Param::vco1Mix,  "SAW/PLS", ParamKind::continuous,   0.0f,  1.0f, "",   nullptr, 0.0f},
+    {Param::vco1Pw,   "PW",      ParamKind::continuous,   0.05f, 0.95f, "",  nullptr, 0.5f},
     // --- VCO 2 --------------------------------------------------------------
-    {Param::vco2Tune, "TUNE",    ParamKind::continuous, -12.0f, 12.0f, "st", nullptr},
-    {Param::vco2Oct,  "OCT",     ParamKind::continuous,  -2.0f,  2.0f, "",   nullptr},
-    {Param::vco2Wave, "WAVE",    ParamKind::choice,       0.0f,  3.0f, "",   detail::waveNames},
-    {Param::vco2Mix,  "SAW/PLS", ParamKind::continuous,   0.0f,  1.0f, "",   nullptr},
-    {Param::vco2Pw,   "PW",      ParamKind::continuous,   0.05f, 0.95f, "",  nullptr},
-    {Param::vco2Sync, "SYNC",    ParamKind::toggle,       0.0f,  1.0f, "",   detail::offOn},
-    {Param::vco2Lfo,  "LFO RNG", ParamKind::toggle,       0.0f,  1.0f, "",   detail::offOn},
+    {Param::vco2Tune, "TUNE",    ParamKind::continuous, -12.0f, 12.0f, "st", nullptr, 0.07f},
+    {Param::vco2Oct,  "OCT",     ParamKind::continuous,  -2.0f,  2.0f, "",   nullptr, 0.0f},
+    {Param::vco2Wave, "WAVE",    ParamKind::choice,       0.0f,  3.0f, "",   detail::waveNames, 0.0f},
+    {Param::vco2Mix,  "SAW/PLS", ParamKind::continuous,   0.0f,  1.0f, "",   nullptr, 0.0f},
+    {Param::vco2Pw,   "PW",      ParamKind::continuous,   0.05f, 0.95f, "",  nullptr, 0.5f},
+    {Param::vco2Sync, "SYNC",    ParamKind::toggle,       0.0f,  1.0f, "",   detail::offOn, 0.0f},
+    {Param::vco2Lfo,  "LFO RNG", ParamKind::toggle,       0.0f,  1.0f, "",   detail::offOn, 0.0f},
     // --- sub, mix, noise, ring ---------------------------------------------
-    {Param::subOct,   "SUB OCT", ParamKind::choice,       0.0f,  1.0f, "",   detail::subOctNames},
-    {Param::subLevel, "SUB",     ParamKind::continuous,   0.0f,  1.0f, "",   nullptr},
-    {Param::mixVco1,  "VCO1",    ParamKind::continuous,   0.0f,  1.0f, "",   nullptr},
-    {Param::mixVco2,  "VCO2",    ParamKind::continuous,   0.0f,  1.0f, "",   nullptr},
-    {Param::noise,    "NOISE",   ParamKind::continuous,   0.0f,  1.0f, "",   nullptr},
-    {Param::noisePink, "COLOUR", ParamKind::choice,       0.0f,  1.0f, "",   detail::pinkNames},
-    {Param::ring,     "RING",    ParamKind::continuous,   0.0f,  1.0f, "",   nullptr},
+    {Param::subOct,   "SUB OCT", ParamKind::choice,       0.0f,  1.0f, "",   detail::subOctNames, 0.0f},
+    {Param::subLevel, "SUB",     ParamKind::continuous,   0.0f,  1.0f, "",   nullptr, 0.0f},
+    {Param::mixVco1,  "VCO1",    ParamKind::continuous,   0.0f,  1.0f, "",   nullptr, 0.7f},
+    {Param::mixVco2,  "VCO2",    ParamKind::continuous,   0.0f,  1.0f, "",   nullptr, 0.0f},
+    {Param::noise,    "NOISE",   ParamKind::continuous,   0.0f,  1.0f, "",   nullptr, 0.0f},
+    {Param::noisePink, "COLOUR", ParamKind::choice,       0.0f,  1.0f, "",   detail::pinkNames, 0.0f},
+    {Param::ring,     "RING",    ParamKind::continuous,   0.0f,  1.0f, "",   nullptr, 0.0f},
     // --- filter -------------------------------------------------------------
-    {Param::cutoff,   "CUTOFF",  ParamKind::continuous,  20.0f, 18000.0f, "Hz", nullptr},
-    {Param::reso,     "RESO",    ParamKind::continuous,   0.0f,  1.0f, "",   nullptr},
-    {Param::kbdTrack, "KBD",     ParamKind::continuous,   0.0f,  1.0f, "",   nullptr},
-    {Param::hpf,      "HPF",     ParamKind::continuous,   0.0f,  2000.0f, "Hz", nullptr},
+    {Param::cutoff,   "CUTOFF",  ParamKind::continuous,  20.0f, 18000.0f, "Hz", nullptr, 4000.0f},
+    {Param::reso,     "RESO",    ParamKind::continuous,   0.0f,  1.0f, "",   nullptr, 0.2f},
+    {Param::kbdTrack, "KBD",     ParamKind::continuous,   0.0f,  1.0f, "",   nullptr, 0.5f},
+    {Param::hpf,      "HPF",     ParamKind::continuous,   0.0f,  2000.0f, "Hz", nullptr, 0.0f},
     // --- envelopes, voicing -------------------------------------------------
-    {Param::vcaAdsr,  "VCA",     ParamKind::choice,       0.0f,  1.0f, "",   detail::gateAdsr},
-    {Param::duoMode,  "VOICE",   ParamKind::choice,       0.0f,  1.0f, "",   detail::monoDuo},
-    {Param::adsrA,    "ATTACK",  ParamKind::continuous,   0.001f, 4.0f, "s", nullptr},
-    {Param::adsrD,    "DECAY",   ParamKind::continuous,   0.001f, 4.0f, "s", nullptr},
-    {Param::adsrS,    "SUSTAIN", ParamKind::continuous,   0.0f,  1.0f, "",   nullptr},
-    {Param::adsrR,    "RELEASE", ParamKind::continuous,   0.001f, 6.0f, "s", nullptr},
-    {Param::arA,      "AR ATK",  ParamKind::continuous,   0.001f, 4.0f, "s", nullptr},
-    {Param::arR,      "AR REL",  ParamKind::continuous,   0.001f, 6.0f, "s", nullptr},
+    {Param::vcaAdsr,  "VCA",     ParamKind::choice,       0.0f,  1.0f, "",   detail::gateAdsr, 1.0f},
+    {Param::duoMode,  "VOICE",   ParamKind::choice,       0.0f,  1.0f, "",   detail::monoDuo, 0.0f},
+    {Param::adsrA,    "ATTACK",  ParamKind::continuous,   0.001f, 4.0f, "s", nullptr, 0.005f},
+    {Param::adsrD,    "DECAY",   ParamKind::continuous,   0.001f, 4.0f, "s", nullptr, 0.15f},
+    {Param::adsrS,    "SUSTAIN", ParamKind::continuous,   0.0f,  1.0f, "",   nullptr, 0.7f},
+    {Param::adsrR,    "RELEASE", ParamKind::continuous,   0.001f, 6.0f, "s", nullptr, 0.2f},
+    {Param::arA,      "AR ATK",  ParamKind::continuous,   0.001f, 4.0f, "s", nullptr, 0.005f},
+    {Param::arR,      "AR REL",  ParamKind::continuous,   0.001f, 6.0f, "s", nullptr, 0.2f},
     // --- LFO, sample & hold, retrigger -------------------------------------
-    {Param::lfoRate,  "RATE",    ParamKind::continuous,   0.02f, 40.0f, "Hz", nullptr},
-    {Param::lfoSync,  "SYNC",    ParamKind::choice,       0.0f,  1.0f, "",   detail::freeMidi},
-    {Param::lfoDiv,   "DIV",     ParamKind::choice,       0.0f,  5.0f, "",   detail::divNames},
-    {Param::lfoWave,  "WAVE",    ParamKind::choice,       0.0f,  4.0f, "",   detail::lfoWaveNames},
-    {Param::shSrc,    "S&H SRC", ParamKind::choice,       0.0f,  7.0f, "",   detail::modSrcNames},
-    {Param::shClk,    "S&H CLK", ParamKind::choice,       0.0f,  2.0f, "",   detail::shClkNames},
-    {Param::shDiv,    "S&H DIV", ParamKind::choice,       0.0f,  5.0f, "",   detail::divNames},
-    {Param::retrigMode, "RETRIG", ParamKind::choice,      0.0f,  1.0f, "",   detail::noteMidi},
-    {Param::retrigDiv,  "RT DIV", ParamKind::choice,      0.0f,  5.0f, "",   detail::divNames},
+    {Param::lfoRate,  "RATE",    ParamKind::continuous,   0.02f, 40.0f, "Hz", nullptr, 5.0f},
+    {Param::lfoSync,  "SYNC",    ParamKind::choice,       0.0f,  1.0f, "",   detail::freeMidi, 0.0f},
+    {Param::lfoDiv,   "DIV",     ParamKind::choice,       0.0f,  5.0f, "",   detail::divNames, 0.0f},
+    {Param::lfoWave,  "WAVE",    ParamKind::choice,       0.0f,  4.0f, "",   detail::lfoWaveNames, 0.0f},
+    {Param::shSrc,    "S&H SRC", ParamKind::choice,       0.0f,  7.0f, "",   detail::modSrcNames, 2.0f},
+    {Param::shClk,    "S&H CLK", ParamKind::choice,       0.0f,  2.0f, "",   detail::shClkNames, 0.0f},
+    {Param::shDiv,    "S&H DIV", ParamKind::choice,       0.0f,  5.0f, "",   detail::divNames, 0.0f},
+    {Param::retrigMode, "RETRIG", ParamKind::choice,      0.0f,  1.0f, "",   detail::noteMidi, 0.0f},
+    {Param::retrigDiv,  "RT DIV", ParamKind::choice,      0.0f,  5.0f, "",   detail::divNames, 0.0f},
     // --- drive --------------------------------------------------------------
-    {Param::driveModel, "MODEL", ParamKind::choice,       0.0f,  5.0f, "",   detail::driveNames},
-    {Param::driveAmt,   "DRIVE", ParamKind::continuous,   0.0f,  1.0f, "",   nullptr},
-    {Param::driveTone,  "TONE",  ParamKind::continuous,   0.0f,  1.0f, "",   nullptr},
-    {Param::driveLevel, "LEVEL", ParamKind::continuous,   0.0f,  1.0f, "",   nullptr},
+    {Param::driveModel, "MODEL", ParamKind::choice,       0.0f,  5.0f, "",   detail::driveNames, 0.0f},
+    {Param::driveAmt,   "DRIVE", ParamKind::continuous,   0.0f,  1.0f, "",   nullptr, 0.0f},
+    {Param::driveTone,  "TONE",  ParamKind::continuous,   0.0f,  1.0f, "",   nullptr, 0.5f},
+    {Param::driveLevel, "LEVEL", ParamKind::continuous,   0.0f,  1.0f, "",   nullptr, 1.0f},
     // --- output -------------------------------------------------------------
-    {Param::outRoute,   "ROUTE", ParamKind::choice,       0.0f,  2.0f, "",   detail::routeNames},
-    {Param::outLevel,   "LEVEL", ParamKind::continuous,   0.0f,  1.0f, "",   nullptr},
-    {Param::outPan,     "PAN",   ParamKind::continuous,  -1.0f,  1.0f, "",   nullptr},
-    {Param::sendChorus, "CHORUS", ParamKind::continuous,  0.0f,  1.0f, "",   nullptr},
-    {Param::sendDelay,  "DELAY", ParamKind::continuous,   0.0f,  1.0f, "",   nullptr},
+    {Param::outRoute,   "ROUTE", ParamKind::choice,       0.0f,  2.0f, "",   detail::routeNames, 2.0f},
+    {Param::outLevel,   "LEVEL", ParamKind::continuous,   0.0f,  1.0f, "",   nullptr, 0.8f},
+    {Param::outPan,     "PAN",   ParamKind::continuous,  -1.0f,  1.0f, "",   nullptr, 0.0f},
+    {Param::sendChorus, "CHORUS", ParamKind::continuous,  0.0f,  1.0f, "",   nullptr, 0.0f},
+    {Param::sendDelay,  "DELAY", ParamKind::continuous,   0.0f,  1.0f, "",   nullptr, 0.0f},
     // --- global -------------------------------------------------------------
-    {Param::chorusRate,  "CH RATE",  ParamKind::continuous, 0.05f, 8.0f, "Hz", nullptr},
-    {Param::chorusDepth, "CH DEPTH", ParamKind::continuous, 0.0f,  1.0f, "",  nullptr},
-    {Param::chorusMix,   "CH MIX",   ParamKind::continuous, 0.0f,  1.0f, "",  nullptr},
-    {Param::delayTime,   "DL TIME",  ParamKind::continuous, 0.01f, 1.4f, "s", nullptr},
-    {Param::delayFb,     "DL FB",    ParamKind::continuous, 0.0f,  1.1f, "",  nullptr},
-    {Param::delayMix,    "DL MIX",   ParamKind::continuous, 0.0f,  1.0f, "",  nullptr},
-    {Param::delayStereo, "DL ST",    ParamKind::toggle,     0.0f,  1.0f, "",  detail::offOn},
-    {Param::delayPingpong, "DL PP",  ParamKind::toggle,     0.0f,  1.0f, "",  detail::offOn},
-    {Param::master,      "MASTER",   ParamKind::continuous, 0.0f,  1.0f, "",  nullptr},
+    {Param::chorusRate,  "CH RATE",  ParamKind::continuous, 0.05f, 8.0f, "Hz", nullptr, 0.5f},
+    {Param::chorusDepth, "CH DEPTH", ParamKind::continuous, 0.0f,  1.0f, "",  nullptr, 0.5f},
+    {Param::chorusMix,   "CH MIX",   ParamKind::continuous, 0.0f,  1.0f, "",  nullptr, 0.3f},
+    {Param::delayTime,   "DL TIME",  ParamKind::continuous, 0.01f, 1.4f, "s", nullptr, 0.3f},
+    {Param::delayFb,     "DL FB",    ParamKind::continuous, 0.0f,  1.1f, "",  nullptr, 0.35f},
+    {Param::delayMix,    "DL MIX",   ParamKind::continuous, 0.0f,  1.0f, "",  nullptr, 0.0f},
+    {Param::delayStereo, "DL ST",    ParamKind::toggle,     0.0f,  1.0f, "",  detail::offOn, 1.0f},
+    {Param::delayPingpong, "DL PP",  ParamKind::toggle,     0.0f,  1.0f, "",  detail::offOn, 0.0f},
+    {Param::master,      "MASTER",   ParamKind::continuous, 0.0f,  1.0f, "",  nullptr, 0.8f},
 };
 
 inline constexpr std::size_t paramInfoCount = sizeof paramInfoTable / sizeof paramInfoTable[0];

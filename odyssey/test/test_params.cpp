@@ -88,6 +88,36 @@ int main() {
 
     ck("every table entry has a way to read it back", read.size() == paramInfoCount);
 
+    // --- the table's defaults must be what a fresh board actually holds -----
+    // The host starts from these, so if they drift from Patch's own defaults its
+    // idea of the patch is wrong before anything is even touched.
+    for (std::size_t i = 0; i < paramInfoCount; i++) {
+        const ParamInfo& info = paramInfoTable[i];
+        const auto it = read.find(info.id);
+        if (it == read.end()) continue;
+        const float got = it->second();
+        const float span = info.kind == ParamKind::continuous ? info.max - info.min : 1.0f;
+        const float tol = std::fabs(span) / 65535.0f * 4.0f + 1e-6f;   // a few quanta
+        if (std::fabs(got - info.def) > tol) {
+            std::printf("%-20s default: engine %.5f, table says %.5f   FAIL\n",
+                        info.label, got, info.def);
+            fails++;
+        }
+    }
+
+    // and the default must survive the trip to the board and back
+    for (std::size_t i = 0; i < paramInfoCount; i++) {
+        const ParamInfo& info = paramInfoTable[i];
+        const float back = paramToValue(info, paramFromValue(info, info.def));
+        const float span = info.kind == ParamKind::continuous ? info.max - info.min : 1.0f;
+        const float tol = std::fabs(span) / 65535.0f * 4.0f + 1e-6f;
+        if (std::fabs(back - info.def) > tol) {
+            std::printf("%-20s default round trip: %.5f -> %.5f   FAIL\n",
+                        info.label, info.def, back);
+            fails++;
+        }
+    }
+
     int checked = 0, choices = 0;
     for (std::size_t i = 0; i < paramInfoCount; i++) {
         const ParamInfo& info = paramInfoTable[i];
