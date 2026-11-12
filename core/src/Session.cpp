@@ -3,6 +3,8 @@
 #include "Parameters.hpp"
 #include "SamplePacks.hpp"
 #include "Sequencer.hpp"
+#include "SynthPatches.hpp"
+#include "SynthPlayer.hpp"
 #include "VideoControl.hpp"
 
 #include <algorithm>
@@ -45,11 +47,14 @@ constexpr const char* laneNames[2] = {"sampler", "drumsynth"};
 
 }  // namespace
 
-Session::Session(Sequencer& sequencer, Parameters& params, SamplePacks& packs, VideoControl& video)
+Session::Session(Sequencer& sequencer, Parameters& params, SamplePacks& packs, VideoControl& video,
+                 SynthPlayer& synth, SynthPatches& patches)
     : sequencer(sequencer)
     , params(params)
     , packs(packs)
     , video(video)
+    , synth(synth)
+    , patches(patches)
 {
 }
 
@@ -120,6 +125,45 @@ std::string Session::captureCore() const
             out += '\n';
         }
     }
+    out += captureSynth();
+    return out;
+}
+
+/// @brief The synth voices: their rolls, and the patches the Core holds for the board.
+///
+/// Only values that differ from the board's defaults are written, so a file stays small and
+/// a parameter added later takes its default rather than whatever happened to be in an old
+/// file at that position.
+std::string Session::captureSynth() const
+{
+    std::string out;
+    for (int v = 0; v < SynthPlayer::voiceCount; ++v) {
+        const SynthPattern& roll = synth.pattern(v);
+        out += "roll " + std::to_string(v) + " " + std::to_string(roll.length()) + " " +
+               std::to_string(roll.division()) + " " + std::to_string(synth.muted(v) ? 1 : 0) + "\n";
+        for (const SynthPattern::Note& n : roll.notes())
+            out += "note " + std::to_string(v) + " " + std::to_string(n.start) + " " +
+                   std::to_string(n.pitch) + " " + std::to_string(n.length) + " " +
+                   std::to_string(n.velocity) + "\n";
+    }
+    for (std::size_t i = 0; i < odyssey::paramInfoCount; ++i) {
+        const odyssey::ParamInfo& info = odyssey::paramInfoTable[i];
+        const std::uint16_t def = odyssey::paramFromValue(info, info.def);
+        if (SynthPatches::isGlobal(info.id)) {
+            const std::uint16_t value = patches.globalValues()[i];
+            if (value != def)
+                out += "patch g " + std::to_string(static_cast<unsigned>(info.id)) + " " +
+                       std::to_string(value) + "\n";
+            continue;
+        }
+        for (int v = 0; v < SynthPatches::voiceCount; ++v) {
+            const std::uint16_t value = patches.voiceValues(v)[i];
+            if (value != def)
+                out += "patch " + std::to_string(v) + " " +
+                       std::to_string(static_cast<unsigned>(info.id)) + " " +
+                       std::to_string(value) + "\n";
+        }
+    }
     return out;
 }
 
@@ -161,6 +205,14 @@ void Session::apply(const std::string& body)
         for (int s = 0; s < Track::maxSteps; ++s)
             track.stepAt(s) = Track::Step{};
 
+    // the synth rolls and patches start clean too, so a file never inherits what
+    // happened to be loaded before it
+    for (int v = 0; v < SynthPlayer::voiceCount; ++v) {
+        synth.pattern(v).clear();
+        synth.setMuted(v, false);
+    }
+    patches.reset();
+
     const int trackCount = static_cast<int>(tracks.size());
     // the lanes first, so the rest lands on tracks in use; a file from before tracks could be
     // added or removed has none and gets the start layout, which its track numbers match
@@ -198,7 +250,36 @@ void Session::apply(const std::string& body)
         std::istringstream fields(line);
         std::string kind;
         fields >> kind;
-        if (kind == "page") {
+        if (kind == "roll") {
+            int v = -1, length = 16, division = SynthPattern::defaultDivision, mute = 0;
+            if (!(fields >> v >> length >> division) || v < 0 || v >= SynthPlayer::voiceCount)
+                continue;
+            fields >> mute;                 // absent in a file written before muting existed
+            synth.pattern(v).setLength(length);
+            synth.pattern(v).setDivision(division);
+            synth.setMuted(v, mute != 0);
+        } else if (kind == "note") {
+            int v = -1, step = 0, pitch = 60, length = 1, velocity = 100;
+            if (!(fields >> v >> step >> pitch >> length >> velocity) ||
+                v < 0 || v >= SynthPlayer::voiceCount)
+                continue;
+            synth.pattern(v).add(step, pitch, length, velocity);
+        } else if (kind == "patch") {
+            std::string who;
+            unsigned id = 0;
+            unsigned value = 0;
+            if (!(fields >> who >> id >> value)) continue;
+            if (value > 65535) continue;
+            const auto param = static_cast<odyssey::Param>(id);
+            if (odyssey::paramInfo(param) == nullptr) continue;   // unknown to this build
+            if (who == "g") {
+                patches.set(0, param, static_cast<std::uint16_t>(value));
+            } else {
+                const int v = std::atoi(who.c_str());
+                if (v < 0 || v >= SynthPatches::voiceCount) continue;
+                patches.set(v, param, static_cast<std::uint16_t>(value));
+            }
+        } else if (kind == "page") {
             int page = 0;
             if (fields >> page)
                 sequencer.setPage(page);

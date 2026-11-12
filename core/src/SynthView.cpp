@@ -116,18 +116,13 @@ void noteName(int pitch, char* out, std::size_t n)
 
 }  // namespace
 
-SynthView::SynthView(Transport& transportIn, OdysseyLink& linkIn, SynthPlayer& playerIn)
+SynthView::SynthView(Transport& transportIn, OdysseyLink& linkIn, SynthPlayer& playerIn,
+                     SynthPatches& patchesIn)
     : transport(transportIn)
     , link(linkIn)
     , player(playerIn)
+    , patches(patchesIn)
 {
-    // Start from what a freshly booted board holds, so the editor agrees with it.
-    for (std::size_t i = 0; i < odyssey::paramInfoCount; ++i) {
-        const ParamInfo& info = odyssey::paramInfoTable[i];
-        const std::uint16_t raw = odyssey::paramFromValue(info, info.def);
-        globalRaw[i] = raw;
-        for (auto& v : voiceRaw) v[i] = raw;
-    }
 }
 
 void SynthView::setPage(int index)
@@ -135,32 +130,12 @@ void SynthView::setPage(int index)
     page = static_cast<Page>(std::clamp(index, 0, pageCount - 1));
 }
 
-std::uint16_t& SynthView::slot(Param id)
-{
-    const int at = tableIndex(id);
-    static std::uint16_t discard = 0;
-    if (at < 0) return discard;
-    if (isGlobal(id)) return globalRaw[static_cast<std::size_t>(at)];
-    return voiceRaw[static_cast<std::size_t>(voice)][static_cast<std::size_t>(at)];
-}
-
-void SynthView::pushEverything()
-{
-    for (int v = 0; v < SynthPlayer::voiceCount; ++v)
-        link.sendPatch(v, voiceRaw[static_cast<std::size_t>(v)].data(), odyssey::paramInfoCount);
-    link.sendPatch(odyssey::globalVoice, globalRaw.data(), odyssey::paramInfoCount);
-}
-
 void SynthView::valueText(Param id, char* out, std::size_t n) const
 {
     const ParamInfo* info = odyssey::paramInfo(id);
     if (info == nullptr) { std::snprintf(out, n, "-"); return; }
 
-    const int at = tableIndex(id);
-    const std::uint16_t raw = isGlobal(id)
-        ? globalRaw[static_cast<std::size_t>(at)]
-        : voiceRaw[static_cast<std::size_t>(voice)][static_cast<std::size_t>(at)];
-    const float value = odyssey::paramToValue(*info, raw);
+    const float value = odyssey::paramToValue(*info, patches.raw(voice, id));
 
     if (info->kind != ParamKind::continuous) {
         const int option = static_cast<int>(value + 0.5f);
@@ -184,7 +159,7 @@ void SynthView::paramCell(Param id, const char* labelOverride, ImVec2 pos, ImVec
 
     char text[24];
     valueText(id, text, sizeof text);
-    std::uint16_t& raw = slot(id);
+    const std::uint16_t raw = patches.raw(voice, id);
 
     ImGui::PushID(static_cast<int>(id));
     ImGui::SetCursorScreenPos(pos);
@@ -192,8 +167,9 @@ void SynthView::paramCell(Param id, const char* labelOverride, ImVec2 pos, ImVec
     if (info->kind == ParamKind::continuous) {
         float t = static_cast<float>(raw) / 65535.0f;
         if (widgets::hexSlider("p", size, &t, text, label, widgets::Side::bottom)) {
-            raw = static_cast<std::uint16_t>(std::clamp(t, 0.0f, 1.0f) * 65535.0f);
-            link.setParam(voice, id, raw);
+            const auto next = static_cast<std::uint16_t>(std::clamp(t, 0.0f, 1.0f) * 65535.0f);
+            patches.set(voice, id, next);
+            link.setParam(voice, id, next);
         }
     } else {
         // Tapping steps to the next option: compact, and the label says where you are.
@@ -202,9 +178,9 @@ void SynthView::paramCell(Param id, const char* labelOverride, ImVec2 pos, ImVec
         char caption[40];
         std::snprintf(caption, sizeof caption, "%s\n%s", label, text);
         if (widgets::button("p", caption, size, false)) {
-            const int next = (current + 1) % count;
-            raw = odyssey::paramFromValue(*info, static_cast<float>(next));
-            link.setParam(voice, id, raw);
+            const auto value = odyssey::paramFromValue(*info, static_cast<float>((current + 1) % count));
+            patches.set(voice, id, value);
+            link.setParam(voice, id, value);
         }
     }
     ImGui::PopID();
@@ -457,9 +433,12 @@ void SynthView::draw(ImVec2 pos, ImVec2 size)
 {
     // Send the patches once the board turns up: the Core holds them, and a board
     // that has just been plugged in is sitting on its own defaults.
-    if (link.isOpen() && !pushed) {
-        pushEverything();
+    // Single edits send themselves, but a board that has just appeared is on its
+    // own defaults, and a session load replaces every patch at once.
+    if (link.isOpen() && (!pushed || pushedGeneration != patches.generation())) {
+        patches.pushAll(link);
         pushed = true;
+        pushedGeneration = patches.generation();
     } else if (!link.isOpen() && pushed) {
         pushed = false;      // so a replugged board gets them again
     }

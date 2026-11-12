@@ -2,6 +2,7 @@
 
 #include "ControlSource.hpp"
 #include "DrumSynthView.hpp"
+#include "SynthPatches.hpp"
 #include "SynthPlayer.hpp"
 #include "SynthView.hpp"
 #include "Engine.hpp"
@@ -143,12 +144,13 @@ private:
     Transport transport;          ///< Play state and tempo.
     Sequencer sequencer;          ///< Tracks and global position.
     SessionStore sessionStore;    ///< Session files and the writer thread.
+    OdysseyLink odyssey;          ///< Link to the odyssey synth board, if it is attached.
+    SynthPatches synthPatches;    ///< The odyssey patches the Core holds.
+    SynthPlayer synthPlayer;      ///< The synth voices' piano rolls, and their playback.
     Session session;              ///< Live state <-> session text.
     SessionDialog sessionDialog;  ///< Open/save file browser.
     SamplerView samplerView;      ///< The SAMPLER screen (x0x step view).
     DrumSynthView drumSynthView;  ///< The DRUMSYNTH screen.
-    OdysseyLink odyssey;          ///< Link to the odyssey synth board, if it is attached.
-    SynthPlayer synthPlayer;      ///< The synth voices' piano rolls, and their playback.
     SynthView synthView;          ///< The SYNTH screen: piano roll and patch editor.
     MixerView mixerView;          ///< Track strips and level meters.
     VideoView videoView;          ///< Visualizer shader + modulation routing.

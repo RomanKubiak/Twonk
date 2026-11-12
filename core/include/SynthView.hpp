@@ -1,6 +1,7 @@
 #pragma once
 
 #include "OdysseyLink.hpp"
+#include "SynthPatches.hpp"
 #include "SynthPlayer.hpp"
 #include "Transport.hpp"
 #include "View.hpp"
@@ -27,7 +28,8 @@ public:
     /// @param transport Play state, for stepping the roll.
     /// @param link      The board; may be disconnected.
     /// @param player    Holds the rolls and plays them.
-    SynthView(Transport& transport, OdysseyLink& link, SynthPlayer& player);
+    /// @param patches   The patches the Core holds for the board.
+    SynthView(Transport& transport, OdysseyLink& link, SynthPlayer& player, SynthPatches& patches);
 
     const char* name() const override { return "SYNTH"; }
 
@@ -53,18 +55,13 @@ private:
     /// @param size cell size.
     void paramCell(odyssey::Param id, const char* labelOverride, ImVec2 pos, ImVec2 size);
 
-    /// @brief The stored wire value for @p id on the current voice (globals are shared).
-    std::uint16_t& slot(odyssey::Param id);
-
-    /// @brief Send every parameter of every voice, and the globals.
-    void pushEverything();
-
     /// @brief Format @p id's current value for display.
     void valueText(odyssey::Param id, char* out, std::size_t n) const;
 
     Transport& transport;
     OdysseyLink& link;
     SynthPlayer& player;
+    SynthPatches& patches;
 
     Page page = Page::roll;
     int voice = 0;                  ///< which odyssey voice is being edited
@@ -73,11 +70,7 @@ private:
     int newLength = 1;              ///< length in steps for a note added by a tap
     int newVelocity = 100;          ///< velocity for a note added by a tap
     bool pushed = false;            ///< whether the patches have been sent to this board
-
-    /// Wire values per voice, indexed by position in @ref odyssey::paramInfoTable.
-    std::array<std::array<std::uint16_t, odyssey::paramInfoCount>, SynthPlayer::voiceCount> voiceRaw{};
-    /// Wire values for the global parameters, which all voices share.
-    std::array<std::uint16_t, odyssey::paramInfoCount> globalRaw{};
+    unsigned pushedGeneration = 0;  ///< the patch generation that was sent
 
     std::vector<int> scratch;       ///< reused by the roll drawing
 };

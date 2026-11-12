@@ -6,6 +6,8 @@
 class Parameters;
 class SamplePacks;
 class Sequencer;
+class SynthPatches;
+class SynthPlayer;
 class VideoControl;
 
 /// @file Session.hpp
@@ -22,12 +24,16 @@ class VideoControl;
 ///     sound 0 kick                         survive packs being added or removed
 ///     step 0 4 on level=0.5 ratchet=3      only steps that are on or have their own settings
 ///     v shader=hex.frag                    visualizer routing (see VideoControl)
+///     roll 0 16 2 0                        a synth voice's length, division and mute
+///     note 0 4 60 2 100                    one note: voice, step, pitch, length, velocity
+///     patch 0 19 32768                     a synth parameter: voice (g = global), id, wire value
 ///
 /// Runs on the control thread.
 class Session {
 public:
     /// @brief Construct over the state it reads and writes (none owned).
-    Session(Sequencer& sequencer, Parameters& params, SamplePacks& packs, VideoControl& video);
+    Session(Sequencer& sequencer, Parameters& params, SamplePacks& packs, VideoControl& video,
+            SynthPlayer& synth, SynthPatches& patches);
 
     /// @brief The current state as body text.
     std::string capture();
@@ -47,10 +53,14 @@ private:
     std::string captureCore() const;  ///< @brief Everything except the visualizer routing.
     std::string captureVideo();       ///< @brief The visualizer routing as `v` lines.
 
+    std::string captureSynth() const;   ///< @brief The synth rolls and patches as records.
+
     Sequencer& sequencer;  ///< Tracks and steps (not owned).
     Parameters& params;    ///< Parameters (not owned).
     SamplePacks& packs;    ///< Machine/sound names (not owned).
     VideoControl& video;   ///< Visualizer routing (not owned).
+    SynthPlayer& synth;    ///< The synth voices' piano rolls (not owned).
+    SynthPatches& patches; ///< The odyssey patches (not owned).
     std::string lastCore;  ///< @ref captureCore at the last mark.
     std::uint64_t lastVideoEdits = 0;  ///< The visualizer's edit count at the last mark.
 };
