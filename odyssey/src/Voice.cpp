@@ -41,9 +41,11 @@ void Voice::init(float fsHz, std::uint8_t chan) {
     filt.init(fs);
     drv.init(fs);
     isActive = false;
+    held.fill(0);
+    heldCount = 0;
     note = 60;
     vel = 0;
-    baseHz = noteToHz(60.0f);
+    baseHz1 = baseHz2 = noteToHz(60.0f);
     wheel = 0.0f;
     bend = 0.0f;
     noiseSeed = 0x2545f491u ^ (chan * 2654435761u);
@@ -53,17 +55,63 @@ void Voice::init(float fsHz, std::uint8_t chan) {
     patchData.vco2.tune = 0.07f;        // a touch of default detune
 }
 
+void Voice::assignPitches() {
+    if (heldCount == 0) return;           // nothing held: keep the last pitch for the release
+
+    if (patchData.duo) {
+        // The Odyssey's rule: the lowest key drives VCO1, the highest VCO2. One
+        // key held drives both, so a detuned patch still sounds as voiced.
+        std::uint8_t lowest = held[0], highest = held[0];
+        for (int i = 1; i < heldCount; i++) {
+            if (held[static_cast<std::size_t>(i)] < lowest) lowest = held[static_cast<std::size_t>(i)];
+            if (held[static_cast<std::size_t>(i)] > highest) highest = held[static_cast<std::size_t>(i)];
+        }
+        baseHz1 = noteToHz(static_cast<float>(lowest));
+        baseHz2 = noteToHz(static_cast<float>(highest));
+        note = lowest;                    // the filter tracks the bass key
+    } else {
+        // monophonic, last-note priority
+        const std::uint8_t newest = held[static_cast<std::size_t>(heldCount - 1)];
+        baseHz1 = baseHz2 = noteToHz(static_cast<float>(newest));
+        note = newest;
+    }
+}
+
 void Voice::noteOn(std::uint8_t noteIn, std::uint8_t velIn) {
-    note = noteIn;
+    int at = -1;
+    for (int i = 0; i < heldCount; i++)
+        if (held[static_cast<std::size_t>(i)] == noteIn) at = i;
+    if (at < 0) {
+        if (heldCount < heldMax) {
+            held[static_cast<std::size_t>(heldCount++)] = noteIn;
+        } else {
+            // more keys than we track: drop the oldest, keep press order
+            for (int i = 1; i < heldMax; i++)
+                held[static_cast<std::size_t>(i - 1)] = held[static_cast<std::size_t>(i)];
+            held[heldMax - 1] = noteIn;
+        }
+    }
     vel = velIn;
-    baseHz = noteToHz(static_cast<float>(noteIn));
+    assignPitches();
     isActive = true;
     egAdsr.gate(true);
     egAr.gate(true);
 }
 
 void Voice::noteOff(std::uint8_t noteIn) {
-    if (!isActive || noteIn != note) return;
+    if (!isActive) return;
+    int at = -1;
+    for (int i = 0; i < heldCount; i++)
+        if (held[static_cast<std::size_t>(i)] == noteIn) at = i;
+    if (at < 0) return;                   // not one of ours
+    for (int i = at + 1; i < heldCount; i++)
+        held[static_cast<std::size_t>(i - 1)] = held[static_cast<std::size_t>(i)];
+    heldCount--;
+
+    if (heldCount > 0) {
+        assignPitches();                  // legato onto what is still down
+        return;
+    }
     egAdsr.gate(false);
     egAr.gate(false);
     // isActive clears when the amp envelope idles (checked in render).
@@ -109,8 +157,8 @@ Voice::Controls Voice::updateControls(float clockPhase, bool shMidiEdge, int sam
     // --- pitch --------------------------------------------------------------
     const float semi1 = bend + p.vco1.tune + p.vco1.octave * 12.0f + dst[idx(ModDst::vco1Pitch)] * 12.0f;
     const float semi2 = bend + p.vco2.tune + p.vco2.octave * 12.0f + dst[idx(ModDst::vco2Pitch)] * 12.0f;
-    float hz1 = baseHz * fast::semitones(semi1);
-    float hz2 = baseHz * fast::semitones(semi2);
+    float hz1 = baseHz1 * fast::semitones(semi1);
+    float hz2 = baseHz2 * fast::semitones(semi2);
     if (p.vco2.lfoMode) hz2 *= 0.01f;
     const float subHz = hz1 * fast::exp2(static_cast<float>(p.sub.octave));
 

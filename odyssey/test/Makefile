@@ -15,9 +15,10 @@ INC       = -I../include -Istub
 SRC = ../src/Engine.cpp ../src/Dsp.cpp ../src/Bbd.cpp ../src/Chorus.cpp ../src/Mixer.cpp
 
 # the bump allocator never frees, which is the point, so leak checking is off
-test: test_handoff test_proto
+test: test_handoff test_proto test_duo
 	ASAN_OPTIONS=detect_leaks=0 ./test_handoff
 	./test_proto
+	ASAN_OPTIONS=detect_leaks=0 ./test_duo
 
 test_handoff: test_handoff.cpp stub/psram_stub.cpp $(SRC) $(wildcard ../include/*.hpp)
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_handoff.cpp stub/psram_stub.cpp $(SRC) -lm
@@ -25,7 +26,10 @@ test_handoff: test_handoff.cpp stub/psram_stub.cpp $(SRC) $(wildcard ../include/
 test_proto: test_proto.cpp ../include/Proto.hpp ../include/Config.hpp
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_proto.cpp
 
+test_duo: test_duo.cpp ../src/Dsp.cpp $(wildcard ../include/*.hpp)
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_duo.cpp ../src/Dsp.cpp -lm
+
 clean:
-	rm -f test_handoff test_proto
+	rm -f test_handoff test_proto test_duo
 
 .PHONY: test clean

@@ -1,7 +1,8 @@
 /// @file
-/// @brief One monophonic ARP-Odyssey-style voice.
+/// @brief One ARP-Odyssey-style voice: monophonic, or duophonic like the original.
 #pragma once
 
+#include <array>
 #include <cstdint>
 
 #include "Drive.hpp"
@@ -32,14 +33,20 @@ public:
     /// @param chan MIDI channel this voice listens to.
     void init(float fs, std::uint8_t chan);
 
-    /// @brief Start a note (gates the envelopes).
+    /// @brief Press a key (gates the envelopes).
+    ///
+    /// Keys are remembered as a set, so the pitch rule can look at all of them:
+    /// see @ref PatchDuo. Pressing a key already held just re-gates.
     /// @param note MIDI note number.
     /// @param vel MIDI velocity, 1..127.
     void noteOn(std::uint8_t note, std::uint8_t vel);
 
-    /// @brief Release the held note if it matches.
+    /// @brief Release a key. The voice keeps playing while any key is held.
     /// @param note MIDI note number.
     void noteOff(std::uint8_t note);
+
+    /// @brief How many keys are held (0..@ref heldMax).
+    int heldKeys() const { return heldCount; }
 
     /// @brief Re-gate the envelopes (MIDI-clock retrigger).
     void retrigger();
@@ -80,10 +87,20 @@ private:
     Filter filt;
     Drive drv;
 
+    /// @brief How many held keys are remembered.
+    ///
+    /// Two would cover the duophonic rule, but holding a third key and
+    /// releasing one of the first two should fall back to what is still down,
+    /// so the whole set is kept.
+    static constexpr int heldMax = 8;
+
     bool isActive = false;
-    std::uint8_t note = 60;
+    std::array<std::uint8_t, heldMax> held{};   ///< held keys, in press order
+    int heldCount = 0;
+    std::uint8_t note = 60;     ///< the key the filter tracks (the lowest, in duo)
     std::uint8_t vel = 0;
-    float baseHz = 0.0f;        ///< frequency of the held note
+    float baseHz1 = 0.0f;       ///< VCO1's key frequency
+    float baseHz2 = 0.0f;       ///< VCO2's key frequency
     float wheel = 0.0f;         ///< mod-wheel 0..1
     float bend = 0.0f;          ///< pitch-bend in semitones
 
@@ -94,6 +111,9 @@ private:
         float vcaDepth = 0.0f;      ///< mod-matrix contribution to the VCA
         bool lfoPitchMode = false;  ///< VCO2 running in LFO range
     };
+    /// @brief Work out the two key frequencies from the held set and the mode.
+    void assignPitches();
+
     /// @brief Recompute @ref Controls and the filter coefficients.
     /// @param ampEnv the envelope driving the VCA; the other one is advanced here,
     ///        since it is only read as a modulation source.

@@ -40,7 +40,9 @@ enum class Param : std::uint16_t {
     outRoute, outLevel, outPan, sendChorus, sendDelay,
     /// mod-matrix slots: modBase + slot*3 + {0:src, 1:dst, 2:depth}
     modBase,
-    count = modBase + modSlots * 3,
+    modEnd = modBase + modSlots * 3,    ///< one past the mod matrix
+    duoMode = modEnd,                   ///< appended after it, so ids stay stable
+    count,                              ///< one past the last per-voice parameter
 
     // --- global (addressed with voice = globalVoice) ---
     chorusRate = 0x100, chorusDepth, chorusMix,

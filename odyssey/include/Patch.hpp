@@ -150,6 +150,13 @@ struct Patch {
     float ringLevel = 0.0f;
     FilterPatch filter{};
     bool vcaAdsr = true;        ///< VCA follows the ADSR (else a plain gate)
+    /// @brief Duophonic, as the Odyssey was: two held keys drive the two VCOs.
+    ///
+    /// VCO1 takes the lowest key and VCO2 the highest, through one filter, one
+    /// envelope and one VCA. With a single key held both follow it, so a patch
+    /// voiced for one note still detunes normally. Off, the voice is
+    /// monophonic with last-note priority.
+    bool duo = false;
     AdsrPatch adsr{};
     ArPatch ar{};
     LfoPatch lfo{};
