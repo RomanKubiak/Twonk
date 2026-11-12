@@ -151,10 +151,20 @@ std::string Session::captureSynth() const
         const SynthPattern& roll = synth.pattern(v);
         out += "roll " + std::to_string(v) + " " + std::to_string(roll.length()) + " " +
                std::to_string(roll.division()) + " " + std::to_string(synth.muted(v) ? 1 : 0) + "\n";
-        for (const SynthPattern::Note& n : roll.notes())
-            out += "note " + std::to_string(v) + " " + std::to_string(n.start) + " " +
-                   std::to_string(n.pitch) + " " + std::to_string(n.length) + " " +
-                   std::to_string(n.velocity) + "\n";
+        for (const SynthPattern::Note& n : roll.notes()) {
+            if (!n.glides()) {
+                out += "note " + std::to_string(v) + " " + std::to_string(n.start) + " " +
+                       std::to_string(n.pitch) + " " + std::to_string(n.length) + " " +
+                       std::to_string(n.velocity) + "\n";
+                continue;
+            }
+            // A drawn note carries its line, one pitch per step, written as given so a
+            // line drawn between the semitones comes back between them.
+            out += "glide " + std::to_string(v) + " " + std::to_string(n.start) + " " +
+                   std::to_string(n.velocity);
+            for (float semitone : n.glide) out += " " + formatValue(semitone);
+            out += "\n";
+        }
     }
     for (std::size_t i = 0; i < odyssey::paramInfoCount; ++i) {
         const odyssey::ParamInfo& info = odyssey::paramInfoTable[i];
@@ -352,6 +362,14 @@ void Session::apply(const std::string& body)
                 v < 0 || v >= SynthPlayer::voiceCount)
                 continue;
             synth.pattern(v).add(step, pitch, length, velocity);
+        } else if (kind == "glide") {
+            int v = -1, step = 0, velocity = 100;
+            if (!(fields >> v >> step >> velocity) || v < 0 || v >= SynthPlayer::voiceCount)
+                continue;
+            std::vector<float> line;
+            float semitone = 0.0f;
+            while (fields >> semitone) line.push_back(semitone);
+            if (!line.empty()) synth.pattern(v).addGlide(step, line, velocity, false);
         } else if (kind == "patch") {
             std::string who;
             unsigned id = 0;

@@ -27,6 +27,8 @@ class VideoControl;
 ///     v shader=hex.frag                    visualizer routing (see VideoControl)
 ///     roll 0 16 2 0                        a synth voice's length, division and mute
 ///     note 0 4 60 2 100                    one note: voice, step, pitch, length, velocity
+///     glide 0 4 100 60 60.5 61 62          a drawn note: voice, step, velocity, then one
+///                                          pitch per step, which may be between semitones
 ///     patch 0 19 32768                     a synth parameter: voice (g = global), id, wire value
 ///     seq 8 2 0 0 0 0 0 0                  the step sequencer: length, division, notes,
 ///                                          gate bus, voice, layout, order, bus-3 mode

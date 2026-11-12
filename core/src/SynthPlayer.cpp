@@ -1,6 +1,7 @@
 #include "SynthPlayer.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 namespace {
 /// Walking more steps than this after a stall is pointless - just resync.
@@ -71,6 +72,29 @@ void SynthPlayer::startAt(int voice, std::int64_t absStep, OdysseyLink& link)
     p.soundingAt(step, scratch);
     for (int index : scratch) {
         const SynthPattern::Note& n = p.notes()[static_cast<std::size_t>(index)];
+
+        // A drawn note is one note whose pitch moves. The board has no way yet to bend a
+        // held note, so the pitch is followed by releasing and re-pressing when the line
+        // crosses into the next semitone - and only then, so a flat stretch of the line
+        // is one held note rather than a note per step.
+        if (n.glides() && step > n.start && step < n.end()) {
+            const int now = static_cast<int>(std::lround(n.pitchAt(step)));
+            const int before = static_cast<int>(std::lround(n.pitchAt(step - 1)));
+            if (now == before) continue;                // the line has not moved a semitone
+            for (Sounding& s : v.sounding) {
+                if (s.pitch != before) continue;
+                if (!v.divert) {
+                    link.noteOff(voice, s.pitch);
+                    link.noteOn(voice, now, n.velocity);
+                } else {
+                    v.lastNote = now;
+                }
+                s.pitch = now;
+                break;
+            }
+            continue;
+        }
+
         if (n.start != step) continue;                  // only notes that begin here
         if (!p.audibleAt(index, step)) continue;        // the board would not sound it anyway
 
@@ -79,11 +103,12 @@ void SynthPlayer::startAt(int voice, std::int64_t absStep, OdysseyLink& link)
             if (s.pitch < 0) { slot = &s; break; }
         if (slot == nullptr) continue;                  // more than the voice can hold
 
+        const int pitch = n.glides() ? static_cast<int>(std::lround(n.pitchAt(step))) : n.pitch;
         if (v.divert)
-            v.lastNote = n.pitch;       // the sequencer reads this as a transposition
+            v.lastNote = pitch;         // the sequencer reads this as a transposition
         else
-            link.noteOn(voice, n.pitch, n.velocity);
-        slot->pitch = n.pitch;
+            link.noteOn(voice, pitch, n.velocity);
+        slot->pitch = pitch;
         slot->endStep = absStep + n.length;
     }
 }

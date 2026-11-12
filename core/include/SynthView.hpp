@@ -87,5 +87,21 @@ private:
     int newLength = 1;              ///< length in steps for a note added by a tap
     int newVelocity = 100;          ///< velocity for a note added by a tap
 
+    /// @brief Drawing a pitch line rather than tapping notes in.
+    bool drawMode = false;
+    /// @brief Snap a drawn line to semitones. Off, it keeps what was drawn, which is
+    /// between the notes - the roll stores that even though the board cannot play it yet.
+    bool drawSnap = true;
+    /// @brief Let a drawn line sit on top of what is already there, so two lines sound
+    /// together and the voice's duophony splits them across the oscillators.
+    bool drawDuo = false;
+    /// @brief Show the whole roll rather than one page, so a line can be drawn across
+    /// every pattern in one go.
+    bool spanAll = false;
+
+    bool drawing = false;           ///< a line is being drawn right now
+    int drawFirst = 0;              ///< the step it started on
+    std::vector<float> drawPitch;   ///< what has been drawn, one pitch per step
+
     std::vector<int> scratch;       ///< reused by the roll drawing
 };

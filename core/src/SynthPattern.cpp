@@ -1,6 +1,7 @@
 #include "SynthPattern.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 void SynthPattern::setLength(int steps)
 {
@@ -12,12 +13,53 @@ void SynthPattern::setDivision(int index)
     divisionIndex = std::clamp(index, 0, static_cast<int>(divisions.size()) - 1);
 }
 
+float SynthPattern::Note::pitchAt(int step) const
+{
+    if (glide.empty()) return static_cast<float>(pitch);
+    const int at = std::clamp(step - start, 0, static_cast<int>(glide.size()) - 1);
+    return glide[static_cast<std::size_t>(at)];
+}
+
+int SynthPattern::addGlide(int step, const std::vector<float>& pitches, int velocity,
+                           bool clearOverlap)
+{
+    if (pitches.empty()) return -1;
+    if (step < 0 || step >= stepCount) return -1;
+    if (noteList.size() >= maxNotes) return -1;
+
+    const int length = std::min(static_cast<int>(pitches.size()), stepCount - step);
+    if (length <= 0) return -1;
+
+    if (clearOverlap) {
+        // Mono: the line replaces whatever it crosses, wherever that is on the roll -
+        // not just on one row, since a drawn line moves between rows.
+        const int from = step, to = step + length;
+        for (std::size_t i = noteList.size(); i-- > 0;) {
+            const Note& n = noteList[i];
+            if (n.end() <= from || n.start >= to) continue;
+            noteList.erase(noteList.begin() + static_cast<std::ptrdiff_t>(i));
+        }
+    }
+
+    Note n;
+    n.velocity = static_cast<std::uint8_t>(std::clamp(velocity, 1, 127));
+    n.start = static_cast<std::uint8_t>(step);
+    n.length = static_cast<std::uint8_t>(length);
+    n.glide.assign(pitches.begin(), pitches.begin() + length);
+    for (float& v : n.glide)
+        v = std::clamp(v, static_cast<float>(lowestPitch), static_cast<float>(highestPitch));
+    n.pitch = static_cast<std::uint8_t>(std::lround(n.glide.front()));
+    noteList.push_back(n);
+    return static_cast<int>(noteList.size()) - 1;
+}
+
 int SynthPattern::findAt(int step, int pitch) const
 {
     for (std::size_t i = 0; i < noteList.size(); ++i) {
         const Note& n = noteList[i];
-        if (n.pitch != pitch) continue;
-        if (step >= n.start && step < n.end()) return static_cast<int>(i);
+        if (step < n.start || step >= n.end()) continue;
+        // a drawn note is wherever its line has got to by this step
+        if (static_cast<int>(std::lround(n.pitchAt(step))) == pitch) return static_cast<int>(i);
     }
     return -1;
 }
@@ -102,8 +144,9 @@ void SynthPattern::soundingAt(int step, std::vector<int>& out) const
         const Note& n = noteList[i];
         if (step >= n.start && step < n.end()) out.push_back(static_cast<int>(i));
     }
-    std::sort(out.begin(), out.end(), [this](int a, int b) {
-        return noteList[static_cast<std::size_t>(a)].pitch < noteList[static_cast<std::size_t>(b)].pitch;
+    std::sort(out.begin(), out.end(), [this, step](int a, int b) {
+        return noteList[static_cast<std::size_t>(a)].pitchAt(step) <
+               noteList[static_cast<std::size_t>(b)].pitchAt(step);
     });
 }
 

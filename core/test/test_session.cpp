@@ -41,6 +41,7 @@ int main()
     synth.pattern(0).add(0, 60, 4, 100);
     synth.pattern(0).add(8, 67, 2, 80);
     synth.pattern(2).add(1, 48, 1, 127);
+    synth.pattern(3).addGlide(2, {60.0f, 60.5f, 62.25f}, 90, true);
     synth.setMuted(1, true);
     patches.set(0, odyssey::Param::cutoff, 12345);
     patches.set(3, odyssey::Param::reso, 54321);
@@ -96,6 +97,12 @@ int main()
     ck("the division came back", synth2.pattern(0).division() == 4);
     ck("the notes came back", synth2.pattern(0).notes().size() == 2);
     ck("a note on another voice came back", synth2.pattern(2).notes().size() == 1);
+    ck("a drawn line came back as one moving note",
+       synth2.pattern(3).notes().size() == 1 && synth2.pattern(3).notes()[0].glides() &&
+       synth2.pattern(3).notes()[0].length == 3);
+    ck("and its pitches between the semitones survived the trip",
+       synth2.pattern(3).notes()[0].pitchAt(3) == 60.5f &&
+       synth2.pattern(3).notes()[0].pitchAt(4) == 62.25f);
     ck("the mute came back", synth2.muted(1) && !synth2.muted(0));
     ck("a per-voice patch value came back", patches2.raw(0, odyssey::Param::cutoff) == 12345);
     ck("and only on its own voice",

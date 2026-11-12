@@ -25,13 +25,27 @@ public:
 
     /// @brief One note.
     struct Note {
-        std::uint8_t pitch = 60;     ///< MIDI note number.
+        std::uint8_t pitch = 60;     ///< MIDI note number it starts on.
         std::uint8_t velocity = 100; ///< MIDI velocity, 1..127.
         std::uint8_t start = 0;      ///< First step it sounds on.
         std::uint8_t length = 1;     ///< How many steps it lasts.
 
+        /// @brief A drawn pitch line: one value per step, in semitones (60.0 is C4).
+        ///
+        /// Empty for an ordinary note, which holds @ref pitch throughout. Values are
+        /// kept as written, so a line drawn with snapping off stays between the
+        /// semitones - the roll remembers that even though the board cannot play it
+        /// yet.
+        std::vector<float> glide;
+
         /// @brief One past the last step the note covers (may run past the roll's end).
         int end() const { return start + length; }
+
+        /// @brief Whether the note's pitch moves.
+        bool glides() const { return !glide.empty(); }
+
+        /// @brief The pitch in semitones at @p step, which is absolute, not note-relative.
+        float pitchAt(int step) const;
     };
 
     /// @brief A clock division, as @ref Track defines them.
@@ -61,6 +75,16 @@ public:
     /// @brief Add a note, trimming or replacing whatever it would overlap on its row.
     /// @return the new note's index, or -1 if the roll is full or the pitch is out of range.
     int add(int step, int pitch, int length, int velocity);
+
+    /// @brief Add a note whose pitch follows a drawn line.
+    ///
+    /// @param step first step it sounds on.
+    /// @param pitches one pitch per step, in semitones; its size is the note's length.
+    /// @param velocity MIDI velocity.
+    /// @param clearOverlap true to remove whatever it crosses (mono), false to leave it
+    ///        in place so the two sound together, which is what duophony wants.
+    /// @return the new note's index, or -1 if it would not fit.
+    int addGlide(int step, const std::vector<float>& pitches, int velocity, bool clearOverlap);
 
     /// @brief Remove the note at @p index.
     void removeAt(int index);

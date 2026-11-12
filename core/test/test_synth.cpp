@@ -6,6 +6,8 @@
 
 #include "link_stub.hpp"
 
+#include <vector>
+
 #include <cstdio>
 
 static int fails = 0;
@@ -154,6 +156,75 @@ int main()
         for (int tick = 0; tick < 12; ++tick) player.update(tick, true, link);
         ck("the duophonic rule is applied before sending, not after",
            countOn(60) >= 1 && countOn(67) >= 1 && countOn(64) == 0);
+    }
+
+    // --- a drawn line is one note whose pitch moves --------------------------
+    {
+        SynthPattern p;
+        p.setLength(16);
+        const std::vector<float> line = {60.0f, 60.0f, 62.0f, 64.0f};
+        const int at = p.addGlide(0, line, 100, true);
+        ck("a drawn line becomes one note", at == 0 && p.notes().size() == 1);
+        ck("as long as the line is", p.notes()[0].length == 4);
+        ck("and it knows it moves", p.notes()[0].glides());
+        ck("its pitch follows the line",
+           p.notes()[0].pitchAt(0) == 60.0f && p.notes()[0].pitchAt(2) == 62.0f &&
+           p.notes()[0].pitchAt(3) == 64.0f);
+        ck("it is found under wherever its line is",
+           p.findAt(3, 64) == 0 && p.findAt(0, 64) < 0 && p.findAt(0, 60) == 0);
+
+        // pitches between the semitones survive, which is what microtonal needs
+        p.clear();
+        p.addGlide(0, {60.0f, 60.5f, 61.25f}, 100, true);
+        ck("a pitch between the semitones is kept", p.notes()[0].pitchAt(1) == 60.5f);
+    }
+
+    // --- mono replaces what it crosses, duo leaves it ------------------------
+    {
+        SynthPattern p;
+        p.setLength(16);
+        p.add(0, 48, 4, 100);
+        p.addGlide(0, {60.0f, 61.0f, 62.0f, 63.0f}, 100, true);
+        ck("mono clears what the line crosses", p.notes().size() == 1);
+
+        p.clear();
+        p.add(0, 48, 4, 100);
+        p.addGlide(0, {60.0f, 61.0f, 62.0f, 63.0f}, 100, false);
+        ck("duo leaves it, so the two sound together", p.notes().size() == 2);
+        // and the duophonic rule sees both, which is what drives the ring modulator
+        std::vector<int> sounding;
+        p.soundingAt(1, sounding);
+        ck("both are sounding at once", sounding.size() == 2);
+        ck("and both are audible, so the voice gets two keys",
+           p.audibleAt(sounding[0], 1) && p.audibleAt(sounding[1], 1));
+    }
+
+    // --- a line can run the whole roll, not just a page ----------------------
+    {
+        SynthPattern p;
+        p.setLength(64);
+        std::vector<float> line;
+        for (int s = 0; s < 64; ++s) line.push_back(48.0f + static_cast<float>(s) * 0.5f);
+        p.addGlide(0, line, 100, true);
+        ck("a line can span every pattern", p.notes()[0].length == 64);
+        ck("and is trimmed to the roll, never past it",
+           p.notes()[0].end() <= p.length());
+    }
+
+    // --- playing a drawn line holds the note and moves it --------------------
+    {
+        SynthPlayer player;
+        OdysseyLink link;
+        SynthPattern& p = player.pattern(0);
+        p.setLength(4);
+        p.setDivision(2);
+        p.addGlide(0, {60.0f, 60.0f, 62.0f, 62.0f}, 100, true);
+
+        stubEvents.clear();
+        for (int tick = 0; tick < 24; ++tick) player.update(tick, true, link);
+        ck("a flat stretch of the line does not retrigger", countOn(60) == 1);
+        ck("the line moving to the next semitone presses the new one", countOn(62) == 1);
+        ck("and releases the one it came from", countOff(60) == 1);
     }
 
     std::printf("\n%s\n", fails ? "FAILURES" : "all ok");

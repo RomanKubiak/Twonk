@@ -660,68 +660,96 @@ void SynthView::drawFooter(ImVec2 pos, ImVec2 size)
     SynthPattern& roll = player.pattern(voice);
 
     if (page == Page::roll) {
-        const int pages = (roll.length() + stepsPerPage - 1) / stepsPerPage;
         char label[24];
 
-        std::snprintf(label, sizeof label, "PAGE %d/%d", stepPage + 1, std::min(99, std::max(1, pages)));
+        // Draw mode swaps the footer for its own controls: the ones for tapping notes
+        // in do not apply to a drawn line, and there is not room for both.
         ImGui::PushID(1);
-        if (widgets::button("f", label, cell(Theme::px(92.0f)))) stepPage = (stepPage + 1) % std::max(1, pages);
+        if (widgets::button("f", drawMode ? "DRAW" : "TAP", cell(Theme::px(70.0f)), drawMode))
+            drawMode = !drawMode;
         ImGui::PopID();
 
-        std::snprintf(label, sizeof label, "LEN %d", roll.length());
-        ImGui::PushID(2);
-        if (widgets::button("f", label, cell(Theme::px(76.0f)))) {
-            static constexpr int steps[] = {4, 8, 16, 32, 64};
-            int next = steps[0];
-            for (int s : steps) if (s > roll.length()) { next = s; break; }
-            roll.setLength(next);
-            stepPage = std::min(stepPage, (roll.length() - 1) / stepsPerPage);
+        if (drawMode) {
+            ImGui::PushID(2);
+            if (widgets::button("f", drawSnap ? "SNAP" : "FREE", cell(Theme::px(74.0f)), !drawSnap))
+                drawSnap = !drawSnap;
+            ImGui::PopID();
+
+            ImGui::PushID(3);
+            if (widgets::button("f", drawDuo ? "DUO" : "MONO", cell(Theme::px(74.0f)), drawDuo))
+                drawDuo = !drawDuo;
+            ImGui::PopID();
+
+            ImGui::PushID(4);
+            if (widgets::button("f", spanAll ? "ALL" : "PAGE", cell(Theme::px(74.0f)), spanAll))
+                spanAll = !spanAll;
+            ImGui::PopID();
+
+            std::snprintf(label, sizeof label, "VEL %d", newVelocity);
+            ImGui::PushID(5);
+            if (widgets::button("f", label, cell(Theme::px(76.0f))))
+                newVelocity = newVelocity >= 127 ? 40 : std::min(127, newVelocity + 29);
+            ImGui::PopID();
+        } else {
+            const int pages = (roll.length() + stepsPerPage - 1) / stepsPerPage;
+            std::snprintf(label, sizeof label, "PAGE %d/%d", stepPage + 1,
+                          std::min(99, std::max(1, pages)));
+            ImGui::PushID(6);
+            if (widgets::button("f", label, cell(Theme::px(88.0f))))
+                stepPage = (stepPage + 1) % std::max(1, pages);
+            ImGui::PopID();
+
+            std::snprintf(label, sizeof label, "LEN %d", roll.length());
+            ImGui::PushID(7);
+            if (widgets::button("f", label, cell(Theme::px(72.0f)))) {
+                static constexpr int steps[] = {4, 8, 16, 32, 64};
+                int next = steps[0];
+                for (int s : steps) if (s > roll.length()) { next = s; break; }
+                roll.setLength(next);
+                stepPage = std::min(stepPage, (roll.length() - 1) / stepsPerPage);
+            }
+            ImGui::PopID();
+
+            std::snprintf(label, sizeof label, "DIV %s", roll.divisionLabel());
+            ImGui::PushID(8);
+            if (widgets::button("f", label, cell(Theme::px(80.0f))))
+                roll.setDivision((roll.division() + 1) %
+                                 static_cast<int>(SynthPattern::divisions.size()));
+            ImGui::PopID();
+
+            std::snprintf(label, sizeof label, "NOTE %d", newLength);
+            ImGui::PushID(9);
+            if (widgets::button("f", label, cell(Theme::px(80.0f)))) {
+                static constexpr int lengths[] = {1, 2, 3, 4, 8, 16};
+                const int count = static_cast<int>(std::size(lengths));
+                int at = 0;
+                for (int i = 0; i < count; ++i) if (lengths[i] == newLength) at = i;
+                newLength = lengths[(at + 1) % count];
+            }
+            ImGui::PopID();
+
+            std::snprintf(label, sizeof label, "VEL %d", newVelocity);
+            ImGui::PushID(10);
+            if (widgets::button("f", label, cell(Theme::px(72.0f))))
+                newVelocity = newVelocity >= 127 ? 40 : std::min(127, newVelocity + 29);
+            ImGui::PopID();
         }
-        ImGui::PopID();
 
-        std::snprintf(label, sizeof label, "DIV %s", roll.divisionLabel());
-        ImGui::PushID(3);
-        if (widgets::button("f", label, cell(Theme::px(84.0f))))
-            roll.setDivision((roll.division() + 1) % static_cast<int>(SynthPattern::divisions.size()));
-        ImGui::PopID();
-
-        std::snprintf(label, sizeof label, "NOTE %d", newLength);
-        ImGui::PushID(4);
-        if (widgets::button("f", label, cell(Theme::px(84.0f)))) {
-            static constexpr int lengths[] = {1, 2, 3, 4, 8, 16};
-            const int count = static_cast<int>(std::size(lengths));
-            int at = 0;
-            for (int i = 0; i < count; ++i) if (lengths[i] == newLength) at = i;
-            newLength = lengths[(at + 1) % count];
-        }
-        ImGui::PopID();
-
-        std::snprintf(label, sizeof label, "VEL %d", newVelocity);
-        ImGui::PushID(5);
-        if (widgets::button("f", label, cell(Theme::px(76.0f))))
-            newVelocity = newVelocity >= 127 ? 40 : std::min(127, newVelocity + 29);
-        ImGui::PopID();
-
-        ImGui::PushID(6);
+        ImGui::PushID(11);
         if (widgets::button("f", player.muted(voice) ? "MUTED" : "PLAY",
-                            cell(Theme::px(74.0f)), player.muted(voice)))
+                            cell(Theme::px(72.0f)), player.muted(voice)))
             player.setMuted(voice, !player.muted(voice));
         ImGui::PopID();
 
-        // Octave scroll belongs here rather than over the keyboard, where it
-        // would cover the very rows it is meant to reach.
-        char oct[16];
-        noteName(topPitch, oct, sizeof oct);
-        ImGui::PushID(7);
-        if (widgets::button("f", "OCT -", cell(Theme::px(62.0f))))
+        ImGui::PushID(12);
+        if (widgets::button("f", "OCT -", cell(Theme::px(60.0f))))
             topPitch = std::max(SynthPattern::lowestPitch + 12, topPitch - 12);
         ImGui::PopID();
-        ImGui::PushID(8);
-        if (widgets::button("f", "OCT +", cell(Theme::px(62.0f))))
+        ImGui::PushID(13);
+        if (widgets::button("f", "OCT +", cell(Theme::px(60.0f))))
             topPitch = std::min(SynthPattern::highestPitch, topPitch + 12);
         ImGui::PopID();
     }
-
 }
 
 void SynthView::drawRoll(ImVec2 pos, ImVec2 size)
@@ -730,13 +758,16 @@ void SynthView::drawRoll(ImVec2 pos, ImVec2 size)
     SynthPattern& roll = player.pattern(voice);
 
     const float keyW = Theme::px(34.0f);
-    const float rowH = Theme::px(13.0f);
+    const float rowH = Theme::px(18.0f);
     const int rows = std::min(pitchRowsMax, std::max(1, static_cast<int>(size.y / rowH)));
     const float gridX = pos.x + keyW;
     const float gridW = pos.x + size.x - gridX;
-    const float colW = gridW / static_cast<float>(stepsPerPage);
-
-    const int firstStep = stepPage * stepsPerPage;
+    // Either one page, or the whole roll at once: a line meant to run across all four
+    // patterns has to be drawable in a single gesture, and that cannot be done a page
+    // at a time.
+    const int visibleSteps = spanAll ? roll.length() : stepsPerPage;
+    const int firstStep = spanAll ? 0 : stepPage * stepsPerPage;
+    const float colW = gridW / static_cast<float>(std::max(1, visibleSteps));
     const int playing = player.currentStep(voice);
 
     // --- rows ---------------------------------------------------------------
@@ -764,13 +795,14 @@ void SynthView::drawRoll(ImVec2 pos, ImVec2 size)
     }
 
     // --- step lines and the playhead ----------------------------------------
-    for (int s = 0; s <= stepsPerPage; ++s) {
+    for (int s = 0; s <= visibleSteps; ++s) {
         const float x = gridX + static_cast<float>(s) * colW;
         const bool beat = (firstStep + s) % 4 == 0;
+        if (colW < Theme::px(6.0f) && !beat) continue;      // too dense to draw them all
         draw->AddLine(ImVec2(x, pos.y), ImVec2(x, pos.y + static_cast<float>(rows) * rowH),
                       Theme::ink(beat ? Theme::outlineAlpha : Theme::idleAlpha), 1.0f);
     }
-    if (playing >= firstStep && playing < firstStep + stepsPerPage) {
+    if (playing >= firstStep && playing < firstStep + visibleSteps) {
         const float x = gridX + static_cast<float>(playing - firstStep) * colW;
         draw->AddRectFilled(ImVec2(x, pos.y), ImVec2(x + colW, pos.y + static_cast<float>(rows) * rowH),
                             Theme::accent(0.18f));
@@ -779,48 +811,109 @@ void SynthView::drawRoll(ImVec2 pos, ImVec2 size)
     // --- notes --------------------------------------------------------------
     for (std::size_t i = 0; i < roll.notes().size(); ++i) {
         const SynthPattern::Note& n = roll.notes()[i];
-        const int row = topPitch - n.pitch;
-        if (row < 0 || row >= rows) continue;
         const int from = std::max<int>(n.start, firstStep);
-        const int to = std::min<int>(n.end(), firstStep + stepsPerPage);
+        const int to = std::min<int>(n.end(), firstStep + visibleSteps);
         if (to <= from) continue;
-
-        const float x0 = gridX + static_cast<float>(from - firstStep) * colW;
-        const float x1 = gridX + static_cast<float>(to - firstStep) * colW;
-        const float y = pos.y + static_cast<float>(row) * rowH;
-        const ImVec2 a(x0 + 1.0f, y + 2.0f);
-        const ImVec2 b(x1 - 1.0f, y + rowH - 2.0f);
-        const bool audible = roll.audibleAt(static_cast<int>(i), n.start);
         const float alpha = 0.35f + 0.65f * static_cast<float>(n.velocity) / 127.0f;
-        if (audible) {
-            draw->AddRectFilled(a, b, Theme::accent(alpha), Theme::px(3.0f));
-        } else {
-            // the duophonic rule leaves this one out, so do not pretend it plays
-            draw->AddRect(a, b, Theme::accent(0.5f), Theme::px(3.0f), Theme::px(1.5f));
+
+        if (!n.glides()) {
+            const int row = topPitch - n.pitch;
+            if (row < 0 || row >= rows) continue;
+            const float x0 = gridX + static_cast<float>(from - firstStep) * colW;
+            const float x1 = gridX + static_cast<float>(to - firstStep) * colW;
+            const float y = pos.y + static_cast<float>(row) * rowH;
+            const ImVec2 a0(x0 + 1.0f, y + Theme::px(2.0f));
+            const ImVec2 b0(x1 - 1.0f, y + rowH - Theme::px(2.0f));
+            if (roll.audibleAt(static_cast<int>(i), n.start))
+                draw->AddRectFilled(a0, b0, Theme::accent(alpha), Theme::px(3.0f));
+            else
+                // the duophonic rule leaves this one out, so do not pretend it plays
+                draw->AddRect(a0, b0, Theme::accent(0.5f), Theme::px(3.0f), Theme::px(1.5f));
+            continue;
+        }
+
+        // A drawn note is one note whose pitch moves, so it is drawn as the line it was
+        // drawn as: a block per step at that step's pitch.
+        for (int s = from; s < to; ++s) {
+            const float semitone = n.pitchAt(s);
+            const float row = static_cast<float>(topPitch) - semitone;
+            if (row < -1.0f || row >= static_cast<float>(rows)) continue;
+            const float x0 = gridX + static_cast<float>(s - firstStep) * colW;
+            const float y = pos.y + row * rowH;
+            draw->AddRectFilled(ImVec2(x0, y + Theme::px(2.0f)),
+                                ImVec2(x0 + colW, y + rowH - Theme::px(2.0f)),
+                                Theme::accent(alpha), Theme::px(2.0f));
         }
     }
 
-    // --- taps ---------------------------------------------------------------
-    // One hit area for the whole grid, and the cell worked out from where the
-    // finger landed: fewer items than a button per cell, and it leaves room for
-    // dragging later.
+    // the line being drawn right now, so it can be seen as it goes down
+    if (drawing)
+        for (std::size_t s = 0; s < drawPitch.size(); ++s) {
+            const int step = drawFirst + static_cast<int>(s);
+            if (step < firstStep || step >= firstStep + visibleSteps) continue;
+            const float row = static_cast<float>(topPitch) - drawPitch[s];
+            if (row < -1.0f || row >= static_cast<float>(rows)) continue;
+            const float x0 = gridX + static_cast<float>(step - firstStep) * colW;
+            const float y = pos.y + row * rowH;
+            draw->AddRectFilled(ImVec2(x0, y + Theme::px(2.0f)),
+                                ImVec2(x0 + colW, y + rowH - Theme::px(2.0f)),
+                                Theme::accent(0.55f), Theme::px(2.0f));
+        }
+
+    // --- input --------------------------------------------------------------
+    // One hit area for the whole grid, and the cell worked out from where the finger
+    // landed: fewer items than a button per cell, and it is what lets a drag be
+    // followed across the roll.
     ImGui::SetCursorScreenPos(ImVec2(gridX, pos.y));
-    const widgets::detail::Touch touch =
-        widgets::detail::touchItem("roll", ImVec2(gridW, static_cast<float>(rows) * rowH));
-    if (touch.tapped) {
+    const ImVec2 gridSize(gridW, static_cast<float>(rows) * rowH);
+    if (drawMode) {
+        ImGui::InvisibleButton("rolldraw", gridSize);
+        const bool active = ImGui::IsItemActive();
         const ImVec2 m = ImGui::GetIO().MousePos;
-        const int col = static_cast<int>((m.x - gridX) / colW);
-        const int row = static_cast<int>((m.y - pos.y) / rowH);
-        const int step = firstStep + col;
-        const int pitch = topPitch - row;
-        if (col >= 0 && col < stepsPerPage && row >= 0 && row < rows &&
-            step < roll.length() && pitch >= SynthPattern::lowestPitch &&
-            pitch <= SynthPattern::highestPitch) {
-            const int at = roll.findAt(step, pitch);
-            if (at >= 0)
-                roll.removeAt(at);
-            else
-                roll.add(step, pitch, newLength, newVelocity);
+        const float semitone = static_cast<float>(topPitch) - (m.y - pos.y) / rowH + 0.5f;
+        const int step = firstStep + static_cast<int>((m.x - gridX) / colW);
+
+        if (active && !drawing && step >= 0 && step < roll.length()) {
+            drawing = true;
+            drawFirst = step;
+            drawPitch.clear();
+        }
+        if (active && drawing) {
+            const int at = step - drawFirst;
+            if (at >= 0 && at < SynthPattern::maxSteps) {
+                const float snapped = drawSnap ? std::round(semitone) : semitone;
+                const float clamped = std::clamp(snapped,
+                                                 static_cast<float>(SynthPattern::lowestPitch),
+                                                 static_cast<float>(SynthPattern::highestPitch));
+                // Fill in steps the finger skipped, so a quick gesture leaves a
+                // continuous line rather than a dotted one.
+                while (static_cast<int>(drawPitch.size()) <= at) drawPitch.push_back(clamped);
+                drawPitch[static_cast<std::size_t>(at)] = clamped;
+            }
+        }
+        if (!active && drawing) {
+            drawing = false;
+            if (!drawPitch.empty())
+                roll.addGlide(drawFirst, drawPitch, newVelocity, !drawDuo);
+            drawPitch.clear();
+        }
+    } else {
+        const widgets::detail::Touch touch = widgets::detail::touchItem("roll", gridSize);
+        if (touch.tapped) {
+            const ImVec2 m = ImGui::GetIO().MousePos;
+            const int col = static_cast<int>((m.x - gridX) / colW);
+            const int row = static_cast<int>((m.y - pos.y) / rowH);
+            const int step = firstStep + col;
+            const int pitch = topPitch - row;
+            if (col >= 0 && col < visibleSteps && row >= 0 && row < rows &&
+                step < roll.length() && pitch >= SynthPattern::lowestPitch &&
+                pitch <= SynthPattern::highestPitch) {
+                const int at = roll.findAt(step, pitch);
+                if (at >= 0)
+                    roll.removeAt(at);
+                else
+                    roll.add(step, pitch, newLength, newVelocity);
+            }
         }
     }
 
