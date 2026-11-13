@@ -13,8 +13,12 @@ inline constexpr int sampleRate = 48000;
 inline constexpr int audioBlock = 64;
 
 /// Number of independent, monophonic voices, each on its own MIDI channel.
-/// The RP2350B at 150 MHz comfortably runs 4; drop to 2 for heavy patches.
-inline constexpr int voiceCount = 4;
+///
+/// Three, which is what this instrument is played with. The chip will carry four,
+/// but at four the voices alone are 78% of real time and the chorus and delay take
+/// it to 93% - no room left to make any of them sound better. Three leaves about a
+/// fifth of the processor free, and every voice is duophonic anyway.
+inline constexpr int voiceCount = 3;
 
 /// Samples between control-rate updates inside a block.
 ///

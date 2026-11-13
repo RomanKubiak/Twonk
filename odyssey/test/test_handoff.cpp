@@ -36,13 +36,13 @@ int main() {
     ck("after one block the note is applied and sounds", e.activeVoices() == 1 && p > 0.0f);
 
     // --- the channel fan-out still reaches only its own voice ---------------
-    e.noteOn(3, 48, 100);
+    e.noteOn(2, 48, 100);
     blockPeak(e);
     ck("a second channel adds exactly one more voice", e.activeVoices() == 2);
 
     // --- note-off is ordered after note-on, not racing it -------------------
     e.noteOff(0, 60);
-    e.noteOff(3, 48);
+    e.noteOff(2, 48);
     int n = 0;
     while (e.activeVoices() != 0 && n < 4000) { blockPeak(e); n++; }
     std::printf("   (release took %d blocks = %.2f s)\n", n, n * 64.0 / 48000.0);
@@ -60,7 +60,11 @@ int main() {
     std::printf("   (shut %.5f, open %.5f)\n", shut, open);
     ck("cutoff edit took effect through the queue", open > shut * 4.0f);
     e.noteOff(0, 60);
-    while (e.activeVoices() != 0) blockPeak(e);
+    // Bounded on purpose: a wait with no limit turns a wrong channel number into a
+    // test that spins for ever instead of one that fails, and takes the machine
+    // with it. Releases finish inside two seconds.
+    for (int i = 0; i < 4000 && e.activeVoices() != 0; i++) blockPeak(e);
+    ck("the voice released before the next test", e.activeVoices() == 0);
 
     // --- the clock tempo estimate survives block-boundary application -------
     // 120 BPM at 24 ppqn is a pulse every 20833 us. Feed pulses at that spacing

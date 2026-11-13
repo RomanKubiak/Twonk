@@ -41,10 +41,10 @@ int main()
     synth.pattern(0).add(0, 60, 4, 100);
     synth.pattern(0).add(8, 67, 2, 80);
     synth.pattern(2).add(1, 48, 1, 127);
-    synth.pattern(3).addGlide(2, {60.0f, 60.5f, 62.25f}, 90, true);
+    synth.pattern(1).addGlide(2, {60.0f, 60.5f, 62.25f}, 90, true);
     synth.setMuted(1, true);
     patches.set(0, odyssey::Param::cutoff, 12345);
-    patches.set(3, odyssey::Param::reso, 54321);
+    patches.set(1, odyssey::Param::reso, 54321);
     patches.set(0, odyssey::Param::master, 1000);      // a global: shared by every voice
     patches.set(1, odyssey::modDepthParam(SynthPatches::slotVco1Fm), 40000);
     patches.set(1, odyssey::modSrcParam(SynthPatches::slotVco1Fm), 9000);
@@ -53,7 +53,7 @@ int main()
     seq.setDivision(4);
     seq.setPlaysNotes(true);
     seq.setNoteGateBus(2);
-    seq.setVoice(3);
+    seq.setVoice(2);
     seq.row(0).dest = Seq1601::Dest::pitch;
     seq.row(1).dest = Seq1601::Dest::param;
     seq.row(1).param = 19;
@@ -98,16 +98,16 @@ int main()
     ck("the notes came back", synth2.pattern(0).notes().size() == 2);
     ck("a note on another voice came back", synth2.pattern(2).notes().size() == 1);
     ck("a drawn line came back as one moving note",
-       synth2.pattern(3).notes().size() == 1 && synth2.pattern(3).notes()[0].glides() &&
-       synth2.pattern(3).notes()[0].length == 3);
+       synth2.pattern(1).notes().size() == 1 && synth2.pattern(1).notes()[0].glides() &&
+       synth2.pattern(1).notes()[0].length == 3);
     ck("and its pitches between the semitones survived the trip",
-       synth2.pattern(3).notes()[0].pitchAt(3) == 60.5f &&
-       synth2.pattern(3).notes()[0].pitchAt(4) == 62.25f);
+       synth2.pattern(1).notes()[0].pitchAt(3) == 60.5f &&
+       synth2.pattern(1).notes()[0].pitchAt(4) == 62.25f);
     ck("the mute came back", synth2.muted(1) && !synth2.muted(0));
     ck("a per-voice patch value came back", patches2.raw(0, odyssey::Param::cutoff) == 12345);
     ck("and only on its own voice",
        patches2.raw(1, odyssey::Param::cutoff) != 12345);
-    ck("another voice's value came back", patches2.raw(3, odyssey::Param::reso) == 54321);
+    ck("another voice's value came back", patches2.raw(1, odyssey::Param::reso) == 54321);
     ck("a mod slot's depth came back",
        patches2.raw(1, odyssey::modDepthParam(SynthPatches::slotVco1Fm)) == 40000);
     ck("a mod slot's source came back",
@@ -124,7 +124,7 @@ int main()
 
     ck("the sequencer's settings came back",
        seq2.length() == 5 && seq2.division() == 4 && seq2.playsNotes() &&
-       seq2.noteGateBus() == 2 && seq2.voice() == 3);
+       seq2.noteGateBus() == 2 && seq2.voice() == 2);
     ck("a row's destination and depth came back",
        seq2.row(1).dest == Seq1601::Dest::param && seq2.row(1).param == 19 &&
        seq2.row(1).amount == 0.25f);
