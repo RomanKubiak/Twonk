@@ -1,5 +1,8 @@
 #include "SynthView.hpp"
 
+#include "SynthPresets.hpp"
+#include "Widgets/Overlay.hpp"
+
 #include "Theme.hpp"
 #include "Widgets.hpp"
 
@@ -633,9 +636,15 @@ void SynthView::drawHeader(ImVec2 pos, ImVec2 size)
         ImGui::PopID();
     }
 
+    // PRESET sits at the far right, where it is reachable without crossing the tabs
+    const float presetW = Theme::px(62.0f);
+    ImGui::SetCursorScreenPos(ImVec2(pos.x + size.x - presetW, pos.y));
+    if (widgets::button("preset", "PRESET", ImVec2(presetW, size.y), presetPickerOpen))
+        presetPickerOpen = !presetPickerOpen;
+
     // page tabs fill what is left
     const float tabsX = pos.x + SynthPlayer::voiceCount * (voiceW + gap) + gap;
-    const float tabsW = pos.x + size.x - tabsX;
+    const float tabsW = pos.x + size.x - tabsX - presetW - gap;
     const float tabW = (tabsW - static_cast<float>(pageCount - 1) * gap) / static_cast<float>(pageCount);
     for (int p = 0; p < pageCount; ++p) {
         ImGui::SetCursorScreenPos(ImVec2(tabsX + static_cast<float>(p) * (tabW + gap), pos.y));
@@ -951,4 +960,40 @@ void SynthView::draw(ImVec2 pos, ImVec2 size)
 
     if (hasFooter)
         drawFooter(ImVec2(at.x, at.y + inner.y - footerH), ImVec2(inner.x, footerH));
+
+    if (presetPickerOpen)
+        drawPresetPicker(pos, size);
+}
+
+void SynthView::drawPresetPicker(ImVec2 pos, ImVec2 size)
+{
+    char title[48];
+    std::snprintf(title, sizeof title, "PRESET  ->  VOICE %d", voice + 1);
+    const ImVec4 in = widgets::beginOverlay("synthpreset", pos, size, title, presetPickerOpen);
+
+    const float gap = Theme::px(6.0f);
+    const float rowH = Theme::px(46.0f);
+    const float nameW = Theme::px(96.0f);
+    // Two columns: eight of these do not fit down one side of a 480-line screen.
+    const int cols = 2;
+    const float cellW = (in.z - in.x - static_cast<float>(cols - 1) * gap) / static_cast<float>(cols);
+    for (std::size_t i = 0; i < synthPresetCount(); ++i) {
+        const SynthPreset& preset = synthPresets()[i];
+        const int col = static_cast<int>(i) % cols;
+        const int row = static_cast<int>(i) / cols;
+        const float x = in.x + static_cast<float>(col) * (cellW + gap);
+        const float y = in.y + gap + static_cast<float>(row) * (rowH + gap);
+        ImGui::SetCursorScreenPos(ImVec2(x, y));
+        ImGui::PushID(static_cast<int>(i));
+        if (widgets::button("preset", preset.name, ImVec2(nameW, rowH))) {
+            applySynthPreset(patches, voice, i);
+            patches.pushAll(link);
+            presetPickerOpen = false;
+        }
+        ImGui::PopID();
+        // the blurb says what the preset is for, which is the point of having them
+        widgets::textLeft(ImVec2(x + nameW + gap, y), ImVec2(x + cellW, y + rowH), preset.blurb,
+                          Theme::px(12.0f), Theme::ink(Theme::textAlpha));
+    }
+    ImGui::EndChild();  // overlay
 }

@@ -1,3 +1,5 @@
+#include <cmath>
+
 #include "Engine.hpp"
 
 #include <cstring>
@@ -15,6 +17,45 @@ constexpr std::uint32_t divPulses[6] = {96, 48, 24, 12, 6, 3};
 
 float f01(std::uint16_t v) { return static_cast<float>(v) / 65535.0f; }
 float frange(std::uint16_t v, float lo, float hi) { return lo + f01(v) * (hi - lo); }
+
+/// @brief Exponential scaling, for the parameters measured in Hz or seconds.
+///
+/// Equal travel gives an equal ratio, so the control has the same resolution at
+/// 50 Hz as at 5 kHz. Must agree with ParamCurve::exponential in ParamInfo.hpp,
+/// which is what the host scales by; test_params drives the firmware and checks
+/// the two against each other.
+float flog(std::uint16_t v, float lo, float hi) {
+    return lo * std::pow(hi / lo, f01(v));
+}
+
+// --- output gain staging ----------------------------------------------------
+//
+// A voice can leave the VCA well above full scale: the mixer sums five sources
+// at unity into the filter, and the OTA's ceiling is 1/0.318, so one voice with
+// everything up measures a peak of 1.75 and three of them reach 5. Against a
+// hard clamp at 1.0 that made the master control behave as a switch - below the
+// point where the bus fits it worked, and above it every setting produced the
+// same clipped square, because clamping a signal that is already over the rail
+// gives the same rail back however much gain preceded it. The same went for a
+// voice's own level.
+//
+// So the bus gets headroom, and what catches the rest is a soft limiter rather
+// than a clamp. The difference that matters is not the sound of it: it is that
+// a limiter's output keeps moving with its input, so turning anything down is
+// always audible.
+
+/// Leaves a typical three-voice patch near -6 dBFS with master wide open, and
+/// keeps the loud ones inside what the limiter can round off gracefully.
+constexpr float outputTrim = 0.5f;
+
+/// Transparent below the knee, asymptotic to 1.0 above it.
+constexpr float limitKnee = 0.75f;
+float softLimit(float x) {
+    const float a = x < 0.0f ? -x : x;
+    if (a <= limitKnee) return x;
+    const float y = limitKnee + (1.0f - limitKnee) * fast::tanh((a - limitKnee) / (1.0f - limitKnee));
+    return x < 0.0f ? -y : y;
+}
 
 std::uint16_t raw(Param p) { return static_cast<std::uint16_t>(p); }
 
@@ -165,10 +206,10 @@ void Engine::applyCc(std::uint8_t chan, std::uint8_t cc, std::uint8_t val) {
 
 void Engine::setGlobal(std::uint16_t param, std::uint16_t value) {
     switch (static_cast<Param>(param)) {
-        case Param::chorusRate:  chorus.set(frange(value, 0.05f, 8.0f), chorus.depthAmount(), chorus.wet()); break;
+        case Param::chorusRate:  chorus.set(flog(value, 0.05f, 8.0f), chorus.depthAmount(), chorus.wet()); break;
         case Param::chorusDepth: chorus.set(chorus.rate(), f01(value), chorus.wet()); break;
         case Param::chorusMix:   chorus.set(chorus.rate(), chorus.depthAmount(), f01(value)); break;
-        case Param::delayTime:   bbd.set(frange(value, 0.01f, 1.4f), bbd.feedbackAmount(), bbd.isStereo(), bbd.isPingpong()); break;
+        case Param::delayTime:   bbd.set(flog(value, 0.01f, 1.4f), bbd.feedbackAmount(), bbd.isStereo(), bbd.isPingpong()); break;
         case Param::delayFb:     bbd.set(bbd.delayTimeSeconds(), frange(value, 0.0f, 1.1f), bbd.isStereo(), bbd.isPingpong()); break;
         case Param::delayMix:    delayReturn = f01(value); break;
         case Param::delayStereo: bbd.set(bbd.delayTimeSeconds(), bbd.feedbackAmount(), value > 32767, bbd.isPingpong()); break;
@@ -214,20 +255,20 @@ void Engine::applyParam(std::uint8_t voice, std::uint16_t param, std::uint16_t v
         case Param::noise:    p.noiseLevel = f01(value); break;
         case Param::noisePink:p.noisePink = value > 32767; break;
         case Param::ring:     p.ringLevel = f01(value); break;
-        case Param::cutoff:   p.filter.cutoff = frange(value, 20.0f, 18000.0f); break;
+        case Param::cutoff:   p.filter.cutoff = flog(value, 20.0f, 18000.0f); break;
         case Param::reso:     p.filter.reso = f01(value); break;
         case Param::kbdTrack: p.filter.kbdTrack = f01(value); break;
         case Param::hpf:      p.filter.hpf = frange(value, 0.0f, 2000.0f); break;
         case Param::vcaAdsr:  p.vcaAdsr = value > 32767; break;
         case Param::duoMode:  p.duo = value > 32767; break;
         case Param::vcfType:  p.filter.type = static_cast<VcfType>(choiceOf(value, 3)); break;
-        case Param::adsrA:    p.adsr.attack = frange(value, 0.001f, 4.0f); break;
-        case Param::adsrD:    p.adsr.decay = frange(value, 0.001f, 4.0f); break;
+        case Param::adsrA:    p.adsr.attack = flog(value, 0.001f, 4.0f); break;
+        case Param::adsrD:    p.adsr.decay = flog(value, 0.001f, 4.0f); break;
         case Param::adsrS:    p.adsr.sustain = f01(value); break;
-        case Param::adsrR:    p.adsr.release = frange(value, 0.001f, 6.0f); break;
-        case Param::arA:      p.ar.attack = frange(value, 0.001f, 4.0f); break;
-        case Param::arR:      p.ar.release = frange(value, 0.001f, 6.0f); break;
-        case Param::lfoRate:  p.lfo.rateHz = frange(value, 0.02f, 40.0f); break;
+        case Param::adsrR:    p.adsr.release = flog(value, 0.001f, 6.0f); break;
+        case Param::arA:      p.ar.attack = flog(value, 0.001f, 4.0f); break;
+        case Param::arR:      p.ar.release = flog(value, 0.001f, 6.0f); break;
+        case Param::lfoRate:  p.lfo.rateHz = flog(value, 0.02f, 40.0f); break;
         case Param::lfoSync:  p.lfo.sync = value > 32767 ? LfoSync::midi : LfoSync::free; break;
         case Param::lfoDiv:   p.lfo.div = choiceOf(value, 6); break;
         case Param::lfoWave:  p.lfo.wave = static_cast<LfoWave>(choiceOf(value, 5)); break;
@@ -351,8 +392,8 @@ void Engine::renderBlock(float* left, float* right) {
 
     float blockPeak = 0.0f;
     for (int n = 0; n < audioBlock; n++) {
-        left[n] = clampUnit(busL[n] * master);
-        right[n] = clampUnit(busR[n] * master);
+        left[n] = clampUnit(softLimit(busL[n] * master * outputTrim));
+        right[n] = clampUnit(softLimit(busR[n] * master * outputTrim));
         const float a = left[n] < 0.0f ? -left[n] : left[n];
         const float b = right[n] < 0.0f ? -right[n] : right[n];
         if (a > blockPeak) blockPeak = a;

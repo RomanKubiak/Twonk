@@ -47,6 +47,9 @@ private:
     static constexpr int pageCount = 9;
 
     void drawHeader(ImVec2 pos, ImVec2 size);
+
+    /// @brief Draw the preset picker over the whole view.
+    void drawPresetPicker(ImVec2 pos, ImVec2 size);
     void drawFooter(ImVec2 pos, ImVec2 size);
     void drawRoll(ImVec2 pos, ImVec2 size);
 
@@ -104,4 +107,6 @@ private:
     std::vector<float> drawPitch;   ///< what has been drawn, one pitch per step
 
     std::vector<int> scratch;       ///< reused by the roll drawing
+    /// Whether the preset picker is showing.
+    bool presetPickerOpen = false;
 };

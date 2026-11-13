@@ -9,6 +9,7 @@
 /// it.
 #pragma once
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 
@@ -22,6 +23,19 @@ enum class ParamKind : std::uint8_t {
     continuous,  ///< scaled linearly onto [min, max]
     toggle,      ///< off below half scale, on above
     choice,      ///< one of @ref ParamInfo::options
+};
+
+/// @brief How a continuous parameter's travel maps onto its range.
+///
+/// Linear is wrong for anything measured in Hz or seconds. Cutoff ran 20 Hz to
+/// 18 kHz linearly, which put every musically useful setting inside the bottom
+/// tenth of the control and made a sweep impossible to dial in; decay ran
+/// 1 ms to 4 s the same way, so it was either a click or a pad with nothing in
+/// between. Exponential gives constant ratio per unit of travel - equal
+/// musical steps - which is what a knob on the real instrument does.
+enum class ParamCurve : std::uint8_t {
+    linear = 0,     ///< value = min + t * (max - min)
+    exponential,    ///< value = min * (max/min)^t; needs min > 0
 };
 
 /// @brief One parameter's metadata.
@@ -40,6 +54,9 @@ struct ParamInfo {
     /// before anything is sent. test_params checks them against a freshly
     /// initialised engine, so they cannot drift from Patch's own defaults.
     float def;
+    /// @brief How the travel maps onto [min, max]. Rows that do not mention it
+    /// stay linear, which is what they were.
+    ParamCurve curve = ParamCurve::linear;
 };
 
 namespace detail {
@@ -94,7 +111,7 @@ inline constexpr ParamInfo paramInfoTable[] = {
     {Param::noisePink, "COLOUR", ParamKind::choice,       0.0f,  1.0f, "",   detail::pinkNames, 0.0f},
     {Param::ring,     "RING",    ParamKind::continuous,   0.0f,  1.0f, "",   nullptr, 0.0f},
     // --- filter -------------------------------------------------------------
-    {Param::cutoff,   "CUTOFF",  ParamKind::continuous,  20.0f, 18000.0f, "Hz", nullptr, 4000.0f},
+    {Param::cutoff,   "CUTOFF",  ParamKind::continuous,  20.0f, 18000.0f, "Hz", nullptr, 4000.0f, ParamCurve::exponential},
     {Param::reso,     "RESO",    ParamKind::continuous,   0.0f,  1.0f, "",   nullptr, 0.2f},
     {Param::kbdTrack, "KBD",     ParamKind::continuous,   0.0f,  1.0f, "",   nullptr, 0.5f},
     {Param::hpf,      "HPF",     ParamKind::continuous,   0.0f,  2000.0f, "Hz", nullptr, 0.0f},
@@ -102,14 +119,14 @@ inline constexpr ParamInfo paramInfoTable[] = {
     {Param::vcaAdsr,  "VCA",     ParamKind::choice,       0.0f,  1.0f, "",   detail::gateAdsr, 1.0f},
     {Param::duoMode,  "VOICE",   ParamKind::choice,       0.0f,  1.0f, "",   detail::monoDuo, 0.0f},
     {Param::vcfType,  "VCF TYPE", ParamKind::choice,      0.0f,  2.0f, "",   detail::vcfTypeNames, 1.0f},
-    {Param::adsrA,    "ATTACK",  ParamKind::continuous,   0.001f, 4.0f, "s", nullptr, 0.005f},
-    {Param::adsrD,    "DECAY",   ParamKind::continuous,   0.001f, 4.0f, "s", nullptr, 0.15f},
+    {Param::adsrA,    "ATTACK",  ParamKind::continuous,   0.001f, 4.0f, "s", nullptr, 0.005f, ParamCurve::exponential},
+    {Param::adsrD,    "DECAY",   ParamKind::continuous,   0.001f, 4.0f, "s", nullptr, 0.15f, ParamCurve::exponential},
     {Param::adsrS,    "SUSTAIN", ParamKind::continuous,   0.0f,  1.0f, "",   nullptr, 0.7f},
-    {Param::adsrR,    "RELEASE", ParamKind::continuous,   0.001f, 6.0f, "s", nullptr, 0.2f},
-    {Param::arA,      "AR ATK",  ParamKind::continuous,   0.001f, 4.0f, "s", nullptr, 0.005f},
-    {Param::arR,      "AR REL",  ParamKind::continuous,   0.001f, 6.0f, "s", nullptr, 0.2f},
+    {Param::adsrR,    "RELEASE", ParamKind::continuous,   0.001f, 6.0f, "s", nullptr, 0.2f, ParamCurve::exponential},
+    {Param::arA,      "AR ATK",  ParamKind::continuous,   0.001f, 4.0f, "s", nullptr, 0.005f, ParamCurve::exponential},
+    {Param::arR,      "AR REL",  ParamKind::continuous,   0.001f, 6.0f, "s", nullptr, 0.2f, ParamCurve::exponential},
     // --- LFO, sample & hold, retrigger -------------------------------------
-    {Param::lfoRate,  "RATE",    ParamKind::continuous,   0.02f, 40.0f, "Hz", nullptr, 5.0f},
+    {Param::lfoRate,  "RATE",    ParamKind::continuous,   0.02f, 40.0f, "Hz", nullptr, 5.0f, ParamCurve::exponential},
     {Param::lfoSync,  "SYNC",    ParamKind::choice,       0.0f,  1.0f, "",   detail::freeMidi, 0.0f},
     {Param::lfoDiv,   "DIV",     ParamKind::choice,       0.0f,  5.0f, "",   detail::divNames, 0.0f},
     {Param::lfoWave,  "WAVE",    ParamKind::choice,       0.0f,  4.0f, "",   detail::lfoWaveNames, 0.0f},
@@ -131,10 +148,10 @@ inline constexpr ParamInfo paramInfoTable[] = {
     {Param::sendChorus, "CHORUS", ParamKind::continuous,  0.0f,  1.0f, "",   nullptr, 0.0f},
     {Param::sendDelay,  "DELAY", ParamKind::continuous,   0.0f,  1.0f, "",   nullptr, 0.0f},
     // --- global -------------------------------------------------------------
-    {Param::chorusRate,  "CH RATE",  ParamKind::continuous, 0.05f, 8.0f, "Hz", nullptr, 0.5f},
+    {Param::chorusRate,  "CH RATE",  ParamKind::continuous, 0.05f, 8.0f, "Hz", nullptr, 0.5f, ParamCurve::exponential},
     {Param::chorusDepth, "CH DEPTH", ParamKind::continuous, 0.0f,  1.0f, "",  nullptr, 0.5f},
     {Param::chorusMix,   "CH MIX",   ParamKind::continuous, 0.0f,  1.0f, "",  nullptr, 0.3f},
-    {Param::delayTime,   "DL TIME",  ParamKind::continuous, 0.01f, 1.4f, "s", nullptr, 0.3f},
+    {Param::delayTime,   "DL TIME",  ParamKind::continuous, 0.01f, 1.4f, "s", nullptr, 0.3f, ParamCurve::exponential},
     {Param::delayFb,     "DL FB",    ParamKind::continuous, 0.0f,  1.1f, "",  nullptr, 0.35f},
     {Param::delayMix,    "DL MIX",   ParamKind::continuous, 0.0f,  1.0f, "",  nullptr, 0.0f},
     {Param::delayStereo, "DL ST",    ParamKind::toggle,     0.0f,  1.0f, "",  detail::offOn, 1.0f},
@@ -177,6 +194,8 @@ inline const ParamInfo* paramInfo(Param id) {
 inline float paramToValue(const ParamInfo& info, std::uint16_t raw) {
     if (info.kind == ParamKind::continuous) {
         const float t = static_cast<float>(raw) / 65535.0f;
+        if (info.curve == ParamCurve::exponential)
+            return info.min * std::pow(info.max / info.min, t);
         return info.min + t * (info.max - info.min);
     }
     if (info.kind == ParamKind::toggle) return raw > 32767 ? 1.0f : 0.0f;
@@ -187,7 +206,11 @@ inline float paramToValue(const ParamInfo& info, std::uint16_t raw) {
 inline std::uint16_t paramFromValue(const ParamInfo& info, float value) {
     if (info.kind == ParamKind::continuous) {
         const float span = info.max - info.min;
-        float t = span != 0.0f ? (value - info.min) / span : 0.0f;
+        float t;
+        if (info.curve == ParamCurve::exponential)
+            t = value > 0.0f ? std::log(value / info.min) / std::log(info.max / info.min) : 0.0f;
+        else
+            t = span != 0.0f ? (value - info.min) / span : 0.0f;
         if (t < 0.0f) t = 0.0f;
         if (t > 1.0f) t = 1.0f;
         return static_cast<std::uint16_t>(t * 65535.0f + 0.5f);

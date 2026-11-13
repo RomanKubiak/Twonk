@@ -18,7 +18,7 @@ INC       = -I../include -Istub
 SRC = ../src/Engine.cpp ../src/Dsp.cpp ../src/Bbd.cpp ../src/Chorus.cpp ../src/Mixer.cpp
 
 # the bump allocator never frees, which is the point, so leak checking is off
-test: test_handoff test_proto test_duo test_params test_filter test_vca test_mod test_drive
+test: test_handoff test_proto test_duo test_params test_filter test_vca test_mod test_drive test_levels
 	ASAN_OPTIONS=detect_leaks=0 ./test_handoff
 	./test_proto
 	ASAN_OPTIONS=detect_leaks=0 ./test_duo
@@ -27,6 +27,7 @@ test: test_handoff test_proto test_duo test_params test_filter test_vca test_mod
 	ASAN_OPTIONS=detect_leaks=0 ./test_vca
 	ASAN_OPTIONS=detect_leaks=0 ./test_mod
 	ASAN_OPTIONS=detect_leaks=0 ./test_drive
+	ASAN_OPTIONS=detect_leaks=0 ./test_levels
 
 test_handoff: test_handoff.cpp stub/psram_stub.cpp $(SRC) $(ALLSRC)
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_handoff.cpp stub/psram_stub.cpp $(SRC) -lm
@@ -52,7 +53,10 @@ test_mod: test_mod.cpp $(ALLSRC)
 test_drive: test_drive.cpp $(ALLSRC)
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_drive.cpp ../src/Drive.cpp -lm
 
+test_levels: test_levels.cpp stub/psram_stub.cpp $(SRC) $(ALLSRC)
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_levels.cpp stub/psram_stub.cpp $(SRC) -lm
+
 clean:
-	rm -f test_handoff test_proto test_duo test_params test_filter test_vca test_mod test_drive
+	rm -f test_handoff test_proto test_duo test_params test_filter test_vca test_mod test_drive test_levels test_levels
 
 .PHONY: test clean

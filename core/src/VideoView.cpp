@@ -1,5 +1,7 @@
 #include "VideoView.hpp"
 
+#include "Widgets/Overlay.hpp"
+
 #include "ModSources.hpp"
 #include "Parameters.hpp"
 #include "Theme.hpp"
@@ -27,42 +29,6 @@ void meter(ImVec2 min, ImVec2 max, float value01)
     const float x = min.x + (max.x - min.x) * std::clamp(value01, 0.0f, 1.0f);
     if (x > min.x + 1.0f)
         drawList->AddRectFilled(min, ImVec2(x, max.y), Theme::accent(0.85f), Theme::px(3.0f));
-}
-
-/// @brief Opaque full-view overlay with a centred panel, a title and a CLOSE button, as the
-///        sequencer's machine picker. @return the panel's content rect (below the title).
-/// @note Opens a child window: the caller must call ImGui::EndChild().
-ImVec4 beginOverlay(const char* id, ImVec2 pos, ImVec2 size, const char* title, bool& open)
-{
-    ImGui::SetCursorScreenPos(pos);
-    ImGui::BeginChild(id, size, ImGuiChildFlags_None,
-                      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoBackground);
-    ImDrawList* drawList = ImGui::GetWindowDrawList();
-    const ImVec2 farCorner(pos.x + size.x, pos.y + size.y);
-    drawList->AddRectFilled(pos, farCorner, Theme::background());
-    drawList->AddRectFilled(pos, farCorner, Theme::ink(Theme::idleAlpha));
-
-    const float pad = Theme::px(14.0f);
-    const ImVec2 panelMin(pos.x + pad, pos.y + pad);
-    const ImVec2 panelMax(pos.x + size.x - pad, pos.y + size.y - pad);
-    ImGui::SetCursorScreenPos(pos);
-    ImGui::SetNextItemAllowOverlap();  // without this it takes the touches of everything on top of it
-    if (ImGui::InvisibleButton("backdrop", size) && widgets::isTap()) {
-        const ImVec2 m = ImGui::GetIO().MousePos;
-        if (m.x < panelMin.x || m.x > panelMax.x || m.y < panelMin.y || m.y > panelMax.y)
-            open = false;
-    }
-    drawList->AddRectFilled(panelMin, panelMax, Theme::background(), Theme::px(9.0f));
-    drawList->AddRect(panelMin, panelMax, Theme::ink(Theme::outlineAlpha), Theme::px(9.0f), Theme::px(2.0f));
-
-    const float headH = Theme::px(44.0f);
-    widgets::textLeft(ImVec2(panelMin.x + pad, panelMin.y), ImVec2(panelMax.x, panelMin.y + headH), title,
-                      Theme::px(17.0f), Theme::ink(Theme::textAlpha));
-    const float closeW = Theme::px(80.0f);
-    ImGui::SetCursorScreenPos(ImVec2(panelMax.x - pad - closeW, panelMin.y + Theme::px(6.0f)));
-    if (widgets::button("close", "CLOSE", ImVec2(closeW, Theme::px(32.0f))))
-        open = false;
-    return ImVec4(panelMin.x + pad, panelMin.y + headH, panelMax.x - pad, panelMax.y - pad);
 }
 
 std::string upper(const std::string& s)
@@ -370,7 +336,7 @@ void VideoView::drawEditor(int slot, ImVec2 pos, ImVec2 size)
 
 void VideoView::drawShaderPicker(ImVec2 pos, ImVec2 size)
 {
-    const ImVec4 in = beginOverlay("shaderpicker", pos, size, "SHADER", shaderPickerOpen);
+    const ImVec4 in = widgets::beginOverlay("shaderpicker", pos, size, "SHADER", shaderPickerOpen);
     const ImVec2 listMin(in.x, in.y);
     const ImVec2 listSize(in.z - in.x, in.w - in.y);
     {
@@ -407,7 +373,7 @@ void VideoView::drawShaderPicker(ImVec2 pos, ImVec2 size)
 
 void VideoView::drawSourcePicker(int slot, ImVec2 pos, ImVec2 size)
 {
-    const ImVec4 in = beginOverlay("sourcepicker", pos, size, "SOURCE", sourcePickerOpen);
+    const ImVec4 in = widgets::beginOverlay("sourcepicker", pos, size, "SOURCE", sourcePickerOpen);
     const std::vector<std::string>& groups = sources.groups();
     pickerGroup = std::clamp(pickerGroup, 0, std::max(0, static_cast<int>(groups.size()) - 1));
     const int selected = video.routeSource(slot, pickerRoute);

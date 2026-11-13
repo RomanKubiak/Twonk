@@ -101,6 +101,7 @@ add_executable(groovecan
     src/OdysseyLink.cpp
     src/Seq1601.cpp
     src/SynthPatches.cpp
+    src/SynthPresets.cpp
     src/SynthPattern.cpp
     src/SynthPlayer.cpp
     src/SynthView.cpp
@@ -108,6 +109,7 @@ add_executable(groovecan
     src/Widgets/Text.cpp
     src/Widgets/Button.cpp
     src/Widgets/IconButton.cpp
+    src/Widgets/Overlay.cpp
     src/Widgets/HexStep.cpp
     src/Widgets/HexOptions.cpp
     src/Widgets/Stepper.cpp
