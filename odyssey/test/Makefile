@@ -6,6 +6,9 @@
 #   make clean
 CXXFLAGS ?= -O1 -g -std=c++17 -Wall -Wextra -Werror
 SAN       = -fsanitize=address,undefined
+# Dsp.cpp #includes the other DSP sources, so depend on all of them: naming
+# only Dsp.cpp once let a Filter.cpp change through and tests ran stale.
+ALLSRC    = $(wildcard ../src/*.cpp) $(wildcard ../include/*.hpp)
 INC       = -I../include -Istub
 
 # The same set CMakeLists.txt compiles, minus the entry point and the USB/I2S/
@@ -23,22 +26,22 @@ test: test_handoff test_proto test_duo test_params test_filter test_vca
 	ASAN_OPTIONS=detect_leaks=0 ./test_filter
 	ASAN_OPTIONS=detect_leaks=0 ./test_vca
 
-test_handoff: test_handoff.cpp stub/psram_stub.cpp $(SRC) $(wildcard ../include/*.hpp)
+test_handoff: test_handoff.cpp stub/psram_stub.cpp $(SRC) $(ALLSRC)
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_handoff.cpp stub/psram_stub.cpp $(SRC) -lm
 
 test_proto: test_proto.cpp ../include/Proto.hpp ../include/Config.hpp
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_proto.cpp
 
-test_duo: test_duo.cpp ../src/Dsp.cpp $(wildcard ../include/*.hpp)
+test_duo: test_duo.cpp $(ALLSRC)
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_duo.cpp ../src/Dsp.cpp -lm
 
-test_params: test_params.cpp stub/psram_stub.cpp $(SRC) $(wildcard ../include/*.hpp)
+test_params: test_params.cpp stub/psram_stub.cpp $(SRC) $(ALLSRC)
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_params.cpp stub/psram_stub.cpp $(SRC) -lm
 
-test_filter: test_filter.cpp ../src/Filter.cpp $(wildcard ../include/*.hpp)
+test_filter: test_filter.cpp $(ALLSRC)
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_filter.cpp ../src/Filter.cpp -lm
 
-test_vca: test_vca.cpp ../src/Dsp.cpp $(wildcard ../include/*.hpp)
+test_vca: test_vca.cpp $(ALLSRC)
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_vca.cpp ../src/Dsp.cpp -lm
 
 clean:

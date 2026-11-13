@@ -72,13 +72,13 @@ int main()
     ck("at low level the voice is linear",
        std::fabs(small / tiny - 2.0f) < 2.0f * 0.02f);
 
-    // Reported rather than asserted: most of what is lost here is the ladder
-    // saturating its own input, not the VCA. At 0.5 the OTA alone gives up well
-    // under one percent, so the filter is doing the squashing - it runs its tanh
-    // at unity scale, where a nominal signal is already into the bend.
+    // The filter is padded like the VCA, so a nominal signal stays in the straight
+    // part. This used to read x4.70, nearly all of it the ladder saturating its own
+    // input at unity scale; asserted now so it cannot drift back.
     const float quiet = voiceRms(0.1f, 0.0f, 0.0f, 1.0f);
     const float half  = voiceRms(0.5f, 0.0f, 0.0f, 1.0f);
     std::printf("   0.1 -> 0.5 on one source: x%.3f (linear would be x5)\n", half / quiet);
+    ck("one oscillator at a normal level is barely bent", half / quiet > 4.9f);
 
     const float one  = voiceRms(1.0f, 0.0f, 0.0f, 1.0f);
     const float all  = voiceRms(1.0f, 1.0f, 1.0f, 1.0f);

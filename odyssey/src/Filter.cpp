@@ -9,6 +9,22 @@ namespace odyssey {
 namespace {
 constexpr float filterPi = 3.14159265358979323846f;
 constexpr float maxReso = 3.99f;    ///< feedback at reso = 1; 4 is the self-oscillation point
+
+/// How hard the signal hits the filter's own saturation.
+///
+/// The tanh here is a long-tailed pair, the same shape and the same 2Vt as the
+/// VCA's OTA, and like the VCA the board pads the signal down before it so a
+/// normal level sits in the straight part of the curve. Running it at unity
+/// instead - which is what this did - put a nominal signal a seventh of the way
+/// into the bend before anything had been asked for: one oscillator at 0.5 came
+/// out at 0.46, and a loaded mixer was flattened to unity no matter how much was
+/// in it, which is most of the point of having a mixer.
+///
+/// The figure is the VCA's, because both sit at the same internal level and are
+/// the same circuit. Small signals pass; three sources at once give up about a
+/// fifth; the saturation still bounds self-oscillation, now at 1/drive.
+constexpr float ladderDrive = 0.318f;
+constexpr float ladderNorm = 1.0f / ladderDrive;
 }
 
 void Filter::init(float fsHz) {
@@ -70,7 +86,7 @@ void Filter::setCoeffs(float cutoff, float reso, float hpf, VcfType type) {
 float Filter::process(float in) {
     if (twoPole) {
         // Topology-preserving state variable; s[0] and s[1] are its integrators.
-        const float x = fast::tanh(in);
+        const float x = fast::tanh(in * ladderDrive) * ladderNorm;
         const float v3 = x - s[1];
         const float v1 = svfA1 * s[0] + svfA2 * v3;
         const float v2 = s[1] + svfA2 * s[0] + svfA3 * v3;
@@ -78,7 +94,7 @@ float Filter::process(float in) {
         s[1] = 2.0f * v2 - s[1];
         // the band-pass integrator carries the resonance, so that is what has to be
         // kept in bounds for the filter to sing rather than blow up
-        s[0] = fast::tanh(s[0] * 0.25f) * 4.0f;
+        s[0] = fast::tanh(s[0] * ladderDrive) * ladderNorm;
         float out = v2;
         if (hpOn) {
             const float hp = hpAlpha * (hpPrevOut + out - hpPrevIn);
@@ -98,7 +114,8 @@ float Filter::process(float in) {
     const float S = twoPole ? oneMinusG * (s[0] * g + s[1])
                             : oneMinusG * (((s[0] * g + s[1]) * g + s[2]) * g + s[3]);
     float u = (in * makeUp - k * S) * resoNorm;
-    u = fast::tanh(u);          // the ladder's own saturation, and the self-osc limiter
+    u = fast::tanh(u * ladderDrive) * ladderNorm;   // the pair's own saturation,
+                                                    // and what bounds self-oscillation
 
     float x = u;
     for (int i = 0; i < stages; i++) {
