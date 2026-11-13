@@ -61,6 +61,7 @@ inline const char* const subOctNames[] = {"-1 OCT", "-2 OCT", nullptr};
 inline const char* const pinkNames[] = {"WHITE", "PINK", nullptr};
 inline const char* const gateAdsr[] = {"GATE", "ADSR", nullptr};
 inline const char* const monoDuo[] = {"MONO", "DUO", nullptr};
+inline const char* const vcfTypeNames[] = {"I 12", "II 24", "III 24", nullptr};
 
 }  // namespace detail
 
@@ -100,6 +101,7 @@ inline constexpr ParamInfo paramInfoTable[] = {
     // --- envelopes, voicing -------------------------------------------------
     {Param::vcaAdsr,  "VCA",     ParamKind::choice,       0.0f,  1.0f, "",   detail::gateAdsr, 1.0f},
     {Param::duoMode,  "VOICE",   ParamKind::choice,       0.0f,  1.0f, "",   detail::monoDuo, 0.0f},
+    {Param::vcfType,  "VCF TYPE", ParamKind::choice,      0.0f,  2.0f, "",   detail::vcfTypeNames, 1.0f},
     {Param::adsrA,    "ATTACK",  ParamKind::continuous,   0.001f, 4.0f, "s", nullptr, 0.005f},
     {Param::adsrD,    "DECAY",   ParamKind::continuous,   0.001f, 4.0f, "s", nullptr, 0.15f},
     {Param::adsrS,    "SUSTAIN", ParamKind::continuous,   0.0f,  1.0f, "",   nullptr, 0.7f},

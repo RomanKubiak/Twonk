@@ -51,6 +51,7 @@ int main() {
         {Param::hpf,      [&] { return e.voicePatch(0).filter.hpf; }},
         {Param::vcaAdsr,  [&] { return e.voicePatch(0).vcaAdsr ? 1.0f : 0.0f; }},
         {Param::duoMode,  [&] { return e.voicePatch(0).duo ? 1.0f : 0.0f; }},
+        {Param::vcfType,  [&] { return static_cast<float>(e.voicePatch(0).filter.type); }},
         {Param::adsrA,    [&] { return e.voicePatch(0).adsr.attack; }},
         {Param::adsrD,    [&] { return e.voicePatch(0).adsr.decay; }},
         {Param::adsrS,    [&] { return e.voicePatch(0).adsr.sustain; }},

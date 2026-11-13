@@ -42,6 +42,7 @@ enum class Param : std::uint16_t {
     modBase,
     modEnd = modBase + modSlots * 3,    ///< one past the mod matrix
     duoMode = modEnd,                   ///< appended after it, so ids stay stable
+    vcfType,                            ///< which of the three filters the Odyssey had
     count,                              ///< one past the last per-voice parameter
 
     // --- global (addressed with voice = globalVoice) ---

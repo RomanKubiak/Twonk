@@ -4,6 +4,8 @@
 
 #include <array>
 
+#include "Patch.hpp"
+
 namespace odyssey {
 
 /// @brief ARP-4075-style transistor-ladder low-pass that self-oscillates near
@@ -24,7 +26,8 @@ public:
     /// @param cutoff cutoff frequency in Hz (clamped to the stable range).
     /// @param reso resonance, 0..1 (near 1 it self-oscillates).
     /// @param hpf high-pass corner in Hz (0 = bypass).
-    void setCoeffs(float cutoff, float reso, float hpf);
+    /// @param type which of the instrument's three filters to be.
+    void setCoeffs(float cutoff, float reso, float hpf, VcfType type);
 
     /// @brief Process one sample with the current coefficients. Audio rate.
     /// @param in input sample.
@@ -38,6 +41,10 @@ private:
     float gPow4 = 0.0f;         ///< g^4, the chain's instantaneous gain
     float k = 0.0f;             ///< resonance feedback, 0..4
     std::array<float, 4> s{};   ///< the four integrator states
+    VcfType kind = VcfType::ladder;
+    bool twoPole = false;       ///< run as the state-variable two-pole
+    float makeUp = 1.0f;        ///< low end the resonance takes away, given back
+    float svfA1 = 0.0f, svfA2 = 0.0f, svfA3 = 0.0f;   ///< two-pole integrator gains
     bool hpOn = false;
     float hpAlpha = 0.0f;
     float hpPrevIn = 0.0f;

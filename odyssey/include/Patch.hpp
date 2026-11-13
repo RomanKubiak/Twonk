@@ -70,8 +70,23 @@ struct SubPatch {
     float level = 0.0f;
 };
 
-/// @brief VCF settings (24 dB/oct LP that self-oscillates, plus a static HPF).
+/// @brief Which filter the instrument was built with.
+///
+/// The service manual puts it plainly for the Odyssey-II: "Uses 24db/octave filter in
+/// place of 12db/octave". The Mk I had the two-pole 4023, which is the one usually
+/// called the most ARP-sounding of them; the Mk II had the 4035 ladder, which loses low
+/// end as resonance comes up the way a transistor ladder does; the Mk III's 4075 keeps
+/// more of it. The 4023 and 4075 modules are potted, so the first is modelled from its
+/// slope and the last two differ by how much they give the bass back.
+enum class VcfType : std::uint8_t {
+    twelve = 0,   ///< 4023, two poles
+    ladder,       ///< 4035, four poles, thins out with resonance
+    arp4075,      ///< 4075, four poles, keeps its low end
+};
+
+/// @brief VCF settings (a low-pass that self-oscillates, plus a static HPF).
 struct FilterPatch {
+    VcfType type = VcfType::ladder;  ///< which filter; the four-pole is what we had
     float cutoff = 4000.0f; ///< Hz
     float reso = 0.2f;      ///< 0..1 (>~0.9 self-oscillates)
     float kbdTrack = 0.5f;  ///< keyboard tracking of cutoff, 0..1

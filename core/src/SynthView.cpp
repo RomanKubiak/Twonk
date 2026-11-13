@@ -104,7 +104,7 @@ constexpr Module lfoModules[] = {
 
 // --- filter -----------------------------------------------------------------
 constexpr Column vcfCols[] = {
-    {"CUTOFF", Param::cutoff,   false, none,     nullptr, widgets::CapColour::grey},
+    {"CUTOFF", Param::cutoff,   false, Param::vcfType, "TYPE", widgets::CapColour::grey},
     {"RESO",   Param::reso,     false, none,     nullptr, widgets::CapColour::grey},
     {"KBD",    Param::kbdTrack, false, none,     nullptr, widgets::CapColour::grey},
     {"FM",     fmDepth(4),      true,  fmSrc(4), "SRC", widgets::CapColour::salmon},

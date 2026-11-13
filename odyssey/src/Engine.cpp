@@ -220,6 +220,7 @@ void Engine::applyParam(std::uint8_t voice, std::uint16_t param, std::uint16_t v
         case Param::hpf:      p.filter.hpf = frange(value, 0.0f, 2000.0f); break;
         case Param::vcaAdsr:  p.vcaAdsr = value > 32767; break;
         case Param::duoMode:  p.duo = value > 32767; break;
+        case Param::vcfType:  p.filter.type = static_cast<VcfType>(choiceOf(value, 3)); break;
         case Param::adsrA:    p.adsr.attack = frange(value, 0.001f, 4.0f); break;
         case Param::adsrD:    p.adsr.decay = frange(value, 0.001f, 4.0f); break;
         case Param::adsrS:    p.adsr.sustain = f01(value); break;

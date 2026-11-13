@@ -174,7 +174,7 @@ Voice::Controls Voice::updateControls(float clockPhase, bool shMidiEdge, int sam
     // --- filter -------------------------------------------------------------
     const float kbdTrk = fast::semitones(p.filter.kbdTrack * (static_cast<float>(note) - 60.0f));
     const float cutoff = p.filter.cutoff * kbdTrk * fast::exp2(dst[idx(ModDst::cutoff)] * 4.0f);
-    filt.setCoeffs(cutoff, p.filter.reso, p.filter.hpf);
+    filt.setCoeffs(cutoff, p.filter.reso, p.filter.hpf, p.filter.type);
     return c;
 }
 

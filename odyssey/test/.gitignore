@@ -2,3 +2,4 @@ test_handoff
 test_proto
 test_duo
 test_params
+test_filter
