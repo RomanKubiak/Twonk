@@ -55,6 +55,11 @@ void Filter::setCoeffs(float cutoff, float reso, float hpf, VcfType type) {
         case VcfType::arp4075: makeUp = 1.0f + 0.60f * k; break;
     }
 
+    // The zero-delay feedback solve divides by this, and nothing in it changes
+    // between samples - so it is worked out here rather than 48000 times a second
+    // in every voice. A float divide is not pipelined on this core.
+    resoNorm = 1.0f / (1.0f + k * (twoPole ? g * g : gPow4));
+
     hpOn = hpf > 20.0f;
     if (hpOn) {
         const float rc = 1.0f / (2.0f * filterPi * hpf);
@@ -92,8 +97,7 @@ float Filter::process(float in) {
     const int stages = twoPole ? 2 : 4;
     const float S = twoPole ? oneMinusG * (s[0] * g + s[1])
                             : oneMinusG * (((s[0] * g + s[1]) * g + s[2]) * g + s[3]);
-    const float gPow = twoPole ? g * g : gPow4;
-    float u = (in * makeUp - k * S) / (1.0f + k * gPow);
+    float u = (in * makeUp - k * S) * resoNorm;
     u = fast::tanh(u);          // the ladder's own saturation, and the self-osc limiter
 
     float x = u;

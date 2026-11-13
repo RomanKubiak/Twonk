@@ -8,6 +8,16 @@ namespace odyssey {
 
 namespace {
 
+/// The CA3080's input scaling, worked out from the board rather than chosen.
+///
+/// The pad in front of it is 3.3k / (1M + 3.3k), so a full-scale signal of about
+/// 5 V reaches the pair as some 16 mV, against the 2Vt = 51.7 mV that sets the
+/// width of the tanh. Our samples are normalised to +-1 for that same 5 V, which
+/// leaves the argument as x * 5 / (304 * 0.0517) = x * 0.318. Small signals pass
+/// at unity; it is the loud ones that round over.
+constexpr float otaDrive = 0.318f;
+constexpr float otaNorm = 1.0f / otaDrive;
+
 float noteToHz(float note) {
     return 440.0f * fast::semitones(note - 69.0f);
 }
@@ -215,9 +225,20 @@ void Voice::renderBlock(float* out, int frames, float clockPhase, bool shMidiEdg
             const float mixed = s1 * p.mixVco1 + s2 * p.mixVco2 + ssub * p.sub.level
                               + nz * p.noiseLevel + ring * p.ringLevel;
 
-            float v = filt.process(mixed);
-            v *= amp > 0.0f ? amp : 0.0f;
-            out[base + i] = drv.process(v, p.drive);
+            // The VCA is a CA3080 operational transconductance amplifier, and its
+            // output current is Iabc * tanh(Vd / 2Vt): the control sets the gain,
+            // while the audio goes through the long-tailed pair's tanh on the way
+            // in. So the shaping happens before the gain, not after it - a quiet
+            // note is shaped the same as a loud one, because the input stage sees
+            // the filter's output whatever the envelope is doing.
+            //
+            // On the board the input is padded hard before the OTA (a 1M series
+            // into a 3.3k shunt), which keeps a single oscillator near the linear
+            // part of the curve. It only starts to bite when the mixer is carrying
+            // several sources at once - which is exactly when an Odyssey stops
+            // getting louder and starts getting thick.
+            const float v = fast::tanh(filt.process(mixed) * otaDrive) * otaNorm;
+            out[base + i] = drv.process(v * (amp > 0.0f ? amp : 0.0f), p.drive);
         }
     }
 

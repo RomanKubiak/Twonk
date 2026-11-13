@@ -70,14 +70,42 @@ inline float sinTurns(float t) {
 /// @brief cos(2*pi*t) for @p t in turns.
 inline float cosTurns(float t) { return sinTurns(t + 0.25f); }
 
+/// @brief How many points the tanh table holds over [0, @ref tanhLimit].
+inline constexpr int tanhPoints = 256;
+/// @brief Beyond this, tanh is 1 to well inside a 16-bit sample.
+inline constexpr float tanhLimit = 5.0f;
+
+/// @brief tanh sampled at compile time, for @ref tanh to interpolate.
+///
+/// The rational below is the one this used to evaluate per sample. It costs a
+/// float divide, which is neither cheap nor pipelined on this core, and the
+/// filter and the VCA now want a tanh each per sample per voice - enough to
+/// measure. Evaluating it once per table entry at compile time and interpolating
+/// at run time gives the same curve for about a third of the work.
+struct TanhTable {
+    float v[tanhPoints + 1];
+    constexpr TanhTable() : v() {
+        for (int i = 0; i <= tanhPoints; i++) {
+            const float x = tanhLimit * static_cast<float>(i) / static_cast<float>(tanhPoints);
+            const float x2 = x * x;
+            const float num = x * (135135.0f + x2 * (17325.0f + x2 * (378.0f + x2)));
+            const float den = 135135.0f + x2 * (62370.0f + x2 * (3150.0f + x2 * 28.0f));
+            v[i] = num / den;
+        }
+    }
+};
+inline constexpr TanhTable tanhTable{};
+
 /// @brief tanh(x), saturating beyond |x| = 5.
 inline float tanh(float x) {
-    if (x > 5.0f) return 1.0f;
-    if (x < -5.0f) return -1.0f;
-    const float x2 = x * x;
-    const float num = x * (135135.0f + x2 * (17325.0f + x2 * (378.0f + x2)));
-    const float den = 135135.0f + x2 * (62370.0f + x2 * (3150.0f + x2 * 28.0f));
-    return num / den;
+    const bool negative = x < 0.0f;
+    const float a = negative ? -x : x;
+    if (a >= tanhLimit) return negative ? -1.0f : 1.0f;
+    const float s = a * (static_cast<float>(tanhPoints) / tanhLimit);
+    const auto i = static_cast<int>(s);
+    const float f = s - static_cast<float>(i);
+    const float y = tanhTable.v[i] + f * (tanhTable.v[i + 1] - tanhTable.v[i]);
+    return negative ? -y : y;
 }
 
 /// @brief The bilinear pre-warp tan(pi * cutoff / fs), for cutoff below fs/2.

@@ -45,6 +45,7 @@ private:
     bool twoPole = false;       ///< run as the state-variable two-pole
     float makeUp = 1.0f;        ///< low end the resonance takes away, given back
     float svfA1 = 0.0f, svfA2 = 0.0f, svfA3 = 0.0f;   ///< two-pole integrator gains
+    float resoNorm = 1.0f;      ///< 1 / (1 + k * g^poles), which the control rate knows
     bool hpOn = false;
     float hpAlpha = 0.0f;
     float hpPrevIn = 0.0f;
