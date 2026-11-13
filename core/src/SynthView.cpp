@@ -971,19 +971,30 @@ void SynthView::drawPresetPicker(ImVec2 pos, ImVec2 size)
     std::snprintf(title, sizeof title, "PRESET  ->  VOICE %d", voice + 1);
     const ImVec4 in = widgets::beginOverlay("synthpreset", pos, size, title, presetPickerOpen);
 
+    // A scrolling list with a wide scrollbar, as the settings device list: the
+    // panel is shorter than the presets are tall, and on the touch panel the bar
+    // is far easier to drag than flicking rows that are themselves buttons.
+    const float scrollbar = Theme::px(28.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarSize, scrollbar);
+    ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarRounding, Theme::px(6.0f));
+    ImGui::PushStyleColor(ImGuiCol_ScrollbarBg, Theme::ink(Theme::idleAlpha * 0.6f));
+    ImGui::PushStyleColor(ImGuiCol_ScrollbarGrab, Theme::ink(Theme::outlineAlpha));
+    ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabHovered, Theme::ink(Theme::touchedAlpha));
+    ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabActive, Theme::ink(Theme::enabledAlpha));
+
+    ImGui::SetCursorScreenPos(ImVec2(in.x, in.y));
+    ImGui::BeginChild("presetlist", ImVec2(in.z - in.x, in.w - in.y), ImGuiChildFlags_None,
+                      ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_AlwaysVerticalScrollbar);
+    const ImVec2 origin = ImGui::GetCursorScreenPos();   // scroll-adjusted
+
     const float gap = Theme::px(6.0f);
-    const float rowH = Theme::px(46.0f);
-    const float nameW = Theme::px(96.0f);
-    // Two columns: eight of these do not fit down one side of a 480-line screen.
-    const int cols = 2;
-    const float cellW = (in.z - in.x - static_cast<float>(cols - 1) * gap) / static_cast<float>(cols);
+    const float rowH = Theme::px(44.0f);
+    const float nameW = Theme::px(112.0f);
+    const float width = in.z - in.x - scrollbar;
+    float y = origin.y;
     for (std::size_t i = 0; i < synthPresetCount(); ++i) {
         const SynthPreset& preset = synthPresets()[i];
-        const int col = static_cast<int>(i) % cols;
-        const int row = static_cast<int>(i) / cols;
-        const float x = in.x + static_cast<float>(col) * (cellW + gap);
-        const float y = in.y + gap + static_cast<float>(row) * (rowH + gap);
-        ImGui::SetCursorScreenPos(ImVec2(x, y));
+        ImGui::SetCursorScreenPos(ImVec2(origin.x, y));
         ImGui::PushID(static_cast<int>(i));
         if (widgets::button("preset", preset.name, ImVec2(nameW, rowH))) {
             applySynthPreset(patches, voice, i);
@@ -992,8 +1003,16 @@ void SynthView::drawPresetPicker(ImVec2 pos, ImVec2 size)
         }
         ImGui::PopID();
         // the blurb says what the preset is for, which is the point of having them
-        widgets::textLeft(ImVec2(x + nameW + gap, y), ImVec2(x + cellW, y + rowH), preset.blurb,
-                          Theme::px(12.0f), Theme::ink(Theme::textAlpha));
+        widgets::textLeft(ImVec2(origin.x + nameW + gap, y), ImVec2(origin.x + width, y + rowH),
+                          preset.blurb, Theme::px(13.0f), Theme::ink(Theme::textAlpha));
+        y += rowH + gap;
     }
+    // reserve the scrolled height so the list can actually scroll
+    ImGui::SetCursorScreenPos(ImVec2(origin.x, y));
+    ImGui::Dummy(ImVec2(width, gap));
+    ImGui::EndChild();
+
+    ImGui::PopStyleColor(4);
+    ImGui::PopStyleVar(2);
     ImGui::EndChild();  // overlay
 }
