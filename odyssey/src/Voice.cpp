@@ -205,8 +205,15 @@ void Voice::renderBlock(float* out, int frames, float clockPhase, bool shMidiEdg
             const float ssub = osub.square(c.incSub);
             const float nz = p.noisePink ? pinkNoise(noiseSeed, pinkState) : whiteNoise(noiseSeed);
 
+            // The ring modulator is the two VCOs' square outputs through a CMOS
+            // gate, not a multiplier across the selected waveforms. XOR of two
+            // logic levels is the product of two +-1 squares, so that is what this
+            // is - and it is why the Odyssey's ring mod is clangorous rather than
+            // smooth, and why it works the same whatever the waveform switches say.
+            const float ring = o1.pulseOut() * o2.pulseOut();
+
             const float mixed = s1 * p.mixVco1 + s2 * p.mixVco2 + ssub * p.sub.level
-                              + nz * p.noiseLevel + (s1 * s2) * p.ringLevel;
+                              + nz * p.noiseLevel + ring * p.ringLevel;
 
             float v = filt.process(mixed);
             v *= amp > 0.0f ? amp : 0.0f;

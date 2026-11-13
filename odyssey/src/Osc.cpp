@@ -27,6 +27,7 @@ float polyBlep(float t, float dt) {
 void Osc::init(float) {
     phase = 0.0f;
     wrapped = false;
+    lastPulse = 0.0f;
 }
 
 float Osc::advance(float inc) {
@@ -54,6 +55,7 @@ float Osc::render(float inc, OscWave wave, float mix, float pw) {
     float t2 = t - pw;
     if (t2 < 0.0f) t2 += 1.0f;
     pulse -= polyBlep(t2, dt);
+    lastPulse = pulse;          // kept for the ring modulator, whatever wave is selected
 
     switch (wave) {
         case OscWave::tri:  return 2.0f * std::fabs(saw) - 1.0f;

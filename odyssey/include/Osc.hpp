@@ -25,6 +25,15 @@ public:
     /// @return a sample in [-1, 1].
     float render(float inc, OscWave wave, float mix, float pw);
 
+    /// @brief This oscillator's pulse output from the last @ref render, whatever
+    /// waveform was selected.
+    ///
+    /// The Odyssey's ring modulator is a CMOS gate across the two VCOs' square
+    /// outputs, not a four-quadrant multiplier across whatever the waveform
+    /// switches are set to - so the pulse is always there to be taken, even when
+    /// the VCO is set to saw, triangle or sine.
+    float pulseOut() const { return lastPulse; }
+
     /// @brief A plain band-limited square (used by the sub oscillator).
     /// @param inc phase increment per sample, in turns.
     /// @return a sample in [-1, 1].
@@ -39,6 +48,7 @@ private:
 
     float phase = 0.0f;         ///< 0..1
     bool wrapped = false;       ///< set the sample the phase wrapped
+    float lastPulse = 0.0f;     ///< the pulse output of the last render, for the ring mod
 };
 
 }  // namespace odyssey
