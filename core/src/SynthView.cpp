@@ -88,6 +88,7 @@ constexpr Column lfoCols[] = {
     {"RATE MOD", fmDepth(6),  true,  fmSrc(6),        "SRC", widgets::CapColour::salmon},
 };
 constexpr Column shCols[] = {
+    {"OUTPUT LAG", Param::shLag, false, none, nullptr, widgets::CapColour::yellow},
     {nullptr, none, false, Param::shSrc, "SOURCE", widgets::CapColour::yellow},
     {nullptr, none, false, Param::shClk, "CLOCK", widgets::CapColour::yellow},
     {nullptr, none, false, Param::shDiv, "DIV", widgets::CapColour::yellow},

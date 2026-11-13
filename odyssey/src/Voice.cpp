@@ -15,6 +15,15 @@ namespace {
 /// width of the tanh. Our samples are normalised to +-1 for that same 5 V, which
 /// leaves the argument as x * 5 / (304 * 0.0517) = x * 0.318. Small signals pass
 /// at unity; it is the loud ones that round over.
+/// The VCF control mixer's input resistors, as a weight.
+///
+/// On board C-II the keyboard and the envelope reach the cutoff summing amp
+/// through 100K while the sample & hold reaches it through 33K, against an
+/// 88.7K feedback - so at the same slider position the sample & hold has about
+/// three times their authority over the cutoff. That belongs to the mixer, not
+/// to the slider, which is why it is here and not in the depth.
+constexpr float shCutoffWeight = 100.0f / 33.0f;
+
 constexpr float otaDrive = 0.318f;
 constexpr float otaNorm = 1.0f / otaDrive;
 
@@ -156,13 +165,23 @@ Voice::Controls Voice::updateControls(float clockPhase, bool shMidiEdge, int sam
     const float shInSrc = src[idx(p.sh.source)];
     const bool lfoWrapped = lfo.phase() < lfo.prevPhase();
     const bool edge = (p.sh.clock == ShClock::midi) ? shMidiEdge : lfoWrapped;
-    src[idx(ModSrc::sh)] = lfo.sampleHold(shInSrc, edge);
+    // The lag runs at the control rate, which is plenty for a slew measured in
+    // tens of milliseconds and up.
+    const float lagSeconds = p.sh.lag * p.sh.lag * 0.5f;   // 0 to half a second
+    const float controlRate = fs / static_cast<float>(controlBlock);
+    const float lagCoef = lagSeconds < 1e-4f
+                            ? 1.0f
+                            : 1.0f - fast::exp(-1.0f / (lagSeconds * controlRate));
+    src[idx(ModSrc::sh)] = lfo.sampleHold(shInSrc, edge, lagCoef);
 
     // --- sum the mod matrix per destination --------------------------------
     float dst[static_cast<int>(ModDst::count)] = {0};
-    for (const ModSlot& m : p.mods)
-        if (m.depth != 0.0f)
-            dst[idx(m.dst)] += m.depth * src[idx(m.src)];
+    for (const ModSlot& m : p.mods) {
+        if (m.depth == 0.0f) continue;
+        float amount = m.depth * src[idx(m.src)];
+        if (m.dst == ModDst::cutoff && m.src == ModSrc::sh) amount *= shCutoffWeight;
+        dst[idx(m.dst)] += amount;
+    }
 
     // --- pitch --------------------------------------------------------------
     const float semi1 = bend + p.vco1.tune + p.vco1.octave * 12.0f + dst[idx(ModDst::vco1Pitch)] * 12.0f;

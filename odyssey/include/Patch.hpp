@@ -120,6 +120,12 @@ struct ShPatch {
     ModSrc source = ModSrc::lfo;
     ShClock clock = ShClock::lfo;
     std::uint8_t div = 0;
+    /// @brief OUTPUT LAG, as the panel calls it: 0 steps, 1 wanders.
+    ///
+    /// A slew on the held value. Without it the sample & hold is a staircase;
+    /// with it the steps lean into each other and it drifts instead, which is
+    /// what the slider is there for.
+    float lag = 0.0f;
 };
 
 /// @brief One mod-matrix routing: @ref src drives @ref dst by a bipolar depth.

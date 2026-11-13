@@ -234,6 +234,7 @@ void Engine::applyParam(std::uint8_t voice, std::uint16_t param, std::uint16_t v
         case Param::shSrc:    p.sh.source = static_cast<ModSrc>(choiceOf(value, static_cast<int>(ModSrc::count))); break;
         case Param::shClk:    p.sh.clock = static_cast<ShClock>(choiceOf(value, 3)); break;
         case Param::shDiv:    p.sh.div = choiceOf(value, 6); break;
+        case Param::shLag:    p.sh.lag = f01(value); break;
         case Param::retrigMode: p.retrig.mode = value > 32767 ? RetrigMode::midi : RetrigMode::note; break;
         case Param::retrigDiv:  p.retrig.div = choiceOf(value, 6); break;
         case Param::driveModel: p.drive.model = static_cast<DriveModel>(choiceOf(value, 6)); break;

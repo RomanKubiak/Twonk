@@ -65,6 +65,7 @@ int main() {
         {Param::shSrc,    [&] { return static_cast<float>(e.voicePatch(0).sh.source); }},
         {Param::shClk,    [&] { return static_cast<float>(e.voicePatch(0).sh.clock); }},
         {Param::shDiv,    [&] { return static_cast<float>(e.voicePatch(0).sh.div); }},
+        {Param::shLag,    [&] { return e.voicePatch(0).sh.lag; }},
         {Param::retrigMode, [&] { return static_cast<float>(e.voicePatch(0).retrig.mode); }},
         {Param::retrigDiv,  [&] { return static_cast<float>(e.voicePatch(0).retrig.div); }},
         {Param::driveModel, [&] { return static_cast<float>(e.voicePatch(0).drive.model); }},

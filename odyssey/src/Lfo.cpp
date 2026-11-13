@@ -24,6 +24,7 @@ float shape(float phase, LfoWave wave) {
 }  // namespace
 
 void Lfo::init(float fsHz) {
+    laggedValue = 0.0f;
     phaseValue = 0.0f;
     prevPhaseValue = 0.0f;
     fs = fsHz;
@@ -43,9 +44,12 @@ float Lfo::advanceSynced(float clockPhase, LfoWave wave) {
     return shape(phaseValue, wave);
 }
 
-float Lfo::sampleHold(float source, bool clockEdge) {
+float Lfo::sampleHold(float source, bool clockEdge, float lagCoef) {
     if (clockEdge) shValue = source;
-    return shValue;
+    // OUTPUT LAG: a slew towards the step rather than a jump to it. At coefficient
+    // 1 this is the staircase it was; below that the steps lean into each other.
+    laggedValue += lagCoef * (shValue - laggedValue);
+    return laggedValue;
 }
 
 }  // namespace odyssey

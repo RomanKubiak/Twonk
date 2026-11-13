@@ -116,6 +116,7 @@ inline constexpr ParamInfo paramInfoTable[] = {
     {Param::shSrc,    "S&H SRC", ParamKind::choice,       0.0f,  7.0f, "",   detail::modSrcNames, 2.0f},
     {Param::shClk,    "S&H CLK", ParamKind::choice,       0.0f,  2.0f, "",   detail::shClkNames, 0.0f},
     {Param::shDiv,    "S&H DIV", ParamKind::choice,       0.0f,  5.0f, "",   detail::divNames, 0.0f},
+    {Param::shLag,    "LAG",     ParamKind::continuous,   0.0f,  1.0f, "",   nullptr, 0.0f},
     {Param::retrigMode, "RETRIG", ParamKind::choice,      0.0f,  1.0f, "",   detail::noteMidi, 0.0f},
     {Param::retrigDiv,  "RT DIV", ParamKind::choice,      0.0f,  5.0f, "",   detail::divNames, 0.0f},
     // --- drive --------------------------------------------------------------

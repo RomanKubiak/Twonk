@@ -33,8 +33,10 @@ public:
     /// @brief Sample & hold: latch @p source on a clock edge.
     /// @param source value to sample.
     /// @param clockEdge true on the sampling edge.
-    /// @return the held value.
-    float sampleHold(float source, bool clockEdge);
+    /// @param lagCoef one-pole coefficient for OUTPUT LAG; 1 holds the step, less
+    ///        slews towards it.
+    /// @return the held value, after the lag.
+    float sampleHold(float source, bool clockEdge, float lagCoef = 1.0f);
 
     /// @brief Current phase (used to detect S&H edges on LFO wrap).
     float phase() const { return phaseValue; }
@@ -42,6 +44,7 @@ public:
     float prevPhase() const { return prevPhaseValue; }
 
 private:
+    float laggedValue = 0.0f;   ///< the held value after OUTPUT LAG
     float phaseValue = 0.0f;
     float prevPhaseValue = 0.0f;
     float fs = 48000.0f;
