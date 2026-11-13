@@ -237,7 +237,7 @@ void Engine::applyParam(std::uint8_t voice, std::uint16_t param, std::uint16_t v
         case Param::shLag:    p.sh.lag = f01(value); break;
         case Param::retrigMode: p.retrig.mode = value > 32767 ? RetrigMode::midi : RetrigMode::note; break;
         case Param::retrigDiv:  p.retrig.div = choiceOf(value, 6); break;
-        case Param::driveModel: p.drive.model = static_cast<DriveModel>(choiceOf(value, 6)); break;
+        case Param::driveModel: p.drive.model = static_cast<DriveModel>(choiceOf(value, 7)); break;
         case Param::driveAmt:   p.drive.drive = f01(value); break;
         case Param::driveTone:  p.drive.tone = f01(value); break;
         case Param::driveLevel: p.drive.level = f01(value); break;

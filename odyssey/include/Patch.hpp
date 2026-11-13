@@ -50,7 +50,7 @@ enum class RetrigMode : std::uint8_t { note = 0, midi = 1 };
 
 /// @brief Per-voice distortion model.
 enum class DriveModel : std::uint8_t {
-    none = 0, clip, diode, germanium, rat, bigMuff
+    none = 0, clip, diode, germanium, rat, bigMuff, fold
 };
 
 /// @brief One VCO. The Odyssey morphs saw<->pulse via @ref mix.

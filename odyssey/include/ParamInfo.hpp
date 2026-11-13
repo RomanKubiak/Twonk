@@ -51,7 +51,7 @@ inline const char* const modSrcNames[] = {"ADSR", "AR", "LFO", "LFO SQ", "S&H",
 inline const char* const modDstNames[] = {"VCO1 PITCH", "VCO2 PITCH", "VCO1 PWM", "VCO2 PWM",
                                           "CUTOFF", "VCA", "LFO RATE", nullptr};
 inline const char* const shClkNames[] = {"LFO", "KBD", "MIDI", nullptr};
-inline const char* const driveNames[] = {"NONE", "CLIP", "DIODE", "GERM", "RAT", "MUFF", nullptr};
+inline const char* const driveNames[] = {"NONE", "CLIP", "DIODE", "GERM", "RAT", "MUFF", "FOLD", nullptr};
 inline const char* const routeNames[] = {"LEFT", "RIGHT", "STEREO", nullptr};   // OutRoute order
 inline const char* const divNames[] = {"1/1", "1/2", "1/4", "1/8", "1/16", "1/32", nullptr};
 inline const char* const offOn[] = {"OFF", "ON", nullptr};
@@ -120,7 +120,7 @@ inline constexpr ParamInfo paramInfoTable[] = {
     {Param::retrigMode, "RETRIG", ParamKind::choice,      0.0f,  1.0f, "",   detail::noteMidi, 0.0f},
     {Param::retrigDiv,  "RT DIV", ParamKind::choice,      0.0f,  5.0f, "",   detail::divNames, 0.0f},
     // --- drive --------------------------------------------------------------
-    {Param::driveModel, "MODEL", ParamKind::choice,       0.0f,  5.0f, "",   detail::driveNames, 0.0f},
+    {Param::driveModel, "MODEL", ParamKind::choice,       0.0f,  6.0f, "",   detail::driveNames, 0.0f},
     {Param::driveAmt,   "DRIVE", ParamKind::continuous,   0.0f,  1.0f, "",   nullptr, 0.0f},
     {Param::driveTone,  "TONE",  ParamKind::continuous,   0.0f,  1.0f, "",   nullptr, 0.5f},
     {Param::driveLevel, "LEVEL", ParamKind::continuous,   0.0f,  1.0f, "",   nullptr, 1.0f},

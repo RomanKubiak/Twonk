@@ -20,7 +20,59 @@ members and methods, and Doxygen `///` comments.
 > 52.00 / 55.00 / 60.00 / 64.00.
 > **All four voices run** at 77 % of real time, 83 % with the chorus and 96 %
 > with the BBD delay as well: see *Measured load*. The DSP voicings (BBD
-> coefficients, drive models, resonance) are still first-order `TODO`s.
+> coefficients, resonance) are still first-order `TODO`s; the drive models no
+> longer are - `RAT`, `MUFF` and `FOLD` come off swept circuits, see
+> *Drive models*.
+
+## Drive models
+
+`NONE CLIP DIODE GERM RAT MUFF FOLD`. The first four are drawn curves. The last
+three were each netlisted in ngspice from a schematic, swept, and the result
+fitted to something that fits in the sample loop:
+
+| model | taken from | fit against the sweep |
+|---|---|---|
+| `RAT` | the GGG *Rodent*, a replica of the LM308 ProCo RAT (version B) | clipper within 14 mV |
+| `MUFF` | Sovtek "green Russian" Big Muff v7C, from Kit Rae's trace | stage within 12 mV |
+| `FOLD` | this project's own [wavefolder](../../wavefolder) module | knee within 42 mV |
+
+The reason these carry filters and not just curves: a memoryless curve cannot
+tell a RAT from a Big Muff. Saturators in series collapse into another
+saturator - the shaper that used to be called `bigMuff` here was within 0.043 of
+a plain `tanh(2.671x)` over its whole range. What separates the real pedals is
+where the filtering sits around the clipper.
+
+- **RAT.** The gain leg is two RC branches to ground (560R+4.7uF, 47R+2.2uF), so
+  gain climbs from 1 below 60 Hz to 2300 above 1.5 kHz. That pre-emphasis is the
+  pedal. The 1N914s then shunt *to ground* through 1k after the op-amp - a hard
+  clip against a stiff source. `tone` is the FILTER pot into 3300 pF.
+- **MUFF.** Two transistor stages, each clipping in its own *feedback* path
+  (2x 1N914 in series with .047uF, base to collector) - soft, and frequency
+  dependent. Each stage measures as a band-pass: 22.6 dB at 381 Hz, -3 dB at
+  63 Hz and 2.3 kHz. The tone stack is a treble leg from 1855 Hz against a bass
+  leg to 796 Hz, so the middle of the pot is the *quietest* setting. That mid
+  scoop is the signature, and `test_drive` checks for it.
+- **FOLD.** Eight half-wave rectifiers turning on at taps of a 2.5 V reference
+  (+/-0.5, 1.0, 1.5, 2.0 V), summed 51k against a 100k direct path, so each fold
+  tips the slope by -1.96 and the curve zig-zags. Knees are soft because each
+  stage takes feedback before its output diode, leaving the 1N4148 drop
+  uncompensated.
+
+> The module this last one is modelled on does not actually fold. Simulated from
+> its own netlist, every stage is an inverting rectifier feeding one inverting
+> summer, so each fold can only drive the slope further negative - it runs +1 to
+> about -6 and rails, with no reversal anywhere. Alternate stages have to reach
+> the summer with opposite sign. The model implements what the board was for.
+
+Cost, three voices all on the same model, measured on the board (CC 20):
+
+| | NONE | CLIP | GERM | FOLD | RAT | DIODE | MUFF |
+|---|---|---|---|---|---|---|---|
+| load | 54.6 % | 68.0 % | 71.7 % | 78.3 % | 80.4 % | 80.6 % | 83.0 % |
+
+The block rate holds at 75 per 100 ms throughout, so nothing underruns even at
+the worst of these - and the two circuit models cost no more than `DIODE`, which
+was already here.
 
 ## Build
 
