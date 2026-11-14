@@ -26,12 +26,14 @@ account; see *What is not done*.
 | Analog oscillators 1 and 2 | band-limited saw/triangle/pulse, hard sync 2 -> 1 |
 | Digital oscillators 3 and 4 | cross FM and ring modulation, placeholder waves |
 | PPG wavetable mode | sweep and stepped, placeholder tables |
-| Lowpass, 2 and 4 pole, per channel | runs, self-oscillates at four |
+| Lowpass, 12 and 24 dB, per channel | runs, self-oscillates at 24 |
+| Highpass, 2 pole non-resonant | runs, placeable either side of the lowpass |
+| Oscillator slop | a slow random walk per oscillator, 0 - 5 |
 | Modulation matrix | 25 sources, 56 destinations, 4 slots plus the built-ins |
 | Tuned feedback loop, with grunge | runs, and sings at the pitch it is set to |
-| Delay, four taps | runs, with both feedback paths |
+| Delay, three taps | runs, with both feedback paths |
 | Diode distortion, before or after | runs |
-| Output and input hack | runs, as a quantiser - **a guess at what it is** |
+| Output and input hack | bit truncation, 16-bit word down to 2 bits at 14 |
 | Stereo external input | routing, level, hack, peak and follower |
 | Stereo path | real, from the oscillators down |
 | Sequencer, glide, shape sequencing | not started |
@@ -44,8 +46,25 @@ Four oscillators, and the stereo split starts at them rather than at the end:
   hardwired to the **right**. Sawtooth, triangle, a saw/triangle mix, or pulse,
   and oscillator 2 can hard-sync oscillator 1.
 - **Oscillator 3** is digital, hardwired **left**; **4** is digital, hardwired
-  **right**. Each reads one of 128 Prophet VS waveshapes, and either can FM or
-  ring-modulate the other, both at once if you like.
+  **right**. Each reads one of 128 Prophet VS waveshapes.
+
+The cross-modulations run within each pair, not between them. Oscillator 2 hard
+**syncs** oscillator 1, which is the analog pair; the digital pair has **FM** and
+**ring modulation** in both directions at once, 4 into 3 and 3 into 4. Sync is
+why oscillator 2 is rendered first in the sample loop: it has to wrap before
+oscillator 1 produces the sample, not after it.
+
+**Slop** (0 - 5) lets each oscillator wander. The manual is blunt that the real
+ones are "very accurate, and will not drift", so this is deliberate untidiness
+rather than a flaw being reproduced; it is a slow random walk pulled back
+towards true, a few cents at the top setting, and the manual itself says to
+reach for a random LFO if you want more.
+
+The filters are a **24 dB lowpass that can be tapped at 12** - twelve cannot
+self-oscillate, because two sections never reach the half turn of phase the
+loop needs - and a **two-pole non-resonant highpass** which, like the
+distortion, can sit either ahead of the lowpass (where it reaches only the
+external input, the digital oscillators and the noise) or after the amplifier.
 
 So the left channel is oscillators 1 and 3, the right is 2 and 4, and the two
 sides never meet inside a voice. That is the instrument: an Evolver summed to
@@ -74,13 +93,10 @@ warns that the filter cutoff and pole count pull its pitch sharp or flat. And
 the **delay returns after the amplifiers**, not before, so it is not something
 the envelope can close down.
 
-## The delay, and how many taps it has
+## The delay
 
-The block diagram says four multi-tap delay lines. The operation manual
-documents three tap times and levels, and its modulation destination table
-lists `Dt1` to `Dt3` with a `DtA` alongside. Four are built, because that is
-what the diagram says and it costs nothing to carry; the fourth simply has no
-parameter number until the two accounts are reconciled against real hardware.
+Three taps, which is what the manual documents and what its modulation
+destination table lists as `Dt1` to `Dt3` with a `DtA` alongside.
 
 The line is mono - the manual is explicit that the left and right channels are
 mixed into a single delay - however many taps read it. Two feedback paths leave
@@ -147,6 +163,57 @@ settings of one, which is why both are here:
 machines' sound. Waves are stored at 8 bits because that is the width the
 hardware used.
 
+## Can the Curtis filter be simulated from ngspice?
+
+Usefully, yes - but not by simulating the part, and the simulation is not where
+the best answer comes from.
+
+**What stands in the way.** Nobody has publicly pinned down which Curtis part
+the Evolver uses. The chip wikis say only "Curtis", one of them explicitly
+guessing; a claim circulates that Dave Smith had parts made for him alone.
+There is no official SPICE model for any CEM part, and the die schematics were
+never published. So there is nothing to download and nothing to decap.
+
+**What can be done instead.** The topology is not a secret: a Curtis-style
+voltage-controlled lowpass is four transconductance cells, each charging a
+capacitor, with the fourth fed back to the input. The cell is a bipolar
+differential pair, so its transfer is `Iabc * tanh(Vd / 2Vt)` - and that one
+nonlinearity is most of the character. That much is worth building, and it
+answers questions the datasheet never would. Biased for a 1 kHz corner it gives:
+
+| feedback | peak | peak at | gain at 50 Hz |
+|---|---|---|---|
+| 0 | -0.0 dB | - | -0.0 dB |
+| 2 | -1.8 dB | 795 Hz | -9.5 dB |
+| 3.5 | +7.8 dB | 945 Hz | -13.0 dB |
+| 3.9 | +19.3 dB | 1001 Hz | -13.8 dB |
+
+The bass falling nearly 14 dB as the resonance comes up is the ladder's
+signature, and it is the thing a naive resonant filter does not do.
+
+Push the feedback past four and it sings on its own, at 850 Hz and **23.9 mV**
+peak. That number is the useful one: it is about 0.46 of the differential
+pair's own `2Vt` = 51.7 mV, which is to say the self-oscillation amplitude is
+pinned by the transistor physics and not by the supply rails. It is why a
+ladder settles into a steady, modest sine instead of growing until it clips -
+and reproducing *that* is worth more than matching a frequency response.
+
+**What SPICE will not give you**: the trimming of the exponential control law,
+the die's parasitics and offsets, the noise floor, or the resonance behaviour
+of whichever part is actually in the box.
+
+**The better source is on your bench.** You own the instrument. Sweeping the
+real filter - a tone through it at a grid of cutoff and resonance settings,
+recorded back through the interface - measures the thing itself rather than a
+plausible relative of it, and the same rig that measured the other synth in
+this repository already exists. The honest plan is both: SPICE for the shape of
+the nonlinearity, measurement for the numbers, and an A/B against the hardware
+to say whether it worked.
+
+`Filter` is currently a plausible OTA cascade and says so in its own header. It
+is the obvious next thing to replace once there are measurements to replace it
+with.
+
 ## Memory, and what PSRAM would buy
 
 Everything is sized to fit a Teensy 4.1 with nothing added. As built:
@@ -190,12 +257,14 @@ address and undefined-behaviour sanitisers.
 - Decoding a program dump into a `Patch`. `SysEx.cpp` gets the bytes out
   intact; turning those 128 numbers into the patch structs is the next job, and
   it is what makes a program from the hardware audible here.
-- The **hack** is a guess. The hardware gives 15 steps and describes them only
-  as trashing the signal; fifteen steps of something that coarse is almost
-  certainly bit depth, so that is what it is until somebody listens to both.
-- The **highpass** is a plain subtraction from the lowpass rather than its own
-  four-pole filter, and the manual and the block diagram disagree about whether
-  it is analog or digital.
+- The **hack** is inferred rather than documented. The range is the argument:
+  on a 16-bit word, one bit per step leaves two bits and four amplitude steps
+  at 14, which is both as rude as the name promises and exactly as far as the
+  control goes - and masking the bottom bits off is one AND or one shift, which
+  is what "hack" describes. It truncates rather than rounds, because a shift
+  does, which leaves the error one-sided. Worth an A/B against the hardware.
+- The **filter is not a Curtis model**, only a believable OTA cascade. See
+  above for what it would take.
 - Any **measurement against the real instrument**. Nothing here has been
   compared to the Evolver on the bench. The filter is a plausible four-pole
   cascade, not a Curtis model; the oscillators are band-limited, which the

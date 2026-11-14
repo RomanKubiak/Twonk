@@ -6,13 +6,17 @@
 
 namespace evolver {
 
-/// @brief A four-pole lowpass that can be tapped at two poles instead.
+/// @brief A twenty-four decibel lowpass that can be tapped at twelve instead.
 ///
 /// The Evolver puts one analog Curtis lowpass on each side of its stereo path,
-/// switchable between two and four poles and self-oscillating at four. The
-/// cascade here is four one-pole sections inside a feedback loop with the
-/// nonlinearity in the loop rather than on the output, which is what lets the
-/// four-pole setting sing on its own while the two-pole setting cannot.
+/// switchable between twelve and twenty-four decibels an octave and fully
+/// resonant. The cascade here is four one-pole sections inside a feedback loop
+/// with the nonlinearity in the loop rather than on the output, which is what
+/// lets the twenty-four decibel setting sing on its own while twelve cannot:
+/// two sections never reach the half turn of phase the loop needs.
+///
+/// @note This is a plausible OTA cascade, not a model of the Curtis part. What
+///       it would take to do better is set out in the README.
 class Filter {
 public:
     /// @brief Prepare the filter for a sample rate.
@@ -21,8 +25,8 @@ public:
 
     /// @brief Recompute the coefficients.
     /// @param cutoffHz corner frequency.
-    /// @param resonance 0..1; at four poles the top of the range oscillates.
-    /// @param poles whether to tap two poles or four.
+    /// @param resonance 0..1; at twenty-four decibels the top oscillates.
+    /// @param poles whether to tap two sections or four.
     /// @note Control rate only: there is a transcendental in here.
     void setCoeffs(float cutoffHz, float resonance, FilterPoles poles);
 

@@ -30,7 +30,8 @@ float Distortion::process(float in) const {
 void Hack::set(int steps) {
     const int clamped = steps < 0 ? 0 : (steps > 14 ? 14 : steps);
     if (clamped == 0) { quantum = 0.0f; inverse = 0.0f; return; }
-    // Fifteen steps from sixteen bits down to one: each step takes a bit.
+    // Each step takes one more bit off a sixteen-bit word, so fourteen leaves
+    // two bits: four amplitude steps across the whole range.
     const float bits = 16.0f - static_cast<float>(clamped);
     const float levels = std::exp2(bits);
     quantum = 2.0f / levels;
@@ -39,7 +40,9 @@ void Hack::set(int steps) {
 
 float Hack::process(float in) const {
     if (quantum <= 0.0f) return in;
-    return std::floor(in * inverse + 0.5f) * quantum;
+    // Truncate, as a shift does; rounding here would be a kinder machine than
+    // the one being copied.
+    return std::floor(in * inverse) * quantum;
 }
 
 }  // namespace evolver

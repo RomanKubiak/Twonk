@@ -4,10 +4,12 @@
 #include "Distortion.hpp"
 #include "ExternalInput.hpp"
 #include "Feedback.hpp"
+#include "Highpass.hpp"
 #include "Mod.hpp"
 
 #include <cmath>
 #include <cstdio>
+#include <set>
 #include <vector>
 
 using namespace evolver;
@@ -165,12 +167,33 @@ int main()
         trash.set(0);
         ck("hack zero is out of the way", trash.process(0.123456f) == 0.123456f);
 
-        trash.set(14);          // the rudest setting
+        trash.set(14);          // the rudest setting: two bits left
         const float a = trash.process(0.30f);
         const float b = trash.process(0.32f);
         std::printf("hack 14: 0.30 -> %.3f, 0.32 -> %.3f\n", a, b);
         ck("the rudest hack quantises two near values together", a == b);
         ck("...without running away", std::fabs(a) <= 1.0f);
+
+        // Fourteen steps off a sixteen-bit word leaves two bits, which is four
+        // amplitude steps across the range and nothing in between.
+        std::set<float> levels;
+        for (int i = 0; i <= 400; i++)
+            levels.insert(trash.process(-1.0f + 2.0f * static_cast<float>(i) / 400.0f));
+        std::printf("hack 14 produces %zu distinct levels\n", levels.size());
+        ck("fourteen steps leaves two bits, so four levels", levels.size() <= 5);
+
+        // Truncation, not rounding: a shift takes the bottom bits off rather
+        // than choosing the nearer value, so the error is one-sided.
+        trash.set(8);
+        float errorSum = 0.0f;
+        for (int i = 0; i < 1000; i++) {
+            const float x = -0.9f + 1.8f * static_cast<float>(i) / 1000.0f;
+            errorSum += trash.process(x) - x;
+        }
+        std::printf("hack 8 mean error: %+.5f (truncation tilts, rounding would not)\n",
+                    errorSum / 1000.0f);
+        ck("the quantisation error is one-sided, as truncation makes it",
+           errorSum < 0.0f);
     }
 
     // ---- the external input routes and measures ----------------------------
@@ -191,6 +214,43 @@ int main()
                     input.peak(), input.follower());
         ck("the peak detector sees the signal", input.peak() > 0.7f);
         ck("the envelope follower settles on it", input.follower() > 0.7f);
+    }
+
+    // ---- the highpass is two poles and does not ring -----------------------
+    // Twelve decibels an octave means the gain quarters for every halving of
+    // the frequency below the corner, which is measurable without trusting the
+    // coefficient arithmetic.
+    {
+        const float fs = 44100.0f;
+        const float corner = 1000.0f;
+        auto gainAt = [&](float hz) {
+            Highpass filter;
+            filter.init(fs);
+            filter.setCutoff(corner);
+            float peak = 0.0f;
+            const int run = static_cast<int>(fs * 0.5f);
+            for (int i = 0; i < run; i++) {
+                const float in = std::sin(6.2831853f * hz * static_cast<float>(i) / fs);
+                const float out = filter.process(in);
+                if (i > run / 2) peak = std::fmax(peak, std::fabs(out));
+            }
+            return peak;
+        };
+        const float low = gainAt(corner / 4.0f);
+        const float lower = gainAt(corner / 8.0f);
+        const float slope = low / lower;
+        std::printf("highpass: %.4f at fc/4, %.4f at fc/8, ratio %.2f (4.00 is 12 dB)\n",
+                    low, lower, slope);
+        ck("the highpass rolls off at twelve decibels an octave",
+           slope > 3.5f && slope < 4.5f);
+
+        // Non-resonant: nothing anywhere should come out louder than it went in.
+        float worst = 0.0f;
+        for (float hz : {200.0f, 500.0f, 900.0f, 1000.0f, 1100.0f, 2000.0f, 5000.0f})
+            worst = std::fmax(worst, gainAt(hz));
+        std::printf("highpass worst gain across the band: %.3f\n", worst);
+        ck("the highpass never peaks, because it has no resonance", worst <= 1.01f);
+        ck("and passes the top band through", gainAt(8000.0f) > 0.95f);
     }
 
     std::printf(fails ? "\n%d FAILED\n" : "\nall passed\n", fails);

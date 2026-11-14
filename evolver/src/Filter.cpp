@@ -25,9 +25,9 @@ void Filter::setCoeffs(float cutoffHz, float resonance, FilterPoles poles) {
     const float nyquist = fs * 0.49f;
     const float fc = cutoffHz < 10.0f ? 10.0f : (cutoffHz > nyquist ? nyquist : cutoffHz);
     g = 1.0f - std::exp(-6.2831853f * fc / fs);
-    fourPole = poles == FilterPoles::four;
-    // Two poles cannot reach 180 degrees, so the same feedback that sings at
-    // four poles only ever colours at two; it is scaled back to match.
+    fourPole = poles == FilterPoles::twentyFourDb;
+    // Two sections cannot reach 180 degrees, so the same feedback that sings at
+    // four only ever colours at two; it is scaled back to match.
     const float depth = resonance < 0.0f ? 0.0f : (resonance > 1.0f ? 1.0f : resonance);
     k = depth * (fourPole ? selfOscillation : 1.6f);
     normalise = 1.0f + k * 0.5f;

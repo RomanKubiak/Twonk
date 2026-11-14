@@ -44,13 +44,23 @@ private:
 /// @brief The "hack": trashing the signal, quite rudely.
 ///
 /// The hardware offers this on the input and on the output, both 0 - 14, and
-/// describes it only as trashing the signal. Fifteen steps of something that
-/// coarse is almost certainly bit depth, so that is what this is - a guess,
-/// and marked as one until it is put beside the real thing.
+/// the manual describes it only as trashing the signal. The range is the
+/// argument for what it is: on a 16-bit word, each step taking one more least
+/// significant bit leaves two bits and four amplitude steps at 14, which is
+/// exactly as rude as the name suggests and exactly as far as the control
+/// goes. The name fits too - masking off the bottom bits is one AND or one
+/// shift, which is to say hacking them off.
+///
+/// So this truncates rather than rounds, because a shift on a two's complement
+/// word truncates: that leaves the quantisation error one-sided instead of
+/// symmetrical, which is audible as a tilt rather than as noise alone.
+///
+/// @note Still an inference from the range and the name, not documentation.
 class Hack {
 public:
     /// @brief Set the amount.
     /// @param steps 0 - 14, as the hardware counts it; 0 is off.
+    /// @note Step n leaves 16 - n bits of the word.
     void set(int steps);
 
     /// @brief Trash one sample.

@@ -8,13 +8,10 @@ namespace evolver {
 
 /// Taps the engine carries.
 ///
-/// The block diagram for the signal path says four multi-tap delay lines. The
-/// operation manual documents three tap times and levels, and its modulation
-/// destination table lists Dt1 to Dt3 with a "Delay All" alongside - so the
-/// fourth is in the hardware but not reachable from the front panel, or the
-/// diagram counts something this engine does not yet. Four are built; the
-/// fourth simply has no parameter number until that is settled.
-inline constexpr int delayTapCount = 4;
+/// Three, which is what the operation manual documents - tap times and levels
+/// for one, two and three, and Dt1 to Dt3 in the modulation destination table
+/// with a "Delay All" alongside.
+inline constexpr int delayTapCount = 3;
 
 /// @brief A delay line with several taps, fed from after the filters.
 ///

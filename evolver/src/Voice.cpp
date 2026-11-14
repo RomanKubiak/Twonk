@@ -19,6 +19,16 @@ float semitoneToHz(float semitone) {
 /// How far a modulation of 1.0 moves a frequency, in octaves.
 constexpr float frequencyModOctaves = 4.0f;
 
+/// Cents of wander at the top slop setting.
+///
+/// The manual calls for "small amounts of frequency drift" and says to use a
+/// random LFO or noise for anything larger, so five is a few cents and not a
+/// detune control.
+constexpr float slopCentsAtFull = 7.0f;
+
+/// How strongly the walk is pulled back towards true each control block.
+constexpr float slopReturn = 0.004f;
+
 }  // namespace
 
 void Voice::init(float fsHz, const WaveBank* bank, const PpgTable* ppg) {
@@ -71,6 +81,20 @@ void Voice::noteOff(std::uint8_t note) {
 
 void Voice::setController(ModSource source, float value) {
     sources.set(source, value);
+}
+
+void Voice::driftOscillators() {
+    if (patchData.slop <= 0.0f) {
+        for (float& d : drift) d = 0.0f;
+        return;
+    }
+    const float reach = patchData.slop / 5.0f * slopCentsAtFull;
+    for (int i = 0; i < oscCount; i++) {
+        drift[i] += noise() * reach * 0.02f;
+        drift[i] -= drift[i] * slopReturn;
+        if (drift[i] > reach) drift[i] = reach;
+        if (drift[i] < -reach) drift[i] = -reach;
+    }
 }
 
 float Voice::noise() {
@@ -139,12 +163,14 @@ Voice::Controls Voice::updateControls(int frames) {
     matrix.apply(patchData.env3Route, ModSource::env3, sources);
 
     // --- turn destinations into this block's numbers ------------------------
+    driftOscillators();
+
     Controls c;
     for (int i = 0; i < oscCount; i++) {
         const OscPatch& p = patchData.osc[i];
         const auto freqDest = static_cast<ModDest>(static_cast<int>(ModDest::osc1Freq) + i);
         const auto levelDest = static_cast<ModDest>(static_cast<int>(ModDest::osc1Level) + i);
-        const float semis = p.semitone - 36.0f + p.fine * 0.01f
+        const float semis = p.semitone - 36.0f + (p.fine + drift[i]) * 0.01f
                           + matrix.at(freqDest) * frequencyModOctaves * 12.0f;
         c.increment[i] = baseHz * std::exp2(semis / 12.0f) / fs;
         const float level = p.level + matrix.at(levelDest);
@@ -207,8 +233,8 @@ void Voice::renderBlock(float* left, float* right, const float* externalLeft,
                           patchData.feedback.amount, patchData.feedback.grunge);
         lowpassLeft.setCoeffs(c.cutoffLeft, c.resonance, patchData.filter.poles);
         lowpassRight.setCoeffs(c.cutoffRight, c.resonance, patchData.filter.poles);
-        highpassLeft.setCoeffs(c.highpassHz, 0.0f, FilterPoles::four);
-        highpassRight.setCoeffs(c.highpassHz, 0.0f, FilterPoles::four);
+        highpassLeft.setCutoff(c.highpassHz);
+        highpassRight.setCutoff(c.highpassHz);
         for (int t = 0; t < delayTapCount; t++) {
             const auto timeDest = static_cast<ModDest>(static_cast<int>(ModDest::delay1Time) + t);
             const auto levelDest = static_cast<ModDest>(static_cast<int>(ModDest::delay1Amount) + t);
@@ -230,9 +256,12 @@ void Voice::renderBlock(float* left, float* right, const float* externalLeft,
             inRight *= c.externalLevel;
 
             // Oscillators 1 and 3 are the left channel, 2 and 4 the right.
-            const float a1 = analog[0].render(c.increment[0], patchData.osc[0].wave, c.width[0]);
+            // Oscillator 2 goes first because it is the sync master: when it
+            // wraps it resets oscillator 1, and that has to happen before
+            // oscillator 1 produces this sample rather than the next one.
             const float a2 = analog[1].render(c.increment[1], patchData.osc[1].wave, c.width[1]);
             if (patchData.osc[0].sync) analog[0].syncFrom(analog[1]);
+            const float a1 = analog[0].render(c.increment[0], patchData.osc[0].wave, c.width[0]);
             const float d3 = renderDigital(2, c.increment[2]);
             const float d4 = renderDigital(3, c.increment[3]);
             lastDigital[0] = d3;
@@ -256,19 +285,25 @@ void Voice::renderBlock(float* left, float* right, const float* externalLeft,
                 sumLeft = distortion.process(sumLeft);
                 sumRight = distortion.process(sumRight);
             }
+            if (patchData.filter.highpassPlace == DistortionPlace::beforeFilter) {
+                sumLeft = highpassLeft.process(sumLeft);
+                sumRight = highpassRight.process(sumRight);
+            }
 
             float filteredLeft = lowpassLeft.process(sumLeft);
             float filteredRight = lowpassRight.process(sumRight);
-            if (c.highpassHz > 0.0f) {
-                filteredLeft -= highpassLeft.process(filteredLeft);
-                filteredRight -= highpassRight.process(filteredRight);
-            }
 
             // The delay is fed from here, summed to mono as the manual says.
             const float echo = delay.process((filteredLeft + filteredRight) * 0.5f);
 
-            float outLeft = filteredLeft * c.vca * c.panLeft + echo;
-            float outRight = filteredRight * c.vca * c.panRight + echo;
+            float outLeft = filteredLeft * c.vca * c.panLeft;
+            float outRight = filteredRight * c.vca * c.panRight;
+            if (patchData.filter.highpassPlace == DistortionPlace::afterAmplifier) {
+                outLeft = highpassLeft.process(outLeft);
+                outRight = highpassRight.process(outRight);
+            }
+            outLeft += echo;
+            outRight += echo;
 
             if (patchData.distortionPlace == DistortionPlace::afterAmplifier) {
                 outLeft = distortion.process(outLeft);

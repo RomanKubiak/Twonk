@@ -9,6 +9,7 @@
 #include "ExternalInput.hpp"
 #include "Feedback.hpp"
 #include "Filter.hpp"
+#include "Highpass.hpp"
 #include "Lfo.hpp"
 #include "Mod.hpp"
 #include "Osc.hpp"
@@ -121,6 +122,13 @@ private:
     /// @return a sample in [-1, 1].
     float noise();
 
+    /// @brief Let each oscillator wander a little further.
+    ///
+    /// A random walk per oscillator, nudged once per control block and pulled
+    /// gently back towards true, which is what an analog oscillator's drift
+    /// looks like over seconds rather than the jitter a noise source gives.
+    void driftOscillators();
+
     Patch patchData;
     const WaveBank* waves = nullptr;
     const PpgTable* ppgWaves = nullptr;
@@ -129,10 +137,11 @@ private:
     Osc analog[2];              ///< oscillators 1 and 2
     DigitalOsc digital[2];      ///< oscillators 3 and 4
     float lastDigital[2] = {};  ///< for cross FM and ring modulation
+    float drift[oscCount] = {}; ///< each oscillator's wander, in cents
     Filter lowpassLeft;
     Filter lowpassRight;
-    Filter highpassLeft;
-    Filter highpassRight;
+    Highpass highpassLeft;
+    Highpass highpassRight;
     Feedback feedbackLeft;
     Feedback feedbackRight;
     DelayLines delay;

@@ -24,7 +24,8 @@ test_polychain: test_polychain.cpp $(SRC) $(HDR)
 
 test_mod: test_mod.cpp $(SRC) $(HDR)
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_mod.cpp ../src/Mod.cpp ../src/Feedback.cpp \
-	    ../src/DelayLines.cpp ../src/Distortion.cpp ../src/ExternalInput.cpp -lm
+	    ../src/DelayLines.cpp ../src/Distortion.cpp ../src/ExternalInput.cpp \
+	    ../src/Highpass.cpp -lm
 
 test_voice: test_voice.cpp $(SRC) $(HDR)
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_voice.cpp $(SRC) -lm

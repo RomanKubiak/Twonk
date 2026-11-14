@@ -5,6 +5,7 @@
 #include "Config.hpp"
 #include "DelayLines.hpp"
 #include "Distortion.hpp"
+#include "Highpass.hpp"
 #include "ExternalInput.hpp"
 #include "Mod.hpp"
 
@@ -33,7 +34,11 @@ enum class DigitalMode : std::uint8_t {
 enum class LfoWave : std::uint8_t { triangle = 0, reverseSaw, sawtooth, pulse, random };
 
 /// @brief How many poles the lowpass runs with.
-enum class FilterPoles : std::uint8_t { two = 0, four };
+///
+/// Two poles is twelve decibels an octave and cannot self-oscillate, because
+/// two cascaded sections never reach the half turn of phase the loop needs.
+/// Four is twenty-four, and does.
+enum class FilterPoles : std::uint8_t { twelveDb = 0, twentyFourDb };
 
 /// @brief One oscillator.
 ///
@@ -86,8 +91,12 @@ struct FilterPatch {
     float keyAmount = 0.0f;     ///< 0..1 keyboard tracking
     float envAmount = 0.0f;     ///< -1..1 from the filter envelope
     float split = 0.0f;         ///< -1..1 separation between left and right
-    float highpassSemitone = 0.0f;  ///< the digital highpass, 0 = out of the way
-    FilterPoles poles = FilterPoles::four;
+    FilterPoles poles = FilterPoles::twentyFourDb;
+
+    float highpassSemitone = 0.0f;  ///< two-pole highpass, 0 = out of the way
+    /// Where the highpass sits, which the hardware folds into its one control
+    /// the same way it does for the distortion.
+    DistortionPlace highpassPlace = DistortionPlace::beforeFilter;
 };
 
 /// @brief The tuned feedback loop around the filters.
@@ -121,6 +130,10 @@ struct InputPatch {
 struct Patch {
     OscPatch osc[oscCount];
     float noiseLevel = 0.0f;    ///< 0..1
+    /// How far the oscillators are allowed to wander, 0 - 5 as the hardware
+    /// counts it. The manual is blunt that the real ones do not drift at all,
+    /// so this is deliberate untidiness rather than a flaw being reproduced.
+    float slop = 0.0f;
 
     FilterPatch filter;
     FeedbackPatch feedback;

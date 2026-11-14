@@ -43,6 +43,7 @@ enum class Param : std::uint8_t {
     seq1Dest = 56, seq2Dest, seq3Dest, seq4Dest,
 
     externalVolume = 61, externalMode, inputHack,
+    oscSlop = 69,
 
     highpassFreq = 84,
     mod1Source, mod1Amount, mod1Dest,
