@@ -1,0 +1,100 @@
+// The packed MS-bit format, which every program that crosses MIDI goes through.
+//
+// The manual states two byte counts and does not explain them: 192 program
+// bytes become 220 on the wire, and 256 waveshape bytes become 293. Those are
+// the arithmetic that pins the format down - seven data bytes per packet
+// behind one byte of stripped top bits, with a short packet at the end - so
+// they are what this checks first.
+#include "Params.hpp"
+#include "SysEx.hpp"
+
+#include <cstdio>
+#include <cstring>
+#include <vector>
+
+using namespace evolver;
+
+static int fails = 0;
+static void ck(const char* what, bool ok)
+{
+    std::printf("%-58s %s\n", what, ok ? "ok" : "FAIL");
+    if (!ok) fails++;
+}
+
+int main()
+{
+    // ---- the manual's own byte counts --------------------------------------
+    std::printf("192 program bytes pack to %zu, 256 waveshape bytes to %zu\n",
+                packedLength(192), packedLength(256));
+    ck("192 bytes pack to the 220 the manual states", packedLength(192) == 220);
+    ck("256 bytes pack to the 293 the manual states", packedLength(256) == 293);
+
+    // ---- packing is reversible and stays inside seven bits -----------------
+    {
+        std::vector<std::uint8_t> plain(programByteCount);
+        for (std::size_t i = 0; i < plain.size(); i++)
+            plain[i] = static_cast<std::uint8_t>(i * 7 + (i % 3 ? 0x80 : 0));
+
+        std::vector<std::uint8_t> packed(packedLength(plain.size()));
+        const std::size_t wrote = pack(plain.data(), plain.size(), packed.data());
+        ck("packing writes exactly the length it promises", wrote == packed.size());
+
+        bool sevenBit = true;
+        for (std::uint8_t b : packed) if (b & 0x80) sevenBit = false;
+        ck("no packed byte sets the top bit", sevenBit);
+
+        std::vector<std::uint8_t> back(plain.size() + 7);
+        const std::size_t got = unpack(packed.data(), packed.size(), back.data());
+        ck("unpacking returns the original length", got == plain.size());
+        ck("unpacking returns the original bytes",
+           std::memcmp(plain.data(), back.data(), plain.size()) == 0);
+    }
+
+    // ---- a round trip through a whole edit-buffer dump ---------------------
+    {
+        std::uint8_t program[programByteCount];
+        for (std::size_t i = 0; i < programByteCount; i++)
+            program[i] = static_cast<std::uint8_t>(i % 251);
+
+        std::uint8_t message[editBufferMessageLength];
+        const std::size_t len = buildEditBufferDump(program, message);
+        ck("the dump starts with F0 and ends with F7",
+           message[0] == sysexStart && message[len - 1] == sysexEnd);
+        ck("the dump carries the DSI and Evolver ids",
+           message[1] == dsiId && message[2] == evolverId);
+
+        std::uint8_t back[programByteCount] = {};
+        ck("the dump parses", parseProgramDump(message, len, back, nullptr, nullptr));
+        ck("and gives back what went in",
+           std::memcmp(program, back, programByteCount) == 0);
+    }
+
+    // ---- malformed input is refused rather than half-read ------------------
+    {
+        std::uint8_t program[programByteCount];
+        std::uint8_t message[editBufferMessageLength];
+        for (std::size_t i = 0; i < programByteCount; i++) program[i] = 1;
+        const std::size_t len = buildEditBufferDump(program, message);
+
+        std::uint8_t back[programByteCount] = {};
+        message[2] = 0x21;      // somebody else's synth
+        ck("a dump for another synth is refused",
+           !parseProgramDump(message, len, back, nullptr, nullptr));
+        message[2] = evolverId;
+        ck("a truncated dump is refused",
+           !parseProgramDump(message, len - 4, back, nullptr, nullptr));
+    }
+
+    // ---- the parameter ranges are the hardware's ---------------------------
+    {
+        ck("oscillator frequency spans ten octaves of semitones",
+           rangeOf(Param::osc1Freq).max == 120);
+        ck("filter frequency runs to 164", rangeOf(Param::filterFreq).max == 164);
+        ck("delay time runs to 209", rangeOf(Param::delay1Time).max == 209);
+        ck("a centred fine tune is the middle of its range",
+           unitOf(Param::osc1Fine, 50) > 0.49f && unitOf(Param::osc1Fine, 50) < 0.51f);
+    }
+
+    std::printf(fails ? "\n%d FAILED\n" : "\nall passed\n", fails);
+    return fails ? 1 : 0;
+}

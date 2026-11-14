@@ -8,8 +8,9 @@ Separate codebases, each with its own pinned build environment:
 | [zero2w/](zero2w/) | Raspberry Pi Zero 2 W, 64-bit Raspberry Pi OS (bookworm) | aarch64-linux-gnu-gcc 12, SDL 2.26 | `zero2w/build/aarch64/groovecan` |
 | [teensy/](teensy/) | Teensy 4.0 + Audio Shield (SGTL5000), the sound engine | PlatformIO, Arduino framework (`board = teensy40`) | `teensy/.pio/build/teensy40/firmware.hex` |
 | [odyssey/](odyssey/) | Waveshare Core2350B (RP2350B + 8 MB PSRAM) + PCM5102 I2S DAC, a multitimbral ARP-Odyssey-style synth | C++17, Pico C SDK 2.1.1 + TinyUSB, arm-none-eabi-gcc 12 | `odyssey/build/odyssey.uf2` |
+| [evolver/](evolver/) | Teensy 4.1 + audio shield Rev D, a DSI Evolver simulation that poly-chains with the hardware | C++17, PlatformIO + Teensy audio library | `evolver/.pio/build/teensy41/firmware.hex` |
 
-The `podman`-based codebases (`core/`, `zero2w/`, `odyssey/`) need only `podman` on the host; the first build of each image downloads its toolchain and takes a few minutes. The `teensy/` sound engine builds with [PlatformIO](https://platformio.org/) instead.
+The `podman`-based codebases (`core/`, `zero2w/`, `odyssey/`) need only `podman` on the host; the first build of each image downloads its toolchain and takes a few minutes. The `teensy/` and `evolver/` sound engines build with [PlatformIO](https://platformio.org/) instead.
 
 [mangler/](mangler/) is a git submodule (its own repo); run `git submodule update --init --recursive` after cloning.
 
