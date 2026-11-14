@@ -16,8 +16,8 @@ namespace fs = std::filesystem;
 
 namespace {
 
-constexpr const char* tabNames[] = {"AUDIO", "MIDI", "LOCATIONS", "UI"};
-constexpr int tabCount = 4;
+constexpr const char* tabNames[] = {"AUDIO", "MIDI", "CONTROL", "LOCATIONS", "UI"};
+constexpr int tabCount = 5;
 
 /// Where a stored port name sits in @p ports, or -1. Saved names carry no ALSA numbers.
 int indexOfPort(const std::vector<std::string>& ports, const std::string& saved)
@@ -159,6 +159,7 @@ void SettingsView::draw(ImVec2 pos, ImVec2 size)
     switch (tab) {
         case Tab::audio: drawAudio(body, width); break;
         case Tab::midi: drawMidi(body, width); break;
+        case Tab::control: drawControl(body, inner); break;   // two columns: the whole width
         case Tab::locations: drawLocations(body, width); break;
         case Tab::ui: drawUi(body, width); break;
     }
@@ -229,6 +230,133 @@ void SettingsView::drawMidi(ImVec2 pos, float width)
     if (row(at, width, "EVOLVER IN", "EVOLVER  ->  INPUT", evoIn, withFirst("NONE", portsIn)))
         prefs.set(Prefs::evolverIn, evoIn > 0 ? midiPortKey(portsIn[static_cast<std::size_t>(evoIn - 1)]) : "");
     note(at, width, "Saved for the Evolver engine; nothing uses them yet.");
+}
+
+void SettingsView::drawControl(ImVec2 pos, float width)
+{
+    probe.want();
+    const ControlProbe::Snapshot s = probe.snapshot();
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    const float lineH = Theme::px(23.0f);
+    const float labelW = Theme::px(96.0f);
+    const float font = Theme::px(12.0f);
+    char text[160];
+
+    // Two columns: what the panel, the bus and the ADS1115 do on the left, the precision
+    // hat's eight inputs on the right. The view is wider than the other tabs use.
+    const float gap = Theme::px(16.0f);
+    const float colW = (width - gap) * 0.5f;
+    ImVec2 at = pos;
+    float right = pos.x + colW;
+
+    const auto line = [&](const char* label, const std::string& value, bool good) {
+        widgets::textLeft(at, ImVec2(at.x + labelW, at.y + lineH), label, font, Theme::ink(Theme::labelAlpha));
+        widgets::textLeft(ImVec2(at.x + labelW, at.y), ImVec2(right, at.y + lineH), value.c_str(), font,
+                          Theme::ink(good ? Theme::textAlpha : Theme::outlineAlpha));
+        at.y += lineH;
+    };
+    const auto bar = [&](const char* label, float fraction, const std::string& value, bool warn) {
+        const float valueW = Theme::px(118.0f);
+        const float barW = right - at.x - labelW - valueW - Theme::px(8.0f);
+        const ImVec2 min(at.x + labelW, at.y + Theme::px(6.0f));
+        const ImVec2 max(min.x + barW, at.y + lineH - Theme::px(6.0f));
+        widgets::textLeft(at, ImVec2(at.x + labelW, at.y + lineH), label, font, Theme::ink(Theme::labelAlpha));
+        draw->AddRectFilled(min, max, Theme::ink(Theme::idleAlpha), Theme::px(4.0f));
+        draw->AddRectFilled(min, ImVec2(min.x + barW * std::clamp(fraction, 0.0f, 1.0f), max.y),
+                            warn ? Theme::accent(0.9f) : Theme::ink(Theme::enabledAlpha), Theme::px(4.0f));
+        widgets::textLeft(ImVec2(max.x + Theme::px(8.0f), at.y), ImVec2(right, at.y + lineH), value.c_str(), font,
+                          Theme::ink(warn ? Theme::textAlpha : Theme::labelAlpha));
+        at.y += lineH;
+    };
+    const auto space = [&] { at.y += Theme::px(5.0f); };
+
+    if (!s.scanned) {
+        line("", "LOOKING...", false);
+        return;
+    }
+
+    // --- left: the touch panel ---------------------------------------------------------
+    line("TOUCH", s.touch.empty() ? "NOT FOUND" : s.touch.front().name + " (" + s.touch.front().handler + ")",
+         !s.touch.empty());
+    if (hooks.touch) {
+        const TouchSeen t = hooks.touch();
+        if (t.secondsAgo < 0.0)
+            std::snprintf(text, sizeof text, "no touches yet");
+        else
+            std::snprintf(text, sizeof text, "WORKING  %d touches, last %.0f s ago", t.touches, t.secondsAgo);
+        line("", text, t.secondsAgo >= 0.0);
+    }
+    space();
+
+    // --- the I2C bus -------------------------------------------------------------------
+    if (!s.i2cOpen) {
+        line("I2C 1", "NOT AVAILABLE  " + s.i2cError, false);
+    } else {
+        std::string found;
+        for (int a : s.i2cAddresses) {
+            std::snprintf(text, sizeof text, "%s0x%02X", found.empty() ? "" : "  ", a);
+            found += text;
+        }
+        line("I2C 1", found.empty() ? "nothing answering" : found, !found.empty());
+    }
+    space();
+
+    // --- the NeoSlider -----------------------------------------------------------------
+    if (s.neoPresent) {
+        std::snprintf(text, sizeof text, "0x%02X  product %d%s", ControlProbe::neoSliderAddress, s.neoProduct,
+                      s.neoProduct == 5295 ? " (NeoSlider)" : "");
+        line("NEOSLIDER", text, true);
+        std::snprintf(text, sizeof text, "%d / 1023", s.neoValue);
+        bar("  SLIDER", static_cast<float>(s.neoValue) / 1023.0f, text, false);
+    } else {
+        std::snprintf(text, sizeof text, "NOT FOUND at 0x%02X", ControlProbe::neoSliderAddress);
+        line("NEOSLIDER", text, false);
+    }
+    space();
+
+    // --- the ADS1115: the joystick's three axes on A1..A3; A0 is free ---------------------
+    if (!s.adcPresent) {
+        line("ADS1115", "NO DRIVER (ti-ads1015 not bound)", false);
+    } else {
+        std::snprintf(text, sizeof text, "0x%02X %s  +-%.3f V", s.adcAddress, s.adcNode.c_str(), s.adcFullScale);
+        line("ADS1115", text, true);
+        bool anyClipped = false;
+        for (int c = 0; c < ControlProbe::adcChannels; ++c) {
+            const ControlProbe::AdcChannel& ch = s.adc[static_cast<std::size_t>(c)];
+            const bool joystick = c >= ControlProbe::joystickFirst && c < ControlProbe::joystickFirst + 3;
+            anyClipped = anyClipped || (joystick && ch.clipped);   // a free input floats to the top
+            std::snprintf(text, sizeof text, "%5.0f mV%s", ch.millivolts, ch.clipped ? " CLIP" : "");
+            char label[16];
+            std::snprintf(label, sizeof label, joystick ? "  JOY A%d" : "  A%d", c);
+            bar(label, static_cast<float>(ch.raw) / 32767.0f, text, ch.clipped);
+        }
+        if (anyClipped) {
+            std::snprintf(text, sizeof text, "joystick above %.3f V clips: a 4.096 V gain covers 3.3 V", s.adcFullScale);
+            line("", text, false);
+        }
+    }
+
+    // --- right: the precision AD/DA hat --------------------------------------------------
+    at = ImVec2(pos.x + colW + gap, pos.y);
+    right = at.x + colW;
+    if (!s.hatPresent) {
+        line("AD/DA HAT", s.hatError.empty() ? "NOT FOUND" : s.hatError, false);
+    } else {
+        line("ADS1256", "24-bit, 0..5 V, 1000 SPS, vs AINCOM", true);
+        for (int c = 0; c < ControlProbe::hatChannels; ++c) {
+            const double v = s.hatVolts[static_cast<std::size_t>(c)];
+            std::snprintf(text, sizeof text, "%8.5f V%s", v, s.hatClipped[static_cast<std::size_t>(c)] ? " CLIP" : "");
+            char label[16];
+            std::snprintf(label, sizeof label, "  AD%d", c);
+            bar(label, static_cast<float>(v / 5.0), text, s.hatClipped[static_cast<std::size_t>(c)]);
+        }
+    }
+    space();
+    // The DAC only takes writes, so there is nothing to read back from it - but its chip
+    // select is worth watching: held by anything else, the ADC's traffic writes the DAC too.
+    line("DAC8532", s.dacSelectTaken ? "select GPIO23 held by another driver!"
+                                     : "2 outputs, write-only, select free",
+         !s.dacSelectTaken);
 }
 
 void SettingsView::drawLocations(ImVec2 pos, float width)

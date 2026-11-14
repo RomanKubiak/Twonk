@@ -256,6 +256,12 @@ void App::handleTouch(const SDL_Event& event)
     // On KMS/DRM there is no window under the emulated mouse, so SDL's touch-to-mouse events
     // carry window id 0 and the ImGui backend drops them. Feed the first finger in directly.
     const SDL_TouchFingerEvent& finger = event.tfinger;
+    if (event.type == SDL_FINGERDOWN) {   // for SETTINGS > CONTROL: is the panel being heard
+        ++touchCount;
+        lastTouch = std::chrono::steady_clock::now();
+        lastTouchX = finger.x;
+        lastTouchY = finger.y;
+    }
     if (event.type == SDL_FINGERDOWN && primaryFinger < 0)
         primaryFinger = finger.fingerId;
     if (finger.fingerId != primaryFinger)
@@ -927,6 +933,18 @@ void App::attachSettings()
     hooks.defaultSessionsDir = [this] { return prefsDir; };
     hooks.sessionsDir = [this] { return sessionStore.active() ? sessionsRoot : std::string(); };
     hooks.setSessionsDir = [this](const std::string& folder) { moveSessions(folder); };
+    hooks.touch = [this] {
+        SettingsView::TouchSeen seen;
+        seen.devices = SDL_GetNumTouchDevices();
+        if (seen.devices > 0)
+            if (const char* name = SDL_GetTouchName(0)) seen.name = name;
+        seen.touches = touchCount;
+        if (touchCount > 0)
+            seen.secondsAgo = std::chrono::duration<double>(std::chrono::steady_clock::now() - lastTouch).count();
+        seen.x = lastTouchX;
+        seen.y = lastTouchY;
+        return seen;
+    };
     settingsView.attach(std::move(hooks));
 }
 

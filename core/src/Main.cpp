@@ -19,7 +19,7 @@ void printUsage(const char* program)
                 "  --expand N              open the properties of track N (0-based)\n"
                 "  --view NAME             start on a view (sampler, drumsynth, synth, mixer, video, settings)\n"
                 "  --synthTab N            SYNTH tab: 0 roll, 1 seq, 2 route, 3 vco, 4 lfo, 5 vcf, 6 mix, 7 env, 8 fx\n"
-                "  --settings-tab N        SETTINGS tab: 0 audio, 1 midi, 2 locations, 3 ui\n"
+                "  --settings-tab N        SETTINGS tab: 0 audio, 1 midi, 2 control, 3 locations, 4 ui\n"
                 "  --dark                  start in the dark theme (for screenshots; the setting is in SETTINGS > UI)\n"
                 "  --seq-notes             start with the step sequencer playing the synth\n"
                 "  --synth-page N          show page N of the drum synth's properties (0-based)\n"

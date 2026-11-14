@@ -153,6 +153,9 @@ private:
     MidiControl* midiControl = nullptr;     ///< The control input, owned by @ref controls.
     std::vector<std::pair<std::string, ImFont*>> fonts;  ///< Loaded fonts by file name.
     std::string sessionsRoot;               ///< Folder session files are kept in now.
+    int touchCount = 0;                     ///< Fingers down since start.
+    std::chrono::steady_clock::time_point lastTouch;  ///< When the last one came down.
+    float lastTouchX = 0.0f, lastTouchY = 0.0f;       ///< Where, 0..1.
     Parameters params;                      ///< All automatable parameters (UI + external sources write them).
     std::vector<std::unique_ptr<ControlSource>> controls;  ///< External automation (MIDI, I2C-HUI, ...).
     std::vector<std::uint64_t> appliedGen;  ///< Last-applied generation per parameter.

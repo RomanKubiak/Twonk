@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ControlProbe.hpp"
 #include "Engine.hpp"
 #include "View.hpp"
 
@@ -10,13 +11,22 @@
 class OdysseyLink;
 class Prefs;
 
-/// @brief Settings screen, in four tabs: AUDIO, MIDI, LOCATIONS and UI.
+/// @brief Settings screen, in five tabs: AUDIO, MIDI, CONTROL, LOCATIONS and UI.
 ///
 /// Every multi-way setting is a "- name +" choice whose name opens a scrolling list, the
 /// same control as everywhere else. Device and port lists are read when a tab is shown
 /// and on REFRESH, not every frame, since asking ALSA is slow on the Pi.
 class SettingsView : public View {
 public:
+    /// @brief What the App has seen of the touch panel.
+    struct TouchSeen {
+        int devices = 0;            ///< touch devices SDL has
+        std::string name;           ///< the first one's name, as SDL has it
+        int touches = 0;            ///< fingers down since start
+        double secondsAgo = -1.0;   ///< since the last one; negative = none yet
+        float x = 0.0f, y = 0.0f;   ///< where it was, 0..1
+    };
+
     /// @brief What the screen changes that belongs to the App rather than to a part it holds.
     struct Hooks {
         std::function<std::vector<std::string>()> midiInputs;        ///< control input ports
@@ -27,6 +37,7 @@ public:
         std::function<std::string()> defaultSessionsDir;             ///< the app's data folder
         std::function<std::string()> sessionsDir;                    ///< where sessions are kept now
         std::function<void(const std::string&)> setSessionsDir;      ///< move them, "" = the default
+        std::function<TouchSeen()> touch;                            ///< the touch panel as the App sees it
     };
 
     /// @brief Construct over the parts it configures (not owned; must outlive the view).
@@ -35,18 +46,19 @@ public:
     /// @brief Give it the App's side of things. Call before the first draw.
     void attach(Hooks hooks);
 
-    /// @brief Show tab @p index: 0 AUDIO, 1 MIDI, 2 LOCATIONS, 3 UI.
+    /// @brief Show tab @p index: 0 AUDIO, 1 MIDI, 2 CONTROL, 3 LOCATIONS, 4 UI.
     void setTab(int index);
 
     const char* name() const override { return "SETTINGS"; }
     void draw(ImVec2 pos, ImVec2 size) override;
 
 private:
-    enum class Tab { audio, midi, locations, ui };
+    enum class Tab { audio, midi, control, locations, ui };
 
     void refresh();                                   ///< @brief Re-read the device, port and folder lists.
     void drawAudio(ImVec2 pos, float width);
     void drawMidi(ImVec2 pos, float width);
+    void drawControl(ImVec2 pos, float width);
     void drawLocations(ImVec2 pos, float width);
     void drawUi(ImVec2 pos, float width);
 
@@ -62,6 +74,7 @@ private:
     Hooks hooks;                            ///< The App's side.
     Tab tab = Tab::audio;                   ///< Tab showing.
     bool loaded = false;                    ///< Whether the lists have been read yet.
+    ControlProbe probe;                     ///< Reads the hardware controls while CONTROL is showing.
 
     std::vector<Engine::AudioDevice> audioOut;  ///< Audio outputs, as last read.
     std::vector<Engine::AudioDevice> audioIn;   ///< Audio inputs, as last read.

@@ -98,6 +98,7 @@ add_executable(groovecan
     src/Session.cpp
     src/SessionStore.cpp
     src/Prefs.cpp
+    src/ControlProbe.cpp
     src/SessionDialog.cpp
     src/OdysseyLink.cpp
     src/Seq1601.cpp
