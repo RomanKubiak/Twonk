@@ -42,6 +42,19 @@ enum class Param : std::uint8_t {
     triggerSelect = 54, keyOffTranspose,
     seq1Dest = 56, seq2Dest, seq3Dest, seq4Dest,
 
+    externalVolume = 61, externalMode, inputHack,
+
+    highpassFreq = 84,
+    mod1Source, mod1Amount, mod1Dest,
+    linearEnvelopes = 88, vcaEnvVelocity,
+    mod2Source = 90, mod2Amount, mod2Dest,
+    mod3Source = 93, mod3Amount, mod3Dest,
+    mod4Source = 96, mod4Amount, mod4Dest,
+
+    delay2Time = 99, delay2Level,
+    delay3Time = 101, delay3Level,
+    distortion = 103,
+
     lfo4Freq = 108, lfo4Shape, lfo4Amount, lfo4Dest,
     env3Delay = 112, env3Velocity,
     extPeakAmount, extPeakDest,

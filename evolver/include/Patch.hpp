@@ -3,18 +3,22 @@
 #pragma once
 
 #include "Config.hpp"
+#include "DelayLines.hpp"
+#include "Distortion.hpp"
+#include "ExternalInput.hpp"
+#include "Mod.hpp"
 
 #include <cstdint>
 
 namespace evolver {
 
-/// @brief Shape of an analog oscillator (3 and 4).
+/// @brief Shape of an analog oscillator (1 and 2).
 ///
-/// The hardware's shape parameter runs 0 - 102: four named waves, then a pulse
-/// whose width is the rest of the range.
+/// The hardware's shape parameter runs 0 - 102: three named waves, then a
+/// pulse whose width is the rest of the range.
 enum class AnalogWave : std::uint8_t { sawtooth = 0, triangle, sawTriangle, pulse };
 
-/// @brief What the digital oscillators (1 and 2) are.
+/// @brief What a digital oscillator (3 and 4) reads.
 ///
 /// The hardware has one answer; this engine offers two, because they are
 /// genuinely different instruments rather than two settings of one. See
@@ -29,25 +33,31 @@ enum class DigitalMode : std::uint8_t {
 enum class LfoWave : std::uint8_t { triangle = 0, reverseSaw, sawtooth, pulse, random };
 
 /// @brief How many poles the lowpass runs with.
-///
-/// Two poles is gentle and never self-oscillates; four is the Curtis in full,
-/// and resonates on its own at the top of its range.
 enum class FilterPoles : std::uint8_t { two = 0, four };
 
-/// @brief One oscillator's settings.
+/// @brief One oscillator.
+///
+/// All four share frequency, tuning, level and glide; the rest is whichever
+/// half of the instrument this one belongs to. Oscillators 1 and 2 are analog
+/// and hardwired to the left and right channels; 3 and 4 are digital and
+/// hardwired the same way, which is what makes the Evolver stereo from the
+/// oscillators down rather than at the end.
 struct OscPatch {
     float semitone = 36.0f;     ///< 0 - 120 from the hardware, as semitones
     float fine = 0.0f;          ///< -50 .. +50 cents
     float level = 0.0f;         ///< 0..1
-    AnalogWave wave = AnalogWave::sawtooth;  ///< analog oscillators only
-    float pulseWidth = 0.5f;    ///< analog pulse only, 0.05..0.95
-    std::uint8_t shape = 0;     ///< digital oscillators in @ref DigitalMode::vsShape
-    DigitalMode mode = DigitalMode::vsShape;  ///< digital oscillators only
+    float glide = 0.0f;         ///< 0..1; low is fast
+
+    AnalogWave wave = AnalogWave::sawtooth;  ///< oscillators 1 and 2
+    float pulseWidth = 0.5f;    ///< oscillators 1 and 2, pulse only
+    bool sync = false;          ///< oscillator 1 only: reset by oscillator 2
+
+    std::uint8_t shape = 0;     ///< oscillators 3 and 4 in @ref DigitalMode::vsShape
+    DigitalMode mode = DigitalMode::vsShape;
     std::uint8_t table = 0;     ///< PPG modes: which wavetable
     float wavePosition = 0.0f;  ///< PPG modes: 0..1 across that table's waves
-    bool sync = false;          ///< oscillator 4 hard-synced to 3
-    bool fm = false;            ///< oscillator 2 frequency-modulated by 1
-    bool ringMod = false;       ///< oscillator 2 ring-modulated with 1
+    float fmAmount = 0.0f;      ///< 0..1 from the other digital oscillator
+    float ringAmount = 0.0f;    ///< 0..1 from the other digital oscillator
 };
 
 /// @brief A delay-decay envelope with the four familiar stages.
@@ -61,49 +71,76 @@ struct EnvPatch {
     float velocity = 0.0f;      ///< how much velocity scales @ref amount
 };
 
-/// @brief One LFO.
+/// @brief One LFO, with the routing the hardware builds in for it.
 struct LfoPatch {
-    float rateHz = 1.0f;        ///< free-running rate
+    float rateHz = 1.0f;
     LfoWave wave = LfoWave::triangle;
-    float amount = 0.0f;        ///< 0..1
-    std::uint8_t destination = 0;   ///< index into the hardware's destination table
     bool synced = false;        ///< locked to the clock rather than free
+    FixedRoute route;           ///< its own amount and destination
 };
 
-/// @brief The stereo lowpass pair, which is one filter per channel.
+/// @brief The stereo filter pair.
 struct FilterPatch {
-    float semitone = 100.0f;    ///< cutoff in semitone steps, as the hardware counts
+    float semitone = 100.0f;    ///< lowpass cutoff in semitone steps
     float resonance = 0.0f;     ///< 0..1
     float keyAmount = 0.0f;     ///< 0..1 keyboard tracking
-    float envAmount = 0.0f;     ///< -1..1
+    float envAmount = 0.0f;     ///< -1..1 from the filter envelope
+    float split = 0.0f;         ///< -1..1 separation between left and right
+    float highpassSemitone = 0.0f;  ///< the digital highpass, 0 = out of the way
     FilterPoles poles = FilterPoles::four;
 };
 
-/// @brief The delay line: one tap so far, of the hardware's three.
-struct DelayPatch {
+/// @brief The tuned feedback loop around the filters.
+struct FeedbackPatch {
+    float semitone = 0.0f;      ///< 0 - 43, F0 to C4
+    float amount = 0.0f;        ///< 0..1
+    bool grunge = false;        ///< nastier at high levels, nothing at low ones
+};
+
+/// @brief One tap of the delay.
+struct DelayTap {
     float timeSeconds = 0.2f;
     float level = 0.0f;         ///< 0..1
-    float feedbackToDelay = 0.0f;   ///< 0..1
-    float feedbackToFilter = 0.0f;  ///< 0..1
+};
+
+/// @brief The delay as a whole.
+struct DelayPatch {
+    DelayTap tap[delayTapCount];
+    float feedbackToDelay = 0.0f;   ///< summed taps back to the line's input
+    float feedbackToFilter = 0.0f;  ///< summed taps back to the filter input
+};
+
+/// @brief The external audio input.
+struct InputPatch {
+    float volume = 0.0f;        ///< 0..1
+    InputMode mode = InputMode::stereo;
+    int hack = 0;               ///< 0 - 14
 };
 
 /// @brief Everything one voice needs.
 struct Patch {
     OscPatch osc[oscCount];
+    float noiseLevel = 0.0f;    ///< 0..1
+
     FilterPatch filter;
+    FeedbackPatch feedback;
+    DelayPatch delay;
+    InputPatch input;
+
     EnvPatch filterEnv;
     EnvPatch vcaEnv;
     EnvPatch env3;
+    FixedRoute env3Route;       ///< envelope 3 has no job of its own
     LfoPatch lfo[lfoCount];
-    DelayPatch delay;
+    ModSlot mod[modSlots];      ///< the four general-purpose slots
 
     float vcaLevel = 0.8f;      ///< 0..1
     float pan = 0.0f;           ///< -1 left .. +1 right
     float programVolume = 0.8f; ///< 0..1
-    float feedbackAmount = 0.0f;///< 0..1, the analog feedback path
-    float feedbackSemitone = 0.0f;
-    bool grunge = false;        ///< the hardware's one-bit dirt switch
-    float distortion = 0.0f;    ///< 0..1, from the output hack amount
+
+    float distortion = 0.0f;    ///< 0..1
+    DistortionPlace distortionPlace = DistortionPlace::afterAmplifier;
+    int outputHack = 0;         ///< 0 - 14
 };
 
 }  // namespace evolver

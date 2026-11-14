@@ -10,9 +10,10 @@ INC       = -I../include
 SRC = $(wildcard ../src/*.cpp)
 HDR = $(wildcard ../include/*.hpp)
 
-test: test_sysex test_polychain test_voice
+test: test_sysex test_polychain test_mod test_voice
 	./test_sysex
 	./test_polychain
+	./test_mod
 	ASAN_OPTIONS=detect_leaks=0 ./test_voice
 
 test_sysex: test_sysex.cpp $(SRC) $(HDR)
@@ -21,10 +22,14 @@ test_sysex: test_sysex.cpp $(SRC) $(HDR)
 test_polychain: test_polychain.cpp $(SRC) $(HDR)
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_polychain.cpp ../src/PolyChain.cpp -lm
 
+test_mod: test_mod.cpp $(SRC) $(HDR)
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_mod.cpp ../src/Mod.cpp ../src/Feedback.cpp \
+	    ../src/DelayLines.cpp ../src/Distortion.cpp ../src/ExternalInput.cpp -lm
+
 test_voice: test_voice.cpp $(SRC) $(HDR)
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_voice.cpp $(SRC) -lm
 
 clean:
-	rm -f test_sysex test_polychain test_voice
+	rm -f test_sysex test_polychain test_mod test_voice
 
 .PHONY: test clean

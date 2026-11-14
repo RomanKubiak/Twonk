@@ -16,10 +16,17 @@ namespace {
 /// Two seconds of stereo float is 706 KB, which the 4.1 does not have spare, so
 /// the line starts short. Fitting PSRAM is what makes a long one possible; see
 /// the README.
-constexpr std::size_t delayFrames = 32768;      ///< about 0.74 s at 44.1 kHz
+/// Delay memory per voice. The line is mono, as the hardware's is, so a voice
+/// needs one buffer rather than two - but every voice needs its own, which is
+/// what keeps this short. A longer delay is the first thing PSRAM buys.
+constexpr std::size_t delayFrames = 8192;       ///< about 0.19 s at 44.1 kHz
 
-DMAMEM float delayLeft[delayFrames];
-DMAMEM float delayRight[delayFrames];
+/// The tuned loop's longest length is its lowest note, F0, at about 23 ms.
+constexpr int loopFrames = 1200;
+
+DMAMEM float delayMemory[evolver::voiceCount][delayFrames];
+DMAMEM float loopLeft[evolver::voiceCount][loopFrames];
+DMAMEM float loopRight[evolver::voiceCount][loopFrames];
 
 /// The engine carries both waveshape banks, so it goes in OCRAM rather than
 /// the tightly coupled memory the stack and the audio library want.
@@ -58,7 +65,9 @@ void setup() {
     codec.lineOutLevel(29);
 
     engine.init(static_cast<float>(evolver::sampleRate));
-    engine.setDelayMemory(delayLeft, delayRight, delayFrames);
+    for (int v = 0; v < evolver::voiceCount; v++)
+        engine.setVoiceMemory(v, loopLeft[v], loopRight[v], loopFrames,
+                              delayMemory[v], delayFrames);
     engine.setChain(unitsAhead);
 
     dinMidi.begin(MIDI_CHANNEL_OMNI);

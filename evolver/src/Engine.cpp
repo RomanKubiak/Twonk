@@ -37,8 +37,15 @@ void Engine::init(float fsHz) {
     chain.configure(1, voiceCount);     // one hardware Evolver upstream
 }
 
-void Engine::setDelayMemory(float* left, float* right, std::size_t frames) {
-    delay.init(left, right, frames, fs);
+void Engine::setVoiceMemory(int index, float* loopLeft, float* loopRight, int loopFrames,
+                            float* delayBuffer, std::size_t delayFrames) {
+    if (index < 0 || index >= voiceCount) return;
+    voices[index].setMemory(loopLeft, loopRight, loopFrames, delayBuffer, delayFrames);
+}
+
+void Engine::setExternalInput(const float* left, const float* right) {
+    externalLeft = left;
+    externalRight = right;
 }
 
 void Engine::noteOn(std::uint8_t note, std::uint8_t velocity) {
@@ -70,9 +77,10 @@ int Engine::activeVoices() const {
 void Engine::renderBlock(float* left, float* right) {
     for (int n = 0; n < audioBlock; n++) left[n] = right[n] = 0.0f;
 
+    const bool processingInput = externalLeft != nullptr;
     for (Voice& v : voices) {
-        if (!v.active()) continue;
-        v.renderBlock(mixLeft, mixRight, audioBlock);
+        if (!v.active() && !processingInput) continue;
+        v.renderBlock(mixLeft, mixRight, externalLeft, externalRight, audioBlock);
         for (int n = 0; n < audioBlock; n++) {
             left[n] += mixLeft[n];
             right[n] += mixRight[n];

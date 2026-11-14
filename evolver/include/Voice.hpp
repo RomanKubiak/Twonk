@@ -1,11 +1,16 @@
 /// @file
-/// @brief One Evolver voice: four oscillators into a stereo analog path.
+/// @brief One Evolver voice: four oscillators into a stereo path.
 #pragma once
 
 #include "Config.hpp"
+#include "DelayLines.hpp"
+#include "Distortion.hpp"
 #include "Env.hpp"
+#include "ExternalInput.hpp"
+#include "Feedback.hpp"
 #include "Filter.hpp"
 #include "Lfo.hpp"
+#include "Mod.hpp"
 #include "Osc.hpp"
 #include "Patch.hpp"
 #include "PpgTable.hpp"
@@ -17,10 +22,15 @@ namespace evolver {
 
 /// @brief A single voice, which is what one chained Evolver amounts to.
 ///
-/// The stereo path is the point of the instrument and so it is the shape of
-/// this class: the oscillator mix is summed once, then each side gets its own
-/// filter and amplifier, and the two sides are what leave. Anything that
-/// collapses them to mono has thrown away the thing being simulated.
+/// The chain follows the instrument's own block diagram. Each channel has its
+/// own oscillators - 1 and 3 on the left, 2 and 4 on the right - which are
+/// summed with the noise, the external input and the feedback return, taken
+/// through the filters, and only then amplified. The delay is fed from after
+/// the filters and returns after the amplifiers, where the output distortion
+/// meets it.
+///
+/// The two sides never meet inside the voice. That is the instrument: an
+/// Evolver summed to mono is not one.
 class Voice {
 public:
     /// @brief Prepare the voice.
@@ -28,6 +38,16 @@ public:
     /// @param bank the Prophet VS waveshapes, which must outlive the voice.
     /// @param ppg the PPG-style tables, which must outlive the voice.
     void init(float fs, const WaveBank* bank, const PpgTable* ppg);
+
+    /// @brief Give the voice the memory its loops need.
+    /// @param feedbackLeft buffer for the left feedback loop.
+    /// @param feedbackRight buffer for the right feedback loop.
+    /// @param loopFrames how long each feedback buffer is.
+    /// @param delayBuffer buffer for the delay, which is mono.
+    /// @param delayFrames how long the delay buffer is.
+    /// @note The buffers must outlive the voice. Nothing here allocates.
+    void setMemory(float* feedbackLeft, float* feedbackRight, int loopFrames,
+                   float* delayBuffer, std::size_t delayFrames);
 
     /// @brief The patch this voice plays, for the host to edit in place.
     /// @return a reference to the voice's own patch.
@@ -46,12 +66,15 @@ public:
     /// @param note MIDI note number.
     void noteOff(std::uint8_t note);
 
-    /// @brief Render a block into the stereo buses.
-    /// @param[out] left receives @p frames samples, added to nothing.
+    /// @brief Render a block.
+    /// @param[out] left receives @p frames samples.
     /// @param[out] right receives @p frames samples.
+    /// @param externalLeft the external input's left channel, or nullptr.
+    /// @param externalRight the external input's right channel, or nullptr.
     /// @param frames how many samples to render.
     /// @note Realtime-safe: no allocation, no locks.
-    void renderBlock(float* left, float* right, int frames);
+    void renderBlock(float* left, float* right, const float* externalLeft,
+                     const float* externalRight, int frames);
 
     /// @brief Whether the voice is still sounding.
     /// @return true until the amplifier envelope has finished releasing.
@@ -61,45 +84,74 @@ public:
     /// @return the MIDI note number, meaningless when not @ref active.
     std::uint8_t note() const { return heldNote; }
 
+    /// @brief A MIDI controller's value, for the modulation matrix.
+    /// @param source which controller; anything else is ignored.
+    /// @param value its value, -1..1.
+    void setController(ModSource source, float value);
+
 private:
     /// @brief What the control rate works out and the sample loop then uses.
     struct Controls {
-        float increment[oscCount] = {0.0f, 0.0f, 0.0f, 0.0f};
-        float cutoffHz = 1000.0f;
-        float amp = 0.0f;
+        float increment[oscCount] = {};
+        float level[oscCount] = {};
+        float width[2] = {0.5f, 0.5f};      ///< the analog oscillators' pulse width
+        float cutoffLeft = 1000.0f;
+        float cutoffRight = 1000.0f;
+        float highpassHz = 0.0f;
+        float resonance = 0.0f;
+        float noise = 0.0f;
+        float externalLevel = 0.0f;
+        float vca = 0.0f;
         float panLeft = 0.7f;
         float panRight = 0.7f;
     };
 
-    /// @brief Work out the per-block controls.
+    /// @brief Run the modulation matrix and work out this block's controls.
     /// @param frames how many samples the block covers.
     /// @return the controls for this block.
     Controls updateControls(int frames);
 
     /// @brief One digital oscillator's sample, whichever mode it is in.
-    /// @param which 0 or 1, for oscillators 1 and 2.
+    /// @param which 2 or 3, for oscillators 3 and 4.
     /// @param increment phase increment per sample, in turns.
     /// @return a sample in [-1, 1].
     float renderDigital(int which, float increment);
+
+    /// @brief White noise, which is also a modulation source.
+    /// @return a sample in [-1, 1].
+    float noise();
 
     Patch patchData;
     const WaveBank* waves = nullptr;
     const PpgTable* ppgWaves = nullptr;
 
     float fs = 44100.0f;
-    DigitalOsc digital[2];
-    Osc analog[2];
-    Filter filterLeft;
-    Filter filterRight;
+    Osc analog[2];              ///< oscillators 1 and 2
+    DigitalOsc digital[2];      ///< oscillators 3 and 4
+    float lastDigital[2] = {};  ///< for cross FM and ring modulation
+    Filter lowpassLeft;
+    Filter lowpassRight;
+    Filter highpassLeft;
+    Filter highpassRight;
+    Feedback feedbackLeft;
+    Feedback feedbackRight;
+    DelayLines delay;
+    ExternalInput external;
+    Distortion distortion;
+    Hack outputHack;
+
     Env filterEnv;
     Env vcaEnv;
     Env env3;
     Lfo lfo[lfoCount];
+    ModMatrix matrix;
+    ModValues sources;
 
     std::uint8_t heldNote = 60;
     float velocity = 1.0f;
     bool sounding = false;
-    float baseHz = 261.63f;     ///< the played note, before per-oscillator tuning
+    float baseHz = 261.63f;
+    unsigned noiseSeed = 0x2545u;
 };
 
 }  // namespace evolver

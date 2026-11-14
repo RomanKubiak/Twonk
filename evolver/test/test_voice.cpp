@@ -37,16 +37,20 @@ int main()
     static Engine engine;
     engine.init(static_cast<float>(sampleRate));
 
-    static float delayLeft[4096];
-    static float delayRight[4096];
-    engine.setDelayMemory(delayLeft, delayRight, 4096);
+    static float delayBuffer[voiceCount][4096];
+    static float loopLeft[voiceCount][2048];
+    static float loopRight[voiceCount][2048];
+    for (int v = 0; v < voiceCount; v++)
+        engine.setVoiceMemory(v, loopLeft[v], loopRight[v], 2048, delayBuffer[v], 4096);
     engine.setChain(0);     // this board is the whole chain, for the test
 
     // every voice: an analog sawtooth, open filter, quick envelope
     for (int v = 0; v < voiceCount; v++) {
         Patch& p = engine.voice(v).patch();
-        p.osc[2].level = 0.8f;
-        p.osc[2].wave = AnalogWave::sawtooth;
+        p.osc[0].level = 0.8f;
+        p.osc[0].wave = AnalogWave::sawtooth;
+        p.osc[1].level = 0.8f;
+        p.osc[1].wave = AnalogWave::sawtooth;
         p.filter.semitone = 120.0f;
         p.filter.resonance = 0.1f;
         p.vcaEnv.attack = 0.001f;
@@ -96,8 +100,10 @@ int main()
     {
         Patch& p = engine.voice(0).patch();
         p.pan = -1.0f;
-        p.osc[2].level = 0.8f;
+        p.osc[0].level = 0.8f;
+        p.osc[1].level = 0.8f;
         p.filter.resonance = 0.1f;
+        for (int t = 0; t < delayTapCount; t++) p.delay.tap[t].level = 0.0f;
 
         std::vector<float> l(audioBlock), r(audioBlock);
         engine.noteOn(60, 100);

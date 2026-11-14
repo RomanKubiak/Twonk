@@ -20,30 +20,72 @@ account; see *What is not done*.
 
 | part | state |
 |---|---|
-| SysEx packed MS-bit format | done, and checked against the manual's byte counts |
+| SysEx packed MS-bit format | done, checked against the manual's byte counts |
 | Program parameter numbering (0 - 127) | ids and ranges tabulated |
 | Poly chain note distribution | written, **rule unverified against hardware** |
-| Analog oscillators 3 and 4 | band-limited saw/triangle/pulse, hard sync |
-| Digital oscillators 1 and 2 | phase and banks in place, placeholder waves |
+| Analog oscillators 1 and 2 | band-limited saw/triangle/pulse, hard sync 2 -> 1 |
+| Digital oscillators 3 and 4 | cross FM and ring modulation, placeholder waves |
 | PPG wavetable mode | sweep and stepped, placeholder tables |
-| Lowpass filter, 2 and 4 pole | runs, self-oscillates at four |
-| Envelopes, LFOs | run, but nothing is routed through the mod matrix |
-| Stereo path | real: one mix, two filters, two amplifiers |
-| Delay | one tap of the hardware's three |
-| Sequencer, mod matrix, feedback, distortion | not started |
+| Lowpass, 2 and 4 pole, per channel | runs, self-oscillates at four |
+| Modulation matrix | 25 sources, 56 destinations, 4 slots plus the built-ins |
+| Tuned feedback loop, with grunge | runs, and sings at the pitch it is set to |
+| Delay, four taps | runs, with both feedback paths |
+| Diode distortion, before or after | runs |
+| Output and input hack | runs, as a quantiser - **a guess at what it is** |
+| Stereo external input | routing, level, hack, peak and follower |
+| Stereo path | real, from the oscillators down |
+| Sequencer, glide, shape sequencing | not started |
 
 ## The instrument being simulated
 
-Four oscillators into a **stereo** analog path. Oscillators 1 and 2 are digital,
-reading Prophet VS waveshapes, with FM and ring modulation between them; 3 and 4
-are analog, with pulse width and hard sync. The mix then splits: each side has
-its own Curtis lowpass, switchable between two and four poles and
-self-oscillating at four, its own amplifier, and its own share of the effects.
+Four oscillators, and the stereo split starts at them rather than at the end:
 
-The stereo path is the point of the instrument, so it is the shape of
-`Voice`: the oscillator mix is summed once and the two sides only part company
-at the filters. Anything that collapses them to mono has thrown the Evolver
-away.
+- **Oscillator 1** is analog, hardwired to the **left** channel; **2** is analog,
+  hardwired to the **right**. Sawtooth, triangle, a saw/triangle mix, or pulse,
+  and oscillator 2 can hard-sync oscillator 1.
+- **Oscillator 3** is digital, hardwired **left**; **4** is digital, hardwired
+  **right**. Each reads one of 128 Prophet VS waveshapes, and either can FM or
+  ring-modulate the other, both at once if you like.
+
+So the left channel is oscillators 1 and 3, the right is 2 and 4, and the two
+sides never meet inside a voice. That is the instrument: an Evolver summed to
+mono is not one.
+
+The chain follows the signal path's own block diagram:
+
+```
+osc 1 + osc 3 ──┐                                    ┌─ 4 multi-tap delay lines ─┐
+   + noise      ├─(+)─ effects ─ DAC ─ lowpass ─ highpass ─┬──────────────────────┤
+   + ext in     │  ▲                  (analog)   (analog)  │                      │
+                │  └──── feedback gain ◄── ADC ◄───────────┘                      │
+                │       "Dave's fave": a tuned loop around the filters            ▼
+                └────────────────────────────────── VCA ──────────────────────── (+)
+                                                                                  │
+                                                        analog diode distortion ◄─┘
+                                                                  │
+                                                             sound out
+```
+
+Two things in there are easy to get wrong and are worth saying plainly. The
+**feedback loop encircles the analog filters** - out through the converters,
+through both filters, back through a gain into the summing node - which is why
+its frequency control is a loop length and not a filter, and why the manual
+warns that the filter cutoff and pole count pull its pitch sharp or flat. And
+the **delay returns after the amplifiers**, not before, so it is not something
+the envelope can close down.
+
+## The delay, and how many taps it has
+
+The block diagram says four multi-tap delay lines. The operation manual
+documents three tap times and levels, and its modulation destination table
+lists `Dt1` to `Dt3` with a `DtA` alongside. Four are built, because that is
+what the diagram says and it costs nothing to carry; the fourth simply has no
+parameter number until the two accounts are reconciled against real hardware.
+
+The line is mono - the manual is explicit that the left and right channels are
+mixed into a single delay - however many taps read it. Two feedback paths leave
+the summed taps: one back to the line's own input, and one back to the *filter*
+input, which is the extreme one.
 
 ## Poly chain
 
@@ -141,17 +183,19 @@ address and undefined-behaviour sanitisers.
 
 ## What is not done
 
-- The **mod matrix**. The LFOs and envelopes run and are configured, but nothing
-  is routed: `Voice::updateControls` reads the filter envelope and ignores the
-  rest. Every destination table in the manual is still to be written.
 - The **sequencer** - 16 steps, four parallel rows against one length, with row
-  one setting the length and the rests.
-- **FM and ring modulation** between oscillators 1 and 2, and the analog
-  **feedback** path, the **distortion** and the **grunge** switch.
-- Taps two and three of the delay.
+  one setting the length and the rests. It is also a modulation source four
+  times over, so the matrix has holes where it will go.
+- **Glide**, and **shape sequencing** on the digital oscillators.
 - Decoding a program dump into a `Patch`. `SysEx.cpp` gets the bytes out
   intact; turning those 128 numbers into the patch structs is the next job, and
   it is what makes a program from the hardware audible here.
+- The **hack** is a guess. The hardware gives 15 steps and describes them only
+  as trashing the signal; fifteen steps of something that coarse is almost
+  certainly bit depth, so that is what it is until somebody listens to both.
+- The **highpass** is a plain subtraction from the lowpass rather than its own
+  four-pole filter, and the manual and the block diagram disagree about whether
+  it is analog or digital.
 - Any **measurement against the real instrument**. Nothing here has been
   compared to the Evolver on the bench. The filter is a plausible four-pole
   cascade, not a Curtis model; the oscillators are band-limited, which the

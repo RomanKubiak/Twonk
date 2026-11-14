@@ -3,7 +3,7 @@
 #pragma once
 
 #include "Config.hpp"
-#include "Delay.hpp"
+#include "DelayLines.hpp"
 #include "PolyChain.hpp"
 #include "PpgTable.hpp"
 #include "Voice.hpp"
@@ -27,13 +27,23 @@ public:
     ///       starts, never from the callback.
     void init(float fs);
 
-    /// @brief Give the delay its memory.
-    /// @param left buffer of @p frames samples.
-    /// @param right buffer of @p frames samples.
-    /// @param frames how long each buffer is.
+    /// @brief Give one voice the memory its delay and feedback loops need.
+    /// @param index which voice.
+    /// @param feedbackLeft buffer for the left feedback loop.
+    /// @param feedbackRight buffer for the right feedback loop.
+    /// @param loopFrames how long each feedback buffer is.
+    /// @param delayBuffer buffer for that voice's delay, which is mono.
+    /// @param delayFrames how long the delay buffer is.
     /// @note The buffers must outlive the engine. Where they live is the
     ///       board's business - internal RAM, or PSRAM once it is fitted.
-    void setDelayMemory(float* left, float* right, std::size_t frames);
+    void setVoiceMemory(int index, float* feedbackLeft, float* feedbackRight, int loopFrames,
+                        float* delayBuffer, std::size_t delayFrames);
+
+    /// @brief Hand the engine a block of external audio.
+    /// @param left @ref audioBlock samples, or nullptr for none.
+    /// @param right @ref audioBlock samples, or nullptr for none.
+    /// @note The pointers are kept only for the next @ref renderBlock.
+    void setExternalInput(const float* left, const float* right);
 
     /// @brief Describe this board's place in the chain.
     /// @param unitsAhead voices taken by the units upstream.
@@ -80,7 +90,8 @@ private:
     PpgTable ppg;
     Voice voices[voiceCount];
     PolyChain chain;
-    Delay delay;
+    const float* externalLeft = nullptr;
+    const float* externalRight = nullptr;
     float masterLevel = 0.8f;
 
     float mixLeft[audioBlock] = {};
