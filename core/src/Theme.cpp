@@ -2,14 +2,29 @@
 
 namespace {
 
-const ImVec4 inkColor{0.07f, 0.09f, 0.15f, 1.0f};
-const ImVec4 backgroundColor{1.0f, 1.0f, 1.0f, 1.0f};
+// One ink on one background: the dark theme is the same two colours swapped, which is
+// why every view gets it without knowing there is one.
+constexpr ImVec4 lightInk{0.07f, 0.09f, 0.15f, 1.0f};
+constexpr ImVec4 lightBackground{1.0f, 1.0f, 1.0f, 1.0f};
+constexpr ImVec4 darkInk{0.90f, 0.92f, 0.95f, 1.0f};
+constexpr ImVec4 darkBackground{0.08f, 0.09f, 0.12f, 1.0f};
+
+ImVec4 inkColor = lightInk;
+ImVec4 backgroundColor = lightBackground;
 
 ImVec4 withAlpha(const ImVec4& color, float alpha)
 {
     return ImVec4(color.x, color.y, color.z, alpha);
 }
 
+}
+
+void Theme::setDark(bool on)
+{
+    dark = on;
+    inkColor = on ? darkInk : lightInk;
+    backgroundColor = on ? darkBackground : lightBackground;
+    apply(currentScale);  // the ImGui colours are copies, so set them again
 }
 
 void Theme::apply(float uiScale)

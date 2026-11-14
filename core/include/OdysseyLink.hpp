@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <vector>
 
 /// @file OdysseyLink.hpp
 /// @brief Talks to the odyssey synth board over MIDI.
@@ -49,6 +50,16 @@ public:
     void close();                                   ///< @brief Drop the connection.
     bool isOpen() const;                            ///< @brief Whether the board is connected.
     const std::string& portName() const;            ///< @brief The port we opened, or "".
+
+    /// @brief Use these ports instead of finding the board by name; "" keeps finding it.
+    ///
+    /// Takes effect at once: the link closes and the next @ref poll opens the new ports.
+    /// @param out port the notes and parameters go to.
+    /// @param in  port the telemetry comes from.
+    void choosePorts(const std::string& out, const std::string& in);
+
+    static std::vector<std::string> outputPorts();  ///< @brief MIDI outputs there are, the app's own left out.
+    static std::vector<std::string> inputPorts();   ///< @brief MIDI inputs there are, the app's own left out.
 
     /// @brief Drain telemetry and retry the connection if it is down. Call once per frame.
     /// @param nowSeconds Monotonic time, for pacing the retries.

@@ -4,8 +4,10 @@
 #include "DrumPresets.hpp"
 #include "Effects.hpp"
 #include "MidiControl.hpp"
+#include "Prefs.hpp"
 #include "Theme.hpp"
 #include "TrackParams.hpp"
+#include "Widgets/Choice.hpp"
 
 #include "imgui.h"
 #include "imgui_impl_sdl2.h"
@@ -60,7 +62,7 @@ App::App(Options options)
     , synthView(transport, odyssey, synthPlayer, synthPatches, seq1601)
     , mixerView(engine, sequencer, params, packs)
     , videoView(video, modSources)
-    , settingsView(engine)
+    , settingsView(engine, odyssey, prefs)
     , transportBar(transport, sequencer, params, sessionDialog, sessionStore, odyssey)
     , positionBar(sequencer)
     , menuBar({&samplerView, &drumSynthView, &synthView, &mixerView, &videoView, &settingsView})
@@ -119,13 +121,7 @@ bool App::init()
     const float uiScale = std::min(outputWidth / Theme::designWidth, outputHeight / Theme::designHeight);
     Theme::apply(uiScale);
 
-    char* basePath = SDL_GetBasePath();
-    const std::string fontPath = std::string(basePath ? basePath : "./") + "fonts/Roboto-Medium.ttf";
-    SDL_free(basePath);
-    if (!io.Fonts->AddFontFromFileTTF(fontPath.c_str(), Theme::baseFontSize * uiScale)) {
-        std::fprintf(stderr, "font %s not found, using the built-in one\n", fontPath.c_str());
-        io.Fonts->AddFontDefault();
-    }
+    loadFonts(Theme::baseFontSize * uiScale);
 
     ImGui_ImplSDL2_InitForSDLRenderer(window, renderer);
     ImGui_ImplSDLRenderer2_Init(renderer);
@@ -137,6 +133,9 @@ bool App::init()
         viewOfTrack(options.expandTrack).setExpanded(options.expandTrack, true, false);
     drumSynthView.setPage(options.synthPage);
     synthView.setPage(options.synthTab);
+    settingsView.setTab(options.settingsTab);
+    if (options.dark)
+        Theme::setDark(true);
     if (options.seqNotes) {        // for trying the sequencer without reaching the screen
         seq1601.setPlaysNotes(true);
         seq1601.row(0).dest = Seq1601::Dest::pitch;
@@ -174,6 +173,7 @@ bool App::init()
         prefsDir = prefPath ? prefPath : "";
         engine.setConfigPath(prefsDir + "settings.conf");
         SDL_free(prefPath);
+        applyPrefs();
         if (engine.start())
             loadAllTracks();
         else
@@ -183,6 +183,10 @@ bool App::init()
         // decay so an external controller automates the same parameters the UI edits.
         auto midi = std::make_unique<MidiControl>();
         if (midi->open(-1)) {
+            const std::string chosen = prefs.get(Prefs::midiInput);
+            if (!chosen.empty())
+                midi->openNamed(chosen);      // a controller picked in the settings
+            midiControl = midi.get();
             const int tracks = std::min<int>(8, static_cast<int>(sequencer.tracks().size()));
             for (int i = 0; i < tracks; ++i) {
                 midi->bind(20 + i, "track." + std::to_string(i) + ".sample.cutoff");
@@ -201,9 +205,16 @@ bool App::init()
     }
 
     // Session files: named saves plus the autosave ring, written on their own thread.
-    const std::string sessionRoot = options.sessionDir.empty() ? prefsDir : options.sessionDir;
-    if (!sessionRoot.empty())
-        sessionStore.start(sessionRoot);
+    // --session-dir wins over the folder chosen in the settings, which wins over the default
+    const std::string chosenRoot = prefs.get(Prefs::sessionsDir);
+    sessionsRoot = !options.sessionDir.empty() ? options.sessionDir : (chosenRoot.empty() ? prefsDir : chosenRoot);
+    if (!sessionsRoot.empty())
+        sessionStore.start(sessionsRoot);
+    attachSettings();
+    // A restart - a reboot, a crash, a new build deployed - comes back to where it was,
+    // synth program, piano roll and 1601 included. A screenshot renders a known state.
+    if (!options.fresh && options.screenshotPath.empty() && sessionStore.active())
+        restoreLastSession();
     session.mark();  // the start-up state is not worth a ring slot
     nextAutosave = std::chrono::steady_clock::now() + std::chrono::seconds(options.autosaveSeconds);
     if (options.dialog == "open")
@@ -350,13 +361,16 @@ void App::drawFrame()
     menuBar.current().draw(ImVec2(0.0f, y), ImVec2(displaySize.x, viewHeight));
     menuBar.draw(ImVec2(0.0f, displaySize.y - MenuBar::height()), displaySize.x);
     sessionDialog.draw(ImVec2(0.0f, 0.0f), displaySize);
+    widgets::drawChoicePicker(ImVec2(0.0f, 0.0f), displaySize);  // over everything, dialogs included
 
     ImGui::End();
     ImGui::Render();
 
     const ImGuiIO& io = ImGui::GetIO();
     SDL_RenderSetScale(renderer, io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
-    SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
+    const ImVec4 clear = ImGui::ColorConvertU32ToFloat4(Theme::background());
+    SDL_SetRenderDrawColor(renderer, static_cast<Uint8>(clear.x * 255.0f), static_cast<Uint8>(clear.y * 255.0f),
+                           static_cast<Uint8>(clear.z * 255.0f), 255);
     SDL_RenderClear(renderer);
     ImGui_ImplSDLRenderer2_RenderDrawData(ImGui::GetDrawData(), renderer);
 }
@@ -833,6 +847,116 @@ void App::retryEngine()
     }
 }
 
+void App::loadFonts(float size)
+{
+    // Every font shipped next to the binary is loaded once; choosing one in the settings
+    // is then only a matter of which is the default. ImGui 1.92 rasterises glyphs as they
+    // are needed, so the ones never shown cost nothing.
+    ImGuiIO& io = ImGui::GetIO();
+    char* basePath = SDL_GetBasePath();
+    const std::filesystem::path dir = std::filesystem::path(basePath ? basePath : "./") / "fonts";
+    SDL_free(basePath);
+    std::vector<std::filesystem::path> files;
+    std::error_code ec;
+    for (std::filesystem::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec))
+        if (it->path().extension() == ".ttf")
+            files.push_back(it->path());
+    std::sort(files.begin(), files.end());
+    for (const std::filesystem::path& file : files)
+        if (ImFont* font = io.Fonts->AddFontFromFileTTF(file.string().c_str(), size))
+            fonts.emplace_back(file.filename().string(), font);
+    if (fonts.empty()) {
+        std::fprintf(stderr, "no fonts in %s, using the built-in one\n", dir.string().c_str());
+        io.Fonts->AddFontDefault();
+        return;
+    }
+    useFont(defaultFont);
+}
+
+void App::useFont(const std::string& file)
+{
+    const std::string wanted = file.empty() ? std::string(defaultFont) : file;
+    for (const auto& [name, font] : fonts)
+        if (name == wanted) {
+            ImGui::GetIO().FontDefault = font;
+            return;
+        }
+    if (!fonts.empty())
+        ImGui::GetIO().FontDefault = fonts.front().second;
+}
+
+void App::applyPrefs()
+{
+    prefs.load(prefsDir.empty() ? std::string() : prefsDir + "prefs.conf");
+    Theme::setDark(prefs.get(Prefs::theme) == "dark");
+    useFont(prefs.get(Prefs::font));
+    odyssey.choosePorts(prefs.get(Prefs::odysseyOut), prefs.get(Prefs::odysseyIn));
+}
+
+void App::moveSessions(const std::string& folder)
+{
+    const std::string root = folder.empty() ? prefsDir : folder;
+    if (root == sessionsRoot)
+        return;
+    autosave();               // the state so far goes where it was going
+    sessionStore.stop();      // waits for every queued write
+    sessionsRoot = root;
+    if (!sessionsRoot.empty())
+        sessionStore.start(sessionsRoot);
+    prefs.set(Prefs::sessionsDir, folder);
+}
+
+void App::attachSettings()
+{
+    SettingsView::Hooks hooks;
+    hooks.midiInputs = [this] { return midiControl ? midiControl->inputPorts() : std::vector<std::string>{}; };
+    hooks.midiInput = [this] { return midiControl ? midiControl->portName() : std::string(); };
+    hooks.setMidiInput = [this](const std::string& port) {
+        if (!midiControl)
+            return;
+        midiControl->openNamed(port);
+        prefs.set(Prefs::midiInput, midiControl->portName());
+    };
+    hooks.fonts = [this] {
+        std::vector<std::string> names;
+        for (const auto& entry : fonts)
+            names.push_back(entry.first);
+        return names;
+    };
+    hooks.setFont = [this](const std::string& file) { useFont(file); };
+    hooks.defaultSessionsDir = [this] { return prefsDir; };
+    hooks.sessionsDir = [this] { return sessionStore.active() ? sessionsRoot : std::string(); };
+    hooks.setSessionsDir = [this](const std::string& folder) { moveSessions(folder); };
+    settingsView.attach(std::move(hooks));
+}
+
+void App::restoreLastSession()
+{
+    // Autosaves are ordered by their own sequence number, not the clock: the Pi has no
+    // battery-backed clock, so file times before NTP has run can be anything. The ring is
+    // written whenever the state changes and at shutdown, so its newest entry is the last
+    // state used. A damaged one is skipped for the one before it.
+    std::string body;
+    std::string from;
+    for (const SessionStore::Entry& entry : sessionStore.autosaves())
+        if (entry.valid && SessionStore::read(entry.path, body)) {
+            from = entry.path;
+            break;
+        }
+    if (from.empty()) {  // never autosaved: the newest named save, if any
+        std::int64_t newest = -1;
+        for (const SessionStore::Entry& entry : sessionStore.sessions())
+            if (entry.valid && entry.time > newest) {
+                newest = entry.time;
+                from = entry.path;
+            }
+        if (from.empty() || !SessionStore::read(from, body))
+            return;
+    }
+    session.apply(body);
+    std::printf("session: restored %s\n", from.c_str());
+}
+
 void App::autosave()
 {
     std::string body;
@@ -851,6 +975,11 @@ void App::updateSessions()
         } else {
             std::fprintf(stderr, "session: %s is damaged\n", path.c_str());
         }
+    }
+
+    if (sessionDialog.takeEmptyRequest()) {
+        autosave();  // what was there stays recoverable from the ring
+        session.applyEmpty();
     }
 
     const auto now = std::chrono::steady_clock::now();

@@ -56,6 +56,10 @@ public:
     /// @brief Replace the live state with @p body.
     void apply(const std::string& body);
 
+    /// @brief Start clean: no sampler or drum synth tracks, every parameter at its default
+    /// (the tempo apart), the synth patches, rolls and 1601 as they start.
+    void applyEmpty();
+
 private:
     std::string captureCore() const;  ///< @brief Everything except the visualizer routing.
     std::string captureVideo();       ///< @brief The visualizer routing as `v` lines.

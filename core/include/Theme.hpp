@@ -2,7 +2,8 @@
 
 #include "imgui.h"
 
-/// @brief Light theme: white background and a single dark ink colour for everything.
+/// @brief One background and a single ink colour for everything: dark on white, or the
+/// same two swapped for the dark theme.
 ///
 /// Elements are told apart by opacity: idle elements are faint, a touched element gets stronger
 /// and an enabled (on) element is nearly solid, with the background colour used for text on top.
@@ -23,6 +24,11 @@ public:
     /// @brief Set the global UI scale from the real output size.
     /// @param uiScale Multiplier applied to every @ref px() and font size.
     static void apply(float uiScale);
+
+    /// @brief Switch between the light theme and the dark one.
+    /// @param on @c true for light ink on a dark background.
+    static void setDark(bool on);
+    static bool isDark() { return dark; }  ///< @brief Whether the dark theme is on.
 
     /// @brief Current UI scale factor.
     static float scale() { return currentScale; }
@@ -52,5 +58,6 @@ public:
 
 private:
     static inline float currentScale = 1.0f;  ///< Global scale set by apply().
+    static inline bool dark = false;          ///< Whether @ref setDark turned the dark theme on.
     static inline ImVec4 currentAccent{1.0f, 0.36f, 0.12f, 1.0f};  ///< Colour @ref accent returns.
 };

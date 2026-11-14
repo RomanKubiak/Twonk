@@ -3,27 +3,72 @@
 #include "Engine.hpp"
 #include "View.hpp"
 
+#include <functional>
 #include <string>
 #include <vector>
 
-/// @brief Settings screen: pick the audio output device and the MIDI output port.
+class OdysseyLink;
+class Prefs;
+
+/// @brief Settings screen, in four tabs: AUDIO, MIDI, LOCATIONS and UI.
 ///
-/// Lists the devices the @ref Engine reports and re-queries them on demand, so a USB card that
-/// appears or disappears can be reselected without restarting the app.
+/// Every multi-way setting is a "- name +" choice whose name opens a scrolling list, the
+/// same control as everywhere else. Device and port lists are read when a tab is shown
+/// and on REFRESH, not every frame, since asking ALSA is slow on the Pi.
 class SettingsView : public View {
 public:
-    /// @brief Construct bound to the engine it configures (not owned; must outlive the view).
-    explicit SettingsView(Engine& engine);
+    /// @brief What the screen changes that belongs to the App rather than to a part it holds.
+    struct Hooks {
+        std::function<std::vector<std::string>()> midiInputs;        ///< control input ports
+        std::function<std::string()> midiInput;                      ///< the one listened to, "" = virtual
+        std::function<void(const std::string&)> setMidiInput;        ///< listen to a port, "" = virtual
+        std::function<std::vector<std::string>()> fonts;             ///< font files shipped in fonts/
+        std::function<void(const std::string&)> setFont;             ///< use one, "" = the default
+        std::function<std::string()> defaultSessionsDir;             ///< the app's data folder
+        std::function<std::string()> sessionsDir;                    ///< where sessions are kept now
+        std::function<void(const std::string&)> setSessionsDir;      ///< move them, "" = the default
+    };
+
+    /// @brief Construct over the parts it configures (not owned; must outlive the view).
+    SettingsView(Engine& engine, OdysseyLink& odyssey, Prefs& prefs);
+
+    /// @brief Give it the App's side of things. Call before the first draw.
+    void attach(Hooks hooks);
+
+    /// @brief Show tab @p index: 0 AUDIO, 1 MIDI, 2 LOCATIONS, 3 UI.
+    void setTab(int index);
 
     const char* name() const override { return "SETTINGS"; }
     void draw(ImVec2 pos, ImVec2 size) override;
 
 private:
-    /// @brief Re-query the engine's device and port lists into the caches.
-    void refresh();
+    enum class Tab { audio, midi, locations, ui };
 
-    Engine& engine;                             ///< Configured engine (not owned).
-    std::vector<Engine::AudioDevice> audioList; ///< Cached audio output devices.
-    std::vector<std::string> midiList;          ///< Cached MIDI output ports.
-    bool loaded = false;                        ///< Whether the lists have been queried yet.
+    void refresh();                                   ///< @brief Re-read the device, port and folder lists.
+    void drawAudio(ImVec2 pos, float width);
+    void drawMidi(ImVec2 pos, float width);
+    void drawLocations(ImVec2 pos, float width);
+    void drawUi(ImVec2 pos, float width);
+
+    /// @brief One labelled row with a list choice; @return @c true when the pick changed.
+    bool row(ImVec2& at, float width, const char* label, const char* title, int& index,
+             const std::vector<std::string>& options, bool enabled = true);
+    /// @brief One labelled row of plain text under a setting.
+    void note(ImVec2& at, float width, const std::string& text);
+
+    Engine& engine;                         ///< Audio and control MIDI (not owned).
+    OdysseyLink& odyssey;                   ///< The synth board's link (not owned).
+    Prefs& prefs;                           ///< Saved settings (not owned).
+    Hooks hooks;                            ///< The App's side.
+    Tab tab = Tab::audio;                   ///< Tab showing.
+    bool loaded = false;                    ///< Whether the lists have been read yet.
+
+    std::vector<Engine::AudioDevice> audioOut;  ///< Audio outputs, as last read.
+    std::vector<Engine::AudioDevice> audioIn;   ///< Audio inputs, as last read.
+    std::vector<std::string> controlOut;        ///< Engine MIDI output ports.
+    std::vector<std::string> controlIn;         ///< Control input ports.
+    std::vector<std::string> portsOut;          ///< Every MIDI output, for the synths.
+    std::vector<std::string> portsIn;           ///< Every MIDI input, for the synths.
+    std::vector<std::string> folders;           ///< Where sessions could go.
+    std::vector<std::string> fontFiles;         ///< Fonts there are.
 };

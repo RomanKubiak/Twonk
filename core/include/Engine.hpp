@@ -141,6 +141,19 @@ public:
     /// @brief Index of the current audio device in the last enumeration, or -1 for the default.
     int currentAudioDevice() const;
 
+    /// @brief Enumerate the audio input devices (hardware cards only). Control thread.
+    /// @return Devices in backend order; the index is used by @ref setAudioInput.
+    std::vector<AudioDevice> audioInputs();
+
+    /// @brief Choose the audio input, reopening it. Control thread.
+    /// @param index Index into the last @ref audioInputs result, or -1 for the input of
+    ///              the interface being played through (the default).
+    /// @return @c true if an input is open afterwards.
+    bool setAudioInput(int index);
+
+    /// @brief Index of the chosen input in the last @ref audioInputs, or -1 when it follows the output.
+    int currentAudioInput() const;
+
     /// @brief Enumerate the available MIDI output ports. Control thread.
     std::vector<std::string> midiPorts();
 

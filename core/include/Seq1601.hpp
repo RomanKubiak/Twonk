@@ -6,6 +6,7 @@
 
 #include <array>
 #include <cstdint>
+#include <string>
 
 /// @file Seq1601.hpp
 /// @brief An analogue step sequencer in the shape of the ARP 1601.
@@ -21,6 +22,10 @@
 /// When it does play, the keyboard transposes rather than plays: a note from the roll (or
 /// from a MIDI keyboard) sets how far the whole sequence is shifted, which is how the
 /// hardware pair was used.
+///
+/// A row can also be wired to one oscillator's pitch, as the 1601's CV summed into a
+/// single Odyssey VCO. In 8/2 with row A on VCO1 and row B on VCO2 that is two lines
+/// at once under the one envelope - the Odyssey's duophony, from the sequencer.
 ///
 /// It runs on the Core, off the same transport tick as everything else.
 class Seq1601 {
@@ -51,10 +56,14 @@ public:
     };
 
     /// @brief What a row's voltage is wired to.
+    ///
+    /// The values are stored in session files, so new ones go at the end.
     enum class Dest : std::uint8_t {
-        off,    ///< not patched to anything
-        pitch,  ///< quantised to semitones and played, gated by @ref gateBus
-        param,  ///< offsets a parameter, which the piano roll keeps playing over
+        off,        ///< not patched to anything
+        pitch,      ///< quantised to semitones and played on both oscillators, gated by @ref gateBus
+        param,      ///< offsets a parameter, which the piano roll keeps playing over
+        vco1Pitch,  ///< quantised semitones added to VCO1 alone
+        vco2Pitch,  ///< quantised semitones added to VCO2 alone
     };
 
     /// @brief One row's output.
@@ -64,6 +73,17 @@ public:
         int param = 0;                    ///< index into odyssey::paramInfoTable when dest is param
         float amount = 1.0f;              ///< how much of the voltage reaches the destination
     };
+
+    /// @brief Entries in the destination list: OFF, PITCH, VCO1 PITCH, VCO2 PITCH, then
+    /// every parameter in @ref odyssey::paramInfoTable order.
+    static int destinationCount();
+    /// @brief The name shown for destination @p index, with parameters named by their
+    /// module ("VCO2 TUNE", not "TUNE"), since many labels repeat across modules.
+    static std::string destinationName(int index);
+    /// @brief Where @p row sits in the destination list.
+    static int destinationOf(const Row& row);
+    /// @brief Patch @p row to destination @p index of the list.
+    static void setDestination(Row& row, int index);
 
     Seq1601();
 
@@ -137,6 +157,9 @@ private:
     float cvAt(int row, int position) const;  ///< the voltage a row puts out at @p position
     void sendRow(int index, OdysseyLink& link, const SynthPatches& patches);
     void restoreRow(int index, OdysseyLink& link, const SynthPatches& patches);
+    /// sets one oscillator's TUNE and OCT so it sounds @p semitones above the patch
+    void sendOscillator(bool second, int semitones, OdysseyLink& link, const SynthPatches& patches);
+    int semitonesAt(int row) const;           ///< a row's voltage at the playing stage, quantised
 
     std::array<Row, rows> rowData{};
     std::array<std::array<bool, allStages>, gateBuses> gates{};

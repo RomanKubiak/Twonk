@@ -7,6 +7,7 @@
 #include "link_stub.hpp"
 
 std::vector<StubEvent> stubEvents;
+std::vector<StubParam> stubParams;
 
 struct OdysseyLink::Impl {
     Telemetry tel;
@@ -34,6 +35,9 @@ void OdysseyLink::noteOff(int voice, int note)
 }
 
 void OdysseyLink::allNotesOff() {}
-void OdysseyLink::setParam(int, odyssey::Param, std::uint16_t) {}
+void OdysseyLink::setParam(int voice, odyssey::Param param, std::uint16_t raw)
+{
+    stubParams.push_back({voice, param, raw});
+}
 void OdysseyLink::setParamValue(int, odyssey::Param, float) {}
 void OdysseyLink::sendPatch(int, const std::uint16_t*, std::size_t) {}

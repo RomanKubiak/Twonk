@@ -4,6 +4,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 /// @file MidiControl.hpp
 /// @brief MIDI control source: maps incoming MIDI CC to parameters.
@@ -23,6 +24,18 @@ public:
     /// @brief Open a MIDI input port by index, or a virtual port when @p port < 0.
     /// @return @c true on success.
     bool open(int port = -1);
+
+    /// @brief The MIDI input ports there are to listen to, the app's own left out.
+    std::vector<std::string> inputPorts() const;
+
+    /// @brief Listen to the input port called @p port, or to the virtual port when it is "".
+    ///
+    /// Bindings are kept. A port that is not there leaves the virtual one open.
+    /// @return @c true if the named port (or the virtual one, for "") opened.
+    bool openNamed(const std::string& port);
+
+    /// @brief The hardware port being listened to, or "" for the virtual port.
+    const std::string& portName() const;
 
     /// @brief Map a MIDI CC number to a parameter id (0..1 of the CC scales the parameter's range).
     void bind(int cc, const std::string& paramId);

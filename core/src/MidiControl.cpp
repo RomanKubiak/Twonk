@@ -1,5 +1,6 @@
 #include "MidiControl.hpp"
 
+#include "MidiNames.hpp"
 #include "Parameters.hpp"
 
 #include "RtMidi.h"
@@ -17,6 +18,7 @@ struct MidiControl::Impl {
     std::unordered_map<int, std::string> bindings;  ///< CC number -> parameter id (input).
     std::unordered_map<std::string, int> reverse;   ///< parameter id -> CC number (feedback).
     std::vector<unsigned char> message;      ///< Scratch for getMessage().
+    std::string port;                        ///< Hardware input listened to; "" = the virtual port.
 };
 
 MidiControl::MidiControl() : impl(std::make_unique<Impl>()) {}
@@ -41,6 +43,49 @@ bool MidiControl::open(int port)
         impl->midiOut.reset();
         return false;
     }
+}
+
+std::vector<std::string> MidiControl::inputPorts() const
+{
+    std::vector<std::string> result;
+    try {
+        RtMidiIn probe(RtMidi::LINUX_ALSA, "groovecan probe");
+        for (unsigned i = 0; i < probe.getPortCount(); ++i) {
+            const std::string name = probe.getPortName(i);
+            if (name.rfind("groovecan", 0) != 0)   // our own ports would only loop back
+                result.push_back(name);
+        }
+    } catch (const RtMidiError& error) {
+        std::fprintf(stderr, "midi: listing inputs failed: %s\n", error.getMessage().c_str());
+    }
+    return result;
+}
+
+bool MidiControl::openNamed(const std::string& port)
+{
+    if (port.empty()) {
+        impl->port.clear();
+        return open(-1);
+    }
+    try {
+        RtMidiIn probe(RtMidi::LINUX_ALSA, "groovecan probe");
+        for (unsigned i = 0; i < probe.getPortCount(); ++i)
+            if (samePort(probe.getPortName(i), port) && open(static_cast<int>(i))) {
+                impl->port = port;
+                return true;
+            }
+    } catch (const RtMidiError& error) {
+        std::fprintf(stderr, "midi: %s\n", error.getMessage().c_str());
+    }
+    std::fprintf(stderr, "midi: input %s is not there, listening on the virtual port\n", port.c_str());
+    impl->port.clear();
+    open(-1);
+    return false;
+}
+
+const std::string& MidiControl::portName() const
+{
+    return impl->port;
 }
 
 void MidiControl::bind(int cc, const std::string& paramId)

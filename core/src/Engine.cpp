@@ -1,6 +1,7 @@
 #include "Engine.hpp"
 
 #include "ChannelMixer.hpp"
+#include "MidiNames.hpp"
 #include "DrumSynth.hpp"
 #include "Sequencer.hpp"
 #include "SfzEngine.hpp"
@@ -120,6 +121,8 @@ struct Engine::Impl {
     std::string configPath;                  ///< Persistence file, or empty to disable it.
     std::string audioName;                   ///< Chosen audio device name (empty = default).
     std::string midiName;                    ///< Chosen MIDI port name (empty = none).
+    std::string inputName;                   ///< Chosen input device name (empty = the output's own).
+    std::vector<ma_device_info> captureInfos;   ///< Last enumerated input devices.
 
     /// @brief Write the chosen audio/MIDI names to @ref configPath (no-op if it is empty).
     void save() const;
@@ -144,6 +147,7 @@ void Engine::Impl::save() const
         return;
     std::fprintf(file, "audio=%s\n", audioName.c_str());
     std::fprintf(file, "midi=%s\n", midiName.c_str());
+    std::fprintf(file, "audioin=%s\n", inputName.c_str());
     std::fclose(file);
 }
 
@@ -279,7 +283,8 @@ void Engine::Impl::openCapture(unsigned int sampleRate)
     bool found = false;
     if (ma_context_get_devices(&context, &playback, &playbackCount, &inputs, &inputCount) == MA_SUCCESS) {
         for (ma_uint32 i = 0; i < inputCount && !found; ++i) {
-            if (std::strcmp(inputs[i].name, device.playback.name) == 0) {
+            const char* wanted = inputName.empty() ? device.playback.name : inputName.c_str();
+            if (std::strcmp(inputs[i].name, wanted) == 0) {
                 id = inputs[i].id;
                 found = true;
             }
@@ -358,6 +363,33 @@ bool Engine::start()
     return start(Config{});
 }
 
+/// @brief Open the first hardware playback card that will take @p config, in backend order.
+///
+/// ALSA's "default" is card 0, and card numbers follow USB enumeration order, so after a
+/// reboot card 0 can be a MIDI-only device (the odyssey board) with no PCM at all. Then
+/// "default" never opens, and without this the engine would retry it for ever.
+/// @param[in,out] config device config; its playback id is set to the card that opened.
+/// @param[out] id storage for that id, which @p config points into.
+/// @return the opened card's name, or "" if none would open.
+static std::string openFirstCard(ma_context& context, ma_device_config& config, ma_device_id& id,
+                                 ma_device& device)
+{
+    ma_device_info* playback = nullptr;
+    ma_uint32 count = 0;
+    if (ma_context_get_devices(&context, &playback, &count, nullptr, nullptr) != MA_SUCCESS)
+        return {};
+    for (ma_uint32 i = 0; i < count; ++i) {
+        if (playback[i].id.alsa[0] != ':')  // hardware cards only, as in audioDevices()
+            continue;
+        id = playback[i].id;
+        config.playback.pDeviceID = &id;
+        if (ma_device_init(&context, &config, &device) == MA_SUCCESS)
+            return playback[i].name;
+    }
+    config.playback.pDeviceID = nullptr;
+    return {};
+}
+
 bool Engine::start(const Config& config)
 {
     if (running)
@@ -380,10 +412,16 @@ bool Engine::start(const Config& config)
     deviceConfig.performanceProfile = ma_performance_profile_low_latency;
     deviceConfig.dataCallback = &Impl::callback;
     deviceConfig.pUserData = impl.get();
+    std::string fallbackCard;
     if (ma_device_init(&impl->context, &deviceConfig, &impl->device) != MA_SUCCESS) {
-        std::fprintf(stderr, "engine: ma_device_init failed\n");
-        stop();
-        return false;
+        ma_device_id cardId{};
+        fallbackCard = openFirstCard(impl->context, deviceConfig, cardId, impl->device);
+        if (fallbackCard.empty()) {
+            std::fprintf(stderr, "engine: ma_device_init failed (default and every card)\n");
+            stop();
+            return false;
+        }
+        std::fprintf(stderr, "engine: default device would not open, using %s\n", fallbackCard.c_str());
     }
     impl->deviceReady = true;
 
@@ -391,6 +429,12 @@ bool Engine::start(const Config& config)
     activeChannels = impl->device.playback.channels;
     impl->requested = config;
     impl->audioIndex = -1;
+    if (!fallbackCard.empty()) {  // show the card actually playing as the selected one
+        const std::vector<AudioDevice> devices = audioDevices();
+        for (std::size_t i = 0; i < devices.size(); ++i)
+            if (devices[i].name == fallbackCard)
+                impl->audioIndex = static_cast<int>(i);
+    }
 
     // Prepare the sample engine before the callback can run.
     impl->sfz.setOutputSampleRate(activeSampleRate);
@@ -709,6 +753,45 @@ int Engine::currentAudioDevice() const
     return impl->audioIndex;
 }
 
+std::vector<Engine::AudioDevice> Engine::audioInputs()
+{
+    std::vector<AudioDevice> result;
+    impl->captureInfos.clear();
+    if (!impl->contextReady)
+        return result;
+    ma_device_info* inputs = nullptr;
+    ma_uint32 count = 0;
+    if (ma_context_get_devices(&impl->context, nullptr, nullptr, &inputs, &count) != MA_SUCCESS)
+        return result;
+    for (ma_uint32 i = 0; i < count; ++i) {
+        if (inputs[i].id.alsa[0] != ':')  // hardware cards only, as for the outputs
+            continue;
+        impl->captureInfos.push_back(inputs[i]);
+        result.push_back({inputs[i].name, inputs[i].isDefault != 0});
+    }
+    return result;
+}
+
+bool Engine::setAudioInput(int index)
+{
+    const bool pick = index >= 0 && index < static_cast<int>(impl->captureInfos.size());
+    impl->inputName = pick ? impl->captureInfos[static_cast<std::size_t>(index)].name : std::string();
+    impl->save();
+    if (running)
+        impl->openCapture(activeSampleRate);
+    return impl->captureReady;
+}
+
+int Engine::currentAudioInput() const
+{
+    if (impl->inputName.empty())
+        return -1;
+    for (std::size_t i = 0; i < impl->captureInfos.size(); ++i)
+        if (impl->inputName == impl->captureInfos[i].name)
+            return static_cast<int>(i);
+    return -1;
+}
+
 std::vector<std::string> Engine::midiPorts()
 {
     std::vector<std::string> result;
@@ -773,6 +856,8 @@ void Engine::applyPersistedSelection()
             audioWanted = text.substr(6);
         else if (text.rfind("midi=", 0) == 0)
             midiWanted = text.substr(5);
+        else if (text.rfind("audioin=", 0) == 0)
+            impl->inputName = text.substr(8);   // before the output, whose reopen opens the input
     }
     std::fclose(file);
 
@@ -789,7 +874,7 @@ void Engine::applyPersistedSelection()
     if (!midiWanted.empty()) {
         const std::vector<std::string> ports = midiPorts();
         for (std::size_t i = 0; i < ports.size(); ++i) {
-            if (ports[i] == midiWanted) {
+            if (samePort(ports[i], midiWanted)) {   // the ALSA numbers change between boots
                 setMidiPort(static_cast<int>(i));
                 break;
             }

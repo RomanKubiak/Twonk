@@ -19,6 +19,8 @@ void printUsage(const char* program)
                 "  --expand N              open the properties of track N (0-based)\n"
                 "  --view NAME             start on a view (sampler, drumsynth, synth, mixer, video, settings)\n"
                 "  --synthTab N            SYNTH tab: 0 roll, 1 seq, 2 route, 3 vco, 4 lfo, 5 vcf, 6 mix, 7 env, 8 fx\n"
+                "  --settings-tab N        SETTINGS tab: 0 audio, 1 midi, 2 locations, 3 ui\n"
+                "  --dark                  start in the dark theme (for screenshots; the setting is in SETTINGS > UI)\n"
                 "  --seq-notes             start with the step sequencer playing the synth\n"
                 "  --synth-page N          show page N of the drum synth's properties (0-based)\n"
                 "  --effects N             open the mixer effects of track N (0-based; 32-35 = bus A-D; 36 mix; 37 input)\n"
@@ -26,7 +28,8 @@ void printUsage(const char* program)
                 "  --step-menu T:S         open the step menu of track T, step S (0-based)\n"
                 "  --autosave-seconds N    how often to autosave the state if it changed, default 30\n"
                 "  --session-dir DIR       keep session files in DIR instead of the app's data directory\n"
-                "  --dialog open|save      show a session dialog at launch\n",
+                "  --dialog open|save      show a session dialog at launch\n"
+                "  --fresh                 start empty instead of reloading the last state\n",
                 program);
 }
 
@@ -66,6 +69,10 @@ int main(int argc, char** argv)
             options.synthPage = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--synthTab") == 0 && hasValue) {
             options.synthTab = std::atoi(argv[++i]);
+        } else if (std::strcmp(arg, "--dark") == 0) {
+            options.dark = true;
+        } else if (std::strcmp(arg, "--settings-tab") == 0 && hasValue) {
+            options.settingsTab = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--seq-notes") == 0) {
             options.seqNotes = true;
         } else if (std::strcmp(arg, "--video-edit") == 0 && hasValue) {
@@ -76,6 +83,8 @@ int main(int argc, char** argv)
             options.sessionDir = argv[++i];
         } else if (std::strcmp(arg, "--dialog") == 0 && hasValue) {
             options.dialog = argv[++i];
+        } else if (std::strcmp(arg, "--fresh") == 0) {
+            options.fresh = true;
         } else if (std::strcmp(arg, "--step-menu") == 0 && hasValue) {
             if (std::sscanf(argv[++i], "%d:%d", &options.stepMenuTrack, &options.stepMenuStep) != 2) {
                 printUsage(argv[0]);

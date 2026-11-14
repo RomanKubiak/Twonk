@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
 #include <cstdio>
 
 using odyssey::Param;
@@ -457,34 +458,34 @@ void SynthView::drawSeqRoute(ImVec2 pos, ImVec2 size)
     float cy = pos.y + titleH + pad;
     for (int r = 0; r < Seq1601::rows; ++r) {
         Seq1601::Row& row = seq.row(r);
-        const char* name = "OFF";
-        if (row.dest == Seq1601::Dest::pitch) name = "PITCH";
-        else if (row.dest == Seq1601::Dest::param)
-            name = odyssey::paramInfoTable[static_cast<std::size_t>(row.param)].label;
+        const char rowName = r == 0 ? 'A' : 'B';
 
-        std::snprintf(buf, sizeof buf, "ROW %c", r == 0 ? 'A' : 'B');
+        std::snprintf(buf, sizeof buf, "ROW %c", rowName);
         const float cx = rowLabel(mx0, cy, buf, row.dest != Seq1601::Dest::off);
         ImGui::PushID(900 + r);
         ImGui::SetCursorScreenPos(ImVec2(cx, cy));
-        const int delta = widgets::stepper("dest", name, ImVec2(ctlW, ctlH));
+        char title[40];
+        std::snprintf(title, sizeof title, "ROW %c  ->  DESTINATION", rowName);
+        int dest = Seq1601::destinationOf(row);
+        if (widgets::choice("dest", title, dest, Seq1601::destinationCount(),
+                            [](int i) { return Seq1601::destinationName(i); }, ImVec2(ctlW, ctlH)))
+            Seq1601::setDestination(row, dest);
         ImGui::PopID();
-        if (delta != 0) {
-            int at = row.dest == Seq1601::Dest::off ? 0
-                   : (row.dest == Seq1601::Dest::pitch ? 1 : 2 + row.param);
-            at = std::clamp(at + delta, 0, 1 + static_cast<int>(odyssey::paramInfoCount));
-            if (at == 0) row.dest = Seq1601::Dest::off;
-            else if (at == 1) row.dest = Seq1601::Dest::pitch;
-            else { row.dest = Seq1601::Dest::param; row.param = at - 2; }
-        }
         cy += ctlH + rowGap;
 
-        std::snprintf(buf, sizeof buf, "%.2f", static_cast<double>(row.amount));
+        // depth in twentieths, the step the buttons always moved it by
         const float dx = rowLabel(mx0, cy, "DEPTH", row.dest == Seq1601::Dest::param);
         ImGui::PushID(920 + r);
         ImGui::SetCursorScreenPos(ImVec2(dx, cy));
-        const int ad = widgets::stepper("amt", buf, ImVec2(ctlW, ctlH));
+        std::snprintf(title, sizeof title, "ROW %c  ->  DEPTH", rowName);
+        int depth = static_cast<int>(std::lround(row.amount * 20.0f));
+        if (widgets::choice("amt", title, depth, 21, [](int i) {
+                char text[16];
+                std::snprintf(text, sizeof text, "%.2f", static_cast<double>(i) / 20.0);
+                return std::string(text);
+            }, ImVec2(ctlW, ctlH)))
+            row.amount = static_cast<float>(depth) / 20.0f;
         ImGui::PopID();
-        if (ad != 0) row.amount = std::clamp(row.amount + 0.05f * static_cast<float>(ad), 0.0f, 1.0f);
         cy += ctlH + rowGap * 2.0f;
     }
 
@@ -518,18 +519,25 @@ void SynthView::drawSeqRoute(ImVec2 pos, ImVec2 size)
                                                       : Seq1601::Bus3::off);
     cy += ctlH + rowGap;
 
-    std::snprintf(buf, sizeof buf, "%d of %d", seq.length(), seq.maxLength());
     cx = rowLabel(mx1, cy, "STAGES", true);
     ImGui::SetCursorScreenPos(ImVec2(cx, cy));
-    const int lenDelta = widgets::stepper("len", buf, ImVec2(ctlW, ctlH));
-    if (lenDelta != 0) seq.setLength(seq.length() + lenDelta);
+    int length = seq.length() - 1;
+    const int most = seq.maxLength();
+    if (widgets::choice("len", "STAGES", length, most, [most](int i) {
+            char text[32];
+            std::snprintf(text, sizeof text, "%d of %d", i + 1, most);
+            return std::string(text);
+        }, ImVec2(ctlW, ctlH)))
+        seq.setLength(length + 1);
     cy += ctlH + rowGap;
 
     cx = rowLabel(mx1, cy, "CLOCK", true);
     ImGui::SetCursorScreenPos(ImVec2(cx, cy));
-    const int divDelta = widgets::stepper("div", SynthPattern::divisions[
-        static_cast<std::size_t>(seq.division())].label, ImVec2(ctlW, ctlH));
-    if (divDelta != 0) seq.setDivision(seq.division() + divDelta);
+    int division = seq.division();
+    if (widgets::choice("div", "CLOCK", division, static_cast<int>(SynthPattern::divisions.size()),
+                        [](int i) { return std::string(SynthPattern::divisions[static_cast<std::size_t>(i)].label); },
+                        ImVec2(ctlW, ctlH)))
+        seq.setDivision(division);
 
     // --- who is playing -------------------------------------------------------
     const float mx2 = module(2, "NOTES");
@@ -549,11 +557,12 @@ void SynthView::drawSeqRoute(ImVec2 pos, ImVec2 size)
         seq.setNoteGateBus((seq.noteGateBus() + 1) % Seq1601::gateBuses);
     cy += ctlH + rowGap;
 
-    std::snprintf(buf, sizeof buf, "V%d", seq.voice() + 1);
     cx = rowLabel(mx2, cy, "VOICE", true);
     ImGui::SetCursorScreenPos(ImVec2(cx, cy));
-    const int voiceDelta = widgets::stepper("seqvoice", buf, ImVec2(ctlW, ctlH));
-    if (voiceDelta != 0) seq.setVoice(seq.voice() + voiceDelta);
+    int seqVoice = seq.voice();
+    if (widgets::choice("seqvoice", "SEQUENCER  ->  VOICE", seqVoice, SynthPatches::voiceCount,
+                        [](int i) { return "V" + std::to_string(i + 1); }, ImVec2(ctlW, ctlH)))
+        seq.setVoice(seqVoice);
     cy += ctlH + rowGap;
 
     std::snprintf(buf, sizeof buf, "%+d", seq.transposeSemitones());

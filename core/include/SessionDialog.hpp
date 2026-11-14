@@ -14,7 +14,7 @@ class Session;
 
 /// @brief Full-screen open and save dialogs.
 ///
-/// Open lists the named sessions or the autosave ring; tapping a row opens it. Save lists the
+/// Open lists the named sessions or the autosave ring; tapping a row opens it, and EMPTY starts clean. Save lists the
 /// named sessions next to a name field and an on-screen keyboard; tapping a row copies its name.
 class SessionDialog {
 public:
@@ -34,6 +34,10 @@ public:
     /// @return The path once, or "" when nothing is waiting.
     std::string takeOpenRequest();
 
+    /// @brief Whether the user chose EMPTY, to start clean.
+    /// @return @c true once per choice.
+    bool takeEmptyRequest();
+
 private:
     void drawOpen(ImVec2 pos, ImVec2 size);  ///< @brief The open dialog's contents.
     void drawSave(ImVec2 pos, ImVec2 size);  ///< @brief The save dialog's contents.
@@ -51,4 +55,5 @@ private:
     std::string name;            ///< Text in the save dialog's name field.
     std::string currentName;     ///< Session last opened or saved by name.
     std::string openRequest;     ///< Path waiting for @ref takeOpenRequest.
+    bool emptyRequest = false;   ///< EMPTY chosen, waiting for @ref takeEmptyRequest.
 };

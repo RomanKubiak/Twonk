@@ -6,7 +6,10 @@
 
 #include "link_stub.hpp"
 
+#include <cmath>
 #include <cstdio>
+#include <set>
+#include <string>
 
 static int fails = 0;
 static void ck(const char* what, bool ok)
@@ -28,8 +31,113 @@ static int lastNoteOn()
     return -1;
 }
 
+/// The last value sent for @p id, in its own units, or a sentinel if none was.
+static float lastSent(odyssey::Param id)
+{
+    for (auto it = stubParams.rbegin(); it != stubParams.rend(); ++it)
+        if (it->param == id) return odyssey::paramToValue(*odyssey::paramInfo(id), it->raw);
+    return -999.0f;
+}
+
+/// Where an oscillator ends up, in semitones from the played note: what the board computes.
+static float oscillatorAt(bool second)
+{
+    const float tune = lastSent(second ? odyssey::Param::vco2Tune : odyssey::Param::vco1Tune);
+    const float oct = lastSent(second ? odyssey::Param::vco2Oct : odyssey::Param::vco1Oct);
+    return tune + 12.0f * std::round(oct);
+}
+
 int main()
 {
+    // --- the destination list names every entry, and names it once ----------
+    {
+        std::set<std::string> names;
+        bool allNamed = true;
+        for (int i = 0; i < Seq1601::destinationCount(); ++i) {
+            const std::string name = Seq1601::destinationName(i);
+            allNamed = allNamed && !name.empty();
+            names.insert(name);
+        }
+        ck("every destination has a name", allNamed);
+        ck("no two destinations share one (TUNE is VCO1 TUNE or VCO2 TUNE)",
+           static_cast<int>(names.size()) == Seq1601::destinationCount());
+        ck("the oscillators can be picked one by one",
+           names.count("VCO1 PITCH") == 1 && names.count("VCO2 PITCH") == 1 &&
+           names.count("VCO1 TUNE") == 1 && names.count("VCO2 TUNE") == 1);
+        bool roundTrip = true;
+        for (int i = 0; i < Seq1601::destinationCount(); ++i) {
+            Seq1601::Row row;
+            Seq1601::setDestination(row, i);
+            roundTrip = roundTrip && Seq1601::destinationOf(row) == i;
+        }
+        ck("every list entry patches the row it names", roundTrip);
+    }
+
+    // --- 8/2 with a row on each oscillator: two lines at once ---------------
+    {
+        Seq1601 seq;
+        SynthPatches patches;
+        OdysseyLink link;
+        seq.setMode(Seq1601::Mode::split);
+        seq.setPlaysNotes(true);
+        seq.setLength(2);
+        seq.setDivision(2);                       // 6 ticks a stage
+        seq.row(0).dest = Seq1601::Dest::vco1Pitch;
+        seq.row(1).dest = Seq1601::Dest::vco2Pitch;
+        seq.row(0).cv[0] = 0.0f;  seq.row(1).cv[0] = 0.5f;     // a fifth-ish apart: 0 and +12
+        seq.row(0).cv[1] = 0.5f;  seq.row(1).cv[1] = 0.25f;    // and crossed: +12 under +6
+        patches.set(0, odyssey::Param::vco2Tune, odyssey::paramFromValue(*odyssey::paramInfo(odyssey::Param::vco2Tune), 0.0f));
+
+        stubEvents.clear();
+        stubParams.clear();
+        seq.update(0, true, link, patches);
+        ck("stage 1: VCO1 plays its row", std::fabs(oscillatorAt(false) - 0.0f) < 0.01f);
+        ck("stage 1: VCO2 plays its own row", std::fabs(oscillatorAt(true) - 12.0f) < 0.01f);
+        ck("one note carries both", notesOn() == 1);
+        for (int tick = 1; tick <= 6; ++tick) seq.update(tick, true, link, patches);
+        ck("stage 2: VCO1 moved up", std::fabs(oscillatorAt(false) - 12.0f) < 0.01f);
+        ck("stage 2: VCO2 below it, still its own line", std::fabs(oscillatorAt(true) - 6.0f) < 0.01f);
+
+        seq.update(7, false, link, patches);
+        ck("stopping puts both oscillators back to the patch",
+           std::fabs(lastSent(odyssey::Param::vco1Tune)) < 0.01f &&
+           std::fabs(lastSent(odyssey::Param::vco2Tune)) < 0.01f &&
+           std::fabs(lastSent(odyssey::Param::vco2Oct)) < 0.01f);
+    }
+
+    // --- an oscillator row keeps the patch's own tuning ----------------------
+    {
+        Seq1601 seq;
+        SynthPatches patches;
+        OdysseyLink link;
+        const auto& tune = *odyssey::paramInfo(odyssey::Param::vco2Tune);
+        const auto& oct = *odyssey::paramInfo(odyssey::Param::vco2Oct);
+        patches.set(0, odyssey::Param::vco2Tune, odyssey::paramFromValue(tune, 0.25f));
+        patches.set(0, odyssey::Param::vco2Oct, odyssey::paramFromValue(oct, -1.0f));
+        seq.row(1).dest = Seq1601::Dest::vco2Pitch;
+        seq.row(1).cv[0] = 19.0f / 24.0f;         // +19 semitones
+        stubParams.clear();
+        seq.update(0, true, link, patches);
+        ck("detune and octave stay under the row's semitones",
+           std::fabs(oscillatorAt(true) - (0.25f - 12.0f + 19.0f)) < 0.02f);
+    }
+
+    // --- a plain pitch row still plays both oscillators ----------------------
+    {
+        Seq1601 seq;
+        SynthPatches patches;
+        OdysseyLink link;
+        seq.setPlaysNotes(true);
+        seq.row(0).dest = Seq1601::Dest::pitch;
+        seq.row(1).dest = Seq1601::Dest::vco2Pitch;
+        seq.row(0).cv[0] = 0.5f;                  // +12
+        seq.row(1).cv[0] = 7.0f / 24.0f;          // VCO2 +7 over it
+        stubEvents.clear();
+        seq.update(0, true, link, patches);
+        ck("the pitch row picks the note", !stubEvents.empty() && stubEvents.back().note == 36 + 12);
+        ck("and the oscillator row rides on top of it", std::fabs(oscillatorAt(true) - (0.07f + 7.0f)) < 0.05f);
+    }
+
     // --- a row set to pitch plays, gated by its bus -------------------------
     {
         Seq1601 seq;

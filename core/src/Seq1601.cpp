@@ -1,6 +1,7 @@
 #include "Seq1601.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 namespace {
 
@@ -11,7 +12,93 @@ constexpr int pitchRangeSemitones = 24;
 /// Walking more stages than this after a stall is pointless - just resync.
 constexpr std::int64_t maxCatchUp = 16;
 
+/// Entries ahead of the parameters in the destination list.
+constexpr int fixedDestinations = 4;
+
+/// The panel module a parameter belongs to, as a prefix for its label. Empty where the
+/// label already says it ("AR ATK", "S&H SRC", "CH RATE", "MASTER").
+const char* moduleOf(odyssey::Param id)
+{
+    using odyssey::Param;
+    switch (id) {
+        case Param::vco1Tune: case Param::vco1Oct: case Param::vco1Wave:
+        case Param::vco1Mix: case Param::vco1Pw:
+            return "VCO1";
+        case Param::vco2Tune: case Param::vco2Oct: case Param::vco2Wave: case Param::vco2Mix:
+        case Param::vco2Pw: case Param::vco2Sync: case Param::vco2Lfo:
+            return "VCO2";
+        case Param::mixVco1: case Param::mixVco2: case Param::subLevel: case Param::ring:
+            return "MIX";
+        case Param::noise: case Param::noisePink:
+            return "NOISE";
+        case Param::cutoff: case Param::reso: case Param::kbdTrack: case Param::hpf:
+            return "VCF";
+        case Param::adsrA: case Param::adsrD: case Param::adsrS: case Param::adsrR:
+            return "ADSR";
+        case Param::lfoRate: case Param::lfoSync: case Param::lfoDiv: case Param::lfoWave:
+            return "LFO";
+        case Param::shLag:
+            return "S&H";
+        case Param::driveModel: case Param::driveAmt: case Param::driveTone: case Param::driveLevel:
+            return "DRIVE";
+        case Param::outRoute: case Param::outLevel: case Param::outPan:
+            return "OUT";
+        case Param::sendChorus: case Param::sendDelay:
+            return "SEND";
+        default:
+            return "";
+    }
+}
+
 }  // namespace
+
+int Seq1601::destinationCount()
+{
+    return fixedDestinations + static_cast<int>(odyssey::paramInfoCount);
+}
+
+std::string Seq1601::destinationName(int index)
+{
+    switch (index) {
+        case 0: return "OFF";
+        case 1: return "PITCH";
+        case 2: return "VCO1 PITCH";
+        case 3: return "VCO2 PITCH";
+        default: break;
+    }
+    const int at = std::clamp(index - fixedDestinations, 0, static_cast<int>(odyssey::paramInfoCount) - 1);
+    const odyssey::ParamInfo& info = odyssey::paramInfoTable[static_cast<std::size_t>(at)];
+    const std::string module = moduleOf(info.id);
+    const std::string label = info.label;
+    if (module.empty() || label.rfind(module, 0) == 0) return label;   // "DRIVE", "VCF TYPE"
+    return module + " " + label;
+}
+
+int Seq1601::destinationOf(const Row& row)
+{
+    switch (row.dest) {
+        case Dest::off: return 0;
+        case Dest::pitch: return 1;
+        case Dest::vco1Pitch: return 2;
+        case Dest::vco2Pitch: return 3;
+        case Dest::param: break;
+    }
+    return fixedDestinations + std::clamp(row.param, 0, static_cast<int>(odyssey::paramInfoCount) - 1);
+}
+
+void Seq1601::setDestination(Row& row, int index)
+{
+    index = std::clamp(index, 0, destinationCount() - 1);
+    switch (index) {
+        case 0: row.dest = Dest::off; return;
+        case 1: row.dest = Dest::pitch; return;
+        case 2: row.dest = Dest::vco1Pitch; return;
+        case 3: row.dest = Dest::vco2Pitch; return;
+        default: break;
+    }
+    row.dest = Dest::param;
+    row.param = index - fixedDestinations;
+}
 
 Seq1601::Seq1601()
 {
@@ -110,9 +197,42 @@ int Seq1601::noteFor(int row, int column) const
     return std::clamp(baseNote + semis + transpose, 0, 127);
 }
 
+int Seq1601::semitonesAt(int row) const
+{
+    const float cv = cvAt(row, std::max(0, stage));
+    return static_cast<int>(cv * static_cast<float>(pitchRangeSemitones) + 0.5f);
+}
+
+void Seq1601::sendOscillator(bool second, int semitones, OdysseyLink& link, const SynthPatches& patches)
+{
+    // The board plays note + TUNE + 12 * OCT, so the row's semitones go on top of what
+    // the patch has there - its detune included - split back into a whole octave and
+    // the rest. Past what the two knobs reach (+-12 and +-2 octaves) it stops.
+    const odyssey::Param tuneId = second ? odyssey::Param::vco2Tune : odyssey::Param::vco1Tune;
+    const odyssey::Param octId = second ? odyssey::Param::vco2Oct : odyssey::Param::vco1Oct;
+    const odyssey::ParamInfo& tuneInfo = *odyssey::paramInfo(tuneId);
+    const odyssey::ParamInfo& octInfo = *odyssey::paramInfo(octId);
+    const float tune = odyssey::paramToValue(tuneInfo, patches.raw(targetVoice, tuneId));
+    const int octave = static_cast<int>(std::lround(odyssey::paramToValue(octInfo, patches.raw(targetVoice, octId))));
+    const float total = tune + 12.0f * static_cast<float>(octave) + static_cast<float>(semitones);
+
+    const int newOctave = std::clamp(static_cast<int>(std::lround(total / 12.0f)), -2, 2);
+    const float newTune = std::clamp(total - 12.0f * static_cast<float>(newOctave), -12.0f, 12.0f);
+    // A quarter octave towards the sign, so a board that truncates the switch rather
+    // than rounding it (firmware before the fix) still lands on the right one.
+    const float octSent = static_cast<float>(newOctave) +
+                          (newOctave > 0 ? 0.25f : (newOctave < 0 ? -0.25f : 0.0f));
+    link.setParam(targetVoice, octId, odyssey::paramFromValue(octInfo, octSent));
+    link.setParam(targetVoice, tuneId, odyssey::paramFromValue(tuneInfo, newTune));
+}
+
 void Seq1601::sendRow(int index, OdysseyLink& link, const SynthPatches& patches)
 {
     const Row& r = rowData[static_cast<std::size_t>(index)];
+    if (r.dest == Dest::vco1Pitch || r.dest == Dest::vco2Pitch) {
+        sendOscillator(r.dest == Dest::vco2Pitch, semitonesAt(index), link, patches);
+        return;
+    }
     if (r.dest != Dest::param) return;
     if (r.param < 0 || r.param >= static_cast<int>(odyssey::paramInfoCount)) return;
 
@@ -129,6 +249,13 @@ void Seq1601::sendRow(int index, OdysseyLink& link, const SynthPatches& patches)
 void Seq1601::restoreRow(int index, OdysseyLink& link, const SynthPatches& patches)
 {
     const Row& r = rowData[static_cast<std::size_t>(index)];
+    if (r.dest == Dest::vco1Pitch || r.dest == Dest::vco2Pitch) {
+        const bool second = r.dest == Dest::vco2Pitch;
+        for (const odyssey::Param id : {second ? odyssey::Param::vco2Tune : odyssey::Param::vco1Tune,
+                                        second ? odyssey::Param::vco2Oct : odyssey::Param::vco1Oct})
+            link.setParam(targetVoice, id, patches.raw(targetVoice, id));
+        return;
+    }
     if (r.dest != Dest::param) return;
     if (r.param < 0 || r.param >= static_cast<int>(odyssey::paramInfoCount)) return;
     const odyssey::Param id = odyssey::paramInfoTable[static_cast<std::size_t>(r.param)].id;
@@ -143,8 +270,17 @@ void Seq1601::enter(int newStage, OdysseyLink& link, const SynthPatches& patches
 
     if (!notesFromSeq) return;
     // Whichever row is set to pitch provides the note, and its own gate decides it.
-    const int pitchRow = rowData[0].dest == Dest::pitch ? 0
-                       : (rowData[1].dest == Dest::pitch ? 1 : -1);
+    // With none, a row on one oscillator's pitch gates it instead: the note is the
+    // base, and the oscillator rows (already sent above) carry the lines.
+    const auto rowWith = [this](auto wanted) {
+        for (int i = 0; i < rows; ++i)
+            if (wanted(rowData[static_cast<std::size_t>(i)].dest)) return i;
+        return -1;
+    };
+    int pitchRow = rowWith([](Dest d) { return d == Dest::pitch; });
+    const bool fromOscillators = pitchRow < 0;
+    if (fromOscillators)
+        pitchRow = rowWith([](Dest d) { return d == Dest::vco1Pitch || d == Dest::vco2Pitch; });
     const bool wantNote = pitchRow >= 0 && gate(gateBus, gateIndex(pitchRow, stage));
 
     // Release what is sounding first: a stage is a new note even at the same pitch,
@@ -154,8 +290,7 @@ void Seq1601::enter(int newStage, OdysseyLink& link, const SynthPatches& patches
         soundingNote = -1;
     }
     if (!wantNote) return;
-    const float cv = cvAt(pitchRow, stage);
-    const int semis = static_cast<int>(cv * static_cast<float>(pitchRangeSemitones) + 0.5f);
+    const int semis = fromOscillators ? 0 : semitonesAt(pitchRow);
     const int note = std::clamp(baseNote + semis + transpose, 0, 127);
     link.noteOn(targetVoice, note, 100);
     soundingNote = note;

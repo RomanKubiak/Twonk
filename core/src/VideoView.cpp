@@ -109,10 +109,12 @@ float VideoView::drawHeader(ImVec2 pos, float width)
     const std::vector<VideoControl::Shader>& shaders = video.shaders();
     const int current = video.currentShader();
     const int count = static_cast<int>(shaders.size());
-    const char* name = current >= 0 ? shaders[static_cast<std::size_t>(current)].name.c_str() : "-";
     ImGui::SetCursorScreenPos(ImVec2(x, y));
-    if (const int delta = widgets::stepper("shader", name, ImVec2(Theme::px(280.0f), rowH)); delta != 0 && count > 0)
-        video.selectShader(((std::max(current, 0) + delta) % count + count) % count);
+    int shader = std::max(current, 0);
+    if (widgets::choice("shader", "SHADER", shader, count,
+                        [&shaders](int i) { return shaders[static_cast<std::size_t>(i)].name; },
+                        ImVec2(Theme::px(280.0f), rowH), true))
+        video.selectShader(shader);
     x += Theme::px(280.0f) + Theme::px(8.0f);
     ImGui::SetCursorScreenPos(ImVec2(x, y));
     if (widgets::button("shaderlist", "LIST", ImVec2(Theme::px(70.0f), rowH), false, count == 0))

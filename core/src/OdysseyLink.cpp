@@ -1,6 +1,7 @@
 #include "OdysseyLink.hpp"
 
 #include "LinkWatch.hpp"
+#include "MidiNames.hpp"
 #include "RtMidi.h"
 
 #include <algorithm>
@@ -35,6 +36,8 @@ struct OdysseyLink::Impl {
     Telemetry tel;
     double lastTry = -1000.0;
     LinkWatch watch;
+    std::string outChoice;   ///< port chosen in the settings for notes and parameters; "" = find by name
+    std::string inChoice;    ///< port chosen for telemetry; "" = find by name
     /// Keys we have pressed, so @ref allNotesOff can release exactly those: the board
     /// keeps a held-key set per voice and a stuck note there sounds forever.
     std::array<std::array<bool, 128>, voiceCount> pressed{};
@@ -84,10 +87,14 @@ bool OdysseyLink::open()
     try {
         auto out = std::make_unique<RtMidiOut>(RtMidi::LINUX_ALSA, "groovecan");
         const unsigned count = out->getPortCount();
+        // A port chosen in the settings, or else the first that calls itself odyssey.
+        const auto wanted = [](const std::string& name, const std::string& chosen) {
+            return chosen.empty() ? contains(name, "odyssey") : samePort(name, chosen);
+        };
         int found = -1;
         for (unsigned i = 0; i < count; ++i) {
             const std::string name = out->getPortName(i);
-            if (contains(name, "odyssey")) { found = static_cast<int>(i); break; }
+            if (wanted(name, impl->outChoice)) { found = static_cast<int>(i); break; }
         }
         if (found < 0) return false;
 
@@ -99,7 +106,7 @@ bool OdysseyLink::open()
         // The same device also sends telemetry back, on its own port of the same name.
         auto in = std::make_unique<RtMidiIn>(RtMidi::LINUX_ALSA, "groovecan");
         for (unsigned i = 0; i < in->getPortCount(); ++i) {
-            if (contains(in->getPortName(i), "odyssey")) {
+            if (wanted(in->getPortName(i), impl->inChoice)) {
                 in->openPort(i, "groovecan synth in");
                 in->ignoreTypes(true, true, true);   // we only want the CCs
                 impl->in = std::move(in);
@@ -111,6 +118,44 @@ bool OdysseyLink::open()
         close();
         return false;
     }
+}
+
+void OdysseyLink::choosePorts(const std::string& out, const std::string& in)
+{
+    if (out == impl->outChoice && in == impl->inChoice)
+        return;
+    impl->outChoice = out;
+    impl->inChoice = in;
+    close();                     // reopened on the next poll, on the new ports
+    impl->lastTry = -1000.0;
+}
+
+std::vector<std::string> OdysseyLink::outputPorts()
+{
+    std::vector<std::string> result;
+    try {
+        RtMidiOut probe(RtMidi::LINUX_ALSA, "groovecan probe");
+        for (unsigned i = 0; i < probe.getPortCount(); ++i) {
+            const std::string name = probe.getPortName(i);
+            if (name.rfind("groovecan", 0) != 0) result.push_back(name);
+        }
+    } catch (const RtMidiError&) {
+    }
+    return result;
+}
+
+std::vector<std::string> OdysseyLink::inputPorts()
+{
+    std::vector<std::string> result;
+    try {
+        RtMidiIn probe(RtMidi::LINUX_ALSA, "groovecan probe");
+        for (unsigned i = 0; i < probe.getPortCount(); ++i) {
+            const std::string name = probe.getPortName(i);
+            if (name.rfind("groovecan", 0) != 0) result.push_back(name);
+        }
+    } catch (const RtMidiError&) {
+    }
+    return result;
 }
 
 void OdysseyLink::close()

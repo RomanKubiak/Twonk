@@ -1,0 +1,42 @@
+#pragma once
+
+#include <map>
+#include <string>
+
+/// @file Prefs.hpp
+/// @brief The user's settings that outlive a session: ports, folders, theme, font.
+
+/// @brief A small key = value store, saved to a text file whenever a value changes.
+///
+/// Settings belong to the instrument rather than to a song, so they are kept apart from
+/// session files: opening a session never changes which port the synth is on. The audio
+/// output and MIDI output the engine picks stay in the engine's own file.
+class Prefs {
+public:
+    /// @brief Read @p path, if it exists, and save to it from now on.
+    /// @param path File to use; empty keeps everything in memory only.
+    void load(std::string path);
+
+    /// @brief The value stored for @p key, or @p fallback when there is none.
+    std::string get(const std::string& key, const std::string& fallback = std::string()) const;
+
+    /// @brief Store @p value for @p key and save, if it changed. An empty value removes the key.
+    void set(const std::string& key, const std::string& value);
+
+    // --- the keys, in one place ---------------------------------------------------
+    static constexpr const char* midiInput = "midi.in";          ///< control input port; "" = the virtual port
+    static constexpr const char* odysseyOut = "odyssey.out";     ///< synth board output port; "" = find by name
+    static constexpr const char* odysseyIn = "odyssey.in";       ///< synth board input port; "" = find by name
+    static constexpr const char* evolverOut = "evolver.out";     ///< Evolver output port; "" = none
+    static constexpr const char* evolverIn = "evolver.in";       ///< Evolver input port; "" = none
+    static constexpr const char* sessionsDir = "sessions.dir";   ///< session files; "" = the app's data folder
+    static constexpr const char* pluginsDir = "plugins.dir";     ///< plugins (not used yet)
+    static constexpr const char* theme = "ui.theme";             ///< "light" or "dark"
+    static constexpr const char* font = "ui.font";               ///< font file name in fonts/; "" = the default
+
+private:
+    void save() const;
+
+    std::string filePath;                        ///< Where values are saved; empty = nowhere.
+    std::map<std::string, std::string> values;   ///< Key to value.
+};

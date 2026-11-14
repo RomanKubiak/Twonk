@@ -550,7 +550,6 @@ float SequencerView::drawCommonRows(int index, float tx, float ty, float tw)
     const float labelW = Theme::px(84.0f);
     const float font = ImGui::GetFontSize();
     const ImU32 labelColor = Theme::ink(Theme::labelAlpha);
-    char value[32];
     auto P = [&](int which) -> Parameter& { return params.at(trackParamIndex(index, which)); };
 
     // LENGTH + MUTE + OUT on one row.
@@ -558,20 +557,22 @@ float SequencerView::drawCommonRows(int index, float tx, float ty, float tw)
     Parameter& mute = P(pMute);
     Parameter& output = P(pOutput);
     widgets::textLeft(ImVec2(tx, ty), ImVec2(tx + Theme::px(40.0f), ty + rowH), "LEN", font, labelColor);
-    std::snprintf(value, sizeof value, "%d", length.intValue());
     ImGui::SetCursorScreenPos(ImVec2(tx + Theme::px(42.0f), ty));
-    if (const int delta = widgets::stepper("length", value, ImVec2(Theme::px(104.0f), rowH)))
-        length.nudge(delta);
+    int steps = length.intValue();
+    if (widgets::choiceRange("length", "LENGTH", steps, static_cast<int>(length.min()),
+                             static_cast<int>(length.max()), "%d", ImVec2(Theme::px(104.0f), rowH)))
+        length.set(static_cast<float>(steps));
     const float mx = tx + Theme::px(42.0f + 104.0f) + Theme::px(16.0f);
     ImGui::SetCursorScreenPos(ImVec2(mx, ty));
     if (widgets::button("mute", "MUTE", ImVec2(Theme::px(90.0f), rowH), mute.boolValue()))
         mute.set(mute.boolValue() ? 0.0f : 1.0f);
     const float ox = mx + Theme::px(90.0f) + Theme::px(16.0f);
     widgets::textLeft(ImVec2(ox, ty), ImVec2(ox + Theme::px(38.0f), ty + rowH), "OUT", font, labelColor);
-    std::snprintf(value, sizeof value, "%d", output.intValue());
     ImGui::SetCursorScreenPos(ImVec2(ox + Theme::px(40.0f), ty));
-    if (const int delta = widgets::stepper("output", value, ImVec2(Theme::px(104.0f), rowH)))
-        output.nudge(delta);
+    int out = output.intValue();
+    if (widgets::choiceRange("output", "OUTPUT", out, static_cast<int>(output.min()),
+                             static_cast<int>(output.max()), "%d", ImVec2(Theme::px(104.0f), rowH)))
+        output.set(static_cast<float>(out));
     ty += rowH + gap;
 
     // DIVISION

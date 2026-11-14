@@ -97,6 +97,7 @@ add_executable(groovecan
     src/Widgets/Fader.cpp
     src/Session.cpp
     src/SessionStore.cpp
+    src/Prefs.cpp
     src/SessionDialog.cpp
     src/OdysseyLink.cpp
     src/Seq1601.cpp
@@ -113,6 +114,7 @@ add_executable(groovecan
     src/Widgets/HexStep.cpp
     src/Widgets/HexOptions.cpp
     src/Widgets/Stepper.cpp
+    src/Widgets/Choice.cpp
     src/Widgets/Slider.cpp
     src/Widgets/PanelSlider.cpp
     src/Widgets/PanelSwitch.cpp
@@ -144,11 +146,17 @@ if(CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64")
     target_compile_options(liquidsfz PRIVATE -mcpu=cortex-a53)
 endif()
 
-# The UI font ships next to the binary (fonts/), found through SDL_GetBasePath()
+# The UI fonts ship next to the binary (fonts/), found through SDL_GetBasePath(). Roboto is
+# the default; the others are what SETTINGS > UI offers instead. The Proggy fonts are left
+# out: they are bitmap faces drawn for 13 px and blur at the panel's sizes.
+set(UI_FONTS Roboto-Medium.ttf Karla-Regular.ttf DroidSans.ttf Cousine-Regular.ttf)
+set(UI_FONT_FILES)
+foreach(font ${UI_FONTS})
+    list(APPEND UI_FONT_FILES ${IMGUI_DIR}/misc/fonts/${font})
+endforeach()
 add_custom_command(TARGET groovecan POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:groovecan>/fonts
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${IMGUI_DIR}/misc/fonts/Roboto-Medium.ttf
-            $<TARGET_FILE_DIR:groovecan>/fonts/Roboto-Medium.ttf)
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${UI_FONT_FILES} $<TARGET_FILE_DIR:groovecan>/fonts/)
 
 install(TARGETS groovecan RUNTIME DESTINATION bin)
-install(FILES ${IMGUI_DIR}/misc/fonts/Roboto-Medium.ttf DESTINATION bin/fonts)
+install(FILES ${UI_FONT_FILES} DESTINATION bin/fonts)

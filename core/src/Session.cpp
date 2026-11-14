@@ -262,6 +262,35 @@ void Session::mark()
     lastVideoEdits = video.edits();
 }
 
+void Session::applyEmpty()
+{
+    // A file only says what it changes, so a loaded session leaves untouched whatever it
+    // does not mention - including the sound of a track it does not use, which a track
+    // added later would inherit. Clean means every parameter back where it started.
+    // The tempo is a setting of the room, not of the song, so it stays.
+    for (int i = 0; i < params.count(); ++i) {
+        Parameter& param = params.at(i);
+        if (param.id().rfind("transport.", 0) == 0)
+            continue;
+        setIfChanged(param, param.defaultValue());
+    }
+    // a sound is counted against its machine, which has just changed under it
+    for (int t = 0; t < static_cast<int>(sequencer.tracks().size()); ++t) {
+        Parameter* machine = params.find(trackId(t, ".sample.machine"));
+        Parameter* sound = params.find(trackId(t, ".sample.sound"));
+        if (!machine || !sound)
+            continue;
+        const int m = packs.clampMachine(machine->intValue());
+        if (m < 0)
+            continue;
+        sound->setRange(0.0f, static_cast<float>(std::max(0, packs.soundCount(m) - 1)));
+        setIfChanged(*sound, sound->defaultValue());
+    }
+    // the rest is an ordinary load of a file with both lanes empty: it clears the steps,
+    // the synth patches and rolls and the 1601, then marks the result as saved
+    apply("lanes sampler\nlanes drumsynth\n");
+}
+
 void Session::apply(const std::string& body)
 {
     std::vector<Track>& tracks = sequencer.tracks();
@@ -334,7 +363,7 @@ void Session::apply(const std::string& body)
             if (!(fields >> r >> dest >> param >> amount) || r < 0 || r >= Seq1601::rows)
                 continue;
             Seq1601::Row& row = seq.row(r);
-            row.dest = static_cast<Seq1601::Dest>(std::clamp(dest, 0, 2));
+            row.dest = static_cast<Seq1601::Dest>(std::clamp(dest, 0, static_cast<int>(Seq1601::Dest::vco2Pitch)));
             row.param = std::clamp(param, 0, static_cast<int>(odyssey::paramInfoCount) - 1);
             row.amount = std::clamp(amount, 0.0f, 1.0f);
             for (int s = 0; s < Seq1601::rowStages; ++s) {

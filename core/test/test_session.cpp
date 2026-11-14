@@ -54,7 +54,7 @@ int main()
     seq.setPlaysNotes(true);
     seq.setNoteGateBus(2);
     seq.setVoice(2);
-    seq.row(0).dest = Seq1601::Dest::pitch;
+    seq.row(0).dest = Seq1601::Dest::vco2Pitch;   // the last of the destinations, so a clamp would show
     seq.row(1).dest = Seq1601::Dest::param;
     seq.row(1).param = 19;
     seq.row(1).amount = 0.25f;
@@ -128,6 +128,7 @@ int main()
     ck("a row's destination and depth came back",
        seq2.row(1).dest == Seq1601::Dest::param && seq2.row(1).param == 19 &&
        seq2.row(1).amount == 0.25f);
+    ck("an oscillator destination came back", seq2.row(0).dest == Seq1601::Dest::vco2Pitch);
     ck("a stage voltage came back", seq2.row(0).cv[3] == 0.75f);
     ck("the gates came back", seq2.gate(1, 2) && !seq2.gate(0, 0) && seq2.gate(0, 1));
     ck("a gate on the upper eight came back", seq2.gate(2, 11));
@@ -163,6 +164,45 @@ int main()
        patches2.raw(0, odyssey::Param::cutoff) ==
            odyssey::paramFromValue(*odyssey::paramInfo(odyssey::Param::cutoff),
                                    odyssey::paramInfo(odyssey::Param::cutoff)->def));
+
+    // --- EMPTY: a clean start, with no tracks at all ---------------------------
+    {
+        Sequencer seqr;
+        Parameters ps;
+        VideoControl vid(ps, sources, osc);
+        vid.registerParameters();
+        Parameter& tempo = ps.add("transport.tempo", "Tempo", ParamKind::integer, 40, 300, 1, 120,
+                                  ParamRole::tempo, 0);
+        Parameter& level = ps.add("track0.level", "Level", ParamKind::real, -60, 6, 0.5f, 0,
+                                  ParamRole::trackLevel, 0);
+        SynthPlayer sy;
+        SynthPatches pa;
+        Seq1601 sq;
+        Session s(seqr, ps, packs, vid, sy, pa, sq);
+        tempo.set(97.0f);
+        level.set(-12.0f);
+        sy.pattern(0).add(0, 60, 4, 100);
+        pa.set(0, odyssey::Param::cutoff, 12345);
+        sq.row(0).dest = Seq1601::Dest::vco1Pitch;
+        const unsigned before = pa.generation();
+
+        s.applyEmpty();
+        ck("EMPTY leaves no sampler tracks", seqr.lane(Sequencer::Kind::sampler).empty());
+        ck("and no drum synth tracks", seqr.lane(Sequencer::Kind::drumSynth).empty());
+        ck("a track's settings go back to their defaults", level.value() == 0.0f);
+        ck("the tempo stays", tempo.intValue() == 97);
+        ck("the synth roll is cleared", sy.pattern(0).notes().empty());
+        ck("the synth patch is back to its defaults",
+           pa.raw(0, odyssey::Param::cutoff) ==
+               odyssey::paramFromValue(*odyssey::paramInfo(odyssey::Param::cutoff),
+                                       odyssey::paramInfo(odyssey::Param::cutoff)->def));
+        ck("and the board is told", pa.generation() != before);
+        ck("the 1601 starts over", sq.row(0).dest == Seq1601::Dest::off);
+        std::string unused;
+        ck("and the empty state counts as saved", !s.captureIfChanged(unused));
+        const int added = seqr.addTrack(Sequencer::Kind::sampler);
+        ck("a track can be added to it", added >= 0 && seqr.lane(Sequencer::Kind::sampler).size() == 1);
+    }
 
     std::printf("\n%s\n", fails ? "FAILURES" : "all ok");
     return fails ? 1 : 0;

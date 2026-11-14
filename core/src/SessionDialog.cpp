@@ -39,6 +39,11 @@ void SessionDialog::show(Mode newMode)
         name = currentName.empty() ? nextFreeName() : currentName;
 }
 
+bool SessionDialog::takeEmptyRequest()
+{
+    return std::exchange(emptyRequest, false);
+}
+
 std::string SessionDialog::takeOpenRequest()
 {
     return std::exchange(openRequest, std::string());
@@ -75,6 +80,18 @@ void SessionDialog::draw(ImVec2 pos, ImVec2 size)
     ImGui::SetCursorScreenPos(ImVec2(pos.x + size.x - pad - closeW, pos.y + pad));
     if (widgets::button("sessionclose", "CANCEL", ImVec2(closeW, headH)))
         mode = Mode::closed;
+
+    // EMPTY is not a file - a clean start, with no tracks at all - so it is offered even
+    // with no storage to read from. It sits after where the open tabs go.
+    if (mode == Mode::open) {
+        const float tabW = Theme::px(130.0f);
+        ImGui::SetCursorScreenPos(ImVec2(pos.x + Theme::px(120.0f) + 2.0f * (tabW + Theme::px(6.0f)), pos.y + pad));
+        if (widgets::button("empty", "EMPTY", ImVec2(tabW, headH))) {
+            emptyRequest = true;
+            currentName.clear();
+            mode = Mode::closed;
+        }
+    }
 
     const ImVec2 bodyPos(pos.x + pad, pos.y + pad + headH + pad);
     const ImVec2 bodySize(size.x - 2.0f * pad, size.y - headH - 3.0f * pad);

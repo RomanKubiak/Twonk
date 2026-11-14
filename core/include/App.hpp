@@ -16,6 +16,7 @@
 #include "OdysseyLink.hpp"
 #include "PlaceholderView.hpp"
 #include "PositionBar.hpp"
+#include "Prefs.hpp"
 #include "SamplerView.hpp"
 #include "Sequencer.hpp"
 #include "Session.hpp"
@@ -29,9 +30,12 @@
 
 #include <SDL.h>
 
+class MidiControl;
+
 #include <chrono>
 #include <cstdint>
 #include <memory>
+#include <utility>
 #include <string>
 #include <vector>
 
@@ -58,11 +62,14 @@ public:
         int stepMenuStep = 0;       ///< Step of that menu.
         int synthPage = 0;          ///< Page of the drum synth's properties shown at launch.
         int synthTab = 0;           ///< Tab of the SYNTH screen shown at launch (0 = ROLL).
+        int settingsTab = 0;        ///< Tab of the SETTINGS screen shown at launch (0 = AUDIO).
+        bool dark = false;          ///< Start in the dark theme, whatever the settings say.
         bool seqNotes = false;      ///< Start with the step sequencer playing the synth.
         int effects = -1;           ///< Track (32-35 = buses A-D, 36 mix, 37 input) whose mixer effects open at launch, or -1.
         int autosaveSeconds = 30;   ///< How often the state is checked and, if changed, autosaved.
         std::string sessionDir;     ///< Directory for session files; empty = the app's data directory.
         std::string dialog;         ///< Session dialog to show at launch ("open", "save"), or empty.
+        bool fresh = false;         ///< Start empty instead of reloading the last state.
     };
 
     /// @brief Construct with parsed options.
@@ -109,6 +116,13 @@ private:
     void resetTrack(int track);                ///< @brief Put every parameter of a track back to its start value.
     void retryEngine();                        ///< @brief Keep trying to open the audio device if it failed.
     void autosave();                           ///< @brief Queue the state for the ring if it changed.
+    /// @brief Reload the last state at start-up: the newest autosave, else the newest named save.
+    void restoreLastSession();
+    void loadFonts(float size);                ///< @brief Load every font shipped in fonts/.
+    void useFont(const std::string& file);     ///< @brief Make @p file the UI font; "" = the default.
+    void applyPrefs();                         ///< @brief Load the saved settings and apply them.
+    void moveSessions(const std::string& folder);  ///< @brief Keep sessions in @p folder; "" = the default.
+    void attachSettings();                     ///< @brief Give the settings screen the App's side.
     void updateSessions();                     ///< @brief Open a chosen session; run the autosave timer.
     bool saveScreenshot() const;               ///< @brief Save the current frame as a BMP.
 
@@ -134,6 +148,11 @@ private:
     std::uint64_t watchedFrames = 0;        ///< Engine::framesRendered when it last moved.
     std::chrono::steady_clock::time_point lastAudioProgress;  ///< When it last moved.
 
+    static constexpr const char* defaultFont = "Roboto-Medium.ttf";  ///< UI font unless one is chosen.
+    Prefs prefs;                            ///< Settings that outlive a session: ports, folders, theme, font.
+    MidiControl* midiControl = nullptr;     ///< The control input, owned by @ref controls.
+    std::vector<std::pair<std::string, ImFont*>> fonts;  ///< Loaded fonts by file name.
+    std::string sessionsRoot;               ///< Folder session files are kept in now.
     Parameters params;                      ///< All automatable parameters (UI + external sources write them).
     std::vector<std::unique_ptr<ControlSource>> controls;  ///< External automation (MIDI, I2C-HUI, ...).
     std::vector<std::uint64_t> appliedGen;  ///< Last-applied generation per parameter.
@@ -157,7 +176,7 @@ private:
     SynthView synthView;          ///< The SYNTH screen: piano roll and patch editor.
     MixerView mixerView;          ///< Track strips and level meters.
     VideoView videoView;          ///< Visualizer shader + modulation routing.
-    SettingsView settingsView;    ///< Audio/MIDI device settings.
+    SettingsView settingsView;    ///< Audio, MIDI, folder and UI settings.
     TransportBar transportBar;    ///< Top transport bar.
     PositionBar positionBar;      ///< Position row under the transport.
     MenuBar menuBar;              ///< Bottom view-switcher.
