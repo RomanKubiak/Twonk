@@ -1,0 +1,53 @@
+# For more options and information see
+# http://rptl.io/configtxt
+# Some settings may impact device functionality. See link above for details
+
+# Uncomment some or all of these to enable the optional hardware interfaces
+dtparam=i2c_arm=on,i2c_baudrate=400000
+dtparam=spi=on
+#dtparam=i2s=on
+#dtparam=spi=on
+dtparam=audio=off
+# Automatically load overlays for detected cameras
+camera_auto_detect=0
+
+# Automatically load overlays for detected DSI displays
+display_auto_detect=0
+
+# Automatically load initramfs files, if found
+auto_initramfs=0
+
+# Enable DRM VC4 V3D driver
+dtoverlay=vc4-kms-v3d
+max_framebuffers=2
+
+# Don't have the firmware create an initial video= setting in cmdline.txt.
+# Use the kernel's default instead.
+disable_fw_kms_setup=1
+
+# Run in 64-bit mode
+arm_64bit=1
+
+# Disable compensation for displays with overscan
+disable_overscan=1
+
+# Run as fast as firmware / board allows
+arm_boost=1
+dtoverlay=ads1115,addr=0x48
+# off: GPIO23 is the AD/DA board DAC8532 chip select
+#dtoverlay=gpio-led,gpio=23,trigger=heartbeat,label=heartbeat
+#dtoverlay=disable-bt
+
+# groovecan: fast boot
+disable_splash=1
+boot_delay=0
+#dtoverlay=disable-bt  # re-enabled for BLE MIDI
+
+[cm4]
+# Enable host mode on the 2711 built-in XHCI USB controller.
+# This line should be removed if the legacy DWC2 controller is required
+# (e.g. for USB device mode) or if USB support is not required.
+otg_mode=1
+
+[cm5]
+dtoverlay=dwc2,dr_mode=host

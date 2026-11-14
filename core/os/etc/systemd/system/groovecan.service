@@ -1,0 +1,19 @@
+[Unit]
+Description=groovecan touch UI (KMS/DRM, fullscreen)
+# no network needed: start as soon as udev has set up the display and touch devices
+After=systemd-udev-trigger.service
+
+[Service]
+User=atom
+WorkingDirectory=/home/atom/groovecan
+Environment=SDL_VIDEODRIVER=kmsdrm
+# Visualizer OSC feed (Pi Zero running glslViewer -p 8000). Resolved once at startup;
+# if the target is not yet on the network the sender simply stays inactive. Change the
+# host to the Zero's address/name, or remove the line to disable the feed.
+Environment=GROOVECAN_OSC_TARGET=10.55.0.2:8000
+ExecStart=/home/atom/groovecan/groovecan --fullscreen
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

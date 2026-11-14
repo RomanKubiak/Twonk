@@ -1,0 +1,58 @@
+### cards
+ 0 [synth_1        ]: USB-Audio - odyssey synth
+                      groovecan odyssey synth at usb-3f980000.usb-1.1.2, full speed
+ 1 [CODEC          ]: USB-Audio - USB Audio CODEC
+                      Burr-Brown from TI USB Audio CODEC at usb-3f980000.usb-1.3.2, full speed
+ 2 [vc4hdmi        ]: vc4-hdmi - vc4-hdmi
+                      vc4-hdmi
+
+### aplay -l
+**** List of PLAYBACK Hardware Devices ****
+card 1: CODEC [USB Audio CODEC], device 0: USB Audio [USB Audio]
+  Subdevices: 0/1
+  Subdevice #0: subdevice #0
+card 2: vc4hdmi [vc4-hdmi], device 0: MAI PCM i2s-hifi-0 [MAI PCM i2s-hifi-0]
+  Subdevices: 1/1
+  Subdevice #0: subdevice #0
+
+### arecord -l
+**** List of CAPTURE Hardware Devices ****
+card 1: CODEC [USB Audio CODEC], device 0: USB Audio [USB Audio]
+  Subdevices: 0/1
+  Subdevice #0: subdevice #0
+
+### amidi -l
+Dir Device    Name
+IO  hw:0,0,0  odyssey synth MIDI 1
+
+### aconnect -l
+client 0: 'System' [type=kernel]
+    0 'Timer           '
+	Connecting To: 149:0
+    1 'Announce        '
+	Connecting To: 149:0
+client 14: 'Midi Through' [type=kernel]
+    0 'Midi Through Port-0'
+client 16: 'odyssey synth' [type=kernel,card=0]
+    0 'odyssey synth MIDI 1'
+	Connecting To: 136:0
+	Connected From: 135:0[real:0]
+client 129: 'BLE-MIDI' [type=user,pid=576]
+    0 'to synth        '
+client 130: 'BLE-MIDI' [type=user,pid=576]
+    0 'from synth      '
+client 133: 'groovecan' [type=user,pid=2076]
+    0 'groovecan in    '
+client 134: 'groovecan' [type=user,pid=2076]
+    0 'groovecan feedback'
+client 135: 'groovecan' [type=user,pid=2076]
+    0 'groovecan synth out'
+	Connecting To: 16:0[real:0]
+client 136: 'groovecan' [type=user,pid=2076]
+    0 'groovecan synth in'
+	Connected From: 16:0
+client 149: 'PipeWire-System' [type=user,UMP-MIDI2,pid=638]
+    0 'input           '
+	Connected From: 0:1, 0:0
+client 150: 'PipeWire-RT-Event' [type=user,UMP-MIDI2,pid=638]
+    0 'input           '

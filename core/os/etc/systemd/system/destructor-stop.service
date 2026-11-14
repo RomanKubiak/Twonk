@@ -1,0 +1,6 @@
+[Unit]
+Description=Stop script for destructor service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl stop destructor.service

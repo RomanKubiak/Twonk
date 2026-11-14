@@ -1,0 +1,144 @@
+### loaded modules
+Module                  Size  Used by
+snd_seq_dummy          12288  0
+snd_hrtimer            12288  4
+snd_seq_midi           16384  2
+snd_seq_midi_event     16384  1 snd_seq_midi
+snd_seq               106496  18 snd_seq_midi,snd_seq_midi_event,snd_seq_dummy
+rfcomm                 61440  6
+cmac                   12288  3
+algif_hash             12288  1
+ti_ads1015             24576  0
+industrialio_triggered_buffer    12288  1 ti_ads1015
+aes_arm64              12288  3
+kfifo_buf              12288  1 industrialio_triggered_buffer
+industrialio          118784  3 industrialio_triggered_buffer,kfifo_buf,ti_ads1015
+algif_skcipher         12288  1
+regmap_i2c             12288  1 ti_ads1015
+af_alg                 28672  6 algif_hash,algif_skcipher
+bnep                   24576  2
+spidev                 20480  2
+vc4                   421888  4
+snd_soc_hdmi_codec     24576  1
+drm_exec               16384  1 vc4
+drm_display_helper     32768  1 vc4
+cec                    53248  1 drm_display_helper
+drm_dma_helper         24576  2 vc4
+drm_client_lib         12288  1 vc4
+drm_kms_helper        229376  3 drm_dma_helper,vc4,drm_client_lib
+snd_soc_core          299008  2 vc4,snd_soc_hdmi_codec
+brcmfmac_cyw           16384  0
+snd_compress           24576  1 snd_soc_core
+snd_pcm_dmaengine      16384  1 snd_soc_core
+raspberrypi_hwmon      12288  0
+brcmfmac              376832  1 brcmfmac_cyw
+cdc_acm                36864  0
+snd_usb_audio         430080  7
+cdc_ether              16384  0
+hci_uart               57344  0
+btbcm                  24576  1 hci_uart
+brcmutil               24576  1 brcmfmac
+snd_hwdep              20480  1 snd_usb_audio
+snd_usbmidi_lib        36864  1 snd_usb_audio
+bluetooth             684032  31 hci_uart,btbcm,bnep,rfcomm
+snd_ump                28672  1 snd_usb_audio
+snd_rawmidi            49152  3 snd_seq_midi,snd_usbmidi_lib,snd_ump
+cfg80211             1085440  2 brcmfmac_cyw,brcmfmac
+snd_seq_device         16384  4 snd_seq,snd_seq_midi,snd_ump,snd_rawmidi
+bcm2835_v4l2           49152  0
+bcm2835_codec          49152  0
+bcm2835_isp            28672  0
+bcm2835_mmal_vchiq     36864  3 bcm2835_codec,bcm2835_v4l2,bcm2835_isp
+vc_sm_cma              28672  2 bcm2835_mmal_vchiq,bcm2835_isp
+v4l2_mem2mem           45056  1 bcm2835_codec
+videobuf2_vmalloc      12288  1 bcm2835_v4l2
+snd_bcm2835            24576  0
+videobuf2_dma_contig    20480  2 bcm2835_codec,bcm2835_isp
+videobuf2_memops       12288  2 videobuf2_vmalloc,videobuf2_dma_contig
+videobuf2_v4l2         32768  4 bcm2835_codec,bcm2835_v4l2,v4l2_mem2mem,bcm2835_isp
+videodev              331776  5 bcm2835_codec,videobuf2_v4l2,bcm2835_v4l2,v4l2_mem2mem,bcm2835_isp
+ecdh_generic           16384  2 bluetooth
+ecc                    40960  1 ecdh_generic
+snd_pcm               167936  9 snd_usb_audio,vc4,snd_bcm2835,snd_soc_hdmi_codec,snd_compress,snd_soc_core,snd_pcm_dmaengine
+videobuf2_common       77824  8 bcm2835_codec,videobuf2_vmalloc,videobuf2_dma_contig,videobuf2_v4l2,bcm2835_v4l2,v4l2_mem2mem,videobuf2_memops,bcm2835_isp
+rfkill                 36864  6 bluetooth,cfg80211
+i2c_bcm2835            16384  0
+mc                     69632  7 videodev,bcm2835_codec,snd_usb_audio,videobuf2_v4l2,videobuf2_common,v4l2_mem2mem,bcm2835_isp
+spi_bcm2835            20480  0
+snd_timer              45056  5 snd_seq,snd_hrtimer,snd_pcm
+snd                   122880  30 snd_seq,snd_seq_device,snd_hwdep,snd_usb_audio,snd_usbmidi_lib,snd_bcm2835,snd_soc_hdmi_codec,snd_timer,snd_compress,snd_soc_core,snd_ump,snd_pcm,snd_rawmidi
+raspberrypi_gpiomem    12288  0
+joydev                 24576  0
+binfmt_misc            16384  1
+hid_multitouch         32768  0
+tcp_bbr                16384  7
+sch_fq_codel           24576  4
+i2c_dev                16384  0
+tls                   106496  0
+zram                   40960  1
+lz4_compress           24576  1 zram
+drm                   716800  8 drm_kms_helper,drm_exec,drm_dma_helper,vc4,drm_display_helper,drm_client_lib
+fuse                  200704  1
+drm_panel_orientation_quirks    32768  1 drm
+backlight              24576  2 drm_kms_helper,drm
+nfnetlink              20480  1
+ipv6                  606208  54
+libsha1                20480  1 ipv6
+
+### device tree overlays applied at runtime
+No overlays loaded
+
+### firmware config as the firmware read it
+aphy_params_current=819
+arm_64bit=1
+arm_boost=1
+arm_freq=1400
+arm_freq_min=600
+audio_pwm_mode=514
+config_hdmi_boost=5
+core_freq=400
+desired_osc_freq=0x331df0
+desired_osc_freq_boost=0x3c45b0
+disable_commandline_tags=2
+disable_fw_kms_setup=1
+disable_l2cache=1
+disable_overscan=1
+disable_splash=1
+display_hdmi_rotate=-1
+display_lcd_rotate=-1
+dphy_params_current=547
+dvfs=3
+enable_tvout=1
+force_eeprom_read=1
+force_ethernet_phy_address=-1
+force_pwm_open=1
+framebuffer_ignore_alpha=1
+framebuffer_swap=1
+gpu_freq=300
+hdmi_enable_4kp60=-1
+init_uart_clock=0x2dc6c00
+initial_turbo=60
+lcd_framerate=60
+mask_gpu_interrupt0=3072
+mask_gpu_interrupt1=26370
+max_framebuffers=2
+over_voltage_avs=43750
+over_voltage_avs_boost=0x249f0
+pause_burst_frames=1
+pciex4_reset=1
+pmic_turbo_threshold=600
+program_serial_random=1
+sdram_freq=450
+total_mem=1024
+hdmi_force_cec_address:0=65535
+hdmi_force_cec_address:1=65535
+hdmi_pixel_freq_limit:0=0x9a7ec80
+hdmi_pixel_freq_limit:1=0x9a7ec80
+device_tree=-
+overlay_prefix=overlays/
+hdmi_cvt:0=
+hdmi_cvt:1=
+hdmi_edid_filename:0=
+hdmi_edid_filename:1=
+hdmi_timings:0=
+hdmi_timings:1=

@@ -1,0 +1,6 @@
+[Unit]
+Description=Remote desktop service (VNC)
+
+[Service]
+ExecStart=/usr/bin/tigervncserver :1 -extension GLX
+Type=forking

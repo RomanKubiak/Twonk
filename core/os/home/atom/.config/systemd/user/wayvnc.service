@@ -1,0 +1,10 @@
+[Unit]
+Description=WayVNC User Session Server
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/wayvnc 0.0.0.0 5900
+Restart=on-failure
+
+[Install]
+WantedBy=graphical-session.target

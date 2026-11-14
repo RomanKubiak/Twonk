@@ -1,0 +1,197 @@
+###############################################################################
+#
+#  MIME media types and programs that process those types
+#
+#  Much of this file is generated automatically by the program "update-mime".
+#  Please see the "update-mime" man page for more information.
+#
+#  Users can add their own rules if they wish by creating a ".mailcap"
+#  file in their home directory.  Entries included there will take
+#  precedence over those listed here.
+#
+###############################################################################
+
+
+###############################################################################
+#
+#  User section follows:  Any entries included in this section will take
+#  precedence over those created by "update-mime".  DO NOT CHANGE the
+#  "User Section Begins" and "User Section Ends" lines, or anything outside
+#  of this section!
+#
+
+# ----- User Section Begins ----- #
+# -----  User Section Ends  ----- #
+
+###############################################################################
+
+text/plain; less %s; needsterminal
+application/x-troff-man; /usr/bin/man -X100 -l %s; test=test -n "$DISPLAY" -a -e /usr/bin/gxditview; description=Man page
+text/troff; /usr/bin/man -X100 -l %s; test=test -n "$DISPLAY" -a -e /usr/bin/gxditview; description=Man page
+application/x-troff-man; /usr/bin/man -l %s; needsterminal; description=Man page
+text/troff; /usr/bin/man -l %s; needsterminal; description=Man page
+text/html; /usr/bin/sensible-browser %s; description=HTML Text; nametemplate=%s.html
+text/html; /usr/bin/firefox %s; description=HTML Text; test=test -n "$DISPLAY";  nametemplate=%s.html
+text/xml; /usr/bin/firefox %s; description=XML Text; test=test -n "$DISPLAY";  nametemplate=%s.xml
+application/x-troff-man; /usr/bin/nroff -t -mandoc -Tutf8; copiousoutput; print=/usr/bin/nroff -t -mandoc -Tutf8 | print text/plain:-
+text/troff; /usr/bin/nroff -t -mandoc -Tutf8; copiousoutput; print=/usr/bin/nroff -t -mandoc -Tutf8 | print text/plain:-
+audio/basic; /usr/bin/play -t au %s
+audio/x-aiff; /usr/bin/play -t aiff %s
+audio/x-gsm; /usr/bin/play -t gsm %s
+audio/x-wav; /usr/bin/play -t wav %s
+text/plain; more %s; needsterminal
+text/html; /usr/bin/chromium %s; test=test -n "$DISPLAY"
+text/xml; /usr/bin/chromium %s; test=test -n "$DISPLAY"
+application/xhtml_xml; /usr/bin/chromium %s; test=test -n "$DISPLAY"
+application/x-mimearchive; /usr/bin/chromium %s; test=test -n "$DISPLAY"
+x-scheme-handler/http; /usr/bin/chromium %s; test=test -n "$DISPLAY"
+x-scheme-handler/https; /usr/bin/chromium %s; test=test -n "$DISPLAY"
+application/pkcs12; /usr/bin/gcr-viewer %s; test=test -n "$DISPLAY"
+application/pkcs12+pem; /usr/bin/gcr-viewer %s; test=test -n "$DISPLAY"
+application/pkcs7-mime; /usr/bin/gcr-viewer %s; test=test -n "$DISPLAY"
+application/pkcs7-mime+pem; /usr/bin/gcr-viewer %s; test=test -n "$DISPLAY"
+application/pkcs8; /usr/bin/gcr-viewer %s; test=test -n "$DISPLAY"
+application/pkcs8+pem; /usr/bin/gcr-viewer %s; test=test -n "$DISPLAY"
+application/pkix-cert; /usr/bin/gcr-viewer %s; test=test -n "$DISPLAY"
+application/pkix-cert+pem; /usr/bin/gcr-viewer %s; test=test -n "$DISPLAY"
+application/pkix-crl; /usr/bin/gcr-viewer %s; test=test -n "$DISPLAY"
+application/pkix-crl+pem; /usr/bin/gcr-viewer %s; test=test -n "$DISPLAY"
+application/x-pem-file; /usr/bin/gcr-viewer %s; test=test -n "$DISPLAY"
+application/x-pem-key; /usr/bin/gcr-viewer %s; test=test -n "$DISPLAY"
+application/x-pkcs12; /usr/bin/gcr-viewer %s; test=test -n "$DISPLAY"
+application/x-pkcs7-certificates; /usr/bin/gcr-viewer %s; test=test -n "$DISPLAY"
+application/x-x509-ca-cert; /usr/bin/gcr-viewer %s; test=test -n "$DISPLAY"
+application/x-x509-user-cert; /usr/bin/gcr-viewer %s; test=test -n "$DISPLAY"
+application/pkcs10; /usr/bin/gcr-viewer %s; test=test -n "$DISPLAY"
+application/pkcs10+pem; /usr/bin/gcr-viewer %s; test=test -n "$DISPLAY"
+application/x-spkac; /usr/bin/gcr-viewer %s; test=test -n "$DISPLAY"
+application/x-spkac+base64; /usr/bin/gcr-viewer %s; test=test -n "$DISPLAY"
+text/english; /usr/bin/jmacs %s; needsterminal; test=command -v jmacs > /dev/null 2>&1
+text/plain; /usr/bin/jmacs %s; needsterminal; test=command -v jmacs > /dev/null 2>&1
+text/x-makefile; /usr/bin/jmacs %s; needsterminal; test=command -v jmacs > /dev/null 2>&1
+text/x-c++hdr; /usr/bin/jmacs %s; needsterminal; test=command -v jmacs > /dev/null 2>&1
+text/x-c++src; /usr/bin/jmacs %s; needsterminal; test=command -v jmacs > /dev/null 2>&1
+text/x-chdr; /usr/bin/jmacs %s; needsterminal; test=command -v jmacs > /dev/null 2>&1
+text/x-csrc; /usr/bin/jmacs %s; needsterminal; test=command -v jmacs > /dev/null 2>&1
+text/x-java; /usr/bin/jmacs %s; needsterminal; test=command -v jmacs > /dev/null 2>&1
+text/x-moc; /usr/bin/jmacs %s; needsterminal; test=command -v jmacs > /dev/null 2>&1
+text/x-pascal; /usr/bin/jmacs %s; needsterminal; test=command -v jmacs > /dev/null 2>&1
+text/x-tcl; /usr/bin/jmacs %s; needsterminal; test=command -v jmacs > /dev/null 2>&1
+text/x-tex; /usr/bin/jmacs %s; needsterminal; test=command -v jmacs > /dev/null 2>&1
+application/x-shellscript; /usr/bin/jmacs %s; needsterminal; test=command -v jmacs > /dev/null 2>&1
+text/x-c; /usr/bin/jmacs %s; needsterminal; test=command -v jmacs > /dev/null 2>&1
+text/x-c++; /usr/bin/jmacs %s; needsterminal; test=command -v jmacs > /dev/null 2>&1
+text/english; /usr/bin/joe %s; needsterminal; test=command -v joe > /dev/null 2>&1
+text/plain; /usr/bin/joe %s; needsterminal; test=command -v joe > /dev/null 2>&1
+text/x-makefile; /usr/bin/joe %s; needsterminal; test=command -v joe > /dev/null 2>&1
+text/x-c++hdr; /usr/bin/joe %s; needsterminal; test=command -v joe > /dev/null 2>&1
+text/x-c++src; /usr/bin/joe %s; needsterminal; test=command -v joe > /dev/null 2>&1
+text/x-chdr; /usr/bin/joe %s; needsterminal; test=command -v joe > /dev/null 2>&1
+text/x-csrc; /usr/bin/joe %s; needsterminal; test=command -v joe > /dev/null 2>&1
+text/x-java; /usr/bin/joe %s; needsterminal; test=command -v joe > /dev/null 2>&1
+text/x-moc; /usr/bin/joe %s; needsterminal; test=command -v joe > /dev/null 2>&1
+text/x-pascal; /usr/bin/joe %s; needsterminal; test=command -v joe > /dev/null 2>&1
+text/x-tcl; /usr/bin/joe %s; needsterminal; test=command -v joe > /dev/null 2>&1
+text/x-tex; /usr/bin/joe %s; needsterminal; test=command -v joe > /dev/null 2>&1
+application/x-shellscript; /usr/bin/joe %s; needsterminal; test=command -v joe > /dev/null 2>&1
+text/x-c; /usr/bin/joe %s; needsterminal; test=command -v joe > /dev/null 2>&1
+text/x-c++; /usr/bin/joe %s; needsterminal; test=command -v joe > /dev/null 2>&1
+text/english; /usr/bin/jpico %s; needsterminal; test=command -v jpico > /dev/null 2>&1
+text/plain; /usr/bin/jpico %s; needsterminal; test=command -v jpico > /dev/null 2>&1
+text/x-makefile; /usr/bin/jpico %s; needsterminal; test=command -v jpico > /dev/null 2>&1
+text/x-c++hdr; /usr/bin/jpico %s; needsterminal; test=command -v jpico > /dev/null 2>&1
+text/x-c++src; /usr/bin/jpico %s; needsterminal; test=command -v jpico > /dev/null 2>&1
+text/x-chdr; /usr/bin/jpico %s; needsterminal; test=command -v jpico > /dev/null 2>&1
+text/x-csrc; /usr/bin/jpico %s; needsterminal; test=command -v jpico > /dev/null 2>&1
+text/x-java; /usr/bin/jpico %s; needsterminal; test=command -v jpico > /dev/null 2>&1
+text/x-moc; /usr/bin/jpico %s; needsterminal; test=command -v jpico > /dev/null 2>&1
+text/x-pascal; /usr/bin/jpico %s; needsterminal; test=command -v jpico > /dev/null 2>&1
+text/x-tcl; /usr/bin/jpico %s; needsterminal; test=command -v jpico > /dev/null 2>&1
+text/x-tex; /usr/bin/jpico %s; needsterminal; test=command -v jpico > /dev/null 2>&1
+application/x-shellscript; /usr/bin/jpico %s; needsterminal; test=command -v jpico > /dev/null 2>&1
+text/x-c; /usr/bin/jpico %s; needsterminal; test=command -v jpico > /dev/null 2>&1
+text/x-c++; /usr/bin/jpico %s; needsterminal; test=command -v jpico > /dev/null 2>&1
+text/english; /usr/bin/jstar %s; needsterminal; test=command -v jstar > /dev/null 2>&1
+text/plain; /usr/bin/jstar %s; needsterminal; test=command -v jstar > /dev/null 2>&1
+text/x-makefile; /usr/bin/jstar %s; needsterminal; test=command -v jstar > /dev/null 2>&1
+text/x-c++hdr; /usr/bin/jstar %s; needsterminal; test=command -v jstar > /dev/null 2>&1
+text/x-c++src; /usr/bin/jstar %s; needsterminal; test=command -v jstar > /dev/null 2>&1
+text/x-chdr; /usr/bin/jstar %s; needsterminal; test=command -v jstar > /dev/null 2>&1
+text/x-csrc; /usr/bin/jstar %s; needsterminal; test=command -v jstar > /dev/null 2>&1
+text/x-java; /usr/bin/jstar %s; needsterminal; test=command -v jstar > /dev/null 2>&1
+text/x-moc; /usr/bin/jstar %s; needsterminal; test=command -v jstar > /dev/null 2>&1
+text/x-pascal; /usr/bin/jstar %s; needsterminal; test=command -v jstar > /dev/null 2>&1
+text/x-tcl; /usr/bin/jstar %s; needsterminal; test=command -v jstar > /dev/null 2>&1
+text/x-tex; /usr/bin/jstar %s; needsterminal; test=command -v jstar > /dev/null 2>&1
+application/x-shellscript; /usr/bin/jstar %s; needsterminal; test=command -v jstar > /dev/null 2>&1
+text/x-c; /usr/bin/jstar %s; needsterminal; test=command -v jstar > /dev/null 2>&1
+text/x-c++; /usr/bin/jstar %s; needsterminal; test=command -v jstar > /dev/null 2>&1
+application/vnd.comicbook-rar; evince %s; test=command -v evince > /dev/null 2>&1 && test -n "$DISPLAY"
+application/vnd.comicbook+zip; evince %s; test=command -v evince > /dev/null 2>&1 && test -n "$DISPLAY"
+application/x-cb7; evince %s; test=command -v evince > /dev/null 2>&1 && test -n "$DISPLAY"
+application/x-cbr; evince %s; test=command -v evince > /dev/null 2>&1 && test -n "$DISPLAY"
+application/x-cbt; evince %s; test=command -v evince > /dev/null 2>&1 && test -n "$DISPLAY"
+application/x-cbz; evince %s; test=command -v evince > /dev/null 2>&1 && test -n "$DISPLAY"
+application/x-ext-cb7; evince %s; test=command -v evince > /dev/null 2>&1 && test -n "$DISPLAY"
+application/x-ext-cbr; evince %s; test=command -v evince > /dev/null 2>&1 && test -n "$DISPLAY"
+application/x-ext-cbt; evince %s; test=command -v evince > /dev/null 2>&1 && test -n "$DISPLAY"
+application/x-ext-cbz; evince %s; test=command -v evince > /dev/null 2>&1 && test -n "$DISPLAY"
+application/x-ext-djv; evince %s; test=command -v evince > /dev/null 2>&1 && test -n "$DISPLAY"
+application/x-ext-djvu; evince %s; test=command -v evince > /dev/null 2>&1 && test -n "$DISPLAY"
+image/vnd.djvu; evince %s; test=command -v evince > /dev/null 2>&1 && test -n "$DISPLAY"
+application/x-bzdvi; evince %s; test=command -v evince > /dev/null 2>&1 && test -n "$DISPLAY"
+application/x-dvi; evince %s; test=command -v evince > /dev/null 2>&1 && test -n "$DISPLAY"
+application/x-ext-dvi; evince %s; test=command -v evince > /dev/null 2>&1 && test -n "$DISPLAY"
+application/x-gzdvi; evince %s; test=command -v evince > /dev/null 2>&1 && test -n "$DISPLAY"
+application/pdf; evince %s; test=command -v evince > /dev/null 2>&1 && test -n "$DISPLAY"
+application/x-bzpdf; evince %s; test=command -v evince > /dev/null 2>&1 && test -n "$DISPLAY"
+application/x-ext-pdf; evince %s; test=command -v evince > /dev/null 2>&1 && test -n "$DISPLAY"
+application/x-gzpdf; evince %s; test=command -v evince > /dev/null 2>&1 && test -n "$DISPLAY"
+application/x-xzpdf; evince %s; test=command -v evince > /dev/null 2>&1 && test -n "$DISPLAY"
+application/postscript; evince %s; test=command -v evince > /dev/null 2>&1 && test -n "$DISPLAY"
+application/x-bzpostscript; evince %s; test=command -v evince > /dev/null 2>&1 && test -n "$DISPLAY"
+application/x-gzpostscript; evince %s; test=command -v evince > /dev/null 2>&1 && test -n "$DISPLAY"
+application/x-ext-eps; evince %s; test=command -v evince > /dev/null 2>&1 && test -n "$DISPLAY"
+application/x-ext-ps; evince %s; test=command -v evince > /dev/null 2>&1 && test -n "$DISPLAY"
+image/x-bzeps; evince %s; test=command -v evince > /dev/null 2>&1 && test -n "$DISPLAY"
+image/x-eps; evince %s; test=command -v evince > /dev/null 2>&1 && test -n "$DISPLAY"
+image/x-gzeps; evince %s; test=command -v evince > /dev/null 2>&1 && test -n "$DISPLAY"
+image/tiff; evince %s; test=command -v evince > /dev/null 2>&1 && test -n "$DISPLAY"
+application/oxps; evince %s; test=command -v evince > /dev/null 2>&1 && test -n "$DISPLAY"
+application/vnd.ms-xpsdocument; evince %s; test=command -v evince > /dev/null 2>&1 && test -n "$DISPLAY"
+application/illustrator; evince %s; test=command -v evince > /dev/null 2>&1 && test -n "$DISPLAY"
+x-scheme-handler/com.realvnc.vncviewer.connect; vncviewer -uri %s; test=test -n "$DISPLAY"
+text/english; vim %s; needsterminal; test=command -v vim > /dev/null 2>&1
+text/plain; vim %s; needsterminal; test=command -v vim > /dev/null 2>&1
+text/x-makefile; vim %s; needsterminal; test=command -v vim > /dev/null 2>&1
+text/x-c++hdr; vim %s; needsterminal; test=command -v vim > /dev/null 2>&1
+text/x-c++src; vim %s; needsterminal; test=command -v vim > /dev/null 2>&1
+text/x-chdr; vim %s; needsterminal; test=command -v vim > /dev/null 2>&1
+text/x-csrc; vim %s; needsterminal; test=command -v vim > /dev/null 2>&1
+text/x-java; vim %s; needsterminal; test=command -v vim > /dev/null 2>&1
+text/x-moc; vim %s; needsterminal; test=command -v vim > /dev/null 2>&1
+text/x-pascal; vim %s; needsterminal; test=command -v vim > /dev/null 2>&1
+text/x-tcl; vim %s; needsterminal; test=command -v vim > /dev/null 2>&1
+text/x-tex; vim %s; needsterminal; test=command -v vim > /dev/null 2>&1
+application/x-shellscript; vim %s; needsterminal; test=command -v vim > /dev/null 2>&1
+text/x-c; vim %s; needsterminal; test=command -v vim > /dev/null 2>&1
+text/x-c++; vim %s; needsterminal; test=command -v vim > /dev/null 2>&1
+text/plain; view %s; edit=vim %s; compose=vim %s; test=test -x /usr/bin/vim; needsterminal
+text/html; /usr/bin/lynx -force_html %s; needsterminal; description=HTML Text; nametemplate=%s.html
+application/zip; unzip -l %s; nametemplate=%s.zip; copiousoutput
+text/plain; view %s; edit=vi %s; compose=vi %s; needsterminal
+image/png;  /usr/bin/firefox %s; description=PNG Image; test=test -n "$DISPLAY";  nametemplate=%s.png
+image/jpeg;  /usr/bin/firefox %s; description=JPEG Image; test=test -n "$DISPLAY";  nametemplate=%s.jpeg
+image/gif;  /usr/bin/firefox %s; description=GIF Image; test=test -n "$DISPLAY";  nametemplate=%s.gif
+text/html; /usr/bin/lynx -dump -force_html %s; copiousoutput; description=HTML Text; nametemplate=%s.html
+application/x-troff-man; /usr/bin/man -Tascii -l %s | col -b; copiousoutput; description=Man page
+text/troff; /usr/bin/man -Tascii -l %s | col -b; copiousoutput; description=Man page
+text/*; less %s; needsterminal
+text/*; view %s; edit=vim %s; compose=vim %s; test=test -x /usr/bin/vim; needsterminal
+application/x-tar; /bin/tar tvf %s; print=/bin/tar tvf - | print text/plain:-; copiousoutput
+application/x-gtar; /bin/tar tvf %s; print=/bin/tar tvf - | print text/plain:-; copiousoutput
+application/x-ustar; /bin/tar tvf %s; print=/bin/tar tvf - | print text/plain:-; copiousoutput
+text/*; more %s; needsterminal
+text/*; view %s; edit=vi %s; compose=vi %s; needsterminal
+application/postscript; /usr/bin/ps2txt '%s'; copiousoutput; description=Postscript
+application/vnd.debian.binary-package; /usr/lib/mime/debian-view %s; needsterminal; description=Debian GNU/Linux Package; nametemplate=%s.deb

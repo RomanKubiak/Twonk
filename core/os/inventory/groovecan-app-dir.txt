@@ -1,0 +1,7 @@
+total 2688
+drwxrwxr-x  4 atom atom    4096 Nov 14 19:06 .
+drwx------ 24 atom atom    4096 Nov 14 18:37 ..
+drwxr-xr-x  2 atom atom    4096 Nov 14 17:05 fonts
+-rwxr-xr-x  1 atom atom 2732928 Nov 14 19:05 groovecan
+drwxrwxr-x 15 atom atom    4096 Oct 31 13:49 packs
+77M	/home/atom/groovecan/packs

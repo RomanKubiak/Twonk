@@ -1,0 +1,16 @@
+[Unit]
+Description=Acoustic Monitoring and Automated Response Daemon
+After=network.target sound.target
+
+[Service]
+Type=simple
+Environment=HOME=/root
+ExecStart=/usr/local/bin/destructor -p /usr/local/share/destructor_playlist.txt -t 30 -r 1.5 -c 0.60 -a 5 -x /usr/local/bin/destructor_notify.sh
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGTERM
+# ws2811 DMA requires root permissions
+User=root
+
+[Install]
+WantedBy=multi-user.target

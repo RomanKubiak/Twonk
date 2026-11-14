@@ -1,0 +1,10 @@
+[Unit]
+Description=ustreamer
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/ustreamer --device=/dev/v4l/by-id/%i --host=0.0.0.0 --port=80
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

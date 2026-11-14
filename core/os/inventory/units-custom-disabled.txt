@@ -1,0 +1,10 @@
+catframes.service
+destructor.service
+motion.service
+tigervncserver@.service
+ustreamer@.service
+vncserver-virtuald.service
+vncserver-x11-serviced.service
+wayvnc.service
+destructor-start.timer
+destructor-stop.timer

@@ -1,0 +1,11 @@
+/etc/avahi/avahi-daemon.conf
+/etc/default/useradd
+/etc/initramfs-tools/initramfs.conf
+/etc/lightdm/lightdm.conf
+/etc/login.defs
+/etc/motion/motion.conf
+/etc/plymouth/plymouthd.conf
+/etc/skel/.bashrc
+/etc/sudoers
+/etc/sysctl.d/98-rpi.conf
+/etc/xdg/labwc-greeter/autostart

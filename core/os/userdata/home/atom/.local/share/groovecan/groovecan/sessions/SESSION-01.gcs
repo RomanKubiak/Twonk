@@ -1,0 +1,174 @@
+groovecan-session 1
+seq 0
+time 1794166469
+page 0
+param transport.tempo 120
+machine 0 tr808
+sound 0 kick
+param track.0.sample.velocity 127
+param track.0.sample.filter 0
+param track.0.sample.cutoff 1
+param track.0.sample.reso 0
+param track.0.sample.attack 0
+param track.0.sample.decay 1
+param track.0.sample.sustain 1
+param track.0.sample.release 0.1
+param track.0.length 16
+param track.0.division 2
+param track.0.mute 0
+param track.0.output 1
+param track.0.level 0
+param track.0.pan 0
+param track.0.solo 0
+machine 1 tr808
+sound 1 snare
+param track.1.sample.velocity 127
+param track.1.sample.filter 0
+param track.1.sample.cutoff 1
+param track.1.sample.reso 0
+param track.1.sample.attack 0
+param track.1.sample.decay 1
+param track.1.sample.sustain 1
+param track.1.sample.release 0.1
+param track.1.length 16
+param track.1.division 2
+param track.1.mute 0
+param track.1.output 2
+param track.1.level 0
+param track.1.pan 0
+param track.1.solo 0
+machine 2 tr808
+sound 2 clap
+param track.2.sample.velocity 127
+param track.2.sample.filter 0
+param track.2.sample.cutoff 1
+param track.2.sample.reso 0
+param track.2.sample.attack 0
+param track.2.sample.decay 1
+param track.2.sample.sustain 1
+param track.2.sample.release 0.1
+param track.2.length 16
+param track.2.division 2
+param track.2.mute 0
+param track.2.output 3
+param track.2.level 0
+param track.2.pan 0
+param track.2.solo 0
+machine 3 tr808
+sound 3 closedhat
+param track.3.sample.velocity 127
+param track.3.sample.filter 0
+param track.3.sample.cutoff 1
+param track.3.sample.reso 0
+param track.3.sample.attack 0
+param track.3.sample.decay 1
+param track.3.sample.sustain 1
+param track.3.sample.release 0.1
+param track.3.length 16
+param track.3.division 2
+param track.3.mute 0
+param track.3.output 5
+param track.3.level 0
+param track.3.pan 0
+param track.3.solo 0
+machine 4 tr808
+sound 4 openhat
+param track.4.sample.velocity 127
+param track.4.sample.filter 0
+param track.4.sample.cutoff 1
+param track.4.sample.reso 0
+param track.4.sample.attack 0
+param track.4.sample.decay 1
+param track.4.sample.sustain 1
+param track.4.sample.release 0.1
+param track.4.length 16
+param track.4.division 2
+param track.4.mute 0
+param track.4.output 5
+param track.4.level 0
+param track.4.pan 0
+param track.4.solo 0
+machine 5 tr808
+sound 5 lotom
+param track.5.sample.velocity 127
+param track.5.sample.filter 0
+param track.5.sample.cutoff 1
+param track.5.sample.reso 0
+param track.5.sample.attack 0
+param track.5.sample.decay 1
+param track.5.sample.sustain 1
+param track.5.sample.release 0.1
+param track.5.length 16
+param track.5.division 2
+param track.5.mute 0
+param track.5.output 4
+param track.5.level 0
+param track.5.pan 0
+param track.5.solo 0
+machine 6 tr808
+sound 6 hitom
+param track.6.sample.velocity 127
+param track.6.sample.filter 0
+param track.6.sample.cutoff 1
+param track.6.sample.reso 0
+param track.6.sample.attack 0
+param track.6.sample.decay 1
+param track.6.sample.sustain 1
+param track.6.sample.release 0.1
+param track.6.length 16
+param track.6.division 2
+param track.6.mute 0
+param track.6.output 4
+param track.6.level 0
+param track.6.pan 0
+param track.6.solo 0
+machine 7 tr808
+sound 7 cowbell
+param track.7.sample.velocity 127
+param track.7.sample.filter 0
+param track.7.sample.cutoff 1
+param track.7.sample.reso 0
+param track.7.sample.attack 0
+param track.7.sample.decay 1
+param track.7.sample.sustain 1
+param track.7.sample.release 0.1
+param track.7.length 12
+param track.7.division 3
+param track.7.mute 0
+param track.7.output 7
+param track.7.level 0
+param track.7.pan 0
+param track.7.solo 0
+step 0 0 on
+step 0 4 on
+step 0 8 on
+step 0 12 on
+step 1 4 on
+step 1 12 on
+step 2 12 on
+step 2 15 on
+step 3 0 on
+step 3 2 on
+step 3 4 on
+step 3 6 on
+step 3 8 on
+step 3 10 on
+step 3 12 on
+step 3 14 on
+step 4 6 on
+step 4 14 on
+step 5 10 on
+step 5 11 on
+step 6 13 on
+step 7 0 on
+step 7 3 on
+step 7 5 on
+step 7 8 on
+v shader=rgbaxes.frag
+v [hex.frag]
+v base 0 0.5 0 0.08 0.25 0 0.5 0.5
+v [rgbaxes.frag]
+v base 0.519553 0.402235 0 0 0 0.5 0.5 0.5
+v route 2 audio.low 1
+v route 3 audio.high 1
+end b691dc21
