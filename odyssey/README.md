@@ -17,7 +17,9 @@ members and methods, and Doxygen `///` comments.
 > three I2S pads toggle, and a note produces signal at the engine output.
 > **Sound out of the PCM5102 is confirmed**: recorded back through the Pi, a
 > 1 kHz test tone measures 1000.1 Hz and the arpeggio's notes land on MIDI
-> 52.00 / 55.00 / 60.00 / 64.00.
+> 52.00 / 55.00 / 60.00 / 64.00. **Level is confirmed too**, which the pitch
+> check missed for a while: the output follows the test tone 6 dB for 6 dB and
+> MASTER to within a few tenths of a dB - see *I2S frame size*.
 > **All four voices run** at 77 % of real time, 83 % with the chorus and 96 %
 > with the BBD delay as well: see *Measured load*. The DSP voicings (BBD
 > coefficients, resonance) are still first-order `TODO`s; the drive models no
@@ -234,6 +236,25 @@ internal PLL off BCK, and at 32 BCK per frame it misreads the stream: a 1 kHz
 sine came back as a full-scale buzz at 2 kHz, rising to 4 kHz as the amplitude
 rose - the word boundary landing in the wrong place, so the samples overflowed.
 At 64 BCK the same tone reproduces at 1000.1 Hz at every level.
+
+Pitch alone did not prove the stream right, though. With textbook Philips
+timing (MSB one BCK after the LRCK edge) this board's DAC latched every bit one
+BCK early: it took the previous word's last bit as the sign, so the output
+followed only the sample's sign. A 1 kHz tone came out as the same square wave
+from 0 dB to -54 dB - still at exactly 1 kHz, which is why the pitch check
+passed - and MASTER and LEVEL behaved as on/off switches. FMT measures low and
+the channel order shows the DAC is in I2S polarity, so it is not in
+left-justified mode; why it latches early is not known (a scope at the module
+would say). `src/i2s.pio` therefore puts each MSB on the LRCK edge, LRCK low
+for left. Measured through a line input: a 6 dB step of the test tone is
+6.0 dB at the output, the third harmonic sits near -100 dB, MASTER tracks its
+value to within a few tenths of a dB, and a voice routed left comes out left.
+
+Check level, not just pitch: send the test tone (CC 30 on channel 16, 1..127 =
+-75.6..0 dB in 0.6 dB steps) at two levels and confirm the output moves by the
+difference. A capture input running Windows audio enhancements (Voice Clarity
+on a "microphone" endpoint) levels everything to one loudness and hides this
+fault, so turn those off first.
 
 ## Wiring the PCM5102
 

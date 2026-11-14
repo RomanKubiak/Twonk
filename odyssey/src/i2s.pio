@@ -1,8 +1,20 @@
 ; I2S master transmitter: 32 bits per channel, so 64 BCK per frame. One 32-bit
 ; FIFO word per channel (two per frame), MSB first, with the 16-bit sample in
-; the top half and zeros below. Data changes on BCK falling and LRCK switches
-; one bit before each channel's MSB (Philips I2S, PCM5102 FMT = 0, the default
-; when FMT is tied low).
+; the top half and zeros below. Data and LRCK change on BCK falling; LRCK low
+; is the left channel.
+;
+; Each channel's MSB goes out on the same BCK as the LRCK edge, not one BCK
+; after it as Philips I2S specifies. Measured on this board's PCM5102A (FMT
+; low, so I2S mode): with the textbook one-bit delay the DAC latched every bit
+; one BCK early, so it took the previous word's last bit as the sign and the
+; sample's sign bit as the next one down. Output then ignored level entirely -
+; a 1 kHz tone came out as the same square wave from 0 dB to -54 dB, which is
+; what made MASTER and LEVEL act as on/off switches. Channel order confirms the
+; DAC is in I2S polarity rather than left-justified mode (which would read
+; LRCK high as left). With the MSB moved onto the edge, a 6 dB step in the
+; tone is 6.0 dB at the output, third harmonic around -100 dB, and a voice
+; routed left comes out left. Why it latches early is not known; a scope on
+; BCK/DIN at the module would say.
 ;
 ; 64 BCK per frame rather than 32: with SCK tied low the PCM5102A runs its
 ; internal PLL off BCK, and at 32 BCK per frame it misreads the stream - a
@@ -16,16 +28,16 @@
 .side_set 2
 
 .wrap_target
-    set x, 30          side 0b01
+    set x, 30          side 0b11    ; BCK rises on the right channel's last bit
 bit_l:
-    out pins, 1        side 0b00
+    out pins, 1        side 0b00    ; first pass: left MSB, LRCK low with it
     jmp x-- bit_l      side 0b01
-    out pins, 1        side 0b10
-    set x, 30          side 0b11
-bit_r:
-    out pins, 1        side 0b10
-    jmp x-- bit_r      side 0b11
     out pins, 1        side 0b00
+    set x, 30          side 0b01
+bit_r:
+    out pins, 1        side 0b10    ; first pass: right MSB, LRCK high with it
+    jmp x-- bit_r      side 0b11
+    out pins, 1        side 0b10
 .wrap
 
 % c-sdk {
