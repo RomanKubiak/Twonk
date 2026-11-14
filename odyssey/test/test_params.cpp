@@ -189,6 +189,26 @@ int main() {
         }
     }
 
+    // The octave switches are continuous on the wire but whole numbers on the board, and
+    // the wire drops two bits: +1 used to arrive as 0.9999 and be cut to 0, so only the
+    // rails (which the loop above checks) worked. Every position, through the real message.
+    for (const Param oct : {Param::vco1Oct, Param::vco2Oct}) {
+        const ParamInfo& info = *paramInfo(oct);
+        for (int want = -2; want <= 2; want++) {
+            std::uint8_t msg[sysexSetLength];
+            sysexSet(msg, 0, static_cast<std::uint16_t>(oct), paramFromValue(info, static_cast<float>(want)));
+            LinkSet set;
+            sysexParse(msg, sizeof msg, set);
+            e.setParam(set.voice, set.param, set.value);
+            settle();
+            const float got = read.at(oct)();
+            if (static_cast<int>(got) != want) {
+                std::printf("%-20s octave %+d came back as %.0f   FAIL\n", info.label, want, got);
+                fails++;
+            }
+        }
+    }
+
     std::printf("checked %d continuous ranges (3 points each) and %d option lists\n",
                 checked, choices);
     std::printf("%s\n", fails ? "FAILURES" : "all ok");

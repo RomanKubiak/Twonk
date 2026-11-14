@@ -18,6 +18,12 @@ constexpr std::uint32_t divPulses[6] = {96, 48, 24, 12, 6, 3};
 float f01(std::uint16_t v) { return static_cast<float>(v) / 65535.0f; }
 float frange(std::uint16_t v, float lo, float hi) { return lo + f01(v) * (hi - lo); }
 
+/// The octave switch, -2..+2, rounded rather than truncated: the wire drops two bits,
+/// so +1 arrives as 0.9999 and a cast toward zero made it 0 - only -2, 0 and +2 worked.
+std::int8_t octaveOf(std::uint16_t v) {
+    return static_cast<std::int8_t>(std::lround(frange(v, -2.0f, 2.0f)));
+}
+
 /// @brief Exponential scaling, for the parameters measured in Hz or seconds.
 ///
 /// Equal travel gives an equal ratio, so the control has the same resolution at
@@ -237,12 +243,12 @@ void Engine::applyParam(std::uint8_t voice, std::uint16_t param, std::uint16_t v
 
     switch (static_cast<Param>(param)) {
         case Param::vco1Tune: p.vco1.tune = frange(value, -12.0f, 12.0f); break;
-        case Param::vco1Oct:  p.vco1.octave = static_cast<std::int8_t>(frange(value, -2.0f, 2.0f)); break;
+        case Param::vco1Oct:  p.vco1.octave = octaveOf(value); break;
         case Param::vco1Wave: p.vco1.wave = static_cast<OscWave>(choiceOf(value, 4)); break;
         case Param::vco1Mix:  p.vco1.mix = f01(value); break;
         case Param::vco1Pw:   p.vco1.pw = frange(value, 0.05f, 0.95f); break;
         case Param::vco2Tune: p.vco2.tune = frange(value, -12.0f, 12.0f); break;
-        case Param::vco2Oct:  p.vco2.octave = static_cast<std::int8_t>(frange(value, -2.0f, 2.0f)); break;
+        case Param::vco2Oct:  p.vco2.octave = octaveOf(value); break;
         case Param::vco2Wave: p.vco2.wave = static_cast<OscWave>(choiceOf(value, 4)); break;
         case Param::vco2Mix:  p.vco2.mix = f01(value); break;
         case Param::vco2Pw:   p.vco2.pw = frange(value, 0.05f, 0.95f); break;
