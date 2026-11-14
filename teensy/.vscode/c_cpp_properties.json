@@ -10,6 +10,7 @@
             "includePath": [
                 "/home/atom/Documents/DipTrace/Projects/groovecan/teensy/include",
                 "/home/atom/Documents/DipTrace/Projects/groovecan/teensy/src",
+                "/home/atom/.platformio/packages/framework-arduinoteensy/libraries/MIDI/src",
                 "/home/atom/.platformio/packages/framework-arduinoteensy/libraries/Audio",
                 "/home/atom/.platformio/packages/framework-arduinoteensy/libraries/Audio/utility",
                 "/home/atom/.platformio/packages/framework-arduinoteensy/libraries/SD/src",
@@ -64,7 +65,6 @@
                 "/home/atom/.platformio/packages/framework-arduinoteensy/libraries/LittleFS/src",
                 "/home/atom/.platformio/packages/framework-arduinoteensy/libraries/LowPower",
                 "/home/atom/.platformio/packages/framework-arduinoteensy/libraries/MFRC522/src",
-                "/home/atom/.platformio/packages/framework-arduinoteensy/libraries/MIDI/src",
                 "/home/atom/.platformio/packages/framework-arduinoteensy/libraries/Metro",
                 "/home/atom/.platformio/packages/framework-arduinoteensy/libraries/MsTimer2",
                 "/home/atom/.platformio/packages/framework-arduinoteensy/libraries/NXPMotionSense",
@@ -117,6 +117,7 @@
                 "path": [
                     "/home/atom/Documents/DipTrace/Projects/groovecan/teensy/include",
                     "/home/atom/Documents/DipTrace/Projects/groovecan/teensy/src",
+                    "/home/atom/.platformio/packages/framework-arduinoteensy/libraries/MIDI/src",
                     "/home/atom/.platformio/packages/framework-arduinoteensy/libraries/Audio",
                     "/home/atom/.platformio/packages/framework-arduinoteensy/libraries/Audio/utility",
                     "/home/atom/.platformio/packages/framework-arduinoteensy/libraries/SD/src",
@@ -171,7 +172,6 @@
                     "/home/atom/.platformio/packages/framework-arduinoteensy/libraries/LittleFS/src",
                     "/home/atom/.platformio/packages/framework-arduinoteensy/libraries/LowPower",
                     "/home/atom/.platformio/packages/framework-arduinoteensy/libraries/MFRC522/src",
-                    "/home/atom/.platformio/packages/framework-arduinoteensy/libraries/MIDI/src",
                     "/home/atom/.platformio/packages/framework-arduinoteensy/libraries/Metro",
                     "/home/atom/.platformio/packages/framework-arduinoteensy/libraries/MsTimer2",
                     "/home/atom/.platformio/packages/framework-arduinoteensy/libraries/NXPMotionSense",
