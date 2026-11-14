@@ -20,8 +20,11 @@
             "cStandard": "c17",
             "cppStandard": "c++17",
             "intelliSenseMode": "linux-gcc-x64",
-            "compilerPath": "/usr/bin/g++",
-            "_comment": "For full SDL2 IntelliSense install libsdl2-dev on the desktop (the build itself uses the podman image, not these headers)."
+            "compilerPath": "/usr/bin/clang",
+            "_comment": "For full SDL2 IntelliSense install libsdl2-dev on the desktop (the build itself uses the podman image, not these headers).",
+            "compileCommands": [
+                "${workspaceFolder}/zero2w/build/os/build/libdrm-2.4.131/buildroot-build/compile_commands.json"
+            ]
         }
     ]
 }
