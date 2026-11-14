@@ -1,5 +1,6 @@
 #include "OdysseyLink.hpp"
 
+#include "LinkWatch.hpp"
 #include "RtMidi.h"
 
 #include <algorithm>
@@ -33,6 +34,7 @@ struct OdysseyLink::Impl {
     std::string port;
     Telemetry tel;
     double lastTry = -1000.0;
+    LinkWatch watch;
     /// Keys we have pressed, so @ref allNotesOff can release exactly those: the board
     /// keeps a held-key set per voice and a stuck note there sounds forever.
     std::array<std::array<bool, 128>, voiceCount> pressed{};
@@ -52,6 +54,20 @@ struct OdysseyLink::Impl {
             port.clear();
             return false;
         }
+    }
+
+    /// @brief Whether the exact port we opened is still listed. ALSA names carry the
+    /// client number, so a board that came back elsewhere does not count.
+    bool portStillListed()
+    {
+        if (!out) return false;
+        try {
+            const unsigned count = out->getPortCount();
+            for (unsigned i = 0; i < count; ++i)
+                if (out->getPortName(i) == port) return true;
+        } catch (const RtMidiError&) {
+        }
+        return false;
     }
 };
 
@@ -110,10 +126,26 @@ void OdysseyLink::poll(double nowSeconds)
     if (!isOpen()) {
         if (nowSeconds - impl->lastTry < retrySeconds) return;
         impl->lastTry = nowSeconds;
-        open();
+        if (open()) impl->watch.reset(nowSeconds);
         return;
     }
 
+    drainTelemetry(nowSeconds);
+    if (!isOpen()) return;
+
+    // A replugged board leaves this link sending into nothing without any error, so
+    // drop it when the board is gone and let the retry above find it again. Closing
+    // also makes SynthPatches::syncTo push every patch once the board is back.
+    const bool gone = impl->watch.silent(nowSeconds) ||
+                      (impl->watch.portCheckDue(nowSeconds) && !impl->portStillListed());
+    if (gone) {
+        close();
+        impl->lastTry = nowSeconds - retrySeconds + 0.5;   // look again shortly, not in 2 s
+    }
+}
+
+void OdysseyLink::drainTelemetry(double nowSeconds)
+{
     if (!impl->in) return;
     std::vector<unsigned char> msg;
     try {
@@ -122,6 +154,7 @@ void OdysseyLink::poll(double nowSeconds)
             if (msg.size() < 3) break;
             if ((msg[0] & 0xF0) != 0xB0 || (msg[0] & 0x0F) != statusChannel) continue;
 
+            impl->watch.heard(nowSeconds);
             Telemetry& t = impl->tel;
             t.everSeen = true;
             const int v = msg[2];

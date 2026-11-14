@@ -8,11 +8,12 @@ CXXFLAGS ?= -O1 -g -std=c++17 -Wall -Wextra -Werror
 SAN       = -fsanitize=address,undefined
 INC       = -I../include -I../../odyssey/include -I.
 
-test: test_synth test_seq test_session test_presets
+test: test_synth test_seq test_session test_presets test_linkwatch
 	./test_synth
 	ASAN_OPTIONS=detect_leaks=0 ./test_seq
 	ASAN_OPTIONS=detect_leaks=0 ./test_session
 	ASAN_OPTIONS=detect_leaks=0 ./test_presets
+	./test_linkwatch
 
 test_synth: test_synth.cpp link_stub.cpp ../src/SynthPattern.cpp ../src/SynthPlayer.cpp \
             $(wildcard ../include/Synth*.hpp) ../include/OdysseyLink.hpp
@@ -37,8 +38,10 @@ test_seq: test_seq.cpp link_stub.cpp ../src/Seq1601.cpp ../src/SynthPatches.cpp 
 test_presets: test_presets.cpp link_stub.cpp ../src/SynthPresets.cpp ../src/SynthPatches.cpp \
               $(wildcard ../include/Synth*.hpp) $(wildcard ../../odyssey/include/*.hpp)
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_presets.cpp link_stub.cpp ../src/SynthPresets.cpp ../src/SynthPatches.cpp
+test_linkwatch: test_linkwatch.cpp ../include/LinkWatch.hpp
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_linkwatch.cpp
 
 clean:
-	rm -f test_synth test_seq test_session test_presets
+	rm -f test_synth test_seq test_session test_presets test_linkwatch
 
 .PHONY: test clean

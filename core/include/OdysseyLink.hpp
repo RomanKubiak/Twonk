@@ -82,6 +82,10 @@ public:
     void sendPatch(int voice, const std::uint16_t* raws, std::size_t count);
 
 private:
+    /// @brief Read every pending telemetry message into @ref telemetry.
+    /// @param nowSeconds Monotonic time, recorded as when the board was last heard.
+    void drainTelemetry(double nowSeconds);
+
     struct Impl;
     std::unique_ptr<Impl> impl;
 };
