@@ -6,9 +6,16 @@
 
 namespace evolver {
 
-/// Sample rate. 44.1 kHz is what the SGTL5000 on the Rev D audio shield runs at
-/// under the Teensy audio library, and what AudioStream's blocks are timed for.
-inline constexpr int sampleRate = 44100;
+/// Sample rate, which is the hardware's: the Evolver digitises its analog
+/// section through 24-bit converters at 48 kHz, and a unit that is supposed to
+/// chain with one should not be running at a different rate from it.
+///
+/// The Teensy audio library defaults to 44.1 kHz, so the Teensy build overrides
+/// AUDIO_SAMPLE_RATE_EXACT to match. On Teensy 4 that define is guarded, so a
+/// build flag is enough; AudioAdapter asserts the two agree rather than trusting
+/// it, because the failure would otherwise be a quiet half-semitone of pitch
+/// error and delay times that are 9% wrong.
+inline constexpr int sampleRate = 48000;
 
 /// Frames per block. AudioStream hands out 128 frames at a time, so matching it
 /// means the adapter never has to buffer across callbacks.

@@ -15,8 +15,15 @@ namespace evolver {
 /// lets the twenty-four decibel setting sing on its own while twelve cannot:
 /// two sections never reach the half turn of phase the loop needs.
 ///
-/// @note This is a plausible OTA cascade, not a model of the Curtis part. What
-///       it would take to do better is set out in the README.
+/// The part is a PA397: a stereo dual filter Doug Curtis made at OnChip
+/// Systems on the CEM3396 / CEM3389 topology, so one package carries both
+/// channels. The lineage is worth knowing because the CEM3396 is itself a
+/// switchable two or four pole lowpass, which is where the Evolver's twelve
+/// and twenty-four decibel settings come from rather than from anything built
+/// around the chip.
+///
+/// @note This is still a plausible OTA cascade and not a model of the PA397.
+///       What it would take to do better is set out in the README.
 class Filter {
 public:
     /// @brief Prepare the filter for a sample rate.

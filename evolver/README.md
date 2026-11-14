@@ -36,6 +36,7 @@ account; see *What is not done*.
 | Output and input hack | bit truncation, 16-bit word down to 2 bits at 14 |
 | Stereo external input | routing, level, hack, peak and follower |
 | Stereo path | real, from the oscillators down |
+| Sample rate | 48 kHz, as the hardware's converters run |
 | Sequencer, glide, shape sequencing | not started |
 
 ## The instrument being simulated
@@ -69,6 +70,14 @@ external input, the digital oscillators and the noise) or after the amplifier.
 So the left channel is oscillators 1 and 3, the right is 2 and 4, and the two
 sides never meet inside a voice. That is the instrument: an Evolver summed to
 mono is not one.
+
+The analog section is not the end of the signal path. After the filters and
+the analog amplifiers the signal is **digitised again** - 24-bit converters at
+48 kHz - and goes back into the DSP, which is where the delay lives. That is
+why the engine runs at 48 kHz: a unit meant to chain with an Evolver should
+not be running at a different rate from one. It is also why the tuned feedback
+loop is more than a filter sweep, since it crosses the converters once per
+trip around.
 
 The chain follows the signal path's own block diagram:
 
@@ -168,11 +177,18 @@ hardware used.
 Usefully, yes - but not by simulating the part, and the simulation is not where
 the best answer comes from.
 
-**What stands in the way.** Nobody has publicly pinned down which Curtis part
-the Evolver uses. The chip wikis say only "Curtis", one of them explicitly
-guessing; a claim circulates that Dave Smith had parts made for him alone.
-There is no official SPICE model for any CEM part, and the die schematics were
-never published. So there is nothing to download and nothing to decap.
+**What stands in the way.** The part is a **PA397**, a stereo dual filter Doug
+Curtis made at OnChip Systems on the **CEM3396 / CEM3389** topology, so one
+package carries both channels of a voice. That lineage settles something that
+was otherwise guesswork: the CEM3396 is itself a switchable two or four pole
+lowpass, so the Evolver's twelve and twenty-four decibel settings are the
+chip's own and not something built around it.
+
+What it does not give you is a model. There is no official SPICE model for any
+CEM part, the dies were never published, and the PA397 is a reissue made for
+one customer. So there is nothing to download and nothing to decap - but there
+are CEM3396 and CEM3389 datasheets, and they carry block diagrams and the
+control-law numbers, which is a much better starting point than nothing.
 
 **What can be done instead.** The topology is not a secret: a Curtis-style
 voltage-controlled lowpass is four transconductance cells, each charging a
@@ -263,8 +279,11 @@ address and undefined-behaviour sanitisers.
   control goes - and masking the bottom bits off is one AND or one shift, which
   is what "hack" describes. It truncates rather than rounds, because a shift
   does, which leaves the error one-sided. Worth an A/B against the hardware.
-- The **filter is not a Curtis model**, only a believable OTA cascade. See
-  above for what it would take.
+- The **filter is not a PA397 model**, only a believable OTA cascade of the
+  right topology. See above for what it would take.
+- The Teensy path is **16-bit** where the hardware is 24. That gap matters more
+  than it looks, because the feedback loop crosses the converters on every trip
+  around, so whatever they do to the signal happens over and over.
 - Any **measurement against the real instrument**. Nothing here has been
   compared to the Evolver on the bench. The filter is a plausible four-pole
   cascade, not a Curtis model; the oscillators are band-limited, which the
