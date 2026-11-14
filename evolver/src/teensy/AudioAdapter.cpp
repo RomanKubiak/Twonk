@@ -2,39 +2,32 @@
 
 namespace evolver {
 
-namespace {
-
-/// @brief Convert one float sample to the int16 the audio library carries.
-/// @param value a sample in [-1, 1].
-/// @return the same sample as int16.
-std::int16_t toPcm(float value) {
-    const float scaled = value * 32767.0f;
-    if (scaled > 32767.0f) return 32767;
-    if (scaled < -32768.0f) return -32768;
-    return static_cast<std::int16_t>(scaled);
-}
-
-}  // namespace
-
 void AudioAdapter::update() {
-    audio_block_t* blockLeft = allocate();
-    audio_block_t* blockRight = allocate();
-    if (blockLeft == nullptr || blockRight == nullptr) {
-        if (blockLeft != nullptr) release(blockLeft);
-        if (blockRight != nullptr) release(blockRight);
+    audio_block_f32_t* inLeft = receiveReadOnly_f32(0);
+    audio_block_f32_t* inRight = receiveReadOnly_f32(1);
+    audio_block_f32_t* outLeft = allocate_f32();
+    audio_block_f32_t* outRight = allocate_f32();
+
+    if (outLeft == nullptr || outRight == nullptr) {
+        if (outLeft != nullptr) release(outLeft);
+        if (outRight != nullptr) release(outRight);
+        if (inLeft != nullptr) release(inLeft);
+        if (inRight != nullptr) release(inRight);
         return;
     }
 
-    engine.renderBlock(left, right);
-    for (int i = 0; i < audioBlock; i++) {
-        blockLeft->data[i] = toPcm(left[i]);
-        blockRight->data[i] = toPcm(right[i]);
-    }
+    // Nothing patched into the inputs is silence, not an absent input: the
+    // engine decides whether it is listening, from the patch's input level.
+    engine.setExternalInput(inLeft != nullptr ? inLeft->data : silence,
+                            inRight != nullptr ? inRight->data : silence);
+    engine.renderBlock(outLeft->data, outRight->data);
 
-    transmit(blockLeft, 0);
-    transmit(blockRight, 1);
-    release(blockLeft);
-    release(blockRight);
+    transmit(outLeft, 0);
+    transmit(outRight, 1);
+    release(outLeft);
+    release(outRight);
+    if (inLeft != nullptr) release(inLeft);
+    if (inRight != nullptr) release(inRight);
 }
 
 }  // namespace evolver

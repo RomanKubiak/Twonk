@@ -40,8 +40,16 @@ void Feedback::init(float* buffer, int frames, float fsHz) {
     length = frames;
     fs = fsHz;
     write = 0;
+    banded = 0.0f;
     if (line == nullptr || length <= 0) { length = 0; return; }
     for (int i = 0; i < length; i++) line[i] = 0.0f;
+}
+
+void Feedback::setBandLimit(float cutoffHz) {
+    if (cutoffHz <= 0.0f) { bandCoeff = 1.0f; return; }
+    const float nyquist = fs * 0.49f;
+    const float fc = cutoffHz > nyquist ? nyquist : cutoffHz;
+    bandCoeff = 1.0f - std::exp(-6.2831853f * fc / fs);
 }
 
 void Feedback::set(float semitone, float amount, bool grunge) {
@@ -64,7 +72,10 @@ float Feedback::process(float fromFilter) {
     const int next = index + 1 >= length ? 0 : index + 1;
     const float delayed = line[index] + frac * (line[next] - line[index]);
 
-    line[write] = fromFilter;
+    // What goes round the loop has been through a reconstruction filter and an
+    // anti-alias filter by the time it comes back.
+    banded += bandCoeff * (fromFilter - banded);
+    line[write] = banded;
     write = write + 1 >= length ? 0 : write + 1;
 
     const float driven = delayed * gain * 1.6f;

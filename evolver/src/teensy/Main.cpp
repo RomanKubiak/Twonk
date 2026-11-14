@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <Audio.h>
 #include <MIDI.h>
+#include <OpenAudio_ArduinoLibrary.h>
 
 #include "AudioAdapter.hpp"
 #include "Config.hpp"
@@ -30,13 +31,20 @@ DMAMEM float loopRight[evolver::voiceCount][loopFrames];
 
 /// The engine carries both waveshape banks, so it goes in OCRAM rather than
 /// the tightly coupled memory the stack and the audio library want.
-DMAMEM evolver::Engine engine;
-evolver::AudioAdapter adapter(engine);
-AudioOutputI2S output;
-AudioControlSGTL5000 codec;
+DMAMEM /// The float library takes its rate and block size here rather than from a
+/// define, so this is the one place the engine's numbers reach it.
+AudioSettings_F32 audioSettings(static_cast<float>(evolver::sampleRate), evolver::audioBlock);
 
-AudioConnection patchLeft(adapter, 0, output, 0);
-AudioConnection patchRight(adapter, 1, output, 1);
+evolver::Engine engine;
+evolver::AudioAdapter adapter(engine);
+AudioInputI2S_F32 audioIn(audioSettings);
+AudioOutputI2S_F32 audioOut(audioSettings);
+AudioControlSGTL5000 codec;      ///< the codec driver is the stock library's
+
+AudioConnection_F32 inLeft(audioIn, 0, adapter, 0);
+AudioConnection_F32 inRight(audioIn, 1, adapter, 1);
+AudioConnection_F32 outLeft(adapter, 0, audioOut, 0);
+AudioConnection_F32 outRight(adapter, 1, audioOut, 1);
 
 MIDI_CREATE_INSTANCE(HardwareSerial, Serial1, dinMidi);
 
@@ -59,10 +67,11 @@ void echo(std::uint8_t status, std::uint8_t data1, std::uint8_t data2) {
 }  // namespace
 
 void setup() {
-    AudioMemory(40);
+    AudioMemory_F32(40, audioSettings);
     codec.enable();
     codec.volume(0.6f);
     codec.lineOutLevel(29);
+    codec.inputSelect(AUDIO_INPUT_LINEIN);
 
     engine.init(static_cast<float>(evolver::sampleRate));
     for (int v = 0; v < evolver::voiceCount; v++)

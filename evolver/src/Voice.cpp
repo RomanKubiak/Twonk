@@ -46,6 +46,10 @@ void Voice::init(float fsHz, const WaveBank* bank, const PpgTable* ppg) {
     vcaEnv.init(fs);
     env3.init(fs);
     for (Lfo& l : lfo) l.init(fs);
+    // The loop crosses the converters on the hardware, so it is band limited
+    // every trip around. Just under Nyquist, which is where their filters sit.
+    feedbackLeft.setBandLimit(fs * 0.45f);
+    feedbackRight.setBandLimit(fs * 0.45f);
     sounding = false;
 }
 
@@ -227,10 +231,10 @@ void Voice::renderBlock(float* left, float* right, const float* externalLeft,
         const int n = frames - base < controlBlock ? frames - base : controlBlock;
         const Controls c = updateControls(n);
 
-        feedbackLeft.set(patchData.feedback.semitone + matrix.at(ModDest::feedbackFreq) * 12.0f,
-                         patchData.feedback.amount, patchData.feedback.grunge);
-        feedbackRight.set(patchData.feedback.semitone + matrix.at(ModDest::feedbackFreq) * 12.0f,
-                          patchData.feedback.amount, patchData.feedback.grunge);
+        const float loopSemitone = patchData.feedback.semitone
+                                 + matrix.at(ModDest::feedbackFreq) * 12.0f;
+        feedbackLeft.set(loopSemitone, patchData.feedback.amount, patchData.feedback.grunge);
+        feedbackRight.set(loopSemitone, patchData.feedback.amount, patchData.feedback.grunge);
         lowpassLeft.setCoeffs(c.cutoffLeft, c.resonance, patchData.filter.poles);
         lowpassRight.setCoeffs(c.cutoffRight, c.resonance, patchData.filter.poles);
         highpassLeft.setCutoff(c.highpassHz);

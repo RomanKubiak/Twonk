@@ -15,6 +15,17 @@ namespace evolver {
 /// phase around it.
 ///
 /// Frequency steps in semitones from F0 to C4, which is MIDI notes 17 to 60.
+///
+/// The loop crosses the converters on the real instrument, once per trip, and
+/// that is worth more thought than the obvious conclusion. The 24-bit
+/// quantisation is not it: at -144 dB it is inaudible however many times it
+/// compounds. What the converters really impose on the loop is a band limit -
+/// a reconstruction filter on the way out and an anti-alias filter on the way
+/// back - and a fixed latency. The band limit is modelled here. The latency is
+/// not, because guessing it would be worse than leaving it out: a loop tuned
+/// to 100 Hz is 10 ms long, so even twenty samples of converter delay would
+/// pull it most of a semitone, and a wrong guess would be audible as a tuning
+/// error blamed on something else. It wants measuring against the hardware.
 class Feedback {
 public:
     /// @brief Prepare the loop and give it its memory.
@@ -31,6 +42,10 @@ public:
     /// @param grunge whether to let the loop get nasty at high levels.
     void set(float semitone, float amount, bool grunge);
 
+    /// @brief Set the band limit the converters impose on the loop.
+    /// @param cutoffHz corner of the one-pole in the loop; zero removes it.
+    void setBandLimit(float cutoffHz);
+
     /// @brief Take one sample from the end of the loop and give back what goes
     ///        into the summing node.
     /// @param fromFilter this sample's signal from after the highpass.
@@ -45,6 +60,8 @@ private:
     float delaySamples = 0.0f;
     float gain = 0.0f;
     bool nasty = false;         ///< grunge
+    float bandCoeff = 1.0f;     ///< the converters' band limit; 1 is no limit
+    float banded = 0.0f;        ///< its state
 };
 
 }  // namespace evolver

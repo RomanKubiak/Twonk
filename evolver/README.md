@@ -37,6 +37,7 @@ account; see *What is not done*.
 | Stereo external input | routing, level, hack, peak and follower |
 | Stereo path | real, from the oscillators down |
 | Sample rate | 48 kHz, as the hardware's converters run |
+| Audio path | float throughout, 32-bit I2S to the codec |
 | Sequencer, glide, shape sequencing | not started |
 
 ## The instrument being simulated
@@ -261,7 +262,15 @@ evolver/build.sh upload      # build and flash an attached Teensy
 ```
 
 The DSP has no Arduino in it on purpose, so all of it builds and runs on the
-host; only `src/teensy/` needs the board. Tests are under `test/` and run under
+host; only `src/teensy/` needs the board. That part uses Chip Audette's
+[OpenAudio_ArduinoLibrary](https://github.com/chipaudette/OpenAudio_ArduinoLibrary)
+rather than the stock audio library, for two reasons: its blocks are float, and
+its I2S path carries 32-bit words scaled from float by 2^31 where the stock
+one carries 16. The Evolver's own converters are 24-bit, so a 16-bit link was
+the one place this build threw away more than the hardware does. It also takes
+the sample rate at runtime through `AudioSettings_F32`, which is how 48 kHz
+reaches it; the codec driver is still the stock library's and reads the
+compile-time define, so both are set and `AudioAdapter` asserts they agree. Tests are under `test/` and run under
 address and undefined-behaviour sanitisers.
 
 ## What is not done
@@ -281,9 +290,12 @@ address and undefined-behaviour sanitisers.
   does, which leaves the error one-sided. Worth an A/B against the hardware.
 - The **filter is not a PA397 model**, only a believable OTA cascade of the
   right topology. See above for what it would take.
-- The Teensy path is **16-bit** where the hardware is 24. That gap matters more
-  than it looks, because the feedback loop crosses the converters on every trip
-  around, so whatever they do to the signal happens over and over.
+- The **converter latency** in the feedback loop is not modelled. The loop
+  crosses a DAC and an ADC once per trip on the hardware; their band limiting
+  is in, their delay is not, because guessing it would be worse than leaving it
+  out. A loop tuned to 100 Hz is 10 ms long, so even twenty samples of
+  converter delay pulls it most of a semitone - and a wrong guess would show up
+  as a tuning error blamed on the oscillators. It wants measuring.
 - Any **measurement against the real instrument**. Nothing here has been
   compared to the Evolver on the bench. The filter is a plausible four-pole
   cascade, not a Curtis model; the oscillators are band-limited, which the
