@@ -1,7 +1,9 @@
 // The MOD routes: [source] [amount] [destination], parameter or control at either end.
 
+#include "AdcCalibration.hpp"
 #include "ModMatrix.hpp"
 #include "Parameters.hpp"
+#include "Prefs.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -129,6 +131,33 @@ int main()
         const std::vector<ModMatrix::Endpoint> dst = ModMatrix::destinations(params);
         ck("as destinations the effects stay", dst.size() == 1 + 5 + 8 && has(dst, "param:track.0.fx1.p2") &&
            has(dst, "param:bus.a.level"));
+    }
+
+    // --- usable ranges of the analogue inputs -------------------------------------------
+    {
+        const char* file = "/tmp/groovecan-test-prefs.conf";
+        std::remove(file);
+        Prefs prefs;
+        prefs.load(file);
+        AdcCalibration cal;
+        cal.load(prefs);
+        ck("an input never set spans the converter", near(cal.normalize("ads.a1", 1.024, 2.048), 0.5f));
+        // the joystick as it was: about 1.0 V at one end, the 2.048 V top at the other
+        cal.setMin("ads.a1", 1.02, 2.048);
+        cal.setMax("ads.a1", 2.048, 2.048);
+        ck("MIN and MAX make its travel the whole 0..1", near(cal.normalize("ads.a1", 1.02, 2.048), 0.0f) &&
+           near(cal.normalize("ads.a1", 2.048, 2.048), 1.0f));
+        ck("and its centre lands near the middle", std::fabs(cal.normalize("ads.a1", 1.55, 2.048) - 0.5f) < 0.03f);
+        ck("past the ends it clamps", near(cal.normalize("ads.a1", 0.5, 2.048), 0.0f));
+        ck("other inputs are untouched", near(cal.normalize("ads.a2", 1.024, 2.048), 0.5f));
+        AdcCalibration again;
+        Prefs reread;
+        reread.load(file);
+        again.load(reread);
+        ck("the range survives a restart", again.isSet("ads.a1") && near(again.normalize("ads.a1", 2.048, 2.048), 1.0f));
+        cal.reset("ads.a1");
+        ck("R puts it back to the whole span", !cal.isSet("ads.a1") && near(cal.normalize("ads.a1", 1.024, 2.048), 0.5f));
+        std::remove(file);
     }
 
     std::printf("\n%s\n", fails ? "FAILURES" : "all ok");

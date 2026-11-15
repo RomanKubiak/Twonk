@@ -99,6 +99,7 @@ add_executable(groovecan
     src/SessionStore.cpp
     src/Prefs.cpp
     src/ControlProbe.cpp
+    src/AdcCalibration.cpp
     src/ModMatrix.cpp
     src/ModView.cpp
     src/SessionDialog.cpp

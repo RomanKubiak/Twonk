@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -455,6 +456,28 @@ void ControlProbe::setDac(int channel, double volts)
         start();
     }
     wake.notify_all();
+}
+
+std::string ControlProbe::setAdcRange(double fullScale)
+{
+    std::error_code ec;
+    for (fs::directory_iterator it("/sys/bus/iio/devices", ec), end; !ec && it != end; it.increment(ec)) {
+        const fs::path dir = it->path();
+        const std::string name = readText(dir / "name");
+        if (name != "ads1015" && name != "ads1115") continue;
+        // the driver takes the size of a step, in mV: full scale over 2^15
+        char scale[32];
+        std::snprintf(scale, sizeof scale, "%.7f", fullScale * 1000.0 / 32768.0);
+        for (int c = 0; c < 4; ++c) {
+            const fs::path file = dir / ("in_voltage" + std::to_string(c) + "_scale");
+            std::FILE* out = std::fopen(file.c_str(), "w");
+            if (!out) return file.filename().string() + ": " + std::strerror(errno);
+            const bool ok = std::fputs(scale, out) >= 0;
+            if (std::fclose(out) != 0 || !ok) return file.filename().string() + ": " + std::strerror(errno);
+        }
+        return {};
+    }
+    return "no ADS1115 driver";
 }
 
 void ControlProbe::setNeoColour(unsigned char red, unsigned char green, unsigned char blue)

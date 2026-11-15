@@ -103,6 +103,13 @@ public:
     /// by just looking at the screen.
     void setDac(int channel, double volts);
 
+    /// @brief The ADS1115 ranges its driver offers, in volts at the top: 6.144 .. 0.256.
+    static constexpr double adcRanges[] = {6.144, 4.096, 2.048, 1.024, 0.512, 0.256};
+    /// @brief Set every ADS1115 input to the range topping out at @p fullScale volts.
+    /// @return "" when done, or why not (the driver's files are root's unless a udev rule
+    ///         lets the i2c group write them).
+    static std::string setAdcRange(double fullScale);
+
     /// @brief Light the NeoSlider's four LEDs in one colour, on the I2C thread.
     /// @note Written while the I2C thread runs, i.e. while @ref want is being called.
     void setNeoColour(unsigned char red, unsigned char green, unsigned char blue);

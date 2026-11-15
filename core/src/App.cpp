@@ -65,7 +65,7 @@ App::App(Options options)
     , mixerView(engine, sequencer, params, packs)
     , videoView(video, modSources)
     , modView(modMatrix, params)
-    , settingsView(engine, odyssey, prefs, controlProbe)
+    , settingsView(engine, odyssey, prefs, controlProbe, adcCalibration)
     , transportBar(transport, sequencer, params, sessionDialog, sessionStore, odyssey)
     , positionBar(sequencer)
     , menuBar({&samplerView, &drumSynthView, &synthView, &tb303View, &evolverView, &mixerView, &modView, &videoView, &settingsView})
@@ -898,12 +898,13 @@ void App::runModulation()
         const ControlProbe::Snapshot s = controlProbe.snapshot();
         in.neoSlider = s.neoPresent;
         in.neo = static_cast<float>(s.neoValue) / 1023.0f;
+        // each input scaled from its usable range (SETTINGS > CONTROL), not the converter's span
         in.joystick = s.adcPresent;
         for (std::size_t c = 0; c < in.ads.size() && c < s.adc.size(); ++c)
-            in.ads[c] = std::clamp(static_cast<float>(s.adc[c].raw) / 32767.0f, 0.0f, 1.0f);
+            in.ads[c] = adcCalibration.normalize("ads.a" + std::to_string(c), s.adc[c].millivolts / 1000.0, s.adcFullScale);
         in.hat = s.hatPresent;
         for (std::size_t c = 0; c < in.hatIn.size() && c < s.hatVolts.size(); ++c)
-            in.hatIn[c] = std::clamp(static_cast<float>(s.hatVolts[c] / 5.0), 0.0f, 1.0f);
+            in.hatIn[c] = adcCalibration.normalize("hat.ad" + std::to_string(c), s.hatVolts[c], 5.0);
     }
     ModMatrix::ControlOutputs out;
     modMatrix.evaluate(params, in, out);
@@ -967,6 +968,14 @@ void App::applyPrefs()
     Theme::setDark(prefs.get(Prefs::theme) == "dark");
     useFont(prefs.get(Prefs::font));
     odyssey.choosePorts(prefs.get(Prefs::odysseyOut), prefs.get(Prefs::odysseyIn));
+    adcCalibration.load(prefs);
+    // the ADS1115's range, as last chosen; the driver comes up at +-2.048 V every boot
+    const std::string range = prefs.get(Prefs::adcRange);
+    if (!range.empty()) {
+        const std::string error = ControlProbe::setAdcRange(std::atof(range.c_str()));
+        if (!error.empty())
+            std::fprintf(stderr, "ads1115: range %s V not set: %s\n", range.c_str(), error.c_str());
+    }
 }
 
 void App::moveSessions(const std::string& folder)

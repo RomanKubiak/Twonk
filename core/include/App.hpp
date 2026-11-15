@@ -15,6 +15,7 @@
 #include "SamplePacks.hpp"
 #include "OdysseyLink.hpp"
 #include "PlaceholderView.hpp"
+#include "AdcCalibration.hpp"
 #include "ControlProbe.hpp"
 #include "ModMatrix.hpp"
 #include "ModView.hpp"
@@ -155,6 +156,7 @@ private:
     static constexpr const char* defaultFont = "Roboto-Medium.ttf";  ///< UI font unless one is chosen.
     Prefs prefs;                            ///< Settings that outlive a session: ports, folders, theme, font.
     ControlProbe controlProbe;              ///< The hardware controls: touch, I2C, the AD/DA hat.
+    AdcCalibration adcCalibration;          ///< The analogue inputs' usable ranges.
     ModMatrix modMatrix;                    ///< The MOD screen's routes.
     std::array<float, 2> dacSent{-1.0f, -1.0f};  ///< Last DAC values sent, 0..1, so unchanged ones are not re-sent.
     MidiControl* midiControl = nullptr;     ///< The control input, owned by @ref controls.

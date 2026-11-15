@@ -44,8 +44,8 @@ test_linkwatch: test_linkwatch.cpp ../include/LinkWatch.hpp
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_linkwatch.cpp
 test_effects: test_effects.cpp ../src/Effects.cpp ../../odyssey/src/Drive.cpp ../include/Effects.hpp
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_effects.cpp ../src/Effects.cpp ../../odyssey/src/Drive.cpp
-test_modmatrix: test_modmatrix.cpp ../src/ModMatrix.cpp ../src/Parameters.cpp ../include/ModMatrix.hpp
-	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_modmatrix.cpp ../src/ModMatrix.cpp ../src/Parameters.cpp
+test_modmatrix: test_modmatrix.cpp ../src/ModMatrix.cpp ../src/Parameters.cpp ../src/AdcCalibration.cpp ../src/Prefs.cpp ../include/ModMatrix.hpp
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_modmatrix.cpp ../src/ModMatrix.cpp ../src/Parameters.cpp ../src/AdcCalibration.cpp ../src/Prefs.cpp
 
 clean:
 	rm -f test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix

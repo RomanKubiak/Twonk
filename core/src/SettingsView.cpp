@@ -64,11 +64,12 @@ std::vector<std::string> mountedDrives()
 
 }  // namespace
 
-SettingsView::SettingsView(Engine& engine, OdysseyLink& odyssey, Prefs& prefs, ControlProbe& probe)
+SettingsView::SettingsView(Engine& engine, OdysseyLink& odyssey, Prefs& prefs, ControlProbe& probe, AdcCalibration& calibration)
     : engine(engine)
     , odyssey(odyssey)
     , prefs(prefs)
     , probe(probe)
+    , calibration(calibration)
 {
 }
 
@@ -270,6 +271,49 @@ void SettingsView::drawControl(ImVec2 pos, float width)
         at.y += lineH;
     };
     const auto space = [&] { at.y += Theme::px(5.0f); };
+    // An analogue input with its usable range: the reading across the converter's span,
+    // ticks where the range starts and ends, the volts and where they sit in the range, and
+    // MIN / MAX to take the range's ends from the control as it is now, R to forget them.
+    const auto calibrated = [&](const char* label, const std::string& input, double volts, double fullScale, bool clipped) {
+        const float buttonW = Theme::px(30.0f);
+        const float buttonsW = 3.0f * buttonW + 2.0f * Theme::px(3.0f);
+        const float valueW = Theme::px(92.0f);
+        const float barW = right - at.x - labelW - valueW - buttonsW - Theme::px(12.0f);
+        const ImVec2 min(at.x + labelW, at.y + Theme::px(6.0f));
+        const ImVec2 max(min.x + barW, at.y + lineH - Theme::px(6.0f));
+        widgets::textLeft(at, ImVec2(at.x + labelW, at.y + lineH), label, font, Theme::ink(Theme::labelAlpha));
+        draw->AddRectFilled(min, max, Theme::ink(Theme::idleAlpha), Theme::px(4.0f));
+        const float f = fullScale > 0.0 ? static_cast<float>(std::clamp(volts / fullScale, 0.0, 1.0)) : 0.0f;
+        draw->AddRectFilled(min, ImVec2(min.x + barW * f, max.y), clipped ? Theme::accent(0.9f) : Theme::ink(Theme::enabledAlpha),
+                            Theme::px(4.0f));
+        const auto [lo, hi] = calibration.range(input, fullScale);
+        if (calibration.isSet(input)) {
+            for (const double edge : {lo, hi}) {
+                const float x = min.x + barW * static_cast<float>(std::clamp(edge / fullScale, 0.0, 1.0));
+                draw->AddLine(ImVec2(x, min.y - Theme::px(3.0f)), ImVec2(x, max.y + Theme::px(3.0f)), Theme::accent(1.0f), Theme::px(2.0f));
+            }
+        }
+        char value[32];
+        std::snprintf(value, sizeof value, "%.3fV %3.0f%%", volts, static_cast<double>(calibration.normalize(input, volts, fullScale) * 100.0f));
+        widgets::textLeft(ImVec2(max.x + Theme::px(6.0f), at.y), ImVec2(max.x + Theme::px(6.0f) + valueW, at.y + lineH), value,
+                          font, Theme::ink(clipped ? Theme::textAlpha : Theme::labelAlpha));
+        float bx = right - buttonsW;
+        ImGui::PushID(input.c_str());
+        const ImVec2 buttonSize(buttonW, lineH - Theme::px(2.0f));
+        ImGui::SetCursorScreenPos(ImVec2(bx, at.y + Theme::px(1.0f)));
+        if (widgets::button("min", "MIN", buttonSize))
+            calibration.setMin(input, volts, fullScale);
+        bx += buttonW + Theme::px(3.0f);
+        ImGui::SetCursorScreenPos(ImVec2(bx, at.y + Theme::px(1.0f)));
+        if (widgets::button("max", "MAX", buttonSize))
+            calibration.setMax(input, volts, fullScale);
+        bx += buttonW + Theme::px(3.0f);
+        ImGui::SetCursorScreenPos(ImVec2(bx, at.y + Theme::px(1.0f)));
+        if (widgets::button("reset", "R", buttonSize, false, !calibration.isSet(input)))
+            calibration.reset(input);
+        ImGui::PopID();
+        at.y += lineH;
+    };
 
     if (!s.scanned) {
         line("", "LOOKING...", false);
@@ -319,21 +363,38 @@ void SettingsView::drawControl(ImVec2 pos, float width)
     if (!s.adcPresent) {
         line("ADS1115", "NO DRIVER (ti-ads1015 not bound)", false);
     } else {
-        std::snprintf(text, sizeof text, "0x%02X %s  +-%.3f V", s.adcAddress, s.adcNode.c_str(), s.adcFullScale);
+        std::snprintf(text, sizeof text, "0x%02X %s", s.adcAddress, s.adcNode.c_str());
         line("ADS1115", text, true);
-        bool anyClipped = false;
+        // the converter's span: the driver starts at +-2.048 V, short of a 3.3 V joystick
+        {
+            constexpr int ranges = static_cast<int>(sizeof ControlProbe::adcRanges / sizeof ControlProbe::adcRanges[0]);
+            int range = 2;
+            for (int r = 0; r < ranges; ++r)
+                if (std::fabs(ControlProbe::adcRanges[r] - s.adcFullScale) < 0.01) range = r;
+            widgets::textLeft(at, ImVec2(at.x + labelW, at.y + lineH), "  RANGE", font, Theme::ink(Theme::labelAlpha));
+            ImGui::SetCursorScreenPos(ImVec2(at.x + labelW, at.y + Theme::px(1.0f)));
+            if (widgets::choice("adcrange", "ADS1115  ->  RANGE", range, ranges,
+                                [](int r) {
+                                    char t[24];
+                                    std::snprintf(t, sizeof t, "+-%.3f V", ControlProbe::adcRanges[r]);
+                                    return std::string(t);
+                                },
+                                ImVec2(Theme::px(150.0f), lineH - Theme::px(2.0f)))) {
+                char value[16];
+                std::snprintf(value, sizeof value, "%.3f", ControlProbe::adcRanges[range]);
+                rangeError = ControlProbe::setAdcRange(ControlProbe::adcRanges[range]);
+                if (rangeError.empty()) prefs.set(Prefs::adcRange, value);
+            }
+            at.y += lineH;
+            if (!rangeError.empty())
+                line("", "cannot set: " + rangeError, false);
+        }
         for (int c = 0; c < ControlProbe::adcChannels; ++c) {
             const ControlProbe::AdcChannel& ch = s.adc[static_cast<std::size_t>(c)];
             const bool joystick = c >= ControlProbe::joystickFirst && c < ControlProbe::joystickFirst + 3;
-            anyClipped = anyClipped || (joystick && ch.clipped);   // a free input floats to the top
-            std::snprintf(text, sizeof text, "%5.0f mV%s", ch.millivolts, ch.clipped ? " CLIP" : "");
             char label[16];
             std::snprintf(label, sizeof label, joystick ? "  JOY A%d" : "  A%d", c);
-            bar(label, static_cast<float>(ch.raw) / 32767.0f, text, ch.clipped);
-        }
-        if (anyClipped) {
-            std::snprintf(text, sizeof text, "joystick above %.3f V clips: a 4.096 V gain covers 3.3 V", s.adcFullScale);
-            line("", text, false);
+            calibrated(label, "ads.a" + std::to_string(c), ch.millivolts / 1000.0, s.adcFullScale, ch.clipped);
         }
     }
 
@@ -345,11 +406,10 @@ void SettingsView::drawControl(ImVec2 pos, float width)
     } else {
         line("ADS1256", "24-bit, 0..5 V, 1000 SPS, vs AINCOM", true);
         for (int c = 0; c < ControlProbe::hatChannels; ++c) {
-            const double v = s.hatVolts[static_cast<std::size_t>(c)];
-            std::snprintf(text, sizeof text, "%8.5f V%s", v, s.hatClipped[static_cast<std::size_t>(c)] ? " CLIP" : "");
             char label[16];
             std::snprintf(label, sizeof label, "  AD%d", c);
-            bar(label, static_cast<float>(v / 5.0), text, s.hatClipped[static_cast<std::size_t>(c)]);
+            calibrated(label, "hat.ad" + std::to_string(c), s.hatVolts[static_cast<std::size_t>(c)], 5.0,
+                       s.hatClipped[static_cast<std::size_t>(c)]);
         }
     }
     space();
