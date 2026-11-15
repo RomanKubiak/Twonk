@@ -2,6 +2,7 @@
 
 #include "Parameters.hpp"
 #include "SamplePacks.hpp"
+#include "ModMatrix.hpp"
 #include "Seq1601.hpp"
 #include "Sequencer.hpp"
 #include "SynthPatches.hpp"
@@ -136,6 +137,8 @@ std::string Session::captureCore() const
         }
     }
     out += captureSynth();
+    if (mods)
+        out += mods->capture();   // the MOD screen's routes
     return out;
 }
 
@@ -306,6 +309,8 @@ void Session::apply(const std::string& body)
     }
     patches.reset();
     seq = Seq1601{};      // a file never inherits the sequencer that was loaded before it
+    if (mods)
+        mods->clear();    // nor the routes
 
     const int trackCount = static_cast<int>(tracks.size());
     // the lanes first, so the rest lands on tracks in use; a file from before tracks could be
@@ -344,7 +349,13 @@ void Session::apply(const std::string& body)
         std::istringstream fields(line);
         std::string kind;
         fields >> kind;
-        if (kind == "seq") {
+        if (kind == "mod") {
+            if (mods) {
+                std::string rest;
+                std::getline(fields, rest);
+                mods->applyRecord(rest);
+            }
+        } else if (kind == "seq") {
             int len = 8, div = 2, notes = 0, bus = 0, v = 0;
             int mode = 0, order = 0, bus3 = 0;
             if (!(fields >> len >> div >> notes >> bus >> v)) continue;

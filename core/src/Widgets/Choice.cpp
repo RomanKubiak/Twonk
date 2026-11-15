@@ -7,6 +7,7 @@
 #include "Widgets/Text.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <vector>
 
@@ -25,9 +26,68 @@ struct Picker {
     bool scrollToCurrent = false;     ///< bring the selected entry into view on opening
     ImGuiID pickedBy = 0;             ///< a pick waiting for its control
     int picked = -1;
+    std::string query;                ///< the search text; empty shows everything
 };
 
 Picker picker;
+
+/// Lists longer than this get a search box: stepping through two thousand parameters, or
+/// scrolling them, is no way to find one.
+constexpr std::size_t searchFrom = 30;
+
+/// Whether @p text contains @p query, ignoring case.
+bool matches(const std::string& text, const std::string& query)
+{
+    if (query.empty()) return true;
+    const auto lower = [](unsigned char c) { return static_cast<char>(std::tolower(c)); };
+    return std::search(text.begin(), text.end(), query.begin(), query.end(),
+                       [&](char a, char b) { return lower(static_cast<unsigned char>(a)) == lower(static_cast<unsigned char>(b)); })
+           != text.end();
+}
+
+/// The keyboard beside a long list: the characters parameter names and labels are made of.
+void drawSearchKeys(ImVec2 pos, ImVec2 size, std::string& query)
+{
+    static constexpr const char* keys[] = {
+        "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R",
+        "S", "T", "U", "V", "W", "X", "Y", "Z", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
+        ".", "_", "SPACE", "DEL", "CLEAR",
+    };
+    constexpr int columns = 6;
+    constexpr int count = static_cast<int>(sizeof keys / sizeof keys[0]);
+    const float gap = Theme::px(4.0f);
+    const float fieldH = Theme::px(40.0f);
+
+    // the search text, as it stands
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    draw->AddRect(pos, ImVec2(pos.x + size.x, pos.y + fieldH), Theme::ink(Theme::outlineAlpha), Theme::px(6.0f), Theme::px(1.5f));
+    const std::string shown = query.empty() ? std::string("SEARCH") : query + "_";
+    textLeft(ImVec2(pos.x + Theme::px(10.0f), pos.y), ImVec2(pos.x + size.x, pos.y + fieldH), shown.c_str(), Theme::px(16.0f),
+             Theme::ink(query.empty() ? Theme::labelAlpha : Theme::textAlpha));
+
+    const float keysTop = pos.y + fieldH + gap * 2.0f;
+    const int rows = (count + 2 + columns - 1) / columns;   // SPACE and CLEAR are two keys wide
+    const float keyW = (size.x - static_cast<float>(columns - 1) * gap) / static_cast<float>(columns);
+    const float keyH = std::min(Theme::px(44.0f), (pos.y + size.y - keysTop - static_cast<float>(rows - 1) * gap) / static_cast<float>(rows));
+    int cell = 0;
+    for (int k = 0; k < count; ++k) {
+        const std::string key = keys[k];
+        const int span = (key == "SPACE" || key == "CLEAR") ? 2 : 1;
+        if (cell % columns + span > columns) cell += columns - cell % columns;   // do not wrap a wide key
+        const float x = pos.x + static_cast<float>(cell % columns) * (keyW + gap);
+        const float y = keysTop + static_cast<float>(cell / columns) * (keyH + gap);
+        ImGui::SetCursorScreenPos(ImVec2(x, y));
+        ImGui::PushID(k);
+        if (button("key", key.c_str(), ImVec2(keyW * static_cast<float>(span) + gap * static_cast<float>(span - 1), keyH))) {
+            if (key == "DEL") { if (!query.empty()) query.pop_back(); }
+            else if (key == "CLEAR") query.clear();
+            else if (key == "SPACE") query += ' ';
+            else query += static_cast<char>(std::tolower(static_cast<unsigned char>(key[0])));
+        }
+        ImGui::PopID();
+        cell += span;
+    }
+}
 
 }  // namespace
 
@@ -64,6 +124,8 @@ bool choice(const char* id, const char* title, int& index, int count, const Choi
         for (int i = 0; i < count; ++i) picker.names.push_back(name(i));
         picker.current = index;
         picker.scrollToCurrent = true;
+        picker.query.clear();
+        picker.pickedBy = 0;   // a pick left over for a control no longer drawn is forgotten
     }
     const bool pressed = ImGui::IsItemActive();
     ImGui::SameLine(0.0f, 0.0f);
@@ -105,35 +167,54 @@ void drawChoicePicker(ImVec2 pos, ImVec2 size)
     const ImVec4 in = beginOverlay("choicepicker", pos, size, picker.title.c_str(), open);
 
     // The same list as the presets and the settings devices: rows that are buttons, and a
-    // wide scrollbar, which on the touch panel is far easier to drag than the rows.
-    const ScrollStyle scroll;
-    ImGui::SetCursorScreenPos(ImVec2(in.x, in.y));
-    ImGui::BeginChild("choicelist", ImVec2(in.z - in.x, in.w - in.y), ImGuiChildFlags_None,
-                      ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_AlwaysVerticalScrollbar);
-    const ImVec2 origin = ImGui::GetCursorScreenPos();   // scroll-adjusted
-    const float gap = Theme::px(6.0f);
-    const float rowH = Theme::px(44.0f);
-    const float width = in.z - in.x - scroll.width - gap;
-    float y = origin.y;
-    for (int i = 0; i < static_cast<int>(picker.names.size()); ++i) {
-        ImGui::SetCursorScreenPos(ImVec2(origin.x, y));
-        ImGui::PushID(i);
-        if (button("option", picker.names[static_cast<std::size_t>(i)].c_str(), ImVec2(width, rowH),
-                   i == picker.current)) {
-            picker.pickedBy = picker.owner;
-            picker.picked = i;
-            open = false;
-        }
-        if (i == picker.current && picker.scrollToCurrent) {
-            ImGui::SetScrollHereY(0.5f);
-            picker.scrollToCurrent = false;
-        }
-        ImGui::PopID();
-        y += rowH + gap;
+    // wide scrollbar, which on the touch panel is far easier to drag than the rows. The
+    // scrollbar style is scoped to the list: popped after the overlay's EndChild, ImGui
+    // reported the overlay as ending with styles still pushed and drew its error window.
+    // a long list gets a search column on the right, and shows only what matches it
+    const bool searchable = picker.names.size() > searchFrom;
+    float listRight = in.z;
+    if (searchable) {
+        const float searchW = Theme::px(300.0f);
+        drawSearchKeys(ImVec2(in.z - searchW, in.y), ImVec2(searchW, in.w - in.y), picker.query);
+        listRight = in.z - searchW - Theme::px(12.0f);
     }
-    ImGui::SetCursorScreenPos(ImVec2(origin.x, y));   // so the list can actually scroll
-    ImGui::Dummy(ImVec2(width, gap));
-    ImGui::EndChild();
+    {
+        const ScrollStyle scroll;
+        ImGui::SetCursorScreenPos(ImVec2(in.x, in.y));
+        ImGui::BeginChild("choicelist", ImVec2(listRight - in.x, in.w - in.y), ImGuiChildFlags_None,
+                          ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_AlwaysVerticalScrollbar);
+        const ImVec2 origin = ImGui::GetCursorScreenPos();   // scroll-adjusted
+        const float gap = Theme::px(6.0f);
+        const float rowH = Theme::px(44.0f);
+        const float width = listRight - in.x - scroll.width - gap;
+        float y = origin.y;
+        int shown = 0;
+        for (int i = 0; i < static_cast<int>(picker.names.size()); ++i) {
+            if (!matches(picker.names[static_cast<std::size_t>(i)], picker.query))
+                continue;
+            ++shown;
+            ImGui::SetCursorScreenPos(ImVec2(origin.x, y));
+            ImGui::PushID(i);
+            if (button("option", picker.names[static_cast<std::size_t>(i)].c_str(), ImVec2(width, rowH),
+                       i == picker.current)) {
+                picker.pickedBy = picker.owner;
+                picker.picked = i;
+                open = false;
+            }
+            if (i == picker.current && picker.scrollToCurrent) {
+                ImGui::SetScrollHereY(0.5f);
+                picker.scrollToCurrent = false;
+            }
+            ImGui::PopID();
+            y += rowH + gap;
+        }
+        if (shown == 0)
+            textCentered(ImVec2(origin.x, origin.y), ImVec2(origin.x + width, origin.y + rowH * 2.0f), "NOTHING MATCHES",
+                         Theme::px(14.0f), Theme::ink(Theme::labelAlpha));
+        ImGui::SetCursorScreenPos(ImVec2(origin.x, y));   // so the list can actually scroll
+        ImGui::Dummy(ImVec2(width, gap));
+        ImGui::EndChild();
+    }
     ImGui::EndChild();  // overlay
 
     if (!open)

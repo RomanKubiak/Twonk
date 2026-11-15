@@ -64,10 +64,11 @@ std::vector<std::string> mountedDrives()
 
 }  // namespace
 
-SettingsView::SettingsView(Engine& engine, OdysseyLink& odyssey, Prefs& prefs)
+SettingsView::SettingsView(Engine& engine, OdysseyLink& odyssey, Prefs& prefs, ControlProbe& probe)
     : engine(engine)
     , odyssey(odyssey)
     , prefs(prefs)
+    , probe(probe)
 {
 }
 

@@ -12,6 +12,12 @@ public:
     SamplerView(Sequencer& sequencer, Parameters& params, SamplePacks& packs);
 
     const char* name() const override { return "SAMPLER"; }
+    /// @brief The TR-808's step buttons in their four groups: red, orange, yellow, cream.
+    TabColours tabColours() const override
+    {
+        return {{IM_COL32(214, 52, 38, 255), IM_COL32(240, 138, 30, 255), IM_COL32(244, 200, 36, 255),
+                 IM_COL32(236, 230, 214, 255)}, 4};
+    }
 
 protected:
     TrackNames trackNames(int index) const override;

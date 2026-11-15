@@ -1,8 +1,12 @@
 #pragma once
 
+#include "Drive.hpp"   // the odyssey board's drive models, shared rather than copied
+
 #include <array>
 #include <atomic>
 #include <cstddef>
+#include <memory>
+#include <vector>
 
 /// @file Effects.hpp
 /// @brief Mixer effects: the effect types, their parameters and the slot that runs one.
@@ -16,8 +20,8 @@ namespace fx {
 
 constexpr int paramsPerSlot = 6;  ///< Values every slot has, whatever its type uses.
 
-/// @brief The effect types.
-enum Type : int { none, ladder, eq, comp, typeCount };
+/// @brief The effect types. Stored in sessions by number, so new ones go at the end.
+enum Type : int { none, ladder, eq, comp, drive, reverb, typeCount };
 
 /// @brief One parameter of an effect type.
 struct ParamInfo {
@@ -128,12 +132,57 @@ private:
     float sampleRate = 48000.0f;
 };
 
+/// @brief A plate reverb after Jon Dattorro, "Effect Design, Part 1" (JAES, 1997).
+///
+/// The published figure-of-eight tank: a band-limited input through four diffusing
+/// allpasses into two cross-coupled halves, each a modulated allpass, a delay, a damping
+/// low-pass, a second allpass and another delay, with the output taken from seven taps
+/// per side. The paper's lengths are for 29761 Hz and are scaled to the running rate.
+/// The algorithm is published and free of licence terms; this is a plain implementation.
+/// About fifty multiply-adds a sample, so it runs comfortably on a Pi 3.
+class Plate {
+public:
+    /// @brief Allocate the delay lines for @p rate. Not on the audio thread.
+    void prepare(float rate);
+    void reset();   ///< @brief Silence the tank. Audio thread.
+    /// @brief Add the reverb of a stereo block, in place.
+    void process(float* left, float* right, unsigned int frames, const std::array<float, paramsPerSlot>& values);
+
+private:
+    /// @brief A delay line of a power-of-two length.
+    struct Line {
+        std::vector<float> data;
+        unsigned int mask = 0, pos = 0;
+        void allocate(unsigned int samples);
+        void clear();
+        void write(float x) { pos = (pos + 1) & mask; data[pos] = x; }
+        float tap(unsigned int ago) const { return data[(pos - ago) & mask]; }
+        float tapFrac(float ago) const;   ///< linear interpolation, for the modulated allpasses
+    };
+    /// @brief Dattorro's allpass: the line holds w = x + g * delayed, the output is delayed - g * w.
+    static float allpass(Line& line, float x, float delayed, float g)
+    {
+        const float w = x + g * delayed;
+        line.write(w);
+        return delayed - g * w;
+    }
+
+    float rate = 48000.0f;
+    float scale = 1.0f;     ///< this rate over the paper's 29761 Hz
+    Line pre, in1, in2, in3, in4;
+    Line ap1L, d1L, ap2L, d2L, ap1R, d1R, ap2R, d2R;
+    float band = 0.0f, dampL = 0.0f, dampR = 0.0f;   ///< one-pole states
+    float lfo = 0.0f;       ///< phase of the tank's modulation, 0..1
+};
+
 /// @brief One insert slot: a type, its values, and an instance of every effect.
 class Slot {
 public:
     Slot();
     void setSampleRate(float rate);           ///< @brief While the audio device is stopped.
-    void setType(int type);                   ///< @brief Any thread.
+    /// @brief Any thread; the control thread for @ref reverb, which allocates its tank the
+    ///        first time a slot is given one.
+    void setType(int type);
     void setParam(int param, float value);    ///< @brief Any thread.
     /// @brief Process a stereo block in place. Audio thread.
     void process(float* left, float* right, unsigned int frames);
@@ -150,6 +199,12 @@ private:
     int active = none;  ///< Type running on the audio thread.
     float rate = 48000.0f;
 
+    // drive: one per channel, as the board runs one per voice
+    odyssey::Drive driveLeft, driveRight;
+    // reverb: made the first time this slot is a reverb - a tank in all ~180 slots would be
+    // ~18 MB for nothing - and kept, so the audio thread never sees it go
+    std::unique_ptr<Plate> plateOwner;
+    std::atomic<Plate*> plate{nullptr};
     // ladder
     LadderFilter filter;
     std::array<float, 2> last{};     ///< Previous output, for the feedback loop.

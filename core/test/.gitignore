@@ -3,3 +3,5 @@ test_seq
 test_session
 test_presets
 test_linkwatch
+test_effects
+test_modmatrix

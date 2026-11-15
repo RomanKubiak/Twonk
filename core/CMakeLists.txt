@@ -99,6 +99,8 @@ add_executable(groovecan
     src/SessionStore.cpp
     src/Prefs.cpp
     src/ControlProbe.cpp
+    src/ModMatrix.cpp
+    src/ModView.cpp
     src/SessionDialog.cpp
     src/OdysseyLink.cpp
     src/Seq1601.cpp
@@ -136,6 +138,9 @@ else()
     set(ODYSSEY_INCLUDE ${CMAKE_SOURCE_DIR}/../odyssey/include)
 endif()
 target_include_directories(groovecan PRIVATE include ${ODYSSEY_INCLUDE})
+# the drive models are the firmware's own source, compiled here too, so the DRIVE insert
+# and the board's per-voice drive are one implementation
+target_sources(groovecan PRIVATE ${ODYSSEY_INCLUDE}/../src/Drive.cpp)
 target_compile_options(groovecan PRIVATE -Wall -Wextra)
 target_link_libraries(groovecan PRIVATE imgui audio_backends liquidsfz)
 

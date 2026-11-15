@@ -31,6 +31,9 @@ enum class ParamRole {
     fxEnable,    ///< A channel strip stage on or off; its index is the slot (ChannelMixer::stripSlot).
     trackSend,   ///< A track's send; its index is track * ChannelMixer::busCount + bus.
     busLevel,    ///< A send bus's return level in dB; its index is the bus.
+    inputMix,    ///< The input's level (index 0, dB), pan (1) or mute (2).
+    inputSend,   ///< The input's send; its index is the bus.
+    masterLevel, ///< The master fader, in dB.
 };
 
 /// @brief One automatable parameter: immutable metadata plus a thread-safe value.

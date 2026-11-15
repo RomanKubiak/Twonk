@@ -103,6 +103,10 @@ public:
     /// by just looking at the screen.
     void setDac(int channel, double volts);
 
+    /// @brief Light the NeoSlider's four LEDs in one colour, on the I2C thread.
+    /// @note Written while the I2C thread runs, i.e. while @ref want is being called.
+    void setNeoColour(unsigned char red, unsigned char green, unsigned char blue);
+
     /// @brief Run @p bus's thread at real-time priority @p priority (1..99), or back to
     /// normal scheduling with 0.
     /// @return whether the system allowed it (it needs CAP_SYS_NICE or an rtprio limit).
@@ -125,9 +129,12 @@ private:
     bool stopping = false;            ///< the destructor wants the threads back
     std::array<double, 2> dacPending{};   ///< volts waiting to be written
     std::array<bool, 2> dacDirty{};       ///< which of them are waiting
+    std::array<unsigned char, 3> neoColour{};  ///< LED colour waiting to be written, RGB
+    bool neoDirty = false;                     ///< a colour is waiting
 
     // each touched by its own thread only
     std::vector<int> lastScan;        ///< I2C: addresses that answered at the last sweep
     unsigned passCount = 0;           ///< I2C: passes since start, to pace the sweep
+    bool neoReady = false;            ///< I2C: the NeoSlider's pixel driver has been set up
     bool hatConfigured = false;       ///< SPI in: the ADS1256 has been set up for this run
 };

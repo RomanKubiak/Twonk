@@ -15,6 +15,9 @@
 #include "SamplePacks.hpp"
 #include "OdysseyLink.hpp"
 #include "PlaceholderView.hpp"
+#include "ControlProbe.hpp"
+#include "ModMatrix.hpp"
+#include "ModView.hpp"
 #include "PositionBar.hpp"
 #include "Prefs.hpp"
 #include "SamplerView.hpp"
@@ -102,6 +105,7 @@ private:
     void sendOsc();
     void registerParameters();                 ///< @brief Register the automatable parameters.
     void pollControls();                       ///< @brief Poll control sources, then apply changed params.
+    void runModulation();                      ///< @brief Run the MOD routes once (before the parameters are applied).
     void applyParameter(const Parameter& param);  ///< @brief Apply one changed parameter to the model/engine.
     /// @brief Write a per-track SFZ (the machine's regions + the chosen filter) and return its path.
     /// @param slot       Track/sample-engine slot.
@@ -150,6 +154,9 @@ private:
 
     static constexpr const char* defaultFont = "Roboto-Medium.ttf";  ///< UI font unless one is chosen.
     Prefs prefs;                            ///< Settings that outlive a session: ports, folders, theme, font.
+    ControlProbe controlProbe;              ///< The hardware controls: touch, I2C, the AD/DA hat.
+    ModMatrix modMatrix;                    ///< The MOD screen's routes.
+    std::array<float, 2> dacSent{-1.0f, -1.0f};  ///< Last DAC values sent, 0..1, so unchanged ones are not re-sent.
     MidiControl* midiControl = nullptr;     ///< The control input, owned by @ref controls.
     std::vector<std::pair<std::string, ImFont*>> fonts;  ///< Loaded fonts by file name.
     std::string sessionsRoot;               ///< Folder session files are kept in now.
@@ -176,9 +183,12 @@ private:
     SessionDialog sessionDialog;  ///< Open/save file browser.
     SamplerView samplerView;      ///< The SAMPLER screen (x0x step view).
     DrumSynthView drumSynthView;  ///< The DRUMSYNTH screen.
-    SynthView synthView;          ///< The SYNTH screen: piano roll and patch editor.
+    SynthView synthView;          ///< The ODDY screen: the odyssey synth's roll and patch editor.
+    PlaceholderView tb303View;    ///< The 303 screen, to come.
+    PlaceholderView evolverView;  ///< The EVO screen, for the Evolver engine, to come.
     MixerView mixerView;          ///< Track strips and level meters.
     VideoView videoView;          ///< Visualizer shader + modulation routing.
+    ModView modView;              ///< The MOD screen.
     SettingsView settingsView;    ///< Audio, MIDI, folder and UI settings.
     TransportBar transportBar;    ///< Top transport bar.
     PositionBar positionBar;      ///< Position row under the transport.

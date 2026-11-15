@@ -60,12 +60,15 @@ App::App(Options options)
     , samplerView(sequencer, params, packs)
     , drumSynthView(sequencer, params)
     , synthView(transport, odyssey, synthPlayer, synthPatches, seq1601)
+    , tb303View("303", "A bass line synth: coming", IM_COL32(199, 202, 207, 255))            // silver
+    , evolverView("EVO", "The Evolver engine: coming", IM_COL32(42, 92, 200, 255))           // the Evolver's blue
     , mixerView(engine, sequencer, params, packs)
     , videoView(video, modSources)
-    , settingsView(engine, odyssey, prefs)
+    , modView(modMatrix, params)
+    , settingsView(engine, odyssey, prefs, controlProbe)
     , transportBar(transport, sequencer, params, sessionDialog, sessionStore, odyssey)
     , positionBar(sequencer)
-    , menuBar({&samplerView, &drumSynthView, &synthView, &mixerView, &videoView, &settingsView})
+    , menuBar({&samplerView, &drumSynthView, &synthView, &tb303View, &evolverView, &mixerView, &modView, &videoView, &settingsView})
 {
 }
 
@@ -205,6 +208,7 @@ bool App::init()
     }
 
     // Session files: named saves plus the autosave ring, written on their own thread.
+    session.setModMatrix(&modMatrix);   // the MOD routes are part of a session
     // --session-dir wins over the folder chosen in the settings, which wins over the default
     const std::string chosenRoot = prefs.get(Prefs::sessionsDir);
     sessionsRoot = !options.sessionDir.empty() ? options.sessionDir : (chosenRoot.empty() ? prefsDir : chosenRoot);
@@ -327,6 +331,7 @@ void App::drawFrame()
     ImGui::NewFrame();
 
     updateLayout();
+    runModulation();
     pollControls();
     transport.update();
     sequencer.update(transport.tick(), transport.isPlaying());
@@ -639,6 +644,9 @@ void App::applyParameter(const Parameter& param)
     case ParamRole::fxEnable:
     case ParamRole::trackSend:
     case ParamRole::busLevel:
+    case ParamRole::inputMix:
+    case ParamRole::inputSend:
+    case ParamRole::masterLevel:
         sendToEngine(param);
         break;
     default:
@@ -757,6 +765,24 @@ void App::sendToEngine(const Parameter& param)
     case ParamRole::busLevel:
         engine.setBusLevel(index, param.value() > param.min() + 0.05f ? std::pow(10.0f, param.value() / 20.0f) : 0.0f);
         break;
+    case ParamRole::inputMix: {
+        // the three are one stereo gain pair: whichever moved, work it out from all of them
+        const Parameter* level = params.find("input.level");
+        const Parameter* pan = params.find("input.pan");
+        const Parameter* mute = params.find("input.mute");
+        if (!level || !pan || !mute)
+            break;
+        const float gain = mute->boolValue() || level->value() <= level->min() + 0.05f
+                               ? 0.0f : std::pow(10.0f, level->value() / 20.0f);
+        engine.setInputMix(gain * std::min(1.0f, 1.0f - pan->value()), gain * std::min(1.0f, 1.0f + pan->value()));
+        break;
+    }
+    case ParamRole::inputSend:
+        engine.setInputSend(index, param.value() * param.value());   // the same curve as the tracks' sends
+        break;
+    case ParamRole::masterLevel:
+        engine.setMasterLevel(param.value() > param.min() + 0.05f ? std::pow(10.0f, param.value() / 20.0f) : 0.0f);
+        break;
     default:
         break;
     }
@@ -808,6 +834,15 @@ void App::registerMixerParameters(int tracks)
     inserts("master", ChannelMixer::masterSlot(0));
     strip("master", ChannelMixer::busCount);
     inserts("input", ChannelMixer::inputSlot(0));
+    // The input's fader starts at OFF: the codec's input and output are one device here, and
+    // a cable from one to the other would otherwise feed back the moment the app started.
+    params.add("input.level", "Level", ParamKind::real, -60, 6, 0.5f, -60, ParamRole::inputMix, 0);
+    params.add("input.pan", "Pan", ParamKind::real, -1, 1, 0.02f, 0, ParamRole::inputMix, 1);
+    params.add("input.mute", "Mute", ParamKind::boolean, 0, 1, 1, 0, ParamRole::inputMix, 2);
+    for (int b = 0; b < ChannelMixer::busCount; ++b)
+        params.add(std::string("input.send.") + static_cast<char>('a' + b), "Send", ParamKind::real, 0, 1, 0.02f, 0,
+                   ParamRole::inputSend, b);
+    params.add("master.level", "Level", ParamKind::real, -60, 6, 0.5f, 0, ParamRole::masterLevel, 0);
 }
 
 SequencerView& App::viewOfTrack(int track)
@@ -850,6 +885,41 @@ void App::retryEngine()
         loadAllTracks();
         watchedFrames = engine.framesRendered();
         lastAudioProgress = now;
+    }
+}
+
+void App::runModulation()
+{
+    if (modMatrix.routes().empty())
+        return;
+    ModMatrix::ControlInputs in;
+    if (modMatrix.usesControls()) {
+        controlProbe.want();   // keeps the bus threads reading while a route needs them
+        const ControlProbe::Snapshot s = controlProbe.snapshot();
+        in.neoSlider = s.neoPresent;
+        in.neo = static_cast<float>(s.neoValue) / 1023.0f;
+        in.joystick = s.adcPresent;
+        for (std::size_t c = 0; c < in.ads.size() && c < s.adc.size(); ++c)
+            in.ads[c] = std::clamp(static_cast<float>(s.adc[c].raw) / 32767.0f, 0.0f, 1.0f);
+        in.hat = s.hatPresent;
+        for (std::size_t c = 0; c < in.hatIn.size() && c < s.hatVolts.size(); ++c)
+            in.hatIn[c] = std::clamp(static_cast<float>(s.hatVolts[c] / 5.0), 0.0f, 1.0f);
+    }
+    ModMatrix::ControlOutputs out;
+    modMatrix.evaluate(params, in, out);
+    if (out.ledSet[0] || out.ledSet[1] || out.ledSet[2]) {
+        const auto byte = [&](int c) {
+            return out.ledSet[static_cast<std::size_t>(c)]
+                       ? static_cast<unsigned char>(std::lround(out.led[static_cast<std::size_t>(c)] * 255.0f)) : 0;
+        };
+        controlProbe.setNeoColour(byte(0), byte(1), byte(2));
+    }
+    for (int c = 0; c < 2; ++c) {
+        const std::size_t i = static_cast<std::size_t>(c);
+        if (out.dacSet[i] && std::fabs(out.dac[i] - dacSent[i]) > 1.0f / 65536.0f) {
+            controlProbe.setDac(c, out.dac[i] * ControlProbe::dacFullScale);
+            dacSent[i] = out.dac[i];
+        }
     }
 }
 

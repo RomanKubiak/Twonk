@@ -98,6 +98,10 @@ public:
     void setSend(int track, int bus, float gain);
     /// @brief A send bus's return level (linear gain). Safe from any thread.
     void setBusLevel(int bus, float gain);
+    /// @brief The input's fader and pan as two gains; 0, 0 keeps it out of the mix. Any thread.
+    void setInputMix(float gainLeft, float gainRight);
+    void setInputSend(int bus, float gain);    ///< @brief The input's send to a bus. Any thread.
+    void setMasterLevel(float gain);           ///< @brief The master fader. Any thread.
     /// @brief A send bus's level.
     LevelMeter::Reading busLevels(int bus) const;
     /// @brief An insert slot's effect type (see ChannelMixer::trackSlot, fx::Type). Safe from any thread.

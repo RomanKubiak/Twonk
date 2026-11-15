@@ -107,7 +107,7 @@ struct Engine::Impl {
     } analysis;
     StageClock stages;                      ///< Playback callback stages.
     StageClock captureStages;               ///< Capture callback stages.
-    ma_device capture{};                    ///< Input device; only metered, never mixed.
+    ma_device capture{};                    ///< Input device: metered, and mixed when its fader is up.
     bool captureReady = false;              ///< Whether @ref capture needs uninit.
     std::vector<float> captureScratch = std::vector<float>(8192 * 2);  ///< The input after its effects.
     LevelMeter outputMeter;                 ///< Levels of the mixdown.
@@ -234,6 +234,7 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
     clock.lap(2);  // sampler (and its tracks' mixer work)
     impl->drums.render(out, frameCount, channels);
     clock.lap(3);  // drum synth (and its tracks' mixer work)
+    impl->mixer.addInput(out, frameCount, channels);    // the input, if its fader or a send is up
     impl->mixer.endBlock(out, frameCount, channels);    // the send buses
     clock.lap(4);  // buses
     impl->mixer.processMaster(out, frameCount, channels);
@@ -257,7 +258,7 @@ void Engine::Impl::captureCallback(ma_device* device, void* output, const void* 
     flushDenormals();
     StageClock& clock = impl->captureStages;
     clock.start();
-    // the input's effects; only the meters hear them, as the input is not mixed into the output
+    // the input's effects; the meters hear them, and so does the mix when the input's fader is up
     const std::size_t samples = static_cast<std::size_t>(frameCount) * channels;
     if (samples <= impl->captureScratch.size() && impl->mixer.processInput(in, impl->captureScratch.data(), frameCount, channels))
         in = impl->captureScratch.data();
@@ -560,6 +561,21 @@ void Engine::setDrumParam(int voice, int param, float value)
 void Engine::setSend(int track, int bus, float gain)
 {
     impl->mixer.setSend(track, bus, gain);
+}
+
+void Engine::setInputMix(float gainLeft, float gainRight)
+{
+    impl->mixer.setInputMix(gainLeft, gainRight);
+}
+
+void Engine::setInputSend(int bus, float gain)
+{
+    impl->mixer.setInputSend(bus, gain);
+}
+
+void Engine::setMasterLevel(float gain)
+{
+    impl->mixer.setMasterLevel(gain);
 }
 
 void Engine::setBusLevel(int bus, float gain)

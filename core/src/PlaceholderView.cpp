@@ -5,10 +5,21 @@
 
 #include <utility>
 
-PlaceholderView::PlaceholderView(std::string name, std::string description)
+PlaceholderView::PlaceholderView(std::string name, std::string description, ImU32 colour)
     : viewName(std::move(name))
     , viewDescription(std::move(description))
+    , tabColour(colour)
 {
+}
+
+View::TabColours PlaceholderView::tabColours() const
+{
+    TabColours colours;
+    if (tabColour != 0) {
+        colours.bands[0] = tabColour;
+        colours.count = 1;
+    }
+    return colours;
 }
 
 void PlaceholderView::draw(ImVec2 pos, ImVec2 size)

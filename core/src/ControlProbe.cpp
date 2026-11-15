@@ -110,6 +110,35 @@ void readNeoSlider(int fd, ControlProbe::Snapshot& out)
         out.neoValue = (adc[0] << 8) | adc[1];
 }
 
+/// Light the NeoSlider's pixels: seesaw's NEOPIXEL module (0x0E) on pin 14, four GRB
+/// pixels. The pin, speed and length are set once; then the buffer and SHOW per change.
+bool writeNeoPixels(int fd, const std::array<unsigned char, 3>& rgb, bool& ready)
+{
+    if (::ioctl(fd, I2C_SLAVE, ControlProbe::neoSliderAddress) < 0) return false;
+    const auto send = [fd](std::initializer_list<unsigned char> bytes) {
+        const std::vector<unsigned char> buffer(bytes);
+        const bool ok = ::write(fd, buffer.data(), buffer.size()) == static_cast<ssize_t>(buffer.size());
+        ::usleep(300);   // the ATtiny wants a moment between commands
+        return ok;
+    };
+    constexpr unsigned char module = 0x0E, pixels = 4;
+    if (!ready) {
+        ready = send({module, 0x01, 14})                     // PIN
+             && send({module, 0x02, 0x01})                   // SPEED: 800 kHz
+             && send({module, 0x03, 0x00, pixels * 3});      // BUF_LENGTH
+        if (!ready) return false;
+    }
+    std::vector<unsigned char> buffer{module, 0x04, 0x00, 0x00};   // BUF from offset 0
+    for (int i = 0; i < pixels; ++i) {
+        buffer.push_back(rgb[1]);   // WS2812 order: green, red, blue
+        buffer.push_back(rgb[0]);
+        buffer.push_back(rgb[2]);
+    }
+    const bool wrote = ::write(fd, buffer.data(), buffer.size()) == static_cast<ssize_t>(buffer.size());
+    ::usleep(300);
+    return wrote && send({module, 0x05});                    // SHOW
+}
+
 /// Everything answering on the bus. A one-byte read at each address, which every device
 /// here tolerates; the address range skips the reserved ones at either end.
 std::vector<int> scanBus(int fd)
@@ -428,6 +457,15 @@ void ControlProbe::setDac(int channel, double volts)
     wake.notify_all();
 }
 
+void ControlProbe::setNeoColour(unsigned char red, unsigned char green, unsigned char blue)
+{
+    std::lock_guard<std::mutex> guard(lock);
+    const std::array<unsigned char, 3> colour{red, green, blue};
+    if (colour == neoColour && !neoDirty) return;
+    neoColour = colour;
+    neoDirty = true;
+}
+
 bool ControlProbe::setPriority(Bus bus, int priority)
 {
     std::lock_guard<std::mutex> guard(lock);
@@ -462,8 +500,25 @@ void ControlProbe::runI2c()
             if (passCount++ % 10 == 0)
                 lastScan = scanBus(fd);
             part.i2cAddresses = lastScan;
-            if (std::find(lastScan.begin(), lastScan.end(), neoSliderAddress) != lastScan.end())
+            const bool slider = std::find(lastScan.begin(), lastScan.end(), neoSliderAddress) != lastScan.end();
+            if (slider) {
                 readNeoSlider(fd, part);
+                std::array<unsigned char, 3> colour{};
+                bool write = false;
+                {
+                    std::lock_guard<std::mutex> guard(lock);
+                    write = neoDirty;
+                    colour = neoColour;
+                    neoDirty = false;
+                }
+                if (write && !writeNeoPixels(fd, colour, neoReady)) {
+                    neoReady = false;   // set it up again next time
+                    std::lock_guard<std::mutex> guard(lock);
+                    neoDirty = true;
+                }
+            } else {
+                neoReady = false;       // unplugged: its driver forgets the setup
+            }
             ::close(fd);
         }
         readAdc(part);

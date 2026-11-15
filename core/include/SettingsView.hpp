@@ -41,7 +41,7 @@ public:
     };
 
     /// @brief Construct over the parts it configures (not owned; must outlive the view).
-    SettingsView(Engine& engine, OdysseyLink& odyssey, Prefs& prefs);
+    SettingsView(Engine& engine, OdysseyLink& odyssey, Prefs& prefs, ControlProbe& probe);
 
     /// @brief Give it the App's side of things. Call before the first draw.
     void attach(Hooks hooks);
@@ -74,7 +74,7 @@ private:
     Hooks hooks;                            ///< The App's side.
     Tab tab = Tab::audio;                   ///< Tab showing.
     bool loaded = false;                    ///< Whether the lists have been read yet.
-    ControlProbe probe;                     ///< Reads the hardware controls while CONTROL is showing.
+    ControlProbe& probe;                    ///< The hardware controls; read while CONTROL shows (not owned).
 
     std::vector<Engine::AudioDevice> audioOut;  ///< Audio outputs, as last read.
     std::vector<Engine::AudioDevice> audioIn;   ///< Audio inputs, as last read.

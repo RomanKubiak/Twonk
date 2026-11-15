@@ -59,6 +59,9 @@ struct ChannelMixer::Impl {
     std::array<std::array<Gain, busCount>, trackCount> sends;
     std::array<LevelMeter, trackCount> meters;
     std::array<Gain, busCount> busGain;
+    Gain inputGainLeft{0.0f}, inputGainRight{0.0f};   ///< out of the mix until its fader is raised
+    std::array<Gain, busCount> inputSends;
+    Gain masterGain{1.0f};
     std::array<LevelMeter, busCount> busMeters;
     std::array<std::vector<float>, busCount> busLeft, busRight;
     std::array<bool, busCount> busFed{};          ///< Something was sent to the bus this block.
@@ -73,6 +76,8 @@ struct ChannelMixer::Impl {
         for (std::array<Gain, busCount>& s : sends)
             for (Gain& g : s)
                 g.target.store(0.0f), g.current = 0.0f;
+        for (Gain& g : inputSends)
+            g.target.store(0.0f), g.current = 0.0f;
         for (int b = 0; b < busCount; ++b) {
             busLeft[static_cast<std::size_t>(b)].assign(scratchFrames, 0.0f);
             busRight[static_cast<std::size_t>(b)].assign(scratchFrames, 0.0f);
@@ -125,6 +130,73 @@ void ChannelMixer::setBusLevel(int bus, float gain)
 LevelMeter::Reading ChannelMixer::busLevel(int bus) const
 {
     return bus >= 0 && bus < busCount ? impl->busMeters[static_cast<std::size_t>(bus)].read() : LevelMeter::Reading{};
+}
+
+void ChannelMixer::setInputMix(float gainLeft, float gainRight)
+{
+    impl->inputGainLeft.target.store(gainLeft, std::memory_order_relaxed);
+    impl->inputGainRight.target.store(gainRight, std::memory_order_relaxed);
+}
+
+void ChannelMixer::setInputSend(int bus, float gain)
+{
+    if (bus >= 0 && bus < busCount)
+        impl->inputSends[static_cast<std::size_t>(bus)].target.store(gain, std::memory_order_relaxed);
+}
+
+void ChannelMixer::setMasterLevel(float gain)
+{
+    impl->masterGain.target.store(gain, std::memory_order_relaxed);
+}
+
+void ChannelMixer::addInput(float* output, unsigned int frames, unsigned int channels)
+{
+    const unsigned int n = std::min(frames, impl->blockFrames);
+    const auto silent = [](const Gain& g) {
+        return g.current == 0.0f && g.target.load(std::memory_order_relaxed) == 0.0f;
+    };
+    bool anything = !silent(impl->inputGainLeft) || !silent(impl->inputGainRight);
+    for (const Gain& g : impl->inputSends)
+        anything = anything || !silent(g);
+    if (!anything) {   // the usual case: the input is only metered
+        return;
+    }
+    const float* inL = impl->inLeft.data();
+    const float* inR = impl->inRight.data();
+
+    // the fader and pan, ramped across the block so moving them does not click
+    Gain& gl = impl->inputGainLeft;
+    Gain& gr = impl->inputGainRight;
+    const float stepL = gl.begin(n), stepR = gr.begin(n);
+    float l = gl.current, r = gr.current;
+    for (unsigned int i = 0; i < n; ++i) {
+        l += stepL;
+        r += stepR;
+        float* out = output + static_cast<std::size_t>(i) * channels;
+        out[0] += inL[i] * l;
+        if (channels > 1)
+            out[1] += inR[i] * r;
+    }
+    gl.end();
+    gr.end();
+
+    // the sends take the input as it comes, before its fader, so a bus can carry it alone
+    for (int b = 0; b < busCount; ++b) {
+        Gain& send = impl->inputSends[static_cast<std::size_t>(b)];
+        if (silent(send))
+            continue;
+        const float step = send.begin(n);
+        float g = send.current;
+        float* busL = impl->busLeft[static_cast<std::size_t>(b)].data();
+        float* busR = impl->busRight[static_cast<std::size_t>(b)].data();
+        for (unsigned int i = 0; i < n; ++i) {
+            g += step;
+            busL[i] += inL[i] * g;
+            busR[i] += inR[i] * g;
+        }
+        send.end();
+        impl->busFed[static_cast<std::size_t>(b)] = true;
+    }
 }
 
 void ChannelMixer::setInsertType(int slot, int type)
@@ -375,14 +447,28 @@ void ChannelMixer::processMaster(float* output, unsigned int frames, unsigned in
         list[insertCount + 1] = stripSlot(busCount, 1);
         return list;
     }();
-    if (!anyEffect(impl->slots, ids))
-        return;
-    for (unsigned int done = 0; done < frames;) {
-        const unsigned int n = std::min<unsigned int>(frames - done, scratchFrames);
-        float* block = output + static_cast<std::size_t>(done) * channels;
-        processInterleaved(impl->slots, ids, block, block, n, channels, impl->masterLeft.data(), impl->masterRight.data());
-        done += n;
+    if (anyEffect(impl->slots, ids)) {
+        for (unsigned int done = 0; done < frames;) {
+            const unsigned int n = std::min<unsigned int>(frames - done, scratchFrames);
+            float* block = output + static_cast<std::size_t>(done) * channels;
+            processInterleaved(impl->slots, ids, block, block, n, channels, impl->masterLeft.data(), impl->masterRight.data());
+            done += n;
+        }
     }
+
+    // the master fader, last, so the mix meters read what leaves the box
+    Gain& gain = impl->masterGain;
+    if (gain.current == 1.0f && gain.target.load(std::memory_order_relaxed) == 1.0f)
+        return;
+    const float step = gain.begin(frames);
+    float g = gain.current;
+    const std::size_t samples = static_cast<std::size_t>(frames) * channels;
+    for (std::size_t i = 0; i < samples; i += channels) {
+        g += step;
+        for (unsigned int c = 0; c < channels; ++c)
+            output[i + c] *= g;
+    }
+    gain.end();
 }
 
 bool ChannelMixer::processInput(const float* input, float* output, unsigned int frames, unsigned int channels)

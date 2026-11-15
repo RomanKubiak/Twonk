@@ -49,6 +49,10 @@ public:
     void setSend(int track, int bus, float gain);              ///< @brief A track's send to a bus.
     void setBusLevel(int bus, float gain);                     ///< @brief A bus's return level.
     LevelMeter::Reading busLevel(int bus) const;               ///< @brief A bus's level.
+    /// @brief The input's fader, pan and mute as two gains; 0, 0 keeps it out of the mix.
+    void setInputMix(float gainLeft, float gainRight);
+    void setInputSend(int bus, float gain);                    ///< @brief The input's send to a bus.
+    void setMasterLevel(float gain);                           ///< @brief The master fader, after the master's effects.
     void setInsertType(int slot, int type);                    ///< @brief An insert's effect (fx::Type).
     void setInsertParam(int slot, int param, float value);     ///< @brief One of an insert's values.
     /// @brief A slot's compressor gain reduction over the last block, in dB. Any thread.
@@ -61,9 +65,13 @@ public:
     bool restsWhenSilent(int track) const;
     /// @brief Process a track's stereo block (in place) and add it to @p output and the buses. Audio thread.
     void addTrack(int track, float* left, float* right, unsigned int frames, float* output, unsigned int channels);
+    /// @brief Add this block's input to @p output and the buses, through its fader and sends.
+    ///        Audio thread, after @ref beginBlock and before @ref endBlock.
+    void addInput(float* output, unsigned int frames, unsigned int channels);
     /// @brief Process the buses and add them to @p output. Audio thread.
     void endBlock(float* output, unsigned int frames, unsigned int channels);
-    /// @brief Run the master inserts over the interleaved mix, in place. Audio thread, after @ref endBlock.
+    /// @brief Run the master inserts over the interleaved mix, in place, then its fader. Audio
+    ///        thread, after @ref endBlock.
     void processMaster(float* output, unsigned int frames, unsigned int channels);
     /// @brief Run the input inserts over the interleaved input into @p output. Capture thread.
     /// @return @c false (and @p output untouched) when the input has no effect, so the caller can use the input as it is.

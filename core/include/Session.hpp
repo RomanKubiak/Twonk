@@ -6,6 +6,7 @@
 class Parameters;
 class SamplePacks;
 class Sequencer;
+class ModMatrix;
 class Seq1601;
 class SynthPatches;
 class SynthPlayer;
@@ -60,6 +61,9 @@ public:
     /// (the tempo apart), the synth patches, rolls and 1601 as they start.
     void applyEmpty();
 
+    /// @brief Keep the MOD screen's routes in the session too (not owned; may be null).
+    void setModMatrix(ModMatrix* matrix) { mods = matrix; }
+
 private:
     std::string captureCore() const;  ///< @brief Everything except the visualizer routing.
     std::string captureVideo();       ///< @brief The visualizer routing as `v` lines.
@@ -74,6 +78,7 @@ private:
     SynthPlayer& synth;    ///< The synth voices' piano rolls (not owned).
     SynthPatches& patches; ///< The odyssey patches (not owned).
     Seq1601& seq;          ///< The step sequencer (not owned).
+    ModMatrix* mods = nullptr;  ///< The modulation routes, if the app has them (not owned).
     std::string lastCore;  ///< @ref captureCore at the last mark.
     std::uint64_t lastVideoEdits = 0;  ///< The visualizer's edit count at the last mark.
 };

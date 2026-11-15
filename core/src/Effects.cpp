@@ -24,6 +24,13 @@ constexpr float dcHz = 10.0f;          ///< Corner of the DC blocker in the feed
 enum LadderParam { ladderMode, ladderCutoff, ladderReso, ladderDrive, ladderFeedback, ladderMix };
 enum EqParam { eqLow, eqMid, eqMidFreq, eqHigh, eqLowCut, eqHighCut };
 enum CompParam { compThreshold, compRatio, compAttack, compRelease, compMakeup, compMix };
+enum DriveParam { driveModel, driveAmount, driveTone, driveLevel, driveMix };
+enum ReverbParam { reverbDecay, reverbDamp, reverbPredelay, reverbSize, reverbMod, reverbMix };
+
+/// The board's models, in its own order, without its NONE: an empty slot is already "none".
+constexpr const char* driveModels[] = {"CLIP", "DIODE", "GERM", "RAT", "MUFF", "FOLD"};
+constexpr int driveModelCount = 6;
+constexpr float maxPredelay = 0.1f;   ///< seconds at the top of PREDELAY
 
 constexpr float eqRangeDb = 15.0f;          ///< Boost or cut at either end of a band's travel.
 constexpr float eqLowShelfHz = 120.0f;
@@ -87,6 +94,19 @@ const std::array<TypeInfo, typeCount>& types()
         t[comp].params = {{
             {"THRESH", 0.7f, 0, nullptr}, {"RATIO", 0.5f, 0, nullptr}, {"ATTACK", 0.3f, 0, nullptr},
             {"RELEASE", 0.4f, 0, nullptr}, {"MAKEUP", 0.0f, 0, nullptr}, {"MIX", 1.0f, 0, nullptr},
+        }};
+        t[drive].name = "DRIVE";
+        t[drive].paramCount = 5;
+        t[drive].params = {{
+            {"MODEL", optionValue(3, driveModelCount), driveModelCount, driveModels},   // RAT
+            {"DRIVE", 0.5f, 0, nullptr}, {"TONE", 0.5f, 0, nullptr}, {"LEVEL", 0.7f, 0, nullptr},
+            {"MIX", 1.0f, 0, nullptr}, {},
+        }};
+        t[reverb].name = "REVERB";
+        t[reverb].paramCount = 6;
+        t[reverb].params = {{
+            {"DECAY", 0.6f, 0, nullptr}, {"DAMP", 0.4f, 0, nullptr}, {"PREDELAY", 0.1f, 0, nullptr},
+            {"SIZE", 0.8f, 0, nullptr}, {"MOD", 0.3f, 0, nullptr}, {"MIX", 0.3f, 0, nullptr},
         }};
         t[ladder].params = {{
             {"MODE", optionValue(LadderFilter::lp24, LadderFilter::modeCount), LadderFilter::modeCount, ladderModes},
@@ -161,6 +181,10 @@ void valueText(int type, int param, float value, char* out, std::size_t size)
         case compMakeup: std::snprintf(out, size, "+%.1fdB", static_cast<double>(compMakeupDb(value))); return;
         default: break;
         }
+    }
+    if (type == reverb && param == reverbPredelay) {
+        ms(value * maxPredelay);
+        return;
     }
     if (type == ladder && param == ladderCutoff) {
         const float hz = cutoffHz(value);
@@ -528,11 +552,22 @@ void Slot::setSampleRate(float newRate)
     filter.setSampleRate(newRate);
     equalizer.setSampleRate(newRate);
     compressor.setSampleRate(newRate);
+    driveLeft.init(newRate);
+    driveRight.init(newRate);
+    if (plateOwner)
+        plateOwner->prepare(newRate);   // the device is stopped, so nothing is reading it
 }
 
 void Slot::setType(int newType)
 {
-    type.store(std::clamp(newType, 0, typeCount - 1), std::memory_order_relaxed);
+    newType = std::clamp(newType, 0, typeCount - 1);
+    if (newType == reverb && !plateOwner) {
+        auto made = std::make_unique<Plate>();
+        made->prepare(rate);
+        plate.store(made.get(), std::memory_order_release);
+        plateOwner = std::move(made);
+    }
+    type.store(newType, std::memory_order_release);
 }
 
 void Slot::setParam(int param, float value)
@@ -562,10 +597,48 @@ void Slot::process(float* left, float* right, unsigned int frames)
         }
         return;
     }
+    auto p = [&](int which) { return params[static_cast<std::size_t>(which)].load(std::memory_order_relaxed); };
+    if (active == drive) {
+        if (started) {
+            driveLeft.init(rate);
+            driveRight.init(rate);
+        }
+        odyssey::DrivePatch patch;
+        patch.model = static_cast<odyssey::DriveModel>(1 + optionIndex(p(driveModel), driveModelCount));
+        patch.drive = p(driveAmount);
+        patch.tone = p(driveTone);
+        patch.level = p(driveLevel);
+        const float mix = p(driveMix);
+        // a mono signal (every drum synth voice) needs the shaper once, not twice
+        const bool mono = std::equal(left, left + frames, right);
+        for (unsigned int i = 0; i < frames; ++i) {
+            const float l = left[i];
+            const float wetL = driveLeft.process(l, patch);
+            left[i] = l + mix * (wetL - l);
+            if (mono) {
+                right[i] = left[i];
+            } else {
+                const float r = right[i];
+                right[i] = r + mix * (driveRight.process(r, patch) - r);
+            }
+        }
+        return;
+    }
+    if (active == reverb) {
+        Plate* tank = plate.load(std::memory_order_acquire);
+        if (!tank)
+            return;
+        if (started)
+            tank->reset();
+        std::array<float, paramsPerSlot> values;
+        for (std::size_t i = 0; i < values.size(); ++i)
+            values[i] = params[i].load(std::memory_order_relaxed);
+        tank->process(left, right, frames, values);
+        return;
+    }
     if (active != ladder)
         return;
 
-    auto p = [&](int which) { return params[static_cast<std::size_t>(which)].load(std::memory_order_relaxed); };
     filter.setMode(optionIndex(p(ladderMode), LadderFilter::modeCount));
     filter.setCutoff(std::min(cutoffHz(p(ladderCutoff)), rate * 0.45f));
     filter.setResonance(p(ladderReso));
@@ -582,6 +655,139 @@ void Slot::process(float* left, float* right, unsigned int frames)
     // a mono signal (every drum synth voice, mono samples) needs the filter once, not twice
     const bool mono = last[0] == last[1] && dc[0] == dc[1] && std::equal(left, left + frames, right);
     filter.processBlock(left, right, frames, mono, feedback, wet, dcCoef, last, dc);
+}
+
+
+// --- Plate ------------------------------------------------------------------------
+
+namespace {
+
+// Dattorro's lengths, in samples at 29761 Hz
+constexpr float plateRate = 29761.0f;
+constexpr int in1Len = 142, in2Len = 107, in3Len = 379, in4Len = 277;
+constexpr int ap1LLen = 672, d1LLen = 4453, ap2LLen = 1800, d2LLen = 3720;
+constexpr int ap1RLen = 908, d1RLen = 4217, ap2RLen = 2656, d2RLen = 3163;
+constexpr float excursion = 16.0f;   ///< the modulated allpasses' swing, at the top of MOD
+constexpr float inDiffusion1 = 0.75f, inDiffusion2 = 0.625f, tankDiffusion1 = 0.70f;
+constexpr float lfoHz = 1.0f;
+
+unsigned int powerOfTwoAbove(unsigned int n)
+{
+    unsigned int p = 1;
+    while (p < n) p <<= 1;
+    return p;
+}
+
+}  // namespace
+
+void Plate::Line::allocate(unsigned int samples)
+{
+    data.assign(powerOfTwoAbove(samples + 2), 0.0f);
+    mask = static_cast<unsigned int>(data.size()) - 1;
+    pos = 0;
+}
+
+void Plate::Line::clear()
+{
+    std::fill(data.begin(), data.end(), 0.0f);
+}
+
+float Plate::Line::tapFrac(float ago) const
+{
+    const auto whole = static_cast<unsigned int>(ago);
+    const float frac = ago - static_cast<float>(whole);
+    const float a = tap(whole), b = tap(whole + 1);
+    return a + frac * (b - a);
+}
+
+void Plate::prepare(float newRate)
+{
+    rate = newRate;
+    scale = rate / plateRate;
+    const auto len = [this](float samples) { return static_cast<unsigned int>(std::ceil(samples * scale)) + 4; };
+    pre.allocate(static_cast<unsigned int>(maxPredelay * rate) + 2);
+    in1.allocate(len(in1Len));
+    in2.allocate(len(in2Len));
+    in3.allocate(len(in3Len));
+    in4.allocate(len(in4Len));
+    ap1L.allocate(len(ap1LLen + excursion));
+    ap1R.allocate(len(ap1RLen + excursion));
+    d1L.allocate(len(d1LLen));
+    d1R.allocate(len(d1RLen));
+    ap2L.allocate(len(ap2LLen));
+    ap2R.allocate(len(ap2RLen));
+    d2L.allocate(len(d2LLen));
+    d2R.allocate(len(d2RLen));
+    reset();
+}
+
+void Plate::reset()
+{
+    for (Line* line : {&pre, &in1, &in2, &in3, &in4, &ap1L, &d1L, &ap2L, &d2L, &ap1R, &d1R, &ap2R, &d2R})
+        line->clear();
+    band = dampL = dampR = 0.0f;
+}
+
+void Plate::process(float* left, float* right, unsigned int frames, const std::array<float, paramsPerSlot>& values)
+{
+    if (d2R.data.empty())
+        return;
+    const float decay = 0.2f + 0.78f * values[reverbDecay];
+    const float damping = 0.9f * values[reverbDamp];
+    const float bandwidth = 1.0f - 0.5f * damping;   // the input dulls with the tank
+    const float diffusion2 = std::clamp(decay + 0.15f, 0.25f, 0.5f);
+    const unsigned int predelay = static_cast<unsigned int>(values[reverbPredelay] * maxPredelay * rate);
+    // SIZE shortens the tank: the same structure, a smaller room
+    const float room = scale * (0.4f + 0.6f * values[reverbSize]);
+    const auto at = [room](int samples) { return std::max(1u, static_cast<unsigned int>(static_cast<float>(samples) * room)); };
+    const unsigned int i1 = std::max(1u, static_cast<unsigned int>(in1Len * scale));
+    const unsigned int i2 = std::max(1u, static_cast<unsigned int>(in2Len * scale));
+    const unsigned int i3 = std::max(1u, static_cast<unsigned int>(in3Len * scale));
+    const unsigned int i4 = std::max(1u, static_cast<unsigned int>(in4Len * scale));
+    const float a1L = static_cast<float>(ap1LLen) * room, a1R = static_cast<float>(ap1RLen) * room;
+    const unsigned int l1 = at(d1LLen), l2 = at(ap2LLen), l3 = at(d2LLen);
+    const unsigned int r1 = at(d1RLen), r2 = at(ap2RLen), r3 = at(d2RLen);
+    const float swing = excursion * scale * values[reverbMod];
+    const float mix = values[reverbMix];
+    const float lfoStep = lfoHz / rate;
+    constexpr float twoPi = 2.0f * pi;
+
+    for (unsigned int n = 0; n < frames; ++n) {
+        // the input: mono, predelayed, band-limited, then diffused
+        pre.write(0.5f * (left[n] + right[n]));
+        band += bandwidth * (pre.tap(predelay) - band);
+        float x = allpass(in1, band, in1.tap(i1), -inDiffusion1);
+        x = allpass(in2, x, in2.tap(i2), -inDiffusion1);
+        x = allpass(in3, x, in3.tap(i3), -inDiffusion2);
+        x = allpass(in4, x, in4.tap(i4), -inDiffusion2);
+
+        // the tank: each half takes the input and the other half's output
+        lfo += lfoStep;
+        if (lfo >= 1.0f) lfo -= 1.0f;
+        const float modL = swing * (1.0f + std::sin(twoPi * lfo)) * 0.5f;
+        const float modR = swing * (1.0f + std::cos(twoPi * lfo)) * 0.5f;
+        const float fromR = d2R.tap(r3), fromL = d2L.tap(l3);
+
+        float a = allpass(ap1L, x + decay * fromR, ap1L.tapFrac(a1L + modL), tankDiffusion1);
+        d1L.write(a);
+        dampL += (1.0f - damping) * (d1L.tap(l1) - dampL);
+        a = allpass(ap2L, decay * dampL, ap2L.tap(l2), -diffusion2);
+        d2L.write(a);
+
+        float b = allpass(ap1R, x + decay * fromL, ap1R.tapFrac(a1R + modR), tankDiffusion1);
+        d1R.write(b);
+        dampR += (1.0f - damping) * (d1R.tap(r1) - dampR);
+        b = allpass(ap2R, decay * dampR, ap2R.tap(r2), -diffusion2);
+        d2R.write(b);
+
+        // seven taps a side, as in the paper's table
+        const float outL = 0.6f * (d1R.tap(at(266)) + d1R.tap(at(2974)) - ap2R.tap(at(1913)) + d2R.tap(at(1996))
+                                   - d1L.tap(at(1990)) - ap2L.tap(at(187)) - d2L.tap(at(1066)));
+        const float outR = 0.6f * (d1L.tap(at(353)) + d1L.tap(at(3627)) - ap2L.tap(at(1228)) + d2L.tap(at(2673))
+                                   - d1R.tap(at(2111)) - ap2R.tap(at(335)) - d2R.tap(at(121)));
+        left[n] += mix * (outL - left[n]);
+        right[n] += mix * (outR - right[n]);
+    }
 }
 
 }  // namespace fx

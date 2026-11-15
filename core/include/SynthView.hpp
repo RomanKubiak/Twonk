@@ -34,7 +34,10 @@ public:
     SynthView(Transport& transport, OdysseyLink& link, SynthPlayer& player, SynthPatches& patches,
               Seq1601& seq);
 
-    const char* name() const override { return "SYNTH"; }
+    const char* name() const override { return "ODDY"; }
+    const char* alias() const override { return "synth"; }   ///< what --view and the scripts call it
+    /// @brief A shade of brown.
+    TabColours tabColours() const override { return {{IM_COL32(122, 80, 48, 255)}, 1}; }
 
     /// @brief Show a tab: 0 roll, then vco, mix, filt, env, mod, out.
     void setPage(int index);

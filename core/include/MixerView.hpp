@@ -50,17 +50,12 @@ private:
         Parameter* preset = nullptr;   ///< Its preset, on a drum synth track.
     };
 
-    /// @brief The numbers shown on a bus strip, refreshed slower than the bars so they can be read.
-    struct BusText {
-        std::array<std::array<char, 16>, 6> values{};  ///< Peak, RMS, VU, M, S, I.
-    };
-
     void bind();                                               ///< @brief Find the parameters once.
     void drawStrip(int track, ImVec2 pos, ImVec2 size, float dt);  ///< @brief One track's strip.
-    /// @brief The input or mixdown strip. @p holds has one entry per channel.
+    /// @brief The input or mix strip, laid out as a track's. @p holds has one entry per channel.
     /// @p effectsTarget is what its FX button opens; @p withBuses adds the send bus buttons.
     void drawBus(const char* id, const char* title, const Engine::BusLevels& bus, std::array<Hold, 2>& holds,
-                 BusText& text, ImVec2 pos, ImVec2 size, float dt, int effectsTarget, bool withBuses);
+                 ImVec2 pos, ImVec2 size, float dt, int effectsTarget, bool withBuses);
     /// @brief Whether any insert of @p owner ("track.3", "bus.a", "master", "input") holds an effect.
     bool hasEffects(const std::string& owner) const;
     /// @brief The effects page of @ref fxTarget, over the whole view.
@@ -84,9 +79,6 @@ private:
     std::vector<Hold> trackHolds; ///< One per track.
     std::array<Hold, 2> inputHolds;   ///< Input left/right.
     std::array<Hold, 2> outputHolds;  ///< Mixdown left/right.
-    BusText inputText;        ///< Input numbers.
-    BusText outputText;       ///< Mixdown numbers.
-    float textAge = 1.0f;     ///< Seconds since the numbers were refreshed.
     int fxTarget = -1;          ///< Effects page showing (see @ref openEffects), or -1.
     int fxPage = 0;             ///< Page of a bus's or the mix's effects: inserts, EQ, compressor.
     float reductionShown = 0.0f;///< Gain reduction on the meter, falling back slowly.
