@@ -36,7 +36,7 @@ kernel 6.18.50+rpt-rpi-v8, aarch64.
 | Teensy (sound engine) | USB `16c0:0489` "Teensy MIDI" | MIDI | was not enumerating at the time of the backup |
 | Pi Zero 2 W (visualizer) | USB gadget `1d6b:0104`; network `usb0` 10.55.0.1/24 (Zero 10.55.0.2) | OSC to `10.55.0.2:8000` (`GROOVECAN_OSC_TARGET`) | booted over USB by `zero2w-rpiboot.service` from `/srv/zero2w/boot`; NM connection `zero2w` |
 | Adafruit NeoSlider (seesaw, ATtiny817) | I2C bus 1, **0x30** | SETTINGS > CONTROL (`ControlProbe`, thread `hui-i2c`) | seesaw product 5295; slider on seesaw ADC pin 18 |
-| ADS1115 ADC | I2C bus 1, **0x48**; IIO `iio:device0` (`ti-ads1015`) | CONTROL: joystick on **A1..A3**, A0 free | overlay `ads1115,addr=0x48`; default gain is ±2.048 V, a 3.3 V joystick wants ±4.096 V |
+| ADS1115 ADC | I2C bus 1, **0x48**; IIO `iio:device0` (`ti-ads1015`) | CONTROL and MOD: joystick on **A1..A3**, A0 free | overlay `ads1115,addr=0x48`. The driver starts at ±2.048 V, short of a 3.3 V joystick: SETTINGS > CONTROL > RANGE sets ±4.096 V (kept in `prefs.conf`, re-applied at each start), which `etc/udev/rules.d/90-groovecan-ads1115.rules` lets the `i2c` group do. Each input's usable MIN/MAX is calibrated there too |
 | Waveshare High-Precision AD/DA board | SPI0 `/dev/spidev0.0` | CONTROL (`hui-spi-in`, `hui-dac-out`) | ADS1256: CS **GPIO22**, DRDY **GPIO17**, RESET GPIO18; DAC8532: CS **GPIO23** |
 | MCP23017 on the IO HAT | I2C bus 1, **0x21** | `/usr/local/sbin/zero-reset` (Zero RUN pad on GPB0) | **not answering at the time of the backup** — check the IO HAT is fitted |
 | Wi-Fi / Bluetooth | `wlan0`; `hciuart` | `groovecan-blemidi` advertises BLE-MIDI and bridges to ALSA | |

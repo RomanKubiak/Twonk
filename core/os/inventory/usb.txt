@@ -2,35 +2,37 @@
 Bus 001 Device 001: ID 1d6b:0002 Linux Foundation 2.0 root hub
 Bus 001 Device 002: ID 0424:2514 Microchip Technology, Inc. (formerly SMSC) USB 2.0 Hub
 Bus 001 Device 003: ID 0424:2514 Microchip Technology, Inc. (formerly SMSC) USB 2.0 Hub
-Bus 001 Device 005: ID cafe:4005 groovecan odyssey synth
 Bus 001 Device 007: ID 0424:7800 Microchip Technology, Inc. (formerly SMSC) 
-Bus 001 Device 010: ID 05e3:0610 Genesys Logic, Inc. Hub
-Bus 001 Device 011: ID 0484:5750 Specialix MPI5001
-Bus 001 Device 012: ID 08bb:2902 Texas Instruments PCM2902 Audio Codec
-Bus 001 Device 013: ID 1d6b:0104 Linux Foundation Multifunction Composite Gadget
+Bus 001 Device 037: ID 05e3:0610 Genesys Logic, Inc. Hub
+Bus 001 Device 038: ID 0484:5750 Specialix MPI5001
+Bus 001 Device 040: ID 08bb:2902 Texas Instruments PCM2902 Audio Codec
+Bus 001 Device 046: ID 1d6b:0104 Linux Foundation Multifunction Composite Gadget
+Bus 001 Device 048: ID 16c0:0478 Van Ooijen Technische Informatica Teensy Halfkay Bootloader
+Bus 001 Device 049: ID cafe:4005 groovecan odyssey synth
 
 ### lsusb -t
 /:  Bus 001.Port 001: Dev 001, Class=root_hub, Driver=dwc_otg/1p, 480M
     |__ Port 001: Dev 002, If 0, Class=Hub, Driver=hub/4p, 480M
         |__ Port 001: Dev 003, If 0, Class=Hub, Driver=hub/3p, 480M
             |__ Port 001: Dev 007, If 0, Class=Vendor Specific Class, Driver=lan78xx, 480M
-            |__ Port 002: Dev 005, If 0, Class=Audio, Driver=snd-usb-audio, 12M
-            |__ Port 002: Dev 005, If 1, Class=Audio, Driver=snd-usb-audio, 12M
-            |__ Port 002: Dev 005, If 2, Class=Vendor Specific Class, Driver=[none], 12M
-            |__ Port 002: Dev 005, If 3, Class=Vendor Specific Class, Driver=[none], 12M
-        |__ Port 003: Dev 010, If 0, Class=Hub, Driver=hub/4p, 480M
-            |__ Port 001: Dev 011, If 0, Class=Human Interface Device, Driver=usbhid, 12M
-            |__ Port 002: Dev 012, If 0, Class=Audio, Driver=snd-usb-audio, 12M
-            |__ Port 002: Dev 012, If 1, Class=Audio, Driver=snd-usb-audio, 12M
-            |__ Port 002: Dev 012, If 2, Class=Audio, Driver=snd-usb-audio, 12M
-            |__ Port 002: Dev 012, If 3, Class=Human Interface Device, Driver=usbhid, 12M
-            |__ Port 003: Dev 013, If 0, Class=Communications, Driver=cdc_ether, 480M
-            |__ Port 003: Dev 013, If 1, Class=CDC Data, Driver=cdc_ether, 480M
-            |__ Port 003: Dev 013, If 2, Class=Communications, Driver=cdc_acm, 480M
-            |__ Port 003: Dev 013, If 3, Class=CDC Data, Driver=cdc_acm, 480M
+            |__ Port 002: Dev 048, If 0, Class=Human Interface Device, Driver=usbhid, 480M
+            |__ Port 003: Dev 049, If 0, Class=Audio, Driver=snd-usb-audio, 12M
+            |__ Port 003: Dev 049, If 1, Class=Audio, Driver=snd-usb-audio, 12M
+            |__ Port 003: Dev 049, If 2, Class=Vendor Specific Class, Driver=[none], 12M
+            |__ Port 003: Dev 049, If 3, Class=Vendor Specific Class, Driver=[none], 12M
+        |__ Port 003: Dev 037, If 0, Class=Hub, Driver=hub/4p, 480M
+            |__ Port 001: Dev 038, If 0, Class=Human Interface Device, Driver=usbhid, 12M
+            |__ Port 002: Dev 040, If 0, Class=Audio, Driver=snd-usb-audio, 12M
+            |__ Port 002: Dev 040, If 1, Class=Audio, Driver=snd-usb-audio, 12M
+            |__ Port 002: Dev 040, If 2, Class=Audio, Driver=snd-usb-audio, 12M
+            |__ Port 002: Dev 040, If 3, Class=Human Interface Device, Driver=usbhid, 12M
+            |__ Port 004: Dev 046, If 0, Class=Communications, Driver=cdc_ether, 480M
+            |__ Port 004: Dev 046, If 1, Class=CDC Data, Driver=cdc_ether, 480M
+            |__ Port 004: Dev 046, If 2, Class=Communications, Driver=cdc_acm, 480M
+            |__ Port 004: Dev 046, If 3, Class=CDC Data, Driver=cdc_acm, 480M
 
 ### /dev/serial/by-id
 total 0
-lrwxrwxrwx 1 root root 13 Nov 14 19:11 usb-groovecan_groovecan-zero_000000003062abe3-if02 -> ../../ttyACM0
+lrwxrwxrwx 1 root root 13 Nov 14 19:52 usb-groovecan_groovecan-zero_000000003062abe3-if02 -> ../../ttyACM0
 
 ### /dev/v4l/by-id

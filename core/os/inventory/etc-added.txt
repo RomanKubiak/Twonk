@@ -132,6 +132,7 @@
 /etc/timezone
 /etc/tmpfiles.d/screen-cleanup.conf
 /etc/udev/rules.d/70-wifi-pm.rules
+/etc/udev/rules.d/90-groovecan-ads1115.rules
 /etc/udev/rules.d/99-rpi-keyboard.rules
 /etc/.updated
 /etc/vconsole.conf

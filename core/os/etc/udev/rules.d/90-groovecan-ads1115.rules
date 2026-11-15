@@ -1,0 +1,3 @@
+# groovecan: let the i2c group set the ADS1115 range (SETTINGS > CONTROL > RANGE). The driver
+# defaults to +-2.048 V, which cuts off the top of a 3.3 V joystick, and only root may change it.
+SUBSYSTEM=="iio", ATTR{name}=="ads1015", RUN+="/bin/sh -c 'chgrp i2c /sys%p/in_voltage*_scale && chmod g+w /sys%p/in_voltage*_scale'"

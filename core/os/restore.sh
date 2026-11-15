@@ -51,6 +51,9 @@ grep -q "video=HDMI-A-1:800x480M@60" /boot/firmware/cmdline.txt \
 echo "== kernel modules, udev, swap"
 put etc/modules /etc/modules            # i2c-dev; modules-load.d/modules.conf links to it
 put etc/rpi/swap.conf.d/90-groovecan.conf /etc/rpi/swap.conf.d/90-groovecan.conf
+# lets the i2c group set the ADS1115 range from SETTINGS > CONTROL (the driver's files are root's)
+put etc/udev/rules.d/90-groovecan-ads1115.rules /etc/udev/rules.d/90-groovecan-ads1115.rules
+run udevadm control --reload
 
 echo "== services"
 put etc/systemd/system/groovecan.service /etc/systemd/system/groovecan.service

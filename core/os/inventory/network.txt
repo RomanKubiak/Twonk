@@ -2,7 +2,7 @@
 lo               UNKNOWN        127.0.0.1/8 ::1/128 
 eth0             UP             192.168.41.184/24 fd22:6ac2:316a:41:a92f:6440:72a4:dca4/64 fe80::3ccd:b6ab:b10e:bbe/64 
 wlan0            UP             fd22:6ac2:316a:41:7555:a9f3:936e:ae5f/64 fe80::bdb7:5b29:9d77:b71/64 
-usb0             UNKNOWN        10.55.0.1/24 
+usb0             UP             10.55.0.1/24 
 
 ### routes
 default via 192.168.41.1 dev eth0 proto dhcp src 192.168.41.184 metric 101 
@@ -14,7 +14,7 @@ NAME                UUID                                  TYPE      DEVICE  AUTO
 Wired connection 1  de196135-598e-3384-8917-721bdb50786d  ethernet  eth0    yes         
 dlink6              06bc1144-c32c-4f3c-b7ab-2c75f3fa2dab  wifi      wlan0   yes         
 zero2w              09d0b9cc-3e40-49d9-a7d5-f1d44319fce8  ethernet  usb0    yes         
-lo                  c1e5e487-59bb-4adf-b8c8-ee78e1104000  loopback  lo      no          
+lo                  c8721ca8-7c47-4549-8e04-ad11c96f60f7  loopback  lo      no          
 vault               9dd5d620-83d3-45e2-b18e-caa7faf24e64  wifi      --      yes         
 vault6              de3e53a3-dbd9-43f0-855a-c458a1bfae6f  wifi      --      yes         
 

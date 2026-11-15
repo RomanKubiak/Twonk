@@ -1,15 +1,15 @@
 groovecan-session 1
-seq 145
-time 1794668807
-page 0
-lanes sampler 0 1 2 3 4 5 6 7
+seq 225
+time 1794684336
+page 2
+lanes sampler 0 1
 lanes drumsynth 8 9 10 11 12 13 14 15
 param transport.tempo 120
 param track.0.length 16
 param track.0.division 2
 param track.0.mute 0
 param track.0.output 1
-param track.0.level 0
+param track.0.level -60
 param track.0.pan 0
 param track.0.solo 0
 machine 0 tr808
@@ -26,126 +26,24 @@ param track.1.length 16
 param track.1.division 2
 param track.1.mute 0
 param track.1.output 1
-param track.1.level 0
+param track.1.level -60
 param track.1.pan 0
 param track.1.solo 0
 machine 1 tr808
 sound 1 snare
 param track.1.sample.velocity 127
-param track.1.sample.filter 0
+param track.1.sample.filter 1
 param track.1.sample.cutoff 1
 param track.1.sample.reso 0
 param track.1.sample.attack 0
 param track.1.sample.decay 1
 param track.1.sample.sustain 1
 param track.1.sample.release 0.1
-param track.2.length 16
-param track.2.division 2
-param track.2.mute 0
-param track.2.output 1
-param track.2.level 0
-param track.2.pan 0
-param track.2.solo 0
-machine 2 tr808
-sound 2 clap
-param track.2.sample.velocity 127
-param track.2.sample.filter 0
-param track.2.sample.cutoff 1
-param track.2.sample.reso 0
-param track.2.sample.attack 0
-param track.2.sample.decay 1
-param track.2.sample.sustain 1
-param track.2.sample.release 0.1
-param track.3.length 16
-param track.3.division 2
-param track.3.mute 0
-param track.3.output 1
-param track.3.level 0
-param track.3.pan 0
-param track.3.solo 0
-machine 3 tr808
-sound 3 closedhat
-param track.3.sample.velocity 127
-param track.3.sample.filter 0
-param track.3.sample.cutoff 1
-param track.3.sample.reso 0
-param track.3.sample.attack 0
-param track.3.sample.decay 1
-param track.3.sample.sustain 1
-param track.3.sample.release 0.1
-param track.4.length 16
-param track.4.division 2
-param track.4.mute 0
-param track.4.output 1
-param track.4.level 0
-param track.4.pan 0
-param track.4.solo 0
-machine 4 tr808
-sound 4 openhat
-param track.4.sample.velocity 127
-param track.4.sample.filter 0
-param track.4.sample.cutoff 1
-param track.4.sample.reso 0
-param track.4.sample.attack 0
-param track.4.sample.decay 1
-param track.4.sample.sustain 1
-param track.4.sample.release 0.1
-param track.5.length 16
-param track.5.division 2
-param track.5.mute 0
-param track.5.output 1
-param track.5.level 0
-param track.5.pan 0
-param track.5.solo 0
-machine 5 tr808
-sound 5 lotom
-param track.5.sample.velocity 127
-param track.5.sample.filter 0
-param track.5.sample.cutoff 1
-param track.5.sample.reso 0
-param track.5.sample.attack 0
-param track.5.sample.decay 1
-param track.5.sample.sustain 1
-param track.5.sample.release 0.1
-param track.6.length 16
-param track.6.division 2
-param track.6.mute 0
-param track.6.output 1
-param track.6.level 0
-param track.6.pan 0
-param track.6.solo 0
-machine 6 tr808
-sound 6 hitom
-param track.6.sample.velocity 127
-param track.6.sample.filter 0
-param track.6.sample.cutoff 1
-param track.6.sample.reso 0
-param track.6.sample.attack 0
-param track.6.sample.decay 1
-param track.6.sample.sustain 1
-param track.6.sample.release 0.1
-param track.7.length 12
-param track.7.division 3
-param track.7.mute 0
-param track.7.output 1
-param track.7.level 0
-param track.7.pan 0
-param track.7.solo 0
-machine 7 tr808
-sound 7 cowbell
-param track.7.sample.velocity 127
-param track.7.sample.filter 0
-param track.7.sample.cutoff 1
-param track.7.sample.reso 0
-param track.7.sample.attack 0
-param track.7.sample.decay 1
-param track.7.sample.sustain 1
-param track.7.sample.release 0.1
 param track.8.length 16
 param track.8.division 2
 param track.8.mute 0
 param track.8.output 1
-param track.8.level 0
+param track.8.level -60
 param track.8.pan 0
 param track.8.solo 0
 param track.8.synth.preset 0
@@ -597,366 +495,6 @@ param track.1.send.a 0
 param track.1.send.b 0
 param track.1.send.c 0
 param track.1.send.d 0
-param track.2.fx1.type 0
-param track.2.fx1.p1 0
-param track.2.fx1.p2 0
-param track.2.fx1.p3 0
-param track.2.fx1.p4 0
-param track.2.fx1.p5 0
-param track.2.fx1.p6 0
-param track.2.fx2.type 0
-param track.2.fx2.p1 0
-param track.2.fx2.p2 0
-param track.2.fx2.p3 0
-param track.2.fx2.p4 0
-param track.2.fx2.p5 0
-param track.2.fx2.p6 0
-param track.2.fx3.type 0
-param track.2.fx3.p1 0
-param track.2.fx3.p2 0
-param track.2.fx3.p3 0
-param track.2.fx3.p4 0
-param track.2.fx3.p5 0
-param track.2.fx3.p6 0
-param track.2.fx4.type 0
-param track.2.fx4.p1 0
-param track.2.fx4.p2 0
-param track.2.fx4.p3 0
-param track.2.fx4.p4 0
-param track.2.fx4.p5 0
-param track.2.fx4.p6 0
-param track.2.fx5.type 0
-param track.2.fx5.p1 0
-param track.2.fx5.p2 0
-param track.2.fx5.p3 0
-param track.2.fx5.p4 0
-param track.2.fx5.p5 0
-param track.2.fx5.p6 0
-param track.2.fx6.type 0
-param track.2.fx6.p1 0
-param track.2.fx6.p2 0
-param track.2.fx6.p3 0
-param track.2.fx6.p4 0
-param track.2.fx6.p5 0
-param track.2.fx6.p6 0
-param track.2.fx7.type 0
-param track.2.fx7.p1 0
-param track.2.fx7.p2 0
-param track.2.fx7.p3 0
-param track.2.fx7.p4 0
-param track.2.fx7.p5 0
-param track.2.fx7.p6 0
-param track.2.fx8.type 0
-param track.2.fx8.p1 0
-param track.2.fx8.p2 0
-param track.2.fx8.p3 0
-param track.2.fx8.p4 0
-param track.2.fx8.p5 0
-param track.2.fx8.p6 0
-param track.2.send.a 0
-param track.2.send.b 0
-param track.2.send.c 0
-param track.2.send.d 0
-param track.3.fx1.type 0
-param track.3.fx1.p1 0
-param track.3.fx1.p2 0
-param track.3.fx1.p3 0
-param track.3.fx1.p4 0
-param track.3.fx1.p5 0
-param track.3.fx1.p6 0
-param track.3.fx2.type 0
-param track.3.fx2.p1 0
-param track.3.fx2.p2 0
-param track.3.fx2.p3 0
-param track.3.fx2.p4 0
-param track.3.fx2.p5 0
-param track.3.fx2.p6 0
-param track.3.fx3.type 0
-param track.3.fx3.p1 0
-param track.3.fx3.p2 0
-param track.3.fx3.p3 0
-param track.3.fx3.p4 0
-param track.3.fx3.p5 0
-param track.3.fx3.p6 0
-param track.3.fx4.type 0
-param track.3.fx4.p1 0
-param track.3.fx4.p2 0
-param track.3.fx4.p3 0
-param track.3.fx4.p4 0
-param track.3.fx4.p5 0
-param track.3.fx4.p6 0
-param track.3.fx5.type 0
-param track.3.fx5.p1 0
-param track.3.fx5.p2 0
-param track.3.fx5.p3 0
-param track.3.fx5.p4 0
-param track.3.fx5.p5 0
-param track.3.fx5.p6 0
-param track.3.fx6.type 0
-param track.3.fx6.p1 0
-param track.3.fx6.p2 0
-param track.3.fx6.p3 0
-param track.3.fx6.p4 0
-param track.3.fx6.p5 0
-param track.3.fx6.p6 0
-param track.3.fx7.type 0
-param track.3.fx7.p1 0
-param track.3.fx7.p2 0
-param track.3.fx7.p3 0
-param track.3.fx7.p4 0
-param track.3.fx7.p5 0
-param track.3.fx7.p6 0
-param track.3.fx8.type 0
-param track.3.fx8.p1 0
-param track.3.fx8.p2 0
-param track.3.fx8.p3 0
-param track.3.fx8.p4 0
-param track.3.fx8.p5 0
-param track.3.fx8.p6 0
-param track.3.send.a 0
-param track.3.send.b 0
-param track.3.send.c 0
-param track.3.send.d 0
-param track.4.fx1.type 0
-param track.4.fx1.p1 0
-param track.4.fx1.p2 0
-param track.4.fx1.p3 0
-param track.4.fx1.p4 0
-param track.4.fx1.p5 0
-param track.4.fx1.p6 0
-param track.4.fx2.type 0
-param track.4.fx2.p1 0
-param track.4.fx2.p2 0
-param track.4.fx2.p3 0
-param track.4.fx2.p4 0
-param track.4.fx2.p5 0
-param track.4.fx2.p6 0
-param track.4.fx3.type 0
-param track.4.fx3.p1 0
-param track.4.fx3.p2 0
-param track.4.fx3.p3 0
-param track.4.fx3.p4 0
-param track.4.fx3.p5 0
-param track.4.fx3.p6 0
-param track.4.fx4.type 0
-param track.4.fx4.p1 0
-param track.4.fx4.p2 0
-param track.4.fx4.p3 0
-param track.4.fx4.p4 0
-param track.4.fx4.p5 0
-param track.4.fx4.p6 0
-param track.4.fx5.type 0
-param track.4.fx5.p1 0
-param track.4.fx5.p2 0
-param track.4.fx5.p3 0
-param track.4.fx5.p4 0
-param track.4.fx5.p5 0
-param track.4.fx5.p6 0
-param track.4.fx6.type 0
-param track.4.fx6.p1 0
-param track.4.fx6.p2 0
-param track.4.fx6.p3 0
-param track.4.fx6.p4 0
-param track.4.fx6.p5 0
-param track.4.fx6.p6 0
-param track.4.fx7.type 0
-param track.4.fx7.p1 0
-param track.4.fx7.p2 0
-param track.4.fx7.p3 0
-param track.4.fx7.p4 0
-param track.4.fx7.p5 0
-param track.4.fx7.p6 0
-param track.4.fx8.type 0
-param track.4.fx8.p1 0
-param track.4.fx8.p2 0
-param track.4.fx8.p3 0
-param track.4.fx8.p4 0
-param track.4.fx8.p5 0
-param track.4.fx8.p6 0
-param track.4.send.a 0
-param track.4.send.b 0
-param track.4.send.c 0
-param track.4.send.d 0
-param track.5.fx1.type 0
-param track.5.fx1.p1 0
-param track.5.fx1.p2 0
-param track.5.fx1.p3 0
-param track.5.fx1.p4 0
-param track.5.fx1.p5 0
-param track.5.fx1.p6 0
-param track.5.fx2.type 0
-param track.5.fx2.p1 0
-param track.5.fx2.p2 0
-param track.5.fx2.p3 0
-param track.5.fx2.p4 0
-param track.5.fx2.p5 0
-param track.5.fx2.p6 0
-param track.5.fx3.type 0
-param track.5.fx3.p1 0
-param track.5.fx3.p2 0
-param track.5.fx3.p3 0
-param track.5.fx3.p4 0
-param track.5.fx3.p5 0
-param track.5.fx3.p6 0
-param track.5.fx4.type 0
-param track.5.fx4.p1 0
-param track.5.fx4.p2 0
-param track.5.fx4.p3 0
-param track.5.fx4.p4 0
-param track.5.fx4.p5 0
-param track.5.fx4.p6 0
-param track.5.fx5.type 0
-param track.5.fx5.p1 0
-param track.5.fx5.p2 0
-param track.5.fx5.p3 0
-param track.5.fx5.p4 0
-param track.5.fx5.p5 0
-param track.5.fx5.p6 0
-param track.5.fx6.type 0
-param track.5.fx6.p1 0
-param track.5.fx6.p2 0
-param track.5.fx6.p3 0
-param track.5.fx6.p4 0
-param track.5.fx6.p5 0
-param track.5.fx6.p6 0
-param track.5.fx7.type 0
-param track.5.fx7.p1 0
-param track.5.fx7.p2 0
-param track.5.fx7.p3 0
-param track.5.fx7.p4 0
-param track.5.fx7.p5 0
-param track.5.fx7.p6 0
-param track.5.fx8.type 0
-param track.5.fx8.p1 0
-param track.5.fx8.p2 0
-param track.5.fx8.p3 0
-param track.5.fx8.p4 0
-param track.5.fx8.p5 0
-param track.5.fx8.p6 0
-param track.5.send.a 0
-param track.5.send.b 0
-param track.5.send.c 0
-param track.5.send.d 0
-param track.6.fx1.type 0
-param track.6.fx1.p1 0
-param track.6.fx1.p2 0
-param track.6.fx1.p3 0
-param track.6.fx1.p4 0
-param track.6.fx1.p5 0
-param track.6.fx1.p6 0
-param track.6.fx2.type 0
-param track.6.fx2.p1 0
-param track.6.fx2.p2 0
-param track.6.fx2.p3 0
-param track.6.fx2.p4 0
-param track.6.fx2.p5 0
-param track.6.fx2.p6 0
-param track.6.fx3.type 0
-param track.6.fx3.p1 0
-param track.6.fx3.p2 0
-param track.6.fx3.p3 0
-param track.6.fx3.p4 0
-param track.6.fx3.p5 0
-param track.6.fx3.p6 0
-param track.6.fx4.type 0
-param track.6.fx4.p1 0
-param track.6.fx4.p2 0
-param track.6.fx4.p3 0
-param track.6.fx4.p4 0
-param track.6.fx4.p5 0
-param track.6.fx4.p6 0
-param track.6.fx5.type 0
-param track.6.fx5.p1 0
-param track.6.fx5.p2 0
-param track.6.fx5.p3 0
-param track.6.fx5.p4 0
-param track.6.fx5.p5 0
-param track.6.fx5.p6 0
-param track.6.fx6.type 0
-param track.6.fx6.p1 0
-param track.6.fx6.p2 0
-param track.6.fx6.p3 0
-param track.6.fx6.p4 0
-param track.6.fx6.p5 0
-param track.6.fx6.p6 0
-param track.6.fx7.type 0
-param track.6.fx7.p1 0
-param track.6.fx7.p2 0
-param track.6.fx7.p3 0
-param track.6.fx7.p4 0
-param track.6.fx7.p5 0
-param track.6.fx7.p6 0
-param track.6.fx8.type 0
-param track.6.fx8.p1 0
-param track.6.fx8.p2 0
-param track.6.fx8.p3 0
-param track.6.fx8.p4 0
-param track.6.fx8.p5 0
-param track.6.fx8.p6 0
-param track.6.send.a 0
-param track.6.send.b 0
-param track.6.send.c 0
-param track.6.send.d 0
-param track.7.fx1.type 0
-param track.7.fx1.p1 0
-param track.7.fx1.p2 0
-param track.7.fx1.p3 0
-param track.7.fx1.p4 0
-param track.7.fx1.p5 0
-param track.7.fx1.p6 0
-param track.7.fx2.type 0
-param track.7.fx2.p1 0
-param track.7.fx2.p2 0
-param track.7.fx2.p3 0
-param track.7.fx2.p4 0
-param track.7.fx2.p5 0
-param track.7.fx2.p6 0
-param track.7.fx3.type 0
-param track.7.fx3.p1 0
-param track.7.fx3.p2 0
-param track.7.fx3.p3 0
-param track.7.fx3.p4 0
-param track.7.fx3.p5 0
-param track.7.fx3.p6 0
-param track.7.fx4.type 0
-param track.7.fx4.p1 0
-param track.7.fx4.p2 0
-param track.7.fx4.p3 0
-param track.7.fx4.p4 0
-param track.7.fx4.p5 0
-param track.7.fx4.p6 0
-param track.7.fx5.type 0
-param track.7.fx5.p1 0
-param track.7.fx5.p2 0
-param track.7.fx5.p3 0
-param track.7.fx5.p4 0
-param track.7.fx5.p5 0
-param track.7.fx5.p6 0
-param track.7.fx6.type 0
-param track.7.fx6.p1 0
-param track.7.fx6.p2 0
-param track.7.fx6.p3 0
-param track.7.fx6.p4 0
-param track.7.fx6.p5 0
-param track.7.fx6.p6 0
-param track.7.fx7.type 0
-param track.7.fx7.p1 0
-param track.7.fx7.p2 0
-param track.7.fx7.p3 0
-param track.7.fx7.p4 0
-param track.7.fx7.p5 0
-param track.7.fx7.p6 0
-param track.7.fx8.type 0
-param track.7.fx8.p1 0
-param track.7.fx8.p2 0
-param track.7.fx8.p3 0
-param track.7.fx8.p4 0
-param track.7.fx8.p5 0
-param track.7.fx8.p6 0
-param track.7.send.a 0
-param track.7.send.b 0
-param track.7.send.c 0
-param track.7.send.d 0
 param track.8.fx1.type 0
 param track.8.fx1.p1 0
 param track.8.fx1.p2 0
@@ -1437,7 +975,7 @@ param track.15.send.a 0
 param track.15.send.b 0
 param track.15.send.c 0
 param track.15.send.d 0
-param bus.a.level 0
+param bus.a.level 6
 param bus.a.fx1.type 0
 param bus.a.fx1.p1 0
 param bus.a.fx1.p2 0
@@ -1847,59 +1385,51 @@ param input.fx8.p3 0
 param input.fx8.p4 0
 param input.fx8.p5 0
 param input.fx8.p6 0
+param input.level 1.12316
+param input.pan 0
+param input.mute 0
+param input.send.a 0
+param input.send.b 0
+param input.send.c 0
+param input.send.d 0
+param master.level -4.76842
 step 0 0 on
-step 0 4 on
+step 0 7 on
 step 0 8 on
-step 0 12 on
-step 1 4 on
-step 1 12 on
-step 2 12 on
-step 2 15 on
-step 3 0 on
-step 3 2 on
-step 3 4 on
-step 3 6 on
-step 3 8 on
-step 3 10 on
-step 3 12 on
-step 3 14 on
-step 4 6 on
-step 4 14 on
-step 5 10 on
-step 5 11 on
-step 6 13 on
-step 7 0 on
-step 7 3 on
-step 7 5 on
-step 7 8 on
+step 0 10 on
+step 0 13 on
+step 0 15 on
+step 1 4 on pitch=4 cut=-0.354545 reso=1 decay=-0.390909 ratchet=3
+step 1 13 on
+step 1 15 on
 roll 0 16 2 0
-glide 0 0 100 35 36 36 36 36 35 35 35 35 35 36 36 36 36 35 35
 roll 1 16 2 0
 roll 2 16 2 0
-patch 0 1 48032
-patch 0 5 52214
-patch 0 6 58488
-patch 0 15 47614
-patch 0 18 39668
-patch 0 19 7047
-patch 0 20 28794
+patch 0 0 34649
+patch 0 1 65535
+patch 0 4 0
+patch 0 5 0
+patch 0 6 0
+patch 0 9 0
+patch 0 14 46359
+patch 0 19 29630
+patch 0 20 65535
 patch 0 21 0
+patch 0 23 16383
 patch 0 72 49151
-patch 0 73 10922
+patch 0 73 54612
 patch 0 24 0
-patch 0 25 29630
-patch 0 26 9138
+patch 0 25 33813
+patch 0 26 0
 patch 0 27 0
 patch 0 28 0
 patch 0 29 0
-patch 0 30 41341
-patch 0 32 27306
-patch 0 39 32767
-patch 0 40 26703
-patch 0 41 49287
-patch 0 42 37995
-patch 0 43 10922
-patch 0 44 65535
+patch 0 30 0
+patch 0 34 4095
+patch 0 38 60073
+patch 0 41 0
+patch 0 42 0
+patch 0 44 36322
 patch 0 45 34231
 patch g 256 17502
 patch g 257 29630
@@ -1907,21 +1437,29 @@ patch g 258 45104
 patch g 259 50123
 patch g 260 0
 patch g 261 46777
-patch g 263 65535
-patch g 264 65535
+patch g 264 31721
+patch 0 48 61439
+patch 0 50 32976
+patch 0 53 33394
+patch 0 56 0
+patch 0 57 4095
+patch 0 59 0
 patch 0 60 4095
-patch 0 62 65535
+patch 0 62 33813
 patch 0 63 4095
-patch 0 65 65535
-seq 8 2 0 0 0 0 1 0
-seqrow 0 1 0 1 0 0.0389869 0 0.221116 0 0.152817 0.31218 0.192658
-seqrow 1 2 5 1 0.562607 0.625213 0.68782 0.76181 0.773193 0.585373 0.408936 0.346329
-seqgate 0 1111111100000000
+patch 0 65 37158
+patch 0 66 61439
+patch 0 68 0
+seq 8 2 1 0 0 0 0 0
+seqrow 0 1 0 1 1 1 1 1 1 1 1 1
+seqrow 1 0 19 0.95 0.727661 0.847183 0.596756 0.636596 0.670746 0.408936 0.710586 0.983779
+seqgate 0 1111111111111111
 seqgate 1 0000000000000000
 seqgate 2 0000000000000000
-v shader=prism.frag
+v shader=electric_fence.frag
 v [electric_fence.frag]
-v base 0.139665 0.0949721 1 0.5 0.5 0.5 0.5 0.5
+v base 0.0893855 0.241776 0 0.5 0.5 0.5 0.5 0.5
+v route 1 audio.low 0.78453
 v [groove.frag]
 v base 0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5
 v [hex.frag]
@@ -1932,9 +1470,7 @@ v [prism.frag]
 v base 0.296089 0 1 0.5 0.5 0.5 0.5 0.5
 v route 1 audio.peak 0.348066
 v [rgbaxes.frag]
-v base 0.519553 0.402235 0 0 0 0.5 0.5 0.5
-v route 2 audio.low 1
-v route 3 audio.high 1
+v base 0 0.195531 0 0.0949721 0 0.5 0.5 0.5
 v [scifi.frag]
 v base 0.162011 0.167598 0.927374 0.5 0.5 0.5 0.5 0.5
-end a87908fd
+end 7e762265

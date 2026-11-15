@@ -1,6 +1,6 @@
 ### i2c buses
-crw-rw---- 1 root i2c 89, 1 Nov 14 18:37 /dev/i2c-1
-crw-rw---- 1 root i2c 89, 2 Nov 14 18:37 /dev/i2c-2
+crw-rw---- 1 root i2c 89, 1 Nov 14 19:22 /dev/i2c-1
+crw-rw---- 1 root i2c 89, 2 Nov 14 19:22 /dev/i2c-2
 
 ### i2cdetect -y 1
      0  1  2  3  4  5  6  7  8  9  a  b  c  d  e  f
@@ -26,16 +26,16 @@ crw-rw---- 1 root i2c 89, 2 Nov 14 18:37 /dev/i2c-2
 
 ### bound i2c devices
 total 0
-lrwxrwxrwx 1 root root 0 Nov 14 18:44 1-0048 -> ../../../devices/platform/soc/3f804000.i2c/i2c-1/1-0048
-lrwxrwxrwx 1 root root 0 Nov 14 18:44 i2c-1 -> ../../../devices/platform/soc/3f804000.i2c/i2c-1
-lrwxrwxrwx 1 root root 0 Nov 14 18:44 i2c-2 -> ../../../devices/platform/soc/3f805000.i2c/i2c-2
+lrwxrwxrwx 1 root root 0 Nov 15 01:48 1-0048 -> ../../../devices/platform/soc/3f804000.i2c/i2c-1/1-0048
+lrwxrwxrwx 1 root root 0 Nov 15 01:48 i2c-1 -> ../../../devices/platform/soc/3f804000.i2c/i2c-1
+lrwxrwxrwx 1 root root 0 Nov 15 01:48 i2c-2 -> ../../../devices/platform/soc/3f805000.i2c/i2c-2
 
 ### iio
 /sys/bus/iio/devices/iio:device0 ads1015 -> /sys/devices/platform/soc/3f804000.i2c/i2c-1/1-0048/iio:device0
 
 ### spi
-crw-rw---- 1 root spi 153, 0 Nov 14 18:37 /dev/spidev0.0
-crw-rw---- 1 root spi 153, 1 Nov 14 18:37 /dev/spidev0.1
+crw-rw---- 1 root spi 153, 0 Nov 14 19:22 /dev/spidev0.0
+crw-rw---- 1 root spi 153, 1 Nov 14 19:22 /dev/spidev0.1
 spi0.0
 spi0.1
 
@@ -63,8 +63,8 @@ gpiochip0: 54 GPIOs, parent: platform/3f200000.gpio, pinctrl-bcm2835:
  gpio-19  (GPIO19              )
  gpio-20  (GPIO20              )
  gpio-21  (GPIO21              )
- gpio-22  (GPIO22              |groovecan probe     ) out hi 
- gpio-23  (GPIO23              |heartbeat           ) out hi 
+ gpio-22  (GPIO22              |groovecan probe     ) out lo 
+ gpio-23  (GPIO23              )
  gpio-24  (GPIO24              )
  gpio-25  (GPIO25              )
  gpio-26  (GPIO26              )
@@ -116,4 +116,4 @@ gpiochip1: 8 GPIOs, parent: platform/soc:firmware:expgpio, raspberrypi-exp-gpio,
 17: ip    -- | lo // GPIO17 = input
 18: ip    -- | hi // GPIO18 = input
 22: op -- -- | hi // GPIO22 = output
-23: op -- -- | hi // GPIO23 = output
+23: ip    -- | lo // GPIO23 = input
