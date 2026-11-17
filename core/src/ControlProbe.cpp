@@ -430,11 +430,13 @@ void ControlProbe::start()
     nameThread(dacWorker, "hui-dac-out");
 }
 
-void ControlProbe::want()
+void ControlProbe::want(bool hat)
 {
     {
         std::lock_guard<std::mutex> guard(lock);
-        wantedUntil = std::chrono::steady_clock::now() + keepReading;
+        const auto until = std::chrono::steady_clock::now() + keepReading;
+        wantedUntil = until;
+        if (hat) hatWantedUntil = until;
         start();
     }
     wake.notify_all();
@@ -499,18 +501,20 @@ bool ControlProbe::setPriority(Bus bus, int priority)
     return pthread_setschedparam(worker.native_handle(), priority > 0 ? SCHED_FIFO : SCHED_OTHER, &param) == 0;
 }
 
-bool ControlProbe::waitTurn(std::chrono::milliseconds every)
+bool ControlProbe::waitTurn(std::chrono::milliseconds every, bool hat)
 {
     std::unique_lock<std::mutex> guard(lock);
     wake.wait_for(guard, every, [this] { return stopping; });
-    // nobody looking: sleep until someone is
-    wake.wait(guard, [this] { return stopping || std::chrono::steady_clock::now() <= wantedUntil; });
+    // nobody needing this bus: sleep until someone does
+    wake.wait(guard, [this, hat] {
+        return stopping || std::chrono::steady_clock::now() <= (hat ? hatWantedUntil : wantedUntil);
+    });
     return !stopping;
 }
 
 void ControlProbe::runI2c()
 {
-    while (waitTurn(passEvery)) {
+    while (waitTurn(passEvery, false)) {
         Snapshot part;
         part.touch = touchDevices();
         const int fd = ::open(i2cBus, O_RDWR | O_CLOEXEC);
@@ -565,7 +569,7 @@ void ControlProbe::runI2c()
 
 void ControlProbe::runSpiIn()
 {
-    while (waitTurn(passEvery)) {
+    while (waitTurn(passEvery, true)) {
         Snapshot part;
         readHat(part, hatConfigured, spiBus);
         const bool taken = dacSelectTaken();

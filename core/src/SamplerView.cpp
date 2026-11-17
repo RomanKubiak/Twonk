@@ -151,7 +151,7 @@ void SamplerView::drawProperties(int index, ImVec2 pos, ImVec2 size)
     // TRACK group: the general track properties, tightened. MACHINE + SOUND share the top row; then
     // velocity; then LENGTH/MUTE/OUT share a row; then DIVISION.
     {
-        const int rows = 4;
+        const int rows = 2 + commonRows;   // pickers, velocity, then the common rows
         const float innerH = static_cast<float>(rows) * rowH + static_cast<float>(rows - 1) * gap;
         const ImVec4 in = widgets::groupBox(ImVec2(left, y), ImVec2(width, innerH + groupChrome), "TRACK");
         const float tx = in.x;

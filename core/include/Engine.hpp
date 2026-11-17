@@ -102,6 +102,16 @@ public:
     void setInputMix(float gainLeft, float gainRight);
     void setInputSend(int bus, float gain);    ///< @brief The input's send to a bus. Any thread.
     void setMasterLevel(float gain);           ///< @brief The master fader. Any thread.
+
+    static constexpr int tb303Count = 2;       ///< TB-303 voices, each with its own sequencer
+    /// @brief Set knob @p param (Tb303::Param, in its own units) of 303 @p voice. Any thread.
+    void setTb303Param(int voice, int param, float value);
+    /// @brief Set step @p step of 303 @p voice's pattern. Any thread.
+    void setTb303Step(int voice, int step, int key, int octave, bool accent, bool slide, bool gate);
+    /// @brief 303 @p voice's level, pan and mute as two gains into the mix. Any thread.
+    void setTb303Mix(int voice, float gainLeft, float gainRight);
+    /// @brief Run the 303s' sequencers with the transport, at its tempo. Any thread.
+    void setTb303Transport(bool running, double bpm);
     /// @brief A send bus's level.
     LevelMeter::Reading busLevels(int bus) const;
     /// @brief An insert slot's effect type (see ChannelMixer::trackSlot, fx::Type). Safe from any thread.

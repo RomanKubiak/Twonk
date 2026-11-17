@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# The core as a USB device on the Pi 4's USB-C port: a stereo sound card both ways and a MIDI
+# port, for the host on the other end (the Stardust stick) - the digital send/return path.
+#
+#   groovecan-gadget up      build the gadget in configfs and attach it
+#   groovecan-gadget down    detach and take it apart
+#
+# Needs dtoverlay=dwc2,dr_mode=peripheral in config.txt ([pi4]). On the core it shows up as an
+# ALSA card "UAC2Gadget" (capture = what the host plays, playback = what the host records)
+# and a raw MIDI port "f_midi".
+set -euo pipefail
+
+G=/sys/kernel/config/usb_gadget/groovecan
+
+# write a function attribute only where this kernel has it
+opt() { [ -e "$1" ] && echo "$2" > "$1" || true; }
+
+up() {
+    modprobe libcomposite
+    mountpoint -q /sys/kernel/config || mount -t configfs none /sys/kernel/config
+    [ -d "$G" ] && down
+
+    mkdir -p "$G"
+    cd "$G"
+    echo 0x1d6b > idVendor          # Linux Foundation
+    echo 0x0104 > idProduct         # multifunction composite gadget
+    echo 0x0100 > bcdDevice
+    echo 0x0200 > bcdUSB
+    # several functions in one device: interface association descriptors, which Windows
+    # needs to bind its audio and MIDI drivers to the right interfaces
+    echo 0xEF > bDeviceClass
+    echo 0x02 > bDeviceSubClass
+    echo 0x01 > bDeviceProtocol
+
+    mkdir -p strings/0x409
+    echo "groovecan" > strings/0x409/manufacturer
+    echo "groovecan core" > strings/0x409/product
+    tr -d '\0' < /proc/device-tree/serial-number > strings/0x409/serialnumber 2>/dev/null || echo 0 > strings/0x409/serialnumber
+
+    # audio: stereo, 48 kHz, 32-bit both ways; no volume or mute controls, so the host cannot
+    # quietly turn the send down
+    mkdir -p functions/uac2.usb0
+    local a=functions/uac2.usb0
+    echo 3 > $a/c_chmask
+    echo 48000 > $a/c_srate
+    echo 4 > $a/c_ssize
+    echo 3 > $a/p_chmask
+    echo 48000 > $a/p_srate
+    echo 4 > $a/p_ssize
+    opt $a/c_volume_present 0
+    opt $a/c_mute_present 0
+    opt $a/p_volume_present 0
+    opt $a/p_mute_present 0
+    opt $a/function_name "groovecan"
+
+    # MIDI: one port each way, for the plugin's parameters
+    mkdir -p functions/midi.usb0
+    echo 1 > functions/midi.usb0/in_ports
+    echo 1 > functions/midi.usb0/out_ports
+    opt functions/midi.usb0/id "groovecan"
+
+    mkdir -p configs/c.1/strings/0x409
+    echo "audio + midi" > configs/c.1/strings/0x409/configuration
+    echo 0x80 > configs/c.1/bmAttributes   # bus powered, as far as the host knows
+    echo 100 > configs/c.1/MaxPower         # mA asked of the host
+    ln -s functions/uac2.usb0 configs/c.1/
+    ln -s functions/midi.usb0 configs/c.1/
+
+    ls /sys/class/udc | head -1 > UDC
+    echo "groovecan-gadget: attached to $(cat UDC)"
+}
+
+down() {
+    [ -d "$G" ] || return 0
+    cd "$G"
+    echo "" > UDC 2>/dev/null || true
+    rm -f configs/c.1/uac2.usb0 configs/c.1/midi.usb0
+    rmdir configs/c.1/strings/0x409 configs/c.1 2>/dev/null || true
+    rmdir functions/uac2.usb0 functions/midi.usb0 2>/dev/null || true
+    rmdir strings/0x409 2>/dev/null || true
+    cd /
+    rmdir "$G"
+    echo "groovecan-gadget: detached"
+}
+
+case "${1:-up}" in
+    up) up ;;
+    down) down ;;
+    *) echo "usage: $0 up|down" >&2; exit 1 ;;
+esac

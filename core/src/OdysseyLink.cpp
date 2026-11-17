@@ -30,6 +30,7 @@ bool contains(const std::string& haystack, const char* needle)
 }  // namespace
 
 struct OdysseyLink::Impl {
+    NoteRoute route;   ///< see setNoteRoute
     std::unique_ptr<RtMidiOut> out;
     std::unique_ptr<RtMidiIn> in;
     std::string port;
@@ -225,15 +226,22 @@ void OdysseyLink::noteOn(int voice, int note, int velocity)
 {
     if (voice < 0 || voice >= voiceCount || note < 0 || note > 127) return;
     if (velocity <= 0) { noteOff(voice, note); return; }
+    if (impl->route && impl->route(voice, note, std::min(velocity, 127))) return;   // played elsewhere
     const unsigned char msg[3] = {static_cast<unsigned char>(0x90 | voice),
                                   static_cast<unsigned char>(note),
                                   static_cast<unsigned char>(std::min(velocity, 127))};
     if (impl->send(msg, 3)) impl->pressed[static_cast<std::size_t>(voice)][static_cast<std::size_t>(note)] = true;
 }
 
+void OdysseyLink::setNoteRoute(NoteRoute route)
+{
+    impl->route = std::move(route);
+}
+
 void OdysseyLink::noteOff(int voice, int note)
 {
     if (voice < 0 || voice >= voiceCount || note < 0 || note > 127) return;
+    if (impl->route && impl->route(voice, note, 0)) return;
     const unsigned char msg[3] = {static_cast<unsigned char>(0x80 | voice),
                                   static_cast<unsigned char>(note), 0};
     impl->send(msg, 3);

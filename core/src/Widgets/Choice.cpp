@@ -20,6 +20,7 @@ namespace {
 /// drawn, matched by its ImGui id.
 struct Picker {
     ImGuiID owner = 0;                ///< the control that opened it; 0 when closed
+    ImGuiContext* context = nullptr;  ///< the screen it was opened on: drawn there, not on the other
     std::string title;
     std::vector<std::string> names;   ///< copied, so the caller need not outlive the frame
     int current = 0;
@@ -118,6 +119,7 @@ bool choice(const char* id, const char* title, int& index, int count, const Choi
     const bool listOpen = picker.owner == self;
     if (ImGui::InvisibleButton("name", middleSize) && isTap() && count > 0) {
         picker.owner = self;
+        picker.context = ImGui::GetCurrentContext();
         picker.title = title;
         picker.names.clear();
         picker.names.reserve(static_cast<std::size_t>(count));
@@ -161,7 +163,7 @@ bool choiceRange(const char* id, const char* title, int& value, int lowest, int 
 
 void drawChoicePicker(ImVec2 pos, ImVec2 size)
 {
-    if (picker.owner == 0)
+    if (picker.owner == 0 || picker.context != ImGui::GetCurrentContext())
         return;
     bool open = true;
     const ImVec4 in = beginOverlay("choicepicker", pos, size, picker.title.c_str(), open);

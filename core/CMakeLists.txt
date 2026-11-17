@@ -83,6 +83,12 @@ add_executable(groovecan
     src/DrumPresets.cpp
     src/DrumSynthView.cpp
     src/Effects.cpp
+    src/ExternalFx.cpp
+    src/MidiHub.cpp
+    src/MidiTrackView.cpp
+    src/X0xView.cpp
+    src/VoiceMidiOut.cpp
+    src/Stardust.cpp
     src/ChannelMixer.cpp
     src/SettingsView.cpp
     src/SfzEngine.cpp
@@ -119,6 +125,9 @@ add_executable(groovecan
     src/Widgets/HexOptions.cpp
     src/Widgets/Stepper.cpp
     src/Widgets/Choice.cpp
+    src/Widgets/Knob.cpp
+    src/Tb303.cpp
+    src/Tb303View.cpp
     src/Widgets/Slider.cpp
     src/Widgets/PanelSlider.cpp
     src/Widgets/PanelSwitch.cpp
@@ -142,6 +151,14 @@ target_include_directories(groovecan PRIVATE include ${ODYSSEY_INCLUDE})
 # the drive models are the firmware's own source, compiled here too, so the DRIVE insert
 # and the board's per-voice drive are one implementation
 target_sources(groovecan PRIVATE ${ODYSSEY_INCLUDE}/../src/Drive.cpp)
+
+# Open303 (Robin Schmidt, MIT): the TB-303 voice and its acid sequencer, as a submodule. The
+# 2009 code takes <climits> and <cstring> for granted, which today's headers no longer drag
+# in, so they are forced in for its files rather than the submodule being edited.
+file(GLOB OPEN303_SOURCES ${CMAKE_SOURCE_DIR}/third_party/open303/Source/DSPCode/*.cpp)
+target_sources(groovecan PRIVATE ${OPEN303_SOURCES})
+set_source_files_properties(${OPEN303_SOURCES} PROPERTIES COMPILE_OPTIONS "-include;climits;-include;cstring;-w")
+target_include_directories(groovecan PRIVATE ${CMAKE_SOURCE_DIR}/third_party/open303/Source/DSPCode)
 target_compile_options(groovecan PRIVATE -Wall -Wextra)
 target_link_libraries(groovecan PRIVATE imgui audio_backends liquidsfz)
 

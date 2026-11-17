@@ -34,6 +34,10 @@ enum class ParamRole {
     inputMix,    ///< The input's level (index 0, dB), pan (1) or mute (2).
     inputSend,   ///< The input's send; its index is the bus.
     masterLevel, ///< The master fader, in dB.
+    tb303Knob,   ///< A 303 knob, 0..1; its index is voice * Tb303::paramCount + knob.
+    tb303Step,   ///< A field of a 303 step; its index is (voice * 16 + step) * 5 + field (key, oct, accent, slide, gate).
+    tb303Mix,    ///< A 303's level (0, dB), pan (1) or mute (2); its index is voice * 3 + which.
+    stardustCc,  ///< A parameter of the outboard Stardust; its index is the parameter (CC index + 1).
 };
 
 /// @brief One automatable parameter: immutable metadata plus a thread-safe value.

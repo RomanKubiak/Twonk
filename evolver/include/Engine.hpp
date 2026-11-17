@@ -45,6 +45,26 @@ public:
     /// @note The pointers are kept only for the next @ref renderBlock.
     void setExternalInput(const float* left, const float* right);
 
+    /// @brief Send a voice to its own output pair as well as to the master.
+    /// @param index which voice.
+    /// @param pair which output pair carries it on its own, or -1 for none.
+    /// @param toMaster how much of it also reaches the master pair, 0..1.
+    ///
+    /// A voice can go to both at once, which is the point: the master pair is
+    /// what you listen to and the individual pair is what the recorder or the
+    /// desk gets, and neither should cost the other anything.
+    void routeVoice(int index, int pair, float toMaster);
+
+    /// @brief Which pair is the master.
+    /// @param pair the output pair everything with a master send arrives on.
+    void setMasterPair(int pair) { masterPair = pair; }
+
+    /// @brief Render one block into every output channel.
+    /// @param[out] channels @ref outputChannels pointers, each to
+    ///        @ref audioBlock samples; a null entry is skipped.
+    /// @note Realtime-safe. Called from the audio interrupt.
+    void renderChannels(float* const* channels);
+
     /// @brief Describe this board's place in the chain.
     /// @param unitsAhead voices taken by the units upstream.
     void setChain(int unitsAhead) { chain.configure(unitsAhead, voiceCount); }
@@ -93,6 +113,9 @@ private:
     const float* externalLeft = nullptr;
     const float* externalRight = nullptr;
     float masterLevel = 0.8f;
+    int masterPair = 0;
+    int voicePair[voiceCount] = {};     ///< -1 when a voice has no pair of its own
+    float voiceToMaster[voiceCount] = {};
 
     float mixLeft[audioBlock] = {};
     float mixRight[audioBlock] = {};

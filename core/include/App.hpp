@@ -1,11 +1,12 @@
 #pragma once
 
 #include "ControlSource.hpp"
-#include "DrumSynthView.hpp"
+#include "X0xView.hpp"
 #include "Seq1601.hpp"
 #include "SynthPatches.hpp"
 #include "SynthPlayer.hpp"
 #include "SynthView.hpp"
+#include "Tb303View.hpp"
 #include "Engine.hpp"
 #include "MenuBar.hpp"
 #include "MixerView.hpp"
@@ -18,10 +19,11 @@
 #include "AdcCalibration.hpp"
 #include "ControlProbe.hpp"
 #include "ModMatrix.hpp"
+#include "ExternalFx.hpp"
+#include "MidiHub.hpp"
 #include "ModView.hpp"
 #include "PositionBar.hpp"
 #include "Prefs.hpp"
-#include "SamplerView.hpp"
 #include "Sequencer.hpp"
 #include "Session.hpp"
 #include "SessionDialog.hpp"
@@ -39,6 +41,7 @@ class MidiControl;
 #include <chrono>
 #include <cstdint>
 #include <memory>
+#include <map>
 #include <utility>
 #include <string>
 #include <vector>
@@ -70,6 +73,9 @@ public:
         bool dark = false;          ///< Start in the dark theme, whatever the settings say.
         bool seqNotes = false;      ///< Start with the step sequencer playing the synth.
         int effects = -1;           ///< Track (32-35 = buses A-D, 36 mix, 37 input) whose mixer effects open at launch, or -1.
+        int effectsPage = 0;        ///< Page of those effects: 0 inserts, 1 EQ, 2 compressor, 3 Stardust.
+        std::vector<std::string> sets;  ///< "id=value" parameters set at launch (for screenshots).
+        std::vector<std::string> addTracks;  ///< Tracks added at launch: "sampler", "drumsynth" or "midi".
         int autosaveSeconds = 30;   ///< How often the state is checked and, if changed, autosaved.
         std::string sessionDir;     ///< Directory for session files; empty = the app's data directory.
         std::string dialog;         ///< Session dialog to show at launch ("open", "save"), or empty.
@@ -88,13 +94,22 @@ private:
     bool init();                               ///< @brief Create the window/renderer, ImGui and the engine.
     void shutdown();                           ///< @brief Tear everything down in reverse.
     void handleEvent(const SDL_Event& event);  ///< @brief Dispatch one SDL event.
-    void handleTouch(const SDL_Event& event);  ///< @brief Feed a touch finger straight to ImGui.
+    void handleTouch(const SDL_Event& event);  ///< @brief Feed a touch finger straight to ImGui (of its screen).
+    /// @brief Open the second window on display @p display: the small panel, showing MOD. @return success.
+    bool openSecondScreen(int display);
+    void drawSecondScreen();                   ///< @brief Build, render and show the second window's frame.
+    void closeSecondScreen();                  ///< @brief Tear the second window down.
+    /// @brief Which screen a touch device drives: 1 the second (the small panel), else 0.
+    int screenOfTouch(SDL_TouchID device);
     void drawFrame();                          ///< @brief Build and render one UI frame.
     void triggerSteps();                       ///< @brief Fire engine notes on sequencer step onsets.
     /// @brief Play a step of a sampler track. @return its hit level, or a negative value if it has no sound.
     float triggerSample(int track, const Track::Step& data, double stepSeconds, int hits);
     /// @brief Play a step of a drum synth track.
     void triggerDrum(int track, const Track::Step& data, double stepSeconds, int hits);
+    /// @brief Send a step to the track's MIDI OUT destination: its notes (ratchets included), and
+    ///        on a MIDI track its tone offsets as controllers.
+    void triggerMidi(int track, const Track::Step& data, double stepSeconds, int hits);
     void pushEngineState();                    ///< @brief Give the engine every parameter it keeps itself.
     void sendToEngine(const Parameter& param); ///< @brief Pass one drum synth, effect, send or bus parameter on.
     void registerMixerParameters(int tracks);  ///< @brief Inserts and sends of every track, and the buses.
@@ -132,12 +147,30 @@ private:
     bool saveScreenshot() const;               ///< @brief Save the current frame as a BMP.
 
     Options options;                        ///< Parsed options.
-    SDL_Window* window = nullptr;           ///< SDL window.
+    SDL_Window* window = nullptr;           ///< SDL window: the main screen.
     SDL_Renderer* renderer = nullptr;       ///< SDL renderer backing ImGui.
+    ImGuiContext* mainContext = nullptr;    ///< The main screen's ImGui.
+    float mainScale = 1.0f;                 ///< The main screen's UI scale.
+    /// @brief The second display (the small panel beside the controls): its own window, ImGui
+    ///        and scale, showing the MOD routes. Absent with a single display.
+    struct SecondScreen {
+        SDL_Window* window = nullptr;
+        SDL_Renderer* renderer = nullptr;
+        ImGuiContext* context = nullptr;
+        float scale = 1.0f;
+        SDL_FingerID finger = -1;           ///< its primary finger, -1 when none is down
+        unsigned int frame = 0;             ///< main frames counted, for drawing it on every other one
+    } second;
+    std::map<SDL_TouchID, int> touchScreens;   ///< touch device -> screen, worked out once each
     bool imguiReady = false;                ///< Whether ImGui is initialised.
     bool quit = false;                      ///< Main-loop exit flag.
     SDL_FingerID primaryFinger = -1;        ///< The finger currently fed to ImGui, or -1.
     std::vector<int> lastStep;              ///< Per-track step last triggered, for onset detection.
+    std::vector<int> midiCutoff, midiReso;  ///< Per-track controller last sent for a step's tone, -1 = none yet.
+    bool wasPlaying = false;                ///< The transport ran last frame (a stop ends the MIDI notes).
+    /// @brief Roll / 1601 notes sounding on MIDI hardware: voice, note -> destination, channel, so
+    ///        each ends where it started even if the voice's MIDI OUT changed meanwhile.
+    std::map<std::pair<int, int>, std::pair<int, int>> routedNotes;
     OscSender osc;                          ///< Optional OSC feed to the Pi Zero visualizer.
     std::vector<float> trackEnv;            ///< Per-track trigger envelope (set on hit, decays each frame).
     float hitEnv = 0.0f;                    ///< Global trigger envelope: any track firing kicks it up.
@@ -155,7 +188,9 @@ private:
 
     static constexpr const char* defaultFont = "Roboto-Medium.ttf";  ///< UI font unless one is chosen.
     Prefs prefs;                            ///< Settings that outlive a session: ports, folders, theme, font.
+    MidiHub midiHub{prefs};                 ///< Notes out to MIDI hardware: the tracks' MIDI OUT.
     ControlProbe controlProbe;              ///< The hardware controls: touch, I2C, the AD/DA hat.
+    ExternalFx externalFx;                  ///< The outboard Stardust on the effects stick (USB gadget).
     AdcCalibration adcCalibration;          ///< The analogue inputs' usable ranges.
     ModMatrix modMatrix;                    ///< The MOD screen's routes.
     std::array<float, 2> dacSent{-1.0f, -1.0f};  ///< Last DAC values sent, 0..1, so unchanged ones are not re-sent.
@@ -183,10 +218,11 @@ private:
     SynthPlayer synthPlayer;      ///< The synth voices' piano rolls, and their playback.
     Session session;              ///< Live state <-> session text.
     SessionDialog sessionDialog;  ///< Open/save file browser.
-    SamplerView samplerView;      ///< The SAMPLER screen (x0x step view).
-    DrumSynthView drumSynthView;  ///< The DRUMSYNTH screen.
-    SynthView synthView;          ///< The ODDY screen: the odyssey synth's roll and patch editor.
-    PlaceholderView tb303View;    ///< The 303 screen, to come.
+    X0xView x0xView;              ///< The x0x screen: sampler, drum synth and MIDI tracks on one grid.
+    SynthView rollView;           ///< The ROLL screen: the odyssey voices' piano rolls.
+    SynthView seqView;            ///< The 1601 screen: the step sequencer and where it plays.
+    SynthView synthView;          ///< The ODDY screen: the odyssey board's patch pages.
+    Tb303View tb303View;          ///< The 303 screen: two Open303 voices, their patterns and knobs.
     PlaceholderView evolverView;  ///< The EVO screen, for the Evolver engine, to come.
     MixerView mixerView;          ///< Track strips and level meters.
     VideoView videoView;          ///< Visualizer shader + modulation routing.

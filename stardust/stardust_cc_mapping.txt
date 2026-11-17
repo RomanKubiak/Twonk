@@ -1,0 +1,30 @@
+[Section]
+    [CC] [Name]: [min] - [max] [unit] || (value list)
+----------------------------------------------------------
+Bass Enhancer
+    1 Phase Rotator: (Off, 2 Pole, 4 Pole, 8 Pole)
+    2 Frequency: 50 - 150 Hz
+    3 Q: 0.20 - 2.00
+    4 Gain: 0 - 12 dB
+Stereo Enhancer
+    5 Wide Coef: 0 - 1.0
+    6 Delay: 0.00 - 20.00 ms
+Multiband Compressor
+    7 Input Gain: -36.12 - 36.12 dB
+    8 Threshold: -36.12 - 0 dB
+    9 Ratio: 1.0 - Limiter
+    10 Attack: 0.1 - 200 ms
+    11 Release: 50 - 3000 ms
+    12 Output Gain: -36.12 - 36.12 dB
+Wideband Compressor
+    13 Input Gain: -36.12 - 36.12 dB
+    14 Threshold: -36.12 - 0 dB
+    15 Ratio: 1.0 - Limiter
+    16 Attack: 0.1 - 200 ms
+    17 Release: 50 - 3000 ms
+    18 Output Gain: -36.12 - 36.12 dB
+Treble Enhancer
+    19 Phase Rotator: (Off, 2 Pole, 4 Pole, 8 Pole)
+    20 Frequency: 10 - 15 kHz
+    21 Q: 0.20 - 2.00
+    22 Gain: 0 - 12dB

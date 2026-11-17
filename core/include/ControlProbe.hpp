@@ -91,8 +91,10 @@ public:
     ControlProbe(const ControlProbe&) = delete;
     ControlProbe& operator=(const ControlProbe&) = delete;
 
-    /// @brief Ask for fresh readings; call every frame the readings are on screen.
-    void want();
+    /// @brief Ask for fresh readings; call every frame they are needed.
+    /// @param hat whether the AD/DA hat is wanted too: the I2C side alone costs much less, and
+    ///            a route on the joystick should not keep the hat's SPI polling running.
+    void want(bool hat = true);
 
     /// @brief The latest readings from all three threads.
     Snapshot snapshot() const;
@@ -125,14 +127,15 @@ private:
     void runDacOut();                 ///< DAC thread: writes what @ref setDac queued
     void start();                     ///< start the three threads, once
     /// Sleep until wanted or stopping, then until @p every has passed; false when stopping.
-    bool waitTurn(std::chrono::milliseconds every);
+    bool waitTurn(std::chrono::milliseconds every, bool hat);
 
     mutable std::mutex lock;          ///< guards @ref latest, the DAC queue and the thread state
     std::condition_variable wake;     ///< wakes the threads: someone looked, a DAC write, or stop
     std::mutex spiBus;                ///< SPI0 is shared by the ADC and the DAC: one at a time
     Snapshot latest;                  ///< every thread writes its own part
     std::thread i2cWorker, spiInWorker, dacWorker;  ///< started on the first @ref want or @ref setDac
-    std::chrono::steady_clock::time_point wantedUntil{};  ///< keep reading until then
+    std::chrono::steady_clock::time_point wantedUntil{};     ///< keep reading I2C until then
+    std::chrono::steady_clock::time_point hatWantedUntil{};  ///< keep reading the hat until then
     bool stopping = false;            ///< the destructor wants the threads back
     std::array<double, 2> dacPending{};   ///< volts waiting to be written
     std::array<bool, 2> dacDirty{};       ///< which of them are waiting

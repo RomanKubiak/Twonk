@@ -1,6 +1,7 @@
 #include "SynthView.hpp"
 
 #include "SynthPresets.hpp"
+#include "VoiceMidiOut.hpp"
 #include "Widgets/Overlay.hpp"
 
 #include "Theme.hpp"
@@ -221,18 +222,33 @@ void noteName(int pitch, char* out, std::size_t n)
 }  // namespace
 
 SynthView::SynthView(Transport& transportIn, OdysseyLink& linkIn, SynthPlayer& playerIn,
-                     SynthPatches& patchesIn, Seq1601& seqIn)
-    : transport(transportIn)
+                     SynthPatches& patchesIn, Seq1601& seqIn, Section sectionIn)
+    : section(sectionIn)
+    , transport(transportIn)
     , link(linkIn)
     , player(playerIn)
     , patches(patchesIn)
     , seq(seqIn)
 {
+    page = static_cast<Page>(firstPage());
+}
+
+int SynthView::firstPage() const
+{
+    return section == Section::roll ? static_cast<int>(Page::roll) : section == Section::seq ? static_cast<int>(Page::seq)
+                                                                                              : static_cast<int>(Page::vco);
+}
+
+int SynthView::lastPage() const
+{
+    return section == Section::roll ? static_cast<int>(Page::roll) : section == Section::seq ? static_cast<int>(Page::route)
+                                                                                              : pageCount - 1;
 }
 
 void SynthView::setPage(int index)
 {
-    page = static_cast<Page>(std::clamp(index, 0, pageCount - 1));
+    if (index >= firstPage() && index <= lastPage())
+        page = static_cast<Page>(index);
 }
 
 void SynthView::valueText(Param id, char* out, std::size_t n) const
@@ -645,18 +661,32 @@ void SynthView::drawHeader(ImVec2 pos, ImVec2 size)
         ImGui::PopID();
     }
 
-    // PRESET sits at the far right, where it is reachable without crossing the tabs
-    const float presetW = Theme::px(62.0f);
-    ImGui::SetCursorScreenPos(ImVec2(pos.x + size.x - presetW, pos.y));
-    if (widgets::button("preset", "PRESET", ImVec2(presetW, size.y), presetPickerOpen))
-        presetPickerOpen = !presetPickerOpen;
+    // PRESET sits at the far right, where it is reachable without crossing the tabs; it is
+    // the patches', so only the board's own screen has it
+    const float presetW = section == Section::synth ? Theme::px(62.0f) : 0.0f;
+    if (section == Section::synth) {
+        ImGui::SetCursorScreenPos(ImVec2(pos.x + size.x - presetW, pos.y));
+        if (widgets::button("preset", "PRESET", ImVec2(presetW, size.y), presetPickerOpen))
+            presetPickerOpen = !presetPickerOpen;
+    }
 
-    // page tabs fill what is left
+    // ROLL and 1601: the shown voice's MIDI OUT - the board (ODDY), or MIDI hardware - and channel
+    float routeW = 0.0f;
+    if (section != Section::synth && params) {
+        const float width = Theme::px(150.0f + 104.0f) + gap;   // what drawVoiceMidiOut takes
+        if (drawVoiceMidiOut(*params, voice, ImVec2(pos.x + size.x - presetW - width, pos.y), size.y, gap) > 0.0f)
+            routeW = width + gap;
+    }
+
+    // this screen's page tabs fill what is left (none when it has one page)
+    const int first = firstPage(), count = lastPage() - firstPage() + 1;
+    if (count < 2)
+        return;
     const float tabsX = pos.x + SynthPlayer::voiceCount * (voiceW + gap) + gap;
-    const float tabsW = pos.x + size.x - tabsX - presetW - gap;
-    const float tabW = (tabsW - static_cast<float>(pageCount - 1) * gap) / static_cast<float>(pageCount);
-    for (int p = 0; p < pageCount; ++p) {
-        ImGui::SetCursorScreenPos(ImVec2(tabsX + static_cast<float>(p) * (tabW + gap), pos.y));
+    const float tabsW = pos.x + size.x - tabsX - presetW - routeW - gap;
+    const float tabW = (tabsW - static_cast<float>(count - 1) * gap) / static_cast<float>(count);
+    for (int p = first; p < first + count; ++p) {
+        ImGui::SetCursorScreenPos(ImVec2(tabsX + static_cast<float>(p - first) * (tabW + gap), pos.y));
         ImGui::PushID(100 + p);
         if (widgets::button("page", pageNames[p], ImVec2(tabW, size.y), static_cast<int>(page) == p))
             page = static_cast<Page>(p);

@@ -1,5 +1,7 @@
 #include "SettingsView.hpp"
 
+#include "MidiHub.hpp"
+
 #include "MidiNames.hpp"
 #include "OdysseyLink.hpp"
 #include "Prefs.hpp"
@@ -16,8 +18,8 @@ namespace fs = std::filesystem;
 
 namespace {
 
-constexpr const char* tabNames[] = {"AUDIO", "MIDI", "CONTROL", "LOCATIONS", "UI"};
-constexpr int tabCount = 5;
+constexpr const char* tabNames[] = {"AUDIO", "MIDI", "CONTROL", "LOCATIONS", "UI", "MOD"};
+constexpr int tabCount = 6;
 
 /// Where a stored port name sits in @p ports, or -1. Saved names carry no ALSA numbers.
 int indexOfPort(const std::vector<std::string>& ports, const std::string& saved)
@@ -160,10 +162,31 @@ void SettingsView::draw(ImVec2 pos, ImVec2 size)
     const float width = std::min(inner, Theme::px(640.0f));
     switch (tab) {
         case Tab::audio: drawAudio(body, width); break;
-        case Tab::midi: drawMidi(body, width); break;
+        case Tab::midi: {
+            // more rows than fit: they scroll, with the wide bar the other panels use
+            const float bar = Theme::px(28.0f);
+            ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarSize, bar);
+            ImGui::SetCursorScreenPos(body);
+            ImGui::BeginChild("midirows", ImVec2(inner, pos.y + size.y - body.y), ImGuiChildFlags_None, ImGuiWindowFlags_NoBackground);
+            const ImVec2 top = ImGui::GetCursorScreenPos();
+            const float bottom = drawMidi(top, std::min(width, inner - bar - Theme::px(8.0f)));
+            ImGui::SetCursorScreenPos(top);
+            ImGui::Dummy(ImVec2(inner - bar, bottom - top.y + Theme::px(8.0f)));
+            // a drag on the empty space scrolls it, as the track list does
+            if (ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) &&
+                ImGui::IsMouseDragging(ImGuiMouseButton_Left, Theme::px(14.0f)))
+                ImGui::SetScrollY(ImGui::GetScrollY() - ImGui::GetIO().MouseDelta.y);
+            ImGui::EndChild();
+            ImGui::PopStyleVar();
+            break;
+        }
         case Tab::control: drawControl(body, inner); break;   // two columns: the whole width
         case Tab::locations: drawLocations(body, width); break;
         case Tab::ui: drawUi(body, width); break;
+        case Tab::mod:
+            if (modView)
+                modView->draw(ImVec2(pos.x, body.y), ImVec2(size.x, pos.y + size.y - body.y));
+            break;
     }
 }
 
@@ -193,7 +216,7 @@ void SettingsView::drawAudio(ImVec2 pos, float width)
     note(at, width, "The input feeds the meters and the input modulation.");
 }
 
-void SettingsView::drawMidi(ImVec2 pos, float width)
+float SettingsView::drawMidi(ImVec2 pos, float width)
 {
     ImVec2 at = pos;
 
@@ -231,7 +254,25 @@ void SettingsView::drawMidi(ImVec2 pos, float width)
     int evoIn = indexOfPort(portsIn, prefs.get(Prefs::evolverIn)) + 1;
     if (row(at, width, "EVOLVER IN", "EVOLVER  ->  INPUT", evoIn, withFirst("NONE", portsIn)))
         prefs.set(Prefs::evolverIn, evoIn > 0 ? midiPortKey(portsIn[static_cast<std::size_t>(evoIn - 1)]) : "");
-    note(at, width, "Saved for the Evolver engine; nothing uses them yet.");
+    note(at, width, "Tracks with MIDI OUT on EVO play here (found by name when NONE).");
+    at.y += Theme::px(8.0f);
+
+    // the external synths the tracks' MIDI OUT can name: a port each
+    bool changed = false;
+    for (int d = MidiHub::extA; d <= MidiHub::extD; ++d) {
+        int chosen = indexOfPort(portsOut, prefs.get(MidiHub::prefsKey(d))) + 1;
+        const std::string label = MidiHub::destinationName(d);
+        ImGui::PushID(d);
+        if (row(at, width, label.c_str(), (label + "  ->  OUTPUT").c_str(), chosen, withFirst("NONE", portsOut))) {
+            prefs.set(MidiHub::prefsKey(d), chosen > 0 ? midiPortKey(portsOut[static_cast<std::size_t>(chosen - 1)]) : "");
+            changed = true;
+        }
+        ImGui::PopID();
+    }
+    if (changed && hooks.midiDestinationsChanged)
+        hooks.midiDestinationsChanged();
+    note(at, width, "Where tracks with MIDI OUT on EXT A-D send their notes.");
+    return at.y;
 }
 
 void SettingsView::drawControl(ImVec2 pos, float width)

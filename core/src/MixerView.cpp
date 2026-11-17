@@ -3,6 +3,8 @@
 #include "ChannelMixer.hpp"
 #include "DrumPresets.hpp"
 #include "Effects.hpp"
+#include "ExternalFx.hpp"
+#include "Stardust.hpp"
 #include "Parameters.hpp"
 #include "SamplePacks.hpp"
 #include "Sequencer.hpp"
@@ -381,18 +383,30 @@ void MixerView::drawEffects(ImVec2 pos, ImVec2 size)
     if (widgets::button("fxclose", "CLOSE", ImVec2(closeW, headH)))
         fxTarget = -1;
 
-    // buses and the mix have a channel strip as well: EQ and compressor, on pages of their own
+    // buses and the mix have a channel strip as well: EQ and compressor, on pages of their own;
+    // an owner running the outboard Stardust gets its page too
     const bool hasStrip = isBus || fxTarget == masterTarget;
-    if (!hasStrip)
-        fxPage = 0;
+    const bool hasStardust = usesStardust(owner);
+    constexpr int stardustPage = 3;
+    constexpr const char* pageNames[] = {"INSERTS", "EQ", "COMP", "STARDUST"};
+    int pages[4];
+    int pageCount = 0;
+    pages[pageCount++] = 0;
     if (hasStrip) {
-        constexpr const char* pages[] = {"INSERTS", "EQ", "COMP"};
+        pages[pageCount++] = 1;
+        pages[pageCount++] = 2;
+    }
+    if (hasStardust)
+        pages[pageCount++] = stardustPage;
+    if (std::find(pages, pages + pageCount, fxPage) == pages + pageCount)
+        fxPage = 0;
+    if (pageCount > 1) {
         const float tabW = Theme::px(92.0f);
-        for (int i = 0; i < 3; ++i) {
-            ImGui::SetCursorScreenPos(ImVec2(pos.x + size.x - pad - closeW - Theme::px(12.0f) - static_cast<float>(3 - i) * (tabW + Theme::px(4.0f)), pos.y + pad));
+        for (int i = 0; i < pageCount; ++i) {
+            ImGui::SetCursorScreenPos(ImVec2(pos.x + size.x - pad - closeW - Theme::px(12.0f) - static_cast<float>(pageCount - i) * (tabW + Theme::px(4.0f)), pos.y + pad));
             ImGui::PushID(i);
-            if (widgets::button("fxpage", pages[i], ImVec2(tabW, headH), fxPage == i))
-                fxPage = i;
+            if (widgets::button("fxpage", pageNames[pages[i]], ImVec2(tabW, headH), fxPage == pages[i]))
+                fxPage = pages[i];
             ImGui::PopID();
         }
     }
@@ -405,7 +419,9 @@ void MixerView::drawEffects(ImVec2 pos, ImVec2 size)
     const float top = pos.y + pad + headH + gap;
     const float rowsH = pos.y + size.y - pad - top - (barRow ? barH + gap : 0.0f);
     const float rowH = (rowsH - gap) * 0.5f;
-    if (hasStrip && fxPage > 0)
+    if (fxPage == stardustPage)
+        drawStardust(ImVec2(pos.x + pad, top), ImVec2(size.x - 2.0f * pad, rowsH));
+    else if (hasStrip && fxPage > 0)
         drawStripStage(owner, stripOwner, fxPage - 1, ImVec2(pos.x + pad, top), ImVec2(size.x - 2.0f * pad, rowsH));
     else
         drawInsertList(owner, ImVec2(pos.x + pad, top - Theme::px(6.0f)), ImVec2(size.x - 2.0f * pad, rowsH + Theme::px(6.0f)), rowH, gap);
@@ -521,6 +537,71 @@ void MixerView::drawInsert(const std::string& owner, int insert, ImVec2 pos, ImV
         ImGui::PopID();
     }
     ImGui::PopID();
+}
+
+bool MixerView::usesStardust(const std::string& owner) const
+{
+    for (int i = 0; i < ChannelMixer::insertCount; ++i)
+        if (const Parameter* type = params.find(owner + ".fx" + std::to_string(i + 1) + ".type"))
+            if (type->intValue() == fx::stardust)
+                return true;
+    return false;
+}
+
+void MixerView::drawStardust(ImVec2 pos, ImVec2 size)
+{
+    const float gap = Theme::px(8.0f);
+    const float statusH = Theme::px(22.0f);
+    // the link: audio through the USB gadget, and the MIDI port the values go out on
+    char status[96];
+    const bool audio = external && external->audioLinked();
+    const bool midi = external && external->midiLinked();
+    std::snprintf(status, sizeof status, "EFFECTS STICK   AUDIO %s   MIDI %s", audio ? "LINKED" : "NOT LINKED",
+                  midi ? "LINKED" : "NOT LINKED");
+    widgets::textLeft(pos, ImVec2(pos.x + size.x, pos.y + statusH), status, Theme::px(12.0f),
+                      Theme::ink(audio && midi ? Theme::textAlpha : Theme::labelAlpha));
+
+    // two rows of sections: the enhancers, then the two compressors
+    struct Box { int group; int first; int count; };
+    const Box rows[2][3] = {{{0, 0, 4}, {1, 4, 2}, {4, 18, 4}}, {{2, 6, 6}, {3, 12, 6}, {-1, 0, 0}}};
+    const float top = pos.y + statusH + gap;
+    const float rowH = (pos.y + size.y - top - gap) * 0.5f;
+    const float hexGap = Theme::px(4.0f);
+    for (int r = 0; r < 2; ++r) {
+        int hexes = 0, boxes = 0;
+        for (const Box& b : rows[r])
+            if (b.group >= 0) {
+                hexes += b.count;
+                ++boxes;
+            }
+        const float unit = (size.x - static_cast<float>(boxes - 1) * gap) / static_cast<float>(hexes);
+        float x = pos.x;
+        const float y = top + static_cast<float>(r) * (rowH + gap);
+        for (const Box& b : rows[r]) {
+            if (b.group < 0)
+                continue;
+            const float w = unit * static_cast<float>(b.count);
+            const ImVec4 in = widgets::groupBox(ImVec2(x, y), ImVec2(w, rowH), stardust::groupName(b.group));
+            const float hexW = (in.z - in.x - static_cast<float>(b.count - 1) * hexGap) / static_cast<float>(b.count);
+            for (int k = 0; k < b.count; ++k) {
+                const int index = b.first + k;
+                const stardust::Param& sp = stardust::param(index);
+                Parameter* value = params.find(std::string("stardust.") + sp.key);
+                if (!value)
+                    continue;
+                char text[16];
+                stardust::valueText(index, value->value(), text, sizeof text);
+                const float steps = sp.options > 1 ? static_cast<float>(sp.options - 1) : 1.0f;
+                float t = value->value() / steps;
+                ImGui::SetCursorScreenPos(ImVec2(in.x + static_cast<float>(k) * (hexW + hexGap), in.y));
+                ImGui::PushID(index);
+                if (widgets::hexSlider("sd", ImVec2(hexW, in.w - in.y), &t, text, sp.label, widgets::Side::bottom))
+                    value->set(sp.options > 1 ? std::round(t * steps) : t);
+                ImGui::PopID();
+            }
+            x += w + gap;
+        }
+    }
 }
 
 void MixerView::drawStripStage(const std::string& owner, int stripOwner, int stage, ImVec2 pos, ImVec2 size)

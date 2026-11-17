@@ -24,6 +24,9 @@ void printUsage(const char* program)
                 "  --seq-notes             start with the step sequencer playing the synth\n"
                 "  --synth-page N          show page N of the drum synth's properties (0-based)\n"
                 "  --effects N             open the mixer effects of track N (0-based; 32-35 = bus A-D; 36 mix; 37 input)\n"
+                "  --fx-page N             ... on page N (0 inserts, 1 EQ, 2 compressor, 3 Stardust)\n"
+                "  --set ID=VALUE          set a parameter at launch, e.g. input.fx1.type=6\n"
+                "  --add-track KIND        add a track at launch: sampler, drumsynth or midi\n"
                 "  --video-edit N          open the modulation editor of shader parameter N (0-based)\n"
                 "  --step-menu T:S         open the step menu of track T, step S (0-based)\n"
                 "  --autosave-seconds N    how often to autosave the state if it changed, default 30\n"
@@ -65,6 +68,12 @@ int main(int argc, char** argv)
             options.view = argv[++i];
         } else if (std::strcmp(arg, "--effects") == 0 && hasValue) {
             options.effects = std::atoi(argv[++i]);
+        } else if (std::strcmp(arg, "--fx-page") == 0 && hasValue) {
+            options.effectsPage = std::atoi(argv[++i]);
+        } else if (std::strcmp(arg, "--set") == 0 && hasValue) {
+            options.sets.emplace_back(argv[++i]);
+        } else if (std::strcmp(arg, "--add-track") == 0 && hasValue) {
+            options.addTracks.emplace_back(argv[++i]);
         } else if (std::strcmp(arg, "--synth-page") == 0 && hasValue) {
             options.synthPage = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--synthTab") == 0 && hasValue) {

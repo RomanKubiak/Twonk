@@ -12,8 +12,14 @@
 /// drum synth tracks.
 namespace trackparams {
 
-/// @brief What every track has.
-enum Common { pLength, pDivision, pMute, pOutput, pLevel, pPan, pSolo, pCommonCount };
+/// @brief What every track has. The MIDI out: where its steps also go as notes (a
+///        MidiHub destination; OFF on the audio tracks unless chosen), on which channel, at
+///        which note.
+enum Common { pLength, pDivision, pMute, pOutput, pLevel, pPan, pSolo, pMidiDest, pMidiChannel, pMidiNote, pCommonCount };
+
+/// @brief What follows on a MIDI track: the velocity of a full-level step and how long a note
+///        holds, as a share of its step.
+enum Midi { pMidiVelocity = pCommonCount, pMidiGate, pMidiCount };
 
 /// @brief What follows on a sampler track.
 enum Sampler {
@@ -31,6 +37,8 @@ inline int trackParamIndex(int track, int which)
 {
     constexpr int group = Sequencer::groupSize;
     constexpr int pair = group * (pSamplerCount + pDrumCount);  // one sampler block and one drum synth block
+    if (track >= Sequencer::midiBase)   // after the whole audio pool
+        return 1 + (Sequencer::audioPoolSize / (2 * group)) * pair + (track - Sequencer::midiBase) * pMidiCount + which;
     const int inPair = track % (2 * group);
     const int base = (track / (2 * group)) * pair +
                      (inPair < group ? inPair * pSamplerCount : group * pSamplerCount + (inPair - group) * pDrumCount);

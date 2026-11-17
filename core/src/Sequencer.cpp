@@ -52,7 +52,8 @@ int Sequencer::addTrack(Kind kind)
     for (int slot = 0; slot < capacity; ++slot) {
         const int track = trackOf(kind, slot);
         if (!isActive(track)) {
-            lanes[kind == Kind::sampler ? 0 : 1].push_back(track);
+            lanes[laneOf(kind)].push_back(track);
+            displayOrder.push_back(track);
             ++layoutCount;
             return track;
         }
@@ -64,11 +65,12 @@ void Sequencer::removeTrack(int track)
 {
     if (track < 0 || track >= poolSize)
         return;
-    std::vector<int>& l = lanes[kindOf(track) == Kind::sampler ? 0 : 1];
+    std::vector<int>& l = lanes[laneOf(kindOf(track))];
     const auto it = std::find(l.begin(), l.end(), track);
     if (it == l.end())
         return;
     l.erase(it);
+    displayOrder.erase(std::remove(displayOrder.begin(), displayOrder.end(), track), displayOrder.end());
     Track& t = trackList[static_cast<std::size_t>(track)];
     for (int s = 0; s < Track::maxSteps; ++s)
         t.stepAt(s) = Track::Step{};
@@ -77,12 +79,35 @@ void Sequencer::removeTrack(int track)
 
 void Sequencer::setLane(Kind kind, const std::vector<int>& tracks)
 {
-    std::vector<int>& l = lanes[kind == Kind::sampler ? 0 : 1];
+    std::vector<int>& l = lanes[laneOf(kind)];
     l.clear();
     for (int track : tracks)
         if (track >= 0 && track < poolSize && kindOf(track) == kind && std::find(l.begin(), l.end(), track) == l.end())
             l.push_back(track);
+    syncOrder();
     ++layoutCount;
+}
+
+void Sequencer::setOrder(const std::vector<int>& tracks)
+{
+    displayOrder.clear();
+    for (int track : tracks)
+        if (track >= 0 && track < poolSize && isActive(track) &&
+            std::find(displayOrder.begin(), displayOrder.end(), track) == displayOrder.end())
+            displayOrder.push_back(track);
+    syncOrder();
+    ++layoutCount;
+}
+
+void Sequencer::syncOrder()
+{
+    // out with what left its lane, then in with what joined one, kind by kind
+    displayOrder.erase(std::remove_if(displayOrder.begin(), displayOrder.end(), [this](int t) { return !isActive(t); }),
+                       displayOrder.end());
+    for (const std::vector<int>& l : lanes)
+        for (int track : l)
+            if (std::find(displayOrder.begin(), displayOrder.end(), track) == displayOrder.end())
+                displayOrder.push_back(track);
 }
 
 void Sequencer::resetLanes()
@@ -93,6 +118,7 @@ void Sequencer::resetLanes()
             tracks.push_back(trackOf(kind, slot));
         setLane(kind, tracks);
     }
+    setLane(Kind::midi, {});   // a new set has no MIDI tracks: they are added as needed
 }
 
 void Sequencer::update(int64_t tick, bool running)

@@ -36,6 +36,19 @@ inline constexpr int voiceCount = 4;
 /// modulator needs.
 inline constexpr int controlBlock = 8;
 
+/// Stereo output pairs the board drives.
+///
+/// Two, which is what two Rev D audio shields give through the quad I2S
+/// classes: four channels. A pair of 4x4 boards would raise this and nothing
+/// else - the routing is written against the count, not against two.
+inline constexpr int outputPairs = 2;
+
+/// Output channels, which is the pairs in stereo.
+inline constexpr int outputChannels = outputPairs * 2;
+
+/// Stereo input pairs the board takes.
+inline constexpr int inputPairs = 2;
+
 /// Oscillators per voice: two digital (1, 2) then two analog (3, 4).
 inline constexpr int oscCount = 4;
 

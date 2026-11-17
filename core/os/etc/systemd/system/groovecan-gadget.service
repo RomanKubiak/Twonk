@@ -1,0 +1,13 @@
+[Unit]
+Description=groovecan USB gadget (audio + MIDI on the USB-C port)
+After=sys-kernel-config.mount
+Before=groovecan.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/groovecan-gadget up
+ExecStop=/usr/local/sbin/groovecan-gadget down
+
+[Install]
+WantedBy=multi-user.target

@@ -15,6 +15,9 @@ inline constexpr unsigned pinI2sLrck = 3;   ///< PCM5102 LRCK (must be BCK + 1)
 inline constexpr unsigned pinI2sDin = 4;    ///< PCM5102 DIN
 
 inline constexpr unsigned pinPsramCs = 47;  ///< 8 MB PSRAM chip-select (QMI CS1)
+/// The board's red user LED: GP39 -> 470R -> LED -> GND (Core2350B schematic, LED1/R10),
+/// so it lights when the pin is high.
+inline constexpr unsigned pinLed = 39;
 inline constexpr unsigned psramXipBase = 0x11000000u;  ///< PSRAM XIP window base
 
 }  // namespace odyssey::board

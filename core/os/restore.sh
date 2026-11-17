@@ -45,6 +45,7 @@ for line in "dtparam=i2c_arm=on,i2c_baudrate=400000" "dtparam=spi=on" "dtparam=a
             "dtoverlay=ads1115,addr=0x48" "disable_splash=1" "boot_delay=0"; do
     grep -qxF "$line" "$CFG" || { echo "+ add to $CFG: $line"; [ $APPLY = 1 ] && echo "$line" >> "$CFG"; }
 done
+grep -q "^dtoverlay=dwc2,dr_mode=peripheral" "$CFG"     || echo "  config.txt: add  [pi4] / dtoverlay=dwc2,dr_mode=peripheral / [all]  (USB-C as the gadget)"
 grep -q "video=HDMI-A-1:800x480M@60" /boot/firmware/cmdline.txt \
     || echo "  cmdline.txt: append  video=HDMI-A-1:800x480M@60  (keep this card's own root=PARTUUID)"
 
@@ -65,8 +66,11 @@ if [ -d "$HERE/opt/groovecan-blemidi" ]; then
     run cp -a "$HERE/opt/groovecan-blemidi/." /opt/groovecan-blemidi/
 fi
 put usr/local/sbin/zero-reset /usr/local/sbin/zero-reset
+# the USB-C port as an audio + MIDI device, for the effects host (Pi 4 and later only)
+put etc/systemd/system/groovecan-gadget.service /etc/systemd/system/groovecan-gadget.service
+put usr/local/sbin/groovecan-gadget /usr/local/sbin/groovecan-gadget
 run systemctl daemon-reload
-run systemctl enable groovecan.service groovecan-blemidi.service zero2w-rpiboot.service
+run systemctl enable groovecan.service groovecan-blemidi.service zero2w-rpiboot.service groovecan-gadget.service
 
 echo "== the user's session: PipeWire and labwc/kanshi config"
 for d in .config/systemd/user .config/labwc .config/kanshi .config/pulse; do

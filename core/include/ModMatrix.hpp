@@ -60,6 +60,8 @@ public:
 
     /// @brief Whether any route reads or drives a hardware control (so the probe must run).
     bool usesControls() const;
+    /// @brief Whether any route reads or drives the AD/DA hat (its inputs or its DAC).
+    bool usesHat() const;
 
     /// @brief Everything a route can read: the controls first, then every parameter but the
     ///        effects' (inserts, EQ and compressor strips, send buses), which make poor sources.

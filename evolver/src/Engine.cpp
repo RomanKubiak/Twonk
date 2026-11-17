@@ -35,12 +35,59 @@ void Engine::init(float fsHz) {
     ppg.initPlaceholders();
     for (Voice& v : voices) v.init(fs, &bank, &ppg);
     chain.configure(1, voiceCount);     // one hardware Evolver upstream
+    // Everything to the master and nowhere else, until something says otherwise.
+    for (int v = 0; v < voiceCount; v++) { voicePair[v] = -1; voiceToMaster[v] = 1.0f; }
 }
 
 void Engine::setVoiceMemory(int index, float* loopLeft, float* loopRight, int loopFrames,
                             float* delayBuffer, std::size_t delayFrames) {
     if (index < 0 || index >= voiceCount) return;
     voices[index].setMemory(loopLeft, loopRight, loopFrames, delayBuffer, delayFrames);
+}
+
+void Engine::routeVoice(int index, int pair, float toMaster) {
+    if (index < 0 || index >= voiceCount) return;
+    voicePair[index] = pair;
+    voiceToMaster[index] = toMaster < 0.0f ? 0.0f : (toMaster > 1.0f ? 1.0f : toMaster);
+}
+
+void Engine::renderChannels(float* const* channels) {
+    for (int c = 0; c < outputChannels; c++)
+        if (channels[c] != nullptr)
+            for (int n = 0; n < audioBlock; n++) channels[c][n] = 0.0f;
+
+    const bool processingInput = externalLeft != nullptr;
+    for (int v = 0; v < voiceCount; v++) {
+        Voice& voice = voices[v];
+        if (!voice.active() && !processingInput) continue;
+        voice.renderBlock(mixLeft, mixRight, externalLeft, externalRight, audioBlock);
+
+        // Its own pair takes it whole; the master takes as much as it is sent.
+        const int pair = voicePair[v];
+        if (pair >= 0 && pair < outputPairs && pair != masterPair) {
+            float* l = channels[pair * 2];
+            float* r = channels[pair * 2 + 1];
+            for (int n = 0; n < audioBlock; n++) {
+                if (l != nullptr) l[n] += mixLeft[n];
+                if (r != nullptr) r[n] += mixRight[n];
+            }
+        }
+        const float send = voiceToMaster[v];
+        if (send > 0.0f && masterPair >= 0 && masterPair < outputPairs) {
+            float* l = channels[masterPair * 2];
+            float* r = channels[masterPair * 2 + 1];
+            for (int n = 0; n < audioBlock; n++) {
+                if (l != nullptr) l[n] += mixLeft[n] * send;
+                if (r != nullptr) r[n] += mixRight[n] * send;
+            }
+        }
+    }
+
+    for (int c = 0; c < outputChannels; c++) {
+        if (channels[c] == nullptr) continue;
+        for (int n = 0; n < audioBlock; n++)
+            channels[c][n] = clampUnit(softLimit(channels[c][n] * masterLevel * outputTrim));
+    }
 }
 
 void Engine::setExternalInput(const float* left, const float* right) {

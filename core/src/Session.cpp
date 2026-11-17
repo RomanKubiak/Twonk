@@ -53,7 +53,7 @@ int trackOfId(const std::string& id)
     return dot == std::string::npos ? -1 : std::atoi(id.c_str() + 6);
 }
 
-constexpr const char* laneNames[2] = {"sampler", "drumsynth"};
+constexpr const char* laneNames[Sequencer::kindCount] = {"sampler", "drumsynth", "midi"};
 
 }  // namespace
 
@@ -73,12 +73,16 @@ std::string Session::captureCore() const
 {
     std::string out = "page " + std::to_string(sequencer.page()) + "\n";
     // the tracks in use, in their order; nothing else is written about the others
-    for (int k = 0; k < 2; ++k) {
+    for (int k = 0; k < Sequencer::kindCount; ++k) {
         out += std::string("lanes ") + laneNames[k];
-        for (int track : sequencer.lane(k == 0 ? Sequencer::Kind::sampler : Sequencer::Kind::drumSynth))
+        for (int track : sequencer.lane(static_cast<Sequencer::Kind>(k)))
             out += " " + std::to_string(track);
         out += "\n";
     }
+    out += "order";   // the x0x screen's order across the kinds
+    for (int track : sequencer.order())
+        out += " " + std::to_string(track);
+    out += "\n";
     char number[32];
     for (int i = 0; i < params.count(); ++i) {
         const Parameter& param = params.at(i);
@@ -291,7 +295,7 @@ void Session::applyEmpty()
     }
     // the rest is an ordinary load of a file with both lanes empty: it clears the steps,
     // the synth patches and rolls and the 1601, then marks the result as saved
-    apply("lanes sampler\nlanes drumsynth\n");
+    apply("lanes sampler\nlanes drumsynth\nlanes midi\n");
 }
 
 void Session::apply(const std::string& body)
@@ -317,9 +321,18 @@ void Session::apply(const std::string& body)
     // added or removed has none and gets the start layout, which its track numbers match
     {
         bool found = false;
+        std::vector<int> order;
         std::istringstream scan(body);
         std::string line;
+        sequencer.setLane(Sequencer::Kind::midi, {});   // a file from before MIDI tracks has none
         while (std::getline(scan, line)) {
+            if (line.rfind("order", 0) == 0) {
+                std::istringstream fields(line.substr(5));
+                int track = 0;
+                while (fields >> track)
+                    order.push_back(track);
+                continue;
+            }
             if (line.rfind("lanes ", 0) != 0)
                 continue;
             std::istringstream fields(line.substr(6));
@@ -333,10 +346,13 @@ void Session::apply(const std::string& body)
                 sequencer.setLane(Sequencer::Kind::sampler, lane);
             else if (name == laneNames[1])
                 sequencer.setLane(Sequencer::Kind::drumSynth, lane);
+            else if (name == laneNames[2])
+                sequencer.setLane(Sequencer::Kind::midi, lane);
             found = true;
         }
         if (!found)
             sequencer.resetLanes();
+        sequencer.setOrder(order);   // none (an older file): each kind in turn, as the lanes
     }
     std::string videoText;
     std::istringstream in(body);

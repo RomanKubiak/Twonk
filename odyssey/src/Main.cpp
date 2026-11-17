@@ -64,6 +64,15 @@ int main() {
         return mask;
     };
 
+    // The heartbeat: a short flash of the user LED once a second, but only while the audio
+    // keeps rendering - a stalled engine leaves it dark, not blinking as if all were well.
+    gpio_init(odyssey::board::pinLed);
+    gpio_set_dir(odyssey::board::pinLed, GPIO_OUT);
+    gpio_put(odyssey::board::pinLed, false);
+    std::uint32_t heartbeatBlocks = 0;
+    std::uint32_t lastBeat = 0;
+    bool audioAlive = false;
+
     std::uint32_t last = 0;
     std::uint32_t lastBlocks = 0;
     while (true) {
@@ -72,6 +81,13 @@ int main() {
         link.task();    // drain the optional bulk control link
 
         std::uint32_t now = to_ms_since_boot(get_absolute_time());
+        if (now - lastBeat >= 1000) {          // once a second: did the audio move?
+            lastBeat = now;
+            const std::uint32_t blocks = engine.blocksRendered();
+            audioAlive = blocks != heartbeatBlocks;
+            heartbeatBlocks = blocks;
+        }
+        gpio_put(odyssey::board::pinLed, audioAlive && now - lastBeat < 60);   // 60 ms flash
         if (now - last >= 100) {        // 10 Hz telemetry back to the host
             last = now;
             link.sendTelemetry(engine.loadPercent(), engine.activeVoices());

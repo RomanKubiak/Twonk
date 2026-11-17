@@ -11,6 +11,8 @@
 #include <cstdint>
 #include <vector>
 
+class Parameters;
+
 /// @file SynthView.hpp
 /// @brief The SYNTH screen: a piano roll and a patch editor for the odyssey board.
 
@@ -25,22 +27,35 @@
 /// over as soon as the board turns up, and whenever a control is touched.
 class SynthView : public View {
 public:
+    /// @brief Which screen of the bottom menu an instance is: the piano roll (ROLL), the step
+    ///        sequencer and its routing (1601), or the board's patch pages (ODDY). The three
+    ///        share the player, the patches and the sequencer; each keeps its own place.
+    enum class Section { roll, seq, synth };
+
     /// @brief Construct the view.
     /// @param transport Play state, for stepping the roll.
     /// @param link      The board; may be disconnected.
     /// @param player    Holds the rolls and plays them.
     /// @param patches   The patches the Core holds for the board.
     /// @param seq       The step sequencer, which shares the screen with the roll.
+    /// @param section   Which of the three screens this one is.
     SynthView(Transport& transport, OdysseyLink& link, SynthPlayer& player, SynthPatches& patches,
-              Seq1601& seq);
+              Seq1601& seq, Section section = Section::synth);
 
-    const char* name() const override { return "ODDY"; }
-    const char* alias() const override { return "synth"; }   ///< what --view and the scripts call it
-    /// @brief A shade of brown.
-    TabColours tabColours() const override { return {{IM_COL32(122, 80, 48, 255)}, 1}; }
+    const char* name() const override { return section == Section::roll ? "ROLL" : section == Section::seq ? "1601" : "ODDY"; }
+    /// @brief What --view and the scripts call it.
+    const char* alias() const override { return section == Section::roll ? "roll" : section == Section::seq ? "seq" : "synth"; }
+    /// @brief Shades of brown: the board's, lighter for the sequencers that play it.
+    TabColours tabColours() const override
+    {
+        return {{section == Section::synth ? IM_COL32(122, 80, 48, 255)
+                 : section == Section::roll ? IM_COL32(166, 122, 84, 255) : IM_COL32(190, 156, 112, 255)}, 1};
+    }
 
-    /// @brief Show a tab: 0 roll, then vco, mix, filt, env, mod, out.
+    /// @brief Show a tab: 0 roll, 1 seq, 2 route, 3 vco, ... 8 fx - if it is one of this screen's.
     void setPage(int index);
+    /// @brief The parameters holding each voice's MIDI OUT, which ROLL and 1601 show (not owned).
+    void setParams(Parameters* list) { params = list; }
 
     void draw(ImVec2 pos, ImVec2 size) override;
 
@@ -80,6 +95,11 @@ private:
     /// @brief Format @p id's current value for display.
     void valueText(odyssey::Param id, char* out, std::size_t n) const;
 
+    int firstPage() const;   ///< @brief This screen's first page.
+    int lastPage() const;    ///< @brief ... and its last.
+
+    Section section;
+    Parameters* params = nullptr;   ///< see setParams
     Transport& transport;
     OdysseyLink& link;
     SynthPlayer& player;

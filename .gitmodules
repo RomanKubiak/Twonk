@@ -7,3 +7,6 @@
 [submodule "mangler"]
 	path = mangler
 	url = atom@ctrlr.org:/srv/git/mangler.git
+[submodule "core/third_party/open303"]
+	path = core/third_party/open303
+	url = https://github.com/RobinSchmidt/Open303

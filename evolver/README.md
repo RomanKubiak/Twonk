@@ -256,10 +256,18 @@ buy, in order of usefulness:
 ## Building
 
 ```sh
-evolver/build.sh             # host tests - no board needed
-evolver/build.sh firmware    # Teensy 4.1 firmware through PlatformIO
-evolver/build.sh upload      # build and flash an attached Teensy
+evolver/build.sh                                  # host tests - no board needed
+evolver/build.sh firmware [teensy41|teensy40]     # firmware through PlatformIO (4.1 by default)
+evolver/build.sh upload [teensy41|teensy40]       # build and flash a Teensy attached here
+evolver/build.sh upload-on atom@groovecan teensy40   # build here, flash the Teensy on the core
 ```
+
+A **Teensy 4.0** runs the same firmware: same chip and RAM, so it fits with the same
+room (on 2026-11-15: 160 KB of its 1.94 MB flash, 342 KB of RAM1 and 336 KB of RAM2
+free), but it has no PSRAM pads, so the delay stays short. `upload-on` copies the
+`.hex` to the host and flashes with `teensy_loader_cli` there, asking a board already
+running this firmware to reboot into its loader, so the program button is only needed
+when it is not.
 
 The DSP has no Arduino in it on purpose, so all of it builds and runs on the
 host; only `src/teensy/` needs the board. That part uses Chip Audette's

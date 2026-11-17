@@ -12,7 +12,9 @@
 /// The tracks are a fixed pool, so nothing on the audio side ever has to grow: blocks of
 /// @ref groupSize alternate between sampler and drum synth tracks (0-7 sampler, 8-15 drum synth,
 /// 16-23 sampler, ...), which keeps the numbers of sessions saved before tracks could be added.
-/// Each kind has a lane: the tracks of that kind in use, in the order they are shown.
+/// The MIDI tracks, which play no audio of their own, follow the audio pool (32-47), so adding
+/// them renumbered nothing. Each kind has a lane: the tracks of that kind in use; @ref order
+/// is all of them in the order the x0x screen shows them.
 class Sequencer {
 public:
     static constexpr int stepsPerBeat = 4;                        ///< 1/16 steps per beat.
@@ -20,21 +22,33 @@ public:
     static constexpr int stepsPerPage = 16;                       ///< Steps shown on one page.
     static constexpr int pageCount = Track::maxSteps / stepsPerPage;  ///< Pages to cover a track.
     /// @brief What a track plays.
-    enum class Kind { sampler, drumSynth };
+    enum class Kind { sampler, drumSynth, midi };
+    static constexpr int kindCount = 3;
     static constexpr int groupSize = 8;                            ///< Tracks of one kind in a block.
     static constexpr int capacity = 16;                            ///< Most tracks of one kind.
-    static constexpr int poolSize = 2 * capacity;                  ///< Tracks in the pool.
-    static constexpr int startTracks = 8;                          ///< Tracks of each kind a new set starts with.
+    static constexpr int audioPoolSize = 2 * capacity;             ///< Sampler and drum synth tracks: the ones with audio.
+    static constexpr int midiBase = audioPoolSize;                 ///< First MIDI track.
+    static constexpr int poolSize = audioPoolSize + capacity;      ///< Tracks in the pool.
+    static constexpr int startTracks = 8;                          ///< Tracks of each audio kind a new set starts with.
 
     /// @brief The kind of track @p track.
-    static constexpr Kind kindOf(int track) { return (track / groupSize) % 2 == 0 ? Kind::sampler : Kind::drumSynth; }
-    /// @brief Track @p track's number among its kind: its SFZ slot or drum synth voice.
-    static constexpr int slotOf(int track) { return (track / (2 * groupSize)) * groupSize + track % groupSize; }
+    static constexpr Kind kindOf(int track)
+    {
+        return track >= midiBase ? Kind::midi : (track / groupSize) % 2 == 0 ? Kind::sampler : Kind::drumSynth;
+    }
+    /// @brief Track @p track's number among its kind: its SFZ slot, drum synth voice or MIDI track.
+    static constexpr int slotOf(int track)
+    {
+        return track >= midiBase ? track - midiBase : (track / (2 * groupSize)) * groupSize + track % groupSize;
+    }
     /// @brief The track that is number @p slot of kind @p kind.
     static constexpr int trackOf(Kind kind, int slot)
     {
-        return (slot / groupSize) * 2 * groupSize + (kind == Kind::drumSynth ? groupSize : 0) + slot % groupSize;
+        return kind == Kind::midi ? midiBase + slot
+                                  : (slot / groupSize) * 2 * groupSize + (kind == Kind::drumSynth ? groupSize : 0) + slot % groupSize;
     }
+    /// @brief The lane number of @p kind (0 sampler, 1 drum synth, 2 MIDI).
+    static constexpr int laneOf(Kind kind) { return static_cast<int>(kind); }
 
     Sequencer();
 
@@ -56,7 +70,12 @@ public:
     int sixteenth() const;  ///< @brief Current 1/16 within the beat (0-based).
 
     /// @brief The tracks of @p kind in use, in the order they are shown.
-    const std::vector<int>& lane(Kind kind) const { return lanes[kind == Kind::sampler ? 0 : 1]; }
+    const std::vector<int>& lane(Kind kind) const { return lanes[laneOf(kind)]; }
+    /// @brief Every track in use, of any kind, in the order the x0x screen shows them.
+    const std::vector<int>& order() const { return displayOrder; }
+    /// @brief Set that order (from a session): tracks not in use or repeated are left out, and
+    ///        tracks in use but missing are added at the end.
+    void setOrder(const std::vector<int>& tracks);
     /// @brief Whether track @p track is in use.
     bool isActive(int track) const;
     /// @brief Put a free track of @p kind at the end of its lane. @return it, or -1 when all are in use.
@@ -79,6 +98,8 @@ private:
     std::vector<Track> trackList;        ///< Owned tracks.
     int64_t currentGlobalStep = -1;      ///< Global 1/16 position; -1 while stopped.
     int currentPage = 0;                 ///< Page shown in the UI.
-    std::vector<int> lanes[2];           ///< Tracks in use: sampler, drum synth.
+    std::vector<int> lanes[kindCount];   ///< Tracks in use: sampler, drum synth, MIDI.
+    std::vector<int> displayOrder;       ///< See @ref order.
+    void syncOrder();                    ///< @brief Bring @ref displayOrder in line with the lanes.
     std::uint64_t layoutCount = 0;       ///< See @ref layoutVersion.
 };

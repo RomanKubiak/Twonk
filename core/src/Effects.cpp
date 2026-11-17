@@ -26,6 +26,12 @@ enum EqParam { eqLow, eqMid, eqMidFreq, eqHigh, eqLowCut, eqHighCut };
 enum CompParam { compThreshold, compRatio, compAttack, compRelease, compMakeup, compMix };
 enum DriveParam { driveModel, driveAmount, driveTone, driveLevel, driveMix };
 enum ReverbParam { reverbDecay, reverbDamp, reverbPredelay, reverbSize, reverbMod, reverbMix };
+enum StardustParam { stardustSend, stardustReturn };
+
+std::atomic<ExternalHook> externalHook{nullptr};
+std::atomic<void*> externalContext{nullptr};
+
+float externalDb(float value) { return -24.0f + 36.0f * value; }   // 0.667 is 0 dB
 
 /// The board's models, in its own order, without its NONE: an empty slot is already "none".
 constexpr const char* driveModels[] = {"CLIP", "DIODE", "GERM", "RAT", "MUFF", "FOLD"};
@@ -108,6 +114,12 @@ const std::array<TypeInfo, typeCount>& types()
             {"DECAY", 0.6f, 0, nullptr}, {"DAMP", 0.4f, 0, nullptr}, {"PREDELAY", 0.1f, 0, nullptr},
             {"SIZE", 0.8f, 0, nullptr}, {"MOD", 0.3f, 0, nullptr}, {"MIX", 0.3f, 0, nullptr},
         }};
+        // the outboard Stardust on the effects stick; its own 22 values are global (stardust.*)
+        t[stardust].name = "STARDUST";
+        t[stardust].paramCount = 2;
+        t[stardust].params = {{
+            {"SEND", 2.0f / 3.0f, 0, nullptr}, {"RETURN", 2.0f / 3.0f, 0, nullptr}, {}, {}, {}, {},
+        }};
         t[ladder].params = {{
             {"MODE", optionValue(LadderFilter::lp24, LadderFilter::modeCount), LadderFilter::modeCount, ladderModes},
             {"CUTOFF", 0.75f, 0, nullptr},
@@ -122,6 +134,17 @@ const std::array<TypeInfo, typeCount>& types()
 }
 
 }  // namespace
+
+void setExternal(ExternalHook hook, void* context)
+{
+    externalContext.store(context, std::memory_order_release);
+    externalHook.store(hook, std::memory_order_release);
+}
+
+float externalGain(float value)
+{
+    return value <= 0.005f ? 0.0f : std::pow(10.0f, externalDb(value) / 20.0f);
+}
 
 const TypeInfo& typeInfo(int type)
 {
@@ -181,6 +204,11 @@ void valueText(int type, int param, float value, char* out, std::size_t size)
         case compMakeup: std::snprintf(out, size, "+%.1fdB", static_cast<double>(compMakeupDb(value))); return;
         default: break;
         }
+    }
+    if (type == stardust) {
+        if (value <= 0.005f) std::snprintf(out, size, "OFF");
+        else std::snprintf(out, size, "%+.1fdB", static_cast<double>(externalDb(value)));
+        return;
     }
     if (type == reverb && param == reverbPredelay) {
         ms(value * maxPredelay);
@@ -622,6 +650,14 @@ void Slot::process(float* left, float* right, unsigned int frames)
                 right[i] = r + mix * (driveRight.process(r, patch) - r);
             }
         }
+        return;
+    }
+    if (active == stardust) {
+        // out to the effects stick and back; without the link the signal passes untouched
+        const ExternalHook hook = externalHook.load(std::memory_order_acquire);
+        if (hook)
+            hook(externalContext.load(std::memory_order_acquire), this, left, right, frames, externalGain(p(stardustSend)),
+                 externalGain(p(stardustReturn)));
         return;
     }
     if (active == reverb) {

@@ -21,7 +21,17 @@ namespace fx {
 constexpr int paramsPerSlot = 6;  ///< Values every slot has, whatever its type uses.
 
 /// @brief The effect types. Stored in sessions by number, so new ones go at the end.
-enum Type : int { none, ladder, eq, comp, drive, reverb, typeCount };
+enum Type : int { none, ladder, eq, comp, drive, reverb, stardust, typeCount };
+
+/// @brief How a @ref stardust slot reaches the outboard effect: set by whoever owns the link
+///        (ExternalFx), so this file needs none of it. It processes the block in place and
+///        returns false when it did nothing (no link, or another slot holds the effect).
+using ExternalHook = bool (*)(void* context, const void* owner, float* left, float* right, unsigned int frames,
+                              float send, float ret);
+/// @brief Install (or, with nullptr, remove) the outboard effect. Any thread.
+void setExternal(ExternalHook hook, void* context);
+/// @brief A SEND or RETURN value of a @ref stardust slot as a gain: -24..+12 dB, 0 at the bottom.
+float externalGain(float value);
 
 /// @brief One parameter of an effect type.
 struct ParamInfo {

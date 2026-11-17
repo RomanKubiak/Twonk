@@ -12,6 +12,7 @@
 #include "Widgets/HexOptions.hpp"
 #include "Widgets/Stepper.hpp"
 #include "Widgets/Choice.hpp"
+#include "Widgets/Knob.hpp"
 #include "Widgets/Slider.hpp"
 #include "Widgets/PanelSlider.hpp"
 #include "Widgets/PanelSwitch.hpp"

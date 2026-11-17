@@ -41,6 +41,9 @@ public:
     /// @brief Construct over the sequencer it edits and the parameters its panels drive (not owned).
     /// @param kind The tracks this screen shows: its lane of the sequencer.
     SequencerView(Sequencer& sequencer, Parameters& params, Sequencer::Kind kind);
+    /// @brief Construct a screen over every track in use, of all kinds (the x0x screen); ADD
+    ///        TRACK then asks which kind.
+    SequencerView(Sequencer& sequencer, Parameters& params);
 
     void draw(ImVec2 pos, ImVec2 size) override;
 
@@ -70,19 +73,27 @@ protected:
     virtual std::string pickerName(int index, int item) const = 0;///< @brief The name of a choice.
     virtual void pickerChoose(int index, int item) = 0;           ///< @brief Act on a choice.
 
-    /// @brief LEN, MUTE, OUT and DIVISION, as two rows of the panel. @return the y below them.
+    /// @brief LEN, MUTE, OUT, DIVISION and the MIDI OUT (destination, channel, note), as three
+    ///        rows of the panel. @return the y below them.
     float drawCommonRows(int index, float x, float y, float width);
+    /// @brief Rows @ref drawCommonRows takes, for the panels that size a box around them.
+    static constexpr int commonRows = 3;
 
     Sequencer& sequencer;     ///< Edited sequencer (not owned).
     Parameters& params;       ///< Parameters the panels edit (not owned).
     bool pickerOpen = false;  ///< The picker overlay is showing.
 
 private:
+    friend class X0xView;   ///< hands each track to the screen of its kind
+
     /// @brief Whether @p index is one of this screen's tracks.
     bool ownsTrack(int index) const
     {
-        return index >= 0 && index < Sequencer::poolSize && Sequencer::kindOf(index) == kind && sequencer.isActive(index);
+        return index >= 0 && index < Sequencer::poolSize && (allKinds || Sequencer::kindOf(index) == kind) &&
+               sequencer.isActive(index);
     }
+    /// @brief The "add which kind of track?" choice over the view, for @ref addAsk.
+    void drawAddAsk(ImVec2 pos, ImVec2 size);
     /// @brief The "remove this track?" question over the view, for @ref removeAsk.
     void drawRemoveAsk(ImVec2 pos, ImVec2 size);
 
@@ -99,7 +110,9 @@ private:
     const StepCell* cellAt(ImVec2 point) const;
     /// @brief The step menu (hex flower) for @ref menuTrack / @ref menuStep, over the whole view.
     void drawStepMenu(ImVec2 pos, ImVec2 size);
-    Sequencer::Kind kind;    ///< Which tracks this screen shows.
+    Sequencer::Kind kind;    ///< Which tracks this screen shows (unless @ref allKinds).
+    bool allKinds = false;   ///< Every kind: the x0x screen.
+    bool addAsk = false;     ///< The kind of a new track is being asked for.
     int removeAsk = -1;      ///< Track whose removal is being asked about, or -1.
     bool headerHeld = false; ///< The current press on a track's hexagon became a long press.
     int editingTrack = -1;   ///< Track in full-screen edit mode, or -1 for the list.

@@ -5,7 +5,9 @@
 #include "Effects.hpp"
 #include "MidiControl.hpp"
 #include "Prefs.hpp"
+#include "Stardust.hpp"
 #include "Theme.hpp"
+#include "Tb303.hpp"
 #include "TrackParams.hpp"
 #include "Widgets/Choice.hpp"
 
@@ -57,10 +59,11 @@ App::App(Options options)
     , video(params, modSources, osc)
     , session(sequencer, params, packs, video, synthPlayer, synthPatches, seq1601)
     , sessionDialog(session, sessionStore)
-    , samplerView(sequencer, params, packs)
-    , drumSynthView(sequencer, params)
-    , synthView(transport, odyssey, synthPlayer, synthPatches, seq1601)
-    , tb303View("303", "A bass line synth: coming", IM_COL32(199, 202, 207, 255))            // silver
+    , x0xView(sequencer, params, packs)
+    , rollView(transport, odyssey, synthPlayer, synthPatches, seq1601, SynthView::Section::roll)
+    , seqView(transport, odyssey, synthPlayer, synthPatches, seq1601, SynthView::Section::seq)
+    , synthView(transport, odyssey, synthPlayer, synthPatches, seq1601, SynthView::Section::synth)
+    , tb303View(params, transport)
     , evolverView("EVO", "The Evolver engine: coming", IM_COL32(42, 92, 200, 255))           // the Evolver's blue
     , mixerView(engine, sequencer, params, packs)
     , videoView(video, modSources)
@@ -68,7 +71,7 @@ App::App(Options options)
     , settingsView(engine, odyssey, prefs, controlProbe, adcCalibration)
     , transportBar(transport, sequencer, params, sessionDialog, sessionStore, odyssey)
     , positionBar(sequencer)
-    , menuBar({&samplerView, &drumSynthView, &synthView, &tb303View, &evolverView, &mixerView, &modView, &videoView, &settingsView})
+    , menuBar({&x0xView, &rollView, &seqView, &evolverView, &synthView, &tb303View, &mixerView, &videoView, &settingsView})
 {
 }
 
@@ -92,8 +95,26 @@ bool App::init()
     Uint32 windowFlags = SDL_WINDOW_ALLOW_HIGHDPI;
     if (options.fullscreen)
         windowFlags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
-    window = SDL_CreateWindow("groovecan", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, options.width,
-                              options.height, windowFlags);
+    // Two displays: the larger is the main screen (the 21" touch monitor), the other the
+    // second screen beside the controls. One display (or a screenshot): just the main one.
+    int mainDisplay = 0, otherDisplay = -1;
+    const int displays = options.fullscreen && options.screenshotPath.empty() ? SDL_GetNumVideoDisplays() : 1;
+    if (displays > 1) {
+        long largest = -1;
+        for (int d = 0; d < displays; ++d) {
+            SDL_Rect r{};
+            if (SDL_GetDisplayBounds(d, &r) != 0)
+                continue;
+            std::printf("display %d: %s %dx%d\n", d, SDL_GetDisplayName(d) ? SDL_GetDisplayName(d) : "?", r.w, r.h);
+            if (static_cast<long>(r.w) * r.h > largest) {
+                largest = static_cast<long>(r.w) * r.h;
+                mainDisplay = d;
+            }
+        }
+        otherDisplay = mainDisplay == 0 ? 1 : 0;
+    }
+    window = SDL_CreateWindow("groovecan", SDL_WINDOWPOS_CENTERED_DISPLAY(mainDisplay), SDL_WINDOWPOS_CENTERED_DISPLAY(mainDisplay),
+                              options.width, options.height, windowFlags);
     if (!window) {
         std::fprintf(stderr, "SDL_CreateWindow: %s\n", SDL_GetError());
         return false;
@@ -114,7 +135,7 @@ bool App::init()
     std::printf("video %s, renderer %s, %dx%d\n", SDL_GetCurrentVideoDriver(), info.name, outputWidth, outputHeight);
 
     IMGUI_CHECKVERSION();
-    ImGui::CreateContext();
+    mainContext = ImGui::CreateContext();
     ImGuiIO& io = ImGui::GetIO();
     io.IniFilename = nullptr;
     io.ConfigInputTrickleEventQueue = true;
@@ -122,6 +143,7 @@ bool App::init()
         io.ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange;  // else the backend re-shows the cursor every frame
 
     const float uiScale = std::min(outputWidth / Theme::designWidth, outputHeight / Theme::designHeight);
+    mainScale = uiScale;
     Theme::apply(uiScale);
 
     loadFonts(Theme::baseFontSize * uiScale);
@@ -129,13 +151,20 @@ bool App::init()
     ImGui_ImplSDL2_InitForSDLRenderer(window, renderer);
     ImGui_ImplSDLRenderer2_Init(renderer);
     imguiReady = true;
+    if (otherDisplay >= 0 && !openSecondScreen(otherDisplay))
+        std::fprintf(stderr, "second screen: could not open display %d\n", otherDisplay);
 
     if (!options.view.empty() && !menuBar.select(options.view.c_str()))
         std::fprintf(stderr, "unknown view %s\n", options.view.c_str());
     if (options.expandTrack >= 0)
         viewOfTrack(options.expandTrack).setExpanded(options.expandTrack, true, false);
-    drumSynthView.setPage(options.synthPage);
-    synthView.setPage(options.synthTab);
+    x0xView.setDrumPage(options.synthPage);
+    for (SynthView* v : {&rollView, &seqView, &synthView})   // the one holding that page takes it
+        v->setPage(options.synthTab);
+    if (!second.window)
+        settingsView.setModView(&modView);   // MOD: on the second screen, or a CONFIG tab without one
+    rollView.setParams(&params);         // each voice's MIDI OUT
+    seqView.setParams(&params);
     settingsView.setTab(options.settingsTab);
     if (options.dark)
         Theme::setDark(true);
@@ -143,7 +172,8 @@ bool App::init()
         seq1601.setPlaysNotes(true);
         seq1601.row(0).dest = Seq1601::Dest::pitch;
     }
-    mixerView.openEffects(options.effects);
+    mixerView.openEffects(options.effects, options.effectsPage);
+    mixerView.setExternal(&externalFx);
     if (options.startPlaying)
         transport.play();
     if (options.videoEdit >= 0)
@@ -240,7 +270,9 @@ void App::shutdown()
     autosave();
     sessionStore.stop();  // finishes every queued write
     engine.stop();
+    closeSecondScreen();
     if (imguiReady) {
+        ImGui::SetCurrentContext(mainContext);
         ImGui_ImplSDLRenderer2_Shutdown();
         ImGui_ImplSDL2_Shutdown();
         ImGui::DestroyContext();
@@ -266,11 +298,16 @@ void App::handleTouch(const SDL_Event& event)
         lastTouchX = finger.x;
         lastTouchY = finger.y;
     }
-    if (event.type == SDL_FINGERDOWN && primaryFinger < 0)
-        primaryFinger = finger.fingerId;
-    if (finger.fingerId != primaryFinger)
+    // each panel drives its own screen; the second's events go to its own ImGui
+    const bool onSecond = second.window && screenOfTouch(finger.touchId) == 1;
+    SDL_FingerID& primary = onSecond ? second.finger : primaryFinger;
+    if (event.type == SDL_FINGERDOWN && primary < 0)
+        primary = finger.fingerId;
+    if (finger.fingerId != primary)
         return;
 
+    if (onSecond)
+        ImGui::SetCurrentContext(second.context);
     ImGuiIO& io = ImGui::GetIO();
     io.AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);
     io.AddMousePosEvent(finger.x * io.DisplaySize.x, finger.y * io.DisplaySize.y);
@@ -278,10 +315,121 @@ void App::handleTouch(const SDL_Event& event)
         io.AddMouseButtonEvent(ImGuiMouseButton_Left, true);
     } else if (event.type == SDL_FINGERUP) {
         io.AddMouseButtonEvent(ImGuiMouseButton_Left, false);
-        primaryFinger = -1;
+        primary = -1;
     }
+    if (onSecond)
+        ImGui::SetCurrentContext(mainContext);
     if (options.debugInput && event.type != SDL_FINGERMOTION)
         std::printf("finger %s %.3f %.3f\n", event.type == SDL_FINGERDOWN ? "down" : "up", finger.x, finger.y);
+}
+
+int App::screenOfTouch(SDL_TouchID device)
+{
+    const auto known = touchScreens.find(device);
+    if (known != touchScreens.end())
+        return known->second;
+    // the small panel's controller is the QDtech MPI5001; anything else is the main monitor's
+    std::string name;
+    for (int i = 0; i < SDL_GetNumTouchDevices(); ++i)
+        if (SDL_GetTouchDevice(i) == device && SDL_GetTouchName(i))
+            name = SDL_GetTouchName(i);
+    const bool small = name.find("QDtech") != std::string::npos || name.find("MPI") != std::string::npos;
+    std::printf("touch: %s -> %s screen\n", name.empty() ? "?" : name.c_str(), small ? "second" : "main");
+    return touchScreens[device] = small ? 1 : 0;
+}
+
+bool App::openSecondScreen(int display)
+{
+    SDL_Rect bounds{};
+    SDL_GetDisplayBounds(display, &bounds);
+    second.window = SDL_CreateWindow("groovecan controls", SDL_WINDOWPOS_CENTERED_DISPLAY(display), SDL_WINDOWPOS_CENTERED_DISPLAY(display),
+                                     bounds.w, bounds.h, SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_FULLSCREEN_DESKTOP);
+    if (!second.window) {
+        std::fprintf(stderr, "second screen: %s\n", SDL_GetError());
+        return false;
+    }
+    // no vsync here: the main screen paces the frames, and waiting for two displays' blanks in
+    // turn could halve the rate
+    second.renderer = SDL_CreateRenderer(second.window, -1, 0);
+    if (!second.renderer) {
+        std::fprintf(stderr, "second screen: %s\n", SDL_GetError());
+        closeSecondScreen();
+        return false;
+    }
+    int w = 0, h = 0;
+    SDL_GetRendererOutputSize(second.renderer, &w, &h);
+    second.scale = std::min(w / Theme::designWidth, h / Theme::designHeight);
+
+    second.context = ImGui::CreateContext();
+    ImGui::SetCurrentContext(second.context);
+    ImGuiIO& io = ImGui::GetIO();
+    io.IniFilename = nullptr;
+    io.ConfigInputTrickleEventQueue = true;
+    io.ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange;
+    Theme::apply(second.scale);
+    char* basePath = SDL_GetBasePath();
+    const std::filesystem::path font = std::filesystem::path(basePath ? basePath : "./") / "fonts" / defaultFont;
+    SDL_free(basePath);
+    if (!io.Fonts->AddFontFromFileTTF(font.string().c_str(), Theme::baseFontSize * second.scale))
+        io.Fonts->AddFontDefault();
+    ImGui_ImplSDL2_InitForSDLRenderer(second.window, second.renderer);
+    ImGui_ImplSDLRenderer2_Init(second.renderer);
+    ImGui::SetCurrentContext(mainContext);
+    Theme::setScale(mainScale);
+    std::printf("second screen: display %d, %dx%d, scale %.2f\n", display, w, h, static_cast<double>(second.scale));
+    return true;
+}
+
+void App::closeSecondScreen()
+{
+    if (second.context) {
+        ImGui::SetCurrentContext(second.context);
+        ImGui_ImplSDLRenderer2_Shutdown();
+        ImGui_ImplSDL2_Shutdown();
+        ImGui::DestroyContext(second.context);
+        ImGui::SetCurrentContext(mainContext);
+    }
+    if (second.renderer)
+        SDL_DestroyRenderer(second.renderer);
+    if (second.window)
+        SDL_DestroyWindow(second.window);
+    second = SecondScreen{};
+}
+
+void App::drawSecondScreen()
+{
+    if (!second.window)
+        return;
+    // every other frame: 30 a second is plenty for the routes, and the Pi has two screens to fill
+    if (++second.frame % 2 != 0)
+        return;
+    ImGui::SetCurrentContext(second.context);
+    Theme::apply(second.scale);   // its own style, every frame: follows the theme when it changes
+    ImGui_ImplSDLRenderer2_NewFrame();
+    ImGui_ImplSDL2_NewFrame();
+    ImGui::NewFrame();
+    const ImVec2 size = ImGui::GetIO().DisplaySize;
+    ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
+    ImGui::SetNextWindowSize(size);
+    ImGui::Begin("controls", nullptr,
+                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
+                     ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoScrollWithMouse);
+    // the MOD routes: next to the joystick, faders and NeoSlider they mostly route
+    const float pad = Theme::px(6.0f);
+    modView.draw(ImVec2(pad, pad), ImVec2(size.x - 2.0f * pad, size.y - 2.0f * pad));
+    widgets::drawChoicePicker(ImVec2(0.0f, 0.0f), size);   // its lists open over it, not on the main screen
+    ImGui::End();
+    ImGui::Render();
+    const ImGuiIO& io = ImGui::GetIO();
+    SDL_RenderSetScale(second.renderer, io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
+    const ImVec4 clear = ImGui::ColorConvertU32ToFloat4(Theme::background());
+    SDL_SetRenderDrawColor(second.renderer, static_cast<Uint8>(clear.x * 255.0f), static_cast<Uint8>(clear.y * 255.0f),
+                           static_cast<Uint8>(clear.z * 255.0f), 255);
+    SDL_RenderClear(second.renderer);
+    ImGui_ImplSDLRenderer2_RenderDrawData(ImGui::GetDrawData(), second.renderer);
+    SDL_RenderPresent(second.renderer);
+    ImGui::SetCurrentContext(mainContext);
+    Theme::setScale(mainScale);
 }
 
 void App::handleEvent(const SDL_Event& event)
@@ -331,8 +479,10 @@ void App::drawFrame()
     ImGui::NewFrame();
 
     updateLayout();
+    engine.setTb303Transport(transport.isPlaying(), transport.tempo());   // the acid sequencers follow it
     runModulation();
     pollControls();
+    externalFx.poll(engine.isRunning() ? engine.sampleRate() : 0);   // the link to the effects stick
     transport.update();
     sequencer.update(transport.tick(), transport.isPlaying());
     odyssey.poll(ImGui::GetTime());
@@ -351,6 +501,9 @@ void App::drawFrame()
     retryEngine();
     updateSessions();
     triggerSteps();
+    if (wasPlaying && !transport.isPlaying())
+        midiHub.allNotesOff();   // nothing hangs on the hardware after STOP
+    wasPlaying = transport.isPlaying();
     decayEnvelopes();
     modSources.update(transport, sequencer, hitEnv, trackEnv, engine.levels());
     sendOsc();
@@ -384,6 +537,7 @@ void App::drawFrame()
                            static_cast<Uint8>(clear.z * 255.0f), 255);
     SDL_RenderClear(renderer);
     ImGui_ImplSDLRenderer2_RenderDrawData(ImGui::GetDrawData(), renderer);
+    drawSecondScreen();
 }
 
 void App::triggerSteps()
@@ -417,6 +571,12 @@ void App::triggerSteps()
         const int hits = std::clamp(data.ratchet, 1, Track::maxRatchet);
 
         float level = data.level;
+        triggerMidi(track, data, stepSeconds, hits);   // its MIDI OUT, when it has one
+        if (Sequencer::kindOf(track) == Sequencer::Kind::midi) {
+            trackEnv[i] = level;
+            hitEnv = std::max(hitEnv, level);
+            continue;
+        }
         if (data.inputMod != 0)
             engine.inputMod(track, data.inputMod, data.inputModDepth, stepSeconds);
         if (Sequencer::kindOf(track) == Sequencer::Kind::sampler) {
@@ -457,6 +617,46 @@ float App::triggerSample(int track, const Track::Step& data, double stepSeconds,
     for (int h = 0; h < hits; ++h)
         engine.sampleNoteOn(slot, note, velocity, stepSeconds * h / hits);
     return static_cast<float>(velocity) / 127.0f * data.level;
+}
+
+void App::triggerMidi(int track, const Track::Step& data, double stepSeconds, int hits)
+{
+    auto P = [&](int which) -> const Parameter& { return params.at(trackParamIndex(track, which)); };
+    const int destination = P(pMidiDest).intValue();
+    if (destination == MidiHub::off)
+        return;
+    const int channel = P(pMidiChannel).intValue();
+    const bool midiTrack = Sequencer::kindOf(track) == Sequencer::Kind::midi;
+    const std::size_t t = static_cast<std::size_t>(track);
+    if (midiCutoff.size() != sequencer.tracks().size()) {
+        midiCutoff.assign(sequencer.tracks().size(), -1);
+        midiReso.assign(sequencer.tracks().size(), -1);
+    }
+    // A MIDI track's CUT and RESO offsets go out as the usual brightness and resonance
+    // controllers, around their middle; a step without them puts back the middle, but only if
+    // an earlier step moved it, so a synth's own knob is left alone otherwise.
+    if (midiTrack) {
+        auto tone = [&](int number, float offset, std::vector<int>& last) {
+            const int value = std::clamp(64 + static_cast<int>(std::lround(offset * 63.0f)), 0, 127);
+            if (offset != 0.0f || (last[t] >= 0 && last[t] != value)) {
+                if (value != last[t])
+                    midiHub.controller(destination, channel, number, value);
+                last[t] = value;
+            }
+        };
+        tone(74, data.cutoff, midiCutoff);
+        tone(71, data.reso, midiReso);
+    }
+    // the step's level scales the velocity: a MIDI track's own, a sampler track's, else 100
+    const int base = midiTrack ? P(pMidiVelocity).intValue()
+                     : Sequencer::kindOf(track) == Sequencer::Kind::sampler ? params.at(trackParamIndex(track, pVelocity)).intValue() : 100;
+    const int velocity = std::clamp(static_cast<int>(std::lround(static_cast<float>(base) * data.level)), 1, 127);
+    const int key = P(pMidiNote).intValue() + data.pitch;
+    // the gate is a share of the (sub-)step; the step's DECAY lengthens or shortens it
+    const float gate = std::clamp((midiTrack ? P(pMidiGate).value() : 0.5f) * (1.0f + data.decay), 0.05f, 1.0f);
+    const double sub = stepSeconds / hits;
+    for (int h = 0; h < hits; ++h)
+        midiHub.note(destination, channel, key, velocity, sub * h, sub * gate);
 }
 
 void App::triggerDrum(int track, const Track::Step& data, double stepSeconds, int hits)
@@ -523,6 +723,24 @@ void App::registerParameters()
         params.add(p + ".level", "Level", ParamKind::real, -60, 6, 0.5f, 0, ParamRole::trackLevel, i);
         params.add(p + ".pan", "Pan", ParamKind::real, -1, 1, 0.02f, 0, ParamRole::trackPan, i);
         params.add(p + ".solo", "Solo", ParamKind::boolean, 0, 1, 1, 0, ParamRole::trackSolo, i);
+        // MIDI OUT: where the steps also go as notes. Off on the audio tracks until chosen; a
+        // MIDI track starts on EXT A. A drum synth track's note starts on its voice's GM-ish key.
+        {
+            const Sequencer::Kind kind = Sequencer::kindOf(i);
+            std::vector<std::string> destinations;
+            for (int d = 0; d < MidiHub::destinationCount; ++d)
+                destinations.emplace_back(MidiHub::destinationName(d));
+            params.add(p + ".midi.dest", "MIDI Out", ParamKind::option, 0, static_cast<float>(MidiHub::destinationCount - 1), 1,
+                       kind == Sequencer::Kind::midi ? static_cast<float>(MidiHub::extA) : 0.0f, ParamRole::none, i, destinations);
+            params.add(p + ".midi.channel", "MIDI Ch", ParamKind::integer, 1, 16, 1, 1, ParamRole::none, i);
+            const float key = kind == Sequencer::Kind::midi ? 60.0f : static_cast<float>(36 + Sequencer::slotOf(i) % 16);
+            params.add(p + ".midi.note", "MIDI Note", ParamKind::integer, 0, 127, 1, key, ParamRole::none, i);
+            if (kind == Sequencer::Kind::midi) {
+                params.add(p + ".midi.velocity", "Velocity", ParamKind::integer, 1, 127, 1, 100, ParamRole::none, i);
+                params.add(p + ".midi.gate", "Gate", ParamKind::real, 0.05f, 1.0f, 0.05f, 0.5f, ParamRole::none, i);
+                continue;
+            }
+        }
 
         if (Sequencer::kindOf(i) == Sequencer::Kind::drumSynth) {
             const int voice = Sequencer::slotOf(i);
@@ -647,6 +865,10 @@ void App::applyParameter(const Parameter& param)
     case ParamRole::inputMix:
     case ParamRole::inputSend:
     case ParamRole::masterLevel:
+    case ParamRole::tb303Knob:
+    case ParamRole::tb303Step:
+    case ParamRole::tb303Mix:
+    case ParamRole::stardustCc:
         sendToEngine(param);
         break;
     default:
@@ -783,6 +1005,40 @@ void App::sendToEngine(const Parameter& param)
     case ParamRole::masterLevel:
         engine.setMasterLevel(param.value() > param.min() + 0.05f ? std::pow(10.0f, param.value() / 20.0f) : 0.0f);
         break;
+    case ParamRole::tb303Knob:
+        engine.setTb303Param(index / Tb303::paramCount, index % Tb303::paramCount,
+                             Tb303::toUnits(index % Tb303::paramCount, param.value()));
+        break;
+    case ParamRole::tb303Step: {
+        // a step is five parameters; whichever moved, send the step whole
+        const int voice = index / (Tb303::steps * 5);
+        const int step = (index / 5) % Tb303::steps;
+        const std::string q = "tb303." + std::to_string(voice + 1) + ".step." + std::to_string(step + 1);
+        const Parameter* key = params.find(q + ".key");
+        const Parameter* oct = params.find(q + ".oct");
+        const Parameter* accent = params.find(q + ".accent");
+        const Parameter* slide = params.find(q + ".slide");
+        const Parameter* gate = params.find(q + ".gate");
+        if (key && oct && accent && slide && gate)
+            engine.setTb303Step(voice, step, key->intValue(), oct->intValue(), accent->boolValue(), slide->boolValue(),
+                                gate->boolValue());
+        break;
+    }
+    case ParamRole::stardustCc:
+        externalFx.setCc(index + 1, stardust::ccValue(index, param.value()));
+        break;
+    case ParamRole::tb303Mix: {
+        const std::string p = "tb303." + std::to_string(index / 3 + 1);
+        const Parameter* level = params.find(p + ".level");
+        const Parameter* pan = params.find(p + ".pan");
+        const Parameter* mute = params.find(p + ".mute");
+        if (!level || !pan || !mute)
+            break;
+        const float gain = mute->boolValue() || level->value() <= level->min() + 0.05f
+                               ? 0.0f : std::pow(10.0f, level->value() / 20.0f);
+        engine.setTb303Mix(index / 3, gain * std::min(1.0f, 1.0f - pan->value()), gain * std::min(1.0f, 1.0f + pan->value()));
+        break;
+    }
     default:
         break;
     }
@@ -843,13 +1099,60 @@ void App::registerMixerParameters(int tracks)
         params.add(std::string("input.send.") + static_cast<char>('a' + b), "Send", ParamKind::real, 0, 1, 0.02f, 0,
                    ParamRole::inputSend, b);
     params.add("master.level", "Level", ParamKind::real, -60, 6, 0.5f, 0, ParamRole::masterLevel, 0);
+
+    // The two 303s: knobs as 0..1 positions (Tb303 maps them to their units), their place in
+    // the mix, and the 16 steps of each pattern, so all of it lives in a session.
+    static const char* const knobKeys[Tb303::paramCount] = {"waveform", "tuning", "cutoff", "reso", "envmod",
+                                                            "decay", "accent", "volume", "slide"};
+    for (int v = 0; v < Engine::tb303Count; ++v) {
+        const std::string p = "tb303." + std::to_string(v + 1);
+        for (int k = 0; k < Tb303::paramCount; ++k)
+            params.add(p + "." + knobKeys[k], Tb303::label(k), ParamKind::real, 0, 1, 0.005f, Tb303::defaultPosition(k),
+                       ParamRole::tb303Knob, v * Tb303::paramCount + k);
+        params.add(p + ".level", "Level", ParamKind::real, -60, 6, 0.5f, 0, ParamRole::tb303Mix, v * 3);
+        params.add(p + ".pan", "Pan", ParamKind::real, -1, 1, 0.02f, 0, ParamRole::tb303Mix, v * 3 + 1);
+        params.add(p + ".mute", "Mute", ParamKind::boolean, 0, 1, 1, 0, ParamRole::tb303Mix, v * 3 + 2);
+        for (int s = 0; s < Tb303::steps; ++s) {
+            const std::string q = p + ".step." + std::to_string(s + 1);
+            const int base = (v * Tb303::steps + s) * 5;
+            params.add(q + ".key", "Key", ParamKind::integer, 0, 12, 1, 0, ParamRole::tb303Step, base);
+            params.add(q + ".oct", "Octave", ParamKind::integer, -1, 1, 1, 0, ParamRole::tb303Step, base + 1);
+            params.add(q + ".accent", "Accent", ParamKind::boolean, 0, 1, 1, 0, ParamRole::tb303Step, base + 2);
+            params.add(q + ".slide", "Slide", ParamKind::boolean, 0, 1, 1, 0, ParamRole::tb303Step, base + 3);
+            params.add(q + ".gate", "Gate", ParamKind::boolean, 0, 1, 1, 0, ParamRole::tb303Step, base + 4);
+        }
+    }
+
+    // Each board voice's MIDI OUT: where the roll on it, and the 1601 when it plays it, send
+    // their notes. ODDY is the board itself, as before; anything else takes them to MIDI hardware.
+    {
+        std::vector<std::string> destinations;
+        for (int d = 0; d < MidiHub::destinationCount; ++d)
+            destinations.emplace_back(MidiHub::destinationName(d));
+        for (int v = 0; v < SynthPlayer::voiceCount; ++v) {
+            const std::string p = "synth.v" + std::to_string(v + 1) + ".midi";
+            params.add(p + ".dest", "MIDI Out", ParamKind::option, 0, static_cast<float>(MidiHub::destinationCount - 1), 1,
+                       static_cast<float>(MidiHub::oddy), ParamRole::none, v, destinations);
+            params.add(p + ".channel", "MIDI Ch", ParamKind::integer, 1, 16, 1, static_cast<float>(v + 1), ParamRole::none, v);
+        }
+    }
+
+    // The outboard Stardust: one plugin on the effects stick, so its values are global. They
+    // go out as CC 1-22 and live in the session; the defaults are the stick's own program.
+    for (int i = 0; i < stardust::paramCount; ++i) {
+        const stardust::Param& s = stardust::param(i);
+        const std::string label = std::string(stardust::groupName(s.group)).substr(0, std::string(stardust::groupName(s.group)).find(' ')) + " " + s.label;
+        if (s.options > 0)
+            params.add(std::string("stardust.") + s.key, label, ParamKind::option, 0, static_cast<float>(s.options - 1), 1, s.def,
+                       ParamRole::stardustCc, i, {"OFF", "2 POLE", "4 POLE", "8 POLE"});
+        else
+            params.add(std::string("stardust.") + s.key, label, ParamKind::real, 0, 1, 1.0f / 127.0f, s.def, ParamRole::stardustCc, i);
+    }
 }
 
-SequencerView& App::viewOfTrack(int track)
+SequencerView& App::viewOfTrack(int /*track*/)
 {
-    if (Sequencer::kindOf(track) == Sequencer::Kind::sampler)
-        return samplerView;
-    return drumSynthView;
+    return x0xView;   // every kind of track is on the x0x screen
 }
 
 void App::retryEngine()
@@ -894,7 +1197,7 @@ void App::runModulation()
         return;
     ModMatrix::ControlInputs in;
     if (modMatrix.usesControls()) {
-        controlProbe.want();   // keeps the bus threads reading while a route needs them
+        controlProbe.want(modMatrix.usesHat());   // keeps the buses a route needs reading, and only those
         const ControlProbe::Snapshot s = controlProbe.snapshot();
         in.neoSlider = s.neoPresent;
         in.neo = static_cast<float>(s.neoValue) / 1023.0f;
@@ -1024,6 +1327,31 @@ void App::attachSettings()
         seen.y = lastTouchY;
         return seen;
     };
+    hooks.midiDestinationsChanged = [this] { midiHub.reconnect(); };
+    // the roll's and the 1601's notes: to the board, or to the voice's MIDI OUT
+    odyssey.setNoteRoute([this](int voice, int note, int velocity) {
+        const std::pair<int, int> key{voice, note};
+        if (velocity == 0) {   // an end: where its start went
+            const auto it = routedNotes.find(key);
+            if (it == routedNotes.end())
+                return false;   // it started on the board
+            midiHub.noteOff(it->second.first, it->second.second, note);
+            routedNotes.erase(it);
+            return true;
+        }
+        const std::string p = "synth.v" + std::to_string(voice + 1) + ".midi";
+        const Parameter* dest = params.find(p + ".dest");
+        const Parameter* channel = params.find(p + ".channel");
+        const int d = dest ? dest->intValue() : MidiHub::oddy;
+        if (d == MidiHub::oddy)
+            return false;
+        if (d != MidiHub::off) {
+            const int ch = channel ? channel->intValue() : 1;
+            midiHub.noteOn(d, ch, note, velocity);
+            routedNotes[key] = {d, ch};
+        }
+        return true;   // OFF: silent
+    });
     settingsView.attach(std::move(hooks));
 }
 
@@ -1158,6 +1486,17 @@ int App::run()
 {
     if (!init())
         return 1;
+    for (const std::string& kind : options.addTracks)
+        sequencer.addTrack(kind == "midi" ? Sequencer::Kind::midi : kind == "drumsynth" ? Sequencer::Kind::drumSynth
+                                                                                         : Sequencer::Kind::sampler);
+    for (const std::string& set : options.sets) {   // after init: every parameter exists by now
+        const std::size_t eq = set.find('=');
+        Parameter* param = eq == std::string::npos ? nullptr : params.find(set.substr(0, eq));
+        if (param)
+            param->set(std::strtof(set.c_str() + eq + 1, nullptr));
+        else
+            std::fprintf(stderr, "--set %s: no such parameter\n", set.c_str());
+    }
 
     const bool screenshot = !options.screenshotPath.empty();
     auto lastInput = std::chrono::steady_clock::now();

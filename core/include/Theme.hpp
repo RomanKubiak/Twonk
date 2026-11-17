@@ -35,6 +35,9 @@ public:
 
     /// @brief Convert a design-space length to device pixels at the current scale.
     static float px(float designPixels) { return designPixels * currentScale; }
+    /// @brief Set the scale @ref px uses, without touching the ImGui style: for switching
+    ///        between two screens whose contexts already hold their own styles.
+    static void setScale(float uiScale) { currentScale = uiScale; }
 
     static ImU32 background();        ///< @brief The page background colour.
     static ImU32 ink(float alpha);   ///< @brief The ink colour at @p alpha opacity.

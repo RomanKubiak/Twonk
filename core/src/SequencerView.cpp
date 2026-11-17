@@ -90,6 +90,14 @@ SequencerView::SequencerView(Sequencer& sequencer, Parameters& params, Sequencer
 {
 }
 
+SequencerView::SequencerView(Sequencer& sequencer, Parameters& params)
+    : sequencer(sequencer)
+    , params(params)
+    , kind(Sequencer::Kind::sampler)
+    , allKinds(true)
+{
+}
+
 void SequencerView::setExpanded(int trackIndex, bool expand, bool /*animate*/)
 {
     editingTrack = expand ? trackIndex : -1;
@@ -141,16 +149,27 @@ void SequencerView::draw(ImVec2 pos, ImVec2 size)
     const float width = size.x;
     ImVec2 rowPos = ImGui::GetCursorScreenPos();
     rowPos.y += Theme::px(rowGap);
-    const std::vector<int> lane = sequencer.lane(kind);  // a copy: a row may remove its track
+    // a copy: a row may remove its track
+    const std::vector<int> lane = allKinds ? sequencer.order() : sequencer.lane(kind);
     for (int i : lane)
         rowPos.y += drawTrackRow(tracks[static_cast<std::size_t>(i)], i, rowPos, width, false);
 
     // the empty space under the last track adds one, while there are any left to add
-    if (static_cast<int>(lane.size()) < Sequencer::capacity) {
+    bool room = static_cast<int>(lane.size()) < Sequencer::capacity;
+    if (allKinds) {
+        room = false;
+        for (int k = 0; k < Sequencer::kindCount; ++k)
+            room = room || static_cast<int>(sequencer.lane(static_cast<Sequencer::Kind>(k)).size()) < Sequencer::capacity;
+    }
+    if (room) {
         const float addH = StepGrid::rowHeight(width);
         ImGui::SetCursorScreenPos(ImVec2(StepGrid::headerX(rowPos.x), rowPos.y));
-        if (widgets::button("addtrack", "+   ADD TRACK", ImVec2(width - 2.0f * StepGrid::margin(), addH)))
-            sequencer.addTrack(kind);
+        if (widgets::button("addtrack", "+   ADD TRACK", ImVec2(width - 2.0f * StepGrid::margin(), addH))) {
+            if (allKinds)
+                addAsk = true;   // which kind: asked over the view
+            else
+                sequencer.addTrack(kind);
+        }
         rowPos.y += addH + Theme::px(rowGap);
     }
     ImGui::SetCursorScreenPos(rowPos);
@@ -170,6 +189,56 @@ void SequencerView::draw(ImVec2 pos, ImVec2 size)
         drawStepMenu(pos, size);
     if (removeAsk >= 0)
         drawRemoveAsk(pos, size);
+    if (addAsk)
+        drawAddAsk(pos, size);
+}
+
+void SequencerView::drawAddAsk(ImVec2 pos, ImVec2 size)
+{
+    ImGui::SetCursorScreenPos(pos);
+    ImGui::BeginChild("addask", size, ImGuiChildFlags_None,
+                      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoBackground);
+    ImDrawList* drawList = ImGui::GetWindowDrawList();
+    const ImU32 veil = (Theme::background() & ~IM_COL32_A_MASK) | (static_cast<ImU32>(210) << IM_COL32_A_SHIFT);
+    drawList->AddRectFilled(pos, ImVec2(pos.x + size.x, pos.y + size.y), veil);
+
+    const float pad = Theme::px(14.0f);
+    const float buttonH = Theme::px(64.0f);
+    const ImVec2 panelSize(std::min(size.x - 2.0f * pad, Theme::px(560.0f)), Theme::px(150.0f));
+    const ImVec2 p0(pos.x + (size.x - panelSize.x) * 0.5f, pos.y + (size.y - panelSize.y) * 0.5f);
+    const ImVec2 p1(p0.x + panelSize.x, p0.y + panelSize.y);
+
+    // a tap outside the panel adds nothing
+    ImGui::SetCursorScreenPos(pos);
+    ImGui::SetNextItemAllowOverlap();
+    if (ImGui::InvisibleButton("addoutside", size) && widgets::isTap()) {
+        const ImVec2 m = ImGui::GetIO().MousePos;
+        if (m.x < p0.x || m.x > p1.x || m.y < p0.y || m.y > p1.y)
+            addAsk = false;
+    }
+    drawList->AddRectFilled(p0, p1, Theme::background(), Theme::px(9.0f));
+    drawList->AddRect(p0, p1, Theme::ink(Theme::outlineAlpha), Theme::px(9.0f), Theme::px(2.0f));
+    widgets::textCentered(ImVec2(p0.x, p0.y + pad), ImVec2(p1.x, p0.y + pad + Theme::px(24.0f)), "ADD A TRACK", Theme::px(18.0f),
+                          Theme::ink(Theme::textAlpha));
+
+    struct Choice { const char* label; Sequencer::Kind kind; };
+    constexpr Choice choices[] = {{"SAMPLER", Sequencer::Kind::sampler}, {"DRUMSYNTH", Sequencer::Kind::drumSynth},
+                                  {"MIDI", Sequencer::Kind::midi}};
+    const float buttonW = (panelSize.x - 4.0f * pad) / 3.0f;
+    const float by = p1.y - pad - buttonH;
+    for (int c = 0; c < 3; ++c) {
+        const bool full = static_cast<int>(sequencer.lane(choices[c].kind).size()) >= Sequencer::capacity;
+        ImGui::SetCursorScreenPos(ImVec2(p0.x + pad + static_cast<float>(c) * (buttonW + pad), by));
+        ImGui::PushID(c);
+        ImGui::BeginDisabled(full);
+        if (widgets::button("addkind", full ? "FULL" : choices[c].label, ImVec2(buttonW, buttonH))) {
+            sequencer.addTrack(choices[c].kind);
+            addAsk = false;
+        }
+        ImGui::EndDisabled();
+        ImGui::PopID();
+    }
+    ImGui::EndChild();
 }
 
 void SequencerView::drawRemoveAsk(ImVec2 pos, ImVec2 size)
@@ -588,6 +657,33 @@ float SequencerView::drawCommonRows(int index, float tx, float ty, float tw)
             division.set(static_cast<float>(i));
         ImGui::PopID();
     }
+    ty += rowH + gap;
+
+    // MIDI OUT: where the steps also go as notes, on which channel, at which note
+    Parameter& dest = P(pMidiDest);
+    Parameter& channel = P(pMidiChannel);
+    Parameter& note = P(pMidiNote);
+    widgets::textLeft(ImVec2(tx, ty), ImVec2(tx + labelW, ty + rowH), "MIDI OUT", Theme::px(12.0f), labelColor);
+    const float cw = (tw - labelW - 2.0f * gap) / 3.0f;
+    ImGui::SetCursorScreenPos(ImVec2(tx + labelW, ty));
+    int d = dest.intValue();
+    const std::vector<std::string>& names = dest.options();
+    if (widgets::choice("mididest", "MIDI OUT", d, static_cast<int>(names.size()),
+                        [&names](int i) { return names[static_cast<std::size_t>(i)]; }, ImVec2(cw, rowH)))
+        dest.set(static_cast<float>(d));
+    ImGui::BeginDisabled(d == 0);
+    ImGui::SetCursorScreenPos(ImVec2(tx + labelW + cw + gap, ty));
+    int ch = channel.intValue();
+    if (widgets::choiceRange("midich", "MIDI CHANNEL", ch, 1, 16, "CH %d", ImVec2(cw, rowH)))
+        channel.set(static_cast<float>(ch));
+    ImGui::SetCursorScreenPos(ImVec2(tx + labelW + 2.0f * (cw + gap), ty));
+    int key = note.intValue();
+    if (widgets::choice("midinote", "MIDI NOTE", key, 128, [](int k) {
+            static constexpr const char* names[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+            return std::string(names[k % 12]) + std::to_string(k / 12 - 1) + "  (" + std::to_string(k) + ")";
+        }, ImVec2(cw, rowH)))
+        note.set(static_cast<float>(key));
+    ImGui::EndDisabled();
     return ty + rowH;
 }
 

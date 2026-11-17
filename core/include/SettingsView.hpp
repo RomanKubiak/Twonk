@@ -39,6 +39,7 @@ public:
         std::function<std::string()> sessionsDir;                    ///< where sessions are kept now
         std::function<void(const std::string&)> setSessionsDir;      ///< move them, "" = the default
         std::function<TouchSeen()> touch;                            ///< the touch panel as the App sees it
+        std::function<void()> midiDestinationsChanged;               ///< an EXT port was chosen: reconnect
     };
 
     /// @brief Construct over the parts it configures (not owned; must outlive the view).
@@ -47,18 +48,22 @@ public:
     /// @brief Give it the App's side of things. Call before the first draw.
     void attach(Hooks hooks);
 
-    /// @brief Show tab @p index: 0 AUDIO, 1 MIDI, 2 CONTROL, 3 LOCATIONS, 4 UI.
+    /// @brief Show tab @p index: 0 AUDIO, 1 MIDI, 2 CONTROL, 3 LOCATIONS, 4 UI, 5 MOD.
     void setTab(int index);
+    /// @brief The MOD screen, shown as the MOD tab until the second display takes it (not owned).
+    void setModView(View* view) { modView = view; }
 
-    const char* name() const override { return "SETTINGS"; }
+    const char* name() const override { return "CONFIG"; }
+    const char* alias() const override { return "settings"; }   ///< what --view and the scripts call it
     void draw(ImVec2 pos, ImVec2 size) override;
 
 private:
-    enum class Tab { audio, midi, control, locations, ui };
+    enum class Tab { audio, midi, control, locations, ui, mod };
+    View* modView = nullptr;   ///< See @ref setModView.
 
     void refresh();                                   ///< @brief Re-read the device, port and folder lists.
     void drawAudio(ImVec2 pos, float width);
-    void drawMidi(ImVec2 pos, float width);
+    float drawMidi(ImVec2 pos, float width);   ///< @return the y below its last row
     void drawControl(ImVec2 pos, float width);
     void drawLocations(ImVec2 pos, float width);
     void drawUi(ImVec2 pos, float width);

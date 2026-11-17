@@ -16,7 +16,8 @@ public:
     /// @brief Construct over the visualizer control and the source catalog (not owned).
     VideoView(VideoControl& video, ModSources& sources);
 
-    const char* name() const override { return "VIDEO"; }
+    const char* name() const override { return "VJ"; }
+    const char* alias() const override { return "video"; }   ///< what --view and the scripts call it
     void draw(ImVec2 pos, ImVec2 size) override;
 
     /// @brief Open a parameter's route editor, or the overview for @p slot < 0.

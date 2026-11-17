@@ -4,6 +4,7 @@
 #include "MidiNames.hpp"
 #include "DrumSynth.hpp"
 #include "Sequencer.hpp"
+#include "Tb303.hpp"
 #include "SfzEngine.hpp"
 #include "SpscQueue.hpp"
 
@@ -87,6 +88,10 @@ struct Engine::Impl {
     std::unique_ptr<RtMidiOut> midiOut;     ///< MIDI out to the Teensy/RP2350 (opened later).
     SfzEngine sfz;                          ///< The SFZ sample engine (liquidsfz).
     DrumSynth drums;                        ///< The drum synth voices.
+    std::array<Tb303, tb303Count> tb303;    ///< The 303s, each with its acid sequencer.
+    std::array<std::atomic<float>, tb303Count * 2> tb303Gain{};   ///< left, right per voice
+    std::array<float, tb303Count * 2> tb303Current{};             ///< audio thread: gains as they are
+    std::vector<float> tb303Buffer = std::vector<float>(8192);    ///< one voice's block
     ChannelMixer mixer;                     ///< Inserts, faders, sends and buses of every track.
     SpscQueue<NoteEvent, 1024> events;      ///< Control thread -> audio thread triggers.
     /// @brief Delayed events waiting on the audio thread (ratchet sub-hits); @c delay counts down.
@@ -234,6 +239,28 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
     clock.lap(2);  // sampler (and its tracks' mixer work)
     impl->drums.render(out, frameCount, channels);
     clock.lap(3);  // drum synth (and its tracks' mixer work)
+    // the 303s: always rendered, so their sequencers keep time with the transport even when
+    // a voice is out of the mix; an idle Open303 costs next to nothing
+    for (int v = 0; v < tb303Count; ++v) {
+        const ma_uint32 n = std::min<ma_uint32>(frameCount, static_cast<ma_uint32>(impl->tb303Buffer.size()));
+        impl->tb303[static_cast<std::size_t>(v)].render(impl->tb303Buffer.data(), n);
+        float& l = impl->tb303Current[static_cast<std::size_t>(2 * v)];
+        float& r = impl->tb303Current[static_cast<std::size_t>(2 * v + 1)];
+        const float targetL = impl->tb303Gain[static_cast<std::size_t>(2 * v)].load(std::memory_order_relaxed);
+        const float targetR = impl->tb303Gain[static_cast<std::size_t>(2 * v + 1)].load(std::memory_order_relaxed);
+        if (l == 0.0f && r == 0.0f && targetL == 0.0f && targetR == 0.0f)
+            continue;
+        const float stepL = (targetL - l) / static_cast<float>(n), stepR = (targetR - r) / static_cast<float>(n);
+        for (ma_uint32 i = 0; i < n; ++i) {
+            l += stepL;
+            r += stepR;
+            const float s = impl->tb303Buffer[i];
+            out[i * channels] += s * l;
+            if (channels > 1) out[i * channels + 1] += s * r;
+        }
+        l = targetL;
+        r = targetR;
+    }
     impl->mixer.addInput(out, frameCount, channels);    // the input, if its fader or a send is up
     impl->mixer.endBlock(out, frameCount, channels);    // the send buses
     clock.lap(4);  // buses
@@ -372,6 +399,15 @@ bool Engine::start()
 /// @param[in,out] config device config; its playback id is set to the card that opened.
 /// @param[out] id storage for that id, which @p config points into.
 /// @return the opened card's name, or "" if none would open.
+/// @brief Whether a card is the core's own USB gadget (the Stardust link, "UAC2_Gadget"). It is
+///        never the main interface: with the effects stick unplugged nothing clocks it, so a
+///        stream on it stalls - and the engine waiting on it froze the whole UI. ExternalFx
+///        opens it itself, only while a STARDUST insert uses it.
+static bool isGadget(const ma_device_info& info)
+{
+    return std::strstr(info.name, "UAC2") != nullptr;
+}
+
 static std::string openFirstCard(ma_context& context, ma_device_config& config, ma_device_id& id,
                                  ma_device& device)
 {
@@ -380,7 +416,7 @@ static std::string openFirstCard(ma_context& context, ma_device_config& config, 
     if (ma_context_get_devices(&context, &playback, &count, nullptr, nullptr) != MA_SUCCESS)
         return {};
     for (ma_uint32 i = 0; i < count; ++i) {
-        if (playback[i].id.alsa[0] != ':')  // hardware cards only, as in audioDevices()
+        if (playback[i].id.alsa[0] != ':' || isGadget(playback[i]))  // hardware cards only, as in audioDevices()
             continue;
         id = playback[i].id;
         config.playback.pDeviceID = &id;
@@ -440,6 +476,7 @@ bool Engine::start(const Config& config)
     // Prepare the sample engine before the callback can run.
     impl->sfz.setOutputSampleRate(activeSampleRate);
     impl->drums.setSampleRate(activeSampleRate);
+    for (Tb303& tb : impl->tb303) tb.setSampleRate(activeSampleRate);
     impl->mixer.setSampleRate(activeSampleRate);
     impl->analysis.setSampleRate(activeSampleRate);
     impl->outputMeter.setSampleRate(activeSampleRate);
@@ -561,6 +598,35 @@ void Engine::setDrumParam(int voice, int param, float value)
 void Engine::setSend(int track, int bus, float gain)
 {
     impl->mixer.setSend(track, bus, gain);
+}
+
+void Engine::setTb303Param(int voice, int param, float value)
+{
+    if (voice >= 0 && voice < tb303Count) impl->tb303[static_cast<std::size_t>(voice)].setParam(param, value);
+}
+
+void Engine::setTb303Step(int voice, int step, int key, int octave, bool accent, bool slide, bool gate)
+{
+    if (voice < 0 || voice >= tb303Count) return;
+    Tb303::Step s;
+    s.key = key;
+    s.octave = octave;
+    s.accent = accent;
+    s.slide = slide;
+    s.gate = gate;
+    impl->tb303[static_cast<std::size_t>(voice)].setStep(step, s);
+}
+
+void Engine::setTb303Mix(int voice, float gainLeft, float gainRight)
+{
+    if (voice < 0 || voice >= tb303Count) return;
+    impl->tb303Gain[static_cast<std::size_t>(2 * voice)].store(gainLeft, std::memory_order_relaxed);
+    impl->tb303Gain[static_cast<std::size_t>(2 * voice + 1)].store(gainRight, std::memory_order_relaxed);
+}
+
+void Engine::setTb303Transport(bool running, double bpm)
+{
+    for (Tb303& tb : impl->tb303) tb.setTransport(running, bpm);
 }
 
 void Engine::setInputMix(float gainLeft, float gainRight)
@@ -704,7 +770,7 @@ std::vector<Engine::AudioDevice> Engine::audioDevices()
         // plain word for the virtual PCMs (null, default, pulse, jack, rate converters, up/downmix,
         // ...), which are noise in a device picker. playbackInfos stays in sync with the result so
         // setAudioDevice()'s index is valid.
-        if (playback[i].id.alsa[0] != ':')
+        if (playback[i].id.alsa[0] != ':' || isGadget(playback[i]))
             continue;
         impl->playbackInfos.push_back(playback[i]);  // copy for a stable id across frames
         result.push_back({playback[i].name, playback[i].isDefault != 0});
@@ -747,6 +813,7 @@ bool Engine::setAudioDevice(int index)
     impl->analysis.setSampleRate(activeSampleRate);
     impl->sfz.setOutputSampleRate(activeSampleRate);
     impl->drums.setSampleRate(activeSampleRate);
+    for (Tb303& tb : impl->tb303) tb.setSampleRate(activeSampleRate);
     impl->mixer.setSampleRate(activeSampleRate);
     impl->outputMeter.setSampleRate(activeSampleRate);
     impl->outputLoudness.configure(activeSampleRate, activeChannels);
@@ -780,7 +847,7 @@ std::vector<Engine::AudioDevice> Engine::audioInputs()
     if (ma_context_get_devices(&impl->context, nullptr, nullptr, &inputs, &count) != MA_SUCCESS)
         return result;
     for (ma_uint32 i = 0; i < count; ++i) {
-        if (inputs[i].id.alsa[0] != ':')  // hardware cards only, as for the outputs
+        if (inputs[i].id.alsa[0] != ':' || isGadget(inputs[i]))  // hardware cards only, as for the outputs
             continue;
         impl->captureInfos.push_back(inputs[i]);
         result.push_back({inputs[i].name, inputs[i].isDefault != 0});

@@ -109,6 +109,12 @@ bool ModMatrix::usesControls() const
     return std::any_of(list.begin(), list.end(), [](const Route& r) { return isControl(r.source) || isControl(r.destination); });
 }
 
+bool ModMatrix::usesHat() const
+{
+    const auto onHat = [](const std::string& key) { return key.rfind("ctl:hat.", 0) == 0 || key.rfind("ctl:dac.", 0) == 0; };
+    return std::any_of(list.begin(), list.end(), [&](const Route& r) { return onHat(r.source) || onHat(r.destination); });
+}
+
 std::vector<ModMatrix::Endpoint> ModMatrix::sources(const Parameters& params)
 {
     std::vector<Endpoint> out{{"", "OFF"}};

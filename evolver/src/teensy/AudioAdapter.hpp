@@ -16,25 +16,23 @@ namespace evolver {
 static_assert(static_cast<int>(AUDIO_SAMPLE_RATE_EXACT) == sampleRate,
               "AUDIO_SAMPLE_RATE_EXACT must match evolver::sampleRate");
 
-/// @brief An AudioStream_F32 that renders the engine and takes the audio input.
+/// @brief An AudioStream_F32 that renders the engine across every output.
 ///
 /// The float library rather than the stock one, for one reason that matters:
 /// its I2S path carries 32-bit words and scales from float by 2^31, where the
 /// stock library's carries 16. The Evolver's own converters are 24-bit, so a
 /// 16-bit link was the one place this build threw away more than the hardware
-/// does.
+/// does. The quad classes keep that resolution across both boards.
 ///
-/// Two inputs and two outputs: the inputs are the external audio the Evolver
-/// can process instead of, or alongside, its own oscillators.
+/// Four in and four out, which is two Rev D shields. The channel counts come
+/// from @ref outputChannels rather than from the number four, so a pair of
+/// 4x4 boards would be a constant and a different I2S class, not a rewrite.
 class AudioAdapter : public AudioStream_F32 {
 public:
     /// @brief Construct the adapter around an engine.
     /// @param engineIn the engine to render; it must outlive this object.
-    /// @note The sample rate and block size reach the library through
-    ///       @ref AudioSettings_F32 on the I2S blocks and the memory pool, not
-    ///       through here.
     explicit AudioAdapter(Engine& engineIn)
-        : AudioStream_F32(2, inputQueue), engine(engineIn) {}
+        : AudioStream_F32(inputPairs * 2, inputQueue), engine(engineIn) {}
 
     /// @brief Render one block, after passing on any external audio.
     /// @note Called from the audio interrupt: nothing here may allocate or block.
@@ -42,7 +40,7 @@ public:
 
 private:
     Engine& engine;
-    audio_block_f32_t* inputQueue[2] = {nullptr, nullptr};
+    audio_block_f32_t* inputQueue[inputPairs * 2] = {};
     float silence[audioBlock] = {};
 };
 

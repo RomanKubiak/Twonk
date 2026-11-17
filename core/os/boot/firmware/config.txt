@@ -51,3 +51,9 @@ otg_mode=1
 
 [cm5]
 dtoverlay=dwc2,dr_mode=host
+
+[pi4]
+# groovecan: USB-C as a USB device (audio + MIDI gadget for the effects host)
+dtoverlay=dwc2,dr_mode=peripheral
+
+[all]

@@ -4,6 +4,7 @@
 #include "Proto.hpp"
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -69,6 +70,11 @@ public:
 
     void noteOn(int voice, int note, int velocity);  ///< @brief Press a key on @p voice.
     void noteOff(int voice, int note);               ///< @brief Release a key on @p voice.
+    /// @brief Where a voice's notes go instead of the board: called with every note on (velocity
+    ///        > 0) and off (0); returning true means it was dealt with and the board gets nothing.
+    ///        The roll and the 1601 play through here, so this routes both to MIDI hardware.
+    using NoteRoute = std::function<bool(int voice, int note, int velocity)>;
+    void setNoteRoute(NoteRoute route);
     void allNotesOff();                              ///< @brief Release everything, every voice.
 
     /// @brief Set a parameter from a wire value.

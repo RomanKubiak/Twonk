@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+class ExternalFx;
 class Parameter;
 class Parameters;
 class SamplePacks;
@@ -24,10 +25,13 @@ public:
     /// @brief Construct over the engine it meters and the state its strips edit (none owned).
     MixerView(Engine& engine, Sequencer& sequencer, Parameters& params, SamplePacks& packs);
 
-    const char* name() const override { return "MIXER"; }
+    const char* name() const override { return "MIX"; }
+    const char* alias() const override { return "mixer"; }   ///< what --view and the scripts call it
 
     /// @brief Open an effects page: a track; bus b as trackCount + b; then the mix; then the input. -1 closes it.
-    void openEffects(int target) { fxTarget = target; }
+    void openEffects(int target, int page = 0) { fxTarget = target; fxPage = page; }
+    /// @brief The link to the effects stick, for the STARDUST page's status (not owned).
+    void setExternal(const ExternalFx* link) { external = link; }
     void draw(ImVec2 pos, ImVec2 size) override;
 
 private:
@@ -60,6 +64,10 @@ private:
     bool hasEffects(const std::string& owner) const;
     /// @brief The effects page of @ref fxTarget, over the whole view.
     void drawEffects(ImVec2 pos, ImVec2 size);
+    /// @brief Whether any insert of @p owner runs the outboard Stardust.
+    bool usesStardust(const std::string& owner) const;
+    /// @brief The Stardust page: the plugin's 22 values in its five sections, and the link's state.
+    void drawStardust(ImVec2 pos, ImVec2 size);
     /// @brief A channel strip page: the EQ (@p stage 0) or compressor (1) of a bus or the master.
     void drawStripStage(const std::string& owner, int stripOwner, int stage, ImVec2 pos, ImVec2 size);
     /// @brief How many insert slots of @p owner to list: up to the last effect, plus one empty slot.
@@ -82,4 +90,5 @@ private:
     int fxTarget = -1;          ///< Effects page showing (see @ref openEffects), or -1.
     int fxPage = 0;             ///< Page of a bus's or the mix's effects: inserts, EQ, compressor.
     float reductionShown = 0.0f;///< Gain reduction on the meter, falling back slowly.
+    const ExternalFx* external = nullptr;  ///< The effects stick's link, for its status.
 };
