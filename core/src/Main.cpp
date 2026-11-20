@@ -25,6 +25,7 @@ void printUsage(const char* program)
                 "  --synth-page N          show page N of the drum synth's properties (0-based)\n"
                 "  --effects N             open the mixer effects of track N (0-based; 32-35 = bus A-D; 36 mix; 37 input)\n"
                 "  --fx-page N             ... on page N (0 inserts, 1 EQ, 2 compressor, 3 Stardust)\n"
+                "  --ui-scale X            UI scale of the main screen (default: from the panel's size)\n"
                 "  --set ID=VALUE          set a parameter at launch, e.g. input.fx1.type=6\n"
                 "  --add-track KIND        add a track at launch: sampler, drumsynth or midi\n"
                 "  --video-edit N          open the modulation editor of shader parameter N (0-based)\n"
@@ -68,6 +69,14 @@ int main(int argc, char** argv)
             options.view = argv[++i];
         } else if (std::strcmp(arg, "--effects") == 0 && hasValue) {
             options.effects = std::atoi(argv[++i]);
+        } else if (std::strcmp(arg, "--strip-expand") == 0 && hasValue) {
+            options.stripExpand = std::atoi(argv[++i]);
+        } else if (std::strcmp(arg, "--strip-presets") == 0 && hasValue) {
+            options.stripPresets = std::atoi(argv[++i]);
+        } else if (std::strcmp(arg, "--tb-view") == 0 && hasValue) {
+            options.tbView = std::atoi(argv[++i]);
+        } else if (std::strcmp(arg, "--ui-scale") == 0 && hasValue) {
+            options.uiScale = static_cast<float>(std::atof(argv[++i]));
         } else if (std::strcmp(arg, "--fx-page") == 0 && hasValue) {
             options.effectsPage = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--set") == 0 && hasValue) {

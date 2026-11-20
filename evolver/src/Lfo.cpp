@@ -24,7 +24,7 @@ float Lfo::advance(int frames) {
     const float before = phase;
     phase += increment * static_cast<float>(frames);
     const bool wrapped = phase >= 1.0f;
-    while (phase >= 1.0f) phase -= 1.0f;
+    phase = wrapUnit(phase);
     (void)before;
 
     switch (wave) {

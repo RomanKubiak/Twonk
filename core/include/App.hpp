@@ -15,12 +15,16 @@
 #include "Parameters.hpp"
 #include "SamplePacks.hpp"
 #include "OdysseyLink.hpp"
+#include "EvolverLink.hpp"
+#include "EvolverView.hpp"
 #include "PlaceholderView.hpp"
 #include "AdcCalibration.hpp"
 #include "ControlProbe.hpp"
 #include "ModMatrix.hpp"
 #include "ExternalFx.hpp"
 #include "MidiHub.hpp"
+#include "StripPresets.hpp"
+#include "Tb303Bank.hpp"
 #include "ModView.hpp"
 #include "PositionBar.hpp"
 #include "Prefs.hpp"
@@ -74,6 +78,10 @@ public:
         bool seqNotes = false;      ///< Start with the step sequencer playing the synth.
         int effects = -1;           ///< Track (32-35 = buses A-D, 36 mix, 37 input) whose mixer effects open at launch, or -1.
         int effectsPage = 0;        ///< Page of those effects: 0 inserts, 1 EQ, 2 compressor, 3 Stardust.
+        int stripExpand = -1;       ///< A console strip opened at launch, or -1.
+        int stripPresets = -1;      ///< A strip's presets page opened at launch, or -1.
+        int tbView = 0;             ///< The 303s' sequencer view at launch: 0 STEPS, 1 RANDOM.
+        float uiScale = 0.0f;       ///< UI scale of the main screen; 0 = from the panel's size (see uiScaleFor).
         std::vector<std::string> sets;  ///< "id=value" parameters set at launch (for screenshots).
         std::vector<std::string> addTracks;  ///< Tracks added at launch: "sampler", "drumsynth" or "midi".
         int autosaveSeconds = 30;   ///< How often the state is checked and, if changed, autosaved.
@@ -110,6 +118,8 @@ private:
     /// @brief Send a step to the track's MIDI OUT destination: its notes (ratchets included), and
     ///        on a MIDI track its tone offsets as controllers.
     void triggerMidi(int track, const Track::Step& data, double stepSeconds, int hits);
+    /// @brief The 303s' steps to their MOD sources and MIDI outs. Every frame.
+    void tb303Outputs();
     void pushEngineState();                    ///< @brief Give the engine every parameter it keeps itself.
     void sendToEngine(const Parameter& param); ///< @brief Pass one drum synth, effect, send or bus parameter on.
     void registerMixerParameters(int tracks);  ///< @brief Inserts and sends of every track, and the buses.
@@ -168,6 +178,9 @@ private:
     std::vector<int> lastStep;              ///< Per-track step last triggered, for onset detection.
     std::vector<int> midiCutoff, midiReso;  ///< Per-track controller last sent for a step's tone, -1 = none yet.
     bool wasPlaying = false;                ///< The transport ran last frame (a stop ends the MIDI notes).
+    Tb303Bank tb303Bank;                    ///< The 303s' patterns.
+    StripPresets stripPresets;              ///< Named channel strip settings, beside the preferences.
+    std::array<std::uint32_t, 4> tb303Seen{};   ///< Each 303's step count last frame (a change: a new step).
     /// @brief Roll / 1601 notes sounding on MIDI hardware: voice, note -> destination, channel, so
     ///        each ends where it started even if the voice's MIDI OUT changed meanwhile.
     std::map<std::pair<int, int>, std::pair<int, int>> routedNotes;
@@ -181,6 +194,8 @@ private:
     bool profiling = false;                 ///< GROOVECAN_PROFILE set: print the load every 10 s.
     std::int64_t uiNanos = 0;               ///< UI time since the last report.
     int uiFrames = 0;                       ///< Frames since the last report.
+    std::int64_t submitNanos = 0;           ///< ... of it, handing the frame to the renderer.
+    std::int64_t vertices = 0;              ///< Vertices drawn since the last report.
     std::chrono::steady_clock::time_point profileStart, nextProfile;  ///< Report period.
     int engineRetries = 0;                  ///< Attempts made to open the audio device after a failure.
     std::uint64_t watchedFrames = 0;        ///< Engine::framesRendered when it last moved.
@@ -223,7 +238,11 @@ private:
     SynthView seqView;            ///< The 1601 screen: the step sequencer and where it plays.
     SynthView synthView;          ///< The ODDY screen: the odyssey board's patch pages.
     Tb303View tb303View;          ///< The 303 screen: two Open303 voices, their patterns and knobs.
-    PlaceholderView evolverView;  ///< The EVO screen, for the Evolver engine, to come.
+    EvolverLink evolverLink;      ///< SysEx to and from the Evolvers (the Teensy's two, two external).
+    EvolverView evolverView;      ///< The EVO screen: the Mono Evolver's panel.
+    int evolverParamBase = -1;    ///< Index of "evo.1.0"; the 512 Evolver parameters follow it.
+    void registerEvolverParameters();   ///< @brief The four units' 128 program parameters each.
+    void pollEvolvers();                ///< @brief What the Evolvers sent; a newly found one brought up to date.
     MixerView mixerView;          ///< Track strips and level meters.
     VideoView videoView;          ///< Visualizer shader + modulation routing.
     ModView modView;              ///< The MOD screen.

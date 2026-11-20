@@ -231,27 +231,63 @@ to say whether it worked.
 is the obvious next thing to replace once there are measurements to replace it
 with.
 
-## Memory, and what PSRAM would buy
+## The board: two mono Evolvers
 
-Everything is sized to fit a Teensy 4.1 with nothing added. As built:
+The firmware runs **two separate mono Evolvers**, each on its own MIDI channel,
+its own audio board and its own PSRAM chip:
+
+| instance | MIDI channel | audio board | I2S data out / in | delay memory |
+|---|---|---|---|---|
+| A | 1 | first Rev D (codec at 0x0A) | pin 7 / pin 8 | PSRAM chip 1 (0x70000000) |
+| B | 2 | second Rev D (codec at 0x2A, address pad bridged) | pin 32 / pin 6 | PSRAM chip 2 (0x70800000) |
+
+Each takes its board's **line in** as its external input and plays out of the
+same board's **line out**, so the four inputs and four outputs are two stereo
+pairs, one per Evolver. The boards share MCLK (23), BCLK (21), LRCLK (20) and
+I2C (18, 19). Notes, all-notes-off (CC 120, 123) and CC 119 (reset the peak
+load reading) arrive over USB MIDI and the DIN port alike; the channels are
+`-D EVOLVER_CHANNEL_A=` / `-D EVOLVER_CHANNEL_B=`.
+
+**Program parameters arrive as SysEx**, as a real Evolver takes them (it has
+no NRPN): the Program Parameter message `F0 01 20 01 01 nn ls ms F7`, the
+Sequence Parameter message, edit-buffer dumps, and the edit-buffer request,
+which each instance answers with a dump of its own program. The message has
+no channel, so the board shows up as **four USB MIDI ports** (`USB_MIDI4_SERIAL`)
+and the port says which Evolver: port 1 is A, port 2 is B; SysEx on the DIN
+port goes to A. `include/ProgramSpec.hpp` is the parameter table (names,
+ranges and defaults from the v3.2a manual) that both this firmware and the
+core's EVO panel use, and `src/Program.cpp` decodes a value into the voice.
+
+Each instance gets a 2 s delay line (375 KB) at the start of its chip; with
+only one chip found the two share it, half each, and with none they fall back
+to a short line in internal RAM - the status line on the USB serial port says
+which. A missing codec does not stop its instance: it still renders, nobody
+hears it. With the test arpeggio (`-D EVOLVER_TEST_SEQUENCE`) both play, B a
+fifth above A; the two together take about 23% of the processor.
+
+Two things the bring-up taught, both now guarded in the code:
+
+- **The audio interrupt starts before `setup()`** - the I2S objects start it as
+  the globals are built - so `AudioAdapter` renders nothing until `start()`.
+- **DMAMEM is not cleared at start-up.** The engines live in the tightly
+  coupled RAM (cleared, and faster); the buffers that stay in OCRAM are cleared
+  by `setup()` before they are handed out. A phase wrap that loops (`while
+  (phase >= 1) phase -= 1`) hangs the board the first time garbage makes a
+  phase infinite, so phases wrap with `wrapUnit()`, which always returns.
+
+## Memory
+
+As built (two instances, 2026-11-19):
 
 ```
-RAM1: 29,944 code, 10,912 variables       480 KB free for locals
-RAM2: 392,864 variables                   131 KB free
+RAM1: 68,024 code, 217,472 variables       208 KB free for locals
+RAM2: 106,400 variables                    417 KB free
 ```
 
-The delay line and the two waveshape banks are what fill RAM2. Nothing
-allocates: `Delay` is handed its memory and the banks are fixed arrays, so the
-audio interrupt never waits on a heap.
-
-Fitting PSRAM (either on the Teensy's own pads or on the audio shield) would
-buy, in order of usefulness:
-
-1. **A long delay.** The line is 0.74 s now because 2 s of stereo float is
-   706 KB. The hardware's delay has three taps; all three want room.
-2. **More PPG tables.** `ppgTableCount` is 8, where a PPG carried about thirty.
-   Only the constant has to change.
-3. **Full-rate waveshapes** rather than 128-sample tables.
+Nothing allocates: each voice is handed its memory and the banks are fixed
+arrays, so the audio interrupt never waits on a heap. Beyond the delay, PSRAM
+would still buy **more PPG tables** (`ppgTableCount` is 8, where a PPG carried
+about thirty) and **full-rate waveshapes** rather than 128-sample tables.
 
 ## Building
 

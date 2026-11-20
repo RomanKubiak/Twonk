@@ -78,6 +78,15 @@ void ModSources::build(Parameters& params, int tracks)
     trackPos0 = static_cast<int>(list.size());
     for (int t = 0; t < tracks; ++t)
         addSignal("seq.trk." + std::to_string(t) + ".pos", "TRK " + std::to_string(t + 1) + " POS", "SEQUENCER");
+    // the 303s' patterns, as their MIDI out would play them
+    tb303First = static_cast<int>(list.size());
+    for (int v = 0; v < tb303Voices; ++v) {
+        const std::string k = "303." + std::to_string(v + 1) + ".", name = "303-" + std::to_string(v + 1) + " ";
+        addSignal(k + "note", name + "NOTE", "303");
+        addSignal(k + "gate", name + "GATE", "303");
+        addSignal(k + "accent", name + "ACCENT", "303");
+        addSignal(k + "slide", name + "SLIDE", "303");
+    }
 
     // Parameters: grouped by the first id segment ("track.3.sample.cutoff" -> "TRACK 4" / "SAMPLE
     // CUTOFF"), so new parameter families (e.g. a HUI's) get their own group without code here.
@@ -109,6 +118,18 @@ void ModSources::build(Parameters& params, int tracks)
         list.push_back(ModSource{id, upper(rest), group, &param});
         signal.push_back(0.0f);
     }
+}
+
+void ModSources::setTb303(int voice, int note, bool gate, bool accent, bool slide)
+{
+    if (tb303First < 0 || voice < 0 || voice >= tb303Voices)
+        return;
+    const std::size_t at = static_cast<std::size_t>(tb303First + voice * 4);
+    if (note >= 0)   // the note holds through a rest, as a CV out would
+        signal[at] = std::clamp((static_cast<float>(note) - 24.0f) / 60.0f, 0.0f, 1.0f);
+    signal[at + 1] = gate ? 1.0f : 0.0f;
+    signal[at + 2] = accent ? 1.0f : 0.0f;
+    signal[at + 3] = slide ? 1.0f : 0.0f;
 }
 
 void ModSources::update(const Transport& transport, const Sequencer& sequencer, float hit,

@@ -4,6 +4,14 @@
 #include "Sequencer.hpp"
 
 #include <memory>
+#include <string>
+
+/// @brief The parameter prefix of mixer track @p track: "track.3" for the sequencer's, "tb303.1"
+///        for a 303's (whose LEVEL, PAN and MUTE are its fader, pan and cut).
+inline std::string mixerTrackOwner(int track)
+{
+    return track >= Sequencer::poolSize ? "tb303." + std::to_string(track - Sequencer::poolSize + 1) : "track." + std::to_string(track);
+}
 
 /// @file ChannelMixer.hpp
 /// @brief The audio side of the mixer: per-track inserts, faders, meters, sends and buses.
@@ -16,13 +24,17 @@
 /// @ref beginBlock, @ref addTrack and @ref endBlock run on the audio thread and do not allocate.
 class ChannelMixer {
 public:
-    static constexpr int trackCount = Sequencer::poolSize;  ///< Tracks (the whole pool).
+    static constexpr int tb303Tracks = 4;                                 ///< The 303s' own tracks, after the pool.
+    static constexpr int trackCount = Sequencer::poolSize + tb303Tracks;  ///< Tracks: the whole pool, then the 303s.
+    /// @brief The mixer track of 303 @p voice.
+    static constexpr int tb303Track(int voice) { return Sequencer::poolSize + voice; }
     static constexpr int insertCount = 8;  ///< Insert slots per track, bus, the master and the input (an empty one costs nothing).
     static constexpr int busCount = 4;     ///< Send buses (A-D).
     /// @brief First slot of the channel strips: an EQ and a compressor on every bus and the master.
     static constexpr int stripBase = (trackCount + busCount + 2) * insertCount;
-    /// @brief Slots in all: the inserts of the tracks, buses, master and input, then the strips.
-    static constexpr int slotCount = stripBase + (busCount + 1) * 2;
+    /// @brief Slots in all: the inserts of the tracks, buses, master and input, then the strips
+    ///        (the buses', the master's, then every track's).
+    static constexpr int slotCount = stripBase + (busCount + 1 + trackCount) * 2;
 
     /// @brief Slot number of insert @p insert of track @p track.
     static constexpr int trackSlot(int track, int insert) { return track * insertCount + insert; }
@@ -32,8 +44,11 @@ public:
     static constexpr int masterSlot(int insert) { return (trackCount + busCount) * insertCount + insert; }
     /// @brief Slot number of input insert @p insert.
     static constexpr int inputSlot(int insert) { return (trackCount + busCount + 1) * insertCount + insert; }
-    /// @brief Slot of a channel strip stage: @p owner is a bus, or busCount for the master; @p stage 0 EQ, 1 compressor.
+    /// @brief Slot of a channel strip stage: @p owner is a bus, busCount for the master, or a
+    ///        track's @ref trackStripOwner; @p stage 0 EQ, 1 compressor.
     static constexpr int stripSlot(int owner, int stage) { return stripBase + owner * 2 + stage; }
+    /// @brief The strip owner of track @p track (its EQ and compressor, after its inserts).
+    static constexpr int trackStripOwner(int track) { return busCount + 1 + track; }
     /// @brief The effect a strip slot runs when switched on (fx::eq or fx::comp).
     static int stripType(int slot);
 
@@ -45,6 +60,8 @@ public:
     void setSampleRate(unsigned int rate);  ///< @brief While the audio device is stopped.
 
     void setMix(int track, float gainLeft, float gainRight);   ///< @brief A track's fader and pan.
+    /// @brief A track's input trim, before its inserts; negative turns its phase over.
+    void setTrim(int track, float gain);
     LevelMeter::Reading level(int track) const;                ///< @brief A track's post-fader level.
     void setSend(int track, int bus, float gain);              ///< @brief A track's send to a bus.
     void setBusLevel(int bus, float gain);                     ///< @brief A bus's return level.
@@ -60,6 +77,9 @@ public:
 
     /// @brief Start a block: clear the buses. Audio thread.
     void beginBlock(unsigned int frames);
+    /// @brief This block's input, left and right, after @ref beginBlock. Audio thread.
+    const float* inputLeft() const;
+    const float* inputRight() const;
     /// @brief Whether a silent block of @p track would change nothing: no effect running, no input
     ///        modulation, its meter at rest. A source may then skip rendering it at all. Audio thread.
     bool restsWhenSilent(int track) const;

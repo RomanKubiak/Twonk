@@ -24,7 +24,7 @@ run() {
     # ../odyssey is mounted read-only because the synth protocol and parameter
     # table headers are shared with the firmware rather than copied.
     podman run --rm $tty --userns=keep-id -v "$PWD":/src:Z \
-        -v "$PWD/../odyssey":/odyssey:Z,ro -w /src "$@"
+        -v "$PWD/../odyssey":/odyssey:Z,ro -v "$PWD/../evolver":/evolver:Z,ro -w /src "$@"
 }
 submodules() { [ -f third_party/imgui/imgui.h ] || git submodule update --init third_party/imgui; }
 

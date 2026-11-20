@@ -2,6 +2,7 @@
 /// @brief Engine-wide constants for the Evolver simulation.
 #pragma once
 
+#include <cmath>
 #include <cstdint>
 
 namespace evolver {
@@ -21,13 +22,21 @@ inline constexpr int sampleRate = 48000;
 /// means the adapter never has to buffer across callbacks.
 inline constexpr int audioBlock = 128;
 
-/// Voices this unit contributes to the chain.
+/// Voices in one Evolver instance.
 ///
-/// A real Evolver is one voice; a chain of them is the polyphony. This board
-/// stands in for several chained units at once, so the count is how many of
-/// them it pretends to be. Four is a starting point, not a measurement - what
-/// the 600 MHz M7 actually carries has to be measured once the voice is real.
-inline constexpr int voiceCount = 4;
+/// A real (mono) Evolver is one voice, and that is what each instance is: the
+/// board runs @ref instanceCount separate Evolvers, each on its own MIDI
+/// channel and its own pair of inputs and outputs, rather than one pretending
+/// to be a chain. Building with -D EVOLVER_VOICES=4 makes an instance a
+/// four-unit chain again, as the poly chain work used it.
+#ifndef EVOLVER_VOICES
+#define EVOLVER_VOICES 1
+#endif
+inline constexpr int voiceCount = EVOLVER_VOICES;
+
+/// Evolvers the board runs: one per audio board, each with its own PSRAM chip
+/// for its delay.
+inline constexpr int instanceCount = 2;
 
 /// Samples between control-rate updates inside a block.
 ///
@@ -61,5 +70,17 @@ inline constexpr int seqRows = 4;
 
 /// @brief Clamp a sample to [-1, 1].
 inline float clampUnit(float x) { return x < -1.0f ? -1.0f : (x > 1.0f ? 1.0f : x); }
+
+/// @brief @p x wrapped into [0, 1) - in one step, whatever it is.
+///
+/// A phase wrapped with `while (phase >= 1) phase -= 1` hangs the moment it is
+/// huge or infinite (subtracting one no longer changes it), and it hangs in the
+/// audio interrupt, which takes the whole board with it. This always returns,
+/// and anything that is not a number starts the phase over at 0.
+inline float wrapUnit(float x) {
+    if (x >= 0.0f && x < 1.0f) return x;
+    x -= std::floor(x);
+    return (x >= 0.0f && x < 1.0f) ? x : 0.0f;
+}
 
 }  // namespace evolver

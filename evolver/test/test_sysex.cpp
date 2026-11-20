@@ -90,9 +90,26 @@ int main()
         ck("oscillator frequency spans ten octaves of semitones",
            rangeOf(Param::osc1Freq).max == 120);
         ck("filter frequency runs to 164", rangeOf(Param::filterFreq).max == 164);
-        ck("delay time runs to 209", rangeOf(Param::delay1Time).max == 209);
+        ck("delay time runs to 166, as v3.2a has it", rangeOf(Param::delay1Time).max == 166);
+        ck("a bipolar amount runs 0 - 198", rangeOf(Param::filterEnvAmount).max == 198);
         ck("a centred fine tune is the middle of its range",
            unitOf(Param::osc1Fine, 50) > 0.49f && unitOf(Param::osc1Fine, 50) < 0.51f);
+    }
+
+    // ---- one parameter at a time, as a knob sends it -----------------------
+    {
+        std::uint8_t msg[parameterMessageLength];
+        const std::size_t len = buildParameter(17, 198, msg);
+        ck("a parameter message is nine bytes", len == 9 && msg[0] == sysexStart && msg[8] == sysexEnd);
+        ck("its value travels as two nibbles", msg[6] == (198 & 0x0F) && msg[7] == (198 >> 4));
+        int number = -1, value = -1;
+        ck("it parses back to the same parameter and value",
+           parseParameter(msg, len, number, value) == static_cast<int>(SysExKind::programParameter) && number == 17 &&
+               value == 198);
+        msg[2] = 0x21;
+        ck("one for another synth is not ours", parseParameter(msg, len, number, value) == 0);
+        const std::uint8_t request[] = {0xF0, 0x01, 0x20, 0x01, 0x06, 0xF7};
+        ck("an edit buffer request is recognised", isEditBufferRequest(request, sizeof request));
     }
 
     std::printf(fails ? "\n%d FAILED\n" : "\nall passed\n", fails);

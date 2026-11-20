@@ -1,5 +1,7 @@
 #include "Wavetable.hpp"
 
+#include "Config.hpp"
+
 #include <cmath>
 
 namespace evolver {
@@ -46,7 +48,7 @@ void DigitalOsc::init(float fsHz) {
 
 float DigitalOsc::advance(float increment) {
     phase += increment;
-    while (phase >= 1.0f) phase -= 1.0f;
+    phase = wrapUnit(phase);
     return phase;
 }
 

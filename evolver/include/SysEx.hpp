@@ -21,9 +21,12 @@ inline constexpr std::uint8_t fileVersion = 0x01;
 
 /// @brief SysEx message kinds, as the manual numbers them.
 enum class SysExKind : std::uint8_t {
+    programParameter = 0x01,   ///< one program parameter: number, value LS nibble, MS nibble
     programData = 0x02,
     editBufferData = 0x03,
     requestProgram = 0x05,
+    requestEditBuffer = 0x06,
+    sequenceParameter = 0x08,  ///< one sequencer step: 0 - 63, value LS nibble, MS nibble
     waveshapeData = 0x0A,
     requestWaveshape = 0x0B,
 };
@@ -65,6 +68,49 @@ bool parseProgramDump(const std::uint8_t* msg, std::size_t len, std::uint8_t* pr
 /// @param[out] out at least @ref editBufferMessageLength bytes.
 /// @return bytes written.
 std::size_t buildEditBufferDump(const std::uint8_t* program, std::uint8_t* out);
+
+/// Length of a program or sequence parameter message: F0, three ids, the kind, the
+/// number, two nibbles, F7.
+inline constexpr std::size_t parameterMessageLength = 9;
+
+/// @brief Build a Program Parameter message (or, with @p kind, a Sequence Parameter one).
+/// @param number parameter 0 - 127 (sequence step 0 - 63).
+/// @param value its raw value, 0 - 255, sent as two nibbles.
+/// @param[out] out at least @ref parameterMessageLength bytes.
+/// @return bytes written.
+inline std::size_t buildParameter(int number, int value, std::uint8_t* out,
+                                  SysExKind kind = SysExKind::programParameter) {
+    out[0] = sysexStart;
+    out[1] = dsiId;
+    out[2] = evolverId;
+    out[3] = fileVersion;
+    out[4] = static_cast<std::uint8_t>(kind);
+    out[5] = static_cast<std::uint8_t>(number & 0x7F);
+    out[6] = static_cast<std::uint8_t>(value & 0x0F);
+    out[7] = static_cast<std::uint8_t>((value >> 4) & 0x0F);
+    out[8] = sysexEnd;
+    return parameterMessageLength;
+}
+
+/// @brief Read a Program (or Sequence) Parameter message.
+/// @return the kind it was, with @p number and @p value filled; or 0 if it is neither.
+inline int parseParameter(const std::uint8_t* msg, std::size_t len, int& number, int& value) {
+    if (len < parameterMessageLength || msg[0] != sysexStart || msg[1] != dsiId || msg[2] != evolverId)
+        return 0;
+    const std::uint8_t kind = msg[4];
+    if (kind != static_cast<std::uint8_t>(SysExKind::programParameter) &&
+        kind != static_cast<std::uint8_t>(SysExKind::sequenceParameter))
+        return 0;
+    number = msg[5] & 0x7F;
+    value = (msg[6] & 0x0F) | ((msg[7] & 0x0F) << 4);
+    return kind;
+}
+
+/// @brief Whether @p msg is a request for the edit buffer.
+inline bool isEditBufferRequest(const std::uint8_t* msg, std::size_t len) {
+    return len >= 6 && msg[0] == sysexStart && msg[1] == dsiId && msg[2] == evolverId &&
+           msg[4] == static_cast<std::uint8_t>(SysExKind::requestEditBuffer);
+}
 
 /// Longest message @ref buildEditBufferDump writes: F0, three id bytes, the
 /// kind, the packed payload and F7.

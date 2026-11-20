@@ -5,13 +5,18 @@
 #include "Effects.hpp"
 #include "ExternalFx.hpp"
 #include "Stardust.hpp"
+#include "StripPresets.hpp"
+#include "Widgets/Hardware.hpp"
 #include "Parameters.hpp"
 #include "SamplePacks.hpp"
 #include "Sequencer.hpp"
 #include "Theme.hpp"
 #include "Widgets.hpp"
+#include "Widgets/Knob.hpp"
+#include "imgui_internal.h"
 
 #include <algorithm>
+#include <initializer_list>
 #include <cmath>
 #include <cstdio>
 
@@ -32,10 +37,45 @@ constexpr int inputTarget = masterTarget + 1;                                   
 std::string ownerOf(int target)
 {
     if (target < ChannelMixer::trackCount)
-        return "track." + std::to_string(target);
+        return mixerTrackOwner(target);
     if (target < masterTarget)
         return std::string("bus.") + static_cast<char>('a' + target - ChannelMixer::trackCount);
     return target == masterTarget ? "master" : "input";
+}
+
+/// @brief A 303's strip: its name, and the silver of the original's panel.
+TrackPalette tb303Palette()
+{
+    TrackPalette p;
+    p.header = IM_COL32(200, 200, 196, 255);
+    p.headerText = IM_COL32(24, 24, 26, 255);
+    p.on = IM_COL32(230, 120, 40, 255);
+    return p;
+}
+
+/// @brief How an effect's value looks as a knob: its cap's colour by what it does, and whether
+///        it is the effect's main control, drawn bigger.
+struct FxLook {
+    widgets::KnobStyle style;
+    bool big;
+};
+FxLook fxLook(const char* label)
+{
+    const std::string l = label ? label : "";
+    const auto any = [&](std::initializer_list<const char*> names) {
+        for (const char* n : names)
+            if (l == n) return true;
+        return false;
+    };
+    using widgets::KnobStyle;
+    if (any({"CUTOFF", "FREQ"})) return {KnobStyle::blue, true};                                    // the filter's frequency
+    if (any({"MID FREQ", "LOW CUT", "HIGH CUT", "TONE", "HP", "LP", "BASS", "TREBLE"})) return {KnobStyle::blue, false};
+    if (any({"RESO", "Q", "RATIO", "WIDTH"})) return {KnobStyle::green, false};
+    if (any({"DRIVE", "AMOUNT"})) return {KnobStyle::red, true};                                    // a drive's drive
+    if (any({"THRESH", "MAKEUP", "LEVEL", "LOW", "MID", "HIGH", "RETURN", "GAIN", "OUTPUT", "INPUT"})) return {KnobStyle::red, false};
+    if (any({"ATTACK", "RELEASE", "DECAY", "PREDELAY", "TIME", "RATE", "SPEED"})) return {KnobStyle::white, false};
+    if (any({"FEEDBACK", "MOD", "SIZE", "DAMP", "DEPTH"})) return {KnobStyle::brown, false};
+    return {KnobStyle::dark, false};                                                                // mix, send and the rest
 }
 
 float toDb(float linear)
@@ -61,11 +101,16 @@ MixerView::MixerView(Engine& engine, Sequencer& sequencer, Parameters& params, S
 
 void MixerView::bind()
 {
-    const std::size_t tracks = sequencer.tracks().size();
-    if (strips.size() == tracks)
+    const std::size_t tracks = std::min<std::size_t>(sequencer.tracks().size(), Sequencer::poolSize);
+    if (strips.size() == static_cast<std::size_t>(ChannelMixer::trackCount))
         return;
-    strips.assign(tracks, Strip{});
-    trackHolds.assign(tracks, Hold{});
+    strips.assign(ChannelMixer::trackCount, Strip{});
+    trackHolds.assign(ChannelMixer::trackCount, Hold{});
+    for (int v = 0; v < ChannelMixer::tb303Tracks; ++v) {   // a 303: its LEVEL, PAN, MUTE and solo
+        const std::string p = mixerTrackOwner(ChannelMixer::tb303Track(v));
+        strips[static_cast<std::size_t>(ChannelMixer::tb303Track(v))] =
+            Strip{nullptr, nullptr, params.find(p + ".level"), params.find(p + ".pan"), params.find(p + ".mute"), params.find(p + ".solo"), nullptr};
+    }
     for (std::size_t t = 0; t < tracks; ++t) {
         const std::string p = "track." + std::to_string(t);
         strips[t] = Strip{params.find(p + ".sample.machine"), params.find(p + ".sample.sound"), params.find(p + ".level"),
@@ -94,16 +139,31 @@ void MixerView::draw(ImVec2 pos, ImVec2 size)
 
     const float pad = Theme::px(6.0f);
     const float gap = Theme::px(4.0f);
-    // the input and the mix are strips like the tracks', the same size, at either end
-    const float busW = Theme::px(stripWidth);
     const float top = pos.y + pad;
     const float height = size.y - 2.0f * pad;
     const float stripHeight = height - widgets::ScrollStyle().width - Theme::px(4.0f);
-
-    drawBus("input", "INPUT", engine.inputLevels(), inputHolds, ImVec2(pos.x + pad, top), ImVec2(busW, stripHeight), dt,
-            inputTarget, false);
-    drawBus("mix", "MIX", engine.outputLevels(), outputHolds, ImVec2(pos.x + size.x - pad - busW, top),
-            ImVec2(busW, stripHeight), dt, masterTarget, true);
+    // the sampler's tracks, then the drum synth's, each in the order of its screen
+    std::vector<int> shown = sequencer.lane(Sequencer::Kind::sampler);
+    const std::vector<int>& drums = sequencer.lane(Sequencer::Kind::drumSynth);
+    shown.insert(shown.end(), drums.begin(), drums.end());
+    for (int v = 0; v < ChannelMixer::tb303Tracks; ++v)   // and the 303s
+        shown.push_back(ChannelMixer::tb303Track(v));
+    // On a wide screen the strips share it out as a console's, an EQ and a compressor each
+    // beside it; otherwise they stay narrow and scroll, the strip's stages on its FX page.
+    const float narrowRow = size.x - 2.0f * pad - 2.0f * Theme::px(stripWidth) - 2.0f * gap;
+    const float share = shown.empty() ? 0.0f : narrowRow / static_cast<float>(shown.size()) - Theme::px(stripGap);
+    wideStrips = share >= Theme::px(84.0f) || (Theme::px(84.0f) * 16.0f < narrowRow && stripHeight > Theme::px(560.0f));
+    const float stripW = wideStrips ? std::clamp(share * 0.8f, Theme::px(84.0f), Theme::px(136.0f)) : Theme::px(stripWidth);
+    // the input and the mix at either end, as wide as a track's strip
+    const float busW = wideStrips ? std::max(stripW, Theme::px(96.0f)) : Theme::px(stripWidth);
+    const ImVec2 inputPos(pos.x + pad, top), mixPos(pos.x + size.x - pad - busW, top);
+    if (wideStrips) {
+        drawConsoleBus("input", "INPUT", engine.inputLevels(), inputHolds, inputPos, ImVec2(busW, stripHeight), dt, inputTarget, false);
+        drawConsoleBus("mix", "MIX", engine.outputLevels(), outputHolds, mixPos, ImVec2(busW, stripHeight), dt, masterTarget, true);
+    } else {
+        drawBus("input", "INPUT", engine.inputLevels(), inputHolds, inputPos, ImVec2(busW, stripHeight), dt, inputTarget, false);
+        drawBus("mix", "MIX", engine.outputLevels(), outputHolds, mixPos, ImVec2(busW, stripHeight), dt, masterTarget, true);
+    }
 
     // every track in one row, scrolled sideways by the bar underneath
     const ImVec2 stripsPos(pos.x + pad + busW + gap, top);
@@ -114,22 +174,44 @@ void MixerView::draw(ImVec2 pos, ImVec2 size)
                       ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_HorizontalScrollbar | ImGuiWindowFlags_AlwaysHorizontalScrollbar |
                           ImGuiWindowFlags_NoScrollWithMouse);
     const ImVec2 origin = ImGui::GetCursorScreenPos();
-    const float stripW = Theme::px(stripWidth);
     const float stripH = stripsSize.y - scroll.width - Theme::px(4.0f);
-    // the sampler's tracks, then the drum synth's, each in the order of its screen
-    std::vector<int> shown = sequencer.lane(Sequencer::Kind::sampler);
-    const std::vector<int>& drums = sequencer.lane(Sequencer::Kind::drumSynth);
-    shown.insert(shown.end(), drums.begin(), drums.end());
-    if (fxTarget >= 0 && fxTarget < ChannelMixer::trackCount && !sequencer.isActive(fxTarget))
+    if (fxTarget >= 0 && fxTarget < Sequencer::poolSize && !sequencer.isActive(fxTarget))
         fxTarget = -1;
-    for (std::size_t i = 0; i < shown.size(); ++i)
-        drawStrip(shown[i], ImVec2(origin.x + static_cast<float>(i) * (stripW + Theme::px(stripGap)), origin.y), ImVec2(stripW, stripH), dt);
+    float rowW = 0.0f;
+    if (wideStrips) {
+        // the console: each strip its own width, and an expanded one its EQ and compressor beside it
+        if (expanded.size() < static_cast<std::size_t>(ChannelMixer::trackCount))
+            expanded.assign(ChannelMixer::trackCount, false);
+        const float panelW = Theme::px(230.0f);
+        float x = origin.x;
+        for (int t : shown) {
+            const bool open = expanded[static_cast<std::size_t>(t)];
+            if (open) {
+                drawEqPanel(t, ImVec2(x, origin.y), ImVec2(panelW, stripH));
+                x += panelW;
+            }
+            drawConsoleStrip(t, ImVec2(x, origin.y), stripW, stripH, dt);
+            x += stripW;
+            if (open) {
+                drawDynPanel(t, ImVec2(x, origin.y), ImVec2(panelW, stripH));
+                x += panelW;
+            }
+            x += Theme::px(stripGap);
+        }
+        rowW = x - origin.x - Theme::px(stripGap);
+    } else {
+        for (std::size_t i = 0; i < shown.size(); ++i)
+            drawStrip(shown[i], ImVec2(origin.x + static_cast<float>(i) * (stripW + Theme::px(stripGap)), origin.y), ImVec2(stripW, stripH), dt);
+        rowW = static_cast<float>(shown.size()) * (stripW + Theme::px(stripGap)) - Theme::px(stripGap);
+    }
     ImGui::SetCursorScreenPos(origin);
-    ImGui::Dummy(ImVec2(std::max(1.0f, static_cast<float>(shown.size()) * (stripW + Theme::px(stripGap)) - Theme::px(stripGap)), stripH));
+    ImGui::Dummy(ImVec2(std::max(1.0f, rowW), stripH));
     ImGui::EndChild();
 
     if (fxTarget >= 0)
         drawEffects(pos, size);
+    if (presetTrack >= 0)
+        drawPresets(pos, size);
 }
 
 bool MixerView::hasEffects(const std::string& owner) const
@@ -154,8 +236,9 @@ void MixerView::drawStrip(int track, ImVec2 pos, ImVec2 size, float dt)
     const Machine* machine = m >= 0 ? &packs.machines()[static_cast<std::size_t>(m)] : nullptr;
     const Sound* sound = s >= 0 ? &machine->sounds[static_cast<std::size_t>(s)] : nullptr;
     const DrumPreset* preset = strip.preset ? &DrumPresets::at(strip.preset->intValue()) : nullptr;
-    const TrackPalette& palette = preset ? preset->palette : sound ? sound->palette : defaults;
-    std::string name = std::to_string(track + 1);
+    const TrackPalette& palette = track >= Sequencer::poolSize ? tb303Palette() : preset ? preset->palette : sound ? sound->palette : defaults;
+    const bool isTb303 = track >= Sequencer::poolSize;
+    std::string name = isTb303 ? "303-" + std::to_string(track - Sequencer::poolSize + 1) : std::to_string(track + 1);
     if (preset)
         name += " " + preset->shortName + " SYN";
     else if (sound)
@@ -186,6 +269,7 @@ void MixerView::drawStrip(int track, ImVec2 pos, ImVec2 size, float dt)
     const float readoutH = Theme::px(14.0f);
     widgets::textCentered(ImVec2(innerX, y), ImVec2(innerX + innerW, y + readoutH), text, Theme::px(11.0f), Theme::ink(Theme::textAlpha));
     y += readoutH + inset;
+
 
     // the fader is a thin bar the level fills, its thumb riding in the middle of it
     const float sideW = Theme::px(sideWidth);
@@ -231,6 +315,613 @@ void MixerView::drawStrip(int track, ImVec2 pos, ImVec2 size, float dt)
                               Theme::px(13.0f), palette.headerText);
     }
     ImGui::PopID();
+}
+
+float MixerView::drawStripSection(int track, int stage, ImVec2 pos, float width)
+{
+    const std::string p = ownerOf(track) + (stage == 0 ? ".eq" : ".comp");
+    Parameter* on = params.find(p + ".on");
+    if (!on)
+        return 0.0f;
+    const int slot = ChannelMixer::stripSlot(ChannelMixer::trackStripOwner(track), stage);
+    const int type = ChannelMixer::stripType(slot);
+    const fx::TypeInfo& info = fx::typeInfo(type);
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    const float gap = Theme::px(3.0f);
+    const float headH = Theme::px(22.0f);
+    const bool enabled = on->boolValue();
+    ImGui::PushID(200 + stage);
+
+    // the section's name and its ON: off, it costs nothing and its knobs fade
+    widgets::textLeft(pos, ImVec2(pos.x + width * 0.5f, pos.y + headH), stage == 0 ? "EQ" : "COMP", Theme::px(11.0f),
+                      Theme::ink(Theme::labelAlpha));
+    const float onW = width * 0.48f;
+    ImGui::SetCursorScreenPos(ImVec2(pos.x + width - onW, pos.y));
+    if (widgets::button("on", enabled ? "ON" : "OFF", ImVec2(onW, headH), enabled))
+        on->set(enabled ? 0.0f : 1.0f);
+    float y = pos.y + headH + gap;
+
+    // six knobs, two across, with names short enough for a strip
+    static const char* const eqNames[6] = {"LOW", "MID", "FREQ", "HIGH", "LO CUT", "HI CUT"};
+    static const char* const compNames[6] = {"THRESH", "RATIO", "ATTACK", "RELEASE", "GAIN", "MIX"};
+    const float kw = width / 2.0f;
+    const float kh = Theme::px(16.0f) + std::min(kw, Theme::px(54.0f)) * 0.82f + Theme::px(8.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_Alpha, enabled ? 1.0f : 0.45f);
+    for (int v = 0; v < info.paramCount; ++v) {
+        Parameter* value = params.find(p + ".p" + std::to_string(v + 1));
+        if (!value)
+            continue;
+        char text[16];
+        fx::valueText(type, v, value->value(), text, sizeof text);
+        float t = value->value();
+        ImGui::SetCursorScreenPos(ImVec2(pos.x + static_cast<float>(v % 2) * kw, y + static_cast<float>(v / 2) * kh));
+        ImGui::PushID(v);
+        if (widgets::knob("k", ImVec2(kw, kh), &t, (stage == 0 ? eqNames : compNames)[v], text, widgets::KnobStyle::silver, true))
+            value->set(t);
+        ImGui::PopID();
+    }
+    ImGui::PopStyleVar();
+    y += 3.0f * kh;
+
+    // the compressor's gain reduction, as a bar filling from the right
+    if (stage == 1) {
+        if (trackReduction.size() < static_cast<std::size_t>(ChannelMixer::trackCount))
+            trackReduction.assign(ChannelMixer::trackCount, 0.0f);
+        float& shown = trackReduction[static_cast<std::size_t>(track)];
+        const float now = enabled ? engine.insertReduction(slot) : 0.0f;
+        shown = now > shown ? now : shown + (now - shown) * 0.08f;   // up at once, back slowly
+        const float barH = Theme::px(6.0f);
+        const ImVec2 b0(pos.x, y), b1(pos.x + width, y + barH);
+        draw->AddRectFilled(b0, b1, Theme::ink(Theme::idleAlpha), Theme::px(2.0f));
+        const float f = std::clamp(shown / 24.0f, 0.0f, 1.0f);   // 24 dB across
+        if (f > 0.0f)
+            draw->AddRectFilled(ImVec2(b1.x - width * f, b0.y), b1, IM_COL32(230, 120, 40, 255), Theme::px(2.0f));
+        y += barH;
+    }
+    ImGui::PopID();
+    return y - pos.y;
+}
+
+namespace {
+
+/// @brief The console's colours: a dark grey panel and light lettering, whatever the theme.
+ImVec4 consolePanel()
+{
+    return Theme::isDark() ? ImVec4(0.235f, 0.240f, 0.250f, 1.0f) : ImVec4(0.835f, 0.832f, 0.818f, 1.0f);
+}
+ImVec4 consoleAddon()
+{
+    return Theme::isDark() ? ImVec4(0.205f, 0.208f, 0.215f, 1.0f) : ImVec4(0.775f, 0.772f, 0.758f, 1.0f);
+}
+ImVec4 consoleInk()
+{
+    return Theme::isDark() ? ImVec4(0.88f, 0.88f, 0.86f, 1.0f) : ImVec4(0.13f, 0.13f, 0.14f, 1.0f);
+}
+
+
+}  // namespace
+
+void MixerView::consoleKnob(const char* id, const char* label, int style, ImVec2 pos, ImVec2 size, const char* text)
+{
+    Parameter* p = params.find(id);
+    if (!p)
+        return;
+    char value[24];
+    if (!text) {
+        std::snprintf(value, sizeof value, "%.1f", static_cast<double>(p->value()));
+        text = value;
+    }
+    float t = p->normalized();
+    ImGui::SetCursorScreenPos(pos);
+    ImGui::PushID(id);
+    if (widgets::knob("ck", size, &t, label, text, static_cast<widgets::KnobStyle>(style), true))
+        p->setNormalized(t);
+    ImGui::PopID();
+}
+
+void MixerView::drawConsoleStrip(int track, ImVec2 pos, float width, float height, float dt)
+{
+    const Strip& strip = strips[static_cast<std::size_t>(track)];
+    if (!strip.level || !strip.pan || !strip.mute || !strip.solo)
+        return;
+    static const TrackPalette defaults;
+    const int m = strip.machine ? packs.clampMachine(strip.machine->intValue()) : -1;
+    const int s = m >= 0 && strip.sound ? packs.clampSound(m, strip.sound->intValue()) : -1;
+    const Machine* machine = m >= 0 ? &packs.machines()[static_cast<std::size_t>(m)] : nullptr;
+    const Sound* sound = s >= 0 ? &machine->sounds[static_cast<std::size_t>(s)] : nullptr;
+    const DrumPreset* preset = strip.preset ? &DrumPresets::at(strip.preset->intValue()) : nullptr;
+    const TrackPalette& palette = track >= Sequencer::poolSize ? tb303Palette() : preset ? preset->palette : sound ? sound->palette : defaults;
+    const bool isTb303 = track >= Sequencer::poolSize;
+    std::string name = isTb303 ? "303-" + std::to_string(track - Sequencer::poolSize + 1) : std::to_string(track + 1);
+    if (preset)
+        name += " " + preset->shortName;
+    else if (sound)
+        name += " " + sound->shortName;
+    const std::string owner = ownerOf(track);
+
+    ImGui::PushID(track);
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    const ImVec2 end(pos.x + width, pos.y + height);
+    draw->AddRectFilled(pos, end, ImGui::GetColorU32(consolePanel()), Theme::px(4.0f));
+    const Theme::PaletteScope colours(consoleInk(), consolePanel());
+    const Theme::AccentScope accent(palette.accent);
+    draw->AddRect(pos, end, IM_COL32(0, 0, 0, 160), Theme::px(4.0f), Theme::px(1.0f));
+
+    const float pad = Theme::px(5.0f), gap = Theme::px(5.0f);
+    const float x = pos.x + pad, w = width - 2.0f * pad;
+    float y = pos.y + pad;
+
+    // its name on its colour
+    const float nameH = Theme::px(22.0f);
+    draw->AddRectFilled(ImVec2(x, y), ImVec2(x + w, y + nameH), palette.header, Theme::px(3.0f));
+    widgets::textCentered(ImVec2(x, y), ImVec2(x + w, y + nameH), name.c_str(), Theme::px(12.0f), palette.headerText);
+    y += nameH + gap;
+
+    // IN TRIM, red, with the phase key beside it
+    const float knobH = Theme::px(16.0f) + w * 0.55f + Theme::px(6.0f);
+    char text[24];
+    if (Parameter* trim = params.find(owner + ".trim"))
+        std::snprintf(text, sizeof text, "%+.1f dB", static_cast<double>(trim->value()));
+    consoleKnob((owner + ".trim").c_str(), "IN TRIM", static_cast<int>(widgets::KnobStyle::red), ImVec2(x, y), ImVec2(w * 0.64f, knobH), text);
+    if (Parameter* phase = params.find(owner + ".phase")) {
+        const float kw = w * 0.32f;
+        ImGui::SetCursorScreenPos(ImVec2(x + w - kw, y + Theme::px(22.0f)));
+        if (widgets::squareKey("phase", ImVec2(kw, kw), "\xC3\x98", phase->boolValue()))   // the phase sign
+            phase->set(phase->boolValue() ? 0.0f : 1.0f);
+    }
+    y += knobH;
+
+    // PAN, blue
+    const float p = strip.pan->value();
+    if (std::fabs(p) < 0.02f) std::snprintf(text, sizeof text, "C");
+    else std::snprintf(text, sizeof text, "%s %.0f", p < 0.0f ? "L" : "R", static_cast<double>(std::fabs(p) * 100.0f));
+    consoleKnob((owner + ".pan").c_str(), "PAN", static_cast<int>(widgets::KnobStyle::blue), ImVec2(x + w * 0.18f, y), ImVec2(w * 0.64f, knobH), text);
+    y += knobH;
+
+    // the four sends, two by two
+    const float sendH = Theme::px(16.0f) + w * 0.38f + Theme::px(6.0f);
+    for (int b = 0; b < ChannelMixer::busCount; ++b) {
+        const std::string id = owner + ".send." + static_cast<char>('a' + b);
+        char label[12];
+        std::snprintf(label, sizeof label, "SEND %c", 'A' + b);
+        if (const Parameter* send = params.find(id))
+            std::snprintf(text, sizeof text, "%.0f%%", static_cast<double>(send->value() * 100.0f));
+        consoleKnob(id.c_str(), label, static_cast<int>(widgets::KnobStyle::dark), ImVec2(x + static_cast<float>(b % 2) * w * 0.5f, y + static_cast<float>(b / 2) * sendH),
+                    ImVec2(w * 0.5f, sendH), text);
+    }
+    y += 2.0f * sendH + gap;
+
+    // FX and EXPAND, SOLO and CUT, then its presets
+    const float keyH = Theme::px(30.0f);
+    const float half = (w - gap) * 0.5f;
+    ImGui::SetCursorScreenPos(ImVec2(x, y));
+    if (widgets::squareKey("fx", ImVec2(half, keyH), "FX", fxTarget == track || hasEffects(owner)))
+        fxTarget = track;
+    const bool open = expanded[static_cast<std::size_t>(track)];
+    ImGui::SetCursorScreenPos(ImVec2(x + half + gap, y));
+    if (widgets::squareKey("expand", ImVec2(half, keyH), open ? "> <" : "< >", open))
+        expanded[static_cast<std::size_t>(track)] = !open;
+    y += keyH + gap;
+    ImGui::SetCursorScreenPos(ImVec2(x, y));
+    if (widgets::squareKey("solo", ImVec2(half, keyH), "SOLO", strip.solo->boolValue()))
+        strip.solo->set(strip.solo->boolValue() ? 0.0f : 1.0f);
+    ImGui::SetCursorScreenPos(ImVec2(x + half + gap, y));
+    if (widgets::squareKey("cut", ImVec2(half, keyH), "CUT", strip.mute->boolValue(), IM_COL32(176, 30, 28, 255)))
+        strip.mute->set(strip.mute->boolValue() ? 0.0f : 1.0f);
+    y += keyH + gap;
+    ImGui::SetCursorScreenPos(ImVec2(x, y));
+    if (widgets::squareKey("preset", ImVec2(w, Theme::px(26.0f)), "PRESET", presetTrack == track)) {
+        presetTrack = track;
+        presetName = "TRACK " + std::to_string(track + 1);
+        presetChosen.clear();
+    }
+    y += Theme::px(26.0f) + gap;
+
+    // the fader and its meter, with the scale beside it
+    if (strip.level->value() <= strip.level->min() + 0.05f) std::snprintf(text, sizeof text, "OFF");
+    else std::snprintf(text, sizeof text, "%+.1f", static_cast<double>(strip.level->value()));
+    widgets::textCentered(ImVec2(x, y), ImVec2(x + w, y + Theme::px(14.0f)), text, Theme::px(11.0f), Theme::ink(Theme::textAlpha));
+    y += Theme::px(16.0f);
+    consoleFader(strip.level, engine.trackLevels(track), true, trackHolds[static_cast<std::size_t>(track)], x, y, w, end.y - pad, dt);
+    ImGui::PopID();
+}
+
+void MixerView::consoleFader(Parameter* level, const LevelMeter::Reading& reading, bool metered, Hold& hold, float x, float y, float w,
+                             float bottom, float dt)
+{
+    if (!level)
+        return;
+    const float meterW = w * 0.28f;
+    const float capW = std::clamp((w - meterW) * 0.42f, Theme::px(18.0f), Theme::px(26.0f));
+    const float capH = capW * 2.4f;
+    const float top = y + Theme::px(8.0f);
+    const float travel = bottom - capH * 0.5f - top;   // the cap's centre from +6 dB to the bottom, the cap within the strip
+    const auto yOf = [&](float f) { return top + (1.0f - std::clamp(f, 0.0f, 1.0f)) * travel; };
+    ImDrawList* d = ImGui::GetWindowDrawList();
+
+    // the meter: two columns of LED segments, as the console's, on the fader's own scale
+    const float peak = std::max(reading.peak[0], reading.peak[1]);
+    const bool clipped = updateHold(hold, peak, reading.clips, dt);
+    const float barW = (meterW - Theme::px(3.0f)) * 0.5f;
+    const float segH = Theme::px(5.0f), segGap = Theme::px(2.0f);
+    d->AddRectFilled(ImVec2(x - Theme::px(1.0f), top - Theme::px(2.0f)), ImVec2(x + meterW + Theme::px(1.0f), bottom), IM_COL32(18, 18, 20, 255),
+                     Theme::px(2.0f));
+    const float zeroF = (0.0f - floorDb) / (trackTopDb - floorDb);
+    // Each column is one unlit bar and one lit bar, red above 0 dB, cut into segments by dark
+    // lines laid across both columns at once - a few dozen rectangles where drawing every
+    // segment took a few hundred, the mixer's single biggest share of what it drew.
+    const float colTop = top - Theme::px(2.0f), colBottom = bottom - Theme::px(2.0f);
+    const float zeroY = yOf(zeroF);
+    const auto bar = [&](float bx, float y0, float y1, ImU32 under, ImU32 over) {   // split at 0 dB
+        if (y1 <= y0) return;
+        if (y0 < zeroY) d->AddRectFilled(ImVec2(bx, y0), ImVec2(bx + barW, std::min(y1, zeroY)), over);
+        if (y1 > zeroY) d->AddRectFilled(ImVec2(bx, std::max(y0, zeroY)), ImVec2(bx + barW, y1), under);
+    };
+    const float segStep = segH + segGap;
+    const auto snap = [&](float y) {   // up to the top of the segment that level reaches
+        const float n = std::ceil((colBottom - y) / segStep);
+        return colBottom - n * segStep + segGap;
+    };
+    for (int c = 0; c < 2; ++c) {
+        const float rms = metered ? scale(reading.rms[c], trackTopDb) : 0.0f;
+        const float pk = metered ? scale(reading.peak[c], trackTopDb) : 0.0f;
+        const float bx = x + static_cast<float>(c) * (barW + Theme::px(3.0f));
+        bar(bx, colTop, colBottom, IM_COL32(64, 34, 26, 255), IM_COL32(70, 24, 20, 255));
+        if (rms > 0.0f)
+            bar(bx, std::max(colTop, snap(yOf(rms))), colBottom, IM_COL32(236, 112, 70, 255), IM_COL32(255, 70, 50, 255));
+        if (pk > 0.0f) {   // the peak's own segment
+            const float py = std::max(colTop, snap(yOf(pk)));
+            bar(bx, py, std::min(colBottom, py + segH), IM_COL32(236, 112, 70, 255), IM_COL32(255, 70, 50, 255));
+        }
+    }
+    for (float sy = colBottom - segH; sy - segGap > colTop; sy -= segStep)   // the gaps between segments
+        d->AddRectFilled(ImVec2(x, sy - segGap), ImVec2(x + meterW, sy), IM_COL32(18, 18, 20, 255));
+    for (int c = 0; c < 2; ++c) {
+        const float bx = x + static_cast<float>(c) * (barW + Theme::px(3.0f));
+        if (metered && hold.level > 1e-5f) {   // the held peak, a bright line
+            const float hy = yOf(scale(hold.level, trackTopDb));
+            d->AddLine(ImVec2(bx, hy), ImVec2(bx + barW, hy), IM_COL32(255, 200, 150, 255), Theme::px(1.5f));
+        }
+    }
+    if (metered && clipped)
+        d->AddRectFilled(ImVec2(x, top - Theme::px(8.0f)), ImVec2(x + meterW, top - Theme::px(3.0f)), IM_COL32(255, 40, 30, 255), Theme::px(1.0f));
+
+    // the fader: a narrow slot and a tall, narrow cap riding in it, its scale on the right
+    const float slotX = x + meterW + Theme::px(6.0f) + capW * 0.5f;
+    d->AddRectFilled(ImVec2(slotX - Theme::px(2.5f), top - Theme::px(4.0f)), ImVec2(slotX + Theme::px(2.5f), bottom - Theme::px(4.0f)),
+                     IM_COL32(8, 8, 10, 255), Theme::px(2.5f));
+    const float dotX = slotX + capW * 0.5f + Theme::px(4.0f);
+    static constexpr float marks[] = {6.0f, 0.0f, -5.0f, -10.0f, -20.0f, -30.0f, -40.0f, -50.0f};
+    for (float db : marks) {
+        const float my = yOf((db - floorDb) / (trackTopDb - floorDb));
+        char mark[8];
+        std::snprintf(mark, sizeof mark, "%.0f", static_cast<double>(std::fabs(db)));
+        d->AddCircleFilled(ImVec2(dotX, my), Theme::px(1.3f), Theme::ink(Theme::labelAlpha), 6);
+        widgets::textLeft(ImVec2(dotX + Theme::px(4.0f), my - Theme::px(6.0f)), ImVec2(x + w, my + Theme::px(6.0f)), mark, Theme::px(10.0f),
+                          Theme::ink(Theme::labelAlpha));
+    }
+    widgets::textLeft(ImVec2(dotX + Theme::px(2.0f), bottom - Theme::px(16.0f)), ImVec2(x + w, bottom), "-inf", Theme::px(9.0f),
+                      Theme::ink(Theme::labelAlpha));
+
+    // the cap: dragged up and down, relative to where it is, so a touch never makes it jump
+    float value = level->normalized();
+    const float capY = yOf(value);
+    ImGui::SetCursorScreenPos(ImVec2(x + meterW, top - capH * 0.5f));
+    ImGui::InvisibleButton("fader", ImVec2(w - meterW, bottom - (top - capH * 0.5f)));   // within the strip
+    const bool held = ImGui::IsItemActive();
+    if (held) {
+        const float dy = ImGui::GetIO().MouseDelta.y;
+        if (dy != 0.0f) {
+            value = std::clamp(value - dy / travel, 0.0f, 1.0f);
+            level->setNormalized(value);
+            if (std::fabs(level->value()) < zeroDetentDb)
+                level->set(0.0f);
+        }
+    }
+    // drawn as rounded shapes shaded afterwards, so the corners stay see-through
+    const float r = Theme::px(3.0f);
+    const ImVec2 c0(slotX - capW * 0.5f, capY - capH * 0.5f), c1(slotX + capW * 0.5f, capY + capH * 0.5f);
+    const float midY = (c0.y + c1.y) * 0.5f;
+    d->AddRectFilled(ImVec2(c0.x + Theme::px(1.0f), c0.y + Theme::px(3.0f)), ImVec2(c1.x + Theme::px(2.0f), c1.y + Theme::px(5.0f)), IM_COL32(0, 0, 0, 110), r);
+    const auto shaded = [&](ImVec2 p0, ImVec2 p1, ImDrawFlags corners, ImU32 from, ImU32 to) {
+        const int v = d->VtxBuffer.Size;
+        d->AddRectFilled(p0, p1, IM_COL32_WHITE, r, corners);
+        ImGui::ShadeVertsLinearColorGradientKeepAlpha(d, v, d->VtxBuffer.Size, ImVec2(p0.x, p0.y), ImVec2(p0.x, p1.y), from, to);
+    };
+    const int lift = held ? 18 : 0;   // a touch lightens it a little
+    // the top and bottom halves each lit from above, a groove between them, as the console's
+    shaded(c0, ImVec2(c1.x, midY), ImDrawFlags_RoundCornersTop, IM_COL32(196 + lift, 198 + lift, 200 + lift, 255), IM_COL32(128 + lift, 130 + lift, 134 + lift, 255));
+    shaded(ImVec2(c0.x, midY), c1, ImDrawFlags_RoundCornersBottom, IM_COL32(150 + lift, 152 + lift, 156 + lift, 255), IM_COL32(92 + lift, 94 + lift, 98 + lift, 255));
+    // the edge lit along its top, darker at the sides
+    d->AddLine(ImVec2(c0.x + r, c0.y + Theme::px(1.0f)), ImVec2(c1.x - r, c0.y + Theme::px(1.0f)), IM_COL32(236, 236, 238, 220), Theme::px(1.0f));
+    d->AddRectFilledMultiColor(ImVec2(c0.x, c0.y + r), ImVec2(c0.x + Theme::px(2.0f), c1.y - r), IM_COL32(0, 0, 0, 60), IM_COL32(0, 0, 0, 0),
+                               IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, 60));
+    d->AddRectFilledMultiColor(ImVec2(c1.x - Theme::px(2.0f), c0.y + r), ImVec2(c1.x, c1.y - r), IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, 60),
+                               IM_COL32(0, 0, 0, 60), IM_COL32(0, 0, 0, 0));
+    // grip ridges near either end, and the white line to read across the middle
+    for (int g = 0; g < 3; ++g) {
+        const float gy0 = c0.y + capH * (0.10f + 0.06f * static_cast<float>(g));
+        const float gy1 = c1.y - capH * (0.10f + 0.06f * static_cast<float>(g));
+        for (float gy : {gy0, gy1}) {
+            d->AddLine(ImVec2(c0.x + Theme::px(3.0f), gy), ImVec2(c1.x - Theme::px(3.0f), gy), IM_COL32(70, 70, 74, 200), Theme::px(1.0f));
+            d->AddLine(ImVec2(c0.x + Theme::px(3.0f), gy + Theme::px(1.0f)), ImVec2(c1.x - Theme::px(3.0f), gy + Theme::px(1.0f)), IM_COL32(220, 220, 224, 90),
+                       Theme::px(1.0f));
+        }
+    }
+    d->AddRectFilled(ImVec2(c0.x, midY - Theme::px(2.5f)), ImVec2(c1.x, midY + Theme::px(2.5f)), IM_COL32(26, 26, 28, 255));
+    d->AddLine(ImVec2(c0.x + Theme::px(1.0f), midY), ImVec2(c1.x - Theme::px(1.0f), midY), IM_COL32(245, 245, 245, 255), Theme::px(1.5f));
+    d->AddRect(c0, c1, IM_COL32(30, 30, 34, 255), r, Theme::px(1.0f));
+}
+
+void MixerView::drawConsoleBus(const char* id, const char* title, const Engine::BusLevels& bus, std::array<Hold, 2>& holds, ImVec2 pos,
+                               ImVec2 size, float dt, int effectsTarget, bool withBuses)
+{
+    ImGui::PushID(id);
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    const ImVec2 end(pos.x + size.x, pos.y + size.y);
+    draw->AddRectFilled(pos, end, ImGui::GetColorU32(consolePanel()), Theme::px(4.0f));
+    const Theme::PaletteScope colours(consoleInk(), consolePanel());
+    draw->AddRect(pos, end, IM_COL32(0, 0, 0, 160), Theme::px(4.0f), Theme::px(1.0f));
+    const bool isInput = effectsTarget == inputTarget;
+    Parameter* level = params.find(isInput ? "input.level" : "master.level");
+    Parameter* pan = isInput ? params.find("input.pan") : nullptr;
+    Parameter* mute = isInput ? params.find("input.mute") : nullptr;
+
+    const float pad = Theme::px(5.0f), gap = Theme::px(5.0f);
+    const float x = pos.x + pad, w = size.x - 2.0f * pad;
+    float y = pos.y + pad;
+
+    // its name, on the console's dark plate, and whether its device is there
+    const float nameH = Theme::px(22.0f);
+    draw->AddRectFilled(ImVec2(x, y), ImVec2(x + w, y + nameH), IM_COL32(22, 22, 24, 255), Theme::px(3.0f));
+    widgets::textCentered(ImVec2(x, y), ImVec2(x + w, y + nameH), title, Theme::px(12.0f), IM_COL32(240, 240, 236, 255));
+    y += nameH + Theme::px(2.0f);
+    widgets::textCentered(ImVec2(x, y), ImVec2(x + w, y + Theme::px(12.0f)), bus.available ? "" : "NO DEVICE", Theme::px(9.0f),
+                          IM_COL32(236, 112, 70, 255));
+    y += Theme::px(12.0f) + gap;
+
+    char text[24];
+    const float knobH = Theme::px(16.0f) + w * 0.55f + Theme::px(6.0f);
+    if (pan) {   // the input's pan, blue as the tracks'
+        const float p = pan->value();
+        if (std::fabs(p) < 0.02f) std::snprintf(text, sizeof text, "C");
+        else std::snprintf(text, sizeof text, "%s %.0f", p < 0.0f ? "L" : "R", static_cast<double>(std::fabs(p) * 100.0f));
+        consoleKnob("input.pan", "PAN", static_cast<int>(widgets::KnobStyle::blue), ImVec2(x + w * 0.18f, y), ImVec2(w * 0.64f, knobH), text);
+        y += knobH + gap;
+    }
+
+    // FX and CUT (the input) or RESET (the mix), then the send buses' effects
+    const float keyH = Theme::px(30.0f);
+    const float half = (w - gap) * 0.5f;
+    ImGui::SetCursorScreenPos(ImVec2(x, y));
+    if (widgets::squareKey("fx", ImVec2(half, keyH), "FX", fxTarget == effectsTarget || hasEffects(ownerOf(effectsTarget))))
+        fxTarget = effectsTarget;
+    ImGui::SetCursorScreenPos(ImVec2(x + half + gap, y));
+    if (mute) {
+        if (widgets::squareKey("cut", ImVec2(half, keyH), "CUT", mute->boolValue(), IM_COL32(176, 30, 28, 255)))
+            mute->set(mute->boolValue() ? 0.0f : 1.0f);
+        y += keyH + gap;
+        ImGui::SetCursorScreenPos(ImVec2(x, y));
+        if (widgets::squareKey("reset", ImVec2(w, Theme::px(26.0f)), "RESET", false))
+            engine.resetLoudness();
+        y += Theme::px(26.0f) + gap;
+    } else {
+        if (widgets::squareKey("reset", ImVec2(half, keyH), "RESET", false))
+            engine.resetLoudness();
+        y += keyH + gap;
+    }
+    if (withBuses) {
+        for (int b = 0; b < ChannelMixer::busCount; ++b) {
+            const int target = ChannelMixer::trackCount + b;
+            char label[8];
+            std::snprintf(label, sizeof label, "FX %c", 'A' + b);
+            ImGui::PushID(b);
+            ImGui::SetCursorScreenPos(ImVec2(x + static_cast<float>(b % 2) * (half + gap), y + static_cast<float>(b / 2) * (keyH + gap)));
+            if (widgets::squareKey("bus", ImVec2(half, keyH), label, fxTarget == target || hasEffects(ownerOf(target))))
+                fxTarget = target;
+            ImGui::PopID();
+        }
+        y += 2.0f * (keyH + gap);
+    }
+
+    // the level, then the fader and its meter
+    if (level && level->value() <= level->min() + 0.05f) std::snprintf(text, sizeof text, "OFF");
+    else if (level) std::snprintf(text, sizeof text, "%+.1f", static_cast<double>(level->value()));
+    else std::snprintf(text, sizeof text, "--");
+    widgets::textCentered(ImVec2(x, y), ImVec2(x + w, y + Theme::px(14.0f)), text, Theme::px(11.0f), Theme::ink(Theme::textAlpha));
+    y += Theme::px(16.0f);
+    consoleFader(level, bus.level, bus.available, holds[0], x, y, w, end.y - pad, dt);
+    ImGui::PopID();
+}
+
+void MixerView::drawEqPanel(int track, ImVec2 pos, ImVec2 size)
+{
+    const std::string p = ownerOf(track) + ".eq";
+    Parameter* on = params.find(p + ".on");
+    if (!on)
+        return;
+    ImGui::PushID(track * 2 + 1000);
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    const ImVec2 end(pos.x + size.x, pos.y + size.y);
+    draw->AddRectFilled(pos, end, ImGui::GetColorU32(consoleAddon()), Theme::px(4.0f));
+    const Theme::PaletteScope colours(consoleInk(), consoleAddon());
+    const float pad = Theme::px(8.0f), w = size.x - 2.0f * pad, x = pos.x + pad;
+    float y = pos.y + pad;
+    const int type = fx::eq;
+    auto knob = [&](int v, const char* label, widgets::KnobStyle style, float kx, float kw) {
+        char text[16];
+        if (const Parameter* value = params.find(p + ".p" + std::to_string(v + 1)))
+            fx::valueText(type, v, value->value(), text, sizeof text);
+        consoleKnob((p + ".p" + std::to_string(v + 1)).c_str(), label, static_cast<int>(style), ImVec2(kx, y), ImVec2(kw, Theme::px(16.0f) + kw * 0.62f + Theme::px(8.0f)), text);
+    };
+    auto section = [&](const char* title) {
+        draw->AddLine(ImVec2(x, y), ImVec2(x + w, y), Theme::ink(0.35f), Theme::px(1.0f));
+        widgets::textLeft(ImVec2(x, y + Theme::px(2.0f)), ImVec2(x + w, y + Theme::px(20.0f)), title, Theme::px(14.0f), Theme::ink(0.8f));
+        y += Theme::px(22.0f);
+    };
+    const float kw = w * 0.5f, rowH = Theme::px(16.0f) + kw * 0.62f + Theme::px(12.0f);
+
+    // the EQ's power, lit when on: off, it costs nothing
+    ImGui::SetCursorScreenPos(ImVec2(x + w - Theme::px(70.0f), y));
+    if (widgets::squareKey("on", ImVec2(Theme::px(70.0f), Theme::px(30.0f)), "EQ", on->boolValue()))
+        on->set(on->boolValue() ? 0.0f : 1.0f);
+    widgets::textLeft(ImVec2(x, y), ImVec2(x + w * 0.6f, y + Theme::px(30.0f)), "EQUALISER", Theme::px(14.0f), Theme::ink(0.85f));
+    y += Theme::px(38.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_Alpha, on->boolValue() ? 1.0f : 0.5f);
+    section("FILTERS");
+    knob(4, "HP", widgets::KnobStyle::white, x, kw);       // LOW CUT
+    knob(5, "LP", widgets::KnobStyle::white, x + kw, kw);  // HIGH CUT
+    y += rowH;
+    section("HF");
+    knob(3, "GAIN", widgets::KnobStyle::red, x, kw);
+    y += rowH;
+    section("MF");
+    knob(1, "GAIN", widgets::KnobStyle::green, x, kw);
+    knob(2, "FREQ", widgets::KnobStyle::green, x + kw, kw);
+    y += rowH;
+    section("LF");
+    knob(0, "GAIN", widgets::KnobStyle::brown, x, kw);
+    ImGui::PopStyleVar();
+    ImGui::PopID();
+}
+
+void MixerView::drawDynPanel(int track, ImVec2 pos, ImVec2 size)
+{
+    const std::string p = ownerOf(track) + ".comp";
+    Parameter* on = params.find(p + ".on");
+    if (!on)
+        return;
+    ImGui::PushID(track * 2 + 1001);
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    const ImVec2 end(pos.x + size.x, pos.y + size.y);
+    draw->AddRectFilled(pos, end, ImGui::GetColorU32(consoleAddon()), Theme::px(4.0f));
+    const Theme::PaletteScope colours(consoleInk(), consoleAddon());
+    const float pad = Theme::px(8.0f), w = size.x - 2.0f * pad, x = pos.x + pad;
+    float y = pos.y + pad;
+    const int type = fx::comp;
+    const float ledW = Theme::px(34.0f);
+    const float kw = (w - ledW) * 0.5f, rowH = Theme::px(16.0f) + kw * 0.62f + Theme::px(12.0f);
+    auto knob = [&](int v, const char* label, float kx) {
+        char text[16];
+        if (const Parameter* value = params.find(p + ".p" + std::to_string(v + 1)))
+            fx::valueText(type, v, value->value(), text, sizeof text);
+        consoleKnob((p + ".p" + std::to_string(v + 1)).c_str(), label, static_cast<int>(widgets::KnobStyle::white), ImVec2(kx, y),
+                    ImVec2(kw, Theme::px(16.0f) + kw * 0.62f + Theme::px(8.0f)), text);
+    };
+    ImGui::SetCursorScreenPos(ImVec2(x + w - Theme::px(70.0f), y));
+    if (widgets::squareKey("on", ImVec2(Theme::px(70.0f), Theme::px(30.0f)), "DYN", on->boolValue()))
+        on->set(on->boolValue() ? 0.0f : 1.0f);
+    widgets::textLeft(ImVec2(x, y), ImVec2(x + w * 0.6f, y + Theme::px(30.0f)), "COMPRESSOR", Theme::px(14.0f), Theme::ink(0.85f));
+    y += Theme::px(38.0f);
+    const float top = y;
+    ImGui::PushStyleVar(ImGuiStyleVar_Alpha, on->boolValue() ? 1.0f : 0.5f);
+    knob(1, "RATIO", x);
+    knob(0, "THRESHOLD", x + kw);
+    y += rowH;
+    knob(2, "ATTACK", x);
+    knob(3, "RELEASE", x + kw);
+    y += rowH;
+    knob(4, "MAKEUP", x);
+    knob(5, "MIX", x + kw);
+    ImGui::PopStyleVar();
+
+    // gain reduction as the console's LEDs: 3, 6, 10, 14, 20 dB, from the bottom up
+    const int slot = ChannelMixer::stripSlot(ChannelMixer::trackStripOwner(track), 1);
+    const float reduction = on->boolValue() ? engine.insertReduction(slot) : 0.0f;
+    static constexpr float steps[5] = {3.0f, 6.0f, 10.0f, 14.0f, 20.0f};
+    const float lx = x + w - ledW * 0.5f;
+    for (int i = 0; i < 5; ++i) {
+        const float ly = top + Theme::px(24.0f) + static_cast<float>(4 - i) * Theme::px(24.0f);
+        const bool lit = reduction >= steps[i];
+        draw->AddCircleFilled(ImVec2(lx - Theme::px(8.0f), ly), Theme::px(6.0f), lit ? IM_COL32(255, 170, 70, 255) : IM_COL32(60, 40, 24, 255), 16);
+        char t[4];
+        std::snprintf(t, sizeof t, "%.0f", static_cast<double>(steps[i]));
+        widgets::textLeft(ImVec2(lx, ly - Theme::px(7.0f)), ImVec2(lx + ledW, ly + Theme::px(7.0f)), t, Theme::px(10.0f), Theme::ink(Theme::labelAlpha));
+    }
+    ImGui::PopID();
+}
+
+void MixerView::drawPresets(ImVec2 pos, ImVec2 size)
+{
+    ImGui::SetCursorScreenPos(pos);
+    ImGui::BeginChild("presets", size, ImGuiChildFlags_None, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoBackground);
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    draw->AddRectFilled(pos, ImVec2(pos.x + size.x, pos.y + size.y), Theme::background());
+    const float pad = Theme::px(10.0f), gap = Theme::px(6.0f), headH = Theme::px(36.0f);
+    const std::string owner = ownerOf(presetTrack);
+    char title[48];
+    std::snprintf(title, sizeof title, "TRACK %d  -  STRIP PRESETS", presetTrack + 1);
+    widgets::textLeft(ImVec2(pos.x + pad, pos.y + pad), ImVec2(pos.x + size.x * 0.6f, pos.y + pad + headH), title, Theme::px(16.0f), Theme::ink(Theme::textAlpha));
+    const float closeW = Theme::px(96.0f);
+    ImGui::SetCursorScreenPos(ImVec2(pos.x + size.x - pad - closeW, pos.y + pad));
+    if (widgets::button("pclose", "CLOSE", ImVec2(closeW, headH)))
+        presetTrack = -1;
+    const float top = pos.y + pad + headH + gap;
+    const float bottom = pos.y + size.y - pad;
+
+    // the library: a tap loads one onto this strip
+    const float listW = size.x * 0.38f;
+    const std::vector<std::string> names = presets ? presets->names() : std::vector<std::string>{};
+    const float rowH = Theme::px(38.0f);
+    ImGui::SetCursorScreenPos(ImVec2(pos.x + pad, top));
+    ImGui::BeginChild("plist", ImVec2(listW, bottom - top - rowH - gap), ImGuiChildFlags_None, ImGuiWindowFlags_NoBackground);
+    if (names.empty())
+        widgets::textLeft(ImGui::GetCursorScreenPos(), ImVec2(ImGui::GetCursorScreenPos().x + listW, ImGui::GetCursorScreenPos().y + rowH),
+                          "No presets yet: name this strip's settings and SAVE.", Theme::px(12.0f), Theme::ink(Theme::labelAlpha));
+    for (std::size_t i = 0; i < names.size(); ++i) {
+        ImGui::PushID(static_cast<int>(i));
+        if (widgets::button("pick", names[i].c_str(), ImVec2(listW - Theme::px(20.0f), rowH), names[i] == presetChosen)) {
+            presetChosen = names[i];
+            presetName = names[i];
+            if (presets)
+                presets->apply(names[i], params, owner);
+        }
+        ImGui::PopID();
+    }
+    ImGui::EndChild();
+    ImGui::SetCursorScreenPos(ImVec2(pos.x + pad, bottom - rowH));
+    ImGui::BeginDisabled(presetChosen.empty());
+    if (widgets::button("pdelete", "DELETE", ImVec2(listW - Theme::px(20.0f), rowH)) && presets) {
+        presets->remove(presetChosen);
+        presetChosen.clear();
+    }
+    ImGui::EndDisabled();
+
+    // a name for this strip's settings, typed on the keys, and SAVE
+    const float kx = pos.x + pad + listW + Theme::px(14.0f);
+    const float kw = pos.x + size.x - pad - kx;
+    const float fieldH = Theme::px(44.0f), saveW = Theme::px(130.0f);
+    const ImVec2 f0(kx, top), f1(kx + kw - saveW - gap, top + fieldH);
+    draw->AddRectFilled(f0, f1, Theme::ink(Theme::idleAlpha), Theme::px(7.0f));
+    draw->AddRect(f0, f1, Theme::ink(Theme::outlineAlpha), Theme::px(7.0f), Theme::px(2.0f));
+    widgets::textLeft(ImVec2(f0.x + Theme::px(12.0f), f0.y), f1, (presetName + "_").c_str(), Theme::px(19.0f), Theme::ink(Theme::textAlpha));
+    ImGui::SetCursorScreenPos(ImVec2(kx + kw - saveW, top));
+    if (widgets::button("psave", "SAVE", ImVec2(saveW, fieldH), true, presetName.empty()) && presets) {
+        presets->save(presetName, params, owner);
+        presetChosen = presetName;
+    }
+    static constexpr const char* rows[] = {"1234567890", "QWERTYUIOP", "ASDFGHJKL-", "ZXCVBNM_ "};
+    const float ky = top + fieldH + gap;
+    const float keyW = (kw - 9.0f * gap) / 10.0f;
+    const float keyH = std::min(Theme::px(64.0f), (bottom - ky - 3.0f * gap) / 4.0f);
+    for (int r = 0; r < 4; ++r) {
+        int c = 0;
+        for (const char* k = rows[r]; *k; ++k, ++c) {
+            const char label[2] = {*k == ' ' ? '_' : *k, '\0'};
+            ImGui::SetCursorScreenPos(ImVec2(kx + static_cast<float>(c) * (keyW + gap), ky + static_cast<float>(r) * (keyH + gap)));
+            ImGui::PushID(r * 16 + c);
+            if (widgets::button("pk", *k == ' ' ? "SPACE" : label, ImVec2(keyW, keyH)) && presetName.size() < 24)
+                presetName += *k;
+            ImGui::PopID();
+        }
+        if (r == 3) {
+            const float dx = kx + static_cast<float>(c) * (keyW + gap);
+            ImGui::SetCursorScreenPos(ImVec2(dx, ky + 3.0f * (keyH + gap)));
+            if (widgets::button("pdel", "DEL", ImVec2(kx + kw - dx, keyH)) && !presetName.empty())
+                presetName.pop_back();
+        }
+    }
+    ImGui::EndChild();
 }
 
 void MixerView::drawBus(const char* id, const char* title, const Engine::BusLevels& bus, std::array<Hold, 2>& holds,
@@ -385,7 +1076,7 @@ void MixerView::drawEffects(ImVec2 pos, ImVec2 size)
 
     // buses and the mix have a channel strip as well: EQ and compressor, on pages of their own;
     // an owner running the outboard Stardust gets its page too
-    const bool hasStrip = isBus || fxTarget == masterTarget;
+    const bool hasStrip = isTrack || isBus || fxTarget == masterTarget;
     const bool hasStardust = usesStardust(owner);
     constexpr int stardustPage = 3;
     constexpr const char* pageNames[] = {"INSERTS", "EQ", "COMP", "STARDUST"};
@@ -410,7 +1101,7 @@ void MixerView::drawEffects(ImVec2 pos, ImVec2 size)
             ImGui::PopID();
         }
     }
-    const int stripOwner = isBus ? bus : ChannelMixer::busCount;
+    const int stripOwner = isTrack ? ChannelMixer::trackStripOwner(fxTarget) : isBus ? bus : ChannelMixer::busCount;
 
     // under the inserts: a track's or the input's sends, or a bus's level
     const bool hasSends = isTrack || fxTarget == inputTarget;
@@ -418,7 +1109,7 @@ void MixerView::drawEffects(ImVec2 pos, ImVec2 size)
     const float barH = barRow ? Theme::px(34.0f) : 0.0f;
     const float top = pos.y + pad + headH + gap;
     const float rowsH = pos.y + size.y - pad - top - (barRow ? barH + gap : 0.0f);
-    const float rowH = (rowsH - gap) * 0.5f;
+    const float rowH = std::min(Theme::px(186.0f), (rowsH - gap) * 0.5f);   // an insert's row: a knob's height, not half the page
     if (fxPage == stardustPage)
         drawStardust(ImVec2(pos.x + pad, top), ImVec2(size.x - 2.0f * pad, rowsH));
     else if (hasStrip && fxPage > 0)
@@ -464,6 +1155,20 @@ void MixerView::drawEffects(ImVec2 pos, ImVec2 size)
     ImGui::EndChild();
 }
 
+float MixerView::fxKnob(const char* id, Parameter* value, const char* label, const char* text, ImVec2 pos, float height, int steps,
+                         float width)
+{
+    const FxLook look = fxLook(label);
+    const float w = width > 0.0f ? width : Theme::px(look.big ? 128.0f : 98.0f);
+    float t = steps > 1 ? value->value() / static_cast<float>(steps - 1) : value->value();
+    ImGui::SetCursorScreenPos(pos);
+    ImGui::PushID(id);
+    if (widgets::knob("k", ImVec2(w, height), &t, label, text, look.style, false))
+        value->set(steps > 1 ? std::round(t * static_cast<float>(steps - 1)) : t);
+    ImGui::PopID();
+    return w;
+}
+
 void MixerView::drawInsert(const std::string& owner, int insert, ImVec2 pos, ImVec2 size)
 {
     const std::string p = owner + ".fx" + std::to_string(insert + 1);
@@ -477,16 +1182,17 @@ void MixerView::drawInsert(const std::string& owner, int insert, ImVec2 pos, ImV
     ImGui::PushID(insert);
 
     // The left column: the effect type as a list, the same "- name +" control as everywhere
-    // else (the list of effects will grow), and under it the effect's one choice, if it has
-    // one (the ladder's MODE, the drive's MODEL), as a list too.
-    const float leftW = Theme::px(150.0f);
-    const float rowH = (in.w - in.y - gap) * 0.5f;
+    // else (the list of effects will grow), and under it the effect's choices, if it has any
+    // (the ladder's MODE, the drive's MODEL), as lists too - each a button's height, since the
+    // list's - and + are as wide as it is tall.
+    const float leftW = Theme::px(176.0f);
+    const float choiceH = Theme::px(44.0f);
     ImGui::SetCursorScreenPos(ImVec2(in.x, in.y));
     int chosen = type->intValue();
     char title[48];
     std::snprintf(title, sizeof title, "%s  ->  EFFECT", name);
     if (widgets::choice("type", title, chosen, fx::typeCount, [](int t) { return std::string(fx::typeInfo(t).name); },
-                        ImVec2(leftW, rowH)) && chosen != type->intValue()) {
+                        ImVec2(leftW, choiceH)) && chosen != type->intValue()) {
         type->set(static_cast<float>(chosen));
         // a new effect starts from its own defaults
         for (int v = 0; v < fx::paramsPerSlot; ++v)
@@ -495,21 +1201,16 @@ void MixerView::drawInsert(const std::string& owner, int insert, ImVec2 pos, ImV
     }
 
     const fx::TypeInfo& info = fx::typeInfo(type->intValue());
-    const float x0 = in.x + leftW + gap * 2.0f;
+    const float x0 = in.x + leftW + gap * 3.0f;
     if (info.paramCount == 0) {
-        widgets::textCentered(ImVec2(x0, in.y), ImVec2(in.z, in.w), "EMPTY", Theme::px(13.0f), Theme::ink(Theme::labelAlpha));
+        widgets::textLeft(ImVec2(x0, in.y), ImVec2(in.z, in.w), "EMPTY - choose an effect", Theme::px(13.0f), Theme::ink(Theme::labelAlpha));
         ImGui::PopID();
         return;
     }
 
-    // choices go under the type, the other values are hexagons sharing the rest of the row
-    int hexes = 0;
-    for (int v = 0; v < info.paramCount; ++v)
-        if (info.params[static_cast<std::size_t>(v)].options == 0)
-            ++hexes;
-    const float hexW = hexes > 0 ? (in.z - x0 - static_cast<float>(hexes - 1) * gap) / static_cast<float>(hexes) : 0.0f;
+    // the choices under the type, the values as knobs side by side
     float x = x0;
-    float choiceY = in.y + rowH + gap;
+    float choiceY = in.y + choiceH + gap;
     for (int v = 0; v < info.paramCount; ++v) {
         const fx::ParamInfo& pi = info.params[static_cast<std::size_t>(v)];
         Parameter* value = params.find(p + ".p" + std::to_string(v + 1));
@@ -517,22 +1218,20 @@ void MixerView::drawInsert(const std::string& owner, int insert, ImVec2 pos, ImV
             continue;
         ImGui::PushID(100 + v);
         if (pi.options > 0) {
-            ImGui::SetCursorScreenPos(ImVec2(in.x, choiceY));
+            widgets::textLeft(ImVec2(in.x, choiceY), ImVec2(in.x + leftW, choiceY + Theme::px(14.0f)), pi.label, Theme::px(10.5f),
+                              Theme::ink(Theme::labelAlpha));
+            ImGui::SetCursorScreenPos(ImVec2(in.x, choiceY + Theme::px(14.0f)));
             int option = fx::optionIndex(value->value(), pi.options);
             std::snprintf(title, sizeof title, "%s  ->  %s", name, pi.label);
             const char* const* names = pi.names;
             if (widgets::choice("option", title, option, pi.options, [names](int o) { return std::string(names[o]); },
-                                ImVec2(leftW, rowH)))
+                                ImVec2(leftW, choiceH)))
                 value->set(fx::optionValue(option, pi.options));
-            choiceY += rowH + gap;
+            choiceY += choiceH + Theme::px(14.0f) + gap;
         } else {
             char text[16];
             fx::valueText(type->intValue(), v, value->value(), text, sizeof text);
-            ImGui::SetCursorScreenPos(ImVec2(x, in.y));
-            float t = value->value();
-            if (widgets::hexSlider("value", ImVec2(hexW, in.w - in.y), &t, text, pi.label, widgets::Side::bottom))
-                value->set(t);
-            x += hexW + gap;
+            x += fxKnob("value", value, pi.label, text, ImVec2(x, in.y), in.w - in.y) + gap;
         }
         ImGui::PopID();
     }
@@ -591,12 +1290,9 @@ void MixerView::drawStardust(ImVec2 pos, ImVec2 size)
                     continue;
                 char text[16];
                 stardust::valueText(index, value->value(), text, sizeof text);
-                const float steps = sp.options > 1 ? static_cast<float>(sp.options - 1) : 1.0f;
-                float t = value->value() / steps;
-                ImGui::SetCursorScreenPos(ImVec2(in.x + static_cast<float>(k) * (hexW + hexGap), in.y));
                 ImGui::PushID(index);
-                if (widgets::hexSlider("sd", ImVec2(hexW, in.w - in.y), &t, text, sp.label, widgets::Side::bottom))
-                    value->set(sp.options > 1 ? std::round(t * steps) : t);
+                fxKnob("sd", value, sp.label, text, ImVec2(in.x + static_cast<float>(k) * (hexW + hexGap), in.y), in.w - in.y,
+                       sp.options > 1 ? sp.options : 0, hexW);
                 ImGui::PopID();
             }
             x += w + gap;
@@ -620,23 +1316,23 @@ void MixerView::drawStripStage(const std::string& owner, int stripOwner, int sta
 
     const float onW = Theme::px(92.0f);
     ImGui::SetCursorScreenPos(ImVec2(in.x, in.y));
-    if (widgets::button("on", on->boolValue() ? "ON" : "OFF", ImVec2(onW, in.w - in.y), on->boolValue()))
+    if (widgets::button("on", on->boolValue() ? "ON" : "OFF", ImVec2(onW, Theme::px(60.0f)), on->boolValue()))
         on->set(on->boolValue() ? 0.0f : 1.0f);
 
     const fx::TypeInfo& info = fx::typeInfo(type);
-    const float x0 = in.x + onW + gap * 2.0f;
-    const float hexW = (in.z - x0 - static_cast<float>(info.paramCount - 1) * gap) / static_cast<float>(info.paramCount);
+    const float x0 = in.x + onW + gap * 3.0f;
+    // knobs a little larger than an insert's, in a row no taller than they need
+    const float knobH = std::min(in.w - in.y, Theme::px(190.0f));
+    float x = x0;
     for (int v = 0; v < info.paramCount; ++v) {
         Parameter* value = params.find(p + ".p" + std::to_string(v + 1));
         if (!value)
             continue;
         char text[16];
         fx::valueText(type, v, value->value(), text, sizeof text);
-        ImGui::SetCursorScreenPos(ImVec2(x0 + static_cast<float>(v) * (hexW + gap), in.y));
         ImGui::PushID(v);
-        float t = value->value();
-        if (widgets::hexSlider("value", ImVec2(hexW, in.w - in.y), &t, text, info.params[static_cast<std::size_t>(v)].label, widgets::Side::bottom))
-            value->set(t);
+        x += fxKnob("value", value, info.params[static_cast<std::size_t>(v)].label, text, ImVec2(x, in.y), knobH, 0,
+                    Theme::px(140.0f)) + gap;
         ImGui::PopID();
     }
 

@@ -33,7 +33,7 @@ void Osc::syncFrom(const Osc& master) {
 float Osc::render(float increment, AnalogWave wave, float pulseWidth) {
     phase += increment;
     wrapped = phase >= 1.0f;
-    while (phase >= 1.0f) phase -= 1.0f;
+    phase = wrapUnit(phase);
 
     switch (wave) {
         case AnalogWave::sawtooth:
@@ -41,7 +41,7 @@ float Osc::render(float increment, AnalogWave wave, float pulseWidth) {
         case AnalogWave::pulse: {
             const float width = pulseWidth < 0.05f ? 0.05f : (pulseWidth > 0.95f ? 0.95f : pulseWidth);
             float second = phase + 1.0f - width;
-            while (second >= 1.0f) second -= 1.0f;
+            second = wrapUnit(second);
             return (phase < width ? 1.0f : -1.0f) - blep(phase, increment) + blep(second, increment);
         }
         case AnalogWave::triangle:
@@ -49,7 +49,7 @@ float Osc::render(float increment, AnalogWave wave, float pulseWidth) {
             // A square integrated is a triangle, and integrating the band-limited
             // square keeps the corners clean without a second correction table.
             float second = phase + 0.5f;
-            while (second >= 1.0f) second -= 1.0f;
+            second = wrapUnit(second);
             const float square = (phase < 0.5f ? 1.0f : -1.0f) - blep(phase, increment) + blep(second, increment);
             triState += 4.0f * increment * square;
             triState -= 0.0002f * triState;     // bleed off the integrator's offset

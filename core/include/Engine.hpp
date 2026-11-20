@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Tb303.hpp"
+
 #include "DrumSynth.hpp"
 #include "LevelMeter.hpp"
 
@@ -96,6 +98,7 @@ public:
 
     /// @brief A track's send to a bus (linear gain). Safe from any thread.
     void setSend(int track, int bus, float gain);
+    void setTrackTrim(int track, float gain);   ///< @brief IN TRIM as a gain; negative inverts the phase.
     /// @brief A send bus's return level (linear gain). Safe from any thread.
     void setBusLevel(int bus, float gain);
     /// @brief The input's fader and pan as two gains; 0, 0 keeps it out of the mix. Any thread.
@@ -103,14 +106,15 @@ public:
     void setInputSend(int bus, float gain);    ///< @brief The input's send to a bus. Any thread.
     void setMasterLevel(float gain);           ///< @brief The master fader. Any thread.
 
-    static constexpr int tb303Count = 2;       ///< TB-303 voices, each with its own sequencer
+    static constexpr int tb303Count = 4;       ///< TB-303 voices, each with its own sequencer
     /// @brief Set knob @p param (Tb303::Param, in its own units) of 303 @p voice. Any thread.
     void setTb303Param(int voice, int param, float value);
     /// @brief Set step @p step of 303 @p voice's pattern. Any thread.
-    void setTb303Step(int voice, int step, int key, int octave, bool accent, bool slide, bool gate);
+    void setTb303Step(int voice, int step, int key, int octave, bool accent, bool slide, bool gate, bool tie = false);
     /// @brief 303 @p voice's level, pan and mute as two gains into the mix. Any thread.
-    void setTb303Mix(int voice, float gainLeft, float gainRight);
     /// @brief Run the 303s' sequencers with the transport, at its tempo. Any thread.
+    /// @brief What 303 @p voice played last (MOD sources, MIDI out). Any thread.
+    Tb303::Status tb303Status(int voice) const;
     void setTb303Transport(bool running, double bpm);
     /// @brief A send bus's level.
     LevelMeter::Reading busLevels(int bus) const;

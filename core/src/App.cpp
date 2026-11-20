@@ -8,12 +8,14 @@
 #include "Stardust.hpp"
 #include "Theme.hpp"
 #include "Tb303.hpp"
+#include "Tb303Bank.hpp"
 #include "TrackParams.hpp"
 #include "Widgets/Choice.hpp"
 
 #include "imgui.h"
 #include "imgui_impl_sdl2.h"
 #include "imgui_impl_sdlrenderer2.h"
+#include "ProgramSpec.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -23,6 +25,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -31,6 +34,47 @@
 using namespace trackparams;
 
 namespace {
+
+/// @brief Millimetres one design pixel should be on a panel: a 34 px button is then about 9 mm,
+///        a comfortable finger. The 5" panel cannot afford that (its 800x480 is the whole
+///        layout), so its scale stops at what fits; a big monitor gets it, and with it the room.
+constexpr float mmPerDesignPixel = 0.265f;
+
+/// @brief The panel's own size, from its EDID: the scale that makes a design pixel
+///        @ref mmPerDesignPixel on the monitor whose native mode is @p width x @p height, or 0
+///        when no connected monitor has that native mode (a forced mode, a window).
+float physicalScale(int width, int height)
+{
+    std::error_code ec;
+    for (std::filesystem::directory_iterator it("/sys/class/drm", ec), end; !ec && it != end; it.increment(ec)) {
+        std::ifstream file(it->path() / "edid", std::ios::binary);
+        std::vector<unsigned char> e((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+        if (e.size() < 128)
+            continue;
+        const unsigned char* d = e.data() + 54;   // the first detailed timing: the native mode
+        const int w = d[2] | (d[4] & 0xF0) << 4;
+        const int h = d[5] | (d[7] & 0xF0) << 4;
+        const int mm = d[12] | (d[14] & 0xF0) << 4;
+        if (w == width && h == height && mm > 0)
+            return static_cast<float>(width) / static_cast<float>(mm) * mmPerDesignPixel;
+    }
+    return 0.0f;
+}
+
+/// @brief The UI scale for a screen of @p width x @p height: the panel's physical scale, but no
+///        more than fits the 800x480 layout (a smaller panel keeps its whole layout), and never
+///        below 0.75, where text would be too small to read.
+float uiScaleFor(int width, int height)
+{
+    const float fit = std::min(width / Theme::designWidth, height / Theme::designHeight);
+    const float physical = physicalScale(width, height);
+    if (physical > 0.0f)
+        return std::max(0.75f, std::min(fit, physical));
+    // No size from the display (no EDID - a monitor forced on without hot-plug): a large one
+    // is a desk monitor at about the HD design's density, so the design size rather than the
+    // small panel's layout blown up to fill it.
+    return width >= 1600 ? std::min(fit, 1.0f) : fit;
+}
 // MIDI CCs the sample engine listens on for live filter/envelope control (must match the _oncc
 // numbers baked into the generated SFZ by samples/tools/build_packs.py and writeTrackSfz()).
 constexpr int kCcRelease = 72, kCcReso = 71, kCcAttack = 73, kCcCutoff = 74, kCcDecay = 75, kCcSustain = 79;
@@ -64,7 +108,8 @@ App::App(Options options)
     , seqView(transport, odyssey, synthPlayer, synthPatches, seq1601, SynthView::Section::seq)
     , synthView(transport, odyssey, synthPlayer, synthPatches, seq1601, SynthView::Section::synth)
     , tb303View(params, transport)
-    , evolverView("EVO", "The Evolver engine: coming", IM_COL32(42, 92, 200, 255))           // the Evolver's blue
+    , evolverLink(prefs)
+    , evolverView(params, evolverLink)
     , mixerView(engine, sequencer, params, packs)
     , videoView(video, modSources)
     , modView(modMatrix, params)
@@ -142,7 +187,8 @@ bool App::init()
     if (options.fullscreen)
         io.ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange;  // else the backend re-shows the cursor every frame
 
-    const float uiScale = std::min(outputWidth / Theme::designWidth, outputHeight / Theme::designHeight);
+    const float uiScale = options.uiScale > 0.0f ? options.uiScale : uiScaleFor(outputWidth, outputHeight);
+    std::printf("main screen: scale %.2f\n", static_cast<double>(uiScale));
     mainScale = uiScale;
     Theme::apply(uiScale);
 
@@ -161,8 +207,12 @@ bool App::init()
     x0xView.setDrumPage(options.synthPage);
     for (SynthView* v : {&rollView, &seqView, &synthView})   // the one holding that page takes it
         v->setPage(options.synthTab);
+    session.setTb303Bank(&tb303Bank);
+    tb303View.setBank(&tb303Bank);
+    tb303View.setSequencerView(options.tbView);
     if (!second.window)
         settingsView.setModView(&modView);   // MOD: on the second screen, or a CONFIG tab without one
+    synthView.setPrefs(&prefs);          // the ODDY panel's look
     rollView.setParams(&params);         // each voice's MIDI OUT
     seqView.setParams(&params);
     settingsView.setTab(options.settingsTab);
@@ -174,6 +224,10 @@ bool App::init()
     }
     mixerView.openEffects(options.effects, options.effectsPage);
     mixerView.setExternal(&externalFx);
+    mixerView.setPresets(&stripPresets);
+    mixerView.expandStrip(options.stripExpand);
+    if (options.stripPresets >= 0)
+        mixerView.openPresets(options.stripPresets);
     if (options.startPlaying)
         transport.play();
     if (options.videoEdit >= 0)
@@ -358,7 +412,7 @@ bool App::openSecondScreen(int display)
     }
     int w = 0, h = 0;
     SDL_GetRendererOutputSize(second.renderer, &w, &h);
-    second.scale = std::min(w / Theme::designWidth, h / Theme::designHeight);
+    second.scale = uiScaleFor(w, h);
 
     second.context = ImGui::CreateContext();
     ImGui::SetCurrentContext(second.context);
@@ -466,9 +520,13 @@ void App::drawFrame()
         const auto now = std::chrono::steady_clock::now();
         if (now >= nextProfile) {
             const double seconds = std::chrono::duration<double>(now - profileStart).count();
-            std::printf("load: ui %.1f%% (%.0f fps)  %s\n", static_cast<double>(uiNanos) * 1e-9 / seconds * 100.0,
-                        static_cast<double>(uiFrames) / seconds, engine.loadReport().c_str());
+            std::printf("load: ui %.1f%% (%.0f fps, render %.1f%%, %lld vertices a frame)  %s\n",
+                        static_cast<double>(uiNanos) * 1e-9 / seconds * 100.0, static_cast<double>(uiFrames) / seconds,
+                        static_cast<double>(submitNanos) * 1e-9 / seconds * 100.0,
+                        static_cast<long long>(uiFrames > 0 ? vertices / uiFrames : 0), engine.loadReport().c_str());
             uiNanos = 0;
+            submitNanos = 0;
+            vertices = 0;
             uiFrames = 0;
             profileStart = now;
             nextProfile = now + std::chrono::seconds(10);
@@ -483,6 +541,7 @@ void App::drawFrame()
     runModulation();
     pollControls();
     externalFx.poll(engine.isRunning() ? engine.sampleRate() : 0);   // the link to the effects stick
+    pollEvolvers();
     transport.update();
     sequencer.update(transport.tick(), transport.isPlaying());
     odyssey.poll(ImGui::GetTime());
@@ -506,6 +565,7 @@ void App::drawFrame()
     wasPlaying = transport.isPlaying();
     decayEnvelopes();
     modSources.update(transport, sequencer, hitEnv, trackEnv, engine.levels());
+    tb303Outputs();
     sendOsc();
     video.update();
 
@@ -536,7 +596,10 @@ void App::drawFrame()
     SDL_SetRenderDrawColor(renderer, static_cast<Uint8>(clear.x * 255.0f), static_cast<Uint8>(clear.y * 255.0f),
                            static_cast<Uint8>(clear.z * 255.0f), 255);
     SDL_RenderClear(renderer);
+    const auto submitStart = std::chrono::steady_clock::now();
     ImGui_ImplSDLRenderer2_RenderDrawData(ImGui::GetDrawData(), renderer);
+    submitNanos += std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - submitStart).count();
+    vertices += ImGui::GetDrawData()->TotalVtxCount;
     drawSecondScreen();
 }
 
@@ -659,6 +722,27 @@ void App::triggerMidi(int track, const Track::Step& data, double stepSeconds, in
         midiHub.note(destination, channel, key, velocity, sub * h, sub * gate);
 }
 
+void App::tb303Outputs()
+{
+    for (int v = 0; v < Engine::tb303Count && v < ModSources::tb303Voices; ++v) {
+        const Tb303::Status st = engine.tb303Status(v);
+        modSources.setTb303(v, st.note, st.gate, st.accent, st.slide);
+        // a new step: out to the voice's MIDI OUT, if it has one; a tie or a slide holds on into
+        // the next step, as the voice itself plays it
+        std::uint32_t& seen = tb303Seen[static_cast<std::size_t>(v)];
+        if (st.steps == seen)
+            continue;
+        seen = st.steps;
+        const std::string p = "tb303." + std::to_string(v + 1) + ".midi";
+        const Parameter* dest = params.find(p + ".dest");
+        const Parameter* channel = params.find(p + ".channel");
+        if (!dest || dest->intValue() == MidiHub::off || !st.gate || st.tie || st.note < 0)
+            continue;
+        const double length = st.stepSeconds * (st.slide ? 1.05 : 0.5);
+        midiHub.note(dest->intValue(), channel ? channel->intValue() : 1, st.note, st.accent ? 127 : 96, 0.0, length);
+    }
+}
+
 void App::triggerDrum(int track, const Track::Step& data, double stepSeconds, int hits)
 {
     DrumSynth::Hit hit;
@@ -779,6 +863,7 @@ void App::registerParameters()
     // layout above stays index-stable; the mod sources then list every non-video parameter
     video.registerParameters();
     modSources.build(params, tracks);
+    registerEvolverParameters();   // after the mod sources: a SysEx stream per frame is no modulation target
     appliedGen.assign(static_cast<std::size_t>(params.count()), 0);
 }
 
@@ -860,6 +945,7 @@ void App::applyParameter(const Parameter& param)
     case ParamRole::fxType:
     case ParamRole::fxParam:
     case ParamRole::fxEnable:
+    case ParamRole::trackTrim:
     case ParamRole::trackSend:
     case ParamRole::busLevel:
     case ParamRole::inputMix:
@@ -869,6 +955,7 @@ void App::applyParameter(const Parameter& param)
     case ParamRole::tb303Step:
     case ParamRole::tb303Mix:
     case ParamRole::stardustCc:
+    case ParamRole::evolverParam:
         sendToEngine(param);
         break;
     default:
@@ -904,6 +991,22 @@ void App::updateTrackMix()
     bool anySolo = false;
     for (int t = 0; t < count; ++t)
         anySolo = anySolo || (sequencer.isActive(t) && params.at(trackParamIndex(t, pSolo)).boolValue());
+    for (int v = 0; v < Engine::tb303Count; ++v)
+        if (const Parameter* solo = params.find(mixerTrackOwner(ChannelMixer::tb303Track(v)) + ".solo"))
+            anySolo = anySolo || solo->boolValue();
+    // the 303s: their LEVEL, PAN and MUTE are their strips' fader, pan and cut
+    for (int v = 0; v < Engine::tb303Count; ++v) {
+        const std::string p = mixerTrackOwner(ChannelMixer::tb303Track(v));
+        const Parameter* level = params.find(p + ".level");
+        const Parameter* pan = params.find(p + ".pan");
+        const Parameter* mute = params.find(p + ".mute");
+        const Parameter* solo = params.find(p + ".solo");
+        if (!level || !pan || !mute || !solo)
+            continue;
+        const bool audible = !mute->boolValue() && (!anySolo || solo->boolValue());
+        const float gain = audible && level->value() > level->min() + 0.05f ? std::pow(10.0f, level->value() / 20.0f) : 0.0f;
+        engine.setTrackMix(ChannelMixer::tb303Track(v), gain * std::min(1.0f, 1.0f - pan->value()), gain * std::min(1.0f, 1.0f + pan->value()));
+    }
     for (int t = 0; t < count; ++t) {
         const Parameter& level = params.at(trackParamIndex(t, pLevel));
         const bool audible = sequencer.isActive(t) && !params.at(trackParamIndex(t, pMute)).boolValue() &&
@@ -981,6 +1084,13 @@ void App::sendToEngine(const Parameter& param)
     case ParamRole::fxEnable:
         engine.setInsertType(index, param.boolValue() ? ChannelMixer::stripType(index) : fx::none);
         break;
+    case ParamRole::trackTrim: {
+        const Parameter* trim = params.find(mixerTrackOwner(index) + ".trim");
+        const Parameter* phase = params.find(mixerTrackOwner(index) + ".phase");
+        const float gain = trim ? std::pow(10.0f, trim->value() / 20.0f) : 1.0f;
+        engine.setTrackTrim(index, phase && phase->boolValue() ? -gain : gain);
+        break;
+    }
     case ParamRole::trackSend:
         engine.setSend(index / ChannelMixer::busCount, index % ChannelMixer::busCount, param.value() * param.value());
         break;
@@ -1010,35 +1120,30 @@ void App::sendToEngine(const Parameter& param)
                              Tb303::toUnits(index % Tb303::paramCount, param.value()));
         break;
     case ParamRole::tb303Step: {
-        // a step is five parameters; whichever moved, send the step whole
-        const int voice = index / (Tb303::steps * 5);
-        const int step = (index / 5) % Tb303::steps;
+        // a step is six parameters; whichever moved, send the step whole
+        const int voice = index / (Tb303::steps * 6);
+        const int step = (index / 6) % Tb303::steps;
         const std::string q = "tb303." + std::to_string(voice + 1) + ".step." + std::to_string(step + 1);
         const Parameter* key = params.find(q + ".key");
         const Parameter* oct = params.find(q + ".oct");
         const Parameter* accent = params.find(q + ".accent");
         const Parameter* slide = params.find(q + ".slide");
         const Parameter* gate = params.find(q + ".gate");
+        const Parameter* tie = params.find(q + ".tie");
         if (key && oct && accent && slide && gate)
             engine.setTb303Step(voice, step, key->intValue(), oct->intValue(), accent->boolValue(), slide->boolValue(),
-                                gate->boolValue());
+                                gate->boolValue(), tie && tie->boolValue());
         break;
     }
     case ParamRole::stardustCc:
         externalFx.setCc(index + 1, stardust::ccValue(index, param.value()));
         break;
-    case ParamRole::tb303Mix: {
-        const std::string p = "tb303." + std::to_string(index / 3 + 1);
-        const Parameter* level = params.find(p + ".level");
-        const Parameter* pan = params.find(p + ".pan");
-        const Parameter* mute = params.find(p + ".mute");
-        if (!level || !pan || !mute)
-            break;
-        const float gain = mute->boolValue() || level->value() <= level->min() + 0.05f
-                               ? 0.0f : std::pow(10.0f, level->value() / 20.0f);
-        engine.setTb303Mix(index / 3, gain * std::min(1.0f, 1.0f - pan->value()), gain * std::min(1.0f, 1.0f + pan->value()));
+    case ParamRole::evolverParam:
+        evolverLink.sendParam(index / evolver::spec::paramCount, index % evolver::spec::paramCount, param.intValue());
         break;
-    }
+    case ParamRole::tb303Mix:
+        updateTrackMix();   // a 303's fader, pan, cut or solo: its strip, and every solo with it
+        break;
     default:
         break;
     }
@@ -1060,20 +1165,29 @@ void App::registerMixerParameters(int tracks)
                            ParamRole::fxParam, slot * fx::paramsPerSlot + v);
         }
     };
-    for (int t = 0; t < tracks && t < ChannelMixer::trackCount; ++t) {
-        const std::string p = "track." + std::to_string(t);
+    // the pool's tracks, then the 303s'
+    std::vector<int> mixerTracks;
+    for (int t = 0; t < tracks && t < Sequencer::poolSize; ++t)
+        mixerTracks.push_back(t);
+    for (int v = 0; v < ChannelMixer::tb303Tracks; ++v)
+        mixerTracks.push_back(ChannelMixer::tb303Track(v));
+    for (int t : mixerTracks) {
+        const std::string p = mixerTrackOwner(t);
         inserts(p, ChannelMixer::trackSlot(t, 0));
         for (int b = 0; b < ChannelMixer::busCount; ++b)
             params.add(p + ".send." + static_cast<char>('a' + b), "Send", ParamKind::real, 0, 1, 0.02f, 0,
                        ParamRole::trackSend, t * ChannelMixer::busCount + b);
+        // the strip's input: trim and phase, before its inserts
+        params.add(p + ".trim", "In Trim", ParamKind::real, -20, 20, 0.5f, 0, ParamRole::trackTrim, t);
+        params.add(p + ".phase", "Phase", ParamKind::boolean, 0, 1, 1, 0, ParamRole::trackTrim, t);
     }
     // a channel strip: an EQ (on, flat) and a compressor (off) after the inserts
-    auto strip = [&](const std::string& owner, int stripOwner) {
+    auto strip = [&](const std::string& owner, int stripOwner, bool eqOn) {
         const char* stages[2] = {"eq", "comp"};
         for (int stage = 0; stage < 2; ++stage) {
             const int slot = ChannelMixer::stripSlot(stripOwner, stage);
             const std::string p = owner + "." + stages[stage];
-            params.add(p + ".on", stage == 0 ? "EQ" : "Comp", ParamKind::boolean, 0, 1, 1, stage == 0 ? 1.0f : 0.0f,
+            params.add(p + ".on", stage == 0 ? "EQ" : "Comp", ParamKind::boolean, 0, 1, 1, stage == 0 && eqOn ? 1.0f : 0.0f,
                        ParamRole::fxEnable, slot);
             const fx::TypeInfo& info = fx::typeInfo(ChannelMixer::stripType(slot));
             for (int v = 0; v < fx::paramsPerSlot; ++v)
@@ -1085,10 +1199,13 @@ void App::registerMixerParameters(int tracks)
         const std::string p = std::string("bus.") + static_cast<char>('a' + b);
         params.add(p + ".level", "Level", ParamKind::real, -60, 6, 0.5f, 0, ParamRole::busLevel, b);
         inserts(p, ChannelMixer::busSlot(b, 0));
-        strip(p, b);
+        strip(p, b, true);
     }
     inserts("master", ChannelMixer::masterSlot(0));
-    strip("master", ChannelMixer::busCount);
+    strip("master", ChannelMixer::busCount, true);
+    // every track's strip: off, both stages, so it costs nothing until switched on
+    for (int t : mixerTracks)
+        strip(mixerTrackOwner(t), ChannelMixer::trackStripOwner(t), false);
     inserts("input", ChannelMixer::inputSlot(0));
     // The input's fader starts at OFF: the codec's input and output are one device here, and
     // a cable from one to the other would otherwise feed back the moment the app started.
@@ -1102,25 +1219,46 @@ void App::registerMixerParameters(int tracks)
 
     // The two 303s: knobs as 0..1 positions (Tb303 maps them to their units), their place in
     // the mix, and the 16 steps of each pattern, so all of it lives in a session.
-    static const char* const knobKeys[Tb303::paramCount] = {"waveform", "tuning", "cutoff", "reso", "envmod",
-                                                            "decay", "accent", "volume", "slide"};
     for (int v = 0; v < Engine::tb303Count; ++v) {
         const std::string p = "tb303." + std::to_string(v + 1);
-        for (int k = 0; k < Tb303::paramCount; ++k)
-            params.add(p + "." + knobKeys[k], Tb303::label(k), ParamKind::real, 0, 1, 0.005f, Tb303::defaultPosition(k),
-                       ParamRole::tb303Knob, v * Tb303::paramCount + k);
+        for (int k = 0; k < Tb303::paramCount; ++k) {
+            const int n = Tb303::positions(k);   // a switch steps between its positions
+            params.add(p + "." + Tb303::key(k), Tb303::label(k), ParamKind::real, 0, 1, n > 0 ? 1.0f / static_cast<float>(n - 1) : 0.005f,
+                       Tb303::defaultPosition(k), ParamRole::tb303Knob, v * Tb303::paramCount + k);
+        }
+        // its panel: the original's (with the Devil Fish's mods) or the TD-3-MO's, light or dark
+        params.add(p + ".model", "Model", ParamKind::option, 0, 1, 1, static_cast<float>(v % 2), ParamRole::none, v, {"303", "MO"});
+        params.add(p + ".look", "Look", ParamKind::option, 0, 1, 1, static_cast<float>(v % 2), ParamRole::none, v, {"LIGHT", "DARK"});
         params.add(p + ".level", "Level", ParamKind::real, -60, 6, 0.5f, 0, ParamRole::tb303Mix, v * 3);
         params.add(p + ".pan", "Pan", ParamKind::real, -1, 1, 0.02f, 0, ParamRole::tb303Mix, v * 3 + 1);
         params.add(p + ".mute", "Mute", ParamKind::boolean, 0, 1, 1, 0, ParamRole::tb303Mix, v * 3 + 2);
+        params.add(p + ".solo", "Solo", ParamKind::boolean, 0, 1, 1, 0, ParamRole::tb303Mix, v * 3 + 2);   // its strip's
         for (int s = 0; s < Tb303::steps; ++s) {
             const std::string q = p + ".step." + std::to_string(s + 1);
-            const int base = (v * Tb303::steps + s) * 5;
+            const int base = (v * Tb303::steps + s) * 6;
             params.add(q + ".key", "Key", ParamKind::integer, 0, 12, 1, 0, ParamRole::tb303Step, base);
             params.add(q + ".oct", "Octave", ParamKind::integer, -1, 1, 1, 0, ParamRole::tb303Step, base + 1);
             params.add(q + ".accent", "Accent", ParamKind::boolean, 0, 1, 1, 0, ParamRole::tb303Step, base + 2);
             params.add(q + ".slide", "Slide", ParamKind::boolean, 0, 1, 1, 0, ParamRole::tb303Step, base + 3);
             params.add(q + ".gate", "Gate", ParamKind::boolean, 0, 1, 1, 0, ParamRole::tb303Step, base + 4);
+            params.add(q + ".tie", "Tie", ParamKind::boolean, 0, 1, 1, 0, ParamRole::tb303Step, base + 5);
         }
+        // which of its patterns it plays, the random generator's settings, and its MIDI out
+        params.add(p + ".pattern", "Pattern", ParamKind::integer, 0, Tb303Bank::patterns - 1, 1, 0, ParamRole::none, v);
+        params.add(p + ".rand.root", "Root", ParamKind::integer, 0, 11, 1, 0, ParamRole::none, v);
+        params.add(p + ".rand.scale", "Scale", ParamKind::integer, 0, 4095, 1, 0x5AD, ParamRole::none, v);
+        params.add(p + ".rand.oct", "Octaves", ParamKind::integer, 0, 7, 1, 2, ParamRole::none, v);
+        params.add(p + ".rand.note", "Note", ParamKind::real, 0, 1, 0.01f, 1.0f, ParamRole::none, v);
+        params.add(p + ".rand.gate", "Gate", ParamKind::real, 0, 1, 0.01f, 0.75f, ParamRole::none, v);
+        params.add(p + ".rand.slide", "Slide", ParamKind::real, 0, 1, 0.01f, 0.2f, ParamRole::none, v);
+        params.add(p + ".rand.accent", "Accent", ParamKind::real, 0, 1, 0.01f, 0.3f, ParamRole::none, v);
+        params.add(p + ".rand.seed", "Seed", ParamKind::integer, 1, 9999, 1, 1, ParamRole::none, v);
+        std::vector<std::string> destinations;
+        for (int d = 0; d < MidiHub::destinationCount; ++d)
+            destinations.emplace_back(MidiHub::destinationName(d));
+        params.add(p + ".midi.dest", "MIDI Out", ParamKind::option, 0, static_cast<float>(MidiHub::destinationCount - 1), 1, 0,
+                   ParamRole::none, v, destinations);
+        params.add(p + ".midi.channel", "MIDI Ch", ParamKind::integer, 1, 16, 1, static_cast<float>(v + 1), ParamRole::none, v);
     }
 
     // Each board voice's MIDI OUT: where the roll on it, and the 1601 when it plays it, send
@@ -1268,6 +1406,7 @@ void App::useFont(const std::string& file)
 void App::applyPrefs()
 {
     prefs.load(prefsDir.empty() ? std::string() : prefsDir + "prefs.conf");
+    stripPresets.load(prefsDir.empty() ? std::string() : prefsDir + "strip-presets.conf");
     Theme::setDark(prefs.get(Prefs::theme) == "dark");
     useFont(prefs.get(Prefs::font));
     odyssey.choosePorts(prefs.get(Prefs::odysseyOut), prefs.get(Prefs::odysseyIn));
@@ -1328,6 +1467,7 @@ void App::attachSettings()
         return seen;
     };
     hooks.midiDestinationsChanged = [this] { midiHub.reconnect(); };
+    hooks.evolverPortsChanged = [this] { evolverLink.reconnect(); };
     // the roll's and the 1601's notes: to the board, or to the voice's MIDI OUT
     odyssey.setNoteRoute([this](int voice, int note, int velocity) {
         const std::pair<int, int> key{voice, note};
@@ -1528,4 +1668,50 @@ int App::run()
             std::this_thread::sleep_for(std::chrono::milliseconds(16));
     }
     return 0;
+}
+
+void App::registerEvolverParameters()
+{
+    evolverParamBase = params.count();
+    for (int u = 0; u < EvolverLink::unitCount; ++u)
+        for (int n = 0; n < evolver::spec::paramCount; ++n) {
+            const evolver::spec::Param& info = evolver::spec::params[n];
+            params.add("evo." + std::to_string(u + 1) + "." + std::to_string(n), info.name, ParamKind::integer, info.min, info.max, 1,
+                       info.def, ParamRole::evolverParam, u * evolver::spec::paramCount + n);
+        }
+}
+
+void App::pollEvolvers()
+{
+    // a value from the unit itself sets the panel and counts as applied, so it is not sent back
+    const auto take = [&](int unit, int number, int value) {
+        const int index = evolverParamBase + unit * evolver::spec::paramCount + number;
+        if (evolverParamBase < 0 || index >= params.count())
+            return;
+        Parameter& p = params.at(index);
+        p.set(static_cast<float>(value));
+        appliedGen[static_cast<std::size_t>(index)] = p.generation();
+    };
+    EvolverLink::Handlers handlers;
+    handlers.param = [&](int unit, int number, int value) {
+        take(unit, number, value);
+        evolverView.showParam(unit, number);
+    };
+    handlers.program = [&](int unit, const std::uint8_t* program) {
+        for (int n = 0; n < evolver::spec::paramCount; ++n)
+            take(unit, n, program[n]);
+    };
+    // A Teensy instance starts from the basic program, so it is given the panel's; a real
+    // Evolver is asked for its own instead, so plugging one in never overwrites its sound.
+    handlers.connected = [&](int unit) {
+        if (!EvolverLink::automatic(unit)) {
+            evolverLink.requestProgram(unit);
+            return;
+        }
+        std::uint8_t program[EvolverLink::programBytes] = {};
+        for (int n = 0; n < evolver::spec::paramCount; ++n)
+            program[n] = static_cast<std::uint8_t>(params.at(evolverParamBase + unit * evolver::spec::paramCount + n).intValue());
+        evolverLink.sendProgram(unit, program);
+    };
+    evolverLink.poll(handlers);
 }

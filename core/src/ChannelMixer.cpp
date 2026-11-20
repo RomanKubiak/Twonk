@@ -56,6 +56,7 @@ struct ChannelMixer::Impl {
     std::array<Mod, trackCount> mods{};
     float modRamp = 0.02f;       ///< Per-sample approach of the depth (about 1 ms).
     std::array<Gain, trackCount> left, right;
+    std::array<Gain, trackCount> trim;   ///< IN TRIM and phase
     std::array<std::array<Gain, busCount>, trackCount> sends;
     std::array<LevelMeter, trackCount> meters;
     std::array<Gain, busCount> busGain;
@@ -100,6 +101,12 @@ void ChannelMixer::setSampleRate(unsigned int rate)
     for (LevelMeter& meter : impl->busMeters)
         meter.setSampleRate(rate);
     impl->modRamp = 1.0f - std::exp(-1.0f / (0.001f * static_cast<float>(rate)));
+}
+
+void ChannelMixer::setTrim(int track, float gain)
+{
+    if (track >= 0 && track < trackCount)
+        impl->trim[static_cast<std::size_t>(track)].target.store(gain, std::memory_order_relaxed);
 }
 
 void ChannelMixer::setMix(int track, float gainLeft, float gainRight)
@@ -241,6 +248,9 @@ void ChannelMixer::beginBlock(unsigned int frames)
     }
 }
 
+const float* ChannelMixer::inputLeft() const { return impl->inLeft.data(); }
+const float* ChannelMixer::inputRight() const { return impl->inRight.data(); }
+
 bool ChannelMixer::restsWhenSilent(int track) const
 {
     if (track < 0 || track >= trackCount)
@@ -251,6 +261,9 @@ bool ChannelMixer::restsWhenSilent(int track) const
         return false;
     for (int i = 0; i < insertCount; ++i)
         if (impl->slots[static_cast<std::size_t>(trackSlot(track, i))].currentType() != fx::none)
+            return false;
+    for (int stage = 0; stage < 2; ++stage)
+        if (impl->slots[static_cast<std::size_t>(stripSlot(trackStripOwner(track), stage))].currentType() != fx::none)
             return false;
     const LevelMeter::Reading reading = impl->meters[t].read();
     return reading.peak[0] < 1e-6f && reading.peak[1] < 1e-6f && reading.rms[0] < 1e-6f && reading.rms[1] < 1e-6f;
@@ -271,6 +284,21 @@ void ChannelMixer::addTrack(int track, float* left, float* right, unsigned int f
             silent = left[i] == 0.0f && right[i] == 0.0f;
         if (silent)
             return;
+    }
+
+    // IN TRIM and phase, ramped like the fader; left alone at unity, which is most tracks
+    {
+        Gain& g = impl->trim[t];
+        if (g.current != 1.0f || g.target.load(std::memory_order_relaxed) != 1.0f) {
+            const float step = g.begin(frames);
+            float v = g.current;
+            for (unsigned int i = 0; i < frames; ++i) {
+                v += step;
+                left[i] *= v;
+                right[i] *= v;
+            }
+            g.end();
+        }
     }
 
     // the step's input modulation, before the inserts
@@ -306,6 +334,9 @@ void ChannelMixer::addTrack(int track, float* left, float* right, unsigned int f
 
     for (int i = 0; i < insertCount; ++i)
         impl->slots[static_cast<std::size_t>(trackSlot(track, i))].process(left, right, frames);
+    // its channel strip: EQ, then compressor - each nothing at all while switched off
+    for (int stage = 0; stage < 2; ++stage)
+        impl->slots[static_cast<std::size_t>(stripSlot(trackStripOwner(track), stage))].process(left, right, frames);
 
     // the fader, ramped across the block so a moving fader does not click
     Gain& gl = impl->left[t];

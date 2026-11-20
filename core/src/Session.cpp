@@ -1,5 +1,7 @@
 #include "Session.hpp"
 
+#include "Tb303Bank.hpp"
+
 #include "Parameters.hpp"
 #include "SamplePacks.hpp"
 #include "ModMatrix.hpp"
@@ -79,6 +81,8 @@ std::string Session::captureCore() const
             out += " " + std::to_string(track);
         out += "\n";
     }
+    if (tb303)
+        out += tb303->capture(params);   // the 303s' patterns, the edited ones included
     out += "order";   // the x0x screen's order across the kinds
     for (int track : sequencer.order())
         out += " " + std::to_string(track);
@@ -357,7 +361,11 @@ void Session::apply(const std::string& body)
     std::string videoText;
     std::istringstream in(body);
     std::string line;
+    if (tb303)
+        tb303->clear();   // a file never inherits the patterns loaded before it
     while (std::getline(in, line)) {
+        if (tb303 && tb303->apply(line))
+            continue;
         if (line.rfind("v ", 0) == 0) {
             videoText += line.substr(2) + "\n";
             continue;

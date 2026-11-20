@@ -100,6 +100,18 @@ public:
     /// @return the tables.
     PpgTable& ppgTables() { return ppg; }
 
+    /// @brief Set program parameter @p number (0 - 127) to its raw @p value, as a Program
+    ///        Parameter SysEx message carries it, on every voice.
+    void setProgramParam(int number, int value);
+    /// @brief Set sequencer step @p step (0 - 63) to its raw @p value; kept for dumps.
+    void setSequenceStep(int step, int value);
+    /// @brief Take a whole program: 128 parameters then 64 sequencer steps, as a dump carries them.
+    void loadProgram(const std::uint8_t* bytes);
+    /// @brief The program as it stands, 128 parameters then 64 steps, for an edit-buffer dump.
+    const std::uint8_t* program() const { return programBytes; }
+    /// @brief Start over from the basic program (every parameter at its default).
+    void initProgram();
+
     /// @brief How many voices are sounding.
     /// @return the count, for telemetry.
     int activeVoices() const;
@@ -110,6 +122,7 @@ private:
     PpgTable ppg;
     Voice voices[voiceCount];
     PolyChain chain;
+    std::uint8_t programBytes[192] = {};   ///< the raw program: parameters 0 - 127, then the steps
     const float* externalLeft = nullptr;
     const float* externalRight = nullptr;
     float masterLevel = 0.8f;

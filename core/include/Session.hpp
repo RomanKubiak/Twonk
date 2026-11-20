@@ -63,6 +63,8 @@ public:
 
     /// @brief Keep the MOD screen's routes in the session too (not owned; may be null).
     void setModMatrix(ModMatrix* matrix) { mods = matrix; }
+    /// @brief The 303s' pattern banks, kept with the session (not owned).
+    void setTb303Bank(class Tb303Bank* bank) { tb303 = bank; }
 
 private:
     std::string captureCore() const;  ///< @brief Everything except the visualizer routing.
@@ -79,6 +81,7 @@ private:
     SynthPatches& patches; ///< The odyssey patches (not owned).
     Seq1601& seq;          ///< The step sequencer (not owned).
     ModMatrix* mods = nullptr;  ///< The modulation routes, if the app has them (not owned).
+    class Tb303Bank* tb303 = nullptr;   ///< The 303s' patterns, if the app has them (not owned).
     std::string lastCore;  ///< @ref captureCore at the last mark.
     std::uint64_t lastVideoEdits = 0;  ///< The visualizer's edit count at the last mark.
 };

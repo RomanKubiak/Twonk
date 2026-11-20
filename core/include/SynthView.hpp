@@ -12,6 +12,7 @@
 #include <vector>
 
 class Parameters;
+class Prefs;
 
 /// @file SynthView.hpp
 /// @brief The SYNTH screen: a piano roll and a patch editor for the odyssey board.
@@ -56,6 +57,8 @@ public:
     void setPage(int index);
     /// @brief The parameters holding each voice's MIDI OUT, which ROLL and 1601 show (not owned).
     void setParams(Parameters* list) { params = list; }
+    /// @brief Where the ODDY panel's look (light or dark) is kept between runs (not owned).
+    void setPrefs(Prefs* store) { prefs = store; }
 
     void draw(ImVec2 pos, ImVec2 size) override;
 
@@ -73,6 +76,10 @@ private:
 
     /// @brief Draw a page of the panel: its modules, their sliders and switches.
     void drawPanel(ImVec2 pos, ImVec2 size);
+    /// @brief Draw every module on one panel, in two rows as on the Odyssey, in its light or
+    ///        dark look: what ODDY shows when the screen is wide enough for all of it.
+    void drawFullPanel(ImVec2 pos, ImVec2 size);
+    bool darkLook() const;   ///< @brief The panel's look: chosen, or else the app's theme.
 
     /// @brief Draw the step sequencer's stages: two rows of voltages and the gate buses.
     void drawSeq(ImVec2 pos, ImVec2 size);
@@ -100,6 +107,8 @@ private:
 
     Section section;
     Parameters* params = nullptr;   ///< see setParams
+    Prefs* prefs = nullptr;         ///< see setPrefs
+    bool fullPanel = false;         ///< this frame shows the whole board on one panel
     Transport& transport;
     OdysseyLink& link;
     SynthPlayer& player;

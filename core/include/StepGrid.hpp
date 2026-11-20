@@ -3,6 +3,8 @@
 #include "Sequencer.hpp"
 #include "Theme.hpp"
 
+#include <algorithm>
+
 /// @brief Column layout shared by the position row and the x0x view so both line up.
 ///
 /// Equal columns: the first for the track's options hexagon, then one per step of the current
@@ -30,9 +32,14 @@ public:
         return originX + margin() + cellWidth(totalWidth) * (step + 1);
     }
 
-    /// @brief Row height for the given total width (pointy-top hexagon: width * 2 / sqrt(3)).
+    /// @brief Row height for the given total width (pointy-top hexagon: width * 2 / sqrt(3)), but
+    ///        no taller than @ref maxRow: on a wide screen the columns are wide, and rows that
+    ///        tall would leave room for only a few tracks. The hexagons then fit the height, with
+    ///        air between them.
     static float rowHeight(float totalWidth)
     {
-        return cellWidth(totalWidth) * 1.1547f;
+        return std::min(cellWidth(totalWidth) * 1.1547f, Theme::px(maxRow));
     }
+
+    static constexpr float maxRow = 76.0f;   ///< Design pixels: about 20 mm on the 21" panel.
 };

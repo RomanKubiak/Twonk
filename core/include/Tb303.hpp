@@ -6,12 +6,16 @@
 #include <cstdint>
 #include <memory>
 
-namespace rosic { class Open303; }
+struct Modded303;   // Open303 with the Devil Fish / TD-3-MO mods, in Tb303.cpp
 
 /// @file Tb303.hpp
 /// @brief One TB-303 bass line voice: Robin Schmidt's Open303 with its acid sequencer.
 
 /// @brief An Open303 voice and its 16-step acid sequencer, safe to set from the UI thread.
+///
+/// With the mods of the Devil Fish and the TD-3-MO on top: soft attack, accent decay,
+/// overdrive, filter tracking, filter FM, sweep speed, accent sweep, hi-res, muffler and a sub
+/// oscillator. Every one of them is at the stock 303's setting until it is turned.
 ///
 /// Everything the screen sets is stored here as plain values and applied on the audio thread
 /// at the start of the next block, so the Open303 itself is only ever touched by the audio
@@ -32,6 +36,23 @@ public:
         accent,      ///< %, 0..100
         volume,      ///< dB, -60..0
         slideTime,   ///< ms, the 303's was 60
+        // the mods (Devil Fish, TD-3-MO)
+        softAttack,  ///< ms, filter envelope attack of a normal note, 0.3..30 (stock 3)
+        accentDecay, ///< ms, filter envelope decay of an accented note, 30..3000 (stock 200)
+        overdrive,   ///< 0..1: gain into a soft clipper after the filter
+        filterTracking, ///< 0..1: the cutoff follows the note (1: an octave per octave)
+        filterFm,    ///< 0..1: the oscillator sweeps the cutoff at audio rate
+        sweepSpeed,  ///< switch: fast, normal, slow - how fast an accent's sweep charges
+        accentSweep, ///< switch: 0, 1, 2 - how far accents push the cutoff
+        hiRes,       ///< switch: off, on - resonance up into self-oscillation
+        muffler,     ///< switch: 0, 1, 2 - soft clipping on the VCA
+        subOsc,      ///< switch: off, on - a square an octave down, before the filter
+        decayRange,  ///< switch: stock (200 ms .. 2 s), wide (30 ms .. 3 s, the Devil Fish's)
+        outLevel,    ///< switch: low, mid, high - the TD-3-MO's output level (-6, 0, +6 dB)
+        filterIn,    ///< 0..1: the core's audio input into the filter, with the oscillator
+        shuffle,     ///< 0..1: every second step later, up to a triplet feel
+        transpose,   ///< semitones, -12..+12: the whole pattern
+        length,      ///< steps, 1..16: where the pattern turns round
         paramCount
     };
 
@@ -42,6 +63,15 @@ public:
         bool accent = false;
         bool slide = false;
         bool gate = false;    ///< false is a rest
+        bool tie = false;     ///< the note before goes on through this step, not played again
+    };
+
+    /// @brief What the voice's sequencer played last, for the MOD sources and the MIDI out.
+    struct Status {
+        std::uint32_t steps = 0;   ///< steps played since start: a change means a new one
+        int note = -1;             ///< MIDI note of the step, -1 on a rest
+        bool gate = false, accent = false, slide = false, tie = false;
+        double stepSeconds = 0.125;   ///< how long the step is, at the tempo
     };
 
     /// @brief A knob's position (0..1) in its own units: cutoff and decay sweep the way the
@@ -53,6 +83,10 @@ public:
     static const char* label(int param);
     /// @brief A knob's value as short text, e.g. "820 Hz".
     static void valueText(int param, float position, char* out, std::size_t size);
+    /// @brief How many positions a switch has (2 or 3), or 0 for a knob.
+    static int positions(int param);
+    /// @brief The id suffix of a knob in the parameters: "cutoff", "softattack", ...
+    static const char* key(int param);
 
     Tb303();
     ~Tb303();
@@ -66,12 +100,15 @@ public:
     void setTransport(bool running, double bpm);
 
     /// @brief Render @p frames mono samples into @p out (overwritten). Audio thread.
-    void render(float* out, unsigned int frames);
+    /// @param input the core's audio input for FILTER IN (mono, @p frames long), or nullptr.
+    void render(float* out, unsigned int frames, const float* input = nullptr);
+    /// @brief What it played last. Any thread.
+    Status status() const;
 
 private:
     void apply();                                     ///< take what the UI set, on the audio thread
 
-    std::unique_ptr<rosic::Open303> synth;
+    std::unique_ptr<Modded303> synth;
     std::array<std::atomic<float>, paramCount> params;
     std::array<std::atomic<std::uint32_t>, steps> pattern;   ///< a Step packed in a word
     std::atomic<std::uint32_t> generation{1};         ///< bumped by every set, so apply runs once
@@ -81,4 +118,6 @@ private:
     bool running = false;                             ///< audio thread: the sequencer as it is
     double appliedTempo = 0.0;                        ///< audio thread
     unsigned int quietFrames = 0;                     ///< audio thread: silent output since the stop
+    std::atomic<std::uint32_t> playedSteps{0};        ///< see Status
+    std::atomic<std::uint32_t> playedNote{0};         ///< note + 1 (0 a rest), then the flags in bits 8..11
 };

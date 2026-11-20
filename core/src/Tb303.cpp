@@ -13,12 +13,176 @@
 #include <cmath>
 #include <cstdio>
 
+/// @brief Open303 with the mods: its own per-sample loop, the original's with the extras worked
+///        in, so the submodule stays as it is. Everything it needs is protected, not private.
+struct Modded303 : rosic::Open303 {
+    // its own sequencer, in place of Open303's: pattern length, shuffle, ties and transpose,
+    // which the AcidSequencer has none of
+    std::array<Tb303::Step, Tb303::steps> notes{};
+    int length = Tb303::steps;
+    double swing = 0.0;          ///< 0..0.33 of a step: the even steps longer, the odd ones shorter
+    int shift = 0;               ///< transpose, semitones
+    double stepSamples = 6000.0; ///< a 16th at the tempo
+    bool seqRunning = false;
+    int seqStep = -1;
+    double countdown = 0.0;
+    int heldNote = -1;
+    Tb303::Status last;          ///< what the last step was
+    double extGain = 0.0;        ///< FILTER IN
+    double extIn = 0.0;          ///< this sample of the input
+    static constexpr int baseNote = 48;   ///< the pattern's C, with no transpose: C3
+
+    double rate() const { return sampleRate; }   ///< the sample rate, for the step length
+    void startSequencer() { seqRunning = true; seqStep = -1; countdown = 0.0; slideToNextNote = false; }
+    void stopSequencer()
+    {
+        seqRunning = false;
+        if (heldNote >= 0)
+            releaseNote(currentNote);
+        heldNote = -1;
+    }
+    void fireStep();
+
+    double drive = 0.0;         ///< overdrive, 0..1
+    double tracking = 0.0;      ///< filter tracking, 0..1
+    double fm = 0.0;            ///< filter FM, 0..1
+    double sweepGain = 1.0;     ///< how far accents push the cutoff
+    double sub = 0.0;           ///< sub oscillator level
+    int muffle = 0;             ///< muffler: 0 off, 1, 2
+    double subPhase = 0.0;
+
+    /// @brief The accent sweep's time constant (the 303's capacitor), in ms.
+    void setSweepTime(double ms)
+    {
+        if (rc2.getTimeConstant() == ms)
+            return;
+        rc2.setTimeConstant(ms);
+        updateNormalizer2();
+    }
+
+    double sample();
+};
+
+double Modded303::sample()
+{
+    // the sequencer: a note's end when it falls due, the next step when it does. It runs
+    // before the idle check, not after: a voice is idle until a note wakes it, and the notes
+    // come from here - checked first, an idle voice never reached its first step and stayed
+    // silent for good.
+    if (seqRunning) {
+        if (heldNote >= 0 && noteOffCountDown != INT_MAX && --noteOffCountDown <= 0) {
+            releaseNote(currentNote);
+            heldNote = -1;
+        }
+        countdown -= 1.0;
+        if (countdown <= 0.0)
+            fireStep();
+    }
+    if (idle)
+        return 0.0;
+
+    const double instFreq = pitchSlewLimiter.getSample(oscFreq);
+    oscillator.setFrequency(instFreq * pitchWheelFactor);
+    oscillator.calculateIncrement();
+
+    const double mainEnvOut = mainEnv.getSample();
+    double tmp1 = n1 * rc1.getSample(mainEnvOut);
+    double tmp2 = accentGain > 0.0 ? mainEnvOut : 0.0;
+    tmp2 = n2 * rc2.getSample(tmp2);
+    tmp1 = envScaler * (tmp1 - envOffset);
+    tmp2 = accentGain * tmp2 * sweepGain;   // ACCENT SWEEP
+    double instCutoff = cutoff * std::exp2(tmp1 + tmp2);
+    if (tracking > 0.0)                     // FILTER TRACKING: around C3
+        instCutoff *= std::pow(instFreq / 130.81, tracking);
+    filter.setCutoff(instCutoff);
+
+    double ampEnvOut = ampEnv.getSample();
+    if (ampEnv.isNoteOn())
+        ampEnvOut += 0.45 * mainEnvOut + accentGain * 4.0 * mainEnvOut;
+    ampEnvOut = ampDeClicker.getSample(ampEnvOut);
+
+    const double subStep = sub > 0.0 ? 0.5 * instFreq * pitchWheelFactor / (oversampling * sampleRate) : 0.0;
+    double tmp = 0.0;
+    for (int i = 1; i <= oversampling; i++) {
+        double osc = -oscillator.getSample() + extGain * extIn;   // FILTER IN: the input beside the oscillator
+        if (sub > 0.0) {                    // SUB OSC: a square an octave down
+            subPhase += subStep;
+            if (subPhase >= 1.0) subPhase -= 1.0;
+            osc += sub * (subPhase < 0.5 ? 0.5 : -0.5);
+        }
+        if (fm > 0.0)                       // FILTER FM: the oscillator sweeps the cutoff
+            filter.setCutoff(instCutoff * std::exp2(2.0 * fm * osc));
+        tmp = highpass1.getSample(osc);
+        tmp = filter.getSample(tmp);
+        tmp = antiAliasFilter.getSample(tmp);
+    }
+    tmp = allpass.getSample(tmp);
+    tmp = highpass2.getSample(tmp);
+    tmp = notch.getSample(tmp);
+    if (drive > 0.0) {                      // OVERDRIVE: into a soft clipper, level kept about the same
+        const double g = 1.0 + 24.0 * drive;
+        tmp = (1.0 - drive) * tmp + drive * std::tanh(g * tmp) / std::sqrt(g);
+    }
+    tmp *= ampEnvOut;
+    if (muffle > 0) {                       // MUFFLER: the VCA clipping softly
+        const double k = muffle == 1 ? 2.0 : 5.0;
+        tmp = std::tanh(k * tmp) / k;
+    }
+    tmp *= ampScaler;
+    idle = false;
+    return tmp;
+}
+
+void Modded303::fireStep()
+{
+    seqStep = (seqStep + 1) % std::max(1, length);
+    const Tb303::Step& st = notes[static_cast<std::size_t>(seqStep)];
+    const Tb303::Step& next = notes[static_cast<std::size_t>((seqStep + 1) % std::max(1, length))];
+    // SHUFFLE: the even steps longer and the odd ones shorter by the same, so a pair keeps time
+    const double len = stepSamples * (seqStep % 2 == 0 ? 1.0 + swing : 1.0 - swing);
+    countdown += len;
+    const double gateLen = len * 0.5;   // the 303's gate is half a step
+    last.steps++;
+    last.stepSeconds = len / sampleRate;
+    last.accent = st.accent;
+    last.slide = st.slide;
+    last.tie = st.tie;
+    if (st.tie && heldNote >= 0) {      // TIE: the note goes on through this step
+        last.gate = true;
+        last.note = heldNote;
+        noteOffCountDown = (next.tie || (st.slide && next.gate)) ? INT_MAX : static_cast<int>(gateLen);
+        slideToNextNote = st.slide && next.gate;
+        return;
+    }
+    if (!st.gate) {                     // a rest
+        if (heldNote >= 0)
+            releaseNote(currentNote);
+        heldNote = -1;
+        slideToNextNote = false;
+        last.gate = false;
+        last.note = -1;
+        return;
+    }
+    const int key = rosic::clip(baseNote + st.key + 12 * st.octave + shift, 0, 127);
+    if (slideToNextNote && heldNote >= 0)
+        slideToNote(key, st.accent);
+    else
+        triggerNote(key, st.accent);
+    heldNote = key;
+    last.gate = true;
+    last.note = key;
+    // held on into the next step when it slides there or ties to it, else let go half way
+    const bool slides = st.slide && next.gate;
+    slideToNextNote = slides;
+    noteOffCountDown = (slides || next.tie) ? INT_MAX : static_cast<int>(gateLen);
+}
+
 namespace {
 
 std::uint32_t pack(const Tb303::Step& s)
 {
     return static_cast<std::uint32_t>(std::clamp(s.key, 0, 12)) | (static_cast<std::uint32_t>(s.octave + 1) & 3u) << 4 |
-           (s.accent ? 1u << 6 : 0u) | (s.slide ? 1u << 7 : 0u) | (s.gate ? 1u << 8 : 0u);
+           (s.accent ? 1u << 6 : 0u) | (s.slide ? 1u << 7 : 0u) | (s.gate ? 1u << 8 : 0u) | (s.tie ? 1u << 9 : 0u);
 }
 
 Tb303::Step unpack(std::uint32_t w)
@@ -29,6 +193,7 @@ Tb303::Step unpack(std::uint32_t w)
     s.accent = (w >> 6) & 1u;
     s.slide = (w >> 7) & 1u;
     s.gate = (w >> 8) & 1u;
+    s.tie = (w >> 9) & 1u;
     return s;
 }
 
@@ -45,8 +210,34 @@ float Tb303::toUnits(int param, float t)
         case decay: return 200.0f * std::pow(10.0f, t);                // 200 ms .. 2 s
         case volume: return -60.0f + 60.0f * t;
         case slideTime: return 10.0f + 290.0f * t;
+        case softAttack: return 0.3f * std::pow(100.0f, t);
+        case accentDecay: return 30.0f * std::pow(100.0f, t);
+        case sweepSpeed: case accentSweep: case muffler: return std::round(t * 2.0f);
+        case hiRes: case subOsc: case decayRange: return std::round(t);
+        case outLevel: return std::round(t * 2.0f);
+        case shuffle: return 0.33f * t;
+        case transpose: return std::round(t * 24.0f) - 12.0f;
+        case length: return 1.0f + std::round(t * 15.0f);
         default: return t;
     }
+}
+
+int Tb303::positions(int param)
+{
+    switch (param) {
+        case sweepSpeed: case accentSweep: case muffler: case outLevel: return 3;
+        case hiRes: case subOsc: case decayRange: return 2;
+        default: return 0;
+    }
+}
+
+const char* Tb303::key(int param)
+{
+    static const char* const keys[paramCount] = {"waveform", "tuning", "cutoff", "reso", "envmod", "decay", "accent",
+                                                 "volume", "slide", "softattack", "accdecay", "overdrive", "tracking",
+                                                 "filterfm", "sweep", "accsweep", "hires", "muffler", "sub",
+                                                 "decrange", "outlevel", "filterin", "shuffle", "transpose", "length"};
+    return param >= 0 && param < paramCount ? keys[param] : "";
 }
 
 float Tb303::defaultPosition(int param)
@@ -60,14 +251,24 @@ float Tb303::defaultPosition(int param)
         case accent: return 0.5f;
         case volume: return 0.7667f;       // -14 dB: the resonance and accents peak well above it
         case slideTime: return 0.1724f;    // 60 ms, as the 303
-        default: return 0.0f;              // saw
+        case softAttack: return 0.5f;      // 3 ms, the stock attack
+        case accentDecay: return 0.412f;   // 200 ms, the stock accent decay
+        case sweepSpeed: return 0.5f;      // normal
+        case accentSweep: return 0.5f;     // 1: the stock sweep
+        case outLevel: return 0.5f;        // mid
+        case transpose: return 0.5f;       // none
+        case length: return 1.0f;          // 16 steps
+        default: return 0.0f;              // saw; the mods off
     }
 }
 
 const char* Tb303::label(int param)
 {
-    static const char* const names[paramCount] = {"WAVEFORM", "TUNING", "CUT OFF FREQ", "RESONANCE",
-                                                  "ENV MOD", "DECAY", "ACCENT", "VOLUME", "SLIDE"};
+    static const char* const names[paramCount] = {"WAVEFORM", "TUNING", "CUTOFF", "RESONANCE", "ENV MOD", "DECAY",
+                                                  "ACCENT", "VOLUME", "SLIDE", "SOFT ATK", "ACC DECAY", "OVERDRIVE",
+                                                  "TRACKING", "FILTER FM", "SWEEP", "ACC SWEEP", "HI RES", "MUFFLER",
+                                                  "SUB OSC", "DEC RANGE", "LEVEL", "FILTER IN", "SHUFFLE",
+                                                  "TRANSPOSE", "LENGTH"};
     return param >= 0 && param < paramCount ? names[param] : "";
 }
 
@@ -78,19 +279,29 @@ void Tb303::valueText(int param, float t, char* out, std::size_t size)
         case waveform: std::snprintf(out, size, t < 0.02f ? "SAW" : (t > 0.98f ? "SQUARE" : "%.0f%% SQ"), static_cast<double>(t * 100.0f)); return;
         case tuning: std::snprintf(out, size, "%.1f Hz", static_cast<double>(v)); return;
         case cutoff: std::snprintf(out, size, "%.0f Hz", static_cast<double>(v)); return;
-        case decay: case slideTime: std::snprintf(out, size, "%.0f ms", static_cast<double>(v)); return;
+        case decay: case slideTime: case accentDecay: std::snprintf(out, size, "%.0f ms", static_cast<double>(v)); return;
+        case softAttack: std::snprintf(out, size, "%.1f ms", static_cast<double>(v)); return;
+        case sweepSpeed: std::snprintf(out, size, "%s", v < 0.5f ? "FAST" : (v < 1.5f ? "NORM" : "SLOW")); return;
+        case accentSweep: case muffler: std::snprintf(out, size, "%.0f", static_cast<double>(v)); return;
+        case hiRes: case subOsc: std::snprintf(out, size, "%s", v > 0.5f ? "ON" : "OFF"); return;
+        case decayRange: std::snprintf(out, size, "%s", v > 0.5f ? "WIDE" : "STOCK"); return;
+        case outLevel: std::snprintf(out, size, "%s", v < 0.5f ? "LOW" : (v < 1.5f ? "MID" : "HIGH")); return;
+        case filterIn: case shuffle: std::snprintf(out, size, "%.0f%%", static_cast<double>(t * 100.0f)); return;
+        case transpose: std::snprintf(out, size, "%+.0f", static_cast<double>(v)); return;
+        case length: std::snprintf(out, size, "%.0f", static_cast<double>(v)); return;
+        case overdrive: case filterTracking: case filterFm: std::snprintf(out, size, "%.0f%%", static_cast<double>(t * 100.0f)); return;
         case volume: std::snprintf(out, size, "%.1f dB", static_cast<double>(v)); return;
         default: std::snprintf(out, size, "%.0f%%", static_cast<double>(v)); return;
     }
 }
 
 Tb303::Tb303()
-    : synth(std::make_unique<rosic::Open303>())
+    : synth(std::make_unique<Modded303>())
 {
     // the 303's own middle settings, so a fresh voice already sounds like one
     for (int p = 0; p < paramCount; ++p) params[static_cast<std::size_t>(p)].store(toUnits(p, defaultPosition(p)));
     for (auto& s : pattern) s.store(pack(Step{}));
-    synth->sequencer.setMode(rosic::AcidSequencer::HOST_SYNC);
+    synth->sequencer.setMode(rosic::AcidSequencer::OFF);   // the voice runs its own (see Modded303)
 }
 
 Tb303::~Tb303() = default;
@@ -127,27 +338,49 @@ void Tb303::apply()
     synth->setWaveform(p(waveform));
     synth->setTuning(p(tuning));
     synth->setCutoff(p(cutoff));
-    synth->setResonance(p(resonance));
+    // HI RES lets the resonance past 100%, where Open303's filter oscillates by itself
+    synth->setResonance(p(resonance) * (p(hiRes) > 0.5 ? 1.15 : 1.0));
     synth->setEnvMod(p(envMod));
-    synth->setDecay(p(decay));
+    // DEC RANGE: the same knob position over the Devil Fish's 30 ms .. 3 s
+    const double stockDecay = p(decay);
+    synth->setDecay(p(decayRange) > 0.5 ? 30.0 * std::pow(100.0, std::log10(stockDecay / 200.0)) : stockDecay);
     synth->setAccent(p(accent));
-    synth->setVolume(p(volume));
+    synth->setVolume(p(volume) + 6.0 * (p(outLevel) - 1.0));   // LEVEL: -6, 0, +6 dB
     synth->setSlideTime(p(slideTime));
-    // Through the pattern itself: the sequencer declares per-step setters of its own but
-    // Open303 never defines them.
-    rosic::AcidPattern* notes = synth->sequencer.getPattern(0);
-    if (!notes) return;
-    for (int s = 0; s < steps; ++s) {
-        const Step step = unpack(pattern[static_cast<std::size_t>(s)].load(std::memory_order_relaxed));
-        notes->setKey(s, step.key);
-        notes->setOctave(s, step.octave);
-        notes->setAccent(s, step.accent);
-        notes->setSlide(s, step.slide);
-        notes->setGate(s, step.gate);
-    }
+    synth->setNormalAttack(p(softAttack));
+    synth->setAccentDecay(p(accentDecay));
+    synth->drive = p(overdrive);
+    synth->tracking = p(filterTracking);
+    synth->fm = p(filterFm);
+    static constexpr double sweepTimes[3] = {5.0, 15.0, 50.0};   // fast, normal (Open303's), slow
+    synth->setSweepTime(sweepTimes[std::clamp(static_cast<int>(p(sweepSpeed)), 0, 2)]);
+    static constexpr double sweepGains[3] = {0.4, 1.0, 1.7};
+    synth->sweepGain = sweepGains[std::clamp(static_cast<int>(p(accentSweep)), 0, 2)];
+    synth->muffle = std::clamp(static_cast<int>(p(muffler)), 0, 2);
+    synth->sub = p(subOsc) > 0.5 ? 1.0 : 0.0;
+    synth->extGain = 2.0 * p(filterIn);
+    synth->swing = p(shuffle);
+    synth->shift = static_cast<int>(p(transpose));
+    synth->length = std::clamp(static_cast<int>(p(length)), 1, steps);
+    for (int s = 0; s < steps; ++s)
+        synth->notes[static_cast<std::size_t>(s)] = unpack(pattern[static_cast<std::size_t>(s)].load(std::memory_order_relaxed));
 }
 
-void Tb303::render(float* out, unsigned int frames)
+Tb303::Status Tb303::status() const
+{
+    Status st;
+    st.steps = playedSteps.load(std::memory_order_acquire);
+    const std::uint32_t w = playedNote.load(std::memory_order_relaxed);
+    st.note = static_cast<int>(w & 0xFFu) - 1;
+    st.gate = (w >> 8) & 1u;
+    st.accent = (w >> 9) & 1u;
+    st.slide = (w >> 10) & 1u;
+    st.tie = (w >> 11) & 1u;
+    st.stepSeconds = static_cast<double>((w >> 12) & 0xFFFFFu) / 100000.0;
+    return st;
+}
+
+void Tb303::render(float* out, unsigned int frames, const float* input)
 {
     const std::uint32_t gen = generation.load(std::memory_order_acquire);
     if (gen != appliedGeneration) {
@@ -155,16 +388,16 @@ void Tb303::render(float* out, unsigned int frames)
         appliedGeneration = gen;
     }
     const double bpm = tempo.load(std::memory_order_relaxed);
-    if (bpm != appliedTempo) {
-        synth->sequencer.setTempo(bpm);
+    if (bpm != appliedTempo || synth->stepSamples <= 0.0) {
+        synth->stepSamples = synth->rate() * 60.0 / std::max(20.0, bpm) / 4.0;   // a 16th
         appliedTempo = bpm;
     }
     const bool run = wantRunning.load(std::memory_order_relaxed);
     if (run != running) {
         if (run) {
-            synth->sequencer.start();   // from step 1, with the transport
+            synth->startSequencer();    // from step 1, with the transport
         } else {
-            synth->sequencer.stop();
+            synth->stopSequencer();
             synth->allNotesOff();       // a held or sliding note must not ring on after STOP
         }
         running = run;
@@ -172,14 +405,22 @@ void Tb303::render(float* out, unsigned int frames)
     // Open303's own idle check is commented out in its source, so a stopped voice would go
     // on running its oscillator and filter - about 15% of a Pi 3 core each. Once it is
     // stopped and has rung out, it is skipped until the transport starts it again.
-    if (!running && quietFrames > 48000u) {
+    if (!running && quietFrames > 48000u && synth->extGain <= 0.0) {
         std::fill(out, out + frames, 0.0f);
         return;
     }
     float loudest = 0.0f;
     for (unsigned int i = 0; i < frames; ++i) {
-        out[i] = static_cast<float>(synth->getSample());
+        synth->extIn = input ? static_cast<double>(input[i]) : 0.0;
+        out[i] = static_cast<float>(synth->sample());
         loudest = std::max(loudest, std::fabs(out[i]));
     }
     quietFrames = running || loudest > 1e-5f ? 0u : quietFrames + frames;
+    // what it played, for the screens, the MOD sources and the MIDI out
+    const Status& last = synth->last;
+    const std::uint32_t seconds = static_cast<std::uint32_t>(std::clamp(last.stepSeconds, 0.0, 10.0) * 100000.0) & 0xFFFFFu;
+    playedNote.store((static_cast<std::uint32_t>(last.note + 1) & 0xFFu) | (last.gate ? 1u << 8 : 0u) | (last.accent ? 1u << 9 : 0u) |
+                         (last.slide ? 1u << 10 : 0u) | (last.tie ? 1u << 11 : 0u) | seconds << 12,
+                     std::memory_order_relaxed);
+    playedSteps.store(last.steps, std::memory_order_release);
 }

@@ -40,6 +40,7 @@ public:
         std::function<void(const std::string&)> setSessionsDir;      ///< move them, "" = the default
         std::function<TouchSeen()> touch;                            ///< the touch panel as the App sees it
         std::function<void()> midiDestinationsChanged;               ///< an EXT port was chosen: reconnect
+        std::function<void()> evolverPortsChanged;                   ///< an EVO unit's port was chosen: reconnect
     };
 
     /// @brief Construct over the parts it configures (not owned; must outlive the view).

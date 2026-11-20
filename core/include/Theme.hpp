@@ -59,6 +59,20 @@ public:
         ImVec4 previous;  ///< The accent to restore.
     };
 
+    /// @brief Makes @ref ink and @ref background other colours for as long as it is in scope,
+    ///        so the widgets drawn meanwhile take them: a panel with a look of its own (the ODDY
+    ///        panel, light or dark) inside a screen in the app's theme. The ImGui style is left as
+    ///        it is.
+    class PaletteScope {
+    public:
+        PaletteScope(ImVec4 ink, ImVec4 background);
+        ~PaletteScope();
+        PaletteScope(const PaletteScope&) = delete;
+        PaletteScope& operator=(const PaletteScope&) = delete;
+    private:
+        ImVec4 previousInk, previousBackground;  ///< The colours to restore.
+    };
+
 private:
     static inline float currentScale = 1.0f;  ///< Global scale set by apply().
     static inline bool dark = false;          ///< Whether @ref setDark turned the dark theme on.

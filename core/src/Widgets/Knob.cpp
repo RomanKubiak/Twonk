@@ -2,9 +2,11 @@
 
 #include "Theme.hpp"
 #include "Widgets/Text.hpp"
+#include "imgui_internal.h"
 
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 namespace widgets {
 
@@ -20,17 +22,175 @@ ImU32 grey(float level, float alpha = 1.0f)
     return IM_COL32(v, v, v, static_cast<int>(alpha * 255.0f));
 }
 
+/// @brief The name above, the value below - or, compact, the value in the name's place while
+///        the knob is turned.
+void caption(ImDrawList*, ImVec2 pos, ImVec2 size, float labelH, float textH, const char* label, const char* text,
+             bool active, bool compact)
+{
+    if (compact) {
+        textCentered(pos, ImVec2(pos.x + size.x, pos.y + labelH), active ? text : label, Theme::px(active ? 12.0f : 11.0f),
+                     Theme::ink(active ? Theme::textAlpha : Theme::labelAlpha));
+        return;
+    }
+    textCentered(pos, ImVec2(pos.x + size.x, pos.y + labelH), label, Theme::px(11.0f), Theme::ink(Theme::labelAlpha));
+    textCentered(ImVec2(pos.x, pos.y + size.y - textH), ImVec2(pos.x + size.x, pos.y + size.y), text, Theme::px(12.0f),
+                 Theme::ink(Theme::textAlpha));
+}
+
+/// @brief A disc shaded by a straight gradient from @p lit (top left) to @p shade (bottom right)
+///        - one circle where a stack of rings used to make the same light, at a tenth of the
+///        vertices. @p aa off for one sitting inside another, whose edge nobody sees.
+void litDisc(ImDrawList* draw, ImVec2 c, float r, ImU32 lit, ImU32 shade, bool aa = true)
+{
+    const ImDrawListFlags flags = draw->Flags;
+    if (!aa)
+        draw->Flags &= ~ImDrawListFlags_AntiAliasedFill;
+    const int v0 = draw->VtxBuffer.Size;
+    draw->AddCircleFilled(c, r, IM_COL32_WHITE, 0);
+    ImGui::ShadeVertsLinearColorGradientKeepAlpha(draw, v0, draw->VtxBuffer.Size, ImVec2(c.x - r * 0.7f, c.y - r * 0.7f),
+                                                  ImVec2(c.x + r * 0.7f, c.y + r * 0.7f), lit, shade);
+    draw->Flags = flags;
+}
+
+/// @brief The knob as it stands still: its scale and its body, centred on (0, 0) - everything
+///        but the pointer.
+void drawBody(ImDrawList* draw, float radius, KnobStyle style)
+{
+    const ImVec2 centre(0.0f, 0.0f);
+    const bool console = style != KnobStyle::silver && style != KnobStyle::black && style != KnobStyle::evolver;
+    // the scale: ticks around the sweep, in the panel's ink so it reads on either theme (a
+    // console's is its dots instead)
+    const float scaleR = radius + Theme::px(6.0f);
+    for (int t = 0; t <= 10 && !console; ++t) {
+        const float a = sweepStart + sweep * static_cast<float>(t) / 10.0f;
+        const float inner = scaleR - Theme::px(t % 5 == 0 ? 4.0f : 2.5f);
+        draw->AddLine(ImVec2(std::cos(a) * inner, std::sin(a) * inner), ImVec2(std::cos(a) * scaleR, std::sin(a) * scaleR),
+                      Theme::ink(Theme::labelAlpha), Theme::px(1.3f));
+    }
+    const float capR = radius * 0.80f;
+    if (console) {
+        // a console knob: a dotted scale, a dark skirt, a coloured cap lit from above; the dots
+        // are squares, which at two or three pixels nobody can tell from circles
+        for (int t = 0; t <= 10; ++t) {
+            const float a = sweepStart + sweep * static_cast<float>(t) / 10.0f;
+            const float r = radius + Theme::px(5.0f);
+            const float h = Theme::px(t % 5 == 0 ? 1.6f : 1.1f);
+            const ImVec2 d(std::cos(a) * r, std::sin(a) * r);
+            draw->AddRectFilled(ImVec2(d.x - h, d.y - h), ImVec2(d.x + h, d.y + h), Theme::ink(Theme::labelAlpha));
+        }
+        ImU32 top, bottom;
+        switch (style) {
+            case KnobStyle::red: top = IM_COL32(214, 58, 52, 255); bottom = IM_COL32(120, 18, 20, 255); break;
+            case KnobStyle::blue: top = IM_COL32(86, 136, 214, 255); bottom = IM_COL32(26, 62, 128, 255); break;
+            case KnobStyle::green: top = IM_COL32(96, 176, 96, 255); bottom = IM_COL32(28, 92, 40, 255); break;
+            case KnobStyle::brown: top = IM_COL32(176, 96, 52, 255); bottom = IM_COL32(96, 44, 20, 255); break;
+            case KnobStyle::white: top = IM_COL32(246, 246, 246, 255); bottom = IM_COL32(170, 170, 172, 255); break;
+            default: top = IM_COL32(70, 70, 72, 255); bottom = IM_COL32(16, 16, 18, 255); break;
+        }
+        draw->AddCircleFilled(ImVec2(0.0f, Theme::px(1.5f)), radius, grey(0.05f, 0.5f), 0);
+        litDisc(draw, centre, radius, grey(0.28f), grey(0.12f));   // the skirt
+        litDisc(draw, centre, capR, Theme::mix(bottom, top, 0.75f), Theme::mix(bottom, top, 0.15f));
+        // the shine: a smaller disc toward the light, the cap's top colour at its brightest
+        litDisc(draw, ImVec2(-capR * 0.10f, -capR * 0.14f), capR * 0.55f, top, Theme::mix(bottom, top, 0.6f), false);
+        return;
+    }
+    if (style == KnobStyle::black || style == KnobStyle::evolver) {
+        // the TD-3-MO's and the Evolver's: a black knurled body and a darker cap
+        litDisc(draw, centre, radius, grey(0.12f), grey(0.04f));
+        for (int k = 0; k < 28; ++k) {
+            const float a = 2.0f * pi * static_cast<float>(k) / 28.0f;
+            draw->AddLine(ImVec2(std::cos(a) * radius * 0.86f, std::sin(a) * radius * 0.86f), ImVec2(std::cos(a) * radius, std::sin(a) * radius),
+                          grey(0.22f), Theme::px(1.0f));
+        }
+        litDisc(draw, centre, capR, grey(0.19f), grey(0.10f));
+        draw->AddCircle(centre, capR, grey(0.28f), 0, Theme::px(1.0f));
+        return;
+    }
+    // the 303's: a dark knurled rim, then a brushed silver cap lit from the top left
+    litDisc(draw, centre, radius, grey(0.36f), grey(0.22f));
+    for (int k = 0; k < 28; ++k) {   // the knurling
+        const float a = 2.0f * pi * static_cast<float>(k) / 28.0f;
+        draw->AddLine(ImVec2(std::cos(a) * radius * 0.86f, std::sin(a) * radius * 0.86f), ImVec2(std::cos(a) * radius, std::sin(a) * radius),
+                      grey(0.55f), Theme::px(1.0f));
+    }
+    litDisc(draw, centre, capR, grey(0.86f), grey(0.62f));
+    litDisc(draw, ImVec2(-capR * 0.14f, -capR * 0.14f), capR * 0.5f, grey(0.93f), grey(0.80f), false);
+    draw->AddCircle(centre, capR, grey(0.45f), 0, Theme::px(1.0f));
+}
+
+/// @brief A knob's body as triangles, built once and copied into place every frame after.
+///
+/// The body is most of a knob's cost - up to a dozen shaded circles and the knurling, each
+/// vertex a sine and a cosine - and none of it moves; a screen of knobs rebuilt it all sixty
+/// times a second. It depends on the style, the size, the ink (the theme), the UI scale and
+/// where the atlas keeps its white pixel, so those are the key.
+struct Body {
+    KnobStyle style;
+    float radius;
+    ImU32 ink;
+    ImVec2 white;
+    float scale;
+    ImVector<ImDrawVert> vtx;
+    ImVector<ImDrawIdx> idx;
+};
+std::vector<Body> bodies;
+
+void cachedBody(ImDrawList* draw, ImVec2 centre, float radius, KnobStyle style)
+{
+    radius = std::round(radius * 2.0f) * 0.5f;   // to half a pixel, so a resize does not make hundreds
+    const ImU32 ink = Theme::ink(Theme::labelAlpha);
+    const ImVec2 white = draw->_Data->TexUvWhitePixel;
+    const float scale = Theme::px(1.0f);
+    Body* found = nullptr;
+    for (Body& b : bodies)
+        if (b.style == style && b.radius == radius && b.ink == ink && b.white.x == white.x && b.white.y == white.y && b.scale == scale) {
+            found = &b;
+            break;
+        }
+    if (!found) {
+        if (bodies.size() >= 128)   // a theme or scale change left old ones behind
+            bodies.clear();
+        ImDrawList build(draw->_Data);
+        build._ResetForNewFrame();
+        build.Flags = draw->Flags;
+        build.PushClipRect(ImVec2(-4096.0f, -4096.0f), ImVec2(4096.0f, 4096.0f));
+        build.PushTexture(draw->_TextureStack.back());
+        drawBody(&build, radius, style);
+        bodies.push_back(Body{style, radius, ink, white, scale, build.VtxBuffer, build.IdxBuffer});
+        found = &bodies.back();
+    }
+    const int nv = found->vtx.Size, ni = found->idx.Size;
+    if (nv == 0)
+        return;
+    draw->PrimReserve(ni, nv);
+    const unsigned int base = draw->_VtxCurrentIdx;
+    ImDrawVert* v = draw->_VtxWritePtr;
+    for (int i = 0; i < nv; ++i) {
+        v[i] = found->vtx[i];
+        v[i].pos.x += centre.x;
+        v[i].pos.y += centre.y;
+    }
+    ImDrawIdx* ix = draw->_IdxWritePtr;
+    for (int i = 0; i < ni; ++i)
+        ix[i] = static_cast<ImDrawIdx>(base + found->idx[i]);
+    draw->_VtxWritePtr += nv;
+    draw->_IdxWritePtr += ni;
+    draw->_VtxCurrentIdx += static_cast<unsigned int>(nv);
+}
+
 }  // namespace
 
-bool knob(const char* id, ImVec2 size, float* value, const char* label, const char* text)
+bool knob(const char* id, ImVec2 size, float* value, const char* label, const char* text, KnobStyle style, bool compact)
 {
     ImDrawList* draw = ImGui::GetWindowDrawList();
     const ImVec2 pos = ImGui::GetCursorScreenPos();
     const float labelH = Theme::px(16.0f);
-    const float textH = Theme::px(16.0f);
+    const float textH = compact ? 0.0f : Theme::px(16.0f);
     const float bodyH = size.y - labelH - textH;
     const float radius = std::max(4.0f, std::min(size.x, bodyH) * 0.5f - Theme::px(8.0f));
-    const ImVec2 centre(pos.x + size.x * 0.5f, pos.y + labelH + bodyH * 0.5f);
+    // compact: just under the name, its scale clear of it; otherwise in the middle of its room
+    const ImVec2 centre(pos.x + size.x * 0.5f,
+                        compact ? pos.y + labelH + radius + Theme::px(8.0f) : pos.y + labelH + bodyH * 0.5f);
 
     ImGui::PushID(id);
     ImGui::InvisibleButton("knob", size);
@@ -46,43 +206,28 @@ bool knob(const char* id, ImVec2 size, float* value, const char* label, const ch
     const bool active = ImGui::IsItemActive();
     ImGui::PopID();
 
-    // the scale: ticks around the sweep, in the panel's ink so it reads on either theme
-    const float scaleR = radius + Theme::px(6.0f);
-    for (int t = 0; t <= 10; ++t) {
-        const float a = sweepStart + sweep * static_cast<float>(t) / 10.0f;
-        const float inner = scaleR - Theme::px(t % 5 == 0 ? 4.0f : 2.5f);
-        draw->AddLine(ImVec2(centre.x + std::cos(a) * inner, centre.y + std::sin(a) * inner),
-                      ImVec2(centre.x + std::cos(a) * scaleR, centre.y + std::sin(a) * scaleR),
-                      Theme::ink(Theme::labelAlpha), Theme::px(1.3f));
-    }
-
-    // the knob: a dark knurled rim, then a brushed silver cap lit from the top left
-    draw->AddCircleFilled(centre, radius, grey(0.30f), 40);
-    for (int k = 0; k < 28; ++k) {   // the knurling
-        const float a = 2.0f * pi * static_cast<float>(k) / 28.0f;
-        draw->AddLine(ImVec2(centre.x + std::cos(a) * radius * 0.86f, centre.y + std::sin(a) * radius * 0.86f),
-                      ImVec2(centre.x + std::cos(a) * radius, centre.y + std::sin(a) * radius), grey(0.55f), Theme::px(1.0f));
-    }
+    // Everything but the pointer comes from a cached body; only the pointer and the touch ring
+    // are drawn fresh.
+    cachedBody(draw, centre, radius, style);
     const float capR = radius * 0.80f;
-    constexpr int rings = 10;
-    for (int r = 0; r < rings; ++r) {   // light falls off from the top left
-        const float f = static_cast<float>(r) / static_cast<float>(rings - 1);
-        const float rr = capR * (1.0f - 0.85f * f);
-        const ImVec2 c(centre.x - capR * 0.18f * f, centre.y - capR * 0.18f * f);
-        draw->AddCircleFilled(c, rr, grey(0.66f + 0.26f * f), 36);
-    }
-    draw->AddCircle(centre, capR, grey(0.45f), 36, Theme::px(1.0f));
-    if (active) draw->AddCircle(centre, radius + Theme::px(2.0f), Theme::accent(0.9f), 40, Theme::px(2.0f));
-
-    // the pointer
     const float a = sweepStart + sweep * std::clamp(*value, 0.0f, 1.0f);
-    draw->AddLine(ImVec2(centre.x + std::cos(a) * capR * 0.25f, centre.y + std::sin(a) * capR * 0.25f),
-                  ImVec2(centre.x + std::cos(a) * capR * 0.95f, centre.y + std::sin(a) * capR * 0.95f), grey(0.08f),
-                  Theme::px(2.5f));
-
-    textCentered(pos, ImVec2(pos.x + size.x, pos.y + labelH), label, Theme::px(11.0f), Theme::ink(Theme::labelAlpha));
-    textCentered(ImVec2(pos.x, pos.y + size.y - textH), ImVec2(pos.x + size.x, pos.y + size.y), text, Theme::px(12.0f),
-                 Theme::ink(Theme::textAlpha));
+    const float ca = std::cos(a), sa = std::sin(a);
+    if (active) draw->AddCircle(centre, radius + Theme::px(2.0f), Theme::accent(0.9f), 0, Theme::px(2.0f));
+    if (style == KnobStyle::evolver) {   // a white line, as the Evolver's
+        draw->AddLine(ImVec2(centre.x + ca * capR * 0.30f, centre.y + sa * capR * 0.30f),
+                      ImVec2(centre.x + ca * capR * 0.95f, centre.y + sa * capR * 0.95f), IM_COL32(240, 240, 240, 255), Theme::px(2.2f));
+    } else if (style == KnobStyle::black) {   // a red line to read it by
+        draw->AddLine(ImVec2(centre.x + ca * capR * 0.45f, centre.y + sa * capR * 0.45f),
+                      ImVec2(centre.x + ca * radius * 0.98f, centre.y + sa * radius * 0.98f), IM_COL32(222, 46, 34, 255), Theme::px(3.0f));
+    } else if (style == KnobStyle::silver) {
+        draw->AddLine(ImVec2(centre.x + ca * capR * 0.25f, centre.y + sa * capR * 0.25f),
+                      ImVec2(centre.x + ca * capR * 0.95f, centre.y + sa * capR * 0.95f), grey(0.08f), Theme::px(2.5f));
+    } else {   // a console cap's white line (dark on the white cap)
+        const ImU32 line = style == KnobStyle::white ? grey(0.08f) : IM_COL32(250, 250, 250, 255);
+        draw->AddLine(ImVec2(centre.x + ca * capR * 0.2f, centre.y + sa * capR * 0.2f),
+                      ImVec2(centre.x + ca * capR * 0.95f, centre.y + sa * capR * 0.95f), line, Theme::px(2.5f));
+    }
+    caption(draw, pos, size, labelH, textH, label, text, active, compact);
     return changed;
 }
 

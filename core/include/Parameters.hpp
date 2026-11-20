@@ -30,6 +30,7 @@ enum class ParamRole {
     fxParam,     ///< A value of an insert slot; its index is slot * fx::paramsPerSlot + value.
     fxEnable,    ///< A channel strip stage on or off; its index is the slot (ChannelMixer::stripSlot).
     trackSend,   ///< A track's send; its index is track * ChannelMixer::busCount + bus.
+    trackTrim,   ///< A track's IN TRIM (dB) or phase invert; its index is the track.
     busLevel,    ///< A send bus's return level in dB; its index is the bus.
     inputMix,    ///< The input's level (index 0, dB), pan (1) or mute (2).
     inputSend,   ///< The input's send; its index is the bus.
@@ -38,6 +39,7 @@ enum class ParamRole {
     tb303Step,   ///< A field of a 303 step; its index is (voice * 16 + step) * 5 + field (key, oct, accent, slide, gate).
     tb303Mix,    ///< A 303's level (0, dB), pan (1) or mute (2); its index is voice * 3 + which.
     stardustCc,  ///< A parameter of the outboard Stardust; its index is the parameter (CC index + 1).
+    evolverParam,  ///< An Evolver program parameter; its index is unit * 128 + parameter number.
 };
 
 /// @brief One automatable parameter: immutable metadata plus a thread-safe value.

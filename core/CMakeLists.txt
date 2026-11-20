@@ -126,7 +126,12 @@ add_executable(groovecan
     src/Widgets/Stepper.cpp
     src/Widgets/Choice.cpp
     src/Widgets/Knob.cpp
+    src/Widgets/Hardware.cpp
+    src/EvolverLink.cpp
+    src/EvolverView.cpp
     src/Tb303.cpp
+    src/Tb303Bank.cpp
+    src/StripPresets.cpp
     src/Tb303View.cpp
     src/Widgets/Slider.cpp
     src/Widgets/PanelSlider.cpp
@@ -147,7 +152,14 @@ if(EXISTS /odyssey/include/Proto.hpp)
 else()
     set(ODYSSEY_INCLUDE ${CMAKE_SOURCE_DIR}/../odyssey/include)
 endif()
-target_include_directories(groovecan PRIVATE include ${ODYSSEY_INCLUDE})
+# The Evolver's parameter table and SysEx code likewise come from its firmware's tree.
+if(EXISTS /evolver/include/ProgramSpec.hpp)
+    set(EVOLVER_INCLUDE /evolver/include)
+else()
+    set(EVOLVER_INCLUDE ${CMAKE_SOURCE_DIR}/../evolver/include)
+endif()
+target_include_directories(groovecan PRIVATE include ${ODYSSEY_INCLUDE} ${EVOLVER_INCLUDE})
+target_sources(groovecan PRIVATE ${EVOLVER_INCLUDE}/../src/SysEx.cpp ${EVOLVER_INCLUDE}/../src/Params.cpp)
 # the drive models are the firmware's own source, compiled here too, so the DRIVE insert
 # and the board's per-voice drive are one implementation
 target_sources(groovecan PRIVATE ${ODYSSEY_INCLUDE}/../src/Drive.cpp)
@@ -184,3 +196,4 @@ add_custom_command(TARGET groovecan POST_BUILD
 
 install(TARGETS groovecan RUNTIME DESTINATION bin)
 install(FILES ${UI_FONT_FILES} DESTINATION bin/fonts)
+

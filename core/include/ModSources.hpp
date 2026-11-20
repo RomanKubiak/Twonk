@@ -55,6 +55,11 @@ public:
     /// @brief Index of the source with @p key, or -1.
     int find(const std::string& key) const;
 
+    /// @brief What 303 @p voice plays now: its note (0..1 over C1..C6), and whether the step
+    ///        is open, accented and sliding. Control thread, every frame.
+    void setTb303(int voice, int note, bool gate, bool accent, bool slide);
+    static constexpr int tb303Voices = 4;
+
     /// @brief Group names in display order.
     const std::vector<std::string>& groups() const { return groupList; }
 
@@ -70,6 +75,7 @@ private:
     int beatRamp = -1, beatSine = -1, barRamp = -1, beatPulse = -1, barPulse = -1, playing = -1;
     int anyHit = -1, barStep = -1;
     int trackHit0 = -1, trackPos0 = -1, trackCount = 0;
+    int tb303First = -1;   ///< four per voice: note, gate, accent, slide
     int level = -1, peak = -1, low = -1, mid = -1, high = -1;
 
     std::int64_t lastBeat = -1;   ///< Beat index of the previous frame (pulse onset detection).

@@ -1,5 +1,6 @@
 #include "SynthView.hpp"
 
+#include "Prefs.hpp"
 #include "SynthPresets.hpp"
 #include "VoiceMidiOut.hpp"
 #include "Widgets/Overlay.hpp"
@@ -646,6 +647,92 @@ void SynthView::drawPanel(ImVec2 pos, ImVec2 size)
     }
 }
 
+bool SynthView::darkLook() const
+{
+    const std::string chosen = prefs ? prefs->get("oddy.look") : std::string();
+    return chosen.empty() ? Theme::isDark() : chosen == "dark";
+}
+
+void SynthView::drawFullPanel(ImVec2 pos, ImVec2 size)
+{
+    // The two looks: the white panel with black lettering and outlined names, and the black
+    // speckled one with orange lines and orange name boxes.
+    const bool dark = darkLook();
+    const ImVec4 panel = dark ? ImVec4(0.135f, 0.127f, 0.122f, 1.0f) : ImVec4(0.902f, 0.898f, 0.878f, 1.0f);
+    const ImVec4 ink = dark ? ImVec4(0.91f, 0.89f, 0.87f, 1.0f) : ImVec4(0.09f, 0.09f, 0.09f, 1.0f);
+    const ImU32 line = dark ? IM_COL32(214, 110, 50, 255) : IM_COL32(24, 24, 24, 255);
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    const ImVec2 end(pos.x + size.x, pos.y + size.y);
+    draw->AddRectFilled(pos, end, ImGui::GetColorU32(panel), Theme::px(6.0f));
+    if (dark) {
+        // the speckle: the same scatter every frame, about one fleck per 30 x 30 px
+        std::uint32_t seed = 0x9E3779B9u;
+        auto next = [&seed] { seed = seed * 1664525u + 1013904223u; return static_cast<float>(seed >> 8) / 16777216.0f; };
+        const int flecks = static_cast<int>(size.x * size.y / (Theme::px(30.0f) * Theme::px(30.0f)));
+        const float d = std::max(1.0f, Theme::px(1.2f));
+        for (int i = 0; i < flecks; ++i) {
+            const ImVec2 p(pos.x + next() * size.x, pos.y + next() * size.y);
+            const int shade = 70 + static_cast<int>(next() * 70.0f);
+            draw->AddRectFilled(p, ImVec2(p.x + d, p.y + d), IM_COL32(shade, shade - 4, shade - 8, 255));
+        }
+    }
+    draw->AddRect(pos, end, line, Theme::px(6.0f), Theme::px(1.5f));
+
+    const Theme::PaletteScope palette(ink, panel);   // the widgets on it take its colours
+    const Module* rows[2][9] = {
+        {&vcoModules[2], &vcoModules[0], &vcoModules[1], &lfoModules[0], &lfoModules[1], &lfoModules[2], &mixModules[0]},
+        {&vcfModules[0], &vcfModules[1], &vcfModules[2], &envModules[2], &envModules[1], &envModules[0], &fxModules[0],
+         &fxModules[1], &fxModules[2]},
+    };
+    const int counts[2] = {7, 9};
+
+    const float pad = Theme::px(10.0f);
+    const float gap = Theme::px(14.0f);      // between modules, with the dividing line in it
+    const float rowGap = Theme::px(16.0f);
+    const float titleH = Theme::px(22.0f);
+    const float swH = Theme::px(76.0f);
+    const float rowH = (size.y - 2.0f * pad - rowGap) * 0.5f;
+    // one column width for both rows, so the sliders line up down the panel
+    float colW = Theme::px(64.0f);
+    for (int r = 0; r < 2; ++r) {
+        int columns = 0;
+        for (int m = 0; m < counts[r]; ++m)
+            columns += rows[r][m]->count;
+        colW = std::min(colW, (size.x - 2.0f * pad - static_cast<float>(counts[r] - 1) * gap) / static_cast<float>(columns));
+    }
+
+    for (int r = 0; r < 2; ++r) {
+        float used = static_cast<float>(counts[r] - 1) * gap;
+        for (int m = 0; m < counts[r]; ++m)
+            used += colW * static_cast<float>(rows[r][m]->count);
+        float x = pos.x + (size.x - used) * 0.5f;
+        const float y = pos.y + pad + static_cast<float>(r) * (rowH + rowGap);
+        for (int m = 0; m < counts[r]; ++m) {
+            const Module& mod = *rows[r][m];
+            const float w = colW * static_cast<float>(mod.count);
+            // the module's name in its box: outlined on the white panel, orange on the black
+            const ImVec2 b0(x + Theme::px(4.0f), y), b1(x + w - Theme::px(4.0f), y + titleH);
+            if (dark)
+                draw->AddRectFilled(b0, b1, line, Theme::px(2.0f));
+            else
+                draw->AddRect(b0, b1, line, 0.0f, Theme::px(1.2f));
+            const float titleFont = Theme::baseFontSize * 0.66f;
+            const char* name = widgets::textSize(mod.title, titleFont).x <= b1.x - b0.x - Theme::px(6.0f) ? mod.title : mod.shortTitle;
+            widgets::textCentered(b0, b1, name, titleFont, dark ? IM_COL32(250, 245, 238, 255) : ImGui::GetColorU32(ink));
+            for (int c = 0; c < mod.count; ++c)
+                drawColumn(&mod.columns[c], ImVec2(x + static_cast<float>(c) * colW, y + titleH + Theme::px(6.0f)),
+                           ImVec2(colW, rowH - titleH - Theme::px(6.0f)), swH);
+            x += w;
+            if (m + 1 < counts[r])   // the line between modules, as the panel prints it
+                draw->AddLine(ImVec2(x + gap * 0.5f, y), ImVec2(x + gap * 0.5f, y + rowH), line, Theme::px(1.2f));
+            x += gap;
+        }
+    }
+    // and the one between the rows
+    const float midY = pos.y + pad + rowH + rowGap * 0.5f;
+    draw->AddLine(ImVec2(pos.x + pad, midY), ImVec2(end.x - pad, midY), line, Theme::px(1.2f));
+}
+
 void SynthView::drawHeader(ImVec2 pos, ImVec2 size)
 {
     const float gap = Theme::px(4.0f);
@@ -676,6 +763,15 @@ void SynthView::drawHeader(ImVec2 pos, ImVec2 size)
         const float width = Theme::px(150.0f + 104.0f) + gap;   // what drawVoiceMidiOut takes
         if (drawVoiceMidiOut(*params, voice, ImVec2(pos.x + size.x - presetW - width, pos.y), size.y, gap) > 0.0f)
             routeW = width + gap;
+    }
+
+    // the full panel: its look instead of page tabs
+    if (fullPanel) {
+        const float lookW = Theme::px(110.0f);
+        ImGui::SetCursorScreenPos(ImVec2(pos.x + size.x - presetW - gap - lookW, pos.y));
+        if (widgets::button("look", darkLook() ? "LOOK: DARK" : "LOOK: LIGHT", ImVec2(lookW, size.y)) && prefs)
+            prefs->set("oddy.look", darkLook() ? "light" : "dark");
+        return;
     }
 
     // this screen's page tabs fill what is left (none when it has one page)
@@ -981,6 +1077,9 @@ void SynthView::draw(ImVec2 pos, ImVec2 size)
 
     const ImVec2 inner(size.x - pad * 2.0f, size.y - pad * 2.0f);
     const ImVec2 at(pos.x + pad, pos.y + pad);
+    // the board's pages as one panel, as the hardware has them, when the screen is wide enough
+    // for all sixty columns at a slider's width; a smaller screen keeps the tabs
+    fullPanel = section == Section::synth && inner.x >= Theme::px(1200.0f);
 
     drawHeader(at, ImVec2(inner.x, headerH));
 
@@ -993,6 +1092,8 @@ void SynthView::draw(ImVec2 pos, ImVec2 size)
             drawSeq(bodyPos, bodySize);
         else if (page == Page::route)
             drawSeqRoute(bodyPos, bodySize);
+        else if (fullPanel)
+            drawFullPanel(bodyPos, bodySize);
         else
             drawPanel(bodyPos, bodySize);
     }

@@ -1,5 +1,8 @@
 #include "Engine.hpp"
 
+#include "Program.hpp"
+#include "ProgramSpec.hpp"
+
 namespace evolver {
 
 namespace {
@@ -37,6 +40,29 @@ void Engine::init(float fsHz) {
     chain.configure(1, voiceCount);     // one hardware Evolver upstream
     // Everything to the master and nowhere else, until something says otherwise.
     for (int v = 0; v < voiceCount; v++) { voicePair[v] = -1; voiceToMaster[v] = 1.0f; }
+    initProgram();
+}
+
+void Engine::setProgramParam(int number, int value) {
+    if (number < 0 || number >= spec::paramCount) return;
+    const spec::Param& info = spec::params[number];
+    const int v = value < info.min ? info.min : (value > info.max ? info.max : value);
+    programBytes[number] = static_cast<std::uint8_t>(v);
+    for (Voice& voice : voices) applyProgramParam(voice.patch(), number, v);
+}
+
+void Engine::setSequenceStep(int step, int value) {
+    if (step >= 0 && step < 64) programBytes[spec::paramCount + step] = static_cast<std::uint8_t>(value);
+}
+
+void Engine::loadProgram(const std::uint8_t* bytes) {
+    for (int n = 0; n < spec::paramCount; n++) setProgramParam(n, bytes[n]);
+    for (int s = 0; s < 64; s++) setSequenceStep(s, bytes[spec::paramCount + s]);
+}
+
+void Engine::initProgram() {
+    for (int n = 0; n < spec::paramCount; n++) setProgramParam(n, spec::params[n].def);
+    for (int s = 0; s < 64; s++) setSequenceStep(s, 0);
 }
 
 void Engine::setVoiceMemory(int index, float* loopLeft, float* loopRight, int loopFrames,

@@ -5,6 +5,8 @@
 #include "DrumSynth.hpp"
 #include "Sequencer.hpp"
 #include "Tb303.hpp"
+
+static_assert(Engine::tb303Count == ChannelMixer::tb303Tracks, "each 303 has its mixer track");
 #include "SfzEngine.hpp"
 #include "SpscQueue.hpp"
 
@@ -89,9 +91,10 @@ struct Engine::Impl {
     SfzEngine sfz;                          ///< The SFZ sample engine (liquidsfz).
     DrumSynth drums;                        ///< The drum synth voices.
     std::array<Tb303, tb303Count> tb303;    ///< The 303s, each with its acid sequencer.
-    std::array<std::atomic<float>, tb303Count * 2> tb303Gain{};   ///< left, right per voice
-    std::array<float, tb303Count * 2> tb303Current{};             ///< audio thread: gains as they are
     std::vector<float> tb303Buffer = std::vector<float>(8192);    ///< one voice's block
+    std::vector<float> tb303Left = std::vector<float>(8192);      ///< ... as its strip's left and right
+    std::vector<float> tb303Right = std::vector<float>(8192);
+    std::vector<float> tb303Input = std::vector<float>(8192);     ///< the input, mono, for FILTER IN
     ChannelMixer mixer;                     ///< Inserts, faders, sends and buses of every track.
     SpscQueue<NoteEvent, 1024> events;      ///< Control thread -> audio thread triggers.
     /// @brief Delayed events waiting on the audio thread (ratchet sub-hits); @c delay counts down.
@@ -241,25 +244,21 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
     clock.lap(3);  // drum synth (and its tracks' mixer work)
     // the 303s: always rendered, so their sequencers keep time with the transport even when
     // a voice is out of the mix; an idle Open303 costs next to nothing
+    {
+        const ma_uint32 n = std::min<ma_uint32>(frameCount, static_cast<ma_uint32>(impl->tb303Input.size()));
+        const float* inL = impl->mixer.inputLeft();
+        const float* inR = impl->mixer.inputRight();
+        for (ma_uint32 i = 0; i < n; ++i)
+            impl->tb303Input[i] = 0.5f * (inL[i] + inR[i]);
+    }
+    // each through its own mixer track, as a sequencer track goes: trim, inserts, EQ and
+    // compressor, fader and pan (its LEVEL and PAN), sends, meter; an idle one is skipped there
     for (int v = 0; v < tb303Count; ++v) {
         const ma_uint32 n = std::min<ma_uint32>(frameCount, static_cast<ma_uint32>(impl->tb303Buffer.size()));
-        impl->tb303[static_cast<std::size_t>(v)].render(impl->tb303Buffer.data(), n);
-        float& l = impl->tb303Current[static_cast<std::size_t>(2 * v)];
-        float& r = impl->tb303Current[static_cast<std::size_t>(2 * v + 1)];
-        const float targetL = impl->tb303Gain[static_cast<std::size_t>(2 * v)].load(std::memory_order_relaxed);
-        const float targetR = impl->tb303Gain[static_cast<std::size_t>(2 * v + 1)].load(std::memory_order_relaxed);
-        if (l == 0.0f && r == 0.0f && targetL == 0.0f && targetR == 0.0f)
-            continue;
-        const float stepL = (targetL - l) / static_cast<float>(n), stepR = (targetR - r) / static_cast<float>(n);
-        for (ma_uint32 i = 0; i < n; ++i) {
-            l += stepL;
-            r += stepR;
-            const float s = impl->tb303Buffer[i];
-            out[i * channels] += s * l;
-            if (channels > 1) out[i * channels + 1] += s * r;
-        }
-        l = targetL;
-        r = targetR;
+        impl->tb303[static_cast<std::size_t>(v)].render(impl->tb303Buffer.data(), n, impl->tb303Input.data());
+        std::copy_n(impl->tb303Buffer.data(), n, impl->tb303Left.data());
+        std::copy_n(impl->tb303Buffer.data(), n, impl->tb303Right.data());
+        impl->mixer.addTrack(ChannelMixer::tb303Track(v), impl->tb303Left.data(), impl->tb303Right.data(), n, out, channels);
     }
     impl->mixer.addInput(out, frameCount, channels);    // the input, if its fader or a send is up
     impl->mixer.endBlock(out, frameCount, channels);    // the send buses
@@ -595,6 +594,11 @@ void Engine::setDrumParam(int voice, int param, float value)
 }
 
 
+void Engine::setTrackTrim(int track, float gain)
+{
+    impl->mixer.setTrim(track, gain);
+}
+
 void Engine::setSend(int track, int bus, float gain)
 {
     impl->mixer.setSend(track, bus, gain);
@@ -605,7 +609,7 @@ void Engine::setTb303Param(int voice, int param, float value)
     if (voice >= 0 && voice < tb303Count) impl->tb303[static_cast<std::size_t>(voice)].setParam(param, value);
 }
 
-void Engine::setTb303Step(int voice, int step, int key, int octave, bool accent, bool slide, bool gate)
+void Engine::setTb303Step(int voice, int step, int key, int octave, bool accent, bool slide, bool gate, bool tie)
 {
     if (voice < 0 || voice >= tb303Count) return;
     Tb303::Step s;
@@ -614,14 +618,13 @@ void Engine::setTb303Step(int voice, int step, int key, int octave, bool accent,
     s.accent = accent;
     s.slide = slide;
     s.gate = gate;
+    s.tie = tie;
     impl->tb303[static_cast<std::size_t>(voice)].setStep(step, s);
 }
 
-void Engine::setTb303Mix(int voice, float gainLeft, float gainRight)
+Tb303::Status Engine::tb303Status(int voice) const
 {
-    if (voice < 0 || voice >= tb303Count) return;
-    impl->tb303Gain[static_cast<std::size_t>(2 * voice)].store(gainLeft, std::memory_order_relaxed);
-    impl->tb303Gain[static_cast<std::size_t>(2 * voice + 1)].store(gainRight, std::memory_order_relaxed);
+    return voice >= 0 && voice < tb303Count ? impl->tb303[static_cast<std::size_t>(voice)].status() : Tb303::Status{};
 }
 
 void Engine::setTb303Transport(bool running, double bpm)

@@ -64,6 +64,20 @@ void Theme::apply(float uiScale)
     colors[ImGuiCol_ScrollbarGrabActive] = withAlpha(inkColor, touchedAlpha);
 }
 
+Theme::PaletteScope::PaletteScope(ImVec4 ink, ImVec4 background)
+    : previousInk(inkColor)
+    , previousBackground(backgroundColor)
+{
+    inkColor = ink;
+    backgroundColor = background;
+}
+
+Theme::PaletteScope::~PaletteScope()
+{
+    inkColor = previousInk;
+    backgroundColor = previousBackground;
+}
+
 ImU32 Theme::background()
 {
     return ImGui::GetColorU32(backgroundColor);

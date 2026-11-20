@@ -1,5 +1,7 @@
 #include "SettingsView.hpp"
 
+#include "EvolverLink.hpp"
+
 #include "MidiHub.hpp"
 
 #include "MidiNames.hpp"
@@ -255,6 +257,31 @@ float SettingsView::drawMidi(ImVec2 pos, float width)
     if (row(at, width, "EVOLVER IN", "EVOLVER  ->  INPUT", evoIn, withFirst("NONE", portsIn)))
         prefs.set(Prefs::evolverIn, evoIn > 0 ? midiPortKey(portsIn[static_cast<std::size_t>(evoIn - 1)]) : "");
     note(at, width, "Tracks with MIDI OUT on EVO play here (found by name when NONE).");
+    at.y += Theme::px(8.0f);
+
+    // The EVO panel's four units: the Teensy's two instances (its USB MIDI ports 1 and 2,
+    // found by name when AUTO), and two external Evolvers on any port. Each is a port pair,
+    // since an Evolver's SysEx carries no channel.
+    bool evoChanged = false;
+    for (int u = 0; u < EvolverLink::unitCount; ++u) {
+        const bool autoFind = EvolverLink::automatic(u);
+        const std::string name = std::string("EVO ") + EvolverLink::unitName(u);
+        ImGui::PushID(1000 + u);
+        int out = indexOfPort(portsOut, prefs.get(EvolverLink::outKey(u))) + 1;
+        if (row(at, width, (name + " OUT").c_str(), (name + "  ->  OUTPUT").c_str(), out, withFirst(autoFind ? "AUTO" : "NONE", portsOut))) {
+            prefs.set(EvolverLink::outKey(u), out > 0 ? midiPortKey(portsOut[static_cast<std::size_t>(out - 1)]) : "");
+            evoChanged = true;
+        }
+        int in = indexOfPort(portsIn, prefs.get(EvolverLink::inKey(u))) + 1;
+        if (row(at, width, (name + " IN").c_str(), (name + "  ->  INPUT").c_str(), in, withFirst(autoFind ? "AUTO" : "NONE", portsIn))) {
+            prefs.set(EvolverLink::inKey(u), in > 0 ? midiPortKey(portsIn[static_cast<std::size_t>(in - 1)]) : "");
+            evoChanged = true;
+        }
+        ImGui::PopID();
+    }
+    if (evoChanged && hooks.evolverPortsChanged)
+        hooks.evolverPortsChanged();
+    note(at, width, "EVO A and B: the Teensy's ports 1 and 2. C and D: any Evolver, parameters as SysEx both ways.");
     at.y += Theme::px(8.0f);
 
     // the external synths the tracks' MIDI OUT can name: a port each

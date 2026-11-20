@@ -1,55 +1,82 @@
 /// @file
-/// @brief Teensy 4.1 entry point: audio shield, MIDI, and the chain.
+/// @brief Teensy 4.1 entry point: two Evolvers, each on its own audio board and PSRAM chip.
+///
+/// The board runs two separate mono Evolvers:
+///
+/// | instance | MIDI channel | audio board | I2S data out / in | delay memory     |
+/// |----------|--------------|-------------|-------------------|------------------|
+/// | A        | 1            | first Rev D | pin 7 / pin 8     | PSRAM chip 1     |
+/// | B        | 2            | second Rev D| pin 32 / pin 6    | PSRAM chip 2     |
+///
+/// Each takes its board's line in as its external input and plays out of the
+/// same board's line out. The boards share MCLK (23), BCLK (21), LRCLK (20) and
+/// the I2C bus (18, 19); the second board's codec answers at the other address,
+/// which on the Rev D is its address pad bridged.
 #include <Arduino.h>
 #include <Audio.h>
 #include <Wire.h>
 
-#include <cstdio>
 #include <MIDI.h>
 #include <OpenAudio_ArduinoLibrary.h>
+
+#include <cstring>
 
 #include "AudioAdapter.hpp"
 #include "Config.hpp"
 #include "Engine.hpp"
-#include "PolyChain.hpp"
+#include "Params.hpp"
+#include "SysEx.hpp"
+
+extern "C" uint8_t external_psram_size;   // MB of PSRAM found at start-up, from the core's startup.c
 
 namespace {
 
-/// How much delay memory to take from the Teensy's own RAM.
-///
-/// Two seconds of stereo float is 706 KB, which the 4.1 does not have spare, so
-/// the line starts short. Fitting PSRAM is what makes a long one possible; see
-/// the README.
-/// Delay memory per voice. The line is mono, as the hardware's is, so a voice
-/// needs one buffer rather than two - but every voice needs its own, which is
-/// what keeps this short. A longer delay is the first thing PSRAM buys.
-constexpr std::size_t delayFrames = 8192;       ///< about 0.19 s at 44.1 kHz
+/// MIDI channels of the instances, 1-based. Override with -D EVOLVER_CHANNEL_A=n etc.
+#ifndef EVOLVER_CHANNEL_A
+#define EVOLVER_CHANNEL_A 1
+#endif
+#ifndef EVOLVER_CHANNEL_B
+#define EVOLVER_CHANNEL_B 2
+#endif
+constexpr std::uint8_t channels[evolver::instanceCount] = {EVOLVER_CHANNEL_A, EVOLVER_CHANNEL_B};
 
 /// The tuned loop's longest length is its lowest note, F0, at about 23 ms.
 constexpr int loopFrames = 1200;
 
-DMAMEM float delayMemory[evolver::voiceCount][delayFrames];
-DMAMEM float loopLeft[evolver::voiceCount][loopFrames];
-DMAMEM float loopRight[evolver::voiceCount][loopFrames];
+/// Delay memory per instance. The hardware's longest delay is a second; two
+/// seconds of mono float is 375 KB, nothing to an 8 MB PSRAM chip and far more
+/// than internal RAM could give two instances.
+constexpr std::size_t psramDelayFrames = 2 * evolver::sampleRate;
+/// Without PSRAM each instance still runs, on a short line in internal RAM.
+constexpr std::size_t fallbackDelayFrames = 8192;
 
-/// The engine carries both waveshape banks, so it goes in OCRAM rather than
-/// the tightly coupled memory the stack and the audio library want.
-DMAMEM /// The float library takes its rate and block size here rather than from a
+/// Where each chip starts: the core maps the first at 0x70000000 and the second
+/// straight after it, 8 MB on.
+constexpr std::uintptr_t psramChip[evolver::instanceCount] = {0x70000000u, 0x70800000u};
+constexpr std::size_t psramChipBytes = 8u << 20;
+
+/// Buffers in OCRAM, which start-up does not clear: setup() clears what it hands out.
+DMAMEM float fallbackDelay[evolver::instanceCount][fallbackDelayFrames];
+DMAMEM float loopLeft[evolver::instanceCount][loopFrames];
+DMAMEM float loopRight[evolver::instanceCount][loopFrames];
+
+/// The float library takes its rate and block size here rather than from a
 /// define, so this is the one place the engine's numbers reach it.
 AudioSettings_F32 audioSettings(static_cast<float>(evolver::sampleRate), evolver::audioBlock);
 
-evolver::Engine engine;
-evolver::AudioAdapter adapter(engine);
+/// The instances, about 100 KB each with their waveshape banks, in the tightly coupled
+/// RAM: it is the fastest, and it is cleared at start-up. DMAMEM is not - an engine
+/// there started from whatever the RAM held, which left one instance near silent and
+/// the other rendering garbage until its phases ran away.
+evolver::Engine engines[evolver::instanceCount];
+evolver::AudioAdapter adapter(engines);
 
-/// Two Rev D shields through the quad classes: four in, four out, all of it
-/// float on a 32-bit I2S link.
+/// Two Rev D shields through the quad classes: four in, four out, float on a 32-bit link.
 AudioInputI2SQuad_F32 audioIn(audioSettings);
 AudioOutputI2SQuad_F32 audioOut(audioSettings);
 
-/// One codec driver per board. They share the I2C bus, so the second board's
-/// address strap has to be tied the other way - setAddress(HIGH) is 0x0B.
-AudioControlSGTL5000 codecA;
-AudioControlSGTL5000 codecB;
+/// One codec driver per board. They share the I2C bus; the second answers at 0x2A.
+AudioControlSGTL5000 codecs[evolver::instanceCount];
 
 AudioConnection_F32 in0(audioIn, 0, adapter, 0);
 AudioConnection_F32 in1(audioIn, 1, adapter, 1);
@@ -60,179 +87,206 @@ AudioConnection_F32 out1(adapter, 1, audioOut, 1);
 AudioConnection_F32 out2(adapter, 2, audioOut, 2);
 AudioConnection_F32 out3(adapter, 3, audioOut, 3);
 
-MIDI_CREATE_INSTANCE(HardwareSerial, Serial1, dinMidi);
+/// The DIN port, with room for a whole edit-buffer dump (226 bytes) in one SysEx message.
+struct DinSettings : public midi::DefaultSettings {
+    static const unsigned SysExMaxSize = 256;
+};
+MIDI_CREATE_CUSTOM_INSTANCE(HardwareSerial, Serial1, dinMidi, DinSettings);
 
-/// What the codec said at start-up, reported on the serial status line.
-bool codecEnabled = false;      ///< AudioControlSGTL5000::enable() succeeded
-int codecId = -1;               ///< the SGTL5000's CHIP_ID register (0xA0nn), or -1: no answer
-String i2cFound;                ///< everything answering on the audio board's I2C (pins 18/19)
-long masterToggles[3] = {0, 0, 0};   ///< DIAGNOSTIC: LRCLK 20, BCLK 21, DOUT 8 edges with the codec as master
-
-/// @brief Read one 16-bit SGTL5000 register at address 0x0A; -1 when it does not answer.
-int readCodecRegister(std::uint16_t reg) {
-    Wire.beginTransmission(0x0A);
-    Wire.write(static_cast<std::uint8_t>(reg >> 8));
-    Wire.write(static_cast<std::uint8_t>(reg & 0xFF));
-    if (Wire.endTransmission(false) != 0) return -1;
-    if (Wire.requestFrom(0x0A, 2) != 2) return -1;
-    const int hi = Wire.read();
-    const int lo = Wire.read();
-    return (hi << 8) | lo;
-}
+/// What start-up found, for the status line.
+bool codecOk[evolver::instanceCount] = {};
+bool psramOk[evolver::instanceCount] = {};
+std::size_t delayFrames[evolver::instanceCount] = {};
 
 /// Last time a note came in over MIDI, so the test sequence can stand aside for it.
 elapsedMillis sinceMidiNote = 1000000;
 
+/// @brief Whether 8 MB of PSRAM at @p base holds what is written to it: a pattern at
+///        the start, the middle and the end of the chip, so a missing or badly soldered
+///        chip shows up as such rather than as a delay full of noise.
+bool testPsram(std::uintptr_t base) {
+    volatile std::uint32_t* const words = reinterpret_cast<volatile std::uint32_t*>(base);
+    constexpr std::size_t count = psramChipBytes / 4;
+    constexpr std::size_t probes[] = {0, 1, 2, 3, count / 2, count / 2 + 1, count - 2, count - 1};
+    for (std::size_t i : probes) words[i] = 0xA5C30000u ^ static_cast<std::uint32_t>(i);
+    arm_dcache_flush_delete(reinterpret_cast<void*>(base), 64);
+    arm_dcache_flush_delete(reinterpret_cast<void*>(base + psramChipBytes / 2), 64);
+    arm_dcache_flush_delete(reinterpret_cast<void*>(base + psramChipBytes - 64), 64);
+    for (std::size_t i : probes)
+        if (words[i] != (0xA5C30000u ^ static_cast<std::uint32_t>(i))) return false;
+    return true;
+}
+
+/// @brief One SysEx message for instance @p i: a Program or Sequence Parameter message
+///        (what a panel sends as a knob turns), an edit-buffer dump, or a request for
+///        one, which is answered through @p reply.
+///
+/// The Evolver's SysEx carries no channel, so an instance is told apart by the port the
+/// message comes in on: USB cable 1 is A, cable 2 is B - each looks like an Evolver of its
+/// own to the host - and the DIN port is A's.
+template <typename Reply>
+void sysex(int i, const std::uint8_t* msg, std::size_t len, Reply reply) {
+    if (i < 0 || i >= evolver::instanceCount) return;
+    evolver::Engine& engine = engines[i];
+    int number = 0, value = 0;
+    const int kind = evolver::parseParameter(msg, len, number, value);
+    if (kind == static_cast<int>(evolver::SysExKind::programParameter)) {
+        engine.setProgramParam(number, value);
+    } else if (kind == static_cast<int>(evolver::SysExKind::sequenceParameter)) {
+        engine.setSequenceStep(number, value);
+    } else if (evolver::isEditBufferRequest(msg, len)) {
+        static std::uint8_t dump[evolver::editBufferMessageLength];
+        const std::size_t n = evolver::buildEditBufferDump(engine.program(), dump);
+        reply(dump, n);
+    } else {
+        std::uint8_t program[evolver::programByteCount + 8];
+        if (evolver::parseProgramDump(msg, len, program, nullptr, nullptr)) engine.loadProgram(program);
+    }
+}
+
+/// @brief Instance of a MIDI channel (1-based), or -1 when none listens on it.
+int instanceOf(std::uint8_t channel) {
+    for (int i = 0; i < evolver::instanceCount; i++)
+        if (channels[i] == channel) return i;
+    return -1;
+}
+
+/// @brief One channel message, from either port.
+void handle(std::uint8_t kind, std::uint8_t channel, std::uint8_t data1, std::uint8_t data2) {
+    const int i = instanceOf(channel);
+    if (i < 0) return;
+    evolver::Engine& engine = engines[i];
+    switch (kind) {
+        case 0x90:
+            sinceMidiNote = 0;
+            engine.noteOn(data1, data2);   // velocity 0 is a note-off, there
+            break;
+        case 0x80:
+            engine.noteOff(data1);
+            break;
+        case 0xB0:
+            if (data1 == 120 || data1 == 123) engine.allNotesOff();   // all sound off, all notes off
+            else if (data1 == 119) AudioProcessorUsageMaxReset();      // start the peak load over
+            break;
+        default:
+            break;
+    }
+}
+
 #ifdef EVOLVER_TEST_SEQUENCE
-/// @brief A repeating arpeggio, for checking the audio board with nothing plugged into the
-/// MIDI. Built in only with -D EVOLVER_TEST_SEQUENCE; a note from MIDI silences it for 10 s.
+/// @brief A repeating arpeggio on both instances, B a fifth above A, for checking the boards
+///        with nothing plugged into the MIDI. Built in only with -D EVOLVER_TEST_SEQUENCE; a
+///        note from MIDI silences it for 10 s.
 void testSequence() {
     static constexpr std::uint8_t notes[] = {48, 55, 60, 63, 67, 63, 60, 55};   // C minor, up and down
     static constexpr unsigned stepMs = 125;                                     // 16ths at 120 BPM
     static elapsedMillis sinceStep;
     static int step = -1;
     static int sounding = -1;
-    if (sinceMidiNote < 10000) {        // someone is playing: let go and wait
-        if (sounding >= 0) { engine.noteOff(static_cast<std::uint8_t>(sounding)); sounding = -1; }
-        return;
-    }
+    const auto off = [] {
+        if (sounding < 0) return;
+        engines[0].noteOff(static_cast<std::uint8_t>(sounding));
+        engines[1].noteOff(static_cast<std::uint8_t>(sounding + 7));
+        sounding = -1;
+    };
+    if (sinceMidiNote < 10000) { off(); return; }   // someone is playing: let go and wait
     if (sinceStep < stepMs) return;
     sinceStep = 0;
-    if (sounding >= 0) engine.noteOff(static_cast<std::uint8_t>(sounding));
+    off();
     step = (step + 1) % static_cast<int>(sizeof notes);
     sounding = notes[step];
-    engine.noteOn(static_cast<std::uint8_t>(sounding), 100);
+    engines[0].noteOn(static_cast<std::uint8_t>(sounding), 100);
+    engines[1].noteOn(static_cast<std::uint8_t>(sounding + 7), 100);
 }
 #endif
-
-/// How many voices the units ahead of this board take.
-///
-/// One hardware Evolver upstream by default. Change it to match the chain, or build with
-/// -D EVOLVER_UNITS_AHEAD=0 to play every note alone (as the load measurements do).
-#ifndef EVOLVER_UNITS_AHEAD
-#define EVOLVER_UNITS_AHEAD 1
-#endif
-constexpr int unitsAhead = EVOLVER_UNITS_AHEAD;
-
-/// @brief Pass a message on to the MIDI out jack, as a chained unit does.
-/// @param status the status byte.
-/// @param data1 the first data byte.
-/// @param data2 the second data byte.
-void echo(std::uint8_t status, std::uint8_t data1, std::uint8_t data2) {
-    if (!evolver::PolyChain::echoes(status, evolver::ChainMode::echoNotes)) return;
-    Serial1.write(status);
-    Serial1.write(data1);
-    Serial1.write(data2);
-}
 
 }  // namespace
 
 void setup() {
+    // a moment for the serial monitor, and what killed the last run if something did
+    while (!Serial && millis() < 2000) {}
+    if (CrashReport) Serial.print(CrashReport);
+    Serial.println("setup: audio memory");
     AudioMemory_F32(40, audioSettings);
-    codecEnabled = codec.enable();
-    codecId = readCodecRegister(0x0000);   // CHIP_ID
-    for (int address = 0x08; address < 0x78; address++) {
-        Wire.beginTransmission(static_cast<std::uint8_t>(address));
-        if (Wire.endTransmission() == 0) {
-            char text[8];
-            std::snprintf(text, sizeof text, " 0x%02X", address);
-            i2cFound += text;
-        }
-    }
-    codec.volume(0.75f);        // headphone out at 75%
-    codec.lineOutLevel(29);
-    // DIAGNOSTIC: the open mic input at full gain, so the ADC sends plenty of noise
-    codec.inputSelect(AUDIO_INPUT_MIC);
-    codec.micGain(63);
-    // DIAGNOSTIC: the PLL on, fed from SYS_MCLK (11.2896 MHz x 16 = 180.6 MHz), only to read
-    // its lock bit: locked means MCLK reaches the codec. The codec keeps clocking from MCLK.
-    {
-        const auto writeReg = [](std::uint16_t reg, std::uint16_t value) {
-            Wire.beginTransmission(0x0A);
-            Wire.write(static_cast<std::uint8_t>(reg >> 8));
-            Wire.write(static_cast<std::uint8_t>(reg & 0xFF));
-            Wire.write(static_cast<std::uint8_t>(value >> 8));
-            Wire.write(static_cast<std::uint8_t>(value & 0xFF));
-            Wire.endTransmission();
-        };
-        writeReg(0x0032, 16u << 11);                                            // CHIP_PLL_CTRL
-        writeReg(0x0030, static_cast<std::uint16_t>(readCodecRegister(0x0030) | 0x0500));   // PLL + VCO amp up
-        delay(10);
+    Serial.println("setup: codecs");
 
-        // DIAGNOSTIC: the codec as I2S master for a moment, driving BCLK, LRCLK and DOUT
-        // itself, while the Teensy only listens on those pins as plain inputs: a line that
-        // never toggles is one that does not connect.
-        const std::uint16_t i2sCtrl = static_cast<std::uint16_t>(readCodecRegister(0x0006));
-        writeReg(0x0006, i2sCtrl | 0x0080);     // MS: master
-        pinMode(20, INPUT);
-        pinMode(21, INPUT);
-        pinMode(8, INPUT);
-        delay(5);
-        int last[3] = {digitalReadFast(20), digitalReadFast(21), digitalReadFast(8)};
-        for (long n = 0; n < 2000000; n++) {
-            const int now[3] = {digitalReadFast(20), digitalReadFast(21), digitalReadFast(8)};
-            for (int k = 0; k < 3; k++) {
-                if (now[k] != last[k]) masterToggles[k]++;
-                last[k] = now[k];
-            }
-        }
-        writeReg(0x0006, i2sCtrl);              // slave again
-        CORE_PIN20_CONFIG = 3;                  // and the pins back to SAI1
-        CORE_PIN21_CONFIG = 3;
-        CORE_PIN8_CONFIG = 3;
+    // The codecs: the first at the default address, the second with its address pad bridged.
+    codecs[1].setAddress(HIGH);
+    for (int i = 0; i < evolver::instanceCount; i++) {
+        codecOk[i] = codecs[i].enable();
+        if (!codecOk[i]) continue;
+        codecs[i].inputSelect(AUDIO_INPUT_LINEIN);
+        codecs[i].lineInLevel(0);        // 3.12 V p-p, the most the line in takes
+        codecs[i].lineOutLevel(29);      // 1.29 V p-p
+        codecs[i].volume(0.75f);         // the headphone socket
     }
 
-    engine.init(static_cast<float>(evolver::sampleRate));
-    for (int v = 0; v < evolver::voiceCount; v++)
-        engine.setVoiceMemory(v, loopLeft[v], loopRight[v], loopFrames,
-                              delayMemory[v], delayFrames);
-    engine.setChain(unitsAhead);
-
-    // A starting sound until a program arrives: the patch's own defaults leave every
-    // oscillator at level 0, so the voices ran and rendered silence. The two analog
-    // oscillators at half, as the hardware's basic program has them.
-    for (int v = 0; v < evolver::voiceCount; v++) {
-        evolver::Patch& patch = engine.voice(v).patch();
-        patch.osc[0].level = 0.5f;
-        patch.osc[1].level = 0.5f;
+    Serial.printf("setup: psram %u MB\n", static_cast<unsigned>(external_psram_size));
+    // Each instance its own chip; with one chip they share it, half each; with none, internal RAM.
+#ifdef EVOLVER_NO_PSRAM
+    const std::size_t psramBytes = 0;   // a test: every delay in internal RAM
+#else
+    const std::size_t psramBytes = static_cast<std::size_t>(external_psram_size) << 20;
+#endif
+    for (int i = 0; i < evolver::instanceCount; i++) {
+        float* delay = fallbackDelay[i];
+        delayFrames[i] = fallbackDelayFrames;
+        std::memset(fallbackDelay[i], 0, sizeof fallbackDelay[i]);
+        std::memset(loopLeft[i], 0, sizeof loopLeft[i]);
+        std::memset(loopRight[i], 0, sizeof loopRight[i]);
+        std::uintptr_t base = 0;
+        if (psramBytes >= 2 * psramChipBytes) base = psramChip[i];
+        else if (psramBytes >= psramChipBytes) base = psramChip[0] + static_cast<std::uintptr_t>(i) * (psramChipBytes / 2);
+        if (base != 0 && testPsram(psramBytes >= 2 * psramChipBytes ? base : psramChip[0])) {
+            psramOk[i] = true;
+            delay = reinterpret_cast<float*>(base);
+            delayFrames[i] = psramDelayFrames;
+            std::memset(delay, 0, psramDelayFrames * sizeof(float));
+        }
+        Serial.printf("setup: instance %c (psram %s)\n", 'A' + i, psramOk[i] ? "ok" : "no");
+        engines[i].init(static_cast<float>(evolver::sampleRate));
+        for (int v = 0; v < evolver::voiceCount; v++)
+            engines[i].setVoiceMemory(v, loopLeft[i], loopRight[i], loopFrames, delay, delayFrames[i]);
+        engines[i].setChain(0);   // an instance of its own, not a link in a chain: every note on its channel is its
+        engines[i].initProgram();  // the basic program until one arrives, now the voices have their memory
     }
 
     pinMode(LED_BUILTIN, OUTPUT);   // pin 13: the audio board's SD card clock, unused here
-
+    Serial.println("setup: midi");
     dinMidi.begin(MIDI_CHANNEL_OMNI);
-    dinMidi.turnThruOff();      // the chain decides what is passed on, not the port
+    dinMidi.turnThruOff();
     usbMIDI.begin();
+    adapter.start();   // only now: the engines have their memory
+    Serial.println("setup: done");
 }
 
 void loop() {
     while (dinMidi.read()) {
         const auto kind = dinMidi.getType();
-        const std::uint8_t note = dinMidi.getData1();
-        const std::uint8_t velocity = dinMidi.getData2();
-        if (kind == midi::NoteOn) {
-            sinceMidiNote = 0;
-            engine.noteOn(note, velocity);
-            echo(0x90, note, velocity);
-        } else if (kind == midi::NoteOff) {
-            engine.noteOff(note);
-            echo(0x80, note, velocity);
-        }
+        if (kind == midi::NoteOn || kind == midi::NoteOff || kind == midi::ControlChange)
+            handle(static_cast<std::uint8_t>(kind), dinMidi.getChannel(), dinMidi.getData1(), dinMidi.getData2());
+        else if (kind == midi::SystemExclusive)
+            sysex(0, dinMidi.getSysExArray(), dinMidi.getSysExArrayLength(),
+                  [](const std::uint8_t* data, std::size_t n) { dinMidi.sendSysEx(n, data, true); });
     }
-
     while (usbMIDI.read()) {
         const std::uint8_t kind = usbMIDI.getType();
-        if (kind == usbMIDI.NoteOn) { sinceMidiNote = 0; engine.noteOn(usbMIDI.getData1(), usbMIDI.getData2()); }
-        else if (kind == usbMIDI.NoteOff) engine.noteOff(usbMIDI.getData1());
-        // CC 119 on any channel: start the peak load over, for a fresh measurement
-        else if (kind == usbMIDI.ControlChange && usbMIDI.getData1() == 119) AudioProcessorUsageMaxReset();
+        if (kind == usbMIDI.NoteOn || kind == usbMIDI.NoteOff || kind == usbMIDI.ControlChange) {
+            handle(kind, usbMIDI.getChannel(), usbMIDI.getData1(), usbMIDI.getData2());
+        } else if (kind == usbMIDI.SystemExclusive) {
+            const std::uint8_t cable = usbMIDI.getCable();   // cable 0 (port 1) is A, 1 is B
+            sysex(cable, usbMIDI.getSysExArray(), usbMIDI.getSysExArrayLength(),
+                  [cable](const std::uint8_t* data, std::size_t n) { usbMIDI.sendSysEx(n, data, true, cable); });
+        }
     }
 
 #ifdef EVOLVER_TEST_SEQUENCE
     testSequence();
 #endif
 
-    // The heartbeat: a short flash once a second while the engine keeps rendering blocks,
-    // so a stalled audio chain leaves it dark rather than blinking as if all were well.
+    // The heartbeat: half a second on, half off while the audio keeps rendering blocks, so a
+    // stalled audio chain leaves it dark rather than blinking as if all were well. (Dim with
+    // the audio board fitted: pin 13 is also its SD socket's clock.)
     static elapsedMillis sinceBeat;
     static std::uint32_t beatBlocks = 0;
     static bool audioAlive = false;
@@ -242,87 +296,20 @@ void loop() {
         audioAlive = blocks != beatBlocks;
         beatBlocks = blocks;
     }
-    // Half a second on, half off: the LED is dim with the audio board fitted (pin 13 is also
-    // its SD socket's clock), and a short flash on it was easy to miss altogether.
     digitalWriteFast(LED_BUILTIN, audioAlive && sinceBeat < 500);
 
-    // Once a second on the USB serial port: how much of the processor the audio takes,
-    // now and at its worst, and how many audio blocks are in use. The CPU budget is what
-    // decides how many voices, or Evolvers, one Teensy can run.
+    // Once a second on the USB serial port: the processor's load now and at worst (what
+    // decides how much one Teensy can run), memory, and each instance's state.
     static elapsedMillis sinceStatus;
     if (sinceStatus >= 1000) {
         sinceStatus = 0;
-        Serial.printf("cpu %.1f%% max %.1f%% blocks %d/%d rendered %lu heartbeat %s\n",
-                      static_cast<double>(AudioProcessorUsage()), static_cast<double>(AudioProcessorUsageMax()),
-                      AudioMemoryUsage_F32(), AudioMemoryUsageMax_F32(),
-                      static_cast<unsigned long>(adapter.blocks()), audioAlive ? "on" : "off");
-        // pin 13's mux (5 = GPIO) and pad, and whether it is an output: what the LED is driven by
-        Serial.printf("codec enable %s id 0x%04X i2c:%s | output peak %.3f\n", codecEnabled ? "ok" : "FAILED",
-                      static_cast<unsigned>(codecId & 0xFFFF), i2cFound.length() ? i2cFound.c_str() : " nothing",
-                      static_cast<double>(adapter.takePeak()));
-        {
-            float low, high;
-            adapter.takeInputRange(low, high);
-            // Every other second the codec sends back what it receives (SSS I2S_SELECT = I2S_IN)
-            // instead of its ADC: the arpeggio arriving here proves the data line to the codec.
-            static bool loopback = false;
-            Serial.printf("codec as master, edges seen: LRCLK pin20 %ld  BCLK pin21 %ld  DOUT pin8 %ld\n",
-                          masterToggles[0], masterToggles[1], masterToggles[2]);
-            {
-                const int status = readCodecRegister(0x0036);   // CHIP_ANA_STATUS
-                Serial.printf("ana status %04X: PLL %s, headphone short L/R %s, centre %s\n", status & 0xFFFF,
-                              (status & 0x10) ? "LOCKED (MCLK present)" : "not locked (no MCLK?)",
-                              (status & 0x100) ? "yes" : "no", (status & 0x200) ? "yes" : "no");
-            }
-            Serial.printf("adc in: blocks %lu  left %g .. %g  (codec DOUT = %s)\n", static_cast<unsigned long>(adapter.inputBlockCount()),
-                          static_cast<double>(low), static_cast<double>(high), loopback ? "its I2S input" : "ADC");
-            loopback = !loopback;
-            Wire.beginTransmission(0x0A);
-            Wire.write(0x00);
-            Wire.write(0x0A);           // CHIP_SSS_CTRL
-            Wire.write(0x00);
-            Wire.write(loopback ? 0x11 : 0x10);   // DAC from I2S_IN always; DOUT from I2S_IN or the ADC
-            Wire.endTransmission();
-        }
-        // Whether the I2S lines leave the Teensy at all: each pin's pad sampled many times. A
-        // pin given to the SAI only reads back once its input path is on (SION, mux bit 4),
-        // which changes nothing about what it drives.
-        {
-            CORE_PIN7_CONFIG |= 0x10;
-            CORE_PIN20_CONFIG |= 0x10;
-            CORE_PIN21_CONFIG |= 0x10;
-            CORE_PIN23_CONFIG |= 0x10;
-            int ones[4] = {0, 0, 0, 0};
-            constexpr int samples = 20000;
-            for (int n = 0; n < samples; n++) {
-                ones[0] += (CORE_PIN7_PINREG & CORE_PIN7_BITMASK) != 0;
-                ones[1] += (CORE_PIN20_PINREG & CORE_PIN20_BITMASK) != 0;
-                ones[2] += (CORE_PIN21_PINREG & CORE_PIN21_BITMASK) != 0;
-                ones[3] += (CORE_PIN23_PINREG & CORE_PIN23_BITMASK) != 0;
-            }
-            const auto state = [](int count) { return count == 0 ? "low" : (count == samples ? "high" : "toggling"); };
-            Serial.printf("i2s pins: TX7 %s  LRCLK20 %s  BCLK21 %s  MCLK23 %s\n", state(ones[0]), state(ones[1]),
-                          state(ones[2]), state(ones[3]));
-            // the mux of each: 3 is the SAI1 function (0x13 with SION); 5 would be a plain GPIO
-            Serial.printf("i2s mux: TX7 %02lX  LRCLK20 %02lX  BCLK21 %02lX  MCLK23 %02lX  RX8 %02lX  SAI1 TCSR %08lX RCSR %08lX\n",
-                          static_cast<unsigned long>(CORE_PIN7_CONFIG), static_cast<unsigned long>(CORE_PIN20_CONFIG),
-                          static_cast<unsigned long>(CORE_PIN21_CONFIG), static_cast<unsigned long>(CORE_PIN23_CONFIG),
-                          static_cast<unsigned long>(CORE_PIN8_CONFIG), static_cast<unsigned long>(I2S1_TCSR),
-                          static_cast<unsigned long>(I2S1_RCSR));
-        }
-        // the codec's setup as it stands: power, routing, mutes, volumes, I2S format, clocks
-        Serial.printf("sgtl DIG_POWER %04X CLK_CTRL %04X I2S_CTRL %04X SSS %04X ADCDAC %04X DAC_VOL %04X "
-                      "HP_CTRL %04X ANA_CTRL %04X ANA_POWER %04X\n",
-                      readCodecRegister(0x0002) & 0xFFFF, readCodecRegister(0x0004) & 0xFFFF,
-                      readCodecRegister(0x0006) & 0xFFFF, readCodecRegister(0x000A) & 0xFFFF,
-                      readCodecRegister(0x000E) & 0xFFFF, readCodecRegister(0x0010) & 0xFFFF,
-                      readCodecRegister(0x0022) & 0xFFFF, readCodecRegister(0x0024) & 0xFFFF,
-                      readCodecRegister(0x0030) & 0xFFFF);
-        // "out" is what the pin is told, "level" what the pad actually reads back
-        Serial.printf("pin13 mux %lu pad 0x%lx dir %lu out %lu level %lu\n", static_cast<unsigned long>(CORE_PIN13_CONFIG),
-                      static_cast<unsigned long>(CORE_PIN13_PADCONFIG),
-                      static_cast<unsigned long>((CORE_PIN13_DDRREG & CORE_PIN13_BITMASK) != 0),
-                      static_cast<unsigned long>((CORE_PIN13_PORTREG & CORE_PIN13_BITMASK) != 0),
-                      static_cast<unsigned long>((CORE_PIN13_PINREG & CORE_PIN13_BITMASK) != 0));
+        Serial.printf("cpu %.1f%% max %.1f%%  blocks %d/%d  psram %u MB  audio %s\n", static_cast<double>(AudioProcessorUsage()),
+                      static_cast<double>(AudioProcessorUsageMax()), AudioMemoryUsage_F32(), AudioMemoryUsageMax_F32(),
+                      static_cast<unsigned>(external_psram_size), audioAlive ? "running" : "STALLED");
+        for (int i = 0; i < evolver::instanceCount; i++)
+            Serial.printf("  %c: ch %u  codec %s  delay %s %.2f s  voices %d  in %.3f  out %.3f\n", 'A' + i,
+                          static_cast<unsigned>(channels[i]), codecOk[i] ? "ok" : "MISSING", psramOk[i] ? "psram" : "ram",
+                          static_cast<double>(delayFrames[i]) / evolver::sampleRate, engines[i].activeVoices(),
+                          static_cast<double>(adapter.takeInputPeak(i)), static_cast<double>(adapter.takePeak(i)));
     }
 }
