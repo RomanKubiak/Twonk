@@ -1,0 +1,292 @@
+#include "VideoCapture.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <cstring>
+
+#ifdef __linux__
+#include <cerrno>
+#include <fcntl.h>
+#include <linux/videodev2.h>
+#include <poll.h>
+#include <sys/ioctl.h>
+#include <sys/mman.h>
+#include <unistd.h>
+#endif
+
+VideoCapture::~VideoCapture()
+{
+    stop();
+}
+
+void VideoCapture::start(const std::string& device)
+{
+    if (thread.joinable()) return;
+    wanted = device;
+    quit = false;
+    thread = std::thread([this] { run(); });
+}
+
+void VideoCapture::stop()
+{
+    quit = true;
+    if (thread.joinable()) thread.join();
+    std::lock_guard<std::mutex> guard(lock);
+    state.open = false;
+}
+
+bool VideoCapture::latest(std::vector<std::uint8_t>& rgba, int& width, int& height, std::uint64_t& seen) const
+{
+    std::lock_guard<std::mutex> guard(lock);
+    if (sequence == seen || frame.empty()) return false;
+    rgba = frame;
+    width = state.width;
+    height = state.height;
+    seen = sequence;
+    return true;
+}
+
+VideoCapture::Status VideoCapture::status() const
+{
+    std::lock_guard<std::mutex> guard(lock);
+    return state;
+}
+
+#ifndef __linux__
+void VideoCapture::run()
+{
+    std::lock_guard<std::mutex> guard(lock);
+    state.error = "video capture needs Linux (V4L2)";
+}
+#else
+
+namespace {
+
+int xioctl(int fd, unsigned long request, void* arg)
+{
+    int r;
+    do r = ioctl(fd, request, arg);
+    while (r == -1 && errno == EINTR);
+    return r;
+}
+
+/// @brief The first capture device that is a USB (UVC) one - not the Pi's codecs or ISP.
+std::string findGrabber(std::string& card)
+{
+    for (int n = 0; n < 64; ++n) {
+        const std::string path = "/dev/video" + std::to_string(n);
+        const int fd = ::open(path.c_str(), O_RDWR | O_NONBLOCK);
+        if (fd < 0) continue;
+        v4l2_capability cap{};
+        const bool ok = xioctl(fd, VIDIOC_QUERYCAP, &cap) == 0;
+        ::close(fd);
+        if (!ok) continue;
+        const std::uint32_t caps = (cap.capabilities & V4L2_CAP_DEVICE_CAPS) ? cap.device_caps : cap.capabilities;
+        if (!(caps & V4L2_CAP_VIDEO_CAPTURE) || !(caps & V4L2_CAP_STREAMING)) continue;
+        if (std::strcmp(reinterpret_cast<const char*>(cap.driver), "uvcvideo") != 0) continue;
+        card = reinterpret_cast<const char*>(cap.card);
+        return path;
+    }
+    return "";
+}
+
+/// @brief The size to ask for: the composite picture whole if the grabber offers it (PAL
+///        720 x 576, then NTSC 720 x 480), else the largest of the usual ones it has.
+void pickSize(int fd, std::uint32_t& width, std::uint32_t& height)
+{
+    static const std::pair<std::uint32_t, std::uint32_t> wanted[] = {{720, 576}, {720, 480}, {640, 480}, {480, 320}, {320, 240}};
+    std::vector<std::pair<std::uint32_t, std::uint32_t>> offered;
+    v4l2_frmsizeenum size{};
+    size.pixel_format = V4L2_PIX_FMT_YUYV;
+    for (size.index = 0; xioctl(fd, VIDIOC_ENUM_FRAMESIZES, &size) == 0; ++size.index)
+        if (size.type == V4L2_FRMSIZE_TYPE_DISCRETE) offered.push_back({size.discrete.width, size.discrete.height});
+        else { offered.push_back({size.stepwise.max_width, size.stepwise.max_height}); break; }
+    for (const auto& w : wanted)
+        for (const auto& o : offered)
+            if (o == w) { width = w.first, height = w.second; return; }
+    width = 480, height = 320;   // nothing listed: ask, and take what the driver makes of it
+}
+
+inline std::uint8_t clamp8(int v) { return static_cast<std::uint8_t>(v < 0 ? 0 : v > 255 ? 255 : v); }
+
+}  // namespace
+
+void VideoCapture::run()
+{
+    struct Buffer {
+        void* start = nullptr;
+        std::size_t length = 0;
+    };
+    while (!quit) {
+        // find it, open it, ask for YUYV 480 x 320 at 25 frames a second
+        std::string card;
+        const std::string path = wanted.empty() ? findGrabber(card) : wanted;
+        const auto fail = [&](const std::string& why) {
+            {
+                std::lock_guard<std::mutex> guard(lock);
+                state = Status{};
+                state.device = path;
+                state.card = card;
+                state.error = why;
+            }
+            for (int i = 0; i < 20 && !quit; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        };
+        if (path.empty()) { fail("no USB video grabber found"); continue; }
+        const int fd = ::open(path.c_str(), O_RDWR | O_NONBLOCK);
+        if (fd < 0) { fail(path + ": " + std::strerror(errno)); continue; }
+        if (card.empty()) {
+            v4l2_capability cap{};
+            if (xioctl(fd, VIDIOC_QUERYCAP, &cap) == 0) card = reinterpret_cast<const char*>(cap.card);
+        }
+        std::uint32_t askW = 480, askH = 320;
+        pickSize(fd, askW, askH);
+        v4l2_format fmt{};
+        fmt.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
+        fmt.fmt.pix.width = askW;
+        fmt.fmt.pix.height = askH;
+        fmt.fmt.pix.pixelformat = V4L2_PIX_FMT_YUYV;
+        fmt.fmt.pix.field = V4L2_FIELD_ANY;
+        if (xioctl(fd, VIDIOC_S_FMT, &fmt) < 0 || fmt.fmt.pix.pixelformat != V4L2_PIX_FMT_YUYV) {
+            ::close(fd);
+            fail(path + ": no uncompressed YUYV format");
+            continue;
+        }
+        const int width = static_cast<int>(fmt.fmt.pix.width), height = static_cast<int>(fmt.fmt.pix.height);
+        const int stride = static_cast<int>(fmt.fmt.pix.bytesperline ? fmt.fmt.pix.bytesperline : fmt.fmt.pix.width * 2);
+        v4l2_streamparm parm{};
+        parm.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
+        parm.parm.capture.timeperframe.numerator = 1;
+        parm.parm.capture.timeperframe.denominator = height == 576 ? 25 : 30;   // PAL's rate, or what the rest run at
+        xioctl(fd, VIDIOC_S_PARM, &parm);   // a request; what it does is measured below
+
+        v4l2_requestbuffers req{};
+        req.count = 4;
+        req.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
+        req.memory = V4L2_MEMORY_MMAP;
+        if (xioctl(fd, VIDIOC_REQBUFS, &req) < 0 || req.count < 2) {
+            ::close(fd);
+            fail(path + ": cannot get capture buffers");
+            continue;
+        }
+        std::vector<Buffer> buffers(req.count);
+        bool mapped = true;
+        for (unsigned i = 0; i < req.count && mapped; ++i) {
+            v4l2_buffer b{};
+            b.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
+            b.memory = V4L2_MEMORY_MMAP;
+            b.index = i;
+            mapped = xioctl(fd, VIDIOC_QUERYBUF, &b) == 0;
+            if (!mapped) break;
+            buffers[i].length = b.length;
+            buffers[i].start = mmap(nullptr, b.length, PROT_READ | PROT_WRITE, MAP_SHARED, fd, b.m.offset);
+            mapped = buffers[i].start != MAP_FAILED;
+            if (mapped) mapped = xioctl(fd, VIDIOC_QBUF, &b) == 0;
+        }
+        v4l2_buf_type type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
+        if (!mapped || xioctl(fd, VIDIOC_STREAMON, &type) < 0) {
+            for (Buffer& b : buffers)
+                if (b.start && b.start != MAP_FAILED) munmap(b.start, b.length);
+            ::close(fd);
+            fail(path + ": cannot start streaming");
+            continue;
+        }
+        {
+            std::lock_guard<std::mutex> guard(lock);
+            state = Status{};
+            state.open = true;
+            state.device = path;
+            state.card = card;
+            state.width = width;
+            state.height = height;
+            char f[48];
+            std::snprintf(f, sizeof f, "YUYV %dx%d", width, height);
+            state.format = f;
+            frame.assign(static_cast<std::size_t>(width) * height * 4, 0);
+        }
+        std::printf("video: %s (%s) %dx%d YUYV\n", path.c_str(), card.c_str(), width, height);
+
+        // read until told to stop or the device goes
+        std::vector<std::uint8_t> rgba(static_cast<std::size_t>(width) * height * 4);
+        auto windowStart = std::chrono::steady_clock::now();
+        const auto openedAt = windowStart;
+        bool reported = false;
+        int windowFrames = 0;
+        double fps = 0.0;
+        std::uint64_t count = 0;
+        std::string lost;
+        while (!quit) {
+            pollfd p{fd, POLLIN, 0};
+            const int r = ::poll(&p, 1, 250);
+            if (r < 0 && errno != EINTR) { lost = std::string("poll: ") + std::strerror(errno); break; }
+            if (r <= 0) {   // nothing for a quarter second: say so, but keep waiting
+                std::lock_guard<std::mutex> guard(lock);
+                state.fps = 0.0;
+                continue;
+            }
+            v4l2_buffer b{};
+            b.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
+            b.memory = V4L2_MEMORY_MMAP;
+            if (xioctl(fd, VIDIOC_DQBUF, &b) < 0) {
+                if (errno == EAGAIN) continue;
+                lost = std::string("read: ") + std::strerror(errno);
+                break;
+            }
+            // YUYV to RGBA (BT.601, studio range), measuring the luma as it goes
+            const std::uint8_t* src = static_cast<const std::uint8_t*>(buffers[b.index].start);
+            std::array<int, 64> bins{};
+            int lo = 255, hi = 0;
+            long long sum = 0;
+            const bool whole = b.bytesused >= static_cast<unsigned>(stride * height);
+            for (int y = 0; y < height && whole; ++y) {
+                const std::uint8_t* row = src + static_cast<std::size_t>(y) * stride;
+                std::uint8_t* out = rgba.data() + static_cast<std::size_t>(y) * width * 4;
+                for (int x = 0; x + 1 < width; x += 2) {
+                    const int y0 = row[x * 2], u = row[x * 2 + 1] - 128, y1 = row[x * 2 + 2], v = row[x * 2 + 3] - 128;
+                    for (const int yy : {y0, y1}) {
+                        const int c = 298 * (yy - 16);
+                        out[0] = clamp8((c + 409 * v + 128) >> 8);
+                        out[1] = clamp8((c - 100 * u - 208 * v + 128) >> 8);
+                        out[2] = clamp8((c + 516 * u + 128) >> 8);
+                        out[3] = 255;
+                        out += 4;
+                        lo = std::min(lo, yy), hi = std::max(hi, yy), sum += yy;
+                        ++bins[static_cast<std::size_t>(yy >> 2)];
+                    }
+                }
+            }
+            xioctl(fd, VIDIOC_QBUF, &b);
+            if (!whole) continue;   // a short frame: skipped
+            ++count;
+            ++windowFrames;
+            const auto now = std::chrono::steady_clock::now();
+            const double span = std::chrono::duration<double>(now - windowStart).count();
+            if (span >= 1.0) fps = windowFrames / span, windowFrames = 0, windowStart = now;
+            const int most = std::max(1, *std::max_element(bins.begin(), bins.end()));
+            if (!reported && std::chrono::duration<double>(now - openedAt).count() > 2.0) {   // for the log: is there a picture
+                reported = true;
+                std::printf("video: %.1f fps, luma min %d mean %.1f max %d%s\n", fps, lo, static_cast<double>(sum) / (static_cast<double>(width) * height), hi,
+                            hi < 24 ? " - pure black: no signal" : "");
+            }
+            std::lock_guard<std::mutex> guard(lock);
+            frame.swap(rgba);
+            ++sequence;
+            state.frames = count;
+            state.fps = fps;
+            state.lumaMin = static_cast<float>(lo);
+            state.lumaMax = static_cast<float>(hi);
+            state.lumaMean = static_cast<float>(static_cast<double>(sum) / (static_cast<double>(width) * height));
+            for (std::size_t i = 0; i < bins.size(); ++i) state.histogram[i] = static_cast<float>(bins[i]) / static_cast<float>(most);
+            if (rgba.size() != frame.size()) rgba.resize(frame.size());
+        }
+        xioctl(fd, VIDIOC_STREAMOFF, &type);
+        for (Buffer& b : buffers)
+            if (b.start && b.start != MAP_FAILED) munmap(b.start, b.length);
+        ::close(fd);
+        if (!quit) {
+            std::printf("video: %s lost (%s), looking again\n", path.c_str(), lost.c_str());
+            fail(path + " lost: " + lost);
+        }
+    }
+}
+#endif

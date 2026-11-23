@@ -1,6 +1,8 @@
 #include "Effects.hpp"
 
 #include <algorithm>
+#include <atomic>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdint>
@@ -27,6 +29,38 @@ enum CompParam { compThreshold, compRatio, compAttack, compRelease, compMakeup, 
 enum DriveParam { driveModel, driveAmount, driveTone, driveLevel, driveMix };
 enum ReverbParam { reverbDecay, reverbDamp, reverbPredelay, reverbSize, reverbMod, reverbMix };
 enum StardustParam { stardustSend, stardustReturn };
+enum BbdParam { bbdTime, bbdStages, bbdRate, bbdDepth, bbdFeedback, bbdMix, bbdSpread, bbdTone, bbdAge, bbdDrive };
+constexpr const char* bbdStageNames[] = {"256", "512", "1024", "2048", "4096"};
+constexpr int bbdStageCount = 5;
+int bbdStagesOf(float value) { return 256 << optionIndex(value, bbdStageCount); }
+float bbdTimeSeconds(float value) { return 0.0005f * std::pow(2000.0f, std::clamp(value, 0.0f, 1.0f)); }   // 0.5 ms .. 1 s
+float bbdRateHz(float value) { return 0.02f * std::pow(1000.0f, value); }                                  // 0.02 .. 20 Hz
+float bbdToneHz(float value) { return 1500.0f * std::pow(10.0f, value); }                                  // 1.5 .. 15 kHz
+float bbdFeedbackAmount(float value) { return (value - 0.5f) * 1.9f; }                                     // -0.95 .. +0.95
+enum TubeParam { tbInput, tbThreshold, tbAttack, tbRelease, tbDrive, tbBias, tbMix, tbOutput, tbHpf, tbSidechain, tbScreen, tbTrack };
+constexpr const char* tbHpfNames[] = {"90 Hz", "270 Hz"};
+constexpr const char* tbSidechainNames[] = {"INTERNAL", "EXT TRACK"};
+constexpr const char* tbScreenNames[] = {"CLEAN 75V", "CRUNCH 47V"};
+float tbDb(float value) { return -24.0f + 36.0f * value; }   // 0.667 is 0 dB
+enum VacmodParam { vmSource, vmClip, vmDrive, vmCarrier, vmCarrierLevel, vmBalance, vmFeedback, vmApcPitch, vmApcPulse, vmOutput, vmMidi, vmTrack };
+constexpr const char* vmSources[] = {"INPUT", "APC", "APC SYNC", "OTHER TRACK", "OTHER x THIS", "APC x THIS"};
+constexpr int vmSourceCount = 6;
+constexpr const char* vmMidiNames[] = {"MIDI OFF", "MIDI 1", "MIDI 2", "MIDI 3", "MIDI 4", "MIDI 5", "MIDI 6", "MIDI 7", "MIDI 8",
+                                       "MIDI 9", "MIDI 10", "MIDI 11", "MIDI 12", "MIDI 13", "MIDI 14", "MIDI 15", "MIDI 16"};
+// VACMOD's TRACK list: the mixer's tracks by name (setTrackNames), fixed storage
+constexpr int vmMaxTracks = 160;
+char vmTrackText[vmMaxTracks][20];
+const char* vmTrackNames[vmMaxTracks];
+int vmTrackCount = 1;
+std::atomic<SidechainReader> sidechainReader{nullptr};
+std::atomic<void*> sidechainContext{nullptr};
+// the VACMOD destination's notes: what each channel holds, the last one on top (the hub's thread writes)
+std::array<std::atomic<int>, 16> vmHeld{};   ///< the note held, plus one (0: none)
+std::array<std::array<int, 16>, 16> vmStack{};
+std::array<int, 16> vmDepth{};
+constexpr const char* vmClips[] = {"CLEAN", "SILICON", "SCHOTTKY"};
+float vmCarrierHz(float value) { return 20.0f * std::pow(250.0f, value); }   // 20 Hz .. 5 kHz
+float vmOutputDb(float value) { return -24.0f + 36.0f * value; }             // 0.667 is 0 dB
 
 std::atomic<ExternalHook> externalHook{nullptr};
 std::atomic<void*> externalContext{nullptr};
@@ -120,6 +154,57 @@ const std::array<TypeInfo, typeCount>& types()
         t[stardust].params = {{
             {"SEND", 2.0f / 3.0f, 0, nullptr}, {"RETURN", 2.0f / 3.0f, 0, nullptr}, {}, {}, {}, {},
         }};
+        // the bucket brigade: a chorus as it starts, a flanger with FEEDBACK and a short TIME, an
+        // echo with a long one - on few STAGES it goes dark and gritty, as the chips do
+        t[bbd].name = "BBD";
+        t[bbd].paramCount = 10;
+        t[bbd].params = {{
+            {"TIME", 0.35f, 0, nullptr},
+            {"STAGES", optionValue(2, bbdStageCount), bbdStageCount, bbdStageNames},   // 1024: an MN3007
+            {"RATE", 0.4f, 0, nullptr},
+            {"DEPTH", 0.3f, 0, nullptr},
+            {"FEEDBACK", 0.5f, 0, nullptr},
+            {"MIX", 0.5f, 0, nullptr},
+            {"SPREAD", 1.0f, 0, nullptr},
+            {"TONE", 0.6f, 0, nullptr},
+            {"AGE", 0.2f, 0, nullptr},
+            {"DRIVE", 0.4f, 0, nullptr},
+        }};
+        // the vacmod board: its panel (J12 / J13, J7, RV1 - RV7) and the level into its MOD jack
+        t[vacmod].name = "VACMOD";
+        t[vacmod].paramCount = 10;
+        t[vacmod].paramCount = 12;
+        t[vacmod].params = {{
+            {"SOURCE", 0.0f, vmSourceCount, vmSources},
+            {"CLIP", optionValue(1, 3), 3, vmClips},
+            {"DRIVE", 0.25f, 0, nullptr},
+            {"CARRIER", 0.55f, 0, nullptr},
+            {"CAR LEVEL", 0.7f, 0, nullptr},
+            {"BALANCE", 0.5f, 0, nullptr},
+            {"FEEDBACK", 0.0f, 0, nullptr},
+            {"APC PITCH", 0.5f, 0, nullptr},
+            {"APC PULSE", 0.3f, 0, nullptr},
+            {"OUTPUT", 2.0f / 3.0f, 0, nullptr},
+            {"MIDI", 0.0f, 17, vmMidiNames},                  // the APC played from the VACMOD MIDI destination
+            {"TRACK", 0.0f, 1, vmTrackNames},                 // OTHER TRACK's track (setTrackNames sets the list)
+        }};
+        // the 2K2M: the panel of ../../2k2m (rev 2), and MIX and OUTPUT, which the board has not
+        t[tube2k2m].name = "2K2M";
+        t[tube2k2m].paramCount = 12;
+        t[tube2k2m].params = {{
+            {"INPUT", 2.0f / 3.0f, 0, nullptr},
+            {"THRESH", 0.6f, 0, nullptr},
+            {"ATTACK", 0.15f, 0, nullptr},
+            {"RELEASE", 0.3f, 0, nullptr},
+            {"DRIVE", 0.5f, 0, nullptr},
+            {"BIAS", 0.55f, 0, nullptr},
+            {"MIX", 1.0f, 0, nullptr},
+            {"OUTPUT", 2.0f / 3.0f, 0, nullptr},
+            {"SC HPF", 0.0f, 2, tbHpfNames},
+            {"SIDECHAIN", 0.0f, 2, tbSidechainNames},
+            {"SCREEN", 0.0f, 2, tbScreenNames},
+            {"SC TRACK", 0.0f, 1, vmTrackNames},
+        }};
         t[ladder].params = {{
             {"MODE", optionValue(LadderFilter::lp24, LadderFilter::modeCount), LadderFilter::modeCount, ladderModes},
             {"CUTOFF", 0.75f, 0, nullptr},
@@ -209,6 +294,44 @@ void valueText(int type, int param, float value, char* out, std::size_t size)
         if (value <= 0.005f) std::snprintf(out, size, "OFF");
         else std::snprintf(out, size, "%+.1fdB", static_cast<double>(externalDb(value)));
         return;
+    }
+    if (type == vacmod) {
+        switch (param) {
+        case vmDrive: {
+            const float mv = ::vacmod::driveVolts(value) * 1000.0f;
+            if (mv >= 100.0f) std::snprintf(out, size, "%.2fV", static_cast<double>(mv) / 1000.0);
+            else std::snprintf(out, size, "%.1fmV", static_cast<double>(mv));
+            return;
+        }
+        case vmCarrier: hz(vmCarrierHz(value)); return;
+        case vmBalance: std::snprintf(out, size, "%+.0f%%", static_cast<double>(value - 0.5f) * 200.0); return;
+        case vmApcPitch: hz(::vacmod::apcHz(value)); return;
+        case vmApcPulse: ms(::vacmod::apcPulseSeconds(value)); return;
+        case vmOutput: std::snprintf(out, size, "%+.1fdB", static_cast<double>(vmOutputDb(value))); return;
+        default: break;
+        }
+    }
+    if (type == bbd) {
+        switch (param) {
+        case bbdTime: ms(bbdTimeSeconds(value)); return;
+        case bbdStages: std::snprintf(out, size, "%d", bbdStagesOf(value)); return;
+        case bbdRate: std::snprintf(out, size, "%.2fHz", static_cast<double>(bbdRateHz(value))); return;
+        case bbdFeedback: std::snprintf(out, size, "%+.0f%%", static_cast<double>(bbdFeedbackAmount(value)) * 100.0); return;
+        case bbdSpread: std::snprintf(out, size, "%.0f\xc2\xb0", static_cast<double>(value) * 180.0); return;
+        case bbdTone: hz(bbdToneHz(value)); return;
+        default: break;
+        }
+    }
+    if (type == tube2k2m) {
+        const k2m::Circuit c = k2m::rev2();
+        switch (param) {
+        case tbInput:
+        case tbOutput: std::snprintf(out, size, "%+.1fdB", static_cast<double>(tbDb(value))); return;
+        case tbAttack: ms((c.rAttMin + c.rAtt * value + 2000.0f) * c.ct); return;   // and about 2k of source, through T2
+        case tbRelease: ms((c.rRelMin + c.rRel * k2m::logTaper(value)) * c.ct); return;
+        case tbBias: std::snprintf(out, size, "%.2fV", static_cast<double>(c.biasMax * value)); return;
+        default: break;
+        }
     }
     if (type == reverb && param == reverbPredelay) {
         ms(value * maxPredelay);
@@ -577,6 +700,8 @@ Slot::Slot()
 void Slot::setSampleRate(float newRate)
 {
     rate = newRate;
+    if (currentType() == vacmod) board.prepare(newRate);
+    tube.prepare(newRate);
     filter.setSampleRate(newRate);
     equalizer.setSampleRate(newRate);
     compressor.setSampleRate(newRate);
@@ -584,11 +709,21 @@ void Slot::setSampleRate(float newRate)
     driveRight.init(newRate);
     if (plateOwner)
         plateOwner->prepare(newRate);   // the device is stopped, so nothing is reading it
+    if (bbdOwner)
+        bbdOwner->prepare(newRate);
 }
 
 void Slot::setType(int newType)
 {
     newType = std::clamp(newType, 0, typeCount - 1);
+    if (newType == vacmod)
+        ::vacmod::prepareTables();   // its tubes' tables, built here, before the audio thread needs them
+    if (newType == bbd && !bbdOwner) {
+        auto made = std::make_unique<Bbd>();
+        made->prepare(rate);
+        bucket.store(made.get(), std::memory_order_release);
+        bbdOwner = std::move(made);
+    }
     if (newType == reverb && !plateOwner) {
         auto made = std::make_unique<Plate>();
         made->prepare(rate);
@@ -596,6 +731,38 @@ void Slot::setType(int newType)
         plateOwner = std::move(made);
     }
     type.store(newType, std::memory_order_release);
+}
+
+void setSidechain(SidechainReader reader, void* context)
+{
+    sidechainContext.store(context, std::memory_order_release);
+    sidechainReader.store(reader, std::memory_order_release);
+}
+
+void setTrackNames(const std::vector<std::string>& names)
+{
+    vmTrackCount = std::clamp(static_cast<int>(names.size()), 1, vmMaxTracks);
+    for (int i = 0; i < vmTrackCount; ++i) {
+        std::snprintf(vmTrackText[i], sizeof vmTrackText[i], "%s", i < static_cast<int>(names.size()) ? names[static_cast<std::size_t>(i)].c_str() : "-");
+        vmTrackNames[i] = vmTrackText[i];
+    }
+    const_cast<TypeInfo&>(typeInfo(vacmod)).params[vmTrack].options = vmTrackCount;   // the list is as long as the mixer has tracks
+    const_cast<TypeInfo&>(typeInfo(tube2k2m)).params[tbTrack].options = vmTrackCount;
+}
+
+void vacmodNote(int channel, int note, int velocity)
+{
+    if (channel < 0 || channel > 15) return;
+    auto& stack = vmStack[static_cast<std::size_t>(channel)];
+    int& depth = vmDepth[static_cast<std::size_t>(channel)];
+    for (int i = 0; i < depth; ++i)   // out of the stack first, wherever it is
+        if (stack[static_cast<std::size_t>(i)] == note) {
+            for (int j = i; j + 1 < depth; ++j) stack[static_cast<std::size_t>(j)] = stack[static_cast<std::size_t>(j) + 1];
+            --depth;
+            break;
+        }
+    if (velocity > 0 && depth < 16) stack[static_cast<std::size_t>(depth++)] = note;
+    vmHeld[static_cast<std::size_t>(channel)].store(depth > 0 ? stack[static_cast<std::size_t>(depth - 1)] + 1 : 0, std::memory_order_release);
 }
 
 void Slot::setParam(int param, float value)
@@ -609,10 +776,35 @@ void Slot::process(float* left, float* right, unsigned int frames)
     const int wanted = type.load(std::memory_order_relaxed);
     const bool started = wanted != active;
     active = wanted;
+    // its values, each moved by the core's modulation if it has any this block (its mean)
+    std::array<float, paramsPerSlot> current;
+    for (std::size_t i = 0; i < current.size(); ++i) {
+        float v = params[i].load(std::memory_order_relaxed);
+        if (modSource[i] && frames > 0) {
+            float sum = 0.0f;
+            for (unsigned int f = 0; f < frames; ++f) sum += modSource[i][f];
+            v = std::clamp(v + modDepth[i] * sum / static_cast<float>(frames), 0.0f, 1.0f);
+        }
+        current[i] = v;
+    }
+    const float* timeMod = modSource[bbdTime];
+    const float timeModDepth = modDepth[bbdTime];
+    modSource.fill(nullptr);   // for this block only: the engine sets them again for the next
+    if (active == bbd) {
+        Bbd* chain = bucket.load(std::memory_order_acquire);
+        if (!chain)
+            return;
+        if (started)
+            chain->reset();
+        std::array<float, paramsPerSlot> values = current;
+        values[bbdTime] = params[bbdTime].load(std::memory_order_relaxed);   // TIME takes its modulation sample by sample
+        chain->process(left, right, frames, values, timeMod, timeModDepth);
+        return;
+    }
     if (active == eq || active == comp) {
         std::array<float, paramsPerSlot> values;
         for (std::size_t i = 0; i < values.size(); ++i)
-            values[i] = params[i].load(std::memory_order_relaxed);
+            values[i] = current[i];
         if (active == eq) {
             if (started)
                 equalizer.reset();
@@ -625,7 +817,7 @@ void Slot::process(float* left, float* right, unsigned int frames)
         }
         return;
     }
-    auto p = [&](int which) { return params[static_cast<std::size_t>(which)].load(std::memory_order_relaxed); };
+    auto p = [&](int which) { return current[static_cast<std::size_t>(which)]; };
     if (active == drive) {
         if (started) {
             driveLeft.init(rate);
@@ -652,6 +844,64 @@ void Slot::process(float* left, float* right, unsigned int frames)
         }
         return;
     }
+    if (active == vacmod) {
+        if (started)
+            board.prepare(rate);
+        ::vacmod::Settings set;
+        set.source = optionIndex(p(vmSource), vmSourceCount);
+        set.clip = optionIndex(p(vmClip), 3);
+        set.drive = p(vmDrive);
+        set.carrierHz = vmCarrierHz(p(vmCarrier));
+        set.carrierLevel = p(vmCarrierLevel);
+        set.balance = p(vmBalance);
+        set.feedback = p(vmFeedback);
+        set.apcPitch = p(vmApcPitch);
+        set.apcPulse = p(vmApcPulse);
+        set.outputDb = vmOutputDb(p(vmOutput));
+        // MIDI: the last note held on its channel sets the APC's rate and opens it; none, it is silent
+        if (const int midi = optionIndex(p(vmMidi), 17); midi > 0) {
+            const int note = vmHeld[static_cast<std::size_t>(midi - 1)].load(std::memory_order_acquire) - 1;
+            if (note >= 0) midiHz = 440.0f * std::pow(2.0f, (static_cast<float>(note) - 69.0f) / 12.0f);
+            set.apcHzPlayed = midiHz > 0.0f ? midiHz : ::vacmod::apcHz(set.apcPitch);
+            set.apcGate = note >= 0 ? 1.0f : 0.0f;
+        }
+        // OTHER TRACK: that track's signal at the MOD jack
+        const float* other = nullptr;
+        if (set.usesTrack())
+            if (const SidechainReader read = sidechainReader.load(std::memory_order_acquire))
+                other = read(sidechainContext.load(std::memory_order_acquire), optionIndex(p(vmTrack), vmTrackCount));
+        float buffer[256];   // the board is mono: the channels' sum in, the same out of both
+        for (unsigned int at = 0; at < frames; at += 256) {
+            const unsigned int n = std::min(256u, frames - at);
+            for (unsigned int i = 0; i < n; ++i) buffer[i] = 0.5f * (left[at + i] + right[at + i]);
+            board.process(buffer, buffer, n, set, other ? other + at : nullptr);
+            for (unsigned int i = 0; i < n; ++i) left[at + i] = right[at + i] = buffer[i];
+        }
+        return;
+    }
+    if (active == tube2k2m) {
+        if (started)
+            tube.reset();
+        k2m::Settings set;
+        set.inputDb = tbDb(p(tbInput));
+        set.threshold = p(tbThreshold);
+        set.attack = p(tbAttack);
+        set.release = p(tbRelease);
+        set.drive = p(tbDrive);
+        set.bias = p(tbBias);
+        set.mix = p(tbMix);
+        set.outputDb = tbDb(p(tbOutput));
+        set.scHpf = optionIndex(p(tbHpf), 2);
+        set.external = optionIndex(p(tbSidechain), 2) == 1;
+        set.crunch = optionIndex(p(tbScreen), 2) == 1;
+        // EXT: another track at the sidechain jack (silence if there is none)
+        const float* other = nullptr;
+        if (set.external)
+            if (const SidechainReader read = sidechainReader.load(std::memory_order_acquire))
+                other = read(sidechainContext.load(std::memory_order_acquire), optionIndex(p(tbTrack), vmTrackCount));
+        gainReduction.store(tube.process(left, right, frames, set, other), std::memory_order_relaxed);
+        return;
+    }
     if (active == stardust) {
         // out to the effects stick and back; without the link the signal passes untouched
         const ExternalHook hook = externalHook.load(std::memory_order_acquire);
@@ -668,7 +918,7 @@ void Slot::process(float* left, float* right, unsigned int frames)
             tank->reset();
         std::array<float, paramsPerSlot> values;
         for (std::size_t i = 0; i < values.size(); ++i)
-            values[i] = params[i].load(std::memory_order_relaxed);
+            values[i] = current[i];
         tank->process(left, right, frames, values);
         return;
     }
@@ -693,6 +943,130 @@ void Slot::process(float* left, float* right, unsigned int frames)
     filter.processBlock(left, right, frames, mono, feedback, wet, dcCoef, last, dc);
 }
 
+
+// --- Bbd --------------------------------------------------------------------------------------
+
+void Bbd::Lp2::set(float hz, float q, float sampleRate)
+{
+    const float w = 2.0f * pi * std::clamp(hz, 10.0f, sampleRate * 0.49f) / sampleRate;
+    const float cw = std::cos(w), alpha = std::sin(w) / (2.0f * q);
+    const float a0 = 1.0f + alpha;
+    b0 = (1.0f - cw) * 0.5f / a0;
+    b1 = (1.0f - cw) / a0;
+    b2 = b0;
+    a1 = -2.0f * cw / a0;
+    a2 = (1.0f - alpha) / a0;
+}
+
+void Bbd::prepare(float sampleRate)
+{
+    rate = sampleRate;
+    for (Chain& c : chains)
+        c.buckets.assign(maxStages, 0.0f);
+    reset();
+}
+
+void Bbd::reset()
+{
+    for (int k = 0; k < 2; ++k) {
+        Chain& c = chains[k];
+        std::fill(c.buckets.begin(), c.buckets.end(), 0.0f);
+        const std::vector<float> keep = std::move(c.buckets);
+        c = Chain{};
+        c.buckets = keep;
+        c.seed = 0x9E3779B9u + static_cast<std::uint32_t>(k) * 7919u;
+    }
+    lfo = 0.0;
+}
+
+void Bbd::process(float* left, float* right, unsigned int frames, const std::array<float, paramsPerSlot>& v,
+                  const float* timeMod, float timeModDepth)
+{
+    if (chains[1].buckets.empty())
+        return;
+    const int n = std::min(bbdStagesOf(v[bbdStages]), maxStages);
+    if (n != stages) {   // another chip: empty, as a fresh one is
+        stages = n;
+        for (Chain& c : chains) std::fill(c.buckets.begin(), c.buckets.end(), 0.0f), c.pos = 0;
+    }
+    // the clock may not run faster than four ticks a sample: the shortest time these stages allow
+    const float minDelay = static_cast<float>(n) / (4.0f * rate);
+    const float depth = v[bbdDepth];
+    const float feedback = bbdFeedbackAmount(v[bbdFeedback]);
+    const float mix = v[bbdMix];
+    const float spread = v[bbdSpread] * 0.5f;   // the right chain's LFO behind the left's, up to half a cycle
+    const float tone = bbdToneHz(v[bbdTone]);
+    const float age = v[bbdAge];
+    const float driveGain = 0.5f + 3.5f * v[bbdDrive] * v[bbdDrive];
+    const float lfoStep = bbdRateHz(v[bbdRate]) / rate;
+    // what the years do: charges leak for as long as they are held, noise and the clock grow
+    const float leakTime = 2.5f / (1.0f + 8.0f * age);    // seconds for a held charge to fall to 1/e
+    const float noise = 0.00025f + 0.0025f * age * age;
+    const float bleed = 0.0004f + 0.004f * age;
+    const float alias = 1.0f + 0.7f * age;                // the filters let this much above half the clock through
+    constexpr float q1 = 0.5411961f, q2 = 1.3065630f;     // a 4-pole Butterworth as two 2-pole sections
+    const float compRef = 0.25f;
+    const float att = 1.0f - std::exp(-1.0f / (0.004f * rate)), rel = 1.0f - std::exp(-1.0f / (0.06f * rate));
+    const float dcCoef = 1.0f - 2.0f * pi * 8.0f / rate;
+    float* io[2] = {left, right};
+    for (unsigned int i = 0; i < frames; ++i) {
+        lfo += lfoStep;
+        if (lfo >= 1.0) lfo -= 1.0;
+        const float tNorm = std::clamp(v[bbdTime] + (timeMod ? timeModDepth * timeMod[i] : 0.0f), 0.0f, 1.0f);
+        const float base = bbdTimeSeconds(tNorm);
+        for (int k = 0; k < 2; ++k) {
+            Chain& c = chains[k];
+            // the time now: its LFO (a triangle, as the pedals' are) swings it either way
+            double ph = lfo + (k == 1 ? static_cast<double>(spread) : 0.0);
+            ph -= std::floor(ph);
+            const float tri = static_cast<float>(ph < 0.5 ? 4.0 * ph - 1.0 : 3.0 - 4.0 * ph);
+            const float delay = std::max(minDelay, base * (1.0f + 0.9f * depth * tri));
+            const float bucketRate = static_cast<float>(n) / delay;   // transfers a second: the clock
+            // the filters, held under half the clock (and the circuit's TONE): set when they move
+            const float cut = std::min({tone, 0.5f * bucketRate * alias, 0.45f * rate});
+            if (std::fabs(cut - c.cut) > 0.01f * c.cut || c.cut < 0.0f) {
+                c.aa[0].set(cut, q1, rate), c.aa[1].set(cut, q2, rate);
+                c.rec[0].set(cut, q1, rate), c.rec[1].set(cut, q2, rate);
+                c.cut = cut;
+            }
+            // in: FEEDBACK, the compander's squeeze, the chip's soft clip, the anti-alias filter
+            const float dry = io[k][i];
+            float x = dry + feedback * c.last;
+            c.compEnv += (std::fabs(x) > c.compEnv ? att : rel) * (std::fabs(x) - c.compEnv);
+            x *= std::min(8.0f, std::sqrt(compRef / std::max(c.compEnv, 1e-4f)));
+            x = driveGain * x;
+            x = x / (1.0f + std::fabs(x)) * (1.0f + 0.15f * x * (x > 0.0f ? 1.0f : 0.0f));   // softer one way: the chip is asymmetric
+            x /= driveGain;
+            const float filtered = c.aa[1].run(c.aa[0].run(x));
+            // the clock: each tick samples the input where it falls between samples, takes the
+            // oldest charge off the end of the chain and puts the new one on
+            const double ticks = static_cast<double>(bucketRate) / static_cast<double>(rate);
+            c.clock += ticks;
+            while (c.clock >= 1.0) {
+                c.clock -= 1.0;
+                const float within = static_cast<float>(1.0 - c.clock / ticks);   // where in this sample it fell
+                const float sample = c.before + (filtered - c.before) * std::clamp(within, 0.0f, 1.0f);
+                float& b = c.buckets[static_cast<std::size_t>(c.pos)];
+                const float out = b;
+                c.seed = c.seed * 1664525u + 1013904223u;
+                b = sample + noise * (static_cast<float>(static_cast<std::int32_t>(c.seed)) / 2147483648.0f);
+                if (++c.pos >= n) c.pos = 0;
+                c.bleed = -c.bleed;
+                c.held = out * std::exp(-delay / leakTime) + bleed * c.bleed;
+            }
+            c.before = filtered;
+            // out: held between ticks, smoothed by the reconstruction filter, expanded back
+            float y = c.rec[1].run(c.rec[0].run(c.held));
+            c.expEnv += (std::fabs(y) > c.expEnv ? att : rel) * (std::fabs(y) - c.expEnv);
+            y *= std::min(8.0f, c.expEnv / compRef);
+            const float hp = y - c.dcIn + dcCoef * c.dcOut;   // what the coupling capacitors leave
+            c.dcIn = y;
+            c.dcOut = hp;
+            c.last = hp;
+            io[k][i] = dry + mix * (hp - dry);
+        }
+    }
+}
 
 // --- Plate ------------------------------------------------------------------------
 

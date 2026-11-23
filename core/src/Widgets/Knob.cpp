@@ -1,4 +1,5 @@
 #include "Widgets/Knob.hpp"
+#include "Widgets/Touch.hpp"
 
 #include "Theme.hpp"
 #include "Widgets/Text.hpp"
@@ -195,15 +196,33 @@ bool knob(const char* id, ImVec2 size, float* value, const char* label, const ch
     ImGui::PushID(id);
     ImGui::InvisibleButton("knob", size);
     bool changed = false;
+    // The drag runs on its own unrounded value. A caller with a few positions (a 4-way switch)
+    // rounds what it gets back; starting each frame from that rounded value lost every movement
+    // short of a whole step, so the knob stuttered and never got to the next one.
+    static ImGuiID dragId = 0;
+    static float dragValue = 0.0f;
+    if (ImGui::IsItemActivated()) dragId = ImGui::GetItemID(), dragValue = std::clamp(*value, 0.0f, 1.0f);
     if (ImGui::IsItemActive()) {
         const float dy = ImGui::GetIO().MouseDelta.y;
+        if (dragId != ImGui::GetItemID()) dragId = ImGui::GetItemID(), dragValue = std::clamp(*value, 0.0f, 1.0f);
         if (dy != 0.0f) {
             const float travel = std::max(Theme::px(120.0f), radius * 6.0f);
-            *value = std::clamp(*value - dy / travel, 0.0f, 1.0f);
+            dragValue = std::clamp(dragValue - dy / travel, 0.0f, 1.0f);
+            *value = dragValue;
             changed = true;
         }
     }
-    const bool active = ImGui::IsItemActive();
+    const touch::Finger* finger = touch::drag();   // a second finger, as well as the first
+    if (finger && finger->delta.y != 0.0f) {
+        float* v = touch::kept(*finger, std::clamp(*value, 0.0f, 1.0f));
+        const float travel = std::max(Theme::px(120.0f), radius * 6.0f);
+        *v = std::clamp(*v - finger->delta.y / travel, 0.0f, 1.0f);
+        *value = *v;
+        changed = true;
+    } else if (finger) {
+        touch::kept(*finger, std::clamp(*value, 0.0f, 1.0f));
+    }
+    const bool active = ImGui::IsItemActive() || finger;
     ImGui::PopID();
 
     // Everything but the pointer comes from a cached body; only the pointer and the touch ring

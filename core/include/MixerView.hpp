@@ -130,5 +130,6 @@ private:
     std::string presetChosen;    ///< The preset picked in the list (for DELETE).
     std::vector<float> trackReduction;   ///< Each track's compressor reduction as shown, falling back slowly.
     float reductionShown = 0.0f;///< Gain reduction on the meter, falling back slowly.
+    std::array<float, ChannelMixer::slotCount> insertReductionShown{};   ///< an insert's reduction meter, held
     const ExternalFx* external = nullptr;  ///< The effects stick's link, for its status.
 };

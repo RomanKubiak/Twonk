@@ -1,5 +1,6 @@
 #include "SettingsView.hpp"
 
+#include "ChannelMixer.hpp"
 #include "EvolverLink.hpp"
 
 #include "MidiHub.hpp"
@@ -11,6 +12,7 @@
 #include "Widgets.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -22,26 +24,6 @@ namespace {
 
 constexpr const char* tabNames[] = {"AUDIO", "MIDI", "CONTROL", "LOCATIONS", "UI", "MOD"};
 constexpr int tabCount = 6;
-
-/// Where a stored port name sits in @p ports, or -1. Saved names carry no ALSA numbers.
-int indexOfPort(const std::vector<std::string>& ports, const std::string& saved)
-{
-    if (saved.empty())
-        return -1;
-    for (std::size_t i = 0; i < ports.size(); ++i)
-        if (samePort(ports[i], saved))
-            return static_cast<int>(i);
-    return -1;
-}
-
-/// A list with a first entry meaning "none of these", then the ports by their stable names.
-std::vector<std::string> withFirst(const char* first, const std::vector<std::string>& ports)
-{
-    std::vector<std::string> out{first};
-    for (const std::string& port : ports)
-        out.push_back(midiPortKey(port));
-    return out;
-}
 
 /// The mounted drives a session folder could go on: the user's removable media and /mnt.
 std::vector<std::string> mountedDrives()
@@ -171,7 +153,7 @@ void SettingsView::draw(ImVec2 pos, ImVec2 size)
             ImGui::SetCursorScreenPos(body);
             ImGui::BeginChild("midirows", ImVec2(inner, pos.y + size.y - body.y), ImGuiChildFlags_None, ImGuiWindowFlags_NoBackground);
             const ImVec2 top = ImGui::GetCursorScreenPos();
-            const float bottom = drawMidi(top, std::min(width, inner - bar - Theme::px(8.0f)));
+            const float bottom = drawMidi(top, std::min(Theme::px(1400.0f), inner - bar - Theme::px(8.0f)));
             ImGui::SetCursorScreenPos(top);
             ImGui::Dummy(ImVec2(inner - bar, bottom - top.y + Theme::px(8.0f)));
             // a drag on the empty space scrolls it, as the track list does
@@ -215,90 +197,148 @@ void SettingsView::drawAudio(ImVec2 pos, float width)
     int in = engine.currentAudioInput() + 1;
     if (row(at, width, "INPUT", "AUDIO INPUT", in, ins, engine.isRunning()))
         engine.setAudioInput(in - 1);
-    note(at, width, "The input feeds the meters and the input modulation.");
+    note(at, width, "Each input is a strip on the mixer. Inputs 1-2 also feed the input modulation and the looper.");
+
+    // the input channels in pairs: LINKED is one stereo strip, SPLIT two mono ones
+    const int channels = engine.inputChannels();
+    const float rowH = Theme::px(34.0f), labelW = Theme::px(150.0f), gap = Theme::px(6.0f);
+    char label[32];
+    std::snprintf(label, sizeof label, "INPUTS (%d)", channels);
+    widgets::textLeft(at, ImVec2(at.x + labelW, at.y + rowH), label, Theme::px(13.0f), Theme::ink(Theme::labelAlpha));
+    if (channels < 2) {
+        widgets::textLeft(ImVec2(at.x + labelW, at.y), ImVec2(at.x + width, at.y + rowH),
+                          channels == 1 ? "one mono input" : "no input open", Theme::px(13.0f), Theme::ink(Theme::labelAlpha));
+    } else {
+        unsigned links = engine.inputLinks();
+        const int pairs = std::min(channels, ChannelMixer::inputTracks) / 2;
+        const float bw = std::min(Theme::px(150.0f), (width - labelW - gap * static_cast<float>(pairs - 1)) / static_cast<float>(pairs));
+        for (int p = 0; p < pairs; ++p) {
+            const bool linked = (links >> p) & 1u;
+            char text[32];
+            std::snprintf(text, sizeof text, linked ? "%d-%d LINKED" : "%d | %d SPLIT", 2 * p + 1, 2 * p + 2);
+            ImGui::PushID(p);
+            ImGui::SetCursorScreenPos(ImVec2(at.x + labelW + static_cast<float>(p) * (bw + gap), at.y));
+            if (widgets::button("link", text, ImVec2(bw, rowH), linked)) {
+                links ^= 1u << p;
+                engine.setInputLinks(links);
+                prefs.set(Prefs::inputLinks, std::to_string(links));
+            }
+            ImGui::PopID();
+        }
+    }
+    at.y += rowH + Theme::px(4.0f);
+    note(at, width, "LINKED: the pair is one stereo strip. SPLIT: two mono strips, each its own fader, pan, effects and sends.");
 }
 
 float SettingsView::drawMidi(ImVec2 pos, float width)
 {
+    // One row per MIDI device - every port there is, and every one set up before that is not
+    // plugged in now - with what the core does with its output and its input. The board and the
+    // Evolver engine are found by name and need nothing here.
     ImVec2 at = pos;
-
-    int ctlOut = engine.currentMidiPort() + 1;
-    if (row(at, width, "CONTROL OUT", "CONTROL MIDI OUTPUT", ctlOut, withFirst("NONE", controlOut)))
-        engine.setMidiPort(ctlOut - 1);
-
-    if (hooks.midiInput) {
-        int ctlIn = indexOfPort(controlIn, hooks.midiInput()) + 1;
-        if (row(at, width, "CONTROL IN", "CONTROL MIDI INPUT", ctlIn, withFirst("VIRTUAL PORT", controlIn)))
-            hooks.setMidiInput(ctlIn > 0 ? midiPortKey(controlIn[static_cast<std::size_t>(ctlIn - 1)]) : std::string());
-    }
-    at.y += Theme::px(8.0f);
-
-    // The synth board: found by name unless a port is chosen. Notes and parameters go
-    // out on one port, telemetry comes back on the other.
-    int odyOut = indexOfPort(portsOut, prefs.get(Prefs::odysseyOut)) + 1;
-    int odyIn = indexOfPort(portsIn, prefs.get(Prefs::odysseyIn)) + 1;
-    bool odyChanged = row(at, width, "ODYSSEY OUT", "ODYSSEY  ->  OUTPUT", odyOut, withFirst("AUTO", portsOut));
-    odyChanged = row(at, width, "ODYSSEY IN", "ODYSSEY  ->  INPUT", odyIn, withFirst("AUTO", portsIn)) || odyChanged;
-    if (odyChanged) {
-        const std::string chosenOut = odyOut > 0 ? midiPortKey(portsOut[static_cast<std::size_t>(odyOut - 1)]) : "";
-        const std::string chosenIn = odyIn > 0 ? midiPortKey(portsIn[static_cast<std::size_t>(odyIn - 1)]) : "";
-        prefs.set(Prefs::odysseyOut, chosenOut);
-        prefs.set(Prefs::odysseyIn, chosenIn);
-        odyssey.choosePorts(chosenOut, chosenIn);
-    }
-    note(at, width, odyssey.isOpen() ? "Connected: " + midiPortKey(odyssey.portName()) : "Not connected");
-    at.y += Theme::px(8.0f);
-
-    // Kept now so the Evolver engine finds its ports when it arrives.
-    int evoOut = indexOfPort(portsOut, prefs.get(Prefs::evolverOut)) + 1;
-    if (row(at, width, "EVOLVER OUT", "EVOLVER  ->  OUTPUT", evoOut, withFirst("NONE", portsOut)))
-        prefs.set(Prefs::evolverOut, evoOut > 0 ? midiPortKey(portsOut[static_cast<std::size_t>(evoOut - 1)]) : "");
-    int evoIn = indexOfPort(portsIn, prefs.get(Prefs::evolverIn)) + 1;
-    if (row(at, width, "EVOLVER IN", "EVOLVER  ->  INPUT", evoIn, withFirst("NONE", portsIn)))
-        prefs.set(Prefs::evolverIn, evoIn > 0 ? midiPortKey(portsIn[static_cast<std::size_t>(evoIn - 1)]) : "");
-    note(at, width, "Tracks with MIDI OUT on EVO play here (found by name when NONE).");
-    at.y += Theme::px(8.0f);
-
-    // The EVO panel's four units: the Teensy's two instances (its USB MIDI ports 1 and 2,
-    // found by name when AUTO), and two external Evolvers on any port. Each is a port pair,
-    // since an Evolver's SysEx carries no channel.
-    bool evoChanged = false;
-    for (int u = 0; u < EvolverLink::unitCount; ++u) {
-        const bool autoFind = EvolverLink::automatic(u);
-        const std::string name = std::string("EVO ") + EvolverLink::unitName(u);
-        ImGui::PushID(1000 + u);
-        int out = indexOfPort(portsOut, prefs.get(EvolverLink::outKey(u))) + 1;
-        if (row(at, width, (name + " OUT").c_str(), (name + "  ->  OUTPUT").c_str(), out, withFirst(autoFind ? "AUTO" : "NONE", portsOut))) {
-            prefs.set(EvolverLink::outKey(u), out > 0 ? midiPortKey(portsOut[static_cast<std::size_t>(out - 1)]) : "");
-            evoChanged = true;
+    struct Device {
+        std::string name;
+        bool out = false, in = false, present = false;
+    };
+    std::vector<Device> list;
+    const auto entry = [&](const std::string& name) -> Device& {
+        for (Device& d : list)
+            if (samePort(d.name, name)) return d;
+        list.push_back({name});
+        return list.back();
+    };
+    const auto own = [](const std::string& name) {
+        std::string l = name;
+        for (char& c : l) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        return l.find("groovecan") != std::string::npos || l.find("midi through") != std::string::npos;
+    };
+    for (const std::string& port : portsOut)
+        if (!own(port)) { Device& d = entry(midiPortKey(port)); d.out = d.present = true; }
+    for (const std::string& port : portsIn)
+        if (!own(port)) { Device& d = entry(midiPortKey(port)); d.in = d.present = true; }
+    for (int s = 0; s < MidiHub::maxDevices; ++s)   // set up before, not here now
+        if (const std::string name = prefs.get(MidiHub::deviceKey(s)); !name.empty()) {
+            Device& d = entry(name);
+            d.out = d.out || prefs.get(MidiHub::deviceKey(s, ".out")) == "1";
+            d.in = d.in || prefs.get(MidiHub::deviceKey(s, ".in")) == "1";
         }
-        int in = indexOfPort(portsIn, prefs.get(EvolverLink::inKey(u))) + 1;
-        if (row(at, width, (name + " IN").c_str(), (name + "  ->  INPUT").c_str(), in, withFirst(autoFind ? "AUTO" : "NONE", portsIn))) {
-            prefs.set(EvolverLink::inKey(u), in > 0 ? midiPortKey(portsIn[static_cast<std::size_t>(in - 1)]) : "");
-            evoChanged = true;
-        }
-        ImGui::PopID();
-    }
-    if (evoChanged && hooks.evolverPortsChanged)
-        hooks.evolverPortsChanged();
-    note(at, width, "EVO A and B: the Teensy's ports 1 and 2. C and D: any Evolver, parameters as SysEx both ways.");
-    at.y += Theme::px(8.0f);
 
-    // the external synths the tracks' MIDI OUT can name: a port each
+    // a device's slot: found by its name, or the first free one when something is switched on
+    const auto slotOf = [&](const std::string& name) {
+        for (int s = 0; s < MidiHub::maxDevices; ++s)
+            if (const std::string at = prefs.get(MidiHub::deviceKey(s)); !at.empty() && samePort(at, name)) return s;
+        return -1;
+    };
+    const auto claim = [&](const std::string& name) {
+        if (const int s = slotOf(name); s >= 0) return s;
+        for (int s = 0; s < MidiHub::maxDevices; ++s)
+            if (prefs.get(MidiHub::deviceKey(s)).empty()) {
+                prefs.set(MidiHub::deviceKey(s), name);
+                return s;
+            }
+        return -1;
+    };
+    const auto flag = [&](const std::string& name, const char* field) {
+        const int s = slotOf(name);
+        return s >= 0 && prefs.get(MidiHub::deviceKey(s, field)) == "1";
+    };
+
+    const float rowH = Theme::px(40.0f), gap = Theme::px(6.0f);
+    const float bw = Theme::px(118.0f);
+    const float inX = at.x + width - 3.0f * bw - 2.0f * gap;      // IN: ENABLED, CONTROL, CLOCK IN
+    const float outX = inX - Theme::px(28.0f) - 2.0f * bw - gap;   // OUT: ENABLED, CLOCK
+    const ImU32 label = Theme::ink(Theme::labelAlpha);
+    widgets::textLeft(at, ImVec2(outX, at.y + Theme::px(22.0f)), "DEVICE", Theme::px(12.0f), label);
+    widgets::textLeft(ImVec2(outX, at.y), ImVec2(inX, at.y + Theme::px(22.0f)), "OUT", Theme::px(12.0f), label);
+    widgets::textLeft(ImVec2(inX, at.y), ImVec2(at.x + width, at.y + Theme::px(22.0f)), "IN", Theme::px(12.0f), label);
+    at.y += Theme::px(26.0f);
+    if (list.empty()) {
+        note(at, width, "No MIDI devices found. Plug one in and press REFRESH.");
+        return at.y;
+    }
     bool changed = false;
-    for (int d = MidiHub::extA; d <= MidiHub::extD; ++d) {
-        int chosen = indexOfPort(portsOut, prefs.get(MidiHub::prefsKey(d))) + 1;
-        const std::string label = MidiHub::destinationName(d);
-        ImGui::PushID(d);
-        if (row(at, width, label.c_str(), (label + "  ->  OUTPUT").c_str(), chosen, withFirst("NONE", portsOut))) {
-            prefs.set(MidiHub::prefsKey(d), chosen > 0 ? midiPortKey(portsOut[static_cast<std::size_t>(chosen - 1)]) : "");
-            changed = true;
+    const std::string clockIn = prefs.get(MidiHub::clockInKey);
+    for (std::size_t i = 0; i < list.size(); ++i) {
+        const Device& d = list[i];
+        ImGui::PushID(static_cast<int>(i));
+        ImGui::GetWindowDrawList()->AddRectFilled(at, ImVec2(at.x + width, at.y + rowH), Theme::ink(Theme::idleAlpha * 0.5f), Theme::px(4.0f));
+        std::string shown = d.name + (d.present ? "" : "   (not connected)");
+        widgets::textLeft(ImVec2(at.x + Theme::px(10.0f), at.y), ImVec2(outX - gap, at.y + rowH), shown.c_str(), Theme::px(14.0f),
+                          Theme::ink(d.present ? Theme::textAlpha : Theme::labelAlpha));
+        const auto toggle = [&](const char* id, const char* text, float x, const char* field, bool enabled) {
+            const bool on = flag(d.name, field);
+            ImGui::SetCursorScreenPos(ImVec2(x, at.y + Theme::px(3.0f)));
+            if (widgets::button(id, text, ImVec2(bw, rowH - Theme::px(6.0f)), on, !enabled) && enabled) {
+                const int s = claim(d.name);
+                if (s >= 0) prefs.set(MidiHub::deviceKey(s, field), on ? "" : "1"), changed = true;
+            }
+        };
+        if (d.out) {
+            const bool outOn = flag(d.name, ".out");
+            toggle("out", "ENABLED", outX, ".out", true);
+            toggle("clock", "CLOCK OUT", outX + bw + gap, ".clock", outOn);
+        }
+        if (d.in) {
+            const bool inOn = flag(d.name, ".in");
+            toggle("in", "ENABLED", inX, ".in", true);
+            toggle("control", "CONTROL", inX + bw + gap, ".control", inOn);
+            // CLOCK IN: one device at most - picking another moves it
+            const bool isClock = !clockIn.empty() && samePort(clockIn, d.name);
+            ImGui::SetCursorScreenPos(ImVec2(inX + 2.0f * (bw + gap), at.y + Theme::px(3.0f)));
+            if (widgets::button("clockin", "CLOCK IN", ImVec2(bw, rowH - Theme::px(6.0f)), isClock, !inOn) && inOn) {
+                prefs.set(MidiHub::clockInKey, isClock ? "" : d.name);
+                changed = true;
+            }
         }
         ImGui::PopID();
+        at.y += rowH + Theme::px(4.0f);
     }
-    if (changed && hooks.midiDestinationsChanged)
-        hooks.midiDestinationsChanged();
-    note(at, width, "Where tracks with MIDI OUT on EXT A-D send their notes.");
+    if (changed && hooks.midiDevicesChanged)
+        hooks.midiDevicesChanged();
+    at.y += Theme::px(8.0f);
+    note(at, width, "OUT ENABLED: in every MIDI OUT list (tracks, 303s, ROLL, 1601, CTRLR).  CLOCK OUT: it gets the transport's MIDI clock.");
+    note(at, width, "IN ENABLED: the core listens to it.  CONTROL: its controllers move mapped parameters.  CLOCK IN: the one device MIDI sync follows.");
+    note(at, width, "The odyssey board (ODDY) and the Evolver engine on the Teensy are found by name.");
     return at.y;
 }
 

@@ -73,9 +73,12 @@ public:
     /// @brief Render @p frames samples, adding nothing: @p out is overwritten.
     /// @param[out] out the post-drive mono output (still to be routed by the mixer).
     /// @param frames how many samples to write.
-    /// @param clockPhase shared MIDI-clock phase for LFO sync.
+    /// @param clockPhase the MIDI clock's position, in 24-ppqn pulses (0 .. divisionCycle).
     /// @param shMidiEdge a MIDI-clock sample&hold edge falls in this block.
     void renderBlock(float* out, int frames, float clockPhase, bool shMidiEdge);
+    /// @brief The LFO's and the sample & hold's outputs at the last control block (-1..1).
+    float lfoOut() const { return lastLfo; }
+    float shOut() const { return lastSh; }
 
 private:
     Patch patchData{};
@@ -120,6 +123,10 @@ private:
     Controls updateControls(float clockPhase, bool shMidiEdge, int samples, Env& ampEnv);
 
     unsigned noiseSeed = 0x2545f491u;
+    unsigned shNoiseSeed = 0x9e3779b9u;   ///< the sample & hold's own draw on the noise generator
+    float shPink[3] = {0.0f, 0.0f, 0.0f};
+    bool kbdEdge = false;                 ///< a key went down: the S&H's KBD clock
+    float lastLfo = 0.0f, lastSh = 0.0f;
     float pinkState[3] = {0.0f, 0.0f, 0.0f};
 };
 

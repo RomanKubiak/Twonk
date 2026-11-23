@@ -1,4 +1,5 @@
 #include "Widgets/PanelSlider.hpp"
+#include "Widgets/Touch.hpp"
 
 #include "Theme.hpp"
 #include "Widgets/Text.hpp"
@@ -50,7 +51,8 @@ bool panelSlider(const char* id, ImVec2 size, float* value01, CapColour colour, 
     ImGui::InvisibleButton(id, size);
     const ImVec2 min = ImGui::GetItemRectMin();
     const ImVec2 max = ImGui::GetItemRectMax();
-    const bool active = ImGui::IsItemActive();
+    const touch::Finger* finger = touch::drag();   // a second finger, as well as the first
+    const bool active = ImGui::IsItemActive() || finger;
 
     // A tall cap, as the hardware has: the lever stands up off the panel, so it is
     // much taller than it is wide.
@@ -61,7 +63,7 @@ bool panelSlider(const char* id, ImVec2 size, float* value01, CapColour colour, 
     const float travel = std::max(1.0f, bottom - top);
 
     if (active) {
-        const float y = ImGui::GetIO().MousePos.y;
+        const float y = finger ? finger->pos.y : ImGui::GetIO().MousePos.y;
         *value01 = std::clamp((bottom - y) / travel, 0.0f, 1.0f);
     }
     const float v = std::clamp(*value01, 0.0f, 1.0f);

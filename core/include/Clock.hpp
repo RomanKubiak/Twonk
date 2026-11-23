@@ -1,46 +1,60 @@
 #pragma once
 
-#include <chrono>
-#include <cstdint>
+#include "TransportLine.hpp"
 
-/// @brief Internal tempo clock at 24 PPQN.
+#include <cstdint>
+#include <functional>
+
+/// @brief The transport's tempo clock at 24 PPQN, kept in audio frames.
 ///
-/// The tick count is derived from the time since an anchor, so it does not drift with the frame
-/// rate; a tempo change re-anchors at the current position.
+/// Its time is the audio engine's sample clock (the frames rendered so far), not the wall clock:
+/// a step's frame is worked out exactly from the tick, so the sequencer can place every step on
+/// the very sample it falls on, whatever the UI's frame rate. Without an engine (a screenshot
+/// run) it counts frames from the steady clock instead. The tick count is derived from an
+/// anchor, so it never drifts; a tempo change re-anchors at the current position, and a start
+/// anchors a little ahead (@ref leadSeconds) so its first step can still be placed on time.
 class Clock {
 public:
-    static constexpr int ppqn = 24;  ///< Pulses (ticks) per quarter note.
+    static constexpr int ppqn = TransportLine::ppqn;   ///< Pulses (ticks) per quarter note.
+    static constexpr double leadSeconds = 0.03;        ///< how far ahead of the audio a start lands
+
+    /// @brief Where the frames come from (the engine's frames rendered) and how many a second.
+    ///        Unset, or returning a negative number, the steady clock stands in at 48 kHz.
+    void setFrameSource(std::function<std::int64_t()> frames, std::function<double()> rate);
 
     /// @brief Set the tempo and re-anchor at the current position.
-    /// @param bpm Beats per minute.
     void setTempo(double bpm);
-
-    /// @brief Current tempo in BPM.
     double tempo() const { return bpm; }
-
-    void start();   ///< @brief Reset to tick 0 and run.
+    void start();   ///< @brief Reset to tick 0 and run, tick 0 a lead ahead.
     void stop();    ///< @brief Stop and reset to tick 0.
     void pause();   ///< @brief Hold the current tick.
-    void resume();  ///< @brief Continue from the held tick.
-
-    /// @brief Whether the clock is advancing.
+    void resume();  ///< @brief Continue from the held tick, a lead ahead.
     bool isRunning() const { return running; }
-
-    /// @brief Recompute @ref tick() from the wall clock; call once per frame.
+    /// @brief Read the frames again; call once per frame. Re-anchors if the source jumped (the
+    ///        audio device was restarted).
     void update();
-
-    /// @brief Current tick count since start (24 PPQN).
+    /// @brief The current tick (24 PPQN), never below 0.
     int64_t tick() const { return currentTick; }
 
+    /// @brief The line as it is: anchor, tempo, rate. What the audio thread is given.
+    TransportLine::Snapshot line() const;
+    /// @brief The frame now, as the source says.
+    std::int64_t now() const;
+    /// @brief Bumped by every change of the line, so its readers know to look again.
+    std::uint32_t version() const { return changes; }
+
 private:
-    using TimePoint = std::chrono::steady_clock::time_point;
+    double rate() const;
+    double tickAt(std::int64_t frame) const;
 
-    /// @brief Fractional ticks elapsed from the anchor to @p now at the current tempo.
-    double ticksSinceAnchor(TimePoint now) const;
-
-    double bpm = 120.0;       ///< Tempo in BPM.
-    bool running = false;     ///< Whether the clock advances.
-    double anchorTick = 0.0;  ///< Tick value at the anchor time.
-    TimePoint anchorTime;     ///< Wall-clock time the anchor was set.
-    int64_t currentTick = 0;  ///< Latest integer tick from update().
+    std::function<std::int64_t()> frameSource;
+    std::function<double()> rateSource;
+    double bpm = 120.0;
+    bool running = false;
+    double anchorTick = 0.0;
+    std::int64_t anchorFrame = 0;
+    std::int64_t lastFrame = -1;    ///< the source at the last update, to see it jump
+    double lastRate = 48000.0;
+    int64_t currentTick = 0;
+    std::uint32_t changes = 0;
 };

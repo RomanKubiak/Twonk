@@ -70,7 +70,13 @@ inline const char* const modDstNames[] = {"VCO1 PITCH", "VCO2 PITCH", "VCO1 PWM"
 inline const char* const shClkNames[] = {"LFO", "KBD", "MIDI", nullptr};
 inline const char* const driveNames[] = {"NONE", "CLIP", "DIODE", "GERM", "RAT", "MUFF", "FOLD", nullptr};
 inline const char* const routeNames[] = {"LEFT", "RIGHT", "STEREO", nullptr};   // OutRoute order
-inline const char* const divNames[] = {"1/1", "1/2", "1/4", "1/8", "1/16", "1/32", nullptr};
+inline const char* const divNames[] = {"1/1", "1/2", "1/4", "1/8", "1/16", "1/32", nullptr};   // the old six (legacy)
+/// The note values a MIDI-synced time can take, slowest first: straight, dotted (3/4, 3/8,
+/// 3/16, 3/32) and triplet (2/3, 1/3, 1/6, 1/12, 1/24). @ref divisionPulses says how many 24-ppqn
+/// clock pulses each lasts - all whole numbers, so every one lands on a pulse.
+inline const char* const divisionNames[] = {"4/1", "2/1", "1/1", "3/4", "2/3", "1/2", "3/8", "1/3", "1/4",
+                                            "3/16", "1/6", "1/8", "3/32", "1/12", "1/16", "1/24", "1/32", nullptr};
+inline const char* const sawSqr[] = {"SAW", "SQR", nullptr};
 inline const char* const offOn[] = {"OFF", "ON", nullptr};
 inline const char* const freeMidi[] = {"FREE", "MIDI", nullptr};
 inline const char* const noteMidi[] = {"NOTE", "MIDI", nullptr};
@@ -136,6 +142,14 @@ inline constexpr ParamInfo paramInfoTable[] = {
     {Param::shLag,    "LAG",     ParamKind::continuous,   0.0f,  1.0f, "",   nullptr, 0.0f},
     {Param::retrigMode, "RETRIG", ParamKind::choice,      0.0f,  1.0f, "",   detail::noteMidi, 0.0f},
     {Param::retrigDiv,  "RT DIV", ParamKind::choice,      0.0f,  5.0f, "",   detail::divNames, 0.0f},
+    // the S&H mixer and the divisions on the 17-step table (see Proto.hpp)
+    {Param::shVco1,     "VCO 1",  ParamKind::continuous,  0.0f,  1.0f, "",   nullptr, 0.0f},
+    {Param::shVco1Sqr,  "WAVE",   ParamKind::choice,      0.0f,  1.0f, "",   detail::sawSqr, 0.0f},
+    {Param::shNoise,    "NOISE",  ParamKind::continuous,  0.0f,  1.0f, "",   nullptr, 0.0f},
+    {Param::shMod,      "MOD",    ParamKind::continuous,  0.0f,  1.0f, "",   nullptr, 1.0f},
+    {Param::lfoDivision, "RATE",  ParamKind::choice,      0.0f, 16.0f, "",   detail::divisionNames, 8.0f},
+    {Param::shDivision,  "S&H RATE", ParamKind::choice,   0.0f, 16.0f, "",   detail::divisionNames, 2.0f},
+    {Param::retrigDivision, "RT RATE", ParamKind::choice, 0.0f, 16.0f, "",   detail::divisionNames, 2.0f},
     // --- drive --------------------------------------------------------------
     {Param::driveModel, "MODEL", ParamKind::choice,       0.0f,  6.0f, "",   detail::driveNames, 0.0f},
     {Param::driveAmt,   "DRIVE", ParamKind::continuous,   0.0f,  1.0f, "",   nullptr, 0.0f},
@@ -223,6 +237,27 @@ inline std::uint16_t paramFromValue(const ParamInfo& info, float value) {
     if (band >= count) band = count - 1;
     const float mid = (static_cast<float>(band) + 0.5f) / static_cast<float>(count);
     return static_cast<std::uint16_t>(mid * 65535.0f);
+}
+
+/// @brief How many divisions @ref detail::divisionNames has.
+inline constexpr int divisionCount = 17;
+/// @brief 24-ppqn MIDI-clock pulses in each division, in @ref detail::divisionNames order.
+inline constexpr std::uint16_t divisionPulses[divisionCount] = {384, 192, 96, 72, 64, 48, 36, 32, 24, 18, 16, 12, 9, 8, 6, 4, 3};
+/// @brief The pulses a whole number of every division fits in: the synced clock's cycle.
+inline constexpr std::uint32_t divisionCycle = 1152;
+
+/// @brief Where an old LFO DIV (0..5) lands on the table. It ran (div + 1) cycles a quarter
+///        note, whatever its labels said, so 0 is a quarter, 1 an eighth, 2 an eighth triplet...
+inline constexpr int legacyLfoDivision(int div)
+{
+    constexpr int map[6] = {8, 11, 13, 14, 15, 15};
+    return map[div < 0 ? 0 : div > 5 ? 5 : div];
+}
+/// @brief Where an old S&H or RT DIV (0..5: 1/1 .. 1/32) lands on the table.
+inline constexpr int legacyDivision(int div)
+{
+    constexpr int map[6] = {2, 5, 8, 11, 14, 16};
+    return map[div < 0 ? 0 : div > 5 ? 5 : div];
 }
 
 }  // namespace odyssey

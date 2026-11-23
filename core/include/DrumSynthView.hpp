@@ -41,6 +41,14 @@ private:
     void drawTonePage(int index, ImVec2 pos, ImVec2 size);    ///< @brief Oscillator and its envelopes.
     void drawModPage(int index, ImVec2 pos, ImVec2 size);     ///< @brief FM and ring modulation.
     void drawNoisePage(int index, ImVec2 pos, ImVec2 size);   ///< @brief Noise, filter and drive.
+    /// @brief Everything at once, as knobs, the envelopes drawn over time: when the panel is big
+    ///        enough (the big display) for the pages to be one view.
+    void drawAll(int index, ImVec2 pos, ImVec2 size);
+    /// @brief Knobs for @p list, spread across @p x0 .. @p x1, centred between @p y0 and @p y1.
+    void knobRow(int index, const int* list, int count, float x0, float x1, float y0, float y1);
+    /// @brief An envelope over time in @p p0 .. @p p1: attack, decay to the sustain, a held
+    ///        stretch, release - from the four parameters; @p amount (or -1) labels its depth.
+    void drawEnvelope(int index, int attack, int decay, int sustain, int release, int amount, ImVec2 p0, ImVec2 p1);
 
     int page = 0;  ///< Page of the properties being shown.
 };

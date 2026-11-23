@@ -37,6 +37,10 @@ public:
     /// @brief The hardware port being listened to, or "" for the virtual port.
     const std::string& portName() const;
 
+    /// @brief Listen to these hardware inputs as well as the virtual port (CONFIG > MIDI's
+    ///        devices marked CONTROL); one not there now is looked for again at the next call.
+    void listen(const std::vector<std::string>& ports);
+
     /// @brief Map a MIDI CC number to a parameter id (0..1 of the CC scales the parameter's range).
     void bind(int cc, const std::string& paramId);
 

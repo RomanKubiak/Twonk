@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Clock.hpp"
+#include "TransportLine.hpp"
 
 #include <cstdint>
 
@@ -21,17 +22,28 @@ public:
     State state() const { return currentState; }                    ///< @brief Current run state.
     bool isPlaying() const { return currentState == State::playing; }///< @brief Whether playing.
 
-    void setTempo(double bpm) { clock.setTempo(bpm); }  ///< @brief Set tempo in BPM.
+    void setTempo(double bpm) { clock.setTempo(bpm); publish(); }  ///< @brief Set tempo in BPM.
     double tempo() const { return clock.tempo(); }      ///< @brief Current tempo in BPM.
 
     void setSyncSource(SyncSource source) { syncSource = source; }  ///< @brief Choose the timing source.
     SyncSource sync() const { return syncSource; }                 ///< @brief Current timing source.
 
-    void update() { clock.update(); }      ///< @brief Advance the clock; call once per frame.
+    /// @brief Advance the clock and publish its line if it moved; call once per frame.
+    void update();
     int64_t tick() const { return clock.tick(); }  ///< @brief Current tick (24 PPQN).
+    /// @brief The clock's time: the audio engine's frames (see Clock::setFrameSource).
+    void setFrameSource(std::function<std::int64_t()> frames, std::function<double()> rate) { clock.setFrameSource(std::move(frames), std::move(rate)); }
+    /// @brief Where the line goes for the audio thread to read (the engine's). Published on
+    ///        every change.
+    void setLine(TransportLine* target) { line = target; publish(); }
+    TransportLine::Snapshot snapshot() const { return clock.line(); }   ///< @brief The line as it is.
+    std::int64_t now() const { return clock.now(); }                    ///< @brief The frame now.
 
 private:
+    void publish();
     Clock clock;                                    ///< Backing tempo clock.
+    TransportLine* line = nullptr;                  ///< The audio thread's copy of the line.
+    std::uint32_t published = ~0u;                  ///< The clock's version last published.
     State currentState = State::stopped;            ///< Run state.
     SyncSource syncSource = SyncSource::internal;   ///< Timing source.
 };

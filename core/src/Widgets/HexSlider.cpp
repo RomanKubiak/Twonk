@@ -1,4 +1,5 @@
 #include "Widgets/HexSlider.hpp"
+#include "Widgets/Touch.hpp"
 
 #include "Theme.hpp"
 #include "Widgets/Common.hpp"
@@ -33,9 +34,10 @@ bool hexSlider(const char* id, ImVec2 size, float* value01, const char* valueTex
         }
     }
 
-    const bool active = ImGui::IsItemActive();
+    const touch::Finger* finger = touch::drag();   // a second finger, as well as the first
+    const bool active = ImGui::IsItemActive() || finger;
     if (active) {
-        const float y = ImGui::GetIO().MousePos.y;
+        const float y = finger ? finger->pos.y : ImGui::GetIO().MousePos.y;
         *value01 = std::clamp((hexMax.y - y) / std::max(1.0f, hexMax.y - hexMin.y), 0.0f, 1.0f);
     }
     const float t = std::clamp(*value01, 0.0f, 1.0f);

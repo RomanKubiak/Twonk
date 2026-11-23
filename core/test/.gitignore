@@ -5,3 +5,16 @@ test_presets
 test_linkwatch
 test_effects
 test_modmatrix
+test_2k2m
+test_chip
+test_ctrlr
+test_drone
+test_looper
+test_mixer
+test_mod
+test_transport
+test_vacmod
+*.a
+chipobj/
+luaobj/
+open303obj/

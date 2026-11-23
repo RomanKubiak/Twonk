@@ -111,7 +111,7 @@ struct ArPatch {
 struct LfoPatch {
     float rateHz = 5.0f;
     LfoSync sync = LfoSync::free;
-    std::uint8_t div = 0;
+    std::uint8_t div = 8;       ///< a synced cycle: index into divisionPulses (8: a quarter note)
     LfoWave wave = LfoWave::sine;
 };
 
@@ -119,7 +119,12 @@ struct LfoPatch {
 struct ShPatch {
     ModSrc source = ModSrc::lfo;
     ShClock clock = ShClock::lfo;
-    std::uint8_t div = 0;
+    std::uint8_t div = 2;       ///< on the MIDI clock: index into divisionPulses (2: a bar)
+    // the S&H mixer: what is sampled is the sum of these
+    float vco1Level = 0.0f;     ///< VCO1 ...
+    bool vco1Square = false;    ///< ... its square, or its saw
+    float noiseLevel = 0.0f;    ///< the noise generator
+    float modLevel = 1.0f;      ///< the SOURCE switch's modulation source (as before the mixer)
     /// @brief OUTPUT LAG, as the panel calls it: 0 steps, 1 wanders.
     ///
     /// A slew on the held value. Without it the sample & hold is a staircase;
@@ -138,7 +143,7 @@ struct ModSlot {
 /// @brief MIDI-driven retrigger settings.
 struct RetrigPatch {
     RetrigMode mode = RetrigMode::note;
-    std::uint8_t div = 0;
+    std::uint8_t div = 2;       ///< index into divisionPulses (2: a bar)
 };
 
 /// @brief Per-voice distortion settings.

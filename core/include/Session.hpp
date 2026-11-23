@@ -60,6 +60,9 @@ public:
     /// @brief Start clean: no sampler or drum synth tracks, every parameter at its default
     /// (the tempo apart), the synth patches, rolls and 1601 as they start.
     void applyEmpty();
+    /// @brief The odyssey patch lines the last session applied had: an old session's, whose
+    ///        patches the App brings across to the CTRLR page's ODDY instances.
+    int legacyPatchLines() const { return patchLines; }
 
     /// @brief Keep the MOD screen's routes in the session too (not owned; may be null).
     void setModMatrix(ModMatrix* matrix) { mods = matrix; }
@@ -71,7 +74,8 @@ private:
     std::string captureVideo();       ///< @brief The visualizer routing as `v` lines.
 
     std::string captureSynth() const;   ///< @brief The synth rolls and patches as records.
-    std::string captureSeq() const;     ///< @brief The step sequencer as records.
+    /// @brief A step sequencer as records whose kinds start with @p prefix ("seq", "seq2").
+    std::string captureSeq(const Seq1601& s, const std::string& prefix) const;
 
     Sequencer& sequencer;  ///< Tracks and steps (not owned).
     Parameters& params;    ///< Parameters (not owned).
@@ -79,7 +83,13 @@ private:
     VideoControl& video;   ///< Visualizer routing (not owned).
     SynthPlayer& synth;    ///< The synth voices' piano rolls (not owned).
     SynthPatches& patches; ///< The odyssey patches (not owned).
-    Seq1601& seq;          ///< The step sequencer (not owned).
+    int patchLines = 0;    ///< see legacyPatchLines
+    Seq1601& seq;          ///< The first step sequencer (not owned).
+    Seq1601* seq2 = nullptr;   ///< The second, saved as seq2 records (not owned).
+public:
+    /// @brief The second 1601, kept in the file beside the first.
+    void setSecondSequencer(Seq1601* s) { seq2 = s; }
+private:
     ModMatrix* mods = nullptr;  ///< The modulation routes, if the app has them (not owned).
     class Tb303Bank* tb303 = nullptr;   ///< The 303s' patterns, if the app has them (not owned).
     std::string lastCore;  ///< @ref captureCore at the last mark.

@@ -88,34 +88,40 @@ void ModSources::build(Parameters& params, int tracks)
         addSignal(k + "slide", name + "SLIDE", "303");
     }
 
-    // Parameters: grouped by the first id segment ("track.3.sample.cutoff" -> "TRACK 4" / "SAMPLE
-    // CUTOFF"), so new parameter families (e.g. a HUI's) get their own group without code here.
-    for (int i = 0; i < params.count(); ++i) {
+    // Parameters, in the folders the registry lists them in
+    addParams(params, 0);
+}
+
+void ModSources::addParams(Parameters& params, int from)
+{
+    for (int i = std::max(0, from); i < params.count(); ++i) {
         Parameter& param = params.at(i);
         const std::string& id = param.id();
         if (id.rfind("video.", 0) == 0)
             continue;
+        // the folder, two levels deep at most ("CTRLR/EVOLVER 1/OSCILLATORS" -> "CTRLR / EVOLVER 1")
+        const std::string path = params.groupOf(param);
         std::string group;
-        std::string rest;
-        const std::size_t dot = id.find('.');
-        if (dot == std::string::npos) {
-            group = "PARAMETERS";
-            rest = id;
-        } else {
-            group = upper(id.substr(0, dot));
-            rest = id.substr(dot + 1);
-            // numbered families: "track.3.x" -> group "TRACK 4", label "X"
+        std::size_t at = 0;
+        for (int level = 0; level < 2 && at < path.size(); ++level) {
+            const std::size_t slash = std::min(path.find('/', at), path.size());
+            group += (group.empty() ? "" : " / ") + path.substr(at, slash - at);
+            at = slash + 1;
+        }
+        std::string label;
+        if (!param.group().empty()) {
+            label = upper(param.label());
+        } else {   // the id after its family: "track.3.sample.cutoff" -> "SAMPLE CUTOFF"
+            std::string rest = id.substr(id.find('.') == std::string::npos ? 0 : id.find('.') + 1);
             const std::size_t dot2 = rest.find('.');
             if (dot2 != std::string::npos && dot2 > 0 &&
-                std::all_of(rest.begin(), rest.begin() + static_cast<std::ptrdiff_t>(dot2),
-                            [](char c) { return std::isdigit(static_cast<unsigned char>(c)); })) {
-                group += " " + std::to_string(std::stoi(rest.substr(0, dot2)) + 1);
+                std::all_of(rest.begin(), rest.begin() + static_cast<std::ptrdiff_t>(dot2), [](char c) { return std::isdigit(static_cast<unsigned char>(c)); }))
                 rest = rest.substr(dot2 + 1);
-            }
+            label = upper(rest);
         }
         if (std::find(groupList.begin(), groupList.end(), group) == groupList.end())
             groupList.push_back(group);
-        list.push_back(ModSource{id, upper(rest), group, &param});
+        list.push_back(ModSource{id, label, group, &param});
         signal.push_back(0.0f);
     }
 }
@@ -187,10 +193,24 @@ float ModSources::value(int i) const
     return source.param ? std::clamp(source.param->normalized(), 0.0f, 1.0f) : signal[static_cast<std::size_t>(i)];
 }
 
+bool ModSources::listed(int i) const
+{
+    if (i < 0 || i >= count())
+        return false;
+    const Parameter* p = list[static_cast<std::size_t>(i)].param;
+    return !p || !p->retired();
+}
+
 int ModSources::find(const std::string& key) const
 {
+    int retired = -1;   // a parameter retired and made again differently is listed twice: the live one first
     for (std::size_t i = 0; i < list.size(); ++i)
-        if (list[i].key == key)
-            return static_cast<int>(i);
-    return -1;
+        if (list[i].key == key) {
+            if (listed(static_cast<int>(i)))
+                return static_cast<int>(i);
+            if (retired < 0)
+                retired = static_cast<int>(i);
+        }
+    return retired;
 }
+

@@ -33,6 +33,8 @@ public:
     /// switches are set to - so the pulse is always there to be taken, even when
     /// the VCO is set to saw, triangle or sine.
     float pulseOut() const { return lastPulse; }
+    /// @brief Its saw now, -1..1: what the sample & hold reads off it.
+    float sawOut() const { return 2.0f * phase - 1.0f; }
 
     /// @brief A plain band-limited square (used by the sub oscillator).
     /// @param inc phase increment per sample, in turns.

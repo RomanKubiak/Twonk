@@ -9,3 +9,4 @@ hardware/.history/
 hardware/*-backups/
 hardware/fp-info-cache
 *.lck
+core/.local/

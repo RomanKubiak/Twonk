@@ -1,4 +1,5 @@
 #include "Voice.hpp"
+#include "ParamInfo.hpp"
 
 #include "Fast.hpp"
 
@@ -97,6 +98,7 @@ void Voice::assignPitches() {
 }
 
 void Voice::noteOn(std::uint8_t noteIn, std::uint8_t velIn) {
+    kbdEdge = true;   // a key went down: the S&H's KBD clock samples at the next control block
     int at = -1;
     for (int i = 0; i < heldCount; i++)
         if (held[static_cast<std::size_t>(i)] == noteIn) at = i;
@@ -154,17 +156,27 @@ Voice::Controls Voice::updateControls(float clockPhase, bool shMidiEdge, int sam
     float src[static_cast<int>(ModSrc::count)];
     src[idx(ModSrc::adsr)] = egAdsr.value();
     src[idx(ModSrc::ar)]   = egAr.value();
+    // synced, one cycle lasts the division's pulses of the MIDI clock, read off its position
     const float lfoVal = (p.lfo.sync == LfoSync::midi)
-                           ? lfo.advanceSynced(clockPhase * (p.lfo.div + 1), p.lfo.wave)
+                           ? lfo.advanceSynced(clockPhase / static_cast<float>(divisionPulses[p.lfo.div % divisionCount]), p.lfo.wave)
                            : lfo.advance(p.lfo.rateHz, samples, p.lfo.wave);
     src[idx(ModSrc::lfo)]   = lfoVal;
     src[idx(ModSrc::lfoSq)] = lfo.phase() < 0.5f ? 1.0f : -1.0f;
     src[idx(ModSrc::kbd)]   = (static_cast<float>(note) - 60.0f) / 36.0f;
     src[idx(ModSrc::velo)]  = static_cast<float>(vel) / 127.0f;
     src[idx(ModSrc::wheel)] = wheel;
-    const float shInSrc = src[idx(p.sh.source)];
+    // The S&H mixer: VCO1 (its saw or its square) and the noise generator, as on the
+    // Odyssey's panel, and the SOURCE switch's modulation source. An LFO set to the S&H wave
+    // has nothing of its own to give, so as a source it is read as a triangle.
+    const float sourceValue = (p.sh.source == ModSrc::lfo && p.lfo.wave == LfoWave::sampleHold)
+                                ? 4.0f * std::fabs(lfo.phase() - 0.5f) - 1.0f
+                                : src[idx(p.sh.source)];
+    const float vco1Value = p.sh.vco1Square ? o1.pulseOut() : o1.sawOut();
+    const float noiseValue = p.noisePink ? pinkNoise(shNoiseSeed, shPink) : whiteNoise(shNoiseSeed);
+    const float shInSrc = p.sh.modLevel * sourceValue + p.sh.vco1Level * vco1Value + p.sh.noiseLevel * noiseValue;
     const bool lfoWrapped = lfo.phase() < lfo.prevPhase();
-    const bool edge = (p.sh.clock == ShClock::midi) ? shMidiEdge : lfoWrapped;
+    const bool edge = p.sh.clock == ShClock::midi ? shMidiEdge : p.sh.clock == ShClock::kbd ? kbdEdge : lfoWrapped;
+    kbdEdge = false;
     // The lag runs at the control rate, which is plenty for a slew measured in
     // tens of milliseconds and up.
     const float lagSeconds = p.sh.lag * p.sh.lag * 0.5f;   // 0 to half a second
@@ -173,6 +185,10 @@ Voice::Controls Voice::updateControls(float clockPhase, bool shMidiEdge, int sam
                             ? 1.0f
                             : 1.0f - fast::exp(-1.0f / (lagSeconds * controlRate));
     src[idx(ModSrc::sh)] = lfo.sampleHold(shInSrc, edge, lagCoef);
+    if (p.lfo.wave == LfoWave::sampleHold)   // the LFO's S&H wave: the held value, stepping at the LFO's rate
+        src[idx(ModSrc::lfo)] = src[idx(ModSrc::sh)];
+    lastLfo = src[idx(ModSrc::lfo)];
+    lastSh = src[idx(ModSrc::sh)];
 
     // --- sum the mod matrix per destination --------------------------------
     float dst[static_cast<int>(ModDst::count)] = {0};

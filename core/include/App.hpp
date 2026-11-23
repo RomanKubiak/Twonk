@@ -15,8 +15,14 @@
 #include "Parameters.hpp"
 #include "SamplePacks.hpp"
 #include "OdysseyLink.hpp"
+#include "Arp1601View.hpp"
 #include "EvolverLink.hpp"
 #include "EvolverView.hpp"
+#include "LooperView.hpp"
+#include "ChipView.hpp"
+#include "CoreModView.hpp"
+#include "CtrlrView.hpp"
+#include "DroneView.hpp"
 #include "PlaceholderView.hpp"
 #include "AdcCalibration.hpp"
 #include "ControlProbe.hpp"
@@ -36,6 +42,7 @@
 #include "Transport.hpp"
 #include "TransportBar.hpp"
 #include "VideoControl.hpp"
+#include "VideoCapture.hpp"
 #include "VideoView.hpp"
 
 #include <SDL.h>
@@ -81,6 +88,9 @@ public:
         int stripExpand = -1;       ///< A console strip opened at launch, or -1.
         int stripPresets = -1;      ///< A strip's presets page opened at launch, or -1.
         int tbView = 0;             ///< The 303s' sequencer view at launch: 0 STEPS, 1 RANDOM.
+        bool evoSequencer = false;  ///< The EVO screen with its sequencer in the keyboard's place.
+        bool loopDemo = false;      ///< A looper rack with a made-up loop in it, for screenshots.
+        bool chipDemo = false;      ///< The first CHIP slots filled, for screenshots.
         float uiScale = 0.0f;       ///< UI scale of the main screen; 0 = from the panel's size (see uiScaleFor).
         std::vector<std::string> sets;  ///< "id=value" parameters set at launch (for screenshots).
         std::vector<std::string> addTracks;  ///< Tracks added at launch: "sampler", "drumsynth" or "midi".
@@ -112,12 +122,19 @@ private:
     void drawFrame();                          ///< @brief Build and render one UI frame.
     void triggerSteps();                       ///< @brief Fire engine notes on sequencer step onsets.
     /// @brief Play a step of a sampler track. @return its hit level, or a negative value if it has no sound.
-    float triggerSample(int track, const Track::Step& data, double stepSeconds, int hits);
+    float triggerSample(int track, const Track::Step& data, double stepFrames, int hits, std::uint64_t frame);
     /// @brief Play a step of a drum synth track.
-    void triggerDrum(int track, const Track::Step& data, double stepSeconds, int hits);
+    void triggerDrum(int track, const Track::Step& data, double stepSeconds, double stepFrames, int hits, std::uint64_t frame);
     /// @brief Send a step to the track's MIDI OUT destination: its notes (ratchets included), and
     ///        on a MIDI track its tone offsets as controllers.
-    void triggerMidi(int track, const Track::Step& data, double stepSeconds, int hits);
+    void triggerMidi(int track, const Track::Step& data, double stepSeconds, int hits, double delay);
+    /// @brief The 303s' MIDI OUT for 16th @p n of the transport, from their patterns, timed to
+    ///        leave with their sound.
+    void schedule303Midi(std::int64_t n, const TransportLine::Snapshot& line);
+    /// @brief Seconds from now until frame @p frame of the sample clock is heard (0 if past).
+    double secondsUntilHeard(double frame) const;
+    /// @brief When frame @p frame is heard, on the steady clock.
+    std::chrono::steady_clock::time_point heardAt(double frame) const;
     /// @brief The 303s' steps to their MOD sources and MIDI outs. Every frame.
     void tb303Outputs();
     void pushEngineState();                    ///< @brief Give the engine every parameter it keeps itself.
@@ -175,7 +192,18 @@ private:
     bool imguiReady = false;                ///< Whether ImGui is initialised.
     bool quit = false;                      ///< Main-loop exit flag.
     SDL_FingerID primaryFinger = -1;        ///< The finger currently fed to ImGui, or -1.
-    std::vector<int> lastStep;              ///< Per-track step last triggered, for onset detection.
+    static constexpr double lookaheadSeconds = 0.1;   ///< how far ahead of the audio steps are queued:
+                                                     ///< more than an idle UI frame (two refreshes) and a block
+    std::int64_t nextTick = 0;              ///< The first transport tick not yet scheduled.
+    bool scheduling = false;                ///< Steps are being scheduled (the transport runs).
+    /// @brief A hit queued ahead: its envelope goes up when its frame is heard, not when queued.
+    struct PendingHit {
+        std::uint64_t frame;
+        int track;
+        float level;
+    };
+    std::vector<PendingHit> pendingHits;
+    std::chrono::steady_clock::time_point nextLateReport{};   ///< when to say again how many steps came late
     std::vector<int> midiCutoff, midiReso;  ///< Per-track controller last sent for a step's tone, -1 = none yet.
     bool wasPlaying = false;                ///< The transport ran last frame (a stop ends the MIDI notes).
     Tb303Bank tb303Bank;                    ///< The 303s' patterns.
@@ -218,6 +246,8 @@ private:
     Parameters params;                      ///< All automatable parameters (UI + external sources write them).
     std::vector<std::unique_ptr<ControlSource>> controls;  ///< External automation (MIDI, I2C-HUI, ...).
     std::vector<std::uint64_t> appliedGen;  ///< Last-applied generation per parameter.
+    int modSourcesFrom = 0;
+    std::string ctrlrDevices, ctrlrState;   ///< The CTRLR page's device folder and state file, found at start-up.                 ///< The parameters from here on are not yet mod sources (added at run time).
     SamplePacks packs;                      ///< Drum-machine SFZ catalog for sample tracks.
     std::string prefsDir;                   ///< Writable dir for per-track generated SFZ files.
     ModSources modSources;                  ///< Everything that can modulate a shader parameter.
@@ -229,21 +259,56 @@ private:
     SessionStore sessionStore;    ///< Session files and the writer thread.
     OdysseyLink odyssey;          ///< Link to the odyssey synth board, if it is attached.
     SynthPatches synthPatches;    ///< The odyssey patches the Core holds.
-    Seq1601 seq1601;              ///< The 1601-style step sequencer, run on this machine.
+    Seq1601 seq1601;              ///< The first 1601-style step sequencer, run on this machine.
+    Seq1601 seq1601b;             ///< The second, under it on the 1601 screen.
+    /// @brief Where the 1601s' notes go: the board, an Evolver or a 303, by the output's target.
+    struct SeqNotes : Seq1601::NoteSink {
+        App& app;
+        explicit SeqNotes(App& a) : app(a) {}
+        void noteOn(int target, int note, int velocity) override;
+        void noteOff(int target, int note) override;
+        void noteOnAt(int target, int note, int velocity, std::uint64_t frame) override;
+        void noteOffAt(int target, int note, std::uint64_t frame) override;
+    } seqNotes{*this};
+    /// @brief Apply a session; an old one's odyssey patches go to the CTRLR page's ODDY instances.
+    void applySession(const std::string& body);
+    void migrateMidiDevices();   ///< @brief The old per-synth MIDI ports, once, as CONFIG's devices.
+    /// @brief CONFIG's devices changed: the hub's slots, the MIDI OUT lists, the CONTROL inputs.
+    void refreshMidiDevices();
+    void pushCoreMods();
+    void pushDrones();           ///< @brief The "drone.N.*" parameters into the engine's drones.
+    void updateDroneSources();   ///< @brief Each drone's source, made when what it names changes.
+    struct DroneWanted {
+        int pick = -1;
+        const void* loop = nullptr;
+        int frame = 0;
+    };
+    std::array<DroneWanted, Engine::droneCount> droneWanted;   ///< @brief The MOD page's "mod.*" parameters into the engine's LFOs, envelopes and routes.
+    bool mixerStripShown(int track);       ///< @brief Whether a 303 / rack / CHIP track has a strip on the mixer now.
+    std::uint64_t mixerStripsShown();      ///< @brief Which strips and tracks are there, as one number to compare.
+    std::uint64_t lastStripsShown = 0;     ///< ... as it was last frame
+    bool boardWasOpen = false;            ///< the odyssey board was there last frame
     SynthPlayer synthPlayer;      ///< The synth voices' piano rolls, and their playback.
     Session session;              ///< Live state <-> session text.
     SessionDialog sessionDialog;  ///< Open/save file browser.
     X0xView x0xView;              ///< The x0x screen: sampler, drum synth and MIDI tracks on one grid.
     SynthView rollView;           ///< The ROLL screen: the odyssey voices' piano rolls.
-    SynthView seqView;            ///< The 1601 screen: the step sequencer and where it plays.
-    SynthView synthView;          ///< The ODDY screen: the odyssey board's patch pages.
+    Arp1601View seqView;          ///< The 1601 screen: both sequencers, each as the 1601's panel.
     Tb303View tb303View;          ///< The 303 screen: two Open303 voices, their patterns and knobs.
     EvolverLink evolverLink;      ///< SysEx to and from the Evolvers (the Teensy's two, two external).
     EvolverView evolverView;      ///< The EVO screen: the Mono Evolver's panel.
+    LooperView looperView;        ///< The LOOP screen: the realtime looper and its racks.
+    ChipView chipView;            ///< The CHIP screen: the emulated sound chips.
+    CtrlrView ctrlrView;          ///< The CTRLR screen: editors for outboard gear, from the ctrlr6/ device files.
+    CoreModView coreModView;      ///< The MOD screen: the core's LFOs and envelopes, routed to the effects.
+    DroneView droneView;          ///< The DRONE screen: grains or wavetables from the loops.
     int evolverParamBase = -1;    ///< Index of "evo.1.0"; the 512 Evolver parameters follow it.
+    int evolverStepBase = -1;     ///< Index of "evo.1.s0"; the 256 sequencer steps follow it.
+    bool evoWasPaused = false;    ///< The transport was paused (not stopped) last frame: CONTINUE, not START.
     void registerEvolverParameters();   ///< @brief The four units' 128 program parameters each.
     void pollEvolvers();                ///< @brief What the Evolvers sent; a newly found one brought up to date.
     MixerView mixerView;          ///< Track strips and level meters.
+    VideoCapture grabber;         ///< The analog video grabber (the Zero's composite output), for the VJ page.
     VideoView videoView;          ///< Visualizer shader + modulation routing.
     ModView modView;              ///< The MOD screen.
     SettingsView settingsView;    ///< Audio, MIDI, folder and UI settings.

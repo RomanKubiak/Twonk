@@ -61,6 +61,17 @@ struct Modded303 : rosic::Open303 {
     }
 
     double sample();
+    /// @brief A note from outside the pattern: struck or let go.
+    void live(int note, bool on)
+    {
+        if (on) {
+            triggerNote(rosic::clip(note, 0, 127), false);
+            heldNote = note;
+        } else if (note == heldNote || note == currentNote) {
+            releaseNote(currentNote);
+            heldNote = -1;
+        }
+    }
 };
 
 double Modded303::sample()
@@ -380,19 +391,62 @@ Tb303::Status Tb303::status() const
     return st;
 }
 
-void Tb303::render(float* out, unsigned int frames, const float* input)
+void Tb303::liveNote(int note, bool on, std::uint64_t frame)
 {
+    const std::uint32_t head = liveHead.load(std::memory_order_relaxed);
+    if (head - liveTail.load(std::memory_order_acquire) >= liveQueue.size())
+        return;   // full: a burst the voice has not caught up with
+    liveQueue[head % liveQueue.size()].store(static_cast<std::uint32_t>(note & 0x7F) | (on ? 1u << 8 : 0u), std::memory_order_relaxed);
+    liveFrame[head % liveFrame.size()].store(frame, std::memory_order_relaxed);
+    liveHead.store(head + 1, std::memory_order_release);
+}
+
+void Tb303::render(float* out, unsigned int frames, const float* input, std::uint64_t blockStart)
+{
+    // switched off: its notes dropped, its note let go and its sequencer stopped, so it comes
+    // back clean; on again, the transport starts its sequencer as it does after a STOP
+    if (!enabled.load(std::memory_order_relaxed)) {
+        liveTail.store(liveHead.load(std::memory_order_acquire), std::memory_order_release);
+        if (wasEnabled) {
+            synth->stopSequencer();
+            synth->allNotesOff();
+            running = false;
+            wasEnabled = false;
+        }
+        std::fill(out, out + frames, 0.0f);
+        return;
+    }
+    if (!wasEnabled)
+        wasEnabled = true, quietFrames = 0;
+    // the notes from outside first, so a voice asleep since the transport stopped wakes for them;
+    // one with a frame in this block plays on its sample (below), a later one waits its block
+    struct Due { unsigned int at; std::uint32_t e; };
+    std::array<Due, 32> due{};
+    int dueCount = 0;
+    for (std::uint32_t tail = liveTail.load(std::memory_order_relaxed); tail != liveHead.load(std::memory_order_acquire); ++tail) {
+        const std::uint32_t e = liveQueue[tail % liveQueue.size()].load(std::memory_order_relaxed);
+        const std::uint64_t at = liveFrame[tail % liveFrame.size()].load(std::memory_order_relaxed);
+        if (at >= blockStart + frames && at != 0)
+            break;   // not this block's: it and those behind it wait
+        if (at <= blockStart)
+            synth->live(static_cast<int>(e & 0x7F), (e >> 8) & 1u);
+        else
+            due[static_cast<std::size_t>(dueCount++)] = {static_cast<unsigned int>(at - blockStart), e};
+        quietFrames = 0;
+        liveTail.store(tail + 1, std::memory_order_release);
+    }
     const std::uint32_t gen = generation.load(std::memory_order_acquire);
     if (gen != appliedGeneration) {
         apply();
         appliedGeneration = gen;
     }
-    const double bpm = tempo.load(std::memory_order_relaxed);
+    const TransportLine::Snapshot ln = line ? line->read() : TransportLine::Snapshot{};
+    const double bpm = line ? ln.bpm : tempo.load(std::memory_order_relaxed);
     if (bpm != appliedTempo || synth->stepSamples <= 0.0) {
         synth->stepSamples = synth->rate() * 60.0 / std::max(20.0, bpm) / 4.0;   // a 16th
         appliedTempo = bpm;
     }
-    const bool run = wantRunning.load(std::memory_order_relaxed);
+    const bool run = line ? ln.running : wantRunning.load(std::memory_order_relaxed);
     if (run != running) {
         if (run) {
             synth->startSequencer();    // from step 1, with the transport
@@ -409,8 +463,30 @@ void Tb303::render(float* out, unsigned int frames, const float* input)
         std::fill(out, out + frames, 0.0f);
         return;
     }
+    // With the transport's line, the next step is due where the line puts it: step n of the
+    // pattern on tick 6n (a 16th), the odd ones SHUFFLE later. Set the countdown to its frame
+    // every block, so the steps never drift from the drums however long it runs.
+    if (line && running && synth->stepSamples > 0.0) {
+        const double swing = synth->swing;
+        const auto boundary = [&](std::int64_t n) {   // the frame step n starts on
+            const double tick = 6.0 * (static_cast<double>(n) + (n % 2 != 0 ? swing : 0.0));
+            return ln.frameAt(tick);
+        };
+        const double s0 = ln.tickAt(static_cast<std::int64_t>(blockStart)) / 6.0;
+        std::int64_t n = std::max<std::int64_t>(0, static_cast<std::int64_t>(std::floor(s0)) - 1);
+        while (std::ceil(boundary(n)) < static_cast<double>(blockStart)) ++n;
+        const double ahead = std::ceil(boundary(n)) - static_cast<double>(blockStart);
+        synth->countdown = ahead + 1.0;   // fires on the sample where it reaches 0: sample `ahead`
+        const int length = std::max(1, synth->length);
+        synth->seqStep = static_cast<int>(((n - 1) % length + length) % length);   // the step before it
+    }
     float loudest = 0.0f;
+    int nextDue = 0;
     for (unsigned int i = 0; i < frames; ++i) {
+        while (nextDue < dueCount && due[static_cast<std::size_t>(nextDue)].at <= i) {   // a live note on this sample
+            const std::uint32_t e = due[static_cast<std::size_t>(nextDue++)].e;
+            synth->live(static_cast<int>(e & 0x7F), (e >> 8) & 1u);
+        }
         synth->extIn = input ? static_cast<double>(input[i]) : 0.0;
         out[i] = static_cast<float>(synth->sample());
         loudest = std::max(loudest, std::fabs(out[i]));

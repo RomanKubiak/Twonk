@@ -51,13 +51,10 @@ int main()
 
     seq.setLength(5);
     seq.setDivision(4);
-    seq.setPlaysNotes(true);
-    seq.setNoteGateBus(2);
-    seq.setVoice(2);
-    seq.row(0).dest = Seq1601::Dest::vco2Pitch;   // the last of the destinations, so a clamp would show
-    seq.row(1).dest = Seq1601::Dest::param;
-    seq.row(1).param = 19;
-    seq.row(1).amount = 0.25f;
+    seq.setEnabled(false);
+    seq.row(0).target = Seq1601::tb4;   // the last of the engines, so a clamp would show
+    seq.row(0).gateBus = 2;
+    seq.row(1).target = Seq1601::evoB;
     seq.row(0).cv[3] = 0.75f;
     seq.setGate(1, 2, true);
     seq.setGate(0, 0, false);
@@ -71,13 +68,8 @@ int main()
     ck("the file carries the notes", saved.find("note 0 0 60 4 100") != std::string::npos);
     ck("the file carries a muted voice", saved.find("roll 1 ") != std::string::npos &&
                                          saved.find("roll 1 16 2 1") != std::string::npos);
-    ck("the file carries an edited patch value", saved.find("patch 0 19 12345") != std::string::npos);
-    ck("a global is written once, not per voice", saved.find("patch g ") != std::string::npos);
-
-    // defaults are left out, so the file stays small and a new parameter takes its default
-    ck("untouched parameters are not written",
-       saved.find("patch 2 ") == std::string::npos);
-    ck("an edited mod slot is written", saved.find("patch 1 ") != std::string::npos);
+    // the board's patches are the CTRLR page's ODDY instances' parameters now: not written here
+    ck("the file carries no odyssey patch lines", saved.find("patch ") == std::string::npos);
 
     // --- load it back into a fresh state ------------------------------------
     Sequencer sequencer2;
@@ -91,7 +83,14 @@ int main()
     SynthPatches patches2;
     Seq1601 seq2;
     Session session2(sequencer2, params2, packs2, video2, synth2, patches2, seq2);
-    session2.apply(saved);
+    // an old session's patch lines still read (the App brings them across to the ODDY instances)
+    const auto id = [](odyssey::Param p) { return std::to_string(static_cast<unsigned>(p)); };
+    const std::string old = saved + "patch 0 " + id(odyssey::Param::cutoff) + " 12345\n" + "patch 1 " + id(odyssey::Param::reso) + " 54321\n" +
+                            "patch g " + id(odyssey::Param::master) + " 1000\n" +
+                            "patch 1 " + id(odyssey::modDepthParam(SynthPatches::slotVco1Fm)) + " 40000\n" +
+                            "patch 1 " + id(odyssey::modSrcParam(SynthPatches::slotVco1Fm)) + " 9000\n";
+    session2.apply(old);
+    ck("an old session's patch lines are counted, for the App to bring across", session2.legacyPatchLines() == 5);
 
     ck("the roll length came back", synth2.pattern(0).length() == 32);
     ck("the division came back", synth2.pattern(0).division() == 4);
@@ -123,12 +122,10 @@ int main()
        patches2.raw(2, odyssey::Param::master) == 1000);
 
     ck("the sequencer's settings came back",
-       seq2.length() == 5 && seq2.division() == 4 && seq2.playsNotes() &&
-       seq2.noteGateBus() == 2 && seq2.voice() == 2);
-    ck("a row's destination and depth came back",
-       seq2.row(1).dest == Seq1601::Dest::param && seq2.row(1).param == 19 &&
-       seq2.row(1).amount == 0.25f);
-    ck("an oscillator destination came back", seq2.row(0).dest == Seq1601::Dest::vco2Pitch);
+       seq2.length() == 5 && seq2.division() == 4 && !seq2.enabled());
+    ck("each output's engine and gate bus came back",
+       seq2.row(0).target == Seq1601::tb4 && seq2.row(0).gateBus == 2 && seq2.row(1).target == Seq1601::evoB &&
+           seq2.row(1).gateBus == 0);
     ck("a stage voltage came back", seq2.row(0).cv[3] == 0.75f);
     ck("the gates came back", seq2.gate(1, 2) && !seq2.gate(0, 0) && seq2.gate(0, 1));
     ck("a gate on the upper eight came back", seq2.gate(2, 11));
@@ -149,12 +146,32 @@ int main()
                                    odyssey::paramInfo(odyssey::Param::cutoff)->def));
     ck("and unmutes", !synth2.muted(1));
     ck("and puts the sequencer back to how it starts",
-       !seq2.playsNotes() && seq2.length() == 8 &&
+       seq2.enabled() && seq2.length() == 8 &&
        seq2.mode() == Seq1601::Mode::split && seq2.order() == Seq1601::Order::sequential &&
        seq2.bus3() == Seq1601::Bus3::off &&
-       seq2.row(1).dest == Seq1601::Dest::off && seq2.gate(0, 0));
+       seq2.row(1).target == Seq1601::off && seq2.gate(0, 0));
     ck("a bulk change is noticed, so the board gets resent",
        patches2.generation() > 0);
+
+    // --- an old session's six-way DIVs come back on the 17-step table, at the same timing ---
+    {
+        using odyssey::Param;
+        const auto six = [](int i) { return std::to_string(odyssey::paramFromValue(*odyssey::paramInfo(Param::lfoDiv), static_cast<float>(i))); };
+        const std::string old = "patch 1 " + std::to_string(static_cast<unsigned>(Param::lfoDiv)) + " " + six(1) + "\n" +   // ran an 8th
+                                "patch 1 " + std::to_string(static_cast<unsigned>(Param::shDiv)) + " " + six(3) + "\n";      // 1/8
+        session2.apply(old);
+        const auto index = [&](Param id) {
+            const odyssey::ParamInfo* info = odyssey::paramInfo(id);
+            return odyssey::choiceOf(patches2.raw(1, id), static_cast<int>(info->max) + 1);
+        };
+        ck("an old LFO DIV is carried onto the new table (1 was an 8th)", index(Param::lfoDivision) == 11);
+        ck("an old S&H DIV too (1/8)", index(Param::shDivision) == 11);
+        ck("one it did not have stays at its default (RT RATE 1/1)", index(Param::retrigDivision) == 2);
+        const std::string both = old + "patch 1 " + std::to_string(static_cast<unsigned>(Param::lfoDivision)) + " " +
+                                 std::to_string(odyssey::paramFromValue(*odyssey::paramInfo(Param::lfoDivision), 3.0f)) + "\n";
+        session2.apply(both);
+        ck("a session with the new division keeps it, whatever its old DIV says", index(Param::lfoDivision) == 3);
+    }
 
     // --- junk must not be taken seriously -----------------------------------
     session2.apply("note 99 0 60 1 100\npatch 9 19 100\npatch 0 60000 5\nroll 7 8 2 0\n");
@@ -183,7 +200,7 @@ int main()
         level.set(-12.0f);
         sy.pattern(0).add(0, 60, 4, 100);
         pa.set(0, odyssey::Param::cutoff, 12345);
-        sq.row(0).dest = Seq1601::Dest::vco1Pitch;
+        sq.row(0).target = Seq1601::oddy2;
         const unsigned before = pa.generation();
 
         s.applyEmpty();
@@ -197,7 +214,7 @@ int main()
                odyssey::paramFromValue(*odyssey::paramInfo(odyssey::Param::cutoff),
                                        odyssey::paramInfo(odyssey::Param::cutoff)->def));
         ck("and the board is told", pa.generation() != before);
-        ck("the 1601 starts over", sq.row(0).dest == Seq1601::Dest::off);
+        ck("the 1601 starts over", sq.row(0).target == Seq1601::off);
         std::string unused;
         ck("and the empty state counts as saved", !s.captureIfChanged(unused));
         const int added = seqr.addTrack(Sequencer::Kind::sampler);

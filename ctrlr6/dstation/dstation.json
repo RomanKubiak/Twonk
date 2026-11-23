@@ -1,0 +1,1567 @@
+{
+  "format": "ctrlr6",
+  "version": 1,
+  "device": {
+    "id": "dstation",
+    "name": "D Station",
+    "manufacturer": "Novation",
+    "model": "DrumStation / D Station",
+    "channel": 10,
+    "programs": 40
+  },
+  "midi": {
+    "parameters": [
+      {
+        "id": "volume",
+        "name": "Volume",
+        "type": "cc",
+        "number": 7,
+        "default": 100
+      },
+      {
+        "id": "tr808_bass_drum_front_cut",
+        "name": "808 Bass Drum Front Cut",
+        "type": "cc",
+        "number": 20,
+        "default": 0
+      },
+      {
+        "id": "tr808_bass_drum_pan",
+        "name": "808 Bass Drum Pan",
+        "type": "cc",
+        "number": 21,
+        "default": 64,
+        "center": 64
+      },
+      {
+        "id": "tr808_bass_drum_dist",
+        "name": "808 Bass Drum Dist",
+        "type": "cc",
+        "number": 22,
+        "default": 0
+      },
+      {
+        "id": "tr808_bass_drum_tune",
+        "name": "808 Bass Drum Tune",
+        "type": "cc",
+        "number": 23,
+        "default": 64
+      },
+      {
+        "id": "tr808_bass_drum_tone",
+        "name": "808 Bass Drum Tone",
+        "type": "cc",
+        "number": 24,
+        "default": 64
+      },
+      {
+        "id": "tr808_bass_drum_decay",
+        "name": "808 Bass Drum Decay",
+        "type": "cc",
+        "number": 25,
+        "default": 64
+      },
+      {
+        "id": "tr808_snare_drum_front_cut",
+        "name": "808 Snare Drum Front Cut",
+        "type": "cc",
+        "number": 26,
+        "default": 0
+      },
+      {
+        "id": "tr808_snare_drum_pan",
+        "name": "808 Snare Drum Pan",
+        "type": "cc",
+        "number": 27,
+        "default": 64,
+        "center": 64
+      },
+      {
+        "id": "tr808_snare_drum_dist",
+        "name": "808 Snare Drum Dist",
+        "type": "cc",
+        "number": 28,
+        "default": 0
+      },
+      {
+        "id": "tr808_snare_drum_tune",
+        "name": "808 Snare Drum Tune",
+        "type": "cc",
+        "number": 29,
+        "default": 64
+      },
+      {
+        "id": "tr808_snare_drum_tone",
+        "name": "808 Snare Drum Tone",
+        "type": "cc",
+        "number": 30,
+        "default": 64
+      },
+      {
+        "id": "tr808_snare_drum_snappy",
+        "name": "808 Snare Drum Snappy",
+        "type": "cc",
+        "number": 31,
+        "default": 64
+      },
+      {
+        "id": "tr808_low_tom_front_cut",
+        "name": "808 Low Tom Front Cut",
+        "type": "cc",
+        "number": 32,
+        "default": 0
+      },
+      {
+        "id": "tr808_low_tom_pan",
+        "name": "808 Low Tom Pan",
+        "type": "cc",
+        "number": 33,
+        "default": 64,
+        "center": 64
+      },
+      {
+        "id": "tr808_low_tom_dist",
+        "name": "808 Low Tom Dist",
+        "type": "cc",
+        "number": 34,
+        "default": 0
+      },
+      {
+        "id": "tr808_low_tom_tune",
+        "name": "808 Low Tom Tune",
+        "type": "cc",
+        "number": 35,
+        "default": 64
+      },
+      {
+        "id": "tr808_low_tom_decay",
+        "name": "808 Low Tom Decay",
+        "type": "cc",
+        "number": 36,
+        "default": 64
+      },
+      {
+        "id": "tr808_mid_tom_front_cut",
+        "name": "808 Mid Tom Front Cut",
+        "type": "cc",
+        "number": 37,
+        "default": 0
+      },
+      {
+        "id": "tr808_mid_tom_pan",
+        "name": "808 Mid Tom Pan",
+        "type": "cc",
+        "number": 38,
+        "default": 64,
+        "center": 64
+      },
+      {
+        "id": "tr808_mid_tom_dist",
+        "name": "808 Mid Tom Dist",
+        "type": "cc",
+        "number": 39,
+        "default": 0
+      },
+      {
+        "id": "tr808_mid_tom_tune",
+        "name": "808 Mid Tom Tune",
+        "type": "cc",
+        "number": 40,
+        "default": 64
+      },
+      {
+        "id": "tr808_mid_tom_decay",
+        "name": "808 Mid Tom Decay",
+        "type": "cc",
+        "number": 41,
+        "default": 64
+      },
+      {
+        "id": "tr808_high_tom_front_cut",
+        "name": "808 High Tom Front Cut",
+        "type": "cc",
+        "number": 42,
+        "default": 0
+      },
+      {
+        "id": "tr808_high_tom_pan",
+        "name": "808 High Tom Pan",
+        "type": "cc",
+        "number": 43,
+        "default": 64,
+        "center": 64
+      },
+      {
+        "id": "tr808_high_tom_dist",
+        "name": "808 High Tom Dist",
+        "type": "cc",
+        "number": 44,
+        "default": 0
+      },
+      {
+        "id": "tr808_high_tom_tune",
+        "name": "808 High Tom Tune",
+        "type": "cc",
+        "number": 45,
+        "default": 64
+      },
+      {
+        "id": "tr808_high_tom_decay",
+        "name": "808 High Tom Decay",
+        "type": "cc",
+        "number": 46,
+        "default": 64
+      },
+      {
+        "id": "tr808_rim_shot_pan",
+        "name": "808 Rim Shot Pan",
+        "type": "cc",
+        "number": 47,
+        "default": 64,
+        "center": 64
+      },
+      {
+        "id": "tr808_rim_shot_tune",
+        "name": "808 Rim Shot Tune",
+        "type": "cc",
+        "number": 48,
+        "default": 64
+      },
+      {
+        "id": "tr808_hand_clap_pan",
+        "name": "808 Hand Clap Pan",
+        "type": "cc",
+        "number": 49,
+        "default": 64,
+        "center": 64
+      },
+      {
+        "id": "tr808_hand_clap_tune",
+        "name": "808 Hand Clap Tune",
+        "type": "cc",
+        "number": 50,
+        "default": 64
+      },
+      {
+        "id": "tr808_cowbell_pan",
+        "name": "808 Cowbell Pan",
+        "type": "cc",
+        "number": 51,
+        "default": 64,
+        "center": 64
+      },
+      {
+        "id": "tr808_cowbell_dist",
+        "name": "808 Cowbell Dist",
+        "type": "cc",
+        "number": 52,
+        "default": 0
+      },
+      {
+        "id": "tr808_cowbell_tune",
+        "name": "808 Cowbell Tune",
+        "type": "cc",
+        "number": 53,
+        "default": 64
+      },
+      {
+        "id": "tr808_closed_hihat_pan",
+        "name": "808 Closed Hihat Pan",
+        "type": "cc",
+        "number": 54,
+        "default": 64,
+        "center": 64
+      },
+      {
+        "id": "tr808_closed_hihat_tune",
+        "name": "808 Closed Hihat Tune",
+        "type": "cc",
+        "number": 55,
+        "default": 64
+      },
+      {
+        "id": "tr808_closed_hihat_decay",
+        "name": "808 Closed Hihat Decay",
+        "type": "cc",
+        "number": 56,
+        "default": 64
+      },
+      {
+        "id": "tr808_open_hihat_pan",
+        "name": "808 Open Hihat Pan",
+        "type": "cc",
+        "number": 57,
+        "default": 64,
+        "center": 64
+      },
+      {
+        "id": "tr808_open_hihat_tune",
+        "name": "808 Open Hihat Tune",
+        "type": "cc",
+        "number": 58,
+        "default": 64
+      },
+      {
+        "id": "tr808_open_hihat_decay",
+        "name": "808 Open Hihat Decay",
+        "type": "cc",
+        "number": 59,
+        "default": 64
+      },
+      {
+        "id": "tr808_crash_pan",
+        "name": "808 Crash Pan",
+        "type": "cc",
+        "number": 60,
+        "default": 64,
+        "center": 64
+      },
+      {
+        "id": "tr808_crash_tone",
+        "name": "808 Crash Tone",
+        "type": "cc",
+        "number": 61,
+        "default": 64
+      },
+      {
+        "id": "tr808_crash_decay",
+        "name": "808 Crash Decay",
+        "type": "cc",
+        "number": 62,
+        "default": 64
+      },
+      {
+        "id": "tr808_low_conga_pan",
+        "name": "808 Low Conga Pan",
+        "type": "cc",
+        "number": 63,
+        "default": 64,
+        "center": 64
+      },
+      {
+        "id": "tr808_low_conga_dist",
+        "name": "808 Low Conga Dist",
+        "type": "cc",
+        "number": 64,
+        "default": 0
+      },
+      {
+        "id": "tr808_low_conga_tune",
+        "name": "808 Low Conga Tune",
+        "type": "cc",
+        "number": 65,
+        "default": 64
+      },
+      {
+        "id": "tr808_mid_conga_pan",
+        "name": "808 Mid Conga Pan",
+        "type": "cc",
+        "number": 66,
+        "default": 64,
+        "center": 64
+      },
+      {
+        "id": "tr808_mid_conga_dist",
+        "name": "808 Mid Conga Dist",
+        "type": "cc",
+        "number": 67,
+        "default": 0
+      },
+      {
+        "id": "tr808_mid_conga_tune",
+        "name": "808 Mid Conga Tune",
+        "type": "cc",
+        "number": 68,
+        "default": 64
+      },
+      {
+        "id": "tr808_high_conga_pan",
+        "name": "808 High Conga Pan",
+        "type": "cc",
+        "number": 69,
+        "default": 64,
+        "center": 64
+      },
+      {
+        "id": "tr808_high_conga_dist",
+        "name": "808 High Conga Dist",
+        "type": "cc",
+        "number": 70,
+        "default": 0
+      },
+      {
+        "id": "tr808_high_conga_tune",
+        "name": "808 High Conga Tune",
+        "type": "cc",
+        "number": 71,
+        "default": 64
+      },
+      {
+        "id": "tr808_maracas_pan",
+        "name": "808 Maracas Pan",
+        "type": "cc",
+        "number": 72,
+        "default": 64,
+        "center": 64
+      },
+      {
+        "id": "tr808_maracas_tune",
+        "name": "808 Maracas Tune",
+        "type": "cc",
+        "number": 73,
+        "default": 64
+      },
+      {
+        "id": "tr808_claves_pan",
+        "name": "808 Claves Pan",
+        "type": "cc",
+        "number": 74,
+        "default": 64,
+        "center": 64
+      },
+      {
+        "id": "tr808_claves_tune",
+        "name": "808 Claves Tune",
+        "type": "cc",
+        "number": 75,
+        "default": 64
+      },
+      {
+        "id": "tr909_bass_drum_front_cut",
+        "name": "909 Bass Drum Front Cut",
+        "type": "cc",
+        "number": 105,
+        "default": 0
+      },
+      {
+        "id": "tr909_bass_drum_pan",
+        "name": "909 Bass Drum Pan",
+        "type": "cc",
+        "number": 106,
+        "default": 64,
+        "center": 64
+      },
+      {
+        "id": "tr909_bass_drum_dist",
+        "name": "909 Bass Drum Dist",
+        "type": "cc",
+        "number": 107,
+        "default": 0
+      },
+      {
+        "id": "tr909_bass_drum_tune",
+        "name": "909 Bass Drum Tune",
+        "type": "cc",
+        "number": 76,
+        "default": 64
+      },
+      {
+        "id": "tr909_bass_drum_attack",
+        "name": "909 Bass Drum Attack",
+        "type": "cc",
+        "number": 77,
+        "default": 64
+      },
+      {
+        "id": "tr909_bass_drum_decay",
+        "name": "909 Bass Drum Decay",
+        "type": "cc",
+        "number": 78,
+        "default": 64
+      },
+      {
+        "id": "tr909_snare_drum_front_cut",
+        "name": "909 Snare Drum Front Cut",
+        "type": "cc",
+        "number": 108,
+        "default": 0
+      },
+      {
+        "id": "tr909_snare_drum_pan",
+        "name": "909 Snare Drum Pan",
+        "type": "cc",
+        "number": 109,
+        "default": 64,
+        "center": 64
+      },
+      {
+        "id": "tr909_snare_drum_dist",
+        "name": "909 Snare Drum Dist",
+        "type": "cc",
+        "number": 110,
+        "default": 0
+      },
+      {
+        "id": "tr909_snare_drum_tune",
+        "name": "909 Snare Drum Tune",
+        "type": "cc",
+        "number": 79,
+        "default": 64
+      },
+      {
+        "id": "tr909_snare_drum_tone",
+        "name": "909 Snare Drum Tone",
+        "type": "cc",
+        "number": 80,
+        "default": 64
+      },
+      {
+        "id": "tr909_snare_drum_snappy",
+        "name": "909 Snare Drum Snappy",
+        "type": "cc",
+        "number": 81,
+        "default": 64
+      },
+      {
+        "id": "tr909_low_tom_front_cut",
+        "name": "909 Low Tom Front Cut",
+        "type": "cc",
+        "number": 82,
+        "default": 0
+      },
+      {
+        "id": "tr909_low_tom_pan",
+        "name": "909 Low Tom Pan",
+        "type": "cc",
+        "number": 83,
+        "default": 64,
+        "center": 64
+      },
+      {
+        "id": "tr909_low_tom_dist",
+        "name": "909 Low Tom Dist",
+        "type": "cc",
+        "number": 84,
+        "default": 0
+      },
+      {
+        "id": "tr909_low_tom_tune",
+        "name": "909 Low Tom Tune",
+        "type": "cc",
+        "number": 85,
+        "default": 64
+      },
+      {
+        "id": "tr909_low_tom_decay",
+        "name": "909 Low Tom Decay",
+        "type": "cc",
+        "number": 86,
+        "default": 64
+      },
+      {
+        "id": "tr909_mid_tom_front_cut",
+        "name": "909 Mid Tom Front Cut",
+        "type": "cc",
+        "number": 87,
+        "default": 0
+      },
+      {
+        "id": "tr909_mid_tom_pan",
+        "name": "909 Mid Tom Pan",
+        "type": "cc",
+        "number": 88,
+        "default": 64,
+        "center": 64
+      },
+      {
+        "id": "tr909_mid_tom_dist",
+        "name": "909 Mid Tom Dist",
+        "type": "cc",
+        "number": 89,
+        "default": 0
+      },
+      {
+        "id": "tr909_mid_tom_tune",
+        "name": "909 Mid Tom Tune",
+        "type": "cc",
+        "number": 90,
+        "default": 64
+      },
+      {
+        "id": "tr909_mid_tom_decay",
+        "name": "909 Mid Tom Decay",
+        "type": "cc",
+        "number": 91,
+        "default": 64
+      },
+      {
+        "id": "tr909_high_tom_front_cut",
+        "name": "909 High Tom Front Cut",
+        "type": "cc",
+        "number": 92,
+        "default": 0
+      },
+      {
+        "id": "tr909_high_tom_pan",
+        "name": "909 High Tom Pan",
+        "type": "cc",
+        "number": 93,
+        "default": 64,
+        "center": 64
+      },
+      {
+        "id": "tr909_high_tom_dist",
+        "name": "909 High Tom Dist",
+        "type": "cc",
+        "number": 94,
+        "default": 0
+      },
+      {
+        "id": "tr909_high_tom_tune",
+        "name": "909 High Tom Tune",
+        "type": "cc",
+        "number": 95,
+        "default": 64
+      },
+      {
+        "id": "tr909_high_tom_decay",
+        "name": "909 High Tom Decay",
+        "type": "cc",
+        "number": 96,
+        "default": 64
+      },
+      {
+        "id": "tr909_rim_shot_pan",
+        "name": "909 Rim Shot Pan",
+        "type": "cc",
+        "number": 97,
+        "default": 64,
+        "center": 64
+      },
+      {
+        "id": "tr909_rim_shot_tune",
+        "name": "909 Rim Shot Tune",
+        "type": "cc",
+        "number": 98,
+        "default": 64
+      },
+      {
+        "id": "tr909_hand_clap_pan",
+        "name": "909 Hand Clap Pan",
+        "type": "cc",
+        "number": 99,
+        "default": 64,
+        "center": 64
+      },
+      {
+        "id": "tr909_hand_clap_tune",
+        "name": "909 Hand Clap Tune",
+        "type": "cc",
+        "number": 100,
+        "default": 64
+      },
+      {
+        "id": "tr909_closed_hihat_pan",
+        "name": "909 Closed Hihat Pan",
+        "type": "cc",
+        "number": 111,
+        "default": 64,
+        "center": 64
+      },
+      {
+        "id": "tr909_closed_hihat_dist",
+        "name": "909 Closed Hihat Dist",
+        "type": "cc",
+        "number": 101,
+        "default": 0
+      },
+      {
+        "id": "tr909_closed_hihat_tune",
+        "name": "909 Closed Hihat Tune",
+        "type": "cc",
+        "number": 102,
+        "default": 64
+      },
+      {
+        "id": "tr909_closed_hihat_decay",
+        "name": "909 Closed Hihat Decay",
+        "type": "cc",
+        "number": 103,
+        "default": 64
+      },
+      {
+        "id": "tr909_open_hihat_pan",
+        "name": "909 Open Hihat Pan",
+        "type": "cc",
+        "number": 112,
+        "default": 64,
+        "center": 64
+      },
+      {
+        "id": "tr909_open_hihat_tune",
+        "name": "909 Open Hihat Tune",
+        "type": "cc",
+        "number": 104,
+        "default": 64
+      },
+      {
+        "id": "tr909_open_hihat_decay",
+        "name": "909 Open Hihat Decay",
+        "type": "cc",
+        "number": 113,
+        "default": 64
+      },
+      {
+        "id": "tr909_crash_pan",
+        "name": "909 Crash Pan",
+        "type": "cc",
+        "number": 114,
+        "default": 64,
+        "center": 64
+      },
+      {
+        "id": "tr909_crash_tune",
+        "name": "909 Crash Tune",
+        "type": "cc",
+        "number": 115,
+        "default": 64
+      },
+      {
+        "id": "tr909_crash_decay",
+        "name": "909 Crash Decay",
+        "type": "cc",
+        "number": 116,
+        "default": 64
+      },
+      {
+        "id": "tr909_ride_pan",
+        "name": "909 Ride Pan",
+        "type": "cc",
+        "number": 117,
+        "default": 64,
+        "center": 64
+      },
+      {
+        "id": "tr909_ride_tune",
+        "name": "909 Ride Tune",
+        "type": "cc",
+        "number": 118,
+        "default": 64
+      },
+      {
+        "id": "tr909_ride_decay",
+        "name": "909 Ride Decay",
+        "type": "cc",
+        "number": 119,
+        "default": 64
+      }
+    ]
+  },
+  "ui": {
+    "targets": [
+      {
+        "name": "desktop",
+        "width": 1920,
+        "height": 1080,
+        "capabilities": [
+          "mouse",
+          "keyboard",
+          "hover"
+        ]
+      },
+      {
+        "name": "touch",
+        "width": 1280,
+        "height": 800,
+        "capabilities": [
+          "touch",
+          "multitouch"
+        ]
+      },
+      {
+        "name": "plugin",
+        "width": 1200,
+        "height": 760,
+        "capabilities": [
+          "mouse",
+          "host-automation"
+        ]
+      }
+    ],
+    "resources": {
+      "icon": "icon.svg"
+    },
+    "noteMaps": [
+      "GM 808",
+      "GM 909"
+    ],
+    "pages": [
+      {
+        "name": "KITS",
+        "panels": [
+          {
+            "title": "TR-808",
+            "ink": "#f2e8d1",
+            "background": "#1f1f21",
+            "accent": "#f07824",
+            "width": 0.56,
+            "groups": [
+              {
+                "title": "BASS DRUM",
+                "notes": [
+                  36,
+                  24
+                ],
+                "controls": [
+                  {
+                    "param": "tr808_bass_drum_front_cut",
+                    "label": "FRONT CUT",
+                    "style": "red"
+                  },
+                  {
+                    "param": "tr808_bass_drum_pan",
+                    "label": "PAN",
+                    "style": "dark"
+                  },
+                  {
+                    "param": "tr808_bass_drum_dist",
+                    "label": "DIST",
+                    "style": "brown"
+                  },
+                  {
+                    "param": "tr808_bass_drum_tune",
+                    "label": "TUNE",
+                    "style": "silver"
+                  },
+                  {
+                    "param": "tr808_bass_drum_tone",
+                    "label": "TONE",
+                    "style": "green"
+                  },
+                  {
+                    "param": "tr808_bass_drum_decay",
+                    "label": "DECAY",
+                    "style": "blue"
+                  }
+                ]
+              },
+              {
+                "title": "SNARE DRUM",
+                "notes": [
+                  38,
+                  26
+                ],
+                "controls": [
+                  {
+                    "param": "tr808_snare_drum_front_cut",
+                    "label": "FRONT CUT",
+                    "style": "red"
+                  },
+                  {
+                    "param": "tr808_snare_drum_pan",
+                    "label": "PAN",
+                    "style": "dark"
+                  },
+                  {
+                    "param": "tr808_snare_drum_dist",
+                    "label": "DIST",
+                    "style": "brown"
+                  },
+                  {
+                    "param": "tr808_snare_drum_tune",
+                    "label": "TUNE",
+                    "style": "silver"
+                  },
+                  {
+                    "param": "tr808_snare_drum_tone",
+                    "label": "TONE",
+                    "style": "green"
+                  },
+                  {
+                    "param": "tr808_snare_drum_snappy",
+                    "label": "SNAPPY",
+                    "style": "green"
+                  }
+                ]
+              },
+              {
+                "title": "LOW TOM",
+                "notes": [
+                  41,
+                  28
+                ],
+                "controls": [
+                  {
+                    "param": "tr808_low_tom_front_cut",
+                    "label": "FRONT CUT",
+                    "style": "red"
+                  },
+                  {
+                    "param": "tr808_low_tom_pan",
+                    "label": "PAN",
+                    "style": "dark"
+                  },
+                  {
+                    "param": "tr808_low_tom_dist",
+                    "label": "DIST",
+                    "style": "brown"
+                  },
+                  {
+                    "param": "tr808_low_tom_tune",
+                    "label": "TUNE",
+                    "style": "silver"
+                  },
+                  {
+                    "param": "tr808_low_tom_decay",
+                    "label": "DECAY",
+                    "style": "blue"
+                  }
+                ]
+              },
+              {
+                "title": "MID TOM",
+                "notes": [
+                  45,
+                  29
+                ],
+                "controls": [
+                  {
+                    "param": "tr808_mid_tom_front_cut",
+                    "label": "FRONT CUT",
+                    "style": "red"
+                  },
+                  {
+                    "param": "tr808_mid_tom_pan",
+                    "label": "PAN",
+                    "style": "dark"
+                  },
+                  {
+                    "param": "tr808_mid_tom_dist",
+                    "label": "DIST",
+                    "style": "brown"
+                  },
+                  {
+                    "param": "tr808_mid_tom_tune",
+                    "label": "TUNE",
+                    "style": "silver"
+                  },
+                  {
+                    "param": "tr808_mid_tom_decay",
+                    "label": "DECAY",
+                    "style": "blue"
+                  }
+                ]
+              },
+              {
+                "title": "HIGH TOM",
+                "notes": [
+                  48,
+                  31
+                ],
+                "controls": [
+                  {
+                    "param": "tr808_high_tom_front_cut",
+                    "label": "FRONT CUT",
+                    "style": "red"
+                  },
+                  {
+                    "param": "tr808_high_tom_pan",
+                    "label": "PAN",
+                    "style": "dark"
+                  },
+                  {
+                    "param": "tr808_high_tom_dist",
+                    "label": "DIST",
+                    "style": "brown"
+                  },
+                  {
+                    "param": "tr808_high_tom_tune",
+                    "label": "TUNE",
+                    "style": "silver"
+                  },
+                  {
+                    "param": "tr808_high_tom_decay",
+                    "label": "DECAY",
+                    "style": "blue"
+                  }
+                ]
+              },
+              {
+                "title": "RIM SHOT",
+                "notes": [
+                  37,
+                  25
+                ],
+                "controls": [
+                  {
+                    "param": "tr808_rim_shot_pan",
+                    "label": "PAN",
+                    "style": "dark"
+                  },
+                  {
+                    "param": "tr808_rim_shot_tune",
+                    "label": "TUNE",
+                    "style": "silver"
+                  }
+                ]
+              },
+              {
+                "title": "HAND CLAP",
+                "notes": [
+                  39,
+                  27
+                ],
+                "controls": [
+                  {
+                    "param": "tr808_hand_clap_pan",
+                    "label": "PAN",
+                    "style": "dark"
+                  },
+                  {
+                    "param": "tr808_hand_clap_tune",
+                    "label": "TUNE",
+                    "style": "silver"
+                  }
+                ]
+              },
+              {
+                "title": "COWBELL",
+                "notes": [
+                  56,
+                  56
+                ],
+                "controls": [
+                  {
+                    "param": "tr808_cowbell_pan",
+                    "label": "PAN",
+                    "style": "dark"
+                  },
+                  {
+                    "param": "tr808_cowbell_dist",
+                    "label": "DIST",
+                    "style": "brown"
+                  },
+                  {
+                    "param": "tr808_cowbell_tune",
+                    "label": "TUNE",
+                    "style": "silver"
+                  }
+                ]
+              },
+              {
+                "title": "CLOSED HIHAT",
+                "notes": [
+                  42,
+                  30
+                ],
+                "controls": [
+                  {
+                    "param": "tr808_closed_hihat_pan",
+                    "label": "PAN",
+                    "style": "dark"
+                  },
+                  {
+                    "param": "tr808_closed_hihat_tune",
+                    "label": "TUNE",
+                    "style": "silver"
+                  },
+                  {
+                    "param": "tr808_closed_hihat_decay",
+                    "label": "DECAY",
+                    "style": "blue"
+                  }
+                ]
+              },
+              {
+                "title": "OPEN HIHAT",
+                "notes": [
+                  46,
+                  -1
+                ],
+                "controls": [
+                  {
+                    "param": "tr808_open_hihat_pan",
+                    "label": "PAN",
+                    "style": "dark"
+                  },
+                  {
+                    "param": "tr808_open_hihat_tune",
+                    "label": "TUNE",
+                    "style": "silver"
+                  },
+                  {
+                    "param": "tr808_open_hihat_decay",
+                    "label": "DECAY",
+                    "style": "blue"
+                  }
+                ]
+              },
+              {
+                "title": "CRASH",
+                "notes": [
+                  49,
+                  32
+                ],
+                "controls": [
+                  {
+                    "param": "tr808_crash_pan",
+                    "label": "PAN",
+                    "style": "dark"
+                  },
+                  {
+                    "param": "tr808_crash_tone",
+                    "label": "TONE",
+                    "style": "green"
+                  },
+                  {
+                    "param": "tr808_crash_decay",
+                    "label": "DECAY",
+                    "style": "blue"
+                  }
+                ]
+              },
+              {
+                "title": "LOW CONGA",
+                "notes": [
+                  64,
+                  64
+                ],
+                "controls": [
+                  {
+                    "param": "tr808_low_conga_pan",
+                    "label": "PAN",
+                    "style": "dark"
+                  },
+                  {
+                    "param": "tr808_low_conga_dist",
+                    "label": "DIST",
+                    "style": "brown"
+                  },
+                  {
+                    "param": "tr808_low_conga_tune",
+                    "label": "TUNE",
+                    "style": "silver"
+                  }
+                ]
+              },
+              {
+                "title": "MID CONGA",
+                "notes": [
+                  63,
+                  63
+                ],
+                "controls": [
+                  {
+                    "param": "tr808_mid_conga_pan",
+                    "label": "PAN",
+                    "style": "dark"
+                  },
+                  {
+                    "param": "tr808_mid_conga_dist",
+                    "label": "DIST",
+                    "style": "brown"
+                  },
+                  {
+                    "param": "tr808_mid_conga_tune",
+                    "label": "TUNE",
+                    "style": "silver"
+                  }
+                ]
+              },
+              {
+                "title": "HIGH CONGA",
+                "notes": [
+                  62,
+                  62
+                ],
+                "controls": [
+                  {
+                    "param": "tr808_high_conga_pan",
+                    "label": "PAN",
+                    "style": "dark"
+                  },
+                  {
+                    "param": "tr808_high_conga_dist",
+                    "label": "DIST",
+                    "style": "brown"
+                  },
+                  {
+                    "param": "tr808_high_conga_tune",
+                    "label": "TUNE",
+                    "style": "silver"
+                  }
+                ]
+              },
+              {
+                "title": "MARACAS",
+                "notes": [
+                  70,
+                  70
+                ],
+                "controls": [
+                  {
+                    "param": "tr808_maracas_pan",
+                    "label": "PAN",
+                    "style": "dark"
+                  },
+                  {
+                    "param": "tr808_maracas_tune",
+                    "label": "TUNE",
+                    "style": "silver"
+                  }
+                ]
+              },
+              {
+                "title": "CLAVES",
+                "notes": [
+                  75,
+                  75
+                ],
+                "controls": [
+                  {
+                    "param": "tr808_claves_pan",
+                    "label": "PAN",
+                    "style": "dark"
+                  },
+                  {
+                    "param": "tr808_claves_tune",
+                    "label": "TUNE",
+                    "style": "silver"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "TR-909",
+            "ink": "#1a1a1c",
+            "background": "#ccccc7",
+            "accent": "#e24a1e",
+            "width": 0.44,
+            "groups": [
+              {
+                "title": "BASS DRUM",
+                "notes": [
+                  24,
+                  36
+                ],
+                "controls": [
+                  {
+                    "param": "tr909_bass_drum_front_cut",
+                    "label": "FRONT CUT",
+                    "style": "red"
+                  },
+                  {
+                    "param": "tr909_bass_drum_pan",
+                    "label": "PAN",
+                    "style": "dark"
+                  },
+                  {
+                    "param": "tr909_bass_drum_dist",
+                    "label": "DIST",
+                    "style": "brown"
+                  },
+                  {
+                    "param": "tr909_bass_drum_tune",
+                    "label": "TUNE",
+                    "style": "silver"
+                  },
+                  {
+                    "param": "tr909_bass_drum_attack",
+                    "label": "ATTACK",
+                    "style": "green"
+                  },
+                  {
+                    "param": "tr909_bass_drum_decay",
+                    "label": "DECAY",
+                    "style": "blue"
+                  }
+                ]
+              },
+              {
+                "title": "SNARE DRUM",
+                "notes": [
+                  26,
+                  38
+                ],
+                "controls": [
+                  {
+                    "param": "tr909_snare_drum_front_cut",
+                    "label": "FRONT CUT",
+                    "style": "red"
+                  },
+                  {
+                    "param": "tr909_snare_drum_pan",
+                    "label": "PAN",
+                    "style": "dark"
+                  },
+                  {
+                    "param": "tr909_snare_drum_dist",
+                    "label": "DIST",
+                    "style": "brown"
+                  },
+                  {
+                    "param": "tr909_snare_drum_tune",
+                    "label": "TUNE",
+                    "style": "silver"
+                  },
+                  {
+                    "param": "tr909_snare_drum_tone",
+                    "label": "TONE",
+                    "style": "green"
+                  },
+                  {
+                    "param": "tr909_snare_drum_snappy",
+                    "label": "SNAPPY",
+                    "style": "green"
+                  }
+                ]
+              },
+              {
+                "title": "LOW TOM",
+                "notes": [
+                  28,
+                  41
+                ],
+                "controls": [
+                  {
+                    "param": "tr909_low_tom_front_cut",
+                    "label": "FRONT CUT",
+                    "style": "red"
+                  },
+                  {
+                    "param": "tr909_low_tom_pan",
+                    "label": "PAN",
+                    "style": "dark"
+                  },
+                  {
+                    "param": "tr909_low_tom_dist",
+                    "label": "DIST",
+                    "style": "brown"
+                  },
+                  {
+                    "param": "tr909_low_tom_tune",
+                    "label": "TUNE",
+                    "style": "silver"
+                  },
+                  {
+                    "param": "tr909_low_tom_decay",
+                    "label": "DECAY",
+                    "style": "blue"
+                  }
+                ]
+              },
+              {
+                "title": "MID TOM",
+                "notes": [
+                  29,
+                  45
+                ],
+                "controls": [
+                  {
+                    "param": "tr909_mid_tom_front_cut",
+                    "label": "FRONT CUT",
+                    "style": "red"
+                  },
+                  {
+                    "param": "tr909_mid_tom_pan",
+                    "label": "PAN",
+                    "style": "dark"
+                  },
+                  {
+                    "param": "tr909_mid_tom_dist",
+                    "label": "DIST",
+                    "style": "brown"
+                  },
+                  {
+                    "param": "tr909_mid_tom_tune",
+                    "label": "TUNE",
+                    "style": "silver"
+                  },
+                  {
+                    "param": "tr909_mid_tom_decay",
+                    "label": "DECAY",
+                    "style": "blue"
+                  }
+                ]
+              },
+              {
+                "title": "HIGH TOM",
+                "notes": [
+                  31,
+                  48
+                ],
+                "controls": [
+                  {
+                    "param": "tr909_high_tom_front_cut",
+                    "label": "FRONT CUT",
+                    "style": "red"
+                  },
+                  {
+                    "param": "tr909_high_tom_pan",
+                    "label": "PAN",
+                    "style": "dark"
+                  },
+                  {
+                    "param": "tr909_high_tom_dist",
+                    "label": "DIST",
+                    "style": "brown"
+                  },
+                  {
+                    "param": "tr909_high_tom_tune",
+                    "label": "TUNE",
+                    "style": "silver"
+                  },
+                  {
+                    "param": "tr909_high_tom_decay",
+                    "label": "DECAY",
+                    "style": "blue"
+                  }
+                ]
+              },
+              {
+                "title": "RIM SHOT",
+                "notes": [
+                  25,
+                  37
+                ],
+                "controls": [
+                  {
+                    "param": "tr909_rim_shot_pan",
+                    "label": "PAN",
+                    "style": "dark"
+                  },
+                  {
+                    "param": "tr909_rim_shot_tune",
+                    "label": "TUNE",
+                    "style": "silver"
+                  }
+                ]
+              },
+              {
+                "title": "HAND CLAP",
+                "notes": [
+                  27,
+                  39
+                ],
+                "controls": [
+                  {
+                    "param": "tr909_hand_clap_pan",
+                    "label": "PAN",
+                    "style": "dark"
+                  },
+                  {
+                    "param": "tr909_hand_clap_tune",
+                    "label": "TUNE",
+                    "style": "silver"
+                  }
+                ]
+              },
+              {
+                "title": "CLOSED HIHAT",
+                "notes": [
+                  30,
+                  42
+                ],
+                "controls": [
+                  {
+                    "param": "tr909_closed_hihat_pan",
+                    "label": "PAN",
+                    "style": "dark"
+                  },
+                  {
+                    "param": "tr909_closed_hihat_dist",
+                    "label": "DIST",
+                    "style": "brown"
+                  },
+                  {
+                    "param": "tr909_closed_hihat_tune",
+                    "label": "TUNE",
+                    "style": "silver"
+                  },
+                  {
+                    "param": "tr909_closed_hihat_decay",
+                    "label": "DECAY",
+                    "style": "blue"
+                  }
+                ]
+              },
+              {
+                "title": "OPEN HIHAT",
+                "notes": [
+                  34,
+                  46
+                ],
+                "controls": [
+                  {
+                    "param": "tr909_open_hihat_pan",
+                    "label": "PAN",
+                    "style": "dark"
+                  },
+                  {
+                    "param": "tr909_open_hihat_tune",
+                    "label": "TUNE",
+                    "style": "silver"
+                  },
+                  {
+                    "param": "tr909_open_hihat_decay",
+                    "label": "DECAY",
+                    "style": "blue"
+                  }
+                ]
+              },
+              {
+                "title": "CRASH",
+                "notes": [
+                  32,
+                  49
+                ],
+                "controls": [
+                  {
+                    "param": "tr909_crash_pan",
+                    "label": "PAN",
+                    "style": "dark"
+                  },
+                  {
+                    "param": "tr909_crash_tune",
+                    "label": "TUNE",
+                    "style": "silver"
+                  },
+                  {
+                    "param": "tr909_crash_decay",
+                    "label": "DECAY",
+                    "style": "blue"
+                  }
+                ]
+              },
+              {
+                "title": "RIDE",
+                "notes": [
+                  33,
+                  51
+                ],
+                "controls": [
+                  {
+                    "param": "tr909_ride_pan",
+                    "label": "PAN",
+                    "style": "dark"
+                  },
+                  {
+                    "param": "tr909_ride_tune",
+                    "label": "TUNE",
+                    "style": "silver"
+                  },
+                  {
+                    "param": "tr909_ride_decay",
+                    "label": "DECAY",
+                    "style": "blue"
+                  }
+                ]
+              },
+              {
+                "title": "MASTER",
+                "controls": [
+                  {
+                    "param": "volume",
+                    "label": "VOLUME",
+                    "style": "silver"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

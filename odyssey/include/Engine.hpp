@@ -154,7 +154,8 @@ private:
 
     bool clockRunning = false;
     std::uint32_t clockPulses = 0;      ///< 24 ppqn
-    float clockPhase = 0.0f;            ///< quarter-note phase 0..1
+    std::uint32_t clockPulse = 0;       ///< the pulse it is on, 0 .. divisionCycle - 1
+    float pulseFrac = 0.0f;             ///< how far towards the next pulse, 0..1
     float clockInc = 0.0f;              ///< per-sample advance
     std::uint32_t lastPulseUs = 0;      ///< arrival of the last clock pulse
     bool havePulse = false;             ///< whether lastPulseUs means anything yet
@@ -171,7 +172,7 @@ private:
     float testTone = 0.0f;      ///< test-tone amplitude, 0 = off
     float tonePhase = 0.0f;     ///< its phase, in turns
 
-    // per-block scratch: the stage buses and the clock phase per sample
+    // per-block scratch: the stage buses and the clock position (in pulses) per sample
     std::array<float, audioBlock> busL{}, busR{}, busChorus{}, busDelay{}, clockAt{};
     std::array<float, audioBlock> voiceBuf{};   ///< one voice's block before mixing
     std::array<float, audioBlock> delayR{};     ///< the delay's right channel (busDelay is its left)

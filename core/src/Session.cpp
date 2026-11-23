@@ -90,8 +90,12 @@ std::string Session::captureCore() const
     char number[32];
     for (int i = 0; i < params.count(); ++i) {
         const Parameter& param = params.at(i);
+        if (param.retired())
+            continue;  // its owner is gone
         if (param.id().rfind("video.", 0) == 0)
             continue;  // indexes into the Zero's catalog; the routing lines carry this by name
+        if (param.id().rfind("seq1601.", 0) == 0)
+            continue;  // a sequencer's outputs: what it plays now, not a setting
         const int owner = trackOfId(param.id());
         if (owner >= 0 && !sequencer.isActive(owner))
             continue;
@@ -177,65 +181,31 @@ std::string Session::captureSynth() const
             out += "\n";
         }
     }
-    for (std::size_t i = 0; i < odyssey::paramInfoCount; ++i) {
-        const odyssey::ParamInfo& info = odyssey::paramInfoTable[i];
-        const std::uint16_t def = odyssey::paramFromValue(info, info.def);
-        if (SynthPatches::isGlobal(info.id)) {
-            const std::uint16_t value = patches.globalValues()[i];
-            if (value != def)
-                out += "patch g " + std::to_string(static_cast<unsigned>(info.id)) + " " +
-                       std::to_string(value) + "\n";
-            continue;
-        }
-        for (int v = 0; v < SynthPatches::voiceCount; ++v) {
-            const std::uint16_t value = patches.voiceValues(v)[i];
-            if (value != def)
-                out += "patch " + std::to_string(v) + " " +
-                       std::to_string(static_cast<unsigned>(info.id)) + " " +
-                       std::to_string(value) + "\n";
-        }
-    }
-    // The mod slots are not in the table - they are all the same three shapes - so
-    // they are written here, in the same record form and against the same rule of
-    // only writing what differs from the default.
-    for (int i = 0; i < SynthPatches::modSlots * 3; ++i) {
-        const auto id = static_cast<odyssey::Param>(
-            static_cast<int>(odyssey::Param::modBase) + i);
-        const std::uint16_t def = SynthPatches::modDefault(id);
-        for (int v = 0; v < SynthPatches::voiceCount; ++v) {
-            const std::uint16_t value = patches.modValues(v)[static_cast<std::size_t>(i)];
-            if (value != def)
-                out += "patch " + std::to_string(v) + " " +
-                       std::to_string(static_cast<unsigned>(id)) + " " +
-                       std::to_string(value) + "\n";
-        }
-    }
-    out += captureSeq();
+    // the board's patches are not written: they are the CTRLR page's ODDY instances' parameters now
+    out += captureSeq(seq, "seq");
+    if (seq2)
+        out += captureSeq(*seq2, "seq2");
     return out;
 }
 
 /// @brief The step sequencer: its settings, its two rows and its gate buses.
-std::string Session::captureSeq() const
+std::string Session::captureSeq(const Seq1601& seq, const std::string& prefix) const
 {
-    std::string out = "seq " + std::to_string(seq.length()) + " " +
-                      std::to_string(seq.division()) + " " +
-                      std::to_string(seq.playsNotes() ? 1 : 0) + " " +
-                      std::to_string(seq.noteGateBus()) + " " +
-                      std::to_string(seq.voice()) + " " +
-                      std::to_string(static_cast<int>(seq.mode())) + " " +
-                      std::to_string(static_cast<int>(seq.order())) + " " +
-                      std::to_string(static_cast<int>(seq.bus3())) + "\n";
+    // the settings line keeps its old places (the three zeros were the voice link's), so an
+    // older build still reads the rest
+    std::string out = prefix + " " + std::to_string(seq.length()) + " " + std::to_string(seq.division()) + " 0 0 0 " +
+                      std::to_string(static_cast<int>(seq.mode())) + " " + std::to_string(static_cast<int>(seq.order())) + " " +
+                      std::to_string(static_cast<int>(seq.bus3())) + " " + std::to_string(seq.enabled() ? 1 : 0) + "\n";
     for (int r = 0; r < Seq1601::rows; ++r) {
         const Seq1601::Row& row = seq.row(r);
-        out += "seqrow " + std::to_string(r) + " " +
-               std::to_string(static_cast<int>(row.dest)) + " " +
-               std::to_string(row.param) + " " + formatValue(row.amount);
+        out += prefix + "row " + std::to_string(r) + " 0 0 1";
         for (int s = 0; s < Seq1601::rowStages; ++s)
             out += " " + formatValue(row.cv[static_cast<std::size_t>(s)]);
         out += "\n";
+        out += prefix + "out " + std::to_string(r) + " " + std::to_string(row.target) + " " + std::to_string(row.gateBus) + "\n";
     }
     for (int b = 0; b < Seq1601::gateBuses; ++b) {
-        out += "seqgate " + std::to_string(b) + " ";
+        out += prefix + "gate " + std::to_string(b) + " ";
         for (int s = 0; s < Seq1601::allStages; ++s) out += seq.gate(b, s) ? '1' : '0';
         out += "\n";
     }
@@ -281,8 +251,8 @@ void Session::applyEmpty()
     // The tempo is a setting of the room, not of the song, so it stays.
     for (int i = 0; i < params.count(); ++i) {
         Parameter& param = params.at(i);
-        if (param.id().rfind("transport.", 0) == 0)
-            continue;
+        if (param.id().rfind("transport.", 0) == 0 || param.id().rfind("ctrlr.", 0) == 0)
+            continue;   // the room's tempo, and the outboard gear's settings: kept unless the file says
         setIfChanged(param, param.defaultValue());
     }
     // a sound is counted against its machine, which has just changed under it
@@ -304,6 +274,11 @@ void Session::applyEmpty()
 
 void Session::apply(const std::string& body)
 {
+    // the old six-way DIVs read, and the new divisions a session already has
+    struct LegacyDiv { int voice; odyssey::Param id; std::uint16_t value; };
+    struct NewDiv { int voice; odyssey::Param id; };
+    std::vector<LegacyDiv> legacyDivs;
+    std::vector<NewDiv> newDivs;
     std::vector<Track>& tracks = sequencer.tracks();
     for (Track& track : tracks)
         for (int s = 0; s < Track::maxSteps; ++s)
@@ -316,7 +291,11 @@ void Session::apply(const std::string& body)
         synth.setMuted(v, false);
     }
     patches.reset();
+    patchLines = 0;
     seq = Seq1601{};      // a file never inherits the sequencer that was loaded before it
+    if (seq2) {
+        *seq2 = Seq1601{};
+    }
     if (mods)
         mods->clear();    // nor the routes
 
@@ -379,34 +358,40 @@ void Session::apply(const std::string& body)
                 std::getline(fields, rest);
                 mods->applyRecord(rest);
             }
-        } else if (kind == "seq") {
-            int len = 8, div = 2, notes = 0, bus = 0, v = 0;
-            int mode = 0, order = 0, bus3 = 0;
-            if (!(fields >> len >> div >> notes >> bus >> v)) continue;
-            fields >> mode >> order >> bus3;    // absent in a file written before these existed
+        } else if ((kind == "seq" || kind == "seq2") && (kind == "seq" || seq2)) {
+            Seq1601& seq = kind == "seq" ? this->seq : *seq2;
+            int len = 8, div = 2, unused = 0, mode = 0, order = 0, bus3 = 0, enabled = 1;
+            if (!(fields >> len >> div >> unused >> unused >> unused)) continue;
+            fields >> mode >> order >> bus3 >> enabled;   // absent in a file written before these existed
             seq.setMode(static_cast<Seq1601::Mode>(std::clamp(mode, 0, 1)));
             seq.setOrder(static_cast<Seq1601::Order>(std::clamp(order, 0, 1)));
             seq.setBus3(static_cast<Seq1601::Bus3>(std::clamp(bus3, 0, 2)));
             seq.setLength(len);                 // after the mode, which sets its ceiling
             seq.setDivision(div);
-            seq.setPlaysNotes(notes != 0);
-            seq.setNoteGateBus(bus);
-            seq.setVoice(v);
-        } else if (kind == "seqrow") {
+            seq.setEnabled(enabled != 0);
+        } else if ((kind == "seqrow" || kind == "seq2row") && (kind == "seqrow" || seq2)) {
+            Seq1601& seq = kind == "seqrow" ? this->seq : *seq2;
             int r = -1, dest = 0, param = 0;
             float amount = 1.0f;
             if (!(fields >> r >> dest >> param >> amount) || r < 0 || r >= Seq1601::rows)
                 continue;
             Seq1601::Row& row = seq.row(r);
-            row.dest = static_cast<Seq1601::Dest>(std::clamp(dest, 0, static_cast<int>(Seq1601::Dest::vco2Pitch)));
-            row.param = std::clamp(param, 0, static_cast<int>(odyssey::paramInfoCount) - 1);
-            row.amount = std::clamp(amount, 0.0f, 1.0f);
+            // a file from before the outputs had engines: a row that played pitch plays the
+            // first Odyssey voice; its seqout line, if any, follows and decides
+            row.target = dest == 1 || dest == 3 || dest == 4 ? Seq1601::oddy1 : Seq1601::off;
             for (int s = 0; s < Seq1601::rowStages; ++s) {
                 float cv = 0.5f;
                 if (!(fields >> cv)) break;
                 row.cv[static_cast<std::size_t>(s)] = std::clamp(cv, 0.0f, 1.0f);
             }
-        } else if (kind == "seqgate") {
+        } else if ((kind == "seqout" || kind == "seq2out") && (kind == "seqout" || seq2)) {
+            Seq1601& seq = kind == "seqout" ? this->seq : *seq2;
+            int r = -1, target = 0, bus = 0;
+            if (!(fields >> r >> target >> bus) || r < 0 || r >= Seq1601::rows) continue;
+            seq.row(r).target = std::clamp(target, 0, Seq1601::targetCount - 1);
+            seq.row(r).gateBus = std::clamp(bus, 0, Seq1601::gateBuses - 1);
+        } else if ((kind == "seqgate" || kind == "seq2gate") && (kind == "seqgate" || seq2)) {
+            Seq1601& seq = kind == "seqgate" ? this->seq : *seq2;
             int b = -1;
             std::string bits;
             if (!(fields >> b >> bits) || b < 0 || b >= Seq1601::gateBuses) continue;
@@ -442,6 +427,16 @@ void Session::apply(const std::string& body)
             if (value > 65535) continue;
             const auto param = static_cast<odyssey::Param>(id);
             if (odyssey::paramInfo(param) == nullptr) continue;   // unknown to this build
+            if (who != "g") {   // an old session's DIV: kept, and carried onto the new table below
+                const int v = std::atoi(who.c_str());
+                if (v >= 0 && v < SynthPatches::voiceCount) {
+                    if (param == odyssey::Param::lfoDiv || param == odyssey::Param::shDiv || param == odyssey::Param::retrigDiv)
+                        legacyDivs.push_back({v, param, static_cast<std::uint16_t>(value)});
+                    if (param == odyssey::Param::lfoDivision || param == odyssey::Param::shDivision || param == odyssey::Param::retrigDivision)
+                        newDivs.push_back({v, param});
+                }
+            }
+            ++patchLines;
             if (who == "g") {
                 patches.set(0, param, static_cast<std::uint16_t>(value));
             } else {
@@ -516,6 +511,21 @@ void Session::apply(const std::string& body)
             }
             track.clampStep(s);
         }
+    }
+    // An old session's six-way DIV, where the file has no division on the new table: carried
+    // across to the note value its timing was (the board reads the old one the same way).
+    for (const LegacyDiv& old : legacyDivs) {
+        const odyssey::Param target = old.id == odyssey::Param::lfoDiv ? odyssey::Param::lfoDivision
+                                      : old.id == odyssey::Param::shDiv ? odyssey::Param::shDivision
+                                                                        : odyssey::Param::retrigDivision;
+        const bool has = std::any_of(newDivs.begin(), newDivs.end(), [&](const NewDiv& d) { return d.voice == old.voice && d.id == target; });
+        const odyssey::ParamInfo* from = odyssey::paramInfo(old.id);
+        const odyssey::ParamInfo* to = odyssey::paramInfo(target);
+        if (has || !from || !to)
+            continue;
+        const int six = odyssey::choiceOf(old.value, 6);
+        const int index = old.id == odyssey::Param::lfoDiv ? odyssey::legacyLfoDivision(six) : odyssey::legacyDivision(six);
+        patches.set(old.voice, target, odyssey::paramFromValue(*to, static_cast<float>(index)));
     }
     if (!videoText.empty())
         video.setRoutingText(videoText);

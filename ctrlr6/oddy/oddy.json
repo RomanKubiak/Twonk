@@ -1,0 +1,3836 @@
+{
+  "format": "ctrlr6",
+  "version": 1,
+  "device": {
+    "id": "oddy",
+    "name": "Oddy",
+    "manufacturer": "groovecan",
+    "model": "odyssey board - one instance per voice",
+    "channel": 1,
+    "channelPerInstance": true,
+    "programs": 0,
+    "port": "oddy"
+  },
+  "midi": {
+    "parameters": [
+      {
+        "id": "vco1_tune",
+        "name": "VCO 1 TUNE",
+        "type": "sysex",
+        "number": 0,
+        "min": 0,
+        "max": 16383,
+        "default": 8192,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, -12, 12, false, 'st')",
+        "group": "VOICE/VCO 1"
+      },
+      {
+        "id": "vco1_oct",
+        "name": "VCO 1 OCT",
+        "type": "sysex",
+        "number": 1,
+        "min": 0,
+        "max": 16383,
+        "default": 8192,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, -2, 2, false, '')",
+        "group": "VOICE/VCO 1"
+      },
+      {
+        "id": "vco1_wave",
+        "name": "VCO 1 WAVE",
+        "type": "sysex",
+        "number": 2,
+        "min": 0,
+        "max": 3,
+        "default": 0,
+        "options": [
+          "SAW",
+          "PULSE",
+          "TRI",
+          "SINE"
+        ],
+        "script": "return choice(value, channel, number, 4, false)",
+        "group": "VOICE/VCO 1"
+      },
+      {
+        "id": "vco1_mix",
+        "name": "VCO 1 SAW/PLS",
+        "type": "sysex",
+        "number": 3,
+        "min": 0,
+        "max": 16383,
+        "default": 0,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, 0, 1, false, '')",
+        "group": "VOICE/VCO 1"
+      },
+      {
+        "id": "vco1_pw",
+        "name": "VCO 1 PW",
+        "type": "sysex",
+        "number": 4,
+        "min": 0,
+        "max": 16383,
+        "default": 8192,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, 0.05, 0.95, false, '')",
+        "group": "VOICE/VCO 1"
+      },
+      {
+        "id": "vco2_tune",
+        "name": "VCO 2 TUNE",
+        "type": "sysex",
+        "number": 5,
+        "min": 0,
+        "max": 16383,
+        "default": 8239,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, -12, 12, false, 'st')",
+        "group": "VOICE/VCO 2"
+      },
+      {
+        "id": "vco2_oct",
+        "name": "VCO 2 OCT",
+        "type": "sysex",
+        "number": 6,
+        "min": 0,
+        "max": 16383,
+        "default": 8192,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, -2, 2, false, '')",
+        "group": "VOICE/VCO 2"
+      },
+      {
+        "id": "vco2_wave",
+        "name": "VCO 2 WAVE",
+        "type": "sysex",
+        "number": 7,
+        "min": 0,
+        "max": 3,
+        "default": 0,
+        "options": [
+          "SAW",
+          "PULSE",
+          "TRI",
+          "SINE"
+        ],
+        "script": "return choice(value, channel, number, 4, false)",
+        "group": "VOICE/VCO 2"
+      },
+      {
+        "id": "vco2_mix",
+        "name": "VCO 2 SAW/PLS",
+        "type": "sysex",
+        "number": 8,
+        "min": 0,
+        "max": 16383,
+        "default": 0,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, 0, 1, false, '')",
+        "group": "VOICE/VCO 2"
+      },
+      {
+        "id": "vco2_pw",
+        "name": "VCO 2 PW",
+        "type": "sysex",
+        "number": 9,
+        "min": 0,
+        "max": 16383,
+        "default": 8192,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, 0.05, 0.95, false, '')",
+        "group": "VOICE/VCO 2"
+      },
+      {
+        "id": "vco2_sync",
+        "name": "VCO 2 SYNC",
+        "type": "sysex",
+        "number": 10,
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "options": [
+          "OFF",
+          "ON"
+        ],
+        "script": "return toggle(value, channel, number, false)",
+        "group": "VOICE/VCO 2"
+      },
+      {
+        "id": "vco2_lfo",
+        "name": "VCO 2 LFO RNG",
+        "type": "sysex",
+        "number": 11,
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "options": [
+          "OFF",
+          "ON"
+        ],
+        "script": "return toggle(value, channel, number, false)",
+        "group": "VOICE/VCO 2"
+      },
+      {
+        "id": "sub_oct",
+        "name": "MIXER SUB OCT",
+        "type": "sysex",
+        "number": 12,
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "options": [
+          "-1 OCT",
+          "-2 OCT"
+        ],
+        "script": "return choice(value, channel, number, 2, false)",
+        "group": "VOICE/MIXER"
+      },
+      {
+        "id": "sub_level",
+        "name": "MIXER SUB",
+        "type": "sysex",
+        "number": 13,
+        "min": 0,
+        "max": 16383,
+        "default": 0,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, 0, 1, false, '')",
+        "group": "VOICE/MIXER"
+      },
+      {
+        "id": "mix_vco1",
+        "name": "MIXER VCO1",
+        "type": "sysex",
+        "number": 14,
+        "min": 0,
+        "max": 16383,
+        "default": 11468,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, 0, 1, false, '')",
+        "group": "VOICE/MIXER"
+      },
+      {
+        "id": "mix_vco2",
+        "name": "MIXER VCO2",
+        "type": "sysex",
+        "number": 15,
+        "min": 0,
+        "max": 16383,
+        "default": 0,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, 0, 1, false, '')",
+        "group": "VOICE/MIXER"
+      },
+      {
+        "id": "noise",
+        "name": "NOISE",
+        "type": "sysex",
+        "number": 16,
+        "min": 0,
+        "max": 16383,
+        "default": 0,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, 0, 1, false, '')",
+        "group": "VOICE/NOISE"
+      },
+      {
+        "id": "noise_colour",
+        "name": "NOISE COLOUR",
+        "type": "sysex",
+        "number": 17,
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "options": [
+          "WHITE",
+          "PINK"
+        ],
+        "script": "return choice(value, channel, number, 2, false)",
+        "group": "VOICE/NOISE"
+      },
+      {
+        "id": "ring",
+        "name": "MIXER RING",
+        "type": "sysex",
+        "number": 18,
+        "min": 0,
+        "max": 16383,
+        "default": 0,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, 0, 1, false, '')",
+        "group": "VOICE/MIXER"
+      },
+      {
+        "id": "cutoff",
+        "name": "VCF CUTOFF",
+        "type": "sysex",
+        "number": 19,
+        "min": 0,
+        "max": 16383,
+        "default": 12761,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, 20, 18000, true, 'Hz')",
+        "group": "VOICE/VCF"
+      },
+      {
+        "id": "reso",
+        "name": "VCF RESO",
+        "type": "sysex",
+        "number": 20,
+        "min": 0,
+        "max": 16383,
+        "default": 3276,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, 0, 1, false, '')",
+        "group": "VOICE/VCF"
+      },
+      {
+        "id": "kbd_track",
+        "name": "VCF KBD",
+        "type": "sysex",
+        "number": 21,
+        "min": 0,
+        "max": 16383,
+        "default": 8192,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, 0, 1, false, '')",
+        "group": "VOICE/VCF"
+      },
+      {
+        "id": "hpf",
+        "name": "HPF",
+        "type": "sysex",
+        "number": 22,
+        "min": 0,
+        "max": 16383,
+        "default": 0,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, 0, 2000, false, 'Hz')",
+        "group": "VOICE/HPF"
+      },
+      {
+        "id": "vca_mode",
+        "name": "VCA",
+        "type": "sysex",
+        "number": 23,
+        "min": 0,
+        "max": 1,
+        "default": 1,
+        "options": [
+          "GATE",
+          "ADSR"
+        ],
+        "script": "return choice(value, channel, number, 2, false)",
+        "group": "VOICE/VCA"
+      },
+      {
+        "id": "voice_mode",
+        "name": "VCA VOICE",
+        "type": "sysex",
+        "number": 72,
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "options": [
+          "MONO",
+          "DUO"
+        ],
+        "script": "return choice(value, channel, number, 2, false)",
+        "group": "VOICE/VCA"
+      },
+      {
+        "id": "vcf_type",
+        "name": "VCF TYPE",
+        "type": "sysex",
+        "number": 73,
+        "min": 0,
+        "max": 2,
+        "default": 1,
+        "options": [
+          "I 12",
+          "II 24",
+          "III 24"
+        ],
+        "script": "return choice(value, channel, number, 3, false)",
+        "group": "VOICE/VCF"
+      },
+      {
+        "id": "adsr_attack",
+        "name": "ADSR ATTACK",
+        "type": "sysex",
+        "number": 24,
+        "min": 0,
+        "max": 16383,
+        "default": 3179,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, 0.001, 4, true, 's')",
+        "group": "VOICE/ADSR"
+      },
+      {
+        "id": "adsr_decay",
+        "name": "ADSR DECAY",
+        "type": "sysex",
+        "number": 25,
+        "min": 0,
+        "max": 16383,
+        "default": 9897,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, 0.001, 4, true, 's')",
+        "group": "VOICE/ADSR"
+      },
+      {
+        "id": "adsr_sustain",
+        "name": "ADSR SUSTAIN",
+        "type": "sysex",
+        "number": 26,
+        "min": 0,
+        "max": 16383,
+        "default": 11468,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, 0, 1, false, '')",
+        "group": "VOICE/ADSR"
+      },
+      {
+        "id": "adsr_release",
+        "name": "ADSR RELEASE",
+        "type": "sysex",
+        "number": 27,
+        "min": 0,
+        "max": 16383,
+        "default": 9978,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, 0.001, 6, true, 's')",
+        "group": "VOICE/ADSR"
+      },
+      {
+        "id": "ar_attack",
+        "name": "AR ATK",
+        "type": "sysex",
+        "number": 28,
+        "min": 0,
+        "max": 16383,
+        "default": 3179,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, 0.001, 4, true, 's')",
+        "group": "VOICE/AR"
+      },
+      {
+        "id": "ar_release",
+        "name": "AR REL",
+        "type": "sysex",
+        "number": 29,
+        "min": 0,
+        "max": 16383,
+        "default": 9978,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, 0.001, 6, true, 's')",
+        "group": "VOICE/AR"
+      },
+      {
+        "id": "lfo_rate",
+        "name": "LFO RATE",
+        "type": "sysex",
+        "number": 30,
+        "min": 0,
+        "max": 16383,
+        "default": 11901,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, 0.02, 40, true, 'Hz')",
+        "group": "VOICE/LFO"
+      },
+      {
+        "id": "lfo_sync",
+        "name": "LFO SYNC",
+        "type": "sysex",
+        "number": 31,
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "options": [
+          "FREE",
+          "MIDI"
+        ],
+        "script": "return choice(value, channel, number, 2, false)",
+        "group": "VOICE/LFO"
+      },
+      {
+        "id": "lfo_wave",
+        "name": "LFO WAVE",
+        "type": "sysex",
+        "number": 33,
+        "min": 0,
+        "max": 4,
+        "default": 0,
+        "options": [
+          "SINE",
+          "TRI",
+          "SQR",
+          "SAW",
+          "S&H"
+        ],
+        "script": "return choice(value, channel, number, 5, false)",
+        "group": "VOICE/LFO"
+      },
+      {
+        "id": "sh_source",
+        "name": "S&H SRC",
+        "type": "sysex",
+        "number": 34,
+        "min": 0,
+        "max": 7,
+        "default": 2,
+        "options": [
+          "ADSR",
+          "AR",
+          "LFO",
+          "LFO SQ",
+          "S&H",
+          "KBD",
+          "VELO",
+          "WHEEL"
+        ],
+        "script": "return choice(value, channel, number, 8, false)",
+        "group": "VOICE/S&H"
+      },
+      {
+        "id": "sh_clock",
+        "name": "S&H CLK",
+        "type": "sysex",
+        "number": 35,
+        "min": 0,
+        "max": 2,
+        "default": 0,
+        "options": [
+          "LFO",
+          "KBD",
+          "MIDI"
+        ],
+        "script": "return choice(value, channel, number, 3, false)",
+        "group": "VOICE/S&H"
+      },
+      {
+        "id": "sh_lag",
+        "name": "S&H LAG",
+        "type": "sysex",
+        "number": 74,
+        "min": 0,
+        "max": 16383,
+        "default": 0,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, 0, 1, false, '')",
+        "group": "VOICE/S&H"
+      },
+      {
+        "id": "retrig_mode",
+        "name": "RETRIG",
+        "type": "sysex",
+        "number": 37,
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "options": [
+          "NOTE",
+          "MIDI"
+        ],
+        "script": "return choice(value, channel, number, 2, false)",
+        "group": "VOICE/RETRIG"
+      },
+      {
+        "id": "sh_vco1",
+        "name": "S&H VCO 1",
+        "type": "sysex",
+        "number": 75,
+        "min": 0,
+        "max": 16383,
+        "default": 0,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, 0, 1, false, '')",
+        "group": "VOICE/S&H"
+      },
+      {
+        "id": "sh_vco1_wave",
+        "name": "S&H WAVE",
+        "type": "sysex",
+        "number": 76,
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "options": [
+          "SAW",
+          "SQR"
+        ],
+        "script": "return choice(value, channel, number, 2, false)",
+        "group": "VOICE/S&H"
+      },
+      {
+        "id": "sh_noise",
+        "name": "S&H NOISE",
+        "type": "sysex",
+        "number": 77,
+        "min": 0,
+        "max": 16383,
+        "default": 0,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, 0, 1, false, '')",
+        "group": "VOICE/S&H"
+      },
+      {
+        "id": "sh_mod",
+        "name": "S&H MOD",
+        "type": "sysex",
+        "number": 78,
+        "min": 0,
+        "max": 16383,
+        "default": 16383,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, 0, 1, false, '')",
+        "group": "VOICE/S&H"
+      },
+      {
+        "id": "lfo_division",
+        "name": "LFO RATE",
+        "type": "sysex",
+        "number": 79,
+        "min": 0,
+        "max": 16,
+        "default": 8,
+        "options": [
+          "4/1",
+          "2/1",
+          "1/1",
+          "3/4",
+          "2/3",
+          "1/2",
+          "3/8",
+          "1/3",
+          "1/4",
+          "3/16",
+          "1/6",
+          "1/8",
+          "3/32",
+          "1/12",
+          "1/16",
+          "1/24",
+          "1/32"
+        ],
+        "script": "return choice(value, channel, number, 17, false)",
+        "group": "VOICE/LFO"
+      },
+      {
+        "id": "sh_division",
+        "name": "S&H RATE",
+        "type": "sysex",
+        "number": 80,
+        "min": 0,
+        "max": 16,
+        "default": 2,
+        "options": [
+          "4/1",
+          "2/1",
+          "1/1",
+          "3/4",
+          "2/3",
+          "1/2",
+          "3/8",
+          "1/3",
+          "1/4",
+          "3/16",
+          "1/6",
+          "1/8",
+          "3/32",
+          "1/12",
+          "1/16",
+          "1/24",
+          "1/32"
+        ],
+        "script": "return choice(value, channel, number, 17, false)",
+        "group": "VOICE/S&H"
+      },
+      {
+        "id": "retrig_division",
+        "name": "RETRIG RT RATE",
+        "type": "sysex",
+        "number": 81,
+        "min": 0,
+        "max": 16,
+        "default": 2,
+        "options": [
+          "4/1",
+          "2/1",
+          "1/1",
+          "3/4",
+          "2/3",
+          "1/2",
+          "3/8",
+          "1/3",
+          "1/4",
+          "3/16",
+          "1/6",
+          "1/8",
+          "3/32",
+          "1/12",
+          "1/16",
+          "1/24",
+          "1/32"
+        ],
+        "script": "return choice(value, channel, number, 17, false)",
+        "group": "VOICE/RETRIG"
+      },
+      {
+        "id": "drive_model",
+        "name": "DRIVE MODEL",
+        "type": "sysex",
+        "number": 39,
+        "min": 0,
+        "max": 6,
+        "default": 0,
+        "options": [
+          "NONE",
+          "CLIP",
+          "DIODE",
+          "GERM",
+          "RAT",
+          "MUFF",
+          "FOLD"
+        ],
+        "script": "return choice(value, channel, number, 7, false)",
+        "group": "VOICE/DRIVE"
+      },
+      {
+        "id": "drive",
+        "name": "DRIVE",
+        "type": "sysex",
+        "number": 40,
+        "min": 0,
+        "max": 16383,
+        "default": 0,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, 0, 1, false, '')",
+        "group": "VOICE/DRIVE"
+      },
+      {
+        "id": "drive_tone",
+        "name": "DRIVE TONE",
+        "type": "sysex",
+        "number": 41,
+        "min": 0,
+        "max": 16383,
+        "default": 8192,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, 0, 1, false, '')",
+        "group": "VOICE/DRIVE"
+      },
+      {
+        "id": "drive_level",
+        "name": "DRIVE LEVEL",
+        "type": "sysex",
+        "number": 42,
+        "min": 0,
+        "max": 16383,
+        "default": 16383,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, 0, 1, false, '')",
+        "group": "VOICE/DRIVE"
+      },
+      {
+        "id": "out_route",
+        "name": "OUTPUT ROUTE",
+        "type": "sysex",
+        "number": 43,
+        "min": 0,
+        "max": 2,
+        "default": 2,
+        "options": [
+          "LEFT",
+          "RIGHT",
+          "STEREO"
+        ],
+        "script": "return choice(value, channel, number, 3, false)",
+        "group": "VOICE/OUTPUT"
+      },
+      {
+        "id": "out_level",
+        "name": "OUTPUT LEVEL",
+        "type": "sysex",
+        "number": 44,
+        "min": 0,
+        "max": 16383,
+        "default": 13107,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, 0, 1, false, '')",
+        "group": "VOICE/OUTPUT"
+      },
+      {
+        "id": "out_pan",
+        "name": "OUTPUT PAN",
+        "type": "sysex",
+        "number": 45,
+        "min": 0,
+        "max": 16383,
+        "default": 8192,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, -1, 1, false, '')",
+        "group": "VOICE/OUTPUT"
+      },
+      {
+        "id": "send_chorus",
+        "name": "OUTPUT CHORUS",
+        "type": "sysex",
+        "number": 46,
+        "min": 0,
+        "max": 16383,
+        "default": 0,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, 0, 1, false, '')",
+        "group": "VOICE/OUTPUT"
+      },
+      {
+        "id": "send_delay",
+        "name": "OUTPUT DELAY",
+        "type": "sysex",
+        "number": 47,
+        "min": 0,
+        "max": 16383,
+        "default": 0,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, 0, 1, false, '')",
+        "group": "VOICE/OUTPUT"
+      },
+      {
+        "id": "chorus_rate",
+        "name": "CHORUS CH RATE",
+        "type": "sysex",
+        "number": 256,
+        "min": 0,
+        "max": 16383,
+        "default": 7433,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "7F",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, 0.05, 8, true, 'Hz')",
+        "group": "FX/CHORUS"
+      },
+      {
+        "id": "chorus_depth",
+        "name": "CHORUS CH DEPTH",
+        "type": "sysex",
+        "number": 257,
+        "min": 0,
+        "max": 16383,
+        "default": 8192,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "7F",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, 0, 1, false, '')",
+        "group": "FX/CHORUS"
+      },
+      {
+        "id": "chorus_mix",
+        "name": "CHORUS CH MIX",
+        "type": "sysex",
+        "number": 258,
+        "min": 0,
+        "max": 16383,
+        "default": 4915,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "7F",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, 0, 1, false, '')",
+        "group": "FX/CHORUS"
+      },
+      {
+        "id": "delay_time",
+        "name": "DELAY DL TIME",
+        "type": "sysex",
+        "number": 259,
+        "min": 0,
+        "max": 16383,
+        "default": 11276,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "7F",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, 0.01, 1.4, true, 's')",
+        "group": "FX/DELAY"
+      },
+      {
+        "id": "delay_feedback",
+        "name": "DELAY DL FB",
+        "type": "sysex",
+        "number": 260,
+        "min": 0,
+        "max": 16383,
+        "default": 5213,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "7F",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, 0, 1.1, false, '')",
+        "group": "FX/DELAY"
+      },
+      {
+        "id": "delay_mix",
+        "name": "DELAY DL MIX",
+        "type": "sysex",
+        "number": 261,
+        "min": 0,
+        "max": 16383,
+        "default": 0,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "7F",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, 0, 1, false, '')",
+        "group": "FX/DELAY"
+      },
+      {
+        "id": "delay_stereo",
+        "name": "DELAY DL ST",
+        "type": "sysex",
+        "number": 262,
+        "min": 0,
+        "max": 1,
+        "default": 1,
+        "options": [
+          "OFF",
+          "ON"
+        ],
+        "script": "return toggle(value, channel, number, true)",
+        "group": "FX/DELAY"
+      },
+      {
+        "id": "delay_pingpong",
+        "name": "DELAY DL PP",
+        "type": "sysex",
+        "number": 263,
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "options": [
+          "OFF",
+          "ON"
+        ],
+        "script": "return toggle(value, channel, number, true)",
+        "group": "FX/DELAY"
+      },
+      {
+        "id": "master",
+        "name": "OUTPUT MASTER",
+        "type": "sysex",
+        "number": 264,
+        "min": 0,
+        "max": 16383,
+        "default": 13107,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "7F",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, 0, 1, false, '')",
+        "group": "FX/OUTPUT"
+      },
+      {
+        "id": "mod1_src",
+        "name": "VCO1 FM SRC",
+        "type": "sysex",
+        "number": 48,
+        "min": 0,
+        "max": 7,
+        "default": 2,
+        "options": [
+          "ADSR",
+          "AR",
+          "LFO",
+          "LFO SQ",
+          "S&H",
+          "KBD",
+          "VELO",
+          "WHEEL"
+        ],
+        "script": "return choice(value, channel, number, 8, false)",
+        "group": "VOICE/MOD SLOTS"
+      },
+      {
+        "id": "mod1_dst",
+        "name": "VCO1 FM DST",
+        "type": "sysex",
+        "number": 49,
+        "min": 0,
+        "max": 6,
+        "default": 0,
+        "options": [
+          "VCO1 PITCH",
+          "VCO2 PITCH",
+          "VCO1 PWM",
+          "VCO2 PWM",
+          "CUTOFF",
+          "VCA",
+          "LFO RATE"
+        ],
+        "script": "return choice(value, channel, number, 7, false)",
+        "group": "VOICE/MOD SLOTS"
+      },
+      {
+        "id": "mod1_depth",
+        "name": "VCO1 FM DEPTH",
+        "type": "sysex",
+        "number": 50,
+        "min": 0,
+        "max": 16383,
+        "default": 8192,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, -1, 1, false, '')",
+        "group": "VOICE/MOD SLOTS"
+      },
+      {
+        "id": "mod2_src",
+        "name": "VCO1 PWM SRC",
+        "type": "sysex",
+        "number": 51,
+        "min": 0,
+        "max": 7,
+        "default": 2,
+        "options": [
+          "ADSR",
+          "AR",
+          "LFO",
+          "LFO SQ",
+          "S&H",
+          "KBD",
+          "VELO",
+          "WHEEL"
+        ],
+        "script": "return choice(value, channel, number, 8, false)",
+        "group": "VOICE/MOD SLOTS"
+      },
+      {
+        "id": "mod2_dst",
+        "name": "VCO1 PWM DST",
+        "type": "sysex",
+        "number": 52,
+        "min": 0,
+        "max": 6,
+        "default": 2,
+        "options": [
+          "VCO1 PITCH",
+          "VCO2 PITCH",
+          "VCO1 PWM",
+          "VCO2 PWM",
+          "CUTOFF",
+          "VCA",
+          "LFO RATE"
+        ],
+        "script": "return choice(value, channel, number, 7, false)",
+        "group": "VOICE/MOD SLOTS"
+      },
+      {
+        "id": "mod2_depth",
+        "name": "VCO1 PWM DEPTH",
+        "type": "sysex",
+        "number": 53,
+        "min": 0,
+        "max": 16383,
+        "default": 8192,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, -1, 1, false, '')",
+        "group": "VOICE/MOD SLOTS"
+      },
+      {
+        "id": "mod3_src",
+        "name": "VCO2 FM SRC",
+        "type": "sysex",
+        "number": 54,
+        "min": 0,
+        "max": 7,
+        "default": 2,
+        "options": [
+          "ADSR",
+          "AR",
+          "LFO",
+          "LFO SQ",
+          "S&H",
+          "KBD",
+          "VELO",
+          "WHEEL"
+        ],
+        "script": "return choice(value, channel, number, 8, false)",
+        "group": "VOICE/MOD SLOTS"
+      },
+      {
+        "id": "mod3_dst",
+        "name": "VCO2 FM DST",
+        "type": "sysex",
+        "number": 55,
+        "min": 0,
+        "max": 6,
+        "default": 1,
+        "options": [
+          "VCO1 PITCH",
+          "VCO2 PITCH",
+          "VCO1 PWM",
+          "VCO2 PWM",
+          "CUTOFF",
+          "VCA",
+          "LFO RATE"
+        ],
+        "script": "return choice(value, channel, number, 7, false)",
+        "group": "VOICE/MOD SLOTS"
+      },
+      {
+        "id": "mod3_depth",
+        "name": "VCO2 FM DEPTH",
+        "type": "sysex",
+        "number": 56,
+        "min": 0,
+        "max": 16383,
+        "default": 8192,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, -1, 1, false, '')",
+        "group": "VOICE/MOD SLOTS"
+      },
+      {
+        "id": "mod4_src",
+        "name": "VCO2 PWM SRC",
+        "type": "sysex",
+        "number": 57,
+        "min": 0,
+        "max": 7,
+        "default": 2,
+        "options": [
+          "ADSR",
+          "AR",
+          "LFO",
+          "LFO SQ",
+          "S&H",
+          "KBD",
+          "VELO",
+          "WHEEL"
+        ],
+        "script": "return choice(value, channel, number, 8, false)",
+        "group": "VOICE/MOD SLOTS"
+      },
+      {
+        "id": "mod4_dst",
+        "name": "VCO2 PWM DST",
+        "type": "sysex",
+        "number": 58,
+        "min": 0,
+        "max": 6,
+        "default": 3,
+        "options": [
+          "VCO1 PITCH",
+          "VCO2 PITCH",
+          "VCO1 PWM",
+          "VCO2 PWM",
+          "CUTOFF",
+          "VCA",
+          "LFO RATE"
+        ],
+        "script": "return choice(value, channel, number, 7, false)",
+        "group": "VOICE/MOD SLOTS"
+      },
+      {
+        "id": "mod4_depth",
+        "name": "VCO2 PWM DEPTH",
+        "type": "sysex",
+        "number": 59,
+        "min": 0,
+        "max": 16383,
+        "default": 8192,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, -1, 1, false, '')",
+        "group": "VOICE/MOD SLOTS"
+      },
+      {
+        "id": "mod5_src",
+        "name": "VCF FM SRC",
+        "type": "sysex",
+        "number": 60,
+        "min": 0,
+        "max": 7,
+        "default": 2,
+        "options": [
+          "ADSR",
+          "AR",
+          "LFO",
+          "LFO SQ",
+          "S&H",
+          "KBD",
+          "VELO",
+          "WHEEL"
+        ],
+        "script": "return choice(value, channel, number, 8, false)",
+        "group": "VOICE/MOD SLOTS"
+      },
+      {
+        "id": "mod5_dst",
+        "name": "VCF FM DST",
+        "type": "sysex",
+        "number": 61,
+        "min": 0,
+        "max": 6,
+        "default": 4,
+        "options": [
+          "VCO1 PITCH",
+          "VCO2 PITCH",
+          "VCO1 PWM",
+          "VCO2 PWM",
+          "CUTOFF",
+          "VCA",
+          "LFO RATE"
+        ],
+        "script": "return choice(value, channel, number, 7, false)",
+        "group": "VOICE/MOD SLOTS"
+      },
+      {
+        "id": "mod5_depth",
+        "name": "VCF FM DEPTH",
+        "type": "sysex",
+        "number": 62,
+        "min": 0,
+        "max": 16383,
+        "default": 8192,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, -1, 1, false, '')",
+        "group": "VOICE/MOD SLOTS"
+      },
+      {
+        "id": "mod6_src",
+        "name": "VCA MOD SRC",
+        "type": "sysex",
+        "number": 63,
+        "min": 0,
+        "max": 7,
+        "default": 2,
+        "options": [
+          "ADSR",
+          "AR",
+          "LFO",
+          "LFO SQ",
+          "S&H",
+          "KBD",
+          "VELO",
+          "WHEEL"
+        ],
+        "script": "return choice(value, channel, number, 8, false)",
+        "group": "VOICE/MOD SLOTS"
+      },
+      {
+        "id": "mod6_dst",
+        "name": "VCA MOD DST",
+        "type": "sysex",
+        "number": 64,
+        "min": 0,
+        "max": 6,
+        "default": 5,
+        "options": [
+          "VCO1 PITCH",
+          "VCO2 PITCH",
+          "VCO1 PWM",
+          "VCO2 PWM",
+          "CUTOFF",
+          "VCA",
+          "LFO RATE"
+        ],
+        "script": "return choice(value, channel, number, 7, false)",
+        "group": "VOICE/MOD SLOTS"
+      },
+      {
+        "id": "mod6_depth",
+        "name": "VCA MOD DEPTH",
+        "type": "sysex",
+        "number": 65,
+        "min": 0,
+        "max": 16383,
+        "default": 8192,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, -1, 1, false, '')",
+        "group": "VOICE/MOD SLOTS"
+      },
+      {
+        "id": "mod7_src",
+        "name": "LFO RATE MOD SRC",
+        "type": "sysex",
+        "number": 66,
+        "min": 0,
+        "max": 7,
+        "default": 2,
+        "options": [
+          "ADSR",
+          "AR",
+          "LFO",
+          "LFO SQ",
+          "S&H",
+          "KBD",
+          "VELO",
+          "WHEEL"
+        ],
+        "script": "return choice(value, channel, number, 8, false)",
+        "group": "VOICE/MOD SLOTS"
+      },
+      {
+        "id": "mod7_dst",
+        "name": "LFO RATE MOD DST",
+        "type": "sysex",
+        "number": 67,
+        "min": 0,
+        "max": 6,
+        "default": 6,
+        "options": [
+          "VCO1 PITCH",
+          "VCO2 PITCH",
+          "VCO1 PWM",
+          "VCO2 PWM",
+          "CUTOFF",
+          "VCA",
+          "LFO RATE"
+        ],
+        "script": "return choice(value, channel, number, 7, false)",
+        "group": "VOICE/MOD SLOTS"
+      },
+      {
+        "id": "mod7_depth",
+        "name": "LFO RATE MOD DEPTH",
+        "type": "sysex",
+        "number": 68,
+        "min": 0,
+        "max": 16383,
+        "default": 8192,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, -1, 1, false, '')",
+        "group": "VOICE/MOD SLOTS"
+      },
+      {
+        "id": "mod8_src",
+        "name": "SPARE SRC",
+        "type": "sysex",
+        "number": 69,
+        "min": 0,
+        "max": 7,
+        "default": 2,
+        "options": [
+          "ADSR",
+          "AR",
+          "LFO",
+          "LFO SQ",
+          "S&H",
+          "KBD",
+          "VELO",
+          "WHEEL"
+        ],
+        "script": "return choice(value, channel, number, 8, false)",
+        "group": "VOICE/MOD SLOTS"
+      },
+      {
+        "id": "mod8_dst",
+        "name": "SPARE DST",
+        "type": "sysex",
+        "number": 70,
+        "min": 0,
+        "max": 6,
+        "default": 5,
+        "options": [
+          "VCO1 PITCH",
+          "VCO2 PITCH",
+          "VCO1 PWM",
+          "VCO2 PWM",
+          "CUTOFF",
+          "VCA",
+          "LFO RATE"
+        ],
+        "script": "return choice(value, channel, number, 7, false)",
+        "group": "VOICE/MOD SLOTS"
+      },
+      {
+        "id": "mod8_depth",
+        "name": "SPARE DEPTH",
+        "type": "sysex",
+        "number": 71,
+        "min": 0,
+        "max": 16383,
+        "default": 8192,
+        "sysex": [
+          "F0",
+          "7D",
+          "01",
+          "ch",
+          "pph",
+          "ppl",
+          "v7h",
+          "v7l",
+          "F7"
+        ],
+        "display": "return cont(value, -1, 1, false, '')",
+        "group": "VOICE/MOD SLOTS"
+      }
+    ]
+  },
+  "ui": {
+    "targets": [
+      {
+        "name": "desktop",
+        "width": 1920,
+        "height": 1080,
+        "capabilities": [
+          "mouse",
+          "touch"
+        ]
+      }
+    ],
+    "resources": {
+      "icon": "icon.svg"
+    },
+    "pages": [
+      {
+        "name": "PANEL",
+        "layout": "absolute",
+        "design": [
+          1900.0,
+          880.0
+        ],
+        "elements": [
+          {
+            "type": "title",
+            "rect": [
+              57.5,
+              10.0,
+              50.900001525878906,
+              22.0
+            ],
+            "text": "NOISE",
+            "size": 11
+          },
+          {
+            "type": "slider",
+            "rect": [
+              53.5,
+              38.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "noise",
+            "cap": "grey",
+            "label": "NOISE"
+          },
+          {
+            "type": "switch",
+            "rect": [
+              53.5,
+              358.0,
+              58.900001525878906,
+              76.0
+            ],
+            "param": "noise_colour",
+            "label": "COLOUR"
+          },
+          {
+            "type": "line",
+            "rect": [
+              119.4000015258789,
+              10.0,
+              0,
+              422.0
+            ]
+          },
+          {
+            "type": "title",
+            "rect": [
+              130.39999389648438,
+              10.0,
+              345.6000061035156,
+              22.0
+            ],
+            "text": "VOLTAGE CONTROLLED OSCILLATOR 1",
+            "size": 11
+          },
+          {
+            "type": "slider",
+            "rect": [
+              126.4000015258789,
+              38.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "vco1_oct",
+            "cap": "blue",
+            "bipolar": true,
+            "label": "OCT"
+          },
+          {
+            "type": "slider",
+            "rect": [
+              185.3000030517578,
+              38.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "vco1_tune",
+            "cap": "blue",
+            "bipolar": true,
+            "label": "TUNE"
+          },
+          {
+            "type": "slider",
+            "rect": [
+              244.3000030517578,
+              38.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "vco1_mix",
+            "cap": "blue",
+            "label": "SAW/PLS"
+          },
+          {
+            "type": "switch",
+            "rect": [
+              244.3000030517578,
+              358.0,
+              58.900001525878906,
+              76.0
+            ],
+            "param": "vco1_wave",
+            "label": "WAVE"
+          },
+          {
+            "type": "slider",
+            "rect": [
+              303.20001220703125,
+              38.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "vco1_pw",
+            "cap": "blue",
+            "label": "PW"
+          },
+          {
+            "type": "slider",
+            "rect": [
+              362.1000061035156,
+              38.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "mod1_depth",
+            "cap": "salmon",
+            "bipolar": true,
+            "label": "FM"
+          },
+          {
+            "type": "switch",
+            "rect": [
+              362.1000061035156,
+              358.0,
+              58.900001525878906,
+              76.0
+            ],
+            "param": "mod1_src",
+            "label": "SRC"
+          },
+          {
+            "type": "slider",
+            "rect": [
+              421.1000061035156,
+              38.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "mod2_depth",
+            "cap": "salmon",
+            "bipolar": true,
+            "label": "PWM"
+          },
+          {
+            "type": "switch",
+            "rect": [
+              421.1000061035156,
+              358.0,
+              58.900001525878906,
+              76.0
+            ],
+            "param": "mod2_src",
+            "label": "SRC"
+          },
+          {
+            "type": "line",
+            "rect": [
+              487.0,
+              10.0,
+              0,
+              422.0
+            ]
+          },
+          {
+            "type": "title",
+            "rect": [
+              498.0,
+              10.0,
+              463.5,
+              22.0
+            ],
+            "text": "VOLTAGE CONTROLLED OSCILLATOR 2",
+            "size": 11
+          },
+          {
+            "type": "slider",
+            "rect": [
+              494.0,
+              38.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "vco2_oct",
+            "cap": "teal",
+            "bipolar": true,
+            "label": "OCT"
+          },
+          {
+            "type": "slider",
+            "rect": [
+              552.9000244140625,
+              38.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "vco2_tune",
+            "cap": "teal",
+            "bipolar": true,
+            "label": "TUNE"
+          },
+          {
+            "type": "slider",
+            "rect": [
+              611.9000244140625,
+              38.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "vco2_mix",
+            "cap": "teal",
+            "label": "SAW/PLS"
+          },
+          {
+            "type": "switch",
+            "rect": [
+              611.9000244140625,
+              358.0,
+              58.900001525878906,
+              76.0
+            ],
+            "param": "vco2_wave",
+            "label": "WAVE"
+          },
+          {
+            "type": "slider",
+            "rect": [
+              670.7999877929688,
+              38.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "vco2_pw",
+            "cap": "teal",
+            "label": "PW"
+          },
+          {
+            "type": "slider",
+            "rect": [
+              729.7000122070313,
+              38.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "mod3_depth",
+            "cap": "salmon",
+            "bipolar": true,
+            "label": "FM"
+          },
+          {
+            "type": "switch",
+            "rect": [
+              729.7000122070313,
+              358.0,
+              58.900001525878906,
+              76.0
+            ],
+            "param": "mod3_src",
+            "label": "SRC"
+          },
+          {
+            "type": "slider",
+            "rect": [
+              788.7000122070313,
+              38.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "mod4_depth",
+            "cap": "salmon",
+            "bipolar": true,
+            "label": "PWM"
+          },
+          {
+            "type": "switch",
+            "rect": [
+              788.7000122070313,
+              358.0,
+              58.900001525878906,
+              76.0
+            ],
+            "param": "mod4_src",
+            "label": "SRC"
+          },
+          {
+            "type": "switch",
+            "rect": [
+              847.5999755859375,
+              356.0,
+              58.900001525878906,
+              76.0
+            ],
+            "param": "vco2_sync",
+            "label": "SYNC"
+          },
+          {
+            "type": "switch",
+            "rect": [
+              906.5,
+              356.0,
+              58.900001525878906,
+              76.0
+            ],
+            "param": "vco2_lfo",
+            "label": "LF"
+          },
+          {
+            "type": "line",
+            "rect": [
+              972.5,
+              10.0,
+              0,
+              422.0
+            ]
+          },
+          {
+            "type": "title",
+            "rect": [
+              983.5,
+              10.0,
+              168.8000030517578,
+              22.0
+            ],
+            "text": "LFO",
+            "size": 11
+          },
+          {
+            "type": "slider",
+            "rect": [
+              979.5,
+              38.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "lfo_rate",
+            "cap": "salmon",
+            "label": "RATE",
+            "id": "lfo_rate"
+          },
+          {
+            "type": "switch",
+            "rect": [
+              979.5,
+              358.0,
+              58.900001525878906,
+              76.0
+            ],
+            "param": "lfo_wave",
+            "label": "WAVE"
+          },
+          {
+            "type": "switch",
+            "rect": [
+              1038.4000244140625,
+              356.0,
+              58.900001525878906,
+              76.0
+            ],
+            "param": "lfo_sync",
+            "label": "SYNC"
+          },
+          {
+            "type": "slider",
+            "rect": [
+              1097.300048828125,
+              38.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "mod7_depth",
+            "cap": "salmon",
+            "bipolar": true,
+            "label": "RATE MOD"
+          },
+          {
+            "type": "switch",
+            "rect": [
+              1097.300048828125,
+              358.0,
+              58.900001525878906,
+              76.0
+            ],
+            "param": "mod7_src",
+            "label": "SRC"
+          },
+          {
+            "type": "line",
+            "rect": [
+              1163.300048828125,
+              10.0,
+              0,
+              422.0
+            ]
+          },
+          {
+            "type": "title",
+            "rect": [
+              1174.300048828125,
+              10.0,
+              286.70001220703125,
+              22.0
+            ],
+            "text": "SAMPLE / HOLD",
+            "size": 11
+          },
+          {
+            "type": "slider",
+            "rect": [
+              1170.300048828125,
+              38.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "sh_vco1",
+            "cap": "blue",
+            "label": "VCO 1"
+          },
+          {
+            "type": "switch",
+            "rect": [
+              1170.300048828125,
+              358.0,
+              58.900001525878906,
+              76.0
+            ],
+            "param": "sh_vco1_wave",
+            "label": "WAVE"
+          },
+          {
+            "type": "slider",
+            "rect": [
+              1229.199951171875,
+              38.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "sh_noise",
+            "cap": "grey",
+            "label": "NOISE"
+          },
+          {
+            "type": "slider",
+            "rect": [
+              1288.0999755859375,
+              38.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "sh_mod",
+            "cap": "salmon",
+            "label": "MOD"
+          },
+          {
+            "type": "switch",
+            "rect": [
+              1288.0999755859375,
+              358.0,
+              58.900001525878906,
+              76.0
+            ],
+            "param": "sh_source",
+            "label": "SOURCE"
+          },
+          {
+            "type": "slider",
+            "rect": [
+              1347.0999755859375,
+              38.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "sh_lag",
+            "cap": "yellow",
+            "label": "OUTPUT LAG"
+          },
+          {
+            "type": "slider",
+            "rect": [
+              1406.0,
+              38.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "sh_division",
+            "cap": "yellow",
+            "label": "RATE",
+            "id": "sh_rate"
+          },
+          {
+            "type": "switch",
+            "rect": [
+              1406.0,
+              358.0,
+              58.900001525878906,
+              76.0
+            ],
+            "param": "sh_clock",
+            "label": "CLOCK"
+          },
+          {
+            "type": "line",
+            "rect": [
+              1471.9000244140625,
+              10.0,
+              0,
+              422.0
+            ]
+          },
+          {
+            "type": "title",
+            "rect": [
+              1482.9000244140625,
+              10.0,
+              50.900001525878906,
+              22.0
+            ],
+            "text": "RETRIG",
+            "size": 11
+          },
+          {
+            "type": "slider",
+            "rect": [
+              1478.9000244140625,
+              38.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "retrig_division",
+            "cap": "yellow",
+            "label": "RATE",
+            "id": "rt_rate"
+          },
+          {
+            "type": "switch",
+            "rect": [
+              1478.9000244140625,
+              358.0,
+              58.900001525878906,
+              76.0
+            ],
+            "param": "retrig_mode",
+            "label": "MODE"
+          },
+          {
+            "type": "line",
+            "rect": [
+              1544.9000244140625,
+              10.0,
+              0,
+              422.0
+            ]
+          },
+          {
+            "type": "title",
+            "rect": [
+              1555.9000244140625,
+              10.0,
+              286.70001220703125,
+              22.0
+            ],
+            "text": "AUDIO MIXER",
+            "size": 11
+          },
+          {
+            "type": "slider",
+            "rect": [
+              1551.9000244140625,
+              38.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "mix_vco1",
+            "cap": "blue",
+            "label": "VCO 1"
+          },
+          {
+            "type": "slider",
+            "rect": [
+              1610.800048828125,
+              38.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "mix_vco2",
+            "cap": "teal",
+            "label": "VCO 2"
+          },
+          {
+            "type": "slider",
+            "rect": [
+              1669.699951171875,
+              38.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "sub_level",
+            "cap": "blue",
+            "label": "SUB"
+          },
+          {
+            "type": "switch",
+            "rect": [
+              1669.699951171875,
+              358.0,
+              58.900001525878906,
+              76.0
+            ],
+            "param": "sub_oct",
+            "label": "OCT"
+          },
+          {
+            "type": "slider",
+            "rect": [
+              1728.699951171875,
+              38.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "noise",
+            "cap": "grey",
+            "label": "NOISE"
+          },
+          {
+            "type": "slider",
+            "rect": [
+              1787.5999755859375,
+              38.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "ring",
+            "cap": "grey",
+            "label": "RING"
+          },
+          {
+            "type": "title",
+            "rect": [
+              14.0,
+              448.0,
+              227.6999969482422,
+              22.0
+            ],
+            "text": "VOLTAGE CONTROLLED FILTER",
+            "size": 11
+          },
+          {
+            "type": "slider",
+            "rect": [
+              10.0,
+              476.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "cutoff",
+            "cap": "grey",
+            "label": "CUTOFF"
+          },
+          {
+            "type": "switch",
+            "rect": [
+              10.0,
+              796.0,
+              58.900001525878906,
+              76.0
+            ],
+            "param": "vcf_type",
+            "label": "TYPE"
+          },
+          {
+            "type": "slider",
+            "rect": [
+              68.9000015258789,
+              476.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "reso",
+            "cap": "grey",
+            "label": "RESO"
+          },
+          {
+            "type": "slider",
+            "rect": [
+              127.9000015258789,
+              476.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "kbd_track",
+            "cap": "grey",
+            "label": "KBD"
+          },
+          {
+            "type": "slider",
+            "rect": [
+              186.8000030517578,
+              476.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "mod5_depth",
+            "cap": "salmon",
+            "bipolar": true,
+            "label": "FM"
+          },
+          {
+            "type": "switch",
+            "rect": [
+              186.8000030517578,
+              796.0,
+              58.900001525878906,
+              76.0
+            ],
+            "param": "mod5_src",
+            "label": "SRC"
+          },
+          {
+            "type": "line",
+            "rect": [
+              252.6999969482422,
+              448.0,
+              0,
+              422.0
+            ]
+          },
+          {
+            "type": "title",
+            "rect": [
+              263.70001220703125,
+              448.0,
+              50.900001525878906,
+              22.0
+            ],
+            "text": "HPF",
+            "size": 11
+          },
+          {
+            "type": "slider",
+            "rect": [
+              259.70001220703125,
+              476.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "hpf",
+            "cap": "grey",
+            "label": "HPF"
+          },
+          {
+            "type": "line",
+            "rect": [
+              325.70001220703125,
+              448.0,
+              0,
+              422.0
+            ]
+          },
+          {
+            "type": "title",
+            "rect": [
+              336.70001220703125,
+              448.0,
+              168.8000030517578,
+              22.0
+            ],
+            "text": "DRIVE",
+            "size": 11
+          },
+          {
+            "type": "slider",
+            "rect": [
+              332.70001220703125,
+              476.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "drive",
+            "cap": "red",
+            "label": "DRIVE"
+          },
+          {
+            "type": "switch",
+            "rect": [
+              332.70001220703125,
+              796.0,
+              58.900001525878906,
+              76.0
+            ],
+            "param": "drive_model",
+            "label": "MODEL"
+          },
+          {
+            "type": "slider",
+            "rect": [
+              391.6000061035156,
+              476.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "drive_tone",
+            "cap": "grey",
+            "label": "TONE"
+          },
+          {
+            "type": "slider",
+            "rect": [
+              450.5,
+              476.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "drive_level",
+            "cap": "red",
+            "label": "LEVEL"
+          },
+          {
+            "type": "line",
+            "rect": [
+              516.5,
+              448.0,
+              0,
+              422.0
+            ]
+          },
+          {
+            "type": "title",
+            "rect": [
+              527.5,
+              448.0,
+              168.8000030517578,
+              22.0
+            ],
+            "text": "VCA",
+            "size": 11
+          },
+          {
+            "type": "slider",
+            "rect": [
+              523.5,
+              476.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "mod6_depth",
+            "cap": "salmon",
+            "bipolar": true,
+            "label": "VCA MOD"
+          },
+          {
+            "type": "switch",
+            "rect": [
+              523.5,
+              796.0,
+              58.900001525878906,
+              76.0
+            ],
+            "param": "mod6_src",
+            "label": "SRC"
+          },
+          {
+            "type": "switch",
+            "rect": [
+              582.4000244140625,
+              794.0,
+              58.900001525878906,
+              76.0
+            ],
+            "param": "vca_mode",
+            "label": "VCA"
+          },
+          {
+            "type": "switch",
+            "rect": [
+              641.2999877929688,
+              794.0,
+              58.900001525878906,
+              76.0
+            ],
+            "param": "voice_mode",
+            "label": "VOICE"
+          },
+          {
+            "type": "line",
+            "rect": [
+              707.2999877929688,
+              448.0,
+              0,
+              422.0
+            ]
+          },
+          {
+            "type": "title",
+            "rect": [
+              718.2999877929688,
+              448.0,
+              109.9000015258789,
+              22.0
+            ],
+            "text": "AR ENV",
+            "size": 11
+          },
+          {
+            "type": "slider",
+            "rect": [
+              714.2999877929688,
+              476.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "ar_attack",
+            "cap": "red",
+            "label": "ATTACK"
+          },
+          {
+            "type": "slider",
+            "rect": [
+              773.2000122070313,
+              476.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "ar_release",
+            "cap": "red",
+            "label": "RELEASE"
+          },
+          {
+            "type": "line",
+            "rect": [
+              839.0999755859375,
+              448.0,
+              0,
+              422.0
+            ]
+          },
+          {
+            "type": "title",
+            "rect": [
+              850.0999755859375,
+              448.0,
+              227.6999969482422,
+              22.0
+            ],
+            "text": "ADSR ENVELOPE GENERATOR",
+            "size": 11
+          },
+          {
+            "type": "slider",
+            "rect": [
+              846.0999755859375,
+              476.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "adsr_attack",
+            "cap": "red",
+            "label": "ATTACK"
+          },
+          {
+            "type": "slider",
+            "rect": [
+              905.0999755859375,
+              476.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "adsr_decay",
+            "cap": "red",
+            "label": "DECAY"
+          },
+          {
+            "type": "slider",
+            "rect": [
+              964.0,
+              476.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "adsr_sustain",
+            "cap": "red",
+            "label": "SUSTAIN"
+          },
+          {
+            "type": "slider",
+            "rect": [
+              1022.9000244140625,
+              476.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "adsr_release",
+            "cap": "red",
+            "label": "RELEASE"
+          },
+          {
+            "type": "line",
+            "rect": [
+              1088.9000244140625,
+              448.0,
+              0,
+              422.0
+            ]
+          },
+          {
+            "type": "title",
+            "rect": [
+              1099.9000244140625,
+              448.0,
+              168.8000030517578,
+              22.0
+            ],
+            "text": "CHORUS",
+            "size": 11
+          },
+          {
+            "type": "slider",
+            "rect": [
+              1095.9000244140625,
+              476.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "chorus_rate",
+            "cap": "salmon",
+            "label": "RATE"
+          },
+          {
+            "type": "slider",
+            "rect": [
+              1154.800048828125,
+              476.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "chorus_depth",
+            "cap": "salmon",
+            "label": "DEPTH"
+          },
+          {
+            "type": "slider",
+            "rect": [
+              1213.699951171875,
+              476.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "chorus_mix",
+            "cap": "salmon",
+            "label": "MIX"
+          },
+          {
+            "type": "line",
+            "rect": [
+              1279.699951171875,
+              448.0,
+              0,
+              422.0
+            ]
+          },
+          {
+            "type": "title",
+            "rect": [
+              1290.699951171875,
+              448.0,
+              286.70001220703125,
+              22.0
+            ],
+            "text": "BBD DELAY",
+            "size": 11
+          },
+          {
+            "type": "slider",
+            "rect": [
+              1286.699951171875,
+              476.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "delay_time",
+            "cap": "yellow",
+            "label": "TIME"
+          },
+          {
+            "type": "slider",
+            "rect": [
+              1345.5999755859375,
+              476.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "delay_feedback",
+            "cap": "yellow",
+            "label": "FB"
+          },
+          {
+            "type": "slider",
+            "rect": [
+              1404.5,
+              476.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "delay_mix",
+            "cap": "yellow",
+            "label": "MIX"
+          },
+          {
+            "type": "switch",
+            "rect": [
+              1463.5,
+              794.0,
+              58.900001525878906,
+              76.0
+            ],
+            "param": "delay_stereo",
+            "label": "ST"
+          },
+          {
+            "type": "switch",
+            "rect": [
+              1522.4000244140625,
+              794.0,
+              58.900001525878906,
+              76.0
+            ],
+            "param": "delay_pingpong",
+            "label": "PP"
+          },
+          {
+            "type": "line",
+            "rect": [
+              1588.300048828125,
+              448.0,
+              0,
+              422.0
+            ]
+          },
+          {
+            "type": "title",
+            "rect": [
+              1599.300048828125,
+              448.0,
+              286.70001220703125,
+              22.0
+            ],
+            "text": "OUTPUT",
+            "size": 11
+          },
+          {
+            "type": "slider",
+            "rect": [
+              1595.300048828125,
+              476.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "out_level",
+            "cap": "red",
+            "label": "LEVEL"
+          },
+          {
+            "type": "switch",
+            "rect": [
+              1595.300048828125,
+              796.0,
+              58.900001525878906,
+              76.0
+            ],
+            "param": "out_route",
+            "label": "ROUTE"
+          },
+          {
+            "type": "slider",
+            "rect": [
+              1654.300048828125,
+              476.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "out_pan",
+            "cap": "red",
+            "bipolar": true,
+            "label": "PAN"
+          },
+          {
+            "type": "slider",
+            "rect": [
+              1713.199951171875,
+              476.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "send_chorus",
+            "cap": "salmon",
+            "label": "CHORUS"
+          },
+          {
+            "type": "slider",
+            "rect": [
+              1772.0999755859375,
+              476.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "send_delay",
+            "cap": "yellow",
+            "label": "DELAY"
+          },
+          {
+            "type": "slider",
+            "rect": [
+              1831.0999755859375,
+              476.0,
+              58.900001525878906,
+              318.0
+            ],
+            "param": "master",
+            "cap": "red",
+            "label": "MASTER"
+          },
+          {
+            "type": "line",
+            "rect": [
+              10.0,
+              440.0,
+              1880.0,
+              0
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "looks": [
+    {
+      "name": "LIGHT",
+      "background": "#e6e5e0",
+      "theme": {
+        "print": "#171717",
+        "dim": "#5a5a5a",
+        "edge": "#181818",
+        "rule": "#181818"
+      },
+      "ink": "#171717",
+      "panelBackground": "#e6e5e0",
+      "accent": "#d66e32"
+    },
+    {
+      "name": "DARK",
+      "background": "#221f1f",
+      "texture": "speckle",
+      "theme": {
+        "print": "#e8e3de",
+        "dim": "#a09890",
+        "edge": "#d66e32",
+        "rule": "#d66e32",
+        "titleFill": "#d66e32",
+        "titleInk": "#faf5ee"
+      },
+      "ink": "#e8e3de",
+      "panelBackground": "#221f1f",
+      "accent": "#d66e32"
+    }
+  ],
+  "hooks": {
+    "lib": "-- the board's SysEx: F0 7D 01 voice param(14) value(14) F7 - a global's voice is 7F\nfunction msg(voice, number, v14)\n  return {0xF0, 0x7D, 0x01, voice & 0x7F, (number >> 7) & 0x7F, number & 0x7F, (v14 >> 7) & 0x7F, v14 & 0x7F, 0xF7}\nend\n-- an option aims at the middle of its band of the 16-bit range, as paramFromValue does\nfunction choice(value, channel, number, count, global)\n  local raw = math.floor((value + 0.5) / count * 65535)\n  return msg(global and 0x7F or channel, number, raw >> 2)\nend\nfunction toggle(value, channel, number, global)\n  return msg(global and 0x7F or channel, number, value >= 1 and 16383 or 0)\nend\n-- a continuous value in its own units, as the ODDY page showed it\nfunction cont(v, lo, hi, exp, unit)\n  local t = v / 16383\n  local x = exp and lo * (hi / lo) ^ t or lo + t * (hi - lo)\n  local span = math.abs(hi - lo)\n  local fmt = span >= 1000 and '%.0f' or (span >= 20 and '%.1f' or '%.2f')\n  return string.format(fmt, x) .. unit\nend\n-- a time that follows the MIDI clock: the LFO's slider picks a note value, and the S&H and\n-- retrigger rates are greyed out while their clock is not MIDI\nfunction syncLfo(v) ui.bind('lfo_rate', v == 1 and 'lfo_division' or 'lfo_rate') end\nfunction dimSh(v) ui.dim('sh_rate', v ~= 2) end\nfunction dimRt(v) ui.dim('rt_rate', v ~= 1) end",
+    "onLoad": "syncLfo(param.get('lfo_sync'))\ndimSh(param.get('sh_clock'))\ndimRt(param.get('retrig_mode'))",
+    "onParam": {
+      "lfo_sync": "syncLfo(value)",
+      "sh_clock": "dimSh(value)",
+      "retrig_mode": "dimRt(value)"
+    }
+  },
+  "presets": [
+    {
+      "name": "PAD",
+      "about": "detuned saws, LFO on both PWs",
+      "whole": false,
+      "values": {
+        "vco1_tune": 8192,
+        "vco1_oct": 8192,
+        "vco1_wave": 0,
+        "vco1_mix": 0,
+        "vco1_pw": 8192,
+        "vco2_tune": 8273,
+        "vco2_oct": 8192,
+        "vco2_wave": 0,
+        "vco2_mix": 0,
+        "vco2_pw": 8192,
+        "vco2_sync": 0,
+        "vco2_lfo": 0,
+        "sub_oct": 0,
+        "sub_level": 4096,
+        "mix_vco1": 12287,
+        "mix_vco2": 12287,
+        "noise": 0,
+        "noise_colour": 0,
+        "ring": 0,
+        "cutoff": 9168,
+        "reso": 4096,
+        "kbd_track": 6553,
+        "hpf": 0,
+        "vca_mode": 1,
+        "voice_mode": 0,
+        "vcf_type": 2,
+        "adsr_attack": 13437,
+        "adsr_decay": 14005,
+        "adsr_sustain": 12287,
+        "adsr_release": 14314,
+        "ar_attack": 3179,
+        "ar_release": 9978,
+        "lfo_rate": 5444,
+        "lfo_sync": 0,
+        "lfo_wave": 1,
+        "sh_source": 2,
+        "sh_clock": 0,
+        "sh_lag": 0,
+        "retrig_mode": 0,
+        "sh_vco1": 0,
+        "sh_vco1_wave": 0,
+        "sh_noise": 0,
+        "sh_mod": 16383,
+        "lfo_division": 8,
+        "sh_division": 2,
+        "retrig_division": 2,
+        "drive_model": 0,
+        "drive": 0,
+        "drive_tone": 8192,
+        "drive_level": 16383,
+        "out_route": 2,
+        "out_level": 11468,
+        "out_pan": 8192,
+        "send_chorus": 9830,
+        "send_delay": 4096,
+        "mod1_src": 2,
+        "mod1_dst": 0,
+        "mod1_depth": 8192,
+        "mod2_src": 2,
+        "mod2_dst": 2,
+        "mod2_depth": 11059,
+        "mod3_src": 2,
+        "mod3_dst": 1,
+        "mod3_depth": 8192,
+        "mod4_src": 2,
+        "mod4_dst": 3,
+        "mod4_depth": 5734,
+        "mod5_src": 0,
+        "mod5_dst": 4,
+        "mod5_depth": 10239,
+        "mod6_src": 2,
+        "mod6_dst": 5,
+        "mod6_depth": 8192,
+        "mod7_src": 2,
+        "mod7_dst": 6,
+        "mod7_depth": 8192,
+        "mod8_src": 2,
+        "mod8_dst": 5,
+        "mod8_depth": 8192
+      }
+    },
+    {
+      "name": "PLUCK",
+      "about": "envelope on the cutoff, no sustain",
+      "whole": false,
+      "values": {
+        "vco1_tune": 8192,
+        "vco1_oct": 8192,
+        "vco1_wave": 0,
+        "vco1_mix": 0,
+        "vco1_pw": 8192,
+        "vco2_tune": 8137,
+        "vco2_oct": 8192,
+        "vco2_wave": 1,
+        "vco2_mix": 16383,
+        "vco2_pw": 8192,
+        "vco2_sync": 0,
+        "vco2_lfo": 0,
+        "sub_oct": 0,
+        "sub_level": 0,
+        "mix_vco1": 14745,
+        "mix_vco2": 5734,
+        "noise": 0,
+        "noise_colour": 0,
+        "ring": 0,
+        "cutoff": 6177,
+        "reso": 9011,
+        "kbd_track": 11468,
+        "hpf": 0,
+        "vca_mode": 1,
+        "voice_mode": 0,
+        "vcf_type": 1,
+        "adsr_attack": 1369,
+        "adsr_decay": 10654,
+        "adsr_sustain": 0,
+        "adsr_release": 9779,
+        "ar_attack": 3179,
+        "ar_release": 9978,
+        "lfo_rate": 11901,
+        "lfo_sync": 0,
+        "lfo_wave": 0,
+        "sh_source": 2,
+        "sh_clock": 0,
+        "sh_lag": 0,
+        "retrig_mode": 0,
+        "sh_vco1": 0,
+        "sh_vco1_wave": 0,
+        "sh_noise": 0,
+        "sh_mod": 16383,
+        "lfo_division": 8,
+        "sh_division": 2,
+        "retrig_division": 2,
+        "drive_model": 0,
+        "drive": 0,
+        "drive_tone": 8192,
+        "drive_level": 16383,
+        "out_route": 2,
+        "out_level": 13107,
+        "out_pan": 8192,
+        "send_chorus": 0,
+        "send_delay": 4915,
+        "mod1_src": 2,
+        "mod1_dst": 0,
+        "mod1_depth": 8192,
+        "mod2_src": 2,
+        "mod2_dst": 2,
+        "mod2_depth": 8192,
+        "mod3_src": 2,
+        "mod3_dst": 1,
+        "mod3_depth": 8192,
+        "mod4_src": 2,
+        "mod4_dst": 3,
+        "mod4_depth": 8192,
+        "mod5_src": 0,
+        "mod5_dst": 4,
+        "mod5_depth": 14745,
+        "mod6_src": 2,
+        "mod6_dst": 5,
+        "mod6_depth": 8192,
+        "mod7_src": 2,
+        "mod7_dst": 6,
+        "mod7_depth": 8192,
+        "mod8_src": 2,
+        "mod8_dst": 5,
+        "mod8_depth": 8192
+      }
+    },
+    {
+      "name": "DUO RING",
+      "about": "duophonic ring mod, two keys",
+      "whole": false,
+      "values": {
+        "vco1_tune": 8192,
+        "vco1_oct": 8192,
+        "vco1_wave": 1,
+        "vco1_mix": 16383,
+        "vco1_pw": 8192,
+        "vco2_tune": 8239,
+        "vco2_oct": 8192,
+        "vco2_wave": 1,
+        "vco2_mix": 16383,
+        "vco2_pw": 8192,
+        "vco2_sync": 0,
+        "vco2_lfo": 0,
+        "sub_oct": 0,
+        "sub_level": 0,
+        "mix_vco1": 5734,
+        "mix_vco2": 5734,
+        "noise": 0,
+        "noise_colour": 0,
+        "ring": 13107,
+        "cutoff": 12068,
+        "reso": 3276,
+        "kbd_track": 4915,
+        "hpf": 0,
+        "vca_mode": 1,
+        "voice_mode": 1,
+        "vcf_type": 0,
+        "adsr_attack": 4548,
+        "adsr_decay": 11835,
+        "adsr_sustain": 9830,
+        "adsr_release": 11283,
+        "ar_attack": 3179,
+        "ar_release": 9978,
+        "lfo_rate": 11901,
+        "lfo_sync": 0,
+        "lfo_wave": 0,
+        "sh_source": 2,
+        "sh_clock": 0,
+        "sh_lag": 0,
+        "retrig_mode": 0,
+        "sh_vco1": 0,
+        "sh_vco1_wave": 0,
+        "sh_noise": 0,
+        "sh_mod": 16383,
+        "lfo_division": 8,
+        "sh_division": 2,
+        "retrig_division": 2,
+        "drive_model": 0,
+        "drive": 0,
+        "drive_tone": 8192,
+        "drive_level": 16383,
+        "out_route": 2,
+        "out_level": 10649,
+        "out_pan": 8192,
+        "send_chorus": 0,
+        "send_delay": 3276,
+        "mod1_src": 2,
+        "mod1_dst": 0,
+        "mod1_depth": 8192,
+        "mod2_src": 2,
+        "mod2_dst": 2,
+        "mod2_depth": 8192,
+        "mod3_src": 2,
+        "mod3_dst": 1,
+        "mod3_depth": 8192,
+        "mod4_src": 2,
+        "mod4_dst": 3,
+        "mod4_depth": 8192,
+        "mod5_src": 0,
+        "mod5_dst": 4,
+        "mod5_depth": 10649,
+        "mod6_src": 2,
+        "mod6_dst": 5,
+        "mod6_depth": 8192,
+        "mod7_src": 2,
+        "mod7_dst": 6,
+        "mod7_depth": 8192,
+        "mod8_src": 2,
+        "mod8_dst": 5,
+        "mod8_depth": 8192
+      }
+    },
+    {
+      "name": "SWEEP",
+      "about": "slow LFO across a resonant filter",
+      "whole": false,
+      "values": {
+        "vco1_tune": 8192,
+        "vco1_oct": 8192,
+        "vco1_wave": 0,
+        "vco1_mix": 0,
+        "vco1_pw": 8192,
+        "vco2_tune": 8260,
+        "vco2_oct": 8192,
+        "vco2_wave": 0,
+        "vco2_mix": 0,
+        "vco2_pw": 8192,
+        "vco2_sync": 0,
+        "vco2_lfo": 0,
+        "sub_oct": 0,
+        "sub_level": 0,
+        "mix_vco1": 13107,
+        "mix_vco2": 8192,
+        "noise": 0,
+        "noise_colour": 0,
+        "ring": 0,
+        "cutoff": 7215,
+        "reso": 13107,
+        "kbd_track": 3276,
+        "hpf": 0,
+        "vca_mode": 1,
+        "voice_mode": 0,
+        "vcf_type": 2,
+        "adsr_attack": 4548,
+        "adsr_decay": 12276,
+        "adsr_sustain": 14745,
+        "adsr_release": 11704,
+        "ar_attack": 3179,
+        "ar_release": 9978,
+        "lfo_rate": 6169,
+        "lfo_sync": 0,
+        "lfo_wave": 1,
+        "sh_source": 2,
+        "sh_clock": 0,
+        "sh_lag": 0,
+        "retrig_mode": 0,
+        "sh_vco1": 0,
+        "sh_vco1_wave": 0,
+        "sh_noise": 0,
+        "sh_mod": 16383,
+        "lfo_division": 8,
+        "sh_division": 2,
+        "retrig_division": 2,
+        "drive_model": 0,
+        "drive": 0,
+        "drive_tone": 8192,
+        "drive_level": 16383,
+        "out_route": 2,
+        "out_level": 11468,
+        "out_pan": 8192,
+        "send_chorus": 0,
+        "send_delay": 0,
+        "mod1_src": 2,
+        "mod1_dst": 0,
+        "mod1_depth": 8192,
+        "mod2_src": 2,
+        "mod2_dst": 2,
+        "mod2_depth": 8192,
+        "mod3_src": 2,
+        "mod3_dst": 1,
+        "mod3_depth": 8192,
+        "mod4_src": 2,
+        "mod4_dst": 3,
+        "mod4_depth": 8192,
+        "mod5_src": 2,
+        "mod5_dst": 4,
+        "mod5_depth": 14335,
+        "mod6_src": 2,
+        "mod6_dst": 5,
+        "mod6_depth": 8192,
+        "mod7_src": 2,
+        "mod7_dst": 6,
+        "mod7_depth": 8192,
+        "mod8_src": 2,
+        "mod8_dst": 5,
+        "mod8_depth": 8192
+      }
+    },
+    {
+      "name": "S&H",
+      "about": "sample & hold stepping the cutoff",
+      "whole": false,
+      "values": {
+        "vco1_tune": 8192,
+        "vco1_oct": 8192,
+        "vco1_wave": 1,
+        "vco1_mix": 16383,
+        "vco1_pw": 5461,
+        "vco2_tune": 8239,
+        "vco2_oct": 8192,
+        "vco2_wave": 0,
+        "vco2_mix": 0,
+        "vco2_pw": 8192,
+        "vco2_sync": 0,
+        "vco2_lfo": 0,
+        "sub_oct": 0,
+        "sub_level": 0,
+        "mix_vco1": 13107,
+        "mix_vco2": 0,
+        "noise": 1638,
+        "noise_colour": 0,
+        "ring": 0,
+        "cutoff": 7752,
+        "reso": 11468,
+        "kbd_track": 4915,
+        "hpf": 0,
+        "vca_mode": 1,
+        "voice_mode": 0,
+        "vcf_type": 1,
+        "adsr_attack": 3179,
+        "adsr_decay": 11267,
+        "adsr_sustain": 11468,
+        "adsr_release": 10742,
+        "ar_attack": 3179,
+        "ar_release": 9978,
+        "lfo_rate": 12626,
+        "lfo_sync": 0,
+        "lfo_wave": 2,
+        "sh_source": 0,
+        "sh_clock": 0,
+        "sh_lag": 5734,
+        "retrig_mode": 0,
+        "sh_vco1": 0,
+        "sh_vco1_wave": 0,
+        "sh_noise": 0,
+        "sh_mod": 16383,
+        "lfo_division": 8,
+        "sh_division": 2,
+        "retrig_division": 2,
+        "drive_model": 0,
+        "drive": 0,
+        "drive_tone": 8192,
+        "drive_level": 16383,
+        "out_route": 2,
+        "out_level": 11468,
+        "out_pan": 8192,
+        "send_chorus": 0,
+        "send_delay": 4915,
+        "mod1_src": 2,
+        "mod1_dst": 0,
+        "mod1_depth": 8192,
+        "mod2_src": 2,
+        "mod2_dst": 2,
+        "mod2_depth": 8192,
+        "mod3_src": 2,
+        "mod3_dst": 1,
+        "mod3_depth": 8192,
+        "mod4_src": 2,
+        "mod4_dst": 3,
+        "mod4_depth": 8192,
+        "mod5_src": 4,
+        "mod5_dst": 4,
+        "mod5_depth": 13107,
+        "mod6_src": 2,
+        "mod6_dst": 5,
+        "mod6_depth": 8192,
+        "mod7_src": 2,
+        "mod7_dst": 6,
+        "mod7_depth": 8192,
+        "mod8_src": 2,
+        "mod8_dst": 5,
+        "mod8_depth": 8192
+      }
+    },
+    {
+      "name": "SYNC",
+      "about": "VCO2 hard sync, env on its pitch",
+      "whole": false,
+      "values": {
+        "vco1_tune": 8192,
+        "vco1_oct": 8192,
+        "vco1_wave": 0,
+        "vco1_mix": 0,
+        "vco1_pw": 8192,
+        "vco2_tune": 12970,
+        "vco2_oct": 8192,
+        "vco2_wave": 0,
+        "vco2_mix": 0,
+        "vco2_pw": 8192,
+        "vco2_sync": 1,
+        "vco2_lfo": 0,
+        "sub_oct": 0,
+        "sub_level": 0,
+        "mix_vco1": 3276,
+        "mix_vco2": 14745,
+        "noise": 0,
+        "noise_colour": 0,
+        "ring": 0,
+        "cutoff": 13737,
+        "reso": 2457,
+        "kbd_track": 8192,
+        "hpf": 0,
+        "vca_mode": 1,
+        "voice_mode": 0,
+        "vcf_type": 0,
+        "adsr_attack": 2738,
+        "adsr_decay": 12636,
+        "adsr_sustain": 8192,
+        "adsr_release": 10742,
+        "ar_attack": 3179,
+        "ar_release": 9978,
+        "lfo_rate": 11901,
+        "lfo_sync": 0,
+        "lfo_wave": 0,
+        "sh_source": 2,
+        "sh_clock": 0,
+        "sh_lag": 0,
+        "retrig_mode": 0,
+        "sh_vco1": 0,
+        "sh_vco1_wave": 0,
+        "sh_noise": 0,
+        "sh_mod": 16383,
+        "lfo_division": 8,
+        "sh_division": 2,
+        "retrig_division": 2,
+        "drive_model": 4,
+        "drive": 9011,
+        "drive_tone": 11468,
+        "drive_level": 13107,
+        "out_route": 2,
+        "out_level": 9830,
+        "out_pan": 8192,
+        "send_chorus": 0,
+        "send_delay": 4096,
+        "mod1_src": 2,
+        "mod1_dst": 0,
+        "mod1_depth": 8192,
+        "mod2_src": 2,
+        "mod2_dst": 2,
+        "mod2_depth": 8192,
+        "mod3_src": 0,
+        "mod3_dst": 1,
+        "mod3_depth": 12287,
+        "mod4_src": 2,
+        "mod4_dst": 3,
+        "mod4_depth": 8192,
+        "mod5_src": 2,
+        "mod5_dst": 4,
+        "mod5_depth": 8192,
+        "mod6_src": 2,
+        "mod6_dst": 5,
+        "mod6_depth": 8192,
+        "mod7_src": 2,
+        "mod7_dst": 6,
+        "mod7_depth": 8192,
+        "mod8_src": 2,
+        "mod8_dst": 5,
+        "mod8_depth": 8192
+      }
+    },
+    {
+      "name": "MUFF",
+      "about": "sub octave into the Big Muff",
+      "whole": false,
+      "values": {
+        "vco1_tune": 8192,
+        "vco1_oct": 8192,
+        "vco1_wave": 0,
+        "vco1_mix": 0,
+        "vco1_pw": 8192,
+        "vco2_tune": 8239,
+        "vco2_oct": 8192,
+        "vco2_wave": 0,
+        "vco2_mix": 0,
+        "vco2_pw": 8192,
+        "vco2_sync": 0,
+        "vco2_lfo": 0,
+        "sub_oct": 0,
+        "sub_level": 14745,
+        "mix_vco1": 13107,
+        "mix_vco2": 0,
+        "noise": 0,
+        "noise_colour": 0,
+        "ring": 0,
+        "cutoff": 7332,
+        "reso": 4915,
+        "kbd_track": 9830,
+        "hpf": 0,
+        "vca_mode": 1,
+        "voice_mode": 0,
+        "vcf_type": 1,
+        "adsr_attack": 2170,
+        "adsr_decay": 11571,
+        "adsr_sustain": 9011,
+        "adsr_release": 9978,
+        "ar_attack": 3179,
+        "ar_release": 9978,
+        "lfo_rate": 11901,
+        "lfo_sync": 0,
+        "lfo_wave": 0,
+        "sh_source": 2,
+        "sh_clock": 0,
+        "sh_lag": 0,
+        "retrig_mode": 0,
+        "sh_vco1": 0,
+        "sh_vco1_wave": 0,
+        "sh_noise": 0,
+        "sh_mod": 16383,
+        "lfo_division": 8,
+        "sh_division": 2,
+        "retrig_division": 2,
+        "drive_model": 5,
+        "drive": 11468,
+        "drive_tone": 5734,
+        "drive_level": 11468,
+        "out_route": 2,
+        "out_level": 12287,
+        "out_pan": 8192,
+        "send_chorus": 0,
+        "send_delay": 0,
+        "mod1_src": 2,
+        "mod1_dst": 0,
+        "mod1_depth": 8192,
+        "mod2_src": 2,
+        "mod2_dst": 2,
+        "mod2_depth": 8192,
+        "mod3_src": 2,
+        "mod3_dst": 1,
+        "mod3_depth": 8192,
+        "mod4_src": 2,
+        "mod4_dst": 3,
+        "mod4_depth": 8192,
+        "mod5_src": 0,
+        "mod5_dst": 4,
+        "mod5_depth": 11059,
+        "mod6_src": 2,
+        "mod6_dst": 5,
+        "mod6_depth": 8192,
+        "mod7_src": 2,
+        "mod7_dst": 6,
+        "mod7_depth": 8192,
+        "mod8_src": 2,
+        "mod8_dst": 5,
+        "mod8_depth": 8192
+      }
+    },
+    {
+      "name": "FOLDER",
+      "about": "triangle into the wavefolder",
+      "whole": false,
+      "values": {
+        "vco1_tune": 8192,
+        "vco1_oct": 8192,
+        "vco1_wave": 2,
+        "vco1_mix": 0,
+        "vco1_pw": 8192,
+        "vco2_tune": 8226,
+        "vco2_oct": 8192,
+        "vco2_wave": 2,
+        "vco2_mix": 0,
+        "vco2_pw": 8192,
+        "vco2_sync": 0,
+        "vco2_lfo": 0,
+        "sub_oct": 0,
+        "sub_level": 0,
+        "mix_vco1": 14745,
+        "mix_vco2": 6553,
+        "noise": 0,
+        "noise_colour": 0,
+        "ring": 0,
+        "cutoff": 14714,
+        "reso": 1638,
+        "kbd_track": 6553,
+        "hpf": 0,
+        "vca_mode": 1,
+        "voice_mode": 0,
+        "vcf_type": 0,
+        "adsr_attack": 9897,
+        "adsr_decay": 13204,
+        "adsr_sustain": 13107,
+        "adsr_release": 12589,
+        "ar_attack": 3179,
+        "ar_release": 9978,
+        "lfo_rate": 6938,
+        "lfo_sync": 0,
+        "lfo_wave": 1,
+        "sh_source": 2,
+        "sh_clock": 0,
+        "sh_lag": 0,
+        "retrig_mode": 0,
+        "sh_vco1": 0,
+        "sh_vco1_wave": 0,
+        "sh_noise": 0,
+        "sh_mod": 16383,
+        "lfo_division": 8,
+        "sh_division": 2,
+        "retrig_division": 2,
+        "drive_model": 6,
+        "drive": 9830,
+        "drive_tone": 13107,
+        "drive_level": 11468,
+        "out_route": 2,
+        "out_level": 11468,
+        "out_pan": 8192,
+        "send_chorus": 6553,
+        "send_delay": 0,
+        "mod1_src": 2,
+        "mod1_dst": 0,
+        "mod1_depth": 8192,
+        "mod2_src": 2,
+        "mod2_dst": 2,
+        "mod2_depth": 8192,
+        "mod3_src": 2,
+        "mod3_dst": 1,
+        "mod3_depth": 8192,
+        "mod4_src": 2,
+        "mod4_dst": 3,
+        "mod4_depth": 8192,
+        "mod5_src": 2,
+        "mod5_dst": 4,
+        "mod5_depth": 10239,
+        "mod6_src": 2,
+        "mod6_dst": 5,
+        "mod6_depth": 8192,
+        "mod7_src": 2,
+        "mod7_dst": 6,
+        "mod7_depth": 8192,
+        "mod8_src": 2,
+        "mod8_dst": 5,
+        "mod8_depth": 8192
+      }
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -68,6 +69,10 @@ public:
     static std::vector<Endpoint> sources(const Parameters& params);
     /// @brief Everything a route can drive: the controls' outputs first, then every parameter.
     static std::vector<Endpoint> destinations(const Parameters& params);
+
+    /// @brief Destinations that are not parameters - the Odyssey board's, which live in its
+    ///        patches - and how a route writes one (its key, a value 0..1). Keys start "oddy:".
+    static void setExternal(std::vector<Endpoint> destinations, std::function<void(const std::string&, float)> writer);
 
     /// @brief Run the routes once (the frame loop).
     /// @param params   read as sources, written as destinations

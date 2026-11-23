@@ -5,9 +5,12 @@
 #include "Theme.hpp"
 #include "TrackParams.hpp"
 #include "Widgets.hpp"
+#include "Widgets/Knob.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
+#include <cstdio>
 
 using namespace trackparams;
 
@@ -118,12 +121,17 @@ void DrumSynthView::drawProperties(int index, ImVec2 pos, ImVec2 size)
 
     const float pad = Theme::px(8.0f);
     const float gap = gapPx();
+    // room for it all (the big display): one view, no pages
+    if (size.x >= Theme::px(1300.0f) && size.y >= Theme::px(620.0f)) {
+        drawAll(index, ImVec2(pos.x + pad, pos.y + pad), ImVec2(size.x - 2.0f * pad, size.y - 2.0f * pad));
+        return;
+    }
     const float tabW = Theme::px(84.0f);
     const float tabH = (size.y - 2.0f * pad - static_cast<float>(pageCount - 1) * gap) / static_cast<float>(pageCount);
     for (int i = 0; i < pageCount; ++i) {
         ImGui::SetCursorScreenPos(ImVec2(pos.x + pad, pos.y + pad + static_cast<float>(i) * (tabH + gap)));
         ImGui::PushID(i);
-        if (widgets::button("page", pageNames[i], ImVec2(tabW, tabH), page == i))
+        if (widgets::button("drumpage", pageNames[i], ImVec2(tabW, tabH), page == i))
             page = i;
         ImGui::PopID();
     }
@@ -136,6 +144,161 @@ void DrumSynthView::drawProperties(int index, ImVec2 pos, ImVec2 size)
     case 3: drawNoisePage(index, contentPos, contentSize); break;
     default: drawTrackPage(index, contentPos, contentSize); break;
     }
+}
+
+void DrumSynthView::knobRow(int index, const int* list, int count, float x0, float x1, float y0, float y1)
+{
+    if (count <= 0) return;
+    const float cell = (x1 - x0) / static_cast<float>(count);
+    const float kw = std::min(cell, Theme::px(104.0f));
+    const float kh = std::min(y1 - y0, kw * 1.45f);
+    const float ky = y0 + (y1 - y0 - kh) * 0.5f;
+    for (int i = 0; i < count; ++i) {
+        Parameter& target = sound(index, list[i]);
+        char text[16];
+        S::valueText(list[i], target.value(), text, sizeof text);
+        float t = target.normalized();
+        ImGui::SetCursorScreenPos(ImVec2(x0 + cell * static_cast<float>(i) + (cell - kw) * 0.5f, ky));
+        ImGui::PushID(list[i]);
+        if (widgets::knob("k", ImVec2(kw, kh), &t, S::info(list[i]).label, text, widgets::KnobStyle::dark, false))
+            target.setNormalized(t);
+        ImGui::PopID();
+    }
+}
+
+void DrumSynthView::drawEnvelope(int index, int attack, int decay, int sustain, int release, int amount, ImVec2 p0, ImVec2 p1)
+{
+    ImDrawList* d = ImGui::GetWindowDrawList();
+    d->AddRectFilled(p0, p1, Theme::ink(Theme::idleAlpha * 0.9f), Theme::px(5.0f));
+    const float a = std::max(0.0005f, S::physical(attack, sound(index, attack).value()));
+    const float dc = std::max(0.001f, S::physical(decay, sound(index, decay).value()));
+    const float s = std::clamp(sound(index, sustain).value(), 0.0f, 1.0f);
+    const float r = std::max(0.001f, S::physical(release, sound(index, release).value()));
+    // the held stretch: as long as a step's gate, drawn as a share of the rest so it stays in view
+    const float hold = s > 0.001f ? 0.25f * (a + dc + r) : 0.0f;
+    const float total = a + dc + hold + r;
+    const float inset = Theme::px(8.0f);
+    const ImVec2 g0(p0.x + inset, p0.y + inset + Theme::px(12.0f)), g1(p1.x - inset, p1.y - inset - Theme::px(12.0f));
+    const auto at = [&](float time, float level) {
+        return ImVec2(g0.x + (g1.x - g0.x) * time / total, g1.y - (g1.y - g0.y) * std::clamp(level, 0.0f, 1.0f));
+    };
+    // the grid: the stages' boundaries, faint
+    for (const float time : {a, a + dc, a + dc + hold})
+        d->AddLine(ImVec2(at(time, 0).x, g0.y), ImVec2(at(time, 0).x, g1.y), Theme::ink(Theme::idleAlpha * 2.0f), 1.0f);
+    d->AddLine(ImVec2(g0.x, g1.y), ImVec2(g1.x, g1.y), Theme::ink(Theme::outlineAlpha), 1.0f);
+    // the curve: attack linear, decay and release falling to -60 dB over their times
+    constexpr int steps = 96;
+    ImVec2 points[steps + 1];
+    for (int i = 0; i <= steps; ++i) {
+        const float time = total * static_cast<float>(i) / steps;
+        float level;
+        if (time < a) level = time / a;
+        else if (time < a + dc) level = s + (1.0f - s) * std::exp(-6.9077553f * (time - a) / dc);
+        else if (time < a + dc + hold) level = s;
+        else {
+            const float from = hold > 0.0f ? s : s + (1.0f - s) * std::exp(-6.9077553f);
+            level = from * std::exp(-6.9077553f * (time - a - dc - hold) / r);
+        }
+        points[i] = at(time, level);
+    }
+    const ImU32 line = Theme::accent(1.0f);
+    for (int i = 0; i < steps; ++i)   // the area under it, then the line
+        d->AddQuadFilled(points[i], points[i + 1], ImVec2(points[i + 1].x, g1.y), ImVec2(points[i].x, g1.y), Theme::accent(0.18f));
+    d->AddPolyline(points, steps + 1, line, Theme::px(2.0f));
+    // its times along the top, its depth in the corner
+    char text[64];
+    const auto ms = [](float sec) { static char b[16]; std::snprintf(b, sizeof b, sec < 1.0f ? "%.0fms" : "%.2fs", sec < 1.0f ? sec * 1000.0f : sec); return std::string(b); };
+    std::snprintf(text, sizeof text, "A %s   D %s   S %.0f%%   R %s", ms(a).c_str(), ms(dc).c_str(), s * 100.0f, ms(r).c_str());
+    widgets::textLeft(ImVec2(p0.x + inset, p0.y + Theme::px(2.0f)), ImVec2(p1.x - inset, p0.y + Theme::px(18.0f)), text, Theme::px(11.0f),
+                      Theme::ink(Theme::labelAlpha));
+    if (amount >= 0) {
+        char depth[16];
+        S::valueText(amount, sound(index, amount).value(), depth, sizeof depth);
+        widgets::textLeft(ImVec2(p1.x - Theme::px(90.0f), p1.y - Theme::px(18.0f)), ImVec2(p1.x - inset, p1.y - Theme::px(2.0f)), depth,
+                          Theme::px(11.0f), Theme::ink(Theme::textAlpha));
+    }
+    std::snprintf(text, sizeof text, "%s", ms(total).c_str());
+    widgets::textLeft(ImVec2(p0.x + inset, p1.y - Theme::px(18.0f)), ImVec2(p0.x + Theme::px(120.0f), p1.y - Theme::px(2.0f)), "0", Theme::px(10.0f),
+                      Theme::ink(Theme::labelAlpha));
+}
+
+void DrumSynthView::drawAll(int index, ImVec2 pos, ImVec2 size)
+{
+    const float gap = gapPx();
+    const float rowH = Theme::px(34.0f);
+    // the track: its preset, then LEN, DIVISION and MIDI OUT
+    const float trackH = rowH * 1.4f + gap + static_cast<float>(commonRows) * (rowH + Theme::px(8.0f)) + Theme::px(30.0f);
+    {
+        const ImVec4 in = widgets::groupBox(pos, ImVec2(size.x, trackH), "TRACK");
+        ImGui::SetCursorScreenPos(ImVec2(in.x, in.y));
+        if (widgets::button("pickpreset", DrumPresets::at(pickerCurrent(index)).name.c_str(), ImVec2(in.z - in.x, rowH * 1.4f)))
+            pickerOpen = true;
+        drawCommonRows(index, in.x, in.y + rowH * 1.4f + gap, in.z - in.x);
+    }
+    const float top = pos.y + trackH + gap;
+    const float boxH = (pos.y + size.y - top - gap) * 0.5f;
+    // a row of boxes, each as wide as what it holds: knobs, an option column, a graph
+    struct Box {
+        const char* title;
+        int options;          ///< an option parameter shown as a column of buttons, or -1
+        int optionColumns;
+        float optionW;
+        const int* knobs;
+        int count;
+        int env[5];           ///< an envelope to draw over its knobs: attack, decay, sustain, release, amount (-1: none)
+    };
+    const auto row = [&](float y, const Box* boxes, int n) {
+        float units = 0.0f;
+        for (int b = 0; b < n; ++b) units += static_cast<float>(std::max(1, boxes[b].count)) + boxes[b].optionW / Theme::px(100.0f);
+        const float unit = (size.x - gap * static_cast<float>(n - 1)) / units;
+        float x = pos.x;
+        for (int b = 0; b < n; ++b) {
+            const Box& box = boxes[b];
+            const float w = unit * (static_cast<float>(std::max(1, box.count)) + box.optionW / Theme::px(100.0f));
+            const ImVec4 in = widgets::groupBox(ImVec2(x, y), ImVec2(w, boxH), box.title);
+            float kx = in.x;
+            ImGui::PushID(b);
+            if (box.options >= 0) {
+                const float ow = std::min(box.optionW, in.z - in.x);
+                kx = optionGrid(index, box.options, box.optionColumns, ow, in) + gap;
+            }
+            if (box.env[0] >= 0) {   // the envelope over time above, its knobs under it
+                const float graphH = (in.w - in.y) * 0.5f;
+                drawEnvelope(index, box.env[0], box.env[1], box.env[2], box.env[3], box.env[4], ImVec2(kx, in.y), ImVec2(in.z, in.y + graphH));
+                knobRow(index, box.knobs, box.count, kx, in.z, in.y + graphH + gap, in.w);
+            } else {
+                knobRow(index, box.knobs, box.count, kx, in.z, in.y, in.w);
+            }
+            ImGui::PopID();
+            x += w + gap;
+        }
+    };
+    static const int osc[] = {S::oscPitch, S::oscLevel, S::oscDecay};
+    static const int amp[] = {S::ampAttack, S::ampDecay, S::ampSustain, S::ampRelease};
+    static const int pitch[] = {S::pitchAmount, S::pitchAttack, S::pitchDecay, S::pitchSustain, S::pitchRelease};
+    static const int click[] = {S::click};
+    const Box first[] = {
+        {"OSCILLATOR", S::oscShape, 1, Theme::px(90.0f), osc, 3, {-1, -1, -1, -1, -1}},
+        {"AMP ENVELOPE", -1, 1, 0.0f, amp, 4, {S::ampAttack, S::ampDecay, S::ampSustain, S::ampRelease, -1}},
+        {"PITCH ENVELOPE", -1, 1, 0.0f, pitch, 5, {S::pitchAttack, S::pitchDecay, S::pitchSustain, S::pitchRelease, S::pitchAmount}},
+        {"TRANSIENT", -1, 1, 0.0f, click, 1, {-1, -1, -1, -1, -1}},
+    };
+    row(top, first, 4);
+    static const int fm[] = {S::fmRatio, S::fmAmount, S::fmDecay, S::fmFeedback};
+    static const int ring[] = {S::ringRatio, S::ringAmount};
+    static const int noise[] = {S::noiseLevel, S::noiseTone, S::noiseDecay, S::noiseBursts, S::noiseGap};
+    static const int filter[] = {S::filterCutoff, S::filterReso, S::filterEnv, S::filterDecay};
+    static const int drive[] = {S::drive};
+    const Box second[] = {
+        {"FM", S::fmShape, 2, Theme::px(150.0f), fm, 4, {-1, -1, -1, -1, -1}},
+        {"RING MOD", S::ringShape, 1, Theme::px(90.0f), ring, 2, {-1, -1, -1, -1, -1}},
+        {"NOISE", S::noiseType, 1, Theme::px(90.0f), noise, 5, {-1, -1, -1, -1, -1}},
+        {"FILTER", S::filterType, 1, Theme::px(70.0f), filter, 4, {-1, -1, -1, -1, -1}},
+        {"OUTPUT", -1, 1, 0.0f, drive, 1, {-1, -1, -1, -1, -1}},
+    };
+    ImGui::PushID("second");
+    row(top + boxH + gap, second, 5);
+    ImGui::PopID();
 }
 
 void DrumSynthView::drawTrackPage(int index, ImVec2 pos, ImVec2 size)

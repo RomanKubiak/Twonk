@@ -24,7 +24,7 @@ run() {
     # ../odyssey is mounted read-only because the synth protocol and parameter
     # table headers are shared with the firmware rather than copied.
     podman run --rm $tty --userns=keep-id -v "$PWD":/src:Z \
-        -v "$PWD/../odyssey":/odyssey:Z,ro -v "$PWD/../evolver":/evolver:Z,ro -w /src "$@"
+        -v "$PWD/../odyssey":/odyssey:Z,ro -v "$PWD/../evolver":/evolver:Z,ro -v "$PWD/../resources":/resources:Z,ro -v "$PWD/../ctrlr6":/ctrlr6:Z,ro -w /src "$@"
 }
 submodules() { [ -f third_party/imgui/imgui.h ] || git submodule update --init third_party/imgui; }
 
@@ -53,7 +53,8 @@ case "${1:-release}" in
         shift
         host
         # dummy video driver + software renderer: no display needed
-        run -e SDL_VIDEODRIVER=dummy -e SDL_RENDER_DRIVER=software "$IMAGE" \
+        # GROOVECAN_IDCHECK=1 ./build.sh screenshot ...: ImGui ID conflicts reported on stderr
+        run -e SDL_VIDEODRIVER=dummy -e SDL_RENDER_DRIVER=software ${GROOVECAN_IDCHECK:+-e GROOVECAN_IDCHECK=1} ${GROOVECAN_CHIP_SLOT:+-e GROOVECAN_CHIP_SLOT=$GROOVECAN_CHIP_SLOT} ${GROOVECAN_ESQ_VIEW:+-e GROOVECAN_ESQ_VIEW=$GROOVECAN_ESQ_VIEW} ${GROOVECAN_CTRLR_DEVICE:+-e GROOVECAN_CTRLR_DEVICE=$GROOVECAN_CTRLR_DEVICE} ${GROOVECAN_CTRLR_PAGE:+-e GROOVECAN_CTRLR_PAGE=$GROOVECAN_CTRLR_PAGE} ${GROOVECAN_CTRLR_TREE:+-e GROOVECAN_CTRLR_TREE=1} ${GROOVECAN_CTRLR_VARS:+-e GROOVECAN_CTRLR_VARS=$GROOVECAN_CTRLR_VARS} ${GROOVECAN_LOOP_CASSETTE:+-e GROOVECAN_LOOP_CASSETTE=1} ${GROOVECAN_CTRLR_LOOK:+-e GROOVECAN_CTRLR_LOOK=$GROOVECAN_CTRLR_LOOK} "$IMAGE" \
             build/host/groovecan --screenshot build/screenshot.bmp "$@"
         if command -v convert >/dev/null; then
             convert build/screenshot.bmp build/screenshot.png && echo "build/screenshot.png"
@@ -63,6 +64,10 @@ case "${1:-release}" in
         host=${2:?usage: $0 deploy user@host [run]}
         [ -f build/aarch64/groovecan ] || cross Release
         rsync -a build/aarch64/groovecan build/aarch64/fonts "$host":groovecan/
+        # the machines' ROMs (the CHIP page's ESQ-1), from the repo's resources/roms
+        [ -d ../resources/roms ] && rsync -a ../resources/roms/ "$host":groovecan/roms/
+        # the CTRLR page's device files, each a directory with its JSON and resources
+        rsync -a --delete ../ctrlr6/ "$host":groovecan/ctrlr6/
         # SFZ instrument packs (generated from the zips by samples/tools/build_packs.py) so
         # sample-source tracks have their samples next to the binary
         if [ -d ../samples/packs ]; then

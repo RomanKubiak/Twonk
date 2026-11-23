@@ -1,4 +1,5 @@
 #include "Widgets/Fader.hpp"
+#include "Widgets/Touch.hpp"
 
 #include "Theme.hpp"
 #include "Widgets/Common.hpp"
@@ -21,7 +22,11 @@ bool fader(const char* id, ImVec2 size, float* value01, const FaderLook& look)
     if (ImGui::IsItemActivated())
         storage->SetFloat(startKey, *value01);
     bool moved = false;
-    if (active && !isTap()) {
+    if (const touch::Finger* finger = touch::drag()) {   // a second finger: from where it went down
+        const float from = *touch::kept(*finger, *value01);
+        *value01 = std::clamp(from - (finger->pos.y - finger->start.y) / std::max(1.0f, size.y), 0.0f, 1.0f);
+        moved = true;
+    } else if (active && !isTap()) {
         const float dy = ImGui::GetIO().MousePos.y - ImGui::GetIO().MouseClickedPos[ImGuiMouseButton_Left].y;
         *value01 = std::clamp(storage->GetFloat(startKey) - dy / std::max(1.0f, size.y), 0.0f, 1.0f);
         moved = true;

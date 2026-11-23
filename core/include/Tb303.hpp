@@ -1,5 +1,6 @@
 #pragma once
 
+#include "TransportLine.hpp"
 #include <array>
 #include <atomic>
 #include <cstddef>
@@ -101,9 +102,21 @@ public:
 
     /// @brief Render @p frames mono samples into @p out (overwritten). Audio thread.
     /// @param input the core's audio input for FILTER IN (mono, @p frames long), or nullptr.
-    void render(float* out, unsigned int frames, const float* input = nullptr);
+    /// @param blockStart the sample clock's frame at @p out[0]: with a line set, the sequencer
+    ///        fires each step on the frame the transport puts it.
+    void render(float* out, unsigned int frames, const float* input = nullptr, std::uint64_t blockStart = 0);
+    /// @brief The transport to keep time with (the engine's). Unset, the voice keeps its own
+    ///        time from setTransport().
+    void setLine(const TransportLine* l) { line = l; }
+    /// @brief A note played from outside its own sequencer (the 1601, say): on or off.
+    ///        Control thread; the voice takes it at its next block.
+    void liveNote(int note, bool on, std::uint64_t frame = 0);   ///< @p frame: on that sample of the audio clock (0: next block)
     /// @brief What it played last. Any thread.
     Status status() const;
+    /// @brief Switch the voice off altogether (not just muted): it renders nothing, its notes
+    ///        are dropped, and the engine skips its mixer track - no CPU at all. Any thread.
+    void setEnabled(bool on) { enabled.store(on, std::memory_order_relaxed); }
+    bool isEnabled() const { return enabled.load(std::memory_order_relaxed); }
 
 private:
     void apply();                                     ///< take what the UI set, on the audio thread
@@ -117,7 +130,14 @@ private:
     std::uint32_t appliedGeneration = 0;              ///< audio thread
     bool running = false;                             ///< audio thread: the sequencer as it is
     double appliedTempo = 0.0;                        ///< audio thread
+    std::atomic<bool> enabled{true};
+    bool wasEnabled = true;                           ///< audio thread: as it was last block
     unsigned int quietFrames = 0;                     ///< audio thread: silent output since the stop
     std::atomic<std::uint32_t> playedSteps{0};        ///< see Status
+    /// notes from outside, control thread to audio thread: note | on << 8, one writer, one reader
+    std::array<std::atomic<std::uint32_t>, 32> liveQueue{};
+    std::array<std::atomic<std::uint64_t>, 32> liveFrame{};   ///< each live note's frame (0: at once)
+    std::atomic<std::uint32_t> liveHead{0}, liveTail{0};
     std::atomic<std::uint32_t> playedNote{0};         ///< note + 1 (0 a rest), then the flags in bits 8..11
+    const TransportLine* line = nullptr;   ///< the transport, read on the audio thread
 };

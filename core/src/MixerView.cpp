@@ -1,4 +1,5 @@
 #include "MixerView.hpp"
+#include "Widgets/Touch.hpp"
 
 #include "ChannelMixer.hpp"
 #include "DrumPresets.hpp"
@@ -41,6 +42,55 @@ std::string ownerOf(int target)
     if (target < masterTarget)
         return std::string("bus.") + static_cast<char>('a' + target - ChannelMixer::trackCount);
     return target == masterTarget ? "master" : "input";
+}
+
+/// @brief An audio input's strip: the slate of a patch bay.
+TrackPalette inputPalette()
+{
+    TrackPalette p;
+    p.header = IM_COL32(70, 96, 120, 255);
+    p.headerText = IM_COL32(250, 250, 250, 255);
+    p.on = IM_COL32(70, 96, 120, 255);
+    return p;
+}
+
+/// @brief "IN 1", or "IN 1-2" for a linked pair: an input strip's name, by its first channel.
+std::string inputName(int track, const Engine& engine)
+{
+    const int c = track - ChannelMixer::inputTrack(0);
+    bool stereo = false;
+    engine.inputStrip(c, stereo);
+    return "IN " + std::to_string(c + 1) + (stereo ? "-" + std::to_string(c + 2) : std::string());
+}
+
+/// @brief A drone's strip: a deep teal.
+TrackPalette dronePalette()
+{
+    TrackPalette p;
+    p.header = IM_COL32(40, 128, 120, 255);
+    p.headerText = IM_COL32(250, 250, 250, 255);
+    p.on = IM_COL32(40, 128, 120, 255);
+    return p;
+}
+
+/// @brief A CHIP slot's strip: the purple of an old sound card.
+TrackPalette chipPalette()
+{
+    TrackPalette p;
+    p.header = IM_COL32(120, 92, 170, 255);
+    p.headerText = IM_COL32(250, 250, 250, 255);
+    p.on = IM_COL32(120, 92, 170, 255);
+    return p;
+}
+
+/// @brief A looper rack's strip: its own green.
+TrackPalette loopPalette()
+{
+    TrackPalette p;
+    p.header = IM_COL32(64, 170, 150, 255);
+    p.headerText = IM_COL32(250, 250, 250, 255);
+    p.on = IM_COL32(64, 170, 150, 255);
+    return p;
 }
 
 /// @brief A 303's strip: its name, and the silver of the original's panel.
@@ -106,9 +156,9 @@ void MixerView::bind()
         return;
     strips.assign(ChannelMixer::trackCount, Strip{});
     trackHolds.assign(ChannelMixer::trackCount, Hold{});
-    for (int v = 0; v < ChannelMixer::tb303Tracks; ++v) {   // a 303: its LEVEL, PAN, MUTE and solo
-        const std::string p = mixerTrackOwner(ChannelMixer::tb303Track(v));
-        strips[static_cast<std::size_t>(ChannelMixer::tb303Track(v))] =
+    for (int t = ChannelMixer::tb303Track(0); t < ChannelMixer::trackCount; ++t) {   // a 303 or a rack: its level, pan, mute and solo
+        const std::string p = mixerTrackOwner(t);
+        strips[static_cast<std::size_t>(t)] =
             Strip{nullptr, nullptr, params.find(p + ".level"), params.find(p + ".pan"), params.find(p + ".mute"), params.find(p + ".solo"), nullptr};
     }
     for (std::size_t t = 0; t < tracks; ++t) {
@@ -143,31 +193,44 @@ void MixerView::draw(ImVec2 pos, ImVec2 size)
     const float height = size.y - 2.0f * pad;
     const float stripHeight = height - widgets::ScrollStyle().width - Theme::px(4.0f);
     // the sampler's tracks, then the drum synth's, each in the order of its screen
-    std::vector<int> shown = sequencer.lane(Sequencer::Kind::sampler);
+    // the audio inputs first: a strip per channel, or per linked pair
+    std::vector<int> shown;
+    for (int c = 0; c < ChannelMixer::inputTracks; ++c) {
+        bool stereo = false;
+        if (engine.inputStrip(c, stereo)) shown.push_back(ChannelMixer::inputTrack(c));
+    }
+    const std::vector<int>& samplers = sequencer.lane(Sequencer::Kind::sampler);
+    shown.insert(shown.end(), samplers.begin(), samplers.end());
     const std::vector<int>& drums = sequencer.lane(Sequencer::Kind::drumSynth);
     shown.insert(shown.end(), drums.begin(), drums.end());
     for (int v = 0; v < ChannelMixer::tb303Tracks; ++v)   // and the 303s
         shown.push_back(ChannelMixer::tb303Track(v));
+    for (int r = 0; r < Looper::maxRacks; ++r)            // and the looper's racks in use
+        if (engine.looper().rackActive(r))
+            shown.push_back(ChannelMixer::loopTrack(r));
+    for (int c = 0; c < ChipRack::slots; ++c)             // and the CHIP slots with a chip in
+        if (engine.chips().type(c) != chip::Type::none)
+            shown.push_back(ChannelMixer::chipTrack(c));
+    for (int d = 0; d < ChannelMixer::droneTracks; ++d)   // and the drones while they are on
+        if (const Parameter* on = params.find("drone." + std::to_string(d + 1) + ".on"); on && on->boolValue())
+            shown.push_back(ChannelMixer::droneTrack(d));
     // On a wide screen the strips share it out as a console's, an EQ and a compressor each
     // beside it; otherwise they stay narrow and scroll, the strip's stages on its FX page.
-    const float narrowRow = size.x - 2.0f * pad - 2.0f * Theme::px(stripWidth) - 2.0f * gap;
+    const float narrowRow = size.x - 2.0f * pad - Theme::px(stripWidth) - gap;
     const float share = shown.empty() ? 0.0f : narrowRow / static_cast<float>(shown.size()) - Theme::px(stripGap);
     wideStrips = share >= Theme::px(84.0f) || (Theme::px(84.0f) * 16.0f < narrowRow && stripHeight > Theme::px(560.0f));
     const float stripW = wideStrips ? std::clamp(share * 0.8f, Theme::px(84.0f), Theme::px(136.0f)) : Theme::px(stripWidth);
-    // the input and the mix at either end, as wide as a track's strip
+    // the mix at the right end, as wide as a track's strip (the inputs are strips of their own now)
     const float busW = wideStrips ? std::max(stripW, Theme::px(96.0f)) : Theme::px(stripWidth);
-    const ImVec2 inputPos(pos.x + pad, top), mixPos(pos.x + size.x - pad - busW, top);
-    if (wideStrips) {
-        drawConsoleBus("input", "INPUT", engine.inputLevels(), inputHolds, inputPos, ImVec2(busW, stripHeight), dt, inputTarget, false);
+    const ImVec2 mixPos(pos.x + size.x - pad - busW, top);
+    if (wideStrips)
         drawConsoleBus("mix", "MIX", engine.outputLevels(), outputHolds, mixPos, ImVec2(busW, stripHeight), dt, masterTarget, true);
-    } else {
-        drawBus("input", "INPUT", engine.inputLevels(), inputHolds, inputPos, ImVec2(busW, stripHeight), dt, inputTarget, false);
+    else
         drawBus("mix", "MIX", engine.outputLevels(), outputHolds, mixPos, ImVec2(busW, stripHeight), dt, masterTarget, true);
-    }
 
     // every track in one row, scrolled sideways by the bar underneath
-    const ImVec2 stripsPos(pos.x + pad + busW + gap, top);
-    const ImVec2 stripsSize(size.x - 2.0f * pad - 2.0f * busW - 2.0f * gap, height);
+    const ImVec2 stripsPos(pos.x + pad, top);
+    const ImVec2 stripsSize(size.x - 2.0f * pad - busW - gap, height);
     const widgets::ScrollStyle scroll;
     ImGui::SetCursorScreenPos(stripsPos);
     ImGui::BeginChild("strips", stripsSize, ImGuiChildFlags_None,
@@ -236,9 +299,17 @@ void MixerView::drawStrip(int track, ImVec2 pos, ImVec2 size, float dt)
     const Machine* machine = m >= 0 ? &packs.machines()[static_cast<std::size_t>(m)] : nullptr;
     const Sound* sound = s >= 0 ? &machine->sounds[static_cast<std::size_t>(s)] : nullptr;
     const DrumPreset* preset = strip.preset ? &DrumPresets::at(strip.preset->intValue()) : nullptr;
-    const TrackPalette& palette = track >= Sequencer::poolSize ? tb303Palette() : preset ? preset->palette : sound ? sound->palette : defaults;
-    const bool isTb303 = track >= Sequencer::poolSize;
-    std::string name = isTb303 ? "303-" + std::to_string(track - Sequencer::poolSize + 1) : std::to_string(track + 1);
+    const bool isLoop = ChannelMixer::isLoopTrack(track);
+    const bool isChip = ChannelMixer::isChipTrack(track);
+    const bool isInput = ChannelMixer::isInputTrack(track);
+    const bool isDrone = ChannelMixer::isDroneTrack(track);
+    const TrackPalette& palette = isDrone ? dronePalette() : isInput ? inputPalette() : isChip ? chipPalette() : isLoop ? loopPalette() : ChannelMixer::isTb303Track(track) ? tb303Palette() : preset ? preset->palette : sound ? sound->palette : defaults;
+    const bool isTb303 = ChannelMixer::isTb303Track(track);
+    std::string name = isChip ? std::string(chip::typeName(engine.chips().type(track - ChannelMixer::chipTrack(0))))
+                     : isInput ? inputName(track, engine)
+                     : isDrone ? "DRONE " + std::to_string(track - ChannelMixer::droneTrack(0) + 1)
+                     : isLoop ? "LOOP " + std::to_string(track - ChannelMixer::loopTrack(0) + 1)
+                     : isTb303 ? "303-" + std::to_string(track - Sequencer::poolSize + 1) : std::to_string(track + 1);
     if (preset)
         name += " " + preset->shortName + " SYN";
     else if (sound)
@@ -430,9 +501,17 @@ void MixerView::drawConsoleStrip(int track, ImVec2 pos, float width, float heigh
     const Machine* machine = m >= 0 ? &packs.machines()[static_cast<std::size_t>(m)] : nullptr;
     const Sound* sound = s >= 0 ? &machine->sounds[static_cast<std::size_t>(s)] : nullptr;
     const DrumPreset* preset = strip.preset ? &DrumPresets::at(strip.preset->intValue()) : nullptr;
-    const TrackPalette& palette = track >= Sequencer::poolSize ? tb303Palette() : preset ? preset->palette : sound ? sound->palette : defaults;
-    const bool isTb303 = track >= Sequencer::poolSize;
-    std::string name = isTb303 ? "303-" + std::to_string(track - Sequencer::poolSize + 1) : std::to_string(track + 1);
+    const bool isLoop = ChannelMixer::isLoopTrack(track);
+    const bool isChip = ChannelMixer::isChipTrack(track);
+    const bool isInput = ChannelMixer::isInputTrack(track);
+    const bool isDrone = ChannelMixer::isDroneTrack(track);
+    const TrackPalette& palette = isDrone ? dronePalette() : isInput ? inputPalette() : isChip ? chipPalette() : isLoop ? loopPalette() : ChannelMixer::isTb303Track(track) ? tb303Palette() : preset ? preset->palette : sound ? sound->palette : defaults;
+    const bool isTb303 = ChannelMixer::isTb303Track(track);
+    std::string name = isChip ? std::string(chip::typeName(engine.chips().type(track - ChannelMixer::chipTrack(0))))
+                     : isInput ? inputName(track, engine)
+                     : isDrone ? "DRONE " + std::to_string(track - ChannelMixer::droneTrack(0) + 1)
+                     : isLoop ? "LOOP " + std::to_string(track - ChannelMixer::loopTrack(0) + 1)
+                     : isTb303 ? "303-" + std::to_string(track - Sequencer::poolSize + 1) : std::to_string(track + 1);
     if (preset)
         name += " " + preset->shortName;
     else if (sound)
@@ -608,9 +687,10 @@ void MixerView::consoleFader(Parameter* level, const LevelMeter::Reading& readin
     const float capY = yOf(value);
     ImGui::SetCursorScreenPos(ImVec2(x + meterW, top - capH * 0.5f));
     ImGui::InvisibleButton("fader", ImVec2(w - meterW, bottom - (top - capH * 0.5f)));   // within the strip
-    const bool held = ImGui::IsItemActive();
+    const widgets::touch::Finger* finger = widgets::touch::drag();   // a fader each, for as many fingers
+    const bool held = ImGui::IsItemActive() || finger;
     if (held) {
-        const float dy = ImGui::GetIO().MouseDelta.y;
+        const float dy = finger ? finger->delta.y : ImGui::GetIO().MouseDelta.y;
         if (dy != 0.0f) {
             value = std::clamp(value - dy / travel, 0.0f, 1.0f);
             level->setNormalized(value);
@@ -1208,7 +1288,11 @@ void MixerView::drawInsert(const std::string& owner, int insert, ImVec2 pos, ImV
         return;
     }
 
-    // the choices under the type, the values as knobs side by side
+    // the choices under the type, the values as knobs side by side - above a reduction meter,
+    // for an effect that compresses
+    const bool compresses = type->intValue() == fx::tube2k2m;
+    const float meterH = compresses ? Theme::px(22.0f) : 0.0f;
+    const float knobBottom = in.w - meterH;
     float x = x0;
     float choiceY = in.y + choiceH + gap;
     for (int v = 0; v < info.paramCount; ++v) {
@@ -1218,22 +1302,42 @@ void MixerView::drawInsert(const std::string& owner, int insert, ImVec2 pos, ImV
             continue;
         ImGui::PushID(100 + v);
         if (pi.options > 0) {
-            widgets::textLeft(ImVec2(in.x, choiceY), ImVec2(in.x + leftW, choiceY + Theme::px(14.0f)), pi.label, Theme::px(10.5f),
-                              Theme::ink(Theme::labelAlpha));
-            ImGui::SetCursorScreenPos(ImVec2(in.x, choiceY + Theme::px(14.0f)));
+            // under the type while there is room; past that, in the row with the knobs
+            const bool under = choiceY + Theme::px(14.0f) + choiceH <= in.w + Theme::px(2.0f);
+            const float cx = under ? in.x : x, cy = under ? choiceY : in.y + (knobBottom - in.y - choiceH) * 0.5f - Theme::px(7.0f);
+            widgets::textLeft(ImVec2(cx, cy), ImVec2(cx + leftW, cy + Theme::px(14.0f)), pi.label, Theme::px(10.5f), Theme::ink(Theme::labelAlpha));
+            ImGui::SetCursorScreenPos(ImVec2(cx, cy + Theme::px(14.0f)));
             int option = fx::optionIndex(value->value(), pi.options);
             std::snprintf(title, sizeof title, "%s  ->  %s", name, pi.label);
             const char* const* names = pi.names;
             if (widgets::choice("option", title, option, pi.options, [names](int o) { return std::string(names[o]); },
                                 ImVec2(leftW, choiceH)))
                 value->set(fx::optionValue(option, pi.options));
-            choiceY += choiceH + Theme::px(14.0f) + gap;
+            if (under) choiceY += choiceH + Theme::px(14.0f) + gap;
+            else x += leftW + gap;
         } else {
             char text[16];
             fx::valueText(type->intValue(), v, value->value(), text, sizeof text);
-            x += fxKnob("value", value, pi.label, text, ImVec2(x, in.y), in.w - in.y) + gap;
+            x += fxKnob("value", value, pi.label, text, ImVec2(x, in.y), knobBottom - in.y) + gap;
         }
         ImGui::PopID();
+    }
+    if (compresses) {
+        // gain reduction from the right, held and falling 20 dB a second, as the strip's is
+        const float reduction = engine.insertReduction(type->index());
+        float& shown = insertReductionShown[static_cast<std::size_t>(std::clamp(type->index(), 0, ChannelMixer::slotCount - 1))];
+        shown = std::max(reduction, shown - ImGui::GetIO().DeltaTime * 20.0f);
+        const float y0 = knobBottom + Theme::px(4.0f), y1 = in.w;
+        const float labelW = Theme::px(84.0f);
+        widgets::textLeft(ImVec2(x0, y0), ImVec2(x0 + labelW, y1), "REDUCTION", Theme::px(10.5f), Theme::ink(Theme::labelAlpha));
+        const ImVec2 m0(x0 + labelW, y0 + Theme::px(3.0f)), m1(in.z - Theme::px(70.0f), y1 - Theme::px(3.0f));
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        dl->AddRectFilled(m0, m1, Theme::ink(Theme::idleAlpha), Theme::px(3.0f));
+        const float w = std::min(1.0f, shown / 30.0f) * (m1.x - m0.x);
+        if (w > 0.5f) dl->AddRectFilled(ImVec2(m1.x - w, m0.y), m1, Theme::accent(0.9f), Theme::px(3.0f));
+        char text[16];
+        std::snprintf(text, sizeof text, "-%.1fdB", static_cast<double>(shown));
+        widgets::textLeft(ImVec2(m1.x + Theme::px(8.0f), y0), ImVec2(in.z, y1), text, Theme::px(11.0f), Theme::ink(Theme::textAlpha));
     }
     ImGui::PopID();
 }

@@ -1,4 +1,5 @@
 #include "Widgets/BipolarSlider.hpp"
+#include "Widgets/Touch.hpp"
 
 #include "Theme.hpp"
 #include "Widgets/Common.hpp"
@@ -13,9 +14,10 @@ bool bipolarSlider(const char* id, ImVec2 size, float* value)
     ImGui::InvisibleButton(id, size);
     const ImVec2 min = ImGui::GetItemRectMin();
     const ImVec2 max = ImGui::GetItemRectMax();
-    const bool active = ImGui::IsItemActive();
+    const touch::Finger* finger = touch::drag();   // a second finger, as well as the first
+    const bool active = ImGui::IsItemActive() || finger;
     if (active) {
-        const float x = ImGui::GetIO().MousePos.x;
+        const float x = finger ? finger->pos.x : ImGui::GetIO().MousePos.x;
         float v = std::clamp((x - min.x) / std::max(1.0f, size.x), 0.0f, 1.0f) * 2.0f - 1.0f;
         if (std::fabs(v) < 0.04f)
             v = 0.0f;  // centre detent

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -35,8 +36,21 @@ public:
     static const char* inKey(int unit);         ///< @brief ... and of its input port.
     /// @brief Whether a unit finds a port by name when none is chosen (the Teensy's two).
     static bool automatic(int unit) { return unit < 2; }
+    static const char* syncKey(int unit);       ///< @brief The Prefs key of a unit's sync ("core" or "").
 
-    explicit EvolverLink(const Prefs& prefs);
+    /// @brief Whether @p unit's sequencer follows the Core's transport: MIDI clock, start and
+    ///        stop from here, and the unit set to take them (main parameter 7, MIDI clock in).
+    bool isSynced(int unit) const;
+    void setSynced(int unit, bool on);          ///< @brief Choose it; kept in the preferences.
+
+    /// @brief The transport, every frame: the synced units get START (or CONTINUE) when it
+    ///        starts, STOP when it stops, and between them MIDI clock at 24 a beat from a
+    ///        thread of its own, so the clock does not wander with the frame rate.
+    /// @param anchorTick / anchorTime: tick @p anchorTick is due at @p anchorTime (when the
+    ///        audio it goes with is heard); START goes out then, the ticks on their time after.
+    void follow(bool playing, bool paused, double bpm, double anchorTick, std::chrono::steady_clock::time_point anchorTime);
+
+    explicit EvolverLink(Prefs& prefs);
     ~EvolverLink();
     EvolverLink(const EvolverLink&) = delete;
     EvolverLink& operator=(const EvolverLink&) = delete;
@@ -47,6 +61,12 @@ public:
     void sendProgram(int unit, const std::uint8_t* program);
     /// @brief Ask @p unit for its edit buffer; the answer arrives through @ref poll.
     void requestProgram(int unit);
+    /// @brief Set sequencer step @p step (0 - 63: sequence 1's sixteen, then 2's...) to @p value
+    ///        (0 - 100, 101 rst, 102 off) on @p unit.
+    void sendStep(int unit, int step, int value);
+    void sendStartStop(int unit);   ///< @brief The unit's START/STOP button.
+    void sendReset(int unit);       ///< @brief Its RESET button.
+    static constexpr int steps = 64;   ///< 4 sequences of 16
     /// @brief Set main (global) parameter @p number (0 - 14: 2 master volume, 3 transpose...).
     void sendMain(int unit, int number, int value);
     /// @brief A channel message to @p unit on its channel (@ref channelOf): notes, wheels.
@@ -58,6 +78,7 @@ public:
     /// @brief What @ref poll hands back.
     struct Handlers {
         std::function<void(int unit, int number, int value)> param;          ///< one parameter changed there
+        std::function<void(int unit, int step, int value)> step;             ///< one sequencer step changed there
         std::function<void(int unit, const std::uint8_t* program)> program;  ///< its whole edit buffer
         std::function<void(int unit)> connected;                             ///< its output (re)opened
     };

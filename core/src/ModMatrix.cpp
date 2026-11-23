@@ -58,6 +58,9 @@ bool isEffectParam(const std::string& id)
     return false;
 }
 bool isParam(const std::string& key) { return key.rfind(paramPrefix, 0) == 0; }
+bool isExternal(const std::string& key) { return key.rfind("oddy:", 0) == 0; }
+std::vector<ModMatrix::Endpoint> externalList;                    ///< see setExternal
+std::function<void(const std::string&, float)> externalWriter;
 
 /// A control's reading, 0..1; negative when it is not there to read.
 float readControl(const std::string& key, const ModMatrix::ControlInputs& in)
@@ -120,7 +123,7 @@ std::vector<ModMatrix::Endpoint> ModMatrix::sources(const Parameters& params)
     std::vector<Endpoint> out{{"", "OFF"}};
     out.insert(out.end(), controlSources().begin(), controlSources().end());
     for (int i = 0; i < params.count(); ++i)
-        if (!isEffectParam(params.at(i).id()))
+        if (!params.at(i).retired() && !isEffectParam(params.at(i).id()))
             out.push_back({paramPrefix + params.at(i).id(), params.at(i).id()});
     return out;
 }
@@ -129,9 +132,20 @@ std::vector<ModMatrix::Endpoint> ModMatrix::destinations(const Parameters& param
 {
     std::vector<Endpoint> out{{"", "OFF"}};
     out.insert(out.end(), controlDestinations().begin(), controlDestinations().end());
-    for (int i = 0; i < params.count(); ++i)
-        out.push_back({paramPrefix + params.at(i).id(), params.at(i).id()});
+    out.insert(out.end(), externalList.begin(), externalList.end());   // the board's, by voice
+    for (int i = 0; i < params.count(); ++i) {
+        const std::string& id = params.at(i).id();
+        if (params.at(i).retired() || id.rfind("seq1601.", 0) == 0)
+            continue;   // a sequencer's outputs are sources, written by the sequencer alone
+        out.push_back({paramPrefix + id, id});
+    }
     return out;
+}
+
+void ModMatrix::setExternal(std::vector<Endpoint> destinations, std::function<void(const std::string&, float)> writer)
+{
+    externalList = std::move(destinations);
+    externalWriter = std::move(writer);
 }
 
 void ModMatrix::evaluate(Parameters& params, const ControlInputs& inputs, ControlOutputs& outputs)
@@ -154,6 +168,8 @@ void ModMatrix::evaluate(Parameters& params, const ControlInputs& inputs, Contro
         route.output = out;
         if (isControl(route.destination)) {
             writeControl(route.destination, out, outputs);   // outputs are held, so they are set every time
+        } else if (moved && isExternal(route.destination)) {
+            if (externalWriter) externalWriter(route.destination, out);
         } else if (moved && isParam(route.destination)) {
             if (Parameter* p = params.find(route.destination.substr(6)))
                 if (std::fabs(p->normalized() - out) > 1e-5f) p->setNormalized(out);

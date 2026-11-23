@@ -1,0 +1,267 @@
+{
+  "format": "ctrlr6",
+  "version": 1,
+  "device": {
+    "id": "bassstation-rack",
+    "name": "Bass Station Rack",
+    "manufacturer": "Novation",
+    "model": "Bass Station Rack",
+    "channel": 1,
+    "programs": 100
+  },
+  "midi": {
+    "parameters": [
+      {
+        "id": "filter_freq",
+        "name": "Filter Freq",
+        "type": "cc",
+        "number": 105,
+        "default": 64
+      },
+      {
+        "id": "filter_res",
+        "name": "Filter Res",
+        "type": "cc",
+        "number": 106,
+        "default": 64
+      },
+      {
+        "id": "filter_mod_depth",
+        "name": "Filter Mod Depth",
+        "type": "cc",
+        "number": 107,
+        "default": 0
+      },
+      {
+        "id": "envelope_1_attack",
+        "name": "Envelope 1 Attack",
+        "type": "cc",
+        "number": 108,
+        "default": 0
+      },
+      {
+        "id": "envelope_1_decay",
+        "name": "Envelope 1 Decay",
+        "type": "cc",
+        "number": 109,
+        "default": 64
+      },
+      {
+        "id": "envelope_1_sustain",
+        "name": "Envelope 1 Sustain",
+        "type": "cc",
+        "number": 110,
+        "default": 64
+      },
+      {
+        "id": "envelope_1_release",
+        "name": "Envelope 1 Release",
+        "type": "cc",
+        "number": 111,
+        "default": 64
+      },
+      {
+        "id": "envelope_1_velocity",
+        "name": "Envelope 1 Velocity",
+        "type": "cc",
+        "number": 112,
+        "default": 64
+      },
+      {
+        "id": "envelope_2_attack",
+        "name": "Envelope 2 Attack",
+        "type": "cc",
+        "number": 114,
+        "default": 0
+      },
+      {
+        "id": "envelope_2_decay",
+        "name": "Envelope 2 Decay",
+        "type": "cc",
+        "number": 115,
+        "default": 64
+      },
+      {
+        "id": "envelope_2_sustain",
+        "name": "Envelope 2 Sustain",
+        "type": "cc",
+        "number": 116,
+        "default": 64
+      },
+      {
+        "id": "envelope_2_release",
+        "name": "Envelope 2 Release",
+        "type": "cc",
+        "number": 117,
+        "default": 64
+      },
+      {
+        "id": "envelope_2_velocity",
+        "name": "Envelope 2 Velocity",
+        "type": "cc",
+        "number": 118,
+        "default": 64
+      },
+      {
+        "id": "performance_mod_wheel",
+        "name": "Performance Mod Wheel",
+        "type": "cc",
+        "number": 1,
+        "default": 0
+      },
+      {
+        "id": "performance_breath",
+        "name": "Performance Breath",
+        "type": "cc",
+        "number": 2,
+        "default": 0
+      }
+    ]
+  },
+  "ui": {
+    "targets": [
+      {
+        "name": "desktop",
+        "width": 1920,
+        "height": 1080,
+        "capabilities": [
+          "mouse",
+          "keyboard",
+          "hover"
+        ]
+      },
+      {
+        "name": "touch",
+        "width": 1280,
+        "height": 800,
+        "capabilities": [
+          "touch",
+          "multitouch"
+        ]
+      },
+      {
+        "name": "plugin",
+        "width": 1200,
+        "height": 760,
+        "capabilities": [
+          "mouse",
+          "host-automation"
+        ]
+      }
+    ],
+    "resources": {
+      "icon": "icon.svg"
+    },
+    "keyboard": true,
+    "pages": [
+      {
+        "name": "MAIN",
+        "panels": [
+          {
+            "title": "BASS STATION RACK",
+            "ink": "#e6edfa",
+            "background": "#121a2b",
+            "accent": "#3c82e6",
+            "groups": [
+              {
+                "title": "FILTER",
+                "controls": [
+                  {
+                    "param": "filter_freq",
+                    "label": "FREQ",
+                    "style": "red"
+                  },
+                  {
+                    "param": "filter_res",
+                    "label": "RES",
+                    "style": "white"
+                  },
+                  {
+                    "param": "filter_mod_depth",
+                    "label": "MOD DEPTH",
+                    "style": "brown"
+                  }
+                ]
+              },
+              {
+                "title": "ENVELOPE 1 - AMP",
+                "controls": [
+                  {
+                    "param": "envelope_1_attack",
+                    "label": "ATTACK",
+                    "style": "green"
+                  },
+                  {
+                    "param": "envelope_1_decay",
+                    "label": "DECAY",
+                    "style": "blue"
+                  },
+                  {
+                    "param": "envelope_1_sustain",
+                    "label": "SUSTAIN",
+                    "style": "blue"
+                  },
+                  {
+                    "param": "envelope_1_release",
+                    "label": "RELEASE",
+                    "style": "green"
+                  },
+                  {
+                    "param": "envelope_1_velocity",
+                    "label": "VELOCITY",
+                    "style": "dark"
+                  }
+                ]
+              },
+              {
+                "title": "ENVELOPE 2 - MOD",
+                "controls": [
+                  {
+                    "param": "envelope_2_attack",
+                    "label": "ATTACK",
+                    "style": "green"
+                  },
+                  {
+                    "param": "envelope_2_decay",
+                    "label": "DECAY",
+                    "style": "blue"
+                  },
+                  {
+                    "param": "envelope_2_sustain",
+                    "label": "SUSTAIN",
+                    "style": "blue"
+                  },
+                  {
+                    "param": "envelope_2_release",
+                    "label": "RELEASE",
+                    "style": "green"
+                  },
+                  {
+                    "param": "envelope_2_velocity",
+                    "label": "VELOCITY",
+                    "style": "dark"
+                  }
+                ]
+              },
+              {
+                "title": "PERFORMANCE",
+                "controls": [
+                  {
+                    "param": "performance_mod_wheel",
+                    "label": "MOD WHEEL",
+                    "style": "silver"
+                  },
+                  {
+                    "param": "performance_breath",
+                    "label": "BREATH",
+                    "style": "silver"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

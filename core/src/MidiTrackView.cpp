@@ -52,24 +52,32 @@ const TrackPalette& MidiTrackView::trackPalette(int /*index*/) const
     return palette;
 }
 
-int MidiTrackView::pickerCount(int /*index*/) const
+// the picker lists what CONFIG > MIDI makes available, and the track's own pick whatever it is
+int MidiTrackView::pickerCount(int index) const
 {
-    return MidiHub::destinationCount;
+    return static_cast<int>(MidiHub::outputChoices(params.at(trackParamIndex(index, pMidiDest)).intValue()).size());
 }
 
 int MidiTrackView::pickerCurrent(int index) const
 {
-    return params.at(trackParamIndex(index, pMidiDest)).intValue();
+    const int d = params.at(trackParamIndex(index, pMidiDest)).intValue();
+    const std::vector<int> list = MidiHub::outputChoices(d);
+    for (std::size_t i = 0; i < list.size(); ++i)
+        if (list[i] == d) return static_cast<int>(i);
+    return 0;
 }
 
-std::string MidiTrackView::pickerName(int /*index*/, int item) const
+std::string MidiTrackView::pickerName(int index, int item) const
 {
-    return MidiHub::destinationName(item);
+    const std::vector<int> list = MidiHub::outputChoices(params.at(trackParamIndex(index, pMidiDest)).intValue());
+    return item >= 0 && item < static_cast<int>(list.size()) ? MidiHub::destinationName(list[static_cast<std::size_t>(item)]) : "";
 }
 
 void MidiTrackView::pickerChoose(int index, int item)
 {
-    params.at(trackParamIndex(index, pMidiDest)).set(static_cast<float>(item));
+    const std::vector<int> list = MidiHub::outputChoices(params.at(trackParamIndex(index, pMidiDest)).intValue());
+    if (item >= 0 && item < static_cast<int>(list.size()))
+        params.at(trackParamIndex(index, pMidiDest)).set(static_cast<float>(list[static_cast<std::size_t>(item)]));
 }
 
 void MidiTrackView::drawProperties(int index, ImVec2 pos, ImVec2 size)

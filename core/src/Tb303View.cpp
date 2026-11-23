@@ -1,4 +1,5 @@
 #include "Tb303View.hpp"
+#include "VoiceMidiOut.hpp"
 
 #include "Parameters.hpp"
 #include "MidiHub.hpp"
@@ -93,9 +94,15 @@ void Tb303View::draw(ImVec2 pos, ImVec2 size)
     for (int p = 0; p < 3; ++p) {
         ImGui::SetCursorScreenPos(ImVec2(pagesX + static_cast<float>(p) * (pageW + gap), at.y));
         ImGui::PushID(10 + p);
-        if (widgets::button("page", pages[p], ImVec2(pageW, headH), page == p)) page = p;
+        if (widgets::button("tbpage", pages[p], ImVec2(pageW, headH), page == p)) page = p;
         ImGui::PopID();
     }
+    // POWER for the 303 shown
+    Parameter* power = param("power");
+    const bool on = !power || power->boolValue();
+    ImGui::SetCursorScreenPos(ImVec2(pagesX + 3.0f * (pageW + gap) + Theme::px(10.0f), at.y));
+    if (power && widgets::button("power", on ? "POWER ON" : "POWER OFF", ImVec2(Theme::px(120.0f), headH), on))
+        power->set(on ? 0.0f : 1.0f);
     const bool running = transport.isPlaying();
     ImDrawList* draw = ImGui::GetWindowDrawList();
     const ImVec2 lamp(at.x + inner - Theme::px(52.0f), at.y + headH * 0.5f);
@@ -204,7 +211,7 @@ void Tb303View::drawPanel(int v, ImVec2 pos, ImVec2 size)
     std::snprintf(title, sizeof title, mo ? "303-%d   MODDED OUT" : "303-%d   BASS LINE", v + 1);
     widgets::textLeft(at, ImVec2(at.x + inner * 0.5f, at.y + headH), title, Theme::px(mo ? 18.0f : 17.0f), Theme::ink(Theme::textAlpha));
     const float bw = Theme::px(84.0f);
-    float bx = at.x + inner - Theme::px(70.0f) - 3.0f * (bw + gap);
+    float bx = at.x + inner - Theme::px(70.0f) - 4.0f * (bw + gap);
     drawMidiOut(ImVec2(bx - Theme::px(266.0f), at.y + (headH - Theme::px(30.0f)) * 0.5f), Theme::px(30.0f));
     Parameter* modelSet = param("model");
     Parameter* lookSet = param("look");
@@ -224,11 +231,24 @@ void Tb303View::drawPanel(int v, ImVec2 pos, ImVec2 size)
     ImGui::SetCursorScreenPos(ImVec2(bx, at.y));
     if (mute && widgets::keyCap("mute", ImVec2(bw, headH), "MUTE", mute->boolValue(), mo ? widgets::CapStyle::black : widgets::CapStyle::grey))
         mute->set(mute->boolValue() ? 0.0f : 1.0f);
-    const bool running = transport.isPlaying();
+    // POWER: off, the voice is not run at all (muting only silences it)
+    Parameter* power = param("power");
+    const bool on = !power || power->boolValue();
+    bx += bw + gap;
+    ImGui::SetCursorScreenPos(ImVec2(bx, at.y));
+    if (power && widgets::keyCap("power", ImVec2(bw, headH), "POWER", on, mo ? widgets::CapStyle::black : widgets::CapStyle::grey))
+        power->set(on ? 0.0f : 1.0f);
+    const bool running = transport.isPlaying() && on;
     const ImVec2 lamp(at.x + inner - Theme::px(52.0f), at.y + headH * 0.5f);
     draw->AddCircleFilled(lamp, Theme::px(6.0f), running ? IM_COL32(230, 40, 30, 255) : Theme::ink(Theme::idleAlpha * 2.0f));
-    widgets::textLeft(ImVec2(lamp.x + Theme::px(10.0f), at.y), ImVec2(at.x + inner, at.y + headH), running ? "RUN" : "STOP",
+    widgets::textLeft(ImVec2(lamp.x + Theme::px(10.0f), at.y), ImVec2(at.x + inner, at.y + headH), !on ? "OFF" : running ? "RUN" : "STOP",
                       Theme::px(12.0f), Theme::ink(Theme::labelAlpha));
+    if (!on) {   // switched off: the panel dimmed under its header, and nothing else to do
+        const ImVec2 b0(pos.x + Theme::px(2.0f), at.y + headH + gap), b1(end.x - Theme::px(2.0f), end.y - Theme::px(2.0f));
+        draw->AddRectFilled(b0, b1, (ImGui::GetColorU32(look.panel) & 0x00FFFFFFu) | 0xD8000000u, Theme::px(6.0f));
+        widgets::textCentered(b0, b1, "OFF  -  not running, no CPU  (POWER to switch it on)", Theme::px(16.0f), Theme::ink(Theme::labelAlpha));
+        return;
+    }
 
     // the knobs: the 303's six, the mods' six, then volume and the mix. The TD-3-MO boxes its
     // groups' names; the original prints them plainly.
@@ -506,10 +526,8 @@ void Tb303View::drawMidiOut(ImVec2 pos, float height)
     char title[40];
     std::snprintf(title, sizeof title, "303-%d  ->  MIDI OUT", voice + 1);
     int d = dest->intValue();
-    const std::vector<std::string>& names = dest->options();
     ImGui::SetCursorScreenPos(ImVec2(pos.x + labelW, pos.y));
-    if (widgets::choice("mdest", title, d, static_cast<int>(names.size()), [&names](int i) { return names[static_cast<std::size_t>(i)]; },
-                        ImVec2(destW, height)))
+    if (midiOutChoice("mdest", title, d, ImVec2(destW, height)))
         dest->set(static_cast<float>(d));
     ImGui::BeginDisabled(d == 0);
     int ch = channel->intValue();

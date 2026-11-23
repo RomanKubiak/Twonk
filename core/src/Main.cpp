@@ -1,3 +1,5 @@
+#include "Realtime.hpp"
+#include "StallWatch.hpp"
 #include "App.hpp"
 
 #include <algorithm>
@@ -43,6 +45,8 @@ int main(int argc, char** argv)
 {
     // logs go to a file when started in the background; keep them line by line
     std::setvbuf(stdout, nullptr, _IOLBF, 0);
+    stallwatch::install();   // a crash or a stalled UI thread leaves its stack in the log
+    realtime::lockMemory();  // no page faults in the audio callback (needs LimitMEMLOCK)
 
     App::Options options;
     for (int i = 1; i < argc; ++i) {
@@ -73,6 +77,12 @@ int main(int argc, char** argv)
             options.stripExpand = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--strip-presets") == 0 && hasValue) {
             options.stripPresets = std::atoi(argv[++i]);
+        } else if (std::strcmp(arg, "--loop-demo") == 0) {
+            options.loopDemo = true;
+        } else if (std::strcmp(arg, "--chip-demo") == 0) {
+            options.chipDemo = true;
+        } else if (std::strcmp(arg, "--evo-seq") == 0) {
+            options.evoSequencer = true;
         } else if (std::strcmp(arg, "--tb-view") == 0 && hasValue) {
             options.tbView = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--ui-scale") == 0 && hasValue) {

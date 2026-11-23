@@ -1,15 +1,11 @@
-// The 1601: what it plays, what it modulates, and what happens when it takes the
-// notes off the piano roll.
+// The 1601: the notes its outputs play on the engines, gated by their buses, and the
+// voltages and gates it offers the MOD matrix.
 #include "Seq1601.hpp"
-#include "SynthPatches.hpp"
-#include "SynthPlayer.hpp"
 
-#include "link_stub.hpp"
-
-#include <cmath>
 #include <cstdio>
 #include <set>
 #include <string>
+#include <vector>
 
 static int fails = 0;
 static void ck(const char* what, bool ok)
@@ -18,356 +14,134 @@ static void ck(const char* what, bool ok)
     if (!ok) fails++;
 }
 
-static int notesOn()
-{
-    int n = 0;
-    for (const StubEvent& e : stubEvents) if (e.on) ++n;
-    return n;
-}
-static int lastNoteOn()
-{
-    for (auto it = stubEvents.rbegin(); it != stubEvents.rend(); ++it)
-        if (it->on) return it->note;
-    return -1;
-}
-
-/// The last value sent for @p id, in its own units, or a sentinel if none was.
-static float lastSent(odyssey::Param id)
-{
-    for (auto it = stubParams.rbegin(); it != stubParams.rend(); ++it)
-        if (it->param == id) return odyssey::paramToValue(*odyssey::paramInfo(id), it->raw);
-    return -999.0f;
-}
-
-/// Where an oscillator ends up, in semitones from the played note: what the board computes.
-static float oscillatorAt(bool second)
-{
-    const float tune = lastSent(second ? odyssey::Param::vco2Tune : odyssey::Param::vco1Tune);
-    const float oct = lastSent(second ? odyssey::Param::vco2Oct : odyssey::Param::vco1Oct);
-    return tune + 12.0f * std::round(oct);
-}
+/// Records what the sequencer plays.
+struct Sink : Seq1601::NoteSink {
+    struct Event { int target, note; bool on; };
+    std::vector<Event> events;
+    void noteOn(int target, int note, int) override { events.push_back({target, note, true}); }
+    void noteOff(int target, int note) override { events.push_back({target, note, false}); }
+    int held(int target) const   ///< notes on at @p target, ons minus offs
+    {
+        int n = 0;
+        for (const Event& e : events) if (e.target == target) n += e.on ? 1 : -1;
+        return n;
+    }
+    int lastOn(int target) const
+    {
+        for (auto it = events.rbegin(); it != events.rend(); ++it) if (it->on && it->target == target) return it->note;
+        return -1;
+    }
+};
 
 int main()
 {
-    // --- the destination list names every entry, and names it once ----------
+    // --- every engine has a name, once ----------------------------------------
     {
         std::set<std::string> names;
-        bool allNamed = true;
-        for (int i = 0; i < Seq1601::destinationCount(); ++i) {
-            const std::string name = Seq1601::destinationName(i);
-            allNamed = allNamed && !name.empty();
-            names.insert(name);
-        }
-        ck("every destination has a name", allNamed);
-        ck("no two destinations share one (TUNE is VCO1 TUNE or VCO2 TUNE)",
-           static_cast<int>(names.size()) == Seq1601::destinationCount());
-        ck("the oscillators can be picked one by one",
-           names.count("VCO1 PITCH") == 1 && names.count("VCO2 PITCH") == 1 &&
-           names.count("VCO1 TUNE") == 1 && names.count("VCO2 TUNE") == 1);
-        bool roundTrip = true;
-        for (int i = 0; i < Seq1601::destinationCount(); ++i) {
-            Seq1601::Row row;
-            Seq1601::setDestination(row, i);
-            roundTrip = roundTrip && Seq1601::destinationOf(row) == i;
-        }
-        ck("every list entry patches the row it names", roundTrip);
+        for (int t = 0; t < Seq1601::targetCount; ++t) names.insert(Seq1601::targetName(t));
+        ck("every target has a name of its own", static_cast<int>(names.size()) == Seq1601::targetCount);
+        ck("the Odyssey, the Evolvers and the 303s are all there",
+           names.count("ODDY V1") && names.count("EVO A") && names.count("EVO D") && names.count("303-4"));
     }
 
-    // --- 8/2 with a row on each oscillator: two lines at once ---------------
+    // --- two outputs on two engines, each gated by its own bus ----------------
     {
         Seq1601 seq;
-        SynthPatches patches;
-        OdysseyLink link;
-        seq.setMode(Seq1601::Mode::split);
-        seq.setPlaysNotes(true);
+        Sink sink;
         seq.setLength(2);
-        seq.setDivision(2);                       // 6 ticks a stage
-        seq.row(0).dest = Seq1601::Dest::vco1Pitch;
-        seq.row(1).dest = Seq1601::Dest::vco2Pitch;
-        seq.row(0).cv[0] = 0.0f;  seq.row(1).cv[0] = 0.5f;     // a fifth-ish apart: 0 and +12
-        seq.row(0).cv[1] = 0.5f;  seq.row(1).cv[1] = 0.25f;    // and crossed: +12 under +6
-        patches.set(0, odyssey::Param::vco2Tune, odyssey::paramFromValue(*odyssey::paramInfo(odyssey::Param::vco2Tune), 0.0f));
+        seq.setDivision(2);                          // 6 ticks a stage
+        seq.row(0).target = Seq1601::evoA;
+        seq.row(1).target = Seq1601::tb2;
+        seq.row(1).gateBus = 1;                      // bus 2: set on the second stage only
+        seq.setGate(1, 8 + 1, true);                 // row B's stage 2 (the B gates are 8 - 15)
+        seq.row(0).cv[0] = 0.0f;  seq.row(0).cv[1] = 0.5f;
+        seq.row(1).cv[1] = 7.0f / 24.0f;
 
-        stubEvents.clear();
-        stubParams.clear();
-        seq.update(0, true, link, patches);
-        ck("stage 1: VCO1 plays its row", std::fabs(oscillatorAt(false) - 0.0f) < 0.01f);
-        ck("stage 1: VCO2 plays its own row", std::fabs(oscillatorAt(true) - 12.0f) < 0.01f);
-        ck("one note carries both", notesOn() == 1);
-        for (int tick = 1; tick <= 6; ++tick) seq.update(tick, true, link, patches);
-        ck("stage 2: VCO1 moved up", std::fabs(oscillatorAt(false) - 12.0f) < 0.01f);
-        ck("stage 2: VCO2 below it, still its own line", std::fabs(oscillatorAt(true) - 6.0f) < 0.01f);
+        seq.update(0, true, sink);
+        ck("stage 1: output A strikes its note on the Evolver", sink.lastOn(Seq1601::evoA) == 36);
+        ck("stage 1: output B is silent, its bus is not set", sink.held(Seq1601::tb2) == 0);
+        for (int tick = 1; tick <= 6; ++tick) seq.update(tick, true, sink);
+        ck("stage 2: A moves up an octave", sink.lastOn(Seq1601::evoA) == 48);
+        ck("stage 2: B plays the 303 a fifth up", sink.lastOn(Seq1601::tb2) == 43);
+        ck("each holds one note at a time", sink.held(Seq1601::evoA) == 1 && sink.held(Seq1601::tb2) == 1);
 
-        seq.update(7, false, link, patches);
-        ck("stopping puts both oscillators back to the patch",
-           std::fabs(lastSent(odyssey::Param::vco1Tune)) < 0.01f &&
-           std::fabs(lastSent(odyssey::Param::vco2Tune)) < 0.01f &&
-           std::fabs(lastSent(odyssey::Param::vco2Oct)) < 0.01f);
+        seq.update(7, false, sink);
+        ck("stopping lets every note go", sink.held(Seq1601::evoA) == 0 && sink.held(Seq1601::tb2) == 0);
     }
 
-    // --- an oscillator row keeps the patch's own tuning ----------------------
+    // --- the MOD sources: the outputs' voltages and the gates ------------------
     {
         Seq1601 seq;
-        SynthPatches patches;
-        OdysseyLink link;
-        const auto& tune = *odyssey::paramInfo(odyssey::Param::vco2Tune);
-        const auto& oct = *odyssey::paramInfo(odyssey::Param::vco2Oct);
-        patches.set(0, odyssey::Param::vco2Tune, odyssey::paramFromValue(tune, 0.25f));
-        patches.set(0, odyssey::Param::vco2Oct, odyssey::paramFromValue(oct, -1.0f));
-        seq.row(1).dest = Seq1601::Dest::vco2Pitch;
-        seq.row(1).cv[0] = 19.0f / 24.0f;         // +19 semitones
-        stubParams.clear();
-        seq.update(0, true, link, patches);
-        ck("detune and octave stay under the row's semitones",
-           std::fabs(oscillatorAt(true) - (0.25f - 12.0f + 19.0f)) < 0.02f);
+        Sink sink;
+        seq.row(0).cv[0] = 0.25f;
+        seq.row(1).cv[0] = 0.75f;
+        seq.setGate(2, 0, true);
+        seq.update(0, true, sink);
+        ck("output A reads the stage it is on", seq.output(0) == 0.25f);
+        ck("output B reads its own row", seq.output(1) == 0.75f);
+        ck("the gates read the stage's switches", seq.gateOpen(0) && !seq.gateOpen(1) && seq.gateOpen(2));
+        seq.update(1, false, sink);
+        ck("stopped, the gates close", !seq.gateOpen(0) && !seq.gateOpen(2));
+        ck("stopped, the outputs hold their voltage", seq.output(0) == 0.25f);
+        ck("an output with no engine plays nothing", sink.events.empty());
     }
 
-    // --- a plain pitch row still plays both oscillators ----------------------
+    // --- 16/1: one run of sixteen, A then B ------------------------------------
     {
         Seq1601 seq;
-        SynthPatches patches;
-        OdysseyLink link;
-        seq.setPlaysNotes(true);
-        seq.row(0).dest = Seq1601::Dest::pitch;
-        seq.row(1).dest = Seq1601::Dest::vco2Pitch;
-        seq.row(0).cv[0] = 0.5f;                  // +12
-        seq.row(1).cv[0] = 7.0f / 24.0f;          // VCO2 +7 over it
-        stubEvents.clear();
-        seq.update(0, true, link, patches);
-        ck("the pitch row picks the note", !stubEvents.empty() && stubEvents.back().note == 36 + 12);
-        ck("and the oscillator row rides on top of it", std::fabs(oscillatorAt(true) - (0.07f + 7.0f)) < 0.05f);
-    }
-
-    // --- a row set to pitch plays, gated by its bus -------------------------
-    {
-        Seq1601 seq;
-        SynthPatches patches;
-        OdysseyLink link;
-        seq.setPlaysNotes(true);
-        seq.row(0).dest = Seq1601::Dest::pitch;
-        seq.setLength(4);
-        seq.setDivision(2);                       // 1/16 = 6 ticks
-        for (int s = 0; s < 4; ++s) seq.setGate(0, s, true);
-
-        stubEvents.clear();
-        for (int tick = 0; tick < 24; ++tick) seq.update(tick, true, link, patches);
-        ck("a gated stage plays a note", notesOn() == 4);
-
-        // a stage with its gate off is silent
-        seq.setGate(0, 2, false);
-        stubEvents.clear();
-        for (int tick = 24; tick < 48; ++tick) seq.update(tick, true, link, patches);
-        ck("a stage with no gate is silent", notesOn() == 3);
-
-        // another bus does not gate unless it is the chosen one
-        seq.setNoteGateBus(1);
-        stubEvents.clear();
-        for (int tick = 48; tick < 72; ++tick) seq.update(tick, true, link, patches);
-        ck("only the chosen gate bus plays", notesOn() == 0);
-    }
-
-    // --- the voltage sets the pitch, and the keyboard transposes it ---------
-    {
-        Seq1601 seq;
-        SynthPatches patches;
-        OdysseyLink link;
-        seq.setPlaysNotes(true);
-        seq.row(0).dest = Seq1601::Dest::pitch;
-        seq.setLength(1);
-        seq.row(0).cv[0] = 0.0f;
-        ck("the bottom of the slider is the base note", seq.noteFor(0, 0) == 36);
-        seq.row(0).cv[0] = 1.0f;
-        ck("the top is two octaves up", seq.noteFor(0, 0) == 60);
-        seq.row(0).cv[0] = 0.5f;
-        ck("half way is one octave up", seq.noteFor(0, 0) == 48);
-
-        seq.setTranspose(7);
-        ck("transposing shifts the whole sequence", seq.noteFor(0, 0) == 55);
-
-        stubEvents.clear();
-        for (int tick = 0; tick < 12; ++tick) seq.update(tick, true, link, patches);
-        ck("and what it plays is transposed too", lastNoteOn() == 55);
-    }
-
-    // --- a row set to a parameter offsets it rather than replacing it -------
-    {
-        Seq1601 seq;
-        SynthPatches patches;
-        OdysseyLink link;
-        seq.setLength(2);
-        seq.row(1).dest = Seq1601::Dest::param;
-        // find the cutoff's place in the table
-        int cutoffIndex = -1;
-        for (std::size_t i = 0; i < odyssey::paramInfoCount; ++i)
-            if (odyssey::paramInfoTable[i].id == odyssey::Param::cutoff)
-                cutoffIndex = static_cast<int>(i);
-        seq.row(1).param = cutoffIndex;
-        seq.row(1).amount = 1.0f;
-        seq.row(1).cv[0] = 1.0f;
-        seq.row(1).cv[1] = 0.0f;
-
-        const std::uint16_t before = patches.raw(0, odyssey::Param::cutoff);
-        stubEvents.clear();
-        for (int tick = 0; tick < 12; ++tick) seq.update(tick, true, link, patches);
-        ck("driving a parameter does not change the stored patch",
-           patches.raw(0, odyssey::Param::cutoff) == before);
-        ck("and it sends no notes", notesOn() == 0);
-    }
-
-    // --- taking the notes: the roll transposes instead of playing -----------
-    {
-        SynthPlayer player;
-        OdysseyLink link;
-        SynthPattern& p = player.pattern(0);
-        p.setLength(4);
-        p.add(0, 67, 1, 100);
-
-        player.setDiverted(0, true);
-        stubEvents.clear();
-        for (int tick = 0; tick < 12; ++tick) player.update(tick, true, link);
-        ck("a diverted voice sends no notes of its own", notesOn() == 0);
-        ck("but reports what it would have played", player.divertedNote(0) == 67);
-
-        player.setDiverted(0, false);
-        stubEvents.clear();
-        for (int tick = 24; tick < 36; ++tick) player.update(tick, true, link);
-        ck("giving the notes back makes it play again", notesOn() > 0);
-    }
-
-    // --- stopping releases the note and puts the parameter back -------------
-    {
-        Seq1601 seq;
-        SynthPatches patches;
-        OdysseyLink link;
-        seq.setPlaysNotes(true);
-        seq.row(0).dest = Seq1601::Dest::pitch;
-        seq.setLength(2);
-        for (int tick = 0; tick < 12; ++tick) seq.update(tick, true, link, patches);
-        stubEvents.clear();
-        seq.update(0, false, link, patches);
-        int offs = 0;
-        for (const StubEvent& e : stubEvents) if (!e.on) ++offs;
-        ck("stopping releases what it was holding", offs >= 1);
-        ck("and the playhead clears", seq.currentStage() < 0);
-    }
-
-    // --- a stall must not lose stages ---------------------------------------
-    {
-        Seq1601 seq;
-        SynthPatches patches;
-        OdysseyLink link;
-        seq.setPlaysNotes(true);
-        seq.row(0).dest = Seq1601::Dest::pitch;
-        seq.setLength(4);
-        for (int s = 0; s < 4; ++s) seq.setGate(0, s, true);
-        stubEvents.clear();
-        seq.update(0, true, link, patches);
-        seq.update(24, true, link, patches);     // a whole bar in one frame
-        ck("every stage between two frames is played", notesOn() >= 4);
-    }
-
-    // --- 16/1 runs both rows as one sequence --------------------------------
-    {
-        Seq1601 seq;
-        SynthPatches patches;
-        OdysseyLink link;
-        seq.setPlaysNotes(true);
-        seq.row(0).dest = Seq1601::Dest::pitch;
+        Sink sink;
         seq.setMode(Seq1601::Mode::single);
-        ck("16/1 allows sixteen stages", seq.maxLength() == 16);
         seq.setLength(16);
-        for (int s = 0; s < 16; ++s) seq.setGate(0, s, true);
-        seq.row(0).cv.fill(0.0f);
-        seq.row(1).cv.fill(1.0f);        // the upper eight are two octaves higher
-
-        stubEvents.clear();
-        for (int tick = 0; tick < 6 * 16; ++tick) seq.update(tick, true, link, patches);
-        int low = 0, high = 0;
-        for (const StubEvent& e : stubEvents)
-            if (e.on) { if (e.note == 36) ++low; else if (e.note == 60) ++high; }
-        ck("16/1 plays row A then row B", low == 8 && high == 8);
-
-        seq.setMode(Seq1601::Mode::split);
-        ck("going back to 8/2 brings the length down", seq.length() == 8);
+        seq.setDivision(2);
+        seq.row(0).target = Seq1601::oddy1;
+        seq.row(1).cv[0] = 1.0f;                     // slider 9
+        for (int tick = 0; tick <= 6 * 8; ++tick) seq.update(tick, true, sink);
+        ck("the ninth stage is row B's first slider", seq.stagePlaying(1, 0) && sink.lastOn(Seq1601::oddy1) == 60);
     }
 
-    // --- 8/2 gives each row its own gates ------------------------------------
+    // --- START / STOP under a running transport --------------------------------
     {
         Seq1601 seq;
-        SynthPatches patches;
-        OdysseyLink link;
-        seq.setPlaysNotes(true);
-        seq.row(1).dest = Seq1601::Dest::pitch;   // row B provides the note
-        seq.setLength(4);
-        for (int s = 0; s < 16; ++s) seq.setGate(0, s, false);
-        for (int s = 8; s < 12; ++s) seq.setGate(0, s, true);   // only row B's gates
-        stubEvents.clear();
-        for (int tick = 0; tick < 24; ++tick) seq.update(tick, true, link, patches);
-        ck("a row is gated by its own eight gates", notesOn() == 4);
+        Sink sink;
+        seq.row(0).target = Seq1601::oddy2;
+        seq.update(0, true, sink);
+        seq.setEnabled(false);
+        seq.update(1, true, sink);
+        ck("STOP lets go and halts, the transport running on", sink.held(Seq1601::oddy2) == 0 && seq.currentStage() < 0);
     }
 
-    // --- bus 3 as skip and as reset ------------------------------------------
+    // --- from the audio clock: steps queued ahead, each with its frame -----------
     {
+        struct Timed : Sink {
+            std::vector<std::uint64_t> frames;
+            void noteOnAt(int target, int note, int velocity, std::uint64_t frame) override
+            {
+                frames.push_back(frame);
+                noteOn(target, note, velocity);
+            }
+        };
         Seq1601 seq;
-        SynthPatches patches;
-        OdysseyLink link;
-        seq.setPlaysNotes(true);
-        seq.row(0).dest = Seq1601::Dest::pitch;
-        seq.setLength(4);
-        for (int s = 0; s < 16; ++s) seq.setGate(0, s, true);
-        seq.row(0).cv[0] = 0.0f; seq.row(0).cv[1] = 0.0f;
-        seq.row(0).cv[2] = 1.0f;                  // the stage we will skip
-        seq.row(0).cv[3] = 0.0f;
-        seq.setGate(2, 2, true);                  // mark stage 3 on bus 3
-
-        seq.setBus3(Seq1601::Bus3::skip);
-        stubEvents.clear();
-        for (int tick = 0; tick < 6 * 12; ++tick) seq.update(tick, true, link, patches);
-        int skipped = 0;
-        for (const StubEvent& e : stubEvents) if (e.on && e.note == 60) ++skipped;
-        ck("a stage marked on bus 3 is skipped", skipped == 0);
-
-        seq.setBus3(Seq1601::Bus3::off);
-        stubEvents.clear();
-        for (int tick = 0; tick < 6 * 12; ++tick) seq.update(tick, true, link, patches);
-        int played = 0;
-        for (const StubEvent& e : stubEvents) if (e.on && e.note == 60) ++played;
-        ck("with bus 3 off that stage plays again", played > 0);
-
-        // reset: stage 3 sends the run back to the first, so stage 4 never plays
-        seq.row(0).cv[3] = 0.9f;                  // make stage 4 tell itself apart
-        seq.setBus3(Seq1601::Bus3::reset);
-        stubEvents.clear();
-        for (int tick = 0; tick < 6 * 16; ++tick) seq.update(tick, true, link, patches);
-        int afterReset = 0;
-        for (const StubEvent& e : stubEvents) if (e.on && e.note == seq.noteFor(0, 3)) ++afterReset;
-        ck("a stage marked on bus 3 resets the run", afterReset == 0);
+        Timed sink;
+        seq.setLength(2);
+        seq.row(0).target = Seq1601::evoA;
+        seq.row(0).cv[0] = 0.0f;  seq.row(0).cv[1] = 0.5f;
+        seq.run(true, sink);
+        seq.stepAt(1000, sink);   // queued ahead of the audio: heard at 1000 and 7000
+        seq.stepAt(7000, sink);
+        ck("each step's note carries the frame it is heard at", sink.frames.size() == 2 && sink.frames[0] == 1000 && sink.frames[1] == 7000);
+        ck("the notes follow the stages as before", sink.lastOn(Seq1601::evoA) == 48);
+        seq.showUpTo(999);
+        ck("before its frame is heard, the screen does not show the step", seq.currentStage() < 0);
+        seq.showUpTo(1000);
+        ck("at its frame, the first stage shows", seq.currentStage() == 0 && seq.output(0) == 0.0f);
+        seq.showUpTo(7000);
+        ck("and the next at its own", seq.currentStage() == 1 && seq.output(0) == 0.5f);
+        seq.run(false, sink);
+        ck("stopped: notes let go, nothing shown", sink.held(Seq1601::evoA) == 0 && seq.currentStage() < 0);
+        seq.stepAt(13000, sink);
+        ck("a step while stopped plays nothing", sink.frames.size() == 2);
     }
 
-    // --- random order visits stages out of sequence --------------------------
-    {
-        Seq1601 seq;
-        SynthPatches patches;
-        OdysseyLink link;
-        seq.setPlaysNotes(true);
-        seq.row(0).dest = Seq1601::Dest::pitch;
-        seq.setLength(8);
-        for (int s = 0; s < 16; ++s) seq.setGate(0, s, true);
-        for (int s = 0; s < 8; ++s) seq.row(0).cv[s] = static_cast<float>(s) / 7.0f;
-        seq.setOrder(Seq1601::Order::random);
-        stubEvents.clear();
-        for (int tick = 0; tick < 6 * 40; ++tick) seq.update(tick, true, link, patches);
-        bool inOrder = true;
-        int seen = 0, previous = -1;
-        for (const StubEvent& e : stubEvents) {
-            if (!e.on) continue;
-            if (previous >= 0 && e.note <= previous) inOrder = false;
-            previous = e.note;
-            ++seen;
-        }
-        ck("random order does not just count up", seen > 8 && !inOrder);
-    }
-
-    std::printf("\n%s\n", fails ? "FAILURES" : "all ok");
+    std::printf(fails ? "\n%d FAILED\n" : "\nall passed\n", fails);
     return fails ? 1 : 0;
 }

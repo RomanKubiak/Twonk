@@ -28,7 +28,9 @@ add_library(imgui STATIC
     ${IMGUI_DIR}/backends/imgui_impl_sdlrenderer2.cpp
 )
 target_include_directories(imgui PUBLIC ${IMGUI_DIR} ${IMGUI_DIR}/backends)
-target_compile_definitions(imgui PUBLIC IMGUI_DISABLE_OBSOLETE_FUNCTIONS)
+# IMGUI_ENABLE_TEST_ENGINE only compiles ImGui's item hooks in; src/IdCheck.cpp implements them
+# and they run only with GROOVECAN_IDCHECK set (a flag ImGui checks before each call)
+target_compile_definitions(imgui PUBLIC IMGUI_DISABLE_OBSOLETE_FUNCTIONS IMGUI_ENABLE_TEST_ENGINE)
 target_link_libraries(imgui PUBLIC PkgConfig::SDL2)
 
 # Audio (miniaudio) and MIDI (RtMidi) backends, built like imgui: third-party, so without the
@@ -57,6 +59,29 @@ target_link_libraries(audio_backends PUBLIC
 file(GLOB LIQUIDSFZ_SOURCES ${CMAKE_SOURCE_DIR}/third_party/liquidsfz/*.cc)
 add_library(liquidsfz STATIC ${LIQUIDSFZ_SOURCES})
 
+# The CHIP page's emulations, third-party and built without the project's warnings:
+# ymfm (BSD-3, the Yamaha FM chips), reSIDfp (GPL, the SID), blargg's Game_Music_Emu APUs
+# (LGPL: SN76489, NES, Game Boy, POKEY, SCC) and ayumi (MIT, the AY-3-8910).
+file(GLOB CHIP_YMFM ${CMAKE_SOURCE_DIR}/third_party/ymfm/*.cpp)
+file(GLOB CHIP_RESIDFP ${CMAKE_SOURCE_DIR}/third_party/residfp/*.cpp)
+set(CHIP_GME Blip_Buffer Sms_Apu Nes_Apu Nes_Oscs Gb_Apu Gb_Oscs Sap_Apu Kss_Scc_Apu)
+list(TRANSFORM CHIP_GME PREPEND ${CMAKE_SOURCE_DIR}/third_party/gme/)
+list(TRANSFORM CHIP_GME APPEND .cpp)
+add_library(chipemu STATIC ${CHIP_YMFM} ${CHIP_RESIDFP} ${CMAKE_SOURCE_DIR}/third_party/residfp/version.cc
+    ${CMAKE_SOURCE_DIR}/third_party/residfp/resample/SincResampler.cpp ${CHIP_GME} ${CMAKE_SOURCE_DIR}/third_party/ayumi/ayumi.c
+    ${CMAKE_SOURCE_DIR}/third_party/e6809/e6809.c
+    ${CMAKE_SOURCE_DIR}/third_party/mame/sp0256.cpp ${CMAKE_SOURCE_DIR}/third_party/mame/votrax.cpp ${CMAKE_SOURCE_DIR}/third_party/mame/tms5220.cpp)
+target_include_directories(chipemu SYSTEM PUBLIC ${CMAKE_SOURCE_DIR}/third_party/ymfm ${CMAKE_SOURCE_DIR}/third_party/residfp
+    ${CMAKE_SOURCE_DIR}/third_party/gme ${CMAKE_SOURCE_DIR}/third_party/ayumi ${CMAKE_SOURCE_DIR}/third_party/e6809 ${CMAKE_SOURCE_DIR}/third_party/mame)
+target_compile_options(chipemu PRIVATE -w)
+
+# The CTRLR page's device files: nlohmann/json (MIT, header only) reads them, Lua 5.4 (MIT)
+# runs the SysEx builders some of them carry.
+file(GLOB LUA_SOURCES ${CMAKE_SOURCE_DIR}/third_party/lua/*.c)
+add_library(lua STATIC ${LUA_SOURCES})
+target_include_directories(lua SYSTEM PUBLIC ${CMAKE_SOURCE_DIR}/third_party/lua ${CMAKE_SOURCE_DIR}/third_party/json)
+target_compile_options(lua PRIVATE -w)
+
 # third_party/libebur128 is kept only as the reference the loudness meter is tested against.
 
 target_include_directories(liquidsfz PUBLIC ${CMAKE_SOURCE_DIR}/third_party/liquidsfz)
@@ -83,6 +108,7 @@ add_executable(groovecan
     src/DrumPresets.cpp
     src/DrumSynthView.cpp
     src/Effects.cpp
+    src/Tube2k2m.cpp
     src/ExternalFx.cpp
     src/MidiHub.cpp
     src/MidiTrackView.cpp
@@ -101,6 +127,12 @@ add_executable(groovecan
     src/LevelMeter.cpp
     src/MixerView.cpp
     src/Widgets/Fader.cpp
+    src/Widgets/Touch.cpp
+    src/ModEngine.cpp
+    src/CoreModView.cpp
+    src/VideoCapture.cpp
+    src/Drone.cpp
+    src/DroneView.cpp
     src/Session.cpp
     src/SessionStore.cpp
     src/Prefs.cpp
@@ -129,6 +161,26 @@ add_executable(groovecan
     src/Widgets/Hardware.cpp
     src/EvolverLink.cpp
     src/EvolverView.cpp
+    src/Arp1601View.cpp
+    src/IdCheck.cpp
+    src/Looper.cpp
+    src/LooperView.cpp
+    src/Chip.cpp
+    src/ChipYamaha.cpp
+    src/ChipSid.cpp
+    src/ChipPsg.cpp
+    src/ChipCasio.cpp
+    src/ChipEsq1.cpp
+    src/ChipSpeech.cpp
+    src/ChipRack.cpp
+    src/ChipView.cpp
+    src/ChipEditors.cpp
+    src/ChipEsqEditor.cpp
+    src/CtrlrView.cpp
+    src/CtrlrDevice.cpp
+    src/VacMod.cpp
+    src/StallWatch.cpp
+    src/LoopFiles.cpp
     src/Tb303.cpp
     src/Tb303Bank.cpp
     src/StripPresets.cpp
@@ -172,7 +224,9 @@ target_sources(groovecan PRIVATE ${OPEN303_SOURCES})
 set_source_files_properties(${OPEN303_SOURCES} PROPERTIES COMPILE_OPTIONS "-include;climits;-include;cstring;-w")
 target_include_directories(groovecan PRIVATE ${CMAKE_SOURCE_DIR}/third_party/open303/Source/DSPCode)
 target_compile_options(groovecan PRIVATE -Wall -Wextra)
-target_link_libraries(groovecan PRIVATE imgui audio_backends liquidsfz)
+target_link_libraries(groovecan PRIVATE imgui audio_backends liquidsfz chipemu lua)
+# the crash and stall backtraces (StallWatch) name the functions they pass through
+target_link_options(groovecan PRIVATE -rdynamic)
 
 if(CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64")
     # Cortex-A53 (BCM2837B0 on the Pi 3B+)
@@ -180,6 +234,8 @@ if(CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64")
     target_compile_options(imgui PRIVATE -mcpu=cortex-a53)
     target_compile_options(audio_backends PRIVATE -mcpu=cortex-a53)
     target_compile_options(liquidsfz PRIVATE -mcpu=cortex-a53)
+    target_compile_options(chipemu PRIVATE -mcpu=cortex-a53)
+    target_compile_options(lua PRIVATE -mcpu=cortex-a53)
 endif()
 
 # The UI fonts ship next to the binary (fonts/), found through SDL_GetBasePath(). Roboto is

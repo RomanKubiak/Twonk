@@ -1,4 +1,5 @@
 #include "EvolverLink.hpp"
+#include "Realtime.hpp"
 
 #include "MidiNames.hpp"
 #include "Prefs.hpp"
@@ -9,8 +10,13 @@
 #include "RtMidi.h"
 
 #include <algorithm>
+#include <cmath>
+#include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <cstdio>
+#include <mutex>
+#include <thread>
 #include <vector>
 
 /// @file EvolverLink.cpp
@@ -62,18 +68,38 @@ int findPort(Midi& midi, const std::string& chosen, int unit)
 }  // namespace
 
 struct EvolverLink::Impl {
-    const Prefs& prefs;
+    Prefs& prefs;
+    std::mutex sendLock;                 ///< the frame and the clock thread share the ports
     struct Unit {
         std::unique_ptr<RtMidiOut> out;
         std::unique_ptr<RtMidiIn> in;
         std::string outName, inName;
         Clock::time_point nextTry{};
+        Clock::time_point nextCheck{};   ///< when to look again that the open port is still there
         bool announced = false;   ///< the connected handler has run for this opening
     };
     std::array<Unit, unitCount> units;
     std::vector<unsigned char> message;
 
-    explicit Impl(const Prefs& p) : prefs(p) {}
+    explicit Impl(Prefs& p) : prefs(p) {}
+    ~Impl();
+
+    // the clock: ticks counted from an anchor, so a tempo change carries on from where it is
+    std::thread clockThread;
+    std::mutex clockLock;
+    std::condition_variable clockWake;
+    bool clockRunning = false, clockQuit = false;
+    double clockBpm = 120.0;
+    Clock::time_point anchorTime{};
+    double anchorTicks = 0.0;
+    std::int64_t ticksSent = -1;
+    std::array<std::atomic<bool>, unitCount> synced{};   ///< read by the clock thread
+    std::array<int, unitCount> clockModeSent{-1, -1, -1, -1};
+    bool wasPlaying = false;
+    bool startPending = false;              ///< START / CONTINUE to send when the anchor comes
+    unsigned char startStatus = 0xFA;
+    void clockLoop();
+    void startClock();
 
     void open(int unit);
     void send(int unit, const unsigned char* bytes, std::size_t count);
@@ -83,6 +109,32 @@ void EvolverLink::Impl::open(int u)
 {
     Unit& unit = units[static_cast<std::size_t>(u)];
     const Clock::time_point now = Clock::now();
+    // ALSA drops the connection when a device is unplugged, but RtMidi still calls the port
+    // open: so look, twice a second, that the port is still listed under the name it had
+    // (which carries its client number), and open it afresh when it has gone. A Teensy
+    // flashed or plugged back in takes longer than that to come back.
+    if (unit.out && unit.out->isPortOpen() && now >= unit.nextCheck) {
+        unit.nextCheck = now + std::chrono::milliseconds(500);
+        bool listed = false;
+        try {
+            for (unsigned int i = 0, n = unit.out->getPortCount(); i < n && !listed; ++i)
+                listed = unit.out->getPortName(i) == unit.outName;
+        } catch (const RtMidiError&) {
+        }
+        if (!listed) {
+            std::printf("evolver %s: %s has gone\n", unitName(u), unit.outName.c_str());
+            const std::lock_guard<std::mutex> guard(sendLock);
+            try {
+                unit.out->closePort();
+                if (unit.in) unit.in->closePort();
+            } catch (const RtMidiError&) {
+            }
+            unit.outName.clear();
+            unit.inName.clear();
+            unit.announced = false;
+            unit.nextTry = now + std::chrono::seconds(1);
+        }
+    }
     const bool outOpen = unit.out && unit.out->isPortOpen();
     const bool inOpen = unit.in && unit.in->isPortOpen();
     if ((outOpen && inOpen) || now < unit.nextTry)
@@ -94,6 +146,7 @@ void EvolverLink::Impl::open(int u)
                 unit.out = std::make_unique<RtMidiOut>(RtMidi::LINUX_ALSA, "groovecan evolver");
             const int port = findPort(*unit.out, prefs.get(outKey(u)), u);
             if (port >= 0) {
+                const std::lock_guard<std::mutex> guard(sendLock);
                 unit.out->openPort(static_cast<unsigned int>(port), std::string("groovecan evo ") + unitName(u));
                 unit.outName = unit.out->getPortName(static_cast<unsigned int>(port));
                 unit.announced = false;
@@ -121,6 +174,7 @@ void EvolverLink::Impl::send(int u, const unsigned char* bytes, std::size_t coun
 {
     if (u < 0 || u >= unitCount)
         return;
+    const std::lock_guard<std::mutex> guard(sendLock);
     Unit& unit = units[static_cast<std::size_t>(u)];
     if (!unit.out || !unit.out->isPortOpen())
         return;
@@ -130,6 +184,130 @@ void EvolverLink::Impl::send(int u, const unsigned char* bytes, std::size_t coun
         unit.out->closePort();   // unplugged: looked for again by poll
         unit.outName.clear();
     }
+}
+
+EvolverLink::Impl::~Impl()
+{
+    {
+        const std::lock_guard<std::mutex> guard(clockLock);
+        clockQuit = true;
+    }
+    clockWake.notify_all();
+    if (clockThread.joinable())
+        clockThread.join();
+}
+
+void EvolverLink::Impl::startClock()
+{
+    if (!clockThread.joinable())
+        clockThread = std::thread([this] { clockLoop(); });
+}
+
+void EvolverLink::Impl::clockLoop()
+{
+    realtime::promote(realtime::midiPriority, "Evolver clock");
+    std::unique_lock<std::mutex> lock(clockLock);
+    while (!clockQuit) {
+        if (!clockRunning) {
+            clockWake.wait(lock);
+            continue;
+        }
+        if (startPending) {   // START when tick 0 (or the paused tick) is heard, not before
+            if (Clock::now() < anchorTime) {
+                clockWake.wait_until(lock, anchorTime);
+                continue;
+            }
+            startPending = false;
+            const unsigned char status = startStatus;
+            lock.unlock();
+            for (int u = 0; u < unitCount; ++u)
+                if (synced[static_cast<std::size_t>(u)].load(std::memory_order_relaxed))
+                    send(u, &status, 1);
+            lock.lock();
+        }
+        const double perTick = 60.0 / (std::max(20.0, clockBpm) * 24.0);
+        const double due = anchorTicks + std::chrono::duration<double>(Clock::now() - anchorTime).count() / perTick;
+        int dueTicks = 0;   // every tick that has come due, the first at once
+        while (static_cast<double>(ticksSent + 1) <= due) {
+            ++ticksSent;
+            ++dueTicks;
+        }
+        if (dueTicks > 0) {   // sent without the clock's lock: follow() takes it every UI frame
+            lock.unlock();
+            const unsigned char tick = 0xF8;
+            for (int k = 0; k < dueTicks; ++k)
+                for (int u = 0; u < unitCount; ++u)
+                    if (synced[static_cast<std::size_t>(u)].load(std::memory_order_relaxed))
+                        send(u, &tick, 1);
+            lock.lock();
+        }
+        const auto next = anchorTime + std::chrono::duration_cast<Clock::duration>(
+                                           std::chrono::duration<double>((static_cast<double>(ticksSent + 1) - anchorTicks) * perTick));
+        clockWake.wait_until(lock, next);
+    }
+}
+
+const char* EvolverLink::syncKey(int unit)
+{
+    static constexpr const char* keys[unitCount] = {"evolver.a.sync", "evolver.b.sync", "evolver.c.sync", "evolver.d.sync"};
+    return keys[std::clamp(unit, 0, unitCount - 1)];
+}
+
+bool EvolverLink::isSynced(int unit) const
+{
+    return unit >= 0 && unit < unitCount && impl->prefs.get(syncKey(unit)) == "core";
+}
+
+void EvolverLink::setSynced(int unit, bool on)
+{
+    if (unit >= 0 && unit < unitCount)
+        impl->prefs.set(syncKey(unit), on ? "core" : "");
+}
+
+void EvolverLink::follow(bool playing, bool paused, double bpm, double anchorTick, Clock::time_point anchor)
+{
+    // each unit set to the clock it is to follow: main parameter 7, 2 MIDI clock in, 0 its own
+    for (int u = 0; u < unitCount; ++u) {
+        const bool on = isSynced(u) && isConnected(u);
+        impl->synced[static_cast<std::size_t>(u)].store(on, std::memory_order_relaxed);
+        const int mode = isSynced(u) ? 2 : 0;
+        if (isConnected(u) && impl->clockModeSent[static_cast<std::size_t>(u)] != mode) {
+            sendMain(u, 7, mode);
+            impl->clockModeSent[static_cast<std::size_t>(u)] = mode;
+        } else if (!isConnected(u)) {
+            impl->clockModeSent[static_cast<std::size_t>(u)] = -1;   // told again when it comes back
+        }
+    }
+    const auto realtime = [&](unsigned char status) {
+        for (int u = 0; u < unitCount; ++u)
+            if (impl->synced[static_cast<std::size_t>(u)].load(std::memory_order_relaxed))
+                impl->send(u, &status, 1);
+    };
+    impl->startClock();
+    std::unique_lock<std::mutex> lock(impl->clockLock);
+    if (playing && !impl->wasPlaying) {          // START from the top, CONTINUE from a pause: at the anchor
+        impl->startPending = true;
+        impl->startStatus = paused ? 0xFB : 0xFA;
+        impl->anchorTime = anchor;
+        impl->anchorTicks = anchorTick;
+        impl->ticksSent = static_cast<std::int64_t>(std::ceil(anchorTick)) - 1;
+        impl->clockBpm = bpm;
+        impl->clockRunning = true;
+        impl->clockWake.notify_all();
+    } else if (!playing && impl->wasPlaying) {
+        impl->clockRunning = false;
+        lock.unlock();
+        realtime(0xFC);
+        lock.lock();
+    } else if (playing && (bpm != impl->clockBpm || anchorTick != impl->anchorTicks ||
+                           std::chrono::abs(anchor - impl->anchorTime) > std::chrono::microseconds(200))) {
+        // a new tempo, or the line drawn again: the ticks carry on from the new anchor
+        impl->anchorTime = anchor;
+        impl->anchorTicks = anchorTick;
+        impl->clockBpm = bpm;
+        impl->clockWake.notify_all();
+    }
+    impl->wasPlaying = playing;
 }
 
 const char* EvolverLink::unitName(int unit)
@@ -150,7 +328,7 @@ const char* EvolverLink::inKey(int unit)
     return keys[std::clamp(unit, 0, unitCount - 1)];
 }
 
-EvolverLink::EvolverLink(const Prefs& prefs) : impl(std::make_unique<Impl>(prefs)) {}
+EvolverLink::EvolverLink(Prefs& prefs) : impl(std::make_unique<Impl>(prefs)) {}
 
 EvolverLink::~EvolverLink() = default;
 
@@ -173,6 +351,25 @@ void EvolverLink::requestProgram(int unit)
     const unsigned char request[] = {evolver::sysexStart, evolver::dsiId, evolver::evolverId, evolver::fileVersion,
                                      static_cast<unsigned char>(evolver::SysExKind::requestEditBuffer), evolver::sysexEnd};
     impl->send(unit, request, sizeof request);
+}
+
+void EvolverLink::sendStep(int unit, int step, int value)
+{
+    std::uint8_t message[evolver::parameterMessageLength];
+    const std::size_t n = evolver::buildParameter(step & 0x3F, value, message, evolver::SysExKind::sequenceParameter);
+    impl->send(unit, message, n);
+}
+
+void EvolverLink::sendStartStop(int unit)
+{
+    const unsigned char message[] = {evolver::sysexStart, evolver::dsiId, evolver::evolverId, evolver::fileVersion, 0x12, evolver::sysexEnd};
+    impl->send(unit, message, sizeof message);
+}
+
+void EvolverLink::sendReset(int unit)
+{
+    const unsigned char message[] = {evolver::sysexStart, evolver::dsiId, evolver::evolverId, evolver::fileVersion, 0x04, evolver::sysexEnd};
+    impl->send(unit, message, sizeof message);
 }
 
 void EvolverLink::sendMain(int unit, int number, int value)
@@ -221,6 +418,11 @@ void EvolverLink::poll(const Handlers& handlers)
             if (kind == static_cast<int>(evolver::SysExKind::programParameter)) {
                 if (handlers.param)
                     handlers.param(u, number, value);
+                continue;
+            }
+            if (kind == static_cast<int>(evolver::SysExKind::sequenceParameter)) {
+                if (handlers.step)
+                    handlers.step(u, number, value);
                 continue;
             }
             std::uint8_t program[programBytes + 8];

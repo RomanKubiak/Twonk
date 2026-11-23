@@ -2,8 +2,10 @@
 
 #include <chrono>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
 class Prefs;
 
@@ -24,10 +26,29 @@ class Prefs;
 class MidiHub {
 public:
     /// @brief The destinations, as a track's MIDI OUT stores them. New ones go at the end.
-    enum Destination : int { off, oddy, evo, extA, extB, extC, extD, destinationCount };
-    static const char* destinationName(int destination);   ///< @brief "OFF", "ODDY", "EVO", "EXT A", ...
+    enum Destination : int { off, oddy, evo, extA, extB, extC, extD, chip, destinationCount, device0 = destinationCount };
+    /// @brief The MIDI devices of CONFIG > MIDI: each output enabled there has a slot, its own
+    ///        destination number from @ref device0, kept for good so a session's MIDI OUT stays put.
+    static constexpr int maxDevices = 16;
+    /// @brief The VACMOD inserts' APC: notes to it play every VACMOD on their channel (internal).
+    static constexpr int vacmodOut = device0 + maxDevices;
+    /// @brief The drone synths: channel 1 plays drone 1, channel 2 drone 2 (internal).
+    static constexpr int droneOut = vacmodOut + 1;
+    static constexpr int allDestinations = droneOut + 1;
+    static bool isDevice(int destination) { return destination >= device0 && destination < device0 + maxDevices; }
+    static const char* destinationName(int destination);   ///< @brief "OFF", "ODDY", "EVO", a device's name...
     /// @brief The Prefs key holding the port of an external destination ("midi.ext.a"...).
     static const char* prefsKey(int destination);
+    /// @brief A device slot's Prefs key: "midi.dev.3" (its port's name), with @p field
+    ///        ".out", ".clock", ".in", ".control" ("1" when on).
+    static std::string deviceKey(int slot, const char* field = "");
+    /// @brief The Prefs key naming the one device the transport's MIDI clock comes from.
+    static constexpr const char* clockInKey = "midi.clockin";
+    /// @brief What a MIDI OUT chooser lists: OFF, the board, the Evolver engine, CHIP, every
+    ///        enabled device - and @p current, whatever it is. Any thread that is the UI's.
+    static std::vector<int> outputChoices(int current);
+    /// @brief Read the devices from Prefs again (names, enabled outputs, clock out). Control thread.
+    void refreshDevices();
 
     explicit MidiHub(const Prefs& prefs);
     ~MidiHub();
@@ -43,12 +64,33 @@ public:
     void noteOff(int destination, int channel, int key);   ///< @brief Its end, now.
     /// @brief A controller after @p delay. Control thread.
     void controller(int destination, int channel, int number, int value, double delay = 0.0);
+    /// @brief Any message, now, as it is: SysEx, NRPN parts, a pitch bend. Control thread.
+    void send(int destination, const std::vector<unsigned char>& bytes);
+    /// @brief The same after @p delaySeconds (a note-off among them survives allNotesOff).
+    void send(int destination, const std::vector<unsigned char>& bytes, double delaySeconds);
+    /// @brief Run @p call on the hub's thread after @p delaySeconds: for outputs with links of
+    ///        their own (the Evolvers). @p ending marks a note-off, which allNotesOff keeps.
+    void callAt(double delaySeconds, std::function<void()> call, bool ending = false);
+    /// @brief A program change, now. Control thread.
+    void program(int destination, int channel, int number);
+    /// @brief Send MIDI clock (24 a beat, with START / STOP / CONTINUE) to @p destination, or stop.
+    ///        Control thread.
+    void setClock(int destination, bool on);
+    /// @brief The transport, every frame: the clock starts, stops and changes tempo with it.
+    ///        Tick @p anchorTick is due at @p anchorTime (when the audio it goes with is heard);
+    ///        START goes out then, and every tick on its time from there.
+    void follow(bool playing, bool paused, double bpm, double anchorTick, std::chrono::steady_clock::time_point anchorTime);
+    /// @brief Clock ticks sent since the last START, or -1 while stopped. Any thread.
+    long long clockTicks() const;
     /// @brief Note-offs for every note still held, at once (transport stopped, track removed).
     void allNotesOff();
     /// @brief Forget the open ports, so a changed choice in CONFIG is picked up. Control thread.
     void reconnect();
     /// @brief The port a destination resolves to now, or "" (for CONFIG's notes).
     std::string portOf(int destination) const;
+    /// @brief Deliver @p destination's messages to @p sink instead of a port (CHIP: the app's
+    ///        own chips, the channel naming the slot). Called on the hub's thread, on time.
+    void setInternal(int destination, std::function<void(const unsigned char*, std::size_t)> sink);
 
 private:
     struct Impl;

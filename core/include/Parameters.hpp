@@ -40,6 +40,17 @@ enum class ParamRole {
     tb303Mix,    ///< A 303's level (0, dB), pan (1) or mute (2); its index is voice * 3 + which.
     stardustCc,  ///< A parameter of the outboard Stardust; its index is the parameter (CC index + 1).
     evolverParam,  ///< An Evolver program parameter; its index is unit * 128 + parameter number.
+    evolverStep,   ///< An Evolver sequencer step; its index is unit * 64 + step.
+    loopMix,       ///< A looper rack's level, pan, mute or solo; its index is the rack.
+    chipType,      ///< Which chip a CHIP slot holds; its index is the slot.
+    chipParam,     ///< A knob of a CHIP slot's patch; its index is slot * chip::maxParams + knob.
+    chipMix,       ///< A CHIP slot's level, pan, mute or solo; its index is the slot.
+    inputTrackMix, ///< An input strip's level, pan, mute or solo; its index is its first channel.
+    coreMod,       ///< One of the MOD page's LFO, envelope or route settings ("mod.*").
+    droneParam,    ///< One of a drone synth's settings ("drone.N.*").
+    droneMix,      ///< A drone's strip: level, pan, mute or solo.
+    ctrlrParam,    ///< A control of a CTRLR device instance ("ctrlr.<instance>.<param>"); its index is the parameter's in the device file.
+    ctrlrProgram,  ///< A CTRLR device instance's program ("ctrlr.<instance>.program").
 };
 
 /// @brief One automatable parameter: immutable metadata plus a thread-safe value.
@@ -62,6 +73,15 @@ public:
     ParamRole role() const { return paramRole; }
     int index() const { return paramIndex; }
     const std::vector<std::string>& options() const { return paramOptions; }
+    /// @brief New names for the options (as many as there are values). Control thread.
+    void setOptions(std::vector<std::string> names) { paramOptions = std::move(names); }
+    /// @brief The folder it is listed in, as a path ("CTRLR/EVOLVER 1/OSCILLATORS"), or "" for
+    ///        the one its id implies (see Parameters::groupOf).
+    const std::string& group() const { return paramGroup; }
+    void setGroup(std::string path) { paramGroup = std::move(path); }   ///< @brief Control thread.
+    /// @brief Taken out of the registry (its owner went away): not found by id, not listed, not
+    ///        saved. The object stays, so pointers to it and every index stay good.
+    bool retired() const { return isRetired; }
 
     /// @brief Current value (RT-safe atomic load).
     float value() const { return currentValue.load(std::memory_order_relaxed); }
@@ -86,6 +106,7 @@ public:
     std::uint64_t generation() const { return changeGeneration.load(std::memory_order_acquire); }
 
 private:
+    friend class Parameters;
     float clamp(float v) const;
 
     std::string paramId;
@@ -96,16 +117,46 @@ private:
     ParamRole paramRole;
     int paramIndex;
     std::vector<std::string> paramOptions;
+    std::string paramGroup;
+    bool isRetired = false;
     std::atomic<float> currentValue;
     std::atomic<std::uint64_t> changeGeneration{0};
 };
 
+/// @brief A folder of parameters: the ones in it (by index) and the folders under it.
+struct ParamFolder {
+    std::string name;
+    std::vector<int> params;
+    std::vector<ParamFolder> folders;
+    /// @brief The folder at @p path ("CTRLR/EVOLVER 1"), or nullptr.
+    const ParamFolder* find(const std::string& path) const;
+    int total() const;   ///< @brief The parameters in it and in every folder under it.
+};
+
 /// @brief Registry of all parameters, addressable by id and by index.
+///
+/// The list grows while the app runs (a CTRLR device instance brings its controls) and its
+/// parameters can be retired again, but none is ever destroyed or moved: an index, once
+/// given, names the same parameter for good. Adding and retiring are for the control thread.
 class Parameters {
 public:
-    /// @brief Register a parameter and return a reference to it.
+    /// @brief Register a parameter and return a reference to it. An id that was retired comes
+    ///        back as the same parameter (same index) when nothing about it changed, set to @p value.
     Parameter& add(std::string id, std::string label, ParamKind kind, float min, float max, float step,
                    float value, ParamRole role, int index, std::vector<std::string> options = {});
+    /// @brief Take parameter @p id out (see Parameter::retired). @return whether it was in.
+    bool retire(const std::string& id);
+    /// @brief Bumped by every add and retire, for lists built from the registry.
+    std::uint64_t layoutVersion() const { return layout; }
+    void touchLayout() { ++layout; }   ///< @brief After changing groups by hand.
+
+    /// @brief The folder a parameter is listed in: its own group, or the one its id implies -
+    ///        the first part ("transport.tempo" -> "TRANSPORT") and the number after it, counted
+    ///        from one: a family whose ids start at 0 is shown one up ("track.3.x" -> "TRACK 4"),
+    ///        one that starts at 1 as it is ("chip.1.type" -> "CHIP 1").
+    std::string groupOf(const Parameter& param) const;
+    /// @brief Every parameter not retired, in folders by @ref groupOf, in the order they first appear.
+    ParamFolder tree() const;
 
     /// @brief Look up a parameter by id, or nullptr.
     Parameter* find(const std::string& id);
@@ -119,4 +170,7 @@ public:
 private:
     std::vector<std::unique_ptr<Parameter>> list;
     std::unordered_map<std::string, int> byId;
+    std::unordered_map<std::string, int> retiredById;   ///< for a parameter coming back
+    std::unordered_map<std::string, bool> zeroBased;    ///< numbered id families ("track"), and whether one has a 0
+    std::uint64_t layout = 0;
 };

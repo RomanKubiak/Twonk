@@ -627,6 +627,11 @@ const DrumSynth::ParamInfo& DrumSynth::info(int param)
     return paramTable()[static_cast<std::size_t>(std::clamp(param, 0, paramCount - 1))];
 }
 
+float DrumSynth::physical(int param, float value)
+{
+    return physicalValue(info(param), value);
+}
+
 float DrumSynth::valueFor(int param, float physical)
 {
     const ParamInfo& p = info(param);

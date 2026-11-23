@@ -1,11 +1,15 @@
 #pragma once
 
 #include "Drive.hpp"   // the odyssey board's drive models, shared rather than copied
+#include "VacMod.hpp"  // the vacmod board, simulated
+#include "Tube2k2m.hpp" // the 2K2M compressor, simulated
 
 #include <array>
 #include <atomic>
+#include <cstdint>
 #include <cstddef>
 #include <memory>
+#include <string>
 #include <vector>
 
 /// @file Effects.hpp
@@ -18,10 +22,10 @@
 /// type, ready to run.
 namespace fx {
 
-constexpr int paramsPerSlot = 6;  ///< Values every slot has, whatever its type uses.
+constexpr int paramsPerSlot = 12;  ///< Values every slot has, whatever its type uses (VACMOD uses all twelve).
 
 /// @brief The effect types. Stored in sessions by number, so new ones go at the end.
-enum Type : int { none, ladder, eq, comp, drive, reverb, stardust, typeCount };
+enum Type : int { none, ladder, eq, comp, drive, reverb, stardust, vacmod, bbd, tube2k2m, typeCount };
 
 /// @brief How a @ref stardust slot reaches the outboard effect: set by whoever owns the link
 ///        (ExternalFx), so this file needs none of it. It processes the block in place and
@@ -32,6 +36,18 @@ using ExternalHook = bool (*)(void* context, const void* owner, float* left, flo
 void setExternal(ExternalHook hook, void* context);
 /// @brief A SEND or RETURN value of a @ref stardust slot as a gain: -24..+12 dB, 0 at the bottom.
 float externalGain(float value);
+
+/// @brief Another mixer track's audio, as a slot reads it (VACMOD's OTHER TRACK): set by the
+///        mixer that owns the slots. Returns the track's mono signal, before its fader, for this
+///        block (or the last one, if the track has not run yet this block); null for none.
+using SidechainReader = const float* (*)(void* context, int track);
+void setSidechain(SidechainReader reader, void* context);
+/// @brief The tracks' names, for VACMOD's TRACK list. Before the parameters are registered.
+void setTrackNames(const std::vector<std::string>& names);
+/// @brief A MIDI note for the VACMOD destination: on (@p velocity > 0) or off, on @p channel
+///        (0-15). The last note held on a channel plays the APC of every VACMOD on it. The
+///        MIDI hub's thread.
+void vacmodNote(int channel, int note, int velocity);
 
 /// @brief One parameter of an effect type.
 struct ParamInfo {
@@ -185,6 +201,62 @@ private:
     float lfo = 0.0f;       ///< phase of the tank's modulation, 0..1
 };
 
+/// @brief A bucket-brigade delay: chorus, flanger and the short dark echo of the MN3005 family.
+///
+/// Modelled as the chip works, not as a delay line with a filter on it. The signal is sampled
+/// into a chain of STAGES buckets by a clock, and each clock tick moves every charge on by one,
+/// so the delay is stages / clock. A longer time is a slower clock, and that is the whole
+/// character: the anti-alias and reconstruction filters (4-pole, as the pedals' are) are held
+/// below half the clock, so a long delay on few stages loses its highs; what the filters let
+/// through above that folds back as aliasing; the clock itself whines through once it falls
+/// into the audio band; and every charge leaks for as long as it is held, so a long delay is
+/// quieter and noisier. A compander (the NE570 the pedals use) squeezes the signal into the
+/// chain and back out, and the input clips softly as the chips do. Modulating the time moves
+/// the clock, so the pitch bends the way a BBD's does. After Raffel & Smith (DAFx 2010) and
+/// Holters & Parker (DAFx 2018) in what it keeps; simpler in how it filters.
+class Bbd {
+public:
+    static constexpr int maxStages = 4096;
+    void prepare(float rate);   ///< @brief Allocate the chains (not on the audio thread).
+    void reset();               ///< @brief Empty them. Audio thread.
+    /// @brief Process a stereo block in place with the slot's values; @p timeMod (or null) is
+    ///        added to TIME sample by sample, scaled by @p timeModDepth - audio-rate modulation.
+    void process(float* left, float* right, unsigned int frames, const std::array<float, paramsPerSlot>& values,
+                 const float* timeMod, float timeModDepth);
+
+private:
+    /// @brief A 2-pole low-pass (RBJ), one channel, its cutoff moved often.
+    struct Lp2 {
+        float b0 = 1.0f, b1 = 0.0f, b2 = 0.0f, a1 = 0.0f, a2 = 0.0f, z1 = 0.0f, z2 = 0.0f;
+        void set(float hz, float q, float rate);
+        float run(float x)
+        {
+            const float y = b0 * x + z1;
+            z1 = b1 * x - a1 * y + z2;
+            z2 = b2 * x - a2 * y;
+            return y;
+        }
+    };
+    struct Chain {
+        std::vector<float> buckets;
+        int pos = 0;
+        double clock = 0.0;              ///< ticks owed, 0..1 of the next one
+        float before = 0.0f;             ///< the filtered input at the last sample, to sample between
+        float held = 0.0f;               ///< what the output holds since the last tick
+        float bleed = 1.0f;              ///< the clock's sign, flipping each tick
+        Lp2 aa[2], rec[2];               ///< anti-alias and reconstruction, 2 x 2 poles each
+        float cut = -1.0f;               ///< the cutoff they are set to
+        float last = 0.0f;               ///< the output, for FEEDBACK
+        float compEnv = 0.0f, expEnv = 0.0f;
+        float dcIn = 0.0f, dcOut = 0.0f;
+        std::uint32_t seed = 1;
+    };
+    Chain chains[2];
+    float rate = 48000.0f;
+    double lfo = 0.0;                    ///< its LFO's phase, 0..1
+    int stages = 0;                      ///< what the chains hold now (a change empties them)
+};
+
 /// @brief One insert slot: a type, its values, and an instance of every effect.
 class Slot {
 public:
@@ -197,7 +269,16 @@ public:
     /// @brief Process a stereo block in place. Audio thread.
     void process(float* left, float* right, unsigned int frames);
     int currentType() const { return type.load(std::memory_order_relaxed); }  ///< @brief Any thread.
-    /// @brief The compressor's gain reduction over the last block, in dB. Any thread.
+    /// @brief Modulate value @p param by @p depth times @p source (one value per frame of the next
+    ///        block: the core's LFOs and envelopes) - for the next process only. Audio thread.
+    ///        Most effects take the block's mean; the BBD's TIME takes it sample by sample.
+    void setMod(int param, float depth, const float* source)
+    {
+        if (param < 0 || param >= paramsPerSlot) return;
+        modDepth[static_cast<std::size_t>(param)] = depth;
+        modSource[static_cast<std::size_t>(param)] = source;
+    }
+    /// @brief The compressor's (or the 2K2M's) gain reduction over the last block, in dB. Any thread.
     float reduction() const { return gainReduction.load(std::memory_order_relaxed); }
 
 private:
@@ -215,6 +296,17 @@ private:
     // ~18 MB for nothing - and kept, so the audio thread never sees it go
     std::unique_ptr<Plate> plateOwner;
     std::atomic<Plate*> plate{nullptr};
+    // vacmod: the tube ring modulator board, mono (the channels' sum)
+    ::vacmod::Circuit board;
+    // the BBD: made the first time this slot is one, as the reverb's tank is
+    std::unique_ptr<Bbd> bbdOwner;
+    std::atomic<Bbd*> bucket{nullptr};
+    float midiHz = 0.0f;   ///< VACMOD: the last MIDI note's pitch, held through its release
+    // the 2K2M: the tube compressor (rev 2 of ../../2k2m), stereo-linked
+    k2m::Unit tube;
+    // what the core's LFOs and envelopes add this block (see setMod)
+    std::array<const float*, paramsPerSlot> modSource{};
+    std::array<float, paramsPerSlot> modDepth{};
     // ladder
     LadderFilter filter;
     std::array<float, 2> last{};     ///< Previous output, for the feedback loop.

@@ -19,6 +19,8 @@
 #include <MIDI.h>
 #include <OpenAudio_ArduinoLibrary.h>
 
+#include <algorithm>
+#include <cstdio>
 #include <cstring>
 
 #include "AudioAdapter.hpp"
@@ -96,6 +98,12 @@ MIDI_CREATE_CUSTOM_INSTANCE(HardwareSerial, Serial1, dinMidi, DinSettings);
 /// What start-up found, for the status line.
 bool codecOk[evolver::instanceCount] = {};
 bool psramOk[evolver::instanceCount] = {};
+/// What a failed PSRAM test saw, for the status line: the word, what went in, what came back.
+struct PsramFault { bool tested = false; std::uint32_t word = 0, wrote = 0, read = 0; };
+PsramFault psramFault[evolver::instanceCount];   ///< one per chip
+int psramChipOf[evolver::instanceCount] = {-1, -1};   ///< the chip each instance's delay is on, or -1
+/// Every address that answered on the I2C bus at start-up (the codecs are 0x0A and 0x2A).
+char i2cSeen[96] = "";
 std::size_t delayFrames[evolver::instanceCount] = {};
 
 /// Last time a note came in over MIDI, so the test sequence can stand aside for it.
@@ -104,7 +112,8 @@ elapsedMillis sinceMidiNote = 1000000;
 /// @brief Whether 8 MB of PSRAM at @p base holds what is written to it: a pattern at
 ///        the start, the middle and the end of the chip, so a missing or badly soldered
 ///        chip shows up as such rather than as a delay full of noise.
-bool testPsram(std::uintptr_t base) {
+bool testPsram(std::uintptr_t base, PsramFault& fault) {
+    fault.tested = true;
     volatile std::uint32_t* const words = reinterpret_cast<volatile std::uint32_t*>(base);
     constexpr std::size_t count = psramChipBytes / 4;
     constexpr std::size_t probes[] = {0, 1, 2, 3, count / 2, count / 2 + 1, count - 2, count - 1};
@@ -112,8 +121,15 @@ bool testPsram(std::uintptr_t base) {
     arm_dcache_flush_delete(reinterpret_cast<void*>(base), 64);
     arm_dcache_flush_delete(reinterpret_cast<void*>(base + psramChipBytes / 2), 64);
     arm_dcache_flush_delete(reinterpret_cast<void*>(base + psramChipBytes - 64), 64);
-    for (std::size_t i : probes)
-        if (words[i] != (0xA5C30000u ^ static_cast<std::uint32_t>(i))) return false;
+    for (std::size_t i : probes) {
+        const std::uint32_t want = 0xA5C30000u ^ static_cast<std::uint32_t>(i), got = words[i];
+        if (got != want) {
+            fault.word = static_cast<std::uint32_t>(i);
+            fault.wrote = want;
+            fault.read = got;
+            return false;
+        }
+    }
     return true;
 }
 
@@ -209,6 +225,16 @@ void setup() {
     Serial.println("setup: audio memory");
     AudioMemory_F32(40, audioSettings);
     Serial.println("setup: codecs");
+    // who is on the bus, so a missing board tells apart from one at the wrong address
+    Wire.begin();
+    for (std::uint8_t a = 1; a < 127; a++) {
+        Wire.beginTransmission(a);
+        if (Wire.endTransmission() == 0 && std::strlen(i2cSeen) + 6 < sizeof i2cSeen) {
+            char one[8];
+            std::snprintf(one, sizeof one, " 0x%02X", a);
+            std::strcat(i2cSeen, one);
+        }
+    }
 
     // The codecs: the first at the default address, the second with its address pad bridged.
     codecs[1].setAddress(HIGH);
@@ -222,28 +248,39 @@ void setup() {
     }
 
     Serial.printf("setup: psram %u MB\n", static_cast<unsigned>(external_psram_size));
-    // Each instance its own chip; with one chip they share it, half each; with none, internal RAM.
+    // The delays go only on chips that pass the test: each instance its own chip when both
+    // do; both on the one that works, half each, when only one does (a chip the core found
+    // at start-up can still be badly soldered and hold nothing); internal RAM with none.
 #ifdef EVOLVER_NO_PSRAM
     const std::size_t psramBytes = 0;   // a test: every delay in internal RAM
 #else
     const std::size_t psramBytes = static_cast<std::size_t>(external_psram_size) << 20;
 #endif
+    const int chipsFound = static_cast<int>(std::min<std::size_t>(psramBytes / psramChipBytes, evolver::instanceCount));
+    int working[evolver::instanceCount];
+    int workingCount = 0;
+    for (int c = 0; c < chipsFound; c++) {   // every chip tested before any delay is put on one
+        const bool ok = testPsram(psramChip[c], psramFault[c]);
+        Serial.printf("setup: psram chip %d %s\n", c + 1, ok ? "ok" : "FAILED its test");
+        if (ok) working[workingCount++] = c;
+    }
     for (int i = 0; i < evolver::instanceCount; i++) {
         float* delay = fallbackDelay[i];
         delayFrames[i] = fallbackDelayFrames;
         std::memset(fallbackDelay[i], 0, sizeof fallbackDelay[i]);
         std::memset(loopLeft[i], 0, sizeof loopLeft[i]);
         std::memset(loopRight[i], 0, sizeof loopRight[i]);
-        std::uintptr_t base = 0;
-        if (psramBytes >= 2 * psramChipBytes) base = psramChip[i];
-        else if (psramBytes >= psramChipBytes) base = psramChip[0] + static_cast<std::uintptr_t>(i) * (psramChipBytes / 2);
-        if (base != 0 && testPsram(psramBytes >= 2 * psramChipBytes ? base : psramChip[0])) {
+        if (workingCount > 0) {
+            const bool own = workingCount >= evolver::instanceCount;
+            const int chip = own ? working[i] : working[0];
+            const std::uintptr_t base = psramChip[chip] + (own ? 0 : static_cast<std::uintptr_t>(i) * (psramChipBytes / 2));
             psramOk[i] = true;
+            psramChipOf[i] = chip;
             delay = reinterpret_cast<float*>(base);
             delayFrames[i] = psramDelayFrames;
             std::memset(delay, 0, psramDelayFrames * sizeof(float));
         }
-        Serial.printf("setup: instance %c (psram %s)\n", 'A' + i, psramOk[i] ? "ok" : "no");
+        Serial.printf("setup: instance %c delay on %s\n", 'A' + i, psramOk[i] ? (psramChipOf[i] == 0 ? "psram chip 1" : "psram chip 2") : "internal RAM");
         engines[i].init(static_cast<float>(evolver::sampleRate));
         for (int v = 0; v < evolver::voiceCount; v++)
             engines[i].setVoiceMemory(v, loopLeft[i], loopRight[i], loopFrames, delay, delayFrames[i]);
@@ -308,8 +345,15 @@ void loop() {
                       static_cast<unsigned>(external_psram_size), audioAlive ? "running" : "STALLED");
         for (int i = 0; i < evolver::instanceCount; i++)
             Serial.printf("  %c: ch %u  codec %s  delay %s %.2f s  voices %d  in %.3f  out %.3f\n", 'A' + i,
-                          static_cast<unsigned>(channels[i]), codecOk[i] ? "ok" : "MISSING", psramOk[i] ? "psram" : "ram",
+                          static_cast<unsigned>(channels[i]), codecOk[i] ? "ok" : "MISSING",
+                          psramOk[i] ? (psramChipOf[i] == 0 ? "psram1" : "psram2") : "ram",
                           static_cast<double>(delayFrames[i]) / evolver::sampleRate, engines[i].activeVoices(),
                           static_cast<double>(adapter.takeInputPeak(i)), static_cast<double>(adapter.takePeak(i)));
+        Serial.printf("  i2c:%s\n", i2cSeen[0] ? i2cSeen : " nothing");
+        for (int c = 0; c < evolver::instanceCount; c++)
+            if (psramFault[c].tested && psramFault[c].wrote != psramFault[c].read)
+                Serial.printf("  psram chip %d failed its test at word %lu: wrote %08lx read %08lx\n", c + 1,
+                              static_cast<unsigned long>(psramFault[c].word), static_cast<unsigned long>(psramFault[c].wrote),
+                              static_cast<unsigned long>(psramFault[c].read));
     }
 }

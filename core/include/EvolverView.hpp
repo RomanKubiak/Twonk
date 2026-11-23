@@ -28,6 +28,8 @@ public:
     TabColours tabColours() const override { return {{IM_COL32(42, 92, 200, 255)}, 1}; }
     void draw(ImVec2 pos, ImVec2 size) override;
 
+    /// @brief The sequencer (true) or the keyboard in the bottom part, as the launch options ask.
+    void setSequencerShown(bool on) { showSequencer = on; }
     /// @brief Show parameter @p number of @p unit on the display, as one that just changed.
     void showParam(int unit, int number);
 
@@ -51,10 +53,17 @@ private:
     void section(ImVec2 p0, ImVec2 p1, const char* title, float scale);
 
     void drawKeyboard(ImVec2 pos, ImVec2 size, float scale);
+    /// @brief The Evolver's four sequences of sixteen steps, in the keyboard's place: each row
+    ///        its destination and sixteen bars, rst and off on a tab over each step.
+    void drawSequencer(ImVec2 pos, ImVec2 size, float scale);
+    /// @brief Step @p step (0 - 63) of the chosen unit's sequencer.
+    Parameter* stepParam(int step);
 
     Parameters& params;
     EvolverLink& link;
     std::array<std::array<Parameter*, 128>, 4> bound{};
+    std::array<std::array<Parameter*, 64>, 4> boundSteps{};
+    bool showSequencer = false;   ///< the sequencer in the keyboard's place
     bool bindDone = false;
 
     int unit = 0;              ///< A - D

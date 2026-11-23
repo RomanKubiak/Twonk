@@ -13,3 +13,7 @@ class Parameters;
 /// @brief Draw voice @p voice's MIDI OUT (destination, channel) at @p pos.
 /// @return the width taken, 0 when the parameters are not there.
 float drawVoiceMidiOut(Parameters& params, int voice, ImVec2 pos, float height, float gap);
+
+/// @brief A MIDI OUT chooser over what CONFIG > MIDI makes available (MidiHub::outputChoices),
+///        on @p destination. @return true when the pick changed.
+bool midiOutChoice(const char* id, const char* title, int& destination, ImVec2 size, const char* prefix = "");

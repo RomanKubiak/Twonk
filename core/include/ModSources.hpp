@@ -60,6 +60,13 @@ public:
     void setTb303(int voice, int note, bool gate, bool accent, bool slide);
     static constexpr int tb303Voices = 4;
 
+    /// @brief List the parameters from index @p from on as well: the ones added since @ref build
+    ///        (a CTRLR instance's). Only ever appends, so the sources' indexes stay; a retired
+    ///        parameter keeps its place (see @ref listed).
+    void addParams(Parameters& params, int from);
+    /// @brief Whether source @p i is one to offer: not a retired parameter.
+    bool listed(int i) const;
+
     /// @brief Group names in display order.
     const std::vector<std::string>& groups() const { return groupList; }
 

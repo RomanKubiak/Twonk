@@ -88,6 +88,8 @@ public:
     static const ParamInfo& info(int param);
     /// @brief The value of @p param that gives @p physical (Hz, seconds, ratio, semitones, octaves).
     static float valueFor(int param, float physical);
+    /// @brief What @p value of @p param stands for: Hz, seconds, a ratio, semitones or octaves.
+    static float physical(int param, float value);
     /// @brief Write @p value of @p param as short text, such as "48Hz" or "120ms".
     static void valueText(int param, float value, char* out, std::size_t size);
 

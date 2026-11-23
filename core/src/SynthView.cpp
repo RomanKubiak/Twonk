@@ -36,6 +36,12 @@ struct Column {
     Param toggle;           ///< Param::count for no switch
     const char* swCaption;  ///< printed under the switch, or nullptr
     widgets::CapColour cap; ///< what the slider does, as the panel colours it
+    /// When the time it sets follows the MIDI clock - while switch @ref syncSwitch is at
+    /// @ref syncValue - the slider picks this note value instead (Param::count: never), and
+    /// a slider that is only a division is dimmed while it does not apply.
+    Param division = Param::count;
+    Param syncSwitch = Param::count;
+    int syncValue = 1;
 };
 
 constexpr Param none = Param::count;
@@ -87,21 +93,23 @@ constexpr Module vcoModules[] = {
 };
 
 // --- LFO and sample & hold --------------------------------------------------
+// A time that can follow the MIDI clock has one slider: its rate, free; a note value, synced.
 constexpr Column lfoCols[] = {
-    {"RATE",  Param::lfoRate, false, Param::lfoWave,  "WAVE", widgets::CapColour::salmon},
+    {"RATE",  Param::lfoRate, false, Param::lfoWave,  "WAVE", widgets::CapColour::salmon, Param::lfoDivision, Param::lfoSync, 1},
     {nullptr, none,           false, Param::lfoSync,  "SYNC", widgets::CapColour::salmon},
-    {nullptr, none,           false, Param::lfoDiv,   "DIV", widgets::CapColour::salmon},
     {"RATE MOD", fmDepth(6),  true,  fmSrc(6),        "SRC", widgets::CapColour::salmon},
 };
+// The S&H mixer, as the Odyssey's: VCO1 (saw or square) and the noise generator, plus the
+// modulation source the SOURCE switch picks; what they add up to is sampled on the clock.
 constexpr Column shCols[] = {
-    {"OUTPUT LAG", Param::shLag, false, none, nullptr, widgets::CapColour::yellow},
-    {nullptr, none, false, Param::shSrc, "SOURCE", widgets::CapColour::yellow},
-    {nullptr, none, false, Param::shClk, "CLOCK", widgets::CapColour::yellow},
-    {nullptr, none, false, Param::shDiv, "DIV", widgets::CapColour::yellow},
+    {"VCO 1",      Param::shVco1,  false, Param::shVco1Sqr, "WAVE",   widgets::CapColour::blue},
+    {"NOISE",      Param::shNoise, false, none,             nullptr,  widgets::CapColour::grey},
+    {"MOD",        Param::shMod,   false, Param::shSrc,     "SOURCE", widgets::CapColour::salmon},
+    {"OUTPUT LAG", Param::shLag,   false, none,             nullptr,  widgets::CapColour::yellow},
+    {"RATE",       Param::shDivision, false, Param::shClk,  "CLOCK",  widgets::CapColour::yellow, Param::shDivision, Param::shClk, 2},
 };
 constexpr Column retrigCols[] = {
-    {nullptr, none, false, Param::retrigMode, "MODE", widgets::CapColour::yellow},
-    {nullptr, none, false, Param::retrigDiv,  "DIV", widgets::CapColour::yellow},
+    {"RATE", Param::retrigDivision, false, Param::retrigMode, "MODE", widgets::CapColour::yellow, Param::retrigDivision, Param::retrigMode, 1},
 };
 constexpr Module lfoModules[] = {
     {"LOW FREQUENCY OSCILLATOR", "LFO", lfoCols, static_cast<int>(std::size(lfoCols))},
@@ -282,20 +290,38 @@ void SynthView::drawColumn(const void* columnPtr, ImVec2 pos, ImVec2 size, float
 
     float y = pos.y;
     if (col.slider != none) {
-        const ParamInfo* info = odyssey::paramInfo(col.slider);
+        // synced to the MIDI clock, the slider sets a note value; a division-only slider is
+        // dimmed while its time does not follow the clock
+        bool synced = false;
+        if (col.division != none && col.syncSwitch != none) {
+            const ParamInfo* sw = odyssey::paramInfo(col.syncSwitch);
+            const int swCount = sw && sw->kind != ParamKind::continuous ? static_cast<int>(sw->max) + 1 : 2;
+            synced = odyssey::choiceOf(patches.raw(voice, col.syncSwitch), swCount) == col.syncValue;
+        }
+        const Param shown = synced ? col.division : col.slider;
+        const bool idle = col.division == col.slider && !synced;
+        const ParamInfo* info = odyssey::paramInfo(shown);
         char text[24];
-        valueText(col.slider, text, sizeof text);
+        valueText(shown, text, sizeof text);
 
         const float sliderH = size.y - capH - swH - gap;
         if (sliderH > Theme::px(20.0f) && info != nullptr) {
-            float v = static_cast<float>(patches.raw(voice, col.slider)) / 65535.0f;
-            ImGui::PushID(static_cast<int>(col.slider));
+            float v = static_cast<float>(patches.raw(voice, shown)) / 65535.0f;
+            const bool stepped = info->kind != ParamKind::continuous;
+            const int steps = stepped ? static_cast<int>(info->max) + 1 : 0;
+            if (stepped)   // a note value sits on its step, not between
+                v = static_cast<float>(odyssey::choiceOf(patches.raw(voice, shown), steps)) / static_cast<float>(std::max(1, steps - 1));
+            ImGui::PushID(static_cast<int>(shown));
+            ImGui::PushStyleVar(ImGuiStyleVar_Alpha, idle ? 0.35f : 1.0f);
             ImGui::SetCursorScreenPos(ImVec2(pos.x, y));
             if (widgets::panelSlider("s", ImVec2(size.x, sliderH), &v, col.cap, col.bipolar, text)) {
-                const auto next = static_cast<std::uint16_t>(std::clamp(v, 0.0f, 1.0f) * 65535.0f);
-                patches.set(voice, col.slider, next);
-                link.setParam(voice, col.slider, next);
+                std::uint16_t next = static_cast<std::uint16_t>(std::clamp(v, 0.0f, 1.0f) * 65535.0f);
+                if (stepped)   // to the nearest note value
+                    next = odyssey::paramFromValue(*info, std::round(std::clamp(v, 0.0f, 1.0f) * static_cast<float>(steps - 1)));
+                patches.set(voice, shown, next);
+                link.setParam(voice, shown, next);
             }
+            ImGui::PopStyleVar();
             ImGui::PopID();
         }
         y += sliderH + gap;
@@ -321,272 +347,6 @@ void SynthView::drawColumn(const void* columnPtr, ImVec2 pos, ImVec2 size, float
         link.setParam(voice, col.toggle, value);
     }
     ImGui::PopID();
-}
-
-void SynthView::drawSeqRow(int rowIndex, ImVec2 pos, ImVec2 size)
-{
-    ImDrawList* draw = ImGui::GetWindowDrawList();
-    const float titleH = Theme::px(19.0f);
-    const float gateH = Theme::px(21.0f);
-    // A clear gap under the slider. Without it a press aimed at the top gate landed on
-    // the slider's bottom edge instead, which is its zero, and the cap shot to the floor.
-    const float gateGap = Theme::px(8.0f);
-    const float gutter = Theme::px(13.0f);
-
-    char title[32];
-    std::snprintf(title, sizeof title, "ROW %c", rowIndex == 0 ? 'A' : 'B');
-    draw->AddRectFilled(pos, ImVec2(pos.x + size.x, pos.y + size.y),
-                        Theme::ink(Theme::idleAlpha * 0.5f), Theme::px(4.0f));
-    draw->AddRectFilled(pos, ImVec2(pos.x + size.x, pos.y + titleH),
-                        Theme::accent(Theme::enabledAlpha), Theme::px(4.0f));
-    widgets::textCentered(ImVec2(pos.x, pos.y), ImVec2(pos.x + size.x, pos.y + titleH), title,
-                          Theme::baseFontSize * 0.66f, Theme::onEnabled());
-
-    const float colW = (size.x - gutter) / static_cast<float>(Seq1601::stages);
-    const float innerY = pos.y + titleH + Theme::px(3.0f);
-    const float sliderH = size.y - titleH - Theme::px(6.0f) - gateGap -
-                          gateH * Seq1601::gateBuses;
-    Seq1601::Row& row = seq.row(rowIndex);
-    const bool single = seq.mode() == Seq1601::Mode::single;
-
-    for (int s = 0; s < Seq1601::rowStages; ++s) {
-        const float x = pos.x + gutter + static_cast<float>(s) * colW;
-        // In 16/1 the run is A then B, so row B's stages are the upper eight.
-        const int flat = rowIndex * Seq1601::rowStages + s;
-        const bool past = single ? flat >= seq.length() : s >= seq.length();
-        const bool playing = seq.stagePlaying(rowIndex, s);
-        float y = innerY;
-
-        // the stage the clock is on, behind its whole column
-        if (playing)
-            draw->AddRectFilled(ImVec2(x, y), ImVec2(x + colW, pos.y + size.y - Theme::px(2.0f)),
-                                Theme::accent(0.13f), Theme::px(3.0f));
-        else if (past)
-            draw->AddRectFilled(ImVec2(x, y), ImVec2(x + colW, pos.y + size.y - Theme::px(2.0f)),
-                                Theme::ink(Theme::idleAlpha * 0.7f), Theme::px(3.0f));
-
-        char text[16];
-        if (row.dest == Seq1601::Dest::pitch) {
-            static const char* names[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
-            const int note = seq.noteFor(rowIndex, s);
-            std::snprintf(text, sizeof text, "%s%d", names[note % 12], note / 12 - 1);
-        } else {
-            std::snprintf(text, sizeof text, "%.2f", row.cv[static_cast<std::size_t>(s)]);
-        }
-        ImGui::PushID(rowIndex * 64 + s);
-        ImGui::SetCursorScreenPos(ImVec2(x, y));
-        float v = row.cv[static_cast<std::size_t>(s)];
-        if (widgets::panelSlider("cv", ImVec2(colW, sliderH), &v,
-                                 rowIndex == 0 ? widgets::CapColour::blue : widgets::CapColour::teal,
-                                 false, text))
-            row.cv[static_cast<std::size_t>(s)] = v;
-        ImGui::PopID();
-        y += sliderH + gateGap;
-
-        // The three gate buses belong to the stage, not the row, so they show under
-        // both - the same gates, next to whichever row you are working on.
-        for (int b = 0; b < Seq1601::gateBuses; ++b) {
-            const ImVec2 ga(x + Theme::px(3.0f), y + Theme::px(1.5f));
-            const ImVec2 gc(x + colW - Theme::px(3.0f), y + gateH - Theme::px(1.5f));
-            ImGui::PushID(rowIndex * 256 + 64 + s * 4 + b);
-            ImGui::SetCursorScreenPos(ga);
-            const widgets::detail::Touch touch =
-                widgets::detail::touchItem("g", ImVec2(gc.x - ga.x, gc.y - ga.y));
-            if (touch.tapped) seq.setGate(b, flat, !seq.gate(b, flat));
-            ImGui::PopID();
-            const bool on = seq.gate(b, flat);
-            const bool gating = b == seq.noteGateBus() && seq.playsNotes();
-            draw->AddRectFilled(ga, gc,
-                                on ? Theme::accent(gating ? Theme::enabledAlpha : Theme::enabledAlpha * 0.5f)
-                                   : Theme::ink(touch.held ? Theme::touchedAlpha : Theme::groupAlpha),
-                                Theme::px(2.0f));
-            if (s == 0) {
-                const char* busName = b == 0 ? "1" : (b == 1 ? "2" : "3");
-                widgets::textCentered(ImVec2(pos.x, ga.y), ImVec2(pos.x + gutter, gc.y), busName,
-                                      Theme::baseFontSize * 0.58f, Theme::ink(Theme::textAlpha));
-            }
-            y += gateH;
-        }
-    }
-}
-
-void SynthView::drawSeq(ImVec2 pos, ImVec2 size)
-{
-    // The two rows sit side by side so every slider is as long as one on the panel,
-    // rather than stacked and half the height each.
-    const float gap = Theme::px(5.0f);
-    const float w = (size.x - gap) * 0.5f;
-    drawSeqRow(0, pos, ImVec2(w, size.y));
-    drawSeqRow(1, ImVec2(pos.x + w + gap, pos.y), ImVec2(w, size.y));
-}
-
-void SynthView::drawSeqRoute(ImVec2 pos, ImVec2 size)
-{
-    ImDrawList* draw = ImGui::GetWindowDrawList();
-    const float gap = Theme::px(5.0f);
-    const float titleH = Theme::px(19.0f);
-    const float pad = Theme::px(7.0f);
-    const float ctlH = Theme::px(28.0f);
-    const float rowGap = Theme::px(5.0f);
-    const float nameW = Theme::px(58.0f);
-    const float arrowW = Theme::px(15.0f);
-    const float font = Theme::baseFontSize * 0.66f;
-
-    // Three sections rather than two: the panel groups what a voltage is patched to,
-    // how the run behaves and who is playing, and nine controls in one column ran off
-    // the bottom of the screen.
-    const int moduleCount = 3;
-    const float w = (size.x - gap * static_cast<float>(moduleCount - 1)) /
-                    static_cast<float>(moduleCount);
-    const float ctlW = w - pad * 2.0f - nameW - arrowW - Theme::px(4.0f);
-
-    auto module = [&](int index, const char* name) {
-        const float x = pos.x + static_cast<float>(index) * (w + gap);
-        draw->AddRectFilled(ImVec2(x, pos.y), ImVec2(x + w, pos.y + size.y),
-                            Theme::ink(Theme::idleAlpha * 0.5f), Theme::px(4.0f));
-        draw->AddRectFilled(ImVec2(x, pos.y), ImVec2(x + w, pos.y + titleH),
-                            Theme::accent(Theme::enabledAlpha), Theme::px(4.0f));
-        widgets::textCentered(ImVec2(x, pos.y), ImVec2(x + w, pos.y + titleH), name,
-                              Theme::baseFontSize * 0.64f, Theme::onEnabled());
-        return x;
-    };
-
-    // Every row reads left to right as the signal does: what it comes from, an arrow,
-    // then the control that says where it goes.
-    auto rowLabel = [&](float x, float y, const char* name, bool strong) {
-        widgets::textLeft(ImVec2(x + pad, y), ImVec2(x + pad + nameW, y + ctlH), name, font,
-                          Theme::ink(strong ? Theme::textAlpha : Theme::labelAlpha));
-        const float ax = x + pad + nameW;
-        const float cy = y + ctlH * 0.5f;
-        draw->AddLine(ImVec2(ax, cy), ImVec2(ax + arrowW - Theme::px(5.0f), cy),
-                      Theme::ink(Theme::outlineAlpha), Theme::px(1.5f));
-        const ImVec2 tip(ax + arrowW - Theme::px(1.0f), cy);
-        const ImVec2 tri[3] = {tip,
-                               ImVec2(tip.x - Theme::px(5.0f), cy - Theme::px(3.5f)),
-                               ImVec2(tip.x - Theme::px(5.0f), cy + Theme::px(3.5f))};
-        draw->AddConvexPolyFilled(tri, 3, Theme::ink(Theme::outlineAlpha));
-        return x + pad + nameW + arrowW + Theme::px(4.0f);
-    };
-
-    char buf[48];
-
-    // --- what the two rows are patched to -----------------------------------
-    const float mx0 = module(0, "OUTPUTS");
-    float cy = pos.y + titleH + pad;
-    for (int r = 0; r < Seq1601::rows; ++r) {
-        Seq1601::Row& row = seq.row(r);
-        const char rowName = r == 0 ? 'A' : 'B';
-
-        std::snprintf(buf, sizeof buf, "ROW %c", rowName);
-        const float cx = rowLabel(mx0, cy, buf, row.dest != Seq1601::Dest::off);
-        ImGui::PushID(900 + r);
-        ImGui::SetCursorScreenPos(ImVec2(cx, cy));
-        char title[40];
-        std::snprintf(title, sizeof title, "ROW %c  ->  DESTINATION", rowName);
-        int dest = Seq1601::destinationOf(row);
-        if (widgets::choice("dest", title, dest, Seq1601::destinationCount(),
-                            [](int i) { return Seq1601::destinationName(i); }, ImVec2(ctlW, ctlH)))
-            Seq1601::setDestination(row, dest);
-        ImGui::PopID();
-        cy += ctlH + rowGap;
-
-        // depth in twentieths, the step the buttons always moved it by
-        const float dx = rowLabel(mx0, cy, "DEPTH", row.dest == Seq1601::Dest::param);
-        ImGui::PushID(920 + r);
-        ImGui::SetCursorScreenPos(ImVec2(dx, cy));
-        std::snprintf(title, sizeof title, "ROW %c  ->  DEPTH", rowName);
-        int depth = static_cast<int>(std::lround(row.amount * 20.0f));
-        if (widgets::choice("amt", title, depth, 21, [](int i) {
-                char text[16];
-                std::snprintf(text, sizeof text, "%.2f", static_cast<double>(i) / 20.0);
-                return std::string(text);
-            }, ImVec2(ctlW, ctlH)))
-            row.amount = static_cast<float>(depth) / 20.0f;
-        ImGui::PopID();
-        cy += ctlH + rowGap * 2.0f;
-    }
-
-    // --- how the run behaves -------------------------------------------------
-    const float mx1 = module(1, "SEQUENCE");
-    cy = pos.y + titleH + pad;
-
-    const bool single = seq.mode() == Seq1601::Mode::single;
-    float cx = rowLabel(mx1, cy, "LAYOUT", true);
-    ImGui::SetCursorScreenPos(ImVec2(cx, cy));
-    if (widgets::button("mode", single ? "16 / 1" : "8 / 2", ImVec2(ctlW, ctlH), single))
-        seq.setMode(single ? Seq1601::Mode::split : Seq1601::Mode::single);
-    cy += ctlH + rowGap;
-
-    const bool rnd = seq.order() == Seq1601::Order::random;
-    cx = rowLabel(mx1, cy, "ORDER", true);
-    ImGui::SetCursorScreenPos(ImVec2(cx, cy));
-    if (widgets::button("order", rnd ? "RANDOM" : "SEQUENTIAL", ImVec2(ctlW, ctlH), rnd))
-        seq.setOrder(rnd ? Seq1601::Order::sequential : Seq1601::Order::random);
-    cy += ctlH + rowGap;
-
-    // What the third bus does besides gating: pass a stage over, or send the run back
-    // to the first - which is how the sequence changes its own length.
-    const char* b3 = seq.bus3() == Seq1601::Bus3::skip ? "SKIP"
-                   : (seq.bus3() == Seq1601::Bus3::reset ? "RESET" : "OFF");
-    cx = rowLabel(mx1, cy, "BUS 3", seq.bus3() != Seq1601::Bus3::off);
-    ImGui::SetCursorScreenPos(ImVec2(cx, cy));
-    if (widgets::button("bus3", b3, ImVec2(ctlW, ctlH), seq.bus3() != Seq1601::Bus3::off))
-        seq.setBus3(seq.bus3() == Seq1601::Bus3::off  ? Seq1601::Bus3::skip
-                  : seq.bus3() == Seq1601::Bus3::skip ? Seq1601::Bus3::reset
-                                                      : Seq1601::Bus3::off);
-    cy += ctlH + rowGap;
-
-    cx = rowLabel(mx1, cy, "STAGES", true);
-    ImGui::SetCursorScreenPos(ImVec2(cx, cy));
-    int length = seq.length() - 1;
-    const int most = seq.maxLength();
-    if (widgets::choice("len", "STAGES", length, most, [most](int i) {
-            char text[32];
-            std::snprintf(text, sizeof text, "%d of %d", i + 1, most);
-            return std::string(text);
-        }, ImVec2(ctlW, ctlH)))
-        seq.setLength(length + 1);
-    cy += ctlH + rowGap;
-
-    cx = rowLabel(mx1, cy, "CLOCK", true);
-    ImGui::SetCursorScreenPos(ImVec2(cx, cy));
-    int division = seq.division();
-    if (widgets::choice("div", "CLOCK", division, static_cast<int>(SynthPattern::divisions.size()),
-                        [](int i) { return std::string(SynthPattern::divisions[static_cast<std::size_t>(i)].label); },
-                        ImVec2(ctlW, ctlH)))
-        seq.setDivision(division);
-
-    // --- who is playing -------------------------------------------------------
-    const float mx2 = module(2, "NOTES");
-    cy = pos.y + titleH + pad;
-
-    cx = rowLabel(mx2, cy, "PLAYED BY", true);
-    ImGui::SetCursorScreenPos(ImVec2(cx, cy));
-    if (widgets::button("notes", seq.playsNotes() ? "SEQUENCER" : "PIANO ROLL",
-                        ImVec2(ctlW, ctlH), seq.playsNotes()))
-        seq.setPlaysNotes(!seq.playsNotes());
-    cy += ctlH + rowGap;
-
-    std::snprintf(buf, sizeof buf, "BUS %c", static_cast<char>('1' + seq.noteGateBus()));
-    cx = rowLabel(mx2, cy, "GATED BY", seq.playsNotes());
-    ImGui::SetCursorScreenPos(ImVec2(cx, cy));
-    if (widgets::button("gatebus", buf, ImVec2(ctlW, ctlH)))
-        seq.setNoteGateBus((seq.noteGateBus() + 1) % Seq1601::gateBuses);
-    cy += ctlH + rowGap;
-
-    cx = rowLabel(mx2, cy, "VOICE", true);
-    ImGui::SetCursorScreenPos(ImVec2(cx, cy));
-    int seqVoice = seq.voice();
-    if (widgets::choice("seqvoice", "SEQUENCER  ->  VOICE", seqVoice, SynthPatches::voiceCount,
-                        [](int i) { return "V" + std::to_string(i + 1); }, ImVec2(ctlW, ctlH)))
-        seq.setVoice(seqVoice);
-    cy += ctlH + rowGap;
-
-    std::snprintf(buf, sizeof buf, "%+d", seq.transposeSemitones());
-    cx = rowLabel(mx2, cy, "TRANSPOSE", seq.playsNotes());
-    widgets::textLeft(ImVec2(cx + Theme::px(6.0f), cy), ImVec2(mx2 + w - pad, cy + ctlH), buf,
-                      Theme::baseFontSize * 0.74f,
-                      seq.playsNotes() ? Theme::ink(Theme::textAlpha) : Theme::ink(Theme::labelAlpha));
 }
 
 void SynthView::drawPanel(ImVec2 pos, ImVec2 size)
@@ -640,9 +400,12 @@ void SynthView::drawPanel(ImVec2 pos, ImVec2 size)
 
         const float innerY = pos.y + titleH + Theme::px(3.0f);
         const float innerH = size.y - titleH - Theme::px(5.0f);
-        for (int c = 0; c < mod.count; ++c)
+        for (int c = 0; c < mod.count; ++c) {
+            ImGui::PushID(&mod.columns[c]);   // a parameter shown in two modules (NOISE) is two controls
             drawColumn(&mod.columns[c], ImVec2(x + static_cast<float>(c) * colW, innerY),
                        ImVec2(colW, innerH), swH);
+            ImGui::PopID();
+        }
         x += w + gap;
     }
 }
@@ -719,9 +482,12 @@ void SynthView::drawFullPanel(ImVec2 pos, ImVec2 size)
             const float titleFont = Theme::baseFontSize * 0.66f;
             const char* name = widgets::textSize(mod.title, titleFont).x <= b1.x - b0.x - Theme::px(6.0f) ? mod.title : mod.shortTitle;
             widgets::textCentered(b0, b1, name, titleFont, dark ? IM_COL32(250, 245, 238, 255) : ImGui::GetColorU32(ink));
-            for (int c = 0; c < mod.count; ++c)
+            for (int c = 0; c < mod.count; ++c) {
+                ImGui::PushID(&mod.columns[c]);   // a parameter shown in two modules (NOISE) is two controls
                 drawColumn(&mod.columns[c], ImVec2(x + static_cast<float>(c) * colW, y + titleH + Theme::px(6.0f)),
                            ImVec2(colW, rowH - titleH - Theme::px(6.0f)), swH);
+                ImGui::PopID();
+            }
             x += w;
             if (m + 1 < counts[r])   // the line between modules, as the panel prints it
                 draw->AddLine(ImVec2(x + gap * 0.5f, y), ImVec2(x + gap * 0.5f, y + rowH), line, Theme::px(1.2f));
@@ -784,7 +550,7 @@ void SynthView::drawHeader(ImVec2 pos, ImVec2 size)
     for (int p = first; p < first + count; ++p) {
         ImGui::SetCursorScreenPos(ImVec2(tabsX + static_cast<float>(p - first) * (tabW + gap), pos.y));
         ImGui::PushID(100 + p);
-        if (widgets::button("page", pageNames[p], ImVec2(tabW, size.y), static_cast<int>(page) == p))
+        if (widgets::button("synthpage", pageNames[p], ImVec2(tabW, size.y), static_cast<int>(page) == p))
             page = static_cast<Page>(p);
         ImGui::PopID();
     }
@@ -1088,10 +854,8 @@ void SynthView::draw(ImVec2 pos, ImVec2 size)
     if (bodySize.y > 0.0f) {
         if (page == Page::roll)
             drawRoll(bodyPos, bodySize);
-        else if (page == Page::seq)
-            drawSeq(bodyPos, bodySize);
-        else if (page == Page::route)
-            drawSeqRoute(bodyPos, bodySize);
+        else if (page == Page::seq || page == Page::route)
+            ;   // the 1601's pages: drawn by Arp1601View, no longer here
         else if (fullPanel)
             drawFullPanel(bodyPos, bodySize);
         else

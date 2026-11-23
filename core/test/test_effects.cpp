@@ -124,6 +124,68 @@ int main()
         ck(what, finite && peak < 4.0f && diff > 0.01f);
     }
 
+    // --- the bucket brigade ----------------------------------------------------------
+    {
+        // a BBD set up: wet only, no LFO, no feedback, little age
+        const auto setup = [](fx::Slot& slot, float time, int stagesIndex, float tone) {
+            const fx::TypeInfo& info = fx::typeInfo(fx::bbd);
+            for (int p = 0; p < fx::paramsPerSlot; ++p) slot.setParam(p, info.params[static_cast<std::size_t>(p)].def);
+            slot.setParam(0, time);                                       // TIME
+            slot.setParam(1, fx::optionValue(stagesIndex, 5));            // STAGES
+            slot.setParam(3, 0.0f);                                       // DEPTH: still
+            slot.setParam(4, 0.5f);                                       // FEEDBACK: none
+            slot.setParam(5, 1.0f);                                       // MIX: wet only
+            slot.setParam(7, tone);                                       // TONE
+            slot.setParam(8, 0.0f);                                       // AGE: new
+        };
+        // where an impulse comes out: the delay the clock makes
+        {
+            fx::Slot slot;
+            slot.setSampleRate(rate);
+            slot.setType(fx::bbd);
+            const float t = std::log(0.020f / 0.0005f) / std::log(2000.0f);   // 20 ms
+            setup(slot, t, 2, 1.0f);
+            std::vector<float> l(128), r(128);
+            int peakAt = -1;
+            float peak = 0.0f;
+            bool finite = true;
+            for (int b = 0; b < 40; ++b) {
+                std::fill(l.begin(), l.end(), 0.0f), std::fill(r.begin(), r.end(), 0.0f);
+                if (b == 0) l[0] = r[0] = 0.5f;
+                slot.process(l.data(), r.data(), 128);
+                for (int i = 0; i < 128; ++i) {
+                    finite = finite && std::isfinite(l[i]);
+                    if (std::fabs(l[i]) > peak) peak = std::fabs(l[i]), peakAt = b * 128 + i;
+                }
+            }
+            std::printf("bbd: impulse out at %.2f ms\n", peakAt / rate * 1000.0);
+            ck("the BBD delays by stages / clock (20 ms)", std::fabs(peakAt / rate - 0.020f) < 0.0015f && finite);
+        }
+        // a 6 kHz tone through 1024 stages: bright at 5 ms, gone at 300 ms (the clock below it)
+        const auto through = [&](float seconds, int stagesIndex) {
+            fx::Slot slot;
+            slot.setSampleRate(rate);
+            slot.setType(fx::bbd);
+            setup(slot, std::log(seconds / 0.0005f) / std::log(2000.0f), stagesIndex, 1.0f);
+            std::vector<float> l(128), r(128);
+            double in = 0.0, out = 0.0;
+            for (int b = 0; b < 600; ++b) {
+                for (int i = 0; i < 128; ++i) l[i] = r[i] = 0.2f * std::sin(6.2831853f * 6000.0f * static_cast<float>(b * 128 + i) / rate);
+                for (int i = 0; i < 128; ++i) in += l[i] * l[i];
+                slot.process(l.data(), r.data(), 128);
+                if (b > 200)
+                    for (int i = 0; i < 128; ++i) out += l[i] * l[i];
+            }
+            return 10.0 * std::log10(std::max(out, 1e-12) / (in * 399.0 / 600.0));
+        };
+        const double shortGain = through(0.005f, 2), longGain = through(0.300f, 2), longMany = through(0.300f, 4);
+        std::printf("bbd: 6 kHz through 1024 stages: %.1f dB at 5 ms, %.1f dB at 300 ms; 4096 stages at 300 ms: %.1f dB\n",
+                    shortGain, longGain, longMany);
+        ck("a short time on the BBD keeps the highs", shortGain > -6.0);
+        ck("a long time on few stages loses them (the clock falls below them)", longGain < shortGain - 20.0);
+        ck("more stages at the same time keep more of them", longMany > longGain + 6.0);
+    }
+
     std::printf("\n%s\n", fails ? "FAILURES" : "all ok");
     return fails ? 1 : 0;
 }

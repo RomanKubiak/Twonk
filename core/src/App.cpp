@@ -1,7 +1,9 @@
 #include "App.hpp"
+#include "Widgets/Touch.hpp"
 
 #include "ChannelMixer.hpp"
 #include "DrumPresets.hpp"
+#include "StallWatch.hpp"
 #include "Effects.hpp"
 #include "MidiControl.hpp"
 #include "Prefs.hpp"
@@ -15,6 +17,7 @@
 #include "imgui.h"
 #include "imgui_impl_sdl2.h"
 #include "imgui_impl_sdlrenderer2.h"
+#include "imgui_internal.h"
 #include "ProgramSpec.hpp"
 
 #include <algorithm>
@@ -105,18 +108,22 @@ App::App(Options options)
     , sessionDialog(session, sessionStore)
     , x0xView(sequencer, params, packs)
     , rollView(transport, odyssey, synthPlayer, synthPatches, seq1601, SynthView::Section::roll)
-    , seqView(transport, odyssey, synthPlayer, synthPatches, seq1601, SynthView::Section::seq)
-    , synthView(transport, odyssey, synthPlayer, synthPatches, seq1601, SynthView::Section::synth)
+    , seqView({&seq1601, &seq1601b})
     , tb303View(params, transport)
     , evolverLink(prefs)
     , evolverView(params, evolverLink)
+    , looperView(engine, params)
+    , chipView(engine, params)
+    , ctrlrView(params, midiHub)
+    , coreModView(engine, params, transport)
+    , droneView(engine, params)
     , mixerView(engine, sequencer, params, packs)
-    , videoView(video, modSources)
+    , videoView(video, modSources, grabber)
     , modView(modMatrix, params)
     , settingsView(engine, odyssey, prefs, controlProbe, adcCalibration)
     , transportBar(transport, sequencer, params, sessionDialog, sessionStore, odyssey)
     , positionBar(sequencer)
-    , menuBar({&x0xView, &rollView, &seqView, &evolverView, &synthView, &tb303View, &mixerView, &videoView, &settingsView})
+    , menuBar({&x0xView, &rollView, &seqView, &tb303View, &chipView, &looperView, &ctrlrView, &coreModView, &droneView, &mixerView, &videoView, &settingsView})
 {
 }
 
@@ -165,6 +172,7 @@ bool App::init()
         return false;
     }
     renderer = SDL_CreateRenderer(window, -1, options.screenshotPath.empty() ? SDL_RENDERER_PRESENTVSYNC : 0);
+    videoView.setRenderer(renderer);
     if (!renderer) {
         std::fprintf(stderr, "SDL_CreateRenderer: %s\n", SDL_GetError());
         return false;
@@ -196,6 +204,8 @@ bool App::init()
 
     ImGui_ImplSDL2_InitForSDLRenderer(window, renderer);
     ImGui_ImplSDLRenderer2_Init(renderer);
+    if (std::getenv("GROOVECAN_IDCHECK"))   // report ID conflicts on stderr (src/IdCheck.cpp)
+        ImGui::GetCurrentContext()->TestEngineHookItems = true;
     imguiReady = true;
     if (otherDisplay >= 0 && !openSecondScreen(otherDisplay))
         std::fprintf(stderr, "second screen: could not open display %d\n", otherDisplay);
@@ -205,22 +215,26 @@ bool App::init()
     if (options.expandTrack >= 0)
         viewOfTrack(options.expandTrack).setExpanded(options.expandTrack, true, false);
     x0xView.setDrumPage(options.synthPage);
-    for (SynthView* v : {&rollView, &seqView, &synthView})   // the one holding that page takes it
+    for (SynthView* v : {&rollView})   // the one holding that page takes it
         v->setPage(options.synthTab);
     session.setTb303Bank(&tb303Bank);
+    session.setSecondSequencer(&seq1601b);
     tb303View.setBank(&tb303Bank);
     tb303View.setSequencerView(options.tbView);
+    evolverView.setSequencerShown(options.evoSequencer);
+    if (options.loopDemo)
+        looperView.demo();
+    if (options.chipDemo)
+        chipView.demo();
     if (!second.window)
         settingsView.setModView(&modView);   // MOD: on the second screen, or a CONFIG tab without one
-    synthView.setPrefs(&prefs);          // the ODDY panel's look
     rollView.setParams(&params);         // each voice's MIDI OUT
     seqView.setParams(&params);
     settingsView.setTab(options.settingsTab);
     if (options.dark)
         Theme::setDark(true);
     if (options.seqNotes) {        // for trying the sequencer without reaching the screen
-        seq1601.setPlaysNotes(true);
-        seq1601.row(0).dest = Seq1601::Dest::pitch;
+        seq1601.row(0).target = Seq1601::oddy1;
     }
     mixerView.openEffects(options.effects, options.effectsPage);
     mixerView.setExternal(&externalFx);
@@ -228,6 +242,10 @@ bool App::init()
     mixerView.expandStrip(options.stripExpand);
     if (options.stripPresets >= 0)
         mixerView.openPresets(options.stripPresets);
+    // the transport's time is the engine's sample clock, and its line the audio thread's
+    transport.setFrameSource([this] { return engine.isRunning() ? static_cast<std::int64_t>(engine.framesRendered()) : std::int64_t{-1}; },
+                             [this] { return engine.isRunning() ? static_cast<double>(engine.sampleRate()) : 48000.0; });
+    transport.setLine(&engine.transportLine());
     if (options.startPlaying)
         transport.play();
     if (options.videoEdit >= 0)
@@ -235,13 +253,42 @@ bool App::init()
     if (options.stepMenuTrack >= 0)
         viewOfTrack(options.stepMenuTrack).openStepMenu(options.stepMenuTrack, options.stepMenuStep);
 
-    lastStep.assign(sequencer.tracks().size(), -1);
 
     // Discover the drum-machine SFZ packs deployed next to the binary (packs/).
     char* packsBase = SDL_GetBasePath();
     packs.load(std::string(packsBase ? packsBase : "./") + "packs");
+    {
+        // the machines' ROMs: roms/ next to the binary (deployed), or the repo's resources/roms
+        const std::filesystem::path base(packsBase ? packsBase : "./");
+        std::filesystem::path roms = base / "roms";
+        for (std::filesystem::path up = base; !std::filesystem::exists(roms) && up.has_parent_path() && up != up.parent_path(); up = up.parent_path())
+            if (std::filesystem::exists(up / "resources" / "roms")) roms = up / "resources" / "roms";
+        if (!std::filesystem::exists(roms) && std::filesystem::exists("/resources/roms")) roms = "/resources/roms";   // the build container's
+        char* pref = SDL_GetPrefPath("groovecan", "groovecan");
+        chip::setFolders(roms.string(), pref ? pref : "./");
+        // the CTRLR page's device files: ctrlr6/ next to the binary (deployed), the repo's, or the container's
+        std::filesystem::path devices = base / "ctrlr6";
+        for (std::filesystem::path up = base; !std::filesystem::exists(devices) && up.has_parent_path() && up != up.parent_path(); up = up.parent_path())
+            if (std::filesystem::exists(up / "ctrlr6")) devices = up / "ctrlr6";
+        if (!std::filesystem::exists(devices) && std::filesystem::exists("/ctrlr6")) devices = "/ctrlr6";
+        ctrlrDevices = devices.string();
+        ctrlrState = options.screenshotPath.empty() && pref ? std::string(pref) + "ctrlr6.json" : std::string();
+        SDL_free(pref);
+    }
     SDL_free(packsBase);
+    midiHub.refreshDevices();   // the devices' names, for the MIDI OUT parameters' lists
+    {   // VACMOD's TRACK list: every mixer track by name
+        std::vector<std::string> names;
+        for (int t = 0; t < ChannelMixer::trackCount; ++t) names.push_back(ChannelMixer::trackName(t));
+        fx::setTrackNames(names);
+    }
     registerParameters();
+    pushCoreMods();   // the MOD page's settings as they start
+    pushDrones();
+    // the CTRLR instances' parameters come after every fixed one, so those keep their indexes
+    ctrlrView.setup(ctrlrDevices, ctrlrState);
+    for (int v = 1; v <= SynthPatches::voiceCount; ++v)   // the board's voices: an ODDY instance each
+        ctrlrView.instanceFor("oddy", v);
     pushEngineState();
     activeTracks.clear();
     for (int track = 0; track < static_cast<int>(sequencer.tracks().size()); ++track)
@@ -280,6 +327,7 @@ bool App::init()
                 midi->bind(30 + i, "track." + std::to_string(i) + ".sample.decay");
             }
             controls.push_back(std::move(midi));
+            refreshMidiDevices();   // and the devices marked CONTROL
         }
 
         // shader choice + modulation routings, per shader
@@ -317,7 +365,8 @@ void App::shutdown()
     // Let go of the synth board first. It is a separate machine and keeps playing
     // whatever it was last told to: a note left gated here sounds until someone
     // power-cycles it, and restarting this service would do exactly that.
-    seq1601.stop(odyssey, synthPatches);
+    seq1601.stop(seqNotes);
+    seq1601b.stop(seqNotes);
     synthPlayer.stopAll(odyssey);
     odyssey.allNotesOff();
 
@@ -357,8 +406,17 @@ void App::handleTouch(const SDL_Event& event)
     SDL_FingerID& primary = onSecond ? second.finger : primaryFinger;
     if (event.type == SDL_FINGERDOWN && primary < 0)
         primary = finger.fingerId;
-    if (finger.fingerId != primary)
+    if (finger.fingerId != primary) {   // another finger: to the knobs, faders and sliders it lands on
+        ImGuiContext* context = onSecond ? second.context : mainContext;
+        ImGuiContext* was = ImGui::GetCurrentContext();
+        ImGui::SetCurrentContext(context);
+        const ImVec2 at(finger.x * ImGui::GetIO().DisplaySize.x, finger.y * ImGui::GetIO().DisplaySize.y);
+        ImGui::SetCurrentContext(was);
+        if (event.type == SDL_FINGERDOWN) widgets::touch::down(context, static_cast<long long>(finger.fingerId), at);
+        else if (event.type == SDL_FINGERUP) widgets::touch::up(context, static_cast<long long>(finger.fingerId), at);
+        else widgets::touch::move(context, static_cast<long long>(finger.fingerId), at);
         return;
+    }
 
     if (onSecond)
         ImGui::SetCurrentContext(second.context);
@@ -474,6 +532,7 @@ void App::drawSecondScreen()
     widgets::drawChoicePicker(ImVec2(0.0f, 0.0f), size);   // its lists open over it, not on the main screen
     ImGui::End();
     ImGui::Render();
+    widgets::touch::endFrame(second.context);
     const ImGuiIO& io = ImGui::GetIO();
     SDL_RenderSetScale(second.renderer, io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
     const ImVec4 clear = ImGui::ColorConvertU32ToFloat4(Theme::background());
@@ -538,25 +597,55 @@ void App::drawFrame()
 
     updateLayout();
     engine.setTb303Transport(transport.isPlaying(), transport.tempo());   // the acid sequencers follow it
+    engine.looper().setTransport(transport.isPlaying(), transport.tempo());   // and the looper's beat clock
+    chipView.frame();   // a --chip-demo waiting for the restored session
     runModulation();
     pollControls();
     externalFx.poll(engine.isRunning() ? engine.sampleRate() : 0);   // the link to the effects stick
     pollEvolvers();
+    // the Evolvers set to follow the Core: start, stop and clock with the transport
+    const TransportLine::Snapshot line = transport.snapshot();
+    const auto anchorTime = heardAt(static_cast<double>(line.anchorFrame));
+    evolverLink.follow(transport.isPlaying(), evoWasPaused, transport.tempo(), line.anchorTick, anchorTime);
+    // and the MIDI clock for the CTRLR page's instances that take it, then their onTick hooks
+    midiHub.follow(transport.isPlaying(), evoWasPaused, transport.tempo(), line.anchorTick, anchorTime);
+    ctrlrView.frame();
+    updateDroneSources();
+    // the grabber runs while the VJ page is looked at, and a few seconds after
+    if (grabber.running() && ImGui::GetTime() - videoView.lastDrawn() > 3.0) grabber.stop();
+    if (const std::uint64_t strips = mixerStripsShown(); strips != lastStripsShown) {   // a solo whose strip went
+        lastStripsShown = strips;
+        updateTrackMix();
+    }
+    evoWasPaused = transport.state() == Transport::State::paused;
     transport.update();
     sequencer.update(transport.tick(), transport.isPlaying());
     odyssey.poll(ImGui::GetTime());
-    synthPatches.syncTo(odyssey);   // not in the synth view: the board must be
-                                    // right whether or not that screen is open
+    // the board's sound is the CTRLR page's ODDY instances: a board that has just turned up
+    // starts from its own defaults, so it is sent everything they hold
+    if (odyssey.isOpen() && !boardWasOpen) ctrlrView.sendAllTo(MidiHub::oddy);
+    boardWasOpen = odyssey.isOpen();
     // The sequencer may have the notes, in which case the roll keeps running but what
     // it plays transposes the sequence instead of sounding.
-    for (int v = 0; v < SynthPlayer::voiceCount; ++v)
-        synthPlayer.setDiverted(v, seq1601.playsNotes() && v == seq1601.voice());
     synthPlayer.update(transport.tick(), transport.isPlaying(), odyssey);
-    if (seq1601.playsNotes()) {
-        const int note = synthPlayer.divertedNote(seq1601.voice());
-        if (note >= 0) seq1601.setTranspose(note - 60);     // middle C plays it as written
+    // the 1601s: notes to whichever engines their outputs play, and their outputs and gates as
+    // parameters, which the MOD matrix reads as sources
+    Seq1601* const seqs[2] = {&seq1601, &seq1601b};
+    for (int q = 0; q < 2; ++q) {
+        if (engine.isRunning()) {   // its steps come from triggerSteps, ahead, each on its frame
+            seqs[q]->run(transport.isPlaying(), seqNotes);
+            seqs[q]->showUpTo(engine.framesRendered());
+        } else {
+            seqs[q]->update(transport.tick(), transport.isPlaying(), seqNotes);
+        }
+        const std::string p = "seq1601." + std::to_string(q + 1) + ".";
+        const float values[5] = {seqs[q]->output(0), seqs[q]->output(1), seqs[q]->gateOpen(0) ? 1.0f : 0.0f,
+                                 seqs[q]->gateOpen(1) ? 1.0f : 0.0f, seqs[q]->gateOpen(2) ? 1.0f : 0.0f};
+        static constexpr const char* names[5] = {"a", "b", "gate1", "gate2", "gate3"};
+        for (int k = 0; k < 5; ++k)
+            if (Parameter* out = params.find(p + names[k]))
+                if (out->value() != values[k]) out->set(values[k]);
     }
-    seq1601.update(transport.tick(), transport.isPlaying(), odyssey, synthPatches);
     retryEngine();
     updateSessions();
     triggerSteps();
@@ -589,6 +678,7 @@ void App::drawFrame()
 
     ImGui::End();
     ImGui::Render();
+    widgets::touch::endFrame(mainContext);
 
     const ImGuiIO& io = ImGui::GetIO();
     SDL_RenderSetScale(renderer, io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
@@ -603,58 +693,158 @@ void App::drawFrame()
     drawSecondScreen();
 }
 
+double App::secondsUntilHeard(double frame) const
+{
+    if (!engine.isRunning())
+        return 0.0;
+    const double s = std::chrono::duration<double>(engine.heardAt(frame) - std::chrono::steady_clock::now()).count();
+    return std::max(0.0, s);
+}
+
+std::chrono::steady_clock::time_point App::heardAt(double frame) const
+{
+    if (engine.isRunning())
+        return engine.heardAt(frame);
+    const TransportLine::Snapshot line = transport.snapshot();
+    return std::chrono::steady_clock::now() + std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+                                                  std::chrono::duration<double>((frame - static_cast<double>(transport.now())) / line.rate));
+}
+
 void App::triggerSteps()
 {
-    // Control-thread producer: when a track advances onto a new active step, enqueue a note for the
-    // audio thread, routed by the track's source parameter. Timing is at UI-frame granularity for
-    // now; moving the sequencer clock into the audio callback is the next step for sample accuracy.
+    // Control-thread producer, a window ahead of the audio: every step whose tick falls in the
+    // next stretch of the sample clock is queued with the frame it falls on, and the engine plays
+    // it on that very sample. The UI's frame rate (half of it when idle) no longer moves a note;
+    // it only has to come round before the window runs out.
+    const std::uint64_t rendered = engine.framesRendered();
+    // steps that missed their frame (the UI held up longer than the window): said in the log
+    {
+        const auto t = std::chrono::steady_clock::now();
+        if (t >= nextLateReport) {
+            nextLateReport = t + std::chrono::seconds(10);
+            std::uint32_t frames = 0;
+            if (const std::uint32_t late = engine.takeLateEvents(frames))
+                std::printf("timing: %u events reached the audio after their frame (up to %.1f ms late)\n", late,
+                            static_cast<double>(frames) * 1000.0 / std::max(1u, engine.sampleRate()));
+        }
+    }
+    // the hits now being heard: their envelopes, for the screens and the visualizer
+    if (!pendingHits.empty()) {
+        std::size_t kept = 0;
+        for (const PendingHit& h : pendingHits) {
+            if (h.frame <= rendered) {
+                if (h.track >= 0 && static_cast<std::size_t>(h.track) < trackEnv.size())
+                    trackEnv[static_cast<std::size_t>(h.track)] = h.level;
+                hitEnv = std::max(hitEnv, h.level);
+            } else {
+                pendingHits[kept++] = h;
+            }
+        }
+        pendingHits.resize(kept);
+    }
     if (!engine.isRunning())
         return;
 
+    const TransportLine::Snapshot line = transport.snapshot();
+    if (!line.running) {
+        scheduling = false;
+        return;
+    }
+    const std::int64_t now = static_cast<std::int64_t>(rendered);
+    if (!scheduling) {   // a start (from tick 0) or a resume (from the tick it paused on)
+        nextTick = static_cast<std::int64_t>(std::ceil(std::max(line.anchorTick, line.tickAt(now))));
+        scheduling = true;
+    }
+    const std::int64_t horizon = now + static_cast<std::int64_t>(lookaheadSeconds * line.rate);
+    const std::int64_t last = static_cast<std::int64_t>(std::floor(line.tickAt(horizon)));
+    // after a stall longer than the window, the steps long gone are dropped, not played in a heap
+    const std::int64_t oldest = static_cast<std::int64_t>(std::ceil(line.tickAt(now - static_cast<std::int64_t>(0.05 * line.rate))));
+    nextTick = std::max(nextTick, oldest);
+
     std::vector<Track>& tracks = sequencer.tracks();
-    if (lastStep.size() != tracks.size())
-        lastStep.assign(tracks.size(), -1);
     if (trackEnv.size() != tracks.size())
         trackEnv.assign(tracks.size(), 0.0f);
-
-    for (std::size_t i = 0; i < tracks.size(); ++i) {
-        const int step = tracks[i].position();
-        if (step == lastStep[i])
-            continue;
-        lastStep[i] = step;
-        if (step < 0 || !tracks[i].step(step) || tracks[i].isMuted() || !sequencer.isActive(static_cast<int>(i)))
-            continue;
-
-        const int track = static_cast<int>(i);
-        const Track::Step& data = tracks[i].stepAt(step);
-        // A ratcheted step splits its length into equal sub-hits, scheduled sample-accurately by
-        // the engine (the UI frame is far too coarse: 16 hits in a 1/16 at 120 BPM are ~8 ms apart).
-        const double stepSeconds = static_cast<double>(Track::divisions[static_cast<std::size_t>(tracks[i].division())].ticksPerStep)
-                                   / Clock::ppqn * 60.0 / std::max(1.0, transport.tempo());
-        const int hits = std::clamp(data.ratchet, 1, Track::maxRatchet);
-
-        float level = data.level;
-        triggerMidi(track, data, stepSeconds, hits);   // its MIDI OUT, when it has one
-        if (Sequencer::kindOf(track) == Sequencer::Kind::midi) {
-            trackEnv[i] = level;
-            hitEnv = std::max(hitEnv, level);
-            continue;
-        }
-        if (data.inputMod != 0)
-            engine.inputMod(track, data.inputMod, data.inputModDepth, stepSeconds);
-        if (Sequencer::kindOf(track) == Sequencer::Kind::sampler) {
-            level = triggerSample(track, data, stepSeconds, hits);
-            if (level < 0.0f)
+    const double ticksPerFrame = line.ticksPerFrame();
+    for (; nextTick <= last; ++nextTick) {
+        const std::int64_t tick = nextTick;
+        const double at = line.frameAt(static_cast<double>(tick));
+        const std::uint64_t frame = at <= 0.0 ? 0 : static_cast<std::uint64_t>(std::llround(at));
+        for (std::size_t i = 0; i < tracks.size(); ++i) {
+            const int ticksPerStep = Track::divisions[static_cast<std::size_t>(tracks[i].division())].ticksPerStep;
+            if (tick % ticksPerStep != 0)
                 continue;
-        } else {
-            triggerDrum(track, data, stepSeconds, hits);
+            const int step = static_cast<int>((tick / ticksPerStep) % std::max(1, tracks[i].length()));
+            if (!tracks[i].step(step) || tracks[i].isMuted() || !sequencer.isActive(static_cast<int>(i)))
+                continue;
+
+            const int track = static_cast<int>(i);
+            const Track::Step& data = tracks[i].stepAt(step);
+            // a ratcheted step splits its length into equal sub-hits, each on its own sample
+            const double stepSeconds = static_cast<double>(ticksPerStep) / Clock::ppqn * 60.0 / std::max(1.0, line.bpm);
+            const double stepFrames = static_cast<double>(ticksPerStep) / ticksPerFrame;
+            const int hits = std::clamp(data.ratchet, 1, Track::maxRatchet);
+
+            float level = data.level;
+            triggerMidi(track, data, stepSeconds, hits, secondsUntilHeard(at));   // its MIDI OUT, when it has one
+            if (Sequencer::kindOf(track) == Sequencer::Kind::midi) {
+                pendingHits.push_back({frame, track, level});
+                continue;
+            }
+            if (data.inputMod != 0)
+                engine.inputMod(track, data.inputMod, data.inputModDepth, stepSeconds, frame);
+            if (Sequencer::kindOf(track) == Sequencer::Kind::sampler) {
+                level = triggerSample(track, data, stepFrames, hits, frame);
+                if (level < 0.0f)
+                    continue;
+            } else {
+                triggerDrum(track, data, stepSeconds, stepFrames, hits, frame);
+            }
+            pendingHits.push_back({frame, track, level});
         }
-        trackEnv[i] = level;
-        hitEnv = std::max(hitEnv, level);
+        if (tick % (Clock::ppqn / 4) == 0)   // a 16th: the 303s' MIDI OUT, from their patterns
+            schedule303Midi(tick / (Clock::ppqn / 4), line);
+        for (Seq1601* seq : {&seq1601, &seq1601b})   // the 1601s' clock steps
+            if (tick % std::max(1, seq->ticksPerStep()) == 0)
+                seq->stepAt(std::max<std::uint64_t>(1, frame), seqNotes);
     }
 }
 
-float App::triggerSample(int track, const Track::Step& data, double stepSeconds, int hits)
+void App::schedule303Midi(std::int64_t n, const TransportLine::Snapshot& line)
+{
+    // What the voice's own sequencer plays on 16th n, worked out from the same pattern the same
+    // way (step n % LENGTH, SHUFFLE on the odd ones), so its MIDI leaves with its sound instead
+    // of a UI frame after it.
+    for (int v = 0; v < Engine::tb303Count; ++v) {
+        const std::string p = "tb303." + std::to_string(v + 1);
+        const Parameter* dest = params.find(p + ".midi.dest");
+        const Parameter* power = params.find(p + ".power");
+        if (!dest || dest->intValue() == MidiHub::off || (power && !power->boolValue()))
+            continue;
+        const Parameter* channel = params.find(p + ".midi.channel");
+        const auto knob = [&](int which) {
+            const Parameter* q = params.find(p + "." + Tb303::key(which));
+            return q ? Tb303::toUnits(which, q->value()) : Tb303::toUnits(which, Tb303::defaultPosition(which));
+        };
+        const int length = std::clamp(static_cast<int>(knob(Tb303::length)), 1, Tb303::steps);
+        const double swing = knob(Tb303::shuffle);
+        const int transpose = static_cast<int>(knob(Tb303::transpose));
+        const int s = static_cast<int>(n % length), after = (s + 1) % length;
+        const auto field = [&](int stepIndex, const char* name) {
+            const Parameter* q = params.find(p + ".step." + std::to_string(stepIndex + 1) + "." + name);
+            return q ? q->intValue() : 0;
+        };
+        if (!field(s, "gate") || field(s, "tie"))
+            continue;   // a rest, or the note before held on through it
+        const bool slides = field(s, "slide") && field(after, "gate");
+        const double stepSeconds = 60.0 / std::max(20.0, line.bpm) / 4.0 * (n % 2 == 0 ? 1.0 + swing : 1.0 - swing);
+        const double at = line.frameAt(6.0 * (static_cast<double>(n) + (n % 2 != 0 ? swing : 0.0)));
+        const int note = std::clamp(48 + field(s, "key") + 12 * field(s, "oct") + transpose, 0, 127);
+        midiHub.note(dest->intValue(), channel ? channel->intValue() : 1, note, field(s, "accent") ? 127 : 96, secondsUntilHeard(at),
+                     stepSeconds * (slides ? 1.05 : 0.5));
+    }
+}
+
+float App::triggerSample(int track, const Track::Step& data, double stepFrames, int hits, std::uint64_t frame)
 {
     auto offset = [&](float base, float delta) { return std::clamp(base + delta, 0.0f, 1.0f); };
 
@@ -672,17 +862,18 @@ float App::triggerSample(int track, const Track::Step& data, double stepSeconds,
     // The step's tone goes out as the track's controllers before the hit (they are per track in
     // the SFZ synth, so every hit restates them and an untouched step plays the plain track
     // sound): level, cutoff, resonance, decay and pitch bend.
-    engine.sampleCc(slot, kCcLevel, toCc(data.level));
-    engine.sampleCc(slot, kCcCutoff, toCc(offset(params.at(trackParamIndex(track, pCutoff)).normalized(), data.cutoff)));
-    engine.sampleCc(slot, kCcReso, toCc(offset(params.at(trackParamIndex(track, pReso)).normalized(), data.reso)));
-    engine.sampleCc(slot, kCcDecay, toCc(offset(params.at(trackParamIndex(track, pEnvD)).normalized(), data.decay)));
-    engine.samplePitchBend(slot, 8192 + static_cast<int>(std::lround(data.pitch / 12.0f * 8191.0f)));
+    // all on the step's own frame, so a step queued ahead does not retune the one still ringing
+    engine.sampleCc(slot, kCcLevel, toCc(data.level), frame);
+    engine.sampleCc(slot, kCcCutoff, toCc(offset(params.at(trackParamIndex(track, pCutoff)).normalized(), data.cutoff)), frame);
+    engine.sampleCc(slot, kCcReso, toCc(offset(params.at(trackParamIndex(track, pReso)).normalized(), data.reso)), frame);
+    engine.sampleCc(slot, kCcDecay, toCc(offset(params.at(trackParamIndex(track, pEnvD)).normalized(), data.decay)), frame);
+    engine.samplePitchBend(slot, 8192 + static_cast<int>(std::lround(data.pitch / 12.0f * 8191.0f)), frame);
     for (int h = 0; h < hits; ++h)
-        engine.sampleNoteOn(slot, note, velocity, stepSeconds * h / hits);
+        engine.sampleNoteOnAt(slot, note, velocity, frame + static_cast<std::uint64_t>(std::llround(stepFrames * h / hits)));
     return static_cast<float>(velocity) / 127.0f * data.level;
 }
 
-void App::triggerMidi(int track, const Track::Step& data, double stepSeconds, int hits)
+void App::triggerMidi(int track, const Track::Step& data, double stepSeconds, int hits, double delay)
 {
     auto P = [&](int which) -> const Parameter& { return params.at(trackParamIndex(track, which)); };
     const int destination = P(pMidiDest).intValue();
@@ -703,7 +894,7 @@ void App::triggerMidi(int track, const Track::Step& data, double stepSeconds, in
             const int value = std::clamp(64 + static_cast<int>(std::lround(offset * 63.0f)), 0, 127);
             if (offset != 0.0f || (last[t] >= 0 && last[t] != value)) {
                 if (value != last[t])
-                    midiHub.controller(destination, channel, number, value);
+                    midiHub.controller(destination, channel, number, value, delay);
                 last[t] = value;
             }
         };
@@ -719,7 +910,7 @@ void App::triggerMidi(int track, const Track::Step& data, double stepSeconds, in
     const float gate = std::clamp((midiTrack ? P(pMidiGate).value() : 0.5f) * (1.0f + data.decay), 0.05f, 1.0f);
     const double sub = stepSeconds / hits;
     for (int h = 0; h < hits; ++h)
-        midiHub.note(destination, channel, key, velocity, sub * h, sub * gate);
+        midiHub.note(destination, channel, key, velocity, delay + sub * h, sub * gate);
 }
 
 void App::tb303Outputs()
@@ -729,21 +920,11 @@ void App::tb303Outputs()
         modSources.setTb303(v, st.note, st.gate, st.accent, st.slide);
         // a new step: out to the voice's MIDI OUT, if it has one; a tie or a slide holds on into
         // the next step, as the voice itself plays it
-        std::uint32_t& seen = tb303Seen[static_cast<std::size_t>(v)];
-        if (st.steps == seen)
-            continue;
-        seen = st.steps;
-        const std::string p = "tb303." + std::to_string(v + 1) + ".midi";
-        const Parameter* dest = params.find(p + ".dest");
-        const Parameter* channel = params.find(p + ".channel");
-        if (!dest || dest->intValue() == MidiHub::off || !st.gate || st.tie || st.note < 0)
-            continue;
-        const double length = st.stepSeconds * (st.slide ? 1.05 : 0.5);
-        midiHub.note(dest->intValue(), channel ? channel->intValue() : 1, st.note, st.accent ? 127 : 96, 0.0, length);
+        // (its MIDI OUT goes from schedule303Midi, ahead, with the sound)
     }
 }
 
-void App::triggerDrum(int track, const Track::Step& data, double stepSeconds, int hits)
+void App::triggerDrum(int track, const Track::Step& data, double stepSeconds, double stepFrames, int hits, std::uint64_t frame)
 {
     DrumSynth::Hit hit;
     hit.level = data.level;
@@ -752,7 +933,7 @@ void App::triggerDrum(int track, const Track::Step& data, double stepSeconds, in
     hit.reso = data.reso;
     hit.decay = data.decay;
     for (int h = 0; h < hits; ++h)
-        engine.drumHit(Sequencer::slotOf(track), hit, stepSeconds / hits, stepSeconds * h / hits);
+        engine.drumHitAt(Sequencer::slotOf(track), hit, stepSeconds / hits, frame + static_cast<std::uint64_t>(std::llround(stepFrames * h / hits)));
 }
 
 void App::decayEnvelopes()
@@ -812,9 +993,9 @@ void App::registerParameters()
         {
             const Sequencer::Kind kind = Sequencer::kindOf(i);
             std::vector<std::string> destinations;
-            for (int d = 0; d < MidiHub::destinationCount; ++d)
+            for (int d = 0; d < MidiHub::allDestinations; ++d)
                 destinations.emplace_back(MidiHub::destinationName(d));
-            params.add(p + ".midi.dest", "MIDI Out", ParamKind::option, 0, static_cast<float>(MidiHub::destinationCount - 1), 1,
+            params.add(p + ".midi.dest", "MIDI Out", ParamKind::option, 0, static_cast<float>(MidiHub::allDestinations - 1), 1,
                        kind == Sequencer::Kind::midi ? static_cast<float>(MidiHub::extA) : 0.0f, ParamRole::none, i, destinations);
             params.add(p + ".midi.channel", "MIDI Ch", ParamKind::integer, 1, 16, 1, 1, ParamRole::none, i);
             const float key = kind == Sequencer::Kind::midi ? 60.0f : static_cast<float>(36 + Sequencer::slotOf(i) % 16);
@@ -865,17 +1046,26 @@ void App::registerParameters()
     modSources.build(params, tracks);
     registerEvolverParameters();   // after the mod sources: a SysEx stream per frame is no modulation target
     appliedGen.assign(static_cast<std::size_t>(params.count()), 0);
+    modSourcesFrom = params.count();   // what is added from here on (the CTRLR instances) is a mod source again
 }
 
 void App::pollControls()
 {
     for (std::unique_ptr<ControlSource>& control : controls)
         control->poll(params);
+    // parameters added since (a CTRLR instance's): taken as applied - they start where they
+    // are - and offered as mod sources
+    for (std::size_t i = appliedGen.size(); i < static_cast<std::size_t>(params.count()); ++i)
+        appliedGen.push_back(params.at(static_cast<int>(i)).generation());
+    if (params.count() > modSourcesFrom) {
+        modSources.addParams(params, modSourcesFrom);
+        modSourcesFrom = params.count();
+    }
     // Apply whatever changed since last frame, whoever changed it (UI, MIDI, I2C-HUI).
     for (int i = 0; i < params.count(); ++i) {
         Parameter& param = params.at(i);
         const std::uint64_t gen = param.generation();
-        if (gen != appliedGen[static_cast<std::size_t>(i)]) {
+        if (gen != appliedGen[static_cast<std::size_t>(i)] && !param.retired()) {
             appliedGen[static_cast<std::size_t>(i)] = gen;
             applyParameter(param);
         }
@@ -891,6 +1081,10 @@ void App::applyParameter(const Parameter& param)
     switch (param.role()) {
     case ParamRole::tempo:
         transport.setTempo(param.value());
+        break;
+    case ParamRole::ctrlrParam:
+    case ParamRole::ctrlrProgram:   // a CTRLR instance's control: sent to where that instance sends
+        ctrlrView.apply(param);
         break;
     case ParamRole::trackMachine:
         if (validTrack)
@@ -956,6 +1150,15 @@ void App::applyParameter(const Parameter& param)
     case ParamRole::tb303Mix:
     case ParamRole::stardustCc:
     case ParamRole::evolverParam:
+    case ParamRole::evolverStep:
+    case ParamRole::loopMix:
+    case ParamRole::chipType:
+    case ParamRole::chipParam:
+    case ParamRole::chipMix:
+    case ParamRole::inputTrackMix:
+    case ParamRole::coreMod:
+    case ParamRole::droneParam:
+    case ParamRole::droneMix:
         sendToEngine(param);
         break;
     default:
@@ -985,18 +1188,55 @@ void App::loadTrackMachine(int track)
     sendTrackSampleCc(track);
 }
 
+bool App::mixerStripShown(int track)
+{
+    // as MixerView lists them: the 303s always, a rack while it is there, a CHIP slot with a chip in it
+    if (ChannelMixer::isLoopTrack(track)) return engine.looper().rackActive(track - ChannelMixer::loopTrack(0));
+    if (ChannelMixer::isChipTrack(track)) return engine.chips().type(track - ChannelMixer::chipTrack(0)) != chip::Type::none;
+    if (ChannelMixer::isDroneTrack(track)) {   // a drone while it is on
+        const Parameter* on = params.find("drone." + std::to_string(track - ChannelMixer::droneTrack(0) + 1) + ".on");
+        return on && on->boolValue();
+    }
+    if (ChannelMixer::isInputTrack(track)) {   // an input channel starting a strip, as the links have it
+        bool stereo = false;
+        return engine.inputStrip(track - ChannelMixer::inputTrack(0), stereo);
+    }
+    return true;
+}
+
+std::uint64_t App::mixerStripsShown()
+{
+    std::uint64_t mask = 0, bit = 1;
+    for (int t = ChannelMixer::tb303Track(0); t < ChannelMixer::trackCount && bit; ++t, bit <<= 1)
+        if (mixerStripShown(t)) mask |= bit;
+    for (int t = 0; t < static_cast<int>(sequencer.tracks().size()); ++t)   // and the tracks in use
+        if (sequencer.isActive(t)) mask ^= (0x9E3779B97F4A7C15ull * static_cast<std::uint64_t>(t + 1));
+    return mask;
+}
+
 void App::updateTrackMix()
 {
     const int count = static_cast<int>(sequencer.tracks().size());
+    // a solo counts only while its strip is on the mixer; one whose source has gone (a track or
+    // a rack removed, a CHIP slot emptied) is let go - else nothing else would sound, with no
+    // strip left to take the solo off, and the source would come back soloed
     bool anySolo = false;
-    for (int t = 0; t < count; ++t)
-        anySolo = anySolo || (sequencer.isActive(t) && params.at(trackParamIndex(t, pSolo)).boolValue());
-    for (int v = 0; v < Engine::tb303Count; ++v)
-        if (const Parameter* solo = params.find(mixerTrackOwner(ChannelMixer::tb303Track(v)) + ".solo"))
-            anySolo = anySolo || solo->boolValue();
-    // the 303s: their LEVEL, PAN and MUTE are their strips' fader, pan and cut
-    for (int v = 0; v < Engine::tb303Count; ++v) {
-        const std::string p = mixerTrackOwner(ChannelMixer::tb303Track(v));
+    for (int t = 0; t < count; ++t) {
+        Parameter& solo = params.at(trackParamIndex(t, pSolo));
+        if (sequencer.isActive(t)) anySolo = anySolo || solo.boolValue();
+        else if (solo.boolValue()) solo.set(0.0f);
+    }
+    for (int t = ChannelMixer::tb303Track(0); t < ChannelMixer::trackCount; ++t)
+        if (Parameter* solo = params.find(mixerTrackOwner(t) + ".solo")) {
+            if (mixerStripShown(t)) anySolo = anySolo || solo->boolValue();
+            else if (solo->boolValue()) solo->set(0.0f);
+        }
+    for (int v = 0; v < Engine::tb303Count; ++v)   // a 303 switched off is not run at all
+        if (const Parameter* power = params.find("tb303." + std::to_string(v + 1) + ".power"))
+            engine.setTb303Enabled(v, power->boolValue());
+    // the 303s and the racks: their level, pan and mute are their strips' fader, pan and cut
+    for (int t = ChannelMixer::tb303Track(0); t < ChannelMixer::trackCount; ++t) {
+        const std::string p = mixerTrackOwner(t);
         const Parameter* level = params.find(p + ".level");
         const Parameter* pan = params.find(p + ".pan");
         const Parameter* mute = params.find(p + ".mute");
@@ -1005,7 +1245,7 @@ void App::updateTrackMix()
             continue;
         const bool audible = !mute->boolValue() && (!anySolo || solo->boolValue());
         const float gain = audible && level->value() > level->min() + 0.05f ? std::pow(10.0f, level->value() / 20.0f) : 0.0f;
-        engine.setTrackMix(ChannelMixer::tb303Track(v), gain * std::min(1.0f, 1.0f - pan->value()), gain * std::min(1.0f, 1.0f + pan->value()));
+        engine.setTrackMix(t, gain * std::min(1.0f, 1.0f - pan->value()), gain * std::min(1.0f, 1.0f + pan->value()));
     }
     for (int t = 0; t < count; ++t) {
         const Parameter& level = params.at(trackParamIndex(t, pLevel));
@@ -1141,8 +1381,41 @@ void App::sendToEngine(const Parameter& param)
     case ParamRole::evolverParam:
         evolverLink.sendParam(index / evolver::spec::paramCount, index % evolver::spec::paramCount, param.intValue());
         break;
+    case ParamRole::evolverStep:
+        evolverLink.sendStep(index / EvolverLink::steps, index % EvolverLink::steps, param.intValue());
+        break;
     case ParamRole::tb303Mix:
-        updateTrackMix();   // a 303's fader, pan, cut or solo: its strip, and every solo with it
+    case ParamRole::loopMix:
+    case ParamRole::chipMix:
+    case ParamRole::inputTrackMix:
+        updateTrackMix();
+        break;
+    case ParamRole::coreMod:
+        pushCoreMods();   // the MOD page's LFOs, envelopes and routes, into the engine
+        break;
+    case ParamRole::droneParam:
+        pushDrones();
+        updateTrackMix();   // a drone switched on or off shows or hides its strip
+        break;
+    case ParamRole::droneMix:
+        updateTrackMix();   // a 303's, a rack's or a chip's fader, pan, cut or solo: its strip, and every solo with it
+        break;
+    case ParamRole::chipType: {
+        // the knobs take the chip's ranges (their values are the session's, or the screen's
+        // defaults, set after the type)
+        const chip::Type type = static_cast<chip::Type>(param.intValue());
+        engine.chips().setType(index, type);
+        const std::vector<chip::ParamSpec>& specs = chip::params(type);
+        for (int k = 0; k < chip::maxParams; ++k)
+            if (Parameter* knob = params.find("chip." + std::to_string(index + 1) + ".p" + std::to_string(k))) {
+                if (k < static_cast<int>(specs.size())) knob->setRange(static_cast<float>(specs[static_cast<std::size_t>(k)].min),
+                                                                       static_cast<float>(specs[static_cast<std::size_t>(k)].max));
+                engine.chips().setParam(index, k, knob->intValue());
+            }
+        break;
+    }
+    case ParamRole::chipParam:
+        engine.chips().setParam(index / chip::maxParams, index % chip::maxParams, param.intValue());
         break;
     default:
         break;
@@ -1151,6 +1424,15 @@ void App::sendToEngine(const Parameter& param)
 
 void App::registerMixerParameters(int tracks)
 {
+    // the 1601s' outputs and gate buses: written by the sequencers every frame, read by the
+    // MOD matrix as sources, so a sequencer can drive any parameter of any engine
+    for (int q = 1; q <= 2; ++q) {
+        const std::string p = "seq1601." + std::to_string(q) + ".";
+        params.add(p + "a", "1601 OUT A", ParamKind::real, 0, 1, 0.01f, 0.5f, ParamRole::none, 0);
+        params.add(p + "b", "1601 OUT B", ParamKind::real, 0, 1, 0.01f, 0.5f, ParamRole::none, 0);
+        for (int g = 1; g <= 3; ++g)
+            params.add(p + "gate" + std::to_string(g), "1601 GATE", ParamKind::boolean, 0, 1, 1, 0, ParamRole::none, 0);
+    }
     std::vector<std::string> typeNames;
     for (int type = 0; type < fx::typeCount; ++type)
         typeNames.push_back(fx::typeInfo(type).name);
@@ -1171,6 +1453,80 @@ void App::registerMixerParameters(int tracks)
         mixerTracks.push_back(t);
     for (int v = 0; v < ChannelMixer::tb303Tracks; ++v)
         mixerTracks.push_back(ChannelMixer::tb303Track(v));
+    for (int r = 0; r < ChannelMixer::loopTracks; ++r) {   // the looper's racks: a strip each, as a track has
+        mixerTracks.push_back(ChannelMixer::loopTrack(r));
+        const std::string p = mixerTrackOwner(ChannelMixer::loopTrack(r));
+        params.add(p + ".level", "Level", ParamKind::real, -60, 6, 0.5f, 0, ParamRole::loopMix, r);
+        params.add(p + ".pan", "Pan", ParamKind::real, -1, 1, 0.02f, 0, ParamRole::loopMix, r);
+        params.add(p + ".mute", "Mute", ParamKind::boolean, 0, 1, 1, 0, ParamRole::loopMix, r);
+        params.add(p + ".solo", "Solo", ParamKind::boolean, 0, 1, 1, 0, ParamRole::loopMix, r);
+    }
+    for (int c = 0; c < ChannelMixer::inputTracks; ++c) {   // the audio inputs: a strip per channel or linked pair
+        mixerTracks.push_back(ChannelMixer::inputTrack(c));
+        const std::string p = mixerTrackOwner(ChannelMixer::inputTrack(c));
+        // OFF to start: the codec's input and output are one device, and a cable from one to the
+        // other would feed back the moment the app started
+        params.add(p + ".level", "Level", ParamKind::real, -60, 6, 0.5f, -60, ParamRole::inputTrackMix, c);
+        params.add(p + ".pan", "Pan", ParamKind::real, -1, 1, 0.02f, 0, ParamRole::inputTrackMix, c);
+        params.add(p + ".mute", "Mute", ParamKind::boolean, 0, 1, 1, 0, ParamRole::inputTrackMix, c);
+        params.add(p + ".solo", "Solo", ParamKind::boolean, 0, 1, 1, 0, ParamRole::inputTrackMix, c);
+    }
+    for (int i = 0; i < ChannelMixer::droneTracks; ++i) {   // the drones: a strip each
+        mixerTracks.push_back(ChannelMixer::droneTrack(i));
+        const std::string p = mixerTrackOwner(ChannelMixer::droneTrack(i));
+        params.add(p + ".level", "Level", ParamKind::real, -60, 6, 0.5f, 0, ParamRole::droneMix, i);
+        params.add(p + ".pan", "Pan", ParamKind::real, -1, 1, 0.02f, 0, ParamRole::droneMix, i);
+        params.add(p + ".mute", "Mute", ParamKind::boolean, 0, 1, 1, 0, ParamRole::droneMix, i);
+        params.add(p + ".solo", "Solo", ParamKind::boolean, 0, 1, 1, 0, ParamRole::droneMix, i);
+        // the synth itself
+        std::vector<std::string> modes, scans, windowNames, quants, chordNames, divs, frames, sources;
+        for (int k = 0; k < Drone::modeCount; ++k) modes.emplace_back(Drone::modeName(k));
+        for (int k = 0; k < Drone::scanModeCount; ++k) scans.emplace_back(Drone::scanModeName(k));
+        for (int k = 0; k < Drone::windowCount; ++k) windowNames.emplace_back(Drone::windowName(k));
+        for (int k = 0; k < Drone::quantizeCount; ++k) quants.emplace_back(Drone::quantizeName(k));
+        for (int k = 0; k < Drone::chordCount; ++k) chordNames.emplace_back(Drone::chordName(k));
+        divs = {"8 BARS", "4 BARS", "2 BARS", "1 BAR", "1/2", "1/4"};
+        for (int k = 0; k < Drone::frameSizes; ++k) frames.push_back(std::to_string(Drone::frameSize(k)));
+        sources.emplace_back("NONE");
+        for (int k = 0; k < Drone::builtinCount; ++k) sources.push_back(std::string("TABLE ") + Drone::builtinName(k));
+        for (int r = 0; r < Looper::maxRacks; ++r)
+            for (int l = 0; l < 16; ++l) sources.push_back("RACK " + std::to_string(r + 1) + " LOOP " + std::to_string(l + 1));
+        sources.emplace_back("LIVE INPUT");   // the last: the input as it comes
+        const std::string q = "drone." + std::to_string(i + 1);
+        const auto role = ParamRole::droneParam;
+        params.add(q + ".on", "On", ParamKind::boolean, 0, 1, 1, 0, role, i);
+        params.add(q + ".mode", "Mode", ParamKind::option, 0, Drone::modeCount - 1, 1, 0, role, i, modes);
+        params.add(q + ".src", "Source", ParamKind::option, 0, static_cast<float>(sources.size() - 1), 1, 1, role, i, sources);   // a table, to start
+        params.add(q + ".frame", "Frame", ParamKind::option, 0, Drone::frameSizes - 1, 1, 3, role, i, frames);                   // 2048
+        params.add(q + ".scanmode", "Scan", ParamKind::option, 0, Drone::scanModeCount - 1, 1, 0, role, i, scans);
+        params.add(q + ".window", "Window", ParamKind::option, 0, Drone::windowCount - 1, 1, 0, role, i, windowNames);
+        params.add(q + ".quantize", "Quantize", ParamKind::option, 0, Drone::quantizeCount - 1, 1, 0, role, i, quants);
+        params.add(q + ".chord", "Chord", ParamKind::option, 0, Drone::chordCount - 1, 1, 2, role, i, chordNames);   // fifths
+        params.add(q + ".voices", "Voices", ParamKind::integer, 1, 4, 1, 2, role, i);
+        params.add(q + ".sync", "Sync", ParamKind::boolean, 0, 1, 1, 0, role, i);
+        params.add(q + ".div", "Scan Length", ParamKind::option, 0, 5, 1, 1, role, i, divs);
+        params.add(q + ".keys", "Keys", ParamKind::boolean, 0, 1, 1, 0, role, i);
+        const Drone fresh;   // its values as they start
+        for (int k = 0; k < Drone::valueCount; ++k) {
+            std::string key = Drone::valueName(k);
+            for (char& ch : key) ch = ch == ' ' ? '_' : static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+            params.add(q + ".v." + key, Drone::valueName(k), ParamKind::real, 0, 1, 0.005f, fresh.valueOf(k), role, i);
+        }
+    }
+    for (int s = 0; s < ChannelMixer::chipTracks; ++s) {   // the CHIP slots: the chip, its knobs, and a strip
+        mixerTracks.push_back(ChannelMixer::chipTrack(s));
+        const std::string p = mixerTrackOwner(ChannelMixer::chipTrack(s));
+        std::vector<std::string> types;
+        for (int t = 0; t < static_cast<int>(chip::Type::count); ++t) types.push_back(chip::typeName(static_cast<chip::Type>(t)));
+        params.add(p + ".type", "Chip", ParamKind::option, 0, static_cast<float>(types.size() - 1), 1, 0, ParamRole::chipType, s, types);
+        for (int k = 0; k < chip::maxParams; ++k)   // ranges wide until the chip is known, so a session's values come in whole
+            params.add(p + ".p" + std::to_string(k), "Chip " + std::to_string(s + 1) + " knob " + std::to_string(k + 1), ParamKind::real,
+                       -128, 4095, 1, 0, ParamRole::chipParam, s * chip::maxParams + k);
+        params.add(p + ".level", "Level", ParamKind::real, -60, 6, 0.5f, 0, ParamRole::chipMix, s);
+        params.add(p + ".pan", "Pan", ParamKind::real, -1, 1, 0.02f, 0, ParamRole::chipMix, s);
+        params.add(p + ".mute", "Mute", ParamKind::boolean, 0, 1, 1, 0, ParamRole::chipMix, s);
+        params.add(p + ".solo", "Solo", ParamKind::boolean, 0, 1, 1, 0, ParamRole::chipMix, s);
+    }
     for (int t : mixerTracks) {
         const std::string p = mixerTrackOwner(t);
         inserts(p, ChannelMixer::trackSlot(t, 0));
@@ -1217,6 +1573,53 @@ void App::registerMixerParameters(int tracks)
                    ParamRole::inputSend, b);
     params.add("master.level", "Level", ParamKind::real, -60, 6, 0.5f, 0, ParamRole::masterLevel, 0);
 
+    // The MOD page: the core's LFOs and envelopes, and the routes taking them to the effects
+    {
+        std::vector<std::string> shapes, curves, triggers, divisions;
+        for (int i = 0; i < ModEngine::shapeCount; ++i) shapes.emplace_back(ModEngine::shapeName(i));
+        for (int i = 0; i < ModEngine::curveCount; ++i) curves.emplace_back(ModEngine::curveName(i));
+        for (int i = 0; i < ModEngine::triggerCount; ++i) triggers.emplace_back(ModEngine::triggerName(i));
+        for (int i = 0; i < ModEngine::divisionCount; ++i) divisions.emplace_back(ModEngine::divisionName(i));
+        const auto r = ParamRole::coreMod;
+        for (int l = 0; l < ModEngine::lfoCount; ++l) {
+            const std::string p = "mod.lfo." + std::to_string(l + 1);
+            params.add(p + ".shape", "Shape", ParamKind::option, 0, ModEngine::shapeCount - 1, 1, 0, r, l, shapes);
+            params.add(p + ".rate", "Rate", ParamKind::real, 0, 1, 0.002f, 0.3772f, r, l);   // 1 Hz
+            params.add(p + ".sync", "Sync", ParamKind::boolean, 0, 1, 1, 0, r, l);
+            params.add(p + ".div", "Cycle", ParamKind::option, 0, ModEngine::divisionCount - 1, 1, 9, r, l, divisions);   // 1/4
+            params.add(p + ".phase", "Phase", ParamKind::real, 0, 1, 0.01f, 0, r, l);
+            params.add(p + ".width", "Width", ParamKind::real, 0, 1, 0.01f, 0.5f, r, l);
+            params.add(p + ".uni", "Unipolar", ParamKind::boolean, 0, 1, 1, 0, r, l);
+            params.add(p + ".retrig", "Retrig", ParamKind::boolean, 0, 1, 1, 1, r, l);
+        }
+        const float levels[ModEngine::maxStages] = {1.0f, 0.6f, 0.6f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+        const float times[ModEngine::maxStages] = {0.25f, 0.575f, 0.619f, 0.675f, 0.575f, 0.575f, 0.575f, 0.575f};   // 10, 200, 300, 500 ms...
+        for (int e = 0; e < ModEngine::envCount; ++e) {
+            const std::string p = "mod.env." + std::to_string(e + 1);
+            params.add(p + ".stages", "Stages", ParamKind::integer, 1, ModEngine::maxStages, 1, 4, r, e);
+            params.add(p + ".trigger", "Starts", ParamKind::option, 0, ModEngine::triggerCount - 1, 1, ModEngine::bar, r, e, triggers);
+            params.add(p + ".loop", "Loop", ParamKind::boolean, 0, 1, 1, 0, r, e);
+            params.add(p + ".loopfrom", "Loop From", ParamKind::integer, 1, ModEngine::maxStages, 1, 2, r, e);
+            params.add(p + ".sync", "Sync", ParamKind::boolean, 0, 1, 1, 0, r, e);
+            for (int s = 0; s < ModEngine::maxStages; ++s) {
+                const std::string q = p + ".s" + std::to_string(s + 1);
+                params.add(q + ".level", "Level", ParamKind::real, 0, 1, 0.01f, levels[s], r, e);
+                params.add(q + ".time", "Time", ParamKind::real, 0, 1, 0.002f, times[s], r, e);
+                params.add(q + ".div", "Length", ParamKind::option, 0, ModEngine::divisionCount - 1, 1, 12, r, e, divisions);   // 1/8
+                params.add(q + ".bend", "Bend", ParamKind::real, -1, 1, 0.02f, 0, r, e);
+                params.add(q + ".curve", "Curve", ParamKind::option, 0, ModEngine::curveCount - 1, 1, 0, r, e, curves);
+            }
+        }
+        const std::vector<std::string> sources = {"OFF", "LFO 1", "LFO 2", "LFO 3", "LFO 4", "ENV 1", "ENV 2", "ENV 3", "ENV 4"};
+        for (int k = 0; k < ModEngine::routeCount; ++k) {
+            const std::string p = "mod.route." + std::to_string(k + 1);
+            params.add(p + ".src", "Source", ParamKind::option, 0, 8, 1, 0, r, k, sources);
+            params.add(p + ".slot", "Effect", ParamKind::integer, -1, ChannelMixer::slotCount + Engine::droneCount - 1, 1, -1, r, k);   // past the slots: the drones
+            params.add(p + ".param", "Value", ParamKind::integer, 0, std::max(fx::paramsPerSlot, static_cast<int>(Drone::valueCount)) - 1, 1, 0, r, k);
+            params.add(p + ".depth", "Depth", ParamKind::real, -1, 1, 0.01f, 0.5f, r, k);
+        }
+    }
+
     // The two 303s: knobs as 0..1 positions (Tb303 maps them to their units), their place in
     // the mix, and the 16 steps of each pattern, so all of it lives in a session.
     for (int v = 0; v < Engine::tb303Count; ++v) {
@@ -1229,6 +1632,8 @@ void App::registerMixerParameters(int tracks)
         // its panel: the original's (with the Devil Fish's mods) or the TD-3-MO's, light or dark
         params.add(p + ".model", "Model", ParamKind::option, 0, 1, 1, static_cast<float>(v % 2), ParamRole::none, v, {"303", "MO"});
         params.add(p + ".look", "Look", ParamKind::option, 0, 1, 1, static_cast<float>(v % 2), ParamRole::none, v, {"LIGHT", "DARK"});
+        // POWER: off is not just muted - the voice is not run at all, to save the CPU
+        params.add(p + ".power", "Power", ParamKind::boolean, 0, 1, 1, 1, ParamRole::none, v);
         params.add(p + ".level", "Level", ParamKind::real, -60, 6, 0.5f, 0, ParamRole::tb303Mix, v * 3);
         params.add(p + ".pan", "Pan", ParamKind::real, -1, 1, 0.02f, 0, ParamRole::tb303Mix, v * 3 + 1);
         params.add(p + ".mute", "Mute", ParamKind::boolean, 0, 1, 1, 0, ParamRole::tb303Mix, v * 3 + 2);
@@ -1254,9 +1659,9 @@ void App::registerMixerParameters(int tracks)
         params.add(p + ".rand.accent", "Accent", ParamKind::real, 0, 1, 0.01f, 0.3f, ParamRole::none, v);
         params.add(p + ".rand.seed", "Seed", ParamKind::integer, 1, 9999, 1, 1, ParamRole::none, v);
         std::vector<std::string> destinations;
-        for (int d = 0; d < MidiHub::destinationCount; ++d)
+        for (int d = 0; d < MidiHub::allDestinations; ++d)
             destinations.emplace_back(MidiHub::destinationName(d));
-        params.add(p + ".midi.dest", "MIDI Out", ParamKind::option, 0, static_cast<float>(MidiHub::destinationCount - 1), 1, 0,
+        params.add(p + ".midi.dest", "MIDI Out", ParamKind::option, 0, static_cast<float>(MidiHub::allDestinations - 1), 1, 0,
                    ParamRole::none, v, destinations);
         params.add(p + ".midi.channel", "MIDI Ch", ParamKind::integer, 1, 16, 1, static_cast<float>(v + 1), ParamRole::none, v);
     }
@@ -1265,11 +1670,11 @@ void App::registerMixerParameters(int tracks)
     // their notes. ODDY is the board itself, as before; anything else takes them to MIDI hardware.
     {
         std::vector<std::string> destinations;
-        for (int d = 0; d < MidiHub::destinationCount; ++d)
+        for (int d = 0; d < MidiHub::allDestinations; ++d)
             destinations.emplace_back(MidiHub::destinationName(d));
         for (int v = 0; v < SynthPlayer::voiceCount; ++v) {
             const std::string p = "synth.v" + std::to_string(v + 1) + ".midi";
-            params.add(p + ".dest", "MIDI Out", ParamKind::option, 0, static_cast<float>(MidiHub::destinationCount - 1), 1,
+            params.add(p + ".dest", "MIDI Out", ParamKind::option, 0, static_cast<float>(MidiHub::allDestinations - 1), 1,
                        static_cast<float>(MidiHub::oddy), ParamRole::none, v, destinations);
             params.add(p + ".channel", "MIDI Ch", ParamKind::integer, 1, 16, 1, static_cast<float>(v + 1), ParamRole::none, v);
         }
@@ -1403,6 +1808,156 @@ void App::useFont(const std::string& file)
         ImGui::GetIO().FontDefault = fonts.front().second;
 }
 
+void App::pushDrones()
+{
+    for (int i = 0; i < Engine::droneCount; ++i) {
+        Drone& d = engine.drone(i);
+        const std::string q = "drone." + std::to_string(i + 1);
+        const auto get = [&](const std::string& id, float fallback) {
+            const Parameter* p = params.find(q + id);
+            return p ? p->value() : fallback;
+        };
+        d.on.store(get(".on", 0) >= 0.5f);
+        d.mode.store(static_cast<int>(get(".mode", 0)));
+        d.scanMode.store(static_cast<int>(get(".scanmode", 0)));
+        d.window.store(static_cast<int>(get(".window", 0)));
+        d.quantize.store(static_cast<int>(get(".quantize", 0)));
+        d.chord.store(static_cast<int>(get(".chord", 0)));
+        d.voices.store(static_cast<int>(get(".voices", 1)));
+        d.sync.store(get(".sync", 0) >= 0.5f);
+        d.division.store(static_cast<int>(get(".div", 1)));
+        d.keys.store(get(".keys", 0) >= 0.5f);
+        const Parameter* src = params.find(q + ".src");
+        d.live.store(src && src->intValue() == static_cast<int>(src->options().size()) - 1);   // LIVE INPUT
+        for (int k = 0; k < Drone::valueCount; ++k) {
+            std::string key = Drone::valueName(k);
+            for (char& ch : key) ch = ch == ' ' ? '_' : static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+            d.setValue(k, get(".v." + key, d.valueOf(k)));
+        }
+    }
+}
+
+void App::updateDroneSources()
+{
+    // what each drone plays: a built-in table, or a loop in a rack (made again when the loop is
+    // edited - an edit is a new loop - or the frame size changes)
+    const float rate = static_cast<float>(engine.sampleRate() > 0 ? engine.sampleRate() : 48000);
+    for (int i = 0; i < Engine::droneCount; ++i) {
+        Drone& d = engine.drone(i);
+        d.collect(ImGui::GetTime());
+        const std::string q = "drone." + std::to_string(i + 1);
+        const Parameter* src = params.find(q + ".src");
+        const Parameter* frame = params.find(q + ".frame");
+        if (!src || !frame) continue;
+        const int pick = src->intValue();
+        const int frameLen = Drone::frameSize(frame->intValue());
+        Looper::LoopPtr loop;
+        if (pick > Drone::builtinCount) {
+            const int index = pick - Drone::builtinCount - 1, rack = index / 16, slot = index % 16;
+            const std::vector<Looper::LoopPtr> list = engine.looper().loops(rack);
+            if (engine.looper().rackActive(rack) && slot < static_cast<int>(list.size())) loop = list[static_cast<std::size_t>(slot)];
+        }
+        DroneWanted& w = droneWanted[static_cast<std::size_t>(i)];
+        if (w.pick == pick && w.loop == loop.get() && w.frame == frameLen) continue;
+        w.pick = pick, w.loop = loop.get(), w.frame = frameLen;
+        if (pick == static_cast<int>(src->options().size()) - 1) d.setSource(nullptr);   // LIVE INPUT: the ring, not a source
+        else if (pick >= 1 && pick <= Drone::builtinCount) d.setSource(Drone::builtin(pick - 1, rate));
+        else if (loop) d.setSource(Drone::fromLoop(loop, frameLen, rate));
+        else d.setSource(nullptr);
+    }
+}
+
+void App::pushCoreMods()
+{
+    ModEngine& m = engine.mods();
+    const auto get = [this](const std::string& id, float fallback) {
+        const Parameter* q = params.find(id);
+        return q ? q->value() : fallback;
+    };
+    for (int l = 0; l < ModEngine::lfoCount; ++l) {
+        const std::string p = "mod.lfo." + std::to_string(l + 1);
+        ModEngine::Lfo& o = m.lfo[static_cast<std::size_t>(l)];
+        o.shape.store(static_cast<int>(get(p + ".shape", 0)));
+        o.hz.store(0.01f * std::pow(200000.0f, get(p + ".rate", 0.377f)));
+        o.sync.store(get(p + ".sync", 0) >= 0.5f);
+        o.division.store(static_cast<int>(get(p + ".div", 9)));
+        o.phase.store(get(p + ".phase", 0));
+        o.width.store(get(p + ".width", 0.5f));
+        o.unipolar.store(get(p + ".uni", 0) >= 0.5f);
+        o.retrigger.store(get(p + ".retrig", 1) >= 0.5f);
+    }
+    for (int e = 0; e < ModEngine::envCount; ++e) {
+        const std::string p = "mod.env." + std::to_string(e + 1);
+        ModEngine::Env& o = m.env[static_cast<std::size_t>(e)];
+        o.stages.store(static_cast<int>(get(p + ".stages", 4)));
+        o.trigger.store(static_cast<int>(get(p + ".trigger", ModEngine::bar)));
+        o.loop.store(get(p + ".loop", 0) >= 0.5f);
+        o.loopFrom.store(static_cast<int>(get(p + ".loopfrom", 2)) - 1);
+        o.sync.store(get(p + ".sync", 0) >= 0.5f);
+        for (int s = 0; s < ModEngine::maxStages; ++s) {
+            const std::string q = p + ".s" + std::to_string(s + 1);
+            ModEngine::Stage& st = o.stage[static_cast<std::size_t>(s)];
+            st.level.store(get(q + ".level", 0));
+            st.seconds.store(0.001f * std::pow(10000.0f, get(q + ".time", 0.5f)));
+            st.division.store(static_cast<int>(get(q + ".div", 12)));
+            st.bendAmount.store(get(q + ".bend", 0));
+            st.curve.store(static_cast<int>(get(q + ".curve", 0)));
+        }
+    }
+    for (int k = 0; k < ModEngine::routeCount; ++k) {
+        const std::string p = "mod.route." + std::to_string(k + 1);
+        ModEngine::Route& o = m.route[static_cast<std::size_t>(k)];
+        o.slot.store(static_cast<int>(get(p + ".slot", -1)));
+        o.param.store(static_cast<int>(get(p + ".param", 0)));
+        o.depth.store(get(p + ".depth", 0));
+        o.source.store(static_cast<int>(get(p + ".src", 0)) - 1);   // after the rest, so a route is whole when it goes on
+    }
+}
+
+void App::migrateMidiDevices()
+{
+    // the per-synth MIDI settings, once, onto CONFIG > MIDI's devices: an EXT port is an enabled
+    // output, the control input an enabled input under CONTROL
+    if (prefs.get("midi.dev.migrated") == "1")
+        return;
+    const auto claim = [this](const std::string& name) {
+        int free = -1;
+        for (int s = 0; s < MidiHub::maxDevices; ++s) {
+            const std::string at = prefs.get(MidiHub::deviceKey(s));
+            if (at == name) return s;
+            if (at.empty() && free < 0) free = s;
+        }
+        if (free >= 0) prefs.set(MidiHub::deviceKey(free), name);
+        return free;
+    };
+    for (int d = MidiHub::extA; d <= MidiHub::extD; ++d)
+        if (const std::string port = prefs.get(MidiHub::prefsKey(d)); !port.empty())
+            if (const int s = claim(port); s >= 0) prefs.set(MidiHub::deviceKey(s, ".out"), "1");
+    if (const std::string in = prefs.get(Prefs::midiInput); !in.empty())
+        if (const int s = claim(in); s >= 0) prefs.set(MidiHub::deviceKey(s, ".in"), "1"), prefs.set(MidiHub::deviceKey(s, ".control"), "1");
+    prefs.set("midi.dev.migrated", "1");
+}
+
+void App::refreshMidiDevices()
+{
+    midiHub.refreshDevices();
+    // the MIDI OUT parameters' option names: a device's name in its slot
+    std::vector<std::string> names;
+    for (int d = 0; d < MidiHub::allDestinations; ++d) names.emplace_back(MidiHub::destinationName(d));
+    for (int i = 0; i < params.count(); ++i) {
+        Parameter& p = params.at(i);
+        const std::string& id = p.id();
+        const bool dest = id.size() > 10 && (id.compare(id.size() - 10, 10, ".midi.dest") == 0);
+        if (dest && static_cast<int>(p.options().size()) == MidiHub::allDestinations) p.setOptions(names);
+    }
+    // the controllers: every device whose IN is enabled and marked CONTROL
+    std::vector<std::string> control;
+    for (int s = 0; s < MidiHub::maxDevices; ++s)
+        if (prefs.get(MidiHub::deviceKey(s, ".in")) == "1" && prefs.get(MidiHub::deviceKey(s, ".control")) == "1")
+            control.push_back(prefs.get(MidiHub::deviceKey(s)));
+    if (midiControl) midiControl->listen(control);
+}
+
 void App::applyPrefs()
 {
     prefs.load(prefsDir.empty() ? std::string() : prefsDir + "prefs.conf");
@@ -1410,6 +1965,11 @@ void App::applyPrefs()
     Theme::setDark(prefs.get(Prefs::theme) == "dark");
     useFont(prefs.get(Prefs::font));
     odyssey.choosePorts(prefs.get(Prefs::odysseyOut), prefs.get(Prefs::odysseyIn));
+    migrateMidiDevices();
+    {   // which input pairs are stereo strips (all, unless split in CONFIG > AUDIO)
+        const std::string links = prefs.get(Prefs::inputLinks);
+        engine.setInputLinks(links.empty() ? 0xFFu : static_cast<unsigned>(std::strtoul(links.c_str(), nullptr, 10)));
+    }
     adcCalibration.load(prefs);
     // the ADS1115's range, as last chosen; the driver comes up at +-2.048 V every boot
     const std::string range = prefs.get(Prefs::adcRange);
@@ -1467,6 +2027,28 @@ void App::attachSettings()
         return seen;
     };
     hooks.midiDestinationsChanged = [this] { midiHub.reconnect(); };
+    hooks.midiDevicesChanged = [this] { refreshMidiDevices(); };
+    // VACMOD: notes play the APC of every VACMOD insert on their channel
+    midiHub.setInternal(MidiHub::vacmodOut, [](const unsigned char* bytes, std::size_t count) {
+        if (count < 3) return;
+        const int status = bytes[0] & 0xf0, channel = bytes[0] & 0x0f;
+        if (status == 0x90) fx::vacmodNote(channel, bytes[1], bytes[2]);
+        else if (status == 0x80) fx::vacmodNote(channel, bytes[1], 0);
+    });
+    // DRONE: channel 1 plays drone 1, channel 2 drone 2
+    midiHub.setInternal(MidiHub::droneOut, [this](const unsigned char* bytes, std::size_t count) {
+        if (count < 3) return;
+        const int status = bytes[0] & 0xf0, channel = bytes[0] & 0x0f;
+        if (channel >= Engine::droneCount) return;
+        if (status == 0x90) engine.drone(channel).noteEvent(bytes[1], bytes[2]);
+        else if (status == 0x80) engine.drone(channel).noteEvent(bytes[1], 0);
+    });
+    midiHub.setInternal(MidiHub::chip, [this](const unsigned char* bytes, std::size_t count) {
+        if (count < 3) return;
+        const int slot = (bytes[0] & 0x0f) % ChipRack::slots, status = bytes[0] & 0xf0;
+        if (status == 0x90) engine.chips().note(slot, bytes[1], bytes[2]);
+        else if (status == 0x80) engine.chips().note(slot, bytes[1], 0);
+    });
     hooks.evolverPortsChanged = [this] { evolverLink.reconnect(); };
     // the roll's and the 1601's notes: to the board, or to the voice's MIDI OUT
     odyssey.setNoteRoute([this](int voice, int note, int velocity) {
@@ -1518,7 +2100,7 @@ void App::restoreLastSession()
         if (from.empty() || !SessionStore::read(from, body))
             return;
     }
-    session.apply(body);
+    applySession(body);
     std::printf("session: restored %s\n", from.c_str());
 }
 
@@ -1536,7 +2118,7 @@ void App::updateSessions()
         std::string body;
         if (SessionStore::read(path, body)) {
             autosave();  // whatever was playing stays recoverable from the ring
-            session.apply(body);
+            applySession(body);
         } else {
             std::fprintf(stderr, "session: %s is damaged\n", path.c_str());
         }
@@ -1639,8 +2221,11 @@ int App::run()
     }
 
     const bool screenshot = !options.screenshotPath.empty();
+    if (!screenshot)
+        stallwatch::start(5.0);   // a frame taking longer than this: the UI thread's stack to the log
     auto lastInput = std::chrono::steady_clock::now();
     for (int frame = 0; !quit; ++frame) {
+        stallwatch::beat();
         SDL_Event event;
         bool input = false;
         while (SDL_PollEvent(&event)) {
@@ -1679,6 +2264,12 @@ void App::registerEvolverParameters()
             params.add("evo." + std::to_string(u + 1) + "." + std::to_string(n), info.name, ParamKind::integer, info.min, info.max, 1,
                        info.def, ParamRole::evolverParam, u * evolver::spec::paramCount + n);
         }
+    // each unit's four sequences of sixteen steps: 0 - 100, 101 rst (back to step 1), 102 off (a rest)
+    evolverStepBase = params.count();
+    for (int u = 0; u < EvolverLink::unitCount; ++u)
+        for (int st = 0; st < EvolverLink::steps; ++st)
+            params.add("evo." + std::to_string(u + 1) + ".s" + std::to_string(st), "Seq Step", ParamKind::integer, 0, 102, 1, 0,
+                       ParamRole::evolverStep, u * EvolverLink::steps + st);
 }
 
 void App::pollEvolvers()
@@ -1697,9 +2288,20 @@ void App::pollEvolvers()
         take(unit, number, value);
         evolverView.showParam(unit, number);
     };
+    const auto takeStep = [&](int unit, int step, int value) {
+        const int index = evolverStepBase + unit * EvolverLink::steps + step;
+        if (evolverStepBase < 0 || step < 0 || step >= EvolverLink::steps || index >= params.count())
+            return;
+        Parameter& p = params.at(index);
+        p.set(static_cast<float>(value));
+        appliedGen[static_cast<std::size_t>(index)] = p.generation();
+    };
+    handlers.step = takeStep;
     handlers.program = [&](int unit, const std::uint8_t* program) {
         for (int n = 0; n < evolver::spec::paramCount; ++n)
             take(unit, n, program[n]);
+        for (int st = 0; st < EvolverLink::steps; ++st)
+            takeStep(unit, st, program[evolver::spec::paramCount + st]);
     };
     // A Teensy instance starts from the basic program, so it is given the panel's; a real
     // Evolver is asked for its own instead, so plugging one in never overwrites its sound.
@@ -1711,7 +2313,135 @@ void App::pollEvolvers()
         std::uint8_t program[EvolverLink::programBytes] = {};
         for (int n = 0; n < evolver::spec::paramCount; ++n)
             program[n] = static_cast<std::uint8_t>(params.at(evolverParamBase + unit * evolver::spec::paramCount + n).intValue());
+        for (int st = 0; st < EvolverLink::steps; ++st)
+            program[evolver::spec::paramCount + st] = static_cast<std::uint8_t>(params.at(evolverStepBase + unit * EvolverLink::steps + st).intValue());
         evolverLink.sendProgram(unit, program);
     };
     evolverLink.poll(handlers);
+}
+
+namespace {
+/// @brief Where a 1601 output on VACMOD or DRONE sends its notes: the hub's internal
+///        destination and the channel (-1: not one of those).
+std::pair<int, int> hubTarget(int target)
+{
+    if (target >= Seq1601::vacmod1 && target <= Seq1601::vacmod4) return {MidiHub::vacmodOut, target - Seq1601::vacmod1};
+    if (target >= Seq1601::drone1 && target <= Seq1601::drone2) return {MidiHub::droneOut, target - Seq1601::drone1};
+    return {-1, 0};
+}
+}  // namespace
+
+void App::SeqNotes::noteOn(int target, int note, int velocity)
+{
+    if (const auto [dest, channel] = hubTarget(target); dest >= 0) {
+        app.midiHub.send(dest, {static_cast<unsigned char>(0x90 | channel), static_cast<unsigned char>(note), static_cast<unsigned char>(std::clamp(velocity, 1, 127))});
+        return;
+    }
+    if (target >= Seq1601::oddy1 && target <= Seq1601::oddy3)
+        app.odyssey.noteOn(target - Seq1601::oddy1, note, velocity);
+    else if (target >= Seq1601::evoA && target <= Seq1601::evoD)
+        app.evolverLink.sendShort(target - Seq1601::evoA, 0x90, note, velocity);
+    else if (target >= Seq1601::tb1 && target <= Seq1601::tb4)
+        app.engine.tb303Note(target - Seq1601::tb1, note, true);
+    else if (target >= Seq1601::chip1 && target <= Seq1601::chip8)
+        app.engine.chips().note(target - Seq1601::chip1, note, std::max(1, velocity));
+}
+
+void App::SeqNotes::noteOnAt(int target, int note, int velocity, std::uint64_t frame)
+{
+    if (frame == 0 || !app.engine.isRunning()) {
+        noteOn(target, note, velocity);
+        return;
+    }
+    const double delay = app.secondsUntilHeard(static_cast<double>(frame));
+    const auto vel = static_cast<unsigned char>(std::clamp(velocity, 1, 127));
+    if (const auto [dest, channel] = hubTarget(target); dest >= 0) {   // on time, through the hub
+        app.midiHub.send(dest, {static_cast<unsigned char>(0x90 | channel), static_cast<unsigned char>(note), vel}, delay);
+        return;
+    }
+    if (target >= Seq1601::oddy1 && target <= Seq1601::oddy3) {
+        const int voice = target - Seq1601::oddy1;
+        // a voice set to play over MIDI instead of on the board, as OdysseyLink's route does
+        const std::string p = "synth.v" + std::to_string(voice + 1) + ".midi";
+        const Parameter* dest = app.params.find(p + ".dest");
+        const Parameter* channel = app.params.find(p + ".channel");
+        if (dest && dest->intValue() != MidiHub::off)
+            app.midiHub.send(dest->intValue(), {static_cast<unsigned char>(0x90 | ((channel ? channel->intValue() : 1) - 1)), static_cast<unsigned char>(note), vel}, delay);
+        else
+            app.midiHub.send(MidiHub::oddy, {static_cast<unsigned char>(0x90 | voice), static_cast<unsigned char>(note), vel}, delay);
+    } else if (target >= Seq1601::evoA && target <= Seq1601::evoD) {
+        EvolverLink* link = &app.evolverLink;
+        const int unit = target - Seq1601::evoA;
+        app.midiHub.callAt(delay, [link, unit, note, vel] { link->sendShort(unit, 0x90, note, vel); });
+    } else if (target >= Seq1601::tb1 && target <= Seq1601::tb4) {
+        app.engine.tb303Note(target - Seq1601::tb1, note, true, frame);
+    } else if (target >= Seq1601::chip1 && target <= Seq1601::chip8) {
+        app.engine.chips().note(target - Seq1601::chip1, note, vel, frame);
+    }
+}
+
+void App::SeqNotes::noteOffAt(int target, int note, std::uint64_t frame)
+{
+    if (frame == 0 || !app.engine.isRunning()) {
+        noteOff(target, note);
+        return;
+    }
+    const double delay = app.secondsUntilHeard(static_cast<double>(frame));
+    if (const auto [dest, channel] = hubTarget(target); dest >= 0) {
+        app.midiHub.send(dest, {static_cast<unsigned char>(0x80 | channel), static_cast<unsigned char>(note), 0}, delay);
+        return;
+    }
+    if (target >= Seq1601::oddy1 && target <= Seq1601::oddy3) {
+        const int voice = target - Seq1601::oddy1;
+        const std::string p = "synth.v" + std::to_string(voice + 1) + ".midi";
+        const Parameter* dest = app.params.find(p + ".dest");
+        const Parameter* channel = app.params.find(p + ".channel");
+        if (dest && dest->intValue() != MidiHub::off)
+            app.midiHub.send(dest->intValue(), {static_cast<unsigned char>(0x80 | ((channel ? channel->intValue() : 1) - 1)), static_cast<unsigned char>(note), 0}, delay);
+        else
+            app.midiHub.send(MidiHub::oddy, {static_cast<unsigned char>(0x80 | voice), static_cast<unsigned char>(note), 0}, delay);
+    } else if (target >= Seq1601::evoA && target <= Seq1601::evoD) {
+        EvolverLink* link = &app.evolverLink;
+        const int unit = target - Seq1601::evoA;
+        app.midiHub.callAt(delay, [link, unit, note] { link->sendShort(unit, 0x80, note, 0); }, true);
+    } else if (target >= Seq1601::tb1 && target <= Seq1601::tb4) {
+        app.engine.tb303Note(target - Seq1601::tb1, note, false, frame);
+    } else if (target >= Seq1601::chip1 && target <= Seq1601::chip8) {
+        app.engine.chips().note(target - Seq1601::chip1, note, 0, frame);
+    }
+}
+
+void App::SeqNotes::noteOff(int target, int note)
+{
+    if (const auto [dest, channel] = hubTarget(target); dest >= 0) {
+        app.midiHub.send(dest, {static_cast<unsigned char>(0x80 | channel), static_cast<unsigned char>(note), 0});
+        return;
+    }
+    if (target >= Seq1601::oddy1 && target <= Seq1601::oddy3)
+        app.odyssey.noteOff(target - Seq1601::oddy1, note);
+    else if (target >= Seq1601::evoA && target <= Seq1601::evoD)
+        app.evolverLink.sendShort(target - Seq1601::evoA, 0x80, note, 0);
+    else if (target >= Seq1601::tb1 && target <= Seq1601::tb4)
+        app.engine.tb303Note(target - Seq1601::tb1, note, false);
+    else if (target >= Seq1601::chip1 && target <= Seq1601::chip8)
+        app.engine.chips().note(target - Seq1601::chip1, note, 0);
+}
+
+void App::applySession(const std::string& body)
+{
+    session.apply(body);
+    if (session.legacyPatchLines() == 0)
+        return;
+    // an old session: its odyssey patches, onto the CTRLR page's ODDY instances (a voice each)
+    for (int v = 0; v < SynthPatches::voiceCount; ++v)
+        ctrlrView.importValues("oddy", v + 1, [&](const ctrlr::Param& p) {
+            const auto id = static_cast<odyssey::Param>(p.number);
+            const odyssey::ParamInfo* info = odyssey::paramInfo(id);
+            if (!info) return -1;
+            const std::uint16_t raw = synthPatches.raw(v, id);
+            if (info->kind == odyssey::ParamKind::continuous) return raw >> 2;
+            if (info->kind == odyssey::ParamKind::toggle) return raw > 32767 ? 1 : 0;
+            return odyssey::choiceOf(raw, static_cast<int>(info->max) + 1);
+        });
+    std::printf("session: %d odyssey patch values brought to the CTRLR page's ODDY instances\n", session.legacyPatchLines());
 }

@@ -1,11 +1,18 @@
 #pragma once
 
+#include "Looper.hpp"
+#include "Drone.hpp"
+#include "ModEngine.hpp"
 #include "Tb303.hpp"
+#include "ChipRack.hpp"
 
 #include "DrumSynth.hpp"
 #include "LevelMeter.hpp"
 
 
+#include "TransportLine.hpp"
+
+#include <chrono>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -65,6 +72,9 @@ public:
     /// @param velocity MIDI velocity in [1, 127].
     /// @param delaySeconds Play this long after the event reaches the audio thread (see @ref noteOn).
     void sampleNoteOn(int slot, int key, int velocity = 100, double delaySeconds = 0.0);
+    /// @brief A note on at frame @p frame of the sample clock (see framesRendered()), on that
+    ///        very sample; a frame already rendered plays at once.
+    void sampleNoteOnAt(int slot, int key, int velocity, std::uint64_t frame);
 
     /// @brief Enqueue an SFZ note-off (the sample engine). Lock-free; safe from the control thread.
     void sampleNoteOff(int slot, int key);
@@ -74,11 +84,11 @@ public:
     /// @param slot  Sample-engine slot (= track).
     /// @param cc    MIDI controller number.
     /// @param value Controller value in [0, 127].
-    void sampleCc(int slot, int cc, int value);
+    void sampleCc(int slot, int cc, int value, std::uint64_t frame = 0);
 
     /// @brief Enqueue a pitch bend for a sample-engine slot (14-bit, 8192 = centre). The track SFZ
     ///        maps the full bend to +-12 semitones. Lock-free; safe from the control thread.
-    void samplePitchBend(int slot, int value);
+    void samplePitchBend(int slot, int value, std::uint64_t frame = 0);
 
     /// @brief Enqueue a drum synth hit. Lock-free; safe from the control thread.
     /// @param voice        Drum synth voice (= drum synth track).
@@ -86,12 +96,14 @@ public:
     /// @param gateSeconds  How long the hit's sustain holds.
     /// @param delaySeconds Play this long after the event reaches the audio thread.
     void drumHit(int voice, DrumSynth::Hit hit, double gateSeconds, double delaySeconds = 0.0);
+    /// @brief The same at frame @p frame of the sample clock.
+    void drumHitAt(int voice, DrumSynth::Hit hit, double gateSeconds, std::uint64_t frame);
 
     /// @brief Modulate a track's sound with the audio input for one step. Lock-free; control thread.
     /// @param mode Track::Step::inputMod (0 does nothing).
     /// @param depth In [0, 1].
     /// @param lengthSeconds How long the step lasts.
-    void inputMod(int track, int mode, float depth, double lengthSeconds);
+    void inputMod(int track, int mode, float depth, double lengthSeconds, std::uint64_t frame = 0);
 
     /// @brief Set a drum synth sound parameter (see @ref DrumSynth::Param). Safe from any thread.
     void setDrumParam(int voice, int param, float value);
@@ -115,7 +127,20 @@ public:
     /// @brief Run the 303s' sequencers with the transport, at its tempo. Any thread.
     /// @brief What 303 @p voice played last (MOD sources, MIDI out). Any thread.
     Tb303::Status tb303Status(int voice) const;
+    /// @brief A 303 switched on or off (off: not rendered or mixed at all). Any thread.
+    void setTb303Enabled(int voice, bool on);
     void setTb303Transport(bool running, double bpm);
+    /// @brief Play @p note on 303 @p voice, or let it go: notes from outside its pattern.
+    void tb303Note(int voice, int note, bool on, std::uint64_t frame = 0);   ///< @p frame: on that sample (0: next block)
+    /// @brief The LOOP page's looper (its control-thread side).
+    Looper& looper();
+    /// @brief The core's LFOs and envelopes, and their routes to the effects (settings: any thread).
+    ModEngine& mods();
+    static constexpr int droneCount = 2;
+    /// @brief Drone synth @p index (settings: any thread; its source: the control thread).
+    Drone& drone(int index);
+    /// @brief The CHIP page's slots.
+    ChipRack& chips();
     /// @brief A send bus's level.
     LevelMeter::Reading busLevels(int bus) const;
     /// @brief An insert slot's effect type (see ChannelMixer::trackSlot, fx::Type). Safe from any thread.
@@ -133,6 +158,13 @@ public:
     };
 
     BusLevels inputLevels() const;   ///< @brief The audio interface's input.
+    /// @brief Which input pairs are linked into stereo strips (bit p: channels 2p+1 and 2p+2). Any thread.
+    void setInputLinks(unsigned links);
+    unsigned inputLinks() const;
+    /// @brief How many channels the input device gives (0 until it has given any).
+    int inputChannels() const;
+    /// @brief Whether input channel @p channel (0-based) starts a strip now; @p stereo: a linked pair.
+    bool inputStrip(int channel, bool& stereo) const;
     BusLevels outputLevels() const;  ///< @brief The mixdown.
     /// @brief A track's post-fader level (any kind; by track number).
     LevelMeter::Reading trackLevels(int track) const;
@@ -200,7 +232,19 @@ public:
     std::string loadReport();
 
     /// @brief Total audio frames rendered since start; the sample clock, read from any thread.
+    ///        Also the first frame an event can still be placed on.
     uint64_t framesRendered() const;
+    /// @brief The transport as the audio thread reads it (the 303s, the looper). The Transport
+    ///        publishes into it.
+    TransportLine& transportLine();
+    /// @brief When frame @p frame of the sample clock comes out of the speakers, on the steady
+    ///        clock: for MIDI to leave with the audio it belongs to.
+    std::chrono::steady_clock::time_point heardAt(double frame) const;
+    /// @brief Events that reached the audio thread after their frame had been rendered (played
+    ///        at once, late) since the last call, and in @p mostFrames the latest one's lateness.
+    std::uint32_t takeLateEvents(std::uint32_t& mostFrames);
+    /// @brief The frame @p delaySeconds from now, or 0 (at once) for none.
+    std::uint64_t frameIn(double delaySeconds) const;
 
     /// @brief Linear levels of the output mix measured over the last audio block.
     struct AudioLevels {

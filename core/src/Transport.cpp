@@ -7,6 +7,7 @@ void Transport::play()
     else if (currentState == State::stopped)
         clock.start();
     currentState = State::playing;
+    publish();
 }
 
 void Transport::pause()
@@ -15,6 +16,7 @@ void Transport::pause()
         return;
     clock.pause();
     currentState = State::paused;
+    publish();
 }
 
 void Transport::togglePlay()
@@ -29,4 +31,19 @@ void Transport::stop()
 {
     clock.stop();
     currentState = State::stopped;
+    publish();
+}
+
+void Transport::update()
+{
+    clock.update();
+    publish();
+}
+
+void Transport::publish()
+{
+    if (line && clock.version() != published) {
+        line->publish(clock.line());
+        published = clock.version();
+    }
 }

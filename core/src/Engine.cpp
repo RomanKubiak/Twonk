@@ -1,4 +1,5 @@
 #include "Engine.hpp"
+#include "Realtime.hpp"
 
 #include "ChannelMixer.hpp"
 #include "MidiNames.hpp"
@@ -14,6 +15,7 @@ static_assert(Engine::tb303Count == ChannelMixer::tb303Tracks, "each 303 has its
 #include "RtMidi.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -23,7 +25,10 @@ static_assert(Engine::tb303Count == ChannelMixer::tb303Tracks, "each 303 has its
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <thread>
 #include <utility>
+
+#include <semaphore.h>
 #if defined(__SSE__)
 #include <xmmintrin.h>
 #endif
@@ -40,10 +45,19 @@ struct NoteEvent {
     int slot = 0;                           ///< SFZ slot (= track), or drum synth voice.
     int key = 0;                            ///< MIDI key, CC number, or the 14-bit bend value.
     int value = 0;                          ///< Velocity or CC value.
-    std::uint32_t delay = 0;                ///< Frames to wait after reaching the audio thread.
+    std::uint64_t at = 0;                   ///< The frame it plays on (the sample clock); 0 or past: at once.
+    std::uint32_t order = 0;                ///< Pushed order, to keep a step's controllers before its note.
     DrumSynth::Hit hit{};                   ///< What a drum synth hit plays.
     float amount = 0.0f;                    ///< Depth of an input modulation start.
 };
+
+/// @brief The audio period asked for: GROOVECAN_PERIOD frames, or 128.
+ma_uint32 periodFrames()
+{
+    const char* e = std::getenv("GROOVECAN_PERIOD");
+    const int n = e ? std::atoi(e) : 0;
+    return static_cast<ma_uint32>(n >= 32 && n <= 4096 ? n : 128);
+}
 
 }  // namespace
 
@@ -92,16 +106,123 @@ struct Engine::Impl {
     DrumSynth drums;                        ///< The drum synth voices.
     std::array<Tb303, tb303Count> tb303;    ///< The 303s, each with its acid sequencer.
     std::vector<float> tb303Buffer = std::vector<float>(8192);    ///< one voice's block
+    Looper looper;                                                ///< the LOOP page
+    ModEngine mods;                                               ///< the MOD page's LFOs and envelopes
+    std::array<Drone, Engine::droneCount> drones;                 ///< the DRONE page's synths
+    /// @brief The drones on a core of their own: the callback wakes it once the block's input and
+    ///        modulation are in, renders everything else meanwhile, and takes the drones' blocks
+    ///        where they are mixed - in parallel, so no latency is added. SCHED_FIFO just under
+    ///        the callback. Without the thread (it failed to start) the callback renders them.
+    struct DroneWorker {
+        std::array<Drone, Engine::droneCount>* drones = nullptr;
+        std::array<std::vector<float>, Engine::droneCount> left, right;
+        std::array<bool, Engine::droneCount> sounding{};
+        // this block's job, written by the callback before it posts
+        unsigned int frames = 0;
+        double beat = 0.0, beatsPerFrame = 0.0;
+        bool running = false;
+        const float* inL = nullptr;
+        const float* inR = nullptr;
+        sem_t wake{};
+        std::atomic<bool> busy{false}, quit{false}, ready{false};
+        std::thread thread;
+        void start(std::array<Drone, Engine::droneCount>& d)
+        {
+            drones = &d;
+            for (int i = 0; i < Engine::droneCount; ++i) {
+                left[static_cast<std::size_t>(i)].assign(8192, 0.0f);
+                right[static_cast<std::size_t>(i)].assign(8192, 0.0f);
+            }
+            if (sem_init(&wake, 0, 0) != 0) return;
+            try {
+                thread = std::thread([this] { run(); });
+            } catch (...) {
+                sem_destroy(&wake);
+                return;
+            }
+            pthread_setname_np(thread.native_handle(), "drones");
+            ready.store(true, std::memory_order_release);
+        }
+        ~DroneWorker()
+        {
+            if (!ready.load()) return;
+            quit.store(true);
+            sem_post(&wake);
+            thread.join();
+            sem_destroy(&wake);
+        }
+        void renderAll()
+        {
+            for (int i = 0; i < Engine::droneCount; ++i) {
+                const std::size_t k = static_cast<std::size_t>(i);
+                sounding[k] = (*drones)[k].render(left[k].data(), right[k].data(), frames, beat, beatsPerFrame, running, inL, inR);
+            }
+        }
+        void run()
+        {
+            realtime::promote(realtime::audioPriority - 2, "drone thread");
+            flushDenormals();
+            for (;;) {
+                while (sem_wait(&wake) != 0) {}   // EINTR: again
+                if (quit.load(std::memory_order_acquire)) return;
+                renderAll();
+                busy.store(false, std::memory_order_release);
+            }
+        }
+        /// @brief The callback: start this block's drones (on the thread, or here without one).
+        void kick(unsigned int n, double b, double bpf, bool run, const float* l, const float* r)
+        {
+            frames = std::min<unsigned int>(n, static_cast<unsigned int>(left[0].size()));
+            beat = b, beatsPerFrame = bpf, running = run, inL = l, inR = r;
+            if (!ready.load(std::memory_order_acquire)) {
+                renderAll();
+                return;
+            }
+            busy.store(true, std::memory_order_release);
+            sem_post(&wake);
+        }
+        /// @brief The callback: wait for them (they have usually long finished).
+        void join()
+        {
+            while (busy.load(std::memory_order_acquire)) {
+#if defined(__aarch64__)
+                asm volatile("yield");
+#elif defined(__x86_64__)
+                __builtin_ia32_pause();
+#endif
+            }
+        }
+    } droneWorker;
+    double blockBeat = 0.0, blockBeatsPerFrame = 0.0;             ///< this block's place on the transport
+    bool blockRunning = false;
+    ChipRack chips;                                               ///< the CHIP page's slots
+    std::vector<float> loopLeft = std::vector<float>(8192);      ///< a rack's block
+    std::vector<float> loopRight = std::vector<float>(8192);
     std::vector<float> tb303Left = std::vector<float>(8192);      ///< ... as its strip's left and right
     std::vector<float> tb303Right = std::vector<float>(8192);
     std::vector<float> tb303Input = std::vector<float>(8192);     ///< the input, mono, for FILTER IN
     ChannelMixer mixer;                     ///< Inserts, faders, sends and buses of every track.
-    SpscQueue<NoteEvent, 1024> events;      ///< Control thread -> audio thread triggers.
-    /// @brief Delayed events waiting on the audio thread (ratchet sub-hits); @c delay counts down.
-    std::array<NoteEvent, 512> pending{};
+    SpscQueue<NoteEvent, 4096> events;      ///< Control thread -> audio thread triggers.
+    /// @brief Events waiting on the audio thread for their frame: the sequencer schedules a
+    ///        window ahead, each step on the sample it falls on.
+    std::array<NoteEvent, 4096> pending{};
     std::size_t pendingCount = 0;           ///< Used entries of @ref pending.
-    std::array<NoteEvent, 512> due{};       ///< Scratch: pending events falling due this block.
+    std::array<NoteEvent, 4096> due{};      ///< Scratch: pending events falling due this block.
     std::atomic<std::uint64_t> frames{0};   ///< Sample clock: frames rendered since start.
+    std::atomic<std::uint32_t> pushed{0};   ///< Events pushed, for their order.
+    std::atomic<std::uint32_t> late{0};     ///< Events that came after their frame was rendered: the lookahead too short.
+    std::atomic<std::uint32_t> lateFrames{0};   ///< ...and the most frames one was late by
+    TransportLine line;                     ///< The transport, for the 303s and the looper.
+    /// @brief The sample clock against the steady clock: seconds at frame 0 (smoothed over the
+    ///        callbacks' wake-up jitter), and how long a rendered frame takes to be heard.
+    std::atomic<double> clockOffset{0.0};
+    std::atomic<double> outputLatency{0.0};
+    bool clockOffsetSet = false;            ///< audio thread
+    void push(NoteEvent e)
+    {
+        e.order = pushed.fetch_add(1, std::memory_order_relaxed);
+        events.push(e);
+    }
     /// @brief Output analysis: one-pole band splits (state kept across blocks) and the published
     ///        per-block levels, which the control thread reads for the visualizer mod sources.
     struct Analysis {
@@ -121,6 +242,7 @@ struct Engine::Impl {
     LevelMeter outputMeter;                 ///< Levels of the mixdown.
     LoudnessMeter outputLoudness;           ///< Loudness of the mixdown.
     LevelMeter inputMeter;                  ///< Levels of the input.
+    std::atomic<unsigned> inputLinks{0xFFu};   ///< linked input pairs: stereo strips (all, to start)
     LoudnessMeter inputLoudness;            ///< Loudness of the input.
     std::vector<ma_device_info> playbackInfos;  ///< Last enumerated playback devices (stable ids).
     Engine::Config requested;               ///< Config the stream was opened with (for reopen).
@@ -141,6 +263,7 @@ struct Engine::Impl {
     static void captureCallback(ma_device* device, void* output, const void* input, ma_uint32 frameCount);
     /// @brief Open the input of the interface being played through (optional: failure is not fatal).
     void openCapture(unsigned int sampleRate);
+    std::string playbackCard;   ///< the card playing, by its listed name: its input is the one opened
     void closeCapture();                    ///< @brief Close the input device.
     /// @brief Hand one event to its engine at @p frame within the current block. Audio thread.
     void dispatch(const NoteEvent& event, unsigned int frame);
@@ -198,6 +321,7 @@ void Engine::Impl::Analysis::process(const float* out, ma_uint32 frameCount, ma_
 
 void Engine::Impl::callback(ma_device* device, void* output, const void* input, ma_uint32 frameCount)
 {
+    REALTIME_ONCE(realtime::audioPriority, "audio callback");
     (void)input;
     auto* impl = static_cast<Impl*>(device->pUserData);
 
@@ -208,35 +332,81 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
     // Immediate events play at the block start; delayed ones join the pending list. liquidsfz
     // needs each slot's events in time order, so the immediate ones go first, then the pending
     // ones that fall due in this block, sorted by their frame offset.
+    // the sample clock against the steady clock, for the MIDI that goes with this audio
+    const std::uint64_t blockStart = impl->frames.load(std::memory_order_relaxed);
+    {
+        const double rate = static_cast<double>(device->sampleRate);
+        const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+        const double offset = seconds - static_cast<double>(blockStart) / rate;
+        if (!impl->clockOffsetSet) {
+            impl->clockOffset.store(offset, std::memory_order_relaxed);
+            impl->clockOffsetSet = true;
+        } else {   // slowly: the callbacks wake late by a little, now and then by more
+            const double was = impl->clockOffset.load(std::memory_order_relaxed);
+            impl->clockOffset.store(was + 0.01 * (offset - was), std::memory_order_relaxed);
+        }
+    }
+    // Events whose frame has come (or that have none) play at the block start; the others wait
+    // for theirs. liquidsfz needs each slot's events in time order, so the ones falling due in
+    // this block are sorted by frame - and, on one frame, by the order they were pushed in.
     NoteEvent event;
     while (impl->events.pop(event)) {
-        if (event.delay == 0 || impl->pendingCount == impl->pending.size())
+        if (event.at != 0 && event.at < blockStart) {   // asked for a frame already gone: count it
+            impl->late.fetch_add(1, std::memory_order_relaxed);
+            const auto by = static_cast<std::uint32_t>(std::min<std::uint64_t>(blockStart - event.at, 0xFFFFFFFFu));
+            if (by > impl->lateFrames.load(std::memory_order_relaxed)) impl->lateFrames.store(by, std::memory_order_relaxed);
+        }
+        if (event.at <= blockStart || impl->pendingCount == impl->pending.size())
             impl->dispatch(event, 0);
         else
             impl->pending[impl->pendingCount++] = event;
     }
-    std::array<NoteEvent, 512>& due = impl->due;
+    std::array<NoteEvent, 4096>& due = impl->due;
     std::size_t dueCount = 0;
+    const std::uint64_t blockEnd = blockStart + frameCount;
     for (std::size_t i = 0; i < impl->pendingCount;) {
         NoteEvent& p = impl->pending[i];
-        if (p.delay < frameCount) {
+        if (p.at < blockEnd) {
             due[dueCount++] = p;
             p = impl->pending[--impl->pendingCount];  // swap-remove; order is restored below
         } else {
-            p.delay -= frameCount;
             ++i;
         }
     }
     std::sort(due.begin(), due.begin() + static_cast<std::ptrdiff_t>(dueCount),
-              [](const NoteEvent& a, const NoteEvent& b) { return a.delay < b.delay; });
+              [](const NoteEvent& a, const NoteEvent& b) { return a.at != b.at ? a.at < b.at : static_cast<std::int32_t>(a.order - b.order) < 0; });
     for (std::size_t i = 0; i < dueCount; ++i)
-        impl->dispatch(due[i], due[i].delay);
+        impl->dispatch(due[i], due[i].at > blockStart ? static_cast<unsigned int>(due[i].at - blockStart) : 0u);
 
     float* out = static_cast<float*>(output);
     const ma_uint32 channels = device->playback.channels;
     StageClock& clock = impl->stages;
     clock.lap(0);  // events
     impl->mixer.beginBlock(frameCount);
+    // the core's LFOs and envelopes for this block, on the transport's beat, and their routes
+    // into the effect slots that run below
+    {
+        const TransportLine::Snapshot ln = impl->line.read();
+        const double rate = std::max(1.0, static_cast<double>(device->sampleRate));
+        const double beatNow = ln.tickAt(static_cast<std::int64_t>(blockStart)) / TransportLine::ppqn;
+        impl->blockBeat = beatNow;
+        impl->blockBeatsPerFrame = std::max(20.0, ln.bpm) / 60.0 / rate;
+        impl->blockRunning = ln.running;
+        impl->mods.process(frameCount, beatNow, impl->blockBeatsPerFrame, ln.running);
+        for (const ModEngine::Route& r : impl->mods.route) {
+            const int source = r.source.load(std::memory_order_relaxed), slot = r.slot.load(std::memory_order_relaxed);
+            if (source < 0 || source >= ModEngine::sourceCount || slot < 0) continue;
+            if (slot >= ChannelMixer::slotCount) {   // past the effect slots: a drone's values
+                if (slot - ChannelMixer::slotCount < Engine::droneCount)
+                    impl->drones[static_cast<std::size_t>(slot - ChannelMixer::slotCount)].setMod(r.param.load(std::memory_order_relaxed),
+                                                                                                 r.depth.load(std::memory_order_relaxed), impl->mods.buffer(source));
+                continue;
+            }
+            impl->mixer.setSlotMod(slot, r.param.load(std::memory_order_relaxed), r.depth.load(std::memory_order_relaxed), impl->mods.buffer(source));
+        }
+    }
+    // the drones start on their own core now, while the rest is rendered here
+    impl->droneWorker.kick(frameCount, impl->blockBeat, impl->blockBeatsPerFrame, impl->blockRunning, impl->mixer.inputLeft(), impl->mixer.inputRight());
     clock.lap(1);  // input share
     impl->sfz.render(out, frameCount, channels);        // into miniaudio's pre-silenced buffer, through the mixer
     clock.lap(2);  // sampler (and its tracks' mixer work)
@@ -255,15 +425,57 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
     // compressor, fader and pan (its LEVEL and PAN), sends, meter; an idle one is skipped there
     for (int v = 0; v < tb303Count; ++v) {
         const ma_uint32 n = std::min<ma_uint32>(frameCount, static_cast<ma_uint32>(impl->tb303Buffer.size()));
-        impl->tb303[static_cast<std::size_t>(v)].render(impl->tb303Buffer.data(), n, impl->tb303Input.data());
+        Tb303& tb = impl->tb303[static_cast<std::size_t>(v)];
+        tb.render(impl->tb303Buffer.data(), n, impl->tb303Input.data(), blockStart);
+        if (!tb.isEnabled())
+            continue;   // switched off: its track (inserts, EQ, compressor) skipped too
         std::copy_n(impl->tb303Buffer.data(), n, impl->tb303Left.data());
         std::copy_n(impl->tb303Buffer.data(), n, impl->tb303Right.data());
         impl->mixer.addTrack(ChannelMixer::tb303Track(v), impl->tb303Left.data(), impl->tb303Right.data(), n, out, channels);
     }
-    impl->mixer.addInput(out, frameCount, channels);    // the input, if its fader or a send is up
+    // the looper's racks, each through its own mixer track
+    for (int r = 0; r < Looper::maxRacks; ++r) {
+        if (!impl->looper.rackActive(r))
+            continue;
+        const ma_uint32 n = std::min<ma_uint32>(frameCount, static_cast<ma_uint32>(impl->loopLeft.size()));
+        impl->looper.render(r, impl->loopLeft.data(), impl->loopRight.data(), n);
+        impl->mixer.addTrack(ChannelMixer::loopTrack(r), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
+    }
+    // the CHIP slots, each through its own mixer track
+    for (int s = 0; s < ChipRack::slots; ++s) {
+        const ma_uint32 n = std::min<ma_uint32>(frameCount, static_cast<ma_uint32>(impl->loopLeft.size()));
+        if (impl->chips.render(s, impl->loopLeft.data(), impl->loopRight.data(), n, blockStart))
+            impl->mixer.addTrack(ChannelMixer::chipTrack(s), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
+    }
+    // the drones, each through its mixer track, as their thread rendered them
+    impl->droneWorker.join();
+    for (int i = 0; i < Engine::droneCount; ++i) {
+        const std::size_t k = static_cast<std::size_t>(i);
+        if (impl->droneWorker.sounding[k])
+            impl->mixer.addTrack(ChannelMixer::droneTrack(i), impl->droneWorker.left[k].data(), impl->droneWorker.right[k].data(),
+                                 impl->droneWorker.frames, out, channels);
+    }
+    // the audio inputs: a strip per channel, or per linked pair, each through its mixer track
+    {
+        const int inputs = impl->mixer.inputChannels();
+        const unsigned links = impl->inputLinks.load(std::memory_order_relaxed);
+        const ma_uint32 n = std::min<ma_uint32>(frameCount, static_cast<ma_uint32>(impl->loopLeft.size()));
+        for (int c = 0; c < std::min(inputs, ChannelMixer::inputTracks); ++c) {
+            bool stereo = false;
+            if (!ChannelMixer::inputStrip(c, inputs, links, stereo)) continue;
+            const float* a = impl->mixer.inputChannel(c);
+            const float* b = stereo ? impl->mixer.inputChannel(c + 1) : a;
+            std::copy_n(a, n, impl->loopLeft.data());
+            std::copy_n(b, n, impl->loopRight.data());
+            impl->mixer.addTrack(ChannelMixer::inputTrack(c), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
+        }
+    }
     impl->mixer.endBlock(out, frameCount, channels);    // the send buses
     clock.lap(4);  // buses
     impl->mixer.processMaster(out, frameCount, channels);
+    // the looper hears the input and the output, just made, and moves its beat clock on
+    impl->looper.capture(impl->mixer.inputLeft(), impl->mixer.inputRight(), out, frameCount, channels);
+    impl->looper.endBlock(frameCount, blockStart);
     clock.lap(5);  // master
     impl->analysis.process(out, frameCount, channels);  // levels for the visualizer
     clock.lap(6);  // analysis
@@ -277,6 +489,7 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
 
 void Engine::Impl::captureCallback(ma_device* device, void* output, const void* input, ma_uint32 frameCount)
 {
+    REALTIME_ONCE(realtime::inputPriority, "audio input callback");
     (void)output;
     auto* impl = static_cast<Impl*>(device->pUserData);
     const float* in = static_cast<const float*>(input);
@@ -297,6 +510,8 @@ void Engine::Impl::captureCallback(ma_device* device, void* output, const void* 
     clock.framesSeen.fetch_add(frameCount, std::memory_order_relaxed);
 }
 
+static ma_result initDevice(ma_context& context, ma_device_config& config, ma_device& device);   // below
+
 void Engine::Impl::openCapture(unsigned int sampleRate)
 {
     closeCapture();
@@ -310,7 +525,9 @@ void Engine::Impl::openCapture(unsigned int sampleRate)
     bool found = false;
     if (ma_context_get_devices(&context, &playback, &playbackCount, &inputs, &inputCount) == MA_SUCCESS) {
         for (ma_uint32 i = 0; i < inputCount && !found; ++i) {
-            const char* wanted = inputName.empty() ? device.playback.name : inputName.c_str();
+            // the playing card's own input (by its listed name: opened exclusively, the device
+            // itself goes by a generic one)
+            const char* wanted = !inputName.empty() ? inputName.c_str() : !playbackCard.empty() ? playbackCard.c_str() : device.playback.name;
             if (std::strcmp(inputs[i].name, wanted) == 0) {
                 id = inputs[i].id;
                 found = true;
@@ -320,13 +537,13 @@ void Engine::Impl::openCapture(unsigned int sampleRate)
 
     ma_device_config config = ma_device_config_init(ma_device_type_capture);
     config.capture.format = ma_format_f32;
-    config.capture.channels = 2;
+    config.capture.channels = 0;   // as many as the interface has: each a strip, or a linked pair one
     config.capture.pDeviceID = found ? &id : nullptr;
     config.sampleRate = sampleRate;
     config.periodSizeInMilliseconds = 20;  // only meters listen: no need for a tight period
     config.dataCallback = &Impl::captureCallback;
     config.pUserData = this;
-    if (ma_device_init(&context, &config, &capture) != MA_SUCCESS) {
+    if (initDevice(context, config, capture) != MA_SUCCESS) {
         std::fprintf(stderr, "engine: no audio input\n");
         return;
     }
@@ -338,7 +555,9 @@ void Engine::Impl::openCapture(unsigned int sampleRate)
         closeCapture();
         return;
     }
-    std::printf("engine: audio input -> %s (%u Hz, %u ch)\n", capture.capture.name, capture.sampleRate, capture.capture.channels);
+    // by the card's listed name: opened exclusively, the device itself is "Capture Device"
+    std::printf("engine: audio input -> %s (%u Hz, %u ch)\n", found ? (inputName.empty() ? playbackCard.c_str() : inputName.c_str()) : capture.capture.name,
+                capture.sampleRate, capture.capture.channels);
 }
 
 void Engine::Impl::closeCapture()
@@ -376,6 +595,9 @@ void Engine::Impl::dispatch(const NoteEvent& event, unsigned int frame)
 
 Engine::Engine() : impl(std::make_unique<Impl>())
 {
+    impl->droneWorker.start(impl->drones);   // the drones' thread, waiting for the first block
+    for (Tb303& tb : impl->tb303) tb.setLine(&impl->line);
+    impl->looper.setLine(&impl->line);
     impl->sfz.setMixer(&impl->mixer);
     impl->drums.setMixer(&impl->mixer);
 }
@@ -407,6 +629,20 @@ static bool isGadget(const ma_device_info& info)
     return std::strstr(info.name, "UAC2") != nullptr;
 }
 
+/// @brief Open a device on the card itself (ALSA hw: rather than the shared dmix / dsnoop,
+///        whose fixed 1024-frame periods put 64 ms between a rendered frame and the speaker),
+///        and only if the card will not have that, shared.
+static ma_result initDevice(ma_context& context, ma_device_config& config, ma_device& device)
+{
+    config.playback.shareMode = ma_share_mode_exclusive;
+    config.capture.shareMode = ma_share_mode_exclusive;
+    if (ma_device_init(&context, &config, &device) == MA_SUCCESS)
+        return MA_SUCCESS;
+    config.playback.shareMode = ma_share_mode_shared;
+    config.capture.shareMode = ma_share_mode_shared;
+    return ma_device_init(&context, &config, &device);
+}
+
 static std::string openFirstCard(ma_context& context, ma_device_config& config, ma_device_id& id,
                                  ma_device& device)
 {
@@ -419,7 +655,7 @@ static std::string openFirstCard(ma_context& context, ma_device_config& config, 
             continue;
         id = playback[i].id;
         config.playback.pDeviceID = &id;
-        if (ma_device_init(&context, &config, &device) == MA_SUCCESS)
+        if (initDevice(context, config, device) == MA_SUCCESS)
             return playback[i].name;
     }
     config.playback.pDeviceID = nullptr;
@@ -446,10 +682,14 @@ bool Engine::start(const Config& config)
     deviceConfig.playback.channels = config.channels;
     deviceConfig.sampleRate = config.sampleRate;
     deviceConfig.performanceProfile = ma_performance_profile_low_latency;
+    // a fixed, short period: 128 frames (2.7 ms at 48 kHz) three deep, unless GROOVECAN_PERIOD
+    // says otherwise - the audio thread runs SCHED_FIFO, so it is woken on time for it
+    deviceConfig.periodSizeInFrames = periodFrames();
+    deviceConfig.periods = 3;
     deviceConfig.dataCallback = &Impl::callback;
     deviceConfig.pUserData = impl.get();
     std::string fallbackCard;
-    if (ma_device_init(&impl->context, &deviceConfig, &impl->device) != MA_SUCCESS) {
+    if (initDevice(impl->context, deviceConfig, impl->device) != MA_SUCCESS) {
         ma_device_id cardId{};
         fallbackCard = openFirstCard(impl->context, deviceConfig, cardId, impl->device);
         if (fallbackCard.empty()) {
@@ -460,11 +700,18 @@ bool Engine::start(const Config& config)
         std::fprintf(stderr, "engine: default device would not open, using %s\n", fallbackCard.c_str());
     }
     impl->deviceReady = true;
+    // what a rendered frame waits to be heard: the device's periods
+    impl->outputLatency.store(static_cast<double>(impl->device.playback.internalPeriodSizeInFrames) *
+                                  static_cast<double>(impl->device.playback.internalPeriods) /
+                                  static_cast<double>(std::max<ma_uint32>(1, impl->device.sampleRate)),
+                              std::memory_order_relaxed);
+    impl->clockOffsetSet = false;
 
     activeSampleRate = impl->device.sampleRate;
     activeChannels = impl->device.playback.channels;
     impl->requested = config;
     impl->audioIndex = -1;
+    impl->playbackCard = !fallbackCard.empty() ? fallbackCard : std::string(impl->device.playback.name);
     if (!fallbackCard.empty()) {  // show the card actually playing as the selected one
         const std::vector<AudioDevice> devices = audioDevices();
         for (std::size_t i = 0; i < devices.size(); ++i)
@@ -477,6 +724,10 @@ bool Engine::start(const Config& config)
     impl->drums.setSampleRate(activeSampleRate);
     for (Tb303& tb : impl->tb303) tb.setSampleRate(activeSampleRate);
     impl->mixer.setSampleRate(activeSampleRate);
+    impl->looper.prepare(activeSampleRate);   // its ring, while the device is not running
+    impl->mods.prepare(activeSampleRate);
+    for (Drone& d : impl->drones) d.prepare(activeSampleRate);
+    impl->chips.setSampleRate(activeSampleRate);
     impl->analysis.setSampleRate(activeSampleRate);
     impl->outputMeter.setSampleRate(activeSampleRate);
     impl->outputLoudness.configure(activeSampleRate, activeChannels);
@@ -496,7 +747,9 @@ bool Engine::start(const Config& config)
     }
 
     running = true;
-    std::printf("engine: audio %u Hz, %u ch (miniaudio ALSA)\n", activeSampleRate, activeChannels);
+    std::printf("engine: audio %u Hz, %u ch (miniaudio ALSA), period %u frames x %u (%.1f ms)\n", activeSampleRate, activeChannels,
+                impl->device.playback.internalPeriodSizeInFrames, impl->device.playback.internalPeriods,
+                1000.0 * impl->device.playback.internalPeriodSizeInFrames * impl->device.playback.internalPeriods / std::max(1u, activeSampleRate));
     applyPersistedSelection();
     if (!impl->captureReady)  // otherwise the persisted device already opened its input
         impl->openCapture(activeSampleRate);
@@ -538,38 +791,54 @@ void Engine::unloadSfz(int slot)
     impl->sfz.unloadInstrument(slot);
 }
 
+std::uint64_t Engine::frameIn(double delaySeconds) const
+{
+    return delaySeconds <= 0.0 ? 0 : impl->frames.load(std::memory_order_relaxed) + delayFrames(delaySeconds, activeSampleRate);
+}
+
 void Engine::sampleNoteOn(int slot, int key, int velocity, double delaySeconds)
 {
-    impl->events.push(NoteEvent{NoteEvent::Type::on, slot, key, velocity, delayFrames(delaySeconds, activeSampleRate)});
+    sampleNoteOnAt(slot, key, velocity, frameIn(delaySeconds));
+}
+
+void Engine::sampleNoteOnAt(int slot, int key, int velocity, std::uint64_t frame)
+{
+    NoteEvent e{NoteEvent::Type::on, slot, key, velocity, frame, 0, {}, 0.0f};
+    impl->push(e);
 }
 
 void Engine::sampleNoteOff(int slot, int key)
 {
-    impl->events.push(NoteEvent{NoteEvent::Type::off, slot, key, 0, 0});
+    impl->push(NoteEvent{NoteEvent::Type::off, slot, key, 0, 0, 0, {}, 0.0f});
 }
 
-void Engine::sampleCc(int slot, int cc, int value)
+void Engine::sampleCc(int slot, int cc, int value, std::uint64_t frame)
 {
-    impl->events.push(NoteEvent{NoteEvent::Type::cc, slot, cc, value, 0});
+    impl->push(NoteEvent{NoteEvent::Type::cc, slot, cc, value, frame, 0, {}, 0.0f});
 }
 
-void Engine::samplePitchBend(int slot, int value)
+void Engine::samplePitchBend(int slot, int value, std::uint64_t frame)
 {
-    impl->events.push(NoteEvent{NoteEvent::Type::bend, slot, std::clamp(value, 0, 16383), 0, 0});
+    impl->push(NoteEvent{NoteEvent::Type::bend, slot, std::clamp(value, 0, 16383), 0, frame, 0, {}, 0.0f});
 }
 
 void Engine::drumHit(int voice, DrumSynth::Hit hit, double gateSeconds, double delaySeconds)
+{
+    drumHitAt(voice, hit, gateSeconds, frameIn(delaySeconds));
+}
+
+void Engine::drumHitAt(int voice, DrumSynth::Hit hit, double gateSeconds, std::uint64_t frame)
 {
     hit.gate = delayFrames(gateSeconds, activeSampleRate);
     NoteEvent event;
     event.type = NoteEvent::Type::drum;
     event.slot = voice;
-    event.delay = delayFrames(delaySeconds, activeSampleRate);
+    event.at = frame;
     event.hit = hit;
-    impl->events.push(event);
+    impl->push(event);
 }
 
-void Engine::inputMod(int track, int mode, float depth, double lengthSeconds)
+void Engine::inputMod(int track, int mode, float depth, double lengthSeconds, std::uint64_t frame)
 {
     if (mode <= 0)
         return;
@@ -581,11 +850,13 @@ void Engine::inputMod(int track, int mode, float depth, double lengthSeconds)
     on.key = mode;
     on.value = static_cast<int>(id);
     on.amount = depth;
-    impl->events.push(on);
+    on.at = frame;
+    impl->push(on);
     NoteEvent off = on;
     off.type = NoteEvent::Type::modOff;
-    off.delay = std::max<std::uint32_t>(1u, delayFrames(lengthSeconds, activeSampleRate));
-    impl->events.push(off);
+    const std::uint64_t start = frame > 0 ? frame : impl->frames.load(std::memory_order_relaxed);
+    off.at = start + std::max<std::uint32_t>(1u, delayFrames(lengthSeconds, activeSampleRate));
+    impl->push(off);
 }
 
 void Engine::setDrumParam(int voice, int param, float value)
@@ -625,6 +896,37 @@ void Engine::setTb303Step(int voice, int step, int key, int octave, bool accent,
 Tb303::Status Engine::tb303Status(int voice) const
 {
     return voice >= 0 && voice < tb303Count ? impl->tb303[static_cast<std::size_t>(voice)].status() : Tb303::Status{};
+}
+
+void Engine::setTb303Enabled(int voice, bool on)
+{
+    if (voice >= 0 && voice < tb303Count) impl->tb303[static_cast<std::size_t>(voice)].setEnabled(on);
+}
+
+Drone& Engine::drone(int index)
+{
+    return impl->drones[static_cast<std::size_t>(std::clamp(index, 0, droneCount - 1))];
+}
+
+ModEngine& Engine::mods()
+{
+    return impl->mods;
+}
+
+Looper& Engine::looper()
+{
+    return impl->looper;
+}
+
+ChipRack& Engine::chips()
+{
+    return impl->chips;
+}
+
+void Engine::tb303Note(int voice, int note, bool on, std::uint64_t frame)
+{
+    if (voice >= 0 && voice < tb303Count)
+        impl->tb303[static_cast<std::size_t>(voice)].liveNote(note, on, frame);
 }
 
 void Engine::setTb303Transport(bool running, double bpm)
@@ -698,6 +1000,29 @@ std::string Engine::loadReport()
 uint64_t Engine::framesRendered() const
 {
     return impl->frames.load(std::memory_order_relaxed);
+}
+
+TransportLine& Engine::transportLine() { return impl->line; }
+
+std::uint32_t Engine::takeLateEvents(std::uint32_t& mostFrames)
+{
+    mostFrames = impl->lateFrames.exchange(0, std::memory_order_relaxed);
+    return impl->late.exchange(0, std::memory_order_relaxed);
+}
+
+std::chrono::steady_clock::time_point Engine::heardAt(double frame) const
+{
+    const double rate = activeSampleRate > 0 ? static_cast<double>(activeSampleRate) : 48000.0;
+    const double seconds = impl->clockOffset.load(std::memory_order_relaxed) + frame / rate + impl->outputLatency.load(std::memory_order_relaxed);
+    return std::chrono::steady_clock::time_point(std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(seconds)));
+}
+
+void Engine::setInputLinks(unsigned links) { impl->inputLinks.store(links, std::memory_order_relaxed); }
+unsigned Engine::inputLinks() const { return impl->inputLinks.load(std::memory_order_relaxed); }
+int Engine::inputChannels() const { return running && impl->captureReady ? impl->mixer.inputChannels() : 0; }
+bool Engine::inputStrip(int channel, bool& stereo) const
+{
+    return ChannelMixer::inputStrip(channel, inputChannels(), inputLinks(), stereo);
 }
 
 Engine::BusLevels Engine::inputLevels() const
@@ -795,15 +1120,19 @@ bool Engine::setAudioDevice(int index)
     deviceConfig.playback.channels = impl->requested.channels;
     deviceConfig.sampleRate = impl->requested.sampleRate;
     deviceConfig.performanceProfile = ma_performance_profile_low_latency;
+    // a fixed, short period: 128 frames (2.7 ms at 48 kHz) three deep, unless GROOVECAN_PERIOD
+    // says otherwise - the audio thread runs SCHED_FIFO, so it is woken on time for it
+    deviceConfig.periodSizeInFrames = periodFrames();
+    deviceConfig.periods = 3;
     deviceConfig.dataCallback = &Impl::callback;
     deviceConfig.pUserData = impl.get();
     const bool pick = index >= 0 && index < static_cast<int>(impl->playbackInfos.size());
     deviceConfig.playback.pDeviceID = pick ? &impl->playbackInfos[index].id : nullptr;
 
-    if (ma_device_init(&impl->context, &deviceConfig, &impl->device) != MA_SUCCESS) {
+    if (initDevice(impl->context, deviceConfig, impl->device) != MA_SUCCESS) {
         // Fall back to the default device so audio is not left dead.
         deviceConfig.playback.pDeviceID = nullptr;
-        if (ma_device_init(&impl->context, &deviceConfig, &impl->device) != MA_SUCCESS) {
+        if (initDevice(impl->context, deviceConfig, impl->device) != MA_SUCCESS) {
             std::fprintf(stderr, "engine: setAudioDevice reopen failed\n");
             running = false;
             return false;
@@ -811,6 +1140,12 @@ bool Engine::setAudioDevice(int index)
         index = -1;
     }
     impl->deviceReady = true;
+    // what a rendered frame waits to be heard: the device's periods
+    impl->outputLatency.store(static_cast<double>(impl->device.playback.internalPeriodSizeInFrames) *
+                                  static_cast<double>(impl->device.playback.internalPeriods) /
+                                  static_cast<double>(std::max<ma_uint32>(1, impl->device.sampleRate)),
+                              std::memory_order_relaxed);
+    impl->clockOffsetSet = false;
     activeSampleRate = impl->device.sampleRate;
     activeChannels = impl->device.playback.channels;
     impl->analysis.setSampleRate(activeSampleRate);
@@ -818,6 +1153,10 @@ bool Engine::setAudioDevice(int index)
     impl->drums.setSampleRate(activeSampleRate);
     for (Tb303& tb : impl->tb303) tb.setSampleRate(activeSampleRate);
     impl->mixer.setSampleRate(activeSampleRate);
+    impl->looper.prepare(activeSampleRate);   // its ring, while the device is not running
+    impl->mods.prepare(activeSampleRate);
+    for (Drone& d : impl->drones) d.prepare(activeSampleRate);
+    impl->chips.setSampleRate(activeSampleRate);
     impl->outputMeter.setSampleRate(activeSampleRate);
     impl->outputLoudness.configure(activeSampleRate, activeChannels);
 
@@ -825,6 +1164,7 @@ bool Engine::setAudioDevice(int index)
         std::fprintf(stderr, "engine: setAudioDevice start failed\n");
         return false;
     }
+    impl->playbackCard = index >= 0 ? impl->playbackInfos[static_cast<std::size_t>(index)].name : std::string(impl->device.playback.name);
     impl->openCapture(activeSampleRate);
     impl->audioIndex = index;
     impl->audioName = index >= 0 ? impl->playbackInfos[index].name : std::string();

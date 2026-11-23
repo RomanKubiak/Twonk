@@ -160,6 +160,42 @@ int main()
         std::remove(file);
     }
 
+    {   // the registry grows and shrinks at run time; indexes stay, retired ones come back
+        Parameters reg;
+        reg.add("transport.tempo", "Tempo", ParamKind::real, 40, 300, 1, 120, ParamRole::tempo, 0);
+        reg.add("track.3.sample.cutoff", "Cutoff", ParamKind::real, 0, 1, 0.01f, 1, ParamRole::none, 3);
+        reg.add("chip.1.type", "Type", ParamKind::integer, 0, 20, 1, 0, ParamRole::chipType, 0);
+        ck("a parameter's folder comes from its id", reg.groupOf(reg.at(0)) == "TRANSPORT");
+        ck("a family from 1 is numbered as it is", reg.groupOf(reg.at(1)) == "TRACK 3" && reg.groupOf(reg.at(2)) == "CHIP 1");
+        reg.add("track.0.sample.cutoff", "Cutoff", ParamKind::real, 0, 1, 0.01f, 1, ParamRole::none, 0);
+        ck("a family from 0 counts from one", reg.groupOf(reg.at(1)) == "TRACK 4" && reg.groupOf(reg.at(3)) == "TRACK 1");
+        const std::uint64_t before = reg.layoutVersion();
+        Parameter& a = reg.add("ctrlr.evolver_1.cutoff", "Cutoff", ParamKind::integer, 0, 164, 1, 100, ParamRole::ctrlrParam, 16);
+        a.setGroup("CTRLR/EVOLVER 1/FILTER/LOWPASS");
+        Parameter& b = reg.add("ctrlr.evolver_2.cutoff", "Cutoff", ParamKind::integer, 0, 164, 1, 100, ParamRole::ctrlrParam, 16);
+        b.setGroup("CTRLR/EVOLVER 2/FILTER/LOWPASS");
+        reg.add("ctrlr.evolver_1.program", "Program", ParamKind::integer, 0, 127, 1, 0, ParamRole::ctrlrProgram, 0).setGroup("CTRLR/EVOLVER 1");
+        ck("adding changes the layout version", reg.layoutVersion() != before);
+        ParamFolder tree = reg.tree();
+        const ParamFolder* lowpass = tree.find("CTRLR/EVOLVER 1/FILTER/LOWPASS");
+        ck("the tree has the folders the groups name", lowpass && lowpass->params.size() == 1 && lowpass->params[0] == 4);
+        ck("a folder counts what is under it", tree.find("CTRLR") && tree.find("CTRLR")->total() == 3 && tree.find("CTRLR/EVOLVER 1")->total() == 2);
+        ck("folders keep the order they first appear in", tree.folders.size() == 5 && tree.folders[0].name == "TRANSPORT" && tree.folders[4].name == "CTRLR");
+        a.set(42);
+        ck("retire takes it out", reg.retire("ctrlr.evolver_1.cutoff") && !reg.find("ctrlr.evolver_1.cutoff") && a.retired());
+        ck("and out of the tree", reg.tree().find("CTRLR/EVOLVER 1/FILTER") == nullptr);
+        ck("but nothing moves", reg.count() == 7 && &reg.at(4) == &a && &reg.at(5) == &b);
+        const auto sources = ModMatrix::sources(reg);
+        ck("nor is it a mod source any more",
+           std::none_of(sources.begin(), sources.end(), [](const ModMatrix::Endpoint& e) { return e.key == "param:ctrlr.evolver_1.cutoff"; }));
+        Parameter& again = reg.add("ctrlr.evolver_1.cutoff", "Cutoff", ParamKind::integer, 0, 164, 1, 100, ParamRole::ctrlrParam, 16);
+        ck("the same id comes back as the same parameter", &again == &a && !a.retired() && reg.count() == 7 && reg.find("ctrlr.evolver_1.cutoff") == &a);
+        ck("at its default", a.intValue() == 100);
+        reg.retire("ctrlr.evolver_1.cutoff");
+        Parameter& other = reg.add("ctrlr.evolver_1.cutoff", "Cutoff", ParamKind::integer, 0, 127, 1, 64, ParamRole::ctrlrParam, 3);
+        ck("made again differently, it is a new one", &other != &a && reg.count() == 8 && reg.find("ctrlr.evolver_1.cutoff") == &other);
+    }
+
     std::printf("\n%s\n", fails ? "FAILURES" : "all ok");
     return fails ? 1 : 0;
 }

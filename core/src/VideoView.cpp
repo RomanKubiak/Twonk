@@ -5,7 +5,9 @@
 #include "ModSources.hpp"
 #include "Parameters.hpp"
 #include "Theme.hpp"
+#include "VideoCapture.hpp"
 #include "VideoControl.hpp"
+#include <SDL.h>
 #include "Widgets.hpp"
 
 #include <algorithm>
@@ -57,10 +59,70 @@ void valueText(char* out, std::size_t size, float v)
 
 }  // namespace
 
-VideoView::VideoView(VideoControl& video, ModSources& sources)
+VideoView::VideoView(VideoControl& video, ModSources& sources, VideoCapture& grabber)
     : video(video)
     , sources(sources)
+    , grabber(grabber)
 {
+}
+
+VideoView::~VideoView()
+{
+    if (texture) SDL_DestroyTexture(texture);
+}
+
+void VideoView::drawPreview(ImVec2 pos, ImVec2 size)
+{
+    const ImVec4 in = widgets::groupBox(pos, size, "GRABBER  -  the Zero's composite output");
+    ImDrawList* d = ImGui::GetWindowDrawList();
+    const VideoCapture::Status st = grabber.status();
+    // the picture: the newest frame into the texture, drawn 3:2 as the grabber gives it
+    if (renderer && grabber.latest(pixels, textureW, textureH, seenFrame)) {
+        int tw = 0, th = 0;
+        if (texture) SDL_QueryTexture(texture, nullptr, nullptr, &tw, &th);
+        if (!texture || tw != textureW || th != textureH) {
+            if (texture) SDL_DestroyTexture(texture);
+            texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STREAMING, textureW, textureH);
+        }
+        if (texture) SDL_UpdateTexture(texture, nullptr, pixels.data(), textureW * 4);
+    }
+    const float aspect = textureW > 0 && textureH > 0 ? static_cast<float>(textureW) / static_cast<float>(textureH) : 1.5f;
+    const float statsH = Theme::px(150.0f);
+    float pw = in.z - in.x, ph = pw / aspect;
+    if (ph > in.w - in.y - statsH) ph = in.w - in.y - statsH, pw = ph * aspect;
+    const ImVec2 p0(in.x + (in.z - in.x - pw) * 0.5f, in.y), p1(p0.x + pw, p0.y + ph);
+    d->AddRectFilled(p0, p1, IM_COL32(8, 8, 10, 255), Theme::px(4.0f));
+    if (texture && st.open)
+        d->AddImage(static_cast<ImTextureID>(reinterpret_cast<std::intptr_t>(texture)), p0, p1);
+    // what is wrong, over the picture, in plain words
+    const bool black = st.open && st.frames > 0 && st.lumaMax < 24.0f;
+    const char* verdict = !st.open ? "NO GRABBER" : st.frames == 0 || st.fps < 1.0 ? "NO FRAMES" : black ? "NO SIGNAL  -  the frames are pure black" : nullptr;
+    if (verdict)
+        widgets::textCentered(p0, p1, verdict, Theme::px(18.0f), IM_COL32(240, 120, 90, 255));
+
+    // the numbers: device, format, rate, brightness - and the brightness histogram
+    const float sy = p1.y + Theme::px(8.0f);
+    char line[160];
+    if (st.open)
+        std::snprintf(line, sizeof line, "%s  %s  %s  %.1f fps  %llu frames", st.device.c_str(), st.card.c_str(), st.format.c_str(), st.fps,
+                      static_cast<unsigned long long>(st.frames));
+    else
+        std::snprintf(line, sizeof line, "%s", st.error.empty() ? "starting..." : st.error.c_str());
+    widgets::textLeft(ImVec2(in.x, sy), ImVec2(in.z, sy + Theme::px(18.0f)), line, Theme::px(12.0f), Theme::ink(Theme::textAlpha));
+    std::snprintf(line, sizeof line, "LUMA  min %.0f  mean %.1f  max %.0f   (black is 16, white 235)", st.lumaMin, st.lumaMean, st.lumaMax);
+    widgets::textLeft(ImVec2(in.x, sy + Theme::px(20.0f)), ImVec2(in.z, sy + Theme::px(38.0f)), line, Theme::px(12.0f), Theme::ink(Theme::labelAlpha));
+    const ImVec2 h0(in.x, sy + Theme::px(44.0f)), h1(in.z, in.w);
+    d->AddRectFilled(h0, h1, Theme::ink(Theme::idleAlpha * 0.9f), Theme::px(4.0f));
+    const float bw = (h1.x - h0.x) / static_cast<float>(st.histogram.size());
+    for (std::size_t i = 0; i < st.histogram.size(); ++i) {
+        const float h = (h1.y - h0.y - Theme::px(4.0f)) * st.histogram[i];
+        d->AddRectFilled(ImVec2(h0.x + bw * static_cast<float>(i) + 1.0f, h1.y - h), ImVec2(h0.x + bw * static_cast<float>(i + 1) - 1.0f, h1.y),
+                         Theme::accent(0.85f));
+    }
+    for (const float level : {16.0f, 235.0f}) {   // video black and white
+        const float x = h0.x + (h1.x - h0.x) * level / 256.0f;
+        d->AddLine(ImVec2(x, h0.y), ImVec2(x, h1.y), Theme::ink(Theme::labelAlpha), 1.0f);
+    }
 }
 
 void VideoView::editSlot(int slot)
@@ -80,9 +142,17 @@ void VideoView::draw(ImVec2 pos, ImVec2 size)
         shownShader = shaderIndex;
     const int slot = video.current() ? editingSlot : -1;  // snapshot: BACK can clear it mid-frame
 
+    drawnAt = ImGui::GetTime();
+    if (!grabber.running()) grabber.start();   // while this page is looked at (App stops it after)
     const float headerH = drawHeader(pos, size.x);
     const ImVec2 bodyPos(pos.x, pos.y + headerH);
-    const ImVec2 bodySize(size.x, size.y - headerH);
+    ImVec2 bodySize(size.x, size.y - headerH);
+    // the grabber's preview at the right, when there is room for it beside the parameters
+    if (previewShown && size.x > Theme::px(900.0f)) {
+        const float pw = std::min(size.x * 0.42f, Theme::px(760.0f));
+        drawPreview(ImVec2(pos.x + size.x - pw - Theme::px(8.0f), bodyPos.y + Theme::px(14.0f)), ImVec2(pw, bodySize.y - Theme::px(22.0f)));
+        bodySize.x -= pw + Theme::px(16.0f);
+    }
     if (slot >= 0)
         drawEditor(slot, bodyPos, bodySize);
     else
@@ -119,6 +189,10 @@ float VideoView::drawHeader(ImVec2 pos, float width)
     ImGui::SetCursorScreenPos(ImVec2(x, y));
     if (widgets::button("shaderlist", "LIST", ImVec2(Theme::px(70.0f), rowH), false, count == 0))
         shaderPickerOpen = true;
+    x += Theme::px(70.0f) + Theme::px(8.0f);
+    ImGui::SetCursorScreenPos(ImVec2(x, y));
+    if (widgets::button("preview", "GRABBER", ImVec2(Theme::px(110.0f), rowH), previewShown))
+        previewShown = !previewShown;
 
     // link status, right-aligned: a dot plus text
     const VideoControl::Link link = video.link();
@@ -421,7 +495,7 @@ void VideoView::drawSourcePicker(int slot, ImVec2 pos, ImVec2 size)
         const std::string& group = groups.empty() ? std::string() : groups[static_cast<std::size_t>(pickerGroup)];
         int n = 0;
         for (int i = 0; i < sources.count(); ++i) {
-            if (sources.at(i).group != group)
+            if (sources.at(i).group != group || !sources.listed(i))
                 continue;
             const ImVec2 cell(origin.x + static_cast<float>(n % cols) * (cellW + gap),
                               origin.y + static_cast<float>(n / cols) * (cellH + gap));

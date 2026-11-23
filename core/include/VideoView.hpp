@@ -2,8 +2,14 @@
 
 #include "View.hpp"
 
+#include <cstdint>
+#include <vector>
+
 class ModSources;
+class VideoCapture;
 class VideoControl;
+struct SDL_Renderer;
+struct SDL_Texture;
 
 /// @brief VIDEO screen: choose the Zero's shader and route modulation onto its parameters.
 ///
@@ -14,7 +20,12 @@ class VideoControl;
 class VideoView : public View {
 public:
     /// @brief Construct over the visualizer control and the source catalog (not owned).
-    VideoView(VideoControl& video, ModSources& sources);
+    VideoView(VideoControl& video, ModSources& sources, VideoCapture& grabber);
+    ~VideoView() override;
+    /// @brief The renderer its preview's texture is made on (the main screen's). Not owned.
+    void setRenderer(SDL_Renderer* r) { renderer = r; }
+    /// @brief When it was last drawn (ImGui time): the grabber runs only while it is looked at.
+    double lastDrawn() const { return drawnAt; }
 
     const char* name() const override { return "VJ"; }
     const char* alias() const override { return "video"; }   ///< what --view and the scripts call it
@@ -32,6 +43,8 @@ private:
     void drawSourcePicker(int slot, ImVec2 pos, ImVec2 size);  ///< @brief Grouped source list.
     /// @brief A slot's base-value slider with an accent marker at the live, modulated value.
     void baseSlider(const char* id, int slot, ImVec2 pos, ImVec2 size);
+    /// @brief The grabber's picture and what it measures - to see the Zero's output, or why not.
+    void drawPreview(ImVec2 pos, ImVec2 size);
 
     VideoControl& video;        ///< Visualizer control (not owned).
     ModSources& sources;        ///< Source catalog (not owned).
@@ -41,4 +54,12 @@ private:
     int pickerRoute = -1;       ///< Route the source picker edits, or -1 to add a new one.
     int pickerGroup = 0;        ///< Group shown in the source picker.
     int shownShader = -1;       ///< Shader the view last showed (to close the editor on a switch).
+    VideoCapture& grabber;      ///< The analog video grabber (not owned).
+    SDL_Renderer* renderer = nullptr;
+    SDL_Texture* texture = nullptr;
+    int textureW = 0, textureH = 0;
+    std::vector<std::uint8_t> pixels;
+    std::uint64_t seenFrame = 0;
+    double drawnAt = -100.0;
+    bool previewShown = true;   ///< the preview panel beside the parameters
 };

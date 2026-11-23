@@ -68,6 +68,13 @@ int main() {
         {Param::shLag,    [&] { return e.voicePatch(0).sh.lag; }},
         {Param::retrigMode, [&] { return static_cast<float>(e.voicePatch(0).retrig.mode); }},
         {Param::retrigDiv,  [&] { return static_cast<float>(e.voicePatch(0).retrig.div); }},
+        {Param::shVco1,     [&] { return e.voicePatch(0).sh.vco1Level; }},
+        {Param::shVco1Sqr,  [&] { return e.voicePatch(0).sh.vco1Square ? 1.0f : 0.0f; }},
+        {Param::shNoise,    [&] { return e.voicePatch(0).sh.noiseLevel; }},
+        {Param::shMod,      [&] { return e.voicePatch(0).sh.modLevel; }},
+        {Param::lfoDivision,    [&] { return static_cast<float>(e.voicePatch(0).lfo.div); }},
+        {Param::shDivision,     [&] { return static_cast<float>(e.voicePatch(0).sh.div); }},
+        {Param::retrigDivision, [&] { return static_cast<float>(e.voicePatch(0).retrig.div); }},
         {Param::driveModel, [&] { return static_cast<float>(e.voicePatch(0).drive.model); }},
         {Param::driveAmt,   [&] { return e.voicePatch(0).drive.drive; }},
         {Param::driveTone,  [&] { return e.voicePatch(0).drive.tone; }},
@@ -100,7 +107,12 @@ int main() {
         const float got = it->second();
         const float span = info.kind == ParamKind::continuous ? info.max - info.min : 1.0f;
         const float tol = std::fabs(span) / 65535.0f * 4.0f + 1e-6f;   // a few quanta
-        if (std::fabs(got - info.def) > tol) {
+        // an old DIV's default is read through the map onto the 17-step table
+        const int d = static_cast<int>(info.def + 0.5f);
+        const float def = info.id == Param::lfoDiv ? static_cast<float>(legacyLfoDivision(d))
+                        : (info.id == Param::shDiv || info.id == Param::retrigDiv) ? static_cast<float>(legacyDivision(d))
+                                                                                  : info.def;
+        if (std::fabs(got - def) > tol) {
             std::printf("%-20s default: engine %.5f, table says %.5f   FAIL\n",
                         info.label, got, info.def);
             fails++;
@@ -175,7 +187,11 @@ int main() {
                 e.setParam(voice, id, raw);
                 settle();
                 const float got = it->second();
-                if (static_cast<int>(got + 0.5f) != band) {
+                // the old six-way DIVs land on the 17-step table, where their timing put them
+                const int want = info.id == Param::lfoDiv ? legacyLfoDivision(band)
+                               : (info.id == Param::shDiv || info.id == Param::retrigDiv) ? legacyDivision(band)
+                                                                                         : band;
+                if (static_cast<int>(got + 0.5f) != want) {
                     std::printf("%-20s option %d came back as %.0f   FAIL\n",
                                 info.label, band, got);
                     fails++;

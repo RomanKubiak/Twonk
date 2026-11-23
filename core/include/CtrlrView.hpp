@@ -1,0 +1,143 @@
+#pragma once
+
+#include "CtrlrDevice.hpp"
+#include "View.hpp"
+
+#include <functional>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+class MidiHub;
+class Parameter;
+class Parameters;
+
+/// @brief The CTRLR page: editors for outboard gear over MIDI, each one a ctrlr6 device file.
+///
+/// The device files are found in ctrlr6/ (see CtrlrDevice.hpp for what one holds). The
+/// selector at the top left picks one and ADD makes an instance of it: as many as there are
+/// boxes (three Evolvers, each on its own port or channel). Every instance has its own MIDI
+/// OUT, channel and tab.
+///
+/// Every parameter of an instance is a parameter of the core, "ctrlr.<instance>.<param>"
+/// (and "ctrlr.<instance>.program"), listed in the folder CTRLR/<INSTANCE>/<page>/<panel>/<group>
+/// - so it is saved with the session, can be modulated, learnt and mapped. A knob only sets
+/// it; App hands every change, whoever made it, to @ref apply, which sends what the device
+/// file says. Removing the instance retires its parameters.
+///
+/// A page can be a front panel (sections, keys with LEDs, an LCD, knobs on the panel's own vars),
+/// and the device file's Lua hooks (onLoad, onVar, onParam, a key's tap and lit) change the
+/// panel through ui.* - bind a knob to another parameter, relabel, show and hide, write the
+/// display, turn the page - see CtrlrDevice.hpp.
+///
+/// The instances, where they send, their values and vars are also kept in a state file (ctrlr6.json
+/// in the prefs folder) and come back at the next start.
+class CtrlrView : public View {
+public:
+    CtrlrView(Parameters& params, MidiHub& hub) : params(params), hub(hub) {}
+    ~CtrlrView() override;
+
+    const char* name() const override { return "CTRLR"; }
+    const char* alias() const override { return "ctrlr"; }
+    TabColours tabColours() const override { return {{IM_COL32(232, 118, 40, 255), IM_COL32(150, 150, 146, 255), IM_COL32(60, 130, 230, 255)}, 3}; }
+    void draw(ImVec2 pos, ImVec2 size) override;
+
+    /// @brief Load the device files in @p devicesDir and the instances kept in @p statePath
+    ///        ("" keeps nothing: a screenshot run). After the fixed parameters are registered.
+    void setup(const std::string& devicesDir, const std::string& statePath);
+
+    /// @brief A changed parameter of an instance (ParamRole::ctrlrParam / ctrlrProgram): send it.
+    void apply(const Parameter& param);
+    /// @brief Every frame, whichever page is shown: who takes the MIDI clock, and the onTick hooks.
+    void frame();
+    /// @brief Send every value of every instance sending to @p destination (a board that has
+    ///        just turned up starts from its own defaults).
+    void sendAllTo(int destination);
+    /// @brief The instance of device @p deviceId on channel @p channel (1-16), made if there is
+    ///        none: for bringing an old session's patches across. @return its parameters'
+    ///        prefix ("ctrlr.oddy_1."), or "" when there is no such device file.
+    std::string instanceFor(const std::string& deviceId, int channel);
+    /// @brief Clock wanted on @p destination by any instance (CONFIG adds the devices' own).
+    bool wantsClock(int destination) const;
+    /// @brief Set every parameter of the instance of @p deviceId on @p channel (made if there is
+    ///        none) to what @p value gives for it; a negative answer leaves it. @return false
+    ///        when there is no such device file.
+    bool importValues(const std::string& deviceId, int channel, const std::function<int(const ctrlr::Param&)>& value);
+
+private:
+    friend class CtrlrHost;
+    // CtrlrHost reaches setVar, touched, hub and the instances
+    /// @brief What hooks changed about an element: shown or not (-1 as the file says), its
+    ///        label, the parameter it is bound to, its colour.
+    struct Override {
+        int shown = -1;
+        int dimmed = -1;                    ///< ui.dim: -1 as the file says
+        bool hasLabel = false, hasParam = false;
+        std::string label, param, colour;
+    };
+    /// @brief One controller of a device: where it sends, and its parameters.
+    struct Instance {
+        int device = 0;                     ///< into devices
+        std::string key;                    ///< "evolver_2": its parameters' ids are "ctrlr.<key>.<param>"
+        std::string name;                   ///< "EVOLVER 2"
+        int destination = 0;                ///< MidiHub's
+        int channel = 1;                    ///< 1-16
+        int page = 0, noteMap = 0;
+        std::vector<Parameter*> params;     ///< one per device parameter
+        Parameter* program = nullptr;       ///< when the device has programs
+        int octave = 2, held = -1;          ///< its keyboard
+        float pitch = 0.5f, mod = 0.0f;     ///< its wheels
+        std::map<std::string, int> vars;    ///< the panel's state (the device file's "vars")
+        std::map<std::string, Override> overrides;
+        std::string display[2];             ///< what hooks wrote on the LCD
+        int touchedParam = -1;              ///< the parameter last turned, for the LCD
+        bool clock = false;                 ///< MIDI clock to its MIDI OUT, following the transport
+        long long lastTick = -1;            ///< what its onTick hook last saw
+        int look = 0;                       ///< into the device's looks
+        int preset = 0;                     ///< the preset its picker shows
+    };
+
+    /// @brief A new instance of @p device, its parameters registered. @return it.
+    Instance& addInstance(int device, int number = 0);
+    void removeInstance(int index);
+    Instance* instanceOf(const Parameter& param);
+    void send(Instance& in, int param, int value);
+    void sendAll(Instance& in);
+    void loadState();
+    void saveState();
+    void touched();   ///< @brief Something to save changed.
+    /// @brief Run hook @p ref for instance @p index (an error is shown in the top bar).
+    void runHook(int index, int ref, int value);
+    bool lit(int index, int ref);   ///< @brief A key's "lit" script.
+    /// @brief Var @p name of instance @p index to @p value, and its onVar hook when it changed.
+    void setVar(int index, const std::string& name, int value);
+    /// @brief An instance's start: its onLoad hook, which sets up what its vars and values imply.
+    void startInstance(int index);
+    /// @brief A front-panel page (Page::absolute).
+    void drawFront(int index, const ctrlr::Page& page, ImVec2 pos, ImVec2 size);
+    void drawFrontKeyboard(Instance& in, ImVec2 pos, ImVec2 size, float scale, bool wheels, ImU32 accent);
+    /// @brief A panel of boxes in the look it names: flowed across, every row stretched to the
+    ///        width, every box @p boxHeight tall (0: only measure, returning the height they could take).
+    float drawPanel(Instance& in, const ctrlr::Panel& panel, int panelIndex, ImVec2 pos, ImVec2 size, float boxHeight);
+    void drawKeyboard(Instance& in, ImVec2 pos, ImVec2 size, ImU32 accent);
+    /// @brief Parameter @p param of instance @p index as its display shows @p value.
+    std::string textOf(int index, int param, int value);
+    /// @brief Load preset @p preset of the instance's device into instance @p index.
+    void loadPreset(int index, int preset);
+    /// @brief The instance's values as a new user preset. @return its index.
+    int savePreset(int index);
+    std::string presetsPath(const ctrlr::Device& d) const;   ///< where its user presets are kept
+
+    Parameters& params;
+    MidiHub& hub;
+    std::vector<std::unique_ptr<ctrlr::Device>> devices;
+    std::vector<std::string> errors;   ///< the files that did not load, and why
+    std::vector<Instance> instances;
+    int current = -1;                  ///< the instance shown
+    int chosen = 0;                    ///< the device the selector shows
+    std::string statePath;
+    bool dirty = false;
+    double changedAt = 0.0;
+    std::string lastError;
+};

@@ -1,6 +1,7 @@
 #include <cmath>
 
 #include "Engine.hpp"
+#include "ParamInfo.hpp"
 
 #include <cstring>
 
@@ -12,8 +13,6 @@ namespace odyssey {
 
 namespace {
 
-/// pulses-per-event for a division index (1/1,1/2,1/4,1/8,1/16,1/32 at 24 ppqn)
-constexpr std::uint32_t divPulses[6] = {96, 48, 24, 12, 6, 3};
 
 float f01(std::uint16_t v) { return static_cast<float>(v) / 65535.0f; }
 float frange(std::uint16_t v, float lo, float hi) { return lo + f01(v) * (hi - lo); }
@@ -91,7 +90,8 @@ void Engine::init() {
     chorus.init(static_cast<float>(sampleRate));
     bbd.init(static_cast<float>(sampleRate), 1.5f);     // up to 1.5 s in PSRAM
     bbd.set(0.3f, 0.35f, true, false);
-    clockPhase = 0.0f;
+    clockPulse = 0;
+    pulseFrac = 0.0f;
     clockInc = 0.0f;
 }
 
@@ -167,7 +167,8 @@ void Engine::apply(const Command& cmd) {
         case CmdKind::clockStart:
             clockRunning = true;
             clockPulses = 0;
-            clockPhase = 0.0f;
+            clockPulse = 0;
+            pulseFrac = 0.0f;
             havePulse = false;
             break;
         case CmdKind::clockStop:
@@ -276,14 +277,21 @@ void Engine::applyParam(std::uint8_t voice, std::uint16_t param, std::uint16_t v
         case Param::arR:      p.ar.release = flog(value, 0.001f, 6.0f); break;
         case Param::lfoRate:  p.lfo.rateHz = flog(value, 0.02f, 40.0f); break;
         case Param::lfoSync:  p.lfo.sync = value > 32767 ? LfoSync::midi : LfoSync::free; break;
-        case Param::lfoDiv:   p.lfo.div = choiceOf(value, 6); break;
+        case Param::lfoDiv:   p.lfo.div = static_cast<std::uint8_t>(legacyLfoDivision(choiceOf(value, 6))); break;   // an old session's
+        case Param::lfoDivision: p.lfo.div = static_cast<std::uint8_t>(choiceOf(value, divisionCount)); break;
         case Param::lfoWave:  p.lfo.wave = static_cast<LfoWave>(choiceOf(value, 5)); break;
         case Param::shSrc:    p.sh.source = static_cast<ModSrc>(choiceOf(value, static_cast<int>(ModSrc::count))); break;
         case Param::shClk:    p.sh.clock = static_cast<ShClock>(choiceOf(value, 3)); break;
-        case Param::shDiv:    p.sh.div = choiceOf(value, 6); break;
+        case Param::shDiv:    p.sh.div = static_cast<std::uint8_t>(legacyDivision(choiceOf(value, 6))); break;
+        case Param::shDivision: p.sh.div = static_cast<std::uint8_t>(choiceOf(value, divisionCount)); break;
+        case Param::shVco1:   p.sh.vco1Level = f01(value); break;
+        case Param::shVco1Sqr: p.sh.vco1Square = choiceOf(value, 2) == 1; break;
+        case Param::shNoise:  p.sh.noiseLevel = f01(value); break;
+        case Param::shMod:    p.sh.modLevel = f01(value); break;
         case Param::shLag:    p.sh.lag = f01(value); break;
         case Param::retrigMode: p.retrig.mode = value > 32767 ? RetrigMode::midi : RetrigMode::note; break;
-        case Param::retrigDiv:  p.retrig.div = choiceOf(value, 6); break;
+        case Param::retrigDiv:  p.retrig.div = static_cast<std::uint8_t>(legacyDivision(choiceOf(value, 6))); break;
+        case Param::retrigDivision: p.retrig.div = static_cast<std::uint8_t>(choiceOf(value, divisionCount)); break;
         case Param::driveModel: p.drive.model = static_cast<DriveModel>(choiceOf(value, 7)); break;
         case Param::driveAmt:   p.drive.drive = f01(value); break;
         case Param::driveTone:  p.drive.tone = f01(value); break;
@@ -313,11 +321,15 @@ void Engine::applyClockTick(std::uint32_t atUs) {
     lastPulseUs = atUs;
     havePulse = true;
     clockPulses++;
+    // the clock's position: the pulse it is on (within a cycle every division fits), and the
+    // way to the next one, filled in sample by sample at the measured rate
+    clockPulse = (clockPulse + 1) % divisionCycle;
+    pulseFrac = 0.0f;
     for (int i = 0; i < voiceCount; i++) {
         const Patch& p = voices[i].patch();
-        if (p.retrig.mode == RetrigMode::midi && (clockPulses % divPulses[p.retrig.div]) == 0)
+        if (p.retrig.mode == RetrigMode::midi && (clockPulses % divisionPulses[p.retrig.div % divisionCount]) == 0)
             retrigPending[i] = true;
-        if (p.sh.clock == ShClock::midi && (clockPulses % divPulses[p.sh.div]) == 0)
+        if (p.sh.clock == ShClock::midi && (clockPulses % divisionPulses[p.sh.div % divisionCount]) == 0)
             shPending[i] = true;
     }
 }
@@ -339,13 +351,11 @@ void Engine::renderBlock(float* left, float* right) {
     // the per-stage cost can be measured (see loadPercent / stageLoad).
     for (int n = 0; n < audioBlock; n++) {
         busL[n] = busR[n] = busChorus[n] = busDelay[n] = 0.0f;
-        if (clockRunning) {
-            clockPhase += clockInc;
-            if (clockPhase >= 1.0f) clockPhase -= 1.0f;
-            clockAt[n] = clockPhase;
-        } else {
-            clockAt[n] = clockPhase;
+        if (clockRunning) {   // a pulse's way along, never past the next one (it resets it)
+            pulseFrac += clockInc * 24.0f;
+            if (pulseFrac > 0.999f) pulseFrac = 0.999f;
         }
+        clockAt[n] = static_cast<float>(clockPulse) + pulseFrac;   // in pulses, 0 .. divisionCycle
     }
 
     std::uint32_t actives = 0;

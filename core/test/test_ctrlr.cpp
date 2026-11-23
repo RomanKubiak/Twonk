@@ -1,0 +1,303 @@
+// The ctrlr6 device files: every one in the repo loads, and the messages they build are the
+// ones the devices' manuals give. Plus the loader's checks, on files made up here.
+#include "CtrlrDevice.hpp"
+#include "ParamInfo.hpp"
+
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <map>
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <vector>
+
+namespace {
+int failures = 0;
+#define CHECK(c)                                                         \
+    do {                                                                 \
+        if (!(c)) {                                                      \
+            std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c);     \
+            ++failures;                                                  \
+        }                                                                \
+    } while (0)
+
+using Bytes = std::vector<unsigned char>;
+using Messages = std::vector<Bytes>;
+
+Messages build(const ctrlr::Device& d, const std::string& id, int value, int channel)
+{
+    Messages out;
+    std::string error;
+    const int p = d.find(id);
+    CHECK(p >= 0);
+    const bool ok = d.messages(p, value, channel, out, &error);
+    if (!ok) std::printf("  %s: %s\n", id.c_str(), error.c_str());
+    CHECK(ok);
+    return out;
+}
+
+/// @brief A panel that remembers what hooks did to it.
+struct FakeHost : ctrlr::HookHost {
+    const ctrlr::Device& d;
+    std::map<std::string, int> vars, values;
+    std::map<std::string, std::string> labels, binds, colours;
+    std::map<std::string, bool> shown;
+    std::string lines[2];
+    Messages sent;
+    explicit FakeHost(const ctrlr::Device& d) : d(d), vars(d.vars)
+    {
+        for (const ctrlr::Param& p : d.params) values[p.id] = p.def;
+        values["program"] = 0;
+    }
+    int var(const std::string& n) override { return vars[n]; }
+    void setVar(const std::string& n, int v) override
+    {
+        if (vars[n] == v) return;
+        vars[n] = v;
+        if (const auto h = d.onVar.find(n); h != d.onVar.end()) d.run(h->second, *this, v);
+    }
+    int param(const std::string& id) override { return values.count(id) ? values[id] : -1; }
+    void setParam(const std::string& id, int v) override { values[id] = v; }
+    std::map<std::string, bool> dims;
+    std::string lookName = "BLUE";
+    void dim(const std::string& e, bool on) override { dims[e] = on; }
+    std::string look() override { return lookName; }
+    void show(const std::string& e, bool on) override { shown[e] = on; }
+    void label(const std::string& e, const std::string& t) override { labels[e] = t; }
+    void bind(const std::string& e, const std::string& p) override { binds[e] = p; }
+    void colour(const std::string& e, const std::string& c) override { colours[e] = c; }
+    void display(int line, const std::string& t) override { lines[line - 1] = t; }
+    void page(const std::string&) override {}
+    void send(const std::vector<unsigned char>& b) override { sent.push_back(b); }
+    int channel() override { return 1; }
+    bool clocked = false;
+    void clock(bool on) override { clocked = on; }
+    long long ticks() override { return clocked ? 0 : -1; }
+    std::string instance() override { return "test_1"; }
+};
+
+std::unique_ptr<ctrlr::Device> loadText(const std::string& name, const std::string& text, std::string& error)
+{
+    const std::filesystem::path dir = std::filesystem::temp_directory_path() / "groovecan-test-ctrlr" / name;
+    std::filesystem::create_directories(dir);
+    const std::filesystem::path file = dir / (name + ".json");
+    std::ofstream(file) << text;
+    return ctrlr::load(file.string(), error);
+}
+}  // namespace
+
+int main()
+{
+    const std::vector<std::string> files = ctrlr::catalogue("../../ctrlr6");
+    CHECK(files.size() >= 3);
+    for (const std::string& f : files) {
+        std::string error;
+        const auto d = ctrlr::load(f, error);
+        if (!d) std::printf("  %s\n", error.c_str());
+        CHECK(d != nullptr);
+        if (d) {
+            std::printf("%-24s %3zu parameters, %zu pages, %s\n", d->name.c_str(), d->params.size(), d->pages.size(),
+                        d->resources.count("icon") ? "icon" : "no icon");
+            // every parameter, at every end, builds something
+            for (std::size_t p = 0; p < d->params.size(); ++p)
+                for (const int v : {d->params[p].min, d->params[p].max}) {
+                    Messages m;
+                    CHECK(d->messages(static_cast<int>(p), v, d->channel, m));
+                    CHECK(!m.empty());
+                }
+        }
+    }
+
+    std::string error;
+    // the Evolver: Program Parameter, F0 01 20 01 01 pp vl vh F7 (manual v3.2a)
+    if (const auto evo = ctrlr::load("../../ctrlr6/evolver/evolver.json", error)) {
+        CHECK(evo->params.size() == 193);   // 128, the Lua control, 64 sequencer steps
+        CHECK((build(*evo, "seq_2_step_3", 101, 1) == Messages{{0xF0, 0x01, 0x20, 0x01, 0x08, 18, 0x05, 0x06, 0xF7}}));
+        CHECK((build(*evo, "osc_2_fine_tune", 200, 1) == Messages{{0xF0, 0x01, 0x20, 0x01, 0x01, 0x05, 0x04, 0x06, 0xF7}}));   // clamped to 100: 0x64
+        CHECK((build(*evo, "filter_frequency", 164, 1) == Messages{{0xF0, 0x01, 0x20, 0x01, 0x01, 0x10, 0x04, 0x0A, 0xF7}}));
+        CHECK(evo->params[static_cast<std::size_t>(evo->find("lfo_1_shape"))].text(3) == "Square");
+        CHECK(evo->params[static_cast<std::size_t>(evo->find("filter_env_amount"))].text(99) == "+0");
+        // its front panel's hooks
+        FakeHost host(*evo);
+        std::string err;
+        evo->run(evo->onLoad, host, 0, &err);
+        if (!err.empty()) std::printf("  onLoad: %s\n", err.c_str());
+        CHECK(err.empty());
+        CHECK(host.labels["osc_shape"] == "Shape/PW" && host.binds["mod_src"] == "mod_1_source" && host.binds["misc_value"] == "voice_volume");
+        CHECK(host.labels["lpf"] == "LOW PASS FILTER - 4 POLE");
+        host.setVar("osc", 4);
+        CHECK(host.labels["osc_shape"] == "Shape" && host.labels["osc_kind"] == "Digital" && host.binds["osc_fm"] == "fm_3_4");
+        host.setVar("route", 3);   // a fixed route picked: the modulators show it
+        CHECK(host.vars["mod"] == 5 && host.labels["route_name"] == "Breath" && host.binds["mod_amt"] == "breath_amount");
+        host.setVar("transpose", 1);   // main parameter 3: 48
+        CHECK((host.sent.size() == 1 && host.sent[0] == Bytes{0xF0, 0x01, 0x20, 0x01, 0x09, 3, 0x00, 0x03, 0xF7}));
+        CHECK(host.lines[1] == "Transpose +1 oct");
+        // the Key Sync key: lit when the LFO's amount is past 100, a tap moves it across
+        const ctrlr::Page& front = evo->pages.front();
+        CHECK(front.absolute && front.name == "PANEL");
+        const auto keySync = std::find_if(front.elements.begin(), front.elements.end(), [](const ctrlr::Element& e) { return e.litRef >= 0 && e.tapRef >= 0 && e.id.empty(); });
+        CHECK(keySync != front.elements.end());
+        if (keySync != front.elements.end()) {
+            host.values["lfo_1_amount"] = 40;
+            CHECK(!evo->run(keySync->litRef, host, 0));
+            evo->run(keySync->tapRef, host, 0);
+            CHECK(host.values["lfo_1_amount"] == 140 && evo->run(keySync->litRef, host, 0));
+        }
+        // MIDI Sync: main parameter 7 to 2 (MIDI clock in), and the Core's clock on
+        host.sent.clear();
+        host.setVar("sync", 1);
+        CHECK(host.clocked && (host.sent.size() == 1 && host.sent[0] == Bytes{0xF0, 0x01, 0x20, 0x01, 0x09, 7, 0x02, 0x00, 0xF7}));
+        // the playing step: 16ths (6 clocks), so tick 36 is step 7; sequence 2 restarts at its 5th step
+        host.values["program_clock_divide"] = 6;
+        host.values["seq_2_step_5"] = 101;
+        evo->run(evo->onTick, host, 36, &err);
+        CHECK(err.empty() && host.colours["s1_7"] == "#ffc85a" && host.colours["s2_3"] == "#ffc85a");
+        evo->run(evo->onTick, host, 42, &err);
+        CHECK(host.colours["s1_7"].empty() && host.colours["s1_8"] == "#ffc85a" && host.colours["s2_4"] == "#ffc85a");
+        evo->run(evo->onTick, host, -1, &err);   // stopped: nothing lit
+        CHECK(host.colours["s1_8"].empty() && host.colours["s2_4"].empty());
+        // the Lua control: oscillators 1 and 2 at once
+        CHECK((build(*evo, "osc12_frequency", 48, 1) ==
+               Messages{{0xF0, 0x01, 0x20, 0x01, 0x01, 0x00, 0x00, 0x03, 0xF7}, {0xF0, 0x01, 0x20, 0x01, 0x01, 0x04, 0x00, 0x03, 0xF7}}));
+    } else {
+        std::printf("  %s\n", error.c_str());
+        CHECK(false);
+    }
+    // the D Station: controllers on its channel
+    if (const auto ds = ctrlr::load("../../ctrlr6/dstation/dstation.json", error)) {
+        CHECK(ds->channel == 10 && ds->programs == 40);
+        CHECK((build(*ds, "tr808_bass_drum_decay", 100, 10) == Messages{{0xB9, 25, 100}}));
+        CHECK((build(*ds, "tr909_ride_decay", 7, 1) == Messages{{0xB0, 119, 7}}));
+        CHECK(ds->params[static_cast<std::size_t>(ds->find("tr808_snare_drum_pan"))].text(64) == "+0");
+        CHECK(ds->noteMaps.size() == 2);
+    } else {
+        CHECK(false);
+    }
+    CHECK((ctrlr::Device::programChange(5, 3) == Bytes{0xC2, 5}));
+
+    // the other message types, and the loader's complaints
+    const std::string head = R"({"format":"ctrlr6","version":1,"device":{"id":"t","name":"T"},"midi":{"parameters":[)";
+    const std::string tail = R"(]},"ui":{"pages":[{"name":"P","panels":[{"title":"X","groups":[{"title":"G","controls":[{"param":"a"}]}]}]}]}})";
+    if (const auto t = loadText("types", head + R"({"id":"a","type":"nrpn","number":300,"max":1000},
+        {"id":"b","type":"cc14","number":1,"max":16383},{"id":"c","type":"pitchbend"},
+        {"id":"d","type":"sysex","sysex":["F0","7E","ch","pph","ppl","v7h","v7l","F7"],"number":200,"max":300},
+        {"id":"e","type":"sysex","script":"local s = 0 for i = 1, value do s = s + i end return {0xF0, channel, s % 128, 0xF7}"})" + tail, error)) {
+        CHECK((build(*t, "a", 700, 2) == Messages{{0xB1, 99, 2}, {0xB1, 98, 44}, {0xB1, 6, 5}, {0xB1, 38, 60}}));
+        CHECK((build(*t, "b", 300, 1) == Messages{{0xB0, 1, 2}, {0xB0, 33, 44}}));
+        CHECK((build(*t, "c", 8192, 1) == Messages{{0xE0, 0, 64}}));
+        CHECK((build(*t, "d", 300, 4) == Messages{{0xF0, 0x7E, 3, 1, 72, 2, 44, 0xF7}}));
+        CHECK((build(*t, "e", 10, 16) == Messages{{0xF0, 15, 55, 0xF7}}));
+    } else {
+        std::printf("  %s\n", error.c_str());
+        CHECK(false);
+    }
+    CHECK(!loadText("token", head + R"({"id":"a","type":"sysex","sysex":["F0","zz","F7"]})" + tail, error));
+    CHECK(error.find("zz") != std::string::npos);
+    CHECK(!loadText("lua", head + R"({"id":"a","type":"sysex","script":"return {"})" + tail, error));
+    CHECK(!loadText("param", head + R"({"id":"b"})" + tail, error));
+    CHECK(error.find("no such parameter") != std::string::npos);
+    CHECK(!loadText("escape", R"({"format":"ctrlr6","device":{},"midi":{"parameters":[{"id":"a"}]},"ui":{"resources":{"icon":"../../x.png"},)"
+                              R"("pages":[{"panels":[{"groups":[{"controls":[{"param":"a"}]}]}]}]}})", error));
+    CHECK(error.find("outside") != std::string::npos);
+    // a script reaches nothing outside: no io, no os
+    if (const auto t = loadText("sandbox", head + R"({"id":"a","type":"sysex","script":"io.open('/tmp/x','w') return {}"})" + tail, error)) {
+        Messages m;
+        CHECK(!t->messages(0, 1, 1, m, &error));
+    }
+
+    // a hook that never ends is stopped, and the panel goes on
+    if (const auto t = loadText("forever", R"J({"format":"ctrlr6","device":{},"midi":{"parameters":[{"id":"a"}]},"vars":{"v":0},
+        "hooks":{"onLoad":"while true do end","onVar":{"v":"ui.label('x', 'ok ' .. value)"}},
+        "ui":{"pages":[{"name":"P","layout":"absolute","design":[100,100],"elements":[{"type":"knob","pos":[0,0],"param":"a"}]}]}})J", error)) {
+        FakeHost host(*t);
+        std::string err;
+        t->run(t->onLoad, host, 0, &err);
+        CHECK(err.find("too long") != std::string::npos);
+        host.setVar("v", 7);
+        CHECK(host.labels["x"] == "ok 7");
+    } else {
+        std::printf("  %s\n", error.c_str());
+        CHECK(false);
+    }
+    CHECK(!loadText("badvar", R"({"format":"ctrlr6","device":{},"midi":{"parameters":[{"id":"a"}]},
+        "ui":{"pages":[{"layout":"absolute","elements":[{"type":"knob","pos":[0,0],"param":"x_{nope}"}]}]}})", error));
+    CHECK(error.find("names no var") != std::string::npos);
+
+    // the Evolver's sequencer steps read as their track's destination takes them
+    if (const auto evo = ctrlr::load("../../ctrlr6/evolver/evolver.json", error)) {
+        FakeHost host(*evo);
+        const int step = evo->find("seq_1_step_1");
+        host.values["seq_1_destination"] = 1;    // Osc1 Freq: a note
+        CHECK(evo->text(step, 25, &host) == "C#2");
+        host.values["seq_1_destination"] = 25;   // Pan: either side of the middle
+        CHECK(evo->text(step, 40, &host) == "L10" && evo->text(step, 50, &host) == "C");
+        host.values["seq_1_destination"] = 6;    // Osc1 Level: a percentage
+        CHECK(evo->text(step, 40, &host) == "40%");
+        CHECK(evo->text(step, 101, &host) == "RST" && evo->text(step, 102, &host) == "OFF");
+        CHECK(evo->looks.size() == 2 && evo->looks[0].name == "BLUE");
+    } else {
+        std::printf("  %s\n", error.c_str());
+        CHECK(false);
+    }
+
+    // the odyssey board: every value of every parameter goes as the firmware's own sysexSet
+    // builds it - so the device file cannot drift from Proto.hpp and ParamInfo.hpp
+    if (const auto oddy = ctrlr::load("../../ctrlr6/oddy/oddy.json", error)) {
+        int checked = 0, wrong = 0;
+        for (int voice = 1; voice <= 3; ++voice)
+            for (int i = 0; i < static_cast<int>(oddy->params.size()); ++i) {
+                const ctrlr::Param& p = oddy->params[static_cast<std::size_t>(i)];
+                const auto id = static_cast<odyssey::Param>(p.number);
+                const odyssey::ParamInfo* info = odyssey::paramInfo(id);
+                CHECK(info != nullptr);
+                if (!info) continue;
+                const bool global = p.number >= 0x100;
+                for (int v = p.min; v <= p.max; v += std::max(1, (p.max - p.min) / 97)) {
+                    std::uint16_t raw = 0;
+                    if (info->kind == odyssey::ParamKind::continuous) raw = static_cast<std::uint16_t>(v << 2);
+                    else raw = odyssey::paramFromValue(*info, static_cast<float>(v));
+                    unsigned char want[odyssey::sysexSetLength];
+                    odyssey::sysexSet(want, global ? odyssey::globalVoice : static_cast<std::uint8_t>(voice - 1), static_cast<std::uint16_t>(p.number), raw);
+                    Messages got;
+                    oddy->messages(i, v, voice, got);
+                    ++checked;
+                    if (got != Messages{Bytes(want, want + odyssey::sysexSetLength)}) {
+                        if (++wrong < 5) std::printf("  oddy %s = %d on voice %d differs\n", p.id.c_str(), v, voice);
+                    }
+                }
+                // and a slider shows a value in its own units, the switches their names
+                if (info->kind == odyssey::ParamKind::continuous) CHECK(!oddy->text(i, p.def, nullptr).empty());
+            }
+        std::printf("oddy: %d messages checked against sysexSet, %d differ\n", checked, wrong);
+        CHECK(wrong == 0 && checked > 1000);
+        CHECK(oddy->presets.size() >= 8 && !oddy->presets[0].whole);
+        CHECK(oddy->text(oddy->find("cutoff"), 16383, nullptr) == "18000Hz");
+        CHECK(oddy->channelPerInstance && oddy->port == "oddy");
+        FakeHost host(*oddy);   // the LFO's slider becomes a note value when it follows the clock
+        host.values["lfo_sync"] = 1;
+        oddy->run(oddy->onLoad, host, 0);
+        CHECK(host.binds["lfo_rate"] == "lfo_division" && host.dims["sh_rate"] && host.dims["rt_rate"]);
+    } else {
+        std::printf("  %s\n", error.c_str());
+        CHECK(false);
+    }
+
+    // presets the user saved: written beside the instances, read back as theirs
+    if (auto dev = ctrlr::load("../../ctrlr6/oddy/oddy.json", error)) {
+        ctrlr::Preset mine;
+        mine.name = "MINE";
+        mine.user = true;
+        mine.values["cutoff"] = 1234;
+        const std::size_t factory = dev->presets.size();
+        dev->presets.push_back(mine);
+        const std::string path = "/tmp/groovecan-test-ctrlr/oddy.json";
+        CHECK(ctrlr::savePresets(*dev, path));
+        auto again = ctrlr::load("../../ctrlr6/oddy/oddy.json", error);
+        CHECK(again && ctrlr::loadPresets(*again, path, error));
+        CHECK(again && again->presets.size() == factory + 1 && again->presets.back().user && again->presets.back().values["cutoff"] == 1234);
+    }
+
+    std::printf(failures ? "test_ctrlr: %d FAILED\n" : "test_ctrlr: ok\n", failures);
+    return failures ? 1 : 0;
+}

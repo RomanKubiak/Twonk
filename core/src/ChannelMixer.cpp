@@ -3,6 +3,7 @@
 #include "Effects.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cmath>
 #include <array>
 #include <atomic>
@@ -37,11 +38,14 @@ struct ChannelMixer::Impl {
 
     /// @brief Input frames on their way from the capture thread to the playback thread.
     struct InputRing {
-        static constexpr std::size_t capacity = 1 << 14;  ///< Stereo frames; a power of two.
-        std::vector<float> data = std::vector<float>(capacity * 2);
+        static constexpr std::size_t capacity = 1 << 14;  ///< Frames (every input channel each); a power of two.
+        static constexpr std::size_t width = maxInputChannels;
+        std::vector<float> data = std::vector<float>(capacity * width);
         std::atomic<std::size_t> written{0}, read{0};
     } ring;
     std::vector<float> inLeft = std::vector<float>(scratchFrames), inRight = std::vector<float>(scratchFrames);
+    std::array<std::vector<float>, maxInputChannels> inChannels;   ///< this block's input, channel by channel
+    std::atomic<int> inputChannels{0};                           ///< what the device gives
 
     /// @brief A track's input modulation.
     struct Mod {
@@ -71,6 +75,12 @@ struct ChannelMixer::Impl {
     std::vector<float> inputLeft = std::vector<float>(scratchFrames), inputRight = std::vector<float>(scratchFrames);
 
     unsigned int blockFrames = 0;
+    // the sidechains: each track's signal, kept while something reads it
+    std::array<std::vector<float>, trackCount> tap;
+    std::array<bool, trackCount> tapWanted{};
+    std::array<std::uint64_t, trackCount> tapBlock{};
+    std::uint64_t block = 0;
+    std::vector<float> silence = std::vector<float>(scratchFrames, 0.0f);
 
     Impl()
     {
@@ -79,6 +89,8 @@ struct ChannelMixer::Impl {
                 g.target.store(0.0f), g.current = 0.0f;
         for (Gain& g : inputSends)
             g.target.store(0.0f), g.current = 0.0f;
+        for (auto& c : inChannels)
+            c.assign(scratchFrames, 0.0f);
         for (int b = 0; b < busCount; ++b) {
             busLeft[static_cast<std::size_t>(b)].assign(scratchFrames, 0.0f);
             busRight[static_cast<std::size_t>(b)].assign(scratchFrames, 0.0f);
@@ -86,7 +98,34 @@ struct ChannelMixer::Impl {
     }
 };
 
-ChannelMixer::ChannelMixer() : impl(std::make_unique<Impl>()) {}
+ChannelMixer::ChannelMixer() : impl(std::make_unique<Impl>())
+{
+    for (auto& t : impl->tap) t.assign(scratchFrames, 0.0f);
+    fx::setSidechain([](void* self, int track) { return static_cast<ChannelMixer*>(self)->sidechain(track); }, this);
+}
+
+const float* ChannelMixer::sidechain(int track)
+{
+    if (track < 0 || track >= trackCount) return impl->silence.data();
+    const std::size_t t = static_cast<std::size_t>(track);
+    impl->tapWanted[t] = true;
+    // this block's, or the last one's if it has not run yet; older is silence (it rests)
+    return impl->tapBlock[t] + 1 >= impl->block ? impl->tap[t].data() : impl->silence.data();
+}
+
+std::string ChannelMixer::trackName(int track)
+{
+    const std::string owner = mixerTrackOwner(track);
+    const std::size_t dot = owner.find('.');
+    const std::string kind = owner.substr(0, dot), n = dot == std::string::npos ? "" : owner.substr(dot + 1);
+    if (kind == "track") return "TRK " + std::to_string(std::atoi(n.c_str()) + 1);
+    if (kind == "tb303") return "303-" + n;
+    if (kind == "loop") return "LOOP " + n;
+    if (kind == "chip") return "CHIP " + n;
+    if (kind == "in") return "IN " + n;
+    if (kind == "drone") return "DRONE " + n;
+    return owner;
+}
 
 ChannelMixer::~ChannelMixer() = default;
 
@@ -218,9 +257,16 @@ void ChannelMixer::setInsertParam(int slot, int param, float value)
         impl->slots[static_cast<std::size_t>(slot)].setParam(param, value);
 }
 
+void ChannelMixer::setSlotMod(int slot, int param, float depth, const float* source)
+{
+    if (slot >= 0 && slot < slotCount)
+        impl->slots[static_cast<std::size_t>(slot)].setMod(param, depth, source);
+}
+
 void ChannelMixer::beginBlock(unsigned int frames)
 {
     impl->blockFrames = std::min<unsigned int>(frames, scratchFrames);
+    ++impl->block;
 
     // this block's share of the input: little latency, and never an unbounded lag between the
     // two devices' clocks (the excess is dropped, a shortage is filled with silence)
@@ -231,15 +277,18 @@ void ChannelMixer::beginBlock(unsigned int frames)
     const std::size_t maxLag = n + 1024;
     if (written - read > maxLag)
         read = written - n - 256;
+    const int channels = std::max(1, impl->inputChannels.load(std::memory_order_relaxed));
     for (std::size_t i = 0; i < n; ++i) {
         if (read != written) {
-            const std::size_t at = (read & (Impl::InputRing::capacity - 1)) * 2;
-            impl->inLeft[i] = ring.data[at];
-            impl->inRight[i] = ring.data[at + 1];
+            const std::size_t at = (read & (Impl::InputRing::capacity - 1)) * Impl::InputRing::width;
+            for (int c = 0; c < maxInputChannels; ++c) impl->inChannels[static_cast<std::size_t>(c)][i] = ring.data[at + static_cast<std::size_t>(c)];
             ++read;
         } else {
-            impl->inLeft[i] = impl->inRight[i] = 0.0f;
+            for (int c = 0; c < maxInputChannels; ++c) impl->inChannels[static_cast<std::size_t>(c)][i] = 0.0f;
         }
+        // the first two, as the steps' modulation, the looper and the 303s' FILTER IN take it
+        impl->inLeft[i] = impl->inChannels[0][i];
+        impl->inRight[i] = impl->inChannels[channels > 1 ? 1 : 0][i];
     }
     ring.read.store(read, std::memory_order_release);
     for (int b = 0; b < busCount; ++b) {
@@ -250,6 +299,11 @@ void ChannelMixer::beginBlock(unsigned int frames)
 
 const float* ChannelMixer::inputLeft() const { return impl->inLeft.data(); }
 const float* ChannelMixer::inputRight() const { return impl->inRight.data(); }
+const float* ChannelMixer::inputChannel(int channel) const
+{
+    return impl->inChannels[static_cast<std::size_t>(std::clamp(channel, 0, maxInputChannels - 1))].data();
+}
+int ChannelMixer::inputChannels() const { return impl->inputChannels.load(std::memory_order_relaxed); }
 
 bool ChannelMixer::restsWhenSilent(int track) const
 {
@@ -337,6 +391,12 @@ void ChannelMixer::addTrack(int track, float* left, float* right, unsigned int f
     // its channel strip: EQ, then compressor - each nothing at all while switched off
     for (int stage = 0; stage < 2; ++stage)
         impl->slots[static_cast<std::size_t>(stripSlot(trackStripOwner(track), stage))].process(left, right, frames);
+    if (impl->tapWanted[t]) {   // a sidechain: kept before the fader, so a track faded down still modulates
+        const unsigned int n = std::min(frames, impl->blockFrames);
+        float* tap = impl->tap[t].data();
+        for (unsigned int i = 0; i < n; ++i) tap[i] = 0.5f * (left[i] + right[i]);
+        impl->tapBlock[t] = impl->block;
+    }
 
     // the fader, ramped across the block so a moving fader does not click
     Gain& gl = impl->left[t];
@@ -393,7 +453,7 @@ void ChannelMixer::endBlock(float* output, unsigned int frames, unsigned int cha
             bool selfSounding = false;
             for (int i = 0; i < insertCount && !selfSounding; ++i) {
                 const int type = impl->slots[static_cast<std::size_t>(busSlot(b, i))].currentType();
-                selfSounding = type != fx::none && type != fx::eq && type != fx::comp;
+                selfSounding = type != fx::none && type != fx::eq && type != fx::comp && type != fx::tube2k2m;
             }
             const LevelMeter::Reading reading = impl->busMeters[bi].read();
             if (!selfSounding && reading.peak[0] < 1e-6f && reading.peak[1] < 1e-6f && reading.rms[0] < 1e-6f && reading.rms[1] < 1e-6f)
@@ -512,6 +572,8 @@ bool ChannelMixer::processInput(const float* input, float* output, unsigned int 
     }();
     if (!anyEffect(impl->slots, ids))
         return false;
+    // the channels past the first two go through as they are
+    std::copy(input, input + static_cast<std::size_t>(frames) * channels, output);
     for (unsigned int done = 0; done < frames;) {
         const unsigned int n = std::min<unsigned int>(frames - done, scratchFrames);
         const std::size_t offset = static_cast<std::size_t>(done) * channels;
@@ -524,15 +586,16 @@ bool ChannelMixer::processInput(const float* input, float* output, unsigned int 
 void ChannelMixer::pushInput(const float* input, unsigned int frames, unsigned int channels)
 {
     Impl::InputRing& ring = impl->ring;
+    impl->inputChannels.store(static_cast<int>(std::min<unsigned int>(channels, maxInputChannels)), std::memory_order_relaxed);
     std::size_t written = ring.written.load(std::memory_order_relaxed);
     const std::size_t read = ring.read.load(std::memory_order_acquire);
+    const unsigned int carried = std::min<unsigned int>(channels, maxInputChannels);
     for (unsigned int i = 0; i < frames; ++i) {
         if (written - read >= Impl::InputRing::capacity)
             break;  // the playback side is not reading: drop rather than overwrite what it may be reading
-        const std::size_t at = (written & (Impl::InputRing::capacity - 1)) * 2;
+        const std::size_t at = (written & (Impl::InputRing::capacity - 1)) * Impl::InputRing::width;
         const float* frame = input + static_cast<std::size_t>(i) * channels;
-        ring.data[at] = frame[0];
-        ring.data[at + 1] = channels > 1 ? frame[1] : frame[0];
+        for (unsigned int c = 0; c < Impl::InputRing::width; ++c) ring.data[at + c] = c < carried ? frame[c] : 0.0f;
         ++written;
     }
     ring.written.store(written, std::memory_order_release);

@@ -10,6 +10,14 @@
 ///        for a 303's (whose LEVEL, PAN and MUTE are its fader, pan and cut).
 inline std::string mixerTrackOwner(int track)
 {
+    if (track >= Sequencer::poolSize + 4 + 8 + 8 + 8)   // the drones, after the inputs
+        return "drone." + std::to_string(track - Sequencer::poolSize - 28 + 1);
+    if (track >= Sequencer::poolSize + 4 + 8 + 8)   // the audio inputs, after the CHIP slots: by first channel
+        return "in." + std::to_string(track - Sequencer::poolSize - 20 + 1);
+    if (track >= Sequencer::poolSize + 4 + 8)   // the CHIP slots, after the racks
+        return "chip." + std::to_string(track - Sequencer::poolSize - 12 + 1);
+    if (track >= Sequencer::poolSize + 4)   // the looper's racks, after the 303s
+        return "loop." + std::to_string(track - Sequencer::poolSize - 4 + 1);
     return track >= Sequencer::poolSize ? "tb303." + std::to_string(track - Sequencer::poolSize + 1) : "track." + std::to_string(track);
 }
 
@@ -25,7 +33,44 @@ inline std::string mixerTrackOwner(int track)
 class ChannelMixer {
 public:
     static constexpr int tb303Tracks = 4;                                 ///< The 303s' own tracks, after the pool.
-    static constexpr int trackCount = Sequencer::poolSize + tb303Tracks;  ///< Tracks: the whole pool, then the 303s.
+    static constexpr int loopTracks = 8;                                  ///< The looper's racks' tracks, after the 303s.
+    static constexpr int chipTracks = 8;                                  ///< The CHIP slots' tracks, after the racks.
+    /// @brief The audio inputs' tracks, after the CHIP slots: one per input channel, a mono strip
+    ///        each, or a stereo strip for a linked pair (on the pair's first channel's track).
+    static constexpr int inputTracks = 8;
+    static constexpr int maxInputChannels = inputTracks;   ///< input channels carried from the capture side
+    static constexpr int droneTracks = 2;   ///< The drone synths' tracks, after the inputs.
+    static constexpr int trackCount = Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks;  ///< The pool, the 303s, the racks, the chips, the inputs, the drones.
+    /// @brief The mixer track of drone @p index.
+    static constexpr int droneTrack(int index) { return Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + index; }
+    static constexpr bool isDroneTrack(int track) { return track >= droneTrack(0) && track < droneTrack(0) + droneTracks; }
+    /// @brief The mixer track of CHIP slot @p slot.
+    static constexpr int chipTrack(int slot) { return Sequencer::poolSize + tb303Tracks + loopTracks + slot; }
+    /// @brief Whether mixer track @p track is a CHIP slot's.
+    static constexpr bool isChipTrack(int track) { return track >= chipTrack(0) && track < chipTrack(0) + chipTracks; }
+    /// @brief The mixer track of the input strip starting on channel @p channel (0-based).
+    static constexpr int inputTrack(int channel) { return Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + channel; }
+    /// @brief Whether mixer track @p track is an input's.
+    static constexpr bool isInputTrack(int track) { return track >= inputTrack(0) && track < inputTrack(0) + inputTracks; }
+    // (inputTracks is declared below droneTrack's users; the constants are all compile-time)
+    /// @brief Whether input channel @p channel (of @p channels) starts a strip, as @p links
+    ///        (bit p: channels 2p and 2p+1 linked) say; @p stereo whether it is a linked pair.
+    static constexpr bool inputStrip(int channel, int channels, unsigned links, bool& stereo)
+    {
+        stereo = false;
+        if (channel < 0 || channel >= channels || channel >= inputTracks) return false;
+        const int pair = channel / 2;
+        const bool linked = ((links >> pair) & 1u) != 0 && pair * 2 + 1 < channels;
+        if (linked && channel % 2 == 1) return false;   // the second of a linked pair: in its first's strip
+        stereo = linked;
+        return true;
+    }
+    /// @brief The mixer track of looper rack @p rack.
+    static constexpr int loopTrack(int rack) { return Sequencer::poolSize + tb303Tracks + rack; }
+    /// @brief Whether mixer track @p track is a 303's.
+    static constexpr bool isTb303Track(int track) { return track >= Sequencer::poolSize && track < Sequencer::poolSize + tb303Tracks; }
+    /// @brief Whether mixer track @p track is a looper rack's.
+    static constexpr bool isLoopTrack(int track) { return track >= Sequencer::poolSize + tb303Tracks && track < Sequencer::poolSize + tb303Tracks + loopTracks; }
     /// @brief The mixer track of 303 @p voice.
     static constexpr int tb303Track(int voice) { return Sequencer::poolSize + voice; }
     static constexpr int insertCount = 8;  ///< Insert slots per track, bus, the master and the input (an empty one costs nothing).
@@ -72,6 +117,14 @@ public:
     void setMasterLevel(float gain);                           ///< @brief The master fader, after the master's effects.
     void setInsertType(int slot, int type);                    ///< @brief An insert's effect (fx::Type).
     void setInsertParam(int slot, int param, float value);     ///< @brief One of an insert's values.
+    /// @brief Modulate value @p param of slot @p slot by @p depth times @p source for the next block
+    ///        (the core's LFOs and envelopes; see fx::Slot::setMod). Audio thread.
+    void setSlotMod(int slot, int param, float depth, const float* source);
+    /// @brief Track @p track's mono signal after its inserts, before its fader, this block or the
+    ///        last - for a VACMOD reading it as its modulator. Asking for it makes it kept. Audio thread.
+    const float* sidechain(int track);
+    /// @brief The tracks' names as the screens give them ("TRK 4", "303-1", "IN 1"...).
+    static std::string trackName(int track);
     /// @brief A slot's compressor gain reduction over the last block, in dB. Any thread.
     float reduction(int slot) const;
 
@@ -80,6 +133,10 @@ public:
     /// @brief This block's input, left and right, after @ref beginBlock. Audio thread.
     const float* inputLeft() const;
     const float* inputRight() const;
+    /// @brief This block's input channel @p channel (0-based; silence past the device's). Audio thread.
+    const float* inputChannel(int channel) const;
+    /// @brief How many channels the input device gives (0 until it has given any). Any thread.
+    int inputChannels() const;
     /// @brief Whether a silent block of @p track would change nothing: no effect running, no input
     ///        modulation, its meter at rest. A source may then skip rendering it at all. Audio thread.
     bool restsWhenSilent(int track) const;

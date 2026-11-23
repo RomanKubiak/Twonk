@@ -44,6 +44,16 @@ enum class Param : std::uint16_t {
     duoMode = modEnd,                   ///< appended after it, so ids stay stable
     vcfType,                            ///< which of the three filters the Odyssey had
     shLag,                              ///< sample & hold output lag
+    // the S&H mixer, as the Odyssey's: VCO1 (saw or square) and the noise generator, plus the
+    // SOURCE switch's modulation source; and the MIDI-clock divisions on the 17-step table
+    // (divisionNames), which replace lfoDiv / shDiv / retrigDiv (still read, for old sessions)
+    shVco1,                             ///< VCO1 into the sample & hold
+    shVco1Sqr,                          ///< ... its square rather than its saw
+    shNoise,                            ///< the noise generator into the sample & hold
+    shMod,                              ///< the SOURCE switch's modulation source into it
+    lfoDivision,                        ///< a synced LFO's cycle, as a note value
+    shDivision,                         ///< how often the S&H samples on the MIDI clock
+    retrigDivision,                     ///< how often the MIDI clock retriggers
     count,                              ///< one past the last per-voice parameter
 
     // --- global (addressed with voice = globalVoice) ---

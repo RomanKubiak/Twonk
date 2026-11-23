@@ -19,6 +19,7 @@ struct MidiControl::Impl {
     std::unordered_map<std::string, int> reverse;   ///< parameter id -> CC number (feedback).
     std::vector<unsigned char> message;      ///< Scratch for getMessage().
     std::string port;                        ///< Hardware input listened to; "" = the virtual port.
+    std::vector<std::unique_ptr<RtMidiIn>> extra;   ///< the devices marked CONTROL
 };
 
 MidiControl::MidiControl() : impl(std::make_unique<Impl>()) {}
@@ -83,6 +84,26 @@ bool MidiControl::openNamed(const std::string& port)
     return false;
 }
 
+void MidiControl::listen(const std::vector<std::string>& ports)
+{
+    impl->extra.clear();
+    try {
+        RtMidiIn probe(RtMidi::LINUX_ALSA, "groovecan probe");
+        for (const std::string& want : ports)
+            for (unsigned i = 0; i < probe.getPortCount(); ++i)
+                if (samePort(probe.getPortName(i), want)) {
+                    auto in = std::make_unique<RtMidiIn>(RtMidi::LINUX_ALSA, "groovecan");
+                    in->openPort(i, "groovecan control");
+                    in->ignoreTypes(true, true, true);
+                    impl->extra.push_back(std::move(in));
+                    std::printf("midi: control from %s\n", want.c_str());
+                    break;
+                }
+    } catch (const RtMidiError& error) {
+        std::fprintf(stderr, "midi: %s\n", error.getMessage().c_str());
+    }
+}
+
 const std::string& MidiControl::portName() const
 {
     return impl->port;
@@ -112,11 +133,12 @@ void MidiControl::sync(const Parameter& param)
 
 void MidiControl::poll(Parameters& params)
 {
-    if (!impl->midiIn)
-        return;
-    try {
+    std::vector<RtMidiIn*> inputs;
+    if (impl->midiIn) inputs.push_back(impl->midiIn.get());
+    for (const auto& in : impl->extra) inputs.push_back(in.get());
+    for (RtMidiIn* input : inputs) try {
         while (true) {
-            impl->midiIn->getMessage(&impl->message);
+            input->getMessage(&impl->message);
             if (impl->message.empty())
                 break;
             const unsigned char status = impl->message[0] & 0xF0;

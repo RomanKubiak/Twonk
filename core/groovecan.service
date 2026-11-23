@@ -11,6 +11,15 @@ Environment=SDL_VIDEODRIVER=kmsdrm
 # back; drives the VIDEO tab. Resolved once at startup; the Zero may come up later (it is
 # polled every few seconds). Remove the line to disable the link.
 Environment=GROOVECAN_OSC_TARGET=10.55.0.2:8000
+# Realtime: the audio callback and the MIDI threads make themselves SCHED_FIFO (on the
+# PREEMPT_RT kernel), and the app locks its memory so the audio never waits on a page fault.
+LimitRTPRIO=95
+LimitMEMLOCK=infinity
+# a crash leaves a core for systemd-coredump (coredumpctl list groovecan)
+LimitCORE=infinity
+# every core at full speed: the ondemand governor's frequency changes are jitter. '+' runs
+# it as root, ahead of the app.
+ExecStartPre=+/bin/sh -c 'for g in /sys/devices/system/cpu/cpufreq/policy*/scaling_governor; do echo performance > "$g"; done'
 ExecStart=/home/atom/groovecan/groovecan --fullscreen
 Restart=on-failure
 RestartSec=2

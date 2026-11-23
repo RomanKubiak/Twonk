@@ -68,6 +68,10 @@ Parameter* EvolverView::param(int number)
             for (int n = 0; n < spec::paramCount; ++n)
                 bound[static_cast<std::size_t>(u)][static_cast<std::size_t>(n)] =
                     params.find("evo." + std::to_string(u + 1) + "." + std::to_string(n));
+        for (int u = 0; u < EvolverLink::unitCount; ++u)
+            for (int st = 0; st < EvolverLink::steps; ++st)
+                boundSteps[static_cast<std::size_t>(u)][static_cast<std::size_t>(st)] =
+                    params.find("evo." + std::to_string(u + 1) + ".s" + std::to_string(st));
         bindDone = true;
     }
     if (number < 0 || number >= spec::paramCount)
@@ -268,6 +272,9 @@ void EvolverView::draw(ImVec2 pos, ImVec2 size)
         std::uint8_t program[EvolverLink::programBytes] = {};
         for (int n = 0; n < spec::paramCount; ++n)
             program[n] = static_cast<std::uint8_t>(value(n));
+        for (int st = 0; st < EvolverLink::steps; ++st)   // and its sequences
+            if (Parameter* p = stepParam(st))
+                program[spec::paramCount + st] = static_cast<std::uint8_t>(std::lround(p->value()));
         link.sendProgram(unit, program);
     }
 
@@ -490,7 +497,27 @@ void EvolverView::draw(ImVec2 pos, ImVec2 size)
     const float kbTop = bot + rowH + 18.0f;
     const float room = origin.y + size.y - at(0.0f, kbTop).y - 10.0f * s;
     const float kbH = std::clamp(room, 60.0f * s, 300.0f * s);
-    drawKeyboard(ImVec2(at(14.0f, 0.0f).x, at(0.0f, kbTop).y + room - kbH), ImVec2(1872.0f * s, kbH), s);
+    // the strip over it: KEYS or SEQUENCER, and the sequencer's START/STOP and RESET
+    {
+        const float sy = at(0.0f, kbTop).y + room - kbH - 30.0f * s;
+        const auto keyAt = [&](const char* id, const char* label, float x, bool on) {
+            widgets::textLeft(ImVec2(at(x + 54.0f, 0.0f).x, sy - 8.0f * s), ImVec2(at(x + 220.0f, 0.0f).x, sy + 8.0f * s), label, 12.0f * s, print);
+            return key(id, ImVec2(at(x + 18.0f, 0.0f).x, sy), s, on);
+        };
+        if (keyAt("keysview", "Keys", 14.0f, !showSequencer)) showSequencer = false;
+        if (keyAt("seqview", "16 x 4 Sequencer", 120.0f, showSequencer)) showSequencer = true;
+        if (showSequencer) {
+            if (keyAt("seqstart", "Start / Stop", 330.0f, false)) link.sendStartStop(unit);
+            if (keyAt("seqreset", "Reset", 480.0f, false)) link.sendReset(unit);
+            const bool synced = link.isSynced(unit);
+            if (keyAt("seqsync", synced ? "Sync: Core transport" : "Sync: Internal", 600.0f, synced))
+                link.setSynced(unit, !synced);
+        }
+    }
+    if (showSequencer)
+        drawSequencer(ImVec2(at(14.0f, 0.0f).x, at(0.0f, kbTop).y + room - kbH), ImVec2(1872.0f * s, kbH), s);
+    else
+        drawKeyboard(ImVec2(at(14.0f, 0.0f).x, at(0.0f, kbTop).y + room - kbH), ImVec2(1872.0f * s, kbH), s);
 }
 
 void EvolverView::drawKeyboard(ImVec2 pos, ImVec2 size, float s)
@@ -569,5 +596,84 @@ void EvolverView::drawKeyboard(ImVec2 pos, ImVec2 size, float s)
         const float cx = kx + static_cast<float>(w + 1) * whiteW;
         const ImVec2 a(cx - whiteW * 0.32f, pos.y), b(cx + whiteW * 0.32f, pos.y + keyH * 0.62f);
         d->AddRectFilled(a, b, note == heldKey ? IM_COL32(70, 80, 120, 255) : IM_COL32(16, 16, 18, 255), 2.0f * s, ImDrawFlags_RoundCornersBottom);
+    }
+}
+
+Parameter* EvolverView::stepParam(int step)
+{
+    param(0);   // binds everything the first time
+    if (step < 0 || step >= EvolverLink::steps)
+        return nullptr;
+    return boundSteps[static_cast<std::size_t>(unit)][static_cast<std::size_t>(step)];
+}
+
+void EvolverView::drawSequencer(ImVec2 pos, ImVec2 size, float s)
+{
+    ImDrawList* d = ImGui::GetWindowDrawList();
+    constexpr int rst = 101, rest = 102;   // past 100: the sequence starts over, or (sequence 1) no trigger
+    const float labelW = 210.0f * s, gap = 6.0f * s;
+    const float rowH = (size.y - 3.0f * gap) / 4.0f;
+    const float cellW = (size.x - labelW - gap) / 16.0f;
+    const float tabH = 16.0f * s;
+    char text[32];
+    for (int row = 0; row < 4; ++row) {
+        const float y = pos.y + static_cast<float>(row) * (rowH + gap);
+        d->AddRectFilled(ImVec2(pos.x, y), ImVec2(pos.x + size.x, y + rowH), boxFill, 6.0f * s);
+        // its name and destination (parameters 56 - 59)
+        std::snprintf(text, sizeof text, "SEQ %d", row + 1);
+        widgets::textLeft(ImVec2(pos.x + 10.0f * s, y + 4.0f * s), ImVec2(pos.x + labelW, y + 22.0f * s), text, 14.0f * s, print);
+        ImGui::PushID(3000 + row);
+        if (Parameter* dest = param(56 + row)) {
+            int to = static_cast<int>(std::lround(dest->value()));
+            ImGui::SetCursorScreenPos(ImVec2(pos.x + 8.0f * s, y + 26.0f * s));
+            std::snprintf(text, sizeof text, "SEQ %d  ->  DESTINATION", row + 1);
+            if (widgets::choice("dest", text, to, 76, [](int i) { return std::string(spec::destinationName(i)); },
+                                ImVec2(labelW - 16.0f * s, std::min(34.0f * s, rowH - 30.0f * s)))) {
+                dest->set(static_cast<float>(to));
+                showParam(unit, 56 + row);
+            }
+        }
+        ImGui::PopID();
+        if (row == 0)
+            widgets::textLeft(ImVec2(pos.x + 10.0f * s, y + rowH - 18.0f * s), ImVec2(pos.x + labelW, y + rowH - 2.0f * s), "off = rest (seq 1)", 10.0f * s,
+                              printDim);
+        for (int c = 0; c < 16; ++c) {
+            const int step = row * 16 + c;
+            Parameter* p = stepParam(step);
+            if (!p)
+                continue;
+            const int v = static_cast<int>(std::lround(p->value()));
+            const float x = pos.x + labelW + gap + static_cast<float>(c) * cellW;
+            const ImVec2 c0(x + 2.0f * s, y + 4.0f * s), c1(x + cellW - 2.0f * s, y + rowH - 4.0f * s);
+            ImGui::PushID(4000 + step);
+            // the tab on top: rst, and off on sequence 1, in turn; back to a value from either
+            ImGui::SetCursorScreenPos(c0);
+            ImGui::InvisibleButton("tab", ImVec2(c1.x - c0.x, tabH));
+            if (ImGui::IsItemDeactivated() && ImGui::IsItemHovered() && widgets::isTap()) {
+                const int next = v <= 100 ? rst : (v == rst && row == 0 ? rest : 50);
+                p->set(static_cast<float>(next));
+            }
+            const bool special = v > 100;
+            d->AddRectFilled(c0, ImVec2(c1.x, c0.y + tabH - 2.0f * s), special ? IM_COL32(255, 160, 60, 255) : IM_COL32(40, 46, 130, 255), 3.0f * s);
+            widgets::textCentered(c0, ImVec2(c1.x, c0.y + tabH - 2.0f * s), v == rst ? "RST" : v == rest ? "OFF" : "", 10.0f * s, IM_COL32(20, 20, 30, 255));
+            // the bar: drag it up and down, 0 - 100
+            const ImVec2 b0(c0.x, c0.y + tabH), b1 = c1;
+            ImGui::SetCursorScreenPos(b0);
+            ImGui::InvisibleButton("bar", ImVec2(b1.x - b0.x, b1.y - b0.y));
+            if (ImGui::IsItemActive()) {
+                const float t = std::clamp(1.0f - (ImGui::GetIO().MousePos.y - b0.y) / (b1.y - b0.y), 0.0f, 1.0f);
+                p->set(std::round(t * 100.0f));
+            }
+            d->AddRectFilled(b0, b1, IM_COL32(24, 28, 90, 255), 3.0f * s);
+            if (!special) {
+                const float top = b1.y - (b1.y - b0.y) * static_cast<float>(v) / 100.0f;
+                d->AddRectFilled(ImVec2(b0.x, top), b1, IM_COL32(120, 150, 255, 255), 3.0f * s);
+                std::snprintf(text, sizeof text, "%d", v);
+                widgets::textCentered(ImVec2(b0.x, b1.y - 16.0f * s), b1, text, 10.0f * s, print);
+            }
+            if (c % 4 == 0)   // the beats
+                d->AddLine(ImVec2(x, y + 4.0f * s), ImVec2(x, y + rowH - 4.0f * s), IM_COL32(150, 160, 240, 120), 1.0f);
+            ImGui::PopID();
+        }
     }
 }

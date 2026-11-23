@@ -41,6 +41,7 @@ public:
         std::function<TouchSeen()> touch;                            ///< the touch panel as the App sees it
         std::function<void()> midiDestinationsChanged;               ///< an EXT port was chosen: reconnect
         std::function<void()> evolverPortsChanged;                   ///< an EVO unit's port was chosen: reconnect
+        std::function<void()> midiDevicesChanged;                    ///< a device's IN or OUT was switched
     };
 
     /// @brief Construct over the parts it configures (not owned; must outlive the view).
