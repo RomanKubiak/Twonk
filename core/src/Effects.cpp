@@ -205,6 +205,23 @@ const std::array<TypeInfo, typeCount>& types()
             {"SCREEN", 0.0f, 2, tbScreenNames},
             {"SC TRACK", 0.0f, 1, vmTrackNames},
         }};
+        // the spring tank: four springs, their chirp from SHAPE; SHAKE past half way knocks it
+        t[spring].name = "SPRING";
+        t[spring].paramCount = 12;
+        t[spring].params = {{
+            {"LENGTH", 0.5f, 0, nullptr},
+            {"DECAY", 0.6f, 0, nullptr},
+            {"DAMP", 0.69f, 0, nullptr},
+            {"SHAPE", 0.9f, 0, nullptr},
+            {"SCATTER", 0.5f, 0, nullptr},
+            {"CHAOS", 0.2f, 0, nullptr},
+            {"TONE", 0.5f, 0, nullptr},
+            {"WIDTH", 0.7f, 0, nullptr},
+            {"DRIVE", 0.2f, 0, nullptr},
+            {"PREDELAY", 0.0f, 0, nullptr},
+            {"MIX", 0.3f, 0, nullptr},
+            {"SHAKE", 0.0f, 0, nullptr},
+        }};
         t[ladder].params = {{
             {"MODE", optionValue(LadderFilter::lp24, LadderFilter::modeCount), LadderFilter::modeCount, ladderModes},
             {"CUTOFF", 0.75f, 0, nullptr},
@@ -330,6 +347,19 @@ void valueText(int type, int param, float value, char* out, std::size_t size)
         case tbAttack: ms((c.rAttMin + c.rAtt * value + 2000.0f) * c.ct); return;   // and about 2k of source, through T2
         case tbRelease: ms((c.rRelMin + c.rRel * k2m::logTaper(value)) * c.ct); return;
         case tbBias: std::snprintf(out, size, "%.2fV", static_cast<double>(c.biasMax * value)); return;
+        default: break;
+        }
+    }
+    if (type == spring) {
+        switch (param) {
+        case ::spring::length: ms(::spring::lengthSeconds(value)); return;
+        case ::spring::decay: ms(::spring::decaySeconds(value)); return;
+        case ::spring::damp: hz(::spring::dampHz(value)); return;
+        case ::spring::shape: std::snprintf(out, size, "%+.2f", static_cast<double>(::spring::shapeCoefficient(value))); return;
+        case ::spring::tone: std::snprintf(out, size, "%+.1fdB", static_cast<double>(value - 0.5f) * 18.06); return;
+        case ::spring::drive: std::snprintf(out, size, "%+.1fdB", static_cast<double>(::spring::driveDb(value))); return;
+        case ::spring::predelay: ms(::spring::predelaySeconds(value)); return;
+        case ::spring::shake: std::snprintf(out, size, "%s", value > 0.5f ? "KNOCK" : "-"); return;
         default: break;
         }
     }
@@ -711,6 +741,8 @@ void Slot::setSampleRate(float newRate)
         plateOwner->prepare(newRate);   // the device is stopped, so nothing is reading it
     if (bbdOwner)
         bbdOwner->prepare(newRate);
+    if (springOwner)
+        springOwner->prepare(newRate);
 }
 
 void Slot::setType(int newType)
@@ -723,6 +755,12 @@ void Slot::setType(int newType)
         made->prepare(rate);
         bucket.store(made.get(), std::memory_order_release);
         bbdOwner = std::move(made);
+    }
+    if (newType == spring && !springOwner) {
+        auto made = std::make_unique<::spring::Tank>();
+        made->prepare(rate);
+        springTank.store(made.get(), std::memory_order_release);
+        springOwner = std::move(made);
     }
     if (newType == reverb && !plateOwner) {
         auto made = std::make_unique<Plate>();
@@ -908,6 +946,15 @@ void Slot::process(float* left, float* right, unsigned int frames)
         if (hook)
             hook(externalContext.load(std::memory_order_acquire), this, left, right, frames, externalGain(p(stardustSend)),
                  externalGain(p(stardustReturn)));
+        return;
+    }
+    if (active == spring) {
+        ::spring::Tank* tank = springTank.load(std::memory_order_acquire);
+        if (!tank)
+            return;
+        if (started)
+            tank->reset();
+        tank->process(left, right, frames, current.data());
         return;
     }
     if (active == reverb) {

@@ -109,6 +109,9 @@ add_executable(groovecan
     src/DrumSynthView.cpp
     src/Effects.cpp
     src/Tube2k2m.cpp
+    src/Spring.cpp
+    src/Hive.cpp
+    src/HiveView.cpp
     src/ExternalFx.cpp
     src/MidiHub.cpp
     src/MidiTrackView.cpp

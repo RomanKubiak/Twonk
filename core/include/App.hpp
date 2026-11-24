@@ -23,6 +23,7 @@
 #include "CoreModView.hpp"
 #include "CtrlrView.hpp"
 #include "DroneView.hpp"
+#include "HiveView.hpp"
 #include "PlaceholderView.hpp"
 #include "AdcCalibration.hpp"
 #include "ControlProbe.hpp"
@@ -128,6 +129,8 @@ private:
     /// @brief Send a step to the track's MIDI OUT destination: its notes (ratchets included), and
     ///        on a MIDI track its tone offsets as controllers.
     void triggerMidi(int track, const Track::Step& data, double stepSeconds, int hits, double delay);
+    /// @brief Play the HIVE's step @p step (every octagon with a hit on it) on frame @p frame.
+    void triggerHive(const HiveState& hv, int step, double stepSeconds, double stepFrames, std::uint64_t frame);
     /// @brief The 303s' MIDI OUT for 16th @p n of the transport, from their patterns, timed to
     ///        leave with their sound.
     void schedule303Midi(std::int64_t n, const TransportLine::Snapshot& line);
@@ -302,6 +305,7 @@ private:
     CtrlrView ctrlrView;          ///< The CTRLR screen: editors for outboard gear, from the ctrlr6/ device files.
     CoreModView coreModView;      ///< The MOD screen: the core's LFOs and envelopes, routed to the effects.
     DroneView droneView;          ///< The DRONE screen: grains or wavetables from the loops.
+    HiveView hiveView;            ///< The HIVE screen: rhythm generators on octagons.
     int evolverParamBase = -1;    ///< Index of "evo.1.0"; the 512 Evolver parameters follow it.
     int evolverStepBase = -1;     ///< Index of "evo.1.s0"; the 256 sequencer steps follow it.
     bool evoWasPaused = false;    ///< The transport was paused (not stopped) last frame: CONTINUE, not START.

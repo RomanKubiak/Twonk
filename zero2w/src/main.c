@@ -20,6 +20,10 @@
 //
 // Usage: zeroapp [shader.frag]   (default hex.frag in the shader dir)
 // Env:   ZEROAPP_OSC_PORT (default 8000), ZEROAPP_SHADER_DIR (default /usr/share/zeroapp)
+//        ZEROAPP_OUTPUT: auto (default: HDMI when a monitor is on it, else composite),
+//        composite or hdmi. On the Zero both share one pixel valve, so only one shows at a
+//        time; in auto the app exits when a monitor comes or goes and zeroapp-run starts it
+//        again on the other output.
 
 #include <dirent.h>
 #include <errno.h>
@@ -234,8 +238,40 @@ struct drm {
     int fd;
     drmModeModeInfo mode;
     uint32_t conn_id, crtc_id;
+    int type;                     // DRM_MODE_CONNECTOR_* driven
     drmModeCrtc *saved_crtc;
 };
+
+// Which output: ZEROAPP_OUTPUT = composite, hdmi or auto (HDMI when connected, else composite).
+static int wanted_type(int fd, drmModeRes *res) {
+    const char *want = getenv("ZEROAPP_OUTPUT");
+    if (want && strcmp(want, "composite") == 0) return DRM_MODE_CONNECTOR_Composite;
+    if (want && strcmp(want, "hdmi") == 0) return DRM_MODE_CONNECTOR_HDMIA;
+    for (int i = 0; i < res->count_connectors; i++) {
+        drmModeConnector *c = drmModeGetConnector(fd, res->connectors[i]);
+        if (!c) continue;
+        const bool hdmi = c->connector_type == DRM_MODE_CONNECTOR_HDMIA && c->connection == DRM_MODE_CONNECTED && c->count_modes > 0;
+        drmModeFreeConnector(c);
+        if (hdmi) return DRM_MODE_CONNECTOR_HDMIA;
+    }
+    return DRM_MODE_CONNECTOR_Composite;
+}
+
+// A mode for the connector: composite's own; on HDMI the preferred one if it is no bigger than
+// 1280x720 (the Zero's GPU fills that at frame rate; 1080p it does not), else the largest that is.
+static drmModeModeInfo pick_mode(drmModeConnector *c) {
+    if (c->connector_type != DRM_MODE_CONNECTOR_HDMIA) return c->modes[0];
+    int best = -1;
+    for (int i = 0; i < c->count_modes; i++) {
+        const drmModeModeInfo *m = &c->modes[i];
+        if (m->hdisplay > 1280 || m->vdisplay > 720 || (m->flags & DRM_MODE_FLAG_INTERLACE)) continue;
+        if (m->type & DRM_MODE_TYPE_PREFERRED) return *m;
+        if (best < 0 || (uint32_t)m->hdisplay * m->vdisplay > (uint32_t)c->modes[best].hdisplay * c->modes[best].vdisplay ||
+            ((uint32_t)m->hdisplay * m->vdisplay == (uint32_t)c->modes[best].hdisplay * c->modes[best].vdisplay && m->vrefresh > c->modes[best].vrefresh))
+            best = i;
+    }
+    return best >= 0 ? c->modes[best] : c->modes[0];
+}
 
 static int drm_open(struct drm *d) {
     // The composite pipe is on the first (usually only) DRM device here.
@@ -246,28 +282,61 @@ static int drm_open(struct drm *d) {
     drmModeRes *res = drmModeGetResources(d->fd);
     if (!res) { fprintf(stderr, "drmModeGetResources: %s\n", strerror(errno)); return -1; }
 
+    const int type = wanted_type(d->fd, res);
+    d->type = type;
     drmModeConnector *conn = NULL;
-    for (int i = 0; i < res->count_connectors; i++) {
-        conn = drmModeGetConnector(d->fd, res->connectors[i]);
-        if (conn && conn->connection == DRM_MODE_CONNECTED && conn->count_modes > 0) break;
-        if (conn) { drmModeFreeConnector(conn); conn = NULL; }
-    }
+    for (int pass = 0; pass < 2 && !conn; pass++)   // the wanted kind, else anything connected
+        for (int i = 0; i < res->count_connectors; i++) {
+            conn = drmModeGetConnector(d->fd, res->connectors[i]);
+            if (conn && conn->connection == DRM_MODE_CONNECTED && conn->count_modes > 0 &&
+                (pass == 1 || (int)conn->connector_type == type)) break;
+            if (conn) { drmModeFreeConnector(conn); conn = NULL; }
+        }
     if (!conn) { fprintf(stderr, "no connected connector\n"); drmModeFreeResources(res); return -1; }
 
-    d->mode = conn->modes[0];                 // the current/preferred mode (composite PAL)
+    d->mode = pick_mode(conn);
     d->conn_id = conn->connector_id;
+    d->type = (int)conn->connector_type;
 
-    // Pick the CRTC the connector's encoder drives.
-    drmModeEncoder *enc = drmModeGetEncoder(d->fd, conn->encoder_id);
-    d->crtc_id = enc ? enc->crtc_id : res->crtcs[0];
+    // The CRTC: the one its encoder drives now, else the first that encoder can drive (HDMI
+    // and composite share pixel valve 2 on the Zero - CRTC 0 drives neither).
+    d->crtc_id = 0;
+    drmModeEncoder *enc = conn->encoder_id ? drmModeGetEncoder(d->fd, conn->encoder_id) : NULL;
+    if (enc && enc->crtc_id) d->crtc_id = enc->crtc_id;
     if (enc) drmModeFreeEncoder(enc);
+    for (int e = 0; e < conn->count_encoders && !d->crtc_id; e++) {
+        drmModeEncoder *pe = drmModeGetEncoder(d->fd, conn->encoders[e]);
+        if (!pe) continue;
+        for (int c = 0; c < res->count_crtcs; c++)
+            if (pe->possible_crtcs & (1u << c)) { d->crtc_id = res->crtcs[c]; break; }
+        drmModeFreeEncoder(pe);
+    }
+    if (!d->crtc_id) d->crtc_id = res->crtcs[0];
     d->saved_crtc = drmModeGetCrtc(d->fd, d->crtc_id);
 
-    printf("zeroapp: %s %ux%u@%u\n", conn->modes[0].name,
-           d->mode.hdisplay, d->mode.vdisplay, d->mode.vrefresh);
+    printf("zeroapp: %s %s %ux%u@%u (connector %u, crtc %u)\n", type == DRM_MODE_CONNECTOR_HDMIA ? "HDMI" : "composite",
+           d->mode.name, d->mode.hdisplay, d->mode.vdisplay, d->mode.vrefresh, d->conn_id, d->crtc_id);
     drmModeFreeConnector(conn);
     drmModeFreeResources(res);
     return 0;
+}
+
+// Auto: whether a monitor came or went on HDMI since the output was picked (the kernel's own
+// state, no probe, so it costs nothing to ask now and then).
+static bool output_changed(struct drm *d) {
+    const char *want = getenv("ZEROAPP_OUTPUT");
+    if (want && strcmp(want, "auto") != 0) return false;
+    drmModeRes *res = drmModeGetResources(d->fd);
+    if (!res) return false;
+    bool hdmi = false;
+    for (int i = 0; i < res->count_connectors; i++) {
+        drmModeConnector *c = drmModeGetConnectorCurrent(d->fd, res->connectors[i]);
+        if (!c) continue;
+        if (c->connector_type == DRM_MODE_CONNECTOR_HDMIA && c->connection == DRM_MODE_CONNECTED) hdmi = true;
+        drmModeFreeConnector(c);
+    }
+    drmModeFreeResources(res);
+    return hdmi != (d->type == DRM_MODE_CONNECTOR_HDMIA);
 }
 
 // Per-bo framebuffer, cached on the gbm_bo so we add it to DRM only once.
@@ -457,6 +526,7 @@ int main(int argc, char **argv) {
     if (strchr(arg, '/')) snprintf(path, sizeof path, "%s", arg);
     else snprintf(path, sizeof path, "%s/%s", g_dir, arg);
 
+    setvbuf(stdout, NULL, _IOLBF, 0);   // its lines reach a log as they are printed
     struct drm d = {0};
     if (drm_open(&d)) return 1;
 
@@ -511,6 +581,7 @@ int main(int argc, char **argv) {
     clock_gettime(CLOCK_MONOTONIC, &t0);
 
     bool first = true;
+    float last_check = 0.0f;
     while (1) {
         if (osc >= 0) osc_drain(osc);
 
@@ -529,7 +600,8 @@ int main(int argc, char **argv) {
         bo = gbm_surface_lock_front_buffer(gs);
         uint32_t fb = fb_for_bo(d.fd, bo);
         if (first) {
-            drmModeSetCrtc(d.fd, d.crtc_id, fb, 0, 0, &d.conn_id, 1, &d.mode);
+            if (drmModeSetCrtc(d.fd, d.crtc_id, fb, 0, 0, &d.conn_id, 1, &d.mode))
+                fprintf(stderr, "zeroapp: drmModeSetCrtc: %s\n", strerror(errno));
             first = false;
         } else {
             int waiting = 1;
@@ -542,9 +614,15 @@ int main(int argc, char **argv) {
                     if (select(d.fd + 1, &fds, NULL, NULL, NULL) <= 0) break;
                     drmHandleEvent(d.fd, &ev);   // calls page_flip_handler -> clears waiting
                 }
-            } else {
-                drmModeSetCrtc(d.fd, d.crtc_id, fb, 0, 0, &d.conn_id, 1, &d.mode);
+            } else if (drmModeSetCrtc(d.fd, d.crtc_id, fb, 0, 0, &d.conn_id, 1, &d.mode)) {
+                static int told = 0;
+                if (!told++) fprintf(stderr, "zeroapp: page flip and drmModeSetCrtc failed: %s\n", strerror(errno));
             }
+        }
+        // a monitor plugged in or out: start again on the other output (zeroapp-run relaunches)
+        if (t - last_check > 2.0f) {
+            last_check = t;
+            if (output_changed(&d)) { printf("zeroapp: output changed, restarting\n"); return 0; }
         }
         if (prev) gbm_surface_release_buffer(gs, prev);
         prev = bo;

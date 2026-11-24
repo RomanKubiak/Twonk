@@ -6,6 +6,8 @@ test_linkwatch
 test_effects
 test_modmatrix
 test_2k2m
+test_spring
+test_hive
 test_chip
 test_ctrlr
 test_drone

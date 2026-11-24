@@ -117,13 +117,14 @@ App::App(Options options)
     , ctrlrView(params, midiHub)
     , coreModView(engine, params, transport)
     , droneView(engine, params)
+    , hiveView(engine, params, transport)
     , mixerView(engine, sequencer, params, packs)
     , videoView(video, modSources, grabber)
     , modView(modMatrix, params)
     , settingsView(engine, odyssey, prefs, controlProbe, adcCalibration)
     , transportBar(transport, sequencer, params, sessionDialog, sessionStore, odyssey)
     , positionBar(sequencer)
-    , menuBar({&x0xView, &rollView, &seqView, &tb303View, &chipView, &looperView, &ctrlrView, &coreModView, &droneView, &mixerView, &videoView, &settingsView})
+    , menuBar({&x0xView, &rollView, &seqView, &tb303View, &chipView, &looperView, &ctrlrView, &coreModView, &droneView, &hiveView, &mixerView, &videoView, &settingsView})
 {
 }
 
@@ -765,6 +766,7 @@ void App::triggerSteps()
     if (trackEnv.size() != tracks.size())
         trackEnv.assign(tracks.size(), 0.0f);
     const double ticksPerFrame = line.ticksPerFrame();
+    const HiveState hv = HiveView::read(params);   // the HIVE's patterns, once a frame
     for (; nextTick <= last; ++nextTick) {
         const std::int64_t tick = nextTick;
         const double at = line.frameAt(static_cast<double>(tick));
@@ -800,6 +802,10 @@ void App::triggerSteps()
                 triggerDrum(track, data, stepSeconds, stepFrames, hits, frame);
             }
             pendingHits.push_back({frame, track, level});
+        }
+        if (hv.length > 0 && tick % hv.ticksPerStep == 0) {   // the HIVE's step
+            const double stepSeconds = static_cast<double>(hv.ticksPerStep) / Clock::ppqn * 60.0 / std::max(1.0, line.bpm);
+            triggerHive(hv, static_cast<int>((tick / hv.ticksPerStep) % hv.length), stepSeconds, static_cast<double>(hv.ticksPerStep) / ticksPerFrame, frame);
         }
         if (tick % (Clock::ppqn / 4) == 0)   // a 16th: the 303s' MIDI OUT, from their patterns
             schedule303Midi(tick / (Clock::ppqn / 4), line);
@@ -911,6 +917,45 @@ void App::triggerMidi(int track, const Track::Step& data, double stepSeconds, in
     const double sub = stepSeconds / hits;
     for (int h = 0; h < hits; ++h)
         midiHub.note(destination, channel, key, velocity, delay + sub * h, sub * gate);
+}
+
+void App::triggerHive(const HiveState& hv, int step, double stepSeconds, double stepFrames, std::uint64_t frame)
+{
+    for (int o = 0; o < hive::maxOctagons; ++o) {
+        const std::size_t k = static_cast<std::size_t>(o);
+        const HiveState::Voice& v = hv.voices[k];
+        if (!hv.layout[k].on || v.mute || !hv.patterns[k][static_cast<std::size_t>(step)])
+            continue;
+        const int velocity = hv.velocityAt(o, step);
+        int index = 0;
+        switch (HiveView::targetKind(v.target, index)) {
+        case HiveView::sampler: {   // the sampler track's sound, the velocity as the hit's level
+            const int track = Sequencer::trackOf(Sequencer::Kind::sampler, index);
+            Track::Step data;
+            data.on = true;
+            data.level = static_cast<float>(velocity) / 127.0f;
+            const float level = triggerSample(track, data, stepFrames, 1, frame);
+            if (level >= 0.0f) pendingHits.push_back({frame, track, level});
+            break;
+        }
+        case HiveView::drum: {
+            const int track = Sequencer::trackOf(Sequencer::Kind::drumSynth, index);
+            Track::Step data;
+            data.on = true;
+            data.level = static_cast<float>(velocity) / 127.0f;
+            triggerDrum(track, data, stepSeconds, stepFrames, 1, frame);
+            pendingHits.push_back({frame, track, data.level});
+            break;
+        }
+        case HiveView::synth: {   // a note on that engine, GATE of the step long
+            const std::uint64_t on = std::max<std::uint64_t>(1, frame);
+            seqNotes.noteOnAt(index, v.note, velocity, on);
+            seqNotes.noteOffAt(index, v.note, on + static_cast<std::uint64_t>(std::llround(std::max(1.0, stepFrames * v.gate))));
+            break;
+        }
+        default: break;
+        }
+    }
 }
 
 void App::tb303Outputs()
@@ -1045,6 +1090,7 @@ void App::registerParameters()
     video.registerParameters();
     modSources.build(params, tracks);
     registerEvolverParameters();   // after the mod sources: a SysEx stream per frame is no modulation target
+    HiveView::registerParameters(params);   // the HIVE page's generators
     appliedGen.assign(static_cast<std::size_t>(params.count()), 0);
     modSourcesFrom = params.count();   // what is added from here on (the CTRLR instances) is a mod source again
 }

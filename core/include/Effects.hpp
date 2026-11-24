@@ -3,6 +3,7 @@
 #include "Drive.hpp"   // the odyssey board's drive models, shared rather than copied
 #include "VacMod.hpp"  // the vacmod board, simulated
 #include "Tube2k2m.hpp" // the 2K2M compressor, simulated
+#include "Spring.hpp"   // the spring tank
 
 #include <array>
 #include <atomic>
@@ -25,7 +26,7 @@ namespace fx {
 constexpr int paramsPerSlot = 12;  ///< Values every slot has, whatever its type uses (VACMOD uses all twelve).
 
 /// @brief The effect types. Stored in sessions by number, so new ones go at the end.
-enum Type : int { none, ladder, eq, comp, drive, reverb, stardust, vacmod, bbd, tube2k2m, typeCount };
+enum Type : int { none, ladder, eq, comp, drive, reverb, stardust, vacmod, bbd, tube2k2m, spring, typeCount };
 
 /// @brief How a @ref stardust slot reaches the outboard effect: set by whoever owns the link
 ///        (ExternalFx), so this file needs none of it. It processes the block in place and
@@ -304,6 +305,9 @@ private:
     float midiHz = 0.0f;   ///< VACMOD: the last MIDI note's pitch, held through its release
     // the 2K2M: the tube compressor (rev 2 of ../../2k2m), stereo-linked
     k2m::Unit tube;
+    // the spring tank: made the first time this slot is one (~300 KB), as the plate is
+    std::unique_ptr<::spring::Tank> springOwner;
+    std::atomic<::spring::Tank*> springTank{nullptr};
     // what the core's LFOs and envelopes add this block (see setMod)
     std::array<const float*, paramsPerSlot> modSource{};
     std::array<float, paramsPerSlot> modDepth{};

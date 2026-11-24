@@ -41,7 +41,7 @@ push_shaders() {
         rmdir /usr/share/zeroapp.new'
 }
 # Restart the visualizer. The killall is for images whose init script still calls the missing pkill.
-restart_zeroapp() { zero "$1" '/etc/init.d/S90zeroapp stop; killall zeroapp 2>/dev/null; sleep 1; /etc/init.d/S90zeroapp start'; }
+restart_zeroapp() { zero "$1" '/etc/init.d/S90zeroapp stop; killall zeroapp 2>/dev/null; sleep 1; /etc/init.d/S90zeroapp start </dev/null >/dev/null 2>&1' </dev/null; }   # the daemon must not hold the session open
 
 case "${1:-build}" in
     image) image ;;
@@ -49,7 +49,7 @@ case "${1:-build}" in
     build)
         [ -f buildroot/Makefile ] || git submodule update --init buildroot
         [ $OUT/.config -nt os/configs/$DEFCONFIG ] || br $DEFCONFIG
-        br zeroapp-reinstall  # buildroot does not notice edits in shaders/ by itself
+        br zeroapp-rebuild    # buildroot notices edits neither in src/ nor shaders/ by itself (reinstall would not recompile)
         br
         ;;
     setup)
