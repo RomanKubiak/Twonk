@@ -2,8 +2,8 @@
 
 # Consult the keyboard(5) manual page.
 
-XKBMODEL="pc104"
-XKBLAYOUT="us"
+XKBMODEL="pc105"
+XKBLAYOUT="gb"
 XKBVARIANT=""
 XKBOPTIONS=""
 

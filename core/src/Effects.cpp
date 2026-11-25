@@ -41,6 +41,10 @@ enum TubeParam { tbInput, tbThreshold, tbAttack, tbRelease, tbDrive, tbBias, tbM
 constexpr const char* tbHpfNames[] = {"90 Hz", "270 Hz"};
 constexpr const char* tbSidechainNames[] = {"INTERNAL", "EXT TRACK"};
 constexpr const char* tbScreenNames[] = {"CLEAN 75V", "CRUNCH 47V"};
+constexpr const char* alModeNames[] = {"MAGNITUDE", "BINARY", "FOLD I", "FOLD II", "FOLD III", "FOLD IV", "SWAP I", "SWAP II"};
+constexpr const char* alOrientNames[] = {"PRE", "POST"};
+constexpr const char* alRhythmNames[] = {"STEADY", "BLINK"};
+constexpr const char* alPeriodNames[] = {"1/32", "1/16", "1/8T", "1/8", "1/4", "1/2", "1 BAR", "2 BARS"};
 float tbDb(float value) { return -24.0f + 36.0f * value; }   // 0.667 is 0 dB
 enum VacmodParam { vmSource, vmClip, vmDrive, vmCarrier, vmCarrierLevel, vmBalance, vmFeedback, vmApcPitch, vmApcPulse, vmOutput, vmMidi, vmTrack };
 constexpr const char* vmSources[] = {"INPUT", "APC", "APC SYNC", "OTHER TRACK", "OTHER x THIS", "APC x THIS"};
@@ -63,6 +67,9 @@ float vmCarrierHz(float value) { return 20.0f * std::pow(250.0f, value); }   // 
 float vmOutputDb(float value) { return -24.0f + 36.0f * value; }             // 0.667 is 0 dB
 
 std::atomic<ExternalHook> externalHook{nullptr};
+// the transport for the block running now (the audio thread writes and reads it)
+double blockBeat = 0.0, blockBeatsPerFrame = 120.0 / 60.0 / 48000.0;
+bool blockRunning = false;
 std::atomic<void*> externalContext{nullptr};
 
 float externalDb(float value) { return -24.0f + 36.0f * value; }   // 0.667 is 0 dB
@@ -205,6 +212,22 @@ const std::array<TypeInfo, typeCount>& types()
             {"SCREEN", 0.0f, 2, tbScreenNames},
             {"SC TRACK", 0.0f, 1, vmTrackNames},
         }};
+        // the decimator after the Sonic Alienator: the pedal's panel, and MIX
+        t[alienator].name = "ALIENATOR";
+        t[alienator].paramCount = alien::paramCount;
+        t[alienator].params = {{
+            {"DRIVE", 0.3f, 0, nullptr},
+            {"RATE", 0.85f, 0, nullptr},
+            {"MODE", 0.0f, alien::modeCount, alModeNames},
+            {"BITS", 7.0f / 11.0f, 0, nullptr},
+            {"CUTOFF", 1.0f, 0, nullptr},
+            {"RESO", 0.2f, 0, nullptr},
+            {"FILTER", 1.0f, 2, alOrientNames},
+            {"OUTPUT", 2.0f / 3.0f, 0, nullptr},
+            {"MIX", 1.0f, 0, nullptr},
+            {"RHYTHM", 0.0f, 2, alRhythmNames},
+            {"PERIOD", optionValue(3, alien::periodCount), alien::periodCount, alPeriodNames},   // 1/8
+        }};
         // the spring tank: four springs, their chirp from SHAPE; SHAKE past half way knocks it
         t[spring].name = "SPRING";
         t[spring].paramCount = 12;
@@ -236,6 +259,13 @@ const std::array<TypeInfo, typeCount>& types()
 }
 
 }  // namespace
+
+void setTransport(double beat, double beatsPerFrame, bool running)
+{
+    blockBeat = beat;
+    blockBeatsPerFrame = beatsPerFrame;
+    blockRunning = running;
+}
 
 void setExternal(ExternalHook hook, void* context)
 {
@@ -347,6 +377,16 @@ void valueText(int type, int param, float value, char* out, std::size_t size)
         case tbAttack: ms((c.rAttMin + c.rAtt * value + 2000.0f) * c.ct); return;   // and about 2k of source, through T2
         case tbRelease: ms((c.rRelMin + c.rRel * k2m::logTaper(value)) * c.ct); return;
         case tbBias: std::snprintf(out, size, "%.2fV", static_cast<double>(c.biasMax * value)); return;
+        default: break;
+        }
+    }
+    if (type == alienator) {
+        switch (param) {
+        case alien::drive: std::snprintf(out, size, "+%.1fdB", static_cast<double>(alien::driveDb(value))); return;
+        case alien::rate: hz(alien::rateHz(value)); return;
+        case alien::depth: std::snprintf(out, size, "%d BITS", alien::depthBits(value)); return;
+        case alien::cutoff: hz(alien::cutoffHz(value)); return;
+        case alien::output: std::snprintf(out, size, "%+.1fdB", static_cast<double>(alien::outputDb(value))); return;
         default: break;
         }
     }
@@ -732,6 +772,7 @@ void Slot::setSampleRate(float newRate)
     rate = newRate;
     if (currentType() == vacmod) board.prepare(newRate);
     tube.prepare(newRate);
+    decimator.prepare(newRate);
     filter.setSampleRate(newRate);
     equalizer.setSampleRate(newRate);
     compressor.setSampleRate(newRate);
@@ -946,6 +987,12 @@ void Slot::process(float* left, float* right, unsigned int frames)
         if (hook)
             hook(externalContext.load(std::memory_order_acquire), this, left, right, frames, externalGain(p(stardustSend)),
                  externalGain(p(stardustReturn)));
+        return;
+    }
+    if (active == alienator) {
+        if (started)
+            decimator.reset();
+        decimator.process(left, right, frames, current.data(), blockBeat, blockBeatsPerFrame, blockRunning);
         return;
     }
     if (active == spring) {

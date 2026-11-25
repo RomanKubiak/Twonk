@@ -30,9 +30,22 @@ put() {   # copy a backed-up file to its place, keeping a .pre-restore copy of w
 echo "== packages the instrument needs"
 # the subset of inventory/packages-manual.txt groovecan uses; the full list is there
 PKGS="i2c-tools gpiod python3-libgpiod python3-spidev python3-smbus2 python3-rtmidi python3-dbus
-      bluez pi-bluetooth rpiboot picotool teensy-loader-cli uhubctl rsync sox libasound2-dev"
+      bluez pi-bluetooth rpiboot picotool teensy-loader-cli uhubctl rsync sox libasound2-dev
+      libsdl2-2.0-0 libegl1 libegl-mesa0 libgbm1 libgles2 libgl1-mesa-dri mesa-libgallium systemd-coredump"
+# (a Lite image has no Mesa: SDL then fails with "EGL not initialized" - it loads EGL at run time,
+#  so ldd on the app does not show it)
 run apt-get update
 run apt-get install -y $PKGS
+
+echo "== Wi-Fi country (a fresh image keeps Wi-Fi and Bluetooth rfkill-blocked until it is set;
+#    the BLE-MIDI bridge fails with org.bluez.Error.Failed while blocked)"
+run raspi-config nonint do_wifi_country PL
+
+echo "== avahi off, as it was"
+run systemctl disable --now avahi-daemon.service avahi-daemon.socket
+
+echo "== the Zero's boot files go here (zero2w/os/os.sh deploy fills it)"
+run mkdir -p /srv/zero2w/boot
 
 echo "== groups"
 for g in i2c spi gpio audio video input render plugdev dialout; do
@@ -48,6 +61,12 @@ done
 grep -q "^dtoverlay=dwc2,dr_mode=peripheral" "$CFG"     || echo "  config.txt: add  [pi4] / dtoverlay=dwc2,dr_mode=peripheral / [all]  (USB-C as the gadget)"
 grep -q "video=HDMI-A-1:800x480M@60" /boot/firmware/cmdline.txt \
     || echo "  cmdline.txt: append  video=HDMI-A-1:800x480M@60  (keep this card's own root=PARTUUID)"
+# the 21" monitor on HDMI1 sends no EDID and no hotplug: KMS calls the port disconnected. A forced
+# video=HDMI-A-2:1920x1080@60D gets GTF timings ("signal out of range"); an EDID with the CEA
+# 1080p60 timing and an HDMI block (edid/make_edid.py) gives the standard mode and the right range.
+run install -D -m 644 "$HERE/edid/groovecan-1080p.bin" /lib/firmware/edid/groovecan-1080p.bin
+grep -q "drm.edid_firmware=HDMI-A-2" /boot/firmware/cmdline.txt \
+    || echo "  cmdline.txt: append  drm.edid_firmware=HDMI-A-2:edid/groovecan-1080p.bin video=HDMI-A-2:D"
 
 echo "== kernel modules, udev, swap"
 put etc/modules /etc/modules            # i2c-dev; modules-load.d/modules.conf links to it

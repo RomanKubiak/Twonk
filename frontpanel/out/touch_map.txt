@@ -62,7 +62,7 @@ J4  MPR121 @ 0x5D   strips 13..16   pad 1 at X261.92 Y79.00, 1.27 mm pitch, 1x14
 
 Sliders 48 mm tall, Y92.75..140.75; hex buttons r3.2 at Y148.0; bank A = steps 1-8, bank B = steps 9-16.
 Each wedge is 1.40 mm wide at its wide end and 0.35 mm at its narrow end.
-Everything below Y70 is free for the control section.
+Everything below Y77 is free for the control section.
 
 ZIG-ZAG LIGHT SLOT -- no LED touches the copper.
 
@@ -86,3 +86,72 @@ ZIG-ZAG LIGHT SLOT -- no LED touches the copper.
   160 LEDs total = 1.00 m of strip; chain the 16 columns left to right.
 
 Slider position = B / (A + B). Press = A + B over the idle baseline.
+
+ENCODER SECTION -- 2 x 8 SMD encoders with push switch, on the front face.
+
+  Every encoder's C, the second switch pin and both mounting tabs are on the GND pour.
+  A, B and SW of each go to a 1x26, 2.54 mm landing in the channel between the rows
+  (pins 1 and 26 GND), drilled 1.0 mm, to be wired to the MCP23017s from the back.
+  Use the chips' pull-ups (GPPU) or 10k to 3.3 V, plus 10k / 10nF RC on A and B.
+
+J5  1x26, 2.54 mm, pad 1 at X147.25 Y39.00
+    pin  1  GND
+    pin  2  encoder  1  A
+    pin  3  encoder  9  B
+    pin  4  encoder  1  B
+    pin  5  encoder  9  A
+    pin  6  encoder  1  SW
+    pin  7  encoder  9  SW
+    pin  8  encoder  2  A
+    pin  9  encoder 10  B
+    pin 10  encoder  2  B
+    pin 11  encoder 10  A
+    pin 12  encoder  2  SW
+    pin 13  encoder 10  SW
+    pin 14  encoder  3  A
+    pin 15  encoder 11  B
+    pin 16  encoder  3  B
+    pin 17  encoder 11  A
+    pin 18  encoder  3  SW
+    pin 19  encoder 11  SW
+    pin 20  encoder  4  A
+    pin 21  encoder 12  B
+    pin 22  encoder  4  B
+    pin 23  encoder 12  A
+    pin 24  encoder  4  SW
+    pin 25  encoder 12  SW
+    pin 26  GND
+
+J6  1x26, 2.54 mm, pad 1 at X219.25 Y39.00
+    pin  1  GND
+    pin  2  encoder  5  A
+    pin  3  encoder 13  B
+    pin  4  encoder  5  B
+    pin  5  encoder 13  A
+    pin  6  encoder  5  SW
+    pin  7  encoder 13  SW
+    pin  8  encoder  6  A
+    pin  9  encoder 14  B
+    pin 10  encoder  6  B
+    pin 11  encoder 14  A
+    pin 12  encoder  6  SW
+    pin 13  encoder 14  SW
+    pin 14  encoder  7  A
+    pin 15  encoder 15  B
+    pin 16  encoder  7  B
+    pin 17  encoder 15  A
+    pin 18  encoder  7  SW
+    pin 19  encoder 15  SW
+    pin 20  encoder  8  A
+    pin 21  encoder 16  B
+    pin 22  encoder  8  B
+    pin 23  encoder 16  A
+    pin 24  encoder  8  SW
+    pin 25  encoder 16  SW
+    pin 26  GND
+
+J7  1x3, 2.54 mm, at X139.00: pin 1 +5V, pin 2 LED DIN, pin 3 GND
+    WS2812B 5050 chain (feed DIN through a 74AHCT125 from the Pi's 3.3 V), in order:
+    lower 1, lower 2, lower 3, lower 4, lower 5, lower 6, lower 7, lower 8, upper 8, upper 7, upper 6, upper 5, upper 4, upper 3, upper 2, upper 1
+    16 LEDs x 60 mA = ~1 A at full white: +5V rails are 1.0 mm wide; the strip LEDs
+    behind the panel are a separate chain.

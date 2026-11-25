@@ -2,6 +2,7 @@
 
 #include "AdcCalibration.hpp"
 #include "ControlProbe.hpp"
+#include "GpioMonitor.hpp"
 #include "Engine.hpp"
 #include "View.hpp"
 
@@ -67,6 +68,8 @@ private:
     void drawAudio(ImVec2 pos, float width);
     float drawMidi(ImVec2 pos, float width);   ///< @return the y below its last row
     void drawControl(ImVec2 pos, float width);
+    /// @brief CONTROL > GPIO: the Pi's 40-pin header as on the board, and the MCP23017s found.
+    void drawGpio(ImVec2 pos, ImVec2 size);
     void drawLocations(ImVec2 pos, float width);
     void drawUi(ImVec2 pos, float width);
 
@@ -82,6 +85,10 @@ private:
     Hooks hooks;                            ///< The App's side.
     Tab tab = Tab::audio;                   ///< Tab showing.
     bool loaded = false;                    ///< Whether the lists have been read yet.
+    bool gpioPage = false;                  ///< CONTROL shows the GPIO monitor instead of the inputs
+    int gpioSelected = -1;                  ///< the header pin (1..40) or expander pin (1000 + 16 * n + bit) tapped
+    double gpioPolled = -1.0;
+    GpioMonitor gpio;
     ControlProbe& probe;                    ///< The hardware controls; read while CONTROL shows (not owned).
     AdcCalibration& calibration;            ///< The analogue inputs' usable ranges (not owned).
     std::string rangeError;                 ///< Why the ADS1115 range could not be set, if it could not.

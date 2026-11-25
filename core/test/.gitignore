@@ -8,6 +8,7 @@ test_modmatrix
 test_2k2m
 test_spring
 test_hive
+test_alienator
 test_chip
 test_ctrlr
 test_drone

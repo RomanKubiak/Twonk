@@ -1,9 +1,0 @@
-[Unit]
-Description=Stops destructor at 10 PM
-
-[Timer]
-OnCalendar=*-*-* 22:00:00
-Unit=destructor-stop.service
-
-[Install]
-WantedBy=timers.target

@@ -15,6 +15,7 @@ again after changing the system and commit the result.
 | `usr/local/` | local scripts (`zero-reset`, …); compiled tools are listed, not kept |
 | `inventory/` | packages, users and groups, enabled units, and every device: USB, ALSA/MIDI, I2C, SPI, GPIO, input, display, network, kernel modules, firmware config |
 | [`restore.sh`](restore.sh) | puts the groovecan parts back on a fresh Pi OS (dry run unless `--apply`) |
+| [`edid/`](edid/) | the EDID for the 21" monitor on HDMI1, which sends none: CEA 1080p60 with an HDMI block ([`make_edid.py`](edid/make_edid.py)), loaded with `drm.edid_firmware=` |
 
 **Secrets and user data are in here too** - the repo is private: `secrets/` holds the
 Wi-Fi connections (including the `zero2w` USB link), SSH host keys and `authorized_keys`,
@@ -23,8 +24,10 @@ files; `userdata/` holds groovecan's sessions, autosaves, `settings.conf` and `p
 and the compiled tools from `/usr/local/bin`. The same backup is also kept as one archive
 on the build server, `~/groovecan-backups/groovecan-os-<date>.tar.gz`.
 
-Taken on 2026-11-14 from a **Raspberry Pi 3 Model B+ Rev 1.3**, Debian 13 (trixie),
-kernel 6.18.50+rpt-rpi-v8, aarch64.
+Taken on 2026-11-26 from a **Raspberry Pi 4 Model B Rev 1.4**, Debian 13 (trixie),
+kernel 6.18.60+rpt-rpi-v8, aarch64, booting from a USB SSD - after the SD card failed and the
+system was rebuilt with `restore.sh`. (The earlier backups, from the Pi 3 B+, are on the build
+server as `groovecan-os-20261114/15.tar.gz`.)
 
 ## What is connected, and how groovecan uses it
 

@@ -62,7 +62,7 @@ case "${1:-build}" in
         [ -f $BOOT/Image ] || [ -f $BOOT/zImage ] || { echo "no $BOOT - run $0 first" >&2; exit 1; }
         # stop rpiboot while copying: a Zero that is mid-boot would get a mix of old and new files.
         # Starting the service resets the Zero (zero-reset), so it boots the new files right away.
-        ssh "$host" 'sudo systemctl stop zero2w-rpiboot'
+        ssh "$host" 'sudo systemctl stop zero2w-rpiboot; sudo mkdir -p /srv/zero2w/boot'
         rsync -rt --delete --rsync-path='sudo rsync' $BOOT/ "$host":/srv/zero2w/boot/
         ssh "$host" 'sudo systemctl start zero2w-rpiboot'
         ;;

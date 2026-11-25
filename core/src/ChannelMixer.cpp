@@ -453,7 +453,7 @@ void ChannelMixer::endBlock(float* output, unsigned int frames, unsigned int cha
             bool selfSounding = false;
             for (int i = 0; i < insertCount && !selfSounding; ++i) {
                 const int type = impl->slots[static_cast<std::size_t>(busSlot(b, i))].currentType();
-                selfSounding = type != fx::none && type != fx::eq && type != fx::comp && type != fx::tube2k2m;
+                selfSounding = type != fx::none && type != fx::eq && type != fx::comp && type != fx::tube2k2m && type != fx::alienator;
             }
             const LevelMeter::Reading reading = impl->busMeters[bi].read();
             if (!selfSounding && reading.peak[0] < 1e-6f && reading.peak[1] < 1e-6f && reading.rms[0] < 1e-6f && reading.rms[1] < 1e-6f)
@@ -487,6 +487,11 @@ void ChannelMixer::endBlock(float* output, unsigned int frames, unsigned int cha
 int ChannelMixer::stripType(int slot)
 {
     return (slot - stripBase) % 2 == 0 ? fx::eq : fx::comp;
+}
+
+std::uint32_t ChannelMixer::activity(int slot) const
+{
+    return slot >= 0 && slot < slotCount ? impl->slots[static_cast<std::size_t>(slot)].activity() : 0u;
 }
 
 float ChannelMixer::reduction(int slot) const

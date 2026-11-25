@@ -1,4 +1,8 @@
 #include "MixerView.hpp"
+
+#include "ModEngine.hpp"
+#include <unordered_map>
+#include "Alienator.hpp"
 #include "Widgets/Touch.hpp"
 
 #include "ChannelMixer.hpp"
@@ -1280,10 +1284,28 @@ void MixerView::drawInsert(const std::string& owner, int insert, ImVec2 pos, ImV
                 value->set(fx::typeInfo(chosen).params[static_cast<std::size_t>(v)].def);
     }
 
+    // the order: up runs it earlier in the chain, down later
+    const float moveH = Theme::px(30.0f);
+    const bool filled = type->intValue() != fx::none;
+    if (filled) {
+        const float half = (leftW - gap) * 0.5f;
+        ImGui::SetCursorScreenPos(ImVec2(in.x, in.y + choiceH + gap));
+        if (widgets::button("up", "UP", ImVec2(half, moveH), false, insert == 0))
+            swapInserts(owner, insert, insert - 1);
+        ImGui::SetCursorScreenPos(ImVec2(in.x + half + gap, in.y + choiceH + gap));
+        if (widgets::button("down", "DOWN", ImVec2(half, moveH), false, insert + 1 >= ChannelMixer::insertCount))
+            swapInserts(owner, insert, insert + 1);
+    }
+
     const fx::TypeInfo& info = fx::typeInfo(type->intValue());
     const float x0 = in.x + leftW + gap * 3.0f;
     if (info.paramCount == 0) {
         widgets::textLeft(ImVec2(x0, in.y), ImVec2(in.z, in.w), "EMPTY - choose an effect", Theme::px(13.0f), Theme::ink(Theme::labelAlpha));
+        ImGui::PopID();
+        return;
+    }
+    if (type->intValue() == fx::alienator) {   // its own panel, after the pedal
+        drawAlienator(p, type->index(), ImVec4(x0, in.y, in.z, in.w));
         ImGui::PopID();
         return;
     }
@@ -1294,7 +1316,7 @@ void MixerView::drawInsert(const std::string& owner, int insert, ImVec2 pos, ImV
     const float meterH = compresses ? Theme::px(22.0f) : 0.0f;
     const float knobBottom = in.w - meterH;
     float x = x0;
-    float choiceY = in.y + choiceH + gap;
+    float choiceY = in.y + choiceH + gap + (filled ? moveH + gap : 0.0f);
     for (int v = 0; v < info.paramCount; ++v) {
         const fx::ParamInfo& pi = info.params[static_cast<std::size_t>(v)];
         Parameter* value = params.find(p + ".p" + std::to_string(v + 1));
@@ -1340,6 +1362,200 @@ void MixerView::drawInsert(const std::string& owner, int insert, ImVec2 pos, ImV
         widgets::textLeft(ImVec2(m1.x + Theme::px(8.0f), y0), ImVec2(in.z, y1), text, Theme::px(11.0f), Theme::ink(Theme::textAlpha));
     }
     ImGui::PopID();
+}
+
+void MixerView::drawAlienator(const std::string& p, int slot, ImVec4 area)
+{
+    const auto P = [&](int k) { return params.find(p + ".p" + std::to_string(k + 1)); };
+    Parameter* mode = P(alien::mode);
+    Parameter* bitsP = P(alien::depth);
+    Parameter* rhythm = P(alien::rhythm);
+    Parameter* period = P(alien::period);
+    Parameter* orient = P(alien::orient);
+    if (!mode || !bitsP || !rhythm || !period || !orient)
+        return;
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    // the face: 2.45 of its height wide, as big as the box allows; everything in units of its height
+    const float aw = area.z - area.x, ah = area.w - area.y;
+    const float H = std::max(Theme::px(120.0f), std::min(ah, aw / 2.45f));
+    const float W = H * 2.45f;
+    const float fx = area.x, fy = area.y + std::max(0.0f, ah - H) * 0.5f;
+    const auto at = [&](float u, float v) { return ImVec2(fx + u * H, fy + v * H); };
+    const ImU32 blue = IM_COL32(38, 92, 168, 255);
+    const ImU32 face = Theme::mix(Theme::background(), blue, 0.07f);
+    const ImU32 blob = Theme::mix(Theme::background(), blue, 0.30f);
+    dl->AddRectFilled(ImVec2(fx, fy), ImVec2(fx + W, fy + H), face, H * 0.07f);
+    dl->AddRect(ImVec2(fx, fy), ImVec2(fx + W, fy + H), Theme::mix(Theme::background(), blue, 0.45f), H * 0.07f, Theme::px(1.5f));
+
+    const ImVec2 c = at(0.98f, 0.52f);
+    const float R = 0.46f * H;
+    struct K { int param; float u, v; const char* label; };
+    const K knobs[] = {{alien::cutoff, 0.25f, 0.27f, "CUTOFF"},     {alien::reso, 0.25f, 0.76f, "RESO"},
+                       {alien::drive, 1.66f, 0.27f, "INPUT DRIVE"}, {alien::output, 2.0f, 0.27f, "OUTPUT"},
+                       {alien::rate, 1.66f, 0.76f, "SAMPLE RATE"},  {alien::mix, 2.0f, 0.76f, "MIX"}};
+    // the blue shapes the pedal's knobs sit on, joined to the selector
+    for (const K& k : knobs) {
+        const ImVec2 m = at(k.u, k.v + 0.02f);
+        dl->AddLine(c, m, blob, H * 0.12f);
+        dl->AddCircleFilled(m, H * 0.15f, blob, 32);
+    }
+    dl->AddCircleFilled(c, R * 1.07f, blob, 64);
+    dl->AddCircleFilled(c, R * 0.98f, face, 64);
+    const float kw = 0.33f * H, kh = 0.46f * H;
+    for (const K& k : knobs) {
+        Parameter* value = P(k.param);
+        if (!value) continue;
+        char text[16];
+        fx::valueText(fx::alienator, k.param, value->value(), text, sizeof text);
+        ImGui::PushID(k.param);
+        Theme::AccentScope tint(blue);
+        fxKnob("k", value, k.label, text, ImVec2(at(k.u, k.v).x - kw * 0.5f, at(k.u, k.v).y - kh * 0.5f), kh, 0, kw);
+        ImGui::PopID();
+    }
+
+    // the selector: eight modes round it, each with its LED; the 12-bit word's ring inside
+    const int m = fx::optionIndex(mode->value(), alien::modeCount);
+    const bool blink = rhythm->value() >= 0.5f;
+    const int bits = alien::depthBits(bitsP->value());
+    const std::uint32_t act = engine.insertActivity(slot);
+    std::array<float, 12>& leds = alienLeds[slot];
+    for (int b = 0; b < 12; ++b) leds[static_cast<std::size_t>(b)] = std::max(leds[static_cast<std::size_t>(b)] * 0.8f, (act >> b) & 1u ? 1.0f : 0.0f);
+    const bool gateOn = !blink || (act & alien::gateBit) != 0;
+    static const float modeDeg[alien::modeCount] = {135.0f, 45.0f, 180.0f, -150.0f, -120.0f, -90.0f, -60.0f, -30.0f};
+    static const char* modeLabel[alien::modeCount] = {"MAG", "BIN", "FOLD I", "FOLD II", "FOLD III", "FOLD IV", "SWAP I", "SWAP II"};
+    const auto dir = [](float deg) { const float a = deg * 3.14159265f / 180.0f; return ImVec2(std::cos(a), std::sin(a)); };
+    const ImU32 red = IM_COL32(226, 58, 40, 255);
+    const auto redA = [](float a) { return IM_COL32(226, 58, 40, static_cast<int>(std::clamp(a, 0.0f, 1.0f) * 255.0f)); };
+    for (int k = 0; k < alien::modeCount; ++k) {
+        const ImVec2 d = dir(modeDeg[k]);
+        const ImVec2 led(c.x + d.x * R * 0.66f, c.y + d.y * R * 0.66f);
+        const ImVec2 tp(c.x + d.x * R * 0.83f, c.y + d.y * R * 0.83f);
+        const bool sel = k == m;
+        dl->AddCircleFilled(led, H * 0.022f, sel && gateOn ? red : redA(0.18f), 12);
+        const float tw = H * 0.24f, th = H * 0.07f;
+        const ImVec4 box(tp.x - tw * 0.5f, tp.y - th * 0.5f, tp.x + tw * 0.5f, tp.y + th * 0.5f);
+        widgets::textCentered(ImVec2(box.x, box.y), ImVec2(box.z, box.w), modeLabel[k], H * 0.05f, sel ? blue : Theme::ink(Theme::labelAlpha));
+        // a tap: that mode, steady; on the one already chosen, steady <-> blinking
+        ImGui::SetCursorScreenPos(ImVec2(box.x, box.y - th * 0.3f));
+        ImGui::PushID(300 + k);
+        if (ImGui::InvisibleButton("mode", ImVec2(tw, th * 1.6f))) {
+            if (sel) rhythm->set(blink ? 0.0f : 1.0f);
+            else { mode->set(fx::optionValue(k, alien::modeCount)); rhythm->set(0.0f); }
+        }
+        ImGui::PopID();
+    }
+    for (int i = 0; i < 12; ++i) {   // bit 11 at the top, clockwise down to bit 0
+        const int b = 11 - i;
+        const ImVec2 d = dir(-90.0f + 30.0f * static_cast<float>(i));
+        const ImVec2 a0(c.x + d.x * R * 0.34f, c.y + d.y * R * 0.34f), a1(c.x + d.x * R * 0.54f, c.y + d.y * R * 0.54f);
+        const bool kept = m == alien::binary ? b != 12 - bits : b >= 12 - bits;
+        const float lit = kept ? 0.22f + 0.78f * leds[static_cast<std::size_t>(b)] : 0.06f;
+        dl->AddLine(a0, a1, redA(lit), R * 0.08f);
+        // a tap: BITS down to this bit (BINARY: this bit out)
+        const ImVec2 mid((a0.x + a1.x) * 0.5f, (a0.y + a1.y) * 0.5f);
+        ImGui::SetCursorScreenPos(ImVec2(mid.x - R * 0.085f, mid.y - R * 0.085f));
+        ImGui::PushID(400 + i);
+        if (ImGui::InvisibleButton("bit", ImVec2(R * 0.17f, R * 0.17f)))
+            bitsP->set(static_cast<float>(12 - b - 1) / 11.0f);
+        ImGui::PopID();
+    }
+    // the knob in the middle: turned (dragged) or tapped, it steps as the pedal's encoder does -
+    // each mode steady, then blinking, then the next
+    {
+        const float kr = R * 0.27f;
+        const ImVec2 pd = dir(modeDeg[m]);
+        dl->AddCircleFilled(c, kr, IM_COL32(28, 28, 32, 255), 32);
+        dl->AddCircleFilled(c, kr * 0.5f, IM_COL32(240, 240, 236, 255), 24);
+        dl->AddLine(ImVec2(c.x + pd.x * kr * 0.5f, c.y + pd.y * kr * 0.5f), ImVec2(c.x + pd.x * kr * 0.95f, c.y + pd.y * kr * 0.95f),
+                    IM_COL32(240, 240, 236, 255), Theme::px(2.5f));
+        ImGui::SetCursorScreenPos(ImVec2(c.x - kr, c.y - kr));
+        ImGui::InvisibleButton("selector", ImVec2(kr * 2.0f, kr * 2.0f));
+        int state = m * 2 + (blink ? 1 : 0);
+        const int before = state;
+        if (ImGui::IsItemActivated()) alienDrag = 0.0f;
+        if (ImGui::IsItemActive()) {
+            const ImVec2 dlt = ImGui::GetIO().MouseDelta;
+            alienDrag += dlt.x - dlt.y;
+            const float stepPx = Theme::px(18.0f);
+            while (alienDrag > stepPx) { ++state; alienDrag -= stepPx; }
+            while (alienDrag < -stepPx) { --state; alienDrag += stepPx; }
+        }
+        if (ImGui::IsItemDeactivated() && std::fabs(alienDrag) < Theme::px(4.0f) && ImGui::GetMouseDragDelta(0).x == 0.0f &&
+            ImGui::GetMouseDragDelta(0).y == 0.0f)
+            ++state;   // a tap: one click on
+        if (ImGui::IsItemHovered() && ImGui::GetIO().MouseWheel != 0.0f) state += ImGui::GetIO().MouseWheel > 0.0f ? 1 : -1;
+        state = std::clamp(state, 0, alien::modeCount * 2 - 1);
+        if (state != before) {
+            mode->set(fx::optionValue(state / 2, alien::modeCount));
+            rhythm->set(static_cast<float>(state % 2));
+        }
+    }
+    // PERIOD: the rhythm's, a small knob at the selector's foot
+    {
+        const float pw = 0.22f * H, ph = 0.25f * H;
+        const ImVec2 pp = at(0.53f, 0.86f);   // in the corner between RESO and the selector
+        float t = period->value();
+        ImGui::SetCursorScreenPos(ImVec2(pp.x - pw * 0.5f, pp.y - ph * 0.5f));
+        Theme::AccentScope tint(blink ? red : blue);
+        if (widgets::knob("period", ImVec2(pw, ph), &t, "PERIOD", alien::periodName(fx::optionIndex(t, alien::periodCount)), widgets::KnobStyle::dark, true))
+            period->set(fx::optionValue(fx::optionIndex(t, alien::periodCount), alien::periodCount));
+    }
+    // the readout and ORIENTATION, at the right
+    {
+        const float x0 = fx + 2.18f * H, x1 = fx + W - H * 0.04f;
+        char line[48];
+        widgets::textCentered(ImVec2(x0, fy + H * 0.06f), ImVec2(x1, fy + H * 0.16f), alien::modeName(m), H * 0.06f, blue);
+        if (m == alien::binary) std::snprintf(line, sizeof line, "BIT %d OUT", 12 - bits);
+        else std::snprintf(line, sizeof line, "%d BITS", bits);
+        widgets::textCentered(ImVec2(x0, fy + H * 0.16f), ImVec2(x1, fy + H * 0.25f), line, H * 0.055f, Theme::ink(Theme::textAlpha));
+        if (blink) std::snprintf(line, sizeof line, "RHYTHM %s", alien::periodName(fx::optionIndex(period->value(), alien::periodCount)));
+        else std::snprintf(line, sizeof line, "STEADY");
+        widgets::textCentered(ImVec2(x0, fy + H * 0.25f), ImVec2(x1, fy + H * 0.34f), line, H * 0.05f, blink ? red : Theme::ink(Theme::labelAlpha));
+        const bool post = orient->value() >= 0.5f;
+        widgets::textCentered(ImVec2(x0, fy + H * 0.50f), ImVec2(x1, fy + H * 0.58f), "ORIENTATION", H * 0.05f, Theme::ink(Theme::labelAlpha));
+        const float lw = (x1 - x0) * 0.36f, lh = H * 0.045f, ly = fy + H * 0.62f;
+        dl->AddRectFilled(ImVec2(x0 + (x1 - x0) * 0.08f, ly), ImVec2(x0 + (x1 - x0) * 0.08f + lw, ly + lh), post ? redA(0.15f) : red, lh * 0.3f);
+        dl->AddRectFilled(ImVec2(x1 - (x1 - x0) * 0.08f - lw, ly), ImVec2(x1 - (x1 - x0) * 0.08f, ly + lh), post ? red : redA(0.15f), lh * 0.3f);
+        widgets::textCentered(ImVec2(x0, ly + lh), ImVec2(x0 + (x1 - x0) * 0.5f, ly + lh + H * 0.07f), "PRE", H * 0.045f, Theme::ink(Theme::labelAlpha));
+        widgets::textCentered(ImVec2(x0 + (x1 - x0) * 0.5f, ly + lh), ImVec2(x1, ly + lh + H * 0.07f), "POST", H * 0.045f, Theme::ink(Theme::labelAlpha));
+        const ImVec2 bc((x0 + x1) * 0.5f, fy + H * 0.86f);
+        const float br = H * 0.075f;
+        dl->AddCircleFilled(bc, br, IM_COL32(236, 228, 196, 255), 24);
+        dl->AddCircle(bc, br, Theme::mix(Theme::background(), blue, 0.6f), 24, Theme::px(1.5f));
+        ImGui::SetCursorScreenPos(ImVec2(bc.x - br * 1.3f, bc.y - br * 1.3f));
+        if (ImGui::InvisibleButton("orient", ImVec2(br * 2.6f, br * 2.6f))) orient->set(post ? 0.0f : 1.0f);
+    }
+}
+
+void MixerView::swapInserts(const std::string& owner, int a, int b)
+{
+    if (a < 0 || b < 0 || a >= ChannelMixer::insertCount || b >= ChannelMixer::insertCount || a == b)
+        return;
+    const std::string pa = owner + ".fx" + std::to_string(a + 1), pb = owner + ".fx" + std::to_string(b + 1);
+    Parameter* ta = params.find(pa + ".type");
+    Parameter* tb = params.find(pb + ".type");
+    if (!ta || !tb)
+        return;
+    const int slotA = ta->index(), slotB = tb->index();
+    // the values first, then the types: a slot given its new effect finds its values already there
+    for (int v = 0; v < fx::paramsPerSlot; ++v) {
+        Parameter* va = params.find(pa + ".p" + std::to_string(v + 1));
+        Parameter* vb = params.find(pb + ".p" + std::to_string(v + 1));
+        if (!va || !vb)
+            continue;
+        const float x = va->value();
+        va->set(vb->value());
+        vb->set(x);
+    }
+    const float t = ta->value();
+    ta->set(tb->value());
+    tb->set(t);
+    // the core's LFO and envelope routes stay on the effect they were set on
+    for (int r = 1; r <= ModEngine::routeCount; ++r)
+        if (Parameter* slot = params.find("mod.route." + std::to_string(r) + ".slot")) {
+            if (slot->intValue() == slotA) slot->set(static_cast<float>(slotB));
+            else if (slot->intValue() == slotB) slot->set(static_cast<float>(slotA));
+        }
 }
 
 bool MixerView::usesStardust(const std::string& owner) const
@@ -1490,9 +1706,18 @@ void MixerView::drawInsertList(const std::string& owner, ImVec2 pos, ImVec2 size
     // a little room above the first box, whose title sits on its top edge
     const ImVec2 origin(ImGui::GetCursorScreenPos().x, ImGui::GetCursorScreenPos().y + Theme::px(6.0f));
     const float width = size.x - (scrolls ? scroll.width + Theme::px(6.0f) : 0.0f);
-    for (int i = 0; i < shown; ++i)
-        drawInsert(owner, i, ImVec2(origin.x, origin.y + static_cast<float>(i) * (rowH + gap)), ImVec2(width, rowH));
+    // an ALIENATOR's row is as tall as the list shows (up to a size its panel reads well at)
+    const auto heightOf = [&](int i) {
+        const Parameter* type = params.find(owner + ".fx" + std::to_string(i + 1) + ".type");
+        return type && type->intValue() == fx::alienator ? std::max(rowH, std::min(size.y - Theme::px(8.0f), Theme::px(400.0f))) : rowH;
+    };
+    float y = origin.y;
+    for (int i = 0; i < shown; ++i) {
+        const float h = heightOf(i);
+        drawInsert(owner, i, ImVec2(origin.x, y), ImVec2(width, h));
+        y += h + gap;
+    }
     ImGui::SetCursorScreenPos(origin);
-    ImGui::Dummy(ImVec2(width, static_cast<float>(shown) * (rowH + gap) - gap));
+    ImGui::Dummy(ImVec2(width, y - origin.y - gap));
     ImGui::EndChild();
 }

@@ -4,6 +4,7 @@
 #include "VacMod.hpp"  // the vacmod board, simulated
 #include "Tube2k2m.hpp" // the 2K2M compressor, simulated
 #include "Spring.hpp"   // the spring tank
+#include "Alienator.hpp" // the decimator
 
 #include <array>
 #include <atomic>
@@ -26,13 +27,16 @@ namespace fx {
 constexpr int paramsPerSlot = 12;  ///< Values every slot has, whatever its type uses (VACMOD uses all twelve).
 
 /// @brief The effect types. Stored in sessions by number, so new ones go at the end.
-enum Type : int { none, ladder, eq, comp, drive, reverb, stardust, vacmod, bbd, tube2k2m, spring, typeCount };
+enum Type : int { none, ladder, eq, comp, drive, reverb, stardust, vacmod, bbd, tube2k2m, spring, alienator, typeCount };
 
 /// @brief How a @ref stardust slot reaches the outboard effect: set by whoever owns the link
 ///        (ExternalFx), so this file needs none of it. It processes the block in place and
 ///        returns false when it did nothing (no link, or another slot holds the effect).
 using ExternalHook = bool (*)(void* context, const void* owner, float* left, float* right, unsigned int frames,
                               float send, float ret);
+/// @brief The transport for this audio block, for the effects that keep time (the ALIENATOR's
+///        rhythm). The audio thread, before the slots run.
+void setTransport(double beat, double beatsPerFrame, bool running);
 /// @brief Install (or, with nullptr, remove) the outboard effect. Any thread.
 void setExternal(ExternalHook hook, void* context);
 /// @brief A SEND or RETURN value of a @ref stardust slot as a gain: -24..+12 dB, 0 at the bottom.
@@ -281,6 +285,8 @@ public:
     }
     /// @brief The compressor's (or the 2K2M's) gain reduction over the last block, in dB. Any thread.
     float reduction() const { return gainReduction.load(std::memory_order_relaxed); }
+    /// @brief The ALIENATOR's word: the bits that toggled in the last block. Any thread.
+    std::uint32_t activity() const { return decimator.activity(); }
 
 private:
     std::atomic<int> type{none};
@@ -308,6 +314,8 @@ private:
     // the spring tank: made the first time this slot is one (~300 KB), as the plate is
     std::unique_ptr<::spring::Tank> springOwner;
     std::atomic<::spring::Tank*> springTank{nullptr};
+    // the ALIENATOR: small, so every slot has one
+    alien::Unit decimator;
     // what the core's LFOs and envelopes add this block (see setMod)
     std::array<const float*, paramsPerSlot> modSource{};
     std::array<float, paramsPerSlot> modDepth{};

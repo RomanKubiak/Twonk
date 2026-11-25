@@ -1,6 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=vnc_xrandr
-Comment=Set resolution for VNC
-NoDisplay=true
-Exec=sh -c "if ! (xrandr | grep -q -w connected) ; then /usr/bin/xrandr --fb 1600x1200 ; fi"

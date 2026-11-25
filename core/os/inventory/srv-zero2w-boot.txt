@@ -1,13 +1,13 @@
-total 18332
-drwxr-xr-x 3 root root    4096 Nov 11 02:42 .
-drwxr-xr-x 3 root root    4096 Oct 25 01:13 ..
--rwxr-xr-x 1 root root   18973 Nov 11 02:42 bcm2835-rpi-zero.dtb
--rwxr-xr-x 1 root root   19551 Nov 11 02:42 bcm2835-rpi-zero-w.dtb
--rw-r--r-- 1 root root   52624 Nov 11 02:42 bootcode.bin
--rw-r--r-- 1 root root     128 Nov 11 02:42 cmdline.txt
--rw-r--r-- 1 root root    1266 Nov 11 02:42 config.txt
--rw-r--r-- 1 root root    7367 Nov 11 02:42 fixup.dat
-drwxr-xr-x 2 root root    4096 Nov 11 02:42 overlays
--rw-r--r-- 1 root root 7377251 Nov 11 02:42 rootfs.cpio.gz
--rw-r--r-- 1 root root 3027424 Nov 11 02:42 start.elf
--rw-r--r-- 1 root root 8236440 Nov 11 02:42 zImage
+total 18336
+drwxr-xr-x 3 root root    4096 Nov 24 19:10 .
+drwxr-xr-x 3 root root    4096 Nov 25 22:35 ..
+-rwxr-xr-x 1 root root   18973 Nov 24 19:10 bcm2835-rpi-zero.dtb
+-rwxr-xr-x 1 root root   19551 Nov 24 19:10 bcm2835-rpi-zero-w.dtb
+-rw-r--r-- 1 root root   52624 Nov 24 19:10 bootcode.bin
+-rw-r--r-- 1 root root     128 Nov 24 19:10 cmdline.txt
+-rw-r--r-- 1 root root    1266 Nov 24 19:10 config.txt
+-rw-r--r-- 1 root root    7367 Nov 24 19:10 fixup.dat
+drwxr-xr-x 2 root root    4096 Nov 24 19:10 overlays
+-rw-r--r-- 1 root root 7382319 Nov 24 19:10 rootfs.cpio.gz
+-rw-r--r-- 1 root root 3027424 Nov 24 19:10 start.elf
+-rw-r--r-- 1 root root 8236440 Nov 24 19:10 zImage

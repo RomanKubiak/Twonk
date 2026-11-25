@@ -3,11 +3,15 @@
 # Some settings may impact device functionality. See link above for details
 
 # Uncomment some or all of these to enable the optional hardware interfaces
-dtparam=i2c_arm=on,i2c_baudrate=400000
-dtparam=spi=on
+#dtparam=i2c_arm=on
 #dtparam=i2s=on
 #dtparam=spi=on
-dtparam=audio=off
+
+# Enable audio (loads snd_bcm2835)
+
+# Additional overlays and parameters are documented
+# /boot/firmware/overlays/README
+
 # Automatically load overlays for detected cameras
 camera_auto_detect=0
 
@@ -15,7 +19,7 @@ camera_auto_detect=0
 display_auto_detect=0
 
 # Automatically load initramfs files, if found
-auto_initramfs=0
+auto_initramfs=1
 
 # Enable DRM VC4 V3D driver
 dtoverlay=vc4-kms-v3d
@@ -33,15 +37,6 @@ disable_overscan=1
 
 # Run as fast as firmware / board allows
 arm_boost=1
-dtoverlay=ads1115,addr=0x48
-# off: GPIO23 is the AD/DA board DAC8532 chip select
-#dtoverlay=gpio-led,gpio=23,trigger=heartbeat,label=heartbeat
-#dtoverlay=disable-bt
-
-# groovecan: fast boot
-disable_splash=1
-boot_delay=0
-#dtoverlay=disable-bt  # re-enabled for BLE MIDI
 
 [cm4]
 # Enable host mode on the 2711 built-in XHCI USB controller.
@@ -52,8 +47,16 @@ otg_mode=1
 [cm5]
 dtoverlay=dwc2,dr_mode=host
 
-[pi4]
-# groovecan: USB-C as a USB device (audio + MIDI gadget for the effects host)
-dtoverlay=dwc2,dr_mode=peripheral
+[pi5]
+dtoverlay=nospi10
 
+[all]
+dtparam=i2c_arm=on,i2c_baudrate=400000
+dtparam=spi=on
+dtparam=audio=off
+dtoverlay=ads1115,addr=0x48
+disable_splash=1
+boot_delay=0
+[pi4]
+dtoverlay=dwc2,dr_mode=peripheral
 [all]

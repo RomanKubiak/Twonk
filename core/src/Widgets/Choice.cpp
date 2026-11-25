@@ -46,16 +46,20 @@ bool matches(const std::string& text, const std::string& query)
            != text.end();
 }
 
-/// The keyboard beside a long list: the characters parameter names and labels are made of.
+/// The keyboard beside a long list: a QWERTY, its rows staggered as a real one's, with the
+/// digits on top and the characters parameter names use besides letters.
 void drawSearchKeys(ImVec2 pos, ImVec2 size, std::string& query)
 {
-    static constexpr const char* keys[] = {
-        "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R",
-        "S", "T", "U", "V", "W", "X", "Y", "Z", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
-        ".", "_", "SPACE", "DEL", "CLEAR",
+    struct Key { const char* label; float span; };
+    struct Row { float indent; std::vector<Key> keys; };   // indent and spans in key widths
+    static const std::vector<Row> rows = {
+        {0.0f, {{"1", 1}, {"2", 1}, {"3", 1}, {"4", 1}, {"5", 1}, {"6", 1}, {"7", 1}, {"8", 1}, {"9", 1}, {"0", 1}}},
+        {0.0f, {{"Q", 1}, {"W", 1}, {"E", 1}, {"R", 1}, {"T", 1}, {"Y", 1}, {"U", 1}, {"I", 1}, {"O", 1}, {"P", 1}}},
+        {0.3f, {{"A", 1}, {"S", 1}, {"D", 1}, {"F", 1}, {"G", 1}, {"H", 1}, {"J", 1}, {"K", 1}, {"L", 1}}},
+        {0.6f, {{"Z", 1}, {"X", 1}, {"C", 1}, {"V", 1}, {"B", 1}, {"N", 1}, {"M", 1}, {".", 1}, {"DEL", 1.4f}}},
+        {0.0f, {{"_", 1}, {"-", 1}, {"SPACE", 5}, {"CLEAR", 3}}},
     };
-    constexpr int columns = 6;
-    constexpr int count = static_cast<int>(sizeof keys / sizeof keys[0]);
+    constexpr float columns = 10.0f;
     const float gap = Theme::px(4.0f);
     const float fieldH = Theme::px(40.0f);
 
@@ -67,26 +71,27 @@ void drawSearchKeys(ImVec2 pos, ImVec2 size, std::string& query)
              Theme::ink(query.empty() ? Theme::labelAlpha : Theme::textAlpha));
 
     const float keysTop = pos.y + fieldH + gap * 2.0f;
-    const int rows = (count + 2 + columns - 1) / columns;   // SPACE and CLEAR are two keys wide
-    const float keyW = (size.x - static_cast<float>(columns - 1) * gap) / static_cast<float>(columns);
-    const float keyH = std::min(Theme::px(44.0f), (pos.y + size.y - keysTop - static_cast<float>(rows - 1) * gap) / static_cast<float>(rows));
-    int cell = 0;
-    for (int k = 0; k < count; ++k) {
-        const std::string key = keys[k];
-        const int span = (key == "SPACE" || key == "CLEAR") ? 2 : 1;
-        if (cell % columns + span > columns) cell += columns - cell % columns;   // do not wrap a wide key
-        const float x = pos.x + static_cast<float>(cell % columns) * (keyW + gap);
-        const float y = keysTop + static_cast<float>(cell / columns) * (keyH + gap);
-        ImGui::SetCursorScreenPos(ImVec2(x, y));
-        ImGui::PushID(k);
-        if (button("key", key.c_str(), ImVec2(keyW * static_cast<float>(span) + gap * static_cast<float>(span - 1), keyH))) {
-            if (key == "DEL") { if (!query.empty()) query.pop_back(); }
-            else if (key == "CLEAR") query.clear();
-            else if (key == "SPACE") query += ' ';
-            else query += static_cast<char>(std::tolower(static_cast<unsigned char>(key[0])));
+    const float n = static_cast<float>(rows.size());
+    const float keyW = (size.x - (columns - 1.0f) * gap) / columns;
+    const float keyH = std::min(Theme::px(52.0f), (pos.y + size.y - keysTop - (n - 1.0f) * gap) / n);
+    int id = 0;
+    for (std::size_t r = 0; r < rows.size(); ++r) {
+        float x = pos.x + rows[r].indent * (keyW + gap);
+        const float y = keysTop + static_cast<float>(r) * (keyH + gap);
+        for (const Key& k : rows[r].keys) {
+            const float w = keyW * k.span + gap * (k.span - 1.0f);
+            const std::string key = k.label;
+            ImGui::SetCursorScreenPos(ImVec2(x, y));
+            ImGui::PushID(id++);
+            if (button("key", key.c_str(), ImVec2(w, keyH))) {
+                if (key == "DEL") { if (!query.empty()) query.pop_back(); }
+                else if (key == "CLEAR") query.clear();
+                else if (key == "SPACE") query += ' ';
+                else query += static_cast<char>(std::tolower(static_cast<unsigned char>(key[0])));
+            }
+            ImGui::PopID();
+            x += w + gap;
         }
-        ImGui::PopID();
-        cell += span;
     }
 }
 
@@ -176,7 +181,7 @@ void drawChoicePicker(ImVec2 pos, ImVec2 size)
     const bool searchable = picker.names.size() > searchFrom;
     float listRight = in.z;
     if (searchable) {
-        const float searchW = Theme::px(300.0f);
+        const float searchW = std::min(Theme::px(440.0f), (in.z - in.x) * 0.55f);   // ten keys a row, each a finger wide
         drawSearchKeys(ImVec2(in.z - searchW, in.y), ImVec2(searchW, in.w - in.y), picker.query);
         listRight = in.z - searchW - Theme::px(12.0f);
     }

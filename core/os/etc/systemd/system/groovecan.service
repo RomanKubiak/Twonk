@@ -7,10 +7,22 @@ After=systemd-udev-trigger.service
 User=atom
 WorkingDirectory=/home/atom/groovecan
 Environment=SDL_VIDEODRIVER=kmsdrm
-# Visualizer OSC feed (Pi Zero running glslViewer -p 8000). Resolved once at startup;
-# if the target is not yet on the network the sender simply stays inactive. Change the
-# host to the Zero's address/name, or remove the line to disable the feed.
+# OpenGL ES, not desktop GL: on trixie's Mesa (V3D) SDL's "opengl" renderer draws only the clear
+# colour on the main window when two displays are open - a white 21" screen
+Environment=SDL_RENDER_DRIVER=opengles2
+# Visualizer OSC link (Pi Zero running zeroapp on :8000): uniforms out, shader catalog
+# back; drives the VIDEO tab. Resolved once at startup; the Zero may come up later (it is
+# polled every few seconds). Remove the line to disable the link.
 Environment=GROOVECAN_OSC_TARGET=10.55.0.2:8000
+# Realtime: the audio callback and the MIDI threads make themselves SCHED_FIFO (on the
+# PREEMPT_RT kernel), and the app locks its memory so the audio never waits on a page fault.
+LimitRTPRIO=95
+LimitMEMLOCK=infinity
+# a crash leaves a core for systemd-coredump (coredumpctl list groovecan)
+LimitCORE=infinity
+# every core at full speed: the ondemand governor's frequency changes are jitter. '+' runs
+# it as root, ahead of the app.
+ExecStartPre=+/bin/sh -c 'for g in /sys/devices/system/cpu/cpufreq/policy*/scaling_governor; do echo performance > "$g"; done'
 ExecStart=/home/atom/groovecan/groovecan --fullscreen
 Restart=on-failure
 RestartSec=2

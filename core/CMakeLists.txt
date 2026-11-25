@@ -110,6 +110,8 @@ add_executable(groovecan
     src/Effects.cpp
     src/Tube2k2m.cpp
     src/Spring.cpp
+    src/Alienator.cpp
+    src/GpioMonitor.cpp
     src/Hive.cpp
     src/HiveView.cpp
     src/ExternalFx.cpp

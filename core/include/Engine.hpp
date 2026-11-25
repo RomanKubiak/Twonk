@@ -149,6 +149,8 @@ public:
     void setInsertParam(int slot, int param, float value);
     /// @brief A slot's compressor gain reduction in dB. Safe from any thread.
     float insertReduction(int slot) const;
+    /// @brief An ALIENATOR insert's 12-bit word: the bits that toggled in the last block. Any thread.
+    std::uint32_t insertActivity(int slot) const;
 
     /// @brief A stereo bus: its levels plus its loudness.
     struct BusLevels {

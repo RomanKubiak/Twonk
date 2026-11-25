@@ -164,7 +164,17 @@ void SettingsView::draw(ImVec2 pos, ImVec2 size)
             ImGui::PopStyleVar();
             break;
         }
-        case Tab::control: drawControl(body, inner); break;   // two columns: the whole width
+        case Tab::control: {   // INPUTS (two columns: the whole width) or the GPIO monitor
+            const float subW = Theme::px(120.0f), subH = Theme::px(30.0f);
+            ImGui::SetCursorScreenPos(body);
+            if (widgets::button("inputs", "INPUTS", ImVec2(subW, subH), !gpioPage)) gpioPage = false;
+            ImGui::SetCursorScreenPos(ImVec2(body.x + subW + gap, body.y));
+            if (widgets::button("gpio", "GPIO", ImVec2(subW, subH), gpioPage)) gpioPage = true;
+            const ImVec2 under(body.x, body.y + subH + Theme::px(8.0f));
+            if (gpioPage) drawGpio(under, ImVec2(inner, pos.y + size.y - under.y));
+            else drawControl(under, inner);
+            break;
+        }
         case Tab::locations: drawLocations(body, width); break;
         case Tab::ui: drawUi(body, width); break;
         case Tab::mod:
@@ -526,6 +536,132 @@ void SettingsView::drawControl(ImVec2 pos, float width)
     line("DAC8532", s.dacSelectTaken ? "select GPIO23 held by another driver!"
                                      : "2 outputs, write-only, select free",
          !s.dacSelectTaken);
+}
+
+void SettingsView::drawGpio(ImVec2 pos, ImVec2 size)
+{
+    const double now = ImGui::GetTime();
+    if (now - gpioPolled >= 0.1) {   // ten times a second while shown
+        gpioPolled = now;
+        gpio.poll(now);
+    }
+    const GpioMonitor::Snapshot& s = gpio.snapshot();
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const float gap = Theme::px(3.0f);
+
+    // the 40-pin header from above, the header at the top edge of the board: the even pins on
+    // the outer row (top), the odd ones inside (bottom), pin 1 at the bottom left
+    static const int gpioOfPin[41] = {-1, -1, -1, 2, -1, 3, -1, 4, 14, -1, 15, 17, 18, 27, -1, 22, 23, -1, 24, 10, -1,
+                                      9, 25, 11, 8, -1, 7, 0, 1, 5, -1, 6, 12, 13, -1, 19, 16, 26, 20, -1, 21};
+    const auto powerOf = [](int pin) -> const char* {
+        if (pin == 1 || pin == 17) return "3V3";
+        if (pin == 2 || pin == 4) return "5V";
+        return "GND";
+    };
+    const float boxH = std::min(size.y * 0.62f, Theme::px(210.0f));
+    const ImVec4 in = widgets::groupBox(pos, ImVec2(size.x, boxH),
+                                        "RASPBERRY PI  -  40-pin header from above, pin 1 bottom left  (filled = HIGH)");
+    const float cw = (in.z - in.x - 19.0f * gap) / 20.0f;
+    const float numH = Theme::px(13.0f);
+    const float ch = std::min(cw * 1.5f, (in.w - in.y - 2.0f * numH - gap - Theme::px(26.0f)) * 0.5f);
+    const float rowTop = in.y + numH, rowBottom = rowTop + ch + gap;
+    const ImU32 red = IM_COL32(200, 70, 60, 255), orange = IM_COL32(220, 150, 50, 255);
+    for (int pin = 1; pin <= 40; ++pin) {
+        const int col = (pin - 1) / 2;
+        const bool top = pin % 2 == 0;
+        const ImVec2 a(in.x + static_cast<float>(col) * (cw + gap), top ? rowTop : rowBottom);
+        const ImVec2 b(a.x + cw, a.y + ch);
+        char num[8];
+        std::snprintf(num, sizeof num, "%d", pin);
+        const float ny = top ? a.y - numH : b.y;
+        widgets::textCentered(ImVec2(a.x, ny), ImVec2(b.x, ny + numH), num, Theme::px(9.5f), Theme::ink(Theme::labelAlpha));
+        const int g = gpioOfPin[pin];
+        const bool sel = gpioSelected == pin;
+        if (g < 0) {   // power and ground
+            const char* what = powerOf(pin);
+            const ImU32 c = what[0] == 'G' ? Theme::ink(0.5f) : what[0] == '5' ? red : orange;
+            dl->AddRectFilled(a, b, Theme::mix(Theme::background(), c, 0.25f), Theme::px(4.0f));
+            widgets::textCentered(a, b, what, Theme::px(10.0f), c);
+            continue;
+        }
+        const GpioMonitor::Pin& p = s.pins[static_cast<std::size_t>(g)];
+        const bool known = s.pinsRead;
+        dl->AddRectFilled(a, b, known && p.level ? Theme::accent(0.85f) : Theme::ink(Theme::idleAlpha), Theme::px(4.0f));
+        dl->AddRect(a, b, sel ? Theme::ink(Theme::textAlpha) : Theme::ink(Theme::outlineAlpha), Theme::px(4.0f), sel ? Theme::px(2.0f) : 1.0f);
+        const ImU32 txt = known && p.level ? Theme::onEnabled() : Theme::ink(Theme::textAlpha);
+        char gn[12];
+        std::snprintf(gn, sizeof gn, "%d", g);
+        widgets::textCentered(ImVec2(a.x, a.y + ch * 0.08f), ImVec2(b.x, a.y + ch * 0.5f), gn, Theme::px(13.0f), txt);
+        const char* alt = GpioMonitor::altName(g, p.function);
+        const char* fn = alt[0] ? alt : GpioMonitor::functionName(p.function);
+        widgets::textCentered(ImVec2(a.x, a.y + ch * 0.5f), ImVec2(b.x, a.y + ch * 0.92f), known ? fn : "-", Theme::px(8.5f),
+                              known && p.level ? Theme::onEnabled() : Theme::ink(Theme::labelAlpha));
+        if (p.used) dl->AddCircleFilled(ImVec2(b.x - Theme::px(4.0f), a.y + Theme::px(4.0f)), Theme::px(2.2f), Theme::ink(Theme::labelAlpha), 8);
+        ImGui::SetCursorScreenPos(a);
+        ImGui::PushID(pin);
+        if (ImGui::InvisibleButton("pin", ImVec2(cw, ch))) gpioSelected = sel ? -1 : pin;
+        ImGui::PopID();
+    }
+    // the tapped pin, in words
+    {
+        std::string line;
+        if (!s.pinsError.empty()) line = s.pinsError;
+        else if (gpioSelected >= 1 && gpioSelected <= 40 && gpioOfPin[gpioSelected] >= 0) {
+            const int g = gpioOfPin[gpioSelected];
+            const GpioMonitor::Pin& p = s.pins[static_cast<std::size_t>(g)];
+            const char* alt = GpioMonitor::altName(g, p.function);
+            char t[200];
+            std::snprintf(t, sizeof t, "GPIO%d  -  pin %d  -  %s%s%s  -  %s  -  %s", g, gpioSelected,
+                          p.function == 0 ? "INPUT" : p.function == 1 ? "OUTPUT" : GpioMonitor::functionName(p.function),
+                          alt[0] ? " " : "", alt, p.level ? "HIGH" : "LOW",
+                          p.used ? (p.consumer.empty() ? "held (no name)" : ("held by " + p.consumer).c_str()) : "free");
+            line = t;
+        } else {
+            line = "tap a pin for what holds it;  a dot = held by a driver or a program";
+        }
+        widgets::textLeft(ImVec2(in.x, rowBottom + ch + numH + Theme::px(2.0f)), ImVec2(in.z, rowBottom + ch + numH + Theme::px(22.0f)),
+                          line.c_str(), Theme::px(12.0f), Theme::ink(s.pinsError.empty() ? Theme::textAlpha : Theme::outlineAlpha));
+    }
+
+    // the MCP23017s, side by side: port A over port B, A0/B0 at the left
+    const float y0 = pos.y + boxH + Theme::px(14.0f);
+    if (!s.i2cError.empty() || s.expanders.empty()) {
+        const std::string t = !s.i2cError.empty() ? s.i2cError : "MCP23017: none answering at 0x20..0x27 on i2c-1";
+        widgets::textLeft(ImVec2(pos.x, y0), ImVec2(pos.x + size.x, y0 + Theme::px(22.0f)), t.c_str(), Theme::px(12.0f), Theme::ink(Theme::labelAlpha));
+        return;
+    }
+    const int n = static_cast<int>(s.expanders.size());
+    const float perRow = std::max(1.0f, std::floor(size.x / Theme::px(300.0f)));
+    const float bw = (size.x - (perRow - 1.0f) * Theme::px(10.0f)) / perRow;
+    const float bh = std::min(Theme::px(120.0f), pos.y + size.y - y0);
+    for (int e = 0; e < n; ++e) {
+        const GpioMonitor::Expander& x = s.expanders[static_cast<std::size_t>(e)];
+        const float bx = pos.x + std::fmod(static_cast<float>(e), perRow) * (bw + Theme::px(10.0f));
+        const float by = y0 + std::floor(static_cast<float>(e) / perRow) * (bh + Theme::px(10.0f));
+        char title[64];
+        std::snprintf(title, sizeof title, "MCP23017 @ 0x%02X", x.address);
+        const ImVec4 b = widgets::groupBox(ImVec2(bx, by), ImVec2(bw, bh), title);
+        const float lw = Theme::px(16.0f);
+        const float ew = (b.z - b.x - lw - 7.0f * gap) / 8.0f;
+        const float eh = std::min(ew * 1.1f, (b.w - b.y - gap) * 0.5f);
+        for (int port = 0; port < 2; ++port) {
+            const float ry = b.y + static_cast<float>(port) * (eh + gap);
+            widgets::textCentered(ImVec2(b.x, ry), ImVec2(b.x + lw, ry + eh), port == 0 ? "A" : "B", Theme::px(12.0f), Theme::ink(Theme::labelAlpha));
+            for (int i = 0; i < 8; ++i) {
+                const int bit = port * 8 + i;
+                const bool input = (x.inputs >> bit) & 1u, high = (x.levels >> bit) & 1u;
+                const ImVec2 a(b.x + lw + static_cast<float>(i) * (ew + gap), ry), c(a.x + ew, ry + eh);
+                dl->AddRectFilled(a, c, high ? Theme::accent(0.85f) : Theme::ink(Theme::idleAlpha), Theme::px(4.0f));
+                dl->AddRect(a, c, Theme::ink(Theme::outlineAlpha), Theme::px(4.0f));
+                char t[12];
+                std::snprintf(t, sizeof t, "%d", i);
+                widgets::textCentered(ImVec2(a.x, a.y + eh * 0.05f), ImVec2(c.x, a.y + eh * 0.55f), t, Theme::px(12.0f),
+                                      high ? Theme::onEnabled() : Theme::ink(Theme::textAlpha));
+                widgets::textCentered(ImVec2(a.x, a.y + eh * 0.5f), ImVec2(c.x, a.y + eh * 0.95f), input ? "IN" : "OUT", Theme::px(8.5f),
+                                      high ? Theme::onEnabled() : Theme::ink(Theme::labelAlpha));
+            }
+        }
+    }
 }
 
 void SettingsView::drawLocations(ImVec2 pos, float width)

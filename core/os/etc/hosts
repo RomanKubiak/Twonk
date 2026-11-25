@@ -3,8 +3,4 @@
 ff02::1		ip6-allnodes
 ff02::2		ip6-allrouters
 
-192.168.41.184		groovecan 	groovecan.internal
-192.168.41.1		cockhero 	cockhero.internal
-
-
-10.55.0.2	groovecan-zero zero
+127.0.1.1		raspberrypi

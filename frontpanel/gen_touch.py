@@ -108,7 +108,42 @@ HDR_PITCH = 1.27         # compact 1.27 mm landing
 HDR_DRILL, HDR_PAD = 0.70, 1.00   # 0.15 mm ring; adjacent pads 0.27 mm apart (a 1.27 mm header)
 STRIPS_PER_MPR = 4
 MPR_ADDR = ["0x5A", "0x5B", "0x5C", "0x5D"]
-CTRL_ZONE = (138.0, 12.0, 286.0, 70.0)  # freed up: clock / mode / jack section (TBD)
+CTRL_ZONE = (138.0, 4.0, 290.0, 77.0)   # the encoder section, under the strips
+
+# --- encoder section: 2 x 8 SMD encoders with push switch, a WS2812B 5050 beside each ------------
+# The encoders sit on the FRONT face (a vertical SMD part's shaft points away from the face it is
+# soldered to), their bodies under the knobs. Pads on the copper face, the paint lasered off them
+# after the etch, tinned. The footprint below is the BNS "EC12 24 imp. + switch, SMD vertical"
+# (12.7 x 13.4 mm body, pads on 2.54 mm) as far as it is known - MEASURE THE PART and correct the
+# ENC_* values before the panel is cut: A, C, B in a row on one side, the two switch pins on the
+# other, a mounting tab each side (soldered, tied to GND, for strength; epoxy under the body too).
+ENC_COLS = 8
+ENC_PITCH = 18.0
+ENC_X0 = 149.0                  # centre of column 1
+ENC_ROW_Y = (56.0, 22.0)        # upper row, lower row (the lower row is turned 180 degrees)
+ENC_BODY = (12.7, 13.4)         # w, h
+ENC_PIN_PITCH = 2.54
+ENC_PAD_Y = 7.2                 # pad row centre from the body centre
+ENC_PAD = (1.5, 2.5)            # w, h of a terminal pad
+ENC_TAB_X = 6.95                # mounting tab pad centre from the body centre
+ENC_TAB = (2.0, 3.5)
+ENC_SIDE_GAP = 9.0              # the switch signal runs down the gap to the right of the body, here
+ENC_KNOB_D = 15.0               # preview only
+# WS2812B 5050: pins 1 VDD, 2 DOUT, 3 VSS, 4 DIN counter-clockwise from the marked corner (top left)
+LED_DY = 11.7                   # LED centre from its encoder's centre, outward
+LED_PADS = {"VDD": (-2.45, 1.65), "DOUT": (-2.45, -1.65), "VSS": (2.45, -1.65), "DIN": (2.45, 1.65)}
+LED_PAD = (1.6, 1.0)
+LED_RAIL_DY = 3.6               # the 5 V rail, outward of the LED row
+RAIL_W = 1.0
+ENC_TRACK_W = 0.40
+LANE_PITCH = 0.95               # horizontal lanes in the channel between the rows
+LANE_FIRST = 2.4                # first lane from the connector row
+ENC_HDR_PITCH = 2.54
+ENC_HDR_PAD, ENC_HDR_DRILL = 1.8, 1.0
+ENC_GROUP = 4                   # encoder columns per connector (both rows: 8 encoders, 24 signals)
+LED_HDR_X = 139.0
+RISER_L = 136.0                 # 5 V up the left end to the upper rail
+RISER_R_DX = 11.5               # LED data up the right end, from the last column
 
 # --- second-tool work: the slot and the landing holes are too small for the 2 mm panel mill -------
 THIN_BIT = 0.50          # fine end mill that cuts the zig-zag slot; panel mill is gp.TOOL_D = 2 mm
@@ -284,7 +319,158 @@ def build():
             cu.append(pad(px[k], HDR_Y, HDR_PAD, HDR_PAD, net, "hdr", HDR_DRILL, f"J{m + 1}.{k + 1}"))
         nets.append((m, px, [s[2] for s in sigs]))
 
+    enc_cu, conns, order = build_encoders()
+    cu += enc_cu
+    ENC_INFO.update(conns=conns, order=order)
     return cu, nets
+
+
+ENC_INFO = {}
+
+
+def enc_x(i):
+    return ENC_X0 + i * ENC_PITCH
+
+
+def enc_pads(cx, cy, flip):
+    """(name, x, y) of an encoder's pads; flip = turned 180 degrees (the lower row)."""
+    f = -1.0 if flip else 1.0
+    pp, py = ENC_PIN_PITCH, ENC_PAD_Y
+    return [("A", cx - f * pp, cy - f * py), ("C", cx, cy - f * py), ("B", cx + f * pp, cy - f * py),
+            ("SW", cx + pp, cy + f * py), ("SWG", cx - pp, cy + f * py),
+            ("TABL", cx - ENC_TAB_X, cy), ("TABR", cx + ENC_TAB_X, cy)]
+
+
+def led_pads(cx, cy, flip):
+    f = -1.0 if flip else 1.0
+    return {k: (cx + f * dx, cy + f * dy) for k, (dx, dy) in LED_PADS.items()}
+
+
+def build_encoders():
+    """The encoder section: pads, the channel routing into two 1x26 connectors, the LED chain and
+    its 5 V rails. Returns (copper, connector map, LED order)."""
+    cu, conns = [], []
+    yA, yB = ENC_ROW_Y
+    yH = (yA + yB) / 2                       # the connector row, mid channel
+    for row, (cy, flip) in enumerate(((yA, False), (yB, True))):
+        for i in range(ENC_COLS):
+            n = row * ENC_COLS + i + 1
+            for name, x, y in enc_pads(enc_x(i), cy, flip):
+                tab = name.startswith("TAB")
+                net = "GND" if name in ("C", "SWG") or tab else f"ENC{n}_{name}"
+                w, h = ENC_TAB if tab else ENC_PAD
+                cu.append(pad(x, y, w, h, net, "enc", 0.0, f"E{n}.{name}"))
+    # --- signals: A and B straight towards the channel, SW round the right side; each to a lane,
+    # along it to its connector pin, into the pin. Upstream signals take the lanes nearest the
+    # connector, so on the one copper layer nothing crosses.
+    for g in range(ENC_COLS // ENC_GROUP):
+        srcs = []                              # (x, row, net, head points)
+        for row, (cy, flip) in enumerate(((yA, False), (yB, True))):
+            f = -1.0 if flip else 1.0          # towards the channel is -f
+            for i in range(g * ENC_GROUP, (g + 1) * ENC_GROUP):
+                n = row * ENC_COLS + i + 1
+                pads = {nm: (x, y) for nm, x, y in enc_pads(enc_x(i), cy, flip)}
+                for nm in ("A", "B"):
+                    x, y = pads[nm]
+                    srcs.append((x, row, f"ENC{n}_{nm}", [(x, y)]))
+                sx, sy = pads["SW"]
+                gx = enc_x(i) + ENC_SIDE_GAP
+                srcs.append((gx, row, f"ENC{n}_SW", [(sx, sy), (gx, sy)]))
+        srcs.sort(key=lambda t: (t[0], t[1]))
+        npins = len(srcs) + 2
+        cxg = (enc_x(g * ENC_GROUP) + enc_x((g + 1) * ENC_GROUP - 1)) / 2 + ENC_SIDE_GAP / 3
+        px = [cxg + (k - (npins - 1) / 2) * ENC_HDR_PITCH for k in range(npins)]
+        pin_of = {t[2]: px[k + 1] for k, t in enumerate(srcs)}
+        for row in (0, 1):
+            sign = 1.0 if row == 0 else -1.0   # the upper row's lanes above the connector row
+            mine = [t for t in srcs if t[1] == row]
+            lane = {}
+            right = sorted([t for t in mine if pin_of[t[2]] > t[0] + 1e-6], key=lambda t: t[0])
+            left = sorted([t for t in mine if pin_of[t[2]] < t[0] - 1e-6], key=lambda t: -t[0])
+            near = ENC_TRACK_W + MIN_GAP + 0.35   # closer than this counts as passing over it
+            for group, overlaps in ((right, lambda a, b: pin_of[a[2]] > b[0] - near), (left, lambda a, b: pin_of[a[2]] < b[0] + near)):
+                done = []
+                for t in group:
+                    k = max([lane[d[2]] + 1 for d in done if overlaps(d, t)] or [0])
+                    lane[t[2]] = k
+                    done.append(t)
+            for x, _, net, head in mine:
+                p = pin_of[net]
+                if abs(p - x) < 1e-6:
+                    pts = head + [(x, yH)]
+                else:
+                    ly = yH + sign * (LANE_FIRST + lane[net] * LANE_PITCH)
+                    pts = head + [(x, ly), (p, ly), (p, yH)]
+                cu.append(track(pts, net, "enc_sig", ENC_TRACK_W))
+        for k in range(npins):
+            net = srcs[k - 1][2] if 0 < k <= len(srcs) else "GND"
+            cu.append(pad(px[k], yH, ENC_HDR_PAD, ENC_HDR_PAD, net, "hdr_enc", ENC_HDR_DRILL, f"J{5 + g}.{k + 1}"))
+        conns.append((5 + g, px, [t[2] for t in srcs]))
+
+    # --- the LEDs: lower row left to right, up the right end, upper row right to left -------------
+    order = []
+    yLA, yLB = yA + LED_DY, yB - LED_DY
+    led = {}
+    for row, (cy, flip) in enumerate(((yLA, False), (yLB, True))):
+        for i in range(ENC_COLS):
+            pads = led_pads(enc_x(i), cy, flip)
+            led[(row, i)] = pads
+            for nm, (x, y) in pads.items():
+                net = "GND" if nm == "VSS" else ("+5V" if nm == "VDD" else f"LED_{row}_{i}_{nm}")
+                cu.append(pad(x, y, LED_PAD[0], LED_PAD[1], net, "led", 0.0, f"L{row}{i}.{nm}"))
+    railA, railB = yLA + LED_RAIL_DY, yLB - LED_RAIL_DY
+    xR = enc_x(ENC_COLS - 1) + RISER_R_DX
+    # 5 V: the connector's pin into the lower rail, up the left end into the upper rail, a spur to each VDD
+    hy5 = railB
+    cu.append(track([(LED_HDR_X, hy5), (enc_x(ENC_COLS - 1) + 2.45, railB)], "+5V", "power", RAIL_W))
+    cu.append(track([(LED_HDR_X, hy5), (RISER_L, hy5), (RISER_L, railA), (enc_x(ENC_COLS - 1) - 2.45, railA)], "+5V", "power", RAIL_W))
+    for i in range(ENC_COLS):
+        vx, vy = led[(0, i)]["VDD"]
+        cu.append(track([(vx, vy), (vx, railA)], "+5V", "power", 0.6))
+        vx, vy = led[(1, i)]["VDD"]
+        cu.append(track([(vx, vy), (vx, railB)], "+5V", "power", 0.6))
+    # data: connector -> lower LED 1 ... lower LED 8 -> riser -> upper LED 8 ... upper LED 1
+    din_y = hy5 + ENC_HDR_PITCH
+    x1, y1 = led[(1, 0)]["DIN"]
+    mid = (LED_HDR_X + x1) / 2
+    cu.append(track([(LED_HDR_X, din_y), (mid, din_y), (mid, y1), (x1, y1)], "LED_DIN", "led_sig", ENC_TRACK_W))
+    prev = "LED_DIN"
+    for i in range(ENC_COLS):
+        order.append(f"lower {i + 1}")
+        cu.append(track([led[(1, i)]["DIN"], led[(1, i)]["DIN"]], prev, "led_sig", ENC_TRACK_W))
+        a = led[(1, i)]["DOUT"]
+        net = f"LED_L{i + 1}_OUT"
+        if i + 1 < ENC_COLS:
+            b = led[(1, i + 1)]["DIN"]
+            m = (a[0] + b[0]) / 2
+            cu.append(track([a, (m, a[1]), (m, b[1]), b], net, "led_sig", ENC_TRACK_W))
+        else:
+            b = led[(0, ENC_COLS - 1)]["DIN"]
+            cu.append(track([a, (xR, a[1]), (xR, b[1]), b], net, "led_sig", ENC_TRACK_W))
+        prev = net
+    for i in range(ENC_COLS - 1, -1, -1):
+        order.append(f"upper {i + 1}")
+        if i > 0:
+            a, b = led[(0, i)]["DOUT"], led[(0, i - 1)]["DIN"]
+            m = (a[0] + b[0]) / 2
+            cu.append(track([a, (m, a[1]), (m, b[1]), b], f"LED_U{i + 1}_OUT", "led_sig", ENC_TRACK_W))
+    # the LED pads take their chain nets (the generic names above were placeholders)
+    for it in cu:
+        if it["t"] == "pad" and it["role"] == "led" and it["net"].startswith("LED_"):
+            _, row, i, nm = it["net"].split("_")
+            row, i = int(row), int(i)
+            if nm == "DIN":
+                if row == 1:
+                    it["net"] = "LED_DIN" if i == 0 else f"LED_L{i}_OUT"
+                else:
+                    it["net"] = f"LED_L{ENC_COLS}_OUT" if i == ENC_COLS - 1 else f"LED_U{i + 2}_OUT"
+            else:   # DOUT
+                it["net"] = f"LED_L{i + 1}_OUT" if row == 1 else (f"LED_U{i + 1}_OUT" if i > 0 else "LED_END")
+    cu = [it for it in cu if not (it["t"] == "track" and len(it["pts"]) == 2 and it["pts"][0] == it["pts"][1])]
+    # the LED connector: 5V, DIN, GND upwards at the left end
+    for k, net in enumerate(("+5V", "LED_DIN", "GND")):
+        cu.append(pad(LED_HDR_X, hy5 + k * ENC_HDR_PITCH, ENC_HDR_PAD, ENC_HDR_PAD, net, "hdr_enc", ENC_HDR_DRILL, f"J7.{k + 1}"))
+    return cu, conns, order
 
 
 # --- clearance check ----------------------------------------------------------------------------
@@ -357,7 +543,7 @@ def check(cu):
 
 
 # --- second-tool G-code: mill the zig-zag slot, then drill the landing holes ---------------------
-def write_drill(path, segs, hdr_pts):
+def write_drill(path, segs, hdr_pts, enc_pts=()):
     """Mill the zig-zag slot dashes (THIN_BIT) then, after a tool change, peck-drill the landing holes
     (HDR_BIT). One setup: everything sits in the right-hand third of the panel, inside the machine's X
     travel from the panel origin. Z0 = top of stock, XY0 = panel front-left corner, same as panel_job1."""
@@ -402,6 +588,11 @@ def write_drill(path, segs, hdr_pts):
           f"( tool 2: {HDR_BIT} mm drill -- peck, plunge {DRILL_PLUNGE}, retract {DRILL_PECK} )",
           f"M3 S{DRILL_RPM}", "G4 P2"]
     peck(L, hdr_pts)
+    if enc_pts:
+        L += [f"G0 Z{gp.SAFE_Z + 7:.2f}", "M5",
+              f"( change to the {ENC_HDR_DRILL} mm drill for the {len(enc_pts)} encoder / LED landing holes, then resume )",
+              "M0", f"M3 S{DRILL_RPM}", "G4 P2"]
+        peck(L, list(enc_pts))
     L += [f"G0 Z{gp.SAFE_Z + 7:.2f}", "M5", "G0 X0 Y0", "M2"]
     with open(path, "w", newline="\n") as f:
         f.write("\n".join(L) + "\n")
@@ -430,7 +621,7 @@ def copper_svg(cu, grow=False, fill=COPPER, gnd=True):
                        f'stroke-linecap="round"/>')
         else:
             (cx, cy), w, h = it["c"], it["w"], it["h"]
-            r = min(w, h) / 2 if it["role"] == "hdr" else 0.0
+            r = min(w, h) / 2 if it["role"] in ("hdr", "hdr_enc") else (0.25 if it["role"] in ("enc", "led") else 0.0)
             out.append(f'<rect x="{cx - w / 2 - g:.3f}" y="{-cy - h / 2 - g:.3f}" '
                        f'width="{w + 2 * g:.3f}" height="{h + 2 * g:.3f}" rx="{r + g:.3f}" '
                        f'fill="{fill}"/>')
@@ -478,11 +669,19 @@ def render(path, cu, nets, annotate):
             T((px[0] + px[-1]) / 2, HDR_Y - 4.2,
               f"J{m + 1} &#183; {MPR_ADDR[m]} &#183; {m * STRIPS_PER_MPR + 1}&#8211;"
               f"{(m + 1) * STRIPS_PER_MPR}", 2.5)
-        cx0, cy0, cx1, cy1 = CTRL_ZONE
-        el.append(f'<path d="M{cx0} {-cy0} H{cx1} V{-cy1} H{cx0} Z" fill="none" stroke="#6d6453" '
-                  f'stroke-width="0.4" stroke-dasharray="3 2"/>')
-        T((cx0 + cx1) / 2, (cy0 + cy1) / 2, "control section &#8212; clock, mode, jacks (TBD)",
-          4.0, "#6d6453")
+        # the encoder section: bodies and knobs (dashed, they sit on the face), numbers, connectors
+        for row, cy in enumerate(ENC_ROW_Y):
+            for i in range(ENC_COLS):
+                x = enc_x(i)
+                bw, bh = ENC_BODY
+                el.append(f'<rect x="{x - bw / 2:.2f}" y="{-cy - bh / 2:.2f}" width="{bw}" height="{bh}" rx="0.6" '
+                          f'fill="none" stroke="#8d8578" stroke-width="0.25" stroke-dasharray="0.8 0.6"/>')
+                el.append(f'<circle cx="{x:.2f}" cy="{-cy:.2f}" r="{ENC_KNOB_D / 2}" fill="none" stroke="#6d6453" '
+                          f'stroke-width="0.2" stroke-dasharray="0.5 0.8"/>')
+                T(x, cy - 0.9, f"{row * ENC_COLS + i + 1}", 2.6, "#e9e6dd", w="bold")
+        for j, px, sig in ENC_INFO["conns"]:
+            T(px[0] - 1.4, (ENC_ROW_Y[0] + ENC_ROW_Y[1]) / 2 - 0.7, f"J{j}", 2.0, "#e9e6dd", "end", "bold")
+        T(LED_HDR_X - 2.2, ENC_ROW_Y[1] - LED_DY - LED_RAIL_DY + 1.0, "J7 LED", 1.9, "#e9e6dd", "end")
         T(69.0, 109.5, "5\" LCD cutout", 4.2, "#6d6453")
         T(gp.PANEL_W / 2, gp.PANEL_H + 11, "groovecan front panel &#8212; capacitive touch surface",
           4.4, "#15161a", w="bold")
@@ -550,7 +749,24 @@ def write_map(path, nets, segs):
              "  %d LEDs total = %.2f m of strip; chain the 16 columns left to right."
              % ((LED_N + LED_SKIP + 1) * GROUPS * COLS,
                 (LED_N + LED_SKIP + 1) * GROUPS * COLS * LED_PITCH / 1000), "",
-             "Slider position = B / (A + B). Press = A + B over the idle baseline."]
+             "Slider position = B / (A + B). Press = A + B over the idle baseline.", "",
+             "ENCODER SECTION -- 2 x 8 SMD encoders with push switch, on the front face.", "",
+             "  Every encoder's C, the second switch pin and both mounting tabs are on the GND pour.",
+             "  A, B and SW of each go to a 1x26, 2.54 mm landing in the channel between the rows",
+             "  (pins 1 and 26 GND), drilled %.1f mm, to be wired to the MCP23017s from the back." % ENC_HDR_DRILL,
+             "  Use the chips' pull-ups (GPPU) or 10k to 3.3 V, plus 10k / 10nF RC on A and B.", ""]
+    for j, px, sig in ENC_INFO["conns"]:
+        rows.append(f"J{j}  1x{len(px)}, 2.54 mm, pad 1 at X{px[0]:.2f} Y{(ENC_ROW_Y[0] + ENC_ROW_Y[1]) / 2:.2f}")
+        rows.append("    pin  1  GND")
+        for k, net in enumerate(sig):
+            rows.append(f"    pin {k + 2:>2}  encoder {net.split('_')[0][3:]:>2}  {net.split('_')[1]}")
+        rows.append(f"    pin {len(px):>2}  GND")
+        rows.append("")
+    rows += ["J7  1x3, 2.54 mm, at X%.2f: pin 1 +5V, pin 2 LED DIN, pin 3 GND" % LED_HDR_X,
+             "    WS2812B 5050 chain (feed DIN through a 74AHCT125 from the Pi's 3.3 V), in order:",
+             "    " + ", ".join(ENC_INFO["order"]),
+             "    16 LEDs x 60 mA = ~1 A at full white: +5V rails are %.1f mm wide; the strip LEDs" % RAIL_W,
+             "    behind the panel are a separate chain."]
     with open(path, "w", newline="\n") as f:
         f.write("\n".join(rows) + "\n")
 
@@ -562,9 +778,10 @@ def main():
     render(os.path.join(OUT, "touch.svg"), cu, nets, annotate=True)
     render(os.path.join(OUT, "touch_art.svg"), cu, nets, annotate=False)
     segs = all_slots()
-    hdr_pts = [it["c"] for it in cu if it["t"] == "pad"]
+    hdr_pts = [it["c"] for it in cu if it["t"] == "pad" and it["role"] == "hdr"]
+    enc_pts = [it["c"] for it in cu if it["t"] == "pad" and it["role"] == "hdr_enc"]
     write_map(os.path.join(OUT, "touch_map.txt"), nets, segs)
-    write_drill(os.path.join(OUT, "touch_drill.nc"), segs, hdr_pts)
+    write_drill(os.path.join(OUT, "touch_drill.nc"), segs, hdr_pts, enc_pts)
     src, png = os.path.join(OUT, "touch.svg"), os.path.join(OUT, "touch.png")
     ok = False
     for cmd in (["rsvg-convert", "-w", "3400", "-b", "white", "-o", png, src],
@@ -577,7 +794,7 @@ def main():
             continue
     print(f"{len(cu)} copper items, {sum(1 for i in cu if i['t'] == 'pad')} pads, "
           f"{len(segs)} slot dashes ({THIN_BIT} mm mill) + "
-          f"{sum(1 for i in cu if i['t'] == 'pad')} landing holes ({HDR_BIT} mm drill)")
+          f"{len(hdr_pts)} landing holes ({HDR_BIT} mm drill) + {len(enc_pts)} ({ENC_HDR_DRILL} mm drill)")
     print("written to", OUT, "(touch.svg, touch_art.svg, touch_map.txt, touch_drill.nc"
           + (", touch.png)" if ok else ")"))
 

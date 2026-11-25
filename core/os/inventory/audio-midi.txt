@@ -1,58 +1,122 @@
 ### cards
- 0 [synth_1        ]: USB-Audio - odyssey synth
-                      groovecan odyssey synth at usb-3f980000.usb-1.1.3, full speed
- 1 [CODEC          ]: USB-Audio - USB Audio CODEC
-                      Burr-Brown from TI USB Audio CODEC at usb-3f980000.usb-1.3.2, full speed
- 2 [vc4hdmi        ]: vc4-hdmi - vc4-hdmi
-                      vc4-hdmi
+ 0 [vc4hdmi1       ]: vc4-hdmi - vc4-hdmi-1
+                      vc4-hdmi-1
+ 1 [UAC2Gadget     ]: UAC2_Gadget - UAC2_Gadget
+                      UAC2_Gadget 0
+ 2 [groovecan      ]: MIDI Gadget - f_midi
+                      MIDI Gadget
+ 3 [MS210x         ]: USB-Audio - MS210x
+                      MacroSilicon MS210x at usb-0000:01:00.0-1.3.1, high speed
+ 4 [MIDIx4         ]: USB-Audio - Teensy MIDIx4
+                      Teensyduino Teensy MIDIx4 at usb-0000:01:00.0-1.3.2, high speed
+ 5 [synth_1        ]: USB-Audio - odyssey synth
+                      groovecan odyssey synth at usb-0000:01:00.0-1.3.4.1, full speed
+ 6 [CODEC          ]: USB-Audio - USB Audio CODEC
+                      Burr-Brown from TI USB Audio CODEC at usb-0000:01:00.0-1.3.4.4, full speed
 
 ### aplay -l
 **** List of PLAYBACK Hardware Devices ****
-card 1: CODEC [USB Audio CODEC], device 0: USB Audio [USB Audio]
-  Subdevices: 0/1
-  Subdevice #0: subdevice #0
-card 2: vc4hdmi [vc4-hdmi], device 0: MAI PCM i2s-hifi-0 [MAI PCM i2s-hifi-0]
+card 0: vc4hdmi1 [vc4-hdmi-1], device 0: MAI PCM i2s-hifi-0 [MAI PCM i2s-hifi-0]
   Subdevices: 1/1
+  Subdevice #0: subdevice #0
+card 1: UAC2Gadget [UAC2_Gadget], device 0: UAC2 PCM [UAC2 PCM]
+  Subdevices: 1/1
+  Subdevice #0: subdevice #0
+card 6: CODEC [USB Audio CODEC], device 0: USB Audio [USB Audio]
+  Subdevices: 0/1
   Subdevice #0: subdevice #0
 
 ### arecord -l
 **** List of CAPTURE Hardware Devices ****
-card 1: CODEC [USB Audio CODEC], device 0: USB Audio [USB Audio]
+card 1: UAC2Gadget [UAC2_Gadget], device 0: UAC2 PCM [UAC2 PCM]
+  Subdevices: 1/1
+  Subdevice #0: subdevice #0
+card 3: MS210x [MS210x], device 0: USB Audio [USB Audio]
+  Subdevices: 1/1
+  Subdevice #0: subdevice #0
+card 6: CODEC [USB Audio CODEC], device 0: USB Audio [USB Audio]
   Subdevices: 0/1
   Subdevice #0: subdevice #0
 
 ### amidi -l
 Dir Device    Name
-IO  hw:0,0,0  odyssey synth MIDI 1
+IO  hw:2,0    f_midi
+IO  hw:4,0,0  Teensy MIDIx4 MIDI 1
+IO  hw:4,0,1  Teensy MIDIx4 MIDI 2
+IO  hw:4,0,2  Teensy MIDIx4 MIDI 3
+IO  hw:4,0,3  Teensy MIDIx4 MIDI 4
+IO  hw:5,0,0  odyssey synth MIDI 1
 
 ### aconnect -l
 client 0: 'System' [type=kernel]
     0 'Timer           '
-	Connecting To: 149:0
     1 'Announce        '
-	Connecting To: 149:0
 client 14: 'Midi Through' [type=kernel]
     0 'Midi Through Port-0'
-client 16: 'odyssey synth' [type=kernel,card=0]
+client 24: 'f_midi' [type=kernel,card=2]
+    0 'f_midi          '
+	Connected From: 133:0[real:0], 145:0[real:0]
+client 32: 'Teensy MIDIx4' [type=kernel,card=4]
+    0 'Teensy MIDIx4 MIDI 1'
+	Connecting To: 135:0
+	Connected From: 134:0[real:0], 146:0[real:0]
+    1 'Teensy MIDIx4 MIDI 2'
+	Connecting To: 137:0
+	Connected From: 136:0[real:0], 147:0[real:0]
+    2 'Teensy MIDIx4 MIDI 3'
+	Connected From: 150:0[real:0]
+    3 'Teensy MIDIx4 MIDI 4'
+	Connected From: 148:0[real:0]
+client 36: 'odyssey synth' [type=kernel,card=5]
     0 'odyssey synth MIDI 1'
-	Connecting To: 136:0
-	Connected From: 135:0[real:0]
-client 129: 'BLE-MIDI' [type=user,pid=577]
+	Connecting To: 143:0
+	Connected From: 142:0[real:0], 149:0[real:0]
+client 128: 'BLE-MIDI' [type=user,pid=661]
     0 'to synth        '
-client 130: 'BLE-MIDI' [type=user,pid=577]
+client 129: 'BLE-MIDI' [type=user,pid=661]
     0 'from synth      '
-client 133: 'groovecan' [type=user,pid=11412]
+client 131: 'groovecan' [type=user,pid=2653]
     0 'groovecan in    '
-client 134: 'groovecan' [type=user,pid=11412]
+client 132: 'groovecan' [type=user,pid=2653]
     0 'groovecan feedback'
-client 135: 'groovecan' [type=user,pid=11412]
+client 133: 'groovecan stardust' [type=user,pid=2653]
+    0 'groovecan stardust'
+	Connecting To: 24:0[real:0]
+client 134: 'groovecan evolver' [type=user,pid=2653]
+    0 'groovecan evo A '
+	Connecting To: 32:0[real:0]
+client 135: 'groovecan evolver' [type=user,pid=2653]
+    0 'groovecan evo A '
+	Connected From: 32:0
+client 136: 'groovecan evolver' [type=user,pid=2653]
+    0 'groovecan evo B '
+	Connecting To: 32:1[real:0]
+client 137: 'groovecan evolver' [type=user,pid=2653]
+    0 'groovecan evo B '
+	Connected From: 32:1
+client 142: 'groovecan' [type=user,pid=2653]
     0 'groovecan synth out'
-	Connecting To: 16:0[real:0]
-client 136: 'groovecan' [type=user,pid=11412]
+	Connecting To: 36:0[real:0]
+client 143: 'groovecan' [type=user,pid=2653]
     0 'groovecan synth in'
-	Connected From: 16:0
-client 149: 'PipeWire-System' [type=user,UMP-MIDI2,pid=640]
-    0 'input           '
-	Connected From: 0:1, 0:0
-client 150: 'PipeWire-RT-Event' [type=user,UMP-MIDI2,pid=640]
-    0 'input           '
+	Connected From: 36:0
+client 144: 'groovecan notes' [type=user,pid=2656]
+    0 'groovecan notes '
+client 145: 'groovecan notes' [type=user,pid=2656]
+    0 'groovecan notes '
+	Connecting To: 24:0[real:0]
+client 146: 'groovecan notes' [type=user,pid=2656]
+    0 'groovecan notes '
+	Connecting To: 32:0[real:0]
+client 147: 'groovecan notes' [type=user,pid=2656]
+    0 'groovecan notes '
+	Connecting To: 32:1[real:0]
+client 148: 'groovecan notes' [type=user,pid=2656]
+    0 'groovecan notes '
+	Connecting To: 32:3[real:0]
+client 149: 'groovecan notes' [type=user,pid=2656]
+    0 'groovecan notes '
+	Connecting To: 36:0[real:0]
+client 150: 'groovecan notes' [type=user,pid=2656]
+    0 'groovecan notes '
+	Connecting To: 32:2[real:0]

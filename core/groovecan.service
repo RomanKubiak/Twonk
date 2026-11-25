@@ -7,6 +7,9 @@ After=systemd-udev-trigger.service
 User=atom
 WorkingDirectory=/home/atom/groovecan
 Environment=SDL_VIDEODRIVER=kmsdrm
+# OpenGL ES, not desktop GL: on trixie's Mesa (V3D) SDL's "opengl" renderer draws only the clear
+# colour on the main window when two displays are open - a white 21" screen
+Environment=SDL_RENDER_DRIVER=opengles2
 # Visualizer OSC link (Pi Zero running zeroapp on :8000): uniforms out, shader catalog
 # back; drives the VIDEO tab. Resolved once at startup; the Zero may come up later (it is
 # polled every few seconds). Remove the line to disable the link.

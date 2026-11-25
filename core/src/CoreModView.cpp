@@ -50,6 +50,8 @@ std::string ownerName(const std::string& owner)
     if (kind == "chip") return "CHIP " + n;
     if (kind == "in") return "IN " + n;
     if (kind == "bus") return "BUS " + std::string(1, static_cast<char>(std::toupper(static_cast<unsigned char>(n[0]))));
+    if (kind == "drone") return "DRONE " + n;
+    if (kind == "input") return "INPUT";
     return "MASTER";
 }
 
@@ -101,16 +103,26 @@ void CoreModView::toggle(const char* id, const std::string& param, const char* l
 std::vector<CoreModView::Target> CoreModView::targets() const
 {
     std::vector<Target> list;
-    const auto add = [&](const std::string& owner, int firstSlot) {
+    // an owner's inserts with an effect in, then its channel strip's EQ and compressor while on
+    const auto add = [&](const std::string& owner, int firstSlot, int stripOwner) {
         for (int i = 0; i < ChannelMixer::insertCount; ++i) {
             const Parameter* type = p(owner + ".fx" + std::to_string(i + 1) + ".type");
             if (!type || type->intValue() == fx::none || type->intValue() == fx::stardust) continue;
             list.push_back({firstSlot + i, ownerName(owner) + " FX" + std::to_string(i + 1) + " " + fx::typeInfo(type->intValue()).name, type->intValue()});
         }
+        if (stripOwner < 0) return;
+        static const char* const stages[2] = {"eq", "comp"};
+        for (int stage = 0; stage < 2; ++stage) {
+            const Parameter* on = p(owner + "." + stages[stage] + ".on");
+            if (!on || !on->boolValue()) continue;
+            const int slot = ChannelMixer::stripSlot(stripOwner, stage);
+            list.push_back({slot, ownerName(owner) + (stage == 0 ? " STRIP EQ" : " STRIP COMP"), ChannelMixer::stripType(slot)});
+        }
     };
-    for (int t = 0; t < ChannelMixer::trackCount; ++t) add(mixerTrackOwner(t), ChannelMixer::trackSlot(t, 0));
-    for (int b = 0; b < ChannelMixer::busCount; ++b) add(std::string("bus.") + static_cast<char>('a' + b), ChannelMixer::busSlot(b, 0));
-    add("master", ChannelMixer::masterSlot(0));
+    for (int t = 0; t < ChannelMixer::trackCount; ++t) add(mixerTrackOwner(t), ChannelMixer::trackSlot(t, 0), ChannelMixer::trackStripOwner(t));
+    for (int b = 0; b < ChannelMixer::busCount; ++b) add(std::string("bus.") + static_cast<char>('a' + b), ChannelMixer::busSlot(b, 0), b);
+    add("master", ChannelMixer::masterSlot(0), ChannelMixer::busCount);
+    add("input", ChannelMixer::inputSlot(0), -1);
     for (int i = 0; i < Engine::droneCount; ++i)   // the drones, past the effect slots
         list.push_back({ChannelMixer::slotCount + i, "DRONE " + std::to_string(i + 1), -1 - i});
     return list;

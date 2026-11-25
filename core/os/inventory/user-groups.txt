@@ -4,13 +4,13 @@ adm:x:4:atom
 dialout:x:20:atom
 cdrom:x:24:atom
 sudo:x:27:atom
-audio:x:29:atom,pulse
-video:x:44:atom,motion,vnc
+audio:x:29:atom
+video:x:44:atom
 plugdev:x:46:atom
 games:x:60:atom
 users:x:100:atom
-input:x:996:atom,lightdm
-render:x:992:atom,vnc
+input:x:996:atom
+render:x:992:atom
 netdev:x:102:atom
 spi:x:989:atom
 i2c:x:988:atom

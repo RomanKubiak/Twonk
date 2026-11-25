@@ -1,6 +1,7 @@
 ### i2c buses
-crw-rw---- 1 root i2c 89, 1 Nov 14 19:22 /dev/i2c-1
-crw-rw---- 1 root i2c 89, 2 Nov 14 19:22 /dev/i2c-2
+crw-rw---- 1 root i2c 89,  1 Nov 25 23:35 /dev/i2c-1
+crw-rw---- 1 root i2c 89, 20 Nov 25 23:35 /dev/i2c-20
+crw-rw---- 1 root i2c 89, 21 Nov 25 23:35 /dev/i2c-21
 
 ### i2cdetect -y 1
      0  1  2  3  4  5  6  7  8  9  a  b  c  d  e  f
@@ -14,33 +15,26 @@ crw-rw---- 1 root i2c 89, 2 Nov 14 19:22 /dev/i2c-2
 70: -- -- -- -- -- -- -- --                         
 
 ### i2cdetect -y 2
-     0  1  2  3  4  5  6  7  8  9  a  b  c  d  e  f
-00:                         -- -- -- -- -- -- -- -- 
-10: -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- 
-20: -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- 
-30: -- -- -- -- -- -- -- 37 -- -- 3a -- -- -- -- -- 
-40: -- -- -- -- -- -- -- -- -- -- 4a 4b -- -- -- -- 
-50: 50 -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- 
-60: -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- 
-70: -- -- -- -- -- -- -- --                         
+Error: Could not open file `/dev/i2c-2' or `/dev/i2c/2': No such file or directory
 
 ### bound i2c devices
 total 0
-lrwxrwxrwx 1 root root 0 Nov 15 01:48 1-0048 -> ../../../devices/platform/soc/3f804000.i2c/i2c-1/1-0048
-lrwxrwxrwx 1 root root 0 Nov 15 01:48 i2c-1 -> ../../../devices/platform/soc/3f804000.i2c/i2c-1
-lrwxrwxrwx 1 root root 0 Nov 15 01:48 i2c-2 -> ../../../devices/platform/soc/3f805000.i2c/i2c-2
+lrwxrwxrwx 1 root root 0 Nov 25 23:35 1-0048 -> ../../../devices/platform/soc/fe804000.i2c/i2c-1/1-0048
+lrwxrwxrwx 1 root root 0 Nov 25 23:35 i2c-1 -> ../../../devices/platform/soc/fe804000.i2c/i2c-1
+lrwxrwxrwx 1 root root 0 Nov 25 23:35 i2c-20 -> ../../../devices/platform/soc/fef04500.i2c/i2c-20
+lrwxrwxrwx 1 root root 0 Nov 25 23:35 i2c-21 -> ../../../devices/platform/soc/fef09500.i2c/i2c-21
 
 ### iio
-/sys/bus/iio/devices/iio:device0 ads1015 -> /sys/devices/platform/soc/3f804000.i2c/i2c-1/1-0048/iio:device0
+/sys/bus/iio/devices/iio:device0 ads1015 -> /sys/devices/platform/soc/fe804000.i2c/i2c-1/1-0048/iio:device0
 
 ### spi
-crw-rw---- 1 root spi 153, 0 Nov 14 19:22 /dev/spidev0.0
-crw-rw---- 1 root spi 153, 1 Nov 14 19:22 /dev/spidev0.1
+crw-rw---- 1 root spi 153, 0 Nov 25 23:35 /dev/spidev0.0
+crw-rw---- 1 root spi 153, 1 Nov 25 23:35 /dev/spidev0.1
 spi0.0
 spi0.1
 
 ### gpio in use
-gpiochip0: 54 GPIOs, parent: platform/3f200000.gpio, pinctrl-bcm2835:
+gpiochip0: 58 GPIOs, parent: platform/fe200000.gpio, pinctrl-bcm2711:
  gpio-0   (ID_SDA              )
  gpio-1   (ID_SCL              )
  gpio-2   (GPIO2               )
@@ -58,19 +52,19 @@ gpiochip0: 54 GPIOs, parent: platform/3f200000.gpio, pinctrl-bcm2835:
  gpio-14  (GPIO14              )
  gpio-15  (GPIO15              )
  gpio-16  (GPIO16              )
- gpio-17  (GPIO17              |groovecan probe     ) in  lo 
+ gpio-17  (GPIO17              )
  gpio-18  (GPIO18              )
  gpio-19  (GPIO19              )
  gpio-20  (GPIO20              )
  gpio-21  (GPIO21              )
- gpio-22  (GPIO22              |groovecan probe     ) out lo 
+ gpio-22  (GPIO22              )
  gpio-23  (GPIO23              )
  gpio-24  (GPIO24              )
  gpio-25  (GPIO25              )
  gpio-26  (GPIO26              )
  gpio-27  (GPIO27              )
- gpio-28  (HDMI_HPD_N          |hpd                 ) in  lo ACTIVE LOW
- gpio-29  (STATUS_LED_G        |ACT                 ) out lo 
+ gpio-28  (RGMII_MDIO          )
+ gpio-29  (RGMIO_MDC           )
  gpio-30  (CTS0                )
  gpio-31  (RTS0                )
  gpio-32  (TXD0                )
@@ -81,39 +75,43 @@ gpiochip0: 54 GPIOs, parent: platform/3f200000.gpio, pinctrl-bcm2835:
  gpio-37  (SD1_DATA1           )
  gpio-38  (SD1_DATA2           )
  gpio-39  (SD1_DATA3           )
- gpio-40  (PWM0_OUT            )
- gpio-41  (PWM1_OUT            )
- gpio-42  (ETH_CLK             )
- gpio-43  (WIFI_CLK            )
+ gpio-40  (PWM0_MISO           )
+ gpio-41  (PWM1_MOSI           )
+ gpio-42  (STATUS_LED_G_CLK    |ACT                 ) out lo 
+ gpio-43  (SPIFLASH_CE_N       )
  gpio-44  (SDA0                )
  gpio-45  (SCL0                )
- gpio-46  (SMPS_SCL            )
- gpio-47  (SMPS_SDA            )
- gpio-48  (SD_CLK_R            )
- gpio-49  (SD_CMD_R            )
- gpio-50  (SD_DATA0_R          )
- gpio-51  (SD_DATA1_R          )
- gpio-52  (SD_DATA2_R          )
- gpio-53  (SD_DATA3_R          )
+ gpio-46  (RGMII_RXCLK         )
+ gpio-47  (RGMII_RXCTL         )
+ gpio-48  (RGMII_RXD0          )
+ gpio-49  (RGMII_RXD1          )
+ gpio-50  (RGMII_RXD2          )
+ gpio-51  (RGMII_RXD3          )
+ gpio-52  (RGMII_TXCLK         )
+ gpio-53  (RGMII_TXCTL         )
+ gpio-54  (RGMII_TXD0          )
+ gpio-55  (RGMII_TXD1          )
+ gpio-56  (RGMII_TXD2          )
+ gpio-57  (RGMII_TXD3          )
 
-gpiochip1: 8 GPIOs, parent: platform/soc:firmware:expgpio, raspberrypi-exp-gpio, can sleep:
+gpiochip1: 8 GPIOs, parent: platform/soc:firmware:gpio, raspberrypi-exp-gpio, can sleep:
  gpio-0   (BT_ON               |shutdown            ) out hi 
  gpio-1   (WL_ON               )
- gpio-2   (PWR_LED_R           |PWR                 ) out hi ACTIVE LOW
- gpio-3   (LAN_RUN             )
- gpio-4   (NC                  )
- gpio-5   (CAM_GPIO0           |cam1_regulator      ) out lo 
- gpio-6   (CAM_GPIO1           )
- gpio-7   (NC                  )
+ gpio-2   (PWR_LED_OFF         |PWR                 ) out lo ACTIVE LOW
+ gpio-3   (GLOBAL_RESET        )
+ gpio-4   (VDD_SD_IO_SEL       |vdd-sd-io           ) out lo 
+ gpio-5   (CAM_GPIO            |regulator-cam1      ) out lo 
+ gpio-6   (SD_PWR_ON           |regulator-sd-vcc    ) out lo 
+ gpio-7   (SD_OC_N             )
 
 ### pins the hardware uses (AD/DA hat, I2C, SPI)
- 2: a0    -- | hi // GPIO2 = SDA1
- 3: a0    -- | hi // GPIO3 = SCL1
- 8: op -- -- | hi // GPIO8 = output
- 9: a0    -- | lo // GPIO9 = SPI0_MISO
-10: a0    -- | lo // GPIO10 = SPI0_MOSI
-11: a0    -- | lo // GPIO11 = SPI0_SCLK
-17: ip    -- | lo // GPIO17 = input
-18: ip    -- | hi // GPIO18 = input
-22: op -- -- | hi // GPIO22 = output
-23: ip    -- | lo // GPIO23 = input
+ 2: a0    pu | hi // GPIO2 = SDA1
+ 3: a0    pu | hi // GPIO3 = SCL1
+ 8: op -- pu | hi // GPIO8 = output
+ 9: a0    pd | lo // GPIO9 = SPI0_MISO
+10: a0    pd | lo // GPIO10 = SPI0_MOSI
+11: a0    pd | lo // GPIO11 = SPI0_SCLK
+17: ip    pd | lo // GPIO17 = input
+18: ip    pd | hi // GPIO18 = input
+22: op -- pd | hi // GPIO22 = output
+23: ip    pd | lo // GPIO23 = input
