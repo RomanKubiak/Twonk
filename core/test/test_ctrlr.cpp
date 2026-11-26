@@ -59,6 +59,8 @@ struct FakeHost : ctrlr::HookHost {
     }
     int param(const std::string& id) override { return values.count(id) ? values[id] : -1; }
     void setParam(const std::string& id, int v) override { values[id] = v; }
+    std::map<std::string, int> updated;   // param.update: the device's own values
+    void updateParam(const std::string& id, int v) override { values[id] = v, updated[id] = v; }
     std::map<std::string, bool> dims;
     std::string lookName = "BLUE";
     void dim(const std::string& e, bool on) override { dims[e] = on; }
@@ -255,6 +257,42 @@ int main()
         CHECK(evo->text(step, 40, &host) == "40%");
         CHECK(evo->text(step, 101, &host) == "RST" && evo->text(step, 102, &host) == "OFF");
         CHECK(evo->looks.size() == 2 && evo->looks[0].name == "BLUE");
+
+        // its MIDI IN: a Program Change asks for the edit buffer, and the dump that comes back
+        // (here the factory set's bank 1 program 1, as an edit buffer) lands on every parameter
+        CHECK(evo->onProgramIn >= 0 && evo->onSysex >= 0);
+        evo->run(evo->onProgramIn, host, 0);
+        CHECK(!host.sent.empty() && (host.sent.back() == Bytes{0xF0, 0x01, 0x20, 0x01, 0x06, 0xF7}));
+        std::ifstream f("../../evolver/resources/Evolver_Programs_All_3-0.syx", std::ios::binary);
+        const Bytes all((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+        CHECK(all.size() >= 228 && all[4] == 0x02);
+        if (all.size() >= 228) {
+            Bytes edit = {0xF0, 0x01, 0x20, 0x01, 0x03};                  // kind 03: no bank or program
+            edit.insert(edit.end(), all.begin() + 7, all.begin() + 227);   // the 220 packed bytes
+            edit.push_back(0xF7);
+            Bytes plain;                                                   // unpacked here, to compare
+            for (std::size_t i = 7; i + 1 < 228; i += 8)
+                for (std::size_t j = 0; j < 7 && i + 1 + j < 227; ++j) plain.push_back(static_cast<unsigned char>(all[i + 1 + j] | (((all[i] >> j) & 1) << 7)));
+            host.updated.clear();
+            std::string why;
+            evo->run(evo->onSysex, host, edit, &why);
+            if (!why.empty()) std::printf("  %s\n", why.c_str());
+            CHECK(plain.size() == 192 && host.updated.size() == 192);
+            bool same = plain.size() == 192;
+            for (const ctrlr::Param& p : evo->params) {
+                const int kind = p.sysex.size() > 4 ? std::stoi(p.sysex[4], nullptr, 16) : -1;
+                const std::size_t at = kind == 1 ? static_cast<std::size_t>(p.number) : kind == 8 ? 128 + static_cast<std::size_t>(p.number) : 999;
+                if (at < plain.size()) same = same && host.updated.count(p.id) && host.updated[p.id] == plain[at];
+            }
+            CHECK(same);
+            // a knob turned on the Evolver: Program Parameter 3 (Osc 1 Level) = 0x5A
+            host.updated.clear();
+            evo->run(evo->onSysex, host, Bytes{0xF0, 0x01, 0x20, 0x01, 0x01, 3, 0x0A, 0x05, 0xF7});
+            int p3 = -1;
+            for (const ctrlr::Param& p : evo->params)
+                if (p.number == 3 && p.sysex.size() > 4 && p.sysex[4] == "01") p3 = host.updated.count(p.id) ? host.updated[p.id] : -1;
+            CHECK(p3 == 0x5A);
+        }
     } else {
         std::printf("  %s\n", error.c_str());
         CHECK(false);

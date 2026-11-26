@@ -17313,7 +17313,8 @@
       }
     ],
     "resources": {
-      "icon": "icon.svg"
+      "icon": "icon.svg",
+      "waveshapes": "waveshapes.bin"
     },
     "keyboard": true,
     "pages": [
@@ -17662,10 +17663,12 @@
             "label": "Shape"
           },
           {
-            "type": "knob",
-            "pos": [
-              716,
-              144
+            "type": "choice",
+            "rect": [
+              642,
+              196,
+              150,
+              34
             ],
             "param": "lfo_{lfo}_destination",
             "label": "Destination"
@@ -17728,40 +17731,28 @@
             ]
           },
           {
-            "type": "text",
+            "type": "wave",
             "rect": [
               954,
               148,
-              300,
-              16
+              146,
+              82
             ],
-            "text": "Analog / Digital Synth",
-            "size": 11,
-            "align": "center"
+            "param": "osc_3_shape",
+            "table": "waveshapes",
+            "label": "OSC 3"
           },
           {
-            "type": "text",
+            "type": "wave",
             "rect": [
-              954,
-              164,
-              300,
-              16
+              1108,
+              148,
+              146,
+              82
             ],
-            "text": "Stereo Audio Processor",
-            "size": 11,
-            "align": "center"
-          },
-          {
-            "type": "text",
-            "rect": [
-              954,
-              180,
-              300,
-              16
-            ],
-            "text": "16 x 4 Sequencer",
-            "size": 11,
-            "align": "center"
+            "param": "osc_4_shape",
+            "table": "waveshapes",
+            "label": "OSC 4"
           },
           {
             "type": "section",
@@ -21423,7 +21414,7 @@
     }
   ],
   "hooks": {
-    "lib": "-- shared by the display scripts: what a sequencer step means where its track sends it\nNOTES = {'C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'}\nSEQKIND = {[0]='off', [1]='note', [2]='note', [3]='note', [4]='note', [5]='note', [6]='pct', [7]='pct', [8]='pct', [9]='pct', [10]='pct', [11]='pct', [12]='pct', [13]='pw', [14]='pw', [15]='pw', [16]='pct', [17]='pct', [18]='pct', [19]='pct', [20]='semi', [21]='semi', [22]='pct', [23]='semi', [24]='pct', [25]='pan', [26]='semi', [27]='pct', [28]='time', [29]='time', [30]='time', [31]='time', [32]='pct', [33]='pct', [34]='pct', [35]='pct', [36]='pct', [37]='pct', [38]='rate', [39]='rate', [40]='rate', [41]='rate', [42]='rate', [43]='pct', [44]='pct', [45]='pct', [46]='pct', [47]='pct', [48]='pct', [49]='pct', [50]='pct', [51]='pct', [52]='time', [53]='time', [54]='time', [55]='time', [56]='time', [57]='time', [58]='time', [59]='time', [60]='time', [61]='time', [62]='time', [63]='time', [64]='semi', [65]='semi', [66]='pct', [67]='pct', [68]='pct', [69]='bpm', [70]='note', [71]='num', [72]='num', [73]='num', [74]='num', [75]='num'}\nfunction noteName(v) return NOTES[v % 12 + 1] .. (v // 12) end\n-- a step's value as its track's destination takes it: 101 and 102 are the track's RST and OFF\nfunction seqText(track, v)\n  if v == 101 then return 'RST' end\n  if v == 102 then return 'OFF' end\n  local k = SEQKIND[param.get('seq_' .. track .. '_destination') or 0] or 'num'\n  if k == 'note' then return noteName(v) end\n  if k == 'pct' then return v .. '%' end\n  if k == 'semi' then return '+' .. v .. ' st' end\n  if k == 'pan' then\n    if v == 50 then return 'C' end\n    return (v < 50 and 'L' or 'R') .. math.abs(v - 50)\n  end\n  if k == 'pw' then return 'PW ' .. v end\n  if k == 'bpm' then return '+' .. v .. ' bpm' end\n  return tostring(v)\nend",
+    "lib": "-- shared by the display scripts: what a sequencer step means where its track sends it\nNOTES = {'C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'}\nSEQKIND = {[0]='off', [1]='note', [2]='note', [3]='note', [4]='note', [5]='note', [6]='pct', [7]='pct', [8]='pct', [9]='pct', [10]='pct', [11]='pct', [12]='pct', [13]='pw', [14]='pw', [15]='pw', [16]='pct', [17]='pct', [18]='pct', [19]='pct', [20]='semi', [21]='semi', [22]='pct', [23]='semi', [24]='pct', [25]='pan', [26]='semi', [27]='pct', [28]='time', [29]='time', [30]='time', [31]='time', [32]='pct', [33]='pct', [34]='pct', [35]='pct', [36]='pct', [37]='pct', [38]='rate', [39]='rate', [40]='rate', [41]='rate', [42]='rate', [43]='pct', [44]='pct', [45]='pct', [46]='pct', [47]='pct', [48]='pct', [49]='pct', [50]='pct', [51]='pct', [52]='time', [53]='time', [54]='time', [55]='time', [56]='time', [57]='time', [58]='time', [59]='time', [60]='time', [61]='time', [62]='time', [63]='time', [64]='semi', [65]='semi', [66]='pct', [67]='pct', [68]='pct', [69]='bpm', [70]='note', [71]='num', [72]='num', [73]='num', [74]='num', [75]='num'}\nfunction noteName(v) return NOTES[v % 12 + 1] .. (v // 12) end\n-- a step's value as its track's destination takes it: 101 and 102 are the track's RST and OFF\nfunction seqText(track, v)\n  if v == 101 then return 'RST' end\n  if v == 102 then return 'OFF' end\n  local k = SEQKIND[param.get('seq_' .. track .. '_destination') or 0] or 'num'\n  if k == 'note' then return noteName(v) end\n  if k == 'pct' then return v .. '%' end\n  if k == 'semi' then return '+' .. v .. ' st' end\n  if k == 'pan' then\n    if v == 50 then return 'C' end\n    return (v < 50 and 'L' or 'R') .. math.abs(v - 50)\n  end\n  if k == 'pw' then return 'PW ' .. v end\n  if k == 'bpm' then return '+' .. v .. ' bpm' end\n  return tostring(v)\nend\n-- the Evolver's own MIDI (the instance's MIDI IN) onto the panel: its program dumps and its knobs.\n-- Program parameters are SysEx kind 01 (0 - 127), sequencer steps kind 08 (0 - 63); a program is\n-- 192 bytes, the parameters then the steps, in the packed MS-bit format.\nEVOMAP = nil\nfunction evoMap()\n  if EVOMAP then return EVOMAP end\n  EVOMAP = {prog = {}, seq = {}}\n  for _, p in ipairs(param.list()) do\n    if p.kind == 1 then EVOMAP.prog[p.number] = p.id elseif p.kind == 8 then EVOMAP.seq[p.number] = p.id end\n  end\n  return EVOMAP\nend\n-- bytes[from .. to] (1-based) unpacked: each 8 bytes are the 7 top bits, then 7 data bytes\nfunction evoUnpack(bytes, from, to)\n  local out, i = {}, from\n  while i <= to do\n    local ms = bytes[i]\n    for j = 0, 6 do\n      local at = i + 1 + j\n      if at > to then break end\n      out[#out + 1] = bytes[at] | (((ms >> j) & 1) << 7)\n    end\n    i = i + 8\n  end\n  return out\nend\nfunction evoProgram(data)\n  if #data < 192 then return end\n  local m = evoMap()\n  for n = 0, 127 do if m.prog[n] then param.update(m.prog[n], data[n + 1]) end end\n  for n = 0, 63 do if m.seq[n] then param.update(m.seq[n], data[129 + n]) end end\nend",
     "onLoad": "-- what the vars imply: which parameters the shared knobs edit, and their names\nMISC = {'voice_volume', 'trigger_select', 'key_mode', 'key_off_transpose', 'pitch_wheel_range', 'osc_slop', 'ext_in_mode', 'env_shape', 'input_hack', 'highpass_filter', 'distortion', 'program_tempo', 'program_clock_divide', 'seq_1_destination', 'seq_2_destination', 'seq_3_destination', 'seq_4_destination'}\nROUTES = {{'Mod Wheel', 'mod_wheel_amount', 'mod_wheel_destination'}, {'Pressure', 'pressure_amount', 'pressure_destination'}, {'Breath', 'breath_amount', 'breath_destination'}, {'Velocity', 'velocity_amount', 'velocity_destination'}, {'Foot Controller', 'foot_ctrl_amount', 'foot_ctrl_destination'}, {'In Peak', 'in_peak_amount', 'in_peak_destination'}, {'In Env Follower', 'in_env_follower_amt', 'in_env_follower_dest'}}\nfunction bindOsc()\n  local o = ui.get('osc')\n  ui.label('osc_shape', o <= 2 and 'Shape/PW' or 'Shape')\n  ui.label('osc_kind', o <= 2 and 'Analog' or 'Digital')\n  if o >= 3 then\n    local three = o == 3\n    ui.bind('osc_fm', three and 'fm_4_3' or 'fm_3_4')\n    ui.bind('osc_ring', three and 'ring_mod_4_3' or 'ring_mod_3_4')\n    ui.bind('osc_shapemod', three and 'shape_mod_osc_3' or 'shape_mod_osc_4')\n  end\nend\nfunction bindMods()\n  local m = ui.get('mod')\n  if m <= 4 then\n    ui.bind('mod_src', 'mod_' .. m .. '_source')\n    ui.bind('mod_dst', 'mod_' .. m .. '_destination')\n    ui.bind('mod_amt', 'mod_' .. m .. '_amount')\n  else\n    local r = ROUTES[ui.get('route')]\n    ui.label('route_name', r[1])\n    ui.bind('mod_amt', r[2])\n    ui.bind('mod_dst', r[3])\n  end\nend\nfunction showPoles(v) ui.label('lpf', v == 1 and 'LOW PASS FILTER - 4 POLE' or 'LOW PASS FILTER - 2 POLE') end\nfunction showGrunge(v) local black = ui.look() == 'BLACK'\n  ui.colour('feedback', v == 1 and (black and '#4a2c6c' or '#6a3c9c') or (black and '#232326' or '#343cac')) end\nbindOsc()\nbindMods()\nui.bind('misc_value', MISC[ui.get('misc') + 1])\nshowPoles(param.get('2_4_pole'))\nshowGrunge(param.get('grunge'))\nui.clock(ui.get('sync') == 1)\nPOS = POS or {}",
     "onTick": "local mine = POS[ui.instance()] or {}\nPOS[ui.instance()] = mine\nlocal function light(r, c)\n  if mine[r] == c then return end\n  if mine[r] then ui.colour('s' .. r .. '_' .. mine[r], '') end\n  if c then ui.colour('s' .. r .. '_' .. c, '#ffc85a') end\n  mine[r] = c\nend\nif value < 0 then for r = 1, 4 do light(r, nil) end return end\nlocal DIV = {48, 24, 12, 12, 12, 8, 6, 6, 6, 4, 3, 2, 1}   -- 2n .. 64t, in MIDI clocks\nlocal step = value // DIV[(param.get('program_clock_divide') or 6) + 1]\nfor r = 1, 4 do\n  local len = 16\n  for c = 1, 16 do\n    if param.get('seq_' .. r .. '_step_' .. c) == 101 then len = c - 1 break end\n  end\n  light(r, step % math.max(1, len) + 1)\nend",
     "onVar": {
@@ -21438,6 +21429,8 @@
     "onParam": {
       "2_4_pole": "showPoles(value)",
       "grunge": "showGrunge(value)"
-    }
+    },
+    "onProgramIn": "-- a program picked on the Evolver: ask for its edit buffer, which onSysex puts on the panel\nmidi.send{0xF0, 0x01, 0x20, 0x01, 0x06, 0xF7}\nui.display(2, 'program ' .. (value + 1) .. ' from the Evolver')",
+    "onSysex": "if bytes[2] ~= 0x01 or bytes[3] ~= 0x20 or bytes[4] ~= 0x01 then return end\nlocal kind = bytes[5]\nif kind == 0x01 and #bytes >= 9 then        -- a knob turned on the Evolver (MIDI Xmit ALL)\n  local id = evoMap().prog[bytes[6]]\n  if id then param.update(id, bytes[7] | (bytes[8] << 4)) end\nelseif kind == 0x08 and #bytes >= 9 then    -- a sequencer step\n  local id = evoMap().seq[bytes[6]]\n  if id then param.update(id, bytes[7] | (bytes[8] << 4)) end\nelseif kind == 0x03 then                    -- the edit buffer: the program it plays now\n  evoProgram(evoUnpack(bytes, 6, #bytes - 1))\nend"
   }
 }

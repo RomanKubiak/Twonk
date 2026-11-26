@@ -1,14 +1,14 @@
 /// @file
 /// @brief The waveshapes dumped from a real Evolver, built into the firmware.
 ///
-/// tools/dump_waveshapes.sh asks the attached hardware for all 128 shapes (Request Waveshape
+/// tools/dump_evolver.sh asks the attached hardware for all 128 shapes (Request Waveshape
 /// Dump answers any of them, the VS ROM shapes 1 - 96 included) and saves the replies to
 /// resources/Evolver_Waveshapes.syx; tools/waveshape_gen.cpp turns that file into
 /// src/RomWaveshapes.cpp. A shape not in the file keeps the placeholder series.
 ///
-/// Stored scaled to full 16 bits: the ROM shapes arrive as 12-bit two's complement (the VS's
-/// resolution) and are shifted up four bits by the generator, so every shape plays at the
-/// same level as a user shape.
+/// Full-scale int16: the ROM shapes are 12-bit (the VS's resolution), and the hardware sends them
+/// already shifted up to 16 bits, so they play at the same level as the user shapes. (Shape 95
+/// is silence.)
 #pragma once
 
 #include <cstdint>

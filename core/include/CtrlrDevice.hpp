@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -53,8 +54,18 @@ struct lua_State;
 ///   - text     "rect", "text", "size", "colour" (print | dim | accent | #rrggbb), "align"
 ///   - list     "rect", "var", "items", "rows": the printed list a var picks from
 ///   - display  "rect": the LCD - the instance and the parameter last touched, or what hooks write
+///   - wave     "rect", "param", "table" (a resource: little-endian int16 samples, one equal row
+///              per value of the parameter), "label": a small screen drawing the row the
+///              parameter picks - the waveshape an oscillator plays
 ///   - keyboard "rect", "wheels": a keyboard (and pitch and mod wheels) playing the device
 /// Any element can carry "when": { "var", "in": [values] } to be shown only then.
+///
+/// MIDI from the device (an instance's MIDI IN): its CC, NRPN and RPN on the instance's channel
+/// set the parameters that send them, without sending them back; "onProgramIn" runs (with
+/// `value`) on a Program Change from it, "onSysex" on each SysEx message (with `bytes`, a table
+/// of the whole message, F0 to F7). param.update(id, v) sets a value as the device reported it
+/// (not sent back), and param.list() gives every parameter as { id, number, type, kind, min,
+/// max } - kind is the fifth byte of a static SysEx message (the device's message kind), else -1.
 ///
 /// "onTick" runs, with the tick count (24 a beat, -1 once when the clock stops), on every frame
 /// the MIDI clock an instance is given has moved on - for a sequencer's playing step.
@@ -95,6 +106,8 @@ public:
     virtual void setVar(const std::string& name, int value) = 0;
     virtual int param(const std::string& id) = 0;   ///< -1 when there is none
     virtual void setParam(const std::string& id, int value) = 0;
+    /// @brief Set a parameter to what the device itself reported: shown, not sent back to it.
+    virtual void updateParam(const std::string& id, int value) = 0;
     virtual void show(const std::string& element, bool shown) = 0;
     virtual void label(const std::string& element, const std::string& text) = 0;
     virtual void bind(const std::string& element, const std::string& param) = 0;
@@ -164,6 +177,7 @@ struct Element {
     int litRef = -1, tapRef = -1;        ///< a key's scripts
     bool bipolar = false;                ///< a slider's trail runs from its middle
     std::string cap;                     ///< a slider's cap colour: blue teal salmon yellow grey red
+    std::string table;                   ///< a wave's resource: int16 samples, one equal row per value of its param
     std::string whenVar;                 ///< shown only while this var...
     std::vector<int> whenIn;             ///< ... holds one of these
 };
@@ -226,6 +240,8 @@ public:
     std::map<std::string, int> vars;     ///< the panel's state and where it starts
     int onLoad = -1;                     ///< hooks, compiled
     int onTick = -1;                     ///< while the instance takes the clock: each frame the tick count moved
+    int onProgramIn = -1;                ///< a Program Change came in from the device
+    int onSysex = -1;                    ///< a SysEx message came in from the device (with `bytes`)
     std::map<std::string, int> onVar, onParam;
     std::vector<Look> looks;             ///< none: the panel as its pages colour it
     std::vector<Preset> presets;         ///< the file's, then the ones saved by the user
@@ -238,6 +254,8 @@ public:
     /// @brief Run hook @p ref for @p host with @p value. @return its result as a bool (for
     ///        "lit"), false (with @p error) when it failed.
     bool run(int ref, HookHost& host, int value, std::string* error = nullptr) const;
+    /// @brief Run hook @p ref with a table of @p bytes as its argument (onSysex).
+    bool run(int ref, HookHost& host, const std::vector<unsigned char>& bytes, std::string* error = nullptr) const;
     /// @brief The MIDI that sets parameter @p index to @p value on @p channel (1-16): one or
     ///        more messages. @return false (with @p error) when a script failed.
     bool messages(int index, int value, int channel, std::vector<std::vector<unsigned char>>& out, std::string* error = nullptr) const;
@@ -246,6 +264,7 @@ public:
 
 private:
     friend std::unique_ptr<Device> load(const std::string& path, std::string& error);
+    bool call(int ref, HookHost& host, const std::function<void(lua_State*)>& argument, std::string* error) const;
     lua_State* lua = nullptr;            ///< the scripts' interpreter (one per device), or none
 };
 

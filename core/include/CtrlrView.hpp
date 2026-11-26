@@ -10,6 +10,8 @@
 #include <string>
 #include <vector>
 
+class RtMidiIn;
+
 class MidiHub;
 class Parameter;
 class Parameters;
@@ -98,6 +100,16 @@ private:
         long long lastTick = -1;            ///< what its onTick hook last saw
         int look = 0;                       ///< into the device's looks
         int preset = 0;                     ///< the preset its picker shows
+        std::string input;                  ///< MIDI IN: the port the device's own MIDI comes in on, "" for none
+        std::map<int, int> received;        ///< values the device reported, not to be sent back to it
+        int receivedProgram = -1;           ///< likewise its Program Change
+        int nrpn[2] = {-1, -1};             ///< the (N)RPN being addressed by the device: MSB, LSB
+        bool rpn = false;                   ///< ... and whether it is an RPN
+    };
+    /// @brief An open MIDI IN port, read every frame for the instances listening to it.
+    struct Input {
+        std::shared_ptr<RtMidiIn> in;       ///< shared: its deleter is made where RtMidiIn is known
+        double triedAt = -100.0;            ///< when it was last looked for (one not there: every 2 s)
     };
 
     /// @brief A new instance of @p device, its parameters registered. @return it.
@@ -106,6 +118,14 @@ private:
     Instance* instanceOf(const Parameter& param);
     void send(Instance& in, int param, int value);
     void sendAll(Instance& in);
+    /// @brief Read the MIDI IN ports the instances listen to (every frame).
+    void pollInputs();
+    /// @brief A message from instance @p index's MIDI IN: values, program, its hooks.
+    void receive(int index, const std::vector<unsigned char>& message);
+    /// @brief Parameter @p param of instance @p index to @p value as the device reported it.
+    void received(int index, int param, int value);
+    /// @brief The MIDI input ports there are (listed again every 2 s), the app's own left out.
+    const std::vector<std::string>& inputPorts();
     void loadState();
     void saveState();
     void touched();   ///< @brief Something to save changed.
@@ -145,4 +165,10 @@ private:
     bool dirty = false;
     double changedAt = 0.0;
     std::string lastError;
+    /// A wave element's table: the resource file's samples, read the first time it is drawn.
+    std::map<std::string, std::vector<short>> tables;
+    std::map<std::string, Input> inputs;   ///< by port name
+    std::vector<std::string> inputNames;
+    double inputsListedAt = -100.0;
+    const std::vector<short>& table(const std::string& path);
 };

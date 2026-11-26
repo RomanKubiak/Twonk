@@ -45,6 +45,7 @@ bool knownToken(const std::string& t)
 }
 
 constexpr const char* hostKey = "ctrlr.host";
+constexpr const char* deviceKey = "ctrlr.device";   ///< the Device the state belongs to (param.list)
 constexpr int instructionLimit = 2000000;   ///< what one script may run before it is stopped
 
 HookHost* hostOf(lua_State* L)
@@ -92,6 +93,34 @@ int paramGet(lua_State* L)
     return 1;
 }
 int paramSet(lua_State* L) { const char* n = luaL_checkstring(L, 1); const lua_Integer v = luaL_checkinteger(L, 2); hostOf(L)->setParam(n, static_cast<int>(v)); return 0; }
+int paramUpdate(lua_State* L) { const char* n = luaL_checkstring(L, 1); const lua_Integer v = luaL_checkinteger(L, 2); hostOf(L)->updateParam(n, static_cast<int>(v)); return 0; }
+int paramList(lua_State* L)
+{
+    lua_getfield(L, LUA_REGISTRYINDEX, deviceKey);
+    const auto* d = static_cast<const Device*>(lua_touserdata(L, -1));
+    lua_pop(L, 1);
+    if (!d) return luaL_error(L, "no device");
+    static const char* types[] = {"cc", "cc14", "nrpn", "rpn", "program", "pitchbend", "sysex", "none"};
+    lua_createtable(L, static_cast<int>(d->params.size()), 0);
+    for (std::size_t i = 0; i < d->params.size(); ++i) {
+        const Param& p = d->params[i];
+        lua_createtable(L, 0, 6);
+        lua_pushstring(L, p.id.c_str());
+        lua_setfield(L, -2, "id");
+        lua_pushinteger(L, p.number);
+        lua_setfield(L, -2, "number");
+        lua_pushstring(L, types[static_cast<int>(p.type)]);
+        lua_setfield(L, -2, "type");
+        lua_pushinteger(L, p.sysex.size() > 4 && isHexByte(p.sysex[4]) ? std::stoi(p.sysex[4], nullptr, 16) : -1);
+        lua_setfield(L, -2, "kind");
+        lua_pushinteger(L, p.min);
+        lua_setfield(L, -2, "min");
+        lua_pushinteger(L, p.max);
+        lua_setfield(L, -2, "max");
+        lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
+    }
+    return 1;
+}
 int midiSend(lua_State* L)
 {
     luaL_checktype(L, 1, LUA_TTABLE);
@@ -150,7 +179,7 @@ lua_State* newLua()
     table("ui", {{"get", uiGet}, {"set", uiSet}, {"show", uiShow}, {"label", uiLabel}, {"bind", uiBind}, {"colour", uiColour},
                  {"display", uiDisplay}, {"page", uiPage}, {"channel", uiChannel}, {"clock", uiClock},
                  {"ticks", uiTicks}, {"instance", uiInstance}, {"dim", uiDim}, {"look", uiLook}});
-    table("param", {{"get", paramGet}, {"set", paramSet}});
+    table("param", {{"get", paramGet}, {"set", paramSet}, {"update", paramUpdate}, {"list", paramList}});
     table("midi", {{"send", midiSend}});
     return L;
 }
@@ -188,6 +217,22 @@ int Device::find(const std::string& paramId) const
 
 bool Device::run(int ref, HookHost& host, int value, std::string* error) const
 {
+    return call(ref, host, [value](lua_State* L) { lua_pushinteger(L, value); }, error);
+}
+
+bool Device::run(int ref, HookHost& host, const std::vector<unsigned char>& bytes, std::string* error) const
+{
+    return call(ref, host, [&bytes](lua_State* L) {
+        lua_createtable(L, static_cast<int>(bytes.size()), 0);
+        for (std::size_t i = 0; i < bytes.size(); ++i) {
+            lua_pushinteger(L, bytes[i]);
+            lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
+        }
+    }, error);
+}
+
+bool Device::call(int ref, HookHost& host, const std::function<void(lua_State*)>& argument, std::string* error) const
+{
     if (ref < 0 || !lua) return false;
     static int depth = 0;   // a hook setting a var runs that var's hook: not forever
     if (depth > 8) {
@@ -201,7 +246,7 @@ bool Device::run(int ref, HookHost& host, int value, std::string* error) const
     lua_setfield(lua, LUA_REGISTRYINDEX, hostKey);
     if (depth == 0) arm(lua);
     lua_rawgeti(lua, LUA_REGISTRYINDEX, ref);
-    lua_pushinteger(lua, value);
+    argument(lua);
     ++depth;
     const int rc = lua_pcall(lua, 1, 1, 0);
     --depth;
@@ -465,6 +510,8 @@ std::unique_ptr<Device> load(const std::string& path, std::string& error)
 
         // the scripts, compiled once: each the body of a function (value, channel, number)
         d->lua = newLua();
+        lua_pushlightuserdata(d->lua, d.get());   // param.list reads the parameters of this device
+        lua_setfield(d->lua, LUA_REGISTRYINDEX, deviceKey);
         for (Param& q : d->params)
             if (!q.script.empty()) q.scriptRef = compile(d->lua, q.script, "parameter " + q.id, "value, channel, number");
         for (Param& q : d->params)
@@ -502,6 +549,8 @@ std::unique_ptr<Device> load(const std::string& path, std::string& error)
             const json& h = j.at("hooks");
             if (h.contains("onLoad")) d->onLoad = compile(d->lua, h.at("onLoad").get<std::string>(), "hook onLoad", "value");
             if (h.contains("onTick")) d->onTick = compile(d->lua, h.at("onTick").get<std::string>(), "hook onTick", "value");
+            if (h.contains("onProgramIn")) d->onProgramIn = compile(d->lua, h.at("onProgramIn").get<std::string>(), "hook onProgramIn", "value");
+            if (h.contains("onSysex")) d->onSysex = compile(d->lua, h.at("onSysex").get<std::string>(), "hook onSysex", "bytes");
             if (h.contains("onVar"))
                 for (const auto& [name, code] : h.at("onVar").items()) {
                     if (!d->vars.count(name)) throw std::runtime_error("hook onVar." + name + ": no such var in \"vars\"");
@@ -545,7 +594,7 @@ std::unique_ptr<Device> load(const std::string& path, std::string& error)
                 page.background = pg.value("background", "");
                 if (pg.contains("theme")) page.theme = pg.at("theme").get<std::map<std::string, std::string>>();
                 static const char* types[] = {"section", "knob", "choice", "key", "led", "text", "list", "display", "keyboard",
-                                              "slider", "switch", "title", "line"};
+                                              "slider", "switch", "title", "line", "wave"};
                 for (const json& e : pg.at("elements")) {
                     Element el;
                     el.type = e.at("type").get<std::string>();
@@ -587,6 +636,9 @@ std::unique_ptr<Device> load(const std::string& path, std::string& error)
                     el.wheels = e.value("wheels", false);
                     el.bipolar = e.value("bipolar", false);
                     el.cap = e.value("cap", "");
+                    el.table = e.value("table", "");
+                    if (el.type == "wave" && !d->resources.count(el.table))
+                        throw std::runtime_error("page " + page.name + ": a wave's table " + el.table + " is not one of the resources");
                     if (e.contains("lit")) el.litRef = compile(d->lua, e.at("lit").get<std::string>(), what + " lit", "value");
                     if (e.contains("tap")) el.tapRef = compile(d->lua, e.at("tap").get<std::string>(), what + " tap", "value");
                     if (e.contains("when")) {

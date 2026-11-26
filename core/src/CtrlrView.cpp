@@ -2,6 +2,8 @@
 #include "Widgets/Touch.hpp"
 
 #include "MidiHub.hpp"
+#include "MidiNames.hpp"
+#include "RtMidi.h"
 #include "VoiceMidiOut.hpp"
 #include "Parameters.hpp"
 #include "Theme.hpp"
@@ -14,6 +16,8 @@
 #include "json.hpp"
 
 #include <algorithm>
+#include <chrono>
+#include <set>
 #include <cctype>
 #include <cmath>
 #include <cstdio>
@@ -222,8 +226,14 @@ void CtrlrView::apply(const Parameter& param)
 {
     Instance* in = instanceOf(param);
     if (!in) return;
-    if (param.role() == ParamRole::ctrlrProgram) hub.send(in->destination, ctrlr::Device::programChange(param.intValue(), in->channel));
-    else send(*in, param.index(), param.intValue());
+    if (param.role() == ParamRole::ctrlrProgram) {
+        if (in->receivedProgram == param.intValue()) in->receivedProgram = -1;   // it came from the device
+        else hub.send(in->destination, ctrlr::Device::programChange(param.intValue(), in->channel));
+    } else if (const auto r = in->received.find(param.index()); r != in->received.end() && r->second == param.intValue()) {
+        in->received.erase(r);   // the device's own value: not back to it
+    } else {
+        send(*in, param.index(), param.intValue());
+    }
     touched();
     // its hook, whoever changed it
     const ctrlr::Device& d = *devices[static_cast<std::size_t>(in->device)];
@@ -269,6 +279,7 @@ void CtrlrView::loadState()
             in.noteMap = s.value("noteMap", 0);
             in.octave = s.value("octave", 2);
             in.clock = s.value("clock", false);
+            in.input = s.value("input", "");
             in.look = std::clamp(s.value("look", 0), 0, std::max(0, static_cast<int>(d.looks.size()) - 1));
             in.preset = std::max(0, s.value("preset", 0));
             if (s.contains("vars"))
@@ -302,7 +313,7 @@ void CtrlrView::saveState()
         const std::size_t underscore = in.key.rfind('_');
         nlohmann::json s = {{"device", d.id}, {"number", std::atoi(in.key.c_str() + underscore + 1)}, {"destination", in.destination},
                             {"channel", in.channel}, {"program", in.program ? in.program->intValue() : 0}, {"page", in.page},
-                            {"noteMap", in.noteMap}, {"octave", in.octave}, {"vars", in.vars}, {"clock", in.clock},
+                            {"noteMap", in.noteMap}, {"octave", in.octave}, {"vars", in.vars}, {"clock", in.clock}, {"input", in.input},
                             {"look", in.look}, {"preset", in.preset}};
         nlohmann::json values = nlohmann::json::object();
         for (std::size_t p = 0; p < d.params.size(); ++p) values[d.params[p].id] = in.params[p]->intValue();
@@ -417,16 +428,34 @@ void CtrlrView::draw(ImVec2 pos, ImVec2 size)
             }
             x += Theme::px(160.0f) + gap;
         }
-        // presets and pages: a row of their own when they do not fit after the rest (the 5" panel),
-        // or a plain page's PAGE choice would be off the screen. A front panel keeps its room - its
-        // own keys switch its pages.
+        // MIDI IN, presets and pages: a row of their own when they do not fit after the rest (the
+        // 5" panel), or they would be off the screen
         {
-            const bool front = dev.pages[static_cast<std::size_t>(std::clamp(in.page, 0, static_cast<int>(dev.pages.size()) - 1))].absolute;
-            const float want = Theme::px(250.0f + 80.0f + 80.0f + 160.0f) + gap * 6.0f;
-            if (!front && x + want > pos.x + size.x - pad) {
+            const float want = Theme::px(210.0f + 250.0f + 80.0f + 80.0f + 160.0f) + gap * 8.0f;
+            if (x + want > pos.x + size.x - pad) {
                 y += ctlH + gap;
                 x = pos.x + pad;
             }
+        }
+        // MIDI IN: where the device's own MIDI comes in - its knobs, its programs, its dumps
+        {
+            const std::vector<std::string>& ports = inputPorts();
+            std::vector<std::string> items = {""};
+            int pick = 0;
+            for (const std::string& p : ports) {
+                items.push_back(p);
+                if (!in.input.empty() && samePort(p, in.input)) pick = static_cast<int>(items.size()) - 1;
+            }
+            if (!in.input.empty() && pick == 0) items.push_back(in.input), pick = static_cast<int>(items.size()) - 1;   // not plugged in now
+            ImGui::SetCursorScreenPos(ImVec2(x, y));
+            if (widgets::choice("src", "MIDI IN", pick, static_cast<int>(items.size()),
+                                [&items](int i) { return i == 0 ? std::string("MIDI IN OFF") : "IN " + MidiHub::displayName(items[static_cast<std::size_t>(i)]); },
+                                ImVec2(Theme::px(210.0f), ctlH))) {
+                in.input = items[static_cast<std::size_t>(pick)];
+                in.nrpn[0] = in.nrpn[1] = -1;
+                touched();
+            }
+            x += Theme::px(210.0f) + gap * 2.0f;
         }
         // presets: the file's, then the user's; SAVE adds one, DEL takes a user's away
         {
@@ -519,6 +548,19 @@ void CtrlrView::draw(ImVec2 pos, ImVec2 size)
                      a ? ImGui::ColorConvertFloat4ToU32(*a) : Theme::accent(1.0f));
     }
     ImGui::PopID();
+}
+
+const std::vector<short>& CtrlrView::table(const std::string& path)
+{
+    auto it = tables.find(path);
+    if (it == tables.end()) {
+        std::vector<short> samples;
+        std::ifstream f(path, std::ios::binary);
+        unsigned char b[2];
+        while (f.read(reinterpret_cast<char*>(b), 2)) samples.push_back(static_cast<short>(static_cast<unsigned short>(b[0] | (b[1] << 8))));
+        it = tables.emplace(path, std::move(samples)).first;
+    }
+    return it->second;
 }
 
 void CtrlrView::setHeld(Instance& in, const std::bitset<128>& want, int velocity)
@@ -725,6 +767,14 @@ public:
         if (id == "program" && in().program) in().program->set(static_cast<float>(value));
         else if (const int p = dev().find(id); p >= 0) in().params[static_cast<std::size_t>(p)]->set(static_cast<float>(value));
     }
+    void updateParam(const std::string& id, int value) override
+    {
+        if (id == "program" && in().program) {
+            if (in().program->intValue() != value) in().receivedProgram = value, in().program->set(static_cast<float>(value));
+        } else if (const int p = dev().find(id); p >= 0) {
+            view.received(index, p, value);
+        }
+    }
     void show(const std::string& element, bool shown) override { in().overrides[element].shown = shown ? 1 : 0; }
     void label(const std::string& element, const std::string& text) override
     {
@@ -771,6 +821,7 @@ private:
 
 void CtrlrView::frame()
 {
+    pollInputs();
     // the clock goes to every MIDI OUT an instance taking it sends to, and nowhere else
     bool wanted[MidiHub::allDestinations] = {};
     for (const Instance& in : instances)
@@ -1156,6 +1207,31 @@ void CtrlrView::drawFront(int index, const ctrlr::Page& page, ImVec2 pos, ImVec2
             const float lh = (p1.y - p0.y) * 0.5f;
             widgets::textLeft(ImVec2(p0.x + 10.0f * s, p0.y + 4.0f * s), ImVec2(p1.x - 6.0f * s, p0.y + lh), line1.c_str(), 17.0f * s, lcdInk);
             widgets::textLeft(ImVec2(p0.x + 10.0f * s, p0.y + lh), ImVec2(p1.x - 6.0f * s, p1.y - 4.0f * s), line2.c_str(), 17.0f * s, lcdInk);
+        } else if (el.type == "wave") {   // a small screen: the row of its table the parameter picks
+            d->AddRectFilled(ImVec2(p0.x - 4.0f * s, p0.y - 4.0f * s), ImVec2(p1.x + 4.0f * s, p1.y + 4.0f * s), IM_COL32(16, 16, 30, 255), 4.0f * s);
+            d->AddRectFilled(p0, p1, tint ? tint : lcdBack, 2.0f * s);
+            const int p = dev.find(resolve(el.param));
+            const auto rt = dev.resources.find(el.table);
+            if (p >= 0 && rt != dev.resources.end()) {
+                const ctrlr::Param& info = dev.params[static_cast<std::size_t>(p)];
+                const int v = in.params[static_cast<std::size_t>(p)]->intValue();
+                const std::vector<short>& t = table(rt->second);
+                const int rows = info.max - info.min + 1;
+                const int len = rows > 0 ? static_cast<int>(t.size()) / rows : 0;
+                const float top = p0.y + 17.0f * s, bottom = p1.y - 5.0f * s, mid = (top + bottom) * 0.5f, half = (bottom - top) * 0.5f;
+                d->AddLine(ImVec2(p0.x + 4.0f * s, mid), ImVec2(p1.x - 4.0f * s, mid), (lcdInk & 0x00FFFFFFu) | 0x40000000u, 1.0f * s);
+                if (len >= 2 && v >= info.min && v <= info.max) {
+                    const short* row = t.data() + static_cast<std::size_t>(v - info.min) * static_cast<std::size_t>(len);
+                    std::vector<ImVec2> pts(static_cast<std::size_t>(len));
+                    const float x0 = p0.x + 6.0f * s, w = (p1.x - p0.x) - 12.0f * s;
+                    for (int k = 0; k < len; ++k)
+                        pts[static_cast<std::size_t>(k)] = ImVec2(x0 + w * static_cast<float>(k) / static_cast<float>(len - 1),
+                                                                  mid - half * static_cast<float>(row[k]) / 32768.0f);
+                    d->AddPolyline(pts.data(), len, lcdInk, 1.6f * s);
+                }
+                const std::string title = (label.empty() ? info.name : label) + "  " + textOf(index, p, v);
+                widgets::textLeft(ImVec2(p0.x + 6.0f * s, p0.y + 2.0f * s), ImVec2(p1.x - 4.0f * s, p0.y + 16.0f * s), title.c_str(), 11.0f * s, lcdInk);
+            }
         } else if (el.type == "keyboard") {
             drawFrontKeyboard(in, p0, ImVec2(p1.x - p0.x, p1.y - p0.y), s, el.wheels, accent);
         } else if (el.type == "title") {   // a module's name box: filled when the look has a fill, else outlined
@@ -1290,5 +1366,133 @@ void CtrlrView::drawFrontKeyboard(Instance& in, ImVec2 pos, ImVec2 size, float s
         const float cx = kx + static_cast<float>(w + 1) * whiteW;
         d->AddRectFilled(ImVec2(cx - whiteW * 0.32f, pos.y), ImVec2(cx + whiteW * 0.32f, pos.y + keyH * 0.62f),
                          in.held.test(static_cast<std::size_t>(note & 127)) ? accent : IM_COL32(16, 16, 18, 255), 2.0f * s, ImDrawFlags_RoundCornersBottom);
+    }
+}
+
+namespace {
+double seconds()
+{
+    return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+}  // namespace
+
+const std::vector<std::string>& CtrlrView::inputPorts()
+{
+    const double now = seconds();
+    if (now - inputsListedAt < 2.0) return inputNames;
+    inputsListedAt = now;
+    inputNames.clear();
+    try {
+        RtMidiIn probe(RtMidi::LINUX_ALSA, "groovecan probe");
+        for (unsigned i = 0; i < probe.getPortCount(); ++i) {
+            const std::string name = probe.getPortName(i);
+            if (name.rfind("groovecan", 0) != 0 && name.find("Midi Through") == std::string::npos) inputNames.push_back(name);
+        }
+    } catch (const RtMidiError& e) {
+        std::fprintf(stderr, "ctrlr6: listing MIDI inputs: %s\n", e.getMessage().c_str());
+    }
+    return inputNames;
+}
+
+void CtrlrView::pollInputs()
+{
+    std::set<std::string> wanted;
+    for (const Instance& in : instances)
+        if (!in.input.empty()) wanted.insert(in.input);
+    for (auto it = inputs.begin(); it != inputs.end();) it = wanted.count(it->first) ? std::next(it) : inputs.erase(it);
+    if (wanted.empty()) return;
+    const double now = seconds();
+    const bool listed = now - inputsListedAt >= 2.0;
+    const std::vector<std::string>& ports = inputPorts();
+    for (const std::string& port : wanted) {
+        Input& slot = inputs[port];
+        const auto there = std::find_if(ports.begin(), ports.end(), [&](const std::string& p) { return samePort(p, port); });
+        if (listed && there == ports.end()) slot.in.reset();   // unplugged: open it again when it is back
+        if (!slot.in && there != ports.end() && now - slot.triedAt > 2.0) {
+            slot.triedAt = now;
+            try {
+                auto in = std::make_shared<RtMidiIn>(RtMidi::LINUX_ALSA, "groovecan ctrlr", 4096);
+                for (unsigned i = 0; i < in->getPortCount(); ++i)
+                    if (samePort(in->getPortName(i), port)) {
+                        in->openPort(i, "ctrlr in");
+                        in->ignoreTypes(false, true, true);   // SysEx in (the dumps); no clock or active sensing
+                        slot.in = std::move(in);
+                        break;
+                    }
+            } catch (const RtMidiError& e) {
+                std::fprintf(stderr, "ctrlr6: MIDI IN %s: %s\n", port.c_str(), e.getMessage().c_str());
+            }
+        }
+        if (!slot.in) continue;
+        std::vector<unsigned char> message;
+        for (int n = 0; n < 512; ++n) {
+            try {
+                slot.in->getMessage(&message);
+            } catch (const RtMidiError&) {
+                slot.in.reset();
+                break;
+            }
+            if (message.empty()) break;
+            for (int i = 0; i < static_cast<int>(instances.size()); ++i)
+                if (instances[static_cast<std::size_t>(i)].input == port) receive(i, message);
+        }
+    }
+}
+
+void CtrlrView::received(int index, int param, int value)
+{
+    Instance& in = instances[static_cast<std::size_t>(index)];
+    const ctrlr::Param& info = devices[static_cast<std::size_t>(in.device)]->params[static_cast<std::size_t>(param)];
+    value = std::clamp(value, info.min, info.max);
+    Parameter& q = *in.params[static_cast<std::size_t>(param)];
+    if (q.intValue() == value) return;
+    in.received[param] = value;
+    q.set(static_cast<float>(value));
+    in.touchedParam = param, in.display[1].clear();
+}
+
+void CtrlrView::receive(int index, const std::vector<unsigned char>& m)
+{
+    Instance& in = instances[static_cast<std::size_t>(index)];
+    const ctrlr::Device& d = *devices[static_cast<std::size_t>(in.device)];
+    if (m.empty()) return;
+    const unsigned char status = m[0];
+    if (status == 0xF0) {
+        if (d.onSysex >= 0) {
+            CtrlrHost host(*this, index);
+            std::string error;
+            d.run(d.onSysex, host, m, &error);
+            if (!error.empty()) lastError = error, std::fprintf(stderr, "ctrlr6: %s\n", error.c_str());
+        }
+        return;
+    }
+    if (status >= 0xF0 || (status & 0x0F) != in.channel - 1) return;
+    const auto each = [&](const std::function<void(int, const ctrlr::Param&)>& f) {
+        for (int p = 0; p < static_cast<int>(d.params.size()); ++p) f(p, d.params[static_cast<std::size_t>(p)]);
+    };
+    if ((status & 0xF0) == 0xB0 && m.size() >= 3) {
+        const int cc = m[1], v = m[2];
+        if (cc == 99 || cc == 101) in.nrpn[0] = v, in.rpn = cc == 101;
+        else if (cc == 98 || cc == 100) in.nrpn[1] = v, in.rpn = cc == 100;
+        else if ((cc == 6 || cc == 38) && in.nrpn[0] >= 0 && in.nrpn[1] >= 0) {
+            const int number = in.nrpn[0] * 128 + in.nrpn[1];
+            const ctrlr::Type type = in.rpn ? ctrlr::Type::rpn : ctrlr::Type::nrpn;
+            each([&](int p, const ctrlr::Param& info) {
+                if (info.type != type || info.number != number) return;
+                const int now = in.params[static_cast<std::size_t>(p)]->intValue();
+                if (cc == 6) received(index, p, info.max > 127 ? (v << 7) | (now & 127) : v);
+                else received(index, p, (now & ~127) | v);
+            });
+            return;
+        }
+        each([&](int p, const ctrlr::Param& info) {
+            const int now = in.params[static_cast<std::size_t>(p)]->intValue();
+            if (info.type == ctrlr::Type::cc && info.number == cc) received(index, p, v);
+            else if (info.type == ctrlr::Type::cc14 && info.number == cc) received(index, p, (v << 7) | (now & 127));
+            else if (info.type == ctrlr::Type::cc14 && info.number + 32 == cc) received(index, p, (now & ~127) | v);
+        });
+    } else if ((status & 0xF0) == 0xC0 && m.size() >= 2) {
+        if (in.program && in.program->intValue() != m[1]) in.receivedProgram = m[1], in.program->set(static_cast<float>(m[1]));
+        runHook(index, d.onProgramIn, m[1]);
     }
 }
