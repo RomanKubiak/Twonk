@@ -69,6 +69,9 @@ grep -q "drm.edid_firmware=HDMI-A-2" /boot/firmware/cmdline.txt \
     || echo "  cmdline.txt: append  drm.edid_firmware=HDMI-A-2:edid/groovecan-1080p.bin video=HDMI-A-2:D"
 
 echo "== kernel modules, udev, swap"
+# ALSA's default is the USB interface by name: the HDMI ports (the big monitor has audio through
+# its EDID) would otherwise take card 0 and the engine would play to the monitor
+put etc/asound.conf /etc/asound.conf
 put etc/modules /etc/modules            # i2c-dev; modules-load.d/modules.conf links to it
 put etc/rpi/swap.conf.d/90-groovecan.conf /etc/rpi/swap.conf.d/90-groovecan.conf
 # lets the i2c group set the ADS1115 range from SETTINGS > CONTROL (the driver's files are root's)
