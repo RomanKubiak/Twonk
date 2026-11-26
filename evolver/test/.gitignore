@@ -2,3 +2,4 @@ test_sysex
 test_polychain
 test_voice
 test_mod
+test_sequencer

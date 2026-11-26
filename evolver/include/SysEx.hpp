@@ -63,6 +63,28 @@ std::size_t unpack(const std::uint8_t* in, std::size_t count, std::uint8_t* out)
 bool parseProgramDump(const std::uint8_t* msg, std::size_t len, std::uint8_t* program,
                       std::uint8_t* bank, std::uint8_t* slot);
 
+/// Bytes in a waveshape: 128 16-bit words, LS byte first, as a dump carries them.
+inline constexpr std::size_t waveshapeByteCount = 256;
+/// Length of a whole Waveshape Data message: F0, three ids, the kind, the number, 293, F7.
+inline constexpr std::size_t waveshapeMessageLength = 7 + packedLength(waveshapeByteCount);
+/// Length of a Request Waveshape Dump: F0, three ids, the kind, the number, F7.
+inline constexpr std::size_t waveshapeRequestLength = 7;
+
+/// @brief Read a Waveshape Data dump (manual p. 48).
+/// @param msg the whole message, F0 through F7.
+/// @param len its length.
+/// @param[out] words receives the 128 samples, exactly as sent (the ROM shapes, 1 - 96, are
+///        12-bit two's complement; the user shapes a full 16 bits).
+/// @param[out] number receives the waveshape number, 0 - 127.
+/// @return true if the message was a well-formed waveshape dump.
+bool parseWaveshapeDump(const std::uint8_t* msg, std::size_t len, std::int16_t* words, std::uint8_t* number);
+
+/// @brief Build a Request Waveshape Dump (manual p. 51); the hardware answers any of 0 - 127.
+/// @param number the waveshape, 0 - 127.
+/// @param[out] out at least @ref waveshapeRequestLength bytes.
+/// @return bytes written.
+std::size_t buildWaveshapeRequest(std::uint8_t number, std::uint8_t* out);
+
 /// @brief Build an edit-buffer dump for the host or the hardware.
 /// @param program @ref programByteCount bytes.
 /// @param[out] out at least @ref editBufferMessageLength bytes.

@@ -1,4 +1,5 @@
 #include "CtrlrView.hpp"
+#include "Widgets/Touch.hpp"
 
 #include "MidiHub.hpp"
 #include "VoiceMidiOut.hpp"
@@ -196,7 +197,8 @@ CtrlrView::Instance& CtrlrView::addInstance(int device, int number)
 void CtrlrView::removeInstance(int index)
 {
     Instance& gone = instances[static_cast<std::size_t>(index)];
-    if (gone.held >= 0) hub.noteOff(gone.destination, gone.channel, gone.held);
+    for (int n = 0; n < 128; ++n)
+        if (gone.held.test(static_cast<std::size_t>(n))) hub.noteOff(gone.destination, gone.channel, n);
     for (Parameter* p : gone.params) params.retire(p->id());
     if (gone.program) params.retire(gone.program->id());
     instances.erase(instances.begin() + index);
@@ -367,7 +369,7 @@ void CtrlrView::draw(ImVec2 pos, ImVec2 size)
         int to = in.destination;
         ImGui::SetCursorScreenPos(ImVec2(x, y));
         if (midiOutChoice("dest", "MIDI OUT", to, ImVec2(Theme::px(220.0f), ctlH), "MIDI OUT ")) {
-            if (in.held >= 0) hub.noteOff(in.destination, in.channel, in.held), in.held = -1;
+            setHeld(in, {}, 0);
             in.destination = to;
             dirty = true;
         }
@@ -414,6 +416,17 @@ void CtrlrView::draw(ImVec2 pos, ImVec2 size)
                 startInstance(current);   // hooks that colour things by the look
             }
             x += Theme::px(160.0f) + gap;
+        }
+        // presets and pages: a row of their own when they do not fit after the rest (the 5" panel),
+        // or a plain page's PAGE choice would be off the screen. A front panel keeps its room - its
+        // own keys switch its pages.
+        {
+            const bool front = dev.pages[static_cast<std::size_t>(std::clamp(in.page, 0, static_cast<int>(dev.pages.size()) - 1))].absolute;
+            const float want = Theme::px(250.0f + 80.0f + 80.0f + 160.0f) + gap * 6.0f;
+            if (!front && x + want > pos.x + size.x - pad) {
+                y += ctlH + gap;
+                x = pos.x + pad;
+            }
         }
         // presets: the file's, then the user's; SAVE adds one, DEL takes a user's away
         {
@@ -508,6 +521,16 @@ void CtrlrView::draw(ImVec2 pos, ImVec2 size)
     ImGui::PopID();
 }
 
+void CtrlrView::setHeld(Instance& in, const std::bitset<128>& want, int velocity)
+{
+    if (want == in.held) return;
+    for (int n = 0; n < 128; ++n)
+        if (in.held.test(static_cast<std::size_t>(n)) && !want.test(static_cast<std::size_t>(n))) hub.noteOff(in.destination, in.channel, n);
+    for (int n = 0; n < 128; ++n)
+        if (want.test(static_cast<std::size_t>(n)) && !in.held.test(static_cast<std::size_t>(n))) hub.noteOn(in.destination, in.channel, n, velocity);
+    in.held = want;
+}
+
 void CtrlrView::drawKeyboard(Instance& in, ImVec2 k0, ImVec2 size, ImU32 accent)
 {
     const float gap = Theme::px(8.0f);
@@ -526,35 +549,33 @@ void CtrlrView::drawKeyboard(Instance& in, ImVec2 k0, ImVec2 size, ImU32 accent)
     const int base = (in.octave + 1) * 12;
     ImGui::SetCursorScreenPos(b0);
     ImGui::InvisibleButton("keys", ImVec2(k1.x - b0.x, k1.y - b0.y));
-    int hit = -1;
-    if (ImGui::IsItemActive()) {
-        const ImVec2 m = ImGui::GetIO().MousePos;
-        for (int o = 0; o < 3 && hit < 0; ++o)
-            for (int b = 0; b < 5 && hit < 0 && o * 7 + blackAfter[b] < whites - 1; ++b) {
+    // the key under a point: a black key first, it sits on top
+    const auto keyAt = [&](ImVec2 m) {
+        for (int o = 0; o < 3; ++o)
+            for (int b = 0; b < 5 && o * 7 + blackAfter[b] < whites - 1; ++b) {
                 const float bx = b0.x + (o * 7 + blackAfter[b] + 1) * ww - ww * 0.3f;
-                if (m.x >= bx && m.x < bx + ww * 0.6f && m.y < b0.y + bh) hit = base + o * 12 + blackSemis[b];
+                if (m.x >= bx && m.x < bx + ww * 0.6f && m.y < b0.y + bh) return base + o * 12 + blackSemis[b];
             }
-        if (hit < 0) {
-            const int wi = std::clamp(static_cast<int>((m.x - b0.x) / ww), 0, whites - 1);
-            hit = base + (wi / 7) * 12 + whiteSemis[wi % 7];
-        }
-    }
-    if (hit != in.held) {   // one key at a time: the key let go, the next one played
-        if (in.held >= 0) hub.noteOff(in.destination, in.channel, in.held);
-        if (hit >= 0) hub.noteOn(in.destination, in.channel, hit, 110);
-        in.held = hit;
-    }
+        const int wi = std::clamp(static_cast<int>((m.x - b0.x) / ww), 0, whites - 1);
+        return base + (wi / 7) * 12 + whiteSemis[wi % 7];
+    };
+    // the pointer's key and one under every other finger: a chord (a poly chain plays it)
+    std::bitset<128> want;
+    if (ImGui::IsItemActive()) want.set(static_cast<std::size_t>(std::clamp(keyAt(ImGui::GetIO().MousePos), 0, 127)));
+    for (const widgets::touch::Finger* f : widgets::touch::dragAll())
+        want.set(static_cast<std::size_t>(std::clamp(keyAt(f->pos), 0, 127)));
+    setHeld(in, want, 110);
     for (int wi = 0; wi < whites; ++wi) {
         const int note = base + (wi / 7) * 12 + whiteSemis[wi % 7];
         d->AddRectFilled(ImVec2(b0.x + wi * ww, b0.y), ImVec2(b0.x + (wi + 1) * ww - Theme::px(2.0f), k1.y),
-                         note == in.held ? accent : IM_COL32(236, 236, 232, 255), Theme::px(3.0f));
+                         in.held.test(static_cast<std::size_t>(note & 127)) ? accent : IM_COL32(236, 236, 232, 255), Theme::px(3.0f));
     }
     for (int o = 0; o < 3; ++o)
         for (int b = 0; b < 5; ++b) {
             if (o * 7 + blackAfter[b] >= whites - 1) continue;
             const int note = base + o * 12 + blackSemis[b];
             const float bx = b0.x + (o * 7 + blackAfter[b] + 1) * ww - ww * 0.3f;
-            d->AddRectFilled(ImVec2(bx, b0.y), ImVec2(bx + ww * 0.6f, b0.y + bh), note == in.held ? accent : IM_COL32(24, 26, 34, 255), Theme::px(3.0f));
+            d->AddRectFilled(ImVec2(bx, b0.y), ImVec2(bx + ww * 0.6f, b0.y + bh), in.held.test(static_cast<std::size_t>(note & 127)) ? accent : IM_COL32(24, 26, 34, 255), Theme::px(3.0f));
         }
 }
 
@@ -1205,8 +1226,10 @@ void CtrlrView::drawFrontKeyboard(Instance& in, ImVec2 pos, ImVec2 size, float s
             ImGui::SetCursorScreenPos(w0);
             ImGui::InvisibleButton(id, ImVec2(w1.x - w0.x, w1.y - w0.y));
             bool moved = false;
-            if (ImGui::IsItemActive()) {
-                const float nv = std::clamp(1.0f - (ImGui::GetIO().MousePos.y - w0.y) / (w1.y - w0.y), 0.0f, 1.0f);
+            const widgets::touch::Finger* finger = widgets::touch::drag();   // a second finger, as well as the first
+            if (ImGui::IsItemActive() || finger) {
+                const float y = finger && !ImGui::IsItemActive() ? finger->pos.y : ImGui::GetIO().MousePos.y;
+                const float nv = std::clamp(1.0f - (y - w0.y) / (w1.y - w0.y), 0.0f, 1.0f);
                 moved = std::fabs(nv - v) > 0.004f;
                 v = nv;
             } else if (spring && v != 0.5f) {
@@ -1238,34 +1261,34 @@ void CtrlrView::drawFrontKeyboard(Instance& in, ImVec2 pos, ImVec2 size, float s
     const float whiteW = kw / static_cast<float>(whites), keyH = size.y;
     static constexpr int whiteSteps[7] = {0, 2, 4, 5, 7, 9, 11};
     static constexpr bool blackAfter[7] = {true, true, false, true, true, true, false};
-    int pressed = -1;
     ImGui::SetCursorScreenPos(ImVec2(kx, pos.y));
     ImGui::InvisibleButton("keys", ImVec2(kw, keyH));
-    if (ImGui::IsItemActive()) {   // a black key first: it sits on top
-        const ImVec2 m = ImGui::GetIO().MousePos;
+    const auto keyAt = [&](ImVec2 m) {   // a black key first: it sits on top
         const int w = std::clamp(static_cast<int>((m.x - kx) / whiteW), 0, whites - 1);
-        pressed = firstNote + (w / 7) * 12 + whiteSteps[w % 7];
+        int note = firstNote + (w / 7) * 12 + whiteSteps[w % 7];
         if (m.y < pos.y + keyH * 0.62f) {
             const float within = (m.x - kx) / whiteW - static_cast<float>(w);
-            if (within > 0.68f && blackAfter[w % 7] && w < whites - 1) pressed += 1;
-            else if (within < 0.32f && w > 0 && blackAfter[(w - 1) % 7]) pressed -= 1;
+            if (within > 0.68f && blackAfter[w % 7] && w < whites - 1) note += 1;
+            else if (within < 0.32f && w > 0 && blackAfter[(w - 1) % 7]) note -= 1;
         }
-    }
-    if (pressed != in.held) {   // legato from key to key
-        if (pressed >= 0) hub.noteOn(in.destination, in.channel, pressed, 100);
-        if (in.held >= 0) hub.noteOff(in.destination, in.channel, in.held);
-        in.held = pressed;
-    }
+        return std::clamp(note, 0, 127);
+    };
+    // the pointer's key and one under every other finger: a chord for a poly chain (an Evolver
+    // with the two on the Teensy behind it); a finger sliding along plays legato
+    std::bitset<128> want;
+    if (ImGui::IsItemActive()) want.set(static_cast<std::size_t>(keyAt(ImGui::GetIO().MousePos)));
+    for (const widgets::touch::Finger* f : widgets::touch::dragAll()) want.set(static_cast<std::size_t>(keyAt(f->pos)));
+    setHeld(in, want, 100);
     for (int w = 0; w < whites; ++w) {
         const int note = firstNote + (w / 7) * 12 + whiteSteps[w % 7];
         d->AddRectFilled(ImVec2(kx + static_cast<float>(w) * whiteW + 1.0f, pos.y), ImVec2(kx + static_cast<float>(w + 1) * whiteW - 1.0f, pos.y + keyH),
-                         note == in.held ? accent : IM_COL32(246, 246, 240, 255), 3.0f * s, ImDrawFlags_RoundCornersBottom);
+                         in.held.test(static_cast<std::size_t>(note & 127)) ? accent : IM_COL32(246, 246, 240, 255), 3.0f * s, ImDrawFlags_RoundCornersBottom);
     }
     for (int w = 0; w < whites - 1; ++w) {
         if (!blackAfter[w % 7]) continue;
         const int note = firstNote + (w / 7) * 12 + whiteSteps[w % 7] + 1;
         const float cx = kx + static_cast<float>(w + 1) * whiteW;
         d->AddRectFilled(ImVec2(cx - whiteW * 0.32f, pos.y), ImVec2(cx + whiteW * 0.32f, pos.y + keyH * 0.62f),
-                         note == in.held ? accent : IM_COL32(16, 16, 18, 255), 2.0f * s, ImDrawFlags_RoundCornersBottom);
+                         in.held.test(static_cast<std::size_t>(note & 127)) ? accent : IM_COL32(16, 16, 18, 255), 2.0f * s, ImDrawFlags_RoundCornersBottom);
     }
 }

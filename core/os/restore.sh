@@ -76,6 +76,8 @@ put etc/modules /etc/modules            # i2c-dev; modules-load.d/modules.conf l
 put etc/rpi/swap.conf.d/90-groovecan.conf /etc/rpi/swap.conf.d/90-groovecan.conf
 # lets the i2c group set the ADS1115 range from SETTINGS > CONTROL (the driver's files are root's)
 put etc/udev/rules.d/90-groovecan-ads1115.rules /etc/udev/rules.d/90-groovecan-ads1115.rules
+# the 21" monitor's touch controller also shows up as a mouse that breaks multitouch: hidden
+put etc/udev/rules.d/90-groovecan-touch.rules /etc/udev/rules.d/90-groovecan-touch.rules
 run udevadm control --reload
 
 echo "== services"
@@ -114,6 +116,7 @@ cat <<EOF
 - SSH host keys, to keep the same host identity: secrets/etc/ssh/ssh_host_* -> /etc/ssh/
 - /srv/zero2w/boot: build it from zero2w/ in the repo
 - the app: core/build.sh deploy $USER_NAME@<this host>, then core/build.sh install-service
+- the XIAO MIDI Synthesizer's bridge (ALSA port "XIAO Synth"): xiaosynth/build.sh bridge-on $USER_NAME@<this host>
 - reboot, then check SETTINGS > CONTROL lists the touch panel, 0x30, 0x48 and the ADS1256
 EOF
 [ $APPLY = 1 ] || echo; [ $APPLY = 1 ] || echo "(dry run - nothing was changed; run with --apply)"

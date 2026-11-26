@@ -1,6 +1,7 @@
 #include "Wavetable.hpp"
 
 #include "Config.hpp"
+#include "RomWaveshapes.hpp"
 
 #include <cmath>
 
@@ -22,6 +23,9 @@ void WaveBank::initPlaceholders() {
             tables[w][i] = static_cast<std::int16_t>(value * 32767.0f);
         }
     }
+    // the shapes dumped from the hardware, where there are any, over the placeholders
+    for (int w = 0; w < waveshapeCount && w < romWaveshapeCount; w++)
+        if (romWaveshapePresent[w]) load(w, romWaveshapes[w]);
 }
 
 void WaveBank::load(int index, const std::int16_t* words) {

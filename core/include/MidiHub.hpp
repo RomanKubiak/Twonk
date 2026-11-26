@@ -37,6 +37,9 @@ public:
     static constexpr int allDestinations = droneOut + 1;
     static bool isDevice(int destination) { return destination >= device0 && destination < device0 + maxDevices; }
     static const char* destinationName(int destination);   ///< @brief "OFF", "ODDY", "EVO", a device's name...
+    /// @brief An ALSA port's name as a person would say it: "Teensy MIDIx4:Teensy MIDIx4 MIDI 1 20:0"
+    ///        is "Teensy MIDIx4 MIDI 1" (the client's name, where the port repeats it, and ALSA's numbers off).
+    static std::string displayName(const std::string& alsaName);
     /// @brief The Prefs key holding the port of an external destination ("midi.ext.a"...).
     static const char* prefsKey(int destination);
     /// @brief A device slot's Prefs key: "midi.dev.3" (its port's name), with @p field

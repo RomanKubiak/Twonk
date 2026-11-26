@@ -63,6 +63,10 @@ public:
     /// @param velocity MIDI velocity, 1 - 127.
     void noteOn(std::uint8_t note, std::uint8_t velocity);
 
+    /// @brief Take a key's note and velocity without triggering anything: the sequencer's
+    ///        steps will (Trigger Select Seq, Combo, the once and key-step modes).
+    void setNote(std::uint8_t note, std::uint8_t velocity);
+
     /// @brief Release the note, if it is the one sounding.
     /// @param note MIDI note number.
     void noteOff(std::uint8_t note);

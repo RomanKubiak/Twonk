@@ -70,6 +70,22 @@ const Finger* drag()
     return nullptr;
 }
 
+std::vector<const Finger*> dragAll()
+{
+    std::vector<const Finger*> out;
+    ImGuiContext* context = ImGui::GetCurrentContext();
+    const ImGuiID item = ImGui::GetItemID();
+    if (!context || item == 0) return out;
+    const bool popup = ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
+    const ImRect rect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
+    for (Finger& f : fingers) {
+        if (f.context != context) continue;
+        if (f.owner == 0 && f.fresh && !popup && rect.Contains(f.start) && ImGui::IsItemVisible()) f.owner = item;
+        if (f.owner == item && !f.lifted) out.push_back(&f);
+    }
+    return out;
+}
+
 float* kept(const Finger& f, float value)
 {
     ImGuiStorage* storage = ImGui::GetStateStorage();

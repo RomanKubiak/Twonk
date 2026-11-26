@@ -174,6 +174,25 @@ int main()
     } else {
         CHECK(false);
     }
+    // the XIAO MIDI Synthesizer (SAM2695): the datasheet's own message examples
+    if (const auto x = ctrlr::load("../../ctrlr6/xiao-synth/xiao-synth.json", error)) {
+        CHECK(x->programs == 128);
+        // NRPN 0120h (TVF cutoff): CC99 = 1, CC98 = 20h, CC6 = vv
+        CHECK((build(*x, "cutoff", 80, 2) == Messages{{0xB1, 99, 0x01}, {0xB1, 98, 0x20}, {0xB1, 6, 80}}));
+        // NRPN 3707h master volume
+        CHECK((build(*x, "master_volume", 100, 1) == Messages{{0xB0, 99, 0x37}, {0xB0, 98, 0x07}, {0xB0, 6, 100}}));
+        // RPN 0000h bend range
+        CHECK((build(*x, "bend_range", 12, 1) == Messages{{0xB0, 101, 0}, {0xB0, 100, 0}, {0xB0, 6, 12}}));
+        // GS reverb master level 40 01 33, Roland checksum: (40h + 01h + 33h + 64) -> 128 - 52 = 76 (4Ch)
+        CHECK((build(*x, "reverb_level", 64, 1) == Messages{{0xF0, 0x41, 0x00, 0x42, 0x12, 0x40, 0x01, 0x33, 64, 0x4C, 0xF7}}));
+        // NRPN 375Fh: the switches share one byte. Power-up is 3Bh; reverb off leaves 1Bh, then echo on 5Bh
+        CHECK((build(*x, "fx_rev", 0, 1) == Messages{{0xB0, 99, 0x37}, {0xB0, 98, 0x5F}, {0xB0, 6, 0x1B}}));
+        CHECK((build(*x, "fx_ech", 1, 1) == Messages{{0xB0, 99, 0x37}, {0xB0, 98, 0x5F}, {0xB0, 6, 0x5B}}));
+        CHECK((build(*x, "mono", 1, 3) == Messages{{0xB2, 126, 0}}));
+        CHECK(x->params[static_cast<std::size_t>(x->find("eq_bass"))].center == 64);
+    } else {
+        CHECK(false);
+    }
     CHECK((ctrlr::Device::programChange(5, 3) == Bytes{0xC2, 5}));
 
     // the other message types, and the loader's complaints

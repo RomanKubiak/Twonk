@@ -108,6 +108,15 @@ void applyProgramParam(Patch& p, int number, int value) {
         case 48: p.env3.amount = bipolar(v); p.env3Route.amount = bipolar(v); break;
         case 49: p.env3Route.destination = destination(v); break;
         case 50: case 51: case 52: case 53: envelope(p.env3, number - 50, v); break;
+        case 56: case 57: case 58: case 59: {   // Seq 1 - 4 Destination
+            FixedRoute& r = p.seqRoute[number - 56];
+            r.destination = destination(v);   // 69 - 75 (tempo, MIDI out) are not modelled: none
+            // on an oscillator's frequency a step is a semitone, as on the hardware (the matrix
+            // reads frequency in units of four octaves, and a step's value comes in as v / 100)
+            const bool pitch = r.destination >= ModDest::osc1Freq && r.destination <= ModDest::oscAllFreq;
+            r.amount = pitch ? 100.0f / 48.0f : 1.0f;
+            break;
+        }
         case 60: p.noiseLevel = unit(v, 100); break;
         case 61: p.input.volume = unit(v, 100); break;
         case 62: p.input.mode = static_cast<InputMode>(v > 2 ? 0 : v); break;   // 3 (left audio, right control) not modelled

@@ -25,7 +25,8 @@ inline constexpr int waveshapeLength = 128;
 /// for no gain.
 class WaveBank {
 public:
-    /// @brief Fill the bank with the placeholder series.
+    /// @brief Fill the bank with the placeholder series, then lay the shapes dumped from the
+    ///        hardware (RomWaveshapes.hpp) over it, where there are any.
     /// @note Call once at start-up; it writes every table.
     void initPlaceholders();
 

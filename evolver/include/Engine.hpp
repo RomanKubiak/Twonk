@@ -6,6 +6,7 @@
 #include "DelayLines.hpp"
 #include "PolyChain.hpp"
 #include "PpgTable.hpp"
+#include "Sequencer.hpp"
 #include "Voice.hpp"
 #include "Wavetable.hpp"
 
@@ -112,6 +113,11 @@ public:
     /// @brief Start over from the basic program (every parameter at its default).
     void initProgram();
 
+    /// @brief The step sequencer, for the board's MIDI clock and Start / Stop.
+    Sequencer& sequencer() { return seq; }
+    /// @brief Keys held on this instance now (the board's poly link asks whether it is free).
+    int keysHeld() const { return seq.held(); }
+
     /// @brief How many voices are sounding.
     /// @return the count, for telemetry.
     int activeVoices() const;
@@ -122,6 +128,10 @@ private:
     PpgTable ppg;
     Voice voices[voiceCount];
     PolyChain chain;
+    Sequencer seq;
+    std::uint8_t lastVelocity = 100;   ///< the last key's, for the steps it does not play
+    /// @brief One block of the sequencer: the rows' values to every voice, its steps' gates.
+    void runSequencer();
     std::uint8_t programBytes[192] = {};   ///< the raw program: parameters 0 - 127, then the steps
     const float* externalLeft = nullptr;
     const float* externalRight = nullptr;

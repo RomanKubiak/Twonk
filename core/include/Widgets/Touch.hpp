@@ -2,6 +2,8 @@
 
 #include "imgui.h"
 
+#include <vector>
+
 /// @file Touch.hpp
 /// @brief More than one finger at once on the knobs, faders and sliders.
 ///
@@ -34,6 +36,10 @@ void endFrame(ImGuiContext* context);
 /// @brief The finger dragging the item just submitted, claiming one that went down on it this
 ///        frame; nullptr when none is. Call right after the item (its InvisibleButton).
 const Finger* drag();
+/// @brief Every finger on the item just submitted - for a control that takes several at once
+///        (a keyboard: a chord), claiming those that went down on it this frame. Lifted ones
+///        are left out.
+std::vector<const Finger*> dragAll();
 /// @brief A value kept for the finger's drag of its item: set to @p value when the finger is
 ///        fresh, kept from then on - where it started (a fader), or its unrounded value (a knob).
 float* kept(const Finger& f, float value);

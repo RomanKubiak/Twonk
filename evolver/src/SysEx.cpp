@@ -56,6 +56,26 @@ bool parseProgramDump(const std::uint8_t* msg, std::size_t len, std::uint8_t* pr
     return unpack(msg + at, payload, program) == programByteCount;
 }
 
+bool parseWaveshapeDump(const std::uint8_t* msg, std::size_t len, std::int16_t* words, std::uint8_t* number) {
+    if (len != waveshapeMessageLength || msg[0] != sysexStart || msg[len - 1] != sysexEnd) return false;
+    if (msg[1] != dsiId || msg[2] != evolverId || msg[3] != fileVersion) return false;
+    if (static_cast<SysExKind>(msg[4]) != SysExKind::waveshapeData || msg[5] > 127) return false;
+    std::uint8_t bytes[waveshapeByteCount + 8];
+    if (unpack(msg + 6, packedLength(waveshapeByteCount), bytes) != waveshapeByteCount) return false;
+    for (std::size_t i = 0; i < waveshapeByteCount / 2; i++)
+        words[i] = static_cast<std::int16_t>(static_cast<std::uint16_t>(bytes[2 * i] | (bytes[2 * i + 1] << 8)));
+    if (number) *number = msg[5];
+    return true;
+}
+
+std::size_t buildWaveshapeRequest(std::uint8_t number, std::uint8_t* out) {
+    const std::uint8_t msg[waveshapeRequestLength] = {sysexStart, dsiId, evolverId, fileVersion,
+                                                      static_cast<std::uint8_t>(SysExKind::requestWaveshape),
+                                                      static_cast<std::uint8_t>(number & 0x7F), sysexEnd};
+    for (std::size_t i = 0; i < waveshapeRequestLength; i++) out[i] = msg[i];
+    return waveshapeRequestLength;
+}
+
 std::size_t buildEditBufferDump(const std::uint8_t* program, std::uint8_t* out) {
     std::size_t at = 0;
     out[at++] = sysexStart;

@@ -6,6 +6,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <bitset>
 #include <string>
 #include <vector>
 
@@ -86,7 +87,8 @@ private:
         int page = 0, noteMap = 0;
         std::vector<Parameter*> params;     ///< one per device parameter
         Parameter* program = nullptr;       ///< when the device has programs
-        int octave = 2, held = -1;          ///< its keyboard
+        int octave = 2;                     ///< its keyboard
+        std::bitset<128> held;              ///< the keys down on it: the pointer and every other finger (a chord)
         float pitch = 0.5f, mod = 0.0f;     ///< its wheels
         std::map<std::string, int> vars;    ///< the panel's state (the device file's "vars")
         std::map<std::string, Override> overrides;
@@ -120,6 +122,9 @@ private:
     /// @brief A panel of boxes in the look it names: flowed across, every row stretched to the
     ///        width, every box @p boxHeight tall (0: only measure, returning the height they could take).
     float drawPanel(Instance& in, const ctrlr::Panel& panel, int panelIndex, ImVec2 pos, ImVec2 size, float boxHeight);
+    /// @brief Bring the notes sounding on @p in's destination to @p want: offs for the keys let go,
+    ///        then ons for the new ones (a poly chain frees its voices before it takes more).
+    void setHeld(Instance& in, const std::bitset<128>& want, int velocity);
     void drawKeyboard(Instance& in, ImVec2 pos, ImVec2 size, ImU32 accent);
     /// @brief Parameter @p param of instance @p index as its display shows @p value.
     std::string textOf(int index, int param, int value);

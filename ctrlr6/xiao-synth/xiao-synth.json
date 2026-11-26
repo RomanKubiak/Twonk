@@ -1,0 +1,1745 @@
+{
+  "format": "ctrlr6",
+  "version": 1,
+  "device": {
+    "id": "xiao-synth",
+    "name": "XIAO Synth",
+    "manufacturer": "Seeed Studio",
+    "model": "XIAO MIDI Synthesizer (SAM2695)",
+    "channel": 1,
+    "programs": 128
+  },
+  "midi": {
+    "parameters": [
+      {
+        "id": "bank",
+        "name": "Bank",
+        "type": "sysex",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "options": [
+          "GM",
+          "MT-32"
+        ],
+        "script": "return {0xB0 | channel, 0, value == 1 and 127 or 0}",
+        "group": "PART"
+      },
+      {
+        "id": "volume",
+        "name": "Volume",
+        "type": "cc",
+        "number": 7,
+        "min": 0,
+        "max": 127,
+        "default": 100,
+        "group": "PART"
+      },
+      {
+        "id": "expression",
+        "name": "Expression",
+        "type": "cc",
+        "number": 11,
+        "min": 0,
+        "max": 127,
+        "default": 127,
+        "group": "PART"
+      },
+      {
+        "id": "pan",
+        "name": "Pan",
+        "type": "cc",
+        "number": 10,
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "group": "PART"
+      },
+      {
+        "id": "modwheel",
+        "name": "Mod Wheel",
+        "type": "cc",
+        "number": 1,
+        "min": 0,
+        "max": 127,
+        "default": 0,
+        "group": "PART"
+      },
+      {
+        "id": "porta_time",
+        "name": "Portamento Time",
+        "type": "cc",
+        "number": 5,
+        "min": 0,
+        "max": 127,
+        "default": 0,
+        "group": "PART"
+      },
+      {
+        "id": "porta",
+        "name": "Portamento",
+        "type": "sysex",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "options": [
+          "OFF",
+          "ON"
+        ],
+        "group": "PART",
+        "script": "return {0xB0 | channel, 65, value == 1 and 127 or 0}"
+      },
+      {
+        "id": "sustain",
+        "name": "Sustain",
+        "type": "sysex",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "options": [
+          "OFF",
+          "ON"
+        ],
+        "script": "return {0xB0 | channel, 64, value == 1 and 127 or 0}",
+        "group": "PART"
+      },
+      {
+        "id": "mono",
+        "name": "Mono",
+        "type": "sysex",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "options": [
+          "OFF",
+          "ON"
+        ],
+        "script": "return {0xB0 | channel, value == 1 and 126 or 127, 0}",
+        "group": "PART"
+      },
+      {
+        "id": "bend_range",
+        "name": "Bend Range",
+        "type": "rpn",
+        "number": 0,
+        "min": 0,
+        "max": 24,
+        "default": 2,
+        "display": "return value .. ' st'",
+        "group": "PART"
+      },
+      {
+        "id": "fine_tune",
+        "name": "Fine Tune",
+        "type": "rpn",
+        "number": 1,
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "display": "return string.format('%+d c', math.floor((value - 64) * 100 / 64 + 0.5))",
+        "group": "PART"
+      },
+      {
+        "id": "coarse_tune",
+        "name": "Coarse Tune",
+        "type": "rpn",
+        "number": 2,
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "display": "return string.format('%+d st', value - 64)",
+        "group": "PART"
+      },
+      {
+        "id": "reverb_send",
+        "name": "Reverb Send",
+        "type": "cc",
+        "number": 91,
+        "min": 0,
+        "max": 127,
+        "default": 40,
+        "group": "PART"
+      },
+      {
+        "id": "chorus_send",
+        "name": "Chorus Send",
+        "type": "cc",
+        "number": 93,
+        "min": 0,
+        "max": 127,
+        "default": 0,
+        "group": "PART"
+      },
+      {
+        "id": "vib_rate",
+        "name": "Vibrato Rate",
+        "type": "nrpn",
+        "number": 136,
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "group": "TONE"
+      },
+      {
+        "id": "vib_depth",
+        "name": "Vibrato Depth",
+        "type": "nrpn",
+        "number": 137,
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "group": "TONE"
+      },
+      {
+        "id": "vib_delay",
+        "name": "Vibrato Delay",
+        "type": "nrpn",
+        "number": 138,
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "group": "TONE"
+      },
+      {
+        "id": "cutoff",
+        "name": "Cutoff",
+        "type": "nrpn",
+        "number": 160,
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "group": "TONE"
+      },
+      {
+        "id": "resonance",
+        "name": "Resonance",
+        "type": "nrpn",
+        "number": 161,
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "group": "TONE"
+      },
+      {
+        "id": "attack",
+        "name": "Attack",
+        "type": "nrpn",
+        "number": 227,
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "group": "TONE"
+      },
+      {
+        "id": "decay",
+        "name": "Decay",
+        "type": "nrpn",
+        "number": 228,
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "group": "TONE"
+      },
+      {
+        "id": "release",
+        "name": "Release",
+        "type": "nrpn",
+        "number": 230,
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "group": "TONE"
+      },
+      {
+        "id": "fx_rev",
+        "name": "Reverb",
+        "type": "sysex",
+        "min": 0,
+        "max": 1,
+        "default": 1,
+        "options": [
+          "OFF",
+          "ON"
+        ],
+        "script": "FX.rev = value; return fxBits(channel)",
+        "group": "EFFECTS"
+      },
+      {
+        "id": "fx_chr",
+        "name": "Chorus",
+        "type": "sysex",
+        "min": 0,
+        "max": 1,
+        "default": 1,
+        "options": [
+          "OFF",
+          "ON"
+        ],
+        "script": "FX.chr = value; return fxBits(channel)",
+        "group": "EFFECTS"
+      },
+      {
+        "id": "fx_om",
+        "name": "Spatial",
+        "type": "sysex",
+        "min": 0,
+        "max": 1,
+        "default": 1,
+        "options": [
+          "OFF",
+          "ON"
+        ],
+        "script": "FX.om = value; return fxBits(channel)",
+        "group": "EFFECTS"
+      },
+      {
+        "id": "fx_eq",
+        "name": "Equalizer",
+        "type": "sysex",
+        "min": 0,
+        "max": 2,
+        "default": 2,
+        "options": [
+          "OFF",
+          "2 BAND",
+          "4 BAND"
+        ],
+        "script": "FX.eq = value; return fxBits(channel)",
+        "group": "EFFECTS"
+      },
+      {
+        "id": "fx_mic",
+        "name": "Mic In",
+        "type": "sysex",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "options": [
+          "OFF",
+          "ON"
+        ],
+        "script": "FX.mic = value; return fxBits(channel)",
+        "group": "EFFECTS"
+      },
+      {
+        "id": "fx_ech",
+        "name": "Mic Echo",
+        "type": "sysex",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "options": [
+          "OFF",
+          "ON"
+        ],
+        "script": "FX.ech = value; return fxBits(channel)",
+        "group": "EFFECTS"
+      },
+      {
+        "id": "reverb_type",
+        "name": "Reverb Type",
+        "type": "cc",
+        "number": 80,
+        "min": 0,
+        "max": 7,
+        "default": 4,
+        "options": [
+          "ROOM 1",
+          "ROOM 2",
+          "ROOM 3",
+          "HALL 1",
+          "HALL 2",
+          "PLATE",
+          "DELAY",
+          "PAN DELAY"
+        ],
+        "group": "EFFECTS"
+      },
+      {
+        "id": "chorus_type",
+        "name": "Chorus Type",
+        "type": "cc",
+        "number": 81,
+        "min": 0,
+        "max": 7,
+        "default": 2,
+        "options": [
+          "CHO 1",
+          "CHO 2",
+          "CHO 3",
+          "CHO 4",
+          "FDBK",
+          "FLANGE",
+          "SHORT",
+          "FB DLY"
+        ],
+        "group": "EFFECTS"
+      },
+      {
+        "id": "reverb_level",
+        "name": "Reverb Level",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "script": "return gs(0x40, 0x01, 0x33, value)",
+        "group": "EFFECTS"
+      },
+      {
+        "id": "reverb_time",
+        "name": "Reverb Time",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "script": "return gs(0x40, 0x01, 0x34, value)",
+        "group": "EFFECTS"
+      },
+      {
+        "id": "reverb_feedback",
+        "name": "Delay Feedback",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 0,
+        "script": "return gs(0x40, 0x01, 0x35, value)",
+        "group": "EFFECTS"
+      },
+      {
+        "id": "chorus_level",
+        "name": "Chorus Level",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "script": "return gs(0x40, 0x01, 0x3A, value)",
+        "group": "EFFECTS"
+      },
+      {
+        "id": "chorus_feedback",
+        "name": "Chorus Feedback",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 8,
+        "script": "return gs(0x40, 0x01, 0x3B, value)",
+        "group": "EFFECTS"
+      },
+      {
+        "id": "chorus_delay",
+        "name": "Chorus Delay",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 80,
+        "script": "return gs(0x40, 0x01, 0x3C, value)",
+        "group": "EFFECTS"
+      },
+      {
+        "id": "chorus_rate",
+        "name": "Chorus Rate",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 3,
+        "script": "return gs(0x40, 0x01, 0x3D, value)",
+        "group": "EFFECTS"
+      },
+      {
+        "id": "chorus_depth",
+        "name": "Chorus Depth",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 19,
+        "script": "return gs(0x40, 0x01, 0x3E, value)",
+        "group": "EFFECTS"
+      },
+      {
+        "id": "eq_bass",
+        "name": "EQ Bass",
+        "type": "nrpn",
+        "number": 7040,
+        "min": 0,
+        "max": 127,
+        "default": 96,
+        "center": 64,
+        "display": "return string.format('%+.1f dB', (value - 64) * 12 / 64)",
+        "group": "EFFECTS"
+      },
+      {
+        "id": "eq_lowmid",
+        "name": "EQ Low Mid",
+        "type": "nrpn",
+        "number": 7041,
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "display": "return string.format('%+.1f dB', (value - 64) * 12 / 64)",
+        "group": "EFFECTS"
+      },
+      {
+        "id": "eq_highmid",
+        "name": "EQ High Mid",
+        "type": "nrpn",
+        "number": 7042,
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "display": "return string.format('%+.1f dB', (value - 64) * 12 / 64)",
+        "group": "EFFECTS"
+      },
+      {
+        "id": "eq_treble",
+        "name": "EQ Treble",
+        "type": "nrpn",
+        "number": 7043,
+        "min": 0,
+        "max": 127,
+        "default": 96,
+        "center": 64,
+        "display": "return string.format('%+.1f dB', (value - 64) * 12 / 64)",
+        "group": "EFFECTS"
+      },
+      {
+        "id": "eqf_bass",
+        "name": "EQ Bass Freq",
+        "type": "nrpn",
+        "number": 7048,
+        "min": 0,
+        "max": 127,
+        "default": 12,
+        "display": "return hz(value * 4700 / 127)",
+        "group": "EFFECTS"
+      },
+      {
+        "id": "eqf_lowmid",
+        "name": "EQ Low Mid Freq",
+        "type": "nrpn",
+        "number": 7049,
+        "min": 0,
+        "max": 127,
+        "default": 27,
+        "display": "return hz(value * 4200 / 127)",
+        "group": "EFFECTS"
+      },
+      {
+        "id": "eqf_highmid",
+        "name": "EQ High Mid Freq",
+        "type": "nrpn",
+        "number": 7050,
+        "min": 0,
+        "max": 127,
+        "default": 114,
+        "display": "return hz(value * 4200 / 127)",
+        "group": "EFFECTS"
+      },
+      {
+        "id": "eqf_treble",
+        "name": "EQ Treble Freq",
+        "type": "nrpn",
+        "number": 7051,
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "display": "return hz(value * 18750 / 127)",
+        "group": "EFFECTS"
+      },
+      {
+        "id": "spatial_volume",
+        "name": "Spatial Volume",
+        "type": "nrpn",
+        "number": 7072,
+        "min": 0,
+        "max": 127,
+        "default": 0,
+        "group": "EFFECTS"
+      },
+      {
+        "id": "spatial_delay",
+        "name": "Spatial Delay",
+        "type": "nrpn",
+        "number": 7084,
+        "min": 0,
+        "max": 127,
+        "default": 29,
+        "group": "EFFECTS"
+      },
+      {
+        "id": "spatial_input",
+        "name": "Spatial Input",
+        "type": "sysex",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "options": [
+          "STEREO",
+          "MONO"
+        ],
+        "script": "return nrpn37(channel, 0x2D, value == 1 and 127 or 0)",
+        "group": "EFFECTS"
+      },
+      {
+        "id": "master_volume",
+        "name": "Master Volume",
+        "type": "nrpn",
+        "number": 7047,
+        "min": 0,
+        "max": 127,
+        "default": 127,
+        "group": "MASTER"
+      },
+      {
+        "id": "gm_volume",
+        "name": "Synth Volume",
+        "type": "nrpn",
+        "number": 7074,
+        "min": 0,
+        "max": 127,
+        "default": 127,
+        "group": "MASTER"
+      },
+      {
+        "id": "gm_pan",
+        "name": "Synth Pan",
+        "type": "nrpn",
+        "number": 7075,
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "group": "MASTER"
+      },
+      {
+        "id": "clip",
+        "name": "Clipping",
+        "type": "sysex",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "options": [
+          "SOFT",
+          "HARD"
+        ],
+        "script": "return nrpn37(channel, 0x13, value == 1 and 127 or 0)",
+        "group": "MASTER"
+      },
+      {
+        "id": "key_shift",
+        "name": "Key Shift",
+        "type": "sysex",
+        "min": 40,
+        "max": 88,
+        "default": 64,
+        "center": 64,
+        "script": "return gs(0x40, 0x00, 0x05, value)",
+        "display": "return string.format('%+d st', value - 64)",
+        "group": "MASTER"
+      },
+      {
+        "id": "mic_volume",
+        "name": "Mic Volume",
+        "type": "nrpn",
+        "number": 7076,
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "group": "MIC IN"
+      },
+      {
+        "id": "mic_pan",
+        "name": "Mic Pan",
+        "type": "nrpn",
+        "number": 7078,
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "group": "MIC IN"
+      },
+      {
+        "id": "echo_level",
+        "name": "Echo Level",
+        "type": "nrpn",
+        "number": 7080,
+        "min": 0,
+        "max": 127,
+        "default": 127,
+        "group": "MIC IN"
+      },
+      {
+        "id": "echo_time",
+        "name": "Echo Time",
+        "type": "nrpn",
+        "number": 7081,
+        "min": 0,
+        "max": 127,
+        "default": 43,
+        "display": "return string.format('%d ms', math.floor(value * 380 / 127 + 0.5))",
+        "group": "MIC IN"
+      },
+      {
+        "id": "echo_feedback",
+        "name": "Echo Feedback",
+        "type": "nrpn",
+        "number": 7082,
+        "min": 0,
+        "max": 127,
+        "default": 66,
+        "group": "MIC IN"
+      },
+      {
+        "id": "mic_post",
+        "name": "Mic Post FX",
+        "type": "sysex",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "options": [
+          "DRY",
+          "EQ+SPATIAL"
+        ],
+        "script": "return nrpn37(channel, 0x19, value == 1 and 127 or 0)",
+        "group": "MIC IN"
+      }
+    ]
+  },
+  "ui": {
+    "targets": [
+      {
+        "name": "desktop",
+        "width": 1920,
+        "height": 1080,
+        "capabilities": [
+          "mouse",
+          "keyboard",
+          "hover"
+        ]
+      },
+      {
+        "name": "touch",
+        "width": 1280,
+        "height": 800,
+        "capabilities": [
+          "touch",
+          "multitouch"
+        ]
+      }
+    ],
+    "resources": {
+      "icon": "icon.svg"
+    },
+    "keyboard": true,
+    "pages": [
+      {
+        "name": "PANEL",
+        "panels": [
+          {
+            "title": "PART / TONE",
+            "width": 1.15,
+            "ink": "#e8f1ea",
+            "background": "#13201a",
+            "accent": "#7bc043",
+            "groups": [
+              {
+                "title": "SOUND",
+                "controls": [
+                  {
+                    "param": "bank",
+                    "label": "BANK",
+                    "style": "dark",
+                    "widget": "switch"
+                  },
+                  {
+                    "param": "volume",
+                    "label": "VOLUME",
+                    "style": "silver"
+                  },
+                  {
+                    "param": "expression",
+                    "label": "EXPR",
+                    "style": "silver"
+                  },
+                  {
+                    "param": "pan",
+                    "label": "PAN",
+                    "style": "white"
+                  }
+                ]
+              },
+              {
+                "title": "PLAY",
+                "controls": [
+                  {
+                    "param": "modwheel",
+                    "label": "MOD",
+                    "style": "silver"
+                  },
+                  {
+                    "param": "porta_time",
+                    "label": "GLIDE",
+                    "style": "blue"
+                  },
+                  {
+                    "param": "porta",
+                    "label": "GLIDE",
+                    "style": "dark",
+                    "widget": "switch"
+                  },
+                  {
+                    "param": "sustain",
+                    "label": "HOLD",
+                    "style": "dark",
+                    "widget": "switch"
+                  },
+                  {
+                    "param": "mono",
+                    "label": "MONO",
+                    "style": "dark",
+                    "widget": "switch"
+                  }
+                ]
+              },
+              {
+                "title": "TUNE",
+                "controls": [
+                  {
+                    "param": "bend_range",
+                    "label": "BEND",
+                    "style": "white"
+                  },
+                  {
+                    "param": "coarse_tune",
+                    "label": "COARSE",
+                    "style": "white"
+                  },
+                  {
+                    "param": "fine_tune",
+                    "label": "FINE",
+                    "style": "white"
+                  }
+                ]
+              },
+              {
+                "title": "SENDS",
+                "controls": [
+                  {
+                    "param": "reverb_send",
+                    "label": "REVERB",
+                    "style": "brown"
+                  },
+                  {
+                    "param": "chorus_send",
+                    "label": "CHORUS",
+                    "style": "brown"
+                  }
+                ]
+              },
+              {
+                "title": "FILTER",
+                "controls": [
+                  {
+                    "param": "cutoff",
+                    "label": "CUTOFF",
+                    "style": "red"
+                  },
+                  {
+                    "param": "resonance",
+                    "label": "RESO",
+                    "style": "red"
+                  }
+                ]
+              },
+              {
+                "title": "ENVELOPE",
+                "controls": [
+                  {
+                    "param": "attack",
+                    "label": "ATTACK",
+                    "style": "green"
+                  },
+                  {
+                    "param": "decay",
+                    "label": "DECAY",
+                    "style": "green"
+                  },
+                  {
+                    "param": "release",
+                    "label": "RELEASE",
+                    "style": "green"
+                  }
+                ]
+              },
+              {
+                "title": "VIBRATO",
+                "controls": [
+                  {
+                    "param": "vib_rate",
+                    "label": "RATE",
+                    "style": "blue"
+                  },
+                  {
+                    "param": "vib_depth",
+                    "label": "DEPTH",
+                    "style": "blue"
+                  },
+                  {
+                    "param": "vib_delay",
+                    "label": "DELAY",
+                    "style": "blue"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "EFFECTS",
+            "width": 1.0,
+            "ink": "#e8f1ea",
+            "background": "#13201a",
+            "accent": "#7bc043",
+            "groups": [
+              {
+                "title": "REVERB",
+                "controls": [
+                  {
+                    "param": "fx_rev",
+                    "label": "ON",
+                    "style": "dark",
+                    "widget": "switch"
+                  },
+                  {
+                    "param": "reverb_type",
+                    "label": "TYPE",
+                    "style": "black"
+                  },
+                  {
+                    "param": "reverb_level",
+                    "label": "LEVEL",
+                    "style": "brown"
+                  },
+                  {
+                    "param": "reverb_time",
+                    "label": "TIME",
+                    "style": "brown"
+                  },
+                  {
+                    "param": "reverb_feedback",
+                    "label": "DLY FB",
+                    "style": "brown"
+                  }
+                ]
+              },
+              {
+                "title": "CHORUS",
+                "controls": [
+                  {
+                    "param": "fx_chr",
+                    "label": "ON",
+                    "style": "dark",
+                    "widget": "switch"
+                  },
+                  {
+                    "param": "chorus_type",
+                    "label": "TYPE",
+                    "style": "black"
+                  },
+                  {
+                    "param": "chorus_level",
+                    "label": "LEVEL",
+                    "style": "blue"
+                  }
+                ]
+              },
+              {
+                "title": "MOTION",
+                "controls": [
+                  {
+                    "param": "chorus_rate",
+                    "label": "RATE",
+                    "style": "blue"
+                  },
+                  {
+                    "param": "chorus_depth",
+                    "label": "DEPTH",
+                    "style": "blue"
+                  },
+                  {
+                    "param": "chorus_delay",
+                    "label": "DELAY",
+                    "style": "blue"
+                  },
+                  {
+                    "param": "chorus_feedback",
+                    "label": "FDBK",
+                    "style": "blue"
+                  }
+                ]
+              },
+              {
+                "title": "SPATIAL",
+                "controls": [
+                  {
+                    "param": "fx_om",
+                    "label": "ON",
+                    "style": "dark",
+                    "widget": "switch"
+                  },
+                  {
+                    "param": "spatial_volume",
+                    "label": "AMOUNT",
+                    "style": "green"
+                  },
+                  {
+                    "param": "spatial_delay",
+                    "label": "DELAY",
+                    "style": "green"
+                  },
+                  {
+                    "param": "spatial_input",
+                    "label": "INPUT",
+                    "style": "dark",
+                    "widget": "switch"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "EQ / MASTER",
+            "width": 1.0,
+            "ink": "#e8f1ea",
+            "background": "#13201a",
+            "accent": "#7bc043",
+            "groups": [
+              {
+                "title": "LEVEL",
+                "controls": [
+                  {
+                    "param": "fx_eq",
+                    "label": "EQ",
+                    "style": "black"
+                  },
+                  {
+                    "param": "eq_bass",
+                    "label": "BASS",
+                    "style": "white"
+                  },
+                  {
+                    "param": "eq_lowmid",
+                    "label": "LO MID",
+                    "style": "white"
+                  },
+                  {
+                    "param": "eq_highmid",
+                    "label": "HI MID",
+                    "style": "white"
+                  },
+                  {
+                    "param": "eq_treble",
+                    "label": "TREBLE",
+                    "style": "white"
+                  }
+                ]
+              },
+              {
+                "title": "FREQUENCY",
+                "controls": [
+                  {
+                    "param": "eqf_bass",
+                    "label": "BASS",
+                    "style": "silver"
+                  },
+                  {
+                    "param": "eqf_lowmid",
+                    "label": "LO MID",
+                    "style": "silver"
+                  },
+                  {
+                    "param": "eqf_highmid",
+                    "label": "HI MID",
+                    "style": "silver"
+                  },
+                  {
+                    "param": "eqf_treble",
+                    "label": "TREBLE",
+                    "style": "silver"
+                  }
+                ]
+              },
+              {
+                "title": "OUTPUT",
+                "controls": [
+                  {
+                    "param": "master_volume",
+                    "label": "MASTER",
+                    "style": "silver"
+                  },
+                  {
+                    "param": "gm_volume",
+                    "label": "SYNTH",
+                    "style": "silver"
+                  },
+                  {
+                    "param": "gm_pan",
+                    "label": "PAN",
+                    "style": "white"
+                  },
+                  {
+                    "param": "clip",
+                    "label": "CLIP",
+                    "style": "dark",
+                    "widget": "switch"
+                  },
+                  {
+                    "param": "key_shift",
+                    "label": "TRANSPOSE",
+                    "style": "white"
+                  }
+                ]
+              },
+              {
+                "title": "INPUT",
+                "controls": [
+                  {
+                    "param": "fx_mic",
+                    "label": "MIC",
+                    "style": "dark",
+                    "widget": "switch"
+                  },
+                  {
+                    "param": "mic_volume",
+                    "label": "VOLUME",
+                    "style": "red"
+                  },
+                  {
+                    "param": "mic_pan",
+                    "label": "PAN",
+                    "style": "white"
+                  },
+                  {
+                    "param": "mic_post",
+                    "label": "POST",
+                    "style": "dark",
+                    "widget": "switch"
+                  }
+                ]
+              },
+              {
+                "title": "ECHO",
+                "controls": [
+                  {
+                    "param": "fx_ech",
+                    "label": "ECHO",
+                    "style": "dark",
+                    "widget": "switch"
+                  },
+                  {
+                    "param": "echo_level",
+                    "label": "LEVEL",
+                    "style": "brown"
+                  },
+                  {
+                    "param": "echo_time",
+                    "label": "TIME",
+                    "style": "brown"
+                  },
+                  {
+                    "param": "echo_feedback",
+                    "label": "FDBK",
+                    "style": "brown"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "PART",
+        "panels": [
+          {
+            "title": "PART",
+            "width": 1.3,
+            "ink": "#e8f1ea",
+            "background": "#13201a",
+            "accent": "#7bc043",
+            "groups": [
+              {
+                "title": "SOUND",
+                "controls": [
+                  {
+                    "param": "bank",
+                    "label": "BANK",
+                    "style": "dark",
+                    "widget": "switch"
+                  },
+                  {
+                    "param": "volume",
+                    "label": "VOLUME",
+                    "style": "silver"
+                  },
+                  {
+                    "param": "expression",
+                    "label": "EXPR",
+                    "style": "silver"
+                  },
+                  {
+                    "param": "pan",
+                    "label": "PAN",
+                    "style": "white"
+                  }
+                ]
+              },
+              {
+                "title": "PLAY",
+                "controls": [
+                  {
+                    "param": "modwheel",
+                    "label": "MOD",
+                    "style": "silver"
+                  },
+                  {
+                    "param": "porta_time",
+                    "label": "GLIDE",
+                    "style": "blue"
+                  },
+                  {
+                    "param": "porta",
+                    "label": "GLIDE",
+                    "style": "dark",
+                    "widget": "switch"
+                  },
+                  {
+                    "param": "sustain",
+                    "label": "HOLD",
+                    "style": "dark",
+                    "widget": "switch"
+                  },
+                  {
+                    "param": "mono",
+                    "label": "MONO",
+                    "style": "dark",
+                    "widget": "switch"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "TUNE / SENDS",
+            "width": 0.8,
+            "ink": "#e8f1ea",
+            "background": "#13201a",
+            "accent": "#7bc043",
+            "groups": [
+              {
+                "title": "TUNE",
+                "controls": [
+                  {
+                    "param": "bend_range",
+                    "label": "BEND",
+                    "style": "white"
+                  },
+                  {
+                    "param": "coarse_tune",
+                    "label": "COARSE",
+                    "style": "white"
+                  },
+                  {
+                    "param": "fine_tune",
+                    "label": "FINE",
+                    "style": "white"
+                  }
+                ]
+              },
+              {
+                "title": "SENDS",
+                "controls": [
+                  {
+                    "param": "reverb_send",
+                    "label": "REVERB",
+                    "style": "brown"
+                  },
+                  {
+                    "param": "chorus_send",
+                    "label": "CHORUS",
+                    "style": "brown"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "TONE",
+        "panels": [
+          {
+            "title": "FILTER / ENVELOPE",
+            "width": 1.0,
+            "ink": "#e8f1ea",
+            "background": "#13201a",
+            "accent": "#7bc043",
+            "groups": [
+              {
+                "title": "FILTER",
+                "controls": [
+                  {
+                    "param": "cutoff",
+                    "label": "CUTOFF",
+                    "style": "red"
+                  },
+                  {
+                    "param": "resonance",
+                    "label": "RESO",
+                    "style": "red"
+                  }
+                ]
+              },
+              {
+                "title": "ENVELOPE",
+                "controls": [
+                  {
+                    "param": "attack",
+                    "label": "ATTACK",
+                    "style": "green"
+                  },
+                  {
+                    "param": "decay",
+                    "label": "DECAY",
+                    "style": "green"
+                  },
+                  {
+                    "param": "release",
+                    "label": "RELEASE",
+                    "style": "green"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "VIBRATO",
+            "width": 0.6,
+            "ink": "#e8f1ea",
+            "background": "#13201a",
+            "accent": "#7bc043",
+            "groups": [
+              {
+                "title": "VIBRATO",
+                "controls": [
+                  {
+                    "param": "vib_rate",
+                    "label": "RATE",
+                    "style": "blue"
+                  },
+                  {
+                    "param": "vib_depth",
+                    "label": "DEPTH",
+                    "style": "blue"
+                  },
+                  {
+                    "param": "vib_delay",
+                    "label": "DELAY",
+                    "style": "blue"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "FX",
+        "panels": [
+          {
+            "title": "REVERB",
+            "width": 1.0,
+            "ink": "#e8f1ea",
+            "background": "#13201a",
+            "accent": "#7bc043",
+            "groups": [
+              {
+                "title": "REVERB",
+                "controls": [
+                  {
+                    "param": "fx_rev",
+                    "label": "ON",
+                    "style": "dark",
+                    "widget": "switch"
+                  },
+                  {
+                    "param": "reverb_type",
+                    "label": "TYPE",
+                    "style": "black"
+                  },
+                  {
+                    "param": "reverb_level",
+                    "label": "LEVEL",
+                    "style": "brown"
+                  },
+                  {
+                    "param": "reverb_time",
+                    "label": "TIME",
+                    "style": "brown"
+                  },
+                  {
+                    "param": "reverb_feedback",
+                    "label": "DLY FB",
+                    "style": "brown"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "CHORUS",
+            "width": 1.0,
+            "ink": "#e8f1ea",
+            "background": "#13201a",
+            "accent": "#7bc043",
+            "groups": [
+              {
+                "title": "CHORUS",
+                "controls": [
+                  {
+                    "param": "fx_chr",
+                    "label": "ON",
+                    "style": "dark",
+                    "widget": "switch"
+                  },
+                  {
+                    "param": "chorus_type",
+                    "label": "TYPE",
+                    "style": "black"
+                  },
+                  {
+                    "param": "chorus_level",
+                    "label": "LEVEL",
+                    "style": "blue"
+                  }
+                ]
+              },
+              {
+                "title": "MOTION",
+                "controls": [
+                  {
+                    "param": "chorus_rate",
+                    "label": "RATE",
+                    "style": "blue"
+                  },
+                  {
+                    "param": "chorus_depth",
+                    "label": "DEPTH",
+                    "style": "blue"
+                  },
+                  {
+                    "param": "chorus_delay",
+                    "label": "DELAY",
+                    "style": "blue"
+                  },
+                  {
+                    "param": "chorus_feedback",
+                    "label": "FDBK",
+                    "style": "blue"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "EQ",
+        "panels": [
+          {
+            "title": "EQUALIZER",
+            "width": 1.0,
+            "ink": "#e8f1ea",
+            "background": "#13201a",
+            "accent": "#7bc043",
+            "groups": [
+              {
+                "title": "LEVEL",
+                "controls": [
+                  {
+                    "param": "fx_eq",
+                    "label": "EQ",
+                    "style": "black"
+                  },
+                  {
+                    "param": "eq_bass",
+                    "label": "BASS",
+                    "style": "white"
+                  },
+                  {
+                    "param": "eq_lowmid",
+                    "label": "LO MID",
+                    "style": "white"
+                  },
+                  {
+                    "param": "eq_highmid",
+                    "label": "HI MID",
+                    "style": "white"
+                  },
+                  {
+                    "param": "eq_treble",
+                    "label": "TREBLE",
+                    "style": "white"
+                  }
+                ]
+              },
+              {
+                "title": "FREQUENCY",
+                "controls": [
+                  {
+                    "param": "eqf_bass",
+                    "label": "BASS",
+                    "style": "silver"
+                  },
+                  {
+                    "param": "eqf_lowmid",
+                    "label": "LO MID",
+                    "style": "silver"
+                  },
+                  {
+                    "param": "eqf_highmid",
+                    "label": "HI MID",
+                    "style": "silver"
+                  },
+                  {
+                    "param": "eqf_treble",
+                    "label": "TREBLE",
+                    "style": "silver"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "MASTER",
+        "panels": [
+          {
+            "title": "MASTER",
+            "width": 1.2,
+            "ink": "#e8f1ea",
+            "background": "#13201a",
+            "accent": "#7bc043",
+            "groups": [
+              {
+                "title": "OUTPUT",
+                "controls": [
+                  {
+                    "param": "master_volume",
+                    "label": "MASTER",
+                    "style": "silver"
+                  },
+                  {
+                    "param": "gm_volume",
+                    "label": "SYNTH",
+                    "style": "silver"
+                  },
+                  {
+                    "param": "gm_pan",
+                    "label": "PAN",
+                    "style": "white"
+                  },
+                  {
+                    "param": "clip",
+                    "label": "CLIP",
+                    "style": "dark",
+                    "widget": "switch"
+                  },
+                  {
+                    "param": "key_shift",
+                    "label": "TRANSPOSE",
+                    "style": "white"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "SPATIAL",
+            "width": 1.0,
+            "ink": "#e8f1ea",
+            "background": "#13201a",
+            "accent": "#7bc043",
+            "groups": [
+              {
+                "title": "SPATIAL",
+                "controls": [
+                  {
+                    "param": "fx_om",
+                    "label": "ON",
+                    "style": "dark",
+                    "widget": "switch"
+                  },
+                  {
+                    "param": "spatial_volume",
+                    "label": "AMOUNT",
+                    "style": "green"
+                  },
+                  {
+                    "param": "spatial_delay",
+                    "label": "DELAY",
+                    "style": "green"
+                  },
+                  {
+                    "param": "spatial_input",
+                    "label": "INPUT",
+                    "style": "dark",
+                    "widget": "switch"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "MIC IN",
+        "panels": [
+          {
+            "title": "MIC IN",
+            "width": 1.0,
+            "ink": "#e8f1ea",
+            "background": "#13201a",
+            "accent": "#7bc043",
+            "groups": [
+              {
+                "title": "INPUT",
+                "controls": [
+                  {
+                    "param": "fx_mic",
+                    "label": "MIC",
+                    "style": "dark",
+                    "widget": "switch"
+                  },
+                  {
+                    "param": "mic_volume",
+                    "label": "VOLUME",
+                    "style": "red"
+                  },
+                  {
+                    "param": "mic_pan",
+                    "label": "PAN",
+                    "style": "white"
+                  },
+                  {
+                    "param": "mic_post",
+                    "label": "POST",
+                    "style": "dark",
+                    "widget": "switch"
+                  }
+                ]
+              },
+              {
+                "title": "ECHO",
+                "controls": [
+                  {
+                    "param": "fx_ech",
+                    "label": "ECHO",
+                    "style": "dark",
+                    "widget": "switch"
+                  },
+                  {
+                    "param": "echo_level",
+                    "label": "LEVEL",
+                    "style": "brown"
+                  },
+                  {
+                    "param": "echo_time",
+                    "label": "TIME",
+                    "style": "brown"
+                  },
+                  {
+                    "param": "echo_feedback",
+                    "label": "FDBK",
+                    "style": "brown"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "presets": [
+    {
+      "name": "INIT",
+      "program": 0,
+      "values": {}
+    },
+    {
+      "name": "DRY",
+      "values": {
+        "fx_rev": 0,
+        "fx_chr": 0,
+        "fx_om": 0,
+        "fx_eq": 0,
+        "reverb_send": 0,
+        "chorus_send": 0
+      },
+      "whole": false
+    },
+    {
+      "name": "SYNTH LEAD",
+      "program": 81,
+      "values": {
+        "cutoff": 80,
+        "resonance": 90,
+        "attack": 50,
+        "release": 60,
+        "vib_depth": 76,
+        "vib_delay": 80,
+        "porta_time": 20,
+        "reverb_send": 30,
+        "chorus_send": 20
+      }
+    },
+    {
+      "name": "WARM PAD",
+      "program": 89,
+      "values": {
+        "attack": 90,
+        "release": 96,
+        "cutoff": 56,
+        "reverb_send": 90,
+        "chorus_send": 60
+      }
+    },
+    {
+      "name": "MANGLER ECHO",
+      "values": {
+        "fx_mic": 1,
+        "fx_ech": 1,
+        "mic_volume": 100,
+        "echo_level": 90,
+        "echo_time": 64,
+        "echo_feedback": 80
+      },
+      "whole": false
+    }
+  ],
+  "hooks": {
+    "lib": "-- GS SysEx (Roland address, checksum; the chip ignores the checksum but others will not)\nfunction gs(a1, a2, a3, v)\n  local sum = (a1 + a2 + a3 + v) % 128\n  return {0xF0, 0x41, 0x00, 0x42, 0x12, a1, a2, a3, v & 0x7F, (128 - sum) % 128, 0xF7}\nend\n-- a Dream NRPN 37xxh\nfunction nrpn37(channel, lsb, v)\n  local st = 0xB0 | channel\n  return {{st, 99, 0x37}, {st, 98, lsb}, {st, 6, v & 0x7F}}\nend\n-- NRPN 375Fh switches every effect at once: one byte of bits, shared by all channels (one chip),\n-- so each switch keeps its bit here and sends the whole byte. Power-up: 3Bh.\nFX = {rev = 1, chr = 1, om = 1, eq = 2, mic = 0, ech = 0}\nfunction fxBits(channel)\n  local eq = FX.eq == 2 and 3 or (FX.eq == 1 and 2 or 0)\n  local bits = (FX.ech << 6) | (FX.rev << 5) | (FX.chr << 4) | (FX.om << 3) | (FX.mic << 2) | eq\n  return nrpn37(channel, 0x5F, bits)\nend\nfunction hz(f)\n  if f >= 1000 then return string.format('%.1f kHz', f / 1000) end\n  return string.format('%d Hz', math.floor(f + 0.5))\nend"
+  }
+}

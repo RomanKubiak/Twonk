@@ -26,6 +26,7 @@
 #include "AudioAdapter.hpp"
 #include "Config.hpp"
 #include "Engine.hpp"
+#include "FactoryPrograms.hpp"
 #include "Params.hpp"
 #include "SysEx.hpp"
 
@@ -109,6 +110,22 @@ std::size_t delayFrames[evolver::instanceCount] = {};
 /// Last time a note came in over MIDI, so the test sequence can stand aside for it.
 elapsedMillis sinceMidiNote = 1000000;
 
+/// The poly link: on A's channel, a note A is busy with goes to B - so a hardware Evolver
+/// in front (playing what it can and passing on the rest, as a DSI poly chain does), A and
+/// B make one three-voice instrument. B still answers its own channel alone. CC 102 on A's
+/// channel turns it off (0 - 63) or on (64 - 127).
+bool polyLink = true;
+constexpr std::uint8_t polyLinkCc = 102;
+/// Which instance plays each note that came on A's channel (-1: none).
+std::int8_t noteOwner[128];
+/// Each instance's Bank Select (CC 0 or 32): the factory bank a Program Change loads from, 0 - 3.
+int bankOf[evolver::instanceCount] = {};
+
+/// @brief Factory program @p program of instance @p i's selected bank into it.
+void loadFactory(int i, int program) {
+    if (const std::uint8_t* bytes = evolver::factoryProgram(bankOf[i], program)) engines[i].loadProgram(bytes);
+}
+
 /// @brief Whether 8 MB of PSRAM at @p base holds what is written to it: a pattern at
 ///        the start, the middle and the end of the chip, so a missing or badly soldered
 ///        chip shows up as such rather than as a delay full of noise.
@@ -172,20 +189,66 @@ void handle(std::uint8_t kind, std::uint8_t channel, std::uint8_t data1, std::ui
     const int i = instanceOf(channel);
     if (i < 0) return;
     evolver::Engine& engine = engines[i];
+    const bool linked = polyLink && i == 0 && evolver::instanceCount > 1;
+    const std::uint8_t note = data1 & 0x7F;
+    if (kind == 0x90 && data2 == 0) kind = 0x80;
     switch (kind) {
         case 0x90:
             sinceMidiNote = 0;
-            engine.noteOn(data1, data2);   // velocity 0 is a note-off, there
+            if (linked) {   // A if it is free, B if A is busy and B is not, else A again
+                const int to = engines[0].keysHeld() == 0 ? 0 : (engines[1].keysHeld() == 0 ? 1 : 0);
+                if (noteOwner[note] >= 0) engines[noteOwner[note]].noteOff(note);
+                noteOwner[note] = static_cast<std::int8_t>(to);
+                engines[to].noteOn(note, data2);
+            } else {
+                engine.noteOn(note, data2);
+            }
             break;
         case 0x80:
-            engine.noteOff(data1);
+            if (linked && noteOwner[note] >= 0) {
+                engines[noteOwner[note]].noteOff(note);
+                noteOwner[note] = -1;
+            } else {
+                engine.noteOff(note);
+            }
             break;
         case 0xB0:
-            if (data1 == 120 || data1 == 123) engine.allNotesOff();   // all sound off, all notes off
-            else if (data1 == 119) AudioProcessorUsageMaxReset();      // start the peak load over
+            if (data1 == 120 || data1 == 123) {   // all sound off, all notes off
+                engine.allNotesOff();
+                if (linked) {
+                    engines[1].allNotesOff();
+                    for (std::int8_t& o : noteOwner) o = -1;
+                }
+            } else if (data1 == 119) {
+                AudioProcessorUsageMaxReset();   // start the peak load over
+            } else if (data1 == 0 || data1 == 32) {   // Bank Select: the factory banks 1 - 4
+                bankOf[i] = data2 % evolver::factoryBanks;
+                if (linked) bankOf[1] = bankOf[0];
+            } else if (data1 == polyLinkCc && i == 0) {
+                polyLink = data2 >= 64;
+                for (int n = 0; n < 128; n++)
+                    if (noteOwner[n] >= 0) engines[noteOwner[n]].noteOff(static_cast<std::uint8_t>(n)), noteOwner[n] = -1;
+            }
+            break;
+        case 0xC0:   // Program Change: a factory program, on B too while it is linked (one sound across the chain)
+            loadFactory(i, data1 & 0x7F);
+            if (linked) loadFactory(1, data1 & 0x7F);
             break;
         default:
             break;
+    }
+}
+
+/// @brief A realtime message for instance @p i's sequencer: MIDI clock, Start, Continue, Stop.
+void realtime(int i, std::uint8_t status) {
+    if (i < 0 || i >= evolver::instanceCount) return;
+    evolver::Sequencer& seq = engines[i].sequencer();
+    switch (status) {
+        case 0xF8: seq.midiClock(); break;
+        case 0xFA: seq.midiStart(); break;
+        case 0xFB: seq.midiContinue(); break;
+        case 0xFC: seq.midiStop(); break;
+        default: break;
     }
 }
 
@@ -219,6 +282,7 @@ void testSequence() {
 }  // namespace
 
 void setup() {
+    for (std::int8_t& o : noteOwner) o = -1;
     // a moment for the serial monitor, and what killed the last run if something did
     while (!Serial && millis() < 2000) {}
     if (CrashReport) Serial.print(CrashReport);
@@ -285,7 +349,9 @@ void setup() {
         for (int v = 0; v < evolver::voiceCount; v++)
             engines[i].setVoiceMemory(v, loopLeft[i], loopRight[i], loopFrames, delay, delayFrames[i]);
         engines[i].setChain(0);   // an instance of its own, not a link in a chain: every note on its channel is its
-        engines[i].initProgram();  // the basic program until one arrives, now the voices have their memory
+        // the factory set's first program (bank 1, program 1) until another is chosen or sent
+        if (const std::uint8_t* first = evolver::factoryProgram(0, 0)) engines[i].loadProgram(first);
+        else engines[i].initProgram();
     }
 
     pinMode(LED_BUILTIN, OUTPUT);   // pin 13: the audio board's SD card clock, unused here
@@ -300,16 +366,22 @@ void setup() {
 void loop() {
     while (dinMidi.read()) {
         const auto kind = dinMidi.getType();
-        if (kind == midi::NoteOn || kind == midi::NoteOff || kind == midi::ControlChange)
+        if (kind == midi::NoteOn || kind == midi::NoteOff || kind == midi::ControlChange || kind == midi::ProgramChange)
             handle(static_cast<std::uint8_t>(kind), dinMidi.getChannel(), dinMidi.getData1(), dinMidi.getData2());
         else if (kind == midi::SystemExclusive)
             sysex(0, dinMidi.getSysExArray(), dinMidi.getSysExArrayLength(),
                   [](const std::uint8_t* data, std::size_t n) { dinMidi.sendSysEx(n, data, true); });
+        else if (kind == midi::Clock || kind == midi::Start || kind == midi::Continue || kind == midi::Stop)
+            realtime(0, static_cast<std::uint8_t>(kind));   // the DIN port is A's
     }
     while (usbMIDI.read()) {
         const std::uint8_t kind = usbMIDI.getType();
-        if (kind == usbMIDI.NoteOn || kind == usbMIDI.NoteOff || kind == usbMIDI.ControlChange) {
+        if (kind == usbMIDI.NoteOn || kind == usbMIDI.NoteOff || kind == usbMIDI.ControlChange || kind == usbMIDI.ProgramChange) {
             handle(kind, usbMIDI.getChannel(), usbMIDI.getData1(), usbMIDI.getData2());
+        } else if (kind == usbMIDI.Clock || kind == usbMIDI.Start || kind == usbMIDI.Continue || kind == usbMIDI.Stop) {
+            // each instance keeps time from its own port: the host clocks all four, and taking
+            // every one would run a sequencer four times too fast
+            realtime(usbMIDI.getCable(), kind);
         } else if (kind == usbMIDI.SystemExclusive) {
             const std::uint8_t cable = usbMIDI.getCable();   // cable 0 (port 1) is A, 1 is B
             sysex(cable, usbMIDI.getSysExArray(), usbMIDI.getSysExArrayLength(),
@@ -344,11 +416,13 @@ void loop() {
                       static_cast<double>(AudioProcessorUsageMax()), AudioMemoryUsage_F32(), AudioMemoryUsageMax_F32(),
                       static_cast<unsigned>(external_psram_size), audioAlive ? "running" : "STALLED");
         for (int i = 0; i < evolver::instanceCount; i++)
-            Serial.printf("  %c: ch %u  codec %s  delay %s %.2f s  voices %d  in %.3f  out %.3f\n", 'A' + i,
+            Serial.printf("  %c: ch %u  codec %s  delay %s %.2f s  voices %d  in %.3f  out %.3f  seq %s %d%s\n", 'A' + i,
                           static_cast<unsigned>(channels[i]), codecOk[i] ? "ok" : "MISSING",
                           psramOk[i] ? (psramChipOf[i] == 0 ? "psram1" : "psram2") : "ram",
                           static_cast<double>(delayFrames[i]) / evolver::sampleRate, engines[i].activeVoices(),
-                          static_cast<double>(adapter.takeInputPeak(i)), static_cast<double>(adapter.takePeak(i)));
+                          static_cast<double>(adapter.takeInputPeak(i)), static_cast<double>(adapter.takePeak(i)),
+                          engines[i].sequencer().running() ? "run" : "stop", engines[i].sequencer().position(0) + 1,
+                          i == 1 && polyLink ? "  linked to A" : "");
         Serial.printf("  i2c:%s\n", i2cSeen[0] ? i2cSeen : " nothing");
         for (int c = 0; c < evolver::instanceCount; c++)
             if (psramFault[c].tested && psramFault[c].wrote != psramFault[c].read)

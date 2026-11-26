@@ -86,6 +86,8 @@ private:
     Tab tab = Tab::audio;                   ///< Tab showing.
     bool loaded = false;                    ///< Whether the lists have been read yet.
     bool gpioPage = false;                  ///< CONTROL shows the GPIO monitor instead of the inputs
+    std::string renaming;                   ///< the MIDI device being given a name of its own ("" none)
+    std::string renameText;                 ///< what has been typed for it
     int gpioSelected = -1;                  ///< the header pin (1..40) or expander pin (1000 + 16 * n + bit) tapped
     double gpioPolled = -1.0;
     GpioMonitor gpio;

@@ -151,16 +151,18 @@ void LooperView::drawPlayback(const Looper::LoopPtr& cur, ImVec2 pos, float widt
     const Knob knobs[] = {{"WOW", &t.wow, widgets::KnobStyle::dark},          {"FLUTTER", &t.flutter, widgets::KnobStyle::dark},
                           {"AGE", &t.age, widgets::KnobStyle::brown},         {"SATURATE", &t.saturation, widgets::KnobStyle::red},
                           {"HISS", &t.hiss, widgets::KnobStyle::dark},        {"DROPOUTS", &t.dropouts, widgets::KnobStyle::dark}};
-    for (int i = 0; i < 6 && x + kw <= pos.x + width; ++i) {
+    // the six as wide as there is room for, before any is left out (the SEND controls share the row)
+    const float tkw = std::clamp((pos.x + width - x) / 6.0f, Theme::px(44.0f), kw);
+    for (int i = 0; i < 6 && x + tkw <= pos.x + width + 0.5f; ++i) {
         float v = knobs[i].value->load(std::memory_order_relaxed);
         char text[16];
         std::snprintf(text, sizeof text, "%.0f%%", static_cast<double>(v) * 100.0);
         ImGui::SetCursorScreenPos(ImVec2(x, pos.y - Theme::px(2.0f)));
         ImGui::PushID(700 + i);
-        if (widgets::knob("tape", ImVec2(kw, kh), &v, knobs[i].label, text, knobs[i].style, true))
+        if (widgets::knob("tape", ImVec2(tkw, kh), &v, knobs[i].label, text, knobs[i].style, true))
             knobs[i].value->store(std::clamp(v, 0.0f, 1.0f), std::memory_order_relaxed);
         ImGui::PopID();
-        x += kw;
+        x += tkw;
     }
 }
 
@@ -800,9 +802,11 @@ void LooperView::drawEditor(ImVec2 pos, ImVec2 size)
     // how it plays: DIGITAL or CASSETTE, PITCH, and the cassette's tape
     const float playTop = fxY + ctlH + Theme::px(46.0f);
     const float playH = cur->cassette() ? Theme::px(104.0f) : Theme::px(78.0f);
+    // SEND: the loop to a drone, as it is or as its tape plays it - at the playback row's right end,
+    // so the playback controls get the width left of it
+    const float sendBlock = Theme::px(126.0f) + Theme::px(118.0f) + Theme::px(130.0f) + 2.0f * gap;
     if (cur->tape)
-        drawPlayback(cur, ImVec2(in.x, playTop), in.z - in.x, playH);
-    // SEND: the loop to a drone, as it is or as its tape plays it - at the playback row's right end
+        drawPlayback(cur, ImVec2(in.x, playTop), std::max(Theme::px(200.0f), in.z - in.x - sendBlock - 2.0f * gap), playH);
     {
         const float sw = Theme::px(126.0f), bw = Theme::px(118.0f), tw = Theme::px(130.0f);
         float sx = in.z - sw - bw - tw - 2.0f * gap;

@@ -24,15 +24,16 @@ e[10], e[11] = 0x01, 0x00
 e[16], e[17] = 1, 2026 - 1990
 e[18], e[19] = 1, 3
 e[20] = 0x80                    # digital input
-e[21], e[22] = 48, 27           # 48 x 27 cm (21.5")
+e[21], e[22] = 0, 0             # no physical size: the app then keeps the layout it had with no
+                                # EDID at all (uiScaleFor: a large screen without a size is 1.00)
 e[23] = 120                     # gamma 2.2
 e[24] = 0x0A                    # RGB colour, the first detailed timing is the preferred one
 e[25:35] = bytes([0xEE, 0x91, 0xA3, 0x54, 0x4C, 0x99, 0x26, 0x0F, 0x50, 0x54])   # sRGB-ish chromaticity
 e[35:38] = bytes([0x21, 0x08, 0x00])   # established: 640x480, 800x600, 1024x768 @ 60
 e[38:54] = bytes([0xD1, 0xC0] + [0x01, 0x01] * 7)   # standard: 1920x1080 16:9 @ 60
-# detailed timing 1: CEA 1080p60 - 148.5 MHz, H 1920 + 280 (88 / 44), V 1080 + 45 (4 / 5), 477 x 268 mm
+# detailed timing 1: CEA 1080p60 - 148.5 MHz, H 1920 + 280 (88 / 44), V 1080 + 45 (4 / 5), size 0 mm
 e[54:72] = bytes([0x02, 0x3A, 0x80, 0x18, 0x71, 0x38, 0x2D, 0x40, 0x58, 0x2C, 0x45, 0x00,
-                  0xDD, 0x0C, 0x11, 0x00, 0x00, 0x1E])
+                  0x00, 0x00, 0x00, 0x00, 0x00, 0x1E])
 # range limits: 50-75 Hz vertical, 30-83 kHz horizontal, 170 MHz
 e[72:90] = bytes([0x00, 0x00, 0x00, 0xFD, 0x00, 0x32, 0x4B, 0x1E, 0x53, 0x11, 0x00, 0x0A] + [0x20] * 6)
 # monitor name

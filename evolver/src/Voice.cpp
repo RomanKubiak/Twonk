@@ -76,6 +76,14 @@ void Voice::noteOn(std::uint8_t note, std::uint8_t vel) {
     sounding = true;
 }
 
+void Voice::setNote(std::uint8_t note, std::uint8_t vel) {
+    heldNote = note;
+    velocity = static_cast<float>(vel) / 127.0f;
+    baseHz = noteToHz(static_cast<float>(note));
+    sources.set(ModSource::velocity, velocity);
+    sources.set(ModSource::noteNumber, static_cast<float>(note) / 127.0f);
+}
+
 void Voice::noteOff(std::uint8_t note) {
     if (!sounding || note != heldNote) return;
     filterEnv.gateOff();
@@ -165,6 +173,8 @@ Voice::Controls Voice::updateControls(int frames) {
         matrix.apply(patchData.lfo[i].route,
                      static_cast<ModSource>(static_cast<int>(ModSource::lfo1) + i), sources);
     matrix.apply(patchData.env3Route, ModSource::env3, sources);
+    for (int i = 0; i < 4; i++)
+        matrix.apply(patchData.seqRoute[i], static_cast<ModSource>(static_cast<int>(ModSource::sequence1) + i), sources);
 
     // --- turn destinations into this block's numbers ------------------------
     driftOscillators();

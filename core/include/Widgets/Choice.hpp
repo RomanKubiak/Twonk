@@ -43,5 +43,8 @@ bool choiceRange(const char* id, const char* title, int& value, int lowest, int 
 /// @param pos  Top-left of the area the window covers.
 /// @param size Size of that area.
 void drawChoicePicker(ImVec2 pos, ImVec2 size);
+/// @brief The on-screen QWERTY keyboard with its text field on top, typing into @p text
+///        (lower case; DEL, SPACE, CLEAR) - the long lists' search, for any text.
+void textKeyboard(ImVec2 pos, ImVec2 size, std::string& text);
 
 }  // namespace widgets

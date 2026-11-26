@@ -8,6 +8,7 @@
 #include "Params.hpp"
 #include "SysEx.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <vector>
@@ -110,6 +111,34 @@ int main()
         ck("one for another synth is not ours", parseParameter(msg, len, number, value) == 0);
         const std::uint8_t request[] = {0xF0, 0x01, 0x20, 0x01, 0x06, 0xF7};
         ck("an edit buffer request is recognised", isEditBufferRequest(request, sizeof request));
+    }
+
+    // --- waveshape dumps: a request, and a dump read back word for word -----------------------
+    {
+        std::uint8_t req[waveshapeRequestLength];
+        buildWaveshapeRequest(5, req);
+        const std::uint8_t want[] = {0xF0, 0x01, 0x20, 0x01, 0x0B, 0x05, 0xF7};
+        ck("Request Waveshape Dump 6 is F0 01 20 01 0B 05 F7", std::equal(req, req + 7, want));
+        std::int16_t words[128];
+        std::uint8_t bytes[waveshapeByteCount];
+        for (int i = 0; i < 128; i++) {
+            words[i] = static_cast<std::int16_t>((i - 64) * 31);   // 12-bit range, negatives included
+            bytes[2 * i] = static_cast<std::uint8_t>(words[i] & 0xFF);
+            bytes[2 * i + 1] = static_cast<std::uint8_t>((words[i] >> 8) & 0xFF);
+        }
+        std::uint8_t msg[waveshapeMessageLength];
+        std::size_t at = 0;
+        for (std::uint8_t b : {0xF0, 0x01, 0x20, 0x01, 0x0A, 0x05}) msg[at++] = b;
+        at += pack(bytes, waveshapeByteCount, msg + at);
+        msg[at++] = 0xF7;
+        ck("a waveshape dump is 300 bytes", at == 300 && waveshapeMessageLength == 300);
+        std::int16_t back[128] = {};
+        std::uint8_t number = 0xFF;
+        ck("a waveshape dump parses", parseWaveshapeDump(msg, at, back, &number) && number == 5);
+        ck("its words come back LS byte first, signed", std::equal(words, words + 128, back));
+        msg[4] = 0x02;
+        ck("another kind is refused", !parseWaveshapeDump(msg, at, back, &number));
+        ck("a short one is refused", !parseWaveshapeDump(msg, at - 1, back, &number));
     }
 
     std::printf(fails ? "\n%d FAILED\n" : "\nall passed\n", fails);

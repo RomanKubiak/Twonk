@@ -195,6 +195,29 @@ const char* MidiHub::destinationName(int destination)
     return names[std::clamp(destination, 0, destinationCount - 1)];
 }
 
+std::string MidiHub::displayName(const std::string& alsa)
+{
+    std::string s = alsa;
+    // ALSA's client:port numbers at the end ("... 20:0")
+    const std::size_t sp = s.find_last_of(' ');
+    if (sp != std::string::npos) {
+        const std::string tail = s.substr(sp + 1);
+        const std::size_t colon = tail.find(':');
+        const bool numbers = colon != std::string::npos && colon > 0 && colon + 1 < tail.size() &&
+                             tail.find_first_not_of("0123456789:") == std::string::npos;
+        if (numbers) s.erase(sp);
+    }
+    // "Client:Port": the port alone where it starts with the client's name, else "Client Port"
+    const std::size_t colon = s.find(':');
+    if (colon != std::string::npos) {
+        const std::string client = s.substr(0, colon), port = s.substr(colon + 1);
+        if (port.rfind(client, 0) == 0 || port.empty()) s = port.empty() ? client : port;
+        else if (client == port) s = client;
+        else s = client + " " + port;
+    }
+    return s;
+}
+
 std::string MidiHub::deviceKey(int slot, const char* field)
 {
     return "midi.dev." + std::to_string(slot) + field;
@@ -216,7 +239,8 @@ void MidiHub::refreshDevices()
     for (int s = 0; s < maxDevices; ++s) {
         const std::string name = impl->prefs.get(deviceKey(s));
         deviceOut[static_cast<std::size_t>(s)] = !name.empty() && impl->prefs.get(deviceKey(s, ".out")) == "1";
-        std::string label = name.empty() ? "DEV " + std::to_string(s + 1) : name;
+        const std::string custom = impl->prefs.get(deviceKey(s, ".name"));   // the user's own, from CONFIG > MIDI
+        std::string label = !custom.empty() ? custom : name.empty() ? "DEV " + std::to_string(s + 1) : displayName(name);
         for (char& c : label) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
         deviceLabels[static_cast<std::size_t>(s)] = label;
         const bool clock = deviceOut[static_cast<std::size_t>(s)] && impl->prefs.get(deviceKey(s, ".clock")) == "1";

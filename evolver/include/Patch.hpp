@@ -144,6 +144,7 @@ struct Patch {
     EnvPatch vcaEnv;
     EnvPatch env3;
     FixedRoute env3Route;       ///< envelope 3 has no job of its own
+    FixedRoute seqRoute[4];     ///< Seq 1 - 4 Destination: each row straight to its destination
     LfoPatch lfo[lfoCount];
     ModSlot mod[modSlots];      ///< the four general-purpose slots
 

@@ -1,0 +1,14 @@
+[Unit]
+Description=XIAO MIDI Synthesizer bridge (ALSA port "XIAO Synth" to its USB serial)
+After=sound.target
+Before=groovecan.service
+
+[Service]
+User=atom
+SupplementaryGroups=audio dialout
+ExecStart=/usr/local/bin/xiao-midi-bridge
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

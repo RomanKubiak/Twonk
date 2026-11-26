@@ -37,7 +37,9 @@ void Engine::init(float fsHz) {
     bank.initPlaceholders();
     ppg.initPlaceholders();
     for (Voice& v : voices) v.init(fs, &bank, &ppg);
-    chain.configure(1, voiceCount);     // one hardware Evolver upstream
+    // A DSI poly chain passes on only the notes a unit cannot play, so whatever arrives here
+    // is this board's: nothing is skipped for the units upstream.
+    chain.configure(0, voiceCount);
     // Everything to the master and nowhere else, until something says otherwise.
     for (int v = 0; v < voiceCount; v++) { voicePair[v] = -1; voiceToMaster[v] = 1.0f; }
     initProgram();
@@ -49,10 +51,18 @@ void Engine::setProgramParam(int number, int value) {
     const int v = value < info.min ? info.min : (value > info.max ? info.max : value);
     programBytes[number] = static_cast<std::uint8_t>(v);
     for (Voice& voice : voices) applyProgramParam(voice.patch(), number, v);
+    switch (number) {   // what the sequencer reads itself
+        case 54: seq.setTrigger(v); break;
+        case 66: seq.setTempo(v); break;
+        case 67: seq.setDivide(v); break;
+        default: break;
+    }
 }
 
 void Engine::setSequenceStep(int step, int value) {
-    if (step >= 0 && step < 64) programBytes[spec::paramCount + step] = static_cast<std::uint8_t>(value);
+    if (step < 0 || step >= 64) return;
+    programBytes[spec::paramCount + step] = static_cast<std::uint8_t>(value);
+    seq.setStep(step, static_cast<std::uint8_t>(value));
 }
 
 void Engine::loadProgram(const std::uint8_t* bytes) {
@@ -77,7 +87,25 @@ void Engine::routeVoice(int index, int pair, float toMaster) {
     voiceToMaster[index] = toMaster < 0.0f ? 0.0f : (toMaster > 1.0f ? 1.0f : toMaster);
 }
 
+void Engine::runSequencer() {
+    const Sequencer::Events e = seq.advance(audioBlock, fs);
+    for (Voice& v : voices)
+        for (int r = 0; r < Sequencer::rows; r++)
+            v.setController(static_cast<ModSource>(static_cast<int>(ModSource::sequence1) + r), seq.value(r));
+    if (!e.gateOn && !e.gateOff) return;
+    // a step plays the note the keys last gave (or middle C) on the voices sounding it, or the first
+    bool any = false;
+    for (Voice& v : voices) any = any || v.active();
+    for (int i = 0; i < voiceCount; i++) {
+        Voice& v = voices[i];
+        if (any ? !v.active() : i != 0) continue;
+        if (e.gateOn) v.noteOn(v.note(), lastVelocity);
+        else if (!(seq.keysTrigger() && seq.held() > 0)) v.noteOff(v.note());   // a key still down holds it
+    }
+}
+
 void Engine::renderChannels(float* const* channels) {
+    runSequencer();
     for (int c = 0; c < outputChannels; c++)
         if (channels[c] != nullptr)
             for (int n = 0; n < audioBlock; n++) channels[c][n] = 0.0f;
@@ -124,17 +152,24 @@ void Engine::setExternalInput(const float* left, const float* right) {
 void Engine::noteOn(std::uint8_t note, std::uint8_t velocity) {
     if (velocity == 0) { noteOff(note); return; }
     const int at = chain.assign(note, velocity);
-    if (at >= 0 && at < voiceCount) voices[at].noteOn(note, velocity);
+    if (at < 0 || at >= voiceCount) return;
+    lastVelocity = velocity;
+    // Trigger Select: the key gates the envelopes, or only gives the steps their note
+    if (seq.keyDown()) voices[at].noteOn(note, velocity);
+    else voices[at].setNote(note, velocity);
 }
 
 void Engine::noteOff(std::uint8_t note) {
     const int at = chain.release(note);
-    if (at >= 0 && at < voiceCount) voices[at].noteOff(note);
+    if (at < 0 || at >= voiceCount) return;
+    seq.keyUp();
+    if (seq.keysTrigger()) voices[at].noteOff(note);   // otherwise the step's gate ends it
 }
 
 void Engine::allNotesOff() {
     for (Voice& v : voices) v.noteOff(v.note());
     chain.reset();
+    seq.keysReleased();
 }
 
 Voice& Engine::voice(int index) {
@@ -148,6 +183,7 @@ int Engine::activeVoices() const {
 }
 
 void Engine::renderBlock(float* left, float* right) {
+    runSequencer();
     for (int n = 0; n < audioBlock; n++) left[n] = right[n] = 0.0f;
 
     const bool processingInput = externalLeft != nullptr;

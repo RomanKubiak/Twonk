@@ -16,17 +16,33 @@ void text(ImVec2 pos, const char* text, float fontSize, ImU32 color)
     ImGui::GetWindowDrawList()->AddText(ImGui::GetFont(), fontSize, pos, color, text);
 }
 
+std::string fitted(const char* text, float fontSize, float room)
+{
+    // a box too small to mean anything (or none given) leaves the text as it is
+    if (room < 12.0f || textSize(text, fontSize).x <= room + 0.5f) return text;
+    std::string shown(text);
+    const float dots = textSize("...", fontSize).x;
+    while (!shown.empty() && textSize(shown.c_str(), fontSize).x + dots > room) {
+        shown.pop_back();
+        while (!shown.empty() && (static_cast<unsigned char>(shown.back()) & 0xC0) == 0x80) shown.pop_back();   // whole UTF-8 characters
+    }
+    while (!shown.empty() && shown.back() == ' ') shown.pop_back();
+    return shown + "...";
+}
+
 void textCentered(ImVec2 min, ImVec2 max, const char* text, float fontSize, ImU32 color)
 {
-    const ImVec2 size = textSize(text, fontSize);
+    const std::string shown = fitted(text, fontSize, max.x - min.x);
+    const ImVec2 size = textSize(shown.c_str(), fontSize);
     widgets::text(ImVec2(std::floor((min.x + max.x - size.x) * 0.5f), std::floor((min.y + max.y - size.y) * 0.5f)),
-                  text, fontSize, color);
+                  shown.c_str(), fontSize, color);
 }
 
 void textLeft(ImVec2 min, ImVec2 max, const char* text, float fontSize, ImU32 color)
 {
-    const ImVec2 size = textSize(text, fontSize);
-    widgets::text(ImVec2(min.x, std::floor((min.y + max.y - size.y) * 0.5f)), text, fontSize, color);
+    const std::string shown = fitted(text, fontSize, max.x - min.x);
+    const ImVec2 size = textSize(shown.c_str(), fontSize);
+    widgets::text(ImVec2(min.x, std::floor((min.y + max.y - size.y) * 0.5f)), shown.c_str(), fontSize, color);
 }
 
 void textVertical(ImVec2 min, ImVec2 max, const char* text, float fontSize, ImU32 color)

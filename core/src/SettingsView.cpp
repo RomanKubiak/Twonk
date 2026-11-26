@@ -307,14 +307,54 @@ float SettingsView::drawMidi(ImVec2 pos, float width)
         return at.y;
     }
     bool changed = false;
+    // NAME: a device's own name, typed on the keyboard, in place of the list
+    if (!renaming.empty()) {
+        widgets::textLeft(at, ImVec2(at.x + width, at.y + Theme::px(24.0f)), ("NAME FOR  " + MidiHub::displayName(renaming)).c_str(), Theme::px(14.0f),
+                          Theme::ink(Theme::textAlpha));
+        at.y += Theme::px(30.0f);
+        const float kw = std::min(width, Theme::px(560.0f)), kh = Theme::px(330.0f);
+        widgets::textKeyboard(at, ImVec2(kw, kh), renameText);
+        const float bx = at.x + kw + Theme::px(16.0f), bwide = Theme::px(150.0f), bh = Theme::px(44.0f);
+        const auto finish = [&](const std::string& name) {
+            const int s = claim(renaming);
+            if (s >= 0) prefs.set(MidiHub::deviceKey(s, ".name"), name), changed = true;
+            renaming.clear();
+        };
+        ImGui::SetCursorScreenPos(ImVec2(bx, at.y));
+        if (widgets::button("rsave", "SAVE", ImVec2(bwide, bh), true)) {
+            std::string name = renameText;
+            for (char& c : name) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+            finish(name);
+        }
+        ImGui::SetCursorScreenPos(ImVec2(bx, at.y + bh + Theme::px(8.0f)));
+        if (widgets::button("rdefault", "DEFAULT", ImVec2(bwide, bh))) finish("");
+        ImGui::SetCursorScreenPos(ImVec2(bx, at.y + 2.0f * (bh + Theme::px(8.0f))));
+        if (widgets::button("rcancel", "CANCEL", ImVec2(bwide, bh))) renaming.clear();
+        at.y += kh + Theme::px(8.0f);
+        if (changed && hooks.midiDevicesChanged)
+            hooks.midiDevicesChanged();
+        return at.y;
+    }
     const std::string clockIn = prefs.get(MidiHub::clockInKey);
     for (std::size_t i = 0; i < list.size(); ++i) {
         const Device& d = list[i];
         ImGui::PushID(static_cast<int>(i));
         ImGui::GetWindowDrawList()->AddRectFilled(at, ImVec2(at.x + width, at.y + rowH), Theme::ink(Theme::idleAlpha * 0.5f), Theme::px(4.0f));
-        std::string shown = d.name + (d.present ? "" : "   (not connected)");
-        widgets::textLeft(ImVec2(at.x + Theme::px(10.0f), at.y), ImVec2(outX - gap, at.y + rowH), shown.c_str(), Theme::px(14.0f),
+        // its own name if it has one, else the port's, shortened; NAME sets one
+        const int slot = slotOf(d.name);
+        const std::string custom = slot >= 0 ? prefs.get(MidiHub::deviceKey(slot, ".name")) : std::string();
+        std::string shown = custom.empty() ? MidiHub::displayName(d.name) : custom + "  (" + MidiHub::displayName(d.name) + ")";
+        if (!d.present) shown += "   (not connected)";
+        const float nameW = Theme::px(84.0f);
+        const float nameX = outX - Theme::px(20.0f) - nameW;
+        widgets::textLeft(ImVec2(at.x + Theme::px(10.0f), at.y), ImVec2(nameX - gap, at.y + rowH), shown.c_str(), Theme::px(14.0f),
                           Theme::ink(d.present ? Theme::textAlpha : Theme::labelAlpha));
+        ImGui::SetCursorScreenPos(ImVec2(nameX, at.y + Theme::px(3.0f)));
+        if (widgets::button("name", "NAME", ImVec2(nameW, rowH - Theme::px(6.0f)), !custom.empty())) {
+            renaming = d.name;
+            renameText = custom;
+            for (char& c : renameText) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        }
         const auto toggle = [&](const char* id, const char* text, float x, const char* field, bool enabled) {
             const bool on = flag(d.name, field);
             ImGui::SetCursorScreenPos(ImVec2(x, at.y + Theme::px(3.0f)));

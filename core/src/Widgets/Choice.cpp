@@ -97,6 +97,11 @@ void drawSearchKeys(ImVec2 pos, ImVec2 size, std::string& query)
 
 }  // namespace
 
+void textKeyboard(ImVec2 pos, ImVec2 size, std::string& text)
+{
+    drawSearchKeys(pos, size, text);
+}
+
 bool choice(const char* id, const char* title, int& index, int count, const ChoiceName& name,
             ImVec2 size, bool wrap)
 {
