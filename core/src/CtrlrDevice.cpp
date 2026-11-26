@@ -477,6 +477,8 @@ std::unique_ptr<Device> load(const std::string& path, std::string& error)
         d->model = dev.value("model", "");
         d->channel = std::clamp(dev.value("channel", 1), 1, 16);
         d->programs = std::max(0, dev.value("programs", 0));
+        d->banks = std::clamp(dev.value("banks", 0), 0, 128);
+        d->bankCc = std::clamp(dev.value("bankCc", 0), 0, 127);
         d->port = dev.value("port", "");
         d->channelPerInstance = dev.value("channelPerInstance", false);
 

@@ -7,7 +7,9 @@
     "manufacturer": "Dave Smith Instruments",
     "model": "Evolver (desktop / rack / PE)",
     "channel": 1,
-    "programs": 128
+    "programs": 128,
+    "banks": 4,
+    "bankCc": 32
   },
   "midi": {
     "parameters": [
@@ -21430,7 +21432,7 @@
       "2_4_pole": "showPoles(value)",
       "grunge": "showGrunge(value)"
     },
-    "onProgramIn": "-- a program picked on the Evolver: ask for its edit buffer, which onSysex puts on the panel\nmidi.send{0xF0, 0x01, 0x20, 0x01, 0x06, 0xF7}\nui.display(2, 'program ' .. (value + 1) .. ' from the Evolver')",
-    "onSysex": "if bytes[2] ~= 0x01 or bytes[3] ~= 0x20 or bytes[4] ~= 0x01 then return end\nlocal kind = bytes[5]\nif kind == 0x01 and #bytes >= 9 then        -- a knob turned on the Evolver (MIDI Xmit ALL)\n  local id = evoMap().prog[bytes[6]]\n  if id then param.update(id, bytes[7] | (bytes[8] << 4)) end\nelseif kind == 0x08 and #bytes >= 9 then    -- a sequencer step\n  local id = evoMap().seq[bytes[6]]\n  if id then param.update(id, bytes[7] | (bytes[8] << 4)) end\nelseif kind == 0x03 then                    -- the edit buffer: the program it plays now\n  evoProgram(evoUnpack(bytes, 6, #bytes - 1))\nend"
+    "onProgramIn": "-- a program chosen, on the Evolver or here: ask for its edit buffer, which onSysex puts on the panel\nmidi.send{0xF0, 0x01, 0x20, 0x01, 0x06, 0xF7}\nui.display(2, 'program ' .. (value + 1) .. ': asking the Evolver')",
+    "onSysex": "if bytes[2] ~= 0x01 or bytes[3] ~= 0x20 or bytes[4] ~= 0x01 then return end\nlocal kind = bytes[5]\nif kind == 0x01 and #bytes >= 9 then        -- a knob turned on the Evolver (MIDI Xmit ALL)\n  local id = evoMap().prog[bytes[6]]\n  if id then param.update(id, bytes[7] | (bytes[8] << 4)) end\nelseif kind == 0x08 and #bytes >= 9 then    -- a sequencer step\n  local id = evoMap().seq[bytes[6]]\n  if id then param.update(id, bytes[7] | (bytes[8] << 4)) end\nelseif kind == 0x03 then                    -- the edit buffer: the program it plays now\n  evoProgram(evoUnpack(bytes, 6, #bytes - 1))\n  ui.display(2, 'program received from the Evolver')\nend"
   }
 }

@@ -100,6 +100,7 @@ private:
         long long lastTick = -1;            ///< what its onTick hook last saw
         int look = 0;                       ///< into the device's looks
         int preset = 0;                     ///< the preset its picker shows
+        int bank = 0;                       ///< the program bank (when the device has banks)
         std::string input;                  ///< MIDI IN: the port the device's own MIDI comes in on, "" for none
         std::map<int, int> received;        ///< values the device reported, not to be sent back to it
         int receivedProgram = -1;           ///< likewise its Program Change

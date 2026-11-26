@@ -227,8 +227,19 @@ void CtrlrView::apply(const Parameter& param)
     Instance* in = instanceOf(param);
     if (!in) return;
     if (param.role() == ParamRole::ctrlrProgram) {
-        if (in->receivedProgram == param.intValue()) in->receivedProgram = -1;   // it came from the device
-        else hub.send(in->destination, ctrlr::Device::programChange(param.intValue(), in->channel));
+        if (in->receivedProgram == param.intValue()) {
+            in->receivedProgram = -1;   // it came from the device (whose onProgramIn has run)
+        } else {
+            const ctrlr::Device& dv = *devices[static_cast<std::size_t>(in->device)];
+            if (dv.banks > 1)
+                hub.send(in->destination, {static_cast<unsigned char>(0xB0 | ((in->channel - 1) & 15)), static_cast<unsigned char>(dv.bankCc),
+                                           static_cast<unsigned char>(std::clamp(in->bank, 0, dv.banks - 1))});
+            hub.send(in->destination, ctrlr::Device::programChange(param.intValue(), in->channel));
+            // chosen here: the device's values change with it, so the hook asks for them as
+            // it does when the program is chosen on the device
+            const ctrlr::Device& d = *devices[static_cast<std::size_t>(in->device)];
+            if (d.onProgramIn >= 0 && !in->input.empty()) runHook(static_cast<int>(in - instances.data()), d.onProgramIn, param.intValue());
+        }
     } else if (const auto r = in->received.find(param.index()); r != in->received.end() && r->second == param.intValue()) {
         in->received.erase(r);   // the device's own value: not back to it
     } else {
@@ -280,6 +291,7 @@ void CtrlrView::loadState()
             in.octave = s.value("octave", 2);
             in.clock = s.value("clock", false);
             in.input = s.value("input", "");
+            in.bank = s.value("bank", 0);
             in.look = std::clamp(s.value("look", 0), 0, std::max(0, static_cast<int>(d.looks.size()) - 1));
             in.preset = std::max(0, s.value("preset", 0));
             if (s.contains("vars"))
@@ -313,7 +325,7 @@ void CtrlrView::saveState()
         const std::size_t underscore = in.key.rfind('_');
         nlohmann::json s = {{"device", d.id}, {"number", std::atoi(in.key.c_str() + underscore + 1)}, {"destination", in.destination},
                             {"channel", in.channel}, {"program", in.program ? in.program->intValue() : 0}, {"page", in.page},
-                            {"noteMap", in.noteMap}, {"octave", in.octave}, {"vars", in.vars}, {"clock", in.clock}, {"input", in.input},
+                            {"noteMap", in.noteMap}, {"octave", in.octave}, {"vars", in.vars}, {"clock", in.clock}, {"input", in.input}, {"bank", in.bank},
                             {"look", in.look}, {"preset", in.preset}};
         nlohmann::json values = nlohmann::json::object();
         for (std::size_t p = 0; p < d.params.size(); ++p) values[d.params[p].id] = in.params[p]->intValue();
@@ -372,9 +384,16 @@ void CtrlrView::draw(ImVec2 pos, ImVec2 size)
     Instance& in = instances[static_cast<std::size_t>(current)];
     const ctrlr::Device& dev = *devices[static_cast<std::size_t>(in.device)];
 
-    // the second row: where this instance sends, its program, its pages
+    // the second row: where this instance sends, its program, its pages - flowing on to more
+    // rows where the screen is narrow (a box that does not fit starts the next one)
     y += ctlH + gap;
     x = pos.x + pad;
+    const auto fit = [&](float w) {
+        if (x > pos.x + pad && x + w > pos.x + size.x - pad) {
+            y += ctlH + gap;
+            x = pos.x + pad;
+        }
+    };
     ImGui::PushID(current);
     {
         int to = in.destination;
@@ -390,21 +409,39 @@ void CtrlrView::draw(ImVec2 pos, ImVec2 size)
         if (widgets::choice("chan", "CHANNEL", ch, 16, [](int i) { return "CH " + std::to_string(i + 1); }, ImVec2(Theme::px(130.0f), ctlH)))
             in.channel = ch + 1, dirty = true;
         x += Theme::px(130.0f) + gap;
+        if (in.program && dev.banks > 1) {   // the bank: the program again with it, and its values asked for
+            int bank = std::clamp(in.bank, 0, dev.banks - 1);
+            fit(Theme::px(150.0f));
+            ImGui::SetCursorScreenPos(ImVec2(x, y));
+            if (widgets::choice("bank", "BANK", bank, dev.banks, [](int i) { return "BANK " + std::to_string(i + 1); }, ImVec2(Theme::px(150.0f), ctlH))) {
+                in.bank = bank;
+                touched();
+                if (in.destination != MidiHub::off) {
+                    hub.send(in.destination, {static_cast<unsigned char>(0xB0 | ((in.channel - 1) & 15)), static_cast<unsigned char>(dev.bankCc), static_cast<unsigned char>(bank)});
+                    hub.send(in.destination, ctrlr::Device::programChange(in.program->intValue(), in.channel));
+                }
+                if (dev.onProgramIn >= 0 && !in.input.empty()) runHook(current, dev.onProgramIn, in.program->intValue());
+            }
+            x += Theme::px(150.0f) + gap;
+        }
         if (in.program) {   // a parameter: App sends the change
             int prog = std::clamp(in.program->intValue(), 0, dev.programs - 1);
+            fit(Theme::px(150.0f));
             ImGui::SetCursorScreenPos(ImVec2(x, y));
-            if (widgets::choice("prog", "PROGRAM", prog, dev.programs, [](int i) { return "PROG " + std::to_string(i); }, ImVec2(Theme::px(150.0f), ctlH)))
+            if (widgets::choice("prog", "PROGRAM", prog, dev.programs, [](int i) { return "PROG " + std::to_string(i + 1); }, ImVec2(Theme::px(150.0f), ctlH)))
                 in.program->set(static_cast<float>(prog));
             x += Theme::px(150.0f) + gap;
         }
         if (!dev.noteMaps.empty()) {
             int map = std::clamp(in.noteMap, 0, static_cast<int>(dev.noteMaps.size()) - 1);
+            fit(Theme::px(140.0f));
             ImGui::SetCursorScreenPos(ImVec2(x, y));
             if (widgets::choice("notemap", "NOTE MAP", map, static_cast<int>(dev.noteMaps.size()), [&dev](int i) { return dev.noteMaps[static_cast<std::size_t>(i)]; },
                                 ImVec2(Theme::px(140.0f), ctlH)))
                 in.noteMap = map, dirty = true;
             x += Theme::px(140.0f) + gap;
         }
+        fit(Theme::px(130.0f));
         ImGui::SetCursorScreenPos(ImVec2(x, y));
         if (widgets::button("clock", "MIDI CLOCK", ImVec2(Theme::px(130.0f), ctlH), in.clock)) {
             in.clock = !in.clock;
@@ -413,12 +450,14 @@ void CtrlrView::draw(ImVec2 pos, ImVec2 size)
             if (d.vars.count("sync")) setVar(current, "sync", in.clock ? 1 : 0);
         }
         x += Theme::px(130.0f) + gap;
+        fit(Theme::px(120.0f));
         ImGui::SetCursorScreenPos(ImVec2(x, y));
         if (widgets::button("sendall", "SEND ALL", ImVec2(Theme::px(120.0f), ctlH))) sendAll(in);
         x += Theme::px(120.0f) + gap * 2.0f;
         // its look: the same panel in other colours
         if (dev.looks.size() > 1) {
             int look = std::clamp(in.look, 0, static_cast<int>(dev.looks.size()) - 1);
+            fit(Theme::px(160.0f));
             ImGui::SetCursorScreenPos(ImVec2(x, y));
             if (widgets::choice("look", "LOOK", look, static_cast<int>(dev.looks.size()), [&dev](int i) { return "LOOK " + dev.looks[static_cast<std::size_t>(i)].name; },
                                 ImVec2(Theme::px(160.0f), ctlH))) {
@@ -427,15 +466,6 @@ void CtrlrView::draw(ImVec2 pos, ImVec2 size)
                 startInstance(current);   // hooks that colour things by the look
             }
             x += Theme::px(160.0f) + gap;
-        }
-        // MIDI IN, presets and pages: a row of their own when they do not fit after the rest (the
-        // 5" panel), or they would be off the screen
-        {
-            const float want = Theme::px(210.0f + 250.0f + 80.0f + 80.0f + 160.0f) + gap * 8.0f;
-            if (x + want > pos.x + size.x - pad) {
-                y += ctlH + gap;
-                x = pos.x + pad;
-            }
         }
         // MIDI IN: where the device's own MIDI comes in - its knobs, its programs, its dumps
         {
@@ -447,6 +477,7 @@ void CtrlrView::draw(ImVec2 pos, ImVec2 size)
                 if (!in.input.empty() && samePort(p, in.input)) pick = static_cast<int>(items.size()) - 1;
             }
             if (!in.input.empty() && pick == 0) items.push_back(in.input), pick = static_cast<int>(items.size()) - 1;   // not plugged in now
+            fit(Theme::px(210.0f));
             ImGui::SetCursorScreenPos(ImVec2(x, y));
             if (widgets::choice("src", "MIDI IN", pick, static_cast<int>(items.size()),
                                 [&items](int i) { return i == 0 ? std::string("MIDI IN OFF") : "IN " + MidiHub::displayName(items[static_cast<std::size_t>(i)]); },
@@ -462,6 +493,7 @@ void CtrlrView::draw(ImVec2 pos, ImVec2 size)
             const int count = static_cast<int>(dev.presets.size());
             int pick = std::clamp(in.preset, 0, std::max(0, count - 1));
             const float pw = Theme::px(250.0f), bw = Theme::px(80.0f);
+            fit(pw + 3.0f * bw + 3.0f * gap);   // the picker and its three keys together
             ImGui::SetCursorScreenPos(ImVec2(x, y));
             if (count == 0) {
                 widgets::button("nopreset", "NO PRESETS", ImVec2(pw, ctlH), false, true);
@@ -494,9 +526,14 @@ void CtrlrView::draw(ImVec2 pos, ImVec2 size)
         // the pages: a tab each while they fit, else one choice
         float tabsW = 0.0f;
         for (const ctrlr::Page& pg : dev.pages) tabsW += std::max(Theme::px(100.0f), ImGui::CalcTextSize(pg.name.c_str()).x + Theme::px(24.0f)) + gap;
-        const bool asChoice = x + tabsW > pos.x + size.x - pad;
+        bool asChoice = x + tabsW > pos.x + size.x - pad;
+        if (asChoice && dev.pages.size() > 1 && tabsW <= size.x - 2.0f * pad) {   // a row of their own takes the tabs
+            fit(tabsW);
+            asChoice = false;
+        }
         if (dev.pages.size() > 1 && asChoice) {
             int pg = in.page;
+            fit(Theme::px(200.0f));
             ImGui::SetCursorScreenPos(ImVec2(x, y));
             const float cw = std::max(Theme::px(160.0f), pos.x + size.x - pad - x);
             if (widgets::choice("pagepick", "PAGE", pg, static_cast<int>(dev.pages.size()), [&dev](int i) { return dev.pages[static_cast<std::size_t>(i)].name; },
@@ -1472,6 +1509,10 @@ void CtrlrView::receive(int index, const std::vector<unsigned char>& m)
     };
     if ((status & 0xF0) == 0xB0 && m.size() >= 3) {
         const int cc = m[1], v = m[2];
+        if (d.banks > 1 && cc == d.bankCc && in.program) {   // its bank: the Program Change after it follows
+            if (v < d.banks && in.bank != v) in.bank = v, touched();
+            return;
+        }
         if (cc == 99 || cc == 101) in.nrpn[0] = v, in.rpn = cc == 101;
         else if (cc == 98 || cc == 100) in.nrpn[1] = v, in.rpn = cc == 100;
         else if ((cc == 6 || cc == 38) && in.nrpn[0] >= 0 && in.nrpn[1] >= 0) {

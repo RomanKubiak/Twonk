@@ -18,7 +18,8 @@ struct lua_State;
 ///
 ///     {
 ///       "format": "ctrlr6", "version": 1,
-///       "device": { "id", "name", "manufacturer", "model", "channel" (default 1), "programs" (0: none) },
+///       "device": { "id", "name", "manufacturer", "model", "channel" (default 1), "programs" (0: none),
+///                   "banks" (0: none), "bankCc" (the controller that selects one, 0 - banks-1; default 0) },
 ///       "midi": {
 ///         "parameters": [
 ///           { "id", "name", "type": "cc" | "cc14" | "nrpn" | "rpn" | "program" | "pitchbend" | "sysex",
@@ -62,7 +63,8 @@ struct lua_State;
 ///
 /// MIDI from the device (an instance's MIDI IN): its CC, NRPN and RPN on the instance's channel
 /// set the parameters that send them, without sending them back; "onProgramIn" runs (with
-/// `value`) on a Program Change from it, "onSysex" on each SysEx message (with `bytes`, a table
+/// `value`) on a Program Change from it - and on one chosen on the panel while the instance has
+/// a MIDI IN, as the device's values change with it - "onSysex" on each SysEx message (with `bytes`, a table
 /// of the whole message, F0 to F7). param.update(id, v) sets a value as the device reported it
 /// (not sent back), and param.list() gives every parameter as { id, number, type, kind, min,
 /// max } - kind is the fifth byte of a static SysEx message (the device's message kind), else -1.
@@ -228,6 +230,7 @@ public:
     std::string path, dir;               ///< the file, and the directory its resources are in
     std::string id, name, manufacturer, model;
     int channel = 1, programs = 0;
+    int banks = 0, bankCc = 0;           ///< program banks, and the CC choosing one (sent before each Program Change)
     std::string port;                    ///< "oddy" | "evo": where a new instance sends, "" for nowhere yet
     bool channelPerInstance = false;     ///< instance N on channel N (the board's voices)
     std::vector<Param> params;

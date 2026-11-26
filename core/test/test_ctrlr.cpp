@@ -261,6 +261,7 @@ int main()
         // its MIDI IN: a Program Change asks for the edit buffer, and the dump that comes back
         // (here the factory set's bank 1 program 1, as an edit buffer) lands on every parameter
         CHECK(evo->onProgramIn >= 0 && evo->onSysex >= 0);
+        CHECK(evo->banks == 4 && evo->bankCc == 32);   // Bank Select: CC 32, banks 1 - 4
         evo->run(evo->onProgramIn, host, 0);
         CHECK(!host.sent.empty() && (host.sent.back() == Bytes{0xF0, 0x01, 0x20, 0x01, 0x06, 0xF7}));
         std::ifstream f("../../evolver/resources/Evolver_Programs_All_3-0.syx", std::ios::binary);
