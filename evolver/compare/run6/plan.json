@@ -1,0 +1,817 @@
+{
+ "segments": [
+  {
+   "test": "channels",
+   "label": "evolver",
+   "value": 1,
+   "on": 1050,
+   "off": 1650,
+   "ports": [
+    1
+   ],
+   "end": 2250,
+   "metric": null
+  },
+  {
+   "test": "channels",
+   "label": "teensy",
+   "value": 2,
+   "on": 2250,
+   "off": 2850,
+   "ports": [
+    0
+   ],
+   "end": 3450,
+   "metric": null
+  },
+  {
+   "test": "vca_attack",
+   "label": "VCA Env Attack",
+   "value": 0,
+   "on": 4380,
+   "off": 7380,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 7880,
+   "metric": "attack"
+  },
+  {
+   "test": "vca_attack",
+   "label": "VCA Env Attack",
+   "value": 10,
+   "on": 7960,
+   "off": 10960,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 11460,
+   "metric": "attack"
+  },
+  {
+   "test": "vca_attack",
+   "label": "VCA Env Attack",
+   "value": 20,
+   "on": 11540,
+   "off": 14540,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 15040,
+   "metric": "attack"
+  },
+  {
+   "test": "vca_attack",
+   "label": "VCA Env Attack",
+   "value": 30,
+   "on": 15120,
+   "off": 18120,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 18620,
+   "metric": "attack"
+  },
+  {
+   "test": "vca_attack",
+   "label": "VCA Env Attack",
+   "value": 40,
+   "on": 18700,
+   "off": 21700,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 22200,
+   "metric": "attack"
+  },
+  {
+   "test": "vca_attack",
+   "label": "VCA Env Attack",
+   "value": 50,
+   "on": 22280,
+   "off": 25280,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 25780,
+   "metric": "attack"
+  },
+  {
+   "test": "vca_attack",
+   "label": "VCA Env Attack",
+   "value": 60,
+   "on": 25860,
+   "off": 28860,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 29360,
+   "metric": "attack"
+  },
+  {
+   "test": "vca_attack",
+   "label": "VCA Env Attack",
+   "value": 70,
+   "on": 29440,
+   "off": 32440,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 32940,
+   "metric": "attack"
+  },
+  {
+   "test": "vca_attack",
+   "label": "VCA Env Attack",
+   "value": 80,
+   "on": 33020,
+   "off": 36020,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 36520,
+   "metric": "attack"
+  },
+  {
+   "test": "vca_attack",
+   "label": "VCA Env Attack",
+   "value": 90,
+   "on": 36600,
+   "off": 39600,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 40100,
+   "metric": "attack"
+  },
+  {
+   "test": "vca_decay",
+   "label": "VCA Env Decay (sustain 0)",
+   "value": 0,
+   "on": 41030,
+   "off": 44030,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 44430,
+   "metric": "decay"
+  },
+  {
+   "test": "vca_decay",
+   "label": "VCA Env Decay (sustain 0)",
+   "value": 10,
+   "on": 44510,
+   "off": 47510,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 47910,
+   "metric": "decay"
+  },
+  {
+   "test": "vca_decay",
+   "label": "VCA Env Decay (sustain 0)",
+   "value": 20,
+   "on": 47990,
+   "off": 50990,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 51390,
+   "metric": "decay"
+  },
+  {
+   "test": "vca_decay",
+   "label": "VCA Env Decay (sustain 0)",
+   "value": 30,
+   "on": 51470,
+   "off": 54470,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 54870,
+   "metric": "decay"
+  },
+  {
+   "test": "vca_decay",
+   "label": "VCA Env Decay (sustain 0)",
+   "value": 40,
+   "on": 54950,
+   "off": 57950,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 58350,
+   "metric": "decay"
+  },
+  {
+   "test": "vca_decay",
+   "label": "VCA Env Decay (sustain 0)",
+   "value": 50,
+   "on": 58430,
+   "off": 61430,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 61830,
+   "metric": "decay"
+  },
+  {
+   "test": "vca_decay",
+   "label": "VCA Env Decay (sustain 0)",
+   "value": 60,
+   "on": 61910,
+   "off": 64910,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 65310,
+   "metric": "decay"
+  },
+  {
+   "test": "vca_decay",
+   "label": "VCA Env Decay (sustain 0)",
+   "value": 70,
+   "on": 65390,
+   "off": 68390,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 68790,
+   "metric": "decay"
+  },
+  {
+   "test": "vca_decay",
+   "label": "VCA Env Decay (sustain 0)",
+   "value": 80,
+   "on": 68870,
+   "off": 71870,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 72270,
+   "metric": "decay"
+  },
+  {
+   "test": "vca_decay",
+   "label": "VCA Env Decay (sustain 0)",
+   "value": 90,
+   "on": 72350,
+   "off": 75350,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 75750,
+   "metric": "decay"
+  },
+  {
+   "test": "vca_release",
+   "label": "VCA Env Release",
+   "value": 0,
+   "on": 76680,
+   "off": 77180,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 80180,
+   "metric": "release"
+  },
+  {
+   "test": "vca_release",
+   "label": "VCA Env Release",
+   "value": 10,
+   "on": 80260,
+   "off": 80760,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 83760,
+   "metric": "release"
+  },
+  {
+   "test": "vca_release",
+   "label": "VCA Env Release",
+   "value": 20,
+   "on": 83840,
+   "off": 84340,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 87340,
+   "metric": "release"
+  },
+  {
+   "test": "vca_release",
+   "label": "VCA Env Release",
+   "value": 30,
+   "on": 87420,
+   "off": 87920,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 90920,
+   "metric": "release"
+  },
+  {
+   "test": "vca_release",
+   "label": "VCA Env Release",
+   "value": 40,
+   "on": 91000,
+   "off": 91500,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 94500,
+   "metric": "release"
+  },
+  {
+   "test": "vca_release",
+   "label": "VCA Env Release",
+   "value": 50,
+   "on": 94580,
+   "off": 95080,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 98080,
+   "metric": "release"
+  },
+  {
+   "test": "vca_release",
+   "label": "VCA Env Release",
+   "value": 60,
+   "on": 98160,
+   "off": 98660,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 101660,
+   "metric": "release"
+  },
+  {
+   "test": "vca_release",
+   "label": "VCA Env Release",
+   "value": 70,
+   "on": 101740,
+   "off": 102240,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 105240,
+   "metric": "release"
+  },
+  {
+   "test": "vca_release",
+   "label": "VCA Env Release",
+   "value": 80,
+   "on": 105320,
+   "off": 105820,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 108820,
+   "metric": "release"
+  },
+  {
+   "test": "vca_release",
+   "label": "VCA Env Release",
+   "value": 90,
+   "on": 108900,
+   "off": 109400,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 112400,
+   "metric": "release"
+  },
+  {
+   "test": "lfo_rate",
+   "label": "LFO 1 Frequency (on the VCA)",
+   "value": 30,
+   "on": 113330,
+   "off": 115830,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 116130,
+   "metric": "lfo"
+  },
+  {
+   "test": "lfo_rate",
+   "label": "LFO 1 Frequency (on the VCA)",
+   "value": 50,
+   "on": 116210,
+   "off": 118710,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 119010,
+   "metric": "lfo"
+  },
+  {
+   "test": "lfo_rate",
+   "label": "LFO 1 Frequency (on the VCA)",
+   "value": 70,
+   "on": 119090,
+   "off": 121590,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 121890,
+   "metric": "lfo"
+  },
+  {
+   "test": "lfo_rate",
+   "label": "LFO 1 Frequency (on the VCA)",
+   "value": 90,
+   "on": 121970,
+   "off": 124470,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 124770,
+   "metric": "lfo"
+  },
+  {
+   "test": "lfo_rate",
+   "label": "LFO 1 Frequency (on the VCA)",
+   "value": 110,
+   "on": 124850,
+   "off": 127350,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 127650,
+   "metric": "lfo"
+  },
+  {
+   "test": "lfo_rate",
+   "label": "LFO 1 Frequency (on the VCA)",
+   "value": 130,
+   "on": 127730,
+   "off": 130230,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 130530,
+   "metric": "lfo"
+  },
+  {
+   "test": "lfo_rate",
+   "label": "LFO 1 Frequency (on the VCA)",
+   "value": 150,
+   "on": 130610,
+   "off": 133110,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 133410,
+   "metric": "lfo"
+  },
+  {
+   "test": "delay_time",
+   "label": "Delay 1 Time",
+   "value": 10,
+   "on": 134340,
+   "off": 134370,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 135970,
+   "metric": "echo"
+  },
+  {
+   "test": "delay_time",
+   "label": "Delay 1 Time",
+   "value": 30,
+   "on": 136050,
+   "off": 136080,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 137680,
+   "metric": "echo"
+  },
+  {
+   "test": "delay_time",
+   "label": "Delay 1 Time",
+   "value": 50,
+   "on": 137760,
+   "off": 137790,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 139390,
+   "metric": "echo"
+  },
+  {
+   "test": "delay_time",
+   "label": "Delay 1 Time",
+   "value": 70,
+   "on": 139470,
+   "off": 139500,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 141100,
+   "metric": "echo"
+  },
+  {
+   "test": "delay_time",
+   "label": "Delay 1 Time",
+   "value": 90,
+   "on": 141180,
+   "off": 141210,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 142810,
+   "metric": "echo"
+  },
+  {
+   "test": "delay_time",
+   "label": "Delay 1 Time",
+   "value": 110,
+   "on": 142890,
+   "off": 142920,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 144520,
+   "metric": "echo"
+  },
+  {
+   "test": "delay_time",
+   "label": "Delay 1 Time",
+   "value": 130,
+   "on": 144600,
+   "off": 144630,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 146230,
+   "metric": "echo"
+  },
+  {
+   "test": "delay_time",
+   "label": "Delay 1 Time",
+   "value": 150,
+   "on": 146310,
+   "off": 146340,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 147940,
+   "metric": "echo"
+  }
+ ],
+ "tests": [
+  "channels",
+  "vca_attack",
+  "vca_decay",
+  "vca_release",
+  "lfo_rate",
+  "delay_time"
+ ],
+ "duration": 151,
+ "base": [
+  36,
+  50,
+  0,
+  50,
+  36,
+  50,
+  0,
+  50,
+  36,
+  50,
+  0,
+  0,
+  36,
+  50,
+  0,
+  0,
+  164,
+  99,
+  0,
+  50,
+  50,
+  30,
+  0,
+  0,
+  0,
+  100,
+  0,
+  50,
+  100,
+  10,
+  0,
+  80,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  50,
+  50,
+  30,
+  0,
+  37,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  120,
+  6,
+  0,
+  0,
+  2,
+  4,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  99,
+  0,
+  0,
+  99,
+  0,
+  50,
+  0,
+  50,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "when": "2026-11-27 18:43"
+}

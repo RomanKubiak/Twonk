@@ -47,13 +47,31 @@ int main(int argc, char** argv)
         if (eq != std::string::npos) engine.setProgramParam(std::atoi(a.substr(0, eq).c_str()), std::atoi(a.substr(eq + 1).c_str()));
     }
     engine.noteOn(static_cast<std::uint8_t>(std::atoi(argv[2])), 100);
+    if (const char* blip = std::getenv("PROBE_BLIP")) {   // a short note, then the level every 10 ms
+        const int on = static_cast<int>(std::atof(blip) * 0.001f * fs / audioBlock);
+        std::vector<float> bl(audioBlock), br(audioBlock), all;
+        for (int b = 0; b < static_cast<int>(1.4f * fs / audioBlock); b++) {
+            if (b == on) engine.noteOff(static_cast<std::uint8_t>(std::atoi(argv[2])));
+            engine.renderBlock(bl.data(), br.data());
+            all.insert(all.end(), bl.begin(), bl.end());
+        }
+        const int frame = static_cast<int>(0.01f * fs);
+        for (std::size_t i = 0; i + frame <= all.size(); i += frame) {
+            double e = 0;
+            for (int k = 0; k < frame; k++) e += static_cast<double>(all[i + k]) * all[i + k];
+            std::printf("%.0f ", 10.0 * std::log10(e / frame + 1e-14));
+        }
+        std::puts("");
+        return 0;
+    }
     std::vector<float> l(audioBlock), r(audioBlock), out;
     const char* len = std::getenv("PROBE_SECONDS");   // the note's length (default 0.9 s); measured from 0.3 s
     const float seconds = len ? static_cast<float>(std::atof(len)) : 0.9f;
     const int blocks = static_cast<int>(seconds * fs / audioBlock);
     for (int b = 0; b < blocks; b++) {
         engine.renderBlock(l.data(), r.data());
-        out.insert(out.end(), l.begin(), l.end());
+        const bool right = std::getenv("PROBE_RIGHT") != nullptr;   // the right output instead
+        out.insert(out.end(), right ? r.begin() : l.begin(), right ? r.end() : l.end());
     }
     const std::size_t a = static_cast<std::size_t>((len ? seconds - 0.6f : 0.3f) * fs);
     double sum = 0;

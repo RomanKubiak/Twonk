@@ -44,14 +44,21 @@ float DelayLines::process(float in) {
         summed += (line[index] + frac * (line[next] - line[index])) * tapLevel[t];
     }
 
-    const float written = in + summed * feedbackToDelay;
+    // the unit's delay is 16-bit: a feedback that runs away clips there rather than growing for ever
+    float written = in + summed * feedbackToDelay;
+    written = written > 2.0f ? 2.0f : (written < -2.0f ? -2.0f : written);
     line[write] = written;
     write = write + 1 >= length ? 0 : write + 1;
 
     const bool sounding = written > 1e-6f || written < -1e-6f;
     quiet = sounding ? 0 : (quiet < length ? quiet + 1 : length);
 
-    filterReturn = summed * feedbackToFilter;
+    // Feedback 2 goes back into the analog filter, whose input is AC coupled: no DC through it, so
+    // the taps adding in phase at DC cannot latch the two loops together (program 6, bank 1, with
+    // three taps up and both feedbacks high, plays on the unit; without this it stuck at a rail)
+    const float back = summed * feedbackToFilter;
+    returnDc += 0.0013f * (back - returnDc);   // about 10 Hz at 48 kHz
+    filterReturn = back - returnDc;
     return summed;
 }
 

@@ -63,6 +63,7 @@ void Voice::init(float fsHz, const WaveBank* bank, const PpgTable* ppg) {
     // every trip around. Just under Nyquist, which is where their filters sit.
     // a gentle lowpass in the loop (the converters and the analog path): enough that one clean
     // square wins over a busy pattern, too little to dull it
+    digitalSmoothing = 1.0f - std::exp(-6.2831853f * 13000.0f / fs);
     feedbackLeft.setBandLimit(5000.0f);
     feedbackRight.setBandLimit(5000.0f);
     sounding = false;
@@ -209,6 +210,9 @@ Voice::Controls Voice::updateControls(int frames) {
                           + matrix.at(freqDest) * frequencyModOctaves * 12.0f;
         c.increment[i] = keyHz * std::exp2(semis / 12.0f) / fs;
         c.level[i] = oscLevelGain(p.level + matrix.at(levelDest));
+        // the digital oscillators reach the filter 8 dB hotter than the analog ones at the same
+        // level (measured: a sine at 50 is 10 dB over a saw at 50 on the unit, 2 dB in the model)
+        if (i >= 2) c.level[i] *= 2.5f;
     }
     for (int i = 0; i < 2; i++) {
         const auto widthDest = static_cast<ModDest>(static_cast<int>(ModDest::osc1Width) + i);
@@ -317,8 +321,13 @@ void Voice::renderBlock(float* left, float* right, const float* externalLeft,
             const float a2 = analog[1].render(c.increment[1], patchData.osc[1].wave, c.width[1]);
             if (patchData.osc[0].sync) analog[0].syncFrom(analog[1]);
             const float a1 = analog[0].render(c.increment[0], patchData.osc[0].wave, c.width[0]);
-            const float d3 = renderDigital(2, c.increment[2]);
-            const float d4 = renderDigital(3, c.increment[3]);
+            // the digital oscillators reach the analog section through the unit's DAC and its
+            // smoothing: the same waveshapes measure 10 - 19 % darker there (spectral centroid) than
+            // straight from the table, so a gentle lowpass (one pole, 13 kHz: 10 kHz overshot to 5 % dark)
+            smooth3 += digitalSmoothing * (renderDigital(2, c.increment[2]) - smooth3);
+            smooth4 += digitalSmoothing * (renderDigital(3, c.increment[3]) - smooth4);
+            const float d3 = smooth3;
+            const float d4 = smooth4;
             lastDigital[0] = d3;
             lastDigital[1] = d4;
 
@@ -349,9 +358,6 @@ void Voice::renderBlock(float* left, float* right, const float* externalLeft,
             float filteredLeft = lowpassLeft.process(sumLeft);
             float filteredRight = lowpassRight.process(sumRight);
 
-            // The delay is fed from here, summed to mono as the manual says.
-            const float echo = delay.process((filteredLeft + filteredRight) * 0.5f);
-
             float outLeft = (filteredLeft * c.panLeft + filteredRight * c.rightToLeft) * c.vca;
             float outRight = (filteredLeft * c.leftToRight + filteredRight * c.panRight) * c.vca;
             if (patchData.filter.highpassPlace == DistortionPlace::afterAmplifier) {
@@ -360,13 +366,17 @@ void Voice::renderBlock(float* left, float* right, const float* externalLeft,
             }
             loopTapLeft = outLeft;
             loopTapRight = outRight;
-            outLeft += echo;
-            outRight += echo;
 
+            // the manual's order: filter, amplifier, distortion, then the delay - fed from here,
+            // summed to mono, so it echoes only what the amplifier let through
             if (patchData.distortionPlace == DistortionPlace::afterAmplifier) {
                 outLeft = distortion.process(outLeft);
                 outRight = distortion.process(outRight);
             }
+            const float echo = delay.process((outLeft + outRight) * 0.5f);
+            tailPeak = std::fmax(tailPeak, std::fabs(echo));
+            outLeft += echo;
+            outRight += echo;
             outLeft = outputHack.process(outLeft);
             outRight = outputHack.process(outRight);
 
@@ -375,7 +385,17 @@ void Voice::renderBlock(float* left, float* right, const float* externalLeft,
         }
     }
 
-    if (vcaEnv.idle() && !hasInput) sounding = false;
+    // the note is over when the amplifier has closed and the echoes have died away: a second and
+    // a bit of silence from the delay (its longest tap is a second) after the last of them
+    if (vcaEnv.idle() && !hasInput) {
+        bool echoing = false;   // a delay tap up: wait for its echoes, else the note is simply over
+        for (int t = 0; t < delayTapCount; t++) echoing = echoing || patchData.delay.tap[t].level > 0.0f;
+        quietSamples = tailPeak > 1e-5f ? 0 : quietSamples + frames;
+        if (!echoing || quietSamples > static_cast<int>(fs * 1.2f)) sounding = false;
+    } else {
+        quietSamples = 0;
+    }
+    tailPeak = 0.0f;
 }
 
 }  // namespace evolver

@@ -47,8 +47,8 @@ private:
     float delaySamples = 0.0f;  ///< how long the delay stage lasts
     float waited = 0.0f;        ///< how far into the delay stage
     float attackRate = 1.0f;    ///< per-sample rise
-    float decayRate = 1.0f;     ///< per-sample fall towards sustain
-    float releaseRate = 1.0f;   ///< per-sample fall towards silence
+    float decayRate = 1.0f;     ///< share of the way to sustain covered each sample
+    float releaseRate = 1.0f;   ///< share of the level lost each sample
     float sustainLevel = 0.7f;
 };
 

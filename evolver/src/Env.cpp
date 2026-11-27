@@ -1,5 +1,7 @@
 #include "Env.hpp"
 
+#include <cmath>
+
 namespace evolver {
 
 namespace {
@@ -22,8 +24,10 @@ void Env::init(float fsHz) {
 void Env::configure(const EnvPatch& patch) {
     delaySamples = patch.delay * fs;
     attackRate = rateFor(patch.attack, fs);
-    decayRate = rateFor(patch.decay, fs);
-    releaseRate = rateFor(patch.release, fs);
+    // decay and release fall exponentially, as the hardware's do: a share of what is left each
+    // sample, set by their time constants
+    decayRate = patch.decay * fs > 1.0f ? 1.0f - std::exp(-1.0f / (patch.decay * fs)) : 1.0f;
+    releaseRate = patch.release * fs > 1.0f ? 1.0f - std::exp(-1.0f / (patch.release * fs)) : 1.0f;
     sustainLevel = patch.sustain;
 }
 
@@ -51,15 +55,15 @@ float Env::tick() {
             if (level >= 1.0f) { level = 1.0f; stage = Stage::decay; }
             break;
         case Stage::decay:
-            level -= decayRate;
-            if (level <= sustainLevel) { level = sustainLevel; stage = Stage::sustain; }
+            level += (sustainLevel - level) * decayRate;
+            if (level - sustainLevel < 1e-4f) { level = sustainLevel; stage = Stage::sustain; }
             break;
         case Stage::sustain:
             level = sustainLevel;
             break;
         case Stage::release:
-            level -= releaseRate;
-            if (level <= 0.0f) { level = 0.0f; stage = Stage::idle; }
+            level -= level * releaseRate;
+            if (level < 1e-4f) { level = 0.0f; stage = Stage::idle; }   // -80 dB
             break;
     }
     return level * scale;

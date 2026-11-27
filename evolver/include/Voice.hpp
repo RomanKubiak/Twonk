@@ -143,6 +143,8 @@ private:
     Osc analog[2];              ///< oscillators 1 and 2
     DigitalOsc digital[2];      ///< oscillators 3 and 4
     float lastDigital[2] = {};  ///< for cross FM and ring modulation
+    float smooth3 = 0.0f, smooth4 = 0.0f;   ///< the digital oscillators after the DAC's smoothing
+    float digitalSmoothing = 1.0f;          ///< its one-pole coefficient
     float loopTapLeft = 0.0f, loopTapRight = 0.0f;   ///< the voice's output a sample ago: what the tuned loop takes
     float drift[oscCount] = {}; ///< each oscillator's wander, in cents
     Filter lowpassLeft;
@@ -166,6 +168,8 @@ private:
     std::uint8_t heldNote = 60;
     float velocity = 1.0f;
     bool sounding = false;
+    float tailPeak = 0.0f;      ///< the loudest echo this block
+    int quietSamples = 0;       ///< how long the echoes have been silent since the amplifier closed
     float baseHz = 261.63f;
     unsigned noiseSeed = 0x2545u;
 };

@@ -68,10 +68,10 @@ struct OscPatch {
 /// @brief A delay-decay envelope with the four familiar stages.
 struct EnvPatch {
     float delay = 0.0f;         ///< seconds before the attack starts
-    float attack = 0.002f;      ///< seconds
-    float decay = 0.2f;         ///< seconds
+    float attack = 0.002f;      ///< seconds: the whole rise, a straight ramp
+    float decay = 0.2f;         ///< seconds: the time constant of its fall towards sustain
     float sustain = 0.7f;       ///< 0..1
-    float release = 0.2f;       ///< seconds
+    float release = 0.2f;       ///< seconds: the time constant of its fall to silence
     float amount = 1.0f;        ///< how far it moves its destination, -1..1
     float velocity = 0.0f;      ///< how much velocity scales @ref amount
 };

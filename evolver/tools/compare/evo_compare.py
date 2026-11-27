@@ -104,7 +104,7 @@ class Schedule:
     def one(self, port, msg, dt=0):
         self.events.append((self.t, port, msg))
         self.t += dt
-    def note(self, test, label, value, on_ms, gap_ms, ports=(TEENSY, EVO), key=NOTE):
+    def note(self, test, label, value, on_ms, gap_ms, ports=(TEENSY, EVO), key=NOTE, metric=None):
         for p in ports:
             self.events.append((self.t, p, [0x90, key, VEL]))
         start = self.t
@@ -112,7 +112,7 @@ class Schedule:
         for p in ports:
             self.events.append((self.t, p, [0x80, key, 0]))
         self.segments.append({"test": test, "label": label, "value": value, "on": start, "off": self.t,
-                              "ports": list(ports)})
+                              "ports": list(ports), "end": self.t + gap_ms, "metric": metric})
         self.t += gap_ms
     def base(self, **over):
         self.both(edit_buffer(base_program(**over)), 350)   # 226 bytes: 72 ms on DIN, then settle
@@ -230,6 +230,77 @@ def fbprog(s):
     sweep(s, "fbprog", "Feedback Amount (freq 24, saw)", "Feedback Amount", list(range(0, 101, 20)), on=900, gap=400,
           **{"Feedback Frequency": 24, "Voice Volume": 20})
 
+def timed(s, name, label, param_name, values, metric, on, gap, **base):
+    s.base(**base)
+    for v in values:
+        s.both(param(param_name, v), 80)
+        s.note(name, label, v, on, gap, metric=metric)
+
+@test
+def vca_attack(s):
+    """VCA Env Attack 0 - 90: the time from 10 % to 90 % of the note's peak."""
+    timed(s, "vca_attack", "VCA Env Attack", "VCA Env Attack", list(range(0, 91, 10)), "attack", 3000, 500)
+
+@test
+def vca_decay(s):
+    """VCA Env Decay 0 - 90 with sustain 0: the time from the peak down 20 dB."""
+    timed(s, "vca_decay", "VCA Env Decay (sustain 0)", "VCA Env Decay", list(range(0, 91, 10)), "decay", 3000, 400,
+          **{"VCA Env Sustain": 0})
+
+@test
+def vca_release(s):
+    """VCA Env Release 0 - 90: the time from note off down 20 dB."""
+    timed(s, "vca_release", "VCA Env Release", "VCA Env Release", list(range(0, 91, 10)), "release", 500, 3000)
+
+@test
+def lfo_rate(s):
+    """LFO 1 Frequency 30 - 150 on the VCA (triangle, amount 100): the wobble's rate."""
+    timed(s, "lfo_rate", "LFO 1 Frequency (on the VCA)", "LFO 1 Frequency", list(range(30, 151, 20)), "lfo", 2500, 300,
+          **{"LFO 1 Destination": 24, "LFO 1 Amount": 100, "LFO 1 Shape": 0})
+
+@test
+def delay_time(s):
+    """Delay 1 Time 90 - 150 at level 100 (below 94 the steps are tuned semitones, under 31 ms,
+    too short to tell from the blip): a 20 ms blip, then the time to its first echo."""
+    timed(s, "delay_time", "Delay 1 Time", "Delay 1 Time", list(range(90, 151, 6)), "echo", 20, 1500,
+          **{"Delay 1 Level": 100, "Delay Feedback 1": 0, "VCA Env Release": 0})
+
+@test
+def lfo_level(s):
+    """LFO 1 Frequency 30 - 150 on OscAll Level (triangle, amount 100): the wobble's rate."""
+    timed(s, "lfo_level", "LFO 1 Frequency (on OscAll Level)", "LFO 1 Frequency", list(range(30, 151, 20)), "lfo", 2500, 300,
+          **{"LFO 1 Destination": 10, "LFO 1 Amount": 100, "LFO 1 Shape": 0})
+
+@test
+def delay_level(s):
+    """Delay 1 Level 10 - 100 (time 126, about 500 ms): the echo's level against the blip's, dB."""
+    timed(s, "delay_level", "Delay 1 Level (time 126)", "Delay 1 Level", list(range(10, 101, 10)), "echo_db", 20, 900,
+          **{"Delay 1 Time": 126, "Delay Feedback 1": 0, "VCA Env Release": 0})
+
+@test
+def delay_fb1(s):
+    """Delay Feedback 1 10 - 100 (tap 1 at level 100, time 102, about 40 ms): how much each echo
+    is below the one before, dB."""
+    timed(s, "delay_fb1", "Delay Feedback 1 (level 100, time 108)", "Delay Feedback 1", list(range(10, 101, 10)), "echo_ratio",
+          20, 1200, **{"Delay 1 Time": 108, "Delay 1 Level": 100, "VCA Env Release": 0})
+
+@test
+def delay_fb2(s):
+    """Delay Feedback 2 10 - 100 (back into the filter; tap 1 at level 100, time 108, Feedback 1 0):
+    how much each echo is below the one before, dB."""
+    timed(s, "delay_fb2", "Delay Feedback 2 (level 100, time 108)", "Delay Feedback 2", list(range(10, 101, 10)), "echo_ratio",
+          20, 1200, **{"Delay 1 Time": 108, "Delay 1 Level": 100, "Delay Feedback 1": 0, "VCA Env Release": 0})
+
+@test
+def digital(s):
+    """Oscillators 3 and 4 alone (level 50), waveshapes 1 - 95 through an open filter: the dumped
+    shapes should give the same spectrum on both."""
+    s.base(**{"Osc 1 Level": 0, "Osc 2 Level": 0, "Osc 3 Level": 50, "Osc 4 Level": 50})
+    for v in (0, 1, 2, 5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 94):
+        s.both(param("Osc 3 Shape", v), 0)
+        s.both(param("Osc 4 Shape", v), 80)
+        s.note("digital", "Osc 3/4 Shape (waveshape number - 1)", v, 800, 300)
+
 @test
 def osclevel(s):
     """Oscillator level 0 - 100 into an open filter: the mixer and VCA gain law."""
@@ -255,7 +326,8 @@ def factory(s):
         s.note("factory", "Bank 1 program", prog + 1, 1500, 1200)
 
 DEFAULT_TESTS = ["channels", "init", "pitch", "transpose", "envamt", "keyamt", "cutoff", "cutoff_res", "selfosc4", "selfosc2", "resonance", "selfosc_cutoff",
-                 "osclevel", "distortion", "fbamount", "fbfreq", "fbprog", "factory"]
+                 "osclevel", "distortion", "fbamount", "fbfreq", "fbprog",
+                 "vca_attack", "vca_decay", "vca_release", "lfo_level", "delay_time", "delay_level", "delay_fb1", "delay_fb2", "digital", "factory"]
 
 # ---------------------------------------------------------------- running it
 REMOTE = r'''
@@ -408,6 +480,66 @@ def features(x):
     return {"rms_db": 20 * math.log10(rms), "centroid": centroid, "rolloff": roll * hz,
             "peak": peak * hz, "prominence": prominence, "bands": bands}
 
+def envelope(x, a, b, frame=240):
+    return [math.sqrt(sum(v * v for v in x[i:i + frame]) / frame) for i in range(max(0, a), max(0, b) - frame, frame)]
+
+def timing(x, on, off, end, metric, noise):
+    """A timing measure in ms (or Hz for "lfo") over a note: on/off/end are sample indices."""
+    fr = 240 / RATE * 1000   # ms a frame
+    env = envelope(x, on - RATE // 20, end)
+    if not env:
+        return None
+    lead = RATE // 20 // 240   # frames before the note-on
+    peak = max(env)
+    if peak < 4 * noise:
+        return None
+    if metric == "attack":
+        t10 = next((i for i, v in enumerate(env) if v >= 0.1 * peak), None)
+        t90 = next((i for i, v in enumerate(env) if v >= 0.9 * peak), None)
+        return None if t10 is None or t90 is None else (t90 - t10) * fr
+    if metric == "decay":
+        ip = env.index(peak)
+        t = next((i for i in range(ip, len(env)) if env[i] <= peak * 0.1), None)
+        return None if t is None else (t - ip) * fr
+    if metric == "release":
+        k = lead + int((off - on) / 240)
+        if k >= len(env):
+            return None
+        ref = max(env[max(0, k - 4):k + 1])
+        t = next((i for i in range(k, len(env)) if env[i] <= ref * 0.1), None)
+        return None if t is None else (t - k) * fr
+    if metric == "lfo":
+        a, b = lead + int(0.3 * RATE / 240), lead + int((off - on) / 240) - 2
+        seg = env[a:b]
+        if len(seg) < 10:
+            return None
+        m = sum(seg) / len(seg)
+        ups = [i for i in range(1, len(seg)) if seg[i - 1] < m <= seg[i]]
+        if len(ups) < 2:
+            return 0.0
+        return (len(ups) - 1) / ((ups[-1] - ups[0]) * fr / 1000)
+    if metric in ("echo_db", "echo_ratio"):
+        blip_end = lead + int((off - on) / 240) + 4
+        blip = max(env[:blip_end]) if env[:blip_end] else 0
+        tail = env[blip_end:]
+        if not tail or blip <= 0 or max(tail) < 3 * noise:
+            return None
+        i1 = blip_end + tail.index(max(tail))
+        if metric == "echo_db":
+            return 20 * math.log10(env[i1] / blip)
+        d = i1 - lead   # frames from the blip to the first echo: the next is as far again
+        window = env[i1 + d // 2:i1 + d + d // 2]
+        if not window or max(window) < 2 * noise:
+            return None
+        return 20 * math.log10(max(window) / env[i1])
+    if metric == "echo":   # the strongest level after the blip has died away, ms after the blip's start
+        blip_end = lead + int((off - on) / 240) + 4
+        tail = env[blip_end:]
+        if not tail or max(tail) < 4 * noise:
+            return None
+        return (blip_end + tail.index(max(tail)) - lead) * fr
+    return None
+
 def onset(x, start, end, floor):
     """The first sample from start where the 5 ms level rises above floor."""
     w = 240
@@ -448,15 +580,27 @@ def analyse(out):
         if s["test"] == "channels":
             continue
         r = {k: s[k] for k in ("test", "label", "value")}
+        metric = s.get("metric")
         for unit in ("teensy", "evolver"):
             c = ch[unit_ch[unit]]
+            if metric:
+                on = int((s["on"] + offset[unit]) * RATE / 1000)
+                off = int((s["off"] + offset[unit]) * RATE / 1000)
+                end = int((s["end"] + offset[unit]) * RATE / 1000)
+                r[unit] = {"timing": timing(c, on, off, end, metric, noise[unit_ch[unit]])}
+                continue
             a = int((s["on"] + offset[unit] + 250) * RATE / 1000)
             b = int((s["off"] + offset[unit] - 40) * RATE / 1000)
             r[unit] = features(c[a:b])
         results.append(r)
-        print(f'{s["test"]:15s} {s["value"]:4d}  ' + "  ".join(
-            f'{u[0]}: {r[u]["rms_db"]:6.1f} dB {r[u]["centroid"]:7.0f} Hz pk {r[u]["peak"]:6.0f} ({r[u]["prominence"]:4.1f})'
-            for u in ("teensy", "evolver")))
+        if metric:
+            unit_of = {"lfo": "Hz", "echo_db": "dB", "echo_ratio": "dB"}.get(metric, "ms")
+            fmt = lambda v: "   -  " if v is None else f"{v:7.1f}"
+            print(f'{s["test"]:15s} {s["value"]:4d}  {metric}: t {fmt(r["teensy"]["timing"])} {unit_of}   e {fmt(r["evolver"]["timing"])} {unit_of}')
+        else:
+            print(f'{s["test"]:15s} {s["value"]:4d}  ' + "  ".join(
+                f'{u[0]}: {r[u]["rms_db"]:6.1f} dB {r[u]["centroid"]:7.0f} Hz pk {r[u]["peak"]:6.0f} ({r[u]["prominence"]:4.1f})'
+                for u in ("teensy", "evolver")))
     json.dump({"inputs": unit_ch, "offsets": offset, "noise": noise, "results": results},
               open(os.path.join(out, "results.json"), "w"), indent=1)
     report(out, plan, results, unit_ch, offset)
@@ -516,12 +660,15 @@ def report(out, plan, results, unit_ch, offset):
         xs = [r["value"] for r in rs]
         get = lambda key: {u: [r[u][key] if r[u] else None for r in rs] for u in ("evolver", "teensy")}
         html.append(f"<h2>{name}: {rs[0]['label']}</h2><p>{doc}</p>")
+        if "timing" in (rs[0]["evolver"] or {}):
+            html.append(chart("measured", xs, get("timing"), "Hz" if "lfo" in name else "ms", logy=True))
+            continue
         html.append(chart("level", xs, get("rms_db"), "dBFS"))
         html.append(chart("spectral centroid", xs, get("centroid"), "Hz", logy=True))
         html.append(chart("85% roll-off", xs, get("rolloff"), "Hz", logy=True))
         html.append(chart("strongest peak", xs, get("peak"), "Hz", logy=True))
         html.append(chart("peak prominence", xs, get("prominence"), "dB"))
-        if name == "factory":   # how far apart each program's spectrum is, level aside
+        if name in ("factory", "digital"):   # how far apart each spectrum is, level aside
             html.append("<table><tr><th>program</th><th>level E</th><th>level T</th><th>spectrum distance dB</th></tr>")
             for r in rs:
                 if r["evolver"] and r["teensy"]:

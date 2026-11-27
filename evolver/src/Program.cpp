@@ -22,8 +22,18 @@ ModSource source(int v) {
 /// @brief Delay tap time in seconds: 0 - 150 free over a second; the synced values
 ///        (151 - 166) as a fraction of a second until the sequencer clock reaches here.
 float delaySeconds(int v) {
-    if (v <= 150) return static_cast<float>(v) / 150.0f;
-    return static_cast<float>(v - 150) / 16.0f;
+    if (v > 150) return static_cast<float>(v - 150) / 16.0f;
+    // the manual: steps 22 - 94 are tuned semitones, a period of C7 (2093 Hz) down to C1 (32.7 Hz);
+    // under 22 the times below that; above 94 as the unit measures (tools/compare, 2026-11-27):
+    // about 40 ms at 102, then some 20.7 ms a step to 985 ms at 150
+    if (v <= 22) return static_cast<float>(v) / 22.0f / 2093.0f;
+    if (v <= 94) return 1.0f / (440.0f * std::exp2((static_cast<float>(118 - v) - 69.0f) / 12.0f));
+    static constexpr float at[10] = {94, 102, 108, 114, 120, 126, 132, 138, 144, 150};
+    static constexpr float ms[10] = {30.6f, 40, 105, 235, 355, 490, 610, 730, 860, 985};
+    int i = 0;
+    while (i < 8 && static_cast<float>(v) > at[i + 1]) i++;
+    const float t = (static_cast<float>(v) - at[i]) / (at[i + 1] - at[i]);
+    return 0.001f * (ms[i] + (ms[i + 1] - ms[i]) * t);
 }
 
 void oscillator(Patch& p, int osc, int field, int v) {
@@ -48,12 +58,28 @@ void oscillator(Patch& p, int osc, int field, int v) {
     }
 }
 
+/// The envelope stages as the hardware times them (tools/compare, 2026-11-27, its VCA envelope),
+/// ms at 0, 10 ... 110: attack from 10 to 90 % of the peak; decay (to sustain 0) and release
+/// from their start down 20 dB. The release is about four times the decay at the same value.
+/// 100 and 110 are extrapolated (the notes measured were too short for them).
+const float attackMs[12] = {5, 10, 25, 55, 110, 225, 415, 735, 1385, 2250, 3700, 6000};
+const float decayMs[12] = {5, 15, 35, 75, 135, 200, 315, 435, 665, 1335, 2500, 4500};
+const float releaseMs[12] = {3, 30, 125, 290, 530, 765, 1250, 1705, 2620, 4300, 7000, 11000};
+
+/// @brief Seconds for a stage value 0 - 110 from its table, geometric between the tenths.
+float envelopeStage(const float* ms, int value) {
+    const int v = value < 0 ? 0 : (value > 110 ? 110 : value);
+    const int i = v / 10 >= 11 ? 10 : v / 10;
+    const float t = static_cast<float>(v - i * 10) / 10.0f;
+    return 0.001f * ms[i] * std::pow(ms[i + 1] / ms[i], t);
+}
+
 void envelope(EnvPatch& e, int stage, int v) {
     switch (stage) {
-        case 0: e.attack = envelopeSeconds(v); break;
-        case 1: e.decay = envelopeSeconds(v); break;
+        case 0: e.attack = envelopeStage(attackMs, v) / 0.8f; break;      // ramp: 10 - 90 % is 0.8 of it
+        case 1: e.decay = envelopeStage(decayMs, v) / 2.3026f; break;     // time constant: -20 dB is 2.3 of them
         case 2: e.sustain = unit(v, 100); break;
-        default: e.release = envelopeSeconds(v); break;
+        default: e.release = envelopeStage(releaseMs, v) / 2.3026f; break;
     }
 }
 
@@ -75,8 +101,13 @@ float envelopeSeconds(int value) {
     return 0.001f * std::pow(10000.0f, static_cast<float>(value) / 110.0f);
 }
 
+
 float lfoHertz(int value) {
-    return 0.05f * std::pow(2.0f, static_cast<float>(value) / 16.0f);   // 0.05 Hz .. about 33 Hz
+    // the manual: 0 is a thirty-second cycle, 90 is 8 Hz (MIDI note 0), and from there the steps are
+    // semitones up to 261 Hz (middle C) at 150; below 90, evenly in octaves
+    const float v = static_cast<float>(value < 0 ? 0 : (value > 150 ? 150 : value));
+    if (v >= 90.0f) return 8.1758f * std::exp2((v - 90.0f) / 12.0f);
+    return (1.0f / 30.0f) * std::pow(8.1758f * 30.0f, v / 90.0f);
 }
 
 void applyProgramParam(Patch& p, int number, int value) {

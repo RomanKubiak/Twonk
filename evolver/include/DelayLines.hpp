@@ -67,6 +67,7 @@ private:
     float feedbackToDelay = 0.0f;
     float feedbackToFilter = 0.0f;
     float filterReturn = 0.0f;
+    float returnDc = 0.0f;      ///< the DC the filter input's coupling keeps out of Feedback 2
 };
 
 }  // namespace evolver
