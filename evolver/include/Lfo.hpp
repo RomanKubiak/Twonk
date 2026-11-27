@@ -16,6 +16,8 @@ public:
     /// @brief Recompute the phase increment from @p patch.
     /// @param patch the LFO's settings.
     void configure(const LfoPatch& patch);
+    /// @brief A new rate, keeping the phase (frequency modulation).
+    void setRate(float hz) { increment = hz / fs; }
 
     /// @brief Restart the waveform from the top.
     void retrigger();

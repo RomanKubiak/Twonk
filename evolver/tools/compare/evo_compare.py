@@ -630,6 +630,45 @@ def env3_dests(s):
             s.note("env3_dests", f"Env 3 (held) on destination {dest}", dest * 100 + a, 900, 250)
 
 @test
+def env3_dests2(s):
+    """Env 3 held at full on more destinations, amounts +10 / +25 / +50 (values: destination x 100
+    + amount): noise level (11) with the oscillators off, FM 4 -> 3 (16) on osc 3's sine, and
+    Filter Env Amount (48) with the filter singing at 60 and its envelope held at full, amount 0
+    (+10 on top of the parameter: 99 + 10 = 109)."""
+    held = {"Env 3 Attack": 0, "Env 3 Decay": 0, "Env 3 Sustain": 100}
+    cases = [
+        (11, {"Osc 1 Level": 0, "Osc 2 Level": 0}),
+        (16, dict(DIGITAL3, **{"Osc 4 Frequency": 55})),
+        (48, dict(SINGING, **{"Filter Frequency": 60, "Filter Env Amount": 109, "Filter Env Attack": 0,
+                              "Filter Env Decay": 0, "Filter Env Sustain": 100})),
+    ]
+    for dest, base in cases:
+        s.base(**held, **base, **{"Env 3 Destination": dest})
+        for a in (0, 10, 25, 50):
+            s.both(param("Env 3 Amount", 99 + a), 80)
+            s.note("env3_dests2", f"Env 3 (held) on destination {dest}", dest * 100 + a, 900, 250)
+
+@test
+def env3_dests3(s):
+    """Env 3 held at full on: LFO 1 frequency (38) - vibrato at 50 (2.4 Hz), read with
+    lfo_track.py; LFO 1 amount (43) - vibrato at 70 amount 10; Feedback Amount (27) - the loop at
+    frequency 24, amount 40 (silent); Ring Mod 4 -> 3 (18) on osc 3's sine. Amounts +10 / +25 /
+    +50 (values: destination x 100 + amount)."""
+    held = {"Env 3 Attack": 0, "Env 3 Decay": 0, "Env 3 Sustain": 100}
+    vib = dict(DIGITAL3, **{"LFO 1 Destination": 5, "LFO 1 Shape": 0})
+    cases = [
+        (38, dict(vib, **{"LFO 1 Frequency": 50, "LFO 1 Amount": 20}), 3000),
+        (43, dict(vib, **{"LFO 1 Frequency": 70, "LFO 1 Amount": 10}), 2000),
+        (27, {"Osc 1 Level": 0, "Osc 2 Level": 0, "Feedback Frequency": 24, "Feedback Amount": 40, "Voice Volume": 20}, 1200),
+        (18, dict(DIGITAL3, **{"Osc 4 Frequency": 43}), 900),
+    ]
+    for dest, base, on in cases:
+        s.base(**held, **base, **{"Env 3 Destination": dest})
+        for a in (0, 10, 25, 50):
+            s.both(param("Env 3 Amount", 99 + a), 80)
+            s.note("env3_dests3", f"Env 3 (held) on destination {dest}", dest * 100 + a, on, 250)
+
+@test
 def filter_vel(s):
     """Filter Velocity 100, Filter Env Amount +40 (139) from cutoff 40 held (sustain 100): notes at
     velocity 16 - 127, the brightness each gives."""
@@ -832,7 +871,7 @@ def keyboard(s):
 
 DEFAULT_TESTS = ["channels", "init", "pitch", "transpose", "envamt", "keyamt", "cutoff", "cutoff_low", "cutoff_res", "selfosc4", "selfosc2", "resonance", "selfosc_cutoff",
                  "osclevel", "distortion", "fbamount", "fbfreq", "fbprog",
-                 "vca_attack", "vca_decay", "vca_release", "lfo_level", "lfo_sync", "lfo_sync_pitch", "lfo_vca", "lfo_vca_shape", "lfo_hz", "delay_time", "delay_level", "delay_fb1", "delay_fb2", "shapes", "lfo_depth", "lfo_cutoff", "modwheel", "pitchbend", "pressure", "velocity", "highpass", "highpass_mod", "highpass_lfo", "highpass_lfo_depth", "cutoff_mod", "env3_dests", "filter_vel", "filter_vel2", "filter_drive", "pulse_dc", "dist_low", "glide", "fm43", "ring43", "sync21", "noise", "env3", "seq_stopped", "seq_step2", "fb_open", "fb_key", "fb_low", "fb_vol", "vary_b1p4", "vary_b2p9", "vary_b2p11", "vary_b2p15", "vary_b2p9b", "vary_b1p3", "vary_b1p8", "digital", "factory", "keyboard"]
+                 "vca_attack", "vca_decay", "vca_release", "lfo_level", "lfo_sync", "lfo_sync_pitch", "lfo_vca", "lfo_vca_shape", "lfo_hz", "delay_time", "delay_level", "delay_fb1", "delay_fb2", "shapes", "lfo_depth", "lfo_cutoff", "modwheel", "pitchbend", "pressure", "velocity", "highpass", "highpass_mod", "highpass_lfo", "highpass_lfo_depth", "cutoff_mod", "env3_dests", "env3_dests2", "env3_dests3", "filter_vel", "filter_vel2", "filter_drive", "pulse_dc", "dist_low", "glide", "fm43", "ring43", "sync21", "noise", "env3", "seq_stopped", "seq_step2", "fb_open", "fb_key", "fb_low", "fb_vol", "vary_b1p4", "vary_b2p9", "vary_b2p11", "vary_b2p15", "vary_b2p9b", "vary_b1p3", "vary_b1p8", "digital", "factory", "keyboard"]
 
 # ---------------------------------------------------------------- running it
 REMOTE = r'''

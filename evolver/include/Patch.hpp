@@ -66,6 +66,7 @@ struct OscPatch {
     float fmAmount = 0.0f;      ///< octaves the other digital oscillator's full swing moves this one
     float ringAmount = 0.0f;    ///< the product of the other digital oscillator added, x this
     float ringCarrier = 1.0f;   ///< what is left of the oscillator itself under ring modulation
+    float ringStep = 0.0f;      ///< Ring Mod as set, 0 - 100 (the matrix adds steps to it)
 };
 
 /// @brief A delay-decay envelope with the four familiar stages.
@@ -86,6 +87,8 @@ struct LfoPatch {
     bool synced = false;        ///< locked to the clock rather than free
     float cyclesPerStep = 0.0f; ///< synced: cycles each sequencer step (1/32 ... 16)
     bool keySync = false;       ///< amount over 100: the LFO starts over at each note
+    float step = 50.0f;         ///< Frequency as set (free), 0 - 150: the matrix adds steps to it
+    float amountStep = 0.0f;    ///< Amount as set, 0 - 100: the matrix adds steps to it
     FixedRoute route;           ///< its own amount and destination
 };
 

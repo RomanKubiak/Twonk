@@ -85,24 +85,16 @@ float fmDepth(int v) {
     return 0.1053f * static_cast<float>(v);
 }
 
+void ring(OscPatch& o, int v) {
+    o.ringStep = static_cast<float>(v < 0 ? 0 : (v > 100 ? 100 : v));
+    o.ringAmount = ringProduct(o.ringStep);
+    o.ringCarrier = ringCarrier(o.ringStep);
+}
+
 /// @brief An oscillator's Glide: 0 - 100 the time, 101 - 199 the same fingered (legato only),
 ///        200 the oscillator off the keys. The time as the unit measures it (tools/compare,
 ///        2026-11-27): ms for 90 % of an octave at 0, 10 ... 100 - nearly nothing until 70,
 ///        then steeply longer (1.4 s at 100).
-/// @brief Ring Mod 0 - 100 as the unit measures it (tools/compare ring43, run 45: two sines, the
-///        sidebands against the carrier): the product comes in 2.25 times faster than the plain
-///        proportion up to 50 and levels off (-19 / -11 / -5.5 / -4 / -3.5 dB at 10 / 25 / 50 / 75 /
-///        100), while the oscillator itself drops 0.08 x amount (its level rises 1.8 dB at 100).
-void ring(OscPatch& o, int v) {
-    static constexpr float at[6] = {0, 10, 25, 50, 75, 100};
-    static constexpr float k[6] = {0.0f, 0.2f, 0.5f, 0.94f, 1.12f, 1.19f};   // run 46: the fit read 1 dB strong, x 0.89
-    const float a = static_cast<float>(v < 0 ? 0 : (v > 100 ? 100 : v));
-    int i = 0;
-    while (i < 4 && a > at[i + 1]) i++;
-    o.ringAmount = k[i] + (k[i + 1] - k[i]) * (a - at[i]) / (at[i + 1] - at[i]);
-    o.ringCarrier = 1.0f - 0.08f * a / 100.0f;
-}
-
 void glide(OscPatch& o, int v) {
     static constexpr float t90ms[11] = {0, 20, 20, 25, 25, 35, 40, 50, 70, 135, 1525};
     o.keyOff = v >= 200;
@@ -138,7 +130,7 @@ void lfo(LfoPatch& l, int field, int v) {
     switch (field) {
         case 0:
             l.synced = v > 150;
-            if (!l.synced) l.rateHz = lfoHertz(v);
+            if (!l.synced) l.rateHz = lfoHertz(v), l.step = static_cast<float>(v);
             else l.cyclesPerStep = std::exp2(static_cast<float>((v > 160 ? 160 : v) - 156));   // 151: 1/32 ... 160: 16
             break;
         case 1: l.wave = static_cast<LfoWave>(v > 4 ? 4 : v); break;
@@ -147,7 +139,8 @@ void lfo(LfoPatch& l, int field, int v) {
             // semitones, 10 moves it 1.3, from 20 up it is proportional): measured, tools/compare
             l.keySync = v > 100;
             const float a = static_cast<float>(v > 100 ? v - 100 : v);
-            l.route.amount = (a < 20.0f ? a * a / 20.0f : a) / 100.0f;
+            l.amountStep = a;
+            l.route.amount = lfoAmount(a);
             break;
         }
         default: l.route.destination = destination(v); break;
@@ -155,6 +148,31 @@ void lfo(LfoPatch& l, int field, int v) {
 }
 
 }  // namespace
+
+float ringProduct(float steps) {
+    // Ring Mod 0 - 100 as the unit measures it (tools/compare ring43, run 45: two sines, the
+    // sidebands against the carrier): the product comes in 2.25 times faster than the plain
+    // proportion up to 50 and levels off (-19 / -11 / -5.5 / -4 / -3.5 dB at 10 / 25 / 50 / 75 / 100)
+    static constexpr float at[6] = {0, 10, 25, 50, 75, 100};
+    static constexpr float k[6] = {0.0f, 0.2f, 0.5f, 0.94f, 1.12f, 1.19f};   // run 46: the fit read 1 dB strong, x 0.89
+    const float a = steps < 0.0f ? 0.0f : (steps > 100.0f ? 100.0f : steps);
+    int i = 0;
+    while (i < 4 && a > at[i + 1]) i++;
+    return k[i] + (k[i + 1] - k[i]) * (a - at[i]) / (at[i + 1] - at[i]);
+}
+
+float ringCarrier(float steps) {
+    // the oscillator itself drops 0.08 x amount under ring modulation (its level rises 1.8 dB at 100)
+    const float a = steps < 0.0f ? 0.0f : (steps > 100.0f ? 100.0f : steps);
+    return 1.0f - 0.08f * a / 100.0f;
+}
+
+float lfoAmount(float steps) {
+    // the unit's amount is gentle at the bottom - squared below 20 (5 moves the pitch 0.3
+    // semitones, 10 moves it 1.3, from 20 up it is proportional): measured, tools/compare
+    const float a = steps < 0.0f ? 0.0f : (steps > 100.0f ? 100.0f : steps);
+    return (a < 20.0f ? a * a / 20.0f : a) / 100.0f;
+}
 
 float envelopeSeconds(int value) {
     return 0.001f * std::pow(10000.0f, static_cast<float>(value) / 110.0f);

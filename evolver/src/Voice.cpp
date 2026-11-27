@@ -1,4 +1,5 @@
 #include "Voice.hpp"
+#include "Program.hpp"
 
 #include <cmath>
 
@@ -161,7 +162,8 @@ float Voice::renderDigital(int which, float increment) {
     const float other = lastDigital[slot == 0 ? 1 : 0];
     // exponential FM (see fmDepth): the other oscillator moves this one's pitch by fmAmount octaves
     // at its full swing; a step past a whole turn folds, as the unit's digital oscillators do
-    float modulated = p.fmAmount > 0.0f ? increment * std::exp2(other * p.fmAmount) : increment;
+    const float fm = p.fmAmount + fmExtra[slot];
+    float modulated = fm > 0.0f ? increment * std::exp2(other * fm) : increment;
     if (modulated >= 1.0f) modulated -= std::floor(modulated);
 
     float value = 0.0f;
@@ -184,7 +186,7 @@ float Voice::renderDigital(int which, float increment) {
 
     // ring modulation adds the product to the oscillator rather than fading to it: on the unit the
     // level rises 1.8 dB at 100 with two sines (exactly the product added) and the fundamental stays
-    if (p.ringAmount > 0.0f) value *= p.ringCarrier * (1.0f + other * p.ringAmount);
+    if (ringK[slot] > 0.0f) value *= ringC[slot] * (1.0f + other * ringK[slot]);
     return value;
 }
 
@@ -192,9 +194,22 @@ Voice::Controls Voice::updateControls(int frames) {
     // --- gather what every source is worth this block ----------------------
     // (a synced LFO runs at the program's tempo whether or not the sequencer does: on the unit its
     // pitch swings through the note with the sequencer stopped - tools/compare lfo_sync_pitch, run 51)
-    for (int i = 0; i < lfoCount; i++)
-        sources.set(static_cast<ModSource>(static_cast<int>(ModSource::lfo1) + i),
-                    lfo[i].advance(frames));
+    // the matrix's LFO frequency and amount destinations add steps to the parameters - a unit is
+    // some 100 (Env 3 held at +10 / +25 / +50 takes a 2.4 Hz LFO to 3.3 / 4.8 / 14 Hz and an
+    // amount of 10 to about 20 / 35 / 60: env3_dests3, run 77); read from the last block's matrix,
+    // since this block's is built from what the LFOs give
+    for (int i = 0; i < lfoCount; i++) {
+        const LfoPatch& l = patchData.lfo[i];
+        lfoFreqMod[i] = matrix.at(static_cast<ModDest>(static_cast<int>(ModDest::lfo1Freq) + i));
+        lfoAmountMod[i] = matrix.at(static_cast<ModDest>(static_cast<int>(ModDest::lfo1Amount) + i));
+        if (!l.synced && lfoFreqMod[i] != 0.0f) {
+            const float step = l.step + lfoFreqMod[i] * 100.0f;
+            lfo[i].setRate(lfoHertz(static_cast<int>(std::lround(step < 0.0f ? 0.0f : (step > 150.0f ? 150.0f : step)))));
+        } else if (!l.synced) {
+            lfo[i].setRate(l.rateHz);
+        }
+        sources.set(static_cast<ModSource>(static_cast<int>(ModSource::lfo1) + i), lfo[i].advance(frames));
+    }
 
     float envFilter = 0.0f;
     float envAmp = 0.0f;
@@ -222,6 +237,7 @@ Voice::Controls Voice::updateControls(int frames) {
         // cutoff_mod), a reverse saw's top sits the highpass where Env 3 at the same amount does
         // (highpass_lfo_depth, run 71: 0.5)
         FixedRoute route = patchData.lfo[i].route;
+        if (lfoAmountMod[i] != 0.0f) route.amount = lfoAmount(patchData.lfo[i].amountStep + lfoAmountMod[i] * 100.0f);
         route.amount *= route.destination >= ModDest::osc1Freq && route.destination <= ModDest::oscAllFreq ? 0.51f : 0.49f;
         matrix.apply(route, static_cast<ModSource>(static_cast<int>(ModSource::lfo1) + i), sources);
     }
@@ -277,7 +293,22 @@ Voice::Controls Voice::updateControls(int frames) {
     // +24.9 at C5), and each step of Filter Env Amount moves the cutoff 1.78 semitones
     // (+19.5 per 11 steps), so the full +-99 spans 176 - the whole filter and more
     const float keyTrack = static_cast<float>(heldNote) * patchData.filter.keyAmount * 1.385f;
-    const float envSemitones = envFilter * patchData.filter.envAmount * 176.0f;
+    // the Env 1 (filter envelope) amount destination adds to the parameter, a unit for 99 steps:
+    // Env 3 held at +10 / +25 lifts the unit's singing filter 17.8 / 45.6 semitones more with its
+    // envelope at full (env3_dests2, run 76)
+    const float envSemitones = envFilter * (patchData.filter.envAmount + matrix.at(ModDest::env1Amount)) * 176.0f;
+    // FM by modulation: a unit is some 80 steps of the FM amount (Env 3 held at +10 / +25 moves the
+    // carrier as FM 8 / 20 do: env3_dests2, run 76), in the octaves fmDepth reckons
+    fmExtra[0] = matrix.at(ModDest::fm4to3) * 80.0f * 0.1053f;
+    fmExtra[1] = matrix.at(ModDest::fm3to4) * 80.0f * 0.1053f;
+    // ... and Ring Mod by modulation the same some 80 steps a unit (Env 3 held at +25 / +50 rings
+    // as 20 / 40 do: env3_dests3, run 77)
+    for (int k = 0; k < 2; k++) {
+        const float m = matrix.at(k == 0 ? ModDest::ring4to3 : ModDest::ring3to4);
+        const float steps = patchData.osc[2 + k].ringStep + m * 80.0f;
+        ringK[k] = ringProduct(steps);
+        ringC[k] = ringCarrier(steps);
+    }
     const float cutoffMod = matrix.at(ModDest::lowpassFreq);
     const float split = patchData.filter.split + matrix.at(ModDest::filterSplit);
     // Filter Velocity adds to the filter envelope's amount with the note's velocity, so it follows
@@ -317,7 +348,7 @@ Voice::Controls Voice::updateControls(int frames) {
     const float vcaMod = matrix.at(ModDest::vcaAmount);
     // (0.80 with the LFOs' half scale: 0.31 as first fitted to the LFO at full scale)
     const float vca = patchData.vcaBase + (vcaMod > 0.0f ? 0.80f * std::pow(vcaMod, 1.33f) : 0.0f)
-                    + envAmp * patchData.vcaLevel;
+                    + envAmp * (patchData.vcaLevel + matrix.at(ModDest::env2Amount));   // Env 2 amount, as Env 1's
     c.vca = vca < 0.0f ? 0.0f : (vca > 1.0f ? 1.0f : vca);
 
     // Output Pan: each channel panned (equal power) to its side by the setting's width - St1
@@ -366,8 +397,11 @@ void Voice::renderBlock(float* left, float* right, const float* externalLeft,
                                  + matrix.at(ModDest::feedbackFreq) * 50.0f;   // half a semitone a step:
                                  // Env 3 held at +10 / +25 / +50 moves the unit's loop +5 / +12.6 /
                                  // +25.3 semitones (env3_dests, run 74); 12 was a guess
-        feedbackLeft.set(loopSemitone, patchData.feedback.amount, patchData.feedback.grunge);
-        feedbackRight.set(loopSemitone, patchData.feedback.amount, patchData.feedback.grunge);
+        // (Feedback Amount by modulation, a unit for its 100 steps: Env 3 held at +25 from 40 sets
+        // the unit's loop singing - env3_dests3, run 77)
+        const float loopAmount = std::fmax(0.0f, std::fmin(1.0f, patchData.feedback.amount + matrix.at(ModDest::feedbackFilterAmount)));
+        feedbackLeft.set(loopSemitone, loopAmount, patchData.feedback.grunge);
+        feedbackRight.set(loopSemitone, loopAmount, patchData.feedback.grunge);
         lowpassLeft.setCoeffs(c.cutoffLeft, c.resonance, patchData.filter.poles);
         lowpassRight.setCoeffs(c.cutoffRight, c.resonance, patchData.filter.poles);
         highpassLeft.setCutoff(c.highpassHz);

@@ -143,6 +143,11 @@ private:
     Osc analog[2];              ///< oscillators 1 and 2
     DigitalOsc digital[2];      ///< oscillators 3 and 4
     float lastDigital[2] = {};  ///< for cross FM and ring modulation
+    float fmExtra[2] = {};      ///< FM 4->3 / 3->4 added by the matrix this block, octaves
+    float ringK[2] = {};        ///< ring product coefficient this block, osc 3 / 4
+    float ringC[2] = {1.0f, 1.0f};   ///< what is left of osc 3 / 4 under ring modulation
+    float lfoFreqMod[4] = {};   ///< the matrix's LFO frequency destinations, last block
+    float lfoAmountMod[4] = {}; ///< the matrix's LFO amount destinations, last block
     float smooth3 = 0.0f, smooth4 = 0.0f;   ///< the digital oscillators after the DAC's smoothing
     float smoothNoise = 0.0f;               ///< the noise likewise
     float digitalSmoothing = 1.0f;          ///< its one-pole coefficient
