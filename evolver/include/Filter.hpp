@@ -4,6 +4,8 @@
 
 #include "Patch.hpp"
 
+#include <cstdint>
+
 namespace evolver {
 
 /// @brief A twenty-four decibel lowpass that can be tapped at twelve instead.
@@ -44,10 +46,12 @@ public:
 
 private:
     float fs = 44100.0f;
-    float g = 0.5f;             ///< one-pole coefficient
+    float g = 0.5f;             ///< one-pole gain G = tan(pi fc / fs) / (1 + tan(...))
+    float beta = 0.5f;          ///< 1 / (1 + tan(pi fc / fs)): how much of a section's state reaches its output
     float k = 0.0f;             ///< feedback depth
     float normalise = 1.0f;     ///< make-up for what the feedback takes away
     bool fourPole = true;
+    std::uint32_t noise = 22222u;   ///< the noise floor's generator
     float stage[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 };
 

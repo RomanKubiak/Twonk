@@ -16,6 +16,19 @@ float semitoneToHz(float semitone) {
     return 8.1758f * std::exp2(semitone / 12.0f);
 }
 
+/// @brief An oscillator level (0..1, the knob's 0 - 100 with modulation) as a gain: the
+///        hardware's law, measured on one (tools/compare, 2026-11-27) - dB below level 100 at
+///        each tenth. Far steeper than linear: 50 is -8.6 dB, 20 is -33.
+float oscLevelGain(float level) {
+    static constexpr float db[11] = {-120.0f, -52.0f, -33.0f, -18.3f, -12.3f, -8.6f, -6.1f, -4.1f, -2.4f, -1.1f, 0.0f};
+    if (level <= 0.0f) return 0.0f;
+    if (level >= 1.0f) return 1.0f;
+    const float at = level * 10.0f;
+    const int i = static_cast<int>(at);
+    const float d = db[i] + (db[i + 1] - db[i]) * (at - static_cast<float>(i));
+    return std::exp2(d * 0.16609640f);   // 10^(d/20)
+}
+
 /// How far a modulation of 1.0 moves a frequency, in octaves.
 constexpr float frequencyModOctaves = 4.0f;
 
@@ -48,8 +61,10 @@ void Voice::init(float fsHz, const WaveBank* bank, const PpgTable* ppg) {
     for (Lfo& l : lfo) l.init(fs);
     // The loop crosses the converters on the hardware, so it is band limited
     // every trip around. Just under Nyquist, which is where their filters sit.
-    feedbackLeft.setBandLimit(fs * 0.45f);
-    feedbackRight.setBandLimit(fs * 0.45f);
+    // a gentle lowpass in the loop (the converters and the analog path): enough that one clean
+    // square wins over a busy pattern, too little to dull it
+    feedbackLeft.setBandLimit(5000.0f);
+    feedbackRight.setBandLimit(5000.0f);
     sounding = false;
 }
 
@@ -180,15 +195,20 @@ Voice::Controls Voice::updateControls(int frames) {
     driftOscillators();
 
     Controls c;
+    // the oscillators' pitch, as the hardware has it (measured against one): the key, moved by
+    // Key Off / Transpose (37 = as played), plus each oscillator's frequency in semitones - so
+    // frequency 0 plays the key and 36 three octaves up. Key Off (0): no key, the frequency
+    // alone as a note number.
+    const int transpose = patchData.keyTranspose;
+    const float keyHz = transpose == 0 ? noteToHz(0.0f) : baseHz * std::exp2(static_cast<float>(transpose - 37) / 12.0f);
     for (int i = 0; i < oscCount; i++) {
         const OscPatch& p = patchData.osc[i];
         const auto freqDest = static_cast<ModDest>(static_cast<int>(ModDest::osc1Freq) + i);
         const auto levelDest = static_cast<ModDest>(static_cast<int>(ModDest::osc1Level) + i);
-        const float semis = p.semitone - 36.0f + (p.fine + drift[i]) * 0.01f
+        const float semis = p.semitone + (p.fine + drift[i]) * 0.01f
                           + matrix.at(freqDest) * frequencyModOctaves * 12.0f;
-        c.increment[i] = baseHz * std::exp2(semis / 12.0f) / fs;
-        const float level = p.level + matrix.at(levelDest);
-        c.level[i] = level < 0.0f ? 0.0f : (level > 1.0f ? 1.0f : level);
+        c.increment[i] = keyHz * std::exp2(semis / 12.0f) / fs;
+        c.level[i] = oscLevelGain(p.level + matrix.at(levelDest));
     }
     for (int i = 0; i < 2; i++) {
         const auto widthDest = static_cast<ModDest>(static_cast<int>(ModDest::osc1Width) + i);
@@ -196,14 +216,20 @@ Voice::Controls Voice::updateControls(int frames) {
         c.width[i] = width < 0.05f ? 0.05f : (width > 0.95f ? 0.95f : width);
     }
 
-    const float keyTrack = (static_cast<float>(heldNote) - 60.0f) * patchData.filter.keyAmount;
-    const float envToCutoff = envFilter * patchData.filter.envAmount;
+    // measured on the hardware (tools/compare, 2026-11-27), its filter singing as a probe:
+    // key tracking counts from note 0 at 1.385 semitones a note at amount 100 (25: +16.6 at C3,
+    // +24.9 at C5), and each step of Filter Env Amount moves the cutoff 1.78 semitones
+    // (+19.5 per 11 steps), so the full +-99 spans 176 - the whole filter and more
+    const float keyTrack = static_cast<float>(heldNote) * patchData.filter.keyAmount * 1.385f;
+    const float envSemitones = envFilter * patchData.filter.envAmount * 176.0f;
     const float cutoffMod = matrix.at(ModDest::lowpassFreq);
     const float split = patchData.filter.split + matrix.at(ModDest::filterSplit);
-    const float centre = patchData.filter.semitone + keyTrack
-                       + (envToCutoff + cutoffMod) * frequencyModOctaves * 12.0f;
-    c.cutoffLeft = semitoneToHz(centre - split * 12.0f);
-    c.cutoffRight = semitoneToHz(centre + split * 12.0f);
+    const float centre = patchData.filter.semitone + keyTrack + envSemitones
+                       + cutoffMod * frequencyModOctaves * 12.0f;
+    // the hardware's cutoff steps are note numbers twelve below their value: its filter sings at
+    // 208 Hz at 68, 418 at 80, 834 at 92 ... (measured on one, tools/compare 2026-11-27)
+    c.cutoffLeft = semitoneToHz(centre - 12.0f - split * 12.0f);
+    c.cutoffRight = semitoneToHz(centre - 12.0f + split * 12.0f);
 
     const float highpass = patchData.filter.highpassSemitone + matrix.at(ModDest::highpass) * 48.0f;
     c.highpassHz = highpass <= 0.0f ? 0.0f : semitoneToHz(highpass);
@@ -215,10 +241,25 @@ Voice::Controls Voice::updateControls(int frames) {
     c.externalLevel = 1.0f + matrix.at(ModDest::externalLevel);
     c.vca = envAmp * patchData.vcaLevel * (1.0f + matrix.at(ModDest::vcaAmount));
 
+    // Output Pan: each channel panned (equal power) to its side by the setting's width - St1
+    // fully, St2 mostly, St3 somewhat, mono centred, the reverse settings crossed - and the
+    // pan modulation moves both. The tuned loop is taken after this, so the setting decides
+    // what feeds back where, as the manual says.
+    static constexpr float width[7] = {1.0f, 2.0f / 3.0f, 1.0f / 3.0f, 0.0f, -1.0f / 3.0f, -2.0f / 3.0f, -1.0f};
+    const float w = width[patchData.outputPan < 0 ? 0 : (patchData.outputPan > 6 ? 6 : patchData.outputPan)];
+    // pan modulation moves the image and narrows it as it goes: fully one way, both channels
+    // are there (a voice panned hard left is silent on the right)
     const float pan = patchData.pan + matrix.at(ModDest::pan);
-    const float panned = pan < -1.0f ? -1.0f : (pan > 1.0f ? 1.0f : pan);
-    c.panLeft = std::sqrt(0.5f * (1.0f - panned));
-    c.panRight = std::sqrt(0.5f * (1.0f + panned));
+    const float shift = pan < -1.0f ? -1.0f : (pan > 1.0f ? 1.0f : pan);
+    const float spread = w * (1.0f - std::fabs(shift));
+    const auto place = [](float at, float& toLeft, float& toRight) {
+        const float p = at < -1.0f ? -1.0f : (at > 1.0f ? 1.0f : at);
+        const float angle = (p + 1.0f) * 0.78539816f;   // 0 .. pi/2
+        toLeft = std::cos(angle);
+        toRight = std::sin(angle);
+    };
+    place(shift - spread, c.panLeft, c.leftToRight);
+    place(shift + spread, c.rightToLeft, c.panRight);
     return c;
 }
 
@@ -282,23 +323,24 @@ void Voice::renderBlock(float* left, float* right, const float* externalLeft,
             lastDigital[1] = d4;
 
             const float hiss = noise() * c.noise;
-            float sumLeft = a1 * c.level[0] + d3 * c.level[2] + hiss + inLeft;
-            float sumRight = a2 * c.level[1] + d4 * c.level[3] + hiss + inRight;
+            // i00 - i99: the distortion before the filter reaches the external input alone (the
+            // manual; and the unit measures no change on its oscillators there)
+            const bool inputDistortion = patchData.distortionPlace == DistortionPlace::beforeFilter;
+            float sumLeft = a1 * c.level[0] + d3 * c.level[2] + hiss + (inputDistortion ? distortion.process(inLeft) : inLeft);
+            float sumRight = a2 * c.level[1] + d4 * c.level[3] + hiss + (inputDistortion ? distortion.process(inRight) : inRight);
 
             // The delay's second feedback path returns here, at the filter input.
             const float returned = delay.toFilterInput();
             sumLeft += returned;
             sumRight += returned;
 
-            // The tuned loop closes around the filters, so its return joins the
-            // sum and its input is taken after the highpass.
-            sumLeft += feedbackLeft.process(sumLeft);
-            sumRight += feedbackRight.process(sumRight);
+            // The tuned loop closes around the filters: taken at the voice's output (after the
+            // amplifier and the pan - the manual: Output Pan changes what feeds back where),
+            // delayed to its pitch and returned here, at the filter input. One sample late,
+            // which the loop's own delay absorbs.
+            sumLeft += feedbackLeft.process(loopTapLeft);
+            sumRight += feedbackRight.process(loopTapRight);
 
-            if (patchData.distortionPlace == DistortionPlace::beforeFilter) {
-                sumLeft = distortion.process(sumLeft);
-                sumRight = distortion.process(sumRight);
-            }
             if (patchData.filter.highpassPlace == DistortionPlace::beforeFilter) {
                 sumLeft = highpassLeft.process(sumLeft);
                 sumRight = highpassRight.process(sumRight);
@@ -310,12 +352,14 @@ void Voice::renderBlock(float* left, float* right, const float* externalLeft,
             // The delay is fed from here, summed to mono as the manual says.
             const float echo = delay.process((filteredLeft + filteredRight) * 0.5f);
 
-            float outLeft = filteredLeft * c.vca * c.panLeft;
-            float outRight = filteredRight * c.vca * c.panRight;
+            float outLeft = (filteredLeft * c.panLeft + filteredRight * c.rightToLeft) * c.vca;
+            float outRight = (filteredLeft * c.leftToRight + filteredRight * c.panRight) * c.vca;
             if (patchData.filter.highpassPlace == DistortionPlace::afterAmplifier) {
                 outLeft = highpassLeft.process(outLeft);
                 outRight = highpassRight.process(outRight);
             }
+            loopTapLeft = outLeft;
+            loopTapRight = outRight;
             outLeft += echo;
             outRight += echo;
 

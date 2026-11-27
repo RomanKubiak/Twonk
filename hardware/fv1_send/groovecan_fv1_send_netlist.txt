@@ -1,0 +1,44 @@
+groovecan FV-1 effects send
+41 nets, 47 parts, 155 labels
+
++3V3      : U1.6, U1.8, U1.23, Rrefp.1, D1.2, JP1.2, U3.8, CdEE.1, U4.1, CdDAC.1, U2.5, Cldo.1, CdA.1, CdD1.1, CdD2.1
++5V       : U2.1, U2.3, Cldi.1, J1.1
+CIN_L     : CinL.2, RinL.1
+CIN_R     : CinR.2, RinR.1
+CLIP      : U1.5, Rled.2, J1.11
+DAC_D     : U4.9, J1.12
+DAC_RDY   : U4.5
+DRY_L     : RmdL.1, J2.7
+DRY_R     : RmdR.1, J2.8
+EE_SCL    : U1.14, U3.6, J1.10
+EE_SDA    : U1.15, U3.5, J1.9
+GND       : U1.4, U1.7, U1.11, U1.12, U1.19, U1.24, U1.25, RshL.2, CfL.2, RshR.2, CfR.2, RldL.2, CfoL.2, RldR.2, CfoR.2, Cmid.2, Crefp.2, Cx2.2, RpdS0.2, RpdS1.2, RpdS2.2, RpdT0.2, U3.1, U3.2, U3.3, U3.4, U3.7, CdEE.2, U4.4, U4.10, CdDAC.2, U2.2, Cldi.2, Cldo.2, CdA.2, CdD1.2, CdD2.2, J1.2, J2.3, J2.4
+LDO_NC    : U2.4
+LED_K     : D1.1, Rled.1
+LIN       : U1.1, RinL.2, CfL.1
+LOUT      : U1.28, CoutL.1
+MID       : U1.3, Cmid.1
+MIX_L     : RmwL.2, RmdL.2, J2.9
+MIX_R     : RmwR.2, RmdR.2, J2.10
+OUTC_L    : CoutL.2, RldL.1, RfL.1
+OUTC_R    : CoutR.2, RldR.1, RfR.1
+PAD_L     : RserL.2, RshL.1, CinL.1
+PAD_R     : RserR.2, RshR.1, CinR.1
+POT0      : U1.20, U4.6
+POT1      : U1.21, U4.7
+POT2      : U1.22, U4.8
+REFP      : U1.26, Rrefp.2, Crefp.1
+RIN       : U1.2, RinR.2, CfR.1
+ROUT      : U1.27, CoutR.1
+S0        : U1.16, RpdS0.1, J1.5
+S1        : U1.17, RpdS1.1, J1.6
+S2        : U1.18, RpdS2.1, J1.7
+SCL       : U4.3, J1.4
+SDA       : U4.2, J1.3
+SEND_L    : RserL.1, J2.1
+SEND_R    : RserR.1, J2.2
+T0        : U1.13, RpdT0.1, JP1.1, J1.8
+WET_L     : RfL.2, CfoL.1, RmwL.1, J2.5
+WET_R     : RfR.2, CfoR.1, RmwR.1, J2.6
+X1        : U1.10, Y1.1
+X2        : U1.9, Y1.2, Cx2.1

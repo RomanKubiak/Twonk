@@ -62,6 +62,9 @@ private:
     bool nasty = false;         ///< grunge
     float bandCoeff = 1.0f;     ///< the converters' band limit; 1 is no limit
     float banded = 0.0f;        ///< its state
+    float dcCoeff = 0.0f;       ///< the loop's DC block (AC coupling in the analog path)
+    float dcState = 0.0f;       ///< its state
+    unsigned noise = 12345u;    ///< the loop's own noise floor
 };
 
 }  // namespace evolver

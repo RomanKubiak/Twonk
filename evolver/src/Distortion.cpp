@@ -6,25 +6,26 @@ namespace evolver {
 
 namespace {
 
-/// Where a silicon pair starts to conduct, from the swept curve.
-constexpr float diodeKnee = 0.645f;
+/// The output distortion as the hardware measures (tools/compare, 2026-11-27): a large drive
+/// into a fixed ceiling, no make-up. A saw through cutoff 100 comes up 27.7 dB at amount 20 and
+/// barely more beyond (28.8 dB at 80): from a few steps in, the signal sits on the ceiling.
+constexpr float drivePerStep = 2.8f;   ///< extra gain per step of amount (1 - 99)
+constexpr float ceiling = 1.25f;       ///< where it clips, in the voice's units
 
 }  // namespace
 
 void Distortion::set(float amount) {
     const float clamped = amount < 0.0f ? 0.0f : (amount > 1.0f ? 1.0f : amount);
     bypass = clamped <= 0.0f;
-    drive = 1.0f + clamped * 24.0f;
-    // Hold the level roughly steady as the drive comes up, so the control is
-    // an amount of distortion rather than an amount of volume.
-    makeUp = 1.0f / (diodeKnee + clamped * 0.35f);
+    drive = 1.0f + clamped * 99.0f * drivePerStep;
+    makeUp = 1.0f;
 }
 
 float Distortion::process(float in) const {
     if (bypass) return in;
-    const float driven = in * drive;
-    const float ratio = driven / diodeKnee;
-    return driven / std::sqrt(1.0f + ratio * ratio) * makeUp * diodeKnee;
+    const float z = in * drive / ceiling;
+    const float z2 = z * z;
+    return ceiling * z / std::sqrt(std::sqrt(1.0f + z2 * z2));   // z / (1 + z^4)^(1/4): soft knee, firm ceiling
 }
 
 void Hack::set(int steps) {

@@ -155,6 +155,12 @@ struct Patch {
     float distortion = 0.0f;    ///< 0..1
     DistortionPlace distortionPlace = DistortionPlace::afterAmplifier;
     int outputHack = 0;         ///< 0 - 14
+    /// Key Off / Transpose: 0 the oscillators ignore the key (each plays its own frequency as a
+    /// note number), 1 - 73 the key moved -36 .. +36 semitones (37: as played).
+    int keyTranspose = 37;
+    /// Output Pan 0 - 6: St1 (left channel fully left, right fully right), St2, St3, mono,
+    /// then the same reversed.
+    int outputPan = 0;
 };
 
 }  // namespace evolver

@@ -1,0 +1,547 @@
+#!/usr/bin/env python3
+"""Compare the real Evolver with the Teensy's instance A by recording both on the core.
+
+    evo_compare.py run HOST [--tests a,b,...] [--out DIR]    play the tests, record, analyse
+    evo_compare.py analyse DIR                                analyse a recording again
+
+Wiring (2026-11-27): the core's USB audio input 1 = Teensy instance A (one output of its
+shield), input 2 = the Evolver's LEFT output. MIDI: the Teensy on "Teensy MIDIx4 MIDI 1",
+the Evolver on the ESI RoMIO's MIDI 2 (its MIDI IN); both on channel 1. The app holds the
+audio input and the MIDI ports, so the groovecan service is stopped for the run and started
+again after.
+
+Both units get the same base program (an edit-buffer dump, from the parameter defaults in
+include/ProgramSpec.hpp with one saw on each voice path and everything else off), then the
+same parameter changes and notes. Output Pan is St1, so the Evolver's left output carries the
+left path only (osc 1 and 3); osc 1 and osc 2 are set alike, so whichever Teensy output is
+on input 1 carries the same sound.
+
+What is compared is measured features over each note's steady part (level, spectral
+centroid, roll-off, the strongest peak, a third-octave spectrum), not samples: the analog
+parts of the hardware never match a model sample for sample. Python standard library only.
+"""
+import cmath
+import json
+import math
+import os
+import re
+import struct
+import subprocess
+import sys
+import time
+import wave
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
+RATE = 48000
+
+# ---------------------------------------------------------------- the program
+def spec_defaults():
+    src = open(os.path.join(ROOT, "include", "ProgramSpec.hpp")).read()
+    rows = re.findall(r'\{"([^"]+)",\s*"[^"]*",\s*(-?\d+),\s*(-?\d+),\s*(-?\d+),\s*Kind::', src)
+    assert len(rows) >= 128, len(rows)
+    return [(name, int(lo), int(hi), int(df)) for name, lo, hi, df in rows[:128]]
+
+SPEC = spec_defaults()
+NUM = {name: i for i, (name, _, _, _) in enumerate(SPEC)}
+
+def base_program(**over):
+    p = [df for (_, _, _, df) in SPEC]
+    settings = {
+        "Osc 1 Shape": 0, "Osc 2 Shape": 0,          # saw
+        "Osc 1 Level": 50, "Osc 2 Level": 50, "Osc 3 Level": 0, "Osc 4 Level": 0,
+        "Osc 1 Fine Tune": 50, "Osc 2 Fine Tune": 50,
+        "Filter Frequency": 164, "Filter Env Amount": 99, "Resonance": 0, "Filter Key Amount": 0,
+        "Filter Velocity": 0, "Filter Audio Mod": 0, "Filter L/R Split": 0, "2/4 Pole": 1,
+        "VCA Level": 0, "VCA Env Amount": 100, "VCA Env Attack": 0, "VCA Env Decay": 50,
+        "VCA Env Sustain": 100, "VCA Env Release": 10, "VCA Velocity": 0,
+        "Output Pan": 0, "Voice Volume": 80,
+        "Feedback Amount": 0, "Grunge": 0, "Delay 1 Level": 0, "Delay 2 Level": 0, "Delay 3 Level": 0,
+        "Delay Feedback 1": 0, "Delay Feedback 2": 0, "Output Hack": 0, "Input Hack": 0,
+        "Distortion": 0, "Highpass Filter": 0, "Noise Volume": 0, "Ext In Volume": 0,
+        "Osc Slop": 0, "Osc 1 Glide": 0, "Osc 2 Glide": 0, "Osc 3 Glide": 0, "Osc 4 Glide": 0,
+        "Sync 2->1": 0, "FM 4 -> 3": 0, "FM 3 -> 4": 0, "Ring Mod 4 -> 3": 0, "Ring Mod 3 -> 4": 0,
+        "LFO 1 Amount": 0, "LFO 2 Amount": 0, "LFO 3 Amount": 0, "LFO 4 Amount": 0,
+        "Env 3 Amount": 99, "Trigger Select": 0,
+        "Seq 1 Destination": 0, "Seq 2 Destination": 0, "Seq 3 Destination": 0, "Seq 4 Destination": 0,
+    }
+    for name in ("Mod 1 Amount", "Mod 2 Amount", "Mod 3 Amount", "Mod 4 Amount", "In Peak Amount",
+                 "In Env Follower Amt", "Velocity Amount", "Mod Wheel Amount", "Pressure Amount",
+                 "Breath Amount", "Foot Ctrl Amount"):
+        settings[name] = 99   # bipolar zero
+    settings.update(over)
+    for name, v in settings.items():
+        p[NUM[name]] = v
+    return p + [0] * 64   # 64 sequencer steps
+
+def pack(data):
+    out = []
+    for i in range(0, len(data), 7):
+        chunk = data[i:i + 7]
+        out.append(sum(((b >> 7) & 1) << j for j, b in enumerate(chunk)))
+        out += [b & 0x7F for b in chunk]
+    return out
+
+def edit_buffer(program):
+    return [0xF0, 0x01, 0x20, 0x01, 0x03] + pack(program) + [0xF7]
+
+def param(name, value):
+    n = NUM[name]
+    return [0xF0, 0x01, 0x20, 0x01, 0x01, n, value & 0x0F, (value >> 4) & 0x0F, 0xF7]
+
+# ---------------------------------------------------------------- the tests
+TEENSY, EVO = 0, 1
+NOTE, VEL = 48, 100
+RESTORE = {EVO: (3, 15), TEENSY: (0, 0)}   # (bank 0-3, program 0-127) to leave each unit on
+
+class Schedule:
+    def __init__(self):
+        self.events, self.t, self.segments = [], 500, []
+    def both(self, msg, dt=0):
+        self.events.append((self.t, TEENSY, msg))
+        self.events.append((self.t, EVO, msg))
+        self.t += dt
+    def one(self, port, msg, dt=0):
+        self.events.append((self.t, port, msg))
+        self.t += dt
+    def note(self, test, label, value, on_ms, gap_ms, ports=(TEENSY, EVO), key=NOTE):
+        for p in ports:
+            self.events.append((self.t, p, [0x90, key, VEL]))
+        start = self.t
+        self.t += on_ms
+        for p in ports:
+            self.events.append((self.t, p, [0x80, key, 0]))
+        self.segments.append({"test": test, "label": label, "value": value, "on": start, "off": self.t,
+                              "ports": list(ports)})
+        self.t += gap_ms
+    def base(self, **over):
+        self.both(edit_buffer(base_program(**over)), 350)   # 226 bytes: 72 ms on DIN, then settle
+
+TESTS = {}
+def test(fn):
+    TESTS[fn.__name__] = fn
+    return fn
+
+@test
+def channels(s):
+    """Which input is which, and each unit's latency: a note to one unit, then the other."""
+    s.base(**{"Filter Frequency": 120})
+    s.note("channels", "evolver", 1, 600, 600, ports=(EVO,))
+    s.note("channels", "teensy", 2, 600, 600, ports=(TEENSY,))
+
+def sweep(s, name, label, param_name, values, on=800, gap=400, **base):
+    s.base(**base)
+    for v in values:
+        s.both(param(param_name, v), 80)
+        s.note(name, label, v, on, gap)
+
+@test
+def pitch(s):
+    """Osc 1 + 2 Frequency 0 - 72 at the same key: the oscillators' pitch scale."""
+    s.base()
+    for v in range(0, 73, 12):
+        s.both(param("Osc 1 Frequency", v), 0)
+        s.both(param("Osc 2 Frequency", v), 80)
+        s.note("pitch", "Osc Frequency", v, 700, 300)
+
+@test
+def transpose(s):
+    """Key Off / Transpose at the same key and oscillator frequency."""
+    sweep(s, "transpose", "Key Off / Transpose", "Key Off / Transpose", [0, 1, 13, 25, 37, 49, 61, 73], on=700, gap=300)
+
+@test
+def init(s):
+    """The factory init program (bank 4, program 128) on both: one held note."""
+    s.both([0xB0, 32, 3], 0)
+    s.both([0xC0, 127], 400)
+    s.note("init", "init program", 128, 1500, 1000)
+
+@test
+def cutoff(s):
+    """Filter frequency 0 - 164, resonance 0: where the saw's harmonics go."""
+    sweep(s, "cutoff", "Filter Frequency", "Filter Frequency", list(range(0, 165, 12)) + [164])
+
+@test
+def cutoff_res(s):
+    """The same with resonance 70: the resonant peak should follow the cutoff."""
+    sweep(s, "cutoff_res", "Filter Frequency (res 70)", "Filter Frequency", list(range(0, 165, 12)) + [164],
+          Resonance=70)
+
+@test
+def selfosc4(s):
+    """No oscillators, 4 pole: resonance 0 - 100, where the filter starts to sing on its own."""
+    sweep(s, "selfosc4", "Resonance (4 pole, no osc, cutoff 70)", "Resonance", list(range(0, 101, 10)), on=1000, gap=500,
+          **{"Osc 1 Level": 0, "Osc 2 Level": 0, "Filter Frequency": 70, "2/4 Pole": 1})
+
+@test
+def selfosc2(s):
+    """No oscillators, 2 pole."""
+    sweep(s, "selfosc2", "Resonance (2 pole, no osc, cutoff 70)", "Resonance", list(range(0, 101, 10)), on=1000, gap=500,
+          **{"Osc 1 Level": 0, "Osc 2 Level": 0, "Filter Frequency": 70, "2/4 Pole": 0})
+
+@test
+def resonance(s):
+    """A saw through cutoff 60, resonance 0 - 100: the peak's height."""
+    sweep(s, "resonance", "Resonance (saw, cutoff 60)", "Resonance", list(range(0, 101, 10)),
+          **{"Filter Frequency": 60})
+
+@test
+def selfosc_cutoff(s):
+    """Resonance 100, no oscillators: the self-oscillation's pitch against the cutoff."""
+    sweep(s, "selfosc_cutoff", "Filter Frequency (res 100, no osc)", "Filter Frequency", list(range(20, 165, 12)),
+          on=900, gap=400, **{"Osc 1 Level": 0, "Osc 2 Level": 0, "Resonance": 100})
+
+SINGING = {"Osc 1 Level": 0, "Osc 2 Level": 0, "Resonance": 100, "2/4 Pole": 1}   # the filter as a probe: it sings at its cutoff
+
+@test
+def envamt(s):
+    """Filter Env Amount 99 - 198 (0 - +99) with the envelope held at full (sustain 100), the
+    filter singing at cutoff 30: its pitch says how far the envelope moves the cutoff."""
+    sweep(s, "envamt", "Filter Env Amount (sustain 100, cutoff 30, singing)", "Filter Env Amount",
+          list(range(99, 199, 11)) + [198], on=900, gap=400,
+          **SINGING, **{"Filter Frequency": 30, "Filter Env Attack": 0, "Filter Env Decay": 0, "Filter Env Sustain": 100})
+
+@test
+def keyamt(s):
+    """Filter Key Amount 0 - 100, each at C3 and C5, the filter singing at cutoff 60: the pitch
+    difference between the two keys (24 semitones apart) is how much the cutoff tracks."""
+    s.base(**SINGING, **{"Filter Frequency": 60})
+    for v in range(0, 101, 25):
+        s.both(param("Filter Key Amount", v), 80)
+        s.note("keyamt", "Filter Key Amount at C3", v, 800, 300, key=48)
+        s.note("keyamt5", "Filter Key Amount at C5", v, 800, 400, key=72)
+
+@test
+def fbamount(s):
+    """Feedback Amount 0 - 100 at Feedback Frequency 24, no oscillators, filter open: where the
+    tuned loop starts to sing on its own and how loud."""
+    sweep(s, "fbamount", "Feedback Amount (freq 24, no osc)", "Feedback Amount", list(range(0, 101, 10)), on=900, gap=400,
+          **{"Osc 1 Level": 0, "Osc 2 Level": 0, "Feedback Frequency": 24, "Voice Volume": 20})
+
+@test
+def fbfreq(s):
+    """Feedback Frequency 0 - 48 at amount 80, no oscillators: the loop's pitch scale."""
+    sweep(s, "fbfreq", "Feedback Frequency (amount 80, no osc)", "Feedback Frequency", list(range(0, 49, 6)), on=900, gap=400,
+          **{"Osc 1 Level": 0, "Osc 2 Level": 0, "Feedback Amount": 80, "Voice Volume": 20})
+
+@test
+def fbprog(s):
+    """Feedback on a saw (osc 50) at amount 0 - 100, frequency 24: what it does to a playing voice."""
+    sweep(s, "fbprog", "Feedback Amount (freq 24, saw)", "Feedback Amount", list(range(0, 101, 20)), on=900, gap=400,
+          **{"Feedback Frequency": 24, "Voice Volume": 20})
+
+@test
+def osclevel(s):
+    """Oscillator level 0 - 100 into an open filter: the mixer and VCA gain law."""
+    s.base()
+    for v in range(0, 101, 10):
+        s.both(param("Osc 1 Level", v), 0)
+        s.both(param("Osc 2 Level", v), 80)
+        s.note("osclevel", "Osc 1+2 Level", v, 700, 300)
+
+@test
+def distortion(s):
+    """Distortion 0 - 199 on a saw through cutoff 100, Voice Volume 20 so the unit's output does
+    not clip the core's input (at 80 it reached 0 dBFS)."""
+    sweep(s, "distortion", "Distortion (volume 20)", "Distortion", list(range(0, 200, 20)) + [199],
+          **{"Filter Frequency": 100, "Voice Volume": 20})
+
+@test
+def factory(s):
+    """Bank 1 programs 1 - 16 as their sounds are: a held note each."""
+    for prog in range(16):
+        s.both([0xB0, 32, 0], 0)
+        s.both([0xC0, prog], 400)
+        s.note("factory", "Bank 1 program", prog + 1, 1500, 1200)
+
+DEFAULT_TESTS = ["channels", "init", "pitch", "transpose", "envamt", "keyamt", "cutoff", "cutoff_res", "selfosc4", "selfosc2", "resonance", "selfosc_cutoff",
+                 "osclevel", "distortion", "fbamount", "fbfreq", "fbprog", "factory"]
+
+# ---------------------------------------------------------------- running it
+REMOTE = r'''
+set -u
+cd /tmp/evocmp
+gcc -O2 -Wall -o evo_play evo_play.c -lasound || exit 1
+TEENSY=$(amidi -l | awk '/Teensy MIDIx4 MIDI 1/{print $2; exit}')
+EVO=$(amidi -l | awk '/ROMIO MIDI 2/{print $2; exit}')
+[ -n "$TEENSY" ] && [ -n "$EVO" ] || { echo "ports: teensy=$TEENSY evolver=$EVO"; amidi -l; exit 1; }
+was=0
+systemctl is-active -q groovecan && was=1 && sudo systemctl stop groovecan && sleep 1.5
+# the Evolver's main (global) parameters, kept to put back: Master Transpose shifts every note
+python3 -I - "$EVO" > main.txt <<"PY"
+import os, select, subprocess, sys, time
+port = sys.argv[1]
+card = port.split(":")[1].split(",")[0]
+fd = os.open(f"/dev/snd/midiC{card}D0", os.O_RDONLY | os.O_NONBLOCK)
+subprocess.run(["amidi", "-p", port, "-S", "F0 01 20 01 0E F7"])
+buf, end = bytearray(), time.monotonic() + 1.5
+while time.monotonic() < end:
+    if select.select([fd], [], [], 0.05)[0]:
+        try: buf += os.read(fd, 4096)
+        except BlockingIOError: pass
+i = buf.find(b"\xf0\x01\x20\x01\x0f")
+if i >= 0:
+    nib = list(buf[i + 5:buf.find(b"\xf7", i)])
+    print(" ".join(str(nib[2 * k] | (nib[2 * k + 1] << 4)) for k in range(len(nib) // 2)))
+PY
+MAIN=$(cat main.txt)
+echo "evolver main parameters: $MAIN"
+TRANSPOSE=$(echo "$MAIN" | awk '{print $4}')
+put_main() { amidi -p "$EVO" -S "F0 01 20 01 09 $(printf '%02X %02X %02X' $1 $(($2 & 15)) $(($2 >> 4))) F7"; }
+[ -n "$TRANSPOSE" ] && [ "$TRANSPOSE" != 36 ] && put_main 3 36 && echo "master transpose $TRANSPOSE -> 36 for the run"
+trap '[ -n "$TRANSPOSE" ] && put_main 3 $TRANSPOSE; [ $was = 1 ] && sudo systemctl start groovecan' EXIT
+arecord -q -D hw:CODEC -c 2 -r 48000 -f S16_LE -d DURATION rec.wav &
+REC=$!
+sleep 0.3
+./evo_play schedule.txt "$TEENSY" "$EVO"
+wait $REC
+echo "recorded $(stat -c %s rec.wav) bytes; teensy $TEENSY evolver $EVO"
+'''
+
+def run(host, names, out):
+    s = Schedule()
+    s.both([0xB0, 123, 0], 0)   # all notes off: nothing left sounding from before
+    s.both([0xB0, 121, 0], 200)
+    for n in names:
+        TESTS[n](s)
+        s.t += 500
+    for port, (bank, prog) in RESTORE.items():   # back where they were
+        s.one(port, [0xB0, 32, bank], 0)
+        s.one(port, [0xC0, prog], 0)
+    s.t += 300
+    os.makedirs(out, exist_ok=True)
+    with open(os.path.join(out, "schedule.txt"), "w") as f:
+        for t, port, msg in sorted(s.events, key=lambda e: (e[0], e[1])):
+            f.write(f"{t} {port} " + " ".join(f"{b:02X}" for b in msg) + "\n")
+    duration = int(s.t / 1000) + 3
+    json.dump({"segments": s.segments, "tests": names, "duration": duration,
+               "base": base_program(), "when": time.strftime("%Y-%m-%d %H:%M")},
+              open(os.path.join(out, "plan.json"), "w"), indent=1)
+    print(f"{len(s.events)} messages, {len(s.segments)} notes, {duration} s")
+    subprocess.run(["ssh", host, "mkdir -p /tmp/evocmp"], check=True)
+    subprocess.run(["scp", "-q", os.path.join(HERE, "evo_play.c"), os.path.join(out, "schedule.txt"),
+                    f"{host}:/tmp/evocmp/"], check=True)
+    r = subprocess.run(["ssh", host, "bash -s"], input=REMOTE.replace("DURATION", str(duration)), text=True)
+    if r.returncode:
+        sys.exit("the run failed")
+    subprocess.run(["scp", "-q", f"{host}:/tmp/evocmp/rec.wav", os.path.join(out, "rec.wav")], check=True)
+    analyse(out)
+
+# ---------------------------------------------------------------- measuring
+def read_wav(path):
+    w = wave.open(path)
+    assert w.getnchannels() == 2 and w.getsampwidth() == 2, "2-channel 16-bit"
+    raw = w.readframes(w.getnframes())
+    v = struct.unpack("<%dh" % (len(raw) // 2), raw)
+    return [x / 32768.0 for x in v[0::2]], [x / 32768.0 for x in v[1::2]]
+
+def fft(x):
+    n = len(x)
+    a = [complex(v) for v in x]
+    j = 0
+    for i in range(1, n):   # bit reversal
+        bit = n >> 1
+        while j & bit:
+            j ^= bit
+            bit >>= 1
+        j |= bit
+        if i < j:
+            a[i], a[j] = a[j], a[i]
+    size = 2
+    while size <= n:
+        w = cmath.exp(-2j * math.pi / size)
+        half = size // 2
+        tw = [w ** k for k in range(half)]
+        for start in range(0, n, size):
+            for k in range(half):
+                u = a[start + k]
+                t = a[start + k + half] * tw[k]
+                a[start + k] = u + t
+                a[start + k + half] = u - t
+        size *= 2
+    return a
+
+N = 8192
+HANN = [0.5 - 0.5 * math.cos(2 * math.pi * i / (N - 1)) for i in range(N)]
+
+def spectrum(x):
+    """Mean power spectrum of the frames that fit in x (8192, half overlapping)."""
+    acc, frames = [0.0] * (N // 2), 0
+    for s in range(0, max(1, len(x) - N + 1), N // 2):
+        seg = x[s:s + N]
+        if len(seg) < N:
+            seg = seg + [0.0] * (N - len(seg))
+        m = sum(seg) / N
+        f = fft([(v - m) * h for v, h in zip(seg, HANN)])
+        for k in range(N // 2):
+            acc[k] += abs(f[k]) ** 2
+        frames += 1
+        if frames >= 3:
+            break
+    return [a / frames for a in acc]
+
+BANDS = [25 * 2 ** (i / 3) for i in range(30)]   # third octaves, 25 Hz - 12.7 kHz
+
+def features(x):
+    if not x:
+        return None
+    rms = math.sqrt(sum(v * v for v in x) / len(x)) + 1e-12
+    p = spectrum(x)
+    hz = RATE / N
+    lo = int(30 / hz)
+    total = sum(p[lo:]) + 1e-30
+    centroid = sum(k * hz * p[k] for k in range(lo, len(p))) / total
+    run, roll = 0.0, 0
+    for k in range(lo, len(p)):
+        run += p[k]
+        if run >= 0.85 * total:
+            roll = k
+            break
+    peak = max(range(lo, len(p)), key=lambda k: p[k])
+    # the peak's prominence: its power over the median of the spectrum around it, dB
+    around = sorted(p[max(lo, peak - 200):peak + 200])
+    prominence = 10 * math.log10(p[peak] / (around[len(around) // 2] + 1e-30))
+    bands = []
+    for f0 in BANDS:
+        a, b = int(f0 / 2 ** (1 / 6) / hz), int(f0 * 2 ** (1 / 6) / hz) + 1
+        bands.append(10 * math.log10(sum(p[a:b]) / total + 1e-15))
+    return {"rms_db": 20 * math.log10(rms), "centroid": centroid, "rolloff": roll * hz,
+            "peak": peak * hz, "prominence": prominence, "bands": bands}
+
+def onset(x, start, end, floor):
+    """The first sample from start where the 5 ms level rises above floor."""
+    w = 240
+    for i in range(start, min(end, len(x) - w), w // 2):
+        if math.sqrt(sum(v * v for v in x[i:i + w]) / w) > floor:
+            return i
+    return None
+
+def analyse(out):
+    plan = json.load(open(os.path.join(out, "plan.json")))
+    ch = read_wav(os.path.join(out, "rec.wav"))
+    segs = plan["segments"]
+    # which input is which, and each unit's offset (its latency plus arecord's start), from the
+    # channels test: the Evolver-only note shows on one input, the Teensy-only note on the other
+    unit_ch, offset = {"teensy": 0, "evolver": 1}, {"teensy": 0, "evolver": 0}   # input 1 Teensy, input 2 Evolver
+    probe = {s["label"]: s for s in segs if s["test"] == "channels"}
+    first = min(s["on"] for s in segs) if segs else 1000
+    q0, q1 = int(max(0, first - 300) * RATE / 1000), int(first * RATE / 1000)   # the 300 ms before the first note
+    noise = [math.sqrt(sum(v * v for v in c[q0:q1]) / max(1, q1 - q0)) for c in ch]
+    if probe:
+        for unit in ("evolver", "teensy"):
+            s = probe[unit]
+            a, b = int(s["on"] * RATE / 1000), int(s["off"] * RATE / 1000)
+            level = [math.sqrt(sum(v * v for v in c[a:b + RATE // 2]) / max(1, b + RATE // 2 - a)) for c in ch]
+            louder = 0 if level[0] / (noise[0] + 1e-9) > level[1] / (noise[1] + 1e-9) else 1
+            if louder != unit_ch[unit]:
+                print(f"warning: the {unit}-only note was clearer on input {louder + 1}; keeping input {unit_ch[unit] + 1}")
+            c = ch[unit_ch[unit]]
+            o = onset(c, max(0, a - RATE // 10), b + RATE // 2, max(4 * noise[unit_ch[unit]], 0.003))
+            offset[unit] = (o - a) / RATE * 1000 if o is not None else 0
+            if not -100 < offset[unit] < 1000:
+                print(f"warning: {unit} onset {offset[unit]:.0f} ms looks wrong; using 0")
+                offset[unit] = 0
+    print("inputs:", unit_ch, "offsets ms:", {k: round(v, 1) for k, v in offset.items()},
+          "noise floor dBFS:", [round(20 * math.log10(n + 1e-9), 1) for n in noise])
+    results = []
+    for s in segs:
+        if s["test"] == "channels":
+            continue
+        r = {k: s[k] for k in ("test", "label", "value")}
+        for unit in ("teensy", "evolver"):
+            c = ch[unit_ch[unit]]
+            a = int((s["on"] + offset[unit] + 250) * RATE / 1000)
+            b = int((s["off"] + offset[unit] - 40) * RATE / 1000)
+            r[unit] = features(c[a:b])
+        results.append(r)
+        print(f'{s["test"]:15s} {s["value"]:4d}  ' + "  ".join(
+            f'{u[0]}: {r[u]["rms_db"]:6.1f} dB {r[u]["centroid"]:7.0f} Hz pk {r[u]["peak"]:6.0f} ({r[u]["prominence"]:4.1f})'
+            for u in ("teensy", "evolver")))
+    json.dump({"inputs": unit_ch, "offsets": offset, "noise": noise, "results": results},
+              open(os.path.join(out, "results.json"), "w"), indent=1)
+    report(out, plan, results, unit_ch, offset)
+
+# ---------------------------------------------------------------- the report
+COL = {"teensy": "#2b7bb9", "evolver": "#d4572a"}
+
+def chart(title, xs, series, ylabel, logy=False, w=560, h=260):
+    pad = 46
+    ys = [v for s in series.values() for v in s if v is not None and (v > 0 or not logy)]
+    if not ys:
+        return ""
+    f = (lambda v: math.log10(max(v, 1e-9))) if logy else (lambda v: v)
+    lo, hi = f(min(ys)), f(max(ys))
+    if hi - lo < 1e-9:
+        hi = lo + 1
+    x0, x1 = min(xs), max(xs) if max(xs) > min(xs) else min(xs) + 1
+    X = lambda x: pad + (x - x0) / (x1 - x0) * (w - pad - 12)
+    Y = lambda y: h - 30 - (f(y) - lo) / (hi - lo) * (h - 50)
+    out = [f'<svg viewBox="0 0 {w} {h}" class="chart"><text x="{pad}" y="14" class="t">{title}</text>']
+    for i in range(5):
+        v = lo + (hi - lo) * i / 4
+        yv = 10 ** v if logy else v
+        yy = h - 30 - (h - 50) * i / 4
+        out.append(f'<line x1="{pad}" x2="{w - 12}" y1="{yy}" y2="{yy}" class="g"/>'
+                   f'<text x="{pad - 4}" y="{yy + 4}" class="a" text-anchor="end">{yv:.0f}</text>')
+    for x in xs:
+        out.append(f'<text x="{X(x)}" y="{h - 14}" class="a" text-anchor="middle">{x}</text>')
+    out.append(f'<text x="{w - 12}" y="{h - 2}" class="a" text-anchor="end">{ylabel}</text>')
+    for unit, vals in series.items():
+        pts = " ".join(f"{X(x):.1f},{Y(v):.1f}" for x, v in zip(xs, vals) if v is not None)
+        out.append(f'<polyline points="{pts}" fill="none" stroke="{COL[unit]}" stroke-width="2"/>')
+        for x, v in zip(xs, vals):
+            if v is not None:
+                out.append(f'<circle cx="{X(x):.1f}" cy="{Y(v):.1f}" r="3" fill="{COL[unit]}"><title>{unit} {x}: {v:.1f}</title></circle>')
+    out.append("</svg>")
+    return "".join(out)
+
+def report(out, plan, results, unit_ch, offset):
+    by = {}
+    for r in results:
+        by.setdefault(r["test"], []).append(r)
+    html = ["<!doctype html><meta charset=utf-8><title>Evolver vs Teensy</title><style>",
+            "body{font:14px system-ui,sans-serif;margin:24px;background:#fafafa;color:#222}",
+            ".chart{width:560px;max-width:100%;background:#fff;border:1px solid #ddd;margin:6px}",
+            ".t{font-size:13px;font-weight:600}.a{font-size:10px;fill:#555}.g{stroke:#eee}",
+            "table{border-collapse:collapse;font-size:12px}td,th{border:1px solid #ddd;padding:3px 6px;text-align:right}",
+            "h2{margin-top:32px}.k span{display:inline-block;width:12px;height:12px;margin:0 4px 0 12px}</style>",
+            f"<h1>Evolver (hardware) vs Teensy instance A</h1><p>{plan['when']} &middot; inputs {unit_ch} &middot; "
+            f"offsets ms {({k: round(v) for k, v in offset.items()})}</p>",
+            f'<p class=k><span style="background:{COL["evolver"]}"></span>Evolver<span style="background:{COL["teensy"]}"></span>Teensy</p>']
+    for name in plan["tests"]:
+        rs = by.get(name)
+        if not rs:
+            continue
+        doc = (TESTS[name].__doc__ or "").strip()
+        xs = [r["value"] for r in rs]
+        get = lambda key: {u: [r[u][key] if r[u] else None for r in rs] for u in ("evolver", "teensy")}
+        html.append(f"<h2>{name}: {rs[0]['label']}</h2><p>{doc}</p>")
+        html.append(chart("level", xs, get("rms_db"), "dBFS"))
+        html.append(chart("spectral centroid", xs, get("centroid"), "Hz", logy=True))
+        html.append(chart("85% roll-off", xs, get("rolloff"), "Hz", logy=True))
+        html.append(chart("strongest peak", xs, get("peak"), "Hz", logy=True))
+        html.append(chart("peak prominence", xs, get("prominence"), "dB"))
+        if name == "factory":   # how far apart each program's spectrum is, level aside
+            html.append("<table><tr><th>program</th><th>level E</th><th>level T</th><th>spectrum distance dB</th></tr>")
+            for r in rs:
+                if r["evolver"] and r["teensy"]:
+                    d = math.sqrt(sum((a - b) ** 2 for a, b in zip(r["evolver"]["bands"], r["teensy"]["bands"])) / len(BANDS))
+                    html.append(f"<tr><td>{r['value']}</td><td>{r['evolver']['rms_db']:.1f}</td>"
+                                f"<td>{r['teensy']['rms_db']:.1f}</td><td>{d:.1f}</td></tr>")
+            html.append("</table>")
+    open(os.path.join(out, "report.html"), "w").write("\n".join(html))
+    print("report:", os.path.join(out, "report.html"))
+
+if __name__ == "__main__":
+    if len(sys.argv) >= 3 and sys.argv[1] == "run":
+        host = sys.argv[2]
+        names = DEFAULT_TESTS
+        if "--tests" in sys.argv:
+            names = sys.argv[sys.argv.index("--tests") + 1].split(",")
+        out = sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else \
+            os.path.join(ROOT, "compare", time.strftime("%Y%m%d-%H%M%S"))
+        run(host, names, out)
+    elif len(sys.argv) >= 3 and sys.argv[1] == "analyse":
+        analyse(sys.argv[2])
+    else:
+        print(__doc__)

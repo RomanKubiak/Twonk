@@ -93,7 +93,7 @@ void applyProgramParam(Patch& p, int number, int value) {
         case 24: break;   // VCA level: the drone level, which this voice's amplifier does not have yet
         case 25: p.vcaLevel = unit(v, 100); break;
         case 26: case 27: case 28: case 29: envelope(p.vcaEnv, number - 26, v); break;
-        case 30: p.pan = 0.0f; break;   // stereo width and reversal: the voice pans as a whole, centred
+        case 30: p.outputPan = v > 6 ? 6 : v; break;   // St1 St2 St3 mono rs3 rs2 rs1
         case 31: p.programVolume = unit(v, 100); break;
         case 32: p.feedback.semitone = static_cast<float>(v); break;
         case 33: p.feedback.amount = unit(v, 100); break;
@@ -108,6 +108,7 @@ void applyProgramParam(Patch& p, int number, int value) {
         case 48: p.env3.amount = bipolar(v); p.env3Route.amount = bipolar(v); break;
         case 49: p.env3Route.destination = destination(v); break;
         case 50: case 51: case 52: case 53: envelope(p.env3, number - 50, v); break;
+        case 55: p.keyTranspose = v > 73 ? 73 : v; break;
         case 56: case 57: case 58: case 59: {   // Seq 1 - 4 Destination
             FixedRoute& r = p.seqRoute[number - 56];
             r.destination = destination(v);   // 69 - 75 (tempo, MIDI out) are not modelled: none

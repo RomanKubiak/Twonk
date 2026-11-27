@@ -1,0 +1,48 @@
+Ref,Value,Footprint,Note
+CdA,100n,Capacitor_SMD:C_1206_3216Metric,at FV-1 pin 6
+CdD1,100n,Capacitor_SMD:C_1206_3216Metric,at FV-1 pin 8
+CdD2,100n,Capacitor_SMD:C_1206_3216Metric,at FV-1 pin 23
+CdDAC,100n,Capacitor_SMD:C_1206_3216Metric,
+CdEE,100n,Capacitor_SMD:C_1206_3216Metric,
+CfL,1n,Capacitor_SMD:C_1206_3216Metric,C0G/NP0
+CfR,1n,Capacitor_SMD:C_1206_3216Metric,C0G/NP0
+CfoL,2n2,Capacitor_SMD:C_1206_3216Metric,C0G/NP0
+CfoR,2n2,Capacitor_SMD:C_1206_3216Metric,C0G/NP0
+CinL,1u,Capacitor_SMD:C_1206_3216Metric,X7R 16V
+CinR,1u,Capacitor_SMD:C_1206_3216Metric,X7R 16V
+Cldi,10u,Capacitor_SMD:C_1206_3216Metric,X5R 10V
+Cldo,10u,Capacitor_SMD:C_1206_3216Metric,X5R 10V
+Cmid,1u,Capacitor_SMD:C_1206_3216Metric,X7R
+CoutL,3u3,Capacitor_SMD:C_1206_3216Metric,X7R 16V
+CoutR,3u3,Capacitor_SMD:C_1206_3216Metric,X7R 16V
+Crefp,1u,Capacitor_SMD:C_1206_3216Metric,X7R
+Cx2,15p,Capacitor_SMD:C_1206_3216Metric,C0G; 15-27p to suit the crystal
+D1,CLIP,LED_SMD:LED_1206_3216Metric,red 1206; pad 1 = cathode
+J1,CONTROL,Connector_PinHeader_2.54mm:PinHeader_2x06_P2.54mm_Vertical_SMD,
+J2,AUDIO,Connector_PinHeader_2.54mm:PinHeader_2x05_P2.54mm_Vertical_SMD,
+JP1,T0=EEPROM,Jumper:SolderJumper-2_P1.3mm_Open_RoundedPad1.0x1.5mm,bridge for standalone EEPROM programs
+RfL,1k,Resistor_SMD:R_1206_3216Metric,
+RfR,1k,Resistor_SMD:R_1206_3216Metric,
+RinL,1k,Resistor_SMD:R_1206_3216Metric,
+RinR,1k,Resistor_SMD:R_1206_3216Metric,
+RldL,10k,Resistor_SMD:R_1206_3216Metric,
+RldR,10k,Resistor_SMD:R_1206_3216Metric,
+Rled,100,Resistor_SMD:R_1206_3216Metric,
+RmdL,10k,Resistor_SMD:R_1206_3216Metric,optional: passive mix
+RmdR,10k,Resistor_SMD:R_1206_3216Metric,optional: passive mix
+RmwL,10k,Resistor_SMD:R_1206_3216Metric,optional: passive mix
+RmwR,10k,Resistor_SMD:R_1206_3216Metric,optional: passive mix
+RpdS0,10k,Resistor_SMD:R_1206_3216Metric,pull-down
+RpdS1,10k,Resistor_SMD:R_1206_3216Metric,pull-down
+RpdS2,10k,Resistor_SMD:R_1206_3216Metric,pull-down
+RpdT0,10k,Resistor_SMD:R_1206_3216Metric,pull-down
+Rrefp,100,Resistor_SMD:R_1206_3216Metric,
+RserL,10k,Resistor_SMD:R_1206_3216Metric,0R for a -10 dBV source
+RserR,10k,Resistor_SMD:R_1206_3216Metric,0R for a -10 dBV source
+RshL,10k,Resistor_SMD:R_1206_3216Metric,leave off for a -10 dBV source
+RshR,10k,Resistor_SMD:R_1206_3216Metric,leave off for a -10 dBV source
+U1,FV-1 (SPN1001),Package_SO:SOIC-28W_7.5x17.9mm_P1.27mm,
+U2,AP2112K-3.3,Package_TO_SOT_SMD:SOT-23-5,
+U3,24LC32A,Package_SO:SOIC-8_3.9x4.9mm_P1.27mm,
+U4,MCP4728,Package_SO:MSOP-10_3x3mm_P0.5mm,
+Y1,32.768kHz,Crystal:Crystal_SMD_3215-2Pin_3.2x1.5mm,ABS07-32.768KHZ-T or similar

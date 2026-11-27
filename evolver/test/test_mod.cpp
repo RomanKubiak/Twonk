@@ -81,7 +81,7 @@ int main()
         std::vector<float> line(4096);
         Feedback loop;
         loop.init(line.data(), static_cast<int>(line.size()), 44100.0f);
-        loop.set(24.0f, 0.95f, false);      // 24 semitones above F0, so F2
+        loop.set(24.0f, 0.95f, false);      // 24 semitones above C1, so C3 (the unit sings 132 Hz there)
 
         float value = 1.0f;     // one impulse to set it going
         int crossings = 0;
@@ -97,7 +97,7 @@ int main()
         }
         const float measured = static_cast<float>(crossings) /
                                (static_cast<float>(run - 4410) / 44100.0f);
-        const float wanted = 440.0f * std::exp2((17.0f + 24.0f - 69.0f) / 12.0f);
+        const float wanted = 440.0f * std::exp2((24.0f + 24.0f - 69.0f) / 12.0f);   // step s: note 24 + s
         std::printf("loop set to %.1f Hz, measured %.1f Hz\n", wanted, measured);
         ck("the loop oscillates near the pitch it was tuned to",
            measured > wanted * 0.9f && measured < wanted * 1.1f);

@@ -137,6 +137,7 @@ int main()
         engine.setProgramParam(56, 5);   // Seq 1 Destination: OscAll Freq
         engine.setProgramParam(66, 120);
         engine.setProgramParam(67, 6);
+        engine.setProgramParam(16, 164);   // the filter open: the steps are heard whatever their pitch
         for (int i = 0; i < 16; i++) engine.setSequenceStep(i, i % 2 ? 12 : 0);   // an octave up on every other step
         std::vector<float> l(audioBlock), r(audioBlock);
         float peakStopped = 0.0f;

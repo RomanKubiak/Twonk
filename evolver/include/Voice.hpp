@@ -107,8 +107,10 @@ private:
         float noise = 0.0f;
         float externalLevel = 0.0f;
         float vca = 0.0f;
-        float panLeft = 0.7f;
-        float panRight = 0.7f;
+        float panLeft = 0.7f;   ///< the left channel into the left output
+        float panRight = 0.7f;  ///< the right channel into the right output
+        float leftToRight = 0.7f;   ///< the left channel into the right output
+        float rightToLeft = 0.7f;   ///< the right channel into the left output
     };
 
     /// @brief Run the modulation matrix and work out this block's controls.
@@ -141,6 +143,7 @@ private:
     Osc analog[2];              ///< oscillators 1 and 2
     DigitalOsc digital[2];      ///< oscillators 3 and 4
     float lastDigital[2] = {};  ///< for cross FM and ring modulation
+    float loopTapLeft = 0.0f, loopTapRight = 0.0f;   ///< the voice's output a sample ago: what the tuned loop takes
     float drift[oscCount] = {}; ///< each oscillator's wander, in cents
     Filter lowpassLeft;
     Filter lowpassRight;

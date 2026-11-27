@@ -1,0 +1,1665 @@
+{
+ "segments": [
+  {
+   "test": "channels",
+   "label": "evolver",
+   "value": 1,
+   "on": 1050,
+   "off": 1650,
+   "ports": [
+    1
+   ]
+  },
+  {
+   "test": "channels",
+   "label": "teensy",
+   "value": 2,
+   "on": 2250,
+   "off": 2850,
+   "ports": [
+    0
+   ]
+  },
+  {
+   "test": "init",
+   "label": "init program",
+   "value": 128,
+   "on": 4350,
+   "off": 5850,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "pitch",
+   "label": "Osc Frequency",
+   "value": 0,
+   "on": 7780,
+   "off": 8480,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "pitch",
+   "label": "Osc Frequency",
+   "value": 12,
+   "on": 8860,
+   "off": 9560,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "pitch",
+   "label": "Osc Frequency",
+   "value": 24,
+   "on": 9940,
+   "off": 10640,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "pitch",
+   "label": "Osc Frequency",
+   "value": 36,
+   "on": 11020,
+   "off": 11720,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "pitch",
+   "label": "Osc Frequency",
+   "value": 48,
+   "on": 12100,
+   "off": 12800,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "pitch",
+   "label": "Osc Frequency",
+   "value": 60,
+   "on": 13180,
+   "off": 13880,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "pitch",
+   "label": "Osc Frequency",
+   "value": 72,
+   "on": 14260,
+   "off": 14960,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "transpose",
+   "label": "Key Off / Transpose",
+   "value": 0,
+   "on": 16190,
+   "off": 16890,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "transpose",
+   "label": "Key Off / Transpose",
+   "value": 1,
+   "on": 17270,
+   "off": 17970,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "transpose",
+   "label": "Key Off / Transpose",
+   "value": 13,
+   "on": 18350,
+   "off": 19050,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "transpose",
+   "label": "Key Off / Transpose",
+   "value": 25,
+   "on": 19430,
+   "off": 20130,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "transpose",
+   "label": "Key Off / Transpose",
+   "value": 37,
+   "on": 20510,
+   "off": 21210,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "transpose",
+   "label": "Key Off / Transpose",
+   "value": 49,
+   "on": 21590,
+   "off": 22290,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "transpose",
+   "label": "Key Off / Transpose",
+   "value": 61,
+   "on": 22670,
+   "off": 23370,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "transpose",
+   "label": "Key Off / Transpose",
+   "value": 73,
+   "on": 23750,
+   "off": 24450,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "cutoff",
+   "label": "Filter Frequency",
+   "value": 0,
+   "on": 25680,
+   "off": 26480,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "cutoff",
+   "label": "Filter Frequency",
+   "value": 12,
+   "on": 26960,
+   "off": 27760,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "cutoff",
+   "label": "Filter Frequency",
+   "value": 24,
+   "on": 28240,
+   "off": 29040,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "cutoff",
+   "label": "Filter Frequency",
+   "value": 36,
+   "on": 29520,
+   "off": 30320,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "cutoff",
+   "label": "Filter Frequency",
+   "value": 48,
+   "on": 30800,
+   "off": 31600,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "cutoff",
+   "label": "Filter Frequency",
+   "value": 60,
+   "on": 32080,
+   "off": 32880,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "cutoff",
+   "label": "Filter Frequency",
+   "value": 72,
+   "on": 33360,
+   "off": 34160,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "cutoff",
+   "label": "Filter Frequency",
+   "value": 84,
+   "on": 34640,
+   "off": 35440,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "cutoff",
+   "label": "Filter Frequency",
+   "value": 96,
+   "on": 35920,
+   "off": 36720,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "cutoff",
+   "label": "Filter Frequency",
+   "value": 108,
+   "on": 37200,
+   "off": 38000,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "cutoff",
+   "label": "Filter Frequency",
+   "value": 120,
+   "on": 38480,
+   "off": 39280,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "cutoff",
+   "label": "Filter Frequency",
+   "value": 132,
+   "on": 39760,
+   "off": 40560,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "cutoff",
+   "label": "Filter Frequency",
+   "value": 144,
+   "on": 41040,
+   "off": 41840,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "cutoff",
+   "label": "Filter Frequency",
+   "value": 156,
+   "on": 42320,
+   "off": 43120,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "cutoff",
+   "label": "Filter Frequency",
+   "value": 164,
+   "on": 43600,
+   "off": 44400,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "cutoff_res",
+   "label": "Filter Frequency (res 70)",
+   "value": 0,
+   "on": 45730,
+   "off": 46530,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "cutoff_res",
+   "label": "Filter Frequency (res 70)",
+   "value": 12,
+   "on": 47010,
+   "off": 47810,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "cutoff_res",
+   "label": "Filter Frequency (res 70)",
+   "value": 24,
+   "on": 48290,
+   "off": 49090,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "cutoff_res",
+   "label": "Filter Frequency (res 70)",
+   "value": 36,
+   "on": 49570,
+   "off": 50370,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "cutoff_res",
+   "label": "Filter Frequency (res 70)",
+   "value": 48,
+   "on": 50850,
+   "off": 51650,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "cutoff_res",
+   "label": "Filter Frequency (res 70)",
+   "value": 60,
+   "on": 52130,
+   "off": 52930,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "cutoff_res",
+   "label": "Filter Frequency (res 70)",
+   "value": 72,
+   "on": 53410,
+   "off": 54210,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "cutoff_res",
+   "label": "Filter Frequency (res 70)",
+   "value": 84,
+   "on": 54690,
+   "off": 55490,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "cutoff_res",
+   "label": "Filter Frequency (res 70)",
+   "value": 96,
+   "on": 55970,
+   "off": 56770,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "cutoff_res",
+   "label": "Filter Frequency (res 70)",
+   "value": 108,
+   "on": 57250,
+   "off": 58050,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "cutoff_res",
+   "label": "Filter Frequency (res 70)",
+   "value": 120,
+   "on": 58530,
+   "off": 59330,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "cutoff_res",
+   "label": "Filter Frequency (res 70)",
+   "value": 132,
+   "on": 59810,
+   "off": 60610,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "cutoff_res",
+   "label": "Filter Frequency (res 70)",
+   "value": 144,
+   "on": 61090,
+   "off": 61890,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "cutoff_res",
+   "label": "Filter Frequency (res 70)",
+   "value": 156,
+   "on": 62370,
+   "off": 63170,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "cutoff_res",
+   "label": "Filter Frequency (res 70)",
+   "value": 164,
+   "on": 63650,
+   "off": 64450,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "selfosc4",
+   "label": "Resonance (4 pole, no osc, cutoff 70)",
+   "value": 0,
+   "on": 65780,
+   "off": 66780,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "selfosc4",
+   "label": "Resonance (4 pole, no osc, cutoff 70)",
+   "value": 10,
+   "on": 67360,
+   "off": 68360,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "selfosc4",
+   "label": "Resonance (4 pole, no osc, cutoff 70)",
+   "value": 20,
+   "on": 68940,
+   "off": 69940,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "selfosc4",
+   "label": "Resonance (4 pole, no osc, cutoff 70)",
+   "value": 30,
+   "on": 70520,
+   "off": 71520,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "selfosc4",
+   "label": "Resonance (4 pole, no osc, cutoff 70)",
+   "value": 40,
+   "on": 72100,
+   "off": 73100,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "selfosc4",
+   "label": "Resonance (4 pole, no osc, cutoff 70)",
+   "value": 50,
+   "on": 73680,
+   "off": 74680,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "selfosc4",
+   "label": "Resonance (4 pole, no osc, cutoff 70)",
+   "value": 60,
+   "on": 75260,
+   "off": 76260,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "selfosc4",
+   "label": "Resonance (4 pole, no osc, cutoff 70)",
+   "value": 70,
+   "on": 76840,
+   "off": 77840,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "selfosc4",
+   "label": "Resonance (4 pole, no osc, cutoff 70)",
+   "value": 80,
+   "on": 78420,
+   "off": 79420,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "selfosc4",
+   "label": "Resonance (4 pole, no osc, cutoff 70)",
+   "value": 90,
+   "on": 80000,
+   "off": 81000,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "selfosc4",
+   "label": "Resonance (4 pole, no osc, cutoff 70)",
+   "value": 100,
+   "on": 81580,
+   "off": 82580,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "selfosc2",
+   "label": "Resonance (2 pole, no osc, cutoff 70)",
+   "value": 0,
+   "on": 84010,
+   "off": 85010,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "selfosc2",
+   "label": "Resonance (2 pole, no osc, cutoff 70)",
+   "value": 10,
+   "on": 85590,
+   "off": 86590,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "selfosc2",
+   "label": "Resonance (2 pole, no osc, cutoff 70)",
+   "value": 20,
+   "on": 87170,
+   "off": 88170,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "selfosc2",
+   "label": "Resonance (2 pole, no osc, cutoff 70)",
+   "value": 30,
+   "on": 88750,
+   "off": 89750,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "selfosc2",
+   "label": "Resonance (2 pole, no osc, cutoff 70)",
+   "value": 40,
+   "on": 90330,
+   "off": 91330,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "selfosc2",
+   "label": "Resonance (2 pole, no osc, cutoff 70)",
+   "value": 50,
+   "on": 91910,
+   "off": 92910,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "selfosc2",
+   "label": "Resonance (2 pole, no osc, cutoff 70)",
+   "value": 60,
+   "on": 93490,
+   "off": 94490,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "selfosc2",
+   "label": "Resonance (2 pole, no osc, cutoff 70)",
+   "value": 70,
+   "on": 95070,
+   "off": 96070,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "selfosc2",
+   "label": "Resonance (2 pole, no osc, cutoff 70)",
+   "value": 80,
+   "on": 96650,
+   "off": 97650,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "selfosc2",
+   "label": "Resonance (2 pole, no osc, cutoff 70)",
+   "value": 90,
+   "on": 98230,
+   "off": 99230,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "selfosc2",
+   "label": "Resonance (2 pole, no osc, cutoff 70)",
+   "value": 100,
+   "on": 99810,
+   "off": 100810,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "resonance",
+   "label": "Resonance (saw, cutoff 60)",
+   "value": 0,
+   "on": 102240,
+   "off": 103040,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "resonance",
+   "label": "Resonance (saw, cutoff 60)",
+   "value": 10,
+   "on": 103520,
+   "off": 104320,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "resonance",
+   "label": "Resonance (saw, cutoff 60)",
+   "value": 20,
+   "on": 104800,
+   "off": 105600,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "resonance",
+   "label": "Resonance (saw, cutoff 60)",
+   "value": 30,
+   "on": 106080,
+   "off": 106880,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "resonance",
+   "label": "Resonance (saw, cutoff 60)",
+   "value": 40,
+   "on": 107360,
+   "off": 108160,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "resonance",
+   "label": "Resonance (saw, cutoff 60)",
+   "value": 50,
+   "on": 108640,
+   "off": 109440,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "resonance",
+   "label": "Resonance (saw, cutoff 60)",
+   "value": 60,
+   "on": 109920,
+   "off": 110720,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "resonance",
+   "label": "Resonance (saw, cutoff 60)",
+   "value": 70,
+   "on": 111200,
+   "off": 112000,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "resonance",
+   "label": "Resonance (saw, cutoff 60)",
+   "value": 80,
+   "on": 112480,
+   "off": 113280,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "resonance",
+   "label": "Resonance (saw, cutoff 60)",
+   "value": 90,
+   "on": 113760,
+   "off": 114560,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "resonance",
+   "label": "Resonance (saw, cutoff 60)",
+   "value": 100,
+   "on": 115040,
+   "off": 115840,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "selfosc_cutoff",
+   "label": "Filter Frequency (res 100, no osc)",
+   "value": 20,
+   "on": 117170,
+   "off": 118070,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "selfosc_cutoff",
+   "label": "Filter Frequency (res 100, no osc)",
+   "value": 32,
+   "on": 118550,
+   "off": 119450,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "selfosc_cutoff",
+   "label": "Filter Frequency (res 100, no osc)",
+   "value": 44,
+   "on": 119930,
+   "off": 120830,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "selfosc_cutoff",
+   "label": "Filter Frequency (res 100, no osc)",
+   "value": 56,
+   "on": 121310,
+   "off": 122210,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "selfosc_cutoff",
+   "label": "Filter Frequency (res 100, no osc)",
+   "value": 68,
+   "on": 122690,
+   "off": 123590,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "selfosc_cutoff",
+   "label": "Filter Frequency (res 100, no osc)",
+   "value": 80,
+   "on": 124070,
+   "off": 124970,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "selfosc_cutoff",
+   "label": "Filter Frequency (res 100, no osc)",
+   "value": 92,
+   "on": 125450,
+   "off": 126350,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "selfosc_cutoff",
+   "label": "Filter Frequency (res 100, no osc)",
+   "value": 104,
+   "on": 126830,
+   "off": 127730,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "selfosc_cutoff",
+   "label": "Filter Frequency (res 100, no osc)",
+   "value": 116,
+   "on": 128210,
+   "off": 129110,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "selfosc_cutoff",
+   "label": "Filter Frequency (res 100, no osc)",
+   "value": 128,
+   "on": 129590,
+   "off": 130490,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "selfosc_cutoff",
+   "label": "Filter Frequency (res 100, no osc)",
+   "value": 140,
+   "on": 130970,
+   "off": 131870,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "selfosc_cutoff",
+   "label": "Filter Frequency (res 100, no osc)",
+   "value": 152,
+   "on": 132350,
+   "off": 133250,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "selfosc_cutoff",
+   "label": "Filter Frequency (res 100, no osc)",
+   "value": 164,
+   "on": 133730,
+   "off": 134630,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "osclevel",
+   "label": "Osc 1+2 Level",
+   "value": 0,
+   "on": 135960,
+   "off": 136660,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "osclevel",
+   "label": "Osc 1+2 Level",
+   "value": 10,
+   "on": 137040,
+   "off": 137740,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "osclevel",
+   "label": "Osc 1+2 Level",
+   "value": 20,
+   "on": 138120,
+   "off": 138820,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "osclevel",
+   "label": "Osc 1+2 Level",
+   "value": 30,
+   "on": 139200,
+   "off": 139900,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "osclevel",
+   "label": "Osc 1+2 Level",
+   "value": 40,
+   "on": 140280,
+   "off": 140980,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "osclevel",
+   "label": "Osc 1+2 Level",
+   "value": 50,
+   "on": 141360,
+   "off": 142060,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "osclevel",
+   "label": "Osc 1+2 Level",
+   "value": 60,
+   "on": 142440,
+   "off": 143140,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "osclevel",
+   "label": "Osc 1+2 Level",
+   "value": 70,
+   "on": 143520,
+   "off": 144220,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "osclevel",
+   "label": "Osc 1+2 Level",
+   "value": 80,
+   "on": 144600,
+   "off": 145300,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "osclevel",
+   "label": "Osc 1+2 Level",
+   "value": 90,
+   "on": 145680,
+   "off": 146380,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "osclevel",
+   "label": "Osc 1+2 Level",
+   "value": 100,
+   "on": 146760,
+   "off": 147460,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "distortion",
+   "label": "Distortion",
+   "value": 0,
+   "on": 148690,
+   "off": 149490,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "distortion",
+   "label": "Distortion",
+   "value": 20,
+   "on": 149970,
+   "off": 150770,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "distortion",
+   "label": "Distortion",
+   "value": 40,
+   "on": 151250,
+   "off": 152050,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "distortion",
+   "label": "Distortion",
+   "value": 60,
+   "on": 152530,
+   "off": 153330,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "distortion",
+   "label": "Distortion",
+   "value": 80,
+   "on": 153810,
+   "off": 154610,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "distortion",
+   "label": "Distortion",
+   "value": 100,
+   "on": 155090,
+   "off": 155890,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "distortion",
+   "label": "Distortion",
+   "value": 120,
+   "on": 156370,
+   "off": 157170,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "distortion",
+   "label": "Distortion",
+   "value": 140,
+   "on": 157650,
+   "off": 158450,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "distortion",
+   "label": "Distortion",
+   "value": 160,
+   "on": 158930,
+   "off": 159730,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "distortion",
+   "label": "Distortion",
+   "value": 180,
+   "on": 160210,
+   "off": 161010,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "distortion",
+   "label": "Distortion",
+   "value": 199,
+   "on": 161490,
+   "off": 162290,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 1,
+   "on": 163590,
+   "off": 165090,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 2,
+   "on": 166690,
+   "off": 168190,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 3,
+   "on": 169790,
+   "off": 171290,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 4,
+   "on": 172890,
+   "off": 174390,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 5,
+   "on": 175990,
+   "off": 177490,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 6,
+   "on": 179090,
+   "off": 180590,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 7,
+   "on": 182190,
+   "off": 183690,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 8,
+   "on": 185290,
+   "off": 186790,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 9,
+   "on": 188390,
+   "off": 189890,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 10,
+   "on": 191490,
+   "off": 192990,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 11,
+   "on": 194590,
+   "off": 196090,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 12,
+   "on": 197690,
+   "off": 199190,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 13,
+   "on": 200790,
+   "off": 202290,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 14,
+   "on": 203890,
+   "off": 205390,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 15,
+   "on": 206990,
+   "off": 208490,
+   "ports": [
+    0,
+    1
+   ]
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 16,
+   "on": 210090,
+   "off": 211590,
+   "ports": [
+    0,
+    1
+   ]
+  }
+ ],
+ "tests": [
+  "channels",
+  "init",
+  "pitch",
+  "transpose",
+  "cutoff",
+  "cutoff_res",
+  "selfosc4",
+  "selfosc2",
+  "resonance",
+  "selfosc_cutoff",
+  "osclevel",
+  "distortion",
+  "factory"
+ ],
+ "duration": 216,
+ "base": [
+  36,
+  50,
+  0,
+  50,
+  36,
+  50,
+  0,
+  50,
+  36,
+  50,
+  0,
+  0,
+  36,
+  50,
+  0,
+  0,
+  164,
+  99,
+  0,
+  50,
+  50,
+  30,
+  0,
+  0,
+  0,
+  100,
+  0,
+  50,
+  100,
+  10,
+  0,
+  80,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  50,
+  50,
+  30,
+  0,
+  37,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  120,
+  6,
+  0,
+  0,
+  2,
+  4,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  99,
+  0,
+  0,
+  99,
+  0,
+  50,
+  0,
+  50,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "when": "2026-11-27 17:30"
+}

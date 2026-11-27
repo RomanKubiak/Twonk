@@ -44,7 +44,7 @@ namespace {
 constexpr std::uint8_t channels[evolver::instanceCount] = {EVOLVER_CHANNEL_A, EVOLVER_CHANNEL_B};
 
 /// The tuned loop's longest length is its lowest note, F0, at about 23 ms.
-constexpr int loopFrames = 1200;
+constexpr int loopFrames = 1600;   // the tuned loop's lowest note, C1 (32.7 Hz), is 1468 samples
 
 /// Delay memory per instance. The hardware's longest delay is a second; two
 /// seconds of mono float is 375 KB, nothing to an 8 MB PSRAM chip and far more
