@@ -219,6 +219,12 @@ void handle(std::uint8_t kind, std::uint8_t channel, std::uint8_t data1, std::ui
                     engines[1].allNotesOff();
                     for (std::int8_t& o : noteOwner) o = -1;
                 }
+            } else if (data1 == 1 || data1 == 2 || data1 == 4 || data1 == 11) {   // wheel, breath, foot, expression
+                const evolver::ModSource src = data1 == 1 ? evolver::ModSource::modWheel
+                                             : data1 == 2 ? evolver::ModSource::breath
+                                             : data1 == 4 ? evolver::ModSource::foot : evolver::ModSource::expression;
+                engine.controller(src, static_cast<float>(data2) / 127.0f);
+                if (linked) engines[1].controller(src, static_cast<float>(data2) / 127.0f);
             } else if (data1 == 119) {
                 AudioProcessorUsageMaxReset();   // start the peak load over
             } else if (data1 == 0 || data1 == 32) {   // Bank Select: the factory banks 1 - 4
@@ -230,6 +236,16 @@ void handle(std::uint8_t kind, std::uint8_t channel, std::uint8_t data1, std::ui
                     if (noteOwner[n] >= 0) engines[noteOwner[n]].noteOff(static_cast<std::uint8_t>(n)), noteOwner[n] = -1;
             }
             break;
+        case 0xD0:   // channel pressure
+            engine.controller(evolver::ModSource::pressure, static_cast<float>(data1 & 0x7F) / 127.0f);
+            if (linked) engines[1].controller(evolver::ModSource::pressure, static_cast<float>(data1 & 0x7F) / 127.0f);
+            break;
+        case 0xE0: {   // pitch bend, 14 bits about 8192
+            const float bend = static_cast<float>(((data2 & 0x7F) << 7 | (data1 & 0x7F)) - 8192) / 8192.0f;
+            engine.controller(evolver::ModSource::pitchBend, bend);
+            if (linked) engines[1].controller(evolver::ModSource::pitchBend, bend);
+            break;
+        }
         case 0xC0:   // Program Change: a factory program, on B too while it is linked (one sound across the chain)
             loadFactory(i, data1 & 0x7F);
             if (linked) loadFactory(1, data1 & 0x7F);
@@ -366,7 +382,8 @@ void setup() {
 void loop() {
     while (dinMidi.read()) {
         const auto kind = dinMidi.getType();
-        if (kind == midi::NoteOn || kind == midi::NoteOff || kind == midi::ControlChange || kind == midi::ProgramChange)
+        if (kind == midi::NoteOn || kind == midi::NoteOff || kind == midi::ControlChange || kind == midi::ProgramChange ||
+            kind == midi::PitchBend || kind == midi::AfterTouchChannel)
             handle(static_cast<std::uint8_t>(kind), dinMidi.getChannel(), dinMidi.getData1(), dinMidi.getData2());
         else if (kind == midi::SystemExclusive)
             sysex(0, dinMidi.getSysExArray(), dinMidi.getSysExArrayLength(),
@@ -376,7 +393,8 @@ void loop() {
     }
     while (usbMIDI.read()) {
         const std::uint8_t kind = usbMIDI.getType();
-        if (kind == usbMIDI.NoteOn || kind == usbMIDI.NoteOff || kind == usbMIDI.ControlChange || kind == usbMIDI.ProgramChange) {
+        if (kind == usbMIDI.NoteOn || kind == usbMIDI.NoteOff || kind == usbMIDI.ControlChange || kind == usbMIDI.ProgramChange ||
+            kind == usbMIDI.PitchBend || kind == usbMIDI.AfterTouchChannel) {
             handle(kind, usbMIDI.getChannel(), usbMIDI.getData1(), usbMIDI.getData2());
         } else if (kind == usbMIDI.Clock || kind == usbMIDI.Start || kind == usbMIDI.Continue || kind == usbMIDI.Stop) {
             // each instance keeps time from its own port: the host clocks all four, and taking

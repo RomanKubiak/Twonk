@@ -104,9 +104,9 @@ class Schedule:
     def one(self, port, msg, dt=0):
         self.events.append((self.t, port, msg))
         self.t += dt
-    def note(self, test, label, value, on_ms, gap_ms, ports=(TEENSY, EVO), key=NOTE, metric=None):
+    def note(self, test, label, value, on_ms, gap_ms, ports=(TEENSY, EVO), key=NOTE, metric=None, vel=VEL):
         for p in ports:
-            self.events.append((self.t, p, [0x90, key, VEL]))
+            self.events.append((self.t, p, [0x90, key, vel]))
         start = self.t
         self.t += on_ms
         for p in ports:
@@ -301,6 +301,79 @@ def shapes(s):
         s.both(param("Osc 2 Shape", v), 80)
         s.note("shapes", "Osc 1/2 Shape", v, 800, 300)
 
+HELD_SQUARE = {"LFO 1 Shape": 3, "LFO 1 Frequency": 0}   # a square at 30 s a cycle, restarted by each note: a constant
+
+@test
+def lfo_pitch(s):
+    """LFO 1 (square at frequency 0, key synced: one value for the whole note) on OscAll Freq,
+    amount 0 - 100: the pitch it moves the oscillators to."""
+    s.base(**HELD_SQUARE, **{"LFO 1 Destination": 5})
+    for a in range(0, 101, 10):
+        s.both(param("LFO 1 Amount", 100 + a if a else 0), 80)
+        s.note("lfo_pitch", "LFO 1 Amount on OscAll Freq (held square)", a, 800, 300)
+
+@test
+def lfo_filter(s):
+    """LFO 1 held the same way on the Filter, the filter singing at cutoff 60: how far it moves the cutoff."""
+    s.base(**HELD_SQUARE, **SINGING, **{"LFO 1 Destination": 20, "Filter Frequency": 60})
+    for a in range(0, 101, 10):
+        s.both(param("LFO 1 Amount", 100 + a if a else 0), 80)
+        s.note("lfo_filter", "LFO 1 Amount on Filter (held square, singing)", a, 900, 300)
+
+@test
+def modwheel(s):
+    """Mod 1: the mod wheel (at full, CC 1 = 127) on OscAll Freq, amount 99 - 198 (0 - +99): the pitch."""
+    s.base(**{"Mod 1 Source": 15, "Mod 1 Destination": 5})
+    s.both([0xB0, 1, 127], 50)
+    for a in (0, 5, 10, 20, 30, 40, 50, 60, 80, 99):
+        s.both(param("Mod 1 Amount", 99 + a), 80)
+        s.note("modwheel", "Mod 1 Amount (mod wheel full, OscAll Freq)", a, 800, 300)
+    s.both([0xB0, 1, 0], 50)
+
+@test
+def velocity(s):
+    """VCA Velocity 100: notes at velocity 16 - 127, the level each gives."""
+    s.base(**{"VCA Velocity": 100})
+    for v in (16, 32, 48, 64, 80, 96, 112, 127):
+        s.note("velocity", "Note velocity (VCA Velocity 100)", v, 700, 300, vel=v)
+
+TRIANGLES = {"Osc 1 Shape": 1, "Osc 2 Shape": 1}   # clean zero crossings for pitch tracking
+
+@test
+def lfo_depth(s):
+    """LFO 1 triangle at about 1 Hz (frequency 56) on OscAll Freq, amount 0 - 100: half the pitch
+    swing it causes, semitones."""
+    timed(s, "lfo_depth", "LFO 1 Amount on OscAll Freq (triangle ~1 Hz)", "LFO 1 Amount", [0, 5, 10, 20, 30, 50, 75, 100],
+          "pitch_swing", 2500, 300, **TRIANGLES, **{"LFO 1 Destination": 5, "LFO 1 Frequency": 56, "LFO 1 Shape": 0})
+
+@test
+def lfo_cutoff(s):
+    """LFO 1 triangle at about 1 Hz on the Filter, the filter singing at cutoff 70: half the swing of
+    its pitch, semitones (how far the LFO moves the cutoff)."""
+    timed(s, "lfo_cutoff", "LFO 1 Amount on Filter (singing, ~1 Hz)", "LFO 1 Amount", [0, 5, 10, 20, 30, 50],
+          "pitch_swing", 2500, 300, **SINGING, **{"Filter Frequency": 70, "LFO 1 Destination": 20, "LFO 1 Frequency": 56,
+                                                  "LFO 1 Shape": 0})
+
+@test
+def pitchbend(s):
+    """The pitch wheel at full up (E0 7F 7F) at Pitch Wheel Range 0 - 12: the pitch."""
+    s.base()
+    for r in (0, 2, 5, 7, 12):
+        s.both(param("Pitch Wheel Range", r), 30)
+        s.both([0xE0, 0x7F, 0x7F], 50)
+        s.note("pitchbend", "Pitch Wheel Range (wheel full up)", r, 700, 200)
+        s.both([0xE0, 0x00, 0x40], 100)
+
+@test
+def pressure(s):
+    """Pressure Amount 99 - 198 on OscAll Freq with channel pressure at full: the pitch."""
+    s.base(**{"Pressure Destination": 5})
+    for a in (0, 5, 10, 20, 40):
+        s.both(param("Pressure Amount", 99 + a), 30)
+        s.both([0xD0, 127], 50)
+        s.note("pressure", "Pressure Amount (full pressure, OscAll Freq)", a, 700, 200)
+        s.both([0xD0, 0], 100)
+
 @test
 def digital(s):
     """Oscillators 3 and 4 alone (level 50), waveshapes 1 - 95 through an open filter: the dumped
@@ -345,7 +418,7 @@ def keyboard(s):
 
 DEFAULT_TESTS = ["channels", "init", "pitch", "transpose", "envamt", "keyamt", "cutoff", "cutoff_res", "selfosc4", "selfosc2", "resonance", "selfosc_cutoff",
                  "osclevel", "distortion", "fbamount", "fbfreq", "fbprog",
-                 "vca_attack", "vca_decay", "vca_release", "lfo_level", "delay_time", "delay_level", "delay_fb1", "delay_fb2", "shapes", "digital", "factory", "keyboard"]
+                 "vca_attack", "vca_decay", "vca_release", "lfo_level", "delay_time", "delay_level", "delay_fb1", "delay_fb2", "shapes", "lfo_depth", "lfo_cutoff", "modwheel", "pitchbend", "pressure", "velocity", "digital", "factory", "keyboard"]
 
 # ---------------------------------------------------------------- running it
 REMOTE = r'''
@@ -495,8 +568,14 @@ def features(x):
     for f0 in BANDS:
         a, b = int(f0 / 2 ** (1 / 6) / hz), int(f0 * 2 ** (1 / 6) / hz) + 1
         bands.append(10 * math.log10(sum(p[a:b]) / total + 1e-15))
+    fine = peak
+    if lo < peak < len(p) - 1 and p[peak - 1] > 0 and p[peak + 1] > 0:
+        a, b, c = (math.log(p[peak - 1]), math.log(p[peak]), math.log(p[peak + 1]))
+        den = a - 2 * b + c
+        if den < 0:
+            fine = peak + 0.5 * (a - c) / den
     return {"rms_db": 20 * math.log10(rms), "centroid": centroid, "rolloff": roll * hz,
-            "peak": peak * hz, "prominence": prominence, "bands": bands}
+            "peak": peak * hz, "pitch": fine * hz, "prominence": prominence, "bands": bands}
 
 def envelope(x, a, b, frame=240):
     return [math.sqrt(sum(v * v for v in x[i:i + frame]) / frame) for i in range(max(0, a), max(0, b) - frame, frame)]
@@ -536,6 +615,21 @@ def timing(x, on, off, end, metric, noise):
         if len(ups) < 2:
             return 0.0
         return (len(ups) - 1) / ((ups[-1] - ups[0]) * fr / 1000)
+    if metric == "pitch_swing":   # half the swing of the pitch over the steady part, semitones
+        a, b = on + int(0.3 * RATE), off - int(0.05 * RATE)
+        frame = int(0.04 * RATE)
+        pitches = []
+        for i in range(a, b - frame, frame // 2):
+            seg = x[i:i + frame]
+            m = sum(seg) / len(seg)
+            ups = [k for k in range(1, len(seg)) if seg[k - 1] < m <= seg[k]]
+            if len(ups) >= 3:
+                pitches.append((len(ups) - 1) / ((ups[-1] - ups[0]) / RATE))
+        if len(pitches) < 4:
+            return None
+        pitches.sort()
+        lo, hi = pitches[len(pitches) // 20], pitches[-1 - len(pitches) // 20]   # the 5 % at either end aside
+        return 6.0 * math.log2(hi / lo)
     if metric in ("echo_db", "echo_ratio"):
         blip_end = lead + int((off - on) / 240) + 4
         blip = max(env[:blip_end]) if env[:blip_end] else 0
@@ -612,7 +706,7 @@ def analyse(out):
             r[unit] = features(c[a:b])
         results.append(r)
         if metric:
-            unit_of = {"lfo": "Hz", "echo_db": "dB", "echo_ratio": "dB"}.get(metric, "ms")
+            unit_of = {"lfo": "Hz", "echo_db": "dB", "echo_ratio": "dB", "pitch_swing": "st"}.get(metric, "ms")
             fmt = lambda v: "   -  " if v is None else f"{v:7.1f}"
             print(f'{s["test"]:15s} {s["value"]:4d}  {metric}: t {fmt(r["teensy"]["timing"])} {unit_of}   e {fmt(r["evolver"]["timing"])} {unit_of}')
         else:

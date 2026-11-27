@@ -90,7 +90,13 @@ void lfo(LfoPatch& l, int field, int v) {
             if (!l.synced) l.rateHz = lfoHertz(v);
             break;
         case 1: l.wave = static_cast<LfoWave>(v > 4 ? 4 : v); break;
-        case 2: l.route.amount = unit(v > 100 ? v - 100 : v, 100); break;   // over 100: the same, key synced
+        case 2: {   // over 100: the same, key synced
+            // the unit's amount is gentle at the bottom - squared below 20 (5 moves the pitch 0.3
+            // semitones, 10 moves it 1.3, from 20 up it is proportional): measured, tools/compare
+            const float a = static_cast<float>(v > 100 ? v - 100 : v);
+            l.route.amount = (a < 20.0f ? a * a / 20.0f : a) / 100.0f;
+            break;
+        }
         default: l.route.destination = destination(v); break;
     }
 }
@@ -144,9 +150,9 @@ void applyProgramParam(Patch& p, int number, int value) {
             FixedRoute& r = p.seqRoute[number - 56];
             r.destination = destination(v);   // 69 - 75 (tempo, MIDI out) are not modelled: none
             // on an oscillator's frequency a step is a semitone, as on the hardware (the matrix
-            // reads frequency in units of four octaves, and a step's value comes in as v / 100)
+            // reads pitch in units of 49.1 semitones, and a step's value comes in as v / 100)
             const bool pitch = r.destination >= ModDest::osc1Freq && r.destination <= ModDest::oscAllFreq;
-            r.amount = pitch ? 100.0f / 48.0f : 1.0f;
+            r.amount = pitch ? 100.0f / 49.1f : 1.0f;   // a step a semitone (the voice reads pitch as 49.1 a unit)
             break;
         }
         case 60: p.noiseLevel = unit(v, 100); break;
@@ -183,7 +189,17 @@ void applyProgramParam(Patch& p, int number, int value) {
         case 108: case 109: case 110: case 111: lfo(p.lfo[3], number - 108, v); break;
         case 112: p.env3.delay = envelopeSeconds(v) - 0.001f; break;
         case 113: p.env3.velocity = unit(v, 100); break;
+        case 70: p.bendRange = static_cast<float>(v); break;
         default: break;
+    }
+    // 114 - 127: the routes with a fixed source, an amount and a destination each
+    if (number >= 114 && number <= 127) {
+        static constexpr ModSource fixed[7] = {ModSource::externalPeak, ModSource::externalFollower, ModSource::velocity,
+                                               ModSource::modWheel, ModSource::pressure, ModSource::breath, ModSource::foot};
+        ModSlot& r = p.controllerRoute[(number - 114) / 2];
+        r.source = fixed[(number - 114) / 2];
+        if ((number - 114) % 2 == 0) r.amount = bipolar(v);
+        else r.destination = destination(v);
     }
     // the four general slots: source, amount, destination at 85, 90, 93, 96
     static constexpr int slotBase[4] = {85, 90, 93, 96};

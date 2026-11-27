@@ -172,6 +172,10 @@ void Engine::allNotesOff() {
     seq.keysReleased();
 }
 
+void Engine::controller(ModSource source, float value) {
+    for (Voice& v : voices) v.setController(source, value);
+}
+
 Voice& Engine::voice(int index) {
     return voices[index >= 0 && index < voiceCount ? index : 0];
 }

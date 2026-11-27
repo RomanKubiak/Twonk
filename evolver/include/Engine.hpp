@@ -81,6 +81,9 @@ public:
 
     /// @brief Silence every voice.
     void allNotesOff();
+    /// @brief A performance controller (mod wheel, pressure, breath, foot, expression: 0..1;
+    ///        pitch bend: -1..1) to every voice.
+    void controller(ModSource source, float value);
 
     /// @brief Render one block.
     /// @param[out] left receives @ref audioBlock samples.

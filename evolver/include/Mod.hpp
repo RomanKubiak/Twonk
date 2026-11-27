@@ -81,6 +81,9 @@ struct ModValues {
     void set(ModSource source, float amount) {
         value[static_cast<int>(source)] = amount;
     }
+
+    /// @brief One source's value as it stands.
+    float at(ModSource source) const { return value[static_cast<int>(source)]; }
 };
 
 /// @brief Sums every routing into one value per destination.

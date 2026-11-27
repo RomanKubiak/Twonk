@@ -29,6 +29,10 @@ float oscLevelGain(float level) {
     return std::exp2(d * 0.16609640f);   // 10^(d/20)
 }
 
+/// How far a modulation of 1.0 moves an oscillator's pitch: the unit's mod slots, mod wheel and
+/// pressure move it 0.496 semitones a step, 49.1 for the full 99 (measured, tools/compare).
+constexpr float pitchModSemitones = 49.1f;
+
 /// How far a modulation of 1.0 moves a frequency, in octaves.
 constexpr float frequencyModOctaves = 4.0f;
 
@@ -185,9 +189,15 @@ Voice::Controls Voice::updateControls(int frames) {
     // --- run every routing --------------------------------------------------
     matrix.clear();
     for (const ModSlot& slot : patchData.mod) matrix.apply(slot, sources);
-    for (int i = 0; i < lfoCount; i++)
-        matrix.apply(patchData.lfo[i].route,
-                     static_cast<ModSource>(static_cast<int>(ModSource::lfo1) + i), sources);
+    for (const ModSlot& slot : patchData.controllerRoute) matrix.apply(slot, sources);
+    for (int i = 0; i < lfoCount; i++) {
+        // an LFO moves the oscillators' pitch about half as far as a mod slot does (a triangle at
+        // amount 100 swings 21.6 semitones each way where full scale would give 43) - on the
+        // filter the two agree (measured, tools/compare)
+        FixedRoute route = patchData.lfo[i].route;
+        if (route.destination >= ModDest::osc1Freq && route.destination <= ModDest::oscAllFreq) route.amount *= 0.485f;
+        matrix.apply(route, static_cast<ModSource>(static_cast<int>(ModSource::lfo1) + i), sources);
+    }
     matrix.apply(patchData.env3Route, ModSource::env3, sources);
     for (int i = 0; i < 4; i++)
         matrix.apply(patchData.seqRoute[i], static_cast<ModSource>(static_cast<int>(ModSource::sequence1) + i), sources);
@@ -201,14 +211,18 @@ Voice::Controls Voice::updateControls(int frames) {
     // frequency 0 plays the key and 36 three octaves up. Key Off (0): no key, the frequency
     // alone as a note number.
     const int transpose = patchData.keyTranspose;
+    const float bend = sources.at(ModSource::pitchBend);   // -1 .. +1, the wheel's range in semitones
     const float keyHz = transpose == 0 ? noteToHz(0.0f) : baseHz * std::exp2(static_cast<float>(transpose - 37) / 12.0f);
     for (int i = 0; i < oscCount; i++) {
         const OscPatch& p = patchData.osc[i];
         const auto freqDest = static_cast<ModDest>(static_cast<int>(ModDest::osc1Freq) + i);
         const auto levelDest = static_cast<ModDest>(static_cast<int>(ModDest::osc1Level) + i);
         const float semis = p.semitone + (p.fine + drift[i]) * 0.01f
-                          + matrix.at(freqDest) * frequencyModOctaves * 12.0f;
-        c.increment[i] = keyHz * std::exp2(semis / 12.0f) / fs;
+                          + matrix.at(freqDest) * pitchModSemitones
+                          + bend * patchData.bendRange;
+        // the unit's oscillators go no higher than about 12.5 kHz: a modulation that would push
+        // them past it leaves them there (mod wheel at 80 and at 99 both land on 12.3 - 12.5 kHz)
+        c.increment[i] = std::fmin(keyHz * std::exp2(semis / 12.0f), 12500.0f) / fs;
         c.level[i] = oscLevelGain(p.level + matrix.at(levelDest));
         // the digital oscillators reach the filter 8 dB hotter than the analog ones at the same
         // level (measured: a sine at 50 is 10 dB over a saw at 50 on the unit, 2 dB in the model)

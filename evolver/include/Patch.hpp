@@ -147,6 +147,11 @@ struct Patch {
     FixedRoute seqRoute[4];     ///< Seq 1 - 4 Destination: each row straight to its destination
     LfoPatch lfo[lfoCount];
     ModSlot mod[modSlots];      ///< the four general-purpose slots
+    /// The seven routes with a fixed source (program parameters 114 - 127): input peak, input
+    /// envelope follower, velocity, mod wheel, pressure, breath, foot - each its amount and
+    /// destination.
+    ModSlot controllerRoute[7];
+    float bendRange = 2.0f;     ///< Pitch Wheel Range, semitones each way
 
     float vcaLevel = 0.8f;      ///< 0..1: VCA Env Amount, how far the envelope opens the amplifier
     float vcaBase = 0.0f;       ///< 0..1: VCA Level, where the amplifier sits with no envelope (a drone)
