@@ -85,6 +85,7 @@ struct LfoPatch {
     LfoWave wave = LfoWave::triangle;
     bool synced = false;        ///< locked to the clock rather than free
     float cyclesPerStep = 0.0f; ///< synced: cycles each sequencer step (1/32 ... 16)
+    bool keySync = false;       ///< amount over 100: the LFO starts over at each note
     FixedRoute route;           ///< its own amount and destination
 };
 

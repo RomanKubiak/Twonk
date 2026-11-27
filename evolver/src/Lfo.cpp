@@ -39,7 +39,7 @@ float Lfo::advance(int frames) {
         case LfoWave::sawtooth:
             return phase * 2.0f;
         case LfoWave::pulse:
-            return phase < 0.5f ? 2.0f : 0.0f;
+            return phase < 0.5f ? 0.0f : 2.0f;   // low first: key synced, the unit starts a note in the low half (highpass_lfo, run 66)
         case LfoWave::random:
             if (wrapped) {
                 seed = seed * 1664525u + 1013904223u;

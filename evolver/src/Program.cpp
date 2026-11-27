@@ -145,6 +145,7 @@ void lfo(LfoPatch& l, int field, int v) {
         case 2: {   // over 100: the same, key synced
             // the unit's amount is gentle at the bottom - squared below 20 (5 moves the pitch 0.3
             // semitones, 10 moves it 1.3, from 20 up it is proportional): measured, tools/compare
+            l.keySync = v > 100;
             const float a = static_cast<float>(v > 100 ? v - 100 : v);
             l.route.amount = (a < 20.0f ? a * a / 20.0f : a) / 100.0f;
             break;

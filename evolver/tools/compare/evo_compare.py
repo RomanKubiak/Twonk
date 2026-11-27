@@ -560,6 +560,34 @@ def highpass(s):
         s.note("highpass", "Highpass Filter (C3 saw)", v, 700, 300)
 
 @test
+def highpass_mod(s):
+    """Env 3 held at full on the highpass (Highpass Filter 1, a 131 Hz saw): Env 3 Amount +5 -
+    +99 (values: the amount) - how far a unit of modulation moves the highpass."""
+    s.base(**{"Key Off / Transpose": 1, "Osc 2 Level": 0, "Highpass Filter": 1, "Env 3 Destination": 23,
+              "Env 3 Attack": 0, "Env 3 Decay": 0, "Env 3 Sustain": 100})
+    for a in (0, 5, 10, 20, 35, 50, 75, 99):
+        s.both(param("Env 3 Amount", 99 + a), 80)
+        s.note("highpass_mod", "Env 3 (held) on the highpass", a, 700, 250)
+
+@test
+def highpass_lfo(s):
+    """LFO 1 key-synced (amount 100 + a), slow (frequency 10), on the highpass from step 1, a 131 Hz
+    saw: square (values: a) and triangle (1000 + a) - the square's first half and the triangle's
+    rise, against Env 3 on the same (highpass_mod)."""
+    for tri in (0, 1):
+        s.base(**{"Key Off / Transpose": 1, "Osc 2 Level": 0, "Highpass Filter": 1, "LFO 1 Destination": 23,
+                  "LFO 1 Shape": 0 if tri else 3, "LFO 1 Frequency": 10})
+        for a in (10, 25, 50, 75):
+            s.both(param("LFO 1 Amount", 100 + a), 80)
+            s.note("highpass_lfo", "LFO 1 key synced on the highpass", 1000 * tri + a, 900, 250)
+        s.both(param("LFO 1 Frequency", 90), 40)   # free and quick (8 Hz): whatever its phase, it moves
+        for a in (25, 50):
+            s.both(param("LFO 1 Amount", a), 80)
+            s.note("highpass_lfo", "LFO 1 free (8 Hz) on the highpass", 2000 + 1000 * tri + a, 900, 250)
+        if False:
+            s.note("highpass_lfo", "LFO 1 key synced on the highpass", 1000 * tri + a, 900, 250)
+
+@test
 def filter_vel(s):
     """Filter Velocity 100, Filter Env Amount +40 (139) from cutoff 40 held (sustain 100): notes at
     velocity 16 - 127, the brightness each gives."""
@@ -735,6 +763,14 @@ def vary_b2p9b(s):
                                  ("Osc 1 Glide", 0), ("VCA Env Attack", 0), ("LFO 1 Amount", 0)])
 
 @test
+def vary_b1p3(s):
+    """Bank 1 program 3 (synced LFO 1, a sawtooth, amount 93 on the highpass; LFO 2 synced on
+    Delay 1 time) with one parameter changed at a time."""
+    vary(s, "vary_b1p3", 0, 2, [None, ("LFO 1 Amount", 0), ("Highpass Filter", 0), ("LFO 1 Frequency", 100),
+                                ("LFO 1 Shape", 0), ("LFO 1 Amount", 30), ("LFO 2 Amount", 0), ("Feedback Amount", 0),
+                                ("Delay 1 Level", 0), ("LFO 1 Frequency", 156), ("Program Tempo", 30), ("In Peak Amount", 99)])
+
+@test
 def factory(s):
     """Bank 1 programs 1 - 16 (sequencer programs, Key Off; the sequencer stopped): a held note each."""
     programs(s, "factory", 0, range(16))
@@ -746,7 +782,7 @@ def keyboard(s):
 
 DEFAULT_TESTS = ["channels", "init", "pitch", "transpose", "envamt", "keyamt", "cutoff", "cutoff_low", "cutoff_res", "selfosc4", "selfosc2", "resonance", "selfosc_cutoff",
                  "osclevel", "distortion", "fbamount", "fbfreq", "fbprog",
-                 "vca_attack", "vca_decay", "vca_release", "lfo_level", "lfo_sync", "lfo_sync_pitch", "lfo_vca", "lfo_vca_shape", "lfo_hz", "delay_time", "delay_level", "delay_fb1", "delay_fb2", "shapes", "lfo_depth", "lfo_cutoff", "modwheel", "pitchbend", "pressure", "velocity", "highpass", "filter_vel", "filter_vel2", "filter_drive", "pulse_dc", "dist_low", "glide", "fm43", "ring43", "sync21", "noise", "env3", "seq_stopped", "seq_step2", "fb_open", "fb_key", "fb_low", "fb_vol", "vary_b1p4", "vary_b2p9", "vary_b2p11", "vary_b2p15", "vary_b2p9b", "digital", "factory", "keyboard"]
+                 "vca_attack", "vca_decay", "vca_release", "lfo_level", "lfo_sync", "lfo_sync_pitch", "lfo_vca", "lfo_vca_shape", "lfo_hz", "delay_time", "delay_level", "delay_fb1", "delay_fb2", "shapes", "lfo_depth", "lfo_cutoff", "modwheel", "pitchbend", "pressure", "velocity", "highpass", "highpass_mod", "highpass_lfo", "filter_vel", "filter_vel2", "filter_drive", "pulse_dc", "dist_low", "glide", "fm43", "ring43", "sync21", "noise", "env3", "seq_stopped", "seq_step2", "fb_open", "fb_key", "fb_low", "fb_vol", "vary_b1p4", "vary_b2p9", "vary_b2p11", "vary_b2p15", "vary_b2p9b", "vary_b1p3", "digital", "factory", "keyboard"]
 
 # ---------------------------------------------------------------- running it
 REMOTE = r'''

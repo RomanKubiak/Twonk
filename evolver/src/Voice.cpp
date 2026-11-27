@@ -103,7 +103,10 @@ void Voice::noteOn(std::uint8_t note, std::uint8_t vel) {
     filterEnv.gateOn(velocity);
     vcaEnv.gateOn(velocity);
     env3.gateOn(velocity);
-    for (int i = 0; i < lfoCount; i++) lfo[i].configure(patchData.lfo[i]);
+    for (int i = 0; i < lfoCount; i++) {
+        lfo[i].configure(patchData.lfo[i]);
+        if (patchData.lfo[i].keySync) lfo[i].retrigger();   // key synced: from the start of its cycle
+    }
     sources.set(ModSource::velocity, velocity);
     sources.set(ModSource::noteNumber, static_cast<float>(note) / 127.0f);
     sounding = true;
@@ -288,7 +291,11 @@ Voice::Controls Voice::updateControls(int frames) {
     c.cutoffLeft = std::fmax(29.0f, semitoneToHz(centre - 12.0f - split * 12.0f));
     c.cutoffRight = std::fmax(29.0f, semitoneToHz(centre - 12.0f + split * 12.0f));
 
-    const float highpass = patchData.filter.highpassSemitone + matrix.at(ModDest::highpass) * 48.0f;
+    // a unit of modulation moves the highpass some 70 semitones (Env 3 held on it from step 1: the
+    // corner +30 / +39 / +56 / +80 at +35 / +50 / +75 / +99 read off a saw's harmonics, and 80 cut
+    // a little harder than the unit at 50 - 75 - tools/compare highpass_mod, runs 61 - 62; 48 was a
+    // guess). The unit also plays 3 - 6 dB louder once the modulation is on at all, not modelled.
+    const float highpass = patchData.filter.highpassSemitone + matrix.at(ModDest::highpass) * 70.0f;
     c.highpassHz = highpass <= 0.0f ? 0.0f : semitoneToHz(highpass);
 
     const float resonance = patchData.filter.resonance + matrix.at(ModDest::resonance);
