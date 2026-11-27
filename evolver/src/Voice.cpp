@@ -266,7 +266,9 @@ Voice::Controls Voice::updateControls(int frames) {
         // dB under a 2 % pulse, shape 15 (12 %) 1 dB under (tools/compare pulse_dc, run 41) - the
         // width stretched 1.034 about the middle (1.037 left shape 5 2.8 dB under; 1.034 puts shapes
         // 5 - 52 within 0.6 dB, run 43), so the last 1.6 % at each end is already silent
-        const float width = 0.5f + (patchData.osc[i].pulseWidth + matrix.at(widthDest) * 0.45f - 0.5f) * 1.034f;
+        // (a unit of modulation moves the width 150 %: Env 3 held at +25 takes a 10 % pulse to a
+        // square, +50 past it to some 85 % - env3_dests, run 74; 0.45 was a guess)
+        const float width = 0.5f + (patchData.osc[i].pulseWidth + matrix.at(widthDest) * 1.5f - 0.5f) * 1.034f;
         c.width[i] = width < 0.0f ? 0.0f : (width > 1.0f ? 1.0f : width);   // the full range: 0 and 1 are silence
     }
 
@@ -299,7 +301,9 @@ Voice::Controls Voice::updateControls(int frames) {
     const float highpass = patchData.filter.highpassSemitone + matrix.at(ModDest::highpass) * 70.0f;
     c.highpassHz = highpass <= 0.0f ? 0.0f : semitoneToHz(highpass);
 
-    const float resonance = patchData.filter.resonance + matrix.at(ModDest::resonance);
+    // a unit of modulation is 0.6 of the resonance's range: Env 3 held at +50 from 40 does not set
+    // the unit's filter singing and lifts it as 70 would (env3_dests, run 74)
+    const float resonance = patchData.filter.resonance + matrix.at(ModDest::resonance) * 0.6f;
     c.resonance = resonance < 0.0f ? 0.0f : (resonance > 1.0f ? 1.0f : resonance);
 
     c.noise = patchData.noiseLevel + matrix.at(ModDest::noiseLevel);
@@ -359,7 +363,9 @@ void Voice::renderBlock(float* left, float* right, const float* externalLeft,
         const Controls c = updateControls(n);
 
         const float loopSemitone = patchData.feedback.semitone
-                                 + matrix.at(ModDest::feedbackFreq) * 12.0f;
+                                 + matrix.at(ModDest::feedbackFreq) * 50.0f;   // half a semitone a step:
+                                 // Env 3 held at +10 / +25 / +50 moves the unit's loop +5 / +12.6 /
+                                 // +25.3 semitones (env3_dests, run 74); 12 was a guess
         feedbackLeft.set(loopSemitone, patchData.feedback.amount, patchData.feedback.grunge);
         feedbackRight.set(loopSemitone, patchData.feedback.amount, patchData.feedback.grunge);
         lowpassLeft.setCoeffs(c.cutoffLeft, c.resonance, patchData.filter.poles);
