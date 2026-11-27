@@ -1,0 +1,593 @@
+{
+ "segments": [
+  {
+   "test": "fb_vol",
+   "label": "Feedback Amount by Voice Volume",
+   "value": 40,
+   "on": 1130,
+   "off": 2030,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 2430,
+   "metric": null
+  },
+  {
+   "test": "fb_vol",
+   "label": "Feedback Amount by Voice Volume",
+   "value": 44,
+   "on": 2510,
+   "off": 3410,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 3810,
+   "metric": null
+  },
+  {
+   "test": "fb_vol",
+   "label": "Feedback Amount by Voice Volume",
+   "value": 48,
+   "on": 3890,
+   "off": 4790,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 5190,
+   "metric": null
+  },
+  {
+   "test": "fb_vol",
+   "label": "Feedback Amount by Voice Volume",
+   "value": 52,
+   "on": 5270,
+   "off": 6170,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 6570,
+   "metric": null
+  },
+  {
+   "test": "fb_vol",
+   "label": "Feedback Amount by Voice Volume",
+   "value": 56,
+   "on": 6650,
+   "off": 7550,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 7950,
+   "metric": null
+  },
+  {
+   "test": "fb_vol",
+   "label": "Feedback Amount by Voice Volume",
+   "value": 60,
+   "on": 8030,
+   "off": 8930,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 9330,
+   "metric": null
+  },
+  {
+   "test": "fb_vol",
+   "label": "Feedback Amount by Voice Volume",
+   "value": 1040,
+   "on": 9760,
+   "off": 10660,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 11060,
+   "metric": null
+  },
+  {
+   "test": "fb_vol",
+   "label": "Feedback Amount by Voice Volume",
+   "value": 1044,
+   "on": 11140,
+   "off": 12040,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 12440,
+   "metric": null
+  },
+  {
+   "test": "fb_vol",
+   "label": "Feedback Amount by Voice Volume",
+   "value": 1048,
+   "on": 12520,
+   "off": 13420,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 13820,
+   "metric": null
+  },
+  {
+   "test": "fb_vol",
+   "label": "Feedback Amount by Voice Volume",
+   "value": 1052,
+   "on": 13900,
+   "off": 14800,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 15200,
+   "metric": null
+  },
+  {
+   "test": "fb_vol",
+   "label": "Feedback Amount by Voice Volume",
+   "value": 1056,
+   "on": 15280,
+   "off": 16180,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 16580,
+   "metric": null
+  },
+  {
+   "test": "fb_vol",
+   "label": "Feedback Amount by Voice Volume",
+   "value": 1060,
+   "on": 16660,
+   "off": 17560,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 17960,
+   "metric": null
+  },
+  {
+   "test": "fb_vol",
+   "label": "Feedback Amount by Voice Volume",
+   "value": 2040,
+   "on": 18390,
+   "off": 19290,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 19690,
+   "metric": null
+  },
+  {
+   "test": "fb_vol",
+   "label": "Feedback Amount by Voice Volume",
+   "value": 2044,
+   "on": 19770,
+   "off": 20670,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 21070,
+   "metric": null
+  },
+  {
+   "test": "fb_vol",
+   "label": "Feedback Amount by Voice Volume",
+   "value": 2048,
+   "on": 21150,
+   "off": 22050,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 22450,
+   "metric": null
+  },
+  {
+   "test": "fb_vol",
+   "label": "Feedback Amount by Voice Volume",
+   "value": 2052,
+   "on": 22530,
+   "off": 23430,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 23830,
+   "metric": null
+  },
+  {
+   "test": "fb_vol",
+   "label": "Feedback Amount by Voice Volume",
+   "value": 2056,
+   "on": 23910,
+   "off": 24810,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 25210,
+   "metric": null
+  },
+  {
+   "test": "fb_vol",
+   "label": "Feedback Amount by Voice Volume",
+   "value": 2060,
+   "on": 25290,
+   "off": 26190,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 26590,
+   "metric": null
+  },
+  {
+   "test": "fb_vol",
+   "label": "Feedback Amount by Voice Volume",
+   "value": 4040,
+   "on": 27020,
+   "off": 28220,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 28620,
+   "metric": null
+  },
+  {
+   "test": "fb_vol",
+   "label": "Feedback Amount by Voice Volume",
+   "value": 4044,
+   "on": 28700,
+   "off": 29900,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 30300,
+   "metric": null
+  },
+  {
+   "test": "fb_vol",
+   "label": "Feedback Amount by Voice Volume",
+   "value": 4048,
+   "on": 30380,
+   "off": 31580,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 31980,
+   "metric": null
+  },
+  {
+   "test": "fb_vol",
+   "label": "Feedback Amount by Voice Volume",
+   "value": 4052,
+   "on": 32060,
+   "off": 33260,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 33660,
+   "metric": null
+  },
+  {
+   "test": "fb_vol",
+   "label": "Feedback Amount by Voice Volume",
+   "value": 4056,
+   "on": 33740,
+   "off": 34940,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 35340,
+   "metric": null
+  },
+  {
+   "test": "fb_vol",
+   "label": "Feedback Amount by Voice Volume",
+   "value": 4060,
+   "on": 35420,
+   "off": 36620,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 37020,
+   "metric": null
+  },
+  {
+   "test": "fb_vol",
+   "label": "Feedback Amount by Voice Volume",
+   "value": 5040,
+   "on": 37450,
+   "off": 38650,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 39050,
+   "metric": null
+  },
+  {
+   "test": "fb_vol",
+   "label": "Feedback Amount by Voice Volume",
+   "value": 5044,
+   "on": 39130,
+   "off": 40330,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 40730,
+   "metric": null
+  },
+  {
+   "test": "fb_vol",
+   "label": "Feedback Amount by Voice Volume",
+   "value": 5048,
+   "on": 40810,
+   "off": 42010,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 42410,
+   "metric": null
+  },
+  {
+   "test": "fb_vol",
+   "label": "Feedback Amount by Voice Volume",
+   "value": 5052,
+   "on": 42490,
+   "off": 43690,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 44090,
+   "metric": null
+  },
+  {
+   "test": "fb_vol",
+   "label": "Feedback Amount by Voice Volume",
+   "value": 5056,
+   "on": 44170,
+   "off": 45370,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 45770,
+   "metric": null
+  },
+  {
+   "test": "fb_vol",
+   "label": "Feedback Amount by Voice Volume",
+   "value": 5060,
+   "on": 45850,
+   "off": 47050,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 47450,
+   "metric": null
+  }
+ ],
+ "tests": [
+  "fb_vol"
+ ],
+ "duration": 51,
+ "base": [
+  36,
+  50,
+  0,
+  50,
+  36,
+  50,
+  0,
+  50,
+  36,
+  50,
+  0,
+  0,
+  36,
+  50,
+  0,
+  0,
+  164,
+  99,
+  0,
+  50,
+  50,
+  30,
+  0,
+  0,
+  0,
+  100,
+  0,
+  50,
+  100,
+  10,
+  0,
+  80,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  50,
+  50,
+  30,
+  0,
+  37,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  120,
+  6,
+  0,
+  0,
+  2,
+  4,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  99,
+  0,
+  0,
+  99,
+  0,
+  50,
+  0,
+  50,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "when": "2026-11-27 21:18"
+}

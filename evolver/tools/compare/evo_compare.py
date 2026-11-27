@@ -296,6 +296,62 @@ def delay_fb2(s):
           20, 1200, **{"Delay 1 Time": 108, "Delay 1 Level": 100, "Delay Feedback 1": 0, "VCA Env Release": 0})
 
 @test
+def fb_open(s):
+    """The two delay feedbacks with the amplifier held open (VCA Level 100): an Env 3 blip on
+    Osc 1 Level is the only source, Delay 1 at level 100, time 108; Feedback 2 0 - 100 with
+    Feedback 1 at 0 (values 0 - 100), then at 57 (values 1000 - 1100) - does the loop through the
+    filter sustain, and how loud?"""
+    for fb1 in (0, 57):
+        s.base(**{"Osc 1 Level": 0, "Osc 2 Level": 0, "VCA Level": 100, "Env 3 Destination": 6,
+                  "Env 3 Amount": 199, "Env 3 Attack": 0, "Env 3 Decay": 10, "Env 3 Sustain": 0,
+                  "Delay 1 Time": 108, "Delay 1 Level": 100, "Delay Feedback 1": fb1})
+        for v in (0, 20, 40, 60, 80, 100):
+            s.both(param("Delay Feedback 2", v), 80)
+            s.note("fb_open", f"Delay Feedback 2 (open VCA, Feedback 1 {fb1})", v + 1000 * (fb1 > 0), 2000, 600)
+
+@test
+def fb_key(s):
+    """The tuned loop (frequency 24, amount 80, no oscillators) played at keys 36, 48 and 60
+    (values: the key), then at key 48 with Key Off (value 0): does its pitch follow the keys?"""
+    loop = {"Osc 1 Level": 0, "Osc 2 Level": 0, "Feedback Frequency": 24, "Feedback Amount": 80, "Voice Volume": 20}
+    s.base(**loop)
+    for k in (36, 48, 60):
+        s.note("fb_key", "Feedback loop pitch by key (freq 24)", k, 900, 400, key=k)
+    s.base(**loop, **{"Key Off / Transpose": 0})
+    s.note("fb_key", "Feedback loop pitch by key (freq 24)", 0, 900, 400)
+
+@test
+def fb_low(s):
+    """The loop at Feedback Frequency 0 through bank 1 program 4's filter (2 pole, 121, its filter
+    envelope, an Env 3 blip of noise; values 50 - 100: the amount), then through an open 4-pole
+    filter (values 1050 - 1100) - which harmonic of the 33 Hz loop sings?"""
+    blip = {"Osc 1 Level": 0, "Osc 2 Level": 0, "Feedback Frequency": 0, "Voice Volume": 100,
+            "Env 3 Destination": 11, "Env 3 Amount": 198, "Env 3 Attack": 0, "Env 3 Decay": 17, "Env 3 Sustain": 0}
+    for open_, f in ((0, {"Filter Frequency": 121, "2/4 Pole": 0, "Filter Env Decay": 38, "Filter Env Sustain": 46,
+                          "Filter Env Release": 15}), (1, {})):
+        s.base(**blip, **f)
+        for a in (50, 54, 60, 70, 80, 100):
+            s.both(param("Feedback Amount", a), 80)
+            s.note("fb_low", "Feedback Frequency 0 (prog 4 filter / open)", a + 1000 * open_, 1200, 500)
+
+@test
+def fb_vol(s):
+    """Where the loop starts to sing against Voice Volume: Feedback Frequency 24 (values: amount
+    40 - 60 + 1000 x volume step) at Voice Volume 20, 60, 100, then Feedback Frequency 0 and 12 at
+    volume 20 (values 4000 + amount, 5000 + amount). Does the volume sit inside the loop?"""
+    loop = {"Osc 1 Level": 0, "Osc 2 Level": 0}
+    for i, vol in enumerate((20, 60, 100)):
+        s.base(**loop, **{"Feedback Frequency": 24, "Voice Volume": vol})
+        for a in (40, 44, 48, 52, 56, 60):
+            s.both(param("Feedback Amount", a), 80)
+            s.note("fb_vol", "Feedback Amount by Voice Volume", 1000 * i + a, 900, 400)
+    for j, f in ((4, 0), (5, 12)):
+        s.base(**loop, **{"Feedback Frequency": f, "Voice Volume": 20})
+        for a in (40, 44, 48, 52, 56, 60):
+            s.both(param("Feedback Amount", a), 80)
+            s.note("fb_vol", "Feedback Amount by Voice Volume", 1000 * j + a, 1200, 400)
+
+@test
 def shapes(s):
     """Osc 1 + 2 Shape through an open filter: saw (0), triangle (1), saw/tri (2), then pulse
     widths 3 - 102."""
@@ -523,7 +579,7 @@ def keyboard(s):
 
 DEFAULT_TESTS = ["channels", "init", "pitch", "transpose", "envamt", "keyamt", "cutoff", "cutoff_res", "selfosc4", "selfosc2", "resonance", "selfosc_cutoff",
                  "osclevel", "distortion", "fbamount", "fbfreq", "fbprog",
-                 "vca_attack", "vca_decay", "vca_release", "lfo_level", "delay_time", "delay_level", "delay_fb1", "delay_fb2", "shapes", "lfo_depth", "lfo_cutoff", "modwheel", "pitchbend", "pressure", "velocity", "highpass", "filter_vel", "dist_low", "glide", "fm43", "ring43", "sync21", "noise", "env3", "seq_stopped", "seq_step2", "digital", "factory", "keyboard"]
+                 "vca_attack", "vca_decay", "vca_release", "lfo_level", "delay_time", "delay_level", "delay_fb1", "delay_fb2", "shapes", "lfo_depth", "lfo_cutoff", "modwheel", "pitchbend", "pressure", "velocity", "highpass", "filter_vel", "dist_low", "glide", "fm43", "ring43", "sync21", "noise", "env3", "seq_stopped", "seq_step2", "fb_open", "fb_key", "fb_low", "fb_vol", "digital", "factory", "keyboard"]
 
 # ---------------------------------------------------------------- running it
 REMOTE = r'''

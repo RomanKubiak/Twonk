@@ -162,7 +162,11 @@ void applyProgramParam(Patch& p, int number, int value) {
         case 35: p.delay.tap[0].timeSeconds = delaySeconds(v); break;
         case 36: p.delay.tap[0].level = unit(v, 100); break;
         case 37: p.delay.feedbackToDelay = unit(v, 100); break;
-        case 38: p.delay.feedbackToFilter = unit(v, 100); break;
+        // Feedback 2 returns to the filter at under half the level Feedback 1 writes back: with the
+        // amplifier held open and one tap at 100, the unit's loop only just sustains at Feedback 1
+        // 57 + Feedback 2 100 and not at all with Feedback 1 0 (tools/compare fb_open, run 29) -
+        // so 0.57 + g x 1.0 ~ 1, g ~ 0.43 (at full scale the model's loop sustained at 57 + 43)
+        case 38: p.delay.feedbackToFilter = unit(v, 100) * 0.43f; break;
         case 39: p.outputHack = v; break;
         case 40: case 41: case 42: case 43: lfo(p.lfo[0], number - 40, v); break;
         case 44: case 45: case 46: case 47: lfo(p.lfo[1], number - 44, v); break;

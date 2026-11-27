@@ -9,9 +9,11 @@ namespace {
 /// The lowest note the frequency control reaches, as a MIDI note number.
 constexpr float lowestNote = 24.0f;      ///< C1: step s sings at note 24 + s (measured: 36 is C4)
 
-/// Loop gain per unit of amount: the unit starts to sing at amount 52 (tools/compare,
-/// 2026-11-27), and the loop's lowpass and DC block take 0.944 of the fundamental on each trip.
-constexpr float gainPerAmount = 1.0f / (0.52f * 0.944f);
+/// Loop gain per unit of amount: the unit's loop is at -56 dB at amount 52 and singing at 56
+/// (frequency 24 and 12, any Voice Volume: tools/compare fb_vol, run 31), and the loop's lowpass
+/// and DC block take 0.944 of the fundamental on each trip; 0.49 puts the model's growth there
+/// (0.52 sang only from 60, and not at all within a note at frequency 12 or 0).
+constexpr float gainPerAmount = 1.0f / (0.49f * 0.944f);
 /// Where the loop clips: the unit's oscillation is a square, odd harmonics, 18.5 dB above an
 /// open saw at osc level 50, and barely louder at amount 100 than at 60 (1 dB).
 constexpr float ceiling = 1.8f;
@@ -83,6 +85,8 @@ void Feedback::set(float semitone, float amount, bool grunge) {
     // the loop's lowpass follows its pitch (three times it): the fundamental gains 1.2 dB a trip
     // on its octave, so it wins, and the clip squares it again - every setting sings one clean
     // square at its pitch, as the unit's loop does
+    // (five times sharpens the squares edges toward the units, but at amount 100 frequencies 24
+    // and 36 then sing an octave up: tools/compare run 32, model_probe)
     setBandLimit(hz * 3.0f < 100.0f ? 100.0f : hz * 3.0f);
     gain = amount;
     nasty = grunge;

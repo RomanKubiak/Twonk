@@ -100,6 +100,9 @@ int main(int argc, char** argv)
             den += pw;
         }
     }
-    std::printf("%.1f %.0f %.0f\n", 20.0 * std::log10(rms + 1e-12), crossings / 2.0 / (n / fs), den > 0 ? num / den : 0.0);
+    float peak = 0.0f;   // the crest factor: 1.0 a square, 1.41 a sine, 1.73 a saw
+    for (std::size_t i = a; i < out.size(); i++) peak = std::fmax(peak, std::fabs(out[i]));
+    std::printf("%.1f %.0f %.0f %.2f\n", 20.0 * std::log10(rms + 1e-12), crossings / 2.0 / (n / fs), den > 0 ? num / den : 0.0,
+                rms > 0 ? peak / rms : 0.0);
     return 0;
 }
