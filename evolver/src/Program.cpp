@@ -75,12 +75,14 @@ float envelopeStage(const float* ms, int value) {
     return 0.001f * ms[i] * std::pow(ms[i + 1] / ms[i], t);
 }
 
-/// @brief FM depth for a 0 - 100 amount, as a multiple of the carrier's frequency that the
-///        modulator's full swing moves it: 14.5 times the plain proportion, calibrated against
-///        the unit's spectra (tools/compare: centroid 1256 / 1952 / 2760 Hz at 10 / 20 / 30 on a
-///        1 kHz sine; the model's FM was some fifteen times too shallow).
+/// @brief FM depth for a 0 - 100 amount, in octaves the modulator's full swing moves the carrier.
+///        The unit's FM is exponential - a pitch modulation at audio rate: its carrier climbs as
+///        the amount rises (1048 Hz to 1083 / 1195 / 1693 / 2759 at 5 / 10 / 20 / 30 with a sine
+///        modulator, the sidebands about the moved carrier), which is f x I0(0.073 x amount), the
+///        mean of f x exp(0.073 x amount x sin): 0.1053 octaves a step (tools/compare fm43, run 26).
+///        Above 30 the swing runs past Nyquist and the unit's spectrum folds down, as here.
 float fmDepth(int v) {
-    return 14.5f * static_cast<float>(v) / 100.0f;
+    return 0.1053f * static_cast<float>(v);
 }
 
 /// @brief An oscillator's Glide: 0 - 100 the time, 101 - 199 the same fingered (legato only),

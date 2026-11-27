@@ -156,7 +156,10 @@ float Voice::renderDigital(int which, float increment) {
     // Cross modulation reads the other digital oscillator's last sample, which
     // is what lets both modulate each other at once without either going first.
     const float other = lastDigital[slot == 0 ? 1 : 0];
-    const float modulated = increment * (1.0f + other * p.fmAmount);
+    // exponential FM (see fmDepth): the other oscillator moves this one's pitch by fmAmount octaves
+    // at its full swing; a step past a whole turn folds, as the unit's digital oscillators do
+    float modulated = p.fmAmount > 0.0f ? increment * std::exp2(other * p.fmAmount) : increment;
+    if (modulated >= 1.0f) modulated -= std::floor(modulated);
 
     float value = 0.0f;
     switch (p.mode) {

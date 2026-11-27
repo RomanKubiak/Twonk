@@ -63,7 +63,7 @@ struct OscPatch {
     DigitalMode mode = DigitalMode::vsShape;
     std::uint8_t table = 0;     ///< PPG modes: which wavetable
     float wavePosition = 0.0f;  ///< PPG modes: 0..1 across that table's waves
-    float fmAmount = 0.0f;      ///< 0..1 from the other digital oscillator
+    float fmAmount = 0.0f;      ///< octaves the other digital oscillator's full swing moves this one
     float ringAmount = 0.0f;    ///< 0..1 from the other digital oscillator
 };
 
