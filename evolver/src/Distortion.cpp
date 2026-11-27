@@ -6,18 +6,26 @@ namespace evolver {
 
 namespace {
 
-/// The output distortion as the hardware measures (tools/compare, 2026-11-27): a large drive
-/// into a fixed ceiling, no make-up. A saw through cutoff 100 comes up 27.7 dB at amount 20 and
-/// barely more beyond (28.8 dB at 80): from a few steps in, the signal sits on the ceiling.
-constexpr float drivePerStep = 2.8f;   ///< extra gain per step of amount (1 - 99)
-constexpr float ceiling = 1.25f;       ///< where it clips, in the voice's units
+/// The output distortion as the hardware measures (tools/compare, 2026-11-27): a drive into a
+/// fixed ceiling, no make-up. Amount 1 is the noise gate alone (no gain); from 2 the drive is
+/// plain gain - the tone unchanged - until the ceiling is reached near 20: +4.9 dB at 2, +11.3
+/// at 5, +19.3 at 10, +25.3 at 15. Beyond, the signal sits on the ceiling (28.8 dB at 80) and
+/// the drive only hardens the clipping. dB at 0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 30, 40,
+/// 60, 80, 99 (above 20 extrapolated).
+constexpr float stepAt[17] = {0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 30, 40, 60, 80, 99};
+constexpr float gainDb[17] = {0, 0, 4.9f, 7.3f, 9.4f, 11.3f, 13.1f, 16.3f, 19.3f, 21.9f, 25.3f, 29.5f, 33, 35, 38, 40, 42};
+constexpr float ceiling = 1.77f;       ///< where it clips, in the voice's units
 
 }  // namespace
 
 void Distortion::set(float amount) {
     const float clamped = amount < 0.0f ? 0.0f : (amount > 1.0f ? 1.0f : amount);
     bypass = clamped <= 0.0f;
-    drive = 1.0f + clamped * 99.0f * drivePerStep;
+    const float a = clamped * 99.0f;
+    int i = 0;
+    while (i < 15 && a > stepAt[i + 1]) i++;
+    const float t = (a - stepAt[i]) / (stepAt[i + 1] - stepAt[i]);
+    drive = std::pow(10.0f, (gainDb[i] + (gainDb[i + 1] - gainDb[i]) * t) / 20.0f);
     makeUp = 1.0f;
 }
 

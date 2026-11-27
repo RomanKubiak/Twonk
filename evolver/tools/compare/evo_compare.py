@@ -375,6 +375,30 @@ def pressure(s):
         s.both([0xD0, 0], 100)
 
 @test
+def highpass(s):
+    """Highpass Filter 0 - 99 (before the lowpass) and 100 - 199 (after the amplifier) on a C3 saw
+    (osc frequency 0), lowpass open: level and brightness."""
+    s.base(**{"Osc 1 Frequency": 0, "Osc 2 Frequency": 0})
+    for v in (0, 11, 22, 33, 44, 55, 66, 77, 88, 99, 111, 133, 155, 177, 199):
+        s.both(param("Highpass Filter", v), 80)
+        s.note("highpass", "Highpass Filter (C3 saw)", v, 700, 300)
+
+@test
+def filter_vel(s):
+    """Filter Velocity 100, Filter Env Amount +40 (139) from cutoff 40 held (sustain 100): notes at
+    velocity 16 - 127, the brightness each gives."""
+    s.base(**{"Filter Velocity": 100, "Filter Env Amount": 139, "Filter Frequency": 40, "Filter Env Sustain": 100,
+              "Filter Env Decay": 0})
+    for v in (16, 32, 64, 96, 127):
+        s.note("filter_vel", "Note velocity (Filter Velocity 100, env +40)", v, 700, 300, vel=v)
+
+@test
+def dist_low(s):
+    """Distortion 0 - 20 in small steps (volume 20, saw through cutoff 100): where the drive starts."""
+    sweep(s, "dist_low", "Distortion 0 - 20 (volume 20)", "Distortion", [0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20],
+          **{"Filter Frequency": 100, "Voice Volume": 20})
+
+@test
 def digital(s):
     """Oscillators 3 and 4 alone (level 50), waveshapes 1 - 95 through an open filter: the dumped
     shapes should give the same spectrum on both."""
@@ -418,7 +442,7 @@ def keyboard(s):
 
 DEFAULT_TESTS = ["channels", "init", "pitch", "transpose", "envamt", "keyamt", "cutoff", "cutoff_res", "selfosc4", "selfosc2", "resonance", "selfosc_cutoff",
                  "osclevel", "distortion", "fbamount", "fbfreq", "fbprog",
-                 "vca_attack", "vca_decay", "vca_release", "lfo_level", "delay_time", "delay_level", "delay_fb1", "delay_fb2", "shapes", "lfo_depth", "lfo_cutoff", "modwheel", "pitchbend", "pressure", "velocity", "digital", "factory", "keyboard"]
+                 "vca_attack", "vca_decay", "vca_release", "lfo_level", "delay_time", "delay_level", "delay_fb1", "delay_fb2", "shapes", "lfo_depth", "lfo_cutoff", "modwheel", "pitchbend", "pressure", "velocity", "highpass", "filter_vel", "dist_low", "digital", "factory", "keyboard"]
 
 # ---------------------------------------------------------------- running it
 REMOTE = r'''

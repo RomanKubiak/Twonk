@@ -1,0 +1,489 @@
+{
+ "segments": [
+  {
+   "test": "channels",
+   "label": "evolver",
+   "value": 1,
+   "on": 1050,
+   "off": 1650,
+   "ports": [
+    1
+   ],
+   "end": 2250,
+   "metric": null
+  },
+  {
+   "test": "channels",
+   "label": "teensy",
+   "value": 2,
+   "on": 2250,
+   "off": 2850,
+   "ports": [
+    0
+   ],
+   "end": 3450,
+   "metric": null
+  },
+  {
+   "test": "highpass",
+   "label": "Highpass Filter (C3 saw)",
+   "value": 0,
+   "on": 4380,
+   "off": 5080,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 5380,
+   "metric": null
+  },
+  {
+   "test": "highpass",
+   "label": "Highpass Filter (C3 saw)",
+   "value": 11,
+   "on": 5460,
+   "off": 6160,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 6460,
+   "metric": null
+  },
+  {
+   "test": "highpass",
+   "label": "Highpass Filter (C3 saw)",
+   "value": 22,
+   "on": 6540,
+   "off": 7240,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 7540,
+   "metric": null
+  },
+  {
+   "test": "highpass",
+   "label": "Highpass Filter (C3 saw)",
+   "value": 33,
+   "on": 7620,
+   "off": 8320,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 8620,
+   "metric": null
+  },
+  {
+   "test": "highpass",
+   "label": "Highpass Filter (C3 saw)",
+   "value": 44,
+   "on": 8700,
+   "off": 9400,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 9700,
+   "metric": null
+  },
+  {
+   "test": "highpass",
+   "label": "Highpass Filter (C3 saw)",
+   "value": 55,
+   "on": 9780,
+   "off": 10480,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 10780,
+   "metric": null
+  },
+  {
+   "test": "highpass",
+   "label": "Highpass Filter (C3 saw)",
+   "value": 66,
+   "on": 10860,
+   "off": 11560,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 11860,
+   "metric": null
+  },
+  {
+   "test": "highpass",
+   "label": "Highpass Filter (C3 saw)",
+   "value": 77,
+   "on": 11940,
+   "off": 12640,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 12940,
+   "metric": null
+  },
+  {
+   "test": "highpass",
+   "label": "Highpass Filter (C3 saw)",
+   "value": 88,
+   "on": 13020,
+   "off": 13720,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 14020,
+   "metric": null
+  },
+  {
+   "test": "highpass",
+   "label": "Highpass Filter (C3 saw)",
+   "value": 99,
+   "on": 14100,
+   "off": 14800,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 15100,
+   "metric": null
+  },
+  {
+   "test": "highpass",
+   "label": "Highpass Filter (C3 saw)",
+   "value": 111,
+   "on": 15180,
+   "off": 15880,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 16180,
+   "metric": null
+  },
+  {
+   "test": "highpass",
+   "label": "Highpass Filter (C3 saw)",
+   "value": 133,
+   "on": 16260,
+   "off": 16960,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 17260,
+   "metric": null
+  },
+  {
+   "test": "highpass",
+   "label": "Highpass Filter (C3 saw)",
+   "value": 155,
+   "on": 17340,
+   "off": 18040,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 18340,
+   "metric": null
+  },
+  {
+   "test": "highpass",
+   "label": "Highpass Filter (C3 saw)",
+   "value": 177,
+   "on": 18420,
+   "off": 19120,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 19420,
+   "metric": null
+  },
+  {
+   "test": "highpass",
+   "label": "Highpass Filter (C3 saw)",
+   "value": 199,
+   "on": 19500,
+   "off": 20200,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 20500,
+   "metric": null
+  },
+  {
+   "test": "filter_vel",
+   "label": "Note velocity (Filter Velocity 100, env +40)",
+   "value": 16,
+   "on": 21350,
+   "off": 22050,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 22350,
+   "metric": null
+  },
+  {
+   "test": "filter_vel",
+   "label": "Note velocity (Filter Velocity 100, env +40)",
+   "value": 32,
+   "on": 22350,
+   "off": 23050,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 23350,
+   "metric": null
+  },
+  {
+   "test": "filter_vel",
+   "label": "Note velocity (Filter Velocity 100, env +40)",
+   "value": 64,
+   "on": 23350,
+   "off": 24050,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 24350,
+   "metric": null
+  },
+  {
+   "test": "filter_vel",
+   "label": "Note velocity (Filter Velocity 100, env +40)",
+   "value": 96,
+   "on": 24350,
+   "off": 25050,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 25350,
+   "metric": null
+  },
+  {
+   "test": "filter_vel",
+   "label": "Note velocity (Filter Velocity 100, env +40)",
+   "value": 127,
+   "on": 25350,
+   "off": 26050,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 26350,
+   "metric": null
+  }
+ ],
+ "tests": [
+  "channels",
+  "highpass",
+  "filter_vel"
+ ],
+ "duration": 30,
+ "base": [
+  36,
+  50,
+  0,
+  50,
+  36,
+  50,
+  0,
+  50,
+  36,
+  50,
+  0,
+  0,
+  36,
+  50,
+  0,
+  0,
+  164,
+  99,
+  0,
+  50,
+  50,
+  30,
+  0,
+  0,
+  0,
+  100,
+  0,
+  50,
+  100,
+  10,
+  0,
+  80,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  50,
+  50,
+  30,
+  0,
+  37,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  120,
+  6,
+  0,
+  0,
+  2,
+  4,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  99,
+  0,
+  0,
+  99,
+  0,
+  50,
+  0,
+  50,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "when": "2026-11-27 20:03"
+}

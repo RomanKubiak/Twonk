@@ -242,7 +242,11 @@ Voice::Controls Voice::updateControls(int frames) {
     const float envSemitones = envFilter * patchData.filter.envAmount * 176.0f;
     const float cutoffMod = matrix.at(ModDest::lowpassFreq);
     const float split = patchData.filter.split + matrix.at(ModDest::filterSplit);
-    const float centre = patchData.filter.semitone + keyTrack + envSemitones
+    // Filter Velocity adds to the filter envelope's amount with the note's velocity, so it follows
+    // the envelope: with the envelope held at full, Filter Velocity 100 lifts the cutoff about 15
+    // semitones at velocity 16 and opens it from 32 up (measured) - 120 at full velocity
+    const float velocitySemitones = envFilter * velocity * patchData.filterEnv.velocity * 120.0f;
+    const float centre = patchData.filter.semitone + keyTrack + envSemitones + velocitySemitones
                        + cutoffMod * frequencyModOctaves * 12.0f;
     // the hardware's cutoff steps are note numbers twelve below their value: its filter sings at
     // 208 Hz at 68, 418 at 80, 834 at 92 ... (measured on one, tools/compare 2026-11-27)
@@ -354,8 +358,13 @@ void Voice::renderBlock(float* left, float* right, const float* externalLeft,
             // i00 - i99: the distortion before the filter reaches the external input alone (the
             // manual; and the unit measures no change on its oscillators there)
             const bool inputDistortion = patchData.distortionPlace == DistortionPlace::beforeFilter;
-            float sumLeft = a1 * c.level[0] + d3 * c.level[2] + hiss + (inputDistortion ? distortion.process(inLeft) : inLeft);
-            float sumRight = a2 * c.level[1] + d4 * c.level[3] + hiss + (inputDistortion ? distortion.process(inRight) : inRight);
+            // ... and so does the highpass at i00 - i99
+            const bool inputHighpass = patchData.filter.highpassPlace == DistortionPlace::beforeFilter;
+            float inL = inputDistortion ? distortion.process(inLeft) : inLeft;
+            float inR = inputDistortion ? distortion.process(inRight) : inRight;
+            if (inputHighpass) inL = highpassLeft.process(inL), inR = highpassRight.process(inR);
+            float sumLeft = a1 * c.level[0] + d3 * c.level[2] + hiss + inL;
+            float sumRight = a2 * c.level[1] + d4 * c.level[3] + hiss + inR;
 
             // The delay's second feedback path returns here, at the filter input.
             const float returned = delay.toFilterInput();
@@ -369,10 +378,6 @@ void Voice::renderBlock(float* left, float* right, const float* externalLeft,
             sumLeft += feedbackLeft.process(loopTapLeft);
             sumRight += feedbackRight.process(loopTapRight);
 
-            if (patchData.filter.highpassPlace == DistortionPlace::beforeFilter) {
-                sumLeft = highpassLeft.process(sumLeft);
-                sumRight = highpassRight.process(sumRight);
-            }
 
             float filteredLeft = lowpassLeft.process(sumLeft);
             float filteredRight = lowpassRight.process(sumRight);

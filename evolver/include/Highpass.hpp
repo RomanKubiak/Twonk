@@ -40,7 +40,7 @@ private:
     float gain = 1.0f;          ///< numerator coefficient
     float pole = 0.0f;          ///< feedback coefficient
     bool bypass = true;
-    Section section[2];
+    Section section[4];   ///< four poles, as the manual has it
 };
 
 }  // namespace evolver

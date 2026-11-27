@@ -239,10 +239,10 @@ int main()
         const float low = gainAt(corner / 4.0f);
         const float lower = gainAt(corner / 8.0f);
         const float slope = low / lower;
-        std::printf("highpass: %.4f at fc/4, %.4f at fc/8, ratio %.2f (4.00 is 12 dB)\n",
+        std::printf("highpass: %.4f at fc/4, %.4f at fc/8, ratio %.2f (16.0 is 24 dB)\n",
                     low, lower, slope);
-        ck("the highpass rolls off at twelve decibels an octave",
-           slope > 3.5f && slope < 4.5f);
+        ck("the highpass rolls off at about twenty-four decibels an octave (four poles, as the manual has it)",
+           slope > 12.0f && slope < 18.0f);   // 16 is 24 dB; a corner an octave and more away reads a little under
 
         // Non-resonant: nothing anywhere should come out louder than it went in.
         float worst = 0.0f;

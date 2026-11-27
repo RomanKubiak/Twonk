@@ -3,6 +3,7 @@
 #include "ProgramSpec.hpp"
 
 #include <cmath>
+#include <cstdlib>
 
 namespace evolver {
 
@@ -172,10 +173,14 @@ void applyProgramParam(Patch& p, int number, int value) {
         case 80: p.filter.poles = v ? FilterPoles::twentyFourDb : FilterPoles::twelveDb; break;
         case 81: p.filterEnv.velocity = unit(v, 100); break;
         case 83: p.filter.split = unit(v, 100); break;
-        case 84:   // 0 - 99 after the amplifier, 100 - 199 on the input
+        case 84: {   // o00 - o99 after the amplifier; i00 - i99 (100 - 199) on the external input only
             p.filter.highpassPlace = v >= 100 ? DistortionPlace::beforeFilter : DistortionPlace::afterAmplifier;
-            p.filter.highpassSemitone = static_cast<float>(v % 100) * 1.64f;
+            // 0 is out of the way; then step s puts the four-pole corner on note 24 + s, a semitone a
+            // step from C1 (fitted to the unit's levels on a C3 saw within about 1 dB, tools/compare)
+            const int s = v % 100;
+            p.filter.highpassSemitone = s == 0 ? 0.0f : 24.0f + static_cast<float>(s);
             break;
+        }
         case 89: p.vcaEnv.velocity = unit(v, 100); break;
         case 99: p.delay.tap[1].timeSeconds = delaySeconds(v); break;
         case 100: p.delay.tap[1].level = unit(v, 100); break;

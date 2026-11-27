@@ -1,0 +1,841 @@
+{
+ "segments": [
+  {
+   "test": "channels",
+   "label": "evolver",
+   "value": 1,
+   "on": 1050,
+   "off": 1650,
+   "ports": [
+    1
+   ],
+   "end": 2250,
+   "metric": null
+  },
+  {
+   "test": "channels",
+   "label": "teensy",
+   "value": 2,
+   "on": 2250,
+   "off": 2850,
+   "ports": [
+    0
+   ],
+   "end": 3450,
+   "metric": null
+  },
+  {
+   "test": "dist_low",
+   "label": "Distortion 0 - 20 (volume 20)",
+   "value": 0,
+   "on": 4380,
+   "off": 5180,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 5580,
+   "metric": null
+  },
+  {
+   "test": "dist_low",
+   "label": "Distortion 0 - 20 (volume 20)",
+   "value": 1,
+   "on": 5660,
+   "off": 6460,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 6860,
+   "metric": null
+  },
+  {
+   "test": "dist_low",
+   "label": "Distortion 0 - 20 (volume 20)",
+   "value": 2,
+   "on": 6940,
+   "off": 7740,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 8140,
+   "metric": null
+  },
+  {
+   "test": "dist_low",
+   "label": "Distortion 0 - 20 (volume 20)",
+   "value": 3,
+   "on": 8220,
+   "off": 9020,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 9420,
+   "metric": null
+  },
+  {
+   "test": "dist_low",
+   "label": "Distortion 0 - 20 (volume 20)",
+   "value": 4,
+   "on": 9500,
+   "off": 10300,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 10700,
+   "metric": null
+  },
+  {
+   "test": "dist_low",
+   "label": "Distortion 0 - 20 (volume 20)",
+   "value": 5,
+   "on": 10780,
+   "off": 11580,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 11980,
+   "metric": null
+  },
+  {
+   "test": "dist_low",
+   "label": "Distortion 0 - 20 (volume 20)",
+   "value": 6,
+   "on": 12060,
+   "off": 12860,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 13260,
+   "metric": null
+  },
+  {
+   "test": "dist_low",
+   "label": "Distortion 0 - 20 (volume 20)",
+   "value": 8,
+   "on": 13340,
+   "off": 14140,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 14540,
+   "metric": null
+  },
+  {
+   "test": "dist_low",
+   "label": "Distortion 0 - 20 (volume 20)",
+   "value": 10,
+   "on": 14620,
+   "off": 15420,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 15820,
+   "metric": null
+  },
+  {
+   "test": "dist_low",
+   "label": "Distortion 0 - 20 (volume 20)",
+   "value": 12,
+   "on": 15900,
+   "off": 16700,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 17100,
+   "metric": null
+  },
+  {
+   "test": "dist_low",
+   "label": "Distortion 0 - 20 (volume 20)",
+   "value": 15,
+   "on": 17180,
+   "off": 17980,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 18380,
+   "metric": null
+  },
+  {
+   "test": "dist_low",
+   "label": "Distortion 0 - 20 (volume 20)",
+   "value": 20,
+   "on": 18460,
+   "off": 19260,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 19660,
+   "metric": null
+  },
+  {
+   "test": "distortion",
+   "label": "Distortion (volume 20)",
+   "value": 0,
+   "on": 20590,
+   "off": 21390,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 21790,
+   "metric": null
+  },
+  {
+   "test": "distortion",
+   "label": "Distortion (volume 20)",
+   "value": 20,
+   "on": 21870,
+   "off": 22670,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 23070,
+   "metric": null
+  },
+  {
+   "test": "distortion",
+   "label": "Distortion (volume 20)",
+   "value": 40,
+   "on": 23150,
+   "off": 23950,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 24350,
+   "metric": null
+  },
+  {
+   "test": "distortion",
+   "label": "Distortion (volume 20)",
+   "value": 60,
+   "on": 24430,
+   "off": 25230,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 25630,
+   "metric": null
+  },
+  {
+   "test": "distortion",
+   "label": "Distortion (volume 20)",
+   "value": 80,
+   "on": 25710,
+   "off": 26510,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 26910,
+   "metric": null
+  },
+  {
+   "test": "distortion",
+   "label": "Distortion (volume 20)",
+   "value": 100,
+   "on": 26990,
+   "off": 27790,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 28190,
+   "metric": null
+  },
+  {
+   "test": "distortion",
+   "label": "Distortion (volume 20)",
+   "value": 120,
+   "on": 28270,
+   "off": 29070,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 29470,
+   "metric": null
+  },
+  {
+   "test": "distortion",
+   "label": "Distortion (volume 20)",
+   "value": 140,
+   "on": 29550,
+   "off": 30350,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 30750,
+   "metric": null
+  },
+  {
+   "test": "distortion",
+   "label": "Distortion (volume 20)",
+   "value": 160,
+   "on": 30830,
+   "off": 31630,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 32030,
+   "metric": null
+  },
+  {
+   "test": "distortion",
+   "label": "Distortion (volume 20)",
+   "value": 180,
+   "on": 32110,
+   "off": 32910,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 33310,
+   "metric": null
+  },
+  {
+   "test": "distortion",
+   "label": "Distortion (volume 20)",
+   "value": 199,
+   "on": 33390,
+   "off": 34190,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 34590,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 1,
+   "on": 35490,
+   "off": 36990,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 38190,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 2,
+   "on": 38590,
+   "off": 40090,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 41290,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 3,
+   "on": 41690,
+   "off": 43190,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 44390,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 4,
+   "on": 44790,
+   "off": 46290,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 47490,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 5,
+   "on": 47890,
+   "off": 49390,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 50590,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 6,
+   "on": 50990,
+   "off": 52490,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 53690,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 7,
+   "on": 54090,
+   "off": 55590,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 56790,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 8,
+   "on": 57190,
+   "off": 58690,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 59890,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 9,
+   "on": 60290,
+   "off": 61790,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 62990,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 10,
+   "on": 63390,
+   "off": 64890,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 66090,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 11,
+   "on": 66490,
+   "off": 67990,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 69190,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 12,
+   "on": 69590,
+   "off": 71090,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 72290,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 13,
+   "on": 72690,
+   "off": 74190,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 75390,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 14,
+   "on": 75790,
+   "off": 77290,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 78490,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 15,
+   "on": 78890,
+   "off": 80390,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 81590,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 16,
+   "on": 81990,
+   "off": 83490,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 84690,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 17,
+   "on": 85090,
+   "off": 86590,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 87790,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 18,
+   "on": 88190,
+   "off": 89690,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 90890,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 19,
+   "on": 91290,
+   "off": 92790,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 93990,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 20,
+   "on": 94390,
+   "off": 95890,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 97090,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 21,
+   "on": 97490,
+   "off": 98990,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 100190,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 22,
+   "on": 100590,
+   "off": 102090,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 103290,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 23,
+   "on": 103690,
+   "off": 105190,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 106390,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 24,
+   "on": 106790,
+   "off": 108290,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 109490,
+   "metric": null
+  }
+ ],
+ "tests": [
+  "channels",
+  "dist_low",
+  "distortion",
+  "keyboard"
+ ],
+ "duration": 113,
+ "base": [
+  36,
+  50,
+  0,
+  50,
+  36,
+  50,
+  0,
+  50,
+  36,
+  50,
+  0,
+  0,
+  36,
+  50,
+  0,
+  0,
+  164,
+  99,
+  0,
+  50,
+  50,
+  30,
+  0,
+  0,
+  0,
+  100,
+  0,
+  50,
+  100,
+  10,
+  0,
+  80,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  50,
+  50,
+  30,
+  0,
+  37,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  120,
+  6,
+  0,
+  0,
+  2,
+  4,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  99,
+  0,
+  0,
+  99,
+  0,
+  50,
+  0,
+  50,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "when": "2026-11-27 20:21"
+}
