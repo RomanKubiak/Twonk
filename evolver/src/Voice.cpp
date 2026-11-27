@@ -33,9 +33,6 @@ float oscLevelGain(float level) {
 /// pressure move it 0.496 semitones a step, 49.1 for the full 99 (measured, tools/compare).
 constexpr float pitchModSemitones = 49.1f;
 
-/// How far a modulation of 1.0 moves a frequency, in octaves.
-constexpr float frequencyModOctaves = 4.0f;
-
 /// Cents of wander at the top slop setting.
 ///
 /// The manual calls for "small amounts of frequency drift" and says to use a
@@ -219,11 +216,13 @@ Voice::Controls Voice::updateControls(int frames) {
     for (const ModSlot& slot : patchData.mod) matrix.apply(slot, sources);
     for (const ModSlot& slot : patchData.controllerRoute) matrix.apply(slot, sources);
     for (int i = 0; i < lfoCount; i++) {
-        // an LFO moves the oscillators' pitch about half as far as a mod slot does (a triangle at
-        // amount 100 swings 21.6 semitones each way where full scale would give 43) - on the
-        // filter the two agree (measured, tools/compare)
+        // an LFO moves its destination about half as far as an envelope or a mod slot does: a
+        // triangle at amount 100 swings the pitch 21.6 semitones each way where full scale gives 43
+        // (lfo_depth, run 59: 0.51), the cutoff 0.47 of Env 3's semitone a step (lfo_cutoff against
+        // cutoff_mod), a reverse saw's top sits the highpass where Env 3 at the same amount does
+        // (highpass_lfo_depth, run 71: 0.5)
         FixedRoute route = patchData.lfo[i].route;
-        if (route.destination >= ModDest::osc1Freq && route.destination <= ModDest::oscAllFreq) route.amount *= 0.51f;   // 0.485 read 5 % shallow against the unit's vibrato (lfo_depth, run 59)
+        route.amount *= route.destination >= ModDest::osc1Freq && route.destination <= ModDest::oscAllFreq ? 0.51f : 0.49f;
         matrix.apply(route, static_cast<ModSource>(static_cast<int>(ModSource::lfo1) + i), sources);
     }
     matrix.apply(patchData.env3Route, ModSource::env3, sources);
@@ -284,7 +283,9 @@ Voice::Controls Voice::updateControls(int frames) {
     // semitones at velocity 16 and opens it from 32 up (measured) - 120 at full velocity
     const float velocitySemitones = envFilter * velocity * patchData.filterEnv.velocity * 120.0f;
     const float centre = patchData.filter.semitone + keyTrack + envSemitones + velocitySemitones
-                       + cutoffMod * frequencyModOctaves * 12.0f;
+                       + cutoffMod * 100.0f;   // a semitone a step of modulation: Env 3 held on the
+                                               // filter +5 / +10 / +20 / +40 moves it +4.9 / +9.9 /
+                                               // +19.9 / +40.1 on the unit (cutoff_mod, run 72)
     // the hardware's cutoff steps are note numbers twelve below their value: its filter sings at
     // 208 Hz at 68, 418 at 80, 834 at 92 ... (measured on one, tools/compare 2026-11-27)
     // ... and it goes no lower than about 29 Hz: it sings 30 - 36 Hz at 20 and at 32 alike
@@ -310,7 +311,8 @@ Voice::Controls Voice::updateControls(int frames) {
     // way plays at -38 / -30 / -22 dB, a triangle's upper half at -36, and with the envelope full
     // nothing moves: tools/compare lfo_vca, lfo_vca_shape, runs 54 - 59)
     const float vcaMod = matrix.at(ModDest::vcaAmount);
-    const float vca = patchData.vcaBase + (vcaMod > 0.0f ? 0.31f * std::pow(vcaMod, 1.33f) : 0.0f)
+    // (0.80 with the LFOs' half scale: 0.31 as first fitted to the LFO at full scale)
+    const float vca = patchData.vcaBase + (vcaMod > 0.0f ? 0.80f * std::pow(vcaMod, 1.33f) : 0.0f)
                     + envAmp * patchData.vcaLevel;
     c.vca = vca < 0.0f ? 0.0f : (vca > 1.0f ? 1.0f : vca);
 

@@ -588,6 +588,28 @@ def highpass_lfo(s):
             s.note("highpass_lfo", "LFO 1 key synced on the highpass", 1000 * tri + a, 900, 250)
 
 @test
+def highpass_lfo_depth(s):
+    """LFO 1 reverse saw key synced (it starts each note at its top), slow (frequency 10), on the
+    highpass from step 1 under a 131 Hz saw: amounts 5 - 50 (values: the amount) - how far an LFO
+    moves the highpass, against Env 3 (highpass_mod)."""
+    s.base(**{"Key Off / Transpose": 1, "Osc 2 Level": 0, "Highpass Filter": 1, "LFO 1 Destination": 23,
+              "LFO 1 Shape": 1, "LFO 1 Frequency": 10})
+    for a in (5, 10, 20, 35, 50):
+        s.both(param("LFO 1 Amount", 100 + a), 80)
+        s.note("highpass_lfo_depth", "LFO 1 reverse saw (key synced) on the highpass", a, 700, 250)
+
+@test
+def cutoff_mod(s):
+    """Env 3 held at full on the Filter (the filter singing at cutoff 70, no oscillators): Env 3
+    Amount +5 - +40 (values: the amount) - the singing pitch shows how far a unit of modulation
+    moves the cutoff, against the LFO on it (lfo_cutoff: half the swing at amount a)."""
+    s.base(**SINGING, **{"Filter Frequency": 70, "Env 3 Destination": 20, "Env 3 Attack": 0, "Env 3 Decay": 0,
+                         "Env 3 Sustain": 100})
+    for a in (0, 5, 10, 20, 30, 40):
+        s.both(param("Env 3 Amount", 99 + a), 80)
+        s.note("cutoff_mod", "Env 3 (held) on the Filter, singing", a, 800, 250)
+
+@test
 def filter_vel(s):
     """Filter Velocity 100, Filter Env Amount +40 (139) from cutoff 40 held (sustain 100): notes at
     velocity 16 - 127, the brightness each gives."""
@@ -771,6 +793,14 @@ def vary_b1p3(s):
                                 ("Delay 1 Level", 0), ("LFO 1 Frequency", 156), ("Program Tempo", 30), ("In Peak Amount", 99)])
 
 @test
+def vary_b1p8(s):
+    """Bank 1 program 8 (synced LFO 2, a reverse saw at 50 on the highpass) with one parameter
+    changed at a time - around the synced LFO."""
+    vary(s, "vary_b1p8", 0, 7, [None, ("LFO 2 Amount", 0), ("LFO 2 Frequency", 100), ("LFO 2 Frequency", 156),
+                                ("LFO 2 Shape", 0), ("LFO 2 Shape", 2), ("LFO 2 Shape", 3), ("LFO 2 Amount", 150),
+                                ("Trigger Select", 0), ("Program Tempo", 250), ("Highpass Filter", 0), ("FM 4 -> 3", 0)])
+
+@test
 def factory(s):
     """Bank 1 programs 1 - 16 (sequencer programs, Key Off; the sequencer stopped): a held note each."""
     programs(s, "factory", 0, range(16))
@@ -782,7 +812,7 @@ def keyboard(s):
 
 DEFAULT_TESTS = ["channels", "init", "pitch", "transpose", "envamt", "keyamt", "cutoff", "cutoff_low", "cutoff_res", "selfosc4", "selfosc2", "resonance", "selfosc_cutoff",
                  "osclevel", "distortion", "fbamount", "fbfreq", "fbprog",
-                 "vca_attack", "vca_decay", "vca_release", "lfo_level", "lfo_sync", "lfo_sync_pitch", "lfo_vca", "lfo_vca_shape", "lfo_hz", "delay_time", "delay_level", "delay_fb1", "delay_fb2", "shapes", "lfo_depth", "lfo_cutoff", "modwheel", "pitchbend", "pressure", "velocity", "highpass", "highpass_mod", "highpass_lfo", "filter_vel", "filter_vel2", "filter_drive", "pulse_dc", "dist_low", "glide", "fm43", "ring43", "sync21", "noise", "env3", "seq_stopped", "seq_step2", "fb_open", "fb_key", "fb_low", "fb_vol", "vary_b1p4", "vary_b2p9", "vary_b2p11", "vary_b2p15", "vary_b2p9b", "vary_b1p3", "digital", "factory", "keyboard"]
+                 "vca_attack", "vca_decay", "vca_release", "lfo_level", "lfo_sync", "lfo_sync_pitch", "lfo_vca", "lfo_vca_shape", "lfo_hz", "delay_time", "delay_level", "delay_fb1", "delay_fb2", "shapes", "lfo_depth", "lfo_cutoff", "modwheel", "pitchbend", "pressure", "velocity", "highpass", "highpass_mod", "highpass_lfo", "highpass_lfo_depth", "cutoff_mod", "filter_vel", "filter_vel2", "filter_drive", "pulse_dc", "dist_low", "glide", "fm43", "ring43", "sync21", "noise", "env3", "seq_stopped", "seq_step2", "fb_open", "fb_key", "fb_low", "fb_vol", "vary_b1p4", "vary_b2p9", "vary_b2p11", "vary_b2p15", "vary_b2p9b", "vary_b1p3", "vary_b1p8", "digital", "factory", "keyboard"]
 
 # ---------------------------------------------------------------- running it
 REMOTE = r'''
