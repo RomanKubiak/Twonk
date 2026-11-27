@@ -89,6 +89,20 @@ float fmDepth(int v) {
 ///        200 the oscillator off the keys. The time as the unit measures it (tools/compare,
 ///        2026-11-27): ms for 90 % of an octave at 0, 10 ... 100 - nearly nothing until 70,
 ///        then steeply longer (1.4 s at 100).
+/// @brief Ring Mod 0 - 100 as the unit measures it (tools/compare ring43, run 45: two sines, the
+///        sidebands against the carrier): the product comes in 2.25 times faster than the plain
+///        proportion up to 50 and levels off (-19 / -11 / -5.5 / -4 / -3.5 dB at 10 / 25 / 50 / 75 /
+///        100), while the oscillator itself drops 0.08 x amount (its level rises 1.8 dB at 100).
+void ring(OscPatch& o, int v) {
+    static constexpr float at[6] = {0, 10, 25, 50, 75, 100};
+    static constexpr float k[6] = {0.0f, 0.2f, 0.5f, 0.94f, 1.12f, 1.19f};   // run 46: the fit read 1 dB strong, x 0.89
+    const float a = static_cast<float>(v < 0 ? 0 : (v > 100 ? 100 : v));
+    int i = 0;
+    while (i < 4 && a > at[i + 1]) i++;
+    o.ringAmount = k[i] + (k[i + 1] - k[i]) * (a - at[i]) / (at[i + 1] - at[i]);
+    o.ringCarrier = 1.0f - 0.08f * a / 100.0f;
+}
+
 void glide(OscPatch& o, int v) {
     static constexpr float t90ms[11] = {0, 20, 20, 25, 25, 35, 40, 50, 70, 135, 1525};
     o.keyOff = v >= 200;
@@ -195,10 +209,10 @@ void applyProgramParam(Patch& p, int number, int value) {
         case 69: p.slop = static_cast<float>(v); break;
         case 72: glide(p.osc[2], v); break;
         case 73: p.osc[2].fmAmount = fmDepth(v); break;
-        case 75: p.osc[2].ringAmount = unit(v, 100); break;
+        case 75: ring(p.osc[2], v); break;
         case 76: glide(p.osc[3], v); break;
         case 77: p.osc[3].fmAmount = fmDepth(v); break;
-        case 79: p.osc[3].ringAmount = unit(v, 100); break;
+        case 79: ring(p.osc[3], v); break;
         case 80: p.filter.poles = v ? FilterPoles::twentyFourDb : FilterPoles::twelveDb; break;
         case 81: p.filterEnv.velocity = unit(v, 100); break;
         case 83: p.filter.split = unit(v, 100); break;

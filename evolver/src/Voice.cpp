@@ -144,6 +144,9 @@ void Voice::driftOscillators() {
     }
 }
 
+/// How far a voice's output may go before the guard holds it (the engine soft-limits the mix).
+constexpr float voiceCeiling = 4.0f;
+
 float Voice::noise() {
     noiseSeed = noiseSeed * 1664525u + 1013904223u;
     return static_cast<float>(static_cast<int>(noiseSeed >> 9)) / 4194304.0f - 1.0f;
@@ -181,7 +184,7 @@ float Voice::renderDigital(int which, float increment) {
 
     // ring modulation adds the product to the oscillator rather than fading to it: on the unit the
     // level rises 1.8 dB at 100 with two sines (exactly the product added) and the fundamental stays
-    if (p.ringAmount > 0.0f) value += value * other * p.ringAmount;
+    if (p.ringAmount > 0.0f) value *= p.ringCarrier * (1.0f + other * p.ringAmount);
     return value;
 }
 
@@ -436,8 +439,12 @@ void Voice::renderBlock(float* left, float* right, const float* externalLeft,
             outLeft = outputHack.process(outLeft);
             outRight = outputHack.process(outRight);
 
-            left[at] = clampUnit(outLeft * patchData.programVolume);
-            right[at] = clampUnit(outRight * patchData.programVolume);
+            // only a guard against a runaway: the engine scales the voices by 0.4 and soft-limits the
+            // mix, so a clip at +-1 here clipped peaks the unit passes (a full digital sine with its
+            // ring product rose 0.7 dB instead of the unit's 1.8: tools/compare ring43)
+            const float vl = outLeft * patchData.programVolume, vr = outRight * patchData.programVolume;
+            left[at] = vl < -voiceCeiling ? -voiceCeiling : (vl > voiceCeiling ? voiceCeiling : vl);
+            right[at] = vr < -voiceCeiling ? -voiceCeiling : (vr > voiceCeiling ? voiceCeiling : vr);
         }
     }
 
