@@ -85,6 +85,10 @@ def pack(data):
 def edit_buffer(program):
     return [0xF0, 0x01, 0x20, 0x01, 0x03] + pack(program) + [0xF7]
 
+def seqstep(step, value):
+    """A Sequence Parameter message: step 0 - 63 (row x 16 + column) to value."""
+    return [0xF0, 0x01, 0x20, 0x01, 0x08, step, value & 0x0F, (value >> 4) & 0x0F, 0xF7]
+
 def param(name, value):
     n = NUM[name]
     return [0xF0, 0x01, 0x20, 0x01, 0x01, n, value & 0x0F, (value >> 4) & 0x0F, 0xF7]
@@ -458,6 +462,24 @@ def env3(s):
         s.note("env3", "Env 3 Amount (held, OscAll Freq)", a, 700, 300)
 
 @test
+def seq_stopped(s):
+    """Seq 1 Destination OscAll Freq, the sequencer stopped: step 1 of row 1 set to 0 - 100, one
+    note each - does a stopped sequencer apply its step, and how far does a step move the pitch?"""
+    s.base(**{"Seq 1 Destination": 5})
+    for v in (0, 6, 12, 24, 48, 100):
+        s.both(seqstep(0, v), 80)
+        s.note("seq_stopped", "Seq 1 step 1 value (stopped, OscAll Freq)", v, 700, 300)
+
+@test
+def seq_step2(s):
+    """The same with step 1 at 0 and step 2 set: which step does a stopped sequencer hold?"""
+    s.base(**{"Seq 1 Destination": 5})
+    s.both(seqstep(0, 0), 50)
+    for v in (0, 12, 24):
+        s.both(seqstep(1, v), 80)
+        s.note("seq_step2", "Seq 1 step 2 value (step 1 at 0, stopped)", v, 700, 300)
+
+@test
 def digital(s):
     """Oscillators 3 and 4 alone (level 50), waveshapes 1 - 95 through an open filter: the dumped
     shapes should give the same spectrum on both."""
@@ -501,7 +523,7 @@ def keyboard(s):
 
 DEFAULT_TESTS = ["channels", "init", "pitch", "transpose", "envamt", "keyamt", "cutoff", "cutoff_res", "selfosc4", "selfosc2", "resonance", "selfosc_cutoff",
                  "osclevel", "distortion", "fbamount", "fbfreq", "fbprog",
-                 "vca_attack", "vca_decay", "vca_release", "lfo_level", "delay_time", "delay_level", "delay_fb1", "delay_fb2", "shapes", "lfo_depth", "lfo_cutoff", "modwheel", "pitchbend", "pressure", "velocity", "highpass", "filter_vel", "dist_low", "glide", "fm43", "ring43", "sync21", "noise", "env3", "digital", "factory", "keyboard"]
+                 "vca_attack", "vca_decay", "vca_release", "lfo_level", "delay_time", "delay_level", "delay_fb1", "delay_fb2", "shapes", "lfo_depth", "lfo_cutoff", "modwheel", "pitchbend", "pressure", "velocity", "highpass", "filter_vel", "dist_low", "glide", "fm43", "ring43", "sync21", "noise", "env3", "seq_stopped", "seq_step2", "digital", "factory", "keyboard"]
 
 # ---------------------------------------------------------------- running it
 REMOTE = r'''

@@ -77,6 +77,7 @@ public:
     /// @brief Row @p row's value now in steps of the hardware's 0 - 100.
     int raw(int row) const;
     bool running() const { return isRunning; }
+    Trigger triggerMode() const { return trigger; }   ///< Trigger Select as the program set it
     int position(int row) const { return pos[row]; }
 
 private:

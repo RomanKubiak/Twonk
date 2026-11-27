@@ -89,9 +89,13 @@ void Engine::routeVoice(int index, int pair, float toMaster) {
 
 void Engine::runSequencer() {
     const Sequencer::Events e = seq.advance(audioBlock, fs);
+    // a stopped sequencer applies nothing - on the unit a step's value moves its destination only
+    // while the rows run (or the keys step them); stopped, step 1's value is not held there
+    // (measured: Seq 1 on OscAll Freq, step 1 at 6 - 100, the pitch does not move)
+    const bool applying = seq.running() || seq.triggerMode() == Trigger::keyStep;
     for (Voice& v : voices)
         for (int r = 0; r < Sequencer::rows; r++)
-            v.setController(static_cast<ModSource>(static_cast<int>(ModSource::sequence1) + r), seq.value(r));
+            v.setController(static_cast<ModSource>(static_cast<int>(ModSource::sequence1) + r), applying ? seq.value(r) : 0.0f);
     if (!e.gateOn && !e.gateOff) return;
     // a step plays the note the keys last gave (or middle C) on the voices sounding it, or the first
     bool any = false;

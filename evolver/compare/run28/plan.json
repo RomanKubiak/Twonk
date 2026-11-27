@@ -1,0 +1,515 @@
+{
+ "segments": [
+  {
+   "test": "channels",
+   "label": "evolver",
+   "value": 1,
+   "on": 1050,
+   "off": 1650,
+   "ports": [
+    1
+   ],
+   "end": 2250,
+   "metric": null
+  },
+  {
+   "test": "channels",
+   "label": "teensy",
+   "value": 2,
+   "on": 2250,
+   "off": 2850,
+   "ports": [
+    0
+   ],
+   "end": 3450,
+   "metric": null
+  },
+  {
+   "test": "seq_stopped",
+   "label": "Seq 1 step 1 value (stopped, OscAll Freq)",
+   "value": 0,
+   "on": 4380,
+   "off": 5080,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 5380,
+   "metric": null
+  },
+  {
+   "test": "seq_stopped",
+   "label": "Seq 1 step 1 value (stopped, OscAll Freq)",
+   "value": 6,
+   "on": 5460,
+   "off": 6160,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 6460,
+   "metric": null
+  },
+  {
+   "test": "seq_stopped",
+   "label": "Seq 1 step 1 value (stopped, OscAll Freq)",
+   "value": 12,
+   "on": 6540,
+   "off": 7240,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 7540,
+   "metric": null
+  },
+  {
+   "test": "seq_stopped",
+   "label": "Seq 1 step 1 value (stopped, OscAll Freq)",
+   "value": 24,
+   "on": 7620,
+   "off": 8320,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 8620,
+   "metric": null
+  },
+  {
+   "test": "seq_stopped",
+   "label": "Seq 1 step 1 value (stopped, OscAll Freq)",
+   "value": 48,
+   "on": 8700,
+   "off": 9400,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 9700,
+   "metric": null
+  },
+  {
+   "test": "seq_stopped",
+   "label": "Seq 1 step 1 value (stopped, OscAll Freq)",
+   "value": 100,
+   "on": 9780,
+   "off": 10480,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 10780,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 1,
+   "on": 11680,
+   "off": 13180,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 14380,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 2,
+   "on": 14780,
+   "off": 16280,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 17480,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 3,
+   "on": 17880,
+   "off": 19380,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 20580,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 4,
+   "on": 20980,
+   "off": 22480,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 23680,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 5,
+   "on": 24080,
+   "off": 25580,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 26780,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 6,
+   "on": 27180,
+   "off": 28680,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 29880,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 7,
+   "on": 30280,
+   "off": 31780,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 32980,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 8,
+   "on": 33380,
+   "off": 34880,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 36080,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 9,
+   "on": 36480,
+   "off": 37980,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 39180,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 10,
+   "on": 39580,
+   "off": 41080,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 42280,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 11,
+   "on": 42680,
+   "off": 44180,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 45380,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 12,
+   "on": 45780,
+   "off": 47280,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 48480,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 13,
+   "on": 48880,
+   "off": 50380,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 51580,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 14,
+   "on": 51980,
+   "off": 53480,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 54680,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 15,
+   "on": 55080,
+   "off": 56580,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 57780,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 16,
+   "on": 58180,
+   "off": 59680,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 60880,
+   "metric": null
+  }
+ ],
+ "tests": [
+  "channels",
+  "seq_stopped",
+  "factory"
+ ],
+ "duration": 64,
+ "base": [
+  36,
+  50,
+  0,
+  50,
+  36,
+  50,
+  0,
+  50,
+  36,
+  50,
+  0,
+  0,
+  36,
+  50,
+  0,
+  0,
+  164,
+  99,
+  0,
+  50,
+  50,
+  30,
+  0,
+  0,
+  0,
+  100,
+  0,
+  50,
+  100,
+  10,
+  0,
+  80,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  50,
+  50,
+  30,
+  0,
+  37,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  120,
+  6,
+  0,
+  0,
+  2,
+  4,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  99,
+  0,
+  0,
+  99,
+  0,
+  50,
+  0,
+  50,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "when": "2026-11-27 21:03"
+}
