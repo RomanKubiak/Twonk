@@ -206,6 +206,63 @@ def envamt(s):
           **SINGING, **{"Filter Frequency": 30, "Filter Env Attack": 0, "Filter Env Decay": 0, "Filter Env Sustain": 100})
 
 @test
+def cutoff_low(s):
+    """Filter Frequency 32 - 104, resonance 0, under a 131 Hz saw (Key Off / Transpose 1, three
+    octaves down), 4 pole (values: the cutoff) and 2 pole (1000 + cutoff): the low end of the
+    scale, where the C6 note of the cutoff test hears nothing."""
+    for two in (0, 1):
+        s.base(**{"Key Off / Transpose": 1, "Osc 2 Level": 0, "Filter Env Amount": 99, "2/4 Pole": 1 - two})
+        for v in range(32, 105, 8):
+            s.both(param("Filter Frequency", v), 80)
+            s.note("cutoff_low", "Filter Frequency under a 131 Hz saw (res 0)", v + 1000 * two, 700, 250)
+
+# Filter Velocity, Filter Env Amount (+), Filter Key Amount, note velocity
+FVEL = [(0, 0, 0, 100), (100, 0, 0, 100), (0, 2, 0, 100), (100, 2, 0, 100), (0, 10, 0, 100), (100, 10, 0, 100),
+        (100, 10, 0, 30), (0, 0, 14, 100), (100, 0, 14, 100), (0, 2, 14, 100), (100, 2, 14, 100), (100, 2, 14, 30)]
+
+@test
+def filter_vel2(s):
+    """Filter Velocity against a small Filter Env Amount and Filter Key Amount, cutoff 56 under a
+    131 Hz saw, the envelope held at full (values: the index into FVEL)."""
+    s.base(**{"Key Off / Transpose": 1, "Osc 2 Level": 0, "Filter Frequency": 56, "Filter Env Sustain": 100,
+              "Filter Env Decay": 0, "Filter Env Attack": 0})
+    s.both(param("Filter Frequency", 56), 300)
+    for i, (fv, env, key, vel) in enumerate(FVEL):
+        s.both(param("Filter Velocity", fv), 20)
+        s.both(param("Filter Env Amount", 99 + env), 20)
+        s.both(param("Filter Key Amount", key), 60)
+        s.note("filter_vel2", f"Filter Velocity {fv}, env +{env}, key {key}, velocity {vel}", i, 700, 250, vel=vel)
+
+# Osc 1 Level, Osc 2 Level, Filter Frequency, 2/4 Pole
+DRIVE = [(50, 0, 56, 1), (100, 0, 56, 1), (100, 100, 56, 1), (50, 0, 72, 1), (100, 0, 72, 1), (100, 100, 72, 1),
+         (50, 0, 56, 0), (100, 100, 56, 0), (100, 100, 164, 1)]
+
+@test
+def filter_drive(s):
+    """How hard the oscillators drive a nearly closed filter: one saw at 50, one at 100, two at 100
+    (detuned 6 cents) under cutoffs 56 and 72, 4 and 2 pole, a 131 Hz note (values: the index
+    into DRIVE) - does the filter add harmonics of its own when driven?"""
+    s.base(**{"Key Off / Transpose": 1, "Osc 2 Fine Tune": 53, "Filter Env Amount": 99})
+    s.both(param("Filter Frequency", 56), 300)
+    for i, (l1, l2, cut, pole) in enumerate(DRIVE):
+        s.both(param("Osc 1 Level", l1), 20)
+        s.both(param("Osc 2 Level", l2), 20)
+        s.both(param("2/4 Pole", pole), 20)
+        s.both(param("Filter Frequency", cut), 60)
+        s.note("filter_drive", f"Osc levels {l1}/{l2}, cutoff {cut}, {4 if pole else 2} pole", i, 700, 250)
+
+@test
+def pulse_dc(s):
+    """A pulse's DC: Osc 1 Shape 5, 15, 30, 52 (square) alone under an open filter, a 131 Hz note,
+    the amplifier's attack 0 (values: the shape) and 40 (1000 + shape) - does the unit carry the
+    narrow pulse's DC through to its output as low-frequency energy, as its envelope moves it?"""
+    for slow in (0, 1):
+        s.base(**{"Key Off / Transpose": 1, "Osc 2 Level": 0, "Osc 1 Level": 70, "VCA Env Attack": 40 * slow})
+        for w in (5, 15, 30, 52):
+            s.both(param("Osc 1 Shape", w), 80)
+            s.note("pulse_dc", "Osc 1 pulse width (amplifier attack 0 / 40)", w + 1000 * slow, 1200, 600)
+
+@test
 def keyamt(s):
     """Filter Key Amount 0 - 100, each at C3 and C5, the filter singing at cutoff 60: the pitch
     difference between the two keys (24 semitones apart) is how much the cutoff tracks."""
@@ -567,6 +624,57 @@ def programs(s, name, bank, progs):
         s.both([0xC0, prog], 400)
         s.note(name, f"Bank {bank + 1} program", prog + 1, 1500, 1200)
 
+# one parameter changed at a time from a factory program, to find what makes it sound as it does
+VARY = [None, ("Feedback Amount", 0), ("Env 3 Amount", 99), ("2/4 Pole", 1), ("Filter Frequency", 164),
+        ("Feedback Amount", 60), ("Feedback Frequency", 12), ("Voice Volume", 20), ("Filter Env Amount", 99),
+        ("Key Off / Transpose", 37), ("Feedback Amount", 50), ("Filter Frequency", 80)]
+
+def vary(s, name, bank, prog, changes=VARY):
+    for i, change in enumerate(changes):
+        s.both([0xB0, 32, bank], 0)
+        s.both([0xC0, prog], 400)
+        if change:
+            s.both(param(*change), 80)
+        s.note(name, f"Bank {bank + 1} program {prog + 1}: " + (f"{change[0]} {change[1]}" if change else "as stored"), i, 1500, 800)
+
+@test
+def vary_b1p4(s):
+    """Bank 1 program 4 (the tuned loop at Feedback Frequency 0, amount 54) with one parameter
+    changed at a time (values: the index into VARY, 0 as stored)."""
+    vary(s, "vary_b1p4", 0, 3)
+
+@test
+def vary_b2p9(s):
+    """Bank 2 program 9 (strong 25 - 100 Hz on the unit, none on the model) with one parameter
+    changed at a time (values: the index, 0 as stored)."""
+    vary(s, "vary_b2p9", 1, 8, [None, ("Grunge", 0), ("Feedback Amount", 0), ("Output Hack", 0), ("Distortion", 0),
+                                ("Delay 1 Level", 0), ("Delay Feedback 2", 0), ("Delay Feedback 1", 0),
+                                ("Key Off / Transpose", 37), ("Filter L/R Split", 0), ("Osc Slop", 0), ("Mod 1 Amount", 99)])
+
+@test
+def vary_b2p11(s):
+    """Bank 2 program 11 (two saws at 131 Hz; the unit has more of the second harmonic) with one
+    parameter changed at a time."""
+    vary(s, "vary_b2p11", 1, 10, [None, ("Delay 1 Level", 0), ("Delay 2 Level", 0), ("Env 3 Amount", 99), ("Osc Slop", 0),
+                                  ("Output Pan", 0), ("Highpass Filter", 0), ("Filter Velocity", 0), ("Osc 2 Level", 0),
+                                  ("Osc 1 Level", 0), ("Filter Env Amount", 99), ("Filter Key Amount", 0)])
+
+@test
+def vary_b2p15(s):
+    """Bank 2 program 15 (two saws and two digital waves; the unit's spectrum peaks an octave up)
+    with one parameter changed at a time."""
+    vary(s, "vary_b2p15", 1, 14, [None, ("Osc 1 Level", 0), ("Osc 2 Level", 0), ("Osc 3 Level", 0), ("Osc 4 Level", 0),
+                                  ("Delay 1 Level", 0), ("Output Pan", 0), ("Highpass Filter", 0), ("Distortion", 0),
+                                  ("Osc Slop", 0), ("Filter Env Amount", 99), ("Resonance", 0)])
+
+@test
+def vary_b2p9b(s):
+    """Bank 2 program 9 again, the oscillators this time (the unit keeps a 23 Hz series under its
+    note through every other change)."""
+    vary(s, "vary_b2p9b", 1, 8, [None, ("Osc 1 Level", 0), ("Osc 2 Level", 0), ("Osc 3 Level", 0), ("Osc 4 Level", 0),
+                                 ("LFO 3 Amount", 0), ("LFO 4 Amount", 0), ("Osc 3 Shape", 1), ("Velocity Amount", 99),
+                                 ("Osc 1 Glide", 0), ("VCA Env Attack", 0), ("LFO 1 Amount", 0)])
+
 @test
 def factory(s):
     """Bank 1 programs 1 - 16 (sequencer programs, Key Off; the sequencer stopped): a held note each."""
@@ -577,9 +685,9 @@ def keyboard(s):
     """Bank 2 programs 1 - 24 - the keyboard bank, no sequences: a held note each."""
     programs(s, "keyboard", 1, range(24))
 
-DEFAULT_TESTS = ["channels", "init", "pitch", "transpose", "envamt", "keyamt", "cutoff", "cutoff_res", "selfosc4", "selfosc2", "resonance", "selfosc_cutoff",
+DEFAULT_TESTS = ["channels", "init", "pitch", "transpose", "envamt", "keyamt", "cutoff", "cutoff_low", "cutoff_res", "selfosc4", "selfosc2", "resonance", "selfosc_cutoff",
                  "osclevel", "distortion", "fbamount", "fbfreq", "fbprog",
-                 "vca_attack", "vca_decay", "vca_release", "lfo_level", "delay_time", "delay_level", "delay_fb1", "delay_fb2", "shapes", "lfo_depth", "lfo_cutoff", "modwheel", "pitchbend", "pressure", "velocity", "highpass", "filter_vel", "dist_low", "glide", "fm43", "ring43", "sync21", "noise", "env3", "seq_stopped", "seq_step2", "fb_open", "fb_key", "fb_low", "fb_vol", "digital", "factory", "keyboard"]
+                 "vca_attack", "vca_decay", "vca_release", "lfo_level", "delay_time", "delay_level", "delay_fb1", "delay_fb2", "shapes", "lfo_depth", "lfo_cutoff", "modwheel", "pitchbend", "pressure", "velocity", "highpass", "filter_vel", "filter_vel2", "filter_drive", "pulse_dc", "dist_low", "glide", "fm43", "ring43", "sync21", "noise", "env3", "seq_stopped", "seq_step2", "fb_open", "fb_key", "fb_low", "fb_vol", "vary_b1p4", "vary_b2p9", "vary_b2p11", "vary_b2p15", "vary_b2p9b", "digital", "factory", "keyboard"]
 
 # ---------------------------------------------------------------- running it
 REMOTE = r'''

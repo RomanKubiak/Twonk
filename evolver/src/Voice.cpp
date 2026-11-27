@@ -252,7 +252,11 @@ Voice::Controls Voice::updateControls(int frames) {
     }
     for (int i = 0; i < 2; i++) {
         const auto widthDest = static_cast<ModDest>(static_cast<int>(ModDest::osc1Width) + i);
-        const float width = patchData.osc[i].pulseWidth + matrix.at(widthDest) * 0.45f;
+        // the unit's pulse thins out faster toward the ends than the steps say: shape 5 (2 %) is 9.5
+        // dB under a 2 % pulse, shape 15 (12 %) 1 dB under (tools/compare pulse_dc, run 41) - the
+        // width stretched 1.034 about the middle (1.037 left shape 5 2.8 dB under; 1.034 puts shapes
+        // 5 - 52 within 0.6 dB, run 43), so the last 1.6 % at each end is already silent
+        const float width = 0.5f + (patchData.osc[i].pulseWidth + matrix.at(widthDest) * 0.45f - 0.5f) * 1.034f;
         c.width[i] = width < 0.0f ? 0.0f : (width > 1.0f ? 1.0f : width);   // the full range: 0 and 1 are silence
     }
 

@@ -1,0 +1,516 @@
+{
+ "segments": [
+  {
+   "test": "vary_b2p11",
+   "label": "Bank 2 program 11: as stored",
+   "value": 0,
+   "on": 1100,
+   "off": 2600,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 3400,
+   "metric": null
+  },
+  {
+   "test": "vary_b2p11",
+   "label": "Bank 2 program 11: Delay 1 Level 0",
+   "value": 1,
+   "on": 3880,
+   "off": 5380,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 6180,
+   "metric": null
+  },
+  {
+   "test": "vary_b2p11",
+   "label": "Bank 2 program 11: Delay 2 Level 0",
+   "value": 2,
+   "on": 6660,
+   "off": 8160,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 8960,
+   "metric": null
+  },
+  {
+   "test": "vary_b2p11",
+   "label": "Bank 2 program 11: Env 3 Amount 99",
+   "value": 3,
+   "on": 9440,
+   "off": 10940,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 11740,
+   "metric": null
+  },
+  {
+   "test": "vary_b2p11",
+   "label": "Bank 2 program 11: Osc Slop 0",
+   "value": 4,
+   "on": 12220,
+   "off": 13720,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 14520,
+   "metric": null
+  },
+  {
+   "test": "vary_b2p11",
+   "label": "Bank 2 program 11: Output Pan 0",
+   "value": 5,
+   "on": 15000,
+   "off": 16500,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 17300,
+   "metric": null
+  },
+  {
+   "test": "vary_b2p11",
+   "label": "Bank 2 program 11: Highpass Filter 0",
+   "value": 6,
+   "on": 17780,
+   "off": 19280,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 20080,
+   "metric": null
+  },
+  {
+   "test": "vary_b2p11",
+   "label": "Bank 2 program 11: Filter Velocity 0",
+   "value": 7,
+   "on": 20560,
+   "off": 22060,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 22860,
+   "metric": null
+  },
+  {
+   "test": "vary_b2p11",
+   "label": "Bank 2 program 11: Osc 2 Level 0",
+   "value": 8,
+   "on": 23340,
+   "off": 24840,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 25640,
+   "metric": null
+  },
+  {
+   "test": "vary_b2p11",
+   "label": "Bank 2 program 11: Osc 1 Level 0",
+   "value": 9,
+   "on": 26120,
+   "off": 27620,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 28420,
+   "metric": null
+  },
+  {
+   "test": "vary_b2p11",
+   "label": "Bank 2 program 11: Filter Env Amount 99",
+   "value": 10,
+   "on": 28900,
+   "off": 30400,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 31200,
+   "metric": null
+  },
+  {
+   "test": "vary_b2p11",
+   "label": "Bank 2 program 11: Filter Key Amount 0",
+   "value": 11,
+   "on": 31680,
+   "off": 33180,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 33980,
+   "metric": null
+  },
+  {
+   "test": "vary_b2p15",
+   "label": "Bank 2 program 15: as stored",
+   "value": 0,
+   "on": 34880,
+   "off": 36380,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 37180,
+   "metric": null
+  },
+  {
+   "test": "vary_b2p15",
+   "label": "Bank 2 program 15: Osc 1 Level 0",
+   "value": 1,
+   "on": 37660,
+   "off": 39160,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 39960,
+   "metric": null
+  },
+  {
+   "test": "vary_b2p15",
+   "label": "Bank 2 program 15: Osc 2 Level 0",
+   "value": 2,
+   "on": 40440,
+   "off": 41940,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 42740,
+   "metric": null
+  },
+  {
+   "test": "vary_b2p15",
+   "label": "Bank 2 program 15: Osc 3 Level 0",
+   "value": 3,
+   "on": 43220,
+   "off": 44720,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 45520,
+   "metric": null
+  },
+  {
+   "test": "vary_b2p15",
+   "label": "Bank 2 program 15: Osc 4 Level 0",
+   "value": 4,
+   "on": 46000,
+   "off": 47500,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 48300,
+   "metric": null
+  },
+  {
+   "test": "vary_b2p15",
+   "label": "Bank 2 program 15: Delay 1 Level 0",
+   "value": 5,
+   "on": 48780,
+   "off": 50280,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 51080,
+   "metric": null
+  },
+  {
+   "test": "vary_b2p15",
+   "label": "Bank 2 program 15: Output Pan 0",
+   "value": 6,
+   "on": 51560,
+   "off": 53060,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 53860,
+   "metric": null
+  },
+  {
+   "test": "vary_b2p15",
+   "label": "Bank 2 program 15: Highpass Filter 0",
+   "value": 7,
+   "on": 54340,
+   "off": 55840,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 56640,
+   "metric": null
+  },
+  {
+   "test": "vary_b2p15",
+   "label": "Bank 2 program 15: Distortion 0",
+   "value": 8,
+   "on": 57120,
+   "off": 58620,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 59420,
+   "metric": null
+  },
+  {
+   "test": "vary_b2p15",
+   "label": "Bank 2 program 15: Osc Slop 0",
+   "value": 9,
+   "on": 59900,
+   "off": 61400,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 62200,
+   "metric": null
+  },
+  {
+   "test": "vary_b2p15",
+   "label": "Bank 2 program 15: Filter Env Amount 99",
+   "value": 10,
+   "on": 62680,
+   "off": 64180,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 64980,
+   "metric": null
+  },
+  {
+   "test": "vary_b2p15",
+   "label": "Bank 2 program 15: Resonance 0",
+   "value": 11,
+   "on": 65460,
+   "off": 66960,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 67760,
+   "metric": null
+  }
+ ],
+ "tests": [
+  "vary_b2p11",
+  "vary_b2p15"
+ ],
+ "duration": 71,
+ "base": [
+  36,
+  50,
+  0,
+  50,
+  36,
+  50,
+  0,
+  50,
+  36,
+  50,
+  0,
+  0,
+  36,
+  50,
+  0,
+  0,
+  164,
+  99,
+  0,
+  50,
+  50,
+  30,
+  0,
+  0,
+  0,
+  100,
+  0,
+  50,
+  100,
+  10,
+  0,
+  80,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  50,
+  50,
+  30,
+  0,
+  37,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  120,
+  6,
+  0,
+  0,
+  2,
+  4,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  99,
+  0,
+  0,
+  99,
+  0,
+  50,
+  0,
+  50,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "when": "2026-11-27 21:42"
+}
