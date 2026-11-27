@@ -217,7 +217,7 @@ Voice::Controls Voice::updateControls(int frames) {
     for (int i = 0; i < 2; i++) {
         const auto widthDest = static_cast<ModDest>(static_cast<int>(ModDest::osc1Width) + i);
         const float width = patchData.osc[i].pulseWidth + matrix.at(widthDest) * 0.45f;
-        c.width[i] = width < 0.05f ? 0.05f : (width > 0.95f ? 0.95f : width);
+        c.width[i] = width < 0.0f ? 0.0f : (width > 1.0f ? 1.0f : width);   // the full range: 0 and 1 are silence
     }
 
     // measured on the hardware (tools/compare, 2026-11-27), its filter singing as a probe:

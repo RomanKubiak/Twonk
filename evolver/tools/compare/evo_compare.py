@@ -292,6 +292,16 @@ def delay_fb2(s):
           20, 1200, **{"Delay 1 Time": 108, "Delay 1 Level": 100, "Delay Feedback 1": 0, "VCA Env Release": 0})
 
 @test
+def shapes(s):
+    """Osc 1 + 2 Shape through an open filter: saw (0), triangle (1), saw/tri (2), then pulse
+    widths 3 - 102."""
+    s.base()
+    for v in (0, 1, 2, 3, 10, 25, 40, 52, 65, 80, 95, 102):
+        s.both(param("Osc 1 Shape", v), 0)
+        s.both(param("Osc 2 Shape", v), 80)
+        s.note("shapes", "Osc 1/2 Shape", v, 800, 300)
+
+@test
 def digital(s):
     """Oscillators 3 and 4 alone (level 50), waveshapes 1 - 95 through an open filter: the dumped
     shapes should give the same spectrum on both."""
@@ -335,7 +345,7 @@ def keyboard(s):
 
 DEFAULT_TESTS = ["channels", "init", "pitch", "transpose", "envamt", "keyamt", "cutoff", "cutoff_res", "selfosc4", "selfosc2", "resonance", "selfosc_cutoff",
                  "osclevel", "distortion", "fbamount", "fbfreq", "fbprog",
-                 "vca_attack", "vca_decay", "vca_release", "lfo_level", "delay_time", "delay_level", "delay_fb1", "delay_fb2", "digital", "factory", "keyboard"]
+                 "vca_attack", "vca_decay", "vca_release", "lfo_level", "delay_time", "delay_level", "delay_fb1", "delay_fb2", "shapes", "digital", "factory", "keyboard"]
 
 # ---------------------------------------------------------------- running it
 REMOTE = r'''
@@ -676,7 +686,7 @@ def report(out, plan, results, unit_ch, offset):
         html.append(chart("85% roll-off", xs, get("rolloff"), "Hz", logy=True))
         html.append(chart("strongest peak", xs, get("peak"), "Hz", logy=True))
         html.append(chart("peak prominence", xs, get("prominence"), "dB"))
-        if name in ("factory", "keyboard", "digital"):   # how far apart each spectrum is, level aside
+        if name in ("factory", "keyboard", "digital", "shapes"):   # how far apart each spectrum is, level aside
             html.append("<table><tr><th>program</th><th>level E</th><th>level T</th><th>spectrum distance dB</th></tr>")
             for r in rs:
                 if r["evolver"] and r["teensy"]:

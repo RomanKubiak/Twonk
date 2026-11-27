@@ -82,6 +82,24 @@ int main(int argc, char** argv)
     }
     const double n = static_cast<double>(out.size() - a);
     const double rms = std::sqrt(sum / n);
-    std::printf("%.1f %.0f\n", 20.0 * std::log10(rms + 1e-12), crossings / 2.0 / (n / fs));
+    // the spectral centroid over 4096 samples (a plain DFT on the bins up to 16 kHz, Hann window),
+    // above 30 Hz as evo_compare.py measures it
+    const int N = 4096;
+    double num = 0, den = 0;
+    if (out.size() - a >= static_cast<std::size_t>(N)) {
+        for (int k = static_cast<int>(30.0 * N / fs) + 1; k < static_cast<int>(16000.0 * N / fs); k++) {
+            double re = 0, im = 0;
+            for (int i = 0; i < N; i++) {
+                const double w = 0.5 - 0.5 * std::cos(6.283185307 * i / (N - 1));
+                const double ph = 6.283185307 * k * i / N;
+                re += out[a + i] * w * std::cos(ph);
+                im -= out[a + i] * w * std::sin(ph);
+            }
+            const double pw = re * re + im * im;
+            num += pw * k * fs / N;
+            den += pw;
+        }
+    }
+    std::printf("%.1f %.0f %.0f\n", 20.0 * std::log10(rms + 1e-12), crossings / 2.0 / (n / fs), den > 0 ? num / den : 0.0);
     return 0;
 }

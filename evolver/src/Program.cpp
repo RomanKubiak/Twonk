@@ -47,7 +47,7 @@ void oscillator(Patch& p, int osc, int field, int v) {
                 else {
                     o.wave = AnalogWave::pulse;
                     const float w = static_cast<float>(v - 3) / 99.0f;
-                    o.pulseWidth = w < 0.01f ? 0.01f : (w > 0.99f ? 0.99f : w);
+                    o.pulseWidth = w;   // 3 is 0 %, 102 is 100 %: both silent on the unit
                 }
             } else {
                 o.shape = static_cast<std::uint8_t>(v);
