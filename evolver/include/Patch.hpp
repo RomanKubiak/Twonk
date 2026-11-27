@@ -84,6 +84,7 @@ struct LfoPatch {
     float rateHz = 1.0f;
     LfoWave wave = LfoWave::triangle;
     bool synced = false;        ///< locked to the clock rather than free
+    float cyclesPerStep = 0.0f; ///< synced: cycles each sequencer step (1/32 ... 16)
     FixedRoute route;           ///< its own amount and destination
 };
 
@@ -160,6 +161,8 @@ struct Patch {
     float vcaBase = 0.0f;       ///< 0..1: VCA Level, where the amplifier sits with no envelope (a drone)
     float pan = 0.0f;           ///< -1 left .. +1 right
     float programVolume = 0.8f; ///< 0..1
+    int tempo = 120;            ///< Program Tempo, BPM: what synced LFOs count steps by
+    int clockDivide = 6;        ///< Program Clock Divide: a step's length (6: a sixteenth)
 
     float distortion = 0.0f;    ///< 0..1
     DistortionPlace distortionPlace = DistortionPlace::afterAmplifier;

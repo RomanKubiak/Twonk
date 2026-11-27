@@ -123,11 +123,23 @@ void envelope(EnvPatch& e, int stage, int v) {
     }
 }
 
+/// @brief A synced LFO's rate from the program's tempo and clock divide: a step is the divide's
+///        MIDI ticks (24 a beat) at the tempo; 151 - 155 are a cycle every 32 / 16 / 8 / 4 / 2
+///        steps, 156 - 160 one, two, four, eight, sixteen cycles a step. (Swing values: the
+///        average step.) Before this a synced LFO kept whatever rate it last had.
+void syncLfo(LfoPatch& l, int tempo, int divide) {
+    if (!l.synced) return;
+    static constexpr float ticks[13] = {48, 24, 12, 12, 12, 8, 6, 6, 6, 4, 3, 2, 1};
+    const float stepSeconds = ticks[divide < 0 ? 0 : (divide > 12 ? 12 : divide)] * 60.0f / (24.0f * static_cast<float>(tempo));
+    l.rateHz = l.cyclesPerStep / stepSeconds;
+}
+
 void lfo(LfoPatch& l, int field, int v) {
     switch (field) {
         case 0:
             l.synced = v > 150;
             if (!l.synced) l.rateHz = lfoHertz(v);
+            else l.cyclesPerStep = std::exp2(static_cast<float>((v > 160 ? 160 : v) - 156));   // 151: 1/32 ... 160: 16
             break;
         case 1: l.wave = static_cast<LfoWave>(v > 4 ? 4 : v); break;
         case 2: {   // over 100: the same, key synced
@@ -150,10 +162,18 @@ float envelopeSeconds(int value) {
 
 float lfoHertz(int value) {
     // the manual: 0 is a thirty-second cycle, 90 is 8 Hz (MIDI note 0), and from there the steps are
-    // semitones up to 261 Hz (middle C) at 150; below 90, evenly in octaves
+    // semitones up to 261 Hz (middle C) at 150 - which the unit bears out from 90 up. Below 90 it
+    // is not evenly in octaves as the manual has it but much quicker through the middle, as the
+    // vibrato on the unit measures (tools/compare lfo_hz + lfo_track.py, run 58): 0.9 Hz at 30
+    // where the octaves gave 0.21, 2.4 at 50 for 0.71. Geometric between the measured points.
     const float v = static_cast<float>(value < 0 ? 0 : (value > 150 ? 150 : value));
     if (v >= 90.0f) return 8.1758f * std::exp2((v - 90.0f) / 12.0f);
-    return (1.0f / 30.0f) * std::pow(8.1758f * 30.0f, v / 90.0f);
+    static constexpr float at[11] = {0, 5, 10, 20, 30, 40, 50, 60, 70, 80, 90};
+    static constexpr float hz[11] = {1.0f / 30.0f, 0.08f, 0.13f, 0.40f, 0.90f, 1.52f, 2.38f, 3.45f, 4.40f, 5.88f, 8.1758f};
+    int i = 0;
+    while (i < 9 && v > at[i + 1]) i++;
+    const float t = (v - at[i]) / (at[i + 1] - at[i]);
+    return hz[i] * std::pow(hz[i + 1] / hz[i], t);
 }
 
 void applyProgramParam(Patch& p, int number, int value) {
@@ -238,8 +258,13 @@ void applyProgramParam(Patch& p, int number, int value) {
         case 112: p.env3.delay = envelopeSeconds(v) - 0.001f; break;
         case 113: p.env3.velocity = unit(v, 100); break;
         case 70: p.bendRange = static_cast<float>(v); break;
+        case 66: p.tempo = v < 30 ? 30 : v; break;
+        case 67: p.clockDivide = v; break;
         default: break;
     }
+    // a synced LFO counts the program's steps: its rate follows the tempo and the clock divide
+    if (number == 40 || number == 44 || number == 104 || number == 108 || number == 66 || number == 67)
+        for (LfoPatch& l : p.lfo) syncLfo(l, p.tempo, p.clockDivide);
     // 114 - 127: the routes with a fixed source, an amount and a destination each
     if (number >= 114 && number <= 127) {
         static constexpr ModSource fixed[7] = {ModSource::externalPeak, ModSource::externalFollower, ModSource::velocity,

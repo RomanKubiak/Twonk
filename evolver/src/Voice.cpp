@@ -190,6 +190,8 @@ float Voice::renderDigital(int which, float increment) {
 
 Voice::Controls Voice::updateControls(int frames) {
     // --- gather what every source is worth this block ----------------------
+    // (a synced LFO runs at the program's tempo whether or not the sequencer does: on the unit its
+    // pitch swings through the note with the sequencer stopped - tools/compare lfo_sync_pitch, run 51)
     for (int i = 0; i < lfoCount; i++)
         sources.set(static_cast<ModSource>(static_cast<int>(ModSource::lfo1) + i),
                     lfo[i].advance(frames));
@@ -218,7 +220,7 @@ Voice::Controls Voice::updateControls(int frames) {
         // amount 100 swings 21.6 semitones each way where full scale would give 43) - on the
         // filter the two agree (measured, tools/compare)
         FixedRoute route = patchData.lfo[i].route;
-        if (route.destination >= ModDest::osc1Freq && route.destination <= ModDest::oscAllFreq) route.amount *= 0.485f;
+        if (route.destination >= ModDest::osc1Freq && route.destination <= ModDest::oscAllFreq) route.amount *= 0.51f;   // 0.485 read 5 % shallow against the unit's vibrato (lfo_depth, run 59)
         matrix.apply(route, static_cast<ModSource>(static_cast<int>(ModSource::lfo1) + i), sources);
     }
     matrix.apply(patchData.env3Route, ModSource::env3, sources);
@@ -296,7 +298,13 @@ Voice::Controls Voice::updateControls(int frames) {
     c.externalLevel = 1.0f + matrix.at(ModDest::externalLevel);
     // VCA Level is the amplifier's floor and the envelope opens it from there (bank 2 program 22:
     // level 100, envelope amount 0, plays on the unit)
-    const float vca = patchData.vcaBase + envAmp * patchData.vcaLevel * (1.0f + matrix.at(ModDest::vcaAmount));
+    // ... and the VCA destination adds to that floor, never below nothing, through a curve: 0.31 x
+    // m^1.33 for a modulation m (an LFO square at amount 25 / 50 / 100 with the envelope out of the
+    // way plays at -38 / -30 / -22 dB, a triangle's upper half at -36, and with the envelope full
+    // nothing moves: tools/compare lfo_vca, lfo_vca_shape, runs 54 - 59)
+    const float vcaMod = matrix.at(ModDest::vcaAmount);
+    const float vca = patchData.vcaBase + (vcaMod > 0.0f ? 0.31f * std::pow(vcaMod, 1.33f) : 0.0f)
+                    + envAmp * patchData.vcaLevel;
     c.vca = vca < 0.0f ? 0.0f : (vca > 1.0f ? 1.0f : vca);
 
     // Output Pan: each channel panned (equal power) to its side by the setting's width - St1

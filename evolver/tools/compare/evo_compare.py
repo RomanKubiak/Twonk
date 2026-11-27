@@ -320,6 +320,65 @@ def lfo_rate(s):
           **{"LFO 1 Destination": 24, "LFO 1 Amount": 100, "LFO 1 Shape": 0})
 
 @test
+def lfo_sync(s):
+    """Synced LFO 1 on the VCA (triangle, amount 100), Program Tempo 120, Clock Divide 16ths:
+    Frequency 152 - 156 (values: the setting), then 153 and 154 at tempo 60 (1000 + setting) - the
+    wobble's rate against the steps."""
+    lfo = {"LFO 1 Destination": 24, "LFO 1 Amount": 100, "LFO 1 Shape": 0, "Program Clock Divide": 6}
+    for slow, tempo, values in ((0, 120, (152, 153, 154, 155, 156)), (1, 60, (153, 154))):
+        s.base(**lfo, **{"Program Tempo": tempo})
+        for v in values:
+            s.both(param("LFO 1 Frequency", v), 80)
+            s.note("lfo_sync", f"LFO 1 synced (tempo {tempo})", v + 1000 * slow, 3000, 300, metric="lfo")
+
+@test
+def lfo_sync_pitch(s):
+    """Synced LFO 1 on OscAll Freq (amount 30), the sequencer stopped: each shape (values: shape x
+    10 + 0 for 152, + 1 for 156) - where does a synced LFO stand when its clock does not run?
+    Then the same LFO free at 0 (values 100 + shape), for its phase at a note's start."""
+    for shape in range(5):
+        s.base(**{"LFO 1 Destination": 5, "LFO 1 Amount": 30, "LFO 1 Shape": shape, "LFO 1 Frequency": 152})
+        s.note("lfo_sync_pitch", "Synced LFO 1 on pitch, stopped", shape * 10, 800, 250)
+        s.both(param("LFO 1 Frequency", 156), 80)
+        s.note("lfo_sync_pitch", "Synced LFO 1 on pitch, stopped", shape * 10 + 1, 800, 250)
+        s.both(param("LFO 1 Frequency", 0), 80)
+        s.note("lfo_sync_pitch", "Synced LFO 1 on pitch, stopped", 100 + shape, 800, 250)
+
+@test
+def lfo_vca(s):
+    """LFO 1 (square, slow: 0.5 Hz) on the VCA with the amplifier's envelope out of the way
+    (amount 0): VCA Level 0 / 50 and LFO amount 25 / 50 / 100 (values: level x 1000 + amount),
+    then the envelope back at full with level 0 (values 5000 + amount) - what the VCA destination
+    adds to, and how much."""
+    for env, level in ((0, 0), (0, 50), (100, 0)):
+        s.base(**{"VCA Env Amount": env, "VCA Level": level, "LFO 1 Destination": 24, "LFO 1 Shape": 3,
+                  "LFO 1 Frequency": 63})
+        for a in (25, 50, 100):
+            s.both(param("LFO 1 Amount", a), 80)
+            s.note("lfo_vca", "LFO 1 square on the VCA", (5000 if env else level * 20) + a, 2400, 300)
+
+@test
+def lfo_vca_shape(s):
+    """LFO 1 amount 100 on the VCA, the envelope out of the way (amount 0, level 0): each shape
+    at a slow rate (values: shape) and a very slow one (10 + shape: frequency 10, a 15 s cycle)
+    - does the VCA follow the LFO, or only its average?"""
+    s.base(**{"VCA Env Amount": 0, "VCA Level": 0, "LFO 1 Destination": 24, "LFO 1 Amount": 100})
+    for slow, f in ((0, 63), (1, 10)):
+        s.both(param("LFO 1 Frequency", f), 40)
+        for shape in range(5):
+            s.both(param("LFO 1 Shape", shape), 80)
+            s.note("lfo_vca_shape", "LFO 1 on the VCA by shape", 10 * slow + shape, 2400, 300)
+
+@test
+def lfo_hz(s):
+    """LFO 1 triangle on OscAll Freq (amount 20) at Frequency 0 - 150: the vibrato's rate, read
+    from the pitch track (tools/compare/lfo_track.py)."""
+    s.base(**DIGITAL3, **{"LFO 1 Destination": 5, "LFO 1 Amount": 20, "LFO 1 Shape": 0})   # a sine, for a clean pitch track
+    for v in (0, 5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 110):
+        s.both(param("LFO 1 Frequency", v), 80)
+        s.note("lfo_hz", "LFO 1 Frequency (vibrato)", v, 9000 if v < 20 else 4000, 250)
+
+@test
 def delay_time(s):
     """Delay 1 Time 90 - 150 at level 100 (below 94 the steps are tuned semitones, under 31 ms,
     too short to tell from the blip): a 20 ms blip, then the time to its first echo."""
@@ -687,7 +746,7 @@ def keyboard(s):
 
 DEFAULT_TESTS = ["channels", "init", "pitch", "transpose", "envamt", "keyamt", "cutoff", "cutoff_low", "cutoff_res", "selfosc4", "selfosc2", "resonance", "selfosc_cutoff",
                  "osclevel", "distortion", "fbamount", "fbfreq", "fbprog",
-                 "vca_attack", "vca_decay", "vca_release", "lfo_level", "delay_time", "delay_level", "delay_fb1", "delay_fb2", "shapes", "lfo_depth", "lfo_cutoff", "modwheel", "pitchbend", "pressure", "velocity", "highpass", "filter_vel", "filter_vel2", "filter_drive", "pulse_dc", "dist_low", "glide", "fm43", "ring43", "sync21", "noise", "env3", "seq_stopped", "seq_step2", "fb_open", "fb_key", "fb_low", "fb_vol", "vary_b1p4", "vary_b2p9", "vary_b2p11", "vary_b2p15", "vary_b2p9b", "digital", "factory", "keyboard"]
+                 "vca_attack", "vca_decay", "vca_release", "lfo_level", "lfo_sync", "lfo_sync_pitch", "lfo_vca", "lfo_vca_shape", "lfo_hz", "delay_time", "delay_level", "delay_fb1", "delay_fb2", "shapes", "lfo_depth", "lfo_cutoff", "modwheel", "pitchbend", "pressure", "velocity", "highpass", "filter_vel", "filter_vel2", "filter_drive", "pulse_dc", "dist_low", "glide", "fm43", "ring43", "sync21", "noise", "env3", "seq_stopped", "seq_step2", "fb_open", "fb_key", "fb_low", "fb_vol", "vary_b1p4", "vary_b2p9", "vary_b2p11", "vary_b2p15", "vary_b2p9b", "digital", "factory", "keyboard"]
 
 # ---------------------------------------------------------------- running it
 REMOTE = r'''
