@@ -144,6 +144,7 @@ private:
     DigitalOsc digital[2];      ///< oscillators 3 and 4
     float lastDigital[2] = {};  ///< for cross FM and ring modulation
     float smooth3 = 0.0f, smooth4 = 0.0f;   ///< the digital oscillators after the DAC's smoothing
+    float smoothNoise = 0.0f;               ///< the noise likewise
     float digitalSmoothing = 1.0f;          ///< its one-pole coefficient
     float loopTapLeft = 0.0f, loopTapRight = 0.0f;   ///< the voice's output a sample ago: what the tuned loop takes
     float drift[oscCount] = {}; ///< each oscillator's wander, in cents
@@ -169,6 +170,9 @@ private:
     float velocity = 1.0f;
     bool sounding = false;
     float tailPeak = 0.0f;      ///< the loudest echo this block
+    float glideSemis[oscCount] = {};   ///< each oscillator's slide still to cover, semitones
+    /// @brief Start each gliding oscillator's slide from @p oldHz to @p newHz (legato or not).
+    void slideFrom(float oldHz, float newHz, bool legato);
     int quietSamples = 0;       ///< how long the echoes have been silent since the amplifier closed
     float baseHz = 261.63f;
     unsigned noiseSeed = 0x2545u;

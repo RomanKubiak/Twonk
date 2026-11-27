@@ -75,6 +75,29 @@ float envelopeStage(const float* ms, int value) {
     return 0.001f * ms[i] * std::pow(ms[i + 1] / ms[i], t);
 }
 
+/// @brief FM depth for a 0 - 100 amount, as a multiple of the carrier's frequency that the
+///        modulator's full swing moves it: 14.5 times the plain proportion, calibrated against
+///        the unit's spectra (tools/compare: centroid 1256 / 1952 / 2760 Hz at 10 / 20 / 30 on a
+///        1 kHz sine; the model's FM was some fifteen times too shallow).
+float fmDepth(int v) {
+    return 14.5f * static_cast<float>(v) / 100.0f;
+}
+
+/// @brief An oscillator's Glide: 0 - 100 the time, 101 - 199 the same fingered (legato only),
+///        200 the oscillator off the keys. The time as the unit measures it (tools/compare,
+///        2026-11-27): ms for 90 % of an octave at 0, 10 ... 100 - nearly nothing until 70,
+///        then steeply longer (1.4 s at 100).
+void glide(OscPatch& o, int v) {
+    static constexpr float t90ms[11] = {0, 20, 20, 25, 25, 35, 40, 50, 70, 135, 1525};
+    o.keyOff = v >= 200;
+    o.glideFingered = v > 100 && v < 200;
+    const int g = v >= 200 ? 0 : (v > 100 ? v - 100 : v);
+    const int i = g / 10 >= 10 ? 9 : g / 10;
+    const float t = static_cast<float>(g - i * 10) / 10.0f;
+    const float ms = t90ms[i] + (t90ms[i + 1] - t90ms[i]) * t;
+    o.glide = ms * 0.001f / 2.3026f;   // 90 % of the way is 2.3 time constants
+}
+
 void envelope(EnvPatch& e, int stage, int v) {
     switch (stage) {
         case 0: e.attack = envelopeStage(attackMs, v) / 0.8f; break;      // ramp: 10 - 90 % is 0.8 of it
@@ -160,15 +183,15 @@ void applyProgramParam(Patch& p, int number, int value) {
         case 61: p.input.volume = unit(v, 100); break;
         case 62: p.input.mode = static_cast<InputMode>(v > 2 ? 0 : v); break;   // 3 (left audio, right control) not modelled
         case 63: p.input.hack = v; break;
-        case 64: p.osc[0].glide = unit(v > 100 ? 100 : v, 100); break;
+        case 64: glide(p.osc[0], v); break;
         case 65: p.osc[0].sync = v != 0; break;
-        case 68: p.osc[1].glide = unit(v > 100 ? 100 : v, 100); break;
+        case 68: glide(p.osc[1], v); break;
         case 69: p.slop = static_cast<float>(v); break;
-        case 72: p.osc[2].glide = unit(v > 100 ? 100 : v, 100); break;
-        case 73: p.osc[2].fmAmount = unit(v, 100); break;
+        case 72: glide(p.osc[2], v); break;
+        case 73: p.osc[2].fmAmount = fmDepth(v); break;
         case 75: p.osc[2].ringAmount = unit(v, 100); break;
-        case 76: p.osc[3].glide = unit(v > 100 ? 100 : v, 100); break;
-        case 77: p.osc[3].fmAmount = unit(v, 100); break;
+        case 76: glide(p.osc[3], v); break;
+        case 77: p.osc[3].fmAmount = fmDepth(v); break;
         case 79: p.osc[3].ringAmount = unit(v, 100); break;
         case 80: p.filter.poles = v ? FilterPoles::twentyFourDb : FilterPoles::twelveDb; break;
         case 81: p.filterEnv.velocity = unit(v, 100); break;

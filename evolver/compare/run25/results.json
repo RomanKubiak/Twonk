@@ -1,0 +1,137 @@
+{
+ "inputs": {
+  "teensy": 0,
+  "evolver": 1
+ },
+ "offsets": {
+  "teensy": 297.5,
+  "evolver": 292.5
+ },
+ "noise": [
+  0.00010962106353273976,
+  0.00015332889769073383
+ ],
+ "results": [
+  {
+   "test": "glide",
+   "label": "Osc 1/2 Glide (C3 to C4 legato)",
+   "value": 0,
+   "teensy": {
+    "timing": 10.0
+   },
+   "evolver": {
+    "timing": 10.0
+   }
+  },
+  {
+   "test": "glide",
+   "label": "Osc 1/2 Glide (C3 to C4 legato)",
+   "value": 10,
+   "teensy": {
+    "timing": 10.0
+   },
+   "evolver": {
+    "timing": 20.0
+   }
+  },
+  {
+   "test": "glide",
+   "label": "Osc 1/2 Glide (C3 to C4 legato)",
+   "value": 20,
+   "teensy": {
+    "timing": 10.0
+   },
+   "evolver": {
+    "timing": 20.0
+   }
+  },
+  {
+   "test": "glide",
+   "label": "Osc 1/2 Glide (C3 to C4 legato)",
+   "value": 30,
+   "teensy": {
+    "timing": 15.0
+   },
+   "evolver": {
+    "timing": 25.0
+   }
+  },
+  {
+   "test": "glide",
+   "label": "Osc 1/2 Glide (C3 to C4 legato)",
+   "value": 40,
+   "teensy": {
+    "timing": 25.0
+   },
+   "evolver": {
+    "timing": 25.0
+   }
+  },
+  {
+   "test": "glide",
+   "label": "Osc 1/2 Glide (C3 to C4 legato)",
+   "value": 50,
+   "teensy": {
+    "timing": 25.0
+   },
+   "evolver": {
+    "timing": 35.0
+   }
+  },
+  {
+   "test": "glide",
+   "label": "Osc 1/2 Glide (C3 to C4 legato)",
+   "value": 60,
+   "teensy": {
+    "timing": 30.0
+   },
+   "evolver": {
+    "timing": 40.0
+   }
+  },
+  {
+   "test": "glide",
+   "label": "Osc 1/2 Glide (C3 to C4 legato)",
+   "value": 70,
+   "teensy": {
+    "timing": 40.0
+   },
+   "evolver": {
+    "timing": 50.0
+   }
+  },
+  {
+   "test": "glide",
+   "label": "Osc 1/2 Glide (C3 to C4 legato)",
+   "value": 80,
+   "teensy": {
+    "timing": 60.0
+   },
+   "evolver": {
+    "timing": 70.0
+   }
+  },
+  {
+   "test": "glide",
+   "label": "Osc 1/2 Glide (C3 to C4 legato)",
+   "value": 90,
+   "teensy": {
+    "timing": 115.0
+   },
+   "evolver": {
+    "timing": 130.0
+   }
+  },
+  {
+   "test": "glide",
+   "label": "Osc 1/2 Glide (C3 to C4 legato)",
+   "value": 100,
+   "teensy": {
+    "timing": 1300.0
+   },
+   "evolver": {
+    "timing": 1415.0
+   }
+  }
+ ]
+}

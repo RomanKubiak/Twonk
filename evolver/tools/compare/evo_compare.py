@@ -399,6 +399,65 @@ def dist_low(s):
           **{"Filter Frequency": 100, "Voice Volume": 20})
 
 @test
+def glide(s):
+    """Osc 1 + 2 Glide 0 - 100: C3 held, C4 played over it (legato), the ms to cover 90 % of the
+    octave. Triangles for clean pitch tracking."""
+    s.base(**TRIANGLES, **{"Osc 1 Frequency": 0, "Osc 2 Frequency": 0})
+    for g in (0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100):
+        s.both(param("Osc 1 Glide", g), 0)
+        s.both(param("Osc 2 Glide", g), 80)
+        for p in (TEENSY, EVO):
+            s.events.append((s.t, p, [0x90, 48, VEL]))
+        s.t += 500
+        start = s.t
+        for p in (TEENSY, EVO):
+            s.events.append((s.t, p, [0x90, 60, VEL]))
+        s.t += 2500
+        for p in (TEENSY, EVO):
+            s.events.append((s.t, p, [0x80, 60, 0]))
+            s.events.append((s.t, p, [0x80, 48, 0]))
+        s.segments.append({"test": "glide", "label": "Osc 1/2 Glide (C3 to C4 legato)", "value": g, "on": start, "off": s.t,
+                           "ports": [TEENSY, EVO], "end": s.t + 300, "metric": "glide"})
+        s.t += 400
+
+DIGITAL3 = {"Osc 1 Level": 0, "Osc 2 Level": 0, "Osc 3 Level": 50, "Osc 4 Level": 0}   # osc 3 alone, 4 running silent
+
+@test
+def fm43(s):
+    """FM 4 -> 3, 0 - 100: oscillator 3 (sine, wave 1) alone, 4 (sine, an octave and a fifth up) modulating it."""
+    sweep(s, "fm43", "FM 4 -> 3", "FM 4 -> 3", [0, 5, 10, 20, 30, 50, 70, 100], **DIGITAL3, **{"Osc 4 Frequency": 55})
+
+@test
+def ring43(s):
+    """Ring Mod 4 -> 3, 0 - 100: oscillator 3 alone, 4 a fifth above."""
+    sweep(s, "ring43", "Ring Mod 4 -> 3", "Ring Mod 4 -> 3", [0, 10, 25, 50, 75, 100], **DIGITAL3, **{"Osc 4 Frequency": 43})
+
+@test
+def sync21(s):
+    """Sync 2 -> 1 off / on with osc 2 an octave and a fifth below osc 1 (osc 1 alone sounding):
+    then osc frequency 1 swept 36 - 60 under sync."""
+    s.base(**{"Osc 2 Level": 0, "Osc 2 Frequency": 17})
+    s.note("sync21", "Sync off (osc 1 at 36)", -1, 700, 300)
+    s.both(param("Sync 2->1", 1), 80)
+    for f in (36, 42, 48, 54, 60):
+        s.both(param("Osc 1 Frequency", f), 80)
+        s.note("sync21", "Osc 1 Frequency under sync (osc 2 at 17)", f, 700, 300)
+
+@test
+def noise(s):
+    """Noise Volume 0 - 100, oscillators off, filter open: the level law."""
+    sweep(s, "noise", "Noise Volume", "Noise Volume", [0, 10, 20, 30, 40, 50, 60, 80, 100],
+          **{"Osc 1 Level": 0, "Osc 2 Level": 0})
+
+@test
+def env3(s):
+    """Env 3 Amount 99 - 198 on OscAll Freq, held at full (sustain 100): the pitch."""
+    s.base(**{"Env 3 Destination": 5, "Env 3 Sustain": 100, "Env 3 Decay": 0, "Env 3 Attack": 0})
+    for a in (0, 5, 10, 20, 40, 60):
+        s.both(param("Env 3 Amount", 99 + a), 80)
+        s.note("env3", "Env 3 Amount (held, OscAll Freq)", a, 700, 300)
+
+@test
 def digital(s):
     """Oscillators 3 and 4 alone (level 50), waveshapes 1 - 95 through an open filter: the dumped
     shapes should give the same spectrum on both."""
@@ -442,7 +501,7 @@ def keyboard(s):
 
 DEFAULT_TESTS = ["channels", "init", "pitch", "transpose", "envamt", "keyamt", "cutoff", "cutoff_res", "selfosc4", "selfosc2", "resonance", "selfosc_cutoff",
                  "osclevel", "distortion", "fbamount", "fbfreq", "fbprog",
-                 "vca_attack", "vca_decay", "vca_release", "lfo_level", "delay_time", "delay_level", "delay_fb1", "delay_fb2", "shapes", "lfo_depth", "lfo_cutoff", "modwheel", "pitchbend", "pressure", "velocity", "highpass", "filter_vel", "dist_low", "digital", "factory", "keyboard"]
+                 "vca_attack", "vca_decay", "vca_release", "lfo_level", "delay_time", "delay_level", "delay_fb1", "delay_fb2", "shapes", "lfo_depth", "lfo_cutoff", "modwheel", "pitchbend", "pressure", "velocity", "highpass", "filter_vel", "dist_low", "glide", "fm43", "ring43", "sync21", "noise", "env3", "digital", "factory", "keyboard"]
 
 # ---------------------------------------------------------------- running it
 REMOTE = r'''
@@ -487,11 +546,13 @@ echo "recorded $(stat -c %s rec.wav) bytes; teensy $TEENSY evolver $EVO"
 
 def run(host, names, out):
     s = Schedule()
+    s.one(TEENSY, [0xB0, 102, 0], 0)   # the poly link off: the unit is one mono voice, so instance A plays every note
     s.both([0xB0, 123, 0], 0)   # all notes off: nothing left sounding from before
     s.both([0xB0, 121, 0], 200)
     for n in names:
         TESTS[n](s)
         s.t += 500
+    s.one(TEENSY, [0xB0, 102, 127], 0)   # the poly link back on
     for port, (bank, prog) in RESTORE.items():   # back where they were
         s.one(port, [0xB0, 32, bank], 0)
         s.one(port, [0xC0, prog], 0)
@@ -639,6 +700,24 @@ def timing(x, on, off, end, metric, noise):
         if len(ups) < 2:
             return 0.0
         return (len(ups) - 1) / ((ups[-1] - ups[0]) * fr / 1000)
+    if metric == "glide":   # ms from the second note until the pitch is 90 % of the way (in semitones)
+        frame, hop = int(0.02 * RATE), int(0.005 * RATE)
+        track = []
+        for i in range(on - int(0.2 * RATE), off - frame, hop):
+            seg = x[i:i + frame]
+            m = sum(seg) / len(seg)
+            ups = [k for k in range(1, len(seg)) if seg[k - 1] < m <= seg[k]]
+            track.append((i, (len(ups) - 1) / ((ups[-1] - ups[0]) / RATE) if len(ups) >= 3 else None))
+        before = [f for i, f in track if i < on - frame and f]
+        after = [f for i, f in track if i > off - int(0.3 * RATE) and f]
+        if not before or not after:
+            return None
+        f0, f1 = sorted(before)[len(before) // 2], sorted(after)[len(after) // 2]
+        target = math.log2(f0) + 0.9 * (math.log2(f1) - math.log2(f0))
+        for i, f in track:
+            if i >= on and f and (math.log2(f) - target) * (1 if f1 > f0 else -1) >= 0:
+                return (i + frame / 2 - on) / RATE * 1000
+        return None
     if metric == "pitch_swing":   # half the swing of the pitch over the steady part, semitones
         a, b = on + int(0.3 * RATE), off - int(0.05 * RATE)
         frame = int(0.04 * RATE)
@@ -730,7 +809,7 @@ def analyse(out):
             r[unit] = features(c[a:b])
         results.append(r)
         if metric:
-            unit_of = {"lfo": "Hz", "echo_db": "dB", "echo_ratio": "dB", "pitch_swing": "st"}.get(metric, "ms")
+            unit_of = {"lfo": "Hz", "echo_db": "dB", "echo_ratio": "dB", "pitch_swing": "st", "glide": "ms"}.get(metric, "ms")
             fmt = lambda v: "   -  " if v is None else f"{v:7.1f}"
             print(f'{s["test"]:15s} {s["value"]:4d}  {metric}: t {fmt(r["teensy"]["timing"])} {unit_of}   e {fmt(r["evolver"]["timing"])} {unit_of}')
         else:

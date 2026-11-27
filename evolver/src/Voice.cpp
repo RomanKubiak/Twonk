@@ -80,10 +80,23 @@ void Voice::setMemory(float* loopLeft, float* loopRight, int loopFrames,
     delay.init(delayBuffer, delayFrames, fs);
 }
 
+void Voice::slideFrom(float oldHz, float newHz, bool legato) {
+    // each oscillator with a glide starts the new note from where its pitch was and slides in
+    if (oldHz <= 0.0f || newHz <= 0.0f) return;
+    const float jump = 12.0f * std::log2(oldHz / newHz);
+    for (int i = 0; i < oscCount; i++) {
+        const OscPatch& p = patchData.osc[i];
+        if (p.glide > 0.0f && (!p.glideFingered || legato)) glideSemis[i] += jump;
+        else glideSemis[i] = 0.0f;
+    }
+}
+
 void Voice::noteOn(std::uint8_t note, std::uint8_t vel) {
     heldNote = note;
     velocity = static_cast<float>(vel) / 127.0f;
+    const float oldHz = sounding ? baseHz : 0.0f;
     baseHz = noteToHz(static_cast<float>(note));
+    slideFrom(oldHz, baseHz, false);
     filterEnv.configure(patchData.filterEnv);
     vcaEnv.configure(patchData.vcaEnv);
     env3.configure(patchData.env3);
@@ -99,7 +112,9 @@ void Voice::noteOn(std::uint8_t note, std::uint8_t vel) {
 void Voice::setNote(std::uint8_t note, std::uint8_t vel) {
     heldNote = note;
     velocity = static_cast<float>(vel) / 127.0f;
+    const float oldHz = baseHz;
     baseHz = noteToHz(static_cast<float>(note));
+    slideFrom(oldHz, baseHz, true);
     sources.set(ModSource::velocity, velocity);
     sources.set(ModSource::noteNumber, static_cast<float>(note) / 127.0f);
 }
@@ -161,7 +176,9 @@ float Voice::renderDigital(int which, float increment) {
         }
     }
 
-    if (p.ringAmount > 0.0f) value = value * (1.0f - p.ringAmount) + value * other * p.ringAmount;
+    // ring modulation adds the product to the oscillator rather than fading to it: on the unit the
+    // level rises 1.8 dB at 100 with two sines (exactly the product added) and the fundamental stays
+    if (p.ringAmount > 0.0f) value += value * other * p.ringAmount;
     return value;
 }
 
@@ -217,12 +234,17 @@ Voice::Controls Voice::updateControls(int frames) {
         const OscPatch& p = patchData.osc[i];
         const auto freqDest = static_cast<ModDest>(static_cast<int>(ModDest::osc1Freq) + i);
         const auto levelDest = static_cast<ModDest>(static_cast<int>(ModDest::osc1Level) + i);
-        const float semis = p.semitone + (p.fine + drift[i]) * 0.01f
+        if (glideSemis[i] != 0.0f) {
+            glideSemis[i] *= p.glide > 0.0f ? std::exp(-static_cast<float>(frames) / (p.glide * fs)) : 0.0f;
+            if (std::fabs(glideSemis[i]) < 0.001f) glideSemis[i] = 0.0f;
+        }
+        const float oscKeyHz = p.keyOff ? noteToHz(0.0f) : keyHz;
+        const float semis = p.semitone + glideSemis[i] + (p.fine + drift[i]) * 0.01f
                           + matrix.at(freqDest) * pitchModSemitones
                           + bend * patchData.bendRange;
         // the unit's oscillators go no higher than about 12.5 kHz: a modulation that would push
         // them past it leaves them there (mod wheel at 80 and at 99 both land on 12.3 - 12.5 kHz)
-        c.increment[i] = std::fmin(keyHz * std::exp2(semis / 12.0f), 12500.0f) / fs;
+        c.increment[i] = std::fmin(oscKeyHz * std::exp2(semis / 12.0f), 12500.0f) / fs;
         c.level[i] = oscLevelGain(p.level + matrix.at(levelDest));
         // the digital oscillators reach the filter 8 dB hotter than the analog ones at the same
         // level (measured: a sine at 50 is 10 dB over a saw at 50 on the unit, 2 dB in the model)
@@ -354,7 +376,10 @@ void Voice::renderBlock(float* left, float* right, const float* externalLeft,
             lastDigital[0] = d3;
             lastDigital[1] = d4;
 
-            const float hiss = noise() * c.noise;
+            // the noise reaches the filter 5.5 dB hotter than the model had it and through the same DAC
+            // smoothing as the digital oscillators (measured: level and centroid)
+            smoothNoise += digitalSmoothing * (noise() * c.noise * 1.9f - smoothNoise);
+            const float hiss = smoothNoise;
             // i00 - i99: the distortion before the filter reaches the external input alone (the
             // manual; and the unit measures no change on its oscillators there)
             const bool inputDistortion = patchData.distortionPlace == DistortionPlace::beforeFilter;

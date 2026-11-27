@@ -51,7 +51,9 @@ struct OscPatch {
     float semitone = 36.0f;     ///< 0 - 120 from the hardware, as semitones
     float fine = 0.0f;          ///< -50 .. +50 cents
     float level = 0.0f;         ///< 0..1
-    float glide = 0.0f;         ///< 0..1; low is fast
+    float glide = 0.0f;         ///< seconds: the time constant of its slide to a new note (0: none)
+    bool glideFingered = false; ///< 101 - 199: slide only between notes played legato
+    bool keyOff = false;        ///< 200: this oscillator does not follow the keys
 
     AnalogWave wave = AnalogWave::sawtooth;  ///< oscillators 1 and 2
     float pulseWidth = 0.5f;    ///< oscillators 1 and 2, pulse only
