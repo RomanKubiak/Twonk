@@ -1,0 +1,71 @@
+{
+ "inputs": {
+  "teensy": 0,
+  "evolver": 1
+ },
+ "offsets": {
+  "teensy": 0,
+  "evolver": 0
+ },
+ "noise": [
+  0.00011662857669959895,
+  0.00016817869236480495
+ ],
+ "results": [
+  {
+   "test": "env_rate",
+   "label": "Env 3 (held) on the VCA envelope's rate",
+   "value": 50,
+   "teensy": {
+    "timing": 315.0
+   },
+   "evolver": {
+    "timing": 320.0
+   }
+  },
+  {
+   "test": "env_rate",
+   "label": "Env 3 (held) on the VCA envelope's rate",
+   "value": 75,
+   "teensy": {
+    "timing": 320.0
+   },
+   "evolver": {
+    "timing": 315.0
+   }
+  },
+  {
+   "test": "env_rate",
+   "label": "Env 3 (held) on the VCA envelope's rate",
+   "value": 100,
+   "teensy": {
+    "timing": 320.0
+   },
+   "evolver": {
+    "timing": 315.0
+   }
+  },
+  {
+   "test": "env_rate",
+   "label": "Env 3 (held) on the VCA envelope's rate",
+   "value": 125,
+   "teensy": {
+    "timing": 310.0
+   },
+   "evolver": {
+    "timing": 315.0
+   }
+  },
+  {
+   "test": "env_rate",
+   "label": "Env 3 (held) on the VCA envelope's rate",
+   "value": 150,
+   "teensy": {
+    "timing": 310.0
+   },
+   "evolver": {
+    "timing": 315.0
+   }
+  }
+ ]
+}
