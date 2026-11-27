@@ -148,7 +148,8 @@ struct Patch {
     LfoPatch lfo[lfoCount];
     ModSlot mod[modSlots];      ///< the four general-purpose slots
 
-    float vcaLevel = 0.8f;      ///< 0..1
+    float vcaLevel = 0.8f;      ///< 0..1: VCA Env Amount, how far the envelope opens the amplifier
+    float vcaBase = 0.0f;       ///< 0..1: VCA Level, where the amplifier sits with no envelope (a drone)
     float pan = 0.0f;           ///< -1 left .. +1 right
     float programVolume = 0.8f; ///< 0..1
 

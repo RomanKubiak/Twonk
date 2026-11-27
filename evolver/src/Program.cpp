@@ -121,7 +121,7 @@ void applyProgramParam(Patch& p, int number, int value) {
         case 18: case 19: case 20: case 21: envelope(p.filterEnv, number - 18, v); break;
         case 22: p.filter.resonance = unit(v, 100); break;
         case 23: p.filter.keyAmount = unit(v, 100); break;
-        case 24: break;   // VCA level: the drone level, which this voice's amplifier does not have yet
+        case 24: p.vcaBase = unit(v, 100); break;   // VCA Level: the amplifier's floor - up, the voice drones
         case 25: p.vcaLevel = unit(v, 100); break;
         case 26: case 27: case 28: case 29: envelope(p.vcaEnv, number - 26, v); break;
         case 30: p.outputPan = v > 6 ? 6 : v; break;   // St1 St2 St3 mono rs3 rs2 rs1

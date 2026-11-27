@@ -317,17 +317,25 @@ def distortion(s):
     sweep(s, "distortion", "Distortion (volume 20)", "Distortion", list(range(0, 200, 20)) + [199],
           **{"Filter Frequency": 100, "Voice Volume": 20})
 
+def programs(s, name, bank, progs):
+    for prog in progs:
+        s.both([0xB0, 32, bank], 0)
+        s.both([0xC0, prog], 400)
+        s.note(name, f"Bank {bank + 1} program", prog + 1, 1500, 1200)
+
 @test
 def factory(s):
-    """Bank 1 programs 1 - 16 as their sounds are: a held note each."""
-    for prog in range(16):
-        s.both([0xB0, 32, 0], 0)
-        s.both([0xC0, prog], 400)
-        s.note("factory", "Bank 1 program", prog + 1, 1500, 1200)
+    """Bank 1 programs 1 - 16 (sequencer programs, Key Off; the sequencer stopped): a held note each."""
+    programs(s, "factory", 0, range(16))
+
+@test
+def keyboard(s):
+    """Bank 2 programs 1 - 24 - the keyboard bank, no sequences: a held note each."""
+    programs(s, "keyboard", 1, range(24))
 
 DEFAULT_TESTS = ["channels", "init", "pitch", "transpose", "envamt", "keyamt", "cutoff", "cutoff_res", "selfosc4", "selfosc2", "resonance", "selfosc_cutoff",
                  "osclevel", "distortion", "fbamount", "fbfreq", "fbprog",
-                 "vca_attack", "vca_decay", "vca_release", "lfo_level", "delay_time", "delay_level", "delay_fb1", "delay_fb2", "digital", "factory"]
+                 "vca_attack", "vca_decay", "vca_release", "lfo_level", "delay_time", "delay_level", "delay_fb1", "delay_fb2", "digital", "factory", "keyboard"]
 
 # ---------------------------------------------------------------- running it
 REMOTE = r'''
@@ -668,7 +676,7 @@ def report(out, plan, results, unit_ch, offset):
         html.append(chart("85% roll-off", xs, get("rolloff"), "Hz", logy=True))
         html.append(chart("strongest peak", xs, get("peak"), "Hz", logy=True))
         html.append(chart("peak prominence", xs, get("prominence"), "dB"))
-        if name in ("factory", "digital"):   # how far apart each spectrum is, level aside
+        if name in ("factory", "keyboard", "digital"):   # how far apart each spectrum is, level aside
             html.append("<table><tr><th>program</th><th>level E</th><th>level T</th><th>spectrum distance dB</th></tr>")
             for r in rs:
                 if r["evolver"] and r["teensy"]:

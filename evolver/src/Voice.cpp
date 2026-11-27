@@ -232,8 +232,9 @@ Voice::Controls Voice::updateControls(int frames) {
                        + cutoffMod * frequencyModOctaves * 12.0f;
     // the hardware's cutoff steps are note numbers twelve below their value: its filter sings at
     // 208 Hz at 68, 418 at 80, 834 at 92 ... (measured on one, tools/compare 2026-11-27)
-    c.cutoffLeft = semitoneToHz(centre - 12.0f - split * 12.0f);
-    c.cutoffRight = semitoneToHz(centre - 12.0f + split * 12.0f);
+    // ... and it goes no lower than about 29 Hz: it sings 30 - 36 Hz at 20 and at 32 alike
+    c.cutoffLeft = std::fmax(29.0f, semitoneToHz(centre - 12.0f - split * 12.0f));
+    c.cutoffRight = std::fmax(29.0f, semitoneToHz(centre - 12.0f + split * 12.0f));
 
     const float highpass = patchData.filter.highpassSemitone + matrix.at(ModDest::highpass) * 48.0f;
     c.highpassHz = highpass <= 0.0f ? 0.0f : semitoneToHz(highpass);
@@ -243,7 +244,10 @@ Voice::Controls Voice::updateControls(int frames) {
 
     c.noise = patchData.noiseLevel + matrix.at(ModDest::noiseLevel);
     c.externalLevel = 1.0f + matrix.at(ModDest::externalLevel);
-    c.vca = envAmp * patchData.vcaLevel * (1.0f + matrix.at(ModDest::vcaAmount));
+    // VCA Level is the amplifier's floor and the envelope opens it from there (bank 2 program 22:
+    // level 100, envelope amount 0, plays on the unit)
+    const float vca = patchData.vcaBase + envAmp * patchData.vcaLevel * (1.0f + matrix.at(ModDest::vcaAmount));
+    c.vca = vca < 0.0f ? 0.0f : (vca > 1.0f ? 1.0f : vca);
 
     // Output Pan: each channel panned (equal power) to its side by the setting's width - St1
     // fully, St2 mostly, St3 somewhat, mono centred, the reverse settings crossed - and the
@@ -270,6 +274,7 @@ Voice::Controls Voice::updateControls(int frames) {
 void Voice::renderBlock(float* left, float* right, const float* externalLeft,
                         const float* externalRight, int frames) {
     const bool hasInput = patchData.input.volume > 0.0f && externalLeft != nullptr;
+    if (patchData.vcaBase > 0.0f) sounding = true;   // a drone sounds with no note at all
     if (!sounding && !hasInput) {
         for (int n = 0; n < frames; n++) left[n] = right[n] = 0.0f;
         return;
@@ -387,7 +392,7 @@ void Voice::renderBlock(float* left, float* right, const float* externalLeft,
 
     // the note is over when the amplifier has closed and the echoes have died away: a second and
     // a bit of silence from the delay (its longest tap is a second) after the last of them
-    if (vcaEnv.idle() && !hasInput) {
+    if (vcaEnv.idle() && !hasInput && patchData.vcaBase <= 0.0f) {
         bool echoing = false;   // a delay tap up: wait for its echoes, else the note is simply over
         for (int t = 0; t < delayTapCount; t++) echoing = echoing || patchData.delay.tap[t].level > 0.0f;
         quietSamples = tailPeak > 1e-5f ? 0 : quietSamples + frames;
