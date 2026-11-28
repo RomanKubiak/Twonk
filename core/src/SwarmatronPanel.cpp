@@ -3,6 +3,7 @@
 #include "Engine.hpp"
 #include "Parameters.hpp"
 #include "Swarmatron.hpp"
+#include "Widgets/Hardware.hpp"
 #include "Widgets/Touch.hpp"
 
 #include <algorithm>
@@ -198,26 +199,8 @@ void SwarmatronPanel::knob(const char* suffix, float x, float y, float r, bool b
         dl->AddText(font, px(15), ImVec2(c.x - ts.x * 0.5f, c.y - ts.y * 0.5f), rgb(20, 40, 36, 220), v);
     }
     ImGui::PopID();
-    // the knob: a shadow, the black fluted skirt, the brushed cap, the white line
-    const ImVec2 c = at(x, y);
-    dl->AddCircleFilled(ImVec2(c.x + px(3), c.y + px(4)), px(r * 1.12f), rgb(0, 0, 0, 70), 32);
-    dl->AddCircleFilled(c, px(r * 1.1f), rgb(14, 14, 16), 32);
-    for (int i = 0; i < 28; ++i) {   // the flutes round the skirt
-        const float a = 6.2831853f * static_cast<float>(i) / 28.0f;
-        dl->AddLine(ImVec2(c.x + std::cos(a) * px(r * 0.82f), c.y + std::sin(a) * px(r * 0.82f)),
-                    ImVec2(c.x + std::cos(a) * px(r * 1.08f), c.y + std::sin(a) * px(r * 1.08f)), rgb(46, 46, 50), px(1.0f));
-    }
-    const float cap = big ? r * 0.82f : r * 0.62f;
-    for (int i = 0; i < 6; ++i) {   // brushed aluminium, lighter toward the middle
-        const int g = 150 + i * 16;
-        dl->AddCircleFilled(ImVec2(c.x - px(i * 0.25f), c.y - px(i * 0.25f)), px(cap * (1.0f - static_cast<float>(i) * 0.12f)), rgb(g, g + 2, g + 4), 28);
-    }
-    if (big) for (int i = 1; i < 6; ++i) dl->AddCircle(c, px(cap * static_cast<float>(i) / 6.0f), rgb(255, 255, 255, 30), 28, px(0.8f));
-    const float ang = (-135.0f + 270.0f * t) * 3.14159265f / 180.0f - 1.5707963f;
-    const ImVec2 d(std::cos(ang), std::sin(ang));
-    const float from = big ? cap * 1.02f : cap * 1.05f;
-    dl->AddLine(ImVec2(c.x + d.x * px(from), c.y + d.y * px(from)), ImVec2(c.x + d.x * px(r * 1.06f), c.y + d.y * px(r * 1.06f)),
-                rgb(245, 245, 240), px(big ? 3.0f : 2.4f));
+    // the knob: fluted black, a brushed cap, the white dot (shared with the other hardware panels)
+    widgets::flutedKnob(dl, at(x, y), px(r * 1.12f), t, big);
 }
 
 void SwarmatronPanel::toggle(const char* suffix, float x, float y)
@@ -228,23 +211,8 @@ void SwarmatronPanel::toggle(const char* suffix, float x, float y)
     ImGui::PushID(suffix);
     if (ImGui::InvisibleButton("toggle", ImVec2(px(36), px(60)))) q->set(q->boolValue() ? 0.0f : 1.0f);
     ImGui::PopID();
-    const bool up = q->boolValue();
-    const ImVec2 c = at(x, y);
-    // the hex nut and its threaded bushing
-    dl->AddNgonFilled(ImVec2(c.x + px(1.5f), c.y + px(2)), px(12), rgb(0, 0, 0, 70), 6);
-    dl->AddNgonFilled(c, px(12), rgb(160, 164, 162), 6);
-    dl->AddNgonFilled(c, px(8.5f), rgb(205, 209, 207), 6);
-    dl->AddCircleFilled(c, px(5.5f), rgb(120, 124, 122), 16);
-    // the bat: short and stout, tapering from the bushing to a rounded end, thrown up or down
-    const float dir = up ? -1.0f : 1.0f, len = 15.0f;
-    const ImVec2 base0 = at(x - 3.6f, y), base1 = at(x + 3.6f, y);
-    const ImVec2 tip0 = at(x - 2.6f, y + dir * len), tip1 = at(x + 2.6f, y + dir * len);
-    dl->AddQuadFilled(ImVec2(base0.x + px(2), base0.y + px(2)), ImVec2(base1.x + px(2), base1.y + px(2)),
-                      ImVec2(tip1.x + px(2), tip1.y + px(2)), ImVec2(tip0.x + px(2), tip0.y + px(2)), rgb(0, 0, 0, 80));   // its shadow
-    dl->AddQuadFilled(base0, base1, tip1, tip0, rgb(178, 182, 180));
-    dl->AddLine(at(x - 1.0f, y + dir * 2.0f), at(x - 0.8f, y + dir * (len - 1.0f)), rgb(245, 247, 245), px(1.6f));   // the shine
-    dl->AddCircleFilled(at(x, y + dir * len), px(4.2f), rgb(196, 200, 198), 16);
-    dl->AddCircleFilled(at(x - 1.0f, y + dir * len - 1.0f), px(1.8f), rgb(250, 250, 250), 10);
+    // the chrome toggle the 303 page's switches are drawn with too
+    widgets::chromeToggle(dl, at(x, y), px(10), q->boolValue() ? -1 : 1);
 }
 
 void SwarmatronPanel::pushButton(ImVec2 c, float r, bool on)

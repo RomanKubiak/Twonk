@@ -25,4 +25,14 @@ bool squareKey(const char* id, ImVec2 size, const char* label, bool lit, ImU32 t
 /// @return @c true when it moved.
 bool toggleSwitch(const char* id, ImVec2 size, const char* label, const char* const* names, int count, int* index);
 
+/// @brief Draw a chrome toggle seen from above (resources/icons/switches): the round washer,
+///        the hex nut, the bushing's hole, and the bat - a flared chrome stem ending in a ball -
+///        thrown up (@p dir -1), down (+1) or standing at you (0). @p nutR: the nut's radius.
+void chromeToggle(ImDrawList* draw, ImVec2 centre, float nutR, int dir);
+
+/// @brief Draw a fluted black knob with a brushed aluminium cap and a white dot (the
+///        Swarmatron's, resources/icons/switches): skirt radius @p r, turned to @p t (0..1 over
+///        270 degrees); @p big: a large cap (the F/SW knob).
+void flutedKnob(ImDrawList* draw, ImVec2 centre, float r, float t, bool big = false);
+
 }  // namespace widgets
