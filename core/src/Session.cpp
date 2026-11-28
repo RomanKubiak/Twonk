@@ -1,6 +1,7 @@
 #include "Session.hpp"
 
 #include "Tb303Bank.hpp"
+#include "Effects.hpp"
 
 #include "Parameters.hpp"
 #include "SamplePacks.hpp"
@@ -12,6 +13,7 @@
 #include "VideoControl.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <sstream>
@@ -74,6 +76,7 @@ Session::Session(Sequencer& sequencer, Parameters& params, SamplePacks& packs, V
 std::string Session::captureCore() const
 {
     std::string out = "page " + std::to_string(sequencer.page()) + "\n";
+    out += "drivemodels 7\n";   // the DRIVE insert's MODEL values are on the seven-model scale (TBEND added)
     // the tracks in use, in their order; nothing else is written about the others
     for (int k = 0; k < Sequencer::kindCount; ++k) {
         out += std::string("lanes ") + laneNames[k];
@@ -340,9 +343,14 @@ void Session::apply(const std::string& body)
     std::string videoText;
     std::istringstream in(body);
     std::string line;
+    bool driveSeven = false;   // written after TBEND joined the DRIVE models
     if (tb303)
         tb303->clear();   // a file never inherits the patterns loaded before it
     while (std::getline(in, line)) {
+        if (line.rfind("drivemodels ", 0) == 0) {
+            driveSeven = std::atoi(line.c_str() + 12) >= 7;
+            continue;
+        }
         if (tb303 && tb303->apply(line))
             continue;
         if (line.rfind("v ", 0) == 0) {
@@ -527,6 +535,16 @@ void Session::apply(const std::string& body)
         const int index = old.id == odyssey::Param::lfoDiv ? odyssey::legacyLfoDivision(six) : odyssey::legacyDivision(six);
         patches.set(old.voice, target, odyssey::paramFromValue(*to, static_cast<float>(index)));
     }
+    // An older file's DRIVE inserts: MODEL was a value on six models' scale; the same model on seven's
+    if (!driveSeven)
+        for (int i = 0; i < params.count(); ++i) {
+            const Parameter& type = params.at(i);
+            if (type.role() != ParamRole::fxType || type.intValue() != fx::drive) continue;
+            const std::string& id = type.id();
+            if (id.size() < 5 || id.compare(id.size() - 5, 5, ".type") != 0) continue;
+            if (Parameter* model = params.find(id.substr(0, id.size() - 5) + ".p1"))
+                setIfChanged(*model, static_cast<float>(std::clamp(static_cast<int>(std::lround(model->value() * 5.0f)), 0, 5)) / 6.0f);
+        }
     if (!videoText.empty())
         video.setRoutingText(videoText);
     mark();

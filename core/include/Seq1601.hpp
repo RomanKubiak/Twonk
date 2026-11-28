@@ -39,6 +39,7 @@ public:
         chip1, chip2, chip3, chip4, chip5, chip6, chip7, chip8,   ///< the CHIP slots
         vacmod1, vacmod2, vacmod3, vacmod4,                       ///< the VACMOD inserts on MIDI 1-4: their APC
         drone1, drone2,                                           ///< the drone synths
+        proOne1, proOne2,                                         ///< the ACID page's Pro-Ones
         targetCount
     };
     static std::string targetName(int target);   ///< @brief "OFF", "ODDY V1", "EVO A", "303-1"...

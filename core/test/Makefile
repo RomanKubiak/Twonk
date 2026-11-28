@@ -8,7 +8,7 @@ CXXFLAGS ?= -O1 -g -std=c++17 -Wall -Wextra -Werror
 SAN       = -fsanitize=address,undefined
 INC       = -I../include -I../../odyssey/include -I.
 
-test: test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip test_ctrlr test_vacmod test_transport test_mixer test_mod test_drone test_swarmatron test_schaltwerk test_2k2m test_spring test_hive test_alienator
+test: test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip test_ctrlr test_vacmod test_transport test_mixer test_mod test_drone test_swarmatron test_proone test_schaltwerk test_2k2m test_spring test_hive test_alienator
 	./test_synth
 	ASAN_OPTIONS=detect_leaks=0 ./test_seq
 	ASAN_OPTIONS=detect_leaks=0 ./test_session
@@ -23,6 +23,7 @@ test: test_synth test_seq test_session test_presets test_linkwatch test_effects 
 	./test_mod
 	./test_drone
 	./test_swarmatron
+	./test_proone
 	./test_schaltwerk
 	./test_2k2m
 	./test_spring
@@ -59,6 +60,9 @@ test_linkwatch: test_linkwatch.cpp ../include/LinkWatch.hpp
 test_schaltwerk: test_schaltwerk.cpp ../src/Schaltwerk.cpp ../src/Seq1601.cpp ../include/Schaltwerk.hpp
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -isystem $(CHIP_TP)/json -o $@ test_schaltwerk.cpp ../src/Schaltwerk.cpp ../src/Seq1601.cpp
 
+test_proone: test_proone.cpp ../src/ProOne.cpp ../src/ToneBender.cpp ../include/ProOne.hpp ../include/ToneBender.hpp
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_proone.cpp ../src/ProOne.cpp ../src/ToneBender.cpp
+
 test_swarmatron: test_swarmatron.cpp ../src/Swarmatron.cpp ../include/Swarmatron.hpp
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_swarmatron.cpp ../src/Swarmatron.cpp
 
@@ -66,13 +70,13 @@ test_drone: test_drone.cpp ../src/Drone.cpp ../include/Drone.hpp
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_drone.cpp ../src/Drone.cpp
 
 test_mod: test_mod.cpp ../src/ModEngine.cpp ../include/ModEngine.hpp ../src/Effects.cpp
-	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_mod.cpp ../src/ModEngine.cpp ../src/Effects.cpp ../src/VacMod.cpp ../src/Tube2k2m.cpp ../src/Spring.cpp ../src/Alienator.cpp ../../odyssey/src/Drive.cpp
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_mod.cpp ../src/ModEngine.cpp ../src/Effects.cpp ../src/VacMod.cpp ../src/Tube2k2m.cpp ../src/Spring.cpp ../src/Alienator.cpp ../src/ToneBender.cpp ../../odyssey/src/Drive.cpp
 
 test_mixer: test_mixer.cpp ../src/ChannelMixer.cpp ../src/Effects.cpp ../src/LevelMeter.cpp ../include/ChannelMixer.hpp
-	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_mixer.cpp ../src/ChannelMixer.cpp ../src/Effects.cpp ../src/VacMod.cpp ../src/Tube2k2m.cpp ../src/Spring.cpp ../src/Alienator.cpp ../src/LevelMeter.cpp ../../odyssey/src/Drive.cpp
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_mixer.cpp ../src/ChannelMixer.cpp ../src/Effects.cpp ../src/VacMod.cpp ../src/Tube2k2m.cpp ../src/Spring.cpp ../src/Alienator.cpp ../src/ToneBender.cpp ../src/LevelMeter.cpp ../../odyssey/src/Drive.cpp
 
-test_effects: test_effects.cpp ../src/Effects.cpp ../src/VacMod.cpp ../src/Tube2k2m.cpp ../src/Spring.cpp ../src/Alienator.cpp ../../odyssey/src/Drive.cpp ../include/Effects.hpp ../include/VacMod.hpp
-	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_effects.cpp ../src/Effects.cpp ../src/VacMod.cpp ../src/Tube2k2m.cpp ../src/Spring.cpp ../src/Alienator.cpp ../../odyssey/src/Drive.cpp
+test_effects: test_effects.cpp ../src/Effects.cpp ../src/VacMod.cpp ../src/Tube2k2m.cpp ../src/Spring.cpp ../src/Alienator.cpp ../src/ToneBender.cpp ../../odyssey/src/Drive.cpp ../include/Effects.hpp ../include/VacMod.hpp
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_effects.cpp ../src/Effects.cpp ../src/VacMod.cpp ../src/Tube2k2m.cpp ../src/Spring.cpp ../src/Alienator.cpp ../src/ToneBender.cpp ../../odyssey/src/Drive.cpp
 
 # The transport on the audio clock, with the 303 (Open303, built once without warnings) and the looper.
 OPEN303 = $(wildcard ../third_party/open303/Source/DSPCode/*.cpp)
@@ -124,7 +128,7 @@ test_ctrlr: test_ctrlr.cpp ../src/CtrlrDevice.cpp ../include/CtrlrDevice.hpp lua
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -isystem $(CHIP_TP)/json -isystem $(CHIP_TP)/lua -o $@ test_ctrlr.cpp ../src/CtrlrDevice.cpp lua.a
 
 clean:
-	rm -f test_drone test_swarmatron test_schaltwerk test_spring test_hive test_mod test_mixer test_transport open303.a open303obj/*.o test_vacmod test_ctrlr lua.a luaobj/*.o test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip chipemu.a chipobj/*.o
+	rm -f test_drone test_swarmatron test_proone test_schaltwerk test_spring test_hive test_mod test_mixer test_transport open303.a open303obj/*.o test_vacmod test_ctrlr lua.a luaobj/*.o test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip chipemu.a chipobj/*.o
 
 .PHONY: test clean
 

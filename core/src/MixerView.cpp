@@ -218,6 +218,9 @@ void MixerView::draw(ImVec2 pos, ImVec2 size)
     for (int d = 0; d < ChannelMixer::droneTracks; ++d)   // and the drones while they are on
         if (const Parameter* on = params.find("drone." + std::to_string(d + 1) + ".on"); on && on->boolValue())
             shown.push_back(ChannelMixer::droneTrack(d));
+    for (int d = 0; d < ChannelMixer::proOneTracks; ++d)   // and the Pro-Ones while they are on
+        if (const Parameter* on = params.find("proone." + std::to_string(d + 1) + ".on"); on && on->boolValue())
+            shown.push_back(ChannelMixer::proOneTrack(d));
     // On a wide screen the strips share it out as a console's, an EQ and a compressor each
     // beside it; otherwise they stay narrow and scroll, the strip's stages on its FX page.
     const float narrowRow = size.x - 2.0f * pad - Theme::px(stripWidth) - gap;
@@ -307,11 +310,12 @@ void MixerView::drawStrip(int track, ImVec2 pos, ImVec2 size, float dt)
     const bool isChip = ChannelMixer::isChipTrack(track);
     const bool isInput = ChannelMixer::isInputTrack(track);
     const bool isDrone = ChannelMixer::isDroneTrack(track);
-    const TrackPalette& palette = isDrone ? dronePalette() : isInput ? inputPalette() : isChip ? chipPalette() : isLoop ? loopPalette() : ChannelMixer::isTb303Track(track) ? tb303Palette() : preset ? preset->palette : sound ? sound->palette : defaults;
+    const TrackPalette& palette = isDrone || ChannelMixer::isProOneTrack(track) ? dronePalette() : isInput ? inputPalette() : isChip ? chipPalette() : isLoop ? loopPalette() : ChannelMixer::isTb303Track(track) ? tb303Palette() : preset ? preset->palette : sound ? sound->palette : defaults;
     const bool isTb303 = ChannelMixer::isTb303Track(track);
     std::string name = isChip ? std::string(chip::typeName(engine.chips().type(track - ChannelMixer::chipTrack(0))))
                      : isInput ? inputName(track, engine)
                      : isDrone ? std::string(track == ChannelMixer::droneTrack(0) ? "DRONE" : "SWARM")
+                     : ChannelMixer::isProOneTrack(track) ? "PRO1-" + std::to_string(track - ChannelMixer::proOneTrack(0) + 1)
                      : isLoop ? "LOOP " + std::to_string(track - ChannelMixer::loopTrack(0) + 1)
                      : isTb303 ? "303-" + std::to_string(track - Sequencer::poolSize + 1) : std::to_string(track + 1);
     if (preset)
@@ -509,11 +513,12 @@ void MixerView::drawConsoleStrip(int track, ImVec2 pos, float width, float heigh
     const bool isChip = ChannelMixer::isChipTrack(track);
     const bool isInput = ChannelMixer::isInputTrack(track);
     const bool isDrone = ChannelMixer::isDroneTrack(track);
-    const TrackPalette& palette = isDrone ? dronePalette() : isInput ? inputPalette() : isChip ? chipPalette() : isLoop ? loopPalette() : ChannelMixer::isTb303Track(track) ? tb303Palette() : preset ? preset->palette : sound ? sound->palette : defaults;
+    const TrackPalette& palette = isDrone || ChannelMixer::isProOneTrack(track) ? dronePalette() : isInput ? inputPalette() : isChip ? chipPalette() : isLoop ? loopPalette() : ChannelMixer::isTb303Track(track) ? tb303Palette() : preset ? preset->palette : sound ? sound->palette : defaults;
     const bool isTb303 = ChannelMixer::isTb303Track(track);
     std::string name = isChip ? std::string(chip::typeName(engine.chips().type(track - ChannelMixer::chipTrack(0))))
                      : isInput ? inputName(track, engine)
                      : isDrone ? std::string(track == ChannelMixer::droneTrack(0) ? "DRONE" : "SWARM")
+                     : ChannelMixer::isProOneTrack(track) ? "PRO1-" + std::to_string(track - ChannelMixer::proOneTrack(0) + 1)
                      : isLoop ? "LOOP " + std::to_string(track - ChannelMixer::loopTrack(0) + 1)
                      : isTb303 ? "303-" + std::to_string(track - Sequencer::poolSize + 1) : std::to_string(track + 1);
     if (preset)

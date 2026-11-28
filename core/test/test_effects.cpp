@@ -5,6 +5,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <string>
 #include <vector>
 
 static int fails = 0;
@@ -98,7 +99,8 @@ int main()
     // --- the drive models ---------------------------------------------------------------
     const fx::TypeInfo& drive = fx::typeInfo(fx::drive);
     const int models = drive.params[0].options;
-    ck("DRIVE offers the board's six models", models == 6);
+    ck("DRIVE offers the board's six models and the Tone Bender", models == 7 && std::string(drive.params[0].names[6]) == "TBEND");
+    ck("DRIVE has GATE, LO CUT and HI CUT, out of the way at 0", drive.paramCount == 8 && drive.params[5].def == 0.0f && drive.params[7].def == 0.0f);
     for (int m = 0; m < models; ++m) {
         fx::Slot slot;
         slot.setSampleRate(rate);

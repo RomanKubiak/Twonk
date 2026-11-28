@@ -124,7 +124,7 @@ App::App(Options options)
     , settingsView(engine, odyssey, prefs, controlProbe, adcCalibration)
     , transportBar(transport, sequencer, params, sessionDialog, sessionStore, odyssey)
     , positionBar(sequencer)
-    , menuBar({&x0xView, &rollView, &sequenceView, &tb303View, &chipView, &looperView, &ctrlrView, &coreModView, &droneView, &hiveView, &mixerView, &videoView, &settingsView})
+    , menuBar({&x0xView, &rollView, &sequenceView, &acidView, &chipView, &looperView, &ctrlrView, &coreModView, &droneView, &hiveView, &mixerView, &videoView, &settingsView})
 {
 }
 
@@ -611,6 +611,11 @@ void App::drawFrame()
 
     updateLayout();
     engine.setTb303Transport(transport.isPlaying(), transport.tempo());   // the acid sequencers follow it
+    for (int i = 0; i < Engine::proOneCount; ++i) {   // and the Pro-Ones' clock, set to TEMPO
+        engine.proOne(i).transportRunning.store(transport.isPlaying(), std::memory_order_relaxed);
+        engine.proOne(i).transportTempo.store(static_cast<float>(transport.tempo()), std::memory_order_relaxed);
+    }
+    proOneMemory();
     engine.looper().setTransport(transport.isPlaying(), transport.tempo());   // and the looper's beat clock
     chipView.frame();   // a --chip-demo waiting for the restored session
     runModulation();
@@ -1262,6 +1267,8 @@ void App::applyParameter(const Parameter& param)
     case ParamRole::coreMod:
     case ParamRole::droneParam:
     case ParamRole::droneMix:
+    case ParamRole::proOneParam:
+    case ParamRole::proOneMix:
         sendToEngine(param);
         break;
     default:
@@ -1296,6 +1303,10 @@ bool App::mixerStripShown(int track)
     // as MixerView lists them: the 303s always, a rack while it is there, a CHIP slot with a chip in it
     if (ChannelMixer::isLoopTrack(track)) return engine.looper().rackActive(track - ChannelMixer::loopTrack(0));
     if (ChannelMixer::isChipTrack(track)) return engine.chips().type(track - ChannelMixer::chipTrack(0)) != chip::Type::none;
+    if (ChannelMixer::isProOneTrack(track)) {   // a Pro-One while it is on
+        const Parameter* on = params.find("proone." + std::to_string(track - ChannelMixer::proOneTrack(0) + 1) + ".on");
+        return on && on->boolValue();
+    }
     if (ChannelMixer::isDroneTrack(track)) {   // a drone while it is on
         const Parameter* on = params.find("drone." + std::to_string(track - ChannelMixer::droneTrack(0) + 1) + ".on");
         return on && on->boolValue();
@@ -1500,6 +1511,13 @@ void App::sendToEngine(const Parameter& param)
         pushDrones();
         updateTrackMix();   // a drone switched on or off shows or hides its strip
         break;
+    case ParamRole::proOneParam:
+        pushProOnes();
+        updateTrackMix();   // switched on or off: its strip shows or hides
+        break;
+    case ParamRole::proOneMix:
+        updateTrackMix();
+        break;
     case ParamRole::droneMix:
         updateTrackMix();   // a 303's, a rack's or a chip's fader, pan, cut or solo: its strip, and every solo with it
         break;
@@ -1573,6 +1591,32 @@ void App::registerMixerParameters(int tracks)
         params.add(p + ".pan", "Pan", ParamKind::real, -1, 1, 0.02f, 0, ParamRole::inputTrackMix, c);
         params.add(p + ".mute", "Mute", ParamKind::boolean, 0, 1, 1, 0, ParamRole::inputTrackMix, c);
         params.add(p + ".solo", "Solo", ParamKind::boolean, 0, 1, 1, 0, ParamRole::inputTrackMix, c);
+    }
+    for (int i = 0; i < ChannelMixer::proOneTracks; ++i) {   // the Pro-Ones: a strip each, the panel, the memory
+        mixerTracks.push_back(ChannelMixer::proOneTrack(i));
+        const std::string p = mixerTrackOwner(ChannelMixer::proOneTrack(i));
+        params.add(p + ".level", "Level", ParamKind::real, -60, 6, 0.5f, 0, ParamRole::proOneMix, i);
+        params.add(p + ".pan", "Pan", ParamKind::real, -1, 1, 0.02f, 0, ParamRole::proOneMix, i);
+        params.add(p + ".mute", "Mute", ParamKind::boolean, 0, 1, 1, 0, ParamRole::proOneMix, i);
+        params.add(p + ".solo", "Solo", ParamKind::boolean, 0, 1, 1, 0, ParamRole::proOneMix, i);
+        const auto role = ParamRole::proOneParam;
+        params.add(p + ".on", "Power", ParamKind::boolean, 0, 1, 1, 0, role, i);
+        for (int c = 0; c < ProOne::controlCount; ++c) {
+            const ProOne::Spec& sp = ProOne::spec(c);
+            if (sp.positions > 0)
+                params.add(p + "." + sp.key, sp.name, ParamKind::integer, 0, static_cast<float>(sp.positions - 1), 1, sp.def, role, i);
+            else
+                params.add(p + "." + sp.key, sp.name, ParamKind::real, 0, 1, 0.005f, sp.def, role, i);
+        }
+        // the sequencer's 40 notes (-1 a rest) and its two banks' lengths, as the factory left them
+        std::array<int, ProOne::memorySize> notes{};
+        int l1 = 0, l2 = 0;
+        engine.proOne(i).memory(notes, l1, l2);
+        params.add(p + ".seq1", "Seq 1 Length", ParamKind::integer, 0, ProOne::memorySize, 1, static_cast<float>(l1), role, i);
+        params.add(p + ".seq2", "Seq 2 Length", ParamKind::integer, 0, ProOne::memorySize, 1, static_cast<float>(l2), role, i);
+        for (int k = 0; k < ProOne::memorySize; ++k)
+            params.add(p + ".mem" + std::to_string(k + 1), "Seq Note " + std::to_string(k + 1), ParamKind::integer, -1, 127, 1,
+                       static_cast<float>(notes[static_cast<std::size_t>(k)]), role, i);
     }
     for (int i = 0; i < ChannelMixer::droneTracks; ++i) {   // the drones: a strip each
         mixerTracks.push_back(ChannelMixer::droneTrack(i));
@@ -1981,6 +2025,52 @@ void App::pushDrones()
     s.swarmRibbon.store(get(".swarm", 0.0f));
 }
 
+void App::pushProOnes()
+{
+    for (int i = 0; i < Engine::proOneCount; ++i) {
+        ProOne& synth = engine.proOne(i);
+        const std::string q = "proone." + std::to_string(i + 1) + ".";
+        if (const Parameter* on = params.find(q + "on")) synth.on.store(on->boolValue(), std::memory_order_relaxed);
+        for (int c = 0; c < ProOne::controlCount; ++c)
+            if (const Parameter* v = params.find(q + ProOne::spec(c).key)) synth.set(c, v->value());
+        // the memory, where the parameters say something else than the synth has (a session
+        // loaded) - not while what it recorded is still on its way into them, or being copied
+        if (proOneSyncing || synth.memoryVersion() != proOneMemSeen[static_cast<std::size_t>(i)]) continue;
+        std::array<int, ProOne::memorySize> have{}, want{};
+        int l1 = 0, l2 = 0;
+        synth.memory(have, l1, l2);
+        const Parameter* s1 = params.find(q + "seq1");
+        const Parameter* s2 = params.find(q + "seq2");
+        int w1 = s1 ? s1->intValue() : l1, w2 = s2 ? s2->intValue() : l2;
+        for (int k = 0; k < ProOne::memorySize; ++k) {
+            const Parameter* m = params.find(q + "mem" + std::to_string(k + 1));
+            want[static_cast<std::size_t>(k)] = m ? m->intValue() : have[static_cast<std::size_t>(k)];
+        }
+        if (want != have || w1 != l1 || w2 != l2) synth.setMemory(want, w1, w2);
+    }
+}
+
+void App::proOneMemory()
+{
+    // what a Pro-One recorded, into its parameters - so a session keeps it
+    for (int i = 0; i < Engine::proOneCount; ++i) {
+        ProOne& synth = engine.proOne(i);
+        const unsigned v = synth.memoryVersion();
+        if (v == proOneMemSeen[static_cast<std::size_t>(i)]) continue;
+        std::array<int, ProOne::memorySize> notes{};
+        int l1 = 0, l2 = 0;
+        synth.memory(notes, l1, l2);
+        const std::string q = "proone." + std::to_string(i + 1) + ".";
+        proOneSyncing = true;
+        if (Parameter* s1 = params.find(q + "seq1")) s1->set(static_cast<float>(l1));
+        if (Parameter* s2 = params.find(q + "seq2")) s2->set(static_cast<float>(l2));
+        for (int k = 0; k < ProOne::memorySize; ++k)
+            if (Parameter* m = params.find(q + "mem" + std::to_string(k + 1))) m->set(static_cast<float>(notes[static_cast<std::size_t>(k)]));
+        proOneSyncing = false;
+        proOneMemSeen[static_cast<std::size_t>(i)] = v;
+    }
+}
+
 void App::updateDroneSources()
 {
     // what each drone plays: a built-in table, or a loop in a rack (made again when the loop is
@@ -2195,6 +2285,20 @@ void App::attachSettings()
         if (channel >= Engine::droneCount) return;
         if (status == 0x90) engine.drone(channel).noteEvent(bytes[1], bytes[2]);
         else if (status == 0x80) engine.drone(channel).noteEvent(bytes[1], 0);
+    });
+    // PRO-ONE: channel 1 plays the first, channel 2 the second - notes, the pitch wheel, the mod wheel
+    midiHub.setInternal(MidiHub::proOneOut, [this](const unsigned char* bytes, std::size_t count) {
+        if (count < 2) return;
+        const int status = bytes[0] & 0xf0, channel = bytes[0] & 0x0f;
+        if (channel >= Engine::proOneCount) return;
+        ProOne& synth = engine.proOne(channel);
+        const int d1 = bytes[1], d2 = count >= 3 ? bytes[2] : 0;
+        if (status == 0x90) synth.noteOn(d1, d2);
+        else if (status == 0x80) synth.noteOff(d1);
+        else if (status == 0xe0) synth.bend.store(static_cast<float>((d2 << 7 | d1) - 8192) / 8192.0f, std::memory_order_relaxed);
+        else if (status == 0xb0 && d1 == 1) {
+            if (Parameter* w = params.find("proone." + std::to_string(channel + 1) + ".wheel")) w->set(static_cast<float>(d2) / 127.0f);
+        } else if (status == 0xb0 && (d1 == 123 || d1 == 120)) synth.allNotesOff();
     });
     midiHub.setInternal(MidiHub::chip, [this](const unsigned char* bytes, std::size_t count) {
         if (count < 3) return;
@@ -2480,6 +2584,7 @@ std::pair<int, int> hubTarget(int target)
 {
     if (target >= Seq1601::vacmod1 && target <= Seq1601::vacmod4) return {MidiHub::vacmodOut, target - Seq1601::vacmod1};
     if (target >= Seq1601::drone1 && target <= Seq1601::drone2) return {MidiHub::droneOut, target - Seq1601::drone1};
+    if (target >= Seq1601::proOne1 && target <= Seq1601::proOne2) return {MidiHub::proOneOut, target - Seq1601::proOne1};
     return {-1, 0};
 }
 }  // namespace

@@ -26,7 +26,7 @@ constexpr float dcHz = 10.0f;          ///< Corner of the DC blocker in the feed
 enum LadderParam { ladderMode, ladderCutoff, ladderReso, ladderDrive, ladderFeedback, ladderMix };
 enum EqParam { eqLow, eqMid, eqMidFreq, eqHigh, eqLowCut, eqHighCut };
 enum CompParam { compThreshold, compRatio, compAttack, compRelease, compMakeup, compMix };
-enum DriveParam { driveModel, driveAmount, driveTone, driveLevel, driveMix };
+enum DriveParam { driveModel, driveAmount, driveTone, driveLevel, driveMix, driveGate, driveLoCut, driveHiCut };
 enum ReverbParam { reverbDecay, reverbDamp, reverbPredelay, reverbSize, reverbMod, reverbMix };
 enum StardustParam { stardustSend, stardustReturn };
 enum BbdParam { bbdTime, bbdStages, bbdRate, bbdDepth, bbdFeedback, bbdMix, bbdSpread, bbdTone, bbdAge, bbdDrive };
@@ -75,8 +75,9 @@ std::atomic<void*> externalContext{nullptr};
 float externalDb(float value) { return -24.0f + 36.0f * value; }   // 0.667 is 0 dB
 
 /// The board's models, in its own order, without its NONE: an empty slot is already "none".
-constexpr const char* driveModels[] = {"CLIP", "DIODE", "GERM", "RAT", "MUFF", "FOLD"};
-constexpr int driveModelCount = 6;
+constexpr const char* driveModels[] = {"CLIP", "DIODE", "GERM", "RAT", "MUFF", "FOLD", "TBEND"};
+constexpr int driveModelCount = 7;
+constexpr int toneBenderModel = 6;   ///< TBEND: the Tone Bender MkII, not one of the odyssey board's
 constexpr float maxPredelay = 0.1f;   ///< seconds at the top of PREDELAY
 
 constexpr float eqRangeDb = 15.0f;          ///< Boost or cut at either end of a band's travel.
@@ -143,11 +144,12 @@ const std::array<TypeInfo, typeCount>& types()
             {"RELEASE", 0.4f, 0, nullptr}, {"MAKEUP", 0.0f, 0, nullptr}, {"MIX", 1.0f, 0, nullptr},
         }};
         t[drive].name = "DRIVE";
-        t[drive].paramCount = 5;
+        t[drive].paramCount = 8;
         t[drive].params = {{
             {"MODEL", optionValue(3, driveModelCount), driveModelCount, driveModels},   // RAT
             {"DRIVE", 0.5f, 0, nullptr}, {"TONE", 0.5f, 0, nullptr}, {"LEVEL", 0.7f, 0, nullptr},
-            {"MIX", 1.0f, 0, nullptr}, {},
+            {"MIX", 1.0f, 0, nullptr},
+            {"GATE", 0.0f, 0, nullptr}, {"LO CUT", 0.0f, 0, nullptr}, {"HI CUT", 0.0f, 0, nullptr},   // 0: out of the way
         }};
         t[reverb].name = "REVERB";
         t[reverb].paramCount = 6;
@@ -316,6 +318,17 @@ void valueText(int type, int param, float value, char* out, std::size_t size)
         else
             std::snprintf(out, size, "0");
     };
+    if (type == drive) {
+        switch (param) {
+        case driveGate:
+            if (value <= 0.001f) std::snprintf(out, size, "OFF");
+            else std::snprintf(out, size, "%.0fdB", static_cast<double>(ToneBender::gateDb(value)));
+            return;
+        case driveLoCut: if (value <= 0.001f) std::snprintf(out, size, "OFF"); else hz(ToneBender::loCutHz(value)); return;
+        case driveHiCut: if (value <= 0.001f) std::snprintf(out, size, "OFF"); else hz(ToneBender::hiCutHz(value)); return;
+        default: break;
+        }
+    }
     if (type == eq) {
         switch (param) {
         case eqMidFreq: hz(eqMidHz(value)); return;
@@ -778,6 +791,8 @@ void Slot::setSampleRate(float newRate)
     compressor.setSampleRate(newRate);
     driveLeft.init(newRate);
     driveRight.init(newRate);
+    benderLeft.init(static_cast<float>(newRate));
+    benderRight.init(static_cast<float>(newRate));
     if (plateOwner)
         plateOwner->prepare(newRate);   // the device is stopped, so nothing is reading it
     if (bbdOwner)
@@ -901,24 +916,36 @@ void Slot::process(float* left, float* right, unsigned int frames)
         if (started) {
             driveLeft.init(rate);
             driveRight.init(rate);
+            benderLeft.init(rate);
+            benderRight.init(rate);
         }
+        const int model = optionIndex(p(driveModel), driveModelCount);
+        const bool bender = model == toneBenderModel;
         odyssey::DrivePatch patch;
-        patch.model = static_cast<odyssey::DriveModel>(1 + optionIndex(p(driveModel), driveModelCount));
+        patch.model = bender ? odyssey::DriveModel::none : static_cast<odyssey::DriveModel>(1 + model);
         patch.drive = p(driveAmount);
         patch.tone = p(driveTone);
         patch.level = p(driveLevel);
+        // TBEND's settings, and GATE / LO CUT / HI CUT round every model (0: out of the way)
+        for (ToneBender* b : {&benderLeft, &benderRight})
+            b->set(p(driveAmount), p(driveTone), p(driveLevel), p(driveGate), p(driveLoCut), p(driveHiCut));
+        const bool frame = p(driveGate) > 0.001f || p(driveLoCut) > 0.001f || p(driveHiCut) > 0.001f;
         const float mix = p(driveMix);
+        const auto shape = [&](float x, odyssey::Drive& d, ToneBender& b) {
+            if (bender) return b.process(x);
+            if (!frame) return d.process(x, patch);
+            return b.post(d.process(b.pre(x), patch));
+        };
         // a mono signal (every drum synth voice) needs the shaper once, not twice
         const bool mono = std::equal(left, left + frames, right);
         for (unsigned int i = 0; i < frames; ++i) {
             const float l = left[i];
-            const float wetL = driveLeft.process(l, patch);
-            left[i] = l + mix * (wetL - l);
+            left[i] = l + mix * (shape(l, driveLeft, benderLeft) - l);
             if (mono) {
                 right[i] = left[i];
             } else {
                 const float r = right[i];
-                right[i] = r + mix * (driveRight.process(r, patch) - r);
+                right[i] = r + mix * (shape(r, driveRight, benderRight) - r);
             }
         }
         return;

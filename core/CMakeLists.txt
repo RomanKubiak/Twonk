@@ -153,6 +153,10 @@ add_executable(groovecan
     src/Schaltwerk.cpp
     src/SchaltwerkView.cpp
     src/SequenceView.cpp
+    src/AcidView.cpp
+    src/ProOne.cpp
+    src/ProOnePanel.cpp
+    src/ToneBender.cpp
     src/SynthPatches.cpp
     src/SynthPresets.cpp
     src/SynthPattern.cpp

@@ -10,6 +10,8 @@
 ///        for a 303's (whose LEVEL, PAN and MUTE are its fader, pan and cut).
 inline std::string mixerTrackOwner(int track)
 {
+    if (track >= Sequencer::poolSize + 4 + 8 + 8 + 8 + 2)   // the Pro-Ones, after the drones
+        return "proone." + std::to_string(track - Sequencer::poolSize - 30 + 1);
     if (track >= Sequencer::poolSize + 4 + 8 + 8 + 8)   // the drones, after the inputs
         return "drone." + std::to_string(track - Sequencer::poolSize - 28 + 1);
     if (track >= Sequencer::poolSize + 4 + 8 + 8)   // the audio inputs, after the CHIP slots: by first channel
@@ -40,7 +42,11 @@ public:
     static constexpr int inputTracks = 8;
     static constexpr int maxInputChannels = inputTracks;   ///< input channels carried from the capture side
     static constexpr int droneTracks = 2;   ///< The drone synths' tracks, after the inputs.
-    static constexpr int trackCount = Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks;  ///< The pool, the 303s, the racks, the chips, the inputs, the drones.
+    static constexpr int proOneTracks = 2;  ///< The Pro-Ones' tracks (the ACID page), after the drones.
+    static constexpr int trackCount = Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks + proOneTracks;  ///< The pool, the 303s, the racks, the chips, the inputs, the drones, the Pro-Ones.
+    /// @brief The mixer track of Pro-One @p index.
+    static constexpr int proOneTrack(int index) { return Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks + index; }
+    static constexpr bool isProOneTrack(int track) { return track >= proOneTrack(0) && track < proOneTrack(0) + proOneTracks; }
     /// @brief The mixer track of drone @p index.
     static constexpr int droneTrack(int index) { return Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + index; }
     static constexpr bool isDroneTrack(int track) { return track >= droneTrack(0) && track < droneTrack(0) + droneTracks; }

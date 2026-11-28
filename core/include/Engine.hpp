@@ -2,6 +2,7 @@
 
 #include "Looper.hpp"
 #include "Drone.hpp"
+#include "ProOne.hpp"
 #include "Swarmatron.hpp"
 #include "ModEngine.hpp"
 #include "Tb303.hpp"
@@ -142,6 +143,8 @@ public:
     Drone& drone(int index);
     /// @brief The SWARM drone, the DRONE page's second synth (mixer track ChannelMixer::droneTrack(1)).
     Swarmatron& swarm();
+    static constexpr int proOneCount = 2;   ///< the ACID page's Pro-Ones (mixer tracks ChannelMixer::proOneTrack)
+    ProOne& proOne(int index);
     /// @brief The CHIP page's slots.
     ChipRack& chips();
     /// @brief A send bus's level.

@@ -49,6 +49,8 @@ enum class ParamRole {
     coreMod,       ///< One of the MOD page's LFO, envelope or route settings ("mod.*").
     droneParam,    ///< One of a drone synth's settings ("drone.N.*").
     droneMix,      ///< A drone's strip: level, pan, mute or solo.
+    proOneParam,   ///< One of a Pro-One's controls or its sequencer memory ("proone.N.*"); its index is the instance.
+    proOneMix,     ///< A Pro-One's strip: level, pan, mute or solo.
     ctrlrParam,    ///< A control of a CTRLR device instance ("ctrlr.<instance>.<param>"); its index is the parameter's in the device file.
     ctrlrProgram,  ///< A CTRLR device instance's program ("ctrlr.<instance>.program").
 };

@@ -111,6 +111,7 @@ struct Engine::Impl {
     ModEngine mods;                                               ///< the MOD page's LFOs and envelopes
     std::array<Drone, Engine::droneCount> drones;                 ///< the DRONE page's grain synth
     Swarmatron swarm;                                             ///< and its SWARM synth
+    std::array<ProOne, Engine::proOneCount> proOnes;              ///< the ACID page's Pro-Ones
     /// @brief The drones on a core of their own: the callback wakes it once the block's input and
     ///        modulation are in, renders everything else meanwhile, and takes the drones' blocks
     ///        where they are mixed - in parallel, so no latency is added. SCHED_FIFO just under
@@ -463,6 +464,10 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
         const ma_uint32 n = std::min<ma_uint32>(frameCount, static_cast<ma_uint32>(impl->loopLeft.size()));
         if (impl->swarm.render(impl->loopLeft.data(), impl->loopRight.data(), n))
             impl->mixer.addTrack(ChannelMixer::droneTrack(Engine::droneCount), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
+        // the Pro-Ones, each through its own track
+        for (int i = 0; i < Engine::proOneCount; ++i)
+            if (impl->proOnes[static_cast<std::size_t>(i)].render(impl->loopLeft.data(), impl->loopRight.data(), n))
+                impl->mixer.addTrack(ChannelMixer::proOneTrack(i), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
     }
     // the audio inputs: a strip per channel, or per linked pair, each through its mixer track
     {
@@ -737,6 +742,7 @@ bool Engine::start(const Config& config)
     impl->mods.prepare(activeSampleRate);
     for (Drone& d : impl->drones) d.prepare(activeSampleRate);
     impl->swarm.prepare(activeSampleRate);
+    for (ProOne& p : impl->proOnes) p.prepare(activeSampleRate);
     impl->chips.setSampleRate(activeSampleRate);
     impl->analysis.setSampleRate(activeSampleRate);
     impl->outputMeter.setSampleRate(activeSampleRate);
@@ -921,6 +927,11 @@ Drone& Engine::drone(int index)
 Swarmatron& Engine::swarm()
 {
     return impl->swarm;
+}
+
+ProOne& Engine::proOne(int index)
+{
+    return impl->proOnes[static_cast<std::size_t>(std::clamp(index, 0, proOneCount - 1))];
 }
 
 ModEngine& Engine::mods()
@@ -1177,6 +1188,7 @@ bool Engine::setAudioDevice(int index)
     impl->mods.prepare(activeSampleRate);
     for (Drone& d : impl->drones) d.prepare(activeSampleRate);
     impl->swarm.prepare(activeSampleRate);
+    for (ProOne& p : impl->proOnes) p.prepare(activeSampleRate);
     impl->chips.setSampleRate(activeSampleRate);
     impl->outputMeter.setSampleRate(activeSampleRate);
     impl->outputLoudness.configure(activeSampleRate, activeChannels);

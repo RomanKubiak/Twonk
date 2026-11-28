@@ -2,6 +2,7 @@
 
 #include "Drive.hpp"   // the odyssey board's drive models, shared rather than copied
 #include "VacMod.hpp"  // the vacmod board, simulated
+#include "ToneBender.hpp" // the DRIVE insert's TBEND model, and its gate and cuts
 #include "Tube2k2m.hpp" // the 2K2M compressor, simulated
 #include "Spring.hpp"   // the spring tank
 #include "Alienator.hpp" // the decimator
@@ -299,6 +300,7 @@ private:
 
     // drive: one per channel, as the board runs one per voice
     odyssey::Drive driveLeft, driveRight;
+    ToneBender benderLeft, benderRight;   // TBEND, and GATE / LO CUT / HI CUT round every model
     // reverb: made the first time this slot is a reverb - a tank in all ~180 slots would be
     // ~18 MB for nothing - and kept, so the audio thread never sees it go
     std::unique_ptr<Plate> plateOwner;

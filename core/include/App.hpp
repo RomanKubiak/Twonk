@@ -9,6 +9,7 @@
 #include "SynthPlayer.hpp"
 #include "SynthView.hpp"
 #include "Tb303View.hpp"
+#include "AcidView.hpp"
 #include "Engine.hpp"
 #include "MenuBar.hpp"
 #include "MixerView.hpp"
@@ -288,6 +289,10 @@ private:
     void refreshMidiDevices();
     void pushCoreMods();
     void pushDrones();           ///< @brief The "drone.N.*" parameters into the engine's drones.
+    void pushProOnes();          ///< @brief The "proone.N.*" parameters into the engine's Pro-Ones.
+    void proOneMemory();         ///< @brief A sequence the Pro-Ones recorded, into their parameters.
+    std::array<unsigned, 2> proOneMemSeen{};   ///< each Pro-One's memory version last copied
+    bool proOneSyncing = false;               ///< copying a recording into the parameters
     void updateDroneSources();   ///< @brief Each drone's source, made when what it names changes.
     struct DroneWanted {
         int pick = -1;
@@ -310,6 +315,7 @@ private:
     double schaltwerkSavedAt = 0.0;
     SequenceView sequenceView{seqView, schaltwerk};   ///< The SEQUENCE screen: the 1601s or the Schaltwerk.
     Tb303View tb303View;          ///< The 303 screen: two Open303 voices, their patterns and knobs.
+    AcidView acidView{tb303View, engine, params};   ///< The ACID screen: the 303s, or the two Pro-Ones.
     EvolverLink evolverLink;      ///< SysEx to and from the Evolvers (the Teensy's two, two external).
     EvolverView evolverView;      ///< The EVO screen: the Mono Evolver's panel.
     LooperView looperView;        ///< The LOOP screen: the realtime looper and its racks.

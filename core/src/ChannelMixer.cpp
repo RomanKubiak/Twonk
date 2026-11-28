@@ -123,6 +123,7 @@ std::string ChannelMixer::trackName(int track)
     if (kind == "loop") return "LOOP " + n;
     if (kind == "chip") return "CHIP " + n;
     if (kind == "in") return "IN " + n;
+    if (kind == "proone") return "PRO1-" + n;
     if (kind == "drone") return n == "1" ? std::string("DRONE") : std::string("SWARM");   // the grain drone, then the Swarmatron
     return owner;
 }
