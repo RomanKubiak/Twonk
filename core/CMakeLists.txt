@@ -150,6 +150,9 @@ add_executable(groovecan
     src/SessionDialog.cpp
     src/OdysseyLink.cpp
     src/Seq1601.cpp
+    src/Schaltwerk.cpp
+    src/SchaltwerkView.cpp
+    src/SequenceView.cpp
     src/SynthPatches.cpp
     src/SynthPresets.cpp
     src/SynthPattern.cpp

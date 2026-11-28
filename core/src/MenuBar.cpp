@@ -3,6 +3,7 @@
 #include "Theme.hpp"
 #include "Widgets.hpp"
 
+#include <algorithm>
 #include <strings.h>
 #include <utility>
 
@@ -61,8 +62,12 @@ void MenuBar::draw(ImVec2 pos, float width)
                               Theme::px(2.0f));
         // the text colour that reads on the band under the middle of the name
         const ImU32 under = Theme::mix(Theme::background(), colours.bands[static_cast<std::size_t>(colours.count / 2)], strength);
+        // a long name (SEQUENCE) in a smaller font rather than cut short
+        float fontSize = ImGui::GetFontSize();
+        const float room = buttonWidth - Theme::px(6.0f), wide = widgets::textSize(viewList[i]->name(), fontSize).x;
+        if (wide > room) fontSize = std::max(fontSize * 0.68f, fontSize * room / wide);
         widgets::textCentered(at, ImVec2(at.x + buttonWidth, at.y + buttonHeight), viewList[i]->name(),
-                              ImGui::GetFontSize(), Theme::contrastOn(under));
+                              fontSize, Theme::contrastOn(under));
         ImGui::PopID();
     }
 }

@@ -15,7 +15,7 @@ public:
     /// @brief Construct over the sequencer, parameters and sample packs (none owned).
     X0xView(Sequencer& sequencer, Parameters& params, SamplePacks& packs);
 
-    const char* name() const override { return "x0x"; }
+    const char* name() const override { return "DRUMS"; }
     const char* alias() const override { return "sampler"; }   ///< what --view and the scripts call it
     /// @brief The TR-808's step buttons in their four groups: red, orange, yellow, cream.
     TabColours tabColours() const override { return sampler.tabColours(); }

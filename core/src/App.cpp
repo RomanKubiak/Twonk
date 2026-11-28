@@ -124,7 +124,7 @@ App::App(Options options)
     , settingsView(engine, odyssey, prefs, controlProbe, adcCalibration)
     , transportBar(transport, sequencer, params, sessionDialog, sessionStore, odyssey)
     , positionBar(sequencer)
-    , menuBar({&x0xView, &rollView, &seqView, &tb303View, &chipView, &looperView, &ctrlrView, &coreModView, &droneView, &hiveView, &mixerView, &videoView, &settingsView})
+    , menuBar({&x0xView, &rollView, &sequenceView, &tb303View, &chipView, &looperView, &ctrlrView, &coreModView, &droneView, &hiveView, &mixerView, &videoView, &settingsView})
 {
 }
 
@@ -231,6 +231,18 @@ bool App::init()
         settingsView.setModView(&modView);   // MOD: on the second screen, or a CONFIG tab without one
     rollView.setParams(&params);         // each voice's MIDI OUT
     seqView.setParams(&params);
+    // the Schaltwerk's tempo is the transport's (TEMPO shows and sets it; a pattern's, without MASTER TEMPO)
+    schaltwerk.tempoNow = [this]() { return transport.tempo(); };
+    schaltwerk.setTempo = [this](double bpm) {
+        if (Parameter* t = params.find("transport.tempo")) t->set(static_cast<float>(bpm));
+        else transport.setTempo(bpm);
+    };
+    if (!schaltwerkState.empty()) {   // its memory, kept from the last time
+        std::ifstream in(schaltwerkState);
+        std::stringstream text;
+        text << in.rdbuf();
+        if (!text.str().empty()) schaltwerk.load(text.str());
+    }
     settingsView.setTab(options.settingsTab);
     if (options.dark)
         Theme::setDark(true);
@@ -274,6 +286,7 @@ bool App::init()
         if (!std::filesystem::exists(devices) && std::filesystem::exists("/ctrlr6")) devices = "/ctrlr6";
         ctrlrDevices = devices.string();
         ctrlrState = options.screenshotPath.empty() && pref ? std::string(pref) + "ctrlr6.json" : std::string();
+        schaltwerkState = options.screenshotPath.empty() && pref ? std::string(pref) + "schaltwerk.json" : std::string();
         SDL_free(pref);
     }
     SDL_free(packsBase);
@@ -631,6 +644,18 @@ void App::drawFrame()
     synthPlayer.update(transport.tick(), transport.isPlaying(), odyssey);
     // the 1601s: notes to whichever engines their outputs play, and their outputs and gates as
     // parameters, which the MOD matrix reads as sources
+    if (engine.isRunning()) {   // the Schaltwerk: its ticks from triggerSteps, ahead; here its start and stop
+        schaltwerk.run(transport.isPlaying(), seqNotes);
+        schaltwerk.showUpTo(engine.framesRendered());
+    } else {
+        schaltwerk.update(transport.tick(), transport.isPlaying(), seqNotes);
+    }
+    if (schaltwerk.dirty() && !schaltwerkState.empty() && SDL_GetTicks() / 1000.0 - schaltwerkSavedAt > 2.0) {
+        // its memory, as the hardware keeps it: written a moment after a change
+        std::ofstream(schaltwerkState) << schaltwerk.save();
+        schaltwerk.clean();
+        schaltwerkSavedAt = SDL_GetTicks() / 1000.0;
+    }
     Seq1601* const seqs[2] = {&seq1601, &seq1601b};
     for (int q = 0; q < 2; ++q) {
         if (engine.isRunning()) {   // its steps come from triggerSteps, ahead, each on its frame
@@ -812,6 +837,7 @@ void App::triggerSteps()
         for (Seq1601* seq : {&seq1601, &seq1601b})   // the 1601s' clock steps
             if (tick % std::max(1, seq->ticksPerStep()) == 0)
                 seq->stepAt(std::max<std::uint64_t>(1, frame), seqNotes);
+        schaltwerk.tickAt(tick, std::max<std::uint64_t>(1, frame), seqNotes);   // the Schaltwerk: every MIDI clock
     }
 }
 
@@ -2122,6 +2148,10 @@ void App::attachSettings()
         if (status == 0x90) fx::vacmodNote(channel, bytes[1], bytes[2]);
         else if (status == 0x80) fx::vacmodNote(channel, bytes[1], 0);
     });
+    // SCHALTWERK: what is sent there feeds its effects (the arpeggiator, record step, transpose...)
+    midiHub.setInternal(MidiHub::schaltwerkIn, [this](const unsigned char* bytes, std::size_t count) {
+        if (count >= 2) schaltwerk.midiIn(bytes[0], bytes[1], count >= 3 ? bytes[2] : 0);
+    });
     // DRONE: channel 1 plays the grain drone, channel 2 the SWARM (its external trigger and pitch)
     midiHub.setInternal(MidiHub::droneOut, [this](const unsigned char* bytes, std::size_t count) {
         if (count < 3) return;
@@ -2422,6 +2452,21 @@ std::pair<int, int> hubTarget(int target)
     return {-1, 0};
 }
 }  // namespace
+
+void App::SeqNotes::shortAt(int target, int status, int data1, int data2, std::uint64_t frame)
+{
+    const double delay = frame == 0 || !app.engine.isRunning() ? 0.0 : app.secondsUntilHeard(static_cast<double>(frame));
+    const auto d1 = static_cast<unsigned char>(std::clamp(data1, 0, 127)), d2 = static_cast<unsigned char>(std::clamp(data2, 0, 127));
+    if (const auto [dest, channel] = hubTarget(target); dest >= 0) {
+        std::vector<unsigned char> bytes = {static_cast<unsigned char>((status & 0xf0) | channel), d1};
+        if ((status & 0xf0) != 0xc0 && (status & 0xf0) != 0xd0) bytes.push_back(d2);
+        app.midiHub.send(dest, bytes, delay);
+        return;
+    }
+    if (target >= Seq1601::evoA && target <= Seq1601::evoD)   // an Evolver: on its own channel
+        app.evolverLink.sendShort(target - Seq1601::evoA, status & 0xf0, d1, d2);
+    // the board, the 303s and the CHIP slots take notes only
+}
 
 void App::SeqNotes::noteOn(int target, int note, int velocity)
 {

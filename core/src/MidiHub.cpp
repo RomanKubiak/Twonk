@@ -192,6 +192,7 @@ const char* MidiHub::destinationName(int destination)
     if (isDevice(destination)) return deviceLabels[static_cast<std::size_t>(destination - device0)].c_str();
     if (destination == vacmodOut) return "VACMOD";
     if (destination == droneOut) return "DRONE";
+    if (destination == schaltwerkIn) return "SCHALTWERK";
     return names[std::clamp(destination, 0, destinationCount - 1)];
 }
 
@@ -225,7 +226,7 @@ std::string MidiHub::deviceKey(int slot, const char* field)
 
 std::vector<int> MidiHub::outputChoices(int current)
 {
-    std::vector<int> out = {off, oddy, evo, chip, vacmodOut, droneOut};
+    std::vector<int> out = {off, oddy, evo, chip, vacmodOut, droneOut, schaltwerkIn};
     for (int s = 0; s < maxDevices; ++s)
         if (deviceOut[static_cast<std::size_t>(s)]) out.push_back(device0 + s);
     for (int d = extA; d <= extD; ++d)   // an old session's EXT slot, while its port is still set

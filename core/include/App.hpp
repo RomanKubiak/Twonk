@@ -3,6 +3,8 @@
 #include "ControlSource.hpp"
 #include "X0xView.hpp"
 #include "Seq1601.hpp"
+#include "Schaltwerk.hpp"
+#include "SequenceView.hpp"
 #include "SynthPatches.hpp"
 #include "SynthPlayer.hpp"
 #include "SynthView.hpp"
@@ -265,13 +267,16 @@ private:
     Seq1601 seq1601;              ///< The first 1601-style step sequencer, run on this machine.
     Seq1601 seq1601b;             ///< The second, under it on the 1601 screen.
     /// @brief Where the 1601s' notes go: the board, an Evolver or a 303, by the output's target.
-    struct SeqNotes : Seq1601::NoteSink {
+    struct SeqNotes : Schaltwerk::Sink {
         App& app;
         explicit SeqNotes(App& a) : app(a) {}
         void noteOn(int target, int note, int velocity) override;
         void noteOff(int target, int note) override;
         void noteOnAt(int target, int note, int velocity, std::uint64_t frame) override;
         void noteOffAt(int target, int note, std::uint64_t frame) override;
+        /// @brief The Schaltwerk's other events (controllers, aftertouch, pitch bend, program
+        ///        changes) to the engines that take MIDI: an Evolver, VACMOD, the drones.
+        void shortAt(int target, int status, int data1, int data2, std::uint64_t frame) override;
     } seqNotes{*this};
     /// @brief Apply a session; an old one's odyssey patches go to the CTRLR page's ODDY instances.
     void applySession(const std::string& body);
@@ -296,7 +301,11 @@ private:
     SessionDialog sessionDialog;  ///< Open/save file browser.
     X0xView x0xView;              ///< The x0x screen: sampler, drum synth and MIDI tracks on one grid.
     SynthView rollView;           ///< The ROLL screen: the odyssey voices' piano rolls.
-    Arp1601View seqView;          ///< The 1601 screen: both sequencers, each as the 1601's panel.
+    Arp1601View seqView;          ///< The 1601s: both sequencers, each as the 1601's panel.
+    Schaltwerk schaltwerk;        ///< The Doepfer Schaltwerk: eight trigger tracks, patterns, songs.
+    std::string schaltwerkState;  ///< Its memory's file (its 128 patterns, 16 songs), found at start-up.
+    double schaltwerkSavedAt = 0.0;
+    SequenceView sequenceView{seqView, schaltwerk};   ///< The SEQUENCE screen: the 1601s or the Schaltwerk.
     Tb303View tb303View;          ///< The 303 screen: two Open303 voices, their patterns and knobs.
     EvolverLink evolverLink;      ///< SysEx to and from the Evolvers (the Teensy's two, two external).
     EvolverView evolverView;      ///< The EVO screen: the Mono Evolver's panel.

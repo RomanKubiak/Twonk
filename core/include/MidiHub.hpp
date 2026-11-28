@@ -34,7 +34,9 @@ public:
     static constexpr int vacmodOut = device0 + maxDevices;
     /// @brief The drone synths: channel 1 plays drone 1, channel 2 drone 2 (internal).
     static constexpr int droneOut = vacmodOut + 1;
-    static constexpr int allDestinations = droneOut + 1;
+    /// @brief The Schaltwerk's MIDI input: notes and controllers to it feed its effects (internal).
+    static constexpr int schaltwerkIn = droneOut + 1;
+    static constexpr int allDestinations = schaltwerkIn + 1;
     static bool isDevice(int destination) { return destination >= device0 && destination < device0 + maxDevices; }
     static const char* destinationName(int destination);   ///< @brief "OFF", "ODDY", "EVO", a device's name...
     /// @brief An ALSA port's name as a person would say it: "Teensy MIDIx4:Teensy MIDIx4 MIDI 1 20:0"
