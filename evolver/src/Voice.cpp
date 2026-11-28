@@ -481,12 +481,17 @@ void Voice::renderBlock(float* left, float* right, const float* externalLeft,
 
 
             // Filter Audio Mod: the analog oscillators move the cutoffs at audio rate, osc 1 the left
-            // and osc 2 the right (the manual). How far a full amount reaches is not measured yet:
-            // four octaves for the oscillator's full swing is a guess.
+            // and osc 2 the right (the manual). Against the hardware (tools/compare audio_mod2, run 84:
+            // 131 Hz saws, cutoff 60 and 90): a full amount brightens by 35 - 40 Hz of centroid and
+            // loses 3.5 - 4.5 dB at either cutoff. The cutoff falls as the oscillator rises, 1.4
+            // octaves for its full swing, and the level loss is flat (the same at both cutoffs, which
+            // a cutoff offset is not),
+            // growing as the square of the amount: x(1 - 0.34 amount^2).
             float filteredLeft, filteredRight;
             if (patchData.audioMod > 0.0f) {
-                filteredLeft = lowpassLeft.process(sumLeft, a1 * patchData.audioMod * 4.0f);
-                filteredRight = lowpassRight.process(sumRight, a2 * patchData.audioMod * 4.0f);
+                const float depth = -1.4f * patchData.audioMod, keep = 1.0f - 0.34f * patchData.audioMod * patchData.audioMod;
+                filteredLeft = keep * lowpassLeft.process(sumLeft, a1 * depth);
+                filteredRight = keep * lowpassRight.process(sumRight, a2 * depth);
             } else {
                 filteredLeft = lowpassLeft.process(sumLeft);
                 filteredRight = lowpassRight.process(sumRight);

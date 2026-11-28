@@ -74,6 +74,12 @@ int main(int argc, char** argv)
         out.insert(out.end(), right ? r.begin() : l.begin(), right ? r.end() : l.end());
     }
     const std::size_t a = static_cast<std::size_t>((len ? seconds - 0.6f : 0.3f) * fs);
+    if (std::getenv("PROBE_DC") == nullptr) {   // the outputs are AC coupled: what reaches a recording
+        double mean = 0;
+        for (std::size_t i = a; i < out.size(); i++) mean += out[i];
+        mean /= static_cast<double>(out.size() - a);
+        for (std::size_t i = a; i < out.size(); i++) out[i] -= static_cast<float>(mean);
+    }
     double sum = 0;
     int crossings = 0;
     for (std::size_t i = a; i < out.size(); i++) {

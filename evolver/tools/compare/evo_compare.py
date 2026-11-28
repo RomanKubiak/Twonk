@@ -878,6 +878,43 @@ def vary_b1p8(s):
                                 ("Trigger Select", 0), ("Program Tempo", 250), ("Highpass Filter", 0), ("FM 4 -> 3", 0)])
 
 @test
+def input_check(s):
+    """WIRING: the Teensy's output into the Evolver's input, the Evolver's L / R out to the core's
+    IN 1 / IN 2 (the "teensy" column is then the Evolver's LEFT, "evolver" its RIGHT). The Teensy
+    plays a saw; the Evolver passes only its external input (oscillators off, Ext In Volume 100,
+    the filter open), in each input mode (values: the mode)."""
+    s.one(TEENSY, edit_buffer(base_program(**{"Osc 2 Level": 0})), 350)
+    for mode in range(4):   # stereo, left to both, right to both, left audio / right control
+        s.one(EVO, edit_buffer(base_program(**{"Osc 1 Level": 0, "Osc 2 Level": 0, "Ext In Volume": 100, "Ext In Mode": mode})), 350)
+        s.note("input_check", "Ext In Mode (Teensy saw into the Evolver)", mode, 900, 300)
+    s.one(EVO, edit_buffer(base_program(**{"Osc 1 Level": 0, "Osc 2 Level": 0, "Ext In Volume": 0})), 350)
+    s.note("input_check", "Ext In Volume 0 (the floor)", 9, 900, 300)
+
+# Filter Audio Mod's base: two saws, a low cutoff, each filter its own side (Output Pan St1)
+AUDIO_MOD = {"Filter Frequency": 60, "Resonance": 0, "Filter Env Amount": 99, "Output Pan": 0}
+
+@test
+def audio_mod2(s):
+    """Filter Audio Mod 0 - 100 under a 131 Hz pair of saws (Key Off / Transpose 1), cutoff 30, 60
+    and 90, resonance 0, 4 pole (values: cutoff * 1000 + amount), L and R of the Evolver alone."""
+    for cut in (30, 60, 90):
+        s.one(EVO, edit_buffer(base_program(**dict(AUDIO_MOD, **{"Key Off / Transpose": 1, "Filter Frequency": cut}))), 350)
+        for a in (0, 25, 50, 75, 100):
+            s.one(EVO, param("Filter Audio Mod", a), 80)
+            s.note("audio_mod2", "Filter Audio Mod under 131 Hz (L and R)", cut * 1000 + a, 900, 300, ports=(EVO,))
+
+@test
+def audio_mod(s):
+    """WIRING: the Evolver's L / R out on IN 1 / IN 2 (the "teensy" column its LEFT). Filter Audio
+    Mod 0 - 100 on two saws through a low cutoff (60): osc 1 moves the left filter, osc 2 the
+    right - how bright each side gets. The Evolver alone plays; compare with the model rendered
+    on the host (model_probe)."""
+    s.one(EVO, edit_buffer(base_program(**AUDIO_MOD)), 350)
+    for a in (0, 20, 40, 60, 80, 100):
+        s.one(EVO, param("Filter Audio Mod", a), 80)
+        s.note("audio_mod", "Filter Audio Mod (L and R of the Evolver)", a, 900, 300, ports=(EVO,))
+
+@test
 def factory(s):
     """Bank 1 programs 1 - 16 (sequencer programs, Key Off; the sequencer stopped): a held note each."""
     programs(s, "factory", 0, range(16))
