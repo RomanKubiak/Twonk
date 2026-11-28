@@ -26,6 +26,9 @@ public:
     TabColours tabColours() const override { return {{IM_COL32(190, 156, 112, 255)}, 1}; }
     void draw(ImVec2 pos, ImVec2 size) override;
 
+    /// @brief Draw only sequencer @p index (0 or 1), or both (-1) one above the other.
+    void showOnly(int index) { shown = index; }
+
     /// @brief The parameters, for the voices' MIDI OUT (not owned).
     void setParams(Parameters* p) { params = p; }
 
@@ -37,4 +40,5 @@ private:
 
     std::array<Seq1601*, 2> seqs;
     Parameters* params = nullptr;
+    int shown = -1;
 };

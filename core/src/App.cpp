@@ -778,6 +778,7 @@ void App::triggerSteps()
     }
     const std::int64_t now = static_cast<std::int64_t>(rendered);
     if (!scheduling) {   // a start (from tick 0) or a resume (from the tick it paused on)
+        hiveFreeRunning.fill(false);   // the free octagons start over with it
         nextTick = static_cast<std::int64_t>(std::ceil(std::max(line.anchorTick, line.tickAt(now))));
         scheduling = true;
     }
@@ -828,16 +829,46 @@ void App::triggerSteps()
             }
             pendingHits.push_back({frame, track, level});
         }
-        if (hv.length > 0 && tick % hv.ticksPerStep == 0) {   // the HIVE's step
-            const double stepSeconds = static_cast<double>(hv.ticksPerStep) / Clock::ppqn * 60.0 / std::max(1.0, line.bpm);
-            triggerHive(hv, static_cast<int>((tick / hv.ticksPerStep) % hv.length), stepSeconds, static_cast<double>(hv.ticksPerStep) / ticksPerFrame, frame);
-        }
+        if (hv.length > 0)   // the HIVE: each octagon with the hive or at its own synced division
+            for (int o = 0; o < hive::maxOctagons; ++o) {
+                const HiveState::Voice& v = hv.voices[static_cast<std::size_t>(o)];
+                if (!hv.layout[static_cast<std::size_t>(o)].on || v.clock == hive::clockFree) continue;
+                const int tps = std::max(1, v.ticksPerStep);
+                if (tick % tps != 0) continue;
+                const int step = static_cast<int>((tick / tps) % hv.length);
+                const double stepSeconds = static_cast<double>(tps) / Clock::ppqn * 60.0 / std::max(1.0, line.bpm);
+                triggerHive(hv, o, step, stepSeconds, static_cast<double>(tps) / ticksPerFrame, frame);
+                hiveView.setPlaying(o, step);
+            }
         if (tick % (Clock::ppqn / 4) == 0)   // a 16th: the 303s' MIDI OUT, from their patterns
             schedule303Midi(tick / (Clock::ppqn / 4), line);
         for (Seq1601* seq : {&seq1601, &seq1601b})   // the 1601s' clock steps
             if (tick % std::max(1, seq->ticksPerStep()) == 0)
                 seq->stepAt(std::max<std::uint64_t>(1, frame), seqNotes);
         schaltwerk.tickAt(tick, std::max<std::uint64_t>(1, frame), seqNotes);   // the Schaltwerk: every MIDI clock
+    }
+    // the HIVE's FREE octagons: their own tempo, on the audio frames, up to the same horizon
+    for (int o = 0; o < hive::maxOctagons && hv.length > 0; ++o) {
+        const std::size_t k = static_cast<std::size_t>(o);
+        const HiveState::Voice& v = hv.voices[k];
+        if (!hv.layout[k].on || v.clock != hive::clockFree) {
+            hiveFreeRunning[k] = false;
+            continue;
+        }
+        const double stepFrames = static_cast<double>(line.rate) * 60.0 / std::max(1, v.bpm) / 4.0;   // a 16th
+        if (!hiveFreeRunning[k]) {
+            hiveFreeRunning[k] = true;
+            hiveFreeNext[k] = static_cast<double>(now);
+            hiveFreeStep[k] = 0;
+        }
+        while (hiveFreeNext[k] <= static_cast<double>(horizon)) {
+            const int step = static_cast<int>(hiveFreeStep[k] % hv.length);
+            triggerHive(hv, o, step, stepFrames / static_cast<double>(line.rate), stepFrames,
+                        static_cast<std::uint64_t>(std::max(1.0, std::round(hiveFreeNext[k]))));
+            hiveView.setPlaying(o, step);
+            hiveFreeNext[k] += stepFrames;
+            ++hiveFreeStep[k];
+        }
     }
 }
 
@@ -945,13 +976,13 @@ void App::triggerMidi(int track, const Track::Step& data, double stepSeconds, in
         midiHub.note(destination, channel, key, velocity, delay + sub * h, sub * gate);
 }
 
-void App::triggerHive(const HiveState& hv, int step, double stepSeconds, double stepFrames, std::uint64_t frame)
+void App::triggerHive(const HiveState& hv, int o, int step, double stepSeconds, double stepFrames, std::uint64_t frame)
 {
-    for (int o = 0; o < hive::maxOctagons; ++o) {
+    {
         const std::size_t k = static_cast<std::size_t>(o);
         const HiveState::Voice& v = hv.voices[k];
-        if (!hv.layout[k].on || v.mute || !hv.patterns[k][static_cast<std::size_t>(step)])
-            continue;
+        if (!hv.layout[k].on || v.mute || step < 0 || step >= hive::maxSteps || !hv.patterns[k][static_cast<std::size_t>(step)])
+            return;
         const int velocity = hv.velocityAt(o, step);
         int index = 0;
         switch (HiveView::targetKind(v.target, index)) {

@@ -4,8 +4,8 @@
 #include "SchaltwerkView.hpp"
 #include "View.hpp"
 
-/// @brief The SEQUENCE page: the sequencers, one at a time - the two ARP 1601s, or the Doepfer
-///        Schaltwerk - chosen along its top.
+/// @brief The SEQUENCE page: the sequencers, one at a time - ARP 1601 1, ARP 1601 2, or the
+///        Doepfer Schaltwerk - chosen along its top, each with the whole page.
 class SequenceView : public View {
 public:
     SequenceView(Arp1601View& arp, Schaltwerk& schaltwerk);
@@ -15,7 +15,7 @@ public:
     TabColours tabColours() const override { return {{IM_COL32(190, 156, 112, 255), IM_COL32(200, 203, 207, 255)}, 2}; }
     void draw(ImVec2 pos, ImVec2 size) override;
 
-    enum Which { arp1601, schaltwerk };
+    enum Which { arp1601, arp1601b, schaltwerk };
     void show(Which w) { which = w; }
 
 private:

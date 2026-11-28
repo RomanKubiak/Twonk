@@ -12,6 +12,21 @@
 
 namespace hive {
 
+const char* clockName(int clock)
+{
+    static constexpr const char* names[clockCount] = {"HIVE", "SYNC", "FREE"};
+    return clock >= 0 && clock < clockCount ? names[clock] : "HIVE";
+}
+
+const SyncDivision& syncDivision(int index)
+{
+    static constexpr SyncDivision table[syncDivisionCount] = {
+        {"1/1", 96}, {"1/2.", 72}, {"1/2", 48}, {"1/4.", 36}, {"1/2T", 32}, {"1/4", 24}, {"1/8.", 18}, {"1/4T", 16},
+        {"1/8", 12}, {"1/16.", 9}, {"1/8T", 8}, {"1/16", 6}, {"1/16T", 4}, {"1/32", 3}, {"1/32T", 2}, {"1/64T", 1}};
+    return table[index < 0 ? 0 : (index >= syncDivisionCount ? syncDivisionCount - 1 : index)];
+}
+
+
 namespace {
 
 constexpr int dx[8] = {1, 1, 0, -1, -1, -1, 0, 1};   // side j's direction, clockwise from E

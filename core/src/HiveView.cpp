@@ -21,7 +21,8 @@ const char* metreNames[] = {"ODD ON TOP", "TWOS ON TOP"};
 
 ImU32 colourOf(int o, float alpha)
 {
-    static const int rgb[hive::maxOctagons][3] = {{232, 162, 58}, {62, 182, 170}, {204, 92, 164}, {152, 192, 72}};
+    static const int rgb[hive::maxOctagons][3] = {{232, 162, 58}, {62, 182, 170}, {204, 92, 164}, {152, 192, 72},
+                                                  {90, 140, 230}, {230, 96, 80}, {170, 130, 220}, {220, 200, 70}};
     const auto a = static_cast<int>(std::clamp(alpha, 0.0f, 1.0f) * 255.0f);
     return IM_COL32(rgb[o][0], rgb[o][1], rgb[o][2], a);
 }
@@ -63,7 +64,9 @@ HiveView::TargetKind HiveView::targetKind(int t, int& index)
 
 void HiveView::registerParameters(Parameters& params)
 {
-    std::vector<std::string> divisions, algos, ops, logics, targets;
+    std::vector<std::string> divisions, algos, ops, logics, targets, clocks, syncs;
+    for (int k = 0; k < hive::clockCount; ++k) clocks.emplace_back(hive::clockName(k));
+    for (int k = 0; k < hive::syncDivisionCount; ++k) syncs.emplace_back(hive::syncDivision(k).label);
     for (const Track::Division& d : Track::divisions) divisions.emplace_back(d.label);
     for (int k = 0; k < hive::algorithmCount; ++k) algos.emplace_back(hive::algorithmName(k));
     for (int k = 0; k < hive::bitOpCount; ++k) ops.emplace_back(hive::bitOpName(k));
@@ -90,6 +93,9 @@ void HiveView::registerParameters(Parameters& params)
         params.add(id(o, "accent"), "Accent", ParamKind::real, 0, 1, 0.02f, 0.5f, role, o);
         params.add(id(o, "gate"), "Gate", ParamKind::real, 0.05f, 1, 0.05f, 0.5f, role, o);
         params.add(id(o, "mute"), "Mute", ParamKind::boolean, 0, 1, 1, 0, role, o);
+        params.add(id(o, "clock"), "Clock", ParamKind::option, 0, hive::clockCount - 1, 1, 0, role, o, clocks);
+        params.add(id(o, "sync"), "Division", ParamKind::option, 0, hive::syncDivisionCount - 1, 1, hive::defaultSyncDivision, role, o, syncs);
+        params.add(id(o, "bpm"), "Tempo", ParamKind::integer, 20, 400, 1, 120, role, o);
     }
 }
 
@@ -122,6 +128,9 @@ HiveState HiveView::read(const Parameters& params)
         v.accent = get(id(o, "accent"), 0.5f);
         v.gate = get(id(o, "gate"), 0.5f);
         v.mute = get(id(o, "mute"), 0) >= 0.5f;
+        v.clock = geti(id(o, "clock"), hive::clockHive);
+        v.ticksPerStep = hive::syncDivision(geti(id(o, "sync"), hive::defaultSyncDivision)).ticks;
+        v.bpm = geti(id(o, "bpm"), 120);
     }
     // two octagons on one cell (a hand-edited session): the later one is left out
     for (int o = 1; o < hive::maxOctagons; ++o)
@@ -136,6 +145,8 @@ HiveState HiveView::read(const Parameters& params)
     s.ticksPerStep = Track::divisions[static_cast<std::size_t>(std::clamp(geti("hive.division", Track::defaultDivision), 0,
                                                                            static_cast<int>(Track::divisions.size()) - 1))].ticksPerStep;
     s.twosOnTop = geti("hive.metre", 0) == 1;
+    for (HiveState::Voice& v : s.voices)
+        if (v.clock == hive::clockHive) v.ticksPerStep = s.ticksPerStep;
     if (s.length > 0) {
         s.patterns = hive::patterns(s.layout, s.gens, s.length, s.twosOnTop);
         s.weight = hive::indispensability(s.length, s.twosOnTop);
@@ -198,12 +209,15 @@ void HiveView::draw(ImVec2 pos, ImVec2 size)
         const double tick = line.tickAt(frame);
         if (tick >= 0.0) step = static_cast<int>(static_cast<std::int64_t>(tick / hv.ticksPerStep) % hv.length);
     }
-    if (step != lastStep && step >= 0)
-        for (int o = 0; o < hive::maxOctagons; ++o)
-            if (hv.layout[static_cast<std::size_t>(o)].on && hv.patterns[static_cast<std::size_t>(o)][static_cast<std::size_t>(step)] &&
-                !hv.voices[static_cast<std::size_t>(o)].mute)
-                flash[static_cast<std::size_t>(o)] = 1.0f;
     lastStep = step;
+    if (!line.running) playing.fill(-1);
+    for (int o = 0; o < hive::maxOctagons; ++o) {   // each octagon flashes on a hit of its own clock
+        const std::size_t k = static_cast<std::size_t>(o);
+        const int s = playing[k];
+        if (s != lastPlaying[k] && s >= 0 && s < hive::maxSteps && hv.layout[k].on && hv.patterns[k][static_cast<std::size_t>(s)] && !hv.voices[k].mute)
+            flash[k] = 1.0f;
+        lastPlaying[k] = s;
+    }
     for (float& f : flash) f *= 0.86f;
     if (!hv.layout[static_cast<std::size_t>(selected)].on)
         for (int o = 0; o < hive::maxOctagons; ++o)
@@ -254,7 +268,7 @@ void HiveView::draw(ImVec2 pos, ImVec2 size)
 
 void HiveView::drawHive(ImVec2 pos, ImVec2 size, const HiveState& hv, int step)
 {
-    const ImVec4 in = widgets::groupBox(pos, size, "THE HIVE  -  tap beside it to add an octagon (up to four), tap one to edit it");
+    const ImVec4 in = widgets::groupBox(pos, size, "THE HIVE  -  tap beside it to add an octagon (up to eight), tap one to edit it");
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const float cell = std::min((in.z - in.x) / hive::cols, (in.w - in.y) / hive::rows);
     const float x0 = in.x + ((in.z - in.x) - cell * hive::cols) * 0.5f, y0 = in.y + ((in.w - in.y) - cell * hive::rows) * 0.5f;
@@ -319,7 +333,7 @@ void HiveView::drawHive(ImVec2 pos, ImVec2 size, const HiveState& hv, int step)
             const bool on = hv.patterns[k][static_cast<std::size_t>(s)];
             if (on) dl->AddCircleFilled(d, dot, colourOf(o, muted ? 0.35f : 0.95f));
             else dl->AddCircle(d, dot * 0.6f, Theme::ink(Theme::outlineAlpha));
-            if (s == step) dl->AddCircle(d, dot + Theme::px(3.0f), Theme::ink(Theme::textAlpha), 0, Theme::px(2.0f));
+            if (s == playing[k]) dl->AddCircle(d, dot + Theme::px(3.0f), Theme::ink(Theme::textAlpha), 0, Theme::px(2.0f));   // its own step
         }
         char title[24];
         std::snprintf(title, sizeof title, "%d", o + 1);
@@ -330,7 +344,9 @@ void HiveView::drawHive(ImVec2 pos, ImVec2 size, const HiveState& hv, int step)
         if (touches && hv.gens[k].logic != hive::logicNone) what += std::string("  ") + hive::logicName(hv.gens[k].logic);
         widgets::textCentered(ImVec2(m.x - apothem, m.y - apothem * 0.12f), ImVec2(m.x + apothem, m.y + apothem * 0.14f), what.c_str(), Theme::px(13.0f),
                               Theme::ink(Theme::textAlpha));
-        const std::string where = muted ? std::string("MUTED") : targetName(hv.voices[k].target);
+        std::string where = muted ? std::string("MUTED") : targetName(hv.voices[k].target);
+        if (hv.voices[k].clock == hive::clockSync) where += "  " + std::string(hive::syncDivision(params.find(id(o, "sync")) ? params.find(id(o, "sync"))->intValue() : 0).label);
+        else if (hv.voices[k].clock == hive::clockFree) where += "  " + std::to_string(hv.voices[k].bpm) + " BPM";
         widgets::textCentered(ImVec2(m.x - apothem, m.y + apothem * 0.14f), ImVec2(m.x + apothem, m.y + apothem * 0.38f), where.c_str(), Theme::px(11.0f),
                               Theme::ink(Theme::labelAlpha));
         // a side it shares, where its logic takes the neighbour in
@@ -383,15 +399,17 @@ void HiveView::drawPanel(ImVec2 pos, ImVec2 size, const HiveState& hv)
     Theme::AccentScope tint(colourOf(o, 1.0f));
     ImGui::PushID(o);
     const float gap = Theme::px(5.0f), w = in.z - in.x, half = (w - gap) * 0.5f;
-    // seven rows at most (BITWISE or MODULO on a synth): as tall as the box lets them be
-    const float rowH = std::clamp((in.w - in.y - 6.0f * gap) / 7.0f, Theme::px(26.0f), Theme::px(40.0f));
+    // eight rows at most (BITWISE or MODULO on a synth): as tall as the box lets them be
+    const float rowH = std::clamp((in.w - in.y - 7.0f * gap) / 8.0f, Theme::px(24.0f), Theme::px(40.0f));
     float y = in.y;
     const auto left = [&](float yy) { return ImVec2(in.x, yy); };
     const auto right = [&](float yy) { return ImVec2(in.x + half + gap, yy); };
     // which one, MUTE, REMOVE
     {
         float x = in.x;
-        const float bw = rowH;
+        int count = 0;
+        for (const hive::Cell& c : hv.layout) count += c.on ? 1 : 0;
+        const float bw = std::min(rowH, (w - 2.0f * Theme::px(80.0f) - gap * static_cast<float>(count + 2)) / static_cast<float>(std::max(1, count)));
         for (int i = 0; i < hive::maxOctagons; ++i) {
             if (!hv.layout[static_cast<std::size_t>(i)].on) continue;
             ImGui::SetCursorScreenPos(ImVec2(x, y));
@@ -410,6 +428,15 @@ void HiveView::drawPanel(ImVec2 pos, ImVec2 size, const HiveState& hv)
         if (widgets::button("remove", "REMOVE", ImVec2(bw2, rowH))) p(o, "on")->set(0.0f);
         y += rowH + gap;
     }
+    // its clock: with the hive, a division of its own (synced), or a tempo of its own (free)
+    optionChoice("clock", p(o, "clock"), "OCTAGON  ->  CLOCK", left(y), ImVec2(half, rowH), "CLOCK ");
+    if (hv.voices[k].clock == hive::clockSync)
+        optionChoice("sync", p(o, "sync"), "SYNC  ->  A STEP EVERY", right(y), ImVec2(half, rowH), "STEP ");
+    else if (hv.voices[k].clock == hive::clockFree)
+        intChoice("bpm", p(o, "bpm"), "FREE  ->  ITS OWN TEMPO (A STEP A 16TH)", "%d BPM", right(y), ImVec2(half, rowH));
+    else
+        widgets::textCentered(right(y), ImVec2(in.z, y + rowH), "with the hive's STEP", Theme::px(12.0f), Theme::ink(Theme::labelAlpha));
+    y += rowH + gap;
     // the generator and its rotation
     optionChoice("algo", p(o, "algo"), "OCTAGON  ->  GENERATOR", left(y), ImVec2(half, rowH));
     intChoice("rotate", p(o, "rotate"), "PATTERN  ->  ROTATE (LATER)", "ROT %d", right(y), ImVec2(half, rowH));

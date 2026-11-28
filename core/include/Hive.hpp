@@ -8,7 +8,7 @@
 /// @brief The HIVE page's rhythm generators, apart from any screen or engine: the octagons'
 ///        layout, the outline that sets the step count, and the patterns.
 ///
-/// Up to four octagons on a small grid, joined edge to edge as the truncated square tiling
+/// Up to eight octagons on a small grid, joined edge to edge as the truncated square tiling
 /// joins them: on their four straight sides (N, E, S, W); the diagonal sides face the small
 /// square gaps. The hive's outline - the sides on its outside, walked clockwise - is the
 /// pattern: one step a side, so one octagon is 8 steps, two are 14, three in a row 20, a 2 x 2
@@ -17,9 +17,20 @@
 /// touches others can combine its pattern with theirs (AND, OR, XOR, NOT).
 namespace hive {
 
-constexpr int maxOctagons = 4;
+constexpr int maxOctagons = 8;
 constexpr int cols = 4, rows = 3;   ///< the grid they sit on
 constexpr int maxSteps = 64;
+
+/// @brief How an octagon is clocked: with the hive (the page's STEP), at a division of its own
+///        locked to the transport, or free at a tempo of its own.
+enum Clock { clockHive, clockSync, clockFree, clockCount };
+const char* clockName(int clock);
+/// @brief SYNC's divisions, coarse to fine: straight, dotted and triplet, each a whole number of
+///        the transport's 24-a-beat ticks.
+struct SyncDivision { const char* label; int ticks; };
+constexpr int syncDivisionCount = 16;
+const SyncDivision& syncDivision(int index);
+constexpr int defaultSyncDivision = 11;   ///< 1/16
 
 /// @brief Where an octagon is.
 struct Cell {

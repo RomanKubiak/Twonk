@@ -90,6 +90,10 @@ bool Arp1601View::slideSwitch(const char* id, ImVec2 pos, ImVec2 size, const cha
 
 void Arp1601View::draw(ImVec2 pos, ImVec2 size)
 {
+    if (shown >= 0) {   // one of them, the whole height: room for the gates and the sliders
+        drawPanel(shown, pos, size);
+        return;
+    }
     const float gap = Theme::px(8.0f);
     const float h = (size.y - gap) * 0.5f;
     drawPanel(0, pos, ImVec2(size.x, h));
@@ -135,12 +139,12 @@ void Arp1601View::drawPanel(int index, ImVec2 pos, ImVec2 size)
     const bool single = seq.mode() == Seq1601::Mode::single;
     const float groupGap = Theme::px(26.0f);
     const float colW = (stagesW - groupGap - Theme::px(16.0f)) / 16.0f;
-    const float cellH = Theme::px(12.0f);
+    const float cellH = Theme::px(20.0f);   // tall enough for a finger
     const float gateTop = top + Theme::px(2.0f);
-    const float numberY = gateTop + 3.0f * cellH + Theme::px(18.0f);
-    const float sliderTop = numberY + Theme::px(14.0f);
+    const float sliderTop = gateTop + 3.0f * cellH + Theme::px(16.0f);
     const float switchRow = bottom - Theme::px(28.0f);
-    const float sliderH = switchRow - Theme::px(18.0f) - sliderTop;
+    const float sliderH = switchRow - Theme::px(34.0f) - sliderTop;
+    const float numberY = sliderTop + sliderH + Theme::px(2.0f);   // each slider's number under it
     widgets::textCentered(ImVec2(x0, gateTop + 3.0f * cellH + Theme::px(2.0f)), ImVec2(x0 + stagesW - Theme::px(16.0f), gateTop + 3.0f * cellH + Theme::px(14.0f)),
                           "GATE ASSIGN", Theme::px(10.0f), print);
     for (int b = 0; b < Seq1601::gateBuses; ++b) {   // the bus names at the end of the switch row
@@ -157,8 +161,8 @@ void Arp1601View::drawPanel(int index, ImVec2 pos, ImVec2 size)
         const bool past = single ? c >= seq.length() : s >= seq.length();
         // the gate assign switch: three cells, one per bus
         for (int b = 0; b < Seq1601::gateBuses; ++b) {
-            const ImVec2 g0(x + colW * 0.22f, gateTop + static_cast<float>(b) * cellH + Theme::px(1.0f));
-            const ImVec2 g1(x + colW * 0.78f, g0.y + cellH - Theme::px(2.0f));
+            const ImVec2 g0(x + colW * 0.1f, gateTop + static_cast<float>(b) * cellH + Theme::px(1.5f));
+            const ImVec2 g1(x + colW * 0.9f, g0.y + cellH - Theme::px(3.0f));
             ImGui::PushID(c * 4 + b);
             ImGui::SetCursorScreenPos(g0);
             ImGui::InvisibleButton("gate", ImVec2(g1.x - g0.x, g1.y - g0.y));
@@ -174,8 +178,8 @@ void Arp1601View::drawPanel(int index, ImVec2 pos, ImVec2 size)
         std::snprintf(text, sizeof text, "%d", c + 1);
         widgets::textCentered(ImVec2(x, numberY), ImVec2(x + colW, numberY + Theme::px(14.0f)), text, Theme::px(11.0f),
                               playing ? lit : past ? printDim : print);
-        if (playing)
-            d->AddCircleFilled(ImVec2(x + colW * 0.5f, numberY - Theme::px(4.0f)), Theme::px(3.0f), lit, 0);
+        if (playing)   // its lamp beside the number
+            d->AddCircleFilled(ImVec2(x + colW * 0.85f, numberY + Theme::px(7.0f)), Theme::px(3.0f), lit, 0);
         // the slider: its value read as a note when its row plays pitch
         Seq1601::Row& r = seq.row(row);
         float v = r.cv[static_cast<std::size_t>(s)];
@@ -192,7 +196,7 @@ void Arp1601View::drawPanel(int index, ImVec2 pos, ImVec2 size)
     // the two outputs' lines, A under the first eight, B under the second
     for (int row = 0; row < 2; ++row) {
         const float ax = x0 + static_cast<float>(row * 8) * colW + (row == 1 ? groupGap : 0.0f);
-        const float ay = sliderTop + sliderH + Theme::px(8.0f);
+        const float ay = numberY + Theme::px(22.0f);   // under the numbers
         d->AddLine(ImVec2(ax + colW * 0.3f, ay), ImVec2(ax + 8.0f * colW, ay), line, 1.2f);
         d->AddTriangleFilled(ImVec2(ax + 8.0f * colW + Theme::px(6.0f), ay), ImVec2(ax + 8.0f * colW, ay - Theme::px(3.5f)),
                              ImVec2(ax + 8.0f * colW, ay + Theme::px(3.5f)), line);

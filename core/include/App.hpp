@@ -132,7 +132,10 @@ private:
     ///        on a MIDI track its tone offsets as controllers.
     void triggerMidi(int track, const Track::Step& data, double stepSeconds, int hits, double delay);
     /// @brief Play the HIVE's step @p step (every octagon with a hit on it) on frame @p frame.
-    void triggerHive(const HiveState& hv, int step, double stepSeconds, double stepFrames, std::uint64_t frame);
+    void triggerHive(const HiveState& hv, int octagon, int step, double stepSeconds, double stepFrames, std::uint64_t frame);
+    std::array<double, hive::maxOctagons> hiveFreeNext{};      ///< FREE octagons: the frame of their next step
+    std::array<std::int64_t, hive::maxOctagons> hiveFreeStep{}; ///< ...and its number
+    std::array<bool, hive::maxOctagons> hiveFreeRunning{};      ///< started with the transport
     /// @brief The 303s' MIDI OUT for 16th @p n of the transport, from their patterns, timed to
     ///        leave with their sound.
     void schedule303Midi(std::int64_t n, const TransportLine::Snapshot& line);

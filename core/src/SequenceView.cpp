@@ -22,8 +22,8 @@ void SequenceView::draw(ImVec2 pos, ImVec2 size)
 {
     // which sequencer, along the top
     const float pad = Theme::px(4), rowH = Theme::px(26), w = Theme::px(130);
-    static constexpr const char* names[2] = {"1601", "SCHALTWERK"};
-    for (int k = 0; k < 2; ++k) {
+    static constexpr const char* names[3] = {"1601  1", "1601  2", "SCHALTWERK"};
+    for (int k = 0; k < 3; ++k) {
         ImGui::SetCursorScreenPos(ImVec2(pos.x + pad + static_cast<float>(k) * (w + pad), pos.y + pad));
         ImGui::PushID(9100 + k);
         if (widgets::button("which", names[k], ImVec2(w, rowH), which == k)) which = static_cast<Which>(k);
@@ -32,5 +32,8 @@ void SequenceView::draw(ImVec2 pos, ImVec2 size)
     const float top = rowH + pad * 2.0f;
     const ImVec2 at(pos.x, pos.y + top), room(size.x, size.y - top);
     if (which == schaltwerk) sw.draw(at, room);
-    else arp.draw(at, room);
+    else {
+        arp.showOnly(which == arp1601 ? 0 : 1);
+        arp.draw(at, room);
+    }
 }
