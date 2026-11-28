@@ -52,64 +52,64 @@ void SwarmatronPanel::draw(ImVec2 pos, ImVec2 size)
     drawCase();
     drawPlate();
 
-    // --- the top row: V, I, the eight voices, T and its +/- --------------------------------------
-    label(120, 8, "V");
-    knob("v.volume", 120, 43, 18);
-    label(203, 8, "I");
-    interruptButton(203, 41);
-    for (int v = 0; v < Swarmatron::voiceCount; ++v) voiceButton(v, 273.0f + static_cast<float>(v) * 58.7f, 43);
-    label(749, 8, "T");
-    toggle("track", 749, 42);
-    label(822, 6, "-");
-    label(860, 6, "+");
-    knob("v.track", 840, 40, 18);
-    // --- the second row: (W), C, X, R -----------------------------------------------------------
-    label(222, 92, "W");
-    toggle("wave", 222, 126);
+    // the lettering first, stencilled on the plate: the controls stand on top of it
     {
         const Parameter* wave = p("wave");
-        label(222, 156, wave && wave->boolValue() ? "SIN" : "SAW", 15.0f);
+        label(120, 8, "V");
+        label(203, 8, "I");
+        label(749, 6, "T");
+        label(822, 6, "-");
+        label(860, 6, "+");
+        label(222, 94, "W");
+        label(254, 126, wave && wave->boolValue() ? "SIN" : "SAW", 15.0f);   // beside it, clear of the bat
+        label(400, 92, "C");
+        label(481, 92, "X");
+        label(567, 92, "R");
+        label(298, 174, "F");
+        label(378, 176, "Q");
+        label(484, 158, "F / S W");
+        label(589, 174, "N");
+        label(665, 171, "D");
+        label(362, 254, "A");
+        label(444, 256, "D");
+        label(525, 251, "S");
+        label(606, 251, "R");
+        label(135, 256, "F");
+        label(836, 244, "R");
     }
-    label(400, 92, "C");
+
+    // the controls (out of reach while the trims' panel is open over them)
+    ImGui::BeginDisabled(trimsOpen);
+    knob("v.volume", 120, 43, 18);
+    interruptButton(203, 41);
+    for (int v = 0; v < Swarmatron::voiceCount; ++v) voiceButton(v, 273.0f + static_cast<float>(v) * 58.7f, 43);
+    toggle("track", 749, 42);
+    knob("v.track", 840, 40, 18);
+    toggle("wave", 222, 126);
     knob("v.cluster", 400, 128, 18);
-    label(481, 88, "X");
     toggle("cross", 481, 124);
-    label(567, 92, "R");
     knob("v.swarmrange", 567, 128, 18);
-    // --- the filter: F, Q, F/SW, N, D -----------------------------------------------------------
-    label(298, 174, "F");
     knob("v.ffloor", 298, 210, 18);
-    label(378, 176, "Q");
     knob("v.q", 378, 212, 18);
-    label(484, 148, "F / S W");
-    knob("v.fsw", 484, 203, 30, true);
-    label(589, 174, "N");
+    knob("v.fsw", 484, 205, 30, true);
     knob("v.env", 589, 210, 18);
-    label(665, 171, "D");
     knob("v.drive", 665, 207, 18);
-    // --- the envelope: A, D, S, R ---------------------------------------------------------------
-    label(362, 254, "A");
     knob("v.attack", 362, 290, 18);
-    label(444, 256, "D");
     knob("v.decay", 444, 292, 18);
-    label(525, 251, "S");
     knob("v.sustain", 525, 287, 18);
-    label(606, 251, "R");
     knob("v.release", 606, 287, 18);
-    // --- the sides: the pilot light and the pitch floor; the key and the pitch range -------------
     pilot(133, 214);
-    label(135, 256, "F");
     knob("v.pfloor", 135, 292, 18);
     powerKey(840, 208);
-    label(836, 244, "R");
     knob("v.prange", 836, 280, 18);
-    // --- the ribbons, the trims, A and B -----------------------------------------------------------
     ribbon(40, 790, 378, 452, true);
-    trims(372, 530, 468);
     ribbon(120, 700, 476, 556, false);   // shorter: its springs end before A and B
+    trims(330, 610, 465);
     roundButton("triga", 873, 520, "A");
     roundButton("trigb", 935, 520, "B");
+    ImGui::EndDisabled();
     readout();
+    if (trimsOpen) trimsPanel();
     ImGui::PopID();
 }
 
@@ -190,7 +190,8 @@ void SwarmatronPanel::knob(const char* suffix, float x, float y, float r, bool b
     }
     if (ImGui::IsItemActive() || ImGui::IsItemHovered()) {   // what it is set to, small, under it
         char v[24];
-        std::snprintf(v, sizeof v, "%d", static_cast<int>(std::lround(t * 100.0f)));
+        if (std::string(suffix).rfind("trim", 0) == 0) std::snprintf(v, sizeof v, "%+.0f c", Swarmatron::trimCents(q->value()));   // a tuning trim: cents
+        else std::snprintf(v, sizeof v, "%d", static_cast<int>(std::lround(t * 100.0f)));
         const ImVec2 c = at(x, y + r + 12.0f);
         ImFont* font = ImGui::GetFont();
         const ImVec2 ts = font->CalcTextSizeA(px(15), 1e9f, 0.0f, v);
@@ -229,15 +230,41 @@ void SwarmatronPanel::toggle(const char* suffix, float x, float y)
     ImGui::PopID();
     const bool up = q->boolValue();
     const ImVec2 c = at(x, y);
-    dl->AddNgonFilled(ImVec2(c.x + px(1.5f), c.y + px(2)), px(11), rgb(0, 0, 0, 70), 6);
-    dl->AddNgonFilled(c, px(11), rgb(170, 174, 172), 6);
-    dl->AddNgonFilled(c, px(7.5f), rgb(210, 214, 212), 6);
-    // the bat: up or down
-    const ImVec2 tip = at(x, up ? y - 24 : y + 24);
-    dl->AddLine(ImVec2(c.x + px(2), c.y + px(2)), ImVec2(tip.x + px(2), tip.y + px(2)), rgb(0, 0, 0, 80), px(6));
-    dl->AddLine(c, tip, rgb(196, 200, 198), px(5.5f));
-    dl->AddLine(c, tip, rgb(240, 242, 240), px(2.0f));
-    dl->AddCircleFilled(tip, px(3.6f), rgb(225, 228, 226));
+    // the hex nut and its threaded bushing
+    dl->AddNgonFilled(ImVec2(c.x + px(1.5f), c.y + px(2)), px(12), rgb(0, 0, 0, 70), 6);
+    dl->AddNgonFilled(c, px(12), rgb(160, 164, 162), 6);
+    dl->AddNgonFilled(c, px(8.5f), rgb(205, 209, 207), 6);
+    dl->AddCircleFilled(c, px(5.5f), rgb(120, 124, 122), 16);
+    // the bat: short and stout, tapering from the bushing to a rounded end, thrown up or down
+    const float dir = up ? -1.0f : 1.0f, len = 15.0f;
+    const ImVec2 base0 = at(x - 3.6f, y), base1 = at(x + 3.6f, y);
+    const ImVec2 tip0 = at(x - 2.6f, y + dir * len), tip1 = at(x + 2.6f, y + dir * len);
+    dl->AddQuadFilled(ImVec2(base0.x + px(2), base0.y + px(2)), ImVec2(base1.x + px(2), base1.y + px(2)),
+                      ImVec2(tip1.x + px(2), tip1.y + px(2)), ImVec2(tip0.x + px(2), tip0.y + px(2)), rgb(0, 0, 0, 80));   // its shadow
+    dl->AddQuadFilled(base0, base1, tip1, tip0, rgb(178, 182, 180));
+    dl->AddLine(at(x - 1.0f, y + dir * 2.0f), at(x - 0.8f, y + dir * (len - 1.0f)), rgb(245, 247, 245), px(1.6f));   // the shine
+    dl->AddCircleFilled(at(x, y + dir * len), px(4.2f), rgb(196, 200, 198), 16);
+    dl->AddCircleFilled(at(x - 1.0f, y + dir * len - 1.0f), px(1.8f), rgb(250, 250, 250), 10);
+}
+
+void SwarmatronPanel::pushButton(ImVec2 c, float r, bool on)
+{
+    // a black latching push button: in, it is off - sunken and dark; out, it is on - raised, its
+    // cap catching the light, and lit round its rim
+    dl->AddCircleFilled(ImVec2(c.x + px(2), c.y + px(3)), px(r + 1.0f), rgb(0, 0, 0, 70), 32);
+    if (on) {
+        dl->AddCircleFilled(c, px(r + 7.0f), rgb(255, 150, 40, 40), 32);   // the glow
+        dl->AddCircle(c, px(r + 2.5f), rgb(255, 170, 60, 230), 32, px(3.0f));
+    }
+    dl->AddCircleFilled(c, px(r), rgb(26, 26, 28), 32);                        // the bezel
+    if (on) {
+        dl->AddCircleFilled(ImVec2(c.x, c.y - px(1.5f)), px(r - 4.0f), rgb(44, 44, 48), 32);
+        dl->PathArcTo(ImVec2(c.x, c.y - px(1.5f)), px(r - 7.0f), 3.5f, 5.6f, 16);
+        dl->PathStroke(rgb(255, 255, 255, 120), px(2.5f));
+    } else {
+        dl->AddCircleFilled(c, px(r - 4.0f), rgb(6, 6, 7), 32);
+        dl->AddCircle(c, px(r - 5.0f), rgb(0, 0, 0, 255), 32, px(3.5f));
+    }
 }
 
 void SwarmatronPanel::voiceButton(int v, float x, float y)
@@ -248,17 +275,7 @@ void SwarmatronPanel::voiceButton(int v, float x, float y)
     ImGui::PushID(v);
     if (ImGui::InvisibleButton("voice", ImVec2(px(44), px(44)))) q->set(q->boolValue() ? 0.0f : 1.0f);
     ImGui::PopID();
-    const bool lit = q->boolValue();
-    const ImVec2 c = at(x, y);
-    dl->AddCircleFilled(ImVec2(c.x + px(2), c.y + px(3)), px(21), rgb(0, 0, 0, 70), 32);
-    dl->AddCircleFilled(c, px(20), rgb(26, 26, 28), 32);     // the bezel
-    dl->AddCircleFilled(c, px(16), lit ? rgb(20, 20, 22) : rgb(8, 8, 9), 32);
-    if (lit) {   // up: the cap catches the light
-        dl->PathArcTo(c, px(12), 3.6f, 5.4f, 16);
-        dl->PathStroke(rgb(255, 255, 255, 70), px(2.5f));
-    } else {     // pressed in: a shadowed rim
-        dl->AddCircle(c, px(15), rgb(0, 0, 0, 200), 32, px(3));
-    }
+    pushButton(at(x, y), 20.0f, q->boolValue());
 }
 
 void SwarmatronPanel::roundButton(const char* suffix, float x, float y, const char* letter)
@@ -269,18 +286,8 @@ void SwarmatronPanel::roundButton(const char* suffix, float x, float y, const ch
     ImGui::PushID(suffix);
     if (ImGui::InvisibleButton("ab", ImVec2(px(44), px(44)))) q->set(q->boolValue() ? 0.0f : 1.0f);
     ImGui::PopID();
-    const bool lit = q->boolValue();
-    const ImVec2 c = at(x, y);
-    dl->AddCircleFilled(ImVec2(c.x + px(2), c.y + px(3)), px(20), rgb(0, 0, 0, 70), 32);
-    dl->AddCircleFilled(c, px(19), rgb(26, 26, 28), 32);
-    dl->AddCircleFilled(c, px(15), lit ? rgb(22, 22, 24) : rgb(8, 8, 9), 32);
-    if (lit) {
-        dl->PathArcTo(c, px(11), 3.6f, 5.4f, 16);
-        dl->PathStroke(rgb(255, 255, 255, 70), px(2.5f));
-    } else {
-        dl->AddCircle(c, px(14), rgb(0, 0, 0, 200), 32, px(3));
-    }
-    label(x, y + 34, letter, 22.0f);
+    pushButton(at(x, y), 19.0f, q->boolValue());
+    label(x, y + 36, letter, 22.0f);
 }
 
 void SwarmatronPanel::interruptButton(float x, float y)
@@ -364,10 +371,11 @@ void SwarmatronPanel::ribbon(float x0, float x1, float y0, float y1, bool pitch)
     dl->AddBezierCubic(at(bx - 6, ly0 - 4), at(bx - 10, ly0 - 26), at(bx - 30, ly0 - 30), at(bx - 40, ly0 - 20), rgb(200, 30, 30), px(1.6f));
     dl->AddBezierCubic(at(x0 + 24, ly0 - 4), at(x0 + 20, ly0 - 24), at(x0 + 40, ly0 - 28), at(x0 + 50, ly0 - 16), rgb(20, 20, 20), px(1.6f));
     if (!q) return;
-    // played by pressing along the strip: the pointer, or a finger of its own
-    ImGui::SetCursorScreenPos(at(lx0, y0 - 6));
+    // played by pressing along the leather: the pointer, or a finger of its own (the strip and a
+    // little round it - the gap between the ribbons belongs to the tuning trims)
+    ImGui::SetCursorScreenPos(at(lx0, ly0 - 10));
     ImGui::PushID(pitch ? "pitchribbon" : "swarmribbon");
-    ImGui::InvisibleButton("ribbon", ImVec2(px(lx1 - 30 - lx0), px(y1 - y0 + 12)));
+    ImGui::InvisibleButton("ribbon", ImVec2(px(lx1 - 30 - lx0), px(ly1 - ly0 + 20)));
     float fx = -1.0f;
     if (ImGui::IsItemActive()) fx = ImGui::GetIO().MousePos.x;
     else if (const widgets::touch::Finger* f = widgets::touch::drag(); f && !f->lifted) fx = f->pos.x;
@@ -388,36 +396,47 @@ void SwarmatronPanel::ribbon(float x0, float x1, float y0, float y1, bool pitch)
 
 void SwarmatronPanel::trims(float x0, float x1, float y)
 {
-    // the eight tuning trims: holes with a screw head each; drag one up or down to tune its voice
+    // the eight tuning trims between the ribbons: screw heads in their holes, the slots turned as
+    // they are set. Far too small to turn here - a tap on the row opens them as eight knobs.
+    ImGui::SetCursorScreenPos(at(x0 - 20, y - 12));
+    if (ImGui::InvisibleButton("trims", ImVec2(px(x1 - x0 + 40), px(24)))) trimsOpen = true;
+    const bool hot = ImGui::IsItemHovered();
     for (int v = 0; v < Swarmatron::voiceCount; ++v) {
-        Parameter* q = p("trim" + std::to_string(v + 1));
+        const Parameter* q = p("trim" + std::to_string(v + 1));
         if (!q) continue;
-        const float x = x0 + (x1 - x0) * static_cast<float>(v) / 7.0f;
-        ImGui::SetCursorScreenPos(at(x - 9, y - 12));
-        ImGui::PushID(200 + v);
-        ImGui::InvisibleButton("trim", ImVec2(px(18), px(24)));
-        float dy = 0.0f;
-        if (ImGui::IsItemActive()) dy = ImGui::GetIO().MouseDelta.y;
-        else if (const widgets::touch::Finger* f = widgets::touch::drag()) dy = f->delta.y;
-        const bool showing = ImGui::IsItemActive() || ImGui::IsItemHovered();
-        ImGui::PopID();
-        if (dy != 0.0f) q->set(std::clamp(q->value() - dy / px(160.0f), -1.0f, 1.0f));
-        const ImVec2 c = at(x, y);
-        dl->AddCircleFilled(c, px(4.5f), rgb(10, 14, 12), 12);
-        const float a = q->value() * 2.4f;   // the screw's slot turns with it
-        dl->AddLine(ImVec2(c.x - std::cos(a) * px(3), c.y - std::sin(a) * px(3)), ImVec2(c.x + std::cos(a) * px(3), c.y + std::sin(a) * px(3)),
-                    rgb(150, 150, 140), px(1.2f));
-        if (showing) {
-            char t[24];
-            std::snprintf(t, sizeof t, "%+.0f c", Swarmatron::trimCents(q->value()));
-            ImFont* font = ImGui::GetFont();
-            const ImVec2 ts = font->CalcTextSizeA(px(15), 1e9f, 0.0f, t);
-            dl->AddText(font, px(15), ImVec2(c.x - ts.x * 0.5f, c.y - px(26)), rgb(20, 40, 36, 230), t);
-        }
+        const ImVec2 c = at(x0 + (x1 - x0) * static_cast<float>(v) / 7.0f, y);
+        dl->AddCircleFilled(c, px(7.5f), rgb(10, 14, 12), 16);           // the hole
+        dl->AddCircleFilled(c, px(5.5f), rgb(150, 150, 140), 16);        // the screw head
+        const float a = q->value() * 2.4f;                               // its slot
+        dl->AddLine(ImVec2(c.x - std::cos(a) * px(4.5f), c.y - std::sin(a) * px(4.5f)),
+                    ImVec2(c.x + std::cos(a) * px(4.5f), c.y + std::sin(a) * px(4.5f)), rgb(40, 40, 36), px(1.8f));
     }
+    if (hot) dl->AddRect(at(x0 - 18, y - 11), at(x1 + 18, y + 11), rgb(255, 255, 255, 90), px(6), px(1.5f));
     // the ribbon trims at the left, set at the factory
     dl->AddCircleFilled(at(78, 466), px(3.5f), rgb(10, 14, 12), 10);
     dl->AddCircleFilled(at(78, 484), px(3.5f), rgb(10, 14, 12), 10);
+}
+
+void SwarmatronPanel::trimsPanel()
+{
+    // the tuning trims as knobs, over the panel: each voice's offset, +-25 cents
+    dl->AddRectFilled(at(caseLeft, caseTop), at(caseRight, caseBottom), rgb(0, 0, 0, 120), px(24));
+    const float bx0 = 120, bx1 = 880, by0 = 170, by1 = 420;
+    dl->AddRectFilled(at(bx0 + 6, by0 + 8), at(bx1 + 6, by1 + 8), rgb(0, 0, 0, 90), px(14));
+    dl->AddRectFilledMultiColor(at(bx0, by0), at(bx1, by1), rgb(112, 176, 165), rgb(104, 170, 160), rgb(88, 152, 144), rgb(94, 158, 150));
+    dl->AddRect(at(bx0, by0), at(bx1, by1), rgb(30, 60, 55), px(14), px(3));
+    label(500, by0 + 30, "TUNING TRIMS  1 - 8", 26.0f);
+    label(500, by1 - 26, "each voice's pitch, +-25 cents  -  tap outside to close", 15.0f);
+    for (int v = 0; v < Swarmatron::voiceCount; ++v) {
+        const float x = bx0 + 70 + static_cast<float>(v) * 89.0f;
+        label(x, 250, std::to_string(v + 1).c_str(), 22.0f);
+        knob(("trim" + std::to_string(v + 1)).c_str(), x, 300, 26);
+    }
+    // a tap outside the box closes it
+    if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+        const ImVec2 m = ImGui::GetIO().MousePos, a = at(bx0, by0), b = at(bx1, by1);
+        if (m.x < a.x || m.x > b.x || m.y < a.y || m.y > b.y) trimsOpen = false;
+    }
 }
 
 void SwarmatronPanel::readout()

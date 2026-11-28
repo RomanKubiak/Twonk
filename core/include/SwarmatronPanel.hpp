@@ -46,7 +46,10 @@ private:
     /// @brief A ribbon: its wooden base [x0, x1] x [y0, y1]; @p pitch: the pitch ribbon (it gates).
     void ribbon(float x0, float x1, float y0, float y1, bool pitch);
     void trims(float x0, float x1, float y);
+    void trimsPanel();   ///< the trims as eight knobs, over the panel
+    void pushButton(ImVec2 centre, float r, bool on);   ///< a voice or trigger switch: on raised and lit, off sunken
     void readout();
+    bool trimsOpen = false;
 
     Engine& engine;
     Parameters& params;
