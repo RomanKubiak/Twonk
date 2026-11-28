@@ -8,6 +8,7 @@
     "model": "odyssey board - one instance per voice",
     "channel": 1,
     "channelPerInstance": true,
+    "maxInstances": 2,
     "programs": 0,
     "port": "oddy"
   },

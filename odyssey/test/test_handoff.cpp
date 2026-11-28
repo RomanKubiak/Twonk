@@ -36,13 +36,13 @@ int main() {
     ck("after one block the note is applied and sounds", e.activeVoices() == 1 && p > 0.0f);
 
     // --- the channel fan-out still reaches only its own voice ---------------
-    e.noteOn(2, 48, 100);
+    e.noteOn(1, 48, 100);
     blockPeak(e);
     ck("a second channel adds exactly one more voice", e.activeVoices() == 2);
 
     // --- note-off is ordered after note-on, not racing it -------------------
     e.noteOff(0, 60);
-    e.noteOff(2, 48);
+    e.noteOff(1, 48);
     int n = 0;
     while (e.activeVoices() != 0 && n < 4000) { blockPeak(e); n++; }
     std::printf("   (release took %d blocks = %.2f s)\n", n, n * 64.0 / 48000.0);

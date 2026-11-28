@@ -94,7 +94,7 @@ void CtrlrView::setup(const std::string& devicesDir, const std::string& path)
             const std::size_t comma = std::min(list.find(',', at), list.size());
             const std::string id = list.substr(at, comma - at);
             for (int d = 0; d < static_cast<int>(devices.size()); ++d)
-                if (devices[static_cast<std::size_t>(d)]->id == id) addInstance(d), chosen = d;
+                if (devices[static_cast<std::size_t>(d)]->id == id && canAdd(d)) addInstance(d), chosen = d;
             at = comma + 1;
         }
     }
@@ -133,6 +133,14 @@ void CtrlrView::setup(const std::string& devicesDir, const std::string& path)
             else std::printf("%s/ (%d)\n", f.name.c_str(), f.total());
         std::fflush(stdout);
     }
+}
+
+bool CtrlrView::canAdd(int device) const
+{
+    // a device file can cap its instances (the ODDY board has two voices, so two)
+    const int limit = devices[static_cast<std::size_t>(device)]->maxInstances;
+    if (limit <= 0) return true;
+    return std::count_if(instances.begin(), instances.end(), [device](const Instance& o) { return o.device == device; }) < limit;
 }
 
 CtrlrView::Instance& CtrlrView::addInstance(int device, int number)
@@ -282,6 +290,7 @@ void CtrlrView::loadState()
             for (int d = 0; d < static_cast<int>(devices.size()); ++d)
                 if (devices[static_cast<std::size_t>(d)]->id == id) device = d;
             if (device < 0) continue;   // its file is gone
+            if (!canAdd(device)) continue;   // past the device's limit (a state from before it had one)
             Instance& in = addInstance(device, s.value("number", 0));
             const ctrlr::Device& d = *devices[static_cast<std::size_t>(device)];
             in.destination = std::clamp(s.value("destination", 0), 0, static_cast<int>(MidiHub::allDestinations) - 1);
@@ -361,7 +370,8 @@ void CtrlrView::draw(ImVec2 pos, ImVec2 size)
         dirty = true;
     x += Theme::px(260.0f) + gap;
     ImGui::SetCursorScreenPos(ImVec2(x, y));
-    if (widgets::button("add", "+ ADD", ImVec2(Theme::px(90.0f), ctlH))) {
+    const bool room = canAdd(chosen);   // the device may be at its limit (ODDY: two)
+    if (widgets::button("add", room ? "+ ADD" : "FULL", ImVec2(Theme::px(90.0f), ctlH)) && room) {
         addInstance(chosen);
         startInstance(static_cast<int>(instances.size()) - 1);
     }
@@ -1003,6 +1013,7 @@ std::string CtrlrView::instanceFor(const std::string& deviceId, int channel)
     if (device < 0) return "";
     for (const Instance& in : instances)
         if (in.device == device && in.channel == channel) return "ctrlr." + in.key + ".";
+    if (!canAdd(device)) return "";   // the device has all the instances it may
     const int shown = current;
     Instance& in = addInstance(device);
     in.channel = channel;

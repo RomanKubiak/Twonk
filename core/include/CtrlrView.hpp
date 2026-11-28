@@ -115,6 +115,8 @@ private:
 
     /// @brief A new instance of @p device, its parameters registered. @return it.
     Instance& addInstance(int device, int number = 0);
+    /// @brief Whether device @p device may have another instance (its file's maxInstances).
+    bool canAdd(int device) const;
     void removeInstance(int index);
     Instance* instanceOf(const Parameter& param);
     void send(Instance& in, int param, int value);

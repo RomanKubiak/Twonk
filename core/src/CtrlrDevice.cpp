@@ -481,6 +481,7 @@ std::unique_ptr<Device> load(const std::string& path, std::string& error)
         d->bankCc = std::clamp(dev.value("bankCc", 0), 0, 127);
         d->port = dev.value("port", "");
         d->channelPerInstance = dev.value("channelPerInstance", false);
+        d->maxInstances = std::max(0, dev.value("maxInstances", 0));
 
         for (const json& p : j.at("midi").at("parameters")) {
             Param q;

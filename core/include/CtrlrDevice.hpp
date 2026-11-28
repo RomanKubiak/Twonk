@@ -233,6 +233,7 @@ public:
     int banks = 0, bankCc = 0;           ///< program banks, and the CC choosing one (sent before each Program Change)
     std::string port;                    ///< "oddy" | "evo": where a new instance sends, "" for nowhere yet
     bool channelPerInstance = false;     ///< instance N on channel N (the board's voices)
+    int maxInstances = 0;                ///< how many instances it may have (the board's voices), 0: no limit
     std::vector<Param> params;
     std::unordered_map<std::string, int> byId;
     std::vector<Target> targets;

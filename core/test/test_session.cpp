@@ -11,6 +11,7 @@
 #include "SynthPlayer.hpp"
 #include "VideoControl.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <string>
 
@@ -40,7 +41,7 @@ int main()
     synth.pattern(0).setDivision(4);
     synth.pattern(0).add(0, 60, 4, 100);
     synth.pattern(0).add(8, 67, 2, 80);
-    synth.pattern(2).add(1, 48, 1, 127);
+    synth.pattern(1).add(8, 48, 1, 127);   // the board has two voices: the other one, clear of the line below
     synth.pattern(1).addGlide(2, {60.0f, 60.5f, 62.25f}, 90, true);
     synth.setMuted(1, true);
     patches.set(0, odyssey::Param::cutoff, 12345);
@@ -95,13 +96,12 @@ int main()
     ck("the roll length came back", synth2.pattern(0).length() == 32);
     ck("the division came back", synth2.pattern(0).division() == 4);
     ck("the notes came back", synth2.pattern(0).notes().size() == 2);
-    ck("a note on another voice came back", synth2.pattern(2).notes().size() == 1);
-    ck("a drawn line came back as one moving note",
-       synth2.pattern(1).notes().size() == 1 && synth2.pattern(1).notes()[0].glides() &&
-       synth2.pattern(1).notes()[0].length == 3);
+    const auto& other = synth2.pattern(1).notes();
+    const auto line = std::find_if(other.begin(), other.end(), [](const auto& n) { return n.glides(); });
+    ck("a note on another voice came back", other.size() == 2 && std::any_of(other.begin(), other.end(), [](const auto& n) { return !n.glides(); }));
+    ck("a drawn line came back as one moving note", line != other.end() && line->length == 3);
     ck("and its pitches between the semitones survived the trip",
-       synth2.pattern(1).notes()[0].pitchAt(3) == 60.5f &&
-       synth2.pattern(1).notes()[0].pitchAt(4) == 62.25f);
+       line != other.end() && line->pitchAt(3) == 60.5f && line->pitchAt(4) == 62.25f);
     ck("the mute came back", synth2.muted(1) && !synth2.muted(0));
     ck("a per-voice patch value came back", patches2.raw(0, odyssey::Param::cutoff) == 12345);
     ck("and only on its own voice",

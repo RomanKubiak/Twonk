@@ -14,11 +14,12 @@ inline constexpr int audioBlock = 64;
 
 /// Number of independent, monophonic voices, each on its own MIDI channel.
 ///
-/// Three, which is what this instrument is played with. The chip will carry four,
-/// but at four the voices alone are 78% of real time and the chorus and delay take
-/// it to 93% - no room left to make any of them sound better. Three leaves about a
-/// fifth of the processor free, and every voice is duophonic anyway.
-inline constexpr int voiceCount = 3;
+/// Two: the most the instrument is played with (the core's CTRLR page allows two ODDY
+/// instances, ctrlr6/oddy maxInstances). The chip will carry four, but at four the
+/// voices alone are 78% of real time and the chorus and delay take it to 93%; three
+/// left about a fifth free; two leave room to make each sound better. Every voice is
+/// duophonic anyway.
+inline constexpr int voiceCount = 2;
 
 /// Samples between control-rate updates inside a block.
 ///
