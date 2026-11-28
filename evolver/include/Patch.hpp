@@ -117,6 +117,7 @@ struct FeedbackPatch {
 /// @brief One tap of the delay.
 struct DelayTap {
     float timeSeconds = 0.2f;
+    int syncSetting = 0;        ///< Time 151 - 166 (synced to the program's steps), else 0
     float level = 0.0f;         ///< 0..1
 };
 

@@ -314,6 +314,14 @@ def vca_release(s):
     timed(s, "vca_release", "VCA Env Release", "VCA Env Release", list(range(0, 91, 10)), "release", 500, 3000)
 
 @test
+def delay_sync(s):
+    """Delay 1 Time 151 - 166 (synced) at Program Tempo 120, Clock Divide 16ths (a step 125 ms):
+    a 20 ms blip, then the time to its first echo."""
+    timed(s, "delay_sync", "Delay 1 Time synced (tempo 120, 16ths)", "Delay 1 Time", list(range(151, 167)), "echo", 20, 2200,
+          **{"Delay 1 Level": 100, "Delay Feedback 1": 0, "VCA Env Release": 0, "Program Tempo": 120,
+             "Program Clock Divide": 6})
+
+@test
 def lfo_rate(s):
     """LFO 1 Frequency 30 - 150 on the VCA (triangle, amount 100): the wobble's rate."""
     timed(s, "lfo_rate", "LFO 1 Frequency (on the VCA)", "LFO 1 Frequency", list(range(30, 151, 20)), "lfo", 2500, 300,
@@ -881,7 +889,7 @@ def keyboard(s):
 
 DEFAULT_TESTS = ["channels", "init", "pitch", "transpose", "envamt", "keyamt", "cutoff", "cutoff_low", "cutoff_res", "selfosc4", "selfosc2", "resonance", "selfosc_cutoff",
                  "osclevel", "distortion", "fbamount", "fbfreq", "fbprog",
-                 "vca_attack", "vca_decay", "vca_release", "lfo_level", "lfo_sync", "lfo_sync_pitch", "lfo_vca", "lfo_vca_shape", "lfo_hz", "delay_time", "delay_level", "delay_fb1", "delay_fb2", "shapes", "lfo_depth", "lfo_cutoff", "modwheel", "pitchbend", "pressure", "velocity", "highpass", "highpass_mod", "highpass_lfo", "highpass_lfo_depth", "cutoff_mod", "env3_dests", "env3_dests2", "env3_dests3", "env_rate", "filter_vel", "filter_vel2", "filter_drive", "pulse_dc", "dist_low", "glide", "fm43", "ring43", "sync21", "noise", "env3", "seq_stopped", "seq_step2", "fb_open", "fb_key", "fb_low", "fb_vol", "vary_b1p4", "vary_b2p9", "vary_b2p11", "vary_b2p15", "vary_b2p9b", "vary_b1p3", "vary_b1p8", "digital", "factory", "keyboard"]
+                 "vca_attack", "vca_decay", "vca_release", "lfo_level", "lfo_sync", "lfo_sync_pitch", "lfo_vca", "lfo_vca_shape", "lfo_hz", "delay_time", "delay_sync", "delay_level", "delay_fb1", "delay_fb2", "shapes", "lfo_depth", "lfo_cutoff", "modwheel", "pitchbend", "pressure", "velocity", "highpass", "highpass_mod", "highpass_lfo", "highpass_lfo_depth", "cutoff_mod", "env3_dests", "env3_dests2", "env3_dests3", "env_rate", "filter_vel", "filter_vel2", "filter_drive", "pulse_dc", "dist_low", "glide", "fm43", "ring43", "sync21", "noise", "env3", "seq_stopped", "seq_step2", "fb_open", "fb_key", "fb_low", "fb_vol", "vary_b1p4", "vary_b2p9", "vary_b2p11", "vary_b2p15", "vary_b2p9b", "vary_b1p3", "vary_b1p8", "digital", "factory", "keyboard"]
 
 # ---------------------------------------------------------------- running it
 REMOTE = r'''

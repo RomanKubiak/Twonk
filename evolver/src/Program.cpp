@@ -126,6 +126,21 @@ void syncLfo(LfoPatch& l, int tempo, int divide) {
     l.rateHz = l.cyclesPerStep / stepSeconds;
 }
 
+/// @brief A synced delay tap's time from the program's tempo and clock divide, in its steps as
+///        the unit measures them (tools/compare delay_sync, run 80, tempo 120 in sixteenths): 156 -
+///        160 two, one, a half, a quarter, an eighth of a step and 151 - 155 four (the longest the
+///        line holds), 161 - 166 the dotted half as long again - six, six, three, one and a half,
+///        three quarters, three eighths. Every time read some 10 % long against tempo 120's 125 ms
+///        step (555 ms for four, 275 for two), so the step is taken as 1.1 of the tempo's.
+void syncDelay(DelayTap& t, int tempo, int divide) {
+    if (t.syncSetting <= 150) return;
+    static constexpr float steps[16] = {4, 4, 4, 4, 4, 2, 1, 0.5f, 0.25f, 0.125f, 6, 6, 3, 1.5f, 0.75f, 0.375f};
+    static constexpr float ticks[13] = {48, 24, 12, 12, 12, 8, 6, 6, 6, 4, 3, 2, 1};
+    const float stepSeconds = 1.1f * ticks[divide < 0 ? 0 : (divide > 12 ? 12 : divide)] * 60.0f / (24.0f * static_cast<float>(tempo));
+    const int i = (t.syncSetting > 166 ? 166 : t.syncSetting) - 151;
+    t.timeSeconds = std::fmin(steps[i] * stepSeconds, 1.0f);
+}
+
 void lfo(LfoPatch& l, int field, int v) {
     switch (field) {
         case 0:
@@ -214,7 +229,7 @@ void applyProgramParam(Patch& p, int number, int value) {
         case 32: p.feedback.semitone = static_cast<float>(v); break;
         case 33: p.feedback.amount = unit(v, 100); break;
         case 34: p.feedback.grunge = v != 0; break;
-        case 35: p.delay.tap[0].timeSeconds = delaySeconds(v); break;
+        case 35: p.delay.tap[0].timeSeconds = delaySeconds(v); p.delay.tap[0].syncSetting = v > 150 ? v : 0; break;
         case 36: p.delay.tap[0].level = unit(v, 100); break;
         case 37: p.delay.feedbackToDelay = unit(v, 100); break;
         // Feedback 2 returns to the filter at under half the level Feedback 1 writes back: with the
@@ -264,9 +279,9 @@ void applyProgramParam(Patch& p, int number, int value) {
             break;
         }
         case 89: p.vcaEnv.velocity = unit(v, 100); break;
-        case 99: p.delay.tap[1].timeSeconds = delaySeconds(v); break;
+        case 99: p.delay.tap[1].timeSeconds = delaySeconds(v); p.delay.tap[1].syncSetting = v > 150 ? v : 0; break;
         case 100: p.delay.tap[1].level = unit(v, 100); break;
-        case 101: p.delay.tap[2].timeSeconds = delaySeconds(v); break;
+        case 101: p.delay.tap[2].timeSeconds = delaySeconds(v); p.delay.tap[2].syncSetting = v > 150 ? v : 0; break;
         case 102: p.delay.tap[2].level = unit(v, 100); break;
         case 103:   // 0 - 99 after the amplifier, 100 - 199 on the input
             p.distortionPlace = v >= 100 ? DistortionPlace::beforeFilter : DistortionPlace::afterAmplifier;
@@ -284,6 +299,9 @@ void applyProgramParam(Patch& p, int number, int value) {
     // a synced LFO counts the program's steps: its rate follows the tempo and the clock divide
     if (number == 40 || number == 44 || number == 104 || number == 108 || number == 66 || number == 67)
         for (LfoPatch& l : p.lfo) syncLfo(l, p.tempo, p.clockDivide);
+    // ... and so does a synced delay tap
+    if (number == 35 || number == 99 || number == 101 || number == 66 || number == 67)
+        for (DelayTap& t : p.delay.tap) syncDelay(t, p.tempo, p.clockDivide);
     // 114 - 127: the routes with a fixed source, an amount and a destination each
     if (number >= 114 && number <= 127) {
         static constexpr ModSource fixed[7] = {ModSource::externalPeak, ModSource::externalFollower, ModSource::velocity,

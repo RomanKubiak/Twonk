@@ -1,0 +1,192 @@
+{
+ "inputs": {
+  "teensy": 0,
+  "evolver": 1
+ },
+ "offsets": {
+  "teensy": 0,
+  "evolver": 0
+ },
+ "noise": [
+  9.819155579216339e-05,
+  0.0002920757476790477
+ ],
+ "results": [
+  {
+   "test": "delay_sync",
+   "label": "Delay 1 Time synced (tempo 120, 16ths)",
+   "value": 151,
+   "teensy": {
+    "timing": 865.0
+   },
+   "evolver": {
+    "timing": 305.0
+   }
+  },
+  {
+   "test": "delay_sync",
+   "label": "Delay 1 Time synced (tempo 120, 16ths)",
+   "value": 152,
+   "teensy": {
+    "timing": 310.0
+   },
+   "evolver": {
+    "timing": 305.0
+   }
+  },
+  {
+   "test": "delay_sync",
+   "label": "Delay 1 Time synced (tempo 120, 16ths)",
+   "value": 153,
+   "teensy": {
+    "timing": 865.0
+   },
+   "evolver": {
+    "timing": 315.0
+   }
+  },
+  {
+   "test": "delay_sync",
+   "label": "Delay 1 Time synced (tempo 120, 16ths)",
+   "value": 154,
+   "teensy": {
+    "timing": 305.0
+   },
+   "evolver": {
+    "timing": 310.0
+   }
+  },
+  {
+   "test": "delay_sync",
+   "label": "Delay 1 Time synced (tempo 120, 16ths)",
+   "value": 155,
+   "teensy": {
+    "timing": 310.0
+   },
+   "evolver": {
+    "timing": 305.0
+   }
+  },
+  {
+   "test": "delay_sync",
+   "label": "Delay 1 Time synced (tempo 120, 16ths)",
+   "value": 156,
+   "teensy": {
+    "timing": 590.0
+   },
+   "evolver": {
+    "timing": 300.0
+   }
+  },
+  {
+   "test": "delay_sync",
+   "label": "Delay 1 Time synced (tempo 120, 16ths)",
+   "value": 157,
+   "teensy": {
+    "timing": 310.0
+   },
+   "evolver": {
+    "timing": 310.0
+   }
+  },
+  {
+   "test": "delay_sync",
+   "label": "Delay 1 Time synced (tempo 120, 16ths)",
+   "value": 158,
+   "teensy": {
+    "timing": 310.0
+   },
+   "evolver": {
+    "timing": 300.0
+   }
+  },
+  {
+   "test": "delay_sync",
+   "label": "Delay 1 Time synced (tempo 120, 16ths)",
+   "value": 159,
+   "teensy": {
+    "timing": 345.0
+   },
+   "evolver": {
+    "timing": 300.0
+   }
+  },
+  {
+   "test": "delay_sync",
+   "label": "Delay 1 Time synced (tempo 120, 16ths)",
+   "value": 160,
+   "teensy": {
+    "timing": 315.0
+   },
+   "evolver": {
+    "timing": 310.0
+   }
+  },
+  {
+   "test": "delay_sync",
+   "label": "Delay 1 Time synced (tempo 120, 16ths)",
+   "value": 161,
+   "teensy": {
+    "timing": 1135.0
+   },
+   "evolver": {
+    "timing": 300.0
+   }
+  },
+  {
+   "test": "delay_sync",
+   "label": "Delay 1 Time synced (tempo 120, 16ths)",
+   "value": 162,
+   "teensy": {
+    "timing": 310.0
+   },
+   "evolver": {
+    "timing": 310.0
+   }
+  },
+  {
+   "test": "delay_sync",
+   "label": "Delay 1 Time synced (tempo 120, 16ths)",
+   "value": 163,
+   "teensy": {
+    "timing": 310.0
+   },
+   "evolver": {
+    "timing": 305.0
+   }
+  },
+  {
+   "test": "delay_sync",
+   "label": "Delay 1 Time synced (tempo 120, 16ths)",
+   "value": 164,
+   "teensy": {
+    "timing": 515.0
+   },
+   "evolver": {
+    "timing": 300.0
+   }
+  },
+  {
+   "test": "delay_sync",
+   "label": "Delay 1 Time synced (tempo 120, 16ths)",
+   "value": 165,
+   "teensy": {
+    "timing": 310.0
+   },
+   "evolver": {
+    "timing": 310.0
+   }
+  },
+  {
+   "test": "delay_sync",
+   "label": "Delay 1 Time synced (tempo 120, 16ths)",
+   "value": 166,
+   "teensy": {
+    "timing": 360.0
+   },
+   "evolver": {
+    "timing": 305.0
+   }
+  }
+ ]
+}
