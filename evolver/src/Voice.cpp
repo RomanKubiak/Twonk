@@ -230,6 +230,10 @@ Voice::Controls Voice::updateControls(int frames) {
     sources.set(ModSource::externalPeak, external.peak());
     sources.set(ModSource::externalFollower, external.follower());
     sources.set(ModSource::noise, noise());
+    // oscillators 3 and 4 as sources: their latest sample, taken each control block (the manual:
+    // destinations "not able to keep up with audio mod, but it's fun anyway")
+    sources.set(ModSource::osc3, lastDigital[0]);
+    sources.set(ModSource::osc4, lastDigital[1]);
 
     // --- run every routing --------------------------------------------------
     matrix.clear();
