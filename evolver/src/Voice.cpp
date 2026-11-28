@@ -360,25 +360,25 @@ Voice::Controls Voice::updateControls(int frames) {
                     + envAmp * (patchData.vcaLevel + matrix.at(ModDest::env2Amount));   // Env 2 amount, as Env 1's
     c.vca = vca < 0.0f ? 0.0f : (vca > 1.0f ? 1.0f : vca);
 
-    // Output Pan: each channel panned (equal power) to its side by the setting's width - St1
-    // fully, St2 mostly, St3 somewhat, mono centred, the reverse settings crossed - and the
-    // pan modulation moves both. The tuned loop is taken after this, so the setting decides
-    // what feeds back where, as the manual says.
-    static constexpr float width[7] = {1.0f, 2.0f / 3.0f, 1.0f / 3.0f, 0.0f, -1.0f / 3.0f, -2.0f / 3.0f, -1.0f};
-    const float w = width[patchData.outputPan < 0 ? 0 : (patchData.outputPan > 6 ? 6 : patchData.outputPan)];
-    // pan modulation moves the image and narrows it as it goes: fully one way, both channels
-    // are there (a voice panned hard left is silent on the right)
-    const float pan = patchData.pan + matrix.at(ModDest::pan);
-    const float shift = pan < -1.0f ? -1.0f : (pan > 1.0f ? 1.0f : pan);
-    const float spread = w * (1.0f - std::fabs(shift));
-    const auto place = [](float at, float& toLeft, float& toRight) {
-        const float p = at < -1.0f ? -1.0f : (at > 1.0f ? 1.0f : at);
-        const float angle = (p + 1.0f) * 0.78539816f;   // 0 .. pi/2
-        toLeft = std::cos(angle);
-        toRight = std::sin(angle);
+    // Output Pan: each channel placed between the outputs with a linear law (mono is -6 dB a
+    // side), the left channel this far to the right for St1 .. rs1 and the right channel the
+    // mirror; pan modulation slides both the same way, positive to the left, clipping at the
+    // ends without narrowing (tools/compare pan_out, pan_mod, run 85). The tuned loop is taken
+    // after this, so the setting decides what feeds back where, as the manual says.
+    static constexpr float toRight[7] = {0.0f, 0.30f, 0.40f, 0.50f, 0.60f, 0.70f, 1.0f};
+    const float base = toRight[patchData.outputPan < 0 ? 0 : (patchData.outputPan > 6 ? 6 : patchData.outputPan)];
+    // the slide against the modulation: 0.76 of it up to 0.525 (amount 66 at velocity 100: a
+    // fifth of the way for 33, two fifths for 66), steeper beyond (0.78 of the way at 99)
+    const float panMod = matrix.at(ModDest::pan), panSize = std::fabs(panMod);
+    const float slideSize = panSize <= 0.525f ? 0.76f * panSize : 0.40f + 1.45f * (panSize - 0.525f);
+    const float slide = patchData.pan + (panMod > 0.0f ? -slideSize : slideSize);   // pan: -1 hard left
+    const auto place = [](float at, float& toLeft, float& toRight_) {
+        const float p = at < 0.0f ? 0.0f : (at > 1.0f ? 1.0f : at);
+        toLeft = 1.0f - p;
+        toRight_ = p;
     };
-    place(shift - spread, c.panLeft, c.leftToRight);
-    place(shift + spread, c.rightToLeft, c.panRight);
+    place(base + slide, c.panLeft, c.leftToRight);
+    place(1.0f - base + slide, c.rightToLeft, c.panRight);
     return c;
 }
 

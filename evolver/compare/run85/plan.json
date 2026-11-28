@@ -1,0 +1,456 @@
+{
+ "segments": [
+  {
+   "test": "pan_out",
+   "label": "Output Pan, osc 1 alone (L and R)",
+   "value": 0,
+   "on": 1130,
+   "off": 1830,
+   "ports": [
+    1
+   ],
+   "end": 2080,
+   "metric": null
+  },
+  {
+   "test": "pan_out",
+   "label": "Output Pan, osc 1 alone (L and R)",
+   "value": 1,
+   "on": 2160,
+   "off": 2860,
+   "ports": [
+    1
+   ],
+   "end": 3110,
+   "metric": null
+  },
+  {
+   "test": "pan_out",
+   "label": "Output Pan, osc 1 alone (L and R)",
+   "value": 2,
+   "on": 3190,
+   "off": 3890,
+   "ports": [
+    1
+   ],
+   "end": 4140,
+   "metric": null
+  },
+  {
+   "test": "pan_out",
+   "label": "Output Pan, osc 1 alone (L and R)",
+   "value": 3,
+   "on": 4220,
+   "off": 4920,
+   "ports": [
+    1
+   ],
+   "end": 5170,
+   "metric": null
+  },
+  {
+   "test": "pan_out",
+   "label": "Output Pan, osc 1 alone (L and R)",
+   "value": 4,
+   "on": 5250,
+   "off": 5950,
+   "ports": [
+    1
+   ],
+   "end": 6200,
+   "metric": null
+  },
+  {
+   "test": "pan_out",
+   "label": "Output Pan, osc 1 alone (L and R)",
+   "value": 5,
+   "on": 6280,
+   "off": 6980,
+   "ports": [
+    1
+   ],
+   "end": 7230,
+   "metric": null
+  },
+  {
+   "test": "pan_out",
+   "label": "Output Pan, osc 1 alone (L and R)",
+   "value": 6,
+   "on": 7310,
+   "off": 8010,
+   "ports": [
+    1
+   ],
+   "end": 8260,
+   "metric": null
+  },
+  {
+   "test": "pan_mod",
+   "label": "Pan from velocity (L and R)",
+   "value": 3000,
+   "on": 9190,
+   "off": 9890,
+   "ports": [
+    1
+   ],
+   "end": 10140,
+   "metric": null
+  },
+  {
+   "test": "pan_mod",
+   "label": "Pan from velocity (L and R)",
+   "value": 3033,
+   "on": 10220,
+   "off": 10920,
+   "ports": [
+    1
+   ],
+   "end": 11170,
+   "metric": null
+  },
+  {
+   "test": "pan_mod",
+   "label": "Pan from velocity (L and R)",
+   "value": 3066,
+   "on": 11250,
+   "off": 11950,
+   "ports": [
+    1
+   ],
+   "end": 12200,
+   "metric": null
+  },
+  {
+   "test": "pan_mod",
+   "label": "Pan from velocity (L and R)",
+   "value": 3099,
+   "on": 12280,
+   "off": 12980,
+   "ports": [
+    1
+   ],
+   "end": 13230,
+   "metric": null
+  },
+  {
+   "test": "pan_mod",
+   "label": "Pan from velocity (L and R)",
+   "value": 3132,
+   "on": 13310,
+   "off": 14010,
+   "ports": [
+    1
+   ],
+   "end": 14260,
+   "metric": null
+  },
+  {
+   "test": "pan_mod",
+   "label": "Pan from velocity (L and R)",
+   "value": 3165,
+   "on": 14340,
+   "off": 15040,
+   "ports": [
+    1
+   ],
+   "end": 15290,
+   "metric": null
+  },
+  {
+   "test": "pan_mod",
+   "label": "Pan from velocity (L and R)",
+   "value": 3198,
+   "on": 15370,
+   "off": 16070,
+   "ports": [
+    1
+   ],
+   "end": 16320,
+   "metric": null
+  },
+  {
+   "test": "pan_mod",
+   "label": "Pan from velocity (L and R)",
+   "value": 0,
+   "on": 16750,
+   "off": 17450,
+   "ports": [
+    1
+   ],
+   "end": 17700,
+   "metric": null
+  },
+  {
+   "test": "pan_mod",
+   "label": "Pan from velocity (L and R)",
+   "value": 33,
+   "on": 17780,
+   "off": 18480,
+   "ports": [
+    1
+   ],
+   "end": 18730,
+   "metric": null
+  },
+  {
+   "test": "pan_mod",
+   "label": "Pan from velocity (L and R)",
+   "value": 66,
+   "on": 18810,
+   "off": 19510,
+   "ports": [
+    1
+   ],
+   "end": 19760,
+   "metric": null
+  },
+  {
+   "test": "pan_mod",
+   "label": "Pan from velocity (L and R)",
+   "value": 99,
+   "on": 19840,
+   "off": 20540,
+   "ports": [
+    1
+   ],
+   "end": 20790,
+   "metric": null
+  },
+  {
+   "test": "pan_mod",
+   "label": "Pan from velocity (L and R)",
+   "value": 132,
+   "on": 20870,
+   "off": 21570,
+   "ports": [
+    1
+   ],
+   "end": 21820,
+   "metric": null
+  },
+  {
+   "test": "pan_mod",
+   "label": "Pan from velocity (L and R)",
+   "value": 165,
+   "on": 21900,
+   "off": 22600,
+   "ports": [
+    1
+   ],
+   "end": 22850,
+   "metric": null
+  },
+  {
+   "test": "pan_mod",
+   "label": "Pan from velocity (L and R)",
+   "value": 198,
+   "on": 22930,
+   "off": 23630,
+   "ports": [
+    1
+   ],
+   "end": 23880,
+   "metric": null
+  }
+ ],
+ "tests": [
+  "pan_out",
+  "pan_mod"
+ ],
+ "duration": 27,
+ "base": [
+  36,
+  50,
+  0,
+  50,
+  36,
+  50,
+  0,
+  50,
+  36,
+  50,
+  0,
+  0,
+  36,
+  50,
+  0,
+  0,
+  164,
+  99,
+  0,
+  50,
+  50,
+  30,
+  0,
+  0,
+  0,
+  100,
+  0,
+  50,
+  100,
+  10,
+  0,
+  80,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  50,
+  50,
+  30,
+  0,
+  37,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  120,
+  6,
+  0,
+  0,
+  2,
+  4,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  99,
+  0,
+  0,
+  99,
+  0,
+  50,
+  0,
+  50,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "when": "2026-11-28 19:24"
+}

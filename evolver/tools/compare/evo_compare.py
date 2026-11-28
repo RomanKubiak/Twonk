@@ -893,6 +893,27 @@ def input_check(s):
 # Filter Audio Mod's base: two saws, a low cutoff, each filter its own side (Output Pan St1)
 AUDIO_MOD = {"Filter Frequency": 60, "Resonance": 0, "Filter Env Amount": 99, "Output Pan": 0}
 
+PAN_BASE = {"Key Off / Transpose": 1, "Osc 2 Level": 0, "Filter Env Amount": 99, "Filter Frequency": 120}
+
+@test
+def pan_out(s):
+    """Output Pan 0 - 6 (St1 St2 St3 mono rs3 rs2 rs1) with osc 1 alone - the left filter's
+    signal only - 131 Hz saw (values: the setting), L and R of the Evolver."""
+    s.one(EVO, edit_buffer(base_program(**PAN_BASE)), 350)
+    for v in range(7):
+        s.one(EVO, param("Output Pan", v), 80)
+        s.note("pan_out", "Output Pan, osc 1 alone (L and R)", v, 700, 250, ports=(EVO,))
+
+@test
+def pan_mod(s):
+    """Pan modulation from velocity (Velocity Destination 25 Pan, velocity 100), amount -99 .. +99,
+    under Output Pan mono and St1, osc 1 alone (values: setting * 1000 + amount + 99)."""
+    for op in (3, 0):
+        s.one(EVO, edit_buffer(base_program(**dict(PAN_BASE, **{"Output Pan": op, "Velocity Destination": 25}))), 350)
+        for amt in (0, 33, 66, 99, 132, 165, 198):
+            s.one(EVO, param("Velocity Amount", amt), 80)
+            s.note("pan_mod", "Pan from velocity (L and R)", op * 1000 + amt, 700, 250, ports=(EVO,))
+
 @test
 def audio_mod2(s):
     """Filter Audio Mod 0 - 100 under a 131 Hz pair of saws (Key Off / Transpose 1), cutoff 30, 60
