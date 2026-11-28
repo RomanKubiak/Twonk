@@ -141,6 +141,10 @@ public:
     bool trackOn(int t) const { return edit.track[static_cast<std::size_t>(t)].on; }
     bool stepOn(int t, int s) const { return edit.track[static_cast<std::size_t>(t)].step[static_cast<std::size_t>(s)]; }
     int playingStep(int t) const { return shownStep[static_cast<std::size_t>(t)]; }   ///< -1 when stopped
+    int songStepPlaying() const { return songPos; }   ///< the song step playing, from 1 (0: none yet)
+    int songLength() const { return static_cast<int>(songEdit.steps.size()); }
+    int repeatsToGo() const { return repeatsLeft; }
+    const Pattern& editView() const { return edit; }   ///< the edit buffer, read-only (for the screen)
     bool stepEditing(int t, int s) const;   ///< the step being edited (its LED blinks fast)
     bool recordPosition(int t, int s) const;   ///< record step's next place (its LED blinks slowly)
     int currentPattern() const { return patternNumber; }   ///< 0 - 127

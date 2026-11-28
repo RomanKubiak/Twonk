@@ -12,7 +12,6 @@
 namespace {
 ImU32 rgb(int r, int g, int b, int a = 255) { return IM_COL32(r, g, b, a); }
 const ImU32 ink = IM_COL32(30, 32, 36, 255);          // the panel's black print
-const ImU32 ledOn = IM_COL32(255, 40, 40, 255), ledOff = IM_COL32(90, 30, 30, 255);
 const ImU32 capInk = IM_COL32(235, 235, 238, 255);    // the names printed on the caps
 }  // namespace
 
@@ -51,17 +50,25 @@ void SchaltwerkView::section(ImVec2 a, ImVec2 b, const char* title, bool titleBe
     dl->AddText(font, fs, ImVec2(x, y - t.y * 0.5f), ink, title);
 }
 
-bool SchaltwerkView::button(const char* id, ImVec2 c, ImVec2 s, int led, bool ledAbove, const char* capText)
+bool SchaltwerkView::button(const char* id, ImVec2 c, ImVec2 s, int led, bool playing, const char* capText)
 {
-    const float ledRoom = ledAbove && led >= 0 ? s.y * 0.45f : 0.0f;
-    ImGui::SetCursorScreenPos(ImVec2(c.x - s.x * 0.5f, c.y - s.y * 0.5f - ledRoom));
-    const bool pressed = ImGui::InvisibleButton(id, ImVec2(s.x, s.y + ledRoom));
+    ImGui::SetCursorScreenPos(ImVec2(c.x - s.x * 0.5f, c.y - s.y * 0.5f));
+    const bool pressed = ImGui::InvisibleButton(id, s);
     const bool down = ImGui::IsItemActive();
-    // the cap: black, square, a little light on its top edge, pushed in while held
+    // the cap lights up itself: red when on, a dim red half way, black when off; pushed in while held
     const ImVec2 a(c.x - s.x * 0.5f, c.y - s.y * 0.5f), b(c.x + s.x * 0.5f, c.y + s.y * 0.5f);
-    dl->AddRectFilled(ImVec2(a.x + Theme::px(1), a.y + Theme::px(1.5f)), ImVec2(b.x + Theme::px(1), b.y + Theme::px(1.5f)), rgb(0, 0, 0, 70), Theme::px(1.5f));
-    dl->AddRectFilled(a, b, down ? rgb(8, 8, 9) : rgb(22, 22, 24), Theme::px(1.5f));
-    if (!down) dl->AddLine(ImVec2(a.x + Theme::px(1.5f), a.y + Theme::px(1)), ImVec2(b.x - Theme::px(1.5f), a.y + Theme::px(1)), rgb(90, 90, 96), std::max(1.0f, Theme::px(0.8f)));
+    dl->AddRectFilled(ImVec2(a.x + Theme::px(1), a.y + Theme::px(1.5f)), ImVec2(b.x + Theme::px(1), b.y + Theme::px(1.5f)), rgb(0, 0, 0, 70), Theme::px(2));
+    ImU32 face = down ? rgb(8, 8, 9) : rgb(24, 24, 27);
+    if (led == 1) face = down ? rgb(170, 20, 20) : rgb(225, 38, 34);
+    else if (led == 2) face = down ? rgb(90, 18, 18) : rgb(120, 30, 30);
+    if (led == 1) dl->AddRectFilled(ImVec2(a.x - Theme::px(2), a.y - Theme::px(2)), ImVec2(b.x + Theme::px(2), b.y + Theme::px(2)), rgb(255, 60, 50, 55), Theme::px(4));   // its glow
+    dl->AddRectFilled(a, b, face, Theme::px(2));
+    if (!down) dl->AddLine(ImVec2(a.x + Theme::px(2), a.y + Theme::px(1)), ImVec2(b.x - Theme::px(2), a.y + Theme::px(1)),
+                           led == 1 ? rgb(255, 150, 140) : rgb(90, 90, 96), std::max(1.0f, Theme::px(0.8f)));
+    if (playing) {   // the step the track is on: framed bright, so the run can be followed
+        dl->AddRect(ImVec2(a.x - Theme::px(2), a.y - Theme::px(2)), ImVec2(b.x + Theme::px(2), b.y + Theme::px(2)), rgb(255, 255, 255), Theme::px(3), Theme::px(2.2f));
+        dl->AddRectFilled(ImVec2(a.x + Theme::px(2), b.y - Theme::px(3)), ImVec2(b.x - Theme::px(2), b.y - Theme::px(1)), rgb(255, 255, 255, 220), Theme::px(1));
+    }
     if (capText && *capText) {   // its name on it, as large as the cap allows
         ImFont* font = ImGui::GetFont();
         float fs = std::min(Theme::px(11.0f), s.y * 0.78f);
@@ -70,15 +77,34 @@ bool SchaltwerkView::button(const char* id, ImVec2 c, ImVec2 s, int led, bool le
             fs *= (s.x - Theme::px(3)) / t.x;
             t = font->CalcTextSizeA(fs, 1e9f, 0.0f, capText);
         }
-        dl->AddText(font, fs, ImVec2(c.x - t.x * 0.5f, c.y - t.y * 0.5f), capInk, capText);
-    }
-    if (led >= 0 && ledAbove) {   // its LED: a little red rectangle above it
-        const float lw = s.x * 0.42f, lh = std::max(Theme::px(2.5f), s.y * 0.2f);
-        const ImVec2 l0(c.x - lw * 0.5f, a.y - s.y * 0.12f - lh), l1(c.x + lw * 0.5f, a.y - s.y * 0.12f);
-        if (led == 1) dl->AddRectFilled(ImVec2(l0.x - Theme::px(2), l0.y - Theme::px(2)), ImVec2(l1.x + Theme::px(2), l1.y + Theme::px(2)), rgb(255, 60, 60, 60), Theme::px(2));
-        dl->AddRectFilled(l0, l1, led == 1 ? ledOn : led == 2 ? rgb(170, 40, 40) : ledOff, Theme::px(1));
+        dl->AddText(font, fs, ImVec2(c.x - t.x * 0.5f, c.y - t.y * 0.5f), led == 1 ? rgb(255, 255, 255) : capInk, capText);
     }
     return pressed;
+}
+
+void SchaltwerkView::drawStatus(ImVec2 a, ImVec2 b)
+{
+    // what is going on, where the panel had only its name: the pattern (and the one waiting),
+    // the song and its step, the tempo, running or stopped
+    dl->AddRectFilled(a, b, rgb(32, 34, 38), Theme::px(3));
+    const float h = b.y - a.y, x = a.x + Theme::px(6);
+    const auto patternName = [](int n) {
+        char t[8];
+        std::snprintf(t, sizeof t, "%c%02d", 'A' + n / Schaltwerk::perBank, n % Schaltwerk::perBank + 1);
+        return std::string(t);
+    };
+    std::string line1 = "PATTERN " + patternName(sw.currentPattern());
+    if (sw.pendingPattern() >= 0) line1 += "  >  " + patternName(sw.pendingPattern());
+    label(ImVec2(x, a.y + h * 0.22f), line1.c_str(), 12.0f, rgb(255, 210, 110), true);
+    char line2[64];
+    if (sw.songMode())
+        std::snprintf(line2, sizeof line2, "SONG %d   STEP %d / %d   x%d", sw.currentSong() + 1, std::max(1, sw.songStepPlaying()), sw.songLength(), sw.repeatsToGo());
+    else
+        std::snprintf(line2, sizeof line2, "NO SONG (pattern mode)");
+    label(ImVec2(x, a.y + h * 0.5f), line2, 10.5f, rgb(220, 222, 228), true);
+    char line3[64];
+    std::snprintf(line3, sizeof line3, "%d BPM%s   %s", sw.tempo(), sw.masterTempo() ? " (MASTER)" : "", sw.running() ? "RUNNING" : "STOPPED");
+    label(ImVec2(x, a.y + h * 0.78f), line3, 10.5f, sw.running() ? rgb(140, 230, 140) : rgb(200, 150, 150), true);
 }
 
 void SchaltwerkView::drawEncoder(ImVec2 c, float r)
@@ -231,10 +257,10 @@ void SchaltwerkView::draw(ImVec2 pos, ImVec2 size)
     const float bottomH = std::max(Theme::px(124), H * 0.40f);
     const float R = (H - bottomH - Theme::px(10)) / 9.0f;   // eight tracks and the bank row
     const float C = W / 23.4f;                               // pattern block 4, track 2, steps 16, the number
-    const ImVec2 bs(C * 0.7f, R * 0.56f);                     // a step button
+    const ImVec2 bs(C * 0.78f, R * 0.8f);                     // a step button: lit itself, so it can take the row
     const float gridTop = p0.y + m + Theme::px(8);
     const float patX = p0.x + m + Theme::px(3), trkX = patX + 4.0f * C + Theme::px(6), stepX = trkX + 2.0f * C + Theme::px(4);
-    const auto rowY = [&](int r) { return gridTop + R * (static_cast<float>(r) + 0.62f); };
+    const auto rowY = [&](int r) { return gridTop + R * (static_cast<float>(r) + 0.5f); };
     char num[8];
 
     // --- PATTERN: four to a row beside the tracks, their numbers on the caps ---------------------
@@ -245,7 +271,7 @@ void SchaltwerkView::draw(ImVec2 pos, ImVec2 size)
         const int led = n == sw.currentPattern() ? 1 : (n == sw.pendingPattern() && blink(3.0)) ? 1 : 0;
         std::snprintf(num, sizeof num, "%d", k + 1);
         ImGui::PushID(300 + k);
-        if (button("pat", c, bs, led, true, num)) sw.pressPattern(k);
+        if (button("pat", c, bs, led, false, num)) sw.pressPattern(k);
         ImGui::PopID();
     }
     // --- TRACK: eight rows, ON and SELECT, sixteen steps ----------------------------------------
@@ -255,16 +281,27 @@ void SchaltwerkView::draw(ImVec2 pos, ImVec2 size)
         if (t > 0) dl->AddLine(ImVec2(trkX - Theme::px(2), gridTop + R * static_cast<float>(t)), ImVec2(stepX + 16.0f * C + Theme::px(3), gridTop + R * static_cast<float>(t)),
                                rgb(70, 72, 78, 70), 1.0f);
         ImGui::PushID(400 + t);
-        if (button("on", ImVec2(trkX + C * 0.5f, y), bs, sw.trackOn(t) ? 1 : 0, true, "On")) sw.pressOn(t);
-        if (button("sel", ImVec2(trkX + C * 1.5f, y), bs, sw.trackSelected(t) ? 1 : 0, true, "Sel")) sw.pressSelect(t);
+        if (button("on", ImVec2(trkX + C * 0.5f, y), bs, sw.trackOn(t) ? 1 : 0, false, "On")) sw.pressOn(t);
+        if (button("sel", ImVec2(trkX + C * 1.5f, y), bs, sw.trackSelected(t) ? 1 : 0, false, "Sel")) sw.pressSelect(t);
+        // the run: the steps it plays between, shaded behind them, and how far along it is
+        const auto& tr = sw.editView().track[static_cast<std::size_t>(t)];
+        {
+            const auto colX = [&](int s) { return stepX + C * (static_cast<float>(s) + 0.5f) + (static_cast<float>(s / 4) - 1.5f) * Theme::px(1.5f); };
+            const float x0 = colX(tr.start - 1) - C * 0.48f, x1 = colX(tr.end - 1) + C * 0.48f;
+            dl->AddRectFilled(ImVec2(x0, y - R * 0.48f), ImVec2(x1, y + R * 0.48f), rgb(255, 255, 255, 38), Theme::px(2));
+            const int now = sw.playingStep(t);
+            if (now >= 0) {   // a bar under the row up to the step it is on
+                const float px1 = colX(now) + C * 0.4f;
+                dl->AddRectFilled(ImVec2(x0, y + R * 0.43f), ImVec2(px1, y + R * 0.5f), rgb(255, 255, 255, 170), Theme::px(1));
+            }
+        }
         for (int s = 0; s < Schaltwerk::stepCount; ++s) {
             const float x = stepX + C * (static_cast<float>(s) + 0.5f) + (static_cast<float>(s / 4) - 1.5f) * Theme::px(1.5f);
             int led = sw.stepOn(t, s) ? 1 : 0;
-            if (sw.playingStep(t) == s) led = led ? 2 : 1;                      // the running light
-            if (sw.stepEditing(t, s)) led = blink(6.0) ? 1 : 0;                 // the step being edited: fast
-            else if (sw.recordPosition(t, s)) led = blink(2.0) ? 1 : led;       // record step's place: slow
+            if (sw.stepEditing(t, s)) led = blink(6.0) ? 1 : 2;                 // the step being edited: fast
+            else if (sw.recordPosition(t, s)) led = blink(2.0) ? 2 : led;       // record step's place: slow
             ImGui::PushID(s);
-            if (button("step", ImVec2(x, y), bs, led)) sw.pressStep(t, s);
+            if (button("step", ImVec2(x, y), bs, led, sw.playingStep(t) == s)) sw.pressStep(t, s);
             ImGui::PopID();
         }
         ImGui::PopID();
@@ -290,26 +327,26 @@ void SchaltwerkView::draw(ImVec2 pos, ImVec2 size)
         static constexpr const char* bankNames[4] = {"A", "B", "C", "D"};
         for (int k = 0; k < 4; ++k) {
             ImGui::PushID(500 + k);
-            if (button("bank", ImVec2(at(k), y), bs, sw.currentBank() == k ? 1 : 0, true, bankNames[k])) sw.pressBank(k);
+            if (button("bank", ImVec2(at(k), y), bs, sw.currentBank() == k ? 1 : 0, false, bankNames[k])) sw.pressBank(k);
             ImGui::PopID();
         }
         static constexpr const char* linkNames[2] = {"1-2", "1-4"};
         for (int k = 0; k < 2; ++k) {
             ImGui::PushID(510 + k);
-            if (button("link", ImVec2(at(4 + k), y), bs, sw.linkLit(k) ? 1 : 0, true, linkNames[k])) sw.pressLink(k);
+            if (button("link", ImVec2(at(4 + k), y), bs, sw.linkLit(k) ? 1 : 0, false, linkNames[k])) sw.pressLink(k);
             ImGui::PopID();
         }
         static constexpr const char* songBanks[2] = {"SA", "SB"};
         for (int k = 0; k < 2; ++k) {
             ImGui::PushID(520 + k);
-            if (button("songbank", ImVec2(at(6 + k), y), bs, sw.songMode() && sw.songBankShown() == k ? 1 : 0, true, songBanks[k])) sw.pressSongBank(k);
+            if (button("songbank", ImVec2(at(6 + k), y), bs, sw.songMode() && sw.songBankShown() == k ? 1 : 0, false, songBanks[k])) sw.pressSongBank(k);
             ImGui::PopID();
         }
         for (int k = 0; k < 8; ++k) {
             ImGui::PushID(530 + k);
             const bool lit = sw.songMode() && sw.currentSong() == sw.songBankShown() * 8 + k;
             std::snprintf(num, sizeof num, "S%d", k + 1);
-            if (button("song", ImVec2(at(8 + k), y), bs, lit ? 1 : 0, true, num)) sw.pressSong(k);
+            if (button("song", ImVec2(at(8 + k), y), bs, lit ? 1 : 0, false, num)) sw.pressSong(k);
             ImGui::PopID();
         }
     }
@@ -319,17 +356,14 @@ void SchaltwerkView::draw(ImVec2 pos, ImVec2 size)
     {
         // left: the name, then START STOP CONT. / TEMPO CLIPBOARD OK, their names on the caps
         const float x0 = patX - Theme::px(3), x1 = trkX + 2.0f * C + Theme::px(34);
-        ImFont* font = ImGui::GetFont();
-        dl->AddText(font, Theme::px(13), ImVec2(x0 + Theme::px(4), by0 + Theme::px(3)), ink, "DOEPFER");
-        dl->AddText(font, Theme::px(18), ImVec2(x0 + Theme::px(4), by0 + Theme::px(16)), ink, "SCHALTWERK");
-        dl->AddText(font, Theme::px(18), ImVec2(x0 + Theme::px(4.8f), by0 + Theme::px(16)), ink, "SCHALTWERK");
-        const float ty0 = by0 + Theme::px(44);
-        section(ImVec2(x0, ty0 - Theme::px(6)), ImVec2(x1, by1), "");
-        const float tw = (x1 - x0) / 3.0f, th = (by1 - ty0) / 2.0f;
-        const ImVec2 ts(tw * 0.8f, std::min(Theme::px(22), th * 0.5f));
+        drawStatus(ImVec2(x0, by0 + Theme::px(2)), ImVec2(x1, by0 + Theme::px(46)));
+        const float ty0 = by0 + Theme::px(50), tby1 = by1 - Theme::px(11);
+        const float tw = (x1 - x0) / 3.0f, th = (tby1 - ty0) / 2.0f;
+        const ImVec2 ts(tw * 0.9f, th * 0.82f);
+        label(ImVec2(x0 + Theme::px(2), by1 - Theme::px(5)), "DOEPFER SCHALTWERK  -  MIDI TRIGGER SEQUENCER", 8.5f, rgb(70, 72, 78), true);
         static constexpr const char* names[6] = {"Start", "Stop", "Cont.", "Tempo", "Clipboard", "OK"};
         for (int k = 0; k < 6; ++k) {
-            const ImVec2 c(x0 + tw * (static_cast<float>(k % 3) + 0.5f), ty0 + th * (static_cast<float>(k / 3) + 0.62f));
+            const ImVec2 c(x0 + tw * (static_cast<float>(k % 3) + 0.5f), ty0 + th * (static_cast<float>(k / 3) + 0.5f));
             int led = 0;
             switch (k) {
                 case 0: led = sw.running() ? 1 : 0; break;
@@ -340,7 +374,7 @@ void SchaltwerkView::draw(ImVec2 pos, ImVec2 size)
                 default: led = 0; break;
             }
             ImGui::PushID(600 + k);
-            const bool pressed = button("tr", c, ts, k == 2 ? -1 : led, true, names[k]);
+            const bool pressed = button("tr", c, ts, k == 2 ? -1 : led, false, names[k]);
             ImGui::PopID();
             if (pressed) {
                 switch (k) {

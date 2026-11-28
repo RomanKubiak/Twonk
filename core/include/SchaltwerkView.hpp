@@ -20,9 +20,11 @@ public:
     void draw(ImVec2 pos, ImVec2 size);
 
 private:
-    /// @brief A black panel button with its LED above it (@p led: -1 none, 0 off, 1 lit, 2 dim)
-    ///        and @p capText printed on it; @return whether it was pressed.
-    bool button(const char* id, ImVec2 centre, ImVec2 size, int led, bool ledAbove = true, const char* capText = nullptr);
+    /// @brief A panel button that lights up itself (@p led: -1 plain black, 0 off, 1 lit red,
+    ///        2 dim red), @p capText printed on it, @p playing framed bright (the step the track is
+    ///        on); @return whether it was pressed.
+    bool button(const char* id, ImVec2 centre, ImVec2 size, int led, bool playing = false, const char* capText = nullptr);
+    void drawStatus(ImVec2 a, ImVec2 b);   ///< the pattern, the song, the tempo, running or not
     void label(ImVec2 centre, const char* text, float size, ImU32 colour = 0, bool left = false);
     void section(ImVec2 a, ImVec2 b, const char* title, bool titleBelow = false);
     void screw(ImVec2 c, float r);
