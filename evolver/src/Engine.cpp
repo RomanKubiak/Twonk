@@ -53,6 +53,7 @@ void Engine::setProgramParam(int number, int value) {
     for (Voice& voice : voices) applyProgramParam(voice.patch(), number, v);
     switch (number) {   // what the sequencer reads itself
         case 54: seq.setTrigger(v); break;
+        case 71: keyMode = v < 0 ? 0 : (v > 5 ? 5 : v); break;
         case 66: seq.setTempo(v); break;
         case 67: seq.setDivide(v); break;
         default: break;
@@ -153,24 +154,76 @@ void Engine::setExternalInput(const float* left, const float* right) {
     externalRight = right;
 }
 
+int Engine::chooseKey() const {
+    if (heldCount == 0) return -1;
+    int pick = held[static_cast<std::size_t>(heldCount - 1)];   // the last played
+    if (keyMode <= 1)
+        for (int i = 0; i < heldCount; ++i) pick = std::min<int>(pick, held[static_cast<std::size_t>(i)]);
+    else if (keyMode <= 3)
+        for (int i = 0; i < heldCount; ++i) pick = std::max<int>(pick, held[static_cast<std::size_t>(i)]);
+    return pick;
+}
+
 void Engine::noteOn(std::uint8_t note, std::uint8_t velocity) {
     if (velocity == 0) { noteOff(note); return; }
     const int at = chain.assign(note, velocity);
     if (at < 0 || at >= voiceCount) return;
     lastVelocity = velocity;
+    const bool keys = seq.keyDown();   // counts the key, and says whether keys gate the envelopes
+    if (voiceCount == 1) {   // a mono voice: Key Mode picks which held key it plays
+        for (int i = 0; i < heldCount; ++i)
+            if (held[static_cast<std::size_t>(i)] == note) {   // already held (a repeat): to the top
+                for (int k = i; k + 1 < heldCount; ++k) held[static_cast<std::size_t>(k)] = held[static_cast<std::size_t>(k + 1)],
+                                                         heldVelocity[static_cast<std::size_t>(k)] = heldVelocity[static_cast<std::size_t>(k + 1)];
+                --heldCount;
+                break;
+            }
+        if (heldCount < static_cast<int>(held.size())) {
+            held[static_cast<std::size_t>(heldCount)] = note;
+            heldVelocity[static_cast<std::size_t>(heldCount)] = velocity;
+            ++heldCount;
+        }
+        const int want = chooseKey();
+        if (heldCount > 1) {   // keys already down: legato unless the mode retriggers
+            if (want == voices[0].note() && want != note) return;   // the priority key stays
+            if (keyMode % 2 == 1 && keys) voices[0].noteOn(static_cast<std::uint8_t>(want), velocity);
+            else voices[0].setNote(static_cast<std::uint8_t>(want), velocity);
+            return;
+        }
+    }
     // Trigger Select: the key gates the envelopes, or only gives the steps their note
-    if (seq.keyDown()) voices[at].noteOn(note, velocity);
+    if (keys) voices[at].noteOn(note, velocity);
     else voices[at].setNote(note, velocity);
 }
 
 void Engine::noteOff(std::uint8_t note) {
     const int at = chain.release(note);
     if (at < 0 || at >= voiceCount) return;
+    if (voiceCount == 1) {
+        int i = 0;
+        while (i < heldCount && held[static_cast<std::size_t>(i)] != note) ++i;
+        if (i < heldCount) {
+            for (int k = i; k + 1 < heldCount; ++k) held[static_cast<std::size_t>(k)] = held[static_cast<std::size_t>(k + 1)],
+                                                     heldVelocity[static_cast<std::size_t>(k)] = heldVelocity[static_cast<std::size_t>(k + 1)];
+            --heldCount;
+        }
+        if (heldCount > 0) {   // keys still down: back to the one Key Mode wants, if this was it
+            seq.keyUp();
+            if (note != voices[0].note()) return;
+            const int want = chooseKey();
+            std::uint8_t vel = lastVelocity;
+            for (int k = 0; k < heldCount; ++k) if (held[static_cast<std::size_t>(k)] == want) vel = heldVelocity[static_cast<std::size_t>(k)];
+            if (keyMode % 2 == 1 && seq.keysTrigger()) voices[0].noteOn(static_cast<std::uint8_t>(want), vel);
+            else voices[0].setNote(static_cast<std::uint8_t>(want), vel);
+            return;
+        }
+    }
     seq.keyUp();
     if (seq.keysTrigger()) voices[at].noteOff(note);   // otherwise the step's gate ends it
 }
 
 void Engine::allNotesOff() {
+    heldCount = 0;
     for (Voice& v : voices) v.noteOff(v.note());
     chain.reset();
     seq.keysReleased();

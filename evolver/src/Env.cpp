@@ -29,6 +29,10 @@ void Env::configure(const EnvPatch& patch) {
     decayRate = patch.decay * fs > 1.0f ? 1.0f - std::exp(-1.0f / (patch.decay * fs)) : 1.0f;
     releaseRate = patch.release * fs > 1.0f ? 1.0f - std::exp(-1.0f / (patch.release * fs)) : 1.0f;
     sustainLevel = patch.sustain;
+    // linear (Exp/Lin Env): straight lines taking the time the curve takes to fall 20 dB
+    linear = patch.linear;
+    decayStep = patch.decay * fs * 2.3f > 1.0f ? 1.0f / (patch.decay * fs * 2.3f) : 1.0f;
+    releaseStep = patch.release * fs * 2.3f > 1.0f ? 1.0f / (patch.release * fs * 2.3f) : 1.0f;
 }
 
 void Env::gateOn(float velocity) {
@@ -55,14 +59,15 @@ float Env::tick() {
             if (level >= 1.0f) { level = 1.0f; stage = Stage::decay; }
             break;
         case Stage::decay:
-            level += (sustainLevel - level) * decayRate;
+            if (linear) level -= decayStep;
+            else level += (sustainLevel - level) * decayRate;
             if (level - sustainLevel < 1e-4f) { level = sustainLevel; stage = Stage::sustain; }
             break;
         case Stage::sustain:
             level = sustainLevel;
             break;
         case Stage::release:
-            level -= level * releaseRate;
+            level -= linear ? releaseStep : level * releaseRate;
             if (level < 1e-4f) { level = 0.0f; stage = Stage::idle; }   // -80 dB
             break;
     }

@@ -11,6 +11,7 @@
 #include "Wavetable.hpp"
 
 #include <cstddef>
+#include <array>
 #include <cstdint>
 
 namespace evolver {
@@ -133,6 +134,13 @@ private:
     PolyChain chain;
     Sequencer seq;
     std::uint8_t lastVelocity = 100;   ///< the last key's, for the steps it does not play
+    /// Key Mode (71): 0 low note first, 1 the same retriggering, 2 / 3 high, 4 / 5 the last played
+    /// (the default) - which held key a mono voice plays, and whether a change restarts its envelopes.
+    int keyMode = 4;
+    std::array<std::uint8_t, 16> held{};       ///< the keys held, in the order they went down
+    std::array<std::uint8_t, 16> heldVelocity{};
+    int heldCount = 0;
+    int chooseKey() const;                     ///< the held key Key Mode plays (-1: none)
     /// @brief One block of the sequencer: the rows' values to every voice, its steps' gates.
     void runSequencer();
     std::uint8_t programBytes[192] = {};   ///< the raw program: parameters 0 - 127, then the steps

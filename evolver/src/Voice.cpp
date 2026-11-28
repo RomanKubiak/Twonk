@@ -170,7 +170,12 @@ float Voice::renderDigital(int which, float increment) {
     switch (p.mode) {
         case DigitalMode::vsShape: {
             const float phase = digital[slot].advance(modulated);
-            value = waves != nullptr ? waves->sample(p.shape, phase) : 0.0f;
+            // Shape Mod: a sequence's step moves the waveshape on from the one set (by its 0 - 100)
+            int shape = p.shape;
+            if (p.shapeMod >= 1 && p.shapeMod <= 4)
+                shape += static_cast<int>(std::lround(sources.at(static_cast<ModSource>(static_cast<int>(ModSource::sequence1) + p.shapeMod - 1)) * 100.0f));
+            shape = shape < 0 ? 0 : (shape > 127 ? 127 : shape);
+            value = waves != nullptr ? waves->sample(shape, phase) : 0.0f;
             break;
         }
         case DigitalMode::ppgSweep:
@@ -471,8 +476,17 @@ void Voice::renderBlock(float* left, float* right, const float* externalLeft,
             sumRight += feedbackRight.process(loopTapRight);
 
 
-            float filteredLeft = lowpassLeft.process(sumLeft);
-            float filteredRight = lowpassRight.process(sumRight);
+            // Filter Audio Mod: the analog oscillators move the cutoffs at audio rate, osc 1 the left
+            // and osc 2 the right (the manual). How far a full amount reaches is not measured yet:
+            // four octaves for the oscillator's full swing is a guess.
+            float filteredLeft, filteredRight;
+            if (patchData.audioMod > 0.0f) {
+                filteredLeft = lowpassLeft.process(sumLeft, a1 * patchData.audioMod * 4.0f);
+                filteredRight = lowpassRight.process(sumRight, a2 * patchData.audioMod * 4.0f);
+            } else {
+                filteredLeft = lowpassLeft.process(sumLeft);
+                filteredRight = lowpassRight.process(sumRight);
+            }
 
             float outLeft = (filteredLeft * c.panLeft + filteredRight * c.rightToLeft) * c.vca;
             float outRight = (filteredLeft * c.leftToRight + filteredRight * c.panRight) * c.vca;

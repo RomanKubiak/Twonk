@@ -292,6 +292,10 @@ void applyProgramParam(Patch& p, int number, int value) {
         case 112: p.env3.delay = envelopeSeconds(v) - 0.001f; break;
         case 113: p.env3.velocity = unit(v, 100); break;
         case 70: p.bendRange = static_cast<float>(v); break;
+        case 74: p.osc[2].shapeMod = v; break;
+        case 78: p.osc[3].shapeMod = v; break;
+        case 82: p.audioMod = unit(v, 100); break;
+        case 88: p.filterEnv.linear = p.vcaEnv.linear = p.env3.linear = v != 0; break;
         case 66: p.tempo = v < 30 ? 30 : v; break;
         case 67: p.clockDivide = v; break;
         default: break;

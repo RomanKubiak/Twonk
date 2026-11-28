@@ -60,6 +60,7 @@ struct OscPatch {
     bool sync = false;          ///< oscillator 1 only: reset by oscillator 2
 
     std::uint8_t shape = 0;     ///< oscillators 3 and 4 in @ref DigitalMode::vsShape
+    int shapeMod = 0;           ///< Shape Mod (74 / 78): 0 off, 1 - 4 the sequence that moves the shape
     DigitalMode mode = DigitalMode::vsShape;
     std::uint8_t table = 0;     ///< PPG modes: which wavetable
     float wavePosition = 0.0f;  ///< PPG modes: 0..1 across that table's waves
@@ -78,6 +79,7 @@ struct EnvPatch {
     float release = 0.2f;       ///< seconds: the time constant of its fall to silence
     float amount = 1.0f;        ///< how far it moves its destination, -1..1
     float velocity = 0.0f;      ///< how much velocity scales @ref amount
+    bool linear = false;        ///< Exp/Lin Env (88): straight decay and release instead of curved
 };
 
 /// @brief One LFO, with the routing the hardware builds in for it.
@@ -161,6 +163,7 @@ struct Patch {
     /// destination.
     ModSlot controllerRoute[7];
     float bendRange = 2.0f;     ///< Pitch Wheel Range, semitones each way
+    float audioMod = 0.0f;      ///< Filter Audio Mod (82): osc 1 into the left cutoff, osc 2 the right, 0..1
 
     float vcaLevel = 0.8f;      ///< 0..1: VCA Env Amount, how far the envelope opens the amplifier
     float vcaBase = 0.0f;       ///< 0..1: VCA Level, where the amplifier sits with no envelope (a drone)

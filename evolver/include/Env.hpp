@@ -50,6 +50,8 @@ private:
     float decayRate = 1.0f;     ///< share of the way to sustain covered each sample
     float releaseRate = 1.0f;   ///< share of the level lost each sample
     float sustainLevel = 0.7f;
+    bool linear = false;        ///< Exp/Lin Env: straight segments
+    float decayStep = 0.0f, releaseStep = 0.0f;   ///< linear: the fall a sample (of the whole range)
 };
 
 }  // namespace evolver

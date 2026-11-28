@@ -43,11 +43,15 @@ public:
     /// @param in the input sample.
     /// @return the filtered sample.
     float process(float in);
+    /// @brief The same with the cutoff moved @p octaves this sample (Filter Audio Mod).
+    float process(float in, float octaves);
 
 private:
     float fs = 44100.0f;
     float g = 0.5f;             ///< one-pole gain G = tan(pi fc / fs) / (1 + tan(...))
     float beta = 0.5f;          ///< 1 / (1 + tan(pi fc / fs)): how much of a section's state reaches its output
+    float warped = 1.0f;        ///< tan(pi fc / fs), for the audio-rate cutoff
+    float maxWarped = 1.0f;     ///< tan at the highest cutoff it allows
     float k = 0.0f;             ///< feedback depth
     float normalise = 1.0f;     ///< make-up for what the feedback takes away
     bool fourPole = true;

@@ -41,6 +41,8 @@ void Filter::setCoeffs(float cutoffHz, float resonance, FilterPoles poles) {
     const float nyquist = fs * 0.45f;
     const float fc = cutoffHz < 10.0f ? 10.0f : (cutoffHz > nyquist ? nyquist : cutoffHz);
     const float gw = std::tan(3.14159265f * fc / fs);   // prewarped: the ladder tunes to fc exactly
+    warped = gw;
+    maxWarped = std::tan(3.14159265f * 0.45f);
     g = gw / (1.0f + gw);
     beta = 1.0f / (1.0f + gw);
     fourPole = poles == FilterPoles::twentyFourDb;
@@ -51,6 +53,20 @@ void Filter::setCoeffs(float cutoffHz, float resonance, FilterPoles poles) {
     const float r = fc / 17000.0f, r2 = r * r;
     k /= 1.0f + r2 * r2;
     normalise = 1.0f + k * makeUpPerK;
+}
+
+float Filter::process(float in, float octaves) {
+    // the cutoff moved this sample: tan(pi fc / fs) scaled as the frequency is (exact well below
+    // Nyquist, where the audio modulation lives), the ladder run on it, then put back
+    const float g0 = g, b0 = beta;
+    float gw = warped * std::exp2(octaves);
+    gw = gw > maxWarped ? maxWarped : gw;
+    g = gw / (1.0f + gw);
+    beta = 1.0f / (1.0f + gw);
+    const float out = process(in);
+    g = g0;
+    beta = b0;
+    return out;
 }
 
 float Filter::process(float in) {
