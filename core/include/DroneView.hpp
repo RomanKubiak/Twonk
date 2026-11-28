@@ -1,5 +1,6 @@
 #pragma once
 
+#include "SwarmatronPanel.hpp"
 #include "View.hpp"
 
 #include <string>
@@ -8,7 +9,8 @@ class Engine;
 class Parameter;
 class Parameters;
 
-/// @brief The DRONE page: the two drone synths.
+/// @brief The DRONE page: the grain / wavetable drone, and the SWARM (a Swarmatron, drawn as its
+///        front panel by @ref SwarmatronPanel).
 ///
 /// Across the top what the drone is (on, GRAIN or WAVETABLE, its source - a built-in table or
 /// any loop in the LOOP page's racks - the chord, how it scans); in the middle the source drawn
@@ -17,7 +19,7 @@ class Parameters;
 /// (each one also a MOD page route's target). Everything is a "drone.N.*" parameter.
 class DroneView : public View {
 public:
-    DroneView(Engine& engine, Parameters& params) : engine(engine), params(params) {}
+    DroneView(Engine& engine, Parameters& params);
 
     const char* name() const override { return "DRONE"; }
     const char* alias() const override { return "drone"; }
@@ -40,5 +42,6 @@ private:
 
     Engine& engine;
     Parameters& params;
-    int shown = 0;
+    SwarmatronPanel swarmPanel;
+    int shown = 0;   ///< 0: the grain drone; Engine::droneCount: the SWARM
 };

@@ -1524,6 +1524,27 @@ void App::registerMixerParameters(int tracks)
         params.add(p + ".pan", "Pan", ParamKind::real, -1, 1, 0.02f, 0, ParamRole::droneMix, i);
         params.add(p + ".mute", "Mute", ParamKind::boolean, 0, 1, 1, 0, ParamRole::droneMix, i);
         params.add(p + ".solo", "Solo", ParamKind::boolean, 0, 1, 1, 0, ParamRole::droneMix, i);
+        if (i >= Engine::droneCount) {   // past the grain drone: the SWARM synth, its panel as parameters
+            const std::string q = "drone." + std::to_string(i + 1);
+            const auto role = ParamRole::droneParam;
+            const Swarmatron fresh;
+            params.add(q + ".on", "Power", ParamKind::boolean, 0, 1, 1, 0, role, i);
+            for (int k = 0; k < Swarmatron::knobCount; ++k)
+                params.add(q + ".v." + Swarmatron::knobKey(k), Swarmatron::knobName(k), ParamKind::real, 0, 1, 0.005f, fresh.knob(k), role, i);
+            for (int v = 0; v < Swarmatron::voiceCount; ++v) {
+                params.add(q + ".voice" + std::to_string(v + 1), "Voice " + std::to_string(v + 1), ParamKind::boolean, 0, 1, 1, 1, role, i);
+                params.add(q + ".trim" + std::to_string(v + 1), "Trim " + std::to_string(v + 1), ParamKind::real, -1, 1, 0.01f,
+                           fresh.trim[static_cast<std::size_t>(v)].load(), role, i);
+            }
+            params.add(q + ".track", "Track", ParamKind::boolean, 0, 1, 1, 1, role, i);
+            params.add(q + ".cross", "X", ParamKind::boolean, 0, 1, 1, 0, role, i);
+            params.add(q + ".triga", "Trigger A", ParamKind::boolean, 0, 1, 1, 1, role, i);
+            params.add(q + ".trigb", "Trigger B", ParamKind::boolean, 0, 1, 1, 0, role, i);
+            params.add(q + ".wave", "Wave", ParamKind::option, 0, 1, 1, 0, role, i, std::vector<std::string>{"SAW", "SINE"});
+            params.add(q + ".pitch", "Pitch Ribbon", ParamKind::real, 0, 1, 0.001f, 0.3f, role, i);
+            params.add(q + ".swarm", "Swarm Ribbon", ParamKind::real, 0, 1, 0.001f, 0.0f, role, i);
+            continue;
+        }
         // the synth itself
         std::vector<std::string> modes, scans, windowNames, quants, chordNames, divs, frames, sources;
         for (int k = 0; k < Drone::modeCount; ++k) modes.emplace_back(Drone::modeName(k));
@@ -1881,6 +1902,26 @@ void App::pushDrones()
             d.setValue(k, get(".v." + key, d.valueOf(k)));
         }
     }
+    // the SWARM synth, the drones' next track
+    Swarmatron& s = engine.swarm();
+    const std::string q = "drone." + std::to_string(Engine::droneCount + 1);
+    const auto get = [&](const std::string& id, float fallback) {
+        const Parameter* p = params.find(q + id);
+        return p ? p->value() : fallback;
+    };
+    s.on.store(get(".on", 0) >= 0.5f);
+    for (int k = 0; k < Swarmatron::knobCount; ++k) s.setKnob(k, get(std::string(".v.") + Swarmatron::knobKey(k), s.knob(k)));
+    for (int v = 0; v < Swarmatron::voiceCount; ++v) {
+        s.voiceOn[static_cast<std::size_t>(v)].store(get(".voice" + std::to_string(v + 1), 1) >= 0.5f);
+        s.trim[static_cast<std::size_t>(v)].store(get(".trim" + std::to_string(v + 1), 0));
+    }
+    s.tracking.store(get(".track", 1) >= 0.5f);
+    s.cross.store(get(".cross", 0) >= 0.5f);
+    s.trigA.store(get(".triga", 1) >= 0.5f);
+    s.trigB.store(get(".trigb", 0) >= 0.5f);
+    s.sine.store(get(".wave", 0) >= 0.5f);
+    s.pitchRibbon.store(get(".pitch", 0.3f));
+    s.swarmRibbon.store(get(".swarm", 0.0f));
 }
 
 void App::updateDroneSources()
@@ -2081,10 +2122,15 @@ void App::attachSettings()
         if (status == 0x90) fx::vacmodNote(channel, bytes[1], bytes[2]);
         else if (status == 0x80) fx::vacmodNote(channel, bytes[1], 0);
     });
-    // DRONE: channel 1 plays drone 1, channel 2 drone 2
+    // DRONE: channel 1 plays the grain drone, channel 2 the SWARM (its external trigger and pitch)
     midiHub.setInternal(MidiHub::droneOut, [this](const unsigned char* bytes, std::size_t count) {
         if (count < 3) return;
         const int status = bytes[0] & 0xf0, channel = bytes[0] & 0x0f;
+        if (channel == Engine::droneCount) {
+            if (status == 0x90) engine.swarm().noteEvent(bytes[1], bytes[2]);
+            else if (status == 0x80) engine.swarm().noteEvent(bytes[1], 0);
+            return;
+        }
         if (channel >= Engine::droneCount) return;
         if (status == 0x90) engine.drone(channel).noteEvent(bytes[1], bytes[2]);
         else if (status == 0x80) engine.drone(channel).noteEvent(bytes[1], 0);

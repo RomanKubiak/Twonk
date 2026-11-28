@@ -109,7 +109,8 @@ struct Engine::Impl {
     std::vector<float> tb303Buffer = std::vector<float>(8192);    ///< one voice's block
     Looper looper;                                                ///< the LOOP page
     ModEngine mods;                                               ///< the MOD page's LFOs and envelopes
-    std::array<Drone, Engine::droneCount> drones;                 ///< the DRONE page's synths
+    std::array<Drone, Engine::droneCount> drones;                 ///< the DRONE page's grain synth
+    Swarmatron swarm;                                             ///< and its SWARM synth
     /// @brief The drones on a core of their own: the callback wakes it once the block's input and
     ///        modulation are in, renders everything else meanwhile, and takes the drones' blocks
     ///        where they are mixed - in parallel, so no latency is added. SCHED_FIFO just under
@@ -457,6 +458,12 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
             impl->mixer.addTrack(ChannelMixer::droneTrack(i), impl->droneWorker.left[k].data(), impl->droneWorker.right[k].data(),
                                  impl->droneWorker.frames, out, channels);
     }
+    // the SWARM drone through the drones' second track (eight oscillators and a ladder: here, not on the drones' core)
+    {
+        const ma_uint32 n = std::min<ma_uint32>(frameCount, static_cast<ma_uint32>(impl->loopLeft.size()));
+        if (impl->swarm.render(impl->loopLeft.data(), impl->loopRight.data(), n))
+            impl->mixer.addTrack(ChannelMixer::droneTrack(Engine::droneCount), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
+    }
     // the audio inputs: a strip per channel, or per linked pair, each through its mixer track
     {
         const int inputs = impl->mixer.inputChannels();
@@ -729,6 +736,7 @@ bool Engine::start(const Config& config)
     impl->looper.prepare(activeSampleRate);   // its ring, while the device is not running
     impl->mods.prepare(activeSampleRate);
     for (Drone& d : impl->drones) d.prepare(activeSampleRate);
+    impl->swarm.prepare(activeSampleRate);
     impl->chips.setSampleRate(activeSampleRate);
     impl->analysis.setSampleRate(activeSampleRate);
     impl->outputMeter.setSampleRate(activeSampleRate);
@@ -908,6 +916,11 @@ void Engine::setTb303Enabled(int voice, bool on)
 Drone& Engine::drone(int index)
 {
     return impl->drones[static_cast<std::size_t>(std::clamp(index, 0, droneCount - 1))];
+}
+
+Swarmatron& Engine::swarm()
+{
+    return impl->swarm;
 }
 
 ModEngine& Engine::mods()
@@ -1163,6 +1176,7 @@ bool Engine::setAudioDevice(int index)
     impl->looper.prepare(activeSampleRate);   // its ring, while the device is not running
     impl->mods.prepare(activeSampleRate);
     for (Drone& d : impl->drones) d.prepare(activeSampleRate);
+    impl->swarm.prepare(activeSampleRate);
     impl->chips.setSampleRate(activeSampleRate);
     impl->outputMeter.setSampleRate(activeSampleRate);
     impl->outputLoudness.configure(activeSampleRate, activeChannels);

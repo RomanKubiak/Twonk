@@ -2,6 +2,7 @@
 
 #include "Looper.hpp"
 #include "Drone.hpp"
+#include "Swarmatron.hpp"
 #include "ModEngine.hpp"
 #include "Tb303.hpp"
 #include "ChipRack.hpp"
@@ -136,9 +137,11 @@ public:
     Looper& looper();
     /// @brief The core's LFOs and envelopes, and their routes to the effects (settings: any thread).
     ModEngine& mods();
-    static constexpr int droneCount = 2;
+    static constexpr int droneCount = 1;   ///< the grain / wavetable drone (the DRONE page's first synth)
     /// @brief Drone synth @p index (settings: any thread; its source: the control thread).
     Drone& drone(int index);
+    /// @brief The SWARM drone, the DRONE page's second synth (mixer track ChannelMixer::droneTrack(1)).
+    Swarmatron& swarm();
     /// @brief The CHIP page's slots.
     ChipRack& chips();
     /// @brief A send bus's level.

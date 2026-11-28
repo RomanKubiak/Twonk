@@ -13,6 +13,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 
 namespace {
 std::string valueKey(int k)
@@ -22,6 +23,11 @@ std::string valueKey(int k)
     return key;
 }
 }  // namespace
+
+DroneView::DroneView(Engine& engine, Parameters& params) : engine(engine), params(params), swarmPanel(engine, params)
+{
+    if (std::getenv("GROOVECAN_DRONE_SWARM")) shown = Engine::droneCount;   // open on the SWARM (screenshots)
+}
 
 Parameter* DroneView::p(const std::string& suffix) const
 {
@@ -52,16 +58,21 @@ void DroneView::draw(ImVec2 pos, ImVec2 size)
     ImGui::PushID(shown);
     // which drone, on, its mode and source
     float x = at.x;
-    for (int i = 0; i < Engine::droneCount; ++i) {
+    for (int i = 0; i <= Engine::droneCount; ++i) {   // the grain drone, then the SWARM
         ImGui::SetCursorScreenPos(ImVec2(x, at.y));
         ImGui::PushID(100 + i);
-        char name[16];
-        std::snprintf(name, sizeof name, "DRONE %d", i + 1);
-        if (widgets::button("which", name, ImVec2(Theme::px(110.0f), rowH), shown == i)) shown = i;
+        const char* name = i < Engine::droneCount ? "DRONE" : "SWARMATRON";
+        if (widgets::button("which", name, ImVec2(Theme::px(150.0f), rowH), shown == i)) shown = i;
         ImGui::PopID();
-        x += Theme::px(110.0f) + gap;
+        x += Theme::px(150.0f) + gap;
     }
     x += gap;
+    if (shown >= Engine::droneCount) {   // the SWARM: its front panel fills the page (its key is its ON)
+        const float top = at.y + rowH + gap;
+        swarmPanel.draw(ImVec2(at.x, top), ImVec2(inner, pos.y + size.y - pad - top));
+        ImGui::PopID();
+        return;
+    }
     if (Parameter* on = p("on")) {
         ImGui::SetCursorScreenPos(ImVec2(x, at.y));
         if (widgets::button("on", on->boolValue() ? "ON" : "OFF", ImVec2(Theme::px(80.0f), rowH), on->boolValue())) on->set(on->boolValue() ? 0.0f : 1.0f);

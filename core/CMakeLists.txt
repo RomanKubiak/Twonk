@@ -137,6 +137,8 @@ add_executable(groovecan
     src/CoreModView.cpp
     src/VideoCapture.cpp
     src/Drone.cpp
+    src/Swarmatron.cpp
+    src/SwarmatronPanel.cpp
     src/DroneView.cpp
     src/Session.cpp
     src/SessionStore.cpp

@@ -21,3 +21,4 @@ test_vacmod
 chipobj/
 luaobj/
 open303obj/
+test_swarmatron

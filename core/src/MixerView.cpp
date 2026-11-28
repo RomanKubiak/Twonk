@@ -311,7 +311,7 @@ void MixerView::drawStrip(int track, ImVec2 pos, ImVec2 size, float dt)
     const bool isTb303 = ChannelMixer::isTb303Track(track);
     std::string name = isChip ? std::string(chip::typeName(engine.chips().type(track - ChannelMixer::chipTrack(0))))
                      : isInput ? inputName(track, engine)
-                     : isDrone ? "DRONE " + std::to_string(track - ChannelMixer::droneTrack(0) + 1)
+                     : isDrone ? std::string(track == ChannelMixer::droneTrack(0) ? "DRONE" : "SWARM")
                      : isLoop ? "LOOP " + std::to_string(track - ChannelMixer::loopTrack(0) + 1)
                      : isTb303 ? "303-" + std::to_string(track - Sequencer::poolSize + 1) : std::to_string(track + 1);
     if (preset)
@@ -513,7 +513,7 @@ void MixerView::drawConsoleStrip(int track, ImVec2 pos, float width, float heigh
     const bool isTb303 = ChannelMixer::isTb303Track(track);
     std::string name = isChip ? std::string(chip::typeName(engine.chips().type(track - ChannelMixer::chipTrack(0))))
                      : isInput ? inputName(track, engine)
-                     : isDrone ? "DRONE " + std::to_string(track - ChannelMixer::droneTrack(0) + 1)
+                     : isDrone ? std::string(track == ChannelMixer::droneTrack(0) ? "DRONE" : "SWARM")
                      : isLoop ? "LOOP " + std::to_string(track - ChannelMixer::loopTrack(0) + 1)
                      : isTb303 ? "303-" + std::to_string(track - Sequencer::poolSize + 1) : std::to_string(track + 1);
     if (preset)

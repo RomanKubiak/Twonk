@@ -20,7 +20,7 @@ std::string Seq1601::targetName(int target)
         case chip1: case chip2: case chip3: case chip4: case chip5: case chip6: case chip7: case chip8:
             return "CHIP " + std::to_string(target - chip1 + 1);
         case vacmod1: case vacmod2: case vacmod3: case vacmod4: return "VACMOD " + std::to_string(target - vacmod1 + 1);
-        case drone1: case drone2: return "DRONE " + std::to_string(target - drone1 + 1);
+        case drone1: return "DRONE"; case drone2: return "SWARM";
         default: return "OFF";
     }
 }
