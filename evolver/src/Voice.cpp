@@ -334,12 +334,20 @@ Voice::Controls Voice::updateControls(int frames) {
     c.cutoffLeft = std::fmax(29.0f, semitoneToHz(centre - 12.0f - split * 12.0f));
     c.cutoffRight = std::fmax(29.0f, semitoneToHz(centre - 12.0f + split * 12.0f));
 
-    // a unit of modulation moves the highpass some 70 semitones (Env 3 held on it from step 1: the
-    // corner +30 / +39 / +56 / +80 at +35 / +50 / +75 / +99 read off a saw's harmonics, and 80 cut
-    // a little harder than the unit at 50 - 75 - tools/compare highpass_mod, runs 61 - 62; 48 was a
-    // guess). The unit also plays 3 - 6 dB louder once the modulation is on at all, not modelled.
-    const float highpass = patchData.filter.highpassSemitone + matrix.at(ModDest::highpass) * 70.0f;
-    c.highpassHz = highpass <= 0.0f ? 0.0f : semitoneToHz(highpass);
+    // modulation moves the highpass 50 semitones a unit at first (the corner on a 131 Hz saw's
+    // harmonics with Env 3 held +1 - +20 from steps 1 and 20, hp_fit.cpp, runs 86 - 87) and 70
+    // by a full unit (+20 m|m|: the levels at +35 - +99 within about 1 dB, highpass_mod, run 73). Set to 0 it is out of the way and modulation does not bring it
+    // in (hp_lift, run 86). Moved at all it rings more at low corners - it lifts the fundamental
+    // of a 131 Hz saw 6 - 7 dB with its corner near 80 Hz, nothing by 240 - Q 0.925 + 0.2
+    // (100 Hz / corner)^6.25, as a digital filter's coarse coefficients would; still, Q 0.85.
+    const float highpassMod = matrix.at(ModDest::highpass);
+    const float highpass = patchData.filter.highpassSemitone + highpassMod * 50.0f + highpassMod * std::fabs(highpassMod) * 20.0f;
+    c.highpassHz = patchData.filter.highpassSemitone <= 0.0f ? 0.0f : semitoneToHz(highpass);
+    c.highpassQ = 0.85f;
+    if (c.highpassHz > 0.0f && std::fabs(highpassMod) > 1e-4f) {
+        const float q = 0.925f + 0.2f * std::pow(100.0f / std::fmax(c.highpassHz, 20.0f), 6.25f);
+        c.highpassQ = q > 2.0f ? 2.0f : q;
+    }
 
     // a unit of modulation is 0.6 of the resonance's range: Env 3 held at +50 from 40 does not set
     // the unit's filter singing and lifts it as 70 would (env3_dests, run 74)
@@ -413,8 +421,8 @@ void Voice::renderBlock(float* left, float* right, const float* externalLeft,
         feedbackRight.set(loopSemitone, loopAmount, patchData.feedback.grunge);
         lowpassLeft.setCoeffs(c.cutoffLeft, c.resonance, patchData.filter.poles);
         lowpassRight.setCoeffs(c.cutoffRight, c.resonance, patchData.filter.poles);
-        highpassLeft.setCutoff(c.highpassHz);
-        highpassRight.setCutoff(c.highpassHz);
+        highpassLeft.setCutoff(c.highpassHz, c.highpassQ);
+        highpassRight.setCutoff(c.highpassHz, c.highpassQ);
         for (int t = 0; t < delayTapCount; t++) {
             const auto timeDest = static_cast<ModDest>(static_cast<int>(ModDest::delay1Time) + t);
             const auto levelDest = static_cast<ModDest>(static_cast<int>(ModDest::delay1Amount) + t);

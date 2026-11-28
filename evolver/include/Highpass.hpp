@@ -1,14 +1,15 @@
 /// @file
-/// @brief The two-pole highpass that sits either side of the lowpass.
+/// @brief The four-pole highpass that sits either side of the lowpass.
 #pragma once
 
 namespace evolver {
 
-/// @brief A two-pole, non-resonant highpass.
+/// @brief A four-pole highpass: two state-variable sections, each with the same Q.
 ///
-/// Two cascaded one-pole sections and no feedback around them, so it tilts the
-/// bottom away without ever ringing. There is one per channel and the pair is
-/// controlled in tandem, which is why this class knows nothing about stereo.
+/// The unit's is digital and rings a little near its corner - Q 0.85 set still, and once any
+/// modulation moves it more so at low corners, where it lifts the harmonics just above by up to
+/// 7 dB (tools/compare hp_lift, hp_lift2, runs 86 - 87). State-variable sections stay well
+/// behaved when the corner moves every block. One per channel, the pair controlled in tandem.
 ///
 /// Where it sits is part of its setting on the hardware: ahead of the analog
 /// lowpass, where it reaches only the external input, the digital oscillators
@@ -22,7 +23,8 @@ public:
     /// @brief Set the corner.
     /// @param cutoffHz corner frequency; at or below zero the filter is out of
     ///        the way and @ref process returns its input untouched.
-    void setCutoff(float cutoffHz);
+    /// @param q each section's Q (0.707 a Butterworth pair would be flat-ish; more rings).
+    void setCutoff(float cutoffHz, float q = 0.85f);
 
     /// @brief Advance one sample.
     /// @param in the input sample.
@@ -30,17 +32,17 @@ public:
     float process(float in);
 
 private:
-    /// @brief One of the two one-pole sections.
+    /// @brief One two-pole state-variable section's two integrator states.
     struct Section {
-        float lastIn = 0.0f;
-        float lastOut = 0.0f;
+        float ic1 = 0.0f;
+        float ic2 = 0.0f;
     };
 
     float fs = 44100.0f;
-    float gain = 1.0f;          ///< numerator coefficient
-    float pole = 0.0f;          ///< feedback coefficient
+    float k = 1.0f;             ///< 1 / Q
+    float a1 = 1.0f, a2 = 0.0f, a3 = 0.0f;
     bool bypass = true;
-    Section section[4];   ///< four poles, as the manual has it
+    Section section[2];   ///< four poles, as the manual has it
 };
 
 }  // namespace evolver

@@ -216,7 +216,7 @@ int main()
         ck("the envelope follower settles on it", input.follower() > 0.7f);
     }
 
-    // ---- the highpass is two poles and does not ring -----------------------
+    // ---- the highpass is four poles and rings only a little ------------------
     // Twelve decibels an octave means the gain quarters for every halving of
     // the frequency below the corner, which is measurable without trusting the
     // coefficient arithmetic.
@@ -244,12 +244,12 @@ int main()
         ck("the highpass rolls off at about twenty-four decibels an octave (four poles, as the manual has it)",
            slope > 12.0f && slope < 18.0f);   // 16 is 24 dB; a corner an octave and more away reads a little under
 
-        // Non-resonant: nothing anywhere should come out louder than it went in.
+        // Q 0.85: a little ringing at the corner, as the unit's (hp_lift, run 86), no more.
         float worst = 0.0f;
-        for (float hz : {200.0f, 500.0f, 900.0f, 1000.0f, 1100.0f, 2000.0f, 5000.0f})
+        for (float hz : {200.0f, 500.0f, 900.0f, 1000.0f, 1100.0f, 1300.0f, 1600.0f, 2000.0f, 5000.0f})
             worst = std::fmax(worst, gainAt(hz));
         std::printf("highpass worst gain across the band: %.3f\n", worst);
-        ck("the highpass never peaks, because it has no resonance", worst <= 1.01f);
+        ck("the highpass peaks gently near its corner (under 2 dB)", worst > 1.0f && worst < 1.26f);
         ck("and passes the top band through", gainAt(8000.0f) > 0.95f);
     }
 

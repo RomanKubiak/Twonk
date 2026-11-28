@@ -1,0 +1,1019 @@
+{
+ "segments": [
+  {
+   "test": "hp_lift2",
+   "label": "static Highpass Filter",
+   "value": 0,
+   "on": 1130,
+   "off": 1730,
+   "ports": [
+    1
+   ],
+   "end": 1930,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "static Highpass Filter",
+   "value": 1,
+   "on": 2010,
+   "off": 2610,
+   "ports": [
+    1
+   ],
+   "end": 2810,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "static Highpass Filter",
+   "value": 2,
+   "on": 2890,
+   "off": 3490,
+   "ports": [
+    1
+   ],
+   "end": 3690,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "static Highpass Filter",
+   "value": 3,
+   "on": 3770,
+   "off": 4370,
+   "ports": [
+    1
+   ],
+   "end": 4570,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "static Highpass Filter",
+   "value": 4,
+   "on": 4650,
+   "off": 5250,
+   "ports": [
+    1
+   ],
+   "end": 5450,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "static Highpass Filter",
+   "value": 5,
+   "on": 5530,
+   "off": 6130,
+   "ports": [
+    1
+   ],
+   "end": 6330,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "static Highpass Filter",
+   "value": 6,
+   "on": 6410,
+   "off": 7010,
+   "ports": [
+    1
+   ],
+   "end": 7210,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "static Highpass Filter",
+   "value": 7,
+   "on": 7290,
+   "off": 7890,
+   "ports": [
+    1
+   ],
+   "end": 8090,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "static Highpass Filter",
+   "value": 8,
+   "on": 8170,
+   "off": 8770,
+   "ports": [
+    1
+   ],
+   "end": 8970,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "static Highpass Filter",
+   "value": 9,
+   "on": 9050,
+   "off": 9650,
+   "ports": [
+    1
+   ],
+   "end": 9850,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "static Highpass Filter",
+   "value": 10,
+   "on": 9930,
+   "off": 10530,
+   "ports": [
+    1
+   ],
+   "end": 10730,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "static Highpass Filter",
+   "value": 11,
+   "on": 10810,
+   "off": 11410,
+   "ports": [
+    1
+   ],
+   "end": 11610,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "static Highpass Filter",
+   "value": 12,
+   "on": 11690,
+   "off": 12290,
+   "ports": [
+    1
+   ],
+   "end": 12490,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 1000,
+   "on": 12920,
+   "off": 13520,
+   "ports": [
+    1
+   ],
+   "end": 13720,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 1001,
+   "on": 13800,
+   "off": 14400,
+   "ports": [
+    1
+   ],
+   "end": 14600,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 1002,
+   "on": 14680,
+   "off": 15280,
+   "ports": [
+    1
+   ],
+   "end": 15480,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 1003,
+   "on": 15560,
+   "off": 16160,
+   "ports": [
+    1
+   ],
+   "end": 16360,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 1004,
+   "on": 16440,
+   "off": 17040,
+   "ports": [
+    1
+   ],
+   "end": 17240,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 1005,
+   "on": 17320,
+   "off": 17920,
+   "ports": [
+    1
+   ],
+   "end": 18120,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 1006,
+   "on": 18200,
+   "off": 18800,
+   "ports": [
+    1
+   ],
+   "end": 19000,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 1007,
+   "on": 19080,
+   "off": 19680,
+   "ports": [
+    1
+   ],
+   "end": 19880,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 1008,
+   "on": 19960,
+   "off": 20560,
+   "ports": [
+    1
+   ],
+   "end": 20760,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 1009,
+   "on": 20840,
+   "off": 21440,
+   "ports": [
+    1
+   ],
+   "end": 21640,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 1010,
+   "on": 21720,
+   "off": 22320,
+   "ports": [
+    1
+   ],
+   "end": 22520,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 1011,
+   "on": 22600,
+   "off": 23200,
+   "ports": [
+    1
+   ],
+   "end": 23400,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 1012,
+   "on": 23480,
+   "off": 24080,
+   "ports": [
+    1
+   ],
+   "end": 24280,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 1013,
+   "on": 24360,
+   "off": 24960,
+   "ports": [
+    1
+   ],
+   "end": 25160,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 1014,
+   "on": 25240,
+   "off": 25840,
+   "ports": [
+    1
+   ],
+   "end": 26040,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 1015,
+   "on": 26120,
+   "off": 26720,
+   "ports": [
+    1
+   ],
+   "end": 26920,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 1016,
+   "on": 27000,
+   "off": 27600,
+   "ports": [
+    1
+   ],
+   "end": 27800,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 1017,
+   "on": 27880,
+   "off": 28480,
+   "ports": [
+    1
+   ],
+   "end": 28680,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 1018,
+   "on": 28760,
+   "off": 29360,
+   "ports": [
+    1
+   ],
+   "end": 29560,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 1019,
+   "on": 29640,
+   "off": 30240,
+   "ports": [
+    1
+   ],
+   "end": 30440,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 1020,
+   "on": 30520,
+   "off": 31120,
+   "ports": [
+    1
+   ],
+   "end": 31320,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "static Highpass Filter",
+   "value": 10000,
+   "on": 31750,
+   "off": 32350,
+   "ports": [
+    1
+   ],
+   "end": 32550,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "static Highpass Filter",
+   "value": 10001,
+   "on": 32630,
+   "off": 33230,
+   "ports": [
+    1
+   ],
+   "end": 33430,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "static Highpass Filter",
+   "value": 10002,
+   "on": 33510,
+   "off": 34110,
+   "ports": [
+    1
+   ],
+   "end": 34310,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "static Highpass Filter",
+   "value": 10003,
+   "on": 34390,
+   "off": 34990,
+   "ports": [
+    1
+   ],
+   "end": 35190,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "static Highpass Filter",
+   "value": 10004,
+   "on": 35270,
+   "off": 35870,
+   "ports": [
+    1
+   ],
+   "end": 36070,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "static Highpass Filter",
+   "value": 10005,
+   "on": 36150,
+   "off": 36750,
+   "ports": [
+    1
+   ],
+   "end": 36950,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "static Highpass Filter",
+   "value": 10006,
+   "on": 37030,
+   "off": 37630,
+   "ports": [
+    1
+   ],
+   "end": 37830,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "static Highpass Filter",
+   "value": 10007,
+   "on": 37910,
+   "off": 38510,
+   "ports": [
+    1
+   ],
+   "end": 38710,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "static Highpass Filter",
+   "value": 10008,
+   "on": 38790,
+   "off": 39390,
+   "ports": [
+    1
+   ],
+   "end": 39590,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "static Highpass Filter",
+   "value": 10009,
+   "on": 39670,
+   "off": 40270,
+   "ports": [
+    1
+   ],
+   "end": 40470,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "static Highpass Filter",
+   "value": 10010,
+   "on": 40550,
+   "off": 41150,
+   "ports": [
+    1
+   ],
+   "end": 41350,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "static Highpass Filter",
+   "value": 10011,
+   "on": 41430,
+   "off": 42030,
+   "ports": [
+    1
+   ],
+   "end": 42230,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "static Highpass Filter",
+   "value": 10012,
+   "on": 42310,
+   "off": 42910,
+   "ports": [
+    1
+   ],
+   "end": 43110,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 11000,
+   "on": 43540,
+   "off": 44140,
+   "ports": [
+    1
+   ],
+   "end": 44340,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 11001,
+   "on": 44420,
+   "off": 45020,
+   "ports": [
+    1
+   ],
+   "end": 45220,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 11002,
+   "on": 45300,
+   "off": 45900,
+   "ports": [
+    1
+   ],
+   "end": 46100,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 11003,
+   "on": 46180,
+   "off": 46780,
+   "ports": [
+    1
+   ],
+   "end": 46980,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 11004,
+   "on": 47060,
+   "off": 47660,
+   "ports": [
+    1
+   ],
+   "end": 47860,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 11005,
+   "on": 47940,
+   "off": 48540,
+   "ports": [
+    1
+   ],
+   "end": 48740,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 11006,
+   "on": 48820,
+   "off": 49420,
+   "ports": [
+    1
+   ],
+   "end": 49620,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 11007,
+   "on": 49700,
+   "off": 50300,
+   "ports": [
+    1
+   ],
+   "end": 50500,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 11008,
+   "on": 50580,
+   "off": 51180,
+   "ports": [
+    1
+   ],
+   "end": 51380,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 11009,
+   "on": 51460,
+   "off": 52060,
+   "ports": [
+    1
+   ],
+   "end": 52260,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 11010,
+   "on": 52340,
+   "off": 52940,
+   "ports": [
+    1
+   ],
+   "end": 53140,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 11011,
+   "on": 53220,
+   "off": 53820,
+   "ports": [
+    1
+   ],
+   "end": 54020,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 11012,
+   "on": 54100,
+   "off": 54700,
+   "ports": [
+    1
+   ],
+   "end": 54900,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 11013,
+   "on": 54980,
+   "off": 55580,
+   "ports": [
+    1
+   ],
+   "end": 55780,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 11014,
+   "on": 55860,
+   "off": 56460,
+   "ports": [
+    1
+   ],
+   "end": 56660,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 11015,
+   "on": 56740,
+   "off": 57340,
+   "ports": [
+    1
+   ],
+   "end": 57540,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 11016,
+   "on": 57620,
+   "off": 58220,
+   "ports": [
+    1
+   ],
+   "end": 58420,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 11017,
+   "on": 58500,
+   "off": 59100,
+   "ports": [
+    1
+   ],
+   "end": 59300,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 11018,
+   "on": 59380,
+   "off": 59980,
+   "ports": [
+    1
+   ],
+   "end": 60180,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 11019,
+   "on": 60260,
+   "off": 60860,
+   "ports": [
+    1
+   ],
+   "end": 61060,
+   "metric": null
+  },
+  {
+   "test": "hp_lift2",
+   "label": "Env 3 held on the highpass",
+   "value": 11020,
+   "on": 61140,
+   "off": 61740,
+   "ports": [
+    1
+   ],
+   "end": 61940,
+   "metric": null
+  }
+ ],
+ "tests": [
+  "hp_lift2"
+ ],
+ "duration": 65,
+ "base": [
+  36,
+  50,
+  0,
+  50,
+  36,
+  50,
+  0,
+  50,
+  36,
+  50,
+  0,
+  0,
+  36,
+  50,
+  0,
+  0,
+  164,
+  99,
+  0,
+  50,
+  50,
+  30,
+  0,
+  0,
+  0,
+  100,
+  0,
+  50,
+  100,
+  10,
+  0,
+  80,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  50,
+  50,
+  30,
+  0,
+  37,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  120,
+  6,
+  0,
+  0,
+  2,
+  4,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  99,
+  0,
+  0,
+  99,
+  0,
+  50,
+  0,
+  50,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "when": "2026-11-28 19:38"
+}

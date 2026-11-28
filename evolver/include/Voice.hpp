@@ -103,6 +103,7 @@ private:
         float cutoffLeft = 1000.0f;
         float cutoffRight = 1000.0f;
         float highpassHz = 0.0f;
+        float highpassQ = 0.85f;   ///< each section's (more once modulated, at low corners)
         float resonance = 0.0f;
         float noise = 0.0f;
         float externalLevel = 0.0f;

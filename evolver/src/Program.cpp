@@ -272,10 +272,11 @@ void applyProgramParam(Patch& p, int number, int value) {
         case 83: p.filter.split = unit(v, 100); break;
         case 84: {   // o00 - o99 after the amplifier; i00 - i99 (100 - 199) on the external input only
             p.filter.highpassPlace = v >= 100 ? DistortionPlace::beforeFilter : DistortionPlace::afterAmplifier;
-            // 0 is out of the way; then step s puts the four-pole corner on note 24 + s, a semitone a
-            // step from C1 (fitted to the unit's levels on a C3 saw within about 1 dB, tools/compare)
+            // 0 is out of the way; then step s puts the four-pole corner (two Q 0.85 sections) on
+            // note 38 + s, a semitone a step from D2 (fitted to the harmonics of a 131 Hz saw at
+            // steps 1 - 20, tools/compare hp_fit.cpp, runs 86 - 87)
             const int s = v % 100;
-            p.filter.highpassSemitone = s == 0 ? 0.0f : 24.0f + static_cast<float>(s);
+            p.filter.highpassSemitone = s == 0 ? 0.0f : 38.0f + static_cast<float>(s);
             break;
         }
         case 89: p.vcaEnv.velocity = unit(v, 100); break;

@@ -914,6 +914,43 @@ def pan_mod(s):
             s.one(EVO, param("Velocity Amount", amt), 80)
             s.note("pan_mod", "Pan from velocity (L and R)", op * 1000 + amt, 700, 250, ports=(EVO,))
 
+HP_LIFT = {"Key Off / Transpose": 1, "Osc 2 Level": 0, "Env 3 Attack": 0, "Env 3 Decay": 0, "Env 3 Sustain": 100}
+
+@test
+def hp_lift(s):
+    """Where the highpass's lift with modulation comes from (highpass_mod: Env 3 +5 on Highpass
+    Filter 1 plays 3 dB over +0), 131 Hz saw, Evolver alone. Values: static Highpass Filter 0 - 11
+    (v); Env 3 held on the highpass at Highpass Filter 0 (1000 + amount), 1 (2000 + amount) and
+    20 (3000 + amount); Env 3 +5 / +10 on no destination (4005, 4010) and the VCA (5005, 5010)."""
+    s.one(EVO, edit_buffer(base_program(**HP_LIFT)), 350)
+    for v in (0, 1, 2, 3, 5, 8, 11):
+        s.one(EVO, param("Highpass Filter", v), 80)
+        s.note("hp_lift", "static Highpass Filter", v, 700, 250, ports=(EVO,))
+    for k, hp in ((1, 0), (2, 1), (3, 20)):
+        s.one(EVO, edit_buffer(base_program(**dict(HP_LIFT, **{"Highpass Filter": hp, "Env 3 Destination": 23}))), 350)
+        for amt in (0, 1, 2, 3, 5, 7, 10, 15, 20):
+            s.one(EVO, param("Env 3 Amount", 99 + amt), 80)
+            s.note("hp_lift", "Env 3 held on the highpass", k * 1000 + amt, 700, 250, ports=(EVO,))
+    for k, dest in ((4, 0), (5, 24)):
+        s.one(EVO, edit_buffer(base_program(**dict(HP_LIFT, **{"Highpass Filter": 1, "Env 3 Destination": dest}))), 350)
+        for amt in (0, 5, 10):
+            s.one(EVO, param("Env 3 Amount", 99 + amt), 80)
+            s.note("hp_lift", "Env 3 held, no destination / VCA", k * 1000 + amt, 700, 250, ports=(EVO,))
+
+@test
+def hp_lift2(s):
+    """hp_lift finer and twice over (is it repeatable?): static Highpass Filter 0 - 12 (pass * 10000
+    + v), Env 3 held +0 - +20 on Highpass Filter 1 (pass * 10000 + 1000 + amount)."""
+    for rep in (0, 1):
+        s.one(EVO, edit_buffer(base_program(**HP_LIFT)), 350)
+        for v in range(13):
+            s.one(EVO, param("Highpass Filter", v), 80)
+            s.note("hp_lift2", "static Highpass Filter", rep * 10000 + v, 600, 200, ports=(EVO,))
+        s.one(EVO, edit_buffer(base_program(**dict(HP_LIFT, **{"Highpass Filter": 1, "Env 3 Destination": 23}))), 350)
+        for amt in range(21):
+            s.one(EVO, param("Env 3 Amount", 99 + amt), 80)
+            s.note("hp_lift2", "Env 3 held on the highpass", rep * 10000 + 1000 + amt, 600, 200, ports=(EVO,))
+
 @test
 def audio_mod2(s):
     """Filter Audio Mod 0 - 100 under a 131 Hz pair of saws (Key Off / Transpose 1), cutoff 30, 60
