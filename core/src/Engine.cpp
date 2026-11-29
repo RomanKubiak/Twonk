@@ -523,7 +523,7 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
         };
         const int mainPair = impl->mainPair.load(std::memory_order_relaxed), phones = impl->phonesPair.load(std::memory_order_relaxed);
         pairTo(mainPair);
-        if (phones != mainPair) pairTo(phones);
+        if (phones >= 0 && phones != mainPair) pairTo(phones);
         if (const float* direct = impl->mixer.directOut()) {
             const std::size_t m = ChannelMixer::maxOutputs, n = std::min(m, dc);
             const ma_uint32 f = std::min<ma_uint32>(frameCount, 8192);
@@ -966,7 +966,7 @@ Swarmatron& Engine::swarm()
 void Engine::setOutputPairs(int main, int phones)
 {
     impl->mainPair.store(std::clamp(main, 0, 3), std::memory_order_relaxed);
-    impl->phonesPair.store(std::clamp(phones, 0, 3), std::memory_order_relaxed);
+    impl->phonesPair.store(std::clamp(phones, -1, 3), std::memory_order_relaxed);
 }
 
 void Engine::setTrackOut(int track, int code) { impl->mixer.setTrackOut(track, code); }

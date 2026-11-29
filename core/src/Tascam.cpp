@@ -52,17 +52,39 @@ const char* Tascam::routeName(int r)
 
 float Tascam::faderDb(int v) { return static_cast<float>(v - 127); }
 float Tascam::eqGainDb(int v) { return static_cast<float>(v - 12); }
+namespace {
+/// @brief Interpolated, in octaves, between measured points (index, Hz).
+float table(const float (*pts)[2], int n, int v)
+{
+    if (v <= pts[0][0]) return pts[0][1];
+    for (int k = 1; k < n; ++k)
+        if (v <= pts[k][0]) {
+            const float t = (static_cast<float>(v) - pts[k - 1][0]) / (pts[k][0] - pts[k - 1][0]);
+            return pts[k - 1][1] * std::pow(pts[k][1] / pts[k - 1][1], t);
+        }
+    return pts[n - 1][1];
+}
+// measured on the unit (tools/tascam_measure, white noise into IN 9, each band +12 dB against
+// flat): the mids' peaks, the shelves' half-gain points
+constexpr float midPts[][2] = {{0, 32}, {6, 92}, {12, 227}, {18, 530}, {24, 1060}, {30, 1650}, {36, 2280},
+                               {42, 3270}, {48, 5270}, {54, 8860}, {63, 18000}};
+constexpr float lowPts[][2] = {{0, 101}, {3, 127}, {6, 151}, {9, 269}, {12, 381}, {15, 604}, {18, 830},
+                               {21, 1437}, {24, 1759}, {27, 2281}, {31, 2874}};
+// HIGH: the driver writes 0 - 31 where the unit wants 32 - 63 (its 1.7 - 18 kHz), so the shelf
+// lands on the lower half of the mids' table instead - as measured
+constexpr float highPts[][2] = {{0, 20}, {3, 29}, {6, 62}, {9, 73}, {15, 196}, {18, 261}, {21, 427},
+                                {24, 494}, {27, 718}, {31, 905}};
+}  // namespace
+
 float Tascam::eqFreqHz(Field band, int v)
 {
-    // the panel's ranges, stepped evenly in octaves: LOW 32 Hz - 1.6 kHz, the mids 32 Hz - 18 kHz,
-    // HIGH 1.7 - 18 kHz
     switch (band) {
-    case eqLowFreq: return 32.0f * std::pow(1600.0f / 32.0f, static_cast<float>(v) / 31.0f);
-    case eqHighFreq: return 1700.0f * std::pow(18000.0f / 1700.0f, static_cast<float>(v) / 31.0f);
-    default: return 32.0f * std::pow(18000.0f / 32.0f, static_cast<float>(v) / 63.0f);
+    case eqLowFreq: return table(lowPts, 11, v);
+    case eqHighFreq: return table(highPts, 10, v);
+    default: return table(midPts, 11, v);
     }
 }
-float Tascam::eqQ(int v) { return 16.0f / std::pow(2.0f, static_cast<float>(v)); }   // 0: Q 16 (narrow) .. 6: Q 0.25
+float Tascam::eqQ(int v) { return 0.25f * std::pow(2.0f, static_cast<float>(v)); }   // 0: Q 0.25 (wide) .. 6: Q 16 (narrow), measured
 float Tascam::thresholdDb(int v) { return static_cast<float>(v - 32); }
 float Tascam::ratio(int v) { return static_cast<float>(ratios[std::clamp(v, 0, 14)]) / 10.0f; }
 float Tascam::attackMs(int v) { return static_cast<float>(v + 2); }

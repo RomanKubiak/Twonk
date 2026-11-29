@@ -1610,7 +1610,9 @@ void App::registerMixerParameters(int tracks)
     {
         const std::vector<std::string> pairs = {"1/2", "3/4", "5/6", "7/8"};
         params.add("out.main", "Main Out", ParamKind::option, 0, 3, 1, 0, ParamRole::outputRoute, 0, pairs);
-        params.add("out.phones", "Headphones Out", ParamKind::option, 0, 3, 1, 0, ParamRole::outputRoute, 1, pairs);
+        // the US-16x08's PHONES are outputs 1/2, in the hardware: with MAIN elsewhere, the master
+        // can go there as well so the headphones hear it
+        params.add("out.phonesmaster", "Master On Phones", ParamKind::boolean, 0, 1, 1, 1, ParamRole::outputRoute, 1);
         std::vector<std::string> outs;
         for (int k = 0; k < ChannelMixer::outCodes; ++k) outs.emplace_back(ChannelMixer::outName(k));
         for (int t = 0; t < ChannelMixer::trackCount; ++t)
@@ -2119,8 +2121,8 @@ void App::pushTascam()
 void App::pushOutputs()
 {
     const Parameter* main = params.find("out.main");
-    const Parameter* phones = params.find("out.phones");
-    engine.setOutputPairs(main ? main->intValue() : 0, phones ? phones->intValue() : 0);
+    const Parameter* phones = params.find("out.phonesmaster");
+    engine.setOutputPairs(main ? main->intValue() : 0, phones && phones->boolValue() ? 0 : -1);
     for (int t = 0; t < ChannelMixer::trackCount; ++t)
         if (const Parameter* o = params.find(mixerTrackOwner(t) + ".out")) engine.setTrackOut(t, o->intValue());
     for (int b = 0; b < ChannelMixer::busCount; ++b)

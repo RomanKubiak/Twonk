@@ -50,6 +50,9 @@ private:
     };
     void drawAudio(ImVec2 pos, ImVec2 size);
     void drawMidi(ImVec2 pos, ImVec2 size);
+    /// @brief The hardware mix's own mixer: each input's MON LEVEL, PAN and MUTE, with its meter.
+    void drawMonitor(ImVec2 pos, ImVec2 size);
+    bool monitorOpen = false;
     /// @brief A jack: drawn, remembered, and a drag started from it if it is a source.
     void jack(ImVec2 at, float r, int kind, int index, bool source, ImU32 ring, const std::string& name = std::string());
     void cable(ImVec2 a, ImVec2 b, ImU32 colour, bool thin = false);

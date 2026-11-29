@@ -144,7 +144,7 @@ public:
     /// @brief The SWARM drone, the DRONE page's second synth (mixer track ChannelMixer::droneTrack(1)).
     Swarmatron& swarm();
     /// @brief Where the master goes: the output pair @p main (0: 1/2 .. 3: 7/8) and @p phones
-    ///        (the same pair: once). Any thread.
+    ///        (-1: nowhere else; the same pair: once). Any thread.
     void setOutputPairs(int main, int phones);
     /// @brief A mixer track's or bus's output (ChannelMixer::setTrackOut / setBusOut). Any thread.
     void setTrackOut(int track, int code);
