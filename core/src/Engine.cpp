@@ -53,8 +53,10 @@ struct NoteEvent {
 };
 
 /// @brief The audio period asked for: GROOVECAN_PERIOD frames, or 128.
-ma_uint32 periodFrames()
+/// @brief The period: the one chosen in CONFIG, else GROOVECAN_PERIOD, else 128 frames.
+ma_uint32 choosePeriod(ma_uint32 chosen)
 {
+    if (chosen >= 16 && chosen <= 4096) return chosen;
     const char* e = std::getenv("GROOVECAN_PERIOD");
     const int n = e ? std::atoi(e) : 0;
     return static_cast<ma_uint32>(n >= 32 && n <= 4096 ? n : 128);
@@ -253,6 +255,7 @@ struct Engine::Impl {
     LoudnessMeter inputLoudness;            ///< Loudness of the input.
     std::vector<ma_device_info> playbackInfos;  ///< Last enumerated playback devices (stable ids).
     Engine::Config requested;               ///< Config the stream was opened with (for reopen).
+    ma_uint32 period = 0;                   ///< the period chosen in CONFIG (0: the default)
     int audioIndex = -1;                     ///< Current audio device index; -1 = system default.
     int midiIndex = -1;                      ///< Current MIDI port index; -1 = none open.
     std::string configPath;                  ///< Persistence file, or empty to disable it.
@@ -597,7 +600,10 @@ void Engine::Impl::openCapture(unsigned int sampleRate)
     config.capture.channels = 0;   // as many as the interface has: each a strip, or a linked pair one
     config.capture.pDeviceID = found ? &id : nullptr;
     config.sampleRate = sampleRate;
-    config.periodSizeInMilliseconds = 20;  // only meters listen: no need for a tight period
+    // the inputs are strips heard in the mix: the same short period as the output
+    config.periodSizeInFrames = choosePeriod(period);
+    config.periods = 3;
+    config.performanceProfile = ma_performance_profile_low_latency;
     config.dataCallback = &Impl::captureCallback;
     config.pUserData = this;
     if (initDevice(context, config, capture) != MA_SUCCESS) {
@@ -666,8 +672,22 @@ Engine::~Engine()
 
 bool Engine::start()
 {
-    return start(Config{});
+    return start(impl->requested);   // what CONFIG chose (setStreamFormat), else the defaults
 }
+
+void Engine::setStreamFormat(unsigned int sampleRate, unsigned int periodFrames)
+{
+    impl->requested.sampleRate = sampleRate ? sampleRate : 48000;
+    impl->period = periodFrames;
+    if (running) setAudioDevice(impl->audioIndex);   // reopened as it was, with the new format
+}
+
+unsigned int Engine::periodFrames() const
+{
+    return impl->deviceReady ? impl->device.playback.internalPeriodSizeInFrames : 0;
+}
+
+double Engine::outputLatencySeconds() const { return impl->outputLatency.load(std::memory_order_relaxed); }
 
 /// @brief Open the first hardware playback card that will take @p config, in backend order.
 ///
@@ -741,7 +761,7 @@ bool Engine::start(const Config& config)
     deviceConfig.performanceProfile = ma_performance_profile_low_latency;
     // a fixed, short period: 128 frames (2.7 ms at 48 kHz) three deep, unless GROOVECAN_PERIOD
     // says otherwise - the audio thread runs SCHED_FIFO, so it is woken on time for it
-    deviceConfig.periodSizeInFrames = periodFrames();
+    deviceConfig.periodSizeInFrames = choosePeriod(impl->period);
     deviceConfig.periods = 3;
     deviceConfig.dataCallback = &Impl::callback;
     deviceConfig.pUserData = impl.get();
@@ -1211,7 +1231,7 @@ bool Engine::setAudioDevice(int index)
     deviceConfig.performanceProfile = ma_performance_profile_low_latency;
     // a fixed, short period: 128 frames (2.7 ms at 48 kHz) three deep, unless GROOVECAN_PERIOD
     // says otherwise - the audio thread runs SCHED_FIFO, so it is woken on time for it
-    deviceConfig.periodSizeInFrames = periodFrames();
+    deviceConfig.periodSizeInFrames = choosePeriod(impl->period);
     deviceConfig.periods = 3;
     deviceConfig.dataCallback = &Impl::callback;
     deviceConfig.pUserData = impl.get();

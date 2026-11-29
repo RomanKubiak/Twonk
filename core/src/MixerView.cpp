@@ -757,6 +757,9 @@ void MixerView::drawMonitorMixer(ImVec2 pos, ImVec2 size)
     const bool present = tascam && tascam->present();
     for (int c = 0; c <= 16; ++c) {   // the sixteen inputs, then the mix
         const bool mix = c == 16;
+        bool stereo = false;
+        if (!mix && c % 2 == 1 && engine.inputStrip(c - 1, stereo) && stereo) continue;   // in its pair's strip
+        const bool pair = !mix && c % 2 == 0 && engine.inputStrip(c, stereo) && stereo;
         const std::string q = mix ? "tascam." : "in." + std::to_string(c + 1) + ".hw.";
         const std::string monId = mix ? "tascam.mon" : "in." + std::to_string(c + 1) + ".mon";
         const ImVec2 at(pos.x + static_cast<float>(c) * (stripW + gap), pos.y);
@@ -772,7 +775,9 @@ void MixerView::drawMonitorMixer(ImVec2 pos, ImVec2 size)
         const float nameH = Theme::px(22.0f);
         draw->AddRectFilled(ImVec2(x, y), ImVec2(x + w, y + nameH), IM_COL32(40, 150, 160, 255), Theme::px(3.0f));
         char name[24];
-        std::snprintf(name, sizeof name, mix ? "HW MIX" : "IN %d", c + 1);
+        if (mix) std::snprintf(name, sizeof name, "HW MIX");
+        else if (pair) std::snprintf(name, sizeof name, "IN %d+%d", c + 1, c + 2);
+        else std::snprintf(name, sizeof name, "IN %d", c + 1);
         widgets::textCentered(ImVec2(x, y), ImVec2(x + w, y + nameH), name, Theme::px(12.0f), IM_COL32(240, 252, 252, 255));
         y += nameH + Theme::px(5.0f);
         char text[24];
@@ -784,13 +789,20 @@ void MixerView::drawMonitorMixer(ImVec2 pos, ImVec2 size)
                 if (v == 127) std::snprintf(text, sizeof text, "C");
                 else std::snprintf(text, sizeof text, "%s %d", v < 127 ? "L" : "R", std::abs(v - 127));
             }
-            consoleKnob((q + "pan").c_str(), "PAN", static_cast<int>(widgets::KnobStyle::blue), ImVec2(x + w * 0.18f, y), ImVec2(w * 0.64f, knobH), text);
+            consoleKnob((q + "pan").c_str(), pair ? "BALANCE" : "PAN", static_cast<int>(widgets::KnobStyle::blue), ImVec2(x + w * 0.18f, y),
+                        ImVec2(w * 0.64f, knobH), text);
         }
         y += knobH;
-        // CUT
+        // SOLO and CUT, as the mixer's
+        const float half = mix ? w : (w - Theme::px(4.0f)) * 0.5f;
+        if (!mix)
+            if (Parameter* s = params.find("in." + std::to_string(c + 1) + ".monsolo")) {
+                ImGui::SetCursorScreenPos(ImVec2(x, y));
+                if (widgets::squareKey("solo", ImVec2(half, Theme::px(30.0f)), "SOLO", s->boolValue())) s->set(s->boolValue() ? 0.0f : 1.0f);
+            }
         if (Parameter* m = params.find(q + (mix ? "mastermute" : "mute"))) {
-            ImGui::SetCursorScreenPos(ImVec2(x, y));
-            if (widgets::squareKey("cut", ImVec2(w, Theme::px(30.0f)), "CUT", m->boolValue(), IM_COL32(176, 30, 28, 255))) m->set(m->boolValue() ? 0.0f : 1.0f);
+            ImGui::SetCursorScreenPos(ImVec2(mix ? x : x + half + Theme::px(4.0f), y));
+            if (widgets::squareKey("cut", ImVec2(half, Theme::px(30.0f)), "CUT", m->boolValue(), IM_COL32(176, 30, 28, 255))) m->set(m->boolValue() ? 0.0f : 1.0f);
         }
         y += Theme::px(36.0f);
         // the fader and the hardware's meter
@@ -804,7 +816,7 @@ void MixerView::drawMonitorMixer(ImVec2 pos, ImVec2 size)
         LevelMeter::Reading reading;
         if (present) {
             const float v = tascam->meter(mix ? 16 : c);
-            const float r = mix ? tascam->meter(17) : v;
+            const float r = mix ? tascam->meter(17) : pair ? tascam->meter(c + 1) : v;
             reading.peak = {v, r};
             reading.rms = {v * 0.7f, r * 0.7f};
         }

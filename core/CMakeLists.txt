@@ -160,6 +160,7 @@ add_executable(groovecan
     src/Tascam.cpp
     src/MidiThru.cpp
     src/RoutingView.cpp
+    src/DeviceStatus.cpp
     src/SynthPatches.cpp
     src/SynthPresets.cpp
     src/SynthPattern.cpp

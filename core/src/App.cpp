@@ -304,6 +304,9 @@ bool App::init()
     tascam.start();   // finds the US-16x08 (now or when plugged in) and sends it all of this
     mixerView.setTascam(&tascam);
     routingView.setTascam(&tascam);
+    settingsView.setTascam(&tascam);
+    devices.start();
+    transportBar.setDevices(&devices);
     routingView.setMixer(&mixerView);
     routingView.setEngine(&engine);
     // the CTRLR instances' parameters come after every fixed one, so those keep their indexes
@@ -329,6 +332,11 @@ bool App::init()
         engine.setConfigPath(prefsDir + "settings.conf");
         SDL_free(prefPath);
         applyPrefs();
+        {   // the sample rate and buffer CONFIG chose
+            const int rate = std::atoi(prefs.get("audio.rate", "48000").c_str());
+            const int period = std::atoi(prefs.get("audio.period", "0").c_str());
+            engine.setStreamFormat(static_cast<unsigned>(rate > 0 ? rate : 48000), static_cast<unsigned>(std::max(0, period)));
+        }
         if (engine.start())
             loadAllTracks();
         else
@@ -623,6 +631,10 @@ void App::drawFrame()
         engine.proOne(i).transportTempo.store(static_cast<float>(transport.tempo()), std::memory_order_relaxed);
     }
     proOneMemory();
+    if (const unsigned links = engine.inputLinks(); links != tascamLinksSeen) {   // a pair linked or split: the hardware follows
+        tascamLinksSeen = links;
+        pushTascam();
+    }
     engine.looper().setTransport(transport.isPlaying(), transport.tempo());   // and the looper's beat clock
     chipView.frame();   // a --chip-demo waiting for the restored session
     runModulation();
@@ -1634,6 +1646,8 @@ void App::registerMixerParameters(int tracks)
         // the hardware mix's levels in dB, as the mixer's faders (-60: off), into its steps
         for (int c = 0; c < Tascam::channels; ++c)
             params.add("in." + std::to_string(c + 1) + ".mon", "Monitor Level", ParamKind::real, -60, 6, 0.5f, 0, ParamRole::tascamParam, 3000 + c);
+        for (int c = 0; c < Tascam::channels; ++c)   // the monitor mixer's SOLO (the core's: the unit has none)
+            params.add("in." + std::to_string(c + 1) + ".monsolo", "Monitor Solo", ParamKind::boolean, 0, 1, 1, 0, ParamRole::tascamParam, 3200 + c);
         params.add("tascam.mon", "Monitor Mix Level", ParamKind::real, -60, 6, 0.5f, 0, ParamRole::tascamParam, 3100);
         static constexpr const char* masterKeys[Tascam::masterCount] = {"master", "mastermute", "bypass", "bussout"};
         for (int m = 0; m < Tascam::masterCount; ++m) {
@@ -2011,6 +2025,8 @@ void App::loadFonts(float size)
     for (const std::filesystem::path& file : files)
         if (ImFont* font = io.Fonts->AddFontFromFileTTF(file.string().c_str(), size))
             fonts.emplace_back(file.filename().string(), font);
+    for (const auto& [name, font] : fonts)
+        if (name == "Cousine-Regular.ttf") Theme::mono = font;   // the readouts' digits, all one width
     if (fonts.empty()) {
         std::fprintf(stderr, "no fonts in %s, using the built-in one\n", dir.string().c_str());
         io.Fonts->AddFontDefault();
@@ -2116,9 +2132,30 @@ void App::pushTascam()
         for (int f = 0; f < Tascam::fieldCount; ++f)
             if (const Parameter* v = params.find(q + Tascam::fieldKey(static_cast<Tascam::Field>(f))))
                 tascam.set(c, static_cast<Tascam::Field>(f), v->intValue());
-        if (const Parameter* mon = params.find("in." + std::to_string(c + 1) + ".mon"))   // its monitor level, in dB
+        if (const Parameter* mon = params.find("in." + std::to_string(from + 1) + ".mon"))   // its monitor level, in dB
             tascam.set(c, Tascam::fader, Tascam::faderFromDb(mon->value()));
+        // a linked pair is stereo in the hardware mix: its pan a balance - left hard left and right
+        // hard right in the middle, both moving over as it turns
+        if (from != c || (c % 2 == 0 && engine.inputStrip(c, stereo) && stereo)) {
+            if (const Parameter* pan = params.find("in." + std::to_string(from + 1) + ".hw.pan")) {
+                const int b = pan->intValue();
+                tascam.set(c, Tascam::pan, c == from ? std::min(255, 2 * std::max(0, b - 127)) : std::max(0, 255 - 2 * std::max(0, 127 - b)));
+            }
+        }
     }
+    // SOLO: while any input is soloed, the others are muted in the hardware mix
+    bool anySolo = false;
+    for (int c = 0; c < Tascam::channels; ++c)
+        if (const Parameter* s = params.find("in." + std::to_string(c + 1) + ".monsolo")) anySolo = anySolo || s->boolValue();
+    if (anySolo)
+        for (int c = 0; c < Tascam::channels; ++c) {
+            int from = c;
+            bool stereo = false;
+            if (c % 2 == 1 && engine.inputStrip(c - 1, stereo) && stereo) from = c - 1;
+            const Parameter* s = params.find("in." + std::to_string(from + 1) + ".monsolo");
+            const Parameter* m = params.find("in." + std::to_string(from + 1) + ".hw.mute");
+            tascam.set(c, Tascam::mute, (m && m->boolValue()) || !(s && s->boolValue()) ? 1 : 0);
+        }
     static constexpr const char* masterKeys[Tascam::masterCount] = {"master", "mastermute", "bypass", "bussout"};
     for (int m = 0; m < Tascam::masterCount; ++m)
         if (const Parameter* v = params.find(std::string("tascam.") + masterKeys[m])) tascam.setMaster(static_cast<Tascam::Master>(m), v->intValue());

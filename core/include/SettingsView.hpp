@@ -47,6 +47,8 @@ public:
 
     /// @brief Construct over the parts it configures (not owned; must outlive the view).
     SettingsView(Engine& engine, OdysseyLink& odyssey, Prefs& prefs, ControlProbe& probe, AdcCalibration& calibration);
+    /// @brief The US-16x08, for what each input pair is and their levels (not owned).
+    void setTascam(const class Tascam* t) { tascam = t; }
 
     /// @brief Give it the App's side of things. Call before the first draw.
     void attach(Hooks hooks);
@@ -82,6 +84,7 @@ private:
     Engine& engine;                         ///< Audio and control MIDI (not owned).
     OdysseyLink& odyssey;                   ///< The synth board's link (not owned).
     Prefs& prefs;                           ///< Saved settings (not owned).
+    const class Tascam* tascam = nullptr;
     Hooks hooks;                            ///< The App's side.
     Tab tab = Tab::audio;                   ///< Tab showing.
     bool loaded = false;                    ///< Whether the lists have been read yet.

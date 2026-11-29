@@ -1,5 +1,6 @@
 #include "TransportBar.hpp"
 
+#include "DeviceStatus.hpp"
 #include "OdysseyLink.hpp"
 
 #include "Parameters.hpp"
@@ -8,6 +9,7 @@
 #include "Theme.hpp"
 #include "Widgets.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 
@@ -76,18 +78,46 @@ void TransportBar::draw(ImVec2 pos, float width)
     x += hexSize.x + gap;
 
     const float labelSize = Theme::px(12.0f);
-    // No TEMPO caption: the stepper reads "120 BPM", which says it already, and the
-    // room it was taking is better spent on the load readouts further along.
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    // the readouts in the monospaced font: their digits all one width, so nothing shifts
+    ImFont* mono = Theme::mono ? Theme::mono : ImGui::GetFont();
+    const auto monoText = [&](ImVec2 at, const char* t, float size, ImU32 c) { dl->AddText(mono, size, at, c, t); };
+    const auto monoWidth = [&](const char* t, float size) { return mono->CalcTextSizeA(size, FLT_MAX, 0.0f, t).x; };
+
+    // TEMPO: a slider - dragged sideways, a BPM every few pixels (it does not jump to the
+    // finger), the wheel a BPM a notch; the fill shows where it is in 40 - 300
     Parameter* tempo = params.find("transport.tempo");
-    ImGui::SetCursorScreenPos(ImVec2(x, y));
+    const float tempoW = Theme::px(210.0f);
     if (tempo) {
-        int bpm = tempo->intValue();
-        if (widgets::choiceRange("tempo", "TEMPO", bpm, static_cast<int>(tempo->min()),
-                                 static_cast<int>(tempo->max()), "%d BPM",
-                                 ImVec2(Theme::px(130.0f), controlHeight)))
-            tempo->set(static_cast<float>(bpm));
+        ImGui::SetCursorScreenPos(ImVec2(x, y));
+        ImGui::InvisibleButton("tempo", ImVec2(tempoW, controlHeight));
+        const bool active = ImGui::IsItemActive();
+        float bpm = tempo->value();
+        if (active) {
+            tempoDrag += ImGui::GetIO().MouseDelta.x / Theme::px(4.0f);
+            const float whole = std::trunc(tempoDrag);
+            if (whole != 0.0f) {
+                bpm = std::clamp(bpm + whole, tempo->min(), tempo->max());
+                tempoDrag -= whole;
+                tempo->set(bpm);
+            }
+        } else {
+            tempoDrag = 0.0f;
+        }
+        if (ImGui::IsItemHovered() && ImGui::GetIO().MouseWheel != 0.0f)
+            tempo->set(std::clamp(bpm + (ImGui::GetIO().MouseWheel > 0.0f ? 1.0f : -1.0f), tempo->min(), tempo->max()));
+        const ImVec2 t0(x, y), t1(x + tempoW, y + controlHeight);
+        dl->AddRectFilled(t0, t1, Theme::ink(0.08f), Theme::px(6.0f));
+        const float f = (tempo->value() - tempo->min()) / std::max(1.0f, tempo->max() - tempo->min());
+        dl->AddRectFilled(t0, ImVec2(x + f * tempoW, t1.y), Theme::accent(active ? Theme::enabledAlpha : Theme::enabledAlpha * 0.45f), Theme::px(6.0f));
+        dl->AddRect(t0, t1, Theme::ink(Theme::outlineAlpha), Theme::px(6.0f), 1.0f);
+        char text[24];
+        std::snprintf(text, sizeof text, "%3d BPM", tempo->intValue());
+        const float big = Theme::px(22.0f);
+        const float tw = monoWidth(text, big);
+        monoText(ImVec2(x + (tempoW - tw) * 0.5f, y + (controlHeight - big) * 0.5f), text, big, Theme::ink(Theme::textAlpha));
     }
-    x += Theme::px(130.0f) + gap;
+    x += tempoW + gap;
 
     widgets::text(ImVec2(x, y - Theme::px(1.0f)), "SYNC", labelSize, Theme::ink(Theme::labelAlpha));
     x += Theme::px(38.0f);
@@ -107,59 +137,68 @@ void TransportBar::draw(ImVec2 pos, float width)
             transport.setSyncSource(option.source);
         x += Theme::px(44.0f) + Theme::px(3.0f);
     }
+    x += Theme::px(6.0f);
 
-    // This machine's load: CPU across all cores, its temperature (which is what
-    // throttles it) and memory in use.
+    // a block of two readout lines, a rule before it so the machines are not read as one
+    const auto block = [&](const char* top, const char* bottom, bool warn, bool rule) {
+        if (rule) {
+            x += Theme::px(10.0f);
+            dl->AddLine(ImVec2(x, y + Theme::px(1.0f)), ImVec2(x, y + controlHeight - Theme::px(3.0f)), Theme::ink(Theme::idleAlpha * 2.0f), 1.0f);
+            x += Theme::px(10.0f);
+        }
+        monoText(ImVec2(x, y - Theme::px(1.0f)), top, labelSize, warn ? Theme::accent(Theme::enabledAlpha) : Theme::ink(Theme::labelAlpha));
+        monoText(ImVec2(x, y + Theme::px(16.0f)), bottom, labelSize, Theme::ink(Theme::labelAlpha));
+        x += std::max(monoWidth(top, labelSize), monoWidth(bottom, labelSize));
+    };
+
+    // This machine's load: CPU across all cores, its temperature (which is what throttles it -
+    // from about 80 C, so it says so before) and memory in use
     stats.update();
-    char cpuText[32];
-    char memText[32];
+    char cpuText[40];
+    char memText[40];
     if (stats.cpuTempC() > 0.0f)
-        std::snprintf(cpuText, sizeof cpuText, "CPU %2.0f%%  %2.0f\xc2\xb0", stats.cpuPercent(),
-                      stats.cpuTempC());
+        std::snprintf(cpuText, sizeof cpuText, "CPU %3.0f%%  %2.0f\xc2\xb0" "C", stats.cpuPercent(), stats.cpuTempC());
     else
-        std::snprintf(cpuText, sizeof cpuText, "CPU %2.0f%%", stats.cpuPercent());
-    std::snprintf(memText, sizeof memText, "MEM %d MB", stats.memUsedMb());
-    // the Pi throttles from about 80 C, so say so before it does
-    const bool hot = stats.cpuTempC() >= 70.0f;
-    widgets::text(ImVec2(x, y - Theme::px(1.0f)), cpuText, labelSize,
-                  hot ? Theme::accent(Theme::enabledAlpha) : Theme::ink(Theme::labelAlpha));
-    widgets::text(ImVec2(x, y + Theme::px(16.0f)), memText, labelSize, Theme::ink(Theme::labelAlpha));
-    x += std::max(widgets::textSize(cpuText, labelSize).x, widgets::textSize(memText, labelSize).x);
+        std::snprintf(cpuText, sizeof cpuText, "CPU %3.0f%%", stats.cpuPercent());
+    std::snprintf(memText, sizeof memText, "MEM %5d MB", stats.memUsedMb());
+    block(cpuText, memText, stats.cpuTempC() >= 70.0f, false);
 
-    // The synth board's own load, kept apart by a rule so the two machines are not
-    // read as one set of numbers.
-    x += Theme::px(10.0f);
-    ImGui::GetWindowDrawList()->AddLine(ImVec2(x, y + Theme::px(1.0f)),
-                                        ImVec2(x, y + controlHeight - Theme::px(3.0f)),
-                                        Theme::ink(Theme::idleAlpha * 2.0f), 1.0f);
-    x += Theme::px(8.0f);
-
-    char synthTop[40];
-    char synthBottom[40];
+    // ODDY: the synth board
+    char top[48];
+    char bottom[48];
     const OdysseyLink::Telemetry& tel = link.telemetry();
     if (!link.isOpen()) {
-        std::snprintf(synthTop, sizeof synthTop, "SYNTH --");
-        std::snprintf(synthBottom, sizeof synthBottom, "no board");
+        std::snprintf(top, sizeof top, "ODDY  --");
+        std::snprintf(bottom, sizeof bottom, "no board");
     } else if (!tel.everSeen) {
-        std::snprintf(synthTop, sizeof synthTop, "SYNTH --");
-        std::snprintf(synthBottom, sizeof synthBottom, "waiting");
+        std::snprintf(top, sizeof top, "ODDY  --");
+        std::snprintf(bottom, sizeof bottom, "waiting");
     } else {
-        std::snprintf(synthTop, sizeof synthTop, "SYNTH %2d%%", tel.loadPercent);
-        std::snprintf(synthBottom, sizeof synthBottom, "%d vc  %d MB", tel.voicesActive, tel.psramMb);
+        std::snprintf(top, sizeof top, "ODDY %3d%%", tel.loadPercent);
+        std::snprintf(bottom, sizeof bottom, "%2d vc %3d MB", tel.voicesActive, tel.psramMb);
     }
-    const bool busy = link.isOpen() && tel.everSeen && tel.loadPercent >= 90;
-    widgets::text(ImVec2(x, y - Theme::px(1.0f)), synthTop, labelSize,
-                  busy ? Theme::accent(Theme::enabledAlpha) : Theme::ink(Theme::labelAlpha));
-    widgets::text(ImVec2(x, y + Theme::px(16.0f)), synthBottom, labelSize, Theme::ink(Theme::labelAlpha));
+    block(top, bottom, link.isOpen() && tel.everSeen && tel.loadPercent >= 90, true);
+
+    // EVO: the Teensy's two Evolvers, while it is there
+    if (devices) {
+        const DeviceStatus::Evolver e = devices->evolver();
+        if (e.present) {
+            std::snprintf(top, sizeof top, "EVO %4.1f%% %4.1f", static_cast<double>(e.cpu), static_cast<double>(e.cpuMax));
+            std::snprintf(bottom, sizeof bottom, "A %d%s B %d%s %2d MB", e.voices[0], e.codec[0] ? "" : "!", e.voices[1], e.codec[1] ? "" : "!", e.psramMb);
+            block(top, bottom, e.cpuMax >= 80.0f, true);
+        }
+        // XIAO: the GM synth (its firmware only passes MIDI on: it has no load to tell)
+        if (devices->xiaoPresent()) block("XIAO", "GM ready", false, true);
+    }
 
     char positionText[24];
     std::snprintf(positionText, sizeof positionText, "%03d.%d.%d", sequencer.bar(), sequencer.beat(),
                   sequencer.sixteenth());
     const float bigSize = Theme::px(26.0f);
-    const ImVec2 positionSize = widgets::textSize(positionText, bigSize);
+    const ImVec2 positionSize(monoWidth(positionText, bigSize), bigSize);
     const float right = pos.x + width - pad;
-    widgets::text(ImVec2(right - positionSize.x, y + controlHeight - positionSize.y + Theme::px(2.0f)), positionText,
-                  bigSize, Theme::ink(Theme::textAlpha));
+    monoText(ImVec2(right - positionSize.x, y + controlHeight - positionSize.y + Theme::px(2.0f)), positionText, bigSize,
+             Theme::ink(Theme::textAlpha));
     const char* state = stateName(transport.state());
     const ImVec2 stateSize = widgets::textSize(state, labelSize);
     widgets::text(ImVec2(right - stateSize.x, y - Theme::px(1.0f)), state, labelSize,

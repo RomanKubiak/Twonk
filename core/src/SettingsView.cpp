@@ -1,5 +1,7 @@
 #include "SettingsView.hpp"
 
+#include "Tascam.hpp"
+
 #include "ChannelMixer.hpp"
 #include "EvolverLink.hpp"
 
@@ -209,35 +211,99 @@ void SettingsView::drawAudio(ImVec2 pos, float width)
         engine.setAudioInput(in - 1);
     note(at, width, "Each input is a strip on the mixer. Inputs 1-2 also feed the input modulation and the looper.");
 
-    // the input channels in pairs: LINKED is one stereo strip, SPLIT two mono ones
-    const int channels = engine.inputChannels();
-    const float rowH = Theme::px(34.0f), labelW = Theme::px(150.0f), gap = Theme::px(6.0f);
-    char label[32];
-    std::snprintf(label, sizeof label, "INPUTS (%d)", channels);
-    widgets::textLeft(at, ImVec2(at.x + labelW, at.y + rowH), label, Theme::px(13.0f), Theme::ink(Theme::labelAlpha));
-    if (channels < 2) {
-        widgets::textLeft(ImVec2(at.x + labelW, at.y), ImVec2(at.x + width, at.y + rowH),
-                          channels == 1 ? "one mono input" : "no input open", Theme::px(13.0f), Theme::ink(Theme::labelAlpha));
-    } else {
-        unsigned links = engine.inputLinks();
-        const int pairs = std::min(channels, ChannelMixer::inputTracks) / 2;
-        const float bw = std::min(Theme::px(150.0f), (width - labelW - gap * static_cast<float>(pairs - 1)) / static_cast<float>(pairs));
-        for (int p = 0; p < pairs; ++p) {
-            const bool linked = (links >> p) & 1u;
-            char text[32];
-            std::snprintf(text, sizeof text, linked ? "%d-%d LINKED" : "%d | %d SPLIT", 2 * p + 1, 2 * p + 2);
-            ImGui::PushID(p);
-            ImGui::SetCursorScreenPos(ImVec2(at.x + labelW + static_cast<float>(p) * (bw + gap), at.y));
-            if (widgets::button("link", text, ImVec2(bw, rowH), linked)) {
-                links ^= 1u << p;
-                engine.setInputLinks(links);
-                prefs.set(Prefs::inputLinks, std::to_string(links));
-            }
-            ImGui::PopID();
+    // the sample rate and the buffer: reopened at once (a click, while it does)
+    {
+        static constexpr unsigned rates[] = {44100, 48000, 88200, 96000};
+        static constexpr unsigned periods[] = {32, 64, 128, 256, 512, 1024};
+        const unsigned rate = engine.isRunning() ? engine.sampleRate() : 48000;
+        const unsigned period = engine.periodFrames();
+        int ri = 1, pi = 2;
+        for (int k = 0; k < 4; ++k) if (rates[k] == rate) ri = k;
+        for (int k = 0; k < 6; ++k) if (periods[k] == period) pi = k;
+        std::vector<std::string> rateNames, periodNames;
+        for (unsigned r : rates) rateNames.push_back(std::to_string(r) + " Hz");
+        for (unsigned p : periods) {
+            char t[48];
+            std::snprintf(t, sizeof t, "%u frames  (%.1f ms)", p, 1000.0 * p / static_cast<double>(rate ? rate : 48000));
+            periodNames.emplace_back(t);
         }
+        if (row(at, width, "SAMPLE RATE", "SAMPLE RATE", ri, rateNames, engine.isRunning())) {
+            prefs.set("audio.rate", std::to_string(rates[ri]));
+            engine.setStreamFormat(rates[ri], period);
+        }
+        if (row(at, width, "BUFFER", "BUFFER (A PERIOD; THREE OF THEM)", pi, periodNames, engine.isRunning())) {
+            prefs.set("audio.period", std::to_string(periods[pi]));
+            engine.setStreamFormat(rate, periods[pi]);
+        }
+        char lat[128];
+        std::snprintf(lat, sizeof lat, "Output latency %.1f ms (three periods); in and back out about %.1f ms.",
+                      engine.outputLatencySeconds() * 1000.0, engine.outputLatencySeconds() * 2000.0);
+        note(at, width, lat);
+        note(at, width, "Smaller buffers cost more CPU; 96 kHz about twice the CPU of 48 kHz.");
     }
-    at.y += rowH + Theme::px(4.0f);
-    note(at, width, "LINKED: the pair is one stereo strip. SPLIT: two mono strips, each its own fader, pan, effects and sends.");
+
+    // the input channels in pairs, as cards: what each pair is on the interface, STEREO (one
+    // strip) or MONO (two), and their levels
+    const int channels = engine.inputChannels();
+    const float labelW = Theme::px(150.0f), gap = Theme::px(8.0f);
+    char label[32];
+    std::snprintf(label, sizeof label, "INPUTS  (%d)", channels);
+    widgets::textLeft(at, ImVec2(at.x + labelW, at.y + Theme::px(34.0f)), label, Theme::px(13.0f), Theme::ink(Theme::labelAlpha));
+    if (channels < 2) {
+        widgets::textLeft(ImVec2(at.x + labelW, at.y), ImVec2(at.x + width, at.y + Theme::px(34.0f)),
+                          channels == 1 ? "one mono input" : "no input open", Theme::px(13.0f), Theme::ink(Theme::labelAlpha));
+        at.y += Theme::px(38.0f);
+        return;
+    }
+    unsigned links = engine.inputLinks();
+    const int pairs = std::min(channels, ChannelMixer::inputTracks) / 2;
+    const int perRow = 4;
+    const float cardW = (width - labelW - gap * static_cast<float>(perRow - 1)) / static_cast<float>(perRow);
+    const float cardH = Theme::px(96.0f);
+    const bool tascamHere = tascam && tascam->present();
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    for (int p = 0; p < pairs; ++p) {
+        const float x = at.x + labelW + static_cast<float>(p % perRow) * (cardW + gap);
+        const float y = at.y + static_cast<float>(p / perRow) * (cardH + gap);
+        const bool linked = (links >> p) & 1u;
+        dl->AddRectFilled(ImVec2(x, y), ImVec2(x + cardW, y + cardH), Theme::ink(0.08f), Theme::px(6.0f));
+        char title[32];
+        std::snprintf(title, sizeof title, "IN %d + %d", 2 * p + 1, 2 * p + 2);
+        widgets::textLeft(ImVec2(x + Theme::px(10.0f), y + Theme::px(4.0f)), ImVec2(x + cardW, y + Theme::px(28.0f)), title, Theme::px(16.0f),
+                          Theme::ink(Theme::textAlpha));
+        // what the US-16x08 has there
+        const char* kind = !tascamHere ? "" : p < 4 ? "MIC (XLR)" : p == 4 ? "MIC / LINE / INST" : "LINE (TRS)";
+        widgets::textLeft(ImVec2(x + cardW * 0.5f, y + Theme::px(6.0f)), ImVec2(x + cardW - Theme::px(8.0f), y + Theme::px(26.0f)), kind,
+                          Theme::px(12.0f), Theme::ink(Theme::labelAlpha));
+        // STEREO / MONO
+        const float bw = (cardW - Theme::px(20.0f) - gap) * 0.5f, by = y + Theme::px(32.0f), bh = Theme::px(32.0f);
+        ImGui::PushID(p);
+        ImGui::SetCursorScreenPos(ImVec2(x + Theme::px(10.0f), by));
+        if (widgets::button("stereo", "STEREO", ImVec2(bw, bh), linked) && !linked) {
+            links |= 1u << p;
+            engine.setInputLinks(links);
+            prefs.set(Prefs::inputLinks, std::to_string(links));
+        }
+        ImGui::SetCursorScreenPos(ImVec2(x + Theme::px(10.0f) + bw + gap, by));
+        if (widgets::button("mono", "2 x MONO", ImVec2(bw, bh), !linked) && linked) {
+            links &= ~(1u << p);
+            engine.setInputLinks(links);
+            prefs.set(Prefs::inputLinks, std::to_string(links));
+        }
+        ImGui::PopID();
+        // the two channels' levels, as the interface meters them
+        if (tascamHere)
+            for (int s = 0; s < 2; ++s) {
+                const float v = std::sqrt(std::clamp(tascam->meter(2 * p + s), 0.0f, 1.0f));
+                const float my = y + Theme::px(72.0f) + static_cast<float>(s) * Theme::px(10.0f);
+                const float mx0 = x + Theme::px(10.0f), mx1 = x + cardW - Theme::px(10.0f);
+                dl->AddRectFilled(ImVec2(mx0, my), ImVec2(mx1, my + Theme::px(6.0f)), Theme::ink(Theme::idleAlpha), Theme::px(2.0f));
+                if (v > 0.0f) dl->AddRectFilled(ImVec2(mx0, my), ImVec2(mx0 + v * (mx1 - mx0), my + Theme::px(6.0f)),
+                                                v > 0.95f ? IM_COL32(255, 70, 50, 255) : IM_COL32(60, 196, 204, 255), Theme::px(2.0f));
+            }
+    }
+    at.y += static_cast<float>((pairs + perRow - 1) / perRow) * (cardH + gap) + Theme::px(4.0f);
+    note(at, width, "STEREO: the pair is one stereo strip on the mixer (and one in the monitor mixer). 2 x MONO: two strips, each its own fader, pan, effects and sends.");
 }
 
 float SettingsView::drawMidi(ImVec2 pos, float width)

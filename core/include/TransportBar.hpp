@@ -6,6 +6,7 @@
 
 #include "imgui.h"
 
+class DeviceStatus;
 class OdysseyLink;
 class Parameters;
 class SessionDialog;
@@ -27,6 +28,8 @@ public:
     /// @param pos   Top-left corner in pixels.
     /// @param width Bar width in pixels.
     void draw(ImVec2 pos, float width);
+    /// @brief The Evolver engine and the XIAO synth, shown while they are connected (not owned).
+    void setDevices(const DeviceStatus* d) { devices = d; }
 
 private:
     Transport& transport;  ///< Controlled transport (not owned).
@@ -36,4 +39,6 @@ private:
     const SessionStore& store;  ///< Shows when a write is pending (not owned).
     const OdysseyLink& link;    ///< Synth board, for its load readout (not owned).
     SystemStats stats;     ///< CPU/memory/temperature meter shown in the bar.
+    const DeviceStatus* devices = nullptr;
+    float tempoDrag = 0.0f;   ///< the tempo slider's drag, between whole BPM
 };

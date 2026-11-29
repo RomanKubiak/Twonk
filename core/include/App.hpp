@@ -13,6 +13,7 @@
 #include "Tascam.hpp"
 #include "MidiThru.hpp"
 #include "RoutingView.hpp"
+#include "DeviceStatus.hpp"
 #include "Engine.hpp"
 #include "MenuBar.hpp"
 #include "MixerView.hpp"
@@ -296,6 +297,8 @@ private:
     void pushTascam();           ///< @brief The US-16x08's parameters into the hardware.
     void pushOutputs();          ///< @brief MAIN, HEADPHONES and each strip's and bus's output into the engine.
     Tascam tascam;               ///< The US-16x08's hardware mixer (its DSP, routes and meters).
+    unsigned tascamLinksSeen = ~0u;   ///< the input links the hardware was last set up for
+    DeviceStatus devices;             ///< the Evolver engine's and the XIAO synth's status, for the bar
     void proOneMemory();         ///< @brief A sequence the Pro-Ones recorded, into their parameters.
     std::array<unsigned, 2> proOneMemSeen{};   ///< each Pro-One's memory version last copied
     bool proOneSyncing = false;               ///< copying a recording into the parameters

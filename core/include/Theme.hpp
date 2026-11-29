@@ -75,6 +75,11 @@ public:
 
 private:
     static inline float currentScale = 1.0f;  ///< Global scale set by apply().
+public:
+    /// @brief The monospaced font, for numbers that must not move about as they change (the
+    ///        transport bar's readouts); null until the fonts are loaded (then the usual one).
+    static inline ImFont* mono = nullptr;
+private:
     static inline bool dark = false;          ///< Whether @ref setDark turned the dark theme on.
     static inline ImVec4 currentAccent{1.0f, 0.36f, 0.12f, 1.0f};  ///< Colour @ref accent returns.
 };
