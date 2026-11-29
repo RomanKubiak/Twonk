@@ -890,6 +890,25 @@ def input_check(s):
     s.one(EVO, edit_buffer(base_program(**{"Osc 1 Level": 0, "Osc 2 Level": 0, "Ext In Volume": 0})), 350)
     s.note("input_check", "Ext In Volume 0 (the floor)", 9, 900, 300)
 
+@test
+def wire_check(s):
+    """WIRING (2026-11-29): the Evolver's L / R out into the Teensy's line in, the Teensy's out to
+    the core's IN 1 / IN 2 ("teensy" column = the Teensy's LEFT out, "evolver" its RIGHT).
+    1xx: the Evolver plays a saw (St1: osc 1 on its left, osc 2 an octave up on its right), the
+    Teensy passes its external input alone, per Ext In Mode (values 100 + mode); 200: the Teensy's
+    own saw, the Evolver silent; 300: the Evolver playing, the Teensy's input at 0 (the leak)."""
+    evo_saws = base_program(**{"Osc 2 Frequency": 36, "Output Pan": 0})
+    s.one(EVO, edit_buffer(evo_saws), 350)
+    for mode in range(4):
+        s.one(TEENSY, edit_buffer(base_program(**{"Osc 1 Level": 0, "Osc 2 Level": 0, "Ext In Volume": 100, "Ext In Mode": mode})), 350)
+        s.note("wire_check", "the Evolver through the Teensy's input", 100 + mode, 1500, 300)
+    s.one(EVO, edit_buffer(base_program(**{"Osc 1 Level": 0, "Osc 2 Level": 0})), 350)
+    s.one(TEENSY, edit_buffer(base_program(**{"Osc 2 Level": 0})), 350)
+    s.note("wire_check", "the Teensy's own saw", 200, 1500, 300)
+    s.one(EVO, edit_buffer(evo_saws), 350)
+    s.one(TEENSY, edit_buffer(base_program(**{"Osc 1 Level": 0, "Osc 2 Level": 0, "Ext In Volume": 0})), 350)
+    s.note("wire_check", "the Evolver, the Teensy's input at 0", 300, 1500, 300)
+
 # Filter Audio Mod's base: two saws, a low cutoff, each filter its own side (Output Pan St1)
 AUDIO_MOD = {"Filter Frequency": 60, "Resonance": 0, "Filter Env Amount": 99, "Output Pan": 0}
 
