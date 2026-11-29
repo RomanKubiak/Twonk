@@ -11,6 +11,8 @@
 #include "Tb303View.hpp"
 #include "AcidView.hpp"
 #include "Tascam.hpp"
+#include "MidiThru.hpp"
+#include "RoutingView.hpp"
 #include "Engine.hpp"
 #include "MenuBar.hpp"
 #include "MixerView.hpp"
@@ -320,6 +322,8 @@ private:
     SequenceView sequenceView{seqView, schaltwerk};   ///< The SEQUENCE screen: the 1601s or the Schaltwerk.
     Tb303View tb303View;          ///< The 303 screen: two Open303 voices, their patterns and knobs.
     AcidView acidView{tb303View, engine, params};   ///< The ACID screen: the 303s, or the two Pro-Ones.
+    MidiThru midiThru{midiHub, prefs};             ///< MIDI inputs patched straight to a destination.
+    RoutingView routingView{params, midiThru, [this](int t) { return t < Sequencer::poolSize ? sequencer.isActive(t) : mixerStripShown(t); }};   ///< The ROUTING screen.
     EvolverLink evolverLink;      ///< SysEx to and from the Evolvers (the Teensy's two, two external).
     EvolverView evolverView;      ///< The EVO screen: the Mono Evolver's panel.
     LooperView looperView;        ///< The LOOP screen: the realtime looper and its racks.

@@ -158,6 +158,8 @@ add_executable(groovecan
     src/ProOnePanel.cpp
     src/ToneBender.cpp
     src/Tascam.cpp
+    src/MidiThru.cpp
+    src/RoutingView.cpp
     src/SynthPatches.cpp
     src/SynthPresets.cpp
     src/SynthPattern.cpp

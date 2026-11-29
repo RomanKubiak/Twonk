@@ -124,7 +124,7 @@ App::App(Options options)
     , settingsView(engine, odyssey, prefs, controlProbe, adcCalibration)
     , transportBar(transport, sequencer, params, sessionDialog, sessionStore, odyssey)
     , positionBar(sequencer)
-    , menuBar({&x0xView, &rollView, &sequenceView, &acidView, &chipView, &looperView, &ctrlrView, &coreModView, &droneView, &hiveView, &mixerView, &videoView, &settingsView})
+    , menuBar({&x0xView, &rollView, &sequenceView, &acidView, &chipView, &looperView, &ctrlrView, &coreModView, &droneView, &hiveView, &mixerView, &routingView, &videoView, &settingsView})
 {
 }
 
@@ -303,6 +303,7 @@ bool App::init()
     pushTascam();
     tascam.start();   // finds the US-16x08 (now or when plugged in) and sends it all of this
     mixerView.setTascam(&tascam);
+    routingView.setTascam(&tascam);
     // the CTRLR instances' parameters come after every fixed one, so those keep their indexes
     ctrlrView.setup(ctrlrDevices, ctrlrState);
     for (int v = 1; v <= SynthPatches::voiceCount; ++v)   // the board's voices: an ODDY instance each
