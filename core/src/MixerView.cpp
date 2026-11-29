@@ -1,5 +1,7 @@
 #include "MixerView.hpp"
 
+#include "Tascam.hpp"
+
 #include "ModEngine.hpp"
 #include <unordered_map>
 #include "Alienator.hpp"
@@ -825,6 +827,10 @@ void MixerView::drawConsoleBus(const char* id, const char* title, const Engine::
 
 void MixerView::drawEqPanel(int track, ImVec2 pos, ImVec2 size)
 {
+    if (hardwareStrip(ownerOf(track))) {   // the US-16x08's own EQ
+        drawHwStage(ownerOf(track), 0, pos, size);
+        return;
+    }
     const std::string p = ownerOf(track) + ".eq";
     Parameter* on = params.find(p + ".on");
     if (!on)
@@ -876,6 +882,10 @@ void MixerView::drawEqPanel(int track, ImVec2 pos, ImVec2 size)
 
 void MixerView::drawDynPanel(int track, ImVec2 pos, ImVec2 size)
 {
+    if (hardwareStrip(ownerOf(track))) {   // the US-16x08's own compressor
+        drawHwStage(ownerOf(track), 1, pos, size);
+        return;
+    }
     const std::string p = ownerOf(track) + ".comp";
     Parameter* on = params.find(p + ".on");
     if (!on)
@@ -1162,6 +1172,14 @@ void MixerView::drawEffects(ImVec2 pos, ImVec2 size)
     ImGui::SetCursorScreenPos(ImVec2(pos.x + size.x - pad - closeW, pos.y + pad));
     if (widgets::button("fxclose", "CLOSE", ImVec2(closeW, headH)))
         fxTarget = -1;
+    // where it goes after its fader: the master, or straight to an output or a pair of them
+    if (Parameter* out = params.find(owner + ".out")) {
+        int code = out->intValue();
+        ImGui::SetCursorScreenPos(ImVec2(pos.x + size.x * 0.42f, pos.y + pad));
+        if (widgets::choice("fxout", "OUTPUT", code, ChannelMixer::outCodes, [](int i) { return std::string(ChannelMixer::outName(i)); },
+                            ImVec2(Theme::px(150.0f), headH)))
+            out->set(static_cast<float>(code));
+    }
 
     // buses and the mix have a channel strip as well: EQ and compressor, on pages of their own;
     // an owner running the outboard Stardust gets its page too
@@ -1625,8 +1643,114 @@ void MixerView::drawStardust(ImVec2 pos, ImVec2 size)
     }
 }
 
+bool MixerView::hardwareStrip(const std::string& owner) const
+{
+    return tascam && tascam->present() && owner.rfind("in.", 0) == 0;
+}
+
+void MixerView::drawHwStage(const std::string& owner, int stage, ImVec2 pos, ImVec2 size)
+{
+    // the controls in rows, each knob as wide as the widest row allows
+    const std::string q = owner + ".hw.";
+    const int channel = std::atoi(owner.c_str() + 3) - 1;
+    const bool isComp = stage == 1;
+    const float gap = Theme::px(6.0f);
+    const ImVec4 in = widgets::groupBox(pos, size, isComp ? "TASCAM COMPRESSOR" : "TASCAM EQ");
+    ImGui::PushID((q + (isComp ? "c" : "e")).c_str());
+    Parameter* on = params.find(q + (isComp ? "comp" : "eq"));
+    const float bw = Theme::px(84.0f), bh = Theme::px(40.0f);
+    float y = in.y;
+    ImGui::SetCursorScreenPos(ImVec2(in.x, y));
+    if (on && widgets::button("on", on->boolValue() ? "ON" : "OFF", ImVec2(bw, bh), on->boolValue())) on->set(on->boolValue() ? 0.0f : 1.0f);
+    const auto toggle = [&](const char* key, const char* label, float x) {
+        Parameter* t = params.find(q + key);
+        ImGui::SetCursorScreenPos(ImVec2(x, y));
+        if (t && widgets::button(key, label, ImVec2(bw, bh), t->boolValue())) t->set(t->boolValue() ? 0.0f : 1.0f);
+    };
+    if (isComp) {
+        toggle("mute", "MUTE", in.x + bw + gap);
+        toggle("phase", "PHASE", in.x + 2.0f * (bw + gap));
+    } else {
+        toggle("phase", "PHASE", in.x + bw + gap);
+    }
+    y += bh + gap * 2.0f;
+
+    struct K { const char* key; const char* label; Tascam::Field field; };
+    std::vector<std::vector<K>> rows;
+    if (isComp) {
+        rows = {{{"thr", "THRESHOLD", Tascam::compThreshold}, {"ratio", "RATIO", Tascam::compRatio}, {"gain", "GAIN", Tascam::compGain}},
+                {{"att", "ATTACK", Tascam::compAttack}, {"rel", "RELEASE", Tascam::compRelease}},
+                {{"fader", "MON LEVEL", Tascam::fader}, {"pan", "MON PAN", Tascam::pan}}};
+    } else {
+        rows = {{{"eqhg", "HIGH", Tascam::eqHighGain}, {"eqhf", "FREQ", Tascam::eqHighFreq}},
+                {{"eqmhg", "HI MID", Tascam::eqMidHighGain}, {"eqmhf", "FREQ", Tascam::eqMidHighFreq}, {"eqmhq", "Q", Tascam::eqMidHighQ}},
+                {{"eqmlg", "LO MID", Tascam::eqMidLowGain}, {"eqmlf", "FREQ", Tascam::eqMidLowFreq}, {"eqmlq", "Q", Tascam::eqMidLowQ}},
+                {{"eqlg", "LOW", Tascam::eqLowGain}, {"eqlf", "FREQ", Tascam::eqLowFreq}}};
+    }
+    const float meterH = isComp ? Theme::px(28.0f) : 0.0f;
+    const float roomH = (in.w - y) - meterH - gap;
+    const float rowH = std::min(Theme::px(150.0f), roomH / static_cast<float>(rows.size()) - gap);
+    const float kw = std::min(Theme::px(130.0f), (in.z - in.x - 2.0f * gap) / 3.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_Alpha, !on || on->boolValue() ? 1.0f : 0.5f);
+    int id = 0;
+    for (const std::vector<K>& row : rows) {
+        float x = in.x;
+        for (const K& k : row) {
+            Parameter* v = params.find(q + k.key);
+            if (!v) continue;
+            const int n = v->intValue();
+            char text[24];
+            switch (k.field) {
+            case Tascam::eqLowGain: case Tascam::eqMidLowGain: case Tascam::eqMidHighGain: case Tascam::eqHighGain:
+                std::snprintf(text, sizeof text, "%+.0fdB", static_cast<double>(Tascam::eqGainDb(n))); break;
+            case Tascam::eqLowFreq: case Tascam::eqMidLowFreq: case Tascam::eqMidHighFreq: case Tascam::eqHighFreq: {
+                const float hz = Tascam::eqFreqHz(k.field, n);
+                if (hz >= 1000.0f) std::snprintf(text, sizeof text, "%.1fk", static_cast<double>(hz) / 1000.0);
+                else std::snprintf(text, sizeof text, "%.0fHz", static_cast<double>(hz));
+                break;
+            }
+            case Tascam::eqMidLowQ: case Tascam::eqMidHighQ: std::snprintf(text, sizeof text, "Q %.2g", static_cast<double>(Tascam::eqQ(n))); break;
+            case Tascam::compThreshold: std::snprintf(text, sizeof text, "%.0fdB", static_cast<double>(Tascam::thresholdDb(n))); break;
+            case Tascam::compRatio:
+                if (n >= 14) std::snprintf(text, sizeof text, "INF");
+                else std::snprintf(text, sizeof text, "%.1f:1", static_cast<double>(Tascam::ratio(n)));
+                break;
+            case Tascam::compAttack: std::snprintf(text, sizeof text, "%.0fms", static_cast<double>(Tascam::attackMs(n))); break;
+            case Tascam::compRelease: std::snprintf(text, sizeof text, "%.0fms", static_cast<double>(Tascam::releaseMs(n))); break;
+            case Tascam::compGain: std::snprintf(text, sizeof text, "+%ddB", n); break;
+            case Tascam::fader: std::snprintf(text, sizeof text, "%+.0fdB", static_cast<double>(Tascam::faderDb(n))); break;
+            case Tascam::pan: std::snprintf(text, sizeof text, n == 127 ? "C" : (n < 127 ? "L%d" : "R%d"), std::abs(n - 127)); break;
+            default: std::snprintf(text, sizeof text, "%d", n); break;
+            }
+            ImGui::PushID(id++);
+            x += fxKnob("hw", v, k.label, text, ImVec2(x, y), rowH, static_cast<int>(v->max()) + 1, kw) + gap;
+            ImGui::PopID();
+        }
+        y += rowH + gap;
+    }
+    ImGui::PopStyleVar();
+
+    if (isComp) {   // the hardware's gain reduction, as the device meters it
+        const float my = pos.y + size.y - meterH;
+        const float labelW = Theme::px(84.0f);
+        widgets::textLeft(ImVec2(pos.x, my), ImVec2(pos.x + labelW, my + meterH), "REDUCTION", Theme::px(11.0f), Theme::ink(Theme::labelAlpha));
+        const ImVec2 m0(pos.x + labelW, my + Theme::px(4.0f)), m1(pos.x + size.x - Theme::px(8.0f), my + meterH - Theme::px(4.0f));
+        const float r = on && on->boolValue() && tascam ? tascam->reduction(channel) : 0.0f;
+        hwReductionShown = std::max(r, hwReductionShown - ImGui::GetIO().DeltaTime * 0.8f);
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        dl->AddRectFilled(m0, m1, Theme::ink(Theme::idleAlpha), Theme::px(3.0f));
+        const float w = std::min(1.0f, hwReductionShown) * (m1.x - m0.x);
+        if (w > 0.5f) dl->AddRectFilled(ImVec2(m1.x - w, m0.y), m1, Theme::accent(Theme::enabledAlpha), Theme::px(3.0f));
+    }
+    ImGui::PopID();
+}
+
 void MixerView::drawStripStage(const std::string& owner, int stripOwner, int stage, ImVec2 pos, ImVec2 size)
 {
+    if (hardwareStrip(owner)) {   // an input the US-16x08 processes: its own EQ and compressor
+        drawHwStage(owner, stage, pos, size);
+        return;
+    }
     const int slot = ChannelMixer::stripSlot(stripOwner, stage);
     const int type = ChannelMixer::stripType(slot);
     const std::string p = owner + (stage == 0 ? ".eq" : ".comp");

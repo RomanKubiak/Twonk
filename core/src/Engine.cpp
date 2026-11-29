@@ -112,6 +112,9 @@ struct Engine::Impl {
     std::array<Drone, Engine::droneCount> drones;                 ///< the DRONE page's grain synth
     Swarmatron swarm;                                             ///< and its SWARM synth
     std::array<ProOne, Engine::proOneCount> proOnes;              ///< the ACID page's Pro-Ones
+    /// The master, made here and then put on the outputs (MAIN, HEADPHONES) with the direct ones.
+    std::vector<float> mainMix = std::vector<float>(65536 * 2, 0.0f);
+    std::atomic<int> mainPair{0}, phonesPair{0};
     /// @brief The drones on a core of their own: the callback wakes it once the block's input and
     ///        modulation are in, renders everything else meanwhile, and takes the drones' blocks
     ///        where they are mixed - in parallel, so no latency is added. SCHED_FIFO just under
@@ -381,8 +384,13 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
     for (std::size_t i = 0; i < dueCount; ++i)
         impl->dispatch(due[i], due[i].at > blockStart ? static_cast<unsigned int>(due[i].at - blockStart) : 0u);
 
-    float* out = static_cast<float*>(output);
-    const ma_uint32 channels = device->playback.channels;
+    // everything is mixed to a stereo master here; the end of the block puts it on the outputs
+    float* deviceOut = static_cast<float*>(output);
+    const ma_uint32 deviceChannels = device->playback.channels;
+    frameCount = std::min<ma_uint32>(frameCount, static_cast<ma_uint32>(impl->mainMix.size() / 2));
+    float* out = impl->mainMix.data();
+    const ma_uint32 channels = 2;
+    std::fill_n(out, static_cast<std::size_t>(frameCount) * 2, 0.0f);
     StageClock& clock = impl->stages;
     clock.lap(0);  // events
     impl->mixer.beginBlock(frameCount);
@@ -497,6 +505,32 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
     clock.lap(7);  // meter
     impl->outputLoudness.process(out, frameCount);
     clock.lap(8);  // loudness
+    // the outputs: the master on the MAIN pair and the HEADPHONES pair, the direct outs added
+    {
+        const std::size_t dc = deviceChannels;
+        std::fill_n(deviceOut, static_cast<std::size_t>(frameCount) * dc, 0.0f);
+        const auto pairTo = [&](int pair) {
+            const std::size_t l = static_cast<std::size_t>(pair) * 2;
+            if (dc == 1) {
+                if (pair == 0) for (ma_uint32 i = 0; i < frameCount; ++i) deviceOut[i] += 0.5f * (out[i * 2] + out[i * 2 + 1]);
+                return;
+            }
+            if (l + 1 >= dc) return;
+            for (ma_uint32 i = 0; i < frameCount; ++i) {
+                deviceOut[i * dc + l] += out[i * 2];
+                deviceOut[i * dc + l + 1] += out[i * 2 + 1];
+            }
+        };
+        const int mainPair = impl->mainPair.load(std::memory_order_relaxed), phones = impl->phonesPair.load(std::memory_order_relaxed);
+        pairTo(mainPair);
+        if (phones != mainPair) pairTo(phones);
+        if (const float* direct = impl->mixer.directOut()) {
+            const std::size_t m = ChannelMixer::maxOutputs, n = std::min(m, dc);
+            const ma_uint32 f = std::min<ma_uint32>(frameCount, 8192);
+            for (ma_uint32 i = 0; i < f; ++i)
+                for (std::size_t c = 0; c < n; ++c) deviceOut[i * dc + c] += direct[i * m + c];
+        }
+    }
     clock.framesSeen.fetch_add(frameCount, std::memory_order_relaxed);
     impl->frames.fetch_add(frameCount, std::memory_order_relaxed);
 }
@@ -928,6 +962,15 @@ Swarmatron& Engine::swarm()
 {
     return impl->swarm;
 }
+
+void Engine::setOutputPairs(int main, int phones)
+{
+    impl->mainPair.store(std::clamp(main, 0, 3), std::memory_order_relaxed);
+    impl->phonesPair.store(std::clamp(phones, 0, 3), std::memory_order_relaxed);
+}
+
+void Engine::setTrackOut(int track, int code) { impl->mixer.setTrackOut(track, code); }
+void Engine::setBusOut(int bus, int code) { impl->mixer.setBusOut(bus, code); }
 
 ProOne& Engine::proOne(int index)
 {

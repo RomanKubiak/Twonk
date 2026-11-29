@@ -37,7 +37,7 @@ public:
     /// @brief Audio stream parameters requested when the device opens.
     struct Config {
         unsigned int sampleRate = 48000;  ///< Requested sample rate in Hz.
-        unsigned int channels = 2;        ///< Output channel count; the CM6206's 6 comes later.
+        unsigned int channels = 0;        ///< Output channels: 0 all the interface has (the US-16x08's 8).
     };
 
     Engine();
@@ -143,6 +143,13 @@ public:
     Drone& drone(int index);
     /// @brief The SWARM drone, the DRONE page's second synth (mixer track ChannelMixer::droneTrack(1)).
     Swarmatron& swarm();
+    /// @brief Where the master goes: the output pair @p main (0: 1/2 .. 3: 7/8) and @p phones
+    ///        (the same pair: once). Any thread.
+    void setOutputPairs(int main, int phones);
+    /// @brief A mixer track's or bus's output (ChannelMixer::setTrackOut / setBusOut). Any thread.
+    void setTrackOut(int track, int code);
+    void setBusOut(int bus, int code);
+    unsigned int outputChannels() const { return activeChannels; }   ///< what the device opened with
     static constexpr int proOneCount = 2;   ///< the ACID page's Pro-Ones (mixer tracks ChannelMixer::proOneTrack)
     ProOne& proOne(int index);
     /// @brief The CHIP page's slots.

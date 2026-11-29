@@ -75,6 +75,27 @@ struct ChannelMixer::Impl {
     std::vector<float> inputLeft = std::vector<float>(scratchFrames), inputRight = std::vector<float>(scratchFrames);
 
     unsigned int blockFrames = 0;
+    // the direct outputs: where each track and bus goes (0: the master), and this block's
+    std::array<std::atomic<int>, trackCount> trackOut{};
+    std::array<std::atomic<int>, busCount> busOut{};
+    std::vector<float> direct = std::vector<float>(scratchFrames * maxOutputs, 0.0f);
+    bool directUsed = false, directClear = true;
+    void toDirect(int code, const float* l, const float* r, unsigned int n)
+    {
+        if (code <= 0 || code >= outCodes) return;
+        n = std::min(n, blockFrames);
+        directUsed = true;
+        if (code <= maxOutputs) {   // one output, the two sides summed
+            const std::size_t ch = static_cast<std::size_t>(code - 1);
+            for (unsigned int i = 0; i < n; ++i) direct[i * maxOutputs + ch] += 0.5f * (l[i] + r[i]);
+        } else {                    // a pair
+            const std::size_t ch = static_cast<std::size_t>((code - maxOutputs - 1) * 2);
+            for (unsigned int i = 0; i < n; ++i) {
+                direct[i * maxOutputs + ch] += l[i];
+                direct[i * maxOutputs + ch + 1] += r[i];
+            }
+        }
+    }
     // the sidechains: each track's signal, kept while something reads it
     std::array<std::vector<float>, trackCount> tap;
     std::array<bool, trackCount> tapWanted{};
@@ -292,6 +313,11 @@ void ChannelMixer::beginBlock(unsigned int frames)
         impl->inRight[i] = impl->inChannels[channels > 1 ? 1 : 0][i];
     }
     ring.read.store(read, std::memory_order_release);
+    if (impl->directUsed || impl->directClear) {   // last block's direct outputs away
+        std::fill_n(impl->direct.begin(), static_cast<std::size_t>(scratchFrames) * maxOutputs, 0.0f);
+        impl->directUsed = false;
+        impl->directClear = false;
+    }
     for (int b = 0; b < busCount; ++b) {
         std::fill_n(impl->busLeft[static_cast<std::size_t>(b)].begin(), impl->blockFrames, 0.0f);
         std::fill_n(impl->busRight[static_cast<std::size_t>(b)].begin(), impl->blockFrames, 0.0f);
@@ -433,12 +459,35 @@ void ChannelMixer::addTrack(int track, float* left, float* right, unsigned int f
         send.end();
     }
 
+    if (const int code = impl->trackOut[t].load(std::memory_order_relaxed); code > 0) {   // straight to an output
+        impl->toDirect(code, left, right, frames);
+        return;
+    }
     for (unsigned int i = 0; i < frames; ++i) {
         float* out = output + static_cast<std::size_t>(i) * channels;
         out[0] += left[i];
         if (channels > 1)
             out[1] += right[i];
     }
+}
+
+void ChannelMixer::setTrackOut(int track, int code)
+{
+    if (track >= 0 && track < trackCount) impl->trackOut[static_cast<std::size_t>(track)].store(std::clamp(code, 0, outCodes - 1));
+}
+
+void ChannelMixer::setBusOut(int bus, int code)
+{
+    if (bus >= 0 && bus < busCount) impl->busOut[static_cast<std::size_t>(bus)].store(std::clamp(code, 0, outCodes - 1));
+}
+
+const float* ChannelMixer::directOut() const { return impl->directUsed ? impl->direct.data() : nullptr; }
+
+const char* ChannelMixer::outName(int code)
+{
+    static const char* names[outCodes] = {"MASTER", "OUT 1", "OUT 2", "OUT 3", "OUT 4", "OUT 5", "OUT 6", "OUT 7", "OUT 8",
+                                          "OUT 1/2", "OUT 3/4", "OUT 5/6", "OUT 7/8"};
+    return names[std::clamp(code, 0, outCodes - 1)];
 }
 
 void ChannelMixer::endBlock(float* output, unsigned int frames, unsigned int channels)
@@ -476,6 +525,10 @@ void ChannelMixer::endBlock(float* output, unsigned int frames, unsigned int cha
         }
         gain.end();
         impl->busMeters[static_cast<std::size_t>(b)].process(left, right, n, 1);
+        if (const int code = impl->busOut[static_cast<std::size_t>(b)].load(std::memory_order_relaxed); code > 0) {
+            impl->toDirect(code, left, right, n);
+            continue;
+        }
         for (unsigned int i = 0; i < n; ++i) {
             float* out = output + static_cast<std::size_t>(i) * channels;
             out[0] += left[i];

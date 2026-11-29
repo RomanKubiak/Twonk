@@ -299,6 +299,10 @@ bool App::init()
     registerParameters();
     pushCoreMods();   // the MOD page's settings as they start
     pushDrones();
+    pushOutputs();
+    pushTascam();
+    tascam.start();   // finds the US-16x08 (now or when plugged in) and sends it all of this
+    mixerView.setTascam(&tascam);
     // the CTRLR instances' parameters come after every fixed one, so those keep their indexes
     ctrlrView.setup(ctrlrDevices, ctrlrState);
     for (int v = 1; v <= SynthPatches::voiceCount; ++v)   // the board's voices: an ODDY instance each
@@ -1269,6 +1273,8 @@ void App::applyParameter(const Parameter& param)
     case ParamRole::droneMix:
     case ParamRole::proOneParam:
     case ParamRole::proOneMix:
+    case ParamRole::tascamParam:
+    case ParamRole::outputRoute:
         sendToEngine(param);
         break;
     default:
@@ -1518,6 +1524,12 @@ void App::sendToEngine(const Parameter& param)
     case ParamRole::proOneMix:
         updateTrackMix();
         break;
+    case ParamRole::tascamParam:
+        pushTascam();
+        break;
+    case ParamRole::outputRoute:
+        pushOutputs();
+        break;
     case ParamRole::droneMix:
         updateTrackMix();   // a 303's, a rack's or a chip's fader, pan, cut or solo: its strip, and every solo with it
         break;
@@ -1591,6 +1603,40 @@ void App::registerMixerParameters(int tracks)
         params.add(p + ".pan", "Pan", ParamKind::real, -1, 1, 0.02f, 0, ParamRole::inputTrackMix, c);
         params.add(p + ".mute", "Mute", ParamKind::boolean, 0, 1, 1, 0, ParamRole::inputTrackMix, c);
         params.add(p + ".solo", "Solo", ParamKind::boolean, 0, 1, 1, 0, ParamRole::inputTrackMix, c);
+    }
+    // where audio leaves: the master's two pairs, every strip's and bus's output, and the
+    // US-16x08's hardware - its strips (on the input strips), its master and its line outs' routes
+    {
+        const std::vector<std::string> pairs = {"1/2", "3/4", "5/6", "7/8"};
+        params.add("out.main", "Main Out", ParamKind::option, 0, 3, 1, 0, ParamRole::outputRoute, 0, pairs);
+        params.add("out.phones", "Headphones Out", ParamKind::option, 0, 3, 1, 0, ParamRole::outputRoute, 1, pairs);
+        std::vector<std::string> outs;
+        for (int k = 0; k < ChannelMixer::outCodes; ++k) outs.emplace_back(ChannelMixer::outName(k));
+        for (int t = 0; t < ChannelMixer::trackCount; ++t)
+            params.add(mixerTrackOwner(t) + ".out", "Output", ParamKind::option, 0, static_cast<float>(ChannelMixer::outCodes - 1), 1, 0,
+                       ParamRole::outputRoute, t, outs);
+        for (int b = 0; b < ChannelMixer::busCount; ++b)
+            params.add(std::string("bus.") + static_cast<char>('a' + b) + ".out", "Output", ParamKind::option, 0,
+                       static_cast<float>(ChannelMixer::outCodes - 1), 1, 0, ParamRole::outputRoute, ChannelMixer::trackCount + b, outs);
+        for (int c = 0; c < Tascam::channels; ++c)
+            for (int f = 0; f < Tascam::fieldCount; ++f) {
+                const Tascam::Field field = static_cast<Tascam::Field>(f);
+                const Tascam::Range r = Tascam::range(field);
+                params.add("in." + std::to_string(c + 1) + ".hw." + Tascam::fieldKey(field), Tascam::fieldName(field), ParamKind::integer,
+                           static_cast<float>(r.min), static_cast<float>(r.max), 1, static_cast<float>(r.def), ParamRole::tascamParam,
+                           c * Tascam::fieldCount + f);
+            }
+        static constexpr const char* masterKeys[Tascam::masterCount] = {"master", "mastermute", "bypass", "bussout"};
+        for (int m = 0; m < Tascam::masterCount; ++m) {
+            const Tascam::Range r = Tascam::masterRange(static_cast<Tascam::Master>(m));
+            params.add(std::string("tascam.") + masterKeys[m], Tascam::masterName(static_cast<Tascam::Master>(m)), ParamKind::integer,
+                       static_cast<float>(r.min), static_cast<float>(r.max), 1, static_cast<float>(r.def), ParamRole::tascamParam, 1000 + m);
+        }
+        std::vector<std::string> routes;
+        for (int k = 0; k < Tascam::routeCount; ++k) routes.emplace_back(Tascam::routeName(k));
+        for (int o = 0; o < Tascam::outputs; ++o)   // each line out: the core's channel of the same number
+            params.add("tascam.route." + std::to_string(o + 1), "Line Out " + std::to_string(o + 1), ParamKind::option, 0,
+                       static_cast<float>(Tascam::routeCount - 1), 1, static_cast<float>(o + 2), ParamRole::tascamParam, 2000 + o, routes);
     }
     for (int i = 0; i < ChannelMixer::proOneTracks; ++i) {   // the Pro-Ones: a strip each, the panel, the memory
         mixerTracks.push_back(ChannelMixer::proOneTrack(i));
@@ -2048,6 +2094,36 @@ void App::pushProOnes()
         }
         if (want != have || w1 != l1 || w2 != l2) synth.setMemory(want, w1, w2);
     }
+}
+
+void App::pushTascam()
+{
+    // the strips: a linked input pair's first strip drives both its channels
+    for (int c = 0; c < Tascam::channels; ++c) {
+        int from = c;
+        bool stereo = false;
+        if (c % 2 == 1 && engine.inputStrip(c - 1, stereo) && stereo) from = c - 1;
+        const std::string q = "in." + std::to_string(from + 1) + ".hw.";
+        for (int f = 0; f < Tascam::fieldCount; ++f)
+            if (const Parameter* v = params.find(q + Tascam::fieldKey(static_cast<Tascam::Field>(f))))
+                tascam.set(c, static_cast<Tascam::Field>(f), v->intValue());
+    }
+    static constexpr const char* masterKeys[Tascam::masterCount] = {"master", "mastermute", "bypass", "bussout"};
+    for (int m = 0; m < Tascam::masterCount; ++m)
+        if (const Parameter* v = params.find(std::string("tascam.") + masterKeys[m])) tascam.setMaster(static_cast<Tascam::Master>(m), v->intValue());
+    for (int o = 0; o < Tascam::outputs; ++o)
+        if (const Parameter* v = params.find("tascam.route." + std::to_string(o + 1))) tascam.setRoute(o, v->intValue());
+}
+
+void App::pushOutputs()
+{
+    const Parameter* main = params.find("out.main");
+    const Parameter* phones = params.find("out.phones");
+    engine.setOutputPairs(main ? main->intValue() : 0, phones ? phones->intValue() : 0);
+    for (int t = 0; t < ChannelMixer::trackCount; ++t)
+        if (const Parameter* o = params.find(mixerTrackOwner(t) + ".out")) engine.setTrackOut(t, o->intValue());
+    for (int b = 0; b < ChannelMixer::busCount; ++b)
+        if (const Parameter* o = params.find(std::string("bus.") + static_cast<char>('a' + b) + ".out")) engine.setBusOut(b, o->intValue());
 }
 
 void App::proOneMemory()

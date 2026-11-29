@@ -27,6 +27,8 @@ class MixerView : public View {
 public:
     /// @brief Construct over the engine it meters and the state its strips edit (none owned).
     MixerView(Engine& engine, Sequencer& sequencer, Parameters& params, SamplePacks& packs);
+    /// @brief The US-16x08: while it is there, an input strip's EQ and COMP are its hardware's.
+    void setTascam(const class Tascam* t) { tascam = t; }
 
     const char* name() const override { return "MIX"; }
     const char* alias() const override { return "mixer"; }   ///< what --view and the scripts call it
@@ -94,6 +96,12 @@ private:
     /// @return the width it took.
     float fxKnob(const char* id, Parameter* value, const char* label, const char* text, ImVec2 pos, float height, int steps = 0,
                  float width = 0.0f);
+    /// @brief Whether @p owner ("in.3") is an input strip the US-16x08's DSP processes now.
+    bool hardwareStrip(const std::string& owner) const;
+    /// @brief An input strip's hardware EQ (@p stage 0) or compressor and monitor mix (1).
+    void drawHwStage(const std::string& owner, int stage, ImVec2 pos, ImVec2 size);
+    const class Tascam* tascam = nullptr;
+    float hwReductionShown = 0.0f;
     /// @brief Whether any insert of @p owner ("track.3", "bus.a", "master", "input") holds an effect.
     bool hasEffects(const std::string& owner) const;
     /// @brief The effects page of @ref fxTarget, over the whole view.

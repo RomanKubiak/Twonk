@@ -10,10 +10,10 @@
 ///        for a 303's (whose LEVEL, PAN and MUTE are its fader, pan and cut).
 inline std::string mixerTrackOwner(int track)
 {
-    if (track >= Sequencer::poolSize + 4 + 8 + 8 + 8 + 2)   // the Pro-Ones, after the drones
-        return "proone." + std::to_string(track - Sequencer::poolSize - 30 + 1);
-    if (track >= Sequencer::poolSize + 4 + 8 + 8 + 8)   // the drones, after the inputs
-        return "drone." + std::to_string(track - Sequencer::poolSize - 28 + 1);
+    if (track >= Sequencer::poolSize + 4 + 8 + 8 + 16 + 2)   // the Pro-Ones, after the drones
+        return "proone." + std::to_string(track - Sequencer::poolSize - 38 + 1);
+    if (track >= Sequencer::poolSize + 4 + 8 + 8 + 16)   // the drones, after the inputs
+        return "drone." + std::to_string(track - Sequencer::poolSize - 36 + 1);
     if (track >= Sequencer::poolSize + 4 + 8 + 8)   // the audio inputs, after the CHIP slots: by first channel
         return "in." + std::to_string(track - Sequencer::poolSize - 20 + 1);
     if (track >= Sequencer::poolSize + 4 + 8)   // the CHIP slots, after the racks
@@ -39,7 +39,7 @@ public:
     static constexpr int chipTracks = 8;                                  ///< The CHIP slots' tracks, after the racks.
     /// @brief The audio inputs' tracks, after the CHIP slots: one per input channel, a mono strip
     ///        each, or a stereo strip for a linked pair (on the pair's first channel's track).
-    static constexpr int inputTracks = 8;
+    static constexpr int inputTracks = 16;   // the US-16x08's sixteen
     static constexpr int maxInputChannels = inputTracks;   ///< input channels carried from the capture side
     static constexpr int droneTracks = 2;   ///< The drone synths' tracks, after the inputs.
     static constexpr int proOneTracks = 2;  ///< The Pro-Ones' tracks (the ACID page), after the drones.
@@ -111,6 +111,17 @@ public:
     void setSampleRate(unsigned int rate);  ///< @brief While the audio device is stopped.
 
     void setMix(int track, float gainLeft, float gainRight);   ///< @brief A track's fader and pan.
+    static constexpr int maxOutputs = 8;   ///< the interface's outputs a track or bus can go to directly
+    /// @brief Where a track's signal goes after its fader: 0 the master, 1 - 8 output 1 - 8 alone
+    ///        (mono), 9 - 12 the pairs 1/2, 3/4, 5/6, 7/8. Any thread.
+    void setTrackOut(int track, int code);
+    void setBusOut(int bus, int code);   ///< @brief The same for a send bus's return.
+    /// @brief This block's direct outputs, @ref maxOutputs interleaved, or null when nothing went
+    ///        to one. Audio thread, after @ref endBlock.
+    const float* directOut() const;
+    /// @brief The names of the output choices: "MASTER", "OUT 1" .. "OUT 8", "OUT 1/2" ...
+    static const char* outName(int code);
+    static constexpr int outCodes = 13;
     /// @brief A track's input trim, before its inserts; negative turns its phase over.
     void setTrim(int track, float gain);
     LevelMeter::Reading level(int track) const;                ///< @brief A track's post-fader level.
