@@ -89,6 +89,12 @@ public:
     void follow(bool playing, bool paused, double bpm, double anchorTick, std::chrono::steady_clock::time_point anchorTime);
     /// @brief Clock ticks sent since the last START, or -1 while stopped. Any thread.
     long long clockTicks() const;
+    /// @brief Ports the clock must not go to: ones something else already clocks (the Evolver
+    ///        link's synced units) - two clocks on one port would be twice the tempo. UI thread.
+    void setClockSkip(const std::vector<std::string>& ports);
+    /// @brief Keep the clock running while the transport is stopped (24 a beat at its tempo, no
+    ///        START), so a device has its tempo locked before it starts. Prefs "midi.clockstopped".
+    void setClockWhileStopped(bool on);
     /// @brief Note-offs for every note still held, at once (transport stopped, track removed).
     void allNotesOff();
     /// @brief Forget the open ports, so a changed choice in CONFIG is picked up. Control thread.

@@ -648,6 +648,14 @@ void App::drawFrame()
     evolverLink.follow(transport.isPlaying(), evoWasPaused, transport.tempo(), line.anchorTick, anchorTime);
     // and the MIDI clock for the CTRLR page's instances that take it, then their onTick hooks
     midiHub.follow(transport.isPlaying(), evoWasPaused, transport.tempo(), line.anchorTick, anchorTime);
+    if (++clockSkipAge > 60) {   // once a second: the ports the Evolver link clocks itself, and the free clock
+        clockSkipAge = 0;
+        std::vector<std::string> skip;
+        for (int u = 0; u < EvolverLink::unitCount; ++u)
+            if (evolverLink.isSynced(u) && !evolverLink.outPort(u).empty()) skip.push_back(evolverLink.outPort(u));
+        midiHub.setClockSkip(skip);
+        midiHub.setClockWhileStopped(prefs.get("midi.clockstopped", "1") == "1");
+    }
     ctrlrView.frame();
     updateDroneSources();
     // the grabber runs while the VJ page is looked at, and a few seconds after

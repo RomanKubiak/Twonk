@@ -450,10 +450,31 @@ float SettingsView::drawMidi(ImVec2 pos, float width)
         ImGui::PopID();
         at.y += rowH + Theme::px(4.0f);
     }
+    // the clock for all of them at once, and while the transport is stopped
+    at.y += Theme::px(8.0f);
+    {
+        const float bwide = Theme::px(230.0f), bh = Theme::px(36.0f);
+        bool all = true, any = false;
+        for (const Device& d : list)
+            if (d.out && flag(d.name, ".out")) { any = true; all = all && flag(d.name, ".clock"); }
+        ImGui::SetCursorScreenPos(at);
+        if (widgets::button("allclock", all && any ? "CLOCK OUT: ALL ON" : "CLOCK OUT TO ALL", ImVec2(bwide, bh), all && any, !any) && any) {
+            for (const Device& d : list)
+                if (d.out && flag(d.name, ".out")) {
+                    const int s = claim(d.name);
+                    if (s >= 0) prefs.set(MidiHub::deviceKey(s, ".clock"), all ? "" : "1");
+                }
+            changed = true;
+        }
+        const bool stopped = prefs.get("midi.clockstopped", "1") == "1";
+        ImGui::SetCursorScreenPos(ImVec2(at.x + bwide + Theme::px(10.0f), at.y));
+        if (widgets::button("clockstopped", "CLOCK WHILE STOPPED", ImVec2(bwide, bh), stopped)) prefs.set("midi.clockstopped", stopped ? "0" : "1");
+        at.y += bh + Theme::px(8.0f);
+    }
     if (changed && hooks.midiDevicesChanged)
         hooks.midiDevicesChanged();
-    at.y += Theme::px(8.0f);
     note(at, width, "OUT ENABLED: in every MIDI OUT list (tracks, 303s, ROLL, 1601, CTRLR).  CLOCK OUT: it gets the transport's MIDI clock.");
+    note(at, width, "The clock is timed to the audio: START (or SONG POSITION + CONTINUE, on the next 16th) when that beat is heard. A port the Evolver link clocks is not clocked twice.");
     note(at, width, "IN ENABLED: the core listens to it.  CONTROL: its controllers move mapped parameters.  CLOCK IN: the one device MIDI sync follows.");
     note(at, width, "The odyssey board (ODDY) and the Evolver engine on the Teensy are found by name.");
     return at.y;

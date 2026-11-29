@@ -85,8 +85,15 @@ struct MidiHub::Impl {
     std::atomic<long long> ticks{-1};
     bool startPending = false;              ///< START / CONTINUE to send when the anchor comes
     unsigned char startStatus = 0xFA;
+    int songPosition = -1;                  ///< with a CONTINUE: the 16th it continues from (sent first)
+    std::atomic<bool> freeRun{true};        ///< the clock while stopped
+    Clock::time_point freeNext{};           ///< the next tick while stopped
+    std::vector<std::string> clockSkip;     ///< ports clocked elsewhere (under portLock)
 
     explicit Impl(const Prefs& p) : prefs(p) {}
+    /// @brief Song Position Pointer (16ths) to every destination taking the clock, now.
+    void songPointer(int sixteenths);
+    bool skipped(int destination);
 
     /// @brief A one-byte realtime message to every destination taking the clock, now.
     void realtime(unsigned char status);
@@ -265,12 +272,42 @@ MidiHub::MidiHub(const Prefs& prefs) : impl(std::make_unique<Impl>(prefs))
     impl->worker = std::thread([this] { impl->run(); });
 }
 
-void MidiHub::Impl::realtime(unsigned char status)
+bool MidiHub::Impl::skipped(int destination)
 {
+    std::lock_guard<std::mutex> guard(portLock);
+    const std::string& name = ports[static_cast<std::size_t>(destination)].name;
+    if (name.empty()) return false;
+    for (const std::string& s : clockSkip)
+        if (s == name) return true;
+    return false;
+}
+
+void MidiHub::Impl::songPointer(int sixteenths)
+{
+    const int v = std::clamp(sixteenths, 0, 16383);
+
+    std::array<bool, allDestinations> skip{};
+    for (int d = off + 1; d < allDestinations; ++d) skip[static_cast<std::size_t>(d)] = skipped(d);
     {
         std::lock_guard<std::mutex> guard(lock);
         for (int d = off + 1; d < allDestinations; ++d) {
-            if (!clockOn[static_cast<std::size_t>(d)].load(std::memory_order_relaxed)) continue;
+            if (!clockOn[static_cast<std::size_t>(d)].load(std::memory_order_relaxed) || skip[static_cast<std::size_t>(d)]) continue;
+            Pending p(Clock::now(), d, {0xF2, static_cast<unsigned char>(v & 0x7F), static_cast<unsigned char>((v >> 7) & 0x7F)}, false);
+            queue.insert(std::upper_bound(queue.begin(), queue.end(), p, [](const Pending& a, const Pending& b) { return a.at < b.at; }), p);
+        }
+    }
+    wake.notify_all();
+}
+
+void MidiHub::Impl::realtime(unsigned char status)
+{
+    // which destinations are skipped, looked at before the queue's lock (never both held)
+    std::array<bool, allDestinations> skip{};
+    for (int d = off + 1; d < allDestinations; ++d) skip[static_cast<std::size_t>(d)] = skipped(d);
+    {
+        std::lock_guard<std::mutex> guard(lock);
+        for (int d = off + 1; d < allDestinations; ++d) {
+            if (!clockOn[static_cast<std::size_t>(d)].load(std::memory_order_relaxed) || skip[static_cast<std::size_t>(d)]) continue;
             Pending p(Clock::now(), d, {status, 0, 0}, false);
             p.length = 1;
             queue.insert(std::upper_bound(queue.begin(), queue.end(), p, [](const Pending& a, const Pending& b) { return a.at < b.at; }), p);
@@ -285,7 +322,22 @@ void MidiHub::Impl::clockLoop()
     std::unique_lock<std::mutex> guard(clockLock);
     while (!clockQuit) {
         if (!clockRunning) {
-            clockWake.wait(guard);
+            // stopped: the clock carries on at the tempo if asked (no START), so the devices
+            // following it have the tempo before they start
+            if (!freeRun.load(std::memory_order_relaxed)) {
+                clockWake.wait(guard);
+                continue;
+            }
+            const auto perTick = std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(60.0 / (std::max(20.0, clockBpm) * 24.0)));
+            const Clock::time_point now = Clock::now();
+            if (freeNext.time_since_epoch().count() == 0 || now - freeNext > perTick * 4) freeNext = now;   // started, or fell far behind
+            if (now >= freeNext) {
+                freeNext += perTick;
+                guard.unlock();
+                realtime(0xF8);
+                guard.lock();
+            }
+            clockWake.wait_until(guard, freeNext);
             continue;
         }
         if (startPending) {   // START when tick 0 (or the paused tick) is heard, not before
@@ -295,7 +347,9 @@ void MidiHub::Impl::clockLoop()
             }
             startPending = false;
             const unsigned char status = startStatus;
+            const int position = songPosition;
             guard.unlock();
+            if (position >= 0) songPointer(position);   // where it continues from, then CONTINUE
             realtime(status);
             guard.lock();
         }
@@ -324,25 +378,58 @@ void MidiHub::setClock(int destination, bool on)
 
 long long MidiHub::clockTicks() const { return impl->ticks.load(std::memory_order_relaxed); }
 
+void MidiHub::setClockSkip(const std::vector<std::string>& ports)
+{
+    std::lock_guard<std::mutex> guard(impl->portLock);
+    impl->clockSkip = ports;
+}
+
+void MidiHub::setClockWhileStopped(bool on)
+{
+    impl->freeRun.store(on, std::memory_order_relaxed);
+    impl->clockWake.notify_all();
+}
+
 void MidiHub::follow(bool playing, bool paused, double bpm, double anchorTick, Clock::time_point anchor)
 {
     if (!impl->clockThread.joinable()) impl->clockThread = std::thread([this] { impl->clockLoop(); });
     std::unique_lock<std::mutex> guard(impl->clockLock);
-    if (playing && !impl->wasPlaying) {   // START from the top, CONTINUE from a pause: at the anchor
+    (void)paused;
+    if (playing && !impl->wasPlaying) {
+        // START from the top; from anywhere else SONG POSITION and CONTINUE - on the next 16th
+        // (a song position counts 16ths: the ticks then go on from exactly there), when heard
+        const double perTick = 60.0 / (std::max(20.0, bpm) * 24.0);
+        double startTick = anchorTick;
+        Clock::time_point startAt = anchor;
+        if (anchorTick < 0.5) {
+            impl->startStatus = 0xFA;
+            impl->songPosition = -1;
+            startTick = 0.0;
+        } else {
+            const double next = std::ceil(anchorTick / 6.0 - 1e-9) * 6.0;
+            startAt = anchor + std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>((next - anchorTick) * perTick));
+            startTick = next;
+            impl->startStatus = 0xFB;
+            impl->songPosition = static_cast<int>(next / 6.0);
+        }
         impl->startPending = true;
-        impl->startStatus = paused ? 0xFB : 0xFA;
-        impl->anchorTime = anchor;
-        impl->anchorTicks = anchorTick;
-        impl->ticksSent = static_cast<long long>(std::ceil(anchorTick)) - 1;
+        impl->anchorTime = startAt;
+        impl->anchorTicks = startTick;
+        impl->ticksSent = static_cast<long long>(std::llround(startTick)) - 1;
         impl->clockBpm = bpm;
         impl->clockRunning = true;
         impl->clockWake.notify_all();
     } else if (!playing && impl->wasPlaying) {
         impl->clockRunning = false;
         impl->ticks.store(-1, std::memory_order_relaxed);
+        impl->freeNext = Clock::now() + std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(60.0 / (std::max(20.0, bpm) * 24.0)));
         guard.unlock();
         impl->realtime(0xFC);
         guard.lock();
+        impl->clockWake.notify_all();
+    } else if (!playing && bpm != impl->clockBpm) {   // stopped, a new tempo: the free clock takes it
+        impl->clockBpm = bpm;
+        impl->clockWake.notify_all();
     } else if (playing && (bpm != impl->clockBpm || anchorTick != impl->anchorTicks ||
                            std::chrono::abs(anchor - impl->anchorTime) > std::chrono::microseconds(200))) {
         // a new tempo, or the line drawn again: the ticks carry on from the new anchor

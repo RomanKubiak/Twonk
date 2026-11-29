@@ -306,6 +306,7 @@ private:
     Tascam tascam;               ///< The US-16x08's hardware mixer (its DSP, routes and meters).
     unsigned tascamLinksSeen = ~0u;   ///< the input links the hardware was last set up for
     std::int64_t schedulingStart = 0; ///< the tick the scheduler (re)started on
+    int clockSkipAge = 1000;          ///< frames since the clock's skipped ports were looked at
     DeviceStatus devices;             ///< the Evolver engine's and the XIAO synth's status, for the bar
     void proOneMemory();         ///< @brief A sequence the Pro-Ones recorded, into their parameters.
     std::array<unsigned, 2> proOneMemSeen{};   ///< each Pro-One's memory version last copied
