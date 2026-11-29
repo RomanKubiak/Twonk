@@ -155,8 +155,10 @@ public:
     void setStreamFormat(unsigned int sampleRate, unsigned int periodFrames);
     unsigned int periodFrames() const;    ///< the period the device runs with (frames)
     double outputLatencySeconds() const;  ///< what a rendered frame waits to be heard
-    /// @brief Output @p channel's peak since the last call (linear), as the device gets it. UI thread.
+    /// @brief Output @p channel's level (linear peak, falling), as the device gets it. Any thread.
     float outputPeak(int channel);
+    /// @brief Output @p channel's gain (an output strip's fader and CUT), applied last. Any thread.
+    void setOutputGain(int channel, float gain);
     static constexpr int proOneCount = 2;   ///< the ACID page's Pro-Ones (mixer tracks ChannelMixer::proOneTrack)
     ProOne& proOne(int index);
     /// @brief The CHIP page's slots.

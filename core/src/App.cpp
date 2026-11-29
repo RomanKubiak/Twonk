@@ -1667,6 +1667,11 @@ void App::registerMixerParameters(int tracks)
         // the US-16x08's PHONES are outputs 1/2, in the hardware: with MAIN elsewhere, the master
         // can go there as well so the headphones hear it
         params.add("out.phonesmaster", "Master On Phones", ParamKind::boolean, 0, 1, 1, 1, ParamRole::outputRoute, 1);
+        for (int k = 0; k < ChannelMixer::maxOutputs / 2; ++k) {   // the output strips: a pair each
+            const std::string q = "out." + std::to_string(k + 1);
+            params.add(q + ".level", "Output Level", ParamKind::real, -60, 6, 0.5f, 0, ParamRole::outputRoute, 10 + k);
+            params.add(q + ".mute", "Output Cut", ParamKind::boolean, 0, 1, 1, 0, ParamRole::outputRoute, 20 + k);
+        }
         std::vector<std::string> outs;
         for (int k = 0; k < ChannelMixer::outCodes; ++k) outs.emplace_back(ChannelMixer::outName(k));
         for (int t = 0; t < ChannelMixer::trackCount; ++t)
@@ -2209,6 +2214,14 @@ void App::pushOutputs()
     const Parameter* main = params.find("out.main");
     const Parameter* phones = params.find("out.phonesmaster");
     engine.setOutputPairs(main ? main->intValue() : 0, phones && phones->boolValue() ? 0 : -1);
+    for (int k = 0; k < ChannelMixer::maxOutputs / 2; ++k) {   // the output strips' faders and CUT
+        const Parameter* level = params.find("out." + std::to_string(k + 1) + ".level");
+        const Parameter* mute = params.find("out." + std::to_string(k + 1) + ".mute");
+        const float db = level ? level->value() : 0.0f;
+        const float g = (mute && mute->boolValue()) || db <= -59.5f ? 0.0f : std::pow(10.0f, db / 20.0f);
+        engine.setOutputGain(2 * k, g);
+        engine.setOutputGain(2 * k + 1, g);
+    }
     for (int t = 0; t < ChannelMixer::trackCount; ++t)
         if (const Parameter* o = params.find(mixerTrackOwner(t) + ".out")) engine.setTrackOut(t, o->intValue());
     for (int b = 0; b < ChannelMixer::busCount; ++b)

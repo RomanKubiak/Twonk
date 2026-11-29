@@ -223,62 +223,95 @@ void MixerView::draw(ImVec2 pos, ImVec2 size)
     for (int d = 0; d < ChannelMixer::proOneTracks; ++d)   // and the Pro-Ones while they are on
         if (const Parameter* on = params.find("proone." + std::to_string(d + 1) + ".on"); on && on->boolValue())
             shown.push_back(ChannelMixer::proOneTrack(d));
-    // On a wide screen the strips share it out as a console's, an EQ and a compressor each
-    // beside it; otherwise they stay narrow and scroll, the strip's stages on its FX page.
-    const float narrowRow = size.x - 2.0f * pad - Theme::px(stripWidth) - gap;
-    const float share = shown.empty() ? 0.0f : narrowRow / static_cast<float>(shown.size()) - Theme::px(stripGap);
-    wideStrips = share >= Theme::px(84.0f) || (Theme::px(84.0f) * 16.0f < narrowRow && stripHeight > Theme::px(560.0f));
+    // the four sections: the inputs (at most four in view), every core track, the outputs (four
+    // in view), then the master - each section scrolled sideways by its own bar
+    std::vector<int> inputs, core;
+    for (int t : shown) (ChannelMixer::isInputTrack(t) ? inputs : core).push_back(t);
+    constexpr int outputPairs = ChannelMixer::maxOutputs / 2;
+    const float sectionGap = Theme::px(12.0f);
+    const int inVisible = std::min<int>(4, static_cast<int>(inputs.size()));
+    const int outVisible = std::min(4, outputPairs);
+    // On a wide screen the strips are a console's (an EQ and a compressor beside one opened);
+    // otherwise narrow, the strip's stages on its FX page
+    // the strips' width as before the sections: the screen shared by all of them, a console's
+    // strip when that leaves room enough (else narrow ones)
+    const float avail = size.x - 2.0f * pad - 3.0f * sectionGap;
+    const int strips = static_cast<int>(inputs.size() + core.size()) + outputPairs + 1;
+    const float share = avail / static_cast<float>(std::max(1, strips)) - Theme::px(stripGap);
+    wideStrips = share >= Theme::px(84.0f) || (Theme::px(84.0f) * 16.0f < avail && stripHeight > Theme::px(560.0f));
     const float stripW = wideStrips ? std::clamp(share * 0.8f, Theme::px(84.0f), Theme::px(136.0f)) : Theme::px(stripWidth);
-    // the mix at the right end, as wide as a track's strip (the inputs are strips of their own now)
     const float busW = wideStrips ? std::max(stripW, Theme::px(96.0f)) : Theme::px(stripWidth);
+    const float step = stripW + Theme::px(stripGap);
+    const float inW = inVisible > 0 ? static_cast<float>(inVisible) * step - Theme::px(stripGap) : 0.0f;
+    const float outW = static_cast<float>(outVisible) * step - Theme::px(stripGap);
+    const float coreW = std::max(stripW, size.x - 2.0f * pad - inW - outW - busW - (inVisible > 0 ? 3.0f : 2.0f) * sectionGap);
+
+    float x = pos.x + pad;
+    // the master, at the right end
     const ImVec2 mixPos(pos.x + size.x - pad - busW, top);
     if (wideStrips)
         drawConsoleBus("mix", "MIX", engine.outputLevels(), outputHolds, mixPos, ImVec2(busW, stripHeight), dt, masterTarget, true);
     else
         drawBus("mix", "MIX", engine.outputLevels(), outputHolds, mixPos, ImVec2(busW, stripHeight), dt, masterTarget, true);
 
-    // every track in one row, scrolled sideways by the bar underneath
-    const ImVec2 stripsPos(pos.x + pad, top);
-    const ImVec2 stripsSize(size.x - 2.0f * pad - busW - gap, height);
-    const widgets::ScrollStyle scroll;
-    ImGui::SetCursorScreenPos(stripsPos);
-    ImGui::BeginChild("strips", stripsSize, ImGuiChildFlags_None,
-                      ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_HorizontalScrollbar | ImGuiWindowFlags_AlwaysHorizontalScrollbar |
-                          ImGuiWindowFlags_NoScrollWithMouse);
-    const ImVec2 origin = ImGui::GetCursorScreenPos();
-    const float stripH = stripsSize.y - scroll.width - Theme::px(4.0f);
     if (fxTarget >= 0 && fxTarget < Sequencer::poolSize && !sequencer.isActive(fxTarget))
         fxTarget = -1;
-    float rowW = 0.0f;
-    if (wideStrips) {
-        // the console: each strip its own width, and an expanded one its EQ and compressor beside it
-        if (expanded.size() < static_cast<std::size_t>(ChannelMixer::trackCount))
-            expanded.assign(ChannelMixer::trackCount, false);
-        const float panelW = Theme::px(230.0f);
-        float x = origin.x;
-        for (int t : shown) {
-            const bool open = expanded[static_cast<std::size_t>(t)];
-            if (open) {
-                drawEqPanel(t, ImVec2(x, origin.y), ImVec2(panelW, stripH));
-                x += panelW;
+    if (expanded.size() < static_cast<std::size_t>(ChannelMixer::trackCount))
+        expanded.assign(ChannelMixer::trackCount, false);
+    const widgets::ScrollStyle scroll;
+    // a section: its strips in a row of their own, scrolled by the bar under it
+    const auto section = [&](const char* id, float sx, float sw, const auto& drawRow) {
+        ImGui::SetCursorScreenPos(ImVec2(sx, top));
+        ImGui::BeginChild(id, ImVec2(sw, height), ImGuiChildFlags_None,
+                          ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_HorizontalScrollbar | ImGuiWindowFlags_AlwaysHorizontalScrollbar |
+                              ImGuiWindowFlags_NoScrollWithMouse);
+        const ImVec2 origin = ImGui::GetCursorScreenPos();
+        const float stripH = height - scroll.width - Theme::px(4.0f);
+        const float rowW = drawRow(origin, stripH);
+        ImGui::SetCursorScreenPos(origin);
+        ImGui::Dummy(ImVec2(std::max(1.0f, rowW), stripH));
+        // a drag along the empty part of the bar's row scrolls it too, as a finger expects
+        ImGui::EndChild();
+    };
+    // a row of track strips, the console's with their panels when opened
+    const auto trackRow = [&](const std::vector<int>& tracks) {
+        return [&, tracks](ImVec2 origin, float stripH) {
+            float rx = origin.x;
+            if (wideStrips) {
+                const float panelW = Theme::px(230.0f);
+                for (int t : tracks) {
+                    const bool open = expanded[static_cast<std::size_t>(t)];
+                    if (open) { drawEqPanel(t, ImVec2(rx, origin.y), ImVec2(panelW, stripH)); rx += panelW; }
+                    drawConsoleStrip(t, ImVec2(rx, origin.y), stripW, stripH, dt);
+                    rx += stripW;
+                    if (open) { drawDynPanel(t, ImVec2(rx, origin.y), ImVec2(panelW, stripH)); rx += panelW; }
+                    rx += Theme::px(stripGap);
+                }
+            } else {
+                for (int t : tracks) {
+                    drawStrip(t, ImVec2(rx, origin.y), ImVec2(stripW, stripH), dt);
+                    rx += step;
+                }
             }
-            drawConsoleStrip(t, ImVec2(x, origin.y), stripW, stripH, dt);
-            x += stripW;
-            if (open) {
-                drawDynPanel(t, ImVec2(x, origin.y), ImVec2(panelW, stripH));
-                x += panelW;
-            }
-            x += Theme::px(stripGap);
-        }
-        rowW = x - origin.x - Theme::px(stripGap);
-    } else {
-        for (std::size_t i = 0; i < shown.size(); ++i)
-            drawStrip(shown[i], ImVec2(origin.x + static_cast<float>(i) * (stripW + Theme::px(stripGap)), origin.y), ImVec2(stripW, stripH), dt);
-        rowW = static_cast<float>(shown.size()) * (stripW + Theme::px(stripGap)) - Theme::px(stripGap);
+            return tracks.empty() ? 0.0f : rx - origin.x - Theme::px(stripGap);
+        };
+    };
+    const auto divider = [&](float dx) {
+        ImGui::GetWindowDrawList()->AddLine(ImVec2(dx, top), ImVec2(dx, top + stripHeight), Theme::ink(Theme::outlineAlpha), Theme::px(2.0f));
+    };
+    if (inVisible > 0) {
+        section("inputs", x, inW, trackRow(inputs));
+        x += inW + sectionGap;
+        divider(x - sectionGap * 0.5f);
     }
-    ImGui::SetCursorScreenPos(origin);
-    ImGui::Dummy(ImVec2(std::max(1.0f, rowW), stripH));
-    ImGui::EndChild();
+    section("core", x, coreW, trackRow(core));
+    x += coreW + sectionGap;
+    divider(x - sectionGap * 0.5f);
+    section("outputs", x, outW, [&](ImVec2 origin, float stripH) {
+        for (int k = 0; k < outputPairs; ++k) drawOutputStrip(k, ImVec2(origin.x + static_cast<float>(k) * step, origin.y), stripW, stripH, dt);
+        return static_cast<float>(outputPairs) * step - Theme::px(stripGap);
+    });
+    divider(x + outW + sectionGap * 0.5f);
 
     if (fxTarget >= 0)
         drawEffects(pos, size);
@@ -747,6 +780,64 @@ void MixerView::consoleFader(Parameter* level, const LevelMeter::Reading& readin
     d->AddRectFilled(ImVec2(c0.x, midY - Theme::px(2.5f)), ImVec2(c1.x, midY + Theme::px(2.5f)), IM_COL32(26, 26, 28, 255));
     d->AddLine(ImVec2(c0.x + Theme::px(1.0f), midY), ImVec2(c1.x - Theme::px(1.0f), midY), IM_COL32(245, 245, 245, 255), Theme::px(1.5f));
     d->AddRect(c0, c1, IM_COL32(30, 30, 34, 255), r, Theme::px(1.0f));
+}
+
+void MixerView::drawOutputStrip(int pair, ImVec2 pos, float width, float height, float dt)
+{
+    // an output pair as a console strip: its name and what feeds it, CUT, its fader with the
+    // level of both its sides (as the interface gets them, after the fader)
+    const std::string q = "out." + std::to_string(pair + 1);
+    const ImVec2 end(pos.x + width, pos.y + height);
+    ImGui::PushID(pair + 7800);
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    draw->AddRectFilled(pos, end, ImGui::GetColorU32(consolePanel()), Theme::px(4.0f));
+    const Theme::PaletteScope colours(consoleInk(), consolePanel());
+    draw->AddRect(pos, end, IM_COL32(0, 0, 0, 160), Theme::px(4.0f), Theme::px(1.0f));
+    const float pad = Theme::px(5.0f), x = pos.x + pad, w = width - 2.0f * pad;
+    float y = pos.y + pad;
+    char name[24];
+    std::snprintf(name, sizeof name, "OUT %d/%d", 2 * pair + 1, 2 * pair + 2);
+    const float nameH = Theme::px(22.0f);
+    draw->AddRectFilled(ImVec2(x, y), ImVec2(x + w, y + nameH), IM_COL32(52, 56, 64, 255), Theme::px(3.0f));
+    widgets::textCentered(ImVec2(x, y), ImVec2(x + w, y + nameH), name, Theme::px(12.0f), IM_COL32(240, 240, 244, 255));
+    y += nameH + Theme::px(4.0f);
+    // what it carries: MAIN (and PHONES on 1/2), the strips sent straight to it, the hardware mix
+    std::string feeds;
+    const Parameter* mainP = params.find("out.main");
+    const Parameter* phonesP = params.find("out.phonesmaster");
+    const int mainPair = mainP ? mainP->intValue() : 0;
+    if (mainPair == pair) feeds += "MAIN ";
+    if (pair == 0 && (mainPair == 0 || (phonesP && phonesP->boolValue()))) feeds += "PHONES ";
+    int direct = 0;
+    for (int t = 0; t < ChannelMixer::trackCount; ++t)
+        if (const Parameter* o = params.find(mixerTrackOwner(t) + ".out")) {
+            const int c = o->intValue();
+            if ((c >= 1 && c <= ChannelMixer::maxOutputs && (c - 1) / 2 == pair) || c == ChannelMixer::maxOutputs + 1 + pair) ++direct;
+        }
+    if (direct > 0) feeds += std::to_string(direct) + " DIRECT ";
+    for (int s = 0; s < 2; ++s)
+        if (const Parameter* r = params.find("tascam.route." + std::to_string(2 * pair + s + 1)); r && r->intValue() <= 1) { feeds += "HW MIX "; break; }
+    if (feeds.empty()) feeds = "-";
+    widgets::textCentered(ImVec2(x, y), ImVec2(x + w, y + Theme::px(30.0f)), feeds.c_str(), Theme::px(10.0f), Theme::ink(Theme::labelAlpha));
+    y += Theme::px(34.0f);
+    if (Parameter* m = params.find(q + ".mute")) {
+        ImGui::SetCursorScreenPos(ImVec2(x, y));
+        if (widgets::squareKey("cut", ImVec2(w, Theme::px(30.0f)), "CUT", m->boolValue(), IM_COL32(176, 30, 28, 255))) m->set(m->boolValue() ? 0.0f : 1.0f);
+    }
+    y += Theme::px(36.0f);
+    Parameter* level = params.find(q + ".level");
+    char text[24];
+    if (level) {
+        if (level->value() <= level->min() + 0.05f) std::snprintf(text, sizeof text, "OFF");
+        else std::snprintf(text, sizeof text, "%+.1f", static_cast<double>(level->value()));
+        widgets::textCentered(ImVec2(x, y), ImVec2(x + w, y + Theme::px(14.0f)), text, Theme::px(11.0f), Theme::ink(Theme::textAlpha));
+    }
+    y += Theme::px(16.0f);
+    LevelMeter::Reading reading;
+    reading.peak = {engine.outputPeak(2 * pair), engine.outputPeak(2 * pair + 1)};
+    reading.rms = {reading.peak[0] * 0.7f, reading.peak[1] * 0.7f};
+    consoleFader(level, reading, engine.isRunning(), outputStripHolds[static_cast<std::size_t>(pair)], x, y, w, end.y - pad, dt);
+    ImGui::PopID();
 }
 
 void MixerView::drawMonitorMixer(ImVec2 pos, ImVec2 size)

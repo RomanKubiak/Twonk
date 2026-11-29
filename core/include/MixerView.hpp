@@ -79,6 +79,10 @@ private:
     void consoleFader(Parameter* level, const LevelMeter::Reading& reading, bool metered, Hold& hold, float x, float y, float w,
                       float bottom, float dt, bool monitor = false);
     std::array<Hold, 17> monitorHolds{};   ///< the monitor mixer's meters
+    std::array<Hold, 4> outputStripHolds{};  ///< the output strips' meters
+    /// @brief Output pair @p pair (OUT 1/2 ...) as a console strip: what feeds it, CUT, its fader
+    ///        and the level of both its sides.
+    void drawOutputStrip(int pair, ImVec2 pos, float width, float height, float dt);
     /// @brief The input or the mix as a console strip, beside the tracks' console strips.
     void drawConsoleBus(const char* id, const char* title, const Engine::BusLevels& bus, std::array<Hold, 2>& holds, ImVec2 pos,
                         ImVec2 size, float dt, int effectsTarget, bool withBuses);

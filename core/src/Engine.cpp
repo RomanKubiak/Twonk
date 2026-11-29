@@ -117,7 +117,14 @@ struct Engine::Impl {
     /// The master, made here and then put on the outputs (MAIN, HEADPHONES) with the direct ones.
     std::vector<float> mainMix = std::vector<float>(65536 * 2, 0.0f);
     std::atomic<int> mainPair{0}, phonesPair{0};
-    std::array<std::atomic<float>, ChannelMixer::maxOutputs> outPeak{};   ///< each output's peak since read
+    Impl()
+    {
+        for (auto& g : outGain) g.store(1.0f);
+        outGainNow.fill(1.0f);
+    }
+    std::array<std::atomic<float>, ChannelMixer::maxOutputs> outPeak{};   ///< each output's level, falling
+    std::array<std::atomic<float>, ChannelMixer::maxOutputs> outGain{};   ///< each output's fader (set to 1 at start)
+    std::array<float, ChannelMixer::maxOutputs> outGainNow{};              ///< ... ramped across the block
     /// @brief The drones on a core of their own: the callback wakes it once the block's input and
     ///        modulation are in, renders everything else meanwhile, and takes the drones' blocks
     ///        where they are mixed - in parallel, so no latency is added. SCHED_FIFO just under
@@ -542,13 +549,21 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
             for (ma_uint32 i = 0; i < f; ++i)
                 for (std::size_t c = 0; c < n; ++c) deviceOut[i * dc + c] += direct[i * m + c];
         }
-        // each output's peak, kept until the screen reads it
+        // each output's fader (ramped across the block, so it does not click), then its level
         for (std::size_t c = 0; c < std::min<std::size_t>(dc, ChannelMixer::maxOutputs); ++c) {
+            const float want = impl->outGain[c].load(std::memory_order_relaxed);
+            float g = impl->outGainNow[c];
+            const float step = frameCount > 0 ? (want - g) / static_cast<float>(frameCount) : 0.0f;
             float pk = 0.0f;
-            for (ma_uint32 i = 0; i < frameCount; ++i) pk = std::max(pk, std::fabs(deviceOut[i * dc + c]));
-            std::atomic<float>& held = impl->outPeak[c];
-            float was = held.load(std::memory_order_relaxed);
-            while (pk > was && !held.compare_exchange_weak(was, pk, std::memory_order_relaxed)) {}
+            for (ma_uint32 i = 0; i < frameCount; ++i) {
+                g += step;
+                float& v = deviceOut[i * dc + c];
+                v *= g;
+                pk = std::max(pk, std::fabs(v));
+            }
+            impl->outGainNow[c] = want;
+            const float was = impl->outPeak[c].load(std::memory_order_relaxed);
+            impl->outPeak[c].store(std::max(pk, was * 0.96f), std::memory_order_relaxed);
         }
     }
     clock.framesSeen.fetch_add(frameCount, std::memory_order_relaxed);
@@ -1009,7 +1024,13 @@ void Engine::setOutputPairs(int main, int phones)
 float Engine::outputPeak(int channel)
 {
     if (channel < 0 || channel >= ChannelMixer::maxOutputs) return 0.0f;
-    return impl->outPeak[static_cast<std::size_t>(channel)].exchange(0.0f, std::memory_order_relaxed);
+    return impl->outPeak[static_cast<std::size_t>(channel)].load(std::memory_order_relaxed);
+}
+
+void Engine::setOutputGain(int channel, float gain)
+{
+    if (channel >= 0 && channel < ChannelMixer::maxOutputs)
+        impl->outGain[static_cast<std::size_t>(channel)].store(std::max(0.0f, gain), std::memory_order_relaxed);
 }
 
 void Engine::setTrackOut(int track, int code) { impl->mixer.setTrackOut(track, code); }
