@@ -304,6 +304,8 @@ bool App::init()
     tascam.start();   // finds the US-16x08 (now or when plugged in) and sends it all of this
     mixerView.setTascam(&tascam);
     routingView.setTascam(&tascam);
+    routingView.setMixer(&mixerView);
+    routingView.setEngine(&engine);
     // the CTRLR instances' parameters come after every fixed one, so those keep their indexes
     ctrlrView.setup(ctrlrDevices, ctrlrState);
     for (int v = 1; v <= SynthPatches::voiceCount; ++v)   // the board's voices: an ODDY instance each
@@ -1629,6 +1631,10 @@ void App::registerMixerParameters(int tracks)
                            static_cast<float>(r.min), static_cast<float>(r.max), 1, static_cast<float>(r.def), ParamRole::tascamParam,
                            c * Tascam::fieldCount + f);
             }
+        // the hardware mix's levels in dB, as the mixer's faders (-60: off), into its steps
+        for (int c = 0; c < Tascam::channels; ++c)
+            params.add("in." + std::to_string(c + 1) + ".mon", "Monitor Level", ParamKind::real, -60, 6, 0.5f, 0, ParamRole::tascamParam, 3000 + c);
+        params.add("tascam.mon", "Monitor Mix Level", ParamKind::real, -60, 6, 0.5f, 0, ParamRole::tascamParam, 3100);
         static constexpr const char* masterKeys[Tascam::masterCount] = {"master", "mastermute", "bypass", "bussout"};
         for (int m = 0; m < Tascam::masterCount; ++m) {
             const Tascam::Range r = Tascam::masterRange(static_cast<Tascam::Master>(m));
@@ -2110,10 +2116,13 @@ void App::pushTascam()
         for (int f = 0; f < Tascam::fieldCount; ++f)
             if (const Parameter* v = params.find(q + Tascam::fieldKey(static_cast<Tascam::Field>(f))))
                 tascam.set(c, static_cast<Tascam::Field>(f), v->intValue());
+        if (const Parameter* mon = params.find("in." + std::to_string(c + 1) + ".mon"))   // its monitor level, in dB
+            tascam.set(c, Tascam::fader, Tascam::faderFromDb(mon->value()));
     }
     static constexpr const char* masterKeys[Tascam::masterCount] = {"master", "mastermute", "bypass", "bussout"};
     for (int m = 0; m < Tascam::masterCount; ++m)
         if (const Parameter* v = params.find(std::string("tascam.") + masterKeys[m])) tascam.setMaster(static_cast<Tascam::Master>(m), v->intValue());
+    if (const Parameter* mon = params.find("tascam.mon")) tascam.setMaster(Tascam::masterFader, Tascam::faderFromDb(mon->value()));
     for (int o = 0; o < Tascam::outputs; ++o)
         if (const Parameter* v = params.find("tascam.route." + std::to_string(o + 1))) tascam.setRoute(o, v->intValue());
 }

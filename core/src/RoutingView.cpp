@@ -1,6 +1,8 @@
 #include "RoutingView.hpp"
 
 #include "ChannelMixer.hpp"
+#include "Engine.hpp"
+#include "MixerView.hpp"
 #include "MidiHub.hpp"
 #include "MidiThru.hpp"
 #include "Parameters.hpp"
@@ -219,6 +221,21 @@ void RoutingView::drawAudio(ImVec2 pos, ImVec2 size)
             if (Parameter* r = p("tascam.route." + std::to_string(o + 1))) {
                 const int v = r->intValue();
                 const int choice = v == 0 ? 1 : v == 1 ? 2 : 0;
+                // what it plays now: the core's channel as sent, or the hardware mix's meter
+                {
+                    float now = 0.0f;
+                    if (choice == 0 && engine) now = engine->outputPeak(o);
+                    else if (choice != 0 && tascam && tascam->present()) now = tascam->meter(16 + choice - 1);
+                    float& shown = outShown[o];
+                    shown = now > shown ? now : shown * 0.92f;
+                    const float db = 20.0f * std::log10(shown + 1e-9f);
+                    const float f = std::clamp((db + 60.0f) / 60.0f, 0.0f, 1.0f);
+                    const float mx0 = singleAt[o].x + Theme::px(60), mx1 = outX + outW - Theme::px(10);
+                    const float my = y + Theme::px(17);
+                    dl->AddRectFilled(ImVec2(mx0, my), ImVec2(mx1, my + Theme::px(6)), Theme::ink(Theme::idleAlpha), Theme::px(2));
+                    const ImU32 lit = choice != 0 ? IM_COL32(60, 196, 204, 255) : db > -1.0f ? IM_COL32(255, 70, 50, 255) : IM_COL32(236, 112, 70, 255);
+                    if (f > 0.0f) dl->AddRectFilled(ImVec2(mx0, my), ImVec2(mx0 + f * (mx1 - mx0), my + Theme::px(6)), lit, Theme::px(2));
+                }
                 static constexpr const char* opts[3] = {"CORE", "MIX L", "MIX R"};
                 const float x0 = singleAt[o].x + Theme::px(60), bwid = (outX + outW - Theme::px(10) - x0) / 3.0f;
                 for (int c = 0; c < 3; ++c) {
@@ -292,14 +309,13 @@ void RoutingView::drawAudio(ImVec2 pos, ImVec2 size)
     toggle("tascam.bypass", "DSP BYPASS", t0.x + Theme::px(15) + bw);
     toggle("tascam.bussout", "BUSS OUT", t0.x + Theme::px(20) + 2.0f * bw);
     ty += bh + gap;
-    if (Parameter* mv = p("tascam.master")) {   // the hardware mix's level
-        int v = mv->intValue();
-        ImGui::SetCursorScreenPos(ImVec2(t0.x + Theme::px(10), ty));
-        if (widgets::choiceRange("hwmaster", "HW MIX LEVEL", v, 0, 133, "%d", ImVec2(midW - Theme::px(20), Theme::px(40)))) mv->set(static_cast<float>(v));
-        char db[32];
-        std::snprintf(db, sizeof db, "%+.0f dB", static_cast<double>(Tascam::faderDb(v)));
-        widgets::textLeft(ImVec2(t0.x + Theme::px(10), ty + Theme::px(44)), ImVec2(t1.x, ty + Theme::px(64)), db, Theme::px(13), label);
-        ty += Theme::px(70);
+    if (const Parameter* mv = p("tascam.mon")) {   // the hardware mix's level: its fader is the MONITOR MIXER's HW MIX
+        char db[64];
+        if (mv->value() <= mv->min() + 0.05f) std::snprintf(db, sizeof db, "HW MIX LEVEL  OFF");
+        else std::snprintf(db, sizeof db, "HW MIX LEVEL  %+.1f dB", static_cast<double>(mv->value()));
+        widgets::textLeft(ImVec2(t0.x + Theme::px(10), ty), ImVec2(t1.x, ty + Theme::px(24)), db, Theme::px(15), text);
+        widgets::textLeft(ImVec2(t0.x + Theme::px(10), ty + Theme::px(24)), ImVec2(t1.x, ty + Theme::px(44)), "(its fader: MONITOR MIXER)", Theme::px(12), label);
+        ty += Theme::px(52);
     }
     if (present) {   // its meters: the master, L and R
         for (int s = 0; s < 2; ++s) {
@@ -362,82 +378,15 @@ void RoutingView::drawAudio(ImVec2 pos, ImVec2 size)
 
 void RoutingView::drawMonitor(ImVec2 pos, ImVec2 size)
 {
-    // the hardware mix: sixteen channels, each its meter, MON LEVEL, PAN and MUTE, as the
-    // interface mixes them - no delay, straight to the outputs set to MIX L / MIX R
-    ImDrawList* dl = ImGui::GetWindowDrawList();
-    const ImU32 box = Theme::ink(0.10f), text = Theme::ink(Theme::textAlpha), label = Theme::ink(Theme::labelAlpha);
+    // the hardware mix: the mixer's own console strips, in the monitor's teal
+    const ImU32 text = Theme::ink(Theme::textAlpha);
     const float headH = Theme::px(44), gap = Theme::px(6);
-    widgets::textLeft(ImVec2(pos.x, pos.y), ImVec2(pos.x + size.x * 0.6f, pos.y + headH),
-                      "TASCAM MONITOR MIXER  -  the hardware mix, heard on the outputs set to MIX L / MIX R", Theme::px(16), text);
+    widgets::textLeft(ImVec2(pos.x, pos.y), ImVec2(pos.x + size.x * 0.7f, pos.y + headH),
+                      "TASCAM MONITOR MIXER  -  the inputs mixed in the interface, no delay, on the outputs set to MIX L / MIX R",
+                      Theme::px(16), text);
     ImGui::SetCursorScreenPos(ImVec2(pos.x + size.x - Theme::px(120), pos.y));
     if (widgets::button("monclose", "CLOSE", ImVec2(Theme::px(120), Theme::px(40)))) monitorOpen = false;
-    const float top = pos.y + headH + gap, stripW = (size.x - gap * 17.0f) / 17.0f, stripH = size.y - headH - gap;
-    // a vertical fader over a parameter's range, dragged
-    const auto fader = [&](const char* id, Parameter* q, float x, float y, float w, float h) {
-        if (!q) return;
-        const float lo = q->min(), hi = q->max();
-        float t = (q->value() - lo) / std::max(1e-6f, hi - lo);
-        ImGui::SetCursorScreenPos(ImVec2(x, y));
-        ImGui::InvisibleButton(id, ImVec2(w, h));
-        if (ImGui::IsItemActive()) {
-            t = std::clamp(t - ImGui::GetIO().MouseDelta.y / h, 0.0f, 1.0f);
-            q->set(std::round(lo + t * (hi - lo)));
-        }
-        const float cx = x + w * 0.5f;
-        dl->AddRectFilled(ImVec2(cx - Theme::px(3), y), ImVec2(cx + Theme::px(3), y + h), Theme::ink(0.25f), Theme::px(2));
-        const float ky = y + (1.0f - t) * h;
-        dl->AddRectFilled(ImVec2(x + w * 0.15f, ky - Theme::px(9)), ImVec2(x + w * 0.85f, ky + Theme::px(9)), Theme::ink(0.75f), Theme::px(3));
-        dl->AddLine(ImVec2(x + w * 0.15f, ky), ImVec2(x + w * 0.85f, ky), Theme::background(), Theme::px(2));
-    };
-    const auto strip = [&](int c, float x) {   // c: 0 - 15, or 16 the hardware mix's master
-        const bool master = c == 16;
-        const std::string q = master ? "tascam." : "in." + std::to_string(c + 1) + ".hw.";
-        dl->AddRectFilled(ImVec2(x, top), ImVec2(x + stripW, top + stripH), box, Theme::px(6));
-        char name[16];
-        std::snprintf(name, sizeof name, master ? "MIX" : "IN %d", c + 1);
-        widgets::textCentered(ImVec2(x, top + Theme::px(4)), ImVec2(x + stripW, top + Theme::px(26)), name, Theme::px(15), text);
-        ImGui::PushID(c + 4000);
-        float y = top + Theme::px(30);
-        // MUTE
-        if (Parameter* m = p(q + (master ? "mastermute" : "mute"))) {
-            ImGui::SetCursorScreenPos(ImVec2(x + Theme::px(4), y));
-            if (widgets::button("mute", "MUTE", ImVec2(stripW - Theme::px(8), Theme::px(34)), m->boolValue())) m->set(m->boolValue() ? 0.0f : 1.0f);
-            y += Theme::px(40);
-        }
-        // PAN, a horizontal drag
-        if (!master)
-            if (Parameter* pan = p(q + "pan")) {
-                const float w = stripW - Theme::px(8);
-                ImGui::SetCursorScreenPos(ImVec2(x + Theme::px(4), y));
-                ImGui::InvisibleButton("pan", ImVec2(w, Theme::px(30)));
-                if (ImGui::IsItemActive()) pan->set(std::round(std::clamp(pan->value() + ImGui::GetIO().MouseDelta.x * 255.0f / w, 0.0f, 255.0f)));
-                if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) pan->set(127.0f);
-                const float t = pan->value() / 255.0f;
-                dl->AddRectFilled(ImVec2(x + Theme::px(4), y + Theme::px(12)), ImVec2(x + Theme::px(4) + w, y + Theme::px(18)), Theme::ink(0.25f), Theme::px(2));
-                dl->AddCircleFilled(ImVec2(x + Theme::px(4) + t * w, y + Theme::px(15)), Theme::px(9), Theme::ink(0.75f), 16);
-                const int v = pan->intValue();
-                char pt[12];
-                std::snprintf(pt, sizeof pt, v == 127 ? "C" : (v < 127 ? "L%d" : "R%d"), std::abs(v - 127));
-                widgets::textCentered(ImVec2(x, y + Theme::px(30)), ImVec2(x + stripW, y + Theme::px(48)), pt, Theme::px(12), label);
-                y += Theme::px(54);
-            }
-        // the meter and the fader side by side
-        const float fy = y, fh = top + stripH - Theme::px(40) - fy;
-        const float level = tascam && tascam->present() ? std::sqrt(std::clamp(tascam->meter(master ? 16 : c), 0.0f, 1.0f)) : 0.0f;
-        const float mx = x + Theme::px(6), mw = Theme::px(8);
-        dl->AddRectFilled(ImVec2(mx, fy), ImVec2(mx + mw, fy + fh), Theme::ink(Theme::idleAlpha), Theme::px(2));
-        dl->AddRectFilled(ImVec2(mx, fy + (1.0f - level) * fh), ImVec2(mx + mw, fy + fh), level > 0.9f ? hue(0) : hue(2), Theme::px(2));
-        Parameter* lv = p(q + (master ? "master" : "fader"));
-        fader("fader", lv, mx + mw + Theme::px(2), fy, stripW - mw - Theme::px(14), fh);
-        if (lv) {
-            char db[16];
-            std::snprintf(db, sizeof db, "%+.0f dB", static_cast<double>(Tascam::faderDb(lv->intValue())));
-            widgets::textCentered(ImVec2(x, top + stripH - Theme::px(36)), ImVec2(x + stripW, top + stripH - Theme::px(6)), db, Theme::px(13), text);
-        }
-        ImGui::PopID();
-    };
-    for (int c = 0; c < 16; ++c) strip(c, pos.x + static_cast<float>(c) * (stripW + gap));
-    strip(16, pos.x + 16.0f * (stripW + gap));
+    if (mixer) mixer->drawMonitorMixer(ImVec2(pos.x, pos.y + headH + gap), ImVec2(size.x, size.y - headH - gap));
 }
 
 void RoutingView::drawMidi(ImVec2 pos, ImVec2 size)

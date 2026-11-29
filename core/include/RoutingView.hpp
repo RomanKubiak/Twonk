@@ -38,6 +38,8 @@ public:
     TabColours tabColours() const override { return {{IM_COL32(120, 170, 200, 255), IM_COL32(200, 160, 110, 255)}, 2}; }
     void draw(ImVec2 pos, ImVec2 size) override;
     void setTascam(const Tascam* t) { tascam = t; }
+    void setMixer(class MixerView* m) { mixer = m; }   ///< for the MONITOR MIXER, drawn as its strips
+    void setEngine(class Engine* e) { engine = e; }    ///< for the outputs' levels
 
 private:
     /// @brief A jack drawn this frame, where a cable can be dropped or start.
@@ -53,6 +55,9 @@ private:
     /// @brief The hardware mix's own mixer: each input's MON LEVEL, PAN and MUTE, with its meter.
     void drawMonitor(ImVec2 pos, ImVec2 size);
     bool monitorOpen = false;
+    class MixerView* mixer = nullptr;
+    class Engine* engine = nullptr;
+    float outShown[8] = {};   ///< each output's level as shown, falling
     /// @brief A jack: drawn, remembered, and a drag started from it if it is a source.
     void jack(ImVec2 at, float r, int kind, int index, bool source, ImU32 ring, const std::string& name = std::string());
     void cable(ImVec2 a, ImVec2 b, ImU32 colour, bool thin = false);

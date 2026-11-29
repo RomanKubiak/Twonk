@@ -1,6 +1,13 @@
 #include "Tascam.hpp"
 
 #include <alsa/asoundlib.h>
+#include <cerrno>
+#include <fcntl.h>
+#include <linux/usbdevice_fs.h>
+#include <sys/ioctl.h>
+#include <unistd.h>
+
+#include <fstream>
 
 #include <algorithm>
 #include <chrono>
@@ -70,17 +77,17 @@ constexpr float midPts[][2] = {{0, 32}, {6, 92}, {12, 227}, {18, 530}, {24, 1060
                                {42, 3270}, {48, 5270}, {54, 8860}, {63, 18000}};
 constexpr float lowPts[][2] = {{0, 101}, {3, 127}, {6, 151}, {9, 269}, {12, 381}, {15, 604}, {18, 830},
                                {21, 1437}, {24, 1759}, {27, 2281}, {31, 2874}};
-// HIGH: the driver writes 0 - 31 where the unit wants 32 - 63 (its 1.7 - 18 kHz), so the shelf
-// lands on the lower half of the mids' table instead - as measured
-constexpr float highPts[][2] = {{0, 20}, {3, 29}, {6, 62}, {9, 73}, {15, 196}, {18, 261}, {21, 427},
-                                {24, 494}, {27, 718}, {31, 905}};
+// HIGH: sent by sendHighBand with the 0x20 the driver leaves off (without it the shelf lands
+// at 20 - 900 Hz) - its half-gain points, measured that way
+constexpr float highPts[][2] = {{0, 1046}, {3, 1076}, {6, 1660}, {9, 1974}, {12, 2153}, {15, 2958}, {18, 3620},
+                                {21, 4561}, {24, 6640}, {27, 8611}, {31, 12177}};
 }  // namespace
 
 float Tascam::eqFreqHz(Field band, int v)
 {
     switch (band) {
     case eqLowFreq: return table(lowPts, 11, v);
-    case eqHighFreq: return table(highPts, 10, v);
+    case eqHighFreq: return table(highPts, 11, v);
     default: return table(midPts, 11, v);
     }
 }
@@ -208,12 +215,79 @@ bool Tascam::open()
     ctl = h;
     card.store(c, std::memory_order_relaxed);
     connected.store(true, std::memory_order_relaxed);
+    openUsb();
     std::printf("tascam: US-16x08 on card %d\n", c);
     return true;
 }
 
+void Tascam::openUsb()
+{
+    // the device's usbfs node (a udev rule lets the core open it)
+    if (usbFd >= 0) return;
+    // each /dev/bus/usb node's device descriptor, for idVendor 0644, idProduct 8047
+    for (int bus = 1; bus <= 4 && usbFd < 0; ++bus)
+        for (int dev = 1; dev <= 127 && usbFd < 0; ++dev) {
+            char node[64];
+            std::snprintf(node, sizeof node, "/dev/bus/usb/%03d/%03d", bus, dev);
+            const int fd = ::open(node, O_RDWR);
+            if (fd < 0) continue;
+            unsigned char desc[18] = {};
+            if (::read(fd, desc, sizeof desc) == static_cast<ssize_t>(sizeof desc) && desc[8] == 0x44 && desc[9] == 0x06 && desc[10] == 0x47 && desc[11] == 0x80) {
+                usbFd = fd;
+                std::printf("tascam: HIGH band over %s\n", node);
+            } else {
+                ::close(fd);
+            }
+        }
+    if (usbFd < 0) std::printf("tascam: no usbfs access (the HIGH band stays at the driver's 20 - 900 Hz)\n");
+}
+
+void Tascam::sendHighBand(int c)
+{
+    if (usbFd < 0 || c < 0 || c >= channels) return;
+    // the driver's EQ message (mixer_us16x08.c, eqs_msq): band 4, gain, frequency + 0x20, Q 0xff
+    // for a shelf, the EQ switch
+    unsigned char buf[23] = {0x61, 0x02, 0x04, 0x62, 0x02, 0x01, 0x51, 0x02, 0x04, 0x52, 0x02, 0x0c,
+                             0x53, 0x02, 0x0f, 0x54, 0x02, 0x02, 0x55, 0x02, 0x01, 0x00, 0x00};
+    const auto v = [&](Field f) { return static_cast<unsigned char>(strip[static_cast<std::size_t>(c)][static_cast<std::size_t>(f)].load()); };
+    buf[5] = static_cast<unsigned char>(c + 1);
+    buf[8] = 4;
+    buf[11] = v(eqHighGain);
+    buf[14] = static_cast<unsigned char>(v(eqHighFreq) + 0x20);
+    buf[17] = 0xff;
+    buf[20] = v(eqOn);
+    // the unit needs a moment after the driver's own EQ messages (it waits 15 ms between them)
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    usbdevfs_ctrltransfer t{};
+    t.bRequestType = 0x40;
+    t.bRequest = 0x1D;
+    t.wValue = 0;
+    t.wIndex = 0;
+    t.wLength = sizeof buf;
+    t.timeout = 1000;
+    t.data = buf;
+    // twice, a moment apart, each tried again if the unit stalls it (busy); only a device gone
+    // gives the node up
+    for (int k = 0; k < 2; ++k) {
+        if (k) std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        for (int attempt = 0; attempt < 5; ++attempt) {
+            if (ioctl(usbFd, USBDEVFS_CONTROL, &t) >= 0) break;
+            const int err = errno;
+            if (err == ENODEV || err == ENOENT) {
+                ::close(usbFd);
+                usbFd = -1;
+                return;
+            }
+            std::printf("tascam: HIGH band of %d: %s, again\n", c + 1, std::strerror(err));
+            std::this_thread::sleep_for(std::chrono::milliseconds(30));
+        }
+    }
+}
+
 void Tascam::close()
 {
+    if (usbFd >= 0) ::close(usbFd);
+    usbFd = -1;
     if (ctl) snd_ctl_close(static_cast<snd_ctl_t*>(ctl));
     ctl = nullptr;
     connected.store(false, std::memory_order_relaxed);
@@ -231,7 +305,13 @@ bool Tascam::write(const char* name, int index, int value)
     if (std::strcmp(name, "Line Out Route") == 0) snd_ctl_elem_value_set_enumerated(v, 0, static_cast<unsigned>(value));
     else if (std::strstr(name, "Switch")) snd_ctl_elem_value_set_boolean(v, 0, value != 0);
     else snd_ctl_elem_value_set_integer(v, 0, value);
-    const int err = snd_ctl_elem_write(static_cast<snd_ctl_t*>(ctl), v);
+    // the unit stalls a control now and then while it is busy (EPIPE): tried again
+    int err = 0;
+    for (int attempt = 0; attempt < 5; ++attempt) {
+        err = snd_ctl_elem_write(static_cast<snd_ctl_t*>(ctl), v);
+        if (err >= 0 || err != -EPIPE) break;
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    }
     return err >= 0;
 }
 
@@ -242,6 +322,9 @@ void Tascam::sendAll()
     for (int o = 0; o < outputs; ++o) write("Line Out Route", o, routes[static_cast<std::size_t>(o)].load());
     for (int c = 0; c < channels; ++c)
         for (int f = 0; f < fieldCount; ++f) write(fields[f].name, c, strip[static_cast<std::size_t>(c)][static_cast<std::size_t>(f)].load());
+    // then each HIGH band as it should be, once the unit has taken all of that in
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    for (int c = 0; c < channels; ++c) sendHighBand(c);
     for (auto& row : dirty) for (std::atomic<bool>& d : row) d.store(false);
     for (std::atomic<bool>& d : masterDirty) d.store(false);
     for (std::atomic<bool>& d : routeDirty) d.store(false);
@@ -281,10 +364,20 @@ void Tascam::run()
                 if (masterDirty[static_cast<std::size_t>(m)].exchange(false)) write(masters[m].name, 0, master[static_cast<std::size_t>(m)].load());
             for (int o = 0; o < outputs; ++o)
                 if (routeDirty[static_cast<std::size_t>(o)].exchange(false)) write("Line Out Route", o, routes[static_cast<std::size_t>(o)].load());
+            std::array<bool, channels> high{};
+            bool anyHigh = false;
             for (int c = 0; c < channels; ++c)
                 for (int f = 0; f < fieldCount; ++f)
-                    if (dirty[static_cast<std::size_t>(c)][static_cast<std::size_t>(f)].exchange(false))
+                    if (dirty[static_cast<std::size_t>(c)][static_cast<std::size_t>(f)].exchange(false)) {
                         write(fields[f].name, c, strip[static_cast<std::size_t>(c)][static_cast<std::size_t>(f)].load());
+                        if (f == eqHighGain || f == eqHighFreq || f == eqOn) high[static_cast<std::size_t>(c)] = anyHigh = true;
+                    }
+            // the driver just sent those HIGH bands with the frequency wrong: again, right, after it
+            if (anyHigh) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(30));
+                for (int c = 0; c < channels; ++c)
+                    if (high[static_cast<std::size_t>(c)]) sendHighBand(c);
+            }
         }
         // the meters: the driver reads them from the device in turns, a call a turn
         readMeters();

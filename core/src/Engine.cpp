@@ -115,6 +115,7 @@ struct Engine::Impl {
     /// The master, made here and then put on the outputs (MAIN, HEADPHONES) with the direct ones.
     std::vector<float> mainMix = std::vector<float>(65536 * 2, 0.0f);
     std::atomic<int> mainPair{0}, phonesPair{0};
+    std::array<std::atomic<float>, ChannelMixer::maxOutputs> outPeak{};   ///< each output's peak since read
     /// @brief The drones on a core of their own: the callback wakes it once the block's input and
     ///        modulation are in, renders everything else meanwhile, and takes the drones' blocks
     ///        where they are mixed - in parallel, so no latency is added. SCHED_FIFO just under
@@ -529,6 +530,14 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
             const ma_uint32 f = std::min<ma_uint32>(frameCount, 8192);
             for (ma_uint32 i = 0; i < f; ++i)
                 for (std::size_t c = 0; c < n; ++c) deviceOut[i * dc + c] += direct[i * m + c];
+        }
+        // each output's peak, kept until the screen reads it
+        for (std::size_t c = 0; c < std::min<std::size_t>(dc, ChannelMixer::maxOutputs); ++c) {
+            float pk = 0.0f;
+            for (ma_uint32 i = 0; i < frameCount; ++i) pk = std::max(pk, std::fabs(deviceOut[i * dc + c]));
+            std::atomic<float>& held = impl->outPeak[c];
+            float was = held.load(std::memory_order_relaxed);
+            while (pk > was && !held.compare_exchange_weak(was, pk, std::memory_order_relaxed)) {}
         }
     }
     clock.framesSeen.fetch_add(frameCount, std::memory_order_relaxed);
@@ -967,6 +976,12 @@ void Engine::setOutputPairs(int main, int phones)
 {
     impl->mainPair.store(std::clamp(main, 0, 3), std::memory_order_relaxed);
     impl->phonesPair.store(std::clamp(phones, -1, 3), std::memory_order_relaxed);
+}
+
+float Engine::outputPeak(int channel)
+{
+    if (channel < 0 || channel >= ChannelMixer::maxOutputs) return 0.0f;
+    return impl->outPeak[static_cast<std::size_t>(channel)].exchange(0.0f, std::memory_order_relaxed);
 }
 
 void Engine::setTrackOut(int track, int code) { impl->mixer.setTrackOut(track, code); }

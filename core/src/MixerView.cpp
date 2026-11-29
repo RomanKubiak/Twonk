@@ -617,8 +617,13 @@ void MixerView::drawConsoleStrip(int track, ImVec2 pos, float width, float heigh
 }
 
 void MixerView::consoleFader(Parameter* level, const LevelMeter::Reading& reading, bool metered, Hold& hold, float x, float y, float w,
-                             float bottom, float dt)
+                             float bottom, float dt, bool monitor)
 {
+    // the LEDs' colours: the console's orange and red, or the monitor's teal (used nowhere else)
+    const ImU32 litUnder = monitor ? IM_COL32(60, 196, 204, 255) : IM_COL32(236, 112, 70, 255);
+    const ImU32 litOver = monitor ? IM_COL32(170, 245, 255, 255) : IM_COL32(255, 70, 50, 255);
+    const ImU32 darkUnder = monitor ? IM_COL32(20, 50, 54, 255) : IM_COL32(64, 34, 26, 255);
+    const ImU32 darkOver = monitor ? IM_COL32(26, 62, 66, 255) : IM_COL32(70, 24, 20, 255);
     if (!level)
         return;
     const float meterW = w * 0.28f;
@@ -656,12 +661,12 @@ void MixerView::consoleFader(Parameter* level, const LevelMeter::Reading& readin
         const float rms = metered ? scale(reading.rms[c], trackTopDb) : 0.0f;
         const float pk = metered ? scale(reading.peak[c], trackTopDb) : 0.0f;
         const float bx = x + static_cast<float>(c) * (barW + Theme::px(3.0f));
-        bar(bx, colTop, colBottom, IM_COL32(64, 34, 26, 255), IM_COL32(70, 24, 20, 255));
+        bar(bx, colTop, colBottom, darkUnder, darkOver);
         if (rms > 0.0f)
-            bar(bx, std::max(colTop, snap(yOf(rms))), colBottom, IM_COL32(236, 112, 70, 255), IM_COL32(255, 70, 50, 255));
+            bar(bx, std::max(colTop, snap(yOf(rms))), colBottom, litUnder, litOver);
         if (pk > 0.0f) {   // the peak's own segment
             const float py = std::max(colTop, snap(yOf(pk)));
-            bar(bx, py, std::min(colBottom, py + segH), IM_COL32(236, 112, 70, 255), IM_COL32(255, 70, 50, 255));
+            bar(bx, py, std::min(colBottom, py + segH), litUnder, litOver);
         }
     }
     for (float sy = colBottom - segH; sy - segGap > colTop; sy -= segStep)   // the gaps between segments
@@ -742,6 +747,70 @@ void MixerView::consoleFader(Parameter* level, const LevelMeter::Reading& readin
     d->AddRectFilled(ImVec2(c0.x, midY - Theme::px(2.5f)), ImVec2(c1.x, midY + Theme::px(2.5f)), IM_COL32(26, 26, 28, 255));
     d->AddLine(ImVec2(c0.x + Theme::px(1.0f), midY), ImVec2(c1.x - Theme::px(1.0f), midY), IM_COL32(245, 245, 245, 255), Theme::px(1.5f));
     d->AddRect(c0, c1, IM_COL32(30, 30, 34, 255), r, Theme::px(1.0f));
+}
+
+void MixerView::drawMonitorMixer(ImVec2 pos, ImVec2 size)
+{
+    const float dt = ImGui::GetIO().DeltaTime;
+    const float gap = Theme::px(4.0f);
+    const float stripW = (size.x - 16.0f * gap) / 17.0f;
+    const bool present = tascam && tascam->present();
+    for (int c = 0; c <= 16; ++c) {   // the sixteen inputs, then the mix
+        const bool mix = c == 16;
+        const std::string q = mix ? "tascam." : "in." + std::to_string(c + 1) + ".hw.";
+        const std::string monId = mix ? "tascam.mon" : "in." + std::to_string(c + 1) + ".mon";
+        const ImVec2 at(pos.x + static_cast<float>(c) * (stripW + gap), pos.y);
+        const ImVec2 end(at.x + stripW, pos.y + size.y);
+        ImGui::PushID(c + 7000);
+        ImDrawList* draw = ImGui::GetWindowDrawList();
+        draw->AddRectFilled(at, end, ImGui::GetColorU32(consolePanel()), Theme::px(4.0f));
+        const Theme::PaletteScope colours(consoleInk(), consolePanel());
+        draw->AddRect(at, end, IM_COL32(0, 0, 0, 160), Theme::px(4.0f), Theme::px(1.0f));
+        const float pad = Theme::px(5.0f), x = at.x + pad, w = stripW - 2.0f * pad;
+        float y = at.y + pad;
+        // its name on the monitor's teal
+        const float nameH = Theme::px(22.0f);
+        draw->AddRectFilled(ImVec2(x, y), ImVec2(x + w, y + nameH), IM_COL32(40, 150, 160, 255), Theme::px(3.0f));
+        char name[24];
+        std::snprintf(name, sizeof name, mix ? "HW MIX" : "IN %d", c + 1);
+        widgets::textCentered(ImVec2(x, y), ImVec2(x + w, y + nameH), name, Theme::px(12.0f), IM_COL32(240, 252, 252, 255));
+        y += nameH + Theme::px(5.0f);
+        char text[24];
+        // PAN, blue, as the mixer's
+        const float knobH = Theme::px(16.0f) + w * 0.55f + Theme::px(6.0f);
+        if (!mix) {
+            if (const Parameter* pan = params.find(q + "pan")) {
+                const int v = pan->intValue();
+                if (v == 127) std::snprintf(text, sizeof text, "C");
+                else std::snprintf(text, sizeof text, "%s %d", v < 127 ? "L" : "R", std::abs(v - 127));
+            }
+            consoleKnob((q + "pan").c_str(), "PAN", static_cast<int>(widgets::KnobStyle::blue), ImVec2(x + w * 0.18f, y), ImVec2(w * 0.64f, knobH), text);
+        }
+        y += knobH;
+        // CUT
+        if (Parameter* m = params.find(q + (mix ? "mastermute" : "mute"))) {
+            ImGui::SetCursorScreenPos(ImVec2(x, y));
+            if (widgets::squareKey("cut", ImVec2(w, Theme::px(30.0f)), "CUT", m->boolValue(), IM_COL32(176, 30, 28, 255))) m->set(m->boolValue() ? 0.0f : 1.0f);
+        }
+        y += Theme::px(36.0f);
+        // the fader and the hardware's meter
+        Parameter* level = params.find(monId);
+        if (level) {
+            if (level->value() <= level->min() + 0.05f) std::snprintf(text, sizeof text, "OFF");
+            else std::snprintf(text, sizeof text, "%+.1f", static_cast<double>(level->value()));
+            widgets::textCentered(ImVec2(x, y), ImVec2(x + w, y + Theme::px(14.0f)), text, Theme::px(11.0f), Theme::ink(Theme::textAlpha));
+        }
+        y += Theme::px(16.0f);
+        LevelMeter::Reading reading;
+        if (present) {
+            const float v = tascam->meter(mix ? 16 : c);
+            const float r = mix ? tascam->meter(17) : v;
+            reading.peak = {v, r};
+            reading.rms = {v * 0.7f, r * 0.7f};
+        }
+        consoleFader(level, reading, present, monitorHolds[static_cast<std::size_t>(c)], x, y, w, end.y - pad, dt, true);
+        ImGui::PopID();
+    }
 }
 
 void MixerView::drawConsoleBus(const char* id, const char* title, const Engine::BusLevels& bus, std::array<Hold, 2>& holds, ImVec2 pos,

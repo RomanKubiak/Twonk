@@ -1,6 +1,8 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <atomic>
 #include <cstdint>
 #include <string>
@@ -47,6 +49,7 @@ public:
 
     // --- the driver's units as people read them ------------------------------------------------
     static float faderDb(int v);        ///< 0..133 (127: 0 dB)
+    static int faderFromDb(float db) { return db <= -59.5f ? 0 : std::clamp(static_cast<int>(std::lround(127.0f + db)), 0, 133); }
     static float eqGainDb(int v);       ///< 0..24 (12: 0 dB)
     static float eqFreqHz(Field band, int v);
     static float eqQ(int v);
@@ -90,6 +93,11 @@ private:
     bool write(const char* name, int index, int value);
     void sendAll();
     void readMeters();
+    /// @brief Channel @p c's HIGH band straight to the device (usbfs): the driver writes its
+    ///        frequency without the 0x20 the unit wants, putting the shelf at 20 - 900 Hz.
+    void sendHighBand(int c);
+    void openUsb();
+    int usbFd = -1;   ///< the device's /dev/bus/usb node, for the HIGH band
 
     std::array<std::array<std::atomic<int>, fieldCount>, channels> strip;
     std::array<std::array<std::atomic<bool>, fieldCount>, channels> dirty;

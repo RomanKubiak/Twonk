@@ -150,6 +150,8 @@ public:
     void setTrackOut(int track, int code);
     void setBusOut(int bus, int code);
     unsigned int outputChannels() const { return activeChannels; }   ///< what the device opened with
+    /// @brief Output @p channel's peak since the last call (linear), as the device gets it. UI thread.
+    float outputPeak(int channel);
     static constexpr int proOneCount = 2;   ///< the ACID page's Pro-Ones (mixer tracks ChannelMixer::proOneTrack)
     ProOne& proOne(int index);
     /// @brief The CHIP page's slots.

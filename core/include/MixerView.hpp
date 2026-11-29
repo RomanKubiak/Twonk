@@ -29,6 +29,10 @@ public:
     MixerView(Engine& engine, Sequencer& sequencer, Parameters& params, SamplePacks& packs);
     /// @brief The US-16x08: while it is there, an input strip's EQ and COMP are its hardware's.
     void setTascam(const class Tascam* t) { tascam = t; }
+    /// @brief The US-16x08's hardware mix as console strips - the sixteen inputs' MON LEVEL, PAN
+    ///        and MUTE with their meters, and the mix's - drawn as the mixer's own, the meters in
+    ///        the monitor's teal (the ROUTING page's MONITOR MIXER).
+    void drawMonitorMixer(ImVec2 pos, ImVec2 size);
 
     const char* name() const override { return "MIX"; }
     const char* alias() const override { return "mixer"; }   ///< what --view and the scripts call it
@@ -73,7 +77,8 @@ private:
     /// @brief A console fader from @p y down to @p bottom: the LED meter of @p reading (when
     ///        @p metered), the slot and its cap for @p level, and the scale.
     void consoleFader(Parameter* level, const LevelMeter::Reading& reading, bool metered, Hold& hold, float x, float y, float w,
-                      float bottom, float dt);
+                      float bottom, float dt, bool monitor = false);
+    std::array<Hold, 17> monitorHolds{};   ///< the monitor mixer's meters
     /// @brief The input or the mix as a console strip, beside the tracks' console strips.
     void drawConsoleBus(const char* id, const char* title, const Engine::BusLevels& bus, std::array<Hold, 2>& holds, ImVec2 pos,
                         ImVec2 size, float dt, int effectsTarget, bool withBuses);
