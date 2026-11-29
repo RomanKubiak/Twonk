@@ -190,7 +190,7 @@ private:
     ///        [SETTINGS-TAB]") switches to that page for a few frames, saves ~/groovecan/screen.bmp
     ///        and switches back (for checking the real screen from a distance).
     void screenshotRequest(int frame);
-    std::string shotView; int shotFrames = 0; std::string shotBack; int shotTabBack = -1;
+    std::string shotView; int shotFrames = 0; bool shotNow = false; std::string shotBack; int shotTabBack = -1;
 
 
     Options options;                        ///< Parsed options.

@@ -741,6 +741,12 @@ void App::drawFrame()
     ImGui_ImplSDLRenderer2_RenderDrawData(ImGui::GetDrawData(), renderer);
     submitNanos += std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - submitStart).count();
     vertices += ImGui::GetDrawData()->TotalVtxCount;
+    if (shotNow) {   // a screenshot asked for: the main screen, before the second one is drawn
+        shotNow = false;
+        if (const char* home = std::getenv("HOME")) saveScreenshotTo(std::string(home) + "/groovecan/screen.bmp");
+        if (!shotBack.empty()) menuBar.select(shotBack.c_str());
+        if (shotTabBack >= 0) settingsView.setTab(shotTabBack);
+    }
     drawSecondScreen();
 }
 
@@ -2601,14 +2607,11 @@ void App::screenshotRequest(int frame)
     const char* home = std::getenv("HOME");
     if (!home) return;
     const std::string dir = std::string(home) + "/groovecan/";
-    if (shotFrames > 0) {   // switched: a few frames drawn, then the shot, then back
-        if (--shotFrames == 0) {
-            saveScreenshotTo(dir + "screen.bmp");
-            if (!shotBack.empty()) menuBar.select(shotBack.c_str());
-            if (shotTabBack >= 0) settingsView.setTab(shotTabBack);
-        }
+    if (shotFrames > 0) {   // switched: a few frames drawn, then the shot (taken in drawFrame), then back
+        if (--shotFrames == 0) shotNow = true;
         return;
     }
+    if (shotNow) return;
     if (frame % 30 != 0) return;
     std::ifstream in(dir + "screenshot.request");
     if (!in) return;
