@@ -397,6 +397,10 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
     std::fill_n(out, static_cast<std::size_t>(frameCount) * 2, 0.0f);
     StageClock& clock = impl->stages;
     clock.lap(0);  // events
+    {   // the looper's source, when it is a strip of the mixer: kept as the tracks pass
+        const int code = impl->looper.sourceCode();
+        impl->mixer.setCapture(code >= Looper::stripBase ? code - Looper::stripBase : -1);
+    }
     impl->mixer.beginBlock(frameCount);
     // the core's LFOs and envelopes for this block, on the transport's beat, and their routes
     // into the effect slots that run below
@@ -500,7 +504,11 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
     clock.lap(4);  // buses
     impl->mixer.processMaster(out, frameCount, channels);
     // the looper hears the input and the output, just made, and moves its beat clock on
-    impl->looper.capture(impl->mixer.inputLeft(), impl->mixer.inputRight(), out, frameCount, channels);
+    {   // a strip as the source comes in where the input's does
+        const bool strip = impl->looper.sourceCode() >= Looper::stripBase;
+        impl->looper.capture(strip ? impl->mixer.captureLeft() : impl->mixer.inputLeft(), strip ? impl->mixer.captureRight() : impl->mixer.inputRight(),
+                             out, frameCount, channels);
+    }
     impl->looper.endBlock(frameCount, blockStart);
     clock.lap(5);  // master
     impl->analysis.process(out, frameCount, channels);  // levels for the visualizer

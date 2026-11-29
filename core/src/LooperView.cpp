@@ -396,10 +396,30 @@ void LooperView::drawLive(ImVec2 pos, ImVec2 size)
     };
     label("SOURCE", Theme::px(60.0f));
     ImGui::SetCursorScreenPos(ImVec2(x, in.y));
-    int src = static_cast<int>(looper.currentSource());
-    if (widgets::choice("source", "LOOPER  ->  SOURCE", src, static_cast<int>(Looper::Source::count),
-                        [](int i) { return std::string(Looper::sourceName(i)); }, ImVec2(Theme::px(190.0f), ctlH)))
-        looper.setSource(static_cast<Looper::Source>(src));
+    // the sources: the input (both, left, right) and the output, then any strip on the mixer -
+    // the interface's inputs and everything the core plays - and the send buses, each taken
+    // after its effects and before its fader
+    std::vector<int> codes;
+    std::vector<std::string> names;
+    for (int k = 0; k < static_cast<int>(Looper::Source::count); ++k) {
+        codes.push_back(k);
+        names.emplace_back(Looper::sourceName(k));
+    }
+    for (int t = 0; t < ChannelMixer::trackCount; ++t)
+        if (stripShown && stripShown(t)) {
+            codes.push_back(Looper::stripBase + t);
+            names.push_back("MIX  " + ChannelMixer::trackName(t));
+        }
+    for (int b = 0; b < ChannelMixer::busCount; ++b) {
+        codes.push_back(Looper::stripBase + ChannelMixer::trackCount + b);
+        names.push_back(std::string("MIX  BUS ") + static_cast<char>('A' + b));
+    }
+    int src = 0;
+    for (std::size_t k = 0; k < codes.size(); ++k)
+        if (codes[k] == looper.sourceCode()) src = static_cast<int>(k);
+    if (widgets::choice("source", "LOOPER  ->  SOURCE", src, static_cast<int>(codes.size()),
+                        [&names](int i) { return names[static_cast<std::size_t>(i)]; }, ImVec2(Theme::px(190.0f), ctlH)))
+        looper.setSourceCode(codes[static_cast<std::size_t>(src)]);
     x += Theme::px(190.0f) + gap * 2.0f;
     label("LAST", Theme::px(40.0f));
     ImGui::SetCursorScreenPos(ImVec2(x, in.y));
@@ -492,7 +512,7 @@ void LooperView::drawLive(ImVec2 pos, ImVec2 size)
         d->AddLine(ImVec2(px, w0.y), ImVec2(px, w1.y), Theme::ink(whole ? Theme::outlineAlpha : Theme::idleAlpha * 2.0f), whole ? 1.5f : 1.0f);
     }
     char text[160];
-    std::snprintf(text, sizeof text, "%s  last %d %s%s", Looper::sourceName(src), length, unitNames[unit],
+    std::snprintf(text, sizeof text, "%s  last %d %s%s", names[static_cast<std::size_t>(src)].c_str(), length, unitNames[unit],
                   looper.running() ? "" : "  (transport stopped: grabs up to now)");
     widgets::textLeft(ImVec2(w0.x + Theme::px(8.0f), w0.y + Theme::px(4.0f)), ImVec2(w1.x, w0.y + Theme::px(20.0f)), text, Theme::px(11.0f),
                       Theme::ink(Theme::labelAlpha));

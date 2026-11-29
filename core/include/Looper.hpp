@@ -138,7 +138,16 @@ public:
     /// @brief The transport, every frame.
     void setTransport(bool running, double bpm);
     void setSource(Source s) { source.store(static_cast<int>(s), std::memory_order_relaxed); }
-    Source currentSource() const { return static_cast<Source>(source.load(std::memory_order_relaxed)); }
+    Source currentSource() const
+    {
+        const int s = source.load(std::memory_order_relaxed);
+        return s >= stripBase ? Source::input : static_cast<Source>(s);   // a strip records as an input does
+    }
+    /// @brief Any strip of the mixer as the source: @ref stripBase + its mixer track (a bus:
+    ///        stripBase + trackCount + bus). Its signal comes in where the input's does.
+    static constexpr int stripBase = 100;
+    void setSourceCode(int code) { source.store(code, std::memory_order_relaxed); }
+    int sourceCode() const { return source.load(std::memory_order_relaxed); }
 
     /// @brief The peak trace of the last @p beats beats (or, stopped, that long at the tempo),
     ///        @p points of it, oldest first; @p beatOffset gets how far into its last beat the

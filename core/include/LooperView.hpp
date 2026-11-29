@@ -1,5 +1,7 @@
 #pragma once
 
+#include <functional>
+
 #include "Looper.hpp"
 #include "Parameters.hpp"
 #include "Effects.hpp"
@@ -24,6 +26,8 @@ class Engine;
 /// the mixer's insert effects over it; UNDO takes the last edit back.
 class LooperView : public View {
 public:
+    /// @brief Which mixer tracks have a strip now (for the SOURCE list).
+    void setStripShown(std::function<bool(int)> f) { stripShown = std::move(f); }
     LooperView(Engine& engine, Parameters& params) : engine(engine), params(params) {}
 
     const char* name() const override { return "LOOP"; }
@@ -110,4 +114,5 @@ private:
     std::vector<std::string> files, savedRacks;
     double filesListedAt = -10.0;     ///< when the folders were last looked at
     std::string fileMessage;          ///< what the last load or save did
+    std::function<bool(int)> stripShown;
 };

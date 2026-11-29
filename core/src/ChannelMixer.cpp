@@ -75,6 +75,9 @@ struct ChannelMixer::Impl {
     std::vector<float> inputLeft = std::vector<float>(scratchFrames), inputRight = std::vector<float>(scratchFrames);
 
     unsigned int blockFrames = 0;
+    // the looper's source, when it is a strip: its signal before the fader, this block
+    std::atomic<int> capture{-1};
+    std::vector<float> captureL = std::vector<float>(scratchFrames, 0.0f), captureR = std::vector<float>(scratchFrames, 0.0f);
     // the direct outputs: where each track and bus goes (0: the master), and this block's
     std::array<std::atomic<int>, trackCount> trackOut{};
     std::array<std::atomic<int>, busCount> busOut{};
@@ -313,6 +316,10 @@ void ChannelMixer::beginBlock(unsigned int frames)
         impl->inRight[i] = impl->inChannels[channels > 1 ? 1 : 0][i];
     }
     ring.read.store(read, std::memory_order_release);
+    if (impl->capture.load(std::memory_order_relaxed) >= 0) {   // the looper's strip: silence until it plays
+        std::fill_n(impl->captureL.begin(), impl->blockFrames, 0.0f);
+        std::fill_n(impl->captureR.begin(), impl->blockFrames, 0.0f);
+    }
     if (impl->directUsed || impl->directClear) {   // last block's direct outputs away
         std::fill_n(impl->direct.begin(), static_cast<std::size_t>(scratchFrames) * maxOutputs, 0.0f);
         impl->directUsed = false;
@@ -418,6 +425,11 @@ void ChannelMixer::addTrack(int track, float* left, float* right, unsigned int f
     // its channel strip: EQ, then compressor - each nothing at all while switched off
     for (int stage = 0; stage < 2; ++stage)
         impl->slots[static_cast<std::size_t>(stripSlot(trackStripOwner(track), stage))].process(left, right, frames);
+    if (impl->capture.load(std::memory_order_relaxed) == track) {   // the looper's source: before the fader too
+        const unsigned int n = std::min(frames, impl->blockFrames);
+        std::copy_n(left, n, impl->captureL.begin());
+        std::copy_n(right, n, impl->captureR.begin());
+    }
     if (impl->tapWanted[t]) {   // a sidechain: kept before the fader, so a track faded down still modulates
         const unsigned int n = std::min(frames, impl->blockFrames);
         float* tap = impl->tap[t].data();
@@ -481,6 +493,10 @@ void ChannelMixer::setBusOut(int bus, int code)
     if (bus >= 0 && bus < busCount) impl->busOut[static_cast<std::size_t>(bus)].store(std::clamp(code, 0, outCodes - 1));
 }
 
+void ChannelMixer::setCapture(int target) { impl->capture.store(target, std::memory_order_relaxed); }
+const float* ChannelMixer::captureLeft() const { return impl->captureL.data(); }
+const float* ChannelMixer::captureRight() const { return impl->captureR.data(); }
+
 const float* ChannelMixer::directOut() const { return impl->directUsed ? impl->direct.data() : nullptr; }
 
 const char* ChannelMixer::outName(int code)
@@ -515,6 +531,10 @@ void ChannelMixer::endBlock(float* output, unsigned int frames, unsigned int cha
             impl->slots[static_cast<std::size_t>(busSlot(b, i))].process(left, right, n);
         for (int stage = 0; stage < 2; ++stage)  // the bus's EQ, then its compressor
             impl->slots[static_cast<std::size_t>(stripSlot(b, stage))].process(left, right, n);
+        if (impl->capture.load(std::memory_order_relaxed) == trackCount + b) {   // the looper's source
+            std::copy_n(left, n, impl->captureL.begin());
+            std::copy_n(right, n, impl->captureR.begin());
+        }
         Gain& gain = impl->busGain[static_cast<std::size_t>(b)];
         const float step = gain.begin(n);
         float g = gain.current;

@@ -309,6 +309,7 @@ bool App::init()
     transportBar.setDevices(&devices);
     routingView.setMixer(&mixerView);
     routingView.setEngine(&engine);
+    looperView.setStripShown([this](int t) { return t < Sequencer::poolSize ? sequencer.isActive(t) : mixerStripShown(t); });
     // the CTRLR instances' parameters come after every fixed one, so those keep their indexes
     ctrlrView.setup(ctrlrDevices, ctrlrState);
     for (int v = 1; v <= SynthPatches::voiceCount; ++v)   // the board's voices: an ODDY instance each

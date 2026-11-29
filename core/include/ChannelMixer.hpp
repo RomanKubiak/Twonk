@@ -122,6 +122,14 @@ public:
     /// @brief The names of the output choices: "MASTER", "OUT 1" .. "OUT 8", "OUT 1/2" ...
     static const char* outName(int code);
     static constexpr int outCodes = 13;
+    /// @brief Keep strip @p target's signal each block for the looper - after its inserts and
+    ///        its EQ / compressor, before its fader (a bus: trackCount + bus, before its level);
+    ///        -1 keeps none. Any thread.
+    void setCapture(int target);
+    /// @brief This block's kept signal (silence when the strip made none). Audio thread, after
+    ///        the tracks and @ref endBlock.
+    const float* captureLeft() const;
+    const float* captureRight() const;
     /// @brief A track's input trim, before its inserts; negative turns its phase over.
     void setTrim(int track, float gain);
     LevelMeter::Reading level(int track) const;                ///< @brief A track's post-fader level.
