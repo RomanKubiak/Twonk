@@ -32,6 +32,9 @@ public:
         /// Electribes): 0 off, then ring L, ring R, AM L, AM R; see @ref modNames.
         int inputMod = 0;
         float inputModDepth = 1.0f;  ///< How much of the modulated sound replaces the plain one, [0, 1].
+        /// Where in time the step sits: a fraction of a step early (< 0) or late (> 0), [-0.5, 0.5]
+        /// (moved with two fingers on it on the DRUMS page).
+        float nudge = 0.0f;
 
         /// @brief Whether any setting other than on/off differs from the track's.
         bool tweaked() const;
@@ -74,6 +77,10 @@ public:
     void setLength(int length);               ///< @brief Set the step count, clamped to [1, @ref maxSteps].
 
     int division() const { return divisionIndex; }  ///< @brief Current division index into @ref divisions.
+    /// @brief SWING, 50 (straight) - 75 %: every second step late by (swing - 50) / 50 of a step
+    ///        (66 % a triplet feel).
+    int swing() const { return swingPercent; }
+    void setSwing(int percent) { swingPercent = percent < 50 ? 50 : (percent > 75 ? 75 : percent); }
     void setDivision(int index);                     ///< @brief Set the division by index.
     const char* divisionLabel() const { return divisions[divisionIndex].label; }  ///< @brief Current division label.
 
@@ -98,6 +105,7 @@ private:
     std::array<Step, maxSteps> steps{};     ///< Per-step state and settings.
     int stepCount = 16;                     ///< Active step count.
     int divisionIndex = defaultDivision;    ///< Index into @ref divisions.
+    int swingPercent = 50;                  ///< see @ref swing
     bool muted = false;                     ///< Mute state.
     int sample = 1;                         ///< Teensy sample slot.
     int audioOutput = 1;                    ///< Output number (1..8).

@@ -47,14 +47,24 @@ void MenuBar::draw(ImVec2 pos, float width)
         const bool pressed = ImGui::IsItemActive();
         const float rounding = Theme::px(7.0f);
         const float bandW = buttonWidth / static_cast<float>(colours.count);
+        const float bandH = buttonHeight / static_cast<float>(colours.count);
         const float strength = current ? 1.0f : (pressed ? 0.75f : 0.45f);
         for (int b = 0; b < colours.count; ++b) {
             const ImU32 colour = Theme::mix(Theme::background(), colours.bands[static_cast<std::size_t>(b)], strength);
-            const ImVec2 min(at.x + bandW * static_cast<float>(b), at.y);
-            const ImVec2 max(b == colours.count - 1 ? at.x + buttonWidth : min.x + bandW, at.y + buttonHeight);
+            const bool last = b == colours.count - 1;
+            ImVec2 min, max;
             ImDrawFlags corners = ImDrawFlags_RoundCornersNone;
-            if (b == 0) corners |= ImDrawFlags_RoundCornersLeft;
-            if (b == colours.count - 1) corners |= ImDrawFlags_RoundCornersRight;
+            if (colours.across) {   // stripes, top to bottom
+                min = ImVec2(at.x, at.y + bandH * static_cast<float>(b));
+                max = ImVec2(at.x + buttonWidth, last ? at.y + buttonHeight : min.y + bandH);
+                if (b == 0) corners |= ImDrawFlags_RoundCornersTop;
+                if (last) corners |= ImDrawFlags_RoundCornersBottom;
+            } else {
+                min = ImVec2(at.x + bandW * static_cast<float>(b), at.y);
+                max = ImVec2(last ? at.x + buttonWidth : min.x + bandW, at.y + buttonHeight);
+                if (b == 0) corners |= ImDrawFlags_RoundCornersLeft;
+                if (last) corners |= ImDrawFlags_RoundCornersRight;
+            }
             drawList->AddRectFilled(min, max, colour, rounding, corners);
         }
         if (current)

@@ -145,7 +145,7 @@ void SettingsView::draw(ImVec2 pos, ImVec2 size)
         refresh();
 
     const ImVec2 body(at.x, at.y + headerH + Theme::px(8.0f));
-    const float width = std::min(inner, Theme::px(640.0f));
+    const float width = std::min(inner, Theme::px(1200.0f));   // room for the names and the input cards
     switch (tab) {
         case Tab::audio: drawAudio(body, width); break;
         case Tab::midi: {
@@ -273,8 +273,9 @@ void SettingsView::drawAudio(ImVec2 pos, float width)
                           Theme::ink(Theme::textAlpha));
         // what the US-16x08 has there
         const char* kind = !tascamHere ? "" : p < 4 ? "MIC (XLR)" : p == 4 ? "MIC / LINE / INST" : "LINE (TRS)";
-        widgets::textLeft(ImVec2(x + cardW * 0.5f, y + Theme::px(6.0f)), ImVec2(x + cardW - Theme::px(8.0f), y + Theme::px(26.0f)), kind,
-                          Theme::px(12.0f), Theme::ink(Theme::labelAlpha));
+        const float titleW = widgets::textSize(title, Theme::px(16.0f)).x;
+        widgets::textLeft(ImVec2(x + Theme::px(18.0f) + titleW, y + Theme::px(4.0f)), ImVec2(x + cardW - Theme::px(8.0f), y + Theme::px(28.0f)), kind,
+                          Theme::px(13.0f), Theme::ink(Theme::labelAlpha));
         // STEREO / MONO
         const float bw = (cardW - Theme::px(20.0f) - gap) * 0.5f, by = y + Theme::px(32.0f), bh = Theme::px(32.0f);
         ImGui::PushID(p);

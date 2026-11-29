@@ -148,6 +148,8 @@ std::string Session::captureCore() const
                 appendField(out, "inmod", static_cast<float>(step.inputMod));
             if (step.inputModDepth != 1.0f)
                 appendField(out, "indepth", step.inputModDepth);
+            if (step.nudge != 0.0f)
+                appendField(out, "nudge", step.nudge);
             out += '\n';
         }
     }
@@ -516,6 +518,7 @@ void Session::apply(const std::string& body)
                 else if (key == "ratchet") step.ratchet = static_cast<int>(value);
                 else if (key == "inmod") step.inputMod = static_cast<int>(value);
                 else if (key == "indepth") step.inputModDepth = value;
+                else if (key == "nudge") step.nudge = value;
             }
             track.clampStep(s);
         }

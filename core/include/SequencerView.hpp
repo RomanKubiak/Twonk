@@ -124,6 +124,7 @@ private:
         paint,     ///< Sideways drag: setting every crossed step to @ref paintOn.
         scroll,    ///< Vertical drag: the list scrolls, steps are left alone.
         consumed,  ///< Long press opened the menu: ignore the rest of this touch.
+        nudge,     ///< Two fingers held on a step: the first moves it in time.
     };
     Gesture gesture = Gesture::none;  ///< Current step gesture.
     int pressTrack = -1;              ///< Track of the step the finger went down on.
@@ -133,6 +134,8 @@ private:
     std::vector<StepCell> cells;       ///< Step cells drawn this frame, for hit-testing.
 
     int menuTrack = -1;               ///< Track whose step menu is open, or -1.
+    float stepSpacing = 0.0f;         ///< pixels from one step to the next, as drawn
+    float nudgeStart = 0.0f;          ///< the step's nudge when the move began
     int menuStep = -1;                ///< Step the menu edits.
     ImVec2 menuAnchor{};              ///< Centre of that step on screen when the menu opened.
     bool menuAnchorPending = false;   ///< Opened without a touch: anchor on the step's cell once drawn.

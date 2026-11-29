@@ -1,3 +1,4 @@
+#include "Widgets/Touch.hpp"
 #include "SequencerView.hpp"
 
 #include "Parameters.hpp"
@@ -346,9 +347,13 @@ void SequencerView::drawSteps(Track& track, int trackIndex, ImVec2 pos, float wi
     const TrackPalette& palette = trackPalette(trackIndex);
     const widgets::StepColors colors{palette.off, palette.offAlt, palette.on, palette.playhead, palette.mark};
 
+    stepSpacing = StepGrid::stepX(pos.x, width, 1) - StepGrid::stepX(pos.x, width, 0);
     for (int column = 0; column < Sequencer::stepsPerPage; ++column) {
         const int step = firstStep + column;
-        const float x = StepGrid::stepX(pos.x, width, column);
+        // a nudged step is drawn where it sounds: moved by its fraction of a step
+        const Track::Step& placed = track.stepAt(std::min(step, Track::maxSteps - 1));
+        const bool moving = gesture == Gesture::nudge && pressTrack == trackIndex && pressStep == step;
+        const float x = StepGrid::stepX(pos.x, width, column) + (step < track.length() ? placed.nudge * stepSpacing : 0.0f);
         if (step >= track.length()) {
             // beyond the track length: a faint marker, not editable
             widgets::hexMarker(ImVec2(x + cellWidth * 0.5f, pos.y + cellSize.y * 0.5f), cellWidth * 0.18f,
@@ -369,6 +374,22 @@ void SequencerView::drawSteps(Track& track, int trackIndex, ImVec2 pos, float wi
         look.level = data.level;
         look.pieces = data.ratchet;
         widgets::hexStep("step", cellSize, look);  // taps are handled by updateGesture()
+        if (moving || data.nudge != 0.0f) {
+            // moved in time: a ring round it (bright while it moves), and while it moves how far
+            ImDrawList* dl = ImGui::GetWindowDrawList();
+            const ImVec2 c(x + cellWidth * 0.5f, pos.y + cellSize.y * 0.5f);
+            const float r = widgets::hexRadius(cellSize);
+            dl->AddCircle(c, r * (moving ? 1.08f : 0.98f), moving ? Theme::accent(1.0f) : Theme::accent(0.45f), 24,
+                          Theme::px(moving ? 4.0f : 2.0f));
+            if (moving) {
+                dl->AddCircleFilled(c, r * 1.25f, Theme::accent(0.18f), 24);
+                char t[16];
+                if (data.nudge == 0.0f) std::snprintf(t, sizeof t, "ON GRID");
+                else std::snprintf(t, sizeof t, "%+d%%", static_cast<int>(std::lround(data.nudge * 100.0f)));
+                widgets::textCentered(ImVec2(c.x - r * 2.0f, pos.y - Theme::px(20.0f)), ImVec2(c.x + r * 2.0f, pos.y), t, Theme::px(14.0f),
+                                      Theme::ink(Theme::textAlpha));
+            }
+        }
         if (ImGui::IsItemActivated() && menuTrack < 0) {
             gesture = Gesture::pending;
             pressTrack = trackIndex;
@@ -429,6 +450,18 @@ void SequencerView::updateGesture()
             } else {
                 gesture = Gesture::scroll;
             }
+        } else if (io.MouseDownDuration[ImGuiMouseButton_Left] >= longPressSeconds && [&] {
+                       // a second finger held on (or right beside) the same step: move it in time
+                       for (const StepCell& cell : cells)
+                           if (cell.track == pressTrack && cell.step == pressStep)
+                               for (const widgets::touch::Finger* f : widgets::touch::down()) {
+                                   const float fx = f->pos.x - cell.center.x, fy = f->pos.y - cell.center.y;
+                                   if (fx * fx + fy * fy <= cell.radius * cell.radius * 6.0f) return true;
+                               }
+                       return false;
+                   }()) {
+            nudgeStart = track.stepAt(pressStep).nudge;
+            gesture = Gesture::nudge;
         } else if (io.MouseDownDuration[ImGuiMouseButton_Left] >= longPressSeconds) {
             for (const StepCell& cell : cells)
                 if (cell.track == pressTrack && cell.step == pressStep)
@@ -448,6 +481,19 @@ void SequencerView::updateGesture()
         if (const StepCell* cell = cellAt(io.MousePos))
             tracks[static_cast<std::size_t>(cell->track)].setStep(cell->step, paintOn);
         return;
+    case Gesture::nudge: {
+        if (!io.MouseDown[ImGuiMouseButton_Left] || !validPress()) {
+            gesture = Gesture::none;
+            return;
+        }
+        // sideways, up to half a step either way; close to the step's own place it snaps there
+        Track& track = tracks[static_cast<std::size_t>(pressTrack)];
+        float n = nudgeStart + (io.MousePos.x - pressPos.x) / std::max(1.0f, stepSpacing);
+        n = std::clamp(n, -0.5f, 0.5f);
+        if (std::fabs(n) < 0.06f) n = 0.0f;
+        track.stepAt(pressStep).nudge = n;
+        return;
+    }
     case Gesture::scroll:
     case Gesture::consumed:
         if (!io.MouseDown[ImGuiMouseButton_Left])
@@ -658,6 +704,17 @@ float SequencerView::drawCommonRows(int index, float tx, float ty, float tw)
         ImGui::PopID();
     }
     ty += rowH + gap;
+
+    // SWING: every second step late, 50 % straight .. 75 %
+    if (Parameter* swing = params.find("track." + std::to_string(index) + ".swing")) {
+        widgets::textLeft(ImVec2(tx, ty), ImVec2(tx + labelW, ty + rowH), "SWING", Theme::px(12.0f), labelColor);
+        ImGui::SetCursorScreenPos(ImVec2(tx + labelW, ty));
+        int sw = swing->intValue();
+        if (widgets::choiceRange("swing", "SWING", sw, 50, 75, "%d %%", ImVec2(Theme::px(150.0f), rowH))) swing->set(static_cast<float>(sw));
+        widgets::textLeft(ImVec2(tx + labelW + Theme::px(160.0f), ty), ImVec2(tx + tw, ty + rowH),
+                          "50 straight, 66 triplet  -  two fingers held on a step move it in time", Theme::px(11.0f), labelColor);
+        ty += rowH + gap;
+    }
 
     // MIDI OUT: where the steps also go as notes, on which channel, at which note
     Parameter& dest = P(pMidiDest);

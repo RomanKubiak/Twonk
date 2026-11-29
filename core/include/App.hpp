@@ -185,6 +185,13 @@ private:
     void attachSettings();                     ///< @brief Give the settings screen the App's side.
     void updateSessions();                     ///< @brief Open a chosen session; run the autosave timer.
     bool saveScreenshot() const;               ///< @brief Save the current frame as a BMP.
+    bool saveScreenshotTo(const std::string& path) const;   ///< @brief ... to @p path.
+    /// @brief A screenshot asked for while running: the file ~/groovecan/screenshot.request ("VIEW
+    ///        [SETTINGS-TAB]") switches to that page for a few frames, saves ~/groovecan/screen.bmp
+    ///        and switches back (for checking the real screen from a distance).
+    void screenshotRequest(int frame);
+    std::string shotView; int shotFrames = 0; std::string shotBack; int shotTabBack = -1;
+
 
     Options options;                        ///< Parsed options.
     SDL_Window* window = nullptr;           ///< SDL window: the main screen.
@@ -298,6 +305,7 @@ private:
     void pushOutputs();          ///< @brief MAIN, HEADPHONES and each strip's and bus's output into the engine.
     Tascam tascam;               ///< The US-16x08's hardware mixer (its DSP, routes and meters).
     unsigned tascamLinksSeen = ~0u;   ///< the input links the hardware was last set up for
+    std::int64_t schedulingStart = 0; ///< the tick the scheduler (re)started on
     DeviceStatus devices;             ///< the Evolver engine's and the XIAO synth's status, for the bar
     void proOneMemory();         ///< @brief A sequence the Pro-Ones recorded, into their parameters.
     std::array<unsigned, 2> proOneMemSeen{};   ///< each Pro-One's memory version last copied

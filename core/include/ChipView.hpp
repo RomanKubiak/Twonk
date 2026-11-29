@@ -23,7 +23,13 @@ public:
 
     const char* name() const override { return "CHIP"; }
     const char* alias() const override { return "chip"; }
-    TabColours tabColours() const override { return {{IM_COL32(120, 92, 170, 255)}, 1}; }
+    /// @brief The Commodore 64's rainbow: red, orange, yellow, green, blue, in stripes across.
+    TabColours tabColours() const override
+    {
+        return {{IM_COL32(216, 38, 54, 255), IM_COL32(240, 122, 40, 255), IM_COL32(244, 200, 48, 255), IM_COL32(64, 170, 84, 255),
+                 IM_COL32(56, 120, 196, 255)},
+                5, true};
+    }
     void draw(ImVec2 pos, ImVec2 size) override;
     /// @brief Fill the first slots with a chip each, for screenshots (--chip-demo).
     void demo();

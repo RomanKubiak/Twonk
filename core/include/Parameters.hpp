@@ -19,7 +19,7 @@ enum class ParamKind { real, integer, boolean, option };
 /// the id string, so the UI, MIDI and I2C-HUI all funnel through one apply path.
 enum class ParamRole {
     none, tempo,
-    trackMute, trackLength, trackDivision, trackOutput,
+    trackMute, trackLength, trackDivision, trackOutput, trackSwing,
     trackLevel, trackPan, trackSolo,
     trackMachine, trackSound, trackVelocity,
     trackFilter, trackCutoff, trackReso,

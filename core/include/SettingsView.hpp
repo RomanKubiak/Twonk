@@ -55,6 +55,7 @@ public:
 
     /// @brief Show tab @p index: 0 AUDIO, 1 MIDI, 2 CONTROL, 3 LOCATIONS, 4 UI, 5 MOD.
     void setTab(int index);
+    int currentTab() const { return static_cast<int>(tab); }   ///< the tab showing
     /// @brief The MOD screen, shown as the MOD tab until the second display takes it (not owned).
     void setModView(View* view) { modView = view; }
 

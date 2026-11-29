@@ -43,5 +43,7 @@ std::vector<const Finger*> dragAll();
 /// @brief A value kept for the finger's drag of its item: set to @p value when the finger is
 ///        fresh, kept from then on - where it started (a fader), or its unrounded value (a knob).
 float* kept(const Finger& f, float value);
+/// @brief The fingers past the first down on this screen now (for two-finger gestures).
+std::vector<const Finger*> down();
 
 }  // namespace widgets::touch

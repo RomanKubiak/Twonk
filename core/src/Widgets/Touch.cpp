@@ -52,6 +52,15 @@ void endFrame(ImGuiContext* context)
         if (f.context == context) f.delta = ImVec2(0.0f, 0.0f), f.fresh = false;
 }
 
+std::vector<const Finger*> down()
+{
+    std::vector<const Finger*> out;
+    ImGuiContext* context = ImGui::GetCurrentContext();
+    for (const Finger& f : fingers)
+        if (f.context == context && !f.lifted) out.push_back(&f);
+    return out;
+}
+
 const Finger* drag()
 {
     ImGuiContext* context = ImGui::GetCurrentContext();

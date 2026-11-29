@@ -804,6 +804,7 @@ void App::triggerSteps()
     if (!scheduling) {   // a start (from tick 0) or a resume (from the tick it paused on)
         hiveFreeRunning.fill(false);   // the free octagons start over with it
         nextTick = static_cast<std::int64_t>(std::ceil(std::max(line.anchorTick, line.tickAt(now))));
+        schedulingStart = nextTick;   // the steps within half a step of it are caught up there
         scheduling = true;
     }
     const std::int64_t horizon = now + static_cast<std::int64_t>(lookaheadSeconds * line.rate);
@@ -823,14 +824,30 @@ void App::triggerSteps()
         const std::uint64_t frame = at <= 0.0 ? 0 : static_cast<std::uint64_t>(std::llround(at));
         for (std::size_t i = 0; i < tracks.size(); ++i) {
             const int ticksPerStep = Track::divisions[static_cast<std::size_t>(tracks[i].division())].ticksPerStep;
-            if (tick % ticksPerStep != 0)
-                continue;
-            const int step = static_cast<int>((tick / ticksPerStep) % std::max(1, tracks[i].length()));
+            // a step is looked at half a step before its own tick, so a nudge can put it early:
+            // the step whose tick is half a step on - and, at the start, those already that close
+            const std::int64_t half = ticksPerStep / 2;
+            std::int64_t boundaries[8];
+            int boundaryCount = 0;
+            if ((tick + half) % ticksPerStep == 0) boundaries[boundaryCount++] = tick + half;
+            if (tick == schedulingStart)
+                for (std::int64_t b = tick; b < tick + half && boundaryCount < 8; ++b)
+                    if (b % ticksPerStep == 0) boundaries[boundaryCount++] = b;
+            for (int bi = 0; bi < boundaryCount; ++bi) {
+            const std::int64_t boundary = boundaries[bi];
+            const int step = static_cast<int>((boundary / ticksPerStep) % std::max(1, tracks[i].length()));
             if (!tracks[i].step(step) || tracks[i].isMuted() || !sequencer.isActive(static_cast<int>(i)))
                 continue;
 
             const int track = static_cast<int>(i);
             const Track::Step& data = tracks[i].stepAt(step);
+            // where it sounds: its nudge, and SWING on every second step
+            float offset = data.nudge;
+            if (step % 2 == 1) offset += static_cast<float>(tracks[i].swing() - 50) / 50.0f;
+            const float limit = static_cast<float>(half) / static_cast<float>(std::max(1, ticksPerStep));
+            offset = std::clamp(offset, -limit, 0.5f);
+            const double at = line.frameAt(static_cast<double>(boundary) + static_cast<double>(offset) * ticksPerStep);
+            const std::uint64_t frame = at <= 0.0 ? 0 : static_cast<std::uint64_t>(std::llround(at));
             // a ratcheted step splits its length into equal sub-hits, each on its own sample
             const double stepSeconds = static_cast<double>(ticksPerStep) / Clock::ppqn * 60.0 / std::max(1.0, line.bpm);
             const double stepFrames = static_cast<double>(ticksPerStep) / ticksPerFrame;
@@ -852,6 +869,7 @@ void App::triggerSteps()
                 triggerDrum(track, data, stepSeconds, stepFrames, hits, frame);
             }
             pendingHits.push_back({frame, track, level});
+            }
         }
         if (hv.length > 0)   // the HIVE: each octagon with the hive or at its own synced division
             for (int o = 0; o < hive::maxOctagons; ++o) {
@@ -1244,6 +1262,10 @@ void App::applyParameter(const Parameter& param)
         if (validTrack)
             tracks[track].setLength(param.intValue());
         break;
+    case ParamRole::trackSwing:
+        if (validTrack)
+            tracks[track].setSwing(param.intValue());
+        break;
     case ParamRole::trackDivision:
         if (validTrack)
             tracks[track].setDivision(param.intValue());
@@ -1619,6 +1641,9 @@ void App::registerMixerParameters(int tracks)
         params.add(p + ".mute", "Mute", ParamKind::boolean, 0, 1, 1, 0, ParamRole::inputTrackMix, c);
         params.add(p + ".solo", "Solo", ParamKind::boolean, 0, 1, 1, 0, ParamRole::inputTrackMix, c);
     }
+    // each track's SWING (kept apart from the per-track layout, which TrackParams.hpp fixes)
+    for (int i = 0; i < static_cast<int>(sequencer.tracks().size()); ++i)
+        params.add("track." + std::to_string(i) + ".swing", "Swing", ParamKind::integer, 50, 75, 1, 50, ParamRole::trackSwing, i);
     // where audio leaves: the master's two pairs, every strip's and bus's output, and the
     // US-16x08's hardware - its strips (on the input strips), its master and its line outs' routes
     {
@@ -2568,7 +2593,40 @@ void App::sendTrackSampleCc(int track)
     engine.sampleCc(slot, kCcRelease, toCc(params.at(trackParamIndex(track, pEnvR))));
 }
 
-bool App::saveScreenshot() const
+bool App::saveScreenshot() const { return saveScreenshotTo(options.screenshotPath); }
+
+void App::screenshotRequest(int frame)
+{
+    const char* home = std::getenv("HOME");
+    if (!home) return;
+    const std::string dir = std::string(home) + "/groovecan/";
+    if (shotFrames > 0) {   // switched: a few frames drawn, then the shot, then back
+        if (--shotFrames == 0) {
+            saveScreenshotTo(dir + "screen.bmp");
+            if (!shotBack.empty()) menuBar.select(shotBack.c_str());
+            if (shotTabBack >= 0) settingsView.setTab(shotTabBack);
+        }
+        return;
+    }
+    if (frame % 30 != 0) return;
+    std::ifstream in(dir + "screenshot.request");
+    if (!in) return;
+    std::string view;
+    int tab = -1;
+    in >> view >> tab;
+    in.close();
+    std::remove((dir + "screenshot.request").c_str());
+    shotBack = menuBar.current().name();
+    shotTabBack = -1;
+    if (!view.empty()) menuBar.select(view.c_str());
+    if (tab >= 0) {
+        shotTabBack = settingsView.currentTab();
+        settingsView.setTab(tab);
+    }
+    shotFrames = 4;
+}
+
+bool App::saveScreenshotTo(const std::string& path) const
 {
     int width = 0;
     int height = 0;
@@ -2577,10 +2635,10 @@ bool App::saveScreenshot() const
     if (!surface)
         return false;
     const bool ok = SDL_RenderReadPixels(renderer, nullptr, SDL_PIXELFORMAT_ARGB8888, surface->pixels, surface->pitch) == 0 &&
-                    SDL_SaveBMP(surface, options.screenshotPath.c_str()) == 0;
+                    SDL_SaveBMP(surface, path.c_str()) == 0;
     SDL_FreeSurface(surface);
     if (ok)
-        std::printf("screenshot %s\n", options.screenshotPath.c_str());
+        std::printf("screenshot %s\n", path.c_str());
     else
         std::fprintf(stderr, "screenshot failed: %s\n", SDL_GetError());
     return ok;
@@ -2628,6 +2686,7 @@ int App::run()
             }
         }
         drawFrame();
+        if (!screenshot) screenshotRequest(frame);
         if (screenshot && frame + 1 >= options.screenshotFrames)
             return saveScreenshot() ? 0 : 1;
         SDL_RenderPresent(renderer);
