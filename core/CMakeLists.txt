@@ -156,6 +156,8 @@ add_executable(groovecan
     src/AcidView.cpp
     src/ProOne.cpp
     src/ProOnePanel.cpp
+    src/Mc202.cpp
+    src/Mc202Panel.cpp
     src/ToneBender.cpp
     src/Tascam.cpp
     src/MidiThru.cpp

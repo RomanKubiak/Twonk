@@ -219,6 +219,7 @@ bool App::init()
     for (SynthView* v : {&rollView})   // the one holding that page takes it
         v->setPage(options.synthTab);
     session.setTb303Bank(&tb303Bank);
+    session.setMc202(&engine.mc202());
     session.setSecondSequencer(&seq1601b);
     tb303View.setBank(&tb303Bank);
     tb303View.setSequencerView(options.tbView);
@@ -632,6 +633,9 @@ void App::drawFrame()
         engine.proOne(i).transportTempo.store(static_cast<float>(transport.tempo()), std::memory_order_relaxed);
     }
     proOneMemory();
+    engine.mc202().transportRunning.store(transport.isPlaying(), std::memory_order_relaxed);   // the MC-202 too
+    engine.mc202().transportTempo.store(static_cast<float>(transport.tempo()), std::memory_order_relaxed);
+    mc202Out();
     if (const unsigned links = engine.inputLinks(); links != tascamLinksSeen) {   // a pair linked or split: the hardware follows
         tascamLinksSeen = links;
         pushTascam();
@@ -1325,6 +1329,8 @@ void App::applyParameter(const Parameter& param)
     case ParamRole::droneMix:
     case ParamRole::proOneParam:
     case ParamRole::proOneMix:
+    case ParamRole::mc202Param:
+    case ParamRole::mc202Mix:
     case ParamRole::tascamParam:
     case ParamRole::outputRoute:
         sendToEngine(param);
@@ -1363,6 +1369,10 @@ bool App::mixerStripShown(int track)
     if (ChannelMixer::isChipTrack(track)) return engine.chips().type(track - ChannelMixer::chipTrack(0)) != chip::Type::none;
     if (ChannelMixer::isProOneTrack(track)) {   // a Pro-One while it is on
         const Parameter* on = params.find("proone." + std::to_string(track - ChannelMixer::proOneTrack(0) + 1) + ".on");
+        return on && on->boolValue();
+    }
+    if (ChannelMixer::isMc202Track(track)) {   // the MC-202 while it is on
+        const Parameter* on = params.find("mc202.1.on");
         return on && on->boolValue();
     }
     if (ChannelMixer::isDroneTrack(track)) {   // a drone while it is on
@@ -1576,6 +1586,13 @@ void App::sendToEngine(const Parameter& param)
     case ParamRole::proOneMix:
         updateTrackMix();
         break;
+    case ParamRole::mc202Param:
+        pushMc202();
+        updateTrackMix();   // switched on or off: its strip shows or hides
+        break;
+    case ParamRole::mc202Mix:
+        updateTrackMix();
+        break;
     case ParamRole::tascamParam:
         pushTascam();
         break;
@@ -1731,6 +1748,28 @@ void App::registerMixerParameters(int tracks)
         for (int k = 0; k < ProOne::memorySize; ++k)
             params.add(p + ".mem" + std::to_string(k + 1), "Seq Note " + std::to_string(k + 1), ParamKind::integer, -1, 127, 1,
                        static_cast<float>(notes[static_cast<std::size_t>(k)]), role, i);
+    }
+    {   // the MC-202: a strip, the panel's controls, CH-2's MIDI OUT
+        mixerTracks.push_back(ChannelMixer::mc202Track());
+        const std::string p = mixerTrackOwner(ChannelMixer::mc202Track());
+        params.add(p + ".level", "Level", ParamKind::real, -60, 6, 0.5f, 0, ParamRole::mc202Mix, 0);
+        params.add(p + ".pan", "Pan", ParamKind::real, -1, 1, 0.02f, 0, ParamRole::mc202Mix, 0);
+        params.add(p + ".mute", "Mute", ParamKind::boolean, 0, 1, 1, 0, ParamRole::mc202Mix, 0);
+        params.add(p + ".solo", "Solo", ParamKind::boolean, 0, 1, 1, 0, ParamRole::mc202Mix, 0);
+        const auto role = ParamRole::mc202Param;
+        params.add(p + ".on", "Power", ParamKind::boolean, 0, 1, 1, 0, role, 0);
+        for (int c = 0; c < Mc202::controlCount; ++c) {
+            const Mc202::Spec& sp = Mc202::spec(c);
+            if (sp.positions > 0)
+                params.add(p + "." + sp.key, sp.name, ParamKind::integer, 0, static_cast<float>(sp.positions - 1), 1, sp.def, role, 0);
+            else
+                params.add(p + "." + sp.key, sp.name, ParamKind::real, 0, 1, 0.005f, sp.def, role, 0);
+        }
+        std::vector<std::string> destinations;
+        for (int d = 0; d < MidiHub::allDestinations; ++d) destinations.emplace_back(MidiHub::destinationName(d));
+        params.add(p + ".midi.dest", "CH-2 MIDI Out", ParamKind::option, 0, static_cast<float>(MidiHub::allDestinations - 1), 1, 0,
+                   ParamRole::none, 0, destinations);
+        params.add(p + ".midi.channel", "CH-2 MIDI Ch", ParamKind::integer, 1, 16, 1, 1, ParamRole::none, 0);
     }
     for (int i = 0; i < ChannelMixer::droneTracks; ++i) {   // the drones: a strip each
         mixerTracks.push_back(ChannelMixer::droneTrack(i));
@@ -2166,6 +2205,30 @@ void App::pushProOnes()
     }
 }
 
+void App::pushMc202()
+{
+    Mc202& m = engine.mc202();
+    if (const Parameter* on = params.find("mc202.1.on")) m.on.store(on->boolValue(), std::memory_order_relaxed);
+    for (int c = 0; c < Mc202::controlCount; ++c)
+        if (const Parameter* v = params.find(std::string("mc202.1.") + Mc202::spec(c).key)) m.set(c, v->value());
+}
+
+void App::mc202Out()
+{
+    // CH-2 (or CH-1, swapped): each note at the moment its frame is heard, on its MIDI OUT
+    Mc202& m = engine.mc202();
+    const Parameter* dest = params.find("mc202.1.midi.dest");
+    const Parameter* channel = params.find("mc202.1.midi.channel");
+    const int d = dest ? dest->intValue() : 0;
+    const int ch = channel ? std::clamp(channel->intValue(), 1, 16) : 1;
+    Mc202::OutEvent e;
+    while (m.popOut(e)) {
+        if (d <= 0) continue;
+        const unsigned char status = static_cast<unsigned char>((e.velocity ? 0x90 : 0x80) | (ch - 1));
+        midiHub.send(d, {status, e.note, static_cast<unsigned char>(e.velocity ? e.velocity : 64)}, secondsUntilHeard(static_cast<double>(e.frame)));
+    }
+}
+
 void App::pushTascam()
 {
     // the strips: a linked input pair's first strip drives both its channels
@@ -2477,6 +2540,14 @@ void App::attachSettings()
         else if (status == 0xb0 && d1 == 1) {
             if (Parameter* w = params.find("proone." + std::to_string(channel + 1) + ".wheel")) w->set(static_cast<float>(d2) / 127.0f);
         } else if (status == 0xb0 && (d1 == 123 || d1 == 120)) synth.allNotesOff();
+    });
+    // MC-202: notes on any channel play its synth live
+    midiHub.setInternal(MidiHub::mc202Out, [this](const unsigned char* bytes, std::size_t count) {
+        if (count < 2) return;
+        const int status = bytes[0] & 0xf0, d1 = bytes[1], d2 = count >= 3 ? bytes[2] : 0;
+        Mc202& m = engine.mc202();
+        if (status == 0x90 && d2 > 0) m.noteOn(d1, d2);
+        else if (status == 0x80 || status == 0x90) m.noteOff(d1);
     });
     midiHub.setInternal(MidiHub::chip, [this](const unsigned char* bytes, std::size_t count) {
         if (count < 3) return;
@@ -2794,6 +2865,7 @@ std::pair<int, int> hubTarget(int target)
     if (target >= Seq1601::vacmod1 && target <= Seq1601::vacmod4) return {MidiHub::vacmodOut, target - Seq1601::vacmod1};
     if (target >= Seq1601::drone1 && target <= Seq1601::drone2) return {MidiHub::droneOut, target - Seq1601::drone1};
     if (target >= Seq1601::proOne1 && target <= Seq1601::proOne2) return {MidiHub::proOneOut, target - Seq1601::proOne1};
+    if (target == Seq1601::mc202) return {MidiHub::mc202Out, 0};
     return {-1, 0};
 }
 }  // namespace

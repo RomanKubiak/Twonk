@@ -2,6 +2,7 @@
 
 #include "Looper.hpp"
 #include "Drone.hpp"
+#include "Mc202.hpp"
 #include "ProOne.hpp"
 #include "Swarmatron.hpp"
 #include "ModEngine.hpp"
@@ -161,6 +162,7 @@ public:
     void setOutputGain(int channel, float gain);
     static constexpr int proOneCount = 2;   ///< the ACID page's Pro-Ones (mixer tracks ChannelMixer::proOneTrack)
     ProOne& proOne(int index);
+    Mc202& mc202();   ///< the ACID page's MC-202 (mixer track ChannelMixer::mc202Track)
     /// @brief The CHIP page's slots.
     ChipRack& chips();
     /// @brief A send bus's level.

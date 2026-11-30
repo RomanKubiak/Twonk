@@ -1,5 +1,6 @@
 #include "Session.hpp"
 
+#include "Mc202.hpp"
 #include "Tb303Bank.hpp"
 #include "Effects.hpp"
 
@@ -86,6 +87,8 @@ std::string Session::captureCore() const
     }
     if (tb303)
         out += tb303->capture(params);   // the 303s' patterns, the edited ones included
+    if (mc202)
+        out += mc202->capture();   // the MC-202's two channels of notes
     out += "order";   // the x0x screen's order across the kinds
     for (int track : sequencer.order())
         out += " " + std::to_string(track);
@@ -348,6 +351,7 @@ void Session::apply(const std::string& body)
     bool driveSeven = false;   // written after TBEND joined the DRIVE models
     if (tb303)
         tb303->clear();   // a file never inherits the patterns loaded before it
+    bool mc202Seen = false;   // an older file, with no MC-202 in it, leaves its factory sequence
     while (std::getline(in, line)) {
         if (line.rfind("drivemodels ", 0) == 0) {
             driveSeven = std::atoi(line.c_str() + 12) >= 7;
@@ -355,6 +359,12 @@ void Session::apply(const std::string& body)
         }
         if (tb303 && tb303->apply(line))
             continue;
+        if (mc202 && line.rfind("mc202 ", 0) == 0) {
+            if (!mc202Seen) mc202->clearAll();
+            mc202Seen = true;
+            mc202->apply(line);
+            continue;
+        }
         if (line.rfind("v ", 0) == 0) {
             videoText += line.substr(2) + "\n";
             continue;

@@ -40,6 +40,7 @@ public:
         vacmod1, vacmod2, vacmod3, vacmod4,                       ///< the VACMOD inserts on MIDI 1-4: their APC
         drone1, drone2,                                           ///< the drone synths
         proOne1, proOne2,                                         ///< the ACID page's Pro-Ones
+        mc202,                                                    ///< and its MC-202
         targetCount
     };
     static std::string targetName(int target);   ///< @brief "OFF", "ODDY V1", "EVO A", "303-1"...

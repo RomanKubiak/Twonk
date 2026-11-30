@@ -68,6 +68,8 @@ public:
     void setModMatrix(ModMatrix* matrix) { mods = matrix; }
     /// @brief The 303s' pattern banks, kept with the session (not owned).
     void setTb303Bank(class Tb303Bank* bank) { tb303 = bank; }
+    /// @brief The MC-202's sequence, kept with the session (not owned).
+    void setMc202(class Mc202* m) { mc202 = m; }
 
 private:
     std::string captureCore() const;  ///< @brief Everything except the visualizer routing.
@@ -92,6 +94,7 @@ public:
 private:
     ModMatrix* mods = nullptr;  ///< The modulation routes, if the app has them (not owned).
     class Tb303Bank* tb303 = nullptr;   ///< The 303s' patterns, if the app has them (not owned).
+    class Mc202* mc202 = nullptr;       ///< The MC-202's sequence, if the app has it (not owned).
     std::string lastCore;  ///< @ref captureCore at the last mark.
     std::uint64_t lastVideoEdits = 0;  ///< The visualizer's edit count at the last mark.
 };

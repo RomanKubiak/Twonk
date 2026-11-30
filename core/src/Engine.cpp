@@ -114,6 +114,7 @@ struct Engine::Impl {
     std::array<Drone, Engine::droneCount> drones;                 ///< the DRONE page's grain synth
     Swarmatron swarm;                                             ///< and its SWARM synth
     std::array<ProOne, Engine::proOneCount> proOnes;              ///< the ACID page's Pro-Ones
+    Mc202 mc202;                                                  ///< and its MC-202
     /// The master, made here and then put on the outputs (MAIN, HEADPHONES) with the direct ones.
     std::vector<float> mainMix = std::vector<float>(65536 * 2, 0.0f);
     std::atomic<int> mainPair{0}, phonesPair{0};
@@ -491,6 +492,10 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
         for (int i = 0; i < Engine::proOneCount; ++i)
             if (impl->proOnes[static_cast<std::size_t>(i)].render(impl->loopLeft.data(), impl->loopRight.data(), n))
                 impl->mixer.addTrack(ChannelMixer::proOneTrack(i), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
+        // the MC-202 (CH-2's notes stamped with the frame they fall on)
+        impl->mc202.setFrameCounter(blockStart);
+        if (impl->mc202.render(impl->loopLeft.data(), impl->loopRight.data(), n))
+            impl->mixer.addTrack(ChannelMixer::mc202Track(), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
     }
     // the audio inputs: a strip per channel, or per linked pair, each through its mixer track
     {
@@ -829,6 +834,7 @@ bool Engine::start(const Config& config)
     for (Drone& d : impl->drones) d.prepare(activeSampleRate);
     impl->swarm.prepare(activeSampleRate);
     for (ProOne& p : impl->proOnes) p.prepare(activeSampleRate);
+    impl->mc202.prepare(activeSampleRate);
     impl->chips.setSampleRate(activeSampleRate);
     impl->analysis.setSampleRate(activeSampleRate);
     impl->outputMeter.setSampleRate(activeSampleRate);
@@ -1035,6 +1041,8 @@ void Engine::setOutputGain(int channel, float gain)
 
 void Engine::setTrackOut(int track, int code) { impl->mixer.setTrackOut(track, code); }
 void Engine::setBusOut(int bus, int code) { impl->mixer.setBusOut(bus, code); }
+
+Mc202& Engine::mc202() { return impl->mc202; }
 
 ProOne& Engine::proOne(int index)
 {
@@ -1296,6 +1304,7 @@ bool Engine::setAudioDevice(int index)
     for (Drone& d : impl->drones) d.prepare(activeSampleRate);
     impl->swarm.prepare(activeSampleRate);
     for (ProOne& p : impl->proOnes) p.prepare(activeSampleRate);
+    impl->mc202.prepare(activeSampleRate);
     impl->chips.setSampleRate(activeSampleRate);
     impl->outputMeter.setSampleRate(activeSampleRate);
     impl->outputLoudness.configure(activeSampleRate, activeChannels);
