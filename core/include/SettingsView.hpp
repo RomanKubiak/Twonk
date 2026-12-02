@@ -58,14 +58,17 @@ public:
     int currentTab() const { return static_cast<int>(tab); }   ///< the tab showing
     /// @brief The MOD screen, shown as the MOD tab until the second display takes it (not owned).
     void setModView(View* view) { modView = view; }
+    /// @brief What CONFIG > NETWORK draws.
+    void setNetwork(class Network* n) { network = n; }
 
     const char* name() const override { return "CONFIG"; }
     const char* alias() const override { return "settings"; }   ///< what --view and the scripts call it
     void draw(ImVec2 pos, ImVec2 size) override;
 
 private:
-    enum class Tab { audio, midi, control, locations, ui, mod };
+    enum class Tab { audio, midi, control, locations, ui, mod, network };
     View* modView = nullptr;   ///< See @ref setModView.
+    class Network* network = nullptr;   ///< See @ref setNetwork.
 
     void refresh();                                   ///< @brief Re-read the device, port and folder lists.
     void drawAudio(ImVec2 pos, float width);

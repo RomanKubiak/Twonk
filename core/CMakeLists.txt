@@ -126,6 +126,11 @@ add_executable(groovecan
     src/Theme.cpp
     src/Track.cpp
     src/Transport.cpp
+    src/Sha256.cpp
+    src/LoopRecorder.cpp
+    src/NetClient.cpp
+    src/Streamer.cpp
+    src/Network.cpp
     src/TransportBar.cpp
     src/VideoControl.cpp
     src/VideoView.cpp

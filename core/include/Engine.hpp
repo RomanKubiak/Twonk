@@ -268,6 +268,11 @@ public:
     /// @brief When frame @p frame of the sample clock comes out of the speakers, on the steady
     ///        clock: for MIDI to leave with the audio it belongs to.
     std::chrono::steady_clock::time_point heardAt(double frame) const;
+    /// @brief The other way: the frame heard at @p when (fractional; network sync).
+    double frameHeardAt(std::chrono::steady_clock::time_point when) const;
+    /// @brief A reader of the stereo master (slot 0 the loop recorder, 1 the streamer), or
+    ///        nullptr. Any thread; the tap must outlive its time here.
+    void setMasterTap(int slot, class MasterTap* tap);
     /// @brief Events that reached the audio thread after their frame had been rendered (played
     ///        at once, late) since the last call, and in @p mostFrames the latest one's lateness.
     std::uint32_t takeLateEvents(std::uint32_t& mostFrames);

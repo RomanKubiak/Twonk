@@ -7,6 +7,7 @@
 #include "imgui.h"
 
 class DeviceStatus;
+class Network;
 class OdysseyLink;
 class Parameters;
 class SessionDialog;
@@ -30,6 +31,8 @@ public:
     void draw(ImVec2 pos, float width);
     /// @brief The Evolver engine and the XIAO synth, shown while they are connected (not owned).
     void setDevices(const DeviceStatus* d) { devices = d; }
+    /// @brief The loop server and the stream, shown while in use; NET tapped uploads the last loop.
+    void setNetwork(Network* n) { network = n; }
 
 private:
     Transport& transport;  ///< Controlled transport (not owned).
@@ -40,5 +43,6 @@ private:
     const OdysseyLink& link;    ///< Synth board, for its load readout (not owned).
     SystemStats stats;     ///< CPU/memory/temperature meter shown in the bar.
     const DeviceStatus* devices = nullptr;
+    Network* network = nullptr;
     float tempoDrag = 0.0f;   ///< the tempo slider's drag, between whole BPM
 };

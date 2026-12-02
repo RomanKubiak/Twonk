@@ -1,0 +1,352 @@
+#include "Network.hpp"
+
+#include "Engine.hpp"
+#include "Prefs.hpp"
+#include "Theme.hpp"
+#include "Transport.hpp"
+#include "VideoCapture.hpp"
+#include "Widgets.hpp"
+#include "json.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+
+namespace {
+constexpr int barChoices[] = {1, 2, 4, 8, 16};
+constexpr int videoRates[] = {1000, 1500, 2500, 4000, 6000};
+constexpr int audioRates[] = {96, 128, 160, 192, 256, 320};
+
+std::string kb(std::size_t bytes)
+{
+    char t[32];
+    if (bytes >= (1u << 20)) std::snprintf(t, sizeof t, "%.2f MB", static_cast<double>(bytes) / (1 << 20));
+    else std::snprintf(t, sizeof t, "%.0f kB", static_cast<double>(bytes) / 1024.0);
+    return t;
+}
+}  // namespace
+
+Network::Network(Engine& e, Prefs& p, Transport& t, VideoCapture& g)
+    : engine(e), prefs(p), transport(t), grabber(g),
+      loops([&e](MasterTap* tap) { e.setMasterTap(0, tap); }, e.transportLine()),
+      stream([&e](MasterTap* tap) { e.setMasterTap(1, tap); }, g)
+{
+    loadPrefs();
+}
+
+void Network::loadPrefs()
+{
+    loops.setBars(std::atoi(prefs.get("loop.bars", "4").c_str()));
+    loops.setOn(prefs.get("loop.record", "1") == "1");
+    if (prefs.get("net.on") == "1") connectFromPrefs();
+    else net.disconnect();
+}
+
+void Network::connectFromPrefs()
+{
+    NetClient::Settings s;
+    s.host = prefs.get("net.host");
+    s.port = std::atoi(prefs.get("net.port", "7700").c_str());
+    s.user = prefs.get("net.user");
+    s.password = prefs.get("net.password");
+    net.connect(s);
+}
+
+bool Network::following() const
+{
+    const NetClient::Status s = net.status();
+    return s.state == NetClient::State::online && !s.leader;
+}
+
+bool Network::uploadLast()
+{
+    const std::shared_ptr<const LoopRecorder::Loop> loop = loops.last();
+    if (!loop || !net.online()) return false;
+    nlohmann::json meta = {{"bpm", std::round(loop->bpm * 100.0) / 100.0}, {"bars", loop->bars}, {"rate", loop->rate},
+                           {"frames", loop->frames}, {"seconds", loop->seconds()}, {"loop", loop->index}, {"format", "flac 24-bit stereo"}};
+    // the bytes shared with the loop, not copied
+    net.upload(std::shared_ptr<const std::vector<std::uint8_t>>(loop, &loop->flac), "", meta.dump());
+    return true;
+}
+
+void Network::frame()
+{
+    // GROOVECAN_STREAM_AUTOSTART=1: live with the saved settings as soon as the engine runs (testing without the screen)
+    static bool autostarted = false;
+    if (!autostarted && engine.isRunning() && std::getenv("GROOVECAN_STREAM_AUTOSTART")) {
+        autostarted = true;
+        startStream();
+    }
+    const NetClient::Status st = net.status();
+    const auto now = std::chrono::steady_clock::now();
+    if (st.state != NetClient::State::online || !engine.isRunning()) {
+        haveLine = false;
+        sentTick = -1.0;
+        return;
+    }
+    if (st.leader) {   // our line out: on any change, and once a second
+        const TransportLine::Snapshot s = transport.snapshot();
+        const bool playing = transport.isPlaying();
+        if (playing != sentPlaying || s.bpm != sentBpm || s.anchorTick != sentTick || s.anchorFrame != sentFrame ||
+            now - sentAt > std::chrono::seconds(1)) {
+            net.sendLine(playing, s.bpm, s.anchorTick, engine.heardAt(static_cast<double>(s.anchorFrame)));
+            sentPlaying = playing;
+            sentBpm = s.bpm;
+            sentTick = s.anchorTick;
+            sentFrame = s.anchorFrame;
+            sentAt = now;
+        }
+        haveLine = false;
+    } else {   // the leader's line in
+        NetClient::Line l;
+        if (net.newLine(l, lineSerial)) {
+            lineSerial = l.serial;
+            lastLine = l;
+            haveLine = true;
+            if (!l.playing) {
+                if (transport.state() != Transport::State::stopped) transport.stop();
+            } else {
+                const auto frameOf = static_cast<std::int64_t>(std::llround(engine.frameHeardAt(l.at)));
+                if (!transport.isPlaying()) transport.playAt(frameOf, l.tick, l.bpm);
+                else syncErrorMs = transport.align(frameOf, l.tick, l.bpm) * 1000.0;
+            }
+        } else if (haveLine && transport.isPlaying() != lastLine.playing) {   // pressed here: the leader's way again
+            if (!lastLine.playing) transport.stop();
+            else transport.playAt(static_cast<std::int64_t>(std::llround(engine.frameHeardAt(lastLine.at))), lastLine.tick, lastLine.bpm);
+        }
+    }
+    // every loop up as it is finished, when asked
+    const LoopRecorder::Status ls = loops.status();
+    if (ls.loopsDone != loopsSeen) {
+        loopsSeen = ls.loopsDone;
+        if (prefs.get("net.autoupload") == "1") uploadLast();
+    }
+}
+
+void Network::field(ImVec2& at, float width, const char* label, const std::string& key, bool secret, const char* hint)
+{
+    const float rowH = Theme::px(40.0f), labelW = Theme::px(150.0f);
+    widgets::textLeft(at, ImVec2(at.x + labelW, at.y + rowH), label, Theme::px(14.0f), Theme::ink(Theme::labelAlpha));
+    std::string v = prefs.get(key);
+    std::string shown = v.empty() ? hint : secret ? std::string(std::min<std::size_t>(v.size(), 12), '*') : v;
+    ImGui::SetCursorScreenPos(ImVec2(at.x + labelW, at.y));
+    ImGui::PushID(key.c_str());
+    if (widgets::button("field", shown.c_str(), ImVec2(width - labelW, rowH), editing == key)) {
+        editing = key;
+        editText = secret ? "" : v;
+        editSecret = secret;
+    }
+    ImGui::PopID();
+    at.y += rowH + Theme::px(6.0f);
+}
+
+void Network::drawKeyboard(ImVec2 pos, ImVec2 size)
+{
+    // the setting being typed: the keyboard, SAVE / CANCEL beside it
+    const float kw = std::min(size.x - Theme::px(180.0f), Theme::px(620.0f)), kh = std::min(size.y, Theme::px(330.0f));
+    std::string title = "TYPE  " + editing;
+    if (editSecret) title += "   (" + std::to_string(editText.size()) + " characters)";
+    widgets::textLeft(pos, ImVec2(pos.x + size.x, pos.y + Theme::px(24.0f)), title.c_str(), Theme::px(14.0f), Theme::ink(Theme::textAlpha));
+    const ImVec2 kp(pos.x, pos.y + Theme::px(30.0f));
+    if (editSecret) {   // what is typed is not shown: the keyboard types into a copy
+        std::string shadow(editText.size(), '*');
+        const std::string before = shadow;
+        widgets::textKeyboard(kp, ImVec2(kw, kh), shadow);
+        if (shadow.size() < before.size()) editText.resize(shadow.size());
+        else if (shadow.size() > before.size()) editText += shadow.substr(before.size());
+    } else {
+        widgets::textKeyboard(kp, ImVec2(kw, kh), editText);
+    }
+    const float bx = kp.x + kw + Theme::px(16.0f), bw = Theme::px(150.0f), bh = Theme::px(44.0f);
+    ImGui::SetCursorScreenPos(ImVec2(bx, kp.y));
+    if (widgets::button("ksave", "SAVE", ImVec2(bw, bh), true)) {
+        prefs.set(editing, editText);
+        if (editing.rfind("net.", 0) == 0 && prefs.get("net.on") == "1") connectFromPrefs();   // a changed login: again
+        editing.clear();
+    }
+    ImGui::SetCursorScreenPos(ImVec2(bx, kp.y + bh + Theme::px(8.0f)));
+    if (widgets::button("kcancel", "CANCEL", ImVec2(bw, bh))) editing.clear();
+}
+
+void Network::drawServer(ImVec2 pos, float width)
+{
+    ImVec2 at = pos;
+    const float rowH = Theme::px(40.0f), gap = Theme::px(6.0f), labelW = Theme::px(150.0f);
+    const ImU32 label = Theme::ink(Theme::labelAlpha), ink = Theme::ink(Theme::textAlpha);
+    widgets::textLeft(at, ImVec2(at.x + width, at.y + Theme::px(24.0f)), "LOOP SERVER", Theme::px(16.0f), ink);
+    at.y += Theme::px(30.0f);
+    field(at, width, "ADDRESS", "net.host", false, "(tap to set: name or IP)");
+    field(at, width, "PORT", "net.port", false, "7700");
+    field(at, width, "USER", "net.user", false, "(tap to set)");
+    field(at, width, "PASSWORD", "net.password", true, "(tap to set)");
+    const NetClient::Status st = net.status();
+    const bool on = prefs.get("net.on") == "1";
+    ImGui::SetCursorScreenPos(ImVec2(at.x + labelW, at.y));
+    if (widgets::button("connect", on ? "DISCONNECT" : "CONNECT", ImVec2(Theme::px(200.0f), rowH), on)) {
+        prefs.set("net.on", on ? "0" : "1");
+        if (on) net.disconnect(); else connectFromPrefs();
+    }
+    at.y += rowH + gap;
+    static const char* states[] = {"OFF", "CONNECTING", "LOGGING IN", "ONLINE", "NOT CONNECTED"};
+    char line[160];
+    std::snprintf(line, sizeof line, "%s%s", states[static_cast<int>(st.state)],
+                  st.state == NetClient::State::online ? (st.leader ? "  -  LEADING THE SYNC" : ("  -  FOLLOWING " + st.leaderName).c_str()) : "");
+    widgets::textLeft(ImVec2(at.x + labelW, at.y), ImVec2(at.x + width, at.y + Theme::px(22.0f)), line, Theme::px(14.0f), ink);
+    at.y += Theme::px(24.0f);
+    if (st.state == NetClient::State::online) {
+        std::string users;
+        for (const std::string& u : st.users) users += (users.empty() ? "" : ", ") + u;
+        std::snprintf(line, sizeof line, "ROUND TRIP %.1f ms%s   ON: %s", st.rttMs,
+                      st.leader ? "" : ("   SYNC " + std::to_string(static_cast<int>(std::lround(syncErrorMs))) + " ms").c_str(), users.c_str());
+        widgets::textLeft(ImVec2(at.x + labelW, at.y), ImVec2(at.x + width, at.y + Theme::px(20.0f)), line, Theme::px(12.0f), label);
+        at.y += Theme::px(22.0f);
+    }
+    if (!st.message.empty() && st.state != NetClient::State::online) {
+        widgets::textLeft(ImVec2(at.x + labelW, at.y), ImVec2(at.x + width, at.y + Theme::px(20.0f)), st.message.c_str(), Theme::px(12.0f), label);
+        at.y += Theme::px(22.0f);
+    }
+    at.y += Theme::px(14.0f);
+
+    // the loop: recorded, its length, uploaded
+    widgets::textLeft(at, ImVec2(at.x + width, at.y + Theme::px(24.0f)), "LOOP", Theme::px(16.0f), ink);
+    at.y += Theme::px(30.0f);
+    const bool rec = loops.isOn();
+    ImGui::SetCursorScreenPos(ImVec2(at.x + labelW, at.y));
+    if (widgets::button("record", rec ? "RECORDING LOOPS" : "RECORD LOOPS", ImVec2(Theme::px(200.0f), rowH), rec)) {
+        loops.setOn(!rec);
+        prefs.set("loop.record", rec ? "0" : "1");
+    }
+    int bi = 2;
+    for (int i = 0; i < 5; ++i) if (barChoices[i] == loops.bars()) bi = i;
+    ImGui::SetCursorScreenPos(ImVec2(at.x + labelW + Theme::px(208.0f), at.y));
+    if (widgets::choice("bars", "LOOP  ->  LENGTH", bi, 5, [](int i) { return std::to_string(barChoices[i]) + (barChoices[i] == 1 ? " BAR" : " BARS"); },
+                        ImVec2(Theme::px(160.0f), rowH))) {
+        loops.setBars(barChoices[bi]);
+        prefs.set("loop.bars", std::to_string(barChoices[bi]));
+    }
+    at.y += rowH + gap;
+    const LoopRecorder::Status ls = loops.status();
+    {   // where the loop being recorded has got to
+        const ImVec2 b0(at.x + labelW, at.y), b1(at.x + width, at.y + Theme::px(14.0f));
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        dl->AddRectFilled(b0, b1, Theme::ink(0.08f), Theme::px(4.0f));
+        if (ls.recording) dl->AddRectFilled(b0, ImVec2(b0.x + (b1.x - b0.x) * static_cast<float>(ls.progress), b1.y), Theme::accent(1.0f), Theme::px(4.0f));
+        at.y += Theme::px(20.0f);
+        std::snprintf(line, sizeof line, "%s", !rec ? "NOT RECORDING" : ls.recording ? ("RECORDING   " + kb(ls.bytesSoFar) + " SO FAR").c_str() : "WAITING FOR THE TRANSPORT");
+        widgets::textLeft(ImVec2(at.x + labelW, at.y), ImVec2(at.x + width, at.y + Theme::px(20.0f)), line, Theme::px(12.0f), label);
+        at.y += Theme::px(22.0f);
+    }
+    const auto last = loops.last();
+    if (last) {
+        std::snprintf(line, sizeof line, "LAST WHOLE LOOP: %d BARS AT %.1f BPM, %.2f s, %s FLAC (%.1f : 1)", last->bars, last->bpm, last->seconds(),
+                      kb(last->flac.size()).c_str(), last->ratio());
+        widgets::textLeft(ImVec2(at.x + labelW, at.y), ImVec2(at.x + width, at.y + Theme::px(20.0f)), line, Theme::px(12.0f), ink);
+        at.y += Theme::px(24.0f);
+    }
+    ImGui::SetCursorScreenPos(ImVec2(at.x + labelW, at.y));
+    if (widgets::button("upload", "UPLOAD LAST LOOP", ImVec2(Theme::px(200.0f), rowH), false, !last || st.state != NetClient::State::online)) uploadLast();
+    const bool autoUp = prefs.get("net.autoupload") == "1";
+    ImGui::SetCursorScreenPos(ImVec2(at.x + labelW + Theme::px(208.0f), at.y));
+    if (widgets::button("auto", "UPLOAD EVERY LOOP", ImVec2(Theme::px(200.0f), rowH), autoUp)) prefs.set("net.autoupload", autoUp ? "0" : "1");
+    at.y += rowH + gap;
+    if (st.uploadTotal > 0 && st.uploadSent < st.uploadTotal) {
+        std::snprintf(line, sizeof line, "UPLOADING  %s / %s", kb(st.uploadSent).c_str(), kb(st.uploadTotal).c_str());
+        widgets::textLeft(ImVec2(at.x + labelW, at.y), ImVec2(at.x + width, at.y + Theme::px(20.0f)), line, Theme::px(12.0f), label);
+    }
+}
+
+void Network::drawStream(ImVec2 pos, float width)
+{
+    ImVec2 at = pos;
+    const float rowH = Theme::px(40.0f), gap = Theme::px(6.0f), labelW = Theme::px(150.0f);
+    const ImU32 label = Theme::ink(Theme::labelAlpha), ink = Theme::ink(Theme::textAlpha);
+    widgets::textLeft(at, ImVec2(at.x + width, at.y + Theme::px(24.0f)), "LIVE STREAM", Theme::px(16.0f), ink);
+    at.y += Theme::px(30.0f);
+    const auto& list = Streamer::services();
+    int svc = std::clamp(std::atoi(prefs.get("stream.service", "0").c_str()), 0, static_cast<int>(list.size()) - 1);
+    widgets::textLeft(at, ImVec2(at.x + labelW, at.y + rowH), "SERVICE", Theme::px(14.0f), label);
+    ImGui::SetCursorScreenPos(ImVec2(at.x + labelW, at.y));
+    if (widgets::choice("service", "STREAM  ->  SERVICE", svc, static_cast<int>(list.size()), [&list](int i) { return std::string(list[static_cast<std::size_t>(i)].name); },
+                        ImVec2(width - labelW, rowH)))
+        prefs.set("stream.service", std::to_string(svc));
+    at.y += rowH + gap;
+    const Streamer::Service& s = list[static_cast<std::size_t>(svc)];
+    const std::string n = std::to_string(svc);
+    if (prefs.get("stream.url." + n).empty()) prefs.set("stream.url." + n, s.url);
+    field(at, width, "URL", "stream.url." + n, false, s.url);
+    if (s.video) field(at, width, "STREAM KEY", "stream.key." + n, true, "(tap to paste or type)");
+    widgets::textLeft(ImVec2(at.x + labelW, at.y), ImVec2(at.x + width, at.y + Theme::px(34.0f)), s.note, Theme::px(11.0f), label);
+    at.y += Theme::px(38.0f);
+    if (s.video) {
+        const bool video = prefs.get("stream.video", "1") == "1", hw = prefs.get("stream.hw", "1") == "1";
+        ImGui::SetCursorScreenPos(ImVec2(at.x + labelW, at.y));
+        if (widgets::button("video", video ? "VJ PICTURE + SOUND" : "SOUND ONLY", ImVec2(Theme::px(200.0f), rowH), video)) prefs.set("stream.video", video ? "0" : "1");
+        ImGui::SetCursorScreenPos(ImVec2(at.x + labelW + Theme::px(208.0f), at.y));
+        if (widgets::button("hw", hw ? "PI H.264 ENCODER" : "X264 (CPU)", ImVec2(Theme::px(180.0f), rowH), hw)) prefs.set("stream.hw", hw ? "0" : "1");
+        at.y += rowH + gap;
+        int vi = 2;
+        for (int i = 0; i < 5; ++i) if (std::to_string(videoRates[i]) == prefs.get("stream.vkbps", "2500")) vi = i;
+        ImGui::SetCursorScreenPos(ImVec2(at.x + labelW, at.y));
+        if (widgets::choice("vkbps", "VIDEO  ->  BITRATE", vi, 5, [](int i) { return std::to_string(videoRates[i]) + " kbit/s"; }, ImVec2(Theme::px(200.0f), rowH)))
+            prefs.set("stream.vkbps", std::to_string(videoRates[vi]));
+    }
+    int ai = 2;
+    for (int i = 0; i < 6; ++i) if (std::to_string(audioRates[i]) == prefs.get("stream.akbps", "160")) ai = i;
+    ImGui::SetCursorScreenPos(ImVec2(at.x + labelW + (s.video ? Theme::px(208.0f) : 0.0f), at.y));
+    if (widgets::choice("akbps", "AUDIO  ->  BITRATE", ai, 6, [](int i) { return std::to_string(audioRates[i]) + " kbit/s"; }, ImVec2(Theme::px(180.0f), rowH)))
+        prefs.set("stream.akbps", std::to_string(audioRates[ai]));
+    at.y += rowH + gap;
+    // the picture it would send
+    if (s.video) {
+        const VideoCapture::Status g = grabber.status();
+        std::string gs = g.open ? "VJ PICTURE: " + g.card + "  " + g.format : "VJ PICTURE: no grabber - black frames (" + (g.error.empty() ? std::string("not started") : g.error) + ")";
+        widgets::textLeft(ImVec2(at.x + labelW, at.y), ImVec2(at.x + width, at.y + Theme::px(20.0f)), gs.c_str(), Theme::px(12.0f), label);
+        at.y += Theme::px(24.0f);
+    }
+    const Streamer::Status ss = stream.status();
+    ImGui::SetCursorScreenPos(ImVec2(at.x + labelW, at.y));
+    if (widgets::button("golive", ss.running ? "STOP STREAM" : "GO LIVE", ImVec2(Theme::px(200.0f), rowH), ss.running)) {
+        if (ss.running) stream.stop(); else startStream();
+    }
+    at.y += rowH + gap;
+    char line[200];
+    if (ss.running) {
+        const int sec = static_cast<int>(ss.seconds);
+        std::snprintf(line, sizeof line, "LIVE %d:%02d:%02d   %.0f fps   %.0f kbit/s   speed %.2fx%s", sec / 3600, sec / 60 % 60, sec % 60, ss.fps, ss.kbps, ss.speed,
+                      ss.droppedAudio ? ("   " + std::to_string(ss.droppedAudio) + " audio blocks dropped").c_str() : "");
+        widgets::textLeft(ImVec2(at.x + labelW, at.y), ImVec2(at.x + width, at.y + Theme::px(20.0f)), line, Theme::px(13.0f), ink);
+        at.y += Theme::px(22.0f);
+    }
+    if (!ss.message.empty()) {
+        widgets::textLeft(ImVec2(at.x + labelW, at.y), ImVec2(at.x + width, at.y + Theme::px(20.0f)), ss.message.c_str(), Theme::px(12.0f), label);
+        at.y += Theme::px(22.0f);
+    }
+}
+
+void Network::startStream()
+{
+    Streamer::Settings s;
+    s.service = std::atoi(prefs.get("stream.service", "0").c_str());
+    const std::string n = std::to_string(s.service);
+    s.url = prefs.get("stream.url." + n);
+    s.key = prefs.get("stream.key." + n);
+    s.video = prefs.get("stream.video", "1") == "1";
+    s.hardware = prefs.get("stream.hw", "1") == "1";
+    s.videoKbps = std::atoi(prefs.get("stream.vkbps", "2500").c_str());
+    s.audioKbps = std::atoi(prefs.get("stream.akbps", "160").c_str());
+    s.rate = static_cast<int>(engine.sampleRate());
+    stream.start(s);
+}
+
+void Network::draw(ImVec2 pos, ImVec2 size)
+{
+    if (!editing.empty()) {   // typing a setting takes the page
+        drawKeyboard(pos, size);
+        return;
+    }
+    const float gap = Theme::px(30.0f);
+    const float colW = std::min(Theme::px(760.0f), (size.x - gap) * 0.5f);
+    drawServer(pos, colW);
+    drawStream(ImVec2(pos.x + colW + gap, pos.y), colW);
+}

@@ -1,4 +1,5 @@
 #include "TransportBar.hpp"
+#include "Network.hpp"
 
 #include "DeviceStatus.hpp"
 #include "OdysseyLink.hpp"
@@ -189,6 +190,32 @@ void TransportBar::draw(ImVec2 pos, float width)
         }
         // XIAO: the GM synth (its firmware only passes MIDI on: it has no load to tell)
         if (devices->xiaoPresent()) block("XIAO", "GM ready", false, true);
+    }
+
+    // NET: the loop server (tapped: the last loop up); LIVE: the stream
+    if (network) {
+        const NetClient::Status ns = network->client().status();
+        if (ns.state != NetClient::State::off) {
+            const bool online = ns.state == NetClient::State::online;
+            const float x0 = x + Theme::px(20.0f);
+            std::snprintf(top, sizeof top, "NET %s", online ? (ns.leader ? "LEAD" : "SYNC") : "--");
+            if (online && ns.uploadTotal > 0 && ns.uploadSent < ns.uploadTotal)
+                std::snprintf(bottom, sizeof bottom, "up %3.0f%%", 100.0 * static_cast<double>(ns.uploadSent) / static_cast<double>(ns.uploadTotal));
+            else if (online)
+                std::snprintf(bottom, sizeof bottom, "%d on %3.0f ms", static_cast<int>(ns.users.size()), ns.rttMs);
+            else
+                std::snprintf(bottom, sizeof bottom, "%s", ns.state == NetClient::State::failed ? "no server" : "connecting");
+            block(top, bottom, !online, true);
+            ImGui::SetCursorScreenPos(ImVec2(x0, y));
+            if (ImGui::InvisibleButton("netupload", ImVec2(std::max(1.0f, x - x0), controlHeight))) network->uploadLast();
+        }
+        const Streamer::Status ss = network->streamer().status();
+        if (ss.running) {
+            const int sec = static_cast<int>(ss.seconds);
+            std::snprintf(top, sizeof top, "LIVE %d:%02d", sec / 60, sec % 60);
+            std::snprintf(bottom, sizeof bottom, "%4.0f kb %3.1fx", ss.kbps, ss.speed);
+            block(top, bottom, true, true);
+        }
     }
 
     char positionText[24];

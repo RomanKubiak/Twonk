@@ -29,6 +29,13 @@ public:
     void stop();    ///< @brief Stop and reset to tick 0.
     void pause();   ///< @brief Hold the current tick.
     void resume();  ///< @brief Continue from the held tick, a lead ahead.
+    /// @brief Run with tick @p tick on frame @p frame at @p bpm (a line from elsewhere: the
+    ///        loop server's leader). The frame may be past or to come.
+    void startAt(std::int64_t frame, double tick, double bpm);
+    /// @brief Keep to a line from elsewhere while running: a new tempo is taken at once, a
+    ///        small difference a quarter at a time, a large one (over 50 ms) at once.
+    /// @return how far ahead of it this clock was, seconds.
+    double align(std::int64_t frame, double tick, double bpm);
     bool isRunning() const { return running; }
     /// @brief Read the frames again; call once per frame. Re-anchors if the source jumped (the
     ///        audio device was restarted).

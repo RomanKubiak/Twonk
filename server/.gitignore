@@ -1,0 +1,4 @@
+uploads/
+__pycache__/
+*.log
+groovecan-server.json

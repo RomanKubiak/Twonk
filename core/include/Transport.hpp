@@ -18,6 +18,10 @@ public:
     void pause();       ///< @brief Pause, holding the position.
     void togglePlay();  ///< @brief Play if stopped/paused, else pause.
     void stop();        ///< @brief Stop and rewind to the start.
+    /// @brief Play on a line from elsewhere (Clock::startAt).
+    void playAt(std::int64_t frame, double tick, double bpm) { clock.startAt(frame, tick, bpm); currentState = State::playing; publish(); }
+    /// @brief Keep to a line from elsewhere (Clock::align). @return seconds ahead of it.
+    double align(std::int64_t frame, double tick, double bpm) { const double e = clock.align(frame, tick, bpm); publish(); return e; }
 
     State state() const { return currentState; }                    ///< @brief Current run state.
     bool isPlaying() const { return currentState == State::playing; }///< @brief Whether playing.

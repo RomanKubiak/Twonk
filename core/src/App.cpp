@@ -308,6 +308,9 @@ bool App::init()
     mixerView.setTascam(&tascam);
     routingView.setTascam(&tascam);
     settingsView.setTascam(&tascam);
+    network = std::make_unique<Network>(engine, prefs, transport, grabber);
+    settingsView.setNetwork(network.get());
+    transportBar.setNetwork(network.get());
     devices.start();
     transportBar.setDevices(&devices);
     routingView.setMixer(&mixerView);
@@ -405,6 +408,7 @@ void App::shutdown()
 
     autosave();
     sessionStore.stop();  // finishes every queued write
+    network.reset();      // the stream ended, the taps off the engine
     engine.stop();
     closeSecondScreen();
     if (imguiReady) {
@@ -665,7 +669,9 @@ void App::drawFrame()
     ctrlrView.frame();
     updateDroneSources();
     // the grabber runs while the VJ page is looked at, and a few seconds after
-    if (grabber.running() && ImGui::GetTime() - videoView.lastDrawn() > 3.0) grabber.stop();
+    // (and while it is streamed)
+    if (grabber.running() && ImGui::GetTime() - videoView.lastDrawn() > 3.0 && !(network && network->streamer().running())) grabber.stop();
+    if (network) network->frame();
     if (const std::uint64_t strips = mixerStripsShown(); strips != lastStripsShown) {   // a solo whose strip went
         lastStripsShown = strips;
         updateTrackMix();
@@ -2478,6 +2484,7 @@ void App::applyPrefs()
     useFont(prefs.get(Prefs::font));
     odyssey.choosePorts(prefs.get(Prefs::odysseyOut), prefs.get(Prefs::odysseyIn));
     migrateMidiDevices();
+    if (network) network->loadPrefs();
     {   // which input pairs are stereo strips (all, unless split in CONFIG > AUDIO)
         const std::string links = prefs.get(Prefs::inputLinks);
         engine.setInputLinks(links.empty() ? 0xFFu : static_cast<unsigned>(std::strtoul(links.c_str(), nullptr, 10)));

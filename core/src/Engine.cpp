@@ -1,4 +1,5 @@
 #include "Engine.hpp"
+#include "MasterTap.hpp"
 #include "Realtime.hpp"
 
 #include "ChannelMixer.hpp"
@@ -116,6 +117,7 @@ struct Engine::Impl {
     std::array<ProOne, Engine::proOneCount> proOnes;              ///< the ACID page's Pro-Ones
     Mc202 mc202;                                                  ///< and its MC-202
     Additive partials;                                            ///< the DRONE page's PARTIALS
+    std::array<std::atomic<MasterTap*>, 2> taps{};                ///< readers of the master
     /// The master, made here and then put on the outputs (MAIN, HEADPHONES) with the direct ones.
     std::vector<float> mainMix = std::vector<float>(65536 * 2, 0.0f);
     std::atomic<int> mainPair{0}, phonesPair{0};
@@ -525,6 +527,8 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
                              out, frameCount, channels);
     }
     impl->looper.endBlock(frameCount, blockStart);
+    for (auto& t : impl->taps)   // the loop recorder, the streamer
+        if (MasterTap* tap = t.load(std::memory_order_acquire)) tap->push(out, frameCount, static_cast<std::int64_t>(blockStart), device->sampleRate);
     clock.lap(5);  // master
     impl->analysis.process(out, frameCount, channels);  // levels for the visualizer
     clock.lap(6);  // analysis
@@ -1166,6 +1170,18 @@ std::chrono::steady_clock::time_point Engine::heardAt(double frame) const
     const double rate = activeSampleRate > 0 ? static_cast<double>(activeSampleRate) : 48000.0;
     const double seconds = impl->clockOffset.load(std::memory_order_relaxed) + frame / rate + impl->outputLatency.load(std::memory_order_relaxed);
     return std::chrono::steady_clock::time_point(std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(seconds)));
+}
+
+double Engine::frameHeardAt(std::chrono::steady_clock::time_point when) const
+{
+    const double rate = activeSampleRate > 0 ? static_cast<double>(activeSampleRate) : 48000.0;
+    const double seconds = std::chrono::duration<double>(when.time_since_epoch()).count();
+    return (seconds - impl->clockOffset.load(std::memory_order_relaxed) - impl->outputLatency.load(std::memory_order_relaxed)) * rate;
+}
+
+void Engine::setMasterTap(int slot, MasterTap* tap)
+{
+    if (slot >= 0 && slot < static_cast<int>(impl->taps.size())) impl->taps[static_cast<std::size_t>(slot)].store(tap, std::memory_order_release);
 }
 
 void Engine::setInputLinks(unsigned links) { impl->inputLinks.store(links, std::memory_order_relaxed); }

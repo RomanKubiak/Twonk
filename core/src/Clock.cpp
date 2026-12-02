@@ -117,3 +117,42 @@ TransportLine::Snapshot Clock::line() const
     s.rate = lastRate;
     return s;
 }
+
+void Clock::startAt(std::int64_t frame, double tick, double newBpm)
+{
+    lastRate = rate();
+    bpm = std::clamp(newBpm, 20.0, 300.0);
+    anchorFrame = frame;
+    anchorTick = tick;
+    running = true;
+    currentTick = std::max<int64_t>(0, static_cast<int64_t>(std::floor(tickAt(now()))));
+    ++changes;
+}
+
+double Clock::align(std::int64_t frame, double tick, double newBpm)
+{
+    if (!running) return 0.0;
+    newBpm = std::clamp(newBpm, 20.0, 300.0);
+    const double perFrame = newBpm / 60.0 * ppqn / lastRate;
+    if (newBpm != bpm) {   // a new tempo: the leader's line as it is
+        bpm = newBpm;
+        anchorFrame = frame;
+        anchorTick = tick;
+        ++changes;
+        return 0.0;
+    }
+    // where the leader's tick falls on our line, against where it says it falls
+    const double ours = static_cast<double>(anchorFrame) + (tick - anchorTick) / perFrame;
+    const double error = static_cast<double>(frame) - ours;   // > 0: we are ahead of it
+    if (std::fabs(error) > 0.05 * lastRate) {   // far out (a stall, a jump): its line, at once
+        anchorFrame = frame;
+        anchorTick = tick;
+        ++changes;
+    } else if (std::fabs(error) > 0.0005 * lastRate) {   // a little: a quarter of the way, from here
+        const std::int64_t f = std::max(now(), anchorFrame);
+        anchorTick = tickAt(f) - 0.25 * error * perFrame;
+        anchorFrame = f;
+        ++changes;
+    }
+    return error / lastRate;
+}

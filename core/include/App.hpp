@@ -52,6 +52,7 @@
 #include "VideoControl.hpp"
 #include "VideoCapture.hpp"
 #include "VideoView.hpp"
+#include "Network.hpp"
 
 #include <SDL.h>
 
@@ -360,4 +361,5 @@ private:
     TransportBar transportBar;    ///< Top transport bar.
     PositionBar positionBar;      ///< Position row under the transport.
     MenuBar menuBar;              ///< Bottom view-switcher.
+    std::unique_ptr<Network> network;   ///< The loop recorder, the loop server, live streaming (CONFIG > NETWORK).
 };

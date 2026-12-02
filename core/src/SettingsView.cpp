@@ -12,6 +12,7 @@
 #include "Prefs.hpp"
 #include "Theme.hpp"
 #include "Widgets.hpp"
+#include "Network.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -24,8 +25,8 @@ namespace fs = std::filesystem;
 
 namespace {
 
-constexpr const char* tabNames[] = {"AUDIO", "MIDI", "CONTROL", "LOCATIONS", "UI", "MOD"};
-constexpr int tabCount = 6;
+constexpr const char* tabNames[] = {"AUDIO", "MIDI", "CONTROL", "LOCATIONS", "UI", "MOD", "NETWORK"};
+constexpr int tabCount = 7;
 
 /// The mounted drives a session folder could go on: the user's removable media and /mnt.
 std::vector<std::string> mountedDrives()
@@ -182,6 +183,10 @@ void SettingsView::draw(ImVec2 pos, ImVec2 size)
         case Tab::mod:
             if (modView)
                 modView->draw(ImVec2(pos.x, body.y), ImVec2(size.x, pos.y + size.y - body.y));
+            break;
+        case Tab::network:
+            if (network)
+                network->draw(body, ImVec2(inner, pos.y + size.y - body.y));
             break;
     }
 }
