@@ -41,6 +41,7 @@ public:
         drone1, drone2,                                           ///< the drone synths
         proOne1, proOne2,                                         ///< the ACID page's Pro-Ones
         mc202,                                                    ///< and its MC-202
+        partials,                                                 ///< the DRONE page's PARTIALS
         targetCount
     };
     static std::string targetName(int target);   ///< @brief "OFF", "ODDY V1", "EVO A", "303-1"...

@@ -8,7 +8,7 @@ CXXFLAGS ?= -O1 -g -std=c++17 -Wall -Wextra -Werror
 SAN       = -fsanitize=address,undefined
 INC       = -I../include -I../../odyssey/include -I.
 
-test: test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip test_ctrlr test_vacmod test_transport test_mixer test_mod test_drone test_swarmatron test_proone test_mc202 test_schaltwerk test_2k2m test_spring test_hive test_alienator
+test: test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip test_ctrlr test_vacmod test_transport test_mixer test_mod test_drone test_swarmatron test_proone test_mc202 test_additive test_schaltwerk test_2k2m test_spring test_hive test_alienator
 	./test_synth
 	ASAN_OPTIONS=detect_leaks=0 ./test_seq
 	ASAN_OPTIONS=detect_leaks=0 ./test_session
@@ -25,6 +25,7 @@ test: test_synth test_seq test_session test_presets test_linkwatch test_effects 
 	./test_swarmatron
 	./test_proone
 	./test_mc202
+	./test_additive
 	./test_schaltwerk
 	./test_2k2m
 	./test_spring
@@ -60,6 +61,12 @@ test_linkwatch: test_linkwatch.cpp ../include/LinkWatch.hpp
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_linkwatch.cpp
 test_schaltwerk: test_schaltwerk.cpp ../src/Schaltwerk.cpp ../src/Seq1601.cpp ../include/Schaltwerk.hpp
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -isystem $(CHIP_TP)/json -o $@ test_schaltwerk.cpp ../src/Schaltwerk.cpp ../src/Seq1601.cpp
+
+test_additive: test_additive.cpp ../src/Additive.cpp ../include/Additive.hpp
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_additive.cpp ../src/Additive.cpp
+
+bench_additive: test_additive.cpp ../src/Additive.cpp ../include/Additive.hpp
+	$(CXX) -O2 -std=c++17 $(INC) -o $@ test_additive.cpp ../src/Additive.cpp
 
 test_mc202: test_mc202.cpp ../src/Mc202.cpp ../include/Mc202.hpp
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_mc202.cpp ../src/Mc202.cpp
@@ -132,7 +139,7 @@ test_ctrlr: test_ctrlr.cpp ../src/CtrlrDevice.cpp ../include/CtrlrDevice.hpp lua
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -isystem $(CHIP_TP)/json -isystem $(CHIP_TP)/lua -o $@ test_ctrlr.cpp ../src/CtrlrDevice.cpp lua.a
 
 clean:
-	rm -f test_drone test_swarmatron test_proone test_mc202 test_schaltwerk test_spring test_hive test_mod test_mixer test_transport open303.a open303obj/*.o test_vacmod test_ctrlr lua.a luaobj/*.o test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip chipemu.a chipobj/*.o
+	rm -f test_drone test_swarmatron test_proone test_mc202 test_additive bench_additive test_schaltwerk test_spring test_hive test_mod test_mixer test_transport open303.a open303obj/*.o test_vacmod test_ctrlr lua.a luaobj/*.o test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip chipemu.a chipobj/*.o
 
 .PHONY: test clean
 

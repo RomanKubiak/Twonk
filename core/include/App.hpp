@@ -302,6 +302,7 @@ private:
     void pushDrones();           ///< @brief The "drone.N.*" parameters into the engine's drones.
     void pushProOnes();          ///< @brief The "proone.N.*" parameters into the engine's Pro-Ones.
     void pushMc202();            ///< @brief The "mc202.1.*" parameters into the engine's MC-202.
+    void pushPartials();         ///< @brief The "partials.1.*" parameters into the engine's PARTIALS.
     void mc202Out();             ///< @brief CH-2's notes (as the MC-202 played them) out to its MIDI OUT.
     void pushTascam();           ///< @brief The US-16x08's parameters into the hardware.
     void pushOutputs();          ///< @brief MAIN, HEADPHONES and each strip's and bus's output into the engine.

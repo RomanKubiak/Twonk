@@ -24,9 +24,11 @@ std::string valueKey(int k)
 }
 }  // namespace
 
-DroneView::DroneView(Engine& engine, Parameters& params) : engine(engine), params(params), swarmPanel(engine, params)
+DroneView::DroneView(Engine& engine, Parameters& params)
+    : engine(engine), params(params), swarmPanel(engine, params), partialsPanel(engine, params)
 {
     if (std::getenv("GROOVECAN_DRONE_SWARM")) shown = Engine::droneCount;   // open on the SWARM (screenshots)
+    if (std::getenv("GROOVECAN_DRONE_PARTIALS")) shown = Engine::droneCount + 1;
 }
 
 Parameter* DroneView::p(const std::string& suffix) const
@@ -58,15 +60,21 @@ void DroneView::draw(ImVec2 pos, ImVec2 size)
     ImGui::PushID(shown);
     // which drone, on, its mode and source
     float x = at.x;
-    for (int i = 0; i <= Engine::droneCount; ++i) {   // the grain drone, then the SWARM
+    for (int i = 0; i <= Engine::droneCount + 1; ++i) {   // the grain drone, the SWARM, PARTIALS
         ImGui::SetCursorScreenPos(ImVec2(x, at.y));
         ImGui::PushID(100 + i);
-        const char* name = i < Engine::droneCount ? "DRONE" : "SWARMATRON";
+        const char* name = i < Engine::droneCount ? "DRONE" : i == Engine::droneCount ? "SWARMATRON" : "PARTIALS";
         if (widgets::button("which", name, ImVec2(Theme::px(150.0f), rowH), shown == i)) shown = i;
         ImGui::PopID();
         x += Theme::px(150.0f) + gap;
     }
     x += gap;
+    if (shown == Engine::droneCount + 1) {   // PARTIALS: its panel fills the page
+        const float top = at.y + rowH + gap;
+        partialsPanel.draw(ImVec2(at.x, top), ImVec2(inner, pos.y + size.y - pad - top));
+        ImGui::PopID();
+        return;
+    }
     if (shown >= Engine::droneCount) {   // the SWARM: its front panel fills the page (its key is its ON)
         const float top = at.y + rowH + gap;
         swarmPanel.draw(ImVec2(at.x, top), ImVec2(inner, pos.y + size.y - pad - top));

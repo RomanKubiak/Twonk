@@ -2,6 +2,7 @@
 
 #include "Looper.hpp"
 #include "Drone.hpp"
+#include "Additive.hpp"
 #include "Mc202.hpp"
 #include "ProOne.hpp"
 #include "Swarmatron.hpp"
@@ -163,6 +164,7 @@ public:
     static constexpr int proOneCount = 2;   ///< the ACID page's Pro-Ones (mixer tracks ChannelMixer::proOneTrack)
     ProOne& proOne(int index);
     Mc202& mc202();   ///< the ACID page's MC-202 (mixer track ChannelMixer::mc202Track)
+    Additive& partials();   ///< the DRONE page's additive synth (mixer track ChannelMixer::partialsTrack)
     /// @brief The CHIP page's slots.
     ChipRack& chips();
     /// @brief A send bus's level.

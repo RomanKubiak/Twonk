@@ -10,6 +10,8 @@
 ///        for a 303's (whose LEVEL, PAN and MUTE are its fader, pan and cut).
 inline std::string mixerTrackOwner(int track)
 {
+    if (track >= Sequencer::poolSize + 4 + 8 + 8 + 16 + 2 + 2 + 1)   // PARTIALS, after the MC-202
+        return "partials." + std::to_string(track - Sequencer::poolSize - 41 + 1);
     if (track >= Sequencer::poolSize + 4 + 8 + 8 + 16 + 2 + 2)   // the MC-202, after the Pro-Ones
         return "mc202." + std::to_string(track - Sequencer::poolSize - 40 + 1);
     if (track >= Sequencer::poolSize + 4 + 8 + 8 + 16 + 2)   // the Pro-Ones, after the drones
@@ -46,7 +48,10 @@ public:
     static constexpr int droneTracks = 2;   ///< The drone synths' tracks, after the inputs.
     static constexpr int proOneTracks = 2;  ///< The Pro-Ones' tracks (the ACID page), after the drones.
     static constexpr int mc202Tracks = 1;   ///< The MC-202's track (the ACID page), after the Pro-Ones.
-    static constexpr int trackCount = Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks + proOneTracks + mc202Tracks;  ///< The pool, the 303s, the racks, the chips, the inputs, the drones, the Pro-Ones, the MC-202.
+    static constexpr int partialsTracks = 1;   ///< PARTIALS' track (the DRONE page's additive synth), after the MC-202.
+    static constexpr int trackCount = Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks + proOneTracks + mc202Tracks + partialsTracks;  ///< The pool, the 303s, the racks, the chips, the inputs, the drones, the Pro-Ones, the MC-202, PARTIALS.
+    static constexpr int partialsTrack() { return Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks + proOneTracks + mc202Tracks; }
+    static constexpr bool isPartialsTrack(int track) { return track == partialsTrack(); }
     static constexpr int mc202Track() { return Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks + proOneTracks; }
     static constexpr bool isMc202Track(int track) { return track == mc202Track(); }
     /// @brief The mixer track of Pro-One @p index.

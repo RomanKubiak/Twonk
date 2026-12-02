@@ -300,6 +300,8 @@ bool App::init()
     registerParameters();
     pushCoreMods();   // the MOD page's settings as they start
     pushDrones();
+    pushMc202();
+    pushPartials();
     pushOutputs();
     pushTascam();
     tascam.start();   // finds the US-16x08 (now or when plugged in) and sends it all of this
@@ -1331,6 +1333,8 @@ void App::applyParameter(const Parameter& param)
     case ParamRole::proOneMix:
     case ParamRole::mc202Param:
     case ParamRole::mc202Mix:
+    case ParamRole::partialsParam:
+    case ParamRole::partialsMix:
     case ParamRole::tascamParam:
     case ParamRole::outputRoute:
         sendToEngine(param);
@@ -1369,6 +1373,10 @@ bool App::mixerStripShown(int track)
     if (ChannelMixer::isChipTrack(track)) return engine.chips().type(track - ChannelMixer::chipTrack(0)) != chip::Type::none;
     if (ChannelMixer::isProOneTrack(track)) {   // a Pro-One while it is on
         const Parameter* on = params.find("proone." + std::to_string(track - ChannelMixer::proOneTrack(0) + 1) + ".on");
+        return on && on->boolValue();
+    }
+    if (ChannelMixer::isPartialsTrack(track)) {   // PARTIALS while it is on
+        const Parameter* on = params.find("partials.1.on");
         return on && on->boolValue();
     }
     if (ChannelMixer::isMc202Track(track)) {   // the MC-202 while it is on
@@ -1593,6 +1601,13 @@ void App::sendToEngine(const Parameter& param)
     case ParamRole::mc202Mix:
         updateTrackMix();
         break;
+    case ParamRole::partialsParam:
+        pushPartials();
+        updateTrackMix();   // switched on or off: its strip shows or hides
+        break;
+    case ParamRole::partialsMix:
+        updateTrackMix();
+        break;
     case ParamRole::tascamParam:
         pushTascam();
         break;
@@ -1748,6 +1763,17 @@ void App::registerMixerParameters(int tracks)
         for (int k = 0; k < ProOne::memorySize; ++k)
             params.add(p + ".mem" + std::to_string(k + 1), "Seq Note " + std::to_string(k + 1), ParamKind::integer, -1, 127, 1,
                        static_cast<float>(notes[static_cast<std::size_t>(k)]), role, i);
+    }
+    {   // PARTIALS: a strip and its controls
+        mixerTracks.push_back(ChannelMixer::partialsTrack());
+        const std::string p = mixerTrackOwner(ChannelMixer::partialsTrack());
+        params.add(p + ".level", "Level", ParamKind::real, -60, 6, 0.5f, 0, ParamRole::partialsMix, 0);
+        params.add(p + ".pan", "Pan", ParamKind::real, -1, 1, 0.02f, 0, ParamRole::partialsMix, 0);
+        params.add(p + ".mute", "Mute", ParamKind::boolean, 0, 1, 1, 0, ParamRole::partialsMix, 0);
+        params.add(p + ".solo", "Solo", ParamKind::boolean, 0, 1, 1, 0, ParamRole::partialsMix, 0);
+        params.add(p + ".on", "Power", ParamKind::boolean, 0, 1, 1, 0, ParamRole::partialsParam, 0);
+        for (int k = 0; k < Additive::knobCount; ++k)
+            params.add(p + "." + Additive::spec(k).key, Additive::spec(k).name, ParamKind::real, 0, 1, 0.005f, Additive::spec(k).def, ParamRole::partialsParam, 0);
     }
     {   // the MC-202: a strip, the panel's controls, CH-2's MIDI OUT
         mixerTracks.push_back(ChannelMixer::mc202Track());
@@ -2213,6 +2239,17 @@ void App::pushMc202()
         if (const Parameter* v = params.find(std::string("mc202.1.") + Mc202::spec(c).key)) m.set(c, v->value());
 }
 
+void App::pushPartials()
+{
+    Additive& a = engine.partials();
+    if (const Parameter* on = params.find("partials.1.on")) {
+        if (a.on.load() && !on->boolValue()) a.allNotesOff();
+        a.on.store(on->boolValue(), std::memory_order_relaxed);
+    }
+    for (int k = 0; k < Additive::knobCount; ++k)
+        if (const Parameter* v = params.find(std::string("partials.1.") + Additive::spec(k).key)) a.set(k, v->value());
+}
+
 void App::mc202Out()
 {
     // CH-2 (or CH-1, swapped): each note at the moment its frame is heard, on its MIDI OUT
@@ -2514,10 +2551,17 @@ void App::attachSettings()
     midiHub.setInternal(MidiHub::schaltwerkIn, [this](const unsigned char* bytes, std::size_t count) {
         if (count >= 2) schaltwerk.midiIn(bytes[0], bytes[1], count >= 3 ? bytes[2] : 0);
     });
-    // DRONE: channel 1 plays the grain drone, channel 2 the SWARM (its external trigger and pitch)
+    // DRONE: channel 1 plays the grain drone, channel 2 the SWARM (its external trigger and pitch),
+    // channel 3 PARTIALS
     midiHub.setInternal(MidiHub::droneOut, [this](const unsigned char* bytes, std::size_t count) {
         if (count < 3) return;
         const int status = bytes[0] & 0xf0, channel = bytes[0] & 0x0f;
+        if (channel == Engine::droneCount + 1) {
+            if (status == 0x90 && bytes[2] > 0) engine.partials().noteOn(bytes[1], bytes[2]);
+            else if (status == 0x80 || status == 0x90) engine.partials().noteOff(bytes[1]);
+            else if (status == 0xb0 && (bytes[1] == 123 || bytes[1] == 120)) engine.partials().allNotesOff();
+            return;
+        }
         if (channel == Engine::droneCount) {
             if (status == 0x90) engine.swarm().noteEvent(bytes[1], bytes[2]);
             else if (status == 0x80) engine.swarm().noteEvent(bytes[1], 0);
@@ -2866,6 +2910,7 @@ std::pair<int, int> hubTarget(int target)
     if (target >= Seq1601::drone1 && target <= Seq1601::drone2) return {MidiHub::droneOut, target - Seq1601::drone1};
     if (target >= Seq1601::proOne1 && target <= Seq1601::proOne2) return {MidiHub::proOneOut, target - Seq1601::proOne1};
     if (target == Seq1601::mc202) return {MidiHub::mc202Out, 0};
+    if (target == Seq1601::partials) return {MidiHub::droneOut, Engine::droneCount + 1};
     return {-1, 0};
 }
 }  // namespace

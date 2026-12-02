@@ -115,6 +115,7 @@ struct Engine::Impl {
     Swarmatron swarm;                                             ///< and its SWARM synth
     std::array<ProOne, Engine::proOneCount> proOnes;              ///< the ACID page's Pro-Ones
     Mc202 mc202;                                                  ///< and its MC-202
+    Additive partials;                                            ///< the DRONE page's PARTIALS
     /// The master, made here and then put on the outputs (MAIN, HEADPHONES) with the direct ones.
     std::vector<float> mainMix = std::vector<float>(65536 * 2, 0.0f);
     std::atomic<int> mainPair{0}, phonesPair{0};
@@ -496,6 +497,8 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
         impl->mc202.setFrameCounter(blockStart);
         if (impl->mc202.render(impl->loopLeft.data(), impl->loopRight.data(), n))
             impl->mixer.addTrack(ChannelMixer::mc202Track(), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
+        if (impl->partials.render(impl->loopLeft.data(), impl->loopRight.data(), n))   // and PARTIALS
+            impl->mixer.addTrack(ChannelMixer::partialsTrack(), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
     }
     // the audio inputs: a strip per channel, or per linked pair, each through its mixer track
     {
@@ -835,6 +838,7 @@ bool Engine::start(const Config& config)
     impl->swarm.prepare(activeSampleRate);
     for (ProOne& p : impl->proOnes) p.prepare(activeSampleRate);
     impl->mc202.prepare(activeSampleRate);
+    impl->partials.prepare(activeSampleRate);
     impl->chips.setSampleRate(activeSampleRate);
     impl->analysis.setSampleRate(activeSampleRate);
     impl->outputMeter.setSampleRate(activeSampleRate);
@@ -1043,6 +1047,7 @@ void Engine::setTrackOut(int track, int code) { impl->mixer.setTrackOut(track, c
 void Engine::setBusOut(int bus, int code) { impl->mixer.setBusOut(bus, code); }
 
 Mc202& Engine::mc202() { return impl->mc202; }
+Additive& Engine::partials() { return impl->partials; }
 
 ProOne& Engine::proOne(int index)
 {
@@ -1305,6 +1310,7 @@ bool Engine::setAudioDevice(int index)
     impl->swarm.prepare(activeSampleRate);
     for (ProOne& p : impl->proOnes) p.prepare(activeSampleRate);
     impl->mc202.prepare(activeSampleRate);
+    impl->partials.prepare(activeSampleRate);
     impl->chips.setSampleRate(activeSampleRate);
     impl->outputMeter.setSampleRate(activeSampleRate);
     impl->outputLoudness.configure(activeSampleRate, activeChannels);

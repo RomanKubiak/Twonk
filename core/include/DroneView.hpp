@@ -1,5 +1,6 @@
 #pragma once
 
+#include "PartialsPanel.hpp"
 #include "SwarmatronPanel.hpp"
 #include "View.hpp"
 
@@ -9,8 +10,8 @@ class Engine;
 class Parameter;
 class Parameters;
 
-/// @brief The DRONE page: the grain / wavetable drone, and the SWARM (a Swarmatron, drawn as its
-///        front panel by @ref SwarmatronPanel).
+/// @brief The DRONE page: the grain / wavetable drone, the SWARM (a Swarmatron, drawn as its
+///        front panel by @ref SwarmatronPanel) and PARTIALS (the additive synth, @ref PartialsPanel).
 ///
 /// Across the top what the drone is (on, GRAIN or WAVETABLE, its source - a built-in table or
 /// any loop in the LOOP page's racks - the chord, how it scans); in the middle the source drawn
@@ -43,5 +44,6 @@ private:
     Engine& engine;
     Parameters& params;
     SwarmatronPanel swarmPanel;
-    int shown = 0;   ///< 0: the grain drone; Engine::droneCount: the SWARM
+    PartialsPanel partialsPanel;
+    int shown = 0;   ///< 0: the grain drone; Engine::droneCount: the SWARM; one past it: PARTIALS
 };
