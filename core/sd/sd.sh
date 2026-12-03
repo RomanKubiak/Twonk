@@ -3,7 +3,7 @@
 # It boots from an SD card (or a USB SSD), or over the network: the same build serves both
 # (see README.md).
 #
-#   ./sd.sh                  build -> images/groovecan-core-sdcard.img (+ boot/, rootfs.tar)
+#   ./sd.sh                  build -> images/groovecan-core-sdcard.img(.xz) (+ netboot/, rootfs.tar)
 #   ./sd.sh menuconfig       any Buildroot target: menuconfig, linux-menuconfig, groovecan-rebuild ...
 #   ./sd.sh savedefconfig    write the config back to configs/groovecan_core_rpi4_defconfig
 #   ./sd.sh flash /dev/sdX   write the image to a card in this machine (asks first)
@@ -44,7 +44,9 @@ collect() {
     cp "$OUT/images/sdcard.img" images/groovecan-core-sdcard.img
     cp -r "$OUT/images/netboot" images/netboot
     cp "$OUT/images/rootfs.tar" images/rootfs.tar
-    (cd images && sha256sum groovecan-core-sdcard.img rootfs.tar > SHA256SUMS)
+    # compressed, for Raspberry Pi Imager / balenaEtcher (they take .img.xz as it is)
+    xz -T0 -6 -k -f images/groovecan-core-sdcard.img
+    (cd images && sha256sum groovecan-core-sdcard.img groovecan-core-sdcard.img.xz rootfs.tar > SHA256SUMS)
     ls -lh images
 }
 

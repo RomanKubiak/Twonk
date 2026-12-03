@@ -14,10 +14,13 @@ image sdcard.img {
 	hdimage {
 		partition-table-type = "mbr"
 		disk-signature = 0x6763616e
+		# partitions on 4 MiB boundaries (SD erase blocks); the first starts at 4 MiB
+		align = 4M
 	}
 
 	partition boot {
 		partition-type = 0xC
+		offset = 4M
 		bootable = "true"
 		image = "boot.vfat"
 	}

@@ -3,7 +3,8 @@
 A small Buildroot system with groovecan on it, built on the build server. It replaces the
 Raspberry Pi OS install that core/os backed up. One build boots three ways:
 
-- **SD card**: `images/groovecan-core-sdcard.img`.
+- **SD card**: `images/groovecan-core-sdcard.img`, or the compressed
+  `images/groovecan-core-sdcard.img.xz` (about 140 MB).
 - **USB SSD**: the same image. The root is found by `PARTUUID=6763616e-02`, the image's fixed
   disk signature, so it works on any disk.
 - **Network**: `images/netboot/` served over TFTP, plus `images/rootfs.tar` unpacked into an
@@ -63,7 +64,15 @@ On the server, with the card or SSD in this machine:
 ```
 
 The script asks before writing. From Windows, write
-`images/groovecan-core-sdcard.img` with Raspberry Pi Imager ("Use custom") or balenaEtcher.
+`Y:\Documents\DipTrace\Projects\groovecan\core\sd\images\groovecan-core-sdcard.img.xz`
+with Raspberry Pi Imager ("Use custom"; skip its OS customisation, the image has its own
+settings) or balenaEtcher. Both take the `.xz` as it is. `SHA256SUMS` has the checksums.
+
+The card is laid out as:
+- a 256 MB FAT boot partition, label `GCBOOT`, starting at 4 MiB;
+- a 1.5 GB ext4 root, aligned to 4 MiB.
+
+Any card of 2 GB or more works.
 
 On first boot the root partition grows to fill the card (`groovecan-growfs`, once). The Pi 4
 EEPROM on the core currently has `BOOT_ORDER=0xf41`: USB first, then SD.
