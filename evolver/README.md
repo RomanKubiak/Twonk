@@ -259,9 +259,12 @@ ranges and defaults from the v3.2a manual) that both this firmware and the
 core's EVO panel use, and `src/Program.cpp` decodes a value into the voice.
 
 Each instance gets a 2 s delay line (375 KB) at the start of its chip; with
-only one chip found the two share it, half each, and with none they fall back
-to a short line in internal RAM - the status line on the USB serial port says
-which. A missing codec does not stop its instance: it still renders, nobody
+only one chip found the two share it, half each. With none (a Teensy 4.0) each
+gets a 1.25 s line in internal RAM, stored as **16-bit** as the unit's own delay
+memory is: the line's +-2 span on the full 16 bits, written truncated toward zero
+so a feedback loop cannot hold a step for ever and the voice still goes idle.
+That costs about 66 dB of separation from the float line, measured in
+`test_features`. The status line on the USB serial port says which. A missing codec does not stop its instance: it still renders, nobody
 hears it. With the test arpeggio (`-D EVOLVER_TEST_SEQUENCE`) both play, B a
 fifth above A; the two together take about 23% of the processor.
 
@@ -300,7 +303,9 @@ evolver/build.sh upload-on atom@groovecan teensy40   # build here, flash the Tee
 
 A **Teensy 4.0** runs the same firmware: same chip and RAM, so it fits with the same
 room (on 2026-11-15: 160 KB of its 1.94 MB flash, 342 KB of RAM1 and 336 KB of RAM2
-free), but it has no PSRAM pads, so the delay stays short. `upload-on` copies the
+free), but it has no PSRAM pads, so the delays are the 16-bit internal lines
+(1.25 s each, above the hardware's second); as built on 2026-12-03 that leaves
+237 KB of RAM2 free. `upload-on` copies the
 `.hex` to the host and flashes with `teensy_loader_cli` there, asking a board already
 running this firmware to reboot into its loader, so the program button is only needed
 when it is not.

@@ -78,6 +78,13 @@ void Voice::setMemory(float* loopLeft, float* loopRight, int loopFrames,
     delay.init(delayBuffer, delayFrames, fs);
 }
 
+void Voice::setMemory(float* loopLeft, float* loopRight, int loopFrames,
+                      std::int16_t* delayBuffer, std::size_t delayFrames) {
+    feedbackLeft.init(loopLeft, loopFrames, fs);
+    feedbackRight.init(loopRight, loopFrames, fs);
+    delay.init(delayBuffer, delayFrames, fs);
+}
+
 void Voice::slideFrom(float oldHz, float newHz, bool legato) {
     // each oscillator with a glide starts the new note from where its pitch was and slides in
     if (oldHz <= 0.0f || newHz <= 0.0f) return;

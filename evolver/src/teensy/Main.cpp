@@ -50,8 +50,9 @@ constexpr int loopFrames = 1600;   // the tuned loop's lowest note, C1 (32.7 Hz)
 /// seconds of mono float is 375 KB, nothing to an 8 MB PSRAM chip and far more
 /// than internal RAM could give two instances.
 constexpr std::size_t psramDelayFrames = 2 * evolver::sampleRate;
-/// Without PSRAM each instance still runs, on a short line in internal RAM.
-constexpr std::size_t fallbackDelayFrames = 8192;
+/// Without PSRAM (a Teensy 4.0) each instance's line is in internal RAM as 16-bit, as the
+/// unit's own delay memory is: the hardware's second with a quarter to spare, 120 KB each.
+constexpr std::size_t fallbackDelayFrames = evolver::sampleRate + evolver::sampleRate / 4;
 
 /// Where each chip starts: the core maps the first at 0x70000000 and the second
 /// straight after it, 8 MB on.
@@ -59,7 +60,7 @@ constexpr std::uintptr_t psramChip[evolver::instanceCount] = {0x70000000u, 0x708
 constexpr std::size_t psramChipBytes = 8u << 20;
 
 /// Buffers in OCRAM, which start-up does not clear: setup() clears what it hands out.
-DMAMEM float fallbackDelay[evolver::instanceCount][fallbackDelayFrames];
+DMAMEM std::int16_t fallbackDelay[evolver::instanceCount][fallbackDelayFrames];
 DMAMEM float loopLeft[evolver::instanceCount][loopFrames];
 DMAMEM float loopRight[evolver::instanceCount][loopFrames];
 
@@ -345,7 +346,7 @@ void setup() {
         if (ok) working[workingCount++] = c;
     }
     for (int i = 0; i < evolver::instanceCount; i++) {
-        float* delay = fallbackDelay[i];
+        float* delay = nullptr;   // PSRAM's, when there is a chip for it; else the 16-bit line
         delayFrames[i] = fallbackDelayFrames;
         std::memset(fallbackDelay[i], 0, sizeof fallbackDelay[i]);
         std::memset(loopLeft[i], 0, sizeof loopLeft[i]);
@@ -360,10 +361,11 @@ void setup() {
             delayFrames[i] = psramDelayFrames;
             std::memset(delay, 0, psramDelayFrames * sizeof(float));
         }
-        Serial.printf("setup: instance %c delay on %s\n", 'A' + i, psramOk[i] ? (psramChipOf[i] == 0 ? "psram chip 1" : "psram chip 2") : "internal RAM");
+        Serial.printf("setup: instance %c delay on %s\n", 'A' + i, psramOk[i] ? (psramChipOf[i] == 0 ? "psram chip 1" : "psram chip 2") : "internal RAM, 16-bit");
         engines[i].init(static_cast<float>(evolver::sampleRate));
         for (int v = 0; v < evolver::voiceCount; v++)
-            engines[i].setVoiceMemory(v, loopLeft[i], loopRight[i], loopFrames, delay, delayFrames[i]);
+            if (delay) engines[i].setVoiceMemory(v, loopLeft[i], loopRight[i], loopFrames, delay, delayFrames[i]);
+            else engines[i].setVoiceMemory(v, loopLeft[i], loopRight[i], loopFrames, fallbackDelay[i], delayFrames[i]);
         engines[i].setChain(0);   // an instance of its own, not a link in a chain: every note on its channel is its
         // the factory set's first program (bank 1, program 1) until another is chosen or sent
         if (const std::uint8_t* first = evolver::factoryProgram(0, 0)) engines[i].loadProgram(first);

@@ -40,6 +40,9 @@ public:
     ///       board's business - internal RAM, or PSRAM once it is fitted.
     void setVoiceMemory(int index, float* feedbackLeft, float* feedbackRight, int loopFrames,
                         float* delayBuffer, std::size_t delayFrames);
+    /// @brief The same with the delay on 16-bit memory (DelayLines::init).
+    void setVoiceMemory(int index, float* feedbackLeft, float* feedbackRight, int loopFrames,
+                        std::int16_t* delayBuffer, std::size_t delayFrames);
 
     /// @brief Hand the engine a block of external audio.
     /// @param left @ref audioBlock samples, or nullptr for none.

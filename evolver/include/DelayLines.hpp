@@ -3,6 +3,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 
 namespace evolver {
 
@@ -28,6 +29,10 @@ public:
     /// @note The buffer must outlive the delay and is cleared here. Where it
     ///       lives is a board decision; nothing here allocates.
     void init(float* buffer, std::size_t frames, float fs);
+    /// @brief The same on 16-bit memory, as the unit's own delay is: half the room per second,
+    ///        so a second for each of two instances fits in a Teensy 4.0's internal RAM. The
+    ///        line's +-2 span maps onto the full 16 bits (a step of 1/16384, about -84 dB).
+    void init(std::int16_t* buffer, std::size_t frames, float fs);
 
     /// @brief Set one tap.
     /// @param tap which tap, 0 - 3.
@@ -57,7 +62,11 @@ public:
     bool idle() const { return quiet >= length; }
 
 private:
+    float read(std::size_t i) const { return line ? line[i] : static_cast<float>(narrow[i]) * (1.0f / 16384.0f); }
+    void store(std::size_t i, float v);
+
     float* line = nullptr;
+    std::int16_t* narrow = nullptr;   ///< the 16-bit memory, when that is what it was given
     std::size_t length = 0;
     std::size_t write = 0;
     std::size_t quiet = 0;

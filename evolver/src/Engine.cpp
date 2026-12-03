@@ -82,6 +82,12 @@ void Engine::setVoiceMemory(int index, float* loopLeft, float* loopRight, int lo
     voices[index].setMemory(loopLeft, loopRight, loopFrames, delayBuffer, delayFrames);
 }
 
+void Engine::setVoiceMemory(int index, float* loopLeft, float* loopRight, int loopFrames,
+                            std::int16_t* delayBuffer, std::size_t delayFrames) {
+    if (index < 0 || index >= voiceCount) return;
+    voices[index].setMemory(loopLeft, loopRight, loopFrames, delayBuffer, delayFrames);
+}
+
 void Engine::routeVoice(int index, int pair, float toMaster) {
     if (index < 0 || index >= voiceCount) return;
     voicePair[index] = pair;

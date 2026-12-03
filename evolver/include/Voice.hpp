@@ -49,6 +49,9 @@ public:
     /// @note The buffers must outlive the voice. Nothing here allocates.
     void setMemory(float* feedbackLeft, float* feedbackRight, int loopFrames,
                    float* delayBuffer, std::size_t delayFrames);
+    /// @brief The same with the delay on 16-bit memory (DelayLines::init).
+    void setMemory(float* feedbackLeft, float* feedbackRight, int loopFrames,
+                   std::int16_t* delayBuffer, std::size_t delayFrames);
 
     /// @brief The patch this voice plays, for the host to edit in place.
     /// @return a reference to the voice's own patch.

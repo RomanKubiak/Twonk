@@ -4,16 +4,34 @@
 
 namespace evolver {
 
+void DelayLines::init(std::int16_t* buffer, std::size_t frames, float fsHz) {
+    init(static_cast<float*>(nullptr), 0, fsHz);
+    narrow = buffer;
+    if (narrow == nullptr) return;
+    length = frames;
+    quiet = frames;
+    for (std::size_t i = 0; i < length; i++) narrow[i] = 0;
+}
+
+void DelayLines::store(std::size_t i, float v) {
+    if (line) { line[i] = v; return; }
+    // v is within +-2 already. Truncated toward zero, not rounded: a rounded feedback loop can hold
+    // a step or two for ever (a limit cycle), and the line would never go idle
+    const float scaled = v * 16384.0f;
+    narrow[i] = static_cast<std::int16_t>(scaled >= 32767.0f ? 32767.0f : (scaled <= -32768.0f ? -32768.0f : scaled));
+}
+
 void DelayLines::init(float* buffer, std::size_t frames, float fsHz) {
     line = buffer;
+    narrow = nullptr;
     length = frames;
     fs = fsHz;
     write = 0;
     quiet = frames;
     filterReturn = 0.0f;
+    for (int t = 0; t < delayTapCount; t++) { tapSamples[t] = 1.0f; tapLevel[t] = 0.0f; }
     if (line == nullptr) { length = 0; return; }
     for (std::size_t i = 0; i < length; i++) line[i] = 0.0f;
-    for (int t = 0; t < delayTapCount; t++) { tapSamples[t] = 1.0f; tapLevel[t] = 0.0f; }
 }
 
 void DelayLines::setTap(int tap, float seconds, float level) {
@@ -41,13 +59,14 @@ float DelayLines::process(float in) {
         const std::size_t index = static_cast<std::size_t>(readAt) % length;
         const float frac = readAt - std::floor(readAt);
         const std::size_t next = index + 1 >= length ? 0 : index + 1;
-        summed += (line[index] + frac * (line[next] - line[index])) * tapLevel[t];
+        const float a = read(index);
+        summed += (a + frac * (read(next) - a)) * tapLevel[t];
     }
 
     // the unit's delay is 16-bit: a feedback that runs away clips there rather than growing for ever
     float written = in + summed * feedbackToDelay;
     written = written > 2.0f ? 2.0f : (written < -2.0f ? -2.0f : written);
-    line[write] = written;
+    store(write, written);
     write = write + 1 >= length ? 0 : write + 1;
 
     const bool sounding = written > 1e-6f || written < -1e-6f;

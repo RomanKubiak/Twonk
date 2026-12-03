@@ -1,0 +1,104 @@
+# groovecan mixer
+
+A 16-in, 16-out mixer and effects unit for the hardware synths (Oddy, the Evolvers, XIAO, the
+Prophet VS to come), on a **Teensy 4.1 with PSRAM** and **two stacked 8x8 audio boards**
+([palmerr23/Teensy8x8AudioBoard](https://github.com/palmerr23/Teensy8x8AudioBoard), four
+TLV320AIC3104 codecs each). It is not a USB audio interface. Its outputs go into the Tascam as
+analogue, so the core keeps one audio clock. The core sets it over USB MIDI.
+
+| per input | EQ (low shelf, mid peak, high shelf), compressor, invert, fader, pan, mute, solo, PGA (the codec's analogue gain), four sends (delay, reverb, aux 1, aux 2; before or after the fader) |
+|---|---|
+| buses | stereo delay (10 s in PSRAM, ping-pong, damping, feedback into the reverb), reverb (eight-line FDN), aux 1 and 2 for outboard effects |
+| outputs | each plays any of: main L/R, aux 1/2, the delay or reverb returns, any input before or after its fader |
+| default outputs | 1-2 main, 3-4 aux sends, 5-6 reverb, 7-8 delay, 9-16 inputs 1-8 before their faders (stems) |
+
+## Preparing the two boards
+
+From the board's *Technical Notes* and *Commissioning Notes* (V1.0, 2025):
+
+1. **Address jumpers: the only change the two boards need.** Each board's PCA9546 I2C mux
+   must have its own address. Set it with the three solder jumpers **A0, A1, A2** near the
+   end of the Teensy headers, in the area marked "T4.1 Overhang". Each jumper has three pads:
+   bridge the centre pad to the pair **nearest the Ax label for 0**, or to the opposite pair
+   for 1. The boards come with all three open. Don't leave any open: a floating address pin
+   gives an undefined address.
+
+   | board | A2 | A1 | A0 | mux address | channels |
+   |---|---|---|---|---|---|
+   | first | 0 | 0 | 0 | 0x70 | 1 - 8 |
+   | second | 0 | 0 | **1** | 0x71 | 9 - 16 |
+
+   Channels go by address, lowest first. Which board is on top doesn't matter.
+   **Bridge the jumpers before the Teensy goes on.** On the board that carries the Teensy, a
+   4.1 covers them.
+
+2. **Nothing to cut for 16x16.** The DI/DO 0R jumpers on the back stay as they come; they
+   are only re-routed for boards 3 and 4 (32x32). Both boards share one TDM line: each codec
+   only drives its own slots and goes Hi-Z otherwise. The 47 ohm clock resistors and the
+   3.3k I2C pull-ups (R8, R10) are right for two boards; only four boards would need changes.
+
+3. **Headers.** Use the supplied long-pin 14-pin female headers on both boards so the Teensy
+   signals pass through, and stack on 12 mm x M3 spacers. The 5x2 power header (long-pin
+   female, mounted on the **back**) only needs to pass through if V+/V- are used (the
+   amplified wing boards). The expansion header does not need connecting between boards.
+
+4. **The Teensy 4.1 on the top board.** The board is laid out for it: its extra length lies
+   over the "T4.1 Overhang" area (the address jumpers and the 3.3 V regulator U1).
+   - Leave the 4.1's pins 24-41 **without headers**, or trim them. Pins hanging down there
+     would land on U1 and the jumper pads.
+   - The PSRAM chips on the 4.1's underside sit over that area. With the Teensy in the
+     female headers there is about 8 mm of space and the chips are under 2 mm tall, so they
+     fit. Check that nothing touches before powering up.
+
+5. **Power.** About 100 mA per board plus the Teensy, around 350 mA in all: USB is enough.
+   Use the POWER header (and cut the Teensy's VUSB-VIN pad, as PJRC describes) only with
+   more boards or the -5 V converter loaded.
+
+6. **Polarity.** The board's outputs are phase-reversed (the notes say to swap the output
+   pins). The firmware negates every output instead (`outputsInverted` in `Main.cpp`), so
+   wire the wings as labelled. Inputs run differential (the firmware sets this), even for
+   unbalanced sources, as the notes advise; on single-ended wings leave the negative input
+   pins unconnected.
+
+7. **Build check:** the AMS1117 regulators, the clock buffers under the Teensy and the I2C
+   mux are sometimes fitted rotated on JLCPCB-assembled boards. Check their pin 1 before
+   powering up.
+
+At power-on the serial port (115200) prints `setup: 2 board(s), ...`, and the library lists
+the muxes it found. `1 board(s)` means the address jumpers are the same, or one is open.
+
+## Building
+
+```sh
+mixer/build.sh                                  # host tests (DSP, SysEx) - no board needed
+mixer/build.sh firmware [teensy41|teensy41_48k] # 44.1 kHz by default: the rate the board library was tested at
+mixer/build.sh upload [ENV]                     # flash a Teensy attached here
+mixer/build.sh upload-on atom@groovecan [ENV]   # build here, flash the Teensy on the core
+```
+
+Bring the boards up at 44.1 kHz first. `teensy41_48k` matches the Evolver's rate, but the
+codec library's author lists 48 kHz as implemented and untested. The mixer runs at either.
+
+## Control (USB MIDI, the port named "groovecan mixer")
+
+SysEx `F0 7D 67 6D <command> ... F7`; see [include/Protocol.hpp](include/Protocol.hpp). The
+parameters, their ranges and defaults are in [include/MixerSpec.hpp](include/MixerSpec.hpp),
+shared with the core.
+- **SET** carries a target, a parameter and a 14-bit value, and is echoed back.
+- **DUMP** returns every value.
+- **STORE** keeps the settings in EEPROM for the next power-on.
+- **Meters** come back about 30 times a second: input and output peaks, and each
+  compressor's gain reduction.
+
+Any MIDI controller also works: input *n* listens on MIDI channel *n* for CC 7 (fader),
+CC 10 (pan), CC 91 (reverb send) and CC 93 (delay send).
+
+## Memory
+
+As built (2026-12-03): RAM2 393 KB (the reverb's lines, the work buffers, a short delay used
+when there's no PSRAM), 131 KB free. PSRAM: 3.84 MB for the 10 s stereo delay. Without PSRAM
+the delay is 0.34 s.
+
+This 4.1's **second PSRAM chip is faulty**. The delay fits on the first chip (a
+`static_assert` keeps it below 8 MB) and is tested at power-on: if the test fails, the short
+delay in RAM2 is used instead.

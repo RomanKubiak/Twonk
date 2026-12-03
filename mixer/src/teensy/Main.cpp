@@ -1,0 +1,278 @@
+/// @file
+/// @brief Teensy 4.1 entry point: the groovecan mixer on two stacked 8x8 audio boards.
+///
+/// 16 inputs and 16 outputs over one TDM link (pins 7 out, 8 in, 20 LRCLK, 21 BCLK, 23 MCLK;
+/// 22 resets the codecs; I2C on 18/19 reaches them through each board's PCA9546 mux). The board
+/// with the lower mux address carries channels 1 - 8. The mixer (Mixer.hpp) runs in the audio
+/// interrupt; settings arrive as SysEx over USB MIDI (Protocol.hpp), meters go back, and STORE
+/// keeps them in EEPROM for the next power-on. The delay's memory is PSRAM (10 s stereo).
+// The corrected TDM objects first: they share their include guards with the stock ones in
+// Audio.h, so whichever comes first is the one built (the library's own examples do this)
+#include "output_tdmA.h"
+#include "input_tdmA.h"
+
+#include <Arduino.h>
+#include <Audio.h>
+#include <EEPROM.h>
+#include <Wire.h>
+
+#include "control_tlv320aic3104.h"
+
+#include "Mixer.hpp"
+#include "Protocol.hpp"
+
+extern "C" uint8_t external_psram_size;   // MB of PSRAM found at start-up (the core's startup.c)
+
+namespace {
+
+constexpr int codecs = 8;   // four per board, two boards
+constexpr float sampleRate = AUDIO_SAMPLE_RATE_EXACT;
+constexpr std::size_t psramDelayFrames = static_cast<std::size_t>(10 * 48000);   // 10 s at up to 48 kHz
+constexpr std::size_t fallbackDelayFrames = 16384;                                 // without PSRAM
+/// The board's outputs come out phase-reversed (its notes say to swap the output pins): put
+/// right here, so the wings are wired as labelled.
+constexpr bool outputsInverted = true;
+
+/// @brief The mixer as an audio library object: 16 blocks in, 16 out.
+class MixerNode : public AudioStream {
+public:
+    MixerNode() : AudioStream(gmix::inputCount, queue) {}
+    gmix::Mixer* mixer = nullptr;   ///< nothing is mixed until it is set (setup() fills it first)
+    void update() override
+    {
+        audio_block_t* in[gmix::inputCount];
+        for (int i = 0; i < gmix::inputCount; ++i) in[i] = receiveReadOnly(i);
+        if (mixer) {
+            for (int c = 0; c < gmix::inputCount; ++c)
+                for (int i = 0; i < AUDIO_BLOCK_SAMPLES; ++i) inF[c][i] = in[c] ? in[c]->data[i] * (1.0f / 32768.0f) : 0.0f;
+            const float* ip[gmix::inputCount];
+            float* op[gmix::outputCount];
+            for (int c = 0; c < gmix::inputCount; ++c) ip[c] = inF[c];
+            for (int o = 0; o < gmix::outputCount; ++o) op[o] = outF[o];
+            mixer->process(ip, op, AUDIO_BLOCK_SAMPLES);
+            for (int o = 0; o < gmix::outputCount; ++o) {
+                audio_block_t* b = allocate();
+                if (!b) continue;
+                for (int i = 0; i < AUDIO_BLOCK_SAMPLES; ++i) {
+                    const float v = outF[o][i] * (outputsInverted ? -32768.0f : 32768.0f);
+                    b->data[i] = static_cast<int16_t>(v > 32767.0f ? 32767 : (v < -32768.0f ? -32768 : v));
+                }
+                transmit(b, o);
+                release(b);
+            }
+        }
+        for (auto* b : in) if (b) release(b);
+    }
+private:
+    audio_block_t* queue[gmix::inputCount];
+    float inF[gmix::inputCount][AUDIO_BLOCK_SAMPLES];
+    float outF[gmix::outputCount][AUDIO_BLOCK_SAMPLES];
+};
+
+AudioInputTDM_A tdmIn;
+MixerNode node;
+AudioOutputTDM_A tdmOut;
+AudioConnection* cords[gmix::inputCount + gmix::outputCount];
+AudioControlTLV320AIC3104 aic(codecs, true, AICMODE_TDM, static_cast<long>(sampleRate));
+
+DMAMEM gmix::Mixer mixer;   // 200 KB (the reverb's lines): OCRAM
+/// On the first PSRAM chip only (it starts at 0x70000000; the 3.84 MB fit in its 8 MB): this
+/// Teensy's second chip fails, so nothing goes past 0x70800000 however much the core reports.
+EXTMEM float psramDelay[2][psramDelayFrames];
+static_assert(sizeof(psramDelay) <= (8u << 20), "the delay must stay on the first PSRAM chip");
+DMAMEM float fallbackDelay[2][fallbackDelayFrames];
+
+int boards = 0;
+bool fromEeprom = false;
+std::size_t delayFrames = 0;
+
+/// @brief Whether the delay's PSRAM holds what is written: a pattern every 64 bytes, the cache
+///        flushed so it is read back from the chip. A bad chip then costs the long delay, not
+///        a delay full of noise.
+bool psramWorks()
+{
+    auto* words = reinterpret_cast<volatile std::uint32_t*>(psramDelay);
+    const std::size_t count = sizeof(psramDelay) / 4;
+    for (std::size_t i = 0; i < count; i += 16) words[i] = static_cast<std::uint32_t>(i * 2654435761u);
+    arm_dcache_flush_delete(psramDelay, sizeof(psramDelay));
+    for (std::size_t i = 0; i < count; i += 16)
+        if (words[i] != static_cast<std::uint32_t>(i * 2654435761u)) return false;
+    return true;
+}
+
+// --- EEPROM: a magic word, then every parameter's 14-bit value in a fixed order --------------
+constexpr std::uint32_t eepromMagic = 0x474D3031;   // "GM01"
+
+template <typename F> void eachParam(F f)
+{
+    for (int ch = 0; ch < gmix::inputCount; ++ch)
+        for (int p = 0; p < gmix::inputParamCount; ++p) f(static_cast<std::uint8_t>(gmix::targetInput + ch), static_cast<std::uint8_t>(p));
+    for (int p = 0; p < gmix::delayParamCount; ++p) f(gmix::targetDelay, static_cast<std::uint8_t>(p));
+    for (int p = 0; p < gmix::reverbParamCount; ++p) f(gmix::targetReverb, static_cast<std::uint8_t>(p));
+    for (int p = 0; p < gmix::masterParamCount; ++p) f(gmix::targetMaster, static_cast<std::uint8_t>(p));
+    for (int o = 0; o < gmix::outputCount; ++o)
+        for (int p = 0; p < gmix::outputParamCount; ++p) f(static_cast<std::uint8_t>(gmix::targetOutput + o), static_cast<std::uint8_t>(p));
+}
+
+void storeSettings()
+{
+    int at = 0;
+    EEPROM.put(at, eepromMagic);
+    at += 4;
+    eachParam([&](std::uint8_t t, std::uint8_t i) {
+        const auto v = static_cast<std::uint16_t>(mixer.raw(t, i));
+        std::uint16_t old;
+        EEPROM.get(at, old);
+        if (old != v) EEPROM.put(at, v);   // only what changed: the flash wears
+        at += 2;
+    });
+}
+
+bool loadSettings()   // before the audio runs the mixer: applied directly
+{
+    std::uint32_t magic = 0;
+    EEPROM.get(0, magic);
+    if (magic != eepromMagic) return false;
+    int at = 4;
+    eachParam([&](std::uint8_t t, std::uint8_t i) {
+        std::uint16_t v;
+        EEPROM.get(at, v);
+        mixer.apply(t, i, v);
+        at += 2;
+    });
+    return true;
+}
+
+// --- the codecs' own settings ----------------------------------------------------------------
+
+/// @brief Input @p ch's PGA (the codec's analogue gain) to what the mixer holds for it.
+void applyPga(int ch)
+{
+    const float db = gmix::toValue(gmix::inputParams[gmix::inPga], mixer.raw(static_cast<std::uint8_t>(ch), gmix::inPga));
+    aic.gain(db, static_cast<int8_t>(ch & 1), static_cast<int8_t>(ch / 2));   // channel 0 left, 1 right; codec = pair
+}
+
+// --- MIDI --------------------------------------------------------------------------------------
+
+void sendSysEx(const std::uint8_t* bytes, std::size_t n) { usbMIDI.sendSysEx(static_cast<uint32_t>(n), bytes, true); }
+
+void sendStatus()
+{
+    gmix::proto::Status s;
+    s.boards = static_cast<std::uint8_t>(boards);
+    s.kHz = static_cast<std::uint8_t>(std::lround(sampleRate / 1000.0f));
+    s.cpu = static_cast<std::uint8_t>(std::min(127.0f, AudioProcessorUsageMax()));
+    s.psramMb = static_cast<std::uint8_t>(std::min<int>(127, external_psram_size));
+    s.stored = fromEeprom ? 1 : 0;
+    std::uint8_t buf[16];
+    sendSysEx(buf, gmix::proto::buildStatus(buf, s));
+}
+
+void setParam(std::uint8_t target, std::uint8_t index, int raw, bool echo)
+{
+    if (!gmix::spec(target, index)) return;
+    mixer.post(target, index, raw);
+    if (target < gmix::inputCount && index == gmix::inPga) {   // hardware: straight to the codec
+        // the mixer's copy changes at its next block; the codec reads the value posted
+        const float db = gmix::toValue(gmix::inputParams[gmix::inPga], raw);
+        aic.gain(db, static_cast<int8_t>(target & 1), static_cast<int8_t>(target / 2));
+    }
+    if (echo) {
+        std::uint8_t buf[12];
+        sendSysEx(buf, gmix::proto::buildSet(buf, target, index, raw));
+    }
+}
+
+void onSysEx(const uint8_t* data, uint16_t length, bool complete)
+{
+    if (!complete) return;   // the messages are short: one piece each
+    gmix::proto::Message m;
+    if (!gmix::proto::parse(data, length, m)) return;
+    switch (m.command) {
+        case gmix::proto::set: setParam(m.target, m.index, m.raw, true); break;
+        case gmix::proto::dump: {
+            std::uint8_t buf[12];
+            eachParam([&](std::uint8_t t, std::uint8_t i) { sendSysEx(buf, gmix::proto::buildSet(buf, t, i, mixer.raw(t, i))); });
+            sendStatus();
+            break;
+        }
+        case gmix::proto::store: storeSettings(); fromEeprom = true; sendStatus(); break;
+        case gmix::proto::hello: sendStatus(); break;
+        default: break;
+    }
+}
+
+/// Hands-on control from any MIDI controller: input n on MIDI channel n.
+void onControlChange(uint8_t channel, uint8_t cc, uint8_t value)
+{
+    const auto target = static_cast<std::uint8_t>((channel - 1) & 15);
+    const int raw = value * gmix::rawMax / 127;
+    switch (cc) {
+        case 7: setParam(target, gmix::inGain, raw, true); break;
+        case 10: setParam(target, gmix::inPan, raw, true); break;
+        case 91: setParam(target, gmix::inSendReverb, raw, true); break;
+        case 93: setParam(target, gmix::inSendDelay, raw, true); break;
+        default: break;
+    }
+}
+
+}  // namespace
+
+void setup()
+{
+    AudioMemory(64);   // 16 in + 16 out + the TDM drivers' own
+    Serial.begin(115200);
+
+    // the delay on PSRAM when there is some (a chip the core found at start-up)
+    float* dl = fallbackDelay[0];
+    float* dr = fallbackDelay[1];
+    delayFrames = fallbackDelayFrames;
+    const bool psramOk = external_psram_size >= 8 && psramWorks();
+    if (!psramOk && external_psram_size >= 8) Serial.println("setup: PSRAM failed its test - the short delay instead");
+    if (psramOk) {
+        dl = psramDelay[0];
+        dr = psramDelay[1];
+        delayFrames = psramDelayFrames;
+    }
+    mixer.init(sampleRate, dl, dr, delayFrames);   // clears the delay memory, sets every default
+    fromEeprom = loadSettings();
+
+    Wire.begin();
+    Wire.setClock(400000);
+    boards = aic.begin();   // resets the codecs and muxes (pin 22), finds the boards
+    aic.listMuxes();
+    aic.inputMode(AIC_DIFF);   // differential for single-ended sources too: the board notes say so
+    if (!aic.enable()) Serial.println("setup: a codec did not answer");
+    aic.volume(1.0f, CH_BOTH, AIC_ALL_CODECS);   // enable() leaves the DACs muted; levels are the mixer's
+    aic.adcHPF(10);                               // DC out of the inputs (10 Hz)
+    for (int ch = 0; ch < gmix::inputCount; ++ch) applyPga(ch);
+
+    for (int i = 0; i < gmix::inputCount; ++i) cords[i] = new AudioConnection(tdmIn, i, node, i);
+    for (int o = 0; o < gmix::outputCount; ++o) cords[gmix::inputCount + o] = new AudioConnection(node, o, tdmOut, o);
+    node.mixer = &mixer;   // from here the interrupt mixes
+
+    usbMIDI.setHandleSystemExclusive(onSysEx);
+    usbMIDI.setHandleControlChange(onControlChange);
+    Serial.printf("setup: %d board(s), %.0f Hz, psram %u MB, delay %.1f s, settings %s\n", boards, static_cast<double>(sampleRate),
+                  static_cast<unsigned>(external_psram_size), static_cast<double>(delayFrames) / sampleRate,
+                  fromEeprom ? "from EEPROM" : "defaults");
+}
+
+void loop()
+{
+    while (usbMIDI.read()) {}
+
+    static elapsedMillis meterClock, statusClock;
+    if (meterClock >= 33) {   // the meters, about 30 a second
+        meterClock = 0;
+        float in[16], out[16], gr[16];
+        for (int i = 0; i < 16; ++i) { in[i] = mixer.inputPeak(i); out[i] = mixer.outputPeak(i); gr[i] = mixer.gainReduction(i); }
+        std::uint8_t buf[gmix::proto::metersLength];
+        sendSysEx(buf, gmix::proto::buildMeters(buf, in, out, gr));
+    }
+    if (statusClock >= 5000) {
+        statusClock = 0;
+        Serial.printf("cpu %.1f%% max %.1f%%  blocks %d/%d  boards %d\n", static_cast<double>(AudioProcessorUsage()),
+                      static_cast<double>(AudioProcessorUsageMax()), AudioMemoryUsage(), AudioMemoryUsageMax(), boards);
+    }
+}

@@ -105,6 +105,36 @@ int main()
         ck("Exp/Lin Env 1: all three envelopes linear", p.filterEnv.linear && p.vcaEnv.linear && p.env3.linear);
     }
 
+    // --- the delay on 16-bit memory (a Teensy 4.0, no PSRAM): the same echoes as on float -------
+    {
+        static float wide[60000];
+        static std::int16_t narrow[60000];
+        DelayLines a, b;
+        a.init(wide, 60000, 48000.0f);
+        b.init(narrow, 60000, 48000.0f);
+        for (DelayLines* d : {&a, &b}) {
+            d->setTap(0, 1.0f, 0.8f);    // the hardware's longest
+            d->setTap(1, 0.25f, 0.5f);
+            d->setFeedback(0.6f, 0.0f);
+        }
+        double err = 0.0, sig = 0.0;
+        int firstEcho = -1;
+        for (int i = 0; i < 4 * 48000; ++i) {
+            const float x = i < 2400 ? 0.7f * std::sin(6.2831853f * 440.0f * static_cast<float>(i) / 48000.0f) : 0.0f;
+            const float ya = a.process(x), yb = b.process(x);
+            err += (ya - yb) * (ya - yb);
+            sig += ya * ya;
+            if (firstEcho < 0 && std::fabs(yb) > 0.05f) firstEcho = i;
+        }
+        const double snr = 10.0 * std::log10(sig / (err + 1e-30));
+        std::printf("16-bit delay against float: %.1f dB apart, first echo at %d samples\n", snr, firstEcho);
+        ck("16-bit delay: within 60 dB of the float line (16 bits over +-2)", snr > 60.0);
+        ck("16-bit delay: the 250 ms tap comes first", firstEcho >= 11990 && firstEcho < 12100);
+        ck("16-bit delay: a second of line holds a 1 s tap", !b.idle());
+        for (int i = 0; i < 20 * 48000; ++i) b.process(0.0f);
+        ck("16-bit delay: empties to idle", b.idle());
+    }
+
     std::printf(fails ? "\n%d FAILED\n" : "\nall passed\n", fails);
     return fails ? 1 : 0;
 }
