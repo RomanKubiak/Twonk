@@ -299,6 +299,51 @@ int main()
         CHECK(false);
     }
 
+    // the prophet module (prophet/): every VS parameter's NRPN gives back its value through the
+    // firmware's slider rule, and an edit-buffer dump lands on every parameter. The vector is
+    // written with the panel by prophet/tools/vs_ctrlr.cpp, from upstream's own dump code.
+    if (const auto vs = ctrlr::load("../../ctrlr6/prophet-vs/prophet-vs.json", error)) {
+        CHECK(vs->port == "prophet" && vs->banks == 2 && vs->bankCc == 32 && vs->programs == 100);
+        CHECK((build(*vs, "set_volume", 100, 3) == Messages{{0xB2, 99, 16}, {0xB2, 98, 0}, {0xB2, 6, 100}}));
+        std::ifstream f("prophet-vs-dump.txt");
+        Bytes dump;
+        std::string line;
+        std::getline(f, line);
+        for (std::size_t i = 0; i + 1 < line.size(); i += 3) dump.push_back(static_cast<unsigned char>(std::stoi(line.substr(i, 2), nullptr, 16)));
+        CHECK(dump.size() == 169 && dump[0] == 0xF0 && dump.back() == 0xF7);
+        FakeHost host(*vs);
+        std::string why;
+        vs->run(vs->onSysex, host, dump, &why);
+        if (!why.empty()) std::printf("  %s\n", why.c_str());
+        CHECK(host.values["program"] == dump[3] && !host.lines[0].empty());
+        int params = 0, wrongDump = 0, wrongSend = 0;
+        std::string id;
+        int want = 0, number = 0, n = 0;
+        while (f >> id >> want >> number >> n) {
+            ++params;
+            if (!host.updated.count(id) || host.updated[id] != want) {
+                if (++wrongDump < 5) std::printf("  prophet-vs %s: dump gives %d, want %d\n", id.c_str(), host.updated.count(id) ? host.updated[id] : -1, want);
+            }
+            for (int v = 0; v < n; ++v) {
+                const Messages m = build(*vs, id, v, 1);
+                const bool shape = m.size() == 4 && m[0] == Bytes{0xB0, 99, static_cast<unsigned char>(number >> 7)} &&
+                                   m[1] == Bytes{0xB0, 98, static_cast<unsigned char>(number & 127)} && m[2].size() == 3 && m[2][1] == 38 &&
+                                   m[3].size() == 3 && m[3][1] == 6;
+                const int pos = shape ? (m[3][2] << 1) | (m[2][2] >> 6) : -1;
+                if (!shape || ((pos * n) >> 8) != v)   // the firmware: value = minimum + position * n / 256
+                    if (++wrongSend < 5) std::printf("  prophet-vs %s = %d sends position %d\n", id.c_str(), v, pos);
+            }
+        }
+        std::printf("prophet-vs: %d parameters, %d read wrong from the dump, %d sent wrong\n", params, wrongDump, wrongSend);
+        CHECK(params >= 140 && wrongDump == 0 && wrongSend == 0);
+        host.sent.clear();
+        vs->run(vs->onLoad, host, 0);   // asks the module to send its changes, then for its edit buffer
+        CHECK((host.sent == Messages{{0xB0, 99, 16}, {0xB0, 98, 10}, {0xB0, 6, 3}, {0xF0, 0x01, 0x00, 0x7E, 0xF7}}));
+    } else {
+        std::printf("  %s\n", error.c_str());
+        CHECK(false);
+    }
+
     // the odyssey board: every value of every parameter goes as the firmware's own sysexSet
     // builds it - so the device file cannot drift from Proto.hpp and ParamInfo.hpp
     if (const auto oddy = ctrlr::load("../../ctrlr6/oddy/oddy.json", error)) {

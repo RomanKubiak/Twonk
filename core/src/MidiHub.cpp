@@ -42,6 +42,7 @@ struct Pending {
 /// control thread, read by the choosers on the same thread.
 std::array<std::string, MidiHub::maxDevices> deviceLabels;
 std::array<bool, MidiHub::maxDevices> deviceOut{};
+std::array<std::string, MidiHub::maxDevices> devicePorts;   ///< each slot's port name
 std::array<std::string, 4> extLabels;   ///< the EXT A-D ports an old setup chose
 
 std::string lower(std::string s)
@@ -244,6 +245,20 @@ std::vector<int> MidiHub::outputChoices(int current)
     return out;
 }
 
+int MidiHub::deviceNamed(const std::string& fragment, std::string* port)
+{
+    if (fragment.empty()) return off;
+    const std::string want = lower(fragment);
+    for (int s = 0; s < maxDevices; ++s) {
+        const std::size_t i = static_cast<std::size_t>(s);
+        if (!deviceOut[i]) continue;
+        if (lower(devicePorts[i]).find(want) == std::string::npos && lower(deviceLabels[i]).find(want) == std::string::npos) continue;
+        if (port) *port = devicePorts[i];
+        return device0 + s;
+    }
+    return off;
+}
+
 void MidiHub::refreshDevices()
 {
     for (int s = 0; s < maxDevices; ++s) {
@@ -253,6 +268,7 @@ void MidiHub::refreshDevices()
         std::string label = !custom.empty() ? custom : name.empty() ? "DEV " + std::to_string(s + 1) : displayName(name);
         for (char& c : label) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
         deviceLabels[static_cast<std::size_t>(s)] = label;
+        devicePorts[static_cast<std::size_t>(s)] = name;
         const bool clock = deviceOut[static_cast<std::size_t>(s)] && impl->prefs.get(deviceKey(s, ".clock")) == "1";
         impl->clockForced[static_cast<std::size_t>(device0 + s)].store(clock, std::memory_order_relaxed);
         const std::size_t d = static_cast<std::size_t>(device0 + s);

@@ -1,0 +1,7 @@
+build/
+build-host/
+# your own Prophet VS ROM, Behringer Pro VS Mini firmware, .syx banks (see roms/README.md)
+roms/*
+!roms/README.md
+test/test_prophet
+test/vs_ctrlr

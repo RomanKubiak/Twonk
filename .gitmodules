@@ -10,3 +10,6 @@
 [submodule "core/third_party/open303"]
 	path = core/third_party/open303
 	url = https://github.com/RobinSchmidt/Open303
+[submodule "prophet/upstream"]
+	path = prophet/upstream
+	url = https://github.com/Michi71/PicoVintageSynthCollection.git

@@ -1,0 +1,479 @@
+{
+  "format": "ctrlr6", "version": 1,
+  "_generated": "by prophet/tools/vs_ctrlr.cpp from upstream PicoFaceVS's vs_params.cpp - edit that, not this",
+  "device": { "id": "prophet-vs", "name": "Prophet VS", "manufacturer": "Sequential Circuits (groovecan RP2350 module)",
+              "model": "Prophet VS (PicoFaceVS engine)", "channel": 1, "programs": 100, "banks": 2, "bankCc": 32,
+              "port": "prophet" },
+  "midi": { "parameters": [
+    { "id": "osc_wave_a", "name": "OSC Wave A", "type": "sysex", "number": 0, "min": 0, "max": 127, "default": 32, "display": "return vsWave(value)", "script": "return vsNrpn(value, channel, number, 128)" },
+    { "id": "osc_wave_b", "name": "OSC Wave B", "type": "sysex", "number": 1, "min": 0, "max": 127, "default": 33, "display": "return vsWave(value)", "script": "return vsNrpn(value, channel, number, 128)" },
+    { "id": "osc_wave_c", "name": "OSC Wave C", "type": "sysex", "number": 2, "min": 0, "max": 127, "default": 34, "display": "return vsWave(value)", "script": "return vsNrpn(value, channel, number, 128)" },
+    { "id": "osc_wave_d", "name": "OSC Wave D", "type": "sysex", "number": 3, "min": 0, "max": 127, "default": 35, "display": "return vsWave(value)", "script": "return vsNrpn(value, channel, number, 128)" },
+    { "id": "osc_coarse_a", "name": "OSC Coarse A", "type": "sysex", "number": 4, "min": 0, "max": 24, "default": 0, "script": "return vsNrpn(value, channel, number, 25)" },
+    { "id": "osc_fine_a", "name": "OSC Fine A", "type": "sysex", "number": 8, "min": 0, "max": 99, "default": 0, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "osc_coarse_b", "name": "OSC Coarse B", "type": "sysex", "number": 5, "min": 0, "max": 24, "default": 0, "script": "return vsNrpn(value, channel, number, 25)" },
+    { "id": "osc_fine_b", "name": "OSC Fine B", "type": "sysex", "number": 9, "min": 0, "max": 99, "default": 0, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "osc_coarse_c", "name": "OSC Coarse C", "type": "sysex", "number": 6, "min": 0, "max": 24, "default": 0, "script": "return vsNrpn(value, channel, number, 25)" },
+    { "id": "osc_fine_c", "name": "OSC Fine C", "type": "sysex", "number": 10, "min": 0, "max": 99, "default": 0, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "osc_coarse_d", "name": "OSC Coarse D", "type": "sysex", "number": 7, "min": 0, "max": 24, "default": 0, "script": "return vsNrpn(value, channel, number, 25)" },
+    { "id": "osc_fine_d", "name": "OSC Fine D", "type": "sysex", "number": 11, "min": 0, "max": 99, "default": 0, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "filter_cutoff", "name": "FILTER Cutoff", "type": "sysex", "number": 12, "min": 0, "max": 99, "default": 99, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "filter_reso", "name": "FILTER Reso", "type": "sysex", "number": 13, "min": 0, "max": 99, "default": 0, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "filter_env_amt", "name": "FILTER Env Amt", "type": "sysex", "number": 14, "min": 0, "max": 99, "default": 0, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "filter_env_rate_1", "name": "FILTER ENV Rate 1", "type": "sysex", "number": 30, "min": 0, "max": 99, "default": 0, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "filter_env_rate_2", "name": "FILTER ENV Rate 2", "type": "sysex", "number": 31, "min": 0, "max": 99, "default": 0, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "filter_env_rate_3", "name": "FILTER ENV Rate 3", "type": "sysex", "number": 32, "min": 0, "max": 99, "default": 0, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "filter_env_rate_4", "name": "FILTER ENV Rate 4", "type": "sysex", "number": 33, "min": 0, "max": 99, "default": 0, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "filter_env_rate_4a", "name": "FILTER ENV Rate 4A", "type": "sysex", "number": 34, "min": 0, "max": 99, "default": 0, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "filter_env_level_0", "name": "FILTER ENV Level 0", "type": "sysex", "number": 35, "min": 0, "max": 99, "default": 0, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "filter_env_level_1", "name": "FILTER ENV Level 1", "type": "sysex", "number": 36, "min": 0, "max": 99, "default": 0, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "filter_env_level_2", "name": "FILTER ENV Level 2", "type": "sysex", "number": 37, "min": 0, "max": 99, "default": 0, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "filter_env_level_3", "name": "FILTER ENV Level 3", "type": "sysex", "number": 38, "min": 0, "max": 99, "default": 0, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "filter_env_level_4", "name": "FILTER ENV Level 4", "type": "sysex", "number": 39, "min": 0, "max": 99, "default": 0, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "filter_env_loop", "name": "FILTER ENV Loop", "type": "sysex", "number": 40, "min": 0, "max": 6, "default": 0, "options": ["Off", "0>3", "1>3", "2>3", "0<>3", "1<>3", "2<>3"], "script": "return vsNrpn(value, channel, number, 7)" },
+    { "id": "filter_env_repeat", "name": "FILTER ENV Repeat", "type": "sysex", "number": 41, "min": 0, "max": 7, "default": 0, "script": "return vsNrpn(value, channel, number, 8)" },
+    { "id": "amp_env_rate_1", "name": "AMP ENV Rate 1", "type": "sysex", "number": 19, "min": 0, "max": 99, "default": 0, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "amp_env_rate_2", "name": "AMP ENV Rate 2", "type": "sysex", "number": 20, "min": 0, "max": 99, "default": 0, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "amp_env_rate_3", "name": "AMP ENV Rate 3", "type": "sysex", "number": 21, "min": 0, "max": 99, "default": 0, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "amp_env_rate_4", "name": "AMP ENV Rate 4", "type": "sysex", "number": 22, "min": 0, "max": 99, "default": 0, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "amp_env_rate_4a", "name": "AMP ENV Rate 4A", "type": "sysex", "number": 23, "min": 0, "max": 99, "default": 0, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "amp_env_vca_lvl", "name": "AMP ENV VCA Lvl", "type": "sysex", "number": 69, "min": 0, "max": 99, "default": 80, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "amp_env_level_0", "name": "AMP ENV Level 0", "type": "sysex", "number": 24, "min": 0, "max": 99, "default": 99, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "amp_env_level_1", "name": "AMP ENV Level 1", "type": "sysex", "number": 25, "min": 0, "max": 99, "default": 99, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "amp_env_level_2", "name": "AMP ENV Level 2", "type": "sysex", "number": 26, "min": 0, "max": 99, "default": 99, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "amp_env_level_3", "name": "AMP ENV Level 3", "type": "sysex", "number": 27, "min": 0, "max": 99, "default": 99, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "amp_env_loop", "name": "AMP ENV Loop", "type": "sysex", "number": 28, "min": 0, "max": 6, "default": 0, "options": ["Off", "0>3", "1>3", "2>3", "0<>3", "1<>3", "2<>3"], "script": "return vsNrpn(value, channel, number, 7)" },
+    { "id": "amp_env_repeat", "name": "AMP ENV Repeat", "type": "sysex", "number": 29, "min": 0, "max": 7, "default": 0, "script": "return vsNrpn(value, channel, number, 8)" },
+    { "id": "mix_env_rate_1", "name": "MIX ENV Rate 1", "type": "sysex", "number": 42, "min": 0, "max": 99, "default": 0, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "mix_env_rate_2", "name": "MIX ENV Rate 2", "type": "sysex", "number": 43, "min": 0, "max": 99, "default": 0, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "mix_env_rate_3", "name": "MIX ENV Rate 3", "type": "sysex", "number": 44, "min": 0, "max": 99, "default": 0, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "mix_env_rate_4", "name": "MIX ENV Rate 4", "type": "sysex", "number": 45, "min": 0, "max": 99, "default": 0, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "mix_env_rate_4a", "name": "MIX ENV Rate 4A", "type": "sysex", "number": 46, "min": 0, "max": 99, "default": 0, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "mix_env_x_0", "name": "MIX ENV X 0", "type": "sysex", "number": 47, "min": 0, "max": 127, "default": 64, "center": 64, "script": "return vsNrpn(value, channel, number, 128)" },
+    { "id": "mix_env_y_0", "name": "MIX ENV Y 0", "type": "sysex", "number": 48, "min": 0, "max": 127, "default": 64, "center": 64, "script": "return vsNrpn(value, channel, number, 128)" },
+    { "id": "mix_env_x_1", "name": "MIX ENV X 1", "type": "sysex", "number": 49, "min": 0, "max": 127, "default": 64, "center": 64, "script": "return vsNrpn(value, channel, number, 128)" },
+    { "id": "mix_env_y_1", "name": "MIX ENV Y 1", "type": "sysex", "number": 50, "min": 0, "max": 127, "default": 64, "center": 64, "script": "return vsNrpn(value, channel, number, 128)" },
+    { "id": "mix_env_x_2", "name": "MIX ENV X 2", "type": "sysex", "number": 51, "min": 0, "max": 127, "default": 64, "center": 64, "script": "return vsNrpn(value, channel, number, 128)" },
+    { "id": "mix_env_y_2", "name": "MIX ENV Y 2", "type": "sysex", "number": 52, "min": 0, "max": 127, "default": 64, "center": 64, "script": "return vsNrpn(value, channel, number, 128)" },
+    { "id": "mix_env_x_3", "name": "MIX ENV X 3", "type": "sysex", "number": 53, "min": 0, "max": 127, "default": 64, "center": 64, "script": "return vsNrpn(value, channel, number, 128)" },
+    { "id": "mix_env_y_3", "name": "MIX ENV Y 3", "type": "sysex", "number": 54, "min": 0, "max": 127, "default": 64, "center": 64, "script": "return vsNrpn(value, channel, number, 128)" },
+    { "id": "mix_env_x_4", "name": "MIX ENV X 4", "type": "sysex", "number": 55, "min": 0, "max": 127, "default": 64, "center": 64, "script": "return vsNrpn(value, channel, number, 128)" },
+    { "id": "mix_env_y_4", "name": "MIX ENV Y 4", "type": "sysex", "number": 56, "min": 0, "max": 127, "default": 64, "center": 64, "script": "return vsNrpn(value, channel, number, 128)" },
+    { "id": "mix_env_loop", "name": "MIX ENV Loop", "type": "sysex", "number": 57, "min": 0, "max": 6, "default": 0, "options": ["Off", "0>3", "1>3", "2>3", "0<>3", "1<>3", "2<>3"], "script": "return vsNrpn(value, channel, number, 7)" },
+    { "id": "mix_env_repeat", "name": "MIX ENV Repeat", "type": "sysex", "number": 58, "min": 0, "max": 7, "default": 0, "script": "return vsNrpn(value, channel, number, 8)" },
+    { "id": "lfo_1_shape", "name": "LFO 1 Shape", "type": "sysex", "number": 15, "min": 0, "max": 4, "default": 0, "options": ["Tri", "Square", "Saw", "Ramp", "Random"], "script": "return vsNrpn(value, channel, number, 5)" },
+    { "id": "lfo_1_rate", "name": "LFO 1 Rate", "type": "sysex", "number": 17, "min": 0, "max": 99, "default": 60, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "lfo_1_amount", "name": "LFO 1 Amount", "type": "sysex", "number": 96, "min": 0, "max": 99, "default": 0, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "lfo_1_freq_a", "name": "LFO 1 Freq A", "type": "sysex", "number": 128, "min": 0, "max": 1, "default": 1, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "lfo_1_freq_b", "name": "LFO 1 Freq B", "type": "sysex", "number": 129, "min": 0, "max": 1, "default": 1, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "lfo_1_freq_c", "name": "LFO 1 Freq C", "type": "sysex", "number": 130, "min": 0, "max": 1, "default": 1, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "lfo_1_freq_d", "name": "LFO 1 Freq D", "type": "sysex", "number": 131, "min": 0, "max": 1, "default": 1, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "lfo_1_filter", "name": "LFO 1 Filter", "type": "sysex", "number": 132, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "lfo_1_mix_a_c", "name": "LFO 1 Mix A-C", "type": "sysex", "number": 133, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "lfo_1_mix_b_d", "name": "LFO 1 Mix B-D", "type": "sysex", "number": 134, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "lfo_1_lfo2_rate", "name": "LFO 1 LFO2 Rate", "type": "sysex", "number": 135, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "lfo_1_lfo2_amt", "name": "LFO 1 LFO2 Amt", "type": "sysex", "number": 136, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "lfo_1_pan", "name": "LFO 1 Pan", "type": "sysex", "number": 137, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "lfo_2_shape", "name": "LFO 2 Shape", "type": "sysex", "number": 16, "min": 0, "max": 4, "default": 0, "options": ["Tri", "Square", "Saw", "Ramp", "Random"], "script": "return vsNrpn(value, channel, number, 5)" },
+    { "id": "lfo_2_rate", "name": "LFO 2 Rate", "type": "sysex", "number": 18, "min": 0, "max": 99, "default": 60, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "lfo_2_amount", "name": "LFO 2 Amount", "type": "sysex", "number": 97, "min": 0, "max": 99, "default": 0, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "lfo_2_freq_a", "name": "LFO 2 Freq A", "type": "sysex", "number": 144, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "lfo_2_freq_b", "name": "LFO 2 Freq B", "type": "sysex", "number": 145, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "lfo_2_freq_c", "name": "LFO 2 Freq C", "type": "sysex", "number": 146, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "lfo_2_freq_d", "name": "LFO 2 Freq D", "type": "sysex", "number": 147, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "lfo_2_filter", "name": "LFO 2 Filter", "type": "sysex", "number": 148, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "lfo_2_mix_a_c", "name": "LFO 2 Mix A-C", "type": "sysex", "number": 149, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "lfo_2_mix_b_d", "name": "LFO 2 Mix B-D", "type": "sysex", "number": 150, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "lfo_2_lfo1_rate", "name": "LFO 2 LFO1 Rate", "type": "sysex", "number": 151, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "lfo_2_lfo1_amt", "name": "LFO 2 LFO1 Amt", "type": "sysex", "number": 152, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "lfo_2_pan", "name": "LFO 2 Pan", "type": "sysex", "number": 153, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "pressure_amount", "name": "PRESSURE Amount", "type": "sysex", "number": 98, "min": 0, "max": 198, "default": 99, "center": 99, "script": "return vsNrpn(value, channel, number, 199)" },
+    { "id": "pressure_freq_a", "name": "PRESSURE Freq A", "type": "sysex", "number": 160, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "pressure_freq_b", "name": "PRESSURE Freq B", "type": "sysex", "number": 161, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "pressure_freq_c", "name": "PRESSURE Freq C", "type": "sysex", "number": 162, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "pressure_freq_d", "name": "PRESSURE Freq D", "type": "sysex", "number": 163, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "pressure_filter", "name": "PRESSURE Filter", "type": "sysex", "number": 164, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "pressure_mix_a_c", "name": "PRESSURE Mix A-C", "type": "sysex", "number": 165, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "pressure_mix_b_d", "name": "PRESSURE Mix B-D", "type": "sysex", "number": 166, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "pressure_lfo1_rate", "name": "PRESSURE LFO1 Rate", "type": "sysex", "number": 167, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "pressure_lfo1_amt", "name": "PRESSURE LFO1 Amt", "type": "sysex", "number": 168, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "pressure_lfo2_rate", "name": "PRESSURE LFO2 Rate", "type": "sysex", "number": 169, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "pressure_lfo2_amt", "name": "PRESSURE LFO2 Amt", "type": "sysex", "number": 170, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "pressure_volume", "name": "PRESSURE Volume", "type": "sysex", "number": 171, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "pressure_pan", "name": "PRESSURE Pan", "type": "sysex", "number": 172, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "pressure_cho_rate", "name": "PRESSURE Cho Rate", "type": "sysex", "number": 173, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "pressure_cho_depth", "name": "PRESSURE Cho Depth", "type": "sysex", "number": 174, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "velocity_amount", "name": "VELOCITY Amount", "type": "sysex", "number": 99, "min": 0, "max": 198, "default": 99, "center": 99, "script": "return vsNrpn(value, channel, number, 199)" },
+    { "id": "velocity_filt_env", "name": "VELOCITY Filt Env", "type": "sysex", "number": 176, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "velocity_mix_a_c", "name": "VELOCITY Mix A-C", "type": "sysex", "number": 177, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "velocity_mix_b_d", "name": "VELOCITY Mix B-D", "type": "sysex", "number": 178, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "velocity_amp", "name": "VELOCITY Amp", "type": "sysex", "number": 179, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "velocity_pan", "name": "VELOCITY Pan", "type": "sysex", "number": 180, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "keyboard_amount", "name": "KEYBOARD Amount", "type": "sysex", "number": 100, "min": 0, "max": 198, "default": 99, "center": 99, "script": "return vsNrpn(value, channel, number, 199)" },
+    { "id": "keyboard_filter", "name": "KEYBOARD Filter", "type": "sysex", "number": 192, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "keyboard_mix_a_c", "name": "KEYBOARD Mix A-C", "type": "sysex", "number": 193, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "keyboard_mix_b_d", "name": "KEYBOARD Mix B-D", "type": "sysex", "number": 194, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "keyboard_pan", "name": "KEYBOARD Pan", "type": "sysex", "number": 195, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "filt_env_mod_amount", "name": "FILT ENV MOD Amount", "type": "sysex", "number": 101, "min": 0, "max": 198, "default": 99, "center": 99, "script": "return vsNrpn(value, channel, number, 199)" },
+    { "id": "filt_env_mod_freq", "name": "FILT ENV MOD Freq", "type": "sysex", "number": 208, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "filt_env_mod_pan", "name": "FILT ENV MOD Pan", "type": "sysex", "number": 209, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "mod_wheel_lfo1_amt", "name": "MOD WHEEL LFO1 Amt", "type": "sysex", "number": 224, "min": 0, "max": 1, "default": 1, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "mod_wheel_lfo2_amt", "name": "MOD WHEEL LFO2 Amt", "type": "sysex", "number": 225, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "mod_wheel_chorus", "name": "MOD WHEEL Chorus", "type": "sysex", "number": 226, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "chorus_sides", "name": "Chorus Left/Right", "type": "sysex", "number": 66, "min": 0, "max": 3, "default": 0, "options": ["Off", "Right", "Left", "Both"], "script": "return vsNrpn(value, channel, number, 4)" },
+    { "id": "chorus_rate", "name": "CHORUS Rate", "type": "sysex", "number": 67, "min": 0, "max": 99, "default": 40, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "chorus_depth", "name": "CHORUS Depth", "type": "sysex", "number": 68, "min": 0, "max": 99, "default": 40, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "voice_unison", "name": "VOICE Unison", "type": "sysex", "number": 64, "min": 0, "max": 7, "default": 0, "script": "return vsNrpn(value, channel, number, 8)" },
+    { "id": "voice_glide", "name": "VOICE Glide", "type": "sysex", "number": 65, "min": 0, "max": 99, "default": 0, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "voice_key_mode", "name": "VOICE Key Mode", "type": "sysex", "number": 59, "min": 0, "max": 2, "default": 0, "options": ["Normal", "Split", "Double"], "script": "return vsNrpn(value, channel, number, 3)" },
+    { "id": "voice_split_pt", "name": "VOICE Split Pt", "type": "sysex", "number": 60, "min": 0, "max": 127, "default": 60, "display": "return vsNote(value)", "script": "return vsNrpn(value, channel, number, 128)" },
+    { "id": "voice_link_prg", "name": "VOICE Link Prg", "type": "sysex", "number": 61, "min": 0, "max": 99, "default": 0, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "voice_detune", "name": "VOICE Detune", "type": "sysex", "number": 62, "min": 0, "max": 31, "default": 0, "script": "return vsNrpn(value, channel, number, 32)" },
+    { "id": "voice_delay", "name": "VOICE Delay", "type": "sysex", "number": 63, "min": 0, "max": 127, "default": 0, "display": "return (value * 4) .. ' ms'", "script": "return vsNrpn(value, channel, number, 128)" },
+    { "id": "pan_voice_1", "name": "PAN Voice 1", "type": "sysex", "number": 70, "min": 0, "max": 127, "default": 64, "center": 64, "script": "return vsNrpn(value, channel, number, 128)" },
+    { "id": "pan_voice_2", "name": "PAN Voice 2", "type": "sysex", "number": 71, "min": 0, "max": 127, "default": 64, "center": 64, "script": "return vsNrpn(value, channel, number, 128)" },
+    { "id": "pan_voice_3", "name": "PAN Voice 3", "type": "sysex", "number": 72, "min": 0, "max": 127, "default": 64, "center": 64, "script": "return vsNrpn(value, channel, number, 128)" },
+    { "id": "pan_voice_4", "name": "PAN Voice 4", "type": "sysex", "number": 73, "min": 0, "max": 127, "default": 64, "center": 64, "script": "return vsNrpn(value, channel, number, 128)" },
+    { "id": "pan_voice_5", "name": "PAN Voice 5", "type": "sysex", "number": 74, "min": 0, "max": 127, "default": 64, "center": 64, "script": "return vsNrpn(value, channel, number, 128)" },
+    { "id": "pan_voice_6", "name": "PAN Voice 6", "type": "sysex", "number": 75, "min": 0, "max": 127, "default": 64, "center": 64, "script": "return vsNrpn(value, channel, number, 128)" },
+    { "id": "pan_voice_7", "name": "PAN Voice 7", "type": "sysex", "number": 76, "min": 0, "max": 127, "default": 64, "center": 64, "script": "return vsNrpn(value, channel, number, 128)" },
+    { "id": "pan_voice_8", "name": "PAN Voice 8", "type": "sysex", "number": 77, "min": 0, "max": 127, "default": 64, "center": 64, "script": "return vsNrpn(value, channel, number, 128)" },
+    { "id": "arp_rate", "name": "ARP Rate", "type": "sysex", "number": 86, "min": 0, "max": 99, "default": 70, "script": "return vsNrpn(value, channel, number, 100)" },
+    { "id": "arp_mode", "name": "ARP Mode", "type": "sysex", "number": 87, "min": 0, "max": 2, "default": 0, "options": ["Normal", "AutoLat", "Extend"], "script": "return vsNrpn(value, channel, number, 3)" },
+    { "id": "arp_scan", "name": "ARP Scan", "type": "sysex", "number": 88, "min": 0, "max": 5, "default": 0, "options": ["Up", "Down", "Up/Down", "Assign", "Reverse", "Random"], "script": "return vsNrpn(value, channel, number, 6)" },
+    { "id": "arp_octaves", "name": "ARP Octaves", "type": "sysex", "number": 89, "min": 0, "max": 3, "default": 0, "script": "return vsNrpn(value, channel, number, 4)" },
+    { "id": "arp_repeats", "name": "ARP Repeats", "type": "sysex", "number": 90, "min": 0, "max": 3, "default": 0, "script": "return vsNrpn(value, channel, number, 4)" },
+    { "id": "arp_split", "name": "ARP Split", "type": "sysex", "number": 91, "min": 0, "max": 3, "default": 0, "options": ["Off", "Right", "Left", "Dual"], "script": "return vsNrpn(value, channel, number, 4)" },
+    { "id": "arp_voicing", "name": "ARP Voicing", "type": "sysex", "number": 92, "min": 0, "max": 1, "default": 1, "options": ["Mono", "Poly"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "arp_velocity", "name": "ARP Velocity", "type": "sysex", "number": 93, "min": 0, "max": 1, "default": 1, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "arp_rests", "name": "ARP Rests", "type": "sysex", "number": 95, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "arp_layer", "name": "ARP Layer", "type": "sysex", "number": 94, "min": 0, "max": 1, "default": 0, "options": ["Off", "On"], "script": "return vsNrpn(value, channel, number, 2)" },
+    { "id": "set_volume", "name": "Volume", "type": "nrpn", "number": 2048, "min": 0, "max": 100, "default": 80, "group": "SETUP" },
+    { "id": "set_fx", "name": "Effect", "type": "nrpn", "number": 2049, "min": 0, "max": 4, "default": 0, "group": "SETUP", "options": ["Program", "Off", "Chorus", "Ensemble", "VS Chorus"] },
+    { "id": "set_arp", "name": "Arpeggiator", "type": "nrpn", "number": 2050, "min": 0, "max": 2, "default": 0, "group": "SETUP", "options": ["Off", "On", "Latch"] },
+    { "id": "set_clocks", "name": "Clocks per Step", "type": "nrpn", "number": 2051, "min": 1, "max": 24, "default": 6, "group": "SETUP" },
+    { "id": "set_arp_clock", "name": "Arp Clock", "type": "nrpn", "number": 2052, "min": 0, "max": 1, "default": 0, "group": "SETUP", "options": ["Internal", "MIDI"] },
+    { "id": "set_chord", "name": "Chord Set", "type": "nrpn", "number": 2053, "min": 0, "max": 8, "default": 0, "group": "SETUP", "display": "return value == 0 and 'Off' or tostring(value)" },
+    { "id": "set_midi_mode", "name": "Receive Mode", "type": "nrpn", "number": 2054, "min": 0, "max": 2, "default": 0, "group": "SETUP", "options": ["1 Omni", "3 Poly", "4 Mono"] },
+    { "id": "set_right_channel", "name": "Right Channel", "type": "nrpn", "number": 2055, "min": 0, "max": 15, "default": 0, "group": "SETUP", "display": "return tostring(value + 1)" },
+    { "id": "set_left_channel", "name": "Left Channel", "type": "nrpn", "number": 2056, "min": 0, "max": 15, "default": 1, "group": "SETUP", "display": "return tostring(value + 1)" },
+    { "id": "set_arp_channel", "name": "Arp Out Channel", "type": "nrpn", "number": 2057, "min": 0, "max": 16, "default": 0, "group": "SETUP", "options": ["Off", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"] },
+    { "id": "set_midi_params", "name": "Parameters over MIDI", "type": "nrpn", "number": 2058, "min": 0, "max": 3, "default": 3, "group": "SETUP", "options": ["Off", "Receive", "Transmit", "Both"] },
+    { "id": "set_overflow", "name": "Overflow", "type": "nrpn", "number": 2059, "min": 0, "max": 1, "default": 0, "group": "SETUP", "options": ["Off", "On"] },
+    { "id": "set_joy_x", "name": "Joystick X", "type": "nrpn", "number": 2060, "min": 0, "max": 127, "default": 64, "group": "SETUP", "center": 64 },
+    { "id": "set_joy_y", "name": "Joystick Y", "type": "nrpn", "number": 2061, "min": 0, "max": 127, "default": 64, "group": "SETUP", "center": 64 },
+    { "id": "set_arp_transpose", "name": "Arp Transpose", "type": "nrpn", "number": 2062, "min": 0, "max": 127, "default": 64, "group": "SETUP", "center": 64 }
+  ] },
+  "ui": {
+    "targets": [ { "name": "desktop", "width": 1920, "height": 1080, "capabilities": ["mouse"] } ],
+    "resources": { "icon": "icon.svg" },
+    "keyboard": true,
+    "pages": [
+    { "name": "OSC / FILTER", "panels": [
+        { "title": "OSC", "width": 1.90, "ink": "#ebe6d8", "background": "#1c1b1d", "accent": "#d9a441",
+          "groups": [
+            { "title": "OSC A", "controls": [
+              { "param": "osc_wave_a", "label": "WAVE", "widget": "knob", "style": "silver" },
+              { "param": "osc_coarse_a", "label": "COARSE", "widget": "knob", "style": "silver" },
+              { "param": "osc_fine_a", "label": "FINE", "widget": "knob", "style": "silver" }
+            ] },
+            { "title": "OSC B", "controls": [
+              { "param": "osc_wave_b", "label": "WAVE", "widget": "knob", "style": "silver" },
+              { "param": "osc_coarse_b", "label": "COARSE", "widget": "knob", "style": "silver" },
+              { "param": "osc_fine_b", "label": "FINE", "widget": "knob", "style": "silver" }
+            ] },
+            { "title": "OSC C", "controls": [
+              { "param": "osc_wave_c", "label": "WAVE", "widget": "knob", "style": "silver" },
+              { "param": "osc_coarse_c", "label": "COARSE", "widget": "knob", "style": "silver" },
+              { "param": "osc_fine_c", "label": "FINE", "widget": "knob", "style": "silver" }
+            ] },
+            { "title": "OSC D", "controls": [
+              { "param": "osc_wave_d", "label": "WAVE", "widget": "knob", "style": "silver" },
+              { "param": "osc_coarse_d", "label": "COARSE", "widget": "knob", "style": "silver" },
+              { "param": "osc_fine_d", "label": "FINE", "widget": "knob", "style": "silver" }
+            ] }
+          ] },
+        { "title": "FILTER", "width": 0.60, "ink": "#ebe6d8", "background": "#1c1b1d", "accent": "#d9a441",
+          "groups": [
+            { "title": "", "controls": [
+              { "param": "filter_cutoff", "label": "CUTOFF", "widget": "knob", "style": "black" },
+              { "param": "filter_reso", "label": "RESO", "widget": "knob", "style": "black" },
+              { "param": "filter_env_amt", "label": "ENV AMT", "widget": "knob", "style": "black" }
+            ] }
+          ] },
+        { "title": "CHORUS", "width": 0.70, "ink": "#ebe6d8", "background": "#1c1b1d", "accent": "#d9a441",
+          "groups": [
+            { "title": "", "controls": [
+              { "param": "chorus_sides", "label": "L / R", "widget": "knob", "style": "black" },
+              { "param": "chorus_rate", "label": "RATE", "widget": "knob", "style": "black" },
+              { "param": "chorus_depth", "label": "DEPTH", "widget": "knob", "style": "black" }
+            ] }
+          ] },
+        { "title": "VOICE", "width": 1.10, "ink": "#ebe6d8", "background": "#1c1b1d", "accent": "#d9a441",
+          "groups": [
+            { "title": "", "controls": [
+              { "param": "voice_unison", "label": "UNISON", "widget": "knob", "style": "black" },
+              { "param": "voice_glide", "label": "GLIDE", "widget": "knob", "style": "black" },
+              { "param": "voice_key_mode", "label": "KEY MODE", "widget": "knob", "style": "black" },
+              { "param": "voice_split_pt", "label": "SPLIT PT", "widget": "knob", "style": "black" },
+              { "param": "voice_link_prg", "label": "LINK PRG", "widget": "knob", "style": "black" },
+              { "param": "voice_detune", "label": "DETUNE", "widget": "knob", "style": "black" },
+              { "param": "voice_delay", "label": "DELAY", "widget": "knob", "style": "black" }
+            ] }
+          ] }
+    ] },
+    { "name": "ENVELOPES", "panels": [
+        { "title": "FILTER ENV", "width": 1.00, "ink": "#ebe6d8", "background": "#1c1b1d", "accent": "#d9a441",
+          "groups": [
+            { "title": "RATES", "controls": [
+              { "param": "filter_env_rate_1", "label": "RATE 1", "widget": "knob", "style": "black" },
+              { "param": "filter_env_rate_2", "label": "RATE 2", "widget": "knob", "style": "black" },
+              { "param": "filter_env_rate_3", "label": "RATE 3", "widget": "knob", "style": "black" },
+              { "param": "filter_env_rate_4", "label": "RATE 4", "widget": "knob", "style": "black" },
+              { "param": "filter_env_rate_4a", "label": "RATE 4A", "widget": "knob", "style": "black" }
+            ] },
+            { "title": "LEVELS", "controls": [
+              { "param": "filter_env_level_0", "label": "LEVEL 0", "widget": "knob", "style": "black" },
+              { "param": "filter_env_level_1", "label": "LEVEL 1", "widget": "knob", "style": "black" },
+              { "param": "filter_env_level_2", "label": "LEVEL 2", "widget": "knob", "style": "black" },
+              { "param": "filter_env_level_3", "label": "LEVEL 3", "widget": "knob", "style": "black" },
+              { "param": "filter_env_level_4", "label": "LEVEL 4", "widget": "knob", "style": "black" }
+            ] },
+            { "title": "LOOP", "controls": [
+              { "param": "filter_env_loop", "label": "LOOP", "widget": "knob", "style": "black" },
+              { "param": "filter_env_repeat", "label": "REPEAT", "widget": "knob", "style": "black" }
+            ] }
+          ] },
+        { "title": "AMP ENV", "width": 1.00, "ink": "#ebe6d8", "background": "#1c1b1d", "accent": "#d9a441",
+          "groups": [
+            { "title": "RATES", "controls": [
+              { "param": "amp_env_rate_1", "label": "RATE 1", "widget": "knob", "style": "black" },
+              { "param": "amp_env_rate_2", "label": "RATE 2", "widget": "knob", "style": "black" },
+              { "param": "amp_env_rate_3", "label": "RATE 3", "widget": "knob", "style": "black" },
+              { "param": "amp_env_rate_4", "label": "RATE 4", "widget": "knob", "style": "black" },
+              { "param": "amp_env_rate_4a", "label": "RATE 4A", "widget": "knob", "style": "black" }
+            ] },
+            { "title": "LEVELS", "controls": [
+              { "param": "amp_env_vca_lvl", "label": "VCA LVL", "widget": "knob", "style": "black" },
+              { "param": "amp_env_level_0", "label": "LEVEL 0", "widget": "knob", "style": "black" },
+              { "param": "amp_env_level_1", "label": "LEVEL 1", "widget": "knob", "style": "black" },
+              { "param": "amp_env_level_2", "label": "LEVEL 2", "widget": "knob", "style": "black" },
+              { "param": "amp_env_level_3", "label": "LEVEL 3", "widget": "knob", "style": "black" }
+            ] },
+            { "title": "LOOP", "controls": [
+              { "param": "amp_env_loop", "label": "LOOP", "widget": "knob", "style": "black" },
+              { "param": "amp_env_repeat", "label": "REPEAT", "widget": "knob", "style": "black" }
+            ] }
+          ] },
+        { "title": "MIX ENV", "width": 1.20, "ink": "#ebe6d8", "background": "#1c1b1d", "accent": "#d9a441",
+          "groups": [
+            { "title": "RATES", "controls": [
+              { "param": "mix_env_rate_1", "label": "RATE 1", "widget": "knob", "style": "black" },
+              { "param": "mix_env_rate_2", "label": "RATE 2", "widget": "knob", "style": "black" },
+              { "param": "mix_env_rate_3", "label": "RATE 3", "widget": "knob", "style": "black" },
+              { "param": "mix_env_rate_4", "label": "RATE 4", "widget": "knob", "style": "black" },
+              { "param": "mix_env_rate_4a", "label": "RATE 4A", "widget": "knob", "style": "black" }
+            ] },
+            { "title": "POINTS", "controls": [
+              { "param": "mix_env_x_0", "label": "X 0", "widget": "knob", "style": "black" },
+              { "param": "mix_env_y_0", "label": "Y 0", "widget": "knob", "style": "black" },
+              { "param": "mix_env_x_1", "label": "X 1", "widget": "knob", "style": "black" },
+              { "param": "mix_env_y_1", "label": "Y 1", "widget": "knob", "style": "black" },
+              { "param": "mix_env_x_2", "label": "X 2", "widget": "knob", "style": "black" },
+              { "param": "mix_env_y_2", "label": "Y 2", "widget": "knob", "style": "black" },
+              { "param": "mix_env_x_3", "label": "X 3", "widget": "knob", "style": "black" },
+              { "param": "mix_env_y_3", "label": "Y 3", "widget": "knob", "style": "black" },
+              { "param": "mix_env_x_4", "label": "X 4", "widget": "knob", "style": "black" },
+              { "param": "mix_env_y_4", "label": "Y 4", "widget": "knob", "style": "black" }
+            ] },
+            { "title": "LOOP", "controls": [
+              { "param": "mix_env_loop", "label": "LOOP", "widget": "knob", "style": "black" },
+              { "param": "mix_env_repeat", "label": "REPEAT", "widget": "knob", "style": "black" }
+            ] }
+          ] }
+    ] },
+    { "name": "LFO", "panels": [
+        { "title": "LFO 1", "width": 1.00, "ink": "#ebe6d8", "background": "#1c1b1d", "accent": "#d9a441",
+          "groups": [
+            { "title": "", "controls": [
+              { "param": "lfo_1_shape", "label": "SHAPE", "widget": "knob", "style": "black" },
+              { "param": "lfo_1_rate", "label": "RATE", "widget": "knob", "style": "black" },
+              { "param": "lfo_1_amount", "label": "AMOUNT", "widget": "knob", "style": "black" }
+            ] },
+            { "title": "DESTINATIONS", "controls": [
+              { "param": "lfo_1_freq_a", "label": "FREQ A", "widget": "switch", "style": "dark" },
+              { "param": "lfo_1_freq_b", "label": "FREQ B", "widget": "switch", "style": "dark" },
+              { "param": "lfo_1_freq_c", "label": "FREQ C", "widget": "switch", "style": "dark" },
+              { "param": "lfo_1_freq_d", "label": "FREQ D", "widget": "switch", "style": "dark" },
+              { "param": "lfo_1_filter", "label": "FILTER", "widget": "switch", "style": "dark" },
+              { "param": "lfo_1_mix_a_c", "label": "MIX A-C", "widget": "switch", "style": "dark" },
+              { "param": "lfo_1_mix_b_d", "label": "MIX B-D", "widget": "switch", "style": "dark" },
+              { "param": "lfo_1_lfo2_rate", "label": "LFO2 RATE", "widget": "switch", "style": "dark" },
+              { "param": "lfo_1_lfo2_amt", "label": "LFO2 AMT", "widget": "switch", "style": "dark" },
+              { "param": "lfo_1_pan", "label": "PAN", "widget": "switch", "style": "dark" }
+            ] }
+          ] },
+        { "title": "LFO 2", "width": 1.00, "ink": "#ebe6d8", "background": "#1c1b1d", "accent": "#d9a441",
+          "groups": [
+            { "title": "", "controls": [
+              { "param": "lfo_2_shape", "label": "SHAPE", "widget": "knob", "style": "black" },
+              { "param": "lfo_2_rate", "label": "RATE", "widget": "knob", "style": "black" },
+              { "param": "lfo_2_amount", "label": "AMOUNT", "widget": "knob", "style": "black" }
+            ] },
+            { "title": "DESTINATIONS", "controls": [
+              { "param": "lfo_2_freq_a", "label": "FREQ A", "widget": "switch", "style": "dark" },
+              { "param": "lfo_2_freq_b", "label": "FREQ B", "widget": "switch", "style": "dark" },
+              { "param": "lfo_2_freq_c", "label": "FREQ C", "widget": "switch", "style": "dark" },
+              { "param": "lfo_2_freq_d", "label": "FREQ D", "widget": "switch", "style": "dark" },
+              { "param": "lfo_2_filter", "label": "FILTER", "widget": "switch", "style": "dark" },
+              { "param": "lfo_2_mix_a_c", "label": "MIX A-C", "widget": "switch", "style": "dark" },
+              { "param": "lfo_2_mix_b_d", "label": "MIX B-D", "widget": "switch", "style": "dark" },
+              { "param": "lfo_2_lfo1_rate", "label": "LFO1 RATE", "widget": "switch", "style": "dark" },
+              { "param": "lfo_2_lfo1_amt", "label": "LFO1 AMT", "widget": "switch", "style": "dark" },
+              { "param": "lfo_2_pan", "label": "PAN", "widget": "switch", "style": "dark" }
+            ] }
+          ] },
+        { "title": "MOD WHEEL", "width": 0.50, "ink": "#ebe6d8", "background": "#1c1b1d", "accent": "#d9a441",
+          "groups": [
+            { "title": "DESTINATIONS", "controls": [
+              { "param": "mod_wheel_lfo1_amt", "label": "LFO1 AMT", "widget": "switch", "style": "dark" },
+              { "param": "mod_wheel_lfo2_amt", "label": "LFO2 AMT", "widget": "switch", "style": "dark" },
+              { "param": "mod_wheel_chorus", "label": "CHORUS", "widget": "switch", "style": "dark" }
+            ] }
+          ] }
+    ] },
+    { "name": "MOD", "panels": [
+        { "title": "PRESSURE", "width": 1.40, "ink": "#ebe6d8", "background": "#1c1b1d", "accent": "#d9a441",
+          "groups": [
+            { "title": "", "controls": [
+              { "param": "pressure_amount", "label": "AMOUNT", "widget": "knob", "style": "black" }
+            ] },
+            { "title": "DESTINATIONS", "controls": [
+              { "param": "pressure_freq_a", "label": "FREQ A", "widget": "switch", "style": "dark" },
+              { "param": "pressure_freq_b", "label": "FREQ B", "widget": "switch", "style": "dark" },
+              { "param": "pressure_freq_c", "label": "FREQ C", "widget": "switch", "style": "dark" },
+              { "param": "pressure_freq_d", "label": "FREQ D", "widget": "switch", "style": "dark" },
+              { "param": "pressure_filter", "label": "FILTER", "widget": "switch", "style": "dark" },
+              { "param": "pressure_mix_a_c", "label": "MIX A-C", "widget": "switch", "style": "dark" },
+              { "param": "pressure_mix_b_d", "label": "MIX B-D", "widget": "switch", "style": "dark" },
+              { "param": "pressure_lfo1_rate", "label": "LFO1 RATE", "widget": "switch", "style": "dark" },
+              { "param": "pressure_lfo1_amt", "label": "LFO1 AMT", "widget": "switch", "style": "dark" },
+              { "param": "pressure_lfo2_rate", "label": "LFO2 RATE", "widget": "switch", "style": "dark" },
+              { "param": "pressure_lfo2_amt", "label": "LFO2 AMT", "widget": "switch", "style": "dark" },
+              { "param": "pressure_volume", "label": "VOLUME", "widget": "switch", "style": "dark" },
+              { "param": "pressure_pan", "label": "PAN", "widget": "switch", "style": "dark" },
+              { "param": "pressure_cho_rate", "label": "CHO RATE", "widget": "switch", "style": "dark" },
+              { "param": "pressure_cho_depth", "label": "CHO DEPTH", "widget": "switch", "style": "dark" }
+            ] }
+          ] },
+        { "title": "VELOCITY", "width": 0.80, "ink": "#ebe6d8", "background": "#1c1b1d", "accent": "#d9a441",
+          "groups": [
+            { "title": "", "controls": [
+              { "param": "velocity_amount", "label": "AMOUNT", "widget": "knob", "style": "black" }
+            ] },
+            { "title": "DESTINATIONS", "controls": [
+              { "param": "velocity_filt_env", "label": "FILT ENV", "widget": "switch", "style": "dark" },
+              { "param": "velocity_mix_a_c", "label": "MIX A-C", "widget": "switch", "style": "dark" },
+              { "param": "velocity_mix_b_d", "label": "MIX B-D", "widget": "switch", "style": "dark" },
+              { "param": "velocity_amp", "label": "AMP", "widget": "switch", "style": "dark" },
+              { "param": "velocity_pan", "label": "PAN", "widget": "switch", "style": "dark" }
+            ] }
+          ] },
+        { "title": "KEYBOARD", "width": 0.70, "ink": "#ebe6d8", "background": "#1c1b1d", "accent": "#d9a441",
+          "groups": [
+            { "title": "", "controls": [
+              { "param": "keyboard_amount", "label": "AMOUNT", "widget": "knob", "style": "black" }
+            ] },
+            { "title": "DESTINATIONS", "controls": [
+              { "param": "keyboard_filter", "label": "FILTER", "widget": "switch", "style": "dark" },
+              { "param": "keyboard_mix_a_c", "label": "MIX A-C", "widget": "switch", "style": "dark" },
+              { "param": "keyboard_mix_b_d", "label": "MIX B-D", "widget": "switch", "style": "dark" },
+              { "param": "keyboard_pan", "label": "PAN", "widget": "switch", "style": "dark" }
+            ] }
+          ] },
+        { "title": "FILT ENV MOD", "width": 0.50, "ink": "#ebe6d8", "background": "#1c1b1d", "accent": "#d9a441",
+          "groups": [
+            { "title": "", "controls": [
+              { "param": "filt_env_mod_amount", "label": "AMOUNT", "widget": "knob", "style": "black" }
+            ] },
+            { "title": "DESTINATIONS", "controls": [
+              { "param": "filt_env_mod_freq", "label": "FREQ", "widget": "switch", "style": "dark" },
+              { "param": "filt_env_mod_pan", "label": "PAN", "widget": "switch", "style": "dark" }
+            ] }
+          ] }
+    ] },
+    { "name": "ARP / PAN", "panels": [
+        { "title": "ARP", "width": 1.20, "ink": "#ebe6d8", "background": "#1c1b1d", "accent": "#d9a441",
+          "groups": [
+            { "title": "", "controls": [
+              { "param": "arp_rate", "label": "RATE", "widget": "knob", "style": "black" },
+              { "param": "arp_mode", "label": "MODE", "widget": "knob", "style": "black" },
+              { "param": "arp_scan", "label": "SCAN", "widget": "knob", "style": "black" },
+              { "param": "arp_octaves", "label": "OCTAVES", "widget": "knob", "style": "black" },
+              { "param": "arp_repeats", "label": "REPEATS", "widget": "knob", "style": "black" },
+              { "param": "arp_split", "label": "SPLIT", "widget": "knob", "style": "black" },
+              { "param": "arp_voicing", "label": "VOICING", "widget": "switch", "style": "dark" },
+              { "param": "arp_velocity", "label": "VELOCITY", "widget": "switch", "style": "dark" },
+              { "param": "arp_rests", "label": "RESTS", "widget": "switch", "style": "dark" },
+              { "param": "arp_layer", "label": "LAYER", "widget": "switch", "style": "dark" }
+            ] }
+          ] },
+        { "title": "PAN", "width": 1.00, "ink": "#ebe6d8", "background": "#1c1b1d", "accent": "#d9a441",
+          "groups": [
+            { "title": "", "controls": [
+              { "param": "pan_voice_1", "label": "VOICE 1", "widget": "knob", "style": "black" },
+              { "param": "pan_voice_2", "label": "VOICE 2", "widget": "knob", "style": "black" },
+              { "param": "pan_voice_3", "label": "VOICE 3", "widget": "knob", "style": "black" },
+              { "param": "pan_voice_4", "label": "VOICE 4", "widget": "knob", "style": "black" },
+              { "param": "pan_voice_5", "label": "VOICE 5", "widget": "knob", "style": "black" },
+              { "param": "pan_voice_6", "label": "VOICE 6", "widget": "knob", "style": "black" },
+              { "param": "pan_voice_7", "label": "VOICE 7", "widget": "knob", "style": "black" },
+              { "param": "pan_voice_8", "label": "VOICE 8", "widget": "knob", "style": "black" }
+            ] }
+          ] }
+    ] },
+    { "name": "SETUP", "layout": "absolute", "design": [1900, 860], "cell": [76, 100], "background": "#161517",
+      "theme": { "box": "#232124", "edge": "#5c5548", "print": "#ebe6d8", "dim": "#9c9384", "accent": "#d9a441", "lcd": "#2a1a10", "lcdInk": "#ff9a3c" },
+      "elements": [
+        { "type": "text", "rect": [24, 26, 360, 56], "text": "PROPHET VS", "size": 44, "align": "left", "colour": "accent" },
+        { "type": "text", "rect": [26, 84, 360, 22], "text": "groovecan RP2350 module", "size": 16, "align": "left", "colour": "dim" },
+        { "type": "display", "rect": [420, 30, 420, 90] },
+        { "type": "section", "rect": [24, 150, 420, 250], "title": "SOUND" },
+        { "type": "knob", "pos": [40, 180], "param": "set_volume", "label": "VOLUME" },
+        { "type": "knob", "pos": [140, 180], "param": "set_fx", "label": "EFFECT" },
+        { "type": "knob", "pos": [240, 180], "param": "set_joy_x", "label": "JOY X" },
+        { "type": "knob", "pos": [340, 180], "param": "set_joy_y", "label": "JOY Y" },
+        { "type": "section", "rect": [468, 150, 620, 250], "title": "ARPEGGIATOR" },
+        { "type": "knob", "pos": [484, 180], "param": "set_arp", "label": "ARP" },
+        { "type": "knob", "pos": [584, 180], "param": "set_arp_clock", "label": "ARP CLOCK" },
+        { "type": "knob", "pos": [684, 180], "param": "set_clocks", "label": "CLOCKS" },
+        { "type": "knob", "pos": [784, 180], "param": "set_arp_transpose", "label": "TRANSPOSE" },
+        { "type": "knob", "pos": [884, 180], "param": "set_chord", "label": "CHORD" },
+        { "type": "knob", "pos": [984, 180], "param": "set_arp_channel", "label": "ARP OUT" },
+        { "type": "section", "rect": [1112, 150, 520, 250], "title": "MIDI" },
+        { "type": "knob", "pos": [1128, 180], "param": "set_midi_mode", "label": "RX MODE" },
+        { "type": "knob", "pos": [1228, 180], "param": "set_right_channel", "label": "RIGHT CH" },
+        { "type": "knob", "pos": [1328, 180], "param": "set_left_channel", "label": "LEFT CH" },
+        { "type": "knob", "pos": [1428, 180], "param": "set_midi_params", "label": "PARAMS" },
+        { "type": "knob", "pos": [1528, 180], "param": "set_overflow", "label": "OVERFLOW" },
+        { "type": "section", "rect": [24, 424, 1020, 230], "title": "MEMORY" },
+        { "type": "knob", "pos": [40, 454], "var": "slot", "min": 0, "max": 99, "label": "SLOT" },
+        { "type": "key", "pos": [160, 476], "label": "WRITE", "tap": "vsSetting(20, ui.get('slot'))\nparam.update('program', ui.get('slot'))\nui.display(1, 'WRITTEN TO ' .. ui.get('slot'))" },
+        { "type": "key", "pos": [280, 476], "label": "COMPARE", "tap": "ui.set('compare', 1 - ui.get('compare'))", "lit": "return ui.get('compare') == 1", "led": "red" },
+        { "type": "key", "pos": [400, 476], "label": "GET", "tap": "vsRequest()" },
+        { "type": "key", "pos": [520, 476], "label": "SEND", "tap": "vsSetting(24, 0)" },
+        { "type": "key", "pos": [880, 476], "label": "RESET", "tap": "ui.set('armed', 1 - ui.get('armed'))", "lit": "return ui.get('armed') == 1", "led": "red" },
+        { "type": "key", "pos": [980, 476], "label": "SURE", "tap": "if ui.get('armed') == 1 then vsSetting(23, 127) ui.set('armed', 0) vsRequest() ui.display(1, 'FACTORY RESET') end" },
+        { "type": "text", "rect": [40, 580, 1000, 60], "text": "WRITE stores the edit buffer in SLOT. COMPARE plays the stored program. GET reads the edit buffer back. SEND makes the module send it. RESET then SURE restores the factory bank.", "size": 14, "align": "left", "colour": "dim" },
+        { "type": "keyboard", "rect": [14, 680, 1872, 170], "wheels": true }
+      ] }
+    ]
+  },
+  "vars": { "slot": 0, "compare": 0, "armed": 0 },
+  "hooks": {
+    "lib": "-- the VS's slider over NRPN: 99/98 select, 38 the position's low bit, 6 its upper seven\nfunction vsNrpn(value, channel, number, n)\n  local pos = (value * 256 + n - 1) // n\n  if pos > 255 then pos = 255 end\n  local b = 0xB0 | channel\n  return { {b, 99, number >> 7}, {b, 98, number & 127}, {b, 38, (pos & 1) << 6}, {b, 6, pos >> 1} }\nend\nlocal notes = {'C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'}\nfunction vsNote(v) return notes[v % 12 + 1] .. (v // 12 - 1) end\nfunction vsWave(v) if v == 127 then return 'Noise' elseif v == 126 then return 'Silence' end return tostring(v) end\nVS_CHARS = \"ABCDEFGHIJKLMNOPQRSTUVWXYZ12345 \"\n-- each field's bits, as places among the dump's nibbles (nibble * 4 + bit), lowest bit first\nVS_MAP = {\n  [0] = {5,6,7,0,1,2,3},\n  [1] = {14,15,8,9,10,11,4},\n  [2] = {23,16,17,18,19,12,13},\n  [3] = {24,25,26,27,20,21,22},\n  [4] = {35,28,29,30,31},\n  [5] = {38,39,32,33,34},\n  [6] = {41,42,43,36,37},\n  [7] = {44,45,46,47,40},\n  [8] = {53,54,55,48,49,50,51},\n  [9] = {62,63,56,57,58,59,52},\n  [10] = {71,64,65,66,67,60,61},\n  [11] = {72,73,74,75,68,69,70},\n  [12] = {81,82,83,76,77,78,79},\n  [13] = {90,91,84,85,86,87,80},\n  [14] = {99,92,93,94,95,88,89},\n  [15] = {96,97,98},\n  [16] = {101,102,103},\n  [17] = {110,111,104,105,106,107,100},\n  [18] = {119,112,113,114,115,108,109},\n  [19] = {120,121,122,123,116,117,118},\n  [20] = {129,130,131,124,125,126,127},\n  [21] = {138,139,132,133,134,135,128},\n  [22] = {147,140,141,142,143,136,137},\n  [23] = {148,149,150,151,144,145,146},\n  [24] = {157,158,159,152,153,154,155},\n  [25] = {166,167,160,161,162,163,156},\n  [26] = {175,168,169,170,171,164,165},\n  [27] = {176,177,178,179,172,173,174},\n  [28] = {181,182,183},\n  [29] = {186,187,180},\n  [30] = {195,188,189,190,191,184,185},\n  [31] = {196,197,198,199,192,193,194},\n  [32] = {205,206,207,200,201,202,203},\n  [33] = {214,215,208,209,210,211,204},\n  [34] = {223,216,217,218,219,212,213},\n  [35] = {224,225,226,227,220,221,222},\n  [36] = {233,234,235,228,229,230,231},\n  [37] = {242,243,236,237,238,239,232},\n  [38] = {251,244,245,246,247,240,241},\n  [39] = {252,253,254,255,248,249,250},\n  [40] = {257,258,259},\n  [41] = {262,263,256},\n  [42] = {271,264,265,266,267,260,261},\n  [43] = {272,273,274,275,268,269,270},\n  [44] = {281,282,283,276,277,278,279},\n  [45] = {290,291,284,285,286,287,280},\n  [46] = {299,292,293,294,295,288,289},\n  [47] = {300,301,302,303,296,297,298},\n  [48] = {309,310,311,304,305,306,307},\n  [49] = {318,319,312,313,314,315,308},\n  [50] = {327,320,321,322,323,316,317},\n  [51] = {328,329,330,331,324,325,326},\n  [52] = {337,338,339,332,333,334,335},\n  [53] = {346,347,340,341,342,343,336},\n  [54] = {355,348,349,350,351,344,345},\n  [55] = {356,357,358,359,352,353,354},\n  [56] = {365,366,367,360,361,362,363},\n  [57] = {370,371,364},\n  [58] = {375,368,369},\n  [59] = {373,374},\n  [60] = {382,383,376,377,378,379,372},\n  [61] = {391,384,385,386,387,380,381},\n  [62] = {394,395,388,389,390},\n  [63] = {403,396,397,398,399,392,393},\n  [64] = {400,401,402},\n  [65] = {409,410,411,404,405,406,407},\n  [66] = {415,408},\n  [67] = {416,417,418,419,412,413,414},\n  [68] = {425,426,427,420,421,422,423},\n  [69] = {434,435,428,429,430,431,424},\n  [70] = {443,436,437,438,439,432,433},\n  [71] = {444,445,446,447,440,441,442},\n  [72] = {453,454,455,448,449,450,451},\n  [73] = {462,463,456,457,458,459,452},\n  [74] = {471,464,465,466,467,460,461},\n  [75] = {472,473,474,475,468,469,470},\n  [76] = {481,482,483,476,477,478,479},\n  [77] = {490,491,484,485,486,487,480},\n  [78] = {493,494,495,488,489},\n  [79] = {496,497,498,499,492},\n  [80] = {507,500,501,502,503},\n  [81] = {510,511,504,505,506},\n  [82] = {513,514,515,508,509},\n  [83] = {516,517,518,519,512},\n  [84] = {527,520,521,522,523},\n  [85] = {530,531,524,525,526},\n  [86] = {539,532,533,534,535,528,529},\n  [87] = {537,538},\n  [88] = {542,543,536},\n  [89] = {540,541},\n  [90] = {546,547},\n  [91] = {544,545},\n  [92] = {551},\n  [93] = {550},\n  [94] = {549},\n  [95] = {548},\n  [96] = {557,558,559,552,553,554,555},\n  [97] = {566,567,560,561,562,563,556},\n  [98] = {574,575,568,569,570,571,564,565},\n  [99] = {582,583,576,577,578,579,572,573},\n  [100] = {590,591,584,585,586,587,580,581},\n  [101] = {598,599,592,593,594,595,588,589},\n  [102] = {596,597},\n  [103] = {604,605,606,607,600,601,602,603},\n  [104] = {610,611},\n  [105] = {618,619,612,613,614,615,608,609},\n  [106] = {627,620,621,622,623,616,617},\n  [107] = {635,628,629,630,631,624,625,626},\n  [108] = {},\n  [109] = {638,639,632,633,634},\n  [110] = {},\n  [111] = {642,643,636,637},\n  [112] = {},\n  [113] = {640,641},\n  [114] = {},\n  [115] = {645,646,647},\n}\n-- id, field, how, and its argument: n (minus it), s7 / s8 (signed, plus it), b (the bit)\nVS_PARAMS = {\n  {\"osc_wave_a\", 0, \"n\", 0, 127},\n  {\"osc_wave_b\", 1, \"n\", 0, 127},\n  {\"osc_wave_c\", 2, \"n\", 0, 127},\n  {\"osc_wave_d\", 3, \"n\", 0, 127},\n  {\"osc_coarse_a\", 4, \"n\", 0, 24},\n  {\"osc_fine_a\", 8, \"n\", 0, 99},\n  {\"osc_coarse_b\", 5, \"n\", 0, 24},\n  {\"osc_fine_b\", 9, \"n\", 0, 99},\n  {\"osc_coarse_c\", 6, \"n\", 0, 24},\n  {\"osc_fine_c\", 10, \"n\", 0, 99},\n  {\"osc_coarse_d\", 7, \"n\", 0, 24},\n  {\"osc_fine_d\", 11, \"n\", 0, 99},\n  {\"filter_cutoff\", 12, \"n\", 0, 99},\n  {\"filter_reso\", 13, \"n\", 0, 99},\n  {\"filter_env_amt\", 14, \"n\", 0, 99},\n  {\"filter_env_rate_1\", 30, \"n\", 0, 99},\n  {\"filter_env_rate_2\", 31, \"n\", 0, 99},\n  {\"filter_env_rate_3\", 32, \"n\", 0, 99},\n  {\"filter_env_rate_4\", 33, \"n\", 0, 99},\n  {\"filter_env_rate_4a\", 34, \"n\", 0, 99},\n  {\"filter_env_level_0\", 35, \"n\", 0, 99},\n  {\"filter_env_level_1\", 36, \"n\", 0, 99},\n  {\"filter_env_level_2\", 37, \"n\", 0, 99},\n  {\"filter_env_level_3\", 38, \"n\", 0, 99},\n  {\"filter_env_level_4\", 39, \"n\", 0, 99},\n  {\"filter_env_loop\", 40, \"n\", 0, 6},\n  {\"filter_env_repeat\", 41, \"n\", 0, 7},\n  {\"amp_env_rate_1\", 19, \"n\", 0, 99},\n  {\"amp_env_rate_2\", 20, \"n\", 0, 99},\n  {\"amp_env_rate_3\", 21, \"n\", 0, 99},\n  {\"amp_env_rate_4\", 22, \"n\", 0, 99},\n  {\"amp_env_rate_4a\", 23, \"n\", 0, 99},\n  {\"amp_env_vca_lvl\", 69, \"n\", 0, 99},\n  {\"amp_env_level_0\", 24, \"n\", 0, 99},\n  {\"amp_env_level_1\", 25, \"n\", 0, 99},\n  {\"amp_env_level_2\", 26, \"n\", 0, 99},\n  {\"amp_env_level_3\", 27, \"n\", 0, 99},\n  {\"amp_env_loop\", 28, \"n\", 0, 6},\n  {\"amp_env_repeat\", 29, \"n\", 0, 7},\n  {\"mix_env_rate_1\", 42, \"n\", 0, 99},\n  {\"mix_env_rate_2\", 43, \"n\", 0, 99},\n  {\"mix_env_rate_3\", 44, \"n\", 0, 99},\n  {\"mix_env_rate_4\", 45, \"n\", 0, 99},\n  {\"mix_env_rate_4a\", 46, \"n\", 0, 99},\n  {\"mix_env_x_0\", 47, \"s7\", 64, 127},\n  {\"mix_env_y_0\", 48, \"s7\", 64, 127},\n  {\"mix_env_x_1\", 49, \"s7\", 64, 127},\n  {\"mix_env_y_1\", 50, \"s7\", 64, 127},\n  {\"mix_env_x_2\", 51, \"s7\", 64, 127},\n  {\"mix_env_y_2\", 52, \"s7\", 64, 127},\n  {\"mix_env_x_3\", 53, \"s7\", 64, 127},\n  {\"mix_env_y_3\", 54, \"s7\", 64, 127},\n  {\"mix_env_x_4\", 55, \"s7\", 64, 127},\n  {\"mix_env_y_4\", 56, \"s7\", 64, 127},\n  {\"mix_env_loop\", 57, \"n\", 0, 6},\n  {\"mix_env_repeat\", 58, \"n\", 0, 7},\n  {\"lfo_1_shape\", 15, \"n\", 0, 4},\n  {\"lfo_1_rate\", 17, \"n\", 0, 99},\n  {\"lfo_1_amount\", 96, \"n\", 0, 99},\n  {\"lfo_1_freq_a\", 103, \"b\", 1, 1},\n  {\"lfo_1_freq_b\", 103, \"b\", 2, 1},\n  {\"lfo_1_freq_c\", 103, \"b\", 4, 1},\n  {\"lfo_1_freq_d\", 103, \"b\", 8, 1},\n  {\"lfo_1_filter\", 103, \"b\", 16, 1},\n  {\"lfo_1_mix_a_c\", 103, \"b\", 32, 1},\n  {\"lfo_1_mix_b_d\", 103, \"b\", 64, 1},\n  {\"lfo_1_lfo2_rate\", 103, \"b\", 128, 1},\n  {\"lfo_1_lfo2_amt\", 102, \"b\", 1, 1},\n  {\"lfo_1_pan\", 102, \"b\", 2, 1},\n  {\"lfo_2_shape\", 16, \"n\", 0, 4},\n  {\"lfo_2_rate\", 18, \"n\", 0, 99},\n  {\"lfo_2_amount\", 97, \"n\", 0, 99},\n  {\"lfo_2_freq_a\", 105, \"b\", 1, 1},\n  {\"lfo_2_freq_b\", 105, \"b\", 2, 1},\n  {\"lfo_2_freq_c\", 105, \"b\", 4, 1},\n  {\"lfo_2_freq_d\", 105, \"b\", 8, 1},\n  {\"lfo_2_filter\", 105, \"b\", 16, 1},\n  {\"lfo_2_mix_a_c\", 105, \"b\", 32, 1},\n  {\"lfo_2_mix_b_d\", 105, \"b\", 64, 1},\n  {\"lfo_2_lfo1_rate\", 105, \"b\", 128, 1},\n  {\"lfo_2_lfo1_amt\", 104, \"b\", 1, 1},\n  {\"lfo_2_pan\", 104, \"b\", 2, 1},\n  {\"pressure_amount\", 98, \"s8\", 99, 198},\n  {\"pressure_freq_a\", 107, \"b\", 1, 1},\n  {\"pressure_freq_b\", 107, \"b\", 2, 1},\n  {\"pressure_freq_c\", 107, \"b\", 4, 1},\n  {\"pressure_freq_d\", 107, \"b\", 8, 1},\n  {\"pressure_filter\", 107, \"b\", 16, 1},\n  {\"pressure_mix_a_c\", 107, \"b\", 32, 1},\n  {\"pressure_mix_b_d\", 107, \"b\", 64, 1},\n  {\"pressure_lfo1_rate\", 107, \"b\", 128, 1},\n  {\"pressure_lfo1_amt\", 106, \"b\", 1, 1},\n  {\"pressure_lfo2_rate\", 106, \"b\", 2, 1},\n  {\"pressure_lfo2_amt\", 106, \"b\", 4, 1},\n  {\"pressure_volume\", 106, \"b\", 8, 1},\n  {\"pressure_pan\", 106, \"b\", 16, 1},\n  {\"pressure_cho_rate\", 106, \"b\", 32, 1},\n  {\"pressure_cho_depth\", 106, \"b\", 64, 1},\n  {\"velocity_amount\", 99, \"s8\", 99, 198},\n  {\"velocity_filt_env\", 109, \"b\", 1, 1},\n  {\"velocity_mix_a_c\", 109, \"b\", 2, 1},\n  {\"velocity_mix_b_d\", 109, \"b\", 4, 1},\n  {\"velocity_amp\", 109, \"b\", 8, 1},\n  {\"velocity_pan\", 109, \"b\", 16, 1},\n  {\"keyboard_amount\", 100, \"s8\", 99, 198},\n  {\"keyboard_filter\", 111, \"b\", 1, 1},\n  {\"keyboard_mix_a_c\", 111, \"b\", 2, 1},\n  {\"keyboard_mix_b_d\", 111, \"b\", 4, 1},\n  {\"keyboard_pan\", 111, \"b\", 8, 1},\n  {\"filt_env_mod_amount\", 101, \"s8\", 99, 198},\n  {\"filt_env_mod_freq\", 113, \"b\", 1, 1},\n  {\"filt_env_mod_pan\", 113, \"b\", 2, 1},\n  {\"mod_wheel_lfo1_amt\", 115, \"b\", 1, 1},\n  {\"mod_wheel_lfo2_amt\", 115, \"b\", 2, 1},\n  {\"mod_wheel_chorus\", 115, \"b\", 4, 1},\n  {\"chorus_sides\", 66, \"n\", 0, 3},\n  {\"chorus_rate\", 67, \"n\", 0, 99},\n  {\"chorus_depth\", 68, \"n\", 0, 99},\n  {\"voice_unison\", 64, \"n\", 0, 7},\n  {\"voice_glide\", 65, \"n\", 0, 99},\n  {\"voice_key_mode\", 59, \"n\", 0, 2},\n  {\"voice_split_pt\", 60, \"n\", 0, 127},\n  {\"voice_link_prg\", 61, \"n\", 0, 99},\n  {\"voice_detune\", 62, \"n\", 0, 31},\n  {\"voice_delay\", 63, \"n\", 0, 127},\n  {\"pan_voice_1\", 70, \"s7\", 64, 127},\n  {\"pan_voice_2\", 71, \"s7\", 64, 127},\n  {\"pan_voice_3\", 72, \"s7\", 64, 127},\n  {\"pan_voice_4\", 73, \"s7\", 64, 127},\n  {\"pan_voice_5\", 74, \"s7\", 64, 127},\n  {\"pan_voice_6\", 75, \"s7\", 64, 127},\n  {\"pan_voice_7\", 76, \"s7\", 64, 127},\n  {\"pan_voice_8\", 77, \"s7\", 64, 127},\n  {\"arp_rate\", 86, \"n\", 0, 99},\n  {\"arp_mode\", 87, \"n\", 0, 2},\n  {\"arp_scan\", 88, \"n\", 0, 5},\n  {\"arp_octaves\", 89, \"n\", 0, 3},\n  {\"arp_repeats\", 90, \"n\", 0, 3},\n  {\"arp_split\", 91, \"n\", 0, 3},\n  {\"arp_voicing\", 92, \"n\", 0, 1},\n  {\"arp_velocity\", 93, \"n\", 0, 1},\n  {\"arp_rests\", 95, \"n\", 0, 1},\n  {\"arp_layer\", 94, \"n\", 0, 1},\n}\n-- a program dump F0 01 0A nn <164 nibbles> F7 onto the parameters; returns its name\nfunction vsLoad(bytes)\n  local f = {}\n  for field, bits in pairs(VS_MAP) do\n    local v = 0\n    for i, at in ipairs(bits) do\n      if (bytes[5 + (at >> 2)] >> (at & 3)) & 1 == 1 then v = v | (1 << (i - 1)) end\n    end\n    f[field] = v\n  end\n  for _, p in ipairs(VS_PARAMS) do\n    local v = f[p[2]]\n    if p[3] == 's7' then v = (v > 63 and v - 128 or v) + p[4]\n    elseif p[3] == 's8' then v = (v > 127 and v - 256 or v) + p[4]\n    elseif p[3] == 'b' then v = (v & p[4]) ~= 0 and 1 or 0\n    else v = v - p[4] end\n    if v < 0 then v = 0 elseif v > p[5] then v = p[5] end\n    param.update(p[1], v)\n  end\n  local name = ''\n  for i = 78, 85 do local c = (f[i] & 31) + 1 name = name .. VS_CHARS:sub(c, c) end\n  return name\nend\n-- groovecan's settings block: NRPN 16:n = v (../prophet/README.md)\nfunction vsSetting(n, v)\n  local b = 0xB0 | ((ui.channel() - 1) & 15)\n  midi.send{b, 99, 16}\n  midi.send{b, 98, n}\n  midi.send{b, 6, v & 127}\nend\nfunction vsRequest() midi.send{0xF0, 0x01, 0x00, 0x7E, 0xF7} end\n",
+    "onLoad": "vsSetting(10, 3)\nvsRequest()",
+    "onSysex": "if #bytes ~= 169 or bytes[2] ~= 0x01 or bytes[3] ~= 0x0A or bytes[4] > 99 then return end\nlocal name = vsLoad(bytes)\nparam.update('program', bytes[4])\nui.display(1, string.format('%02d %s', bytes[4], name))",
+    "onVar": { "compare": "vsSetting(21, value)" }
+  }
+}

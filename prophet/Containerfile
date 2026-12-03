@@ -1,0 +1,10 @@
+# Build environment for the prophet RP2350 firmware: odyssey's image (the pinned Pico SDK with
+# TinyUSB, picotool, the arm toolchain - one SDK pin for both RP2350 modules), plus numpy for the
+# Prophet VS data generators (upstream/tools/vs_data). build.sh builds odyssey's image first if
+# it is not there.
+FROM localhost/groovecan-odyssey-build:latest
+
+RUN apt-get update && apt-get install -y --no-install-recommends python3-numpy \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /src

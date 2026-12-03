@@ -163,6 +163,7 @@ CtrlrView::Instance& CtrlrView::addInstance(int device, int number)
     in.destination = MidiHub::off;
     if (d.port == "oddy") in.destination = MidiHub::oddy;   // where the file says it lives
     else if (d.port == "evo") in.destination = MidiHub::evo;
+    else if (!d.port.empty()) in.destination = MidiHub::deviceNamed(d.port, &in.input);   // a module by its port's name
     // the folder of each parameter: where the panel shows it
     std::vector<std::string> folderOf(d.params.size(), "CTRLR/" + in.name + "/OTHER");
     std::vector<bool> placed(d.params.size(), false);

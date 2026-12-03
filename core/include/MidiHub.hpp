@@ -56,6 +56,10 @@ public:
     /// @brief What a MIDI OUT chooser lists: OFF, the board, the Evolver engine, CHIP, every
     ///        enabled device - and @p current, whatever it is. Any thread that is the UI's.
     static std::vector<int> outputChoices(int current);
+    /// @brief The enabled device slot whose port name, or the name given it in CONFIG > MIDI, holds
+    ///        @p fragment (any case): its destination, and its port's name in @p port. @ref off
+    ///        when there is none. A ctrlr6 file's "port": "prophet" finds its module this way.
+    static int deviceNamed(const std::string& fragment, std::string* port = nullptr);
     /// @brief Read the devices from Prefs again (names, enabled outputs, clock out). Control thread.
     void refreshDevices();
 

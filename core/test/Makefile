@@ -139,7 +139,7 @@ lua.a: $(wildcard $(CHIP_TP)/lua/*.c)
 	cd luaobj && for f in $(abspath $(wildcard $(CHIP_TP)/lua/*.c)); do $(CC) -O2 -w -c $$f -o $$(basename $$f .c).o || exit 1; done
 	ar rcs $@ luaobj/*.o
 
-test_ctrlr: test_ctrlr.cpp ../src/CtrlrDevice.cpp ../include/CtrlrDevice.hpp lua.a $(wildcard ../../ctrlr6/*/*.json)
+test_ctrlr: test_ctrlr.cpp ../src/CtrlrDevice.cpp ../include/CtrlrDevice.hpp lua.a $(wildcard ../../ctrlr6/*/*.json) prophet-vs-dump.txt
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -isystem $(CHIP_TP)/json -isystem $(CHIP_TP)/lua -o $@ test_ctrlr.cpp ../src/CtrlrDevice.cpp lua.a
 
 clean:
