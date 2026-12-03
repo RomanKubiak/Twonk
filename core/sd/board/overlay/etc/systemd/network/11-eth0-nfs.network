@@ -1,0 +1,8 @@
+# Booted over the network: the kernel configured eth0 (ip=dhcp) and the root filesystem is NFS
+# on it. Hands off: taking the address down, even for a moment, would hang the whole system.
+[Match]
+Name=eth0
+KernelCommandLine=nfsroot
+
+[Link]
+Unmanaged=yes

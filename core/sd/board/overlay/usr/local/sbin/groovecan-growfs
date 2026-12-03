@@ -1,0 +1,13 @@
+#!/bin/sh
+# The image's root partition is as small as its contents (1.5 GB): on first boot, grow it and
+# its ext4 to the end of the card or SSD. Online: no reboot needed.
+set -eu
+root=$(findmnt -no SOURCE /)                       # /dev/mmcblk0p2, /dev/sda2 ...
+disk=/dev/$(lsblk -no PKNAME "$root")
+part=$(cat "/sys/class/block/$(basename "$root")/partition")
+echo "groovecan-growfs: $root (partition $part of $disk)"
+echo ",+" | sfdisk --no-reread --no-tell-kernel -N "$part" "$disk" || true
+partx -u -n "$part" "$disk"
+resize2fs "$root"
+mkdir -p /var/lib/groovecan
+touch /var/lib/groovecan/grown

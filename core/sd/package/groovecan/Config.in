@@ -1,0 +1,15 @@
+config BR2_PACKAGE_GROOVECAN
+	bool "groovecan"
+	depends on BR2_INSTALL_LIBSTDCPP
+	depends on BR2_TOOLCHAIN_HAS_THREADS
+	select BR2_PACKAGE_SDL2
+	select BR2_PACKAGE_ALSA_LIB
+	select BR2_PACKAGE_ALSA_LIB_SEQ
+	select BR2_PACKAGE_ALSA_LIB_RAWMIDI
+	select BR2_PACKAGE_LIBSNDFILE
+	help
+	  The groovecan core app, built from this repository's working
+	  tree (core/, with odyssey/ and evolver/ beside it), installed
+	  where build.sh deploy puts it: /home/atom/groovecan, with its
+	  fonts, the machines' ROMs, the CTRLR device files and the SFZ
+	  sample packs.

@@ -1,0 +1,29 @@
+# groovecan core SD card (or USB SSD): boot (FAT) + root (ext4). The disk signature is fixed,
+# so cmdline.txt finds the root as PARTUUID=6763616e-02 ("gcan") whatever the disk is called.
+image boot.vfat {
+	vfat {
+		label = "GCBOOT"
+		files = {
+#BOOT_FILES#
+		}
+	}
+	size = 256M
+}
+
+image sdcard.img {
+	hdimage {
+		partition-table-type = "mbr"
+		disk-signature = 0x6763616e
+	}
+
+	partition boot {
+		partition-type = 0xC
+		bootable = "true"
+		image = "boot.vfat"
+	}
+
+	partition rootfs {
+		partition-type = 0x83
+		image = "rootfs.ext4"
+	}
+}

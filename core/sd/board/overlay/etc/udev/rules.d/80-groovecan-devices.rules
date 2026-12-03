@@ -1,0 +1,13 @@
+# groovecan: the device permissions Raspberry Pi OS gives its groups (99-com.rules), so the app
+# runs as atom: I2C, SPI and GPIO for the controls
+SUBSYSTEM=="i2c-dev", GROUP="i2c", MODE="0660"
+SUBSYSTEM=="spidev", GROUP="spi", MODE="0660"
+SUBSYSTEM=="gpio", GROUP="gpio", MODE="0660"
+KERNEL=="gpiochip*", GROUP="gpio", MODE="0660"
+# the boards it flashes as atom: Teensy (PJRC), RP2040/RP2350 (picotool)
+SUBSYSTEM=="usb", ATTR{idVendor}=="16c0", MODE="0666"
+SUBSYSTEM=="usb", ATTR{idVendor}=="2e8a", MODE="0666"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="16c0", MODE="0666"
+# the GPU and the display for SDL's KMS/DRM
+SUBSYSTEM=="drm", GROUP="video", MODE="0660"
+KERNEL=="renderD*", GROUP="render", MODE="0660"

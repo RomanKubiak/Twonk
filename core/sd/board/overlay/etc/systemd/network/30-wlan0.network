@@ -1,0 +1,6 @@
+# Wi-Fi by DHCP (wpa_supplicant@wlan0 joins; its networks come from core/os/secrets at build time)
+[Match]
+Name=wlan0
+
+[Network]
+DHCP=yes

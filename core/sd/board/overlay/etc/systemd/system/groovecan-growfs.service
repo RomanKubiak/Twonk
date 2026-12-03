@@ -1,0 +1,16 @@
+[Unit]
+Description=Grow the root filesystem to fill the card (first boot)
+# on a card or SSD only; an NFS root is the server's business
+ConditionKernelCommandLine=!nfsroot
+ConditionPathExists=!/var/lib/groovecan/grown
+DefaultDependencies=no
+After=systemd-remount-fs.service
+Before=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/groovecan-growfs
+RemainAfterExit=yes
+
+[Install]
+WantedBy=local-fs.target

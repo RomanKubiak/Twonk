@@ -1,0 +1,4 @@
+source "$BR2_EXTERNAL_GROOVECAN_CORE_PATH/package/groovecan/Config.in"
+source "$BR2_EXTERNAL_GROOVECAN_CORE_PATH/package/teensy-loader-cli/Config.in"
+source "$BR2_EXTERNAL_GROOVECAN_CORE_PATH/package/rpiboot/Config.in"
+source "$BR2_EXTERNAL_GROOVECAN_CORE_PATH/package/python-rtmidi/Config.in"

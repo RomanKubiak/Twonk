@@ -1,0 +1,60 @@
+# groovecan core: on top of bcm2711_defconfig. Most of this is there already; what the
+# instrument depends on is stated here so a new defconfig cannot quietly drop it.
+
+# low-latency audio: the fully preemptible real-time kernel (mainline PREEMPT_RT; the Raspberry Pi
+# OS core ran 6.18 -rt). PREEMPT_RT sits behind EXPERT.
+CONFIG_EXPERT=y
+# CONFIG_PREEMPT is not set
+# CONFIG_PREEMPT_VOLUNTARY is not set
+CONFIG_PREEMPT_RT=y
+CONFIG_HZ_1000=y
+
+# network boot: the Ethernet and NFS built in, so the kernel can mount its root over the network
+CONFIG_BCMGENET=y
+CONFIG_BROADCOM_PHY=y
+CONFIG_MDIO_BCM_UNIMAC=y
+CONFIG_IP_PNP=y
+CONFIG_IP_PNP_DHCP=y
+CONFIG_NFS_FS=y
+CONFIG_NFS_V3=y
+CONFIG_NFS_V4=y
+# (NFSv4.1, which the core mounts its root with, is part of NFS_V4 since 7.x: no NFS_V4_1 option)
+CONFIG_ROOT_NFS=y
+
+# the 21" monitor sends no EDID: one is loaded from /lib/firmware/edid
+CONFIG_DRM_LOAD_EDID_FIRMWARE=y
+
+# USB audio and MIDI (Tascam, PCM2902, the synth boards), the sequencer
+CONFIG_SND_USB_AUDIO=m
+CONFIG_SND_SEQUENCER=m
+CONFIG_SND_VIRMIDI=m
+
+# the gadget on the USB-C port: audio + MIDI through configfs
+CONFIG_USB_DWC2=m
+CONFIG_USB_LIBCOMPOSITE=m
+CONFIG_USB_CONFIGFS=m
+CONFIG_USB_CONFIGFS_F_UAC2=y
+CONFIG_USB_CONFIGFS_F_MIDI=y
+
+# the Zero's USB network and console (it is the gadget; the core is the host)
+CONFIG_USB_USBNET=m
+CONFIG_USB_NET_CDCETHER=m
+CONFIG_USB_NET_RNDIS_HOST=m
+CONFIG_USB_ACM=m
+
+# the controls
+CONFIG_I2C_CHARDEV=m
+CONFIG_SPI_SPIDEV=m
+CONFIG_TI_ADS1015=m
+
+# Bluetooth on the UART (serdev): BLE-MIDI
+CONFIG_SERIAL_DEV_BUS=y
+CONFIG_BT_HCIUART=m
+CONFIG_BT_HCIUART_BCM=y
+
+# the analogue grabber for the VJ picture
+CONFIG_MEDIA_USB_SUPPORT=y
+CONFIG_USB_VIDEO_CLASS=m
+
+# recovery when it hangs
+CONFIG_MAGIC_SYSRQ=y

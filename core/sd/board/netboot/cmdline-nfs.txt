@@ -1,0 +1,1 @@
+root=/dev/nfs nfsroot=@NETBOOT_SERVER@:@NETBOOT_ROOT@,vers=4.1 rw ip=dhcp rootwait console=tty1 quiet loglevel=3 vt.color=0x70 video=HDMI-A-1:800x480M@60 drm.edid_firmware=HDMI-A-2:edid/groovecan-1080p.bin video=HDMI-A-2:D cfg80211.ieee80211_regdom=PL

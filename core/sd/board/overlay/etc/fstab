@@ -1,0 +1,4 @@
+# <file system>	<mount pt>	<type>	<options>	<dump>	<pass>
+# the root is mounted by the kernel (cmdline: rw; on a card, SSD or NFS)
+# the boot partition, when there is one (not when booted over the network)
+LABEL=GCBOOT	/boot	vfat	defaults,noatime,nofail,x-systemd.device-timeout=5s	0	2

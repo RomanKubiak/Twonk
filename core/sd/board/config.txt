@@ -1,0 +1,27 @@
+# groovecan core: Raspberry Pi 4, Buildroot image. The same settings as the Raspberry Pi OS
+# core had (core/os/boot/firmware/config.txt), in the layout Buildroot's firmware uses.
+start_file=start4.elf
+fixup_file=fixup4.dat
+kernel=Image
+arm_64bit=1
+arm_boost=1
+disable_overscan=1
+disable_splash=1
+boot_delay=0
+camera_auto_detect=0
+display_auto_detect=0
+
+# KMS/DRM for SDL, two displays (the touch panel on HDMI0, the 21" monitor on HDMI1)
+dtoverlay=vc4-kms-v3d
+max_framebuffers=2
+disable_fw_kms_setup=1
+
+# the hardware controls: I2C (NeoSlider 0x30, ADS1115 0x48, MCP23017 0x21), SPI (AD/DA board)
+dtparam=i2c_arm=on,i2c_baudrate=400000
+dtparam=spi=on
+dtoverlay=ads1115,addr=0x48
+# no onboard audio: the USB interfaces are the sound cards
+dtparam=audio=off
+
+# the USB-C port as a USB device: the gadget (audio + MIDI) for the Stardust stick
+dtoverlay=dwc2,dr_mode=peripheral

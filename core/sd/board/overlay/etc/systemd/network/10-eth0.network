@@ -1,0 +1,7 @@
+# Ethernet by DHCP - unless the root filesystem came over it (network boot, see 11-eth0-nfs)
+[Match]
+Name=eth0
+KernelCommandLine=!nfsroot
+
+[Network]
+DHCP=yes

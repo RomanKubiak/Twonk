@@ -1,0 +1,8 @@
+config BR2_PACKAGE_RPIBOOT
+	bool "rpiboot"
+	select BR2_PACKAGE_LIBUSB
+	help
+	  Raspberry Pi's USB boot loader: the core boots the visualizer
+	  Zero over USB with it (rpiboot -l -d /srv/zero2w/boot).
+
+	  https://github.com/raspberrypi/usbboot

@@ -1,0 +1,28 @@
+Cython 3: the MIDI and error callbacks handed to RtMidi must be noexcept
+
+Cython 3 functions propagate exceptions by default, so their pointers no longer match
+RtMidiCallback / RtMidiErrorCallback. An exception in a Python callback is reported as
+unraisable instead (as python-rtmidi 1.5 does).
+
+Signed-off-by: groovecan
+---
+--- a/src/_rtmidi.pyx	2026-12-03 20:49:16.784896307 +0100
++++ b/src/_rtmidi.pyx	2026-12-03 20:49:16.787986285 +0100
+@@ -206,7 +206,7 @@
+ # internal functions
+ 
+ cdef void _cb_func(double delta_time, vector[unsigned char] *msg_v,
+-                   void *cb_info) with gil:
++                   void *cb_info) noexcept with gil:
+     """Wrapper for a Python callback function for MIDI input."""
+     func, data = (<object> cb_info)
+     message = [msg_v.at(i) for i in range(msg_v.size())]
+@@ -214,7 +214,7 @@
+ 
+ 
+ cdef void _cb_error_func(ErrorType errorType, const string &errorText,
+-                         void *cb_info) except * with gil:
++                         void *cb_info) noexcept with gil:
+     """Wrapper for a Python callback function for errors."""
+     func, data, decoder = (<object> cb_info)
+     func(errorType, decoder(errorText), data)

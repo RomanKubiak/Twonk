@@ -1,0 +1,3 @@
+# /etc/exports.d/groovecan-core.exports on the build server (exportfs -ra after a change).
+# no_root_squash: the root filesystem has root-owned files and the core's root writes them.
+/srv/groovecan-core/rootfs 192.168.41.0/24(rw,sync,no_subtree_check,no_root_squash)

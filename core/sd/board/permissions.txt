@@ -1,0 +1,3 @@
+# makedevs: the app's directory belongs to its user; sudoers files are root's, 0440
+/home/atom	r	755	1000	1000	-	-	-	-	-
+/etc/sudoers.d/atom	f	440	0	0	-	-	-	-	-
