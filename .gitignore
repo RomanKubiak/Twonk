@@ -10,3 +10,5 @@ hardware/*-backups/
 hardware/fp-info-cache
 *.lck
 core/.local/
+# real drum kits' samples, fetched at a pinned commit by samples/tools/build_packs.py
+samples/kits/

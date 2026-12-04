@@ -15,8 +15,16 @@ in MACHINE_STYLES below, modelled on each device's case and key colours.
 
 The zips stay the source of truth; packs/ is regenerated and git-ignored.
 
+Real drum kits (KITS below) are built differently. Their samples are too big for the repository,
+so they are fetched from their own git repository at a pinned commit into samples/kits/<id>/
+(git-ignored). Their mapping is committed as samples/<id>/<id>-map.sfz: velocity layers, round
+robins, two mics per drum and the hi-hat choke, on General MIDI notes. The pack is that mapping
+under the same <groovecan> block, <control> and <global> as a machine, with only the WAVs it
+names copied and resampled. The .sounds sidecar lists the kit's pieces, one note each.
+
     python3 -I build_packs.py            # build every machine
     python3 -I build_packs.py tr808      # build one machine by id
+    python3 -I build_packs.py osdk       # build one kit (fetches its samples the first time)
 
 The WAVs are resampled to 48 kHz (the rate the core runs at) with sox's very high quality
 linear-phase converter and written as 24-bit, so nothing is requantized. An unpitched hit then
@@ -85,6 +93,23 @@ MACHINE_STYLES = {
                                  keys=("#E6A022", "#D0442E", "#4F9BD0", "#DAD8D0"))),
     "attackfree": ("ATTACK", "ATK", dict(body="#1C2733",
                                          keys=("#2F8BE0", "#E0483E", "#8E6BD8", "#D6E2EE"))),
+    "osdk": ("OPEN DRUM KIT", "KIT", dict(body="#3A2A1E",
+                                          keys=("#C2432B", "#D08A3A", "#5E8FB0", "#C9A64A"))),
+}
+
+# Real drum kits: where their samples live, and the kit pieces the app lists, as (note, name).
+# Their mapping is samples/<id>/<id>-map.sfz.
+KITS = {
+    # The Open Source Drum Kit by Real Music Media (public domain), BaardW's mapping (public domain)
+    # plus the butt-end snare, snares off and the gong. See tools/osdk_mapping.py.
+    "osdk": dict(
+        repo="https://github.com/crabacus/the-open-source-drumkit.git",
+        commit="c58808b2ff5a6cd77c2f47cf45f1a892ce6a1e2c",
+        sounds=[(36, "kick"), (38, "snare"), (37, "sidestick"), (39, "rimshot"), (40, "snarebutt"),
+                (33, "snareoff"), (42, "closedhat"), (44, "pedalhat"), (46, "halfclosedhat"),
+                (54, "halfopenhat"), (41, "lotom"), (45, "midtom"), (48, "hitom"), (51, "ride"),
+                (52, "rideedge"), (53, "ridebell"), (49, "crashedge"), (55, "crash"), (57, "crashbell"),
+                (28, "gongmallet"), (29, "gongwood"), (30, "gongmetal"), (31, "gongscrape")]),
 }
 DEFAULT_STYLE = dict(body="#EDEEF0", keys=("#FF5C1F", "#FF5C1F", "#FF5C1F", "#FF5C1F"))
 
@@ -101,6 +126,9 @@ SHORT_NAMES = {
     "tom02": "T2", "loconga": "LC", "midconga": "MC", "hiconga": "HC", "conga": "CG", "tamb": "TB",
     "tamborine": "TB", "tambrn": "TB", "cabasa": "CA", "shaker": "SH", "timbale": "TI", "agogo": "AG",
     "bongo": "BG",
+    "sidestick": "SS", "snarebutt": "SB", "snareoff": "SO", "pedalhat": "PH", "halfclosedhat": "HC",
+    "halfopenhat": "HO", "rideedge": "RE", "ridebell": "RB", "crashedge": "CE", "crashbell": "CBL",
+    "gongmallet": "GMA", "gongwood": "GWD", "gongmetal": "GMT", "gongscrape": "GSC",
 }
 
 
@@ -205,16 +233,29 @@ def sample_rate(path):
         return None
 
 
-def resample(path):
-    """Resample a WAV to TARGET_RATE in place. Returns True if it was converted."""
+def resample(path, headroom_db=0):
+    """Resample a WAV to TARGET_RATE in place, lowered by @p headroom_db first (for samples that
+    peak at full scale, whose filtered peaks would clip). Returns True if it was converted."""
     rate = sample_rate(path)
     if rate is None or rate == TARGET_RATE or not shutil.which("sox"):
         return False
     tmp = path + ".tmp.wav"
     # -v: very high quality; linear phase; 24-bit output so the conversion is not requantized
-    subprocess.run(["sox", "-q", path, "-b", "24", tmp, "rate", "-v", str(TARGET_RATE)], check=True)
+    gain = ["gain", str(-headroom_db)] if headroom_db else []
+    subprocess.run(["sox", "-q", path, "-b", "24", tmp, *gain, "rate", "-v", str(TARGET_RATE)], check=True)
     os.replace(tmp, path)
     return True
+
+
+MACHINE_HEAD = [
+    "<control>",
+    "default_path=wav/",
+    "set_cc73=0 set_cc75=127 set_cc79=127 set_cc72=13 set_cc74=127 set_cc71=0",
+    "<global>",
+    "loop_mode=one_shot",
+    "ampeg_attack=0 ampeg_attack_oncc73=4 ampeg_decay=0 ampeg_decay_oncc75=4 "
+    "ampeg_sustain=0 ampeg_sustain_oncc79=100 ampeg_release=0 ampeg_release_oncc72=4",
+]
 
 
 def build_pack(zip_path, pack_id):
@@ -250,14 +291,7 @@ def build_pack(zip_path, pack_id):
     lines = [
         f"// {pack_id} drum machine - one note per sound, variations across velocity",
         "// @STYLE@",
-        "<control>",
-        "default_path=wav/",
-        "set_cc73=0 set_cc75=127 set_cc79=127 set_cc72=13 set_cc74=127 set_cc71=0",
-        "<global>",
-        "loop_mode=one_shot",
-        "ampeg_attack=0 ampeg_attack_oncc73=4 ampeg_decay=0 ampeg_decay_oncc75=4 "
-        "ampeg_sustain=0 ampeg_sustain_oncc79=100 ampeg_release=0 ampeg_release_oncc72=4",
-    ]
+    ] + MACHINE_HEAD
     sounds = []  # (note, name, variation count)
     note = 36
     for code in sorted(groups):
@@ -283,6 +317,78 @@ def build_pack(zip_path, pack_id):
     return sounds
 
 
+# Real kits are recorded up to full scale; resampling them overshoots by a fraction of a dB.
+KIT_HEADROOM_DB = 1
+
+
+def fetch_kit(kit_id):
+    """The kit's samples at its pinned commit, in samples/kits/<id>/ (fetched once)."""
+    kit = KITS[kit_id]
+    src = os.path.join(SAMPLES, "kits", kit_id)
+    git = lambda *a: subprocess.run(["git", "-C", src, *a], check=True, capture_output=True, text=True).stdout.strip()
+    if os.path.isdir(os.path.join(src, ".git")) and git("rev-parse", "HEAD") == kit["commit"]:
+        return src
+    os.makedirs(src, exist_ok=True)
+    if not os.path.isdir(os.path.join(src, ".git")):
+        git("init", "-q")
+        git("remote", "add", "origin", kit["repo"])
+    print(f"{kit_id}: fetching {kit['repo']} at {kit['commit'][:7]}")
+    for attempt in range(3):   # big, and GitHub is not always reachable from here
+        try:
+            git("fetch", "-q", "--depth", "1", "origin", kit["commit"])
+            break
+        except subprocess.CalledProcessError:
+            if attempt == 2:
+                raise
+    git("checkout", "-q", "--force", kit["commit"])
+    return src
+
+
+def build_kit(kit_id):
+    """A real kit's pack: its committed mapping, with the WAVs it names resampled into wav/."""
+    src = fetch_kit(kit_id)
+    with open(os.path.join(SAMPLES, kit_id, kit_id + "-map.sfz")) as f:
+        body = f.read().rstrip("\n").split("\n")
+    out = os.path.join(PACKS_DIR, kit_id)
+    if os.path.isdir(out):
+        shutil.rmtree(out)
+    wav_dir = os.path.join(out, "wav")
+    used = sorted({m.group(1) for line in body for m in re.finditer(r"sample=(\S+\.wav)", line)})
+    for rel in used:
+        target = os.path.join(wav_dir, rel)
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        shutil.copyfile(os.path.join(src, rel), target)
+        resample(target, KIT_HEADROOM_DB)   # the same for every sample, so the layers keep their levels
+
+    # the velocity zones of each note: what the app counts as the sound's variations
+    zones, key = {}, None
+    for line in body:
+        if line.startswith("<group>"):
+            m = re.search(r"\bkey=(\d+)", line)
+            key = int(m.group(1)) if m else None
+        elif line.startswith("<region>") and key is not None:
+            lo, hi = re.search(r"lovel=(\d+)", line), re.search(r"hivel=(\d+)", line)
+            zones.setdefault(key, set()).add((int(lo.group(1)) if lo else 0, int(hi.group(1)) if hi else 127))
+    sounds = []
+    for note, name in sorted(KITS[kit_id]["sounds"]):
+        if note not in zones:
+            raise SystemExit(f"{kit_id}: no regions on note {note} ({name})")
+        sounds.append((note, name, len(zones[note])))
+
+    # same <control> and <global> as a machine (App.cpp's track CCs), then the kit's own groups
+    lines = [f"// {kit_id} drum kit - every piece on its General MIDI note, velocity layers and round robins",
+             "// @STYLE@"] + MACHINE_HEAD + body
+    at = lines.index("// @STYLE@")
+    lines[at:at + 1] = style_block(kit_id, sounds)
+    with open(os.path.join(out, kit_id + ".sfz"), "w") as f:
+        f.write("\n".join(lines) + "\n")
+    with open(os.path.join(out, kit_id + ".sounds"), "w") as f:
+        for note, name, n in sounds:
+            f.write(f"{note}\t{name}\t{n}\n")
+    print(f"{kit_id}: {len(used)} samples")
+    return sounds
+
+
 def main(argv):
     wanted = set(argv[1:])
     os.makedirs(PACKS_DIR, exist_ok=True)
@@ -296,6 +402,11 @@ def main(argv):
         total = sum(n for _, _, n in sounds)
         print(f"{pack_id}: {len(sounds)} sounds, {total} samples")
         catalog.append((pack_id, zip_name, sounds))
+    for kit_id in sorted(KITS):
+        if wanted and kit_id not in wanted:
+            continue
+        sounds = build_kit(kit_id)
+        catalog.append((kit_id, KITS[kit_id]["repo"] + "@" + KITS[kit_id]["commit"][:7], sounds))
 
     with open(os.path.join(PACKS_DIR, "packs.toml"), "w") as f:
         f.write("# Generated by tools/build_packs.py - catalog of drum-machine SFZ packs.\n")
