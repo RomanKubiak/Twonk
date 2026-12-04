@@ -72,6 +72,14 @@ case "${1:-release}" in
         # sample-source tracks have their samples next to the binary
         if [ -d ../samples/packs ]; then
             rsync -a --delete ../samples/packs/ "$host":groovecan/packs/
+            # ... and onto the media drive when it is there (the app reads them from it, much
+            # faster than the SD card); the copy above is what it falls back to without it
+            media=${GROOVECAN_MEDIA:-/media/ssd/groovecan}
+            if ssh "$host" "mountpoint -q '$(dirname "$media")' && test -w '$media'"; then
+                rsync -a --delete ../samples/packs/ "$host":"$media"/packs/
+            else
+                echo "note: no media drive at $media on $host - packs only on the SD card" >&2
+            fi
         else
             echo "note: ../samples/packs missing - run samples/tools/build_packs.py to deploy samples" >&2
         fi

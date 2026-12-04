@@ -38,6 +38,31 @@ using namespace trackparams;
 
 namespace {
 
+/// @brief The media folder for the one @p chosen ("" = @p dataDir, the app's data folder). One
+///        that is not there - its drive not mounted - gives @p dataDir too, with @p missing set:
+///        nothing is written into an empty mount point on the SD card.
+std::string mediaFolder(const std::string& chosen, const std::string& dataDir, bool& missing)
+{
+    missing = false;
+    if (chosen.empty())
+        return dataDir;
+    std::error_code ec;
+    if (std::filesystem::is_directory(chosen, ec))
+        return chosen;
+    missing = true;
+    return dataDir;
+}
+
+/// @brief Whether @p dir holds a pack (a folder) at all.
+bool holdsPacks(const std::filesystem::path& dir)
+{
+    std::error_code ec;
+    for (std::filesystem::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec))
+        if (it->is_directory(ec))
+            return true;
+    return false;
+}
+
 /// @brief Millimetres one design pixel should be on a panel: a 34 px button is then about 9 mm,
 ///        a comfortable finger. The 5" panel cannot afford that (its 800x480 is the whole
 ///        layout), so its scale stops at what fits; a big monitor gets it, and with it the room.
@@ -271,16 +296,28 @@ bool App::init()
 
     // Discover the drum-machine SFZ packs deployed next to the binary (packs/).
     char* packsBase = SDL_GetBasePath();
-    // ... and the user's own (SAVE AS PACK on a kit tab), kept with the settings as a deploy
-    // replaces packs/ whole
-    std::string userPacks;
-    {
+    // The media folder (the settings' MEDIA STORAGE: a fast drive) holds them when a deploy put
+    // them there, else they are read next to the binary. The user's own (SAVE AS PACK on a kit
+    // tab) go in its drumpacks/, apart from packs/, which a deploy replaces whole.
+    std::string userPacks, packsDir = std::string(packsBase ? packsBase : "./") + "packs";
+    if (options.screenshotPath.empty()) {
         char* pref = SDL_GetPrefPath("groovecan", "groovecan");
-        if (pref)
-            userPacks = std::string(pref) + "drumpacks";
+        const std::string dataDir = pref ? pref : "";
         SDL_free(pref);
+        Prefs early;   // the settings are read in full later; the folder is needed now
+        if (!dataDir.empty())
+            early.load(dataDir + "prefs.conf");
+        bool missing = false;
+        const std::string media = mediaFolder(!options.sessionDir.empty() ? options.sessionDir : early.get(Prefs::sessionsDir), dataDir, missing);
+        if (!media.empty()) {
+            if (holdsPacks(std::filesystem::path(media) / "packs"))
+                packsDir = (std::filesystem::path(media) / "packs").string();
+            userPacks = (std::filesystem::path(media) / "drumpacks").string();
+        }
     }
-    packs.load(std::string(packsBase ? packsBase : "./") + "packs", userPacks);
+    packs.load(packsDir, userPacks);
+    std::fprintf(stderr, "packs: %zu from %s%s%s\n", packs.machines().size(), packsDir.c_str(), userPacks.empty() ? "" : ", yours from ",
+                 userPacks.c_str());
     x0xView.setSavePack([this, userPacks](const std::string& title, const std::vector<SoundPick>& picks) {
         if (userPacks.empty())
             return std::string("NO SETTINGS FOLDER TO SAVE IN");
@@ -404,9 +441,13 @@ bool App::init()
     session.setModMatrix(&modMatrix);   // the MOD routes are part of a session
     // --session-dir wins over the folder chosen in the settings, which wins over the default
     const std::string chosenRoot = prefs.get(Prefs::sessionsDir);
-    sessionsRoot = !options.sessionDir.empty() ? options.sessionDir : (chosenRoot.empty() ? prefsDir : chosenRoot);
-    if (!sessionsRoot.empty())
+    sessionsRoot = mediaFolder(!options.sessionDir.empty() ? options.sessionDir : chosenRoot, prefsDir, mediaMissing);
+    if (mediaMissing)
+        std::fprintf(stderr, "media: %s is not there (drive not mounted?) - using %s\n", chosenRoot.c_str(), sessionsRoot.c_str());
+    if (!sessionsRoot.empty()) {
         sessionStore.start(sessionsRoot);
+        looperView.setLoopsFolder((std::filesystem::path(sessionsRoot) / "loops").string());
+    }
     attachSettings();
     // A restart - a reboot, a crash, a new build deployed - comes back to where it was,
     // synth program, piano roll and 1601 included. A screenshot renders a known state.
@@ -2538,15 +2579,20 @@ void App::applyPrefs()
 
 void App::moveSessions(const std::string& folder)
 {
-    const std::string root = folder.empty() ? prefsDir : folder;
-    if (root == sessionsRoot)
+    bool missing = false;
+    const std::string root = mediaFolder(folder, prefsDir, missing);
+    prefs.set(Prefs::sessionsDir, folder);
+    const bool wasMissing = mediaMissing;
+    mediaMissing = missing;
+    if (root == sessionsRoot && wasMissing == missing)
         return;
     autosave();               // the state so far goes where it was going
     sessionStore.stop();      // waits for every queued write
     sessionsRoot = root;
-    if (!sessionsRoot.empty())
+    if (!sessionsRoot.empty()) {
         sessionStore.start(sessionsRoot);
-    prefs.set(Prefs::sessionsDir, folder);
+        looperView.setLoopsFolder((std::filesystem::path(sessionsRoot) / "loops").string());
+    }
 }
 
 void App::attachSettings()
@@ -2570,6 +2616,7 @@ void App::attachSettings()
     hooks.defaultSessionsDir = [this] { return prefsDir; };
     hooks.sessionsDir = [this] { return sessionStore.active() ? sessionsRoot : std::string(); };
     hooks.setSessionsDir = [this](const std::string& folder) { moveSessions(folder); };
+    hooks.missingMediaDir = [this] { return mediaMissing ? prefs.get(Prefs::sessionsDir) : std::string(); };
     hooks.touch = [this] {
         SettingsView::TouchSeen seen;
         seen.devices = SDL_GetNumTouchDevices();

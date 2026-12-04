@@ -168,6 +168,8 @@ void LooperView::drawPlayback(const Looper::LoopPtr& cur, ImVec2 pos, float widt
 
 std::string LooperView::loopsFolder() const
 {
+    if (!loopsDir.empty())
+        return loopsDir;
     const std::string& data = chip::dataFolder();
     return (std::filesystem::path(data.empty() ? std::string("./") : data) / "loops").string();
 }

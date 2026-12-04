@@ -30,7 +30,7 @@ public:
     static constexpr const char* odysseyIn = "odyssey.in";       ///< synth board input port; "" = find by name
     static constexpr const char* evolverOut = "evolver.out";     ///< Evolver output port; "" = none
     static constexpr const char* evolverIn = "evolver.in";       ///< Evolver input port; "" = none
-    static constexpr const char* sessionsDir = "sessions.dir";   ///< session files; "" = the app's data folder
+    static constexpr const char* sessionsDir = "sessions.dir";   ///< the media folder (sessions, loops, packs); "" = the app's data folder
     static constexpr const char* pluginsDir = "plugins.dir";     ///< plugins (not used yet)
     static constexpr const char* adcRange = "ads.range";       ///< ADS1115 full scale in volts; "" = the driver's 2.048
     static constexpr const char* theme = "ui.theme";             ///< "light" or "dark"

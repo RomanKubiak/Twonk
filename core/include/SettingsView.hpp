@@ -39,6 +39,7 @@ public:
         std::function<std::string()> defaultSessionsDir;             ///< the app's data folder
         std::function<std::string()> sessionsDir;                    ///< where sessions are kept now
         std::function<void(const std::string&)> setSessionsDir;      ///< move them, "" = the default
+        std::function<std::string()> missingMediaDir;                ///< the media folder chosen whose drive is not there, or ""
         std::function<TouchSeen()> touch;                            ///< the touch panel as the App sees it
         std::function<void()> midiDestinationsChanged;               ///< an EXT port was chosen: reconnect
         std::function<void()> evolverPortsChanged;                   ///< an EVO unit's port was chosen: reconnect

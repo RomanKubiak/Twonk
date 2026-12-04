@@ -28,6 +28,8 @@ class LooperView : public View {
 public:
     /// @brief Which mixer tracks have a strip now (for the SOURCE list).
     void setStripShown(std::function<bool(int)> f) { stripShown = std::move(f); }
+    /// @brief Where WAVs are loaded from and racks saved to (racks/ under it); "" = <data>/loops.
+    void setLoopsFolder(std::string folder) { loopsDir = std::move(folder); }
     LooperView(Engine& engine, Parameters& params) : engine(engine), params(params) {}
 
     const char* name() const override { return "LOOP"; }
@@ -109,7 +111,8 @@ private:
     /// @brief The editor's MARKERS row: SNAP, DETECT, SLICE AT MARKERS.
     void drawMarkers(const Looper::LoopPtr& cur, ImVec2 pos, float width);
     // files: loops read from WAVs, racks saved and loaded
-    std::string loopsFolder() const;  ///< <data>/loops: WAV files to load; racks/ under it
+    std::string loopsFolder() const;  ///< @ref setLoopsFolder, or <data>/loops: WAV files to load; racks/ under it
+    std::string loopsDir;             ///< See @ref setLoopsFolder.
     int filePick = 0, rackPick = 0;
     std::vector<std::string> files, savedRacks;
     double filesListedAt = -10.0;     ///< when the folders were last looked at

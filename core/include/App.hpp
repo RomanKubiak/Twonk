@@ -263,7 +263,8 @@ private:
     std::array<float, 2> dacSent{-1.0f, -1.0f};  ///< Last DAC values sent, 0..1, so unchanged ones are not re-sent.
     MidiControl* midiControl = nullptr;     ///< The control input, owned by @ref controls.
     std::vector<std::pair<std::string, ImFont*>> fonts;  ///< Loaded fonts by file name.
-    std::string sessionsRoot;               ///< Folder session files are kept in now.
+    std::string sessionsRoot;               ///< The media folder in use: sessions, autosaves, loops, racks, drum packs.
+    bool mediaMissing = false;              ///< The media folder chosen is on a drive that is not mounted.
     int touchCount = 0;                     ///< Fingers down since start.
     std::chrono::steady_clock::time_point lastTouch;  ///< When the last one came down.
     float lastTouchX = 0.0f, lastTouchY = 0.0f;       ///< Where, 0..1.

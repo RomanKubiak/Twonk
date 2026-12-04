@@ -800,7 +800,9 @@ void SettingsView::drawGpio(ImVec2 pos, ImVec2 size)
 void SettingsView::drawLocations(ImVec2 pos, float width)
 {
     ImVec2 at = pos;
-    const std::string current = hooks.sessionsDir ? hooks.sessionsDir() : std::string();
+    const std::string missing = hooks.missingMediaDir ? hooks.missingMediaDir() : std::string();
+    const std::string inUse = hooks.sessionsDir ? hooks.sessionsDir() : std::string();
+    const std::string current = missing.empty() ? inUse : missing;   // the choice, shown even while its drive is away
     const std::string fallback = hooks.defaultSessionsDir ? hooks.defaultSessionsDir() : std::string();
 
     std::vector<std::string> options{"APP DATA FOLDER"};
@@ -813,9 +815,13 @@ void SettingsView::drawLocations(ImVec2 pos, float width)
         options.push_back(current);
         index = static_cast<int>(options.size()) - 1;
     }
-    if (row(at, width, "SESSIONS", "SESSIONS FOLDER", index, options) && hooks.setSessionsDir)
+    if (row(at, width, "MEDIA", "MEDIA STORAGE", index, options) && hooks.setSessionsDir)
         hooks.setSessionsDir(index == 0 ? std::string() : options[static_cast<std::size_t>(index)]);
-    note(at, width, current.empty() ? "No storage" : current);
+    if (!missing.empty())
+        note(at, width, "Drive not mounted - using " + (inUse.empty() ? std::string("no storage") : inUse));
+    else
+        note(at, width, current.empty() ? "No storage" : current);
+    note(at, width, "Sessions, autosaves, loops, saved racks and drum packs; sample packs too when deployed there (packs and drum packs from the next start)");
     at.y += Theme::px(8.0f);
 
     int plugins = 0;
