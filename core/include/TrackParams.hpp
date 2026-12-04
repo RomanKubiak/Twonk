@@ -8,8 +8,8 @@
 
 /// @brief The layout of the parameter list: index 0 is the tempo, then each track's block.
 ///
-/// Every block starts with the parameters all tracks have. The sampler tracks come first, then the
-/// drum synth tracks.
+/// Every block starts with the parameters all tracks have. The blocks follow the pool: the
+/// alternating sampler and drum synth blocks, the MIDI tracks, then the sampler tracks after them.
 namespace trackparams {
 
 /// @brief What every track has. The MIDI out: where its steps also go as notes (a
@@ -37,8 +37,11 @@ inline int trackParamIndex(int track, int which)
 {
     constexpr int group = Sequencer::groupSize;
     constexpr int pair = group * (pSamplerCount + pDrumCount);  // one sampler block and one drum synth block
-    if (track >= Sequencer::midiBase)   // after the whole audio pool
-        return 1 + (Sequencer::audioPoolSize / (2 * group)) * pair + (track - Sequencer::midiBase) * pMidiCount + which;
+    constexpr int audio = 1 + (Sequencer::audioPoolSize / (2 * group)) * pair;   // past the alternating blocks
+    if (track >= Sequencer::extraSamplerBase)   // after the MIDI tracks
+        return audio + Sequencer::capacity * pMidiCount + (track - Sequencer::extraSamplerBase) * pSamplerCount + which;
+    if (track >= Sequencer::midiBase)
+        return audio + (track - Sequencer::midiBase) * pMidiCount + which;
     const int inPair = track % (2 * group);
     const int base = (track / (2 * group)) * pair +
                      (inPair < group ? inPair * pSamplerCount : group * pSamplerCount + (inPair - group) * pDrumCount);

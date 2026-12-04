@@ -1,6 +1,8 @@
 #pragma once
 
 
+#include "Sequencer.hpp"
+
 #include <memory>
 #include <string>
 
@@ -16,7 +18,7 @@ class ChannelMixer;
 /// @ref noteOff and @ref render are called only from the audio callback.
 class SfzEngine {
 public:
-    static constexpr int slotCount = 16;  ///< Instrument slots (one SFZ each, one per sampler track).
+    static constexpr int slotCount = Sequencer::samplerCapacity;  ///< Instrument slots (one SFZ each, one per sampler track).
 
     SfzEngine();
     ~SfzEngine();

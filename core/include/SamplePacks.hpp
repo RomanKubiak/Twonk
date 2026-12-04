@@ -37,6 +37,13 @@ struct Machine {
     std::string displayName;    ///< Name of the device, e.g. "TR-808".
     std::string shortName;      ///< Short name shown on the track, e.g. "808".
     std::vector<Sound> sounds;  ///< Sounds, in note order.
+    bool user = false;          ///< One the user saved (in the prefs folder), not a deployed pack.
+};
+
+/// @brief One sound of a machine, as a custom pack is made of them.
+struct SoundPick {
+    int machine = -1;   ///< Index into @ref SamplePacks::machines.
+    int sound = -1;     ///< Index into that machine's sounds.
 };
 
 /// @brief Loads the machine/sound catalog from the deployed packs directory.
@@ -55,8 +62,19 @@ struct Machine {
 /// ignores it. Used by the App to drive the tracks and by the UI.
 class SamplePacks {
 public:
-    /// @brief Scan @p packsDir for machines and their sounds.
-    void load(const std::string& packsDir);
+    /// @brief Scan @p packsDir for machines and their sounds, then @p userDir for the user's own
+    ///        packs, which follow the deployed ones (each set sorted by name).
+    void load(const std::string& packsDir, const std::string& userDir = std::string());
+
+    /// @brief Save @p picks as a new pack of the user's, named @p title, in @p userDir, and add
+    ///        it at the end of @ref machines (so no machine already chosen changes index).
+    ///
+    /// The pack is self-contained: each sound's regions are copied out of its machine's SFZ,
+    /// on a note of its own (its own if free), with its samples copied beside it. It has the
+    /// same <groovecan> block, <control> and <global> as a built pack, so a track plays it like
+    /// any other machine. @return the new machine's index, or -1 with @p error set.
+    int saveUserPack(const std::string& userDir, const std::string& title, const std::vector<SoundPick>& picks,
+                     std::string& error);
 
     /// @brief All machines found, sorted by name (empty if the packs are not deployed).
     const std::vector<Machine>& machines() const { return machineList; }
@@ -80,5 +98,7 @@ public:
     int findSound(int machine, const std::string& name) const;
 
 private:
+    /// @brief Read the machine in directory @p dir (<id>/<id>.sfz and .sounds). @return whether it had any sounds.
+    static bool readMachine(const std::string& dir, Machine& machine);
     std::vector<Machine> machineList;  ///< Loaded machines.
 };

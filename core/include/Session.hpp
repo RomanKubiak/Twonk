@@ -35,6 +35,8 @@ class VideoControl;
 ///                                          gate bus, voice, layout, order, bus-3 mode
 ///     seqrow 0 2 14 1.00 0.5 0.5 ...       a row: index, destination, parameter, amount, 8 voltages
 ///     seqgate 0 1101001011010010           a gate bus and its sixteen stages
+///     pool 96                              the pool the mixer's track and slot numbers count in
+///     drumtab tr909 48,49,50 TR-909        a DRUMS kit tab: its pack (- custom), tracks, name
 ///
 /// Runs on the control thread.
 class Session {
@@ -70,9 +72,14 @@ public:
     void setTb303Bank(class Tb303Bank* bank) { tb303 = bank; }
     /// @brief The MC-202's sequence, kept with the session (not owned).
     void setMc202(class Mc202* m) { mc202 = m; }
+    /// @brief The DRUMS screen's kit tabs, kept with the session (not owned).
+    void setDrumTabs(class DrumTabs* tabs) { drumTabs = tabs; }
 
 private:
     std::string captureCore() const;  ///< @brief Everything except the visualizer routing.
+    /// @brief An older file's mixer numbers (from before the pool grew to 96 tracks) in today's:
+    ///        the mod routes' effect slots and VACMOD's and the 2K2M's TRACK.
+    void growPool();
     std::string captureVideo();       ///< @brief The visualizer routing as `v` lines.
 
     std::string captureSynth() const;   ///< @brief The synth rolls and patches as records.
@@ -95,6 +102,7 @@ private:
     ModMatrix* mods = nullptr;  ///< The modulation routes, if the app has them (not owned).
     class Tb303Bank* tb303 = nullptr;   ///< The 303s' patterns, if the app has them (not owned).
     class Mc202* mc202 = nullptr;       ///< The MC-202's sequence, if the app has it (not owned).
+    class DrumTabs* drumTabs = nullptr; ///< The kit tabs, if the app has them (not owned).
     std::string lastCore;  ///< @ref captureCore at the last mark.
     std::uint64_t lastVideoEdits = 0;  ///< The visualizer's edit count at the last mark.
 };

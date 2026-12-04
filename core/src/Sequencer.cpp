@@ -49,7 +49,7 @@ bool Sequencer::isActive(int track) const
 
 int Sequencer::addTrack(Kind kind)
 {
-    for (int slot = 0; slot < capacity; ++slot) {
+    for (int slot = 0; slot < capacityOf(kind); ++slot) {
         const int track = trackOf(kind, slot);
         if (!isActive(track)) {
             lanes[laneOf(kind)].push_back(track);

@@ -1,27 +1,60 @@
 #pragma once
 
 #include "DrumSynthView.hpp"
+#include "DrumTabs.hpp"
 #include "MidiTrackView.hpp"
 #include "SamplerView.hpp"
 #include "SequencerView.hpp"
+
+#include <functional>
+#include <string>
+#include <vector>
 
 /// @brief The x0x screen: every step-sequenced track on one grid - sampler, drum synth and MIDI.
 ///
 /// The grid, gestures and step menu are the common ones; what a track is called, its colours,
 /// its properties and its picker come from the screen of its kind, which this one keeps but no
 /// longer shows on its own. ADD TRACK asks which kind the new track is.
+///
+/// Above the grid, tabs:
+/// - **MAIN**: the tracks no kit tab holds, added and removed freely.
+/// - **Kit tabs**: + TAB makes one from any pack, and lays out each of its sounds on a sampler
+///   track of its own, so kits play side by side (an acoustic kit and a TR-909, say). An EMPTY
+///   tab starts with no tracks, for a custom set: ADD TRACK adds a sampler track there, and its
+///   picker chooses any sound of any pack.
+/// - **SAVE AS PACK** stores a tab's sounds as a new pack of the user's, listed with the others
+///   from then on. **REMOVE TAB** removes a tab with its tracks.
 class X0xView : public SequencerView {
 public:
-    /// @brief Construct over the sequencer, parameters and sample packs (none owned).
-    X0xView(Sequencer& sequencer, Parameters& params, SamplePacks& packs);
+    /// @brief What saves a tab's sounds as a pack: its title and sounds; returns "" when saved,
+    ///        else why not.
+    using SavePack = std::function<std::string(const std::string& title, const std::vector<SoundPick>& picks)>;
+
+    /// @brief Construct over the sequencer, parameters, sample packs and kit tabs (none owned).
+    X0xView(Sequencer& sequencer, Parameters& params, SamplePacks& packs, DrumTabs& tabs);
 
     const char* name() const override { return "DRUMS"; }
     const char* alias() const override { return "sampler"; }   ///< what --view and the scripts call it
     /// @brief The TR-808's step buttons in their four groups: red, orange, yellow, cream.
     TabColours tabColours() const override { return sampler.tabColours(); }
 
+    void draw(ImVec2 pos, ImVec2 size) override;
+
     /// @brief Show a page of the drum synth tracks' properties (0-based, clamped).
     void setDrumPage(int page) { drums.setPage(page); }
+    /// @brief Set what SAVE AS PACK calls (the App: it knows where the user's packs go).
+    void setSavePack(SavePack save) { savePack = std::move(save); }
+
+    /// @brief Make a kit tab from machine @p machine: each of its sounds on a free sampler track,
+    ///        as many as there are free. @return the number of sounds laid out.
+    int addKitTab(int machine);
+    /// @brief Make an empty (custom) tab and show it.
+    void addEmptyTab();
+    /// @brief Remove tab @p tab and its tracks.
+    void removeTab(int tab);
+    /// @brief For screenshots: comma-separated steps - a pack's id makes its kit tab, "empty" an
+    ///        empty one, a number shows that tab (0 MAIN), "+", "save" and "remove" open those asks.
+    void script(const std::string& steps);
 
 protected:
     TrackNames trackNames(int index) const override { return kindView(index).trackNames(index); }
@@ -36,13 +69,38 @@ protected:
         if (pickerHost)
             pickerHost->pickerChoose(index, item);
     }
+    std::vector<int> listedTracks() const override;
+    bool roomToAdd() const override;
+    void addTrackTapped() override;
 
 private:
     /// @brief The screen of track @p index's kind.
     SequencerView& kindView(int index) const;
+    /// @brief Point sampler track @p track at sound @p sound of machine @p machine (its MIDI
+    ///        note too, so its MIDI OUT plays the kit's own notes).
+    void setTrackSound(int track, int machine, int sound);
+    /// @brief Sampler tracks not in use.
+    int freeSamplers() const;
+    void drawTabBar(ImVec2 pos, ImVec2 size);   ///< @brief MAIN, the tabs, + TAB and the tab's actions.
+    void drawAddTab(ImVec2 pos, ImVec2 size);   ///< @brief The "which pack?" chooser over the view.
+    void drawRemoveTab(ImVec2 pos, ImVec2 size);   ///< @brief The "remove this tab?" question.
+    void drawSave(ImVec2 pos, ImVec2 size);     ///< @brief Naming the pack, with the keyboard.
+    void drawNotice(ImVec2 pos, ImVec2 size);   ///< @brief The last result, for a few seconds.
+    void notify(const std::string& text);       ///< @brief Show @p text as the notice.
 
     mutable SamplerView sampler;
     mutable DrumSynthView drums;
     mutable MidiTrackView midi;
     SequencerView* pickerHost = nullptr;   ///< The kind whose panel opened the picker.
+    SamplePacks& packs;                    ///< The packs a tab is made from (not owned).
+    DrumTabs& tabs;                        ///< The tabs (not owned; kept in the session).
+    SavePack savePack;                     ///< See @ref setSavePack.
+    bool addTabAsk = false;                ///< The pack of a new tab is being asked for.
+    int removeTabAsk = -1;                 ///< Tab whose removal is being asked about, or -1.
+    bool saveAsk = false;                  ///< The current tab's pack is being named.
+    std::string saveName;                  ///< The name typed for it.
+    std::string saveError;                 ///< Why the last save failed.
+    std::string notice;                    ///< See @ref notify.
+    double noticeUntil = 0.0;              ///< ImGui time the notice goes at.
+    int stripShows = -2;                   ///< The tab the strip was last scrolled to show.
 };

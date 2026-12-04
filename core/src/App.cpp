@@ -106,7 +106,7 @@ App::App(Options options)
     , video(params, modSources, osc)
     , session(sequencer, params, packs, video, synthPlayer, synthPatches, seq1601)
     , sessionDialog(session, sessionStore)
-    , x0xView(sequencer, params, packs)
+    , x0xView(sequencer, params, packs, drumTabs)
     , rollView(transport, odyssey, synthPlayer, synthPatches, seq1601, SynthView::Section::roll)
     , seqView({&seq1601, &seq1601b})
     , tb303View(params, transport)
@@ -221,6 +221,7 @@ bool App::init()
     session.setTb303Bank(&tb303Bank);
     session.setMc202(&engine.mc202());
     session.setSecondSequencer(&seq1601b);
+    session.setDrumTabs(&drumTabs);
     tb303View.setBank(&tb303Bank);
     tb303View.setSequencerView(options.tbView);
     evolverView.setSequencerShown(options.evoSequencer);
@@ -270,7 +271,29 @@ bool App::init()
 
     // Discover the drum-machine SFZ packs deployed next to the binary (packs/).
     char* packsBase = SDL_GetBasePath();
-    packs.load(std::string(packsBase ? packsBase : "./") + "packs");
+    // ... and the user's own (SAVE AS PACK on a kit tab), kept with the settings as a deploy
+    // replaces packs/ whole
+    std::string userPacks;
+    {
+        char* pref = SDL_GetPrefPath("groovecan", "groovecan");
+        if (pref)
+            userPacks = std::string(pref) + "drumpacks";
+        SDL_free(pref);
+    }
+    packs.load(std::string(packsBase ? packsBase : "./") + "packs", userPacks);
+    x0xView.setSavePack([this, userPacks](const std::string& title, const std::vector<SoundPick>& picks) {
+        if (userPacks.empty())
+            return std::string("NO SETTINGS FOLDER TO SAVE IN");
+        std::string error;
+        if (packs.saveUserPack(userPacks, title, picks, error) < 0)
+            return error.empty() ? std::string("NOT SAVED") : error;
+        // the new machine is the last: every sampler track may choose it now
+        const float maxMachine = static_cast<float>(packs.machines().size() - 1);
+        for (int t = 0; t < Sequencer::poolSize; ++t)
+            if (Sequencer::kindOf(t) == Sequencer::Kind::sampler)
+                params.at(trackParamIndex(t, pMachine)).setRange(0.0f, maxMachine);
+        return std::string();
+    });
     {
         // the machines' ROMs: roms/ next to the binary (deployed), or the repo's resources/roms
         const std::filesystem::path base(packsBase ? packsBase : "./");
@@ -298,6 +321,8 @@ bool App::init()
         fx::setTrackNames(names);
     }
     registerParameters();
+    if (const char* steps = std::getenv("GROOVECAN_DRUM_TABS"))   // kit tabs and asks, for screenshots
+        x0xView.script(steps);
     pushCoreMods();   // the MOD page's settings as they start
     pushDrones();
     pushMc202();
@@ -1366,9 +1391,17 @@ void App::loadTrackMachine(int track)
     // Load the machine wrapped with the track's current filter type, then push the filter/
     // envelope CCs so the freshly loaded synth matches the sliders.
     const int filterType = params.at(trackParamIndex(track, pFilter)).intValue();
-    const std::string path = writeTrackSfz(Sequencer::slotOf(track), m, filterType);
-    if (!path.empty())
-        engine.loadSfz(Sequencer::slotOf(track), path);
+    const int slot = Sequencer::slotOf(track);
+    if (loadedSfz.size() != static_cast<std::size_t>(Sequencer::samplerCapacity))
+        loadedSfz.assign(Sequencer::samplerCapacity, {-1, -1});
+    std::pair<int, int>& loaded = loadedSfz[static_cast<std::size_t>(slot)];
+    if (loaded != std::make_pair(m, filterType)) {   // not when the slot holds it already
+        const std::string path = writeTrackSfz(slot, m, filterType);
+        if (!path.empty()) {
+            engine.loadSfz(slot, path);
+            loaded = {m, filterType};
+        }
+    }
     sendTrackSampleCc(track);
 }
 
@@ -1475,8 +1508,11 @@ void App::updateLayout()
         } else {
             // a track taken out of use starts afresh when it is added again
             resetTrack(t);
-            if (sampler && engine.isRunning())
+            if (sampler && engine.isRunning()) {
                 engine.unloadSfz(Sequencer::slotOf(t));
+                if (static_cast<std::size_t>(Sequencer::slotOf(t)) < loadedSfz.size())
+                    loadedSfz[static_cast<std::size_t>(Sequencer::slotOf(t))] = {-1, -1};
+            }
         }
     }
     updateTrackMix();
@@ -1494,6 +1530,7 @@ void App::resetTrack(int track)
 
 void App::loadAllTracks()
 {
+    loadedSfz.assign(Sequencer::samplerCapacity, {-1, -1});   // the engine may have been restarted: load all
     for (int t : sequencer.lane(Sequencer::Kind::sampler))
         loadTrackMachine(t);
 }

@@ -79,6 +79,14 @@ protected:
     /// @brief Rows @ref drawCommonRows takes, for the panels that size a box around them.
     static constexpr int commonRows = 3;
 
+    /// @brief The tracks the list shows, in order: this screen's lane (every track in use, on
+    ///        the x0x screen). The DRUMS screen's tabs show a part of it.
+    virtual std::vector<int> listedTracks() const;
+    /// @brief Whether ADD TRACK is offered: a track of a kind it adds is free.
+    virtual bool roomToAdd() const;
+    /// @brief ADD TRACK was tapped: add one of this screen's kind, or ask which kind.
+    virtual void addTrackTapped();
+
     Sequencer& sequencer;     ///< Edited sequencer (not owned).
     Parameters& params;       ///< Parameters the panels edit (not owned).
     bool pickerOpen = false;  ///< The picker overlay is showing.

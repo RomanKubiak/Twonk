@@ -13,8 +13,9 @@
 /// @ref groupSize alternate between sampler and drum synth tracks (0-7 sampler, 8-15 drum synth,
 /// 16-23 sampler, ...), which keeps the numbers of sessions saved before tracks could be added.
 /// The MIDI tracks, which play no audio of their own, follow the audio pool (32-47), so adding
-/// them renumbered nothing. Each kind has a lane: the tracks of that kind in use; @ref order
-/// is all of them in the order the x0x screen shows them.
+/// them renumbered nothing. More sampler tracks follow them (48-95), for the DRUMS screen's kit
+/// tabs, which put a whole drum kit on tracks of its own. Each kind has a lane: the tracks of
+/// that kind in use; @ref order is all of them in the order the x0x screen shows them.
 class Sequencer {
 public:
     static constexpr int stepsPerBeat = 4;                        ///< 1/16 steps per beat.
@@ -25,27 +26,37 @@ public:
     enum class Kind { sampler, drumSynth, midi };
     static constexpr int kindCount = 3;
     static constexpr int groupSize = 8;                            ///< Tracks of one kind in a block.
-    static constexpr int capacity = 16;                            ///< Most tracks of one kind.
-    static constexpr int audioPoolSize = 2 * capacity;             ///< Sampler and drum synth tracks: the ones with audio.
+    static constexpr int capacity = 16;                            ///< Tracks of each kind in the first blocks; most drum synth and MIDI tracks.
+    static constexpr int audioPoolSize = 2 * capacity;             ///< The alternating sampler and drum synth blocks.
     static constexpr int midiBase = audioPoolSize;                 ///< First MIDI track.
-    static constexpr int poolSize = audioPoolSize + capacity;      ///< Tracks in the pool.
+    static constexpr int extraSamplerBase = midiBase + capacity;   ///< First of the sampler tracks after the MIDI ones.
+    static constexpr int extraSamplers = 48;                       ///< Sampler tracks there.
+    static constexpr int samplerCapacity = capacity + extraSamplers;   ///< Most sampler tracks (each its own SFZ slot).
+    static constexpr int poolSize = extraSamplerBase + extraSamplers;  ///< Tracks in the pool.
+    /// @brief Most tracks of @p kind.
+    static constexpr int capacityOf(Kind kind) { return kind == Kind::sampler ? samplerCapacity : capacity; }
     static constexpr int startTracks = 8;                          ///< Tracks of each audio kind a new set starts with.
 
     /// @brief The kind of track @p track.
     static constexpr Kind kindOf(int track)
     {
-        return track >= midiBase ? Kind::midi : (track / groupSize) % 2 == 0 ? Kind::sampler : Kind::drumSynth;
+        return track >= extraSamplerBase ? Kind::sampler
+             : track >= midiBase       ? Kind::midi
+             : (track / groupSize) % 2 == 0 ? Kind::sampler : Kind::drumSynth;
     }
     /// @brief Track @p track's number among its kind: its SFZ slot, drum synth voice or MIDI track.
     static constexpr int slotOf(int track)
     {
-        return track >= midiBase ? track - midiBase : (track / (2 * groupSize)) * groupSize + track % groupSize;
+        return track >= extraSamplerBase ? capacity + track - extraSamplerBase
+             : track >= midiBase       ? track - midiBase
+             : (track / (2 * groupSize)) * groupSize + track % groupSize;
     }
     /// @brief The track that is number @p slot of kind @p kind.
     static constexpr int trackOf(Kind kind, int slot)
     {
-        return kind == Kind::midi ? midiBase + slot
-                                  : (slot / groupSize) * 2 * groupSize + (kind == Kind::drumSynth ? groupSize : 0) + slot % groupSize;
+        return kind == Kind::midi                          ? midiBase + slot
+             : kind == Kind::sampler && slot >= capacity ? extraSamplerBase + slot - capacity
+             : (slot / groupSize) * 2 * groupSize + (kind == Kind::drumSynth ? groupSize : 0) + slot % groupSize;
     }
     /// @brief The lane number of @p kind (0 sampler, 1 drum synth, 2 MIDI).
     static constexpr int laneOf(Kind kind) { return static_cast<int>(kind); }

@@ -151,26 +151,16 @@ void SequencerView::draw(ImVec2 pos, ImVec2 size)
     ImVec2 rowPos = ImGui::GetCursorScreenPos();
     rowPos.y += Theme::px(rowGap);
     // a copy: a row may remove its track
-    const std::vector<int> lane = allKinds ? sequencer.order() : sequencer.lane(kind);
+    const std::vector<int> lane = listedTracks();
     for (int i : lane)
         rowPos.y += drawTrackRow(tracks[static_cast<std::size_t>(i)], i, rowPos, width, false);
 
     // the empty space under the last track adds one, while there are any left to add
-    bool room = static_cast<int>(lane.size()) < Sequencer::capacity;
-    if (allKinds) {
-        room = false;
-        for (int k = 0; k < Sequencer::kindCount; ++k)
-            room = room || static_cast<int>(sequencer.lane(static_cast<Sequencer::Kind>(k)).size()) < Sequencer::capacity;
-    }
-    if (room) {
+    if (roomToAdd()) {
         const float addH = StepGrid::rowHeight(width);
         ImGui::SetCursorScreenPos(ImVec2(StepGrid::headerX(rowPos.x), rowPos.y));
-        if (widgets::button("addtrack", "+   ADD TRACK", ImVec2(width - 2.0f * StepGrid::margin(), addH))) {
-            if (allKinds)
-                addAsk = true;   // which kind: asked over the view
-            else
-                sequencer.addTrack(kind);
-        }
+        if (widgets::button("addtrack", "+   ADD TRACK", ImVec2(width - 2.0f * StepGrid::margin(), addH)))
+            addTrackTapped();
         rowPos.y += addH + Theme::px(rowGap);
     }
     ImGui::SetCursorScreenPos(rowPos);
@@ -192,6 +182,31 @@ void SequencerView::draw(ImVec2 pos, ImVec2 size)
         drawRemoveAsk(pos, size);
     if (addAsk)
         drawAddAsk(pos, size);
+}
+
+std::vector<int> SequencerView::listedTracks() const
+{
+    return allKinds ? sequencer.order() : sequencer.lane(kind);
+}
+
+bool SequencerView::roomToAdd() const
+{
+    if (!allKinds)
+        return static_cast<int>(sequencer.lane(kind).size()) < Sequencer::capacityOf(kind);
+    for (int k = 0; k < Sequencer::kindCount; ++k) {
+        const Sequencer::Kind each = static_cast<Sequencer::Kind>(k);
+        if (static_cast<int>(sequencer.lane(each).size()) < Sequencer::capacityOf(each))
+            return true;
+    }
+    return false;
+}
+
+void SequencerView::addTrackTapped()
+{
+    if (allKinds)
+        addAsk = true;   // which kind: asked over the view
+    else
+        sequencer.addTrack(kind);
 }
 
 void SequencerView::drawAddAsk(ImVec2 pos, ImVec2 size)
@@ -228,7 +243,7 @@ void SequencerView::drawAddAsk(ImVec2 pos, ImVec2 size)
     const float buttonW = (panelSize.x - 4.0f * pad) / 3.0f;
     const float by = p1.y - pad - buttonH;
     for (int c = 0; c < 3; ++c) {
-        const bool full = static_cast<int>(sequencer.lane(choices[c].kind).size()) >= Sequencer::capacity;
+        const bool full = static_cast<int>(sequencer.lane(choices[c].kind).size()) >= Sequencer::capacityOf(choices[c].kind);
         ImGui::SetCursorScreenPos(ImVec2(p0.x + pad + static_cast<float>(c) * (buttonW + pad), by));
         ImGui::PushID(c);
         ImGui::BeginDisabled(full);

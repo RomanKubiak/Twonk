@@ -1,6 +1,9 @@
 // The synth records in a session file: a roll and its patches must come back
 // exactly as they went in, and an old file without them must still load.
+#include "ChannelMixer.hpp"
+#include "DrumTabs.hpp"
 #include "ModSources.hpp"
+#include "TrackParams.hpp"
 #include "OscSender.hpp"
 #include "Parameters.hpp"
 #include "SamplePacks.hpp"
@@ -13,7 +16,11 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <string>
+#include <vector>
 
 static int fails = 0;
 static void ck(const char* what, bool ok)
@@ -219,6 +226,126 @@ int main()
         ck("and the empty state counts as saved", !s.captureIfChanged(unused));
         const int added = seqr.addTrack(Sequencer::Kind::sampler);
         ck("a track can be added to it", added >= 0 && seqr.lane(Sequencer::Kind::sampler).size() == 1);
+    }
+
+    // --- the pool: 48 more sampler tracks after the MIDI tracks --------------------
+    {
+        using K = Sequencer::Kind;
+        ck("track 48 is a sampler track, its slot after the first 16",
+           Sequencer::kindOf(48) == K::sampler && Sequencer::slotOf(48) == Sequencer::capacity);
+        ck("the last track is the last sampler slot",
+           Sequencer::kindOf(Sequencer::poolSize - 1) == K::sampler && Sequencer::slotOf(Sequencer::poolSize - 1) == Sequencer::samplerCapacity - 1);
+        bool round = true;
+        for (int t = 0; t < Sequencer::poolSize; ++t)
+            round = round && Sequencer::trackOf(Sequencer::kindOf(t), Sequencer::slotOf(t)) == t;
+        ck("every track's kind and slot lead back to it", round);
+        // the parameters as the App registers them: per track in order, as many as its kind has
+        int next = 1;
+        bool dense = true;
+        for (int t = 0; t < Sequencer::poolSize; ++t) {
+            const K kind = Sequencer::kindOf(t);
+            const int count = kind == K::sampler ? int(trackparams::pSamplerCount) : kind == K::drumSynth ? int(trackparams::pDrumCount) : int(trackparams::pMidiCount);
+            for (int w = 0; w < count; ++w)
+                dense = dense && trackparams::trackParamIndex(t, w) == next++;
+        }
+        ck("each track's parameters follow the last's, with no gap or overlap", dense);
+        Sequencer s;
+        while (s.addTrack(K::sampler) >= 0) {}
+        ck("64 sampler tracks can be in use at once", s.lane(K::sampler).size() == static_cast<std::size_t>(Sequencer::samplerCapacity) &&
+                                                          s.lane(K::sampler).back() == Sequencer::poolSize - 1);
+    }
+
+    // --- the DRUMS screen's kit tabs, and an older file's mixer numbers -------------
+    {
+        Sequencer sq;
+        Parameters ps;
+        VideoControl vid(ps, sources, osc);
+        vid.registerParameters();
+        Parameter& route = ps.add("mod.route.1.slot", "Slot", ParamKind::integer, -1, 100000, 1, -1, ParamRole::none, 0);
+        SynthPlayer sy;
+        SynthPatches pa;
+        Seq1601 s1;
+        Session s(sq, ps, packs, vid, sy, pa, s1);
+        DrumTabs tabs;
+        s.setDrumTabs(&tabs);
+        const int a = sq.addTrack(Sequencer::Kind::sampler);
+        const int b = sq.addTrack(Sequencer::Kind::sampler);
+        tabs.tabs.push_back({"TR-909", "tr909", {b, a}});
+        tabs.tabs.push_back({"CUSTOM 1", "", {}});
+        const std::string file = s.capture();
+        ck("the file says which pool its numbers count in", file.find("pool 96\n") != std::string::npos);
+        ck("a kit tab is a record", file.find("drumtab tr909 " + std::to_string(b) + "," + std::to_string(a) + " TR-909\n") != std::string::npos);
+        ck("an empty custom tab too", file.find("drumtab - - CUSTOM 1\n") != std::string::npos);
+        tabs.tabs.clear();
+        tabs.current = 1;
+        s.apply(file);
+        ck("the tabs come back, their tracks in order",
+           tabs.tabs.size() == 2 && tabs.tabs[0].tracks == std::vector<int>{b, a} && tabs.tabs[0].machine == "tr909" &&
+               tabs.tabs[1].name == "CUSTOM 1" && tabs.tabs[1].tracks.empty());
+        ck("and MAIN is shown", tabs.current == -1);
+        sq.removeTrack(a);
+        tabs.prune(sq);
+        ck("a track out of use leaves its tab", tabs.tabs[0].tracks == std::vector<int>{b});
+
+        // a file from the 48-track pool: its mixer track 50 (the first after the pool) is 98 now
+        constexpr int ic = ChannelMixer::insertCount;
+        s.apply("param mod.route.1.slot " + std::to_string(50 * ic + 1) + "\n");
+        ck("an older file's effect slot moves with its track", route.intValue() == 98 * ic + 1);
+        ck("and the older file's tabs are none", tabs.tabs.empty());
+        s.apply("param mod.route.1.slot " + std::to_string(20 * ic + 1) + "\n");
+        ck("a slot of a track in the old pool stays", route.intValue() == 20 * ic + 1);
+        s.apply("pool 96\nparam mod.route.1.slot " + std::to_string(50 * ic + 1) + "\n");
+        ck("a file of this pool is taken as it is", route.intValue() == 50 * ic + 1);
+    }
+
+    // --- SAVE AS PACK: sounds of two packs as a pack of the user's --------------------
+    {
+        namespace fs = std::filesystem;
+        const fs::path root = fs::temp_directory_path() / "groovecan_test_packs";
+        fs::remove_all(root);
+        const auto pack = [&](const std::string& id, const std::string& sfz, const std::string& sounds, std::initializer_list<const char*> wavs) {
+            fs::create_directories(root / "packs" / id / "wav");
+            std::ofstream(root / "packs" / id / (id + ".sfz")) << sfz;
+            std::ofstream(root / "packs" / id / (id + ".sounds")) << sounds;
+            for (const char* w : wavs)
+                std::ofstream(root / "packs" / id / "wav" / w) << "RIFF" << w;
+        };
+        pack("alpha", "<control>\ndefault_path=wav/\n<global>\nloop_mode=one_shot\n"
+                      "<group> key=36 group=1 volume=-3\n<region> sample=kick 1.wav hivel=63\n<region> sample=kick2.wav lovel=64\n"
+                      "<group> lokey=38 hikey=38 off_by=1\n<region> sample=snare.wav\n",
+             "36\tkick\t2\n38\tsnare\t1\n", {"kick 1.wav", "kick2.wav", "snare.wav"});
+        pack("beta", "<control>\ndefault_path=wav/\n<global>\n<region> key=36 sample=bd.wav // a comment\n",
+             "36\tkick\t1\n", {"bd.wav"});
+        SamplePacks p;
+        p.load((root / "packs").string(), (root / "mine").string());
+        ck("two packs are found", p.machines().size() == 2 && !p.machines()[0].user);
+        std::string error;
+        const int made = p.saveUserPack((root / "mine").string(), "Mixed Up", {{1, 0}, {0, 0}, {0, 1}}, error);
+        ck("the pack is saved and listed after the others", made == 2 && error.empty() && p.machines()[2].user);
+        const Machine& m = p.machines()[2];
+        ck("its sounds: the first keeps its note, the clash moves to the lowest free one",
+           m.sounds.size() == 3 && m.sounds[0].note == 36 && m.sounds[1].note == 37 && m.sounds[2].note == 38);
+        ck("a name used twice gets its pack's", m.sounds[0].name == "kick" && m.sounds[1].name == "kick-alpha");
+        std::ifstream in(m.sfzPath);
+        const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        ck("a sample path with a space survives", text.find("sample=alpha/kick 1.wav key=37") != std::string::npos);
+        ck("its group's opcodes are folded in, the choke group kept apart from other packs'",
+           text.find("group=10001") != std::string::npos && text.find("volume=-3") != std::string::npos &&
+               text.find("off_by=10001") != std::string::npos);
+        ck("the samples are copied beside it", fs::exists(fs::path(m.sfzPath).parent_path() / "wav" / "beta" / "bd.wav") &&
+                                                   fs::exists(fs::path(m.sfzPath).parent_path() / "wav" / "alpha" / "kick 1.wav"));
+        ck("its id is the title's, its name the title in capitals", m.name == "my-mixed-up" && m.displayName == "MIXED UP");
+        SamplePacks again;
+        again.load((root / "packs").string(), (root / "mine").string());
+        ck("it is found again on the next start, after the deployed packs",
+           again.machines().size() == 3 && again.machines()[2].name == "my-mixed-up" && again.machines()[2].user);
+        const int second = p.saveUserPack((root / "mine").string(), "Mixed Up", {{0, 1}}, error);
+        ck("the same title again makes another pack", second == 3 && p.machines()[3].name == "my-mixed-up-2");
+        fs::remove(root / "packs" / "alpha" / "wav" / "snare.wav");
+        ck("a sample that cannot be copied fails the save", p.saveUserPack((root / "mine").string(), "broken", {{0, 1}}, error) < 0 &&
+                                                               !error.empty());
+        ck("and leaves nothing behind", !fs::exists(root / "mine" / "my-broken"));
+        fs::remove_all(root);
     }
 
     std::printf("\n%s\n", fails ? "FAILURES" : "all ok");

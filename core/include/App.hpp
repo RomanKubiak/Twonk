@@ -171,6 +171,9 @@ private:
     std::string writeTrackSfz(int slot, int machine, int filterType);
     void sendTrackSampleCc(int track);         ///< @brief Push the track's filter/envelope CCs to the sample engine.
     void loadTrackMachine(int track);          ///< @brief Load a track's machine into its engine slot.
+    /// @brief Per sample-engine slot, the (machine, filter) it holds, or (-1, -1): a kit tab sets a
+    ///        new track's machine as the track comes into use, which would load it twice.
+    std::vector<std::pair<int, int>> loadedSfz;
     void updateTrackMix();                     ///< @brief Push every track's fader, pan, mute and solo to the engine.
     void loadAllTracks();                      ///< @brief Load every track's machine.
     void updateLayout();                       ///< @brief Follow tracks being added and removed.
@@ -329,6 +332,7 @@ private:
     SynthPlayer synthPlayer;      ///< The synth voices' piano rolls, and their playback.
     Session session;              ///< Live state <-> session text.
     SessionDialog sessionDialog;  ///< Open/save file browser.
+    DrumTabs drumTabs;            ///< The DRUMS screen's kit tabs (kept in the session).
     X0xView x0xView;              ///< The x0x screen: sampler, drum synth and MIDI tracks on one grid.
     SynthView rollView;           ///< The ROLL screen: the odyssey voices' piano rolls.
     Arp1601View seqView;          ///< The 1601s: both sequencers, each as the 1601's panel.
