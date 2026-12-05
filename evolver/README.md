@@ -14,31 +14,33 @@ invented here.
 
 ## State
 
-Scaffolding. It builds, it links, it makes a sound, and the host tests pass -
-but most of the instrument is not written yet. The table below is the honest
-account; see *What is not done*.
+The whole instrument plays: every program parameter and sequencer step is
+decoded, the 512 factory programs are built in, and most curves are fitted to
+the unit on the bench (`tools/compare`, the *measured* rows below). As checked
+on 2026-12-05; see *What is not done* for the rest.
 
 | part | state |
 |---|---|
 | SysEx packed MS-bit format | done, checked against the manual's byte counts |
-| Program parameter numbering (0 - 127) | ids and ranges tabulated |
-| Poly chain note distribution | written, **rule unverified against hardware** |
-| Analog oscillators 1 and 2 | band-limited saw/triangle/pulse, hard sync 2 -> 1 |
-| Digital oscillators 3 and 4 | cross FM and ring modulation, placeholder waves |
-| PPG wavetable mode | sweep and stepped, placeholder tables |
-| Lowpass, 12 and 24 dB, per channel | runs, self-oscillates at 24 |
-| Highpass, 2 pole non-resonant | runs, placeable either side of the lowpass |
-| Oscillator slop | a slow random walk per oscillator, 0 - 5 |
-| Modulation matrix | 25 sources, 56 destinations, 4 slots plus the built-ins |
-| Tuned feedback loop, with grunge | runs, and sings at the pitch it is set to |
-| Delay, three taps | runs, with both feedback paths |
-| Diode distortion, before or after | runs |
-| Output and input hack | bit truncation, 16-bit word down to 2 bits at 14 |
+| Program parameters 0 - 127, sequencer steps 0 - 63 | all decoded (`Program.cpp`, `Engine.cpp`) |
+| Factory programs | the 4 x 128 set built in (`FactoryPrograms.cpp`) |
+| Program memory | 4 x 128 on the board's flash over the factory set; Program Data stored, Request Program answered |
+| Analog oscillators 1 and 2 | band-limited saw/triangle/pulse, hard sync 2 -> 1; level law and pulse widths measured |
+| Digital oscillators 3 and 4 | the 128 waveshapes dumped from the unit; exponential FM and ring mod measured |
+| Lowpass, 12 and 24 dB, per channel | an OTA cascade (not a Curtis model); cutoff, key tracking, envelope amount measured |
+| Highpass | four-pole, placeable on the output or the input; corners fitted to the unit |
+| Envelopes | delay-ADSR, linear or exponential; stage times measured (100 - 110 extrapolated) |
+| LFOs | rate curve, amount curve, key sync, tempo sync measured |
+| Modulation matrix | 25 sources, the whole destination table 0 - 68, 4 slots plus the built-ins |
+| Tuned feedback loop, with grunge | runs; return level measured |
+| Delay, three taps | free and synced times measured, both feedback paths |
+| Distortion, before or after | drive curve measured (above 20 extrapolated) |
+| Output and input hack | bit truncation, 16-bit word down to 2 bits at 14 (inferred) |
 | Stereo external input | routing, level, hack, peak and follower |
-| Stereo path | real, from the oscillators down |
-| Sample rate | 48 kHz, as the hardware's converters run |
-| Audio path | float throughout, 32-bit I2S to the codec |
-| Sequencer, glide, shape sequencing | not started |
+| Sequencer | 4 x 16, every trigger mode, Key Mode, shape sequencing; Tempo and the MIDI-out rows |
+| Glide | measured, fingered and key-off variants |
+| Main parameters | 2 Master Volume, 3 Master Transpose, 7 MIDI Clock |
+| Sample rate / audio path | 48 kHz, float throughout, 32-bit I2S to the codec |
 
 ## The instrument being simulated
 
@@ -147,15 +149,19 @@ checks both. They are the reason to believe the encoder is right.
 
 `docs/program-parameters.txt` is the parameter list as the manual prints it.
 
-**The waveshapes should come from your Evolver, not from us.** The ROM shapes
-are Prophet VS waves; the right way to fill `WaveBank` is a waveshape request
-(SysEx `0x0B`) per shape and keep what comes back, which also sidesteps shipping
-somebody else's ROM. Until that is wired up the bank holds a harmonic series so
-the shape control does something audible.
+**The waveshapes came from the Evolver on the bench**: a waveshape request
+(SysEx `0x0B`) per shape, all 128 kept in `RomWaveshapes.cpp`
+(`tools/dump_evolver.sh`). The harmonic series in `WaveBank::initPlaceholders`
+only stands where a shape is missing, and none is.
 
-> If you still have the Ctrlr panel you wrote for the Evolver, its encoding
-> helpers are worth diffing against `SysEx.cpp` - I could not find it from here
-> and worked from the manual instead. A link would be useful.
+**The board keeps programs as the unit does.** A Program Data dump (`0x02`, with
+a bank and a number) is stored in that slot of the board's memory - four banks
+of 128 on a LittleFS in the Teensy's own flash, shared by both instances, kept
+over power cycles and reflashes - and a slot nothing was stored into plays its
+factory program. Program Change loads from there, a Request Program Dump
+(`0x05`) is answered with Program Data, and an Edit Buffer dump (`0x03`) only
+replaces what plays. Storing writes the flash, which stalls the processor for
+a few milliseconds: the audio can click as a program is stored.
 
 ## PPG mode, which is not the same thing
 
@@ -259,7 +265,22 @@ debug output. Teensyduino's `USB_MIDI4_SERIAL` has four ports and no names, so
 `tools/usb_evolver.py` patches its descriptors as they are built: two cables,
 jack names "1" and "2" (Linux names a port "<product> <jack>"), and the product
 name from `src/teensy/usb_name.c`. The manufacturer stays "Teensyduino", so
-`/dev/serial/by-id/*Teensy*` still finds the board for uploads. `include/ProgramSpec.hpp` is the parameter table (names,
+`/dev/serial/by-id/*Teensyduino_Evolver_*` finds the board for uploads (never
+`*Teensy*`: the mixer's Teensy is on the same host, and its loader took this image
+once; `EVOLVER_SERIAL=` picks one board by serial number).
+
+**Over USB each port is one instance on any channel** - notes, controllers and
+Program Change as well as SysEx - so the two never cross; the DIN port carries
+both, told apart by channel. **The poly link** joins them: with it on, a note on
+A's port that A is busy with goes to B, and B follows A's program, wheels and
+pitch bend - one two-voice instrument, or three with a hardware Evolver in
+front passing on what it cannot play. It is off at start-up; CC 102 on A's port
+turns it on (any value but 0) or off (0), which the CTRLR panel's POLY CHAIN
+switch sends. **The sequencers' MIDI rows** (MIDI Note, Velocity, Mod Wheel,
+Pressure, Breath, Foot) send out of the instance's own port and the DIN out on
+its channel. **Main parameters** (SysEx `0x09`) 2, 3 and 7 are held: Master
+Volume, Master Transpose (36 as played) and MIDI Clock (2 or 3 take MIDI clock,
+0 or 1 ignore it; taken until told otherwise). `include/ProgramSpec.hpp` is the parameter table (names,
 ranges and defaults from the v3.2a manual) that both this firmware and the
 core's EVO panel use, and `src/Program.cpp` decodes a value into the voice.
 
@@ -329,13 +350,24 @@ address and undefined-behaviour sanitisers.
 
 ## What is not done
 
-- The **sequencer** - 16 steps, four parallel rows against one length, with row
-  one setting the length and the rests. It is also a modulation source four
-  times over, so the matrix has holes where it will go.
-- **Glide**, and **shape sequencing** on the digital oscillators.
-- Decoding a program dump into a `Patch`. `SysEx.cpp` gets the bytes out
-  intact; turning those 128 numbers into the patch structs is the next job, and
-  it is what makes a program from the hardware audible here.
+As of 2026-12-05:
+
+- **The external-input triggers.** Trigger Select's Ext Env, Ext Seq and Ext
+  Once behave as their MIDI and Seq counterparts, and External Input Mode 3
+  (left audio, right control) as stereo. The manual here (2002) stops at
+  Trigger Select 0 - 5 and Input Mode 0 - 2, so how the later OS triggers from
+  the input - its threshold, which side - wants the later manual or a
+  measurement before it is written.
+- **The other main parameters** (SysEx `0x09`): only 2, 3 and 7 are held. The
+  rest - MIDI channel, fine tune, the master tempo, poly chain mode - wait for a
+  check of their numbering against the unit's own Main Parameter dump (`0x0E`),
+  and a request for that dump is not answered here.
+- **The scalings that are a reading, not a measurement**: the destinations 50
+  and 52 - 68 (envelope times a unit for about 100 steps, Filter 1 / 2 as the
+  both-sides ones, Distortion a unit for its 99 steps), Amp and Env 3 Velocity
+  (added to their envelopes' amounts as Filter Velocity is), the Tempo row (a
+  beat a minute a step) and the MIDI rows (0 - 100 to 0 - 127). Each is a
+  `tools/compare` run away from being measured.
 - The **hack** is inferred rather than documented. The range is the argument:
   on a 16-bit word, one bit per step leaves two bits and four amplitude steps
   at 14, which is both as rude as the name promises and exactly as far as the
@@ -343,19 +375,17 @@ address and undefined-behaviour sanitisers.
   is what "hack" describes. It truncates rather than rounds, because a shift
   does, which leaves the error one-sided. Worth an A/B against the hardware.
 - The **filter is not a PA397 model**, only a believable OTA cascade of the
-  right topology. See above for what it would take.
+  right topology, fitted where it was measured. See above for what it would take.
 - The **converter latency** in the feedback loop is not modelled. The loop
   crosses a DAC and an ADC once per trip on the hardware; their band limiting
   is in, their delay is not, because guessing it would be worse than leaving it
   out. A loop tuned to 100 Hz is 10 ms long, so even twenty samples of
   converter delay pulls it most of a semitone - and a wrong guess would show up
   as a tuning error blamed on the oscillators. It wants measuring.
-- Any **measurement against the real instrument**. Nothing here has been
-  compared to the Evolver on the bench. The filter is a plausible four-pole
-  cascade, not a Curtis model; the oscillators are band-limited, which the
-  hardware's may not be in the same way. Every one of these is a guess until it
-  is put beside the real thing - which, conveniently, is the whole point of
-  building it to chain.
+- **The poly chain rule** (`PolyChain::assign`, which notes a unit in a chain
+  takes) is self-consistent but unchecked against two hardware units chained.
+- The **PPG tables** are placeholders; no program reaches PPG mode, so nothing
+  plays them.
 
 ## Sources
 
