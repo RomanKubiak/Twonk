@@ -27,8 +27,12 @@ case "${1:-test}" in
         scp -q ".pio/build/$board/firmware.hex" "$host:/tmp/evolver-$board.hex"
         # A board running this firmware (USB MIDI + serial) reboots into its loader when its
         # serial port is opened at 134 baud, the Teensy convention; -w then waits for it.
+        # Only the Evolver boards are told to: the mixer's Teensy is on the same host, and a
+        # loader waiting takes whatever image comes (it once took this one). EVOLVER_SERIAL
+        # picks one board by its USB serial number (a board on another firmware, or one of two).
         # The write is retried: the Pi 3's USB controller drops a transfer now and then.
-        ssh "$host" "for p in /dev/serial/by-id/*Teensy*; do [ -e \"\$p\" ] && stty -F \"\$p\" 134 2>/dev/null; done;                      for try in 1 2 3; do teensy_loader_cli --mcu=$mcu -w -v /tmp/evolver-$board.hex && exit 0; sleep 1; done; exit 1"
+        if [ -n "${EVOLVER_SERIAL:-}" ]; then ports="/dev/serial/by-id/*_${EVOLVER_SERIAL}-if00"; else ports="/dev/serial/by-id/*Teensyduino_Evolver_*"; fi
+        ssh "$host" "for p in $ports; do [ -e \"\$p\" ] && stty -F \"\$p\" 134 2>/dev/null; done;                      for try in 1 2 3; do teensy_loader_cli --mcu=$mcu -w -v /tmp/evolver-$board.hex && exit 0; sleep 1; done; exit 1"
         ;;
     clean)    make -C test clean; rm -rf .pio ;;
     *)        sed -n '2,8p' "$0"; exit 1 ;;
