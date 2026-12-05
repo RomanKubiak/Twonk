@@ -129,6 +129,16 @@ public:
     /// @return the count, for telemetry.
     int activeVoices() const;
 
+    /// @brief One MIDI message the sequencer sends (its MIDI Note / Velocity / Mod Wheel /
+    ///        Pressure / Breath / Foot destinations): the status with no channel - 0x80, 0x90,
+    ///        0xB0, 0xD0 - for the board to put this instance's channel and port on.
+    struct MidiOut {
+        std::uint8_t status = 0, data1 = 0, data2 = 0;
+    };
+    /// @brief Take the oldest message waiting to go out. Called from the main loop while the
+    ///        audio interrupt adds to the queue (one writer, one reader). @return false if none.
+    bool takeMidiOut(MidiOut& out);
+
 private:
     float fs = 44100.0f;
     WaveBank bank;
@@ -147,6 +157,20 @@ private:
     /// @brief One block of the sequencer: the rows' values to every voice, its steps' gates.
     void runSequencer();
     std::uint8_t programBytes[192] = {};   ///< the raw program: parameters 0 - 127, then the steps
+
+    // --- the sequencer's own destinations (69 - 75), which the voices' matrix has no place for
+    int seqDest[4] = {};                   ///< Seq 1 - 4 Destination as set, 0 - 75
+    int programTempo = 120;                ///< the program's tempo, before a Tempo row adds to it
+    int noteOut = -1;                      ///< the note the MIDI Note row has sounding (-1: none)
+    int ccOut[4] = {-1, -1, -1, -1};       ///< the last Mod Wheel, Pressure, Breath, Foot sent
+    bool wasRunning = false;
+    /// @brief The sequencer's MIDI: notes on its steps, controllers as their values change.
+    void sequencerMidi(const Sequencer::Events& e, bool applying);
+    void queueMidi(std::uint8_t status, std::uint8_t data1, std::uint8_t data2);
+    static constexpr int midiQueueSize = 32;
+    MidiOut midiQueue[midiQueueSize];
+    volatile std::uint32_t midiWritten = 0;   ///< by the audio interrupt only
+    volatile std::uint32_t midiRead = 0;      ///< by the main loop only
     const float* externalLeft = nullptr;
     const float* externalRight = nullptr;
     float masterLevel = 0.8f;

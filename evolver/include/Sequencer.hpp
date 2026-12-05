@@ -79,6 +79,8 @@ public:
     bool running() const { return isRunning; }
     Trigger triggerMode() const { return trigger; }   ///< Trigger Select as the program set it
     int position(int row) const { return pos[row]; }
+    /// @brief Row @p row's current step as stored: 0 - 100, or @ref reset / @ref rest.
+    std::uint8_t stepValue(int row) const { return row >= 0 && row < rows ? at(row, pos[row]) : 0; }
 
 private:
     int ticksPerStep() const;       ///< this step's length (swing alternates)

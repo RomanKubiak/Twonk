@@ -54,7 +54,8 @@ void Engine::setProgramParam(int number, int value) {
     switch (number) {   // what the sequencer reads itself
         case 54: seq.setTrigger(v); break;
         case 71: keyMode = v < 0 ? 0 : (v > 5 ? 5 : v); break;
-        case 66: seq.setTempo(v); break;
+        case 66: programTempo = v; seq.setTempo(v); break;
+        case 56: case 57: case 58: case 59: seqDest[number - 56] = v; break;
         case 67: seq.setDivide(v); break;
         default: break;
     }
@@ -103,6 +104,7 @@ void Engine::runSequencer() {
     for (Voice& v : voices)
         for (int r = 0; r < Sequencer::rows; r++)
             v.setController(static_cast<ModSource>(static_cast<int>(ModSource::sequence1) + r), applying ? seq.value(r) : 0.0f);
+    sequencerMidi(e, applying);
     if (!e.gateOn && !e.gateOff) return;
     // a step plays the note the keys last gave (or middle C) on the voices sounding it, or the first
     bool any = false;
@@ -112,6 +114,75 @@ void Engine::runSequencer() {
         if (any ? !v.active() : i != 0) continue;
         if (e.gateOn) v.noteOn(v.note(), lastVelocity);
         else if (!(seq.keysTrigger() && seq.held() > 0)) v.noteOff(v.note());   // a key still down holds it
+    }
+}
+
+void Engine::queueMidi(std::uint8_t status, std::uint8_t data1, std::uint8_t data2) {
+    if (midiWritten - midiRead >= midiQueueSize) return;   // the loop has fallen behind: dropped
+    midiQueue[midiWritten % midiQueueSize] = MidiOut{status, static_cast<std::uint8_t>(data1 & 0x7F), static_cast<std::uint8_t>(data2 & 0x7F)};
+    midiWritten = midiWritten + 1;
+}
+
+bool Engine::takeMidiOut(MidiOut& out) {
+    if (midiRead == midiWritten) return false;
+    out = midiQueue[midiRead % midiQueueSize];
+    midiRead = midiRead + 1;
+    return true;
+}
+
+void Engine::sequencerMidi(const Sequencer::Events& e, bool applying) {
+    // Tempo (69): the row's value adds to the program's tempo, a beat a minute a step (as the
+    // panel shows it, "+v bpm"; not measured on the unit) - back to the program's when stopped
+    int tempo = programTempo;
+    for (int r = 0; r < Sequencer::rows; r++)
+        if (applying && seqDest[r] == 69 && seq.stepValue(r) <= 100) tempo += seq.stepValue(r);
+    seq.setTempo(tempo > 250 ? 250 : tempo);
+
+    const auto noteOff = [&] {
+        if (noteOut >= 0) queueMidi(0x80, static_cast<std::uint8_t>(noteOut), 0);
+        noteOut = -1;
+    };
+    if (!applying) {
+        if (wasRunning) noteOff();
+        wasRunning = false;
+        return;
+    }
+    wasRunning = true;
+    if (e.gateOff) noteOff();
+    if (!e.stepped) return;
+
+    // MIDI Note (70): the step's value is the note (0 C0 ... 100 E8, as the panel names it),
+    // sounding while row 1's step does - a rest on row 1 sends none; MIDI Velocity (71) gives its
+    // velocity (the step's 0 - 100 to 0 - 127), else the last key's
+    int velocity = lastVelocity;
+    for (int r = 0; r < Sequencer::rows; r++)
+        if (seqDest[r] == 71 && seq.stepValue(r) <= 100) velocity = seq.stepValue(r) * 127 / 100;
+    if (velocity < 1) velocity = 1;
+    for (int r = 0; r < Sequencer::rows; r++) {
+        if (seqDest[r] != 70) continue;
+        noteOff();
+        const std::uint8_t v = seq.stepValue(r);
+        if (v <= 100 && seq.stepValue(0) != Sequencer::rest && seq.stepValue(0) != Sequencer::reset) {
+            queueMidi(0x90, v, static_cast<std::uint8_t>(velocity));
+            noteOut = v;
+        }
+        break;   // one note row: the first
+    }
+
+    // Mod Wheel, Pressure, Breath, Foot (72 - 75): sent as the step changes them, 0 - 100 to 0 - 127
+    for (int r = 0; r < Sequencer::rows; r++) {
+        const int d = seqDest[r];
+        if (d < 72 || d > 75 || seq.stepValue(r) > 100) continue;
+        const int value = seq.stepValue(r) * 127 / 100;
+        int& last = ccOut[d - 72];
+        if (value == last) continue;
+        last = value;
+        switch (d) {
+            case 72: queueMidi(0xB0, 1, static_cast<std::uint8_t>(value)); break;
+            case 73: queueMidi(0xD0, static_cast<std::uint8_t>(value), 0); break;
+            case 74: queueMidi(0xB0, 2, static_cast<std::uint8_t>(value)); break;
+            default: queueMidi(0xB0, 4, static_cast<std::uint8_t>(value)); break;
+        }
     }
 }
 

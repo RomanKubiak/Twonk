@@ -154,6 +154,92 @@ int main()
         }
         ck("Seq mode, started: the steps play notes", peak > 0.01f);
     }
+    // --- the MIDI destinations: notes and controllers out, as the steps go by ------------------
+    {
+        Engine engine;
+        engine.init(48000.0f);
+        engine.setProgramParam(54, static_cast<int>(Trigger::seq));
+        engine.setProgramParam(56, 70);   // Seq 1: MIDI Note
+        engine.setProgramParam(57, 71);   // Seq 2: MIDI Velocity
+        engine.setProgramParam(58, 72);   // Seq 3: MIDI Mod Wheel
+        engine.setProgramParam(66, 120);
+        engine.setProgramParam(67, 6);    // sixteenths: 125 ms a step
+        for (int i = 0; i < 16; i++) {
+            engine.setSequenceStep(i, 48 + i);                    // C4 and up
+            engine.setSequenceStep(16 + i, 100);                  // velocity 127
+            engine.setSequenceStep(32 + i, i < 8 ? 0 : 100);      // the wheel down, then up half way
+        }
+        engine.setSequenceStep(2, Sequencer::rest);               // a rest: no note on step 3
+        std::vector<float> l(audioBlock), r(audioBlock);
+        Engine::MidiOut m;
+        int stoppedOut = 0;
+        for (int b = 0; b < 100; b++) {
+            engine.renderBlock(l.data(), r.data());
+            while (engine.takeMidiOut(m)) stoppedOut++;
+        }
+        ck("MIDI Note row: nothing out while stopped", stoppedOut == 0);
+        engine.sequencer().midiStart();
+        std::vector<Engine::MidiOut> out;
+        const int blocks = static_cast<int>(48000.0f * 1.95f / audioBlock);   // the 16 steps, not the wrap to 1
+        for (int b = 0; b < blocks; b++) {
+            engine.renderBlock(l.data(), r.data());
+            while (engine.takeMidiOut(m)) out.push_back(m);
+        }
+        int ons = 0, offs = 0, wheel = 0, sounding = -1;
+        bool paired = true, velocityOk = true, sawRestNote = false;
+        std::uint8_t firstNote = 0, wheelValue = 0;
+        for (const auto& x : out) {
+            if (x.status == 0x90) {
+                if (ons == 0) firstNote = x.data1;
+                paired = paired && sounding < 0;
+                sounding = x.data1;
+                ons++;
+                velocityOk = velocityOk && x.data2 == 127;
+                sawRestNote = sawRestNote || x.data1 == 50;
+            } else if (x.status == 0x80) {
+                paired = paired && sounding == x.data1;
+                sounding = -1;
+                offs++;
+            } else if (x.status == 0xB0 && x.data1 == 1) {
+                wheel++;
+                wheelValue = x.data2;
+            }
+        }
+        std::printf("16 steps of the sequencer: %d note-ons, %d note-offs, %d mod wheel messages\n", ons, offs, wheel);
+        ck("MIDI Note: a note a step (but the rest), each ended before the next", ons == 15 && paired && !sawRestNote);
+        ck("...starting from step 1's value, C4", firstNote == 48);
+        ck("MIDI Velocity: the row's 100 is velocity 127", velocityOk);
+        ck("MIDI Mod Wheel: sent when its value changes, 0 then 127", wheel == 2 && wheelValue == 127);
+        engine.sequencer().midiStop();
+        for (int b = 0; b < 4; b++) {
+            engine.renderBlock(l.data(), r.data());
+            while (engine.takeMidiOut(m)) out.push_back(m), offs += m.status == 0x80;
+        }
+        ck("MIDI Stop: the sounding note is ended", offs == ons);
+    }
+    // --- Tempo (69): a row adds its value to the program's tempo --------------------------------
+    {
+        const auto stepsIn = [](int tempoRow) {
+            Engine engine;
+            engine.init(48000.0f);
+            engine.setProgramParam(54, static_cast<int>(Trigger::seq));
+            engine.setProgramParam(57, tempoRow ? 69 : 0);   // Seq 2: Tempo
+            engine.setProgramParam(66, 60);
+            engine.setProgramParam(67, 6);
+            for (int i = 0; i < 16; i++) engine.setSequenceStep(16 + i, 60);   // +60: 120 bpm
+            engine.sequencer().midiStart();
+            std::vector<float> l(audioBlock), r(audioBlock);
+            int moved = 0, last = 0;
+            for (int b = 0; b < static_cast<int>(48000.0f / audioBlock); b++) {   // a second
+                engine.renderBlock(l.data(), r.data());
+                if (engine.sequencer().position(0) != last) moved++, last = engine.sequencer().position(0);
+            }
+            return moved;
+        };
+        const int plain = stepsIn(0), faster = stepsIn(1);
+        std::printf("steps in a second at tempo 60: %d; with a Tempo row at +60: %d\n", plain, faster);
+        ck("Tempo row +60 doubles the tempo", plain >= 3 && plain <= 5 && faster >= 7 && faster <= 9);
+    }
     // --- the factory set: every program is built in, and bank 1 program 1 (the default) plays ----
     {
         bool all = true;

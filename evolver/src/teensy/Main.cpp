@@ -412,6 +412,16 @@ void loop() {
         }
     }
 
+    // what the sequencers send (their MIDI destinations): out of the instance's own USB port and
+    // the DIN out, on the instance's channel - the hardware's MIDI OUT, to play another synth
+    for (int i = 0; i < evolver::instanceCount; i++) {
+        evolver::Engine::MidiOut m;
+        while (engines[i].takeMidiOut(m)) {
+            usbMIDI.send(m.status, m.data1, m.data2, channels[i], static_cast<std::uint8_t>(i));
+            dinMidi.send(static_cast<midi::MidiType>(m.status), m.data1, m.data2, channels[i]);
+        }
+    }
+
 #ifdef EVOLVER_TEST_SEQUENCE
     testSequence();
 #endif
