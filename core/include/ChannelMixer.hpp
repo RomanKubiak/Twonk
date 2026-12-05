@@ -160,6 +160,11 @@ public:
     const float* sidechain(int track);
     /// @brief The tracks' names as the screens give them ("TRK 4", "303-1", "IN 1"...).
     static std::string trackName(int track);
+    /// @brief An input strip's name by its first channel (0-based): "IN 1", or "IN 7-8" for a linked pair.
+    static std::string inputStripName(int channel, bool stereo)
+    {
+        return "IN " + std::to_string(channel + 1) + (stereo ? "-" + std::to_string(channel + 2) : std::string());
+    }
     /// @brief A slot's compressor gain reduction over the last block, in dB. Any thread.
     float reduction(int slot) const;
     std::uint32_t activity(int slot) const;   ///< @brief An ALIENATOR's toggling bits (fx::Slot::activity).

@@ -66,7 +66,7 @@ std::string inputName(int track, const Engine& engine)
     const int c = track - ChannelMixer::inputTrack(0);
     bool stereo = false;
     engine.inputStrip(c, stereo);
-    return "IN " + std::to_string(c + 1) + (stereo ? "-" + std::to_string(c + 2) : std::string());
+    return ChannelMixer::inputStripName(c, stereo);
 }
 
 /// @brief A drone's strip: a deep teal.

@@ -43,8 +43,8 @@ ImU32 hue(int i, float alpha = 1.0f)
 std::string busOwner(int b) { return std::string("bus.") + static_cast<char>('a' + b); }
 }  // namespace
 
-RoutingView::RoutingView(Parameters& ps, MidiThru& t, std::function<bool(int)> shown)
-    : params(ps), thru(t), stripShown(std::move(shown))
+RoutingView::RoutingView(Parameters& ps, MidiThru& t, std::function<bool(int)> shown, std::function<std::string(int)> name)
+    : params(ps), thru(t), stripShown(std::move(shown)), stripName(std::move(name))
 {
     if (std::getenv("GROOVECAN_ROUTING_MIDI")) page = 1;   // open on MIDI (screenshots)
     if (std::getenv("GROOVECAN_ROUTING_MONITOR")) monitorOpen = true;   // open on the monitor mixer (screenshots)
@@ -349,7 +349,9 @@ void RoutingView::drawAudio(ImVec2 pos, ImVec2 size)
         if (y + rowH < pos.y || y > pos.y + listH) continue;
         const bool isBus = s >= ChannelMixer::trackCount;
         const std::string owner = isBus ? busOwner(s - ChannelMixer::trackCount) : mixerTrackOwner(s);
-        const std::string name = isBus ? std::string("BUS ") + static_cast<char>('A' + s - ChannelMixer::trackCount) : ChannelMixer::trackName(s);
+        const std::string name = isBus       ? std::string("BUS ") + static_cast<char>('A' + s - ChannelMixer::trackCount)
+                                 : stripName ? stripName(s)
+                                             : ChannelMixer::trackName(s);
         dl->AddRectFilled(ImVec2(pos.x, y + Theme::px(2)), ImVec2(pos.x + leftW - jr * 2.0f, y + rowH - Theme::px(2)), box, Theme::px(5));
         widgets::textLeft(ImVec2(pos.x + Theme::px(10), y), ImVec2(pos.x + leftW * 0.5f, y + rowH), name.c_str(), Theme::px(15), text);
         const Parameter* out = p(owner + ".out");

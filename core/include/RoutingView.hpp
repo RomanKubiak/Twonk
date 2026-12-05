@@ -31,7 +31,9 @@ class Tascam;
 /// MIDI THRU patches, which belong to the ports and live in the prefs.
 class RoutingView : public View {
 public:
-    RoutingView(Parameters& params, MidiThru& thru, std::function<bool(int)> stripShown);
+    /// @param stripName A strip's name (a linked input pair's is both its channels); empty = the track's own.
+    RoutingView(Parameters& params, MidiThru& thru, std::function<bool(int)> stripShown,
+                std::function<std::string(int)> stripName = {});
 
     const char* name() const override { return "ROUTING"; }
     const char* alias() const override { return "route"; }
@@ -69,6 +71,7 @@ private:
     Parameters& params;
     MidiThru& thru;
     std::function<bool(int)> stripShown;
+    std::function<std::string(int)> stripName;   ///< See the constructor.
     const Tascam* tascam = nullptr;
     int page = 0;                       ///< 0 AUDIO, 1 MIDI
     std::vector<Jack> jacks;            ///< this frame's
