@@ -16,6 +16,10 @@
 #include <EEPROM.h>
 #include <Wire.h>
 
+#include <cstdio>
+#include <new>
+#include <cstring>
+
 #include "control_tlv320aic3104.h"
 
 #include "Mixer.hpp"
@@ -83,6 +87,9 @@ static_assert(sizeof(psramDelay) <= (8u << 20), "the delay must stay on the firs
 DMAMEM float fallbackDelay[2][fallbackDelayFrames];
 
 int boards = 0;
+/// Every address that answered on the I2C bus after the reset (the muxes are 0x70 - 0x77): a
+/// board missing tells apart from one at the wrong address or held in reset.
+char i2cSeen[96] = "";
 bool fromEeprom = false;
 std::size_t delayFrames = 0;
 
@@ -220,10 +227,16 @@ void onControlChange(uint8_t channel, uint8_t cc, uint8_t value)
 
 void setup()
 {
-    AudioMemory(64);   // 16 in + 16 out + the TDM drivers' own
     Serial.begin(115200);
+    // a moment for the port to be opened, so the start-up lines (and why the last run ended)
+    // are seen; with nobody listening it goes on after 2 s
+    while (!Serial && millis() < 2000) {}
+    if (CrashReport) Serial.print(CrashReport);
+    Serial.println("setup: audio memory");
+    AudioMemory(64);   // 16 in + 16 out + the TDM drivers' own
 
     // the delay on PSRAM when there is some (a chip the core found at start-up)
+    Serial.printf("setup: psram %u MB, testing\n", static_cast<unsigned>(external_psram_size));
     float* dl = fallbackDelay[0];
     float* dr = fallbackDelay[1];
     delayFrames = fallbackDelayFrames;
@@ -234,19 +247,35 @@ void setup()
         dr = psramDelay[1];
         delayFrames = psramDelayFrames;
     }
+    Serial.println("setup: mixer");
+    // DMAMEM is not loaded at boot: an object placed there starts as whatever the RAM held, its
+    // member initialisers never applied (the delay read a garbage time and faulted). Build it here.
+    new (&mixer) gmix::Mixer;
     mixer.init(sampleRate, dl, dr, delayFrames);   // clears the delay memory, sets every default
     fromEeprom = loadSettings();
 
+    Serial.println("setup: codecs (reset on pin 22, the muxes)");
     Wire.begin();
     Wire.setClock(400000);
     boards = aic.begin();   // resets the codecs and muxes (pin 22), finds the boards
+    for (std::uint8_t a = 1; a < 127; a++) {   // who answers after the reset, for the status line
+        Wire.beginTransmission(a);
+        if (Wire.endTransmission() == 0 && std::strlen(i2cSeen) + 6 < sizeof i2cSeen) {
+            char one[8];
+            std::snprintf(one, sizeof one, " 0x%02X", a);
+            std::strcat(i2cSeen, one);
+        }
+    }
+    Serial.printf("setup: %d board(s) found, i2c:%s\n", boards, i2cSeen[0] ? i2cSeen : " nothing");
     aic.listMuxes();
+    Serial.println("setup: codecs enable");
     aic.inputMode(AIC_DIFF);   // differential for single-ended sources too: the board notes say so
     if (!aic.enable()) Serial.println("setup: a codec did not answer");
     aic.volume(1.0f, CH_BOTH, AIC_ALL_CODECS);   // enable() leaves the DACs muted; levels are the mixer's
     aic.adcHPF(10);                               // DC out of the inputs (10 Hz)
     for (int ch = 0; ch < gmix::inputCount; ++ch) applyPga(ch);
 
+    Serial.println("setup: audio connections");
     for (int i = 0; i < gmix::inputCount; ++i) cords[i] = new AudioConnection(tdmIn, i, node, i);
     for (int o = 0; o < gmix::outputCount; ++o) cords[gmix::inputCount + o] = new AudioConnection(node, o, tdmOut, o);
     node.mixer = &mixer;   // from here the interrupt mixes
@@ -272,7 +301,8 @@ void loop()
     }
     if (statusClock >= 5000) {
         statusClock = 0;
-        Serial.printf("cpu %.1f%% max %.1f%%  blocks %d/%d  boards %d\n", static_cast<double>(AudioProcessorUsage()),
-                      static_cast<double>(AudioProcessorUsageMax()), AudioMemoryUsage(), AudioMemoryUsageMax(), boards);
+        Serial.printf("cpu %.1f%% max %.1f%%  blocks %d/%d  boards %d  i2c:%s\n", static_cast<double>(AudioProcessorUsage()),
+                      static_cast<double>(AudioProcessorUsageMax()), AudioMemoryUsage(), AudioMemoryUsageMax(), boards,
+                      i2cSeen[0] ? i2cSeen : " nothing");
     }
 }

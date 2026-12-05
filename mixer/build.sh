@@ -20,7 +20,7 @@ case "${1:-test}" in
         "$PIO" run -e "$env"
         scp -q ".pio/build/$env/firmware.hex" "$host:/tmp/mixer-$env.hex"
         # a board running this firmware reboots into its loader when its serial port is opened at 134 baud
-        ssh "$host" "for p in /dev/serial/by-id/*groovecan*; do [ -e \"\$p\" ] && stty -F \"\$p\" 134 2>/dev/null; done;
+        ssh "$host" "for p in /dev/serial/by-id/*groovecan_mixer*; do [ -e \"\$p\" ] && stty -F \"\$p\" 134 2>/dev/null; done;
                      for try in 1 2 3; do teensy_loader_cli --mcu=TEENSY41 -w -v /tmp/mixer-$env.hex && exit 0; sleep 1; done; exit 1"
         ;;
     clean)    make -C test clean; rm -rf .pio ;;

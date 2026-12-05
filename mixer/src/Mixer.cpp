@@ -81,6 +81,9 @@ void Delay::init(float fsIn, float* left, float* right, std::size_t frames)
     lineR = right;
     length = (left && right) ? frames : 0;
     write = 0;
+    readL = readR = targetL = targetR = 1.0f;
+    feedback = 0.0f;
+    pingPong = false;
     if (length) {
         std::memset(lineL, 0, length * sizeof(float));
         std::memset(lineR, 0, length * sizeof(float));
