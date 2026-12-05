@@ -20,6 +20,14 @@ void applyProgramParam(Patch& patch, int number, int value);
 /// @brief Envelope stage time in seconds for a raw 0 - 110 value: 1 ms to 10 s, exponential.
 float envelopeSeconds(int value);
 
+/// @brief The times an envelope's stages take for their 0 - 110 steps, as the voice's
+///        envelopes read them (the measured tables: attack the whole ramp, decay and release
+///        their time constants). Fractions and steps past either end (modulation) are taken:
+///        clamped to 0 - 110.
+float envelopeAttack(float step);
+float envelopeDecay(float step);
+float envelopeRelease(float step);
+
 /// @brief Free-running LFO rate in Hz for a raw 0 - 150 value.
 float lfoHertz(int value);
 

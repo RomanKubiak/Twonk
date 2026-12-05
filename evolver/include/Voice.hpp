@@ -107,7 +107,9 @@ private:
         float cutoffRight = 1000.0f;
         float highpassHz = 0.0f;
         float highpassQ = 0.85f;   ///< each section's (more once modulated, at low corners)
-        float resonance = 0.0f;
+        float resonanceLeft = 0.0f;
+        float resonanceRight = 0.0f;
+        float distortion = 0.0f;   ///< the amount with its modulation, 0..1
         float noise = 0.0f;
         float externalLevel = 0.0f;
         float vca = 0.0f;
@@ -121,6 +123,10 @@ private:
     /// @param frames how many samples the block covers.
     /// @return the controls for this block.
     Controls updateControls(int frames);
+
+    /// @brief Envelope @p e (0 filter, 1 amplifier, 2 Env 3) with the matrix's attack, decay and
+    ///        release destinations added to its steps (as they stood last block).
+    EnvPatch modulatedEnvelope(const EnvPatch& e, int which) const;
 
     /// @brief One digital oscillator's sample, whichever mode it is in.
     /// @param which 2 or 3, for oscillators 3 and 4.
@@ -151,6 +157,7 @@ private:
     float ringK[2] = {};        ///< ring product coefficient this block, osc 3 / 4
     float ringC[2] = {1.0f, 1.0f};   ///< what is left of osc 3 / 4 under ring modulation
     float lfoFreqMod[4] = {};   ///< the matrix's LFO frequency destinations, last block
+    float distortionSet = -1.0f;   ///< the amount the distortion was last set to (-1: not yet)
     float lfoAmountMod[4] = {}; ///< the matrix's LFO amount destinations, last block
     float smooth3 = 0.0f, smooth4 = 0.0f;   ///< the digital oscillators after the DAC's smoothing
     float smoothNoise = 0.0f;               ///< the noise likewise

@@ -68,10 +68,10 @@ const float decayMs[12] = {5, 15, 35, 75, 135, 200, 315, 435, 665, 1335, 2500, 4
 const float releaseMs[12] = {3, 30, 125, 290, 530, 765, 1250, 1705, 2620, 4300, 7000, 11000};
 
 /// @brief Seconds for a stage value 0 - 110 from its table, geometric between the tenths.
-float envelopeStage(const float* ms, int value) {
-    const int v = value < 0 ? 0 : (value > 110 ? 110 : value);
-    const int i = v / 10 >= 11 ? 10 : v / 10;
-    const float t = static_cast<float>(v - i * 10) / 10.0f;
+float envelopeStage(const float* ms, float value) {
+    const float v = value < 0.0f ? 0.0f : (value > 110.0f ? 110.0f : value);
+    const int i = static_cast<int>(v / 10.0f) >= 11 ? 10 : static_cast<int>(v / 10.0f);
+    const float t = (v - static_cast<float>(i * 10)) / 10.0f;
     return 0.001f * ms[i] * std::pow(ms[i + 1] / ms[i], t);
 }
 
@@ -107,11 +107,12 @@ void glide(OscPatch& o, int v) {
 }
 
 void envelope(EnvPatch& e, int stage, int v) {
+    const float s = static_cast<float>(v);
     switch (stage) {
-        case 0: e.attack = envelopeStage(attackMs, v) / 0.8f; break;      // ramp: 10 - 90 % is 0.8 of it
-        case 1: e.decay = envelopeStage(decayMs, v) / 2.3026f; break;     // time constant: -20 dB is 2.3 of them
+        case 0: e.attack = envelopeAttack(s); e.attackStep = s; break;
+        case 1: e.decay = envelopeDecay(s); e.decayStep = s; break;
         case 2: e.sustain = unit(v, 100); break;
-        default: e.release = envelopeStage(releaseMs, v) / 2.3026f; break;
+        default: e.release = envelopeRelease(s); e.releaseStep = s; break;
     }
 }
 
@@ -188,6 +189,10 @@ float lfoAmount(float steps) {
     const float a = steps < 0.0f ? 0.0f : (steps > 100.0f ? 100.0f : steps);
     return (a < 20.0f ? a * a / 20.0f : a) / 100.0f;
 }
+
+float envelopeAttack(float step) { return envelopeStage(attackMs, step) / 0.8f; }      // ramp: 10 - 90 % is 0.8 of it
+float envelopeDecay(float step) { return envelopeStage(decayMs, step) / 2.3026f; }     // time constant: -20 dB is 2.3 of them
+float envelopeRelease(float step) { return envelopeStage(releaseMs, step) / 2.3026f; }
 
 float envelopeSeconds(int value) {
     return 0.001f * std::pow(10000.0f, static_cast<float>(value) / 110.0f);

@@ -45,9 +45,17 @@ void ModMatrix::add(ModDest destination, float amount) {
             add(ModDest::env1Amount, amount); add(ModDest::env2Amount, amount);
             add(ModDest::env3Amount, amount);
             return;
-        case ModDest::envAllRate:
-            add(ModDest::env1Rate, amount); add(ModDest::env2Rate, amount);
-            add(ModDest::env3Rate, amount);
+        case ModDest::envAllAttack:
+            add(ModDest::env1Attack, amount); add(ModDest::env2Attack, amount);
+            add(ModDest::env3Attack, amount);
+            return;
+        case ModDest::envAllDecay:
+            add(ModDest::env1Decay, amount); add(ModDest::env2Decay, amount);
+            add(ModDest::env3Decay, amount);
+            return;
+        case ModDest::envAllRelease:
+            add(ModDest::env1Release, amount); add(ModDest::env2Release, amount);
+            add(ModDest::env3Release, amount);
             return;
         default:
             break;

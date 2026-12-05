@@ -16,12 +16,19 @@ float rateFor(float seconds, float fs) {
 
 void Env::init(float fsHz) {
     fs = fsHz;
+    configured = false;
     stage = Stage::idle;
     level = 0.0f;
     waited = 0.0f;
 }
 
 void Env::configure(const EnvPatch& patch) {
+    // called every control block (the time destinations): the rates only when something moved
+    if (configured && patch.delay == last.delay && patch.attack == last.attack && patch.decay == last.decay
+        && patch.sustain == last.sustain && patch.release == last.release && patch.linear == last.linear)
+        return;
+    configured = true;
+    last = patch;
     delaySamples = patch.delay * fs;
     attackRate = rateFor(patch.attack, fs);
     // decay and release fall exponentially, as the hardware's do: a share of what is left each

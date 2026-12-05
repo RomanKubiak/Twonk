@@ -52,6 +52,8 @@ private:
     float sustainLevel = 0.7f;
     bool linear = false;        ///< Exp/Lin Env: straight segments
     float decayStep = 0.0f, releaseStep = 0.0f;   ///< linear: the fall a sample (of the whole range)
+    EnvPatch last;              ///< what the rates were worked out from
+    bool configured = false;
 };
 
 }  // namespace evolver

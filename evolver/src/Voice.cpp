@@ -202,6 +202,16 @@ float Voice::renderDigital(int which, float increment) {
     return value;
 }
 
+EnvPatch Voice::modulatedEnvelope(const EnvPatch& e, int which) const {
+    const auto at = [&](ModDest first) { return matrix.at(static_cast<ModDest>(static_cast<int>(first) + which)); };
+    const float a = at(ModDest::env1Attack), d = at(ModDest::env1Decay), r = at(ModDest::env1Release);
+    EnvPatch m = e;
+    if (a != 0.0f && e.attackStep >= 0.0f) m.attack = envelopeAttack(e.attackStep + a * 100.0f);
+    if (d != 0.0f && e.decayStep >= 0.0f) m.decay = envelopeDecay(e.decayStep + d * 100.0f);
+    if (r != 0.0f && e.releaseStep >= 0.0f) m.release = envelopeRelease(e.releaseStep + r * 100.0f);
+    return m;
+}
+
 Voice::Controls Voice::updateControls(int frames) {
     // --- gather what every source is worth this block ----------------------
     // (a synced LFO runs at the program's tempo whether or not the sequencer does: on the unit its
@@ -221,6 +231,20 @@ Voice::Controls Voice::updateControls(int frames) {
             lfo[i].setRate(l.rateHz);
         }
         sources.set(static_cast<ModSource>(static_cast<int>(ModSource::lfo1) + i), lfo[i].advance(frames));
+    }
+
+    // the envelopes' attack, decay and release destinations (52 - 63) add to their stages' steps,
+    // a unit some 100 of them, as the LFO destinations do (not measured on the unit); last block's
+    // matrix, as the LFOs read it
+    filterEnv.configure(modulatedEnvelope(patchData.filterEnv, 0));
+    vcaEnv.configure(modulatedEnvelope(patchData.vcaEnv, 1));
+    env3.configure(modulatedEnvelope(patchData.env3, 2));
+    // Env 3's own amount (destination 50) and its velocity (parameter 113), from the same block:
+    // both add to the amount the program sets, as Env 1's do
+    FixedRoute env3Route = patchData.env3Route;
+    {
+        const float a = env3Route.amount;
+        env3Route.amount = a + matrix.at(ModDest::env3Amount) + (a < 0.0f ? -1.0f : 1.0f) * velocity * patchData.env3.velocity;
     }
 
     float envFilter = 0.0f;
@@ -257,7 +281,7 @@ Voice::Controls Voice::updateControls(int frames) {
         route.amount *= route.destination >= ModDest::osc1Freq && route.destination <= ModDest::oscAllFreq ? 0.51f : 0.49f;
         matrix.apply(route, static_cast<ModSource>(static_cast<int>(ModSource::lfo1) + i), sources);
     }
-    matrix.apply(patchData.env3Route, ModSource::env3, sources);
+    matrix.apply(env3Route, ModSource::env3, sources);
     for (int i = 0; i < 4; i++)
         matrix.apply(patchData.seqRoute[i], static_cast<ModSource>(static_cast<int>(ModSource::sequence1) + i), sources);
 
@@ -338,8 +362,10 @@ Voice::Controls Voice::updateControls(int frames) {
     // the hardware's cutoff steps are note numbers twelve below their value: its filter sings at
     // 208 Hz at 68, 418 at 80, 834 at 92 ... (measured on one, tools/compare 2026-11-27)
     // ... and it goes no lower than about 29 Hz: it sings 30 - 36 Hz at 20 and at 32 alike
-    c.cutoffLeft = std::fmax(29.0f, semitoneToHz(centre - 12.0f - split * 12.0f));
-    c.cutoffRight = std::fmax(29.0f, semitoneToHz(centre - 12.0f + split * 12.0f));
+    // Filter 1 / Filter 2 Frequency (64, 65): the left or the right lowpass alone, a semitone a
+    // step as the both-sides destination (by the same reading; not measured apart)
+    c.cutoffLeft = std::fmax(29.0f, semitoneToHz(centre + matrix.at(ModDest::filter1Freq) * 100.0f - 12.0f - split * 12.0f));
+    c.cutoffRight = std::fmax(29.0f, semitoneToHz(centre + matrix.at(ModDest::filter2Freq) * 100.0f - 12.0f + split * 12.0f));
 
     // modulation moves the highpass 50 semitones a unit at first (the corner on a 131 Hz saw's
     // harmonics with Env 3 held +1 - +20 from steps 1 and 20, hp_fit.cpp, runs 86 - 87) and 70
@@ -358,8 +384,14 @@ Voice::Controls Voice::updateControls(int frames) {
 
     // a unit of modulation is 0.6 of the resonance's range: Env 3 held at +50 from 40 does not set
     // the unit's filter singing and lifts it as 70 would (env3_dests, run 74)
+    // ... Filter 1 / Filter 2 Resonance (66, 67) the same on one side
     const float resonance = patchData.filter.resonance + matrix.at(ModDest::resonance) * 0.6f;
-    c.resonance = resonance < 0.0f ? 0.0f : (resonance > 1.0f ? 1.0f : resonance);
+    const auto clampUnit = [](float v) { return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v); };
+    c.resonanceLeft = clampUnit(resonance + matrix.at(ModDest::filter1Res) * 0.6f);
+    c.resonanceRight = clampUnit(resonance + matrix.at(ModDest::filter2Res) * 0.6f);
+
+    // Distortion (68): a unit for its 99 steps, added to the amount (not measured on the unit)
+    c.distortion = clampUnit(patchData.distortion + matrix.at(ModDest::distortion));
 
     c.noise = patchData.noiseLevel + matrix.at(ModDest::noiseLevel);
     c.externalLevel = 1.0f + matrix.at(ModDest::externalLevel);
@@ -371,8 +403,11 @@ Voice::Controls Voice::updateControls(int frames) {
     // nothing moves: tools/compare lfo_vca, lfo_vca_shape, runs 54 - 59)
     const float vcaMod = matrix.at(ModDest::vcaAmount);
     // (0.80 with the LFOs' half scale: 0.31 as first fitted to the LFO at full scale)
+    // (Amp Env Velocity, 89, adds to the envelope's amount with the note's velocity as Filter
+    // Velocity does to Env 1's - by the same reading; not measured on the unit's amplifier)
     const float vca = patchData.vcaBase + (vcaMod > 0.0f ? 0.80f * std::pow(vcaMod, 1.33f) : 0.0f)
-                    + envAmp * (patchData.vcaLevel + matrix.at(ModDest::env2Amount));   // Env 2 amount, as Env 1's
+                    + envAmp * (patchData.vcaLevel + matrix.at(ModDest::env2Amount)   // Env 2 amount, as Env 1's
+                                + velocity * patchData.vcaEnv.velocity);
     c.vca = vca < 0.0f ? 0.0f : (vca > 1.0f ? 1.0f : vca);
 
     // Output Pan: each channel placed between the outputs with a linear law (mono is -6 dB a
@@ -406,11 +441,9 @@ void Voice::renderBlock(float* left, float* right, const float* externalLeft,
         return;
     }
 
-    vcaEnv.configure(patchData.vcaEnv);
-    filterEnv.configure(patchData.filterEnv);
-    env3.configure(patchData.env3);
+    // (the envelopes are configured every control block, with their time modulation, and the
+    // distortion whenever its modulated amount moves)
     external.set(patchData.input.volume, patchData.input.mode, patchData.input.hack);
-    distortion.set(patchData.distortion);
     outputHack.set(patchData.outputHack);
 
     for (int base = 0; base < frames; base += controlBlock) {
@@ -426,8 +459,12 @@ void Voice::renderBlock(float* left, float* right, const float* externalLeft,
         const float loopAmount = std::fmax(0.0f, std::fmin(1.0f, patchData.feedback.amount + matrix.at(ModDest::feedbackFilterAmount)));
         feedbackLeft.set(loopSemitone, loopAmount, patchData.feedback.grunge);
         feedbackRight.set(loopSemitone, loopAmount, patchData.feedback.grunge);
-        lowpassLeft.setCoeffs(c.cutoffLeft, c.resonance, patchData.filter.poles);
-        lowpassRight.setCoeffs(c.cutoffRight, c.resonance, patchData.filter.poles);
+        lowpassLeft.setCoeffs(c.cutoffLeft, c.resonanceLeft, patchData.filter.poles);
+        lowpassRight.setCoeffs(c.cutoffRight, c.resonanceRight, patchData.filter.poles);
+        if (c.distortion != distortionSet) {
+            distortion.set(c.distortion);
+            distortionSet = c.distortion;
+        }
         highpassLeft.setCutoff(c.highpassHz, c.highpassQ);
         highpassRight.setCutoff(c.highpassHz, c.highpassQ);
         for (int t = 0; t < delayTapCount; t++) {

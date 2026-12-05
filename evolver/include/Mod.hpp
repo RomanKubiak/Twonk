@@ -23,11 +23,10 @@ enum class ModSource : std::uint8_t {
 
 /// @brief What can be modulated, in the manual's destination-table order.
 ///
-/// The manual gives the destination parameters a range of 0 - 46 while printing
-/// a list of 56 entries. The list is what is implemented, because it is the
-/// list the display shows; if a real Evolver refuses anything above 46 then
-/// this enum is longer than the hardware's and the tail is unreachable rather
-/// than wrong.
+/// The whole table the later operating systems show, 0 - 68 (ProgramSpec's destinationName,
+/// and the CTRLR panel's lists): the envelopes' attack, decay and release times one by one,
+/// the left (Filter 1) and right (Filter 2) lowpass apart, and the distortion. The sequencer's
+/// own destinations above it (69 - 75: tempo, the MIDI outputs) are not here: none.
 enum class ModDest : std::uint8_t {
     none = 0,
     osc1Freq, osc2Freq, osc3Freq, osc4Freq, oscAllFreq,
@@ -43,9 +42,14 @@ enum class ModDest : std::uint8_t {
     lfo1Freq, lfo2Freq, lfo3Freq, lfo4Freq, lfoAllFreq,
     lfo1Amount, lfo2Amount, lfo3Amount, lfo4Amount, lfoAllAmount,
     env1Amount, env2Amount, env3Amount, envAllAmount,
-    env1Rate, env2Rate, env3Rate, envAllRate,
+    env1Attack, env2Attack, env3Attack, envAllAttack,     // 52
+    env1Decay, env2Decay, env3Decay, envAllDecay,         // 56
+    env1Release, env2Release, env3Release, envAllRelease, // 60
+    filter1Freq, filter2Freq, filter1Res, filter2Res,     // 64: the left and the right lowpass
+    distortion,                                           // 68
     count,
 };
+static_assert(static_cast<int>(ModDest::count) == 69, "the destination table runs 0 - 68");
 
 /// General-purpose modulation slots, which the hardware has four of.
 inline constexpr int modSlots = 4;

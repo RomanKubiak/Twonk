@@ -10,13 +10,14 @@ INC       = -I../include
 SRC = $(wildcard ../src/*.cpp)
 HDR = $(wildcard ../include/*.hpp)
 
-test: test_sysex test_polychain test_mod test_voice test_sequencer test_features
+test: test_sysex test_polychain test_mod test_voice test_sequencer test_features test_destinations
 	./test_sysex
 	./test_polychain
 	./test_mod
 	ASAN_OPTIONS=detect_leaks=0 ./test_voice
 	ASAN_OPTIONS=detect_leaks=0 ./test_sequencer
 	ASAN_OPTIONS=detect_leaks=0 ./test_features
+	ASAN_OPTIONS=detect_leaks=0 ./test_destinations
 
 test_sysex: test_sysex.cpp $(SRC) $(HDR)
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_sysex.cpp ../src/SysEx.cpp ../src/Params.cpp -lm
@@ -38,7 +39,10 @@ test_sequencer: test_sequencer.cpp $(SRC) $(HDR)
 test_features: test_features.cpp $(SRC) $(HDR)
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_features.cpp $(SRC) -lm
 
+test_destinations: test_destinations.cpp $(SRC) $(HDR)
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_destinations.cpp $(SRC) -lm
+
 clean:
-	rm -f test_sysex test_polychain test_mod test_voice test_sequencer test_features
+	rm -f test_sysex test_polychain test_mod test_voice test_sequencer test_features test_destinations
 
 .PHONY: test clean

@@ -80,6 +80,9 @@ struct EnvPatch {
     float amount = 1.0f;        ///< how far it moves its destination, -1..1
     float velocity = 0.0f;      ///< how much velocity scales @ref amount
     bool linear = false;        ///< Exp/Lin Env (88): straight decay and release instead of curved
+    /// The stages' 0 - 110 steps the times came from, which the attack / decay / release
+    /// destinations add to (-1: not set from a program, the time is left as it is)
+    float attackStep = -1.0f, decayStep = -1.0f, releaseStep = -1.0f;
 };
 
 /// @brief One LFO, with the routing the hardware builds in for it.
