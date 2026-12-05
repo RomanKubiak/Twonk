@@ -17280,6 +17280,19 @@
           "F7"
         ],
         "display": "return seqText(4, value)"
+      },
+      {
+        "id": "poly_chain",
+        "name": "Poly Chain",
+        "type": "cc",
+        "number": 102,
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "options": [
+          "OFF",
+          "ON"
+        ]
       }
     ]
   },
@@ -20884,6 +20897,16 @@
                   {
                     "param": "program_clock_divide",
                     "label": "Clock Divide",
+                    "style": "evolver"
+                  }
+                ]
+              },
+              {
+                "title": "POLY CHAIN",
+                "controls": [
+                  {
+                    "param": "poly_chain",
+                    "label": "A > B",
                     "style": "evolver"
                   }
                 ]

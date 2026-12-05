@@ -113,9 +113,10 @@ elapsedMillis sinceMidiNote = 1000000;
 
 /// The poly link: on A's channel, a note A is busy with goes to B - so a hardware Evolver
 /// in front (playing what it can and passing on the rest, as a DSI poly chain does), A and
-/// B make one three-voice instrument. B still answers its own channel alone. CC 102 on A's
-/// channel turns it off (0 - 63) or on (64 - 127).
-bool polyLink = true;
+/// B make one three-voice instrument. B still answers its own port alone. Off at start-up (two
+/// separate instruments); CC 102 to A turns it on (any value but 0) or off (0) - the panel's
+/// POLY CHAIN switch.
+bool polyLink = false;
 constexpr std::uint8_t polyLinkCc = 102;
 /// Which instance plays each note that came on A's channel (-1: none).
 std::int8_t noteOwner[128];
@@ -185,10 +186,9 @@ int instanceOf(std::uint8_t channel) {
     return -1;
 }
 
-/// @brief One channel message, from either port.
-void handle(std::uint8_t kind, std::uint8_t channel, std::uint8_t data1, std::uint8_t data2) {
-    const int i = instanceOf(channel);
-    if (i < 0) return;
+/// @brief One channel message for instance @p i (0 = A, 1 = B), whatever its channel.
+void handle(int i, std::uint8_t kind, std::uint8_t data1, std::uint8_t data2) {
+    if (i < 0 || i >= evolver::instanceCount) return;
     evolver::Engine& engine = engines[i];
     const bool linked = polyLink && i == 0 && evolver::instanceCount > 1;
     const std::uint8_t note = data1 & 0x7F;
@@ -232,7 +232,7 @@ void handle(std::uint8_t kind, std::uint8_t channel, std::uint8_t data1, std::ui
                 bankOf[i] = data2 % evolver::factoryBanks;
                 if (linked) bankOf[1] = bankOf[0];
             } else if (data1 == polyLinkCc && i == 0) {
-                polyLink = data2 >= 64;
+                polyLink = data2 != 0;
                 for (int n = 0; n < 128; n++)
                     if (noteOwner[n] >= 0) engines[noteOwner[n]].noteOff(static_cast<std::uint8_t>(n)), noteOwner[n] = -1;
             }
@@ -386,7 +386,8 @@ void loop() {
         const auto kind = dinMidi.getType();
         if (kind == midi::NoteOn || kind == midi::NoteOff || kind == midi::ControlChange || kind == midi::ProgramChange ||
             kind == midi::PitchBend || kind == midi::AfterTouchChannel)
-            handle(static_cast<std::uint8_t>(kind), dinMidi.getChannel(), dinMidi.getData1(), dinMidi.getData2());
+            // the DIN port carries both instances: told apart by channel
+            handle(instanceOf(dinMidi.getChannel()), static_cast<std::uint8_t>(kind), dinMidi.getData1(), dinMidi.getData2());
         else if (kind == midi::SystemExclusive)
             sysex(0, dinMidi.getSysExArray(), dinMidi.getSysExArrayLength(),
                   [](const std::uint8_t* data, std::size_t n) { dinMidi.sendSysEx(n, data, true); });
@@ -397,7 +398,9 @@ void loop() {
         const std::uint8_t kind = usbMIDI.getType();
         if (kind == usbMIDI.NoteOn || kind == usbMIDI.NoteOff || kind == usbMIDI.ControlChange || kind == usbMIDI.ProgramChange ||
             kind == usbMIDI.PitchBend || kind == usbMIDI.AfterTouchChannel) {
-            handle(kind, usbMIDI.getChannel(), usbMIDI.getData1(), usbMIDI.getData2());
+            // over USB each port is one instance (port 1 A, port 2 B) on any channel, as SysEx
+            // and clock already are: two Evolvers of their own to the host, never crossing
+            handle(usbMIDI.getCable(), kind, usbMIDI.getData1(), usbMIDI.getData2());
         } else if (kind == usbMIDI.Clock || kind == usbMIDI.Start || kind == usbMIDI.Continue || kind == usbMIDI.Stop) {
             // each instance keeps time from its own port: the host clocks all four, and taking
             // every one would run a sequencer four times too fast

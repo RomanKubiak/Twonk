@@ -114,7 +114,10 @@ int main()
     std::string error;
     // the Evolver: Program Parameter, F0 01 20 01 01 pp vl vh F7 (manual v3.2a)
     if (const auto evo = ctrlr::load("../../ctrlr6/evolver/evolver.json", error)) {
-        CHECK(evo->params.size() == 193);   // 128, the Lua control, 64 sequencer steps
+        CHECK(evo->params.size() == 194);   // 128, the Lua control, 64 sequencer steps, the poly chain switch
+        // the poly chain switch: CC 102 to instance A (0 off, 1 on)
+        CHECK((build(*evo, "poly_chain", 1, 1) == Messages{{0xB0, 102, 1}}));
+        CHECK((build(*evo, "poly_chain", 0, 1) == Messages{{0xB0, 102, 0}}));
         CHECK((build(*evo, "seq_2_step_3", 101, 1) == Messages{{0xF0, 0x01, 0x20, 0x01, 0x08, 18, 0x05, 0x06, 0xF7}}));
         CHECK((build(*evo, "osc_2_fine_tune", 200, 1) == Messages{{0xF0, 0x01, 0x20, 0x01, 0x01, 0x05, 0x04, 0x06, 0xF7}}));   // clamped to 100: 0x64
         CHECK((build(*evo, "filter_frequency", 164, 1) == Messages{{0xF0, 0x01, 0x20, 0x01, 0x01, 0x10, 0x04, 0x0A, 0xF7}}));
