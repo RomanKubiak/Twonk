@@ -253,6 +253,48 @@ int main()
         ck("Env 3 Velocity adds to Env 3's amount", db(env3[1].left, env3[0].left) > 6.0);
     }
 
+    // ---- the main parameters the Core sends: Master Transpose (3) and Master Volume (2) -------
+    {
+        // the pitch from the rising zero crossings of osc 1 alone, the filter open
+        const auto pitch = [&](int transpose) {
+            plain(e);
+            e.setProgramParam(7, 0);
+            e.setProgramParam(16, 164);
+            e.setMasterTranspose(transpose);
+            e.noteOn(48, 100);
+            run(e, blocksFor(50));
+            std::vector<float> l(audioBlock), r(audioBlock);
+            int crossings = 0;
+            float last = 0.0f;
+            const int blocks = blocksFor(500);
+            for (int b = 0; b < blocks; b++) {
+                e.renderBlock(l.data(), r.data());
+                for (float v : l) { crossings += last < 0.0f && v >= 0.0f; last = v; }
+            }
+            e.noteOff(48);
+            return static_cast<double>(crossings) / (static_cast<double>(blocks * audioBlock) / sampleRate);
+        };
+        const double asPlayed = pitch(36), octaveUp = pitch(48);
+        std::printf("note 48: %.1f Hz as played, %.1f Hz at Master Transpose +12\n", asPlayed, octaveUp);
+        ck("Master Transpose +12 plays an octave up", std::fabs(octaveUp / asPlayed - 2.0) < 0.03);
+        e.setMasterTranspose(36);
+
+        Level full, half;
+        for (int k = 0; k < 2; k++) {
+            plain(e);
+            e.setProgramParam(3, 40);
+            e.setProgramParam(7, 40);
+            e.setMasterVolume(k ? 50 : 100);
+            e.noteOn(48, 100);
+            run(e, blocksFor(30));
+            (k ? half : full) = run(e, blocksFor(100));
+            e.noteOff(48);
+        }
+        e.setMasterVolume(100);
+        std::printf("Master Volume 50 against 100: %+.1f dB\n", db(half.left, full.left));
+        ck("Master Volume 50 is half the level (-6 dB)", std::fabs(db(half.left, full.left) + 6.0) < 0.5);
+    }
+
     std::printf(fails ? "\n%d FAILED\n" : "\nall passed\n", fails);
     return fails ? 1 : 0;
 }

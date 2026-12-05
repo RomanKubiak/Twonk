@@ -159,6 +159,17 @@ int main()
         ck("an edit-buffer request is not a program request", !isProgramRequest(editRequest, sizeof editRequest, bank, slot));
     }
 
+    // ---- Main Parameter: what the Core's EVOLVER page sends for volume and transpose -----------
+    {
+        const std::uint8_t transpose[] = {0xF0, 0x01, 0x20, 0x01, 0x09, 0x03, 0x00, 0x03, 0xF7};   // 3 = 48
+        int number = -1, value = -1;
+        ck("Main Parameter 3 (Master Transpose) at 48 reads back",
+           parseMainParameter(transpose, sizeof transpose, number, value) && number == 3 && value == 48);
+        std::uint8_t program[parameterMessageLength];
+        buildParameter(3, 48, program);
+        ck("a Program Parameter is not a Main Parameter", !parseMainParameter(program, sizeof program, number, value));
+    }
+
     std::printf(fails ? "\n%d FAILED\n" : "\nall passed\n", fails);
     return fails ? 1 : 0;
 }

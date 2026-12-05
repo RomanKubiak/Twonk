@@ -134,6 +134,18 @@ inline int parseParameter(const std::uint8_t* msg, std::size_t len, int& number,
     return kind;
 }
 
+/// @brief Read a Main Parameter message (F0 01 20 01 09 number, value LS nibble, MS nibble, F7):
+///        the unit's global settings - 2 Master Volume, 3 Master Transpose, 7 MIDI Clock...
+/// @return whether it was one, with @p number and @p value filled.
+inline bool parseMainParameter(const std::uint8_t* msg, std::size_t len, int& number, int& value) {
+    if (len != parameterMessageLength || msg[0] != sysexStart || msg[1] != dsiId || msg[2] != evolverId ||
+        msg[4] != 0x09 || msg[8] != sysexEnd)
+        return false;
+    number = msg[5] & 0x7F;
+    value = (msg[6] & 0x0F) | ((msg[7] & 0x0F) << 4);
+    return true;
+}
+
 /// @brief Whether @p msg is a Request Program Dump (F0 01 20 01 05 bank program F7), and
 ///        for which program.
 inline bool isProgramRequest(const std::uint8_t* msg, std::size_t len, std::uint8_t& bank, std::uint8_t& slot) {

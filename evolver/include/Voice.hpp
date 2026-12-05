@@ -97,6 +97,10 @@ public:
     /// @param value its value, -1..1.
     void setController(ModSource source, float value);
 
+    /// @brief Master Transpose, in semitones: every note sounds (and tracks the filter) as if
+    ///        played this far up. Takes effect at once, a held note included.
+    void setTranspose(float semitones) { transposeSemis = semitones; }
+
 private:
     /// @brief What the control rate works out and the sample loop then uses.
     struct Controls {
@@ -191,6 +195,7 @@ private:
     void slideFrom(float oldHz, float newHz, bool legato);
     int quietSamples = 0;       ///< how long the echoes have been silent since the amplifier closed
     float baseHz = 261.63f;
+    float transposeSemis = 0.0f;   ///< Master Transpose
     unsigned noiseSeed = 0x2545u;
 };
 

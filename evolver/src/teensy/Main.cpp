@@ -128,6 +128,9 @@ int bankOf[evolver::instanceCount] = {};
 evolver::UserPrograms userPrograms;
 /// Each instance's program as last chosen (Program Change), so a dump into that very slot is heard.
 int programOf[evolver::instanceCount] = {};
+/// Main parameter 7 (MIDI Clock): whether the instance takes MIDI clock, Start, Stop and Continue.
+/// On until told otherwise, so a host that never sets it still drives the sequencers.
+bool clockIn[evolver::instanceCount] = {true, true};
 
 /// @brief Program @p slot of @p bank as the board holds it: the stored one, else the factory's.
 /// @return false when there is neither (an out-of-range place).
@@ -184,6 +187,16 @@ void sysex(int i, const std::uint8_t* msg, std::size_t len, Reply reply) {
     evolver::Engine& engine = engines[i];
     int number = 0, value = 0;
     const int kind = evolver::parseParameter(msg, len, number, value);
+    if (evolver::parseMainParameter(msg, len, number, value)) {
+        // the global settings this board has (the Core's EVOLVER page sends these three)
+        switch (number) {
+            case 2: engine.setMasterVolume(value); break;
+            case 3: engine.setMasterTranspose(value); break;
+            case 7: clockIn[i] = value >= 2; break;   // 0 its own clock, 1 sends it, 2 / 3 takes MIDI clock
+            default: break;   // others not held here
+        }
+        return;
+    }
     if (kind == static_cast<int>(evolver::SysExKind::programParameter)) {
         engine.setProgramParam(number, value);
     } else if (kind == static_cast<int>(evolver::SysExKind::sequenceParameter)) {
@@ -293,7 +306,7 @@ void handle(int i, std::uint8_t kind, std::uint8_t data1, std::uint8_t data2) {
 
 /// @brief A realtime message for instance @p i's sequencer: MIDI clock, Start, Continue, Stop.
 void realtime(int i, std::uint8_t status) {
-    if (i < 0 || i >= evolver::instanceCount) return;
+    if (i < 0 || i >= evolver::instanceCount || !clockIn[i]) return;
     evolver::Sequencer& seq = engines[i].sequencer();
     switch (status) {
         case 0xF8: seq.midiClock(); break;

@@ -61,6 +61,16 @@ void Engine::setProgramParam(int number, int value) {
     }
 }
 
+void Engine::setMasterVolume(int value) {
+    // linear in the steps, 100 the level the engine had before (0.8 into the output trim)
+    masterLevel = 0.8f * static_cast<float>(value < 0 ? 0 : (value > 100 ? 100 : value)) / 100.0f;
+}
+
+void Engine::setMasterTranspose(int value) {
+    const int v = value < 0 ? 0 : (value > 72 ? 72 : value);
+    for (Voice& voice : voices) voice.setTranspose(static_cast<float>(v - 36));
+}
+
 void Engine::setSequenceStep(int step, int value) {
     if (step < 0 || step >= 64) return;
     programBytes[spec::paramCount + step] = static_cast<std::uint8_t>(value);

@@ -295,7 +295,8 @@ Voice::Controls Voice::updateControls(int frames) {
     // alone as a note number.
     const int transpose = patchData.keyTranspose;
     const float bend = sources.at(ModSource::pitchBend);   // -1 .. +1, the wheel's range in semitones
-    const float keyHz = transpose == 0 ? noteToHz(0.0f) : baseHz * std::exp2(static_cast<float>(transpose - 37) / 12.0f);
+    // (Master Transpose moves the key too; Key Off's fixed note it leaves where it is)
+    const float keyHz = transpose == 0 ? noteToHz(0.0f) : baseHz * std::exp2((static_cast<float>(transpose - 37) + transposeSemis) / 12.0f);
     for (int i = 0; i < oscCount; i++) {
         const OscPatch& p = patchData.osc[i];
         const auto freqDest = static_cast<ModDest>(static_cast<int>(ModDest::osc1Freq) + i);
@@ -332,7 +333,7 @@ Voice::Controls Voice::updateControls(int frames) {
     // key tracking counts from note 0 at 1.385 semitones a note at amount 100 (25: +16.6 at C3,
     // +24.9 at C5), and each step of Filter Env Amount moves the cutoff 1.78 semitones
     // (+19.5 per 11 steps), so the full +-99 spans 176 - the whole filter and more
-    const float keyTrack = static_cast<float>(heldNote) * patchData.filter.keyAmount * 1.385f;
+    const float keyTrack = (static_cast<float>(heldNote) + transposeSemis) * patchData.filter.keyAmount * 1.385f;
     // the Env 1 (filter envelope) amount destination adds to the parameter, a unit for 99 steps:
     // Env 3 held at +10 / +25 lifts the unit's singing filter 17.8 / 45.6 semitones more with its
     // envelope at full (env3_dests2, run 76)

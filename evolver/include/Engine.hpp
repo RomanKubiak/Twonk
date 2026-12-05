@@ -120,6 +120,12 @@ public:
     /// @brief Start over from the basic program (every parameter at its default).
     void initProgram();
 
+    /// @brief Main parameter 2, Master Volume: 0 - 100 (100 the level it had before there was one).
+    void setMasterVolume(int value);
+    /// @brief Main parameter 3, Master Transpose: 0 - 72 semitones, 36 as played. Moves every
+    ///        note it plays (its pitch and its key tracking), as if the keys were transposed.
+    void setMasterTranspose(int value);
+
     /// @brief The step sequencer, for the board's MIDI clock and Start / Stop.
     Sequencer& sequencer() { return seq; }
     /// @brief Keys held on this instance now (the board's poly link asks whether it is free).
