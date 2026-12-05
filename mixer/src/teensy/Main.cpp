@@ -90,6 +90,10 @@ int boards = 0;
 /// Every address that answered on the I2C bus after the reset (the muxes are 0x70 - 0x77): a
 /// board missing tells apart from one at the wrong address or held in reset.
 char i2cSeen[96] = "";
+/// Whether the codecs came up: a board found and every codec answering its set-up. The LED
+/// (pin 13, free of the TDM pins) says it without a serial port: a heartbeat when they did, a
+/// fast blink when not.
+bool initOk = false;
 bool fromEeprom = false;
 std::size_t delayFrames = 0;
 
@@ -227,6 +231,8 @@ void onControlChange(uint8_t channel, uint8_t cc, uint8_t value)
 
 void setup()
 {
+    pinMode(LED_BUILTIN, OUTPUT);
+    digitalWriteFast(LED_BUILTIN, HIGH);   // on through the set-up
     Serial.begin(115200);
     // a moment for the port to be opened, so the start-up lines (and why the last run ended)
     // are seen; with nobody listening it goes on after 2 s
@@ -270,7 +276,11 @@ void setup()
     aic.listMuxes();
     Serial.println("setup: codecs enable");
     aic.inputMode(AIC_DIFF);   // differential for single-ended sources too: the board notes say so
-    if (!aic.enable()) Serial.println("setup: a codec did not answer");
+    initOk = boards > 0;
+    if (!aic.enable()) {
+        Serial.println("setup: a codec did not answer");
+        initOk = false;
+    }
     aic.volume(1.0f, CH_BOTH, AIC_ALL_CODECS);   // enable() leaves the DACs muted; levels are the mixer's
     aic.adcHPF(10);                               // DC out of the inputs (10 Hz)
     for (int ch = 0; ch < gmix::inputCount; ++ch) applyPga(ch);
@@ -282,14 +292,31 @@ void setup()
 
     usbMIDI.setHandleSystemExclusive(onSysEx);
     usbMIDI.setHandleControlChange(onControlChange);
+    Serial.printf("setup: %s\n", initOk ? "ok" : "FAILED (no board, or a codec did not answer)");
     Serial.printf("setup: %d board(s), %.0f Hz, psram %u MB, delay %.1f s, settings %s\n", boards, static_cast<double>(sampleRate),
                   static_cast<unsigned>(external_psram_size), static_cast<double>(delayFrames) / sampleRate,
                   fromEeprom ? "from EEPROM" : "defaults");
 }
 
+/// @brief The LED: a heartbeat (two short pulses a second) when the set-up succeeded, a fast
+///        blink (5 a second) when it did not.
+void blinkLed()
+{
+    const std::uint32_t t = millis();
+    bool on;
+    if (initOk) {
+        const std::uint32_t p = t % 1000;
+        on = p < 60 || (p >= 200 && p < 260);
+    } else {
+        on = (t % 200) < 100;
+    }
+    digitalWriteFast(LED_BUILTIN, on ? HIGH : LOW);
+}
+
 void loop()
 {
     while (usbMIDI.read()) {}
+    blinkLed();
 
     static elapsedMillis meterClock, statusClock;
     if (meterClock >= 33) {   // the meters, about 30 a second
@@ -301,8 +328,8 @@ void loop()
     }
     if (statusClock >= 5000) {
         statusClock = 0;
-        Serial.printf("cpu %.1f%% max %.1f%%  blocks %d/%d  boards %d  i2c:%s\n", static_cast<double>(AudioProcessorUsage()),
-                      static_cast<double>(AudioProcessorUsageMax()), AudioMemoryUsage(), AudioMemoryUsageMax(), boards,
+        Serial.printf("cpu %.1f%% max %.1f%%  blocks %d/%d  boards %d %s  i2c:%s\n", static_cast<double>(AudioProcessorUsage()),
+                      static_cast<double>(AudioProcessorUsageMax()), AudioMemoryUsage(), AudioMemoryUsageMax(), boards, initOk ? "ok" : "FAILED",
                       i2cSeen[0] ? i2cSeen : " nothing");
     }
 }
