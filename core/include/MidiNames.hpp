@@ -32,3 +32,15 @@ inline bool samePort(const std::string& a, const std::string& b)
 {
     return midiPortKey(a) == midiPortKey(b);
 }
+
+/// @brief Whether @p name is a MIDI port of the Teensy running the Evolver instances: "Evolver:Evolver 1"
+///        and "Evolver:Evolver 2" as its firmware names them, or "Teensy MIDIx4:Teensy MIDIx4 MIDI n"
+///        from a board still on the older firmware. Never one of the core's own ports or the
+///        mixer's (theirs say "groovecan").
+inline bool isEvolverBoardPort(const std::string& name)
+{
+    std::string l;
+    for (char c : name) l += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    if (l.find("groovecan") != std::string::npos) return false;
+    return l.rfind("evolver:", 0) == 0 || l.find("teensy") != std::string::npos;
+}

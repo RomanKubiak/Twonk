@@ -252,9 +252,14 @@ load reading) arrive over USB MIDI and the DIN port alike; the channels are
 no NRPN): the Program Parameter message `F0 01 20 01 01 nn ls ms F7`, the
 Sequence Parameter message, edit-buffer dumps, and the edit-buffer request,
 which each instance answers with a dump of its own program. The message has
-no channel, so the board shows up as **four USB MIDI ports** (`USB_MIDI4_SERIAL`)
-and the port says which Evolver: port 1 is A, port 2 is B; SysEx on the DIN
-port goes to A. `include/ProgramSpec.hpp` is the parameter table (names,
+no channel, so the board shows up as **two USB MIDI ports** and the port says
+which Evolver: **Evolver 1** is A, **Evolver 2** is B (the ALSA client is
+"Evolver"); SysEx on the DIN port goes to A. A USB serial port carries the
+debug output. Teensyduino's `USB_MIDI4_SERIAL` has four ports and no names, so
+`tools/usb_evolver.py` patches its descriptors as they are built: two cables,
+jack names "1" and "2" (Linux names a port "<product> <jack>"), and the product
+name from `src/teensy/usb_name.c`. The manufacturer stays "Teensyduino", so
+`/dev/serial/by-id/*Teensy*` still finds the board for uploads. `include/ProgramSpec.hpp` is the parameter table (names,
 ranges and defaults from the v3.2a manual) that both this firmware and the
 core's EVO panel use, and `src/Program.cpp` decodes a value into the voice.
 

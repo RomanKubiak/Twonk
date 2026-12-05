@@ -26,21 +26,15 @@ namespace {
 
 using Clock = std::chrono::steady_clock;
 
-std::string lower(std::string s)
-{
-    for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    return s;
-}
-
-/// @brief The ports whose names hold "teensy", in name order: the Teensy's USB MIDI ports
-///        1 - 4, so the first is instance A's and the second B's.
+/// @brief The Teensy's MIDI ports (@ref isEvolverBoardPort), in name order: Evolver 1 is
+///        instance A's, Evolver 2 B's.
 template <typename Midi>
 std::vector<unsigned int> teensyPorts(Midi& midi)
 {
     std::vector<std::pair<std::string, unsigned int>> found;
     for (unsigned int i = 0; i < midi.getPortCount(); ++i) {
         const std::string name = midi.getPortName(i);
-        if (lower(name).find("teensy") != std::string::npos && lower(name).find("groovecan") == std::string::npos)
+        if (isEvolverBoardPort(name))
             found.emplace_back(name, i);
     }
     std::sort(found.begin(), found.end());

@@ -133,13 +133,15 @@ bool MidiHub::Impl::ensure(int destination)
             port.out = std::make_unique<RtMidiOut>(RtMidi::LINUX_ALSA, "groovecan notes");
         const std::string chosen = wanted(destination);
         // with nothing chosen, the board and the Teensy are found by name; an EXT slot needs a choice
-        const char* fallback = destination == oddy ? "odyssey" : destination == evo ? "teensy" : nullptr;
+        const char* fallback = destination == oddy ? "odyssey" : destination == evo ? "evolver board" : nullptr;
         if (chosen.empty() && !fallback)
             return false;
         const unsigned int count = port.out->getPortCount();
         for (unsigned int i = 0; i < count; ++i) {
             const std::string name = port.out->getPortName(i);
-            const bool match = chosen.empty() ? lower(name).find(fallback) != std::string::npos : samePort(name, chosen);
+            const bool match = !chosen.empty()          ? samePort(name, chosen)
+                               : destination == evo         ? isEvolverBoardPort(name)
+                                                            : lower(name).find(fallback) != std::string::npos;
             if (!match || lower(name).find("groovecan") != std::string::npos)
                 continue;
             port.out->openPort(i, "groovecan notes");
