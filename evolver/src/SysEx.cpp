@@ -88,4 +88,18 @@ std::size_t buildEditBufferDump(const std::uint8_t* program, std::uint8_t* out) 
     return at;
 }
 
+std::size_t buildProgramDump(std::uint8_t bank, std::uint8_t slot, const std::uint8_t* program, std::uint8_t* out) {
+    std::size_t at = 0;
+    out[at++] = sysexStart;
+    out[at++] = dsiId;
+    out[at++] = evolverId;
+    out[at++] = fileVersion;
+    out[at++] = static_cast<std::uint8_t>(SysExKind::programData);
+    out[at++] = static_cast<std::uint8_t>(bank & 0x03);
+    out[at++] = static_cast<std::uint8_t>(slot & 0x7F);
+    at += pack(program, programByteCount, out + at);
+    out[at++] = sysexEnd;
+    return at;
+}
+
 }  // namespace evolver

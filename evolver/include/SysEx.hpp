@@ -91,6 +91,12 @@ std::size_t buildWaveshapeRequest(std::uint8_t number, std::uint8_t* out);
 /// @return bytes written.
 std::size_t buildEditBufferDump(const std::uint8_t* program, std::uint8_t* out);
 
+/// @brief Build a Program Data dump: program @p slot (0 - 127) of bank @p bank (0 - 3), the
+///        answer to a Request Program Dump (and how a program is stored into a slot).
+/// @param[out] out at least @ref programMessageLength bytes.
+/// @return bytes written.
+std::size_t buildProgramDump(std::uint8_t bank, std::uint8_t slot, const std::uint8_t* program, std::uint8_t* out);
+
 /// Length of a program or sequence parameter message: F0, three ids, the kind, the
 /// number, two nibbles, F7.
 inline constexpr std::size_t parameterMessageLength = 9;
@@ -128,6 +134,17 @@ inline int parseParameter(const std::uint8_t* msg, std::size_t len, int& number,
     return kind;
 }
 
+/// @brief Whether @p msg is a Request Program Dump (F0 01 20 01 05 bank program F7), and
+///        for which program.
+inline bool isProgramRequest(const std::uint8_t* msg, std::size_t len, std::uint8_t& bank, std::uint8_t& slot) {
+    if (len != 8 || msg[0] != sysexStart || msg[1] != dsiId || msg[2] != evolverId || msg[7] != sysexEnd ||
+        msg[4] != static_cast<std::uint8_t>(SysExKind::requestProgram))
+        return false;
+    bank = msg[5];
+    slot = msg[6];
+    return true;
+}
+
 /// @brief Whether @p msg is a request for the edit buffer.
 inline bool isEditBufferRequest(const std::uint8_t* msg, std::size_t len) {
     return len >= 6 && msg[0] == sysexStart && msg[1] == dsiId && msg[2] == evolverId &&
@@ -137,5 +154,7 @@ inline bool isEditBufferRequest(const std::uint8_t* msg, std::size_t len) {
 /// Longest message @ref buildEditBufferDump writes: F0, three id bytes, the
 /// kind, the packed payload and F7.
 inline constexpr std::size_t editBufferMessageLength = 5 + packedLength(192) + 1;
+/// ... and @ref buildProgramDump: the bank and program number besides.
+inline constexpr std::size_t programMessageLength = editBufferMessageLength + 2;
 
 }  // namespace evolver

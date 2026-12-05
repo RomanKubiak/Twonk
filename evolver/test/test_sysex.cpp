@@ -141,6 +141,24 @@ int main()
         ck("a short one is refused", !parseWaveshapeDump(msg, at - 1, back, &number));
     }
 
+    // ---- Program Data: built with its bank and number, read back the same ------------------
+    {
+        std::uint8_t program[programByteCount];
+        for (std::size_t i = 0; i < programByteCount; i++) program[i] = static_cast<std::uint8_t>(i * 7 + 3);
+        std::uint8_t msg[programMessageLength];
+        const std::size_t n = buildProgramDump(2, 99, program, msg);
+        ck("a Program Data dump is 228 bytes (7 ahead, 220 packed, F7)", n == programMessageLength && n == 228);
+        std::uint8_t back[programByteCount + 8] = {}, bank = 0xFF, slot = 0xFF;
+        ck("it parses as a program dump of bank 3, program 100",
+           parseProgramDump(msg, n, back, &bank, &slot) && bank == 2 && slot == 99);
+        ck("...its 192 bytes intact", std::equal(program, program + programByteCount, back));
+        const std::uint8_t request[] = {0xF0, 0x01, 0x20, 0x01, 0x05, 0x01, 0x10, 0xF7};
+        ck("a Request Program Dump names bank 2, program 17",
+           isProgramRequest(request, sizeof request, bank, slot) && bank == 1 && slot == 16);
+        const std::uint8_t editRequest[] = {0xF0, 0x01, 0x20, 0x01, 0x06, 0xF7};
+        ck("an edit-buffer request is not a program request", !isProgramRequest(editRequest, sizeof editRequest, bank, slot));
+    }
+
     std::printf(fails ? "\n%d FAILED\n" : "\nall passed\n", fails);
     return fails ? 1 : 0;
 }

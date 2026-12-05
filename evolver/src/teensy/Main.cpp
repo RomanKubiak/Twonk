@@ -29,6 +29,7 @@
 #include "FactoryPrograms.hpp"
 #include "Params.hpp"
 #include "SysEx.hpp"
+#include "UserPrograms.hpp"
 
 extern "C" uint8_t external_psram_size;   // MB of PSRAM found at start-up, from the core's startup.c
 
@@ -123,9 +124,27 @@ std::int8_t noteOwner[128];
 /// Each instance's Bank Select (CC 0 or 32): the factory bank a Program Change loads from, 0 - 3.
 int bankOf[evolver::instanceCount] = {};
 
-/// @brief Factory program @p program of instance @p i's selected bank into it.
-void loadFactory(int i, int program) {
-    if (const std::uint8_t* bytes = evolver::factoryProgram(bankOf[i], program)) engines[i].loadProgram(bytes);
+/// The programs stored on the board, over the factory set (both instances share them).
+evolver::UserPrograms userPrograms;
+/// Each instance's program as last chosen (Program Change), so a dump into that very slot is heard.
+int programOf[evolver::instanceCount] = {};
+
+/// @brief Program @p slot of @p bank as the board holds it: the stored one, else the factory's.
+/// @return false when there is neither (an out-of-range place).
+bool programAt(int bank, int slot, std::uint8_t* out) {
+    if (userPrograms.read(bank, slot, out)) return true;
+    const std::uint8_t* bytes = evolver::factoryProgram(bank, slot);
+    if (!bytes) return false;
+    std::memcpy(out, bytes, evolver::programByteCount);
+    return true;
+}
+
+/// @brief Program @p program of instance @p i's selected bank into it (Program Change).
+void loadProgram(int i, int program) {
+    std::uint8_t bytes[evolver::programByteCount];
+    if (!programAt(bankOf[i], program, bytes)) return;
+    engines[i].loadProgram(bytes);
+    programOf[i] = program;
 }
 
 /// @brief Whether 8 MB of PSRAM at @p base holds what is written to it: a pattern at
@@ -173,9 +192,25 @@ void sysex(int i, const std::uint8_t* msg, std::size_t len, Reply reply) {
         static std::uint8_t dump[evolver::editBufferMessageLength];
         const std::size_t n = evolver::buildEditBufferDump(engine.program(), dump);
         reply(dump, n);
+    } else if (std::uint8_t wantBank = 0, wantSlot = 0; evolver::isProgramRequest(msg, len, wantBank, wantSlot)) {
+        // Request Program Dump: the slot as the board holds it, as Program Data
+        std::uint8_t program[evolver::programByteCount];
+        if (!programAt(wantBank, wantSlot, program)) return;
+        static std::uint8_t dump[evolver::programMessageLength];
+        reply(dump, evolver::buildProgramDump(wantBank, wantSlot, program, dump));
     } else {
+        // Program Data (with a bank and number) is stored there - and heard if it is the
+        // instance's program now; an Edit Buffer dump only replaces what plays
         std::uint8_t program[evolver::programByteCount + 8];
-        if (evolver::parseProgramDump(msg, len, program, nullptr, nullptr)) engine.loadProgram(program);
+        std::uint8_t bank = 0xFF, slot = 0xFF;
+        if (!evolver::parseProgramDump(msg, len, program, &bank, &slot)) return;
+        if (bank == 0xFF) {
+            engine.loadProgram(program);
+        } else {
+            const bool stored = userPrograms.write(bank, slot, program);
+            Serial.printf("program %d-%d %s\n", bank + 1, slot + 1, stored ? "stored" : "NOT stored (no program memory)");
+            if (bank == bankOf[i] && slot == programOf[i]) engine.loadProgram(program);
+        }
     }
 }
 
@@ -247,9 +282,9 @@ void handle(int i, std::uint8_t kind, std::uint8_t data1, std::uint8_t data2) {
             if (linked) engines[1].controller(evolver::ModSource::pitchBend, bend);
             break;
         }
-        case 0xC0:   // Program Change: a factory program, on B too while it is linked (one sound across the chain)
-            loadFactory(i, data1 & 0x7F);
-            if (linked) loadFactory(1, data1 & 0x7F);
+        case 0xC0:   // Program Change: the board's program (stored, else factory), on B too while linked
+            loadProgram(i, data1 & 0x7F);
+            if (linked) loadProgram(1, data1 & 0x7F);
             break;
         default:
             break;
@@ -367,10 +402,14 @@ void setup() {
             if (delay) engines[i].setVoiceMemory(v, loopLeft[i], loopRight[i], loopFrames, delay, delayFrames[i]);
             else engines[i].setVoiceMemory(v, loopLeft[i], loopRight[i], loopFrames, fallbackDelay[i], delayFrames[i]);
         engines[i].setChain(0);   // an instance of its own, not a link in a chain: every note on its channel is its
-        // the factory set's first program (bank 1, program 1) until another is chosen or sent
-        if (const std::uint8_t* first = evolver::factoryProgram(0, 0)) engines[i].loadProgram(first);
-        else engines[i].initProgram();
+        engines[i].initProgram();   // the basic program, until the memory gives the first
     }
+
+    // the program memory, then each instance's first program (bank 1, program 1) from it
+    Serial.println("setup: program memory");
+    const bool memory = userPrograms.begin();
+    Serial.printf("setup: program memory %s, %d stored\n", memory ? "ready" : "FAILED (factory programs only)", userPrograms.count());
+    for (int i = 0; i < evolver::instanceCount; i++) loadProgram(i, 0);
 
     pinMode(LED_BUILTIN, OUTPUT);   // pin 13: the audio board's SD card clock, unused here
     Serial.println("setup: midi");
@@ -445,9 +484,10 @@ void loop() {
     static elapsedMillis sinceStatus;
     if (sinceStatus >= 1000) {
         sinceStatus = 0;
-        Serial.printf("cpu %.1f%% max %.1f%%  blocks %d/%d  psram %u MB  audio %s\n", static_cast<double>(AudioProcessorUsage()),
-                      static_cast<double>(AudioProcessorUsageMax()), AudioMemoryUsage_F32(), AudioMemoryUsageMax_F32(),
-                      static_cast<unsigned>(external_psram_size), audioAlive ? "running" : "STALLED");
+        Serial.printf("cpu %.1f%% max %.1f%%  blocks %d/%d  psram %u MB  audio %s  programs %d stored%s\n",
+                      static_cast<double>(AudioProcessorUsage()), static_cast<double>(AudioProcessorUsageMax()),
+                      AudioMemoryUsage_F32(), AudioMemoryUsageMax_F32(), static_cast<unsigned>(external_psram_size),
+                      audioAlive ? "running" : "STALLED", userPrograms.count(), userPrograms.ready() ? "" : " (NO MEMORY)");
         for (int i = 0; i < evolver::instanceCount; i++)
             Serial.printf("  %c: ch %u  codec %s  delay %s %.2f s  voices %d  in %.3f  out %.3f  seq %s %d%s\n", 'A' + i,
                           static_cast<unsigned>(channels[i]), codecOk[i] ? "ok" : "MISSING",
