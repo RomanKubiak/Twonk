@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Build the prophet (Prophet VS) RP2350 firmware inside the pinned podman image.
-#   ./build.sh            Release build -> build/prophet.uf2
+#   ./build.sh            Release build -> build/prophet.uf2 (Waveshare RP2350-Touch-LCD-2.8;
+#                         PROPHET_BOARD=pico_plus2 ./build.sh for the Pico Plus 2 + PCM5102)
 #   ./build.sh debug      Debug build
 #   ./build.sh test       host tests (test/): MIDI parser, controller, engine render
 #   ./build.sh panel      the core's Ctrlr panel: ../ctrlr6/prophet-vs/prophet-vs.json
@@ -35,7 +36,7 @@ case "${1:-release}" in
     release|debug)
         ensure_image
         type=Release; [ "${1:-release}" = debug ] && type=Debug
-        run bash -c "cmake -S . -B $BUILD_DIR -G Ninja -DCMAKE_BUILD_TYPE=$type && cmake --build $BUILD_DIR"
+        run bash -c "cmake -S . -B $BUILD_DIR -G Ninja -DCMAKE_BUILD_TYPE=$type -DPROPHET_BOARD=${PROPHET_BOARD:-waveshare_lcd28} && cmake --build $BUILD_DIR"
         echo "-> $BUILD_DIR/prophet.uf2"
         ;;
     *) sed -n '2,9p' "$0"; exit 1 ;;

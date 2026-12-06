@@ -1,10 +1,24 @@
 cmake_minimum_required(VERSION 3.13)
 
-# prophet: a Sequential Prophet VS for groovecan on a Pimoroni Pico Plus 2 (RP2350B, 16 MB flash)
-# with a PCM5102. The engine is upstream's (Michi71/PicoVintageSynthCollection, PicoFaceVS, in the
-# upstream/ submodule), unchanged; the firmware around it is this directory.
+# prophet: a Sequential Prophet VS for groovecan. The engine is upstream's
+# (Michi71/PicoVintageSynthCollection, PicoFaceVS, in the upstream/ submodule), unchanged; the
+# firmware around it is this directory.
+#
+# PROPHET_BOARD picks the board:
+#   waveshare_lcd28  Waveshare RP2350-Touch-LCD-2.8 (RP2350A, 16 MB): its own PCM5101A, and the
+#                    touch screen as the panel (default)
+#   pico_plus2       Pimoroni Pico Plus 2 (RP2350B, 16 MB) with a PCM5102 module, no screen
+set(PROPHET_BOARD waveshare_lcd28 CACHE STRING "Board: waveshare_lcd28 or pico_plus2")
 set(PICO_PLATFORM rp2350-arm-s)
-set(PICO_BOARD pimoroni_pico_plus2_rp2350 CACHE STRING "Board")
+if(PROPHET_BOARD STREQUAL "waveshare_lcd28")
+    list(APPEND PICO_BOARD_HEADER_DIRS ${CMAKE_CURRENT_LIST_DIR}/boards)
+    set(PICO_BOARD waveshare_rp2350_touch_lcd_2_8)
+    set(PICO_FLASH_SIZE_BYTES 16777216)   # what the board header's cmake lines said
+elseif(PROPHET_BOARD STREQUAL "pico_plus2")
+    set(PICO_BOARD pimoroni_pico_plus2_rp2350)
+else()
+    message(FATAL_ERROR "prophet: PROPHET_BOARD must be waveshare_lcd28 or pico_plus2")
+endif()
 
 include(cmake/pico_sdk_import.cmake)
 
@@ -91,6 +105,14 @@ target_include_directories(prophet PRIVATE
     ${VS_DIR}/include
     ${VS_GEN}           # provs/gen/*.h and vs_banks.h, generated
 )
+
+if(PROPHET_BOARD STREQUAL "waveshare_lcd28")
+    # the touch panel on core 1; the screen and touch drivers come from the mangler's rp2350lcd
+    target_sources(prophet PRIVATE src/Panel.cpp src/lcd/lcd.c src/lcd/gfx.c src/lcd/touch.c src/lcd/font5x7.c)
+    target_include_directories(prophet PRIVATE src/lcd)
+    target_compile_definitions(prophet PRIVATE PROPHET_BOARD_WAVESHARE_LCD28=1)
+    target_link_libraries(prophet pico_multicore hardware_spi hardware_i2c hardware_pwm)
+endif()
 
 pico_generate_pio_header(prophet ${CMAKE_CURRENT_LIST_DIR}/src/i2s.pio)
 

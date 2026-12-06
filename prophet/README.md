@@ -1,7 +1,9 @@
 # prophet/: a Sequential Prophet VS module (RP2350)
 
-Firmware for a **Pimoroni Pico Plus 2** (RP2350B, 16 MB flash) with a **PCM5102** I2S DAC. It
-plays a Prophet VS:
+Firmware for a **Waveshare RP2350-Touch-LCD-2.8** (RP2350A, 16 MB flash, its own PCM5101A DAC
+and a 2.8" touch screen), the board the mangler used to run on. It still builds for the first
+board, a **Pimoroni Pico Plus 2** with a **PCM5102** module (`PROPHET_BOARD`, below). It plays a
+Prophet VS:
 - eight voices, each with four wavetable oscillators blended in the vector plane;
 - 5-point envelopes, a CEM3379-style low-pass filter, and chorus;
 - split and double layers, and the arpeggiator.
@@ -16,7 +18,8 @@ lives in the `upstream/` submodule (pinned to 26260b2) and is compiled unchanged
 the parameter table, the dumps and the flash store. This directory adds:
 - a firmware around it with no panel (`src/`);
 - a MIDI controller carried over from upstream's `VS_Controller` (`src/Controller.cpp`);
-- groovecan's settings block, which replaces the panel.
+- groovecan's settings block, which replaces the panel;
+- on the Waveshare board, a touch panel on core 1 (`src/Panel.cpp`, see [Touch panel](#touch-panel)).
 
 Licence: upstream is GPL-3.0-or-later, and so is what is derived from it here.
 
@@ -24,10 +27,31 @@ Licence: upstream is GPL-3.0-or-later, and so is what is derived from it here.
 - **Done:** it builds (222 KB flash, 140 KB RAM, no warnings), and the host tests pass. They
   cover the MIDI parser; notes, chords and release; settings, parameters, Write and recall;
   dump round trips; receive modes; and the flash store surviving a restart.
-- **Not done yet:** it has not run on the board. No sound, load or flash-timing figures have
-  been measured here. Upstream measured 67 % peak load at eight voices at 44.1 kHz and 444 MHz.
+- **2026-12-06, Waveshare board:** flashed over the core. It boots at 444 MHz, enumerates as
+  `prophet VS`, and takes notes and NRPNs without falling over.
+- **Not checked yet:** the screen, the touch, and the sound, by eye and ear. No load or
+  flash-timing figures have been read off UART0 yet. Upstream measured 67 % peak load at eight
+  voices at 44.1 kHz and 444 MHz. The panel runs from flash on core 1, so it shares the XIP
+  cache with the engine; the load in the panel's top right corner shows what that costs.
 
 ## Hardware
+
+### Waveshare RP2350-Touch-LCD-2.8 (default)
+
+Nothing to wire.
+
+| What | Pins |
+|---|---|
+| PCM5101A I2S | BCK GP2, LRCK GP3, DIN GP4. The DAC feeds the APA2068 amp on J6 (a speaker level, bridged). For the mixer's line input take the DAC's output before the amp, or the amp's output through a divider. |
+| ST7789T3 320x240 | SPI1: SCK GP10, MOSI GP11, CS GP13, DC GP14, RST GP15, backlight GP16. 55.5 MHz (clk_peri 444 MHz / 8). |
+| CST328 touch | I2C1: SDA GP6, SCL GP7, RST GP17, INT GP18 |
+| Power | BAT_EN GP26 is driven high, so it stays on when running from a battery |
+| UART0 | GP0 TX, GP1 RX (J4/J5) |
+
+There is no user LED (GP25 is the battery key's input). The drivers for the screen and the touch
+come from the mangler's `rp2350lcd` branch (`src/lcd/`).
+
+### Pimoroni Pico Plus 2 (`-DPROPHET_BOARD=pico_plus2`)
 
 | PCM5102 module | Pico Plus 2 |
 |---|---|
@@ -44,20 +68,22 @@ These are the pins upstream's own board uses, so its wiring notes apply. Other d
 - USB-C goes to the core.
 - UART0 (GP0 TX, GP1 RX, 115200) prints the clock and flash setup at boot, and the load every
   5 s.
-- The LED flashes once a second while the audio runs, and stays lit briefly after each note.
+- The LED (Pico Plus 2 only) flashes once a second while the audio runs, and stays lit briefly
+  after each note.
 
 **Clock:** like upstream, it runs at **444 MHz with the core at 1.60 V**. Upstream's note says
 1.60 V was never bisected downward. The flash read timing is measured at boot, not assumed: a
 checksum of the image at the bootrom's timing, then the fastest of 148, 111 and 55 MHz that
 reproduces it. The Pico Plus 2 feeds the core from the RP2350's own regulator, which the
-overclock needs.
+overclock needs. So does the Waveshare board's RP2350A.
 
 ## Build and flash
 
 On the build host:
 
 ```
-./build.sh            # -> build/prophet.uf2 (podman, odyssey's SDK image plus numpy)
+./build.sh            # -> build/prophet.uf2 for the Waveshare board (podman, odyssey's SDK image plus numpy)
+PROPHET_BOARD=pico_plus2 ./build.sh   # the Pico Plus 2 + PCM5102 instead
 ./build.sh test       # host tests
 ./flash.sh            # a board on this machine (BOOTSEL the first time)
 ./flash.sh atom@groovecan   # a board plugged into the core
@@ -120,6 +146,37 @@ on 64.
 
 Settings (1-13) and the selected program are kept in flash.
 
+## Touch panel
+
+Waveshare board only. The panel runs on core 1, and core 0 keeps the engine and the controller
+to itself. The panel only sends MIDI, and core 0 plays it through a parser of its own:
+- parameters as table 14-1 NRPNs;
+- the joystick as NRPN 16:12/13;
+- programs as bank select and program change.
+
+So whatever the panel does, the core's Ctrlr panel could have done too, and the two follow
+each other. Core 0 publishes the edit buffer, the program, the joystick and the load 20 times
+a second. Only the screen bands that changed are sent to the LCD. During a flash write core 1
+is held in RAM (`multicore_lockout`).
+
+**Top bar:** `<` `>` step the program, then its number and name (`*` once edited), then
+VS / MINI to switch the bank. The eight voice bars and the load are at the right, above
+USB (green once the core has the device configured).
+
+**Pages** (the tabs at the bottom):
+
+| Page | What it shows | Touch |
+|---|---|---|
+| **JOY** | The X-Y joystick: the A/B/C/D diamond with each corner's wave drawn, the stick, and the recorded path. | Drag in the pad to move the stick. |
+| | The recorder: **REC** arms it. In **FREE** mode recording starts when the finger touches the pad, records 20 ms a point for up to 10.24 s, and stops at REC again. In **MIDI SYNC** mode it starts on the next bar of the core's MIDI clock (FA zeroes the count), records one point per clock for 1, 2 or 4 bars (**LEN**), then stops by itself. | **PLAY/STOP** loops the recording, locked to the clock in sync mode. A finger on the pad overrides playback. **CENTRE** stops and centres the stick. The tempo is shown. |
+| **OSC** | The four oscillators, each wave drawn from the engine's own samples, with wave, coarse and fine. | Drag the picture or the boxes. |
+| **ENV** | FILTER / AMP / MIX. The filter and amp envelopes are drawn: L0 to L3 linear, hold until key up, then an exponential release to L4. The width of each segment grows with its rate. The mix envelope is drawn as its path over the A/B/C/D plane. The loop and repeat are shown. | Drag a point up or down to set its level; on MIX, drag the points anywhere. The boxes hold the rates, levels, loop and repeat. |
+| **FILT** | The response of the four-pole filter with feedback (`1/((1+s)^4+k)`) on a 20 Hz-20 kHz, +24/-48 dB grid. The cutoff comes from upstream's CEM3379 constants. A dashed curve shows roughly where the envelope amount takes it. | Cutoff, resonance, envelope amount; keyboard amount; keyboard / velocity / LFO 1 / LFO 2 / pressure to the filter. |
+| **LFO** | Both LFOs: shape drawn, rate, amount, and the ten destination switches. | Tap a switch or the shape. |
+
+Boxes: drag up or down to change the value; a fast stroke goes further. Tap an enum to step
+it, or a switch to flip it. A box being dragged turns blue. A switch that's on is green.
+
 ## The core's panel
 
 [`ctrlr6/prophet-vs/prophet-vs.json`](../ctrlr6/prophet-vs/prophet-vs.json) is the Ctrlr panel for
@@ -153,9 +210,12 @@ the panel builds and the dump reader against upstream's own code.
 
 | | |
 |---|---|
-| `src/Main.cpp` | one loop on core 0: USB, MIDI into the controller, housekeeping, rendering into free audio blocks (upstream runs everything on one core too) |
+| `src/Main.cpp` | one loop on core 0: USB, MIDI into the controller (core's and panel's), housekeeping, rendering into free audio blocks, the panel's state (upstream runs everything on one core too) |
 | `src/Controller.cpp` | upstream's MIDI behaviour without the panel, plus the settings block |
 | `src/Audio.cpp` | odyssey's PIO I2S, with a 4-block ring that the main loop fills |
+| `src/Panel.cpp` | the touch panel on core 1 (Waveshare board) |
+| `src/lcd/` | ST7789 / CST328 / 5x7 font drivers, from the mangler's `rp2350lcd` |
+| `boards/` | the Waveshare board header (from the mangler) |
 | `src/Clock.cpp` | voltage, 444 MHz, flash timing check, post-write restore |
 | `src/Flash.cpp` | the settings sector |
 | `src/MidiParser.cpp`, `src/UsbMidi.cpp` | the MIDI stream; the output ring behind upstream's `vs_sysex_write` |
