@@ -58,6 +58,9 @@ struct lua_State;
 ///   - wave     "rect", "param", "table" (a resource: little-endian int16 samples, one equal row
 ///              per value of the parameter), "label": a small screen drawing the row the
 ///              parameter picks - the waveshape an oscillator plays
+///   - joystick "rect", "param" (left-right: min at the left), "paramY" (up-down: min at the top),
+///              "items" (four names: left, top, right, bottom): an X-Y stick in a square well;
+///              a double tap centres it
 ///   - keyboard "rect", "wheels": a keyboard (and pitch and mod wheels) playing the device
 /// Any element can carry "when": { "var", "in": [values] } to be shown only then.
 ///
@@ -168,6 +171,7 @@ struct Element {
     std::string type, id;
     float x = 0, y = 0, w = 0, h = 0;
     std::string param;                   ///< a knob's or key's parameter id, perhaps with "{var}" in it
+    std::string paramY;                  ///< a joystick's up-down parameter ("param" is its left-right)
     std::string var;                     ///< what a key, led, list or var knob works on
     int value = 0;                       ///< the var's value a key sets and lights on
     int min = 0, max = 127;              ///< a var knob's range

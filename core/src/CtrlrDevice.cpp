@@ -597,7 +597,7 @@ std::unique_ptr<Device> load(const std::string& path, std::string& error)
                 page.background = pg.value("background", "");
                 if (pg.contains("theme")) page.theme = pg.at("theme").get<std::map<std::string, std::string>>();
                 static const char* types[] = {"section", "knob", "choice", "key", "led", "text", "list", "display", "keyboard",
-                                              "slider", "switch", "title", "line", "wave"};
+                                              "slider", "switch", "title", "line", "wave", "joystick"};
                 for (const json& e : pg.at("elements")) {
                     Element el;
                     el.type = e.at("type").get<std::string>();
@@ -621,6 +621,7 @@ std::unique_ptr<Device> load(const std::string& path, std::string& error)
                         throw std::runtime_error(what + ": no \"rect\" or \"pos\"");
                     }
                     el.param = e.value("param", "");
+                    el.paramY = e.value("paramY", "");
                     el.var = e.value("var", "");
                     el.value = e.value("value", 0);
                     el.min = e.value("min", 0);
@@ -653,6 +654,9 @@ std::unique_ptr<Device> load(const std::string& path, std::string& error)
                         if (!v->empty() && !d->vars.count(*v)) throw std::runtime_error(what + ": no var \"" + *v + "\" in \"vars\"");
                     if (!el.param.empty() && el.param.find('{') == std::string::npos && d->find(el.param) < 0)
                         throw std::runtime_error(what + ": no such parameter " + el.param);
+                    if (!el.paramY.empty() && d->find(el.paramY) < 0) throw std::runtime_error(what + ": no such parameter " + el.paramY);
+                    if (el.type == "joystick" && (el.param.empty() || el.paramY.empty()))
+                        throw std::runtime_error(what + ": a joystick needs a \"param\" (left-right) and a \"paramY\" (up-down)");
                     for (std::size_t at = el.param.find('{'); at != std::string::npos; at = el.param.find('{', at + 1)) {
                         const std::size_t end = el.param.find('}', at);
                         if (end == std::string::npos || !d->vars.count(el.param.substr(at + 1, end - at - 1)))

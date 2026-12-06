@@ -896,7 +896,8 @@ void CtrlrView::loadPreset(int index, int preset)
         else if (p.whole) in.params[i]->set(static_cast<float>(d.params[i].def));
     }
     if (p.program >= 0 && in.program) in.program->set(static_cast<float>(p.program));
-    in.display[1] = "PRESET " + p.name;
+    in.display[0] = p.name;   // as the synth's own display names what it plays
+    in.display[1] = "PRESET";
     touched();
 }
 
@@ -1225,6 +1226,59 @@ void CtrlrView::drawFront(int index, const ctrlr::Page& page, ImVec2 pos, ImVec2
                 }
                 const std::string title = (label.empty() ? info.name : label) + "  " + textOf(index, p, v);
                 widgets::textLeft(ImVec2(p0.x + 6.0f * s, p0.y + 2.0f * s), ImVec2(p1.x - 4.0f * s, p0.y + 16.0f * s), title.c_str(), 11.0f * s, lcdInk);
+            }
+        } else if (el.type == "joystick") {   // an X-Y stick in a square well: a diamond, its corners named by "items" (left, top, right, bottom)
+            const int px = dev.find(resolve(el.param)), py = dev.find(resolve(el.paramY));
+            if (px >= 0 && py >= 0) {
+                Parameter& qx = *in.params[static_cast<std::size_t>(px)];
+                Parameter& qy = *in.params[static_cast<std::size_t>(py)];
+                const ctrlr::Param& ix = dev.params[static_cast<std::size_t>(px)];
+                const ctrlr::Param& iy = dev.params[static_cast<std::size_t>(py)];
+                const auto norm = [](int v, const ctrlr::Param& i) { return i.max > i.min ? static_cast<float>(v - i.min) / static_cast<float>(i.max - i.min) : 0.5f; };
+                const float side = std::min(p1.x - p0.x, p1.y - p0.y);
+                const ImVec2 c((p0.x + p1.x) * 0.5f, (p0.y + p1.y) * 0.5f);
+                const float half = side * 0.5f, reach = half - 12.0f * s;
+                const ImVec2 w0(c.x - half, c.y - half), w1(c.x + half, c.y + half);
+                d->AddRectFilled(w0, w1, IM_COL32(14, 14, 18, 255), 10.0f * s);
+                d->AddRect(w0, w1, edge, 10.0f * s, 1.5f * s);
+                const ImU32 grid = (dim & 0x00FFFFFFu) | 0x90000000u;
+                const ImVec2 dl(c.x - reach, c.y), dt(c.x, c.y - reach), dr(c.x + reach, c.y), db(c.x, c.y + reach);
+                d->AddQuad(dl, dt, dr, db, grid, 1.5f * s);
+                d->AddLine(dl, dr, (grid & 0x00FFFFFFu) | 0x40000000u, 1.0f * s);
+                d->AddLine(dt, db, (grid & 0x00FFFFFFu) | 0x40000000u, 1.0f * s);
+                ImGui::SetCursorScreenPos(w0);
+                ImGui::PushID(px);
+                ImGui::InvisibleButton("stick", ImVec2(side, side));
+                if (ImGui::IsItemActive()) {
+                    const ImVec2 m = ImGui::GetIO().MousePos;
+                    const float tx = std::clamp((m.x - (c.x - reach)) / (2.0f * reach), 0.0f, 1.0f);
+                    const float ty = std::clamp((m.y - (c.y - reach)) / (2.0f * reach), 0.0f, 1.0f);
+                    const int vx = ix.min + static_cast<int>(std::lround(tx * static_cast<float>(ix.max - ix.min)));
+                    const int vy = iy.min + static_cast<int>(std::lround(ty * static_cast<float>(iy.max - iy.min)));
+                    if (vx != qx.intValue()) qx.set(static_cast<float>(vx));
+                    if (vy != qy.intValue()) qy.set(static_cast<float>(vy));
+                    in.touchedParam = px, in.display[1] = "MIX " + textOf(index, px, vx) + " / " + textOf(index, py, vy);
+                }
+                if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {   // back to the middle
+                    qx.set(static_cast<float>(ix.center >= 0 ? ix.center : (ix.min + ix.max + 1) / 2));
+                    qy.set(static_cast<float>(iy.center >= 0 ? iy.center : (iy.min + iy.max + 1) / 2));
+                }
+                const bool held = ImGui::IsItemActive();
+                ImGui::PopID();
+                const ImVec2 k(c.x - reach + 2.0f * reach * norm(qx.intValue(), ix), c.y - reach + 2.0f * reach * norm(qy.intValue(), iy));
+                d->AddLine(c, k, accent, 2.5f * s);
+                d->AddCircleFilled(c, 5.0f * s, IM_COL32(60, 60, 70, 255));
+                d->AddCircleFilled(ImVec2(k.x, k.y + 2.0f * s), 13.0f * s, IM_COL32(0, 0, 0, 120));
+                d->AddCircleFilled(k, 13.0f * s, held ? IM_COL32(250, 250, 255, 255) : IM_COL32(200, 200, 208, 255));
+                d->AddCircle(k, 13.0f * s, IM_COL32(40, 40, 50, 255), 0, 1.5f * s);
+                d->AddCircleFilled(k, 5.0f * s, accent);
+                if (el.items.size() == 4) {   // the corner names, outside the well
+                    const float fs = 20.0f * s, off = 6.0f * s + fs * 0.6f;
+                    const ImVec2 at4[4] = {ImVec2(w0.x - off, c.y), ImVec2(c.x, w0.y - off), ImVec2(w1.x + off, c.y), ImVec2(c.x, w1.y + off)};
+                    for (int i = 0; i < 4; ++i)
+                        widgets::textCentered(ImVec2(at4[i].x - fs, at4[i].y - fs), ImVec2(at4[i].x + fs, at4[i].y + fs), el.items[static_cast<std::size_t>(i)].c_str(), fs,
+                                              accent);
+                }
             }
         } else if (el.type == "keyboard") {
             drawFrontKeyboard(in, p0, ImVec2(p1.x - p0.x, p1.y - p0.y), s, el.wheels, accent);

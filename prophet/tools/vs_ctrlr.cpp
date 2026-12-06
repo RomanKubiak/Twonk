@@ -414,12 +414,214 @@ std::string setupPage(const std::vector<Setting>& ss)
     return o + "      ] }";
 }
 
+// PANEL: the Prophet VS rack's front, as far as the panel's controls go: the joystick top left, the
+// display, then the groups the rack prints, each with its select keys where the rack has them
+// (the controls of what is selected shown).
+std::string panelPage(const std::vector<Param>& ps)
+{
+    std::map<std::string, const Param*> by;
+    for (const Param& p : ps) by[p.id] = &p;
+    const auto has = [&](const std::string& id) {
+        if (id.rfind("set_", 0) == 0) return true;   // the settings block's (settings())
+        if (!by.count(id)) fail("the PANEL names no such parameter", id);
+        return by.count(id) > 0;
+    };
+    std::vector<std::string> e;
+    const auto n = [](int v) { return std::to_string(v); };
+    const auto when = [&](const char* var, int v) { return var ? std::string(", \"when\": { \"var\": ") + q(var) + ", \"in\": [" + n(v) + "] }" : std::string(); };
+    const auto knob = [&](int x, int y, const std::string& id, const std::string& label, const char* var = nullptr, int v = 0) {
+        if (!has(id)) return;
+        e.push_back("{ \"type\": \"knob\", \"pos\": [" + n(x) + ", " + n(y) + "], \"param\": " + q(id) + ", \"label\": " + q(label) +
+                    ", \"style\": \"black\"" + when(var, v) + " }");
+    };
+    const auto section = [&](int x, int y, int w, int h, const char* t) {
+        e.push_back("{ \"type\": \"section\", \"rect\": [" + n(x) + ", " + n(y) + ", " + n(w) + ", " + n(h) + "], \"title\": " + q(t) + " }");
+    };
+    const auto pick = [&](int x, int y, const char* label, const char* var, int v) {   // a select key
+        e.push_back("{ \"type\": \"key\", \"pos\": [" + n(x) + ", " + n(y) + "], \"label\": " + q(label) + ", \"var\": " + q(var) + ", \"value\": " + n(v) + " }");
+    };
+    const auto onOff = [&](int x, int y, const std::string& id, const std::string& label, const char* var = nullptr, int v = 0) {   // a switch as a key
+        if (!has(id)) return;
+        e.push_back("{ \"type\": \"key\", \"pos\": [" + n(x) + ", " + n(y) + "], \"label\": " + q(label) + ", \"param\": " + q(id) + when(var, v) + " }");
+    };
+    const auto text = [&](int x, int y, int w, int h, const char* t, int size, const char* colour) {
+        e.push_back("{ \"type\": \"text\", \"rect\": [" + n(x) + ", " + n(y) + ", " + n(w) + ", " + n(h) + "], \"text\": " + q(t) + ", \"size\": " + n(size) +
+                    ", \"align\": \"left\", \"colour\": " + q(colour) + " }");
+    };
+    const char* abcd[4] = {"a", "b", "c", "d"};
+
+    // the joystick and the display
+    section(20, 20, 310, 240, "MIX");
+    e.push_back("{ \"type\": \"joystick\", \"rect\": [90, 64, 170, 170], \"param\": \"set_joy_x\", \"paramY\": \"set_joy_y\", \"items\": [\"A\", \"B\", \"C\", \"D\"] }");
+    e.push_back("{ \"type\": \"display\", \"rect\": [362, 34, 536, 84] }");
+    section(350, 140, 560, 120, "MASTER");
+    knob(440, 150, "set_volume", "VOLUME");
+    knob(530, 150, "set_fx", "EFFECT");
+    knob(620, 150, "set_arp", "ARP");
+    knob(710, 150, "set_midi_mode", "RX MODE");
+    e.push_back("{ \"type\": \"key\", \"pos\": [830, 200], \"label\": \"GET\", \"tap\": \"vsRequest()\" }");
+
+    // OSCILLATOR GROUP: A-D select, then its wave and tuning
+    section(930, 20, 510, 240, "OSCILLATOR GROUP");
+    for (int o = 0; o < 4; ++o) {
+        const std::string up(1, static_cast<char>('A' + o));
+        pick(980 + 120 * o, 62, up.c_str(), "osc", o);
+        knob(960, 110, std::string("osc_wave_") + abcd[o], "WAVE " + up, "osc", o);
+        knob(1080, 110, std::string("osc_coarse_") + abcd[o], "COARSE " + up, "osc", o);
+        knob(1200, 110, std::string("osc_fine_") + abcd[o], "FINE " + up, "osc", o);
+    }
+
+    // FILTER, and what its envelope modulates besides
+    section(1460, 20, 420, 240, "FILTER");
+    knob(1480, 46, "filter_cutoff", "CUTOFF");
+    knob(1570, 46, "filter_reso", "RESONANCE");
+    knob(1660, 46, "filter_env_amt", "ENV AMT");
+    knob(1480, 150, "filt_env_mod_amount", "ENV MOD");
+    onOff(1600, 200, "filt_env_mod_freq", "TO FREQ");
+    onOff(1740, 200, "filt_env_mod_pan", "TO PAN");
+
+    // ENVELOPE GROUP: MIX, FILTER, AMP select; rates and loop above, levels (the mix's points) below
+    section(20, 280, 880, 260, "ENVELOPE GROUP");
+    const char* envs[3] = {"mix_env", "filter_env", "amp_env"};
+    const char* envNames[3] = {"MIX", "FILTER", "AMP"};
+    for (int k = 0; k < 3; ++k) {
+        pick(200 + 140 * k, 296, envNames[k], "env", k);
+        const std::string b = envs[k];
+        int x = 36;
+        for (const char* r : {"1", "2", "3", "4", "4a"}) {
+            std::string l = std::string("RATE ") + r;
+            for (char& c : l) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+            knob(x, 330, b + "_rate_" + r, l, "env", k), x += 86;
+        }
+        knob(x, 330, b + "_loop", "LOOP", "env", k), x += 86;
+        knob(x, 330, b + "_repeat", "REPEAT", "env", k), x += 86;
+        if (k == 2) knob(x, 330, "amp_env_vca_lvl", "VCA LEVEL", "env", k);
+        x = 36;
+        if (k == 0)
+            for (int pt = 0; pt <= 4; ++pt) {
+                knob(x, 432, "mix_env_x_" + n(pt), "X " + n(pt), "env", k), x += 84;
+                knob(x, 432, "mix_env_y_" + n(pt), "Y " + n(pt), "env", k), x += 84;
+            }
+        else
+            for (int pt = 0; pt <= (k == 1 ? 4 : 3); ++pt) knob(x, 432, b + "_level_" + n(pt), "LEVEL " + n(pt), "env", k), x += 86;
+    }
+
+    // LFO GROUP: 1 / 2 select, shape, rate and amount, and where it goes
+    section(920, 280, 600, 260, "LFO GROUP");
+    for (int l = 0; l < 2; ++l) {
+        const std::string b = "lfo_" + n(l + 1) + "_";
+        pick(1090 + 130 * l, 296, l ? "LFO 2" : "LFO 1", "lfo", l);
+        knob(936, 330, b + "shape", "SHAPE", "lfo", l);
+        knob(1022, 330, b + "rate", "RATE", "lfo", l);
+        knob(1108, 330, b + "amount", "AMOUNT", "lfo", l);
+        int i = 0;
+        for (const Param& p : ps)
+            if (p.group == (l ? "LFO 2" : "LFO 1") && p.sw) onOff(1226 + 150 * (i / 5), 340 + 44 * (i % 5), p.id, p.label, "lfo", l), ++i;
+    }
+
+    // CHORUS, and the mod wheel
+    section(1540, 280, 340, 260, "CHORUS");
+    knob(1556, 310, "chorus_sides", "L / R");
+    knob(1646, 310, "chorus_rate", "RATE");
+    knob(1736, 310, "chorus_depth", "DEPTH");
+    text(1556, 424, 300, 20, "MOD WHEEL TO", 13, "print");
+    onOff(1574, 470, "mod_wheel_lfo1_amt", "LFO 1");
+    onOff(1684, 470, "mod_wheel_lfo2_amt", "LFO 2");
+    onOff(1794, 470, "mod_wheel_chorus", "CHO");
+
+    // MODULATION: a source, its amount and its destinations
+    section(20, 560, 880, 260, "MODULATION");
+    const char* srcs[3] = {"PRESSURE", "VELOCITY", "KEYBOARD"};
+    for (int k = 0; k < 3; ++k) {
+        pick(240 + 160 * k, 576, srcs[k], "mod", k);
+        std::string b = srcs[k];
+        for (char& c : b) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        knob(36, 620, b + "_amount", "AMOUNT", "mod", k);
+        int i = 0;
+        for (const Param& p : ps)
+            if (p.group == srcs[k] && p.sw) onOff(180 + 140 * (i % 5), 630 + 52 * (i / 5), p.id, p.label, "mod", k), ++i;
+    }
+
+    // VOICE CONTROL and KEYBOARD MODE
+    section(920, 560, 400, 260, "VOICE");
+    knob(936, 590, "voice_key_mode", "KEY MODE");
+    knob(1026, 590, "voice_split_pt", "SPLIT PT");
+    knob(1116, 590, "voice_link_prg", "LINK PRG");
+    knob(936, 700, "voice_unison", "UNISON");
+    knob(1026, 700, "voice_detune", "DETUNE");
+    knob(1116, 700, "voice_glide", "GLIDE");
+    knob(1206, 700, "voice_delay", "DELAY");
+
+    // ARPEGGIATOR
+    section(1340, 560, 540, 260, "ARPEGGIATOR");
+    int x = 1352;
+    for (const char* id : {"arp_rate", "arp_mode", "arp_scan", "arp_octaves", "arp_repeats", "arp_split"}) {
+        std::string l = id + 4;
+        for (char& c : l) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        knob(x, 590, id, l), x += 88;
+    }
+    onOff(1370, 740, "arp_voicing", "POLY");
+    onOff(1500, 740, "arp_velocity", "VELOCITY");
+    onOff(1630, 740, "arp_rests", "RESTS");
+    onOff(1760, 740, "arp_layer", "LAYER");
+
+    std::string o = "    { \"name\": \"PANEL\", \"layout\": \"absolute\", \"design\": [1900, 840], \"cell\": [76, 100], \"background\": \"#0d0d0f\",\n"
+                    "      \"theme\": { \"box\": \"#18181b\", \"edge\": \"#2f5fb8\", \"print\": \"#e6e8f0\", \"dim\": \"#8a93ad\", \"accent\": \"#5a9cff\", \"lcd\": \"#03141e\", \"lcdInk\": \"#62e0ff\" },\n"
+                    "      \"elements\": [\n";
+    for (std::size_t i = 0; i < e.size(); ++i) o += "        " + e[i] + (i + 1 < e.size() ? ",\n" : "\n");
+    return o + "      ] }";
+}
+
+// The VS's own programs as presets: each a program dump's values, by parameter (the settings
+// block is the module's, not the sound's, so a preset leaves it). Named as the VS shows them.
+std::string presets(const std::vector<Param>& ps, const char* path)
+{
+    FILE* f = std::fopen(path, "rb");
+    if (!f) {
+        std::fprintf(stderr, "vs_ctrlr: no %s, so no presets\n", path);
+        return "";
+    }
+    std::vector<std::uint8_t> d;
+    for (int c; (c = std::fgetc(f)) != EOF;) d.push_back(static_cast<std::uint8_t>(c));
+    std::fclose(f);
+    const int count = provs::Engine::loadVsSysex(d.data(), d.size());
+    if (count <= 0) {
+        fail("no VS programs in", path);
+        return "";
+    }
+    std::string o = "  \"presets\": [\n";
+    for (int i = 0; i < count; ++i) {
+        const std::uint8_t* fl = provs::Engine::vsProgram(i);
+        std::string name;
+        for (int c = 78; c <= 85; ++c) name += provs::kNameChars[fl[c] & 31];
+        while (!name.empty() && name.back() == ' ') name.pop_back();
+        char head[16];
+        std::snprintf(head, sizeof head, "%02d ", i);
+        o += "    { \"name\": " + q(head + name) + ", \"whole\": false, \"values\": {";
+        for (std::size_t k = 0; k < ps.size(); ++k) {
+            const Param& p = ps[k];
+            const int raw = fl[p.field];
+            int v;
+            if (p.decode == "s7") v = (raw > 63 ? raw - 128 : raw) + p.arg;
+            else if (p.decode == "s8") v = (raw > 127 ? raw - 256 : raw) + p.arg;
+            else if (p.decode == "b") v = (raw & p.arg) ? 1 : 0;
+            else v = raw - p.arg;
+            if (p.id == "chorus_sides") v = raw & p.max;
+            v = v < 0 ? 0 : v > p.max ? p.max : v;
+            o += std::string(k ? ", " : " ") + q(p.id) + ": " + std::to_string(v);
+        }
+        o += std::string(" } }") + (i + 1 < count ? ",\n" : "\n");
+    }
+    return o + "  ],\n";
+}
+
 }  // namespace
 
 int main(int argc, char** argv)
 {
     const char* outJson = argc > 1 ? argv[1] : "../../ctrlr6/prophet-vs/prophet-vs.json";
     const char* outVector = argc > 2 ? argv[2] : "../../core/test/prophet-vs-dump.txt";
+    const char* bank = argc > 3 ? argv[3] : "../roms/VS factory programs.syx";
     provs::Engine::resetVsBank();
     const std::uint8_t* init = provs::Engine::vsProgram(-1);
 
@@ -458,6 +660,7 @@ int main(int argc, char** argv)
 
     j += "  \"ui\": {\n    \"targets\": [ { \"name\": \"desktop\", \"width\": 1920, \"height\": 1080, \"capabilities\": [\"mouse\"] } ],\n";
     j += "    \"resources\": { \"icon\": \"icon.svg\" },\n    \"keyboard\": true,\n    \"pages\": [\n";
+    j += panelPage(ps) + ",\n";
     j += page(ps, "OSC / FILTER", {{"OSC", 1.9}, {"FILTER", 0.6}, {"CHORUS", 0.7}, {"VOICE", 1.1}}) + ",\n";
     j += page(ps, "ENVELOPES", {{"FILTER ENV", 1.0}, {"AMP ENV", 1.0}, {"MIX ENV", 1.2}}) + ",\n";
     j += page(ps, "LFO", {{"LFO 1", 1.0}, {"LFO 2", 1.0}, {"MOD WHEEL", 0.5}}) + ",\n";
@@ -465,7 +668,7 @@ int main(int argc, char** argv)
     j += page(ps, "ARP / PAN", {{"ARP", 1.2}, {"PAN", 1.0}}) + ",\n";
     j += setupPage(ss) + "\n";
     j += "    ]\n  },\n";
-    j += "  \"vars\": { \"slot\": 0, \"compare\": 0, \"armed\": 0 },\n";
+    j += "  \"vars\": { \"slot\": 0, \"compare\": 0, \"armed\": 0, \"osc\": 0, \"env\": 0, \"lfo\": 0, \"mod\": 0 },\n";
     j += "  \"hooks\": {\n";
     j += "    \"lib\": " + q(lib(ps, map)) + ",\n";
     // on load: the module sends what changes on it (parameters, and the edit buffer at each
@@ -512,6 +715,10 @@ int main(int argc, char** argv)
         }
         v += p.id + " " + std::to_string(want) + " " + std::to_string(p.number) + " " + std::to_string(p.max + 1) + "\n";
     }
+
+    // last: reading the bank changes the engine's
+    const std::string pre = presets(ps, bank);
+    j.insert(j.find("  \"ui\": {"), pre);
 
     if (failures) {
         std::fprintf(stderr, "vs_ctrlr: %d check(s) failed, nothing written\n", failures);
