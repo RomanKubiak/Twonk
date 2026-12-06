@@ -57,8 +57,20 @@ if(EXISTS ${VS_STAMP})
 endif()
 if(NOT EXISTS ${VS_STAMP})
     file(REMOVE_RECURSE ${VS_HDR})
+    # a VS ROM in roms/ gives the waves and the tables; without one, the waves dumped from the
+    # Evolver (its shapes 1-96 are the VS's ROM waves; build.sh writes roms/VS-WAVES.DAT from
+    # ../evolver/src/RomWaveshapes.cpp) beat upstream's harmonic reconstruction
+    set(VS_WAVE_ARGS)
+    if(EXISTS ${VS_ROMS}/VS-WAVES.DAT)
+        execute_process(
+            COMMAND ${VS_PYTHON} -c "import sys; sys.path.insert(0, '${VS_TOOLS}'); import gen_data; gen_data.ROMS = '${VS_ROMS}'; sys.exit(0 if gen_data.find_rom() else 1)"
+            RESULT_VARIABLE has_rom OUTPUT_QUIET ERROR_QUIET)
+        if(NOT has_rom EQUAL 0)
+            set(VS_WAVE_ARGS --vswaves ${VS_ROMS}/VS-WAVES.DAT)
+        endif()
+    endif()
     execute_process(
-        COMMAND ${VS_PYTHON} ${VS_TOOLS}/gen_data.py --out ${VS_HDR} --roms ${VS_ROMS}
+        COMMAND ${VS_PYTHON} ${VS_TOOLS}/gen_data.py --out ${VS_HDR} --roms ${VS_ROMS} ${VS_WAVE_ARGS}
         RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
     if(NOT rc EQUAL 0)
         message(FATAL_ERROR "prophet: gen_data.py failed (needs Python 3 with numpy)\n${out}${err}")

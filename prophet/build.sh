@@ -35,6 +35,11 @@ case "${1:-release}" in
     panel) ensure_image; mkdir -p ../ctrlr6/prophet-vs; podman run --rm --userns=keep-id -v "$PWD/..":/repo:Z -w /repo/prophet "$IMAGE" make -C test panel ;;
     release|debug)
         ensure_image
+        # the VS's ROM waves as the Evolver has them (its shapes 1-96), unless roms/ has a VS ROM
+        evo=../evolver/src/RomWaveshapes.cpp
+        if [ -f "$evo" ] && { [ ! -f roms/VS-WAVES.DAT ] || [ "$evo" -nt roms/VS-WAVES.DAT ]; }; then
+            python3 tools/evolver_waves.py "$evo" roms/VS-WAVES.DAT
+        fi
         type=Release; [ "${1:-release}" = debug ] && type=Debug
         run bash -c "cmake -S . -B $BUILD_DIR -G Ninja -DCMAKE_BUILD_TYPE=$type -DPROPHET_BOARD=${PROPHET_BOARD:-waveshare_lcd28} && cmake --build $BUILD_DIR"
         echo "-> $BUILD_DIR/prophet.uf2"

@@ -9,7 +9,13 @@ upstream's harmonic table, and the only program is an init program.
 |---|---|
 | **Behringer Pro VS Mini firmware** | **QSPI image**: waves 0-31 (user RAM on the original VS) and the Mini's ADSR times, which are needed to play its patches. **Program image** (firmware 2.0 or later): the chord sets. |
 | Prophet VS OS r1.2 ROM | Exact waves 32-125 and exact envelope, LFO, velocity and glide tables. Either one 64 KiB image or the two 32 KiB EPROMs. |
+| `VS-WAVES.DAT` | Waves 32-127 when there is no VS ROM. `build.sh` writes it from the Evolver's dump (`../evolver/src/RomWaveshapes.cpp`): the Evolver's shapes 1-96 are the VS's ROM waves. With a ROM here, the ROM's waves win. |
 | `.syx` banks | Embedded in the image as the factory bank: a VS bank (`F0 01 0A 64 ...`, 100 programs), single VS programs, or a Pro VS Mini patch bank (`F0 00 20 32 ...`, 32 patches; needs the QSPI image for its ADSR times). |
+
+The zips as downloaded are not read: unpack what is needed. For the VS OS r1.2 that is the
+two EPROMs of "Sequential Circuits (SCI) Prophet VS v1.2 [High and Low].zip", here as
+`vs-12-msb.bin` and `vs-12-lsb.bin`. v1.0 and v1.1, and the Prophet 2000/2002 images, are
+other firmware that the generator doesn't take.
 
 **Encrypted Behringer updates.** Synthtribe stores the Mini's firmware encrypted, and upstream
 ships no decryption. `gen_pvm.py` reads:

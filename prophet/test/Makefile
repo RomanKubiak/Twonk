@@ -16,7 +16,8 @@ SRC := test_prophet.cpp ../src/Controller.cpp ../src/MidiParser.cpp \
 all: test_prophet
 	./test_prophet
 
-$(GEN)/vs_banks.h: $(wildcard $(TOOLS)/*.py) $(wildcard ../roms/*)
+# roms/ itself (its time changes when a file comes or goes): names with spaces break a wildcard
+$(GEN)/vs_banks.h: $(wildcard $(TOOLS)/*.py) ../roms
 	rm -rf $(GEN)/provs/gen
 	python3 $(TOOLS)/gen_data.py --out $(GEN)/provs/gen --roms ../roms
 	python3 $(TOOLS)/gen_pvm.py --out $(GEN)/provs/gen --roms ../roms --no-auto --search ../roms

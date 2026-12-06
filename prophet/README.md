@@ -29,6 +29,10 @@ Licence: upstream is GPL-3.0-or-later, and so is what is derived from it here.
   dump round trips; receive modes; and the flash store surviving a restart.
 - **2026-12-06, Waveshare board:** flashed over the core. It boots at 444 MHz, enumerates as
   `prophet VS`, and takes notes and NRPNs without falling over.
+- **Data:** built from the VS OS r1.2 EPROMs in `roms/` (exact waves and tables). Without
+  them the waves come from the Evolver's dump, and only then from upstream's harmonic
+  table. The Pro VS Mini's firmware here is encrypted, so its waves 0-31, its ADSR times and
+  its patch banks stay unused.
 - **Not checked yet:** the screen, the touch, and the sound, by eye and ear. No load or
   flash-timing figures have been read off UART0 yet. Upstream measured 67 % peak load at eight
   voices at 44.1 kHz and 444 MHz. The panel runs from flash on core 1, so it shares the XIP
