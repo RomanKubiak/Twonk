@@ -42,6 +42,10 @@ public:
     ~CtrlrView() override;
 
     const char* name() const override { return "CTRLR"; }
+    /// @brief The instance shown: its device, on its channel.
+    LiveTarget liveTarget() const override;
+    /// @brief The ports the instances read their device's own MIDI from (not a controller's).
+    std::vector<std::string> instanceInputs() const;
     const char* alias() const override { return "ctrlr"; }
     TabColours tabColours() const override { return {{IM_COL32(232, 118, 40, 255), IM_COL32(150, 150, 146, 255), IM_COL32(60, 130, 230, 255)}, 3}; }
     void draw(ImVec2 pos, ImVec2 size) override;

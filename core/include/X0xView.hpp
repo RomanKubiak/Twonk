@@ -39,6 +39,15 @@ public:
     TabColours tabColours() const override { return sampler.tabColours(); }
 
     void draw(ImVec2 pos, ImVec2 size) override;
+    /// @brief A controller's notes play the current tab's tracks (see App::liveDrums).
+    LiveTarget liveTarget() const override
+    {
+        LiveTarget t;
+        t.kind = LiveTarget::drums;
+        return t;
+    }
+    /// @brief The tracks the current tab shows, in order: what a controller's notes play.
+    std::vector<int> liveTracks() const { return listedTracks(); }
 
     /// @brief Show a page of the drum synth tracks' properties (0-based, clamped).
     void setDrumPage(int page) { drums.setPage(page); }

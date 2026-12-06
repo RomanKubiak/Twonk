@@ -26,6 +26,7 @@ public:
     const char* alias() const override { return "drone"; }
     TabColours tabColours() const override { return {{IM_COL32(80, 120, 110, 255), IM_COL32(140, 110, 80, 255)}, 2}; }
     void draw(ImVec2 pos, ImVec2 size) override;
+    LiveTarget liveTarget() const override;   ///< @brief The drone, the SWARM or PARTIALS, as shown.
 
 private:
     Parameter* p(const std::string& suffix) const;   ///< "drone.<shown>.<suffix>"

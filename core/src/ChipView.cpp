@@ -1,5 +1,7 @@
 #include "ChipView.hpp"
 
+#include "Seq1601.hpp"
+
 #include "Engine.hpp"
 #include "Parameters.hpp"
 #include "Theme.hpp"
@@ -271,4 +273,12 @@ void ChipView::drawKeys(ImVec2 pos, ImVec2 size)
             d->AddRectFilled(ImVec2(bx, k0.y), ImVec2(bx + ww * 0.6f, k0.y + (k1.y - k0.y) * 0.6f), note == held ? chipColour : IM_COL32(30, 30, 34, 255),
                              Theme::px(3.0f));
         }
+}
+
+View::LiveTarget ChipView::liveTarget() const
+{
+    LiveTarget t;
+    t.kind = LiveTarget::instrument;
+    t.target = Seq1601::chip1 + slot;
+    return t;
 }

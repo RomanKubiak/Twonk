@@ -1,5 +1,6 @@
 #include "AcidView.hpp"
 
+#include "Seq1601.hpp"
 #include "Theme.hpp"
 #include "Widgets.hpp"
 
@@ -40,6 +41,21 @@ void AcidView::draw(ImVec2 pos, ImVec2 size)
     }
     // the two Pro-Ones, one above the other
     const float gap = Theme::px(6), h = (room.y - gap) * 0.5f;
+    if (ImGui::IsMouseClicked(0) && ImGui::IsMouseHoveringRect(at, ImVec2(at.x + room.x, at.y + room.y), false))
+        proOneFocus = ImGui::GetMousePos().y >= at.y + h + gap * 0.5f ? 1 : 0;
     proOne1.draw(at, ImVec2(room.x, h));
     proOne2.draw(ImVec2(at.x, at.y + h + gap), ImVec2(room.x, h));
+}
+
+View::LiveTarget AcidView::liveTarget() const
+{
+    LiveTarget t;
+    t.kind = LiveTarget::instrument;
+    switch (which) {
+    case tb303s: t.target = Seq1601::tb1 + tb303.liveVoice(); break;
+    case proOnes: t.target = Seq1601::proOne1 + proOneFocus; break;
+    case mc202: t.target = Seq1601::mc202; break;
+    case wasp: t.target = Seq1601::wasp; break;
+    }
+    return t;
 }

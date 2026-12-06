@@ -36,6 +36,8 @@ public:
     void setBank(Tb303Bank* patterns) { bank = patterns; }
     /// @brief Show every voice's STEPS (0) or RANDOM (1) view, as the launch options ask.
     void setSequencerView(int which) { view.fill(which == 1 ? 1 : 0); }
+    /// @brief The voice a MIDI controller plays: the one last touched, or the one shown.
+    int liveVoice() const { return played; }
 
 private:
     static constexpr int voices = 4;
@@ -68,6 +70,7 @@ private:
     Parameters& params;
     Transport& transport;
     int voice = 0;                        ///< the voice being drawn (or shown, on a narrow screen)
+    int played = 0;                       ///< see liveVoice()
     int page = 0;                         ///< narrow screen: 0 SEQ, 1 CONTROLS, 2 MODS
     std::array<int, voices> selected{};   ///< each voice's step being written
     std::array<int, voices> view{};       ///< each voice's sequencer view: 0 STEPS, 1 RANDOM

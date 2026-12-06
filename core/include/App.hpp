@@ -11,6 +11,7 @@
 #include "Tb303View.hpp"
 #include "AcidView.hpp"
 #include "Tascam.hpp"
+#include "LivePlay.hpp"
 #include "MidiThru.hpp"
 #include "RoutingView.hpp"
 #include "DeviceStatus.hpp"
@@ -345,6 +346,16 @@ private:
     Tb303View tb303View;          ///< The 303 screen: two Open303 voices, their patterns and knobs.
     AcidView acidView{tb303View, engine, params};   ///< The ACID screen: the 303s, or the two Pro-Ones.
     MidiThru midiThru{midiHub, prefs};             ///< MIDI inputs patched straight to a destination.
+    /// @brief The other inputs: their notes play the instrument on screen.
+    LivePlay livePlay{midiHub, [this](int unit, int status, int d1, int d2) { evolverLink.sendShort(unit, status, d1, d2); }};
+    View::LiveTarget liveShown;   ///< what the controllers play: the last screen that had an instrument
+    int liveListenAge = 1000;     ///< frames since the inputs were listed
+    void liveFrame();             ///< @brief The route from the screen shown, the inputs, the queued notes.
+    /// @brief Where a screen's target is reached from an input's thread.
+    LivePlay::Route liveRoute(const View::LiveTarget& target) const;
+    /// @brief A controller's note on the DRUMS page: the current tab's track with that note (a
+    ///        kit's own, or a MIDI track's), else the tab's tracks from C1 (36) up.
+    void liveDrums(int note, int velocity);
     RoutingView routingView{params, midiThru, [this](int t) { return t < Sequencer::poolSize ? sequencer.isActive(t) : mixerStripShown(t); },
                             [this](int t) {   // a linked input pair: "IN 7-8", as the mixer names it
                                 if (!ChannelMixer::isInputTrack(t)) return ChannelMixer::trackName(t);

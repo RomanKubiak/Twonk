@@ -27,6 +27,10 @@ core/build.sh install-service atom@groovecan   # start the app at boot (grooveca
 - Code style: [STYLE_STATE.md](STYLE_STATE.md). Dear ImGui is a submodule at `core/third_party/imgui`, pinned to v1.92.9.
 - First view is the x0x step sequencer: transport bar on top, global position row, hexagon steps (16 per page), track headers that slide open the track properties, view menu at the bottom.
 - Options: `--fullscreen`, `--size WxH`, `--play`, `--expand N`, `--view NAME`, `--screenshot FILE.bmp --frames N`, `--debug-input`.
+- **MIDI controllers** (`core/src/LivePlay.cpp`): any connected input that sends notes plays the instrument on screen. Pitch bend, the mod wheel and the other controllers go there too.
+  - Where the notes go: the ACID page's 303 or Pro-One (the one last touched), its MC-202 or Wasp, the CHIP slot shown, the DRONE page's drone, SWARM or PARTIALS, the odyssey voice being edited (or the first 1601 row's engine), the CTRLR instance shown. Pages without an instrument (MIX, LOOP...) leave the last one playing. A note's end goes where its start went.
+  - On DRUMS the notes play the current kit tab's tracks: the track whose kit note (or MIDI track note) matches, else the tab's tracks in order from C1 (36).
+  - Not used for this: ports patched on ROUTING (MIDI THRU), the module ports the core reads itself (odyssey board, Evolvers, CTRLR instances' MIDI IN), and devices with PLAY off in CONFIG > MIDI. PLAY starts on, except for the modules (prophet, Evolver, Teensy...).
 
 ## zero2w/ — Linux SDL2 app for the Pi Zero 2 W
 

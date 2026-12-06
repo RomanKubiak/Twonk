@@ -88,6 +88,7 @@ void Tb303View::draw(ImVec2 pos, ImVec2 size)
         if (widgets::button("voice", label, ImVec2(voiceW, headH), voice == v)) voice = v;
         ImGui::PopID();
     }
+    played = voice;
     const char* pages[3] = {"SEQ", "CONTROLS", "MODS"};
     const float pageW = Theme::px(104.0f);
     const float pagesX = at.x + static_cast<float>(voices) * (voiceW + gap) + Theme::px(10.0f);
@@ -189,6 +190,7 @@ void Tb303View::switchButton(int k, const char* label, ImVec2 pos, ImVec2 size)
 void Tb303View::drawPanel(int v, ImVec2 pos, ImVec2 size)
 {
     voice = v;
+    if (ImGui::IsMouseClicked(0) && ImGui::IsMouseHoveringRect(pos, ImVec2(pos.x + size.x, pos.y + size.y), false)) played = v;
     const Parameter* model = param("model");
     const Parameter* lookParam = param("look");
     const bool mo = model && model->intValue() == 1;

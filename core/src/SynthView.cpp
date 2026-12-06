@@ -920,3 +920,12 @@ void SynthView::drawPresetPicker(ImVec2 pos, ImVec2 size)
     ImGui::PopStyleVar(2);
     ImGui::EndChild();  // overlay
 }
+
+View::LiveTarget SynthView::liveTarget() const
+{
+    LiveTarget t;
+    t.kind = LiveTarget::instrument;
+    t.target = Seq1601::oddy1 + voice;
+    if (section == Section::seq && seq.row(0).target != Seq1601::off) t.target = seq.row(0).target;
+    return t;
+}

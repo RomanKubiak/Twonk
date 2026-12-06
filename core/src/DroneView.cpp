@@ -1,5 +1,7 @@
 #include "DroneView.hpp"
 
+#include "Seq1601.hpp"
+
 #include "Drone.hpp"
 #include "Engine.hpp"
 #include "Parameters.hpp"
@@ -354,4 +356,12 @@ void DroneView::drawKnobs(ImVec2 pos, ImVec2 size)
         if (widgets::knob("v", ImVec2(kw, kh), &t, Drone::valueName(k), text.c_str(), widgets::KnobStyle::dark, false)) q->setNormalized(t);
         ImGui::PopID();
     }
+}
+
+View::LiveTarget DroneView::liveTarget() const
+{
+    LiveTarget t;
+    t.kind = LiveTarget::instrument;
+    t.target = shown < Engine::droneCount ? Seq1601::drone1 + shown : shown == Engine::droneCount ? Seq1601::drone2 : Seq1601::partials;
+    return t;
 }

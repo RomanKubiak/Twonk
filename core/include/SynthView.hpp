@@ -46,6 +46,8 @@ public:
     const char* name() const override { return section == Section::roll ? "ROLL" : section == Section::seq ? "1601" : "ODDY"; }
     /// @brief What --view and the scripts call it.
     const char* alias() const override { return section == Section::roll ? "roll" : section == Section::seq ? "seq" : "synth"; }
+    /// @brief The odyssey voice being edited; on the 1601, its first row's engine when it has one.
+    LiveTarget liveTarget() const override;
     /// @brief Shades of brown: the board's, lighter for the sequencers that play it.
     TabColours tabColours() const override
     {

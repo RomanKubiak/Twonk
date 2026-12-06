@@ -717,6 +717,7 @@ void App::drawFrame()
     chipView.frame();   // a --chip-demo waiting for the restored session
     runModulation();
     pollControls();
+    liveFrame();
     externalFx.poll(engine.isRunning() ? engine.sampleRate() : 0);   // the link to the effects stick
     pollEvolvers();
     // the Evolvers set to follow the Core: start, stop and clock with the transport
@@ -3186,4 +3187,131 @@ void App::applySession(const std::string& body)
             return odyssey::choiceOf(raw, static_cast<int>(info->max) + 1);
         });
     std::printf("session: %d odyssey patch values brought to the CTRLR page's ODDY instances\n", session.legacyPatchLines());
+}
+
+// ---- MIDI controllers play the instrument on screen (LivePlay) ---------------------------------
+
+LivePlay::Route App::liveRoute(const View::LiveTarget& t) const
+{
+    LivePlay::Route r;
+    switch (t.kind) {
+    case View::LiveTarget::drums:
+        r.kind = LivePlay::Route::queued;
+        r.unit = -1;
+        break;
+    case View::LiveTarget::device:
+        r.kind = LivePlay::Route::hub;
+        r.destination = t.destination;
+        r.channel = std::clamp(t.channel, 1, 16) - 1;
+        break;
+    case View::LiveTarget::instrument: {
+        const int target = t.target;
+        if (const auto [dest, channel] = hubTarget(target); dest >= 0) {
+            r.kind = LivePlay::Route::hub;
+            r.destination = dest;
+            r.channel = channel;
+        } else if (target >= Seq1601::chip1 && target <= Seq1601::chip8) {
+            r.kind = LivePlay::Route::hub;
+            r.destination = MidiHub::chip;
+            r.channel = target - Seq1601::chip1;
+        } else if (target >= Seq1601::oddy1 && target <= Seq1601::oddy3) {
+            // the board's voice, or the MIDI OUT the voice is set to play on instead
+            const int voice = target - Seq1601::oddy1;
+            const std::string p = "synth.v" + std::to_string(voice + 1) + ".midi";
+            const Parameter* dest = params.find(p + ".dest");
+            const Parameter* channel = params.find(p + ".channel");
+            r.kind = LivePlay::Route::hub;
+            if (dest && dest->intValue() != MidiHub::off && dest->intValue() != MidiHub::oddy) {
+                r.destination = dest->intValue();
+                r.channel = std::clamp(channel ? channel->intValue() : 1, 1, 16) - 1;
+            } else {
+                r.destination = MidiHub::oddy;
+                r.channel = voice;
+            }
+        } else if (target >= Seq1601::evoA && target <= Seq1601::evoD) {
+            r.kind = LivePlay::Route::evolver;
+            r.unit = target - Seq1601::evoA;
+        } else if (target >= Seq1601::tb1 && target <= Seq1601::tb4) {
+            r.kind = LivePlay::Route::queued;   // the 303s take their notes on the control thread
+            r.unit = target - Seq1601::tb1;
+        }
+        break;
+    }
+    default: break;
+    }
+    return r;
+}
+
+void App::liveFrame()
+{
+    const View::LiveTarget shown = menuBar.current().liveTarget();
+    if (shown.kind != View::LiveTarget::none) liveShown = shown;
+    livePlay.setRoute(liveRoute(liveShown));
+
+    if (++liveListenAge > 120) {   // every two seconds or so: the inputs, less those spoken for
+        liveListenAge = 0;
+        std::vector<std::string> exclude, include;
+        for (const std::string& port : midiThru.ports())
+            if (midiThru.destination(port) != MidiHub::off) exclude.push_back(port);   // patched on ROUTING
+        exclude.push_back(prefs.get(Prefs::odysseyIn));
+        for (const char* k : {"evolver.a.in", "evolver.b.in", "evolver.c.in", "evolver.d.in"}) exclude.push_back(prefs.get(k));
+        for (const std::string& port : ctrlrView.instanceInputs()) exclude.push_back(port);
+        for (int s = 0; s < MidiHub::maxDevices; ++s) {
+            const std::string name = prefs.get(MidiHub::deviceKey(s));
+            if (name.empty()) continue;
+            const std::string play = prefs.get(MidiHub::deviceKey(s, ".play"));
+            if (play == "0") exclude.push_back(name);
+            else if (play == "1") include.push_back(name);
+        }
+        livePlay.listen(exclude, include);
+    }
+
+    for (const LivePlay::Queued& q : livePlay.take()) {
+        const int status = q.bytes[0] & 0xf0, note = q.bytes[1], velocity = q.bytes[2];
+        const bool on = status == 0x90 && velocity > 0, off = status == 0x80 || (status == 0x90 && velocity == 0);
+        if (q.route.unit < 0) {
+            if (on) liveDrums(note, velocity);
+        } else if (q.route.unit < Engine::tb303Count && (on || off)) {
+            engine.tb303Note(q.route.unit, note, on);
+        }
+    }
+}
+
+void App::liveDrums(int note, int velocity)
+{
+    const std::vector<int> tracks = x0xView.liveTracks();
+    const auto noteOf = [&](int track) {
+        switch (Sequencer::kindOf(track)) {
+        case Sequencer::Kind::sampler: {
+            const int machine = packs.clampMachine(params.at(trackParamIndex(track, pMachine)).intValue());
+            const int sound = machine < 0 ? -1 : packs.clampSound(machine, params.at(trackParamIndex(track, pSound)).intValue());
+            return sound < 0 ? -1 : packs.machines()[static_cast<std::size_t>(machine)].sounds[static_cast<std::size_t>(sound)].note;
+        }
+        case Sequencer::Kind::midi: return params.at(trackParamIndex(track, pMidiNote)).intValue();
+        default: return -1;
+        }
+    };
+    std::vector<int> hit;
+    for (int t : tracks)
+        if (noteOf(t) == note) hit.push_back(t);
+    if (hit.empty() && note >= 36 && note - 36 < static_cast<int>(tracks.size())) hit.push_back(tracks[static_cast<std::size_t>(note - 36)]);
+    const std::uint64_t frame = engine.framesRendered();
+    for (int t : hit) {
+        Track::Step data;
+        data.on = true;
+        data.level = static_cast<float>(std::clamp(velocity, 1, 127)) / 127.0f;
+        switch (Sequencer::kindOf(t)) {
+        case Sequencer::Kind::sampler:
+            if (const float level = triggerSample(t, data, 0.0, 1, 0); level >= 0.0f) pendingHits.push_back({frame, t, level});
+            break;
+        case Sequencer::Kind::drumSynth:
+            triggerDrum(t, data, 0.25, 0.0, 1, 0);
+            pendingHits.push_back({frame, t, data.level});
+            break;
+        case Sequencer::Kind::midi:
+            triggerMidi(t, data, 0.25, 1, 0.0);
+            break;
+        default: break;
+        }
+    }
 }

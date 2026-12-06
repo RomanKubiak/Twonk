@@ -1549,3 +1549,23 @@ void CtrlrView::receive(int index, const std::vector<unsigned char>& m)
         runHook(index, d.onProgramIn, m[1]);
     }
 }
+
+View::LiveTarget CtrlrView::liveTarget() const
+{
+    LiveTarget t;
+    if (current < 0 || current >= static_cast<int>(instances.size())) return t;
+    const Instance& in = instances[static_cast<std::size_t>(current)];
+    if (in.destination == MidiHub::off) return t;
+    t.kind = LiveTarget::device;
+    t.destination = in.destination;
+    t.channel = in.channel;
+    return t;
+}
+
+std::vector<std::string> CtrlrView::instanceInputs() const
+{
+    std::vector<std::string> out;
+    for (const Instance& in : instances)
+        if (!in.input.empty()) out.push_back(in.input);
+    return out;
+}

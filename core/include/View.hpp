@@ -24,6 +24,19 @@ public:
     /// @brief How the view's tab is coloured.
     virtual TabColours tabColours() const { return {}; }
 
+    /// @brief What a MIDI controller's notes play while the view is shown (see LivePlay).
+    struct LiveTarget {
+        enum Kind {
+            none,         ///< nothing of its own: the instrument shown before goes on being played
+            instrument,   ///< one of the core's engines: @ref target is a Seq1601::Target
+            device,       ///< a MIDI destination: @ref destination (MidiHub's) on @ref channel (1-16)
+            drums,        ///< the DRUMS page: the notes play the current kit tab's tracks
+        } kind = none;
+        int target = 0;
+        int destination = 0, channel = 1;
+    };
+    virtual LiveTarget liveTarget() const { return {}; }
+
     /// @brief Draw the view's content.
     /// @param pos  Top-left corner, in screen pixels.
     /// @param size Area available to the view, in pixels.

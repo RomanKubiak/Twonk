@@ -4,6 +4,7 @@
 
 #include "ChannelMixer.hpp"
 #include "EvolverLink.hpp"
+#include "LivePlay.hpp"
 
 #include "MidiHub.hpp"
 
@@ -367,7 +368,7 @@ float SettingsView::drawMidi(ImVec2 pos, float width)
 
     const float rowH = Theme::px(40.0f), gap = Theme::px(6.0f);
     const float bw = Theme::px(118.0f);
-    const float inX = at.x + width - 3.0f * bw - 2.0f * gap;      // IN: ENABLED, CONTROL, CLOCK IN
+    const float inX = at.x + width - 4.0f * bw - 3.0f * gap;      // IN: ENABLED, CONTROL, CLOCK IN, PLAY
     const float outX = inX - Theme::px(28.0f) - 2.0f * bw - gap;   // OUT: ENABLED, CLOCK
     const ImU32 label = Theme::ink(Theme::labelAlpha);
     widgets::textLeft(at, ImVec2(outX, at.y + Theme::px(22.0f)), "DEVICE", Theme::px(12.0f), label);
@@ -451,6 +452,16 @@ float SettingsView::drawMidi(ImVec2 pos, float width)
                 prefs.set(MidiHub::clockInKey, isClock ? "" : d.name);
                 changed = true;
             }
+            // PLAY: its notes play the instrument on screen (LivePlay) - on, unless it is one of
+            // the modules, until switched
+            const int ps = slotOf(d.name);
+            const std::string playPref = ps >= 0 ? prefs.get(MidiHub::deviceKey(ps, ".play")) : std::string();
+            const bool playOn = playPref.empty() ? !LivePlay::modulePort(d.name) : playPref == "1";
+            ImGui::SetCursorScreenPos(ImVec2(inX + 3.0f * (bw + gap), at.y + Theme::px(3.0f)));
+            if (widgets::button("play", "PLAY", ImVec2(bw, rowH - Theme::px(6.0f)), playOn)) {
+                const int s = claim(d.name);
+                if (s >= 0) prefs.set(MidiHub::deviceKey(s, ".play"), playOn ? "0" : "1"), changed = true;
+            }
         }
         ImGui::PopID();
         at.y += rowH + Theme::px(4.0f);
@@ -480,7 +491,7 @@ float SettingsView::drawMidi(ImVec2 pos, float width)
         hooks.midiDevicesChanged();
     note(at, width, "OUT ENABLED: in every MIDI OUT list (tracks, 303s, ROLL, 1601, CTRLR).  CLOCK OUT: it gets the transport's MIDI clock.");
     note(at, width, "The clock is timed to the audio: START (or SONG POSITION + CONTINUE, on the next 16th) when that beat is heard. A port the Evolver link clocks is not clocked twice.");
-    note(at, width, "IN ENABLED: the core listens to it.  CONTROL: its controllers move mapped parameters.  CLOCK IN: the one device MIDI sync follows.");
+    note(at, width, "IN ENABLED: the core listens to it.  CONTROL: its controllers move mapped parameters.  CLOCK IN: the one device MIDI sync follows.  PLAY: its notes, bend and mod wheel play the instrument on screen.");
     note(at, width, "The odyssey board (ODDY) and the Evolver engine on the Teensy are found by name.");
     return at.y;
 }

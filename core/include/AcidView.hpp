@@ -16,6 +16,8 @@ public:
     const char* alias() const override { return "303"; }
     TabColours tabColours() const override { return tb303.tabColours(); }
     void draw(ImVec2 pos, ImVec2 size) override;
+    /// @brief The instrument chosen along the top; of the 303s and the Pro-Ones, the one last touched.
+    LiveTarget liveTarget() const override;
 
     enum Which { tb303s, proOnes, mc202, wasp };
     void show(Which w) { which = w; }
@@ -26,4 +28,5 @@ private:
     Mc202Panel mc202Panel;
     WaspPanel waspPanel;
     Which which = tb303s;
+    int proOneFocus = 0;   ///< the Pro-One last touched
 };

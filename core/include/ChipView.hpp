@@ -22,6 +22,7 @@ public:
     ChipView(Engine& engine, Parameters& params) : engine(engine), params(params) {}
 
     const char* name() const override { return "CHIP"; }
+    LiveTarget liveTarget() const override;   ///< @brief The selected slot.
     const char* alias() const override { return "chip"; }
     /// @brief The Commodore 64's rainbow: red, orange, yellow, green, blue, in stripes across.
     TabColours tabColours() const override
