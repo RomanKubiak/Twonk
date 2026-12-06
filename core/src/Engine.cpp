@@ -117,6 +117,7 @@ struct Engine::Impl {
     std::array<ProOne, Engine::proOneCount> proOnes;              ///< the ACID page's Pro-Ones
     Mc202 mc202;                                                  ///< and its MC-202
     Additive partials;                                            ///< the DRONE page's PARTIALS
+    Wasp wasp;                                                    ///< the ACID page's Wasp
     std::array<std::atomic<MasterTap*>, 2> taps{};                ///< readers of the master
     /// The master, made here and then put on the outputs (MAIN, HEADPHONES) with the direct ones.
     std::vector<float> mainMix = std::vector<float>(65536 * 2, 0.0f);
@@ -501,6 +502,8 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
             impl->mixer.addTrack(ChannelMixer::mc202Track(), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
         if (impl->partials.render(impl->loopLeft.data(), impl->loopRight.data(), n))   // and PARTIALS
             impl->mixer.addTrack(ChannelMixer::partialsTrack(), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
+        if (impl->wasp.render(impl->loopLeft.data(), impl->loopRight.data(), n))   // and the Wasp
+            impl->mixer.addTrack(ChannelMixer::waspTrack(), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
     }
     // the audio inputs: a strip per channel, or per linked pair, each through its mixer track
     {
@@ -843,6 +846,7 @@ bool Engine::start(const Config& config)
     for (ProOne& p : impl->proOnes) p.prepare(activeSampleRate);
     impl->mc202.prepare(activeSampleRate);
     impl->partials.prepare(activeSampleRate);
+    impl->wasp.prepare(activeSampleRate);
     impl->chips.setSampleRate(activeSampleRate);
     impl->analysis.setSampleRate(activeSampleRate);
     impl->outputMeter.setSampleRate(activeSampleRate);
@@ -1052,6 +1056,7 @@ void Engine::setBusOut(int bus, int code) { impl->mixer.setBusOut(bus, code); }
 
 Mc202& Engine::mc202() { return impl->mc202; }
 Additive& Engine::partials() { return impl->partials; }
+Wasp& Engine::wasp() { return impl->wasp; }
 
 ProOne& Engine::proOne(int index)
 {
@@ -1327,6 +1332,7 @@ bool Engine::setAudioDevice(int index)
     for (ProOne& p : impl->proOnes) p.prepare(activeSampleRate);
     impl->mc202.prepare(activeSampleRate);
     impl->partials.prepare(activeSampleRate);
+    impl->wasp.prepare(activeSampleRate);
     impl->chips.setSampleRate(activeSampleRate);
     impl->outputMeter.setSampleRate(activeSampleRate);
     impl->outputLoudness.configure(activeSampleRate, activeChannels);

@@ -24,6 +24,7 @@ std::string Seq1601::targetName(int target)
         case proOne1: case proOne2: return "PRO-ONE " + std::to_string(target - proOne1 + 1);
         case mc202: return "MC-202";
         case partials: return "PARTIALS";
+        case wasp: return "WASP";
         default: return "OFF";
     }
 }

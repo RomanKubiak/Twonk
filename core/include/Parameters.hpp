@@ -55,6 +55,8 @@ enum class ParamRole {
     mc202Mix,      ///< The MC-202's strip: level, pan, mute or solo.
     partialsParam, ///< One of PARTIALS' controls ("partials.1.*").
     partialsMix,   ///< PARTIALS' strip: level, pan, mute or solo.
+    waspParam,     ///< One of the Wasp's controls ("wasp.1.*").
+    waspMix,       ///< The Wasp's strip: level, pan, mute or solo.
     tascamParam,   ///< The US-16x08's hardware: a strip's "in.N.hw.*", "tascam.*" (master, routes).
     outputRoute,   ///< Where audio leaves: "out.main", "out.phones", a strip's or bus's ".out".
     ctrlrParam,    ///< A control of a CTRLR device instance ("ctrlr.<instance>.<param>"); its index is the parameter's in the device file.

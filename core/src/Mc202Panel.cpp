@@ -63,23 +63,25 @@ void Mc202Panel::slider(int control, float x, float y0, float y1, bool green, co
     const bool narrow = label && label[0] && !label[1];   // the ENV's A D S R: close together, ticks on the left
     for (int k = 0; k <= 10; ++k) {
         const float ty = y1 - (y1 - y0) * static_cast<float>(k) / 10.0f;
-        dl->AddLine(at(x - (narrow ? 36 : 44), ty), at(x - 26, ty), ink, px(1.5f));
+        dl->AddLine(at(x - (narrow ? 32 : 44), ty), at(x - (narrow ? 22 : 26), ty), ink, px(1.5f));
         if (!narrow) dl->AddLine(at(x + 26, ty), at(x + 44, ty), ink, px(1.5f));
     }
-    dl->AddRectFilled(at(x - 22, y0 - 26), at(x + 22, y1 + 26), panelDark, px(4));
+    // the narrow ones' frame and cap thinner, so four fit their section with their ticks between
+    const float frame = narrow ? 17.0f : 22.0f, cap = narrow ? 19.0f : 24.0f;
+    dl->AddRectFilled(at(x - frame, y0 - 26), at(x + frame, y1 + 26), panelDark, px(4));
     dl->AddRectFilled(at(x - 6, y0 - 16), at(x + 6, y1 + 16), rgb(16, 16, 18), px(3));
-    ImGui::SetCursorScreenPos(at(x - 30, y0 - 40));
+    ImGui::SetCursorScreenPos(at(x - cap - 4, y0 - 40));
     ImGui::PushID(control);
-    ImGui::InvisibleButton("slider", ImVec2(px(60), px(y1 - y0 + 80)));
+    ImGui::InvisibleButton("slider", ImVec2(px(2 * cap + 8), px(y1 - y0 + 80)));
     float dy = 0.0f;
     if (ImGui::IsItemActive()) dy = ImGui::GetIO().MouseDelta.y;
     else if (const widgets::touch::Finger* f = widgets::touch::drag()) dy = f->delta.y;
     if (dy != 0.0f) { t = std::clamp(t - dy / px(y1 - y0), 0.0f, 1.0f); q->set(t); }
     ImGui::PopID();
     const float cy = y1 - (y1 - y0) * t;
-    dl->AddRectFilled(at(x - 24, cy - 36), at(x + 24, cy + 36), rgb(28, 28, 30), px(4));
-    for (int g = 0; g < 4; ++g) dl->AddLine(at(x - 20, cy - 30 + g * 6), at(x + 20, cy - 30 + g * 6), rgb(60, 60, 64), px(1.5f));
-    dl->AddRectFilled(at(x - 22, cy - 4), at(x + 22, cy + 4), green ? rgb(80, 210, 90) : rgb(255, 130, 30));
+    dl->AddRectFilled(at(x - cap, cy - 36), at(x + cap, cy + 36), rgb(28, 28, 30), px(4));
+    for (int g = 0; g < 4; ++g) dl->AddLine(at(x - cap + 4, cy - 30 + g * 6), at(x + cap - 4, cy - 30 + g * 6), rgb(60, 60, 64), px(1.5f));
+    dl->AddRectFilled(at(x - cap + 2, cy - 4), at(x + cap - 2, cy + 4), green ? rgb(80, 210, 90) : rgb(255, 130, 30));
     if (label) text(x, y0 - 50, label, 22);
 }
 
@@ -338,20 +340,21 @@ void Mc202Panel::draw(ImVec2 pos, ImVec2 size)
     slider(M::mixSaw, 900, sy0, sy1, true, "SAW");
     slider(M::mixSub, 1010, sy0, sy1, true, "SUB OSC");
     slideSwitch(M::subMode, 1080, sy0 + 20, 150, 1);
-    section(1180, 1680, "VCF");
-    slider(M::vcfFreq, 1240, sy0, sy1, false, "FREQ");
-    slider(M::vcfRes, 1340, sy0, sy1, false, "RES");
-    slider(M::vcfEnv, 1440, sy0, sy1, false, "ENV");
-    slider(M::vcfMod, 1540, sy0, sy1, false, "MOD");
-    slider(M::vcfKybd, 1640, sy0, sy1, false, "KYBD");
-    section(1680, 1760, "VCA");
-    slideSwitch(M::vcaMode, 1695, sy0 + 40, 100, 1);
-    text(1875, 34, "ENV", 30);
-    dl->AddLine(at(1768, 58), at(1990, 58), ink, px(2.0f));
-    slider(M::envA, 1808, sy0, sy1, false, "A");
-    slider(M::envD, 1863, sy0, sy1, false, "D");
-    slider(M::envS, 1918, sy0, sy1, false, "S");
-    slider(M::envR, 1972, sy0, sy1, false, "R");
+    // (each slider's ticks reach 44 either side: the sections' rules stay clear of them)
+    section(1180, 1640, "VCF");
+    slider(M::vcfFreq, 1228, sy0, sy1, false, "FREQ");
+    slider(M::vcfRes, 1318, sy0, sy1, false, "RES");
+    slider(M::vcfEnv, 1408, sy0, sy1, false, "ENV");
+    slider(M::vcfMod, 1498, sy0, sy1, false, "MOD");
+    slider(M::vcfKybd, 1588, sy0, sy1, false, "KYBD");
+    section(1640, 1744, "VCA");
+    slideSwitch(M::vcaMode, 1666, sy0 + 40, 100, 1);   // in its box, ENV / GATE to its right
+    text(1870, 34, "ENV", 30);
+    dl->AddLine(at(1752, 58), at(1990, 58), ink, px(2.0f));
+    slider(M::envA, 1790, sy0, sy1, false, "A");
+    slider(M::envD, 1848, sy0, sy1, false, "D");
+    slider(M::envS, 1906, sy0, sy1, false, "S");
+    slider(M::envR, 1964, sy0, sy1, false, "R");
 
     // --- the knobs' row ---------------------------------------------------------------------------
     dl->AddLine(at(10, 370), at(1990, 370), ink, px(2.0f));

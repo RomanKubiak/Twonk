@@ -364,6 +364,7 @@ bool App::init()
     pushDrones();
     pushMc202();
     pushPartials();
+    pushWasp();
     pushOutputs();
     pushTascam();
     tascam.start();   // finds the US-16x08 (now or when plugged in) and sends it all of this
@@ -1407,6 +1408,8 @@ void App::applyParameter(const Parameter& param)
     case ParamRole::mc202Mix:
     case ParamRole::partialsParam:
     case ParamRole::partialsMix:
+    case ParamRole::waspParam:
+    case ParamRole::waspMix:
     case ParamRole::tascamParam:
     case ParamRole::outputRoute:
         sendToEngine(param);
@@ -1453,6 +1456,10 @@ bool App::mixerStripShown(int track)
     if (ChannelMixer::isChipTrack(track)) return engine.chips().type(track - ChannelMixer::chipTrack(0)) != chip::Type::none;
     if (ChannelMixer::isProOneTrack(track)) {   // a Pro-One while it is on
         const Parameter* on = params.find("proone." + std::to_string(track - ChannelMixer::proOneTrack(0) + 1) + ".on");
+        return on && on->boolValue();
+    }
+    if (ChannelMixer::isWaspTrack(track)) {   // the Wasp while it is on
+        const Parameter* on = params.find("wasp.1.on");
         return on && on->boolValue();
     }
     if (ChannelMixer::isPartialsTrack(track)) {   // PARTIALS while it is on
@@ -1692,6 +1699,13 @@ void App::sendToEngine(const Parameter& param)
     case ParamRole::partialsMix:
         updateTrackMix();
         break;
+    case ParamRole::waspParam:
+        pushWasp();
+        updateTrackMix();   // switched on or off: its strip shows or hides
+        break;
+    case ParamRole::waspMix:
+        updateTrackMix();
+        break;
     case ParamRole::tascamParam:
         pushTascam();
         break;
@@ -1858,6 +1872,22 @@ void App::registerMixerParameters(int tracks)
         params.add(p + ".on", "Power", ParamKind::boolean, 0, 1, 1, 0, ParamRole::partialsParam, 0);
         for (int k = 0; k < Additive::knobCount; ++k)
             params.add(p + "." + Additive::spec(k).key, Additive::spec(k).name, ParamKind::real, 0, 1, 0.005f, Additive::spec(k).def, ParamRole::partialsParam, 0);
+    }
+    {   // the Wasp: a strip and its panel's controls
+        mixerTracks.push_back(ChannelMixer::waspTrack());
+        const std::string p = mixerTrackOwner(ChannelMixer::waspTrack());
+        params.add(p + ".level", "Level", ParamKind::real, -60, 6, 0.5f, 0, ParamRole::waspMix, 0);
+        params.add(p + ".pan", "Pan", ParamKind::real, -1, 1, 0.02f, 0, ParamRole::waspMix, 0);
+        params.add(p + ".mute", "Mute", ParamKind::boolean, 0, 1, 1, 0, ParamRole::waspMix, 0);
+        params.add(p + ".solo", "Solo", ParamKind::boolean, 0, 1, 1, 0, ParamRole::waspMix, 0);
+        params.add(p + ".on", "Power", ParamKind::boolean, 0, 1, 1, 0, ParamRole::waspParam, 0);
+        for (int c = 0; c < Wasp::controlCount; ++c) {
+            const Wasp::Spec& sp = Wasp::spec(c);
+            if (sp.positions > 0)
+                params.add(p + "." + sp.key, sp.name, ParamKind::integer, 0, static_cast<float>(sp.positions - 1), 1, sp.def, ParamRole::waspParam, 0);
+            else
+                params.add(p + "." + sp.key, sp.name, ParamKind::real, 0, 1, 0.005f, sp.def, ParamRole::waspParam, 0);
+        }
     }
     {   // the MC-202: a strip, the panel's controls, CH-2's MIDI OUT
         mixerTracks.push_back(ChannelMixer::mc202Track());
@@ -2334,6 +2364,17 @@ void App::pushPartials()
         if (const Parameter* v = params.find(std::string("partials.1.") + Additive::spec(k).key)) a.set(k, v->value());
 }
 
+void App::pushWasp()
+{
+    Wasp& w = engine.wasp();
+    if (const Parameter* on = params.find("wasp.1.on")) {
+        if (w.on.load() && !on->boolValue()) w.allNotesOff();
+        w.on.store(on->boolValue(), std::memory_order_relaxed);
+    }
+    for (int c = 0; c < Wasp::controlCount; ++c)
+        if (const Parameter* v = params.find(std::string("wasp.1.") + Wasp::spec(c).key)) w.set(c, v->value());
+}
+
 void App::mc202Out()
 {
     // CH-2 (or CH-1, swapped): each note at the moment its frame is heard, on its MIDI OUT
@@ -2684,6 +2725,16 @@ void App::attachSettings()
         if (status == 0x90 && d2 > 0) m.noteOn(d1, d2);
         else if (status == 0x80 || status == 0x90) m.noteOff(d1);
     });
+    // the Wasp: notes on any channel play it (velocity has no say: it had none), the bend bends it
+    midiHub.setInternal(MidiHub::waspOut, [this](const unsigned char* bytes, std::size_t count) {
+        if (count < 2) return;
+        const int status = bytes[0] & 0xf0, d1 = bytes[1], d2 = count >= 3 ? bytes[2] : 0;
+        Wasp& w = engine.wasp();
+        if (status == 0x90 && d2 > 0) w.noteOn(d1, d2);
+        else if (status == 0x80 || status == 0x90) w.noteOff(d1);
+        else if (status == 0xe0) w.midiBend.store(static_cast<float>((d2 << 7 | d1) - 8192) / 8192.0f, std::memory_order_relaxed);
+        else if (status == 0xb0 && (d1 == 123 || d1 == 120)) w.allNotesOff();
+    });
     midiHub.setInternal(MidiHub::chip, [this](const unsigned char* bytes, std::size_t count) {
         if (count < 3) return;
         const int slot = (bytes[0] & 0x0f) % ChipRack::slots, status = bytes[0] & 0xf0;
@@ -3002,6 +3053,7 @@ std::pair<int, int> hubTarget(int target)
     if (target >= Seq1601::proOne1 && target <= Seq1601::proOne2) return {MidiHub::proOneOut, target - Seq1601::proOne1};
     if (target == Seq1601::mc202) return {MidiHub::mc202Out, 0};
     if (target == Seq1601::partials) return {MidiHub::droneOut, Engine::droneCount + 1};
+    if (target == Seq1601::wasp) return {MidiHub::waspOut, 0};
     return {-1, 0};
 }
 }  // namespace

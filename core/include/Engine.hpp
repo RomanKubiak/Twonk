@@ -4,6 +4,7 @@
 #include "Drone.hpp"
 #include "Additive.hpp"
 #include "Mc202.hpp"
+#include "Wasp.hpp"
 #include "ProOne.hpp"
 #include "Swarmatron.hpp"
 #include "ModEngine.hpp"
@@ -163,6 +164,7 @@ public:
     void setOutputGain(int channel, float gain);
     static constexpr int proOneCount = 2;   ///< the ACID page's Pro-Ones (mixer tracks ChannelMixer::proOneTrack)
     ProOne& proOne(int index);
+    Wasp& wasp();     ///< the ACID page's Wasp (mixer track ChannelMixer::waspTrack)
     Mc202& mc202();   ///< the ACID page's MC-202 (mixer track ChannelMixer::mc202Track)
     Additive& partials();   ///< the DRONE page's additive synth (mixer track ChannelMixer::partialsTrack)
     /// @brief The CHIP page's slots.
