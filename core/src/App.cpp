@@ -3251,6 +3251,9 @@ void App::liveFrame()
     const View::LiveTarget shown = menuBar.current().liveTarget();
     if (shown.kind != View::LiveTarget::none) liveShown = shown;
     livePlay.setRoute(liveRoute(liveShown));
+    // a controller's knobs, delivered to a device CTRLR shows: its controls follow (not sent again)
+    for (const LivePlay::Forwarded& f : livePlay.takeForwarded())
+        ctrlrView.forwarded(f.destination, f.channel, {f.bytes[0], f.bytes[1], f.bytes[2]});
     live::setShown(liveShown);
 
     if (++liveListenAge > 120) {   // every two seconds or so: the inputs, less those spoken for

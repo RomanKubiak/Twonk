@@ -43,6 +43,7 @@ struct LivePlay::Impl {
     Route current;
     std::map<int, Route> held;   // note -> where its start went (one per note: the last)
     std::vector<Queued> queue;
+    std::vector<Forwarded> forwarded;
     std::atomic<long long> lastNoteNs{0};
 
     struct Port {
@@ -104,6 +105,13 @@ struct LivePlay::Impl {
             // program changes stay with the instrument's own pickers
         } else {
             deliver(current, m.data(), n);   // bend, mod wheel, pedals, aftertouch
+            if (status == 0xb0 && current.kind == Route::hub && forwarded.size() < 4096) {
+                Forwarded f;
+                f.destination = current.destination;
+                f.channel = current.channel;
+                f.bytes = {m[0], m[1], m[2]};
+                forwarded.push_back(f);
+            }
             if (status == 0xe0) live::setBend(m[2] << 7 | m[1]);
             else if (status == 0xb0 && m[1] == 1) live::setMod(m[2]);
             else if (status == 0xb0 && (m[1] == 123 || m[1] == 120)) live::allOff();
@@ -200,6 +208,14 @@ std::vector<LivePlay::Queued> LivePlay::take()
     std::lock_guard<std::mutex> g(impl->lock);
     std::vector<Queued> out;
     out.swap(impl->queue);
+    return out;
+}
+
+std::vector<LivePlay::Forwarded> LivePlay::takeForwarded()
+{
+    std::lock_guard<std::mutex> g(impl->lock);
+    std::vector<Forwarded> out;
+    out.swap(impl->forwarded);
     return out;
 }
 

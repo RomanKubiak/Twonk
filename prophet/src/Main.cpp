@@ -158,7 +158,14 @@ int main() {
         {
             std::uint8_t m[3];
             int n = 0;
-            for (int i = 0; i < 16 && prophet::panel::takeMidi(m, n); ++i) panelParser.feed(m, static_cast<std::size_t>(n));
+            for (int i = 0; i < 16 && prophet::panel::takeMidi(m, n); ++i) {
+                panelParser.feed(m, static_cast<std::size_t>(n));
+                // parameters transmit: the core's panel learns what was edited here, the joystick
+                // (by hand, or the recorder playing) and the program too (its NRPNs and changes only)
+                const std::uint8_t kind = m[0] & 0xF0;
+                if ((controller.settings().midiParams & 2) && (kind == 0xB0 || kind == 0xC0) && prophet::usbmidi::room() >= static_cast<std::size_t>(n))
+                    prophet::usbmidi::write(m, static_cast<std::size_t>(n));
+            }
         }
 #endif
         const std::uint32_t now = to_ms_since_boot(get_absolute_time());

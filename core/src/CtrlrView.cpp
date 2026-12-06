@@ -2,6 +2,7 @@
 #include "Widgets/Keyboard.hpp"
 #include "Widgets/Touch.hpp"
 
+#include "LivePlay.hpp"
 #include "MidiHub.hpp"
 #include "MidiNames.hpp"
 #include "RtMidi.h"
@@ -272,6 +273,7 @@ void CtrlrView::send(Instance& in, int param, int value)
     if (!devices[static_cast<std::size_t>(in.device)]->messages(param, value, in.channel, messages, &error))
         lastError = error;
     for (const auto& m : messages) hub.send(in.destination, m);
+    if (!messages.empty()) in.sentAt[param] = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 
 void CtrlrView::sendAll(Instance& in)
@@ -495,7 +497,7 @@ void CtrlrView::draw(ImVec2 pos, ImVec2 size)
                                 [&items](int i) { return i == 0 ? std::string("MIDI IN OFF") : "IN " + MidiHub::displayName(items[static_cast<std::size_t>(i)]); },
                                 ImVec2(Theme::px(210.0f), ctlH))) {
                 in.input = items[static_cast<std::size_t>(pick)];
-                in.nrpn[0] = in.nrpn[1] = -1;
+                for (auto& n : in.nrpn) n[0] = n[1] = -1;
                 touched();
             }
             x += Theme::px(210.0f) + gap * 2.0f;
@@ -1444,25 +1446,51 @@ void CtrlrView::pollInputs()
                 break;
             }
             if (message.empty()) break;
-            for (int i = 0; i < static_cast<int>(instances.size()); ++i)
-                if (instances[static_cast<std::size_t>(i)].input == port) receive(i, message);
+            for (int i = 0; i < static_cast<int>(instances.size()); ++i) {
+                const Instance& in = instances[static_cast<std::size_t>(i)];
+                if (in.input == port) receive(i, message, inputIsDevice(in) ? Origin::device : Origin::controller);
+            }
         }
     }
 }
 
-void CtrlrView::received(int index, int param, int value)
+bool CtrlrView::inputIsDevice(const Instance& in) const
+{
+    if (in.input.empty()) return false;
+    const std::string out = in.destination == MidiHub::off ? std::string() : hub.portOf(in.destination);
+    return (!out.empty() && samePort(out, in.input)) || LivePlay::modulePort(in.input) || LivePlay::modulePort(MidiHub::displayName(in.input));
+}
+
+void CtrlrView::received(int index, int param, int value, Origin origin)
 {
     Instance& in = instances[static_cast<std::size_t>(index)];
     const ctrlr::Param& info = devices[static_cast<std::size_t>(in.device)]->params[static_cast<std::size_t>(param)];
     value = std::clamp(value, info.min, info.max);
     Parameter& q = *in.params[static_cast<std::size_t>(param)];
     if (q.intValue() == value) return;
-    in.received[param] = value;
+    if (origin == Origin::device) {   // the device's echo of what went to it a moment ago: older than what is here
+        const auto s = in.sentAt.find(param);
+        if (s != in.sentAt.end() && seconds() - s->second < 0.25) return;
+    }
+    if (origin == Origin::controller) in.received.erase(param);   // a controller's: on to the device
+    else in.received[param] = value;                             // there already
     q.set(static_cast<float>(value));
     in.touchedParam = param, in.display[1].clear();
 }
 
-void CtrlrView::receive(int index, const std::vector<unsigned char>& m)
+void CtrlrView::forwarded(int destination, int channel, const std::vector<unsigned char>& m)
+{
+    if (m.empty() || (m[0] & 0xF0) != 0xB0) return;
+    for (int i = 0; i < static_cast<int>(instances.size()); ++i) {
+        const Instance& in = instances[static_cast<std::size_t>(i)];
+        if (in.destination != destination || in.channel - 1 != channel) continue;
+        std::vector<unsigned char> own = m;   // on the instance's channel, as the route sent it
+        own[0] = static_cast<unsigned char>(0xB0 | (channel & 15));
+        receive(i, own, Origin::forwarded);
+    }
+}
+
+void CtrlrView::receive(int index, const std::vector<unsigned char>& m, Origin origin)
 {
     Instance& in = instances[static_cast<std::size_t>(index)];
     const ctrlr::Device& d = *devices[static_cast<std::size_t>(in.device)];
@@ -1487,28 +1515,33 @@ void CtrlrView::receive(int index, const std::vector<unsigned char>& m)
             if (v < d.banks && in.bank != v) in.bank = v, touched();
             return;
         }
-        if (cc == 99 || cc == 101) in.nrpn[0] = v, in.rpn = cc == 101;
-        else if (cc == 98 || cc == 100) in.nrpn[1] = v, in.rpn = cc == 100;
-        else if ((cc == 6 || cc == 38) && in.nrpn[0] >= 0 && in.nrpn[1] >= 0) {
-            const int number = in.nrpn[0] * 128 + in.nrpn[1];
-            const ctrlr::Type type = in.rpn ? ctrlr::Type::rpn : ctrlr::Type::nrpn;
+        int* nrpn = in.nrpn[static_cast<int>(origin)];
+        bool& rpn = in.rpn[static_cast<int>(origin)];
+        if (cc == 99 || cc == 101) nrpn[0] = v, rpn = cc == 101;
+        else if (cc == 98 || cc == 100) nrpn[1] = v, rpn = cc == 100;
+        else if ((cc == 6 || cc == 38) && nrpn[0] >= 0 && nrpn[1] >= 0) {
+            const int number = nrpn[0] * 128 + nrpn[1];
+            const ctrlr::Type type = rpn ? ctrlr::Type::rpn : ctrlr::Type::nrpn;
             each([&](int p, const ctrlr::Param& info) {
                 if (info.type != type || info.number != number) return;
                 const int now = in.params[static_cast<std::size_t>(p)]->intValue();
-                if (cc == 6) received(index, p, info.max > 127 ? (v << 7) | (now & 127) : v);
-                else received(index, p, (now & ~127) | v);
+                if (cc == 6) received(index, p, info.max > 127 ? (v << 7) | (now & 127) : v, origin);
+                else received(index, p, (now & ~127) | v, origin);
             });
             return;
         }
         each([&](int p, const ctrlr::Param& info) {
             const int now = in.params[static_cast<std::size_t>(p)]->intValue();
-            if (info.type == ctrlr::Type::cc && info.number == cc) received(index, p, v);
-            else if (info.type == ctrlr::Type::cc14 && info.number == cc) received(index, p, (v << 7) | (now & 127));
-            else if (info.type == ctrlr::Type::cc14 && info.number + 32 == cc) received(index, p, (now & ~127) | v);
+            if (info.type == ctrlr::Type::cc && info.number == cc) received(index, p, v, origin);
+            else if (info.type == ctrlr::Type::cc14 && info.number == cc) received(index, p, (v << 7) | (now & 127), origin);
+            else if (info.type == ctrlr::Type::cc14 && info.number + 32 == cc) received(index, p, (now & ~127) | v, origin);
         });
     } else if ((status & 0xF0) == 0xC0 && m.size() >= 2) {
-        if (in.program && in.program->intValue() != m[1]) in.receivedProgram = m[1], in.program->set(static_cast<float>(m[1]));
-        runHook(index, d.onProgramIn, m[1]);
+        if (in.program && in.program->intValue() != m[1]) {
+            if (origin != Origin::controller) in.receivedProgram = m[1];   // a controller's goes on to the device
+            in.program->set(static_cast<float>(m[1]));
+        }
+        if (origin == Origin::device) runHook(index, d.onProgramIn, m[1]);
     }
 }
 

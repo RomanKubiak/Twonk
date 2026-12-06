@@ -49,6 +49,9 @@ public:
     LiveTarget liveTarget() const override;
     /// @brief The ports the instances read their device's own MIDI from (not a controller's).
     std::vector<std::string> instanceInputs() const;
+    /// @brief A controller's message the live route delivered to @p destination on @p channel
+    ///        (0-15): the instances there show what it changed, without sending it again.
+    void forwarded(int destination, int channel, const std::vector<unsigned char>& message);
     const char* alias() const override { return "ctrlr"; }
     TabColours tabColours() const override { return {{IM_COL32(232, 118, 40, 255), IM_COL32(150, 150, 146, 255), IM_COL32(60, 130, 230, 255)}, 3}; }
     void draw(ImVec2 pos, ImVec2 size) override;
@@ -110,11 +113,12 @@ private:
         int look = 0;                       ///< into the device's looks
         int preset = 0;                     ///< the preset its picker shows
         int bank = 0;                       ///< the program bank (when the device has banks)
-        std::string input;                  ///< MIDI IN: the port the device's own MIDI comes in on, "" for none
+        std::string input;                  ///< MIDI IN: the device's own port, or a controller's, "" for none
         std::map<int, int> received;        ///< values the device reported, not to be sent back to it
+        std::map<int, double> sentAt;       ///< when each parameter last went to the device (seconds)
         int receivedProgram = -1;           ///< likewise its Program Change
-        int nrpn[2] = {-1, -1};             ///< the (N)RPN being addressed by the device: MSB, LSB
-        bool rpn = false;                   ///< ... and whether it is an RPN
+        int nrpn[3][2] = {{-1, -1}, {-1, -1}, {-1, -1}};   ///< the (N)RPN each origin addresses: MSB, LSB
+        bool rpn[3] = {false, false, false};               ///< ... and whether it is an RPN
     };
     /// @brief An open MIDI IN port, read every frame for the instances listening to it.
     struct Input {
@@ -132,10 +136,18 @@ private:
     void sendAll(Instance& in);
     /// @brief Read the MIDI IN ports the instances listen to (every frame).
     void pollInputs();
-    /// @brief A message from instance @p index's MIDI IN: values, program, its hooks.
-    void receive(int index, const std::vector<unsigned char>& message);
-    /// @brief Parameter @p param of instance @p index to @p value as the device reported it.
-    void received(int index, int param, int value);
+    /// @brief Where a message for an instance came from, which decides whether its change goes
+    ///        on to the device: the device's own (shown, never sent back, and a value it reports
+    ///        just after one went to it is its echo of an older one: left alone), a controller
+    ///        on its MIDI IN (shown and sent on), or a controller whose message the live route
+    ///        already delivered (shown only).
+    enum class Origin { device, controller, forwarded };
+    /// @brief A message from instance @p index's MIDI IN (or the live route): values, program, its hooks.
+    void receive(int index, const std::vector<unsigned char>& message, Origin origin = Origin::device);
+    /// @brief Parameter @p param of instance @p index to @p value, from @p origin.
+    void received(int index, int param, int value, Origin origin = Origin::device);
+    /// @brief Whether instance @p in's MIDI IN is the device itself (its MIDI OUT's port, or a module).
+    bool inputIsDevice(const Instance& in) const;
     /// @brief The MIDI input ports there are (listed again every 2 s), the app's own left out.
     const std::vector<std::string>& inputPorts();
     void loadState();

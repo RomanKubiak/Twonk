@@ -64,6 +64,14 @@ public:
     std::vector<std::string> ports() const;
     /// @brief The messages for the control thread since the last call.
     std::vector<Queued> take();
+    /// @brief A controller's control change delivered to a hub destination, for the page that
+    ///        shows that device (CTRLR) to show it too.
+    struct Forwarded {
+        int destination = 0, channel = 0;   ///< channel 0-15
+        std::array<unsigned char, 3> bytes{};
+    };
+    /// @brief The control changes delivered to hub destinations since the last call. UI thread.
+    std::vector<Forwarded> takeForwarded();
     /// @brief Seconds since a note last came in (large when none has).
     double sinceNote() const;
 
