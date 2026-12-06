@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Widgets/Keyboard.hpp"
+
 #include "Tb303.hpp"
 #include "View.hpp"
 
@@ -73,6 +75,7 @@ private:
     int played = 0;                       ///< see liveVoice()
     int page = 0;                         ///< narrow screen: 0 SEQ, 1 CONTROLS, 2 MODS
     std::array<int, voices> selected{};   ///< each voice's step being written
+    std::array<widgets::Keyboard, voices> keys{};   ///< each voice's keyboard
     std::array<int, voices> view{};       ///< each voice's sequencer view: 0 STEPS, 1 RANDOM
     Tb303Bank* bank = nullptr;            ///< see setBank
     bool haveClip = false;                ///< a pattern has been copied

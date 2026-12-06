@@ -1,4 +1,5 @@
 #include "SynthView.hpp"
+#include "LiveKeys.hpp"
 
 #include "Prefs.hpp"
 #include "SynthPresets.hpp"
@@ -682,6 +683,7 @@ void SynthView::drawRoll(ImVec2 pos, ImVec2 size)
     const int playing = player.currentStep(voice);
 
     // --- rows ---------------------------------------------------------------
+    const bool livePlayed = live::playing(liveTarget());   // a MIDI controller's notes light the keys
     for (int r = 0; r < rows; ++r) {
         const int pitch = topPitch - r;
         if (pitch < SynthPattern::lowestPitch || pitch > SynthPattern::highestPitch) continue;
@@ -693,8 +695,9 @@ void SynthView::drawRoll(ImVec2 pos, ImVec2 size)
         const bool black = isBlackKey(pitch);
         // A keyboard reads the right way round only if the black keys are the
         // dark ones: ink is the foreground, so they take the heavier alpha.
+        const bool liveHeld = livePlayed && live::held(pitch);
         draw->AddRectFilled(ImVec2(pos.x, y + 1.0f), ImVec2(pos.x + keyW - 2.0f, y + rowH - 1.0f),
-                            Theme::ink(black ? Theme::enabledAlpha : Theme::idleAlpha),
+                            liveHeld ? Theme::accent(1.0f) : Theme::ink(black ? Theme::enabledAlpha : Theme::idleAlpha),
                             Theme::px(2.0f));
         widgets::textCentered(ImVec2(pos.x, y), ImVec2(pos.x + keyW - 2.0f, y + rowH), name,
                               Theme::baseFontSize * 0.58f,

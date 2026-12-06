@@ -49,4 +49,5 @@ private:
     float scale = 1.0f;
     ImDrawList* dl = nullptr;
     float bendHeld = 0.0f;
+    bool bendTouched = false;   ///< the pitch wheel is held on the screen (else MIDI moves it)
 };

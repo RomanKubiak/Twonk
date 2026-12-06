@@ -4,6 +4,9 @@
 #include "Parameters.hpp"
 #include "Theme.hpp"
 #include "Widgets.hpp"
+#include "LiveKeys.hpp"
+#include "Seq1601.hpp"
+#include "Widgets/Keyboard.hpp"
 #include "Widgets/Knob.hpp"
 #include "imgui_internal.h"
 
@@ -522,80 +525,34 @@ void EvolverView::draw(ImVec2 pos, ImVec2 size)
 
 void EvolverView::drawKeyboard(ImVec2 pos, ImVec2 size, float s)
 {
-    ImDrawList* d = ImGui::GetWindowDrawList();
-    // the two wheels: pitch springs back to the middle, modulation stays where it is left
+    // the two wheels: pitch springs back to the middle, modulation stays where it is left; a MIDI
+    // controller playing this unit moves them too
+    View::LiveTarget me;
+    me.kind = View::LiveTarget::instrument;
+    me.target = Seq1601::evoA + unit;
+    const bool bent = live::follow(follow, me, &pitchWheel, &modWheel);
     const float wheelW = 44.0f * s, gap = 14.0f * s;
-    const auto wheel = [&](const char* id, float x, float& v, bool spring, const char* label) {
-        const ImVec2 w0(x, pos.y), w1(x + wheelW, pos.y + size.y - 18.0f * s);
-        d->AddRectFilled(w0, w1, IM_COL32(20, 20, 26, 255), 6.0f * s);
-        ImGui::SetCursorScreenPos(w0);
-        ImGui::InvisibleButton(id, ImVec2(w1.x - w0.x, w1.y - w0.y));
-        bool moved = false;
-        if (ImGui::IsItemActive()) {
-            const float nv = std::clamp(1.0f - (ImGui::GetIO().MousePos.y - w0.y) / (w1.y - w0.y), 0.0f, 1.0f);
-            moved = std::fabs(nv - v) > 0.004f;
-            v = nv;
-        } else if (spring && v != 0.5f) {
-            v = 0.5f;
-            moved = true;
-        }
-        const float wy = w1.y - v * (w1.y - w0.y);
-        for (int r = -4; r <= 4; ++r) {   // the wheel's ridges, passing under the slot
-            const float ry = wy + static_cast<float>(r) * 9.0f * s;
-            if (ry > w0.y + 4.0f * s && ry < w1.y - 4.0f * s)
-                d->AddLine(ImVec2(w0.x + 6.0f * s, ry), ImVec2(w1.x - 6.0f * s, ry), r == 0 ? IM_COL32(200, 200, 210, 255) : IM_COL32(70, 70, 80, 255),
-                           r == 0 ? 3.0f * s : 1.5f * s);
-        }
-        widgets::textCentered(ImVec2(w0.x - 10.0f * s, w1.y + 2.0f * s), ImVec2(w1.x + 10.0f * s, w1.y + 16.0f * s), label, 10.0f * s, IM_COL32(242, 244, 255, 255));
-        return moved;
-    };
-    if (wheel("pitch", pos.x, pitchWheel, true, "Pitch")) {
+    if (widgets::wheel("pitch", pos, ImVec2(wheelW, size.y), pitchWheel, !bent, "Pitch")) {
         const int bend = std::clamp(static_cast<int>(pitchWheel * 16383.0f), 0, 16383);
         link.sendShort(unit, 0xE0, bend & 0x7F, bend >> 7);
     }
-    if (wheel("modwheel", pos.x + wheelW + gap, modWheel, false, "Mod"))
+    if (widgets::wheel("modwheel", ImVec2(pos.x + wheelW + gap, pos.y), ImVec2(wheelW, size.y), modWheel, false, "Mod"))
         link.sendShort(unit, 0xB0, 1, static_cast<int>(modWheel * 127.0f));
 
     // three octaves and a top C, from C2
     const float kx = pos.x + 2.0f * (wheelW + gap) + gap;
-    const float kw = pos.x + size.x - kx;
-    constexpr int firstNote = 36, whites = 22;
-    const float whiteW = kw / static_cast<float>(whites);
-    const float keyH = size.y;
-    static constexpr int whiteSteps[7] = {0, 2, 4, 5, 7, 9, 11};
-    static constexpr bool blackAfter[7] = {true, true, false, true, true, true, false};
-    int pressed = -1;
-    ImGui::SetCursorScreenPos(ImVec2(kx, pos.y));
-    ImGui::InvisibleButton("keys", ImVec2(kw, keyH));
-    if (ImGui::IsItemActive()) {   // which key the finger is on: a black key first, it sits on top
-        const ImVec2 m = ImGui::GetIO().MousePos;
-        const int w = std::clamp(static_cast<int>((m.x - kx) / whiteW), 0, whites - 1);
-        pressed = firstNote + (w / 7) * 12 + whiteSteps[w % 7];
-        if (m.y < pos.y + keyH * 0.62f) {
-            const float within = (m.x - kx) / whiteW - static_cast<float>(w);
-            if (within > 0.68f && blackAfter[w % 7] && w < whites - 1) pressed += 1;
-            else if (within < 0.32f && w > 0 && blackAfter[(w - 1) % 7]) pressed -= 1;
-        }
-    }
+    keys.low = 36;
+    keys.high = 72;
+    const widgets::KeyboardResult r = widgets::keyboard("keys", ImVec2(kx, pos.y), ImVec2(pos.x + size.x - kx, size.y), keys,
+                                                        live::playing(me) ? live::heldNotes() : std::bitset<128>());
+    const int pressed = keys.pointer;
+    (void)r;
     if (pressed != heldKey) {   // a slide from key to key plays legato, as a mono synth wants
         if (pressed >= 0)
             link.sendShort(unit, 0x90, pressed, 100);
         if (heldKey >= 0)
             link.sendShort(unit, 0x80, heldKey, 0);
         heldKey = pressed;
-    }
-    for (int w = 0; w < whites; ++w) {
-        const int note = firstNote + (w / 7) * 12 + whiteSteps[w % 7];
-        const ImVec2 a(kx + static_cast<float>(w) * whiteW + 1.0f, pos.y), b(kx + static_cast<float>(w + 1) * whiteW - 1.0f, pos.y + keyH);
-        d->AddRectFilled(a, b, note == heldKey ? IM_COL32(200, 210, 240, 255) : IM_COL32(246, 246, 240, 255), 3.0f * s, ImDrawFlags_RoundCornersBottom);
-    }
-    for (int w = 0; w < whites - 1; ++w) {
-        if (!blackAfter[w % 7])
-            continue;
-        const int note = firstNote + (w / 7) * 12 + whiteSteps[w % 7] + 1;
-        const float cx = kx + static_cast<float>(w + 1) * whiteW;
-        const ImVec2 a(cx - whiteW * 0.32f, pos.y), b(cx + whiteW * 0.32f, pos.y + keyH * 0.62f);
-        d->AddRectFilled(a, b, note == heldKey ? IM_COL32(70, 80, 120, 255) : IM_COL32(16, 16, 18, 255), 2.0f * s, ImDrawFlags_RoundCornersBottom);
     }
 }
 

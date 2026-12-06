@@ -1,6 +1,7 @@
 #pragma once
 
 #include "imgui.h"
+#include "Widgets/Keyboard.hpp"
 
 class Engine;
 class Parameter;
@@ -40,4 +41,5 @@ private:
     ImDrawList* dl = nullptr;
     int octave = 0;      ///< the keyboard's shift, -1..1
     int heldKey = -1;    ///< the on-screen key held
+    widgets::Keyboard keys;   ///< its range
 };

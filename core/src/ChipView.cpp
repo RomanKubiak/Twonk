@@ -1,5 +1,8 @@
 #include "ChipView.hpp"
 
+#include "LiveKeys.hpp"
+#include "Widgets/Keyboard.hpp"
+
 #include "Seq1601.hpp"
 
 #include "Engine.hpp"
@@ -223,56 +226,18 @@ void ChipView::drawKeys(ImVec2 pos, ImVec2 size)
     ImGui::SetCursorScreenPos(ImVec2(in.x, in.y));
     if (widgets::choiceRange("octave", "OCTAVE", oct, 1, 7, "OCT %d", ImVec2(ctlW, Theme::px(44.0f)))) octave = oct;
 
-    // two octaves and a C, from the octave chosen
-    const ImVec2 k0(in.x + ctlW + gap, in.y), k1(in.z, in.w);
-    constexpr int whites = 15;
-    const float ww = (k1.x - k0.x) / whites;
-    static constexpr int whiteSemis[7] = {0, 2, 4, 5, 7, 9, 11};
-    static constexpr int blackAfter[5] = {0, 1, 3, 4, 5};   // the white key a black one follows
-    static constexpr int blackSemis[5] = {1, 3, 6, 8, 10};
-    const int base = (octave + 1) * 12;
-    ImGui::SetCursorScreenPos(k0);
-    ImGui::InvisibleButton("keys", ImVec2(k1.x - k0.x, k1.y - k0.y));
-    const bool down = ImGui::IsItemActive();
-    const ImVec2 m = ImGui::GetIO().MousePos;
-    int hit = -1;
-    if (down) {
-        const float bh = (k1.y - k0.y) * 0.6f;
-        for (int o = 0; o < 3 && hit < 0; ++o)
-            for (int b = 0; b < 5 && hit < 0 && o * 7 + blackAfter[b] < whites - 1; ++b) {
-                const float bx = k0.x + (o * 7 + blackAfter[b] + 1) * ww - ww * 0.3f;
-                if (m.x >= bx && m.x < bx + ww * 0.6f && m.y < k0.y + bh) hit = base + o * 12 + blackSemis[b];
-            }
-        if (hit < 0) {
-            const int wi = std::clamp(static_cast<int>((m.x - k0.x) / ww), 0, whites - 1);
-            hit = base + (wi / 7) * 12 + whiteSemis[wi % 7];
-        }
-    }
+    // two octaves and a C, from the octave chosen; a MIDI controller playing the slot lights its keys
+    keys.low = (octave + 1) * 12;
+    keys.high = keys.low + 24;
+    widgets::keyboard("keys", ImVec2(in.x + ctlW + gap, in.y), ImVec2(in.z - in.x - ctlW - gap, in.w - in.y), keys,
+                      live::playing(liveTarget()) ? live::heldNotes() : std::bitset<128>());
+    const int hit = keys.pointer;
     ChipRack& rack = engine.chips();
     if (hit != held) {
         if (held >= 0) rack.note(slot, held, 0);
         if (hit >= 0) rack.note(slot, hit, 110);
         held = hit;
     }
-    ImDrawList* d = ImGui::GetWindowDrawList();
-    for (int wi = 0; wi < whites; ++wi) {
-        const int note = base + (wi / 7) * 12 + whiteSemis[wi % 7];
-        const ImVec2 a(k0.x + wi * ww, k0.y), b(k0.x + (wi + 1) * ww - Theme::px(2.0f), k1.y);
-        d->AddRectFilled(a, b, note == held ? chipColour : IM_COL32(236, 234, 228, 255), Theme::px(3.0f));
-        if (wi % 7 == 0) {
-            char c[8];
-            std::snprintf(c, sizeof c, "C%d", octave + wi / 7);
-            widgets::textCentered(ImVec2(a.x, b.y - Theme::px(22.0f)), ImVec2(b.x, b.y), c, Theme::px(11.0f), IM_COL32(60, 60, 60, 255));
-        }
-    }
-    for (int o = 0; o < 3; ++o)
-        for (int b = 0; b < 5; ++b) {
-            if (o * 7 + blackAfter[b] >= whites - 1) continue;
-            const int note = base + o * 12 + blackSemis[b];
-            const float bx = k0.x + (o * 7 + blackAfter[b] + 1) * ww - ww * 0.3f;
-            d->AddRectFilled(ImVec2(bx, k0.y), ImVec2(bx + ww * 0.6f, k0.y + (k1.y - k0.y) * 0.6f), note == held ? chipColour : IM_COL32(30, 30, 34, 255),
-                             Theme::px(3.0f));
-        }
 }
 
 View::LiveTarget ChipView::liveTarget() const

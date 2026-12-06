@@ -1,5 +1,8 @@
 #pragma once
 
+#include "LiveKeys.hpp"
+#include "Widgets/Keyboard.hpp"
+
 #include "CtrlrDevice.hpp"
 #include "View.hpp"
 
@@ -96,6 +99,8 @@ private:
         int octave = 2;                     ///< its keyboard
         std::bitset<128> held;              ///< the keys down on it: the pointer and every other finger (a chord)
         float pitch = 0.5f, mod = 0.0f;     ///< its wheels
+        widgets::Keyboard keys, frontKeys;  ///< the keyboard under the panel, the one in its front panel
+        live::Follow follow;                ///< the wheels following a MIDI controller
         std::map<std::string, int> vars;    ///< the panel's state (the device file's "vars")
         std::map<std::string, Override> overrides;
         std::string display[2];             ///< what hooks wrote on the LCD
@@ -153,6 +158,10 @@ private:
     ///        then ons for the new ones (a poly chain frees its voices before it takes more).
     void setHeld(Instance& in, const std::bitset<128>& want, int velocity);
     void drawKeyboard(Instance& in, ImVec2 pos, ImVec2 size, ImU32 accent);
+    /// @brief What a MIDI controller playing @p in (its destination and channel) would be.
+    static LiveTarget instanceTarget(const Instance& in);
+    /// @brief The keys a MIDI controller holds, when it plays @p in.
+    std::bitset<128> liveLit(const Instance& in) const;
     /// @brief Parameter @p param of instance @p index as its display shows @p value.
     std::string textOf(int index, int param, int value);
     /// @brief Load preset @p preset of the instance's device into instance @p index.

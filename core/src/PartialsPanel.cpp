@@ -5,6 +5,9 @@
 #include "Parameters.hpp"
 #include "Theme.hpp"
 #include "Widgets.hpp"
+#include "LiveKeys.hpp"
+#include "Seq1601.hpp"
+#include "Widgets/Keyboard.hpp"
 
 #include <algorithm>
 #include <cstdlib>
@@ -158,57 +161,26 @@ void PartialsPanel::knobRow(const char* title, const int* knobs, int count, ImVe
 
 void PartialsPanel::drawKeys(ImVec2 pos, ImVec2 size)
 {
-    // two octaves from C<octave>; HOLD latches
+    // two octaves from C<octave>; HOLD latches; a MIDI controller playing PARTIALS lights its keys
     Additive& a = engine.partials();
-    ImDrawList* dl = ImGui::GetWindowDrawList();
-    static constexpr bool black[12] = {false, true, false, true, false, false, true, false, true, false, true, false};
-    static constexpr int whiteOf[12] = {0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6};
-    const int base = 12 * (octave + 1), keys = 25;
-    const float ww = size.x / 15.0f;
-    const auto keyRect = [&](int k, ImVec2& p0, ImVec2& p1) {
-        const int n = k % 12, o = k / 12;
-        const float wx = pos.x + ww * static_cast<float>(o * 7 + whiteOf[n]);
-        if (black[n]) { p0 = ImVec2(wx + ww * 0.68f, pos.y); p1 = ImVec2(wx + ww * 1.32f, pos.y + size.y * 0.6f); }
-        else { p0 = ImVec2(wx + 1, pos.y); p1 = ImVec2(wx + ww - 1, pos.y + size.y); }
-    };
-    for (int pass = 0; pass < 2; ++pass)
-        for (int k = 0; k < keys; ++k) {
-            if (black[k % 12] != (pass == 1)) continue;
-            ImVec2 p0, p1;
-            keyRect(k, p0, p1);
-            const int note = base + k;
-            const bool lit = latched[static_cast<std::size_t>(note)] || pressed == note;
-            const ImU32 col = black[k % 12] ? (lit ? IM_COL32(150, 120, 255, 255) : IM_COL32(20, 18, 30, 255))
-                                            : (lit ? IM_COL32(190, 170, 255, 255) : IM_COL32(232, 230, 244, 255));
-            dl->AddRectFilled(p0, p1, col, Theme::px(4));
-            dl->AddRect(p0, p1, IM_COL32(40, 36, 60, 255), Theme::px(4));
-            if (k % 12 == 0) {
-                char t[8];
-                std::snprintf(t, sizeof t, "C%d", octave + k / 12);
-                dl->AddText(ImVec2(p0.x + Theme::px(4), p1.y - Theme::px(20)), IM_COL32(80, 76, 110, 255), t);
-            }
-        }
-    ImGui::SetCursorScreenPos(pos);
-    ImGui::InvisibleButton("keys", size);
-    int hit = -1;
-    if (ImGui::IsItemActive()) {
-        const ImVec2 m = ImGui::GetIO().MousePos;
-        for (int pass = 1; pass >= 0 && hit < 0; --pass)   // the black keys over the white
-            for (int k = 0; k < keys; ++k) {
-                if (black[k % 12] != (pass == 1)) continue;
-                ImVec2 p0, p1;
-                keyRect(k, p0, p1);
-                if (m.x >= p0.x && m.x < p1.x && m.y >= p0.y && m.y < p1.y) { hit = base + k; break; }
-            }
-    }
+    keys.low = 12 * (octave + 1);
+    keys.high = keys.low + 24;
+    View::LiveTarget me;
+    me.kind = View::LiveTarget::instrument;
+    me.target = Seq1601::partials;
+    std::bitset<128> lit = live::playing(me) ? live::heldNotes() : std::bitset<128>();
+    for (int n = 0; n < 128; ++n)
+        if (latched[static_cast<std::size_t>(n)]) lit.set(static_cast<std::size_t>(n));
+    const widgets::KeyboardResult r = widgets::keyboard("keys", pos, size, keys, lit);
     if (hold) {
-        if (ImGui::IsItemActivated() && hit >= 0) {
-            bool& l = latched[static_cast<std::size_t>(hit)];
+        if (r.down >= 0) {
+            bool& l = latched[static_cast<std::size_t>(r.down)];
             l = !l;
-            if (l) a.noteOn(hit, 100); else a.noteOff(hit);
+            if (l) a.noteOn(r.down, 100); else a.noteOff(r.down);
         }
         return;
     }
+    const int hit = keys.pointer;
     if (hit != pressed) {
         if (pressed >= 0) a.noteOff(pressed);
         if (hit >= 0) a.noteOn(hit, 100);

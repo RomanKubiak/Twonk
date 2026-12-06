@@ -1,4 +1,5 @@
 #include "CtrlrView.hpp"
+#include "Widgets/Keyboard.hpp"
 #include "Widgets/Touch.hpp"
 
 #include "MidiHub.hpp"
@@ -623,50 +624,19 @@ void CtrlrView::setHeld(Instance& in, const std::bitset<128>& want, int velocity
 
 void CtrlrView::drawKeyboard(Instance& in, ImVec2 k0, ImVec2 size, ImU32 accent)
 {
+    (void)accent;
     const float gap = Theme::px(8.0f);
-    const ImVec2 k1(k0.x + size.x, k0.y + size.y);
-    ImDrawList* d = ImGui::GetWindowDrawList();
     const float ctlW = Theme::px(150.0f);
     ImGui::SetCursorScreenPos(k0);
     int oct = in.octave;
     if (widgets::choiceRange("oct", "OCTAVE", oct, 0, 6, "OCT %d", ImVec2(ctlW, Theme::px(44.0f)))) in.octave = oct, dirty = true;
-    const ImVec2 b0(k0.x + ctlW + gap, k0.y);
-    constexpr int whites = 15;   // two octaves and a C
-    const float ww = (k1.x - b0.x) / whites, bh = (k1.y - b0.y) * 0.6f;
-    static constexpr int whiteSemis[7] = {0, 2, 4, 5, 7, 9, 11};
-    static constexpr int blackAfter[5] = {0, 1, 3, 4, 5};
-    static constexpr int blackSemis[5] = {1, 3, 6, 8, 10};
-    const int base = (in.octave + 1) * 12;
-    ImGui::SetCursorScreenPos(b0);
-    ImGui::InvisibleButton("keys", ImVec2(k1.x - b0.x, k1.y - b0.y));
-    // the key under a point: a black key first, it sits on top
-    const auto keyAt = [&](ImVec2 m) {
-        for (int o = 0; o < 3; ++o)
-            for (int b = 0; b < 5 && o * 7 + blackAfter[b] < whites - 1; ++b) {
-                const float bx = b0.x + (o * 7 + blackAfter[b] + 1) * ww - ww * 0.3f;
-                if (m.x >= bx && m.x < bx + ww * 0.6f && m.y < b0.y + bh) return base + o * 12 + blackSemis[b];
-            }
-        const int wi = std::clamp(static_cast<int>((m.x - b0.x) / ww), 0, whites - 1);
-        return base + (wi / 7) * 12 + whiteSemis[wi % 7];
-    };
-    // the pointer's key and one under every other finger: a chord (a poly chain plays it)
-    std::bitset<128> want;
-    if (ImGui::IsItemActive()) want.set(static_cast<std::size_t>(std::clamp(keyAt(ImGui::GetIO().MousePos), 0, 127)));
-    for (const widgets::touch::Finger* f : widgets::touch::dragAll())
-        want.set(static_cast<std::size_t>(std::clamp(keyAt(f->pos), 0, 127)));
-    setHeld(in, want, 110);
-    for (int wi = 0; wi < whites; ++wi) {
-        const int note = base + (wi / 7) * 12 + whiteSemis[wi % 7];
-        d->AddRectFilled(ImVec2(b0.x + wi * ww, b0.y), ImVec2(b0.x + (wi + 1) * ww - Theme::px(2.0f), k1.y),
-                         in.held.test(static_cast<std::size_t>(note & 127)) ? accent : IM_COL32(236, 236, 232, 255), Theme::px(3.0f));
-    }
-    for (int o = 0; o < 3; ++o)
-        for (int b = 0; b < 5; ++b) {
-            if (o * 7 + blackAfter[b] >= whites - 1) continue;
-            const int note = base + o * 12 + blackSemis[b];
-            const float bx = b0.x + (o * 7 + blackAfter[b] + 1) * ww - ww * 0.3f;
-            d->AddRectFilled(ImVec2(bx, b0.y), ImVec2(bx + ww * 0.6f, b0.y + bh), in.held.test(static_cast<std::size_t>(note & 127)) ? accent : IM_COL32(24, 26, 34, 255), Theme::px(3.0f));
-        }
+    // two octaves and a C; the pointer's key and one under every other finger: a chord (a poly
+    // chain plays it)
+    in.keys.low = (in.octave + 1) * 12;
+    in.keys.high = in.keys.low + 24;
+    in.keys.chord = true;
+    const widgets::KeyboardResult r = widgets::keyboard("keys", ImVec2(k0.x + ctlW + gap, k0.y), ImVec2(size.x - ctlW - gap, size.y), in.keys, liveLit(in));
+    setHeld(in, r.held, 110);
 }
 
 float CtrlrView::drawPanel(Instance& in, const ctrlr::Panel& panel, int panelIndex, ImVec2 pos, ImVec2 size, float boxHeight)
@@ -1339,83 +1309,46 @@ void CtrlrView::drawFront(int index, const ctrlr::Page& page, ImVec2 pos, ImVec2
     }
 }
 
+std::bitset<128> CtrlrView::liveLit(const Instance& in) const
+{
+    return live::playing(instanceTarget(in)) ? live::heldNotes() : std::bitset<128>();
+}
+
+View::LiveTarget CtrlrView::instanceTarget(const Instance& in)
+{
+    LiveTarget t;
+    if (in.destination == MidiHub::off) return t;
+    t.kind = LiveTarget::device;
+    t.destination = in.destination;
+    t.channel = in.channel;
+    return t;
+}
+
 void CtrlrView::drawFrontKeyboard(Instance& in, ImVec2 pos, ImVec2 size, float s, bool wheels, ImU32 accent)
 {
-    ImDrawList* d = ImGui::GetWindowDrawList();
+    (void)accent;
     float kx = pos.x;
-    if (wheels) {   // pitch springs back to the middle, modulation stays where it is left
+    if (wheels) {   // pitch springs back to the middle, modulation stays where it is left; a MIDI controller moves them too
+        const bool bent = live::follow(in.follow, instanceTarget(in), &in.pitch, &in.mod);
         const float wheelW = 44.0f * s, gap = 14.0f * s;
-        const auto wheel = [&](const char* id, float x, float& v, bool spring, const char* label) {
-            const ImVec2 w0(x, pos.y), w1(x + wheelW, pos.y + size.y - 18.0f * s);
-            d->AddRectFilled(w0, w1, IM_COL32(20, 20, 26, 255), 6.0f * s);
-            ImGui::SetCursorScreenPos(w0);
-            ImGui::InvisibleButton(id, ImVec2(w1.x - w0.x, w1.y - w0.y));
-            bool moved = false;
-            const widgets::touch::Finger* finger = widgets::touch::drag();   // a second finger, as well as the first
-            if (ImGui::IsItemActive() || finger) {
-                const float y = finger && !ImGui::IsItemActive() ? finger->pos.y : ImGui::GetIO().MousePos.y;
-                const float nv = std::clamp(1.0f - (y - w0.y) / (w1.y - w0.y), 0.0f, 1.0f);
-                moved = std::fabs(nv - v) > 0.004f;
-                v = nv;
-            } else if (spring && v != 0.5f) {
-                v = 0.5f;
-                moved = true;
-            }
-            const float wy = w1.y - v * (w1.y - w0.y);
-            for (int r = -4; r <= 4; ++r) {
-                const float ry = wy + static_cast<float>(r) * 9.0f * s;
-                if (ry > w0.y + 4.0f * s && ry < w1.y - 4.0f * s)
-                    d->AddLine(ImVec2(w0.x + 6.0f * s, ry), ImVec2(w1.x - 6.0f * s, ry), r == 0 ? IM_COL32(200, 200, 210, 255) : IM_COL32(70, 70, 80, 255),
-                               r == 0 ? 3.0f * s : 1.5f * s);
-            }
-            widgets::textCentered(ImVec2(w0.x - 10.0f * s, w1.y + 2.0f * s), ImVec2(w1.x + 10.0f * s, w1.y + 16.0f * s), label, 10.0f * s, IM_COL32(242, 244, 255, 255));
-            return moved;
-        };
         const unsigned char ch = static_cast<unsigned char>((in.channel - 1) & 15);
-        if (wheel("pitch", pos.x, in.pitch, true, "Pitch")) {
+        if (widgets::wheel("pitch", pos, ImVec2(wheelW, size.y), in.pitch, !bent, "Pitch")) {
             const int bend = std::clamp(static_cast<int>(in.pitch * 16383.0f), 0, 16383);
             hub.send(in.destination, {static_cast<unsigned char>(0xE0 | ch), static_cast<unsigned char>(bend & 0x7F), static_cast<unsigned char>(bend >> 7)});
         }
-        if (wheel("modwheel", pos.x + wheelW + gap, in.mod, false, "Mod"))
+        if (widgets::wheel("modwheel", ImVec2(pos.x + wheelW + gap, pos.y), ImVec2(wheelW, size.y), in.mod, false, "Mod"))
             hub.send(in.destination, {static_cast<unsigned char>(0xB0 | ch), 1, static_cast<unsigned char>(in.mod * 127.0f)});
         kx = pos.x + 2.0f * (wheelW + gap) + gap;
     }
+    // as many white keys as fit at the panel's size, from the instance's octave
     const float kw = pos.x + size.x - kx;
-    const int firstNote = (in.octave + 1) * 12;
     const int whites = std::clamp(static_cast<int>(kw / (40.0f * s)), 8, 36);
-    const float whiteW = kw / static_cast<float>(whites), keyH = size.y;
     static constexpr int whiteSteps[7] = {0, 2, 4, 5, 7, 9, 11};
-    static constexpr bool blackAfter[7] = {true, true, false, true, true, true, false};
-    ImGui::SetCursorScreenPos(ImVec2(kx, pos.y));
-    ImGui::InvisibleButton("keys", ImVec2(kw, keyH));
-    const auto keyAt = [&](ImVec2 m) {   // a black key first: it sits on top
-        const int w = std::clamp(static_cast<int>((m.x - kx) / whiteW), 0, whites - 1);
-        int note = firstNote + (w / 7) * 12 + whiteSteps[w % 7];
-        if (m.y < pos.y + keyH * 0.62f) {
-            const float within = (m.x - kx) / whiteW - static_cast<float>(w);
-            if (within > 0.68f && blackAfter[w % 7] && w < whites - 1) note += 1;
-            else if (within < 0.32f && w > 0 && blackAfter[(w - 1) % 7]) note -= 1;
-        }
-        return std::clamp(note, 0, 127);
-    };
-    // the pointer's key and one under every other finger: a chord for a poly chain (an Evolver
-    // with the two on the Teensy behind it); a finger sliding along plays legato
-    std::bitset<128> want;
-    if (ImGui::IsItemActive()) want.set(static_cast<std::size_t>(keyAt(ImGui::GetIO().MousePos)));
-    for (const widgets::touch::Finger* f : widgets::touch::dragAll()) want.set(static_cast<std::size_t>(keyAt(f->pos)));
-    setHeld(in, want, 100);
-    for (int w = 0; w < whites; ++w) {
-        const int note = firstNote + (w / 7) * 12 + whiteSteps[w % 7];
-        d->AddRectFilled(ImVec2(kx + static_cast<float>(w) * whiteW + 1.0f, pos.y), ImVec2(kx + static_cast<float>(w + 1) * whiteW - 1.0f, pos.y + keyH),
-                         in.held.test(static_cast<std::size_t>(note & 127)) ? accent : IM_COL32(246, 246, 240, 255), 3.0f * s, ImDrawFlags_RoundCornersBottom);
-    }
-    for (int w = 0; w < whites - 1; ++w) {
-        if (!blackAfter[w % 7]) continue;
-        const int note = firstNote + (w / 7) * 12 + whiteSteps[w % 7] + 1;
-        const float cx = kx + static_cast<float>(w + 1) * whiteW;
-        d->AddRectFilled(ImVec2(cx - whiteW * 0.32f, pos.y), ImVec2(cx + whiteW * 0.32f, pos.y + keyH * 0.62f),
-                         in.held.test(static_cast<std::size_t>(note & 127)) ? accent : IM_COL32(16, 16, 18, 255), 2.0f * s, ImDrawFlags_RoundCornersBottom);
-    }
+    in.frontKeys.low = (in.octave + 1) * 12;
+    in.frontKeys.high = std::min(127, in.frontKeys.low + ((whites - 1) / 7) * 12 + whiteSteps[(whites - 1) % 7]);
+    in.frontKeys.chord = true;   // a chord for a poly chain (an Evolver with the two on the Teensy behind it)
+    const widgets::KeyboardResult r = widgets::keyboard("frontkeys", ImVec2(kx, pos.y), ImVec2(kw, size.y), in.frontKeys, liveLit(in));
+    setHeld(in, r.held, 100);
 }
 
 namespace {

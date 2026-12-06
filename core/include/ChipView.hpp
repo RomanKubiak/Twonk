@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Widgets/Keyboard.hpp"
+
 #include "ChipRack.hpp"
 #include "View.hpp"
 
@@ -62,6 +64,7 @@ private:
     std::array<int, ChipRack::slots> preset{};
     int octave = 4;
     int held = -1;             ///< the key the keyboard is holding down
+    widgets::Keyboard keys;    ///< its range and scroll
     bool demoPending = false;
     int sidTab = 0, sidVoice = 0;              ///< the SID editor's tab and voice
     int czLine = 0, czEnv = 2, czFocus = 3;    ///< the CZ editor's line, envelope, and what it shows (0 waves, 1/2 key follow, 3 envelope)

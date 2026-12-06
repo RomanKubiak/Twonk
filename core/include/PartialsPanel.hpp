@@ -1,6 +1,7 @@
 #pragma once
 
 #include "imgui.h"
+#include "Widgets/Keyboard.hpp"
 
 #include <array>
 #include <string>
@@ -35,6 +36,7 @@ private:
     int octave = 3;            ///< the keys' lowest C: C3
     bool hold = false;         ///< HOLD: a key tapped stays on until tapped again
     int pressed = -1;          ///< the key held under the finger (not HOLD)
+    widgets::Keyboard keys;    ///< its range
     std::array<bool, 128> latched{};
     double clock = 0.0;        ///< the shapes' animation
     bool demoDone = false;     ///< GROOVECAN_PARTIALS_DEMO played its chord

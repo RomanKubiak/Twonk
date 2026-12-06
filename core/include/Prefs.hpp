@@ -35,6 +35,7 @@ public:
     static constexpr const char* adcRange = "ads.range";       ///< ADS1115 full scale in volts; "" = the driver's 2.048
     static constexpr const char* theme = "ui.theme";             ///< "light" or "dark"
     static constexpr const char* font = "ui.font";               ///< font file name in fonts/; "" = the default
+    static constexpr const char* keyNames = "ui.keys.names";     ///< "1": the music keyboards name every key
 
 private:
     void save() const;

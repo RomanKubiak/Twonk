@@ -3,6 +3,9 @@
 #include "Engine.hpp"
 #include "Parameters.hpp"
 #include "Wasp.hpp"
+#include "LiveKeys.hpp"
+#include "Seq1601.hpp"
+#include "Widgets/Keyboard.hpp"
 #include "Widgets/Touch.hpp"
 
 #include <algorithm>
@@ -140,49 +143,15 @@ bool WaspPanel::button(const char* id, const char* label, float x, float y, floa
 
 void WaspPanel::keyboard(float x, float y, float w, float h)
 {
-    // two octaves and a C, flat: yellow keys with black ones printed over them; a touch plays
+    // two octaves and a C; a touch plays, a MIDI controller playing the Wasp lights its keys
     Wasp& wasp = engine.wasp();
-    static constexpr bool isBlack[12] = {false, true, false, true, false, false, true, false, true, false, true, false};
-    const int base = 36 + octave * 12;
-    const int whites = 15;
-    const float ww = w / static_cast<float>(whites);
-    const auto whiteIndex = [&](int n) {
-        int wi = 0;
-        for (int m = base; m < n; ++m) if (!isBlack[m % 12]) ++wi;
-        return wi;
-    };
-    dl->AddRectFilled(at(x - 14, y - 14), at(x + w + 14, y + h + 14), rgb(10, 10, 10), px(8));
-    for (int pass = 0; pass < 2; ++pass)
-        for (int n = base; n <= base + 24; ++n) {
-            const bool b = isBlack[n % 12];
-            if ((pass == 0) == b) continue;
-            const bool lit = heldKey == n;
-            if (!b) {
-                const float kx = x + ww * static_cast<float>(whiteIndex(n));
-                dl->AddRectFilled(at(kx, y), at(kx + ww, y + h), lit ? rgb(255, 240, 150) : yellow);
-                dl->AddLine(at(kx, y), at(kx, y + h), rgb(20, 20, 20), px(2.0f));
-            } else {
-                const float kx = x + ww * static_cast<float>(whiteIndex(n)) - ww * 0.32f;
-                dl->AddRectFilled(at(kx, y), at(kx + ww * 0.64f, y + h * 0.6f), lit ? rgb(90, 80, 30) : rgb(16, 16, 16));
-            }
-        }
-    ImGui::SetCursorScreenPos(at(x, y));
-    ImGui::InvisibleButton("keys", ImVec2(px(w), px(h)));
-    int pressed = -1;
-    if (ImGui::IsItemActive()) {
-        const ImVec2 mp = ImGui::GetIO().MousePos;
-        const float lx = (mp.x - at(x, y).x) / scale, ly = (mp.y - at(x, y).y) / scale;
-        for (int n = base; n <= base + 24 && pressed < 0; ++n)
-            if (isBlack[n % 12] && ly < h * 0.6f) {
-                const float kx = ww * static_cast<float>(whiteIndex(n)) - ww * 0.32f;
-                if (lx >= kx && lx < kx + ww * 0.64f) pressed = n;
-            }
-        if (pressed < 0) {
-            const int wi = std::clamp(static_cast<int>(lx / ww), 0, whites - 1);
-            for (int n = base; n <= base + 24; ++n)
-                if (!isBlack[n % 12] && whiteIndex(n) == wi) { pressed = n; break; }
-        }
-    }
+    keys.low = 36 + octave * 12;
+    keys.high = keys.low + 24;
+    View::LiveTarget me;
+    me.kind = View::LiveTarget::instrument;
+    me.target = Seq1601::wasp;
+    widgets::keyboard("keys", at(x, y), ImVec2(px(w), px(h)), keys, live::playing(me) ? live::heldNotes() : std::bitset<128>());
+    const int pressed = keys.pointer;
     if (pressed != heldKey) {
         if (pressed >= 0) wasp.noteOn(pressed, 100);   // the new key first: a slide keeps the gate
         if (heldKey >= 0) wasp.noteOff(heldKey);

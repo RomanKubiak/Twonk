@@ -170,6 +170,7 @@ add_executable(groovecan
     src/ToneBender.cpp
     src/Tascam.cpp
     src/LivePlay.cpp
+    src/LiveKeys.cpp
     src/MidiDecoder.cpp
     src/MidiMonitor.cpp
     src/MidiThru.cpp
@@ -225,6 +226,7 @@ add_executable(groovecan
     src/Widgets/HexPetal.cpp
     src/Widgets/HexIconButton.cpp
     src/Widgets/Group.cpp
+    src/Widgets/Keyboard.cpp
 )
 
 # The synth protocol and parameter table are shared with the odyssey firmware

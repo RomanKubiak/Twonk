@@ -200,10 +200,18 @@ void ProOnePanel::wheels()
         ImGui::PopID();
         float value;
         if (w == 0) {
-            if (dy != 0.0f) bendHeld = std::clamp(bendHeld - dy / px(140.0f), -1.0f, 1.0f);
-            else if (!active) bendHeld = 0.0f;   // let go: back to the detent
-            synth.bend.store(bendHeld, std::memory_order_relaxed);
-            value = synth.bend.load(std::memory_order_relaxed);   // MIDI may be bending it too
+            // held on the screen it bends; let go it goes back to the detent. Left alone it shows
+            // what MIDI (a controller playing this Pro-One) bends it to.
+            if (active || dy != 0.0f) {
+                bendHeld = std::clamp(bendHeld - dy / px(140.0f), -1.0f, 1.0f);
+                synth.bend.store(bendHeld, std::memory_order_relaxed);
+                bendTouched = true;
+            } else if (bendTouched) {
+                bendHeld = 0.0f;
+                synth.bend.store(0.0f, std::memory_order_relaxed);
+                bendTouched = false;
+            }
+            value = synth.bend.load(std::memory_order_relaxed);
         } else {
             Parameter* q = p(ProOne::modWheel);
             float t = q ? q->value() : 0.0f;

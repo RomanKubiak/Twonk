@@ -1,5 +1,6 @@
 #include "LivePlay.hpp"
 
+#include "LiveKeys.hpp"
 #include "MidiHub.hpp"
 #include "MidiNames.hpp"
 
@@ -90,17 +91,22 @@ struct LivePlay::Impl {
         std::lock_guard<std::mutex> g(lock);
         if (status == 0x90 && m[2] > 0) {
             held[m[1]] = current;
+            live::noteOn(m[1]);
             lastNoteNs.store(std::chrono::steady_clock::now().time_since_epoch().count(), std::memory_order_relaxed);
             deliver(current, m.data(), n);
         } else if (status == 0x80 || status == 0x90) {
             const auto it = held.find(m[1]);
             const Route r = it != held.end() ? it->second : current;
             if (it != held.end()) held.erase(it);
+            live::noteOff(m[1]);
             deliver(r, m.data(), n);
         } else if (status == 0xc0) {
             // program changes stay with the instrument's own pickers
         } else {
             deliver(current, m.data(), n);   // bend, mod wheel, pedals, aftertouch
+            if (status == 0xe0) live::setBend(m[2] << 7 | m[1]);
+            else if (status == 0xb0 && m[1] == 1) live::setMod(m[2]);
+            else if (status == 0xb0 && (m[1] == 123 || m[1] == 120)) live::allOff();
             if (status == 0xb0 && (m[1] == 123 || m[1] == 120))
                 for (auto it = held.begin(); it != held.end();) {   // all notes off: everywhere a note is held
                     if (!(it->second == current)) {

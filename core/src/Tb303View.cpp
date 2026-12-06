@@ -9,6 +9,9 @@
 #include "Transport.hpp"
 #include "Widgets.hpp"
 #include "Widgets/Hardware.hpp"
+#include "LiveKeys.hpp"
+#include "Seq1601.hpp"
+#include "Widgets/Keyboard.hpp"
 #include "Widgets/Knob.hpp"
 
 #include <algorithm>
@@ -372,48 +375,26 @@ void Tb303View::drawSequencer(ImVec2 pos, ImVec2 size)
     const float keysTop = pos.y + stepH + Theme::px(14.0f);
     const float keysH = size.y - stepH - Theme::px(14.0f);
     const float keysW = size.x * 0.62f;
-    const int whites[8] = {0, 2, 4, 5, 7, 9, 11, 12};
-    const int blacks[5] = {1, 3, 6, 8, 10};
-    const float blackAfter[5] = {1.0f, 2.0f, 4.0f, 5.0f, 6.0f};   // the white key each black one sits after
-    const float whiteW = keysW / 8.0f;
     Parameter* selKey = stepParam(selected[static_cast<std::size_t>(voice)], "key");
     Parameter* selGate = stepParam(selected[static_cast<std::size_t>(voice)], "gate");
-    const auto write = [&](int k) {   // the 303's way: the note goes in, the gate opens, on to the next step
-        if (!selKey || !selGate) return;
-        selKey->set(static_cast<float>(k));
+    // C3 to C4 stand for the thirteen keys; the selected step's note is lit, and the notes a MIDI
+    // controller playing this 303 holds (by their name, whatever the octave)
+    constexpr int keyBase = 48;
+    std::bitset<128> lit;
+    if (selGate && selGate->boolValue() && selKey) lit.set(static_cast<std::size_t>(keyBase + std::clamp(selKey->intValue(), 0, 12)));
+    View::LiveTarget me;
+    me.kind = View::LiveTarget::instrument;
+    me.target = Seq1601::tb1 + voice;
+    if (live::playing(me))
+        for (int n = 0; n < 128; ++n)
+            if (live::held(n)) lit.set(static_cast<std::size_t>(keyBase + n % 12));
+    keys[static_cast<std::size_t>(voice)].low = keyBase;
+    keys[static_cast<std::size_t>(voice)].high = keyBase + 12;
+    const widgets::KeyboardResult r = widgets::keyboard("keys", ImVec2(pos.x, keysTop), ImVec2(keysW, keysH), keys[static_cast<std::size_t>(voice)], lit);
+    if (r.tapped >= 0 && selKey && selGate) {   // the 303's way: the note goes in, the gate opens, on to the next step
+        selKey->set(static_cast<float>(r.tapped - keyBase));
         selGate->set(1.0f);
         selected[static_cast<std::size_t>(voice)] = (selected[static_cast<std::size_t>(voice)] + 1) % Tb303::steps;
-    };
-    // White keys first, each letting later items overlap it, then the black ones: the item
-    // submitted last takes the touch, so a black key wins where it sits over two whites.
-    for (int w = 0; w < 8; ++w) {
-        const ImVec2 at(pos.x + static_cast<float>(w) * whiteW, keysTop);
-        ImGui::SetCursorScreenPos(at);
-        ImGui::PushID(300 + w);
-        ImGui::SetNextItemAllowOverlap();
-        if (ImGui::InvisibleButton("white", ImVec2(whiteW - Theme::px(2.0f), keysH)) && widgets::isTap()) write(whites[w]);
-        ImGui::PopID();
-    }
-    for (int b = 0; b < 5; ++b) {
-        const float x = pos.x + blackAfter[b] * whiteW - whiteW * 0.32f;
-        ImGui::SetCursorScreenPos(ImVec2(x, keysTop));
-        ImGui::PushID(200 + b);
-        if (ImGui::InvisibleButton("black", ImVec2(whiteW * 0.64f, keysH * 0.6f)) && widgets::isTap()) write(blacks[b]);
-        ImGui::PopID();
-    }
-    // drawn afterwards, whites under blacks
-    const int current = selGate && selGate->boolValue() && selKey ? selKey->intValue() : -1;
-    for (int w = 0; w < 8; ++w) {
-        const ImVec2 at(pos.x + static_cast<float>(w) * whiteW, keysTop);
-        const ImVec2 end(at.x + whiteW - Theme::px(2.0f), keysTop + keysH);
-        draw->AddRectFilled(at, end, whites[w] == current ? IM_COL32(255, 196, 120, 255) : IM_COL32(242, 242, 238, 255), Theme::px(4.0f));
-        draw->AddRect(at, end, IM_COL32(60, 60, 60, 255), Theme::px(4.0f), Theme::px(1.0f));
-        widgets::textCentered(ImVec2(at.x, end.y - Theme::px(20.0f)), end, keyNames[whites[w]], Theme::px(11.0f), IM_COL32(60, 60, 60, 255));
-    }
-    for (int b = 0; b < 5; ++b) {
-        const float x = pos.x + blackAfter[b] * whiteW - whiteW * 0.32f;
-        const ImVec2 at(x, keysTop), end(x + whiteW * 0.64f, keysTop + keysH * 0.6f);
-        draw->AddRectFilled(at, end, blacks[b] == current ? IM_COL32(230, 120, 40, 255) : IM_COL32(28, 28, 30, 255), Theme::px(3.0f));
     }
 
     // the step's buttons, as the panel's keys: octave, accent, slide, rest - and moving between steps

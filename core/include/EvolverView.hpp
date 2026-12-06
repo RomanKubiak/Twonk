@@ -1,6 +1,8 @@
 #pragma once
 
+#include "LiveKeys.hpp"
 #include "View.hpp"
+#include "Widgets/Keyboard.hpp"
 
 #include <array>
 
@@ -78,4 +80,6 @@ private:
     std::array<int, 4> masterVolume{100, 100, 100, 100};
     int heldKey = -1;          ///< the keyboard's sounding note
     float pitchWheel = 0.5f, modWheel = 0.0f;
+    widgets::Keyboard keys;    ///< the keyboard's range and scroll
+    live::Follow follow;       ///< the wheels following a MIDI controller
 };

@@ -4,6 +4,9 @@
 #include "Mc202.hpp"
 #include "Parameters.hpp"
 #include "Theme.hpp"
+#include "LiveKeys.hpp"
+#include "Seq1601.hpp"
+#include "Widgets/Keyboard.hpp"
 #include "Widgets/Touch.hpp"
 
 #include <algorithm>
@@ -251,61 +254,21 @@ void Mc202Panel::writeKey(int note)
 
 void Mc202Panel::keyboard(float x, float y, float w, float h)
 {
-    // 32 keys, F to C (as the unit's): white keys along, black over them; a key held plays the
-    // synth, and in EDIT writes its note
+    // 32 keys, F to C (as the unit's); a key held plays the synth, and in EDIT writes its note;
+    // a MIDI controller playing the MC-202 lights its keys
     Mc202& m = engine.mc202();
-    static constexpr int whiteSemis[7] = {0, 2, 4, 5, 7, 9, 11};
-    const int base = 41 + transpose * 12;   // F2 .. C5 (TRANSPOSE moves it an octave)
-    std::vector<int> whites;
-    for (int n = base; n <= base + 31; ++n)
-        if (std::find(std::begin(whiteSemis), std::end(whiteSemis), n % 12) != std::end(whiteSemis)) whites.push_back(n);
-    const float ww = w / static_cast<float>(whites.size());
-    int pressed = -1;
-    const auto blackAt = [&](int n) { return std::find(std::begin(whiteSemis), std::end(whiteSemis), n % 12) == std::end(whiteSemis); };
-    // the black keys first in hit-testing order (on top): drawn after
-    for (int pass = 0; pass < 2; ++pass)
-        for (int n = base; n <= base + 31; ++n) {
-            const bool black = blackAt(n);
-            if ((pass == 0) == black) continue;   // whites first drawn, blacks second
-            float kx, kw, kh;
-            if (!black) {
-                const int wi = static_cast<int>(std::find(whites.begin(), whites.end(), n) - whites.begin());
-                kx = x + ww * static_cast<float>(wi);
-                kw = ww - 4;
-                kh = h;
-            } else {
-                const int wi = static_cast<int>(std::find(whites.begin(), whites.end(), n - 1) - whites.begin());
-                kx = x + ww * static_cast<float>(wi + 1) - ww * 0.3f;
-                kw = ww * 0.6f;
-                kh = h * 0.58f;
-            }
-            const bool lit = heldKey == n;
-            dl->AddRectFilled(at(kx, y), at(kx + kw, y + kh), black ? (lit ? rgb(80, 80, 90) : rgb(22, 22, 24)) : (lit ? rgb(200, 220, 240) : rgb(240, 240, 236)), px(4));
-            dl->AddRect(at(kx, y), at(kx + kw, y + kh), rgb(40, 40, 44), px(4), px(1.5f));
-        }
-    // hit-testing: black keys win where they cover
-    ImGui::SetCursorScreenPos(at(x, y));
-    ImGui::InvisibleButton("keys", ImVec2(px(w), px(h)));
-    const bool active = ImGui::IsItemActive();
-    if (active) {
-        const ImVec2 mp = ImGui::GetIO().MousePos;
-        const float lx = (mp.x - at(x, y).x) / scale, ly = (mp.y - at(x, y).y) / scale;
-        for (int n = base; n <= base + 31 && pressed < 0; ++n)
-            if (blackAt(n) && ly < h * 0.58f) {
-                const int wi = static_cast<int>(std::find(whites.begin(), whites.end(), n - 1) - whites.begin());
-                const float kx = ww * static_cast<float>(wi + 1) - ww * 0.3f;
-                if (lx >= kx && lx < kx + ww * 0.6f) pressed = n;
-            }
-        if (pressed < 0) {
-            const int wi = std::clamp(static_cast<int>(lx / ww), 0, static_cast<int>(whites.size()) - 1);
-            pressed = whites[static_cast<std::size_t>(wi)];
-        }
-    }
+    keys.low = 41 + transpose * 12;   // F2 .. C5 (TRANSPOSE moves it an octave)
+    keys.high = keys.low + 31;
+    View::LiveTarget me;
+    me.kind = View::LiveTarget::instrument;
+    me.target = Seq1601::mc202;
+    const widgets::KeyboardResult r = widgets::keyboard("keys", at(x, y), ImVec2(px(w), px(h)), keys, live::playing(me) ? live::heldNotes() : std::bitset<128>());
+    const int pressed = keys.pointer;
     if (pressed != heldKey) {
         if (heldKey >= 0) m.noteOff(heldKey);
         if (pressed >= 0) {
             m.noteOn(pressed, 100);
-            if (editMode) writeKey(pressed);
+            if (editMode && r.pressed >= 0) writeKey(pressed);
         }
         heldKey = pressed;
     }

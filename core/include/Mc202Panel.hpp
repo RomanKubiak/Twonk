@@ -1,6 +1,7 @@
 #pragma once
 
 #include "imgui.h"
+#include "Widgets/Keyboard.hpp"
 
 #include <string>
 
@@ -51,4 +52,5 @@ private:
     int cursor = 0;         ///< the note being edited
     int transpose = 0;      ///< the keyboard: an octave down, normal, up
     int heldKey = -1;       ///< the on-screen key held (playing the synth)
+    widgets::Keyboard keys; ///< its range
 };

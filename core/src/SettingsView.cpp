@@ -1,4 +1,5 @@
 #include "SettingsView.hpp"
+#include "Widgets/Keyboard.hpp"
 
 #include "Tascam.hpp"
 
@@ -922,4 +923,11 @@ void SettingsView::drawUi(ImVec2 pos, float width)
             hooks.setFont(fontFiles[static_cast<std::size_t>(font)]);
         }
     }
+
+    int names = widgets::keyboardNoteNames ? 1 : 0;
+    if (row(at, width, "KEYBOARD", "NOTE NAMES", names, {"C ONLY", "ALL KEYS"})) {
+        widgets::keyboardNoteNames = names == 1;
+        prefs.set(Prefs::keyNames, names == 1 ? "1" : "0");
+    }
+    note(at, width, "The music keyboards: a name on every key, or only on the Cs");
 }

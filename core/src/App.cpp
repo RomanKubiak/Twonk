@@ -13,6 +13,8 @@
 #include "Tb303Bank.hpp"
 #include "TrackParams.hpp"
 #include "Widgets/Choice.hpp"
+#include "Widgets/Keyboard.hpp"
+#include "LiveKeys.hpp"
 
 #include "imgui.h"
 #include "imgui_impl_sdl2.h"
@@ -396,6 +398,7 @@ bool App::init()
 
     // Audio/MIDI engine + external control. Skipped in headless screenshot runs, which have no audio
     // device and must stay deterministic; a failure to open audio is non-fatal so the UI still comes up.
+    if (std::getenv("GROOVECAN_KEY_NAMES")) widgets::keyboardNoteNames = true;   // screenshots: every key named
     if (options.screenshotPath.empty()) {
         char* prefPath = SDL_GetPrefPath("groovecan", "groovecan");
         prefsDir = prefPath ? prefPath : "";
@@ -2601,6 +2604,7 @@ void App::applyPrefs()
     prefs.load(prefsDir.empty() ? std::string() : prefsDir + "prefs.conf");
     stripPresets.load(prefsDir.empty() ? std::string() : prefsDir + "strip-presets.conf");
     Theme::setDark(prefs.get(Prefs::theme) == "dark");
+    widgets::keyboardNoteNames = prefs.get(Prefs::keyNames) == "1";
     useFont(prefs.get(Prefs::font));
     odyssey.choosePorts(prefs.get(Prefs::odysseyOut), prefs.get(Prefs::odysseyIn));
     migrateMidiDevices();
@@ -3247,6 +3251,7 @@ void App::liveFrame()
     const View::LiveTarget shown = menuBar.current().liveTarget();
     if (shown.kind != View::LiveTarget::none) liveShown = shown;
     livePlay.setRoute(liveRoute(liveShown));
+    live::setShown(liveShown);
 
     if (++liveListenAge > 120) {   // every two seconds or so: the inputs, less those spoken for
         liveListenAge = 0;
