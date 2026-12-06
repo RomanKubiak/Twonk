@@ -161,10 +161,9 @@ void PartialsPanel::knobRow(const char* title, const int* knobs, int count, ImVe
 
 void PartialsPanel::drawKeys(ImVec2 pos, ImVec2 size)
 {
-    // two octaves from C<octave>; HOLD latches; a MIDI controller playing PARTIALS lights its keys
+    // C0 up, two octaves and a C shown (< > move them); HOLD latches; a MIDI controller playing
+    // PARTIALS lights its keys
     Additive& a = engine.partials();
-    keys.low = 12 * (octave + 1);
-    keys.high = keys.low + 24;
     View::LiveTarget me;
     me.kind = View::LiveTarget::instrument;
     me.target = Seq1601::partials;
@@ -205,7 +204,7 @@ void PartialsPanel::draw(ImVec2 pos, ImVec2 size)
         hold = true;
         for (int n : {45, 52, 57, 61}) { latched[static_cast<std::size_t>(n)] = true; a.noteOn(n, 100); }
     }
-    // on the page: POWER, HOLD, the octave
+    // on the page: POWER, HOLD
     if (Parameter* on = p("on")) {
         ImGui::SetCursorScreenPos(ImVec2(x, y));
         if (widgets::button("on", on->boolValue() ? "ON" : "OFF", ImVec2(Theme::px(90), rowH), on->boolValue())) on->set(on->boolValue() ? 0.0f : 1.0f);
@@ -221,14 +220,7 @@ void PartialsPanel::draw(ImVec2 pos, ImVec2 size)
         if (pressed >= 0) { a.noteOff(pressed); pressed = -1; }
     }
     x += Theme::px(90) + gap;
-    ImGui::SetCursorScreenPos(ImVec2(x, y));
-    if (widgets::button("octdown", "OCT -", ImVec2(Theme::px(80), rowH), false)) octave = std::max(0, octave - 1);
-    x += Theme::px(80) + gap;
-    ImGui::SetCursorScreenPos(ImVec2(x, y));
-    if (widgets::button("octup", "OCT +", ImVec2(Theme::px(80), rowH), false)) octave = std::min(7, octave + 1);
-    x += Theme::px(80) + gap;
-    char t[48];
-    std::snprintf(t, sizeof t, "KEYS FROM C%d   MIDI: DRONE CH 3", octave);
+    const char* t = "MIDI: DRONE CH 3";
     dl->AddText(ImVec2(x + gap, y + rowH * 0.5f - ImGui::GetTextLineHeight() * 0.5f), Theme::ink(Theme::labelAlpha), t);
 
     // the panel: dark, its widgets in light ink

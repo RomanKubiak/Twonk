@@ -80,6 +80,6 @@ private:
     std::array<int, 4> masterVolume{100, 100, 100, 100};
     int heldKey = -1;          ///< the keyboard's sounding note
     float pitchWheel = 0.5f, modWheel = 0.0f;
-    widgets::Keyboard keys;    ///< the keyboard's range and scroll
+    widgets::Keyboard keys{12, 127, 22, 2};   ///< C0 - G9, 22 white keys from C2
     live::Follow follow;       ///< the wheels following a MIDI controller
 };

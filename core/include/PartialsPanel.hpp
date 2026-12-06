@@ -33,10 +33,9 @@ private:
 
     Engine& engine;
     Parameters& params;
-    int octave = 3;            ///< the keys' lowest C: C3
     bool hold = false;         ///< HOLD: a key tapped stays on until tapped again
     int pressed = -1;          ///< the key held under the finger (not HOLD)
-    widgets::Keyboard keys;    ///< its range
+    widgets::Keyboard keys{12, 127, 15, 3};   ///< C0 - G9, 15 white keys from C3
     std::array<bool, 128> latched{};
     double clock = 0.0;        ///< the shapes' animation
     bool demoDone = false;     ///< GROOVECAN_PARTIALS_DEMO played its chord

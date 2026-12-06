@@ -254,11 +254,9 @@ void Mc202Panel::writeKey(int note)
 
 void Mc202Panel::keyboard(float x, float y, float w, float h)
 {
-    // 32 keys, F to C (as the unit's); a key held plays the synth, and in EDIT writes its note;
-    // a MIDI controller playing the MC-202 lights its keys
+    // C0 up, nineteen white keys shown (the unit's 32 keys' width; < > move them); a key held plays
+    // the synth, and in EDIT writes its note; a MIDI controller playing the MC-202 lights its keys
     Mc202& m = engine.mc202();
-    keys.low = 41 + transpose * 12;   // F2 .. C5 (TRANSPOSE moves it an octave)
-    keys.high = keys.low + 31;
     View::LiveTarget me;
     me.kind = View::LiveTarget::instrument;
     me.target = Seq1601::mc202;
@@ -348,10 +346,6 @@ void Mc202Panel::draw(ImVec2 pos, ImVec2 size)
         kx += w + 10;
         return r;
     };
-    if (blue("down", "DOWN", 90, transpose < 0)) transpose = transpose < 0 ? 0 : -1;
-    if (blue("norm", "NORM", 90, transpose == 0)) transpose = 0;
-    if (blue("up", "UP", 90, transpose > 0)) transpose = transpose > 0 ? 0 : 1;
-    kx += 10;
     if (blue("channel", channel == 0 ? "CH-1" : "CH-2", 100, false)) { channel ^= 1; cursor = 0; }
     if (blue("play", "PLAY", 90, !editMode)) editMode = false;
     if (blue("edit", "EDIT", 90, editMode)) editMode = true;

@@ -625,17 +625,13 @@ void CtrlrView::setHeld(Instance& in, const std::bitset<128>& want, int velocity
 void CtrlrView::drawKeyboard(Instance& in, ImVec2 k0, ImVec2 size, ImU32 accent)
 {
     (void)accent;
-    const float gap = Theme::px(8.0f);
-    const float ctlW = Theme::px(150.0f);
-    ImGui::SetCursorScreenPos(k0);
-    int oct = in.octave;
-    if (widgets::choiceRange("oct", "OCTAVE", oct, 0, 6, "OCT %d", ImVec2(ctlW, Theme::px(44.0f)))) in.octave = oct, dirty = true;
-    // two octaves and a C; the pointer's key and one under every other finger: a chord (a poly
-    // chain plays it)
-    in.keys.low = (in.octave + 1) * 12;
-    in.keys.high = in.keys.low + 24;
+    // C0 up, two octaves and a C shown from the instance's octave (< > move it, and the session
+    // keeps it); the pointer's key and one under every other finger: a chord (a poly chain plays it)
+    in.keys.whites = 15;
+    in.keys.octave = in.octave;
     in.keys.chord = true;
-    const widgets::KeyboardResult r = widgets::keyboard("keys", ImVec2(k0.x + ctlW + gap, k0.y), ImVec2(size.x - ctlW - gap, size.y), in.keys, liveLit(in));
+    const widgets::KeyboardResult r = widgets::keyboard("keys", k0, size, in.keys, liveLit(in));
+    if (in.keys.octave != in.octave) in.octave = in.keys.octave, dirty = true;
     setHeld(in, r.held, 110);
 }
 
@@ -1343,11 +1339,11 @@ void CtrlrView::drawFrontKeyboard(Instance& in, ImVec2 pos, ImVec2 size, float s
     // as many white keys as fit at the panel's size, from the instance's octave
     const float kw = pos.x + size.x - kx;
     const int whites = std::clamp(static_cast<int>(kw / (40.0f * s)), 8, 36);
-    static constexpr int whiteSteps[7] = {0, 2, 4, 5, 7, 9, 11};
-    in.frontKeys.low = (in.octave + 1) * 12;
-    in.frontKeys.high = std::min(127, in.frontKeys.low + ((whites - 1) / 7) * 12 + whiteSteps[(whites - 1) % 7]);
+    in.frontKeys.whites = whites;
+    in.frontKeys.octave = in.octave;
     in.frontKeys.chord = true;   // a chord for a poly chain (an Evolver with the two on the Teensy behind it)
     const widgets::KeyboardResult r = widgets::keyboard("frontkeys", ImVec2(kx, pos.y), ImVec2(kw, size.y), in.frontKeys, liveLit(in));
+    if (in.frontKeys.octave != in.octave) in.octave = in.frontKeys.octave, dirty = true;
     setHeld(in, r.held, 100);
 }
 

@@ -45,31 +45,41 @@ KeyboardResult keyboard(const char* id, ImVec2 pos, ImVec2 size, Keyboard& kb, c
     const int total = static_cast<int>(whites.size());
     const float minWhite = std::max(Theme::px(30.0f), 36.0f);   // a finger's width, on a small screen too
     float x0 = pos.x + inset, x1 = pos.x + size.x - inset;
-    int fit = total;
-    if (static_cast<float>(total) * minWhite > x1 - x0) {   // too many: < > at the ends
+    const int wanted = std::clamp(kb.whites, 3, total);
+    int fit = std::min(wanted, std::max(3, static_cast<int>((x1 - x0) / minWhite)));
+    // the first white key shown: C<octave>, kept inside the range (the last octave ends at the top)
+    const auto startOf = [&](int octave) {
+        const int c = (octave + 1) * 12;
+        return static_cast<int>(std::lower_bound(whites.begin(), whites.end(), c) - whites.begin());
+    };
+    int start = 0;
+    if (fit < total) {   // < > at the ends
         const float arrowW = std::max(Theme::px(40.0f), 40.0f), gap = Theme::px(4.0f);
         x0 += arrowW + gap;
         x1 -= arrowW + gap;
-        fit = std::max(3, static_cast<int>((x1 - x0) / minWhite));
-        kb.scroll = std::clamp(kb.scroll, 0, total - fit);
+        fit = std::min(wanted, std::max(3, static_cast<int>((x1 - x0) / minWhite)));
+        const int last = total - fit;
+        const int lowest = whites.front() / 12 - 1;
+        int highest = lowest;
+        while (startOf(highest) < last && highest < 10) ++highest;
+        kb.octave = std::clamp(kb.octave, lowest, highest);
         const auto arrow = [&](const char* aid, float ax, const char* label, int step) {
             const ImVec2 a(ax, pos.y + inset), b(ax + arrowW, pos.y + size.y - inset);
             ImGui::SetCursorScreenPos(a);
-            const bool can = step < 0 ? kb.scroll > 0 : kb.scroll < total - fit;
-            if (ImGui::InvisibleButton(aid, ImVec2(b.x - a.x, b.y - a.y)) && can) kb.scroll = std::clamp(kb.scroll + step, 0, total - fit);
+            const bool can = step < 0 ? kb.octave > lowest : kb.octave < highest;
+            if (ImGui::InvisibleButton(aid, ImVec2(b.x - a.x, b.y - a.y)) && can) kb.octave += step;
             const bool down = ImGui::IsItemActive() && can;
             d->AddRectFilled(a, b, down ? IM_COL32(70, 80, 120, 255) : IM_COL32(44, 44, 52, 255), Theme::px(4.0f));
             widgets::textCentered(a, b, label, Theme::px(22.0f), can ? IM_COL32(242, 244, 255, 255) : IM_COL32(90, 90, 100, 255));
         };
-        // an octave at a time, or what is left of the range
-        arrow("down", pos.x + inset, "<", -7);
-        arrow("up", pos.x + size.x - inset - arrowW, ">", 7);
-    } else {
-        kb.scroll = 0;
+        arrow("down", pos.x + inset, "<", -1);
+        arrow("up", pos.x + size.x - inset - arrowW, ">", 1);
+        kb.octave = std::clamp(kb.octave, lowest, highest);
+        start = std::min(startOf(kb.octave), last);
     }
     const float top = pos.y + inset, keyH = size.y - 2.0f * inset;
     const float ww = (x1 - x0) / static_cast<float>(fit), blackH = keyH * 0.62f;
-    const auto whiteAt = [&](int i) { return whites[static_cast<std::size_t>(kb.scroll + i)]; };
+    const auto whiteAt = [&](int i) { return whites[static_cast<std::size_t>(start + i)]; };
     // a black key sits between two white keys shown, both in the range
     const auto blackAfter = [&](int i) { return i < fit - 1 && whiteAt(i + 1) - whiteAt(i) == 2; };
 

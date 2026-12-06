@@ -221,15 +221,8 @@ void ChipView::drawPatch(ImVec2 pos, ImVec2 size)
 void ChipView::drawKeys(ImVec2 pos, ImVec2 size)
 {
     const ImVec4 in = widgets::groupBox(pos, size, "KEYS");
-    const float ctlW = Theme::px(170.0f), gap = Theme::px(8.0f);
-    int oct = octave;
-    ImGui::SetCursorScreenPos(ImVec2(in.x, in.y));
-    if (widgets::choiceRange("octave", "OCTAVE", oct, 1, 7, "OCT %d", ImVec2(ctlW, Theme::px(44.0f)))) octave = oct;
-
-    // two octaves and a C, from the octave chosen; a MIDI controller playing the slot lights its keys
-    keys.low = (octave + 1) * 12;
-    keys.high = keys.low + 24;
-    widgets::keyboard("keys", ImVec2(in.x + ctlW + gap, in.y), ImVec2(in.z - in.x - ctlW - gap, in.w - in.y), keys,
+    // C0 up, two octaves and a C shown (< > move them); a MIDI controller playing the slot lights its keys
+    widgets::keyboard("keys", ImVec2(in.x, in.y), ImVec2(in.z - in.x, in.w - in.y), keys,
                       live::playing(liveTarget()) ? live::heldNotes() : std::bitset<128>());
     const int hit = keys.pointer;
     ChipRack& rack = engine.chips();

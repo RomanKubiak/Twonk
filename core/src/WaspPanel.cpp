@@ -143,10 +143,9 @@ bool WaspPanel::button(const char* id, const char* label, float x, float y, floa
 
 void WaspPanel::keyboard(float x, float y, float w, float h)
 {
-    // two octaves and a C; a touch plays, a MIDI controller playing the Wasp lights its keys
+    // C0 up, two octaves and a C shown (< > move them); a touch plays, a MIDI controller playing
+    // the Wasp lights its keys
     Wasp& wasp = engine.wasp();
-    keys.low = 36 + octave * 12;
-    keys.high = keys.low + 24;
     View::LiveTarget me;
     me.kind = View::LiveTarget::instrument;
     me.target = Seq1601::wasp;
@@ -168,7 +167,7 @@ void WaspPanel::draw(ImVec2 pos, ImVec2 size)
     ImGui::PushID("wasp");
     dl->AddRectFilled(at(0, 0), at(width, height), leather, px(18));
 
-    // --- the top: the grille, the plate and its sockets, power and the octave ----------------------
+    // --- the top: the grille, the plate and its sockets, power ----------------------
     dl->AddRectFilled(at(110, 30), at(560, 170), rgb(8, 8, 8), px(6));
     for (int k = 0; k < 9; ++k) {
         const float gx = 140.0f + 46.0f * static_cast<float>(k);
@@ -202,8 +201,6 @@ void WaspPanel::draw(ImVec2 pos, ImVec2 size)
     Parameter* power = params.find("wasp.1.on");
     const bool on = power && power->boolValue();
     if (button("power", on ? "POWER ON" : "POWER OFF", 640, 60, 170, 60, on)) if (power) power->set(on ? 0.0f : 1.0f);
-    if (button("octdown", "OCT -", 850, 60, 100, 60, octave < 0)) octave = std::max(-1, octave - 1);
-    if (button("octup", "OCT +", 965, 60, 100, 60, octave > 0)) octave = std::min(1, octave + 1);
     {
         const float l = wasp.lfoShown();   // the control oscillator, as a light
         dl->AddCircleFilled(at(1110, 90), px(10), rgb(static_cast<int>(60 + 186 * l), static_cast<int>(50 + 164 * l), 20), 16);

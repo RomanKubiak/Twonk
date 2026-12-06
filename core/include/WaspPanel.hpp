@@ -15,7 +15,7 @@ class Parameters;
 ///
 /// The rotary switches (FT, the waveshapes, the filter's LO / BAND / HI) step between their
 /// printed positions; SUSTAIN LEVEL and DELAY click into REPEAT fully anticlockwise, as the unit's
-/// do. OCT moves the keyboard by an octave either way (the unit plays its two from C2).
+/// do. < > beside the keyboard move it an octave at a time (the unit plays its two from C2).
 class WaspPanel {
 public:
     WaspPanel(Engine& engine, Parameters& params) : engine(engine), params(params) {}
@@ -39,7 +39,6 @@ private:
     ImVec2 origin{};
     float scale = 1.0f;
     ImDrawList* dl = nullptr;
-    int octave = 0;      ///< the keyboard's shift, -1..1
     int heldKey = -1;    ///< the on-screen key held
-    widgets::Keyboard keys;   ///< its range
+    widgets::Keyboard keys{12, 127, 15, 2};   ///< C0 - G9, 15 white keys from C2 (as the unit's)
 };

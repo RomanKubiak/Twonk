@@ -14,9 +14,10 @@ extern bool keyboardNoteNames;
 
 /// @brief A keyboard's range and what it keeps between frames.
 struct Keyboard {
-    int low = 36, high = 72;   ///< the notes it can play, inclusive (begin and end on white keys)
+    int low = 12, high = 127;  ///< the notes it can play, inclusive: C0 to G9 (begin and end on white keys)
+    int whites = 15;           ///< the white keys it shows when there is room (fewer when there isn't)
+    int octave = 3;            ///< the lowest C shown: C<octave>; < and > move it
     bool chord = false;        ///< every finger on it plays (else the pointer only, sliding legato)
-    int scroll = 0;            ///< white keys scrolled past by < > when not all of them fit
     int pointer = -1;          ///< the pointer's key the last frame
 };
 
@@ -28,8 +29,9 @@ struct KeyboardResult {
     int tapped = -1;         ///< the key a tap was let go on this frame
 };
 
-/// @brief Dark bed, white keys with rounded bottoms, black keys over them. When the range is too
-///        wide for the room, < and > at the ends scroll it an octave at a time. Keys in @p lit
+/// @brief Dark bed, white keys with rounded bottoms, black keys over them: @ref Keyboard::whites
+///        of them from C<octave> (at least 36 px a key: fewer on a small screen). When the range
+///        is wider than that, < and > at the ends move it an octave at a time. Keys in @p lit
 ///        (a sequencer's note, a MIDI controller's) and those held on the screen are lit.
 KeyboardResult keyboard(const char* id, ImVec2 pos, ImVec2 size, Keyboard& kb, const std::bitset<128>& lit);
 

@@ -62,9 +62,8 @@ private:
     Parameters& params;
     int slot = 0;
     std::array<int, ChipRack::slots> preset{};
-    int octave = 4;
     int held = -1;             ///< the key the keyboard is holding down
-    widgets::Keyboard keys;    ///< its range and scroll
+    widgets::Keyboard keys{12, 127, 15, 4};   ///< C0 - G9, 15 white keys from C4
     bool demoPending = false;
     int sidTab = 0, sidVoice = 0;              ///< the SID editor's tab and voice
     int czLine = 0, czEnv = 2, czFocus = 3;    ///< the CZ editor's line, envelope, and what it shows (0 waves, 1/2 key follow, 3 envelope)

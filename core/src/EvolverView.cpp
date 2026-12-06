@@ -539,10 +539,8 @@ void EvolverView::drawKeyboard(ImVec2 pos, ImVec2 size, float s)
     if (widgets::wheel("modwheel", ImVec2(pos.x + wheelW + gap, pos.y), ImVec2(wheelW, size.y), modWheel, false, "Mod"))
         link.sendShort(unit, 0xB0, 1, static_cast<int>(modWheel * 127.0f));
 
-    // three octaves and a top C, from C2
+    // C0 up, three octaves and a top C shown, from C2 (< > move them)
     const float kx = pos.x + 2.0f * (wheelW + gap) + gap;
-    keys.low = 36;
-    keys.high = 72;
     const widgets::KeyboardResult r = widgets::keyboard("keys", ImVec2(kx, pos.y), ImVec2(pos.x + size.x - kx, size.y), keys,
                                                         live::playing(me) ? live::heldNotes() : std::bitset<128>());
     const int pressed = keys.pointer;

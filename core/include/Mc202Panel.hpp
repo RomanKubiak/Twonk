@@ -50,7 +50,6 @@ private:
     int channel = 0;        ///< the channel being edited (CHANNEL)
     bool editMode = true;   ///< EDIT, else PLAY
     int cursor = 0;         ///< the note being edited
-    int transpose = 0;      ///< the keyboard: an octave down, normal, up
     int heldKey = -1;       ///< the on-screen key held (playing the synth)
-    widgets::Keyboard keys; ///< its range
+    widgets::Keyboard keys{12, 127, 19, 2};   ///< C0 - G9, 19 white keys from C2
 };
