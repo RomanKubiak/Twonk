@@ -18792,6 +18792,50 @@
             "lit": "return ui.get('sync') == 1"
           },
           {
+            "type": "choice",
+            "rect": [
+              900,
+              526,
+              150,
+              30
+            ],
+            "param": "program_tempo",
+            "label": "BPM"
+          },
+          {
+            "type": "choice",
+            "rect": [
+              1066,
+              526,
+              150,
+              30
+            ],
+            "param": "program_clock_divide",
+            "label": "Clock Divide"
+          },
+          {
+            "type": "choice",
+            "rect": [
+              1232,
+              526,
+              150,
+              30
+            ],
+            "param": "poly_chain",
+            "label": "Poly Chain"
+          },
+          {
+            "type": "choice",
+            "rect": [
+              1398,
+              526,
+              170,
+              30
+            ],
+            "param": "osc12_frequency",
+            "label": "Osc 1+2 Frequency"
+          },
+          {
             "type": "keyboard",
             "rect": [
               14,

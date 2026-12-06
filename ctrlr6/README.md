@@ -2,7 +2,7 @@
 
 Each device lives in a directory of its own here: `<dir>/<name>.json`, plus any resources
 (icons, images, waveforms) it names. Resource paths are relative to the JSON file and must
-stay inside its directory. The CTRLR page lists every file it finds. ADD makes an instance,
+stay inside its directory. The CTRLR page lists every file it finds. An instance shows one page: the one named `PANEL`, else the first. The other pages stay in the file, for their parameters and the core's folders. ADD makes an instance,
 and you can have as many instances of one device as you like.
 
 ```jsonc

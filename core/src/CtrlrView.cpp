@@ -534,34 +534,13 @@ void CtrlrView::draw(ImVec2 pos, ImVec2 size)
             }
             x += bw + gap * 2.0f;
         }
-        in.page = std::clamp(in.page, 0, static_cast<int>(dev.pages.size()) - 1);
-        // the pages: a tab each while they fit, else one choice
-        float tabsW = 0.0f;
-        for (const ctrlr::Page& pg : dev.pages) tabsW += std::max(Theme::px(100.0f), ImGui::CalcTextSize(pg.name.c_str()).x + Theme::px(24.0f)) + gap;
-        bool asChoice = x + tabsW > pos.x + size.x - pad;
-        if (asChoice && dev.pages.size() > 1 && tabsW <= size.x - 2.0f * pad) {   // a row of their own takes the tabs
-            fit(tabsW);
-            asChoice = false;
+        // one page shown: the one named PANEL, else the first; the others stay in the device file
+        in.page = 0;
+        for (std::size_t i = 0; i < dev.pages.size(); ++i) {
+            std::string n = dev.pages[i].name;
+            for (char& c : n) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+            if (n == "PANEL") { in.page = static_cast<int>(i); break; }
         }
-        if (dev.pages.size() > 1 && asChoice) {
-            int pg = in.page;
-            fit(Theme::px(200.0f));
-            ImGui::SetCursorScreenPos(ImVec2(x, y));
-            const float cw = std::max(Theme::px(160.0f), pos.x + size.x - pad - x);
-            if (widgets::choice("pagepick", "PAGE", pg, static_cast<int>(dev.pages.size()), [&dev](int i) { return dev.pages[static_cast<std::size_t>(i)].name; },
-                                ImVec2(std::min(cw, Theme::px(240.0f)), ctlH)))
-                in.page = pg, dirty = true;
-            x += std::min(cw, Theme::px(240.0f)) + gap;
-        } else if (dev.pages.size() > 1)
-            for (int pg = 0; pg < static_cast<int>(dev.pages.size()); ++pg) {
-                const std::string& n = dev.pages[static_cast<std::size_t>(pg)].name;
-                const float bw = std::max(Theme::px(100.0f), ImGui::CalcTextSize(n.c_str()).x + Theme::px(24.0f));
-                ImGui::SetCursorScreenPos(ImVec2(x, y));
-                ImGui::PushID(pg);
-                if (widgets::button("page", n.c_str(), ImVec2(bw, ctlH), pg == in.page)) in.page = pg, dirty = true;
-                ImGui::PopID();
-                x += bw + gap;
-            }
         if (!lastError.empty())
             widgets::textLeft(ImVec2(x + gap, y), ImVec2(pos.x + size.x - pad, y + ctlH), lastError.c_str(), Theme::px(14.0f), IM_COL32(230, 80, 60, 255));
     }
