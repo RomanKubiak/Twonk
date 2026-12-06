@@ -16,6 +16,7 @@
 #include "Network.hpp"
 
 #include <algorithm>
+#include <cfloat>
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
@@ -151,15 +152,19 @@ void SettingsView::draw(ImVec2 pos, ImVec2 size)
     switch (tab) {
         case Tab::audio: drawAudio(body, width); break;
         case Tab::midi: {
+            // the monitor on the right, the whole height; the devices in the rest
+            const float monW = std::clamp(inner * 0.36f, Theme::px(380.0f), Theme::px(680.0f));
+            const float rowsW = inner - monW - Theme::px(10.0f);
+            drawMonitor(ImVec2(body.x + rowsW + Theme::px(10.0f), body.y), ImVec2(monW, pos.y + size.y - body.y - pad));
             // more rows than fit: they scroll, with the wide bar the other panels use
             const float bar = Theme::px(28.0f);
             ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarSize, bar);
             ImGui::SetCursorScreenPos(body);
-            ImGui::BeginChild("midirows", ImVec2(inner, pos.y + size.y - body.y), ImGuiChildFlags_None, ImGuiWindowFlags_NoBackground);
+            ImGui::BeginChild("midirows", ImVec2(rowsW, pos.y + size.y - body.y), ImGuiChildFlags_None, ImGuiWindowFlags_NoBackground);
             const ImVec2 top = ImGui::GetCursorScreenPos();
-            const float bottom = drawMidi(top, std::min(Theme::px(1400.0f), inner - bar - Theme::px(8.0f)));
+            const float bottom = drawMidi(top, std::min(Theme::px(1400.0f), rowsW - bar - Theme::px(8.0f)));
             ImGui::SetCursorScreenPos(top);
-            ImGui::Dummy(ImVec2(inner - bar, bottom - top.y + Theme::px(8.0f)));
+            ImGui::Dummy(ImVec2(rowsW - bar, bottom - top.y + Theme::px(8.0f)));
             // a drag on the empty space scrolls it, as the track list does
             if (ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) &&
                 ImGui::IsMouseDragging(ImGuiMouseButton_Left, Theme::px(14.0f)))
@@ -311,6 +316,62 @@ void SettingsView::drawAudio(ImVec2 pos, float width)
     }
     at.y += static_cast<float>((pairs + perRow - 1) / perRow) * (cardH + gap) + Theme::px(4.0f);
     note(at, width, "STEREO: the pair is one stereo strip on the mixer (and one in the monitor mixer). 2 x MONO: two strips, each its own fader, pan, effects and sends.");
+}
+
+void SettingsView::drawMonitor(ImVec2 pos, ImVec2 size)
+{
+    monitor.poll(ImGui::GetTime());
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    const float headH = Theme::px(30.0f), gap = Theme::px(4.0f), bw = Theme::px(84.0f);
+    widgets::textLeft(pos, ImVec2(pos.x + size.x - 3.0f * (bw + gap), pos.y + headH), "MIDI MONITOR", Theme::px(14.0f), Theme::ink(Theme::textAlpha));
+    float x = pos.x + size.x - bw;
+    ImGui::SetCursorScreenPos(ImVec2(x, pos.y));
+    if (widgets::button("monclear", "CLEAR", ImVec2(bw, headH))) monitor.clear();
+    x -= bw + gap;
+    ImGui::SetCursorScreenPos(ImVec2(x, pos.y));
+    if (widgets::button("monpause", "PAUSE", ImVec2(bw, headH), monitor.paused)) monitor.paused = !monitor.paused;
+    x -= bw + gap;
+    ImGui::SetCursorScreenPos(ImVec2(x, pos.y));
+    if (widgets::button("monclock", "CLOCK", ImVec2(bw, headH), monitor.showClock)) monitor.showClock = !monitor.showClock;
+
+    // the terminal: monospaced, newest at the bottom; it follows the end unless scrolled back
+    const ImVec2 at(pos.x, pos.y + headH + gap), box(size.x, size.y - headH - gap);
+    draw->AddRectFilled(at, ImVec2(at.x + box.x, at.y + box.y), IM_COL32(12, 14, 18, 255), Theme::px(4.0f));
+    std::uint64_t added = 0;
+    const std::vector<MidiMonitor::Line> lines = monitor.lines(&added);
+    ImFont* font = Theme::mono ? Theme::mono : ImGui::GetFont();
+    const float fontPx = Theme::px(12.5f), lineH = fontPx * 1.25f, pad = Theme::px(6.0f);
+    ImGui::SetCursorScreenPos(at);
+    ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarSize, Theme::px(20.0f));
+    ImGui::BeginChild("monitor", box, ImGuiChildFlags_None, ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_HorizontalScrollbar);
+    const bool atEnd = ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - lineH;
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    ImDrawList* list = ImGui::GetWindowDrawList();
+    const float sourceW = font->CalcTextSizeA(fontPx, FLT_MAX, 0.0f, "MMMMMMMMMMMM").x;
+    const float timeW = font->CalcTextSizeA(fontPx, FLT_MAX, 0.0f, "00:00:00.000 ").x;
+    float widest = 0.0f;
+    const float viewTop = ImGui::GetScrollY(), viewBottom = viewTop + box.y;
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        const float y = pad + static_cast<float>(i) * lineH;
+        const MidiMonitor::Line& l = lines[i];
+        std::string source = l.source.size() > 12 ? l.source.substr(0, 11) + "~" : l.source;
+        const float textX = pad + timeW + sourceW + Theme::px(8.0f);
+        widest = std::max(widest, textX + font->CalcTextSizeA(fontPx, FLT_MAX, 0.0f, l.text.c_str()).x);
+        if (y + lineH < viewTop || y > viewBottom) continue;   // drawn only where it shows
+        const ImU32 textCol = l.kind == 1 ? IM_COL32(255, 196, 80, 255) : l.kind == 2 ? IM_COL32(140, 190, 255, 255) : IM_COL32(200, 230, 200, 255);
+        list->AddText(font, fontPx, ImVec2(origin.x + pad, origin.y + y), IM_COL32(110, 120, 130, 255), l.time.c_str());
+        list->AddText(font, fontPx, ImVec2(origin.x + pad + timeW, origin.y + y), IM_COL32(120, 200, 230, 255), source.c_str());
+        list->AddText(font, fontPx, ImVec2(origin.x + textX, origin.y + y), textCol, l.text.c_str());
+    }
+    if (lines.empty())
+        list->AddText(font, fontPx, ImVec2(origin.x + pad, origin.y + pad), IM_COL32(110, 120, 130, 255), "listening to every MIDI input...");
+    ImGui::Dummy(ImVec2(widest + pad, pad * 2.0f + static_cast<float>(lines.size()) * lineH));
+    if (added != monitorSeen && atEnd) ImGui::SetScrollHereY(1.0f);
+    monitorSeen = added;
+    if (ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) && ImGui::IsMouseDragging(ImGuiMouseButton_Left, Theme::px(14.0f)))
+        ImGui::SetScrollY(ImGui::GetScrollY() - ImGui::GetIO().MouseDelta.y);
+    ImGui::EndChild();
+    ImGui::PopStyleVar();
 }
 
 float SettingsView::drawMidi(ImVec2 pos, float width)

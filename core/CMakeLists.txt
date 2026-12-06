@@ -170,6 +170,8 @@ add_executable(groovecan
     src/ToneBender.cpp
     src/Tascam.cpp
     src/LivePlay.cpp
+    src/MidiDecoder.cpp
+    src/MidiMonitor.cpp
     src/MidiThru.cpp
     src/RoutingView.cpp
     src/DeviceStatus.cpp

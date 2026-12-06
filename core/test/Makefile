@@ -8,7 +8,7 @@ CXXFLAGS ?= -O1 -g -std=c++17 -Wall -Wextra -Werror
 SAN       = -fsanitize=address,undefined
 INC       = -I../include -I../../odyssey/include -I.
 
-test: test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip test_ctrlr test_vacmod test_transport test_mixer test_mod test_drone test_swarmatron test_proone test_mc202 test_wasp test_additive test_schaltwerk test_2k2m test_spring test_hive test_alienator
+test: test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip test_ctrlr test_vacmod test_transport test_mixer test_mod test_drone test_swarmatron test_proone test_mc202 test_wasp test_additive test_schaltwerk test_2k2m test_spring test_hive test_alienator test_mididecode
 	./test_synth
 	ASAN_OPTIONS=detect_leaks=0 ./test_seq
 	ASAN_OPTIONS=detect_leaks=0 ./test_session
@@ -34,6 +34,7 @@ test: test_synth test_seq test_session test_presets test_linkwatch test_effects 
 	./test_alienator
 	./test_vacmod
 	./test_transport
+	./test_mididecode
 
 test_synth: test_synth.cpp link_stub.cpp ../src/SynthPattern.cpp ../src/SynthPlayer.cpp \
             $(wildcard ../include/Synth*.hpp) ../include/OdysseyLink.hpp
@@ -147,13 +148,16 @@ test_ctrlr: test_ctrlr.cpp ../src/CtrlrDevice.cpp ../include/CtrlrDevice.hpp lua
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -isystem $(CHIP_TP)/json -isystem $(CHIP_TP)/lua -o $@ test_ctrlr.cpp ../src/CtrlrDevice.cpp lua.a
 
 clean:
-	rm -f test_net test_drone test_swarmatron test_proone test_mc202 test_wasp test_additive bench_additive test_schaltwerk test_spring test_hive test_mod test_mixer test_transport open303.a open303obj/*.o test_vacmod test_ctrlr lua.a luaobj/*.o test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip chipemu.a chipobj/*.o
+	rm -f test_mididecode test_net test_drone test_swarmatron test_proone test_mc202 test_wasp test_additive bench_additive test_schaltwerk test_spring test_hive test_mod test_mixer test_transport open303.a open303obj/*.o test_vacmod test_ctrlr lua.a luaobj/*.o test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip chipemu.a chipobj/*.o
 
 .PHONY: test clean
 
 # the 2K2M compressor on the bench (prints its measurements)
 test_2k2m: test_2k2m.cpp ../src/Tube2k2m.cpp ../include/Tube2k2m.hpp
 	$(CXX) -O2 -g -std=c++17 -Wall -Wextra -Werror $(INC) -o $@ test_2k2m.cpp ../src/Tube2k2m.cpp
+
+test_mididecode: test_mididecode.cpp ../src/MidiDecoder.cpp ../include/MidiMonitor.hpp
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_mididecode.cpp ../src/MidiDecoder.cpp
 
 test_spring: test_spring.cpp ../src/Spring.cpp ../include/Spring.hpp
 	$(CXX) -O2 -g -std=c++17 -Wall -Wextra -Werror $(INC) -o $@ test_spring.cpp ../src/Spring.cpp
