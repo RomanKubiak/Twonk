@@ -123,6 +123,10 @@ private:
     void write(int slot);
     void factoryReset();
     void receiveWaves(const std::uint8_t* data, std::size_t length);
+    /// @brief Every VS wave dump (F0 01 0A 7F) in the embedded .syx data: the factory user waves.
+    void loadEmbeddedWaves(const std::uint8_t* data, std::size_t size);
+    /// @brief One wave dump into the user waves 0-31; false when it isn't one.
+    bool applyWaves(const std::uint8_t* data, std::size_t length);
     void sendEditBuffer();
     void sendChannelMessage(std::uint8_t status, std::uint8_t d1, std::uint8_t d2);
     void changed() { memChangedMs = nowMs; }

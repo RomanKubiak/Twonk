@@ -33,9 +33,10 @@ void Controller::init(const std::uint8_t* bankData, std::size_t size) {
     if (size) {
         Engine::loadVsSysex(bankData, size);
         Engine::loadPvmSysex(bankData, size);
+        loadEmbeddedWaves(bankData, size);
     }
     store.load();           // a stored bank replaces the embedded one
-    store.loadWaves();
+    store.loadWaves();      // and stored waves the embedded ones, slot by slot
     while (Engine::buildUserWaves(1000)) {}      // nothing sounds yet: all at once
     Settings saved;
     if (hooks.loadSettings && hooks.loadSettings(saved)) set = saved;
@@ -252,6 +253,7 @@ void Controller::factoryReset() {
     if (banksSize) {
         Engine::loadVsSysex(banks, banksSize);
         Engine::loadPvmSysex(banks, banksSize);
+        loadEmbeddedWaves(banks, banksSize);
     }
     store.touchAll();
     store.touchWaves();
@@ -302,10 +304,28 @@ void Controller::sysEx(const std::uint8_t* data, std::size_t length) {
 }
 
 void Controller::receiveWaves(const std::uint8_t* data, std::size_t length) {
+    if (!applyWaves(data, length)) return;
+    store.touchWaves();
+    changed();
+}
+
+// The user waves of a VS wave dump in the embedded .syx files (roms/), as the factory waves: a
+// board that has stored waves of its own puts those over them.
+void Controller::loadEmbeddedWaves(const std::uint8_t* data, std::size_t size) {
+    for (std::size_t i = 0; i + 4 < size; ++i) {
+        if (data[i] != 0xF0 || data[i + 1] != 0x01 || data[i + 2] != 0x0A || data[i + 3] != 0x7F) continue;
+        std::size_t end = i + 4;
+        while (end < size && data[end] != 0xF7) ++end;
+        if (end < size) applyWaves(data + i, end - i + 1);
+        i = end;
+    }
+}
+
+bool Controller::applyWaves(const std::uint8_t* data, std::size_t length) {
     constexpr std::size_t nibbles = 2 * Engine::kWaveRecordBytes;
-    if (length != 4 + Engine::kUserWaves * nibbles + 1) return;
+    if (length != 4 + Engine::kUserWaves * nibbles + 1) return false;
     for (std::size_t i = 4; i + 1 < length; ++i)
-        if (data[i] > 15) return;
+        if (data[i] > 15) return false;
     for (int w = 0; w < Engine::kUserWaves; ++w) {
         const std::uint8_t* nib = data + 4 + static_cast<std::size_t>(w) * nibbles;
         std::uint8_t record[Engine::kWaveRecordBytes];
@@ -317,8 +337,7 @@ void Controller::receiveWaves(const std::uint8_t* data, std::size_t length) {
         for (std::int16_t s : samples) any |= s != 0;
         if (any) Engine::setUserWave(w, samples); else Engine::clearUserWave(w);
     }
-    store.touchWaves();
-    changed();
+    return true;
 }
 
 void Controller::sendEditBuffer() {
