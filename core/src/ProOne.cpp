@@ -1,7 +1,11 @@
 #include "ProOne.hpp"
 
 #include <algorithm>
+#include <climits>
 #include <cmath>
+#include <cstdio>
+#include <string>
+#include <vector>
 
 namespace {
 constexpr float twoPi = 6.28318530718f;
@@ -19,9 +23,8 @@ inline float clamp01(float v) { return std::clamp(v, 0.0f, 1.0f); }
 constexpr int keyC1 = 48;   ///< the Pro-One's C1, the sequencer's no-transpose key and OSC B's note with KYBD off
 }  // namespace
 
-const ProOne::Spec& ProOne::spec(int c)
-{
-    static const Spec specs[controlCount] = {
+namespace {
+const ProOne::Spec panelSpecs[ProOne::sqKnobs] = {
         {"menv", "FIL ENV AMOUNT", 0, 0.0f},   {"menvr", "FIL ENV ROUTE", 2, 0.0f},
         {"mosc", "OSC B AMOUNT", 0, 0.0f},     {"moscr", "OSC B ROUTE", 2, 0.0f},
         {"mlfo", "LFO AMOUNT", 0, 0.35f},      {"mlfor", "LFO ROUTE", 2, 1.0f},
@@ -54,8 +57,83 @@ const ProOne::Spec& ProOne::spec(int c)
         {"lfosrc", "LFO SOURCE", 3, 0.0f},     {"dres", "TO RESONANCE", 3, 1.0f},
         {"envinv", "FIL ENV INVERT", 2, 0.0f}, {"clock", "CLOCK", 2, 0.0f},
         {"wheel", "MOD WHEEL", 0, 0.0f},
+};
+
+/// The CLOCK's note values in TEMPO, slowest first, and their beats.
+constexpr const char* divisionNames[8] = {"1/1", "1/2", "1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32"};
+constexpr double divisionBeats[8] = {4.0, 2.0, 1.0, 0.5, 1.0 / 3.0, 0.25, 1.0 / 6.0, 0.125};
+int divisionOf(float k) { return std::clamp(static_cast<int>(std::lround(clamp01(k) * 7.0f)), 0, 7); }
+
+/// What the pages can go to, past OFF and PITCH: the panel's knobs.
+const std::vector<int>& destKnobs()
+{
+    static const std::vector<int> list = [] {
+        std::vector<int> v;
+        for (int c = 0; c < ProOne::sqKnobs; ++c)
+            if (panelSpecs[c].positions == 0) v.push_back(c);
+        return v;
+    }();
+    return list;
+}
+}  // namespace
+
+int ProOne::sqDestCount() { return 2 + static_cast<int>(destKnobs().size()); }
+int ProOne::sqDestControl(int d)
+{
+    if (d <= 0) return -1;
+    if (d == 1) return -2;
+    const std::size_t k = static_cast<std::size_t>(d - 2);
+    return k < destKnobs().size() ? destKnobs()[k] : -1;
+}
+float ProOne::sqHz(float k) { return 0.25f * std::pow(160.0f, clamp01(k)); }   // 0.25 .. 40 Hz
+double ProOne::sqBeats(float k) { return divisionBeats[divisionOf(k)]; }
+const char* ProOne::sqDivisionName(float k) { return divisionNames[divisionOf(k)]; }
+
+const ProOne::Spec& ProOne::spec(int c)
+{
+    // the panel's as listed, then the step sequencer's, named here once
+    struct Table {
+        std::array<Spec, controlCount> specs{};
+        std::array<std::string, controlCount> keys, names;
+        Table()
+        {
+            for (int c = 0; c < sqKnobs; ++c) specs[static_cast<std::size_t>(c)] = panelSpecs[c];
+            const auto put = [&](int c, std::string key, std::string name, int positions, float def) {
+                const std::size_t i = static_cast<std::size_t>(c);
+                keys[i] = std::move(key);
+                names[i] = std::move(name);
+                specs[i] = {keys[i].c_str(), names[i].c_str(), positions, def};
+            };
+            static constexpr const char* pages = "abc";
+            for (int pg = 0; pg < sqPages; ++pg)
+                for (int st = 0; st < sqSteps; ++st)
+                    put(sqKnob(pg, st), std::string("sq") + pages[pg] + std::to_string(st + 1),
+                        std::string("STEP ") + static_cast<char>('A' + pg) + std::to_string(st + 1), 0, 0.5f);
+            for (int st = 0; st < sqSteps; ++st) {
+                put(sqGate(st), "sqg" + std::to_string(st + 1), "STEP " + std::to_string(st + 1) + " GATE", 3, 2.0f);
+                put(sqFlow(st), "sqf" + std::to_string(st + 1), "STEP " + std::to_string(st + 1) + " FLOW", 3, 1.0f);
+            }
+            put(sqRun, "sqrun", "SEQ RUN", 2, 0.0f);
+            put(sqSync, "sqsync", "SEQ SYNC", 2, 1.0f);
+            put(sqClock, "sqclock", "SEQ CLOCK", 0, 5.0f / 7.0f);   // 1/16 in TEMPO
+            put(sqWidth, "sqpw", "SEQ PULSE WIDTH", 0, 0.5f);
+            put(sqDir, "sqdir", "SEQ DIRECTION", 4, 0.0f);
+            put(sqLength, "sqlen", "SEQ LENGTH", sqSteps, static_cast<float>(sqSteps - 1));
+            put(sqTranspose, "sqtrn", "SEQ TRANSPOSE", 3, 1.0f);
+            put(sqRange, "sqrange", "SEQ RANGE", 3, 1.0f);
+            put(sqQuant, "sqquant", "SEQ QUANTIZE", 3, 1.0f);
+            const int cutoffAt = static_cast<int>(std::find(destKnobs().begin(), destKnobs().end(), static_cast<int>(cutoff)) - destKnobs().begin()) + 2;
+            const float destDef[sqPages] = {1.0f, static_cast<float>(cutoffAt), 0.0f};   // PITCH, CUTOFF, OFF
+            const float amountDef[sqPages] = {1.0f, 0.75f, 0.75f};                      // +100 %, +50 %, +50 %
+            for (int pg = 0; pg < sqPages; ++pg) {
+                put(sqDest + pg, std::string("sqdest") + pages[pg], std::string("SEQ PAGE ") + static_cast<char>('A' + pg) + " TO", sqDestCount(), destDef[pg]);
+                put(sqAmount + pg, std::string("sqamt") + pages[pg], std::string("SEQ PAGE ") + static_cast<char>('A' + pg) + " AMOUNT", 0, amountDef[pg]);
+            }
+            put(sqPage, "sqpage", "SEQ PAGE", sqPages, 0.0f);
+        }
     };
-    return specs[std::clamp(c, 0, controlCount - 1)];
+    static const Table table;
+    return table.specs[static_cast<std::size_t>(std::clamp(c, 0, controlCount - 1))];
 }
 
 const char* ProOne::positionName(int c, int position)
@@ -80,7 +158,21 @@ const char* ProOne::positionName(int c, int position)
     case seqRecord: return position ? "RECORD" : "PLAY";
     case envInvert: return position ? "INV" : "NORM";
     case clockSync: return position ? "TEMPO" : "LFO";
-    default: return position ? "ON" : "OFF";
+    case sqRun: return position ? "RUN" : "STOP";
+    case sqSync: return position ? "TEMPO" : "FREE";
+    case sqDir: { static const char* n[4] = {"UP", "DOWN", "PENDULUM", "RANDOM"}; return n[std::clamp(position, 0, 3)]; }
+    case sqTranspose: { static const char* n[3] = {"+1 OCT", "0", "-1 OCT"}; return n[std::clamp(position, 0, 2)]; }
+    case sqRange: { static const char* n[3] = {"1 OCT", "2 OCT", "5 OCT"}; return n[std::clamp(position, 0, 2)]; }
+    case sqQuant: { static const char* n[3] = {"OFF", "SEMI", "SCALE"}; return n[std::clamp(position, 0, 2)]; }
+    case sqPage: { static const char* n[3] = {"A", "B", "C"}; return n[std::clamp(position, 0, 2)]; }
+    case sqLength: { static char n[4][8]; static int k = 0; k = (k + 1) & 3; std::snprintf(n[k], sizeof n[k], "%d", position + 1); return n[k]; }
+    default:
+        if (c >= sqGates && c < sqGates + sqSteps) { static const char* n[3] = {"SKIP", "OFF", "ON"}; return n[std::clamp(position, 0, 2)]; }
+        if (c >= sqFlows && c < sqFlows + sqSteps) { static const char* n[3] = {"STOP", "CONT", "JUMP"}; return n[std::clamp(position, 0, 2)]; }
+        if (c >= sqDest && c < sqDest + sqPages) {
+            const int d = sqDestControl(position);
+            return d == -1 ? "OFF" : d == -2 ? "PITCH" : spec(d).name;
+        } return position ? "ON" : "OFF";
     }
 }
 
@@ -212,6 +304,44 @@ void ProOne::keyUp(int note)
     heldCount = w;
 }
 
+int ProOne::sqStepNext(int length)
+{
+    const auto playable = [&](int st) { return std::lround(get(sqGate(st))) != 0; };   // not SKIP
+    bool any = false;
+    for (int st = 0; st < length; ++st) any = any || playable(st);
+    if (!any) return -1;
+    const int mode = static_cast<int>(std::lround(get(sqDir)));
+    if (mode == 3) {   // RANDOM: any playable step but, where there is another, the one it is on
+        for (int tries = 0; tries < 64; ++tries) {
+            const int st = std::clamp(static_cast<int>((noise() * 0.5f + 0.5f) * static_cast<float>(length)), 0, length - 1);
+            if (playable(st) && (st != sqPos || tries > 32)) return st;
+        }
+    }
+    int p = std::min(sqPos, length);
+    for (int k = 0; k < 2 * length + 2; ++k) {
+        if (mode == 1) p = p <= 0 ? length - 1 : p - 1;
+        else if (mode == 2 && length > 1) {   // PENDULUM: the ends once each
+            if (p < 0) { p = 0; sqDirNow = 1; }
+            else {
+                p += sqDirNow;
+                if (p >= length) { p = length - 2; sqDirNow = -1; }
+                else if (p < 0) { p = 1; sqDirNow = 1; }
+            }
+        } else p = p + 1 >= length ? 0 : p + 1;
+        if (playable(p)) return p;
+    }
+    return -1;
+}
+
+void ProOne::sqLand(int step)
+{
+    sqPos = step;
+    sqLanded = true;
+    if (step < 0) { sqStepGate = false; return; }
+    sqStepGate = std::lround(get(sqGate(step))) == 2;               // ON
+    if (std::lround(get(sqFlow(step))) == 0) sqHalted = true;       // STOP: it plays this one, then waits
+}
+
 bool ProOne::render(float* left, float* right, unsigned int frames)
 {
     if (!on.load(std::memory_order_relaxed)) {
@@ -262,6 +392,75 @@ bool ProOne::render(float* left, float* right, unsigned int frames)
     }
     if (!(arpOn && recording)) { latching = false; latchedCount = 0; }
 
+    // --- the step sequencer: its switches, the buttons, what it drives ------------------------
+    const bool sqRunOn = sw(sqRun) == 1, sqTempo = sw(sqSync) == 1;
+    const int sqLen = std::clamp(sw(sqLength) + 1, 1, sqSteps);
+    bool sqPitch = false;   // a page plays the voice
+    for (int pg = 0; pg < sqPages; ++pg) sqPitch = sqPitch || sqDestControl(sw(sqDest + pg)) == -2;
+    const bool sqClockOn = sqRunOn && (!sqTempo || tRunning);   // TEMPO: only while the transport plays
+    if (sqRunOn && !sqWasRun) { sqPos = -1; sqHalted = false; sqPhase = 1.0; sqDivKnown = false; sqDirNow = 1; }   // from the first step
+    if (sqTempo && tRunning && !sqWasTransport) { sqPos = -1; sqHalted = false; sqDivKnown = false; sqDirNow = 1; }
+    sqWasRun = sqRunOn;
+    sqWasTransport = tRunning;
+    if (const unsigned r = sqResetReq.load(std::memory_order_relaxed); r != sqResetSeen) {
+        sqResetSeen = r;
+        sqPos = -1;
+        sqHalted = false;
+        sqDirNow = 1;
+        sqPhase = 1.0;            // FREE: the first step at once
+        sqDivKnown = false;       // TEMPO: at the next sample
+        if (!sqClockOn) sqLand(-1);
+    }
+    bool sqTrigger = false;
+    if (const unsigned j = sqJumpReq.load(std::memory_order_acquire); j != sqJumpSeen) {
+        sqJumpSeen = j;
+        const int to = std::clamp(sqJumpTo.load(std::memory_order_relaxed), 0, sqSteps - 1);
+        sqHalted = false;
+        sqLand(to);
+        sqPhase = 0.0;
+        sqTrigger = true;
+    }
+    for (int st = 0; st < sqSteps; ++st) {   // a JUMP switch thrown (MIDI, a route): the same
+        const int f = sw(sqFlow(st));
+        if (f == 2 && sqFlowWas[static_cast<std::size_t>(st)] != 2) { sqHalted = false; sqLand(st); sqPhase = 0.0; sqTrigger = true; }
+        sqFlowWas[static_cast<std::size_t>(st)] = f;
+    }
+    if (const unsigned n = sqStepReq.load(std::memory_order_relaxed); n != sqStepSeen) {
+        sqStepSeen = n;
+        sqHalted = false;
+        sqLand(sqStepNext(sqLen));
+        sqPhase = 0.0;
+        sqTrigger = true;
+    }
+    const bool sqDriving = sqPitch && sqClockOn;
+    // the pages' values on the knobs they go to, for this block
+    modOff.fill(0.0f);
+    float sqSemis = 0.0f;
+    if (sqRunOn && sqPos >= 0) {
+        static constexpr float octaves[3] = {1.0f, 2.0f, 5.0f};
+        for (int pg = 0; pg < sqPages; ++pg) {
+            const int d = sqDestControl(sw(sqDest + pg));
+            const float v = get(sqKnob(pg, sqPos)), amt = get(sqAmount + pg) * 2.0f - 1.0f;
+            if (d == -2) sqSemis += amt * v * octaves[std::clamp(sw(sqRange), 0, 2)] * 12.0f;
+            else if (d >= 0) modOff[static_cast<std::size_t>(d)] += amt * v;
+        }
+        const int q = sw(sqQuant);
+        if (q == 1) sqSemis = std::round(sqSemis);
+        else if (q == 2) {   // SCALE: the nearest note of the major scale
+            static constexpr float scale[8] = {0, 2, 4, 5, 7, 9, 11, 12};
+            const float oct = std::floor(sqSemis / 12.0f), in = sqSemis - oct * 12.0f;
+            float best = 0.0f;
+            for (float n : scale) if (std::fabs(n - in) < std::fabs(best - in)) best = n;
+            sqSemis = oct * 12.0f + best;
+        }
+    }
+    static constexpr float shiftOct[3] = {12.0f, 0.0f, -12.0f};
+    const float sqNote = static_cast<float>(keyC1 + sqKeyShift) + shiftOct[std::clamp(sw(sqTranspose), 0, 2)] + sqSemis;
+    const float sqHzNow = sqHz(get(sqClock));
+    const double sqDivBeats = sqBeats(get(sqClock));
+    const float sqPw = std::clamp(get(sqWidth), 0.02f, 1.0f);
+    const bool sqTie = sqPw >= 0.98f;   // full width: one step's gate runs into the next
+
     // --- the keys ------------------------------------------------------------------------------
     if (panic.exchange(false, std::memory_order_relaxed)) { heldCount = 0; keyGate = false; latchedCount = 0; }
     bool retrigger = false;
@@ -270,6 +469,7 @@ bool ProOne::render(float* left, float* right, unsigned int frames)
         qHead.store(h + 1, std::memory_order_release);
         const int note = e.note;
         if (e.on) {
+            if (sqDriving) { sqKeyShift = std::clamp(note - keyC1, -36, 36); continue; }   // a key transposes the step sequencer
             if (seqPlay) { transpose = std::clamp(note - keyC1, -36, 36); continue; }   // a key transposes the sequence
             legato = heldCount > 0;
             keyDown(note);
@@ -308,47 +508,48 @@ bool ProOne::render(float* left, float* right, unsigned int frames)
     const int seqStart = bankIndex == 0 ? 0 : len1.load(std::memory_order_relaxed);
     const int seqLen = bankIndex == 0 ? len1.load(std::memory_order_relaxed) : len2.load(std::memory_order_relaxed);
 
-    // --- the controls ----------------------------------------------------------------------------
-    const float lfoRate = lfoHz(get(lfoFreq));
+    // --- the controls (the knobs with what the step sequencer's pages add) -----------------------
+    const auto kn = [this](int c) { return clamp01(get(c) + modOff[static_cast<std::size_t>(c)]); };
+    const float lfoRate = lfoHz(kn(lfoFreq));
     const bool tempoClock = sw(clockSync) == 1 && transportRunning.load(std::memory_order_relaxed);
     const float clockHz = tempoClock ? transportTempo.load(std::memory_order_relaxed) / 60.0f * 4.0f : lfoRate;
     const bool lSaw = sw(lfoSaw) == 1, lTri = sw(lfoTri) == 1, lPulse = sw(lfoPulse) == 1;
     const int lSrc = sw(lfoSource);
-    const float aEnvA = 1.0f - std::exp(-1.6f / (stageSeconds(get(aAttack)) * rate));
-    const float aEnvD = 1.0f - std::exp(-2.3f / (stageSeconds(get(aDecay)) * rate));
-    const float aEnvR = 1.0f - std::exp(-2.3f / (stageSeconds(get(aRelease)) * rate));
-    const float fEnvA = 1.0f - std::exp(-1.6f / (stageSeconds(get(fAttack)) * rate));
-    const float fEnvD = 1.0f - std::exp(-2.3f / (stageSeconds(get(fDecay)) * rate));
-    const float fEnvR = 1.0f - std::exp(-2.3f / (stageSeconds(get(fRelease)) * rate));
-    const float aSus = get(aSustain), fSus = get(fSustain);
+    const float aEnvA = 1.0f - std::exp(-1.6f / (stageSeconds(kn(aAttack)) * rate));
+    const float aEnvD = 1.0f - std::exp(-2.3f / (stageSeconds(kn(aDecay)) * rate));
+    const float aEnvR = 1.0f - std::exp(-2.3f / (stageSeconds(kn(aRelease)) * rate));
+    const float fEnvA = 1.0f - std::exp(-1.6f / (stageSeconds(kn(fAttack)) * rate));
+    const float fEnvD = 1.0f - std::exp(-2.3f / (stageSeconds(kn(fDecay)) * rate));
+    const float fEnvR = 1.0f - std::exp(-2.3f / (stageSeconds(kn(fRelease)) * rate));
+    const float aSus = kn(aSustain), fSus = kn(fSustain);
     // the modulation sources' amounts (audio taper) and where each goes
-    const float amtEnv = get(modEnvAmount) * get(modEnvAmount), amtB = get(modOscBAmount) * get(modOscBAmount),
-                amtLfo = get(modLfoAmount) * get(modLfoAmount);
+    const float amtEnv = kn(modEnvAmount) * kn(modEnvAmount), amtB = kn(modOscBAmount) * kn(modOscBAmount),
+                amtLfo = kn(modLfoAmount) * kn(modLfoAmount);
     const bool envWheel = sw(modEnvRoute) == 1, bWheel = sw(modOscBRoute) == 1, lfoWheel = sw(modLfoRoute) == 1;
-    const float wheel = get(modWheel);
+    const float wheel = kn(modWheel);
     const int dAF = sw(destAFreq), dAP = sw(destAPw), dBF = sw(destBFreq), dBP = sw(destBPw), dF = sw(destFilter), dR = sw(destRes);
     const bool envInv = sw(envInvert) == 1;
     // the oscillators
-    const float tuneSemis = (get(masterTune) - 0.5f) * 4.0f + bend.load(std::memory_order_relaxed) * 7.0f;
-    const float aSemis = (static_cast<float>(sw(aOctave)) - 1.0f) * 12.0f + (get(aFreq) - 0.5f) * 12.0f + tuneSemis;
-    const float bSemis = (static_cast<float>(sw(bOctave)) - 1.0f) * 12.0f + (get(bFreq) - 0.5f) * 12.0f + tuneSemis -
+    const float tuneSemis = (kn(masterTune) - 0.5f) * 4.0f + bend.load(std::memory_order_relaxed) * 7.0f;
+    const float aSemis = (static_cast<float>(sw(aOctave)) - 1.0f) * 12.0f + (kn(aFreq) - 0.5f) * 12.0f + tuneSemis;
+    const float bSemis = (static_cast<float>(sw(bOctave)) - 1.0f) * 12.0f + (kn(bFreq) - 0.5f) * 12.0f + tuneSemis -
                          (sw(bLoFreq) == 1 ? 72.0f : 0.0f);
     const bool bTracks = sw(bKybd) == 1;
     const bool aSawOn = sw(aSaw) == 1, aPulseOn = sw(aPulse) == 1, syncOn = sw(aSync) == 1;
     const bool bSawOn = sw(bSaw) == 1, bTriOn = sw(bTri) == 1, bPulseOn = sw(bPulse) == 1;
-    const float aPwK = get(aPw), bPwK = get(bPw), triMix = get(aTriMix);
+    const float aPwK = kn(aPw), bPwK = kn(bPw), triMix = kn(aTriMix);
     const int bWaves = (bSawOn ? 1 : 0) + (bTriOn ? 1 : 0) + (bPulseOn ? 1 : 0);
-    const float mA = get(mixA), mB = get(mixB), mN = get(mixNoise);
+    const float mA = kn(mixA), mB = kn(mixB), mN = kn(mixNoise);
     const int colour = sw(noiseColour);
     // the filter
-    const float cutSemis = get(cutoff) * 120.0f;   // 20 Hz .. 20 kHz
-    const float envSemis = get(filterEnv) * 96.0f * (envInv ? -1.0f : 1.0f);
-    const float kbdAmt = get(filterKybd) * 1.333f;   // about 7.5 tracks the keys
-    const float resK = get(resonance);
-    const float vol = get(volume);
+    const float cutSemis = kn(cutoff) * 120.0f;   // 20 Hz .. 20 kHz
+    const float envSemis = kn(filterEnv) * 96.0f * (envInv ? -1.0f : 1.0f);
+    const float kbdAmt = kn(filterKybd) * 1.333f;   // about 7.5 tracks the keys
+    const float resK = kn(resonance);
+    const float vol = kn(volume);
     const float level = powered ? vol * vol : 0.0f;
     // glide
-    const float g = get(glideRate);
+    const float g = kn(glideRate);
     const float glideCoef = g > 0.002f ? std::exp(-1.0f / ((0.002f + g * g * 3.0f) * rate)) : 0.0f;
     const bool autoGlide = sw(glideAuto) == 1;
 
@@ -375,7 +576,7 @@ bool ProOne::render(float* left, float* right, unsigned int frames)
             tick = lfoWrap;
         }
         clockHigh = clockPhase < 0.5;
-        if (tick) {
+        if (tick && !sqDriving) {   // the step sequencer playing the voice has it to itself
             if (arpOn) {
                 if (arpCount > 0) {
                     if (arp == 0) arpIndex = (arpIndex + 1) % arpCount;
@@ -405,12 +606,40 @@ bool ProOne::render(float* left, float* right, unsigned int frames)
             if (repeatOn && !droneOn && !arpOn && !seqPlay) retrigger = true;
         }
 
+        // --- the step sequencer's clock: its own rate, or the transport's beat ----------------------
+        double sqThrough = sqPhase;   // how far through its step, 0..1
+        if (sqClockOn) {
+            bool next = false;
+            if (sqTempo) {
+                const double b = (tBeat + static_cast<double>(i) * tBeatsPerFrame) / sqDivBeats;
+                const long long div = static_cast<long long>(std::floor(b));
+                if (!sqDivKnown || div != sqLastDiv) { next = true; sqLastDiv = div; sqDivKnown = true; }
+                sqThrough = b - std::floor(b);
+            } else {
+                sqPhase += sqHzNow / rate;
+                if (sqPhase >= 1.0) { sqPhase -= std::floor(sqPhase); next = true; }
+                sqThrough = sqPhase;
+            }
+            if (next && !sqHalted) {
+                const bool was = sqStepGate;
+                sqLand(sqStepNext(sqLen));
+                if (sqStepGate && (!sqTie || !was)) sqTrigger = true;
+            } else if (next && sqHalted) {
+                sqStepGate = false;   // halted by a STOP: its step played, now quiet
+            }
+        }
+        if (sqDriving && sqTrigger) retrigger = true;
+        sqTrigger = false;
+
         // --- the gate ---------------------------------------------------------------------------
         bool gate;
-        int target = keyNote;
-        if (arpOn || seqPlay) {
+        float target = static_cast<float>(keyNote);
+        if (sqDriving) {
+            gate = sqStepGate && (sqTie || sqThrough < sqPw);
+            target = sqNote;
+        } else if (arpOn || seqPlay) {
             gate = stepGate && clockHigh;
-            target = stepNote >= 0 ? stepNote : keyNote;
+            target = static_cast<float>(stepNote >= 0 ? stepNote : keyNote);
         } else if (repeatOn) {
             gate = clockHigh;
         } else {
@@ -424,8 +653,8 @@ bool ProOne::render(float* left, float* right, unsigned int frames)
         gateWas = gate;
 
         // --- glide --------------------------------------------------------------------------------
-        const bool glideNow = !autoGlide || (legato && heldCount > 1 && !arpOn && !seqPlay);
-        const float t = static_cast<float>(target);
+        const bool glideNow = !autoGlide || (legato && heldCount > 1 && !arpOn && !seqPlay && !sqDriving);
+        const float t = target;
         glideNote = glideNow && glideCoef > 0.0f ? t + (glideNote - t) * glideCoef : t;
 
         // --- the envelopes and the modulation buses ---------------------------------------------
@@ -534,6 +763,8 @@ bool ProOne::render(float* left, float* right, unsigned int frames)
     gateLed.store(gateWas, std::memory_order_relaxed);
     noteLed.store(static_cast<int>(std::lround(glideNote)), std::memory_order_relaxed);
     stepLed.store(arpOn ? arpIndex : (seqPlay ? seqIndex : -1), std::memory_order_relaxed);
+    sqLed.store(sqRunOn || sqLanded ? sqPos : -1, std::memory_order_relaxed);
+    sqHaltLed.store(sqHalted, std::memory_order_relaxed);
     lfoLed.store(std::fabs(static_cast<float>(lfoPhase) - 0.5f) * 2.0f, std::memory_order_relaxed);
     return true;
 }

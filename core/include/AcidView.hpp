@@ -28,4 +28,5 @@ private:
     Mc202Panel mc202Panel;
     WaspPanel waspPanel;
     Which which = tb303s;
+    bool proOneSeq = false;   ///< under the Pro-One its step sequencer, not its keys
 };

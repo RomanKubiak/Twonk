@@ -494,6 +494,8 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
             impl->mixer.addTrack(ChannelMixer::droneTrack(Engine::droneCount), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
         // the Pro-Ones, each through its own track
         for (int i = 0; i < Engine::proOneCount; ++i)
+            impl->proOnes[static_cast<std::size_t>(i)].setTransport(impl->blockBeat, impl->blockBeatsPerFrame, impl->blockRunning);
+        for (int i = 0; i < Engine::proOneCount; ++i)
             if (impl->proOnes[static_cast<std::size_t>(i)].render(impl->loopLeft.data(), impl->loopRight.data(), n))
                 impl->mixer.addTrack(ChannelMixer::proOneTrack(i), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
         // the MC-202 (CH-2's notes stamped with the frame they fall on)

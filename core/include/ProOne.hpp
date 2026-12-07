@@ -60,6 +60,15 @@ public:
         // the tellun mods, and the clock from the transport
         aTriMix, noiseColour, lfoSource, destRes, envInvert, clockSync,
         modWheel,
+        // the step sequencer under the panel: per step a knob on each page and two switches,
+        // then its own controls (see sqKnob, sqGate, sqFlow)
+        sqKnobs,
+        sqGates = sqKnobs + 3 * 16,   ///< SKIP / OFF / ON
+        sqFlows = sqGates + 16,       ///< STOP / CONT / JUMP
+        sqRun = sqFlows + 16, sqSync, sqClock, sqWidth, sqDir, sqLength, sqTranspose, sqRange, sqQuant,
+        sqDest,                       ///< a page's destination: OFF, PITCH or a knob (sqDestControl)
+        sqAmount = sqDest + 3,        ///< a page's amount, 0..1 for -1..+1
+        sqPage = sqAmount + 3,        ///< the page the screen shows
         controlCount
     };
     /// @brief What a control is: its parameter key, name, positions (0: a knob) and default.
@@ -72,6 +81,36 @@ public:
     static const Spec& spec(int c);
     /// @brief A switch's position names, top to bottom ("WH", "OFF", "DIR").
     static const char* positionName(int c, int position);
+
+    // --- the step sequencer -----------------------------------------------------------------
+    /// 16 steps; on each of its 3 pages a step has a knob, and each page goes to a destination -
+    /// PITCH (then the sequencer plays the voice: the gates from the steps' ON switches and the
+    /// PULSE WIDTH, the keys transposing it) or any of the panel's knobs, its step's value
+    /// added there, scaled by the page's amount. It runs FREE at its CLOCK, or on the
+    /// transport's beat at the CLOCK's note value (TEMPO).
+    static constexpr int sqSteps = 16, sqPages = 3;
+    static int sqKnob(int page, int step) { return sqKnobs + page * sqSteps + step; }
+    static int sqGate(int step) { return sqGates + step; }
+    static int sqFlow(int step) { return sqFlows + step; }
+    /// @brief How many destinations a page can take, and what position @p d is: -1 OFF,
+    ///        -2 PITCH, else the knob (a control).
+    static int sqDestCount();
+    static int sqDestControl(int d);
+    /// @brief What the CLOCK knob at @p k says: a rate (FREE) or a note value (TEMPO).
+    static float sqHz(float k);
+    static double sqBeats(float k);
+    static const char* sqDivisionName(float k);
+
+    void sqReset() { sqResetReq.fetch_add(1, std::memory_order_relaxed); }    ///< @brief Back to the first step.
+    void sqAdvance() { sqStepReq.fetch_add(1, std::memory_order_relaxed); }   ///< @brief One step on, now.
+    /// @brief To step @p step now (its JUMP switch), running again if a STOP halted it.
+    void sqJump(int step) { sqJumpTo.store(step, std::memory_order_relaxed); sqJumpReq.fetch_add(1, std::memory_order_release); }
+    int sqStepShown() const { return sqLed.load(std::memory_order_relaxed); }   ///< -1, or the step it is on
+    bool sqHaltedShown() const { return sqHaltLed.load(std::memory_order_relaxed); }
+
+    /// @brief The transport, for TEMPO: its beat at the block's first frame, beats per frame,
+    ///        and whether it plays. Audio thread, before render.
+    void setTransport(double beat, double beatsPerFrame, bool running) { tBeat = beat; tBeatsPerFrame = beatsPerFrame; tRunning = running; }
 
     static constexpr int memorySize = 40;   ///< the sequencer's notes, both banks
     static constexpr int rest = -1;          ///< a step that plays nothing
@@ -174,6 +213,26 @@ private:
     float levelSmooth = 0.0f;
     std::uint32_t seed = 0x2545F491u;
     float noise();   ///< white, -1..1
+
+    // the step sequencer (audio thread, but the requests)
+    int sqStepNext(int length);             ///< the step it goes to next, -1 none (all skipped)
+    void sqLand(int step);                  ///< on @p step: its gate, and a STOP halts it there
+    int sqPos = -1, sqDirNow = 1;
+    double sqPhase = 0.0;                   ///< FREE: through the step, 0..1
+    long long sqLastDiv = 0;
+    bool sqDivKnown = false;                ///< TEMPO: sqLastDiv says where it was
+    bool sqHalted = false, sqWasRun = false, sqWasTransport = false;
+    bool sqStepGate = false, sqGateWas = false, sqLanded = false;
+    int sqKeyShift = 0;                     ///< the keys' transpose, from C1
+    std::array<int, sqSteps> sqFlowWas{};
+    unsigned sqResetSeen = 0, sqStepSeen = 0, sqJumpSeen = 0;
+    std::atomic<unsigned> sqResetReq{0}, sqStepReq{0}, sqJumpReq{0};
+    std::atomic<int> sqJumpTo{-1};
+    std::array<float, controlCount> modOff{};   ///< what the pages add to the knobs this block
+    double tBeat = 0.0, tBeatsPerFrame = 0.0;
+    bool tRunning = false;
+    std::atomic<int> sqLed{-1};
+    std::atomic<bool> sqHaltLed{false};
 
     std::atomic<bool> gateLed{false};
     std::atomic<int> noteLed{-1}, stepLed{-1};

@@ -4,6 +4,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <string>
 #include <vector>
 
 static int fails = 0;
@@ -163,6 +164,132 @@ int main()
         p.memory(m, l1, l2);
         ck("the 41st note: SEQ 2 starts again with it", l2 == 1 && m[0] == 70);
     }
+    // --- the step sequencer --------------------------------------------------------------------------
+    {
+        // on the transport at 120 BPM, a step a beat (1/4)
+        ProOne p;
+        plain(p);
+        double beat = 0.0;
+        const double perFrame = 2.0 / rate;
+        const auto play = [&](double beats) {   // render that many beats with the transport running
+            std::vector<float> l(block), r(block);
+            const int blocks = static_cast<int>(std::lround(beats / (perFrame * block)));
+            for (int b = 0; b < blocks; ++b) {
+                p.setTransport(beat, perFrame, true);
+                p.render(l.data(), r.data(), block);
+                beat += perFrame * block;
+            }
+        };
+        p.set(ProOne::sqSync, 1.0f);
+        p.set(ProOne::sqClock, 2.0f / 7.0f);
+        ck("the CLOCK's note value at 2/7 is a quarter", std::fabs(ProOne::sqBeats(2.0f / 7.0f) - 1.0) < 1e-9 &&
+           std::string(ProOne::sqDivisionName(2.0f / 7.0f)) == "1/4");
+        play(0.4);
+        ck("stopped, it stays off its steps", p.sqStepShown() == -1);
+        p.set(ProOne::sqRun, 1.0f);
+        play(0.4);
+        ck("RUN: the first step", p.sqStepShown() == 0);
+        play(1.0);
+        ck("a beat later the second", p.sqStepShown() == 1);
+        p.set(ProOne::sqGate(2), 0.0f);   // SKIP
+        play(1.0);
+        ck("a step on SKIP is passed over", p.sqStepShown() == 3);
+        p.set(ProOne::sqFlow(5), 0.0f);   // STOP
+        play(5.0);
+        ck("a STOP halts it on its step", p.sqStepShown() == 5 && p.sqHaltedShown());
+        p.sqJump(10);
+        play(0.1);
+        ck("JUMP goes there and runs again", p.sqStepShown() == 10 && !p.sqHaltedShown());
+        play(1.0);
+        ck("and on from there", p.sqStepShown() == 11);
+        p.set(ProOne::sqLength, 11.0f);   // 12 steps
+        play(1.0);
+        ck("LENGTH: past the last step back to the first", p.sqStepShown() == 0);
+        p.set(ProOne::sqDir, 1.0f);       // DOWN
+        play(1.0);
+        ck("DOWN from the first goes to the last", p.sqStepShown() == 11);
+        p.sqReset();
+        play(0.05);
+        ck("RESET: the first step", p.sqStepShown() == 11);   // DOWN starts at the end
+    }
+    {
+        // PITCH: the steps' knobs as notes, from C1, quantized
+        ProOne p;
+        plain(p);
+        double beat = 0.0;
+        const double perFrame = 2.0 / rate;
+        const auto play = [&](double beats) {
+            std::vector<float> l(block), r(block);
+            const int blocks = static_cast<int>(std::lround(beats / (perFrame * block)));
+            for (int b = 0; b < blocks; ++b) {
+                p.setTransport(beat, perFrame, true);
+                p.render(l.data(), r.data(), block);
+                beat += perFrame * block;
+            }
+        };
+        p.set(ProOne::sqSync, 1.0f);
+        p.set(ProOne::sqClock, 2.0f / 7.0f);
+        p.set(ProOne::sqRange, 0.0f);     // 1 OCT
+        p.set(ProOne::sqQuant, 1.0f);     // SEMI
+        p.set(ProOne::sqWidth, 0.9f);
+        p.set(ProOne::sqKnob(0, 0), 0.0f);
+        p.set(ProOne::sqKnob(0, 1), 0.5f);
+        p.set(ProOne::sqKnob(0, 2), 0.36f);
+        p.set(ProOne::sqRun, 1.0f);
+        play(0.3);
+        ck("PITCH: a knob at 0 plays C1", p.noteShown() == 48 && p.gateShown());
+        play(1.0);
+        ck("half way on 1 OCT is six semitones up", p.noteShown() == 54);
+        p.set(ProOne::sqQuant, 2.0f);     // SCALE: 4.32 semitones to E
+        play(1.0);
+        ck("SCALE takes the nearest note of the major scale", p.noteShown() == 52);
+        p.set(ProOne::sqTranspose, 0.0f); // +1 OCT
+        play(1.0);
+        ck("TRANSPOSE +1 OCT (six semitones on SCALE: F)", p.noteShown() == 48 + 12 + 5);
+        p.set(ProOne::sqGate(0), 1.0f);   // OFF: no gate there
+        p.sqJump(0);
+        play(0.3);
+        ck("a step on OFF opens no gate", !p.gateShown());
+        p.noteOn(50, 100);                // a key transposes it
+        p.sqJump(1);
+        play(0.3);
+        ck("a key transposes what it plays", p.noteShown() == 50 + 12 + 5);
+    }
+    {
+        // a page on a knob: the cutoff, closed, opened by the steps
+        const auto loud = [](bool routed) {
+            ProOne p;
+            plain(p);
+            p.set(ProOne::drone, 1.0f);
+            p.set(ProOne::cutoff, 0.05f);
+            p.set(ProOne::sqDest + 0, 0.0f);   // page A off: the voice stays the keys'
+            for (int st = 0; st < ProOne::sqSteps; ++st) p.set(ProOne::sqKnob(1, st), 1.0f);
+            int cutoffAt = 0;
+            for (int d = 0; d < ProOne::sqDestCount(); ++d)
+                if (ProOne::sqDestControl(d) == ProOne::cutoff) cutoffAt = d;
+            p.set(ProOne::sqDest + 1, routed ? static_cast<float>(cutoffAt) : 0.0f);
+            p.set(ProOne::sqAmount + 1, 1.0f);   // +100 %
+            p.set(ProOne::sqSync, 0.0f);
+            p.set(ProOne::sqRun, 1.0f);
+            p.noteOn(60, 100);
+            return rms(run(p, 0.6f, 0.3f));
+        };
+        const float closed = loud(false), opened = loud(true);
+        ck("a page on CUTOFF opens the filter", opened > closed * 3.0f);
+        ck("the destinations: OFF, PITCH and the 28 knobs", ProOne::sqDestCount() == 30 && ProOne::sqDestControl(0) == -1 &&
+           ProOne::sqDestControl(1) == -2);
+    }
+    {
+        // FREE: its own rate, 8 steps a second
+        ProOne p;
+        plain(p);
+        p.set(ProOne::sqSync, 0.0f);
+        p.set(ProOne::sqClock, std::log(8.0f / 0.25f) / std::log(160.0f));
+        p.set(ProOne::sqRun, 1.0f);
+        run(p, 0.56f, 0.0f);
+        ck("FREE: 8 Hz is the fifth step after half a second", p.sqStepShown() == 4);
+    }
+
     // --- the Tone Bender ---------------------------------------------------------------------------------
     {
         const auto play = [](float attack, float gate, float lo, float hi, float amp, float hz) {

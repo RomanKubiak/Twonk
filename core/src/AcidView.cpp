@@ -12,6 +12,7 @@ AcidView::AcidView(Tb303View& t, Engine& engine, Parameters& params)
     if (std::getenv("GROOVECAN_ACID_PROONE")) which = proOnes;   // open on it (screenshots)
     if (std::getenv("GROOVECAN_ACID_MC202")) which = mc202;
     if (std::getenv("GROOVECAN_ACID_WASP")) which = wasp;
+    if (std::getenv("GROOVECAN_PROONE_SEQ")) proOneSeq = true;
 }
 
 void AcidView::draw(ImVec2 pos, ImVec2 size)
@@ -39,8 +40,16 @@ void AcidView::draw(ImVec2 pos, ImVec2 size)
         waspPanel.draw(at, room);
         return;
     }
-    // the Pro-One, its keyboard under it
-    proOne.drawWithKeys(at, room);
+    // the Pro-One, its keyboard or its step sequencer under it - chosen at the right of the top
+    static constexpr const char* lower[2] = {"KEYS", "SEQUENCER"};
+    for (int k = 0; k < 2; ++k) {
+        ImGui::SetCursorScreenPos(ImVec2(pos.x + size.x - pad - static_cast<float>(2 - k) * (w + pad), pos.y + pad));
+        ImGui::PushID(9300 + k);
+        if (widgets::button("lower", lower[k], ImVec2(w, rowH), proOneSeq == (k == 1))) proOneSeq = k == 1;
+        ImGui::PopID();
+    }
+    if (proOneSeq) proOne.drawWithSequencer(at, room);
+    else proOne.drawWithKeys(at, room);
 }
 
 View::LiveTarget AcidView::liveTarget() const

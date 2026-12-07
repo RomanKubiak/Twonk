@@ -6,6 +6,7 @@
 #include "ProOne.hpp"
 #include "Seq1601.hpp"
 #include "Theme.hpp"
+#include "Widgets.hpp"
 #include "Widgets/Touch.hpp"
 
 #include <algorithm>
@@ -309,6 +310,220 @@ void ProOnePanel::drawWithKeys(ImVec2 pos, ImVec2 size)
         if (heldKey >= 0) synth.noteOff(heldKey);
         heldKey = keys.pointer;
     }
+}
+
+bool ProOnePanel::key(const char* id, float x0, float y0, float x1, float y1, const char* label, bool lit)
+{
+    ImGui::SetCursorScreenPos(at(x0, y0));
+    const bool tapped = ImGui::InvisibleButton(id, ImVec2(px(x1 - x0), px(y1 - y0)));
+    const bool down = ImGui::IsItemActive();
+    // a black rubber key, an oval on its face; lit, its face glows red
+    const ImVec2 a = at(x0, y0), b = at(x1, y1);
+    dl->AddRectFilled(ImVec2(a.x + px(2), a.y + px(3)), ImVec2(b.x + px(2), b.y + px(3)), rgb(0, 0, 0, 120), px(10));
+    dl->AddRectFilled(a, b, down ? rgb(18, 18, 20) : rgb(30, 30, 33), px(10));
+    dl->AddRect(a, b, lit ? rgb(230, 50, 34) : rgb(76, 76, 82), px(10), px(lit ? 2.5f : 1.4f));
+    if (lit) dl->AddRectFilled(ImVec2(a.x + px(4), a.y + px(4)), ImVec2(b.x - px(4), b.y - px(4)), rgb(200, 36, 24, 70), px(8));
+    text((x0 + x1) * 0.5f, (y0 + y1) * 0.5f, label, 15.0f);
+    return tapped;
+}
+
+void ProOnePanel::flowSwitch(int step, float x, float y)
+{
+    Parameter* q = p(ProOne::sqFlow(step));
+    if (!q) return;
+    const double now = ImGui::GetTime();
+    int v = std::clamp(q->intValue(), 0, 2);
+    const bool jumping = now < jumpShown[step];
+    const float w = 15.0f, h = 46.0f;
+    ImGui::SetCursorScreenPos(at(x - 22, y - h * 0.5f - 6));
+    ImGui::PushID(ProOne::sqFlow(step));
+    ImGui::InvisibleButton("flow", ImVec2(px(44), px(h + 12)));
+    if (ImGui::IsItemClicked()) {
+        const bool up = ImGui::GetIO().MousePos.y < at(x, y).y;
+        if (up) q->set(0.0f);                            // to STOP
+        else if (v == 0) q->set(1.0f);                   // STOP to CONT
+        else {                                           // CONT to JUMP, which springs back
+            engine.proOne(index).sqJump(step);
+            jumpShown[step] = now + 0.18;
+            if (v == 2) q->set(1.0f);
+        }
+    }
+    ImGui::PopID();
+    const int shown = jumping ? 2 : v;
+    const ImVec2 a = at(x - w * 0.5f, y - h * 0.5f), b = at(x + w * 0.5f, y + h * 0.5f);
+    dl->AddRectFilled(a, b, rgb(4, 4, 5), px(2));
+    dl->AddRect(a, b, rgb(70, 70, 74), px(2), px(1.2f));
+    const float slot = (static_cast<float>(shown) - 1.0f) * (h * 0.32f);
+    const ImVec2 pa = at(x - w * 0.5f + 2, y + slot - 8), pb = at(x + w * 0.5f - 2, y + slot + 8);
+    dl->AddRectFilled(pa, pb, rgb(58, 58, 62), px(2));
+    dl->AddLine(ImVec2(pa.x, pa.y + px(2)), ImVec2(pb.x, pa.y + px(2)), rgb(130, 130, 136), px(1.5f));
+}
+
+void ProOnePanel::drawWithSequencer(ImVec2 pos, ImVec2 size)
+{
+    // the two as wide as they can be, one over the other
+    const float gap = Theme::px(8.0f);
+    const float s = std::min(size.x / width, (size.y - gap) / (height + seqHeight));
+    const float total = (height + seqHeight) * s + gap;
+    const float y0 = pos.y + std::max(0.0f, (size.y - total) * 0.5f);
+    draw(ImVec2(pos.x, y0), ImVec2(size.x, height * s));
+    drawSequencer(ImVec2(pos.x, y0 + height * s + gap), ImVec2(size.x, seqHeight * s));
+}
+
+void ProOnePanel::drawSequencer(ImVec2 pos, ImVec2 size)
+{
+    using P = ProOne;
+    scale = std::min(size.x / width, size.y / seqHeight);
+    origin = ImVec2(pos.x + (size.x - width * scale) * 0.5f, pos.y + (size.y - seqHeight * scale) * 0.5f);
+    dl = ImGui::GetWindowDrawList();
+    ImGui::PushID(index + 7900);
+    ProOne& synth = engine.proOne(index);
+    const auto sw = [&](int c) { Parameter* q = p(c); return q ? q->intValue() : 0; };
+
+    // the case: walnut cheeks, the black plate
+    const auto wood = [&](float x0, float x1) {
+        dl->AddRectFilledMultiColor(at(x0, 0), at(x1, seqHeight), rgb(104, 46, 26), rgb(132, 62, 34), rgb(118, 54, 30), rgb(92, 40, 22));
+        for (int k = 0; k < 6; ++k)
+            dl->AddLine(at(x0 + 3 + k * 2.4f, 0), at(x0 + 2 + k * 2.6f, seqHeight), rgb(70, 30, 16, 90), px(1.0f));
+    };
+    wood(0, 18);
+    wood(width - 18, width);
+    dl->AddRectFilled(at(18, 0), at(width - 18, seqHeight), rgb(10, 10, 11));
+    dl->AddRectFilled(at(24, 6), at(width - 24, seqHeight - 6), plate, px(10));
+
+    const int page = std::clamp(sw(P::sqPage), 0, P::sqPages - 1);
+    const int length = std::clamp(sw(P::sqLength) + 1, 1, P::sqSteps);
+    const int now = synth.sqStepShown();
+    const bool running = sw(P::sqRun) == 1;
+
+    // the page shown, big, at the left
+    {
+        char letter[2] = {static_cast<char>('A' + page), 0};
+        text(76, 70, letter, 52.0f, true, rgb(255, 70, 40));
+        text(76, 118, "PAGE", 13.0f);
+        const int dest = sw(P::sqDest + page);
+        text(76, 160, ProOne::positionName(P::sqDest + page, dest), 10.0f);
+        Parameter* amt = p(P::sqAmount + page);
+        char a[16];
+        std::snprintf(a, sizeof a, "%+.0f%%", static_cast<double>((amt ? amt->value() : 1.0f) * 2.0f - 1.0f) * 100.0);
+        text(76, 182, a, 12.0f);
+    }
+
+    // the steps: LED, knob, SKIP/OFF/ON and STOP/CONT/JUMP
+    dl->AddRect(at(130, 12), at(width - 30, 250), ink, px(10), px(1.6f));
+    const float x0 = 136.0f, stepW = (width - 36.0f - x0) / static_cast<float>(P::sqSteps);
+    for (int st = 0; st < P::sqSteps; ++st) {
+        const float cx = x0 + stepW * (static_cast<float>(st) + 0.5f);
+        const bool lit = st == now;
+        if (lit) dl->AddCircleFilled(at(cx, 26), px(9), rgb(255, 40, 30, 70), 16);
+        dl->AddCircleFilled(at(cx, 26), px(5), lit ? rgb(255, 50, 36) : rgb(70, 10, 8), 16);
+        char n[4];
+        std::snprintf(n, sizeof n, "%d", st + 1);
+        knob(P::sqKnob(page, st), cx, 84, n);
+        text(cx - 24, 152, "SKIP", 11.0f);
+        text(cx + 24, 152, "STOP", 11.0f);
+        paddle(P::sqGate(st), cx - 24, 192, nullptr);
+        flowSwitch(st, cx + 24, 192);
+        text(cx - 24, 232, "ON", 11.0f);
+        text(cx + 24, 232, "JUMP", 11.0f);
+        text(cx, 186, "OFF", 9.0f);
+        text(cx, 200, "CONT", 9.0f);
+        if (st >= length)   // past the LENGTH: dimmed, not played
+            dl->AddRectFilled(at(cx - stepW * 0.5f + 2, 16), at(cx + stepW * 0.5f - 2, 246), rgb(0, 0, 0, 150), px(6));
+    }
+
+    // the app's own lists and sliders, on light plates as they sit elsewhere in the UI
+    const auto plateUnder = [&](float x0, float y0, float x1, float y1) {
+        dl->AddRectFilled(at(x0, y0), at(x1, y1), rgb(226, 226, 220), px(6));
+    };
+
+    // PAGES: each page's key (shows it), where it goes, how much
+    box(30, 266, 600, 458, "PAGES");
+    for (int pg = 0; pg < P::sqPages; ++pg) {
+        const float y = 296.0f + 54.0f * static_cast<float>(pg);
+        ImGui::PushID(pg);
+        char letter[2] = {static_cast<char>('A' + pg), 0};
+        if (key("page", 44, y, 104, y + 42, letter, pg == page))
+            if (Parameter* q = p(P::sqPage)) q->set(static_cast<float>(pg));
+        if (Parameter* q = p(P::sqDest + pg)) {
+            int d = q->intValue();
+            plateUnder(116, y, 406, y + 42);
+            ImGui::SetCursorScreenPos(at(116, y));
+            char title[32];
+            std::snprintf(title, sizeof title, "PAGE %c  ->  TO", 'A' + pg);
+            if (widgets::choice("dest", title, d, P::sqDestCount(), [pg](int i) { return std::string(ProOne::positionName(ProOne::sqDest + pg, i)); },
+                                ImVec2(px(290), px(42))))
+                q->set(static_cast<float>(d));
+        }
+        if (Parameter* q = p(P::sqAmount + pg)) {
+            float v = q->value() * 2.0f - 1.0f;
+            plateUnder(416, y, 592, y + 42);
+            ImGui::SetCursorScreenPos(at(420, y + 4));
+            if (widgets::bipolarSlider("amount", ImVec2(px(168), px(34)), &v)) q->set((v + 1.0f) * 0.5f);
+        }
+        ImGui::PopID();
+    }
+
+    // CLOCK: its rate or note value, FREE or on the TEMPO, the gates' width
+    box(615, 266, 935, 458, "CLOCK");
+    {
+        Parameter* c = p(P::sqClock);
+        char label[24];
+        const float k = c ? c->value() : 0.5f;
+        if (sw(P::sqSync) == 1) std::snprintf(label, sizeof label, "%s", ProOne::sqDivisionName(k));
+        else std::snprintf(label, sizeof label, "%.1f Hz", static_cast<double>(ProOne::sqHz(k)));
+        knob(P::sqClock, 672, 350, label);
+        paddle(P::sqSync, 760, 346, nullptr, 1);
+        text(774, 400, "SYNC", 13.0f);
+        knob(P::sqWidth, 875, 350, "PULSE WIDTH");
+        if (running) dl->AddCircleFilled(at(672, 292), px(5), now >= 0 && synth.gateShown() ? rgb(255, 50, 36) : rgb(70, 10, 8), 12);
+    }
+
+    // PITCH: what a page going to PITCH plays
+    box(950, 266, 1290, 458, "PITCH");
+    paddle(P::sqTranspose, 1002, 350, "TRANSPOSE", 1);
+    paddle(P::sqRange, 1107, 350, "RANGE", 1);
+    paddle(P::sqQuant, 1212, 350, "QUANTIZE", 1);
+
+    // PLAY: the order and how many steps
+    box(1305, 266, 1625, 458, "PLAY");
+    if (Parameter* q = p(P::sqDir)) {
+        int d = q->intValue();
+        plateUnder(1320, 292, 1610, 334);
+        ImGui::SetCursorScreenPos(at(1320, 292));
+        if (widgets::choice("dir", "DIRECTION", d, 4, [](int i) { return std::string("DIR  ") + ProOne::positionName(ProOne::sqDir, i); },
+                            ImVec2(px(290), px(42))))
+            q->set(static_cast<float>(d));
+    }
+    if (Parameter* q = p(P::sqLength)) {
+        int l = q->intValue();
+        plateUnder(1320, 346, 1610, 388);
+        ImGui::SetCursorScreenPos(at(1320, 346));
+        if (widgets::choice("len", "LENGTH", l, P::sqSteps, [](int i) { return "LENGTH  " + std::to_string(i + 1); }, ImVec2(px(290), px(42))))
+            q->set(static_cast<float>(l));
+    }
+    {
+        char line[48];
+        if (synth.sqHaltedShown() && now >= 0) std::snprintf(line, sizeof line, "STOPPED AT STEP %d", now + 1);
+        else if (now >= 0) std::snprintf(line, sizeof line, "STEP %d / %d", now + 1, length);
+        else std::snprintf(line, sizeof line, "STEP -- / %d", length);
+        text(1465, 420, line, 15.0f, true, rgb(255, 70, 40));
+    }
+
+    // RUN, RESET, STEP
+    box(1640, 266, 1980, 458, "RUN");
+    if (key("run", 1656, 300, 1756, 372, running ? "STOP" : "START", running))
+        if (Parameter* q = p(P::sqRun)) q->set(running ? 0.0f : 1.0f);
+    if (key("reset", 1766, 300, 1866, 372, "RESET", false)) synth.sqReset();
+    if (key("step", 1876, 300, 1976, 372, "STEP", false)) synth.sqAdvance();
+    {
+        const char* how = sw(P::sqSync) == 1 ? "ON THE TRANSPORT" : "FREE RUNNING";
+        text(1810, 404, how, 12.0f);
+        bool pitch = false;
+        for (int pg = 0; pg < P::sqPages; ++pg) pitch = pitch || ProOne::sqDestControl(sw(P::sqDest + pg)) == -2;
+        text(1810, 428, pitch ? "PLAYS THE VOICE - KEYS TRANSPOSE" : "MODULATION ONLY - KEYS PLAY", 11.0f);
+    }
+    ImGui::PopID();
 }
 
 void ProOnePanel::draw(ImVec2 pos, ImVec2 size)
