@@ -13,6 +13,7 @@ AcidView::AcidView(Tb303View& t, Engine& engine, Parameters& params)
     if (std::getenv("GROOVECAN_ACID_MC202")) which = mc202;
     if (std::getenv("GROOVECAN_ACID_WASP")) which = wasp;
     if (std::getenv("GROOVECAN_PROONE_SEQ")) proOneSeq = true;
+    if (std::getenv("GROOVECAN_WASP_SEQ")) waspSeq = true;
 }
 
 void AcidView::draw(ImVec2 pos, ImVec2 size)
@@ -36,17 +37,22 @@ void AcidView::draw(ImVec2 pos, ImVec2 size)
         mc202Panel.draw(at, room);
         return;
     }
-    if (which == wasp) {
-        waspPanel.draw(at, room);
-        return;
+    // the Pro-One and the Wasp: their keyboard or their step sequencer under them - chosen at the
+    // right of the top
+    if (which == wasp || which == proOnes) {
+        bool& seq = which == wasp ? waspSeq : proOneSeq;
+        static constexpr const char* lower[2] = {"KEYS", "SEQUENCER"};
+        for (int k = 0; k < 2; ++k) {
+            ImGui::SetCursorScreenPos(ImVec2(pos.x + size.x - pad - static_cast<float>(2 - k) * (w + pad), pos.y + pad));
+            ImGui::PushID(9300 + k);
+            if (widgets::button("lower", lower[k], ImVec2(w, rowH), seq == (k == 1))) seq = k == 1;
+            ImGui::PopID();
+        }
     }
-    // the Pro-One, its keyboard or its step sequencer under it - chosen at the right of the top
-    static constexpr const char* lower[2] = {"KEYS", "SEQUENCER"};
-    for (int k = 0; k < 2; ++k) {
-        ImGui::SetCursorScreenPos(ImVec2(pos.x + size.x - pad - static_cast<float>(2 - k) * (w + pad), pos.y + pad));
-        ImGui::PushID(9300 + k);
-        if (widgets::button("lower", lower[k], ImVec2(w, rowH), proOneSeq == (k == 1))) proOneSeq = k == 1;
-        ImGui::PopID();
+    if (which == wasp) {
+        if (waspSeq) waspPanel.drawWithSequencer(at, room);
+        else waspPanel.draw(at, room);
+        return;
     }
     if (proOneSeq) proOne.drawWithSequencer(at, room);
     else proOne.drawWithKeys(at, room);

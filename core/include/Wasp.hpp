@@ -4,6 +4,8 @@
 #include <atomic>
 #include <cstdint>
 
+#include "StepSeq.hpp"
+
 /// @file Wasp.hpp
 /// @brief The EDP Wasp (Electronic Dream Plant, 1978), as its owner's manual has it
 ///        (resources/wasp/EDP-Wasp-Manualsmall.pdf, the controls by their numbers in its Fig. 1).
@@ -62,8 +64,20 @@ public:
         vcaAttack, vcaDecay, vcaSustain,
         envAttack, envDecay, envDelay,
         volume,
-        controlCount
+        // the step sequencer (StepSeq): its controls in StepSeq's order from here
+        sqKnobs,
+        sqGates = sqKnobs + StepSeq::gates, sqFlows = sqKnobs + StepSeq::flows,
+        sqRun = sqKnobs + StepSeq::run, sqSync, sqClock, sqWidth, sqDir, sqLength, sqTranspose, sqRange, sqQuant,
+        sqDest, sqAmount = sqKnobs + StepSeq::amount, sqPage = sqKnobs + StepSeq::page,
+        controlCount = sqKnobs + StepSeq::count
     };
+    static int sqKnob(int page, int step) { return sqKnobs + StepSeq::knob(page, step); }
+    static int sqGate(int step) { return sqGates + step; }
+    static int sqFlow(int step) { return sqFlows + step; }
+    /// @brief The destinations a page can take - OFF, PITCH, then the panel's knobs - and what
+    ///        position @p d is: -1 OFF, -2 PITCH, else the knob (a control).
+    static int sqDestCount();
+    static int sqDestControl(int d);
     /// @brief A control: its parameter key, its name, its positions (0: a knob, 0..1) and default.
     struct Spec { const char* key; const char* name; int positions; float def; };
     static const Spec& spec(int c);
@@ -85,6 +99,15 @@ public:
 
     // --- audio thread --------------------------------------------------------------------------------
     bool render(float* left, float* right, unsigned int frames);
+    /// @brief The transport, for the sequencer's TEMPO. Audio thread, before render.
+    void setTransport(double beat, double beatsPerFrame, bool running) { seq.setTransport(beat, beatsPerFrame, running); }
+
+    // --- the step sequencer's buttons and lights, any thread ------------------------------------
+    void sqReset() { seq.reset(); }
+    void sqAdvance() { seq.advance(); }
+    void sqJump(int step) { seq.jump(step); }
+    int sqStepShown() const { return seq.stepShown(); }
+    bool sqHaltedShown() const { return seq.haltedShown(); }
 
     // --- for the screen ------------------------------------------------------------------------------
     bool gateShown() const { return gateLed.load(std::memory_order_relaxed); }
@@ -153,6 +176,10 @@ private:
     };
     std::array<Biquad, 2> decimator;
     float dcIn = 0.0f, dcOut = 0.0f, levelSmooth = 0.0f;
+
+    StepSeq seq;
+    std::array<float, controlCount> modOff{};   ///< what the sequencer's pages add to the knobs this block
+    bool seqGate = false;                       ///< the sequencer's gate, last frame
 
     std::atomic<bool> gateLed{false};
     std::atomic<float> lfoLed{0.0f};

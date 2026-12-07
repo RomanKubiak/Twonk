@@ -20,8 +20,15 @@ class WaspPanel {
 public:
     WaspPanel(Engine& engine, Parameters& params) : engine(engine), params(params) {}
     void draw(ImVec2 pos, ImVec2 size);
+    /// @brief The panel and, under it in place of the keys, the step sequencer (see StepSeq).
+    void drawWithSequencer(ImVec2 pos, ImVec2 size);
+    /// @brief The step sequencer alone in the Wasp's colours, in its own 2000 x 520 space: 16
+    ///        steps (a light, a yellow knob, SKIP / OFF / ON and STOP / CONT / JUMP as touch pads,
+    ///        as the Wasp's keys are), over the pages, CLOCK, PITCH, PLAY and RUN.
+    void drawSequencer(ImVec2 pos, ImVec2 size);
 
     static constexpr float width = 2000.0f, height = 1000.0f;   ///< the layout's space
+    static constexpr float seqHeight = 520.0f;                  ///< the sequencer's, as wide
 
 private:
     Parameter* p(int control) const;
@@ -33,6 +40,12 @@ private:
     bool button(const char* id, const char* label, float x, float y, float w, float h, bool lit);
     void keyboard(float x, float y, float w, float h);
     void dashed(float x0, float y0, float x1, float y1);
+    void top();     ///< the grille, the plate, the sockets, the power
+    void panel();   ///< the yellow-ruled panel and its knobs
+    /// @brief A flat touch pad (the Wasp's keys are): yellow when @p lit. @return tapped.
+    bool pad(const char* id, const char* label, float x, float y, float w, float h, bool lit, float size = 14.0f);
+    /// @brief A switch as a column of pads, one a position, top first.
+    void padColumn(int control, float x, float y, float w, float h, float gap);
 
     Engine& engine;
     Parameters& params;
@@ -40,5 +53,6 @@ private:
     float scale = 1.0f;
     ImDrawList* dl = nullptr;
     int heldKey = -1;    ///< the on-screen key held
+    double jumpShown[16] = {};   ///< until when a step's JUMP pad shows pressed
     widgets::Keyboard keys{12, 127, 15, 2};   ///< C0 - G9, 15 white keys from C2 (as the unit's)
 };

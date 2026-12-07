@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
+#include <vector>
 
 namespace {
 constexpr float pi = 3.14159265f;
@@ -69,9 +71,8 @@ float Wasp::Filter::process(float x, float g, float k, int mode)
     return mode == 0 ? lp : mode == 1 ? bp : hp;
 }
 
-const Wasp::Spec& Wasp::spec(int c)
-{
-    static const Spec specs[controlCount] = {
+namespace {
+const Wasp::Spec panelSpecs[Wasp::sqKnobs] = {
         {"bend", "BEND", 0, 0.5f},             {"tune", "TUNE", 0, 0.5f},             {"glide", "GLIDE", 0, 0.0f},
         {"ft1", "OSC 1 FT", 5, 2.0f},          {"width", "OSC 1 WIDTH", 0, 1.0f},     {"wave1", "OSC 1 WAVE", 3, 1.0f},
         {"ft2", "OSC 2 FT", 5, 2.0f},          {"pitch2", "OSC 2 PITCH", 0, 11.0f / 15.0f}, {"wave2", "OSC 2 WAVE", 3, 0.0f},
@@ -82,8 +83,53 @@ const Wasp::Spec& Wasp::spec(int c)
         {"va", "VCA ATTACK", 0, 0.0f},         {"vd", "VCA DECAY", 0, 0.42f},         {"vs", "SUSTAIN LEVEL", 0, 0.55f},
         {"ea", "CONTROL ATTACK", 0, 0.0f},     {"ed", "CONTROL DECAY", 0, 0.38f},     {"edelay", "DELAY", 0, 0.025f},
         {"volume", "VOLUME", 0, 0.8f},
+};
+
+/// What the sequencer's pages can go to past OFF and PITCH: the panel's knobs.
+const std::vector<int>& destKnobs()
+{
+    static const std::vector<int> list = [] {
+        std::vector<int> v;
+        for (int c = 0; c < Wasp::sqKnobs; ++c)
+            if (panelSpecs[c].positions == 0) v.push_back(c);
+        return v;
+    }();
+    return list;
+}
+}  // namespace
+
+int Wasp::sqDestCount() { return 2 + static_cast<int>(destKnobs().size()); }
+int Wasp::sqDestControl(int d)
+{
+    if (d <= 0) return -1;
+    if (d == 1) return -2;
+    const std::size_t k = static_cast<std::size_t>(d - 2);
+    return k < destKnobs().size() ? destKnobs()[k] : -1;
+}
+
+const Wasp::Spec& Wasp::spec(int c)
+{
+    // the panel's, then the step sequencer's, named once
+    struct Table {
+        std::array<Spec, controlCount> specs{};
+        std::array<std::string, controlCount> keys, names;
+        Table()
+        {
+            for (int k = 0; k < sqKnobs; ++k) specs[static_cast<std::size_t>(k)] = panelSpecs[k];
+            const int freqAt = static_cast<int>(std::find(destKnobs().begin(), destKnobs().end(), static_cast<int>(filterFreq)) - destKnobs().begin()) + 2;
+            const float destDef[StepSeq::pages] = {1.0f, static_cast<float>(freqAt), 0.0f};   // PITCH, FILTER FREQ, OFF
+            const float amountDef[StepSeq::pages] = {1.0f, 0.75f, 0.75f};
+            for (int o = 0; o < StepSeq::count; ++o) {
+                const std::size_t i = static_cast<std::size_t>(sqKnobs + o);
+                int positions = 0;
+                float def = 0.0f;
+                StepSeq::describe(o, keys[i], names[i], positions, def, sqDestCount(), destDef, amountDef);
+                specs[i] = {keys[i].c_str(), names[i].c_str(), positions, def};
+            }
+        }
     };
-    return specs[std::clamp(c, 0, controlCount - 1)];
+    static const Table table;
+    return table.specs[static_cast<std::size_t>(std::clamp(c, 0, controlCount - 1))];
 }
 
 const char* Wasp::positionName(int c, int p)
@@ -94,7 +140,13 @@ const char* Wasp::positionName(int c, int p)
     case osc2Wave: { static const char* n[3] = {"OFF", "SAW", "SQUARE"}; return n[std::clamp(p, 0, 2)]; }
     case lfoWave: { static const char* n[6] = {"SINE", "RISE", "FALL", "SQUARE", "NOISE", "RND"}; return n[std::clamp(p, 0, 5)]; }
     case filterMode: { static const char* n[3] = {"LO", "BAND", "HI"}; return n[std::clamp(p, 0, 2)]; }
-    default: return "";
+    default:
+        if (c >= sqDest && c < sqDest + StepSeq::pages) {
+            const int d = sqDestControl(p);
+            return d == -1 ? "OFF" : d == -2 ? "PITCH" : spec(d).name;
+        }
+        if (c >= sqKnobs) return StepSeq::positionName(c - sqKnobs, p);
+        return "";
     }
 }
 
@@ -189,10 +241,21 @@ bool Wasp::render(float* left, float* right, unsigned int frames)
         heldCount = 0;
         gate = false;
     }
-    // the keys: the last held plays; a key over another moves the pitch without a new attack
+    // the step sequencer: its switches and buttons, what its pages add to the knobs
+    seq.begin(&controls[static_cast<std::size_t>(sqKnobs)], rate);
+    const bool driving = seq.driving();
+    modOff.fill(0.0f);
+    seq.addTo(modOff.data(), destKnobs());
+    if (!driving && seqGate) { gate = heldCount > 0; seqGate = false; }   // it stopped playing the voice: the keys again
+    // the keys: the last held plays; a key over another moves the pitch without a new attack -
+    // while the sequencer plays the voice, a key transposes it
     for (unsigned h = keyHead.load(std::memory_order_relaxed); h != keyTail.load(std::memory_order_acquire); ++h) {
         const KeyEvent e = keys[h % keys.size()];
         keyHead.store(h + 1, std::memory_order_release);
+        if (driving) {
+            if (e.on) seq.keyShift(std::clamp(static_cast<int>(e.note) - 48, -36, 36));
+            continue;
+        }
         if (e.on) {
             const bool legato = heldCount > 0 && gate;
             if (heldCount < static_cast<int>(held.size())) held[static_cast<std::size_t>(heldCount++)] = e.note;
@@ -211,49 +274,61 @@ bool Wasp::render(float* left, float* right, unsigned int frames)
     if (!powered) gate = false;
     if (!gate && vcaStage != idle && vcaStage != releaseStage) vcaStage = releaseStage;
     if (!powered && vcaStage == idle) {
+        seq.end();
         gateLed.store(false, std::memory_order_relaxed);
         return false;
     }
     const auto sw = [this](int c) { return static_cast<int>(std::lround(get(c))); };
 
-    // the settings, once a block
+    // the settings, once a block (the knobs with what the sequencer's pages add)
+    const auto kn = [this](int c) { return clamp01(get(c) + modOff[static_cast<std::size_t>(c)]); };
     const float ft1 = 12.0f * static_cast<float>(std::clamp(sw(osc1Ft), 0, 4) - 2);
     const float ft2 = 12.0f * static_cast<float>(std::clamp(sw(osc2Ft), 0, 4) - 2);
     const int wave1 = std::clamp(sw(osc1Wave), 0, 2), wave2 = std::clamp(sw(osc2Wave), 0, 2);
-    const float width = 0.10f + 0.40f * clamp01(get(osc1Width));
-    const float interval = osc2Semis(get(osc2Pitch));
-    const float bendNow = bendSemis(get(bend)) + std::clamp(midiBend.load(std::memory_order_relaxed), -1.0f, 1.0f);
-    const float tuneNow = (clamp01(get(tune)) - 0.5f) * 4.0f;   // a tone either way
-    const float lfoRate = lfoHz(get(lfoFreq));
+    const float width = 0.10f + 0.40f * clamp01(kn(osc1Width));
+    const float interval = osc2Semis(kn(osc2Pitch));
+    const float bendNow = bendSemis(kn(bend)) + std::clamp(midiBend.load(std::memory_order_relaxed), -1.0f, 1.0f);
+    const float tuneNow = (clamp01(kn(tune)) - 0.5f) * 4.0f;   // a tone either way
+    const float lfoRate = lfoHz(kn(lfoFreq));
     const int lfoShape = std::clamp(sw(lfoWave), 0, 5);
-    const float pmDepth = 2.0f * clamp01(get(pitchMod));   // up to a tone
-    const float noiseLevel = clamp01(get(noise));
-    const float cutBase = std::log2(cutoffHz(get(filterFreq)) / 30.0f) * 12.0f;   // semitones over 30 Hz
+    const float pmDepth = 2.0f * clamp01(kn(pitchMod));   // up to a tone
+    const float noiseLevel = clamp01(kn(noise));
+    const float cutBase = std::log2(cutoffHz(kn(filterFreq)) / 30.0f) * 12.0f;   // semitones over 30 Hz
     const int mode = std::clamp(sw(filterMode), 0, 2);
-    const float qk = clamp01(get(filterQ));
+    const float qk = clamp01(kn(filterQ));
     // Q: maximally flat (damping 1.414) at the bottom, the damping squared away toward the top -
     // the inverters' leak is what is left; BAND keeps its fixed bandwidth
     const float damping = mode == 1 ? 1.0f : 1.41421356f * (1.0f - qk) * (1.0f - qk);
-    const float lfoCut = (clamp01(get(filterLfo)) - 0.5f) * 2.0f * 48.0f;   // +- four octaves
-    const float envCut = (clamp01(get(filterEnv)) - 0.5f) * 2.0f * 60.0f;   // +- five octaves
-    const float aStep = 1.0f / (vcaAttackSeconds(get(vcaAttack)) * rate);
-    const float dCoef = std::exp(-4.6f / (vcaDecaySeconds(get(vcaDecay)) * rate));
-    const bool vcaRepeat = repeatAt(get(vcaSustain));
-    const float sus = vcaRepeat ? 0.0f : clamp01(get(vcaSustain));
-    const float caStep = 1.0f / (envSeconds(get(envAttack)) * rate);
-    const float cdStep = 1.0f / (envSeconds(get(envDecay)) * rate);
-    const bool ctlRepeat = repeatAt(get(envDelay));
-    const float delaySec = envDelaySeconds(get(envDelay));
+    const float lfoCut = (clamp01(kn(filterLfo)) - 0.5f) * 2.0f * 48.0f;   // +- four octaves
+    const float envCut = (clamp01(kn(filterEnv)) - 0.5f) * 2.0f * 60.0f;   // +- five octaves
+    const float aStep = 1.0f / (vcaAttackSeconds(kn(vcaAttack)) * rate);
+    const float dCoef = std::exp(-4.6f / (vcaDecaySeconds(kn(vcaDecay)) * rate));
+    const bool vcaRepeat = repeatAt(kn(vcaSustain));
+    const float sus = vcaRepeat ? 0.0f : clamp01(kn(vcaSustain));
+    const float caStep = 1.0f / (envSeconds(kn(envAttack)) * rate);
+    const float cdStep = 1.0f / (envSeconds(kn(envDecay)) * rate);
+    const bool ctlRepeat = repeatAt(kn(envDelay));
+    const float delaySec = envDelaySeconds(kn(envDelay));
     // GLIDE: each oscillator's own lag (osc 2's a little slower, as two circuits are), to within a
     // semitone of two octaves in the time the manual gives
-    const float gs = glideSeconds(get(glide));
+    const float gs = glideSeconds(kn(glide));
     const float lag1 = gs > 0.001f ? std::exp(-3.87f / (gs * rate)) : 0.0f;
     const float lag2 = gs > 0.001f ? std::exp(-3.87f / (gs * 1.2f * rate)) : 0.0f;
-    const float level = powered ? clamp01(get(volume)) : 0.0f;
+    const float level = powered ? clamp01(kn(volume)) : 0.0f;
     const float osRate = rate * static_cast<float>(over);
     const float overInv = 1.0f / static_cast<float>(over);
 
+    const float seqNote = 48.0f + seq.semis();
     for (unsigned int i = 0; i < frames; ++i) {
+        // --- the step sequencer: its clock, and while it plays the voice its gate ------------------------
+        const bool seqStart = seq.sample(i);
+        if (driving) {
+            if (seqStart && powered) trigger();
+            gate = seq.gate() && powered;
+            seqGate = true;
+            if (!gate && vcaStage != idle && vcaStage != releaseStage) vcaStage = releaseStage;
+        }
+
         // --- the control oscillator ------------------------------------------------------------------
         lfoPhase += lfoRate / rate;
         bool wrapped = false;
@@ -294,7 +369,7 @@ bool Wasp::render(float* left, float* right, unsigned int frames)
         }
 
         // --- the oscillators: the keys, BEND, TUNE and the control oscillator, then each one's glide -------
-        const float key = static_cast<float>(note) + bendNow + tuneNow + lfo * pmDepth;
+        const float key = (driving ? seqNote : static_cast<float>(note)) + bendNow + tuneNow + lfo * pmDepth;
         const float want1 = key + ft1, want2 = key + ft2 + interval;
         const float target1 = 440.0f * std::exp2((want1 - 69.0f) / 12.0f);
         const float target2 = 440.0f * std::exp2((want2 - 69.0f) / 12.0f);
@@ -341,5 +416,6 @@ bool Wasp::render(float* left, float* right, unsigned int frames)
         if (i + 1 == frames) lfoLed.store(0.5f + 0.5f * lfo, std::memory_order_relaxed);
     }
     gateLed.store(gate, std::memory_order_relaxed);
+    seq.end();
     return true;
 }

@@ -6,6 +6,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <string>
 #include <vector>
 
 static int fails = 0;
@@ -237,5 +238,53 @@ int main()
     }
 
     std::printf("%s\n", fails ? "FAILED" : "all ok");
+    // --- the step sequencer: it plays the voice, a key transposes it, a page on the filter ----------
+    {
+        Wasp w;
+        open(w);
+        w.set(Wasp::sqSync, 0.0f);   // FREE
+        w.set(Wasp::sqRange, 0.0f);  // 1 OCT
+        w.set(Wasp::sqQuant, 1.0f);  // SEMI
+        w.set(Wasp::sqWidth, 1.0f);  // tied: one long gate
+        for (int st = 0; st < StepSeq::steps; ++st) w.set(Wasp::sqKnob(0, st), 0.0f);
+        ck("sequencer stopped, no keys: silent", rms(tail(run(w, 0.3f), 0.2f)) < 1e-4f);
+        w.set(Wasp::sqRun, 1.0f);
+        const std::vector<float> c3 = tail(run(w, 0.6f), 0.4f);
+        std::printf("  sequencer, knobs at 0: %.1f Hz\n", hzOf(c3));
+        ck("RUN: it plays the voice, C at 0 on its knobs (8': 130.8 Hz)", rms(c3) > 0.01f && std::fabs(hzOf(c3) - 130.8f) < 4.0f);
+        ck("and steps on", w.sqStepShown() >= 0);
+        for (int st = 0; st < StepSeq::steps; ++st) w.set(Wasp::sqKnob(0, st), 0.5f);
+        const float fs = hzOf(tail(run(w, 0.6f), 0.4f));
+        ck("knobs half way on 1 OCT: six semitones up (185 Hz)", std::fabs(fs - 185.0f) < 5.0f);
+        w.noteOn(50, 100);
+        const float up = hzOf(tail(run(w, 0.6f), 0.4f));
+        ck("a key transposes it: two semitones more (207.7 Hz)", std::fabs(up - 207.7f) < 6.0f);
+        w.noteOff(50);
+        w.set(Wasp::sqRun, 0.0f);
+        ck("stopped again: the keys play, none held: silent", rms(tail(run(w, 1.5f), 0.2f)) < 1e-3f);
+    }
+    {
+        const auto level = [](bool routed) {
+            Wasp w;
+            open(w);
+            w.set(Wasp::filterFreq, 0.02f);
+            w.set(Wasp::sqDest + 0, 0.0f);   // page A off: the keys play
+            int freqAt = 0;
+            for (int d = 0; d < Wasp::sqDestCount(); ++d)
+                if (Wasp::sqDestControl(d) == Wasp::filterFreq) freqAt = d;
+            w.set(Wasp::sqDest + 1, routed ? static_cast<float>(freqAt) : 0.0f);
+            for (int st = 0; st < StepSeq::steps; ++st) w.set(Wasp::sqKnob(1, st), 1.0f);
+            w.set(Wasp::sqAmount + 1, 1.0f);
+            w.set(Wasp::sqSync, 0.0f);
+            w.set(Wasp::sqRun, 1.0f);
+            w.noteOn(60, 100);
+            return rms(tail(run(w, 0.5f), 0.3f));
+        };
+        ck("a page on FILTER FREQ opens the filter", level(true) > level(false) * 3.0f);
+        ck("the destinations: OFF, PITCH and the 19 knobs", Wasp::sqDestCount() == 21);
+        ck("the sequencer's keys are the Pro-One's", std::string(Wasp::spec(Wasp::sqRun).key) == "sqrun" &&
+           std::string(Wasp::spec(Wasp::sqKnob(2, 15)).key) == "sqc16");
+    }
+
     return fails ? 1 : 0;
 }

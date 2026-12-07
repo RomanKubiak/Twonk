@@ -504,6 +504,7 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
             impl->mixer.addTrack(ChannelMixer::mc202Track(), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
         if (impl->partials.render(impl->loopLeft.data(), impl->loopRight.data(), n))   // and PARTIALS
             impl->mixer.addTrack(ChannelMixer::partialsTrack(), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
+        impl->wasp.setTransport(impl->blockBeat, impl->blockBeatsPerFrame, impl->blockRunning);
         if (impl->wasp.render(impl->loopLeft.data(), impl->loopRight.data(), n))   // and the Wasp
             impl->mixer.addTrack(ChannelMixer::waspTrack(), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
     }

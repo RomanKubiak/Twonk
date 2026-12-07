@@ -160,6 +160,7 @@ add_executable(groovecan
     src/SequenceView.cpp
     src/AcidView.cpp
     src/ProOne.cpp
+    src/StepSeq.cpp
     src/ProOnePanel.cpp
     src/Mc202.cpp
     src/Mc202Panel.cpp

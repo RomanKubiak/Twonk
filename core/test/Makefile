@@ -74,14 +74,14 @@ test_net: test_net.cpp ../src/Sha256.cpp ../src/LoopRecorder.cpp ../include/Loop
 bench_additive: test_additive.cpp ../src/Additive.cpp ../include/Additive.hpp
 	$(CXX) -O2 -std=c++17 $(INC) -o $@ test_additive.cpp ../src/Additive.cpp
 
-test_wasp: test_wasp.cpp ../src/Wasp.cpp ../include/Wasp.hpp
-	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_wasp.cpp ../src/Wasp.cpp
+test_wasp: test_wasp.cpp ../src/Wasp.cpp ../src/StepSeq.cpp ../include/Wasp.hpp ../include/StepSeq.hpp
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_wasp.cpp ../src/Wasp.cpp ../src/StepSeq.cpp
 
 test_mc202: test_mc202.cpp ../src/Mc202.cpp ../include/Mc202.hpp
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_mc202.cpp ../src/Mc202.cpp
 
-test_proone: test_proone.cpp ../src/ProOne.cpp ../src/ToneBender.cpp ../include/ProOne.hpp ../include/ToneBender.hpp
-	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_proone.cpp ../src/ProOne.cpp ../src/ToneBender.cpp
+test_proone: test_proone.cpp ../src/ProOne.cpp ../src/StepSeq.cpp ../src/ToneBender.cpp ../include/ProOne.hpp ../include/StepSeq.hpp ../include/ToneBender.hpp
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_proone.cpp ../src/ProOne.cpp ../src/StepSeq.cpp ../src/ToneBender.cpp
 
 test_swarmatron: test_swarmatron.cpp ../src/Swarmatron.cpp ../include/Swarmatron.hpp
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_swarmatron.cpp ../src/Swarmatron.cpp
