@@ -554,6 +554,7 @@ std::unique_ptr<Device> load(const std::string& path, std::string& error)
             if (h.contains("onTick")) d->onTick = compile(d->lua, h.at("onTick").get<std::string>(), "hook onTick", "value");
             if (h.contains("onProgramIn")) d->onProgramIn = compile(d->lua, h.at("onProgramIn").get<std::string>(), "hook onProgramIn", "value");
             if (h.contains("onSysex")) d->onSysex = compile(d->lua, h.at("onSysex").get<std::string>(), "hook onSysex", "bytes");
+            if (h.contains("onNrpn")) d->onNrpn = compile(d->lua, h.at("onNrpn").get<std::string>(), "hook onNrpn", "bytes");
             if (h.contains("onVar"))
                 for (const auto& [name, code] : h.at("onVar").items()) {
                     if (!d->vars.count(name)) throw std::runtime_error("hook onVar." + name + ": no such var in \"vars\"");

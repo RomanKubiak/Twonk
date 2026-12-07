@@ -68,7 +68,8 @@ struct lua_State;
 /// set the parameters that send them, without sending them back; "onProgramIn" runs (with
 /// `value`) on a Program Change from it - and on one chosen on the panel while the instance has
 /// a MIDI IN, as the device's values change with it - "onSysex" on each SysEx message (with `bytes`, a table
-/// of the whole message, F0 to F7). param.update(id, v) sets a value as the device reported it
+/// of the whole message, F0 to F7) - "onNrpn" on an NRPN no parameter takes (with `bytes` =
+/// { number MSB, number LSB, data MSB, data LSB (CC 38, 0 when none came) }, at its CC 6). param.update(id, v) sets a value as the device reported it
 /// (not sent back), and param.list() gives every parameter as { id, number, type, kind, min,
 /// max } - kind is the fifth byte of a static SysEx message (the device's message kind), else -1.
 ///
@@ -250,6 +251,7 @@ public:
     int onTick = -1;                     ///< while the instance takes the clock: each frame the tick count moved
     int onProgramIn = -1;                ///< a Program Change came in from the device
     int onSysex = -1;                    ///< a SysEx message came in from the device (with `bytes`)
+    int onNrpn = -1;                     ///< an NRPN no parameter takes came in (with `bytes`: number MSB, LSB, data MSB, LSB)
     std::map<std::string, int> onVar, onParam;
     std::vector<Look> looks;             ///< none: the panel as its pages colour it
     std::vector<Preset> presets;         ///< the file's, then the ones saved by the user

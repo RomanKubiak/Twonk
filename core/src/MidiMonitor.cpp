@@ -23,6 +23,7 @@ struct MidiMonitor::Impl {
         Impl* impl = nullptr;
         std::string name;    // ALSA's
         std::string shown;   // as people say it
+        bool odyssey = false;   // the odyssey board: its status heartbeat comes in on it
         std::unique_ptr<RtMidiIn> in;
     };
     std::vector<std::unique_ptr<Port>> ports;
@@ -33,6 +34,8 @@ struct MidiMonitor::Impl {
     {
         if (m.empty() || owner.paused) return;
         if (!owner.showClock && (m[0] == 0xf8 || m[0] == 0xfe)) return;
+        // the odyssey's status (load, voices, clock, peak...: odyssey/include/Midi.hpp), for the status bar
+        if (!owner.showStatus && port.odyssey && m.size() >= 3 && m[0] == 0xBF && m[1] >= 20 && m[1] <= 29) return;
         const auto now = std::chrono::system_clock::now();
         const std::time_t secs = std::chrono::system_clock::to_time_t(now);
         const int ms = static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count() % 1000);
@@ -94,6 +97,9 @@ void MidiMonitor::poll(double now)
             port->impl = impl.get();
             port->name = name;
             port->shown = MidiHub::displayName(name);
+            std::string l = name;
+            for (char& c : l) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            port->odyssey = l.find("odyssey") != std::string::npos;
             port->in = std::make_unique<RtMidiIn>(RtMidi::LINUX_ALSA, "groovecan monitor", 1024);
             for (unsigned i = 0; i < port->in->getPortCount(); ++i) {
                 if (port->in->getPortName(i) != name) continue;

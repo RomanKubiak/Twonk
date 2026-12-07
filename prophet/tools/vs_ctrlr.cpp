@@ -185,6 +185,26 @@ void checkPositions(const std::vector<Param>& ps)
     }
 }
 
+// the way back: a slider position the VS sends (its touch panel, NRPN 99/98/38/6) is the value
+// floor(position * n / 256) - checked against paramSetSlider for every position of every parameter
+void checkReverse(const std::vector<Param>& ps)
+{
+    for (const Param& p : ps) {
+        const vs::ParamDef* d = vs::paramByMidi(p.number);
+        if (!d) continue;
+        const vs::ParamDef def = *d;
+        for (int pos = 0; pos < 256; ++pos) {
+            std::uint8_t f[provs::Engine::kVsFields];
+            std::memcpy(f, provs::Engine::vsProgram(-1), sizeof f);
+            vs::paramSetSlider(def, f, pos);
+            int got = fieldValue(def, f) - def.min;
+            if (p.id == "chorus_sides") got = f[66] & p.max;
+            const int want = pos * (p.max + 1) / 256;
+            if (got != want) { fail("a position reads back otherwise", p.id, pos, got); break; }
+        }
+    }
+}
+
 // ---- the dump's bit map --------------------------------------------------------------------
 // fieldBits[f][b] = the bit's place among the dump's nibbles: nibble * 4 + bit
 std::vector<std::vector<int>> dumpMap()
@@ -279,6 +299,9 @@ function vsSetting(n, v)
 end
 function vsRequest() midi.send{0xF0, 0x01, 0x00, 0x7E, 0xF7} end
 )";
+    s += "-- the VS's own NRPNs (its touch panel's edits): number -> id, values\nVS_NUM = {\n";
+    for (const Param& p : ps) s += "  [" + std::to_string(p.number) + "] = {" + q(p.id) + ", " + std::to_string(p.max + 1) + "},\n";
+    s += "}\n";
     return s;
 }
 
@@ -627,6 +650,7 @@ int main(int argc, char** argv)
 
     const std::vector<Param> ps = vsParams(init);
     checkPositions(ps);
+    checkReverse(ps);
     const auto map = dumpMap();
     const std::vector<Setting> ss = settings();
 
@@ -677,6 +701,11 @@ int main(int argc, char** argv)
     j += "    \"onSysex\": " +
          q("if #bytes ~= 169 or bytes[2] ~= 0x01 or bytes[3] ~= 0x0A or bytes[4] > 99 then return end\n"
            "local name = vsLoad(bytes)\nparam.update('program', bytes[4])\nui.display(1, string.format('%02d %s', bytes[4], name))") +
+         ",\n";
+    // an edit on the module's touch panel, as the slider position it sends
+    j += "    \"onNrpn\": " +
+         q("local p = VS_NUM[bytes[1] * 128 + bytes[2]]\nif not p then return end\n"
+           "param.update(p[1], (((bytes[3] << 1) | (bytes[4] >> 6)) * p[2]) // 256)") +
          ",\n";
     j += "    \"onVar\": { \"compare\": " + q("vsSetting(21, value)") + " }\n";
     j += "  }\n}\n";

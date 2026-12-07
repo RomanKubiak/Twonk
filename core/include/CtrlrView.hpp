@@ -119,6 +119,7 @@ private:
         int receivedProgram = -1;           ///< likewise its Program Change
         int nrpn[3][2] = {{-1, -1}, {-1, -1}, {-1, -1}};   ///< the (N)RPN each origin addresses: MSB, LSB
         bool rpn[3] = {false, false, false};               ///< ... and whether it is an RPN
+        int dataLsb[3] = {0, 0, 0};                        ///< ... and its last data LSB (CC 38)
     };
     /// @brief An open MIDI IN port, read every frame for the instances listening to it.
     struct Input {

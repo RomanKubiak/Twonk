@@ -324,7 +324,7 @@ void SettingsView::drawMonitor(ImVec2 pos, ImVec2 size)
     monitor.poll(ImGui::GetTime());
     ImDrawList* draw = ImGui::GetWindowDrawList();
     const float headH = Theme::px(30.0f), gap = Theme::px(4.0f), bw = Theme::px(84.0f);
-    widgets::textLeft(pos, ImVec2(pos.x + size.x - 3.0f * (bw + gap), pos.y + headH), "MIDI MONITOR", Theme::px(14.0f), Theme::ink(Theme::textAlpha));
+    widgets::textLeft(pos, ImVec2(pos.x + size.x - 4.0f * (bw + gap), pos.y + headH), "MIDI MONITOR", Theme::px(14.0f), Theme::ink(Theme::textAlpha));
     float x = pos.x + size.x - bw;
     ImGui::SetCursorScreenPos(ImVec2(x, pos.y));
     if (widgets::button("monclear", "CLEAR", ImVec2(bw, headH))) monitor.clear();
@@ -334,6 +334,9 @@ void SettingsView::drawMonitor(ImVec2 pos, ImVec2 size)
     x -= bw + gap;
     ImGui::SetCursorScreenPos(ImVec2(x, pos.y));
     if (widgets::button("monclock", "CLOCK", ImVec2(bw, headH), monitor.showClock)) monitor.showClock = !monitor.showClock;
+    x -= bw + gap;
+    ImGui::SetCursorScreenPos(ImVec2(x, pos.y));   // the odyssey board's heartbeat, hidden unless asked for
+    if (widgets::button("monstatus", "STATUS", ImVec2(bw, headH), monitor.showStatus)) monitor.showStatus = !monitor.showStatus;
 
     // the terminal: monospaced, newest at the bottom; it follows the end unless scrolled back
     const ImVec2 at(pos.x, pos.y + headH + gap), box(size.x, size.y - headH - gap);

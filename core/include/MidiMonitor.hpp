@@ -61,6 +61,7 @@ public:
     void clear();
     bool paused = false;          ///< nothing is added while set
     bool showClock = false;       ///< MIDI clock and active sensing (24 a beat: off by default)
+    bool showStatus = false;      ///< the odyssey board's heartbeat (CC 20-29 on channel 16, 10 a second: off by default)
 
 private:
     struct Impl;

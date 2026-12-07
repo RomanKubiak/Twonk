@@ -240,7 +240,10 @@ void CtrlrView::apply(const Parameter& param)
     if (param.role() == ParamRole::ctrlrProgram) {
         if (in->receivedProgram == param.intValue()) {
             in->receivedProgram = -1;   // it came from the device (whose onProgramIn has run)
+            std::printf("ctrlr: %s program %d, from the device: not sent back\n", in->name.c_str(), param.intValue() + 1);
         } else {
+            std::printf("ctrlr: %s program %d -> %s channel %d\n", in->name.c_str(), param.intValue() + 1,
+                        in->destination == MidiHub::off ? "OFF" : MidiHub::destinationName(in->destination), in->channel);
             const ctrlr::Device& dv = *devices[static_cast<std::size_t>(in->device)];
             if (dv.banks > 1)
                 hub.send(in->destination, {static_cast<unsigned char>(0xB0 | ((in->channel - 1) & 15)), static_cast<unsigned char>(dv.bankCc),
@@ -357,7 +360,6 @@ void CtrlrView::saveState()
 void CtrlrView::draw(ImVec2 pos, ImVec2 size)
 {
     const float pad = Theme::px(8.0f), gap = Theme::px(8.0f), ctlH = Theme::px(44.0f);
-    if (dirty && ImGui::GetTime() - changedAt > 1.0) saveState();   // a second after the last change
     float x = pos.x + pad;
     float y = pos.y + pad;
 
@@ -442,8 +444,10 @@ void CtrlrView::draw(ImVec2 pos, ImVec2 size)
             int prog = std::clamp(in.program->intValue(), 0, dev.programs - 1);
             fit(Theme::px(150.0f));
             ImGui::SetCursorScreenPos(ImVec2(x, y));
-            if (widgets::choice("prog", "PROGRAM", prog, dev.programs, [](int i) { return "PROG " + std::to_string(i + 1); }, ImVec2(Theme::px(150.0f), ctlH)))
+            if (widgets::choice("prog", "PROGRAM", prog, dev.programs, [](int i) { return "PROG " + std::to_string(i + 1); }, ImVec2(Theme::px(150.0f), ctlH))) {
+                std::printf("ctrlr: %s PROG picked %d\n", in.name.c_str(), prog + 1);
                 in.program->set(static_cast<float>(prog));
+            }
             x += Theme::px(150.0f) + gap;
         }
         if (!dev.noteMaps.empty()) {
@@ -817,6 +821,8 @@ private:
 void CtrlrView::frame()
 {
     pollInputs();
+    // a second after the last change, the page shown or not (a device's own changes come in either way)
+    if (dirty && ImGui::GetTime() - changedAt > 1.0) saveState();
     // the clock goes to every MIDI OUT an instance taking it sends to, and nowhere else
     bool wanted[MidiHub::allDestinations] = {};
     for (const Instance& in : instances)
@@ -1522,12 +1528,28 @@ void CtrlrView::receive(int index, const std::vector<unsigned char>& m, Origin o
         else if ((cc == 6 || cc == 38) && nrpn[0] >= 0 && nrpn[1] >= 0) {
             const int number = nrpn[0] * 128 + nrpn[1];
             const ctrlr::Type type = rpn ? ctrlr::Type::rpn : ctrlr::Type::nrpn;
+            bool taken = false;
             each([&](int p, const ctrlr::Param& info) {
                 if (info.type != type || info.number != number) return;
+                taken = true;
                 const int now = in.params[static_cast<std::size_t>(p)]->intValue();
                 if (cc == 6) received(index, p, info.max > 127 ? (v << 7) | (now & 127) : v, origin);
                 else received(index, p, (now & ~127) | v, origin);
             });
+            int& lsb = in.dataLsb[static_cast<int>(origin)];
+            if (cc == 38) {
+                lsb = v;
+            } else {
+                // one no parameter takes: the device's own scheme (the VS's slider positions), for its hook
+                if (!taken && !rpn && d.onNrpn >= 0) {
+                    CtrlrHost host(*this, index);
+                    std::string error;
+                    d.run(d.onNrpn, host, {static_cast<unsigned char>(nrpn[0]), static_cast<unsigned char>(nrpn[1]), static_cast<unsigned char>(v),
+                                           static_cast<unsigned char>(lsb)}, &error);
+                    if (!error.empty()) lastError = error, std::fprintf(stderr, "ctrlr6: %s\n", error.c_str());
+                }
+                lsb = 0;
+            }
             return;
         }
         each([&](int p, const ctrlr::Param& info) {
