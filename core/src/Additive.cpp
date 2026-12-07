@@ -28,6 +28,15 @@ const Additive::Spec& Additive::spec(int k)
     return specs[std::clamp(k, 0, knobCount - 1)];
 }
 
+void Additive::videoSpot(int n, float aspect, float turn, float& x, float& y)
+{
+    const float o = std::log2(static_cast<float>(std::max(1, n)));
+    const float r = 0.06f + 0.076f * o, a = 6.2831853f * (o + turn);
+    const float asp = aspect > 0.0f ? aspect : 1.0f;
+    x = (0.5f * asp + r * std::sin(a)) / asp;
+    y = 0.5f - r * std::cos(a);
+}
+
 float Additive::attackSeconds(float k) { return 0.001f * std::pow(5000.0f, clamp01(k)); }    // 1 ms .. 5 s
 float Additive::decaySeconds(float k) { return 0.005f * std::pow(2000.0f, clamp01(k)); }     // 5 ms .. 10 s
 float Additive::releaseSeconds(float k) { return 0.005f * std::pow(2000.0f, clamp01(k)); }   // 5 ms .. 10 s

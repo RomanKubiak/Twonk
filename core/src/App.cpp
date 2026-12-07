@@ -745,7 +745,7 @@ void App::drawFrame()
     updateDroneSources();
     // the grabber runs while the VJ page is looked at, and a few seconds after
     // (and while it is streamed)
-    if (grabber.running() && ImGui::GetTime() - videoView.lastDrawn() > 3.0 && !(network && network->streamer().running())) grabber.stop();
+    if (grabber.running() && ImGui::GetTime() - videoView.lastDrawn() > 3.0 && !(network && network->streamer().running()) && !partialsWantVideo) grabber.stop();
     if (network) network->frame();
     if (const std::uint64_t strips = mixerStripsShown(); strips != lastStripsShown) {   // a solo whose strip went
         lastStripsShown = strips;
@@ -802,6 +802,7 @@ void App::drawFrame()
     modSources.update(transport, sequencer, hitEnv, trackEnv, engine.levels());
     tb303Outputs();
     sendOsc();
+    partialsVideo();
     video.update();
 
     const ImVec2 displaySize = ImGui::GetIO().DisplaySize;
@@ -1208,6 +1209,78 @@ void App::sendOsc()
     }
     osc.sendFloat("/u_bpm", static_cast<float>(transport.tempo()));
     osc.sendFloat("/u_play", transport.isPlaying() ? 1.0f : 0.0f);
+}
+
+void App::partialsVideo()
+{
+    Additive& a = engine.partials();
+    const Parameter* on = params.find("partials.1.on");
+    const Parameter* fb = params.find("partials.1.feedback");
+    const bool sounding = on && on->boolValue();
+    const double now = ImGui::GetTime();
+    constexpr int n = Additive::videoPartials;
+
+    // to the Zero: the first 32 partials' levels, as uniform float u_part[32], -60..0 dB as 0..1
+    // like the SPECTRUM - each when it moves, all of them twice a second (a Zero that restarted
+    // gets them again)
+    if (osc.active()) {
+        const bool all = now - partialsSentAt > 0.5;
+        for (int k = 0; k < n; ++k) {
+            const float lv = sounding ? a.partialShown(k) : 0.0f;
+            const float v = lv > 0.001f ? std::clamp(1.0f + 20.0f * std::log10(lv) / 60.0f, 0.0f, 1.0f) : 0.0f;
+            float& last = partialsSent[static_cast<std::size_t>(k)];
+            if (all || std::fabs(v - last) > 0.004f) {
+                osc.sendFloat("/u_part[" + std::to_string(k) + "]", v);
+                last = v;
+            }
+        }
+        const float f0 = a.fundamentalShown();   // the colours: a partial's pitch class
+        if (f0 > 0.0f && (all || std::fabs(f0 - partialsF0Sent) > 0.5f)) {
+            osc.sendFloat("/u_f0", f0);
+            partialsF0Sent = f0;
+        }
+        if (all) partialsSentAt = now;
+    }
+
+    // back from the grabber: each partial's spot on the picture, brightest one 1
+    partialsWantVideo = sounding && fb && fb->value() > 0.001f;
+    if (!partialsWantVideo) {
+        if (partialsOutside) {
+            for (int k = 0; k < Additive::maxPartials; ++k) a.setExternal(k, 1.0f);
+            partialsOutside = false;
+        }
+        return;
+    }
+    if (!grabber.running()) grabber.start();
+    const VideoCapture::Status st = grabber.status();
+    if (!st.open || st.width <= 0 || st.height <= 0) return;
+    const float aspect = video.pictureAspect();   // the Zero's picture, however the grabber squeezes it
+    std::vector<float> xy(static_cast<std::size_t>(2 * n));
+    for (int k = 0; k < n; ++k)
+        Additive::videoSpot(k + 1, aspect, 0.0f, xy[static_cast<std::size_t>(2 * k)], xy[static_cast<std::size_t>(2 * k + 1)]);
+    grabber.setProbes(xy);
+    if (!grabber.probes(partialsProbe, partialsSeen) || partialsProbe.size() != static_cast<std::size_t>(n)) return;
+    const float most = *std::max_element(partialsProbe.begin(), partialsProbe.end());
+    // the floor: black and the faint spiral (which runs through every spot) read up to ~0.04
+    constexpr float black = 0.05f;
+    if (most < 0.12f) {   // no dot anywhere (silent, black, no signal): the partials as they are
+        if (partialsOutside) for (int k = 0; k < Additive::maxPartials; ++k) a.setExternal(k, 1.0f);
+        partialsOutside = false;
+        return;
+    }
+    for (int k = 0; k < n; ++k) {
+        float& v = partialsProbe[static_cast<std::size_t>(k)];
+        v = std::clamp((v - black) / (most - black), 0.0f, 1.0f);
+        a.setExternal(k, v);
+    }
+    if (!partialsOutside) partialsOnSince = now, partialsLogged = false;
+    if (!partialsLogged && now - partialsOnSince > 2.0) {   // for the log: what the picture gives back, once a loop
+        partialsLogged = true;
+        std::string line;
+        for (int k = 0; k < n; ++k) line += " " + std::to_string(static_cast<int>(100.0f * partialsProbe[static_cast<std::size_t>(k)]));
+        std::printf("partials: video feedback on, brightest %.2f, partials 1-32 at%s %%\n", static_cast<double>(most), line.c_str());
+    }
+    partialsOutside = true;   // the partials past the 32nd stay as they are (1)
 }
 
 void App::registerParameters()

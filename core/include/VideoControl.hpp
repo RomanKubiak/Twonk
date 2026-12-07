@@ -72,6 +72,8 @@ public:
     void refresh();
 
     Link link() const;                                        ///< @brief Current link state.
+    /// @brief The Zero's picture, width over height (its /zero/size; 16:9 until it says).
+    float pictureAspect() const { return aspect; }
     const std::vector<Shader>& shaders() const { return catalog; }  ///< @brief The Zero's shaders.
     /// @brief Index of the selected shader in @ref shaders, or -1 until the catalog is known.
     int currentShader() const;
@@ -172,4 +174,5 @@ private:
     SteadyClock::time_point lastReply;     ///< Last message from the Zero.
     bool everPinged = false;               ///< Whether a /zero/list was sent yet.
     bool everReplied = false;              ///< Whether the Zero ever answered.
+    float aspect = 16.0f / 9.0f;   ///< the Zero's picture, width over height
 };

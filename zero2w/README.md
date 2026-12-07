@@ -38,11 +38,20 @@ A shader (`shaders/*.frag` at the top of the repo, GLSL ES 1.00) may use any of:
 | `u_hit` (float)       | OSC | global trigger envelope (any track) |
 | `u_trk0..u_trk7` (float) | OSC | per-track trigger envelopes |
 | `u_bpm`, `u_play` (float) | OSC | tempo, transport state |
+| `u_part[0..31]` (float) | OSC | PARTIALS' first 32 partial levels, -60..0 dB as 0..1 |
+| `u_f0` (float) | OSC | PARTIALS' fundamental, Hz |
 | any `@param` float    | OSC | the shader's own knobs (below) |
 
 Unset uniforms default to 0, so shaders run standalone (with an idle animation).
 Shipped: **`hex.frag`** (default — 8 track hexagons, the core's design language) and
 **`rgbaxes.frag`** (the Shadertoy M3BXzm axes, beat-driven).
+
+**`partials.frag`** is the PARTIALS synth's video loop: partial n is a dot on a log
+spiral (one turn an octave), as bright as the partial is loud. The core's grabber reads
+the same 32 spots off the picture and, with PARTIALS' FEEDBACK up, uses them as the
+partials' gains, so whatever happens to the picture on the way (Spin, a video mixer, a
+camera at the screen) reshapes the sound. The spot geometry is `Additive::videoSpot` on
+the core; zeroapp reports its picture size (`/zero/size`) so the core can place them.
 
 ### Shader parameters (`@param`)
 

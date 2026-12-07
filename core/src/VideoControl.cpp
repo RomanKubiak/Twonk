@@ -111,6 +111,8 @@ void VideoControl::handle(const OscMessage& m)
         if (complete)
             commitCatalog();
         pendingCount = -1;
+    } else if (m.path == "/zero/size" && m.matches("ii")) {
+        if (m.args[0].i > 0 && m.args[1].i > 0) aspect = static_cast<float>(m.args[0].i) / static_cast<float>(m.args[1].i);
     } else if (m.path == "/zero/current" && m.matches("s")) {
         zeroCurrent = m.args[0].s;
         if (zeroCurrent == currentFile)

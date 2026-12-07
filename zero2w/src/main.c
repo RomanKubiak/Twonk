@@ -10,6 +10,7 @@
 //   Zero -> 3B   /zero/begin ,ii      n shaders, index of the running one (-1 if none)
 //                /zero/item ,isi      index, file name, parameter count
 //                /zero/param ,iisfffs shader, param index, uniform, min, max, default, label
+//                /zero/size ,ii       the picture's width and height (with the catalog)
 //                /zero/end ,i         n shaders (the catalog is complete)
 //                /zero/current ,s     the running shader (reply to /zero/shader)
 //                /zero/error ,s       why the last /zero/shader failed
@@ -49,7 +50,7 @@
 // ---- uniforms ------------------------------------------------------------
 // Every float uniform the 3B has sent, by name. Locations are re-resolved whenever the
 // program changes, so a value set before a shader switch carries over to the new shader.
-#define MAX_UNIFORMS 96
+#define MAX_UNIFORMS 192
 #define NAME_LEN 32
 struct uniform { char name[NAME_LEN]; float value; GLint loc; };
 static struct uniform g_uniforms[MAX_UNIFORMS];
@@ -57,6 +58,7 @@ static int g_uniform_count;
 
 static GLuint g_prog;
 static GLint u_time_loc = -1, u_res_loc = -1;
+static int g_width, g_height;   // the picture (the output's mode), for /zero/size
 
 static struct uniform *uniform_get(const char *name) {
     for (int i = 0; i < g_uniform_count; i++)
@@ -447,6 +449,10 @@ static void send_catalog(int fd, const struct sockaddr_in *to) {
             osc_send(fd, &m, to);
         }
     }
+    osc_begin(&m, "/zero/size", "ii");   // where the 3B's grabber looks for a shader's spots
+    osc_put_i(&m, g_width);
+    osc_put_i(&m, g_height);
+    osc_send(fd, &m, to);
     osc_begin(&m, "/zero/end", "i");
     osc_put_i(&m, g_shader_count);
     osc_send(fd, &m, to);
@@ -529,6 +535,8 @@ int main(int argc, char **argv) {
     setvbuf(stdout, NULL, _IOLBF, 0);   // its lines reach a log as they are printed
     struct drm d = {0};
     if (drm_open(&d)) return 1;
+    g_width = d.mode.hdisplay;
+    g_height = d.mode.vdisplay;
 
     struct gbm_device *gbm = gbm_create_device(d.fd);
     struct gbm_surface *gs = gbm_surface_create(

@@ -71,6 +71,15 @@ public:
     int voicesSounding() const { return soundingShown.load(std::memory_order_relaxed); }
     int partialCount() const;   ///< as PARTIALS sets it
 
+    // --- the VJ loop -------------------------------------------------------------------------------
+    /// The partials the Zero draws (shaders/partials.frag) and the grabber reads back.
+    static constexpr int videoPartials = 32;
+    /// @brief Where partial @p n (1-based) sits on the spiral partials.frag draws: one turn an
+    ///        octave clockwise from the top, 0.06 of the height out at the fundamental and 0.076
+    ///        more an octave, turned on by @p turn (turns); @p x, @p y the frame's 0..1 (y down),
+    ///        @p aspect its width over its height. The shader and the grabber's probes share it.
+    static void videoSpot(int n, float aspect, float turn, float& x, float& y);
+
     // the knobs' meanings
     static float attackSeconds(float k);
     static float decaySeconds(float k);

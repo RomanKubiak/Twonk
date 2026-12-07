@@ -50,6 +50,12 @@ public:
     bool latest(std::vector<std::uint8_t>& rgba, int& width, int& height, std::uint64_t& seen) const;
     Status status() const;
 
+    /// @brief Points to measure on every frame: x, y pairs in the frame's 0..1 (y down). Any thread.
+    void setProbes(const std::vector<float>& xy);
+    /// @brief Each probe's brightness on the newest frame, if newer than @p seen (updated): the
+    ///        luma over a 7 x 7 pixel box, 0 (black) .. 1 (white). @p out one value a probe.
+    bool probes(std::vector<float>& out, std::uint64_t& seen) const;
+
 private:
     void run();
     std::thread thread;
@@ -59,4 +65,6 @@ private:
     std::vector<std::uint8_t> frame;    ///< RGBA
     std::uint64_t sequence = 0;
     Status state;
+    std::vector<float> probeAt;         ///< guarded by lock: x, y pairs
+    std::vector<float> probeLevel;      ///< guarded by lock: the newest frame's, one a probe
 };

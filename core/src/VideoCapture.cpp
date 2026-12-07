@@ -255,6 +255,31 @@ void VideoCapture::run()
                     }
                 }
             }
+            // the probes: the brightest 5x5 patch near each point, straight from the YUYV. Near,
+            // not at: the composite picture lands some way off where the Zero drew it (overscan)
+            std::vector<float> at, level;
+            {
+                std::lock_guard<std::mutex> guard(lock);
+                at = probeAt;
+            }
+            if (whole && !at.empty()) {
+                level.resize(at.size() / 2);
+                const int reach = std::max(4, height / 20), step = std::max(2, height / 120);
+                for (std::size_t k = 0; k + 1 < at.size(); k += 2) {
+                    const int px = static_cast<int>(at[k] * static_cast<float>(width));
+                    const int py = static_cast<int>(at[k + 1] * static_cast<float>(height));
+                    int best = 0;
+                    for (int oy = -reach; oy <= reach; oy += step)
+                        for (int ox = -reach; ox <= reach; ox += step) {
+                            const int cx = std::clamp(px + ox, 2, width - 3), cy = std::clamp(py + oy, 2, height - 3);
+                            int total = 0;
+                            for (int yy = cy - 2; yy <= cy + 2; ++yy)
+                                for (int xx = cx - 2; xx <= cx + 2; ++xx) total += src[static_cast<std::size_t>(yy) * stride + static_cast<std::size_t>(xx) * 2];
+                            best = std::max(best, total);
+                        }
+                    level[k / 2] = std::clamp((static_cast<float>(best) / 25.0f - 16.0f) / 219.0f, 0.0f, 1.0f);
+                }
+            }
             xioctl(fd, VIDIOC_QBUF, &b);
             if (!whole) continue;   // a short frame: skipped
             ++count;
@@ -270,6 +295,7 @@ void VideoCapture::run()
             }
             std::lock_guard<std::mutex> guard(lock);
             frame.swap(rgba);
+            if (level.size() * 2 == probeAt.size()) probeLevel.swap(level);
             ++sequence;
             state.frames = count;
             state.fps = fps;
@@ -290,3 +316,21 @@ void VideoCapture::run()
     }
 }
 #endif
+
+void VideoCapture::setProbes(const std::vector<float>& xy)
+{
+    std::lock_guard<std::mutex> guard(lock);
+    if (probeAt != xy) {
+        probeAt = xy;
+        probeLevel.clear();
+    }
+}
+
+bool VideoCapture::probes(std::vector<float>& out, std::uint64_t& seen) const
+{
+    std::lock_guard<std::mutex> guard(lock);
+    if (sequence == seen || probeLevel.empty()) return false;
+    out = probeLevel;
+    seen = sequence;
+    return true;
+}

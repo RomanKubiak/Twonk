@@ -161,6 +161,9 @@ private:
     void decayEnvelopes();
     /// @brief Stream beat/trigger envelopes to the visualizer over OSC (no-op unless a target is set).
     void sendOsc();
+    /// @brief PARTIALS' VJ loop: its levels to the Zero (partials.frag draws them), the grabber's
+    ///        reading of the same spots back into its outside levels (FEEDBACK).
+    void partialsVideo();
     void registerParameters();                 ///< @brief Register the automatable parameters.
     void pollControls();                       ///< @brief Poll control sources, then apply changed params.
     void runModulation();                      ///< @brief Run the MOD routes once (before the parameters are applied).
@@ -379,6 +382,16 @@ private:
     void pollEvolvers();                ///< @brief What the Evolvers sent; a newly found one brought up to date.
     MixerView mixerView;          ///< Track strips and level meters.
     VideoCapture grabber;         ///< The analog video grabber (the Zero's composite output), for the VJ page.
+    // PARTIALS' VJ loop (partialsVideo)
+    std::array<float, Additive::videoPartials> partialsSent{};   ///< what the Zero was last sent
+    double partialsOnSince = 0.0;       ///< when the picture last started giving back
+    bool partialsLogged = false;        ///< whether the log has had this loop
+    float partialsF0Sent = 0.0f;        ///< the fundamental it was last sent
+    double partialsSentAt = -10.0;      ///< when everything was last sent (a keep-alive)
+    bool partialsWantVideo = false;     ///< FEEDBACK is up: the grabber stays on
+    bool partialsOutside = false;       ///< the outside levels are not all 1
+    std::uint64_t partialsSeen = 0;     ///< the grabber's last frame read
+    std::vector<float> partialsProbe;   ///< its readings
     VideoView videoView;          ///< Visualizer shader + modulation routing.
     ModView modView;              ///< The MOD screen.
     SettingsView settingsView;    ///< Audio, MIDI, folder and UI settings.

@@ -103,36 +103,39 @@ void PartialsPanel::drawSpectrum(ImVec2 pos, ImVec2 size)
 
 void PartialsPanel::drawShapes(ImVec2 pos, ImVec2 size)
 {
-    // as the Zero will draw them: a polygon a partial on a sunflower spiral
+    // as the Zero draws them (shaders/partials.frag): a dot a partial on a log spiral, one turn
+    // an octave, its brightness the partial's level in dB; the grabber reads the same spots back
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const Additive& a = engine.partials();
     dl->AddRectFilled(pos, ImVec2(pos.x + size.x, pos.y + size.y), IM_COL32(4, 4, 10, 255), Theme::px(6));
     dl->PushClipRect(pos, ImVec2(pos.x + size.x, pos.y + size.y), true);
-    const ImVec2 c(pos.x + size.x * 0.5f, pos.y + size.y * 0.5f);
-    const int count = a.partialCount();
-    const float f0 = a.fundamentalShown();
-    const float reach = std::min(size.x, size.y) * 0.46f;
-    const float t = static_cast<float>(clock);
-    for (int n = count - 1; n >= 0; --n) {   // the fundamental last, on top in the middle
-        const float lv = a.partialShown(n);
-        if (lv <= 0.002f) continue;
-        const float r = reach * std::sqrt((static_cast<float>(n) + 0.5f) / static_cast<float>(count));
-        const float ang = static_cast<float>(n) * 2.39996f + t * 0.05f;   // the golden angle
-        const ImVec2 at(c.x + std::cos(ang) * r, c.y + std::sin(ang) * r);
-        const int sides = 3 + n % 6;
-        const float rad = reach * 0.22f * std::sqrt(lv) / (1.0f + static_cast<float>(n) * 0.04f);
-        const float spin = t * (0.2f + 0.6f * std::log2(static_cast<float>(n) + 1.0f)) * (n & 1 ? -1.0f : 1.0f);
-        ImVec2 pts[8];
-        for (int s = 0; s < sides; ++s) {
-            const float q = spin + 2.0f * pi * static_cast<float>(s) / static_cast<float>(sides);
-            pts[s] = ImVec2(at.x + std::cos(q) * rad, at.y + std::sin(q) * rad);
-        }
-        const float hue = hueOf((f0 > 0.0f ? f0 : 110.0f) * static_cast<float>(n + 1));
-        dl->AddConvexPolyFilled(pts, sides, hsv(hue, 0.75f, 0.9f, static_cast<int>(60 + 150 * std::sqrt(lv))));
-        dl->AddPolyline(pts, sides, hsv(hue, 0.4f, 1.0f, 220), Theme::px(1.5f), ImDrawFlags_Closed);
+    const float h = size.y, aspect = size.x / size.y;
+    const float f0 = a.fundamentalShown() > 0.0f ? a.fundamentalShown() : 110.0f;
+    auto place = [&](float n) {
+        float x, y;
+        Additive::videoSpot(static_cast<int>(n), aspect, 0.0f, x, y);
+        return ImVec2(pos.x + x * size.x, pos.y + y * h);
+    };
+    // the spiral, faint
+    ImVec2 line[256];
+    for (int i = 0; i < 256; ++i) {
+        const float o = 5.0f * static_cast<float>(i) / 255.0f;
+        const float r = (0.06f + 0.076f * o) * h, ang = 6.2831853f * o;
+        line[i] = ImVec2(pos.x + 0.5f * size.x + r * std::sin(ang), pos.y + 0.5f * h - r * std::cos(ang));
+    }
+    dl->AddPolyline(line, 256, IM_COL32(40, 40, 70, 255), Theme::px(1.0f), 0);
+    const int count = std::min(a.partialCount(), Additive::videoPartials);
+    for (int n = 1; n <= count; ++n) {
+        const float lv = a.partialShown(n - 1);
+        if (lv <= 0.001f) continue;
+        const float db = std::clamp(1.0f + 20.0f * std::log10(lv) / 60.0f, 0.0f, 1.0f);
+        const ImVec2 at = place(static_cast<float>(n));
+        const float hue = hueOf(f0 * static_cast<float>(n));
+        dl->AddCircleFilled(at, 0.022f * h * 1.6f, hsv(hue, 0.8f, 1.0f, static_cast<int>(70 * db)));
+        dl->AddCircleFilled(at, 0.016f * h, IM_COL32(255, 255, 255, static_cast<int>(255 * db)));
     }
     dl->PopClipRect();
-    dl->AddText(ImVec2(pos.x + Theme::px(10), pos.y + Theme::px(6)), ink, "SHAPES  (THE ZERO'S VIEW)");
+    dl->AddText(ImVec2(pos.x + Theme::px(10), pos.y + Theme::px(6)), ink, "SPIRAL  (THE ZERO'S VIEW)");
 }
 
 void PartialsPanel::knobRow(const char* title, const int* knobs, int count, ImVec2 pos, ImVec2 size)
@@ -189,7 +192,6 @@ void PartialsPanel::drawKeys(ImVec2 pos, ImVec2 size)
 
 void PartialsPanel::draw(ImVec2 pos, ImVec2 size)
 {
-    clock += static_cast<double>(ImGui::GetIO().DeltaTime);
     ImDrawList* dl = ImGui::GetWindowDrawList();
     Additive& a = engine.partials();
     const float pad = Theme::px(10), gap = Theme::px(8), rowH = Theme::px(36);
