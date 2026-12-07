@@ -279,10 +279,12 @@ void Arp1601View::drawPanel(int index, ImVec2 pos, ImVec2 size)
             y += Theme::px(18.0f);
             ImGui::PushID(200 + row);
             ImGui::SetCursorScreenPos(ImVec2(qx, y));
-            int target = r.target;
+            // the targets but PRO-ONE 2 (one Pro-One now; an old session's still plays it)
+            const auto toTarget = [](int i) { return i >= Seq1601::proOne2 ? i + 1 : i; };
+            int target = r.target > Seq1601::proOne2 ? r.target - 1 : r.target == Seq1601::proOne2 ? Seq1601::proOne1 : r.target;
             std::snprintf(text, sizeof text, "1601 %d  OUTPUT %c  ->  PLAYS", index + 1, row == 0 ? 'A' : 'B');
-            if (widgets::choice("target", text, target, Seq1601::targetCount, [](int i) { return Seq1601::targetName(i); }, ImVec2(qw, ctlH)))
-                r.target = target;
+            if (widgets::choice("target", text, target, Seq1601::targetCount - 1, [&](int i) { return Seq1601::targetName(toTarget(i)); }, ImVec2(qw, ctlH)))
+                r.target = toTarget(target);
             y += ctlH + Theme::px(6.0f);
             widgets::textLeft(ImVec2(qx, y), ImVec2(qx + qw * 0.4f, y + ctlH), "GATED BY", Theme::px(11.0f), r.target != Seq1601::off ? print : printDim);
             ImGui::SetCursorScreenPos(ImVec2(qx + qw * 0.35f, y));

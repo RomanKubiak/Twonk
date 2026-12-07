@@ -1,6 +1,7 @@
 #pragma once
 
 #include "imgui.h"
+#include "Widgets/Keyboard.hpp"
 
 #include <string>
 
@@ -24,6 +25,9 @@ class ProOnePanel {
 public:
     ProOnePanel(Engine& engine, Parameters& params, int index) : engine(engine), params(params), index(index) {}
     void draw(ImVec2 pos, ImVec2 size);
+    /// @brief The panel and, under it as wide as it, a keyboard playing it (C0 - G9, from the
+    ///        Pro-One's own lowest C; < > move it). A MIDI controller playing it lights its keys.
+    void drawWithKeys(ImVec2 pos, ImVec2 size);
 
     static constexpr float width = 2010.0f, height = 452.0f;   ///< the layout's space
 
@@ -50,4 +54,6 @@ private:
     ImDrawList* dl = nullptr;
     float bendHeld = 0.0f;
     bool bendTouched = false;   ///< the pitch wheel is held on the screen (else MIDI moves it)
+    widgets::Keyboard keys{12, 127, 22, 3};   ///< from C3 (MIDI 48, the Pro-One's lowest key)
+    int heldKey = -1;           ///< the on-screen key held (playing the synth)
 };

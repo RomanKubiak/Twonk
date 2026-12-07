@@ -2,7 +2,10 @@
 
 #include "Engine.hpp"
 #include "Parameters.hpp"
+#include "LiveKeys.hpp"
 #include "ProOne.hpp"
+#include "Seq1601.hpp"
+#include "Theme.hpp"
 #include "Widgets/Touch.hpp"
 
 #include <algorithm>
@@ -254,12 +257,13 @@ void ProOnePanel::readout(float x, float y)
 void ProOnePanel::mods()
 {
     box(1712, 28, 1984, 431, "MODS");
-    knob(P::aTriMix, 1762, 98, "A SAW-TRI");
-    paddle(P::noiseColour, 1858, 92, "NOISE", 1);
-    paddle(P::lfoSource, 1942, 92, "LFO", 1);
-    paddle(P::destRes, 1762, 222, "TO RES", 1);
-    paddle(P::envInvert, 1858, 222, "FIL ENV", 1);
-    paddle(P::clockSync, 1942, 222, "CLOCK", 1);
+    // each paddle's position names to its right: three columns of 90, the last ending inside the box
+    knob(P::aTriMix, 1768, 98, "A SAW-TRI");
+    paddle(P::noiseColour, 1855, 92, "NOISE", 1);
+    paddle(P::lfoSource, 1932, 92, "LFO", 1);
+    paddle(P::destRes, 1742, 222, "TO RES", 1);
+    paddle(P::envInvert, 1830, 222, "FIL ENV", 1);
+    paddle(P::clockSync, 1916, 222, "CLOCK", 1);
     // the power, and the name plate
     Parameter* power = params.find("proone." + std::to_string(index + 1) + ".on");
     const bool on = power && power->boolValue();
@@ -272,10 +276,39 @@ void ProOnePanel::mods()
     // the name plate: brushed metal, the Pro~One script
     dl->AddRectFilledMultiColor(at(1812, 272), at(1972, 308), rgb(200, 200, 204), rgb(168, 168, 172), rgb(196, 196, 200), rgb(220, 220, 224));
     dl->AddRect(at(1812, 272), at(1972, 308), rgb(90, 90, 96), px(4), px(1.5f));
-    char name[24];
-    std::snprintf(name, sizeof name, "Pro~One %d", index + 1);
-    text(1892, 290, name, 22.0f, true, rgb(16, 16, 18));
+    text(1892, 290, "Pro~One", 22.0f, true, rgb(16, 16, 18));
     readout(1718, 340);
+}
+
+void ProOnePanel::drawWithKeys(ImVec2 pos, ImVec2 size)
+{
+    // the panel as wide as it can be with room for keys under it (at least a quarter of the height)
+    const float gap = Theme::px(8.0f);
+    const float panelH = std::min(size.x * height / width, (size.y - gap) * 0.75f);
+    draw(pos, ImVec2(size.x, panelH));
+    const float w = width * scale, x = pos.x + (size.x - w) * 0.5f;
+    const float top = pos.y + (panelH + height * scale) * 0.5f + gap, keysH = std::min(pos.y + size.y - top, w * 0.16f);
+    if (keysH < Theme::px(40.0f)) return;
+    // a walnut-cheeked bed, as the instrument's keys sit
+    ImDrawList* d = ImGui::GetWindowDrawList();
+    d->AddRectFilled(ImVec2(x, top), ImVec2(x + w, top + keysH), rgb(10, 10, 11), Theme::px(6.0f));
+    const float cheek = 18.0f * scale;
+    d->AddRectFilledMultiColor(ImVec2(x, top), ImVec2(x + cheek, top + keysH), rgb(104, 46, 26), rgb(132, 62, 34), rgb(118, 54, 30), rgb(92, 40, 22));
+    d->AddRectFilledMultiColor(ImVec2(x + w - cheek, top), ImVec2(x + w, top + keysH), rgb(104, 46, 26), rgb(132, 62, 34), rgb(118, 54, 30), rgb(92, 40, 22));
+    View::LiveTarget me;
+    me.kind = View::LiveTarget::instrument;
+    me.target = Seq1601::proOne1 + index;
+    ImGui::PushID(index + 7800);
+    widgets::keyboard("keys", ImVec2(x + cheek + Theme::px(4.0f), top), ImVec2(w - 2.0f * cheek - Theme::px(8.0f), keysH), keys,
+                      live::playing(me) ? live::heldNotes() : std::bitset<128>());
+    ImGui::PopID();
+    // the pointer's key plays it, sliding legato from key to key as the Pro-One's single voice does
+    ProOne& synth = engine.proOne(index);
+    if (keys.pointer != heldKey) {
+        if (keys.pointer >= 0) synth.noteOn(keys.pointer, 100);
+        if (heldKey >= 0) synth.noteOff(heldKey);
+        heldKey = keys.pointer;
+    }
 }
 
 void ProOnePanel::draw(ImVec2 pos, ImVec2 size)

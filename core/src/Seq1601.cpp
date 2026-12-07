@@ -21,7 +21,8 @@ std::string Seq1601::targetName(int target)
             return "CHIP " + std::to_string(target - chip1 + 1);
         case vacmod1: case vacmod2: case vacmod3: case vacmod4: return "VACMOD " + std::to_string(target - vacmod1 + 1);
         case drone1: return "DRONE"; case drone2: return "SWARM";
-        case proOne1: case proOne2: return "PRO-ONE " + std::to_string(target - proOne1 + 1);
+        case proOne1: return "PRO-ONE";
+        case proOne2: return "PRO-ONE (OLD 2)";   // one Pro-One now: kept for old sessions, it plays the one
         case mc202: return "MC-202";
         case partials: return "PARTIALS";
         case wasp: return "WASP";

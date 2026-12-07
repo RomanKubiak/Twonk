@@ -162,7 +162,7 @@ public:
     float outputPeak(int channel);
     /// @brief Output @p channel's gain (an output strip's fader and CUT), applied last. Any thread.
     void setOutputGain(int channel, float gain);
-    static constexpr int proOneCount = 2;   ///< the ACID page's Pro-Ones (mixer tracks ChannelMixer::proOneTrack)
+    static constexpr int proOneCount = 1;   ///< the ACID page's Pro-One (mixer track ChannelMixer::proOneTrack(0))
     ProOne& proOne(int index);
     Wasp& wasp();     ///< the ACID page's Wasp (mixer track ChannelMixer::waspTrack)
     Mc202& mc202();   ///< the ACID page's MC-202 (mixer track ChannelMixer::mc202Track)

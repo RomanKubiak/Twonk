@@ -48,7 +48,7 @@ public:
     static constexpr int inputTracks = 16;   // the US-16x08's sixteen
     static constexpr int maxInputChannels = inputTracks;   ///< input channels carried from the capture side
     static constexpr int droneTracks = 2;   ///< The drone synths' tracks, after the inputs.
-    static constexpr int proOneTracks = 2;  ///< The Pro-Ones' tracks (the ACID page), after the drones.
+    static constexpr int proOneTracks = 2;  ///< The Pro-One's track (the ACID page), after the drones; the second is kept, unused, so the tracks after it keep their numbers.
     static constexpr int mc202Tracks = 1;   ///< The MC-202's track (the ACID page), after the Pro-Ones.
     static constexpr int partialsTracks = 1;   ///< PARTIALS' track (the DRONE page's additive synth), after the MC-202.
     static constexpr int waspTracks = 1;   ///< The Wasp's track (the ACID page), after PARTIALS.

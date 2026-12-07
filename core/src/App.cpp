@@ -1847,6 +1847,7 @@ void App::registerMixerParameters(int tracks)
         params.add(p + ".pan", "Pan", ParamKind::real, -1, 1, 0.02f, 0, ParamRole::proOneMix, i);
         params.add(p + ".mute", "Mute", ParamKind::boolean, 0, 1, 1, 0, ParamRole::proOneMix, i);
         params.add(p + ".solo", "Solo", ParamKind::boolean, 0, 1, 1, 0, ParamRole::proOneMix, i);
+        if (i >= Engine::proOneCount) continue;   // the kept, unused track: a strip, no synth
         const auto role = ParamRole::proOneParam;
         params.add(p + ".on", "Power", ParamKind::boolean, 0, 1, 1, 0, role, i);
         for (int c = 0; c < ProOne::controlCount; ++c) {
@@ -3055,7 +3056,7 @@ std::pair<int, int> hubTarget(int target)
 {
     if (target >= Seq1601::vacmod1 && target <= Seq1601::vacmod4) return {MidiHub::vacmodOut, target - Seq1601::vacmod1};
     if (target >= Seq1601::drone1 && target <= Seq1601::drone2) return {MidiHub::droneOut, target - Seq1601::drone1};
-    if (target >= Seq1601::proOne1 && target <= Seq1601::proOne2) return {MidiHub::proOneOut, target - Seq1601::proOne1};
+    if (target >= Seq1601::proOne1 && target <= Seq1601::proOne2) return {MidiHub::proOneOut, 0};   // one Pro-One: an old PRO-ONE 2 plays it too
     if (target == Seq1601::mc202) return {MidiHub::mc202Out, 0};
     if (target == Seq1601::partials) return {MidiHub::droneOut, Engine::droneCount + 1};
     if (target == Seq1601::wasp) return {MidiHub::waspOut, 0};

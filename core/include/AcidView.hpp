@@ -24,9 +24,8 @@ public:
 
 private:
     Tb303View& tb303;
-    ProOnePanel proOne1, proOne2;
+    ProOnePanel proOne;
     Mc202Panel mc202Panel;
     WaspPanel waspPanel;
     Which which = tb303s;
-    int proOneFocus = 0;   ///< the Pro-One last touched
 };
