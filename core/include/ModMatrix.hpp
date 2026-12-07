@@ -10,8 +10,8 @@ class Parameters;
 /// @file ModMatrix.hpp
 /// @brief User modulation routes: [source] [amount] [destination].
 
-/// @brief The MOD screen's routes: a parameter or a hardware control drives a parameter
-/// or a hardware output.
+/// @brief The MOD screen's routes: a source - an LFO, an envelope, a hardware control, a
+/// clock, audio or sequencer signal - drives a parameter or a hardware output.
 ///
 /// Parameter to parameter, control to parameter, and parameter (or control) to control -
 /// the NeoSlider's LEDs, the AD/DA hat's DAC. A route is absolute, the way a MIDI-learned
@@ -64,9 +64,18 @@ public:
     /// @brief Whether any route reads or drives the AD/DA hat (its inputs or its DAC).
     bool usesHat() const;
 
-    /// @brief Everything a route can read: the controls first, then every parameter but the
-    ///        effects' (inserts, EQ and compressor strips, send buses), which make poor sources.
+    /// @brief Everything a route can read: what makes a value of its own - the controls, the
+    ///        signals (@ref setSignals: the core's LFOs and envelopes, clock, audio, sequencer),
+    ///        and the parameters that are outputs (a 1601's). A parameter that is a setting -
+    ///        a synth's cutoff, an LFO's shape - is a destination only.
     static std::vector<Endpoint> sources(const Parameters& params);
+    /// @brief Whether parameter @p id is one a route reads: an output, not a setting.
+    static bool isSourceParam(const std::string& id);
+
+    /// @brief Sources that are not parameters - the LFOs' and envelopes' outputs, the clock,
+    ///        audio and sequencer signals - and how a route reads one (its key; 0..1, or
+    ///        negative when it is not there). Keys start "sig:".
+    static void setSignals(std::vector<Endpoint> sources, std::function<float(const std::string&)> reader);
     /// @brief Everything a route can drive: the controls' outputs first, then every parameter.
     static std::vector<Endpoint> destinations(const Parameters& params);
 

@@ -4,6 +4,7 @@
 #include "Theme.hpp"
 #include "Widgets.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 
@@ -25,7 +26,7 @@ int ModView::indexOf(const std::vector<ModMatrix::Endpoint>& list, const std::st
 {
     for (std::size_t i = 0; i < list.size(); ++i)
         if (list[i].key == key) return static_cast<int>(i);
-    return 0;
+    return key.empty() ? 0 : -1;
 }
 
 void ModView::draw(ImVec2 pos, ImVec2 size)
@@ -51,7 +52,7 @@ void ModView::draw(ImVec2 pos, ImVec2 size)
     std::vector<ModMatrix::Route>& routes = matrix.routes();
     if (routes.empty()) {
         widgets::textCentered(listPos, ImVec2(listPos.x + listSize.x, listPos.y + listSize.y),
-                              "No routes yet. ADD makes one: a parameter or a control drives a parameter, or the LEDs or the DAC.",
+                              "No routes yet. ADD makes one: an LFO, an envelope, a control or a signal drives a parameter, or the LEDs or the DAC.",
                               Theme::px(13.0f), Theme::ink(Theme::labelAlpha));
         return;
     }
@@ -76,6 +77,10 @@ void ModView::draw(ImVec2 pos, ImVec2 size)
 
         std::snprintf(title, sizeof title, "MOD %zu  ->  SOURCE", r + 1);
         int src = indexOf(sources, route.source);
+        if (src < 0) {   // a session's route from a parameter no longer offered: it still runs, and shows
+            sources.push_back({route.source, route.source.substr(route.source.find(':') + 1)});
+            src = static_cast<int>(sources.size()) - 1;
+        }
         ImGui::SetCursorScreenPos(ImVec2(x, y));
         if (widgets::choice("src", title, src, static_cast<int>(sources.size()),
                             [this](int i) { return sources[static_cast<std::size_t>(i)].label; }, ImVec2(endW, rowH))) {
@@ -105,7 +110,7 @@ void ModView::draw(ImVec2 pos, ImVec2 size)
         x += valueW + gap;
 
         std::snprintf(title, sizeof title, "MOD %zu  ->  DESTINATION", r + 1);
-        int dst = indexOf(targets, route.destination);
+        int dst = std::max(0, indexOf(targets, route.destination));
         ImGui::SetCursorScreenPos(ImVec2(x, y));
         if (widgets::choice("dst", title, dst, static_cast<int>(targets.size()),
                             [this](int i) { return targets[static_cast<std::size_t>(i)].label; }, ImVec2(endW, rowH))) {

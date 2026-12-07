@@ -123,14 +123,38 @@ int main()
         const auto has = [](const std::vector<ModMatrix::Endpoint>& list, const char* key) {
             return std::any_of(list.begin(), list.end(), [key](const ModMatrix::Endpoint& e) { return e.key == key; });
         };
-        ck("the source list starts with OFF and the controls", src.size() == 1 + 13 + 4 && src[1].key == "ctl:neoslider");
-        ck("effect parameters are not offered as sources",
-           !has(src, "param:track.0.fx1.p2") && !has(src, "param:bus.a.level") &&
+        ck("the source list is OFF and the controls", src.size() == 1 + 13 && src[1].key == "ctl:neoslider");
+        ck("settings are not offered as sources", !has(src, "param:track.0.cutoff") && !has(src, "param:input.level"));
+        ck("nor are the effects'", !has(src, "param:track.0.fx1.p2") && !has(src, "param:bus.a.level") &&
            !has(src, "param:master.eq.p1") && !has(src, "param:input.comp.on"));
-        ck("but the input's own level is", has(src, "param:input.level"));
+        ck("a 1601's outputs are sources", ModMatrix::isSourceParam("seq1601.1.a") && ModMatrix::isSourceParam("seq1601.2.gate3") &&
+           !ModMatrix::isSourceParam("mod.lfo.1.shape"));
         const std::vector<ModMatrix::Endpoint> dst = ModMatrix::destinations(params);
         ck("as destinations the effects stay", dst.size() == 1 + 5 + 8 && has(dst, "param:track.0.fx1.p2") &&
            has(dst, "param:bus.a.level"));
+    }
+
+    // --- signals: an LFO drives a parameter ---------------------------------------------
+    {
+        float lfo = 0.25f;
+        ModMatrix::setSignals({{"sig:lfo.1", "LFO 1"}}, [&](const std::string& key) { return key == "sig:lfo.1" ? lfo : -1.0f; });
+        const std::vector<ModMatrix::Endpoint> src = ModMatrix::sources(params);
+        ck("signals follow the controls in the source list", src.size() == 1 + 13 + 1 && src[14].key == "sig:lfo.1" && src[14].label == "LFO 1");
+        ModMatrix m;
+        m.add();
+        m.routes()[0] = {"sig:lfo.1", 1.0f, "param:track.0.decay"};
+        ModMatrix::ControlInputs in;
+        ModMatrix::ControlOutputs out;
+        m.evaluate(params, in, out);
+        ck("an LFO's value lands on its destination", near(decay.normalized(), 0.25f));
+        lfo = 0.75f;
+        m.evaluate(params, in, out);
+        ck("and follows it as it moves", near(decay.normalized(), 0.75f));
+        m.routes()[0].source = "sig:gone";
+        decay.setNormalized(0.1f);
+        m.evaluate(params, in, out);
+        ck("a signal not there writes nothing", near(decay.normalized(), 0.1f));
+        ModMatrix::setSignals({}, nullptr);
     }
 
     // --- usable ranges of the analogue inputs -------------------------------------------

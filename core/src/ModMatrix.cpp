@@ -59,8 +59,11 @@ bool isEffectParam(const std::string& id)
 }
 bool isParam(const std::string& key) { return key.rfind(paramPrefix, 0) == 0; }
 bool isExternal(const std::string& key) { return key.rfind("oddy:", 0) == 0; }
+bool isSignal(const std::string& key) { return key.rfind("sig:", 0) == 0; }
 std::vector<ModMatrix::Endpoint> externalList;                    ///< see setExternal
 std::function<void(const std::string&, float)> externalWriter;
+std::vector<ModMatrix::Endpoint> signalList;                      ///< see setSignals
+std::function<float(const std::string&)> signalReader;
 
 /// A control's reading, 0..1; negative when it is not there to read.
 float readControl(const std::string& key, const ModMatrix::ControlInputs& in)
@@ -122,10 +125,23 @@ std::vector<ModMatrix::Endpoint> ModMatrix::sources(const Parameters& params)
 {
     std::vector<Endpoint> out{{"", "OFF"}};
     out.insert(out.end(), controlSources().begin(), controlSources().end());
+    out.insert(out.end(), signalList.begin(), signalList.end());   // LFOs, envelopes, clock, audio...
     for (int i = 0; i < params.count(); ++i)
-        if (!params.at(i).retired() && !isEffectParam(params.at(i).id()))
+        if (!params.at(i).retired() && isSourceParam(params.at(i).id()))
             out.push_back({paramPrefix + params.at(i).id(), params.at(i).id()});
     return out;
+}
+
+bool ModMatrix::isSourceParam(const std::string& id)
+{
+    // the 1601s' outputs and gates: written by the sequencers, which is what makes them sources
+    return id.rfind("seq1601.", 0) == 0 && !isEffectParam(id);
+}
+
+void ModMatrix::setSignals(std::vector<Endpoint> sources, std::function<float(const std::string&)> reader)
+{
+    signalList = std::move(sources);
+    signalReader = std::move(reader);
 }
 
 std::vector<ModMatrix::Endpoint> ModMatrix::destinations(const Parameters& params)
@@ -155,6 +171,8 @@ void ModMatrix::evaluate(Parameters& params, const ControlInputs& inputs, Contro
         float source = -1.0f;
         if (isControl(route.source)) {
             source = readControl(route.source, inputs);
+        } else if (isSignal(route.source)) {
+            source = signalReader ? signalReader(route.source) : -1.0f;
         } else if (isParam(route.source)) {
             if (const Parameter* p = params.find(route.source.substr(6))) source = p->normalized();
         }

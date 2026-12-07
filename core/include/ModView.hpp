@@ -22,7 +22,7 @@ public:
 
 private:
     void refreshLists();   ///< @brief Rebuild the endpoint lists if the parameters changed.
-    /// @brief Where @p key sits in @p list, or 0 (OFF).
+    /// @brief Where @p key sits in @p list: 0 (OFF) for none, -1 when it is not listed.
     static int indexOf(const std::vector<ModMatrix::Endpoint>& list, const std::string& key);
 
     ModMatrix& matrix;                          ///< The routes (not owned).

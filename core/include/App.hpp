@@ -164,6 +164,7 @@ private:
     void registerParameters();                 ///< @brief Register the automatable parameters.
     void pollControls();                       ///< @brief Poll control sources, then apply changed params.
     void runModulation();                      ///< @brief Run the MOD routes once (before the parameters are applied).
+    void registerModSignals();                 ///< @brief The MOD matrix's sources that are signals, not parameters.
     void applyParameter(const Parameter& param);  ///< @brief Apply one changed parameter to the model/engine.
     /// @brief Write a per-track SFZ (the machine's regions + the chosen filter) and return its path.
     /// @param slot       Track/sample-engine slot.

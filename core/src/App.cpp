@@ -1,4 +1,6 @@
 #include "App.hpp"
+
+#include "ModEngine.hpp"
 #include "Widgets/Touch.hpp"
 
 #include "ChannelMixer.hpp"
@@ -23,6 +25,8 @@
 #include "ProgramSpec.hpp"
 
 #include <algorithm>
+#include <memory>
+#include <unordered_map>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -1286,6 +1290,7 @@ void App::registerParameters()
     // layout above stays index-stable; the mod sources then list every non-video parameter
     video.registerParameters();
     modSources.build(params, tracks);
+    registerModSignals();
     registerEvolverParameters();   // after the mod sources: a SysEx stream per frame is no modulation target
     HiveView::registerParameters(params);   // the HIVE page's generators
     appliedGen.assign(static_cast<std::size_t>(params.count()), 0);
@@ -2198,6 +2203,40 @@ void App::retryEngine()
         watchedFrames = engine.framesRendered();
         lastAudioProgress = now;
     }
+}
+
+void App::registerModSignals()
+{
+    // what the MOD matrix reads besides the controls: the core's LFOs and envelopes as they
+    // move (not their settings, which are destinations), then the clock, audio, sequencer and
+    // 303 signals the visualizer reads too
+    std::vector<ModMatrix::Endpoint> list;
+    for (int i = 0; i < ModEngine::lfoCount; ++i)
+        list.push_back({"sig:lfo." + std::to_string(i + 1), "LFO " + std::to_string(i + 1)});
+    for (int i = 0; i < ModEngine::envCount; ++i)
+        list.push_back({"sig:env." + std::to_string(i + 1), "ENV " + std::to_string(i + 1)});
+    auto signals = std::make_shared<std::unordered_map<std::string, int>>();
+    for (int i = 0; i < modSources.count(); ++i) {
+        const ModSource& s = modSources.at(i);
+        if (s.param) continue;   // the parameters: settings, not signals
+        (*signals)[s.key] = i;
+        const bool named = s.group == "SEQUENCER" || s.group == "303";   // "TRK 3 HIT", "303-1 NOTE" say what they are
+        list.push_back({"sig:" + s.key, named ? s.label : s.group + " " + s.label});
+    }
+    ModMatrix::setSignals(std::move(list), [this, signals](const std::string& key) -> float {
+        const std::string name = key.substr(4);
+        const bool lfo = name.rfind("lfo.", 0) == 0;
+        if (lfo || name.rfind("env.", 0) == 0) {
+            const int n = std::atoi(name.c_str() + 4) - 1;
+            if (n < 0 || n >= (lfo ? ModEngine::lfoCount : ModEngine::envCount)) return -1.0f;
+            const float v = engine.mods().value(lfo ? n : ModEngine::lfoCount + n);
+            if (!lfo) return std::clamp(v, 0.0f, 1.0f);
+            const Parameter* uni = params.find("mod.lfo." + std::to_string(n + 1) + ".uni");
+            return std::clamp(uni && uni->boolValue() ? v : 0.5f + 0.5f * v, 0.0f, 1.0f);   // -1..1 to 0..1
+        }
+        const auto it = signals->find(name);
+        return it == signals->end() ? -1.0f : modSources.value(it->second);
+    });
 }
 
 void App::runModulation()
