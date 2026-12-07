@@ -620,7 +620,8 @@ std::string presets(const std::vector<Param>& ps, const char* path)
         while (!name.empty() && name.back() == ' ') name.pop_back();
         char head[16];
         std::snprintf(head, sizeof head, "%02d ", i);
-        o += "    { \"name\": " + q(head + name) + ", \"whole\": false, \"values\": {";
+        // the program too: the module holds the same bank, so LOAD also switches it there
+        o += "    { \"name\": " + q(head + name) + ", \"whole\": false, \"program\": " + std::to_string(i) + ", \"values\": {";
         for (std::size_t k = 0; k < ps.size(); ++k) {
             const Param& p = ps[k];
             const int raw = fl[p.field];

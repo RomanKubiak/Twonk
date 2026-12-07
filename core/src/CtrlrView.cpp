@@ -446,6 +446,7 @@ void CtrlrView::draw(ImVec2 pos, ImVec2 size)
             ImGui::SetCursorScreenPos(ImVec2(x, y));
             if (widgets::choice("prog", "PROGRAM", prog, dev.programs, [](int i) { return "PROG " + std::to_string(i + 1); }, ImVec2(Theme::px(150.0f), ctlH))) {
                 std::printf("ctrlr: %s PROG picked %d\n", in.name.c_str(), prog + 1);
+                in.receivedProgram = -1;   // picked here: goes to the device whatever it last reported
                 in.program->set(static_cast<float>(prog));
             }
             x += Theme::px(150.0f) + gap;
@@ -763,7 +764,7 @@ public:
     }
     void setParam(const std::string& id, int value) override
     {
-        if (id == "program" && in().program) in().program->set(static_cast<float>(value));
+        if (id == "program" && in().program) in().receivedProgram = -1, in().program->set(static_cast<float>(value));
         else if (const int p = dev().find(id); p >= 0) in().params[static_cast<std::size_t>(p)]->set(static_cast<float>(value));
     }
     void updateParam(const std::string& id, int value) override
@@ -903,7 +904,7 @@ void CtrlrView::loadPreset(int index, int preset)
         if (it != p.values.end()) in.params[i]->set(static_cast<float>(it->second));
         else if (p.whole) in.params[i]->set(static_cast<float>(d.params[i].def));
     }
-    if (p.program >= 0 && in.program) in.program->set(static_cast<float>(p.program));
+    if (p.program >= 0 && in.program) in.receivedProgram = -1, in.program->set(static_cast<float>(p.program));
     in.display[0] = p.name;   // as the synth's own display names what it plays
     in.display[1] = "PRESET";
     touched();
