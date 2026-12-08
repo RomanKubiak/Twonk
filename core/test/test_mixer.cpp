@@ -55,6 +55,22 @@ int main()
     ck("the CHIP tracks are not taken for inputs", !ChannelMixer::isChipTrack(ChannelMixer::inputTrack(0)) &&
                                                     ChannelMixer::isChipTrack(ChannelMixer::chipTrack(7)));
 
+    // the effects page's meters: the watched strip before and after its inserts, nothing else
+    ck("nothing watched: the meters read nothing", mixer.watchLevel(false).peak[0] == 0.0f && mixer.watchLevel(true).peak[0] == 0.0f);
+    mixer.setWatch(ChannelMixer::inputTrack(2));
+    mixer.beginBlock(frames);
+    mixer.addTrack(ChannelMixer::inputTrack(3), r.data(), l.data(), frames, out.data(), 2);   // another strip: not metered
+    mixer.addTrack(ChannelMixer::inputTrack(2), l.data(), r.data(), frames, out.data(), 2);
+    mixer.endBlock(out.data(), frames, 2);
+    ck("the watched strip's level before its inserts", std::fabs(mixer.watchLevel(false).peak[0] - 0.5f) < 0.01f &&
+                                                        mixer.watchLevel(false).peak[1] < 1e-6f);
+    ck("...and after them (none: the same)", std::fabs(mixer.watchLevel(true).peak[0] - 0.5f) < 0.01f);
+    for (int b = 0; b < 1500; ++b) {   // the strip goes quiet (not played at all): 4 s, the meters fall
+        mixer.beginBlock(frames);
+        mixer.endBlock(out.data(), frames, 2);
+    }
+    ck("a watched strip that stops playing falls to silence", mixer.watchLevel(false).peak[0] < 0.01f && mixer.watchLevel(true).peak[0] < 0.01f);
+
     std::printf(fails ? "\n%d FAILED\n" : "\nall passed\n", fails);
     return fails ? 1 : 0;
 }

@@ -94,7 +94,6 @@ public:
         bool dark = false;          ///< Start in the dark theme, whatever the settings say.
         bool seqNotes = false;      ///< Start with the step sequencer playing the synth.
         int effects = -1;           ///< Track (32-35 = buses A-D, 36 mix, 37 input) whose mixer effects open at launch, or -1.
-        int effectsPage = 0;        ///< Page of those effects: 0 inserts, 1 EQ, 2 compressor, 3 Stardust.
         int stripExpand = -1;       ///< A console strip opened at launch, or -1.
         int stripPresets = -1;      ///< A strip's presets page opened at launch, or -1.
         int tbView = 0;             ///< The 303s' sequencer view at launch: 0 STEPS, 1 RANDOM.

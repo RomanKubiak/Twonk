@@ -105,6 +105,10 @@ struct ChannelMixer::Impl {
     std::array<std::uint64_t, trackCount> tapBlock{};
     std::uint64_t block = 0;
     std::vector<float> silence = std::vector<float>(scratchFrames, 0.0f);
+    // the strip the effects page shows, metered before and after its inserts
+    std::atomic<int> watch{-1};
+    LevelMeter watchPre, watchPost;
+    bool watchSeen = false;   ///< the watched track or bus was metered this block
 
     Impl()
     {
@@ -295,6 +299,7 @@ void ChannelMixer::beginBlock(unsigned int frames)
 {
     impl->blockFrames = std::min<unsigned int>(frames, scratchFrames);
     ++impl->block;
+    impl->watchSeen = false;
 
     // this block's share of the input: little latency, and never an unbounded lag between the
     // two devices' clocks (the excess is dropped, a shortage is filled with silence)
@@ -423,8 +428,15 @@ void ChannelMixer::addTrack(int track, float* left, float* right, unsigned int f
         mod.eventCount = 0;
     }
 
+    const bool watched = impl->watch.load(std::memory_order_relaxed) == track;
+    if (watched)
+        impl->watchPre.process(left, right, frames, 1);
     for (int i = 0; i < insertCount; ++i)
         impl->slots[static_cast<std::size_t>(trackSlot(track, i))].process(left, right, frames);
+    if (watched) {
+        impl->watchPost.process(left, right, frames, 1);
+        impl->watchSeen = true;
+    }
     // its channel strip: EQ, then compressor - each nothing at all while switched off
     for (int stage = 0; stage < 2; ++stage)
         impl->slots[static_cast<std::size_t>(stripSlot(trackStripOwner(track), stage))].process(left, right, frames);
@@ -497,6 +509,8 @@ void ChannelMixer::setBusOut(int bus, int code)
 }
 
 void ChannelMixer::setCapture(int target) { impl->capture.store(target, std::memory_order_relaxed); }
+void ChannelMixer::setWatch(int target) { impl->watch.store(target, std::memory_order_relaxed); }
+LevelMeter::Reading ChannelMixer::watchLevel(bool post) const { return post ? impl->watchPost.read() : impl->watchPre.read(); }
 const float* ChannelMixer::captureLeft() const { return impl->captureL.data(); }
 const float* ChannelMixer::captureRight() const { return impl->captureR.data(); }
 
@@ -530,8 +544,15 @@ void ChannelMixer::endBlock(float* output, unsigned int frames, unsigned int cha
         }
         float* left = impl->busLeft[static_cast<std::size_t>(b)].data();
         float* right = impl->busRight[static_cast<std::size_t>(b)].data();
+        const bool watched = impl->watch.load(std::memory_order_relaxed) == trackCount + b;
+        if (watched)
+            impl->watchPre.process(left, right, n, 1);
         for (int i = 0; i < insertCount; ++i)
             impl->slots[static_cast<std::size_t>(busSlot(b, i))].process(left, right, n);
+        if (watched) {
+            impl->watchPost.process(left, right, n, 1);
+            impl->watchSeen = true;
+        }
         for (int stage = 0; stage < 2; ++stage)  // the bus's EQ, then its compressor
             impl->slots[static_cast<std::size_t>(stripSlot(b, stage))].process(left, right, n);
         if (impl->capture.load(std::memory_order_relaxed) == trackCount + b) {   // the looper's source
@@ -559,6 +580,12 @@ void ChannelMixer::endBlock(float* output, unsigned int frames, unsigned int cha
                 out[1] += right[i];
         }
     }
+    // a watched track or bus that played nothing this block: its meters fall as the strip's do
+    const int w = impl->watch.load(std::memory_order_relaxed);
+    if (w >= 0 && w < trackCount + busCount && !impl->watchSeen) {
+        impl->watchPre.process(impl->silence.data(), impl->silence.data(), n, 1);
+        impl->watchPost.process(impl->silence.data(), impl->silence.data(), n, 1);
+    }
 }
 
 int ChannelMixer::stripType(int slot)
@@ -579,16 +606,25 @@ float ChannelMixer::reduction(int slot) const
 namespace {
 
 /// @brief Run the slots @p ids over an interleaved block, through stereo scratch.
+/// @param pre,post  When not null, metered before the slots and after the first @p split of them.
 template <std::size_t N>
 void processInterleaved(std::array<fx::Slot, ChannelMixer::slotCount>& slots, const std::array<int, N>& ids, const float* in, float* out,
-                        unsigned int frames, unsigned int channels, float* left, float* right)
+                        unsigned int frames, unsigned int channels, float* left, float* right, LevelMeter* pre = nullptr,
+                        LevelMeter* post = nullptr, std::size_t split = N)
 {
     for (unsigned int i = 0; i < frames; ++i) {
         left[i] = in[static_cast<std::size_t>(i) * channels];
         right[i] = channels > 1 ? in[static_cast<std::size_t>(i) * channels + 1] : left[i];
     }
-    for (int id : ids)
-        slots[static_cast<std::size_t>(id)].process(left, right, frames);
+    if (pre)
+        pre->process(left, right, frames, 1);
+    for (std::size_t k = 0; k < N; ++k) {
+        if (k == split && post)
+            post->process(left, right, frames, 1);
+        slots[static_cast<std::size_t>(ids[k])].process(left, right, frames);
+    }
+    if (split >= N && post)
+        post->process(left, right, frames, 1);
     for (unsigned int i = 0; i < frames; ++i) {
         float* o = out + static_cast<std::size_t>(i) * channels;
         o[0] = left[i];
@@ -620,13 +656,18 @@ void ChannelMixer::processMaster(float* output, unsigned int frames, unsigned in
         list[insertCount + 1] = stripSlot(busCount, 1);
         return list;
     }();
+    const bool watched = impl->watch.load(std::memory_order_relaxed) == trackCount + busCount;
     if (anyEffect(impl->slots, ids)) {
         for (unsigned int done = 0; done < frames;) {
             const unsigned int n = std::min<unsigned int>(frames - done, scratchFrames);
             float* block = output + static_cast<std::size_t>(done) * channels;
-            processInterleaved(impl->slots, ids, block, block, n, channels, impl->masterLeft.data(), impl->masterRight.data());
+            processInterleaved(impl->slots, ids, block, block, n, channels, impl->masterLeft.data(), impl->masterRight.data(),
+                               watched ? &impl->watchPre : nullptr, watched ? &impl->watchPost : nullptr, insertCount);
             done += n;
         }
+    } else if (watched) {
+        impl->watchPre.process(output, channels > 1 ? output + 1 : output, frames, channels);
+        impl->watchPost.process(output, channels > 1 ? output + 1 : output, frames, channels);
     }
 
     // the master fader, last, so the mix meters read what leaves the box
@@ -652,14 +693,21 @@ bool ChannelMixer::processInput(const float* input, float* output, unsigned int 
             list[static_cast<std::size_t>(i)] = inputSlot(i);
         return list;
     }();
-    if (!anyEffect(impl->slots, ids))
+    const bool watched = impl->watch.load(std::memory_order_relaxed) == trackCount + busCount + 1;
+    if (!anyEffect(impl->slots, ids)) {
+        if (watched) {
+            impl->watchPre.process(input, channels > 1 ? input + 1 : input, frames, channels);
+            impl->watchPost.process(input, channels > 1 ? input + 1 : input, frames, channels);
+        }
         return false;
+    }
     // the channels past the first two go through as they are
     std::copy(input, input + static_cast<std::size_t>(frames) * channels, output);
     for (unsigned int done = 0; done < frames;) {
         const unsigned int n = std::min<unsigned int>(frames - done, scratchFrames);
         const std::size_t offset = static_cast<std::size_t>(done) * channels;
-        processInterleaved(impl->slots, ids, input + offset, output + offset, n, channels, impl->inputLeft.data(), impl->inputRight.data());
+        processInterleaved(impl->slots, ids, input + offset, output + offset, n, channels, impl->inputLeft.data(), impl->inputRight.data(),
+                           watched ? &impl->watchPre : nullptr, watched ? &impl->watchPost : nullptr);
         done += n;
     }
     return true;

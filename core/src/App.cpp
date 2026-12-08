@@ -282,7 +282,7 @@ bool App::init()
     if (options.seqNotes) {        // for trying the sequencer without reaching the screen
         seq1601.row(0).target = Seq1601::oddy1;
     }
-    mixerView.openEffects(options.effects, options.effectsPage);
+    mixerView.openEffects(options.effects);
     mixerView.setExternal(&externalFx);
     mixerView.setPresets(&stripPresets);
     mixerView.expandStrip(options.stripExpand);

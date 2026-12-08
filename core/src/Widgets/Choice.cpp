@@ -97,6 +97,15 @@ void drawSearchKeys(ImVec2 pos, ImVec2 size, std::string& query)
 
 }  // namespace
 
+namespace {
+int lastStep = 0;   ///< see choiceStep
+}  // namespace
+
+int choiceStep()
+{
+    return lastStep;
+}
+
 void textKeyboard(ImVec2 pos, ImVec2 size, std::string& text)
 {
     drawSearchKeys(pos, size, text);
@@ -108,6 +117,7 @@ bool choice(const char* id, const char* title, int& index, int count, const Choi
     ImGui::PushID(id);
     const ImGuiID self = ImGui::GetID("choice");
     const int before = index;
+    lastStep = 0;
 
     if (picker.pickedBy == self) {
         if (picker.picked >= 0 && picker.picked < count) index = picker.picked;
@@ -119,6 +129,7 @@ bool choice(const char* id, const char* title, int& index, int count, const Choi
     const float buttonWidth = size.y;
     const auto step = [&](int delta) {
         if (count <= 0) return;
+        lastStep = delta;
         index = wrap ? ((index + delta) % count + count) % count : std::clamp(index + delta, 0, count - 1);
     };
     if (button("minus", "-", ImVec2(buttonWidth, size.y)))

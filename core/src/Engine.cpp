@@ -1127,6 +1127,16 @@ void Engine::setInsertParam(int slot, int param, float value)
     impl->mixer.setInsertParam(slot, param, value);
 }
 
+void Engine::watchEffects(int target)
+{
+    impl->mixer.setWatch(target);
+}
+
+LevelMeter::Reading Engine::effectsLevel(bool post) const
+{
+    return running ? impl->mixer.watchLevel(post) : LevelMeter::Reading{};
+}
+
 float Engine::insertReduction(int slot) const
 {
     return running ? impl->mixer.reduction(slot) : 0.0f;

@@ -29,6 +29,7 @@ enum CompParam { compThreshold, compRatio, compAttack, compRelease, compMakeup, 
 enum DriveParam { driveModel, driveAmount, driveTone, driveLevel, driveMix, driveGate, driveLoCut, driveHiCut };
 enum ReverbParam { reverbDecay, reverbDamp, reverbPredelay, reverbSize, reverbMod, reverbMix };
 enum StardustParam { stardustSend, stardustReturn, stardustUnit };
+static_assert(stardustUnit == stardustUnitParam, "the UNIT value is where MixerView looks for it");
 constexpr const char* stardustUnitNames[] = {"UNIT 1", "UNIT 2", "UNIT 3", "UNIT 4"};
 enum BbdParam { bbdTime, bbdStages, bbdRate, bbdDepth, bbdFeedback, bbdMix, bbdSpread, bbdTone, bbdAge, bbdDrive };
 constexpr const char* bbdStageNames[] = {"256", "512", "1024", "2048", "4096"};

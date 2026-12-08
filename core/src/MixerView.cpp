@@ -332,8 +332,11 @@ void MixerView::draw(ImVec2 pos, ImVec2 size)
     });
     divider(x + outW + sectionGap * 0.5f);
 
+    engine.watchEffects(fxTarget);   // the effects page's PRE / POST meters, while it is open
     if (fxTarget >= 0)
         drawEffects(pos, size);
+    if (stardustFull)
+        drawStardustFull(pos, size);
     if (presetTrack >= 0)
         drawPresets(pos, size);
 }
@@ -1364,48 +1367,14 @@ void MixerView::drawEffects(ImVec2 pos, ImVec2 size)
     const float gap = Theme::px(8.0f);
     const float headH = Theme::px(36.0f);
     widgets::textLeft(ImVec2(pos.x + pad, pos.y + pad), ImVec2(pos.x + size.x * 0.75f, pos.y + pad + headH),
-                      (title + "  -  EFFECTS").c_str(), Theme::px(16.0f), Theme::ink(Theme::textAlpha));
+                      title.c_str(), Theme::px(16.0f), Theme::ink(Theme::textAlpha));
     const float closeW = Theme::px(96.0f);
     ImGui::SetCursorScreenPos(ImVec2(pos.x + size.x - pad - closeW, pos.y + pad));
     if (widgets::button("fxclose", "CLOSE", ImVec2(closeW, headH)))
         fxTarget = -1;
-    // where it goes after its fader: the master, or straight to an output or a pair of them
-    if (Parameter* out = params.find(owner + ".out")) {
-        int code = out->intValue();
-        ImGui::SetCursorScreenPos(ImVec2(pos.x + size.x * 0.42f, pos.y + pad));
-        if (widgets::choice("fxout", "OUTPUT", code, ChannelMixer::outCodes, [](int i) { return std::string(ChannelMixer::outName(i)); },
-                            ImVec2(Theme::px(150.0f), headH)))
-            out->set(static_cast<float>(code));
-    }
-
-    // buses and the mix have a channel strip as well: EQ and compressor, on pages of their own;
-    // an owner running the outboard Stardust gets its page too
-    const bool hasStrip = isTrack || isBus || fxTarget == masterTarget;
-    const bool hasStardust = usesStardust(owner);
-    constexpr int stardustPage = 3;
-    constexpr const char* pageNames[] = {"INSERTS", "EQ", "COMP", "STARDUST"};
-    int pages[4];
-    int pageCount = 0;
-    pages[pageCount++] = 0;
-    if (hasStrip) {
-        pages[pageCount++] = 1;
-        pages[pageCount++] = 2;
-    }
-    if (hasStardust)
-        pages[pageCount++] = stardustPage;
-    if (std::find(pages, pages + pageCount, fxPage) == pages + pageCount)
-        fxPage = 0;
-    if (pageCount > 1) {
-        const float tabW = Theme::px(92.0f);
-        for (int i = 0; i < pageCount; ++i) {
-            ImGui::SetCursorScreenPos(ImVec2(pos.x + size.x - pad - closeW - Theme::px(12.0f) - static_cast<float>(pageCount - i) * (tabW + Theme::px(4.0f)), pos.y + pad));
-            ImGui::PushID(i);
-            if (widgets::button("fxpage", pageNames[pages[i]], ImVec2(tabW, headH), fxPage == pages[i]))
-                fxPage = pages[i];
-            ImGui::PopID();
-        }
-    }
-    const int stripOwner = isTrack ? ChannelMixer::trackStripOwner(fxTarget) : isBus ? bus : ChannelMixer::busCount;
+    // between the name and CLOSE: the strip's level going into its inserts and coming out
+    const float metersX = pos.x + size.x * 0.40f;
+    drawEffectsMeters(ImVec2(metersX, pos.y + pad), ImVec2(pos.x + size.x - pad - closeW - Theme::px(16.0f) - metersX, headH));
 
     // under the inserts: a track's or the input's sends, or a bus's level
     const bool hasSends = isTrack || fxTarget == inputTarget;
@@ -1414,12 +1383,7 @@ void MixerView::drawEffects(ImVec2 pos, ImVec2 size)
     const float top = pos.y + pad + headH + gap;
     const float rowsH = pos.y + size.y - pad - top - (barRow ? barH + gap : 0.0f);
     const float rowH = std::min(Theme::px(186.0f), (rowsH - gap) * 0.5f);   // an insert's row: a knob's height, not half the page
-    if (fxPage == stardustPage)
-        drawStardust(owner, ImVec2(pos.x + pad, top), ImVec2(size.x - 2.0f * pad, rowsH));
-    else if (hasStrip && fxPage > 0)
-        drawStripStage(owner, stripOwner, fxPage - 1, ImVec2(pos.x + pad, top), ImVec2(size.x - 2.0f * pad, rowsH));
-    else
-        drawInsertList(owner, ImVec2(pos.x + pad, top - Theme::px(6.0f)), ImVec2(size.x - 2.0f * pad, rowsH + Theme::px(6.0f)), rowH, gap);
+    drawInsertList(owner, ImVec2(pos.x + pad, top - Theme::px(6.0f)), ImVec2(size.x - 2.0f * pad, rowsH + Theme::px(6.0f)), rowH, gap);
 
     const float y = pos.y + size.y - pad - barH;
     const float labelW = Theme::px(hasSends ? 30.0f : 64.0f);
@@ -1457,6 +1421,50 @@ void MixerView::drawEffects(ImVec2 pos, ImVec2 size)
         }
     }
     ImGui::EndChild();
+}
+
+void MixerView::drawEffectsMeters(ImVec2 pos, ImVec2 size)
+{
+    // PRE and POST side by side, each a stereo pair of bars from -60 to +6 dB and the louder
+    // side's peak; red past 0 dB
+    if (size.x < Theme::px(200.0f))
+        return;
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const char* names[2] = {"PRE", "POST"};
+    const float labelW = Theme::px(42.0f), valueW = Theme::px(62.0f), between = Theme::px(20.0f);
+    const float each = (size.x - between) * 0.5f;
+    constexpr float floorDb = -60.0f, ceilDb = 6.0f;
+    const float barGap = Theme::px(3.0f), inset = Theme::px(6.0f);
+    const float barH = (size.y - 2.0f * inset - barGap) * 0.5f;
+    for (int m = 0; m < 2; ++m) {
+        const LevelMeter::Reading r = engine.effectsLevel(m == 1);
+        const float x = pos.x + static_cast<float>(m) * (each + between);
+        widgets::textLeft(ImVec2(x, pos.y), ImVec2(x + labelW, pos.y + size.y), names[m], Theme::px(12.0f), Theme::ink(Theme::labelAlpha));
+        const float b0 = x + labelW, b1 = x + each - valueW;
+        const auto at = [&](float db) { return b0 + (std::clamp(db, floorDb, ceilDb) - floorDb) / (ceilDb - floorDb) * (b1 - b0); };
+        float loudest = -200.0f;
+        for (int c = 0; c < 2; ++c) {
+            const float peak = r.peak[static_cast<std::size_t>(c)];
+            const float db = peak > 1e-7f ? 20.0f * std::log10(peak) : -200.0f;
+            loudest = std::max(loudest, db);
+            const float y0 = pos.y + inset + static_cast<float>(c) * (barH + barGap), y1 = y0 + barH;
+            dl->AddRectFilled(ImVec2(b0, y0), ImVec2(b1, y1), Theme::ink(Theme::idleAlpha), Theme::px(2.0f));
+            if (db > floorDb) {
+                dl->AddRectFilled(ImVec2(b0, y0), ImVec2(std::min(at(db), at(0.0f)), y1), Theme::accent(0.9f), Theme::px(2.0f));
+                if (db > 0.0f)
+                    dl->AddRectFilled(ImVec2(at(0.0f), y0), ImVec2(at(db), y1), IM_COL32(226, 58, 40, 255), Theme::px(2.0f));
+            }
+        }
+        // 0 dB and -12 dB marks across both bars
+        for (float mark : {-12.0f, 0.0f})
+            dl->AddLine(ImVec2(at(mark), pos.y + inset - Theme::px(2.0f)), ImVec2(at(mark), pos.y + size.y - inset + Theme::px(2.0f)),
+                        Theme::ink(Theme::labelAlpha), Theme::px(1.0f));
+        char text[16];
+        if (loudest > floorDb) std::snprintf(text, sizeof text, "%+.1f", static_cast<double>(loudest));
+        else std::snprintf(text, sizeof text, "-INF");
+        widgets::textLeft(ImVec2(b1 + Theme::px(8.0f), pos.y), ImVec2(x + each, pos.y + size.y), text, Theme::px(13.0f),
+                          loudest > 0.0f ? IM_COL32(226, 58, 40, 255) : Theme::ink(Theme::textAlpha));
+    }
 }
 
 float MixerView::fxKnob(const char* id, Parameter* value, const char* label, const char* text, ImVec2 pos, float height, int steps,
@@ -1497,11 +1505,27 @@ void MixerView::drawInsert(const std::string& owner, int insert, ImVec2 pos, ImV
     std::snprintf(title, sizeof title, "%s  ->  EFFECT", name);
     if (widgets::choice("type", title, chosen, fx::typeCount, [](int t) { return std::string(fx::typeInfo(t).name); },
                         ImVec2(leftW, choiceH)) && chosen != type->intValue()) {
-        type->set(static_cast<float>(chosen));
-        // a new effect starts from its own defaults
-        for (int v = 0; v < fx::paramsPerSlot; ++v)
-            if (Parameter* value = params.find(p + ".p" + std::to_string(v + 1)))
-                value->set(fx::typeInfo(chosen).params[static_cast<std::size_t>(v)].def);
+        // the outboard Stardust takes a unit nobody else holds; with all four taken, a step
+        // with - or + goes on past it and a pick from the list is refused with a notice
+        int unit = -1;
+        if (chosen == fx::stardust && (unit = freeStardustUnit(p)) < 0) {
+            const int step = widgets::choiceStep();
+            chosen = step != 0 ? std::clamp(chosen + step, 0, fx::typeCount - 1) : type->intValue();
+            if (step == 0 || chosen == fx::stardust) {
+                chosen = type->intValue();
+                stardustFull = true;
+            }
+        }
+        if (chosen != type->intValue()) {
+            type->set(static_cast<float>(chosen));
+            // a new effect starts from its own defaults
+            for (int v = 0; v < fx::paramsPerSlot; ++v)
+                if (Parameter* value = params.find(p + ".p" + std::to_string(v + 1)))
+                    value->set(fx::typeInfo(chosen).params[static_cast<std::size_t>(v)].def);
+            if (chosen == fx::stardust)
+                if (Parameter* value = params.find(p + ".p" + std::to_string(fx::stardustUnitParam + 1)))
+                    value->set(fx::optionValue(unit, fx::stardustUnits));
+        }
     }
 
     // the order: up runs it earlier in the chain, down later
@@ -1563,6 +1587,12 @@ void MixerView::drawInsert(const std::string& owner, int insert, ImVec2 pos, ImV
             x += fxKnob("value", value, pi.label, text, ImVec2(x, in.y), knobBottom - in.y) + gap;
         }
         ImGui::PopID();
+    }
+    if (type->intValue() == fx::stardust) {   // the unit's own values, after SEND and RETURN
+        const Parameter* unitParam = params.find(p + ".p" + std::to_string(fx::stardustUnitParam + 1));
+        const int unit = unitParam ? fx::optionIndex(unitParam->value(), fx::stardustUnits) : 0;
+        if (in.z - x > Theme::px(240.0f))
+            drawStardustSections(unit, ImVec2(x + gap, in.y), ImVec2(in.z - x - gap, knobBottom - in.y));
     }
     if (compresses) {
         // gain reduction from the right, held and falling 20 dB a second, as the strip's is
@@ -1778,23 +1808,9 @@ void MixerView::swapInserts(const std::string& owner, int a, int b)
         }
 }
 
-bool MixerView::usesStardust(const std::string& owner) const
+std::array<std::vector<std::string>, 4> MixerView::stardustHolders() const
 {
-    for (int i = 0; i < ChannelMixer::insertCount; ++i)
-        if (const Parameter* type = params.find(owner + ".fx" + std::to_string(i + 1) + ".type"))
-            if (type->intValue() == fx::stardust)
-                return true;
-    return false;
-}
-
-void MixerView::drawStardust(const std::string& owner, ImVec2 pos, ImVec2 size)
-{
-    const float gap = Theme::px(8.0f);
-    // every STARDUST insert on every strip, by unit: who holds each unit (the first to play it;
-    // any other insert on that unit passes its signal through), and which this strip uses
-    struct Holder { std::string where; bool mine; };
-    std::vector<Holder> holders[stardust::unitCount];
-    const std::string mine = owner + ".fx";
+    std::array<std::vector<std::string>, 4> holders;
     for (int i = 0; i < params.count(); ++i) {
         const Parameter& type = params.at(i);
         const std::string& id = type.id();
@@ -1803,98 +1819,82 @@ void MixerView::drawStardust(const std::string& owner, ImVec2 pos, ImVec2 size)
         const std::size_t fxAt = id.rfind(".fx");
         if (fxAt == std::string::npos)
             continue;
-        const std::string slot = id.substr(0, id.size() - 5);   // "<owner>.fxN"
-        const Parameter* unitParam = params.find(slot + ".p3");
-        const int u = unitParam ? fx::optionIndex(unitParam->value(), fx::stardustUnits) : 0;
-        const std::string where = stripLabel(id.substr(0, fxAt)) + " FX" + id.substr(fxAt + 3, id.size() - 5 - fxAt - 3);
-        holders[u].push_back(Holder{where, slot.compare(0, mine.size(), mine) == 0});
-    }
-    // the page starts on the first unit this strip uses
-    if (stardustOwner != owner) {
-        stardustOwner = owner;
-        for (int u = stardust::unitCount - 1; u >= 0; --u)
-            for (const Holder& h : holders[u])
-                if (h.mine) stardustUnit = u;
-    }
-
-    // a card per unit: tap it to see (and set) its values
-    const bool audio = external && external->audioLinked();
-    const bool midi = external && external->midiLinked();
-    const int units = external ? external->units() : 0;
-    const float cardH = Theme::px(58.0f);
-    const float cardW = (size.x - 3.0f * gap) / 4.0f;
-    ImDrawList* draw = ImGui::GetWindowDrawList();
-    for (int u = 0; u < stardust::unitCount; ++u) {
-        const ImVec2 c0(pos.x + static_cast<float>(u) * (cardW + gap), pos.y), c1(c0.x + cardW, c0.y + cardH);
-        ImGui::SetCursorScreenPos(c0);
-        ImGui::PushID(9100 + u);
-        if (ImGui::InvisibleButton("unit", ImVec2(cardW, cardH)))
-            stardustUnit = u;
-        ImGui::PopID();
-        const bool shown = u == stardustUnit;
-        const bool playing = external && external->inUse(u) && audio && u < units;
-        draw->AddRectFilled(c0, c1, shown ? Theme::ink(Theme::enabledAlpha) : Theme::ink(Theme::idleAlpha), Theme::px(5.0f));
-        if (playing)
-            draw->AddRectFilled(ImVec2(c0.x, c1.y - Theme::px(4.0f)), c1, Theme::accent(1.0f), Theme::px(2.0f));
-        const ImU32 ink = shown ? IM_COL32(255, 255, 255, 255) : Theme::ink(Theme::textAlpha);
-        char line[96];
-        std::snprintf(line, sizeof line, "UNIT %d   MIDI CH %d%s", u + 1, u + 1, playing ? "   PLAYING" : "");
-        widgets::textLeft(ImVec2(c0.x + Theme::px(10.0f), c0.y + Theme::px(4.0f)), ImVec2(c1.x, c0.y + Theme::px(26.0f)), line, Theme::px(13.0f), ink);
-        if (holders[u].empty())
-            std::snprintf(line, sizeof line, "%s", audio && u >= units ? "NOT ON THE HOST" : "FREE");
-        else if (holders[u].size() == 1)
-            std::snprintf(line, sizeof line, "%s", holders[u][0].where.c_str());
-        else {   // more than one insert on this unit: the first to play it has it, the rest pass through
-            std::string all;
-            for (const Holder& h : holders[u]) all += (all.empty() ? "" : ", ") + h.where;
-            std::snprintf(line, sizeof line, "%s - ONLY ONE PLAYS", all.c_str());
+        // a track the pool has not handed out plays nothing, so holds nothing
+        if (id.rfind("track.", 0) == 0) {
+            const int track = std::atoi(id.c_str() + 6);
+            if (track >= 0 && track < Sequencer::poolSize && !sequencer.isActive(track))
+                continue;
         }
-        widgets::textLeft(ImVec2(c0.x + Theme::px(10.0f), c0.y + Theme::px(28.0f)), ImVec2(c1.x - Theme::px(6.0f), c0.y + Theme::px(50.0f)), line,
-                          Theme::px(12.0f), shown ? IM_COL32(230, 230, 230, 255) : Theme::ink(Theme::labelAlpha));
+        const std::string slot = id.substr(0, id.size() - 5);   // "<owner>.fxN"
+        const Parameter* unitParam = params.find(slot + ".p" + std::to_string(fx::stardustUnitParam + 1));
+        const int u = unitParam ? fx::optionIndex(unitParam->value(), fx::stardustUnits) : 0;
+        holders[static_cast<std::size_t>(u)].push_back(slot);
     }
-    // the link: audio through the USB gadget (how many units its channels carry), and the MIDI port
-    char status[128];
-    std::snprintf(status, sizeof status, "EFFECTS HOST   AUDIO %s   MIDI %s   -   UNIT %d'S VALUES BELOW (CC 1-22 ON CHANNEL %d)",
-                  audio ? (units == 4 ? "LINKED, 4 UNITS" : units == 1 ? "LINKED, 1 UNIT" : "LINKED") : "NOT LINKED",
-                  midi ? "LINKED" : "NOT LINKED", stardustUnit + 1, stardustUnit + 1);
-    if (audio && units != 4 && units != 1)
-        std::snprintf(status, sizeof status, "EFFECTS HOST   AUDIO LINKED, %d UNITS   MIDI %s   -   UNIT %d'S VALUES BELOW (CC 1-22 ON CHANNEL %d)", units,
-                      midi ? "LINKED" : "NOT LINKED", stardustUnit + 1, stardustUnit + 1);
-    widgets::textLeft(ImVec2(pos.x, pos.y + cardH + Theme::px(4.0f)), ImVec2(pos.x + size.x, pos.y + cardH + Theme::px(24.0f)), status,
-                      Theme::px(12.0f), Theme::ink(audio && midi ? Theme::textAlpha : Theme::labelAlpha));
-    const float statusH = cardH + Theme::px(28.0f);
+    return holders;
+}
 
-    // two rows of sections: the enhancers, then the two compressors
+int MixerView::freeStardustUnit(const std::string& slot) const
+{
+    const auto holders = stardustHolders();
+    // with the host linked, only the units its channels carry; unlinked, any of the four
+    const int units = external && external->audioLinked() ? std::min(external->units(), stardust::unitCount) : stardust::unitCount;
+    for (int u = 0; u < units; ++u) {
+        const auto& h = holders[static_cast<std::size_t>(u)];
+        if (h.empty() || (h.size() == 1 && h[0] == slot))
+            return u;
+    }
+    return -1;
+}
+
+namespace {
+/// @brief "TRACK 3 FX1" for "track.2.fx1".
+std::string slotLabel(const std::string& slot)
+{
+    const std::size_t fxAt = slot.rfind(".fx");
+    return stripLabel(slot.substr(0, fxAt)) + " FX" + slot.substr(fxAt + 3);
+}
+}  // namespace
+
+void MixerView::drawStardustSections(int unit, ImVec2 pos, ImVec2 size)
+{
+    // two rows of sections, the enhancers then the two compressors - or, in an insert's
+    // short row, all five side by side
     struct Box { int group; int first; int count; };
-    const Box rows[2][3] = {{{0, 0, 4}, {1, 4, 2}, {4, 18, 4}}, {{2, 6, 6}, {3, 12, 6}, {-1, 0, 0}}};
-    const float top = pos.y + statusH + gap;
-    const float rowH = (pos.y + size.y - top - gap) * 0.5f;
-    const float hexGap = Theme::px(4.0f);
-    for (int r = 0; r < 2; ++r) {
+    const bool oneRow = size.y < Theme::px(240.0f);
+    const Box twoRows[2][5] = {{{0, 0, 4}, {1, 4, 2}, {4, 18, 4}, {-1, 0, 0}, {-1, 0, 0}},
+                               {{2, 6, 6}, {3, 12, 6}, {-1, 0, 0}, {-1, 0, 0}, {-1, 0, 0}}};
+    const Box single[1][5] = {{{0, 0, 4}, {1, 4, 2}, {4, 18, 4}, {2, 6, 6}, {3, 12, 6}}};
+    const Box (*rows)[5] = oneRow ? single : twoRows;
+    const int rowCount = oneRow ? 1 : 2;
+    const float gap = Theme::px(oneRow ? 4.0f : 8.0f);
+    const float rowH = (size.y - static_cast<float>(rowCount - 1) * gap) / static_cast<float>(rowCount);
+    const float hexGap = Theme::px(oneRow ? 2.0f : 4.0f);
+    ImGui::PushID(7700 + unit);
+    for (int r = 0; r < rowCount; ++r) {
         int hexes = 0, boxes = 0;
         for (const Box& b : rows[r])
             if (b.group >= 0) {
                 hexes += b.count;
                 ++boxes;
             }
-        const float unit = (size.x - static_cast<float>(boxes - 1) * gap) / static_cast<float>(hexes);
+        const float each = (size.x - static_cast<float>(boxes - 1) * gap) / static_cast<float>(hexes);
         float x = pos.x;
-        const float y = top + static_cast<float>(r) * (rowH + gap);
+        const float y = pos.y + static_cast<float>(r) * (rowH + gap);
         for (const Box& b : rows[r]) {
             if (b.group < 0)
                 continue;
-            const float w = unit * static_cast<float>(b.count);
+            const float w = each * static_cast<float>(b.count);
             const ImVec4 in = widgets::groupBox(ImVec2(x, y), ImVec2(w, rowH), stardust::groupName(b.group));
             const float hexW = (in.z - in.x - static_cast<float>(b.count - 1) * hexGap) / static_cast<float>(b.count);
             for (int k = 0; k < b.count; ++k) {
                 const int index = b.first + k;
                 const stardust::Param& sp = stardust::param(index);
-                Parameter* value = params.find(stardust::paramId(stardustUnit, index));
+                Parameter* value = params.find(stardust::paramId(unit, index));
                 if (!value)
                     continue;
                 char text[16];
                 stardust::valueText(index, value->value(), text, sizeof text);
-                ImGui::PushID(stardustUnit * stardust::paramCount + index);
+                ImGui::PushID(index);
                 fxKnob("sd", value, sp.label, text, ImVec2(in.x + static_cast<float>(k) * (hexW + hexGap), in.y), in.w - in.y,
                        sp.options > 1 ? sp.options : 0, hexW);
                 ImGui::PopID();
@@ -1902,6 +1902,53 @@ void MixerView::drawStardust(const std::string& owner, ImVec2 pos, ImVec2 size)
             x += w + gap;
         }
     }
+    ImGui::PopID();
+}
+
+void MixerView::drawStardustFull(ImVec2 pos, ImVec2 size)
+{
+    // a panel in the middle of a dimmed view; OK, or a tap outside it, closes it
+    ImGui::SetCursorScreenPos(pos);
+    ImGui::BeginChild("stardustfull", size, ImGuiChildFlags_None,
+                      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoBackground);
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    dl->AddRectFilled(pos, ImVec2(pos.x + size.x, pos.y + size.y), IM_COL32(0, 0, 0, 150));
+    ImGui::SetCursorScreenPos(pos);
+    ImGui::SetNextItemAllowOverlap();
+    const ImVec2 panelSize(Theme::px(640.0f), Theme::px(300.0f));
+    const ImVec2 p0(pos.x + (size.x - panelSize.x) * 0.5f, pos.y + (size.y - panelSize.y) * 0.5f), p1(p0.x + panelSize.x, p0.y + panelSize.y);
+    if (ImGui::InvisibleButton("backdrop", size)) {
+        const ImVec2 m = ImGui::GetIO().MousePos;
+        if (m.x < p0.x || m.x > p1.x || m.y < p0.y || m.y > p1.y)
+            stardustFull = false;
+    }
+    dl->AddRectFilled(p0, p1, Theme::background(), Theme::px(9.0f));
+    dl->AddRect(p0, p1, Theme::accent(1.0f), Theme::px(9.0f), Theme::px(2.0f));
+    const float pad = Theme::px(18.0f);
+    float y = p0.y + Theme::px(10.0f);
+    widgets::textLeft(ImVec2(p0.x + pad, y), ImVec2(p1.x - pad, y + Theme::px(36.0f)), "ALL STARDUST UNITS ARE IN USE", Theme::px(19.0f), Theme::accent(1.0f));
+    y += Theme::px(42.0f);
+    widgets::textLeft(ImVec2(p0.x + pad, y), ImVec2(p1.x - pad, y + Theme::px(22.0f)), "Nothing was inserted. The effects host runs these:",
+                      Theme::px(13.0f), Theme::ink(Theme::textAlpha));
+    y += Theme::px(28.0f);
+    const auto holders = stardustHolders();
+    const int units = external && external->audioLinked() ? std::min(external->units(), stardust::unitCount) : stardust::unitCount;
+    for (int u = 0; u < stardust::unitCount; ++u) {
+        std::string who;
+        for (const std::string& h : holders[static_cast<std::size_t>(u)]) who += (who.empty() ? "" : ", ") + slotLabel(h);
+        if (u >= units) who = "NOT ON THE HOST";
+        char line[128];
+        std::snprintf(line, sizeof line, "UNIT %d   %s", u + 1, who.c_str());
+        widgets::textLeft(ImVec2(p0.x + pad, y), ImVec2(p1.x - pad, y + Theme::px(22.0f)), line, Theme::px(13.0f), Theme::ink(Theme::textAlpha));
+        y += Theme::px(24.0f);
+    }
+    widgets::textLeft(ImVec2(p0.x + pad, y + Theme::px(4.0f)), ImVec2(p1.x - pad, y + Theme::px(26.0f)),
+                      "Remove one of them to free its unit.", Theme::px(13.0f), Theme::ink(Theme::labelAlpha));
+    const ImVec2 okSize(Theme::px(120.0f), Theme::px(44.0f));
+    ImGui::SetCursorScreenPos(ImVec2(p1.x - pad - okSize.x, p1.y - pad - okSize.y));
+    if (widgets::button("ok", "OK", okSize, true))
+        stardustFull = false;
+    ImGui::EndChild();
 }
 
 bool MixerView::hardwareStrip(const std::string& owner) const
@@ -2002,73 +2049,6 @@ void MixerView::drawHwStage(const std::string& owner, int stage, ImVec2 pos, ImV
         dl->AddRectFilled(m0, m1, Theme::ink(Theme::idleAlpha), Theme::px(3.0f));
         const float w = std::min(1.0f, hwReductionShown) * (m1.x - m0.x);
         if (w > 0.5f) dl->AddRectFilled(ImVec2(m1.x - w, m0.y), m1, Theme::accent(Theme::enabledAlpha), Theme::px(3.0f));
-    }
-    ImGui::PopID();
-}
-
-void MixerView::drawStripStage(const std::string& owner, int stripOwner, int stage, ImVec2 pos, ImVec2 size)
-{
-    if (hardwareStrip(owner)) {   // an input the US-16x08 processes: its own EQ and compressor
-        drawHwStage(owner, stage, pos, size);
-        return;
-    }
-    const int slot = ChannelMixer::stripSlot(stripOwner, stage);
-    const int type = ChannelMixer::stripType(slot);
-    const std::string p = owner + (stage == 0 ? ".eq" : ".comp");
-    Parameter* on = params.find(p + ".on");
-    if (!on)
-        return;
-    const bool isComp = stage == 1;
-    const float gap = Theme::px(6.0f);
-    const float meterH = isComp ? Theme::px(30.0f) : 0.0f;
-    const ImVec4 in = widgets::groupBox(pos, ImVec2(size.x, size.y - (isComp ? meterH + gap : 0.0f)), isComp ? "COMPRESSOR" : "EQUALIZER");
-    ImGui::PushID(p.c_str());
-
-    const float onW = Theme::px(92.0f);
-    ImGui::SetCursorScreenPos(ImVec2(in.x, in.y));
-    if (widgets::button("on", on->boolValue() ? "ON" : "OFF", ImVec2(onW, Theme::px(60.0f)), on->boolValue()))
-        on->set(on->boolValue() ? 0.0f : 1.0f);
-
-    const fx::TypeInfo& info = fx::typeInfo(type);
-    const float x0 = in.x + onW + gap * 3.0f;
-    // knobs a little larger than an insert's, in a row no taller than they need
-    const float knobH = std::min(in.w - in.y, Theme::px(190.0f));
-    float x = x0;
-    for (int v = 0; v < info.paramCount; ++v) {
-        Parameter* value = params.find(p + ".p" + std::to_string(v + 1));
-        if (!value)
-            continue;
-        char text[16];
-        fx::valueText(type, v, value->value(), text, sizeof text);
-        ImGui::PushID(v);
-        x += fxKnob("value", value, info.params[static_cast<std::size_t>(v)].label, text, ImVec2(x, in.y), knobH, 0,
-                    Theme::px(140.0f)) + gap;
-        ImGui::PopID();
-    }
-
-    if (isComp) {
-        // gain reduction, growing from the right like a console's meter, with a hold
-        const float y = pos.y + size.y - meterH;
-        const float labelW = Theme::px(84.0f);
-        widgets::textLeft(ImVec2(pos.x, y), ImVec2(pos.x + labelW, y + meterH), "REDUCTION", Theme::px(11.0f), Theme::ink(Theme::labelAlpha));
-        const ImVec2 m0(pos.x + labelW, y + Theme::px(4.0f));
-        const ImVec2 m1(pos.x + size.x - Theme::px(70.0f), y + meterH - Theme::px(4.0f));
-        const float reduction = on->boolValue() ? engine.insertReduction(slot) : 0.0f;
-        const float dt = ImGui::GetIO().DeltaTime;
-        reductionShown = std::max(reduction, reductionShown - dt * 20.0f);  // falls 20 dB a second
-        constexpr float fullScale = 40.0f;
-        ImDrawList* drawList = ImGui::GetWindowDrawList();
-        drawList->AddRectFilled(m0, m1, Theme::ink(Theme::idleAlpha), Theme::px(3.0f));
-        const float w = std::min(1.0f, reductionShown / fullScale) * (m1.x - m0.x);
-        if (w > 0.5f)
-            drawList->AddRectFilled(ImVec2(m1.x - w, m0.y), m1, Theme::accent(Theme::enabledAlpha), Theme::px(3.0f));
-        for (int db = 10; db < static_cast<int>(fullScale); db += 10) {
-            const float x = m1.x - static_cast<float>(db) / fullScale * (m1.x - m0.x);
-            drawList->AddLine(ImVec2(x, m0.y), ImVec2(x, m1.y), Theme::ink(Theme::outlineAlpha), 1.0f);
-        }
-        char text[16];
-        std::snprintf(text, sizeof text, "-%.1fdB", static_cast<double>(reductionShown));
-        widgets::textLeft(ImVec2(m1.x + Theme::px(8.0f), y), ImVec2(pos.x + size.x, y + meterH), text, Theme::px(13.0f), Theme::ink(Theme::textAlpha));
     }
     ImGui::PopID();
 }

@@ -38,7 +38,7 @@ public:
     const char* alias() const override { return "mixer"; }   ///< what --view and the scripts call it
 
     /// @brief Open an effects page: a track; bus b as trackCount + b; then the mix; then the input. -1 closes it.
-    void openEffects(int target, int page = 0) { fxTarget = target; fxPage = page; }
+    void openEffects(int target) { fxTarget = target; }
     /// @brief The link to the effects stick, for the STARDUST page's status (not owned).
     void setExternal(const ExternalFx* link) { external = link; }
     /// @brief The strip preset library (not owned).
@@ -115,13 +115,19 @@ private:
     bool hasEffects(const std::string& owner) const;
     /// @brief The effects page of @ref fxTarget, over the whole view.
     void drawEffects(ImVec2 pos, ImVec2 size);
-    /// @brief Whether any insert of @p owner runs the outboard Stardust.
-    bool usesStardust(const std::string& owner) const;
-    /// @brief The Stardust page: a unit's 22 values in its five sections (the units @p owner's
-    ///        inserts use, one at a time), and the link's state.
-    void drawStardust(const std::string& owner, ImVec2 pos, ImVec2 size);
-    /// @brief A channel strip page: the EQ (@p stage 0) or compressor (1) of a bus or the master.
-    void drawStripStage(const std::string& owner, int stripOwner, int stage, ImVec2 pos, ImVec2 size);
+    /// @brief The page's PRE and POST meters: the strip's level before and after its inserts.
+    void drawEffectsMeters(ImVec2 pos, ImVec2 size);
+    /// @brief A Stardust unit's 22 values in its five sections, in two rows filling @p size:
+    ///        an insert's own panel (one row when it is short).
+    void drawStardustSections(int unit, ImVec2 pos, ImVec2 size);
+    /// @brief Every STARDUST insert on a live strip, by unit: "<owner>.fxN" of each.
+    std::array<std::vector<std::string>, 4> stardustHolders() const;
+    /// @brief The lowest unit no insert but @p slot ("<owner>.fxN") holds and the host carries,
+    ///        or -1 when there is none.
+    int freeStardustUnit(const std::string& slot) const;
+    /// @brief The notice that every unit is taken (see @ref stardustFull), over the whole view.
+    void drawStardustFull(ImVec2 pos, ImVec2 size);
+    bool stardustFull = false;   ///< A STARDUST insert was refused: every unit is in use.
     /// @brief How many insert slots of @p owner to list: up to the last effect, plus one empty slot.
     int visibleInserts(const std::string& owner) const;
     /// @brief The insert slots of @p owner as a list of @p rowH rows, scrolling when they overflow.
@@ -148,9 +154,6 @@ private:
     std::array<Hold, 2> inputHolds;   ///< Input left/right.
     std::array<Hold, 2> outputHolds;  ///< Mixdown left/right.
     int fxTarget = -1;          ///< Effects page showing (see @ref openEffects), or -1.
-    int fxPage = 0;             ///< Page of a bus's or the mix's effects: inserts, EQ, compressor.
-    int stardustUnit = 0;       ///< The Stardust unit the STARDUST page shows (0-3).
-    std::string stardustOwner;  ///< The strip the STARDUST page last showed (to start on its unit).
     bool wideStrips = false;    ///< This frame's strips are wide enough for the console layout.
     std::vector<bool> expanded;  ///< Each track's console strip shows its EQ and compressor.
     StripPresets* presets = nullptr;   ///< see setPresets

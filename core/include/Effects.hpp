@@ -31,6 +31,7 @@ constexpr int paramsPerSlot = 12;  ///< Values every slot has, whatever its type
 enum Type : int { none, ladder, eq, comp, drive, reverb, stardust, vacmod, bbd, tube2k2m, spring, alienator, typeCount };
 
 constexpr int stardustUnits = 4;   ///< Stardust units on the effects host a @ref stardust slot can pick.
+constexpr int stardustUnitParam = 2;   ///< A @ref stardust slot's value (0-based) that picks its unit.
 
 /// @brief How a @ref stardust slot reaches the outboard effect: set by whoever owns the link
 ///        (ExternalFx), so this file needs none of it. It processes the block in place through

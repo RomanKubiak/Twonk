@@ -177,6 +177,10 @@ public:
     void setInsertParam(int slot, int param, float value);
     /// @brief A slot's compressor gain reduction in dB. Safe from any thread.
     float insertReduction(int slot) const;
+    /// @brief Meter one strip before and after its inserts (see ChannelMixer::setWatch); -1 none.
+    void watchEffects(int target);
+    /// @brief That strip's level before (@p post false) or after its inserts.
+    LevelMeter::Reading effectsLevel(bool post) const;
     /// @brief An ALIENATOR insert's 12-bit word: the bits that toggled in the last block. Any thread.
     std::uint32_t insertActivity(int slot) const;
 

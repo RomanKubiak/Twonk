@@ -141,6 +141,11 @@ public:
     ///        its EQ / compressor, before its fader (a bus: trackCount + bus, before its level);
     ///        -1 keeps none. Any thread.
     void setCapture(int target);
+    /// @brief Meter strip @p target before and after its inserts: a track, trackCount + bus,
+    ///        trackCount + busCount for the mix, one past that for the input; -1 none. Any thread.
+    void setWatch(int target);
+    /// @brief The watched strip's level before (@p post false) or after its inserts. Any thread.
+    LevelMeter::Reading watchLevel(bool post) const;
     /// @brief This block's kept signal (silence when the strip made none). Audio thread, after
     ///        the tracks and @ref endBlock.
     const float* captureLeft() const;

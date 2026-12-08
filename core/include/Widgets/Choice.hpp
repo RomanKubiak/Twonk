@@ -32,6 +32,10 @@ using ChoiceName = std::function<std::string(int index)>;
 bool choice(const char* id, const char* title, int& index, int count, const ChoiceName& name,
             ImVec2 size, bool wrap = false);
 
+/// @brief How the last @ref choice drawn changed: -1 or +1 for its - or + button, 0 for a pick
+///        from the list (or no change), so a caller can step past an option it refuses.
+int choiceStep();
+
 /// @brief A @ref choice over the whole numbers @p lowest..@p highest.
 /// @param value  The number; changed when the user steps or picks.
 /// @param format printf format for one number, e.g. "%d BPM".
