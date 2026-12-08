@@ -30,10 +30,36 @@ class Parameters;
 ///
 /// Routings are kept per shader and saved to a config file, so switching shaders restores that
 /// shader's knobs. Everything runs on the control thread from @ref update.
+///
+/// On top of the shader sit the post effects (@ref fx): a fixed catalog the Zero knows too, any
+/// of them on at once, applied in @ref fxOrder (top first). Their parameters are slots like the
+/// shader's (slots @ref maxParams and up, see @ref fxSlot), with the same base and routes, but
+/// shared by every shader. The Zero gets the chain as `/zero/fx ,s "id id ..."` (empty: no
+/// post pass at all) and each parameter as `/fx_<id>_<key> ,f`.
 class VideoControl {
 public:
     static constexpr int maxParams = 8;  ///< Shader parameters exposed per shader.
     static constexpr int maxRoutes = 8;  ///< Modulation routes per shader parameter.
+    static constexpr int fxCount = 12;   ///< Post effects in the catalog.
+    static constexpr int fxParams = 2;   ///< Parameter slots per effect (some use one).
+    static constexpr int slotCount = maxParams + fxCount * fxParams;  ///< Shader + effect slots.
+
+    /// @brief One parameter of a post effect: uniform `fx_<id>_<key>`, sent in [min, max].
+    struct FxParam {
+        const char* key;    ///< Uniform suffix.
+        const char* label;  ///< Display name.
+        float min, max, def;
+    };
+    /// @brief One post effect (zero2w/src/main.c has its GLSL under the same id).
+    struct Fx {
+        const char* id;     ///< "pixelate"
+        const char* name;   ///< "PIXELATE"
+        int count;          ///< Parameters used (1 or 2).
+        FxParam params[fxParams];
+    };
+    static const Fx& fx(int index);   ///< @brief The catalog entry @p index (0 .. fxCount-1).
+    /// @brief The slot of effect @p index's parameter @p param.
+    static constexpr int fxSlot(int index, int param) { return maxParams + index * fxParams + param; }
 
     /// @brief One `@param` uniform of a shader.
     struct ShaderParam {
@@ -107,6 +133,20 @@ public:
     /// @brief Counts the user's changes to the routing (not the Zero's catalog replies).
     std::uint64_t edits() const { return editCount; }
 
+    bool fxEnabled(int index) const;            ///< @brief Whether effect @p index is in the chain.
+    void setFxEnabled(int index, bool on);      ///< @brief Put it in or take it out (its `video.fx.<id>` parameter).
+    Parameter& fxSwitch(int index);             ///< @brief Its on/off parameter.
+    /// @brief Every effect, in the order they apply (the enabled ones form the chain).
+    const std::array<int, fxCount>& fxOrder() const { return order; }
+    /// @brief Move effect @p index @p delta places in @ref fxOrder (negative: earlier).
+    void moveFx(int index, int delta);
+    /// @brief The chain as sent to the Zero: the enabled effects' ids in order, space separated.
+    std::string fxChain() const;
+
+    std::string slotLabel(int slot) const;      ///< @brief A slot's name ("" when unused).
+    float slotMin(int slot) const;              ///< @brief A slot's value at normalized 0.
+    float slotMax(int slot) const;              ///< @brief ... and at 1.
+
     /// @brief The slot's modulated value this frame, normalized [0, 1].
     float output(int slot) const;
     /// @brief The slot's modulated value this frame in shader units.
@@ -137,6 +177,8 @@ private:
     void markDirty();                            ///< @brief Schedule a save.
     void load();                                 ///< @brief Read @ref configPath.
     void readRouting(std::istream& in);          ///< @brief Parse routing text into the presets.
+    /// @brief Apply one `fxorder` / `fx` / `fxroute` line; the first `fx` line clears the live effects.
+    void readFx(const std::string& line, bool& seen);
     void save();                                 ///< @brief Write @ref configPath.
     int findShader(const std::string& file) const;  ///< @brief Catalog index of @p file, or -1.
 
@@ -145,10 +187,15 @@ private:
     OscSender& osc;       ///< Link to the Zero (not owned).
 
     Parameter* shaderParam = nullptr;                                     ///< `video.shader`.
-    std::array<Parameter*, maxParams> baseParams{};                       ///< `video.param.N`.
-    std::array<std::array<Parameter*, maxRoutes>, maxParams> amountParams{};  ///< `video.param.N.mod.R`.
-    std::array<std::vector<Route>, maxParams> routes;                     ///< Live routes per slot.
-    std::array<float, maxParams> outputs{};                               ///< Last computed values.
+    std::array<Parameter*, slotCount> baseParams{};                       ///< `video.param.N` / `video.fx.<id>.<key>`.
+    std::array<std::array<Parameter*, maxRoutes>, slotCount> amountParams{};  ///< ... `.mod.R`.
+    std::array<std::vector<Route>, slotCount> routes;                     ///< Live routes per slot.
+    std::array<float, slotCount> outputs{};                               ///< Last computed values.
+    std::array<Parameter*, fxCount> fxOn{};                               ///< `video.fx.<id>`.
+    std::array<std::uint64_t, fxCount> fxOnGen{};                         ///< Seen generations of those.
+    std::array<int, fxCount> order{};                                     ///< Effects in applying order.
+    std::string fxSent;                                                   ///< The chain last sent.
+    SteadyClock::time_point fxSentAt;                                     ///< ... and when.
 
     std::vector<Shader> catalog;           ///< Committed catalog from the Zero.
     std::vector<Shader> pending;           ///< Catalog being received.
@@ -163,8 +210,8 @@ private:
     std::string zeroError;                 ///< Last /zero/error text.
 
     std::uint64_t shaderGen = 0;                         ///< Seen generation of `video.shader`.
-    std::array<std::uint64_t, maxParams> baseGen{};      ///< Seen generations of the bases.
-    std::array<std::array<std::uint64_t, maxRoutes>, maxParams> amountGen{};  ///< ... of the amounts.
+    std::array<std::uint64_t, slotCount> baseGen{};      ///< Seen generations of the bases.
+    std::array<std::array<std::uint64_t, maxRoutes>, slotCount> amountGen{};  ///< ... of the amounts.
 
     std::string configPath;                ///< Persistence file, or "".
     bool dirty = false;                    ///< Unsaved changes.

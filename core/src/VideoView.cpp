@@ -11,6 +11,7 @@
 #include "Widgets.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cmath>
 #include <cstdio>
@@ -136,11 +137,12 @@ void VideoView::draw(ImVec2 pos, ImVec2 size)
     // a different shader has different parameters: leave its editor (but not while the catalog
     // is still unknown, so an editor opened at launch survives until the Zero answers)
     const int shaderIndex = video.currentShader();
-    if (shaderIndex >= 0 && shownShader >= 0 && shaderIndex != shownShader)
+    if (shaderIndex >= 0 && shownShader >= 0 && shaderIndex != shownShader && editingSlot < VideoControl::maxParams)
         editSlot(-1);
     if (shaderIndex >= 0)
         shownShader = shaderIndex;
-    const int slot = video.current() ? editingSlot : -1;  // snapshot: BACK can clear it mid-frame
+    // snapshot (BACK can clear it mid-frame); an effect's slot needs no shader catalog
+    const int slot = video.current() || editingSlot >= VideoControl::maxParams ? editingSlot : -1;
 
     drawnAt = ImGui::GetTime();
     if (!grabber.running()) grabber.start();   // while this page is looked at (App stops it after)
@@ -155,6 +157,8 @@ void VideoView::draw(ImVec2 pos, ImVec2 size)
     }
     if (slot >= 0)
         drawEditor(slot, bodyPos, bodySize);
+    else if (effectsShown)
+        drawEffects(bodyPos, bodySize);
     else
         drawOverview(bodyPos, bodySize);
 
@@ -193,6 +197,17 @@ float VideoView::drawHeader(ImVec2 pos, float width)
     ImGui::SetCursorScreenPos(ImVec2(x, y));
     if (widgets::button("preview", "GRABBER", ImVec2(Theme::px(110.0f), rowH), previewShown))
         previewShown = !previewShown;
+    x += Theme::px(110.0f) + Theme::px(8.0f);
+    // the post effects: how many are on, and the page to set them
+    int on = 0;
+    for (int f = 0; f < VideoControl::fxCount; ++f) on += video.fxEnabled(f);
+    char fxLabel[24];
+    std::snprintf(fxLabel, sizeof fxLabel, on > 0 ? "EFFECTS %d" : "EFFECTS", on);
+    ImGui::SetCursorScreenPos(ImVec2(x, y));
+    if (widgets::button("effects", fxLabel, ImVec2(Theme::px(130.0f), rowH), effectsShown)) {
+        effectsShown = !effectsShown;
+        editSlot(-1);
+    }
 
     // link status, right-aligned: a dot plus text
     const VideoControl::Link link = video.link();
@@ -304,12 +319,86 @@ void VideoView::drawOverview(ImVec2 pos, ImVec2 size)
     ImGui::EndChild();
 }
 
+void VideoView::drawEffects(ImVec2 pos, ImVec2 size)
+{
+    ScrollStyle scroll;
+    ImGui::SetCursorScreenPos(pos);
+    ImGui::BeginChild("videoeffects", size, ImGuiChildFlags_None, ImGuiWindowFlags_NoBackground);
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    const float pad = Theme::px(10.0f), gap = Theme::px(8.0f), rowH = Theme::px(38.0f);
+    const float nameW = Theme::px(150.0f), moveW = Theme::px(56.0f);
+    const float labelW = Theme::px(78.0f), valueW = Theme::px(50.0f), modW = Theme::px(64.0f);
+    const float left = origin.x + pad, width = size.x - 2.0f * pad - scroll.width;
+    const float paramsX = left + nameW + 2.0f * (moveW + gap) + gap;
+    const float colW = (left + width - paramsX - gap) / 2.0f;
+    const ImU32 labelColor = Theme::ink(Theme::labelAlpha);
+    float y = origin.y + pad;
+    widgets::textLeft(ImVec2(left, y), ImVec2(left + width, y + Theme::px(20.0f)),
+                      "ON TOP OF THE SHADER, TOP ONE FIRST  -  ALL OFF: NO EXTRA WORK ON THE ZERO", Theme::px(12.0f), labelColor);
+    y += Theme::px(26.0f);
+
+    const std::array<int, VideoControl::fxCount> order = video.fxOrder();   // a copy: UP/DOWN change it
+    int position = 0;
+    for (int row = 0; row < VideoControl::fxCount; ++row) {
+        const int f = order[static_cast<std::size_t>(row)];
+        const VideoControl::Fx& e = VideoControl::fx(f);
+        const bool on = video.fxEnabled(f);
+        ImGui::PushID(f);
+        char name[40];
+        if (on) std::snprintf(name, sizeof name, "%d  %s", ++position, e.name);
+        else std::snprintf(name, sizeof name, "%s", e.name);
+        ImGui::SetCursorScreenPos(ImVec2(left, y));
+        if (widgets::button("on", name, ImVec2(nameW, rowH), on))
+            video.setFxEnabled(f, !on);
+        ImGui::SetCursorScreenPos(ImVec2(left + nameW + gap, y));
+        if (widgets::button("up", "UP", ImVec2(moveW, rowH), false, row == 0))
+            video.moveFx(f, -1);
+        ImGui::SetCursorScreenPos(ImVec2(left + nameW + moveW + 2.0f * gap, y));
+        if (widgets::button("down", "DOWN", ImVec2(moveW, rowH), false, row == VideoControl::fxCount - 1))
+            video.moveFx(f, 1);
+        for (int p = 0; p < e.count; ++p) {
+            const int slot = VideoControl::fxSlot(f, p);
+            const float cx = paramsX + static_cast<float>(p) * (colW + gap);
+            ImGui::PushID(p);
+            widgets::textLeft(ImVec2(cx, y), ImVec2(cx + labelW, y + rowH), e.params[p].label, Theme::px(12.0f),
+                              on ? Theme::ink(Theme::textAlpha) : labelColor);
+            const float sliderW = colW - labelW - valueW - modW - gap;
+            baseSlider("base", slot, ImVec2(cx + labelW, y), ImVec2(sliderW, rowH));
+            char value[24];
+            const float v = video.outputValue(slot);
+            if (std::string(e.id) == "mirror") {
+                static const char* axes[] = {"L>R", "T>B", "QUAD"};
+                std::snprintf(value, sizeof value, "%s", axes[std::clamp(static_cast<int>(v), 0, 2)]);
+            } else {
+                valueText(value, sizeof value, v);
+            }
+            widgets::textLeft(ImVec2(cx + labelW + sliderW + Theme::px(6.0f), y), ImVec2(cx + colW - modW - gap, y + rowH),
+                              value, Theme::px(13.0f), Theme::ink(Theme::textAlpha));
+            const int routes = video.routeCount(slot);
+            char mod[16];
+            std::snprintf(mod, sizeof mod, routes > 0 ? "MOD %d" : "MOD", routes);
+            ImGui::SetCursorScreenPos(ImVec2(cx + colW - modW, y));
+            if (widgets::button("mod", mod, ImVec2(modW, rowH), routes > 0))
+                editSlot(slot);
+            ImGui::PopID();
+        }
+        ImGui::PopID();
+        y += rowH + gap;
+    }
+    ImGui::SetCursorScreenPos(ImVec2(origin.x, y));
+    ImGui::Dummy(ImVec2(size.x, gap));
+    ImGui::EndChild();
+}
+
 void VideoView::drawEditor(int slot, ImVec2 pos, ImVec2 size)
 {
-    const VideoControl::Shader* shader = video.current();
-    if (!shader || slot < 0 || slot >= static_cast<int>(shader->params.size()))
+    const std::string slotName = video.slotLabel(slot);
+    if (slotName.empty())
         return;
-    const VideoControl::ShaderParam& p = shader->params[static_cast<std::size_t>(slot)];
+    // an effect's parameter is titled with the effect: "PIXELATE  SIZE"
+    const std::string title = slot >= VideoControl::maxParams
+        ? std::string(VideoControl::fx((slot - VideoControl::maxParams) / VideoControl::fxParams).name) + "  " + slotName
+        : upper(slotName);
 
     ScrollStyle scroll;
     ImGui::SetCursorScreenPos(pos);
@@ -331,14 +420,14 @@ void VideoView::drawEditor(int slot, ImVec2 pos, ImVec2 size)
     ImGui::SetCursorScreenPos(ImVec2(left, y));
     if (widgets::button("back", "BACK", ImVec2(Theme::px(80.0f), rowH)))
         editingSlot = -1;
-    std::snprintf(text, sizeof text, "%s", upper(p.label).c_str());
+    std::snprintf(text, sizeof text, "%s", title.c_str());
     widgets::textLeft(ImVec2(left + Theme::px(96.0f), y), ImVec2(left + width, y + rowH), text, Theme::px(17.0f),
                       Theme::ink(Theme::textAlpha));
     char value[24];
     valueText(value, sizeof value, video.outputValue(slot));
     char lo[16], hi[16];
-    valueText(lo, sizeof lo, p.min);
-    valueText(hi, sizeof hi, p.max);
+    valueText(lo, sizeof lo, video.slotMin(slot));
+    valueText(hi, sizeof hi, video.slotMax(slot));
     std::snprintf(text, sizeof text, "= %s    (%s .. %s)", value, lo, hi);
     const ImVec2 ts = widgets::textSize(text, font);
     widgets::textLeft(ImVec2(left + width - ts.x, y), ImVec2(left + width, y + rowH), text, font, labelColor);

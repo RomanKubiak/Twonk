@@ -7,6 +7,7 @@
 //   3B -> Zero   /<uniform> ,f v      set any float uniform by name (u_hit, u_trk0, p_speed, ...)
 //                /zero/list           ask for the shader catalog (also the 3B's keep-alive ping)
 //                /zero/shader ,s f    switch to shader file f (the old one stays if f fails)
+//                /zero/fx ,s "a b"    post effects over the shader, in this order ("" = none)
 //   Zero -> 3B   /zero/begin ,ii      n shaders, index of the running one (-1 if none)
 //                /zero/item ,isi      index, file name, parameter count
 //                /zero/param ,iisfffs shader, param index, uniform, min, max, default, label
@@ -52,12 +53,14 @@
 // program changes, so a value set before a shader switch carries over to the new shader.
 #define MAX_UNIFORMS 192
 #define NAME_LEN 32
-struct uniform { char name[NAME_LEN]; float value; GLint loc; };
+struct uniform { char name[NAME_LEN]; float value; GLint loc, fxloc; };   // loc: the shader, fxloc: the post pass
 static struct uniform g_uniforms[MAX_UNIFORMS];
 static int g_uniform_count;
 
 static GLuint g_prog;
 static GLint u_time_loc = -1, u_res_loc = -1;
+static GLuint g_fxprog;   // the post effects (0 = none: the shader draws straight to the screen)
+static GLint fx_time_loc = -1, fx_res_loc = -1, fx_scene_loc = -1;
 static int g_width, g_height;   // the picture (the output's mode), for /zero/size
 
 static struct uniform *uniform_get(const char *name) {
@@ -68,6 +71,7 @@ static struct uniform *uniform_get(const char *name) {
     snprintf(u->name, sizeof u->name, "%s", name);
     u->value = 0.0f;
     u->loc = g_prog ? glGetUniformLocation(g_prog, name) : -1;
+    u->fxloc = g_fxprog ? glGetUniformLocation(g_fxprog, name) : -1;
     return u;
 }
 
@@ -232,6 +236,135 @@ static bool load_shader(const char *path) {
     const char *base = strrchr(path, '/');
     snprintf(g_current, sizeof g_current, "%s", base ? base + 1 : path);
     printf("zeroapp: shader %s (%d params)\n", g_current, meta.nparams);
+    return true;
+}
+
+// ---- post effects --------------------------------------------------------
+// Each effect is a function of the picture before it: PREV(uv) is that picture at uv. The post
+// shader is generated from the chain: fx0 reads the shader's frame, fx1 is the first effect
+// over fx0, and so on - so only the effects that are on cost anything, and with none on there
+// is no post pass at all. Ids and uniforms (fx_<id>_<key>) match the core's VideoControl.
+// PREV more than once (VHS) re-runs the effects before it per sample: keep those few.
+struct effect { const char *id; const char *uniforms; const char *body; };
+static const struct effect g_effects[] = {
+    {"pixelate", "fx_pixelate_size",
+     "vec2 c = u_resolution / max(fx_pixelate_size, 1.0); return PREV((floor(uv * c) + 0.5) / c);"},
+    {"kaleido", "fx_kaleido_segments fx_kaleido_turn",
+     "float asp = u_resolution.x / u_resolution.y; vec2 p = uv - 0.5; p.x *= asp;"
+     " float seg = 6.2831853 / max(floor(fx_kaleido_segments), 2.0);"
+     " float a = mod(atan(p.y, p.x) + fx_kaleido_turn * 6.2831853, seg); a = abs(a - 0.5 * seg);"
+     " p = length(p) * vec2(cos(a), sin(a)); p.x /= asp; return PREV(p + 0.5);"},
+    {"mirror", "fx_mirror_axis",
+     "vec2 q = uv; float m = floor(fx_mirror_axis);"
+     " if (m != 1.0) q.x = 0.5 - abs(q.x - 0.5); if (m >= 1.0) q.y = 0.5 - abs(q.y - 0.5); return PREV(q);"},
+    {"zoom", "fx_zoom_amount fx_zoom_turn",
+     "float asp = u_resolution.x / u_resolution.y; vec2 p = uv - 0.5; p.x *= asp;"
+     " float a = fx_zoom_turn * 6.2831853; p = mat2(cos(a), sin(a), -sin(a), cos(a)) * p / max(fx_zoom_amount, 0.05);"
+     " p.x /= asp; p += 0.5; return PREV(1.0 - abs(mod(p, 2.0) - 1.0));"},   /* mirrored tiles past the edge */
+    {"wave", "fx_wave_amount fx_wave_freq",
+     "vec2 q = uv + fx_wave_amount * vec2(sin(uv.y * fx_wave_freq * 6.2831853 + u_time * 2.0),"
+     " sin(uv.x * fx_wave_freq * 6.2831853 + u_time * 1.7)); return PREV(q);"},
+    {"vhs", "fx_vhs_wear fx_vhs_lines",
+     "float w = fx_vhs_wear;"
+     " float band = 1.0 - smoothstep(0.0, 0.05, abs(fract(uv.y - u_time * 0.07) - 0.5));"   /* the rolling tracking band */
+     " float jit = (fract(sin(floor(uv.y * 240.0) * 12.9898 + floor(u_time * 25.0) * 78.233) * 43758.5453) - 0.5) * 0.004;"
+     " vec2 q = vec2(uv.x + w * (jit + band * 0.03), uv.y); float o = 0.006 * w;"
+     " vec3 c = vec3(PREV(q + vec2(o, 0.0)).r, PREV(q).g, PREV(q - vec2(o, 0.0)).b);"
+     " c *= 1.0 - fx_vhs_lines * 0.4 * (0.5 + 0.5 * sin(gl_FragCoord.y * 3.14159));"
+     " return c + band * 0.12 * w;"},
+    {"noise", "fx_noise_amount",
+     "float n = fract(sin(dot(gl_FragCoord.xy + floor(u_time * 30.0) * vec2(37.0, 17.0), vec2(12.9898, 78.233))) * 43758.5453);"
+     " return PREV(uv) + (n - 0.5) * fx_noise_amount;"},
+    {"solarize", "fx_solarize_threshold",
+     "vec3 c = PREV(uv); return mix(c, 1.0 - c, step(vec3(fx_solarize_threshold), c));"},
+    {"negative", "fx_negative_mix",
+     "vec3 c = PREV(uv); return mix(c, 1.0 - c, fx_negative_mix);"},
+    {"posterize", "fx_posterize_levels",
+     "float l = max(floor(fx_posterize_levels), 2.0) - 1.0; return floor(clamp(PREV(uv), 0.0, 1.0) * l + 0.5) / l;"},
+    {"hue", "fx_hue_shift",
+     "vec3 c = PREV(uv); float a = fx_hue_shift * 6.2831853; vec3 k = vec3(0.57735);"
+     " return c * cos(a) + cross(k, c) * sin(a) + k * dot(k, c) * (1.0 - cos(a));"},
+    {"levels", "fx_levels_bright fx_levels_contrast",
+     "return (PREV(uv) - 0.5) * fx_levels_contrast + 0.5 + fx_levels_bright;"},
+};
+#define EFFECT_COUNT ((int)(sizeof g_effects / sizeof g_effects[0]))
+#define MAX_CHAIN 12
+static char g_chain[256];   // what runs ("" = no post pass)
+static GLuint g_fbo, g_fbo_tex;
+
+// The post shader for @p chain ("pixelate vhs"), or NULL (and g_gl_error) for an unknown id.
+static char *fx_source(const char *chain) {
+    size_t cap = 16384, n = 0;
+    char *src = malloc(cap);
+    if (!src) return NULL;
+    n += snprintf(src + n, cap - n,
+        "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n"
+        "uniform sampler2D u_scene;\nuniform vec2 u_resolution;\nuniform float u_time;\n"
+        "vec3 fx0(vec2 uv) { return texture2D(u_scene, uv).rgb; }\n");
+    char list[256];
+    snprintf(list, sizeof list, "%s", chain);
+    int k = 0;
+    for (char *save = NULL, *id = strtok_r(list, " ", &save); id; id = strtok_r(NULL, " ", &save)) {
+        const struct effect *e = NULL;
+        for (int i = 0; i < EFFECT_COUNT; i++) if (strcmp(g_effects[i].id, id) == 0) e = &g_effects[i];
+        if (!e || k >= MAX_CHAIN) { snprintf(g_gl_error, sizeof g_gl_error, "unknown effect %s", id); free(src); return NULL; }
+        char names[128];
+        snprintf(names, sizeof names, "%s", e->uniforms);
+        for (char *s2 = NULL, *u = strtok_r(names, " ", &s2); u; u = strtok_r(NULL, " ", &s2))
+            n += snprintf(src + n, cap - n, "uniform float %s;\n", u);
+        k++;
+        n += snprintf(src + n, cap - n, "#define PREV fx%d\nvec3 fx%d(vec2 uv) { %s }\n#undef PREV\n", k - 1, k, e->body);
+        if (n >= cap - 64) { free(src); return NULL; }
+    }
+    snprintf(src + n, cap - n, "void main() { gl_FragColor = vec4(clamp(fx%d(gl_FragCoord.xy / u_resolution), 0.0, 1.0), 1.0); }\n", k);
+    return src;
+}
+
+// Run @p chain from now on. "" turns the post pass off. On an error the running chain stays.
+static bool fx_load(const char *chain, int w, int h) {
+    if (strcmp(chain, g_chain) == 0) return true;
+    GLuint prog = 0;
+    if (chain[0]) {
+        char *src = fx_source(chain);
+        if (!src) return false;
+        prog = build_program(src);
+        free(src);
+        if (!prog) return false;
+        if (!g_fbo) {   // the shader's frame, as a texture the post pass reads
+            glGenTextures(1, &g_fbo_tex);
+            glBindTexture(GL_TEXTURE_2D, g_fbo_tex);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, w, h, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            glGenFramebuffers(1, &g_fbo);
+            glBindFramebuffer(GL_FRAMEBUFFER, g_fbo);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, g_fbo_tex, 0);
+            const GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+            if (status != GL_FRAMEBUFFER_COMPLETE) {
+                snprintf(g_gl_error, sizeof g_gl_error, "post pass: framebuffer incomplete (0x%x)", status);
+                glDeleteFramebuffers(1, &g_fbo); glDeleteTextures(1, &g_fbo_tex); g_fbo = g_fbo_tex = 0;
+                glDeleteProgram(prog);
+                return false;
+            }
+        }
+    }
+    if (g_fxprog) glDeleteProgram(g_fxprog);
+    g_fxprog = prog;
+    if (g_fxprog) {
+        glUseProgram(g_fxprog);
+        fx_time_loc = glGetUniformLocation(g_fxprog, "u_time");
+        fx_res_loc = glGetUniformLocation(g_fxprog, "u_resolution");
+        fx_scene_loc = glGetUniformLocation(g_fxprog, "u_scene");
+        if (fx_scene_loc >= 0) glUniform1i(fx_scene_loc, 0);
+    }
+    for (int i = 0; i < g_uniform_count; i++)
+        g_uniforms[i].fxloc = g_fxprog ? glGetUniformLocation(g_fxprog, g_uniforms[i].name) : -1;
+    glUseProgram(g_prog);
+    snprintf(g_chain, sizeof g_chain, "%s", chain);
+    printf("zeroapp: effects \"%s\"\n", g_chain);
     return true;
 }
 
@@ -483,6 +616,17 @@ static void osc_handle(int fd, const unsigned char *buf, int n, const struct soc
         send_catalog(fd, from);
         return;
     }
+    if (strcmp(path, "/zero/fx") == 0) {
+        if (types[0] != 's' || off >= n) return;
+        char chain[256];
+        int slen = (int)strnlen((const char *)(buf + off), n - off);
+        if (slen >= n - off) return;
+        snprintf(chain, sizeof chain, "%s", (const char *)(buf + off));
+        g_gl_error[0] = 0;
+        if (!fx_load(chain, g_width, g_height))
+            send_string(fd, from, "/zero/error", g_gl_error[0] ? g_gl_error : "effects failed");
+        return;
+    }
     if (strcmp(path, "/zero/shader") == 0) {
         if (types[0] != 's' || off >= n) return;
         char file[FILE_LEN];
@@ -597,12 +741,25 @@ int main(int argc, char **argv) {
         clock_gettime(CLOCK_MONOTONIC, &now);
         float t = (now.tv_sec - t0.tv_sec) + (now.tv_nsec - t0.tv_nsec) * 1e-9f;
 
+        // the shader: to the screen, or with effects on into the texture the post pass reads
+        if (g_fxprog) glBindFramebuffer(GL_FRAMEBUFFER, g_fbo);
+        glUseProgram(g_prog);
         if (u_time_loc >= 0) glUniform1f(u_time_loc, t);
         if (u_res_loc >= 0) glUniform2f(u_res_loc, (float)d.mode.hdisplay, (float)d.mode.vdisplay);
         for (int i = 0; i < g_uniform_count; i++)
             if (g_uniforms[i].loc >= 0) glUniform1f(g_uniforms[i].loc, g_uniforms[i].value);
-
         glDrawArrays(GL_TRIANGLES, 0, 3);
+        if (g_fxprog) {
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+            glUseProgram(g_fxprog);
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, g_fbo_tex);
+            if (fx_time_loc >= 0) glUniform1f(fx_time_loc, t);
+            if (fx_res_loc >= 0) glUniform2f(fx_res_loc, (float)d.mode.hdisplay, (float)d.mode.vdisplay);
+            for (int i = 0; i < g_uniform_count; i++)
+                if (g_uniforms[i].fxloc >= 0) glUniform1f(g_uniforms[i].fxloc, g_uniforms[i].value);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+        }
         eglSwapBuffers(dpy, surf);
 
         bo = gbm_surface_lock_front_buffer(gs);

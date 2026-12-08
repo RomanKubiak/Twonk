@@ -53,6 +53,17 @@ partials' gains, so whatever happens to the picture on the way (Spin, a video mi
 camera at the screen) reshapes the sound. The spot geometry is `Additive::videoSpot` on
 the core; zeroapp reports its picture size (`/zero/size`) so the core can place them.
 
+### Post effects
+
+Over whichever shader runs, the VJ page's **EFFECTS** view layers any of PIXELATE, KALEIDO,
+MIRROR, ZOOM, WAVE, VHS, NOISE, SOLARIZE, NEGATIVE, POSTERIZE, HUE and LEVELS, in an order you
+set (top first). Each parameter is a slot with a base and modulation routes, like a shader's.
+The 3B sends the chain as `/zero/fx ,s "pixelate vhs"` and the values as `/fx_<id>_<key> ,f`;
+zeroapp generates one post shader from the chain (an effect samples the one before it), renders
+the shader into a texture and runs the post shader over it. With no effect on there is no post
+pass: the shader draws straight to the screen as before. VHS samples the picture before it three
+times, so effects placed before VHS cost three times as much.
+
 ### Shader parameters (`@param`)
 
 Declare a float uniform with an `@param` comment — `min max default label` — and it

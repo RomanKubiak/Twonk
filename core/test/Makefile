@@ -8,10 +8,11 @@ CXXFLAGS ?= -O1 -g -std=c++17 -Wall -Wextra -Werror
 SAN       = -fsanitize=address,undefined
 INC       = -I../include -I../../odyssey/include -I.
 
-test: test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip test_ctrlr test_vacmod test_transport test_mixer test_mod test_drone test_swarmatron test_proone test_mc202 test_wasp test_additive test_schaltwerk test_2k2m test_spring test_hive test_alienator test_mididecode
+test: test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip test_ctrlr test_vacmod test_transport test_mixer test_mod test_drone test_swarmatron test_proone test_mc202 test_wasp test_additive test_schaltwerk test_2k2m test_spring test_hive test_alienator test_mididecode test_videofx
 	./test_synth
 	ASAN_OPTIONS=detect_leaks=0 ./test_seq
 	ASAN_OPTIONS=detect_leaks=0 ./test_session
+	ASAN_OPTIONS=detect_leaks=0 ./test_videofx
 	ASAN_OPTIONS=detect_leaks=0 ./test_presets
 	./test_linkwatch
 	./test_effects
@@ -50,6 +51,9 @@ SESSION_SRC = ../src/ModMatrix.cpp ../src/Session.cpp ../src/Tb303Bank.cpp ../sr
 
 test_session: test_session.cpp link_stub.cpp $(SESSION_SRC) $(wildcard ../include/*.hpp)
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_session.cpp link_stub.cpp $(SESSION_SRC)
+
+test_videofx: test_videofx.cpp link_stub.cpp $(SESSION_SRC) $(wildcard ../include/*.hpp)
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_videofx.cpp link_stub.cpp $(SESSION_SRC)
 
 test_seq: test_seq.cpp link_stub.cpp ../src/Seq1601.cpp ../src/SynthPatches.cpp \
           ../src/SynthPattern.cpp ../src/SynthPlayer.cpp $(wildcard ../include/*.hpp)

@@ -28,7 +28,45 @@ std::string displayName(const std::string& file)
     return name;
 }
 
+/// @brief The post effects, in their default order: the picture moved first, then recoloured.
+/// The ids, keys and ranges must match the GLSL in zero2w/src/main.c (fx_<id>_<key>).
+const VideoControl::Fx fxCatalog[VideoControl::fxCount] = {
+    {"pixelate", "PIXELATE", 1, {{"size", "SIZE", 1.0f, 64.0f, 12.0f}, {}}},
+    {"kaleido", "KALEIDO", 2, {{"segments", "SEGMENTS", 2.0f, 16.0f, 6.0f}, {"turn", "TURN", 0.0f, 1.0f, 0.0f}}},
+    {"mirror", "MIRROR", 1, {{"axis", "AXIS", 0.0f, 2.99f, 0.0f}, {}}},
+    {"zoom", "ZOOM", 2, {{"amount", "ZOOM", 0.25f, 4.0f, 1.0f}, {"turn", "TURN", -0.5f, 0.5f, 0.0f}}},
+    {"wave", "WAVE", 2, {{"amount", "AMOUNT", 0.0f, 0.08f, 0.02f}, {"freq", "FREQ", 0.5f, 20.0f, 4.0f}}},
+    {"vhs", "VHS", 2, {{"wear", "WEAR", 0.0f, 1.0f, 0.5f}, {"lines", "LINES", 0.0f, 1.0f, 0.5f}}},
+    {"noise", "NOISE", 1, {{"amount", "AMOUNT", 0.0f, 1.0f, 0.25f}, {}}},
+    {"solarize", "SOLARIZE", 1, {{"threshold", "THRESHOLD", 0.0f, 1.0f, 0.5f}, {}}},
+    {"negative", "NEGATIVE", 1, {{"mix", "MIX", 0.0f, 1.0f, 1.0f}, {}}},
+    {"posterize", "POSTERIZE", 1, {{"levels", "LEVELS", 2.0f, 16.0f, 4.0f}, {}}},
+    {"hue", "HUE", 1, {{"shift", "SHIFT", 0.0f, 1.0f, 0.25f}, {}}},
+    {"levels", "LEVELS", 2, {{"bright", "BRIGHT", -0.5f, 0.5f, 0.0f}, {"contrast", "CONTRAST", 0.0f, 3.0f, 1.0f}}},
+};
+
+/// @brief Whether slot @p s exists: every shader slot, and the parameters an effect uses.
+bool slotUsed(int s)
+{
+    if (s < 0 || s >= VideoControl::slotCount) return false;
+    if (s < VideoControl::maxParams) return true;
+    const int f = (s - VideoControl::maxParams) / VideoControl::fxParams;
+    return (s - VideoControl::maxParams) % VideoControl::fxParams < fxCatalog[f].count;
+}
+
+int fxIndex(const std::string& id)
+{
+    for (int i = 0; i < VideoControl::fxCount; ++i)
+        if (id == fxCatalog[i].id) return i;
+    return -1;
+}
+
 }  // namespace
+
+const VideoControl::Fx& VideoControl::fx(int index)
+{
+    return fxCatalog[std::clamp(index, 0, fxCount - 1)];
+}
 
 VideoControl::VideoControl(Parameters& params, ModSources& sources, OscSender& osc)
     : params(params)
@@ -48,6 +86,24 @@ void VideoControl::registerParameters()
             amountParams[s][r] = &params.add(id + ".mod." + std::to_string(r),
                                              "P" + std::to_string(s + 1) + " Mod " + std::to_string(r + 1),
                                              ParamKind::real, -1, 1, 0.05f, 0.0f, ParamRole::none, s);
+    }
+    // the post effects: an on/off switch each, and a slot per parameter it uses
+    for (int f = 0; f < fxCount; ++f) {
+        const Fx& e = fxCatalog[f];
+        const std::string id = std::string("video.fx.") + e.id;
+        fxOn[f] = &params.add(id, e.name, ParamKind::boolean, 0, 1, 1, 0, ParamRole::none, f);
+        order[f] = f;
+        for (int p = 0; p < e.count; ++p) {
+            const FxParam& q = e.params[p];
+            const int s = fxSlot(f, p);
+            const std::string label = std::string(e.name) + " " + q.label;
+            baseParams[s] = &params.add(id + "." + q.key, label, ParamKind::real, 0, 1, 0.01f,
+                                        (q.def - q.min) / (q.max - q.min), ParamRole::none, s);
+            for (int r = 0; r < maxRoutes; ++r)
+                amountParams[s][r] = &params.add(id + "." + q.key + ".mod." + std::to_string(r),
+                                                 label + " Mod " + std::to_string(r + 1),
+                                                 ParamKind::real, -1, 1, 0.05f, 0.0f, ParamRole::none, s);
+        }
     }
     resyncGenerations();
 }
@@ -232,7 +288,9 @@ void VideoControl::resyncGenerations()
 {
     if (shaderParam)
         shaderGen = shaderParam->generation();
-    for (int s = 0; s < maxParams; ++s) {
+    for (int f = 0; f < fxCount; ++f)
+        if (fxOn[f]) fxOnGen[f] = fxOn[f]->generation();
+    for (int s = 0; s < slotCount; ++s) {
         if (!baseParams[s])
             continue;
         baseGen[s] = baseParams[s]->generation();
@@ -253,18 +311,18 @@ void VideoControl::markDirty()
 
 Parameter& VideoControl::base(int slot)
 {
-    return *baseParams[static_cast<std::size_t>(std::clamp(slot, 0, maxParams - 1))];
+    return *baseParams[static_cast<std::size_t>(slotUsed(slot) ? slot : 0)];
 }
 
 Parameter& VideoControl::amount(int slot, int route)
 {
-    return *amountParams[static_cast<std::size_t>(std::clamp(slot, 0, maxParams - 1))]
+    return *amountParams[static_cast<std::size_t>(slotUsed(slot) ? slot : 0)]
                         [static_cast<std::size_t>(std::clamp(route, 0, maxRoutes - 1))];
 }
 
 int VideoControl::routeCount(int slot) const
 {
-    return slot >= 0 && slot < maxParams ? static_cast<int>(routes[slot].size()) : 0;
+    return slotUsed(slot) ? static_cast<int>(routes[static_cast<std::size_t>(slot)].size()) : 0;
 }
 
 int VideoControl::routeSource(int slot, int route) const
@@ -280,7 +338,7 @@ const std::string& VideoControl::routeKey(int slot, int route) const
 
 int VideoControl::addRoute(int slot, int source)
 {
-    if (slot < 0 || slot >= maxParams || routeCount(slot) >= maxRoutes || source < 0 || source >= sources.count())
+    if (!slotUsed(slot) || routeCount(slot) >= maxRoutes || source < 0 || source >= sources.count())
         return -1;
     const int r = routeCount(slot);
     routes[slot].push_back(Route{sources.at(source).key, source});
@@ -311,16 +369,77 @@ void VideoControl::removeRoute(int slot, int route)
 
 float VideoControl::output(int slot) const
 {
-    return slot >= 0 && slot < maxParams ? outputs[slot] : 0.0f;
+    return slotUsed(slot) ? outputs[static_cast<std::size_t>(slot)] : 0.0f;
 }
 
 float VideoControl::outputValue(int slot) const
 {
+    return slotUsed(slot) ? slotMin(slot) + output(slot) * (slotMax(slot) - slotMin(slot)) : 0.0f;
+}
+
+std::string VideoControl::slotLabel(int slot) const
+{
+    if (!slotUsed(slot)) return std::string();
+    if (slot >= maxParams)
+        return fxCatalog[(slot - maxParams) / fxParams].params[(slot - maxParams) % fxParams].label;
     const Shader* shader = current();
-    if (!shader || slot < 0 || slot >= static_cast<int>(shader->params.size()))
-        return 0.0f;
-    const ShaderParam& p = shader->params[static_cast<std::size_t>(slot)];
-    return p.min + outputs[slot] * (p.max - p.min);
+    return shader && slot < static_cast<int>(shader->params.size()) ? shader->params[static_cast<std::size_t>(slot)].label : std::string();
+}
+
+float VideoControl::slotMin(int slot) const
+{
+    if (slot >= maxParams && slotUsed(slot))
+        return fxCatalog[(slot - maxParams) / fxParams].params[(slot - maxParams) % fxParams].min;
+    const Shader* shader = current();
+    return shader && slot >= 0 && slot < static_cast<int>(shader->params.size()) ? shader->params[static_cast<std::size_t>(slot)].min : 0.0f;
+}
+
+float VideoControl::slotMax(int slot) const
+{
+    if (slot >= maxParams && slotUsed(slot))
+        return fxCatalog[(slot - maxParams) / fxParams].params[(slot - maxParams) % fxParams].max;
+    const Shader* shader = current();
+    return shader && slot >= 0 && slot < static_cast<int>(shader->params.size()) ? shader->params[static_cast<std::size_t>(slot)].max : 1.0f;
+}
+
+// ---- post effects ----------------------------------------------------------
+
+bool VideoControl::fxEnabled(int index) const
+{
+    return index >= 0 && index < fxCount && fxOn[index] && fxOn[index]->boolValue();
+}
+
+void VideoControl::setFxEnabled(int index, bool on)
+{
+    if (index >= 0 && index < fxCount && fxOn[index])
+        fxOn[index]->set(on ? 1.0f : 0.0f);   // noticed (and saved) in update()
+}
+
+Parameter& VideoControl::fxSwitch(int index)
+{
+    return *fxOn[static_cast<std::size_t>(std::clamp(index, 0, fxCount - 1))];
+}
+
+void VideoControl::moveFx(int index, int delta)
+{
+    const auto at = std::find(order.begin(), order.end(), index);
+    if (at == order.end()) return;
+    const int from = static_cast<int>(at - order.begin());
+    const int to = std::clamp(from + delta, 0, fxCount - 1);
+    if (to == from) return;
+    const int moved = order[from];
+    if (to > from) std::copy(order.begin() + from + 1, order.begin() + to + 1, order.begin() + from);
+    else std::copy_backward(order.begin() + to, order.begin() + from, order.begin() + from + 1);
+    order[to] = moved;
+    markDirty();
+}
+
+std::string VideoControl::fxChain() const
+{
+    std::string chain;
+    for (int f : order)
+        if (fxEnabled(f)) chain += (chain.empty() ? "" : " ") + std::string(fxCatalog[f].id);
+    return chain;
 }
 
 // ---- per frame -------------------------------------------------------------
@@ -347,7 +466,13 @@ void VideoControl::update()
             requestShader();
         }
     }
-    for (int s = 0; s < maxParams; ++s) {
+    for (int f = 0; f < fxCount; ++f)
+        if (fxOn[f]->generation() != fxOnGen[f]) {
+            fxOnGen[f] = fxOn[f]->generation();
+            markDirty();
+        }
+    for (int s = 0; s < slotCount; ++s) {
+        if (!slotUsed(s)) continue;
         if (baseParams[s]->generation() != baseGen[s]) {
             baseGen[s] = baseParams[s]->generation();
             markDirty();
@@ -373,6 +498,26 @@ void VideoControl::update()
             osc.sendFloat("/" + p.uniform, p.min + outputs[s] * (p.max - p.min));
         }
     }
+    // the post effects: the chain when it changes (and now and then, for a Zero that restarted),
+    // then the enabled ones' parameters
+    const std::string chain = fxChain();
+    if (osc.active() && (chain != fxSent || now - fxSentAt >= pingInterval)) {
+        osc.send("/zero/fx", {OscArg::text(chain)});
+        fxSent = chain;
+        fxSentAt = now;
+    }
+    for (int f = 0; f < fxCount; ++f) {
+        const bool on = fxEnabled(f);
+        for (int p = 0; p < fxCatalog[f].count; ++p) {
+            const int s = fxSlot(f, p);
+            float t = baseParams[s]->value();
+            for (std::size_t r = 0; r < routes[s].size(); ++r)
+                t += amountParams[s][r]->value() * sources.value(routes[s][r].source);
+            outputs[s] = std::clamp(t, 0.0f, 1.0f);
+            if (on)
+                osc.sendFloat(std::string("/fx_") + fxCatalog[f].id + "_" + fxCatalog[f].params[p].key, outputValue(s));
+        }
+    }
 
     if (dirty && now - dirtySince >= saveDelay)
         save();
@@ -385,6 +530,21 @@ std::string VideoControl::routingText()
     storeLive();
     std::ostringstream out;
     out << "shader=" << currentFile << "\n";
+    // the post effects (every shader shares them), before any shader's section
+    out << "fxorder";
+    for (int f : order) out << ' ' << fxCatalog[f].id;
+    out << '\n';
+    for (int f = 0; f < fxCount; ++f) {
+        const Fx& e = fxCatalog[f];
+        out << "fx " << e.id << ' ' << (fxEnabled(f) ? 1 : 0);
+        for (int p = 0; p < e.count; ++p) out << ' ' << baseParams[fxSlot(f, p)]->value();
+        out << '\n';
+        for (int p = 0; p < e.count; ++p) {
+            const int s = fxSlot(f, p);
+            for (std::size_t r = 0; r < routes[s].size(); ++r)
+                out << "fxroute " << e.id << ' ' << p << ' ' << routes[s][r].key << ' ' << amountParams[s][r]->value() << '\n';
+        }
+    }
     for (const auto& [file, preset] : presets) {
         out << "[" << file << "]\nbase";
         for (float b : preset.base)
@@ -421,9 +581,64 @@ void VideoControl::save()
         out << "# groovecan visualizer routing (VideoControl)\n" << text;
 }
 
+void VideoControl::readFx(const std::string& line, bool& seen)
+{
+    std::istringstream fields(line);
+    std::string kind, id;
+    fields >> kind;
+    if (kind == "fxorder") {
+        std::array<int, fxCount> next{};
+        std::array<bool, fxCount> placed{};
+        int n = 0;
+        while (fields >> id) {
+            const int f = fxIndex(id);
+            if (f >= 0 && !placed[f]) next[n++] = f, placed[f] = true;
+        }
+        for (int f = 0; f < fxCount; ++f)   // effects the text does not know (newer ones): last
+            if (!placed[f]) next[n++] = f;
+        order = next;
+        return;
+    }
+    if (!(fields >> id)) return;
+    const int f = fxIndex(id);
+    if (f < 0 || !fxOn[f]) return;
+    if (!seen) {   // the text has effects: they replace the live ones (switches, bases, routes)
+        seen = true;
+        for (int g = 0; g < fxCount; ++g) {
+            fxOn[g]->set(0.0f);
+            for (int p = 0; p < fxCatalog[g].count; ++p) {
+                const int s = fxSlot(g, p);
+                routes[s].clear();
+                for (Parameter* a : amountParams[s]) a->set(0.0f);
+            }
+        }
+    }
+    if (kind == "fx") {
+        int on = 0;
+        fields >> on;
+        fxOn[f]->set(on ? 1.0f : 0.0f);
+        for (int p = 0; p < fxCatalog[f].count; ++p) {
+            float b = 0.0f;
+            if (fields >> b) baseParams[fxSlot(f, p)]->set(std::clamp(b, 0.0f, 1.0f));
+        }
+    } else if (kind == "fxroute") {
+        int p = -1;
+        std::string key;
+        float value = 0.0f;
+        if (fields >> p >> key >> value && p >= 0 && p < fxCatalog[f].count) {
+            const int s = fxSlot(f, p);
+            if (static_cast<int>(routes[s].size()) < maxRoutes) {
+                amountParams[s][routes[s].size()]->set(std::clamp(value, -1.0f, 1.0f));
+                routes[s].push_back(Route{key, sources.find(key)});
+            }
+        }
+    }
+}
+
 void VideoControl::readRouting(std::istream& in)
 {
     presets.clear();
+    bool fxSeen = false;
     Preset* preset = nullptr;
     std::string line;
     while (std::getline(in, line)) {
@@ -431,6 +646,8 @@ void VideoControl::readRouting(std::istream& in)
             continue;
         if (line.rfind("shader=", 0) == 0) {
             currentFile = line.substr(7);
+        } else if (line.rfind("fx", 0) == 0) {
+            readFx(line, fxSeen);
         } else if (line.front() == '[' && line.back() == ']') {
             preset = &presets[line.substr(1, line.size() - 2)];
         } else if (preset) {

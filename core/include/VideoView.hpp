@@ -38,6 +38,8 @@ private:
     /// @brief Shader selector row and link status. @return the height used.
     float drawHeader(ImVec2 pos, float width);
     void drawOverview(ImVec2 pos, ImVec2 size);          ///< @brief Grid of parameter sliders.
+    /// @brief The post effects in applying order: on/off, move up/down, their sliders and MODs.
+    void drawEffects(ImVec2 pos, ImVec2 size);
     void drawEditor(int slot, ImVec2 pos, ImVec2 size);  ///< @brief One parameter's routes.
     void drawShaderPicker(ImVec2 pos, ImVec2 size);      ///< @brief Full-view shader list.
     void drawSourcePicker(int slot, ImVec2 pos, ImVec2 size);  ///< @brief Grouped source list.
@@ -62,4 +64,5 @@ private:
     std::uint64_t seenFrame = 0;
     double drawnAt = -100.0;
     bool previewShown = true;   ///< the preview panel beside the parameters
+    bool effectsShown = false;  ///< the post effects instead of the shader's parameters
 };
