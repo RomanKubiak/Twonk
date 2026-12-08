@@ -7,6 +7,10 @@ Before=groovecan.service
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/usr/local/sbin/groovecan-gadget up
+# The USB controller serves an isochronous packet every 125 us. On the RT kernel its interrupt is
+# a thread at FIFO 50, which the audio threads (FIFO 70-80) preempt: packets are lost and the
+# Stardust audio drops out. It goes above them.
+ExecStartPost=/bin/sh -c 'for p in $$(pgrep fe980000); do chrt -f -p 85 $$p; done'
 ExecStop=/usr/local/sbin/groovecan-gadget down
 
 [Install]

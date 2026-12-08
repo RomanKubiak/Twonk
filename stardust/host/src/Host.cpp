@@ -15,6 +15,7 @@ Host::Host()
     restore();
     devices.addAudioCallback (this);
     devices.addMidiInputDeviceCallback ({}, &midiIn);
+    devices.addMidiInputDeviceCallback ({}, this);
     timerCallback();
     startTimer (2000);
 }
@@ -23,6 +24,7 @@ Host::~Host()
 {
     stopTimer();
     save();
+    devices.removeMidiInputDeviceCallback ({}, this);
     devices.removeMidiInputDeviceCallback ({}, &midiIn);
     devices.removeAudioCallback (this);
     for (int u = 0; u < units; ++u)
@@ -158,6 +160,11 @@ juce::File Host::pluginFile (int unit) const
     return slots[(size_t) unit].file;
 }
 
+float Host::takeLevel (int unit, bool output)
+{
+    return (output ? meterOut : meterIn)[(size_t) unit].exchange (0.0f, std::memory_order_relaxed);
+}
+
 double Host::cpu() const
 {
     return devices.getCpuUsage();
@@ -186,6 +193,7 @@ void Host::audioDeviceIOCallbackWithContext (const float* const* in, int numIn,
                                              float* const* out, int numOut, int numSamples,
                                              const juce::AudioIODeviceCallbackContext&)
 {
+    callbacks.fetch_add (1, std::memory_order_relaxed);
     incoming.clear();
     midiIn.removeNextBlockOfMessages (incoming, numSamples);
 
@@ -198,6 +206,19 @@ void Host::audioDeviceIOCallbackWithContext (const float* const* in, int numIn,
             break;
 
         auto& slot = slots[(size_t) u];
+        // the pair's level coming in and going out: the log's, and the row's meters
+        auto measure = [&] (std::array<std::atomic<float>, units>& logPeak, std::array<std::atomic<float>, units>& meter,
+                            const float* a, const float* b)
+        {
+            float v = 0.0f;
+            for (const float* ch : { a, b })
+                if (ch != nullptr)
+                    v = juce::jmax (v, juce::FloatVectorOperations::findMaximum (ch, numSamples),
+                                    -juce::FloatVectorOperations::findMinimum (ch, numSamples));
+            logPeak[(size_t) u].store (juce::jmax (logPeak[(size_t) u].load (std::memory_order_relaxed), v), std::memory_order_relaxed);
+            meter[(size_t) u].store (juce::jmax (meter[(size_t) u].load (std::memory_order_relaxed), v), std::memory_order_relaxed);
+        };
+        measure (peakIn, meterIn, l < numIn ? in[l] : nullptr, r < numIn ? in[r] : nullptr);
         auto passThrough = [&]
         {
             for (int c : { l, r })
@@ -212,6 +233,7 @@ void Host::audioDeviceIOCallbackWithContext (const float* const* in, int numIn,
         if (! sl.isLocked() || slot.plugin == nullptr)
         {
             passThrough();
+            measure (peakOut, meterOut, out[l], out[r]);
             continue;
         }
 
@@ -240,14 +262,91 @@ void Host::audioDeviceIOCallbackWithContext (const float* const* in, int numIn,
 
         for (int c = 0; c < 2; ++c)
             juce::FloatVectorOperations::copy (out[l + c], block.getReadPointer (c), numSamples);
+        measure (peakOut, meterOut, out[l], out[r]);
     }
 
     for (int c = channels; c < numOut; ++c)
         juce::FloatVectorOperations::clear (out[c], numSamples);
 }
 
+void Host::handleIncomingMidiMessage (juce::MidiInput*, const juce::MidiMessage& message)
+{
+    static const juce::uint8 reset[] = { 0x7D, 0x47, 0x43, 0x52 }; // F0 7D 'G' 'C' 'R' F7
+    if (! message.isSysEx() || message.getSysExDataSize() != (int) sizeof reset
+        || std::memcmp (message.getSysExData(), reset, sizeof reset) != 0)
+        return;
+    juce::MessageManager::callAsync ([this] { relaunch(); });
+}
+
+void Host::relaunch()
+{
+    if (relaunching)
+        return;
+    relaunching = true;
+    save();
+    // a new copy once this one has gone and the core's gadget is back: cmd waits ~6 s, then starts it
+    const auto exe = juce::File::getSpecialLocation (juce::File::currentExecutableFile).getFullPathName();
+    juce::ChildProcess starter;
+    starter.start ("cmd.exe /c ping -n 7 127.0.0.1 >nul & start \"\" \"" + exe + "\"", 0);
+    juce::JUCEApplication::getInstance()->systemRequestedQuit();
+}
+
+void Host::log (const juce::String& line)
+{
+    auto file = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
+                    .getChildFile ("StardustHost").getChildFile ("host.log");
+    if (file.getSize() > 2 * 1024 * 1024)
+        file.moveFileTo (file.withFileExtension ("old.log"));
+    file.appendText (juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H:%M:%S ") + line + "\r\n", false, false, nullptr);
+}
+
 void Host::timerCallback()
 {
+    // the log: the device and its channels when they change, then levels every two seconds
+    if (auto* device = devices.getCurrentAudioDevice())
+    {
+        const auto ins = device->getInputChannelNames(), outs = device->getOutputChannelNames();
+        const auto activeIn = device->getActiveInputChannels(), activeOut = device->getActiveOutputChannels();
+        juce::StringArray usedIn, usedOut;
+        for (int c = 0; c < ins.size(); ++c) if (activeIn[c]) usedIn.add (ins[c]);
+        for (int c = 0; c < outs.size(); ++c) if (activeOut[c]) usedOut.add (outs[c]);
+        const auto seen = device->getTypeName() + ": " + device->getName() + " @ " + juce::String (device->getCurrentSampleRate())
+                          + " Hz, " + juce::String (device->getCurrentBufferSizeSamples()) + " smp | IN " + usedIn.joinIntoString (", ")
+                          + " | OUT " + usedOut.joinIntoString (", ");
+        if (seen != deviceSeen)
+        {
+            deviceSeen = seen;
+            log ("device " + seen);
+        }
+        juce::String levels = "callbacks " + juce::String ((juce::int64) callbacks.load (std::memory_order_relaxed));
+        for (int u = 0; u < units; ++u)
+        {
+            const auto db = [] (float v) { return v > 1.0e-6f ? juce::String (juce::Decibels::gainToDecibels (v), 1) : juce::String ("-inf"); };
+            levels << "  U" << (u + 1) << " in " << db (peakIn[(size_t) u].exchange (0.0f)) << " out " << db (peakOut[(size_t) u].exchange (0.0f));
+        }
+        log (levels);
+    }
+    else if (deviceSeen.isNotEmpty())
+    {
+        deviceSeen = {};
+        log ("device none");
+    }
+
+    // the watchdog: an open device whose callbacks have stopped for two checks (~4 s) is
+    // closed and opened again
+    if (auto* device = devices.getCurrentAudioDevice(); device != nullptr && device->isPlaying())
+    {
+        const auto now = callbacks.load (std::memory_order_relaxed);
+        stalledChecks = now == callbacksSeen ? stalledChecks + 1 : 0;
+        callbacksSeen = now;
+        if (stalledChecks >= 2)
+        {
+            stalledChecks = 0;
+            devices.closeAudioDevice();
+            devices.restartLastAudioDevice();
+        }
+    }
+
     // Enable every MIDI input once, including ones that show up later (the
     // core's USB MIDI comes and goes with the cable). A port the user turns
     // off in AUDIO SETUP stays off.

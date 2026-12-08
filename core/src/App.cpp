@@ -379,6 +379,7 @@ bool App::init()
     settingsView.setTascam(&tascam);
     network = std::make_unique<Network>(engine, prefs, transport, grabber);
     settingsView.setNetwork(network.get());
+    settingsView.setExternal(&externalFx);
     transportBar.setNetwork(network.get());
     devices.start();
     transportBar.setDevices(&devices);

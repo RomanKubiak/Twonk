@@ -1,4 +1,6 @@
 #include "SettingsView.hpp"
+
+#include "ExternalFx.hpp"
 #include "Widgets/Keyboard.hpp"
 
 #include "Tascam.hpp"
@@ -252,6 +254,30 @@ void SettingsView::drawAudio(ImVec2 pos, float width)
                       engine.outputLatencySeconds() * 1000.0, engine.outputLatencySeconds() * 2000.0);
         note(at, width, lat);
         note(at, width, "Smaller buffers cost more CPU; 96 kHz about twice the CPU of 48 kHz.");
+    }
+
+    // the outboard Stardust: how the link to the effects host stands, and RESET - the host told
+    // (SysEx) to restart, then the core's USB gadget restarted
+    if (external) {
+        const float labelW = Theme::px(150.0f), rowH = Theme::px(40.0f), resetW = Theme::px(120.0f);
+        widgets::textLeft(at, ImVec2(at.x + labelW, at.y + rowH), "STARDUST", Theme::px(13.0f), Theme::ink(Theme::labelAlpha));
+        char state[128];
+        if (external->resetting())
+            std::snprintf(state, sizeof state, "RESETTING - THE HOST RESTARTS, THEN THE LINK COMES BACK");
+        else
+            std::snprintf(state, sizeof state, "AUDIO %s   MIDI %s",
+                          !external->audioLinked() ? (external->inUse() ? "NOT LINKED" : "IDLE (NO STARDUST INSERT PLAYING)")
+                          : external->streaming() ? (external->units() == 1 ? "STREAMING, 1 UNIT" : external->units() == 4 ? "STREAMING, 4 UNITS" : "STREAMING")
+                                                  : "OPEN, BUT THE HOST SENDS NOTHING",
+                          external->midiLinked() ? "LINKED" : "NOT LINKED");
+        const bool trouble = external->inUse() && !(external->streaming() && external->midiLinked());
+        widgets::textLeft(ImVec2(at.x + labelW, at.y), ImVec2(at.x + width - resetW - Theme::px(12.0f), at.y + rowH), state, Theme::px(13.0f),
+                          trouble ? IM_COL32(226, 58, 40, 255) : Theme::ink(Theme::textAlpha));
+        ImGui::SetCursorScreenPos(ImVec2(at.x + width - resetW, at.y + Theme::px(2.0f)));
+        if (widgets::button("stardustreset", "RESET", ImVec2(resetW, rowH - Theme::px(4.0f)), false, external->resetting()))
+            external->reset();
+        at.y += rowH + Theme::px(4.0f);
+        note(at, width, "RESET restarts the effects host on the laptop and the core's USB link to it; about ten seconds without the Stardust.");
     }
 
     // the input channels in pairs, as cards: what each pair is on the interface, STEREO (one

@@ -36,6 +36,15 @@ public:
     void setCc(int unit, int cc, int value);
 
     bool audioLinked() const;   ///< @brief Whether the gadget card is open and running.
+    /// @brief Whether audio is moving: the host has clocked the card in the last second (an
+    ///        open card the host has stopped streaming carries nothing either way).
+    bool streaming() const;
+    /// @brief Start the link over: tell the host to restart (a SysEx, F0 7D 47 43 52 F7, on the
+    ///        MIDI port while it is still there), then restart the core's USB gadget; the card
+    ///        and the port are found again, and every CC resent, once the host is back. Control
+    ///        thread; returns at once (the gadget restarts in the background).
+    void reset();
+    bool resetting() const;     ///< @brief Whether a @ref reset is still under way.
     bool midiLinked() const;    ///< @brief Whether the gadget's MIDI port is open.
     int units() const;          ///< @brief Units the open card carries (0 while it is closed).
     bool inUse() const;         ///< @brief Whether a slot has used any unit in the last second.
