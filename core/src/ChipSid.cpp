@@ -222,6 +222,12 @@ private:
         reg(i * 7 + 6, (k(i, vS) << 4) | k(i, vR));
         reg(i * 7 + 4, controlBits(i));
     }
+    bool resting() const override
+    {
+        for (int i = 0; i < 3; ++i)
+            if (voice[static_cast<std::size_t>(i)].gate || sid.envelopeLevel(i) != 0) return false;
+        return true;
+    }
     void stop(int i)
     {
         voice[static_cast<std::size_t>(i)].gate = false;

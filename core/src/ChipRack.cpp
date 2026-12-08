@@ -1,6 +1,8 @@
 #include "ChipRack.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdio>
 
 ChipRack::ChipRack()
 {
@@ -120,6 +122,7 @@ bool ChipRack::render(int slot, float* left, float* right, unsigned int frames, 
         }
         s.appliedGeneration = gen;
         s.fresh = false;
+        s.quietFrames = 0;   // a knob may make it sound: listen again
     }
 
     // the notes that came in
@@ -131,9 +134,18 @@ bool ChipRack::render(int slot, float* left, float* right, unsigned int frames, 
             s.queue.clear();
         }
     }
+    // steady for a second with no key down and nothing due this block: the emulation rests,
+    // holding the level it sat at (an emulated chip often idles at a DC offset), until a note or
+    // a knob wakes it. A cycle-exact chip costs a good share of a core even when it is silent.
+    const std::uint64_t blockEnd = blockStart + frames;
+    if (s.quietFrames >= static_cast<unsigned int>(rate) &&
+        std::none_of(s.taken.begin(), s.taken.end(), [=](const Event& e) { return e.at == 0 || e.at < blockEnd; })) {
+        std::fill(left, left + frames, s.holdLeft);
+        std::fill(right, right + frames, s.holdRight);
+        return true;
+    }
     // this block's in frame order, the chip rendered up to each one's sample
     std::stable_sort(s.taken.begin(), s.taken.end(), [](const Event& a, const Event& b) { return a.at < b.at; });
-    const std::uint64_t blockEnd = blockStart + frames;
     unsigned int done = 0;
     std::size_t used = 0;
     for (; used < s.taken.size(); ++used) {
@@ -153,5 +165,35 @@ bool ChipRack::render(int slot, float* left, float* right, unsigned int frames, 
     int on = 0;
     for (int k : s.voiceKey) on += k >= 0;
     s.sounding.store(on, std::memory_order_relaxed);
+    float loudest = 0.0f, lowL = left[0], highL = left[0], lowR = right[0], highR = right[0];
+    for (unsigned int i = 0; i < frames; ++i) {
+        loudest = std::max({loudest, std::fabs(left[i]), std::fabs(right[i])});
+        lowL = std::min(lowL, left[i]); highL = std::max(highL, left[i]);
+        lowR = std::min(lowR, right[i]); highR = std::max(highR, right[i]);
+    }
+    const float range = std::max(highL - lowL, highR - lowR);
+    if (loudest > s.peak.load(std::memory_order_relaxed)) s.peak.store(loudest, std::memory_order_relaxed);
+    if (range > s.swing.load(std::memory_order_relaxed)) s.swing.store(range, std::memory_order_relaxed);
+    const bool quiet = frames > 0 && on == 0 && (range < 2.0e-5f || s.chip->resting());
+    if (quiet) {
+        s.holdLeft = left[frames - 1];
+        s.holdRight = right[frames - 1];
+    }
+    s.quietFrames = quiet ? std::min(s.quietFrames + frames, 1u << 30) : 0u;
     return true;
+}
+
+std::string ChipRack::idleReport()
+{
+    std::string out;
+    for (int i = 0; i < slots; ++i) {
+        Slot& s = rack[static_cast<std::size_t>(i)];
+        const int type = s.type.load(std::memory_order_relaxed);
+        if (type == 0) continue;
+        char part[128];
+        std::snprintf(part, sizeof part, " %d:t%d on %d peak %.2g swing %.2g%s", i + 1, type, s.sounding.load(std::memory_order_relaxed),
+                      static_cast<double>(s.peak.exchange(0.0f)), static_cast<double>(s.swing.exchange(0.0f)), s.quietFrames >= static_cast<unsigned int>(rate) ? " rest" : "");
+        out += part;
+    }
+    return out;
 }

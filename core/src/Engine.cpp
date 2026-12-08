@@ -84,7 +84,7 @@ void flushDenormals()
 
 /// @brief Time spent in each stage of the audio callbacks, for the load report.
 struct StageClock {
-    static constexpr int count = 10;
+    static constexpr int count = 16;
     std::array<std::atomic<std::uint64_t>, count> nanos{};  ///< Accumulated per stage.
     std::atomic<std::uint64_t> framesSeen{0};                ///< Playback frames over the same time.
     using Clock = std::chrono::steady_clock;
@@ -465,6 +465,7 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
         std::copy_n(impl->tb303Buffer.data(), n, impl->tb303Right.data());
         impl->mixer.addTrack(ChannelMixer::tb303Track(v), impl->tb303Left.data(), impl->tb303Right.data(), n, out, channels);
     }
+    clock.lap(4);  // acid (the 303s)
     // the looper's racks, each through its own mixer track
     for (int r = 0; r < Looper::maxRacks; ++r) {
         if (!impl->looper.rackActive(r))
@@ -473,12 +474,14 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
         impl->looper.render(r, impl->loopLeft.data(), impl->loopRight.data(), n);
         impl->mixer.addTrack(ChannelMixer::loopTrack(r), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
     }
+    clock.lap(5);  // loops
     // the CHIP slots, each through its own mixer track
     for (int s = 0; s < ChipRack::slots; ++s) {
         const ma_uint32 n = std::min<ma_uint32>(frameCount, static_cast<ma_uint32>(impl->loopLeft.size()));
         if (impl->chips.render(s, impl->loopLeft.data(), impl->loopRight.data(), n, blockStart))
             impl->mixer.addTrack(ChannelMixer::chipTrack(s), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
     }
+    clock.lap(6);  // chip
     // the drones, each through its mixer track, as their thread rendered them
     impl->droneWorker.join();
     for (int i = 0; i < Engine::droneCount; ++i) {
@@ -487,6 +490,7 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
             impl->mixer.addTrack(ChannelMixer::droneTrack(i), impl->droneWorker.left[k].data(), impl->droneWorker.right[k].data(),
                                  impl->droneWorker.frames, out, channels);
     }
+    clock.lap(7);  // drones
     // the SWARM drone through the drones' second track (eight oscillators and a ladder: here, not on the drones' core)
     {
         const ma_uint32 n = std::min<ma_uint32>(frameCount, static_cast<ma_uint32>(impl->loopLeft.size()));
@@ -508,6 +512,7 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
         if (impl->wasp.render(impl->loopLeft.data(), impl->loopRight.data(), n))   // and the Wasp
             impl->mixer.addTrack(ChannelMixer::waspTrack(), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
     }
+    clock.lap(8);  // synths
     // the audio inputs: a strip per channel, or per linked pair, each through its mixer track
     {
         const int inputs = impl->mixer.inputChannels();
@@ -523,8 +528,9 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
             impl->mixer.addTrack(ChannelMixer::inputTrack(c), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
         }
     }
+    clock.lap(9);  // input strips
     impl->mixer.endBlock(out, frameCount, channels);    // the send buses
-    clock.lap(4);  // buses
+    clock.lap(10);  // buses
     impl->mixer.processMaster(out, frameCount, channels);
     // the looper hears the input and the output, just made, and moves its beat clock on
     {   // a strip as the source comes in where the input's does
@@ -535,13 +541,13 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
     impl->looper.endBlock(frameCount, blockStart);
     for (auto& t : impl->taps)   // the loop recorder, the streamer
         if (MasterTap* tap = t.load(std::memory_order_acquire)) tap->push(out, frameCount, static_cast<std::int64_t>(blockStart), device->sampleRate);
-    clock.lap(5);  // master
+    clock.lap(11);  // master
     impl->analysis.process(out, frameCount, channels);  // levels for the visualizer
-    clock.lap(6);  // analysis
+    clock.lap(12);  // analysis
     impl->outputMeter.process(out, channels > 1 ? out + 1 : out, frameCount, channels);
-    clock.lap(7);  // meter
+    clock.lap(13);  // meter
     impl->outputLoudness.process(out, frameCount);
-    clock.lap(8);  // loudness
+    clock.lap(14);  // loudness
     // the outputs: the master on the MAIN pair and the HEADPHONES pair, the direct outs added
     {
         const std::size_t dc = deviceChannels;
@@ -1165,9 +1171,9 @@ std::string Engine::loadReport()
         std::snprintf(head, sizeof head, "%.1f%% =", total);
         return head + out;
     };
-    static constexpr const char* playback[] = {"events", "input", "sampler", "drums", "buses", "master", "analysis", "meter", "loudness"};
+    static constexpr const char* playback[] = {"events", "input", "sampler", "drums", "acid", "loops", "chip", "drones", "synths", "strips", "buses", "master", "analysis", "meter", "loudness"};
     static constexpr const char* captureNames[] = {"fx+ring", "meter", "loudness"};
-    return "audio " + report(impl->stages, playback, 9) + "  |  input " + report(impl->captureStages, captureNames, 3);
+    return "audio " + report(impl->stages, playback, 15) + "  |  input " + report(impl->captureStages, captureNames, 3) + "  |  chips" + impl->chips.idleReport();
 }
 
 uint64_t Engine::framesRendered() const

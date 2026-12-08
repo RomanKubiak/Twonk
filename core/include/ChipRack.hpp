@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <string>
 #include <vector>
 
 /// @file ChipRack.hpp
@@ -53,6 +54,8 @@ public:
 
     /// @brief How many of its voices @p slot is sounding (for the screen).
     int sounding(int slot) const;
+    /// @brief For the load report: each loaded slot's type, keys down, loudest sample lately, resting or not.
+    std::string idleReport();
 
 private:
     struct Event {
@@ -75,6 +78,10 @@ private:
         std::uint32_t age = 0;
         std::atomic<int> sounding{0};
         std::vector<Event> taken;            ///< the queue, swapped out by the audio thread
+        std::atomic<float> peak{0.0f};       ///< loudest sample since the last report
+        std::atomic<float> swing{0.0f};      ///< widest range within a block since the last report
+        float holdLeft = 0.0f, holdRight = 0.0f;   ///< the level a resting chip sits at (DC, often)
+        unsigned int quietFrames = 0;        ///< frames the chip has been steady with no key down (audio thread)
     };
     void start(Slot& slot, int key, int velocity);
     void stop(Slot& slot, int key);

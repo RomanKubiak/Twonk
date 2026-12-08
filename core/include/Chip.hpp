@@ -77,6 +77,9 @@ public:
     virtual void noteOff(int voice) = 0;
     /// @brief Render @p frames into @p left and @p right (overwritten).
     virtual void render(float* left, float* right, unsigned int frames) = 0;
+    /// @brief Whether every voice has died away, though the output may still move a little (an
+    ///        idle chip's offset through a filter that an LFO sweeps): the rack may stop rendering.
+    virtual bool resting() const { return false; }
 
     // --- a whole machine with a front panel of its own (the ESQ-1) ------------------------
     /// @brief What its display shows: two rows of 40, and which characters are underlined.

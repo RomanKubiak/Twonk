@@ -695,6 +695,14 @@ void App::drawFrame()
                         static_cast<double>(uiNanos) * 1e-9 / seconds * 100.0, static_cast<double>(uiFrames) / seconds,
                         static_cast<double>(submitNanos) * 1e-9 / seconds * 100.0,
                         static_cast<long long>(uiFrames > 0 ? vertices / uiFrames : 0), engine.loadReport().c_str());
+            std::string events;
+            for (const auto& [type, count] : eventCounts) {
+                char part[32];
+                std::snprintf(part, sizeof part, " 0x%x:%d", type, count);
+                events += part;
+            }
+            std::printf("events:%s\n", events.c_str());
+            eventCounts.clear();
             uiNanos = 0;
             submitNanos = 0;
             vertices = 0;
@@ -3075,6 +3083,7 @@ int App::run()
         SDL_Event event;
         bool input = false;
         while (SDL_PollEvent(&event)) {
+            if (profiling) ++eventCounts[event.type];
             handleEvent(event);
             input = true;
         }
@@ -3083,8 +3092,17 @@ int App::run()
         const auto now = std::chrono::steady_clock::now();
         if (input || primaryFinger >= 0)
             lastInput = now;
-        if (!screenshot && frame % 2 == 1 && now - lastInput > std::chrono::seconds(1)) {
+        // Stopped as well: only the meters move, and a frame every ~40 ms is plenty (the UI
+        // costs a good share of a core at full rate). A touch still wakes it at once.
+        if (!screenshot && !transport.isPlaying() && now - lastInput > std::chrono::seconds(1)) {
+            if (SDL_WaitEventTimeout(&event, 40)) {
+                if (profiling) ++eventCounts[event.type];
+                handleEvent(event);
+                lastInput = std::chrono::steady_clock::now();
+            }
+        } else if (!screenshot && frame % 2 == 1 && now - lastInput > std::chrono::seconds(1)) {
             if (SDL_WaitEventTimeout(&event, 16)) {
+                if (profiling) ++eventCounts[event.type];
                 handleEvent(event);
                 lastInput = std::chrono::steady_clock::now();
             } else {

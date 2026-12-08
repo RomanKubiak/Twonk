@@ -209,6 +209,11 @@ public:
     ChipModel getChipModel() const { return model; }
 
     /**
+     * Envelope level of voice @p v (0-2); groovecan: to tell when the chip has gone quiet.
+     */
+    uint8_t envelopeLevel(int v) const { return voice[v].envelope()->output(); }
+
+    /**
      * Set combined waveforms strength.
      *
      * @param cws strength of combined waveforms

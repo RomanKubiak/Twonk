@@ -250,6 +250,7 @@ private:
     bool profiling = false;                 ///< GROOVECAN_PROFILE set: print the load every 10 s.
     std::int64_t uiNanos = 0;               ///< UI time since the last report.
     int uiFrames = 0;                       ///< Frames since the last report.
+    std::map<unsigned int, int> eventCounts;   ///< SDL events by type since the last report (profiling).
     std::int64_t submitNanos = 0;           ///< ... of it, handing the frame to the renderer.
     std::int64_t vertices = 0;              ///< Vertices drawn since the last report.
     std::chrono::steady_clock::time_point profileStart, nextProfile;  ///< Report period.
