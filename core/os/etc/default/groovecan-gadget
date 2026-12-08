@@ -1,0 +1,5 @@
+# The core's USB gadget (groovecan-gadget): the sound card the Stardust host sees.
+# uac2: 32-bit, Windows 10 (1703+) / macOS / Linux.  uac1: 16-bit, for Windows 7.
+GADGET_AUDIO=uac2
+# channels each way; every stereo pair is one Stardust unit (8 = four units)
+GADGET_CHANNELS=8

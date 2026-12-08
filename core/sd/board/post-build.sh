@@ -22,6 +22,7 @@ enable() {   # enable UNIT for TARGET (a .wants symlink, as systemctl enable wou
 install -D -m 644 "$CORE/groovecan.service" "$UNITS/groovecan.service"
 install -D -m 644 "$OS/etc/systemd/system/groovecan-gadget.service" "$UNITS/groovecan-gadget.service"
 install -D -m 755 "$OS/usr/local/sbin/groovecan-gadget" "$T/usr/local/sbin/groovecan-gadget"
+install -D -m 644 "$OS/etc/default/groovecan-gadget" "$T/etc/default/groovecan-gadget"
 install -D -m 755 "$OS/usr/local/sbin/zero-reset" "$T/usr/local/sbin/zero-reset"
 chmod 755 "$T/usr/local/sbin/groovecan-growfs"
 install -D -m 644 "$OS/etc/asound.conf" "$T/etc/asound.conf"

@@ -1,14 +1,29 @@
 #!/usr/bin/env bash
-# The core as a USB device on the Pi 4's USB-C port: a stereo sound card both ways and a MIDI
-# port, for the host on the other end (the Stardust stick) - the digital send/return path.
+# The core as a USB device on the Pi 4's USB-C port: a sound card both ways and a MIDI port, for
+# the host on the other end (the Stardust host) - the digital send/return path. Each stereo pair
+# of the card is one Stardust unit.
 #
 #   groovecan-gadget up      build the gadget in configfs and attach it
 #   groovecan-gadget down    detach and take it apart
 #
 # Needs dtoverlay=dwc2,dr_mode=peripheral in config.txt ([pi4]). On the core it shows up as an
-# ALSA card "UAC2Gadget" (capture = what the host plays, playback = what the host records)
-# and a raw MIDI port "f_midi".
+# ALSA card "UAC2Gadget" or "UAC1Gadget" (capture = what the host plays, playback = what the
+# host records) and a raw MIDI port "f_midi".
+#
+# /etc/default/groovecan-gadget may set
+#   GADGET_AUDIO=uac2     USB Audio Class 2 (default): 32-bit; Windows 10 (1703+), macOS, Linux
+#   GADGET_AUDIO=uac1     USB Audio Class 1: 16-bit (8 channels at 32-bit do not fit a UAC1
+#                         packet); for Windows 7, which has no UAC2 driver
+#   GADGET_CHANNELS=8     channels each way: 2 (one unit) .. 8 (four units, the default)
 set -euo pipefail
+
+GADGET_AUDIO=uac2
+GADGET_CHANNELS=8
+[ -r /etc/default/groovecan-gadget ] && . /etc/default/groovecan-gadget
+case "$GADGET_AUDIO" in uac1|uac2) ;; *) echo "groovecan-gadget: GADGET_AUDIO=$GADGET_AUDIO?" >&2; exit 1 ;; esac
+case "$GADGET_CHANNELS" in 2|4|6|8) ;; *) echo "groovecan-gadget: GADGET_CHANNELS=$GADGET_CHANNELS?" >&2; exit 1 ;; esac
+CHMASK=$(( (1 << GADGET_CHANNELS) - 1 ))
+SSIZE=4; [ "$GADGET_AUDIO" = uac1 ] && SSIZE=2
 
 G=/sys/kernel/config/usb_gadget/groovecan
 
@@ -37,16 +52,16 @@ up() {
     echo "groovecan core" > strings/0x409/product
     tr -d '\0' < /proc/device-tree/serial-number > strings/0x409/serialnumber 2>/dev/null || echo 0 > strings/0x409/serialnumber
 
-    # audio: stereo, 48 kHz, 32-bit both ways; no volume or mute controls, so the host cannot
-    # quietly turn the send down
-    mkdir -p functions/uac2.usb0
-    local a=functions/uac2.usb0
-    echo 3 > $a/c_chmask
+    # audio: GADGET_CHANNELS at 48 kHz both ways; no volume or mute controls, so the host
+    # cannot quietly turn the send down
+    local a=functions/$GADGET_AUDIO.usb0
+    mkdir -p $a
+    echo $CHMASK > $a/c_chmask
     echo 48000 > $a/c_srate
-    echo 4 > $a/c_ssize
-    echo 3 > $a/p_chmask
+    echo $SSIZE > $a/c_ssize
+    echo $CHMASK > $a/p_chmask
     echo 48000 > $a/p_srate
-    echo 4 > $a/p_ssize
+    echo $SSIZE > $a/p_ssize
     opt $a/c_volume_present 0
     opt $a/c_mute_present 0
     opt $a/p_volume_present 0
@@ -63,20 +78,20 @@ up() {
     echo "audio + midi" > configs/c.1/strings/0x409/configuration
     echo 0x80 > configs/c.1/bmAttributes   # bus powered, as far as the host knows
     echo 100 > configs/c.1/MaxPower         # mA asked of the host
-    ln -s functions/uac2.usb0 configs/c.1/
+    ln -s $a configs/c.1/
     ln -s functions/midi.usb0 configs/c.1/
 
     ls /sys/class/udc | head -1 > UDC
-    echo "groovecan-gadget: attached to $(cat UDC)"
+    echo "groovecan-gadget: $GADGET_AUDIO, $GADGET_CHANNELS channels each way, attached to $(cat UDC)"
 }
 
 down() {
     [ -d "$G" ] || return 0
     cd "$G"
     echo "" > UDC 2>/dev/null || true
-    rm -f configs/c.1/uac2.usb0 configs/c.1/midi.usb0
+    rm -f configs/c.1/uac2.usb0 configs/c.1/uac1.usb0 configs/c.1/midi.usb0
     rmdir configs/c.1/strings/0x409 configs/c.1 2>/dev/null || true
-    rmdir functions/uac2.usb0 functions/midi.usb0 2>/dev/null || true
+    rmdir functions/uac2.usb0 functions/uac1.usb0 functions/midi.usb0 2>/dev/null || true
     rmdir strings/0x409 2>/dev/null || true
     cd /
     rmdir "$G"

@@ -28,7 +28,8 @@ enum EqParam { eqLow, eqMid, eqMidFreq, eqHigh, eqLowCut, eqHighCut };
 enum CompParam { compThreshold, compRatio, compAttack, compRelease, compMakeup, compMix };
 enum DriveParam { driveModel, driveAmount, driveTone, driveLevel, driveMix, driveGate, driveLoCut, driveHiCut };
 enum ReverbParam { reverbDecay, reverbDamp, reverbPredelay, reverbSize, reverbMod, reverbMix };
-enum StardustParam { stardustSend, stardustReturn };
+enum StardustParam { stardustSend, stardustReturn, stardustUnit };
+constexpr const char* stardustUnitNames[] = {"UNIT 1", "UNIT 2", "UNIT 3", "UNIT 4"};
 enum BbdParam { bbdTime, bbdStages, bbdRate, bbdDepth, bbdFeedback, bbdMix, bbdSpread, bbdTone, bbdAge, bbdDrive };
 constexpr const char* bbdStageNames[] = {"256", "512", "1024", "2048", "4096"};
 constexpr int bbdStageCount = 5;
@@ -157,11 +158,13 @@ const std::array<TypeInfo, typeCount>& types()
             {"DECAY", 0.6f, 0, nullptr}, {"DAMP", 0.4f, 0, nullptr}, {"PREDELAY", 0.1f, 0, nullptr},
             {"SIZE", 0.8f, 0, nullptr}, {"MOD", 0.3f, 0, nullptr}, {"MIX", 0.3f, 0, nullptr},
         }};
-        // the outboard Stardust on the effects stick; its own 22 values are global (stardust.*)
+        // the outboard Stardust on the effects host: one of its units (a stereo pair of the USB
+        // card each), whose own 22 values are global (stardust.* for unit 1, stardust.N.* after)
         t[stardust].name = "STARDUST";
-        t[stardust].paramCount = 2;
+        t[stardust].paramCount = 3;
         t[stardust].params = {{
-            {"SEND", 2.0f / 3.0f, 0, nullptr}, {"RETURN", 2.0f / 3.0f, 0, nullptr}, {}, {}, {}, {},
+            {"SEND", 2.0f / 3.0f, 0, nullptr}, {"RETURN", 2.0f / 3.0f, 0, nullptr},
+            {"UNIT", optionValue(0, stardustUnits), stardustUnits, stardustUnitNames}, {}, {}, {},
         }};
         // the bucket brigade: a chorus as it starts, a flanger with FEEDBACK and a short TIME, an
         // echo with a long one - on few STAGES it goes dark and gritty, as the chips do
@@ -1012,8 +1015,8 @@ void Slot::process(float* left, float* right, unsigned int frames)
         // out to the effects stick and back; without the link the signal passes untouched
         const ExternalHook hook = externalHook.load(std::memory_order_acquire);
         if (hook)
-            hook(externalContext.load(std::memory_order_acquire), this, left, right, frames, externalGain(p(stardustSend)),
-                 externalGain(p(stardustReturn)));
+            hook(externalContext.load(std::memory_order_acquire), this, optionIndex(p(stardustUnit), stardustUnits), left, right,
+                 frames, externalGain(p(stardustSend)), externalGain(p(stardustReturn)));
         return;
     }
     if (active == alienator) {

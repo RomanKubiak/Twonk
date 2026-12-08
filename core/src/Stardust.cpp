@@ -53,6 +53,12 @@ const Param& param(int index)
     return table[static_cast<std::size_t>(std::clamp(index, 0, paramCount - 1))].param;
 }
 
+std::string paramId(int unit, int index)
+{
+    return unit <= 0 ? std::string("stardust.") + param(index).key
+                     : "stardust." + std::to_string(unit + 1) + "." + param(index).key;
+}
+
 const char* groupName(int group)
 {
     static constexpr const char* names[groupCount] = {"BASS ENHANCER", "STEREO ENHANCER", "MULTIBAND COMPRESSOR",

@@ -30,10 +30,13 @@ constexpr int paramsPerSlot = 12;  ///< Values every slot has, whatever its type
 /// @brief The effect types. Stored in sessions by number, so new ones go at the end.
 enum Type : int { none, ladder, eq, comp, drive, reverb, stardust, vacmod, bbd, tube2k2m, spring, alienator, typeCount };
 
+constexpr int stardustUnits = 4;   ///< Stardust units on the effects host a @ref stardust slot can pick.
+
 /// @brief How a @ref stardust slot reaches the outboard effect: set by whoever owns the link
-///        (ExternalFx), so this file needs none of it. It processes the block in place and
-///        returns false when it did nothing (no link, or another slot holds the effect).
-using ExternalHook = bool (*)(void* context, const void* owner, float* left, float* right, unsigned int frames,
+///        (ExternalFx), so this file needs none of it. It processes the block in place through
+///        unit @p unit (0 .. stardustUnits-1) and returns false when it did nothing (no link, the
+///        host has no such unit, or another slot holds that unit).
+using ExternalHook = bool (*)(void* context, const void* owner, int unit, float* left, float* right, unsigned int frames,
                               float send, float ret);
 /// @brief The transport for this audio block, for the effects that keep time (the ALIENATOR's
 ///        rhythm). The audio thread, before the slots run.

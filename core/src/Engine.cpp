@@ -744,7 +744,7 @@ double Engine::outputLatencySeconds() const { return impl->outputLatency.load(st
 ///        opens it itself, only while a STARDUST insert uses it.
 static bool isGadget(const ma_device_info& info)
 {
-    return std::strstr(info.name, "UAC2") != nullptr;
+    return std::strstr(info.name, "_Gadget") != nullptr;   // UAC2_Gadget or UAC1_Gadget
 }
 
 /// @brief Open a device on the card itself (ALSA hw: rather than the shared dmix / dsnoop,

@@ -21,7 +21,8 @@
 namespace {
 
 constexpr int ccCount = 22;
-constexpr const char* audioName = "UAC2";     ///< The gadget card, as ALSA names it ("UAC2_Gadget").
+constexpr int unitCount = fx::stardustUnits;   ///< Stardust units: a stereo pair of the card each.
+constexpr const char* audioName = "_Gadget";  ///< The gadget card, as ALSA names it ("UAC2_Gadget", "UAC1_Gadget").
 constexpr const char* midiName = "f_midi";    ///< The gadget's MIDI port.
 constexpr std::int64_t ownerHoldMs = 300;     ///< A slot keeps the effect this long after its last block.
 constexpr std::int64_t idleCloseMs = 10000;   ///< The card is closed after this long unused.
@@ -93,6 +94,15 @@ struct Ring {
 
 }  // namespace
 
+/// @brief One Stardust on the host: a stereo pair of the card, its rings and who uses it.
+struct Unit {
+    Ring toDevice;     ///< engine -> host
+    Ring fromDevice;   ///< host -> engine
+    bool primed = false;   ///< reader side of fromDevice: enough has arrived to play steadily (engine thread)
+    std::atomic<const void*> owner{nullptr};
+    std::atomic<std::int64_t> lastUse{-1000000};
+};
+
 struct ExternalFx::Impl {
     // audio
     ma_context context{};
@@ -102,21 +112,25 @@ struct ExternalFx::Impl {
     unsigned int openedRate = 0;
     std::int64_t nextAudioTry = 0;
     std::atomic<bool> running{false};
-    Ring toDevice;     ///< engine -> stick
-    Ring fromDevice;   ///< stick -> engine
+    std::atomic<int> units{0};                       ///< units the open card carries (its channels / 2)
+    unsigned int playChannels = 2, captureChannels = 2;
+    std::array<Unit, unitCount> unit;
     std::atomic<unsigned int> engineBlock{256}, deviceBlock{256};
-    bool primed = false;   ///< reader side of fromDevice: enough has arrived to play steadily
 
-    // who has the effect
-    std::atomic<const void*> owner{nullptr};
-    std::atomic<std::int64_t> lastUse{-1000000};
-
-    // MIDI
+    // MIDI: unit N on channel N
     std::unique_ptr<RtMidiOut> midiOut;
     bool midiOpen = false;
     bool midiFailed = false;   ///< RtMidi has failed once already (reported then, not again)
     std::int64_t nextMidiCheck = 0;
-    std::array<int, ccCount> cc{};   ///< last value of each CC, -1 until set
+    std::array<std::array<int, ccCount>, unitCount> cc{};   ///< last value of each CC per unit, -1 until set
+
+    /// @brief When any unit was last used (poll opens the card while one is).
+    std::int64_t lastUse() const
+    {
+        std::int64_t last = -1000000;
+        for (const Unit& u : unit) last = std::max(last, u.lastUse.load(std::memory_order_relaxed));
+        return last;
+    }
 
     /// @brief Frames either ring may hold before it is trimmed: two of both blocks, plus room.
     std::size_t slack() const { return 2u * (engineBlock.load(std::memory_order_relaxed) + deviceBlock.load(std::memory_order_relaxed)) + 256u; }
@@ -126,22 +140,28 @@ struct ExternalFx::Impl {
     void openAudio(unsigned int rate);
     void closeAudio();
     void checkMidi();
-    void sendCc(int index);
+    void sendCc(int u, int index);
 };
 
 void ExternalFx::Impl::callback(ma_device* device, void* output, const void* input, ma_uint32 frames)
 {
     auto* impl = static_cast<Impl*>(device->pUserData);
     impl->deviceBlock.store(frames, std::memory_order_relaxed);
-    // what the stick sends back, for the engine to collect
     const float* in = static_cast<const float*>(input);
-    impl->fromDevice.push(frames, [in](unsigned int i, float& l, float& r) { l = in[2 * i]; r = in[2 * i + 1]; });
-    // what the engine sent, out to the stick; a backlog from the clocks drifting is dropped
     float* out = static_cast<float*>(output);
-    if (impl->toDevice.fill() > frames + impl->slack())
-        impl->toDevice.trim(impl->target());
-    const unsigned int got = impl->toDevice.pop(frames, [out](unsigned int i, float l, float r) { out[2 * i] = l; out[2 * i + 1] = r; });
-    std::fill(out + 2 * got, out + 2 * frames, 0.0f);
+    const unsigned int ic = impl->captureChannels, oc = impl->playChannels;
+    std::fill(out, out + static_cast<std::size_t>(frames) * oc, 0.0f);
+    const int units = impl->units.load(std::memory_order_relaxed);
+    for (int k = 0; k < units; ++k) {
+        Unit& u = impl->unit[static_cast<std::size_t>(k)];
+        const unsigned int a = 2u * static_cast<unsigned int>(k);
+        // what the host sends back on this pair, for the engine to collect
+        u.fromDevice.push(frames, [=](unsigned int i, float& l, float& r) { l = in[i * ic + a]; r = in[i * ic + a + 1]; });
+        // what the engine sent, out on this pair; a backlog from the clocks drifting is dropped
+        if (u.toDevice.fill() > frames + impl->slack())
+            u.toDevice.trim(impl->target());
+        u.toDevice.pop(frames, [=](unsigned int i, float l, float r) { out[i * oc + a] = l; out[i * oc + a + 1] = r; });
+    }
 }
 
 void ExternalFx::Impl::openAudio(unsigned int rate)
@@ -172,10 +192,10 @@ void ExternalFx::Impl::openAudio(unsigned int rate)
     ma_device_config config = ma_device_config_init(ma_device_type_duplex);
     config.playback.pDeviceID = &out->id;
     config.playback.format = ma_format_f32;
-    config.playback.channels = 2;
+    config.playback.channels = 0;   // the card's own count: every stereo pair is a unit
     config.capture.pDeviceID = &in->id;
     config.capture.format = ma_format_f32;
-    config.capture.channels = 2;
+    config.capture.channels = 0;
     config.sampleRate = rate;   // miniaudio converts if the engine is not at the gadget's 48 kHz
     config.periodSizeInFrames = 256;
     config.performanceProfile = ma_performance_profile_low_latency;
@@ -186,7 +206,10 @@ void ExternalFx::Impl::openAudio(unsigned int rate)
         return;
     }
     deviceReady = true;
-    primed = false;
+    playChannels = device.playback.channels;
+    captureChannels = device.capture.channels;
+    units.store(std::clamp(static_cast<int>(std::min(playChannels, captureChannels) / 2), 0, unitCount), std::memory_order_relaxed);
+    for (Unit& u : unit) u.primed = false;
     if (ma_device_start(&device) != MA_SUCCESS) {
         std::fprintf(stderr, "stardust: the gadget card would not start\n");
         closeAudio();
@@ -194,7 +217,8 @@ void ExternalFx::Impl::openAudio(unsigned int rate)
     }
     openedRate = rate;
     running.store(true, std::memory_order_release);
-    std::printf("stardust: audio -> %s (%u Hz)\n", device.playback.name, rate);
+    std::printf("stardust: audio -> %s (%u Hz, %u/%u channels: %d unit%s)\n", device.playback.name, rate, playChannels,
+                captureChannels, units.load(), units.load() == 1 ? "" : "s");
 }
 
 void ExternalFx::Impl::closeAudio()
@@ -204,6 +228,7 @@ void ExternalFx::Impl::closeAudio()
         ma_device_uninit(&device);
     deviceReady = false;
     openedRate = 0;
+    units.store(0, std::memory_order_relaxed);
 }
 
 void ExternalFx::Impl::checkMidi()
@@ -224,8 +249,9 @@ void ExternalFx::Impl::checkMidi()
             midiOut->openPort(static_cast<unsigned int>(found), "groovecan stardust");
             midiOpen = true;
             std::printf("stardust: MIDI -> %s\n", midiOut->getPortName(static_cast<unsigned int>(found)).c_str());
-            for (int i = 0; i < ccCount; ++i)   // the session's values win over whatever the stick loaded
-                sendCc(i);
+            for (int u = 0; u < unitCount; ++u)   // the session's values win over whatever the host loaded
+                for (int i = 0; i < ccCount; ++i)
+                    sendCc(u, i);
         }
     } catch (const RtMidiError& error) {
         if (!midiFailed)   // once: without an ALSA sequencer it would say so every check
@@ -236,12 +262,13 @@ void ExternalFx::Impl::checkMidi()
     }
 }
 
-void ExternalFx::Impl::sendCc(int index)
+void ExternalFx::Impl::sendCc(int u, int index)
 {
-    if (!midiOpen || cc[static_cast<std::size_t>(index)] < 0)
+    const int value = cc[static_cast<std::size_t>(u)][static_cast<std::size_t>(index)];
+    if (!midiOpen || value < 0)
         return;
-    const std::vector<unsigned char> message = {0xB0, static_cast<unsigned char>(index + 1),
-                                                static_cast<unsigned char>(cc[static_cast<std::size_t>(index)])};
+    const std::vector<unsigned char> message = {static_cast<unsigned char>(0xB0 | u), static_cast<unsigned char>(index + 1),
+                                                static_cast<unsigned char>(value)};
     try {
         midiOut->sendMessage(&message);
     } catch (const RtMidiError&) {
@@ -251,7 +278,7 @@ void ExternalFx::Impl::sendCc(int index)
 
 ExternalFx::ExternalFx() : impl(std::make_unique<Impl>())
 {
-    impl->cc.fill(-1);
+    for (auto& unit : impl->cc) unit.fill(-1);
     fx::setExternal(&ExternalFx::hook, this);
 }
 
@@ -272,15 +299,16 @@ void ExternalFx::poll(unsigned int engineRate)
     }
 
     // the card is open only while a slot uses the effect
-    const bool wanted = now - impl->lastUse.load(std::memory_order_relaxed) < idleCloseMs && engineRate > 0;
+    const bool wanted = now - impl->lastUse() < idleCloseMs && engineRate > 0;
     const bool host = hostConnected();
     if (impl->deviceReady && !host) {
         // the stick went away: the stream has stalled, and closing it would hang this thread, so
         // it is let go of instead - left open, and a new one opened once the stick is back
         impl->running.store(false, std::memory_order_release);
+        impl->units.store(0, std::memory_order_relaxed);
         impl->deviceReady = false;
         impl->openedRate = 0;
-        std::fprintf(stderr, "stardust: the effects stick is gone; its stream is left behind\n");
+        std::fprintf(stderr, "stardust: the effects host is gone; its stream is left behind\n");
         return;
     }
     if (impl->deviceReady) {
@@ -297,54 +325,64 @@ void ExternalFx::poll(unsigned int engineRate)
     }
 }
 
-void ExternalFx::setCc(int cc, int value)
+void ExternalFx::setCc(int unit, int cc, int value)
 {
-    if (cc < 1 || cc > ccCount)
+    if (unit < 0 || unit >= unitCount || cc < 1 || cc > ccCount)
         return;
     const int clamped = std::clamp(value, 0, 127);
-    if (impl->cc[static_cast<std::size_t>(cc - 1)] == clamped)
+    int& last = impl->cc[static_cast<std::size_t>(unit)][static_cast<std::size_t>(cc - 1)];
+    if (last == clamped)
         return;
-    impl->cc[static_cast<std::size_t>(cc - 1)] = clamped;
-    impl->sendCc(cc - 1);
+    last = clamped;
+    impl->sendCc(unit, cc - 1);
 }
 
 bool ExternalFx::audioLinked() const { return impl->running.load(std::memory_order_acquire); }
 bool ExternalFx::midiLinked() const { return impl->midiOpen; }
-bool ExternalFx::inUse() const { return nowMs() - impl->lastUse.load(std::memory_order_relaxed) < 1000; }
+int ExternalFx::units() const { return impl->running.load(std::memory_order_acquire) ? impl->units.load(std::memory_order_relaxed) : 0; }
+bool ExternalFx::inUse() const { return nowMs() - impl->lastUse() < 1000; }
+bool ExternalFx::inUse(int unit) const
+{
+    return unit >= 0 && unit < unitCount && nowMs() - impl->unit[static_cast<std::size_t>(unit)].lastUse.load(std::memory_order_relaxed) < 1000;
+}
 
-bool ExternalFx::hook(void* context, const void* owner, float* left, float* right, unsigned int frames, float send, float ret)
+bool ExternalFx::hook(void* context, const void* owner, int unit, float* left, float* right, unsigned int frames, float send,
+                      float ret)
 {
     Impl& s = *static_cast<ExternalFx*>(context)->impl;
+    if (unit < 0 || unit >= unitCount)
+        return false;
+    Unit& u = s.unit[static_cast<std::size_t>(unit)];
     const std::int64_t now = nowMs();
-    // one slot at a time: another holds it until it has been left alone for a moment
-    const void* holder = s.owner.load(std::memory_order_acquire);
-    if (holder != owner && now - s.lastUse.load(std::memory_order_relaxed) < ownerHoldMs)
+    // one slot per unit: another holds it until it has been left alone for a moment
+    const void* holder = u.owner.load(std::memory_order_acquire);
+    if (holder != owner && now - u.lastUse.load(std::memory_order_relaxed) < ownerHoldMs)
         return false;
-    s.owner.store(owner, std::memory_order_release);
-    s.lastUse.store(now, std::memory_order_relaxed);   // also asks poll() to open the card
-    if (!s.running.load(std::memory_order_acquire))
-        return false;
+    u.owner.store(owner, std::memory_order_release);
+    u.lastUse.store(now, std::memory_order_relaxed);   // also asks poll() to open the card
+    if (!s.running.load(std::memory_order_acquire) || unit >= s.units.load(std::memory_order_relaxed))
+        return false;   // no link, or the card has too few channels for this unit: the signal passes
 
     s.engineBlock.store(frames, std::memory_order_relaxed);
-    s.toDevice.push(frames, [=](unsigned int i, float& l, float& r) { l = left[i] * send; r = right[i] * send; });
+    u.toDevice.push(frames, [=](unsigned int i, float& l, float& r) { l = left[i] * send; r = right[i] * send; });
 
     // what came back: start once a steady amount has arrived, keep the backlog near that amount
     const std::size_t target = s.target();
-    if (!s.primed) {
-        if (s.fromDevice.fill() < target + frames) {
+    if (!u.primed) {
+        if (u.fromDevice.fill() < target + frames) {
             std::fill(left, left + frames, 0.0f);
             std::fill(right, right + frames, 0.0f);
             return true;
         }
-        s.primed = true;
+        u.primed = true;
     }
-    if (s.fromDevice.fill() > target + frames + s.slack())
-        s.fromDevice.trim(target + frames);
-    const unsigned int got = s.fromDevice.pop(frames, [=](unsigned int i, float l, float r) { left[i] = l * ret; right[i] = r * ret; });
+    if (u.fromDevice.fill() > target + frames + s.slack())
+        u.fromDevice.trim(target + frames);
+    const unsigned int got = u.fromDevice.pop(frames, [=](unsigned int i, float l, float r) { left[i] = l * ret; right[i] = r * ret; });
     if (got < frames) {   // ran dry: silence, and wait for a steady amount again
         std::fill(left + got, left + frames, 0.0f);
         std::fill(right + got, right + frames, 0.0f);
-        s.primed = false;
+        u.primed = false;
     }
     return true;
 }

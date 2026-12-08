@@ -117,8 +117,9 @@ private:
     void drawEffects(ImVec2 pos, ImVec2 size);
     /// @brief Whether any insert of @p owner runs the outboard Stardust.
     bool usesStardust(const std::string& owner) const;
-    /// @brief The Stardust page: the plugin's 22 values in its five sections, and the link's state.
-    void drawStardust(ImVec2 pos, ImVec2 size);
+    /// @brief The Stardust page: a unit's 22 values in its five sections (the units @p owner's
+    ///        inserts use, one at a time), and the link's state.
+    void drawStardust(const std::string& owner, ImVec2 pos, ImVec2 size);
     /// @brief A channel strip page: the EQ (@p stage 0) or compressor (1) of a bus or the master.
     void drawStripStage(const std::string& owner, int stripOwner, int stage, ImVec2 pos, ImVec2 size);
     /// @brief How many insert slots of @p owner to list: up to the last effect, plus one empty slot.
@@ -148,6 +149,8 @@ private:
     std::array<Hold, 2> outputHolds;  ///< Mixdown left/right.
     int fxTarget = -1;          ///< Effects page showing (see @ref openEffects), or -1.
     int fxPage = 0;             ///< Page of a bus's or the mix's effects: inserts, EQ, compressor.
+    int stardustUnit = 0;       ///< The Stardust unit the STARDUST page shows (0-3).
+    std::string stardustOwner;  ///< The strip the STARDUST page last showed (to start on its unit).
     bool wideStrips = false;    ///< This frame's strips are wide enough for the console layout.
     std::vector<bool> expanded;  ///< Each track's console strip shows its EQ and compressor.
     StripPresets* presets = nullptr;   ///< see setPresets

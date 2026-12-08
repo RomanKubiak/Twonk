@@ -93,6 +93,7 @@ put usr/local/sbin/zero-reset /usr/local/sbin/zero-reset
 # the USB-C port as an audio + MIDI device, for the effects host (Pi 4 and later only)
 put etc/systemd/system/groovecan-gadget.service /etc/systemd/system/groovecan-gadget.service
 put usr/local/sbin/groovecan-gadget /usr/local/sbin/groovecan-gadget
+put etc/default/groovecan-gadget /etc/default/groovecan-gadget
 run systemctl daemon-reload
 run systemctl enable groovecan.service groovecan-blemidi.service zero2w-rpiboot.service groovecan-gadget.service
 

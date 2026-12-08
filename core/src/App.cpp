@@ -1738,8 +1738,9 @@ void App::sendToEngine(const Parameter& param)
                                 gate->boolValue(), tie && tie->boolValue());
         break;
     }
-    case ParamRole::stardustCc:
-        externalFx.setCc(index + 1, stardust::ccValue(index, param.value()));
+    case ParamRole::stardustCc:   // index: unit * paramCount + parameter
+        externalFx.setCc(index / stardust::paramCount, index % stardust::paramCount + 1,
+                         stardust::ccValue(index % stardust::paramCount, param.value()));
         break;
     case ParamRole::evolverParam:
         evolverLink.sendParam(index / evolver::spec::paramCount, index % evolver::spec::paramCount, param.intValue());
@@ -2224,17 +2225,21 @@ void App::registerMixerParameters(int tracks)
         }
     }
 
-    // The outboard Stardust: one plugin on the effects stick, so its values are global. They
-    // go out as CC 1-22 and live in the session; the defaults are the stick's own program.
-    for (int i = 0; i < stardust::paramCount; ++i) {
-        const stardust::Param& s = stardust::param(i);
-        const std::string label = std::string(stardust::groupName(s.group)).substr(0, std::string(stardust::groupName(s.group)).find(' ')) + " " + s.label;
-        if (s.options > 0)
-            params.add(std::string("stardust.") + s.key, label, ParamKind::option, 0, static_cast<float>(s.options - 1), 1, s.def,
-                       ParamRole::stardustCc, i, {"OFF", "2 POLE", "4 POLE", "8 POLE"});
-        else
-            params.add(std::string("stardust.") + s.key, label, ParamKind::real, 0, 1, 1.0f / 127.0f, s.def, ParamRole::stardustCc, i);
-    }
+    // The outboard Stardust: up to four units on the effects host, each with global values
+    // (whichever insert uses the unit). They go out as CC 1-22 on the unit's MIDI channel and
+    // live in the session; the defaults are the host's own program.
+    for (int u = 0; u < stardust::unitCount; ++u)
+        for (int i = 0; i < stardust::paramCount; ++i) {
+            const stardust::Param& s = stardust::param(i);
+            const std::string group = stardust::groupName(s.group);
+            const std::string label = (u > 0 ? "U" + std::to_string(u + 1) + " " : std::string()) + group.substr(0, group.find(' ')) + " " + s.label;
+            const int index = u * stardust::paramCount + i;
+            if (s.options > 0)
+                params.add(stardust::paramId(u, i), label, ParamKind::option, 0, static_cast<float>(s.options - 1), 1, s.def,
+                           ParamRole::stardustCc, index, {"OFF", "2 POLE", "4 POLE", "8 POLE"});
+            else
+                params.add(stardust::paramId(u, i), label, ParamKind::real, 0, 1, 1.0f / 127.0f, s.def, ParamRole::stardustCc, index);
+        }
 }
 
 SequencerView& App::viewOfTrack(int /*track*/)

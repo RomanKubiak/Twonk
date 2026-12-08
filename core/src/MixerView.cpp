@@ -23,6 +23,9 @@
 #include "imgui_internal.h"
 
 #include <algorithm>
+#include <cctype>
+#include <cstdlib>
+#include <vector>
 #include <initializer_list>
 #include <cmath>
 #include <cstdio>
@@ -48,6 +51,17 @@ std::string ownerOf(int target)
     if (target < masterTarget)
         return std::string("bus.") + static_cast<char>('a' + target - ChannelMixer::trackCount);
     return target == masterTarget ? "master" : "input";
+}
+
+/// @brief A strip's id as people read it: "track.0" -> "TRACK 1", "bus.a" -> "BUS A",
+///        "tb303.2" -> "TB303 2", "master" -> "MIX".
+std::string stripLabel(const std::string& owner)
+{
+    if (owner == "master") return "MIX";
+    std::string label = owner;
+    if (owner.rfind("track.", 0) == 0) label = "track." + std::to_string(std::atoi(owner.c_str() + 6) + 1);
+    for (char& c : label) c = c == '.' ? ' ' : static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    return label;
 }
 
 /// @brief An audio input's strip: the slate of a patch bay.
@@ -1401,7 +1415,7 @@ void MixerView::drawEffects(ImVec2 pos, ImVec2 size)
     const float rowsH = pos.y + size.y - pad - top - (barRow ? barH + gap : 0.0f);
     const float rowH = std::min(Theme::px(186.0f), (rowsH - gap) * 0.5f);   // an insert's row: a knob's height, not half the page
     if (fxPage == stardustPage)
-        drawStardust(ImVec2(pos.x + pad, top), ImVec2(size.x - 2.0f * pad, rowsH));
+        drawStardust(owner, ImVec2(pos.x + pad, top), ImVec2(size.x - 2.0f * pad, rowsH));
     else if (hasStrip && fxPage > 0)
         drawStripStage(owner, stripOwner, fxPage - 1, ImVec2(pos.x + pad, top), ImVec2(size.x - 2.0f * pad, rowsH));
     else
@@ -1773,18 +1787,82 @@ bool MixerView::usesStardust(const std::string& owner) const
     return false;
 }
 
-void MixerView::drawStardust(ImVec2 pos, ImVec2 size)
+void MixerView::drawStardust(const std::string& owner, ImVec2 pos, ImVec2 size)
 {
     const float gap = Theme::px(8.0f);
-    const float statusH = Theme::px(22.0f);
-    // the link: audio through the USB gadget, and the MIDI port the values go out on
-    char status[96];
+    // every STARDUST insert on every strip, by unit: who holds each unit (the first to play it;
+    // any other insert on that unit passes its signal through), and which this strip uses
+    struct Holder { std::string where; bool mine; };
+    std::vector<Holder> holders[stardust::unitCount];
+    const std::string mine = owner + ".fx";
+    for (int i = 0; i < params.count(); ++i) {
+        const Parameter& type = params.at(i);
+        const std::string& id = type.id();
+        if (type.retired() || type.intValue() != fx::stardust || id.size() < 9 || id.compare(id.size() - 5, 5, ".type") != 0)
+            continue;
+        const std::size_t fxAt = id.rfind(".fx");
+        if (fxAt == std::string::npos)
+            continue;
+        const std::string slot = id.substr(0, id.size() - 5);   // "<owner>.fxN"
+        const Parameter* unitParam = params.find(slot + ".p3");
+        const int u = unitParam ? fx::optionIndex(unitParam->value(), fx::stardustUnits) : 0;
+        const std::string where = stripLabel(id.substr(0, fxAt)) + " FX" + id.substr(fxAt + 3, id.size() - 5 - fxAt - 3);
+        holders[u].push_back(Holder{where, slot.compare(0, mine.size(), mine) == 0});
+    }
+    // the page starts on the first unit this strip uses
+    if (stardustOwner != owner) {
+        stardustOwner = owner;
+        for (int u = stardust::unitCount - 1; u >= 0; --u)
+            for (const Holder& h : holders[u])
+                if (h.mine) stardustUnit = u;
+    }
+
+    // a card per unit: tap it to see (and set) its values
     const bool audio = external && external->audioLinked();
     const bool midi = external && external->midiLinked();
-    std::snprintf(status, sizeof status, "EFFECTS STICK   AUDIO %s   MIDI %s", audio ? "LINKED" : "NOT LINKED",
-                  midi ? "LINKED" : "NOT LINKED");
-    widgets::textLeft(pos, ImVec2(pos.x + size.x, pos.y + statusH), status, Theme::px(12.0f),
-                      Theme::ink(audio && midi ? Theme::textAlpha : Theme::labelAlpha));
+    const int units = external ? external->units() : 0;
+    const float cardH = Theme::px(58.0f);
+    const float cardW = (size.x - 3.0f * gap) / 4.0f;
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    for (int u = 0; u < stardust::unitCount; ++u) {
+        const ImVec2 c0(pos.x + static_cast<float>(u) * (cardW + gap), pos.y), c1(c0.x + cardW, c0.y + cardH);
+        ImGui::SetCursorScreenPos(c0);
+        ImGui::PushID(9100 + u);
+        if (ImGui::InvisibleButton("unit", ImVec2(cardW, cardH)))
+            stardustUnit = u;
+        ImGui::PopID();
+        const bool shown = u == stardustUnit;
+        const bool playing = external && external->inUse(u) && audio && u < units;
+        draw->AddRectFilled(c0, c1, shown ? Theme::ink(Theme::enabledAlpha) : Theme::ink(Theme::idleAlpha), Theme::px(5.0f));
+        if (playing)
+            draw->AddRectFilled(ImVec2(c0.x, c1.y - Theme::px(4.0f)), c1, Theme::accent(1.0f), Theme::px(2.0f));
+        const ImU32 ink = shown ? IM_COL32(255, 255, 255, 255) : Theme::ink(Theme::textAlpha);
+        char line[96];
+        std::snprintf(line, sizeof line, "UNIT %d   MIDI CH %d%s", u + 1, u + 1, playing ? "   PLAYING" : "");
+        widgets::textLeft(ImVec2(c0.x + Theme::px(10.0f), c0.y + Theme::px(4.0f)), ImVec2(c1.x, c0.y + Theme::px(26.0f)), line, Theme::px(13.0f), ink);
+        if (holders[u].empty())
+            std::snprintf(line, sizeof line, "%s", audio && u >= units ? "NOT ON THE HOST" : "FREE");
+        else if (holders[u].size() == 1)
+            std::snprintf(line, sizeof line, "%s", holders[u][0].where.c_str());
+        else {   // more than one insert on this unit: the first to play it has it, the rest pass through
+            std::string all;
+            for (const Holder& h : holders[u]) all += (all.empty() ? "" : ", ") + h.where;
+            std::snprintf(line, sizeof line, "%s - ONLY ONE PLAYS", all.c_str());
+        }
+        widgets::textLeft(ImVec2(c0.x + Theme::px(10.0f), c0.y + Theme::px(28.0f)), ImVec2(c1.x - Theme::px(6.0f), c0.y + Theme::px(50.0f)), line,
+                          Theme::px(12.0f), shown ? IM_COL32(230, 230, 230, 255) : Theme::ink(Theme::labelAlpha));
+    }
+    // the link: audio through the USB gadget (how many units its channels carry), and the MIDI port
+    char status[128];
+    std::snprintf(status, sizeof status, "EFFECTS HOST   AUDIO %s   MIDI %s   -   UNIT %d'S VALUES BELOW (CC 1-22 ON CHANNEL %d)",
+                  audio ? (units == 4 ? "LINKED, 4 UNITS" : units == 1 ? "LINKED, 1 UNIT" : "LINKED") : "NOT LINKED",
+                  midi ? "LINKED" : "NOT LINKED", stardustUnit + 1, stardustUnit + 1);
+    if (audio && units != 4 && units != 1)
+        std::snprintf(status, sizeof status, "EFFECTS HOST   AUDIO LINKED, %d UNITS   MIDI %s   -   UNIT %d'S VALUES BELOW (CC 1-22 ON CHANNEL %d)", units,
+                      midi ? "LINKED" : "NOT LINKED", stardustUnit + 1, stardustUnit + 1);
+    widgets::textLeft(ImVec2(pos.x, pos.y + cardH + Theme::px(4.0f)), ImVec2(pos.x + size.x, pos.y + cardH + Theme::px(24.0f)), status,
+                      Theme::px(12.0f), Theme::ink(audio && midi ? Theme::textAlpha : Theme::labelAlpha));
+    const float statusH = cardH + Theme::px(28.0f);
 
     // two rows of sections: the enhancers, then the two compressors
     struct Box { int group; int first; int count; };
@@ -1811,12 +1889,12 @@ void MixerView::drawStardust(ImVec2 pos, ImVec2 size)
             for (int k = 0; k < b.count; ++k) {
                 const int index = b.first + k;
                 const stardust::Param& sp = stardust::param(index);
-                Parameter* value = params.find(std::string("stardust.") + sp.key);
+                Parameter* value = params.find(stardust::paramId(stardustUnit, index));
                 if (!value)
                     continue;
                 char text[16];
                 stardust::valueText(index, value->value(), text, sizeof text);
-                ImGui::PushID(index);
+                ImGui::PushID(stardustUnit * stardust::paramCount + index);
                 fxKnob("sd", value, sp.label, text, ImVec2(in.x + static_cast<float>(k) * (hexW + hexGap), in.y), in.w - in.y,
                        sp.options > 1 ? sp.options : 0, hexW);
                 ImGui::PopID();
