@@ -186,6 +186,8 @@ struct ExternalFx::Impl {
     std::atomic<std::int64_t> lastCallback{-1000000};   ///< when the card last ran its callback
     std::atomic<bool> gadgetRestarting{false};          ///< reset(): the gadget is being restarted
     std::int64_t resetUntil = 0;                         ///< reset(): reported as under way till then
+    std::int64_t openedAt = 0;                           ///< when the card was last opened
+    std::int64_t nextAutoReset = 0;                      ///< a stalled card resets the link at most this often
     std::int64_t nextReport = 0;                         ///< when poll() next logs the units
     std::atomic<float> peakWritten{0.0f};                ///< loudest sample the callback gave the card
     std::atomic<unsigned int> callbackFrames{0};         ///< frames the callback was asked for, for the log
@@ -315,6 +317,7 @@ void ExternalFx::Impl::openAudio(unsigned int rate)
         return;
     }
     deviceReady = true;
+    openedAt = nowMs();
     playChannels = device.playback.channels;
     captureChannels = device.capture.channels;
     units.store(std::clamp(static_cast<int>(std::min(playChannels, captureChannels) / 2), 0, unitCount), std::memory_order_relaxed);
@@ -453,6 +456,28 @@ void ExternalFx::poll(unsigned int engineRate)
         return;
     }
     if (impl->deviceReady) {
+        // open, but its callback has not run for a while (or ever): the host is not clocking the
+        // gadget (after the core or the host restarted, say). Its thread waits in ALSA for ever, and
+        // closing it would wait on that thread - here, on the UI thread - so it is let go of, and
+        // the link reset (the gadget restarted, the host told to start again)
+        const std::int64_t heard = std::max(impl->openedAt, impl->lastCallback.load(std::memory_order_relaxed));
+        if (now - heard > 2000) {
+            impl->running.store(false, std::memory_order_release);
+            impl->units.store(0, std::memory_order_relaxed);
+            impl->deviceReady = false;
+            impl->openedRate = 0;
+            impl->nextAudioTry = now + 3000;
+            // reset even if no slot wants it now: the stream left behind holds the card, and no
+            // later open could succeed until the gadget restarts
+            const bool resetNow = now >= impl->nextAutoReset;
+            std::fprintf(stderr, "stardust: the gadget card stalled (the host sends nothing); it is left behind%s\n",
+                         resetNow ? ", and the link reset" : "");
+            if (resetNow) {
+                impl->nextAutoReset = now + 60000;
+                reset();
+            }
+            return;
+        }
         const bool failed = ma_device_get_state(&impl->device) != ma_device_state_started;
         if (!wanted || failed || engineRate != impl->openedRate) {
             if (failed)
