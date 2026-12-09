@@ -48,6 +48,13 @@ public:
 
     /// @brief The newest frame, if it is newer than @p seen (updated): RGBA, @p width x @p height.
     bool latest(std::vector<std::uint8_t>& rgba, int& width, int& height, std::uint64_t& seen) const;
+
+    /// @brief Keep each frame as it came too (YUYV, 2 bytes a pixel, rows packed), for
+    ///        @ref latestYuyv. Off: only RGBA is kept. Any thread.
+    void keepYuyv(bool on) { wantYuyv = on; }
+    /// @brief The newest frame as the grabber gave it, if newer than @p seen (updated) and
+    ///        @ref keepYuyv is on: YUYV 4:2:2, @p width x @p height, @p width * 2 bytes a row.
+    bool latestYuyv(std::vector<std::uint8_t>& yuyv, int& width, int& height, std::uint64_t& seen) const;
     Status status() const;
 
     /// @brief Points to measure on every frame: x, y pairs in the frame's 0..1 (y down). Any thread.
@@ -63,6 +70,9 @@ private:
     std::string wanted;
     mutable std::mutex lock;            ///< guards frame and state
     std::vector<std::uint8_t> frame;    ///< RGBA
+    std::vector<std::uint8_t> raw;      ///< the same frame as YUYV, while wantYuyv
+    std::atomic<bool> wantYuyv{false};
+    mutable std::atomic<double> rgbaAsked{-1e9};   ///< when latest() was last called: RGBA made for a second after
     std::uint64_t sequence = 0;
     Status state;
     std::vector<float> probeAt;         ///< guarded by lock: x, y pairs

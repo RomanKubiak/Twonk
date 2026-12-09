@@ -72,6 +72,12 @@ bool Network::uploadLast()
 
 void Network::frame()
 {
+    handleMessages();
+    if (!net.online()) broadcast = Broadcast{};   // the server's word on it is gone with the server
+    if (feeding && (!stream.running() || !net.online())) {   // the feed ended, or the server went
+        if (stream.running()) stream.stop();
+        feeding = false;
+    }
     // GROOVECAN_STREAM_AUTOSTART=1: live with the saved settings as soon as the engine runs (testing without the screen)
     static bool autostarted = false;
     if (!autostarted && engine.isRunning() && std::getenv("GROOVECAN_STREAM_AUTOSTART")) {
@@ -256,6 +262,10 @@ void Network::drawServer(ImVec2 pos, float width)
     }
 }
 
+namespace {
+const char* const defaultRelay = "192.168.41.1:7710";   ///< the build host, on the core's own link
+}
+
 void Network::drawStream(ImVec2 pos, float width)
 {
     ImVec2 at = pos;
@@ -278,12 +288,35 @@ void Network::drawStream(ImVec2 pos, float width)
     if (s.video) field(at, width, "STREAM KEY", "stream.key." + n, true, "(tap to paste or type)");
     widgets::textLeft(ImVec2(at.x + labelW, at.y), ImVec2(at.x + width, at.y + Theme::px(34.0f)), s.note, Theme::px(11.0f), label);
     at.y += Theme::px(38.0f);
+    // where the encoding is done: here, or the build host (the core sends it the picture and sound as they are)
+    const bool viaHost = prefs.get("stream.relay.on") == "1";
+    widgets::textLeft(at, ImVec2(at.x + labelW, at.y + rowH), "ENCODE ON", Theme::px(14.0f), label);
+    ImGui::SetCursorScreenPos(ImVec2(at.x + labelW, at.y));
+    if (widgets::button("encodehere", "THE CORE", ImVec2(Theme::px(200.0f), rowH), !viaHost)) prefs.set("stream.relay.on", "");
+    ImGui::SetCursorScreenPos(ImVec2(at.x + labelW + Theme::px(208.0f), at.y));
+    if (widgets::button("encodehost", "THE BUILD HOST", ImVec2(Theme::px(180.0f), rowH), viaHost)) prefs.set("stream.relay.on", "1");
+    at.y += rowH + gap;
+    if (viaHost) {
+        const bool session = sessionMode();
+        widgets::textLeft(at, ImVec2(at.x + labelW, at.y + rowH), "STREAM", Theme::px(14.0f), label);
+        ImGui::SetCursorScreenPos(ImVec2(at.x + labelW, at.y));
+        if (widgets::button("whatcore", "THIS CORE", ImVec2(Theme::px(200.0f), rowH), !session)) prefs.set("stream.what", "");
+        ImGui::SetCursorScreenPos(ImVec2(at.x + labelW + Theme::px(208.0f), at.y));
+        if (widgets::button("whatsession", "THE SESSION", ImVec2(Theme::px(180.0f), rowH), session)) prefs.set("stream.what", "session");
+        at.y += rowH + gap;
+        if (!session) field(at, width, "BUILD HOST", "stream.relay", false, defaultRelay);
+        widgets::textLeft(ImVec2(at.x + labelW, at.y), ImVec2(at.x + width, at.y + Theme::px(34.0f)),
+                          session ? "groovecan_server.py (the server on the left) mixes the sound of every core online, lined up in time, with this core's picture"
+                                  : "groovecan_server.py there encodes; the core sends the grabber's frames and the sound unencoded (~170 Mbit/s)",
+                          Theme::px(11.0f), label);
+        at.y += Theme::px(38.0f);
+    }
     if (s.video) {
         const bool video = prefs.get("stream.video", "1") == "1", hw = prefs.get("stream.hw", "1") == "1";
         ImGui::SetCursorScreenPos(ImVec2(at.x + labelW, at.y));
         if (widgets::button("video", video ? "VJ PICTURE + SOUND" : "SOUND ONLY", ImVec2(Theme::px(200.0f), rowH), video)) prefs.set("stream.video", video ? "0" : "1");
         ImGui::SetCursorScreenPos(ImVec2(at.x + labelW + Theme::px(208.0f), at.y));
-        if (widgets::button("hw", hw ? "PI H.264 ENCODER" : "X264 (CPU)", ImVec2(Theme::px(180.0f), rowH), hw)) prefs.set("stream.hw", hw ? "0" : "1");
+        if (widgets::button("hw", hw ? (viaHost ? "HOST GPU (NVENC)" : "PI H.264 ENCODER") : (viaHost ? "HOST X264" : "X264 (CPU)"), ImVec2(Theme::px(180.0f), rowH), hw)) prefs.set("stream.hw", hw ? "0" : "1");
         at.y += rowH + gap;
         int vi = 2;
         for (int i = 0; i < 5; ++i) if (std::to_string(videoRates[i]) == prefs.get("stream.vkbps", "2500")) vi = i;
@@ -305,12 +338,37 @@ void Network::drawStream(ImVec2 pos, float width)
         at.y += Theme::px(24.0f);
     }
     const Streamer::Status ss = stream.status();
+    char line[200];
+    if (sessionMode()) {
+        const bool online = net.online();
+        ImGui::SetCursorScreenPos(ImVec2(at.x + labelW, at.y));
+        if (widgets::button("golive", broadcast.live ? "STOP SESSION STREAM" : "GO LIVE: SESSION", ImVec2(Theme::px(240.0f), rowH), broadcast.live, !online && !broadcast.live)) {
+            if (broadcast.live) stopStream(); else startStream();
+        }
+        at.y += rowH + gap;
+        if (!online) std::snprintf(line, sizeof line, "CONNECT TO THE SERVER (LEFT) TO STREAM THE SESSION");
+        else if (broadcast.live) {
+            const int sec = static_cast<int>(broadcast.seconds);
+            std::snprintf(line, sizeof line, "SESSION LIVE (%s) %d:%02d:%02d   %d CORE%s   %.0f fps   %.0f kbit/s   speed %.2fx", broadcast.by.c_str(), sec / 3600, sec / 60 % 60,
+                          sec % 60, broadcast.feeds, broadcast.feeds == 1 ? "" : "S", broadcast.fps, broadcast.kbps, broadcast.speed);
+        } else std::snprintf(line, sizeof line, "SESSION NOT LIVE");
+        widgets::textLeft(ImVec2(at.x + labelW, at.y), ImVec2(at.x + width, at.y + Theme::px(20.0f)), line, Theme::px(13.0f), ink);
+        at.y += Theme::px(22.0f);
+        const std::string& said = !sessionMessage.empty() && !broadcast.live ? sessionMessage : broadcast.message;
+        if (!said.empty()) {
+            widgets::textLeft(ImVec2(at.x + labelW, at.y), ImVec2(at.x + width, at.y + Theme::px(20.0f)), said.c_str(), Theme::px(12.0f), label);
+            at.y += Theme::px(22.0f);
+        }
+        std::snprintf(line, sizeof line, "THIS CORE: %s", feeding && ss.running ? "SENDING TO THE BUILD HOST" : ("NOT SENDING" + (ss.message.empty() ? std::string() : "  (" + ss.message + ")")).c_str());
+        widgets::textLeft(ImVec2(at.x + labelW, at.y), ImVec2(at.x + width, at.y + Theme::px(20.0f)), line, Theme::px(12.0f), label);
+        at.y += Theme::px(22.0f);
+        return;
+    }
     ImGui::SetCursorScreenPos(ImVec2(at.x + labelW, at.y));
     if (widgets::button("golive", ss.running ? "STOP STREAM" : "GO LIVE", ImVec2(Theme::px(200.0f), rowH), ss.running)) {
-        if (ss.running) stream.stop(); else startStream();
+        if (ss.running) stopStream(); else startStream();
     }
     at.y += rowH + gap;
-    char line[200];
     if (ss.running) {
         const int sec = static_cast<int>(ss.seconds);
         std::snprintf(line, sizeof line, "LIVE %d:%02d:%02d   %.0f fps   %.0f kbit/s   speed %.2fx%s", sec / 3600, sec / 60 % 60, sec % 60, ss.fps, ss.kbps, ss.speed,
@@ -324,8 +382,80 @@ void Network::drawStream(ImVec2 pos, float width)
     }
 }
 
+bool Network::sessionMode() const { return prefs.get("stream.relay.on") == "1" && prefs.get("stream.what") == "session"; }
+
+std::string Network::streamTarget(std::string& why) const
+{
+    const auto& list = Streamer::services();
+    const int svc = std::clamp(std::atoi(prefs.get("stream.service", "0").c_str()), 0, static_cast<int>(list.size()) - 1);
+    const std::string n = std::to_string(svc);
+    std::string url = prefs.get("stream.url." + n);
+    if (url.empty()) url = list[static_cast<std::size_t>(svc)].url;
+    if (url.find("HOST") != std::string::npos) { why = "set the server in the URL (HOST)"; return {}; }
+    const std::string key = prefs.get("stream.key." + n);
+    if (!key.empty()) url += (url.back() == '/' ? "" : "/") + key;
+    return url;
+}
+
+void Network::handleMessages()
+{
+    std::string text;
+    while (net.nextMessage(text)) {
+        const nlohmann::json m = nlohmann::json::parse(text, nullptr, false);
+        if (!m.is_object()) continue;
+        const std::string type = m.value("type", "");
+        if (type == "feed") {   // send our sound (and picture, if asked) to the session broadcast
+            Streamer::Settings s;
+            s.relay = prefs.get("net.host") + ":" + std::to_string(m.value("port", 7710));
+            s.token = m.value("token", "");
+            s.video = m.value("video", false);
+            s.rate = static_cast<int>(engine.sampleRate());
+            s.clock = [this] { return net.serverNow(); };
+            feeding = stream.start(s);
+        } else if (type == "feed-stop") {
+            if (feeding) stream.stop();
+            feeding = false;
+        } else if (type == "broadcast") {
+            broadcast.live = m.value("live", false);
+            broadcast.by = m.value("by", "");
+            broadcast.message = m.value("message", "");
+            broadcast.fps = m.value("fps", 0.0);
+            broadcast.kbps = m.value("kbps", 0.0);
+            broadcast.speed = m.value("speed", 0.0);
+            broadcast.seconds = m.value("seconds", 0.0);
+            broadcast.feeds = m.value("feeds", 0);
+            if (broadcast.live) sessionMessage.clear();
+        }
+    }
+}
+
+void Network::stopStream()
+{
+    if (sessionMode() && broadcast.live) {
+        net.send(nlohmann::json{{"type", "broadcast-stop"}}.dump());
+        return;
+    }
+    stream.stop();
+    feeding = false;
+}
+
 void Network::startStream()
 {
+    if (sessionMode()) {   // the server streams the session: it asks every core for its sound
+        std::string why;
+        const std::string target = streamTarget(why);
+        if (target.empty()) { sessionMessage = why; return; }
+        if (!net.online()) { sessionMessage = "not connected to the server"; return; }
+        const auto& list = Streamer::services();
+        const int svc = std::clamp(std::atoi(prefs.get("stream.service", "0").c_str()), 0, static_cast<int>(list.size()) - 1);
+        const bool video = list[static_cast<std::size_t>(svc)].video && prefs.get("stream.video", "1") == "1";
+        net.send(nlohmann::json{{"type", "broadcast"}, {"url", target}, {"video", video},
+                                {"vkbps", std::atoi(prefs.get("stream.vkbps", "2500").c_str())}, {"akbps", std::atoi(prefs.get("stream.akbps", "160").c_str())},
+                                {"encoder", prefs.get("stream.hw", "1") == "1" ? "gpu" : "cpu"}}.dump());
+        sessionMessage = "asked the server";
+        return;
+    }
+    if (feeding) { stream.stop(); feeding = false; }
     Streamer::Settings s;
     s.service = std::atoi(prefs.get("stream.service", "0").c_str());
     const std::string n = std::to_string(s.service);
@@ -336,6 +466,10 @@ void Network::startStream()
     s.videoKbps = std::atoi(prefs.get("stream.vkbps", "2500").c_str());
     s.audioKbps = std::atoi(prefs.get("stream.akbps", "160").c_str());
     s.rate = static_cast<int>(engine.sampleRate());
+    if (prefs.get("stream.relay.on") == "1") {
+        s.relay = prefs.get("stream.relay");
+        if (s.relay.empty()) s.relay = defaultRelay;
+    }
     stream.start(s);
 }
 

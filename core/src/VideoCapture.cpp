@@ -36,11 +36,27 @@ void VideoCapture::stop()
     state.open = false;
 }
 
+namespace {
+double secondsNow() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+}  // namespace
+
 bool VideoCapture::latest(std::vector<std::uint8_t>& rgba, int& width, int& height, std::uint64_t& seen) const
 {
+    rgbaAsked = secondsNow();   // the RGBA is wanted: made for the next second's frames
     std::lock_guard<std::mutex> guard(lock);
     if (sequence == seen || frame.empty()) return false;
     rgba = frame;
+    width = state.width;
+    height = state.height;
+    seen = sequence;
+    return true;
+}
+
+bool VideoCapture::latestYuyv(std::vector<std::uint8_t>& yuyv, int& width, int& height, std::uint64_t& seen) const
+{
+    std::lock_guard<std::mutex> guard(lock);
+    if (sequence == seen || raw.empty()) return false;
+    yuyv = raw;
     width = state.width;
     height = state.height;
     seen = sequence;
@@ -208,6 +224,7 @@ void VideoCapture::run()
 
         // read until told to stop or the device goes
         std::vector<std::uint8_t> rgba(static_cast<std::size_t>(width) * height * 4);
+        std::vector<std::uint8_t> yuyv;   // the frame as it came, while wantYuyv
         auto windowStart = std::chrono::steady_clock::now();
         const auto openedAt = windowStart;
         bool reported = false;
@@ -232,13 +249,25 @@ void VideoCapture::run()
                 lost = std::string("read: ") + std::strerror(errno);
                 break;
             }
-            // YUYV to RGBA (BT.601, studio range), measuring the luma as it goes
+            // YUYV to RGBA (BT.601, studio range), measuring the luma as it goes - while someone
+            // takes the RGBA (the VJ page); else only the luma, from every other pixel of every
+            // other row (a stream to the build host takes the YUYV)
             const std::uint8_t* src = static_cast<const std::uint8_t*>(buffers[b.index].start);
             std::array<int, 64> bins{};
             int lo = 255, hi = 0;
-            long long sum = 0;
+            long long sum = 0, counted = 0;
             const bool whole = b.bytesused >= static_cast<unsigned>(stride * height);
-            for (int y = 0; y < height && whole; ++y) {
+            const bool convert = secondsNow() - rgbaAsked.load() < 1.0;
+            for (int y = 0; y < height && whole && !convert; y += 2) {
+                const std::uint8_t* row = src + static_cast<std::size_t>(y) * stride;
+                for (int x = 0; x < width; x += 2) {
+                    const int yy = row[x * 2];
+                    lo = std::min(lo, yy), hi = std::max(hi, yy), sum += yy, ++counted;
+                    ++bins[static_cast<std::size_t>(yy >> 2)];
+                }
+            }
+            if (convert) counted = static_cast<long long>(width) * height;
+            for (int y = 0; y < height && whole && convert; ++y) {
                 const std::uint8_t* row = src + static_cast<std::size_t>(y) * stride;
                 std::uint8_t* out = rgba.data() + static_cast<std::size_t>(y) * width * 4;
                 for (int x = 0; x + 1 < width; x += 2) {
@@ -282,6 +311,13 @@ void VideoCapture::run()
             }
             xioctl(fd, VIDIOC_QBUF, &b);
             if (!whole) continue;   // a short frame: skipped
+            const bool keepRaw = wantYuyv.load();
+            if (keepRaw) {   // as it came, the rows packed (the stream to the build host)
+                const std::size_t row = static_cast<std::size_t>(width) * 2;
+                yuyv.resize(row * static_cast<std::size_t>(height));
+                for (int y = 0; y < height; ++y)
+                    std::memcpy(yuyv.data() + row * static_cast<std::size_t>(y), src + static_cast<std::size_t>(y) * stride, row);
+            }
             ++count;
             ++windowFrames;
             const auto now = std::chrono::steady_clock::now();
@@ -290,18 +326,20 @@ void VideoCapture::run()
             const int most = std::max(1, *std::max_element(bins.begin(), bins.end()));
             if (!reported && std::chrono::duration<double>(now - openedAt).count() > 2.0) {   // for the log: is there a picture
                 reported = true;
-                std::printf("video: %.1f fps, luma min %d mean %.1f max %d%s\n", fps, lo, static_cast<double>(sum) / (static_cast<double>(width) * height), hi,
+                std::printf("video: %.1f fps, luma min %d mean %.1f max %d%s\n", fps, lo, static_cast<double>(sum) / static_cast<double>(std::max(1LL, counted)), hi,
                             hi < 24 ? " - pure black: no signal" : "");
             }
             std::lock_guard<std::mutex> guard(lock);
-            frame.swap(rgba);
+            if (convert) frame.swap(rgba);
+            if (keepRaw) raw.swap(yuyv);
+            else raw.clear();
             if (level.size() * 2 == probeAt.size()) probeLevel.swap(level);
             ++sequence;
             state.frames = count;
             state.fps = fps;
             state.lumaMin = static_cast<float>(lo);
             state.lumaMax = static_cast<float>(hi);
-            state.lumaMean = static_cast<float>(static_cast<double>(sum) / (static_cast<double>(width) * height));
+            state.lumaMean = static_cast<float>(static_cast<double>(sum) / static_cast<double>(std::max(1LL, counted)));
             for (std::size_t i = 0; i < bins.size(); ++i) state.histogram[i] = static_cast<float>(bins[i]) / static_cast<float>(most);
             if (rgba.size() != frame.size()) rgba.resize(frame.size());
         }

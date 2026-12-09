@@ -1,16 +1,21 @@
 #include "Streamer.hpp"
 
 #include "VideoCapture.hpp"
+#include "json.hpp"
 
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <csignal>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
 #include <fcntl.h>
+#include <netdb.h>
+#include <poll.h>
 #include <spawn.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -87,6 +92,7 @@ bool Streamer::start(const Settings& s)
 {
     stop();
     settings = s;
+    if (!s.relay.empty() && !s.token.empty()) return startRelay(std::string(), s.video);   // a session feed
     const Service& svc = services()[static_cast<std::size_t>(std::clamp(s.service, 0, static_cast<int>(services().size()) - 1))];
     const bool video = svc.video && s.video;
     std::string url = s.url.empty() ? svc.url : s.url;
@@ -98,6 +104,7 @@ bool Streamer::start(const Settings& s)
     }
     std::string target = url;
     if (!s.key.empty()) target += (target.back() == '/' ? "" : "/") + s.key;
+    if (!s.relay.empty()) return startRelay(target, video);
     ::unlink(audioPipe.c_str());
     ::unlink(videoPipe.c_str());
     if (::mkfifo(audioPipe.c_str(), 0600) != 0 || (video && ::mkfifo(videoPipe.c_str(), 0600) != 0)) {
@@ -186,6 +193,7 @@ void Streamer::stop()
 {
     if (attach) attach(nullptr);
     quit = true;
+    if (sock >= 0) ::shutdown(sock, SHUT_RDWR);   // the relay's threads: out of their reads and writes
     if (pid > 0) {
         ::kill(pid, SIGINT);   // ffmpeg ends the stream cleanly on an interrupt
         // a writer blocked opening a pipe ffmpeg never opened: open the other end to free it
@@ -197,6 +205,10 @@ void Streamer::stop()
     for (std::thread& t : threads)
         if (t.joinable()) t.join();
     threads.clear();
+    if (sock >= 0) ::close(sock);
+    sock = -1;
+    encoder.close();
+    grabber.keepYuyv(false);
     pid = -1;
     live = false;
     ::unlink(audioPipe.c_str());
@@ -298,4 +310,217 @@ void Streamer::writeVideo(int fd)
         if (wait > 0) std::this_thread::sleep_for(std::chrono::duration<double>(wait));
         else if (wait < -1.0) next = steadyNow();   // far behind (a stall): from now
     }
+}
+
+// --- encoded on the build host ---------------------------------------------------------------
+
+void Streamer::fail(const std::string& why)
+{
+    std::lock_guard<std::mutex> guard(lock);
+    state = Status{};
+    state.message = why;
+}
+
+bool Streamer::startRelay(const std::string& target, bool video)
+{
+    std::string host = settings.relay, port = "7710";
+    if (const std::size_t colon = host.rfind(':'); colon != std::string::npos) {
+        port = host.substr(colon + 1);
+        host = host.substr(0, colon);
+    }
+    addrinfo hints{};
+    hints.ai_family = AF_UNSPEC;
+    hints.ai_socktype = SOCK_STREAM;
+    addrinfo* found = nullptr;
+    if (::getaddrinfo(host.c_str(), port.c_str(), &hints, &found) != 0 || !found) {
+        fail("relay: cannot find " + host);
+        return false;
+    }
+    // connect, two seconds at most (this is the screen's thread)
+    int fd = -1;
+    std::string why = "relay: nothing at " + host + ":" + port;
+    for (addrinfo* a = found; a && fd < 0; a = a->ai_next) {
+        fd = ::socket(a->ai_family, a->ai_socktype | SOCK_CLOEXEC | SOCK_NONBLOCK, a->ai_protocol);
+        if (fd < 0) continue;
+        int r = ::connect(fd, a->ai_addr, a->ai_addrlen);
+        if (r != 0 && errno == EINPROGRESS) {
+            pollfd p{fd, POLLOUT, 0};
+            int err = 0;
+            socklen_t len = sizeof err;
+            r = ::poll(&p, 1, 2000) == 1 && ::getsockopt(fd, SOL_SOCKET, SO_ERROR, &err, &len) == 0 && err == 0 ? 0 : -1;
+            if (r != 0 && err != 0) why = "relay: " + host + ":" + port + ": " + std::strerror(err);
+        }
+        if (r != 0) { ::close(fd); fd = -1; }
+    }
+    ::freeaddrinfo(found);
+    if (fd < 0) {
+        fail(why + " (is server/groovecan_relay.py running there?)");
+        return false;
+    }
+    ::fcntl(fd, F_SETFL, ::fcntl(fd, F_GETFL) & ~O_NONBLOCK);
+    const int buffer = 4 << 20;   // a few frames in flight
+    ::setsockopt(fd, SOL_SOCKET, SO_SNDBUF, &buffer, sizeof buffer);
+
+    // the picture's size: the grabber's (fixed for the stream), PAL until it has one
+    const VideoCapture::Status g = grabber.status();
+    relayWidth = g.open && g.width > 0 ? g.width : 720;
+    relayHeight = g.open && g.height > 0 ? g.height : 576;
+    nlohmann::json head = {{"version", 1}, {"audio", {{"rate", 48000}, {"channels", 2}, {"format", "s16le"}}}};
+    if (!settings.token.empty()) head["token"] = settings.token;
+    else head.update({{"url", target}, {"vkbps", settings.videoKbps}, {"akbps", settings.audioKbps}, {"encoder", settings.hardware ? "gpu" : "cpu"}});
+    bool hardware = false;
+    if (video) {   // the Pi's encoder, if it opens; else the frames go as they are
+        std::string why;
+        hardware = encoder.open(relayWidth, relayHeight, 25, relayKbps, why);
+        std::printf("stream: %s\n", hardware ? "the picture through the hardware H.264 encoder" : ("no hardware encoder, the picture raw: " + why).c_str());
+    }
+    head["video"] = video ? nlohmann::json{{"width", relayWidth}, {"height", relayHeight}, {"fps", 25}, {"format", hardware ? "h264" : "yuyv422"}} : nlohmann::json();
+    const std::string line = head.dump() + "\n";
+    if (!writeAll(fd, line.data(), line.size())) {
+        ::close(fd);
+        encoder.close();
+        fail("relay: " + std::string(std::strerror(errno)));
+        return false;
+    }
+    {
+        const std::string shown = !settings.token.empty() ? std::string("the session broadcast")
+                                  : settings.key.empty() ? target : target.substr(0, target.size() - settings.key.size()) + "<KEY>";
+        std::lock_guard<std::mutex> guard(lock);
+        state = Status{};
+        state.command = "relay " + host + ":" + port + " -> " + shown;
+        state.message = "starting on the build host";
+    }
+    sock = fd;
+    quit = false;
+    live = true;
+    startedAt = steadyNow();
+    tap.clear();
+    if (attach) attach(&tap);
+    if (video) {
+        grabber.keepYuyv(true);
+        if (!grabber.running()) grabber.start();
+    }
+    threads.emplace_back([this] { relayRead(); });
+    threads.emplace_back([this] { relayAudio(); });
+    if (video) threads.emplace_back([this] { relayVideo(); });
+    return true;
+}
+
+bool Streamer::sendPacket(char kind, double stamp, const void* data, std::size_t bytes)
+{
+    const std::size_t total = bytes + sizeof stamp;
+    std::uint8_t head[5 + sizeof stamp] = {static_cast<std::uint8_t>(kind), static_cast<std::uint8_t>(total), static_cast<std::uint8_t>(total >> 8),
+                                           static_cast<std::uint8_t>(total >> 16), static_cast<std::uint8_t>(total >> 24)};
+    std::memcpy(head + 5, &stamp, sizeof stamp);   // little-endian, as the Pi and the host are
+    std::lock_guard<std::mutex> guard(sendLock);
+    return writeAll(sock, head, sizeof head) && writeAll(sock, data, bytes);
+}
+
+void Streamer::relayAudio()
+{
+    // 48 kHz whatever the engine runs at (linear, between the last frame and this block's), each
+    // packet stamped with the server time of its first frame: counted on from an anchor, which is
+    // set again when the count and the clock part by more than 30 ms (a drop, the clocks' drift)
+    MasterTap::Block b;
+    std::vector<float> samples;
+    std::vector<std::int16_t> pcm;
+    float lastL = 0.0f, lastR = 0.0f;
+    double phase = 0.0;   // where the next output frame falls, in input frames after the last one
+    double anchor = -1.0;
+    std::int64_t counted = 0;
+    const auto to16 = [](float v) { return static_cast<std::int16_t>(std::lround(std::clamp(v, -1.0f, 1.0f) * 32767.0f)); };
+    while (!quit) {
+        if (!tap.pop(b, samples)) { std::this_thread::sleep_for(std::chrono::milliseconds(3)); continue; }
+        const double rate = b.rate > 0 ? b.rate : 48000.0;
+        pcm.clear();
+        if (b.rate == 48000) {
+            pcm.resize(samples.size());
+            for (std::size_t i = 0; i < samples.size(); ++i) pcm[i] = to16(samples[i]);
+        } else {
+            const double step = rate / 48000.0;
+            const double n = b.frames;
+            while (phase <= n) {   // between input frame floor(phase)-1 and floor(phase); -1 is the last block's
+                const double at = phase - 1.0;
+                const int i0 = static_cast<int>(std::floor(at));
+                const float f = static_cast<float>(at - i0);
+                const float l0 = i0 < 0 ? lastL : samples[static_cast<std::size_t>(i0) * 2], r0 = i0 < 0 ? lastR : samples[static_cast<std::size_t>(i0) * 2 + 1];
+                const int i1 = std::min(i0 + 1, static_cast<int>(n) - 1);
+                const float l1 = samples[static_cast<std::size_t>(i1) * 2], r1 = samples[static_cast<std::size_t>(i1) * 2 + 1];
+                pcm.push_back(to16(l0 + (l1 - l0) * f));
+                pcm.push_back(to16(r0 + (r1 - r0) * f));
+                phase += step;
+            }
+            phase -= n;
+            if (b.frames > 0) lastL = samples[samples.size() - 2], lastR = samples[samples.size() - 1];
+        }
+        double stamp = -1.0;
+        if (settings.clock) {
+            const double now = settings.clock();
+            stamp = anchor + static_cast<double>(counted) / 48000.0;
+            if (anchor < 0.0 || std::fabs(stamp - now) > 0.03) { anchor = now; counted = 0; stamp = now; }
+            counted += static_cast<std::int64_t>(pcm.size() / 2);
+        }
+        if (!pcm.empty() && !sendPacket('A', stamp, pcm.data(), pcm.size() * sizeof(std::int16_t))) break;
+    }
+}
+
+void Streamer::relayVideo()
+{
+    // 25 frames a second on the clock: the grabber's newest as it came, the last one again when
+    // none is new, black (Y 16, U V 128) while there is none of the stream's size
+    const std::size_t bytes = static_cast<std::size_t>(relayWidth) * relayHeight * 2;
+    std::vector<std::uint8_t> frame(bytes), got;
+    for (std::size_t i = 0; i < bytes; i += 2) frame[i] = 16, frame[i + 1] = 128;
+    std::uint64_t seen = 0;
+    int gw = 0, gh = 0;
+    double next = steadyNow();
+    std::vector<std::pair<double, std::vector<std::uint8_t>>> encoded;
+    while (!quit) {
+        if (grabber.latestYuyv(got, gw, gh, seen) && gw == relayWidth && gh == relayHeight && got.size() == bytes) frame.swap(got);
+        const double stamp = settings.clock ? settings.clock() : -1.0;
+        if (encoder.isOpen()) {   // into the encoder; out what it has made (the frame just in, mostly)
+            encoded.clear();
+            if (!encoder.encode(frame.data(), stamp, encoded)) {
+                std::lock_guard<std::mutex> guard(lock);
+                state.message = "the hardware encoder failed";
+                break;
+            }
+            bool sent = true;
+            for (const auto& e : encoded) sent = sent && sendPacket('V', e.first, e.second.data(), e.second.size());
+            if (!sent) break;
+        } else if (!sendPacket('V', stamp, frame.data(), frame.size())) break;
+        next += 1.0 / 25.0;
+        const double wait = next - steadyNow();
+        if (wait > 0) std::this_thread::sleep_for(std::chrono::duration<double>(wait));
+        else if (wait < -1.0) next = steadyNow();   // far behind (a stall): from now
+    }
+}
+
+void Streamer::relayRead()
+{
+    // the relay's JSON lines: its ffmpeg's status, and its end
+    std::string line;
+    char buf[1024];
+    while (true) {
+        const ssize_t r = ::recv(sock, buf, sizeof buf, 0);
+        if (r < 0 && errno == EINTR) continue;
+        if (r <= 0) break;
+        for (ssize_t i = 0; i < r; ++i) {
+            if (buf[i] != '\n') { line += buf[i]; continue; }
+            const nlohmann::json msg = nlohmann::json::parse(line, nullptr, false);
+            line.clear();
+            if (!msg.is_object()) continue;
+            std::lock_guard<std::mutex> guard(lock);
+            if (msg.value("type", "") == "status") {
+                state.fps = msg.value("fps", state.fps);
+                state.kbps = msg.value("kbps", state.kbps);
+                state.speed = msg.value("speed", state.speed);
+            }
+            if (msg.contains("message") && msg["message"].is_string()) state.message = "build host: " + msg["message"].get<std::string>();
+        }
+    }
+    std::lock_guard<std::mutex> guard(lock);
+    state.message = quit ? std::string("stopped") : "relay closed: " + state.message;
+    quit = true;
+    live = false;
 }

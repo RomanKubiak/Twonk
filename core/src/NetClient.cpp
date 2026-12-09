@@ -104,6 +104,17 @@ void NetClient::sendText(const std::string& text)
     outbox.push_back(text);
 }
 
+double NetClient::serverNow() const { return steadyNow() + offset.load(); }
+
+bool NetClient::nextMessage(std::string& text)
+{
+    std::lock_guard<std::mutex> guard(lock);
+    if (inbox.empty()) return false;
+    text = std::move(inbox.front());
+    inbox.pop_front();
+    return true;
+}
+
 void NetClient::sendLine(bool playing, double bpm, double tick, std::chrono::steady_clock::time_point heardAt)
 {
     const double at = std::chrono::duration<double>(heardAt.time_since_epoch()).count() + offset.load();
@@ -223,6 +234,10 @@ bool NetClient::session(int fd)
             std::lock_guard<std::mutex> guard(lock);
             state.message = m.value("message", "error");
             if (!loggedIn) { state.state = State::failed; return false; }
+        } else if (type == "feed" || type == "feed-stop" || type == "broadcast") {
+            std::lock_guard<std::mutex> guard(lock);
+            if (inbox.size() > 64) inbox.pop_front();
+            inbox.push_back(m.dump());
         }
         return true;
     };

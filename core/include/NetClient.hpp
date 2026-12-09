@@ -65,6 +65,14 @@ public:
     /// @brief The newest line from the leader, if newer than @p serial (followers).
     bool newLine(Line& line, std::uint64_t serial) const;
 
+    /// @brief The server's clock now, in seconds (its monotonic clock, through the ping offset).
+    double serverNow() const;
+    /// @brief Send a message (a JSON object's text), while online.
+    void send(const std::string& jsonText) { sendText(jsonText); }
+    /// @brief The next message of a kind this class does not handle itself ("feed", "feed-stop",
+    ///        "broadcast": the session broadcast), oldest first. UI thread.
+    bool nextMessage(std::string& jsonText);
+
     /// @brief Upload a FLAC file with what it is (JSON object text). The bytes are kept (shared).
     void upload(std::shared_ptr<const std::vector<std::uint8_t>> flac, const std::string& name, const std::string& metaJson);
 
@@ -81,6 +89,7 @@ private:
     Status state;
     Line line;
     std::deque<std::string> outbox;             ///< lines to send
+    std::deque<std::string> inbox;              ///< messages for nextMessage
     struct Upload {
         std::shared_ptr<const std::vector<std::uint8_t>> data;
         std::string name, meta;

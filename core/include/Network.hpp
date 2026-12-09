@@ -24,7 +24,8 @@ class VideoCapture;
 ///
 /// Settings in Prefs: net.host, net.port, net.user, net.password, net.on, net.autoupload,
 /// loop.record, loop.bars, stream.service, stream.url.N, stream.key.N, stream.video,
-/// stream.hw, stream.vkbps, stream.akbps. Everything on the UI thread.
+/// stream.hw, stream.vkbps, stream.akbps, stream.relay.on, stream.relay (host:port),
+/// stream.what ("session": the build host streams the network session, every core's sound). Everything on the UI thread.
 class Network {
 public:
     Network(Engine& engine, Prefs& prefs, Transport& transport, VideoCapture& grabber);
@@ -47,6 +48,12 @@ public:
 private:
     void connectFromPrefs();
     void startStream();
+    void stopStream();
+    /// @brief The session broadcast's messages from the server: feed it, stop, how it goes.
+    void handleMessages();
+    /// @brief The chosen service's ingest URL with the key on it; "" and @p why if it cannot be.
+    std::string streamTarget(std::string& why) const;
+    bool sessionMode() const;   ///< the build host streams the network session (all the cores)
     void drawServer(ImVec2 pos, float width);
     void drawStream(ImVec2 pos, float width);
     /// @brief A setting shown as a field; tapped, it is typed on the keyboard.
@@ -71,6 +78,16 @@ private:
     std::chrono::steady_clock::time_point sentAt{};
     double syncErrorMs = 0.0;
     int loopsSeen = 0;
+
+    // the session broadcast (on the build host, every core's sound mixed)
+    bool feeding = false;      ///< our stream is a feed of it
+    struct Broadcast {
+        bool live = false;
+        std::string by, message;
+        double fps = 0.0, kbps = 0.0, speed = 0.0, seconds = 0.0;
+        int feeds = 0;
+    } broadcast;
+    std::string sessionMessage;   ///< why GO LIVE did nothing
 
     // typing a setting
     std::string editing;       ///< the Prefs key being typed ("" none)

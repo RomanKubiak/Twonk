@@ -1,5 +1,6 @@
 #pragma once
 
+#include "HwH264.hpp"
 #include "MasterTap.hpp"
 
 #include <atomic>
@@ -19,6 +20,23 @@ class VideoCapture;
 /// ffmpeg reads two named pipes the streamer writes: RGBA frames at 25 a second (the grabber's
 /// newest, scaled into the stream's size, black while it has none) and 16-bit PCM from a
 /// @ref MasterTap. Its status line (fps, bitrate, speed) is read back for the screen.
+///
+/// With a relay (Settings::relay) no ffmpeg runs here: the grabber's frames, YUYV as they come,
+/// into the Pi's hardware H.264 encoder at 8 Mbit/s (@ref HwH264: no colour conversion, no
+/// scaling), and the PCM, go over one TCP connection to server/groovecan_server.py on the build
+/// host, which encodes them for the service, sends them on and sends its status back. Without
+/// the hardware encoder the frames go raw (~170 Mbit/s for PAL - about all this core's
+/// Ethernet carries under the realtime kernel, so the hardware encoder is the one to use).
+///
+/// The relay protocol: one JSON line from the core (the header: url, key, video {width, height,
+/// fps, format "h264" or "yuyv422"} or null, audio {rate, channels 2, format "s16le"}, vkbps, akbps,
+/// encoder "gpu" / "cpu"), then packets of 'V' or 'A', a 32-bit little-endian length and that
+/// many bytes: an 8-byte double, the server time the content was made (-1: unknown, take the
+/// arrival), then one frame (H.264 Annex B: one encoded frame; YUYV: a whole picture) or 48 kHz
+/// interleaved stereo samples (the engine's
+/// rate is resampled here). A session feed's header has a "token" in place of the url and the
+/// encoding settings: the server mixes every core's sound at their stamps. The relay answers with
+/// JSON lines: {"type":"status", fps, kbps, speed, message} and {"type":"end", message}.
 class Streamer {
 public:
     /// @brief Where it can go.
@@ -38,6 +56,9 @@ public:
         int videoKbps = 2500, audioKbps = 160;
         int width = 1280, height = 720;
         int rate = 48000;       ///< the engine's sample rate (the master's frames a second)
+        std::string relay;      ///< "host[:port]": encoded on the build host (hardware: its GPU); "" = here
+        std::string token;      ///< with a relay: feed the network session's broadcast (no URL of our own)
+        std::function<double()> clock;   ///< the server's time, to stamp what is sent; empty: the relay's arrival time
     };
     struct Status {
         bool running = false;
@@ -64,6 +85,12 @@ private:
     void writeVideo(int fd);
     void readLog(int fd);
     void watch();
+    bool startRelay(const std::string& target, bool video);
+    bool sendPacket(char kind, double stamp, const void* data, std::size_t bytes);
+    void relayAudio();
+    void relayVideo();
+    void relayRead();
+    void fail(const std::string& why);
 
     std::function<void(MasterTap*)> attach;
     VideoCapture& grabber;
@@ -71,6 +98,11 @@ private:
     Settings settings;
     std::atomic<bool> live{false}, quit{false};
     int pid = -1;
+    int sock = -1;              ///< the relay connection, or -1
+    std::mutex sendLock;        ///< one packet at a time on it
+    int relayWidth = 0, relayHeight = 0;
+    HwH264 encoder;             ///< the picture to the relay as H.264 (else YUYV as it came)
+    static constexpr int relayKbps = 8000;   ///< the LAN's bitrate for it: the build host encodes again
     std::string audioPipe, videoPipe;
     std::vector<std::thread> threads;
     mutable std::mutex lock;

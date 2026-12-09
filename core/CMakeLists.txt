@@ -132,6 +132,7 @@ add_executable(groovecan
     src/LoopRecorder.cpp
     src/NetClient.cpp
     src/Streamer.cpp
+    src/HwH264.cpp
     src/Network.cpp
     src/TransportBar.cpp
     src/VideoControl.cpp
