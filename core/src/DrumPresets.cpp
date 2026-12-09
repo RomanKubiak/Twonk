@@ -7,7 +7,8 @@
 #include <vector>
 
 /// @file DrumPresets.cpp
-/// @brief The preset table. Values are written in Hz, seconds, ratios and semitones.
+/// @brief The preset table. BLAST values are written in Hz, seconds, ratios and semitones, ATTACK
+///        values as the RackAttack's own numbers.
 
 namespace {
 
@@ -74,10 +75,17 @@ DrumPreset make(const char* name, const char* shortName, std::uint32_t color, st
     return preset;
 }
 
-constexpr float sine = 0, triangle = 1, saw = 2, square = 3, pulse = 4, metal = 5;
-constexpr float modNoise = 4;
-constexpr float white = 0, pink = 1, digital = 2, crackle = 3;
-constexpr float lowPass = 1, highPass = 2, bandPass = 3;
+/// @brief An ATTACK preset: a RackAttack sound's values, in Param order from raO1Shape (see tools/rack_kits.py).
+DrumPreset rack(const char* name, const char* shortName, std::uint32_t color, const char* group,
+                std::initializer_list<int> values)
+{
+    DrumPreset preset = make(name, shortName, color, {});
+    preset.group = group;
+    int p = S::raO1Shape;
+    for (const int value : values)
+        preset.values[static_cast<std::size_t>(p++)] = static_cast<float>(value);
+    return preset;
+}
 
 // BLAST: one instrument of the OPL3 rhythm section each
 constexpr float blast = 1;
@@ -91,81 +99,7 @@ constexpr std::uint32_t colorKick = 0xD9381Eu, colorSnare = 0x2563C9u, colorClap
 const std::vector<DrumPreset>& table()
 {
     static const std::vector<DrumPreset> presets{
-        make("KICK", "BD", colorKick, {
-            {S::oscPitch, 48.0f}, {S::pitchAmount, 34.0f}, {S::pitchDecay, 0.06f}, {S::ampDecay, 0.55f},
-            {S::click, 0.3f}, {S::drive, 0.2f}}),
-        make("SNARE", "SD", colorSnare, {
-            {S::oscShape, triangle}, {S::oscPitch, 185.0f}, {S::oscLevel, 0.75f}, {S::oscDecay, 0.12f},
-            {S::pitchAmount, 9.0f}, {S::pitchDecay, 0.03f}, {S::ampDecay, 0.35f},
-            {S::noiseLevel, 0.8f}, {S::noiseTone, 0.6f}, {S::noiseDecay, 0.22f}, {S::drive, 0.15f}}),
-        make("CLAP", "CP", colorClap, {
-            {S::oscLevel, 0.0f}, {S::ampDecay, 0.6f}, {S::noiseLevel, 1.0f}, {S::noiseDecay, 0.26f},
-            {S::noiseBursts, 4.0f}, {S::noiseGap, 0.2f},
-            {S::filterType, bandPass}, {S::filterCutoff, 1250.0f}, {S::filterReso, 0.3f}, {S::drive, 0.4f}}),
-        make("CLOSED HAT", "CH", colorClosed, {
-            {S::oscShape, metal}, {S::oscPitch, 410.0f}, {S::oscLevel, 0.85f}, {S::ampDecay, 0.06f},
-            {S::noiseLevel, 0.35f},
-            {S::filterType, highPass}, {S::filterCutoff, 7200.0f}, {S::filterReso, 0.15f}}),
-        make("OPEN HAT", "OH", colorOpen, {
-            {S::oscShape, metal}, {S::oscPitch, 410.0f}, {S::oscLevel, 0.85f}, {S::ampDecay, 0.42f},
-            {S::noiseLevel, 0.3f}, {S::noiseDecay, 0.42f},
-            {S::filterType, highPass}, {S::filterCutoff, 6500.0f}, {S::filterReso, 0.15f}}),
-        make("LOW TOM", "LT", colorTom, {
-            {S::oscPitch, 92.0f}, {S::pitchAmount, 12.0f}, {S::pitchDecay, 0.09f}, {S::ampDecay, 0.4f},
-            {S::noiseLevel, 0.12f}, {S::noiseTone, 0.3f}, {S::noiseDecay, 0.06f}, {S::click, 0.15f}}),
-        make("HIGH TOM", "HT", colorTom, {
-            {S::oscPitch, 165.0f}, {S::pitchAmount, 12.0f}, {S::pitchDecay, 0.07f}, {S::ampDecay, 0.28f},
-            {S::noiseLevel, 0.12f}, {S::noiseTone, 0.35f}, {S::noiseDecay, 0.05f}, {S::click, 0.15f}}),
-        make("COWBELL", "CB", colorBell, {
-            {S::oscShape, square}, {S::oscPitch, 540.0f}, {S::oscLevel, 0.8f}, {S::ampDecay, 0.2f},
-            {S::ringShape, square}, {S::ringRatio, 1.48f}, {S::ringAmount, 0.5f},
-            {S::filterType, bandPass}, {S::filterCutoff, 1200.0f}, {S::filterReso, 0.35f}}),
-        make("PUNCH KICK", "PK", colorKick, {
-            {S::oscPitch, 60.0f}, {S::pitchAmount, 40.0f}, {S::pitchDecay, 0.035f}, {S::ampDecay, 0.24f},
-            {S::click, 0.55f}, {S::drive, 0.42f}}),
-        make("RIM", "RS", colorSnare, {
-            {S::oscShape, triangle}, {S::oscPitch, 1650.0f}, {S::ampDecay, 0.03f},
-            {S::ringRatio, 0.27f}, {S::ringAmount, 0.6f}, {S::noiseLevel, 0.25f}, {S::noiseDecay, 0.015f},
-            {S::filterType, highPass}, {S::filterCutoff, 380.0f}}),
-        make("CONGA", "CG", colorTom, {
-            {S::oscPitch, 230.0f}, {S::pitchAmount, 5.0f}, {S::pitchDecay, 0.025f}, {S::ampDecay, 0.17f}, {S::click, 0.2f}}),
-        make("CLAVE", "CL", colorBell, {
-            {S::oscPitch, 2400.0f}, {S::oscLevel, 0.85f}, {S::ampDecay, 0.035f}}),
-        make("SHAKER", "SH", colorClosed, {
-            {S::oscLevel, 0.0f}, {S::ampAttack, 0.012f}, {S::ampDecay, 0.07f}, {S::noiseLevel, 0.8f}, {S::noiseTone, 0.85f}}),
-        make("CRASH", "CY", colorOpen, {
-            {S::oscShape, metal}, {S::oscPitch, 620.0f}, {S::oscLevel, 0.8f}, {S::ampDecay, 1.8f},
-            {S::fmShape, modNoise}, {S::fmAmount, 0.12f}, {S::fmDecay, 1.8f},
-            {S::noiseLevel, 0.4f}, {S::noiseDecay, 1.5f},
-            {S::filterType, highPass}, {S::filterCutoff, 3800.0f}}),
-        make("ZAP", "ZP", colorOther, {
-            {S::oscPitch, 90.0f}, {S::pitchAmount, 48.0f}, {S::pitchDecay, 0.14f}, {S::ampDecay, 0.2f}, {S::drive, 0.3f}}),
-        make("FM PERC", "FM", colorOther, {
-            {S::oscPitch, 180.0f}, {S::ampDecay, 0.25f},
-            {S::fmRatio, 3.53f}, {S::fmAmount, 0.5f}, {S::fmDecay, 0.12f}, {S::click, 0.12f}}),
-        make("METAL HIT", "MT", colorBell, {
-            {S::oscShape, triangle}, {S::oscPitch, 310.0f}, {S::ampDecay, 0.7f},
-            {S::fmRatio, 2.76f}, {S::fmAmount, 0.55f}, {S::fmDecay, 0.5f}, {S::fmFeedback, 0.2f},
-            {S::ringRatio, 1.41f}, {S::ringAmount, 0.5f}}),
-        make("DIGI NOISE", "DN", colorOther, {
-            {S::oscLevel, 0.0f}, {S::oscPitch, 900.0f}, {S::ampDecay, 0.18f},
-            {S::noiseType, digital}, {S::noiseLevel, 0.7f}, {S::noiseDecay, 0.18f}}),
-        make("CRACKLE", "CR", colorOther, {
-            {S::oscLevel, 0.0f}, {S::ampDecay, 0.3f},
-            {S::noiseType, crackle}, {S::noiseLevel, 1.0f}, {S::noiseDecay, 0.25f},
-            {S::filterType, bandPass}, {S::filterCutoff, 3000.0f}, {S::filterReso, 0.4f}, {S::drive, 0.4f}}),
-        make("SUB DROP", "SB", colorKick, {
-            {S::oscPitch, 36.0f}, {S::pitchAmount, 14.0f}, {S::pitchDecay, 0.45f}, {S::ampDecay, 1.3f}, {S::drive, 0.1f}}),
-        make("PINK BURST", "PB", colorClap, {
-            {S::oscLevel, 0.0f}, {S::ampDecay, 0.4f},
-            {S::noiseType, pink}, {S::noiseLevel, 0.9f}, {S::noiseDecay, 0.3f},
-            {S::filterType, lowPass}, {S::filterCutoff, 700.0f}, {S::filterEnv, 4.0f}, {S::filterDecay, 0.12f}, {S::filterReso, 0.2f}}),
-        make("PULSE PERC", "PP", colorBell, {
-            {S::oscShape, pulse}, {S::oscPitch, 330.0f}, {S::oscLevel, 0.8f}, {S::pitchAmount, 7.0f}, {S::pitchDecay, 0.04f},
-            {S::ampDecay, 0.16f}, {S::filterType, lowPass}, {S::filterCutoff, 900.0f}, {S::filterEnv, 3.5f}, {S::filterDecay, 0.08f}, {S::filterReso, 0.45f}}),
-        make("SAW TOM", "ST", colorTom, {
-            {S::oscShape, saw}, {S::oscPitch, 120.0f}, {S::oscLevel, 0.8f}, {S::pitchAmount, 12.0f}, {S::pitchDecay, 0.08f}, {S::ampDecay, 0.3f},
-            {S::filterType, lowPass}, {S::filterCutoff, 500.0f}, {S::filterEnv, 3.0f}, {S::filterDecay, 0.1f}, {S::filterReso, 0.3f}}),
+#include "RackBasic.inc"  // the first presets: RackAttack sounds where the old ATTACK presets were
         make("BLAST KICK", "BK", colorKick, {
             {S::model, blast}, {S::bbInstrument, bd}, {S::bbTune, 150.0f}, {S::bbFall, 0.71f}, {S::bbDecay, 8.0f},
             {S::bbModLevel, 34.0f}, {S::bbModDecay, 6.0f}, {S::bbModFall, 0.55f}, {S::bbFeedback, 3.0f}}),
@@ -197,6 +131,7 @@ const std::vector<DrumPreset>& table()
             {S::model, blast}, {S::bbInstrument, cym}, {S::bbWave, oplSine}, {S::bbTune, 900.0f}, {S::bbMult, 3.0f},
             {S::bbDecay, 12.0f}, {S::bbModTune, 333.0f}, {S::bbModFall, 0.63f}, {S::bbFreeze, 0.06f}}),
 #include "BlastKits.inc"  // the Blast Beats factory kits, one preset per voice
+#include "RackKits.inc"   // the RackAttack factory programs, one preset per sound
     };
     return presets;
 }

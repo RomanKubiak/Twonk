@@ -129,7 +129,7 @@ public:
     /// @brief Set step @p step of 303 @p voice's pattern. Any thread.
     void setTb303Step(int voice, int step, int key, int octave, bool accent, bool slide, bool gate, bool tie = false);
     /// @brief 303 @p voice's level, pan and mute as two gains into the mix. Any thread.
-    /// @brief Run the 303s' sequencers with the transport, at its tempo. Any thread.
+    /// @brief Run the 303s' sequencers with the transport, at its tempo (the drum synth's LFOs take the tempo too). Any thread.
     /// @brief What 303 @p voice played last (MOD sources, MIDI out). Any thread.
     Tb303::Status tb303Status(int voice) const;
     /// @brief A 303 switched on or off (off: not rendered or mixed at all). Any thread.

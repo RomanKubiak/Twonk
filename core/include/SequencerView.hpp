@@ -72,6 +72,12 @@ protected:
     virtual int pickerCurrent(int index) const = 0;               ///< @brief The chosen one, or -1.
     virtual std::string pickerName(int index, int item) const = 0;///< @brief The name of a choice.
     virtual void pickerChoose(int index, int item) = 0;           ///< @brief Act on a choice.
+    /// @brief Groups the choices are filed in (a column beside them); below 2, one plain list.
+    virtual int pickerGroupCount(int index) const { (void)index; return 0; }
+    /// @brief The name of a group.
+    virtual std::string pickerGroupName(int index, int group) const { (void)index; (void)group; return {}; }
+    /// @brief The group a choice is in.
+    virtual int pickerGroupOf(int index, int item) const { (void)index; (void)item; return 0; }
 
     /// @brief LEN, MUTE, OUT, DIVISION, SWING and the MIDI OUT (destination, channel, note), as
     ///        four rows of the panel. @return the y below them.
@@ -91,6 +97,8 @@ protected:
     Sequencer& sequencer;     ///< Edited sequencer (not owned).
     Parameters& params;       ///< Parameters the panels edit (not owned).
     bool pickerOpen = false;  ///< The picker overlay is showing.
+    int pickerGroup = -1;     ///< The group the picker shows; -1: the chosen item's, when it opens.
+    int pickerGroupTrack = -1;///< The track @ref pickerGroup was picked for.
 
 private:
     friend class X0xView;   ///< hands each track to the screen of its kind

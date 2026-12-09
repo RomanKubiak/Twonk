@@ -1096,6 +1096,7 @@ void Engine::tb303Note(int voice, int note, bool on, std::uint64_t frame)
 void Engine::setTb303Transport(bool running, double bpm)
 {
     for (Tb303& tb : impl->tb303) tb.setTransport(running, bpm);
+    impl->drums.setTempo(static_cast<float>(bpm));   // the ATTACK model's synced LFOs
 }
 
 void Engine::setInputMix(float gainLeft, float gainRight)

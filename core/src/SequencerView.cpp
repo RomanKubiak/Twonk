@@ -785,8 +785,10 @@ void SequencerView::drawPicker(int index, ImVec2 pos, ImVec2 size)
     ImGui::SetNextItemAllowOverlap();  // without this it takes the touches of everything on top of it
     if (ImGui::InvisibleButton("pickerbackdrop", size) && widgets::isTap()) {
         const ImVec2 m = ImGui::GetIO().MousePos;
-        if (m.x < panelMin.x || m.x > panelMax.x || m.y < panelMin.y || m.y > panelMax.y)
+        if (m.x < panelMin.x || m.x > panelMax.x || m.y < panelMin.y || m.y > panelMax.y) {
             pickerOpen = false;
+            pickerGroup = -1;
+        }
     }
 
     drawList->AddRectFilled(panelMin, panelMax, Theme::background(), Theme::px(9.0f));
@@ -797,11 +799,19 @@ void SequencerView::drawPicker(int index, ImVec2 pos, ImVec2 size)
                       pickerTitle(), Theme::px(17.0f), Theme::ink(Theme::textAlpha));
     const float closeW = Theme::px(80.0f);
     ImGui::SetCursorScreenPos(ImVec2(panelMax.x - pad - closeW, panelMin.y + Theme::px(6.0f)));
-    if (widgets::button("pickclose", "CLOSE", ImVec2(closeW, Theme::px(32.0f))))
+    if (widgets::button("pickclose", "CLOSE", ImVec2(closeW, Theme::px(32.0f)))) {
         pickerOpen = false;
+        pickerGroup = -1;
+    }
 
     const int count = pickerCount(index);
     const int current = pickerCurrent(index);
+    // filed in groups: a column of them on the left, the shown group's choices beside it
+    const int groups = pickerGroupCount(index);
+    if (groups > 1 && (pickerGroup < 0 || pickerGroup >= groups || pickerGroupTrack != index)) {
+        pickerGroup = current >= 0 ? pickerGroupOf(index, current) : 0;
+        pickerGroupTrack = index;
+    }
 
     const float scrollbar = Theme::px(28.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarSize, scrollbar);
@@ -811,14 +821,40 @@ void SequencerView::drawPicker(int index, ImVec2 pos, ImVec2 size)
     ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabHovered, Theme::ink(Theme::touchedAlpha));
     ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabActive, Theme::ink(Theme::enabledAlpha));
 
-    const ImVec2 listMin(panelMin.x + pad, panelMin.y + headH);
-    const ImVec2 listSize(panelMax.x - panelMin.x - 2.0f * pad, panelMax.y - listMin.y - pad);
+    ImVec2 listMin(panelMin.x + pad, panelMin.y + headH);
+    ImVec2 listSize(panelMax.x - panelMin.x - 2.0f * pad, panelMax.y - listMin.y - pad);
+    if (groups > 1) {
+        const float groupW = std::min(Theme::px(320.0f), listSize.x * 0.3f);
+        ImGui::SetCursorScreenPos(listMin);
+        ImGui::BeginChild("pickergroups", ImVec2(groupW, listSize.y), ImGuiChildFlags_None,
+                          ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_AlwaysVerticalScrollbar);
+        const ImVec2 groupOrigin = ImGui::GetCursorScreenPos();
+        const float gap = Theme::px(6.0f);
+        const float cellH = Theme::px(44.0f);
+        for (int g = 0; g < groups; ++g) {
+            ImGui::SetCursorScreenPos(ImVec2(groupOrigin.x, groupOrigin.y + static_cast<float>(g) * (cellH + gap)));
+            ImGui::PushID(g);
+            if (widgets::button("group", pickerGroupName(index, g).c_str(), ImVec2(groupW - scrollbar - gap, cellH), g == pickerGroup))
+                pickerGroup = g;
+            ImGui::PopID();
+        }
+        ImGui::SetCursorScreenPos(ImVec2(groupOrigin.x, groupOrigin.y + static_cast<float>(groups) * (cellH + gap)));
+        ImGui::Dummy(ImVec2(groupW, gap));
+        ImGui::EndChild();
+        listMin.x += groupW + pad;
+        listSize.x -= groupW + pad;
+    }
+    // the choices shown: all of them, or the shown group's
+    std::vector<int> shown;
+    for (int i = 0; i < count; ++i)
+        if (groups <= 1 || pickerGroupOf(index, i) == pickerGroup)
+            shown.push_back(i);
     ImGui::SetCursorScreenPos(listMin);
     ImGui::BeginChild("pickerlist", listSize, ImGuiChildFlags_None,
                       ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_AlwaysVerticalScrollbar);
     const ImVec2 origin = ImGui::GetCursorScreenPos();
 
-    if (count == 0) {
+    if (shown.empty()) {
         widgets::textLeft(origin, ImVec2(origin.x + listSize.x, origin.y + Theme::px(40.0f)), "no choices",
                           ImGui::GetFontSize(), Theme::ink(Theme::outlineAlpha));
     } else {
@@ -826,9 +862,10 @@ void SequencerView::drawPicker(int index, ImVec2 pos, ImVec2 size)
         const float gap = Theme::px(6.0f);
         const float cellW = (listSize.x - scrollbar - static_cast<float>(cols - 1) * gap) / static_cast<float>(cols);
         const float cellH = Theme::px(44.0f);
-        for (int i = 0; i < count; ++i) {
-            const int col = i % cols;
-            const int row = i / cols;
+        for (int n = 0; n < static_cast<int>(shown.size()); ++n) {
+            const int i = shown[static_cast<std::size_t>(n)];
+            const int col = n % cols;
+            const int row = n / cols;
             const ImVec2 cell(origin.x + static_cast<float>(col) * (cellW + gap),
                               origin.y + static_cast<float>(row) * (cellH + gap));
             const std::string name = pickerName(index, i);
@@ -837,10 +874,11 @@ void SequencerView::drawPicker(int index, ImVec2 pos, ImVec2 size)
             if (widgets::button("item", name.c_str(), ImVec2(cellW, cellH), i == current)) {
                 pickerChoose(index, i);
                 pickerOpen = false;
+                pickerGroup = -1;
             }
             ImGui::PopID();
         }
-        const int rows = (count + cols - 1) / cols;
+        const int rows = (static_cast<int>(shown.size()) + cols - 1) / cols;
         ImGui::SetCursorScreenPos(ImVec2(origin.x, origin.y + static_cast<float>(rows) * (cellH + gap)));
         ImGui::Dummy(ImVec2(listSize.x, gap));
     }

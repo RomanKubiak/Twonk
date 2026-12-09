@@ -73,6 +73,9 @@ protected:
     int pickerCount(int index) const override { return pickerHost ? pickerHost->pickerCount(index) : 0; }
     int pickerCurrent(int index) const override { return pickerHost ? pickerHost->pickerCurrent(index) : -1; }
     std::string pickerName(int index, int item) const override { return pickerHost ? pickerHost->pickerName(index, item) : ""; }
+    int pickerGroupCount(int index) const override { return pickerHost ? pickerHost->pickerGroupCount(index) : 0; }
+    std::string pickerGroupName(int index, int group) const override { return pickerHost ? pickerHost->pickerGroupName(index, group) : ""; }
+    int pickerGroupOf(int index, int item) const override { return pickerHost ? pickerHost->pickerGroupOf(index, item) : 0; }
     void pickerChoose(int index, int item) override
     {
         if (pickerHost)

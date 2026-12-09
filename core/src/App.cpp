@@ -3314,6 +3314,25 @@ void App::SeqNotes::noteOff(int target, int note)
 void App::applySession(const std::string& body)
 {
     session.apply(body);
+    // a session from before the RackAttack model: its ATTACK tracks' old sound parameters are gone,
+    // so each takes its preset's new values (the old presets' places hold RackAttack sounds of their kind)
+    if (body.find(".synth.ra.") == std::string::npos &&
+        (body.find(".synth.osc.") != std::string::npos || body.find(".synth.amp.") != std::string::npos ||
+         body.find(".synth.noise.") != std::string::npos || body.find(".synth.filter.") != std::string::npos)) {
+        for (int t = 0; t < Sequencer::poolSize; ++t) {
+            if (Sequencer::kindOf(t) != Sequencer::Kind::drumSynth)
+                continue;
+            const auto sound = [&](int param) -> Parameter& { return params.at(trackParamIndex(t, trackparams::pSynth + param)); };
+            if (sound(DrumSynth::model).intValue() != DrumSynth::modelAttack)
+                continue;
+            const DrumPreset& preset = DrumPresets::at(params.at(trackParamIndex(t, trackparams::pPreset)).intValue());
+            if (static_cast<int>(preset.values[DrumSynth::model] + 0.5f) != DrumSynth::modelAttack)
+                continue;
+            for (int p = DrumSynth::raO1Shape; p <= DrumSynth::raTranspose; ++p)
+                sound(p).set(preset.values[static_cast<std::size_t>(p)]);
+        }
+        std::printf("session: ATTACK tracks given their presets' RackAttack sounds\n");
+    }
     if (session.legacyPatchLines() == 0)
         return;
     // an old session: its odyssey patches, onto the CTRLR page's ODDY instances (a voice each)

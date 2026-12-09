@@ -2,6 +2,7 @@
 
 #include "BlastDrum.hpp"
 #include "ChannelMixer.hpp"
+#include "RackDrum.hpp"
 #include "Sequencer.hpp"
 
 #include <algorithm>
@@ -11,43 +12,15 @@
 #include <cstdio>
 
 /// @file DrumSynth.cpp
-/// @brief Drum voices: oscillators, FM, ring modulation, noise, filter and envelopes (ATTACK),
-///        or an OPL3 rhythm instrument (BLAST, see BlastDrum.cpp).
+/// @brief Drum voices: a Waldorf RackAttack sound (ATTACK, see RackDrum.cpp) or an OPL3 rhythm
+///        instrument (BLAST, see BlastDrum.cpp).
 
 namespace {
 
-constexpr float pi = 3.14159265358979f;
-constexpr float phaseToUnit = 1.0f / 4294967296.0f;  ///< A 32-bit phase as a fraction of a cycle.
-constexpr unsigned int controlFrames = 16;           ///< Frames between pitch and filter updates.
-constexpr float silence = 1e-4f;                     ///< Where an envelope counts as finished.
-constexpr float minAmpAttack = 0.0002f;              ///< Seconds; keeps the attack from clicking.
-constexpr float declickSeconds = 0.001f;             ///< Decay constant of a cut-off voice's last value.
-constexpr float clickHz = 2500.0f;                   ///< Pitch of the click transient.
-constexpr float clickSeconds = 0.004f;               ///< Decay of the click transient, to -60 dB.
-constexpr float maxDeviation = 4.0f;                 ///< Phase modulation depth at full amount, in cycles.
-constexpr float maxFeedback = 0.5f;                  ///< Modulator feedback at full amount, in cycles.
-constexpr float maxDriveGain = 24.0f;                ///< Extra gain into the saturator at full drive.
-constexpr float outputGain = 0.8f;                   ///< Leaves room for several voices at once.
-constexpr float digitalClockRatio = 16.0f;            ///< Digital noise is clocked this far above the pitch.
-constexpr float minGapSeconds = 0.002f;              ///< Noise burst spacing at the bottom of its range.
-constexpr float maxGapSeconds = 0.05f;               ///< Noise burst spacing at the top of its range.
-
-enum Shape { shapeSine, shapeTriangle, shapeSaw, shapeSquare, shapePulse, shapeMetal };
-constexpr int shapeModNoise = 4;  ///< The FM modulator's fifth option replaces the pulse with noise.
-enum NoiseType { noiseWhite, noisePink, noiseDigital, noiseCrackle };
-enum FilterType { filterOff, filterLow, filterHigh, filterBand };
-
-/// Ratios of the six square waves of the metal shape: the clangorous cluster of analog hi-hats.
-constexpr std::array<float, 6> metalRatios{1.0f, 1.4826f, 1.8f, 2.5456f, 2.63f, 3.8968f};
-
 using Info = DrumSynth::ParamInfo;
 using Curve = DrumSynth::Curve;
+using Display = RackDrum::Display;
 
-const std::vector<std::string> oscShapes{"SIN", "TRI", "SAW", "SQR", "PLS", "MTL"};
-const std::vector<std::string> modShapes{"SIN", "TRI", "SAW", "SQR", "NOISE"};
-const std::vector<std::string> ringShapes{"SIN", "TRI", "SAW", "SQR"};
-const std::vector<std::string> noiseTypes{"WHITE", "PINK", "DIGI", "CRACK"};
-const std::vector<std::string> filterTypes{"OFF", "LP", "HP", "BP"};
 const std::vector<std::string> models{"ATTACK", "BLAST"};
 const std::vector<std::string> blastInstruments{"BD", "SD", "TOM", "HAT", "CYM"};
 const std::vector<std::string> oplWaves{"SINE", "HALF", "ABS", "QUART", "ALT", "CAMEL", "SQR", "LSAW"};
@@ -56,6 +29,18 @@ const std::vector<std::string> oplMults{"x0.5", "x1", "x2", "x3", "x4", "x5", "x
                                         "x8", "x9", "x10", "x10", "x12", "x12", "x15", "x15"};
 const std::vector<std::string> lfoShapes{"SIN", "TRI", "SAW+", "SAW-", "SQR", "PLS", "EXP+", "EXP-", "RND", "SMTH"};
 const std::vector<std::string> drillOptions{"OFF", "x2", "x3", "x4", "x6", "x8"};
+
+// the RackAttack's choices, in its order
+const std::vector<std::string> raShapes{"TRI", "SINE", "SQR", "SAW", "S&H", "NOISE", "HH CL", "HH OP", "CRASH"};
+const std::vector<std::string> raStarts{"PEAK+", "PEAK-", "ZERO", "FREE"};
+const std::vector<std::string> raSources{"ENV 1", "ENV 2", "LFO 1", "LFO 2"};
+const std::vector<std::string> raControls{"VEL", "WHEEL", "PRESS", "BREATH", "FOOT", "KEY"};
+const std::vector<std::string> raFilters{"BYPASS", "LP", "BP", "HP", "NOTCH", "SHELF", "BELL", "S&H"};
+const std::vector<std::string> raLfoShapes{"SINE", "TRI", "SQR", "SAW", "RND", "S&H"};
+const std::vector<std::string> raSyncs{"OFF", "KEY", "8 BAR", "4 BAR", "2 BAR", "1 BAR",
+                                       "1/2.", "1/1T", "1/2", "1/4.", "1/2T", "1/4", "1/8.", "1/4T", "1/8",
+                                       "1/16.", "1/8T", "1/16", "1/32.", "1/16T", "1/32", "1/64.", "1/32T", "1/64", "1/64T"};
+const std::vector<std::string> offOn{"OFF", "ON"};
 
 Info plainReal(const char* id, const char* label, float def)
 {
@@ -82,44 +67,95 @@ Info whole(const char* id, const char* label, float max, float def, Curve curve 
     return Info{id, label, ParamKind::integer, 0.0f, max, def, curve, 0.0f, 0.0f, {}};
 }
 
+/// @brief A RackAttack value, 0..127 unless said, shown as @p display.
+Info rack(const char* id, const char* label, float def, Display display, float max = 127.0f, float min = 0.0f)
+{
+    return Info{id, label, ParamKind::integer, min, max, def, Curve::rack, static_cast<float>(display), 0.0f, {}};
+}
+
+/// @brief A RackAttack bipolar amount: 0..127, 64 is none.
+Info amount(const char* id, const char* label)
+{
+    return rack(id, label, 64.0f, Display::bipolar);
+}
+
 /// @brief The parameters, in @ref DrumSynth::Param order.
 const std::vector<Info>& paramTable()
 {
     static const std::vector<Info> table{
-        choice("osc.shape", "SHAPE", oscShapes),
-        curved("osc.pitch", "PITCH", 0.25f, Curve::frequency, 20.0f, 20480.0f),
-        plainReal("osc.level", "LEVEL", 1.0f),
-        curved("osc.decay", "DECAY", 1.0f, Curve::openSeconds, 0.0f, 4.0f),
-        bipolar("pitch.amount", "AMOUNT", Curve::semitones, 48.0f),
-        curved("pitch.attack", "ATTACK", 0.0f, Curve::seconds, 0.0f, 1.0f),
-        curved("pitch.decay", "DECAY", 0.3f, Curve::seconds, 0.0f, 2.0f),
-        plainReal("pitch.sustain", "SUSTAIN", 0.0f),
-        curved("pitch.release", "RELEASE", 0.2f, Curve::seconds, 0.0f, 2.0f),
-        curved("amp.attack", "ATTACK", 0.0f, Curve::seconds, 0.0f, 1.0f),
-        curved("amp.decay", "DECAY", 0.5f, Curve::seconds, 0.0f, 4.0f),
-        plainReal("amp.sustain", "SUSTAIN", 0.0f),
-        curved("amp.release", "RELEASE", 0.2f, Curve::seconds, 0.0f, 4.0f),
-        choice("fm.shape", "SHAPE", modShapes),
-        curved("fm.ratio", "RATIO", 0.5f, Curve::ratio, 0.25f, 16.0f),
-        plainReal("fm.amount", "AMOUNT", 0.0f),
-        curved("fm.decay", "DECAY", 0.4f, Curve::openSeconds, 0.0f, 2.0f),
-        plainReal("fm.feedback", "FEEDBACK", 0.0f),
-        choice("ring.shape", "SHAPE", ringShapes),
-        curved("ring.ratio", "RATIO", 0.5f, Curve::ratio, 0.25f, 16.0f),
-        plainReal("ring.amount", "AMOUNT", 0.0f),
-        choice("noise.type", "TYPE", noiseTypes),
-        plainReal("noise.level", "LEVEL", 0.0f),
-        plainReal("noise.tone", "TONE", 0.5f),
-        curved("noise.decay", "DECAY", 0.4f, Curve::openSeconds, 0.0f, 4.0f),
-        Info{"noise.bursts", "BURSTS", ParamKind::integer, 1.0f, 8.0f, 1.0f, Curve::plain, 0.0f, 0.0f, {}},
-        plainReal("noise.gap", "GAP", 0.2f),
-        plainReal("click", "CLICK", 0.0f),
-        choice("filter.type", "TYPE", filterTypes),
-        curved("filter.cutoff", "CUTOFF", 1.0f, Curve::frequency, 20.0f, 20000.0f),
-        plainReal("filter.reso", "RESO", 0.0f),
-        bipolar("filter.env", "ENV", Curve::octaves, 7.0f),
-        curved("filter.decay", "DECAY", 0.4f, Curve::seconds, 0.0f, 4.0f),
-        plainReal("drive", "DRIVE", 0.0f),
+        // ATTACK - the defaults are the RackAttack's initial sound
+        choice("ra.o1.shape", "SHAPE", raShapes, 1.0f),
+        rack("ra.o1.pitch", "PITCH", 90.0f, Display::pitch),
+        rack("ra.o1.fine", "DETUNE", 0.0f, Display::fine),
+        choice("ra.o1.start", "START", raStarts),
+        amount("ra.o1.pmod", "P MOD"),
+        amount("ra.o1.pctl", "P CTRL"),
+        choice("ra.o1.psrc", "P SRC", raSources),
+        choice("ra.o1.pcsrc", "CTRL SRC", raControls),
+        rack("ra.fm", "FM", 0.0f, Display::fm),
+        amount("ra.fm.mod", "FM MOD"),
+        amount("ra.fm.ctl", "FM CTRL"),
+        choice("ra.fm.src", "FM SRC", raSources),
+        choice("ra.fm.csrc", "CTRL SRC", raControls),
+        choice("ra.o2.shape", "SHAPE", raShapes, 1.0f),
+        rack("ra.o2.pitch", "PITCH", 90.0f, Display::pitch),
+        rack("ra.o2.fine", "DETUNE", 0.0f, Display::fine),
+        choice("ra.o2.start", "START", raStarts),
+        amount("ra.o2.pmod", "P MOD"),
+        amount("ra.o2.pctl", "P CTRL"),
+        choice("ra.o2.psrc", "P SRC", raSources),
+        choice("ra.o2.pcsrc", "CTRL SRC", raControls),
+        rack("ra.mix1", "OSC 1", 100.0f, Display::percent),
+        rack("ra.mix2", "OSC 2", 0.0f, Display::percent),
+        rack("ra.ring", "RING", 0.0f, Display::percent),
+        amount("ra.o2.mod", "O2 MOD"),
+        amount("ra.o2.ctl", "O2 CTRL"),
+        choice("ra.o2.src", "O2 SRC", raSources),
+        choice("ra.o2.csrc", "CTRL SRC", raControls),
+        rack("ra.crack.mix", "CRACK", 0.0f, Display::percent),
+        rack("ra.crack.speed", "SPEED", 64.0f, Display::crackSpeed),
+        rack("ra.crack.len", "LENGTH", 3.0f, Display::crackLength, static_cast<float>(RackDrum::crackInfinite)),
+        choice("ra.f.type", "TYPE", raFilters, 1.0f),
+        rack("ra.f.cutoff", "CUTOFF", 127.0f, Display::cutoff),
+        rack("ra.f.reso", "RESO", 0.0f, Display::number),
+        rack("ra.f.drive", "DRIVE", 0.0f, Display::drive),
+        rack("ra.f.key", "KEYTRK", 64.0f, Display::keytrack),
+        amount("ra.f.mod1", "MOD 1"),
+        amount("ra.f.ctl1", "CTRL 1"),
+        choice("ra.f.src1", "SRC 1", raSources),
+        choice("ra.f.csrc1", "CTRL SRC", raControls),
+        amount("ra.f.mod2", "MOD 2"),
+        amount("ra.f.ctl2", "CTRL 2"),
+        choice("ra.f.src2", "SRC 2", raSources, 2.0f),
+        choice("ra.f.csrc2", "CTRL SRC", raControls),
+        rack("ra.vol", "VOLUME", 100.0f, Display::number),
+        amount("ra.vol.mod", "VOL MOD"),
+        choice("ra.vol.src", "VOL SRC", raSources, 1.0f),
+        rack("ra.pan", "PAN", 64.0f, Display::pan),
+        amount("ra.pan.mod", "PAN MOD"),
+        amount("ra.pan.ctl", "PAN CTRL"),
+        choice("ra.pan.src", "PAN SRC", raSources, 3.0f),
+        choice("ra.pan.csrc", "CTRL SRC", raControls),
+        rack("ra.e1.a", "ATTACK", 0.0f, Display::attack),
+        rack("ra.e1.d", "DECAY", 40.0f, Display::time),
+        rack("ra.e1.s", "SUSTAIN", 0.0f, Display::percent),
+        rack("ra.e1.r", "RELEASE", 0.0f, Display::release),
+        rack("ra.e1.shape", "SHAPE", 0.0f, Display::percent),
+        rack("ra.e2.a", "ATTACK", 0.0f, Display::attack),
+        rack("ra.e2.d", "DECAY", 80.0f, Display::time),
+        rack("ra.e2.s", "SUSTAIN", 0.0f, Display::percent),
+        rack("ra.e2.r", "RELEASE", 0.0f, Display::release),
+        rack("ra.e2.shape", "SHAPE", 0.0f, Display::percent),
+        rack("ra.l1.speed", "SPEED", 32.0f, Display::lfoSpeed),
+        choice("ra.l1.shape", "SHAPE", raLfoShapes, 1.0f),
+        choice("ra.l1.sync", "SYNC", raSyncs),
+        choice("ra.l1.once", "ONE SHOT", offOn),
+        rack("ra.l2.speed", "SPEED", 32.0f, Display::lfoSpeed),
+        choice("ra.l2.shape", "SHAPE", raLfoShapes),
+        choice("ra.l2.sync", "SYNC", raSyncs),
+        amount("ra.l2.mod", "SPD MOD"),
+        choice("ra.l2.csrc", "CTRL SRC", raControls),
+        rack("ra.transpose", "TRANSP", 0.0f, Display::semitones, 48.0f, -48.0f),
         choice("model", "MODEL", models),
         choice("blast.inst", "INSTR", blastInstruments),
         whole("blast.level", "LEVEL", 63.0f, 63.0f),
@@ -166,141 +202,13 @@ float physicalValue(const Info& info, float value)
         return value * info.high;
     case Curve::openSteps:
     case Curve::plain:
+    case Curve::rack:
         break;
     }
     return value;
 }
 
-/// @brief A one-pole coefficient that falls to -60 dB in @p seconds.
-float decayCoefficient(float seconds, float rate)
-{
-    return seconds > 0.0f ? std::exp(-6.9077553f / (seconds * rate)) : 0.0f;
-}
-
-/// @brief As @ref decayCoefficient, for an @ref DrumSynth::Curve::openSeconds parameter.
-float openCoefficient(const Info& info, float value, float rate)
-{
-    return value >= 0.995f ? 1.0f : decayCoefficient(physicalValue(info, value), rate);
-}
-
-/// @brief One period of a sine, with a guard point for the interpolation.
-struct SineTable {
-    static constexpr int bits = 10;
-    std::array<float, (1 << bits) + 1> values{};
-    SineTable()
-    {
-        for (std::size_t i = 0; i < values.size(); ++i)
-            values[i] = std::sin(2.0f * pi * static_cast<float>(i) / static_cast<float>(1 << bits));
-    }
-};
-const SineTable sineTable;
-
-inline float sineAt(std::uint32_t phase)
-{
-    constexpr int shift = 32 - SineTable::bits;
-    const std::size_t index = phase >> shift;
-    const float fraction = static_cast<float>(phase & ((1u << shift) - 1u)) * (1.0f / static_cast<float>(1u << shift));
-    return sineTable.values[index] + fraction * (sineTable.values[index + 1] - sineTable.values[index]);
-}
-
-/// @brief The correction that takes the alias out of a step in a waveform.
-inline float polyBlep(float t, float dt)
-{
-    if (t < dt) {
-        t /= dt;
-        return t + t - t * t - 1.0f;
-    }
-    if (t > 1.0f - dt) {
-        t = (t - 1.0f) / dt;
-        return t * t + t + t + 1.0f;
-    }
-    return 0.0f;
-}
-
-inline float wrap(float t)
-{
-    return t >= 1.0f ? t - 1.0f : t;
-}
-
-/// @brief One sample of a basic waveform at @p phase, @p dt being its increment per sample in cycles.
-inline float waveAt(int shape, std::uint32_t phase, float dt)
-{
-    const float t = static_cast<float>(phase) * phaseToUnit;
-    switch (shape) {
-    case shapeTriangle:
-        return t < 0.5f ? 4.0f * t - 1.0f : 3.0f - 4.0f * t;
-    case shapeSaw:
-        return 2.0f * t - 1.0f - polyBlep(t, dt);
-    case shapeSquare:
-        return (t < 0.5f ? 1.0f : -1.0f) + polyBlep(t, dt) - polyBlep(wrap(t + 0.5f), dt);
-    case shapePulse: {
-        constexpr float width = 0.2f;
-        // the +0.6 removes the DC of a 20 % pulse, the scale brings the peak back to 1
-        return 0.625f * ((t < width ? 1.0f : -1.0f) + polyBlep(t, dt) - polyBlep(wrap(t + 1.0f - width), dt) + 0.6f);
-    }
-    default:
-        return sineAt(phase);
-    }
-}
-
-/// @brief A cycle count as the 32-bit phase offset it adds.
-inline std::uint32_t cyclesToPhase(float cycles)
-{
-    return static_cast<std::uint32_t>(static_cast<std::int64_t>(cycles * 4294967296.0f));
-}
-
-/// @brief Attack (linear), decay and release (exponential); see @ref DrumSynth about the gate.
-struct Adsr {
-    enum class Stage { idle, attack, decay, sustain, release };
-    Stage stage = Stage::idle;   ///< Where the envelope is.
-    float value = 0.0f;          ///< Current output.
-    float attackStep = 1.0f;     ///< Added per sample while attacking.
-    float decayCoef = 0.0f;      ///< One-pole coefficient of the decay.
-    float sustainLevel = 0.0f;   ///< Level the decay falls to.
-    float releaseCoef = 0.0f;    ///< One-pole coefficient of the release.
-
-    void start()
-    {
-        value = 0.0f;
-        stage = Stage::attack;
-    }
-
-    inline float tick(bool gate)
-    {
-        switch (stage) {
-        case Stage::idle:
-            break;
-        case Stage::attack:
-            value += attackStep;
-            if (value >= 1.0f) {
-                value = 1.0f;
-                stage = Stage::decay;
-            }
-            break;
-        case Stage::decay:
-            value = sustainLevel + (value - sustainLevel) * decayCoef;
-            if (value - sustainLevel < silence) {
-                value = sustainLevel;
-                stage = sustainLevel > silence ? Stage::sustain : Stage::idle;
-            }
-            break;
-        case Stage::sustain:
-            if (!gate)
-                stage = Stage::release;
-            break;
-        case Stage::release:
-            value *= releaseCoef;
-            if (value < silence) {
-                value = 0.0f;
-                stage = Stage::idle;
-            }
-            break;
-        }
-        return value;
-    }
-};
-
-/// @brief One drum voice. Everything runs on the audio thread except writes to @ref params.
+/// @brief One voice's parameters and the hits waiting for its next block.
 struct Voice {
     static constexpr std::size_t maxHitsPerBlock = 32;
 
@@ -314,45 +222,6 @@ struct Voice {
     std::array<Queued, maxHitsPerBlock> queued;
     std::size_t queuedCount = 0;
 
-    float rate = 48000.0f;
-    DrumSynth::Hit current;
-    std::uint32_t gate = 0;
-
-    // set up by configure() from the parameters
-    int shape = shapeSine, modShape = shapeSine, ringShapeValue = shapeSine, noiseKind = noiseWhite, filterKind = filterOff;
-    float baseHz = 100.0f, oscGain = 1.0f, toneCoef = 1.0f, pitchSemitones = 0.0f;
-    float modRatio = 1.0f, modAmount = 0.0f, modCoef = 1.0f, modFeedback = 0.0f;
-    float ringFactor = 1.0f, ringMix = 0.0f;
-    float noiseGain = 0.0f, noiseCoef = 1.0f, burstCoef = 1.0f, noiseLowCoef = 1.0f;
-    bool noiseHighPass = false;
-    int bursts = 1;
-    std::uint32_t burstFrames = 1;
-    float clickGain = 0.0f, clickCoef = 0.0f, clickInc = 0.0f;
-    float cutoffHz = 20000.0f, damping = 2.0f, filterOctaves = 0.0f, filterCoef = 0.0f;
-    float driveGain = 0.0f;
-    float declickCoef = 0.0f;
-
-    Adsr amp, pitch;
-    float toneEnv = 0.0f, noiseEnv = 0.0f, modEnv = 0.0f, filterEnvValue = 0.0f, clickEnv = 0.0f;
-    int burstsLeft = 0;
-    std::uint32_t burstTimer = 0;
-
-    std::uint32_t phase = 0, modPhase = 0, ringPhase = 0, clickPhase = 0, digitalPhase = 0;
-    std::array<std::uint32_t, metalRatios.size()> metalPhases{};
-    float modLast = 0.0f, modPrevious = 0.0f;
-    float inc = 0.0f;  ///< Oscillator phase increment per sample, as 32-bit phase.
-
-    std::uint32_t noiseState = 0x2F6E2B1Au;
-    std::uint32_t digitalState = 0x7FFFu;
-    float digitalValue = 1.0f;
-    float pink0 = 0.0f, pink1 = 0.0f, pink2 = 0.0f;
-    float noiseLow = 0.0f;
-    float low1 = 0.0f, low2 = 0.0f;  ///< Filter integrators.
-    float a1 = 1.0f, a2 = 0.0f, a3 = 0.0f;  ///< Filter coefficients.
-
-    float last = 0.0f;     ///< Last output sample.
-    float declick = 0.0f;  ///< Remainder of a cut-off sound, faded out under the new one.
-
     Voice()
     {
         const std::vector<Info>& table = paramTable();
@@ -361,14 +230,81 @@ struct Voice {
     }
 
     float param(int which) const { return params[static_cast<std::size_t>(which)].load(std::memory_order_relaxed); }
-    int option(int which) const { return static_cast<int>(param(which) + 0.5f); }
+    int option(int which) const { return static_cast<int>(std::lround(param(which))); }
     float physical(int which) const { return physicalValue(paramTable()[static_cast<std::size_t>(which)], param(which)); }
 
-    /// @brief @p which plus the hit's decay offset, unless it is set to never decay.
-    float decayValue(int which) const
+    /// @brief The ATTACK model's settings, from the parameters.
+    RackDrum::Settings rackSettings() const
     {
-        const float value = param(which);
-        return value >= 0.995f ? value : std::clamp(value + current.decay, 0.0f, 0.99f);
+        using S = DrumSynth;
+        RackDrum::Settings s;
+        for (int o = 0; o < 2; ++o) {
+            const int base = o == 0 ? S::raO1Shape : S::raO2Shape;
+            RackDrum::Osc& osc = s.osc[o];
+            const int fine = o == 0 ? S::raO1Fine : S::raO2Fine;
+            osc.shape = option(base);
+            osc.pitch = option(base + 1);
+            osc.fine = option(fine);
+            osc.start = option(fine + 1);
+            osc.pitchMod = option(fine + 2);
+            osc.pitchCtl = option(fine + 3);
+            osc.pitchSource = option(fine + 4);
+            osc.pitchControl = option(fine + 5);
+        }
+        s.fm = option(S::raFm);
+        s.fmMod = option(S::raFmMod);
+        s.fmCtl = option(S::raFmCtl);
+        s.fmSource = option(S::raFmSrc);
+        s.fmControl = option(S::raFmCtlSrc);
+        s.mix1 = option(S::raMix1);
+        s.mix2 = option(S::raMix2);
+        s.ring = option(S::raRing);
+        s.osc2Mod = option(S::raO2Mod);
+        s.osc2Ctl = option(S::raO2Ctl);
+        s.osc2Source = option(S::raO2Src);
+        s.osc2Control = option(S::raO2CtlSrc);
+        s.crackMix = option(S::raCrackMix);
+        s.crackSpeed = option(S::raCrackSpeed);
+        s.crackLength = option(S::raCrackLength);
+        s.filterType = option(S::raFilterType);
+        s.cutoff = option(S::raCutoff);
+        s.reso = option(S::raReso);
+        s.drive = option(S::raDrive);
+        s.keytrack = option(S::raKeytrack);
+        for (int m = 0; m < 2; ++m) {
+            const int base = m == 0 ? S::raCut1Mod : S::raCut2Mod;
+            s.cutMod[m] = option(base);
+            s.cutCtl[m] = option(base + 1);
+            s.cutSource[m] = option(base + 2);
+            s.cutControl[m] = option(base + 3);
+        }
+        s.volume = option(S::raVolume);
+        s.volMod = option(S::raVolMod);
+        s.volSource = option(S::raVolSrc);
+        s.pan = option(S::raPan);
+        s.panMod = option(S::raPanMod);
+        s.panCtl = option(S::raPanCtl);
+        s.panSource = option(S::raPanSrc);
+        s.panControl = option(S::raPanCtlSrc);
+        for (int e = 0; e < 2; ++e) {
+            const int base = e == 0 ? S::raE1Attack : S::raE2Attack;
+            s.env[e].attack = option(base);
+            s.env[e].decay = option(base + 1);
+            s.env[e].sustain = option(base + 2);
+            s.env[e].release = option(base + 3);
+            s.env[e].shape = option(base + 4);
+        }
+        s.lfo[0].speed = option(S::raL1Speed);
+        s.lfo[0].shape = option(S::raL1Shape);
+        s.lfo[0].sync = option(S::raL1Sync);
+        s.lfo1OneShot = option(S::raL1OneShot) != 0;
+        s.lfo[1].speed = option(S::raL2Speed);
+        s.lfo[1].shape = option(S::raL2Shape);
+        s.lfo[1].sync = option(S::raL2Sync);
+        s.lfo2Mod = option(S::raL2Mod);
+        s.lfo2Control = option(S::raL2CtlSrc);
+        s.transpose = option(S::raTranspose);
+        return s;
     }
 
     /// @brief The BLAST model's settings, from the parameters.
@@ -404,283 +340,6 @@ struct Voice {
         s.wiggle = param(S::bbWiggle);
         return s;
     }
-
-    /// @brief Read the parameters: once a block while sounding, and on each hit.
-    void configure()
-    {
-        using S = DrumSynth;
-        const std::vector<Info>& table = paramTable();
-        auto seconds = [&](int which, float value) { return physicalValue(table[static_cast<std::size_t>(which)], value); };
-        auto open = [&](int which) { return openCoefficient(table[static_cast<std::size_t>(which)], decayValue(which), rate); };
-
-        shape = option(S::oscShape);
-        baseHz = physical(S::oscPitch);
-        const float level = param(S::oscLevel);
-        oscGain = level * level;
-        toneCoef = open(S::oscDecay);
-
-        pitchSemitones = physical(S::pitchAmount);
-        pitch.attackStep = 1.0f / std::max(1.0f, physical(S::pitchAttack) * rate);
-        pitch.decayCoef = decayCoefficient(physical(S::pitchDecay), rate);
-        pitch.sustainLevel = param(S::pitchSustain);
-        pitch.releaseCoef = decayCoefficient(physical(S::pitchRelease), rate);
-
-        amp.attackStep = 1.0f / (std::max(minAmpAttack, physical(S::ampAttack)) * rate);
-        amp.decayCoef = decayCoefficient(seconds(S::ampDecay, decayValue(S::ampDecay)), rate);
-        amp.sustainLevel = param(S::ampSustain);
-        amp.releaseCoef = decayCoefficient(physical(S::ampRelease), rate);
-
-        modShape = option(S::fmShape);
-        modRatio = physical(S::fmRatio);
-        const float amount = param(S::fmAmount);
-        modAmount = amount * amount * maxDeviation;
-        modCoef = open(S::fmDecay);
-        modFeedback = param(S::fmFeedback) * maxFeedback;
-
-        ringShapeValue = option(S::ringShape);
-        ringFactor = physical(S::ringRatio);
-        ringMix = param(S::ringAmount);
-
-        noiseKind = option(S::noiseType);
-        const float noise = param(S::noiseLevel);
-        noiseGain = noise * noise;
-        noiseCoef = open(S::noiseDecay);
-        bursts = std::clamp(option(S::noiseBursts), 1, 8);
-        const float gapSeconds = minGapSeconds + param(S::noiseGap) * (maxGapSeconds - minGapSeconds);
-        burstFrames = std::max<std::uint32_t>(1u, static_cast<std::uint32_t>(gapSeconds * rate));
-        burstCoef = decayCoefficient(gapSeconds * 0.8f, rate);
-
-        // the bottom half of the tone control darkens the noise, the top half thins it
-        const float tone = param(S::noiseTone);
-        noiseHighPass = tone > 0.5f;
-        const float toneHz = noiseHighPass ? 20.0f * std::pow(2.0f, (tone - 0.5f) * 18.0f)
-                                           : 200.0f * std::pow(2.0f, tone * 13.2f);
-        noiseLowCoef = 1.0f - std::exp(-2.0f * pi * toneHz / rate);
-
-        const float clickLevel = param(S::click);
-        clickGain = clickLevel * clickLevel;
-        clickCoef = decayCoefficient(clickSeconds, rate);
-        clickInc = clickHz / rate * 4294967296.0f;
-
-        filterKind = option(S::filterType);
-        const float cutoff = std::clamp(param(S::filterCutoff) + current.cutoff, 0.0f, 1.0f);
-        cutoffHz = physicalValue(table[S::filterCutoff], cutoff);
-        const float reso = std::clamp(param(S::filterReso) + current.reso, 0.0f, 1.0f);
-        damping = 2.0f - 1.94f * reso;
-        filterOctaves = physical(S::filterEnv);
-        filterCoef = decayCoefficient(physical(S::filterDecay), rate);
-
-        const float driveAmount = param(S::drive);
-        driveGain = driveAmount * driveAmount * maxDriveGain;
-        declickCoef = std::exp(-1.0f / (declickSeconds * rate));
-    }
-
-    void start(const DrumSynth::Hit& hit)
-    {
-        current = hit;
-        configure();
-        declick = last;
-        gate = hit.gate;
-        amp.start();
-        pitch.start();
-        toneEnv = noiseEnv = modEnv = filterEnvValue = clickEnv = 1.0f;
-        burstsLeft = bursts - 1;
-        burstTimer = burstFrames;
-        phase = modPhase = ringPhase = clickPhase = digitalPhase = 0;
-        metalPhases.fill(0);
-        modLast = modPrevious = 0.0f;
-        pink0 = pink1 = pink2 = 0.0f;
-        noiseLow = low1 = low2 = 0.0f;
-        inc = phaseIncrement();
-    }
-
-    /// @brief The oscillator's phase increment now.
-    float phaseIncrement() const
-    {
-        const float semitones = pitch.value * pitchSemitones + current.pitch;
-        const float hz = std::min(baseHz * std::pow(2.0f, semitones / 12.0f), rate * 0.45f);
-        return std::max(hz, 0.1f) / rate * 4294967296.0f;
-    }
-
-    void updateFilter()
-    {
-        const float octaves = filterEnvValue * filterOctaves;
-        const float hz = std::clamp(octaves != 0.0f ? cutoffHz * std::pow(2.0f, octaves) : cutoffHz, 20.0f, rate * 0.45f);
-        const float g = std::tan(pi * hz / rate);
-        a1 = 1.0f / (1.0f + g * (g + damping));
-        a2 = g * a1;
-        a3 = g * a2;
-    }
-
-    inline float nextWhite()
-    {
-        noiseState ^= noiseState << 13;
-        noiseState ^= noiseState >> 17;
-        noiseState ^= noiseState << 5;
-        return static_cast<float>(static_cast<std::int32_t>(noiseState)) * (1.0f / 2147483648.0f);
-    }
-
-    inline float nextNoise(std::uint32_t digitalInc)
-    {
-        switch (noiseKind) {
-        case noisePink: {
-            const float white = nextWhite();
-            pink0 = 0.99765f * pink0 + white * 0.0990460f;
-            pink1 = 0.96300f * pink1 + white * 0.2965164f;
-            pink2 = 0.57000f * pink2 + white * 1.0526913f;
-            return (pink0 + pink1 + pink2 + white * 0.1848f) * 0.25f;
-        }
-        case noiseDigital: {
-            // a short 15-bit shift register, clocked from the oscillator pitch: tuned, metallic noise
-            const std::uint32_t before = digitalPhase;
-            digitalPhase += digitalInc;
-            if (digitalPhase < before) {
-                const std::uint32_t bit = (digitalState ^ (digitalState >> 6)) & 1u;
-                digitalState = (digitalState >> 1) | (bit << 14);
-                digitalValue = (digitalState & 1u) != 0 ? 1.0f : -1.0f;
-            }
-            return digitalValue;
-        }
-        case noiseCrackle: {
-            const float white = nextWhite();
-            return (noiseState & 0x3Fu) == 0u ? (white < 0.0f ? -1.0f : 1.0f) : 0.0f;
-        }
-        default:
-            return nextWhite();
-        }
-    }
-
-    bool sounding() const
-    {
-        return amp.stage != Adsr::Stage::idle || std::fabs(declick) > 1e-5f;
-    }
-
-    /// @brief Render @p frames samples into @p out.
-    void process(float* out, unsigned int frames)
-    {
-        while (frames > 0) {
-            const unsigned int chunk = std::min(frames, controlFrames);
-            if (amp.stage == Adsr::Stage::idle) {
-                for (unsigned int i = 0; i < chunk; ++i) {
-                    out[i] = declick;
-                    declick *= declickCoef;
-                }
-                last = 0.0f;
-            } else {
-                renderChunk(out, chunk);
-            }
-            out += chunk;
-            frames -= chunk;
-        }
-    }
-
-    void renderChunk(float* out, unsigned int chunk)
-    {
-        const float target = phaseIncrement();
-        const float incStep = (target - inc) / static_cast<float>(chunk);
-        if (filterKind != filterOff)
-            updateFilter();
-        const bool metal = shape == shapeMetal;
-        const bool modulated = modAmount > 0.0f || modFeedback > 0.0f;
-        const bool ringing = ringMix > 0.0f;
-        const bool noisy = noiseGain > 0.0f;
-
-        for (unsigned int i = 0; i < chunk; ++i) {
-            inc += incStep;
-            const std::uint32_t phaseStep = static_cast<std::uint32_t>(inc);
-            const float dt = std::min(inc * phaseToUnit, 0.49f);
-            const bool gateOn = gate > 0;
-            if (gateOn)
-                --gate;
-            const float ampValue = amp.tick(gateOn);
-            pitch.tick(gateOn);
-
-            std::uint32_t offset = 0;
-            if (modulated) {
-                const float modDt = std::min(dt * modRatio, 0.49f);
-                float modulator;
-                if (modShape == shapeModNoise) {
-                    modulator = nextWhite();
-                } else {
-                    const float fed = 0.5f * (modLast + modPrevious) * modFeedback;
-                    modulator = waveAt(modShape, modPhase + cyclesToPhase(fed), modDt);
-                }
-                modPrevious = modLast;
-                modLast = modulator;
-                modPhase += static_cast<std::uint32_t>(modDt * 4294967296.0f);
-                offset = cyclesToPhase(modulator * modAmount * modEnv);
-                modEnv *= modCoef;
-            }
-
-            float tone;
-            if (metal) {
-                tone = 0.0f;
-                for (std::size_t m = 0; m < metalPhases.size(); ++m) {
-                    tone += static_cast<std::int32_t>(metalPhases[m] + offset) < 0 ? -1.0f : 1.0f;
-                    metalPhases[m] += static_cast<std::uint32_t>(static_cast<float>(phaseStep) * metalRatios[m]);
-                }
-                tone *= 1.0f / static_cast<float>(metalPhases.size()) * 1.8f;
-            } else {
-                tone = waveAt(shape, phase + offset, dt);
-            }
-            phase += phaseStep;
-
-            if (ringing) {
-                const float ringDt = std::min(dt * ringFactor, 0.49f);
-                const float ring = waveAt(ringShapeValue, ringPhase, ringDt);
-                ringPhase += static_cast<std::uint32_t>(ringDt * 4294967296.0f);
-                tone *= 1.0f - ringMix + ringMix * ring;
-            }
-
-            float x = tone * oscGain * toneEnv;
-            toneEnv *= toneCoef;
-
-            if (noisy) {
-                const float raw = nextNoise(static_cast<std::uint32_t>(std::min(inc * digitalClockRatio, 4.29e9f)));
-                noiseLow += noiseLowCoef * (raw - noiseLow);
-                x += (noiseHighPass ? raw - noiseLow : noiseLow) * noiseGain * noiseEnv;
-            }
-            if (burstsLeft > 0) {
-                noiseEnv *= burstCoef;
-                if (--burstTimer == 0) {
-                    noiseEnv = 1.0f;
-                    burstTimer = burstFrames;
-                    --burstsLeft;
-                }
-            } else {
-                noiseEnv *= noiseCoef;
-            }
-
-            if (filterKind != filterOff) {
-                const float v3 = x - low2;
-                const float v1 = a1 * low1 + a2 * v3;
-                const float v2 = low2 + a2 * low1 + a3 * v3;
-                low1 = 2.0f * v1 - low1;
-                low2 = 2.0f * v2 - low2;
-                x = filterKind == filterLow ? v2 : filterKind == filterBand ? v1 : x - damping * v1 - v2;
-            }
-            filterEnvValue *= filterCoef;
-
-            x *= ampValue;
-
-            if (clickGain > 0.0f) {
-                x += sineAt(clickPhase) * clickGain * clickEnv;
-                clickPhase += static_cast<std::uint32_t>(clickInc);
-                clickEnv *= clickCoef;
-            }
-
-            x *= current.level;
-            if (driveGain > 0.0f) {
-                const float pushed = std::clamp(x * (1.0f + driveGain), -3.0f, 3.0f);
-                x = pushed * (27.0f + pushed * pushed) / (27.0f + 9.0f * pushed * pushed);
-            }
-            x *= outputGain;
-
-            last = x;
-            out[i] = x + declick;
-            declick *= declickCoef;
-        }
-    }
 };
 
 }  // namespace
@@ -689,12 +348,13 @@ struct Voice {
 struct DrumSynth::Impl {
     static constexpr std::size_t scratchFrames = 8192;
     std::array<Voice, voiceCount> voices;
+    std::array<RackDrum, voiceCount> racks;    ///< Each voice's ATTACK model.
     std::array<BlastDrum, voiceCount> blasts;  ///< Each voice's BLAST model, its own chip.
-    std::vector<float> mono = std::vector<float>(scratchFrames);
     std::vector<float> blastOut = std::vector<float>(scratchFrames);
     std::vector<float> left = std::vector<float>(scratchFrames);
     std::vector<float> right = std::vector<float>(scratchFrames);
     ChannelMixer* mixer = nullptr;  ///< Where the voices go (not owned), or nullptr.
+    std::atomic<float> tempo{120.0f};  ///< For the synced LFOs.
 };
 
 DrumSynth::DrumSynth() : impl(std::make_unique<Impl>()) {}
@@ -726,6 +386,7 @@ float DrumSynth::valueFor(int param, float physical)
         return std::clamp(physical / p.high, -1.0f, 1.0f);
     case Curve::openSteps:
     case Curve::plain:
+    case Curve::rack:
         break;
     }
     return physical;
@@ -770,6 +431,12 @@ void DrumSynth::valueText(int param, float value, char* out, std::size_t size)
     case Curve::octaves:
         std::snprintf(out, size, "%+.1foc", shown);
         return;
+    case Curve::rack:
+        if (p.kind != ParamKind::option) {
+            RackDrum::valueText(static_cast<RackDrum::Display>(static_cast<int>(p.low)), value, out, size);
+            return;
+        }
+        break;
     case Curve::openSteps:
         if (value >= p.max - 0.5f) {
             std::snprintf(out, size, "OPEN");
@@ -796,10 +463,15 @@ void DrumSynth::setSampleRate(unsigned int rate)
 {
     if (rate == 0)
         return;
-    for (Voice& voice : impl->voices)
-        voice.rate = static_cast<float>(rate);
+    for (RackDrum& rack : impl->racks)
+        rack.setSampleRate(rate);
     for (BlastDrum& blast : impl->blasts)
         blast.setSampleRate(rate);
+}
+
+void DrumSynth::setTempo(float bpm)
+{
+    impl->tempo.store(bpm, std::memory_order_relaxed);
 }
 
 void DrumSynth::setParam(int voice, int param, float value)
@@ -826,40 +498,46 @@ void DrumSynth::render(float* output, unsigned int frameCount, unsigned int chan
 {
     if (frameCount == 0)
         return;
-    if (impl->mono.size() < frameCount) {
-        impl->mono.resize(frameCount);
+    if (impl->left.size() < frameCount) {
         impl->blastOut.resize(frameCount);
         impl->left.resize(frameCount);
         impl->right.resize(frameCount);
     }
+    const float tempo = impl->tempo.load(std::memory_order_relaxed);
 
     for (std::size_t index = 0; index < impl->voices.size(); ++index) {
         Voice& voice = impl->voices[index];
-        float* mono = impl->mono.data();
-
+        RackDrum& rack = impl->racks[index];
         BlastDrum& blast = impl->blasts[index];
         const int track = Sequencer::trackOf(Sequencer::Kind::drumSynth, static_cast<int>(index));
         // the hits go to the model chosen now; a sound of the other one rings on under them
         const bool blastModel = voice.option(model) == modelBlast;
         const bool hits = voice.queuedCount > 0;
-        const bool analogBusy = voice.sounding() || (hits && !blastModel);
+        const bool rackBusy = rack.sounding() || (hits && !blastModel);
         const bool blastBusy = blast.sounding() || (hits && blastModel);
-        if (!analogBusy && !blastBusy && impl->mixer && impl->mixer->restsWhenSilent(track))
+        if (!rackBusy && !blastBusy && impl->mixer && impl->mixer->restsWhenSilent(track)) {
+            voice.queuedCount = 0;
             continue;  // silent, and nothing downstream would change: no need to make a block of zeros
-        if (analogBusy) {
-            voice.configure();
+        }
+        float* left = impl->left.data();
+        float* right = impl->right.data();
+        std::fill(left, left + frameCount, 0.0f);
+        std::fill(right, right + frameCount, 0.0f);
+        if (rackBusy) {
+            const RackDrum::Settings settings = voice.rackSettings();
+            rack.setTempo(tempo);
+            rack.update(settings);
             unsigned int position = 0;
             for (std::size_t h = 0; h < voice.queuedCount && !blastModel; ++h) {
                 const unsigned int frame = std::min(voice.queued[h].frame, frameCount);
                 if (frame > position) {
-                    voice.process(mono + position, frame - position);
+                    rack.process(left + position, right + position, frame - position);
                     position = frame;
                 }
-                voice.start(voice.queued[h].hit);
+                const Hit& from = voice.queued[h].hit;
+                rack.hit(settings, RackDrum::Hit{from.level, from.pitch, from.cutoff, from.reso, from.decay, from.gate});
             }
-            voice.process(mono + position, frameCount - position);
-        } else {
-            std::fill(mono, mono + frameCount, 0.0f);
+            rack.process(left + position, right + position, frameCount - position);
         }
         if (blastBusy) {
             const BlastDrum::Settings settings = voice.blastSettings();
@@ -876,22 +554,22 @@ void DrumSynth::render(float* output, unsigned int frameCount, unsigned int chan
                 blast.hit(settings, BlastDrum::Hit{from.level, from.pitch, from.cutoff, from.decay, from.gate});
             }
             blast.process(out + position, frameCount - position);
-            for (unsigned int frame = 0; frame < frameCount; ++frame)
-                mono[frame] += out[frame];
+            for (unsigned int frame = 0; frame < frameCount; ++frame) {
+                left[frame] += out[frame];
+                right[frame] += out[frame];
+            }
         }
         voice.queuedCount = 0;
 
-        std::copy(mono, mono + frameCount, impl->left.data());
-        std::copy(mono, mono + frameCount, impl->right.data());
         if (impl->mixer) {
-            impl->mixer->addTrack(track, impl->left.data(), impl->right.data(), frameCount, output, channels);
+            impl->mixer->addTrack(track, left, right, frameCount, output, channels);
             continue;
         }
         for (unsigned int frame = 0; frame < frameCount; ++frame) {
             float* out = output + static_cast<std::size_t>(frame) * channels;
-            out[0] += mono[frame];
+            out[0] += left[frame];
             if (channels > 1)
-                out[1] += mono[frame];
+                out[1] += right[frame];
         }
     }
 }

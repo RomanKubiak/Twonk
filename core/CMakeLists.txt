@@ -106,6 +106,7 @@ add_executable(groovecan
     src/SamplerView.cpp
     src/DrumSynth.cpp
     src/BlastDrum.cpp
+    src/RackDrum.cpp
     src/DrumPresets.cpp
     src/DrumSynthView.cpp
     src/Effects.cpp

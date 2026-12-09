@@ -14,6 +14,7 @@ struct DrumPreset {
     std::string name;       ///< Name in the picker, e.g. "KICK".
     std::string shortName;  ///< Name on the track, e.g. "BD".
     TrackPalette palette;   ///< Colours of a track playing this sound.
+    std::string group;      ///< Where the picker files it (a RackAttack kit), or empty: the picker's first group.
     std::array<float, DrumSynth::paramCount> values{};  ///< A value for every sound parameter.
 };
 

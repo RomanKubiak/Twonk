@@ -10,8 +10,8 @@ class Parameter;
 ///
 /// The grid, gestures and step menu are the sampler's. A track's properties are split into pages
 /// so that every control stays large enough for a finger without scrolling. The pages follow the
-/// track's MODEL: ATTACK's oscillator, modulation and noise, or BLAST's operator, second operator
-/// and effects.
+/// track's MODEL: ATTACK's (the RackAttack's) oscillators, mixer, filter, envelopes and LFOs, or
+/// BLAST's operator, second operator and effects.
 class DrumSynthView : public SequencerView {
 public:
     /// @brief Construct over the sequencer and parameters (not owned).
@@ -31,6 +31,9 @@ protected:
     int pickerCurrent(int index) const override;
     std::string pickerName(int index, int item) const override;
     void pickerChoose(int index, int item) override;
+    int pickerGroupCount(int index) const override;
+    std::string pickerGroupName(int index, int group) const override;
+    int pickerGroupOf(int index, int item) const override;
 
 private:
     /// @brief A sound parameter of track @p index.
@@ -42,9 +45,18 @@ private:
     /// @brief The choices of option parameter @p param as a grid of buttons. @return their right edge.
     float optionGrid(int index, int param, int columns, float width, const ImVec4& in);
     void drawTrackPage(int index, ImVec2 pos, ImVec2 size);   ///< @brief Sequencing.
-    void drawTonePage(int index, ImVec2 pos, ImVec2 size);    ///< @brief Oscillator and its envelopes.
-    void drawModPage(int index, ImVec2 pos, ImVec2 size);     ///< @brief FM and ring modulation.
-    void drawNoisePage(int index, ImVec2 pos, ImVec2 size);   ///< @brief Noise, filter and drive.
+    /// @brief A titled box of hexagon sliders.
+    struct ParamBox {
+        const char* title;
+        const int* params;
+        int count;
+    };
+    /// @brief A row of boxes across @p pos .. @p size, each as wide as the sliders it holds.
+    void boxRow(int index, const ParamBox* boxes, int count, ImVec2 pos, ImVec2 size);
+    /// @brief ATTACK page @p page (1..5): oscillators, mixer, filter, envelopes and amplifier, LFOs.
+    void drawAttackPage(int index, int page, ImVec2 pos, ImVec2 size);
+    /// @brief The pages of the model track @p index plays, TRACK first.
+    int pageCount(int index) const;
     void drawBlastVoicePage(int index, ImVec2 pos, ImVec2 size);  ///< @brief BLAST: instrument, operator, wave, envelope.
     void drawBlastModPage(int index, ImVec2 pos, ImVec2 size);    ///< @brief BLAST: the second operator, as the instrument has it.
     void drawBlastFxPage(int index, ImVec2 pos, ImVec2 size);     ///< @brief BLAST: tremolo, vibrato, drill, bend, freeze, wiggle.
@@ -55,15 +67,15 @@ private:
     /// @brief The preset track @p index was last set from: its index in the whole table.
     int presetIndex(int index) const;
     /// @brief The presets of the model track @p index plays, as indexes in the whole table: the picker's list.
-    std::vector<int> modelPresets(int index) const;
+    const std::vector<int>& modelPresets(int index) const;
     /// @brief Everything at once, as knobs, the envelopes drawn over time: when the panel is big
     ///        enough (the big display) for the pages to be one view.
     void drawAll(int index, ImVec2 pos, ImVec2 size);
     /// @brief Knobs for @p list, spread across @p x0 .. @p x1, centred between @p y0 and @p y1.
     void knobRow(int index, const int* list, int count, float x0, float x1, float y0, float y1);
-    /// @brief An envelope over time in @p p0 .. @p p1: attack, decay to the sustain, a held
-    ///        stretch, release - from the four parameters; @p amount (or -1) labels its depth.
-    void drawEnvelope(int index, int attack, int decay, int sustain, int release, int amount, ImVec2 p0, ImVec2 p1);
+    /// @brief ATTACK envelope @p which (0, 1) over time in @p p0 .. @p p1: attack, decay to the
+    ///        sustain in its shape, a held stretch, release.
+    void drawEnvelope(int index, int which, ImVec2 p0, ImVec2 p1);
 
     int page = 0;  ///< Page of the properties being shown.
 };

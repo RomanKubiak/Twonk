@@ -15,18 +15,10 @@ class ChannelMixer;
 
 /// @brief One monophonic synth voice per track, built for drum sounds, in one of two models.
 ///
-/// MODEL picks how a track's voice is made: ATTACK, the signal path below, or BLAST, one voice
-/// of the Twisted Electrons Blast Beats - an OPL3 rhythm instrument with the device's effects
-/// (see @ref BlastDrum). Each model has its own parameters; the other's are kept, unused.
-///
-/// Signal path of an ATTACK voice:
-///
-///     FM modulator -> oscillator -> ring mod -> tone decay --+
-///                                                            +-> filter -> amp ADSR -> + click -> drive
-///     noise (with bursts) -> tone control -> noise decay ----+
-///
-/// The amp and pitch envelopes always finish attack and decay; the sustain then holds for the
-/// length of the gate (the step) and the release follows.
+/// MODEL picks how a track's voice is made: ATTACK, a sound of the Waldorf RackAttack (see
+/// @ref RackDrum), or BLAST, one voice of the Twisted Electrons Blast Beats - an OPL3 rhythm
+/// instrument with the device's effects (see @ref BlastDrum). Each model has its own parameters;
+/// the other's are kept, unused. The ATTACK parameters are the RackAttack's own 0..127 values.
 ///
 /// @ref setParam is safe from any thread. @ref hit and @ref render
 /// run only on the audio thread and never allocate.
@@ -36,15 +28,22 @@ public:
 
     /// @brief The sound parameters of a voice.
     enum Param : int {
-        oscShape, oscPitch, oscLevel, oscDecay,
-        pitchAmount, pitchAttack, pitchDecay, pitchSustain, pitchRelease,
-        ampAttack, ampDecay, ampSustain, ampRelease,
-        fmShape, fmRatio, fmAmount, fmDecay, fmFeedback,
-        ringShape, ringRatio, ringAmount,
-        noiseType, noiseLevel, noiseTone, noiseDecay, noiseBursts, noiseGap,
-        click,
-        filterType, filterCutoff, filterReso, filterEnv, filterDecay,
-        drive,
+        // ATTACK: the RackAttack sound, in the device's order - oscillator 1 with its FM, oscillator 2
+        raO1Shape, raO1Pitch, raO1Fine, raO1Start, raO1PitchMod, raO1PitchCtl, raO1PitchSrc, raO1PitchCtlSrc,
+        raFm, raFmMod, raFmCtl, raFmSrc, raFmCtlSrc,
+        raO2Shape, raO2Pitch, raO2Fine, raO2Start, raO2PitchMod, raO2PitchCtl, raO2PitchSrc, raO2PitchCtlSrc,
+        // the mixer and the crack modulator
+        raMix1, raMix2, raRing, raO2Mod, raO2Ctl, raO2Src, raO2CtlSrc, raCrackMix, raCrackSpeed, raCrackLength,
+        // the filter
+        raFilterType, raCutoff, raReso, raDrive, raKeytrack,
+        raCut1Mod, raCut1Ctl, raCut1Src, raCut1CtlSrc, raCut2Mod, raCut2Ctl, raCut2Src, raCut2CtlSrc,
+        // the amplifier
+        raVolume, raVolMod, raVolSrc, raPan, raPanMod, raPanCtl, raPanSrc, raPanCtlSrc,
+        // the envelopes (2 is the amplifier's) and the LFOs
+        raE1Attack, raE1Decay, raE1Sustain, raE1Release, raE1Shape,
+        raE2Attack, raE2Decay, raE2Sustain, raE2Release, raE2Shape,
+        raL1Speed, raL1Shape, raL1Sync, raL1OneShot, raL2Speed, raL2Shape, raL2Sync, raL2Mod, raL2CtlSrc,
+        raTranspose,
         model,
         // BLAST: the sounding operator, then the second one (BD modulator, HAT / CYM partner)
         bbInstrument, bbLevel, bbWave, bbMult, bbTune, bbFall, bbAttack, bbDecay,
@@ -64,6 +63,7 @@ public:
         semitones,    ///< Linear, -1..1 is -@ref ParamInfo::high..+@ref ParamInfo::high semitones.
         octaves,      ///< Linear, -1..1 is -@ref ParamInfo::high..+@ref ParamInfo::high octaves.
         openSteps,    ///< A whole number whose top value never decays.
+        rack,         ///< A RackAttack value, 0..127; @ref ParamInfo::low is its RackDrum::Display.
     };
 
     /// @brief The models a voice can be made with (values of @ref model).
@@ -112,6 +112,8 @@ public:
 
     /// @brief Set a sound parameter of a voice. Any thread.
     void setParam(int voice, int param, float value);
+    /// @brief The tempo the ATTACK model's synced LFOs follow, in BPM. Any thread.
+    void setTempo(float bpm);
 
     /// @brief Strike a voice at @p frame of the next @ref render block. Audio thread.
     ///
