@@ -8,7 +8,8 @@ CXXFLAGS ?= -O1 -g -std=c++17 -Wall -Wextra -Werror
 SAN       = -fsanitize=address,undefined
 INC       = -I../include -I../../odyssey/include -I.
 
-test: test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip test_ctrlr test_vacmod test_transport test_mixer test_mod test_drone test_swarmatron test_proone test_mc202 test_wasp test_additive test_schaltwerk test_2k2m test_spring test_hive test_alienator test_mididecode test_videofx
+test: test_blast test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip test_ctrlr test_vacmod test_transport test_mixer test_mod test_drone test_swarmatron test_proone test_mc202 test_wasp test_additive test_schaltwerk test_2k2m test_spring test_hive test_alienator test_mididecode test_videofx
+	./test_blast
 	./test_synth
 	ASAN_OPTIONS=detect_leaks=0 ./test_seq
 	ASAN_OPTIONS=detect_leaks=0 ./test_session
@@ -142,6 +143,10 @@ chipemu.a: $(CHIP_LIB) $(CHIP_TP)/ayumi/ayumi.c $(CHIP_TP)/e6809/e6809.c
 test_chip: test_chip.cpp $(CHIP_SRC) chipemu.a ../include/Chip.hpp ../include/ChipRack.hpp ../src/ChipCommon.hpp
 	$(CXX) -O2 -g -std=c++17 -Wall -Wextra -Werror $(INC) $(CHIP_INC) -o $@ test_chip.cpp $(CHIP_SRC) chipemu.a -lpthread
 
+# The drum synth's BLAST model: the voice on its own chip (ymfm, from chipemu.a).
+test_blast: test_blast.cpp ../src/BlastDrum.cpp ../include/BlastDrum.hpp chipemu.a
+	$(CXX) -O2 -g -std=c++17 -Wall -Wextra -Werror $(INC) $(CHIP_INC) -o $@ test_blast.cpp ../src/BlastDrum.cpp chipemu.a
+
 # The CTRLR page's device files: the loader, with nlohmann/json and Lua (built once, as C).
 lua.a: $(wildcard $(CHIP_TP)/lua/*.c)
 	mkdir -p luaobj
@@ -152,7 +157,7 @@ test_ctrlr: test_ctrlr.cpp ../src/CtrlrDevice.cpp ../include/CtrlrDevice.hpp lua
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -isystem $(CHIP_TP)/json -isystem $(CHIP_TP)/lua -o $@ test_ctrlr.cpp ../src/CtrlrDevice.cpp lua.a
 
 clean:
-	rm -f test_mididecode test_net test_drone test_swarmatron test_proone test_mc202 test_wasp test_additive bench_additive test_schaltwerk test_spring test_hive test_mod test_mixer test_transport open303.a open303obj/*.o test_vacmod test_ctrlr lua.a luaobj/*.o test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip chipemu.a chipobj/*.o
+	rm -f test_blast test_mididecode test_net test_drone test_swarmatron test_proone test_mc202 test_wasp test_additive bench_additive test_schaltwerk test_spring test_hive test_mod test_mixer test_transport open303.a open303obj/*.o test_vacmod test_ctrlr lua.a luaobj/*.o test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip chipemu.a chipobj/*.o
 
 .PHONY: test clean
 

@@ -2217,4 +2217,8 @@ uint8_t const ds1001::s_default_instruments[] =
 template class opl_registers_base<4>;
 template class fm_engine_base<opl_registers_base<4>>;
 
+// groovecan: the OPL3 engine too, for BlastDrum.cpp, which clocks a single drum voice's channels
+template class opl_registers_base<3>;
+template class fm_engine_base<opl_registers_base<3>>;
+
 }

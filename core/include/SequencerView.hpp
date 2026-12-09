@@ -73,11 +73,12 @@ protected:
     virtual std::string pickerName(int index, int item) const = 0;///< @brief The name of a choice.
     virtual void pickerChoose(int index, int item) = 0;           ///< @brief Act on a choice.
 
-    /// @brief LEN, MUTE, OUT, DIVISION and the MIDI OUT (destination, channel, note), as three
-    ///        rows of the panel. @return the y below them.
+    /// @brief LEN, MUTE, OUT, DIVISION, SWING and the MIDI OUT (destination, channel, note), as
+    ///        four rows of the panel. @return the y below them.
     float drawCommonRows(int index, float x, float y, float width);
-    /// @brief Rows @ref drawCommonRows takes, for the panels that size a box around them.
-    static constexpr int commonRows = 3;
+    /// @brief Rows @ref drawCommonRows takes, for the panels that size a box around them (every
+    ///        track has a swing, so the SWING row is always there).
+    static constexpr int commonRows = 4;
 
     /// @brief The tracks the list shows, in order: this screen's lane (every track in use, on
     ///        the x0x screen). The DRUMS screen's tabs show a part of it.

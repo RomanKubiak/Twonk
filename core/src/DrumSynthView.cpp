@@ -1,5 +1,6 @@
 #include "DrumSynthView.hpp"
 
+#include "BlastDrum.hpp"
 #include "DrumPresets.hpp"
 #include "Parameters.hpp"
 #include "Theme.hpp"
@@ -17,8 +18,10 @@ using namespace trackparams;
 namespace {
 
 using S = DrumSynth;
-constexpr const char* pageNames[] = {"TRACK", "TONE", "MOD", "NOISE"};
-constexpr int pageCount = static_cast<int>(sizeof pageNames / sizeof pageNames[0]);
+constexpr const char* attackPages[] = {"TRACK", "TONE", "MOD", "NOISE"};
+constexpr const char* blastPages[] = {"TRACK", "VOICE", "MOD", "FX"};
+constexpr int pageCount = 4;  // both models have four pages
+static_assert(sizeof attackPages / sizeof attackPages[0] == pageCount && sizeof blastPages / sizeof blastPages[0] == pageCount);
 
 float gapPx() { return Theme::px(8.0f); }
 
@@ -39,35 +42,73 @@ Parameter& DrumSynthView::sound(int index, int param) const
     return params.at(trackParamIndex(index, pSynth + param));
 }
 
-SequencerView::TrackNames DrumSynthView::trackNames(int index) const
+bool DrumSynthView::blast(int index) const
 {
-    return {DrumPresets::at(pickerCurrent(index)).shortName, "SYN"};
+    return sound(index, S::model).intValue() == S::modelBlast;
 }
 
-const TrackPalette& DrumSynthView::trackPalette(int index) const
+void DrumSynthView::modelBar(int index, float x, float y, float width, float height)
 {
-    return DrumPresets::at(pickerCurrent(index)).palette;
+    const float gap = gapPx();
+    const float modelW = std::min(Theme::px(200.0f), width * 0.4f);
+    optionGrid(index, S::model, 2, modelW, ImVec4(x, y, x + modelW, y + height));
+    // the model's own presets; a sound from the other model's (the model switched under it) is CUSTOM
+    const int current = pickerCurrent(index);
+    ImGui::SetCursorScreenPos(ImVec2(x + modelW + gap, y));
+    if (widgets::button("pickpreset", current >= 0 ? pickerName(index, current).c_str() : "CUSTOM", ImVec2(width - modelW - gap, height)))
+        pickerOpen = true;
 }
 
-int DrumSynthView::pickerCount(int) const
-{
-    return DrumPresets::count();
-}
-
-int DrumSynthView::pickerCurrent(int index) const
+int DrumSynthView::presetIndex(int index) const
 {
     return params.at(trackParamIndex(index, pPreset)).intValue();
 }
 
-std::string DrumSynthView::pickerName(int, int item) const
+std::vector<int> DrumSynthView::modelPresets(int index) const
 {
-    return DrumPresets::at(item).name;
+    const int model = sound(index, S::model).intValue();
+    std::vector<int> list;
+    for (int i = 0; i < DrumPresets::count(); ++i)
+        if (static_cast<int>(DrumPresets::at(i).values[S::model] + 0.5f) == model)
+            list.push_back(i);
+    return list;
+}
+
+SequencerView::TrackNames DrumSynthView::trackNames(int index) const
+{
+    return {DrumPresets::at(presetIndex(index)).shortName, "SYN"};
+}
+
+const TrackPalette& DrumSynthView::trackPalette(int index) const
+{
+    return DrumPresets::at(presetIndex(index)).palette;
+}
+
+int DrumSynthView::pickerCount(int index) const
+{
+    return static_cast<int>(modelPresets(index).size());
+}
+
+int DrumSynthView::pickerCurrent(int index) const
+{
+    const std::vector<int> list = modelPresets(index);
+    const auto at = std::find(list.begin(), list.end(), presetIndex(index));
+    return at == list.end() ? -1 : static_cast<int>(at - list.begin());
+}
+
+std::string DrumSynthView::pickerName(int index, int item) const
+{
+    const std::vector<int> list = modelPresets(index);
+    return item >= 0 && item < static_cast<int>(list.size()) ? DrumPresets::at(list[static_cast<std::size_t>(item)]).name : std::string();
 }
 
 void DrumSynthView::pickerChoose(int index, int item)
 {
-    params.at(trackParamIndex(index, pPreset)).set(static_cast<float>(item));
-    const DrumPreset& preset = DrumPresets::at(item);
+    const std::vector<int> list = modelPresets(index);
+    if (item < 0 || item >= static_cast<int>(list.size())) return;
+    const int chosen = list[static_cast<std::size_t>(item)];
+    params.at(trackParamIndex(index, pPreset)).set(static_cast<float>(chosen));
+    const DrumPreset& preset = DrumPresets::at(chosen);
     for (int p = 0; p < S::paramCount; ++p)
         sound(index, p).set(preset.values[static_cast<std::size_t>(p)]);
 }
@@ -131,13 +172,25 @@ void DrumSynthView::drawProperties(int index, ImVec2 pos, ImVec2 size)
     for (int i = 0; i < pageCount; ++i) {
         ImGui::SetCursorScreenPos(ImVec2(pos.x + pad, pos.y + pad + static_cast<float>(i) * (tabH + gap)));
         ImGui::PushID(i);
-        if (widgets::button("drumpage", pageNames[i], ImVec2(tabW, tabH), page == i))
+        if (widgets::button("drumpage", (blast(index) ? blastPages : attackPages)[i], ImVec2(tabW, tabH), page == i))
             page = i;
         ImGui::PopID();
     }
 
-    const ImVec2 contentPos(pos.x + pad + tabW + gap, pos.y + pad);
-    const ImVec2 contentSize(size.x - 2.0f * pad - tabW - gap, size.y - 2.0f * pad);
+    ImVec2 contentPos(pos.x + pad + tabW + gap, pos.y + pad);
+    ImVec2 contentSize(size.x - 2.0f * pad - tabW - gap, size.y - 2.0f * pad);
+    if (page == 1) {   // the instrument's first page: its model and preset above its sound
+        const float barH = Theme::px(34.0f) * 1.4f;
+        modelBar(index, contentPos.x, contentPos.y, contentSize.x, barH);
+        contentPos.y += barH + gap;
+        contentSize.y -= barH + gap;
+    }
+    if (blast(index) && page > 0) {
+        if (page == 1) drawBlastVoicePage(index, contentPos, contentSize);
+        else if (page == 2) drawBlastModPage(index, contentPos, contentSize);
+        else drawBlastFxPage(index, contentPos, contentSize);
+        return;
+    }
     switch (page) {
     case 1: drawTonePage(index, contentPos, contentSize); break;
     case 2: drawModPage(index, contentPos, contentSize); break;
@@ -226,16 +279,16 @@ void DrumSynthView::drawAll(int index, ImVec2 pos, ImVec2 size)
 {
     const float gap = gapPx();
     const float rowH = Theme::px(34.0f);
-    // the track: its preset, then LEN, DIVISION and MIDI OUT
-    const float trackH = rowH * 1.4f + gap + static_cast<float>(commonRows) * (rowH + Theme::px(8.0f)) + Theme::px(30.0f);
+    // the track: LEN, DIVISION, SWING and MIDI OUT
+    const float trackH = static_cast<float>(commonRows) * (rowH + Theme::px(8.0f)) + Theme::px(30.0f) - Theme::px(8.0f);
     {
         const ImVec4 in = widgets::groupBox(pos, ImVec2(size.x, trackH), "TRACK");
-        ImGui::SetCursorScreenPos(ImVec2(in.x, in.y));
-        if (widgets::button("pickpreset", DrumPresets::at(pickerCurrent(index)).name.c_str(), ImVec2(in.z - in.x, rowH * 1.4f)))
-            pickerOpen = true;
-        drawCommonRows(index, in.x, in.y + rowH * 1.4f + gap, in.z - in.x);
+        drawCommonRows(index, in.x, in.y, in.z - in.x);
     }
-    const float top = pos.y + trackH + gap;
+    // the instrument: its model and preset, then its sound
+    const float barH = rowH * 1.4f;
+    modelBar(index, pos.x, pos.y + trackH + gap, size.x, barH);
+    const float top = pos.y + trackH + gap + barH + gap;
     const float boxH = (pos.y + size.y - top - gap) * 0.5f;
     // a row of boxes, each as wide as what it holds: knobs, an option column, a graph
     struct Box {
@@ -273,6 +326,36 @@ void DrumSynthView::drawAll(int index, ImVec2 pos, ImVec2 size)
             x += w + gap;
         }
     };
+    if (blast(index)) {
+        constexpr int none[5] = {-1, -1, -1, -1, -1};
+        static const int op[] = {S::bbLevel, S::bbMult, S::bbTune, S::bbFall, S::bbAttack, S::bbDecay};
+        static const int mod[] = {S::bbModLevel, S::bbModMult, S::bbModFall, S::bbModAttack, S::bbModDecay, S::bbFeedback};
+        static const int partner[] = {S::bbModMult, S::bbModTune, S::bbModFall};
+        static const int multFall[] = {S::bbModFall};
+        const int instrument = sound(index, S::bbInstrument).intValue();
+        Box second{"MULT FALL", -1, 1, 0.0f, multFall, 1, {-1, -1, -1, -1, -1}};
+        if (instrument == BlastDrum::bassDrum) second = Box{"MODULATOR", S::bbModWave, 2, Theme::px(130.0f), mod, 6, {-1, -1, -1, -1, -1}};
+        else if (instrument == BlastDrum::hat || instrument == BlastDrum::cymbal) second = Box{"PHASE PARTNER", -1, 1, 0.0f, partner, 3, {-1, -1, -1, -1, -1}};
+        const Box first[] = {
+            {"INSTRUMENT", S::bbInstrument, 1, Theme::px(90.0f), nullptr, 0, {none[0], none[1], none[2], none[3], none[4]}},
+            {"OPERATOR", S::bbWave, 2, Theme::px(130.0f), op, 6, {-1, -1, -1, -1, -1}},
+            second,
+        };
+        row(top, first, 3);
+        static const int trem[] = {S::bbTremRate, S::bbTremDepth};
+        static const int vib[] = {S::bbVibRate, S::bbVibDepth};
+        static const int perform[] = {S::bbBend, S::bbFreeze, S::bbWiggle};
+        const Box fx[] = {
+            {"TREMOLO", S::bbTremShape, 2, Theme::px(120.0f), trem, 2, {-1, -1, -1, -1, -1}},
+            {"VIBRATO", S::bbVibShape, 2, Theme::px(120.0f), vib, 2, {-1, -1, -1, -1, -1}},
+            {"DRILL", S::bbDrill, 1, Theme::px(80.0f), nullptr, 0, {-1, -1, -1, -1, -1}},
+            {"PERFORM", -1, 1, 0.0f, perform, 3, {-1, -1, -1, -1, -1}},
+        };
+        ImGui::PushID("second");
+        row(top + boxH + gap, fx, 4);
+        ImGui::PopID();
+        return;
+    }
     static const int osc[] = {S::oscPitch, S::oscLevel, S::oscDecay};
     static const int amp[] = {S::ampAttack, S::ampDecay, S::ampSustain, S::ampRelease};
     static const int pitch[] = {S::pitchAmount, S::pitchAttack, S::pitchDecay, S::pitchSustain, S::pitchRelease};
@@ -304,13 +387,75 @@ void DrumSynthView::drawAll(int index, ImVec2 pos, ImVec2 size)
 void DrumSynthView::drawTrackPage(int index, ImVec2 pos, ImVec2 size)
 {
     const ImVec4 in = widgets::groupBox(pos, size, "TRACK");
-    const float rowH = Theme::px(34.0f);
+    drawCommonRows(index, in.x, in.y, in.z - in.x);
+}
+
+void DrumSynthView::drawBlastVoicePage(int index, ImVec2 pos, ImVec2 size)
+{
     const float gap = gapPx();
-    const float width = in.z - in.x;
-    ImGui::SetCursorScreenPos(ImVec2(in.x, in.y));
-    if (widgets::button("pickpreset", DrumPresets::at(pickerCurrent(index)).name.c_str(), ImVec2(width, rowH * 1.4f)))
-        pickerOpen = true;
-    drawCommonRows(index, in.x, in.y + rowH * 1.4f + gap, width);
+    const float rowH = (size.y - gap) * 0.5f;
+    {
+        const float instW = (size.x - gap) * 0.32f;
+        const ImVec4 inst = widgets::groupBox(pos, ImVec2(instW, rowH), "INSTRUMENT");
+        optionGrid(index, S::bbInstrument, 3, inst.z - inst.x, inst);
+
+        const ImVec4 op = widgets::groupBox(ImVec2(pos.x + instW + gap, pos.y), ImVec2(size.x - instW - gap, rowH), "OPERATOR");
+        const int opParams[] = {S::bbLevel, S::bbMult, S::bbTune, S::bbFall};
+        hexRow(index, opParams, 4, op.x, op);
+    }
+    const ImVec4 env = widgets::groupBox(ImVec2(pos.x, pos.y + rowH + gap), ImVec2(size.x, rowH), "WAVE & ENVELOPE");
+    const float right = optionGrid(index, S::bbWave, 4, Theme::px(300.0f), env);
+    const int envParams[] = {S::bbAttack, S::bbDecay};
+    hexRow(index, envParams, 2, right + gap, env);
+}
+
+void DrumSynthView::drawBlastModPage(int index, ImVec2 pos, ImVec2 size)
+{
+    const float gap = gapPx();
+    const int instrument = sound(index, S::bbInstrument).intValue();
+    if (instrument == BlastDrum::bassDrum) {
+        const float rowH = (size.y - gap) * 0.5f;
+        const ImVec4 mod = widgets::groupBox(pos, ImVec2(size.x, rowH), "MODULATOR");
+        const float right = optionGrid(index, S::bbModWave, 4, Theme::px(300.0f), mod);
+        const int modParams[] = {S::bbModLevel, S::bbModMult, S::bbModFall};
+        hexRow(index, modParams, 3, right + gap, mod);
+        const ImVec4 env = widgets::groupBox(ImVec2(pos.x, pos.y + rowH + gap), ImVec2(size.x, rowH), "MODULATOR ENVELOPE");
+        const int envParams[] = {S::bbModAttack, S::bbModDecay, S::bbFeedback};
+        hexRow(index, envParams, 3, env.x, env);
+        return;
+    }
+    if (instrument == BlastDrum::hat || instrument == BlastDrum::cymbal) {
+        // the chip mixes the phases of operators 13 and 17 into these two: the other one's pitch
+        const ImVec4 partner = widgets::groupBox(pos, size, "PHASE PARTNER");
+        const int partnerParams[] = {S::bbModMult, S::bbModTune, S::bbModFall};
+        hexRow(index, partnerParams, 3, partner.x, partner);
+        return;
+    }
+    const ImVec4 fall = widgets::groupBox(pos, size, "SINGLE OPERATOR");
+    const int fallParams[] = {S::bbModFall};
+    hexRow(index, fallParams, 1, fall.x + (fall.z - fall.x) * 0.3f, ImVec4(fall.x, fall.y, fall.z - (fall.z - fall.x) * 0.3f, fall.w));
+}
+
+void DrumSynthView::drawBlastFxPage(int index, ImVec2 pos, ImVec2 size)
+{
+    const float gap = gapPx();
+    const float rowH = (size.y - gap) * 0.5f;
+    const float halfW = (size.x - gap) * 0.5f;
+    // ten shapes are too many buttons for a finger here: the shape is a slider that names it
+    const ImVec4 trem = widgets::groupBox(pos, ImVec2(halfW, rowH), "TREMOLO");
+    const int tremParams[] = {S::bbTremShape, S::bbTremRate, S::bbTremDepth};
+    hexRow(index, tremParams, 3, trem.x, trem);
+    const ImVec4 vib = widgets::groupBox(ImVec2(pos.x + halfW + gap, pos.y), ImVec2(halfW, rowH), "VIBRATO");
+    const int vibParams[] = {S::bbVibShape, S::bbVibRate, S::bbVibDepth};
+    hexRow(index, vibParams, 3, vib.x, vib);
+
+    const float y = pos.y + rowH + gap;
+    const float drillW = (size.x - gap) * 0.3f;
+    const ImVec4 drill = widgets::groupBox(ImVec2(pos.x, y), ImVec2(drillW, rowH), "DRILL");
+    optionGrid(index, S::bbDrill, 3, drill.z - drill.x, drill);
+    const ImVec4 perform = widgets::groupBox(ImVec2(pos.x + drillW + gap, y), ImVec2(size.x - drillW - gap, rowH), "PERFORM");
+    const int performParams[] = {S::bbBend, S::bbFreeze, S::bbWiggle};
+    hexRow(index, performParams, 3, perform.x, perform);
 }
 
 void DrumSynthView::drawTonePage(int index, ImVec2 pos, ImVec2 size)

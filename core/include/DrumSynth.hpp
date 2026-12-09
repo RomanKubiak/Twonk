@@ -13,9 +13,13 @@ class ChannelMixer;
 /// @file DrumSynth.hpp
 /// @brief The synthesized drum voices played by the DRUMSYNTH tracks.
 
-/// @brief One monophonic synth voice per track, built for drum sounds.
+/// @brief One monophonic synth voice per track, built for drum sounds, in one of two models.
 ///
-/// Signal path of a voice:
+/// MODEL picks how a track's voice is made: ATTACK, the signal path below, or BLAST, one voice
+/// of the Twisted Electrons Blast Beats - an OPL3 rhythm instrument with the device's effects
+/// (see @ref BlastDrum). Each model has its own parameters; the other's are kept, unused.
+///
+/// Signal path of an ATTACK voice:
 ///
 ///     FM modulator -> oscillator -> ring mod -> tone decay --+
 ///                                                            +-> filter -> amp ADSR -> + click -> drive
@@ -41,6 +45,12 @@ public:
         click,
         filterType, filterCutoff, filterReso, filterEnv, filterDecay,
         drive,
+        model,
+        // BLAST: the sounding operator, then the second one (BD modulator, HAT / CYM partner)
+        bbInstrument, bbLevel, bbWave, bbMult, bbTune, bbFall, bbAttack, bbDecay,
+        bbModLevel, bbModWave, bbModMult, bbModTune, bbModFall, bbModAttack, bbModDecay, bbFeedback,
+        // BLAST effects
+        bbBend, bbTremRate, bbTremDepth, bbTremShape, bbVibRate, bbVibDepth, bbVibShape, bbDrill, bbFreeze, bbWiggle,
         paramCount,
     };
 
@@ -53,7 +63,11 @@ public:
         openSeconds,  ///< As @ref seconds, except the top of the range never decays.
         semitones,    ///< Linear, -1..1 is -@ref ParamInfo::high..+@ref ParamInfo::high semitones.
         octaves,      ///< Linear, -1..1 is -@ref ParamInfo::high..+@ref ParamInfo::high octaves.
+        openSteps,    ///< A whole number whose top value never decays.
     };
+
+    /// @brief The models a voice can be made with (values of @ref model).
+    enum Model : int { modelAttack, modelBlast };
 
     /// @brief What a parameter is: enough to register it and to show it.
     struct ParamInfo {

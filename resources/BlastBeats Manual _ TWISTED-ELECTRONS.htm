@@ -1,0 +1,1520 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta http-equiv="content-type" content="text/html; charset=UTF-8"><script data-source-attribution="shopify.exit_interstitial">(()=>{var i=Function.prototype.bind.bind(Function.prototype.call),un=(y,d)=>{for(let m=y;m;m=Object.getPrototypeOf(m)){let R=Object.getOwnPropertyDescriptor(m,d);if(R)return R}throw new TypeError(`${d} is not defined`)},a=(y,d)=>i(un(y,d).get),et=(y,d)=>i(un(y,d).set);var dn=i(String.prototype.endsWith),Pr=i(String.prototype.slice),A=i(RegExp.prototype.exec),Fr=/^_(self|top|parent)$/i,vr=/(^|\s)noreferrer(\s|$)/i,yn=/^(no-referrer(-when-downgrade)?|same-origin|(strict-)?origin(-when-cross-origin)?|unsafe-url)$/i,Hr=/^(never|default|always|origin-when-crossorigin)$/i,hn=/^(no-referrer|same-origin|never)$/i,Ur=/\s(musical_ly|trill)_|\sBytedanceWebview\//,fn=y=>dn(y,".")?Pr(y,0,-1):y,mn=y=>{let d=fn(y),m=`.${d}`;return R=>{let k=fn(R);return k===d||dn(k,m)}},gn=(y,d,m)=>y!==void 0&&(y.protocol==="https:"||y.protocol==="http:")&&y.origin!==d&&!m(y.hostname),Vt=(y,d,m)=>y!==null&&A(vr,y)!==null?!0:d!==null&&A(yn,d)!==null?A(hn,d)!==null:m,En=(y,d)=>A(yn,y)!==null||A(Hr,y)!==null?A(hn,y)!==null:d,nt=(y,{metaKey:d,ctrlKey:m,shiftKey:R,button:k})=>y&&A(Fr,y)===null?y:d||m||R||k===1?"_blank":"",_n=y=>A(Ur,y)!==null;var wn="http://www.w3.org/1999/xhtml",Wr="http://www.w3.org/2000/svg",$r="http://www.w3.org/1999/xlink",Jt=["rel","referrerpolicy","download","ping","hreflang","type"],mt=Object.freeze({__proto__:null,metaKey:!1,ctrlKey:!1,shiftKey:!1,button:0}),Kr=Object.freeze({__proto__:null,composed:!0}),jr=/(?:^|[\s,])noreferrer(?=[\s,=]|$)\s*(?:=[\s=]*([^\s,=]*))?(?![\s\S]*[\s,]noreferrer(?:[\s,=]|$))/i,Br=/^(|yes|true|[+-]?0*[1-9].*)$/i,Qt=/<(?:(!--)|([!?]|\/(?![a-z]))|(\/?)([a-z][^\t\n\f\r />]*))/gi,Zt=/--!?>/g,te=/>/g,W=/([\t\n\f\r /]*)(?:(>)|([^\t\n\f\r />][^\t\n\f\r />=]*)[\t\n\f\r ]*(?:=[\t\n\f\r ]*(?:"([^"]*)"?|'([^']*)'?|([^\t\n\f\r >]*)))?)/y,ee=/<\/([a-z]+)[\t\n\f\r />]/gi,gt=/<(\/?)script[\t\n\f\r />]|<!--|-->/gi,Et=/&#(?:x([0-9a-f]+)|([0-9]+));?/gi,ot=/<template[\t\n\f\r />]/gi,_t=/[=][\t\n\f\r ]*["']?/g,Tn={__proto__:null,iframe:!0,noembed:!0,noframes:!0,plaintext:!0,script:!0,style:!0,textarea:!0,title:!0,xmp:!0},qr={__proto__:null,math:!0,select:!0,svg:!0},zr="shopify-exit-interstitial";function Rn(y){let d=window;if(d.top!==d)return;let m=document,R=d.navigation,k=location.origin,C=URL,wt=a(C.prototype,"href"),Sn=a(C.prototype,"origin"),bn=a(C.prototype,"protocol"),Nn=a(C.prototype,"hostname"),On=et(C.prototype,"search"),ne=FormData,oe=i(FormData.prototype.forEach),xn=URLSearchParams,$=typeof DataTransfer=="function"?DataTransfer:void 0,kn=$&&a(DataTransfer.prototype,"items"),Cn=$&&a(DataTransfer.prototype,"files"),In=$&&i(DataTransferItemList.prototype.add),Mn=$&&et(HTMLInputElement.prototype,"files"),Ln=i(URLSearchParams.prototype.toString),Dn=i(URLSearchParams.prototype.append),re=i(Event.prototype.preventDefault),se=i(Event.prototype.stopImmediatePropagation),K=i(Event.prototype.composedPath),ce=a(Event.prototype,"type"),le=a(Event.prototype,"target"),ie=typeof SubmitEvent=="function"?a(SubmitEvent.prototype,"submitter"):void 0,An=typeof File=="function"?a(File.prototype,"name"):void 0,ae=a(HTMLButtonElement.prototype,"form"),pe=a(HTMLInputElement.prototype,"form"),Pn=a(Event.prototype,"cancelable"),rt=a(Event.prototype,"defaultPrevented"),Fn=a(Event.prototype,"cancelBubble"),vn=a(MouseEvent.prototype,"button"),Hn=a(MouseEvent.prototype,"metaKey"),Un=a(MouseEvent.prototype,"ctrlKey"),Wn=a(MouseEvent.prototype,"shiftKey"),$n=R&&a(NavigateEvent.prototype,"destination"),Kn=R&&a(NavigationDestination.prototype,"url"),ue=R&&a(NavigateEvent.prototype,"navigationType"),jn=R&&a(NavigateEvent.prototype,"formData"),fe=R&&"sourceElement"in NavigateEvent.prototype?a(NavigateEvent.prototype,"sourceElement"):void 0,T=i(Element.prototype.getAttribute),Bn=i(Element.prototype.getAttributeNS),I=i(Element.prototype.setAttribute),qn=i(Element.prototype.remove),Tt=i(Node.prototype.appendChild),Rt=a(Element.prototype,"localName"),Y=a(Element.prototype,"namespaceURI"),zn=i(Document.prototype.querySelector),Yn=i(Document.prototype.querySelectorAll),Gn=a(NodeList.prototype,"length"),Xn=i(NodeList.prototype.item),st=a(Node.prototype,"baseURI"),Vn=a(Document.prototype,"URL"),Jn=a(Document.prototype,"documentElement"),ct=a(Node.prototype,"isConnected"),lt=a(Node.prototype,"ownerDocument"),M=a(Node.prototype,"parentNode"),it=i(Node.prototype.getRootNode),Qn=a(ShadowRoot.prototype,"host"),Zn=a(Element.prototype,"assignedSlot"),to=a(Text.prototype,"assignedSlot"),eo=a(HTMLInputElement.prototype,"type"),no=a(HTMLButtonElement.prototype,"type"),oo=i(Element.prototype.querySelector),ro=i(Element.prototype.matches),so=a(Event.prototype,"bubbles"),co=a(Event.prototype,"composed"),lo=i(EventTarget.prototype.dispatchEvent),G=i(Document.prototype.createElement),de=i(HTMLElement.prototype.click),ye=i(HTMLFormElement.prototype.submit),io=et(HTMLTextAreaElement.prototype,"value"),ao=i(Element.prototype.closest),he=typeof HTMLDialogElement=="function"&&typeof HTMLDialogElement.prototype.close=="function"?i(HTMLDialogElement.prototype.close):void 0,me=i(d.open),po=i(location.assign),uo=i(location.replace),fo=encodeURIComponent,yo=i(String.prototype.startsWith),w=i(RegExp.prototype.exec),ge=i(String.prototype.charCodeAt),j=i(String.prototype.slice),P=i(String.prototype.toLowerCase),ho=String.fromCharCode,Ee=Number.parseInt,_e=i(d.setTimeout),O=i(EventTarget.prototype.addEventListener),St=i(EventTarget.prototype.removeEventListener),B=i(d.addEventListener),mo=Object.defineProperties,we=Reflect.defineProperty,x=Reflect.apply,at=(t,e)=>we(t,t.length,{__proto__:null,value:e,writable:!0,enumerable:!0,configurable:!0}),bt=t=>{let e=[],n=[HTMLElement.prototype,SVGElement.prototype,Document.prototype,d];for(let o=0;o<n.length;o+=1)try{e[e.length]={get:a(n[o],t),set:et(n[o],t)}}catch{}return e},go={click:bt("onclick"),auxclick:bt("onauxclick"),submit:bt("onsubmit")},F=WeakMap,Nt=WeakSet,v=i(WeakMap.prototype.get),X=i(WeakMap.prototype.set),Te=i(WeakMap.prototype.delete),Ot=i(WeakSet.prototype.add),pt=i(WeakSet.prototype.has),Eo=mn(y.site),xt=_n(navigator.userAgent),Re=wt(new C(y.exitPath,k)),_o=`${Re}?`,H=(t,e)=>{try{let n=new C(t,e);return{href:wt(n),origin:Sn(n),protocol:bn(n),hostname:Nn(n)}}catch{return}},wo=(t,e,n)=>{let o=n?"&noreferrer=1":"";return`${Re}?q=${fo(t.href)}&trigger=${e}${o}`},ut=()=>{let t=Yn(m,'meta[name="referrer" i][content]'),e=!1;for(let n=0;n<Gn(t);n+=1)e=En(T(Xn(t,n),"content"),e);return e},V=(t,e,{target:n,noReferrer:o,replaces:r})=>{let s=wo(t,e,o);if(n){me(d,s,n,"noopener");return}(r?uo:po)(location,s)},L=t=>gn(t,k,Eo),ft=0,kt,Ct=!1,It=t=>{if(ft>0){kt=t;return}t()},To=t=>{if(ft-=1,t&&(Ct=!0),ft>0)return;let e=Ct?void 0:kt;kt=void 0,Ct=!1,e&&e()},Ro=t=>t!==void 0&&yo(t.href,_o),N=t=>{try{return Rt(t)}catch{return}},Se=t=>Vt(T(t,"rel"),T(t,"referrerpolicy"),ut()),So=t=>{let e=fe?fe(t):null,n=e===null?void 0:N(e);return n==="a"||n==="area"?Se(e):ut()},bo=t=>{let e=H(Kn($n(t)));if(Ro(e)){se(t);return}if(!Pn(t)||ue(t)==="traverse"||!L(e)||jn(t)!==null)return;re(t);let n={target:"",noReferrer:So(t),replaces:ue(t)==="replace"};It(()=>V(e,"navigate",n))},be=t=>{let e=T(t,"href");return e===null&&Y(t)===Wr?Bn(t,$r,"href"):e},No=t=>{let e=K(t);for(let n=0;n<e.length;n+=1){let o=e[n],r=N(o);if(r==="a"||r==="area"){let s=be(o);if(s!==null)return{node:o,href:s}}}},Ne=()=>{let t=zn(m,"base[target]");return t?T(t,"target"):""},Oe=t=>T(t,"target")??Ne(),Mt=t=>{try{return{metaKey:Hn(t),ctrlKey:Un(t),shiftKey:Wn(t),button:vn(t)}}catch{return}},xe=new Nt,Oo=t=>{let e=!1,n=()=>{e=!0},o=()=>e||pt(xe,t);return mo(t,{__proto__:null,preventDefault:{__proto__:null,configurable:!0,value:n},defaultPrevented:{__proto__:null,configurable:!0,get:o},returnValue:{__proto__:null,configurable:!0,get:()=>!o(),set:r=>{r||n()}}}),o},xo={click:new F,auxclick:new F,submit:new F},ko=(t,e)=>{let n=go[t],o=xo[t],r=[],s=c=>{for(let p=0;p<r.length;p+=1)if(r[p]===c)return!0;return!1},l=(c,p,E)=>{let h=i(E);function S(g){let b=h(this,g);return b===!1&&typeof g=="object"&&g!==null&&Ot(xe,g),b}return{target:c,accessor:p,handler:E,wrapper:S,inFlight:0}},u=()=>{for(let c=0;c<e.length;c+=1)for(let p=0;p<n.length;p+=1){let E;try{E=n[p].get(e[c])}catch{continue}if(typeof E=="function"){let h=v(o,e[c]);(!h||h.wrapper!==E)&&(h=l(e[c],n[p],E),n[p].set(e[c],h.wrapper),X(o,e[c],h)),s(h)||(h.inFlight+=1,at(r,h))}break}};return u(),{wrap:u,unwrap:()=>{for(let c=0;c<r.length;c+=1){let p=r[c];p.inFlight-=1,!(p.inFlight>0)&&(v(o,p.target)===p&&Te(o,p.target),p.accessor.get(p.target)===p.wrapper&&p.accessor.set(p.target,p.handler))}}}},J={__proto__:null,go:()=>!1},Co=(t,e)=>T(t,"download")!==null&&(e.origin===k||e.protocol==="blob:"||e.protocol==="data:"),Io=(t,e,n)=>{let o=nt(Oe(t),n),r=[];for(let l=0;l<Jt.length;l+=1){let u=T(t,Jt[l]);u!==null&&at(r,[Jt[l],u])}let s=Co(t,e);return{__proto__:null,go:()=>{let l=G(m,"a");I(l,"href",e.href),I(l,"target",o||"_self");for(let u=0;u<r.length;u+=1)I(l,r[u][0],r[u][1]);return de(l),o===""&&!s}}},ke=t=>{let e=be(t);return e===null?void 0:H(e,st(m))},Ce=(t,e,n)=>{let o=ke(t);if(!o)return J;if(!L(o))return Io(t,o,n);let r={target:xt?"":nt(Oe(t),n),noReferrer:Se(t),replaces:!1};return{__proto__:null,here:r.target==="",go:()=>(V(o,e,r),r.target==="")}},Mo=(t,e,n)=>({__proto__:null,plan:()=>Ce(t,e,n)}),Ie=(t,e,n,o,r)=>{ft+=1;let s=K(t),l=s.length-1,u,f,c=h=>{h===t&&!f&&u&&!u()&&(f=n.plan())};o&&(o.plan=()=>c(t));let p=[],E=h=>{let S=ko(e,h),g=h.length-1,b=_=>{_===t&&(S.wrap(),Fn(t)&&c(_))};for(let _=0;_<g;_+=1)O(h[_],e,b,!0),O(h[_],e,b,!1);at(p,()=>{S.unwrap();for(let _=0;_<g;_+=1)St(h[_],e,b,!0),St(h[_],e,b,!1)})};E(s),r&&X(r,t,()=>E(K(t))),rt(t)||(re(t),u=Oo(t)),O(s[l],e,c,!1),_e(d,()=>{let h=!1;try{for(let S=0;S<p.length;S+=1)p[S]();St(s[l],e,c,!1),u&&!u()&&(f||(f=n.plan()),h=f.go())}finally{To(h)}},0)},Lt=new F,Me=new F,Le=(t,e)=>{let n=v(Lt,t);if(!n){let r={__proto__:null,details:e,plan:void 0,done:!1};n=r,X(Lt,t,r),_e(d,()=>{let{plan:s}=r;r.done=!0,r.plan=void 0,Te(Lt,t),s?.()},0)}let o=K(t);for(let r=0;r<o.length;r+=1){let s=o[r],l=N(s);if(l==="button"||l==="input"){X(Me,s,n);return}}},Dt=(t,e)=>{if(e&&rt(t))return;let n=ce(t),o=Mt(t);if(!o||n==="auxclick"&&o.button!==1)return;n==="click"&&Le(t,o);let r=No(t);!r||!L(H(r.href,st(m)))||Ie(t,n,Mo(r.node,n,o))},Q=(t,e,n,o)=>(e?T(e,n):null)??T(t,o),De=(t,e)=>P(Q(t,e,"formmethod","method")??""),Lo=(t,e,n)=>nt(Q(t,e,"formtarget","target")??Ne(),n),Ae=(t,e)=>{let n=Q(t,e,"formaction","action");return n?H(n,st(m)):H(Vn(m))},At=(t,e)=>{let n=De(t,e);if(n==="post"||n==="dialog")return;let o=Ae(t,e);return o&&(o.protocol==="https:"||o.protocol==="http:")?o:void 0},Pe=(t,e)=>{if((e&&(N(e)==="button"?ae:pe)(e))===t)try{return new ne(t,e)}catch{}return new ne(t)},Pt=t=>{let e="",n=0;for(let o=0;o<t.length;o+=1){let r=ge(t,o);(r===13||r===10)&&(e+=`${j(t,n,o)}\r
+`,r===13&&ge(t,o+1)===10&&(o+=1),n=o+1)}return n===0?t:e+j(t,n)},Do=t=>{try{return Pt(An(t))}catch{return""}},Ao=(t,e,n)=>{let o;try{o=Pe(t,e)}catch{return}try{let r=new C(n.href),s=new xn;return oe(o,(l,u)=>{Dn(s,Pt(u),typeof l=="string"?Pt(l):Do(l))}),On(r,`?${Ln(s)}`),H(wt(r))??n}catch{return n}},Po=(t,e)=>{let n=[],o=!0;try{oe(Pe(t,e),(r,s)=>{typeof r!="string"&&!$&&(o=!1),at(n,[s,r])})}catch{return}return o?n:void 0},Fo=(t,e)=>{let n;if(typeof e!="string"){n=G(m,"input");let o=new $;In(kn(o),e),I(n,"type","file"),Mn(n,Cn(o))}else e!=="UTF-8"&&P(t)==="_charset_"?(n=G(m,"textarea"),io(n,e)):(n=G(m,"input"),I(n,"type","hidden"),I(n,"value",e));return I(n,"name",t),n},Ft=null,vo=(t,e)=>{let n=G(m,"form");for(let o=0;o<t.length;o+=2)t[o+1]!==null&&I(n,t[o],t[o+1]);for(let o=0;o<e.length;o+=1)Tt(n,Fo(e[o][0],e[o][1]));Ft=n;try{Tt(Jn(m),n),ye(n)}finally{Ft=null,qn(n)}},Ho=t=>{if(!(!t||N(t)==="input"&&P(T(t,"type")??"")==="image"))return T(t,"value")??void 0},Uo=t=>{le(t)===Ft&&se(t)},Fe=(t,e,n)=>{if(!ct(t))return J;if(De(t,e)==="dialog"){let c=he&&ao(t,"dialog"),p=Ho(e);return{__proto__:null,go:()=>(c&&he(c,p),!1)}}let r=At(t,e),s=Lo(t,e,n);if(L(r)){let c={target:xt?"":s,noReferrer:Vt(T(t,"rel"),null,ut()),replaces:!1},p=Ao(t,e,r);return p&&ct(t)?{__proto__:null,here:c.target==="",go:()=>(V(p,"submit",c),c.target==="")}:J}let l=Ae(t,e);if(!l)return J;let u=["action",l.href,"method",Q(t,e,"formmethod","method"),"enctype",Q(t,e,"formenctype","enctype"),"target",s||"_self","accept-charset",T(t,"accept-charset"),"rel",T(t,"rel")],f=Po(t,e);return f&&ct(t)?{__proto__:null,go:()=>(vo(u,f),s==="")}:J},Wo=(t,e,n)=>({__proto__:null,plan:()=>Fe(t,e,n)}),ve=new F,vt=t=>{if(!t.isTrusted)return;let e=v(ve,t);if(e){e();return}let n=le(t);if(N(n)!=="form"||lt(n)!==m)return;let o=ie?ie(t):null;if(!L(At(n,o)))return;let r=o?v(Me,o):void 0,s=r&&!r.done?r:void 0;Ie(t,"submit",Wo(n,o,s?.details??mt),s,ve)},q=t=>{try{return Qn(t)}catch{return null}},$o=t=>{try{return Zn(t)}catch{try{return to(t)}catch{return null}}},Ko=(t,e,n)=>{let o=$o(t);if(o)return o;let r=M(t);return r===null&&(n||t!==e)?q(t):r},Ht=t=>{try{return N(t)!=="fieldset"&&ro(t,":disabled")}catch{return!1}},jo=t=>{try{let e=N(t);if(e==="summary"){let o=M(t);return N(o)==="details"&&oo(o,":scope > summary")===t}if(e==="button"){let o=no(t);return(o==="submit"||o==="reset")&&ae(t)!==null&&!Ht(t)}let n=e==="input"?eo(t):"";return n==="submit"||n==="image"||n==="reset"?pe(t)!==null&&!Ht(t):n==="checkbox"||n==="radio"||n==="file"||n==="color"}catch{return!1}},Bo=(t,e,n)=>{let o,r;try{o=lt(t),r=it(t)}catch{return}if(!(o!==m||(n?it(t,Kr):r)===m))for(let s=t;s!==null;){let l=N(s);if(l==="a"||l==="area")return l==="a"||ct(s)?s:void 0;if(!e||jo(s))return;s=Ko(s,r,n)}},He=t=>{t.here?It(t.go):t.go()},Ue=(t,e,n,o)=>{let r=Bo(t,e,n);return!r||!L(ke(r))?!1:(He(Ce(r,"click",o)),!0)},qo=t=>{if(rt(t))return;let e=Mt(t);e&&Le(t,e)},We=t=>{q(t)!==null&&(O(t,"submit",vt,!0),O(t,"click",qo,!0))},Ut=t=>{try{for(let e=it(t);q(e)!==null;e=it(q(e)))We(e)}catch{}},zo=t=>{try{return M(t)===null}catch{return!1}},dt=t=>{let e=K(t);for(let n=0;n<e.length;n+=1)zo(e[n])&&We(e[n])},Yo=t=>{try{return lt(K(t)[0])===m}catch{return!1}},$e=t=>{Yo(t)&&(dt(t),Dt(t,!0))},Ke=HTMLFormElement.prototype.requestSubmit;typeof Ke=="function"&&(HTMLFormElement.prototype.requestSubmit={requestSubmit(...t){return Ut(this),x(Ke,this,t)}}.requestSubmit);let Go=t=>{try{return ce(t)}catch{return}};HTMLElement.prototype.click={click(){Ut(this),(Ht(this)||!Ue(this,!0,!0,mt))&&de(this)}}.click,EventTarget.prototype.dispatchEvent={dispatchEvent(t){if(Go(t)==="click"&&(Ut(this),!rt(t))){let e=Mt(t);if(e&&Ue(this,so(t),co(t),e))return!0}return lo(this,t)}}.dispatchEvent,HTMLFormElement.prototype.submit={submit(){let t=N(this)==="form"&&lt(this)===m&&L(At(this,null))?Fe(this,null,mt):void 0;if(t){He(t);return}ye(this)}}.submit;let Xo=t=>{let e=w(jr,t);return e!==null&&w(Br,e[1]??"")!==null};y.windowOpen==="enforce"&&(d.open={open(t,e,n){let o=t===void 0?"":`${t}`,r=e===void 0?"_blank":`${e}`,s=n===void 0?"":`${n}`,l=H(o,st(m));if(!L(l))return me(d,o,r,s);let u={target:xt?"":nt(r||"_blank",mt),noReferrer:Xo(s)||ut(),replaces:!1};return u.target===""?It(()=>V(l,"navigate",u)):V(l,"navigate",u),null}}.open);let Vo=i(Element.prototype.attachShadow),Jo=a(ShadowRoot.prototype,"mode"),Z=(t,e)=>{let n=Object.getOwnPropertyDescriptor(t,e);return n?.get?i(n.get):void 0},Wt=Z(ShadowRoot.prototype,"clonable"),je=Z(ShadowRoot.prototype,"delegatesFocus"),Be=Z(ShadowRoot.prototype,"serializable"),qe=Z(ShadowRoot.prototype,"slotAssignment"),ze=Z(ShadowRoot.prototype,"customElementRegistry"),Qo=d.customElements,Zo=Boolean,tr=Node.prototype.cloneNode,er=Document.prototype.importNode,Ye=HTMLElement.prototype.attachInternals,z=a(Node.prototype,"firstChild"),nr=a(Node.prototype,"lastChild"),yt=a(Node.prototype,"nextSibling"),or=i(Node.prototype.contains),Ge=a(Node.prototype,"nodeName"),rr=a(Element.prototype,"shadowRoot"),Xe=a(HTMLTemplateElement.prototype,"content"),sr=i(Element.prototype.matches),$t=t=>{try{return rr(t)}catch{return null}},Ve=t=>N(t)==="template"&&Y(t)===wn,cr=t=>{try{return!sr(t,":defined")}catch{return!1}},lr=t=>{let e={__proto__:null,mode:"closed",clonable:!0};if(je&&(e.delegatesFocus=je(t)),Be&&(e.serializable=Be(t)),qe&&(e.slotAssignment=qe(t)),ze){let n=ze(t);n!==Qo&&(e.customElementRegistry=n)}return e},Kt=new F,Je=new Nt,jt=!1,U,Bt=new Nt,Qe=(t,e)=>{let n=e,o=!1;if(Wt&&e!==null&&(typeof e=="object"||typeof e=="function")){let s=`${e.mode}`,l=Zo(e.clonable);o=l&&s==="closed",n={__proto__:e,mode:s,clonable:l&&!o}}let r=Vo(t,n);return O(r,"submit",vt,!0),Jo(r)==="closed"&&(O(r,"click",$e,!0),O(r,"auxclick",$e,!0),O(r,"focusin",dt,!0)),o&&(X(Kt,t,r),Ot(Je,r),jt=!0),r},Ze=(t,e,n)=>{let o;try{o=Qe(e,lr(t))}catch{return}for(let r=z(t);r;r=yt(r))Tt(o,n(r))},tn=(t,e,n,o=z(t))=>{for(let r=o,s=z(e);r&&s;)n(r,s),r=yt(r),s=yt(s)},ir=(t,e,n)=>{let o={__proto__:null},r=0;for(let l=t,u=M(l)||q(l);u;l=u,u=M(l)||q(l))o[r]=l,r+=1;let s=e;for(;s&&r>0;){r-=1;let l=o[r],u=M(l),f=null;u?n(s,u,(c,p)=>{p===l&&(f=c)}):f=$t(s),s=f}return s},en=t=>{if(!U||!cr(t)||pt(Bt,t))return;let e=ir(t,U.source,U.pairs),n=e&&v(Kt,e);n&&N(t)===Rt(e)&&Y(t)===Y(e)&&(Ot(Bt,t),Ze(n,t,U.cloneChild))},ar={attachShadow(t){return en(this),Qe(this,t)}}.attachShadow;if(Element.prototype.attachShadow=ar,Ye&&(HTMLElement.prototype.attachInternals={attachInternals(...t){return en(this),x(Ye,this,t)}}.attachInternals),Wt){let{configurable:t,enumerable:e}=Object.getOwnPropertyDescriptor(ShadowRoot.prototype,"clonable");we(ShadowRoot.prototype,"clonable",{__proto__:null,configurable:t,enumerable:e,get:Object.getOwnPropertyDescriptor({get clonable(){return pt(Je,this)||Wt(this)}},"clonable").get})}let pr=(t,e,n,o,r)=>{let s={__proto__:null},l=0,u=(f,c)=>{s[l]=f,s[l+1]=c,l+=2};for(r?u(t,e):o(t,e,u);l>0;){l-=2;let f=s[l],c=s[l+1];if(Ge(f)===Ge(c)){let p=v(Kt,f);p&&!pt(Bt,c)&&Ze(p,c,n),o(f,c,u),Ve(f)&&Ve(c)&&u(Xe(f),Xe(c));let E=$t(f),h=$t(c);E&&h&&u(E,h)}}},qt=(t,e,n,o,r,s=tn,l=!0)=>{if(!jt)return x(t,e,n);let u=U;U={__proto__:null,source:o,cloneChild:r,pairs:s};let f;try{f=x(t,e,n)}finally{U=u}return pr(o,f,r,s,l),f},zt={cloneNode(...t){return qt(tr,this,t,this,e=>x(zt,e,[!0]))}}.cloneNode;Node.prototype.cloneNode=zt;let nn={importNode(...t){return qt(er,this,t,t[0],e=>x(nn,this,[e,!0]))}}.importNode;Document.prototype.importNode=nn;let ur=a(Range.prototype,"startContainer"),fr=a(Range.prototype,"startOffset"),dr=a(Range.prototype,"endContainer"),yr=a(Range.prototype,"commonAncestorContainer"),hr=Range.prototype.cloneContents,mr=Range.prototype.extractContents,on=(t,e)=>{if(t===e||!or(t,e))return null;let n=e;for(;M(n)!==t;)n=M(n);return n},gr=(t,e)=>{let n=z(t);for(let o=e;n&&o>0;o-=1)n=yt(n);return n},rn=(t,e,n,o)=>{if(!jt)return x(t,e,n);let r=ur(e),s=fr(e),l=dr(e),u=(f,c,p)=>{let E=on(f,r),h=on(f,l);if(o&&(E||h||f===r||f===l)){let S=z(c),g=nr(c);E&&S&&p(E,S),h&&g&&p(h,g);return}tn(f,c,p,f===r?gr(f,s):E??z(f))};return qt(t,e,n,yr(e),f=>x(zt,f,[!0]),u,!1)};Range.prototype.cloneContents={cloneContents(...t){return rn(hr,this,t,!1)}}.cloneContents,Range.prototype.extractContents={extractContents(...t){return rn(mr,this,t,!0)}}.extractContents;let Er=typeof TrustedHTML=="function"?i(TrustedHTML.prototype.toString):void 0,_r=d.trustedTypes,wr=typeof TrustedTypePolicyFactory=="function"?i(TrustedTypePolicyFactory.prototype.createPolicy):void 0,Tr=typeof TrustedTypePolicy=="function"?i(TrustedTypePolicy.prototype.createHTML):void 0,tt,Yt,Rr=t=>{if(tt===void 0)try{tt=wr(_r,zr,{__proto__:null,createHTML:e=>{if(e!==Yt)throw new TypeError("The exit interstitial policy makes only the markup that the guard opened.");return e}})}catch{tt=null}if(tt){Yt=t;try{return Tr(tt,t)}catch{return}finally{Yt=void 0}}},sn=(t,e)=>qr[t]===!0||e&&t==="noscript",Sr=t=>{let e="",n=0;Et.lastIndex=0;for(let o=w(Et,t);o;o=w(Et,t)){let r=o[1]?Ee(o[1],16):Ee(o[2],10);e+=`${j(t,n,o.index)}${r<128?ho(r):"\uFFFD"}`,n=Et.lastIndex}return P(e+j(t,n))==="closed"},br=(t,e,n)=>{if(n==="script"){let o=0;gt.lastIndex=e;for(let r=w(gt,t);r;r=w(gt,t))if(r[1]==="/"){if(o<2)return r.index;o=1}else r[1]===""?o=o===1?2:o:r[0]==="-->"?o=0:(o=o||1,gt.lastIndex=r.index+2)}else if(n!=="plaintext"){ee.lastIndex=e;for(let o=w(ee,t);o;o=w(ee,t))if(P(o[1])===n)return o.index}return-1},Nr=(t,e,n)=>{let o=!0,r;try{r=Er(t)}catch{o=!1,r=`${t}`}let s={__proto__:null},l=!1,u=(g,b)=>{let _=!b;W.lastIndex=g;for(let D=w(W,r);D;D=w(W,r)){if(D[2])return W.lastIndex;if(!_&&P(D[3])==="shadowrootmode"){_=!0;let Xt=D[4]??D[5]??D[6];if(Xt!==void 0&&Sr(Xt)){let an=r[W.lastIndex-1],pn=D[6]===void 0&&(an==='"'||an==="'")?W.lastIndex-1:W.lastIndex;s[pn-Xt.length]=pn,l=!0}}}return-1},f=sn(e,n)?0:-1,c=f===0||Tn[e]?-1:0,p;for(;c>=0;){p&&(c=br(r,c,p),p=void 0),Qt.lastIndex=c;let g=c<0?null:w(Qt,r);if(!g)break;if(c=Qt.lastIndex,g[1])r[c]===">"?c+=1:r[c]==="-"&&r[c+1]===">"?c+=2:(Zt.lastIndex=c,c=w(Zt,r)?Zt.lastIndex:-1);else if(g[2])te.lastIndex=c,c=w(te,r)?te.lastIndex:-1;else{let b=P(g[4]),_=g[3]==="";if(c=u(c,_&&b==="template"),_&&sn(b,n)){f=c;break}p=_&&Tn[b]?b:void 0}}if(f>=0){ot.lastIndex=f;for(let g=w(ot,r);g;g=w(ot,r))u(ot.lastIndex-1,!0),ot.lastIndex=g.index+1}if(!l)return o?t:r;let E="",h=0;for(_t.lastIndex=0;w(_t,r);){let g=s[_t.lastIndex];g!==void 0&&(E+=`${j(r,h,_t.lastIndex)}open`,h=g)}let S=E+j(r,h);return o?Rr(S)??t:S},Or=t=>{try{return Y(t)===wn?Rt(t):"svg"}catch{return}},xr=[[Element.prototype,"setHTMLUnsafe",!0],[ShadowRoot.prototype,"setHTMLUnsafe",!0],[Document,"parseHTMLUnsafe",!1],[Element.prototype,"setHTML",!0],[ShadowRoot.prototype,"setHTML",!0],[Document,"parseHTML",!1]];for(let[t,e,n]of xr){let o=t[e];typeof o=="function"&&(t[e]={[e](...r){return r.length>0&&(r[0]=Nr(r[0],Or(this),n)),x(o,this,r)}}[e])}let Gt=()=>{R&&O(R,"navigate",bo,!0),B(d,"click",Dt,!0),B(d,"auxclick",Dt,!0),B(d,"submit",vt,!0),B(d,"formdata",Uo,!0),B(d,"click",dt,!0),B(d,"focusin",dt,!0)};Gt();let ht=Reflect.apply,kr=Document.prototype.open,cn=Document.prototype.write,Cr=Document.prototype.writeln,Ir=d.trustedTypes?.emptyHTML??"",Mr=m.implementation.createDocument(null,null,null),Lr=a(DOMException.prototype,"name"),Dr=t=>{try{return Lr(t)==="InvalidStateError"}catch{return!1}},ln=(t,e,n)=>{try{ht(e,Mr,n)}catch(o){if(!Dr(o))throw o}try{ht(cn,t,[Ir])}finally{Gt()}return ht(e,t,n)},Ar={open(...t){try{return ht(kr,this,t)}finally{Gt()}},write(...t){return ln(this,cn,t)},writeln(...t){return ln(this,Cr,t)}};for(let t of["open","write","writeln"])Object.defineProperty(Document.prototype,t,{...Object.getOwnPropertyDescriptor(Document.prototype,t),value:Ar[t]})}Rn({"site":"twisted-electrons.com","exitPath":"\/url"});})();
+//# sourceURL=exit-interstitial.js
+</script>
+
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="BlastBeats HTML manual. Updated 2026-06-17T10:44:11+00:00.">
+    <title>
+      
+        BlastBeats Manual | TWISTED-ELECTRONS
+      
+    </title>
+    <link rel="canonical" href="https://www.twisted-electrons.com/pages/manual-blastbeats">
+    <link rel="icon" href="https://www.twisted-electrons.com/cdn/shop/t/11/assets/te-favicon.png?v=130620345151569227341782115105">
+    <script>
+      if (window.location.pathname === "/update" || window.location.pathname === "/update/" || window.location.pathname === "/updater" || window.location.pathname === "/updater/") {
+        const updaterUrl = new URL("/", window.location.origin);
+        const currentParams = new URLSearchParams(window.location.search);
+        currentParams.set("tool", "update");
+        updaterUrl.search = currentParams.toString();
+        window.location.replace(updaterUrl.toString());
+      }
+
+      if (window.location.pathname === "/products" || window.location.pathname === "/products/") {
+        window.location.replace("/");
+      }
+    </script>
+    <script>
+      (() => {
+        const instantHashTargets = new Set(["#newsletter-signup", "#product-updates"]);
+        if (!instantHashTargets.has(window.location.hash)) return;
+
+        document.documentElement.classList.add("is-instant-hash-nav");
+
+        window.addEventListener("load", () => {
+          window.setTimeout(() => {
+            document.documentElement.classList.remove("is-instant-hash-nav");
+          }, 0);
+        }, { once: true });
+      })();
+    </script>
+    <script>window.performance && window.performance.mark && window.performance.mark('shopify.content_for_header.start');</script><meta id="shopify-digital-wallet" name="shopify-digital-wallet" content="/94591811969/digital_wallets/dialog">
+<meta id="in-context-paypal-metadata" data-shop-id="94591811969" data-venmo-supported="false" data-environment="production" data-locale="en_US" data-paypal-v4="true" data-currency="PLN">
+<link rel="ucp" href="https://www.twisted-electrons.com/.well-known/ucp" version="2026-08-25"><script async="async" src="BlastBeats%20Manual%20_%20TWISTED-ELECTRONS_files/preloads_1vRH.js"></script>
+<link rel="preconnect" href="https://shop.app/" crossorigin="anonymous">
+<script async="async" src="BlastBeats%20Manual%20_%20TWISTED-ELECTRONS_files/preloads_002_1vRH.js" crossorigin="anonymous"></script>
+<script id="apple-pay-shop-capabilities" type="application/json">{"shopId":94591811969,"countryCode":"FR","currencyCode":"PLN","merchantCapabilities":["supports3DS"],"merchantId":"gid:\/\/shopify\/Shop\/94591811969","merchantName":"TWISTED-ELECTRONS","requiredBillingContactFields":["postalAddress","email","phone"],"requiredShippingContactFields":["postalAddress","email","phone"],"shippingType":"shipping","supportedNetworks":["visa","masterCard","amex","maestro"],"total":{"type":"pending","label":"TWISTED-ELECTRONS","amount":"1.00"},"shopifyPaymentsEnabled":true,"supportsSubscriptions":true}</script>
+<script id="shopify-features" type="application/json">{"accessToken":"1bfe7836c6522b1de34b555789df7a77","betas":["rich-media-storefront-analytics"],"domain":"www.twisted-electrons.com","predictiveSearch":true,"shopId":94591811969,"locale":"en"}</script>
+<script>var Shopify = Shopify || {};
+Shopify.shop = "zkaid0-1i.myshopify.com";
+Shopify.locale = "en";
+Shopify.currency = {"active":"PLN","rate":"4.53476350831"};
+Shopify.country = "PL";
+Shopify.theme = {"name":"Twisted Electrons Landing R14 fresh publish","id":187822965121,"schema_name":"Twisted Electrons","schema_version":"0.1.0","theme_store_id":null,"role":"main"};
+Shopify.theme.handle = "null";
+Shopify.theme.style = {"id":null,"handle":null};
+Shopify.cdnHost = "www.twisted-electrons.com/cdn";
+Shopify.routes = Shopify.routes || {};
+Shopify.routes.root = "/";
+Shopify.shopJsCdnBaseUrl = "https://cdn.shopify.com/shopifycloud/shop-js";
+Shopify.SignInWithShop = Shopify.SignInWithShop || {};
+Shopify.SignInWithShop.User = Shopify.SignInWithShop.User || {};
+Shopify.SignInWithShop.User.recognized = false;</script>
+<script type="module">!function(o){(o.Shopify=o.Shopify||{}).modules=!0}(window);</script>
+<script>!function(o){function n(){var o=[];function n(){o.push(Array.prototype.slice.apply(arguments))}return n.q=o,n}var t=o.Shopify=o.Shopify||{};t.loadFeatures=n(),t.autoloadFeatures=n()}(window);</script>
+<script>
+  window.ShopifyPay = window.ShopifyPay || {};
+  window.ShopifyPay.apiHost = "shop.app\/pay";
+  window.ShopifyPay.redirectState = "pending";
+</script>
+<script>
+  window.Shopify = window.Shopify || {};
+  window.Shopify.SignInWithShop = window.Shopify.SignInWithShop || {};
+  window.Shopify.SignInWithShop.assetMetrics = { sampleRate: 0.25 };
+  window.Shopify.SignInWithShop.eligible = true;
+</script>
+<script id="shop-js-analytics" type="application/json">{"pageType":"page"}</script>
+<script defer="defer" async="" type="module" src="BlastBeats%20Manual%20_%20TWISTED-ELECTRONS_files/loader.init-shop-cart-sync.en.esm_1vRH.js"></script>
+<script type="module">
+  await import("https://cdn.shopify.com/shopifycloud/shop-js/modules/v2/loader.init-shop-cart-sync.en.esm.js");
+
+  window.Shopify.SignInWithShop?.initShopCartSync?.({"fedCMEnabled":true,"windoidEnabled":true,"backendHost":"d3d3LnR3aXN0ZWQtZWxlY3Ryb25zLmNvbQ=="});
+
+</script>
+<script>
+  window.Shopify = window.Shopify || {};
+  if (!window.Shopify.featureAssets) window.Shopify.featureAssets = {};
+  window.Shopify.featureAssets['shop-js'] = {"avatar":["modules/v2/loader.avatar.en.esm.js"],"checkout-modal":["modules/v2/loader.checkout-modal.en.esm.js"],"init-customer-accounts-sign-up":["modules/v2/loader.init-customer-accounts-sign-up.en.esm.js"],"init-customer-accounts":["modules/v2/loader.init-customer-accounts.en.esm.js"],"init-fed-cm":["modules/v2/loader.init-fed-cm.en.esm.js"],"init-shop-cart-sync":["modules/v2/loader.init-shop-cart-sync.en.esm.js"],"init-shop-email-lookup-coordinator":["modules/v2/loader.init-shop-email-lookup-coordinator.en.esm.js"],"init-shop-user-recognition":["modules/v2/loader.init-shop-user-recognition.en.esm.js"],"init-windoid":["modules/v2/loader.init-windoid.en.esm.js"],"lead-capture":["modules/v2/loader.lead-capture.en.esm.js"],"listener":["modules/v2/loader.listener.en.esm.js"],"pay-button":["modules/v2/loader.pay-button.en.esm.js"],"payment-terms":["modules/v2/loader.payment-terms.en.esm.js"],"shop-button":["modules/v2/loader.shop-button.en.esm.js"],"shop-cart-sync":["modules/v2/loader.shop-cart-sync.en.esm.js"],"shop-cash-offers":["modules/v2/loader.shop-cash-offers.en.esm.js"],"shop-follow-button":["modules/v2/loader.shop-follow-button.en.esm.js"],"shop-login-button":["modules/v2/loader.shop-login-button.en.esm.js"],"shop-login":["modules/v2/loader.shop-login.en.esm.js"],"shop-toast-manager":["modules/v2/loader.shop-toast-manager.en.esm.js"],"shop-user-recognition":["modules/v2/loader.shop-user-recognition.en.esm.js"]};
+</script>
+<script id="__st">var __st={"a":94591811969,"offset":3600,"reqid":"eda5017d-3d4d-4bed-a4ec-59641eafbfaf-1796842165","pageurl":"www.twisted-electrons.com\/pages\/manual-blastbeats","s":"pages-698700628353","u":"33a25435a286","p":"page","rtyp":"page","rid":698700628353};</script>
+<script>window.ShopifyPaypalV4VisibilityTracking = true;</script>
+<script id="captcha-bootstrap">!function(){'use strict';const t='contact',e='account',n='new_comment',o=[[t,t],['blogs',n],['comments',n],[t,'customer']],c=[[e,'customer_login'],[e,'guest_login'],[e,'recover_customer_password'],[e,'create_customer']],r=t=>t.map((([t,e])=>`form[action*='/${t}']:not([data-nocaptcha='true']) input[name='form_type'][value='${e}']`)).join(','),a=t=>()=>t?[...document.querySelectorAll(t)].map((t=>t.form)):[];function s(){const t=[...o],e=r(t);return a(e)}const i='password',u='form_key',d=['recaptcha-v3-token','g-recaptcha-response','h-captcha-response',i],f=()=>{try{return window.sessionStorage}catch{return}},m='__shopify_v',_=t=>t.elements[u];function p(t,e,n=!1){try{const o=window.sessionStorage,c=JSON.parse(o.getItem(e)),{data:r}=function(t){const{data:e,action:n}=t;return t[m]||n?{data:e,action:n}:{data:t,action:n}}(c);for(const[e,n]of Object.entries(r))t.elements[e]&&(t.elements[e].value=n);n&&o.removeItem(e)}catch(o){console.error('form repopulation failed',{error:o})}}const l='form_type',E='cptcha';function T(t){t.dataset[E]=!0}const w=window,h=w.document,L='Shopify',v='ce_forms',y='captcha';let A=!1;((t,e)=>{const n=(g='f06e6c50-85a8-45c8-87d0-21a2b65856fe',I='https://cdn.shopify.com/shopifycloud/storefront-forms-hcaptcha/ce_storefront_forms_captcha_hcaptcha.v1.5.3.iife.js',D={infoText:'Protected by hCaptcha',privacyText:'Privacy',termsText:'Terms'},(t,e,n)=>{const o=w[L][v],c=o.bindForm;if(c)return c(t,g,e,D).then(n);var r;o.q.push([[t,g,e,D],n]),r=I,A||(h.body.append(Object.assign(h.createElement('script'),{id:'captcha-provider',async:!0,src:r})),A=!0)});var g,I,D;w[L]=w[L]||{},w[L][v]=w[L][v]||{},w[L][v].q=[],w[L][y]=w[L][y]||{},w[L][y].protect=function(t,e){n(t,void 0,e),T(t)},Object.freeze(w[L][y]),function(t,e,n,w,h,L){const[v,y,A,g]=function(t,e,n){const i=e?o:[],u=t?c:[],d=[...i,...u],f=r(d),m=r(i),_=r(d.filter((([t,e])=>n.includes(e))));return[a(f),a(m),a(_),s()]}(w,h,L),I=t=>{const e=t.target;return e instanceof HTMLFormElement?e:e&&e.form},D=t=>v().includes(t);t.addEventListener('submit',(t=>{const e=I(t);if(!e)return;const n=D(e)&&!e.dataset.hcaptchaBound&&!e.dataset.recaptchaBound,o=_(e),c=g().includes(e)&&(!o||!o.value);(n||c)&&t.preventDefault(),c&&!n&&(function(t){try{if(!f())return;!function(t){const e=f();if(!e)return;const n=_(t);if(!n)return;const o=n.value;o&&e.removeItem(o)}(t);const e=Array.from(Array(32),(()=>Math.random().toString(36)[2])).join('');!function(t,e){_(t)||t.append(Object.assign(document.createElement('input'),{type:'hidden',name:u})),t.elements[u].value=e}(t,e),function(t,e){const n=f();if(!n)return;const o=[...t.querySelectorAll(`input[type='${i}']`)].map((({name:t})=>t)),c=[...d,...o],r={};for(const[a,s]of new FormData(t).entries())c.includes(a)||(r[a]=s);n.setItem(e,JSON.stringify({[m]:1,action:t.action,data:r}))}(t,e)}catch(e){console.error('failed to persist form',e)}}(e),e.submit())}));const S=(t,e)=>{t&&!t.dataset[E]&&(n(t,e.some((e=>e===t))),T(t))};for(const o of['focusin','change'])t.addEventListener(o,(t=>{const e=I(t);D(e)&&S(e,y())}));const B=e.get('form_key'),M=e.get(l),P=B&&M;t.addEventListener('DOMContentLoaded',(()=>{const t=y();if(P)for(const e of t)e.elements[l].value===M&&p(e,B);[...new Set([...A(),...v().filter((t=>'true'===t.dataset.shopifyCaptcha))])].forEach((e=>S(e,t)))}))}(h,new URLSearchParams(w.location.search),n,t,e,['guest_login'])})(!0,!0)}();</script>
+<script integrity="sha256-FYHzja/5XSmzkjz6zHj7s4rACJGFuVoYZdumgoO2Ecs=" data-source-attribution="shopify.loadfeatures" defer="defer" src="BlastBeats%20Manual%20_%20TWISTED-ELECTRONS_files/load_feature-ed94c51f_1vRH.js" crossorigin="anonymous"></script>
+<script>(function () {var userAgent = navigator.userAgent;var platform = navigator.platform;var maxTouchPoints = navigator.maxTouchPoints || 0;var isIOS = /iPad|iPhone|iPod/.test(platform) || (platform === 'MacIntel' && maxTouchPoints > 1);var isMacSafari = platform.indexOf('Mac') === 0 && /Safari/.test(userAgent) && !/Chrome|Chromium|CriOS|FxiOS|Edg|OPR|Android/.test(userAgent);var isAppleSafari = isIOS || isMacSafari;if (isAppleSafari) {fetch('/sf_private_access_tokens' + location.search).catch(function () {});}function browserMajorVersion(pattern) {var match = userAgent.match(pattern);return match ? parseInt(match[1], 10) : null;}function shouldLoadAutosizesPolyfill() {if (!window.PerformanceObserver?.supportedEntryTypes?.includes('paint')) {return false;}var chromeVersion = browserMajorVersion(/Chrome\/(\d+)/);if (chromeVersion !== null) {return chromeVersion < 126;}var firefoxVersion = browserMajorVersion(/Firefox\/(\d+)/);if (firefoxVersion !== null) {return firefoxVersion < 150;}var safariVersion = isAppleSafari ? browserMajorVersion(/Version\/(\d+).*Safari\//) : null;if (safariVersion !== null) {return safariVersion < 27;}return true;}if (shouldLoadAutosizesPolyfill()) {var autosizesScript = document.createElement('script');autosizesScript.async = true;autosizesScript.crossOrigin = 'anonymous';autosizesScript.src = "//www.twisted-electrons.com/cdn/shopifycloud/storefront/assets/storefront/autosizes-84416378.js";(document.head || document.documentElement).appendChild(autosizesScript);}window.ShopifyAnalytics = window.ShopifyAnalytics || {};window.ShopifyAnalytics.performance = window.ShopifyAnalytics.performance || {};(function () {var LONG_FRAME_THRESHOLD = 50;var longAnimationFrames = [];var activeRafId = null;function collectLongFrames() {var previousTime = null;function rafMonitor(now) {if (activeRafId === null) {return;}var delta = now - previousTime;if (delta > LONG_FRAME_THRESHOLD) {longAnimationFrames.push({startTime: previousTime,endTime: now,});}previousTime = now;activeRafId = requestAnimationFrame(rafMonitor);}previousTime = performance.now();activeRafId = requestAnimationFrame(rafMonitor);}if (!window.PerformanceObserver?.supportedEntryTypes?.includes('long-animation-frame')) {collectLongFrames();var timeoutId = setTimeout(function () {cancelAnimationFrame(activeRafId);}, 10000);window.ShopifyAnalytics.performance.getLongAnimationFrames = function (stopCollection) {if (stopCollection === undefined) {stopCollection = false;}if (stopCollection) {clearTimeout(timeoutId);cancelAnimationFrame(activeRafId);}return longAnimationFrames;};}})();})();</script><script crossorigin="anonymous" defer="defer" src="BlastBeats%20Manual%20_%20TWISTED-ELECTRONS_files/storefront-ca187c03_1vRH.js"></script>
+<script id="shopify-origin-trials" async="async" integrity="sha256-hfGAxKJ6MFnGQCYgUfqgtJBsk7WSUo2LPuoHgEkokSg=" src="BlastBeats%20Manual%20_%20TWISTED-ELECTRONS_files/origin_trials-6af5f5e9_1vRH.js" crossorigin="anonymous" onload="window.__shopifyOriginTrialsDone = true" onerror="window.__shopifyOriginTrialsDone = true"></script>
+<script>window.Shopify=window.Shopify||{};window.Shopify.webmcp={pageVariant:true};</script>
+<script>(()=>{var d="shopify:webmcp_adapter_loaded",n=Symbol.for("shopify.webmcp_adapter_loading");function s(c,a,{win:r=window,doc:o=document}={}){function p(){try{return r.localStorage.getItem(d)==="true"}catch{return!1}}function l(){try{r.localStorage.setItem(d,"true")}catch{}}function u(){return typeof(o.modelContext||r.navigator?.modelContext)?.registerTool=="function"}function f(){if(r[n]||!u())return;let t=o.head||o.getElementsByTagName("head")[0];if(!t)return;let e=o.createElement("script");e.type="module",e.crossOrigin="anonymous",a&&(e.integrity=a),e.src=c,e.addEventListener("load",l,{once:!0}),e.addEventListener("error",()=>{r[n]=!1},{once:!0}),t.appendChild(e),r[n]=!0}function _(t){let e=o.getElementById("shopify-origin-trials");if(!e||r.__shopifyOriginTrialsDone){t();return}e.addEventListener("load",t,{once:!0}),e.addEventListener("error",t,{once:!0})}function i(){_(()=>r.setTimeout(f,0))}function m(){o.addEventListener("DOMContentLoaded",i,{once:!0})}p()?i():m()}s("\/\/www.twisted-electrons.com\/cdn\/shopifycloud\/storefront\/assets\/storefront\/webmcp-698053e7.js","sha256-QOnxhCn+KjaBuHrXv9XAWx7LUE4SXLOWSmggU2OVuGg=");})();
+</script>
+<script data-source-attribution="shopify.dynamic_checkout.dynamic.init">var Shopify=Shopify||{};Shopify.PaymentButton=Shopify.PaymentButton||{isStorefrontPortableWallets:!0,init:function(){window.Shopify.PaymentButton.init=function(){};var t=document.createElement("script");t.src="https://www.twisted-electrons.com/cdn/shopifycloud/portable-wallets/latest/portable-wallets.en.js",t.type="module",document.head.appendChild(t)}};
+</script>
+<script data-source-attribution="shopify.dynamic_checkout.buyer_consent">
+  function portableWalletsFindBuyerConsent(e){if(!e)return[document.getElementById("shopify-buyer-consent"),document.getElementById("shopify-subscription-policy-button")];let t=e.parentNode?.firstElementChild;for(;t&&"shopify-buyer-consent"!==t.id;)t=t.nextElementSibling;return[t,t?.querySelector("#shopify-subscription-policy-button")]}function portableWalletsOpenPolicy(e){let t=(e.target.closest?.("#shopify-subscription-policy-button")?.closest("#shopify-buyer-consent:not(.hidden)"))?.parentNode?.firstElementChild;for(;t&&!t.portableWalletsPolicyCallback;)t=t.nextElementSibling;t?.portableWalletsPolicyCallback(e)}function portableWalletsSetPolicyCallback(e,t){t?.isConnected&&e&&(t.portableWalletsPolicyCallback=e,(e=t.getRootNode()).removeEventListener("click",e.portableWalletsPolicyListener,!0),e.portableWalletsPolicyListener=portableWalletsOpenPolicy,e.addEventListener("click",portableWalletsOpenPolicy,!0))}function portableWalletsHideBuyerConsent(e,t){var[l,o]=portableWalletsFindBuyerConsent(t);portableWalletsSetPolicyCallback(e,t),l&&o&&(l.classList.add("hidden"),l.setAttribute("aria-hidden","true"),o.removeEventListener("click",e))}function portableWalletsShowBuyerConsent(e,t){var[l,o]=portableWalletsFindBuyerConsent(t);portableWalletsSetPolicyCallback(e,t),l&&o&&(l.classList.remove("hidden"),l.removeAttribute("aria-hidden"),t||o.addEventListener("click",e))}window.Shopify?.PaymentButton&&(window.Shopify.PaymentButton.hideBuyerConsent=portableWalletsHideBuyerConsent,window.Shopify.PaymentButton.showBuyerConsent=portableWalletsShowBuyerConsent);
+</script>
+<script data-source-attribution="shopify.dynamic_checkout.cart.bootstrap">document.addEventListener("DOMContentLoaded",(function(){function t(){return document.querySelector("shopify-accelerated-checkout-cart, shopify-accelerated-checkout")}if(t())Shopify.PaymentButton.init();else{new MutationObserver((function(e,n){t()&&(Shopify.PaymentButton.init(),n.disconnect())})).observe(document.body,{childList:!0,subtree:!0})}}));
+</script>
+<script id="scb4127" type="text/javascript" async="" src="BlastBeats%20Manual%20_%20TWISTED-ELECTRONS_files/privacy-banner_1vRH.js"></script><link id="shopify-accelerated-checkout-styles" rel="stylesheet" media="screen" href="BlastBeats%20Manual%20_%20TWISTED-ELECTRONS_files/accelerated-checkout-backwards-compat_1vRH.css" crossorigin="anonymous">
+<style id="shopify-accelerated-checkout-cart">
+        #shopify-buyer-consent {
+  margin-top: 1em;
+  display: inline-block;
+  width: 100%;
+}
+
+#shopify-buyer-consent.hidden {
+  display: none;
+}
+
+#shopify-subscription-policy-button {
+  background: none;
+  border: none;
+  padding: 0;
+  text-decoration: underline;
+  font-size: inherit;
+  cursor: pointer;
+}
+
+#shopify-subscription-policy-button::before {
+  box-shadow: none;
+}
+
+      </style>
+
+<script id="shopify-cfh-end">window.performance && window.performance.mark && window.performance.mark('shopify.content_for_header.end');</script><meta http-equiv="origin-trial" content="A1duO9QWZ/3h+eq5jQsvYqOTVq5h5q2AoGInpwNr4FT22/JUt3BxFERXHAo5iKhs6doOavi6G5hno0oBANPzSgIAAABxeyJvcmlnaW4iOiJodHRwczovL2Nkbi5zaG9waWZ5LmNvbTo0NDMiLCJmZWF0dXJlIjoiUHJlcmVuZGVyVW50aWxTY3JpcHQiLCJleHBpcnkiOjE3ODg4MjU2MDAsImlzVGhpcmRQYXJ0eSI6dHJ1ZX0="><meta http-equiv="origin-trial" content="AwnTE1hYg9Bsa5x0wEDsbG6tOdZ3j6ebKzXxbr/2TnTilsCRK9FwndlhAyFVnnBH1qQAqpOPJxVWiKGUqBnOmAYAAAB8eyJvcmlnaW4iOiJodHRwczovL2Nkbi5zaG9waWZ5LmNvbTo0NDMiLCJmZWF0dXJlIjoiTG9uZ0FuaW1hdGlvbkZyYW1lU3R5bGVEdXJhdGlvbiIsImV4cGlyeSI6MTc5MTI0NDgwMCwiaXNUaGlyZFBhcnR5Ijp0cnVlfQ=="><meta http-equiv="origin-trial" content="A+zTzlvtZfJJHLtFvewT2STwlvFJzNpjvUQja2PqM7NLVOsgTs028rLqz4it0JW3CbT6Shw1ud005fDC0MlSlAIAAABjeyJvcmlnaW4iOiJodHRwczovL2Nkbi5zaG9waWZ5LmNvbTo0NDMiLCJmZWF0dXJlIjoiV2ViTUNQIiwiZXhwaXJ5IjoxODA2MzY0ODAwLCJpc1RoaXJkUGFydHkiOnRydWV9"><meta http-equiv="origin-trial" content="A6e3LyLTRHYavDNl+0dFO6b26ACNuYrLK3hPibouO4vVdfl6NlmRaQl/I9Nwh5ww4hS/C3Wg/rDv+Xps89azjQcAAABzeyJvcmlnaW4iOiJodHRwczovL2Nkbi5zaG9waWZ5LmNvbTo0NDMiLCJmZWF0dXJlIjoiU3BlY3VsYXRpb25NZWFzdXJlbWVudCIsImV4cGlyeSI6MTc5OTEwNzIwMCwiaXNUaGlyZFBhcnR5Ijp0cnVlfQ=="><meta http-equiv="origin-trial" content="Ax9yX6wXQN8G5IFmAMuROwlLDFBpw1CUnFgsIGNYqJJ4H6td1fqjIYkL02d7HpmOAFMFSi3/1kym00LEfYqOdwYAAACOeyJvcmlnaW4iOiJodHRwczovL2Nkbi5zaG9waWZ5LmNvbTo0NDMiLCJmZWF0dXJlIjoiU3BlY3VsYXRpb25SdWxlc01vZGVyYXRlVmlld3BvcnRIZXVyaXN0aWNzQ29udHJvbCIsImV4cGlyeSI6MTc5NjY4ODAwMCwiaXNUaGlyZFBhcnR5Ijp0cnVlfQ=="><script type="speculationrules">{}</script>
+    <link href="BlastBeats%20Manual%20_%20TWISTED-ELECTRONS_files/site.productwide15_1vRH.css" rel="stylesheet" type="text/css" media="all">
+  <meta property="og:image" content="https://cdn.shopify.com/s/files/1/0945/9181/1969/files/teLogoBlack.png?v=1780260687">
+<meta property="og:image:secure_url" content="https://cdn.shopify.com/s/files/1/0945/9181/1969/files/teLogoBlack.png?v=1780260687">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="500">
+<link href="https://monorail-edge.shopifysvc.com/" rel="dns-prefetch">
+<script>
+  window.__TREKKIE_SHIM_QUEUE = window.__TREKKIE_SHIM_QUEUE || [];
+</script>
+<script>(function(){var wpmLoader=function(){"use strict";var e=/Googlebot|Storebot-Google|bingbot|Baiduspider|YandexBot|DuckDuckBot|Slurp|facebookexternalhit|Twitterbot|LinkedInBot|Applebot|AdsBot-Google|Mediapartners-Google|APIs-Google|PetalBot|SemrushBot|AhrefsBot|MJ12bot|DotBot|Acunetix|PerplexityBot|Perplexity-User/i,t=/bytedance/i;function i(){try{var e=document.cookie;if(!e||"string"!=typeof e)return;for(var t=0,i=e.split(";");t<i.length;t++){var n=i[t],r=n.indexOf("=");if(-1!==r){var o=n.slice(0,r).trim();if(o){var a=void 0;try{a=decodeURIComponent(o)}catch(e){a=o}if("_shopify_s"===a){var d=n.slice(r+1).trim();try{return decodeURIComponent(d)}catch(e){return d}}}}}return}catch(e){return}}function n(e){try{"undefined"!=typeof console&&"function"==typeof console.warn&&console.warn(e)}catch(e){}}function r(e,t){return"string"==typeof e&&e.length>0&&e.length<=t?e:void 0}function o(e){var t;switch(null==(t=null==e?void 0:e.navigation)?void 0:t.type){case 0:return"navigate";case 1:return"reload";case 2:return"back_forward";default:return}}function a(){var e,t,i;try{var n=null==(i=null==(t=null==(e=self.ShopifyAnalytics)?void 0:e.lib)?void 0:t.trekkie)?void 0:i.state;return"awaiting-consent"===n||"initialized"===n?n:void 0}catch(e){return}}return function(d,s,u,l){var c=arguments.length>4&&void 0!==arguments[4]?arguments[4]:{};try{var p=c.trekkieShim;!0!==p&&"true"!==p||null!=window.__TREKKIE_SHIM_QUEUE||(window.__TREKKIE_SHIM_QUEUE=[])}catch(e){}var f,v,h,y,g=(v=(f={modern:/Edge?\/(1{2}[4-9]|1[2-9]\d|[2-9]\d{2}|\d{4,})\.\d+(\.\d+|)|Firefox\/(1{2}[4-9]|1[2-9]\d|[2-9]\d{2}|\d{4,})\.\d+(\.\d+|)|Chrom(ium|e)\/(9{2}|\d{3,})\.\d+(\.\d+|)|(Maci|X1{2}).+ Version\/(15\.\d+|(1[6-9]|[2-9]\d|\d{3,})\.\d+)([,.]\d+|)( \(\w+\)|)( Mobile\/\w+|) Safari\/|Chrome.+OPR\/(9{2}|\d{3,})\.\d+\.\d+|(CPU[ +]OS|iPhone[ +]OS|CPU[ +]iPhone|CPU IPhone OS|CPU iPad OS)[ +]+(15[._]\d+|(1[6-9]|[2-9]\d|\d{3,})[._]\d+)([._]\d+|)|Android:?[ /-](14[89]|1[5-9]\d|[2-9]\d{2}|\d{4,})(\.\d+|)(\.\d+|)|Android.+Firefox\/(15\d|1[6-9]\d|[2-9]\d{2}|\d{4,})\.\d+(\.\d+|)|Android.+Chrom(ium|e)\/(14[89]|1[5-9]\d|[2-9]\d{2}|\d{4,})\.\d+(\.\d+|)|SamsungBrowser\/([2-9]\d|\d{3,})\.\d+/,legacy:/Edge?\/(1[6-9]|[2-9]\d|\d{3,})\.\d+(\.\d+|)|Firefox\/(5[4-9]|[6-9]\d|\d{3,})\.\d+(\.\d+|)|Chrom(ium|e)\/(5[1-9]|[6-9]\d|\d{3,})\.\d+(\.\d+|)([\d.]+$|.*Safari\/(?![\d.]+ Edge\/[\d.]+$))|(Maci|X1{2}).+ Version\/(10\.\d+|(1[1-9]|[2-9]\d|\d{3,})\.\d+)([,.]\d+|)( \(\w+\)|)( Mobile\/\w+|) Safari\/|Chrome.+OPR\/(3[89]|[4-9]\d|\d{3,})\.\d+\.\d+|(CPU[ +]OS|iPhone[ +]OS|CPU[ +]iPhone|CPU IPhone OS|CPU iPad OS)[ +]+(10[._]\d+|(1[1-9]|[2-9]\d|\d{3,})[._]\d+)([._]\d+|)|Android:?[ /-](14[89]|1[5-9]\d|[2-9]\d{2}|\d{4,})(\.\d+|)(\.\d+|)|Mobile Safari.+OPR\/([89]\d|\d{3,})\.\d+\.\d+|Android.+Firefox\/(15\d|1[6-9]\d|[2-9]\d{2}|\d{4,})\.\d+(\.\d+|)|Android.+Chrom(ium|e)\/(14[89]|1[5-9]\d|[2-9]\d{2}|\d{4,})\.\d+(\.\d+|)|Android.+(UC? ?Browser|UCWEB|U3)[ /]?(15\.([5-9]|\d{2,})|(1[6-9]|[2-9]\d|\d{3,})\.\d+)\.\d+|SamsungBrowser\/(5\.\d+|([6-9]|\d{2,})\.\d+)|Android.+MQ{2}Browser\/(14(\.(9|\d{2,})|)|(1[5-9]|[2-9]\d|\d{3,})(\.\d+|))(\.\d+|)|K[Aa][Ii]OS\/(3\.\d+|([4-9]|\d{2,})\.\d+)(\.\d+|)/}).modern,h=f.legacy,(y=navigator.userAgent).match(e)?"bot":y.match(v)?"modern":y.match(h)?"legacy":y.match(t)?"bot":"unknown"),m=function(e){var t,i,n=r(e,128);try{var a=window.performance,d=null==(t=null==a?void 0:a.getEntriesByType)?void 0:t.call(a,"navigation")[0];if(!d)return{requestId:n,navigationType:o(a)};var s="type"in d?r(d.type,64):void 0,u="serverTiming"in d&&Array.isArray(d.serverTiming)?d.serverTiming:[];return{requestId:null!=n?n:r(null==(i=u.find(function(e){return"requestID"===e.name}))?void 0:i.description,128),navigationType:s}}catch(e){return{requestId:n}}}(c.requestId),w=function(e){var t=e.version,r=e.browserTarget,o=e.surface,a=e.shopId,d=e.monorailEndpoint,s=window.location.href;return{emit:function(e){var u=e.status,l=e.errorMsg,c=e.failureReason,p=e.useKeepaliveFallback,f=void 0!==p&&p,v=e.navigationType,h=e.pagehidePersisted,y=e.requestId,g=e.trekkieState;if(d){var m,w;try{var b=(new Date).getTime();m=JSON.stringify({metadata:{event_sent_at_ms:b},events:[{schema_id:"web_pixels_manager_load/3.3",payload:{version:t,bundle_target:r,page_url:s,status:u,surface:o,error_msg:l,failure_reason:c,navigation_type:v,pagehide_persisted:h,request_id:y,trekkie_state:g,shop_id:a,visit_token:i()},metadata:{event_created_at_ms:b}}]})}catch(e){return}try{if("function"==typeof window.navigator.sendBeacon&&-1===(w=window.navigator.userAgent).indexOf("iPhone; CPU iPhone OS 12_")&&-1===w.indexOf("iPad; CPU OS 12_")&&-1===w.indexOf("iPod touch; CPU iPhone OS 12_")&&window.navigator.sendBeacon.bind(window.navigator)(d,m))return}catch(e){}if(f)try{"function"==typeof window.fetch&&window.fetch(d,{method:"POST",headers:{"Content-Type":"text/plain"},body:m,keepalive:!0}).catch(function(){})}catch(e){}else try{var _=new XMLHttpRequest;_.open("POST",d,!0),_.setRequestHeader("Content-Type","text/plain"),_.send(m)}catch(e){n("[Web Pixels Manager] Got an unhandled error while logging to Monorail.")}}else n("[Web Pixels Manager] No Monorail endpoint provided, skipping logging.")}}}({version:u,browserTarget:g,surface:d.surface,shopId:d.shopId,monorailEndpoint:d.monorailEndpoint});if(Boolean(null==(_=null==(b=window.Shopify)?void 0:b.analytics)?void 0:_.replayQueue))w.emit({status:"setup-skipped",errorMsg:"replay queue already initialized."});else{var b,_;w.emit({status:"setup-started"}),window.Shopify=window.Shopify||{};var S=window.Shopify;S.analytics=S.analytics||{};var P=S.analytics;P.replayQueue=[],P.publish=function(e,t,i){return P.replayQueue.push([e,t,i]),!0};try{self.performance.mark("wpm:start")}catch(e){}var k,C="modern"===g?"modern":"legacy",E=(null!=l?l:{modern:"",legacy:""})[C],I=[(k={baseUrl:s,hashVersion:u,buildTarget:C}).baseUrl,"/wpm","/b",k.hashVersion,"modern"===k.buildTarget?"m":"l",".js"].join(""),O=!1,T=!1;try{c.browserTarget=g,function(){O=!0;try{window.addEventListener("pagehide",M)}catch(e){O=!1}}(),R(function(){try{R(x)}catch(e){D(e)}}),w.emit({status:"loading",requestId:m.requestId,navigationType:m.navigationType,trekkieState:a()})}catch(e){D(e)}}function U(){var e;if(q(),!function(){var e,t;return Boolean(null==(t=null==(e=window.Shopify)?void 0:e.analytics)?void 0:t.initialized)}()){var t,i,n;try{if("function"!=typeof(null==(e=window.webPixelsManager)?void 0:e.init))return void A();if(!(null!==(n=i=t=window.webPixelsManager.init(d))&&"function"!=typeof n&&Object(n)===n&&"publish"in i&&"function"==typeof i.publish&&"publishCustomEvent"in i&&"function"==typeof i.publishCustomEvent&&"visitor"in i&&"function"==typeof i.visitor))return void A()}catch(e){return void A(e)}var r=window.Shopify.analytics;r.replayQueue.forEach(function(e){var i=e[0],n=e[1],r=e[2];t.publishCustomEvent(i,n,r)}),r.replayQueue=[],r.publish=t.publishCustomEvent,r.visitor=t.visitor,r.initialized=!0}}function A(e){B("manager_api_unavailable",void 0===e?void 0:Q(e))}function x(){B("script_load_failed","".concat(I," has failed to load"))}function B(e,t){T||(T=!0,q(),w.emit({status:"failed",errorMsg:t,failureReason:e,requestId:m.requestId,navigationType:m.navigationType,trekkieState:a()}))}function M(e){O&&(q(),w.emit({status:"pagehide-while-loading",useKeepaliveFallback:!0,pagehidePersisted:e.persisted,requestId:m.requestId,navigationType:m.navigationType,trekkieState:a()}))}function q(){O=!1;try{window.removeEventListener("pagehide",M)}catch(e){}}function R(e){var t;!function(e){var t=e.src,i=e.async,n=void 0===i||i,r=e.onload,o=e.onerror,a=e.sri,d=e.scriptDataAttributes,s=void 0===d?{}:d,u=document.createElement("script"),l=document.querySelector("head"),c=document.querySelector("body");if(u.async=n,u.src=t,a&&(u.integrity=a,u.crossOrigin="anonymous"),s)for(var p in s)if(Object.prototype.hasOwnProperty.call(s,p))try{u.dataset[p]=String(s[p])}catch(e){}if(r&&u.addEventListener("load",r),o&&u.addEventListener("error",o),l)l.appendChild(u);else{if(!c)throw new Error("Did not find a head or body element to append the script");c.appendChild(u)}}({src:I,async:!0,onload:U,onerror:e,sri:(t=E,"string"==typeof t&&/^sha384-[A-Za-z0-9+/=]+$/.test(t)?E:""),scriptDataAttributes:c})}function D(e){B("script_append_failed",Q(e))}function Q(e){return e instanceof Error?e.message:"Unknown error"}}}();wpmLoader({shopId: 94591811969,storefrontBaseUrl: "https://www.twisted-electrons.com",extensionsBaseUrl: "https://extensions.shopifycdn.com/cdn/shopifycloud/web-pixels-manager",monorailEndpoint: "https://www.twisted-electrons.com/.well-known/shopify/monorail/unstable/produce_batch",surface: "storefront-renderer",enabledBetaFlags: ["7b21cf0b","b13923a8","4c64608a","08197dfb"],webPixelsConfigList: [{"id":"shopify-app-pixel","configuration":"{}","eventPayloadVersion":"v1","runtimeContext":"STRICT","scriptVersion":"0541","apiClientId":"shopify-pixel","type":"APP","privacyPurposes":["ANALYTICS","MARKETING"]},{"id":"shopify-custom-pixel","eventPayloadVersion":"v1","runtimeContext":"LAX","scriptVersion":"0541","apiClientId":"shopify-pixel","type":"CUSTOM","privacyPurposes":["ANALYTICS","MARKETING"]}],isMerchantRequest: false,initData: {"shop":{"name":"TWISTED-ELECTRONS","paymentSettings":{"currencyCode":"EUR"},"myshopifyDomain":"zkaid0-1i.myshopify.com","countryCode":"FR","storefrontUrl":"https:\/\/www.twisted-electrons.com"},"customer":null,"cart":null,"checkout":null,"productVariants":[],"products":[],"purchasingCompany":null},},"https://www.twisted-electrons.com/cdn","517eed15w99d63b05pbbd1414fm5ce255dd",{"modern":"","legacy":""},{"trekkieShim":true,"agentContext":true,"apiClientId":"580111","facebookCapiEnabled":"true","themeId":"187822965121","themePublished":"true","eventMetadataId":"e286741e-fa9a-4aa0-a7a1-a79f0144f1d6","pageType":"page","resourceId":"698700628353","shopId":"94591811969","storefrontBaseUrl":"https:\/\/www.twisted-electrons.com","extensionBaseUrl":"https:\/\/extensions.shopifycdn.com\/cdn\/shopifycloud\/web-pixels-manager","surface":"storefront-renderer","enabledBetaFlags":"[\"7b21cf0b\", \"b13923a8\", \"4c64608a\", \"08197dfb\"]","isMerchantRequest":"false","hashVersion":"517eed15w99d63b05pbbd1414fm5ce255dd","publish":"custom","events":"[[\"page_viewed\",{}]]"});})();</script><script async="" src="BlastBeats%20Manual%20_%20TWISTED-ELECTRONS_files/b517eed15w99d63b05pbbd1414fm5ce255ddm_1vRH.js" data-trekkie-shim="true" data-agent-context="true" data-api-client-id="580111" data-facebook-capi-enabled="true" data-theme-id="187822965121" data-theme-published="true" data-event-metadata-id="e286741e-fa9a-4aa0-a7a1-a79f0144f1d6" data-page-type="page" data-resource-id="698700628353" data-shop-id="94591811969" data-storefront-base-url="https://www.twisted-electrons.com" data-extension-base-url="https://extensions.shopifycdn.com/cdn/shopifycloud/web-pixels-manager" data-surface="storefront-renderer" data-enabled-beta-flags="[&quot;7b21cf0b&quot;, &quot;b13923a8&quot;, &quot;4c64608a&quot;, &quot;08197dfb&quot;]" data-is-merchant-request="false" data-hash-version="517eed15w99d63b05pbbd1414fm5ce255dd" data-publish="custom" data-events="[[&quot;page_viewed&quot;,{}]]" data-browser-target="modern"></script><script>
+  window.ShopifyAnalytics = window.ShopifyAnalytics || {};
+  window.ShopifyAnalytics.meta = window.ShopifyAnalytics.meta || {};
+  window.ShopifyAnalytics.meta.currency = 'PLN';
+  var meta = {"page":{"pageType":"page","resourceType":"page","resourceId":698700628353,"requestId":"eda5017d-3d4d-4bed-a4ec-59641eafbfaf-1796842165"}};
+  for (var attr in meta) {
+    window.ShopifyAnalytics.meta[attr] = meta[attr];
+  }
+</script>
+<script class="analytics">
+  (function () {
+    var customDocumentWrite = function(content) {
+      var jquery = null;
+
+      if (window.jQuery) {
+        jquery = window.jQuery;
+      } else if (window.Checkout && window.Checkout.$) {
+        jquery = window.Checkout.$;
+      }
+
+      if (jquery) {
+        jquery('body').append(content);
+      }
+    };
+
+    var hasLoggedConversion = function(token) {
+      if (token) {
+        return document.cookie.indexOf('loggedConversion=' + token) !== -1;
+      }
+      return false;
+    }
+
+    var setCookieIfConversion = function(token) {
+      if (token) {
+        var twoMonthsFromNow = new Date(Date.now());
+        twoMonthsFromNow.setMonth(twoMonthsFromNow.getMonth() + 2);
+
+        document.cookie = 'loggedConversion=' + token + '; expires=' + twoMonthsFromNow;
+      }
+    }
+
+    var trekkie = window.ShopifyAnalytics.lib = window.trekkie = window.trekkie || [];
+    window.ShopifyAnalytics.lib.trekkie = window.trekkie;
+    if (trekkie.integrations) {
+      return;
+    }
+    trekkie.methods = [
+      'identify',
+      'page',
+      'ready',
+      'track',
+      'trackForm',
+      'trackLink'
+    ];
+    trekkie.factory = function(method) {
+      return function() {
+        var args = Array.prototype.slice.call(arguments);
+        args.unshift(method);
+        trekkie.push(args);
+        if (method == 'track' || method == 'page') {
+          var pageUrl;
+          try {
+            pageUrl = window.location.href;
+          } catch (e) {}
+          var pageReferrer;
+          try {
+            pageReferrer = document.referrer;
+          } catch (e) {}
+          try {
+            if (window.__TREKKIE_SHIM_QUEUE == null) {
+              window.__TREKKIE_SHIM_QUEUE = [];
+            }
+            window.__TREKKIE_SHIM_QUEUE.push({
+              from: 'trekkie-stub',
+              method: method,
+              args: args.slice(1),
+              pageContext: {
+                url: pageUrl,
+                referrer: pageReferrer
+              }
+            });
+          } catch (e) {
+            // no-op
+          }
+        }
+        return trekkie;
+      };
+    };
+    for (var i = 0; i < trekkie.methods.length; i++) {
+      var key = trekkie.methods[i];
+      trekkie[key] = trekkie.factory(key);
+    }
+    trekkie.load = function(config) {
+      trekkie.config = config || {};
+      trekkie.config.initialDocumentCookie = document.cookie;
+      
+    };
+    trekkie.load(
+      {"Trekkie":{"appName":"storefront","development":false,"defaultAttributes":{"shopId":94591811969,"isMerchantRequest":null,"themeId":187822965121,"themeCityHash":"6301341027288777400","contentLanguage":"en","currency":"PLN","eventMetadataId":"e286741e-fa9a-4aa0-a7a1-a79f0144f1d6"},"isServerSideCookieWritingEnabled":true,"monorailRegion":"shop_domain","enabledBetaFlags":["7b21cf0b","b13923a8","4c64608a"]},"Session Attribution":{},"S2S":{"facebookCapiEnabled":true,"source":"trekkie-storefront-renderer","apiClientId":580111}}
+    );
+
+    var loaded = false;
+    trekkie.ready(function() {
+      if (loaded) return;
+      loaded = true;
+
+      window.ShopifyAnalytics.lib = window.trekkie;
+
+      var originalDocumentWrite = document.write;
+      document.write = customDocumentWrite;
+      try { window.ShopifyAnalytics.merchantGoogleAnalytics.call(this); } catch(error) {};
+      document.write = originalDocumentWrite;
+
+      var match = window.location.pathname.match(/checkouts\/(.+)\/(thank_you|post_purchase)/)
+      var token = match? match[1]: undefined;
+      if (!hasLoggedConversion(token)) {
+        setCookieIfConversion(token);
+        
+      }
+    });
+
+    window.ShopifyAnalytics.lib.page(null,{"pageType":"page","resourceType":"page","resourceId":698700628353,"requestId":"eda5017d-3d4d-4bed-a4ec-59641eafbfaf-1796842165","shopifyEmitted":true});
+
+    var eventsListenerScript = document.createElement('script');
+    eventsListenerScript.async = true;
+    eventsListenerScript.src = "//www.twisted-electrons.com/cdn/shopifycloud/storefront/assets/shop_events_listener-819172a8.js";
+    document.getElementsByTagName('head')[0].appendChild(eventsListenerScript);
+})();</script><script async="" src="BlastBeats%20Manual%20_%20TWISTED-ELECTRONS_files/shop_events_listener-819172a8_1vRH.js"></script>
+<script defer="defer" src="BlastBeats%20Manual%20_%20TWISTED-ELECTRONS_files/shopify-perf-kit-3.17.1.min_1vRH.js" data-application="storefront-renderer" data-shop-id="94591811969" data-render-region="gcp-europe-west4" data-page-type="page" data-theme-instance-id="187822965121" data-theme-name="Twisted Electrons" data-theme-version="0.1.0" data-monorail-region="shop_domain" data-resource-timing-sampling-rate="10" data-shs="true" data-shs-beacon="true" data-shs-export-with-fetch="true" data-shs-beacon-endpoint="https://www.twisted-electrons.com/api/collect"></script>
+<meta name="shopify-y" content="91eee960-fa28-49fa-baa9-7d8afd40dcac" data-expiration="1828376453000"><meta name="shopify-s" content="30b92346-53c4-4052-8bc7-311599d172db" data-expiration="1796843965000"><meta name="request-id" content="eda5017d-3d4d-4bed-a4ec-59641eafbfaf-1796842165">
+<style id="mobile-nav-alignment-fix">
+@media (max-width: 900px) {
+  .mobile-nav {
+    right: auto !important;
+    left: 50% !important;
+    width: min(calc(100% - 24px), 420px) !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    align-items: center !important;
+    justify-content: center !important;
+    transform: translateX(-50%) !important;
+  }
+}
+
+@media (max-width: 560px) {
+  .mobile-nav {
+    width: min(calc(100% - 20px), 380px) !important;
+  }
+}</style></head>
+  <body data-theme-revision="20260623-twistfm-firmware-3-2-editor">
+    <div id="shopify-section-template--27123559760257__main" class="shopify-section"><!-- Source: downloads/BLASTBEATS/MANUAL/index.html -->
+<style>
+
+    :root {
+      color-scheme: dark;
+      --bg: #0b0b0b;
+      --panel: #151515;
+      --panel-2: #1d1d1d;
+      --line: #343434;
+      --text: #f3f3f0;
+      --muted: #a4a49d;
+      --accent: #4880b1;
+      --ok: #4fd18b;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 15px;
+      line-height: 1.55;
+    }
+
+    a { color: inherit; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 290px minmax(0, 1fr);
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow: auto;
+      border-right: 1px solid var(--line);
+      background: #050505;
+      padding: 18px;
+    }
+
+    .brand {
+      display: block;
+      width: min(225px, 100%);
+      height: auto;
+      margin-bottom: 16px;
+    }
+
+    nav {
+      display: grid;
+      gap: 2px;
+    }
+
+    nav a {
+      border-left: 2px solid transparent;
+      color: var(--muted);
+      display: block;
+      font-size: 13px;
+      padding: 7px 8px;
+      text-decoration: none;
+    }
+
+    nav a:hover {
+      border-color: var(--accent);
+      background: var(--panel-2);
+      color: var(--text);
+    }
+
+    nav a.is-active {
+      border-color: var(--accent);
+      background: var(--panel-2);
+      color: var(--text);
+    }
+
+    main {
+      min-width: 0;
+      padding: 22px;
+    }
+
+    .hero {
+      border-bottom: 1px solid var(--line);
+      height: auto !important;
+      margin: 0 auto 20px;
+      max-width: 980px;
+      min-height: 0 !important;
+      padding: 0 0 18px;
+    }
+
+    .hero h1 {
+      color: var(--text);
+      font-size: 30px;
+      line-height: 1.1;
+      margin: 0 0 8px;
+      text-transform: uppercase;
+    }
+
+    .meta {
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 18px;
+      font-size: 13px;
+    }
+
+    .meta a { color: var(--accent); }
+
+    .chapter {
+      background: var(--panel);
+      border-top: 2px solid var(--accent);
+      margin: 0 auto 18px;
+      max-width: 980px;
+      scroll-margin-top: 18px;
+    }
+
+    .chapter h2 {
+      border-bottom: 1px solid var(--line);
+      font-size: 17px;
+      line-height: 1.25;
+      margin: 0;
+      padding: 13px 15px;
+      text-transform: uppercase;
+    }
+
+    .chapter h3 {
+      color: var(--text);
+      font-size: 13px;
+      line-height: 1.2;
+      margin: 0;
+      padding: 13px 15px 4px;
+      text-transform: uppercase;
+    }
+
+    .chapter-copy {
+      color: var(--text);
+      font-size: 15px;
+      padding: 15px;
+      white-space: pre-wrap;
+    }
+
+    .chapter-copy.compact {
+      padding: 0;
+    }
+
+    .manual-figure {
+      border-top: 1px solid var(--line);
+      margin: 0;
+      padding: 14px 15px 16px;
+    }
+
+    .manual-figure img {
+      background: #101010;
+      border: 1px solid var(--line);
+      display: block;
+      height: auto;
+      max-width: 100%;
+      width: auto;
+    }
+
+    .manual-figure img.invert,
+    .algorithm-card img.invert {
+      filter: invert(1) hue-rotate(180deg) contrast(1.05);
+    }
+
+    .manual-figure.invert img {
+      padding: 10px;
+    }
+
+    figcaption {
+      color: var(--muted);
+      font-size: 11px;
+      margin-top: 6px;
+      text-transform: uppercase;
+    }
+
+    .algorithm-card {
+      align-items: start;
+      border-top: 1px solid var(--line);
+      display: grid;
+      gap: 18px;
+      grid-template-columns: 132px minmax(0, 1fr);
+      padding: 15px;
+    }
+
+    .algorithm-card img {
+      background: #101010;
+      border: 1px solid var(--line);
+      display: block;
+      height: auto;
+      max-width: 132px;
+      padding: 9px;
+      width: 100%;
+    }
+
+    .algorithm-card h3 {
+      color: var(--text);
+      padding: 0 0 8px;
+    }
+
+    .midi-implementation {
+      padding: 15px;
+    }
+
+    .midi-implementation h3 {
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-bottom: 0;
+      font-size: 13px;
+      line-height: 1.2;
+      margin: 0;
+      padding: 10px 11px;
+      text-transform: uppercase;
+    }
+
+    .midi-intro,
+    .table-note {
+      color: var(--muted);
+      margin: 0 0 12px;
+    }
+
+    .midi-table-wrap {
+      border: 1px solid var(--line);
+      margin: 0 0 14px;
+      overflow-x: auto;
+    }
+
+    .midi-table {
+      border-collapse: collapse;
+      min-width: 520px;
+      width: 100%;
+    }
+
+    .midi-table th,
+    .midi-table td {
+      border-bottom: 1px solid var(--line);
+      padding: 8px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    .midi-table th {
+      background: #101010;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      position: sticky;
+      text-transform: uppercase;
+      top: 0;
+      z-index: 1;
+    }
+
+    .midi-table td:nth-child(n+2) {
+      white-space: nowrap;
+    }
+
+    .midi-table tr:hover td {
+      background: rgba(72, 128, 177, .12);
+    }
+
+    .manual-list {
+      color: var(--text);
+      margin: 0 0 14px;
+      padding-left: 22px;
+    }
+
+    .manual-list li {
+      margin: 0 0 5px;
+    }
+
+    .warning-line {
+      align-items: center;
+      color: var(--text);
+      display: flex;
+      gap: 8px;
+      margin: 0 0 14px;
+    }
+
+    .warning-line img {
+      height: 18px;
+      width: 18px;
+    }
+
+    @media (max-width: 860px) {
+      .layout {
+        display: block;
+      }
+
+      .sidebar {
+        height: auto;
+        max-height: 50vh;
+        position: relative;
+      }
+
+      main {
+        padding: 14px;
+      }
+
+      .algorithm-card {
+        grid-template-columns: 1fr;
+      }
+
+      .algorithm-card img {
+        max-width: 180px;
+      }
+    }
+
+  </style>
+<div class="layout" data-blastbeats-manual="">
+    <aside class="sidebar">
+      <img class="brand" src="BlastBeats%20Manual%20_%20TWISTED-ELECTRONS_files/manual-blastbeats-title_1vRH.avif" width="338" height="70" alt="Blast Beats">
+      <nav aria-label="BlastBeats manual sections">
+<a href="#user-manual" class="">USER MANUAL</a>
+<a href="#features-overview" class="">FEATURES OVERVIEW</a>
+<a href="#power-supply-specs">POWER SUPPLY SPECS</a>
+<a href="#about-drum-and-synth-voices">ABOUT DRUM AND SYNTH VOICES</a>
+<a href="#synth-algorithms">SYNTH ALGORITHMS</a>
+<a href="#step-edit-mode" class="">STEP EDIT MODE</a>
+<a href="#key-scale-change-mode" class="">KEY / SCALE CHANGE MODE</a>
+<a href="#kit-pattern-mode" class="">KIT / PATTERN MODE</a>
+<a href="#song-mode" class="">SONG MODE</a>
+<a href="#function-mode">FUNCTION MODE</a>
+<a href="#sequencer-clock">SEQUENCER CLOCK</a>
+<a href="#fader-automation">FADER AUTOMATION</a>
+<a href="#special-startup-settings" class="">SPECIAL STARTUP SETTINGS</a>
+<a href="#file-structure-sd-card" class="">FILE STRUCTURE (SD CARD)</a>
+<a href="#firmware-updates" class="">FIRMWARE UPDATES</a>
+<a href="#midi-tool" class="">BLAST BEATS EDITOR</a>
+<a href="#midi-implementation" class="">MIDI IMPLEMENTATION</a>
+<a href="#vgm-jukebox-mode" class="">VGM JUKEBOX MODE</a>
+<a href="#troubleshooting" class="is-active">TROUBLESHOOTING</a>
+      </nav>
+    </aside>
+    <main>
+      <header class="hero">
+        <h1>BlastBeats Manual</h1>
+      </header>
+<section id="user-manual" class="chapter">
+<h2>USER MANUAL</h2>
+<div class="chapter-copy">Thank you for choosing Blast Beats. Visit the Twisted Electrons website to stay up to date with the latest firmware and manual revisions.
+
+Because the feature set evolves regularly, check the website for updates to this manual. Feedback and ideas are welcome at info@twisted-electrons.com.</div>
+</section>
+<section id="features-overview" class="chapter">
+<h2>FEATURES OVERVIEW</h2>
+<div class="chapter-copy">At the heart of this groovebox is a YMF262 chip, also known as the OPL3 FM chip. This is the same chip family used in Sound Blaster 16 and Sound Blaster Pro 2 sound cards from 1990s computers.
+
+Blast Beats has two stereo YAC512 DACs, giving you four individually assignable outputs for multitracking and instrument routing. It has 10 voices: six drum voices (kick, snare, tom, closed hat, open hat, and cymbal) and four synth voices. Each synth voice can be dual-operator or quad-operator, depending on the selected algorithm.
+
+Other features include eight waveforms per operator, 56 faders with per-step automation, and 32 illuminated buttons: three mode buttons at the top left, three transport buttons at the bottom left, a Top 10 row of voice/function buttons, and a Bottom 16 row of step buttons.
+
+Blast Beats includes DIN5 MIDI IN and OUT for receiving and transmitting MIDI, plus USB for firmware updates and USB MIDI on supported firmware. It also includes four assignable mono 1/4-inch TS outputs, one mono 1/4-inch TS mix output, one dual-mono 1/4-inch headphone output carrying the mix on both sides, analog sync in and out on 1/8-inch mono TS jacks, and a microSD card slot for data storage.</div>
+</section>
+<section id="power-supply-specs" class="chapter">
+<h2>POWER SUPPLY SPECS</h2>
+<div class="chapter-copy">Use the included power supply. Blast Beats requires a 9 V center-positive supply that can provide at least 550 mA.</div>
+</section>
+<section id="about-drum-and-synth-voices" class="chapter">
+<h2>ABOUT DRUM AND SYNTH VOICES</h2>
+<div class="chapter-copy">The YMF262 FM chip synthesizes drum sounds with several FM operators. Some operators are shared between instruments, so some faders affect more than one voice:
+
+- Hats and tom share the same pitch modulation.
+- The snare multiplier also affects the pitch of the hats and tom.
+
+This hardware limitation can lead to useful and unexpected results.
+
+There are four synth instruments. Synths 1 and 2 are monophonic. Synths 3 and 4 are duophonic, but they use their two voices differently:
+
+- Synth 3 has two overlapping voices for two-note chords. You can record one or two notes on each Synth 3 step.
+- Synth 4 triggers both voices at once. They can be detuned with the Operator 3 Tune fader, which is useful for wide bass lines and chord stabs.
+
+Each synth instrument can use one of five algorithms selected with the Algo fader.
+
+The snare drum is special: some waveforms silence it, so waveforms 4, 5, and 6 are disabled for the snare.</div>
+</section>
+<section id="synth-algorithms" class="chapter">
+<h2>SYNTH ALGORITHMS</h2>
+<div class="chapter-copy">The Blast Beats synth voices use up to four oscillators, referred to as operators. The algorithm diagrams show operators as numbered boxes. Arrows show the modulation signal path.
+
+When one operator feeds another, it modulates that operator's frequency. Some operators can feed back into themselves; this is shown by a line that loops from the operator output back to its input.
+
+Blast Beats provides five synth algorithms:</div>
+<figure class="manual-figure invert"><img class="invert" src="BlastBeats%20Manual%20_%20TWISTED-ELECTRONS_files/manual-blastbeats-synth-algorithms-overview_1vRH.webp" width="1968" height="432" alt="Overview of the five Blast Beats synth algorithms"><figcaption>Synth algorithm overview</figcaption></figure>
+<div class="algorithm-card"><img class="invert" src="BlastBeats%20Manual%20_%20TWISTED-ELECTRONS_files/manual-blastbeats-synth-algorithm-1_1vRH.webp" width="360" height="568" alt="Blast Beats Algo1 diagram"><div><h3>Algo1</h3><div class="chapter-copy compact">
+Operator 4 is the carrier. With operators 1-3 muted, operator 4 produces a pure waveform. Operator 1 modulates operator 2, operator 2 modulates operator 3, and operator 3 modulates operator 4. Because the modulation stacks through the full chain, this algorithm can create the most complex and distorted tones.
+        </div></div></div>
+<div class="algorithm-card"><img class="invert" src="BlastBeats%20Manual%20_%20TWISTED-ELECTRONS_files/manual-blastbeats-synth-algorithm-2_1vRH.webp" width="352" height="500" alt="Blast Beats Algo2 diagram"><div><h3>Algo2</h3><div class="chapter-copy compact">
+Operator 1 is unmodulated, although applying vibrato with the OP2 fader can bend it. Operators 2-4 form a chain similar to Algo 1: operator 4 is the carrier, modulated by operator 3, which is modulated by operator 2.
+        </div></div></div>
+<div class="algorithm-card"><img class="invert" src="BlastBeats%20Manual%20_%20TWISTED-ELECTRONS_files/manual-blastbeats-synth-algorithm-3_1vRH.webp" width="352" height="344" alt="Blast Beats Algo3 diagram"><div><h3>Algo3</h3><div class="chapter-copy compact">
+This algorithm splits the synth into two 2-operator voices that can be detuned with the Tune fader. Operator 4 is a carrier modulated by operator 3. Operator 2 is a second carrier modulated by operator 1.
+        </div></div></div>
+<div class="algorithm-card"><img class="invert" src="BlastBeats%20Manual%20_%20TWISTED-ELECTRONS_files/manual-blastbeats-synth-algorithm-4_1vRH.webp" width="432" height="288" alt="Blast Beats Algo4 diagram"><div><h3>Algo4</h3><div class="chapter-copy compact">
+Operators 1 and 4 are independent carriers. Operator 3 is also a carrier, modulated by operator 2.
+        </div></div></div>
+<div class="algorithm-card"><img class="invert" src="BlastBeats%20Manual%20_%20TWISTED-ELECTRONS_files/manual-blastbeats-synth-algorithm-5_1vRH.webp" width="640" height="188" alt="Blast Beats Algo5 diagram"><div><h3>Algo5</h3><div class="chapter-copy compact">
+All four operators are carriers, playing together as independent sound sources.
+        </div></div></div>
+<div class="chapter-copy">When you select a synth track and move one of its faders, the selected algorithm is shown by a blinking Top 10 LED: LEDs 1-5 correspond to algorithms 1-5.</div>
+</section>
+<section id="step-edit-mode" class="chapter">
+<h2>STEP EDIT MODE</h2>
+<div class="chapter-copy">Entering Step Edit Mode
+
+Press Step to edit individual steps in the current pattern. While the sequencer is running in Step Edit Mode, the Bottom 16 buttons represent the steps on the current page.
+
+LED Chasing
+
+Each step briefly blinks as the sequencer passes it. Patterns can be up to four pages long (64 steps). By default, the chase indicator is shown only when the current step is on the page you are viewing.
+
+To make the chase indicator blink across every page, hold Function and press Step. Repeat the same shortcut to return to the default current-page-only behavior.
+
+Selecting a Page
+
+If a pattern is longer than one page, press Step to move through its pages. The Top 10 LEDs briefly show the current page. See Length Mode for changing the number of pages and the final step.
+
+Selecting an Instrument
+
+Press any Top 10 voice button to select a voice. If the sequencer is stopped, selecting a voice also triggers it so you can preview the sound.
+
+Cloning a Synth
+
+To copy one synth sound to another, hold the source synth's Top 10 button and press the destination synth's Top 10 button. For example, hold Top 10 button 7 and press Top 10 button 9 to copy Synth 1 to Synth 3.
+
+Cloning a Step
+
+Make sure REC is unlit. Hold REC and press the step you want to copy, then press any destination step. The copied step includes its on/off state, note number, and step automation.
+
+X0X-Style Step Input
+
+When REC is off, press Bottom 16 buttons to switch individual steps on or off. If the sequencer is stopped, synth tracks play the selected step's note when you toggle it.
+
+Step Nudging / Micro-Timing
+
+To delay a step, hold that step for about one second, then press one of the Top 10 buttons to choose the delay amount.
+
+To apply the same nudge value to every step in the selected track, hold Function and press one of the Top 10 buttons. This is useful for tightening or quantizing a recorded part.
+
+Transposing a Synth Step
+
+Hold a synth step and press Kit/Patt to transpose it down one semitone, or Function to transpose it up one semitone. The synth plays the new note.
+
+Real-Time Drum Input
+
+With REC armed and Blast Beats running, press Top 10 buttons 1-6 to record drum hits.
+
+Real-Time Synth Input
+
+With REC armed and Blast Beats running, use the Bottom 16 buttons to record synth notes in real time. The Bottom 16 LEDs represent a piano keyboard; lit LEDs are white keys.
+
+Synth Monitor Mode
+
+To practice a synth without arming REC, double-tap one of the synth voice buttons (Top 10 buttons 7-10). The Bottom 16 buttons become a playable keyboard. Double-tap a synth voice button again to leave monitor mode.
+
+Changing the Synth Octave While Recording
+
+Hold REC and press Kit/Patt for the low octave, Step for the normal octave, or Function for the high octave.
+
+Changing the Playback Octave
+
+Hold a voice's Top 10 button and press Kit/Patt to transpose that voice down one octave, Step to return it to the mid-range octave, or Function to transpose it up one octave. Press Kit/Patt twice while holding the voice to transpose down two octaves. Double-tap Kit/Patt, Step, or Function to apply that octave change to all voices.
+
+Step-by-Step Synth Input
+
+Hold REC and press Run to toggle step-by-step synth input. When Blast Beats is stopped, REC is armed, and a synth voice is selected, the Bottom 16 buttons enter notes one step at a time. A blinking Bottom 16 LED shows the current target step, and the target advances after each note. Press Step to enter a rest.
+
+When the sequence reaches its end, it loops back to step 1 and overwrites from there. You can also enter notes from MIDI on the selected synth's MIDI channel. To restart from step 1, turn REC off and on again.
+
+Arbitrary Step Synth MIDI Input
+
+Hold a synth step for at least one second, then play a note from a MIDI controller on that synth's MIDI channel. The held step is enabled or updated with the new note.
+
+Undo / Redo
+
+Whenever REC is pressed before recording changes, Blast Beats creates a snapshot of the current pattern. In Step Mode, hold Function and press REC to undo or redo that snapshot.
+
+Page Rotate
+
+Hold Step and press Kit/Patt to rotate the selected page left, or Function to rotate it right.</div>
+</section>
+<section id="key-scale-change-mode" class="chapter">
+<h2>KEY / SCALE CHANGE MODE</h2>
+<div class="chapter-copy">Hold Step and press Run to enter Key / Scale Change Mode. Press Kit/Patt, Step, or Function to leave this mode and return to the corresponding mode.
+
+Key and scale changes affect all synth tracks at the same time. Use the Bottom 16 buttons to transpose the pattern. These buttons represent piano keys; lit buttons are white keys. If REC is armed, key changes are recorded. To clear recorded key changes, use Clear Mode.
+
+Hold Function and press a Bottom 16 button to choose the tonic (root note).
+
+Use the Top 10 buttons to choose the scale:
+
+1 Chromatic - all 12 semitones are available.
+2 Major (Ionian) - whole, whole, half, whole, whole, whole, half.
+3 Minor (Aeolian) - whole, half, whole, whole, half, whole, whole.
+4 Dorian - minor third with a major sixth.
+5 Lydian - major scale with a raised fourth.
+6 Mixolydian - major scale with a flattened seventh.
+7 Blues - flattened third, fifth, and seventh.
+8 Melodic Minor - minor third with a raised sixth and seventh when ascending.
+9 Harmonic Minor - minor scale with a raised seventh.
+10 Gypsy - minor third with augmented seconds.</div>
+</section>
+<section id="kit-pattern-mode" class="chapter">
+<h2>KIT / PATTERN MODE</h2>
+<div class="chapter-copy">Press Kit/Patt to enter Kit / Pattern Mode. In this mode, you can change patterns, chain patterns, and assign kits to patterns.
+
+Kits and Variations
+
+Each song can use up to 10 kits, and each kit has four variations. That gives each song access to 40 kit variations.
+
+Firmware 4.0 and later can use song-specific kits. If a song folder contains its own KITS folder, Blast Beats loads kits from that folder. If no song-specific KITS folder exists, it uses the global KITS folder at the root of the SD card.
+
+Changing Kit
+
+Press a Top 10 button to change the kit assigned to the current pattern. To automate kit changes per step, change kits while REC is lit. To clear kit automation, hold Kit/Patt and press Clear.
+
+Kit Reload
+
+Hold Function and press Kit/Patt to reload the kit from the SD card. This clears unsaved kit edits.
+
+Cloning Kits
+
+Hold the Top 10 button for the source kit and press another Top 10 button to paste it to the destination kit. You can paste to multiple destinations while holding the source kit.
+
+Changing Kit Variations
+
+While in Kit / Pattern Mode, hold Kit/Patt and press one of the first four Top 10 buttons to select the current kit variation. The active variation LED flashes.
+
+Cloning Kit Variations
+
+Hold Kit/Patt, hold the Top 10 button for the source variation, then press one or more of the other first four Top 10 buttons to overwrite those variations.
+
+Changing Pattern
+
+Press a Bottom 16 button to change pattern. If the sequencer is stopped, the pattern starts immediately. If it is running, the next pattern is cued and changes at the end of the current pattern. The cued pattern flashes on the Bottom 16 row. All tracks resync after the pattern change.
+
+Cloning Pattern
+
+Hold the Bottom 16 button for the source pattern and press another Bottom 16 button to paste it. The assigned kit is loaded automatically when you change patterns.
+
+Chaining Patterns
+
+1. Press REC. The REC LED lights solid.
+2. Press the first pattern in the chain. REC starts blinking, which means chain recording is ready. This overwrites the previous chain.
+3. Press Run to start recording the chain. Change patterns while the sequencer plays to build the song. Repeated patterns are allowed.
+4. Press REC again at the end of the song. Blast Beats returns to the first pattern in the chain and loops the chain.
+5. If playback is stopped, the chain resets to its first pattern.
+
+Pattern chaining is recorded in real time and requires the sequencer to be running.
+
+Clearing the Chain
+
+To play only Pattern 1, press REC, press Bottom 16 button 1, then press REC again before Pattern 1 reaches the end of its cycle.
+
+Adding or Replacing Patterns in the Chain
+
+Start the song with Run. Arm REC at any point and press Bottom 16 buttons to swap patterns in the chain. If the end of the chain is reached while REC remains armed, the chain is extended until you disarm REC or stop the sequencer.
+
+Freezing the Chain
+
+Hold REC and press Freeze to temporarily freeze or unfreeze the chain without clearing it.</div>
+</section>
+<section id="song-mode" class="chapter">
+<h2>SONG MODE</h2>
+<div class="chapter-copy">Press Kit/Patt and Function together to enter Song Mode. Both LEDs light while Song Mode is active.
+
+The SD card can hold 160 songs, arranged as 10 bank folders with 16 songs in each bank. Tap a Top 10 button to select the bank, then tap a Bottom 16 button to load a song.
+
+Each song contains 16 patterns. Each pattern can be up to 64 steps long, arranged as four pages of 16 steps. A song can also contain a chain of up to 256 pattern changes.
+
+Patterns, automation, chains, nudges, and song-specific kit folders are stored with the song. If a song does not have its own KITS folder, it uses the global kits from the root KITS folder.</div>
+</section>
+<section id="function-mode" class="chapter">
+<h2>FUNCTION MODE</h2>
+<div class="chapter-copy">Press Function to enter Function Mode and choose one of the function buttons.
+
+Save Mode
+
+Save Song stores the current song to the SD card. Choose a destination bank with a Top 10 button, then choose the song slot with a Bottom 16 button. The current bank and song slot are lit when you enter Save Mode.
+
+Blast Beats writes to the SD card only when the sequencer is stopped. If the sequencer is running, saving is queued until you stop it with Run.
+
+Save Kits stores the current kits. Press the flashing Kit/Patt button while in Save Mode. Saving kits does not save patterns.
+
+Length Mode
+
+Length Mode sets the pattern length from 1 to 64 steps by combining a page count with the final step on the last page. For example, two pages with the last step set to 4 gives a 20-step pattern.
+
+Use the first four Top 10 buttons to set the number of 16-step pages for all tracks. Hold Function while choosing the page count to affect only the selected track.
+
+Use the Bottom 16 buttons to set the final step on the last page for all tracks. Hold Function while choosing the final step to affect only the selected track.
+
+Track 1 (BD) is the master track for pattern chaining and several automation timings. Its length affects overall pattern timing.
+
+To resync all tracks to step 1, hold Function and press Run. To choose another track without leaving Length Mode, hold Step and press a Top 10 voice button.
+
+Copy Page
+
+In Length Mode, hold REC and press a page to copy it, then press another page to paste it. This copies all voices. Hold Function during the paste to paste only the selected voice.
+
+Clear Mode
+
+- Hold Clear and move a fader to erase that fader's automation.
+- Hold Clear and press REC once to clear automation for the selected track. Press REC a second time without releasing Clear to clear all automation for the current pattern, including tricks, tremolo, vibrato, kit changes, volume, and routing automation.
+- Hold Clear and press a Top 10 button to clear the steps and automation for one track.
+- Hold Clear and press Kit/Patt to initialize the current pattern as a blank 16-step pattern.
+- Hold Clear and press Wiggle, Vibrato, Tremolo, or Swing to clear that automation lane.
+- Double-tap Clear in Clear Mode to reset the current kit's faders to zero.
+- Hold Clear and press Run to clear recorded key changes.
+
+Wiggle Mode
+
+Wiggle adds randomness to selected faders. Hold Wiggle and move a fader to assign it to the wiggler. Press a Top 10 button to set the wiggle depth for the current pattern. Double-click a Top 10 button to apply that depth to every pattern in the song. With REC lit, wiggle depth changes are recorded as automation.
+
+To remove a fader from Wiggle, hold Wiggle + Clear and move that fader. To clear all Wiggle assignments, hold Wiggle and press Clear.
+
+Hold Wiggle and press Kit/Patt to shuffle the kit. Hold Wiggle and press Step to shuffle the pattern. The Blast Beats Editor can set whether Wiggle affects all steps or only enabled steps.
+
+Swing Mode
+
+Use the Top 10 buttons to set the swing amount for the current pattern. With REC lit, swing changes are recorded as automation.
+
+Hold Function and press Swing to toggle Wonky Swing. Wonky Swing offsets the opposite step group from normal swing.
+
+Mute Mode
+
+Use the Top 10 buttons to mute or unmute voices.
+
+To skip pages during playback, hold Mute and press one of the first four Top 10 buttons. A flashing page button is skipped. Up to three pages can be muted at once. Press the flashing page button again to unmute it.
+
+Solo Mode
+
+Use the Top 10 buttons to solo a voice. Press the active solo voice again to cancel solo.
+
+Probability Mode
+
+Hold Probability and press a Top 10 button to choose the target voice. Release Probability, then use the Top 10 buttons to set that voice's trigger probability.
+
+Stutter / Drill
+
+Hold a Top 10 button while Stutter is active to repeat the current step at a tempo-related rate. Hold Wiggle during Stutter to randomize the stuttered steps. Stutters are recorded when REC is lit.
+
+Hold Tempo and press Stutter to toggle Drill mode. Normal Stutter repeats the held step. Drill keeps the sequencer moving while repeating each step in sequence.
+
+Bend
+
+Hold Bend to bend the global FM chip tuning downward. Use the Top 10 buttons to set bend strength. Hold Function during a bend to spin the pitch upward.
+
+Freeze
+
+Hold Freeze to suspend communication with the FM chip, creating sustained notes and glitch effects. Freeze can be combined with Bend and Stutter.
+
+Tremolo
+
+Use the Top 10 buttons to set the tremolo rate for the current pattern. Tremolo modulates operator volume and can be automated by changing it while REC is lit.
+
+Hold Tremolo and press Kit/Patt, Step, or Function to set the tremolo speed ratio to slow, normal, or fast.
+
+Vibrato
+
+Use the Top 10 buttons to set the vibrato rate for the current pattern. Vibrato modulates pitch and can be automated by changing it while REC is lit.
+
+Hold Function and press a Top 10 button in Vibrato mode to set the maximum vibrato depth. Hold Vibrato and press Kit/Patt, Step, or Function to set the vibrato speed ratio to slow, normal, or fast.
+
+Vibrato / Tremolo Waveforms
+
+Hold Tremolo or Vibrato, then press a Top 10 button to choose the waveform. The first eight buttons correspond to the printed waveform shapes, with button 5 using the updated ramp waveform. Buttons 9 and 10 select random waveforms. With REC lit, waveform changes are recorded as automation.</div>
+<figure class="manual-figure"><img class="" src="BlastBeats%20Manual%20_%20TWISTED-ELECTRONS_files/manual-blastbeats-manual-page22-waveform_1vRH.avif" width="640" height="148" alt="Vibrato and tremolo waveform choices"><figcaption>Vibrato / tremolo waveform choices</figcaption></figure>
+<div class="chapter-copy">Phones
+
+Use the Top 10 buttons to set the headphone level. This value is recalled at startup. With REC lit, headphone level changes are recorded as automation.
+
+Mix
+
+Use the Top 10 buttons to set the mix output level. This value is recalled at startup. With REC lit, mix level changes are recorded as automation.
+
+Route
+
+Route assigns instruments to the four outputs. Some voices are locked together by the YMF262 voice architecture: snare with hats, and tom with cymbal.
+
+Hold Route and press a Top 10 button to select the target voice or voice group. Release Route, then press the first four Top 10 buttons to attach or detach that target from outputs 1-4. A voice can be routed to multiple outputs. With REC lit, routing changes are recorded as automation.
+
+Route Presets
+
+To save the current routing as a preset, enter Route mode, hold REC, and press a Top 10 button. To load a routing preset, hold Function and press a Top 10 button. Routing presets are stored in EEPROM, independently from songs and SD cards. The last used preset is reloaded at startup.</div>
+</section>
+<section id="sequencer-clock" class="chapter">
+<h2>SEQUENCER CLOCK</h2>
+<div class="chapter-copy">Internal Clock
+
+Blast Beats starts in internal clock mode unless an external sync source is detected.
+
+Analog and MIDI Clock Out
+
+SYNC OUT sends a 5 V pulse. The analog sync output can pulse every step or every fourth step. Toggle this setting by holding Function + REC, then pressing Tempo.
+
+Blast Beats also sends MIDI Clock, Start, and Stop from the MIDI output while running as the master clock.
+
+Analog Slave Mode
+
+Connect a 1/8-inch mono TS cable to SYNC IN to activate Analog Slave Mode. Incoming analog pulses advance the sequencer, and MIDI clock is ignored while analog slave mode is active. If no pulses are received for several seconds, Blast Beats resets to step 1. Pressing Run in Analog Slave Mode also resets the sequencer to step 1.
+
+MIDI Slave Mode
+
+Blast Beats syncs to incoming MIDI clock after it receives a MIDI Start command. Pressing Run in MIDI Slave Mode resets the sequencer to step 1. Receiving MIDI Stop returns Blast Beats to master mode and stops the sequencer.
+
+Tap Tempo
+
+Tap Tempo five times to set the tempo. If Blast Beats is stopped, it starts on the fifth tap.
+
+Manual BPM Entry
+
+Hold Tempo and enter two or three digits with the Top 10 buttons. Top 10 buttons 1-9 enter digits 1-9, and Top 10 button 10 enters 0.
+
+For 123 BPM, hold Tempo and press 1, 2, then 3. For 80 BPM, hold Tempo, press 8 and 0, then release Tempo. You can also enter 0, 8, 0 as a three-digit value.
+
+Tempo Shortcuts
+
+Hold REC and press Tempo to toggle record quantize. Hold Function and press Tempo to toggle the metronome. Hold Function + REC and press Tempo to toggle the analog sync output division.</div>
+</section>
+<section id="fader-automation" class="chapter">
+<h2>FADER AUTOMATION</h2>
+<div class="chapter-copy">In Step Mode, you can record and automate the faders. Fader automation also transmits MIDI CC messages.
+
+Recording a Fader
+
+Press REC in Step Mode. The REC LED flashes, and fader movements are recorded and played back. Press REC again to stop recording faders.
+
+Deleting Automation for One Fader
+
+Press Function to enter Function Mode. Hold Clear and move the fader whose automation you want to delete.
+
+Step-Lock Automation
+
+You can write a fader value to a specific step without real-time recording. Make sure REC is off, hold the target Bottom 16 step, and move the fader.
+
+Deleting All Fader Automation
+
+Press Function to enter Function Mode. Hold Clear and press REC.
+
+Trick Automation and Step Editing
+
+In Function Mode, you can record and play back the three trick functions: Stutter, Bend, and Freeze.
+
+To record a trick, press REC in Function Mode. The REC LED flashes, and activated bends, freezes, and stutters are recorded and played back.
+
+To delete trick automation, press Function, then hold Clear and press Stutter, Freeze, or Bend.
+
+To step-edit trick automation, hold Step and press Stutter, Bend, or Freeze to open that trick editor. Use the Bottom 16 buttons as you would for normal step editing. Press Step to change pages. To exit a trick editor, press Function, Kit/Patt, Step plus any Top 10 button, or repeat the shortcut used to enter it.
+
+Bend and Freeze Step Editing
+
+In Bend and Freeze editors, press a Bottom 16 button to turn the trick on or off for that step.
+
+Hold Function and press Bend or Freeze to enable or disable the corresponding automation playback. Repeat the shortcut to enable it again.
+
+Stutter Step Editing
+
+In the Stutter editor, press a Bottom 16 button to select a step. If no stutter exists on that step, the LED lights and stutter is added. Press a Top 10 button to choose the stutter rate for the selected step. To clear a stutter step, press a lit Bottom 16 button twice.
+
+Hold Function and press Stutter to enable or disable stutter automation playback. Repeat the shortcut to enable it again.</div>
+</section>
+<section id="special-startup-settings" class="chapter">
+<h2>SPECIAL STARTUP SETTINGS</h2>
+<div class="chapter-copy">Hold the specified button while powering on Blast Beats to change startup settings. These settings can also be changed from the Blast Beats Editor at twistedelectrons.com/tool/BlastBeatsEditorR62/.
+
+Safe Envelope Ranges
+
+Hold Length at startup to toggle safe envelope ranges. The Length LED blinks once when safe ranges are on and twice when they are off.
+
+When Safe mode is on, the attack and decay faders stay within preset ranges that are useful for drum machine sounds. When Safe mode is off, the faders reach the full range of the chip, including very long or infinite attack and release times for drones.
+
+Faster Pitch Fall
+
+Hold Bend at startup to toggle faster pitch fall. The Bend LED blinks once when faster pitch fall is on and twice when it is off. When faster pitch fall is on, the Fall faders pull instrument tuning up or down faster, which is useful for fast-paced music. Factory reset enables faster pitch fall.
+
+MIDI Channel Routing
+
+To enter MIDI channel routing mode, hold Route while powering on, shortly after the LEDs begin to blink.
+
+Blast Beats listens and transmits on five configurable MIDI channel targets:
+
+- Drums: default CH10
+- Synth 1: default CH1
+- Synth 2: default CH2
+- Synth 3: default CH3
+- Synth 4: default CH4
+
+Select the target with the Top 10 buttons:
+
+- Top 10 buttons 1-6 select Drums.
+- Top 10 button 7 selects Synth 1.
+- Top 10 button 8 selects Synth 2.
+- Top 10 button 9 selects Synth 3.
+- Top 10 button 10 selects Synth 4.
+
+Press a Bottom 16 button to assign MIDI channel 1-16 to the selected target. Press the currently assigned channel again to turn that target off. Power-cycle Blast Beats to resume normal operation.
+
+Factory Reset
+
+Hold Clear at startup to reset settings to the factory defaults. This does not erase SD card song, pattern, or kit data.
+
+Factory defaults:
+
+- Faster pitch fall: on
+- Current song: 1
+- Current folder: 1
+- Swing: off
+- Phones and Mix volume: internal value 5, shown as the sixth Top 10 position
+- All voices routed to all outputs
+- Safe envelope ranges: on
+- Drum MIDI channel: CH10
+- Synth 1 MIDI channel: CH1
+- Synth 2 MIDI channel: CH2
+- Synth 3 MIDI channel: CH3
+- Synth 4 MIDI channel: CH4
+- Solo, mute, and program change control channels: CH16</div>
+</section>
+<section id="file-structure-sd-card" class="chapter">
+<h2>FILE STRUCTURE (SD CARD)</h2>
+<div class="chapter-copy">The included microSD card contains song, pattern, automation, kit, and VGM data. Blast Beats requires a working FAT32 microSD card. If the card is not detected at startup, the LEDs flash while Blast Beats retries card initialization.
+
+One SD card can hold up to 160 songs: 10 song banks with 16 songs in each bank.
+
+Root folders:
+
+- /SONGS stores song banks and songs.
+- /KITS stores global kits.
+- /VGM stores VGM jukebox folders.
+
+Song folders use this structure:
+
+/SONGS/BANK1 through /SONGS/BANK10
+/SONGS/BANKx/SONG1 through /SONGS/BANKx/SONG16
+
+Each song folder can contain:
+
+- AUTO.BB for automation and song-level data.
+- CHAIN.BB for the pattern chain.
+- PATD1.BB through PATD16.BB for drum patterns.
+- PATS1.BB through PATS16.BB for synth patterns.
+- NUDG1.BB through NUDG16.BB for step nudges.
+- An optional KITS folder for song-specific kits.
+
+Global kits use this structure:
+
+/KITS/BANK1 through /KITS/BANK4
+/KITS/BANKx/DRUM1.BB through DRUM10.BB
+/KITS/BANKx/SYNT1.BB through SYNT10.BB
+
+The four KITS banks correspond to the four kit variations. Each bank contains 10 drum kit files and 10 synth kit files.
+
+Song-specific kits use the same KITS/BANK1 through KITS/BANK4 structure inside a song folder:
+
+/SONGS/BANKx/SONGy/KITS/BANKz/DRUMn.BB
+/SONGS/BANKx/SONGy/KITS/BANKz/SYNTn.BB
+
+If a song-specific KITS folder exists, Blast Beats loads kits from it. If a song-specific kit file is missing, Blast Beats falls back to the matching file in the root /KITS folder. If no song-specific KITS folder exists, the song uses the root /KITS folder.
+
+VGM files are stored in /VGM/1 through /VGM/10. See VGM Jukebox Mode for details.</div>
+</section>
+<section id="firmware-updates" class="chapter">
+<h2>FIRMWARE UPDATES</h2>
+<div class="chapter-copy">The Blast Beats firmware was ported to a different MCU in September 2023 after a global shortage of the original MCU. Because of that, there are two hardware revisions and two firmware sets.</div>
+<figure class="manual-figure"><img class="" src="BlastBeats%20Manual%20_%20TWISTED-ELECTRONS_files/manual-blastbeats-manual-page32-r2-label_1vRH.avif" width="326" height="124" alt="Revision 2 serial number label example"><figcaption>Revision 2 serial number label</figcaption></figure>
+<div class="chapter-copy">Revision 2 units are marked with BB.R2 in the serial number label under the unit. R2 units accept only firmware labeled R2. Use R2 firmware only if your Blast Beats is Revision 2.
+
+R1 Update Procedure
+
+1. Connect Blast Beats to your computer with a standard USB type A to type B cable. Do not use a USB hub.
+2. Hold Run and power on Blast Beats. No LEDs light while it is in update mode.
+3. Connect the USB cable between Blast Beats and the computer.
+4. Your computer shows a drive named UPLOAD_DISK.
+5. Delete the file on that drive and copy the new firmware file to it.
+6. The drive ejects automatically and Blast Beats reboots with the new firmware.
+
+R2 Update Procedure: SD Method (Recommended)
+
+1. Unzip the firmware package. The firmware file is named SD_USB_MSC_Application.bin.
+2. Copy SD_USB_MSC_Application.bin to the root of the microSD card using a card reader or SD slot.
+3. Insert the card into Blast Beats and power it on.
+4. Blast Beats detects the firmware file and updates itself. The firmware file is removed from the card after the update completes.
+
+R2 Update Procedure: USB Method
+
+1. Insert the microSD card into Blast Beats.
+2. Connect Blast Beats to your computer.
+3. Hold Run and power on the unit.
+4. After a few moments, your computer shows the SD card contents.
+5. Copy SD_USB_MSC_Application.bin to the root of the microSD card.
+6. The drive ejects automatically and Blast Beats reboots with the new firmware.
+
+If Blast Beats does not restart after a while, turn it off and on again. The firmware file is removed from the card after the update completes.</div>
+</section>
+<section id="midi-tool" class="chapter">
+<h2>BLAST BEATS EDITOR</h2>
+<figure class="manual-figure"><img class="" src="BlastBeats%20Manual%20_%20TWISTED-ELECTRONS_files/manual-blastbeats-manual-page34-midi-tool_1vRH.webp" width="1477" height="644" alt="Blast Beats Editor pattern visualizer screenshot synced with the unit"><figcaption>Blast Beats Editor pattern visualizer</figcaption></figure>
+<div class="chapter-copy">The Blast Beats Editor is a browser-based editor and pattern visualizer for configuring parameters inside Blast Beats. It requires firmware 6.2 or later and a Web MIDI browser such as Google Chrome.
+
+Open twistedelectrons.com/tool/BlastBeatsEditorR62/, allow MIDI access, and connect Blast Beats over USB MIDI. The editor automatically searches for the Blast Beats MIDI input and output, then requests the current pattern and settings.
+
+The pattern visualizer shows drum and synth steps and can edit them from the browser. The Settings panel edits drum note assignments, MIDI channels, output routing, and startup options. Setting changes are sent to Blast Beats when you change a control.</div>
+<figure class="manual-figure"><img class="" src="BlastBeats%20Manual%20_%20TWISTED-ELECTRONS_files/manual-blastbeats-manual-page34-midi-tool-settings_1vRH.webp" width="1434" height="918" alt="Blast Beats Editor settings panel screenshot synced with the unit"><figcaption>Blast Beats Editor settings panel</figcaption></figure>
+</section>
+<section id="midi-implementation" class="chapter">
+<h2>MIDI IMPLEMENTATION</h2>
+<div class="chapter-copy">Blast Beats responds to the following Note On messages by default.
+You can change the drum note assignments and control channels with the Blast Beats Editor.
+Visit twistedelectrons.com/tool/BlastBeatsEditorR62/ for more information.</div>
+<div class="midi-implementation">
+<h3>Drum Voice MIDI Notes</h3>
+<p class="midi-intro">Drums transmit MIDI notes from the MIDI output when triggered by the internal sequencer, so Blast Beats can also work as a MIDI drum sequencer. These are the factory default note assignments:</p>
+<div class="midi-table-wrap"><table class="midi-table"><thead><tr><th>Instrument</th><th>MIDI Note</th></tr></thead><tbody><tr><td>1 BD</td><td>36</td></tr><tr><td>2 SD</td><td>38</td></tr><tr><td>3 TOM</td><td>45</td></tr><tr><td>4 CLOSED HAT</td><td>42</td></tr><tr><td>5 OPEN HAT</td><td>46</td></tr><tr><td>6 CYMBAL</td><td>49</td></tr></tbody></table></div>
+<h3>Drum Voice MIDI CC</h3>
+<p class="midi-intro">Below is the MIDI control change implementation for the drum parts.</p>
+<div class="midi-table-wrap"><table class="midi-table"><thead><tr><th>Parameter</th><th>MIDI CC#</th><th>Range</th></tr></thead><tbody><tr><td>Bass drum carrier volume</td><td>20</td><td>0-127</td></tr><tr><td>Bass drum carrier waveform</td><td>21</td><td>0-127</td></tr><tr><td>Bass drum carrier feedback</td><td>22</td><td>0-127</td></tr><tr><td>Bass drum carrier multiplier</td><td>23</td><td>0-127</td></tr><tr><td>Bass drum carrier tune</td><td>24</td><td>0-127</td></tr><tr><td>Bass drum carrier fall</td><td>25</td><td>0-127</td></tr><tr><td>Bass drum carrier attack</td><td>26</td><td>0-127</td></tr><tr><td>Bass drum carrier decay</td><td>27</td><td>0-127</td></tr><tr><td>Bass drum modulator volume</td><td>28</td><td>0-127</td></tr><tr><td>Bass drum modulator waveform</td><td>29</td><td>0-127</td></tr><tr><td>Bass drum modulator multiplier</td><td>30</td><td>0-127</td></tr><tr><td>Bass drum modulator multiplier fall</td><td>31</td><td>0-127</td></tr><tr><td>Bass drum modulator attack</td><td>32</td><td>0-127</td></tr><tr><td>Bass drum modulator decay</td><td>33</td><td>0-127</td></tr><tr><td>Snare volume</td><td>34</td><td>0-127</td></tr><tr><td>Snare waveform</td><td>35</td><td>0-127</td></tr><tr><td>Snare multiplier</td><td>36</td><td>0-127</td></tr><tr><td>Snare tune</td><td>37</td><td>0-127</td></tr><tr><td>Snare tune fall</td><td>38</td><td>0-127</td></tr><tr><td>Snare attack</td><td>39</td><td>0-127</td></tr><tr><td>Snare decay</td><td>40</td><td>0-127</td></tr><tr><td>Hats Volume</td><td>43</td><td>0-127</td></tr><tr><td>Hats waveform</td><td>45</td><td>0-127</td></tr><tr><td>Hats multiplier</td><td>55</td><td>0-127</td></tr><tr><td>Hats tune</td><td>56</td><td>0-127</td></tr><tr><td>Hats fall</td><td>57</td><td>0-127</td></tr><tr><td>Hats attack</td><td>51</td><td>0-127</td></tr><tr><td>Hats Decay</td><td>54</td><td>0-127</td></tr><tr><td>Tom vol</td><td>42</td><td>0-127</td></tr><tr><td>Tom waveform</td><td>44</td><td>0-127</td></tr><tr><td>Tom multiplier</td><td>48</td><td>0-127</td></tr><tr><td>Tom tune</td><td>46</td><td>0-127</td></tr><tr><td>Tom fall</td><td>47</td><td>0-127</td></tr><tr><td>Tom attack</td><td>50</td><td>0-127</td></tr><tr><td>Tom decay</td><td>53</td><td>0-127</td></tr></tbody></table></div>
+<h3>Synth Voice MIDI CC</h3>
+<p class="midi-intro">Below is the MIDI control change implementation for the synth parts.</p>
+<div class="midi-table-wrap"><table class="midi-table"><thead><tr><th>Parameter</th><th>MIDI CC#</th><th>Range</th></tr></thead><tbody><tr><td>Volume OP1</td><td>20</td><td>0-127</td></tr><tr><td>Waveform OP1</td><td>21</td><td>0-127</td></tr><tr><td>Feedback OP1</td><td>22</td><td>0-127</td></tr><tr><td>Algorithm (all operators)</td><td>23</td><td>0-127</td></tr><tr><td>Multiple OP1</td><td>24</td><td>0-127</td></tr><tr><td>Attack OP1</td><td>25</td><td>0-127</td></tr><tr><td>Decay OP1</td><td>26</td><td>0-127</td></tr><tr><td>Volume OP2</td><td>27</td><td>0-127</td></tr><tr><td>Waveform OP2</td><td>28</td><td>0-127</td></tr><tr><td>Multiplier OP2</td><td>29</td><td>0-127</td></tr><tr><td>Tremolo</td><td>30</td><td>0-127</td></tr><tr><td>Vibrato</td><td>31</td><td>0-127</td></tr><tr><td>Attack OP2</td><td>32</td><td>0-127</td></tr><tr><td>Decay OP2</td><td>33</td><td>0-127</td></tr><tr><td>Volume OP3</td><td>34</td><td>0-127</td></tr><tr><td>Waveform OP3</td><td>35</td><td>0-127</td></tr><tr><td>Feedback OP3</td><td>36</td><td>0-127</td></tr><tr><td>Tune</td><td>37</td><td>0-127</td></tr><tr><td>Multiplier OP3</td><td>38</td><td>0-127</td></tr><tr><td>Attack OP3</td><td>39</td><td>0-127</td></tr><tr><td>Decay OP3</td><td>40</td><td>0-127</td></tr><tr><td>Volume OP4</td><td>41</td><td>0-127</td></tr><tr><td>Waveform OP4</td><td>42</td><td>0-127</td></tr><tr><td>Multiplier OP4</td><td>43</td><td>0-127</td></tr><tr><td>Tremolo</td><td>44</td><td>0-127</td></tr><tr><td>Vibrato</td><td>45</td><td>0-127</td></tr><tr><td>Attack OP4</td><td>46</td><td>0-127</td></tr><tr><td>Decay OP4</td><td>47</td><td>0-127</td></tr></tbody></table></div>
+<h3>Solo &amp; Mute MIDI Control</h3>
+<p class="midi-intro">Blast Beats can control <strong>solo</strong> and <strong>mute</strong> states from special keyboard notes. These notes do not trigger sounds; they act as control switches.</p>
+<p class="warning-line"><img src="BlastBeats%20Manual%20_%20TWISTED-ELECTRONS_files/manual-blastbeats-manual-page38-warning_1vRH.avif" width="160" height="160" alt="" aria-hidden="true"> <strong>Important:</strong> Solo and mute controls use MIDI Channel 16 by default. The Blast Beats Editor can change those control channels.</p>
+<h3>Solo (C6-A6, MIDI notes 84-93)</h3>
+<ul class="manual-list"><li>The first 10 notes starting from C6 are reserved for solo selection.</li><li>Each note corresponds to a <strong>Solo number (1-10).</strong></li><li>Pressing one of these notes activates the corresponding Solo. If that Solo is already active, pressing the same note again cancels it.</li><li>Only one Solo can be active at a time.</li></ul>
+<h3>Mute (C7-A7, MIDI notes 96-105)</h3>
+<ul class="manual-list"><li>The first 10 notes starting from C7 are reserved for mute toggles.</li><li>Each note corresponds to <strong>Mute channel 1-10.</strong></li><li>Pressing one of these notes toggles the mute state: unmuted becomes muted, and muted becomes unmuted.</li><li>Multiple channels can be muted or unmuted independently.</li></ul>
+<h3>Program Change (PC) Control</h3>
+<p class="midi-intro">Blast Beats responds to <strong>MIDI Program Change</strong> messages for quick selection of <strong>patterns</strong> and <strong>kits</strong>.</p>
+<ul class="manual-list"><li><strong>MIDI Channel:</strong> Program Change uses Channel 16 by default. The Blast Beats Editor can change this channel.</li><li><strong>Program Numbers:</strong> DAWs often display PC as 1-128, while MIDI sends values 0-127. Both notations are shown below.</li></ul>
+<div class="midi-table-wrap"><table class="midi-table"><thead><tr><th>Action</th><th>PC Number (human)</th><th>PC Value (raw MIDI)</th><th>Notes</th></tr></thead><tbody><tr><td>Pattern 1-16</td><td>1-16</td><td>0-15</td><td>Cues pattern</td></tr><tr><td>Kit 1-10</td><td>17-26</td><td>16-25</td><td>Loads kit immediately</td></tr><tr><td>Not used</td><td>27-128</td><td>26-127</td><td>Ignored</td></tr></tbody></table></div>
+<h3>Examples</h3>
+<ul class="manual-list"><li>To select Pattern 8: send PC 8 (value 7) on Channel 16.</li><li>To select Kit 3: send PC 19 (value 18) on Channel 16.</li></ul>
+<h3>Notes &amp; Tips</h3>
+<ul class="manual-list"><li>No Bank Select (CC0/32) is required or used.</li><li>If your DAW has 1-based PC numbering, use the PC Number column.</li><li>If your MIDI tool shows raw values 0-127, use the PC Value column.</li></ul>
+</div>
+</section>
+<section id="vgm-jukebox-mode" class="chapter">
+<h2>VGM JUKEBOX MODE</h2>
+<figure class="manual-figure"><img class="" src="BlastBeats%20Manual%20_%20TWISTED-ELECTRONS_files/manual-blastbeats-manual-page40-vgm-files_1vRH.webp" width="372" height="326" alt="VGM folder structure screenshot"><figcaption>VGM folder structure</figcaption></figure>
+<div class="chapter-copy">Hold Tempo while powering on Blast Beats to enter VGM Jukebox Mode.
+
+Blast Beats looks for a folder named VGM at the root of the SD card. Inside /VGM, create folders named 1 through 10. The Top 10 buttons select those VGM folders.
+
+Put VGM files inside the numbered folders. The Bottom 16 LEDs show the available files in the selected folder, up to 16 files. Press a lit Bottom 16 button to play that file. Keep 16 or fewer files in each folder for predictable selection from the hardware buttons.
+
+Blast Beats supports YMF262/OPL3 and YM3812/OPL2 VGM files in .vgm format and gzip-compressed .vgz format. Current firmware can read .vgz files directly, so you do not need to rename or extract them first.
+
+YM3526/OPL and Y8950 FM-compatible register streams are also mapped to the YMF262. Y8950 ADPCM sample playback is not supported. Dual-OPL2 VGM command streams are mapped to the two YMF262 register banks where possible.
+
+Many compatible files are available from VGM archives such as vgmrips.net. Choose YMF262/OPL3 or YM3812/OPL2 material for best compatibility.</div>
+</section>
+<section id="troubleshooting" class="chapter">
+<h2>TROUBLESHOOTING</h2>
+<div class="chapter-copy">Problem: Blast Beats will not boot and the LEDs flash repeatedly.
+
+Solution: Blast Beats cannot initialize the microSD card. Check that the card is inserted correctly, formatted as FAT32, and contains the required factory files.
+
+Problem: Firmware update mode shows a corrupt or unreadable drive on Windows 10.
+
+Solution: Some older USB chipsets have compatibility issues with this update mode. Try another USB port, avoid USB hubs, or use another computer.
+
+Problem: Patterns or kits will not save.
+
+Solution: Back up the SD card, format it as FAT32, and copy the factory presets back onto it. This often resolves save problems caused by card corruption.</div>
+</section>
+    </main>
+  </div>
+<script>
+  (() => {
+    const manual = document.querySelector("[data-blastbeats-manual]");
+    if (!manual) return;
+
+    const cookieName = "blastbeatsManualSection";
+    const chapters = Array.from(manual.querySelectorAll(".chapter[id]"));
+    const chapterIds = new Set(chapters.map((chapter) => chapter.id));
+    const links = Array.from(manual.querySelectorAll('.sidebar nav a[href^="#"]'));
+    const defaultSection = "user-manual";
+
+    try {
+      if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+    } catch (error) {}
+
+    const readCookie = () => {
+      const match = document.cookie.match(new RegExp("(?:^|; )" + cookieName + "=([^;]*)"));
+      return match ? decodeURIComponent(match[1]) : "";
+    };
+
+    const writeCookie = (sectionId) => {
+      if (!chapterIds.has(sectionId)) return;
+      document.cookie = cookieName + "=" + encodeURIComponent(sectionId) + "; path=/; max-age=15552000; SameSite=Lax";
+    };
+
+    const setActive = (sectionId) => {
+      links.forEach((link) => {
+        link.classList.toggle("is-active", link.getAttribute("href") === "#" + sectionId);
+      });
+    };
+
+    const hashSection = window.location.hash.replace(/^#/, "");
+    const savedSection = readCookie();
+    const initialSection = chapterIds.has(hashSection)
+      ? hashSection
+      : chapterIds.has(savedSection)
+        ? savedSection
+        : defaultSection;
+
+    const jumpToInitialSection = () => {
+      const target = document.getElementById(initialSection);
+      if (!target) return;
+      target.scrollIntoView({ block: "start", behavior: "auto" });
+      setActive(initialSection);
+      writeCookie(initialSection);
+    };
+
+    links.forEach((link) => {
+      link.addEventListener("click", () => {
+        const sectionId = link.getAttribute("href").replace(/^#/, "");
+        writeCookie(sectionId);
+        setActive(sectionId);
+      });
+    });
+
+    if ("IntersectionObserver" in window) {
+      const observer = new IntersectionObserver((entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+        if (!visible) return;
+        writeCookie(visible.target.id);
+        setActive(visible.target.id);
+      }, {
+        rootMargin: "-12% 0px -68% 0px",
+        threshold: [0.1, 0.35, 0.6]
+      });
+
+      chapters.forEach((chapter) => observer.observe(chapter));
+    }
+
+    window.setTimeout(jumpToInitialSection, 0);
+    window.addEventListener("load", jumpToInitialSection, { once: true });
+  })();
+</script>
+
+
+
+</div>
+    <script>
+      (() => {
+        const contactCodes = "105,110,102,111,64,116,119,105,115,116,101,100,45,101,108,101,99,116,114,111,110,115,46,99,111,109";
+        const decodeContact = (value) => value.split(",").map((part) => String.fromCharCode(Number(part))).join("");
+        const legacyBannerUrl = "//www.twisted-electrons.com/cdn/shop/t/11/assets/legacy.png?v=149003074419880071631782115106";
+
+        const repairLegacyProductsBanner = () => {
+          if (!/\/pages\/legacy-products\/?$/.test(window.location.pathname)) return;
+
+          document.querySelectorAll(".legacy-products-banner img").forEach((image) => {
+            image.src = legacyBannerUrl;
+            image.style.display = "block";
+            image.style.width = "100%";
+            image.style.height = "auto";
+            image.style.minHeight = "240px";
+            image.style.maxHeight = "420px";
+            image.style.objectFit = "cover";
+            image.style.filter = "brightness(1.35) contrast(1.08)";
+          });
+        };
+
+        const rewriteBlastbeatsManualLinks = (root = document) => {
+          const selectors = [
+            'a[href*="manual-blastbeats.pdf"]',
+            'a[href*="b8c32b_4f962c146b204c05a5db3adbd9cf647a.pdf"]'
+          ].join(",");
+
+          root.querySelectorAll?.(selectors).forEach((link) => {
+            link.href = "/pages/manual-blastbeats";
+            link.removeAttribute("target");
+            link.removeAttribute("rel");
+          });
+        };
+
+        const observeBlastbeatsManualLinks = () => {
+          if (!("MutationObserver" in window)) return;
+          const observer = new MutationObserver((mutations) => {
+            mutations.forEach((mutation) => {
+              mutation.addedNodes.forEach((node) => {
+                if (node.nodeType === Node.ELEMENT_NODE) rewriteBlastbeatsManualLinks(node);
+              });
+            });
+          });
+          observer.observe(document.documentElement, { childList: true, subtree: true });
+        };
+
+        const focusFormFeedback = () => {
+          const feedback = document.querySelector("[data-form-feedback]");
+          if (!feedback || typeof feedback.focus !== "function") return;
+
+          try {
+            feedback.focus({ preventScroll: true });
+          } catch (error) {
+            feedback.focus();
+          }
+        };
+
+        const createNewsletterConfirmation = () => {
+          const wrapper = document.createElement("div");
+          wrapper.className = "product-updates-form__confirmation";
+          wrapper.tabIndex = -1;
+          wrapper.setAttribute("role", "status");
+          wrapper.setAttribute("aria-live", "polite");
+          wrapper.setAttribute("data-form-feedback", "");
+
+          const title = document.createElement("p");
+          title.className = "product-updates-form__confirmation-title";
+          title.textContent = "Thanks. Your signup was received.";
+
+          const copy = document.createElement("p");
+          copy.className = "product-updates-form__confirmation-copy";
+          copy.textContent = "If Shopify sends a confirmation email, open it to finish subscribing.";
+
+          wrapper.append(title, copy);
+          return wrapper;
+        };
+
+        const normalizeNewsletterFormActions = () => {
+          document.querySelectorAll('form.product-updates-form[action*="#contact_form"]').forEach((form) => {
+            form.action = form.action.replace("#contact_form", "");
+          });
+        };
+
+        const injectNewsletterConfirmation = () => {
+          const searchParams = new URLSearchParams(window.location.search);
+          const hasSuccessState = ["customer_posted", "contact_posted"].some((key) => searchParams.get(key) === "true");
+          if (!hasSuccessState) return;
+
+          const activeHash = window.location.hash;
+          if (activeHash !== "#newsletter-signup" && activeHash !== "#product-updates") return;
+
+          const returnInput = document.querySelector(`form.product-updates-form input[name="return_to"][value$="${activeHash}"]`);
+          const form = returnInput?.form;
+          if (!form || form.querySelector("[data-form-feedback]")) return;
+
+          const details = form.querySelector("details");
+          if (details) details.open = true;
+
+          const confirmation = createNewsletterConfirmation();
+
+          if (details) {
+            const panel = details.querySelector(".product-updates-signup__panel");
+            if (!panel) return;
+            panel.replaceChildren(confirmation);
+            return;
+          }
+
+          form.replaceChildren(confirmation);
+        };
+
+        const initNewsletterFeedback = () => {
+          normalizeNewsletterFormActions();
+          injectNewsletterConfirmation();
+          focusFormFeedback();
+        };
+
+        const prepareContact = (link, open) => {
+          const encoded = link.dataset.contactEmail || contactCodes;
+          if (!encoded) return;
+          const href = ["mai", "lto:"].join("") + decodeContact(encoded);
+          link.href = href;
+          link.dataset.contactReady = "true";
+          if (open) window.location.href = href;
+        };
+
+        const protectLegacyMailtoLinks = () => {
+          const contactAddress = decodeContact(contactCodes);
+          document.querySelectorAll('a[href^="mailto:"]').forEach((link) => {
+            const href = link.getAttribute("href") || "";
+            const target = href.replace(/^mailto:/i, "").split("?")[0];
+            if (target !== contactAddress) return;
+            link.href = "/pages/contact";
+            link.dataset.contactEmail = contactCodes;
+            link.textContent = link.textContent.includes("@") ? "Email support" : link.textContent;
+          });
+        };
+
+        const bindContactLinks = () => {
+          protectLegacyMailtoLinks();
+          document.querySelectorAll("[data-contact-email]").forEach((link) => {
+            if (link.dataset.contactBound) return;
+            link.dataset.contactBound = "true";
+            ["pointerenter", "focus", "touchstart"].forEach((eventName) => {
+              link.addEventListener(eventName, () => prepareContact(link, false), { passive: true });
+            });
+            link.addEventListener("click", (event) => {
+              if (link.dataset.contactReady === "true") return;
+              event.preventDefault();
+              prepareContact(link, true);
+            });
+          });
+        };
+
+        if (document.readyState === "loading") {
+          document.addEventListener("DOMContentLoaded", () => {
+            repairLegacyProductsBanner();
+            initNewsletterFeedback();
+            bindContactLinks();
+            rewriteBlastbeatsManualLinks();
+            observeBlastbeatsManualLinks();
+          });
+          window.addEventListener("load", repairLegacyProductsBanner, { once: true });
+          return;
+        }
+
+        repairLegacyProductsBanner();
+        initNewsletterFeedback();
+        bindContactLinks();
+        rewriteBlastbeatsManualLinks();
+        observeBlastbeatsManualLinks();
+        window.addEventListener("load", repairLegacyProductsBanner, { once: true });
+      })();
+    </script>
+    <script src="BlastBeats%20Manual%20_%20TWISTED-ELECTRONS_files/site.support.downloads23_1vRH.js" defer="defer"></script>
+  <script src="BlastBeats%20Manual%20_%20TWISTED-ELECTRONS_files/standard-actions_1vRH.js" type="module" data-source-attribution="shopify.standard_actions"></script>
+
+
+<div tabindex="-1" aria-hidden="true" id="web-pixels-manager-sandbox-container" data-shopify-privacy="exclude" style="height: 0px !important; width: 0px !important; position: fixed !important; visibility: hidden !important; overflow: hidden !important; z-index: -100 !important; margin: 0px !important; padding: 0px !important; border: 0px !important;"><iframe tabindex="-1" aria-hidden="true" name="web-pixel-sandbox-CUSTOM-shopify-custom-pixel-LAX-517eed15w99d63b05pbbd1414fm5ce255dd" src="https://www.twisted-electrons.com/web-pixels@517eed15w99d63b05pbbd1414fm5ce255dd/custom/web-pixel-shopify-custom-pixel@0541/sandbox/modern/pages/manual-blastbeats" id="web-pixel-sandbox-CUSTOM-shopify-custom-pixel-LAX-517eed15w99d63b05pbbd1414fm5ce255dd" style="height: 0px !important; width: 0px !important; visibility: hidden !important;" sandbox="allow-scripts allow-forms" oj6qayyo3=""></iframe></div></body></html>

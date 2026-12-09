@@ -1,5 +1,6 @@
 #include "DrumSynth.hpp"
 
+#include "BlastDrum.hpp"
 #include "ChannelMixer.hpp"
 #include "Sequencer.hpp"
 
@@ -10,7 +11,8 @@
 #include <cstdio>
 
 /// @file DrumSynth.cpp
-/// @brief Drum voices: oscillators, FM, ring modulation, noise, filter and envelopes.
+/// @brief Drum voices: oscillators, FM, ring modulation, noise, filter and envelopes (ATTACK),
+///        or an OPL3 rhythm instrument (BLAST, see BlastDrum.cpp).
 
 namespace {
 
@@ -46,6 +48,14 @@ const std::vector<std::string> modShapes{"SIN", "TRI", "SAW", "SQR", "NOISE"};
 const std::vector<std::string> ringShapes{"SIN", "TRI", "SAW", "SQR"};
 const std::vector<std::string> noiseTypes{"WHITE", "PINK", "DIGI", "CRACK"};
 const std::vector<std::string> filterTypes{"OFF", "LP", "HP", "BP"};
+const std::vector<std::string> models{"ATTACK", "BLAST"};
+const std::vector<std::string> blastInstruments{"BD", "SD", "TOM", "HAT", "CYM"};
+const std::vector<std::string> oplWaves{"SINE", "HALF", "ABS", "QUART", "ALT", "CAMEL", "SQR", "LSAW"};
+/// The OPL MULT register's sixteen values, the repeats included: the chip has them.
+const std::vector<std::string> oplMults{"x0.5", "x1", "x2", "x3", "x4", "x5", "x6", "x7",
+                                        "x8", "x9", "x10", "x10", "x12", "x12", "x15", "x15"};
+const std::vector<std::string> lfoShapes{"SIN", "TRI", "SAW+", "SAW-", "SQR", "PLS", "EXP+", "EXP-", "RND", "SMTH"};
+const std::vector<std::string> drillOptions{"OFF", "x2", "x3", "x4", "x6", "x8"};
 
 Info plainReal(const char* id, const char* label, float def)
 {
@@ -62,9 +72,14 @@ Info bipolar(const char* id, const char* label, Curve curve, float range)
     return Info{id, label, ParamKind::real, -1.0f, 1.0f, 0.0f, curve, 0.0f, range, {}};
 }
 
-Info choice(const char* id, const char* label, const std::vector<std::string>& options)
+Info choice(const char* id, const char* label, const std::vector<std::string>& options, float def = 0.0f)
 {
-    return Info{id, label, ParamKind::option, 0.0f, static_cast<float>(options.size() - 1), 0.0f, Curve::plain, 0.0f, 0.0f, options};
+    return Info{id, label, ParamKind::option, 0.0f, static_cast<float>(options.size() - 1), def, Curve::plain, 0.0f, 0.0f, options};
+}
+
+Info whole(const char* id, const char* label, float max, float def, Curve curve = Curve::plain)
+{
+    return Info{id, label, ParamKind::integer, 0.0f, max, def, curve, 0.0f, 0.0f, {}};
 }
 
 /// @brief The parameters, in @ref DrumSynth::Param order.
@@ -105,6 +120,33 @@ const std::vector<Info>& paramTable()
         bipolar("filter.env", "ENV", Curve::octaves, 7.0f),
         curved("filter.decay", "DECAY", 0.4f, Curve::seconds, 0.0f, 4.0f),
         plainReal("drive", "DRIVE", 0.0f),
+        choice("model", "MODEL", models),
+        choice("blast.inst", "INSTR", blastInstruments),
+        whole("blast.level", "LEVEL", 63.0f, 63.0f),
+        choice("blast.wave", "WAVE", oplWaves),
+        choice("blast.mult", "MULT", oplMults, 1.0f),
+        curved("blast.tune", "TUNE", 0.537f, Curve::frequency, 2.0f, 6000.0f),   // 147 Hz; the device's drums: 2.1..48.5 Hz
+        Info{"blast.fall", "FALL", ParamKind::real, -1.0f, 1.0f, 0.6f, Curve::plain, 0.0f, 0.0f, {}},  // below 0: a rise
+        whole("blast.attack", "ATTACK", 14.0f, 0.0f),
+        whole("blast.decay", "DECAY", 15.0f, 9.0f, Curve::openSteps),
+        whole("blast.mod.level", "LEVEL", 63.0f, 36.0f),
+        choice("blast.mod.wave", "WAVE", oplWaves),
+        choice("blast.mod.mult", "MULT", oplMults, 1.0f),
+        curved("blast.mod.tune", "TUNE 2", 0.715f, Curve::frequency, 2.0f, 6000.0f),  // 612 Hz
+        Info{"blast.mod.fall", "MULT FALL", ParamKind::real, -1.0f, 1.0f, 0.0f, Curve::plain, 0.0f, 0.0f, {}},
+        whole("blast.mod.attack", "ATTACK", 14.0f, 0.0f),
+        whole("blast.mod.decay", "DECAY", 15.0f, 10.0f, Curve::openSteps),
+        whole("blast.feedback", "FEEDBACK", 7.0f, 4.0f),
+        bipolar("blast.bend", "BEND", Curve::semitones, 24.0f),
+        curved("blast.trem.rate", "RATE", 0.6f, Curve::frequency, 0.1f, 40.0f),
+        plainReal("blast.trem.depth", "DEPTH", 0.0f),
+        choice("blast.trem.shape", "SHAPE", lfoShapes),
+        curved("blast.vib.rate", "RATE", 0.6f, Curve::frequency, 0.1f, 40.0f),
+        plainReal("blast.vib.depth", "DEPTH", 0.0f),
+        choice("blast.vib.shape", "SHAPE", lfoShapes),
+        choice("blast.drill", "DRILL", drillOptions),
+        curved("blast.freeze", "FREEZE", 0.0f, Curve::seconds, 0.0f, 2.0f),
+        plainReal("blast.wiggle", "WIGGLE", 0.0f),
     };
     return table;
 }
@@ -122,6 +164,7 @@ float physicalValue(const Info& info, float value)
     case Curve::semitones:
     case Curve::octaves:
         return value * info.high;
+    case Curve::openSteps:
     case Curve::plain:
         break;
     }
@@ -326,6 +369,40 @@ struct Voice {
     {
         const float value = param(which);
         return value >= 0.995f ? value : std::clamp(value + current.decay, 0.0f, 0.99f);
+    }
+
+    /// @brief The BLAST model's settings, from the parameters.
+    BlastDrum::Settings blastSettings() const
+    {
+        using S = DrumSynth;
+        BlastDrum::Settings s;
+        s.instrument = option(S::bbInstrument);
+        s.level = option(S::bbLevel);
+        s.wave = option(S::bbWave);
+        s.mult = option(S::bbMult);
+        s.tuneHz = physical(S::bbTune);
+        s.fall = param(S::bbFall);
+        s.attack = option(S::bbAttack);
+        s.decay = option(S::bbDecay);
+        s.modLevel = option(S::bbModLevel);
+        s.modWave = option(S::bbModWave);
+        s.modMult = option(S::bbModMult);
+        s.modTuneHz = physical(S::bbModTune);
+        s.modFall = param(S::bbModFall);
+        s.modAttack = option(S::bbModAttack);
+        s.modDecay = option(S::bbModDecay);
+        s.feedback = option(S::bbFeedback);
+        s.bend = physical(S::bbBend);
+        s.tremRate = physical(S::bbTremRate);
+        s.tremDepth = param(S::bbTremDepth);
+        s.tremShape = option(S::bbTremShape);
+        s.vibRate = physical(S::bbVibRate);
+        s.vibDepth = param(S::bbVibDepth);
+        s.vibShape = option(S::bbVibShape);
+        s.drill = option(S::bbDrill);
+        s.freezeSeconds = physical(S::bbFreeze);
+        s.wiggle = param(S::bbWiggle);
+        return s;
     }
 
     /// @brief Read the parameters: once a block while sounding, and on each hit.
@@ -612,7 +689,9 @@ struct Voice {
 struct DrumSynth::Impl {
     static constexpr std::size_t scratchFrames = 8192;
     std::array<Voice, voiceCount> voices;
+    std::array<BlastDrum, voiceCount> blasts;  ///< Each voice's BLAST model, its own chip.
     std::vector<float> mono = std::vector<float>(scratchFrames);
+    std::vector<float> blastOut = std::vector<float>(scratchFrames);
     std::vector<float> left = std::vector<float>(scratchFrames);
     std::vector<float> right = std::vector<float>(scratchFrames);
     ChannelMixer* mixer = nullptr;  ///< Where the voices go (not owned), or nullptr.
@@ -645,6 +724,7 @@ float DrumSynth::valueFor(int param, float physical)
     case Curve::semitones:
     case Curve::octaves:
         return std::clamp(physical / p.high, -1.0f, 1.0f);
+    case Curve::openSteps:
     case Curve::plain:
         break;
     }
@@ -660,6 +740,8 @@ void DrumSynth::valueText(int param, float value, char* out, std::size_t size)
     case Curve::frequency:
         if (x >= 1000.0f)
             std::snprintf(out, size, "%.1fk", shown / 1000.0);
+        else if (x < 100.0f)
+            std::snprintf(out, size, "%.1fHz", shown);
         else
             std::snprintf(out, size, "%.0fHz", shown);
         return;
@@ -673,6 +755,10 @@ void DrumSynth::valueText(int param, float value, char* out, std::size_t size)
         }
         [[fallthrough]];
     case Curve::seconds:
+        if (param == bbFreeze && value <= 0.0f) {
+            std::snprintf(out, size, "OFF");
+            return;
+        }
         if (x >= 1.0f)
             std::snprintf(out, size, "%.2fs", shown);
         else
@@ -684,10 +770,23 @@ void DrumSynth::valueText(int param, float value, char* out, std::size_t size)
     case Curve::octaves:
         std::snprintf(out, size, "%+.1foc", shown);
         return;
+    case Curve::openSteps:
+        if (value >= p.max - 0.5f) {
+            std::snprintf(out, size, "OPEN");
+            return;
+        }
+        break;
     case Curve::plain:
         break;
     }
-    if (p.kind == ParamKind::real)
+    if (p.kind == ParamKind::option && !p.options.empty()) {
+        const int choice = std::clamp(static_cast<int>(value + 0.5f), 0, static_cast<int>(p.options.size()) - 1);
+        std::snprintf(out, size, "%s", p.options[static_cast<std::size_t>(choice)].c_str());
+        return;
+    }
+    if (p.kind == ParamKind::real && p.min < 0.0f)
+        std::snprintf(out, size, "%+.0f%%", static_cast<double>(value) * 100.0);  // the falls: below 0 a rise
+    else if (p.kind == ParamKind::real)
         std::snprintf(out, size, "%.0f%%", (value - p.min) / (p.max - p.min) * 100.0);
     else
         std::snprintf(out, size, "%.0f", static_cast<double>(value));
@@ -699,6 +798,8 @@ void DrumSynth::setSampleRate(unsigned int rate)
         return;
     for (Voice& voice : impl->voices)
         voice.rate = static_cast<float>(rate);
+    for (BlastDrum& blast : impl->blasts)
+        blast.setSampleRate(rate);
 }
 
 void DrumSynth::setParam(int voice, int param, float value)
@@ -727,6 +828,7 @@ void DrumSynth::render(float* output, unsigned int frameCount, unsigned int chan
         return;
     if (impl->mono.size() < frameCount) {
         impl->mono.resize(frameCount);
+        impl->blastOut.resize(frameCount);
         impl->left.resize(frameCount);
         impl->right.resize(frameCount);
     }
@@ -735,13 +837,19 @@ void DrumSynth::render(float* output, unsigned int frameCount, unsigned int chan
         Voice& voice = impl->voices[index];
         float* mono = impl->mono.data();
 
+        BlastDrum& blast = impl->blasts[index];
         const int track = Sequencer::trackOf(Sequencer::Kind::drumSynth, static_cast<int>(index));
-        if (voice.queuedCount == 0 && !voice.sounding() && impl->mixer && impl->mixer->restsWhenSilent(track))
+        // the hits go to the model chosen now; a sound of the other one rings on under them
+        const bool blastModel = voice.option(model) == modelBlast;
+        const bool hits = voice.queuedCount > 0;
+        const bool analogBusy = voice.sounding() || (hits && !blastModel);
+        const bool blastBusy = blast.sounding() || (hits && blastModel);
+        if (!analogBusy && !blastBusy && impl->mixer && impl->mixer->restsWhenSilent(track))
             continue;  // silent, and nothing downstream would change: no need to make a block of zeros
-        if (voice.queuedCount > 0 || voice.sounding()) {
+        if (analogBusy) {
             voice.configure();
             unsigned int position = 0;
-            for (std::size_t h = 0; h < voice.queuedCount; ++h) {
+            for (std::size_t h = 0; h < voice.queuedCount && !blastModel; ++h) {
                 const unsigned int frame = std::min(voice.queued[h].frame, frameCount);
                 if (frame > position) {
                     voice.process(mono + position, frame - position);
@@ -749,11 +857,29 @@ void DrumSynth::render(float* output, unsigned int frameCount, unsigned int chan
                 }
                 voice.start(voice.queued[h].hit);
             }
-            voice.queuedCount = 0;
             voice.process(mono + position, frameCount - position);
         } else {
             std::fill(mono, mono + frameCount, 0.0f);
         }
+        if (blastBusy) {
+            const BlastDrum::Settings settings = voice.blastSettings();
+            blast.update(settings);
+            float* out = impl->blastOut.data();
+            unsigned int position = 0;
+            for (std::size_t h = 0; h < voice.queuedCount && blastModel; ++h) {
+                const unsigned int frame = std::min(voice.queued[h].frame, frameCount);
+                if (frame > position) {
+                    blast.process(out + position, frame - position);
+                    position = frame;
+                }
+                const Hit& from = voice.queued[h].hit;
+                blast.hit(settings, BlastDrum::Hit{from.level, from.pitch, from.cutoff, from.decay, from.gate});
+            }
+            blast.process(out + position, frameCount - position);
+            for (unsigned int frame = 0; frame < frameCount; ++frame)
+                mono[frame] += out[frame];
+        }
+        voice.queuedCount = 0;
 
         std::copy(mono, mono + frameCount, impl->left.data());
         std::copy(mono, mono + frameCount, impl->right.data());
