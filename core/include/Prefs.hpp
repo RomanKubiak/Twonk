@@ -36,6 +36,7 @@ public:
     static constexpr const char* theme = "ui.theme";             ///< "light" or "dark"
     static constexpr const char* font = "ui.font";               ///< font file name in fonts/; "" = the default
     static constexpr const char* keyNames = "ui.keys.names";     ///< "1": the music keyboards name every key
+    static constexpr const char* pickerSort = "ui.picker.sort";  ///< "name": the pickers list A to Z; "" = by category
 
 private:
     void save() const;

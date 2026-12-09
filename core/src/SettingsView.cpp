@@ -14,6 +14,7 @@
 #include "MidiNames.hpp"
 #include "OdysseyLink.hpp"
 #include "Prefs.hpp"
+#include "SequencerView.hpp"
 #include "Theme.hpp"
 #include "Widgets.hpp"
 #include "Network.hpp"
@@ -959,4 +960,11 @@ void SettingsView::drawUi(ImVec2 pos, float width)
         prefs.set(Prefs::keyNames, names == 1 ? "1" : "0");
     }
     note(at, width, "The music keyboards: a name on every key, or only on the Cs");
+
+    int sort = SequencerView::pickerByName ? 1 : 0;
+    if (row(at, width, "PRESETS", "PRESET SORT", sort, {"BY CATEGORY", "BY NAME"})) {
+        SequencerView::pickerByName = sort == 1;
+        prefs.set(Prefs::pickerSort, sort == 1 ? "name" : "");
+    }
+    note(at, width, "The preset pickers: filed by category (kits, groups) in their own order, or every preset A to Z");
 }

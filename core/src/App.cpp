@@ -2732,6 +2732,7 @@ void App::applyPrefs()
     stripPresets.load(prefsDir.empty() ? std::string() : prefsDir + "strip-presets.conf");
     Theme::setDark(prefs.get(Prefs::theme) == "dark");
     widgets::keyboardNoteNames = prefs.get(Prefs::keyNames) == "1";
+    SequencerView::pickerByName = prefs.get(Prefs::pickerSort) == "name";
     useFont(prefs.get(Prefs::font));
     odyssey.choosePorts(prefs.get(Prefs::odysseyOut), prefs.get(Prefs::odysseyIn));
     migrateMidiDevices();

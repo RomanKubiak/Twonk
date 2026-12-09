@@ -13,6 +13,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
+#include <utility>
 
 using namespace trackparams;
 
@@ -807,7 +808,7 @@ void SequencerView::drawPicker(int index, ImVec2 pos, ImVec2 size)
     const int count = pickerCount(index);
     const int current = pickerCurrent(index);
     // filed in groups: a column of them on the left, the shown group's choices beside it
-    const int groups = pickerGroupCount(index);
+    const int groups = pickerByName ? 0 : pickerGroupCount(index);
     if (groups > 1 && (pickerGroup < 0 || pickerGroup >= groups || pickerGroupTrack != index)) {
         pickerGroup = current >= 0 ? pickerGroupOf(index, current) : 0;
         pickerGroupTrack = index;
@@ -849,6 +850,18 @@ void SequencerView::drawPicker(int index, ImVec2 pos, ImVec2 size)
     for (int i = 0; i < count; ++i)
         if (groups <= 1 || pickerGroupOf(index, i) == pickerGroup)
             shown.push_back(i);
+    if (pickerByName) {
+        // A to Z, ignoring case; the names are looked up once, not in every comparison
+        std::vector<std::pair<std::string, int>> keyed;
+        keyed.reserve(shown.size());
+        for (const int i : shown) {
+            std::string key = pickerName(index, i);
+            for (char& c : key) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            keyed.emplace_back(std::move(key), i);
+        }
+        std::stable_sort(keyed.begin(), keyed.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+        for (std::size_t n = 0; n < keyed.size(); ++n) shown[n] = keyed[n].second;
+    }
     ImGui::SetCursorScreenPos(listMin);
     ImGui::BeginChild("pickerlist", listSize, ImGuiChildFlags_None,
                       ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_AlwaysVerticalScrollbar);

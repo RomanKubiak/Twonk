@@ -56,6 +56,10 @@ public:
     /// @brief Open the step menu of @p step on @p trackIndex (as a long press on it would).
     void openStepMenu(int trackIndex, int step);
 
+    /// @brief The pickers list every choice by name, A to Z, in place of the group column
+    /// and the choices' own order (a setting, Prefs::pickerSort).
+    static inline bool pickerByName = false;
+
 protected:
     /// @brief What a track is called on its hexagon.
     struct TrackNames {
