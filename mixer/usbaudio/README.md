@@ -25,3 +25,8 @@ Also changed, both to keep the audio running next to other USB devices:
   the audio interrupt landed inside, USB stayed off for the whole 1.4 ms of mixing: about 2% of
   the packets to the host went out empty, and the recording ran that much slow. They turn all
   interrupts off instead, for the few instructions they take.
+- `usb_desc.h`, the polling interval: 16 channels go in packets every 250 us (384 bytes), not
+  500 us (768). The Pi 4's USB controller cannot place the long ones next to the Tascam and the
+  video grabber (1024 bytes in every 125 us slot): packets were skipped (status -18), and a
+  capture started during playback got nothing. 125 us packets do not work either: the Tascam's
+  feedback is skipped then.
