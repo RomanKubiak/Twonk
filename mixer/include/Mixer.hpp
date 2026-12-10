@@ -1,7 +1,8 @@
 /// @file
-/// @brief The mixer's sound: 16 input channels (EQ, compressor, fader, pan, four sends), a stereo
-///        delay, a reverb, two aux sends for outboard effects, and 16 outputs that each play any
-///        of them. No Arduino in it: it builds and is tested on the host.
+/// @brief The mixer's sound: 32 channel strips - 16 analogue inputs and the core's 16 USB
+///        channels - (EQ, compressor, fader, pan, four sends), a stereo delay, a reverb, two aux
+///        sends for outboard effects, and 32 outputs (16 analogue, 16 to the core over USB) that
+///        each play any of them. No Arduino in it: it builds and is tested on the host.
 #pragma once
 
 #include "MixerSpec.hpp"
@@ -99,7 +100,7 @@ public:
     /// @brief The 14-bit value a parameter holds.
     int raw(std::uint8_t target, std::uint8_t index) const;
 
-    /// @brief One block: @p in[16][frames] to @p out[16][frames], frames <= @ref maxBlock.
+    /// @brief One block: @p in[stripCount][frames] to @p out[outputCount][frames], frames <= @ref maxBlock.
     void process(const float* const* in, float* const* out, int frames);
 
     // meters: peaks since last read, 0..1+; read and cleared from the other thread
@@ -123,8 +124,8 @@ private:
     static float take(std::atomic<float>& peak) { return peak.exchange(0.0f, std::memory_order_relaxed); }
 
     float fs = 48000;
-    std::array<Channel, inputCount> channels{};
-    std::array<std::array<std::uint16_t, inputParamCount>, inputCount> inRaw{};
+    std::array<Channel, stripCount> channels{};
+    std::array<std::array<std::uint16_t, inputParamCount>, stripCount> inRaw{};
     std::array<std::uint16_t, delayParamCount> delayRaw{};
     std::array<std::uint16_t, reverbParamCount> reverbRaw{};
     std::array<std::uint16_t, masterParamCount> masterRaw{};
@@ -140,11 +141,11 @@ private:
     static constexpr int queueSize = 256;
     std::array<Change, queueSize> queue{};
     std::atomic<std::uint32_t> head{0}, tail{0};
-    std::array<std::atomic<float>, inputCount> inPeak{};
+    std::array<std::atomic<float>, stripCount> inPeak{};
     std::array<std::atomic<float>, outputCount> outPeak{};
     // work buffers
-    float direct[inputCount][maxBlock] = {};
-    float post_[inputCount][maxBlock] = {};
+    float direct[stripCount][maxBlock] = {};
+    float post_[stripCount][maxBlock] = {};
     float bus[8][maxBlock] = {};   ///< mainL, mainR, aux1, aux2, delayL, delayR, reverbL, reverbR
 };
 

@@ -12,8 +12,12 @@
 
 namespace gmix {
 
-inline constexpr int inputCount = 16;    ///< two 8x8 boards
-inline constexpr int outputCount = 16;
+inline constexpr int analogCount = 16;   ///< the analogue inputs and outputs: two 8x8 boards (one: 1 - 8 only)
+inline constexpr int usbCount = 16;      ///< the USB audio channels each way (to and from the core)
+/// The channel strips: analogue inputs 1 - 16, then the core's USB channels 1 - 16 (strip 16 + n).
+inline constexpr int stripCount = analogCount + usbCount;
+/// The outputs: analogue 1 - 16, then the USB channels to the core (output 16 + n).
+inline constexpr int outputCount = analogCount + usbCount;
 inline constexpr int sendCount = 4;      ///< delay, reverb, aux 1, aux 2
 
 enum class Curve : std::uint8_t { linear, log, toggle, choice };
@@ -26,11 +30,11 @@ struct ParamSpec {
 };
 
 // --- targets -------------------------------------------------------------------------------
-inline constexpr std::uint8_t targetInput = 0x00;    ///< + channel 0 - 15
+inline constexpr std::uint8_t targetInput = 0x00;    ///< + strip 0 - 31 (16 - 31: the USB channels)
 inline constexpr std::uint8_t targetDelay = 0x20;
 inline constexpr std::uint8_t targetReverb = 0x21;
 inline constexpr std::uint8_t targetMaster = 0x22;
-inline constexpr std::uint8_t targetOutput = 0x30;   ///< + output 0 - 15
+inline constexpr std::uint8_t targetOutput = 0x30;   ///< + output 0 - 31 (16 - 31: to the core over USB)
 
 // --- an input channel ----------------------------------------------------------------------
 enum InputParam : std::uint8_t {
@@ -100,31 +104,44 @@ inline constexpr ParamSpec masterParams[masterParamCount] = {
 };
 
 // --- an output: what it plays --------------------------------------------------------------
-/// Sources: the fixed ones, then each input before its fader (after the EQ and compressor),
-/// then each input after its fader (and mute).
+/// Sources: the fixed ones, then each strip as it comes in (untouched: what an audio interface
+/// records), each strip before its fader (after the invert, EQ and compressor), and each strip
+/// after its fader (and mute).
 enum Source : std::uint8_t {
     srcOff, srcMainL, srcMainR, srcAux1, srcAux2, srcDelayL, srcDelayR, srcReverbL, srcReverbR,
-    srcDirect,                              ///< + input: before the fader
-    srcPost = srcDirect + inputCount,       ///< + input: after the fader
-    sourceCount = srcPost + inputCount
+    srcRaw,                                 ///< + strip: as it comes in
+    srcDirect = srcRaw + stripCount,        ///< + strip: before the fader
+    srcPost = srcDirect + stripCount,       ///< + strip: after the fader
+    sourceCount = srcPost + stripCount
 };
 enum OutputParam : std::uint8_t { outSource, outGain, outputParamCount };
 inline constexpr ParamSpec outputParams[outputParamCount] = {
     {"SOURCE", 0, sourceCount - 1, srcOff, Curve::choice, ""},
     {"LEVEL", -60.0f, 12.0f, 0.0f, Curve::linear, "dB"},
 };
-/// What each output plays until told otherwise: the main mix, the two aux sends for outboard
-/// effects, the two returns, then inputs 1 - 8 before their faders as stems.
+/// What each output plays until told otherwise. Analogue: the main mix, the two aux sends for
+/// outboard effects, the two returns, then inputs 1 - 8 before their faders as stems. To the
+/// core over USB: analogue inputs 1 - 16 as they come in (the audio interface).
 inline constexpr std::uint8_t defaultSource[outputCount] = {
     srcMainL, srcMainR, srcAux1, srcAux2, srcReverbL, srcReverbR, srcDelayL, srcDelayR,
     srcDirect + 0, srcDirect + 1, srcDirect + 2, srcDirect + 3,
     srcDirect + 4, srcDirect + 5, srcDirect + 6, srcDirect + 7,
+    srcRaw + 0, srcRaw + 1, srcRaw + 2, srcRaw + 3, srcRaw + 4, srcRaw + 5, srcRaw + 6, srcRaw + 7,
+    srcRaw + 8, srcRaw + 9, srcRaw + 10, srcRaw + 11, srcRaw + 12, srcRaw + 13, srcRaw + 14, srcRaw + 15,
 };
+
+/// @brief Strip @p strip's default for @p p: the spec's, except that the core's USB channels
+///        come in as stereo pairs (odd ones left, even ones right) and have no PGA to set.
+inline float stripDefault(int strip, std::uint8_t p)
+{
+    if (strip >= analogCount && p == 1 /* inPan */) return (strip - analogCount) % 2 == 0 ? -1.0f : 1.0f;
+    return inputParams[p].def;
+}
 
 /// @brief The spec of parameter @p index of @p target, or nullptr if there is none.
 inline const ParamSpec* spec(std::uint8_t target, std::uint8_t index)
 {
-    if (target < targetInput + inputCount) return index < inputParamCount ? &inputParams[index] : nullptr;
+    if (target < targetInput + stripCount) return index < inputParamCount ? &inputParams[index] : nullptr;
     if (target == targetDelay) return index < delayParamCount ? &delayParams[index] : nullptr;
     if (target == targetReverb) return index < reverbParamCount ? &reverbParams[index] : nullptr;
     if (target == targetMaster) return index < masterParamCount ? &masterParams[index] : nullptr;

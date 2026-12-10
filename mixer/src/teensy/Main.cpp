@@ -1,11 +1,15 @@
 /// @file
-/// @brief Teensy 4.1 entry point: the groovecan mixer on two stacked 8x8 audio boards.
+/// @brief Teensy 4.1 entry point: the groovecan mixer on two stacked 8x8 audio boards, and a
+///        16 x 16 USB audio interface for the core.
 ///
-/// 16 inputs and 16 outputs over one TDM link (pins 7 out, 8 in, 20 LRCLK, 21 BCLK, 23 MCLK;
+/// 16 analogue inputs and outputs over one TDM link (pins 7 out, 8 in, 20 LRCLK, 21 BCLK, 23 MCLK;
 /// 22 resets the codecs; I2C on 18/19 reaches them through each board's PCA9546 mux). The board
-/// with the lower mux address carries channels 1 - 8. The mixer (Mixer.hpp) runs in the audio
-/// interrupt; settings arrive as SysEx over USB MIDI (Protocol.hpp), meters go back, and STORE
-/// keeps them in EEPROM for the next power-on. The delay's memory is PSRAM (10 s stereo).
+/// with the lower mux address carries channels 1 - 8; with one board, 9 - 16 are silent. USB
+/// audio (usbaudio/README.md): 16 channels from the core into strips 17 - 32, and outputs 17 - 32
+/// to the core - analogue inputs 1 - 16 as they come in, by default. The Teensy's audio clock is
+/// the master; the host follows it. The mixer (Mixer.hpp) runs in the audio interrupt; settings
+/// arrive as SysEx over USB MIDI (Protocol.hpp), meters go back, and STORE keeps them in EEPROM
+/// for the next power-on. The delay's memory is PSRAM (10 s stereo).
 // The corrected TDM objects first: they share their include guards with the stock ones in
 // Audio.h, so whichever comes first is the one built (the library's own examples do this)
 #include "output_tdmA.h"
@@ -37,28 +41,30 @@ constexpr std::size_t fallbackDelayFrames = 16384;                              
 /// right here, so the wings are wired as labelled.
 constexpr bool outputsInverted = true;
 
-/// @brief The mixer as an audio library object: 16 blocks in, 16 out.
+/// @brief The mixer as an audio library object: a block for each strip in, each output out.
 class MixerNode : public AudioStream {
 public:
-    MixerNode() : AudioStream(gmix::inputCount, queue) {}
+    MixerNode() : AudioStream(gmix::stripCount, queue) {}
     gmix::Mixer* mixer = nullptr;   ///< nothing is mixed until it is set (setup() fills it first)
     void update() override
     {
-        audio_block_t* in[gmix::inputCount];
-        for (int i = 0; i < gmix::inputCount; ++i) in[i] = receiveReadOnly(i);
+        audio_block_t* in[gmix::stripCount];
+        for (int i = 0; i < gmix::stripCount; ++i) in[i] = receiveReadOnly(i);
         if (mixer) {
-            for (int c = 0; c < gmix::inputCount; ++c)
+            for (int c = 0; c < gmix::stripCount; ++c)
                 for (int i = 0; i < AUDIO_BLOCK_SAMPLES; ++i) inF[c][i] = in[c] ? in[c]->data[i] * (1.0f / 32768.0f) : 0.0f;
-            const float* ip[gmix::inputCount];
+            const float* ip[gmix::stripCount];
             float* op[gmix::outputCount];
-            for (int c = 0; c < gmix::inputCount; ++c) ip[c] = inF[c];
+            for (int c = 0; c < gmix::stripCount; ++c) ip[c] = inF[c];
             for (int o = 0; o < gmix::outputCount; ++o) op[o] = outF[o];
             mixer->process(ip, op, AUDIO_BLOCK_SAMPLES);
             for (int o = 0; o < gmix::outputCount; ++o) {
                 audio_block_t* b = allocate();
                 if (!b) continue;
+                // the analogue outputs are put right (see outputsInverted); the USB ones are not inverted
+                const float scale = o < gmix::analogCount && outputsInverted ? -32768.0f : 32768.0f;
                 for (int i = 0; i < AUDIO_BLOCK_SAMPLES; ++i) {
-                    const float v = outF[o][i] * (outputsInverted ? -32768.0f : 32768.0f);
+                    const float v = outF[o][i] * scale;
                     b->data[i] = static_cast<int16_t>(v > 32767.0f ? 32767 : (v < -32768.0f ? -32768 : v));
                 }
                 transmit(b, o);
@@ -68,15 +74,17 @@ public:
         for (auto* b : in) if (b) release(b);
     }
 private:
-    audio_block_t* queue[gmix::inputCount];
-    float inF[gmix::inputCount][AUDIO_BLOCK_SAMPLES];
+    audio_block_t* queue[gmix::stripCount];
+    float inF[gmix::stripCount][AUDIO_BLOCK_SAMPLES];
     float outF[gmix::outputCount][AUDIO_BLOCK_SAMPLES];
 };
 
 AudioInputTDM_A tdmIn;
+AudioInputUSB usbIn;                      // the core's 16 channels
 MixerNode node;
 AudioOutputTDM_A tdmOut;
-AudioConnection* cords[gmix::inputCount + gmix::outputCount];
+AudioOutputUSB usbOut(gmix::usbCount);    // 16 channels to the core
+AudioConnection* cords[gmix::stripCount + gmix::outputCount];
 AudioControlTLV320AIC3104 aic(codecs, true, AICMODE_TDM, static_cast<long>(sampleRate));
 
 DMAMEM gmix::Mixer mixer;   // 200 KB (the reverb's lines): OCRAM
@@ -112,11 +120,11 @@ bool psramWorks()
 }
 
 // --- EEPROM: a magic word, then every parameter's 14-bit value in a fixed order --------------
-constexpr std::uint32_t eepromMagic = 0x474D3031;   // "GM01"
+constexpr std::uint32_t eepromMagic = 0x474D3032;   // "GM02": 32 strips and outputs
 
 template <typename F> void eachParam(F f)
 {
-    for (int ch = 0; ch < gmix::inputCount; ++ch)
+    for (int ch = 0; ch < gmix::stripCount; ++ch)
         for (int p = 0; p < gmix::inputParamCount; ++p) f(static_cast<std::uint8_t>(gmix::targetInput + ch), static_cast<std::uint8_t>(p));
     for (int p = 0; p < gmix::delayParamCount; ++p) f(gmix::targetDelay, static_cast<std::uint8_t>(p));
     for (int p = 0; p < gmix::reverbParamCount; ++p) f(gmix::targetReverb, static_cast<std::uint8_t>(p));
@@ -183,7 +191,7 @@ void setParam(std::uint8_t target, std::uint8_t index, int raw, bool echo)
 {
     if (!gmix::spec(target, index)) return;
     mixer.post(target, index, raw);
-    if (target < gmix::inputCount && index == gmix::inPga) {   // hardware: straight to the codec
+    if (target < gmix::analogCount && index == gmix::inPga) {   // hardware: straight to the codec
         // the mixer's copy changes at its next block; the codec reads the value posted
         const float db = gmix::toValue(gmix::inputParams[gmix::inPga], raw);
         aic.gain(db, static_cast<int8_t>(target & 1), static_cast<int8_t>(target / 2));
@@ -239,7 +247,8 @@ void setup()
     while (!Serial && millis() < 2000) {}
     if (CrashReport) Serial.print(CrashReport);
     Serial.println("setup: audio memory");
-    AudioMemory(64);   // 16 in + 16 out + the TDM drivers' own
+    // 32 strips in, 32 outputs, the TDM drivers' own, and the USB rings (a few blocks a channel each way)
+    AudioMemory(64 + gmix::usbCount * (USBAudioInInterface::ringRxBufferSize + USBAudioOutInterface::ringTxBufferSize));
 
     // the delay on PSRAM when there is some (a chip the core found at start-up)
     Serial.printf("setup: psram %u MB, testing\n", static_cast<unsigned>(external_psram_size));
@@ -283,11 +292,14 @@ void setup()
     }
     aic.volume(1.0f, CH_BOTH, AIC_ALL_CODECS);   // enable() leaves the DACs muted; levels are the mixer's
     aic.adcHPF(10);                               // DC out of the inputs (10 Hz)
-    for (int ch = 0; ch < gmix::inputCount; ++ch) applyPga(ch);
+    for (int ch = 0; ch < gmix::analogCount; ++ch) applyPga(ch);
 
     Serial.println("setup: audio connections");
-    for (int i = 0; i < gmix::inputCount; ++i) cords[i] = new AudioConnection(tdmIn, i, node, i);
-    for (int o = 0; o < gmix::outputCount; ++o) cords[gmix::inputCount + o] = new AudioConnection(node, o, tdmOut, o);
+    int cord = 0;
+    for (int i = 0; i < gmix::analogCount; ++i) cords[cord++] = new AudioConnection(tdmIn, i, node, i);
+    for (int i = 0; i < gmix::usbCount; ++i) cords[cord++] = new AudioConnection(usbIn, i, node, gmix::analogCount + i);
+    for (int o = 0; o < gmix::analogCount; ++o) cords[cord++] = new AudioConnection(node, o, tdmOut, o);
+    for (int o = 0; o < gmix::usbCount; ++o) cords[cord++] = new AudioConnection(node, gmix::analogCount + o, usbOut, o);
     node.mixer = &mixer;   // from here the interrupt mixes
 
     usbMIDI.setHandleSystemExclusive(onSysEx);
@@ -321,15 +333,17 @@ void loop()
     static elapsedMillis meterClock, statusClock;
     if (meterClock >= 33) {   // the meters, about 30 a second
         meterClock = 0;
-        float in[16], out[16], gr[16];
-        for (int i = 0; i < 16; ++i) { in[i] = mixer.inputPeak(i); out[i] = mixer.outputPeak(i); gr[i] = mixer.gainReduction(i); }
+        float in[gmix::stripCount], out[gmix::outputCount], gr[gmix::stripCount];
+        for (int i = 0; i < gmix::stripCount; ++i) { in[i] = mixer.inputPeak(i); gr[i] = mixer.gainReduction(i); }
+        for (int o = 0; o < gmix::outputCount; ++o) out[o] = mixer.outputPeak(o);
         std::uint8_t buf[gmix::proto::metersLength];
         sendSysEx(buf, gmix::proto::buildMeters(buf, in, out, gr));
     }
     if (statusClock >= 5000) {
         statusClock = 0;
-        Serial.printf("cpu %.1f%% max %.1f%%  blocks %d/%d  boards %d %s  i2c:%s\n", static_cast<double>(AudioProcessorUsage()),
-                      static_cast<double>(AudioProcessorUsageMax()), AudioMemoryUsage(), AudioMemoryUsageMax(), boards, initOk ? "ok" : "FAILED",
-                      i2cSeen[0] ? i2cSeen : " nothing");
+        Serial.printf("cpu %.1f%% max %.1f%%  blocks %d/%d  boards %d %s  i2c:%s  usb buffered: from the core %.0f, to it %.0f samples\n",
+                      static_cast<double>(AudioProcessorUsage()), static_cast<double>(AudioProcessorUsageMax()), AudioMemoryUsage(),
+                      AudioMemoryUsageMax(), boards, initOk ? "ok" : "FAILED", i2cSeen[0] ? i2cSeen : " nothing",
+                      static_cast<double>(usbIn.getBufferedSamplesSmooth()), static_cast<double>(usbOut.getBufferedSamplesSmooth()));
     }
 }

@@ -195,8 +195,9 @@ void Mixer::init(float fsIn, float* delayL, float* delayR, std::size_t delayFram
     fs = fsIn;
     delay.init(fs, delayL, delayR, delayFrames);
     reverb.init(fs);
-    for (int ch = 0; ch < inputCount; ++ch) {
-        for (int p = 0; p < inputParamCount; ++p) inRaw[ch][p] = static_cast<std::uint16_t>(toRaw(inputParams[p], inputParams[p].def));
+    for (int ch = 0; ch < stripCount; ++ch) {
+        for (int p = 0; p < inputParamCount; ++p)
+            inRaw[ch][p] = static_cast<std::uint16_t>(toRaw(inputParams[p], stripDefault(ch, static_cast<std::uint8_t>(p))));
         channels[ch] = Channel{};
         refreshChannel(ch);
         Channel& c = channels[ch];
@@ -231,7 +232,7 @@ bool Mixer::post(std::uint8_t target, std::uint8_t index, int rawValue)
 int Mixer::raw(std::uint8_t target, std::uint8_t index) const
 {
     if (!spec(target, index)) return 0;
-    if (target < targetInput + inputCount) return inRaw[target][index];
+    if (target < targetInput + stripCount) return inRaw[target][index];
     if (target == targetDelay) return delayRaw[index];
     if (target == targetReverb) return reverbRaw[index];
     if (target == targetMaster) return masterRaw[index];
@@ -242,7 +243,7 @@ void Mixer::apply(std::uint8_t target, std::uint8_t index, int rawValue)
 {
     if (!spec(target, index)) return;
     const auto v = static_cast<std::uint16_t>(std::clamp(rawValue, 0, rawMax));
-    if (target < targetInput + inputCount) { inRaw[target][index] = v; refreshChannel(target); return; }
+    if (target < targetInput + stripCount) { inRaw[target][index] = v; refreshChannel(target); return; }
     if (target == targetDelay) delayRaw[index] = v;
     else if (target == targetReverb) reverbRaw[index] = v;
     else if (target == targetMaster) masterRaw[index] = v;
@@ -308,7 +309,7 @@ void Mixer::process(const float* const* in, float* const* out, int frames)
     for (auto& b : bus) std::fill(b, b + frames, 0.0f);
     const float ramp = frames > 0 ? 1.0f / static_cast<float>(frames) : 0.0f;
 
-    for (int ch = 0; ch < inputCount; ++ch) {
+    for (int ch = 0; ch < stripCount; ++ch) {
         Channel& c = channels[ch];
         const float* x = in[ch];
         float* d = direct[ch];
@@ -381,8 +382,9 @@ void Mixer::process(const float* const* in, float* const* out, int frames)
         const int src = outSourceOf[o];
         const float* from = nullptr;
         if (src >= srcMainL && src <= srcReverbR) from = bus[src - srcMainL];
-        else if (src >= srcDirect && src < srcDirect + inputCount) from = direct[src - srcDirect];
-        else if (src >= srcPost && src < srcPost + inputCount) from = post_[src - srcPost];
+        else if (src >= srcRaw && src < srcRaw + stripCount) from = in[src - srcRaw];
+        else if (src >= srcDirect && src < srcDirect + stripCount) from = direct[src - srcDirect];
+        else if (src >= srcPost && src < srcPost + stripCount) from = post_[src - srcPost];
         float* y = out[o];
         float peak = 0.0f;
         if (!from) { std::fill(y, y + frames, 0.0f); }

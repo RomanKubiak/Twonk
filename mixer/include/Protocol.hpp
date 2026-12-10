@@ -6,7 +6,7 @@
 /// | command | way | after it | |
 /// |---|---|---|---|
 /// | 01 set | both | target, index, value hi 7, value lo 7 | a parameter (MixerSpec.hpp); the mixer echoes it |
-/// | 02 meters | mixer to core | 16 input, 16 output, 16 gain reduction, 7 bits each | about 30 a second |
+/// | 02 meters | mixer to core | 32 strip, 32 output, 32 gain reduction, 7 bits each | about 30 a second |
 /// | 03 dump | core to mixer | | every parameter back as sets, then a status |
 /// | 04 status | mixer to core | version, boards, kHz, CPU %, PSRAM MB, stored | |
 /// | 05 store | core to mixer | | keep the settings (EEPROM); they come back at power-on |
@@ -25,8 +25,8 @@ namespace gmix::proto {
 
 inline constexpr std::uint8_t id[3] = {0x7D, 0x67, 0x6D};
 enum Command : std::uint8_t { set = 1, meters = 2, dump = 3, status = 4, store = 5, hello = 6 };
-inline constexpr std::uint8_t version = 1;
-inline constexpr std::size_t metersLength = 5 + 3 * 16 + 1;
+inline constexpr std::uint8_t version = 2;   ///< 2: 32 strips and outputs (the USB channels)
+inline constexpr std::size_t metersLength = 5 + stripCount + outputCount + stripCount + 1;
 
 struct Message {
     Command command{};
@@ -92,9 +92,9 @@ inline std::uint8_t reductionByte(float db) { const float q = -db * 4.0f; return
 inline std::size_t buildMeters(std::uint8_t* out, const float* inPeaks, const float* outPeaks, const float* reductionDb)
 {
     std::size_t n = head(out, meters);
-    for (int i = 0; i < 16; ++i) out[n++] = peakByte(inPeaks[i]);
-    for (int i = 0; i < 16; ++i) out[n++] = peakByte(outPeaks[i]);
-    for (int i = 0; i < 16; ++i) out[n++] = reductionByte(reductionDb[i]);
+    for (int i = 0; i < stripCount; ++i) out[n++] = peakByte(inPeaks[i]);
+    for (int i = 0; i < outputCount; ++i) out[n++] = peakByte(outPeaks[i]);
+    for (int i = 0; i < stripCount; ++i) out[n++] = reductionByte(reductionDb[i]);
     out[n++] = 0xF7;
     return n;
 }

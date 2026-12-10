@@ -23,14 +23,14 @@ constexpr int block = 128;
 struct Rig {
     std::unique_ptr<Mixer> m = std::make_unique<Mixer>();
     std::vector<float> dl = std::vector<float>(fs * 2), dr = std::vector<float>(fs * 2);
-    float in[inputCount][block] = {};
+    float in[stripCount][block] = {};
     float out[outputCount][block] = {};
     Rig() { m->init(fs, dl.data(), dr.data(), dl.size()); }
     void run()
     {
-        const float* ip[inputCount];
+        const float* ip[stripCount];
         float* op[outputCount];
-        for (int i = 0; i < inputCount; ++i) ip[i] = in[i];
+        for (int i = 0; i < stripCount; ++i) ip[i] = in[i];
         for (int o = 0; o < outputCount; ++o) op[o] = out[o];
         m->process(ip, op, block);
     }
@@ -48,7 +48,7 @@ int main()
         ck("log curve: the ends are the range", std::fabs(toValue(f, 0) - 150.0f) < 0.01f && std::fabs(toValue(f, rawMax) - 8000.0f) < 1.0f);
         ck("log curve: 1 kHz goes there and back", std::fabs(toValue(f, toRaw(f, 1000.0f)) - 1000.0f) < 1.0f);
         ck("toggle: high half is on", toValue(inputParams[inMute], 9000) == 1.0f && toValue(inputParams[inMute], 100) == 0.0f);
-        ck("choice: source 9 (input 1 direct) round trips", toValue(outputParams[outSource], toRaw(outputParams[outSource], srcDirect)) == srcDirect);
+        ck("choice: every source round trips", [] { for (int s = 0; s < sourceCount; ++s) if (toValue(outputParams[outSource], toRaw(outputParams[outSource], s)) != s) return false; return true; }() && toValue(outputParams[outSource], toRaw(outputParams[outSource], srcDirect)) == srcDirect);
         ck("-60 dB is silence", dbToGain(-60.0f) == 0.0f && std::fabs(dbToGain(0.0f) - 1.0f) < 1e-6f);
     }
 
@@ -170,7 +170,7 @@ int main()
     // --- everything up at once stays finite ---------------------------------------------------
     {
         Rig r;
-        for (int ch = 0; ch < inputCount; ++ch) { r.set(ch, inSendDelay, 0.0f); r.set(ch, inSendReverb, 0.0f); r.set(ch, inGain, 12.0f); }
+        for (int ch = 0; ch < stripCount; ++ch) { r.set(ch, inSendDelay, 0.0f); r.set(ch, inSendReverb, 0.0f); r.set(ch, inGain, 12.0f); }
         r.set(targetDelay, dlFeedback, 0.95f);
         r.set(targetDelay, dlToReverb, 0.0f);
         r.set(targetReverb, rvDecay, 20.0f);
@@ -181,22 +181,49 @@ int main()
             r.run();
             for (auto& o : r.out) for (float y : o) finite = finite && std::isfinite(y) && std::fabs(y) < 1e4f;
         }
-        ck("16 loud inputs, 95% delay feedback, 20 s reverb: no blow-up", finite);
+        ck("32 loud strips, 95% delay feedback, 20 s reverb: no blow-up", finite);
+    }
+
+    // --- the audio interface: the core's 16 USB channels each way ------------------------------
+    {
+        Rig r;
+        r.set(targetInput + 2, inGain, -60.0f);   // input 3: fader down, inverted, EQ on, muted
+        r.set(targetInput + 2, inInvert, 1.0f);
+        r.set(targetInput + 2, inEqOn, 1.0f);
+        r.set(targetInput + 2, inLowGain, 12.0f);
+        r.set(targetInput + 2, inMute, 1.0f);
+        r.steady(2, 0.25f);
+        ck("USB out 3 records input 3 as it comes in (fader, mute, invert, EQ aside)", std::fabs(r.out[analogCount + 2][block - 1] - 0.25f) < 1e-6f);
+        ck("...and it is not in the main mix", std::fabs(r.out[0][block - 1]) < 1e-6f);
+        bool all = true;
+        for (int o = 0; o < usbCount; ++o) all = all && defaultSource[analogCount + o] == srcRaw + o;
+        ck("every USB out records the analogue input of its number", all);
+    }
+    {
+        Rig r;
+        r.steady(analogCount + 0, 0.5f);   // USB 1 (the core's left)
+        ck("USB in 1 reaches the main mix left only", std::fabs(r.out[0][block - 1] - 0.5f) < 1e-3f && std::fabs(r.out[1][block - 1]) < 1e-3f);
+        for (float& x : r.in[analogCount]) x = 0.0f;
+        r.steady(analogCount + 1, 0.5f);   // USB 2 (the core's right)
+        ck("USB in 2 reaches it right only", std::fabs(r.out[1][block - 1] - 0.5f) < 1e-3f && std::fabs(r.out[0][block - 1]) < 1e-3f);
+        r.set(targetOutput + 5, outSource, static_cast<float>(srcRaw + analogCount + 1));
+        r.steady(analogCount + 1, 0.5f);
+        ck("an analogue output can play a USB channel untouched", std::fabs(r.out[5][block - 1] - 0.5f) < 1e-6f);
     }
 
     // --- the SysEx ----------------------------------------------------------------------------
     {
-        std::uint8_t buf[64];
+        std::uint8_t buf[proto::metersLength + 16];
         const std::size_t n = proto::buildSet(buf, targetReverb, rvDecay, 12345);
         proto::Message m;
         ck("set: built and read back", n == 10 && proto::parse(buf, n, m) && m.command == proto::set && m.target == targetReverb &&
                                             m.index == rvDecay && m.raw == 12345);
         ck("set: every byte after F0 is 7-bit", [&] { for (std::size_t i = 1; i + 1 < n; ++i) if (buf[i] & 0x80) return false; return true; }());
-        float a[16] = {}, b[16] = {}, c[16] = {};
+        float a[stripCount] = {}, b[outputCount] = {}, c[stripCount] = {};
         a[0] = 1.0f;
         c[3] = -6.0f;
         const std::size_t mn = proto::buildMeters(buf, a, b, c);
-        ck("meters: the length, 0 dB and 6 dB of reduction", mn == proto::metersLength && std::fabs(proto::peakDb(buf[5]) - 0.0f) < 0.6f && buf[5 + 32 + 3] == 24);
+        ck("meters: the length, 0 dB and 6 dB of reduction", mn == proto::metersLength && std::fabs(proto::peakDb(buf[5]) - 0.0f) < 0.6f && buf[5 + stripCount + outputCount + 3] == 24);
         proto::Status s;
         s.boards = 2; s.kHz = 44; s.psramMb = 16;
         const std::size_t sn = proto::buildStatus(buf, s);

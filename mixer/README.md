@@ -3,14 +3,24 @@
 A 16-in, 16-out mixer and effects unit for the hardware synths (Oddy, the Evolvers, XIAO, the
 Prophet VS to come), on a **Teensy 4.1 with PSRAM** and **two stacked 8x8 audio boards**
 ([palmerr23/Teensy8x8AudioBoard](https://github.com/palmerr23/Teensy8x8AudioBoard), four
-TLV320AIC3104 codecs each). It is not a USB audio interface. Its outputs go into the Tascam as
-analogue, so the core keeps one audio clock. The core sets it over USB MIDI.
+TLV320AIC3104 codecs each), and a **16 x 16 USB audio interface** for the core (UAC2, the card
+"groovecan mixer"). The core sets it over USB MIDI.
 
-| per input | EQ (low shelf, mid peak, high shelf), compressor, invert, fader, pan, mute, solo, PGA (the codec's analogue gain), four sends (delay, reverb, aux 1, aux 2; before or after the fader) |
+The interface runs on the Teensy's own audio clock, next to the Tascam's: the core keeps the
+Tascam as its clock and resamples the mixer's channels to it. A second unit like this one (its
+own Teensy and two boards) is a second card, resampled the same way, so the two need no clock
+line between them.
+
+| over USB | |
+|---|---|
+| from the core | 16 channels into strips 17 - 32: full channel strips (EQ, compressor, fader, pan, sends), into the main mix as stereo pairs by default |
+| to the core | outputs 17 - 32: analogue inputs 1 - 16 as they come in (before invert, EQ, compressor, fader) by default; any source can be routed there |
+
+| per strip | EQ (low shelf, mid peak, high shelf), compressor, invert, fader, pan, mute, solo, PGA (the codec's analogue gain), four sends (delay, reverb, aux 1, aux 2; before or after the fader) |
 |---|---|
 | buses | stereo delay (10 s in PSRAM, ping-pong, damping, feedback into the reverb), reverb (eight-line FDN), aux 1 and 2 for outboard effects |
-| outputs | each plays any of: main L/R, aux 1/2, the delay or reverb returns, any input before or after its fader |
-| default outputs | 1-2 main, 3-4 aux sends, 5-6 reverb, 7-8 delay, 9-16 inputs 1-8 before their faders (stems) |
+| outputs | each plays any of: main L/R, aux 1/2, the delay or reverb returns, any strip as it comes in, before or after its fader |
+| default outputs | 1-2 main, 3-4 aux sends, 5-6 reverb, 7-8 delay, 9-16 inputs 1-8 before their faders (stems); USB 1-16 analogue inputs 1-16 as they come in |
 
 ## Preparing the two boards
 
@@ -76,6 +86,10 @@ mixer/build.sh upload [ENV]                     # flash a Teensy attached here
 mixer/build.sh upload-on atom@groovecan [ENV]   # build here, flash the Teensy on the core
 ```
 
+The firmware builds on the Teensy platform 5.0.0 (Teensyduino 1.59) with the multichannel USB
+audio core files in [usbaudio/](usbaudio/README.md), laid over a copy of the framework's core at
+build time; the installed framework is left alone, and the other projects keep their platform.
+
 Bring the boards up at 44.1 kHz first. `teensy41_48k` matches the Evolver's rate, but the
 codec library's author lists 48 kHz as implemented and untested. The mixer runs at either.
 
@@ -95,9 +109,9 @@ CC 10 (pan), CC 91 (reverb send) and CC 93 (delay send).
 
 ## Memory
 
-As built (2026-12-03): RAM2 393 KB (the reverb's lines, the work buffers, a short delay used
-when there's no PSRAM), 131 KB free. PSRAM: 3.84 MB for the 10 s stereo delay. Without PSRAM
-the delay is 0.34 s.
+As built (2026-12-10, 32 strips and the USB channels): RAM2 448 KB (the reverb's lines, the
+work buffers, a short delay used when there's no PSRAM), 76 KB free. PSRAM: 3.84 MB for the
+10 s stereo delay. Without PSRAM the delay is 0.34 s.
 
 This 4.1's **second PSRAM chip is faulty**. The delay fits on the first chip (a
 `static_assert` keeps it below 8 MB) and is tested at power-on: if the test fails, the short
