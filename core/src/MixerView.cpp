@@ -74,10 +74,20 @@ TrackPalette inputPalette()
     return p;
 }
 
+/// @brief A channel of the groovecan mixer: its green, apart from the interface's.
+TrackPalette mxrPalette()
+{
+    TrackPalette p;
+    p.header = IM_COL32(74, 118, 70, 255);
+    p.headerText = IM_COL32(250, 250, 250, 255);
+    p.on = IM_COL32(74, 118, 70, 255);
+    return p;
+}
+
 /// @brief "IN 1", or "IN 1-2" for a linked pair: an input strip's name, by its first channel.
 std::string inputName(int track, const Engine& engine)
 {
-    const int c = track - ChannelMixer::inputTrack(0);
+    const int c = ChannelMixer::inputOf(track);
     bool stereo = false;
     engine.inputStrip(c, stereo);
     return ChannelMixer::inputStripName(c, stereo);
@@ -212,9 +222,9 @@ void MixerView::draw(ImVec2 pos, ImVec2 size)
     const float height = size.y - 2.0f * pad;
     const float stripHeight = height - widgets::ScrollStyle().width - Theme::px(4.0f);
     // the sampler's tracks, then the drum synth's, each in the order of its screen
-    // the audio inputs first: a strip per channel, or per linked pair
+    // the audio inputs first, then the groovecan mixer's channels: a strip per channel, or per linked pair
     std::vector<int> shown;
-    for (int c = 0; c < ChannelMixer::inputTracks; ++c) {
+    for (int c = 0; c < ChannelMixer::inputStrips; ++c) {
         bool stereo = false;
         if (engine.inputStrip(c, stereo)) shown.push_back(ChannelMixer::inputTrack(c));
     }
@@ -367,7 +377,7 @@ void MixerView::drawStrip(int track, ImVec2 pos, ImVec2 size, float dt)
     const bool isChip = ChannelMixer::isChipTrack(track);
     const bool isInput = ChannelMixer::isInputTrack(track);
     const bool isDrone = ChannelMixer::isDroneTrack(track);
-    const TrackPalette& palette = isDrone || ChannelMixer::isProOneTrack(track) || ChannelMixer::isMc202Track(track) || ChannelMixer::isPartialsTrack(track) || ChannelMixer::isWaspTrack(track) ? dronePalette() : isInput ? inputPalette() : isChip ? chipPalette() : isLoop ? loopPalette() : ChannelMixer::isTb303Track(track) ? tb303Palette() : preset ? preset->palette : sound ? sound->palette : defaults;
+    const TrackPalette& palette = isDrone || ChannelMixer::isProOneTrack(track) || ChannelMixer::isMc202Track(track) || ChannelMixer::isPartialsTrack(track) || ChannelMixer::isWaspTrack(track) ? dronePalette() : ChannelMixer::isMxrTrack(track) ? mxrPalette() : isInput ? inputPalette() : isChip ? chipPalette() : isLoop ? loopPalette() : ChannelMixer::isTb303Track(track) ? tb303Palette() : preset ? preset->palette : sound ? sound->palette : defaults;
     const bool isTb303 = ChannelMixer::isTb303Track(track);
     std::string name = isChip ? std::string(chip::typeName(engine.chips().type(track - ChannelMixer::chipTrack(0))))
                      : isInput ? inputName(track, engine)
@@ -573,7 +583,7 @@ void MixerView::drawConsoleStrip(int track, ImVec2 pos, float width, float heigh
     const bool isChip = ChannelMixer::isChipTrack(track);
     const bool isInput = ChannelMixer::isInputTrack(track);
     const bool isDrone = ChannelMixer::isDroneTrack(track);
-    const TrackPalette& palette = isDrone || ChannelMixer::isProOneTrack(track) || ChannelMixer::isMc202Track(track) || ChannelMixer::isPartialsTrack(track) || ChannelMixer::isWaspTrack(track) ? dronePalette() : isInput ? inputPalette() : isChip ? chipPalette() : isLoop ? loopPalette() : ChannelMixer::isTb303Track(track) ? tb303Palette() : preset ? preset->palette : sound ? sound->palette : defaults;
+    const TrackPalette& palette = isDrone || ChannelMixer::isProOneTrack(track) || ChannelMixer::isMc202Track(track) || ChannelMixer::isPartialsTrack(track) || ChannelMixer::isWaspTrack(track) ? dronePalette() : ChannelMixer::isMxrTrack(track) ? mxrPalette() : isInput ? inputPalette() : isChip ? chipPalette() : isLoop ? loopPalette() : ChannelMixer::isTb303Track(track) ? tb303Palette() : preset ? preset->palette : sound ? sound->palette : defaults;
     const bool isTb303 = ChannelMixer::isTb303Track(track);
     std::string name = isChip ? std::string(chip::typeName(engine.chips().type(track - ChannelMixer::chipTrack(0))))
                      : isInput ? inputName(track, engine)

@@ -364,8 +364,8 @@ private:
                             [this](int t) {   // a linked input pair: "IN 7-8", as the mixer names it
                                 if (!ChannelMixer::isInputTrack(t)) return ChannelMixer::trackName(t);
                                 bool stereo = false;
-                                engine.inputStrip(t - ChannelMixer::inputTrack(0), stereo);
-                                return ChannelMixer::inputStripName(t - ChannelMixer::inputTrack(0), stereo);
+                                engine.inputStrip(ChannelMixer::inputOf(t), stereo);
+                                return ChannelMixer::inputStripName(ChannelMixer::inputOf(t), stereo);
                             }};   ///< The ROUTING screen.
     EvolverLink evolverLink;      ///< SysEx to and from the Evolvers (the Teensy's two, two external).
     EvolverView evolverView;      ///< The EVO screen: the Mono Evolver's panel.

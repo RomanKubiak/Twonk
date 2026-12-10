@@ -5,6 +5,7 @@
 #include "ChannelMixer.hpp"
 #include "Effects.hpp"
 #include "MidiNames.hpp"
+#include "MixerLink.hpp"
 #include "DrumSynth.hpp"
 #include "Sequencer.hpp"
 #include "Tb303.hpp"
@@ -263,7 +264,10 @@ struct Engine::Impl {
     LevelMeter outputMeter;                 ///< Levels of the mixdown.
     LoudnessMeter outputLoudness;           ///< Loudness of the mixdown.
     LevelMeter inputMeter;                  ///< Levels of the input.
-    std::atomic<unsigned> inputLinks{0xFFu};   ///< linked input pairs: stereo strips (all, to start)
+    std::atomic<unsigned> inputLinks{0xFFFFu};   ///< linked input pairs: stereo strips (all, to start)
+    MixerLink link;                              ///< the groovecan mixer's sixteen channels each way
+    std::vector<float> linkOut = std::vector<float>(8192 * MixerLink::channels, 0.0f);   ///< this block's, to it
+    std::atomic<int> mixerMaster{-1};            ///< its pair the master goes to as well
     LoudnessMeter inputLoudness;            ///< Loudness of the input.
     std::vector<ma_device_info> playbackInfos;  ///< Last enumerated playback devices (stable ids).
     Engine::Config requested;               ///< Config the stream was opened with (for reopen).
@@ -527,6 +531,14 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
             std::copy_n(b, n, impl->loopRight.data());
             impl->mixer.addTrack(ChannelMixer::inputTrack(c), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
         }
+        if (impl->link.pull(n))   // and the groovecan mixer's, while it is linked
+            for (int c = 0; c < MixerLink::channels; ++c) {
+                bool stereo = false;
+                if (!ChannelMixer::inputStrip(c, MixerLink::channels, links >> 8, stereo)) continue;
+                std::copy_n(impl->link.input(c), n, impl->loopLeft.data());
+                std::copy_n(impl->link.input(stereo ? c + 1 : c), n, impl->loopRight.data());
+                impl->mixer.addTrack(ChannelMixer::mxrTrack(c), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
+            }
     }
     clock.lap(9);  // input strips
     impl->mixer.endBlock(out, frameCount, channels);    // the send buses
@@ -589,6 +601,22 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
             const float was = impl->outPeak[c].load(std::memory_order_relaxed);
             impl->outPeak[c].store(std::max(pk, was * 0.96f), std::memory_order_relaxed);
         }
+    }
+    // and to the groovecan mixer: what is patched to its channels, and the master where it goes
+    if (impl->link.linked()) {
+        constexpr std::size_t lc = MixerLink::channels;
+        static_assert(MixerLink::channels == ChannelMixer::mxrOutputs && MixerLink::channels == ChannelMixer::mxrTracks);
+        const ma_uint32 f = std::min<ma_uint32>(frameCount, static_cast<ma_uint32>(impl->linkOut.size() / lc));
+        if (const float* direct = impl->mixer.mxrOut()) std::copy_n(direct, f * lc, impl->linkOut.begin());
+        else std::fill_n(impl->linkOut.begin(), f * lc, 0.0f);
+        if (const int pair = impl->mixerMaster.load(std::memory_order_relaxed); pair >= 0 && static_cast<std::size_t>(pair) < lc / 2) {
+            const std::size_t l = static_cast<std::size_t>(pair) * 2;
+            for (ma_uint32 i = 0; i < f; ++i) {
+                impl->linkOut[i * lc + l] += out[i * 2];
+                impl->linkOut[i * lc + l + 1] += out[i * 2 + 1];
+            }
+        }
+        impl->link.push(impl->linkOut.data(), f);
     }
     clock.framesSeen.fetch_add(frameCount, std::memory_order_relaxed);
     impl->frames.fetch_add(frameCount, std::memory_order_relaxed);
@@ -748,9 +776,11 @@ double Engine::outputLatencySeconds() const { return impl->outputLatency.load(st
 ///        never the main interface: with the effects stick unplugged nothing clocks it, so a
 ///        stream on it stalls - and the engine waiting on it froze the whole UI. ExternalFx
 ///        opens it itself, only while a STARDUST insert uses it.
+///        Nor is the groovecan mixer's card, which MixerLink runs.
 static bool isGadget(const ma_device_info& info)
 {
-    return std::strstr(info.name, "_Gadget") != nullptr;   // UAC2_Gadget or UAC1_Gadget
+    return std::strstr(info.name, "_Gadget") != nullptr   // UAC2_Gadget or UAC1_Gadget
+        || MixerLink::isMixerCard(info.name);
 }
 
 /// @brief Open a device on the card itself (ALSA hw: rather than the shared dmix / dsnoop,
@@ -876,6 +906,7 @@ bool Engine::start(const Config& config)
     }
 
     running = true;
+    impl->link.setEngineRate(activeSampleRate);
     std::printf("engine: audio %u Hz, %u ch (miniaudio ALSA), period %u frames x %u (%.1f ms)\n", activeSampleRate, activeChannels,
                 impl->device.playback.internalPeriodSizeInFrames, impl->device.playback.internalPeriods,
                 1000.0 * impl->device.playback.internalPeriodSizeInFrames * impl->device.playback.internalPeriods / std::max(1u, activeSampleRate));
@@ -893,6 +924,7 @@ void Engine::stop()
         ma_device_uninit(&impl->device);
         impl->deviceReady = false;
     }
+    impl->link.stop();
     if (impl->contextReady) {
         ma_context_uninit(&impl->context);
         impl->contextReady = false;
@@ -1212,8 +1244,13 @@ void Engine::setMasterTap(int slot, MasterTap* tap)
 void Engine::setInputLinks(unsigned links) { impl->inputLinks.store(links, std::memory_order_relaxed); }
 unsigned Engine::inputLinks() const { return impl->inputLinks.load(std::memory_order_relaxed); }
 int Engine::inputChannels() const { return running && impl->captureReady ? impl->mixer.inputChannels() : 0; }
+bool Engine::mixerLinked() const { return impl->link.linked(); }
+std::string Engine::mixerStatus() const { return impl->link.status(); }
+void Engine::setMixerMaster(int pair) { impl->mixerMaster.store(pair, std::memory_order_relaxed); }
 bool Engine::inputStrip(int channel, bool& stereo) const
 {
+    if (channel >= ChannelMixer::inputTracks)   // the groovecan mixer's
+        return ChannelMixer::inputStrip(channel - ChannelMixer::inputTracks, running && impl->link.linked() ? MixerLink::channels : 0, inputLinks() >> 8, stereo);
     return ChannelMixer::inputStrip(channel, inputChannels(), inputLinks(), stereo);
 }
 
@@ -1361,6 +1398,7 @@ bool Engine::setAudioDevice(int index)
         std::fprintf(stderr, "engine: setAudioDevice start failed\n");
         return false;
     }
+    impl->link.setEngineRate(activeSampleRate);
     impl->playbackCard = index >= 0 ? impl->playbackInfos[static_cast<std::size_t>(index)].name : std::string(impl->device.playback.name);
     impl->openCapture(activeSampleRate);
     impl->audioIndex = index;

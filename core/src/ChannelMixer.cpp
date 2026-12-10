@@ -83,10 +83,28 @@ struct ChannelMixer::Impl {
     std::array<std::atomic<int>, busCount> busOut{};
     std::vector<float> direct = std::vector<float>(scratchFrames * maxOutputs, 0.0f);
     bool directUsed = false, directClear = true;
+    std::vector<float> mxr = std::vector<float>(scratchFrames * mxrOutputs, 0.0f);   ///< the groovecan mixer's
+    bool mxrUsed = false;
+    unsigned int mxrFrames = 0;   ///< how much of it the last use filled
     void toDirect(int code, const float* l, const float* r, unsigned int n)
     {
         if (code <= 0 || code >= outCodes) return;
         n = std::min(n, blockFrames);
+        if (code >= mxrCode) {
+            mxrUsed = true;
+            mxrFrames = std::max(mxrFrames, n);
+            if (code < mxrPairCode) {   // one channel
+                const std::size_t ch = static_cast<std::size_t>(code - mxrCode);
+                for (unsigned int i = 0; i < n; ++i) mxr[i * mxrOutputs + ch] += 0.5f * (l[i] + r[i]);
+            } else {                    // a pair
+                const std::size_t ch = static_cast<std::size_t>((code - mxrPairCode) * 2);
+                for (unsigned int i = 0; i < n; ++i) {
+                    mxr[i * mxrOutputs + ch] += l[i];
+                    mxr[i * mxrOutputs + ch + 1] += r[i];
+                }
+            }
+            return;
+        }
         directUsed = true;
         if (code <= maxOutputs) {   // one output, the two sides summed
             const std::size_t ch = static_cast<std::size_t>(code - 1);
@@ -151,6 +169,7 @@ std::string ChannelMixer::trackName(int track)
     if (kind == "loop") return "LOOP " + n;
     if (kind == "chip") return "CHIP " + n;
     if (kind == "in") return "IN " + n;
+    if (kind == "mxr") return "MXR " + n;
     if (kind == "proone") return "PRO1-" + n;
     if (kind == "mc202") return "MC-202";
     if (kind == "partials") return "PARTIALS";
@@ -332,6 +351,11 @@ void ChannelMixer::beginBlock(unsigned int frames)
         std::fill_n(impl->direct.begin(), static_cast<std::size_t>(scratchFrames) * maxOutputs, 0.0f);
         impl->directUsed = false;
         impl->directClear = false;
+    }
+    if (impl->mxrUsed) {
+        std::fill_n(impl->mxr.begin(), static_cast<std::size_t>(impl->mxrFrames) * mxrOutputs, 0.0f);
+        impl->mxrUsed = false;
+        impl->mxrFrames = 0;
     }
     for (int b = 0; b < busCount; ++b) {
         std::fill_n(impl->busLeft[static_cast<std::size_t>(b)].begin(), impl->blockFrames, 0.0f);
@@ -516,10 +540,15 @@ const float* ChannelMixer::captureRight() const { return impl->captureR.data(); 
 
 const float* ChannelMixer::directOut() const { return impl->directUsed ? impl->direct.data() : nullptr; }
 
+const float* ChannelMixer::mxrOut() const { return impl->mxrUsed ? impl->mxr.data() : nullptr; }
+
 const char* ChannelMixer::outName(int code)
 {
     static const char* names[outCodes] = {"MASTER", "OUT 1", "OUT 2", "OUT 3", "OUT 4", "OUT 5", "OUT 6", "OUT 7", "OUT 8",
-                                          "OUT 1/2", "OUT 3/4", "OUT 5/6", "OUT 7/8"};
+                                          "OUT 1/2", "OUT 3/4", "OUT 5/6", "OUT 7/8",
+                                          "MXR 1", "MXR 2", "MXR 3", "MXR 4", "MXR 5", "MXR 6", "MXR 7", "MXR 8",
+                                          "MXR 9", "MXR 10", "MXR 11", "MXR 12", "MXR 13", "MXR 14", "MXR 15", "MXR 16",
+                                          "MXR 1/2", "MXR 3/4", "MXR 5/6", "MXR 7/8", "MXR 9/10", "MXR 11/12", "MXR 13/14", "MXR 15/16"};
     return names[std::clamp(code, 0, outCodes - 1)];
 }
 

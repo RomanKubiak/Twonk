@@ -25,6 +25,8 @@ enum Kind : int {
     kHw,           ///< the hardware mix's L (0) or R (1)
     kOutPair,      ///< an output pair's stereo jack (index: 0 - 3)
     kOutSingle,    ///< one output (index: 0 - 7)
+    kMxrPair,      ///< a pair of the groovecan mixer's channels (index: 0 - 7)
+    kMxrSingle,    ///< one of them (index: 0 - 15)
     kMidiExt,      ///< a MIDI input port (name)
     kMidiSource,   ///< a sequencing source (name: its parameter's prefix, "track.3.midi")
     kMidiDest,     ///< a MIDI destination (index: the hub's)
@@ -133,6 +135,7 @@ void RoutingView::tap(const Jack& j)
         if (Parameter* out = p(owner + ".out")) out->set(0.0f);   // back to the MASTER
         break;
     }
+    case kMain: if (Parameter* q = p("out.mixermaster")) q->set(0.0f); break;   // off the groovecan mixer
     case kMidiExt: thru.patch(j.name, 0); break;
     case kMidiSource: if (Parameter* d = p(j.name + ".dest")) d->set(0.0f); break;
     default: break;
@@ -149,11 +152,15 @@ void RoutingView::drop(const Jack& from, const Jack& to)
         if (to.kind == kMasterIn) out->set(0.0f);
         else if (to.kind == kOutSingle) out->set(static_cast<float>(1 + to.index));
         else if (to.kind == kOutPair) out->set(static_cast<float>(1 + ChannelMixer::maxOutputs + to.index));
+        else if (to.kind == kMxrSingle) out->set(static_cast<float>(ChannelMixer::mxrCode + to.index));
+        else if (to.kind == kMxrPair) out->set(static_cast<float>(ChannelMixer::mxrPairCode + to.index));
         break;
     }
     case kMain:
         if (to.kind == kOutPair)
             if (Parameter* q = p("out.main")) q->set(static_cast<float>(to.index));
+        if (to.kind == kMxrPair)   // on the groovecan mixer as well
+            if (Parameter* q = p("out.mixermaster")) q->set(static_cast<float>(1 + to.index));
         break;
     case kHw:
         if (to.kind == kOutSingle)
@@ -185,7 +192,30 @@ void RoutingView::drawAudio(ImVec2 pos, ImVec2 size)
     Parameter* phonesP = p("out.phonesmaster");
     const int mainPair = mainP ? mainP->intValue() : 0;
     const bool phonesMaster = phonesP && phonesP->boolValue();
-    const float pairH = (size.y - 3.0f * gap) / 4.0f;
+    // the groovecan mixer's channels from the core, below the interface's outputs while it is linked
+    const bool mxrHere = engine && engine->mixerLinked();
+    const float mxrH = mxrHere ? Theme::px(190) : 0.0f;
+    const float pairH = (size.y - mxrH - (mxrHere ? 4.0f : 3.0f) * gap) / 4.0f;
+    ImVec2 mxrPairAt[ChannelMixer::mxrOutputs / 2], mxrSingleAt[ChannelMixer::mxrOutputs];
+    if (mxrHere) {
+        const float y0 = pos.y + size.y - mxrH, head = Theme::px(28);
+        dl->AddRectFilled(ImVec2(outX, y0), ImVec2(outX + outW, y0 + mxrH), box, Theme::px(8));
+        dl->AddRect(ImVec2(outX, y0), ImVec2(outX + outW, y0 + mxrH), edge, Theme::px(8), Theme::px(1.5f));
+        widgets::textLeft(ImVec2(outX + Theme::px(10), y0 + Theme::px(4)), ImVec2(outX + outW, y0 + head), "GROOVECAN MIXER  (its strips 17 - 32)", Theme::px(15), text);
+        const float cw = outW / 4.0f, ch = (mxrH - head - Theme::px(4)) / 2.0f, mr = jr * 0.82f;
+        for (int k = 0; k < ChannelMixer::mxrOutputs / 2; ++k) {
+            const float cx = outX + static_cast<float>(k % 4) * cw, cy = y0 + head + static_cast<float>(k / 4) * ch;
+            char n[16];
+            std::snprintf(n, sizeof n, "%d / %d", 2 * k + 1, 2 * k + 2);
+            widgets::textCentered(ImVec2(cx, cy), ImVec2(cx + cw, cy + Theme::px(18)), n, Theme::px(13), text);
+            mxrPairAt[k] = ImVec2(cx + cw * 0.5f, cy + Theme::px(31));
+            jack(mxrPairAt[k], mr * 1.15f, kMxrPair, k, false, IM_COL32(230, 230, 236, 255));
+            for (int s = 0; s < 2; ++s) {
+                mxrSingleAt[2 * k + s] = ImVec2(cx + cw * (s == 0 ? 0.27f : 0.73f), cy + Theme::px(58));
+                jack(mxrSingleAt[2 * k + s], mr, kMxrSingle, 2 * k + s, false, IM_COL32(190, 190, 200, 255));
+            }
+        }
+    }
     for (int k = 0; k < 4; ++k) {
         const float y0 = pos.y + static_cast<float>(k) * (pairH + gap);
         dl->AddRectFilled(ImVec2(outX, y0), ImVec2(outX + outW, y0 + pairH), box, Theme::px(8));
@@ -360,7 +390,9 @@ void RoutingView::drawAudio(ImVec2 pos, ImVec2 size)
                           code == 0 ? label : hue(code));
         const ImVec2 at(pos.x + leftW - jr, y + rowH * 0.5f);
         jack(at, jr, kStrip, s, true, code == 0 ? Theme::ink(0.5f) : hue(code));
-        if (code >= 1 && code <= ChannelMixer::maxOutputs) cables.push_back({at, singleAt[code - 1], hue(code), false});
+        if (code >= ChannelMixer::mxrCode) {   // to the groovecan mixer: no cable while it is away
+            if (mxrHere) cables.push_back({at, code < ChannelMixer::mxrPairCode ? mxrSingleAt[code - ChannelMixer::mxrCode] : mxrPairAt[code - ChannelMixer::mxrPairCode], hue(code), false});
+        } else if (code >= 1 && code <= ChannelMixer::maxOutputs) cables.push_back({at, singleAt[code - 1], hue(code), false});
         else if (code > ChannelMixer::maxOutputs) cables.push_back({at, pairAt[code - ChannelMixer::maxOutputs - 1], hue(code), false});
     }
     dl->PopClipRect();
@@ -372,6 +404,7 @@ void RoutingView::drawAudio(ImVec2 pos, ImVec2 size)
     // the MASTER's and the hardware mix's cables, then the strips'
     cables.push_back({mainAt, pairAt[std::clamp(mainPair, 0, 3)], hue(2), false});
     if (phonesMaster && mainPair != 0) cables.push_back({mainAt, pairAt[0], hue(5), true});   // and on the phones
+    if (const Parameter* q = p("out.mixermaster"); q && q->intValue() > 0 && mxrHere) cables.push_back({mainAt, mxrPairAt[q->intValue() - 1], hue(2), true});
     for (int o = 0; o < Tascam::outputs; ++o)
         if (const Parameter* r = p("tascam.route." + std::to_string(o + 1)); r && r->intValue() <= 1)
             cables.push_back({hwAt[r->intValue()], singleAt[o], hue(6), false});

@@ -479,7 +479,7 @@ void LooperView::drawLive(ImVec2 pos, ImVec2 size)
     // MUTE INPUT: every input strip out of the mix (their M on the mixer); the looper still hears them
     {
         std::vector<Parameter*> mutes;
-        for (int c = 0; c < ChannelMixer::inputTracks; ++c) {
+        for (int c = 0; c < ChannelMixer::inputStrips; ++c) {
             bool stereo = false;
             if (engine.inputStrip(c, stereo))
                 if (Parameter* m = params.find(mixerTrackOwner(ChannelMixer::inputTrack(c)) + ".mute")) mutes.push_back(m);

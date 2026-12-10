@@ -10,6 +10,8 @@
 ///        for a 303's (whose LEVEL, PAN and MUTE are its fader, pan and cut).
 inline std::string mixerTrackOwner(int track)
 {
+    if (track >= Sequencer::poolSize + 4 + 8 + 8 + 16 + 2 + 2 + 1 + 1 + 1)   // the groovecan mixer's channels, after the Wasp
+        return "mxr." + std::to_string(track - Sequencer::poolSize - 43 + 1);
     if (track >= Sequencer::poolSize + 4 + 8 + 8 + 16 + 2 + 2 + 1 + 1)   // the Wasp, after PARTIALS
         return "wasp." + std::to_string(track - Sequencer::poolSize - 42 + 1);
     if (track >= Sequencer::poolSize + 4 + 8 + 8 + 16 + 2 + 2 + 1)   // PARTIALS, after the MC-202
@@ -52,7 +54,9 @@ public:
     static constexpr int mc202Tracks = 1;   ///< The MC-202's track (the ACID page), after the Pro-Ones.
     static constexpr int partialsTracks = 1;   ///< PARTIALS' track (the DRONE page's additive synth), after the MC-202.
     static constexpr int waspTracks = 1;   ///< The Wasp's track (the ACID page), after PARTIALS.
-    static constexpr int trackCount = Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks + proOneTracks + mc202Tracks + partialsTracks + waspTracks;  ///< The pool, the 303s, the racks, the chips, the inputs, the drones, the Pro-Ones, the MC-202, PARTIALS, the Wasp.
+    static constexpr int mxrTracks = 16;   ///< The groovecan mixer's channels (MixerLink), after the Wasp: inputs past the interface's.
+    static constexpr int inputStrips = inputTracks + mxrTracks;   ///< Every audio input: the interface's, then the mixer's.
+    static constexpr int trackCount = Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks + proOneTracks + mc202Tracks + partialsTracks + waspTracks + mxrTracks;  ///< The pool, the 303s, the racks, the chips, the inputs, the drones, the Pro-Ones, the MC-202, PARTIALS, the Wasp.
     static constexpr int waspTrack() { return Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks + proOneTracks + mc202Tracks + partialsTracks; }
     static constexpr bool isWaspTrack(int track) { return track == waspTrack(); }
     static constexpr int partialsTrack() { return Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks + proOneTracks + mc202Tracks; }
@@ -69,10 +73,19 @@ public:
     static constexpr int chipTrack(int slot) { return Sequencer::poolSize + tb303Tracks + loopTracks + slot; }
     /// @brief Whether mixer track @p track is a CHIP slot's.
     static constexpr bool isChipTrack(int track) { return track >= chipTrack(0) && track < chipTrack(0) + chipTracks; }
-    /// @brief The mixer track of the input strip starting on channel @p channel (0-based).
-    static constexpr int inputTrack(int channel) { return Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + channel; }
-    /// @brief Whether mixer track @p track is an input's.
-    static constexpr bool isInputTrack(int track) { return track >= inputTrack(0) && track < inputTrack(0) + inputTracks; }
+    /// @brief The mixer track of the groovecan mixer's channel @p channel (0-based).
+    static constexpr int mxrTrack(int channel) { return waspTrack() + waspTracks + channel; }
+    static constexpr bool isMxrTrack(int track) { return track >= mxrTrack(0) && track < mxrTrack(0) + mxrTracks; }
+    /// @brief The mixer track of the input strip starting on channel @p channel (0-based; from
+    ///        @ref inputTracks up the groovecan mixer's).
+    static constexpr int inputTrack(int channel)
+    {
+        return channel >= inputTracks ? mxrTrack(channel - inputTracks) : Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + channel;
+    }
+    /// @brief Whether mixer track @p track is an input's (the mixer's channels too).
+    static constexpr bool isInputTrack(int track) { return (track >= inputTrack(0) && track < inputTrack(0) + inputTracks) || isMxrTrack(track); }
+    /// @brief The input channel (0-based, as @ref inputTrack takes it) of input track @p track.
+    static constexpr int inputOf(int track) { return isMxrTrack(track) ? track - mxrTrack(0) + inputTracks : track - inputTrack(0); }
     // (inputTracks is declared below droneTrack's users; the constants are all compile-time)
     /// @brief Whether input channel @p channel (of @p channels) starts a strip, as @p links
     ///        (bit p: channels 2p and 2p+1 linked) say; @p stereo whether it is a linked pair.
@@ -127,16 +140,22 @@ public:
 
     void setMix(int track, float gainLeft, float gainRight);   ///< @brief A track's fader and pan.
     static constexpr int maxOutputs = 8;   ///< the interface's outputs a track or bus can go to directly
+    static constexpr int mxrOutputs = 16;   ///< the groovecan mixer's channels from the core (its strips 17 - 32)
     /// @brief Where a track's signal goes after its fader: 0 the master, 1 - 8 output 1 - 8 alone
-    ///        (mono), 9 - 12 the pairs 1/2, 3/4, 5/6, 7/8. Any thread.
+    ///        (mono), 9 - 12 the pairs 1/2, 3/4, 5/6, 7/8; then the groovecan mixer's: 13 - 28
+    ///        its channels 1 - 16 alone, 29 - 36 its pairs. Any thread.
     void setTrackOut(int track, int code);
     void setBusOut(int bus, int code);   ///< @brief The same for a send bus's return.
     /// @brief This block's direct outputs, @ref maxOutputs interleaved, or null when nothing went
     ///        to one. Audio thread, after @ref endBlock.
     const float* directOut() const;
-    /// @brief The names of the output choices: "MASTER", "OUT 1" .. "OUT 8", "OUT 1/2" ...
+    /// @brief The same for the groovecan mixer's channels, @ref mxrOutputs interleaved.
+    const float* mxrOut() const;
+    /// @brief The names of the output choices: "MASTER", "OUT 1" .. "OUT 8", "OUT 1/2" ... "MXR 1" ... "MXR 1/2" ...
     static const char* outName(int code);
-    static constexpr int outCodes = 13;
+    static constexpr int mxrCode = 1 + maxOutputs + maxOutputs / 2;       ///< the first of the mixer's channels
+    static constexpr int mxrPairCode = mxrCode + mxrOutputs;              ///< ... and of its pairs
+    static constexpr int outCodes = mxrPairCode + mxrOutputs / 2;
     /// @brief Keep strip @p target's signal each block for the looper - after its inserts and
     ///        its EQ / compressor, before its fader (a bus: trackCount + bus, before its level);
     ///        -1 keeps none. Any thread.
@@ -170,10 +189,12 @@ public:
     const float* sidechain(int track);
     /// @brief The tracks' names as the screens give them ("TRK 4", "303-1", "IN 1"...).
     static std::string trackName(int track);
-    /// @brief An input strip's name by its first channel (0-based): "IN 1", or "IN 7-8" for a linked pair.
+    /// @brief An input strip's name by its first channel (0-based): "IN 1", or "IN 7-8" for a linked pair; "MXR 1" the groovecan mixer's.
     static std::string inputStripName(int channel, bool stereo)
     {
-        return "IN " + std::to_string(channel + 1) + (stereo ? "-" + std::to_string(channel + 2) : std::string());
+        const bool mxr = channel >= inputTracks;
+        const int first = mxr ? channel - inputTracks : channel;
+        return (mxr ? "MXR " : "IN ") + std::to_string(first + 1) + (stereo ? "-" + std::to_string(first + 2) : std::string());
     }
     /// @brief A slot's compressor gain reduction over the last block, in dB. Any thread.
     float reduction(int slot) const;

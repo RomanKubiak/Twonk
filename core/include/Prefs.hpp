@@ -24,7 +24,8 @@ public:
     void set(const std::string& key, const std::string& value);
 
     // --- the keys, in one place ---------------------------------------------------
-    static constexpr const char* inputLinks = "audio.input.links";   ///< linked input pairs (bit p: 2p+1 and 2p+2); "" = all
+    static constexpr const char* inputLinks = "audio.input.links";   ///< linked input pairs (bit p: 2p+1 and 2p+2; 8-15 the groovecan mixer's); "" = all
+    static constexpr unsigned inputLinksMixer = 1u << 16;   ///< set in it: the mixer's bits are there
     static constexpr const char* midiInput = "midi.in";          ///< control input port; "" = the virtual port
     static constexpr const char* odysseyOut = "odyssey.out";     ///< synth board output port; "" = find by name
     static constexpr const char* odysseyIn = "odyssey.in";       ///< synth board input port; "" = find by name

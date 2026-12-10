@@ -1567,7 +1567,7 @@ bool App::mixerStripShown(int track)
     }
     if (ChannelMixer::isInputTrack(track)) {   // an input channel starting a strip, as the links have it
         bool stereo = false;
-        return engine.inputStrip(track - ChannelMixer::inputTrack(0), stereo);
+        return engine.inputStrip(ChannelMixer::inputOf(track), stereo);
     }
     return true;
 }
@@ -1868,7 +1868,7 @@ void App::registerMixerParameters(int tracks)
         params.add(p + ".mute", "Mute", ParamKind::boolean, 0, 1, 1, 0, ParamRole::loopMix, r);
         params.add(p + ".solo", "Solo", ParamKind::boolean, 0, 1, 1, 0, ParamRole::loopMix, r);
     }
-    for (int c = 0; c < ChannelMixer::inputTracks; ++c) {   // the audio inputs: a strip per channel or linked pair
+    for (int c = 0; c < ChannelMixer::inputStrips; ++c) {   // the audio inputs, then the groovecan mixer's: a strip per channel or linked pair
         mixerTracks.push_back(ChannelMixer::inputTrack(c));
         const std::string p = mixerTrackOwner(ChannelMixer::inputTrack(c));
         // OFF to start: the codec's input and output are one device, and a cable from one to the
@@ -1889,6 +1889,11 @@ void App::registerMixerParameters(int tracks)
         // the US-16x08's PHONES are outputs 1/2, in the hardware: with MAIN elsewhere, the master
         // can go there as well so the headphones hear it
         params.add("out.phonesmaster", "Master On Phones", ParamKind::boolean, 0, 1, 1, 1, ParamRole::outputRoute, 1);
+        {   // the master on a pair of the groovecan mixer's channels as well
+            std::vector<std::string> mxr = {"OFF"};
+            for (int k = 0; k < ChannelMixer::mxrOutputs / 2; ++k) mxr.emplace_back(ChannelMixer::outName(ChannelMixer::mxrPairCode + k));
+            params.add("out.mixermaster", "Master On Mixer", ParamKind::option, 0, static_cast<float>(mxr.size() - 1), 1, 0, ParamRole::outputRoute, 2, mxr);
+        }
         for (int k = 0; k < ChannelMixer::maxOutputs / 2; ++k) {   // the output strips: a pair each
             const std::string q = "out." + std::to_string(k + 1);
             params.add(q + ".level", "Output Level", ParamKind::real, -60, 6, 0.5f, 0, ParamRole::outputRoute, 10 + k);
@@ -2570,6 +2575,7 @@ void App::pushOutputs()
     const Parameter* main = params.find("out.main");
     const Parameter* phones = params.find("out.phonesmaster");
     engine.setOutputPairs(main ? main->intValue() : 0, phones && phones->boolValue() ? 0 : -1);
+    if (const Parameter* mxr = params.find("out.mixermaster")) engine.setMixerMaster(mxr->intValue() - 1);
     for (int k = 0; k < ChannelMixer::maxOutputs / 2; ++k) {   // the output strips' faders and CUT
         const Parameter* level = params.find("out." + std::to_string(k + 1) + ".level");
         const Parameter* mute = params.find("out." + std::to_string(k + 1) + ".mute");
@@ -2739,7 +2745,9 @@ void App::applyPrefs()
     if (network) network->loadPrefs();
     {   // which input pairs are stereo strips (all, unless split in CONFIG > AUDIO)
         const std::string links = prefs.get(Prefs::inputLinks);
-        engine.setInputLinks(links.empty() ? 0xFFu : static_cast<unsigned>(std::strtoul(links.c_str(), nullptr, 10)));
+        unsigned bits = links.empty() ? 0xFFu : static_cast<unsigned>(std::strtoul(links.c_str(), nullptr, 10));
+        if (!(bits & Prefs::inputLinksMixer)) bits |= 0xFF00u;   // saved before the groovecan mixer's pairs: those linked
+        engine.setInputLinks(bits & 0xFFFFu);
     }
     adcCalibration.load(prefs);
     // the ADS1115's range, as last chosen; the driver comes up at +-2.048 V every boot

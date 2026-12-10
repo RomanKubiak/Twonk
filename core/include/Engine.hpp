@@ -192,12 +192,19 @@ public:
     };
 
     BusLevels inputLevels() const;   ///< @brief The audio interface's input.
-    /// @brief Which input pairs are linked into stereo strips (bit p: channels 2p+1 and 2p+2). Any thread.
+    /// @brief Which input pairs are linked into stereo strips (bit p: channels 2p+1 and 2p+2; from bit
+    ///        8 the groovecan mixer's). Any thread.
     void setInputLinks(unsigned links);
     unsigned inputLinks() const;
     /// @brief How many channels the input device gives (0 until it has given any).
     int inputChannels() const;
-    /// @brief Whether input channel @p channel (0-based) starts a strip now; @p stereo: a linked pair.
+    /// @brief Whether the groovecan mixer's sound card is linked (MixerLink), and how it runs, for CONFIG.
+    bool mixerLinked() const;
+    std::string mixerStatus() const;
+    /// @brief The master on pair @p pair (0 - 7) of the groovecan mixer's channels too; -1 not. Any thread.
+    void setMixerMaster(int pair);
+    /// @brief Whether input channel @p channel (0-based; from ChannelMixer::inputTracks up the
+    ///        groovecan mixer's) starts a strip now; @p stereo: a linked pair.
     bool inputStrip(int channel, bool& stereo) const;
     BusLevels outputLevels() const;  ///< @brief The mixdown.
     /// @brief A track's post-fader level (any kind; by track number).

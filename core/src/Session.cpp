@@ -67,18 +67,21 @@ constexpr const char* laneNames[Sequencer::kindCount] = {"sampler", "drumsynth",
 ///        after the MIDI ones). Every mixer track past the pool sat that much lower then.
 constexpr int oldPool = 48;
 constexpr int poolGrowth = Sequencer::poolSize - oldPool;
-constexpr int oldMixerTracks = ChannelMixer::trackCount - poolGrowth;
+/// @brief A file without a "mixer" record is from before the groovecan mixer's tracks, the last
+///        ones. The numbers that count past the tracks (the effect slots) were lower by them.
+constexpr int oldTrackCount(bool pooled) { return ChannelMixer::trackCount - ChannelMixer::mxrTracks - (pooled ? poolGrowth : 0); }
 
-/// @brief Mixer track @p track of the old numbering, in the new one.
-constexpr int grownTrack(int track) { return track < oldPool ? track : track + poolGrowth; }
+/// @brief Mixer track @p track of the old numbering, in the new one. @p pooled: of the 48-track pool.
+constexpr int grownTrack(int track, bool pooled) { return !pooled || track < oldPool ? track : track + poolGrowth; }
 
 /// @brief Effect slot @p slot of the old numbering (inserts of every track, the buses, the
 ///        master and the input; then the strips; then the drones), in the new one.
-int grownSlot(int slot)
+int grownSlot(int slot, bool pooled)
 {
+    const int oldMixerTracks = oldTrackCount(pooled);
     constexpr int ic = ChannelMixer::insertCount, buses = ChannelMixer::busCount;
-    constexpr int oldStripBase = (oldMixerTracks + buses + 2) * ic;
-    constexpr int oldSlotCount = oldStripBase + (buses + 1 + oldMixerTracks) * 2;
+    const int oldStripBase = (oldMixerTracks + buses + 2) * ic;
+    const int oldSlotCount = oldStripBase + (buses + 1 + oldMixerTracks) * 2;
     if (slot < 0)
         return slot;
     if (slot >= oldSlotCount)   // a drone's
@@ -87,11 +90,11 @@ int grownSlot(int slot)
         int owner = (slot - oldStripBase) / 2;
         const int stage = (slot - oldStripBase) % 2;
         if (owner >= buses + 1)
-            owner = buses + 1 + grownTrack(owner - buses - 1);
+            owner = buses + 1 + grownTrack(owner - buses - 1, pooled);
         return ChannelMixer::stripSlot(owner, stage);
     }
     if (slot < oldMixerTracks * ic)   // a track's insert
-        return grownTrack(slot / ic) * ic + slot % ic;
+        return grownTrack(slot / ic, pooled) * ic + slot % ic;
     return slot - oldMixerTracks * ic + ChannelMixer::trackCount * ic;   // a bus's, the master's, the input's
 }
 
@@ -114,6 +117,7 @@ std::string Session::captureCore() const
     std::string out = "page " + std::to_string(sequencer.page()) + "\n";
     out += "drivemodels 7\n";   // the DRIVE insert's MODEL values are on the seven-model scale (TBEND added)
     out += "pool " + std::to_string(Sequencer::poolSize) + "\n";   // the mixer's track and slot numbers are this pool's
+    out += "mixer " + std::to_string(ChannelMixer::trackCount) + "\n";   // ... and this many mixer tracks'
     // the tracks in use, in their order; nothing else is written about the others
     for (int k = 0; k < Sequencer::kindCount; ++k) {
         out += std::string("lanes ") + laneNames[k];
@@ -390,6 +394,7 @@ void Session::apply(const std::string& body)
     std::string line;
     bool driveSeven = false;   // written after TBEND joined the DRIVE models
     int pool = oldPool;        // the pool the file's mixer numbers count in
+    bool mixerCounted = false; // written since the groovecan mixer's tracks
     if (drumTabs)
         drumTabs->clear();     // a file never inherits the tabs loaded before it
     if (tb303)
@@ -402,6 +407,10 @@ void Session::apply(const std::string& body)
         }
         if (line.rfind("pool ", 0) == 0) {
             pool = std::atoi(line.c_str() + 5);
+            continue;
+        }
+        if (line.rfind("mixer ", 0) == 0) {
+            mixerCounted = true;
             continue;
         }
         if (line.rfind("drumtab ", 0) == 0) {
@@ -610,8 +619,8 @@ void Session::apply(const std::string& body)
             if (Parameter* model = params.find(id.substr(0, id.size() - 5) + ".p1"))
                 setIfChanged(*model, static_cast<float>(std::clamp(static_cast<int>(std::lround(model->value() * 5.0f)), 0, 5)) / 6.0f);
         }
-    if (pool == oldPool)
-        growPool();
+    if (pool == oldPool || !mixerCounted)
+        growMixer(pool == oldPool);
     if (drumTabs)
         drumTabs->prune(sequencer);
     if (!videoText.empty())
@@ -619,14 +628,15 @@ void Session::apply(const std::string& body)
     mark();
 }
 
-void Session::growPool()
+void Session::growMixer(bool pooled)
 {
+    const int oldMixerTracks = oldTrackCount(pooled);
     // the mod routes' effect slots
     for (int i = 0; i < params.count(); ++i) {
         Parameter& param = params.at(i);
         const std::string& id = param.id();
         if (id.rfind("mod.route.", 0) == 0 && id.size() > 5 && id.compare(id.size() - 5, 5, ".slot") == 0 && param.intValue() >= 0)
-            setIfChanged(param, static_cast<float>(grownSlot(param.intValue())));
+            setIfChanged(param, static_cast<float>(grownSlot(param.intValue(), pooled)));
     }
     // VACMOD's and the 2K2M's TRACK (their P12): a share of the list of every mixer track, which
     // is longer now - the same track at its new number, at its place in the longer list
@@ -638,6 +648,6 @@ void Session::growPool()
         Parameter* track = params.find(id.substr(0, id.size() - 5) + ".p12");
         if (!track) continue;
         const int old = std::clamp(static_cast<int>(std::lround(track->value() * static_cast<float>(oldMixerTracks - 1))), 0, oldMixerTracks - 1);
-        setIfChanged(*track, static_cast<float>(grownTrack(old)) / static_cast<float>(ChannelMixer::trackCount - 1));
+        setIfChanged(*track, static_cast<float>(grownTrack(old, pooled)) / static_cast<float>(ChannelMixer::trackCount - 1));
     }
 }

@@ -283,35 +283,48 @@ void SettingsView::drawAudio(ImVec2 pos, float width)
 
     // the input channels in pairs, as cards: what each pair is on the interface, STEREO (one
     // strip) or MONO (two), and their levels
+    // (the groovecan mixer's channels after the interface's, while it is linked)
     const int channels = engine.inputChannels();
+    const bool mixerHere = engine.mixerLinked();
+    {
+        const float rowH = Theme::px(34.0f), labelW = Theme::px(150.0f);
+        widgets::textLeft(at, ImVec2(at.x + labelW, at.y + rowH), "MIXER", Theme::px(13.0f), Theme::ink(Theme::labelAlpha));
+        widgets::textLeft(ImVec2(at.x + labelW, at.y), ImVec2(at.x + width, at.y + rowH), mixerHere ? engine.mixerStatus().c_str() : "NOT LINKED (NOT PLUGGED IN)",
+                          Theme::px(13.0f), Theme::ink(mixerHere ? Theme::textAlpha : Theme::labelAlpha));
+        at.y += rowH + Theme::px(4.0f);
+    }
     const float labelW = Theme::px(150.0f), gap = Theme::px(8.0f);
     char label[32];
     std::snprintf(label, sizeof label, "INPUTS  (%d)", channels);
     widgets::textLeft(at, ImVec2(at.x + labelW, at.y + Theme::px(34.0f)), label, Theme::px(13.0f), Theme::ink(Theme::labelAlpha));
-    if (channels < 2) {
+    if (channels < 2 && !mixerHere) {
         widgets::textLeft(ImVec2(at.x + labelW, at.y), ImVec2(at.x + width, at.y + Theme::px(34.0f)),
                           channels == 1 ? "one mono input" : "no input open", Theme::px(13.0f), Theme::ink(Theme::labelAlpha));
         at.y += Theme::px(38.0f);
         return;
     }
     unsigned links = engine.inputLinks();
-    const int pairs = std::min(channels, ChannelMixer::inputTracks) / 2;
+    const int own = std::min(channels, ChannelMixer::inputTracks) / 2;   // the interface's pairs
+    const int pairs = own + (mixerHere ? ChannelMixer::mxrTracks / 2 : 0);
     const int perRow = 4;
     const float cardW = (width - labelW - gap * static_cast<float>(perRow - 1)) / static_cast<float>(perRow);
     const float cardH = Theme::px(96.0f);
     const bool tascamHere = tascam && tascam->present();
     ImDrawList* dl = ImGui::GetWindowDrawList();
-    for (int p = 0; p < pairs; ++p) {
-        const float x = at.x + labelW + static_cast<float>(p % perRow) * (cardW + gap);
-        const float y = at.y + static_cast<float>(p / perRow) * (cardH + gap);
+    for (int card = 0; card < pairs; ++card) {
+        const float x = at.x + labelW + static_cast<float>(card % perRow) * (cardW + gap);
+        const float y = at.y + static_cast<float>(card / perRow) * (cardH + gap);
+        const bool mxr = card >= own;
+        const int p = mxr ? card - own + ChannelMixer::inputTracks / 2 : card;   // the pair's bit in the links
         const bool linked = (links >> p) & 1u;
         dl->AddRectFilled(ImVec2(x, y), ImVec2(x + cardW, y + cardH), Theme::ink(0.08f), Theme::px(6.0f));
         char title[32];
-        std::snprintf(title, sizeof title, "IN %d + %d", 2 * p + 1, 2 * p + 2);
+        const int first = 2 * p + 1 - (mxr ? ChannelMixer::inputTracks : 0);
+        std::snprintf(title, sizeof title, "%s %d + %d", mxr ? "MXR" : "IN", first, first + 1);
         widgets::textLeft(ImVec2(x + Theme::px(10.0f), y + Theme::px(4.0f)), ImVec2(x + cardW, y + Theme::px(28.0f)), title, Theme::px(16.0f),
                           Theme::ink(Theme::textAlpha));
         // what the US-16x08 has there
-        const char* kind = !tascamHere ? "" : p < 4 ? "MIC (XLR)" : p == 4 ? "MIC / LINE / INST" : "LINE (TRS)";
+        const char* kind = mxr ? "MIXER" : !tascamHere ? "" : p < 4 ? "MIC (XLR)" : p == 4 ? "MIC / LINE / INST" : "LINE (TRS)";
         const float titleW = widgets::textSize(title, Theme::px(16.0f)).x;
         widgets::textLeft(ImVec2(x + Theme::px(18.0f) + titleW, y + Theme::px(4.0f)), ImVec2(x + cardW - Theme::px(8.0f), y + Theme::px(28.0f)), kind,
                           Theme::px(13.0f), Theme::ink(Theme::labelAlpha));
@@ -322,17 +335,17 @@ void SettingsView::drawAudio(ImVec2 pos, float width)
         if (widgets::button("stereo", "STEREO", ImVec2(bw, bh), linked) && !linked) {
             links |= 1u << p;
             engine.setInputLinks(links);
-            prefs.set(Prefs::inputLinks, std::to_string(links));
+            prefs.set(Prefs::inputLinks, std::to_string(links | Prefs::inputLinksMixer));
         }
         ImGui::SetCursorScreenPos(ImVec2(x + Theme::px(10.0f) + bw + gap, by));
         if (widgets::button("mono", "2 x MONO", ImVec2(bw, bh), !linked) && linked) {
             links &= ~(1u << p);
             engine.setInputLinks(links);
-            prefs.set(Prefs::inputLinks, std::to_string(links));
+            prefs.set(Prefs::inputLinks, std::to_string(links | Prefs::inputLinksMixer));
         }
         ImGui::PopID();
         // the two channels' levels, as the interface meters them
-        if (tascamHere)
+        if (tascamHere && !mxr)
             for (int s = 0; s < 2; ++s) {
                 const float v = std::sqrt(std::clamp(tascam->meter(2 * p + s), 0.0f, 1.0f));
                 const float my = y + Theme::px(72.0f) + static_cast<float>(s) * Theme::px(10.0f);

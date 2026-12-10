@@ -20,6 +20,7 @@ Spec: MIDI service 03B80E5A-EDE8-4B33-A751-6CE34EC4C700,
 """
 
 import struct
+import re
 import subprocess
 import sys
 import time
@@ -53,8 +54,8 @@ AGENT_PATH = APP_PATH + '/agent'
 LOCAL_NAME = 'groovecan'
 
 # ALSA port names the groovecan core exposes (see core/src/MidiControl.cpp).
-CORE_IN = 'groovecan:groovecan in'           # core reads from here  <- we write
-CORE_FEEDBACK = 'groovecan:groovecan feedback'  # core writes here     -> we read
+CORE_IN = ('groovecan', 'groovecan in')           # core reads from here  <- we write
+CORE_FEEDBACK = ('groovecan', 'groovecan feedback')  # core writes here     -> we read
 
 
 # ==== BLE MIDI packet <-> MIDI message ====================================
@@ -111,6 +112,25 @@ def encode_ble_midi(msg):
     return bytes([header, tslow]) + bytes(msg)
 
 
+def seq_ports():
+    """The ALSA sequencer's ports: (client name, port name) -> "client:port".
+
+    By whole names: aconnect itself takes the first client whose name merely starts with the
+    one given, so "groovecan" found the mixer ("groovecan mixer") and not the core.
+    """
+    ports = {}
+    client = name = None
+    for line in subprocess.run(['aconnect', '-l'], capture_output=True, text=True).stdout.splitlines():
+        m = re.match(r"client (\d+): '(.*?)\s*' \[", line)
+        if m:
+            client, name = m.groups()
+            continue
+        m = re.match(r"\s+(\d+) '(.*?)\s*'$", line)
+        if m and client:
+            ports.setdefault((name, m.group(2)), f'{client}:{m.group(1)}')
+    return ports
+
+
 # ==== ALSA bridge via python-rtmidi =======================================
 class AlsaBridge:
     """Two virtual ALSA-seq ports: one we write (BLE->core), one we read (core->BLE)."""
@@ -128,12 +148,12 @@ class AlsaBridge:
 
     def autoconnect(self):
         """Wire our ports to the core's ports (best-effort; harmless if absent)."""
+        ports = seq_ports()
         for src, dst in ((('BLE-MIDI', 'to synth'), CORE_IN),
                          (CORE_FEEDBACK, ('BLE-MIDI', 'from synth'))):
-            a = f'{src[0]}:{src[1]}' if isinstance(src, tuple) else src
-            b = f'{dst[0]}:{dst[1]}' if isinstance(dst, tuple) else dst
-            subprocess.run(['aconnect', a, b],
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            if src in ports and dst in ports:
+                subprocess.run(['aconnect', ports[src], ports[dst]],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 # ==== GATT objects ========================================================

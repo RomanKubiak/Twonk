@@ -93,7 +93,7 @@ void DeviceStatus::run()
             lastLook = now;
             xiao.store(!serialById("Espressif").empty(), std::memory_order_relaxed);
             if (fd < 0) {
-                const std::string path = serialById("Teensy");
+                const std::string path = serialById("Evolver")   /* not the groovecan mixer, the other Teensy */;
                 if (!path.empty()) {
                     fd = ::open(path.c_str(), O_RDONLY | O_NOCTTY | O_NONBLOCK);
                     if (fd >= 0) {

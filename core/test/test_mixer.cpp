@@ -4,6 +4,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <string>
 #include <vector>
 
 namespace {
@@ -71,6 +72,31 @@ int main()
     }
     ck("a watched strip that stops playing falls to silence", mixer.watchLevel(false).peak[0] < 0.01f && mixer.watchLevel(true).peak[0] < 0.01f);
 
+    // the groovecan mixer's channels: sixteen more inputs, and outputs a strip can be patched to
+    ck("the mixer's inputs come after the interface's", ChannelMixer::isInputTrack(ChannelMixer::inputTrack(16)) && ChannelMixer::isMxrTrack(ChannelMixer::inputTrack(16)) &&
+                                                             ChannelMixer::inputOf(ChannelMixer::inputTrack(31)) == 31 && ChannelMixer::inputOf(ChannelMixer::inputTrack(5)) == 5);
+    ck("...the last tracks of all", ChannelMixer::inputTrack(31) == ChannelMixer::trackCount - 1 && !ChannelMixer::isInputTrack(ChannelMixer::waspTrack()));
+    ck("...their parameters are \"mxr.N\"", mixerTrackOwner(ChannelMixer::inputTrack(16)) == "mxr.1" && mixerTrackOwner(ChannelMixer::trackCount - 1) == "mxr.16" &&
+                                                mixerTrackOwner(ChannelMixer::waspTrack()) == "wasp.1");
+    ck("...their names \"MXR 3-4\"", ChannelMixer::inputStripName(18, true) == "MXR 3-4");
+    {
+        constexpr unsigned n = 64;
+        std::vector<float> a(n, 0.5f), b(n, 0.25f), master(n * 2, 0.0f);
+        const int t = ChannelMixer::waspTrack(), code = ChannelMixer::mxrPairCode + 1;
+        mixer.setMix(t, 1.0f, 1.0f);
+        mixer.setTrackOut(t, code);
+        mixer.beginBlock(n);
+        ck("nothing sent to the mixer yet", mixer.mxrOut() == nullptr);
+        mixer.addTrack(t, a.data(), b.data(), n, master.data(), 2);
+        const float* m = mixer.mxrOut();
+        ck("a strip patched to MXR 3/4 goes there", m && m[(n - 1) * 16 + 2] == 0.5f && m[(n - 1) * 16 + 3] == 0.25f && m[(n - 1) * 16 + 1] == 0.0f);
+        ck("...not to the master or the interface", master[n * 2 - 1] == 0.0f && mixer.directOut() == nullptr);
+        ck("...by its name", std::string(ChannelMixer::outName(code)) == "MXR 3/4" && std::string(ChannelMixer::outName(ChannelMixer::mxrCode + 15)) == "MXR 16");
+        mixer.beginBlock(n);
+        mixer.addTrack(t, std::vector<float>(n).data(), std::vector<float>(n).data(), n, master.data(), 2);
+        m = mixer.mxrOut();
+        ck("...and is gone the block after", !m || m[2] == 0.0f);
+    }
     std::printf(fails ? "\n%d FAILED\n" : "\nall passed\n", fails);
     return fails ? 1 : 0;
 }

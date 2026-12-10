@@ -117,6 +117,7 @@ add_executable(groovecan
     src/Hive.cpp
     src/HiveView.cpp
     src/ExternalFx.cpp
+    src/MixerLink.cpp
     src/MidiHub.cpp
     src/MidiTrackView.cpp
     src/X0xView.cpp
