@@ -58,6 +58,7 @@ struct MxrControl::Impl {
     std::array<std::atomic<std::uint8_t>, gmix::stripCount> inPeak{}, reduction{};
     std::array<std::atomic<std::uint8_t>, gmix::outputCount> outPeak{};
     std::atomic<int> sVersion{0}, sBoards{0}, sKHz{0}, sCpu{0}, sPsram{0}, sStored{0};
+    std::atomic<int> unanswered{0};   ///< hellos since the mixer last said anything
     bool ready = false, unsaved = false, failed = false;
 
     // last, so they go first: the input's thread writes what is above
@@ -128,7 +129,7 @@ struct MxrControl::Impl {
                 if (!in->isPortOpen()) in->openPort(static_cast<unsigned int>(i), "groovecan mxr in");
                 if (!out->isPortOpen()) out->openPort(static_cast<unsigned int>(o), "groovecan mxr out");
                 outName = out->getPortName(static_cast<unsigned int>(o));
-                unsaved = false;
+                unanswered = 0;
                 dumps = 0;
                 nextDump = 0;
                 std::printf("mixer: MIDI -> %s\n", outName.c_str());
@@ -144,6 +145,7 @@ struct MxrControl::Impl {
     {
         gmix::proto::Message m;
         if (!gmix::proto::parse(bytes, n, m)) return;
+        unanswered.store(0, std::memory_order_relaxed);
         if (m.command == gmix::proto::set) {
             if (!gmix::spec(m.target, m.index)) return;
             const std::size_t k = at(m.target, m.index);
@@ -202,6 +204,14 @@ void MxrControl::poll()
     }
     if (now - impl->lastShown < 500 && now >= impl->nextHello) {
         impl->nextHello = now + 1000;
+        // silent: its USB has been reset too quickly for the port to be missed, and the
+        // connection to it went (the port's name is there again)
+        if (impl->unanswered.fetch_add(1, std::memory_order_relaxed) >= 3) {
+            std::printf("mixer: no answer over MIDI - connecting again\n");
+            impl->shut();
+            impl->nextLook = 0;
+            return;
+        }
         impl->command(gmix::proto::hello);
     }
 }

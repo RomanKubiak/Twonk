@@ -82,9 +82,12 @@ public:
     {
         const std::uint64_t w = written.load(std::memory_order_acquire);
         std::uint64_t r = read.load(std::memory_order_relaxed);
+        if (restartWanted.exchange(false, std::memory_order_acq_rel)) {
+            primed = false;
+            margin.store(firstMargin, std::memory_order_relaxed);   // running dry as the device went was no shortage
+        }
         const double need = static_cast<double>(frames) * ratio;
         const double target = need + static_cast<double>(burst.load(std::memory_order_relaxed)) + margin.load(std::memory_order_relaxed);
-        if (restartWanted.exchange(false, std::memory_order_acq_rel)) primed = false;
         double fill = static_cast<double>(w - r) - taps;
         if (primed && fill > target + 2048.0) {   // the consumer stood still for a while: catch up
             over.fetch_add(1, std::memory_order_relaxed);
@@ -151,6 +154,7 @@ public:
     std::atomic<float> rate{0.0f}, level{0.0f};    ///< input frames per output frame now; frames in hand
 
 private:
+    static constexpr unsigned firstMargin = 128;   ///< frames in hand past the two blocks; more each time it runs dry
     static constexpr double kp = 2.0e-6;     ///< of the ratio, per frame of error
     static constexpr double ki = 5.0e-8;     ///< per frame of error, per second
     static constexpr double tau = 0.5;       ///< seconds, smoothing of the fill
@@ -160,7 +164,7 @@ private:
 
     std::vector<float> data, table;
     std::atomic<std::uint64_t> written{0}, read{0};
-    std::atomic<unsigned> burst{0}, margin{128};
+    std::atomic<unsigned> burst{0}, margin{firstMargin};
     std::atomic<bool> restartWanted{false};
     bool primed = false;          // the consumer's from here
     double phase = 0.0, smooth = 0.0, average = 0.0, settled = 0.0;
