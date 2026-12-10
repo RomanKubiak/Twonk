@@ -30,3 +30,6 @@ Also changed, both to keep the audio running next to other USB devices:
   video grabber (1024 bytes in every 125 us slot): packets were skipped (status -18), and a
   capture started during playback got nothing. 125 us packets do not work either: the Tascam's
   feedback is skipped then.
+- `usb.c`, SET_CONFIGURATION: the endpoints are flushed before they are set up. The host setting
+  the device up again without a bus reset (a driver rebound, the device turned off and on in
+  Linux) cleared the transfer lists under the hardware, and the mixer hung until unplugged.

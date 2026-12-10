@@ -456,6 +456,19 @@ static void endpoint0_setup(uint64_t setupdata)
 		return;
 	  case 0x0900: // SET_CONFIGURATION
 		usb_configuration = setup.wValue;
+		// groovecan: stop what the endpoints are doing first. Set up a second time without
+		// a bus reset, the configure functions below would clear transfer descriptors and
+		// queue heads the hardware is still reading, and the whole device hangs.
+		endpointN_notify_mask = 0;
+		for (int tries = 0; tries < 10; tries++) {
+			uint32_t start = ARM_DWT_CYCCNT;
+			while ((USB1_ENDPTPRIME & 0x00FE00FE) && ARM_DWT_CYCCNT - start < 60000) ;
+			USB1_ENDPTFLUSH = 0x00FE00FE;
+			start = ARM_DWT_CYCCNT;
+			while ((USB1_ENDPTFLUSH & 0x00FE00FE) && ARM_DWT_CYCCNT - start < 60000) ;
+			if (!(USB1_ENDPTSTATUS & 0x00FE00FE)) break;
+		}
+		USB1_ENDPTCOMPLETE = 0x00FE00FE;
 		// configure all other endpoints
 		#if defined(ENDPOINT2_CONFIG)
 		USB1_ENDPTCTRL2 = ENDPOINT2_CONFIG;
