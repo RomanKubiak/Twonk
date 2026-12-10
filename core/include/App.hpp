@@ -18,6 +18,8 @@
 #include "Engine.hpp"
 #include "MenuBar.hpp"
 #include "MixerView.hpp"
+#include "MxrControl.hpp"
+#include "MxrView.hpp"
 #include "ModSources.hpp"
 #include "OscSender.hpp"
 #include "Parameters.hpp"
@@ -198,7 +200,7 @@ private:
     ///        [SETTINGS-TAB]") switches to that page for a few frames, saves ~/groovecan/screen.bmp
     ///        and switches back (for checking the real screen from a distance).
     void screenshotRequest(int frame);
-    std::string shotView; int shotFrames = 0; bool shotNow = false; std::string shotBack; int shotTabBack = -1;
+    std::string shotView; int shotFrames = 0; bool shotNow = false; std::string shotBack; int shotTabBack = -1; bool shotMxr = false;
 
 
     Options options;                        ///< Parsed options.
@@ -367,6 +369,8 @@ private:
                                 engine.inputStrip(ChannelMixer::inputOf(t), stereo);
                                 return ChannelMixer::inputStripName(ChannelMixer::inputOf(t), stereo);
                             }};   ///< The ROUTING screen.
+    MxrControl mxrControl;        ///< The groovecan mixer's settings, over its MIDI port.
+    MxrView mxrView{mxrControl};  ///< The MXR screen: its controls.
     EvolverLink evolverLink;      ///< SysEx to and from the Evolvers (the Teensy's two, two external).
     EvolverView evolverView;      ///< The EVO screen: the Mono Evolver's panel.
     LooperView looperView;        ///< The LOOP screen: the realtime looper and its racks.

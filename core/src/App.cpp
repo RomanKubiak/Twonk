@@ -155,7 +155,7 @@ App::App(Options options)
     , settingsView(engine, odyssey, prefs, controlProbe, adcCalibration)
     , transportBar(transport, sequencer, params, sessionDialog, sessionStore, odyssey)
     , positionBar(sequencer)
-    , menuBar({&x0xView, &rollView, &sequenceView, &acidView, &chipView, &looperView, &ctrlrView, &coreModView, &droneView, &hiveView, &mixerView, &routingView, &videoView, &settingsView})
+    , menuBar({&x0xView, &rollView, &sequenceView, &acidView, &chipView, &looperView, &ctrlrView, &coreModView, &droneView, &hiveView, &mixerView, &mxrView, &routingView, &videoView, &settingsView})
 {
 }
 
@@ -735,6 +735,7 @@ void App::drawFrame()
     pollControls();
     liveFrame();
     externalFx.poll(engine.isRunning() ? engine.sampleRate() : 0);   // the link to the effects stick
+    mxrControl.poll();   // the groovecan mixer's settings and meters
     pollEvolvers();
     // the Evolvers set to follow the Core: start, stop and clock with the transport
     const TransportLine::Snapshot line = transport.snapshot();
@@ -850,7 +851,8 @@ void App::drawFrame()
         shotNow = false;
         if (const char* home = std::getenv("HOME")) saveScreenshotTo(std::string(home) + "/groovecan/screen.bmp");
         if (!shotBack.empty()) menuBar.select(shotBack.c_str());
-        if (shotTabBack >= 0) settingsView.setTab(shotTabBack);
+        if (shotTabBack >= 0 && shotMxr) mxrView.setPage(shotTabBack);
+        else if (shotTabBack >= 0) settingsView.setTab(shotTabBack);
     }
     drawSecondScreen();
 }
@@ -3043,8 +3045,10 @@ void App::screenshotRequest(int frame)
     shotTabBack = -1;
     if (!view.empty()) menuBar.select(view.c_str());
     if (tab >= 0) {
-        shotTabBack = settingsView.currentTab();
-        settingsView.setTab(tab);
+        shotMxr = view == "MXR";
+        shotTabBack = shotMxr ? mxrView.currentPage() : settingsView.currentTab();
+        if (shotMxr) mxrView.setPage(tab);
+        else settingsView.setTab(tab);
     }
     shotFrames = 4;
 }

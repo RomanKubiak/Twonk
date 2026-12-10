@@ -118,6 +118,8 @@ add_executable(groovecan
     src/HiveView.cpp
     src/ExternalFx.cpp
     src/MixerLink.cpp
+    src/MxrControl.cpp
+    src/MxrView.cpp
     src/MidiHub.cpp
     src/MidiTrackView.cpp
     src/X0xView.cpp
@@ -249,7 +251,13 @@ if(EXISTS /evolver/include/ProgramSpec.hpp)
 else()
     set(EVOLVER_INCLUDE ${CMAKE_SOURCE_DIR}/../evolver/include)
 endif()
-target_include_directories(groovecan PRIVATE include ${ODYSSEY_INCLUDE} ${EVOLVER_INCLUDE})
+# ... and the mixer's parameters and SysEx
+if(EXISTS /mixer/include/MixerSpec.hpp)
+    set(MIXER_INCLUDE /mixer/include)
+else()
+    set(MIXER_INCLUDE ${CMAKE_SOURCE_DIR}/../mixer/include)
+endif()
+target_include_directories(groovecan PRIVATE include ${ODYSSEY_INCLUDE} ${EVOLVER_INCLUDE} ${MIXER_INCLUDE})
 target_sources(groovecan PRIVATE ${EVOLVER_INCLUDE}/../src/SysEx.cpp ${EVOLVER_INCLUDE}/../src/Params.cpp)
 # the drive models are the firmware's own source, compiled here too, so the DRIVE insert
 # and the board's per-voice drive are one implementation
