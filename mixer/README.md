@@ -102,7 +102,9 @@ shared with the core.
 - **DUMP** returns every value.
 - **STORE** keeps the settings in EEPROM for the next power-on.
 - **Meters** come back about 30 times a second: input and output peaks, and each
-  compressor's gain reduction.
+  compressor's gain reduction. They are sent only for 5 s after the last message from the
+  core, so a page showing them sends HELLO about once a second; nobody listening means no
+  MIDI traffic.
 
 Any MIDI controller also works: input *n* listens on MIDI channel *n* for CC 7 (fader),
 CC 10 (pan), CC 91 (reverb send) and CC 93 (delay send).

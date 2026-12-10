@@ -10,3 +10,18 @@ platform 5.0.0 (platformio.ini).
 directory and compiles the core from that copy; the installed framework is not changed.
 
 Changed here: `usb_desc.h` gives more than 8 channels a channel layout (none: 0), at both speeds.
+
+Also changed, both to keep the audio running next to other USB devices:
+
+- `usb_desc.h`: the audio input (to the host) is on endpoint 7, not 5. The i.MX RT1062 has a
+  chip erratum, ERR050101: while an isochronous IN endpoint is enabled, an IN packet the host
+  addresses to *another* device on the bus with the same endpoint number silently unprimes this
+  device's other endpoints. The Tascam's playback feedback is on IN 5, and next to it 2-6% of
+  the requests to the mixer timed out and the device hung. Endpoint numbers of isochronous IN
+  endpoints (6, the feedback, and 7) must differ from those of every other device on the bus -
+  a second mixer included (newer silicon, maskset 1N00X, has it fixed).
+- `usb_midi.c`, `usb_serial.c` (the framework's, 1.59): their short critical sections turned the
+  USB interrupt off in the NVIC. `usbMIDI.read()` does that on every pass of the loop, and when
+  the audio interrupt landed inside, USB stayed off for the whole 1.4 ms of mixing: about 2% of
+  the packets to the host went out empty, and the recording ran that much slow. They turn all
+  interrupts off instead, for the few instructions they take.

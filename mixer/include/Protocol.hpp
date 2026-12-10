@@ -6,7 +6,7 @@
 /// | command | way | after it | |
 /// |---|---|---|---|
 /// | 01 set | both | target, index, value hi 7, value lo 7 | a parameter (MixerSpec.hpp); the mixer echoes it |
-/// | 02 meters | mixer to core | 32 strip, 32 output, 32 gain reduction, 7 bits each | about 30 a second |
+/// | 02 meters | mixer to core | 32 strip, 32 output, 32 gain reduction, 7 bits each | about 30 a second, for 5 s after any message from the core |
 /// | 03 dump | core to mixer | | every parameter back as sets, then a status |
 /// | 04 status | mixer to core | version, boards, kHz, CPU %, PSRAM MB, stored | |
 /// | 05 store | core to mixer | | keep the settings (EEPROM); they come back at power-on |

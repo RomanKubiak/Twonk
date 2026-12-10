@@ -202,11 +202,15 @@ void setParam(std::uint8_t target, std::uint8_t index, int raw, bool echo)
     }
 }
 
+/// When the core last sent a message: the meters go out only for 5 s after it.
+elapsedMillis sinceHost = 1u << 30;
+
 void onSysEx(const uint8_t* data, uint16_t length, bool complete)
 {
     if (!complete) return;   // the messages are short: one piece each
     gmix::proto::Message m;
     if (!gmix::proto::parse(data, length, m)) return;
+    sinceHost = 0;
     switch (m.command) {
         case gmix::proto::set: setParam(m.target, m.index, m.raw, true); break;
         case gmix::proto::dump: {
@@ -331,7 +335,7 @@ void loop()
     blinkLed();
 
     static elapsedMillis meterClock, statusClock;
-    if (meterClock >= 33) {   // the meters, about 30 a second
+    if (meterClock >= 33 && sinceHost < 5000) {   // the meters, about 30 a second, while the core asks
         meterClock = 0;
         float in[gmix::stripCount], out[gmix::outputCount], gr[gmix::stripCount];
         for (int i = 0; i < gmix::stripCount; ++i) { in[i] = mixer.inputPeak(i); gr[i] = mixer.gainReduction(i); }
@@ -339,7 +343,7 @@ void loop()
         std::uint8_t buf[gmix::proto::metersLength];
         sendSysEx(buf, gmix::proto::buildMeters(buf, in, out, gr));
     }
-    if (statusClock >= 5000) {
+    if (statusClock >= 5000 && Serial) {   // only to an open port: nothing queued for nobody
         statusClock = 0;
         Serial.printf("cpu %.1f%% max %.1f%%  blocks %d/%d  boards %d %s  i2c:%s  usb buffered: from the core %.0f, to it %.0f samples\n",
                       static_cast<double>(AudioProcessorUsage()), static_cast<double>(AudioProcessorUsageMax()), AudioMemoryUsage(),
