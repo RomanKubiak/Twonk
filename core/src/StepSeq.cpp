@@ -132,6 +132,34 @@ void StepSeq::land(int st)
     if (st < 0) { stepGate = false; return; }
     stepGate = sw(gates + st) == 2;           // ON
     if (sw(flows + st) == 0) halted = true;   // STOP: it plays this one, then waits
+    updatePitch();
+}
+
+void StepSeq::updatePitch()
+{
+    // the pages on a pitch: semitones, quantized, TRANSPOSE and the keys added
+    const auto of = [this](int destination) {
+        float semisNow = 0.0f;
+        if (runOn && pos >= 0) {
+            static constexpr float octaves[3] = {1.0f, 2.0f, 5.0f};
+            for (int pg = 0; pg < pages; ++pg)
+                if (sw(dest + pg) == destination)
+                    semisNow += (get(amount + pg) * 2.0f - 1.0f) * get(knob(pg, pos)) * octaves[std::clamp(sw(range), 0, 2)] * 12.0f;
+            const int q = sw(quant);
+            if (q == 1) semisNow = std::round(semisNow);
+            else if (q == 2) {   // SCALE: the nearest note of the major scale
+                static constexpr float scale[8] = {0, 2, 4, 5, 7, 9, 11, 12};
+                const float oct = std::floor(semisNow / 12.0f), in = semisNow - oct * 12.0f;
+                float best = 0.0f;
+                for (float n : scale) if (std::fabs(n - in) < std::fabs(best - in)) best = n;
+                semisNow = oct * 12.0f + best;
+            }
+        }
+        static constexpr float shiftOct[3] = {12.0f, 0.0f, -12.0f};
+        return static_cast<float>(shift) + shiftOct[std::clamp(sw(transpose), 0, 2)] + semisNow;
+    };
+    pitch = of(1);
+    if (secondDest > 0) pitch2 = of(secondDest);
 }
 
 void StepSeq::begin(const std::atomic<float>* controls, float sampleRate)
@@ -141,8 +169,11 @@ void StepSeq::begin(const std::atomic<float>* controls, float sampleRate)
     runOn = sw(run) == 1;
     tempo = sw(sync) == 1;
     len = std::clamp(sw(length) + 1, 1, steps);
-    bool toPitch = false;
-    for (int pg = 0; pg < pages; ++pg) toPitch = toPitch || sw(dest + pg) == 1;
+    first = second = false;
+    for (int pg = 0; pg < pages; ++pg) {
+        first = first || sw(dest + pg) == 1;
+        second = second || (secondDest > 0 && sw(dest + pg) == secondDest);
+    }
     clockOn = runOn && (!tempo || tRunning);   // TEMPO: only while the transport plays
     if (runOn && !wasRun) { pos = -1; halted = false; phase = 1.0; divKnown = false; dirNow = 1; }   // from the first step
     if (tempo && tRunning && !wasTransport) { pos = -1; halted = false; divKnown = false; dirNow = 1; }
@@ -176,26 +207,8 @@ void StepSeq::begin(const std::atomic<float>* controls, float sampleRate)
         phase = 0.0;
         trig = true;
     }
-    drive = toPitch && clockOn;
-    // the pages on PITCH: semitones, quantized, TRANSPOSE and the keys added
-    float semisNow = 0.0f;
-    if (runOn && pos >= 0) {
-        static constexpr float octaves[3] = {1.0f, 2.0f, 5.0f};
-        for (int pg = 0; pg < pages; ++pg)
-            if (sw(dest + pg) == 1)
-                semisNow += (get(amount + pg) * 2.0f - 1.0f) * get(knob(pg, pos)) * octaves[std::clamp(sw(range), 0, 2)] * 12.0f;
-        const int q = sw(quant);
-        if (q == 1) semisNow = std::round(semisNow);
-        else if (q == 2) {   // SCALE: the nearest note of the major scale
-            static constexpr float scale[8] = {0, 2, 4, 5, 7, 9, 11, 12};
-            const float oct = std::floor(semisNow / 12.0f), in = semisNow - oct * 12.0f;
-            float best = 0.0f;
-            for (float n : scale) if (std::fabs(n - in) < std::fabs(best - in)) best = n;
-            semisNow = oct * 12.0f + best;
-        }
-    }
-    static constexpr float shiftOct[3] = {12.0f, 0.0f, -12.0f};
-    pitch = static_cast<float>(shift) + shiftOct[std::clamp(sw(transpose), 0, 2)] + semisNow;
+    drive = (first || second) && clockOn;
+    updatePitch();
     hzNow = hz(get(clock));
     divBeats = beats(get(clock));
     pw = std::clamp(get(width), 0.02f, 1.0f);
@@ -208,6 +221,7 @@ void StepSeq::addTo(float* mod, const std::vector<int>& destKnobs) const
     for (int pg = 0; pg < pages; ++pg) {
         const std::size_t d = static_cast<std::size_t>(sw(dest + pg));
         if (d < 2 || d - 2 >= destKnobs.size()) continue;
+        if (destKnobs[d - 2] < 0) continue;   // the second voice's pitch
         mod[destKnobs[d - 2]] += (get(amount + pg) * 2.0f - 1.0f) * get(knob(pg, pos));
     }
 }

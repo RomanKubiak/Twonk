@@ -371,6 +371,7 @@ bool App::init()
     pushMc202();
     pushPartials();
     pushWasp();
+    pushPif();
     pushOutputs();
     pushTascam();
     tascam.start();   // finds the US-16x08 (now or when plugged in) and sends it all of this
@@ -1503,6 +1504,8 @@ void App::applyParameter(const Parameter& param)
     case ParamRole::partialsMix:
     case ParamRole::waspParam:
     case ParamRole::waspMix:
+    case ParamRole::pifParam:
+    case ParamRole::pifMix:
     case ParamRole::tascamParam:
     case ParamRole::outputRoute:
         sendToEngine(param);
@@ -1549,6 +1552,10 @@ bool App::mixerStripShown(int track)
     if (ChannelMixer::isChipTrack(track)) return engine.chips().type(track - ChannelMixer::chipTrack(0)) != chip::Type::none;
     if (ChannelMixer::isProOneTrack(track)) {   // a Pro-One while it is on
         const Parameter* on = params.find("proone." + std::to_string(track - ChannelMixer::proOneTrack(0) + 1) + ".on");
+        return on && on->boolValue();
+    }
+    if (ChannelMixer::isPifTrack(track) || ChannelMixer::isLaikaTrack(track)) {   // the PIF, the Laika while it is on
+        const Parameter* on = params.find(mixerTrackOwner(track) + ".on");
         return on && on->boolValue();
     }
     if (ChannelMixer::isWaspTrack(track)) {   // the Wasp while it is on
@@ -1800,6 +1807,13 @@ void App::sendToEngine(const Parameter& param)
     case ParamRole::waspMix:
         updateTrackMix();
         break;
+    case ParamRole::pifParam:
+        pushPif();
+        updateTrackMix();   // switched on or off: its strip shows or hides
+        break;
+    case ParamRole::pifMix:
+        updateTrackMix();
+        break;
     case ParamRole::tascamParam:
         pushTascam();
         break;
@@ -1989,6 +2003,24 @@ void App::registerMixerParameters(int tracks)
                 params.add(p + "." + sp.key, sp.name, ParamKind::real, 0, 1, 0.005f, sp.def, ParamRole::waspParam, 0);
         }
     }
+    const auto addPif = [this, &mixerTracks](int track, int count, const auto& specOf) {   // the PIF, the Laika: the same
+        mixerTracks.push_back(track);
+        const std::string p = mixerTrackOwner(track);
+        params.add(p + ".level", "Level", ParamKind::real, -60, 6, 0.5f, 0, ParamRole::pifMix, 0);
+        params.add(p + ".pan", "Pan", ParamKind::real, -1, 1, 0.02f, 0, ParamRole::pifMix, 0);
+        params.add(p + ".mute", "Mute", ParamKind::boolean, 0, 1, 1, 0, ParamRole::pifMix, 0);
+        params.add(p + ".solo", "Solo", ParamKind::boolean, 0, 1, 1, 0, ParamRole::pifMix, 0);
+        params.add(p + ".on", "Power", ParamKind::boolean, 0, 1, 1, 0, ParamRole::pifParam, 0);
+        for (int c = 0; c < count; ++c) {
+            const auto& sp = specOf(c);
+            if (sp.positions > 0)
+                params.add(p + "." + sp.key, sp.name, ParamKind::integer, 0, static_cast<float>(sp.positions - 1), 1, sp.def, ParamRole::pifParam, 0);
+            else
+                params.add(p + "." + sp.key, sp.name, ParamKind::real, 0, 1, 0.005f, sp.def, ParamRole::pifParam, 0);
+        }
+    };
+    addPif(ChannelMixer::pifTrack(), Pif::controlCount, [](int c) -> const Pif::Spec& { return Pif::spec(c); });
+    addPif(ChannelMixer::laikaTrack(), Laika::controlCount, [](int c) -> const Laika::Spec& { return Laika::spec(c); });
     {   // the MC-202: a strip, the panel's controls, CH-2's MIDI OUT
         mixerTracks.push_back(ChannelMixer::mc202Track());
         const std::string p = mixerTrackOwner(ChannelMixer::mc202Track());
@@ -2513,6 +2545,21 @@ void App::pushWasp()
         if (const Parameter* v = params.find(std::string("wasp.1.") + Wasp::spec(c).key)) w.set(c, v->value());
 }
 
+void App::pushPif()
+{
+    const auto push = [this](auto& synth, const std::string& prefix) {
+        if (const Parameter* on = params.find(prefix + "on")) {
+            if (synth.on.load() && !on->boolValue()) synth.allNotesOff();
+            synth.on.store(on->boolValue(), std::memory_order_relaxed);
+        }
+        using Synth = std::decay_t<decltype(synth)>;
+        for (int c = 0; c < Synth::controlCount; ++c)
+            if (const Parameter* v = params.find(prefix + Synth::spec(c).key)) synth.set(c, v->value());
+    };
+    push(engine.pif(), "pif.1.");
+    push(engine.laika(), "laika.1.");
+}
+
 void App::mc202Out()
 {
     // CH-2 (or CH-1, swapped): each note at the moment its frame is heard, on its MIDI OUT
@@ -2878,6 +2925,23 @@ void App::attachSettings()
         else if (status == 0xe0) w.midiBend.store(static_cast<float>((d2 << 7 | d1) - 8192) / 8192.0f, std::memory_order_relaxed);
         else if (status == 0xb0 && (d1 == 123 || d1 == 120)) w.allNotesOff();
     });
+    // the PIF (no bend: it has none) and the Laika, the same way
+    midiHub.setInternal(MidiHub::pifOut, [this](const unsigned char* bytes, std::size_t count) {
+        if (count < 2) return;
+        const int status = bytes[0] & 0xf0, d1 = bytes[1], d2 = count >= 3 ? bytes[2] : 0;
+        if (status == 0x90 && d2 > 0) engine.pif().noteOn(d1, d2);
+        else if (status == 0x80 || status == 0x90) engine.pif().noteOff(d1);
+        else if (status == 0xb0 && (d1 == 123 || d1 == 120)) engine.pif().allNotesOff();
+    });
+    midiHub.setInternal(MidiHub::laikaOut, [this](const unsigned char* bytes, std::size_t count) {
+        if (count < 2) return;
+        const int status = bytes[0] & 0xf0, d1 = bytes[1], d2 = count >= 3 ? bytes[2] : 0;
+        Laika& l = engine.laika();
+        if (status == 0x90 && d2 > 0) l.noteOn(d1, d2);
+        else if (status == 0x80 || status == 0x90) l.noteOff(d1);
+        else if (status == 0xe0) l.midiBend.store(static_cast<float>((d2 << 7 | d1) - 8192) / 8192.0f, std::memory_order_relaxed);
+        else if (status == 0xb0 && (d1 == 123 || d1 == 120)) l.allNotesOff();
+    });
     midiHub.setInternal(MidiHub::chip, [this](const unsigned char* bytes, std::size_t count) {
         if (count < 3) return;
         const int slot = (bytes[0] & 0x0f) % ChipRack::slots, status = bytes[0] & 0xf0;
@@ -3209,6 +3273,8 @@ std::pair<int, int> hubTarget(int target)
     if (target == Seq1601::mc202) return {MidiHub::mc202Out, 0};
     if (target == Seq1601::partials) return {MidiHub::droneOut, Engine::droneCount + 1};
     if (target == Seq1601::wasp) return {MidiHub::waspOut, 0};
+    if (target == Seq1601::pif) return {MidiHub::pifOut, 0};
+    if (target == Seq1601::laika) return {MidiHub::laikaOut, 0};
     return {-1, 0};
 }
 }  // namespace

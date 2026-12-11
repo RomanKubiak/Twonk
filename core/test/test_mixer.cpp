@@ -77,7 +77,8 @@ int main()
                                                              ChannelMixer::inputOf(ChannelMixer::inputTrack(31)) == 31 && ChannelMixer::inputOf(ChannelMixer::inputTrack(5)) == 5);
     ck("...the last tracks of all", ChannelMixer::inputTrack(31) == ChannelMixer::trackCount - 1 && !ChannelMixer::isInputTrack(ChannelMixer::waspTrack()));
     ck("...their parameters are \"mxr.N\"", mixerTrackOwner(ChannelMixer::inputTrack(16)) == "mxr.1" && mixerTrackOwner(ChannelMixer::trackCount - 1) == "mxr.16" &&
-                                                mixerTrackOwner(ChannelMixer::waspTrack()) == "wasp.1");
+                                                mixerTrackOwner(ChannelMixer::waspTrack()) == "wasp.1" &&
+                                                mixerTrackOwner(ChannelMixer::pifTrack()) == "pif.1" && mixerTrackOwner(ChannelMixer::laikaTrack()) == "laika.1");
     ck("...their names \"MXR 3-4\"", ChannelMixer::inputStripName(18, true) == "MXR 3-4");
     {
         constexpr unsigned n = 64;

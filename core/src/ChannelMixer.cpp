@@ -174,6 +174,8 @@ std::string ChannelMixer::trackName(int track)
     if (kind == "mc202") return "MC-202";
     if (kind == "partials") return "PARTIALS";
     if (kind == "wasp") return "WASP";
+    if (kind == "pif") return "PIF";
+    if (kind == "laika") return "LAIKA";
     if (kind == "drone") return n == "1" ? std::string("DRONE") : std::string("SWARM");   // the grain drone, then the Swarmatron
     return owner;
 }

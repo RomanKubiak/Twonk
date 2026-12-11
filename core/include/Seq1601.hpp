@@ -43,6 +43,7 @@ public:
         mc202,                                                    ///< and its MC-202
         partials,                                                 ///< the DRONE page's PARTIALS
         wasp,                                                     ///< the ACID page's Wasp
+        pif, laika,                                               ///< its PIF and its Laika
         targetCount
     };
     static std::string targetName(int target);   ///< @brief "OFF", "ODDY V1", "EVO A", "303-1"...

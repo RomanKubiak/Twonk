@@ -172,6 +172,9 @@ add_executable(groovecan
     src/Mc202Panel.cpp
     src/Wasp.cpp
     src/WaspPanel.cpp
+    src/Pif.cpp
+    src/Laika.cpp
+    src/PifPanel.cpp
     src/Additive.cpp
     src/PartialsPanel.cpp
     src/ToneBender.cpp

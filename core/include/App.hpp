@@ -315,6 +315,7 @@ private:
     void pushProOnes();          ///< @brief The "proone.N.*" parameters into the engine's Pro-Ones.
     void pushMc202();            ///< @brief The "mc202.1.*" parameters into the engine's MC-202.
     void pushWasp();             ///< @brief The "wasp.1.*" parameters into the engine's Wasp.
+    void pushPif();              ///< @brief The "pif.1.*" and "laika.1.*" parameters into the engine's.
     void pushPartials();         ///< @brief The "partials.1.*" parameters into the engine's PARTIALS.
     void mc202Out();             ///< @brief CH-2's notes (as the MC-202 played them) out to its MIDI OUT.
     void pushTascam();           ///< @brief The US-16x08's parameters into the hardware.

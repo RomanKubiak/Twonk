@@ -296,6 +296,18 @@ int main()
         ck("a slot of a track in the old pool stays", route.intValue() == 20 * ic + 1);
         s.apply("pool 96\nparam mod.route.1.slot " + std::to_string(50 * ic + 1) + "\n");
         ck("a file of this pool is taken as it is", route.intValue() == 50 * ic + 1);
+
+        // a file from before the PIF and the Laika (two tracks fewer): what came after them moves up
+        const int before = ChannelMixer::trackCount - ChannelMixer::pifTracks;
+        const std::string head = "pool 96\nmixer " + std::to_string(before) + "\nparam mod.route.1.slot ";
+        s.apply(head + std::to_string(ChannelMixer::waspTrack() * ic + 1) + "\n");
+        ck("before the PIF: the Wasp's slot stays", route.intValue() == ChannelMixer::waspTrack() * ic + 1);
+        s.apply(head + std::to_string((ChannelMixer::waspTrack() + 1) * ic + 1) + "\n");
+        ck("...the mixer's first channel's moves past them", route.intValue() == ChannelMixer::mxrTrack(0) * ic + 1);
+        s.apply(head + std::to_string(before * ic + 2) + "\n");
+        ck("...and the buses'", route.intValue() == ChannelMixer::trackCount * ic + 2);
+        s.apply("pool 96\nmixer " + std::to_string(ChannelMixer::trackCount) + "\nparam mod.route.1.slot " + std::to_string(ChannelMixer::mxrTrack(0) * ic + 1) + "\n");
+        ck("a file of now is taken as it is", route.intValue() == ChannelMixer::mxrTrack(0) * ic + 1);
     }
 
     // --- SAVE AS PACK: sounds of two packs as a pack of the user's --------------------

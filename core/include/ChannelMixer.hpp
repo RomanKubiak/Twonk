@@ -10,8 +10,12 @@
 ///        for a 303's (whose LEVEL, PAN and MUTE are its fader, pan and cut).
 inline std::string mixerTrackOwner(int track)
 {
-    if (track >= Sequencer::poolSize + 4 + 8 + 8 + 16 + 2 + 2 + 1 + 1 + 1)   // the groovecan mixer's channels, after the Wasp
-        return "mxr." + std::to_string(track - Sequencer::poolSize - 43 + 1);
+    if (track >= Sequencer::poolSize + 4 + 8 + 8 + 16 + 2 + 2 + 1 + 1 + 1 + 1 + 1)   // the groovecan mixer's channels, after the Laika
+        return "mxr." + std::to_string(track - Sequencer::poolSize - 45 + 1);
+    if (track >= Sequencer::poolSize + 4 + 8 + 8 + 16 + 2 + 2 + 1 + 1 + 1 + 1)   // the Laika, after the PIF
+        return "laika." + std::to_string(track - Sequencer::poolSize - 44 + 1);
+    if (track >= Sequencer::poolSize + 4 + 8 + 8 + 16 + 2 + 2 + 1 + 1 + 1)   // the PIF, after the Wasp
+        return "pif." + std::to_string(track - Sequencer::poolSize - 43 + 1);
     if (track >= Sequencer::poolSize + 4 + 8 + 8 + 16 + 2 + 2 + 1 + 1)   // the Wasp, after PARTIALS
         return "wasp." + std::to_string(track - Sequencer::poolSize - 42 + 1);
     if (track >= Sequencer::poolSize + 4 + 8 + 8 + 16 + 2 + 2 + 1)   // PARTIALS, after the MC-202
@@ -54,11 +58,16 @@ public:
     static constexpr int mc202Tracks = 1;   ///< The MC-202's track (the ACID page), after the Pro-Ones.
     static constexpr int partialsTracks = 1;   ///< PARTIALS' track (the DRONE page's additive synth), after the MC-202.
     static constexpr int waspTracks = 1;   ///< The Wasp's track (the ACID page), after PARTIALS.
-    static constexpr int mxrTracks = 16;   ///< The groovecan mixer's channels (MixerLink), after the Wasp: inputs past the interface's.
+    static constexpr int pifTracks = 2;    ///< The PIF's track and the Laika's (the ACID page), after the Wasp.
+    static constexpr int mxrTracks = 16;   ///< The groovecan mixer's channels (MixerLink), after the Laika: inputs past the interface's.
     static constexpr int inputStrips = inputTracks + mxrTracks;   ///< Every audio input: the interface's, then the mixer's.
-    static constexpr int trackCount = Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks + proOneTracks + mc202Tracks + partialsTracks + waspTracks + mxrTracks;  ///< The pool, the 303s, the racks, the chips, the inputs, the drones, the Pro-Ones, the MC-202, PARTIALS, the Wasp.
+    static constexpr int trackCount = Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks + proOneTracks + mc202Tracks + partialsTracks + waspTracks + pifTracks + mxrTracks;  ///< The pool, the 303s, the racks, the chips, the inputs, the drones, the Pro-Ones, the MC-202, PARTIALS, the Wasp, the PIF, the Laika.
     static constexpr int waspTrack() { return Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks + proOneTracks + mc202Tracks + partialsTracks; }
     static constexpr bool isWaspTrack(int track) { return track == waspTrack(); }
+    static constexpr int pifTrack() { return waspTrack() + waspTracks; }
+    static constexpr bool isPifTrack(int track) { return track == pifTrack(); }
+    static constexpr int laikaTrack() { return pifTrack() + 1; }
+    static constexpr bool isLaikaTrack(int track) { return track == laikaTrack(); }
     static constexpr int partialsTrack() { return Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks + proOneTracks + mc202Tracks; }
     static constexpr bool isPartialsTrack(int track) { return track == partialsTrack(); }
     static constexpr int mc202Track() { return Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks + proOneTracks; }
@@ -74,7 +83,7 @@ public:
     /// @brief Whether mixer track @p track is a CHIP slot's.
     static constexpr bool isChipTrack(int track) { return track >= chipTrack(0) && track < chipTrack(0) + chipTracks; }
     /// @brief The mixer track of the groovecan mixer's channel @p channel (0-based).
-    static constexpr int mxrTrack(int channel) { return waspTrack() + waspTracks + channel; }
+    static constexpr int mxrTrack(int channel) { return pifTrack() + pifTracks + channel; }
     static constexpr bool isMxrTrack(int track) { return track >= mxrTrack(0) && track < mxrTrack(0) + mxrTracks; }
     /// @brief The mixer track of the input strip starting on channel @p channel (0-based; from
     ///        @ref inputTracks up the groovecan mixer's).

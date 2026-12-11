@@ -26,6 +26,8 @@ std::string Seq1601::targetName(int target)
         case mc202: return "MC-202";
         case partials: return "PARTIALS";
         case wasp: return "WASP";
+        case pif: return "PIF";
+        case laika: return "LAIKA";
         default: return "OFF";
     }
 }

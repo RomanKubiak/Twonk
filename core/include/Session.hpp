@@ -80,7 +80,7 @@ private:
     /// @brief An older file's mixer numbers (from before the pool grew to 96 tracks - @p pooled - or
     ///        before the groovecan mixer's tracks) in today's:
     ///        the mod routes' effect slots and VACMOD's and the 2K2M's TRACK.
-    void growMixer(bool pooled);
+    void growMixer(bool pooled, bool mixerCounted);
     std::string captureVideo();       ///< @brief The visualizer routing as `v` lines.
 
     std::string captureSynth() const;   ///< @brief The synth rolls and patches as records.

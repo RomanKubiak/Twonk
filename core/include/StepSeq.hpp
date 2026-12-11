@@ -63,6 +63,12 @@ public:
     ///        first sequencer control.
     void begin(const std::atomic<float>* controls, float sampleRate);
     bool driving() const { return drive; }    ///< a page on PITCH, its clock running: it plays the voice
+    /// @brief A synth of two voices: destination @p d is the second one's pitch (its place in
+    ///        addTo's list a -1). Set once, before anything plays.
+    void setSecondPitch(int d) { secondDest = d; }
+    bool drivesFirst() const { return drive && first; }     ///< a page on PITCH, the first voice's
+    bool drivesSecond() const { return drive && second; }   ///< a page on the second voice's
+    float semis2() const { return pitch2; }                 ///< what those play, as @ref semis
     /// @brief A key while it plays the voice: it transposes it (@p semis from the synth's C).
     void keyShift(int semis) { shift = semis; }
     /// @brief What the pages on PITCH play: semitones over the synth's C (the keys' and TRANSPOSE in).
@@ -78,6 +84,7 @@ public:
 private:
     float get(int o) const { return c[o].load(std::memory_order_relaxed); }
     int sw(int o) const { return static_cast<int>(get(o) + 0.5f); }
+    void updatePitch();   ///< the pages' semitones at the step it is on
     int next(int len);    ///< the step after this one, -1 none (all skipped)
     void land(int st);    ///< on @p st: its gate; a STOP halts it there
     float random();       ///< 0..1
@@ -90,7 +97,9 @@ private:
     bool divKnown = false, halted = false, wasRun = false, wasTransport = false;
     bool stepGate = false, landed = false, trig = false;
     bool runOn = false, tempo = false, clockOn = false, drive = false, tie = false;
-    float pw = 0.5f, hzNow = 4.0f, pitch = 0.0f;
+    float pw = 0.5f, hzNow = 4.0f, pitch = 0.0f, pitch2 = 0.0f;
+    int secondDest = -1;
+    bool first = false, second = false;
     double divBeats = 0.25;
     std::array<int, steps> flowWas{};
     std::uint32_t seed = 0x9E3779B9u;

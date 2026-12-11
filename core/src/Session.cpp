@@ -69,16 +69,25 @@ constexpr int oldPool = 48;
 constexpr int poolGrowth = Sequencer::poolSize - oldPool;
 /// @brief A file without a "mixer" record is from before the groovecan mixer's tracks, the last
 ///        ones. The numbers that count past the tracks (the effect slots) were lower by them.
-constexpr int oldTrackCount(bool pooled) { return ChannelMixer::trackCount - ChannelMixer::mxrTracks - (pooled ? poolGrowth : 0); }
+///        One that counts as many less as the PIF and the Laika is from before those, which went
+///        in ahead of the mixer's.
+constexpr int oldTrackCount(bool pooled, bool mixerCounted)
+{
+    return ChannelMixer::trackCount - ChannelMixer::pifTracks - (mixerCounted ? 0 : ChannelMixer::mxrTracks) - (pooled ? poolGrowth : 0);
+}
 
 /// @brief Mixer track @p track of the old numbering, in the new one. @p pooled: of the 48-track pool.
-constexpr int grownTrack(int track, bool pooled) { return !pooled || track < oldPool ? track : track + poolGrowth; }
+constexpr int grownTrack(int track, bool pooled)
+{
+    const int grown = !pooled || track < oldPool ? track : track + poolGrowth;
+    return grown < ChannelMixer::pifTrack() ? grown : grown + ChannelMixer::pifTracks;
+}
 
 /// @brief Effect slot @p slot of the old numbering (inserts of every track, the buses, the
 ///        master and the input; then the strips; then the drones), in the new one.
-int grownSlot(int slot, bool pooled)
+int grownSlot(int slot, bool pooled, bool mixerCounted)
 {
-    const int oldMixerTracks = oldTrackCount(pooled);
+    const int oldMixerTracks = oldTrackCount(pooled, mixerCounted);
     constexpr int ic = ChannelMixer::insertCount, buses = ChannelMixer::busCount;
     const int oldStripBase = (oldMixerTracks + buses + 2) * ic;
     const int oldSlotCount = oldStripBase + (buses + 1 + oldMixerTracks) * 2;
@@ -394,6 +403,7 @@ void Session::apply(const std::string& body)
     std::string line;
     bool driveSeven = false;   // written after TBEND joined the DRIVE models
     int pool = oldPool;        // the pool the file's mixer numbers count in
+    int mixerTracks = 0;       // how many it counted
     bool mixerCounted = false; // written since the groovecan mixer's tracks
     if (drumTabs)
         drumTabs->clear();     // a file never inherits the tabs loaded before it
@@ -411,6 +421,7 @@ void Session::apply(const std::string& body)
         }
         if (line.rfind("mixer ", 0) == 0) {
             mixerCounted = true;
+            mixerTracks = std::atoi(line.c_str() + 6);
             continue;
         }
         if (line.rfind("drumtab ", 0) == 0) {
@@ -619,8 +630,8 @@ void Session::apply(const std::string& body)
             if (Parameter* model = params.find(id.substr(0, id.size() - 5) + ".p1"))
                 setIfChanged(*model, static_cast<float>(std::clamp(static_cast<int>(std::lround(model->value() * 5.0f)), 0, 5)) / 6.0f);
         }
-    if (pool == oldPool || !mixerCounted)
-        growMixer(pool == oldPool);
+    if (pool == oldPool || !mixerCounted || mixerTracks == oldTrackCount(false, true))
+        growMixer(pool == oldPool, mixerCounted);
     if (drumTabs)
         drumTabs->prune(sequencer);
     if (!videoText.empty())
@@ -628,15 +639,15 @@ void Session::apply(const std::string& body)
     mark();
 }
 
-void Session::growMixer(bool pooled)
+void Session::growMixer(bool pooled, bool mixerCounted)
 {
-    const int oldMixerTracks = oldTrackCount(pooled);
+    const int oldMixerTracks = oldTrackCount(pooled, mixerCounted);
     // the mod routes' effect slots
     for (int i = 0; i < params.count(); ++i) {
         Parameter& param = params.at(i);
         const std::string& id = param.id();
         if (id.rfind("mod.route.", 0) == 0 && id.size() > 5 && id.compare(id.size() - 5, 5, ".slot") == 0 && param.intValue() >= 0)
-            setIfChanged(param, static_cast<float>(grownSlot(param.intValue(), pooled)));
+            setIfChanged(param, static_cast<float>(grownSlot(param.intValue(), pooled, mixerCounted)));
     }
     // VACMOD's and the 2K2M's TRACK (their P12): a share of the list of every mixer track, which
     // is longer now - the same track at its new number, at its place in the longer list

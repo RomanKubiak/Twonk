@@ -5,6 +5,8 @@
 #include "Additive.hpp"
 #include "Mc202.hpp"
 #include "Wasp.hpp"
+#include "Pif.hpp"
+#include "Laika.hpp"
 #include "ProOne.hpp"
 #include "Swarmatron.hpp"
 #include "ModEngine.hpp"
@@ -164,6 +166,8 @@ public:
     void setOutputGain(int channel, float gain);
     static constexpr int proOneCount = 1;   ///< the ACID page's Pro-One (mixer track ChannelMixer::proOneTrack(0))
     ProOne& proOne(int index);
+    Pif& pif();       ///< its PIF (mixer track ChannelMixer::pifTrack)
+    Laika& laika();   ///< its Laika (mixer track ChannelMixer::laikaTrack)
     Wasp& wasp();     ///< the ACID page's Wasp (mixer track ChannelMixer::waspTrack)
     Mc202& mc202();   ///< the ACID page's MC-202 (mixer track ChannelMixer::mc202Track)
     Additive& partials();   ///< the DRONE page's additive synth (mixer track ChannelMixer::partialsTrack)

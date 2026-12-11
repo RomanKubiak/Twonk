@@ -119,6 +119,8 @@ struct Engine::Impl {
     Mc202 mc202;                                                  ///< and its MC-202
     Additive partials;                                            ///< the DRONE page's PARTIALS
     Wasp wasp;                                                    ///< the ACID page's Wasp
+    Pif pif;                                                      ///< its PIF
+    Laika laika;                                                  ///< and its Laika
     std::array<std::atomic<MasterTap*>, 2> taps{};                ///< readers of the master
     /// The master, made here and then put on the outputs (MAIN, HEADPHONES) with the direct ones.
     std::vector<float> mainMix = std::vector<float>(65536 * 2, 0.0f);
@@ -515,6 +517,12 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
         impl->wasp.setTransport(impl->blockBeat, impl->blockBeatsPerFrame, impl->blockRunning);
         if (impl->wasp.render(impl->loopLeft.data(), impl->loopRight.data(), n))   // and the Wasp
             impl->mixer.addTrack(ChannelMixer::waspTrack(), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
+        impl->pif.setTransport(impl->blockBeat, impl->blockBeatsPerFrame, impl->blockRunning);
+        if (impl->pif.render(impl->loopLeft.data(), impl->loopRight.data(), n))   // the PIF
+            impl->mixer.addTrack(ChannelMixer::pifTrack(), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
+        impl->laika.setTransport(impl->blockBeat, impl->blockBeatsPerFrame, impl->blockRunning);
+        if (impl->laika.render(impl->loopLeft.data(), impl->loopRight.data(), n))   // and the Laika
+            impl->mixer.addTrack(ChannelMixer::laikaTrack(), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
     }
     clock.lap(8);  // synths
     // the audio inputs: a strip per channel, or per linked pair, each through its mixer track
@@ -886,6 +894,8 @@ bool Engine::start(const Config& config)
     impl->mc202.prepare(activeSampleRate);
     impl->partials.prepare(activeSampleRate);
     impl->wasp.prepare(activeSampleRate);
+    impl->pif.prepare(activeSampleRate);
+    impl->laika.prepare(activeSampleRate);
     impl->chips.setSampleRate(activeSampleRate);
     impl->analysis.setSampleRate(activeSampleRate);
     impl->outputMeter.setSampleRate(activeSampleRate);
@@ -1098,6 +1108,8 @@ void Engine::setBusOut(int bus, int code) { impl->mixer.setBusOut(bus, code); }
 Mc202& Engine::mc202() { return impl->mc202; }
 Additive& Engine::partials() { return impl->partials; }
 Wasp& Engine::wasp() { return impl->wasp; }
+Pif& Engine::pif() { return impl->pif; }
+Laika& Engine::laika() { return impl->laika; }
 
 ProOne& Engine::proOne(int index)
 {
@@ -1390,6 +1402,8 @@ bool Engine::setAudioDevice(int index)
     impl->mc202.prepare(activeSampleRate);
     impl->partials.prepare(activeSampleRate);
     impl->wasp.prepare(activeSampleRate);
+    impl->pif.prepare(activeSampleRate);
+    impl->laika.prepare(activeSampleRate);
     impl->chips.setSampleRate(activeSampleRate);
     impl->outputMeter.setSampleRate(activeSampleRate);
     impl->outputLoudness.configure(activeSampleRate, activeChannels);

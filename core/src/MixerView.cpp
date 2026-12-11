@@ -252,6 +252,10 @@ void MixerView::draw(ImVec2 pos, ImVec2 size)
         shown.push_back(ChannelMixer::partialsTrack());
     if (const Parameter* on = params.find("wasp.1.on"); on && on->boolValue())   // and the Wasp while it is on
         shown.push_back(ChannelMixer::waspTrack());
+    if (const Parameter* on = params.find("pif.1.on"); on && on->boolValue())   // and the PIF and the Laika while they are on
+        shown.push_back(ChannelMixer::pifTrack());
+    if (const Parameter* on = params.find("laika.1.on"); on && on->boolValue())
+        shown.push_back(ChannelMixer::laikaTrack());
     // the four sections: the inputs (at most four in view), every core track, the outputs (four
     // in view), then the master - each section scrolled sideways by its own bar
     std::vector<int> inputs, core;
@@ -377,7 +381,7 @@ void MixerView::drawStrip(int track, ImVec2 pos, ImVec2 size, float dt)
     const bool isChip = ChannelMixer::isChipTrack(track);
     const bool isInput = ChannelMixer::isInputTrack(track);
     const bool isDrone = ChannelMixer::isDroneTrack(track);
-    const TrackPalette& palette = isDrone || ChannelMixer::isProOneTrack(track) || ChannelMixer::isMc202Track(track) || ChannelMixer::isPartialsTrack(track) || ChannelMixer::isWaspTrack(track) ? dronePalette() : ChannelMixer::isMxrTrack(track) ? mxrPalette() : isInput ? inputPalette() : isChip ? chipPalette() : isLoop ? loopPalette() : ChannelMixer::isTb303Track(track) ? tb303Palette() : preset ? preset->palette : sound ? sound->palette : defaults;
+    const TrackPalette& palette = isDrone || ChannelMixer::isProOneTrack(track) || ChannelMixer::isMc202Track(track) || ChannelMixer::isPartialsTrack(track) || ChannelMixer::isWaspTrack(track) || ChannelMixer::isPifTrack(track) || ChannelMixer::isLaikaTrack(track) ? dronePalette() : ChannelMixer::isMxrTrack(track) ? mxrPalette() : isInput ? inputPalette() : isChip ? chipPalette() : isLoop ? loopPalette() : ChannelMixer::isTb303Track(track) ? tb303Palette() : preset ? preset->palette : sound ? sound->palette : defaults;
     const bool isTb303 = ChannelMixer::isTb303Track(track);
     std::string name = isChip ? std::string(chip::typeName(engine.chips().type(track - ChannelMixer::chipTrack(0))))
                      : isInput ? inputName(track, engine)
@@ -386,6 +390,8 @@ void MixerView::drawStrip(int track, ImVec2 pos, ImVec2 size, float dt)
                      : ChannelMixer::isMc202Track(track) ? std::string("MC-202")
                      : ChannelMixer::isPartialsTrack(track) ? std::string("PARTIALS")
                      : ChannelMixer::isWaspTrack(track) ? std::string("WASP")
+                     : ChannelMixer::isPifTrack(track) ? std::string("PIF")
+                     : ChannelMixer::isLaikaTrack(track) ? std::string("LAIKA")
                      : isLoop ? "LOOP " + std::to_string(track - ChannelMixer::loopTrack(0) + 1)
                      : isTb303 ? "303-" + std::to_string(track - Sequencer::poolSize + 1) : std::to_string(track + 1);
     if (preset)
@@ -583,7 +589,7 @@ void MixerView::drawConsoleStrip(int track, ImVec2 pos, float width, float heigh
     const bool isChip = ChannelMixer::isChipTrack(track);
     const bool isInput = ChannelMixer::isInputTrack(track);
     const bool isDrone = ChannelMixer::isDroneTrack(track);
-    const TrackPalette& palette = isDrone || ChannelMixer::isProOneTrack(track) || ChannelMixer::isMc202Track(track) || ChannelMixer::isPartialsTrack(track) || ChannelMixer::isWaspTrack(track) ? dronePalette() : ChannelMixer::isMxrTrack(track) ? mxrPalette() : isInput ? inputPalette() : isChip ? chipPalette() : isLoop ? loopPalette() : ChannelMixer::isTb303Track(track) ? tb303Palette() : preset ? preset->palette : sound ? sound->palette : defaults;
+    const TrackPalette& palette = isDrone || ChannelMixer::isProOneTrack(track) || ChannelMixer::isMc202Track(track) || ChannelMixer::isPartialsTrack(track) || ChannelMixer::isWaspTrack(track) || ChannelMixer::isPifTrack(track) || ChannelMixer::isLaikaTrack(track) ? dronePalette() : ChannelMixer::isMxrTrack(track) ? mxrPalette() : isInput ? inputPalette() : isChip ? chipPalette() : isLoop ? loopPalette() : ChannelMixer::isTb303Track(track) ? tb303Palette() : preset ? preset->palette : sound ? sound->palette : defaults;
     const bool isTb303 = ChannelMixer::isTb303Track(track);
     std::string name = isChip ? std::string(chip::typeName(engine.chips().type(track - ChannelMixer::chipTrack(0))))
                      : isInput ? inputName(track, engine)
@@ -592,6 +598,8 @@ void MixerView::drawConsoleStrip(int track, ImVec2 pos, float width, float heigh
                      : ChannelMixer::isMc202Track(track) ? std::string("MC-202")
                      : ChannelMixer::isPartialsTrack(track) ? std::string("PARTIALS")
                      : ChannelMixer::isWaspTrack(track) ? std::string("WASP")
+                     : ChannelMixer::isPifTrack(track) ? std::string("PIF")
+                     : ChannelMixer::isLaikaTrack(track) ? std::string("LAIKA")
                      : isLoop ? "LOOP " + std::to_string(track - ChannelMixer::loopTrack(0) + 1)
                      : isTb303 ? "303-" + std::to_string(track - Sequencer::poolSize + 1) : std::to_string(track + 1);
     if (preset)
