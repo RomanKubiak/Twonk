@@ -74,10 +74,11 @@ VideoView::~VideoView()
 
 void VideoView::drawPreview(ImVec2 pos, ImVec2 size)
 {
-    const ImVec4 in = widgets::groupBox(pos, size, "GRABBER  -  the Zero's composite output");
-    ImDrawList* d = ImGui::GetWindowDrawList();
     const VideoCapture::Status st = grabber.status();
-    // the picture: the newest frame into the texture, drawn 3:2 as the grabber gives it
+    const ImVec4 in = widgets::groupBox(pos, size, !st.open ? "GRABBER" : st.hdmi ? "GRABBER  -  HDMI (the C2's output)" : "GRABBER  -  analog");
+    ImDrawList* d = ImGui::GetWindowDrawList();
+    // the picture: the newest frame into the texture, drawn in the picture's shape (an HDMI
+    // grabber squeezes 16:9 into its 720 x 576 frame) or the one picked
     if (renderer && grabber.latest(pixels, textureW, textureH, seenFrame)) {
         int tw = 0, th = 0;
         if (texture) SDL_QueryTexture(texture, nullptr, nullptr, &tw, &th);
@@ -87,11 +88,17 @@ void VideoView::drawPreview(ImVec2 pos, ImVec2 size)
         }
         if (texture) SDL_UpdateTexture(texture, nullptr, pixels.data(), textureW * 4);
     }
-    const float aspect = textureW > 0 && textureH > 0 ? static_cast<float>(textureW) / static_cast<float>(textureH) : 1.5f;
+    const float frameAspect = textureW > 0 && textureH > 0 ? static_cast<float>(textureW) / static_cast<float>(textureH) : 16.0f / 9.0f;
+    const float aspect = previewAspect == 1 ? 16.0f / 9.0f
+                         : previewAspect == 2 ? 4.0f / 3.0f
+                         : previewAspect == 3 || st.aspect <= 0.0f ? frameAspect
+                                                                   : st.aspect;
     const float statsH = Theme::px(150.0f);
+    // a box the tallest shape (FRAME, 5:4) fills, so the numbers and ASPECT under it stay put
+    const float boxH = std::min((in.z - in.x) / 1.25f, in.w - in.y - statsH);
     float pw = in.z - in.x, ph = pw / aspect;
-    if (ph > in.w - in.y - statsH) ph = in.w - in.y - statsH, pw = ph * aspect;
-    const ImVec2 p0(in.x + (in.z - in.x - pw) * 0.5f, in.y), p1(p0.x + pw, p0.y + ph);
+    if (ph > boxH) ph = boxH, pw = ph * aspect;
+    const ImVec2 p0(in.x + (in.z - in.x - pw) * 0.5f, in.y + (boxH - ph) * 0.5f), p1(p0.x + pw, p0.y + ph);
     d->AddRectFilled(p0, p1, IM_COL32(8, 8, 10, 255), Theme::px(4.0f));
     if (texture && st.open)
         d->AddImage(static_cast<ImTextureID>(reinterpret_cast<std::intptr_t>(texture)), p0, p1);
@@ -102,16 +109,22 @@ void VideoView::drawPreview(ImVec2 pos, ImVec2 size)
         widgets::textCentered(p0, p1, verdict, Theme::px(18.0f), IM_COL32(240, 120, 90, 255));
 
     // the numbers: device, format, rate, brightness - and the brightness histogram
-    const float sy = p1.y + Theme::px(8.0f);
+    const float sy = in.y + boxH + Theme::px(8.0f);
+    // the shape to show it in: the grabber's (AUTO) or one picked, for a source that isn't 16:9
+    static const char* const aspects[] = {"AUTO", "16:9", "4:3", "FRAME"};
+    const ImVec2 ab(Theme::px(96.0f), Theme::px(36.0f));
+    ImGui::SetCursorScreenPos(ImVec2(in.z - ab.x, sy));
+    if (widgets::button("aspect", aspects[previewAspect], ab, previewAspect != 0))
+        previewAspect = (previewAspect + 1) % 4;
     char line[160];
     if (st.open)
-        std::snprintf(line, sizeof line, "%s  %s  %s  %.1f fps  %llu frames", st.device.c_str(), st.card.c_str(), st.format.c_str(), st.fps,
-                      static_cast<unsigned long long>(st.frames));
+        std::snprintf(line, sizeof line, "%s  %s  %s%s  %.1f fps  %llu frames", st.device.c_str(), st.card.c_str(), st.hdmi ? "HDMI " : "",
+                      st.format.c_str(), st.fps, static_cast<unsigned long long>(st.frames));
     else
         std::snprintf(line, sizeof line, "%s", st.error.empty() ? "starting..." : st.error.c_str());
-    widgets::textLeft(ImVec2(in.x, sy), ImVec2(in.z, sy + Theme::px(18.0f)), line, Theme::px(12.0f), Theme::ink(Theme::textAlpha));
+    widgets::textLeft(ImVec2(in.x, sy), ImVec2(in.z - ab.x - Theme::px(8.0f), sy + Theme::px(18.0f)), line, Theme::px(12.0f), Theme::ink(Theme::textAlpha));
     std::snprintf(line, sizeof line, "LUMA  min %.0f  mean %.1f  max %.0f   (black is 16, white 235)", st.lumaMin, st.lumaMean, st.lumaMax);
-    widgets::textLeft(ImVec2(in.x, sy + Theme::px(20.0f)), ImVec2(in.z, sy + Theme::px(38.0f)), line, Theme::px(12.0f), Theme::ink(Theme::labelAlpha));
+    widgets::textLeft(ImVec2(in.x, sy + Theme::px(20.0f)), ImVec2(in.z - ab.x - Theme::px(8.0f), sy + Theme::px(38.0f)), line, Theme::px(12.0f), Theme::ink(Theme::labelAlpha));
     const ImVec2 h0(in.x, sy + Theme::px(44.0f)), h1(in.z, in.w);
     d->AddRectFilled(h0, h1, Theme::ink(Theme::idleAlpha * 0.9f), Theme::px(4.0f));
     const float bw = (h1.x - h0.x) / static_cast<float>(st.histogram.size());
@@ -211,8 +224,8 @@ float VideoView::drawHeader(ImVec2 pos, float width)
 
     // link status, right-aligned: a dot plus text
     const VideoControl::Link link = video.link();
-    const char* status = link == VideoControl::Link::online    ? "ZERO ONLINE"
-                         : link == VideoControl::Link::offline ? "ZERO OFFLINE"
+    const char* status = link == VideoControl::Link::online    ? "C2 ONLINE"
+                         : link == VideoControl::Link::offline ? "C2 OFFLINE"
                                                                : "NO OSC TARGET";
     const ImVec2 statusSize = widgets::textSize(status, font);
     const float statusX = pos.x + width - pad - statusSize.x;
@@ -262,8 +275,8 @@ void VideoView::drawOverview(ImVec2 pos, ImVec2 size)
     const float font = ImGui::GetFontSize();
     if (!shader) {
         const char* text = video.link() == VideoControl::Link::noTarget
-            ? "set GROOVECAN_OSC_TARGET=host:port to reach the Zero"
-            : "waiting for the Zero's shader list...";
+            ? "set GROOVECAN_OSC_TARGET=auto (or host:port) to reach the C2"
+            : "waiting for the C2's shader list...";
         widgets::textCentered(pos, ImVec2(pos.x + size.x, pos.y + size.y), text, font, Theme::ink(Theme::labelAlpha));
         return;
     }
@@ -334,7 +347,7 @@ void VideoView::drawEffects(ImVec2 pos, ImVec2 size)
     const ImU32 labelColor = Theme::ink(Theme::labelAlpha);
     float y = origin.y + pad;
     widgets::textLeft(ImVec2(left, y), ImVec2(left + width, y + Theme::px(20.0f)),
-                      "ON TOP OF THE SHADER, TOP ONE FIRST  -  ALL OFF: NO EXTRA WORK ON THE ZERO", Theme::px(12.0f), labelColor);
+                      "ON TOP OF THE SHADER, TOP ONE FIRST  -  ALL OFF: NO EXTRA WORK ON THE C2", Theme::px(12.0f), labelColor);
     y += Theme::px(26.0f);
 
     const std::array<int, VideoControl::fxCount> order = video.fxOrder();   // a copy: UP/DOWN change it

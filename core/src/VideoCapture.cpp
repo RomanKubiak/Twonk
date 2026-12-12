@@ -124,6 +124,21 @@ void pickSize(int fd, std::uint32_t& width, std::uint32_t& height)
     width = 480, height = 320;   // nothing listed: ask, and take what the driver makes of it
 }
 
+/// @brief An HDMI grabber: it also offers MJPEG at 1280 x 720 or more (an analog one tops out
+///        at a TV frame). Its YUYV frames are the HDMI picture scaled to their size.
+bool isHdmi(int fd)
+{
+    v4l2_frmsizeenum size{};
+    size.pixel_format = V4L2_PIX_FMT_MJPEG;
+    for (size.index = 0; xioctl(fd, VIDIOC_ENUM_FRAMESIZES, &size) == 0; ++size.index) {
+        const std::uint32_t w = size.type == V4L2_FRMSIZE_TYPE_DISCRETE ? size.discrete.width : size.stepwise.max_width;
+        const std::uint32_t h = size.type == V4L2_FRMSIZE_TYPE_DISCRETE ? size.discrete.height : size.stepwise.max_height;
+        if (w >= 1280 && h >= 720) return true;
+        if (size.type != V4L2_FRMSIZE_TYPE_DISCRETE) break;
+    }
+    return false;
+}
+
 inline std::uint8_t clamp8(int v) { return static_cast<std::uint8_t>(v < 0 ? 0 : v > 255 ? 255 : v); }
 
 }  // namespace
@@ -215,12 +230,16 @@ void VideoCapture::run()
             state.card = card;
             state.width = width;
             state.height = height;
+            state.hdmi = isHdmi(fd);
+            state.aspect = state.hdmi                             ? 16.0f / 9.0f
+                           : width == 720 && (height == 576 || height == 480) ? 4.0f / 3.0f
+                                                                  : static_cast<float>(width) / static_cast<float>(height);
             char f[48];
             std::snprintf(f, sizeof f, "YUYV %dx%d", width, height);
             state.format = f;
             frame.assign(static_cast<std::size_t>(width) * height * 4, 0);
         }
-        std::printf("video: %s (%s) %dx%d YUYV\n", path.c_str(), card.c_str(), width, height);
+        std::printf("video: %s (%s) %dx%d YUYV%s\n", path.c_str(), card.c_str(), width, height, isHdmi(fd) ? ", HDMI" : "");
 
         // read until told to stop or the device goes
         std::vector<std::uint8_t> rgba(static_cast<std::size_t>(width) * height * 4);

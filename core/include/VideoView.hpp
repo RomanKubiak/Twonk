@@ -66,4 +66,5 @@ private:
     double drawnAt = -100.0;
     bool previewShown = true;   ///< the preview panel beside the parameters
     bool effectsShown = false;  ///< the post effects instead of the shader's parameters
+    int previewAspect = 0;      ///< the preview's shape: 0 AUTO (the grabber's), 1 16:9, 2 4:3, 3 as the frame
 };
