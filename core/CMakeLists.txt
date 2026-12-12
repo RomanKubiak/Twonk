@@ -120,6 +120,10 @@ add_executable(groovecan
     src/MixerLink.cpp
     src/MxrControl.cpp
     src/MxrView.cpp
+    src/TabGroupView.cpp
+    src/NotesView.cpp
+    src/DarkTime.cpp
+    src/DarkTimeView.cpp
     src/MidiHub.cpp
     src/MidiTrackView.cpp
     src/X0xView.cpp

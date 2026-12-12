@@ -17,6 +17,8 @@ public:
 
     enum Which { arp1601, arp1601b, schaltwerk };
     void show(Which w) { which = w; }
+    /// @brief One of them on the whole area, without the choice along the top (the NOTES page's tabs choose).
+    void drawOne(Which w, ImVec2 pos, ImVec2 size);
 
 private:
     Arp1601View& arp;

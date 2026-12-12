@@ -28,6 +28,7 @@ public:
     double lastDrawn() const { return drawnAt; }
 
     const char* name() const override { return "VJ"; }
+    TabColours tabColours() const override { return {{IM_COL32(206, 58, 150, 255), IM_COL32(118, 70, 206, 255)}, 2}; }
     const char* alias() const override { return "video"; }   ///< what --view and the scripts call it
     void draw(ImVec2 pos, ImVec2 size) override;
 

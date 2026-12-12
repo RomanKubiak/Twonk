@@ -37,3 +37,13 @@ void SequenceView::draw(ImVec2 pos, ImVec2 size)
         arp.draw(at, room);
     }
 }
+
+void SequenceView::drawOne(Which w, ImVec2 pos, ImVec2 size)
+{
+    which = w;
+    if (which == schaltwerk) sw.draw(pos, size);
+    else {
+        arp.showOnly(which == arp1601 ? 0 : 1);
+        arp.draw(pos, size);
+    }
+}

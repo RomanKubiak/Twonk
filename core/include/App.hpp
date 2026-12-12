@@ -18,6 +18,8 @@
 #include "Engine.hpp"
 #include "MenuBar.hpp"
 #include "MixerView.hpp"
+#include "NotesView.hpp"
+#include "TabGroupView.hpp"
 #include "MxrControl.hpp"
 #include "MxrView.hpp"
 #include "ModSources.hpp"
@@ -400,6 +402,12 @@ private:
     VideoView videoView;          ///< Visualizer shader + modulation routing.
     ModView modView;              ///< The MOD screen.
     SettingsView settingsView;    ///< Audio, MIDI, folder and UI settings.
+    std::array<DarkTime, DarkTime::units> darkTimes{DarkTime(0), DarkTime(1), DarkTime(2), DarkTime(3)};   ///< The NOTES page's Dark Times.
+    /// @brief The NOTES tab: the roll, the 1601s, the Schaltwerk, the HIVE and the Dark Times, as tabs added on demand.
+    NotesView notesView{params, rollView, sequenceView, hiveView, darkTimes};
+    TascamView tascamView{mixerView};   ///< The Tascam's own mixer, a page of MIX.
+    /// @brief The MIX tab: the core's mixer, the groovecan mixer, the Tascam's and the routing.
+    TabGroupView mixGroup{"MIX", "mix", {{IM_COL32(52, 110, 190, 255), IM_COL32(110, 170, 225, 255)}, 2}, {&mixerView, &mxrView, &tascamView, &routingView}};
     TransportBar transportBar;    ///< Top transport bar.
     PositionBar positionBar;      ///< Position row under the transport.
     MenuBar menuBar;              ///< Bottom view-switcher.

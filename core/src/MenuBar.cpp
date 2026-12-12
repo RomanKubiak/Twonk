@@ -88,8 +88,14 @@ bool MenuBar::select(const char* name)
         const char* alias = viewList[i]->alias();
         if (strcasecmp(viewList[i]->name(), name) == 0 || (alias && strcasecmp(alias, name) == 0)) {
             currentIndex = i;
+            viewList[i]->selectInside(name);   // MIX: its own MIX tab too
             return true;
         }
     }
+    for (size_t i = 0; i < viewList.size(); ++i)   // a page under a tab of its own (ROUTING, under MIX)
+        if (viewList[i]->selectInside(name)) {
+            currentIndex = i;
+            return true;
+        }
     return false;
 }

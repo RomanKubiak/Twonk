@@ -41,4 +41,10 @@ public:
     /// @param pos  Top-left corner, in screen pixels.
     /// @param size Area available to the view, in pixels.
     virtual void draw(ImVec2 pos, ImVec2 size) = 0;
+
+    /// @brief A view holding others under tabs of its own (MIX, NOTES): show the one called
+    ///        @p name (its name or alias), if it holds it. @return whether it did.
+    virtual bool selectInside(const char* name) { (void)name; return false; }
+    /// @brief The name of what is on screen: this view's, or the one it shows inside it.
+    virtual const char* shownName() const { return name(); }
 };

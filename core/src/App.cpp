@@ -155,7 +155,7 @@ App::App(Options options)
     , settingsView(engine, odyssey, prefs, controlProbe, adcCalibration)
     , transportBar(transport, sequencer, params, sessionDialog, sessionStore, odyssey)
     , positionBar(sequencer)
-    , menuBar({&x0xView, &rollView, &sequenceView, &acidView, &chipView, &looperView, &ctrlrView, &coreModView, &droneView, &hiveView, &mixerView, &mxrView, &routingView, &videoView, &settingsView})
+    , menuBar({&x0xView, &acidView, &notesView, &chipView, &looperView, &ctrlrView, &coreModView, &droneView, &mixGroup, &videoView, &settingsView})
 {
 }
 
@@ -479,6 +479,7 @@ void App::shutdown()
     // power-cycles it, and restarting this service would do exactly that.
     seq1601.stop(seqNotes);
     seq1601b.stop(seqNotes);
+    for (DarkTime& dt : darkTimes) dt.stop(seqNotes);
     synthPlayer.stopAll(odyssey);
     odyssey.allNotesOff();
 
@@ -787,8 +788,19 @@ void App::drawFrame()
         schaltwerk.clean();
         schaltwerkSavedAt = SDL_GetTicks() / 1000.0;
     }
+    notesView.refresh();   // what is on the NOTES page plays; the rest does not
+    for (int u = 0; u < DarkTime::units; ++u) {
+        DarkTime& dt = darkTimes[static_cast<std::size_t>(u)];
+        dt.read(params);
+        dt.run(transport.isPlaying() && notesView.has(NotesView::darkTime + u), engine.isRunning() ? engine.framesRendered() : 0, seqNotes);
+        dt.showUpTo(engine.isRunning() ? engine.framesRendered() : ~std::uint64_t{0});
+    }
     Seq1601* const seqs[2] = {&seq1601, &seq1601b};
     for (int q = 0; q < 2; ++q) {
+        if (!notesView.has(q == 0 ? NotesView::arp1 : NotesView::arp2)) {
+            seqs[q]->stop(seqNotes);
+            continue;
+        }
         if (engine.isRunning()) {   // its steps come from triggerSteps, ahead, each on its frame
             seqs[q]->run(transport.isPlaying(), seqNotes);
             seqs[q]->showUpTo(engine.framesRendered());
@@ -986,7 +998,7 @@ void App::triggerSteps()
             pendingHits.push_back({frame, track, level});
             }
         }
-        if (hv.length > 0)   // the HIVE: each octagon with the hive or at its own synced division
+        if (hv.length > 0 && notesView.has(NotesView::hive))   // the HIVE: each octagon with the hive or at its own synced division
             for (int o = 0; o < hive::maxOctagons; ++o) {
                 const HiveState::Voice& v = hv.voices[static_cast<std::size_t>(o)];
                 if (!hv.layout[static_cast<std::size_t>(o)].on || v.clock == hive::clockFree) continue;
@@ -999,13 +1011,18 @@ void App::triggerSteps()
             }
         if (tick % (Clock::ppqn / 4) == 0)   // a 16th: the 303s' MIDI OUT, from their patterns
             schedule303Midi(tick / (Clock::ppqn / 4), line);
-        for (Seq1601* seq : {&seq1601, &seq1601b})   // the 1601s' clock steps
-            if (tick % std::max(1, seq->ticksPerStep()) == 0)
+        for (int q = 0; q < 2; ++q) {   // the 1601s' clock steps
+            Seq1601* seq = q == 0 ? &seq1601 : &seq1601b;
+            if (notesView.has(q == 0 ? NotesView::arp1 : NotesView::arp2) && tick % std::max(1, seq->ticksPerStep()) == 0)
                 seq->stepAt(std::max<std::uint64_t>(1, frame), seqNotes);
-        schaltwerk.tickAt(tick, std::max<std::uint64_t>(1, frame), seqNotes);   // the Schaltwerk: every MIDI clock
+        }
+        if (notesView.has(NotesView::schaltwerk))
+            schaltwerk.tickAt(tick, std::max<std::uint64_t>(1, frame), seqNotes);   // the Schaltwerk: every MIDI clock
+        for (DarkTime& dt : darkTimes) dt.tick(tick, frame, 1.0 / ticksPerFrame, seqNotes);   // the Dark Times synced to it
     }
+    for (DarkTime& dt : darkTimes) dt.runFree(now, horizon, line.rate, seqNotes);   // the Dark Times on their own clock
     // the HIVE's FREE octagons: their own tempo, on the audio frames, up to the same horizon
-    for (int o = 0; o < hive::maxOctagons && hv.length > 0; ++o) {
+    for (int o = 0; o < hive::maxOctagons && hv.length > 0 && notesView.has(NotesView::hive); ++o) {
         const std::size_t k = static_cast<std::size_t>(o);
         const HiveState::Voice& v = hv.voices[k];
         if (!hv.layout[k].on || v.clock != hive::clockFree) {
@@ -1378,6 +1395,8 @@ void App::registerParameters()
     registerModSignals();
     registerEvolverParameters();   // after the mod sources: a SysEx stream per frame is no modulation target
     HiveView::registerParameters(params);   // the HIVE page's generators
+    DarkTime::registerParameters(params);   // the NOTES page's Dark Times
+    NotesView::registerParameters(params);  // and its tabs
     appliedGen.assign(static_cast<std::size_t>(params.count()), 0);
     modSourcesFrom = params.count();   // what is added from here on (the CTRLR instances) is a mod source again
 }
@@ -3105,7 +3124,7 @@ void App::screenshotRequest(int frame)
     in >> view >> tab;
     in.close();
     std::remove((dir + "screenshot.request").c_str());
-    shotBack = menuBar.current().name();
+    shotBack = menuBar.current().shownName();
     shotTabBack = -1;
     if (!view.empty()) menuBar.select(view.c_str());
     if (tab >= 0) {
