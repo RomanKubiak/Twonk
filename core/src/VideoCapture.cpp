@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 #ifdef __linux__
@@ -13,6 +14,9 @@
 #include <sys/ioctl.h>
 #include <sys/mman.h>
 #include <unistd.h>
+
+#include <csetjmp>
+#include <jpeglib.h>
 #endif
 
 VideoCapture::~VideoCapture()
@@ -139,6 +143,80 @@ bool isHdmi(int fd)
     return false;
 }
 
+/// @brief The MJPEG size an HDMI grabber is read at: GROOVECAN_GRABBER=WxH, else 1280 x 720
+///        (30 frames a second, decoded in well under a frame). "yuyv" there: no MJPEG at all.
+bool mjpegSize(std::uint32_t& width, std::uint32_t& height)
+{
+    const char* env = std::getenv("GROOVECAN_GRABBER");
+    width = 1280, height = 720;
+    if (!env || !*env) return true;
+    if (std::strcmp(env, "yuyv") == 0) return false;
+    unsigned w = 0, h = 0;
+    if (std::sscanf(env, "%ux%u", &w, &h) == 2 && w >= 64 && h >= 64) width = w, height = h;
+    return true;
+}
+
+/// @brief One MJPEG frame into YUYV (@p width x @p height, rows packed), the way the rest
+///        reads frames. False for a broken frame, or one of another size: skipped.
+class MjpegDecoder {
+public:
+    MjpegDecoder()
+    {
+        info.err = jpeg_std_error(&err.base);
+        err.base.error_exit = [](j_common_ptr c) { std::longjmp(reinterpret_cast<Error*>(c->err)->jump, 1); };
+        err.base.output_message = [](j_common_ptr) {};   // a torn frame now and then is normal
+        jpeg_create_decompress(&info);
+    }
+    ~MjpegDecoder() { jpeg_destroy_decompress(&info); }
+    MjpegDecoder(const MjpegDecoder&) = delete;
+    MjpegDecoder& operator=(const MjpegDecoder&) = delete;
+
+    bool decode(const std::uint8_t* data, std::size_t size, int width, int height, std::vector<std::uint8_t>& yuyv)
+    {
+        if (size < 4 || data[0] != 0xFF || data[1] != 0xD8) return false;
+        if (setjmp(err.jump)) {   // libjpeg gave up on it
+            jpeg_abort_decompress(&info);
+            return false;
+        }
+        jpeg_mem_src(&info, data, static_cast<unsigned long>(size));   // no Huffman tables in it (MJPEG): libjpeg-turbo supplies the standard ones
+        jpeg_read_header(&info, TRUE);
+        if (static_cast<int>(info.image_width) != width || static_cast<int>(info.image_height) != height) {
+            jpeg_abort_decompress(&info);
+            return false;
+        }
+        info.out_color_space = JCS_YCbCr;   // straight from the JPEG: no colour conversion
+        info.dct_method = JDCT_IFAST;
+        info.do_fancy_upsampling = FALSE;
+        jpeg_start_decompress(&info);
+        yuyv.resize(static_cast<std::size_t>(width) * height * 2);
+        row.resize(static_cast<std::size_t>(width) * 3);
+        while (info.output_scanline < info.output_height) {
+            const int y = static_cast<int>(info.output_scanline);
+            JSAMPROW r = row.data();
+            if (jpeg_read_scanlines(&info, &r, 1) != 1) break;
+            const std::uint8_t* in = row.data();
+            std::uint8_t* out = yuyv.data() + static_cast<std::size_t>(y) * width * 2;
+            for (int x = 0; x + 1 < width; x += 2, in += 6, out += 4) {
+                out[0] = in[0];
+                out[1] = static_cast<std::uint8_t>((in[1] + in[4] + 1) >> 1);
+                out[2] = in[3];
+                out[3] = static_cast<std::uint8_t>((in[2] + in[5] + 1) >> 1);
+            }
+        }
+        jpeg_finish_decompress(&info);
+        return true;
+    }
+
+private:
+    struct Error {
+        jpeg_error_mgr base;
+        std::jmp_buf jump;
+    };
+    jpeg_decompress_struct info{};
+    Error err{};
+    std::vector<std::uint8_t> row;
+};
+
 inline std::uint8_t clamp8(int v) { return static_cast<std::uint8_t>(v < 0 ? 0 : v > 255 ? 255 : v); }
 
 }  // namespace
@@ -150,7 +228,8 @@ void VideoCapture::run()
         std::size_t length = 0;
     };
     while (!quit) {
-        // find it, open it, ask for YUYV 480 x 320 at 25 frames a second
+        // find it, open it: an HDMI grabber as MJPEG 1280 x 720 at 30 frames a second (decoded
+        // here), anything else as YUYV, the PAL frame at 25 if it has it
         std::string card;
         const std::string path = wanted.empty() ? findGrabber(card) : wanted;
         const auto fail = [&](const std::string& why) {
@@ -170,25 +249,39 @@ void VideoCapture::run()
             v4l2_capability cap{};
             if (xioctl(fd, VIDIOC_QUERYCAP, &cap) == 0) card = reinterpret_cast<const char*>(cap.card);
         }
-        std::uint32_t askW = 480, askH = 320;
-        pickSize(fd, askW, askH);
+        const bool hdmi = isHdmi(fd);
         v4l2_format fmt{};
         fmt.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
-        fmt.fmt.pix.width = askW;
-        fmt.fmt.pix.height = askH;
-        fmt.fmt.pix.pixelformat = V4L2_PIX_FMT_YUYV;
-        fmt.fmt.pix.field = V4L2_FIELD_ANY;
-        if (xioctl(fd, VIDIOC_S_FMT, &fmt) < 0 || fmt.fmt.pix.pixelformat != V4L2_PIX_FMT_YUYV) {
-            ::close(fd);
-            fail(path + ": no uncompressed YUYV format");
-            continue;
+        bool mjpeg = false;
+        std::uint32_t askW = 480, askH = 320;
+        if (hdmi && mjpegSize(askW, askH)) {
+            fmt.fmt.pix.width = askW;
+            fmt.fmt.pix.height = askH;
+            fmt.fmt.pix.pixelformat = V4L2_PIX_FMT_MJPEG;
+            fmt.fmt.pix.field = V4L2_FIELD_ANY;
+            mjpeg = xioctl(fd, VIDIOC_S_FMT, &fmt) == 0 && fmt.fmt.pix.pixelformat == V4L2_PIX_FMT_MJPEG;
+        }
+        if (!mjpeg) {
+            pickSize(fd, askW, askH);
+            fmt = v4l2_format{};
+            fmt.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
+            fmt.fmt.pix.width = askW;
+            fmt.fmt.pix.height = askH;
+            fmt.fmt.pix.pixelformat = V4L2_PIX_FMT_YUYV;
+            fmt.fmt.pix.field = V4L2_FIELD_ANY;
+            if (xioctl(fd, VIDIOC_S_FMT, &fmt) < 0 || fmt.fmt.pix.pixelformat != V4L2_PIX_FMT_YUYV) {
+                ::close(fd);
+                fail(path + ": no uncompressed YUYV format");
+                continue;
+            }
         }
         const int width = static_cast<int>(fmt.fmt.pix.width), height = static_cast<int>(fmt.fmt.pix.height);
-        const int stride = static_cast<int>(fmt.fmt.pix.bytesperline ? fmt.fmt.pix.bytesperline : fmt.fmt.pix.width * 2);
+        // MJPEG is decoded into packed YUYV, so from here on every frame reads the same way
+        const int stride = mjpeg ? width * 2 : static_cast<int>(fmt.fmt.pix.bytesperline ? fmt.fmt.pix.bytesperline : fmt.fmt.pix.width * 2);
         v4l2_streamparm parm{};
         parm.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
         parm.parm.capture.timeperframe.numerator = 1;
-        parm.parm.capture.timeperframe.denominator = height == 576 ? 25 : 30;   // PAL's rate, or what the rest run at
+        parm.parm.capture.timeperframe.denominator = height == 576 && !mjpeg ? 25 : 30;   // PAL's rate, or what the rest run at
         xioctl(fd, VIDIOC_S_PARM, &parm);   // a request; what it does is measured below
 
         v4l2_requestbuffers req{};
@@ -230,16 +323,18 @@ void VideoCapture::run()
             state.card = card;
             state.width = width;
             state.height = height;
-            state.hdmi = isHdmi(fd);
+            state.hdmi = hdmi;
             state.aspect = state.hdmi                             ? 16.0f / 9.0f
                            : width == 720 && (height == 576 || height == 480) ? 4.0f / 3.0f
                                                                   : static_cast<float>(width) / static_cast<float>(height);
             char f[48];
-            std::snprintf(f, sizeof f, "YUYV %dx%d", width, height);
+            std::snprintf(f, sizeof f, "%s %dx%d", mjpeg ? "MJPEG" : "YUYV", width, height);
             state.format = f;
             frame.assign(static_cast<std::size_t>(width) * height * 4, 0);
         }
-        std::printf("video: %s (%s) %dx%d YUYV%s\n", path.c_str(), card.c_str(), width, height, isHdmi(fd) ? ", HDMI" : "");
+        std::printf("video: %s (%s) %dx%d %s%s\n", path.c_str(), card.c_str(), width, height, mjpeg ? "MJPEG" : "YUYV", hdmi ? ", HDMI" : "");
+        MjpegDecoder decoder;
+        std::vector<std::uint8_t> decoded;   // the MJPEG frame as YUYV
 
         // read until told to stop or the device goes
         std::vector<std::uint8_t> rgba(static_cast<std::size_t>(width) * height * 4);
@@ -272,10 +367,15 @@ void VideoCapture::run()
             // takes the RGBA (the VJ page); else only the luma, from every other pixel of every
             // other row (a stream to the build host takes the YUYV)
             const std::uint8_t* src = static_cast<const std::uint8_t*>(buffers[b.index].start);
+            bool good = true;
+            if (mjpeg) {
+                good = decoder.decode(src, b.bytesused, width, height, decoded);
+                src = decoded.data();
+            }
             std::array<int, 64> bins{};
             int lo = 255, hi = 0;
             long long sum = 0, counted = 0;
-            const bool whole = b.bytesused >= static_cast<unsigned>(stride * height);
+            const bool whole = mjpeg ? good : b.bytesused >= static_cast<unsigned>(stride * height);
             const bool convert = secondsNow() - rgbaAsked.load() < 1.0;
             for (int y = 0; y < height && whole && !convert; y += 2) {
                 const std::uint8_t* row = src + static_cast<std::size_t>(y) * stride;

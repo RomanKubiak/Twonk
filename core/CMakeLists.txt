@@ -16,6 +16,7 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2)
 pkg_check_modules(ALSA REQUIRED IMPORTED_TARGET alsa)
 pkg_check_modules(SNDFILE REQUIRED IMPORTED_TARGET sndfile)
+pkg_check_modules(JPEG REQUIRED IMPORTED_TARGET libjpeg)   # the HDMI grabber's MJPEG (libjpeg62-turbo)
 find_package(Threads REQUIRED)
 
 set(IMGUI_DIR ${CMAKE_SOURCE_DIR}/third_party/imgui)
@@ -281,7 +282,7 @@ target_sources(groovecan PRIVATE ${OPEN303_SOURCES})
 set_source_files_properties(${OPEN303_SOURCES} PROPERTIES COMPILE_OPTIONS "-include;climits;-include;cstring;-w")
 target_include_directories(groovecan PRIVATE ${CMAKE_SOURCE_DIR}/third_party/open303/Source/DSPCode)
 target_compile_options(groovecan PRIVATE -Wall -Wextra)
-target_link_libraries(groovecan PRIVATE imgui audio_backends liquidsfz chipemu lua)
+target_link_libraries(groovecan PRIVATE imgui audio_backends liquidsfz chipemu lua PkgConfig::JPEG)
 # the crash and stall backtraces (StallWatch) name the functions they pass through
 target_link_options(groovecan PRIVATE -rdynamic)
 

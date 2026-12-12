@@ -14,11 +14,13 @@
 /// @brief Frames from a USB video grabber - an HDMI one (the C2's output) or an analog one - for
 ///        the VJ page and PARTIALS.
 ///
-/// The first UVC capture device found is opened (or the one named), asked for uncompressed
-/// YUYV, PAL-sized (720 x 576) at 25 frames a second if it has that, and read on its own thread
-/// into an RGBA frame the screen takes when it draws. An HDMI grabber (one that also offers
-/// MJPEG at 1280 x 720 or more, like the MS2109) scales the whole HDMI picture into that frame,
-/// so its picture is 16:9 in a 5:4 frame: @ref Status::aspect says how to show it.
+/// The first UVC capture device found is opened (or the one named) and read on its own thread
+/// into an RGBA frame the screen takes when it draws. An HDMI grabber (one that offers MJPEG at
+/// 1280 x 720 or more, like the MS2109) is read as MJPEG 1280 x 720 at 30 frames a second and
+/// decoded here (libjpeg-turbo) into YUYV; GROOVECAN_GRABBER=WxH picks another MJPEG size, and
+/// "yuyv" its uncompressed frames instead (720 x 576 at 25, the 16:9 picture squeezed in:
+/// @ref Status::aspect says how to show it). Anything else is asked for uncompressed YUYV,
+/// PAL-sized (720 x 576) at 25 frames a second if it has that.
 /// Each frame is measured as it comes in (its brightness, a histogram of it), so a grabber
 /// that runs but sees no signal - pure black - can be told apart from one that is missing.
 /// A device that goes away is looked for again every two seconds. Linux only; elsewhere it
@@ -30,7 +32,7 @@ public:
         bool open = false;              ///< a device is open and streaming
         std::string device;             ///< "/dev/video0"
         std::string card;               ///< what it calls itself ("AV TO USB2.0")
-        std::string format;             ///< "YUYV 720x576"
+        std::string format;             ///< "MJPEG 1280x720", "YUYV 720x576"
         int width = 0, height = 0;
         bool hdmi = false;              ///< an HDMI grabber (else analog, or a camera)
         float aspect = 0.0f;            ///< the picture's shape, width / height: 16:9 for HDMI,

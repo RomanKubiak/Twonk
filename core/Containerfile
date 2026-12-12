@@ -13,6 +13,8 @@ RUN dpkg --add-architecture arm64 \
         libasound2-dev \
         libsndfile1-dev:arm64 \
         libsndfile1-dev \
+        libjpeg62-turbo-dev:arm64 \
+        libjpeg62-turbo-dev \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /src
