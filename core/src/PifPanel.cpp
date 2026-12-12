@@ -1,4 +1,5 @@
 #include "PifPanel.hpp"
+#include "KeyArp.hpp"
 
 #include "Engine.hpp"
 #include "Laika.hpp"
@@ -342,13 +343,19 @@ void PifPanel::keyboard(float x, float y, float w, float h)
     me.kind = View::LiveTarget::instrument;
     me.target = laika ? Seq1601::laika : Seq1601::pif;
     widgets::Keyboard& kb = laika ? laikaKeys : pifKeys;
-    widgets::keyboard("keys", at(x, y), ImVec2(px(w), px(h)), kb, live::playing(me) ? live::heldNotes() : std::bitset<128>());
+    KeyArp& arp = KeyArp::of(me.target);
+    widgets::arpKeyboard("keys", at(x, y), ImVec2(px(w), px(h)), kb, live::playing(me) ? live::heldNotes() : std::bitset<128>(), arp);
     int& was = heldKey[laika ? 1 : 0];
-    if (kb.pointer == was) return;
     const auto play = [&](int note, bool down) {
         if (laika) down ? engine.laika().noteOn(note, 100) : engine.laika().noteOff(note);
         else down ? engine.pif().noteOn(note, 100) : engine.pif().noteOff(note);
     };
+    if (arp.takes()) {   // the arp plays the keys
+        if (was >= 0) play(was, false);
+        was = -1;
+        return;
+    }
+    if (kb.pointer == was) return;
     if (kb.pointer >= 0) play(kb.pointer, true);   // the new key first: a slide keeps the gate
     if (was >= 0) play(was, false);
     was = kb.pointer;
@@ -451,6 +458,9 @@ void PifPanel::laikaFace(bool keysShown)
         text(1796, 158, "VOLUME", 15);
         text(1910, 158, "PORTA", 15);
     }
+    // TRANSPOSE: the keys two octaves down, as they are, or two up
+    toggle(L::octave, 1145, 92, 96, 40);
+    text(1145, 150, "TRANSPOSE", 13);
     const bool lit = engine.laika().gateShown();
     dl->AddCircleFilled(at(1130, 182), px(8), lit ? red : rgb(96, 62, 62), 16);
     const float l = engine.laika().lfoShown();
@@ -463,7 +473,7 @@ void PifPanel::laikaFace(bool keysShown)
     const Section first[] = {
         {"VCO 1", "ГУН 1", {{L::v1Coarse, "COARSE", blue, L::v1Kbd}, {L::v1Fine, "FINE", blue}, {L::v1Fm1, "FM", orange, L::v1Fm1Src}, {L::v1Fm2, "FM", orange, L::v1Fm2Src}, {L::v1Pw, "WIDTH", blue}, {L::v1Pwm, "PWM", orange, L::v1PwmSrc}}},
         {"VCO 2", "ГУН 2", {{L::v2Coarse, "COARSE", teal, L::v2Sync}, {L::v2Fine, "FINE", teal}, {L::v2Fm1, "FM", orange, L::v2Fm1Src}, {L::v2Fm2, "FM", orange, L::v2Fm2Src}, {L::v2Pw, "WIDTH", teal}, {L::v2Pwm, "PWM", orange, L::v2PwmSrc}}},
-        {"LFO", "ГНЧ", {{L::lfoFreq, "FREQ", orange, L::octave}}},
+        {"LFO", "ГНЧ", {{L::lfoFreq, "FREQ", orange}}},
         {"S/H MIXER", "ВЫБОРКА", {{L::shA, "INPUT 1", yellow, L::shASrc}, {L::shB, "INPUT 2", yellow, L::shBSrc}, {L::shLag, "LAG", yellow, L::shTrig}}},
     };
     const Section second[] = {

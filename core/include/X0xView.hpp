@@ -70,6 +70,7 @@ protected:
     const TrackPalette& trackPalette(int index) const override { return kindView(index).trackPalette(index); }
     void drawProperties(int index, ImVec2 pos, ImVec2 size) override;
     const char* pickerTitle() const override { return pickerHost ? pickerHost->pickerTitle() : ""; }
+    std::string pickerListKey(int index) const override { return pickerHost ? pickerHost->pickerListKey(index) : ""; }
     int pickerCount(int index) const override { return pickerHost ? pickerHost->pickerCount(index) : 0; }
     int pickerCurrent(int index) const override { return pickerHost ? pickerHost->pickerCurrent(index) : -1; }
     std::string pickerName(int index, int item) const override { return pickerHost ? pickerHost->pickerName(index, item) : ""; }

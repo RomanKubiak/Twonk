@@ -974,10 +974,4 @@ void SettingsView::drawUi(ImVec2 pos, float width)
     }
     note(at, width, "The music keyboards: a name on every key, or only on the Cs");
 
-    int sort = SequencerView::pickerByName ? 1 : 0;
-    if (row(at, width, "PRESETS", "PRESET SORT", sort, {"BY CATEGORY", "BY NAME"})) {
-        SequencerView::pickerByName = sort == 1;
-        prefs.set(Prefs::pickerSort, sort == 1 ? "name" : "");
-    }
-    note(at, width, "The preset pickers: filed by category (kits, groups) in their own order, or every preset A to Z");
 }

@@ -106,6 +106,7 @@ void SwarmatronPanel::draw(ImVec2 pos, ImVec2 size)
     ribbon(40, 790, 378, 452, true);
     ribbon(120, 700, 476, 556, false);   // shorter: its springs end before A and B
     trims(330, 610, 465);
+    latchButton(950, 412);
     roundButton("triga", 873, 520, "A");
     roundButton("trigb", 935, 520, "B");
     ImGui::EndDisabled();
@@ -258,6 +259,16 @@ void SwarmatronPanel::roundButton(const char* suffix, float x, float y, const ch
     label(x, y + 36, letter, 22.0f);
 }
 
+void SwarmatronPanel::latchButton(float x, float y)
+{
+    // LATCH: the pitch ribbon's gate stays open when the finger lifts, the swarm playing on where
+    // it was left until LATCH is let go
+    ImGui::SetCursorScreenPos(at(x - 22, y - 22));
+    if (ImGui::InvisibleButton("latch", ImVec2(px(44), px(44)))) latch = !latch;
+    pushButton(at(x, y), 19.0f, latch);
+    label(x, y + 36, "LATCH", 18.0f);
+}
+
 void SwarmatronPanel::interruptButton(float x, float y)
 {
     // I: the audio cut while it is held
@@ -350,11 +361,11 @@ void SwarmatronPanel::ribbon(float x0, float x1, float y0, float y1, bool pitch)
     ImGui::PopID();
     const float playLeft = at(lx0, 0).x, playRight = at(lx1 - 30, 0).x;
     if (fx >= 0.0f) q->set(std::clamp((fx - playLeft) / (playRight - playLeft), 0.0f, 1.0f));
-    if (pitch) engine.swarm().pitchDown.store(fx >= 0.0f, std::memory_order_relaxed);
+    if (pitch) engine.swarm().pitchDown.store(fx >= 0.0f || latch, std::memory_order_relaxed);   // LATCH keeps it playing
     // where it is pressed (or was last), a mark on the leather
     const float mx = playLeft + (playRight - playLeft) * q->value();
     const float my0 = at(0, ly0).y, my1 = at(0, ly1).y;
-    if (fx >= 0.0f) {
+    if (fx >= 0.0f || (pitch && latch)) {
         dl->AddCircleFilled(ImVec2(mx, (my0 + my1) * 0.5f), px(14), rgb(255, 255, 255, 50), 24);
         dl->AddLine(ImVec2(mx, my0), ImVec2(mx, my1), rgb(255, 255, 255, 200), px(2));
     } else {

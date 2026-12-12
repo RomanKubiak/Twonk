@@ -2,6 +2,7 @@
 
 #include "LiveKeys.hpp"
 #include "Widgets/Keyboard.hpp"
+#include "KeyArp.hpp"
 
 #include "Seq1601.hpp"
 
@@ -222,9 +223,10 @@ void ChipView::drawKeys(ImVec2 pos, ImVec2 size)
 {
     const ImVec4 in = widgets::groupBox(pos, size, "KEYS");
     // C0 up, two octaves and a C shown (< > move them); a MIDI controller playing the slot lights its keys
-    widgets::keyboard("keys", ImVec2(in.x, in.y), ImVec2(in.z - in.x, in.w - in.y), keys,
-                      live::playing(liveTarget()) ? live::heldNotes() : std::bitset<128>());
-    const int hit = keys.pointer;
+    KeyArp& arp = KeyArp::of(liveTarget().target);
+    widgets::arpKeyboard("keys", ImVec2(in.x, in.y), ImVec2(in.z - in.x, in.w - in.y), keys,
+                         live::playing(liveTarget()) ? live::heldNotes() : std::bitset<128>(), arp);
+    const int hit = arp.takes() ? -1 : keys.pointer;   // with ARP or LATCH on, the arp plays them
     ChipRack& rack = engine.chips();
     if (hit != held) {
         if (held >= 0) rack.note(slot, held, 0);

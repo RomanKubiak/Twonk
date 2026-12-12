@@ -804,11 +804,22 @@ void SequencerView::drawPicker(int index, ImVec2 pos, ImVec2 size)
         pickerOpen = false;
         pickerGroup = -1;
     }
+    // this list's order, kept for it alone: A to Z, or its own (by category, where it has them)
+    const std::string sortKey = std::string(Prefs::pickerSortOf) + pickerListKey(index);
+    const std::string kept = pickerPrefs ? pickerPrefs->get(sortKey) : std::string();
+    const bool byName = kept.empty() ? pickerByName : kept == "name";
+    {
+        const float sortW = Theme::px(170.0f);
+        const bool filed = pickerGroupCount(index) > 1;
+        ImGui::SetCursorScreenPos(ImVec2(panelMax.x - pad - closeW - Theme::px(10.0f) - sortW, panelMin.y + Theme::px(6.0f)));
+        if (widgets::button("picksort", byName ? "SORT: A-Z" : filed ? "SORT: CATEGORY" : "SORT: OWN", ImVec2(sortW, Theme::px(32.0f))) && pickerPrefs)
+            pickerPrefs->set(sortKey, byName ? "group" : "name");
+    }
 
     const int count = pickerCount(index);
     const int current = pickerCurrent(index);
     // filed in groups: a column of them on the left, the shown group's choices beside it
-    const int groups = pickerByName ? 0 : pickerGroupCount(index);
+    const int groups = byName ? 0 : pickerGroupCount(index);
     if (groups > 1 && (pickerGroup < 0 || pickerGroup >= groups || pickerGroupTrack != index)) {
         pickerGroup = current >= 0 ? pickerGroupOf(index, current) : 0;
         pickerGroupTrack = index;
@@ -850,7 +861,7 @@ void SequencerView::drawPicker(int index, ImVec2 pos, ImVec2 size)
     for (int i = 0; i < count; ++i)
         if (groups <= 1 || pickerGroupOf(index, i) == pickerGroup)
             shown.push_back(i);
-    if (pickerByName) {
+    if (byName) {
         // A to Z, ignoring case; the names are looked up once, not in every comparison
         std::vector<std::pair<std::string, int>> keyed;
         keyed.reserve(shown.size());

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "KeyArp.hpp"
 #include "ControlSource.hpp"
 #include "X0xView.hpp"
 #include "Seq1601.hpp"
@@ -307,6 +308,14 @@ private:
         ///        changes) to the engines that take MIDI: an Evolver, VACMOD, the drones.
         void shortAt(int target, int status, int data1, int data2, std::uint64_t frame) override;
     } seqNotes{*this};
+    /// @brief The keyboards' arpeggiators and LATCH (KeyArp): their notes, on the audio clock.
+    struct ArpNotes : KeyArp::Out {
+        App& app;
+        explicit ArpNotes(App& a) : app(a) {}
+        void on(const KeyArp& arp, int note, int velocity, std::uint64_t frame) override;
+        void off(const KeyArp& arp, int note, std::uint64_t frame) override;
+    } arpNotes{*this};
+    void pumpArps();   ///< @brief Each KeyArp's notes up to a little ahead of the audio.
     /// @brief Apply a session; an old one's odyssey patches go to the CTRLR page's ODDY instances.
     void applySession(const std::string& body);
     void migrateMidiDevices();   ///< @brief The old per-synth MIDI ports, once, as CONFIG's devices.

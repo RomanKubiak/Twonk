@@ -1,5 +1,7 @@
 #pragma once
 
+#include "KeyArp.hpp"
+#include <memory>
 #include "LiveKeys.hpp"
 #include "Widgets/Keyboard.hpp"
 
@@ -103,6 +105,7 @@ private:
         std::bitset<128> held;              ///< the keys down on it: the pointer and every other finger (a chord)
         float pitch = 0.5f, mod = 0.0f;     ///< its wheels
         widgets::Keyboard keys, frontKeys;  ///< the keyboard under the panel, the one in its front panel
+        std::shared_ptr<KeyArp> arp = std::make_shared<KeyArp>();   ///< its ARP / LATCH, to its MIDI OUT
         live::Follow follow;                ///< the wheels following a MIDI controller
         std::map<std::string, int> vars;    ///< the panel's state (the device file's "vars")
         std::map<std::string, Override> overrides;

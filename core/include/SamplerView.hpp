@@ -24,6 +24,7 @@ protected:
     const TrackPalette& trackPalette(int index) const override;
     void drawProperties(int index, ImVec2 pos, ImVec2 size) override;
     const char* pickerTitle() const override;
+    std::string pickerListKey(int index) const override;
     int pickerCount(int index) const override;
     int pickerCurrent(int index) const override;
     std::string pickerName(int index, int item) const override;

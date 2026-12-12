@@ -127,6 +127,11 @@ const std::vector<int>& DrumSynthView::modelPresets(int index) const
     return modelIndex(sound(index, S::model).intValue()).presets;
 }
 
+std::string DrumSynthView::pickerListKey(int index) const
+{
+    return "preset." + std::to_string(sound(index, S::model).intValue());
+}
+
 int DrumSynthView::pickerGroupCount(int index) const
 {
     return static_cast<int>(modelIndex(sound(index, S::model).intValue()).groups.size());

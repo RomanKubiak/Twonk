@@ -122,6 +122,7 @@ add_executable(groovecan
     src/MxrView.cpp
     src/TabGroupView.cpp
     src/NotesView.cpp
+    src/KeyArp.cpp
     src/DarkTime.cpp
     src/DarkTimeView.cpp
     src/MidiHub.cpp

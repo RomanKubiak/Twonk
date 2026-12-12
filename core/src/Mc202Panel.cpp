@@ -7,6 +7,7 @@
 #include "LiveKeys.hpp"
 #include "Seq1601.hpp"
 #include "Widgets/Keyboard.hpp"
+#include "KeyArp.hpp"
 #include "Widgets/Touch.hpp"
 
 #include <algorithm>
@@ -260,8 +261,9 @@ void Mc202Panel::keyboard(float x, float y, float w, float h)
     View::LiveTarget me;
     me.kind = View::LiveTarget::instrument;
     me.target = Seq1601::mc202;
-    const widgets::KeyboardResult r = widgets::keyboard("keys", at(x, y), ImVec2(px(w), px(h)), keys, live::playing(me) ? live::heldNotes() : std::bitset<128>());
-    const int pressed = keys.pointer;
+    KeyArp& arp = KeyArp::of(me.target);
+    const widgets::KeyboardResult r = widgets::arpKeyboard("keys", at(x, y), ImVec2(px(w), px(h)), keys, live::playing(me) ? live::heldNotes() : std::bitset<128>(), arp);
+    const int pressed = arp.takes() ? -1 : keys.pointer;   // with ARP or LATCH on, the arp plays them
     if (pressed != heldKey) {
         if (heldKey >= 0) m.noteOff(heldKey);
         if (pressed >= 0) {

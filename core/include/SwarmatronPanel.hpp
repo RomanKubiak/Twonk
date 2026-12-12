@@ -41,6 +41,7 @@ private:
     void voiceButton(int v, float x, float y);
     void roundButton(const char* suffix, float x, float y, const char* letter);
     void interruptButton(float x, float y);
+    void latchButton(float x, float y);   ///< LATCH: the pitch ribbon plays on when let go
     void pilot(float x, float y);
     void powerKey(float x, float y);
     /// @brief A ribbon: its wooden base [x0, x1] x [y0, y1]; @p pitch: the pitch ribbon (it gates).
@@ -50,6 +51,7 @@ private:
     void pushButton(ImVec2 centre, float r, bool on);   ///< a voice or trigger switch: on raised and lit, off sunken
     void readout();
     bool trimsOpen = false;
+    bool latch = false;   ///< the pitch ribbon's gate held open
 
     Engine& engine;
     Parameters& params;

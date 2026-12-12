@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Prefs.hpp"
 #include "SamplePacks.hpp"
 #include "Sequencer.hpp"
 #include "View.hpp"
@@ -56,9 +57,11 @@ public:
     /// @brief Open the step menu of @p step on @p trackIndex (as a long press on it would).
     void openStepMenu(int trackIndex, int step);
 
-    /// @brief The pickers list every choice by name, A to Z, in place of the group column
-    /// and the choices' own order (a setting, Prefs::pickerSort).
+    /// @brief Until a list is given its own order: every choice A to Z (true), or filed by
+    ///        group in the choices' own order (the old global Prefs::pickerSort).
     static inline bool pickerByName = false;
+    /// @brief Where each list's own order is kept (Prefs::pickerSortOf + its key); null: nowhere.
+    static inline Prefs* pickerPrefs = nullptr;
 
 protected:
     /// @brief What a track is called on its hexagon.
@@ -72,6 +75,9 @@ protected:
     /// @brief The full-screen properties panel for the edited track.
     virtual void drawProperties(int index, ImVec2 pos, ImVec2 size) = 0;
     virtual const char* pickerTitle() const = 0;                  ///< @brief The picker's heading.
+    /// @brief Which list the picker shows, for its sort order kept apart from the others'
+    ///        (a drum model's presets, a machine's sounds...): by default the heading.
+    virtual std::string pickerListKey(int index) const { (void)index; return pickerTitle(); }
     virtual int pickerCount(int index) const = 0;                 ///< @brief Choices in the picker.
     virtual int pickerCurrent(int index) const = 0;               ///< @brief The chosen one, or -1.
     virtual std::string pickerName(int index, int item) const = 0;///< @brief The name of a choice.

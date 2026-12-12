@@ -1,4 +1,5 @@
 #include "ProOnePanel.hpp"
+#include "KeyArp.hpp"
 
 #include "Engine.hpp"
 #include "Parameters.hpp"
@@ -288,7 +289,7 @@ void ProOnePanel::drawWithKeys(ImVec2 pos, ImVec2 size)
     const float panelH = std::min(size.x * height / width, (size.y - gap) * 0.75f);
     draw(pos, ImVec2(size.x, panelH));
     const float w = width * scale, x = pos.x + (size.x - w) * 0.5f;
-    const float top = pos.y + (panelH + height * scale) * 0.5f + gap, keysH = std::min(pos.y + size.y - top, w * 0.16f);
+    const float top = pos.y + (panelH + height * scale) * 0.5f + gap, keysH = std::min(pos.y + size.y - top, w * 0.16f + widgets::arpStripHeight());
     if (keysH < Theme::px(40.0f)) return;
     // a walnut-cheeked bed, as the instrument's keys sit
     ImDrawList* d = ImGui::GetWindowDrawList();
@@ -300,15 +301,18 @@ void ProOnePanel::drawWithKeys(ImVec2 pos, ImVec2 size)
     me.kind = View::LiveTarget::instrument;
     me.target = Seq1601::proOne1 + index;
     ImGui::PushID(index + 7800);
-    widgets::keyboard("keys", ImVec2(x + cheek + Theme::px(4.0f), top), ImVec2(w - 2.0f * cheek - Theme::px(8.0f), keysH), keys,
-                      live::playing(me) ? live::heldNotes() : std::bitset<128>());
+    KeyArp& arp = KeyArp::of(me.target);
+    widgets::arpKeyboard("keys", ImVec2(x + cheek + Theme::px(4.0f), top), ImVec2(w - 2.0f * cheek - Theme::px(8.0f), keysH), keys,
+                         live::playing(me) ? live::heldNotes() : std::bitset<128>(), arp);
     ImGui::PopID();
     // the pointer's key plays it, sliding legato from key to key as the Pro-One's single voice does
+    // (with ARP or LATCH on, the arp plays them)
     ProOne& synth = engine.proOne(index);
-    if (keys.pointer != heldKey) {
-        if (keys.pointer >= 0) synth.noteOn(keys.pointer, 100);
+    const int pointer = arp.takes() ? -1 : keys.pointer;
+    if (pointer != heldKey) {
+        if (pointer >= 0) synth.noteOn(pointer, 100);
         if (heldKey >= 0) synth.noteOff(heldKey);
-        heldKey = keys.pointer;
+        heldKey = pointer;
     }
 }
 

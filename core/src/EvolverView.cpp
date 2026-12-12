@@ -7,6 +7,7 @@
 #include "LiveKeys.hpp"
 #include "Seq1601.hpp"
 #include "Widgets/Keyboard.hpp"
+#include "KeyArp.hpp"
 #include "Widgets/Knob.hpp"
 #include "imgui_internal.h"
 
@@ -541,9 +542,10 @@ void EvolverView::drawKeyboard(ImVec2 pos, ImVec2 size, float s)
 
     // C0 up, three octaves and a top C shown, from C2 (< > move them)
     const float kx = pos.x + 2.0f * (wheelW + gap) + gap;
-    const widgets::KeyboardResult r = widgets::keyboard("keys", ImVec2(kx, pos.y), ImVec2(pos.x + size.x - kx, size.y), keys,
-                                                        live::playing(me) ? live::heldNotes() : std::bitset<128>());
-    const int pressed = keys.pointer;
+    KeyArp& arp = KeyArp::of(me.target);
+    const widgets::KeyboardResult r = widgets::arpKeyboard("keys", ImVec2(kx, pos.y), ImVec2(pos.x + size.x - kx, size.y), keys,
+                                                           live::playing(me) ? live::heldNotes() : std::bitset<128>(), arp);
+    const int pressed = arp.takes() ? -1 : keys.pointer;   // with ARP or LATCH on, the arp plays them
     (void)r;
     if (pressed != heldKey) {   // a slide from key to key plays legato, as a mono synth wants
         if (pressed >= 0)

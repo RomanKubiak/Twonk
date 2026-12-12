@@ -55,6 +55,14 @@ const char* SamplerView::pickerTitle() const
     return pickerSound ? "SOUND" : "MACHINE";
 }
 
+std::string SamplerView::pickerListKey(int index) const
+{
+    if (!pickerSound)
+        return "machine";
+    const int m = packs.clampMachine(params.at(trackParamIndex(index, pMachine)).intValue());
+    return m >= 0 ? "sound." + packs.machines()[static_cast<std::size_t>(m)].shortName : "sound";
+}
+
 int SamplerView::pickerCount(int index) const
 {
     if (!pickerSound)

@@ -818,6 +818,7 @@ void App::drawFrame()
     retryEngine();
     updateSessions();
     triggerSteps();
+    pumpArps();
     if (wasPlaying && !transport.isPlaying())
         midiHub.allNotesOff();   // nothing hangs on the hardware after STOP
     wasPlaying = transport.isPlaying();
@@ -2807,6 +2808,7 @@ void App::applyPrefs()
     Theme::setDark(prefs.get(Prefs::theme) == "dark");
     widgets::keyboardNoteNames = prefs.get(Prefs::keyNames) == "1";
     SequencerView::pickerByName = prefs.get(Prefs::pickerSort) == "name";
+    SequencerView::pickerPrefs = &prefs;
     useFont(prefs.get(Prefs::font));
     odyssey.choosePorts(prefs.get(Prefs::odysseyOut), prefs.get(Prefs::odysseyIn));
     migrateMidiDevices();
@@ -3311,6 +3313,43 @@ void App::SeqNotes::shortAt(int target, int status, int data1, int data2, std::u
     if (target >= Seq1601::evoA && target <= Seq1601::evoD)   // an Evolver: on its own channel
         app.evolverLink.sendShort(target - Seq1601::evoA, status & 0xf0, d1, d2);
     // the board, the 303s and the CHIP slots take notes only
+}
+
+void App::ArpNotes::on(const KeyArp& arp, int note, int velocity, std::uint64_t frame)
+{
+    if (arp.target >= 0) {
+        app.seqNotes.noteOnAt(arp.target, note, velocity, frame);
+        return;
+    }
+    if (arp.hubDestination <= 0) return;
+    const double delay = frame == 0 || !app.engine.isRunning() ? 0.0 : app.secondsUntilHeard(static_cast<double>(frame));
+    app.midiHub.send(arp.hubDestination, {static_cast<unsigned char>(0x90 | arp.hubChannel), static_cast<unsigned char>(note),
+                                          static_cast<unsigned char>(std::clamp(velocity, 1, 127))}, delay);
+}
+
+void App::ArpNotes::off(const KeyArp& arp, int note, std::uint64_t frame)
+{
+    if (arp.target >= 0) {
+        app.seqNotes.noteOffAt(arp.target, note, frame);
+        return;
+    }
+    if (arp.hubDestination <= 0) return;
+    const double delay = frame == 0 || !app.engine.isRunning() ? 0.0 : app.secondsUntilHeard(static_cast<double>(frame));
+    app.midiHub.send(arp.hubDestination, {static_cast<unsigned char>(0x80 | arp.hubChannel), static_cast<unsigned char>(note), 0}, delay);
+}
+
+void App::pumpArps()
+{
+    // a short window ahead (letting go of a key stops the arp within it), the frames as the steps'
+    const TransportLine::Snapshot line = transport.snapshot();
+    if (!engine.isRunning()) {
+        for (KeyArp* a : KeyArp::all())
+            if (!a->takes()) a->silence(arpNotes);
+        return;
+    }
+    const std::int64_t now = static_cast<std::int64_t>(engine.framesRendered());
+    const std::int64_t horizon = now + static_cast<std::int64_t>(0.06 * line.rate);
+    for (KeyArp* a : KeyArp::all()) a->pump(arpNotes, now, horizon, line);
 }
 
 void App::SeqNotes::noteOn(int target, int note, int velocity)

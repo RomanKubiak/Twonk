@@ -616,9 +616,12 @@ void CtrlrView::drawKeyboard(Instance& in, ImVec2 k0, ImVec2 size, ImU32 accent)
     in.keys.whites = 15;
     in.keys.octave = in.octave;
     in.keys.chord = true;
-    const widgets::KeyboardResult r = widgets::keyboard("keys", k0, size, in.keys, liveLit(in));
+    KeyArp& arp = *in.arp;
+    arp.hubDestination = in.destination;
+    arp.hubChannel = std::clamp(in.channel, 1, 16) - 1;
+    const widgets::KeyboardResult r = widgets::arpKeyboard("keys", k0, size, in.keys, liveLit(in), arp);
     if (in.keys.octave != in.octave) in.octave = in.keys.octave, dirty = true;
-    setHeld(in, r.held, 110);
+    setHeld(in, arp.takes() ? std::bitset<128>() : r.held, 110);   // with ARP or LATCH on, the arp plays them
 }
 
 float CtrlrView::drawPanel(Instance& in, const ctrlr::Panel& panel, int panelIndex, ImVec2 pos, ImVec2 size, float boxHeight)

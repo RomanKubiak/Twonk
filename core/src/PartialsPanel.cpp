@@ -8,6 +8,7 @@
 #include "LiveKeys.hpp"
 #include "Seq1601.hpp"
 #include "Widgets/Keyboard.hpp"
+#include "KeyArp.hpp"
 
 #include <algorithm>
 #include <cstdlib>
@@ -173,7 +174,12 @@ void PartialsPanel::drawKeys(ImVec2 pos, ImVec2 size)
     std::bitset<128> lit = live::playing(me) ? live::heldNotes() : std::bitset<128>();
     for (int n = 0; n < 128; ++n)
         if (latched[static_cast<std::size_t>(n)]) lit.set(static_cast<std::size_t>(n));
-    const widgets::KeyboardResult r = widgets::keyboard("keys", pos, size, keys, lit);
+    KeyArp& arp = KeyArp::of(me.target);
+    const widgets::KeyboardResult r = widgets::arpKeyboard("keys", pos, size, keys, lit, arp);
+    if (arp.takes()) {   // the arp plays the keys
+        if (pressed >= 0) { a.noteOff(pressed); pressed = -1; }
+        return;
+    }
     if (hold) {
         if (r.down >= 0) {
             bool& l = latched[static_cast<std::size_t>(r.down)];

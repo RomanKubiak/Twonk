@@ -7,6 +7,7 @@
 #include "Seq1601.hpp"
 #include "Widgets.hpp"
 #include "Widgets/Keyboard.hpp"
+#include "KeyArp.hpp"
 #include "Widgets/Touch.hpp"
 
 #include <algorithm>
@@ -151,8 +152,9 @@ void WaspPanel::keyboard(float x, float y, float w, float h)
     View::LiveTarget me;
     me.kind = View::LiveTarget::instrument;
     me.target = Seq1601::wasp;
-    widgets::keyboard("keys", at(x, y), ImVec2(px(w), px(h)), keys, live::playing(me) ? live::heldNotes() : std::bitset<128>());
-    const int pressed = keys.pointer;
+    KeyArp& arp = KeyArp::of(me.target);
+    widgets::arpKeyboard("keys", at(x, y), ImVec2(px(w), px(h)), keys, live::playing(me) ? live::heldNotes() : std::bitset<128>(), arp);
+    const int pressed = arp.takes() ? -1 : keys.pointer;   // with ARP or LATCH on, the arp plays them
     if (pressed != heldKey) {
         if (pressed >= 0) wasp.noteOn(pressed, 100);   // the new key first: a slide keeps the gate
         if (heldKey >= 0) wasp.noteOff(heldKey);
