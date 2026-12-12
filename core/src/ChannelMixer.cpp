@@ -62,6 +62,10 @@ struct ChannelMixer::Impl {
     std::array<Gain, trackCount> left, right;
     std::array<Gain, trackCount> trim;   ///< IN TRIM and phase
     std::array<std::array<Gain, busCount>, trackCount> sends;
+    std::array<std::array<std::atomic<bool>, busCount>, trackCount> sendPre{};   ///< PRE: before the fader
+    std::array<std::atomic<int>, trackCount> trackGroup;   ///< the group a track is summed into, -1 none
+    std::array<std::vector<float>, groupTracks> groupLeft, groupRight;
+    std::array<bool, groupTracks> groupFed{};   ///< something was summed into the group this block
     std::array<LevelMeter, trackCount> meters;
     std::array<Gain, busCount> busGain;
     Gain inputGainLeft{0.0f}, inputGainRight{0.0f};   ///< out of the mix until its fader is raised
@@ -141,6 +145,11 @@ struct ChannelMixer::Impl {
             busLeft[static_cast<std::size_t>(b)].assign(scratchFrames, 0.0f);
             busRight[static_cast<std::size_t>(b)].assign(scratchFrames, 0.0f);
         }
+        for (std::atomic<int>& g : trackGroup) g.store(-1);
+        for (int g = 0; g < groupTracks; ++g) {
+            groupLeft[static_cast<std::size_t>(g)].assign(scratchFrames, 0.0f);
+            groupRight[static_cast<std::size_t>(g)].assign(scratchFrames, 0.0f);
+        }
     }
 };
 
@@ -218,6 +227,18 @@ void ChannelMixer::setSend(int track, int bus, float gain)
 {
     if (track >= 0 && track < trackCount && bus >= 0 && bus < busCount)
         impl->sends[static_cast<std::size_t>(track)][static_cast<std::size_t>(bus)].target.store(gain, std::memory_order_relaxed);
+}
+
+void ChannelMixer::setSendPre(int track, int bus, bool pre)
+{
+    if (track >= 0 && track < trackCount && bus >= 0 && bus < busCount)
+        impl->sendPre[static_cast<std::size_t>(track)][static_cast<std::size_t>(bus)].store(pre, std::memory_order_relaxed);
+}
+
+void ChannelMixer::setTrackGroup(int track, int group)
+{
+    if (track < 0 || track >= trackCount || isGroupTrack(track)) return;
+    impl->trackGroup[static_cast<std::size_t>(track)].store(group >= 0 && group < groupTracks ? group : -1, std::memory_order_relaxed);
 }
 
 void ChannelMixer::setBusLevel(int bus, float gain)
@@ -478,6 +499,29 @@ void ChannelMixer::addTrack(int track, float* left, float* right, unsigned int f
         impl->tapBlock[t] = impl->block;
     }
 
+    // the sends: PRE ones before the fader, POST ones after it
+    const unsigned int busFrames = std::min(frames, impl->blockFrames);
+    const auto sendTo = [&](bool pre) {
+        for (int b = 0; b < busCount; ++b) {
+            if (impl->sendPre[t][static_cast<std::size_t>(b)].load(std::memory_order_relaxed) != pre) continue;
+            Gain& send = impl->sends[t][static_cast<std::size_t>(b)];
+            if (send.current == 0.0f && send.target.load(std::memory_order_relaxed) == 0.0f)
+                continue;
+            impl->busFed[static_cast<std::size_t>(b)] = true;
+            const float step = send.begin(busFrames);
+            float g = send.current;
+            float* bl = impl->busLeft[static_cast<std::size_t>(b)].data();
+            float* br = impl->busRight[static_cast<std::size_t>(b)].data();
+            for (unsigned int i = 0; i < busFrames; ++i) {
+                g += step;
+                bl[i] += left[i] * g;
+                br[i] += right[i] * g;
+            }
+            send.end();
+        }
+    };
+    sendTo(true);
+
     // the fader, ramped across the block so a moving fader does not click
     Gain& gl = impl->left[t];
     Gain& gr = impl->right[t];
@@ -493,23 +537,19 @@ void ChannelMixer::addTrack(int track, float* left, float* right, unsigned int f
     gl.end();
     gr.end();
     impl->meters[t].process(left, right, frames, 1);
+    sendTo(false);
 
-    const unsigned int busFrames = std::min(frames, impl->blockFrames);
-    for (int b = 0; b < busCount; ++b) {
-        Gain& send = impl->sends[t][static_cast<std::size_t>(b)];
-        if (send.current == 0.0f && send.target.load(std::memory_order_relaxed) == 0.0f)
-            continue;
-        impl->busFed[static_cast<std::size_t>(b)] = true;
-        const float step = send.begin(busFrames);
-        float g = send.current;
-        float* bl = impl->busLeft[static_cast<std::size_t>(b)].data();
-        float* br = impl->busRight[static_cast<std::size_t>(b)].data();
+    // in a group: summed into it, which goes on to the output in its place
+    if (const int group = impl->trackGroup[t].load(std::memory_order_relaxed); group >= 0) {
+        const std::size_t g = static_cast<std::size_t>(group);
+        float* gl2 = impl->groupLeft[g].data();
+        float* gr2 = impl->groupRight[g].data();
         for (unsigned int i = 0; i < busFrames; ++i) {
-            g += step;
-            bl[i] += left[i] * g;
-            br[i] += right[i] * g;
+            gl2[i] += left[i];
+            gr2[i] += right[i];
         }
-        send.end();
+        impl->groupFed[g] = true;
+        return;
     }
 
     if (const int code = impl->trackOut[t].load(std::memory_order_relaxed); code > 0) {   // straight to an output
@@ -557,6 +597,16 @@ const char* ChannelMixer::outName(int code)
 void ChannelMixer::endBlock(float* output, unsigned int frames, unsigned int channels)
 {
     const unsigned int n = std::min(frames, impl->blockFrames);
+    // the groups first: each a track of its own over what its tracks summed into it (before the
+    // buses, which its sends feed)
+    for (int g = 0; g < groupTracks; ++g) {
+        const std::size_t gi = static_cast<std::size_t>(g);
+        if (!impl->groupFed[gi] && restsWhenSilent(groupTrack(g))) continue;
+        addTrack(groupTrack(g), impl->groupLeft[gi].data(), impl->groupRight[gi].data(), n, output, channels);
+        std::fill_n(impl->groupLeft[gi].begin(), n, 0.0f);   // what its inserts left in it too
+        std::fill_n(impl->groupRight[gi].begin(), n, 0.0f);
+        impl->groupFed[gi] = false;
+    }
     for (int b = 0; b < busCount; ++b) {
         // a bus nothing was sent to for two seconds, whose meter is at rest, is skipped - unless
         // an insert could make sound on its own (the ladder's feedback can self-oscillate)

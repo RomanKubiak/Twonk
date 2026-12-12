@@ -28,7 +28,8 @@ enum class KnobStyle {
 /// @return @c true on every frame the value changed.
 /// @param compact The knob right under its name and no value line: the value takes the name's
 ///                place while the knob is being turned, as on a panel where the scale says it.
+/// @param scale  The ticks (a console's dots) round it; without them the knob takes their room.
 bool knob(const char* id, ImVec2 size, float* value, const char* label, const char* text,
-          KnobStyle style = KnobStyle::silver, bool compact = false);
+          KnobStyle style = KnobStyle::silver, bool compact = false, bool scale = true);
 
 }  // namespace widgets

@@ -10,6 +10,8 @@
 ///        for a 303's (whose LEVEL, PAN and MUTE are its fader, pan and cut).
 inline std::string mixerTrackOwner(int track)
 {
+    if (track >= Sequencer::poolSize + 4 + 8 + 8 + 16 + 2 + 2 + 1 + 1 + 1 + 1 + 1 + 16)   // the groups, after the groovecan mixer's channels
+        return "group." + std::to_string(track - Sequencer::poolSize - 61 + 1);
     if (track >= Sequencer::poolSize + 4 + 8 + 8 + 16 + 2 + 2 + 1 + 1 + 1 + 1 + 1)   // the groovecan mixer's channels, after the Laika
         return "mxr." + std::to_string(track - Sequencer::poolSize - 45 + 1);
     if (track >= Sequencer::poolSize + 4 + 8 + 8 + 16 + 2 + 2 + 1 + 1 + 1 + 1)   // the Laika, after the PIF
@@ -61,7 +63,10 @@ public:
     static constexpr int pifTracks = 2;    ///< The PIF's track and the Laika's (the ACID page), after the Wasp.
     static constexpr int mxrTracks = 16;   ///< The groovecan mixer's channels (MixerLink), after the Laika: inputs past the interface's.
     static constexpr int inputStrips = inputTracks + mxrTracks;   ///< Every audio input: the interface's, then the mixer's.
-    static constexpr int trackCount = Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks + proOneTracks + mc202Tracks + partialsTracks + waspTracks + pifTracks + mxrTracks;  ///< The pool, the 303s, the racks, the chips, the inputs, the drones, the Pro-Ones, the MC-202, PARTIALS, the Wasp, the PIF, the Laika.
+    /// @brief The groups, after the mixer's channels: a strip of their own each, that the tracks
+    ///        put in it are summed into (after their faders) in place of going to their output.
+    static constexpr int groupTracks = 8;
+    static constexpr int trackCount = Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks + proOneTracks + mc202Tracks + partialsTracks + waspTracks + pifTracks + mxrTracks + groupTracks;  ///< The pool, the 303s, the racks, the chips, the inputs, the drones, the Pro-Ones, the MC-202, PARTIALS, the Wasp, the PIF, the Laika, the mixer's channels, the groups.
     static constexpr int waspTrack() { return Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks + proOneTracks + mc202Tracks + partialsTracks; }
     static constexpr bool isWaspTrack(int track) { return track == waspTrack(); }
     static constexpr int pifTrack() { return waspTrack() + waspTracks; }
@@ -85,6 +90,9 @@ public:
     /// @brief The mixer track of the groovecan mixer's channel @p channel (0-based).
     static constexpr int mxrTrack(int channel) { return pifTrack() + pifTracks + channel; }
     static constexpr bool isMxrTrack(int track) { return track >= mxrTrack(0) && track < mxrTrack(0) + mxrTracks; }
+    /// @brief The mixer track of group @p group (0-based).
+    static constexpr int groupTrack(int group) { return mxrTrack(0) + mxrTracks + group; }
+    static constexpr bool isGroupTrack(int track) { return track >= groupTrack(0) && track < groupTrack(0) + groupTracks; }
     /// @brief The mixer track of the input strip starting on channel @p channel (0-based; from
     ///        @ref inputTracks up the groovecan mixer's).
     static constexpr int inputTrack(int channel)
@@ -182,6 +190,11 @@ public:
     void setTrim(int track, float gain);
     LevelMeter::Reading level(int track) const;                ///< @brief A track's post-fader level.
     void setSend(int track, int bus, float gain);              ///< @brief A track's send to a bus.
+    /// @brief Whether a track's send to a bus takes its signal before its fader (PRE) - else after it.
+    void setSendPre(int track, int bus, bool pre);
+    /// @brief Put track @p track in group @p group (0-based; -1: none). A group's own track can't
+    ///        be put in one. Any thread.
+    void setTrackGroup(int track, int group);
     void setBusLevel(int bus, float gain);                     ///< @brief A bus's return level.
     LevelMeter::Reading busLevel(int bus) const;               ///< @brief A bus's level.
     /// @brief The input's fader, pan and mute as two gains; 0, 0 keeps it out of the mix.

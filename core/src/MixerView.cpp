@@ -74,6 +74,25 @@ TrackPalette inputPalette()
     return p;
 }
 
+/// @brief A group's colour: each its own, for its strip and the frame round its tracks.
+ImU32 groupColour(int group)
+{
+    static constexpr ImU32 colours[8] = {IM_COL32(214, 150, 30, 255), IM_COL32(190, 70, 170, 255), IM_COL32(40, 150, 200, 255),
+                                         IM_COL32(120, 170, 40, 255), IM_COL32(220, 90, 60, 255), IM_COL32(120, 100, 220, 255),
+                                         IM_COL32(30, 170, 140, 255), IM_COL32(200, 190, 60, 255)};
+    return colours[static_cast<unsigned>(group) % 8u];
+}
+
+TrackPalette groupPalette(int group)
+{
+    TrackPalette p;
+    p.header = groupColour(group);
+    p.headerText = IM_COL32(20, 20, 22, 255);
+    p.on = groupColour(group);
+    p.accent = groupColour(group);
+    return p;
+}
+
 /// @brief A channel of the groovecan mixer: its green, apart from the interface's.
 TrackPalette mxrPalette()
 {
@@ -199,6 +218,19 @@ void MixerView::bind()
     }
 }
 
+int MixerView::groupOf(int track) const
+{
+    if (ChannelMixer::isGroupTrack(track)) return -1;
+    const Parameter* g = params.find(mixerTrackOwner(track) + ".group");
+    return g ? g->intValue() - 1 : -1;
+}
+
+bool MixerView::folded(int group) const
+{
+    const Parameter* f = params.find(mixerTrackOwner(ChannelMixer::groupTrack(group)) + ".fold");
+    return f && f->boolValue();
+}
+
 bool MixerView::updateHold(Hold& hold, float peak, std::uint32_t clips, float dt)
 {
     hold.age += dt;
@@ -259,7 +291,23 @@ void MixerView::draw(ImVec2 pos, ImVec2 size)
     // the four sections: the inputs (at most four in view), every core track, the outputs (four
     // in view), then the master - each section scrolled sideways by its own bar
     std::vector<int> inputs, core;
-    for (int t : shown) (ChannelMixer::isInputTrack(t) ? inputs : core).push_back(t);
+    for (int t : shown) (ChannelMixer::isInputTrack(t) && groupOf(t) < 0 ? inputs : core).push_back(t);   // a grouped input goes with its group
+    {   // each group's strip where its first track was, its tracks after it (unless folded)
+        std::vector<int> ordered;
+        std::array<bool, ChannelMixer::groupTracks> placed{};
+        for (int t : core) {
+            const int g = groupOf(t);
+            if (g < 0) { ordered.push_back(t); continue; }
+            if (placed[static_cast<std::size_t>(g)]) continue;
+            placed[static_cast<std::size_t>(g)] = true;
+            ordered.push_back(ChannelMixer::groupTrack(g));
+            if (!folded(g))
+                for (int u : core)
+                    if (groupOf(u) == g) ordered.push_back(u);
+        }
+        core.swap(ordered);
+    }
+    if (picked.size() != static_cast<std::size_t>(ChannelMixer::trackCount)) picked.assign(ChannelMixer::trackCount, false);
     constexpr int outputPairs = ChannelMixer::maxOutputs / 2;
     const float sectionGap = Theme::px(12.0f);
     const int inVisible = std::min<int>(4, static_cast<int>(inputs.size()));
@@ -310,22 +358,44 @@ void MixerView::draw(ImVec2 pos, ImVec2 size)
     const auto trackRow = [&](const std::vector<int>& tracks) {
         return [&, tracks](ImVec2 origin, float stripH) {
             float rx = origin.x;
+            // a group's strip and its tracks: framed together in its colour
+            int runGroup = -1;
+            float runStart = 0.0f, runEnd = 0.0f;
+            const auto closeRun = [&] {
+                if (runGroup < 0) return;
+                const float m = Theme::px(1.5f);
+                ImGui::GetWindowDrawList()->AddRect(ImVec2(runStart - m, origin.y - m), ImVec2(runEnd + m, origin.y + stripH + m), groupColour(runGroup),
+                                                    Theme::px(5.0f), Theme::px(3.0f));
+                runGroup = -1;
+            };
+            const auto track = [&](int t, float x0, float x1) {
+                const int g = ChannelMixer::isGroupTrack(t) ? t - ChannelMixer::groupTrack(0) : groupOf(t);
+                if (ChannelMixer::isGroupTrack(t) || g != runGroup) {
+                    closeRun();
+                    if (ChannelMixer::isGroupTrack(t)) { runGroup = g; runStart = x0; }
+                }
+                if (runGroup >= 0) runEnd = x1;
+            };
             if (wideStrips) {
                 const float panelW = Theme::px(230.0f);
                 for (int t : tracks) {
+                    const float x0 = rx;
                     const bool open = expanded[static_cast<std::size_t>(t)];
                     if (open) { drawEqPanel(t, ImVec2(rx, origin.y), ImVec2(panelW, stripH)); rx += panelW; }
                     drawConsoleStrip(t, ImVec2(rx, origin.y), stripW, stripH, dt);
                     rx += stripW;
                     if (open) { drawDynPanel(t, ImVec2(rx, origin.y), ImVec2(panelW, stripH)); rx += panelW; }
+                    track(t, x0, rx);
                     rx += Theme::px(stripGap);
                 }
             } else {
                 for (int t : tracks) {
                     drawStrip(t, ImVec2(rx, origin.y), ImVec2(stripW, stripH), dt);
+                    track(t, rx, rx + stripW);
                     rx += step;
                 }
             }
+            closeRun();
             return tracks.empty() ? 0.0f : rx - origin.x - Theme::px(stripGap);
         };
     };
@@ -381,9 +451,12 @@ void MixerView::drawStrip(int track, ImVec2 pos, ImVec2 size, float dt)
     const bool isChip = ChannelMixer::isChipTrack(track);
     const bool isInput = ChannelMixer::isInputTrack(track);
     const bool isDrone = ChannelMixer::isDroneTrack(track);
-    const TrackPalette& palette = isDrone || ChannelMixer::isProOneTrack(track) || ChannelMixer::isMc202Track(track) || ChannelMixer::isPartialsTrack(track) || ChannelMixer::isWaspTrack(track) || ChannelMixer::isPifTrack(track) || ChannelMixer::isLaikaTrack(track) ? dronePalette() : ChannelMixer::isMxrTrack(track) ? mxrPalette() : isInput ? inputPalette() : isChip ? chipPalette() : isLoop ? loopPalette() : ChannelMixer::isTb303Track(track) ? tb303Palette() : preset ? preset->palette : sound ? sound->palette : defaults;
+    const bool isGroup = ChannelMixer::isGroupTrack(track);
+    const int group = isGroup ? track - ChannelMixer::groupTrack(0) : groupOf(track);
+    const TrackPalette& palette = isGroup ? groupPalette(group) : isDrone || ChannelMixer::isProOneTrack(track) || ChannelMixer::isMc202Track(track) || ChannelMixer::isPartialsTrack(track) || ChannelMixer::isWaspTrack(track) || ChannelMixer::isPifTrack(track) || ChannelMixer::isLaikaTrack(track) ? dronePalette() : ChannelMixer::isMxrTrack(track) ? mxrPalette() : isInput ? inputPalette() : isChip ? chipPalette() : isLoop ? loopPalette() : ChannelMixer::isTb303Track(track) ? tb303Palette() : preset ? preset->palette : sound ? sound->palette : defaults;
     const bool isTb303 = ChannelMixer::isTb303Track(track);
-    std::string name = isChip ? std::string(chip::typeName(engine.chips().type(track - ChannelMixer::chipTrack(0))))
+    std::string name = isGroup ? "GROUP " + std::to_string(group + 1)
+                     : isChip ? std::string(chip::typeName(engine.chips().type(track - ChannelMixer::chipTrack(0))))
                      : isInput ? inputName(track, engine)
                      : isDrone ? std::string(track == ChannelMixer::droneTrack(0) ? "DRONE" : "SWARM")
                      : ChannelMixer::isProOneTrack(track) ? "PRO1-" + std::to_string(track - ChannelMixer::proOneTrack(0) + 1)
@@ -556,7 +629,7 @@ ImVec4 consoleInk()
 
 }  // namespace
 
-void MixerView::consoleKnob(const char* id, const char* label, int style, ImVec2 pos, ImVec2 size, const char* text)
+void MixerView::consoleKnob(const char* id, const char* label, int style, ImVec2 pos, ImVec2 size, const char* text, bool scale)
 {
     Parameter* p = params.find(id);
     if (!p)
@@ -569,7 +642,7 @@ void MixerView::consoleKnob(const char* id, const char* label, int style, ImVec2
     float t = p->normalized();
     ImGui::SetCursorScreenPos(pos);
     ImGui::PushID(id);
-    if (widgets::knob("ck", size, &t, label, text, static_cast<widgets::KnobStyle>(style), true))
+    if (widgets::knob("ck", size, &t, label, text, static_cast<widgets::KnobStyle>(style), true, scale))
         p->setNormalized(t);
     ImGui::PopID();
 }
@@ -589,9 +662,12 @@ void MixerView::drawConsoleStrip(int track, ImVec2 pos, float width, float heigh
     const bool isChip = ChannelMixer::isChipTrack(track);
     const bool isInput = ChannelMixer::isInputTrack(track);
     const bool isDrone = ChannelMixer::isDroneTrack(track);
-    const TrackPalette& palette = isDrone || ChannelMixer::isProOneTrack(track) || ChannelMixer::isMc202Track(track) || ChannelMixer::isPartialsTrack(track) || ChannelMixer::isWaspTrack(track) || ChannelMixer::isPifTrack(track) || ChannelMixer::isLaikaTrack(track) ? dronePalette() : ChannelMixer::isMxrTrack(track) ? mxrPalette() : isInput ? inputPalette() : isChip ? chipPalette() : isLoop ? loopPalette() : ChannelMixer::isTb303Track(track) ? tb303Palette() : preset ? preset->palette : sound ? sound->palette : defaults;
+    const bool isGroup = ChannelMixer::isGroupTrack(track);
+    const int group = isGroup ? track - ChannelMixer::groupTrack(0) : groupOf(track);
+    const TrackPalette& palette = isGroup ? groupPalette(group) : isDrone || ChannelMixer::isProOneTrack(track) || ChannelMixer::isMc202Track(track) || ChannelMixer::isPartialsTrack(track) || ChannelMixer::isWaspTrack(track) || ChannelMixer::isPifTrack(track) || ChannelMixer::isLaikaTrack(track) ? dronePalette() : ChannelMixer::isMxrTrack(track) ? mxrPalette() : isInput ? inputPalette() : isChip ? chipPalette() : isLoop ? loopPalette() : ChannelMixer::isTb303Track(track) ? tb303Palette() : preset ? preset->palette : sound ? sound->palette : defaults;
     const bool isTb303 = ChannelMixer::isTb303Track(track);
-    std::string name = isChip ? std::string(chip::typeName(engine.chips().type(track - ChannelMixer::chipTrack(0))))
+    std::string name = isGroup ? "GROUP " + std::to_string(group + 1)
+                     : isChip ? std::string(chip::typeName(engine.chips().type(track - ChannelMixer::chipTrack(0))))
                      : isInput ? inputName(track, engine)
                      : isDrone ? std::string(track == ChannelMixer::droneTrack(0) ? "DRONE" : "SWARM")
                      : ChannelMixer::isProOneTrack(track) ? "PRO1-" + std::to_string(track - ChannelMixer::proOneTrack(0) + 1)
@@ -620,10 +696,21 @@ void MixerView::drawConsoleStrip(int track, ImVec2 pos, float width, float heigh
     const float x = pos.x + pad, w = width - 2.0f * pad;
     float y = pos.y + pad;
 
-    // its name on its colour
+    // in a group: its colour along the top
+    if (!isGroup && group >= 0)
+        draw->AddRectFilled(pos, ImVec2(end.x, pos.y + Theme::px(4.0f)), groupColour(group), Theme::px(4.0f), ImDrawFlags_RoundCornersTop);
+    // its name on its colour; while GROUP is on, a tap on it picks the strip
     const float nameH = Theme::px(22.0f);
+    const bool pick = grouping && !isGroup && static_cast<std::size_t>(track) < picked.size();
+    const bool isPicked = pick && picked[static_cast<std::size_t>(track)];
     draw->AddRectFilled(ImVec2(x, y), ImVec2(x + w, y + nameH), palette.header, Theme::px(3.0f));
     widgets::textCentered(ImVec2(x, y), ImVec2(x + w, y + nameH), name.c_str(), Theme::px(12.0f), palette.headerText);
+    if (pick) {
+        ImGui::SetCursorScreenPos(ImVec2(x, y));
+        if (ImGui::InvisibleButton("pick", ImVec2(w, nameH))) picked[static_cast<std::size_t>(track)] = !isPicked;
+        draw->AddRect(ImVec2(x - Theme::px(2.0f), y - Theme::px(2.0f)), ImVec2(x + w + Theme::px(2.0f), y + nameH + Theme::px(2.0f)),
+                      isPicked ? IM_COL32(255, 220, 60, 255) : IM_COL32(255, 255, 255, 90), Theme::px(4.0f), Theme::px(isPicked ? 3.0f : 1.5f));
+    }
     y += nameH + gap;
 
     // IN TRIM, red, with the phase key beside it
@@ -647,16 +734,27 @@ void MixerView::drawConsoleStrip(int track, ImVec2 pos, float width, float heigh
     consoleKnob((owner + ".pan").c_str(), "PAN", static_cast<int>(widgets::KnobStyle::blue), ImVec2(x + w * 0.18f, y), ImVec2(w * 0.64f, knobH), text);
     y += knobH;
 
-    // the four sends, two by two
-    const float sendH = Theme::px(16.0f) + w * 0.38f + Theme::px(6.0f);
+    // the four sends, two by two: big knobs (no scale round them), each with PRE / POST under it
+    const float sendKnobH = Theme::px(16.0f) + w * 0.5f, preH = Theme::px(15.0f);
+    const float sendH = sendKnobH + preH + Theme::px(4.0f);
     for (int b = 0; b < ChannelMixer::busCount; ++b) {
         const std::string id = owner + ".send." + static_cast<char>('a' + b);
         char label[12];
         std::snprintf(label, sizeof label, "SEND %c", 'A' + b);
         if (const Parameter* send = params.find(id))
             std::snprintf(text, sizeof text, "%.0f%%", static_cast<double>(send->value() * 100.0f));
-        consoleKnob(id.c_str(), label, static_cast<int>(widgets::KnobStyle::dark), ImVec2(x + static_cast<float>(b % 2) * w * 0.5f, y + static_cast<float>(b / 2) * sendH),
-                    ImVec2(w * 0.5f, sendH), text);
+        const ImVec2 cell(x + static_cast<float>(b % 2) * w * 0.5f, y + static_cast<float>(b / 2) * sendH);
+        consoleKnob(id.c_str(), label, static_cast<int>(widgets::KnobStyle::dark), cell, ImVec2(w * 0.5f, sendKnobH), text, false);
+        if (Parameter* pre = params.find(owner + ".pre." + static_cast<char>('a' + b))) {
+            const ImVec2 k0(cell.x + Theme::px(4.0f), cell.y + sendKnobH), k1(cell.x + w * 0.5f - Theme::px(4.0f), cell.y + sendKnobH + preH);
+            ImGui::SetCursorScreenPos(k0);
+            ImGui::PushID(b + 40);
+            if (ImGui::InvisibleButton("pre", ImVec2(k1.x - k0.x, k1.y - k0.y))) pre->set(pre->boolValue() ? 0.0f : 1.0f);
+            ImGui::PopID();
+            const bool on = pre->boolValue();
+            draw->AddRectFilled(k0, k1, on ? IM_COL32(236, 112, 70, 255) : IM_COL32(40, 40, 44, 255), Theme::px(3.0f));
+            widgets::textCentered(k0, k1, on ? "PRE" : "POST", Theme::px(9.5f), on ? IM_COL32(20, 20, 22, 255) : IM_COL32(200, 200, 204, 255));
+        }
     }
     y += 2.0f * sendH + gap;
 
@@ -679,7 +777,24 @@ void MixerView::drawConsoleStrip(int track, ImVec2 pos, float width, float heigh
         strip.mute->set(strip.mute->boolValue() ? 0.0f : 1.0f);
     y += keyH + gap;
     ImGui::SetCursorScreenPos(ImVec2(x, y));
-    if (widgets::squareKey("preset", ImVec2(w, Theme::px(26.0f)), "PRESET", presetTrack == track)) {
+    if (isGroup) {   // a group: FOLD its tracks' strips away, or UNGROUP them (a second tap)
+        Parameter* fold = params.find(owner + ".fold");
+        if (fold && widgets::squareKey("fold", ImVec2(half, Theme::px(26.0f)), fold->boolValue() ? "OPEN" : "FOLD", fold->boolValue()))
+            fold->set(fold->boolValue() ? 0.0f : 1.0f);
+        ImGui::SetCursorScreenPos(ImVec2(x + half + gap, y));
+        const bool asking = ungroupAsk == group;
+        if (widgets::squareKey("ungroup", ImVec2(half, Theme::px(26.0f)), asking ? "SURE?" : "UNGRP", asking, IM_COL32(176, 30, 28, 255))) {
+            if (asking) {
+                for (int t = 0; t < ChannelMixer::trackCount; ++t)
+                    if (groupOf(t) == group)
+                        if (Parameter* g = params.find(mixerTrackOwner(t) + ".group")) g->set(0.0f);
+                if (fold) fold->set(0.0f);
+                ungroupAsk = -1;
+            } else {
+                ungroupAsk = group;
+            }
+        }
+    } else if (widgets::squareKey("preset", ImVec2(w, Theme::px(26.0f)), "PRESET", presetTrack == track)) {
         presetTrack = track;
         presetName = "TRACK " + std::to_string(track + 1);
         presetChosen.clear();
@@ -1031,6 +1146,44 @@ void MixerView::drawConsoleBus(const char* id, const char* title, const Engine::
             ImGui::PopID();
         }
         y += 2.0f * (keyH + gap);
+        // GROUP: pick strips by their names, then NEW GROUP puts them in a group of their own
+        // (the first free one), UNGROUP takes them out of theirs
+        ImGui::SetCursorScreenPos(ImVec2(x, y));
+        if (widgets::squareKey("grouping", ImVec2(w, keyH), grouping ? "DONE" : "GROUP", grouping)) {
+            grouping = !grouping;
+            picked.assign(ChannelMixer::trackCount, false);
+        }
+        y += keyH + gap;
+        if (grouping) {
+            int count = 0;
+            for (bool p : picked) count += p ? 1 : 0;
+            ImGui::SetCursorScreenPos(ImVec2(x, y));
+            if (widgets::squareKey("newgroup", ImVec2(w, keyH), "NEW GRP", false) && count > 0) {
+                int free = -1;
+                for (int g = 0; g < ChannelMixer::groupTracks && free < 0; ++g) {
+                    bool used = false;
+                    for (int t = 0; t < ChannelMixer::trackCount && !used; ++t)
+                        used = groupOf(t) == g && !picked[static_cast<std::size_t>(t)];
+                    if (!used) free = g;
+                }
+                if (free >= 0) {
+                    for (int t = 0; t < ChannelMixer::trackCount; ++t)
+                        if (picked[static_cast<std::size_t>(t)])
+                            if (Parameter* g = params.find(mixerTrackOwner(t) + ".group")) g->set(static_cast<float>(free + 1));
+                    if (Parameter* f = params.find(mixerTrackOwner(ChannelMixer::groupTrack(free)) + ".fold")) f->set(0.0f);
+                    grouping = false;
+                }
+            }
+            y += keyH + gap;
+            ImGui::SetCursorScreenPos(ImVec2(x, y));
+            if (widgets::squareKey("ungrouppicked", ImVec2(w, keyH), "UNGRP", false) && count > 0) {
+                for (int t = 0; t < ChannelMixer::trackCount; ++t)
+                    if (picked[static_cast<std::size_t>(t)])
+                        if (Parameter* g = params.find(mixerTrackOwner(t) + ".group")) g->set(0.0f);
+                grouping = false;
+            }
+            y += keyH + gap;
+        }
     }
 
     // the level, then the fader and its meter

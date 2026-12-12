@@ -117,6 +117,8 @@ public:
 
     /// @brief A track's send to a bus (linear gain). Safe from any thread.
     void setSend(int track, int bus, float gain);
+    void setSendPre(int track, int bus, bool pre);   ///< @brief ChannelMixer::setSendPre. Any thread.
+    void setTrackGroup(int track, int group);        ///< @brief ChannelMixer::setTrackGroup. Any thread.
     void setTrackTrim(int track, float gain);   ///< @brief IN TRIM as a gain; negative inverts the phase.
     /// @brief A send bus's return level (linear gain). Safe from any thread.
     void setBusLevel(int bus, float gain);

@@ -1567,6 +1567,12 @@ void App::loadTrackMachine(int track)
 
 bool App::mixerStripShown(int track)
 {
+    if (ChannelMixer::isGroupTrack(track)) {   // a group while a track is in it
+        const int g = track - ChannelMixer::groupTrack(0) + 1;
+        for (int t = 0; t < ChannelMixer::trackCount; ++t)
+            if (const Parameter* q = params.find(mixerTrackOwner(t) + ".group"); q && q->intValue() == g) return true;
+        return false;
+    }
     // as MixerView lists them: the 303s always, a rack while it is there, a CHIP slot with a chip in it
     if (ChannelMixer::isLoopTrack(track)) return engine.looper().rackActive(track - ChannelMixer::loopTrack(0));
     if (ChannelMixer::isChipTrack(track)) return engine.chips().type(track - ChannelMixer::chipTrack(0)) != chip::Type::none;
@@ -1603,9 +1609,9 @@ bool App::mixerStripShown(int track)
 
 std::uint64_t App::mixerStripsShown()
 {
-    std::uint64_t mask = 0, bit = 1;
-    for (int t = ChannelMixer::tb303Track(0); t < ChannelMixer::trackCount && bit; ++t, bit <<= 1)
-        if (mixerStripShown(t)) mask |= bit;
+    std::uint64_t mask = 0;
+    for (int t = ChannelMixer::tb303Track(0); t < ChannelMixer::trackCount; ++t)   // more of them than a word has bits: hashed
+        if (mixerStripShown(t)) mask ^= 0xD6E8FEB86659FD93ull * static_cast<std::uint64_t>(t + 977);
     for (int t = 0; t < static_cast<int>(sequencer.tracks().size()); ++t)   // and the tracks in use
         if (sequencer.isActive(t)) mask ^= (0x9E3779B97F4A7C15ull * static_cast<std::uint64_t>(t + 1));
     return mask;
@@ -1628,6 +1634,19 @@ void App::updateTrackMix()
             if (mixerStripShown(t)) anySolo = anySolo || solo->boolValue();
             else if (solo->boolValue()) solo->set(0.0f);
         }
+    // a group soloed lets its tracks through, and a track soloed in a group its group
+    std::vector<char> soloed(static_cast<std::size_t>(ChannelMixer::trackCount), 0);
+    for (int t = 0; t < count && t < Sequencer::poolSize; ++t) soloed[static_cast<std::size_t>(t)] = params.at(trackParamIndex(t, pSolo)).boolValue();
+    for (int t = ChannelMixer::tb303Track(0); t < ChannelMixer::trackCount; ++t)
+        if (const Parameter* solo = params.find(mixerTrackOwner(t) + ".solo")) soloed[static_cast<std::size_t>(t)] = solo->boolValue();
+    std::vector<char> heard = soloed;
+    for (int t = 0; t < ChannelMixer::trackCount; ++t) {
+        const Parameter* g = params.find(mixerTrackOwner(t) + ".group");
+        if (!g || g->intValue() <= 0) continue;
+        const std::size_t group = static_cast<std::size_t>(ChannelMixer::groupTrack(g->intValue() - 1));
+        if (soloed[group]) heard[static_cast<std::size_t>(t)] = 1;
+        if (soloed[static_cast<std::size_t>(t)]) heard[group] = 1;
+    }
     for (int v = 0; v < Engine::tb303Count; ++v)   // a 303 switched off is not run at all
         if (const Parameter* power = params.find("tb303." + std::to_string(v + 1) + ".power"))
             engine.setTb303Enabled(v, power->boolValue());
@@ -1640,14 +1659,14 @@ void App::updateTrackMix()
         const Parameter* solo = params.find(p + ".solo");
         if (!level || !pan || !mute || !solo)
             continue;
-        const bool audible = !mute->boolValue() && (!anySolo || solo->boolValue());
+        const bool audible = !mute->boolValue() && (!anySolo || heard[static_cast<std::size_t>(t)]);
         const float gain = audible && level->value() > level->min() + 0.05f ? std::pow(10.0f, level->value() / 20.0f) : 0.0f;
         engine.setTrackMix(t, gain * std::min(1.0f, 1.0f - pan->value()), gain * std::min(1.0f, 1.0f + pan->value()));
     }
     for (int t = 0; t < count; ++t) {
         const Parameter& level = params.at(trackParamIndex(t, pLevel));
         const bool audible = sequencer.isActive(t) && !params.at(trackParamIndex(t, pMute)).boolValue() &&
-                             (!anySolo || params.at(trackParamIndex(t, pSolo)).boolValue());
+                             (!anySolo || heard[static_cast<std::size_t>(t)]);
         // the bottom of the fader is off; the track keeps playing silently, so it is in time when raised
         const float gain = audible && level.value() > level.min() + 0.05f ? std::pow(10.0f, level.value() / 20.0f) : 0.0f;
         const float pan = params.at(trackParamIndex(t, pPan)).value();
@@ -1839,6 +1858,8 @@ void App::sendToEngine(const Parameter& param)
         break;
     case ParamRole::outputRoute:
         pushOutputs();
+        if (param.id().size() > 6 && param.id().compare(param.id().size() - 6, 6, ".group") == 0)
+            updateTrackMix();   // a track into or out of a group: the solos count the group in
         break;
     case ParamRole::droneMix:
         updateTrackMix();   // a 303's, a rack's or a chip's fader, pan, cut or solo: its strip, and every solo with it
@@ -1940,6 +1961,13 @@ void App::registerMixerParameters(int tracks)
         for (int t = 0; t < ChannelMixer::trackCount; ++t)
             params.add(mixerTrackOwner(t) + ".out", "Output", ParamKind::option, 0, static_cast<float>(ChannelMixer::outCodes - 1), 1, 0,
                        ParamRole::outputRoute, t, outs);
+        // the group each strip is summed into (NONE: its own output)
+        std::vector<std::string> groups = {"NONE"};
+        for (int g = 0; g < ChannelMixer::groupTracks; ++g) groups.push_back("GROUP " + std::to_string(g + 1));
+        for (int t = 0; t < ChannelMixer::trackCount; ++t)
+            if (!ChannelMixer::isGroupTrack(t))
+                params.add(mixerTrackOwner(t) + ".group", "Group", ParamKind::option, 0, static_cast<float>(ChannelMixer::groupTracks), 1, 0,
+                           ParamRole::outputRoute, t, groups);
         for (int b = 0; b < ChannelMixer::busCount; ++b)
             params.add(std::string("bus.") + static_cast<char>('a' + b) + ".out", "Output", ParamKind::option, 0,
                        static_cast<float>(ChannelMixer::outCodes - 1), 1, 0, ParamRole::outputRoute, ChannelMixer::trackCount + b, outs);
@@ -2140,12 +2168,24 @@ void App::registerMixerParameters(int tracks)
         params.add(p + ".mute", "Mute", ParamKind::boolean, 0, 1, 1, 0, ParamRole::chipMix, s);
         params.add(p + ".solo", "Solo", ParamKind::boolean, 0, 1, 1, 0, ParamRole::chipMix, s);
     }
+    for (int g = 0; g < ChannelMixer::groupTracks; ++g) {   // the groups: a strip each, FOLD hiding their tracks' strips
+        const int t = ChannelMixer::groupTrack(g);
+        mixerTracks.push_back(t);
+        const std::string p = mixerTrackOwner(t);
+        params.add(p + ".level", "Level", ParamKind::real, -60, 6, 0.5f, 0, ParamRole::droneMix, 100 + g);
+        params.add(p + ".pan", "Pan", ParamKind::real, -1, 1, 0.02f, 0, ParamRole::droneMix, 100 + g);
+        params.add(p + ".mute", "Mute", ParamKind::boolean, 0, 1, 1, 0, ParamRole::droneMix, 100 + g);
+        params.add(p + ".solo", "Solo", ParamKind::boolean, 0, 1, 1, 0, ParamRole::droneMix, 100 + g);
+        params.add(p + ".fold", "Fold", ParamKind::boolean, 0, 1, 1, 0, ParamRole::none, g);
+    }
     for (int t : mixerTracks) {
         const std::string p = mixerTrackOwner(t);
         inserts(p, ChannelMixer::trackSlot(t, 0));
         for (int b = 0; b < ChannelMixer::busCount; ++b)
             params.add(p + ".send." + static_cast<char>('a' + b), "Send", ParamKind::real, 0, 1, 0.02f, 0,
                        ParamRole::trackSend, t * ChannelMixer::busCount + b);
+        for (int b = 0; b < ChannelMixer::busCount; ++b)   // each send PRE (before the fader) or POST
+            params.add(p + ".pre." + static_cast<char>('a' + b), "Send Pre", ParamKind::boolean, 0, 1, 1, 0, ParamRole::outputRoute, t);
         // the strip's input: trim and phase, before its inserts
         params.add(p + ".trim", "In Trim", ParamKind::real, -20, 20, 0.5f, 0, ParamRole::trackTrim, t);
         params.add(p + ".phase", "Phase", ParamKind::boolean, 0, 1, 1, 0, ParamRole::trackTrim, t);
@@ -2653,8 +2693,14 @@ void App::pushOutputs()
         engine.setOutputGain(2 * k, g);
         engine.setOutputGain(2 * k + 1, g);
     }
-    for (int t = 0; t < ChannelMixer::trackCount; ++t)
-        if (const Parameter* o = params.find(mixerTrackOwner(t) + ".out")) engine.setTrackOut(t, o->intValue());
+    for (int t = 0; t < ChannelMixer::trackCount; ++t) {
+        const std::string p = mixerTrackOwner(t);
+        if (const Parameter* o = params.find(p + ".out")) engine.setTrackOut(t, o->intValue());
+        const Parameter* g = params.find(p + ".group");
+        engine.setTrackGroup(t, g ? g->intValue() - 1 : -1);
+        for (int b = 0; b < ChannelMixer::busCount; ++b)
+            if (const Parameter* pre = params.find(p + ".pre." + static_cast<char>('a' + b))) engine.setSendPre(t, b, pre->boolValue());
+    }
     for (int b = 0; b < ChannelMixer::busCount; ++b)
         if (const Parameter* o = params.find(std::string("bus.") + static_cast<char>('a' + b) + ".out")) engine.setBusOut(b, o->intValue());
 }

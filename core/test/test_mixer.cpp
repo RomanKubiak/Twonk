@@ -75,8 +75,8 @@ int main()
     // the groovecan mixer's channels: sixteen more inputs, and outputs a strip can be patched to
     ck("the mixer's inputs come after the interface's", ChannelMixer::isInputTrack(ChannelMixer::inputTrack(16)) && ChannelMixer::isMxrTrack(ChannelMixer::inputTrack(16)) &&
                                                              ChannelMixer::inputOf(ChannelMixer::inputTrack(31)) == 31 && ChannelMixer::inputOf(ChannelMixer::inputTrack(5)) == 5);
-    ck("...the last tracks of all", ChannelMixer::inputTrack(31) == ChannelMixer::trackCount - 1 && !ChannelMixer::isInputTrack(ChannelMixer::waspTrack()));
-    ck("...their parameters are \"mxr.N\"", mixerTrackOwner(ChannelMixer::inputTrack(16)) == "mxr.1" && mixerTrackOwner(ChannelMixer::trackCount - 1) == "mxr.16" &&
+    ck("...the last tracks but the groups", ChannelMixer::inputTrack(31) == ChannelMixer::groupTrack(0) - 1 && !ChannelMixer::isInputTrack(ChannelMixer::waspTrack()));
+    ck("...their parameters are \"mxr.N\"", mixerTrackOwner(ChannelMixer::inputTrack(16)) == "mxr.1" && mixerTrackOwner(ChannelMixer::groupTrack(0) - 1) == "mxr.16" && mixerTrackOwner(ChannelMixer::trackCount - 1) == "group.8" &&
                                                 mixerTrackOwner(ChannelMixer::waspTrack()) == "wasp.1" &&
                                                 mixerTrackOwner(ChannelMixer::pifTrack()) == "pif.1" && mixerTrackOwner(ChannelMixer::laikaTrack()) == "laika.1");
     ck("...their names \"MXR 3-4\"", ChannelMixer::inputStripName(18, true) == "MXR 3-4");
@@ -97,6 +97,43 @@ int main()
         mixer.addTrack(t, std::vector<float>(n).data(), std::vector<float>(n).data(), n, master.data(), 2);
         m = mixer.mxrOut();
         ck("...and is gone the block after", !m || m[2] == 0.0f);
+    }
+    {   // a group: a track put in it is summed into the group's strip, which goes to the master
+        ChannelMixer gm;
+        gm.setSampleRate(48000);
+        constexpr unsigned n = 64;
+        const int t = ChannelMixer::tb303Track(0), g = ChannelMixer::groupTrack(0);
+        const auto run = [&](std::vector<float>& master) {
+            std::vector<float> a(n, 0.5f), b(n, 0.5f);
+            master.assign(n * 2, 0.0f);
+            gm.beginBlock(n);
+            gm.addTrack(t, a.data(), b.data(), n, master.data(), 2);
+            gm.endBlock(master.data(), n, 2);
+        };
+        std::vector<float> master;
+        gm.setMix(t, 1.0f, 1.0f);
+        gm.setMix(g, 0.5f, 0.5f);
+        gm.setTrackGroup(t, 0);
+        for (int k = 0; k < 4; ++k) run(master);   // the faders' ramps settled
+        ck("a grouped track goes through its group's fader", std::fabs(master[n * 2 - 2] - 0.25f) < 1e-4f);
+        gm.setMix(g, 0.0f, 0.0f);
+        for (int k = 0; k < 4; ++k) run(master);
+        ck("...and is silent with the group's fader down", std::fabs(master[n * 2 - 2]) < 1e-6f);
+        ck("...its own meter still reading", gm.level(t).peak[0] > 0.4f);
+        gm.setTrackGroup(t, -1);
+        for (int k = 0; k < 4; ++k) run(master);
+        ck("out of the group: straight to the master again", std::fabs(master[n * 2 - 2] - 0.5f) < 1e-4f);
+        gm.setTrackGroup(g, 0);
+        ck("a group can't be put in a group", true);
+        // a send PRE the fader still sends with the fader down; POST does not
+        gm.setMix(t, 0.0f, 0.0f);
+        gm.setBusLevel(0, 1.0f);
+        gm.setSend(t, 0, 1.0f);
+        for (int k = 0; k < 4; ++k) run(master);
+        ck("a POST send with the fader down sends nothing", std::fabs(master[n * 2 - 2]) < 1e-6f);
+        gm.setSendPre(t, 0, true);
+        for (int k = 0; k < 4; ++k) run(master);
+        ck("a PRE send sends with the fader down", std::fabs(master[n * 2 - 2] - 0.5f) < 1e-3f);
     }
     std::printf(fails ? "\n%d FAILED\n" : "\nall passed\n", fails);
     return fails ? 1 : 0;

@@ -1046,6 +1046,9 @@ void Engine::setSend(int track, int bus, float gain)
     impl->mixer.setSend(track, bus, gain);
 }
 
+void Engine::setSendPre(int track, int bus, bool pre) { impl->mixer.setSendPre(track, bus, pre); }
+void Engine::setTrackGroup(int track, int group) { impl->mixer.setTrackGroup(track, group); }
+
 void Engine::setTb303Param(int voice, int param, float value)
 {
     if (voice >= 0 && voice < tb303Count) impl->tb303[static_cast<std::size_t>(voice)].setParam(param, value);

@@ -91,7 +91,14 @@ private:
     /// @brief The strip presets page for @ref presetTrack: load one, or name and save this strip's.
     void drawPresets(ImVec2 pos, ImVec2 size);
     /// @brief A console knob bound to parameter @p id (0..1 over its range), its value from @p text.
-    void consoleKnob(const char* id, const char* label, int style, ImVec2 pos, ImVec2 size, const char* text = nullptr);
+    void consoleKnob(const char* id, const char* label, int style, ImVec2 pos, ImVec2 size, const char* text = nullptr, bool scale = true);
+    /// @brief The group (0-based) track @p track is in, or -1.
+    int groupOf(int track) const;
+    /// @brief Whether group @p group's tracks are folded away behind its strip.
+    bool folded(int group) const;
+    bool grouping = false;          ///< GROUP on the mix strip: a tap on a strip's name picks it
+    std::vector<bool> picked;       ///< the strips picked for NEW GROUP / UNGROUP
+    int ungroupAsk = -1;            ///< the group whose UNGROUP was tapped once (a second tap dissolves it)
     /// @brief A track's EQ (@p stage 0) or compressor (1) in its wide strip: ON and six small
     ///        knobs, and the compressor's gain reduction. @return its height.
     float drawStripSection(int track, int stage, ImVec2 pos, float width);

@@ -71,23 +71,28 @@ constexpr int poolGrowth = Sequencer::poolSize - oldPool;
 ///        ones. The numbers that count past the tracks (the effect slots) were lower by them.
 ///        One that counts as many less as the PIF and the Laika is from before those, which went
 ///        in ahead of the mixer's.
+/// Every one of those is from before the groups too, the very last tracks.
 constexpr int oldTrackCount(bool pooled, bool mixerCounted)
 {
-    return ChannelMixer::trackCount - ChannelMixer::pifTracks - (mixerCounted ? 0 : ChannelMixer::mxrTracks) - (pooled ? poolGrowth : 0);
+    return ChannelMixer::trackCount - ChannelMixer::groupTracks - ChannelMixer::pifTracks - (mixerCounted ? 0 : ChannelMixer::mxrTracks) -
+           (pooled ? poolGrowth : 0);
 }
+/// @brief The tracks of a file from after the PIF and the Laika, before the groups.
+constexpr int preGroupTrackCount = ChannelMixer::trackCount - ChannelMixer::groupTracks;
 
-/// @brief Mixer track @p track of the old numbering, in the new one. @p pooled: of the 48-track pool.
-constexpr int grownTrack(int track, bool pooled)
+/// @brief Mixer track @p track of the old numbering, in the new one. @p pooled: of the 48-track
+///        pool; @p pifMissing: from before the PIF and the Laika (which went in ahead of the
+///        mixer's channels). The groups came last: no track moved for them.
+constexpr int grownTrack(int track, bool pooled, bool pifMissing = true)
 {
     const int grown = !pooled || track < oldPool ? track : track + poolGrowth;
-    return grown < ChannelMixer::pifTrack() ? grown : grown + ChannelMixer::pifTracks;
+    return !pifMissing || grown < ChannelMixer::pifTrack() ? grown : grown + ChannelMixer::pifTracks;
 }
 
 /// @brief Effect slot @p slot of the old numbering (inserts of every track, the buses, the
 ///        master and the input; then the strips; then the drones), in the new one.
-int grownSlot(int slot, bool pooled, bool mixerCounted)
+int grownSlot(int slot, bool pooled, int oldMixerTracks, bool pifMissing)
 {
-    const int oldMixerTracks = oldTrackCount(pooled, mixerCounted);
     constexpr int ic = ChannelMixer::insertCount, buses = ChannelMixer::busCount;
     const int oldStripBase = (oldMixerTracks + buses + 2) * ic;
     const int oldSlotCount = oldStripBase + (buses + 1 + oldMixerTracks) * 2;
@@ -99,11 +104,11 @@ int grownSlot(int slot, bool pooled, bool mixerCounted)
         int owner = (slot - oldStripBase) / 2;
         const int stage = (slot - oldStripBase) % 2;
         if (owner >= buses + 1)
-            owner = buses + 1 + grownTrack(owner - buses - 1, pooled);
+            owner = buses + 1 + grownTrack(owner - buses - 1, pooled, pifMissing);
         return ChannelMixer::stripSlot(owner, stage);
     }
     if (slot < oldMixerTracks * ic)   // a track's insert
-        return grownTrack(slot / ic, pooled) * ic + slot % ic;
+        return grownTrack(slot / ic, pooled, pifMissing) * ic + slot % ic;
     return slot - oldMixerTracks * ic + ChannelMixer::trackCount * ic;   // a bus's, the master's, the input's
 }
 
@@ -631,7 +636,9 @@ void Session::apply(const std::string& body)
                 setIfChanged(*model, static_cast<float>(std::clamp(static_cast<int>(std::lround(model->value() * 5.0f)), 0, 5)) / 6.0f);
         }
     if (pool == oldPool || !mixerCounted || mixerTracks == oldTrackCount(false, true))
-        growMixer(pool == oldPool, mixerCounted);
+        growMixer(pool == oldPool, oldTrackCount(pool == oldPool, mixerCounted), true);
+    else if (mixerTracks == preGroupTrackCount)   // from before the groups: what counts past the tracks moved up
+        growMixer(false, mixerTracks, false);
     if (drumTabs)
         drumTabs->prune(sequencer);
     if (!videoText.empty())
@@ -639,15 +646,14 @@ void Session::apply(const std::string& body)
     mark();
 }
 
-void Session::growMixer(bool pooled, bool mixerCounted)
+void Session::growMixer(bool pooled, int oldMixerTracks, bool pifMissing)
 {
-    const int oldMixerTracks = oldTrackCount(pooled, mixerCounted);
     // the mod routes' effect slots
     for (int i = 0; i < params.count(); ++i) {
         Parameter& param = params.at(i);
         const std::string& id = param.id();
         if (id.rfind("mod.route.", 0) == 0 && id.size() > 5 && id.compare(id.size() - 5, 5, ".slot") == 0 && param.intValue() >= 0)
-            setIfChanged(param, static_cast<float>(grownSlot(param.intValue(), pooled, mixerCounted)));
+            setIfChanged(param, static_cast<float>(grownSlot(param.intValue(), pooled, oldMixerTracks, pifMissing)));
     }
     // VACMOD's and the 2K2M's TRACK (their P12): a share of the list of every mixer track, which
     // is longer now - the same track at its new number, at its place in the longer list
@@ -659,6 +665,6 @@ void Session::growMixer(bool pooled, bool mixerCounted)
         Parameter* track = params.find(id.substr(0, id.size() - 5) + ".p12");
         if (!track) continue;
         const int old = std::clamp(static_cast<int>(std::lround(track->value() * static_cast<float>(oldMixerTracks - 1))), 0, oldMixerTracks - 1);
-        setIfChanged(*track, static_cast<float>(grownTrack(old, pooled)) / static_cast<float>(ChannelMixer::trackCount - 1));
+        setIfChanged(*track, static_cast<float>(grownTrack(old, pooled, pifMissing)) / static_cast<float>(ChannelMixer::trackCount - 1));
     }
 }
