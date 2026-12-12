@@ -119,14 +119,11 @@ bool Host::load (int unit, const juce::File& dll, juce::String& error)
         return false;
 
     instance->enableAllBuses();
-    {   // what CC 1-22 will set: in the log, to check against ../stardust_cc_mapping.txt
-        juce::String names;
-        const auto& params = instance->getParameters();
-        for (int i = 0; i < juce::jmin (params.size(), mappedCcs); ++i)
-            names << "  CC" << (i + 1) << "=" << params[i]->getName (32);
-        log ("unit " + juce::String (unit + 1) + ": " + dll.getFileName() + ", " + juce::String (params.size()) + " parameters:" + names);
-    }
+    juce::String report;
+    const auto ccParam = mapCcs (*instance, report);
+    log ("unit " + juce::String (unit + 1) + ": " + dll.getFileName() + report);
     Slot fresh;
+    fresh.ccParam = ccParam;
     fresh.plugin = std::move (instance);
     fresh.file = dll;
     prepare (fresh);
@@ -139,10 +136,45 @@ bool Host::load (int unit, const juce::File& dll, juce::String& error)
         slots[(size_t) unit].file = dll;
         std::swap (slots[(size_t) unit].buffer, fresh.buffer);
         std::swap (slots[(size_t) unit].midi, fresh.midi);
+        slots[(size_t) unit].ccParam = fresh.ccParam;
     }
     if (old != nullptr)
         old->releaseResources();
     return true;
+}
+
+std::array<int, Host::mappedCcs> Host::mapCcs (juce::AudioPluginInstance& plugin, juce::String& report)
+{
+    // CC 1-22's parameters on the plugin's panel, in order (../stardust_cc_mapping.txt)
+    static const char* const wanted[mappedCcs] = {
+        "Phase Rotator", "Frequency", "Q", "Gain",                                     // bass enhancer
+        "Wide Coef", "Delay",                                                          // stereo enhancer
+        "Input Gain", "Threshold", "Ratio", "Attack", "Release", "Output Gain",         // multiband compressor
+        "Input Gain", "Threshold", "Ratio", "Attack", "Release", "Output Gain",         // wideband compressor
+        "Phase Rotator", "Frequency", "Q", "Gain" };                                   // treble enhancer
+    std::array<int, mappedCcs> map;
+    map.fill (-1);
+    const auto& params = plugin.getParameters();
+    report << ", " << params.size() << " parameters:";
+    for (int i = 0; i < params.size(); ++i)
+        report << " " << i << "=" << params[i]->getName (32);
+    // each CC takes the next parameter of its name after the one before it took
+    int from = 0, found = 0;
+    for (int cc = 0; cc < mappedCcs; ++cc)
+        for (int i = from; i < params.size(); ++i)
+            if (params[i]->getName (64).trim().equalsIgnoreCase (wanted[cc]))
+            {
+                map[(size_t) cc] = i;
+                from = i + 1;
+                ++found;
+                break;
+            }
+    report << " | CC -> parameter:";
+    for (int cc = 0; cc < mappedCcs; ++cc)
+        report << " " << (cc + 1) << ">" << map[(size_t) cc];
+    if (found < mappedCcs)
+        report << " | " << (mappedCcs - found) << " CCs NOT FOUND";
+    return map;
 }
 
 void Host::unload (int unit)
@@ -264,9 +296,10 @@ void Host::audioDeviceIOCallbackWithContext (const float* const* in, int numIn,
             {
                 const int cc = message.getControllerNumber();
                 const auto& params = slot.plugin->getParameters();
-                if (cc >= 1 && cc <= mappedCcs && cc - 1 < params.size())
+                const int p = cc >= 1 && cc <= mappedCcs ? slot.ccParam[(size_t) (cc - 1)] : -1;
+                if (p >= 0 && p < params.size())
                 {
-                    params[cc - 1]->setValue ((float) message.getControllerValue() / 127.0f);
+                    params[p]->setValue ((float) message.getControllerValue() / 127.0f);
                     ccs[(size_t) u].fetch_add (1, std::memory_order_relaxed);
                     continue;
                 }

@@ -10,11 +10,12 @@ X1 Carbon, which is connected to the core's 8-in/8-out USB audio gadget.
 | 3    | 5/6      | 5/6       | channel 3 |
 | 4    | 7/8      | 7/8       | channel 4 |
 
-- MIDI on channel N goes to unit N. CC 1-22 set the plugin's parameters 1-22 directly
-  (value / 127), as MiniHost did on the effects stick: Stardust does not read MIDI
-  itself. See `../stardust_cc_mapping.txt`. The core sends them and resends every value
+- MIDI on channel N goes to unit N. CC 1-22 set the plugin's parameters (value / 127),
+  as MiniHost did on the effects stick: Stardust does not read MIDI itself. Its 32
+  parameters are not in CC order (a "Stardust" first, "---" gaps), so each CC is matched
+  to a parameter by name, in the order of `../stardust_cc_mapping.txt`. The core sends them and resends every value
   when the link comes up. Other MIDI reaches the plugin, rewritten to channel 1.
-- `host.log` lists each unit's first 22 parameter names when it loads, and how many CCs
+- `host.log` lists each unit's parameters and the CC -> parameter map when it loads, and how many CCs
   each unit took in every two-second line.
 - An empty unit passes its channel pair through unchanged.
 - Every MIDI input is enabled when it appears. That includes the core's USB MIDI,

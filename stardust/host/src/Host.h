@@ -12,9 +12,11 @@
 
 // Up to four Stardust (VST2) instances. Unit N (0-based) takes input
 // channels 2N/2N+1, returns on output channels 2N/2N+1, and gets the MIDI
-// arriving on channel N+1. CC 1-22 on it set the plugin's parameters 0-21
-// (CC value / 127), as the effects stick's MiniHost mapped them
-// (../stardust_cc_mapping.txt): Stardust takes no MIDI of its own. The rest
+// arriving on channel N+1. CC 1-22 on it set the plugin's parameters, as the
+// effects stick's MiniHost mapped them (../stardust_cc_mapping.txt): Stardust
+// takes no MIDI of its own. Its 32 parameters are not in that order (a
+// "Stardust" first, "---" gaps), so each CC is matched to a parameter by name,
+// in the mapping's order, when the unit loads (value: CC / 127). The rest
 // reaches the plugin rewritten to channel 1. An empty unit passes its pair
 // through unchanged.
 //
@@ -28,7 +30,7 @@ class Host : public juce::AudioIODeviceCallback,
 public:
     static constexpr int units = 4;
     static constexpr int channels = units * 2;
-    static constexpr int mappedCcs = 22;   // CC 1-22: parameters 0-21
+    static constexpr int mappedCcs = 22;   // CC 1-22, matched to parameters by name (Slot::ccParam)
 
     Host();
     ~Host() override;
@@ -62,7 +64,10 @@ private:
         juce::File file;
         juce::AudioBuffer<float> buffer;
         juce::MidiBuffer midi;
+        std::array<int, mappedCcs> ccParam {};   // CC n + 1's parameter index, -1 none
     };
+    // the plugin's parameter for each CC, by name in ../stardust_cc_mapping.txt's order; logged
+    static std::array<int, mappedCcs> mapCcs (juce::AudioPluginInstance&, juce::String& report);
 
     void restore();
     void prepare (Slot&);
