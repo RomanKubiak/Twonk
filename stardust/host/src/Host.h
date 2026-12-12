@@ -12,8 +12,11 @@
 
 // Up to four Stardust (VST2) instances. Unit N (0-based) takes input
 // channels 2N/2N+1, returns on output channels 2N/2N+1, and gets the MIDI
-// arriving on channel N+1 (rewritten to channel 1 before it reaches the
-// plugin). An empty unit passes its pair through unchanged.
+// arriving on channel N+1. CC 1-22 on it set the plugin's parameters 0-21
+// (CC value / 127), as the effects stick's MiniHost mapped them
+// (../stardust_cc_mapping.txt): Stardust takes no MIDI of its own. The rest
+// reaches the plugin rewritten to channel 1. An empty unit passes its pair
+// through unchanged.
 //
 // The core's RESET sends the SysEx F0 7D 47 43 52 F7: the host saves, quits and is started again
 // a few seconds later (the core restarts its USB gadget meanwhile). A driver that stops calling
@@ -25,6 +28,7 @@ class Host : public juce::AudioIODeviceCallback,
 public:
     static constexpr int units = 4;
     static constexpr int channels = units * 2;
+    static constexpr int mappedCcs = 22;   // CC 1-22: parameters 0-21
 
     Host();
     ~Host() override;
@@ -74,6 +78,7 @@ private:
     // diagnostics, %APPDATA%\StardustHost\host.log: each unit's peak in and out since the last line
     std::array<std::atomic<float>, units> peakIn {}, peakOut {};
     std::array<std::atomic<float>, units> meterIn {}, meterOut {};
+    std::array<std::atomic<std::uint32_t>, units> ccs {};   // parameter changes from CCs, since the last line
     juce::String deviceSeen;
     void log (const juce::String& line);
 

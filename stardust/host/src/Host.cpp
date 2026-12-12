@@ -119,6 +119,13 @@ bool Host::load (int unit, const juce::File& dll, juce::String& error)
         return false;
 
     instance->enableAllBuses();
+    {   // what CC 1-22 will set: in the log, to check against ../stardust_cc_mapping.txt
+        juce::String names;
+        const auto& params = instance->getParameters();
+        for (int i = 0; i < juce::jmin (params.size(), mappedCcs); ++i)
+            names << "  CC" << (i + 1) << "=" << params[i]->getName (32);
+        log ("unit " + juce::String (unit + 1) + ": " + dll.getFileName() + ", " + juce::String (params.size()) + " parameters:" + names);
+    }
     Slot fresh;
     fresh.plugin = std::move (instance);
     fresh.file = dll;
@@ -251,11 +258,21 @@ void Host::audioDeviceIOCallbackWithContext (const float* const* in, int numIn,
         for (const auto meta : incoming)
         {
             auto message = meta.getMessage();
-            if (message.getChannel() == u + 1)
+            if (message.getChannel() != u + 1)
+                continue;
+            if (message.isController())   // CC 1-22: the parameters, as MiniHost mapped them
             {
-                message.setChannel (1);
-                slot.midi.addEvent (message, meta.samplePosition);
+                const int cc = message.getControllerNumber();
+                const auto& params = slot.plugin->getParameters();
+                if (cc >= 1 && cc <= mappedCcs && cc - 1 < params.size())
+                {
+                    params[cc - 1]->setValue ((float) message.getControllerValue() / 127.0f);
+                    ccs[(size_t) u].fetch_add (1, std::memory_order_relaxed);
+                    continue;
+                }
             }
+            message.setChannel (1);
+            slot.midi.addEvent (message, meta.samplePosition);
         }
 
         slot.plugin->processBlock (block, slot.midi);
@@ -323,6 +340,8 @@ void Host::timerCallback()
         {
             const auto db = [] (float v) { return v > 1.0e-6f ? juce::String (juce::Decibels::gainToDecibels (v), 1) : juce::String ("-inf"); };
             levels << "  U" << (u + 1) << " in " << db (peakIn[(size_t) u].exchange (0.0f)) << " out " << db (peakOut[(size_t) u].exchange (0.0f));
+            if (const auto n = ccs[(size_t) u].exchange (0); n > 0)
+                levels << " cc " << (int) n;
         }
         log (levels);
     }
