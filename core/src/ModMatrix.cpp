@@ -135,6 +135,8 @@ std::vector<ModMatrix::Endpoint> ModMatrix::sources(const Parameters& params)
 bool ModMatrix::isSourceParam(const std::string& id)
 {
     // the 1601s' outputs and gates: written by the sequencers, which is what makes them sources
+    // and the X/Y pad's point, which the pad writes
+    if (id == "xypad.x" || id == "xypad.y" || id == "xypad.touch") return true;
     return id.rfind("seq1601.", 0) == 0 && !isEffectParam(id);
 }
 
@@ -151,8 +153,8 @@ std::vector<ModMatrix::Endpoint> ModMatrix::destinations(const Parameters& param
     out.insert(out.end(), externalList.begin(), externalList.end());   // the board's, by voice
     for (int i = 0; i < params.count(); ++i) {
         const std::string& id = params.at(i).id();
-        if (params.at(i).retired() || id.rfind("seq1601.", 0) == 0)
-            continue;   // a sequencer's outputs are sources, written by the sequencer alone
+        if (params.at(i).retired() || id.rfind("seq1601.", 0) == 0 || id == "xypad.x" || id == "xypad.y" || id == "xypad.touch")
+            continue;   // a sequencer's outputs (and the pad's point) are sources, written by them alone
         out.push_back({paramPrefix + id, id});
     }
     return out;

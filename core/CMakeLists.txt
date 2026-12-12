@@ -163,6 +163,8 @@ add_executable(groovecan
     src/AdcCalibration.cpp
     src/ModMatrix.cpp
     src/ModView.cpp
+    src/XyPad.cpp
+    src/XyPadView.cpp
     src/SessionDialog.cpp
     src/OdysseyLink.cpp
     src/Seq1601.cpp

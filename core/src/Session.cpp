@@ -5,6 +5,7 @@
 
 #include "Mc202.hpp"
 #include "Tb303Bank.hpp"
+#include "XyPad.hpp"
 #include "Effects.hpp"
 
 #include "Parameters.hpp"
@@ -151,6 +152,8 @@ std::string Session::captureCore() const
         drumTabs->prune(sequencer);
         out += drumTabs->capture();   // the DRUMS screen's kit tabs
     }
+    if (xyPad)   // the X/Y pad's take
+        out += xyPad->capture();
     if (groupNames)   // the mixer groups' names
         for (int g = 0; g < ChannelMixer::groupTracks; ++g)
             if (!groupNames[g].empty()) out += "groupname " + std::to_string(g + 1) + " " + groupNames[g] + "\n";
@@ -417,6 +420,8 @@ void Session::apply(const std::string& body)
         drumTabs->clear();     // a file never inherits the tabs loaded before it
     if (groupNames)
         for (int g = 0; g < ChannelMixer::groupTracks; ++g) groupNames[g].clear();   // nor the groups' names
+    if (xyPad)
+        xyPad->clear();   // nor the pad's take
     if (tb303)
         tb303->clear();   // a file never inherits the patterns loaded before it
     bool mc202Seen = false;   // an older file, with no MC-202 in it, leaves its factory sequence
@@ -441,6 +446,8 @@ void Session::apply(const std::string& body)
                 groupNames[g] = line.substr(space + 1);
             continue;
         }
+        if (xyPad && xyPad->apply(line))
+            continue;
         if (line.rfind("drumtab ", 0) == 0) {
             if (drumTabs)
                 drumTabs->applyRecord(line.substr(8));

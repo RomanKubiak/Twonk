@@ -50,7 +50,7 @@ test_synth: test_synth.cpp link_stub.cpp ../src/SynthPattern.cpp ../src/SynthPla
 SESSION_SRC = ../src/ModMatrix.cpp ../src/Session.cpp ../src/Tb303Bank.cpp ../src/Mc202.cpp ../src/Seq1601.cpp ../src/Sequencer.cpp ../src/Track.cpp ../src/Parameters.cpp \
               ../src/SamplePacks.cpp ../src/VideoControl.cpp ../src/ModSources.cpp \
               ../src/OscSender.cpp ../src/SynthPatches.cpp ../src/SynthPattern.cpp \
-              ../src/SynthPlayer.cpp
+              ../src/SynthPlayer.cpp ../src/XyPad.cpp
 
 test_session: test_session.cpp link_stub.cpp $(SESSION_SRC) $(wildcard ../include/*.hpp)
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_session.cpp link_stub.cpp $(SESSION_SRC)

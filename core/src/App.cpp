@@ -14,6 +14,7 @@
 #include "Tb303.hpp"
 #include "Tb303Bank.hpp"
 #include "TrackParams.hpp"
+#include "Widgets/Button.hpp"
 #include "Widgets/Choice.hpp"
 #include "Widgets/Keyboard.hpp"
 #include "LiveKeys.hpp"
@@ -152,6 +153,8 @@ App::App(Options options)
     , mixerView(engine, sequencer, params, packs)
     , videoView(video, modSources, grabber)
     , modView(modMatrix, params)
+    , xyPad(params)
+    , xyPadView(xyPad, params)
     , settingsView(engine, odyssey, prefs, controlProbe, adcCalibration)
     , transportBar(transport, sequencer, params, sessionDialog, sessionStore, odyssey)
     , positionBar(sequencer)
@@ -254,6 +257,7 @@ bool App::init()
     session.setSecondSequencer(&seq1601b);
     session.setDrumTabs(&drumTabs);
     session.setGroupNames(groupNames.data());
+    session.setXyPad(&xyPad);
     tb303View.setBank(&tb303Bank);
     tb303View.setSequencerView(options.tbView);
     evolverView.setSequencerShown(options.evoSequencer);
@@ -642,9 +646,23 @@ void App::drawSecondScreen()
     ImGui::Begin("controls", nullptr,
                  ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
                      ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoScrollWithMouse);
-    // the MOD routes: next to the joystick, faders and NeoSlider they mostly route
+    // its pages: the MOD routes (next to the joystick, faders and NeoSlider they mostly route)
+    // and the X/Y pad, which is a source for them
     const float pad = Theme::px(6.0f);
-    modView.draw(ImVec2(pad, pad), ImVec2(size.x - 2.0f * pad, size.y - 2.0f * pad));
+    const float tabH = Theme::px(30.0f), tabW = Theme::px(110.0f);
+    static const char* const pages[2] = {"ROUTES", "XY PAD"};
+    for (int p = 0; p < 2; ++p) {
+        ImGui::SetCursorScreenPos(ImVec2(pad + static_cast<float>(p) * (tabW + Theme::px(4.0f)), pad));
+        ImGui::PushID(p);
+        if (widgets::button("page", pages[p], ImVec2(tabW, tabH), second.page == p)) second.page = p;
+        ImGui::PopID();
+    }
+    const ImVec2 body(pad, pad + tabH + Theme::px(4.0f));
+    const ImVec2 bodySize(size.x - 2.0f * pad, size.y - body.y - pad);
+    if (second.page == 1)
+        xyPadView.draw(ImVec2(body.x + Theme::px(6.0f), body.y + Theme::px(6.0f)), ImVec2(bodySize.x - Theme::px(12.0f), bodySize.y - Theme::px(12.0f)));
+    else
+        modView.draw(body, bodySize);
     widgets::drawChoicePicker(ImVec2(0.0f, 0.0f), size);   // its lists open over it, not on the main screen
     ImGui::End();
     ImGui::Render();
@@ -656,6 +674,10 @@ void App::drawSecondScreen()
                            static_cast<Uint8>(clear.z * 255.0f), 255);
     SDL_RenderClear(second.renderer);
     ImGui_ImplSDLRenderer2_RenderDrawData(ImGui::GetDrawData(), second.renderer);
+    if (shotSecond) {
+        shotSecond = false;
+        if (const char* home = std::getenv("HOME")) saveScreenshotTo(std::string(home) + "/groovecan/screen.bmp", second.renderer);
+    }
     SDL_RenderPresent(second.renderer);
     ImGui::SetCurrentContext(mainContext);
     Theme::setScale(mainScale);
@@ -735,6 +757,8 @@ void App::drawFrame()
     }
     engine.looper().setTransport(transport.isPlaying(), transport.tempo());   // and the looper's beat clock
     chipView.frame();   // a --chip-demo waiting for the restored session
+    xyPad.update(std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(), transport.tick(),
+                 transport.isPlaying(), transport.tempo());   // the pad moves on (spring, ball, take) before the routes read it
     runModulation();
     pollControls();
     liveFrame();
@@ -2276,6 +2300,8 @@ void App::registerMixerParameters(int tracks)
         }
     }
 
+    XyPad::registerParams(params);   // the small screen's X/Y pad: its point (a MOD source) and its settings
+
     // The two 303s: knobs as 0..1 positions (Tb303 maps them to their units), their place in
     // the mix, and the 16 steps of each pattern, so all of it lives in a session.
     for (int v = 0; v < Engine::tb303Count; ++v) {
@@ -3183,6 +3209,10 @@ void App::screenshotRequest(int frame)
     in >> view >> tab;
     in.close();
     std::remove((dir + "screenshot.request").c_str());
+    if (view == "SMALL") {   // the second screen, as it is drawn next
+        shotSecond = second.window != nullptr;
+        return;
+    }
     shotBack = menuBar.current().shownName();
     shotTabBack = -1;
     if (!view.empty()) menuBar.select(view.c_str());
@@ -3195,15 +3225,16 @@ void App::screenshotRequest(int frame)
     shotFrames = 4;
 }
 
-bool App::saveScreenshotTo(const std::string& path) const
+bool App::saveScreenshotTo(const std::string& path, SDL_Renderer* from) const
 {
+    if (!from) from = renderer;
     int width = 0;
     int height = 0;
-    SDL_GetRendererOutputSize(renderer, &width, &height);
+    SDL_GetRendererOutputSize(from, &width, &height);
     SDL_Surface* surface = SDL_CreateRGBSurfaceWithFormat(0, width, height, 32, SDL_PIXELFORMAT_ARGB8888);
     if (!surface)
         return false;
-    const bool ok = SDL_RenderReadPixels(renderer, nullptr, SDL_PIXELFORMAT_ARGB8888, surface->pixels, surface->pitch) == 0 &&
+    const bool ok = SDL_RenderReadPixels(from, nullptr, SDL_PIXELFORMAT_ARGB8888, surface->pixels, surface->pitch) == 0 &&
                     SDL_SaveBMP(surface, path.c_str()) == 0;
     SDL_FreeSurface(surface);
     if (ok)

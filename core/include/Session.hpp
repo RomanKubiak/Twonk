@@ -77,6 +77,8 @@ public:
     /// @brief The mixer groups' names (ChannelMixer::groupTracks of them; "" the default), saved as
     ///        "groupname N text" records. Not owned.
     void setGroupNames(std::string* names) { groupNames = names; }
+    /// @brief The X/Y pad's recorded take, kept as an "xyrec" record (not owned).
+    void setXyPad(class XyPad* pad) { xyPad = pad; }
 
 private:
     std::string captureCore() const;  ///< @brief Everything except the visualizer routing.
@@ -108,6 +110,7 @@ private:
     class Mc202* mc202 = nullptr;       ///< The MC-202's sequence, if the app has it (not owned).
     class DrumTabs* drumTabs = nullptr; ///< The kit tabs, if the app has them (not owned).
     std::string* groupNames = nullptr;  ///< The mixer groups' names, if the app has them (not owned).
+    class XyPad* xyPad = nullptr;       ///< The X/Y pad, if the app has it (not owned).
     std::string lastCore;  ///< @ref captureCore at the last mark.
     std::uint64_t lastVideoEdits = 0;  ///< The visualizer's edit count at the last mark.
 };

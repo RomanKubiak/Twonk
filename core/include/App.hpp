@@ -46,6 +46,8 @@
 #include "StripPresets.hpp"
 #include "Tb303Bank.hpp"
 #include "ModView.hpp"
+#include "XyPad.hpp"
+#include "XyPadView.hpp"
 #include "PositionBar.hpp"
 #include "Prefs.hpp"
 #include "Sequencer.hpp"
@@ -198,12 +200,13 @@ private:
     void attachSettings();                     ///< @brief Give the settings screen the App's side.
     void updateSessions();                     ///< @brief Open a chosen session; run the autosave timer.
     bool saveScreenshot() const;               ///< @brief Save the current frame as a BMP.
-    bool saveScreenshotTo(const std::string& path) const;   ///< @brief ... to @p path.
+    bool saveScreenshotTo(const std::string& path, SDL_Renderer* from = nullptr) const;   ///< @brief ... to @p path.
     /// @brief A screenshot asked for while running: the file ~/groovecan/screenshot.request ("VIEW
     ///        [SETTINGS-TAB]") switches to that page for a few frames, saves ~/groovecan/screen.bmp
     ///        and switches back (for checking the real screen from a distance).
     void screenshotRequest(int frame);
     std::string shotView; int shotFrames = 0; bool shotNow = false; std::string shotBack; int shotTabBack = -1; bool shotMxr = false;
+    bool shotSecond = false;   ///< a screenshot of the second screen asked for ("SMALL"), taken as it is drawn next
 
 
     Options options;                        ///< Parsed options.
@@ -220,6 +223,7 @@ private:
         float scale = 1.0f;
         SDL_FingerID finger = -1;           ///< its primary finger, -1 when none is down
         unsigned int frame = 0;             ///< main frames counted, for drawing it on every other one
+        int page = 0;                       ///< 0 ROUTES, 1 XY PAD
     } second;
     std::map<SDL_TouchID, int> touchScreens;   ///< touch device -> screen, worked out once each
     bool imguiReady = false;                ///< Whether ImGui is initialised.
@@ -411,6 +415,8 @@ private:
     std::vector<float> partialsProbe;   ///< its readings
     VideoView videoView;          ///< Visualizer shader + modulation routing.
     ModView modView;              ///< The MOD screen.
+    XyPad xyPad;                  ///< The small screen's X/Y pad, a modulation source.
+    XyPadView xyPadView;          ///< Its page on the small screen.
     SettingsView settingsView;    ///< Audio, MIDI, folder and UI settings.
     std::array<DarkTime, DarkTime::units> darkTimes{DarkTime(0), DarkTime(1), DarkTime(2), DarkTime(3)};   ///< The NOTES page's Dark Times.
     /// @brief The NOTES tab: the roll, the 1601s, the Schaltwerk, the HIVE and the Dark Times, as tabs added on demand.
