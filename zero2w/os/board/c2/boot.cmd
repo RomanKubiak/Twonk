@@ -1,11 +1,15 @@
 # groovecan C2: fetch the system from the core over TFTP; if that fails, boot this card's copy.
 # The core's address can be changed in groovecan.txt on the card (core=...).
+# The blue LED on (it is active low): U-Boot runs this script. Linux then makes it blink
+# (heartbeat), so: blue off = U-Boot never got here, steady = stuck before Linux, blinking = Linux.
+gpio clear GPIOAO_13
 setenv core 192.168.41.184
 test -n "${devnum}" || setenv devnum 0
 if load mmc ${devnum}:1 ${scriptaddr} groovecan.txt; then env import -t ${scriptaddr} ${filesize}; fi
 
 setenv from card
 setenv autoload no
+setenv netretry once   # no DHCP answer: give up quickly and boot the card
 if dhcp; then
     setenv serverip ${core}
     echo "> loading from the core ${core}"
