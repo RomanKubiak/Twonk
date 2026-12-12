@@ -1,0 +1,21 @@
+#!/bin/sh
+# Refresh this card's fallback copy of the system from the core (TFTP, the files the next network
+# boot would get). The card is the one U-Boot booted from (groovecan.card=N on the command line).
+set -eu
+arg() { sed -n "s/.*\b$1=\([^ ]*\).*/\1/p" /proc/cmdline; }
+CORE=$(arg groovecan.core); CORE=${CORE:-192.168.41.184}
+CARD=$(arg groovecan.card); CARD=${CARD:-0}
+DEV=""
+for d in /dev/mmcblk${CARD}p1 /dev/mmcblk0p1 /dev/mmcblk1p1; do [ -b "$d" ] && { DEV=$d; break; }; done
+[ -n "$DEV" ] || { echo "no boot card found" >&2; exit 1; }
+T=/tmp/c2-update; rm -rf $T; mkdir -p $T/new /mnt/card
+for f in Image meson-gxbb-odroidc2.dtb rootfs.cpio.gz boot.scr; do
+    echo "fetching $f from $CORE"
+    tftp -b 1468 -g -r c2/$f -l $T/new/$f "$CORE"
+done
+mountpoint -q /mnt/card || mount -t vfat "$DEV" /mnt/card
+for f in Image meson-gxbb-odroidc2.dtb rootfs.cpio.gz boot.scr; do
+    cp $T/new/$f /mnt/card/$f.new && mv /mnt/card/$f.new /mnt/card/$f
+done
+sync; umount /mnt/card; rm -rf $T
+echo "card $DEV updated from $CORE"

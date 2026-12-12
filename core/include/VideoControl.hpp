@@ -40,7 +40,7 @@ class VideoControl {
 public:
     static constexpr int maxParams = 8;  ///< Shader parameters exposed per shader.
     static constexpr int maxRoutes = 8;  ///< Modulation routes per shader parameter.
-    static constexpr int fxCount = 12;   ///< Post effects in the catalog.
+    static constexpr int fxCount = 13;   ///< Post effects in the catalog.
     static constexpr int fxParams = 2;   ///< Parameter slots per effect (some use one).
     static constexpr int slotCount = maxParams + fxCount * fxParams;  ///< Shader + effect slots.
 
@@ -100,6 +100,17 @@ public:
     Link link() const;                                        ///< @brief Current link state.
     /// @brief The Zero's picture, width over height (its /zero/size; 16:9 until it says).
     float pictureAspect() const { return aspect; }
+    /// @brief The visualizer's own touch screen (the C2's, "/zero/touch"): a finger at @p x, @p y
+    ///        (0..1, y up), or lifted. @return true when it changed since @p seen (updated).
+    bool remoteTouch(float& x, float& y, bool& down, std::uint32_t& seen) const
+    {
+        if (seen == touchCount) return false;
+        seen = touchCount;
+        x = touchX;
+        y = touchY;
+        down = touchDown;
+        return true;
+    }
     const std::vector<Shader>& shaders() const { return catalog; }  ///< @brief The Zero's shaders.
     /// @brief Index of the selected shader in @ref shaders, or -1 until the catalog is known.
     int currentShader() const;
@@ -222,4 +233,7 @@ private:
     bool everPinged = false;               ///< Whether a /zero/list was sent yet.
     bool everReplied = false;              ///< Whether the Zero ever answered.
     float aspect = 16.0f / 9.0f;   ///< the Zero's picture, width over height
+    float touchX = 0.5f, touchY = 0.5f;   ///< see remoteTouch
+    bool touchDown = false;
+    std::uint32_t touchCount = 0;
 };

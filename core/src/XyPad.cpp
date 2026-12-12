@@ -40,8 +40,11 @@ float XyPad::setting(const char* key, float fallback) const
     return p ? p->value() : fallback;
 }
 
-void XyPad::finger(bool isDown, float x, float y)
+void XyPad::finger(bool isDown, float x, float y, int from)
 {
+    if (down && from != source && isDown) return;   // the other screen has it
+    if (!down && !isDown) return;
+    source = from;
     const double t = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
     if (isDown) {
         fx = std::clamp(x, 0.0f, 1.0f);

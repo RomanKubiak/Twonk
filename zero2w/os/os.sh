@@ -11,12 +11,27 @@
 #   ./os.sh shaders HOST     copy the repo's shaders/ to the running Zero and restart its app
 #   ./os.sh reset HOST       reset the Zero (RUN pad via the 3B's MCP23017)
 # VARIANT=full ./os.sh ...   debug build with the stock bcm2711 kernel config, in ../build/os-full/
+# VARIANT=c2 ./os.sh ...     the ODROID-C2 system, in /data/devel/groovecan-br/c2/out/ (C2_BUILD=...) (images/groovecan-c2.img for
+#                            the card or eMMC, images/c2net/ for the core's TFTP server)
+#   VARIANT=c2 ./os.sh setup HOST     one-time: TFTP server on the core (HOST) serving /srv/tftp
+#   VARIANT=c2 ./os.sh deploy HOST    copy images/c2net/ to HOST:/srv/tftp/c2; the C2 gets it
+#                                     on its next boot (C2=addr also refreshes the card and reboots it)
+#   C2=addr VARIANT=c2 ./os.sh app|shaders HOST   as for the Zero, the C2 reached directly
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 IMAGE=groovecan-zero2w-os:latest
 DEFCONFIG=groovecan_zero2w${VARIANT:+_$VARIANT}_defconfig
+[ "${VARIANT:-}" = c2 ] && DEFCONFIG=groovecan_c2_defconfig
 OUT=build/os${VARIANT:+-$VARIANT}
+DL=/src/build/dl
+EXTRA=()
+# the C2 builds on /data/devel (the root disk is full); same path inside the container
+if [ "${VARIANT:-}" = c2 ]; then
+    C2_BUILD=${C2_BUILD:-/data/devel/groovecan-br/c2}
+    mkdir -p "$C2_BUILD/out" "$C2_BUILD/dl"
+    OUT=$C2_BUILD/out DL=$C2_BUILD/dl EXTRA=(-v "$C2_BUILD:$C2_BUILD:Z")
+fi
 BOOT=$OUT/images/rpiboot
 
 image() { podman build -t "$IMAGE" -f os/Containerfile os; }
@@ -24,11 +39,15 @@ ensure_image() { podman image exists "$IMAGE" || image; }
 run() {
     local tty=; [ -t 0 ] && tty=-it
     podman run --rm $tty --userns=keep-id -v "$PWD":/src:Z -v "$PWD/../shaders":/shaders:ro,Z -w /src \
-        -e BR2_DL_DIR=/src/build/dl "$IMAGE" "$@"
+        "${EXTRA[@]}" -e BR2_DL_DIR="$DL" "$IMAGE" "$@"
 }
-br() { ensure_image; run make -C buildroot O=/src/$OUT BR2_EXTERNAL=/src/os "$@"; }
+br() { ensure_image; run make -C buildroot O="$( [ "${OUT#/}" != "$OUT" ] && echo "$OUT" || echo "/src/$OUT")" BR2_EXTERNAL=/src/os "$@"; }
 # a command on the running Zero, reached through the 3B over USB
-zero() { local host=$1; shift; ssh -o ConnectTimeout=8 -J "$host" root@10.55.0.2 "$@"; }
+zero() {
+    local host=$1; shift
+    if [ "${VARIANT:-}" = c2 ]; then ssh -o ConnectTimeout=8 root@"${C2:?set C2=the C2s address}" "$@"
+    else ssh -o ConnectTimeout=8 -J "$host" root@10.55.0.2 "$@"; fi
+}
 # Make the Zero's shader directory match the repo's shaders/. The Zero has no rsync.
 push_shaders() {
     (cd ../shaders && tar --owner=0 --group=0 -cf - *.frag) | zero "$1" '
@@ -54,11 +73,31 @@ case "${1:-build}" in
         ;;
     setup)
         host=${2:?usage: $0 setup user@host}
+        if [ "${VARIANT:-}" = c2 ]; then
+            # tftpd-hpa serving /srv/tftp (read only) - what the C2's U-Boot loads at boot
+            ssh -t "$host" 'sudo apt-get install -y tftpd-hpa && sudo mkdir -p /srv/tftp/c2 &&
+                sudo sed -i "s|^TFTP_DIRECTORY=.*|TFTP_DIRECTORY=\"/srv/tftp\"|" /etc/default/tftpd-hpa &&
+                sudo systemctl enable --now tftpd-hpa && sudo systemctl restart tftpd-hpa'
+            exit 0
+        fi
         scp os/rpiboot/setup.sh os/rpiboot/zero2w-rpiboot.service os/rpiboot/zero-reset "$host":/tmp/
         ssh -t "$host" 'sudo sh /tmp/setup.sh'
         ;;
     deploy)
         host=${2:?usage: $0 deploy user@host}
+        if [ "${VARIANT:-}" = c2 ]; then
+            [ -f $OUT/images/c2net/Image ] || { echo "no $OUT/images/c2net - run VARIANT=c2 $0 first" >&2; exit 1; }
+            ssh "$host" 'sudo mkdir -p /srv/tftp/c2.new'
+            rsync -rt --delete --rsync-path='sudo rsync' $OUT/images/c2net/ "$host":/srv/tftp/c2.new/
+            ssh "$host" 'cd /srv/tftp && sudo rm -rf c2.old && { [ ! -d c2 ] || sudo mv c2 c2.old; } && sudo mv c2.new c2'
+            if [ -n "${C2:-}" ]; then
+                zero "$host" 'c2-update && reboot' </dev/null
+                echo "C2 card updated, rebooting into the new system"
+            else
+                echo "on the core; the C2 boots it next time (C2=addr $0 deploy HOST also updates its card and reboots it)"
+            fi
+            exit 0
+        fi
         [ -f $BOOT/Image ] || [ -f $BOOT/zImage ] || { echo "no $BOOT - run $0 first" >&2; exit 1; }
         # stop rpiboot while copying: a Zero that is mid-boot would get a mix of old and new files.
         # Starting the service resets the Zero (zero-reset), so it boots the new files right away.

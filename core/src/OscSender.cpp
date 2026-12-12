@@ -94,6 +94,15 @@ bool OscSender::open(const std::string& host, int port)
     addr.sin_port = htons(static_cast<std::uint16_t>(port));
     freeaddrinfo(res);
 
+    if (!openSocket())
+        return false;
+    hasTarget = true;
+    std::fprintf(stderr, "osc: sending to %s:%d\n", host.c_str(), port);
+    return true;
+}
+
+bool OscSender::openSocket()
+{
     fd = socket(AF_INET, SOCK_DGRAM, 0);
     if (fd < 0) {
         std::perror("osc: socket");
@@ -103,8 +112,15 @@ bool OscSender::open(const std::string& host, int port)
     const int flags = fcntl(fd, F_GETFL, 0);
     if (flags >= 0)
         fcntl(fd, F_SETFL, flags | O_NONBLOCK);
-
-    std::fprintf(stderr, "osc: sending to %s:%d\n", host.c_str(), port);
+    // a known port, for a visualizer's /zero/hello (busy: it just cannot be found that way)
+    const char* listen = std::getenv("GROOVECAN_OSC_LISTEN");
+    const int port = listen && *listen ? std::atoi(listen) : 8001;
+    sockaddr_in local{};
+    local.sin_family = AF_INET;
+    local.sin_addr.s_addr = htonl(INADDR_ANY);
+    local.sin_port = htons(static_cast<std::uint16_t>(port));
+    if (port > 0 && ::bind(fd, reinterpret_cast<const sockaddr*>(&local), sizeof(local)) != 0)
+        std::fprintf(stderr, "osc: cannot listen on port %d\n", port);
     return true;
 }
 
@@ -115,6 +131,14 @@ bool OscSender::openFromEnv(const char* var)
         return false;
 
     const std::string spec(target);
+    if (spec == "auto") {   // wait for a visualizer's hello
+        close();
+        if (!openSocket())
+            return false;
+        hasTarget = false;
+        std::fprintf(stderr, "osc: waiting for a visualizer's /zero/hello\n");
+        return true;
+    }
     const std::string::size_type colon = spec.rfind(':');
     if (colon == std::string::npos) {
         std::fprintf(stderr, "osc: %s must be host:port (got '%s')\n", var, target);
@@ -135,7 +159,7 @@ void OscSender::close()
 
 void OscSender::sendRaw(const void* data, std::size_t len)
 {
-    if (fd < 0)
+    if (fd < 0 || !hasTarget)
         return;
     // Best-effort: ignore EWOULDBLOCK/errors; a dropped visualizer packet is harmless.
     (void)::sendto(fd, data, len, 0, reinterpret_cast<const sockaddr*>(&addr), sizeof(addr));
@@ -200,7 +224,19 @@ bool OscSender::receive(OscMessage& message)
         const ssize_t n = ::recvfrom(fd, data, sizeof(data), 0, reinterpret_cast<sockaddr*>(&from), &fromLen);
         if (n <= 0)
             return false;  // nothing pending (EWOULDBLOCK) or an error
-        if (from.sin_addr.s_addr != addr.sin_addr.s_addr)
+        static const char hello[] = "/zero/hello";
+        if (static_cast<std::size_t>(n) >= sizeof(hello) && std::memcmp(data, hello, sizeof(hello)) == 0) {
+            // a visualizer announcing itself: it becomes the target, where it sent from
+            if (!hasTarget || from.sin_addr.s_addr != addr.sin_addr.s_addr || from.sin_port != addr.sin_port) {
+                char ip[INET_ADDRSTRLEN] = "?";
+                inet_ntop(AF_INET, &from.sin_addr, ip, sizeof(ip));
+                std::fprintf(stderr, "osc: visualizer at %s:%d\n", ip, ntohs(from.sin_port));
+            }
+            addr = from;
+            hasTarget = true;
+            continue;
+        }
+        if (!hasTarget || from.sin_addr.s_addr != addr.sin_addr.s_addr)
             continue;      // only the visualizer we talk to
 
         const std::size_t len = static_cast<std::size_t>(n);

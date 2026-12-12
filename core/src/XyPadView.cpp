@@ -90,7 +90,7 @@ void XyPadView::drawPad(ImVec2 pos, float side)
     if (ImGui::IsItemActive()) {
         const ImVec2 m = ImGui::GetIO().MousePos;
         pad.finger(true, (m.x - pos.x) / side, 1.0f - (m.y - pos.y) / side);
-    } else if (pad.fingerDown()) {
+    } else if (pad.fingerDown() && pad.fingerSource() == 0) {
         pad.finger(false);
     }
 }

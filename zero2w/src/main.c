@@ -15,6 +15,9 @@
 //                /zero/end ,i         n shaders (the catalog is complete)
 //                /zero/current ,s     the running shader (reply to /zero/shader)
 //                /zero/error ,s       why the last /zero/shader failed
+//                /zero/hello          "here I am" to the core (groovecan.core= on the kernel command
+//                                     line, port 8001) while it has been quiet for 5 s
+//                /zero/touch ,fff     the touch screen: x, y (0..1, y up), down (1/0)
 //
 // A shader declares its tunable parameters inline, one per float uniform:
 //   uniform float p_speed;   // @param 0.0 4.0 1.0 Speed
@@ -48,6 +51,9 @@
 #include <EGL/egl.h>
 #include <GLES2/gl2.h>
 
+#include "camera.h"
+#include "touch.h"
+
 // ---- uniforms ------------------------------------------------------------
 // Every float uniform the 3B has sent, by name. Locations are re-resolved whenever the
 // program changes, so a value set before a shader switch carries over to the new shader.
@@ -61,6 +67,7 @@ static GLuint g_prog;
 static GLint u_time_loc = -1, u_res_loc = -1;
 static GLuint g_fxprog;   // the post effects (0 = none: the shader draws straight to the screen)
 static GLint fx_time_loc = -1, fx_res_loc = -1, fx_scene_loc = -1;
+static GLint u_camon_loc = -1, fx_camon_loc = -1;   // u_cam_on: 1 while the grabber delivers
 static int g_width, g_height;   // the picture (the output's mode), for /zero/size
 
 static struct uniform *uniform_get(const char *name) {
@@ -80,6 +87,9 @@ static void uniforms_resolve(void) {
         g_uniforms[i].loc = glGetUniformLocation(g_prog, g_uniforms[i].name);
     u_time_loc = glGetUniformLocation(g_prog, "u_time");
     u_res_loc = glGetUniformLocation(g_prog, "u_resolution");
+    u_camon_loc = glGetUniformLocation(g_prog, "u_cam_on");
+    const GLint cam = glGetUniformLocation(g_prog, "u_cam");   // shaders may use the camera too
+    if (cam >= 0) glUniform1i(cam, 1);
 }
 
 // ---- shader catalog ------------------------------------------------------
@@ -286,6 +296,10 @@ static const struct effect g_effects[] = {
      " return c * cos(a) + cross(k, c) * sin(a) + k * dot(k, c) * (1.0 - cos(a));"},
     {"levels", "fx_levels_bright fx_levels_contrast",
      "return (PREV(uv) - 0.5) * fx_levels_contrast + 0.5 + fx_levels_bright;"},
+    {"camera", "fx_camera_mix fx_camera_key",   /* the analog camera over the picture; KEY > 0: only where it is brighter */
+     "vec3 p = PREV(uv); vec3 c = texture2D(u_cam, uv).rgb; float l = dot(c, vec3(0.299, 0.587, 0.114));"
+     " float k = fx_camera_key > 0.0 ? smoothstep(fx_camera_key - 0.05, fx_camera_key + 0.05, l) : 1.0;"
+     " return mix(p, c, clamp(fx_camera_mix, 0.0, 1.0) * k * u_cam_on);"},
 };
 #define EFFECT_COUNT ((int)(sizeof g_effects / sizeof g_effects[0]))
 #define MAX_CHAIN 12
@@ -299,7 +313,8 @@ static char *fx_source(const char *chain) {
     if (!src) return NULL;
     n += snprintf(src + n, cap - n,
         "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n"
-        "uniform sampler2D u_scene;\nuniform vec2 u_resolution;\nuniform float u_time;\n"
+        "uniform sampler2D u_scene;\nuniform sampler2D u_cam;\nuniform float u_cam_on;\n"
+        "uniform vec2 u_resolution;\nuniform float u_time;\n"
         "vec3 fx0(vec2 uv) { return texture2D(u_scene, uv).rgb; }\n");
     char list[256];
     snprintf(list, sizeof list, "%s", chain);
@@ -359,6 +374,9 @@ static bool fx_load(const char *chain, int w, int h) {
         fx_res_loc = glGetUniformLocation(g_fxprog, "u_resolution");
         fx_scene_loc = glGetUniformLocation(g_fxprog, "u_scene");
         if (fx_scene_loc >= 0) glUniform1i(fx_scene_loc, 0);
+        const GLint cam = glGetUniformLocation(g_fxprog, "u_cam");
+        if (cam >= 0) glUniform1i(cam, 1);
+        fx_camon_loc = glGetUniformLocation(g_fxprog, "u_cam_on");
     }
     for (int i = 0; i < g_uniform_count; i++)
         g_uniforms[i].fxloc = g_fxprog ? glGetUniformLocation(g_fxprog, g_uniforms[i].name) : -1;
@@ -409,13 +427,21 @@ static drmModeModeInfo pick_mode(drmModeConnector *c) {
 }
 
 static int drm_open(struct drm *d) {
-    // The composite pipe is on the first (usually only) DRM device here.
-    const char *dev = "/dev/dri/card0";
-    d->fd = open(dev, O_RDWR | O_CLOEXEC);
-    if (d->fd < 0) { fprintf(stderr, "open %s: %s\n", dev, strerror(errno)); return -1; }
-
-    drmModeRes *res = drmModeGetResources(d->fd);
-    if (!res) { fprintf(stderr, "drmModeGetResources: %s\n", strerror(errno)); return -1; }
+    // The first DRM device with outputs: on the Zero card0 (vc4); on the ODROID-C2 the Mali
+    // (lima) is a render-only device of its own and meson-drm, the one with HDMI, may come second.
+    drmModeRes *res = NULL;
+    d->fd = -1;
+    for (int n = 0; n < 4 && !res; n++) {
+        char dev[32];
+        snprintf(dev, sizeof dev, "/dev/dri/card%d", n);
+        const int fd = open(dev, O_RDWR | O_CLOEXEC);
+        if (fd < 0) continue;
+        drmModeRes *r = drmModeGetResources(fd);
+        if (r && r->count_connectors > 0 && r->count_crtcs > 0) { d->fd = fd; res = r; break; }
+        if (r) drmModeFreeResources(r);
+        close(fd);
+    }
+    if (!res) { fprintf(stderr, "no DRM device with outputs\n"); return -1; }
 
     const int type = wanted_type(d->fd, res);
     d->type = type;
@@ -655,6 +681,26 @@ static void osc_handle(int fd, const unsigned char *buf, int n, const struct soc
     if (u) u->value = f;
 }
 
+// The core: who last spoke to us, else groovecan.core from the kernel command line (port 8001).
+static struct sockaddr_in g_peer;
+static bool g_have_peer;
+static float g_last_rx = -100.0f, g_last_hello = -100.0f, g_now;
+
+static void core_default(void) {
+    char line[1024] = {0}, ip[64] = {0};
+    const char *env = getenv("ZEROAPP_CORE");
+    FILE *f = fopen("/proc/cmdline", "r");
+    if (f) { if (!fgets(line, sizeof line, f)) line[0] = 0; fclose(f); }
+    const char *k = strstr(line, "groovecan.core=");
+    if (env) snprintf(ip, sizeof ip, "%s", env);
+    else if (k) sscanf(k + 15, "%63[0-9.]", ip);
+    memset(&g_peer, 0, sizeof g_peer);
+    g_peer.sin_family = AF_INET;
+    g_peer.sin_port = htons(8001);
+    g_have_peer = ip[0] && inet_pton(AF_INET, ip, &g_peer.sin_addr) == 1;
+    if (g_have_peer) printf("zeroapp: core %s\n", ip);
+}
+
 static void osc_drain(int fd) {
     unsigned char buf[1024];
     struct sockaddr_in from;
@@ -662,6 +708,9 @@ static void osc_drain(int fd) {
     ssize_t n;
     while ((n = recvfrom(fd, buf, sizeof buf - 1, 0, (struct sockaddr *)&from, &flen)) > 0) {
         buf[n] = 0;
+        g_peer = from;   // the core sends from the port it listens on
+        g_have_peer = true;
+        g_last_rx = g_now;
         osc_handle(fd, buf, (int)n, &from);
         flen = sizeof from;
     }
@@ -726,6 +775,9 @@ int main(int argc, char **argv) {
 
     int osc = osc_open(getenv("ZEROAPP_OSC_PORT") ? atoi(getenv("ZEROAPP_OSC_PORT")) : 8000);
     if (osc < 0) fprintf(stderr, "zeroapp: OSC disabled (bind failed)\n");
+    core_default();
+    cam_init_gl(build_program);
+    glUseProgram(g_prog);
 
     // First frame -> set the CRTC, then page-flip from here on.
     struct gbm_bo *bo = NULL, *prev = NULL;
@@ -735,17 +787,45 @@ int main(int argc, char **argv) {
     bool first = true;
     float last_check = 0.0f;
     while (1) {
-        if (osc >= 0) osc_drain(osc);
-
         struct timespec now;
         clock_gettime(CLOCK_MONOTONIC, &now);
         float t = (now.tv_sec - t0.tv_sec) + (now.tv_nsec - t0.tv_nsec) * 1e-9f;
+        g_now = t;
+        if (osc >= 0) osc_drain(osc);
+
+        // the core hasn't spoken for a while: tell it where we are (it may have restarted)
+        if (osc >= 0 && g_have_peer && t - g_last_rx > 5.0f && t - g_last_hello > 2.0f) {
+            g_last_hello = t;
+            struct osc_out m;
+            osc_begin(&m, "/zero/hello", "");
+            osc_send(osc, &m, &g_peer);
+        }
+        if (touch_poll(t)) {
+            struct uniform *u;
+            if ((u = uniform_get("u_touch_x"))) u->value = g_touch.x;
+            if ((u = uniform_get("u_touch_y"))) u->value = g_touch.y;
+            if ((u = uniform_get("u_touch"))) u->value = g_touch.down ? 1.0f : 0.0f;
+            if (osc >= 0 && g_have_peer) {
+                struct osc_out m;
+                osc_begin(&m, "/zero/touch", "fff");
+                osc_put_f(&m, g_touch.x);
+                osc_put_f(&m, g_touch.y);
+                osc_put_f(&m, g_touch.down ? 1.0f : 0.0f);
+                osc_send(osc, &m, &g_peer);
+            }
+        }
+        cam_poll(t, d.mode.hdisplay, d.mode.vdisplay);
+        const float camon = cam_live(t) ? 1.0f : 0.0f;
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D, g_cam.tex);
+        glActiveTexture(GL_TEXTURE0);
 
         // the shader: to the screen, or with effects on into the texture the post pass reads
         if (g_fxprog) glBindFramebuffer(GL_FRAMEBUFFER, g_fbo);
         glUseProgram(g_prog);
         if (u_time_loc >= 0) glUniform1f(u_time_loc, t);
         if (u_res_loc >= 0) glUniform2f(u_res_loc, (float)d.mode.hdisplay, (float)d.mode.vdisplay);
+        if (u_camon_loc >= 0) glUniform1f(u_camon_loc, camon);
         for (int i = 0; i < g_uniform_count; i++)
             if (g_uniforms[i].loc >= 0) glUniform1f(g_uniforms[i].loc, g_uniforms[i].value);
         glDrawArrays(GL_TRIANGLES, 0, 3);
@@ -756,6 +836,7 @@ int main(int argc, char **argv) {
             glBindTexture(GL_TEXTURE_2D, g_fbo_tex);
             if (fx_time_loc >= 0) glUniform1f(fx_time_loc, t);
             if (fx_res_loc >= 0) glUniform2f(fx_res_loc, (float)d.mode.hdisplay, (float)d.mode.vdisplay);
+            if (fx_camon_loc >= 0) glUniform1f(fx_camon_loc, camon);
             for (int i = 0; i < g_uniform_count; i++)
                 if (g_uniforms[i].fxloc >= 0) glUniform1f(g_uniforms[i].fxloc, g_uniforms[i].value);
             glDrawArrays(GL_TRIANGLES, 0, 3);

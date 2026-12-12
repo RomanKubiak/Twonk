@@ -43,6 +43,8 @@ const VideoControl::Fx fxCatalog[VideoControl::fxCount] = {
     {"posterize", "POSTERIZE", 1, {{"levels", "LEVELS", 2.0f, 16.0f, 4.0f}, {}}},
     {"hue", "HUE", 1, {{"shift", "SHIFT", 0.0f, 1.0f, 0.25f}, {}}},
     {"levels", "LEVELS", 2, {{"bright", "BRIGHT", -0.5f, 0.5f, 0.0f}, {"contrast", "CONTRAST", 0.0f, 3.0f, 1.0f}}},
+    // the C2's analog grabber (a camera): MIX of it over the picture, KEY above 0 only where it is brighter
+    {"camera", "CAMERA", 2, {{"mix", "MIX", 0.0f, 1.0f, 1.0f}, {"key", "KEY", 0.0f, 1.0f, 0.0f}}},
 };
 
 /// @brief Whether slot @p s exists: every shader slot, and the parameters an effect uses.
@@ -167,6 +169,11 @@ void VideoControl::handle(const OscMessage& m)
         if (complete)
             commitCatalog();
         pendingCount = -1;
+    } else if (m.path == "/zero/touch" && m.matches("fff")) {
+        touchX = std::clamp(m.args[0].f, 0.0f, 1.0f);
+        touchY = std::clamp(m.args[1].f, 0.0f, 1.0f);
+        touchDown = m.args[2].f > 0.5f;
+        ++touchCount;
     } else if (m.path == "/zero/size" && m.matches("ii")) {
         if (m.args[0].i > 0 && m.args[1].i > 0) aspect = static_cast<float>(m.args[0].i) / static_cast<float>(m.args[1].i);
     } else if (m.path == "/zero/current" && m.matches("s")) {

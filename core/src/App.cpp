@@ -757,6 +757,12 @@ void App::drawFrame()
     }
     engine.looper().setTransport(transport.isPlaying(), transport.tempo());   // and the looper's beat clock
     chipView.frame();   // a --chip-demo waiting for the restored session
+    {   // the visualizer's touch screen (the C2's) plays the pad too
+        static std::uint32_t touchSeen = 0;
+        float tx = 0.0f, ty = 0.0f;
+        bool tdown = false;
+        if (video.remoteTouch(tx, ty, tdown, touchSeen) && (tdown || xyPad.fingerSource() == 1)) xyPad.finger(tdown, tx, ty, 1);
+    }
     xyPad.update(std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(), transport.tick(),
                  transport.isPlaying(), transport.tempo());   // the pad moves on (spring, ball, take) before the routes read it
     runModulation();

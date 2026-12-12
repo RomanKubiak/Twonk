@@ -41,8 +41,11 @@ public:
     /// @brief Register the pad's parameters (call once, with the others).
     static void registerParams(Parameters& params);
 
-    /// @brief The finger, from the screen: on the pad at @p x, @p y (0..1, y up), or lifted.
-    void finger(bool down, float x = 0.0f, float y = 0.0f);
+    /// @brief The finger, from a screen: on the pad at @p x, @p y (0..1, y up), or lifted.
+    ///        @p source: 0 the small screen, 1 the visualizer's touch screen (the C2's).
+    void finger(bool down, float x = 0.0f, float y = 0.0f, int source = 0);
+    /// @brief Which screen the finger down is on (see finger).
+    int fingerSource() const { return source; }
     /// @brief Run the pad, once a frame. @p seconds a steady clock; @p tick the transport's
     ///        (24 a beat) while @p playing; @p bpm its tempo.
     void update(double seconds, std::int64_t tick, bool playing, double bpm);
@@ -80,6 +83,7 @@ private:
     Point now;                    ///< the point
     float vx = 0.0f, vy = 0.0f;   ///< its speed, pad widths a second
     bool down = false;
+    int source = 0;
     float fx = 0.5f, fy = 0.5f;   ///< the finger
     float lastFx = 0.5f, lastFy = 0.5f;
     double last = -1.0;           ///< the clock at the last update

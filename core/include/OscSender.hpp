@@ -49,7 +49,12 @@ public:
     /// @brief Open the UDP socket to @p host : @p port. @return true on success.
     bool open(const std::string& host, int port);
 
-    /// @brief Open from an env var of the form "host:port" (default @c GROOVECAN_OSC_TARGET).
+    /// @brief Open from an env var of the form "host:port" (default @c GROOVECAN_OSC_TARGET), or
+    ///        "auto": no target until a visualizer announces itself (below).
+    ///
+    /// Either way the socket also listens on GROOVECAN_OSC_LISTEN (default 8001): a visualizer
+    /// on the network - the ODROID-C2, which gets its address by DHCP - sends "/zero/hello" there
+    /// and becomes the target, at the address and port it sent from.
     /// @return true if the var was set and the socket opened; false (and inactive) otherwise.
     bool openFromEnv(const char* var = "GROOVECAN_OSC_TARGET");
 
@@ -74,6 +79,8 @@ public:
 private:
     void sendRaw(const void* data, std::size_t len);
 
+    bool openSocket();        ///< @brief The socket, non-blocking, on the listening port.
     int fd = -1;              ///< UDP socket, or -1 when inactive.
     sockaddr_in addr{};       ///< Resolved destination.
+    bool hasTarget = false;   ///< addr is set (not with "auto" before a hello)
 };
