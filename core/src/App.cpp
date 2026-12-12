@@ -253,6 +253,7 @@ bool App::init()
     session.setMc202(&engine.mc202());
     session.setSecondSequencer(&seq1601b);
     session.setDrumTabs(&drumTabs);
+    session.setGroupNames(groupNames.data());
     tb303View.setBank(&tb303Bank);
     tb303View.setSequencerView(options.tbView);
     evolverView.setSequencerShown(options.evoSequencer);
@@ -285,6 +286,7 @@ bool App::init()
     mixerView.openEffects(options.effects);
     mixerView.setExternal(&externalFx);
     mixerView.setPresets(&stripPresets);
+    mixerView.setGroupNames(groupNames.data());
     mixerView.expandStrip(options.stripExpand);
     if (options.stripPresets >= 0)
         mixerView.openPresets(options.stripPresets);
@@ -2177,6 +2179,7 @@ void App::registerMixerParameters(int tracks)
         params.add(p + ".mute", "Mute", ParamKind::boolean, 0, 1, 1, 0, ParamRole::droneMix, 100 + g);
         params.add(p + ".solo", "Solo", ParamKind::boolean, 0, 1, 1, 0, ParamRole::droneMix, 100 + g);
         params.add(p + ".fold", "Fold", ParamKind::boolean, 0, 1, 1, 0, ParamRole::none, g);
+        params.add(p + ".colour", "Colour", ParamKind::integer, 0, 11, 1, static_cast<float>(g), ParamRole::none, g);
     }
     for (int t : mixerTracks) {
         const std::string p = mixerTrackOwner(t);

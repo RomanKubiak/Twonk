@@ -265,6 +265,7 @@ private:
 
     static constexpr const char* defaultFont = "Roboto-Medium.ttf";  ///< UI font unless one is chosen.
     Prefs prefs;                            ///< Settings that outlive a session: ports, folders, theme, font.
+    std::array<std::string, ChannelMixer::groupTracks> groupNames;   ///< The mixer groups' names ("": GROUP N), in the session
     MidiHub midiHub{prefs};                 ///< Notes out to MIDI hardware: the tracks' MIDI OUT.
     ControlProbe controlProbe;              ///< The hardware controls: touch, I2C, the AD/DA hat.
     ExternalFx externalFx;                  ///< The outboard Stardust on the effects stick (USB gadget).

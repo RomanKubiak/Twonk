@@ -74,6 +74,9 @@ public:
     void setMc202(class Mc202* m) { mc202 = m; }
     /// @brief The DRUMS screen's kit tabs, kept with the session (not owned).
     void setDrumTabs(class DrumTabs* tabs) { drumTabs = tabs; }
+    /// @brief The mixer groups' names (ChannelMixer::groupTracks of them; "" the default), saved as
+    ///        "groupname N text" records. Not owned.
+    void setGroupNames(std::string* names) { groupNames = names; }
 
 private:
     std::string captureCore() const;  ///< @brief Everything except the visualizer routing.
@@ -104,6 +107,7 @@ private:
     class Tb303Bank* tb303 = nullptr;   ///< The 303s' patterns, if the app has them (not owned).
     class Mc202* mc202 = nullptr;       ///< The MC-202's sequence, if the app has it (not owned).
     class DrumTabs* drumTabs = nullptr; ///< The kit tabs, if the app has them (not owned).
+    std::string* groupNames = nullptr;  ///< The mixer groups' names, if the app has them (not owned).
     std::string lastCore;  ///< @ref captureCore at the last mark.
     std::uint64_t lastVideoEdits = 0;  ///< The visualizer's edit count at the last mark.
 };

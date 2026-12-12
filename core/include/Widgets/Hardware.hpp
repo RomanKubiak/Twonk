@@ -17,7 +17,7 @@ bool keyCap(const char* id, ImVec2 size, const char* label, bool lit, CapStyle s
 /// @brief A console's square key with its name on the cap; lit, it glows orange as the
 ///        console's power and solo keys do. @p text is the name's colour (0 for the usual).
 /// @return @c true when tapped.
-bool squareKey(const char* id, ImVec2 size, const char* label, bool lit, ImU32 text = 0);
+bool squareKey(const char* id, ImVec2 size, const char* label, bool lit, ImU32 text = 0, float fontSize = 11.0f);   ///< @p fontSize in design px
 
 /// @brief A chrome bat-lever toggle on its hex nut, the name above and each position's name
 ///        beside it, the first position at the top. A tap moves it on, round to the first.

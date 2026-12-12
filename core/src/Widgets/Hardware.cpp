@@ -67,7 +67,7 @@ bool keyCap(const char* id, ImVec2 size, const char* label, bool lit, CapStyle s
     return tapped;
 }
 
-bool squareKey(const char* id, ImVec2 size, const char* label, bool lit, ImU32 text)
+bool squareKey(const char* id, ImVec2 size, const char* label, bool lit, ImU32 text, float fontSize)
 {
     ImDrawList* draw = ImGui::GetWindowDrawList();
     const ImVec2 pos = ImGui::GetCursorScreenPos();
@@ -93,7 +93,7 @@ bool squareKey(const char* id, ImVec2 size, const char* label, bool lit, ImU32 t
                                   top, top, bottom, bottom);
     draw->AddRect(c0, c1, grey(40), r, Theme::px(1.0f));
     if (label && *label)
-        textCentered(c0, c1, label, Theme::px(11.0f), text ? text : grey(lit ? 70 : 34));
+        textCentered(c0, c1, label, Theme::px(fontSize), text ? text : grey(lit ? 70 : 34));
     return tapped;
 }
 

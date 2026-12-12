@@ -43,6 +43,8 @@ public:
     void setExternal(const ExternalFx* link) { external = link; }
     /// @brief The strip preset library (not owned).
     void setPresets(StripPresets* library) { presets = library; }
+    /// @brief The groups' names (ChannelMixer::groupTracks of them, "" for GROUP N; not owned).
+    void setGroupNames(std::string* names) { groupNames = names; }
     /// @brief Open track @p track's console strip panels, or its presets page (launch options).
     void expandStrip(int track) { if (track >= 0) { expanded.assign(ChannelMixer::trackCount, false); expanded[static_cast<std::size_t>(track)] = true; } }
     void openPresets(int track) { presetTrack = track; presetName = "TRACK " + std::to_string(track + 1); }
@@ -99,6 +101,14 @@ private:
     bool grouping = false;          ///< GROUP on the mix strip: a tap on a strip's name picks it
     std::vector<bool> picked;       ///< the strips picked for NEW GROUP / UNGROUP
     int ungroupAsk = -1;            ///< the group whose UNGROUP was tapped once (a second tap dissolves it)
+    std::string* groupNames = nullptr;   ///< see setGroupNames
+    int groupPage = -1;             ///< the group whose page (its name, its colour) is open, or -1
+    /// @brief Group @p group's colour, as its COLOUR says.
+    ImU32 groupColourOf(int group) const;
+    /// @brief Group @p group's name: its own, or "GROUP N".
+    std::string groupName(int group) const;
+    /// @brief The page of @ref groupPage: its name typed on the keys, and its colour.
+    void drawGroupPage(ImVec2 pos, ImVec2 size);
     /// @brief A track's EQ (@p stage 0) or compressor (1) in its wide strip: ON and six small
     ///        knobs, and the compressor's gain reduction. @return its height.
     float drawStripSection(int track, int stage, ImVec2 pos, float width);

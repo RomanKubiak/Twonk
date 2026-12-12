@@ -151,6 +151,9 @@ std::string Session::captureCore() const
         drumTabs->prune(sequencer);
         out += drumTabs->capture();   // the DRUMS screen's kit tabs
     }
+    if (groupNames)   // the mixer groups' names
+        for (int g = 0; g < ChannelMixer::groupTracks; ++g)
+            if (!groupNames[g].empty()) out += "groupname " + std::to_string(g + 1) + " " + groupNames[g] + "\n";
     char number[32];
     for (int i = 0; i < params.count(); ++i) {
         const Parameter& param = params.at(i);
@@ -412,6 +415,8 @@ void Session::apply(const std::string& body)
     bool mixerCounted = false; // written since the groovecan mixer's tracks
     if (drumTabs)
         drumTabs->clear();     // a file never inherits the tabs loaded before it
+    if (groupNames)
+        for (int g = 0; g < ChannelMixer::groupTracks; ++g) groupNames[g].clear();   // nor the groups' names
     if (tb303)
         tb303->clear();   // a file never inherits the patterns loaded before it
     bool mc202Seen = false;   // an older file, with no MC-202 in it, leaves its factory sequence
@@ -427,6 +432,13 @@ void Session::apply(const std::string& body)
         if (line.rfind("mixer ", 0) == 0) {
             mixerCounted = true;
             mixerTracks = std::atoi(line.c_str() + 6);
+            continue;
+        }
+        if (line.rfind("groupname ", 0) == 0) {
+            const std::size_t space = line.find(' ', 10);
+            const int g = std::atoi(line.c_str() + 10) - 1;
+            if (groupNames && g >= 0 && g < ChannelMixer::groupTracks && space != std::string::npos)
+                groupNames[g] = line.substr(space + 1);
             continue;
         }
         if (line.rfind("drumtab ", 0) == 0) {
