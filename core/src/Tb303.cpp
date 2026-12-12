@@ -48,6 +48,8 @@ struct Modded303 : rosic::Open303 {
     double fm = 0.0;            ///< filter FM, 0..1
     double sweepGain = 1.0;     ///< how far accents push the cutoff
     double sub = 0.0;           ///< sub oscillator level
+    double oscGain = 1.0;       ///< 0: the TD-3-MO's WAVE OFF
+    bool accentAll = false;     ///< the red ACCENT button held
     int muffle = 0;             ///< muffler: 0 off, 1, 2
     double subPhase = 0.0;
 
@@ -65,7 +67,7 @@ struct Modded303 : rosic::Open303 {
     void live(int note, bool on)
     {
         if (on) {
-            triggerNote(rosic::clip(note, 0, 127), false);
+            triggerNote(rosic::clip(note, 0, 127), accentAll);
             heldNote = note;
         } else if (note == heldNote || note == currentNote) {
             releaseNote(currentNote);
@@ -115,7 +117,7 @@ double Modded303::sample()
     const double subStep = sub > 0.0 ? 0.5 * instFreq * pitchWheelFactor / (oversampling * sampleRate) : 0.0;
     double tmp = 0.0;
     for (int i = 1; i <= oversampling; i++) {
-        double osc = -oscillator.getSample() + extGain * extIn;   // FILTER IN: the input beside the oscillator
+        double osc = -oscGain * oscillator.getSample() + extGain * extIn;   // FILTER IN: the input beside the oscillator
         if (sub > 0.0) {                    // SUB OSC: a square an octave down
             subPhase += subStep;
             if (subPhase >= 1.0) subPhase -= 1.0;
@@ -155,7 +157,8 @@ void Modded303::fireStep()
     const double gateLen = len * 0.5;   // the 303's gate is half a step
     last.steps++;
     last.stepSeconds = len / sampleRate;
-    last.accent = st.accent;
+    const bool accented = st.accent || accentAll;
+    last.accent = accented;
     last.slide = st.slide;
     last.tie = st.tie;
     if (st.tie && heldNote >= 0) {      // TIE: the note goes on through this step
@@ -176,9 +179,9 @@ void Modded303::fireStep()
     }
     const int key = rosic::clip(baseNote + st.key + 12 * st.octave + shift, 0, 127);
     if (slideToNextNote && heldNote >= 0)
-        slideToNote(key, st.accent);
+        slideToNote(key, accented);
     else
-        triggerNote(key, st.accent);
+        triggerNote(key, accented);
     heldNote = key;
     last.gate = true;
     last.note = key;
@@ -210,8 +213,31 @@ Tb303::Step unpack(std::uint32_t w)
 
 }  // namespace
 
+float Tb303::toUnits(int param, float t, int m)
+{
+    if (param == decay && m != pure)   // NORMAL DECAY: the same position over 30 ms .. 3 s
+        return 30.0f * std::pow(100.0f, std::clamp(t, 0.0f, 1.0f));
+    return toUnits(param, t);
+}
+
+bool Tb303::has(int m, int param)
+{
+    switch (param) {
+        case waveform: case tuning: case cutoff: case resonance: case envMod: case decay: case accent: case volume:
+        case shuffle: case transpose: case length: case model:
+            return true;   // the 303's own, and the sequencer's
+        case subOsc: case outLevel: case oscOff:
+            return m == moddedOut;
+        case decayRange:
+            return false;  // the mods' decay range comes with the model now
+        default:
+            return m != pure;
+    }
+}
+
 float Tb303::toUnits(int param, float t)
 {
+    if (param == model) return std::clamp(std::round(t), 0.0f, 2.0f);   // a value, not a position
     t = std::clamp(t, 0.0f, 1.0f);
     switch (param) {
         case waveform: return t;
@@ -227,6 +253,8 @@ float Tb303::toUnits(int param, float t)
         case hiRes: case subOsc: case decayRange: return std::round(t);
         case outLevel: return std::round(t * 2.0f);
         case shuffle: return 0.33f * t;
+        case ampDecay: return 16.0f * std::pow(3000.0f / 16.0f, t);
+        case accentHold: case oscOff: return std::round(t);
         case transpose: return std::round(t * 24.0f) - 12.0f;
         case length: return 1.0f + std::round(t * 15.0f);
         default: return t;
@@ -237,7 +265,8 @@ int Tb303::positions(int param)
 {
     switch (param) {
         case sweepSpeed: case accentSweep: case muffler: case outLevel: return 3;
-        case hiRes: case subOsc: case decayRange: return 2;
+        case hiRes: case subOsc: case decayRange: case accentHold: case oscOff: return 2;
+        case model: return 3;
         default: return 0;
     }
 }
@@ -247,7 +276,8 @@ const char* Tb303::key(int param)
     static const char* const keys[paramCount] = {"waveform", "tuning", "cutoff", "reso", "envmod", "decay", "accent",
                                                  "volume", "slide", "softattack", "accdecay", "overdrive", "tracking",
                                                  "filterfm", "sweep", "accsweep", "hires", "muffler", "sub",
-                                                 "decrange", "outlevel", "filterin", "shuffle", "transpose", "length"};
+                                                 "decrange", "outlevel", "filterin", "shuffle", "transpose", "length",
+                                                 "ampdecay", "acchold", "oscoff", "model"};
     return param >= 0 && param < paramCount ? keys[param] : "";
 }
 
@@ -269,6 +299,8 @@ float Tb303::defaultPosition(int param)
         case outLevel: return 0.5f;        // mid
         case transpose: return 0.5f;       // none
         case length: return 1.0f;          // 16 steps
+        case ampDecay: return 0.8296f;     // 1230 ms, Open303's (the stock 303's fixed VCA decay)
+        case model: return static_cast<float>(pure);
         default: return 0.0f;              // saw; the mods off
     }
 }
@@ -279,18 +311,20 @@ const char* Tb303::label(int param)
                                                   "ACCENT", "VOLUME", "SLIDE", "SOFT ATK", "ACC DECAY", "OVERDRIVE",
                                                   "TRACKING", "FILTER FM", "SWEEP", "ACC SWEEP", "HI RES", "MUFFLER",
                                                   "SUB OSC", "DEC RANGE", "LEVEL", "FILTER IN", "SHUFFLE",
-                                                  "TRANSPOSE", "LENGTH"};
+                                                  "TRANSPOSE", "LENGTH", "DECAY", "ACCENT", "OSC OFF", "MODEL"};
     return param >= 0 && param < paramCount ? names[param] : "";
 }
 
-void Tb303::valueText(int param, float t, char* out, std::size_t size)
+void Tb303::valueText(int param, float t, char* out, std::size_t size, int m)
 {
-    const float v = toUnits(param, t);
+    const float v = toUnits(param, t, m);
     switch (param) {
         case waveform: std::snprintf(out, size, t < 0.02f ? "SAW" : (t > 0.98f ? "SQUARE" : "%.0f%% SQ"), static_cast<double>(t * 100.0f)); return;
         case tuning: std::snprintf(out, size, "%.1f Hz", static_cast<double>(v)); return;
         case cutoff: std::snprintf(out, size, "%.0f Hz", static_cast<double>(v)); return;
-        case decay: case slideTime: case accentDecay: std::snprintf(out, size, "%.0f ms", static_cast<double>(v)); return;
+        case model: std::snprintf(out, size, "%s", v < 0.5f ? "DEVILFISH" : (v < 1.5f ? "MODDEDOUT" : "PURE")); return;
+        case accentHold: case oscOff: std::snprintf(out, size, "%s", v > 0.5f ? "ON" : "OFF"); return;
+        case decay: case slideTime: case accentDecay: case ampDecay: std::snprintf(out, size, "%.0f ms", static_cast<double>(v)); return;
         case softAttack: std::snprintf(out, size, "%.1f ms", static_cast<double>(v)); return;
         case sweepSpeed: std::snprintf(out, size, "%s", v < 0.5f ? "FAST" : (v < 1.5f ? "NORM" : "SLOW")); return;
         case accentSweep: case muffler: std::snprintf(out, size, "%.0f", static_cast<double>(v)); return;
@@ -346,30 +380,38 @@ void Tb303::setTransport(bool run, double bpm)
 void Tb303::apply()
 {
     const auto p = [this](int which) { return static_cast<double>(params[static_cast<std::size_t>(which)].load(std::memory_order_relaxed)); };
+    // PURE plays as Roland made it: every mod at the stock setting, whatever it is set to, so
+    // switching back to a modded model brings its settings back. The Devil Fish's decay knobs:
+    // DECAY is the VCA's, NORMAL DECAY (the 303's own decay, wider) and ACCENT DECAY the filter's.
+    const int m = std::clamp(static_cast<int>(p(model)), 0, 2);
+    const bool mods = m != pure;
+    const bool mo = m == moddedOut;
     synth->setWaveform(p(waveform));
+    synth->oscGain = mo && p(oscOff) > 0.5 ? 0.0 : 1.0;
     synth->setTuning(p(tuning));
     synth->setCutoff(p(cutoff));
     // HI RES lets the resonance past 100%, where Open303's filter oscillates by itself
-    synth->setResonance(p(resonance) * (p(hiRes) > 0.5 ? 1.15 : 1.0));
+    synth->setResonance(p(resonance) * (mods && p(hiRes) > 0.5 ? 1.15 : 1.0));
     synth->setEnvMod(p(envMod));
-    // DEC RANGE: the same knob position over the Devil Fish's 30 ms .. 3 s
-    const double stockDecay = p(decay);
-    synth->setDecay(p(decayRange) > 0.5 ? 30.0 * std::pow(100.0, std::log10(stockDecay / 200.0)) : stockDecay);
+    const double stockDecay = p(decay);   // 200 ms .. 2 s; the mods' NORMAL DECAY the same knob over 30 ms .. 3 s
+    synth->setDecay(mods ? 30.0 * std::pow(100.0, std::log10(stockDecay / 200.0)) : stockDecay);
+    synth->setAmpDecay(mods ? p(ampDecay) : 1230.0);
     synth->setAccent(p(accent));
-    synth->setVolume(p(volume) + 6.0 * (p(outLevel) - 1.0));   // LEVEL: -6, 0, +6 dB
-    synth->setSlideTime(p(slideTime));
-    synth->setNormalAttack(p(softAttack));
-    synth->setAccentDecay(p(accentDecay));
-    synth->drive = p(overdrive);
-    synth->tracking = p(filterTracking);
-    synth->fm = p(filterFm);
+    synth->setVolume(p(volume) + (mo ? 6.0 * (p(outLevel) - 1.0) : 0.0));   // LEVEL: -6, 0, +6 dB
+    synth->setSlideTime(mods ? p(slideTime) : 60.0);
+    synth->setNormalAttack(mods ? p(softAttack) : 3.0);
+    synth->setAccentDecay(mods ? p(accentDecay) : 200.0);
+    synth->drive = mods ? p(overdrive) : 0.0;
+    synth->tracking = mods ? p(filterTracking) : 0.0;
+    synth->fm = mods ? p(filterFm) : 0.0;
     static constexpr double sweepTimes[3] = {5.0, 15.0, 50.0};   // fast, normal (Open303's), slow
-    synth->setSweepTime(sweepTimes[std::clamp(static_cast<int>(p(sweepSpeed)), 0, 2)]);
+    synth->setSweepTime(sweepTimes[mods ? std::clamp(static_cast<int>(p(sweepSpeed)), 0, 2) : 1]);
     static constexpr double sweepGains[3] = {0.4, 1.0, 1.7};
-    synth->sweepGain = sweepGains[std::clamp(static_cast<int>(p(accentSweep)), 0, 2)];
-    synth->muffle = std::clamp(static_cast<int>(p(muffler)), 0, 2);
-    synth->sub = p(subOsc) > 0.5 ? 1.0 : 0.0;
-    synth->extGain = 2.0 * p(filterIn);
+    synth->sweepGain = sweepGains[mods ? std::clamp(static_cast<int>(p(accentSweep)), 0, 2) : 1];
+    synth->muffle = mods ? std::clamp(static_cast<int>(p(muffler)), 0, 2) : 0;
+    synth->sub = mo && p(subOsc) > 0.5 ? 1.0 : 0.0;
+    synth->extGain = mods ? 2.0 * p(filterIn) : 0.0;   // the mods' filter input jacks
+    synth->accentAll = mods && p(accentHold) > 0.5;
     synth->swing = p(shuffle);
     synth->shift = static_cast<int>(p(transpose));
     synth->length = std::clamp(static_cast<int>(p(length)), 1, steps);

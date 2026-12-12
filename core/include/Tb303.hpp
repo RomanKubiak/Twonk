@@ -54,8 +54,23 @@ public:
         shuffle,     ///< 0..1: every second step later, up to a triplet feel
         transpose,   ///< semitones, -12..+12: the whole pattern
         length,      ///< steps, 1..16: where the pattern turns round
+        ampDecay,    ///< ms, 16..3000: the mods' DECAY knob, the VCA envelope (the stock 303's is fixed)
+        accentHold,  ///< switch: the mods' red ACCENT button, held - every note accented
+        oscOff,      ///< switch: the TD-3-MO's WAVE switch in its middle, OFF position
+        model,       ///< which 303: see Model (its value, 0..2, not a 0..1 position)
         paramCount
     };
+
+    /// @brief The three 303s. The sequencer is the same in all; the sound engine differs.
+    /// The values are kept as the sessions saved them before PURE came: 0 was the original's
+    /// panel with the Devil Fish's mods, 1 the TD-3-MO.
+    enum Model : int {
+        devilFish = 0,   ///< the TB-303 with the Devil Fish mods (Real World Interfaces)
+        moddedOut = 1,   ///< Behringer's TD-3-MO: the Devil Fish's mods, plus SUB OSC, LEVEL, WAVE OFF
+        pure = 2,        ///< the TB-303 as Roland made it: none of the mods, whatever they are set to
+    };
+    /// @brief Whether @p model has the knob or switch @p param (the sequencer's are in all).
+    static bool has(int model, int param);
 
     /// @brief One step of the pattern.
     struct Step {
@@ -78,12 +93,15 @@ public:
     /// @brief A knob's position (0..1) in its own units: cutoff and decay sweep the way the
     ///        303's pots do (exponentially), the others straight.
     static float toUnits(int param, float position);
+    /// @brief The same, for @p model: on the Devil Fish and the TD-3-MO the DECAY range is theirs
+    ///        (NORMAL DECAY, 30 ms .. 3 s), on the original the 303's 200 ms .. 2 s.
+    static float toUnits(int param, float position, int model);
     /// @brief Where a knob starts, 0..1: the 303's middle settings.
     static float defaultPosition(int param);
     /// @brief A knob's name, as printed on the 303's panel.
     static const char* label(int param);
     /// @brief A knob's value as short text, e.g. "820 Hz".
-    static void valueText(int param, float position, char* out, std::size_t size);
+    static void valueText(int param, float position, char* out, std::size_t size, int model = pure);
     /// @brief How many positions a switch has (2 or 3), or 0 for a knob.
     static int positions(int param);
     /// @brief The id suffix of a knob in the parameters: "cutoff", "softattack", ...

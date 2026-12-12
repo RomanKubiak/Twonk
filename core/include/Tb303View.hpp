@@ -17,9 +17,9 @@ struct Tb303Pattern;
 /// Devil Fish / TD-3-MO mods.
 ///
 /// On a wide screen all four are panels of their own in a 2 x 2 grid, each with its sequencer
-/// built in, as the hardware has it. Each voice chooses its panel: the original's (silver
-/// knobs) or the TD-3-MO's (black knobs with a red line), and either in a light or a dark
-/// colour. A narrow screen shows one voice at a time, on SEQ, CONTROLS and MODS pages.
+/// built in, as the hardware has it. Each voice is one of three 303s - PURE (Roland's), DEVILFISH
+/// or MODDEDOUT (Behringer's TD-3-MO) - with the same sequencer, that model's engine and its
+/// panel, in a light or a dark colour. A narrow screen shows one voice at a time, on SEQ, CONTROLS and MODS pages.
 ///
 /// The sequencer works the way the 303's pattern write does: pick a step, play its note on the
 /// keyboard - which writes it, opens its gate and moves on to the next step - and set its
@@ -58,12 +58,14 @@ private:
     /// @brief Write @p pattern into the voice's edited steps.
     void writePattern(const Tb303Pattern& pattern);
     /// @brief One knob of @ref voice, in its panel's style.
-    void knob(int param, ImVec2 pos, ImVec2 size);
+    /// @p label: another name than the knob's own; @p style: a widgets::KnobStyle, -1 the panel's.
+    void knob(int param, ImVec2 pos, ImVec2 size, const char* label = nullptr, int style = -1);
     /// @brief A switch of @ref voice as a button that steps through its positions.
     void switchButton(int param, const char* label, ImVec2 pos, ImVec2 size);
     /// @brief The mix knobs of @ref voice: "level" or "pan".
     void mixKnob(const char* which, ImVec2 pos, ImVec2 size);
     bool blackKnobs() const;   ///< @brief The voice's panel is the TD-3-MO's.
+    int model() const;         ///< @brief The voice's Tb303::Model.
 
     /// @brief A parameter of the voice showing: "cutoff", "step.3.key", ...
     Parameter* param(const char* suffix) const;

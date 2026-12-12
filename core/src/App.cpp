@@ -2281,12 +2281,20 @@ void App::registerMixerParameters(int tracks)
     for (int v = 0; v < Engine::tb303Count; ++v) {
         const std::string p = "tb303." + std::to_string(v + 1);
         for (int k = 0; k < Tb303::paramCount; ++k) {
+            if (k == Tb303::model) {
+                // which 303 it is: PURE, DEVILFISH or MODDEDOUT - the same sequencer, a different
+                // engine and panel. The values are the ones sessions saved as 303 (now DEVILFISH,
+                // whose mods that panel had) and MO.
+                static constexpr int firstModel[4] = {Tb303::pure, Tb303::devilFish, Tb303::moddedOut, Tb303::pure};
+                params.add(p + ".model", "Model", ParamKind::option, 0, 2, 1, static_cast<float>(firstModel[v % 4]), ParamRole::tb303Knob,
+                           v * Tb303::paramCount + k, {"DEVILFISH", "MODDEDOUT", "PURE"});
+                continue;
+            }
             const int n = Tb303::positions(k);   // a switch steps between its positions
             params.add(p + "." + Tb303::key(k), Tb303::label(k), ParamKind::real, 0, 1, n > 0 ? 1.0f / static_cast<float>(n - 1) : 0.005f,
                        Tb303::defaultPosition(k), ParamRole::tb303Knob, v * Tb303::paramCount + k);
         }
-        // its panel: the original's (with the Devil Fish's mods) or the TD-3-MO's, light or dark
-        params.add(p + ".model", "Model", ParamKind::option, 0, 1, 1, static_cast<float>(v % 2), ParamRole::none, v, {"303", "MO"});
+        // its panel, light or dark
         params.add(p + ".look", "Look", ParamKind::option, 0, 1, 1, static_cast<float>(v % 2), ParamRole::none, v, {"LIGHT", "DARK"});
         // POWER: off is not just muted - the voice is not run at all, to save the CPU
         params.add(p + ".power", "Power", ParamKind::boolean, 0, 1, 1, 1, ParamRole::none, v);

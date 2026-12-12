@@ -23,18 +23,46 @@ namespace {
 
 constexpr const char* keyNames[13] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B", "C"};
 
-/// @brief A panel's colours: the original's silver or the TD-3-MO's blue-grey, light or dark.
+/// @brief A panel's colours: the 303's silver (the Devil Fish's too) or the TD-3-MO's amber, light
+/// or dark (the dark TD-3-MO is black with amber print).
 struct Look {
     ImVec4 panel, ink;
 };
 
-Look lookFor(bool mo, bool dark)
+Look lookFor(int model, bool dark)
 {
-    if (mo)
-        return dark ? Look{ImVec4(0.10f, 0.105f, 0.12f, 1.0f), ImVec4(0.60f, 0.67f, 0.75f, 1.0f)}
-                    : Look{ImVec4(0.70f, 0.75f, 0.80f, 1.0f), ImVec4(0.09f, 0.12f, 0.17f, 1.0f)};
+    if (model == Tb303::moddedOut)
+        return dark ? Look{ImVec4(0.09f, 0.09f, 0.09f, 1.0f), ImVec4(0.96f, 0.70f, 0.14f, 1.0f)}
+                    : Look{ImVec4(0.95f, 0.69f, 0.13f, 1.0f), ImVec4(0.07f, 0.06f, 0.04f, 1.0f)};
     return dark ? Look{ImVec4(0.20f, 0.20f, 0.21f, 1.0f), ImVec4(0.89f, 0.89f, 0.87f, 1.0f)}
                 : Look{ImVec4(0.81f, 0.81f, 0.79f, 1.0f), ImVec4(0.10f, 0.10f, 0.11f, 1.0f)};
+}
+
+/// @brief The mods' round red button in its chrome bezel (the Devil Fish's ACCENT, the TD-3-MO's
+/// ACCENT and SUB OSC), its name under it. @p held: pressed now. @return tapped.
+bool redButton(const char* id, const char* label, ImVec2 pos, ImVec2 size, bool lit, bool* held)
+{
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    ImGui::SetCursorScreenPos(pos);
+    ImGui::InvisibleButton(id, size);
+    const bool down = ImGui::IsItemActive();
+    if (held) *held = down;
+    const bool tapped = ImGui::IsItemDeactivated() && ImGui::IsItemHovered() && widgets::isTap();
+    const float labelH = Theme::px(14.0f);
+    const float r = std::min(size.x * 0.5f, size.y - labelH) * 0.42f;
+    const ImVec2 c(pos.x + size.x * 0.5f, pos.y + (size.y - labelH) * 0.5f);
+    draw->AddCircleFilled(ImVec2(c.x + r * 0.08f, c.y + r * 0.14f), r * 1.35f, IM_COL32(0, 0, 0, 70), 40);
+    draw->AddCircleFilled(c, r * 1.32f, IM_COL32(120, 120, 122, 255), 40);
+    draw->AddCircleFilled(ImVec2(c.x - r * 0.05f, c.y - r * 0.05f), r * 1.2f, IM_COL32(214, 214, 216, 255), 40);
+    draw->AddCircleFilled(c, r * 1.02f, IM_COL32(60, 60, 62, 255), 40);
+    const float sink = down ? r * 0.08f : 0.0f;
+    const int red = lit || down ? 255 : 205;
+    draw->AddCircleFilled(ImVec2(c.x, c.y + sink), r * 0.92f, IM_COL32(red, lit || down ? 40 : 22, 24, 255), 40);
+    draw->AddCircleFilled(ImVec2(c.x - r * 0.25f, c.y - r * 0.28f + sink), r * 0.38f, IM_COL32(255, 150, 140, lit || down ? 150 : 90), 24);
+    if (lit) draw->AddCircle(c, r * 1.45f, IM_COL32(255, 60, 40, 140), 40, Theme::px(2.0f));
+    widgets::textCentered(ImVec2(pos.x, pos.y + size.y - labelH), ImVec2(pos.x + size.x, pos.y + size.y), label, Theme::px(10.5f),
+                          Theme::ink(Theme::textAlpha));
+    return tapped;
 }
 
 }  // namespace
@@ -55,10 +83,15 @@ Parameter* Tb303View::stepParam(int step, const char* field) const
     return params.find("tb303." + std::to_string(voice + 1) + ".step." + std::to_string(step + 1) + "." + field);
 }
 
+int Tb303View::model() const
+{
+    const Parameter* m = param("model");
+    return m ? std::clamp(m->intValue(), 0, 2) : Tb303::pure;
+}
+
 bool Tb303View::blackKnobs() const
 {
-    const Parameter* model = param("model");
-    return model && model->intValue() == 1;
+    return model() == Tb303::moddedOut;
 }
 
 void Tb303View::draw(ImVec2 pos, ImVec2 size)
@@ -131,18 +164,19 @@ void Tb303View::draw(ImVec2 pos, ImVec2 size)
         drawMods(body, bodySize);
 }
 
-void Tb303View::knob(int k, ImVec2 pos, ImVec2 size)
+void Tb303View::knob(int k, ImVec2 pos, ImVec2 size, const char* label, int style)
 {
     Parameter* p = param(Tb303::key(k));
     if (!p)
         return;
     float v = p->value();
     char text[24];
-    Tb303::valueText(k, v, text, sizeof text);
+    Tb303::valueText(k, v, text, sizeof text, model());
     ImGui::SetCursorScreenPos(pos);
     ImGui::PushID(k);
-    if (widgets::knob("knob", size, &v, Tb303::label(k), text, blackKnobs() ? widgets::KnobStyle::black : widgets::KnobStyle::silver,
-                      true))
+    const widgets::KnobStyle look = style >= 0 ? static_cast<widgets::KnobStyle>(style)
+                                               : blackKnobs() ? widgets::KnobStyle::black : widgets::KnobStyle::silver;
+    if (widgets::knob("knob", size, &v, label ? label : Tb303::label(k), text, look, true))
         p->set(v);
     ImGui::PopID();
 }
@@ -182,7 +216,8 @@ void Tb303View::switchButton(int k, const char* label, ImVec2 pos, ImVec2 size)
     static const char* const sweepNames[] = {"FAST", "NORM", "SLOW"};
     static const char* const threeNames[] = {"0", "1", "2"};
     static const char* const onOff[] = {"OFF", "ON"};
-    const char* const* names = k == Tb303::sweepSpeed ? sweepNames : n == 3 ? threeNames : onOff;
+    static const char* const levelNames[] = {"LOW", "MID", "HIGH"};
+    const char* const* names = k == Tb303::sweepSpeed ? sweepNames : k == Tb303::outLevel ? levelNames : n == 3 ? threeNames : onOff;
     ImGui::SetCursorScreenPos(pos);
     ImGui::PushID(500 + k);
     if (widgets::toggleSwitch("sw", size, label, names, n, &at))
@@ -194,11 +229,11 @@ void Tb303View::drawPanel(int v, ImVec2 pos, ImVec2 size)
 {
     voice = v;
     if (ImGui::IsMouseClicked(0) && ImGui::IsMouseHoveringRect(pos, ImVec2(pos.x + size.x, pos.y + size.y), false)) played = v;
-    const Parameter* model = param("model");
+    const int m = model();
+    const bool mo = m == Tb303::moddedOut, df = m == Tb303::devilFish;
     const Parameter* lookParam = param("look");
-    const bool mo = model && model->intValue() == 1;
     const bool dark = lookParam && lookParam->intValue() == 1;
-    const Look look = lookFor(mo, dark);
+    const Look look = lookFor(m, dark);
     ImDrawList* draw = ImGui::GetWindowDrawList();
     const ImVec2 end(pos.x + size.x, pos.y + size.y);
     draw->AddRectFilled(pos, end, ImGui::GetColorU32(look.panel), Theme::px(8.0f));
@@ -211,23 +246,30 @@ void Tb303View::drawPanel(int v, ImVec2 pos, ImVec2 size)
     const ImVec2 at(pos.x + pad, pos.y + pad);
     const float inner = size.x - 2.0f * pad;
 
-    // the name, as each panel prints it, then its choices and the run light
-    char title[32];
-    std::snprintf(title, sizeof title, mo ? "303-%d   MODDED OUT" : "303-%d   BASS LINE", v + 1);
-    widgets::textLeft(at, ImVec2(at.x + inner * 0.5f, at.y + headH), title, Theme::px(mo ? 18.0f : 17.0f), Theme::ink(Theme::textAlpha));
-    const float bw = Theme::px(84.0f);
-    float bx = at.x + inner - Theme::px(70.0f) - 4.0f * (bw + gap);
-    drawMidiOut(ImVec2(bx - Theme::px(266.0f), at.y + (headH - Theme::px(30.0f)) * 0.5f), Theme::px(30.0f));
-    Parameter* modelSet = param("model");
+    // the voice, which 303 it is (the sequencer is the same in all three, the engine is not),
+    // its MIDI out, LOOK, MUTE, POWER and the run light
+    char title[16];
+    std::snprintf(title, sizeof title, "303-%d", v + 1);
+    widgets::textLeft(at, ImVec2(at.x + Theme::px(50.0f), at.y + headH), title, Theme::px(16.0f), Theme::ink(Theme::textAlpha));
+    const float bw = Theme::px(72.0f);
+    float bx = at.x + inner - Theme::px(70.0f) - 3.0f * (bw + gap);
+    const float midiX = bx - Theme::px(266.0f);
+    drawMidiOut(ImVec2(midiX, at.y + (headH - Theme::px(30.0f)) * 0.5f), Theme::px(30.0f));
+    if (Parameter* modelSet = param("model")) {
+        static const int order[3] = {Tb303::pure, Tb303::devilFish, Tb303::moddedOut};
+        static const char* const names[3] = {"PURE", "DEVILFISH", "MODDEDOUT"};
+        const float mw = std::min(Theme::px(96.0f), (midiX - Theme::px(8.0f) - at.x - Theme::px(48.0f) - 2.0f * Theme::px(4.0f)) / 3.0f);
+        const float mx = midiX - Theme::px(8.0f) - 3.0f * mw - 2.0f * Theme::px(4.0f);
+        for (int i = 0; i < 3; ++i) {
+            ImGui::SetCursorScreenPos(ImVec2(mx + static_cast<float>(i) * (mw + Theme::px(4.0f)), at.y + (headH - Theme::px(30.0f)) * 0.5f));
+            ImGui::PushID(40 + i);
+            if (widgets::button("model", names[i], ImVec2(mw, Theme::px(30.0f)), m == order[i])) modelSet->set(static_cast<float>(order[i]));
+            ImGui::PopID();
+        }
+    }
     Parameter* lookSet = param("look");
     Parameter* mute = param("mute");
-    static const char* const modelNames[] = {"303", "MO"};
     static const char* const lookNames[] = {"LIGHT", "DARK"};
-    ImGui::SetCursorScreenPos(ImVec2(bx, at.y));
-    int m = mo ? 1 : 0;
-    if (modelSet && widgets::toggleSwitch("model", ImVec2(bw, headH), "MODEL", modelNames, 2, &m))
-        modelSet->set(static_cast<float>(m));
-    bx += bw + gap;
     ImGui::SetCursorScreenPos(ImVec2(bx, at.y));
     int l = dark ? 1 : 0;
     if (lookSet && widgets::toggleSwitch("look", ImVec2(bw, headH), "LOOK", lookNames, 2, &l))
@@ -255,62 +297,119 @@ void Tb303View::drawPanel(int v, ImVec2 pos, ImVec2 size)
         return;
     }
 
-    // the knobs: the 303's six, the mods' six, then volume and the mix. The TD-3-MO boxes its
-    // groups' names; the original prints them plainly.
+    // the knobs, in the order each panel has them. The 303's six; then the mods (the Devil Fish's
+    // small black knobs on its own plate, the TD-3-MO's row) - on both the 303's DECAY becomes
+    // the VCA's and NORMAL DECAY the filter's; then the output and the sequencer's SHUFFLE.
     const float groupH = Theme::px(16.0f);
     const float knobsTop = at.y + headH + gap;
-    const float kwGuess = (inner - Theme::px(36.0f)) / 17.0f;
-    const float knobsH = groupH + Theme::px(2.0f) + Theme::px(16.0f) + kwGuess + Theme::px(4.0f);   // group, name, knob
-    const int main[6] = {Tb303::tuning, Tb303::cutoff, Tb303::resonance, Tb303::envMod, Tb303::decay, Tb303::accent};
-    const int mods[7] = {Tb303::softAttack, Tb303::accentDecay, Tb303::overdrive, Tb303::filterTracking, Tb303::filterFm,
-                         Tb303::filterIn, Tb303::slideTime};
     const float groupGap = Theme::px(12.0f);
-    const float kw = (inner - 3.0f * groupGap) / 17.0f;
-    const auto group = [&](float x, float w, const char* name) {
+    const float kw = (inner - 3.0f * groupGap) / 18.0f;
+    const float knobsH = groupH + Theme::px(2.0f) + Theme::px(16.0f) + kw + Theme::px(4.0f);   // group, name, knob
+    const float swH = Theme::px(58.0f);
+    const float swY = knobsTop + knobsH + gap;
+    const ImU32 fishRed = IM_COL32(178, 34, 30, 255);
+    const auto group = [&](float x, float w, const char* name, bool red = false) {
         const ImVec2 g0(x + Theme::px(2.0f), knobsTop), g1(x + w - Theme::px(2.0f), knobsTop + groupH);
         if (mo) {
             draw->AddRectFilled(g0, g1, Theme::ink(0.85f), Theme::px(3.0f));
             widgets::textCentered(g0, g1, name, Theme::px(11.0f), ImGui::GetColorU32(look.panel));
         } else {
             draw->AddLine(ImVec2(g0.x, g1.y), ImVec2(g1.x, g1.y), Theme::ink(Theme::outlineAlpha), Theme::px(1.0f));
-            widgets::textCentered(g0, g1, name, Theme::px(10.0f), Theme::ink(Theme::labelAlpha));
+            widgets::textCentered(g0, g1, name, Theme::px(red ? 13.0f : 10.0f), red ? fishRed : Theme::ink(Theme::labelAlpha));
         }
     };
     const float ky = knobsTop + groupH + Theme::px(2.0f);
     const ImVec2 ks(kw, knobsH - groupH - Theme::px(2.0f));
     float kx = at.x;
-    group(kx, 6.0f * kw, "TONE");
-    for (int k : main) { knob(k, ImVec2(kx, ky), ks); kx += kw; }
+    const int black = static_cast<int>(widgets::KnobStyle::black), silver = static_cast<int>(widgets::KnobStyle::silver);
+    const int toneStyle = mo ? black : silver;
+    group(kx, 6.0f * kw, mo ? "TONE" : "TB-303  BASS LINE");
+    const int tone[6] = {Tb303::tuning, Tb303::cutoff, Tb303::resonance, Tb303::envMod, Tb303::decay, Tb303::accent};
+    for (int k : tone) {
+        if (k == Tb303::decay && m != Tb303::pure) knob(Tb303::ampDecay, ImVec2(kx, ky), ks, "DECAY", toneStyle);
+        else knob(k, ImVec2(kx, ky), ks, k == Tb303::resonance ? "RESO" : mo && k == Tb303::envMod ? "ENVELOPE" : nullptr, toneStyle);
+        kx += kw;
+    }
     kx += groupGap;
-    group(kx, 7.0f * kw, mo ? "MODS" : "DEVIL FISH");
-    for (int k : mods) { knob(k, ImVec2(kx, ky), ks); kx += kw; }
-    kx += groupGap;
+    if (m == Tb303::pure) {
+        // the 303's own: no more knobs. Where the mods would be, Roland's nameplate.
+        const float w = 8.0f * kw;
+        const ImVec2 p0(kx + Theme::px(6.0f), ky + Theme::px(8.0f)), p1(kx + w - Theme::px(6.0f), ky + ks.y + swH - Theme::px(4.0f));
+        draw->AddRect(p0, p1, Theme::ink(Theme::outlineAlpha), Theme::px(4.0f), Theme::px(1.0f));
+        widgets::textCentered(ImVec2(p0.x, p0.y + Theme::px(6.0f)), ImVec2(p1.x, p0.y + Theme::px(40.0f)), "Computer Controlled", Theme::px(15.0f),
+                              Theme::ink(Theme::textAlpha));
+        widgets::textCentered(ImVec2(p0.x, p0.y + Theme::px(40.0f)), ImVec2(p1.x, p0.y + Theme::px(78.0f)), "Bass Line  TB-303", Theme::px(22.0f),
+                              Theme::ink(Theme::textAlpha));
+        widgets::textCentered(ImVec2(p0.x, p1.y - Theme::px(34.0f)), ImVec2(p1.x, p1.y - Theme::px(6.0f)),
+                              "PURE  -  as Roland made it: slide 60 ms, no mods", Theme::px(11.0f), Theme::ink(Theme::labelAlpha));
+        kx += w + groupGap;
+    } else {
+        const int dfMods[8] = {Tb303::overdrive, Tb303::decay, Tb303::accentDecay, Tb303::filterTracking, Tb303::softAttack,
+                               Tb303::slideTime, Tb303::filterFm, Tb303::filterIn};
+        const int moMods[8] = {Tb303::softAttack, Tb303::decay, Tb303::accentDecay, Tb303::filterTracking, Tb303::overdrive,
+                               Tb303::slideTime, Tb303::filterFm, Tb303::filterIn};
+        const int* mods = mo ? moMods : dfMods;
+        if (df) {   // the Devil Fish's plate: lighter, from the mods to the end, over the switches too
+            const ImVec2 p0(kx - Theme::px(4.0f), knobsTop - Theme::px(3.0f)), p1(at.x + inner + Theme::px(4.0f), swY + swH + Theme::px(3.0f));
+            draw->AddRectFilled(p0, p1, dark ? IM_COL32(64, 64, 66, 255) : IM_COL32(226, 226, 224, 255), Theme::px(5.0f));
+            draw->AddRect(p0, p1, Theme::ink(Theme::outlineAlpha), Theme::px(5.0f), Theme::px(1.0f));
+        }
+        group(kx, 8.0f * kw, mo ? "MODDED OUT" : "Devil Fish", df);
+        for (int i = 0; i < 8; ++i) {
+            const int k = mods[i];
+            // the panels' names, short enough for the knobs: OVERDRIVE, NORMAL DECAY, ACCENT DECAY, SOFT ATTACK, SLIDE TIME
+            const char* name = k == Tb303::decay ? "N. DECAY" : k == Tb303::slideTime ? "SLIDE" : k == Tb303::softAttack ? "SOFT ATK"
+                             : k == Tb303::accentDecay ? "A. DECAY" : k == Tb303::overdrive ? "DRIVE" : nullptr;
+            knob(k, ImVec2(kx, ky), ks, name, black);
+            kx += kw;
+        }
+        kx += groupGap;
+    }
     group(kx, 3.0f * kw, "OUTPUT");
-    knob(Tb303::volume, ImVec2(kx, ky), ks);
+    knob(Tb303::volume, ImVec2(kx, ky), ks, nullptr, mo || df ? black : silver);
     mixKnob("level", ImVec2(kx + kw, ky), ks);
     mixKnob("pan", ImVec2(kx + 2.0f * kw, ky), ks);
     kx += 3.0f * kw + groupGap;
     group(kx, kw, "SEQ");
     knob(Tb303::shuffle, ImVec2(kx, ky), ks);
 
-    // the switches: the waveform, and the mods' switches
-    const float swY = knobsTop + knobsH + gap;
-    const float swH = Theme::px(58.0f);
-    const float sw = (inner - 7.0f * gap) / 8.0f;
-    if (Parameter* wave = param("waveform")) {
+    // the switches: the 303's WAVEFORM; the mods' switches and their red buttons
+    const float sw = (inner - 8.0f * gap) / 9.0f;
+    const auto cellAt = [&](int i) { return ImVec2(at.x + static_cast<float>(i) * (sw + gap), swY); };
+    Parameter* wave = param("waveform");
+    Parameter* oscOff = param(Tb303::key(Tb303::oscOff));
+    if (wave && mo && oscOff) {   // the TD-3-MO's: saw, off, square
+        static const char* const waveNames[] = {"SAW", "OFF", "SQUARE"};
+        int w = oscOff->boolValue() ? 1 : (wave->value() > 0.5f ? 2 : 0);
+        ImGui::SetCursorScreenPos(cellAt(0));
+        if (widgets::toggleSwitch("wave", ImVec2(sw, swH), "WAVE", waveNames, 3, &w)) {
+            oscOff->set(w == 1 ? 1.0f : 0.0f);
+            if (w != 1) wave->set(w == 2 ? 1.0f : 0.0f);
+        }
+    } else if (wave) {
         static const char* const waveNames[] = {"SAW", "SQUARE"};
         int w = wave->value() > 0.5f ? 1 : 0;
-        ImGui::SetCursorScreenPos(ImVec2(at.x, swY));
-        if (widgets::toggleSwitch("wave", ImVec2(sw, swH), "WAVE", waveNames, 2, &w))
+        ImGui::SetCursorScreenPos(cellAt(0));
+        if (widgets::toggleSwitch("wave", ImVec2(sw, swH), "WAVEFORM", waveNames, 2, &w))
             wave->set(static_cast<float>(w));
     }
-    switchButton(Tb303::sweepSpeed, "SWEEP", ImVec2(at.x + 1.0f * (sw + gap), swY), ImVec2(sw, swH));
-    switchButton(Tb303::accentSweep, "ACC SWEEP", ImVec2(at.x + 2.0f * (sw + gap), swY), ImVec2(sw, swH));
-    switchButton(Tb303::hiRes, "HI RES", ImVec2(at.x + 3.0f * (sw + gap), swY), ImVec2(sw, swH));
-    switchButton(Tb303::muffler, "MUFFLER", ImVec2(at.x + 4.0f * (sw + gap), swY), ImVec2(sw, swH));
-    switchButton(Tb303::subOsc, "SUB OSC", ImVec2(at.x + 5.0f * (sw + gap), swY), ImVec2(sw, swH));
-    switchButton(Tb303::decayRange, "DEC RANGE", ImVec2(at.x + 6.0f * (sw + gap), swY), ImVec2(sw, swH));
-    switchButton(Tb303::outLevel, "LEVEL", ImVec2(at.x + 7.0f * (sw + gap), swY), ImVec2(sw, swH));
+    if (m != Tb303::pure) {
+        int c = df ? 3 : 1;   // the Devil Fish's are on its plate
+        switchButton(Tb303::sweepSpeed, "SWEEP SPEED", cellAt(c++), ImVec2(sw, swH));
+        switchButton(Tb303::accentSweep, "ACC SWEEP", cellAt(c++), ImVec2(sw, swH));
+        switchButton(Tb303::hiRes, "HI RES", cellAt(c++), ImVec2(sw, swH));
+        switchButton(Tb303::muffler, "MUFFLER", cellAt(c++), ImVec2(sw, swH));
+        if (mo) switchButton(Tb303::outLevel, "LEVEL", cellAt(c++), ImVec2(sw, swH));
+        if (Parameter* sub = mo ? param(Tb303::key(Tb303::subOsc)) : nullptr)
+            if (redButton("sub", "SUB OSC", cellAt(c++), ImVec2(sw, swH), sub->boolValue(), nullptr))
+                sub->set(sub->boolValue() ? 0.0f : 1.0f);
+        // ACCENT: held, every note is accented (the button on the hardware is momentary too)
+        if (Parameter* hold = param(Tb303::key(Tb303::accentHold))) {
+            bool held = false;
+            redButton("acc", "ACCENT", cellAt(c++), ImVec2(sw, swH), hold->boolValue(), &held);
+            if (held != hold->boolValue()) hold->set(held ? 1.0f : 0.0f);
+        }
+    }
 
     // the pattern bar, then its sequencer or its random generator
     const float barY = swY + swH + gap;
@@ -472,24 +571,34 @@ void Tb303View::drawControls(ImVec2 pos, ImVec2 size)
 
 void Tb303View::drawMods(ImVec2 pos, ImVec2 size)
 {
-    // the mods: their knobs on top, the switches under them
+    // the mods: their knobs on top, the switches under them - those the model has
+    if (model() == Tb303::pure) {
+        widgets::textCentered(pos, ImVec2(pos.x + size.x, pos.y + size.y), "PURE: the TB-303 as Roland made it - no mods (DEVILFISH or MODDEDOUT have them)",
+                              Theme::px(16.0f), Theme::ink(Theme::labelAlpha));
+        return;
+    }
     const float rowH = (size.y - Theme::px(10.0f)) * 0.6f;
-    const int mods[8] = {Tb303::softAttack, Tb303::accentDecay, Tb303::overdrive, Tb303::filterTracking, Tb303::filterFm,
-                         Tb303::filterIn, Tb303::slideTime, Tb303::shuffle};
-    const float knobW = size.x / 8.0f;
-    for (int i = 0; i < 8; ++i)
-        knob(mods[i], ImVec2(pos.x + static_cast<float>(i) * knobW, pos.y), ImVec2(knobW, rowH));
+    const int mods[9] = {Tb303::ampDecay, Tb303::decay, Tb303::accentDecay, Tb303::softAttack, Tb303::overdrive, Tb303::filterTracking,
+                         Tb303::filterFm, Tb303::filterIn, Tb303::slideTime};
+    const char* names[9] = {"DECAY", "NORM DECAY", nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, "SLIDE TIME"};
+    const float knobW = size.x / 9.0f;
+    for (int i = 0; i < 9; ++i)
+        knob(mods[i], ImVec2(pos.x + static_cast<float>(i) * knobW, pos.y), ImVec2(knobW, rowH), names[i]);
     const float gap = Theme::px(6.0f);
     const float y = pos.y + rowH + Theme::px(10.0f);
     const float w = (size.x - 6.0f * gap) / 7.0f;
     const float h = std::min(Theme::px(52.0f), pos.y + size.y - y);
-    switchButton(Tb303::sweepSpeed, "SWEEP", ImVec2(pos.x, y), ImVec2(w, h));
-    switchButton(Tb303::accentSweep, "ACC SWEEP", ImVec2(pos.x + (w + gap), y), ImVec2(w, h));
-    switchButton(Tb303::hiRes, "HI RES", ImVec2(pos.x + 2.0f * (w + gap), y), ImVec2(w, h));
-    switchButton(Tb303::muffler, "MUFFLER", ImVec2(pos.x + 3.0f * (w + gap), y), ImVec2(w, h));
-    switchButton(Tb303::subOsc, "SUB OSC", ImVec2(pos.x + 4.0f * (w + gap), y), ImVec2(w, h));
-    switchButton(Tb303::decayRange, "DEC RANGE", ImVec2(pos.x + 5.0f * (w + gap), y), ImVec2(w, h));
-    switchButton(Tb303::outLevel, "LEVEL", ImVec2(pos.x + 6.0f * (w + gap), y), ImVec2(w, h));
+    const int switches[6] = {Tb303::sweepSpeed, Tb303::accentSweep, Tb303::hiRes, Tb303::muffler, Tb303::outLevel, Tb303::subOsc};
+    const char* labels[6] = {"SWEEP", "ACC SWEEP", "HI RES", "MUFFLER", "LEVEL", "SUB OSC"};
+    int c = 0;
+    for (int i = 0; i < 6; ++i)
+        if (Tb303::has(model(), switches[i]))
+            switchButton(switches[i], labels[i], ImVec2(pos.x + static_cast<float>(c++) * (w + gap), y), ImVec2(w, h));
+    if (Parameter* hold = param(Tb303::key(Tb303::accentHold))) {
+        bool held = false;
+        redButton("acc", "ACCENT", ImVec2(pos.x + static_cast<float>(c) * (w + gap), y), ImVec2(w, h), hold->boolValue(), &held);
+        if (held != hold->boolValue()) hold->set(held ? 1.0f : 0.0f);
+    }
 }
 
 void Tb303View::writePattern(const Tb303Pattern& pattern)
