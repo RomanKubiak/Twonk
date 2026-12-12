@@ -74,9 +74,12 @@ case "${1:-build}" in
     setup)
         host=${2:?usage: $0 setup user@host}
         if [ "${VARIANT:-}" = c2 ]; then
-            # tftpd-hpa serving /srv/tftp (read only) - what the C2's U-Boot loads at boot
+            # tftpd-hpa serving /srv/tftp (read only) - what the C2's U-Boot loads at boot. IPv4 only:
+            # on [::]:69 every transfer fails with "Address family not supported"
             ssh -t "$host" 'sudo apt-get install -y tftpd-hpa && sudo mkdir -p /srv/tftp/c2 &&
                 sudo sed -i "s|^TFTP_DIRECTORY=.*|TFTP_DIRECTORY=\"/srv/tftp\"|" /etc/default/tftpd-hpa &&
+                sudo sed -i -e "s|^TFTP_ADDRESS=.*|TFTP_ADDRESS=\"0.0.0.0:69\"|" \
+                    -e "s|^TFTP_OPTIONS=.*|TFTP_OPTIONS=\"--secure -4\"|" /etc/default/tftpd-hpa &&
                 sudo systemctl enable --now tftpd-hpa && sudo systemctl restart tftpd-hpa'
             exit 0
         fi
