@@ -101,12 +101,13 @@ int main()
         if (d) {
             std::printf("%-24s %3zu parameters, %zu pages, %s\n", d->name.c_str(), d->params.size(), d->pages.size(),
                         d->resources.count("icon") ? "icon" : "no icon");
-            // every parameter, at every end, builds something
+            // every parameter, at every end, builds something - but an action (a script parameter
+            // whose minimum is "at rest", like the XIAO's STORE) may build nothing there
             for (std::size_t p = 0; p < d->params.size(); ++p)
                 for (const int v : {d->params[p].min, d->params[p].max}) {
                     Messages m;
                     CHECK(d->messages(static_cast<int>(p), v, d->channel, m));
-                    CHECK(!m.empty());
+                    CHECK(!m.empty() || (v == d->params[p].min && d->params[p].scriptRef >= 0));
                 }
         }
     }
@@ -384,6 +385,46 @@ int main()
         host.values["lfo_sync"] = 1;
         oddy->run(oddy->onLoad, host, 0);
         CHECK(host.binds["lfo_rate"] == "lfo_division" && host.dims["sh_rate"] && host.dims["rt_rate"]);
+    } else {
+        std::printf("  %s\n", error.c_str());
+        CHECK(false);
+    }
+
+    // the XIAO synth (SAM2695, limbs/xiaosynth/firmware): GS part addresses, the firmware's own
+    // NRPNs and commands, and what the firmware reports back landing on the panel
+    if (const auto xs = ctrlr::load("../ctrlr6/xiao-synth/xiao-synth.json", error)) {
+        CHECK(xs->port == "XIAO");
+        // channel 10 is GS part 0, channel 1 part 1, channel 11 part 10 (40 1p 15: part mode)
+        CHECK((build(*xs, "rhythm", 1, 10) == Messages{{0xF0, 0x41, 0x00, 0x42, 0x12, 0x40, 0x10, 0x15, 1, 0x1A, 0xF7}}));
+        CHECK((build(*xs, "rhythm", 1, 1) == Messages{{0xF0, 0x41, 0x00, 0x42, 0x12, 0x40, 0x11, 0x15, 1, 0x19, 0xF7}}));
+        CHECK((build(*xs, "caf_amp", 100, 11) == Messages{{0xF0, 0x41, 0x00, 0x42, 0x12, 0x40, 0x2A, 0x22, 100, 0x10, 0xF7}}));
+        CHECK((build(*xs, "layer_mode", 1, 1) == Messages{{0xB0, 99, 0x70}, {0xB0, 98, 0}, {0xB0, 6, 1}}));
+        CHECK((build(*xs, "master_tune", 150, 1) == Messages{{0xF0, 0x41, 0x00, 0x42, 0x12, 0x40, 0x00, 0x00, 0, 5, 0x0F, 4, 0x28, 0xF7}}));
+        CHECK((build(*xs, "fw_store", 1, 1) == Messages{{0xF0, 0x7D, 0x58, 0x10, 0, 0xF7}}));
+        CHECK(build(*xs, "fw_store", 0, 1).empty());
+        CHECK((build(*xs, "drum_pitch", 70, 10) == Messages{{0xB9, 99, 0x18}, {0xB9, 98, 36}, {0xB9, 6, 70}}));
+        FakeHost host(*xs);
+        std::string why;
+        xs->run(xs->onLoad, host, 0, &why);
+        // a dump's pieces: an effect byte, a GS reverb time, channel 1's part mode, the part's switches
+        xs->run(xs->onNrpn, host, Bytes{0x37, 0x5F, 0x62, 0}, &why);   // echo, reverb, 2-band EQ
+        xs->run(xs->onSysex, host, Bytes{0xF0, 0x41, 0x00, 0x42, 0x12, 0x40, 0x01, 0x34, 90, 0x00, 0xF7}, &why);
+        xs->run(xs->onSysex, host, Bytes{0xF0, 0x41, 0x00, 0x42, 0x12, 0x40, 0x11, 0x15, 1, 0x00, 0xF7}, &why);
+        xs->run(xs->onSysex, host, Bytes{0xF0, 0x41, 0x00, 0x42, 0x12, 0x40, 0x12, 0x15, 0, 0x00, 0xF7}, &why);   // another part's: not this one
+        xs->run(xs->onSysex, host, Bytes{0xF0, 0x7D, 0x58, 0x04, 0, 127, 1, 0, 0xF7}, &why);
+        xs->run(xs->onNrpn, host, Bytes{0x1A, 36, 50, 0}, &why);   // the drum note shown: its level
+        if (!why.empty()) std::printf("  xiao-synth: %s\n", why.c_str());
+        CHECK(host.updated["fx_ech"] == 1 && host.updated["fx_rev"] == 1 && host.updated["fx_chr"] == 0 && host.updated["fx_eq"] == 1);
+        CHECK(host.updated["reverb_time"] == 90);
+        CHECK(host.updated["rhythm"] == 1);
+        CHECK(host.updated["bank"] == 1 && host.updated["mono"] == 1 && host.updated["porta"] == 0);
+        CHECK(host.updated["drum_level"] == 50);
+        // another drum note shows its own values; this one's come back with it
+        xs->run(xs->onParam.at("drum_note"), host, 38, &why);
+        CHECK(host.updated["drum_level"] == 127);
+        xs->run(xs->onParam.at("drum_note"), host, 36, &why);
+        CHECK(host.updated["drum_level"] == 50);
+        CHECK(why.empty());
     } else {
         std::printf("  %s\n", error.c_str());
         CHECK(false);

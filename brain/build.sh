@@ -9,6 +9,7 @@
 #                                     for the VS Code "Debug core on Pi" launch config
 #   ./build.sh install-service HOST   start the app at boot (twonk.service, restarts on crash)
 #   ./build.sh deploy-blemidi HOST    install the BLE MIDI peripheral bridge on the Pi
+#   ./build.sh install-mixer-console HOST   the mixer's serial console to the journal (crash reports)
 #   ./build.sh clean               remove build/
 #   ./build.sh shell               interactive shell in the build container
 #   ./build.sh image               (re)build the container image only
@@ -107,6 +108,13 @@ case "${1:-release}" in
         scp twonk.service "$host":/tmp/
         ssh "$host" 'sudo install -m 644 /tmp/twonk.service /etc/systemd/system/ && sudo systemctl daemon-reload \
             && pkill -x twonk; sudo systemctl enable --now twonk && systemctl --no-pager status twonk | head -5'
+        ;;
+    install-mixer-console)
+        host=${2:?usage: $0 install-mixer-console user@host}
+        scp os/etc/systemd/system/twonk-mixer-console.service "$host":/tmp/
+        ssh "$host" 'sudo install -m 644 /tmp/twonk-mixer-console.service /etc/systemd/system/ && sudo systemctl daemon-reload \
+            && sudo systemctl enable twonk-mixer-console && sudo systemctl restart twonk-mixer-console \
+            && sleep 6 && journalctl -t mixer -n 3 --no-pager'
         ;;
     deploy-blemidi)
         host=${2:?usage: $0 deploy-blemidi user@host}

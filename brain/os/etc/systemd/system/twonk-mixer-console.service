@@ -1,0 +1,18 @@
+# The mixer Teensy's USB serial console, kept open and copied to the journal (journalctl -t mixer).
+# The firmware prints its start-up lines, a status line every few seconds and, after a crash or a
+# watchdog reset, the Teensy's CrashReport (why it restarted, and where). Printing that report
+# clears it, so it is lost unless something is listening when the mixer comes back: this is what
+# listens. The firmware waits 2 s at start for a listener, so the port is looked for 5 times a
+# second. Installed by brain/build.sh install-mixer-console.
+[Unit]
+Description=twonk mixer console to the journal
+
+[Service]
+ExecStart=/bin/sh -c 'while :; do for p in /dev/serial/by-id/usb-twonk_twonk_mixer_*-if00; do [ -e "$$p" ] || continue; stty -F "$$p" raw -echo 115200 2>/dev/null && cat "$$p"; echo "(the mixer console closed)"; done; sleep 0.2; done'
+SyslogIdentifier=mixer
+Restart=always
+RestartSec=2
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

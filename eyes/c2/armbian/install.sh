@@ -28,7 +28,7 @@ if [ "${2:-}" = setup ]; then
 fi
 
 ssh "$host" 'mkdir -p zeroapp/src zeroapp/shaders && rm -f zeroapp/shaders/*.frag'
-scp -q src/main.c src/camera.h src/touch.h "$host":zeroapp/src/
+scp -q src/main.c src/camera.h src/touch.h src/hud.h "$host":zeroapp/src/
 scp -q ../shaders/*.frag "$host":zeroapp/shaders/
 scp -q armbian/zeroapp.service "$host":zeroapp/
 ssh "$host" 'cd zeroapp &&

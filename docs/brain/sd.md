@@ -79,5 +79,12 @@ EEPROM on the core currently has `BOOT_ORDER=0xf41`: USB first, then SD.
 - The Raspberry Pi OS install already ran 6.18-rt on this core, so the audio engine's threads
   behave as before.
 - To check it: `uname -v` shows `PREEMPT_RT`.
+- Interrupts run as threads at SCHED_FIFO 50, below the app's audio threads (70-80; see
+  `brain/include/Realtime.hpp`). The USB controllers' threads must sit above those, or the audio
+  threads preempt them and isochronous packets are lost. `twonk.service` raises the host
+  controller's thread (`irq/*-xhci_hcd`: every USB device) to 90, and `twonk-gadget.service`
+  raises the gadget's (`fe980000.usb`) to 85. Without the xHCI one, a linked mixer makes both it
+  and the US-16x08 stall and reopen every few seconds, video capture drops to about 1 fps and
+  usbhid keeps resetting the touch screen. To check: `ps -eo pid,cls,rtprio,comm | grep irq/`.
 - To move to another kernel branch, change the commit in `BR2_LINUX_KERNEL_CUSTOM_TARBALL_LOCATION`
   in the defconfig. The overlays follow automatically.

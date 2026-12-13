@@ -249,6 +249,15 @@ void setup()
     // a moment for the port to be opened, so the start-up lines (and why the last run ended)
     // are seen; with nobody listening it goes on after 2 s
     while (!Serial && millis() < 2000) {}
+    // why this run started, always (CrashReport only speaks when a fault handler left data: a CPU
+    // lockup, a watchdog or a power dip leave none). Read before CrashReport, which may clear it.
+    const std::uint32_t srsr = SRC_SRSR, gpr5 = SRC_GPR5;
+    Serial.printf("setup: reset cause 0x%03lX:%s%s%s%s%s\n", static_cast<unsigned long>(srsr),
+                  (srsr & 1u) ? " power-on or reset pin (a supply dip shows as this)" : "",
+                  (srsr & SRC_SRSR_LOCKUP_SYSRESETREQ) ? (gpr5 == 0x0BAD00F1 ? " reboot after a fault" : " software reset or CPU lockup") : "",
+                  (srsr & SRC_SRSR_WDOG_RST_B) ? " watchdog 1/2" : "", (srsr & SRC_SRSR_WDOG3_RST_B) ? " watchdog 3" : "",
+                  (srsr & SRC_SRSR_TEMPSENSE_RST_B) ? " temperature" : "");
+    SRC_SRSR = srsr;   // write-1-to-clear: the next run reports only its own cause
     if (CrashReport) Serial.print(CrashReport);
     Serial.println("setup: audio memory");
     // 32 strips in, 32 outputs, the TDM drivers' own, and the USB rings (a few blocks a channel each way)

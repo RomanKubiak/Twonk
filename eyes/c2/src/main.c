@@ -8,6 +8,7 @@
 //                /zero/list           ask for the shader catalog (also the 3B's keep-alive ping)
 //                /zero/shader ,s f    switch to shader file f (the old one stays if f fails)
 //                /zero/fx ,s "a b"    post effects over the shader, in this order ("" = none)
+//                /zero/hud ,f on      the stats overlay in the top-right corner (hud.h) on / off
 //   Zero -> 3B   /zero/begin ,ii      n shaders, index of the running one (-1 if none)
 //                /zero/item ,isi      index, file name, parameter count
 //                /zero/param ,iisfffs shader, param index, uniform, min, max, default, label
@@ -25,6 +26,7 @@
 //
 // Usage: zeroapp [shader.frag]   (default hex.frag in the shader dir)
 // Env:   ZEROAPP_OSC_PORT (default 8000), ZEROAPP_SHADER_DIR (default /usr/share/zeroapp)
+//        ZEROAPP_HUD=1: the stats overlay (hud.h) from the start
 //        ZEROAPP_OUTPUT: auto (default: HDMI when a monitor is on it, else composite),
 //        composite or hdmi. On the Zero both share one pixel valve, so only one shows at a
 //        time; in auto the app exits when a monitor comes or goes and zeroapp-run starts it
@@ -53,6 +55,7 @@
 
 #include "camera.h"
 #include "touch.h"
+#include "hud.h"
 
 // ---- uniforms ------------------------------------------------------------
 // Every float uniform the 3B has sent, by name. Locations are re-resolved whenever the
@@ -659,6 +662,14 @@ static void osc_handle(int fd, const unsigned char *buf, int n, const struct soc
         off += pad4(tlen + 1);
     }
 
+    if (strcmp(path, "/zero/hud") == 0) {
+        if (types[0] != 'f' || off + 4 > n) return;
+        const uint32_t v = ((uint32_t)buf[off] << 24) | ((uint32_t)buf[off + 1] << 16) | ((uint32_t)buf[off + 2] << 8) | buf[off + 3];
+        float f;
+        memcpy(&f, &v, sizeof f);
+        g_hud.on = f > 0.5f;
+        return;
+    }
     if (strcmp(path, "/zero/list") == 0) {
         send_catalog(fd, from);
         return;
@@ -706,6 +717,7 @@ static void osc_handle(int fd, const unsigned char *buf, int n, const struct soc
 static struct sockaddr_in g_peer;
 static bool g_have_peer;
 static float g_last_rx = -100.0f, g_last_hello = -100.0f, g_now;
+static unsigned g_osc_count;   // messages from the core so far (the overlay's rate)
 
 static void core_default(void) {
     char line[1024] = {0}, ip[64] = {0};
@@ -732,12 +744,19 @@ static void osc_drain(int fd) {
         g_peer = from;   // the core sends from the port it listens on
         g_have_peer = true;
         g_last_rx = g_now;
+        g_osc_count++;
         osc_handle(fd, buf, (int)n, &from);
         flen = sizeof from;
     }
 }
 
 // ---- main ----------------------------------------------------------------
+static float seconds_since(const struct timespec *t0) {
+    struct timespec n;
+    clock_gettime(CLOCK_MONOTONIC, &n);
+    return (float)(n.tv_sec - t0->tv_sec) + (float)(n.tv_nsec - t0->tv_nsec) * 1e-9f;
+}
+
 int main(int argc, char **argv) {
     const char *dir = getenv("ZEROAPP_SHADER_DIR");
     snprintf(g_dir, sizeof g_dir, "%s", dir ? dir : "/usr/share/zeroapp");
@@ -802,6 +821,7 @@ int main(int argc, char **argv) {
     if (osc < 0) fprintf(stderr, "zeroapp: OSC disabled (bind failed)\n");
     core_default();
     cam_init_gl(build_program);
+    hud_init(build_program);
     if (g_scale < 1.0f) {   // the smaller picture, and the pass that stretches it to the screen
         g_blit = build_program("precision mediump float;\nuniform sampler2D u_tex;\nuniform vec2 u_size;\n"
                                "void main() { gl_FragColor = texture2D(u_tex, gl_FragCoord.xy / u_size); }\n");
@@ -826,6 +846,7 @@ int main(int argc, char **argv) {
     float last_check = 0.0f;
     float fps_since = 0.0f;   // the frame rate, for the log every 30 s
     int fps_frames = 0;
+    float frame_start = 0.0f;   // the last frame's start, for the overlay's frame times
     while (1) {
         struct timespec now;
         clock_gettime(CLOCK_MONOTONIC, &now);
@@ -892,7 +913,12 @@ int main(int argc, char **argv) {
             glBindTexture(GL_TEXTURE_2D, g_fxprog ? g_fbo2_tex : g_fbo_tex);
             glDrawArrays(GL_TRIANGLES, 0, 3);
         }
+        if (g_hud.on) {
+            hud_update(t, g_osc_count, t - g_last_rx, pw, ph, g_current, g_chain);
+            hud_draw(d.mode.hdisplay, d.mode.vdisplay);
+        }
         eglSwapBuffers(dpy, surf);
+        const float swapped = seconds_since(&t0);
         ++fps_frames;
         if (t - fps_since >= 30.0f) {
             printf("zeroapp: %.1f fps (%dx%d)\n", fps_frames / (t - fps_since), pw, ph);
@@ -928,6 +954,9 @@ int main(int argc, char **argv) {
         }
         if (prev) gbm_surface_release_buffer(gs, prev);
         prev = bo;
+        const float flipped = seconds_since(&t0);
+        if (frame_start > 0.0f) hud_frame(t - frame_start, swapped - t, flipped - swapped);
+        frame_start = t;
     }
     return 0;
 }

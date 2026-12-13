@@ -7,7 +7,8 @@
     "manufacturer": "Seeed Studio",
     "model": "XIAO MIDI Synthesizer (SAM2695)",
     "channel": 1,
-    "programs": 128
+    "programs": 128,
+    "port": "XIAO"
   },
   "midi": {
     "parameters": [
@@ -87,8 +88,8 @@
           "OFF",
           "ON"
         ],
-        "group": "PART",
-        "script": "return {0xB0 | channel, 65, value == 1 and 127 or 0}"
+        "script": "return {0xB0 | channel, 65, value == 1 and 127 or 0}",
+        "group": "PART"
       },
       {
         "id": "sustain",
@@ -116,6 +117,41 @@
           "ON"
         ],
         "script": "return {0xB0 | channel, value == 1 and 126 or 127, 0}",
+        "group": "PART"
+      },
+      {
+        "id": "rhythm",
+        "name": "Part Mode",
+        "type": "sysex",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "options": [
+          "SOUND",
+          "DRUMS"
+        ],
+        "script": "return gs(0x40, 0x10 | part(channel), 0x15, value)",
+        "group": "PART"
+      },
+      {
+        "id": "vel_depth",
+        "name": "Velocity Depth",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "script": "return gs(0x40, 0x10 | part(channel), 0x1A, value)",
+        "group": "PART"
+      },
+      {
+        "id": "vel_offset",
+        "name": "Velocity Offset",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "script": "return gs(0x40, 0x10 | part(channel), 0x1B, value)",
         "group": "PART"
       },
       {
@@ -262,6 +298,572 @@
         "group": "TONE"
       },
       {
+        "id": "kit",
+        "name": "Drum Kit",
+        "type": "sysex",
+        "min": 0,
+        "max": 4,
+        "default": 0,
+        "options": [
+          "STANDARD",
+          "POWER",
+          "BRUSH",
+          "ORCHESTRA",
+          "CM-64"
+        ],
+        "script": "return {0xC0 | channel, KITS[value + 1]}",
+        "group": "DRUMS"
+      },
+      {
+        "id": "drum_note",
+        "name": "Drum Note",
+        "type": "sysex",
+        "min": 27,
+        "max": 87,
+        "default": 36,
+        "script": "DRUM_NOTE = value\nreturn {0xF0, 0x7D, 0x58, 0x05, channel, value, 0xF7}",
+        "display": "return noteName(value)",
+        "group": "DRUMS"
+      },
+      {
+        "id": "drum_pitch",
+        "name": "Drum Pitch",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "script": "return drumNrpn(channel, 0x18, value)",
+        "display": "return string.format('%+d st', value - 64)",
+        "group": "DRUMS"
+      },
+      {
+        "id": "drum_level",
+        "name": "Drum Level",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 127,
+        "script": "return drumNrpn(channel, 0x1A, value)",
+        "group": "DRUMS"
+      },
+      {
+        "id": "drum_pan",
+        "name": "Drum Pan",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "script": "return drumNrpn(channel, 0x1C, value)",
+        "group": "DRUMS"
+      },
+      {
+        "id": "drum_reverb",
+        "name": "Drum Reverb",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "script": "return drumNrpn(channel, 0x1D, value)",
+        "group": "DRUMS"
+      },
+      {
+        "id": "drum_chorus",
+        "name": "Drum Chorus",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 0,
+        "script": "return drumNrpn(channel, 0x1E, value)",
+        "group": "DRUMS"
+      },
+      {
+        "id": "scale_1",
+        "name": "Scale C",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "script": "return scaleTune(channel, 1, value)",
+        "display": "return string.format('%+d c', value - 64)",
+        "group": "SCALE"
+      },
+      {
+        "id": "scale_2",
+        "name": "Scale C#",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "script": "return scaleTune(channel, 2, value)",
+        "display": "return string.format('%+d c', value - 64)",
+        "group": "SCALE"
+      },
+      {
+        "id": "scale_3",
+        "name": "Scale D",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "script": "return scaleTune(channel, 3, value)",
+        "display": "return string.format('%+d c', value - 64)",
+        "group": "SCALE"
+      },
+      {
+        "id": "scale_4",
+        "name": "Scale D#",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "script": "return scaleTune(channel, 4, value)",
+        "display": "return string.format('%+d c', value - 64)",
+        "group": "SCALE"
+      },
+      {
+        "id": "scale_5",
+        "name": "Scale E",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "script": "return scaleTune(channel, 5, value)",
+        "display": "return string.format('%+d c', value - 64)",
+        "group": "SCALE"
+      },
+      {
+        "id": "scale_6",
+        "name": "Scale F",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "script": "return scaleTune(channel, 6, value)",
+        "display": "return string.format('%+d c', value - 64)",
+        "group": "SCALE"
+      },
+      {
+        "id": "scale_7",
+        "name": "Scale F#",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "script": "return scaleTune(channel, 7, value)",
+        "display": "return string.format('%+d c', value - 64)",
+        "group": "SCALE"
+      },
+      {
+        "id": "scale_8",
+        "name": "Scale G",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "script": "return scaleTune(channel, 8, value)",
+        "display": "return string.format('%+d c', value - 64)",
+        "group": "SCALE"
+      },
+      {
+        "id": "scale_9",
+        "name": "Scale G#",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "script": "return scaleTune(channel, 9, value)",
+        "display": "return string.format('%+d c', value - 64)",
+        "group": "SCALE"
+      },
+      {
+        "id": "scale_10",
+        "name": "Scale A",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "script": "return scaleTune(channel, 10, value)",
+        "display": "return string.format('%+d c', value - 64)",
+        "group": "SCALE"
+      },
+      {
+        "id": "scale_11",
+        "name": "Scale A#",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "script": "return scaleTune(channel, 11, value)",
+        "display": "return string.format('%+d c', value - 64)",
+        "group": "SCALE"
+      },
+      {
+        "id": "scale_12",
+        "name": "Scale B",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "script": "return scaleTune(channel, 12, value)",
+        "display": "return string.format('%+d c', value - 64)",
+        "group": "SCALE"
+      },
+      {
+        "id": "mod_pitch",
+        "name": "Mod Wheel Pitch",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "script": "return gs(0x40, 0x20 | part(channel), 0x00, value)",
+        "display": "return string.format('%+d st', value - 64)",
+        "group": "MOD"
+      },
+      {
+        "id": "mod_tvf",
+        "name": "Mod Wheel Cutoff",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "script": "return gs(0x40, 0x20 | part(channel), 0x01, value)",
+        "group": "MOD"
+      },
+      {
+        "id": "mod_amp",
+        "name": "Mod Wheel Amp",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "script": "return gs(0x40, 0x20 | part(channel), 0x02, value)",
+        "group": "MOD"
+      },
+      {
+        "id": "mod_rate",
+        "name": "Mod Wheel LFO Rate",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "script": "return gs(0x40, 0x20 | part(channel), 0x03, value)",
+        "group": "MOD"
+      },
+      {
+        "id": "mod_lfo_pitch",
+        "name": "Mod Wheel LFO Pitch",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 10,
+        "script": "return gs(0x40, 0x20 | part(channel), 0x04, value)",
+        "group": "MOD"
+      },
+      {
+        "id": "mod_lfo_tvf",
+        "name": "Mod Wheel LFO Cutoff",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 0,
+        "script": "return gs(0x40, 0x20 | part(channel), 0x05, value)",
+        "group": "MOD"
+      },
+      {
+        "id": "mod_lfo_amp",
+        "name": "Mod Wheel LFO Amp",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 0,
+        "script": "return gs(0x40, 0x20 | part(channel), 0x06, value)",
+        "group": "MOD"
+      },
+      {
+        "id": "bend_tvf",
+        "name": "Bend Cutoff",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "script": "return gs(0x40, 0x20 | part(channel), 0x11, value)",
+        "group": "MOD"
+      },
+      {
+        "id": "bend_amp",
+        "name": "Bend Amp",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "script": "return gs(0x40, 0x20 | part(channel), 0x12, value)",
+        "group": "MOD"
+      },
+      {
+        "id": "bend_lfo_pitch",
+        "name": "Bend LFO Pitch",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 0,
+        "script": "return gs(0x40, 0x20 | part(channel), 0x14, value)",
+        "group": "MOD"
+      },
+      {
+        "id": "bend_lfo_tvf",
+        "name": "Bend LFO Cutoff",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 0,
+        "script": "return gs(0x40, 0x20 | part(channel), 0x15, value)",
+        "group": "MOD"
+      },
+      {
+        "id": "bend_lfo_amp",
+        "name": "Bend LFO Amp",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 0,
+        "script": "return gs(0x40, 0x20 | part(channel), 0x16, value)",
+        "group": "MOD"
+      },
+      {
+        "id": "caf_pitch",
+        "name": "Aftertouch Pitch",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "script": "return gs(0x40, 0x20 | part(channel), 0x20, value)",
+        "display": "return string.format('%+d st', value - 64)",
+        "group": "MOD"
+      },
+      {
+        "id": "caf_tvf",
+        "name": "Aftertouch Cutoff",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "script": "return gs(0x40, 0x20 | part(channel), 0x21, value)",
+        "group": "MOD"
+      },
+      {
+        "id": "caf_amp",
+        "name": "Aftertouch Amp",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "script": "return gs(0x40, 0x20 | part(channel), 0x22, value)",
+        "group": "MOD"
+      },
+      {
+        "id": "caf_lfo_pitch",
+        "name": "Aftertouch LFO Pitch",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 0,
+        "script": "return gs(0x40, 0x20 | part(channel), 0x24, value)",
+        "group": "MOD"
+      },
+      {
+        "id": "caf_lfo_tvf",
+        "name": "Aftertouch LFO Cutoff",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 0,
+        "script": "return gs(0x40, 0x20 | part(channel), 0x25, value)",
+        "group": "MOD"
+      },
+      {
+        "id": "caf_lfo_amp",
+        "name": "Aftertouch LFO Amp",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 0,
+        "script": "return gs(0x40, 0x20 | part(channel), 0x26, value)",
+        "group": "MOD"
+      },
+      {
+        "id": "cc1_pitch",
+        "name": "CC1 Pitch",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "script": "return gs(0x40, 0x20 | part(channel), 0x40, value)",
+        "display": "return string.format('%+d st', value - 64)",
+        "group": "MOD"
+      },
+      {
+        "id": "cc1_tvf",
+        "name": "CC1 Cutoff",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "script": "return gs(0x40, 0x20 | part(channel), 0x41, value)",
+        "group": "MOD"
+      },
+      {
+        "id": "cc1_amp",
+        "name": "CC1 Amp",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "script": "return gs(0x40, 0x20 | part(channel), 0x42, value)",
+        "group": "MOD"
+      },
+      {
+        "id": "cc1_lfo_pitch",
+        "name": "CC1 LFO Pitch",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 0,
+        "script": "return gs(0x40, 0x20 | part(channel), 0x44, value)",
+        "group": "MOD"
+      },
+      {
+        "id": "cc1_lfo_tvf",
+        "name": "CC1 LFO Cutoff",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 0,
+        "script": "return gs(0x40, 0x20 | part(channel), 0x45, value)",
+        "group": "MOD"
+      },
+      {
+        "id": "cc1_lfo_amp",
+        "name": "CC1 LFO Amp",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 0,
+        "script": "return gs(0x40, 0x20 | part(channel), 0x46, value)",
+        "group": "MOD"
+      },
+      {
+        "id": "cc2_pitch",
+        "name": "CC2 Pitch",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "script": "return gs(0x40, 0x20 | part(channel), 0x50, value)",
+        "display": "return string.format('%+d st', value - 64)",
+        "group": "MOD"
+      },
+      {
+        "id": "cc2_tvf",
+        "name": "CC2 Cutoff",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "script": "return gs(0x40, 0x20 | part(channel), 0x51, value)",
+        "group": "MOD"
+      },
+      {
+        "id": "cc2_amp",
+        "name": "CC2 Amp",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "center": 64,
+        "script": "return gs(0x40, 0x20 | part(channel), 0x52, value)",
+        "group": "MOD"
+      },
+      {
+        "id": "cc2_lfo_pitch",
+        "name": "CC2 LFO Pitch",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 0,
+        "script": "return gs(0x40, 0x20 | part(channel), 0x54, value)",
+        "group": "MOD"
+      },
+      {
+        "id": "cc2_lfo_tvf",
+        "name": "CC2 LFO Cutoff",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 0,
+        "script": "return gs(0x40, 0x20 | part(channel), 0x55, value)",
+        "group": "MOD"
+      },
+      {
+        "id": "cc2_lfo_amp",
+        "name": "CC2 LFO Amp",
+        "type": "sysex",
+        "min": 0,
+        "max": 127,
+        "default": 0,
+        "script": "return gs(0x40, 0x20 | part(channel), 0x56, value)",
+        "group": "MOD"
+      },
+      {
+        "id": "cc1_number",
+        "name": "CC1 Number",
+        "type": "sysex",
+        "min": 0,
+        "max": 95,
+        "default": 16,
+        "script": "return gs(0x40, 0x10 | part(channel), 0x1F, value)",
+        "display": "return 'CC ' .. value",
+        "group": "MOD"
+      },
+      {
+        "id": "cc2_number",
+        "name": "CC2 Number",
+        "type": "sysex",
+        "min": 0,
+        "max": 95,
+        "default": 17,
+        "script": "return gs(0x40, 0x10 | part(channel), 0x20, value)",
+        "display": "return 'CC ' .. value",
+        "group": "MOD"
+      },
+      {
         "id": "fx_rev",
         "name": "Reverb",
         "type": "sysex",
@@ -273,6 +875,7 @@
           "ON"
         ],
         "script": "FX.rev = value; return fxBits(channel)",
+        "display": "return fxText(value, 'rev')",
         "group": "EFFECTS"
       },
       {
@@ -287,6 +890,7 @@
           "ON"
         ],
         "script": "FX.chr = value; return fxBits(channel)",
+        "display": "return fxText(value, 'chr')",
         "group": "EFFECTS"
       },
       {
@@ -301,6 +905,7 @@
           "ON"
         ],
         "script": "FX.om = value; return fxBits(channel)",
+        "display": "return fxText(value, 'om')",
         "group": "EFFECTS"
       },
       {
@@ -316,6 +921,7 @@
           "4 BAND"
         ],
         "script": "FX.eq = value; return fxBits(channel)",
+        "display": "return fxText(value, 'eq')",
         "group": "EFFECTS"
       },
       {
@@ -330,6 +936,7 @@
           "ON"
         ],
         "script": "FX.mic = value; return fxBits(channel)",
+        "display": "return fxText(value, 'mic')",
         "group": "EFFECTS"
       },
       {
@@ -344,6 +951,7 @@
           "ON"
         ],
         "script": "FX.ech = value; return fxBits(channel)",
+        "display": "return fxText(value, 'ech')",
         "group": "EFFECTS"
       },
       {
@@ -464,6 +1072,26 @@
         "max": 127,
         "default": 19,
         "script": "return gs(0x40, 0x01, 0x3E, value)",
+        "group": "EFFECTS"
+      },
+      {
+        "id": "all_reverb",
+        "name": "Reverb Send (all)",
+        "type": "nrpn",
+        "number": 7061,
+        "min": 0,
+        "max": 127,
+        "default": 64,
+        "group": "EFFECTS"
+      },
+      {
+        "id": "all_chorus",
+        "name": "Chorus Send (all)",
+        "type": "nrpn",
+        "number": 7062,
+        "min": 0,
+        "max": 127,
+        "default": 64,
         "group": "EFFECTS"
       },
       {
@@ -593,6 +1221,34 @@
         "group": "EFFECTS"
       },
       {
+        "id": "gm_post",
+        "name": "Synth Post FX",
+        "type": "sysex",
+        "min": 0,
+        "max": 1,
+        "default": 1,
+        "options": [
+          "DRY",
+          "EQ+SPATIAL"
+        ],
+        "script": "return nrpn37(channel, 0x18, value == 1 and 127 or 0)",
+        "group": "EFFECTS"
+      },
+      {
+        "id": "fx_post",
+        "name": "Rev/Cho Post FX",
+        "type": "sysex",
+        "min": 0,
+        "max": 1,
+        "default": 1,
+        "options": [
+          "DRY",
+          "EQ+SPATIAL"
+        ],
+        "script": "return nrpn37(channel, 0x1A, value == 1 and 127 or 0)",
+        "group": "EFFECTS"
+      },
+      {
         "id": "master_volume",
         "name": "Master Volume",
         "type": "nrpn",
@@ -647,6 +1303,18 @@
         "center": 64,
         "script": "return gs(0x40, 0x00, 0x05, value)",
         "display": "return string.format('%+d st', value - 64)",
+        "group": "MASTER"
+      },
+      {
+        "id": "master_tune",
+        "name": "Master Tune",
+        "type": "sysex",
+        "min": 0,
+        "max": 200,
+        "default": 100,
+        "center": 100,
+        "script": "return masterTune(value)",
+        "display": "return string.format('%+d c', value - 100)",
         "group": "MASTER"
       },
       {
@@ -714,6 +1382,241 @@
         ],
         "script": "return nrpn37(channel, 0x19, value == 1 and 127 or 0)",
         "group": "MIC IN"
+      },
+      {
+        "id": "echo_m_r",
+        "name": "Echo Main R",
+        "type": "nrpn",
+        "number": 7092,
+        "min": 0,
+        "max": 127,
+        "default": 127,
+        "group": "MIC IN"
+      },
+      {
+        "id": "echo_m_l",
+        "name": "Echo Main L",
+        "type": "nrpn",
+        "number": 7093,
+        "min": 0,
+        "max": 127,
+        "default": 127,
+        "group": "MIC IN"
+      },
+      {
+        "id": "echo_1_r",
+        "name": "Echo Tap 1 R",
+        "type": "nrpn",
+        "number": 7088,
+        "min": 0,
+        "max": 127,
+        "default": 0,
+        "group": "MIC IN"
+      },
+      {
+        "id": "echo_1_l",
+        "name": "Echo Tap 1 L",
+        "type": "nrpn",
+        "number": 7089,
+        "min": 0,
+        "max": 127,
+        "default": 0,
+        "group": "MIC IN"
+      },
+      {
+        "id": "echo_2_r",
+        "name": "Echo Tap 2 R",
+        "type": "nrpn",
+        "number": 7090,
+        "min": 0,
+        "max": 127,
+        "default": 0,
+        "group": "MIC IN"
+      },
+      {
+        "id": "echo_2_l",
+        "name": "Echo Tap 2 L",
+        "type": "nrpn",
+        "number": 7091,
+        "min": 0,
+        "max": 127,
+        "default": 0,
+        "group": "MIC IN"
+      },
+      {
+        "id": "layer_mode",
+        "name": "Layer Mode",
+        "type": "nrpn",
+        "number": 14336,
+        "min": 0,
+        "max": 3,
+        "default": 0,
+        "options": [
+          "OFF",
+          "UNISON",
+          "LAYER",
+          "SPLIT"
+        ],
+        "group": "LAYER"
+      },
+      {
+        "id": "layer_partner",
+        "name": "Layer Channel",
+        "type": "nrpn",
+        "number": 14337,
+        "min": 0,
+        "max": 15,
+        "default": 15,
+        "display": "return 'CH ' .. (value + 1)",
+        "group": "LAYER"
+      },
+      {
+        "id": "layer_program",
+        "name": "Layer Program",
+        "type": "nrpn",
+        "number": 14338,
+        "min": 0,
+        "max": 127,
+        "default": 0,
+        "display": "return tostring(value + 1)",
+        "group": "LAYER"
+      },
+      {
+        "id": "layer_detune",
+        "name": "Detune",
+        "type": "nrpn",
+        "number": 14339,
+        "min": 0,
+        "max": 64,
+        "default": 8,
+        "display": "return string.format('%d c', math.floor(value * 100 / 64 + 0.5))",
+        "group": "LAYER"
+      },
+      {
+        "id": "layer_transpose",
+        "name": "Layer Transpose",
+        "type": "nrpn",
+        "number": 14340,
+        "min": 40,
+        "max": 88,
+        "default": 64,
+        "center": 64,
+        "display": "return string.format('%+d st', value - 64)",
+        "group": "LAYER"
+      },
+      {
+        "id": "layer_level",
+        "name": "Layer Level",
+        "type": "nrpn",
+        "number": 14341,
+        "min": 0,
+        "max": 127,
+        "default": 127,
+        "group": "LAYER"
+      },
+      {
+        "id": "layer_spread",
+        "name": "Stereo Spread",
+        "type": "nrpn",
+        "number": 14342,
+        "min": 0,
+        "max": 64,
+        "default": 0,
+        "group": "LAYER"
+      },
+      {
+        "id": "layer_split",
+        "name": "Split Point",
+        "type": "nrpn",
+        "number": 14343,
+        "min": 0,
+        "max": 127,
+        "default": 60,
+        "display": "return noteName(value)",
+        "group": "LAYER"
+      },
+      {
+        "id": "vel_curve",
+        "name": "Velocity Curve",
+        "type": "nrpn",
+        "number": 14344,
+        "min": 0,
+        "max": 3,
+        "default": 0,
+        "options": [
+          "LINEAR",
+          "SOFT",
+          "HARD",
+          "FIXED"
+        ],
+        "group": "LAYER"
+      },
+      {
+        "id": "fw_read",
+        "name": "Read State",
+        "type": "sysex",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "options": [
+          "-",
+          "STATE"
+        ],
+        "script": "if value ~= 1 then return {{}} end\nreturn {0xF0, 0x7D, 0x58, 0x01, channel, 0xF7}",
+        "group": "MEMORY"
+      },
+      {
+        "id": "fw_slot",
+        "name": "Slot",
+        "type": "sysex",
+        "min": 0,
+        "max": 7,
+        "default": 0,
+        "script": "SLOT = value\nreturn {0xF0, 0x7D, 0x58, 0x06, value, 0xF7}",
+        "display": "return tostring(value + 1)",
+        "group": "MEMORY"
+      },
+      {
+        "id": "fw_store",
+        "name": "Store Slot",
+        "type": "sysex",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "options": [
+          "-",
+          "SLOT"
+        ],
+        "script": "if value ~= 1 then return {{}} end\nreturn {0xF0, 0x7D, 0x58, 0x10, SLOT, 0xF7}",
+        "group": "MEMORY"
+      },
+      {
+        "id": "fw_recall",
+        "name": "Recall Slot",
+        "type": "sysex",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "options": [
+          "-",
+          "SLOT"
+        ],
+        "script": "if value ~= 1 then return {{}} end\nreturn {0xF0, 0x7D, 0x58, 0x11, SLOT, 0xF7}",
+        "group": "MEMORY"
+      },
+      {
+        "id": "fw_init",
+        "name": "Init All",
+        "type": "sysex",
+        "min": 0,
+        "max": 1,
+        "default": 0,
+        "options": [
+          "-",
+          "ALL"
+        ],
+        "script": "if value ~= 1 then return {{}} end\nreturn {0xF0, 0x7D, 0x58, 0x12, 0xF7}",
+        "group": "MEMORY"
       }
     ]
   },
@@ -849,6 +1752,26 @@
                 ]
               },
               {
+                "title": "VELOCITY",
+                "controls": [
+                  {
+                    "param": "vel_depth",
+                    "label": "DEPTH",
+                    "style": "green"
+                  },
+                  {
+                    "param": "vel_offset",
+                    "label": "OFFSET",
+                    "style": "green"
+                  },
+                  {
+                    "param": "vel_curve",
+                    "label": "CURVE",
+                    "style": "black"
+                  }
+                ]
+              },
+              {
                 "title": "FILTER",
                 "controls": [
                   {
@@ -940,6 +1863,11 @@
                     "param": "reverb_feedback",
                     "label": "DLY FB",
                     "style": "brown"
+                  },
+                  {
+                    "param": "all_reverb",
+                    "label": "ALL SEND",
+                    "style": "brown"
                   }
                 ]
               },
@@ -960,6 +1888,11 @@
                   {
                     "param": "chorus_level",
                     "label": "LEVEL",
+                    "style": "blue"
+                  },
+                  {
+                    "param": "all_chorus",
+                    "label": "ALL SEND",
                     "style": "blue"
                   }
                 ]
@@ -1011,6 +1944,23 @@
                   {
                     "param": "spatial_input",
                     "label": "INPUT",
+                    "style": "dark",
+                    "widget": "switch"
+                  }
+                ]
+              },
+              {
+                "title": "ROUTING",
+                "controls": [
+                  {
+                    "param": "gm_post",
+                    "label": "SYNTH",
+                    "style": "dark",
+                    "widget": "switch"
+                  },
+                  {
+                    "param": "fx_post",
+                    "label": "REV/CHO",
                     "style": "dark",
                     "widget": "switch"
                   }
@@ -1108,6 +2058,11 @@
                     "param": "key_shift",
                     "label": "TRANSPOSE",
                     "style": "white"
+                  },
+                  {
+                    "param": "master_tune",
+                    "label": "TUNE",
+                    "style": "white"
                   }
                 ]
               },
@@ -1161,6 +2116,150 @@
                     "param": "echo_feedback",
                     "label": "FDBK",
                     "style": "brown"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "LAYER / DRUMS",
+            "width": 1.0,
+            "ink": "#e8f1ea",
+            "background": "#13201a",
+            "accent": "#7bc043",
+            "groups": [
+              {
+                "title": "LAYER",
+                "controls": [
+                  {
+                    "param": "layer_mode",
+                    "label": "MODE",
+                    "style": "black"
+                  },
+                  {
+                    "param": "layer_partner",
+                    "label": "CHANNEL",
+                    "style": "black"
+                  },
+                  {
+                    "param": "layer_program",
+                    "label": "PROGRAM",
+                    "style": "black"
+                  },
+                  {
+                    "param": "layer_split",
+                    "label": "SPLIT",
+                    "style": "white"
+                  }
+                ]
+              },
+              {
+                "title": "BLEND",
+                "controls": [
+                  {
+                    "param": "layer_detune",
+                    "label": "DETUNE",
+                    "style": "blue"
+                  },
+                  {
+                    "param": "layer_transpose",
+                    "label": "TRANSPOSE",
+                    "style": "white"
+                  },
+                  {
+                    "param": "layer_level",
+                    "label": "LEVEL",
+                    "style": "silver"
+                  },
+                  {
+                    "param": "layer_spread",
+                    "label": "SPREAD",
+                    "style": "green"
+                  }
+                ]
+              },
+              {
+                "title": "KIT",
+                "controls": [
+                  {
+                    "param": "rhythm",
+                    "label": "MODE",
+                    "style": "dark",
+                    "widget": "switch"
+                  },
+                  {
+                    "param": "kit",
+                    "label": "KIT",
+                    "style": "black"
+                  }
+                ]
+              },
+              {
+                "title": "INSTRUMENT",
+                "controls": [
+                  {
+                    "param": "drum_note",
+                    "label": "NOTE",
+                    "style": "black"
+                  },
+                  {
+                    "param": "drum_pitch",
+                    "label": "PITCH",
+                    "style": "white"
+                  },
+                  {
+                    "param": "drum_level",
+                    "label": "LEVEL",
+                    "style": "silver"
+                  },
+                  {
+                    "param": "drum_pan",
+                    "label": "PAN",
+                    "style": "white"
+                  },
+                  {
+                    "param": "drum_reverb",
+                    "label": "REVERB",
+                    "style": "brown"
+                  },
+                  {
+                    "param": "drum_chorus",
+                    "label": "CHORUS",
+                    "style": "brown"
+                  }
+                ]
+              },
+              {
+                "title": "MEMORY",
+                "controls": [
+                  {
+                    "param": "fw_read",
+                    "label": "READ",
+                    "style": "dark",
+                    "widget": "switch"
+                  },
+                  {
+                    "param": "fw_slot",
+                    "label": "SLOT",
+                    "style": "black"
+                  },
+                  {
+                    "param": "fw_store",
+                    "label": "STORE",
+                    "style": "dark",
+                    "widget": "switch"
+                  },
+                  {
+                    "param": "fw_recall",
+                    "label": "RECALL",
+                    "style": "dark",
+                    "widget": "switch"
+                  },
+                  {
+                    "param": "fw_init",
+                    "label": "INIT",
+                    "style": "dark",
+                    "widget": "switch"
                   }
                 ]
               }
@@ -1241,7 +2340,7 @@
           },
           {
             "title": "TUNE / SENDS",
-            "width": 0.8,
+            "width": 1.0,
             "ink": "#e8f1ea",
             "background": "#13201a",
             "accent": "#7bc043",
@@ -1278,6 +2377,26 @@
                     "param": "chorus_send",
                     "label": "CHORUS",
                     "style": "brown"
+                  }
+                ]
+              },
+              {
+                "title": "VELOCITY",
+                "controls": [
+                  {
+                    "param": "vel_depth",
+                    "label": "DEPTH",
+                    "style": "green"
+                  },
+                  {
+                    "param": "vel_offset",
+                    "label": "OFFSET",
+                    "style": "green"
+                  },
+                  {
+                    "param": "vel_curve",
+                    "label": "CURVE",
+                    "style": "black"
                   }
                 ]
               }
@@ -1364,6 +2483,358 @@
         ]
       },
       {
+        "name": "MOD",
+        "panels": [
+          {
+            "title": "MOD WHEEL / BEND",
+            "width": 1.0,
+            "ink": "#e8f1ea",
+            "background": "#13201a",
+            "accent": "#7bc043",
+            "groups": [
+              {
+                "title": "MOD WHEEL",
+                "controls": [
+                  {
+                    "param": "mod_pitch",
+                    "label": "PITCH",
+                    "style": "blue"
+                  },
+                  {
+                    "param": "mod_tvf",
+                    "label": "CUTOFF",
+                    "style": "blue"
+                  },
+                  {
+                    "param": "mod_amp",
+                    "label": "AMP",
+                    "style": "blue"
+                  },
+                  {
+                    "param": "mod_rate",
+                    "label": "LFO RATE",
+                    "style": "blue"
+                  },
+                  {
+                    "param": "mod_lfo_pitch",
+                    "label": "VIBRATO",
+                    "style": "blue"
+                  },
+                  {
+                    "param": "mod_lfo_tvf",
+                    "label": "WAH",
+                    "style": "blue"
+                  },
+                  {
+                    "param": "mod_lfo_amp",
+                    "label": "TREMOLO",
+                    "style": "blue"
+                  }
+                ]
+              },
+              {
+                "title": "BEND",
+                "controls": [
+                  {
+                    "param": "bend_tvf",
+                    "label": "CUTOFF",
+                    "style": "white"
+                  },
+                  {
+                    "param": "bend_amp",
+                    "label": "AMP",
+                    "style": "white"
+                  },
+                  {
+                    "param": "bend_lfo_pitch",
+                    "label": "VIBRATO",
+                    "style": "white"
+                  },
+                  {
+                    "param": "bend_lfo_tvf",
+                    "label": "WAH",
+                    "style": "white"
+                  },
+                  {
+                    "param": "bend_lfo_amp",
+                    "label": "TREMOLO",
+                    "style": "white"
+                  }
+                ]
+              },
+              {
+                "title": "AFTERTOUCH",
+                "controls": [
+                  {
+                    "param": "caf_pitch",
+                    "label": "PITCH",
+                    "style": "red"
+                  },
+                  {
+                    "param": "caf_tvf",
+                    "label": "CUTOFF",
+                    "style": "red"
+                  },
+                  {
+                    "param": "caf_amp",
+                    "label": "AMP",
+                    "style": "red"
+                  },
+                  {
+                    "param": "caf_lfo_pitch",
+                    "label": "VIBRATO",
+                    "style": "red"
+                  },
+                  {
+                    "param": "caf_lfo_tvf",
+                    "label": "WAH",
+                    "style": "red"
+                  },
+                  {
+                    "param": "caf_lfo_amp",
+                    "label": "TREMOLO",
+                    "style": "red"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "ASSIGNABLE",
+            "width": 1.0,
+            "ink": "#e8f1ea",
+            "background": "#13201a",
+            "accent": "#7bc043",
+            "groups": [
+              {
+                "title": "CC1",
+                "controls": [
+                  {
+                    "param": "cc1_number",
+                    "label": "CC#",
+                    "style": "black"
+                  },
+                  {
+                    "param": "cc1_pitch",
+                    "label": "PITCH",
+                    "style": "green"
+                  },
+                  {
+                    "param": "cc1_tvf",
+                    "label": "CUTOFF",
+                    "style": "green"
+                  },
+                  {
+                    "param": "cc1_amp",
+                    "label": "AMP",
+                    "style": "green"
+                  },
+                  {
+                    "param": "cc1_lfo_pitch",
+                    "label": "VIBRATO",
+                    "style": "green"
+                  },
+                  {
+                    "param": "cc1_lfo_tvf",
+                    "label": "WAH",
+                    "style": "green"
+                  },
+                  {
+                    "param": "cc1_lfo_amp",
+                    "label": "TREMOLO",
+                    "style": "green"
+                  }
+                ]
+              },
+              {
+                "title": "CC2",
+                "controls": [
+                  {
+                    "param": "cc2_number",
+                    "label": "CC#",
+                    "style": "black"
+                  },
+                  {
+                    "param": "cc2_pitch",
+                    "label": "PITCH",
+                    "style": "green"
+                  },
+                  {
+                    "param": "cc2_tvf",
+                    "label": "CUTOFF",
+                    "style": "green"
+                  },
+                  {
+                    "param": "cc2_amp",
+                    "label": "AMP",
+                    "style": "green"
+                  },
+                  {
+                    "param": "cc2_lfo_pitch",
+                    "label": "VIBRATO",
+                    "style": "green"
+                  },
+                  {
+                    "param": "cc2_lfo_tvf",
+                    "label": "WAH",
+                    "style": "green"
+                  },
+                  {
+                    "param": "cc2_lfo_amp",
+                    "label": "TREMOLO",
+                    "style": "green"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "DRUMS",
+        "panels": [
+          {
+            "title": "DRUMS",
+            "width": 1.0,
+            "ink": "#e8f1ea",
+            "background": "#13201a",
+            "accent": "#7bc043",
+            "groups": [
+              {
+                "title": "KIT",
+                "controls": [
+                  {
+                    "param": "rhythm",
+                    "label": "MODE",
+                    "style": "dark",
+                    "widget": "switch"
+                  },
+                  {
+                    "param": "kit",
+                    "label": "KIT",
+                    "style": "black"
+                  }
+                ]
+              },
+              {
+                "title": "INSTRUMENT",
+                "controls": [
+                  {
+                    "param": "drum_note",
+                    "label": "NOTE",
+                    "style": "black"
+                  },
+                  {
+                    "param": "drum_pitch",
+                    "label": "PITCH",
+                    "style": "white"
+                  },
+                  {
+                    "param": "drum_level",
+                    "label": "LEVEL",
+                    "style": "silver"
+                  },
+                  {
+                    "param": "drum_pan",
+                    "label": "PAN",
+                    "style": "white"
+                  },
+                  {
+                    "param": "drum_reverb",
+                    "label": "REVERB",
+                    "style": "brown"
+                  },
+                  {
+                    "param": "drum_chorus",
+                    "label": "CHORUS",
+                    "style": "brown"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "SCALE",
+        "panels": [
+          {
+            "title": "SCALE TUNING",
+            "width": 1.0,
+            "ink": "#e8f1ea",
+            "background": "#13201a",
+            "accent": "#7bc043",
+            "groups": [
+              {
+                "title": "SCALE",
+                "controls": [
+                  {
+                    "param": "scale_1",
+                    "label": "C",
+                    "style": "white"
+                  },
+                  {
+                    "param": "scale_2",
+                    "label": "C#",
+                    "style": "white"
+                  },
+                  {
+                    "param": "scale_3",
+                    "label": "D",
+                    "style": "white"
+                  },
+                  {
+                    "param": "scale_4",
+                    "label": "D#",
+                    "style": "white"
+                  },
+                  {
+                    "param": "scale_5",
+                    "label": "E",
+                    "style": "white"
+                  },
+                  {
+                    "param": "scale_6",
+                    "label": "F",
+                    "style": "white"
+                  },
+                  {
+                    "param": "scale_7",
+                    "label": "F#",
+                    "style": "white"
+                  },
+                  {
+                    "param": "scale_8",
+                    "label": "G",
+                    "style": "white"
+                  },
+                  {
+                    "param": "scale_9",
+                    "label": "G#",
+                    "style": "white"
+                  },
+                  {
+                    "param": "scale_10",
+                    "label": "A",
+                    "style": "white"
+                  },
+                  {
+                    "param": "scale_11",
+                    "label": "A#",
+                    "style": "white"
+                  },
+                  {
+                    "param": "scale_12",
+                    "label": "B",
+                    "style": "white"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
         "name": "FX",
         "panels": [
           {
@@ -1401,6 +2872,11 @@
                     "param": "reverb_feedback",
                     "label": "DLY FB",
                     "style": "brown"
+                  },
+                  {
+                    "param": "all_reverb",
+                    "label": "ALL SEND",
+                    "style": "brown"
                   }
                 ]
               }
@@ -1430,6 +2906,11 @@
                   {
                     "param": "chorus_level",
                     "label": "LEVEL",
+                    "style": "blue"
+                  },
+                  {
+                    "param": "all_chorus",
+                    "label": "ALL SEND",
                     "style": "blue"
                   }
                 ]
@@ -1570,6 +3051,11 @@
                     "param": "key_shift",
                     "label": "TRANSPOSE",
                     "style": "white"
+                  },
+                  {
+                    "param": "master_tune",
+                    "label": "TUNE",
+                    "style": "white"
                   }
                 ]
               }
@@ -1604,6 +3090,23 @@
                   {
                     "param": "spatial_input",
                     "label": "INPUT",
+                    "style": "dark",
+                    "widget": "switch"
+                  }
+                ]
+              },
+              {
+                "title": "ROUTING",
+                "controls": [
+                  {
+                    "param": "gm_post",
+                    "label": "SYNTH",
+                    "style": "dark",
+                    "widget": "switch"
+                  },
+                  {
+                    "param": "fx_post",
+                    "label": "REV/CHO",
                     "style": "dark",
                     "widget": "switch"
                   }
@@ -1677,6 +3180,157 @@
                 ]
               }
             ]
+          },
+          {
+            "title": "ECHO TAPS",
+            "width": 0.8,
+            "ink": "#e8f1ea",
+            "background": "#13201a",
+            "accent": "#7bc043",
+            "groups": [
+              {
+                "title": "TAPS",
+                "controls": [
+                  {
+                    "param": "echo_1_l",
+                    "label": "1 L",
+                    "style": "white"
+                  },
+                  {
+                    "param": "echo_1_r",
+                    "label": "1 R",
+                    "style": "white"
+                  },
+                  {
+                    "param": "echo_m_l",
+                    "label": "MAIN L",
+                    "style": "white"
+                  },
+                  {
+                    "param": "echo_m_r",
+                    "label": "MAIN R",
+                    "style": "white"
+                  },
+                  {
+                    "param": "echo_2_l",
+                    "label": "2 L",
+                    "style": "white"
+                  },
+                  {
+                    "param": "echo_2_r",
+                    "label": "2 R",
+                    "style": "white"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "LAYER",
+        "panels": [
+          {
+            "title": "LAYER",
+            "width": 1.2,
+            "ink": "#e8f1ea",
+            "background": "#13201a",
+            "accent": "#7bc043",
+            "groups": [
+              {
+                "title": "LAYER",
+                "controls": [
+                  {
+                    "param": "layer_mode",
+                    "label": "MODE",
+                    "style": "black"
+                  },
+                  {
+                    "param": "layer_partner",
+                    "label": "CHANNEL",
+                    "style": "black"
+                  },
+                  {
+                    "param": "layer_program",
+                    "label": "PROGRAM",
+                    "style": "black"
+                  },
+                  {
+                    "param": "layer_split",
+                    "label": "SPLIT",
+                    "style": "white"
+                  }
+                ]
+              },
+              {
+                "title": "BLEND",
+                "controls": [
+                  {
+                    "param": "layer_detune",
+                    "label": "DETUNE",
+                    "style": "blue"
+                  },
+                  {
+                    "param": "layer_transpose",
+                    "label": "TRANSPOSE",
+                    "style": "white"
+                  },
+                  {
+                    "param": "layer_level",
+                    "label": "LEVEL",
+                    "style": "silver"
+                  },
+                  {
+                    "param": "layer_spread",
+                    "label": "SPREAD",
+                    "style": "green"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "title": "MEMORY",
+            "width": 0.8,
+            "ink": "#e8f1ea",
+            "background": "#13201a",
+            "accent": "#7bc043",
+            "groups": [
+              {
+                "title": "MEMORY",
+                "controls": [
+                  {
+                    "param": "fw_read",
+                    "label": "READ",
+                    "style": "dark",
+                    "widget": "switch"
+                  },
+                  {
+                    "param": "fw_slot",
+                    "label": "SLOT",
+                    "style": "black"
+                  },
+                  {
+                    "param": "fw_store",
+                    "label": "STORE",
+                    "style": "dark",
+                    "widget": "switch"
+                  },
+                  {
+                    "param": "fw_recall",
+                    "label": "RECALL",
+                    "style": "dark",
+                    "widget": "switch"
+                  },
+                  {
+                    "param": "fw_init",
+                    "label": "INIT",
+                    "style": "dark",
+                    "widget": "switch"
+                  }
+                ]
+              }
+            ]
           }
         ]
       }
@@ -1737,9 +3391,73 @@
         "echo_feedback": 80
       },
       "whole": false
+    },
+    {
+      "name": "SUPERSAW",
+      "program": 81,
+      "values": {
+        "layer_mode": 1,
+        "layer_detune": 24,
+        "layer_spread": 40,
+        "cutoff": 76,
+        "chorus_send": 50,
+        "reverb_send": 40
+      },
+      "whole": false
+    },
+    {
+      "name": "PIANO + STRINGS",
+      "program": 0,
+      "values": {
+        "layer_mode": 2,
+        "layer_program": 48,
+        "layer_level": 80,
+        "layer_spread": 20,
+        "vel_curve": 1
+      },
+      "whole": false
+    },
+    {
+      "name": "BASS | PIANO",
+      "program": 0,
+      "values": {
+        "layer_mode": 3,
+        "layer_program": 33,
+        "layer_split": 55,
+        "layer_transpose": 52
+      },
+      "whole": false
+    },
+    {
+      "name": "AFTERTOUCH SWELL",
+      "values": {
+        "caf_amp": 96,
+        "caf_lfo_pitch": 30,
+        "mod_lfo_pitch": 40
+      },
+      "whole": false
+    },
+    {
+      "name": "ARABIC MAQAM",
+      "values": {
+        "scale_5": 50,
+        "scale_12": 50
+      },
+      "whole": false
     }
   ],
   "hooks": {
-    "lib": "-- GS SysEx (Roland address, checksum; the chip ignores the checksum but others will not)\nfunction gs(a1, a2, a3, v)\n  local sum = (a1 + a2 + a3 + v) % 128\n  return {0xF0, 0x41, 0x00, 0x42, 0x12, a1, a2, a3, v & 0x7F, (128 - sum) % 128, 0xF7}\nend\n-- a Dream NRPN 37xxh\nfunction nrpn37(channel, lsb, v)\n  local st = 0xB0 | channel\n  return {{st, 99, 0x37}, {st, 98, lsb}, {st, 6, v & 0x7F}}\nend\n-- NRPN 375Fh switches every effect at once: one byte of bits, shared by all channels (one chip),\n-- so each switch keeps its bit here and sends the whole byte. Power-up: 3Bh.\nFX = {rev = 1, chr = 1, om = 1, eq = 2, mic = 0, ech = 0}\nfunction fxBits(channel)\n  local eq = FX.eq == 2 and 3 or (FX.eq == 1 and 2 or 0)\n  local bits = (FX.ech << 6) | (FX.rev << 5) | (FX.chr << 4) | (FX.om << 3) | (FX.mic << 2) | eq\n  return nrpn37(channel, 0x5F, bits)\nend\nfunction hz(f)\n  if f >= 1000 then return string.format('%.1f kHz', f / 1000) end\n  return string.format('%d Hz', math.floor(f + 0.5))\nend"
+    "lib": "-- GS SysEx (Roland address, checksum; the chip ignores the checksum but others will not)\nfunction gsn(a1, a2, a3, data)\n  local m = {0xF0, 0x41, 0x00, 0x42, 0x12, a1, a2, a3}\n  local sum = a1 + a2 + a3\n  for _, v in ipairs(data) do m[#m + 1] = v & 0x7F; sum = sum + (v & 0x7F) end\n  m[#m + 1] = (128 - sum % 128) % 128\n  m[#m + 1] = 0xF7\n  return m\nend\nfunction gs(a1, a2, a3, v) return gsn(a1, a2, a3, {v}) end\n-- a channel's GS part: part 0 is channel 10, the drums; then channels 1-9, then 11-16\nfunction part(channel)\n  if channel == 9 then return 0 elseif channel < 9 then return channel + 1 end\n  return channel\nend\n-- a Dream NRPN 37xxh\nfunction nrpn37(channel, lsb, v)\n  local st = 0xB0 | channel\n  return {{st, 99, 0x37}, {st, 98, lsb}, {st, 6, v & 0x7F}}\nend\n-- NRPN 375Fh switches every effect at once: one byte of bits, shared by all channels (one chip),\n-- so each switch keeps its bit here and sends the whole byte. Each effect costs voices (datasheet 5).\nFX = {rev = 1, chr = 1, om = 1, eq = 2, mic = 0, ech = 0}\nfunction fxBits(channel)\n  local eq = FX.eq == 2 and 3 or (FX.eq == 1 and 2 or 0)\n  local bits = (FX.ech << 6) | (FX.rev << 5) | (FX.chr << 4) | (FX.om << 3) | (FX.mic << 2) | eq\n  return nrpn37(channel, 0x5F, bits)\nend\nfunction voices()\n  local v = 64 - 13 * FX.rev - 3 * FX.chr - FX.om - FX.mic - 3 * FX.ech\n  if FX.eq == 1 then v = v - 4 elseif FX.eq == 2 then v = v - 8 end\n  return v\nend\nlocal FX_NAMES = {rev = {'OFF', 'ON'}, chr = {'OFF', 'ON'}, om = {'OFF', 'ON'}, eq = {'OFF', '2 BAND', '4 BAND'}, mic = {'OFF', 'ON'}, ech = {'OFF', 'ON'}}\nfunction fxText(value, key) return FX_NAMES[key][value + 1] .. string.format(' (%d V)', voices()) end\nfunction hz(f)\n  if f >= 1000 then return string.format('%.1f kHz', f / 1000) end\n  return string.format('%d Hz', math.floor(f + 0.5))\nend\nlocal NOTE_NAMES = {'C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'}\nfunction noteName(v) return NOTE_NAMES[v % 12 + 1] .. (v // 12 - 1) end\n-- drums: the instrument being edited, and what was set for each (to show it again)\nKITS = {0, 16, 40, 48, 127}\nDRUM_NOTE = 36\nDRUM = {}\nDRUM_IDS = {[0x18] = 'drum_pitch', [0x1A] = 'drum_level', [0x1C] = 'drum_pan', [0x1D] = 'drum_reverb', [0x1E] = 'drum_chorus'}\nDRUM_DEFAULT = {[0x18] = 64, [0x1A] = 127, [0x1C] = 64, [0x1D] = 64, [0x1E] = 0}\nfunction drumNrpn(channel, msb, v)\n  DRUM[DRUM_NOTE] = DRUM[DRUM_NOTE] or {}\n  DRUM[DRUM_NOTE][msb] = v\n  local st = 0xB0 | channel\n  return {{st, 99, msb}, {st, 98, DRUM_NOTE}, {st, 6, v & 0x7F}}\nend\nfunction showDrum()\n  local d = DRUM[DRUM_NOTE] or {}\n  for msb, id in pairs(DRUM_IDS) do param.update(id, d[msb] or DRUM_DEFAULT[msb]) end\nend\n-- scale tuning: all twelve go in one message\nSCALE = {64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64, 64}\nfunction scaleTune(channel, i, v)\n  SCALE[i] = v\n  return gsn(0x40, 0x10 | part(channel), 0x40, SCALE)\nend\n-- master tune: -100.0 to +100.0 cents as four nibbles around 0400h (0.1 cent each)\nfunction masterTune(v)\n  local d = 0x400 + (v - 100) * 10\n  return gsn(0x40, 0x00, 0x00, {(d >> 12) & 15, (d >> 8) & 15, (d >> 4) & 15, d & 15})\nend\nSLOT = 0\n-- what the firmware reports back (its dump, F0 7D 58 ...): GS addresses -> parameters\nGS_GLOBAL = {['64:1:51'] = 'reverb_level', ['64:1:52'] = 'reverb_time', ['64:1:53'] = 'reverb_feedback', ['64:1:58'] = 'chorus_level', ['64:1:59'] = 'chorus_feedback', ['64:1:60'] = 'chorus_delay', ['64:1:61'] = 'chorus_rate', ['64:1:62'] = 'chorus_depth', ['64:0:5'] = 'key_shift'}\nGS_PART = {['16:21'] = 'rhythm', ['16:26'] = 'vel_depth', ['16:27'] = 'vel_offset', ['32:0'] = 'mod_pitch', ['32:1'] = 'mod_tvf', ['32:2'] = 'mod_amp', ['32:3'] = 'mod_rate', ['32:4'] = 'mod_lfo_pitch', ['32:5'] = 'mod_lfo_tvf', ['32:6'] = 'mod_lfo_amp', ['32:17'] = 'bend_tvf', ['32:18'] = 'bend_amp', ['32:20'] = 'bend_lfo_pitch', ['32:21'] = 'bend_lfo_tvf', ['32:22'] = 'bend_lfo_amp', ['32:32'] = 'caf_pitch', ['32:33'] = 'caf_tvf', ['32:34'] = 'caf_amp', ['32:36'] = 'caf_lfo_pitch', ['32:37'] = 'caf_lfo_tvf', ['32:38'] = 'caf_lfo_amp', ['32:64'] = 'cc1_pitch', ['32:65'] = 'cc1_tvf', ['32:66'] = 'cc1_amp', ['32:68'] = 'cc1_lfo_pitch', ['32:69'] = 'cc1_lfo_tvf', ['32:70'] = 'cc1_lfo_amp', ['32:80'] = 'cc2_pitch', ['32:81'] = 'cc2_tvf', ['32:82'] = 'cc2_amp', ['32:84'] = 'cc2_lfo_pitch', ['32:85'] = 'cc2_lfo_tvf', ['32:86'] = 'cc2_lfo_amp', ['16:31'] = 'cc1_number', ['16:32'] = 'cc2_number'}\nfunction gsIn(b)\n  local a1, a2, a3 = b[6], b[7], b[8]\n  local n = #b - 10\n  if a1 ~= 0x40 or n < 1 then return end\n  if a2 == 0x00 and a3 == 0x00 and n == 4 then\n    local d = (b[9] << 12) | (b[10] << 8) | (b[11] << 4) | b[12]\n    param.update('master_tune', math.floor((d - 0x400) / 10 + 100.5))\n    return\n  end\n  local id = GS_GLOBAL[a1 .. ':' .. a2 .. ':' .. a3]\n  if id then param.update(id, b[9]) return end\n  local block, p = a2 & 0xF0, a2 & 0x0F\n  if (block ~= 0x10 and block ~= 0x20) or p ~= part(ui.channel() - 1) then return end\n  if block == 0x10 and a3 == 0x40 and n == 12 then\n    for i = 1, 12 do SCALE[i] = b[8 + i]; param.update('scale_' .. i, b[8 + i]) end\n    return\n  end\n  id = GS_PART[block .. ':' .. a3]\n  if id then param.update(id, b[9]) end\nend\n",
+    "onLoad": "DRUM_NOTE = param.get('drum_note')\nSLOT = param.get('fw_slot')\nfor i = 1, 12 do SCALE[i] = param.get('scale_' .. i) end\nFX = {rev = param.get('fx_rev'), chr = param.get('fx_chr'), om = param.get('fx_om'), eq = param.get('fx_eq'), mic = param.get('fx_mic'), ech = param.get('fx_ech')}\nshowDrum()",
+    "onSysex": "local b = bytes\nif b[2] == 0x7D and b[3] == 0x58 then\n  if b[4] == 0x04 and #b >= 9 and b[5] == ui.channel() - 1 then\n    param.update('bank', b[6] >= 64 and 1 or 0)\n    param.update('mono', b[7])\n    param.update('porta', b[8])\n  end\n  return\nend\nif b[2] == 0x41 and b[4] == 0x42 and b[5] == 0x12 and #b >= 11 then gsIn(b) end",
+    "onNrpn": "local msb, lsb, v = bytes[1], bytes[2], bytes[3]\nif msb == 0x37 then\n  if lsb == 0x5F then\n    FX = {ech = (v >> 6) & 1, rev = (v >> 5) & 1, chr = (v >> 4) & 1, om = (v >> 3) & 1, mic = (v >> 2) & 1,\n          eq = (v & 3) == 3 and 2 or ((v & 3) == 2 and 1 or 0)}\n    for k, x in pairs(FX) do param.update('fx_' .. k, x) end\n  else\n    local sw = ({[0x13] = 'clip', [0x19] = 'mic_post', [0x2D] = 'spatial_input', [0x18] = 'gm_post', [0x1A] = 'fx_post'})[lsb]\n    if sw then param.update(sw, v >= 64 and 1 or 0) end\n  end\nelseif DRUM_IDS[msb] then\n  DRUM[lsb] = DRUM[lsb] or {}\n  DRUM[lsb][msb] = v\n  if lsb == DRUM_NOTE then param.update(DRUM_IDS[msb], v) end\nend",
+    "onParam": {
+      "drum_note": "DRUM_NOTE = value\nshowDrum()",
+      "fw_slot": "SLOT = value",
+      "fw_read": "if value == 1 then param.update('fw_read', 0) end",
+      "fw_store": "if value == 1 then param.update('fw_store', 0) end",
+      "fw_recall": "if value == 1 then param.update('fw_recall', 0) end",
+      "fw_init": "if value == 1 then param.update('fw_init', 0) end"
+    }
   }
 }

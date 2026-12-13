@@ -655,6 +655,21 @@ void Engine::Impl::captureCallback(ma_device* device, void* output, const void* 
 
 static ma_result initDevice(ma_context& context, ma_device_config& config, ma_device& device);   // below
 
+/// @brief ALSA's "default" PCM (asound.conf), by that name and nothing else. Given no id, miniaudio
+///        falls back by itself to "hw:0,0" - card 0, whatever that is after the last enumeration:
+///        once the mixer sat on a port of the Pi's own, it was card 0, and the engine took the
+///        mixer's interface from MixerLink. A missing default must fail, so the engine's own
+///        fallback (openFirstCard, which skips the mixer and the gadget) picks the card.
+static ma_device_id* defaultDeviceId()
+{
+    static ma_device_id id = [] {
+        ma_device_id d{};
+        std::strcpy(d.alsa, "default");
+        return d;
+    }();
+    return &id;
+}
+
 void Engine::Impl::openCapture(unsigned int sampleRate)
 {
     closeCapture();
@@ -681,7 +696,7 @@ void Engine::Impl::openCapture(unsigned int sampleRate)
     ma_device_config config = ma_device_config_init(ma_device_type_capture);
     config.capture.format = ma_format_f32;
     config.capture.channels = 0;   // as many as the interface has: each a strip, or a linked pair one
-    config.capture.pDeviceID = found ? &id : nullptr;
+    config.capture.pDeviceID = found ? &id : defaultDeviceId();   // never miniaudio's own "hw:0,0"
     config.sampleRate = sampleRate;
     // the inputs are strips heard in the mix: the same short period as the output
     config.periodSizeInFrames = choosePeriod(period);
@@ -852,6 +867,7 @@ bool Engine::start(const Config& config)
     deviceConfig.periods = 3;
     deviceConfig.dataCallback = &Impl::callback;
     deviceConfig.pUserData = impl.get();
+    deviceConfig.playback.pDeviceID = defaultDeviceId();
     std::string fallbackCard;
     if (initDevice(impl->context, deviceConfig, impl->device) != MA_SUCCESS) {
         ma_device_id cardId{};
@@ -1376,12 +1392,16 @@ bool Engine::setAudioDevice(int index)
     deviceConfig.playback.pDeviceID = pick ? &impl->playbackInfos[index].id : nullptr;
 
     if (initDevice(impl->context, deviceConfig, impl->device) != MA_SUCCESS) {
-        // Fall back to the default device so audio is not left dead.
-        deviceConfig.playback.pDeviceID = nullptr;
+        // Fall back to the default device, then to any card (never the mixer's), so audio is not
+        // left dead.
+        deviceConfig.playback.pDeviceID = defaultDeviceId();
         if (initDevice(impl->context, deviceConfig, impl->device) != MA_SUCCESS) {
-            std::fprintf(stderr, "engine: setAudioDevice reopen failed\n");
-            running = false;
-            return false;
+            ma_device_id cardId{};
+            if (openFirstCard(impl->context, deviceConfig, cardId, impl->device).empty()) {
+                std::fprintf(stderr, "engine: setAudioDevice reopen failed\n");
+                running = false;
+                return false;
+            }
         }
         index = -1;
     }

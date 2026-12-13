@@ -18,6 +18,7 @@ static struct {
     GLuint yuyv, tex, fbo, prog;    // tex: the RGB picture shaders see
     int texw, texh;                 // tex's size (0 = still the black texel)
     float last_try, last_frame;
+    int frames;                     // pictures taken so far (the overlay's frame rate)
 } g_cam = {.fd = -1};
 
 static const char *CAM_FRAG =
@@ -160,6 +161,7 @@ static void cam_poll(float now, int vw, int vh) {
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         glViewport(0, 0, vw, vh);
         g_cam.last_frame = now;
+        g_cam.frames++;
     }
     ioctl(g_cam.fd, VIDIOC_QBUF, &got);
 }

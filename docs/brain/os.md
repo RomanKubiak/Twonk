@@ -9,7 +9,7 @@ again after changing the system and commit the result.
 |---|---|
 | `../../brain/os/boot/firmware/` | `config.txt` and `cmdline.txt` (overlays, I2C/SPI, display mode) |
 | `etc/` | every package config file that differs from what the package shipped, and every file no package owns |
-| `../../brain/os/etc/systemd/system/` | the custom system units: `twonk`, `twonk-blemidi`, `zero2w-rpiboot`, … |
+| `../../brain/os/etc/systemd/system/` | the custom system units: `twonk`, `twonk-blemidi`, `twonk-mixer-console`, `zero2w-rpiboot`, … |
 | `../../brain/os/home/atom/` | the user's config: systemd user units, labwc/kanshi, PipeWire/Pulse, VNC |
 | `../../brain/os/opt/twonk-blemidi/` | the BLE-MIDI peripheral bridge |
 | `../../brain/os/usr/local/` | local scripts (`zero-reset`, …); compiled tools are listed, not kept |
@@ -34,7 +34,7 @@ server as `twonk-os-20261114/15.tar.gz`.)
 | Device | Path / address | Used by | Notes |
 |---|---|---|---|
 | Touch panel QDtech MPI5001 (5", 800×480 HDMI) | HDMI-A-1; touch `/dev/input/event0` | the app (SDL KMS/DRM, finger events) | mode forced in `cmdline.txt`: `video=HDMI-A-1:800x480M@60`. No software backlight: no `/sys/class/backlight`, DDC/CI not implemented by the panel |
-| Audio: Burr-Brown/TI PCM2902 "USB Audio CODEC" | ALSA card `CODEC` (number varies) | engine output and input | the engine falls back to it when ALSA's default (card 0) is a MIDI-only device |
+| Audio: Burr-Brown/TI PCM2902 "USB Audio CODEC" | ALSA card `CODEC` (number varies) | engine output and input | ALSA's default (`/etc/asound.conf`) points at it by name. The engine opens "default" by that name only: with no device given, miniaudio would quietly try `hw:0,0`, and card 0 is whatever enumerated first (on 2026-12-13 the mixer, on a port of its own, which the engine then took from MixerLink). When "default" does not open (no CODEC plugged in), the engine takes the first card that opens, never the mixer's or the gadget's: the US-16x08 |
 | odyssey synth board (RP2350) | USB `cafe:4005`; ALSA seq client `odyssey synth` | `OdysseyLink`: notes, SysEx params, telemetry on ch 16 | flashed with `picotool` (`odyssey/flash.sh`) |
 | Teensy (sound engine) | USB `16c0:0489` "Teensy MIDI" | MIDI | was not enumerating at the time of the backup |
 | Pi Zero 2 W (visualizer) | USB gadget `1d6b:0104`; network `usb0` 10.55.0.1/24 (Zero 10.55.0.2) | OSC to `10.55.0.2:8000` (`TWONK_OSC_TARGET`) | booted over USB by `zero2w-rpiboot.service` from `/srv/zero2w/boot`; NM connection `zero2w` |
@@ -48,6 +48,42 @@ server as `twonk-os-20261114/15.tar.gz`.)
 `dtparam=spi=on`, `dtparam=audio=off`, `dtoverlay=vc4-kms-v3d`,
 `dtoverlay=ads1115,addr=0x48`. The heartbeat LED overlay on GPIO23 is commented out:
 GPIO23 is the DAC8532's chip select.
+
+## Logs
+
+Raspberry Pi OS keeps the journal in RAM (`/usr/lib/systemd/journald.conf.d/40-rpi-volatile-storage.conf`),
+so a reboot loses why it happened. `../../brain/os/etc/systemd/journald.conf.d/50-twonk-persistent.conf`
+(added 2026-12-13) keeps it in `/var/log/journal`, capped at 200 MB and a month:
+`journalctl -b -1` is the run before the last reboot, `journalctl --list-boots` lists them.
+
+`twonk-mixer-console.service` (`brain/build.sh install-mixer-console HOST`) keeps the mixer
+Teensy's USB serial console open and copies it to the journal: `journalctl -t mixer`. The
+firmware prints a status line every ~5 s (`cpu 51.0% max 63.4%  blocks 144/192 ...`) and,
+after a crash or a watchdog reset, the Teensy's CrashReport. Printing the report clears it, so
+without something listening when the mixer comes back the reason for a restart is lost. A mixer
+that drops off the bus and returns about 7 s later has restarted: its CrashReport (or the lack
+of one: a power dip leaves none) is in `journalctl -t mixer` just after the drop.
+
+## The big monitor's touch
+
+The touch controller in the big monitor (Melfas LGD AIT, `1fd2:5101`, full-speed, port 4 of the
+monitor's own VIA 2811 hub, under the VIA 2817 at `1-1.2`) dies when the MS2109 HDMI grabber
+(`1-1.2.3`) starts streaming. The app opens the grabber about 4 s after it starts; within a
+second the controller gets protocol errors (`-71`), usbhid resets it, and it comes back
+enumerated but silent. The audio streams stall and reopen at the same moment. Tested 2026-12-13:
+
+| | touch after the app starts |
+|---|---|
+| grabber plugged in | reset at the grabber's start, then silent |
+| grabber unplugged | works, no resets, no audio stall |
+
+While the grabber streams, nothing revives the touch: not cutting its port's power (the 2811
+switches per port), not the monitor hub's power at the 2817 (`uhubctl -l 1-1.2 -p 4 -a cycle`),
+not a driver rebind. With the grabber's stream stopped, any of those, or a replug, brings it
+back. The monitor's hub is single-TT but holds only the touch, so a multi-TT hub would not help:
+the trouble is the Pi 4's one USB controller (the VL805) re-planning its periodic schedule when
+the grabber's large isochronous stream starts. Keep the grabber unplugged when the touch
+matters; a board with separate USB controllers or its own HDMI input avoids it.
 
 ## Not part of twonk
 
