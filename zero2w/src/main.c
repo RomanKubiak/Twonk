@@ -304,7 +304,33 @@ static const struct effect g_effects[] = {
 #define EFFECT_COUNT ((int)(sizeof g_effects / sizeof g_effects[0]))
 #define MAX_CHAIN 12
 static char g_chain[256];   // what runs ("" = no post pass)
-static GLuint g_fbo, g_fbo_tex;
+static GLuint g_fbo, g_fbo_tex;     // the shader's frame (for the effects, or to be scaled up)
+// ZEROAPP_SCALE < 1: the shader and the effects run on a smaller picture (g_rw x g_rh), drawn
+// to the screen stretched by one cheap pass - a quarter of the GPU's work at 0.5. The output
+// mode stays the screen's own (a 1024x600 LCD is not rescaled by the monitor).
+static float g_scale = 1.0f;
+static int g_rw, g_rh;
+static GLuint g_fbo2, g_fbo2_tex, g_blit;   // the effects' frame, and the stretching pass
+
+// A framebuffer drawing into a new w x h texture. False (and g_gl_error) if the GPU refuses it.
+static bool make_target(GLuint *fbo, GLuint *tex, int w, int h) {
+    glGenTextures(1, tex);
+    glBindTexture(GL_TEXTURE_2D, *tex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, w, h, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glGenFramebuffers(1, fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, *fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, *tex, 0);
+    const GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    if (status == GL_FRAMEBUFFER_COMPLETE) return true;
+    snprintf(g_gl_error, sizeof g_gl_error, "framebuffer incomplete (0x%x)", status);
+    glDeleteFramebuffers(1, fbo); glDeleteTextures(1, tex); *fbo = *tex = 0;
+    return false;
+}
 
 // The post shader for @p chain ("pixelate vhs"), or NULL (and g_gl_error) for an unknown id.
 static char *fx_source(const char *chain) {
@@ -337,6 +363,7 @@ static char *fx_source(const char *chain) {
 
 // Run @p chain from now on. "" turns the post pass off. On an error the running chain stays.
 static bool fx_load(const char *chain, int w, int h) {
+    (void)w, (void)h;   // the frame is g_rw x g_rh (the picture, or smaller: ZEROAPP_SCALE)
     if (strcmp(chain, g_chain) == 0) return true;
     GLuint prog = 0;
     if (chain[0]) {
@@ -345,25 +372,9 @@ static bool fx_load(const char *chain, int w, int h) {
         prog = build_program(src);
         free(src);
         if (!prog) return false;
-        if (!g_fbo) {   // the shader's frame, as a texture the post pass reads
-            glGenTextures(1, &g_fbo_tex);
-            glBindTexture(GL_TEXTURE_2D, g_fbo_tex);
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, w, h, 0, GL_RGB, GL_UNSIGNED_BYTE, NULL);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-            glGenFramebuffers(1, &g_fbo);
-            glBindFramebuffer(GL_FRAMEBUFFER, g_fbo);
-            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, g_fbo_tex, 0);
-            const GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
-            glBindFramebuffer(GL_FRAMEBUFFER, 0);
-            if (status != GL_FRAMEBUFFER_COMPLETE) {
-                snprintf(g_gl_error, sizeof g_gl_error, "post pass: framebuffer incomplete (0x%x)", status);
-                glDeleteFramebuffers(1, &g_fbo); glDeleteTextures(1, &g_fbo_tex); g_fbo = g_fbo_tex = 0;
-                glDeleteProgram(prog);
-                return false;
-            }
+        if (!g_fbo && !make_target(&g_fbo, &g_fbo_tex, g_rw, g_rh)) {   // the shader's frame, as a texture the post pass reads
+            glDeleteProgram(prog);
+            return false;
         }
     }
     if (g_fxprog) glDeleteProgram(g_fxprog);
@@ -740,6 +751,10 @@ int main(int argc, char **argv) {
     if (drm_open(&d)) return 1;
     g_width = d.mode.hdisplay;
     g_height = d.mode.vdisplay;
+    if (getenv("ZEROAPP_SCALE")) g_scale = (float)atof(getenv("ZEROAPP_SCALE"));
+    if (!(g_scale > 0.1f && g_scale < 1.0f)) g_scale = 1.0f;
+    g_rw = (int)(g_width * g_scale + 0.5f);
+    g_rh = (int)(g_height * g_scale + 0.5f);
 
     struct gbm_device *gbm = gbm_create_device(d.fd);
     struct gbm_surface *gs = gbm_surface_create(
@@ -787,6 +802,19 @@ int main(int argc, char **argv) {
     if (osc < 0) fprintf(stderr, "zeroapp: OSC disabled (bind failed)\n");
     core_default();
     cam_init_gl(build_program);
+    if (g_scale < 1.0f) {   // the smaller picture, and the pass that stretches it to the screen
+        g_blit = build_program("precision mediump float;\nuniform sampler2D u_tex;\nuniform vec2 u_size;\n"
+                               "void main() { gl_FragColor = texture2D(u_tex, gl_FragCoord.xy / u_size); }\n");
+        if (!g_blit || !make_target(&g_fbo, &g_fbo_tex, g_rw, g_rh) || !make_target(&g_fbo2, &g_fbo2_tex, g_rw, g_rh)) {
+            fprintf(stderr, "zeroapp: scaling failed (%s), drawing at full size\n", g_gl_error);
+            g_scale = 1.0f, g_rw = g_width, g_rh = g_height;
+        } else {
+            glUseProgram(g_blit);
+            glUniform1i(glGetUniformLocation(g_blit, "u_tex"), 0);
+            glUniform2f(glGetUniformLocation(g_blit, "u_size"), (float)g_width, (float)g_height);
+        }
+    }
+    printf("zeroapp: drawing %dx%d%s\n", g_rw, g_rh, g_scale < 1.0f ? ", stretched to the screen" : "");
     glUseProgram(g_prog);
 
     // First frame -> set the CRTC, then page-flip from here on.
@@ -796,6 +824,8 @@ int main(int argc, char **argv) {
 
     bool first = true;
     float last_check = 0.0f;
+    float fps_since = 0.0f;   // the frame rate, for the log every 30 s
+    int fps_frames = 0;
     while (1) {
         struct timespec now;
         clock_gettime(CLOCK_MONOTONIC, &now);
@@ -830,28 +860,44 @@ int main(int argc, char **argv) {
         glBindTexture(GL_TEXTURE_2D, g_cam.tex);
         glActiveTexture(GL_TEXTURE0);
 
-        // the shader: to the screen, or with effects on into the texture the post pass reads
-        if (g_fxprog) glBindFramebuffer(GL_FRAMEBUFFER, g_fbo);
+        // the shader: to the screen, or (effects on, or drawn smaller) into the texture the next pass reads
+        const bool scaled = g_scale < 1.0f;
+        const int pw = scaled ? g_rw : d.mode.hdisplay, ph = scaled ? g_rh : d.mode.vdisplay;
+        glBindFramebuffer(GL_FRAMEBUFFER, g_fxprog || scaled ? g_fbo : 0);
+        glViewport(0, 0, pw, ph);
         glUseProgram(g_prog);
         if (u_time_loc >= 0) glUniform1f(u_time_loc, t);
-        if (u_res_loc >= 0) glUniform2f(u_res_loc, (float)d.mode.hdisplay, (float)d.mode.vdisplay);
+        if (u_res_loc >= 0) glUniform2f(u_res_loc, (float)pw, (float)ph);
         if (u_camon_loc >= 0) glUniform1f(u_camon_loc, camon);
         for (int i = 0; i < g_uniform_count; i++)
             if (g_uniforms[i].loc >= 0) glUniform1f(g_uniforms[i].loc, g_uniforms[i].value);
         glDrawArrays(GL_TRIANGLES, 0, 3);
         if (g_fxprog) {
-            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+            glBindFramebuffer(GL_FRAMEBUFFER, scaled ? g_fbo2 : 0);
             glUseProgram(g_fxprog);
             glActiveTexture(GL_TEXTURE0);
             glBindTexture(GL_TEXTURE_2D, g_fbo_tex);
             if (fx_time_loc >= 0) glUniform1f(fx_time_loc, t);
-            if (fx_res_loc >= 0) glUniform2f(fx_res_loc, (float)d.mode.hdisplay, (float)d.mode.vdisplay);
+            if (fx_res_loc >= 0) glUniform2f(fx_res_loc, (float)pw, (float)ph);
             if (fx_camon_loc >= 0) glUniform1f(fx_camon_loc, camon);
             for (int i = 0; i < g_uniform_count; i++)
                 if (g_uniforms[i].fxloc >= 0) glUniform1f(g_uniforms[i].fxloc, g_uniforms[i].value);
             glDrawArrays(GL_TRIANGLES, 0, 3);
         }
+        if (scaled) {   // the small picture, stretched to the screen
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+            glViewport(0, 0, d.mode.hdisplay, d.mode.vdisplay);
+            glUseProgram(g_blit);
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, g_fxprog ? g_fbo2_tex : g_fbo_tex);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+        }
         eglSwapBuffers(dpy, surf);
+        ++fps_frames;
+        if (t - fps_since >= 30.0f) {
+            printf("zeroapp: %.1f fps (%dx%d)\n", fps_frames / (t - fps_since), pw, ph);
+            fps_since = t, fps_frames = 0;
+        }
 
         bo = gbm_surface_lock_front_buffer(gs);
         uint32_t fb = fb_for_bo(d.fd, bo);

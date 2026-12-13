@@ -10,6 +10,9 @@ Environment=ZEROAPP_OUTPUT=hdmi
 # the core: where the "here I am" goes until the core answers (it then follows the core's address)
 Environment=ZEROAPP_CORE=192.168.41.184
 Environment=ZEROAPP_SHADER_DIR=/usr/local/share/zeroapp
+# the shader and the effects drawn smaller, stretched to the 1024x600 screen: the Mali-450 makes
+# 17.9 fps of rgbaxes.frag at the full size
+Environment=ZEROAPP_SCALE=0.5
 # Do not pin the GPU's devfreq min_freq to its max here: forcing the jump from the idle 125 MHz
 # to 744 MHz at boot panicked the kernel (three boots in a row). simple_ondemand takes it to
 # 744 MHz under load by itself.
