@@ -11,6 +11,8 @@
 #   ./os.sh shaders HOST     copy the repo's shaders/ to the running Zero and restart its app
 #   ./os.sh reset HOST       reset the Zero (RUN pad via the 3B's MCP23017)
 # VARIANT=full ./os.sh ...   debug build with the stock bcm2711 kernel config, in ../build/os-full/
+# The C2 runs Armbian (zero2w/armbian/install.sh builds and installs zeroapp on it). The C2
+# variant below is kept but not used: its image never booted on the C2.
 # VARIANT=c2 ./os.sh ...     the ODROID-C2 system, in /data/devel/groovecan-br/c2/out/ (C2_BUILD=...) (images/groovecan-c2.img for
 #                            the card or eMMC, images/c2net/ for the core's TFTP server)
 #   VARIANT=c2 ./os.sh setup HOST     one-time: TFTP server on the core (HOST) serving /srv/tftp
