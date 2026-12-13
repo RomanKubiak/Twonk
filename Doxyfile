@@ -7,14 +7,13 @@ OUTPUT_DIRECTORY       = docs/api
 HTML_OUTPUT            = html
 CREATE_SUBDIRS         = NO
 INPUT                  = README.md docs \
-                         brain/include brain/src brain/tools \
+                         brain/include brain/src brain/tools brain/cells \
                          brain/libctrlr/include brain/libctrlr/src \
                          brain/mixer/include brain/mixer/src \
                          eyes/video/include eyes/video/src eyes/c2/src \
                          limbs/evolver/include limbs/evolver/src \
                          limbs/odyssey/include limbs/odyssey/src \
                          limbs/prophet/include limbs/prophet/src limbs/prophet/tools \
-                         limbs/stardust/host/src \
                          limbs/teensy/src \
                          limbs/xiaosynth/firmware/src
 USE_MDFILE_AS_MAINPAGE = README.md

@@ -9,16 +9,17 @@ again after changing the system and commit the result.
 |---|---|
 | `../../brain/os/boot/firmware/` | `config.txt` and `cmdline.txt` (overlays, I2C/SPI, display mode) |
 | `etc/` | every package config file that differs from what the package shipped, and every file no package owns |
-| `../../brain/os/etc/systemd/system/` | the custom system units: `twonk`, `twonk-blemidi`, `twonk-mixer-console`, `zero2w-rpiboot`, … |
+| `../../brain/os/etc/systemd/system/` | the custom system units: `twonk`, `twonk-blemidi`, `twonk-mixer-console`, … |
 | `../../brain/os/home/atom/` | the user's config: systemd user units, labwc/kanshi, PipeWire/Pulse, VNC |
 | `../../brain/os/opt/twonk-blemidi/` | the BLE-MIDI peripheral bridge |
-| `../../brain/os/usr/local/` | local scripts (`zero-reset`, …); compiled tools are listed, not kept |
+| `../../brain/os/usr/local/` | local scripts; compiled tools are listed, not kept |
+| `../../brain/os/etc/network/interfaces` | the network: DHCP on `eth0` by ifupdown (dhcpcd), nothing else |
 | `inventory/` | packages, users and groups, enabled units, and every device: USB, ALSA/MIDI, I2C, SPI, GPIO, input, display, network, kernel modules, firmware config |
 | [`restore.sh`](restore.sh) | puts the twonk parts back on a fresh Pi OS (dry run unless `--apply`) |
 | [`edid/`](edid/) | the EDID for the 21" monitor on HDMI1, which sends none: CEA 1080p60 with an HDMI block ([`make_edid.py`](../../brain/os/edid/make_edid.py)), loaded with `drm.edid_firmware=` |
 
 **Secrets and user data are in here too** - the repo is private: `secrets/` holds the
-Wi-Fi connections (including the `zero2w` USB link), SSH host keys and `authorized_keys`,
+old Wi-Fi connections (unused: Wi-Fi is off), SSH host keys and `authorized_keys`,
 the wayvnc and snakeoil TLS keys, the VNC password, cloud-init `user-data` and the shadow
 files; `userdata/` holds twonk's sessions, autosaves, `settings.conf` and `prefs.conf`,
 and the compiled tools from `/usr/local/bin`. The same backup is also kept as one archive
@@ -34,15 +35,15 @@ server as `twonk-os-20261114/15.tar.gz`.)
 | Device | Path / address | Used by | Notes |
 |---|---|---|---|
 | Touch panel QDtech MPI5001 (5", 800×480 HDMI) | HDMI-A-1; touch `/dev/input/event0` | the app (SDL KMS/DRM, finger events) | mode forced in `cmdline.txt`: `video=HDMI-A-1:800x480M@60`. No software backlight: no `/sys/class/backlight`, DDC/CI not implemented by the panel |
-| Audio: Burr-Brown/TI PCM2902 "USB Audio CODEC" | ALSA card `CODEC` (number varies) | engine output and input | ALSA's default (`/etc/asound.conf`) points at it by name. The engine opens "default" by that name only: with no device given, miniaudio would quietly try `hw:0,0`, and card 0 is whatever enumerated first (on 2026-12-13 the mixer, on a port of its own, which the engine then took from MixerLink). When "default" does not open (no CODEC plugged in), the engine takes the first card that opens, never the mixer's or the gadget's: the US-16x08 |
+| Audio: Burr-Brown/TI PCM2902 "USB Audio CODEC" | ALSA card `CODEC` (number varies) | engine output and input | ALSA's default (`/etc/asound.conf`) points at it by name. The engine opens "default" by that name only: with no device given, miniaudio would quietly try `hw:0,0`, and card 0 is whatever enumerated first (on 2026-12-13 the mixer, on a port of its own, which the engine then took from MixerLink). When "default" does not open (no CODEC plugged in), the engine takes the first card that opens, never the mixer's: the US-16x08 |
 | odyssey synth board (RP2350) | USB `cafe:4005`; ALSA seq client `odyssey synth` | `OdysseyLink`: notes, SysEx params, telemetry on ch 16 | flashed with `picotool` (`odyssey/flash.sh`) |
 | Teensy (sound engine) | USB `16c0:0489` "Teensy MIDI" | MIDI | was not enumerating at the time of the backup |
-| Pi Zero 2 W (visualizer) | USB gadget `1d6b:0104`; network `usb0` 10.55.0.1/24 (Zero 10.55.0.2) | OSC to `10.55.0.2:8000` (`TWONK_OSC_TARGET`) | booted over USB by `zero2w-rpiboot.service` from `/srv/zero2w/boot`; NM connection `zero2w` |
 | Adafruit NeoSlider (seesaw, ATtiny817) | I2C bus 1, **0x30** | SETTINGS > CONTROL (`ControlProbe`, thread `hui-i2c`) | seesaw product 5295; slider on seesaw ADC pin 18 |
 | ADS1115 ADC | I2C bus 1, **0x48**; IIO `iio:device0` (`ti-ads1015`) | CONTROL and MOD: joystick on **A1..A3**, A0 free | overlay `ads1115,addr=0x48`. The driver starts at ±2.048 V, short of a 3.3 V joystick: SETTINGS > CONTROL > RANGE sets ±4.096 V (kept in `prefs.conf`, re-applied at each start), which `../../brain/os/etc/udev/rules.d/90-twonk-ads1115.rules` lets the `i2c` group do. Each input's usable MIN/MAX is calibrated there too |
 | Waveshare High-Precision AD/DA board | SPI0 `/dev/spidev0.0` | CONTROL (`hui-spi-in`, `hui-dac-out`) | ADS1256: CS **GPIO22**, DRDY **GPIO17**, RESET GPIO18; DAC8532: CS **GPIO23** |
-| MCP23017 on the IO HAT | I2C bus 1, **0x21** | `/usr/local/sbin/zero-reset` (Zero RUN pad on GPB0) | **not answering at the time of the backup** — check the IO HAT is fitted |
-| Wi-Fi / Bluetooth | `wlan0`; `hciuart` | `twonk-blemidi` advertises BLE-MIDI and bridges to ALSA | |
+| MCP23017 on the IO HAT | I2C bus 1, **0x21** | nothing since the Zero went (it pulled the Zero's RUN pad) | **not answering at the time of the backup** — check the IO HAT is fitted |
+| Ethernet | `eth0`, DHCP (192.168.41.184, fixed by MAC on the build server's DHCP) | ifupdown + dhcpcd (`/etc/network/interfaces`, `networking.service`); NetworkManager is purged | |
+| Wi-Fi / Bluetooth | Wi-Fi off (`dtoverlay=disable-wifi`); Bluetooth `hciuart` | `twonk-blemidi` advertises BLE-MIDI and bridges to ALSA | Wi-Fi off since 2026-12-13; Bluetooth stays |
 
 `config.txt` changes worth knowing: `dtparam=i2c_arm=on,i2c_baudrate=400000`,
 `dtparam=spi=on`, `dtparam=audio=off`, `dtoverlay=vc4-kms-v3d`,
@@ -120,5 +121,5 @@ git clone <repo> && cd twonk/core/os
 sudo ./restore.sh            # shows what it would do
 sudo ./restore.sh --apply    # does it
 # then, from the build server: brain/build.sh deploy atom@<new-core>  and  install-service
-# then copy the Wi-Fi connections from secrets/ and the sessions from userdata/ (see restore.sh)
+# then copy the sessions from userdata/ (see restore.sh)
 ```

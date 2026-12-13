@@ -1,0 +1,90 @@
+#pragma once
+
+#include <array>
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <string>
+
+#include "cell/Abi.hpp"
+
+/// @file CellHost.hpp
+/// @brief The core's side of one cell: a plugin in a process of its own (see cell/Abi.hpp).
+
+/// @brief Runs one cell: makes its shared memory, starts it, watches it and starts it again.
+///
+/// A supervisor thread (normal priority, never realtime) starts the cell with posix_spawn,
+/// the memory as its fd 3, and holds a pidfd for it: the pidfd turns readable when the cell
+/// exits, however it exits, and pidfd_send_signal kills exactly that process (a pid can be
+/// reused; a pidfd cannot). The supervisor kills the cell when it does not say it is ready
+/// within 5 s, when its heartbeat stops for 2 s, or when a lane has had no block back for 1 s
+/// while blocks went out, and starts it again after a pause that doubles with each quick
+/// failure (0.5 s to 10 s; back to 0.5 s once a cell has run for 30 s).
+///
+/// Nothing the cell does can stall the core: @ref process never waits (it only wakes the
+/// cell), and every other call is a load or a store into the shared memory.
+class CellHost {
+public:
+    /// @param name the cell's name, for the log ("stardust_lpd").
+    /// @param path its program. Starting it is the supervisor's job; the constructor returns at once.
+    /// @param priority the SCHED_FIFO priority of the cell's processing threads.
+    CellHost(std::string name, std::string path, int priority);
+    ~CellHost();   ///< @brief Asks the cell to leave, then kills it if it has not within 300 ms.
+    CellHost(const CellHost&) = delete;
+    CellHost& operator=(const CellHost&) = delete;
+
+    /// @brief The program of a cell called @p name: "cells/<name>" next to the running binary, or
+    ///        "$TWONK_CELLS/<name>" when that is set.
+    static std::string defaultPath(const std::string& name);
+
+    /// @brief The engine's sample rate; the cell prepares again when it changes. Any thread.
+    void setSampleRate(unsigned int rate);
+
+    bool live() const;            ///< @brief Whether a cell is running and has said it is ready.
+    /// @brief Bumped each time a cell becomes ready (its first start, each restart): whoever binds
+    ///        parameters by id binds again when it moves.
+    unsigned int generation() const;
+    int pid() const;              ///< @brief The running cell's pid, 0 for none.
+    unsigned int restarts() const;   ///< @brief Times the cell has been started again.
+    std::uint64_t lateBlocks() const;   ///< @brief Blocks that went out dry because the cell had not finished them.
+    std::string lastEvent() const;   ///< @brief The supervisor's last word ("exited (signal 11)", ...). Any thread.
+    void restart();               ///< @brief Kill the cell; the supervisor starts it again. Any thread.
+
+    /// @brief The cell's instances (0 until it has been ready once).
+    int instances() const;
+    /// @brief What the cell said it is when it last became ready (its parameters, widgets and
+    ///        meters). False until it has been ready once. Any thread.
+    bool descriptor(cell::Descriptor& out) const;
+    /// @brief The index of the cell's parameter @p id, -1 when it has none. Control thread.
+    int paramIndex(const std::string& id) const;
+    /// @brief Set parameter @p index of @p instance, and wake the cell to take it. Control thread
+    ///        only (it is the one writer).
+    void setParam(int instance, int index, float value);
+    /// @brief The cell's text for parameter @p index of @p instance as it now stands. False when
+    ///        the cell is not live or the text was being rewritten.
+    bool paramText(int instance, int index, char* out, std::size_t size) const;
+    /// @brief The meters of @p instance since the last call, then put back to rest. One thread
+    ///        only (it is the one writer of the take count). Returns how many were written.
+    int takeMeters(int instance, float* out, int capacity);
+    /// @brief A MIDI message to @p instance, for its next block. One producer thread only.
+    bool sendMidi(int instance, const cell::MidiEvent& event);
+    /// @brief A MIDI message from @p instance. One consumer thread only.
+    bool receiveMidi(int instance, cell::MidiEvent& event);
+
+    /// @brief Run a block of @p instance through the pipeline, in place: @p left and @p right
+    ///        (scaled by @p send) go to the cell, and come back @p ret times the cell's output for
+    ///        the block before - one block late, always. Never waits. Returns false (and leaves
+    ///        the block untouched) when there is no live cell, no such instance or the block is
+    ///        too long; a block the cell has not finished in time goes out as the dry input of
+    ///        that block (also one block late). The audio thread; one thread per instance.
+    bool process(int instance, float* left, float* right, unsigned int frames, float send, float ret);
+
+    /// @brief Forget the block before for @p instance: the next block goes straight through, and
+    ///        the cell clears its state first. For a new owner of the instance; its thread.
+    void restartPipe(int instance);
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl;
+};

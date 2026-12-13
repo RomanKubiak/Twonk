@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(twonk_core VERSION 0.1.0 LANGUAGES C CXX)
+project(twonk_core VERSION 0.1.0 LANGUAGES C CXX ASM)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -116,7 +116,8 @@ add_executable(twonk
     src/GpioMonitor.cpp
     src/Hive.cpp
     src/HiveView.cpp
-    src/ExternalFx.cpp
+    src/CellHost.cpp
+    src/CellRack.cpp
     src/MixerLink.cpp
     src/MxrControl.cpp
     src/MxrView.cpp
@@ -129,7 +130,8 @@ add_executable(twonk
     src/MidiTrackView.cpp
     src/X0xView.cpp
     src/VoiceMidiOut.cpp
-    src/Stardust.cpp
+    src/CellUi.cpp
+    src/CellPanelView.cpp
     src/ChannelMixer.cpp
     src/SettingsView.cpp
     src/SfzEngine.cpp
@@ -282,20 +284,63 @@ set_source_files_properties(${OPEN303_SOURCES} PROPERTIES COMPILE_OPTIONS "-incl
 target_include_directories(twonk PRIVATE ${CMAKE_SOURCE_DIR}/third_party/open303/Source/DSPCode)
 # nlohmann/json (header only): sessions, presets, the net client, the streamer
 target_include_directories(twonk SYSTEM PRIVATE ${CMAKE_SOURCE_DIR}/third_party/json)
+# the cells' panel scripts (CellUi) run on libctrlr's Lua, which ctrlr::static carries
+target_include_directories(twonk SYSTEM PRIVATE ${CMAKE_SOURCE_DIR}/third_party/lua)
 target_compile_options(twonk PRIVATE -Wall -Wextra)
 target_link_libraries(twonk PRIVATE imgui audio_backends liquidsfz chipemu ctrlr::static PkgConfig::JPEG)
 # the crash and stall backtraces (StallWatch) name the functions they pass through
 target_link_options(twonk PRIVATE -rdynamic)
 
+# The cells: plugins as processes of their own, which the core starts, feeds through shared memory
+# and restarts (include/cell/Abi.hpp, CellHost). Each is built into cells/ next to the binary,
+# where CellHost::defaultPath looks for it.
+add_library(cell_runtime STATIC cells/runtime/Cell.cpp)
+target_include_directories(cell_runtime PUBLIC ${CMAKE_SOURCE_DIR}/cells/runtime ${CMAKE_SOURCE_DIR}/include)
+target_compile_options(cell_runtime PRIVATE -Wall -Wextra)
+target_link_libraries(cell_runtime PUBLIC Threads::Threads)
+
+# twonk_cell(<name> SOURCES ... [UI <panel.json>] [LUA <panel.lua>]): a cell program in cells/,
+# its panel files carried in sections of its own (.twonk.ui, .twonk.lua; cells/runtime/Sections.S)
+# that the core reads from the file. Either may be left out, or both (docs/brain/cells.md).
+function(twonk_cell name)
+    cmake_parse_arguments(CELL "" "UI;LUA" "SOURCES" ${ARGN})
+    set(sections ${CMAKE_SOURCE_DIR}/cells/runtime/Sections.S)
+    add_executable(${name} ${CELL_SOURCES} ${sections})
+    target_link_libraries(${name} PRIVATE cell_runtime)
+    target_compile_options(${name} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -O2>)
+    set_target_properties(${name} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/cells)
+    set(embedded)
+    if(CELL_UI)
+        get_filename_component(CELL_UI ${CELL_UI} ABSOLUTE)
+        target_compile_definitions(${name} PRIVATE CELL_UI_JSON="${CELL_UI}")
+        list(APPEND embedded ${CELL_UI})
+    endif()
+    if(CELL_LUA)
+        get_filename_component(CELL_LUA ${CELL_LUA} ABSOLUTE)
+        target_compile_definitions(${name} PRIVATE CELL_UI_LUA="${CELL_LUA}")
+        list(APPEND embedded ${CELL_LUA})
+    endif()
+    # .incbin is not followed by the dependency scan: name the files, so an edit rebuilds
+    if(embedded)
+        set_property(SOURCE ${sections} APPEND PROPERTY OBJECT_DEPENDS ${embedded})
+    endif()
+    add_dependencies(twonk ${name})
+endfunction()
+
+# stardust_lpd: the STARDUST inserts (koswir's emulation of Arguru's Stardust 1.5.1, MIT)
+twonk_cell(stardust_lpd SOURCES cells/stardust_lpd/main.cpp
+           UI cells/stardust_lpd/panel.json LUA cells/stardust_lpd/panel.lua)
+target_include_directories(stardust_lpd PRIVATE ${CMAKE_SOURCE_DIR}/cells/stardust_lpd)
+
 if(CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64")
-    # Cortex-A53 (BCM2837B0 on the Pi 3B+)
-    target_compile_options(twonk PRIVATE -mcpu=cortex-a53)
-    target_compile_options(imgui PRIVATE -mcpu=cortex-a53)
-    target_compile_options(audio_backends PRIVATE -mcpu=cortex-a53)
-    target_compile_options(liquidsfz PRIVATE -mcpu=cortex-a53)
-    target_compile_options(chipemu PRIVATE -mcpu=cortex-a53)
-    target_compile_options(ctrlr_lua PRIVATE -mcpu=cortex-a53)
-    target_compile_options(ctrlr_static PRIVATE -mcpu=cortex-a53)
+    # The core's CPU: the Pi 4's Cortex-A72. ARMv8.0 with CRC like the A53 of the Pi 3 it was
+    # tuned for before, so the code runs on either; only the scheduling is the A72's. (An RK3588
+    # board would take cortex-a76.cortex-a55.) The cells' shared memory needs no LSE atomics: no
+    # word there is ever read-modified-written (include/cell/Abi.hpp).
+    set(TWONK_CPU "cortex-a72" CACHE STRING "-mcpu for the aarch64 build")
+    foreach(t twonk imgui audio_backends liquidsfz chipemu ctrlr_lua ctrlr_static cell_runtime stardust_lpd)
+        target_compile_options(${t} PRIVATE -mcpu=${TWONK_CPU})
+    endforeach()
 endif()
 
 # The UI fonts ship next to the binary (fonts/), found through SDL_GetBasePath(). Roboto is

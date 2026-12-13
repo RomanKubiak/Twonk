@@ -30,22 +30,16 @@ constexpr int paramsPerSlot = 12;  ///< Values every slot has, whatever its type
 /// @brief The effect types. Stored in sessions by number, so new ones go at the end.
 enum Type : int { none, ladder, eq, comp, drive, reverb, stardust, vacmod, bbd, tube2k2m, spring, alienator, typeCount };
 
-constexpr int stardustUnits = 4;   ///< Stardust units on the effects host a @ref stardust slot can pick.
-constexpr int stardustUnitParam = 2;   ///< A @ref stardust slot's value (0-based) that picks its unit.
-
-/// @brief How a @ref stardust slot reaches the outboard effect: set by whoever owns the link
-///        (ExternalFx), so this file needs none of it. It processes the block in place through
-///        unit @p unit (0 .. stardustUnits-1) and returns false when it did nothing (no link, the
-///        host has no such unit, or another slot holds that unit).
-using ExternalHook = bool (*)(void* context, const void* owner, int unit, float* left, float* right, unsigned int frames,
-                              float send, float ret);
+/// @brief How a slot whose effect is a cell (@ref stardust) reaches it: set by whoever runs the
+///        cells (CellRack), so this file needs none of it. It processes the block in place through
+///        the cell of slot @p slot (the mixer's slot index, Slot::setIndex) and returns false when
+///        it did nothing (the slot has no cell yet).
+using ExternalHook = bool (*)(void* context, int slot, float* left, float* right, unsigned int frames);
 /// @brief The transport for this audio block, for the effects that keep time (the ALIENATOR's
 ///        rhythm). The audio thread, before the slots run.
 void setTransport(double beat, double beatsPerFrame, bool running);
-/// @brief Install (or, with nullptr, remove) the outboard effect. Any thread.
+/// @brief Install (or, with nullptr, remove) the cells' hook. Any thread.
 void setExternal(ExternalHook hook, void* context);
-/// @brief A SEND or RETURN value of a @ref stardust slot as a gain: -24..+12 dB, 0 at the bottom.
-float externalGain(float value);
 
 /// @brief Another mixer track's audio, as a slot reads it (VACMOD's OTHER TRACK): set by the
 ///        mixer that owns the slots. Returns the track's mono signal, before its fader, for this
@@ -271,6 +265,8 @@ private:
 class Slot {
 public:
     Slot();
+    /// @brief The slot's index in its mixer, which a cell is attached by. Before it runs.
+    void setIndex(int i) { index = i; }
     void setSampleRate(float rate);           ///< @brief While the audio device is stopped.
     /// @brief Any thread; the control thread for @ref reverb, which allocates its tank the
     ///        first time a slot is given one.
@@ -295,6 +291,7 @@ public:
 
 private:
     std::atomic<int> type{none};
+    int index = -1;   ///< see setIndex
     std::atomic<float> gainReduction{0.0f};
     Equalizer equalizer;
     Compressor compressor;

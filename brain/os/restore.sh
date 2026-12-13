@@ -6,7 +6,7 @@
 #
 # Only what the instrument needs is restored. The disabled leftovers of the camera project
 # (motion, catframes, destructor, the timelapse cron job) are left out on purpose; take
-# them from etc/ and inventory/ by hand if wanted. Secrets (Wi-Fi, SSH keys) and the
+# them from etc/ and inventory/ by hand if wanted. Secrets (SSH keys) and the
 # sessions are in secrets/ and userdata/ beside this script; they are copied by hand.
 set -euo pipefail
 
@@ -30,22 +30,28 @@ put() {   # copy a backed-up file to its place, keeping a .pre-restore copy of w
 echo "== packages the instrument needs"
 # the subset of inventory/packages-manual.txt twonk uses; the full list is there
 PKGS="i2c-tools gpiod python3-libgpiod python3-spidev python3-smbus2 python3-rtmidi python3-dbus
-      bluez pi-bluetooth rpiboot picotool teensy-loader-cli uhubctl rsync sox libasound2-dev
+      bluez pi-bluetooth picotool teensy-loader-cli uhubctl rsync sox libasound2-dev ifupdown
       libsdl2-2.0-0 libegl1 libegl-mesa0 libgbm1 libgles2 libgl1-mesa-dri mesa-libgallium systemd-coredump"
 # (a Lite image has no Mesa: SDL then fails with "EGL not initialized" - it loads EGL at run time,
 #  so ldd on the app does not show it)
 run apt-get update
-run apt-get install -y $PKGS
+run apt-get install -y --no-install-recommends $PKGS
+
+echo "== network: DHCP on the Ethernet by ifupdown (dhcpcd), no NetworkManager, Wi-Fi off"
+# ifupdown runs dhcpcd (dhcpcd-base, in the image); the address is the DHCP server's for the MAC.
+# Switching over SSH: run it from the console, or reboot after - an ifup started from a throwaway
+# unit (systemd-run) loses its dhcpcd, and the address with it, when that unit ends.
+put etc/network/interfaces /etc/network/interfaces
+run systemctl enable networking.service
+run apt-get purge -y network-manager network-manager-l10n raspberrypi-net-mods rpi-usb-gadget
 
 echo "== Wi-Fi country (a fresh image keeps Wi-Fi and Bluetooth rfkill-blocked until it is set;
-#    the BLE-MIDI bridge fails with org.bluez.Error.Failed while blocked)"
+#    the BLE-MIDI bridge fails with org.bluez.Error.Failed while blocked). Wi-Fi itself is
+#    switched off by dtoverlay=disable-wifi below; Bluetooth stays."
 run raspi-config nonint do_wifi_country PL
 
 echo "== avahi off, as it was"
 run systemctl disable --now avahi-daemon.service avahi-daemon.socket
-
-echo "== the Zero's boot files go here (eyes/c2/os/os.sh deploy fills it)"
-run mkdir -p /srv/zero2w/boot
 
 echo "== groups"
 for g in i2c spi gpio audio video input render plugdev dialout; do
@@ -55,10 +61,9 @@ done
 echo "== boot config (the [all] lines of the backup; merge any board-specific lines by hand)"
 CFG=/boot/firmware/config.txt
 for line in "dtparam=i2c_arm=on,i2c_baudrate=400000" "dtparam=spi=on" "dtparam=audio=off" \
-            "dtoverlay=ads1115,addr=0x48" "disable_splash=1" "boot_delay=0"; do
+            "dtoverlay=ads1115,addr=0x48" "disable_splash=1" "boot_delay=0" "dtoverlay=disable-wifi"; do
     grep -qxF "$line" "$CFG" || { echo "+ add to $CFG: $line"; [ $APPLY = 1 ] && echo "$line" >> "$CFG"; }
 done
-grep -q "^dtoverlay=dwc2,dr_mode=peripheral" "$CFG"     || echo "  config.txt: add  [pi4] / dtoverlay=dwc2,dr_mode=peripheral / [all]  (USB-C as the gadget)"
 grep -q "video=HDMI-A-1:800x480M@60" /boot/firmware/cmdline.txt \
     || echo "  cmdline.txt: append  video=HDMI-A-1:800x480M@60  (keep this card's own root=PARTUUID)"
 # the 21" monitor on HDMI1 sends no EDID and no hotplug: KMS calls the port disconnected. A forced
@@ -83,19 +88,13 @@ run udevadm control --reload
 echo "== services"
 put etc/systemd/system/twonk.service /etc/systemd/system/twonk.service
 put etc/systemd/system/twonk-blemidi.service /etc/systemd/system/twonk-blemidi.service
-put etc/systemd/system/zero2w-rpiboot.service /etc/systemd/system/zero2w-rpiboot.service
 put etc/systemd/system/getty@tty1.service.d/autologin.conf /etc/systemd/system/getty@tty1.service.d/autologin.conf
 if [ -d "$HERE/opt/twonk-blemidi" ]; then
     run mkdir -p /opt/twonk-blemidi
     run cp -a "$HERE/opt/twonk-blemidi/." /opt/twonk-blemidi/
 fi
-put usr/local/sbin/zero-reset /usr/local/sbin/zero-reset
-# the USB-C port as an audio + MIDI device, for the effects host (Pi 4 and later only)
-put etc/systemd/system/twonk-gadget.service /etc/systemd/system/twonk-gadget.service
-put usr/local/sbin/twonk-gadget /usr/local/sbin/twonk-gadget
-put etc/default/twonk-gadget /etc/default/twonk-gadget
 run systemctl daemon-reload
-run systemctl enable twonk.service twonk-blemidi.service zero2w-rpiboot.service twonk-gadget.service
+run systemctl enable twonk.service twonk-blemidi.service
 
 echo "== the user's session: PipeWire and labwc/kanshi config"
 for d in .config/systemd/user .config/labwc .config/kanshi .config/pulse; do
@@ -109,13 +108,9 @@ run chown -R "$USER_NAME": "$HOME_DIR/.config"
 cat <<EOF
 
 == by hand
-- secrets/etc/NetworkManager/system-connections/*.nmconnection (next to this script)
-  -> /etc/NetworkManager/system-connections/
-  (mode 600, then: nmcli connection reload) - zero2w is the USB link to the visualizer
 - userdata/home/atom/.local/share/twonk (next to this script)
   -> $HOME_DIR/.local/share/twonk (sessions, settings)
 - SSH host keys, to keep the same host identity: secrets/etc/ssh/ssh_host_* -> /etc/ssh/
-- /srv/zero2w/boot: build it from zero2w/ in the repo
 - the app: brain/build.sh deploy $USER_NAME@<this host>, then brain/build.sh install-service
 - the XIAO MIDI Synthesizer's bridge (ALSA port "XIAO Synth"): limbs/xiaosynth/build.sh bridge-on $USER_NAME@<this host>
 - reboot, then check SETTINGS > CONTROL lists the touch panel, 0x30, 0x48 and the ADS1256

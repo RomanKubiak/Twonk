@@ -1,0 +1,14 @@
+/* A cell's panel, carried in its program file (docs/brain/cells.md, "Panels"):
+ *   .twonk.ui   a ctrlr6 panel as JSON (CELL_UI_JSON names the file)
+ *   .twonk.lua  its Lua (CELL_UI_LUA)
+ * Sections that are not loaded: the core reads them from the file, the cell never maps them.
+ * A cell with neither gets a panel the core draws from its parameters' widget types. */
+#ifdef CELL_UI_JSON
+    .section .twonk.ui,"",%progbits
+    .incbin CELL_UI_JSON
+#endif
+#ifdef CELL_UI_LUA
+    .section .twonk.lua,"",%progbits
+    .incbin CELL_UI_LUA
+#endif
+    .section .note.GNU-stack,"",%progbits

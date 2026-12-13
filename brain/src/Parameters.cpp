@@ -76,6 +76,19 @@ float Parameter::normalized() const
 Parameter& Parameters::add(std::string id, std::string label, ParamKind kind, float min, float max, float step,
                            float value, ParamRole role, int index, std::vector<std::string> options)
 {
+    const auto pending = stashed.find(id);
+    if (pending == stashed.end())
+        return addNew(std::move(id), std::move(label), kind, min, max, step, value, role, index, std::move(options));
+    const float stashedValue = pending->second;
+    stashed.erase(pending);
+    Parameter& p = addNew(std::move(id), std::move(label), kind, min, max, step, value, role, index, std::move(options));
+    p.set(stashedValue);   // the default stays the one given
+    return p;
+}
+
+Parameter& Parameters::addNew(std::string id, std::string label, ParamKind kind, float min, float max, float step,
+                              float value, ParamRole role, int index, std::vector<std::string> options)
+{
     ++layout;
     if (const auto r = retiredById.find(id); r != retiredById.end()) {
         const int at = r->second;

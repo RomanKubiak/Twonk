@@ -659,7 +659,7 @@ static ma_result initDevice(ma_context& context, ma_device_config& config, ma_de
 ///        falls back by itself to "hw:0,0" - card 0, whatever that is after the last enumeration:
 ///        once the mixer sat on a port of the Pi's own, it was card 0, and the engine took the
 ///        mixer's interface from MixerLink. A missing default must fail, so the engine's own
-///        fallback (openFirstCard, which skips the mixer and the gadget) picks the card.
+///        fallback (openFirstCard, which skips the mixer) picks the card.
 static ma_device_id* defaultDeviceId()
 {
     static ma_device_id id = [] {
@@ -787,16 +787,8 @@ unsigned int Engine::periodFrames() const
 
 double Engine::outputLatencySeconds() const { return impl->outputLatency.load(std::memory_order_relaxed); }
 
-/// @brief Whether a card is the core's own USB gadget (the Stardust link, "UAC2_Gadget"). It is
-///        never the main interface: with the effects stick unplugged nothing clocks it, so a
-///        stream on it stalls - and the engine waiting on it froze the whole UI. ExternalFx
-///        opens it itself, only while a STARDUST insert uses it.
-///        Nor is the twonk mixer's card, which MixerLink runs.
-static bool isGadget(const ma_device_info& info)
-{
-    return std::strstr(info.name, "_Gadget") != nullptr   // UAC2_Gadget or UAC1_Gadget
-        || MixerLink::isMixerCard(info.name);
-}
+/// @brief Whether a card is never the main interface: the twonk mixer's, which MixerLink runs.
+static bool notMainCard(const ma_device_info& info) { return MixerLink::isMixerCard(info.name); }
 
 /// @brief Open a device on the card itself (ALSA hw: rather than the shared dmix / dsnoop,
 ///        whose fixed 1024-frame periods put 64 ms between a rendered frame and the speaker),
@@ -830,7 +822,7 @@ static std::string openFirstCard(ma_context& context, ma_device_config& config, 
     if (ma_context_get_devices(&context, &playback, &count, nullptr, nullptr) != MA_SUCCESS)
         return {};
     for (ma_uint32 i = 0; i < count; ++i) {
-        if (playback[i].id.alsa[0] != ':' || isGadget(playback[i]))  // hardware cards only, as in audioDevices()
+        if (playback[i].id.alsa[0] != ':' || notMainCard(playback[i]))  // hardware cards only, as in audioDevices()
             continue;
         id = playback[i].id;
         config.playback.pDeviceID = &id;
@@ -1360,7 +1352,7 @@ std::vector<Engine::AudioDevice> Engine::audioDevices()
         // plain word for the virtual PCMs (null, default, pulse, jack, rate converters, up/downmix,
         // ...), which are noise in a device picker. playbackInfos stays in sync with the result so
         // setAudioDevice()'s index is valid.
-        if (playback[i].id.alsa[0] != ':' || isGadget(playback[i]))
+        if (playback[i].id.alsa[0] != ':' || notMainCard(playback[i]))
             continue;
         impl->playbackInfos.push_back(playback[i]);  // copy for a stable id across frames
         result.push_back({playback[i].name, playback[i].isDefault != 0});
@@ -1464,7 +1456,7 @@ std::vector<Engine::AudioDevice> Engine::audioInputs()
     if (ma_context_get_devices(&impl->context, nullptr, nullptr, &inputs, &count) != MA_SUCCESS)
         return result;
     for (ma_uint32 i = 0; i < count; ++i) {
-        if (inputs[i].id.alsa[0] != ':' || isGadget(inputs[i]))  // hardware cards only, as for the outputs
+        if (inputs[i].id.alsa[0] != ':' || notMainCard(inputs[i]))  // hardware cards only, as for the outputs
             continue;
         impl->captureInfos.push_back(inputs[i]);
         result.push_back({inputs[i].name, inputs[i].isDefault != 0});

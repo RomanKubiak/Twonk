@@ -58,5 +58,18 @@ dtoverlay=ads1115,addr=0x48
 disable_splash=1
 boot_delay=0
 [pi4]
-dtoverlay=dwc2,dr_mode=peripheral
+dtoverlay=pwm-fan,fan_gpio_12
+# Aggressive overclock - requires fan/excellent cooling
+arm_boost=1            # Enable dynamic scaling
+arm_freq=2100          # +600MHz from stock
+over_voltage=6         # High voltage (max safe level)
+gpu_freq=750           # +250MHz GPU
+core_freq=600          # +100MHz core
+sdram_freq=3600        # High RAM speed
+temp_limit=75          # Lower temp limit for safety
+kernel=kernel8_rt.img
 [all]
+
+[all]
+# Wi-Fi off for good: the brain is on its Ethernet only (/etc/network/interfaces)
+dtoverlay=disable-wifi

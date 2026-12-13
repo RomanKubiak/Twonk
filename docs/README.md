@@ -18,6 +18,8 @@ reference to [api/](api/) (not kept in git).
 - [brain/os.md](brain/os.md)
 - [brain/samples/osdk.md](brain/samples/osdk.md)
 - [brain/sd.md](brain/sd.md)
+- [brain/cells.md](brain/cells.md) — plugins as processes of their own (memfd, futex, pidfd)
+- [brain/cells/stardust_lpd.md](brain/cells/stardust_lpd.md) — the STARDUST insert
 - [brain/tools/ble-midi.md](brain/tools/ble-midi.md)
 
 ## eyes/ â€” video
@@ -33,7 +35,6 @@ reference to [api/](api/) (not kept in git).
 - [limbs/odyssey/](limbs/odyssey/): pcm5102-wiring.svg, the ARP Odyssey service manual, 4027.pdf
 - [limbs/prophet.md](limbs/prophet.md)
 - [limbs/prophet/roms.md](limbs/prophet/roms.md)
-- [limbs/stardust/host.md](limbs/stardust/host.md)
 - [limbs/xiaosynth.md](limbs/xiaosynth.md)
 
 ## body/ â€” hardware

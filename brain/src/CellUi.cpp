@@ -1,0 +1,685 @@
+#include "CellUi.hpp"
+
+extern "C" {
+#include "lauxlib.h"
+#include "lua.h"
+#include "lualib.h"
+}
+
+#include <elf.h>
+
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+
+/// @file CellUi.cpp
+/// @brief A cell's panel, its sections and its Lua; see CellUi.hpp.
+
+namespace cellui {
+
+bool readSections(const std::string& path, Sections& out, std::string& error)
+{
+    out = {};
+    std::ifstream f(path, std::ios::binary);
+    if (!f) {
+        error = path + ": cannot read";
+        return false;
+    }
+    const auto readAt = [&](std::uint64_t at, void* to, std::size_t size) {
+        f.seekg(static_cast<std::streamoff>(at));
+        f.read(static_cast<char*>(to), static_cast<std::streamsize>(size));
+        return static_cast<bool>(f);
+    };
+    Elf64_Ehdr eh{};
+    if (!readAt(0, &eh, sizeof eh) || std::memcmp(eh.e_ident, ELFMAG, SELFMAG) != 0 || eh.e_ident[EI_CLASS] != ELFCLASS64 ||
+        eh.e_ident[EI_DATA] != ELFDATA2LSB || eh.e_shentsize != sizeof(Elf64_Shdr) || eh.e_shstrndx >= eh.e_shnum) {
+        error = path + ": not a 64-bit little-endian ELF program";
+        return false;
+    }
+    std::vector<Elf64_Shdr> sh(eh.e_shnum);
+    if (!readAt(eh.e_shoff, sh.data(), sh.size() * sizeof(Elf64_Shdr))) {
+        error = path + ": its section headers cannot be read";
+        return false;
+    }
+    const Elf64_Shdr& names = sh[eh.e_shstrndx];
+    std::string strings(names.sh_size, '\0');
+    if (!readAt(names.sh_offset, strings.data(), strings.size())) {
+        error = path + ": its section names cannot be read";
+        return false;
+    }
+    constexpr std::uint64_t biggest = 1 << 20;   // a panel is a few kB
+    for (const Elf64_Shdr& s : sh) {
+        if (s.sh_name >= strings.size() || s.sh_type == SHT_NOBITS)
+            continue;
+        const char* name = strings.c_str() + s.sh_name;
+        std::string* to = std::strcmp(name, ".twonk.ui") == 0 ? &out.json : std::strcmp(name, ".twonk.lua") == 0 ? &out.lua : nullptr;
+        if (!to)
+            continue;
+        if (s.sh_size > biggest) {
+            error = path + ": " + name + " is bigger than 1 MiB";
+            return false;
+        }
+        to->resize(s.sh_size);
+        if (!readAt(s.sh_offset, to->data(), to->size())) {
+            error = path + ": " + name + " cannot be read";
+            return false;
+        }
+    }
+    return true;
+}
+
+}  // namespace cellui
+
+namespace {
+
+constexpr int instructionLimit = 2000000;   ///< What one call of a script may run (as libctrlr's).
+constexpr const char* selfKey = "twonk.cellui";
+
+void tooLong(lua_State* L, lua_Debug*) { luaL_error(L, "the script ran too long and was stopped"); }
+
+const char* const widgetNames[cell::widgetCount] = {"knob", "slider", "list", "radio", "button", "toggle"};
+
+int widgetByName(const std::string& name)
+{
+    for (std::uint32_t w = 0; w < cell::widgetCount; ++w)
+        if (name == widgetNames[w])
+            return static_cast<int>(w);
+    // ctrlr's names for the same things
+    if (name == "choice") return cell::list;
+    if (name == "switch") return cell::toggle;
+    if (name == "key") return cell::button;
+    return -1;
+}
+
+/// @brief "#rrggbb", "#rrggbbaa" or a theme's name ("ink", "dim", "accent", "panel", "well"),
+///        and a few plain ones.
+CellUi::Colour colourOf(const std::string& s)
+{
+    CellUi::Colour c;
+    if (s.empty() || s == "ink") return c;
+    if (s == "dim") { c.theme = CellUi::Colour::dim; return c; }
+    if (s == "accent") { c.theme = CellUi::Colour::accent; return c; }
+    if (s == "panel") { c.theme = CellUi::Colour::panel; return c; }
+    if (s == "well") { c.theme = CellUi::Colour::well; return c; }
+    c.theme = CellUi::Colour::literal;
+    const auto hex = [&](const std::string& digits) {
+        char* end = nullptr;
+        const unsigned long v = std::strtoul(digits.c_str(), &end, 16);
+        return end && *end == 0 ? static_cast<std::uint32_t>(v) : 0u;
+    };
+    if (s == "red") c.rgba = 0xE23A28FF;
+    else if (s == "green") c.rgba = 0x3CC864FF;
+    else if (s == "amber") c.rgba = 0xF0A020FF;
+    else if (s == "blue") c.rgba = 0x3C82E6FF;
+    else if (s.size() == 7 && s[0] == '#') c.rgba = (hex(s.substr(1)) << 8) | 0xFF;
+    else if (s.size() == 9 && s[0] == '#') c.rgba = hex(s.substr(1));
+    else c.theme = CellUi::Colour::ink;
+    return c;
+}
+
+}  // namespace
+
+/// @brief The Lua functions of a cell's panel (a friend of CellUi).
+struct CellUiLua {
+    static CellUi& self(lua_State* L)
+    {
+        lua_getfield(L, LUA_REGISTRYINDEX, selfKey);
+        auto* ui = static_cast<CellUi*>(lua_touserdata(L, -1));
+        lua_pop(L, 1);
+        return *ui;
+    }
+    static int param(lua_State* L, int at)
+    {
+        const char* id = luaL_checkstring(L, at);
+        const int index = self(L).find(id);
+        if (index < 0) luaL_error(L, "no parameter %s", id);
+        return index;
+    }
+
+    // param.*
+    static int paramGet(lua_State* L)
+    {
+        lua_pushnumber(L, self(L).host.value(param(L, 1)));
+        return 1;
+    }
+    static int paramSet(lua_State* L)
+    {
+        const int index = param(L, 1);
+        self(L).host.setValue(index, static_cast<float>(luaL_checknumber(L, 2)));
+        return 0;
+    }
+    static int paramText(lua_State* L)
+    {
+        lua_pushstring(L, self(L).host.text(param(L, 1)).c_str());
+        return 1;
+    }
+    static int paramList(lua_State* L)
+    {
+        const cell::Descriptor& d = self(L).desc;
+        lua_createtable(L, static_cast<int>(d.paramCount), 0);
+        for (std::uint32_t i = 0; i < d.paramCount; ++i) {
+            lua_pushstring(L, d.params[i].id);
+            lua_rawseti(L, -2, static_cast<lua_Integer>(i) + 1);
+        }
+        return 1;
+    }
+    static int paramInfo(lua_State* L)
+    {
+        const cell::ParamInfo& p = self(L).desc.params[param(L, 1)];
+        lua_newtable(L);
+        lua_pushstring(L, p.label), lua_setfield(L, -2, "label");
+        lua_pushstring(L, p.group), lua_setfield(L, -2, "group");
+        lua_pushstring(L, p.kind == cell::option ? "option" : "real"), lua_setfield(L, -2, "kind");
+        lua_pushstring(L, widgetNames[std::min<std::uint32_t>(p.widget, cell::widgetCount - 1)]), lua_setfield(L, -2, "widget");
+        lua_pushnumber(L, p.min), lua_setfield(L, -2, "min");
+        lua_pushnumber(L, p.max), lua_setfield(L, -2, "max");
+        lua_pushnumber(L, p.def), lua_setfield(L, -2, "default");
+        lua_createtable(L, static_cast<int>(p.options), 0);
+        for (std::uint32_t o = 0; o < p.options && o < static_cast<std::uint32_t>(cell::maxOptions); ++o) {
+            lua_pushstring(L, p.optionNames[o]);
+            lua_rawseti(L, -2, static_cast<lua_Integer>(o) + 1);
+        }
+        lua_setfield(L, -2, "options");
+        return 1;
+    }
+
+    // meter.get
+    static int meterGet(lua_State* L)
+    {
+        const char* id = luaL_checkstring(L, 1);
+        const int index = self(L).findMeter(id);
+        if (index < 0) return luaL_error(L, "no meter %s", id);
+        lua_pushnumber(L, self(L).host.meter(index));
+        return 1;
+    }
+
+    // ui.*
+    static int uiShow(lua_State* L)
+    {
+        self(L).hidden[luaL_checkstring(L, 1)] = !(lua_isnone(L, 2) || lua_toboolean(L, 2));
+        return 0;
+    }
+    static int uiDim(lua_State* L)
+    {
+        self(L).greyed[luaL_checkstring(L, 1)] = lua_isnone(L, 2) || lua_toboolean(L, 2);
+        return 0;
+    }
+    static int uiLabel(lua_State* L)
+    {
+        self(L).labels[luaL_checkstring(L, 1)] = luaL_checkstring(L, 2);
+        return 0;
+    }
+    static int uiGet(lua_State* L)
+    {
+        lua_pushinteger(L, self(L).var(luaL_checkstring(L, 1)));
+        return 1;
+    }
+    static int uiSet(lua_State* L)
+    {
+        self(L).setVar(luaL_checkstring(L, 1), static_cast<int>(luaL_checkinteger(L, 2)));
+        return 0;
+    }
+    static int uiPage(lua_State* L)
+    {
+        CellUi& ui = self(L);
+        if (lua_isnumber(L, 1)) {
+            ui.setPage(static_cast<int>(lua_tointeger(L, 1)) - 1);
+            return 0;
+        }
+        const char* name = luaL_checkstring(L, 1);
+        const auto& pages = ui.pages();
+        for (std::size_t p = 0; p < pages.size(); ++p)
+            if (pages[p].name == name) ui.setPage(static_cast<int>(p));
+        return 0;
+    }
+
+    // core.*
+    static int coreGet(lua_State* L)
+    {
+        float v = 0;
+        if (self(L).host.coreValue(luaL_checkstring(L, 1), v)) lua_pushnumber(L, v);
+        else lua_pushnil(L);
+        return 1;
+    }
+    static int coreSet(lua_State* L)
+    {
+        const char* id = luaL_checkstring(L, 1);
+        if (!self(L).host.setCoreValue(id, static_cast<float>(luaL_checknumber(L, 2))))
+            return luaL_error(L, "%s is not this slot's", id);
+        return 0;
+    }
+    static int coreTempo(lua_State* L)
+    {
+        lua_pushnumber(L, self(L).host.tempo());
+        return 1;
+    }
+    static int coreSlot(lua_State* L)
+    {
+        lua_pushstring(L, self(L).host.slot().c_str());
+        return 1;
+    }
+    static int coreLog(lua_State* L)
+    {
+        std::fprintf(stderr, "cell %s: %s\n", self(L).host.slot().c_str(), luaL_checkstring(L, 1));
+        return 0;
+    }
+
+    // draw.*: what is drawn goes into the list draw() returns
+    static std::string field(lua_State* L, int at, const char* key, const char* fallback)
+    {
+        if (!lua_istable(L, at)) return fallback;
+        lua_getfield(L, at, key);
+        std::string s = lua_isstring(L, -1) ? lua_tostring(L, -1) : fallback;
+        lua_pop(L, 1);
+        return s;
+    }
+    static float number(lua_State* L, int at, const char* key, float fallback)
+    {
+        if (!lua_istable(L, at)) return fallback;
+        lua_getfield(L, at, key);
+        const float v = lua_isnumber(L, -1) ? static_cast<float>(lua_tonumber(L, -1)) : fallback;
+        lua_pop(L, 1);
+        return v;
+    }
+    static bool flag(lua_State* L, int at, const char* key)
+    {
+        if (!lua_istable(L, at)) return false;
+        lua_getfield(L, at, key);
+        const bool v = lua_toboolean(L, -1);
+        lua_pop(L, 1);
+        return v;
+    }
+    static float n(lua_State* L, int at) { return static_cast<float>(luaL_checknumber(L, at)); }
+    static CellUi::Command& add(lua_State* L, CellUi::Command::Kind kind, int options)
+    {
+        CellUi& ui = self(L);
+        if (ui.commands.size() >= 4096) luaL_error(L, "too much drawn (4096 things)");
+        ui.commands.emplace_back();
+        CellUi::Command& c = ui.commands.back();
+        c.kind = kind;
+        c.colour = colourOf(field(L, options, "colour", ""));
+        c.thick = number(L, options, "thick", 1.0f);
+        c.fill = flag(L, options, "fill");
+        return c;
+    }
+    static int drawRect(lua_State* L)
+    {
+        CellUi::Command& c = add(L, CellUi::Command::Kind::rect, 5);
+        c.x = n(L, 1), c.y = n(L, 2), c.w = n(L, 3), c.h = n(L, 4);
+        c.round = number(L, 5, "round", 0.0f);
+        return 0;
+    }
+    static int drawLine(lua_State* L)
+    {
+        CellUi::Command& c = add(L, CellUi::Command::Kind::line, 5);
+        c.x = n(L, 1), c.y = n(L, 2), c.w = n(L, 3), c.h = n(L, 4);
+        return 0;
+    }
+    static int drawCircle(lua_State* L)
+    {
+        CellUi::Command& c = add(L, CellUi::Command::Kind::circle, 4);
+        c.x = n(L, 1), c.y = n(L, 2), c.w = n(L, 3);
+        return 0;
+    }
+    static int drawText(lua_State* L)
+    {
+        const char* text = luaL_checkstring(L, 1);
+        CellUi::Command& c = add(L, CellUi::Command::Kind::text, 4);
+        c.text = text;
+        c.x = n(L, 2), c.y = n(L, 3);
+        c.w = number(L, 4, "w", 0.0f);
+        c.h = number(L, 4, "h", 0.0f);
+        c.size = number(L, 4, "size", 0.0f);
+        const std::string align = field(L, 4, "align", "left");
+        c.align = align == "center" || align == "centre" ? 1 : align == "right" ? 2 : 0;
+        return 0;
+    }
+    static int drawWidget(lua_State* L)
+    {
+        const int index = param(L, 1);
+        CellUi::Command& c = add(L, CellUi::Command::Kind::widget, 6);
+        c.index = index;
+        c.x = n(L, 2), c.y = n(L, 3), c.w = n(L, 4), c.h = n(L, 5);
+        c.widget = widgetByName(field(L, 6, "widget", ""));
+        c.text = field(L, 6, "label", "");
+        return 0;
+    }
+    static int drawMeter(lua_State* L)
+    {
+        const char* id = luaL_checkstring(L, 1);
+        const int index = self(L).findMeter(id);
+        if (index < 0) return luaL_error(L, "no meter %s", id);
+        CellUi::Command& c = add(L, CellUi::Command::Kind::meter, 6);
+        c.index = index;
+        c.x = n(L, 2), c.y = n(L, 3), c.w = n(L, 4), c.h = n(L, 5);
+        c.text = field(L, 6, "label", id);   // "" for none
+        return 0;
+    }
+    static int drawButton(lua_State* L)
+    {
+        const char* label = luaL_checkstring(L, 1);
+        CellUi::Command& c = add(L, CellUi::Command::Kind::button, 6);
+        c.text = label;
+        c.x = n(L, 2), c.y = n(L, 3), c.w = n(L, 4), c.h = n(L, 5);
+        c.lit = flag(L, 6, "lit");
+        const CellUi::Pointer& p = self(L).pointer;
+        lua_pushboolean(L, p.pressed && p.x >= c.x && p.x < c.x + c.w && p.y >= c.y && p.y < c.y + c.h);   // tapped
+        return 1;
+    }
+    static int drawPointer(lua_State* L)
+    {
+        const CellUi::Pointer& p = self(L).pointer;
+        if (!p.inside) {
+            lua_pushnil(L);
+            return 1;
+        }
+        lua_pushnumber(L, p.x);
+        lua_pushnumber(L, p.y);
+        lua_pushboolean(L, p.down);
+        lua_pushboolean(L, p.pressed);
+        return 4;
+    }
+};
+
+CellUi::CellUi(const cell::Descriptor& descriptor, const cellui::Sections& sections, Host& h, const std::string& name)
+    : desc(descriptor), host(h)
+{
+    if (!sections.json.empty()) {
+        std::vector<ctrlr::Param> given;
+        for (std::uint32_t i = 0; i < desc.paramCount; ++i) {
+            const cell::ParamInfo& p = desc.params[i];
+            ctrlr::Param q;
+            q.id = p.id;
+            q.name = p.label;
+            q.type = ctrlr::Type::none;
+            q.group = p.group;
+            for (std::uint32_t o = 0; o < p.options && o < static_cast<std::uint32_t>(cell::maxOptions); ++o) q.options.push_back(p.optionNames[o]);
+            given.push_back(std::move(q));
+        }
+        std::string error;
+        layout = ctrlr::loadPanel(sections.json, name + " .twonk.ui", given, error);
+        if (!layout)
+            fail(error);
+        else
+            vars = layout->vars;
+    }
+    if (!layout)
+        makePage();
+    if (!sections.lua.empty())
+        loadLua(sections.lua, name + " .twonk.lua");
+}
+
+CellUi::~CellUi()
+{
+    if (lua)
+        lua_close(lua);
+}
+
+void CellUi::makePage()
+{
+    // a box per group, in the order the cell gave them, then the meters
+    ctrlr::Page page;
+    page.name = desc.name;
+    for (std::uint32_t i = 0; i < desc.paramCount; ++i) {
+        const cell::ParamInfo& p = desc.params[i];
+        auto it = std::find_if(page.panels.begin(), page.panels.end(), [&](const ctrlr::Panel& pn) { return pn.title == p.group; });
+        if (it == page.panels.end()) {
+            page.panels.emplace_back();
+            it = page.panels.end() - 1;
+            it->title = p.group;
+            it->groups.emplace_back();
+        }
+        ctrlr::Control c;
+        c.param = p.id;
+        c.label = p.label;
+        c.index = static_cast<int>(i);
+        c.widget = "";
+        it->groups.front().controls.push_back(std::move(c));
+    }
+    if (desc.meterCount > 0) {
+        ctrlr::Panel meters;
+        meters.title = "METERS";
+        meters.groups.emplace_back();
+        for (std::uint32_t m = 0; m < desc.meterCount; ++m) {
+            ctrlr::Control c;
+            c.widget = "meter";
+            c.param = desc.meters[m].id;
+            meters.groups.front().controls.push_back(std::move(c));
+        }
+        page.panels.push_back(std::move(meters));
+    }
+    made.push_back(std::move(page));
+}
+
+void CellUi::loadLua(const std::string& code, const std::string& name)
+{
+    lua_State* L = luaL_newstate();
+    // the safe libraries only: nothing reaches files or processes
+    const luaL_Reg libs[] = {{LUA_GNAME, luaopen_base}, {LUA_MATHLIBNAME, luaopen_math}, {LUA_STRLIBNAME, luaopen_string},
+                             {LUA_TABLIBNAME, luaopen_table}, {LUA_UTF8LIBNAME, luaopen_utf8}};
+    for (const luaL_Reg& lib : libs) {
+        luaL_requiref(L, lib.name, lib.func, 1);
+        lua_pop(L, 1);
+    }
+    for (const char* unsafe : {"dofile", "loadfile", "load", "require", "collectgarbage"}) {
+        lua_pushnil(L);
+        lua_setglobal(L, unsafe);
+    }
+    lua_pushlightuserdata(L, this);
+    lua_setfield(L, LUA_REGISTRYINDEX, selfKey);
+    const auto table = [&](const char* tableName, std::initializer_list<luaL_Reg> fns) {
+        lua_newtable(L);
+        for (const luaL_Reg& f : fns) {
+            lua_pushcfunction(L, f.func);
+            lua_setfield(L, -2, f.name);
+        }
+        lua_setglobal(L, tableName);
+    };
+    table("param", {{"get", CellUiLua::paramGet}, {"set", CellUiLua::paramSet}, {"text", CellUiLua::paramText},
+                    {"list", CellUiLua::paramList}, {"info", CellUiLua::paramInfo}});
+    table("meter", {{"get", CellUiLua::meterGet}});
+    table("ui", {{"show", CellUiLua::uiShow}, {"dim", CellUiLua::uiDim}, {"label", CellUiLua::uiLabel}, {"get", CellUiLua::uiGet},
+                 {"set", CellUiLua::uiSet}, {"page", CellUiLua::uiPage}});
+    table("core", {{"get", CellUiLua::coreGet}, {"set", CellUiLua::coreSet}, {"tempo", CellUiLua::coreTempo},
+                   {"slot", CellUiLua::coreSlot}, {"log", CellUiLua::coreLog}});
+    table("draw", {{"rect", CellUiLua::drawRect}, {"line", CellUiLua::drawLine}, {"circle", CellUiLua::drawCircle},
+                   {"text", CellUiLua::drawText}, {"widget", CellUiLua::drawWidget}, {"meter", CellUiLua::drawMeter},
+                   {"button", CellUiLua::drawButton}, {"pointer", CellUiLua::drawPointer}});
+
+    // the chunk runs once, defining the hooks it has
+    lua_sethook(L, tooLong, LUA_MASKCOUNT, instructionLimit);
+    if (luaL_loadbufferx(L, code.data(), code.size(), ("=" + name).c_str(), "t") != LUA_OK || lua_pcall(L, 0, 0, 0) != LUA_OK) {
+        fail(lua_tostring(L, -1));
+        lua_close(L);
+        return;
+    }
+    lua = L;
+    const auto hook = [&](const char* fn, int& ref) {
+        lua_getglobal(L, fn);
+        if (lua_isfunction(L, -1))
+            ref = luaL_ref(L, LUA_REGISTRYINDEX);
+        else
+            lua_pop(L, 1);
+    };
+    hook("onLoad", onLoad);
+    hook("onParam", onParam);
+    hook("onVar", onVar);
+    hook("onTick", onTick);
+    hook("onDraw", onDraw);
+    hook("onTap", onTap);
+    hook("lit", litRef);
+    if (onLoad >= 0) {
+        lua_rawgeti(L, LUA_REGISTRYINDEX, onLoad);
+        if (call(onLoad, "onLoad", 0)) lua_pop(L, 1);
+    }
+    // every value once, as if it had just changed: the panel starts as the values are
+    for (std::uint32_t i = 0; i < desc.paramCount; ++i) changed(static_cast<int>(i));
+}
+
+bool CellUi::call(int& ref, const char* what, int args)
+{
+    lua_sethook(lua, tooLong, LUA_MASKCOUNT, instructionLimit);
+    if (lua_pcall(lua, args, 1, 0) == LUA_OK)
+        return true;
+    fail(std::string(what) + ": " + lua_tostring(lua, -1));
+    lua_pop(lua, 1);
+    luaL_unref(lua, LUA_REGISTRYINDEX, ref);   // not called again
+    ref = -1;
+    return false;
+}
+
+void CellUi::fail(const std::string& message)
+{
+    std::fprintf(stderr, "cell panel %s: %s\n", desc.name, message.c_str());
+    if (problem.empty())
+        problem = message;
+}
+
+const std::vector<ctrlr::Page>& CellUi::pages() const { return layout ? layout->pages : made; }
+
+bool CellUi::luaPanel() const { return !layout && onDraw >= 0; }
+
+int CellUi::find(const std::string& id) const
+{
+    for (std::uint32_t i = 0; i < desc.paramCount; ++i)
+        if (id == desc.params[i].id)
+            return static_cast<int>(i);
+    return -1;
+}
+
+int CellUi::findMeter(const std::string& id) const
+{
+    for (std::uint32_t m = 0; m < desc.meterCount; ++m)
+        if (id == desc.meters[m].id)
+            return static_cast<int>(m);
+    return -1;
+}
+
+int CellUi::widgetOf(int index, const std::string& asked) const
+{
+    const int w = widgetByName(asked);
+    if (w >= 0 || index < 0 || index >= static_cast<int>(desc.paramCount))
+        return std::max(w, 0);
+    const cell::ParamInfo& p = desc.params[index];
+    if (p.widget < cell::widgetCount)
+        return static_cast<int>(p.widget);
+    return p.kind == cell::option ? static_cast<int>(cell::list) : static_cast<int>(cell::knob);
+}
+
+bool CellUi::shown(const std::string& id) const
+{
+    const auto it = hidden.find(id);
+    return it == hidden.end() || !it->second;
+}
+
+bool CellUi::dimmed(const std::string& id) const
+{
+    const auto it = greyed.find(id);
+    return it != greyed.end() && it->second;
+}
+
+CellUi::Colour CellUi::colour(const std::string& name)
+{
+    return colourOf(name);
+}
+
+std::string CellUi::label(const std::string& id, const std::string& fallback) const
+{
+    const auto it = labels.find(id);
+    return it == labels.end() ? fallback : it->second;
+}
+
+int CellUi::var(const std::string& name) const
+{
+    const auto it = vars.find(name);
+    return it == vars.end() ? 0 : it->second;
+}
+
+void CellUi::setVar(const std::string& name, int value)
+{
+    int& v = vars[name];
+    if (v == value)
+        return;
+    v = value;
+    if (std::find(varsChanged.begin(), varsChanged.end(), name) == varsChanged.end())
+        varsChanged.push_back(name);
+}
+
+void CellUi::setPage(int page) { current = std::clamp(page, 0, std::max(0, static_cast<int>(pages().size()) - 1)); }
+
+void CellUi::changed(int index)
+{
+    if (onParam >= 0 && index >= 0 && index < static_cast<int>(desc.paramCount) &&
+        std::find(paramsChanged.begin(), paramsChanged.end(), index) == paramsChanged.end())
+        paramsChanged.push_back(index);
+}
+
+void CellUi::tick()
+{
+    if (!lua)
+        return;
+    // what changed since the last frame (a hook's own changes come round at the next)
+    std::vector<int> params;
+    params.swap(paramsChanged);
+    for (const int i : params) {
+        if (onParam < 0)
+            break;
+        lua_rawgeti(lua, LUA_REGISTRYINDEX, onParam);
+        lua_pushstring(lua, desc.params[i].id);
+        lua_pushnumber(lua, host.value(i));
+        if (call(onParam, "onParam", 2)) lua_pop(lua, 1);
+    }
+    std::vector<std::string> names;
+    names.swap(varsChanged);
+    for (const std::string& name : names) {
+        if (onVar < 0)
+            break;
+        lua_rawgeti(lua, LUA_REGISTRYINDEX, onVar);
+        lua_pushstring(lua, name.c_str());
+        lua_pushinteger(lua, var(name));
+        if (call(onVar, "onVar", 2)) lua_pop(lua, 1);
+    }
+    if (onTick >= 0) {
+        lua_rawgeti(lua, LUA_REGISTRYINDEX, onTick);
+        if (call(onTick, "onTick", 0)) lua_pop(lua, 1);
+    }
+}
+
+void CellUi::tap(const std::string& id)
+{
+    if (!lua || onTap < 0)
+        return;
+    lua_rawgeti(lua, LUA_REGISTRYINDEX, onTap);
+    lua_pushstring(lua, id.c_str());
+    if (call(onTap, "onTap", 1)) lua_pop(lua, 1);
+}
+
+int CellUi::lit(const std::string& id)
+{
+    if (!lua || litRef < 0)
+        return -1;
+    lua_rawgeti(lua, LUA_REGISTRYINDEX, litRef);
+    lua_pushstring(lua, id.c_str());
+    if (!call(litRef, "lit", 1))
+        return -1;
+    const int on = lua_isnil(lua, -1) ? -1 : lua_toboolean(lua, -1) ? 1 : 0;
+    lua_pop(lua, 1);
+    return on;
+}
+
+const std::vector<CellUi::Command>& CellUi::draw(const std::string& canvas, float w, float h, const Pointer& p)
+{
+    commands.clear();
+    if (!lua || onDraw < 0)
+        return commands;
+    pointer = p;
+    lua_rawgeti(lua, LUA_REGISTRYINDEX, onDraw);
+    lua_pushnumber(lua, w);
+    lua_pushnumber(lua, h);
+    lua_pushstring(lua, canvas.c_str());
+    if (call(onDraw, "onDraw", 3))
+        lua_pop(lua, 1);
+    return commands;
+}

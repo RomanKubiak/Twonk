@@ -26,7 +26,7 @@ ExecStartPre=+/bin/sh -c 'for g in /sys/devices/system/cpu/cpufreq/policy*/scali
 # The host USB controller (every USB device: the US-16x08, the mixer, the touch screen, the synths)
 # has its interrupt as a thread at FIFO 50 on the RT kernel. The audio threads (FIFO 70-80) preempt
 # it: isochronous packets are lost, both audio cards stall and reopen every few seconds and usbhid
-# resets the touch screen. It goes above them, as the gadget's does (85, twonk-gadget.service).
+# resets the touch screen. It goes above them.
 ExecStartPre=+/bin/sh -c 'for p in $$(pgrep xhci_hcd); do chrt -f -p 90 $$p; done'
 ExecStart=/home/atom/twonk/twonk --fullscreen
 Restart=on-failure

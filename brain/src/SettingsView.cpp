@@ -1,6 +1,6 @@
 #include "SettingsView.hpp"
 
-#include "ExternalFx.hpp"
+#include "CellRack.hpp"
 #include "Widgets/Keyboard.hpp"
 
 #include "Tascam.hpp"
@@ -257,28 +257,32 @@ void SettingsView::drawAudio(ImVec2 pos, float width)
         note(at, width, "Smaller buffers cost more CPU; 96 kHz about twice the CPU of 48 kHz.");
     }
 
-    // the outboard Stardust: how the link to the effects host stands, and RESET - the host told
-    // (SysEx) to restart, then the core's USB gadget restarted
-    if (external) {
-        const float labelW = Theme::px(150.0f), rowH = Theme::px(40.0f), resetW = Theme::px(120.0f);
-        widgets::textLeft(at, ImVec2(at.x + labelW, at.y + rowH), "STARDUST", Theme::px(13.0f), Theme::ink(Theme::labelAlpha));
-        char state[128];
-        if (external->resetting())
-            std::snprintf(state, sizeof state, "RESETTING - THE HOST RESTARTS, THEN THE LINK COMES BACK");
-        else
-            std::snprintf(state, sizeof state, "AUDIO %s   MIDI %s",
-                          !external->audioLinked() ? (external->inUse() ? "NOT LINKED" : "IDLE (NO STARDUST INSERT PLAYING)")
-                          : external->streaming() ? (external->units() == 1 ? "STREAMING, 1 UNIT" : external->units() == 4 ? "STREAMING, 4 UNITS" : "STREAMING")
-                                                  : "OPEN, BUT THE HOST SENDS NOTHING",
-                          external->midiLinked() ? "LINKED" : "NOT LINKED");
-        const bool trouble = external->inUse() && !(external->streaming() && external->midiLinked());
-        widgets::textLeft(ImVec2(at.x + labelW, at.y), ImVec2(at.x + width - resetW - Theme::px(12.0f), at.y + rowH), state, Theme::px(13.0f),
-                          trouble ? IM_COL32(226, 58, 40, 255) : Theme::ink(Theme::textAlpha));
+    // the cells: a line for each one running (one per insert whose effect is a cell), and RESTART
+    if (cells) {
+        const float labelW = Theme::px(150.0f), rowH = Theme::px(34.0f), resetW = Theme::px(120.0f);
+        const auto list = cells->status();
+        widgets::textLeft(at, ImVec2(at.x + labelW, at.y + rowH), "CELLS", Theme::px(13.0f), Theme::ink(Theme::labelAlpha));
         ImGui::SetCursorScreenPos(ImVec2(at.x + width - resetW, at.y + Theme::px(2.0f)));
-        if (widgets::button("stardustreset", "RESET", ImVec2(resetW, rowH - Theme::px(4.0f)), false, external->resetting()))
-            external->reset();
-        at.y += rowH + Theme::px(4.0f);
-        note(at, width, "RESET restarts the effects host on the laptop and the core's USB link to it; about ten seconds without the Stardust.");
+        if (widgets::button("cellsrestart", "RESTART", ImVec2(resetW, rowH - Theme::px(4.0f)), false))
+            cells->restartAll();
+        if (list.empty()) {
+            widgets::textLeft(ImVec2(at.x + labelW, at.y), ImVec2(at.x + width - resetW - Theme::px(12.0f), at.y + rowH),
+                              "NONE RUNNING (A CELL STARTS WITH ITS INSERT)", Theme::px(13.0f), Theme::ink(Theme::textAlpha));
+            at.y += rowH;
+        }
+        for (const CellRack::Status& c : list) {
+            char line[200];
+            if (c.live)
+                std::snprintf(line, sizeof line, "%s  %s  PID %d  RESTARTS %u  LATE %llu", c.slot.c_str(), c.program.c_str(), c.pid, c.restarts,
+                              static_cast<unsigned long long>(c.late));
+            else
+                std::snprintf(line, sizeof line, "%s  %s  DOWN - %s", c.slot.c_str(), c.program.c_str(), c.event.c_str());
+            widgets::textLeft(ImVec2(at.x + labelW, at.y), ImVec2(at.x + width - resetW - Theme::px(12.0f), at.y + rowH), line, Theme::px(13.0f),
+                              c.live ? Theme::ink(Theme::textAlpha) : IM_COL32(226, 58, 40, 255));
+            at.y += rowH;
+        }
+        at.y += Theme::px(4.0f);
+        note(at, width, "Each cell is a process of its own; while one restarts its insert passes the signal dry.");
     }
 
     // the input channels in pairs, as cards: what each pair is on the interface, STEREO (one

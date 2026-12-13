@@ -22,6 +22,6 @@ dtparam=spi=on
 dtoverlay=ads1115,addr=0x48
 # no onboard audio: the USB interfaces are the sound cards
 dtparam=audio=off
+# no Wi-Fi: the Ethernet only (Bluetooth stays, for BLE-MIDI)
+dtoverlay=disable-wifi
 
-# the USB-C port as a USB device: the gadget (audio + MIDI) for the Stardust stick
-dtoverlay=dwc2,dr_mode=peripheral

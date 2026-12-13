@@ -9,7 +9,6 @@
 #include "Effects.hpp"
 #include "MidiControl.hpp"
 #include "Prefs.hpp"
-#include "Stardust.hpp"
 #include "Theme.hpp"
 #include "Tb303.hpp"
 #include "Tb303Bank.hpp"
@@ -135,6 +134,7 @@ int toCc(const Parameter& param) { return toCc(param.normalized()); }
 
 App::App(Options options)
     : options(std::move(options))
+    , cellRack(params)
     , video(params, modSources, osc)
     , session(sequencer, params, packs, video, synthPlayer, synthPatches, seq1601)
     , sessionDialog(session, sessionStore)
@@ -288,7 +288,7 @@ bool App::init()
         seq1601.row(0).target = Seq1601::oddy1;
     }
     mixerView.openEffects(options.effects);
-    mixerView.setExternal(&externalFx);
+    mixerView.setCells(&cellRack);
     mixerView.setPresets(&stripPresets);
     mixerView.setGroupNames(groupNames.data());
     mixerView.expandStrip(options.stripExpand);
@@ -386,7 +386,7 @@ bool App::init()
     settingsView.setTascam(&tascam);
     network = std::make_unique<Network>(engine, prefs, transport, grabber);
     settingsView.setNetwork(network.get());
-    settingsView.setExternal(&externalFx);
+    settingsView.setCells(&cellRack);
     transportBar.setNetwork(network.get());
     devices.start();
     transportBar.setDevices(&devices);
@@ -768,7 +768,8 @@ void App::drawFrame()
     runModulation();
     pollControls();
     liveFrame();
-    externalFx.poll(engine.isRunning() ? engine.sampleRate() : 0);   // the link to the effects stick
+    cellRack.setTempo(transport.tempo());
+    cellRack.poll(engine.isRunning() ? engine.sampleRate() : 0);   // a cell for each slot whose effect is one
     mxrControl.poll();   // the twonk mixer's settings and meters
     pollEvolvers();
     // the Evolvers set to follow the Core: start, stop and clock with the transport
@@ -1537,7 +1538,7 @@ void App::applyParameter(const Parameter& param)
     case ParamRole::tb303Knob:
     case ParamRole::tb303Step:
     case ParamRole::tb303Mix:
-    case ParamRole::stardustCc:
+    case ParamRole::cellParam:
     case ParamRole::evolverParam:
     case ParamRole::evolverStep:
     case ParamRole::loopMix:
@@ -1827,9 +1828,8 @@ void App::sendToEngine(const Parameter& param)
                                 gate->boolValue(), tie && tie->boolValue());
         break;
     }
-    case ParamRole::stardustCc:   // index: unit * paramCount + parameter
-        externalFx.setCc(index / stardust::paramCount, index % stardust::paramCount + 1,
-                         stardust::ccValue(index % stardust::paramCount, param.value()));
+    case ParamRole::cellParam:   // index: slot * cell::maxParams + the slot's own
+        cellRack.setParam(index / cell::maxParams, index % cell::maxParams, param.value());
         break;
     case ParamRole::evolverParam:
         evolverLink.sendParam(index / evolver::spec::paramCount, index % evolver::spec::paramCount, param.intValue());
@@ -1936,8 +1936,9 @@ void App::registerMixerParameters(int tracks)
         for (int i = 0; i < ChannelMixer::insertCount; ++i) {
             const std::string p = owner + ".fx" + std::to_string(i + 1);
             const int slot = firstSlot + i;
-            params.add(p + ".type", "FX", ParamKind::option, 0, static_cast<float>(fx::typeCount - 1), 1, 0,
-                       ParamRole::fxType, slot, typeNames);
+            Parameter& type = params.add(p + ".type", "FX", ParamKind::option, 0, static_cast<float>(fx::typeCount - 1), 1, 0,
+                                         ParamRole::fxType, slot, typeNames);
+            cellRack.addSlot(slot, p, &type);   // a cell for the slot while its effect is one
             for (int v = 0; v < fx::paramsPerSlot; ++v)
                 params.add(p + ".p" + std::to_string(v + 1), "P" + std::to_string(v + 1), ParamKind::real, 0, 1, 0.02f, 0,
                            ParamRole::fxParam, slot * fx::paramsPerSlot + v);
@@ -2375,22 +2376,6 @@ void App::registerMixerParameters(int tracks)
             params.add(p + ".channel", "MIDI Ch", ParamKind::integer, 1, 16, 1, static_cast<float>(v + 1), ParamRole::none, v);
         }
     }
-
-    // The outboard Stardust: up to four units on the effects host, each with global values
-    // (whichever insert uses the unit). They go out as CC 1-22 on the unit's MIDI channel and
-    // live in the session; the defaults are the host's own program.
-    for (int u = 0; u < stardust::unitCount; ++u)
-        for (int i = 0; i < stardust::paramCount; ++i) {
-            const stardust::Param& s = stardust::param(i);
-            const std::string group = stardust::groupName(s.group);
-            const std::string label = (u > 0 ? "U" + std::to_string(u + 1) + " " : std::string()) + group.substr(0, group.find(' ')) + " " + s.label;
-            const int index = u * stardust::paramCount + i;
-            if (s.options > 0)
-                params.add(stardust::paramId(u, i), label, ParamKind::option, 0, static_cast<float>(s.options - 1), 1, s.def,
-                           ParamRole::stardustCc, index, {"OFF", "2 POLE", "4 POLE", "8 POLE"});
-            else
-                params.add(stardust::paramId(u, i), label, ParamKind::real, 0, 1, 1.0f / 127.0f, s.def, ParamRole::stardustCc, index);
-        }
 }
 
 SequencerView& App::viewOfTrack(int /*track*/)
@@ -3210,10 +3195,18 @@ void App::screenshotRequest(int frame)
     if (frame % 30 != 0) return;
     std::ifstream in(dir + "screenshot.request");
     if (!in) return;
-    std::string view;
+    std::string view, word;
     int tab = -1;
-    in >> view >> tab;
+    in >> view >> word;
     in.close();
+    if (word == "FX") {   // MIX FX <target>: an effects page, left open
+        std::string target;
+        std::ifstream again(dir + "screenshot.request");
+        again >> view >> word >> target;
+        mixerView.openEffects(target == "MIX" ? MixerView::mixEffects() : std::atoi(target.c_str()));
+    } else if (!word.empty()) {
+        tab = std::atoi(word.c_str());
+    }
     std::remove((dir + "screenshot.request").c_str());
     if (view == "SMALL") {   // the second screen, as it is drawn next
         shotSecond = second.window != nullptr;

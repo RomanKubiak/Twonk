@@ -41,7 +41,7 @@
 #include "AdcCalibration.hpp"
 #include "ControlProbe.hpp"
 #include "ModMatrix.hpp"
-#include "ExternalFx.hpp"
+#include "CellRack.hpp"
 #include "MidiHub.hpp"
 #include "StripPresets.hpp"
 #include "Tb303Bank.hpp"
@@ -203,7 +203,9 @@ private:
     bool saveScreenshotTo(const std::string& path, SDL_Renderer* from = nullptr) const;   ///< @brief ... to @p path.
     /// @brief A screenshot asked for while running: the file ~/twonk/screenshot.request ("VIEW
     ///        [SETTINGS-TAB]") switches to that page for a few frames, saves ~/twonk/screen.bmp
-    ///        and switches back (for checking the real screen from a distance).
+    ///        and switches back (for checking the real screen from a distance). "MIX FX <target>"
+    ///        ("MIX" for the mix's) opens that effects page first, as MixerView::openEffects; it
+    ///        stays open.
     void screenshotRequest(int frame);
     std::string shotView; int shotFrames = 0; bool shotNow = false; std::string shotBack; int shotTabBack = -1; bool shotMxr = false;
     bool shotSecond = false;   ///< a screenshot of the second screen asked for ("SMALL"), taken as it is drawn next
@@ -272,7 +274,6 @@ private:
     std::array<std::string, ChannelMixer::groupTracks> groupNames;   ///< The mixer groups' names ("": GROUP N), in the session
     MidiHub midiHub{prefs};                 ///< Notes out to MIDI hardware: the tracks' MIDI OUT.
     ControlProbe controlProbe;              ///< The hardware controls: touch, I2C, the AD/DA hat.
-    ExternalFx externalFx;                  ///< The outboard Stardust on the effects stick (USB gadget).
     AdcCalibration adcCalibration;          ///< The analogue inputs' usable ranges.
     ModMatrix modMatrix;                    ///< The MOD screen's routes.
     std::array<float, 2> dacSent{-1.0f, -1.0f};  ///< Last DAC values sent, 0..1, so unchanged ones are not re-sent.
@@ -284,6 +285,7 @@ private:
     std::chrono::steady_clock::time_point lastTouch;  ///< When the last one came down.
     float lastTouchX = 0.0f, lastTouchY = 0.0f;       ///< Where, 0..1.
     Parameters params;                      ///< All automatable parameters (UI + external sources write them).
+    CellRack cellRack;                      ///< A cell (a plugin process) for each insert slot whose effect is one.
     std::vector<std::unique_ptr<ControlSource>> controls;  ///< External automation (MIDI, I2C-HUI, ...).
     std::vector<std::uint64_t> appliedGen;  ///< Last-applied generation per parameter.
     int modSourcesFrom = 0;

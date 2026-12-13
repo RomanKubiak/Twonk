@@ -63,7 +63,7 @@ public:
     /// @brief What CONFIG > NETWORK draws.
     void setNetwork(class Network* n) { network = n; }
     /// @brief The Stardust link, for the AUDIO tab's status and RESET.
-    void setExternal(class ExternalFx* e) { external = e; }
+    void setCells(class CellRack* r) { cells = r; }
 
     const char* name() const override { return "CONFIG"; }
     const char* alias() const override { return "settings"; }   ///< what --view and the scripts call it
@@ -73,7 +73,7 @@ private:
     enum class Tab { audio, midi, control, locations, ui, mod, network };
     View* modView = nullptr;   ///< See @ref setModView.
     class Network* network = nullptr;   ///< See @ref setNetwork.
-    class ExternalFx* external = nullptr;   ///< See @ref setExternal.
+    class CellRack* cells = nullptr;   ///< See @ref setCells.
 
     void refresh();                                   ///< @brief Re-read the device, port and folder lists.
     void drawAudio(ImVec2 pos, float width);

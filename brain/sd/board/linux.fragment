@@ -22,13 +22,6 @@ CONFIG_SND_USB_AUDIO=m
 CONFIG_SND_SEQUENCER=m
 CONFIG_SND_VIRMIDI=m
 
-# the gadget on the USB-C port: audio + MIDI through configfs
-CONFIG_USB_DWC2=m
-CONFIG_USB_LIBCOMPOSITE=m
-CONFIG_USB_CONFIGFS=m
-CONFIG_USB_CONFIGFS_F_UAC2=y
-CONFIG_USB_CONFIGFS_F_MIDI=y
-
 # the Zero's USB network and console (it is the gadget; the core is the host)
 CONFIG_USB_USBNET=m
 CONFIG_USB_NET_CDCETHER=m

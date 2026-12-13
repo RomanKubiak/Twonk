@@ -83,6 +83,8 @@ struct lua_State;
 ///              "items" (four names: left, top, right, bottom): an X-Y stick in a square well;
 ///              a double tap centres it
 ///   - keyboard "rect", "wheels": a keyboard (and pitch and mod wheels) playing the device
+///   - meter    "rect", "meter", "label": a reading of a cell's (a panel from @ref loadPanel)
+///   - canvas   "rect", "id": an area a cell's Lua draws (its onDraw)
 /// Any element can carry "when": { "var", "in": [values] } to be shown only then.
 ///
 /// MIDI from the device (an instance's MIDI IN): its CC, NRPN and RPN on the instance's channel
@@ -194,6 +196,7 @@ struct Element {
     float x = 0, y = 0, w = 0, h = 0;
     std::string param;                   ///< a knob's or key's parameter id, perhaps with "{var}" in it
     std::string paramY;                  ///< a joystick's up-down parameter ("param" is its left-right)
+    std::string meter;                   ///< a meter's reading, by the owner's id (a cell's panel)
     std::string var;                     ///< what a key, led, list or var knob works on
     int value = 0;                       ///< the var's value a key sets and lights on
     int min = 0, max = 127;              ///< a var knob's range
@@ -294,7 +297,7 @@ public:
     static std::vector<unsigned char> programChange(int program, int channel);
 
 private:
-    friend CTRLR_API std::unique_ptr<Device> load(const std::string& path, std::string& error);
+    friend struct Loader;   // reads the files (ctrlr.cpp)
     bool call(int ref, HookHost& host, const std::function<void(lua_State*)>& argument, std::string* error) const;
     lua_State* lua = nullptr;            ///< the scripts' interpreter (one per device), or none
 };
@@ -307,6 +310,12 @@ CTRLR_API bool savePresets(const Device& device, const std::string& path);
 
 /// @brief Load and check the device file at @p path. @return null, with @p error, when it is not one.
 CTRLR_API std::unique_ptr<Device> load(const std::string& path, std::string& error);
+/// @brief A panel for parameters someone else owns (a cell's, docs/brain/cells.md): the ctrlr6
+///        document @p text, called @p name in errors, whose controls name @p params. It needs no
+///        "device" and has no "midi" or "hooks" (its scripts are the owner's), nor resources.
+///        @return null, with @p error, when it is not one.
+CTRLR_API std::unique_ptr<Device> loadPanel(const std::string& text, const std::string& name, const std::vector<Param>& params,
+                                            std::string& error);
 /// @brief The device files under @p root: every `<dir>/<name>.json` one level down.
 CTRLR_API std::vector<std::string> catalogue(const std::string& root);
 

@@ -156,6 +156,7 @@ struct ChannelMixer::Impl {
 ChannelMixer::ChannelMixer() : impl(std::make_unique<Impl>())
 {
     for (auto& t : impl->tap) t.assign(scratchFrames, 0.0f);
+    for (int s = 0; s < slotCount; ++s) impl->slots[static_cast<std::size_t>(s)].setIndex(s);
     fx::setSidechain([](void* self, int track) { return static_cast<ChannelMixer*>(self)->sidechain(track); }, this);
 }
 

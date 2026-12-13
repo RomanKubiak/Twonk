@@ -11,8 +11,8 @@
 namespace {
 constexpr const char* prefsKey = "midi.thru";   ///< "port name<TAB>destination" a line each
 
-/// @brief Whether an ALSA port is one of the core's own (its virtual ports, its gadget's
-///        loopback, a probe) - not something to patch.
+/// @brief Whether an ALSA port is one of the core's own (its virtual ports, a probe) - not
+///        something to patch.
 bool ownPort(const std::string& name)
 {
     return name.find("twonk") != std::string::npos || name.find("groovecan") != std::string::npos || name.find("RtMidi") != std::string::npos ||

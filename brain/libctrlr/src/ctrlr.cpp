@@ -448,29 +448,30 @@ bool Device::messages(int index, int value, int channel, std::vector<std::vector
     return false;
 }
 
-std::unique_ptr<Device> load(const std::string& path, std::string& error)
+/// @brief Reads ctrlr6 documents into Devices (a friend of Device, for its Lua state).
+struct Loader {
+    static std::unique_ptr<Device> parse(const json& j, const std::string& path, const std::vector<Param>* given, std::string& error);
+};
+
+/// @brief Make a Device of the ctrlr6 document @p j, read from @p path (resources are looked for
+///        beside it). With @p given, the parameters are those and not the file's: a panel for
+///        parameters someone else owns, which needs no "device" or "midi" and may run no scripts.
+std::unique_ptr<Device> Loader::parse(const json& j, const std::string& path, const std::vector<Param>* given, std::string& error)
 {
-    std::ifstream f(path);
-    if (!f) {
-        error = path + ": cannot read";
-        return nullptr;
-    }
-    json j;
-    try {
-        j = json::parse(f, nullptr, true, true);   // comments allowed
-    } catch (const json::exception& e) {
-        error = path + ": " + e.what();
-        return nullptr;
-    }
     if (j.value("format", "") != "ctrlr6") {
         error = path + ": not a ctrlr6 file (\"format\": \"ctrlr6\")";
         return nullptr;
     }
     auto d = std::make_unique<Device>();
     d->path = path;
-    d->dir = std::filesystem::path(path).parent_path().string();
+    d->dir = given ? std::string() : std::filesystem::path(path).parent_path().string();
     try {
-        const json& dev = j.at("device");
+        if (given) {
+            for (const char* key : {"hooks", "midi"})
+                if (j.contains(key)) throw std::runtime_error(std::string("\"") + key + "\" is not for a panel of given parameters (its scripts are its own)");
+        }
+        static const json none = json::object();
+        const json& dev = given && !j.contains("device") ? none : j.at("device");
         d->id = dev.value("id", std::filesystem::path(path).stem().string());
         d->name = dev.value("name", d->id);
         d->manufacturer = dev.value("manufacturer", "");
@@ -483,6 +484,17 @@ std::unique_ptr<Device> load(const std::string& path, std::string& error)
         d->channelPerInstance = dev.value("channelPerInstance", false);
         d->maxInstances = std::max(0, dev.value("maxInstances", 0));
 
+        if (given) {
+            for (const Param& q : *given) {
+                if (d->byId.count(q.id)) throw std::runtime_error("parameter " + q.id + " is there twice");
+                d->byId[q.id] = static_cast<int>(d->params.size());
+                d->params.push_back(q);
+                d->params.back().scriptRef = d->params.back().displayRef = -1;
+                d->params.back().script.clear();
+                d->params.back().display.clear();
+            }
+        }
+        if (!given)
         for (const json& p : j.at("midi").at("parameters")) {
             Param q;
             q.id = p.at("id").get<std::string>();
@@ -574,6 +586,7 @@ std::unique_ptr<Device> load(const std::string& path, std::string& error)
                                       t.value("capabilities", std::vector<std::string>{})});
         if (ui.contains("resources"))
             for (const auto& [key, value] : ui.at("resources").items()) {   // files beside the device file, nowhere else
+                if (d->dir.empty()) throw std::runtime_error("resource " + key + ": a panel not read from a file has none");
                 const std::filesystem::path r = std::filesystem::path(d->dir) / value.get<std::string>();
                 const std::filesystem::path canon = std::filesystem::weakly_canonical(r), base = std::filesystem::weakly_canonical(d->dir);
                 if (canon.string().rfind(base.string(), 0) != 0) throw std::runtime_error("resource " + key + " is outside the device's directory");
@@ -598,7 +611,7 @@ std::unique_ptr<Device> load(const std::string& path, std::string& error)
                 page.background = pg.value("background", "");
                 if (pg.contains("theme")) page.theme = pg.at("theme").get<std::map<std::string, std::string>>();
                 static const char* types[] = {"section", "knob", "choice", "key", "led", "text", "list", "display", "keyboard",
-                                              "slider", "switch", "title", "line", "wave", "joystick"};
+                                              "slider", "switch", "title", "line", "wave", "joystick", "meter", "canvas"};
                 for (const json& e : pg.at("elements")) {
                     Element el;
                     el.type = e.at("type").get<std::string>();
@@ -622,6 +635,9 @@ std::unique_ptr<Device> load(const std::string& path, std::string& error)
                         throw std::runtime_error(what + ": no \"rect\" or \"pos\"");
                     }
                     el.param = e.value("param", "");
+                    el.meter = e.value("meter", "");
+                    if (el.type == "meter" && el.meter.empty()) throw std::runtime_error(what + ": a meter needs a \"meter\"");
+                    if (el.type == "canvas" && el.id.empty()) throw std::runtime_error(what + ": a canvas needs an \"id\" (onDraw gets it)");
                     el.paramY = e.value("paramY", "");
                     el.var = e.value("var", "");
                     el.value = e.value("value", 0);
@@ -644,6 +660,8 @@ std::unique_ptr<Device> load(const std::string& path, std::string& error)
                     el.table = e.value("table", "");
                     if (el.type == "wave" && !d->resources.count(el.table))
                         throw std::runtime_error("page " + page.name + ": a wave's table " + el.table + " is not one of the resources");
+                    if (given && (e.contains("lit") || e.contains("tap")))
+                        throw std::runtime_error(what + ": its scripts go in the panel's Lua (lit, onTap)");
                     if (e.contains("lit")) el.litRef = compile(d->lua, e.at("lit").get<std::string>(), what + " lit", "value");
                     if (e.contains("tap")) el.tapRef = compile(d->lua, e.at("tap").get<std::string>(), what + " tap", "value");
                     if (e.contains("when")) {
@@ -684,11 +702,23 @@ std::unique_ptr<Device> load(const std::string& path, std::string& error)
                     else if (g.contains("note")) group.notes = {g.at("note").get<int>()};
                     for (const json& c : g.at("controls")) {
                         Control control;
+                        control.widget = c.value("widget", "knob");
+                        if (given && (control.widget == "canvas" || control.widget == "meter")) {
+                            // a panel of given parameters: an area its Lua draws (onDraw), or a meter
+                            control.param = c.value(control.widget == "meter" ? "meter" : "id", "");
+                            if (control.param.empty())
+                                throw std::runtime_error("a " + control.widget + " control needs an \"" + (control.widget == "meter" ? "meter" : "id") + "\"");
+                            // a meter with no "label" is called by its id; "" calls it nothing
+                            control.label = c.value("label", control.widget == "meter" ? control.param : std::string());
+                            control.style = c.value("style", "");
+                            group.controls.push_back(std::move(control));
+                            continue;
+                        }
                         control.param = c.at("param").get<std::string>();
                         control.index = d->find(control.param);
                         if (control.index < 0) throw std::runtime_error("control " + control.param + ": no such parameter");
                         control.label = c.value("label", d->params[static_cast<std::size_t>(control.index)].name);
-                        control.widget = c.value("widget", "knob");
+                        if (!c.contains("widget") && given) control.widget = "";   // the parameter's own
                         control.style = c.value("style", "");
                         group.controls.push_back(std::move(control));
                     }
@@ -704,6 +734,35 @@ std::unique_ptr<Device> load(const std::string& path, std::string& error)
         return nullptr;
     }
     return d;
+}
+
+std::unique_ptr<Device> load(const std::string& path, std::string& error)
+{
+    std::ifstream f(path);
+    if (!f) {
+        error = path + ": cannot read";
+        return nullptr;
+    }
+    json j;
+    try {
+        j = json::parse(f, nullptr, true, true);   // comments allowed
+    } catch (const json::exception& e) {
+        error = path + ": " + e.what();
+        return nullptr;
+    }
+    return Loader::parse(j, path, nullptr, error);
+}
+
+std::unique_ptr<Device> loadPanel(const std::string& text, const std::string& name, const std::vector<Param>& params, std::string& error)
+{
+    json j;
+    try {
+        j = json::parse(text, nullptr, true, true);
+    } catch (const json::exception& e) {
+        error = name + ": " + e.what();
+        return nullptr;
+    }
+    return Loader::parse(j, name, &params, error);
 }
 
 std::vector<std::string> catalogue(const std::string& dir)

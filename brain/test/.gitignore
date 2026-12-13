@@ -33,3 +33,9 @@ test_mididecode
 test_net
 test_rack
 test_videofx
+test_cell
+test_cellrack
+test_cellui
+stardust_lpd_test
+sections.o
+cells/

@@ -1,0 +1,512 @@
+#include "CellHost.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <mutex>
+#include <new>
+#include <thread>
+#include <vector>
+
+#include <csignal>
+#include <fcntl.h>
+#include <poll.h>
+#include <sched.h>
+#include <spawn.h>
+#include <sys/mman.h>
+#include <sys/wait.h>
+
+/// @file CellHost.cpp
+/// @brief Starting, watching and restarting a cell; the audio side of its pipeline.
+
+extern char** environ;
+
+#ifndef P_PIDFD
+#define P_PIDFD 3
+#endif
+#ifndef SYS_pidfd_open
+#define SYS_pidfd_open 434
+#endif
+#ifndef SYS_pidfd_send_signal
+#define SYS_pidfd_send_signal 424
+#endif
+
+namespace {
+
+using Clock = std::chrono::steady_clock;
+
+constexpr auto readyTimeout = std::chrono::seconds(5);
+constexpr auto heartbeatTimeout = std::chrono::seconds(2);
+constexpr auto stuckTimeout = std::chrono::seconds(1);
+constexpr auto quickFailure = std::chrono::seconds(30);
+constexpr auto firstPause = std::chrono::milliseconds(500);
+constexpr auto longestPause = std::chrono::seconds(10);
+
+std::int64_t nowMs()
+{
+    return std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now().time_since_epoch()).count();
+}
+
+int pidfdOpen(pid_t pid) { return static_cast<int>(syscall(SYS_pidfd_open, pid, 0)); }
+int pidfdSignal(int fd, int sig) { return static_cast<int>(syscall(SYS_pidfd_send_signal, fd, sig, nullptr, 0)); }
+
+/// @brief The audio side of one instance: where its pipeline stands, and the block before as
+///        it came in (the dry signal, for a block the cell has not finished). Only the thread
+///        that runs the instance touches it, apart from the counters.
+struct Pipe {
+    std::uint32_t seq = 0;            ///< The last block published.
+    unsigned int frames = 0;          ///< Its length.
+    std::vector<float> prev[2];       ///< Its input, before SEND.
+    std::vector<float> cur[2];        ///< This block's input, while the output is written over it.
+    std::atomic<std::int64_t> lastBack{0};   ///< When a block last came back (ms).
+    std::atomic<std::int64_t> lastOut{0};    ///< When a block last went out (ms).
+    std::atomic<std::uint64_t> late{0};      ///< Blocks that came back dry. One writer: the instance's thread.
+    bool reset = false;                      ///< Ask the cell to clear its state with the next block.
+};
+
+}  // namespace
+
+struct CellHost::Impl {
+    std::string name, path;
+    int priority = 0;
+    int memfd = -1;
+    cell::Shared* shm = nullptr;
+    std::size_t mapSize = 0;
+
+    std::atomic<bool> quit{false};
+    std::atomic<bool> restartAsked{false};
+    std::atomic<bool> isLive{false};
+    std::atomic<unsigned int> gen{0};
+    std::atomic<int> childPid{0};
+    std::atomic<unsigned int> restartCount{0};
+    std::atomic<int> instanceCount{0};
+
+    mutable std::mutex lock;   ///< Guards desc and event, which the supervisor writes.
+    cell::Descriptor desc{};
+    std::string event = "not started";
+
+    std::array<Pipe, cell::maxInstances> pipes;
+    std::array<std::uint32_t, cell::maxInstances> paramGen{};   ///< The control thread's own count.
+    std::array<std::uint64_t, cell::maxInstances> paramSet{};   ///< ... and mask.
+    std::array<std::uint32_t, cell::maxInstances> meterTake{};
+    std::thread supervisor;
+
+    void say(const std::string& what)
+    {
+        std::printf("cell %s: %s\n", name.c_str(), what.c_str());
+        std::fflush(stdout);
+        std::lock_guard<std::mutex> g(lock);
+        event = what;
+    }
+
+    bool map()
+    {
+        mapSize = (sizeof(cell::Shared) + 4095) & ~static_cast<std::size_t>(4095);
+        const int fd = memfd_create(("cell-" + name).c_str(), MFD_CLOEXEC);
+        if (fd < 0 || ftruncate(fd, static_cast<off_t>(mapSize)) != 0) {
+            say(std::string("no shared memory: ") + std::strerror(errno));
+            return false;
+        }
+        // above the standard descriptors and 3, so that dup2 onto 3 in the child is a real copy
+        // (dup2 of a descriptor onto itself would leave it close-on-exec)
+        memfd = fcntl(fd, F_DUPFD_CLOEXEC, 10);
+        close(fd);
+        void* p = mmap(nullptr, mapSize, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_POPULATE, memfd, 0);
+        if (memfd < 0 || p == MAP_FAILED) {
+            say(std::string("no shared memory: ") + std::strerror(errno));
+            return false;
+        }
+        mlock(p, mapSize);   // the core's mlockall covers it too; this also covers the host tests
+        shm = new (p) cell::Shared();
+        shm->magic = cell::magic;
+        shm->abi = cell::abiVersion;
+        shm->size = static_cast<std::uint32_t>(sizeof(cell::Shared));
+        shm->parent = static_cast<std::uint32_t>(getpid());
+        if (shm->sampleRate.load(std::memory_order_relaxed) == 0)
+            shm->sampleRate.store(48000, std::memory_order_relaxed);
+        for (Pipe& pipe : pipes)
+            for (int c = 0; c < 2; ++c) {
+                pipe.prev[c].assign(cell::maxFrames, 0.0f);
+                pipe.cur[c].assign(cell::maxFrames, 0.0f);
+            }
+        return true;
+    }
+
+    /// @brief Start the cell; its pidfd, or -1.
+    int spawn(pid_t& pid)
+    {
+        shm->ready.store(0, std::memory_order_relaxed);
+        shm->heartbeat.store(0, std::memory_order_relaxed);
+        shm->stop.store(0, std::memory_order_release);
+
+        posix_spawn_file_actions_t actions;
+        posix_spawn_file_actions_init(&actions);
+        posix_spawn_file_actions_adddup2(&actions, memfd, 3);
+        posix_spawnattr_t attr;
+        posix_spawnattr_init(&attr);
+        sigset_t none, all;
+        sigemptyset(&none);
+        sigfillset(&all);
+        posix_spawnattr_setsigmask(&attr, &none);
+        posix_spawnattr_setsigdefault(&attr, &all);
+        // the cell starts as an ordinary process; it makes its own processing threads realtime
+        sched_param sp{};
+        posix_spawnattr_setschedpolicy(&attr, SCHED_OTHER);
+        posix_spawnattr_setschedparam(&attr, &sp);
+        posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSCHEDULER);
+        const std::string prio = std::to_string(priority);
+        char* argv[] = {const_cast<char*>(path.c_str()), const_cast<char*>("3"), const_cast<char*>(prio.c_str()), nullptr};
+        const int err = posix_spawn(&pid, path.c_str(), &actions, &attr, argv, environ);
+        posix_spawn_file_actions_destroy(&actions);
+        posix_spawnattr_destroy(&attr);
+        if (err != 0) {
+            say("could not start " + path + ": " + std::strerror(err));
+            return -1;
+        }
+        const int fd = pidfdOpen(pid);
+        if (fd < 0) {   // no pidfd (a kernel before 5.3): do without it, by kill and waitpid
+            say(std::string("no pidfd: ") + std::strerror(errno));
+            ::kill(pid, SIGKILL);
+            waitpid(pid, nullptr, 0);
+            return -1;
+        }
+        return fd;
+    }
+
+    static std::string exitText(const siginfo_t& info)
+    {
+        char t[64];
+        if (info.si_code == CLD_EXITED)
+            std::snprintf(t, sizeof t, "exited (status %d)", info.si_status);
+        else
+            std::snprintf(t, sizeof t, "killed (signal %d%s)", info.si_status, info.si_code == CLD_DUMPED ? ", core dumped" : "");
+        return t;
+    }
+
+    /// @brief Take the cell's descriptor, checked: false if it makes no sense.
+    bool takeDescriptor()
+    {
+        cell::Descriptor d;
+        std::memcpy(&d, &shm->desc, sizeof d);
+        if (d.instances < 1 || d.instances > static_cast<std::uint32_t>(cell::maxInstances) || d.paramCount > static_cast<std::uint32_t>(cell::maxParams) ||
+            d.meterCount > static_cast<std::uint32_t>(cell::maxMeters) || d.channelsIn > static_cast<std::uint32_t>(cell::maxChannels) ||
+            d.channelsOut > static_cast<std::uint32_t>(cell::maxChannels))
+            return false;
+        d.name[cell::nameSize - 1] = 0;
+        for (std::uint32_t i = 0; i < d.paramCount; ++i) {
+            d.params[i].id[cell::nameSize - 1] = d.params[i].label[cell::nameSize - 1] = d.params[i].group[cell::nameSize - 1] = 0;
+            d.params[i].options = std::min(d.params[i].options, static_cast<std::uint32_t>(cell::maxOptions));
+            for (auto& name : d.params[i].optionNames) name[cell::textSize - 1] = 0;
+            if (d.params[i].widget >= cell::widgetCount)   // one from a newer cell: as its kind draws
+                d.params[i].widget = d.params[i].kind == cell::option ? cell::list : cell::knob;
+            if (!(d.params[i].max > d.params[i].min)) d.params[i].max = d.params[i].min + 1.0f;
+        }
+        for (std::uint32_t m = 0; m < d.meterCount; ++m) d.meters[m].id[cell::textSize - 1] = 0;
+        std::lock_guard<std::mutex> g(lock);
+        desc = d;
+        instanceCount.store(static_cast<int>(d.instances), std::memory_order_release);
+        return true;
+    }
+
+    void kill(int pidfd, const std::string& why)
+    {
+        say(why + ", killing it");
+        isLive.store(false, std::memory_order_release);
+        pidfdSignal(pidfd, SIGKILL);
+    }
+
+    void supervise()
+    {
+        auto pause = firstPause;
+        auto nextStart = Clock::now();
+        while (!quit.load(std::memory_order_acquire)) {
+            if (Clock::now() < nextStart) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(50));
+                continue;
+            }
+            pid_t pid = 0;
+            const int pidfd = spawn(pid);
+            if (pidfd < 0) {
+                nextStart = Clock::now() + longestPause;
+                continue;
+            }
+            childPid.store(pid, std::memory_order_release);
+            const auto started = Clock::now();
+            auto lastBeat = started;
+            std::uint32_t beat = 0;
+            say("started, pid " + std::to_string(pid));
+
+            bool exited = false;
+            while (!exited) {
+                pollfd p{pidfd, POLLIN, 0};
+                if (poll(&p, 1, 50) > 0) {
+                    exited = true;
+                    break;
+                }
+                if (quit.load(std::memory_order_acquire)) {
+                    // ask it to leave; then make sure
+                    shm->stop.store(1, std::memory_order_release);
+                    for (int i = 0; i < cell::maxInstances; ++i) cell::futexWake(shm->instance[i].lane.request);
+                    if (poll(&p, 1, 300) <= 0)
+                        pidfdSignal(pidfd, SIGKILL);
+                    poll(&p, 1, 1000);
+                    exited = true;
+                    break;
+                }
+                const auto now = Clock::now();
+                const bool live = isLive.load(std::memory_order_relaxed);
+                if (!live) {
+                    if (shm->ready.load(std::memory_order_acquire) == static_cast<std::uint32_t>(pid)) {
+                        if (!takeDescriptor()) {
+                            kill(pidfd, "its descriptor makes no sense");
+                            continue;
+                        }
+                        const std::int64_t ms = nowMs();
+                        for (Pipe& pipe : pipes) pipe.lastBack.store(ms, std::memory_order_relaxed);
+                        lastBeat = now;
+                        gen.fetch_add(1, std::memory_order_release);
+                        isLive.store(true, std::memory_order_release);
+                        say("ready, pid " + std::to_string(pid));
+                    } else if (now - started > readyTimeout) {
+                        kill(pidfd, "not ready after 5 s");
+                    }
+                    continue;
+                }
+                const std::uint32_t b = shm->heartbeat.load(std::memory_order_relaxed);
+                if (b != beat) {
+                    beat = b;
+                    lastBeat = now;
+                } else if (now - lastBeat > heartbeatTimeout) {
+                    kill(pidfd, "no heartbeat for 2 s");
+                    continue;
+                }
+                const std::int64_t ms = nowMs();
+                for (int i = 0; i < instanceCount.load(std::memory_order_relaxed); ++i) {
+                    const Pipe& pipe = pipes[static_cast<std::size_t>(i)];
+                    const std::int64_t out = pipe.lastOut.load(std::memory_order_relaxed), back = pipe.lastBack.load(std::memory_order_relaxed);
+                    if (ms - out < 100 && out - back > std::chrono::duration_cast<std::chrono::milliseconds>(stuckTimeout).count()) {
+                        kill(pidfd, "instance " + std::to_string(i + 1) + " has sent nothing back for 1 s");
+                        break;
+                    }
+                }
+                if (restartAsked.exchange(false))
+                    kill(pidfd, "restart asked");
+            }
+
+            isLive.store(false, std::memory_order_release);
+            childPid.store(0, std::memory_order_release);
+            siginfo_t info{};
+            if (waitid(static_cast<idtype_t>(P_PIDFD), static_cast<id_t>(pidfd), &info, WEXITED) == 0 && !quit.load())
+                say(exitText(info));
+            close(pidfd);
+            if (quit.load(std::memory_order_acquire))
+                break;
+            restartCount.fetch_add(1, std::memory_order_relaxed);
+            pause = Clock::now() - started > quickFailure ? firstPause : std::min<std::chrono::milliseconds>(pause * 2, longestPause);
+            nextStart = Clock::now() + pause;
+        }
+    }
+};
+
+CellHost::CellHost(std::string name, std::string path, int priority) : impl(std::make_unique<Impl>())
+{
+    impl->name = std::move(name);
+    impl->path = std::move(path);
+    impl->priority = priority;
+    if (impl->map())
+        impl->supervisor = std::thread([this] { impl->supervise(); });
+}
+
+CellHost::~CellHost()
+{
+    impl->quit.store(true, std::memory_order_release);
+    if (impl->supervisor.joinable())
+        impl->supervisor.join();
+    if (impl->shm)
+        munmap(impl->shm, impl->mapSize);
+    if (impl->memfd >= 0)
+        close(impl->memfd);
+}
+
+std::string CellHost::defaultPath(const std::string& name)
+{
+    if (const char* dir = std::getenv("TWONK_CELLS"); dir && *dir)
+        return std::string(dir) + "/" + name;
+    char exe[4096];
+    const ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 1);
+    std::string dir = n > 0 ? std::string(exe, static_cast<std::size_t>(n)) : std::string(".");
+    const std::size_t slash = dir.rfind('/');
+    dir = slash == std::string::npos ? "." : dir.substr(0, slash);
+    return dir + "/cells/" + name;
+}
+
+void CellHost::setSampleRate(unsigned int rate)
+{
+    if (impl->shm && rate > 0)
+        impl->shm->sampleRate.store(rate, std::memory_order_release);
+}
+
+bool CellHost::live() const { return impl->isLive.load(std::memory_order_acquire); }
+unsigned int CellHost::generation() const { return impl->gen.load(std::memory_order_acquire); }
+int CellHost::pid() const { return impl->childPid.load(std::memory_order_acquire); }
+unsigned int CellHost::restarts() const { return impl->restartCount.load(std::memory_order_relaxed); }
+std::uint64_t CellHost::lateBlocks() const
+{
+    std::uint64_t n = 0;
+    for (const Pipe& pipe : impl->pipes) n += pipe.late.load(std::memory_order_relaxed);
+    return n;
+}
+int CellHost::instances() const { return impl->instanceCount.load(std::memory_order_acquire); }
+void CellHost::restart() { impl->restartAsked.store(true, std::memory_order_release); }
+
+std::string CellHost::lastEvent() const
+{
+    std::lock_guard<std::mutex> g(impl->lock);
+    return impl->event;
+}
+
+bool CellHost::descriptor(cell::Descriptor& out) const
+{
+    std::lock_guard<std::mutex> g(impl->lock);
+    if (impl->desc.instances == 0)
+        return false;
+    out = impl->desc;
+    return true;
+}
+
+int CellHost::paramIndex(const std::string& id) const
+{
+    std::lock_guard<std::mutex> g(impl->lock);
+    for (std::uint32_t i = 0; i < impl->desc.paramCount; ++i)
+        if (id == impl->desc.params[i].id)
+            return static_cast<int>(i);
+    return -1;
+}
+
+void CellHost::setParam(int instance, int index, float value)
+{
+    if (!impl->shm || instance < 0 || instance >= cell::maxInstances || index < 0 || index >= cell::maxParams)
+        return;
+    cell::Instance& in = impl->shm->instance[instance];
+    in.param[index].store(value, std::memory_order_relaxed);
+    std::uint64_t& set = impl->paramSet[static_cast<std::size_t>(instance)];
+    if (!(set & (std::uint64_t{1} << index))) {
+        set |= std::uint64_t{1} << index;
+        in.paramSet.store(set, std::memory_order_relaxed);
+    }
+    // one writer: a plain store of the next count, released after the value; then the cell's
+    // thread is woken, so it takes the value without waiting for a block (the control thread's
+    // syscall, never the audio thread's)
+    in.paramGen.store(++impl->paramGen[static_cast<std::size_t>(instance)], std::memory_order_release);
+    cell::futexWake(in.lane.request);
+}
+
+bool CellHost::paramText(int instance, int index, char* out, std::size_t size) const
+{
+    if (!live() || instance < 0 || instance >= instances() || index < 0 || index >= cell::maxParams || size == 0)
+        return false;
+    const cell::Instance& in = impl->shm->instance[instance];
+    const std::uint32_t before = in.textSeq.load(std::memory_order_acquire);
+    if (before & 1u)
+        return false;
+    char t[cell::textSize];
+    std::memcpy(t, in.text[index], sizeof t);
+    std::atomic_thread_fence(std::memory_order_acquire);
+    if (in.textSeq.load(std::memory_order_relaxed) != before)
+        return false;
+    t[cell::textSize - 1] = 0;
+    std::snprintf(out, size, "%s", t);
+    return t[0] != 0;
+}
+
+int CellHost::takeMeters(int instance, float* out, int capacity)
+{
+    if (!live() || instance < 0 || instance >= instances())
+        return 0;
+    int count;
+    {
+        std::lock_guard<std::mutex> g(impl->lock);
+        count = std::min(static_cast<int>(impl->desc.meterCount), capacity);
+    }
+    cell::Instance& in = impl->shm->instance[instance];
+    for (int m = 0; m < count; ++m) out[m] = in.meter[m].load(std::memory_order_relaxed);
+    in.meterTake.store(++impl->meterTake[static_cast<std::size_t>(instance)], std::memory_order_release);
+    return count;
+}
+
+bool CellHost::sendMidi(int instance, const cell::MidiEvent& event)
+{
+    return impl->shm && instance >= 0 && instance < instances() && impl->shm->instance[instance].midiIn.push(event);
+}
+
+bool CellHost::receiveMidi(int instance, cell::MidiEvent& event)
+{
+    return impl->shm && instance >= 0 && instance < instances() && impl->shm->instance[instance].midiOut.pop(event);
+}
+
+bool CellHost::process(int instance, float* left, float* right, unsigned int frames, float send, float ret)
+{
+    // once a cell has been up, an instance stays one block late while it is down (dry blocks),
+    // so a crash or a restart does not make the signal jump
+    const bool up = live();
+    if ((!up && generation() == 0) || instance < 0 || instance >= instances() || frames == 0 ||
+        frames > static_cast<unsigned int>(cell::maxFrames))
+        return false;
+    Pipe& pipe = impl->pipes[static_cast<std::size_t>(instance)];
+    cell::Lane& lane = impl->shm->instance[instance].lane;
+    const std::int64_t ms = nowMs();
+    std::copy(left, left + frames, pipe.cur[0].data());
+    std::copy(right, right + frames, pipe.cur[1].data());
+
+    // the block before: the cell's output if it is back, else that block dry; a block of a new
+    // length has no block before it and goes straight through (once)
+    if (pipe.seq != 0 && pipe.frames == frames) {
+        cell::Block& b = lane.block[pipe.seq % cell::pipelineDepth];
+        if (up && b.doneSeq.load(std::memory_order_acquire) == pipe.seq) {
+            for (unsigned int i = 0; i < frames; ++i) {
+                left[i] = b.out[0][i] * ret;
+                right[i] = b.out[1][i] * ret;
+            }
+            pipe.lastBack.store(ms, std::memory_order_relaxed);
+        } else {
+            std::copy(pipe.prev[0].data(), pipe.prev[0].data() + frames, left);
+            std::copy(pipe.prev[1].data(), pipe.prev[1].data() + frames, right);
+            if (up)
+                pipe.late.store(pipe.late.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
+        }
+    }
+
+    // this block out, into the slot the cell is done with - unless the cell is so far behind
+    // that it may still be reading it; then the block is simply not sent (it comes back dry)
+    const std::uint32_t seq = pipe.seq + 1;
+    if (up && (lane.busy.load(std::memory_order_acquire) != seq - cell::pipelineDepth || seq <= cell::pipelineDepth)) {
+        cell::Block& b = lane.block[seq % cell::pipelineDepth];
+        for (unsigned int i = 0; i < frames; ++i) {
+            b.in[0][i] = pipe.cur[0][i] * send;
+            b.in[1][i] = pipe.cur[1][i] * send;
+        }
+        b.seq = seq;
+        b.frames = frames;
+        b.flags = pipe.reset ? cell::laneReset : 0;
+        pipe.reset = false;
+        lane.request.store(seq, std::memory_order_release);
+        cell::futexWake(lane.request);
+    }
+    pipe.lastOut.store(ms, std::memory_order_relaxed);
+    pipe.seq = seq;
+    pipe.frames = frames;
+    std::swap(pipe.prev[0], pipe.cur[0]);
+    std::swap(pipe.prev[1], pipe.cur[1]);
+    return true;
+}
+
+void CellHost::restartPipe(int instance)
+{
+    if (instance < 0 || instance >= cell::maxInstances)
+        return;
+    Pipe& pipe = impl->pipes[static_cast<std::size_t>(instance)];
+    pipe.frames = 0;
+    pipe.reset = true;
+}

@@ -106,6 +106,13 @@ device->messages(index, 24, device->channel, out, &error);   // the SysEx that s
 To use the panel's hooks, derive a class from `ctrlr::HookHost` and pass it to `Device::run`.
 `brain/include/CtrlrView.hpp` is a complete host.
 
+`ctrlr::loadPanel(text, name, params, error)` reads a panel for parameters someone else owns,
+from a string: the given parameters stand in for "midi", and the document may have no "device",
+"midi", "hooks", element scripts or resources. It also takes two things only such a panel uses:
+a control `{"widget": "meter", "meter": id}` or `{"widget": "canvas", "id": name}`, and the
+elements `meter` and `canvas`. The core's cells use it for the panel their program carries
+([cells.md](cells.md#panels)).
+
 ## In the core
 
 - `brain/CMakeLists.txt` adds the library with `add_subdirectory(libctrlr)` and links

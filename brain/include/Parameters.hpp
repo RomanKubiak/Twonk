@@ -38,7 +38,7 @@ enum class ParamRole {
     tb303Knob,   ///< A 303 knob, 0..1; its index is voice * Tb303::paramCount + knob.
     tb303Step,   ///< A field of a 303 step; its index is (voice * 16 + step) * 5 + field (key, oct, accent, slide, gate).
     tb303Mix,    ///< A 303's level (0, dB), pan (1) or mute (2); its index is voice * 3 + which.
-    stardustCc,  ///< A parameter of the outboard Stardust; its index is the parameter (CC index + 1).
+    cellParam,      ///< A cell effect's value (CellRack); its index is slot * cell::maxParams + the slot's own index.
     evolverParam,  ///< An Evolver program parameter; its index is unit * 128 + parameter number.
     evolverStep,   ///< An Evolver sequencer step; its index is unit * 64 + step.
     loopMix,       ///< A looper rack's level, pan, mute or solo; its index is the rack.
@@ -158,6 +158,11 @@ public:
                    float value, ParamRole role, int index, std::vector<std::string> options = {});
     /// @brief Take parameter @p id out (see Parameter::retired). @return whether it was in.
     bool retire(const std::string& id);
+    /// @brief Keep a value for a parameter that is not registered (yet): a session's value for
+    ///        a parameter that comes with something it starts, such as a cell's, which exists
+    ///        only once its slot has the cell. @ref add sets the parameter to it.
+    void stash(const std::string& id, float value) { stashed[id] = value; }
+    void clearStash() { stashed.clear(); }   ///< @brief Forget every stashed value (a session load starts).
     /// @brief Bumped by every add and retire, for lists built from the registry.
     std::uint64_t layoutVersion() const { return layout; }
     void touchLayout() { ++layout; }   ///< @brief After changing groups by hand.
@@ -180,9 +185,12 @@ public:
     const Parameter& at(int i) const { return *list[i]; }
 
 private:
+    Parameter& addNew(std::string id, std::string label, ParamKind kind, float min, float max, float step, float value,
+                      ParamRole role, int index, std::vector<std::string> options);
     std::vector<std::unique_ptr<Parameter>> list;
     std::unordered_map<std::string, int> byId;
     std::unordered_map<std::string, int> retiredById;   ///< for a parameter coming back
     std::unordered_map<std::string, bool> zeroBased;    ///< numbered id families ("track"), and whether one has a 0
+    std::unordered_map<std::string, float> stashed;     ///< see stash
     std::uint64_t layout = 0;
 };

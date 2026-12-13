@@ -70,7 +70,7 @@ echo "== systemd: units and drop-ins, and what is enabled"
 find /etc/systemd/system -xdev -type f | while read -r f; do save "$f"; done
 systemctl list-unit-files --state=enabled --no-legend --no-pager | awk '{print $1}' > "$INV/units-enabled.txt"
 systemctl list-unit-files --state=disabled --no-legend --no-pager | awk '{print $1}' \
-    | grep -E 'twonk|zero2w|destructor|catframes|motion|ustreamer|vnc' > "$INV/units-custom-disabled.txt" || true
+    | grep -E 'twonk|destructor|catframes|motion|ustreamer|vnc' > "$INV/units-custom-disabled.txt" || true
 sudo -u "$USER_NAME" XDG_RUNTIME_DIR=/run/user/$(id -u "$USER_NAME") \
     systemctl --user list-unit-files --state=enabled --no-legend --no-pager 2>/dev/null | awk '{print $1}' > "$INV/user-units-enabled.txt"
 
@@ -91,7 +91,6 @@ keep "$OUT/userdata" /usr/local/bin
 keep "$OS" /usr/local/share/destructor_playlist.txt
 crontab -u "$USER_NAME" -l > "$INV/crontab-$USER_NAME.txt" 2>/dev/null || true
 crontab -l > "$INV/crontab-root.txt" 2>/dev/null || true
-ls -la /srv/zero2w/boot > "$INV/srv-zero2w-boot.txt" 2>/dev/null || true
 
 echo "== twonk's own data"
 keep "$OUT/userdata" "$HOME_DIR/.local/share/twonk"
@@ -151,13 +150,8 @@ echo "== inventory: devices"
 {
     echo "### addresses"; ip -br addr
     echo; echo "### routes"; ip route
-    echo; echo "### NetworkManager connections (no secrets)"
-    nmcli -f NAME,UUID,TYPE,DEVICE,AUTOCONNECT connection show 2>/dev/null
-    for c in $(nmcli -g NAME connection show 2>/dev/null | tr ' ' '?'); do
-        c=${c//\?/ }
-        echo; echo "## $c"
-        nmcli -f connection.interface-name,ipv4.method,ipv4.addresses,ipv4.gateway,ipv6.method,802-11-wireless.ssid connection show "$c" 2>/dev/null
-    done
+    echo; echo "### /etc/network/interfaces (ifupdown; DHCP by dhcpcd)"; cat /etc/network/interfaces 2>/dev/null
+    echo; echo "### rfkill"; for r in /sys/class/rfkill/rfkill*; do echo "$(cat "$r/type") soft=$(cat "$r/soft") hard=$(cat "$r/hard")"; done
 } > "$INV/network.txt"
 {
     echo "### loaded modules"; lsmod

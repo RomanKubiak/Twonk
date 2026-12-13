@@ -8,7 +8,7 @@ CXXFLAGS ?= -O1 -g -std=c++17 -Wall -Wextra -Werror
 SAN       = -fsanitize=address,undefined
 INC       = -I../include -I../../eyes/video/include -I../../limbs/odyssey/include -I.
 
-test: test_blast test_rack test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip test_ctrlr test_vacmod test_transport test_mixer test_mod test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive test_schaltwerk test_2k2m test_spring test_hive test_alienator test_mididecode test_videofx
+test: test_blast test_rack test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip test_ctrlr test_vacmod test_transport test_mixer test_mod test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive test_schaltwerk test_2k2m test_spring test_hive test_alienator test_mididecode test_videofx test_cell test_cellui test_cellrack
 	./test_blast
 	./test_rack
 	./test_synth
@@ -38,6 +38,9 @@ test: test_blast test_rack test_synth test_seq test_session test_presets test_li
 	./test_alienator
 	./test_vacmod
 	./test_transport
+	./test_cell
+	./test_cellui
+	./test_cellrack
 	./test_mididecode
 
 test_synth: test_synth.cpp link_stub.cpp ../src/SynthPattern.cpp ../src/SynthPlayer.cpp \
@@ -66,6 +69,28 @@ test_seq: test_seq.cpp link_stub.cpp ../src/Seq1601.cpp ../src/SynthPatches.cpp 
 test_presets: test_presets.cpp link_stub.cpp ../src/SynthPresets.cpp ../src/SynthPatches.cpp \
               $(wildcard ../include/Synth*.hpp) $(wildcard ../../limbs/odyssey/include/*.hpp)
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_presets.cpp link_stub.cpp ../src/SynthPresets.cpp ../src/SynthPatches.cpp
+# the cell IPC: stardust_lpd built as a plain program next to the test, which starts it; its
+# panel carried in its sections as the app's build does (cells/runtime/Sections.S)
+SD_PANEL = ../cells/stardust_lpd/panel.json ../cells/stardust_lpd/panel.lua
+stardust_lpd_test: ../cells/stardust_lpd/main.cpp ../cells/stardust_lpd/StardustCore.h ../cells/runtime/Cell.cpp ../cells/runtime/Cell.hpp ../cells/runtime/Sections.S ../include/cell/Abi.hpp $(SD_PANEL)
+	$(CC) -c -o sections.o -DCELL_UI_JSON='"$(abspath ../cells/stardust_lpd/panel.json)"' -DCELL_UI_LUA='"$(abspath ../cells/stardust_lpd/panel.lua)"' ../cells/runtime/Sections.S
+	$(CXX) $(CXXFLAGS) -I../include -I../cells/runtime -I../cells/stardust_lpd -o $@ ../cells/stardust_lpd/main.cpp ../cells/runtime/Cell.cpp sections.o -lpthread
+
+test_cell: test_cell.cpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp stardust_lpd_test
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -I../cells/stardust_lpd -o $@ test_cell.cpp ../src/CellHost.cpp -lpthread
+
+# the panels: the sections read back, the made panel, the Lua's hooks and drawing
+CELLUI_SRC = ../src/CellUi.cpp ../libctrlr/src/ctrlr.cpp
+CELLUI_INC = -DCTRLR_STATIC -I../libctrlr/include -isystem $(CHIP_TP)/json -isystem $(CHIP_TP)/lua
+test_cellui: test_cellui.cpp $(CELLUI_SRC) ../include/CellUi.hpp ../libctrlr/include/ctrlr/ctrlr.hpp lua.a stardust_lpd_test
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) $(CELLUI_INC) -I../cells/runtime -o $@ test_cellui.cpp $(CELLUI_SRC) ../cells/runtime/Cell.cpp lua.a -lpthread
+
+# the rack finds the cell where the app would: cells/stardust_lpd (TWONK_CELLS=./cells)
+CELLRACK_SRC = ../src/CellRack.cpp ../src/CellHost.cpp ../src/Parameters.cpp ../src/Effects.cpp ../src/VacMod.cpp ../src/Tube2k2m.cpp ../src/Spring.cpp ../src/Alienator.cpp ../src/ToneBender.cpp ../../limbs/odyssey/src/Drive.cpp $(CELLUI_SRC)
+test_cellrack: test_cellrack.cpp $(CELLRACK_SRC) ../include/CellRack.hpp ../include/CellHost.hpp ../include/CellUi.hpp ../include/cell/Abi.hpp stardust_lpd_test lua.a
+	mkdir -p cells && cp stardust_lpd_test cells/stardust_lpd
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) $(CELLUI_INC) -o $@ test_cellrack.cpp $(CELLRACK_SRC) lua.a -lpthread
+
 test_linkwatch: test_linkwatch.cpp ../include/LinkWatch.hpp
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_linkwatch.cpp
 test_schaltwerk: test_schaltwerk.cpp ../src/Schaltwerk.cpp ../src/Seq1601.cpp ../include/Schaltwerk.hpp
@@ -166,7 +191,8 @@ test_ctrlr: test_ctrlr.cpp ../libctrlr/src/ctrlr.cpp ../libctrlr/include/ctrlr/c
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -DCTRLR_STATIC -I../libctrlr/include -isystem $(CHIP_TP)/json -isystem $(CHIP_TP)/lua -o $@ test_ctrlr.cpp ../libctrlr/src/ctrlr.cpp lua.a
 
 clean:
-	rm -f test_blast test_rack test_mididecode test_net test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive bench_additive test_schaltwerk test_spring test_hive test_mod test_mixer test_transport open303.a open303obj/*.o test_vacmod test_ctrlr lua.a luaobj/*.o test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip chipemu.a chipobj/*.o
+	rm -rf cells
+	rm -f test_cell test_cellui test_cellrack stardust_lpd_test sections.o test_blast test_rack test_mididecode test_net test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive bench_additive test_schaltwerk test_spring test_hive test_mod test_mixer test_transport open303.a open303obj/*.o test_vacmod test_ctrlr lua.a luaobj/*.o test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip chipemu.a chipobj/*.o
 
 .PHONY: test clean
 

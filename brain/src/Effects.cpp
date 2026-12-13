@@ -28,9 +28,6 @@ enum EqParam { eqLow, eqMid, eqMidFreq, eqHigh, eqLowCut, eqHighCut };
 enum CompParam { compThreshold, compRatio, compAttack, compRelease, compMakeup, compMix };
 enum DriveParam { driveModel, driveAmount, driveTone, driveLevel, driveMix, driveGate, driveLoCut, driveHiCut };
 enum ReverbParam { reverbDecay, reverbDamp, reverbPredelay, reverbSize, reverbMod, reverbMix };
-enum StardustParam { stardustSend, stardustReturn, stardustUnit };
-static_assert(stardustUnit == stardustUnitParam, "the UNIT value is where MixerView looks for it");
-constexpr const char* stardustUnitNames[] = {"UNIT 1", "UNIT 2", "UNIT 3", "UNIT 4"};
 enum BbdParam { bbdTime, bbdStages, bbdRate, bbdDepth, bbdFeedback, bbdMix, bbdSpread, bbdTone, bbdAge, bbdDrive };
 constexpr const char* bbdStageNames[] = {"256", "512", "1024", "2048", "4096"};
 constexpr int bbdStageCount = 5;
@@ -74,7 +71,6 @@ double blockBeat = 0.0, blockBeatsPerFrame = 120.0 / 60.0 / 48000.0;
 bool blockRunning = false;
 std::atomic<void*> externalContext{nullptr};
 
-float externalDb(float value) { return -24.0f + 36.0f * value; }   // 0.667 is 0 dB
 
 /// The board's models, in its own order, without its NONE: an empty slot is already "none".
 constexpr const char* driveModels[] = {"CLIP", "DIODE", "GERM", "RAT", "MUFF", "FOLD", "TBEND"};
@@ -159,14 +155,10 @@ const std::array<TypeInfo, typeCount>& types()
             {"DECAY", 0.6f, 0, nullptr}, {"DAMP", 0.4f, 0, nullptr}, {"PREDELAY", 0.1f, 0, nullptr},
             {"SIZE", 0.8f, 0, nullptr}, {"MOD", 0.3f, 0, nullptr}, {"MIX", 0.3f, 0, nullptr},
         }};
-        // the outboard Stardust on the effects host: one of its units (a stereo pair of the USB
-        // card each), whose own 22 values are global (stardust.* for unit 1, stardust.N.* after)
+        // the Stardust: a cell of its own (stardust_lpd) for each slot that has one, whose 22
+        // values are the slot's (<slot>.sd.<id>, see CellRack); none of the slot's own
         t[stardust].name = "STARDUST";
-        t[stardust].paramCount = 3;
-        t[stardust].params = {{
-            {"SEND", 2.0f / 3.0f, 0, nullptr}, {"RETURN", 2.0f / 3.0f, 0, nullptr},
-            {"UNIT", optionValue(0, stardustUnits), stardustUnits, stardustUnitNames}, {}, {}, {},
-        }};
+        t[stardust].paramCount = 0;
         // the bucket brigade: a chorus as it starts, a flanger with FEEDBACK and a short TIME, an
         // echo with a long one - on few STAGES it goes dark and gritty, as the chips do
         t[bbd].name = "BBD";
@@ -279,11 +271,6 @@ void setExternal(ExternalHook hook, void* context)
     externalHook.store(hook, std::memory_order_release);
 }
 
-float externalGain(float value)
-{
-    return value <= 0.005f ? 0.0f : std::pow(10.0f, externalDb(value) / 20.0f);
-}
-
 const TypeInfo& typeInfo(int type)
 {
     return types()[static_cast<std::size_t>(std::clamp(type, 0, typeCount - 1))];
@@ -353,11 +340,6 @@ void valueText(int type, int param, float value, char* out, std::size_t size)
         case compMakeup: std::snprintf(out, size, "+%.1fdB", static_cast<double>(compMakeupDb(value))); return;
         default: break;
         }
-    }
-    if (type == stardust) {
-        if (value <= 0.005f) std::snprintf(out, size, "OFF");
-        else std::snprintf(out, size, "%+.1fdB", static_cast<double>(externalDb(value)));
-        return;
     }
     if (type == vacmod) {
         switch (param) {
@@ -1013,11 +995,10 @@ void Slot::process(float* left, float* right, unsigned int frames)
         return;
     }
     if (active == stardust) {
-        // out to the effects stick and back; without the link the signal passes untouched
+        // through the cell, one block late; with no cell yet the signal passes untouched
         const ExternalHook hook = externalHook.load(std::memory_order_acquire);
         if (hook)
-            hook(externalContext.load(std::memory_order_acquire), this, optionIndex(p(stardustUnit), stardustUnits), left, right,
-                 frames, externalGain(p(stardustSend)), externalGain(p(stardustReturn)));
+            hook(externalContext.load(std::memory_order_acquire), index, left, right, frames);
         return;
     }
     if (active == alienator) {

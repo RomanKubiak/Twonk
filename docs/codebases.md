@@ -17,13 +17,14 @@ The `podman`-based codebases (`brain/`, `eyes/c2/` for the Pi Zero, `limbs/odyss
 ## brain/ — the core: touch UI, sequencer and audio/MIDI engine (C++17, SDL2 + Dear ImGui)
 
 ```sh
-brain/build.sh                          # cross build -> build/aarch64/twonk (+ fonts/)
+brain/build.sh                          # cross build -> build/aarch64/twonk (+ fonts/, cells/)
 brain/build.sh host                     # native build to run on the desktop
 brain/build.sh screenshot --play        # headless render -> brain/build/screenshot.png
 brain/build.sh deploy atom@twonk run   # copy to ~/twonk on the core, run fullscreen on KMS/DRM
 brain/build.sh install-service atom@twonk   # start the app at boot (twonk.service)
 ```
 
+- Cells, plugins that run as processes of their own: [brain/cells.md](brain/cells.md); the first is stardust_lpd, the STARDUST insert.
 - Code style: [docs/STYLE_STATE.md](STYLE_STATE.md). Dear ImGui is a submodule at `brain/third_party/imgui`, pinned to v1.92.9.
 - First view is the x0x step sequencer: transport bar on top, global position row, hexagon steps (16 per page), track headers that slide open the track properties, view menu at the bottom.
 - Options: `--fullscreen`, `--size WxH`, `--play`, `--expand N`, `--view NAME`, `--screenshot FILE.bmp --frames N`, `--debug-input`.
@@ -82,7 +83,6 @@ core matches on, and ALSA uses it as the card and MIDI client name.
 | Odyssey (RP2350) | limbs/odyssey/src/UsbDescriptors.cpp | cafe:4005 | odyssey synth |
 | Prophet (RP2350) | limbs/prophet/src/UsbDescriptors.cpp | cafe:4006 | prophet VS |
 | Teensy test board | limbs/teensy/src/usb_name.c | 16c0 (Teensy) | Teensy MIDI (Teensyduino's default) |
-| Core USB gadget | brain/os/usr/local/sbin/twonk-gadget | Linux gadget | twonk core |
 
 There are two exceptions:
 

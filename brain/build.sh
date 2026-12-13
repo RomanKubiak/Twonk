@@ -65,7 +65,7 @@ case "${1:-release}" in
     deploy)
         host=${2:?usage: $0 deploy user@host [run]}
         [ -f build/aarch64/twonk ] || cross Release
-        rsync -a build/aarch64/twonk build/aarch64/fonts "$host":twonk/
+        rsync -a build/aarch64/twonk build/aarch64/fonts build/aarch64/cells "$host":twonk/
         # the machines' ROMs (the CHIP page's ESQ-1), from the repo's food/roms
         [ -d ../food/roms ] && rsync -a ../food/roms/ "$host":twonk/roms/
         # the CTRLR page's device files, each a directory with its JSON and resources
@@ -96,7 +96,7 @@ case "${1:-release}" in
         host=${2:?usage: $0 gdbserver user@host [port]}
         port=${3:-2345}
         cross Debug
-        rsync -a build/aarch64/twonk build/aarch64/fonts "$host":twonk/
+        rsync -a build/aarch64/twonk build/aarch64/fonts build/aarch64/cells "$host":twonk/
         ssh "$host" "command -v gdbserver >/dev/null || { echo 'install it on the Pi: sudo apt install gdbserver' >&2; exit 1; }" || exit 1
         # free the display and any stale server, then run the app under gdbserver on KMS/DRM
         echo "gdbserver on $host:$port - attach with the VS Code 'Debug core on Pi' config"

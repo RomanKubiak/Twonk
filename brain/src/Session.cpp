@@ -346,6 +346,7 @@ void Session::applyEmpty()
 
 void Session::apply(const std::string& body)
 {
+    params.clearStash();   // values for parameters that are not there: this session's only
     // the old six-way DIVs read, and the new divisions a session already has
     struct LegacyDiv { int voice; odyssey::Param id; std::uint16_t value; };
     struct NewDiv { int voice; odyssey::Param id; };
@@ -567,9 +568,12 @@ void Session::apply(const std::string& body)
         } else if (kind == "param") {
             std::string id;
             float value = 0.0f;
-            if (fields >> id >> value)
+            if (fields >> id >> value) {
                 if (Parameter* param = params.find(id))
                     setIfChanged(*param, value);
+                else
+                    params.stash(id, value);   // a cell's, say: its slot gets the cell once its type is set
+            }
         } else if (kind == "machine") {
             int t = -1;
             std::string name;

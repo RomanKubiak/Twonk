@@ -22,7 +22,7 @@ BR2_TARGET_TZ_INFO=y
 BR2_TARGET_LOCALTIME="Europe/Warsaw"
 
 # kernel: Raspberry Pi's rpi-7.3.y (7.3.7, the newest released 7.x; 7.4 is still -rc), the Pi 4
-# defconfig, and what twonk adds (fragment: PREEMPT_RT, network boot, the gadget ...).
+# defconfig, and what twonk adds (fragment: PREEMPT_RT, network boot ...).
 # Device-tree overlays come from this kernel too (external.mk, post-image.sh)
 BR2_LINUX_KERNEL=y
 BR2_LINUX_KERNEL_CUSTOM_TARBALL=y
@@ -41,7 +41,6 @@ BR2_PACKAGE_RPI_FIRMWARE_CONFIG_FILE="$(BR2_EXTERNAL_TWONK_CORE_PATH)/board/conf
 BR2_PACKAGE_RPI_FIRMWARE_CMDLINE_FILE="$(BR2_EXTERNAL_TWONK_CORE_PATH)/board/cmdline.txt"
 BR2_PACKAGE_BRCMFMAC_SDIO_FIRMWARE_RPI=y
 BR2_PACKAGE_BRCMFMAC_SDIO_FIRMWARE_RPI_BT=y
-BR2_PACKAGE_BRCMFMAC_SDIO_FIRMWARE_RPI_WIFI=y
 BR2_PACKAGE_WIRELESS_REGDB=y
 
 # graphics: KMS/DRM with Mesa's V3D (OpenGL ES), as SDL_RENDER_DRIVER=opengles2 wants
@@ -81,7 +80,6 @@ BR2_PACKAGE_CA_CERTIFICATES=y
 # the twonk app and its tools
 BR2_PACKAGE_TWONK=y
 BR2_PACKAGE_TEENSY_LOADER_CLI=y
-BR2_PACKAGE_RPIBOOT=y
 BR2_PACKAGE_PICOTOOL=y
 
 # BLE-MIDI bridge (Bluetooth stays on): BlueZ, Python with D-Bus, GLib and RtMidi
@@ -109,10 +107,6 @@ BR2_PACKAGE_HTOP=y
 BR2_PACKAGE_RSYNC=y
 BR2_PACKAGE_SUDO=y
 BR2_PACKAGE_OPENSSH=y
-BR2_PACKAGE_WPA_SUPPLICANT=y
-BR2_PACKAGE_WPA_SUPPLICANT_NL80211=y
-BR2_PACKAGE_WPA_SUPPLICANT_CLI=y
-BR2_PACKAGE_IW=y
 BR2_PACKAGE_SYSTEMD_COREDUMP=y
 BR2_PACKAGE_SYSTEMD_NETWORKD=y
 BR2_PACKAGE_SYSTEMD_RESOLVED=y

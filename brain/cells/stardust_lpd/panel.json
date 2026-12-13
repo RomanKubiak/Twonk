@@ -1,0 +1,26 @@
+{
+  "format": "ctrlr6",
+  "device": { "id": "stardust_lpd", "name": "STARDUST" },
+  "ui": {
+    "pages": [
+      {
+        "name": "STARDUST",
+        "panels": [
+          { "title": "BASS ENHANCER", "groups": [ { "controls": [
+            { "param": "bass.phase", "widget": "knob", "label": "PHASE" }, { "param": "bass.freq" }, { "param": "bass.q" }, { "param": "bass.gain" } ] } ] },
+          { "title": "STEREO ENHANCER", "groups": [ { "controls": [
+            { "param": "stereo.wide" }, { "param": "stereo.delay" } ] } ] },
+          { "title": "TREBLE ENHANCER", "groups": [ { "controls": [
+            { "param": "treble.phase", "widget": "knob", "label": "PHASE" }, { "param": "treble.freq" }, { "param": "treble.q" }, { "param": "treble.gain" } ] } ] },
+          { "title": "MULTIBAND COMPRESSOR", "groups": [ { "controls": [
+            { "param": "mb.input" }, { "param": "mb.thresh" }, { "param": "mb.ratio" }, { "param": "mb.attack" },
+            { "param": "mb.release" }, { "param": "mb.output" } ] } ] },
+          { "title": "WIDEBAND COMPRESSOR", "groups": [ { "controls": [
+            { "param": "wb.input" }, { "param": "wb.thresh" }, { "param": "wb.ratio" }, { "param": "wb.attack" },
+            { "param": "wb.release" }, { "param": "wb.output" } ] } ] },
+          { "title": "LEVELS", "width": 1.5, "groups": [ { "controls": [ { "widget": "canvas", "id": "levels" } ] } ] }
+        ]
+      }
+    ]
+  }
+}

@@ -75,8 +75,7 @@ public:
     /// @brief Seconds since a note last came in (large when none has).
     double sinceNote() const;
 
-    /// @brief Whether a port is one of the core's own (its virtual ports, its gadget, the ALSA
-    ///        through port).
+    /// @brief Whether a port is one of the core's own (its virtual ports, the ALSA through port).
     static bool ownPort(const std::string& alsaName);
     /// @brief Whether a port is one of the modules (the odyssey board, an Evolver Teensy, the
     ///        prophet...): left out unless CONFIG > MIDI turns PLAY on for it.

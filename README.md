@@ -8,7 +8,7 @@ and the boards and panels it is built from.
 |---|---|
 | [brain/](brain/) | The core (Raspberry Pi 4): the touch UI, sequencer and audio/MIDI engine, its OS image, the mixer firmware ([brain/mixer/](brain/mixer/)), the sample packs ([brain/samples/](brain/samples/)), the Ctrlr device files ([brain/ctrlr6/](brain/ctrlr6/)) and their loader as a library ([brain/libctrlr/](brain/libctrlr/)) |
 | [eyes/](eyes/) | Video: the shader visualizer on the ODROID-C2 ([eyes/c2/](eyes/c2/)), the shaders ([eyes/shaders/](eyes/shaders/)), the core's grabber, VJ page and streaming code ([eyes/video/](eyes/video/)), the old Pi Zero visualizer ([eyes/visualizer/](eyes/visualizer/)) |
-| [limbs/](limbs/) | The microcontroller modules and outboard: Evolver, odyssey, prophet, mangler, XIAO synth, the Teensy sound engine, the Stardust effects host |
+| [limbs/](limbs/) | The microcontroller modules and outboard: Evolver, odyssey, prophet, mangler, XIAO synth, the Teensy sound engine |
 | [body/](body/) | Hardware: the KiCad boards ([body/hardware/](body/hardware/)) and the front panel ([body/frontpanel/](body/frontpanel/)) |
 | [food/](food/) | Inputs the code is generated from or loads: the machines' ROMs, SysEx banks, kit archives |
 | [docs/](docs/) | All documentation: [docs/README.md](docs/README.md) is the index |

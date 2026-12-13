@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-class ExternalFx;
+class CellRack;
 class StripPresets;
 class Parameter;
 class Parameters;
@@ -39,8 +39,9 @@ public:
 
     /// @brief Open an effects page: a track; bus b as trackCount + b; then the mix; then the input. -1 closes it.
     void openEffects(int target) { fxTarget = target; }
+    static int mixEffects();   ///< @brief The mix's target for @ref openEffects.
     /// @brief The link to the effects stick, for the STARDUST page's status (not owned).
-    void setExternal(const ExternalFx* link) { external = link; }
+    void setCells(CellRack* rack) { cells = rack; }
     /// @brief The strip preset library (not owned).
     void setPresets(StripPresets* library) { presets = library; }
     /// @brief The groups' names (ChannelMixer::groupTracks of them, "" for GROUP N; not owned).
@@ -134,17 +135,6 @@ private:
     void drawEffects(ImVec2 pos, ImVec2 size);
     /// @brief The page's PRE and POST meters: the strip's level before and after its inserts.
     void drawEffectsMeters(ImVec2 pos, ImVec2 size);
-    /// @brief A Stardust unit's 22 values in its five sections, in two rows filling @p size:
-    ///        an insert's own panel (one row when it is short).
-    void drawStardustSections(int unit, ImVec2 pos, ImVec2 size);
-    /// @brief Every STARDUST insert on a live strip, by unit: "<owner>.fxN" of each.
-    std::array<std::vector<std::string>, 4> stardustHolders() const;
-    /// @brief The lowest unit no insert but @p slot ("<owner>.fxN") holds and the host carries,
-    ///        or -1 when there is none.
-    int freeStardustUnit(const std::string& slot) const;
-    /// @brief The notice that every unit is taken (see @ref stardustFull), over the whole view.
-    void drawStardustFull(ImVec2 pos, ImVec2 size);
-    bool stardustFull = false;   ///< A STARDUST insert was refused: every unit is in use.
     /// @brief How many insert slots of @p owner to list: up to the last effect, plus one empty slot.
     int visibleInserts(const std::string& owner) const;
     /// @brief The insert slots of @p owner as a list of @p rowH rows, scrolling when they overflow.
@@ -180,5 +170,5 @@ private:
     std::vector<float> trackReduction;   ///< Each track's compressor reduction as shown, falling back slowly.
     float reductionShown = 0.0f;///< Gain reduction on the meter, falling back slowly.
     std::array<float, ChannelMixer::slotCount> insertReductionShown{};   ///< an insert's reduction meter, held
-    const ExternalFx* external = nullptr;  ///< The effects stick's link, for its status.
+    CellRack* cells = nullptr;        ///< The cell effects, for their panels.
 };
