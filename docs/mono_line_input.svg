@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="500" viewBox="0 0 920 500" font-family="Helvetica, Arial, sans-serif" font-size="14">
+  <rect width="920" height="500" fill="#ffffff"/>
+  <text x="460" y="36" text-anchor="middle" font-size="18" font-weight="bold">Mono line input: jack to 8x8 board IDC (one channel)</text>
+
+  <g stroke="#000" stroke-width="2" fill="none">
+    <!-- jack -->
+    <rect x="40" y="90" width="100" height="220" rx="6"/>
+    <!-- tip path: jack -> R1 -> node -> C1 -> IDC IN+ -->
+    <line x1="140" y1="120" x2="200" y2="120"/>
+    <rect x="200" y="110" width="70" height="20"/>
+    <line x1="270" y1="120" x2="420" y2="120"/>
+    <!-- C1: curved plate (-) jack side, straight plate (+) IDC side -->
+    <path d="M 424 98 Q 414 120 424 142"/>
+    <line x1="436" y1="98" x2="436" y2="142" stroke-width="3"/>
+    <line x1="436" y1="120" x2="760" y2="120"/>
+    <!-- R2 470k to ground -->
+    <line x1="340" y1="120" x2="340" y2="170"/>
+    <rect x="330" y="170" width="20" height="70"/>
+    <line x1="340" y1="240" x2="340" y2="280"/>
+    <!-- IN- : C2 to ground -->
+    <line x1="760" y1="200" x2="600" y2="200"/>
+    <line x1="600" y1="200" x2="600" y2="228"/>
+    <line x1="582" y1="228" x2="618" y2="228" stroke-width="3"/>
+    <path d="M 582 246 Q 600 234 618 246"/>
+    <line x1="600" y1="240" x2="600" y2="280"/>
+    <!-- ground rail: sleeve -> IDC GND -->
+    <line x1="140" y1="280" x2="760" y2="280"/>
+    <line x1="470" y1="280" x2="470" y2="300"/>
+    <line x1="454" y1="300" x2="486" y2="300"/>
+    <line x1="460" y1="306" x2="480" y2="306"/>
+    <line x1="466" y1="312" x2="474" y2="312"/>
+    <!-- IDC -->
+    <rect x="760" y="90" width="120" height="220" rx="4"/>
+  </g>
+
+  <g fill="#000">
+    <circle cx="340" cy="120" r="4"/>
+    <circle cx="340" cy="280" r="4"/>
+    <circle cx="600" cy="280" r="4"/>
+    <circle cx="140" cy="120" r="4"/>
+    <circle cx="140" cy="280" r="4"/>
+    <circle cx="760" cy="120" r="4"/>
+    <circle cx="760" cy="200" r="4"/>
+    <circle cx="760" cy="280" r="4"/>
+  </g>
+
+  <!-- jack labels -->
+  <text x="90" y="80" text-anchor="middle" font-weight="bold">J1</text>
+  <text x="90" y="190" text-anchor="middle">mono jack</text>
+  <text x="90" y="208" text-anchor="middle">(TS)</text>
+  <text x="128" y="114" text-anchor="end" font-size="12">T (tip)</text>
+  <text x="128" y="274" text-anchor="end" font-size="12">S (sleeve)</text>
+
+  <!-- part labels -->
+  <text x="235" y="100" text-anchor="middle" font-weight="bold">R1  47 Ω</text>
+  <text x="235" y="150" text-anchor="middle" font-size="12" fill="#555">optional on inputs</text>
+  <text x="362" y="200" font-weight="bold">R2  470 kΩ</text>
+  <text x="362" y="218" font-size="12" fill="#555">keeps the jack side at 0 V</text>
+  <text x="362" y="234" font-size="12" fill="#555">(no pop when plugging in)</text>
+  <text x="430" y="84" text-anchor="middle" font-weight="bold">C1  10 µF</text>
+  <text x="408" y="114" text-anchor="end" font-size="16">−</text>
+  <text x="446" y="112" font-size="16">+</text>
+  <text x="430" y="164" text-anchor="middle" font-size="12" fill="#555">electrolytic, 10 V+</text>
+  <text x="628" y="226" font-size="16">+</text>
+  <text x="628" y="252" font-size="16">−</text>
+  <text x="646" y="236" font-weight="bold">C2  10 µF</text>
+  <text x="646" y="254" font-size="12" fill="#555">AC-grounds IN−</text>
+
+  <!-- IDC labels -->
+  <text x="820" y="80" text-anchor="middle" font-weight="bold">IDC to 8x8 board</text>
+  <text x="772" y="125">3  IN1+</text>
+  <text x="772" y="205">4  IN1−</text>
+  <text x="772" y="285">11,12 AGND</text>
+  <text x="820" y="330" text-anchor="middle" font-size="12" fill="#555">12-pin IDC, pin numbers</text>
+  <text x="820" y="346" text-anchor="middle" font-size="12" fill="#555">for input 1 (see notes)</text>
+
+  <!-- notes -->
+  <g font-size="13">
+    <text x="40" y="380">• The capacitors' + side faces the codec: its pins sit at its bias voltage, the jack side at 0 V. 10 µF, 10 V or more.</text>
+    <text x="40" y="400">• C2: keep it, the mixer firmware runs the inputs differential. Leave IN− open (no C2) only if inputs are set single-ended.</text>
+    <text x="40" y="420">• R1 47 Ω is needed on outputs (a mono plug grounds the ring); on inputs it can be a wire link.</text>
+    <text x="40" y="440">• IDC input pins: 3/4 IN1+/−, 5/6 IN2, 7/8 IN3, 9/10 IN4, 11/12 AGND, 1 V+, 2 V− (leave 1 and 2 unconnected).</text>
+    <text x="40" y="460">  Output connector is reversed: 3/4 OUT4, 5/6 OUT3, 7/8 OUT2, 9/10 OUT1. Values as on the palmerr23 TRS wing.</text>
+    <text x="40" y="484" font-size="11" fill="#777">Source: palmerr23 Teensy8x8AudioBoard "Hardware notes" V1.0 (March 2025).</text>
+  </g>
+</svg>
