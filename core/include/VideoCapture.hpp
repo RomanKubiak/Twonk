@@ -16,8 +16,10 @@
 ///
 /// The first UVC capture device found is opened (or the one named) and read on its own thread
 /// into an RGBA frame the screen takes when it draws. An HDMI grabber (one that offers MJPEG at
-/// 1280 x 720 or more, like the MS2109) is read as MJPEG 1280 x 720 at 30 frames a second and
-/// decoded here (libjpeg-turbo) into YUYV; GROOVECAN_GRABBER=WxH picks another MJPEG size, and
+/// 1280 x 720 or more, like the MS2109) is read as MJPEG 640 x 480 at 30 frames a second (the
+/// 16:9 picture squeezed in) and decoded here (libjpeg-turbo) into YUYV; sizes from 1280 wide
+/// up are decoded at half size (GROOVECAN_GRABBER_SCALE overrides). The preview's RGBA is made
+/// at 25 frames a second at most. GROOVECAN_GRABBER=WxH picks another MJPEG size, and
 /// "yuyv" its uncompressed frames instead (720 x 576 at 25, the 16:9 picture squeezed in:
 /// @ref Status::aspect says how to show it). Anything else is asked for uncompressed YUYV,
 /// PAL-sized (720 x 576) at 25 frames a second if it has that.
@@ -82,6 +84,7 @@ private:
     std::atomic<bool> wantYuyv{false};
     mutable std::atomic<double> rgbaAsked{-1e9};   ///< when latest() was last called: RGBA made for a second after
     std::uint64_t sequence = 0;
+    std::uint64_t rgbaSequence = 0;     ///< guarded by lock: bumped when frame (RGBA) is new
     Status state;
     std::vector<float> probeAt;         ///< guarded by lock: x, y pairs
     std::vector<float> probeLevel;      ///< guarded by lock: the newest frame's, one a probe

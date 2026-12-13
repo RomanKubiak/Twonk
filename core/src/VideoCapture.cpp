@@ -48,11 +48,11 @@ bool VideoCapture::latest(std::vector<std::uint8_t>& rgba, int& width, int& heig
 {
     rgbaAsked = secondsNow();   // the RGBA is wanted: made for the next second's frames
     std::lock_guard<std::mutex> guard(lock);
-    if (sequence == seen || frame.empty()) return false;
+    if (rgbaSequence == seen || frame.empty()) return false;
     rgba = frame;
     width = state.width;
     height = state.height;
-    seen = sequence;
+    seen = rgbaSequence;
     return true;
 }
 
@@ -143,12 +143,15 @@ bool isHdmi(int fd)
     return false;
 }
 
-/// @brief The MJPEG size an HDMI grabber is read at: GROOVECAN_GRABBER=WxH, else 1280 x 720
-///        (30 frames a second, decoded in well under a frame). "yuyv" there: no MJPEG at all.
+/// @brief The MJPEG size an HDMI grabber is read at: GROOVECAN_GRABBER=WxH, else 640 x 480 at
+///        30 frames a second - the 16:9 picture squeezed in (Status::aspect), and a third of the
+///        JPEG data of 1280 x 720: unpacking that data is most of the decoding, whatever size it
+///        is decoded to (measured on the Pi 4: 1280 x 720 32% of a core, decoded at half 20%).
+///        "yuyv" there: no MJPEG at all.
 bool mjpegSize(std::uint32_t& width, std::uint32_t& height)
 {
     const char* env = std::getenv("GROOVECAN_GRABBER");
-    width = 1280, height = 720;
+    width = 640, height = 480;
     if (!env || !*env) return true;
     if (std::strcmp(env, "yuyv") == 0) return false;
     unsigned w = 0, h = 0;
@@ -156,8 +159,19 @@ bool mjpegSize(std::uint32_t& width, std::uint32_t& height)
     return true;
 }
 
-/// @brief One MJPEG frame into YUYV (@p width x @p height, rows packed), the way the rest
-///        reads frames. False for a broken frame, or one of another size: skipped.
+/// @brief How much smaller MJPEG frames @p width wide are decoded: GROOVECAN_GRABBER_SCALE 1, 2,
+///        4 or 8, else half from 1280 wide up and whole below - libjpeg leaves out the detail
+///        instead of scaling after.
+int mjpegScale(int width)
+{
+    const char* env = std::getenv("GROOVECAN_GRABBER_SCALE");
+    const int s = env ? std::atoi(env) : 0;
+    return s == 1 || s == 2 || s == 4 || s == 8 ? s : width >= 1280 ? 2 : 1;
+}
+
+/// @brief One MJPEG frame (@p width x @p height) into YUYV at 1 / @p scale of that size (rows
+///        packed), the way the rest reads frames. False for a broken frame, or one of another
+///        size: skipped.
 class MjpegDecoder {
 public:
     MjpegDecoder()
@@ -171,7 +185,7 @@ public:
     MjpegDecoder(const MjpegDecoder&) = delete;
     MjpegDecoder& operator=(const MjpegDecoder&) = delete;
 
-    bool decode(const std::uint8_t* data, std::size_t size, int width, int height, std::vector<std::uint8_t>& yuyv)
+    bool decode(const std::uint8_t* data, std::size_t size, int width, int height, int scale, std::vector<std::uint8_t>& yuyv)
     {
         if (size < 4 || data[0] != 0xFF || data[1] != 0xD8) return false;
         if (setjmp(err.jump)) {   // libjpeg gave up on it
@@ -187,8 +201,15 @@ public:
         info.out_color_space = JCS_YCbCr;   // straight from the JPEG: no colour conversion
         info.dct_method = JDCT_IFAST;
         info.do_fancy_upsampling = FALSE;
+        info.scale_num = 1;
+        info.scale_denom = static_cast<unsigned>(scale);
         jpeg_start_decompress(&info);
-        yuyv.resize(static_cast<std::size_t>(width) * height * 2);
+        if (static_cast<int>(info.output_width) != width / scale || static_cast<int>(info.output_height) != height / scale) {
+            jpeg_abort_decompress(&info);
+            return false;
+        }
+        width /= scale;
+        yuyv.resize(static_cast<std::size_t>(width) * info.output_height * 2);
         row.resize(static_cast<std::size_t>(width) * 3);
         while (info.output_scanline < info.output_height) {
             const int y = static_cast<int>(info.output_scanline);
@@ -275,7 +296,9 @@ void VideoCapture::run()
                 continue;
             }
         }
-        const int width = static_cast<int>(fmt.fmt.pix.width), height = static_cast<int>(fmt.fmt.pix.height);
+        const int captureW = static_cast<int>(fmt.fmt.pix.width), captureH = static_cast<int>(fmt.fmt.pix.height);
+        const int scale = mjpeg ? mjpegScale(captureW) : 1;
+        const int width = captureW / scale, height = captureH / scale;   // the frames as the rest sees them
         // MJPEG is decoded into packed YUYV, so from here on every frame reads the same way
         const int stride = mjpeg ? width * 2 : static_cast<int>(fmt.fmt.pix.bytesperline ? fmt.fmt.pix.bytesperline : fmt.fmt.pix.width * 2);
         v4l2_streamparm parm{};
@@ -328,11 +351,18 @@ void VideoCapture::run()
                            : width == 720 && (height == 576 || height == 480) ? 4.0f / 3.0f
                                                                   : static_cast<float>(width) / static_cast<float>(height);
             char f[48];
-            std::snprintf(f, sizeof f, "%s %dx%d", mjpeg ? "MJPEG" : "YUYV", width, height);
+            if (scale > 1) std::snprintf(f, sizeof f, "MJPEG %dx%d /%d", captureW, captureH, scale);
+            else std::snprintf(f, sizeof f, "%s %dx%d", mjpeg ? "MJPEG" : "YUYV", width, height);
             state.format = f;
             frame.assign(static_cast<std::size_t>(width) * height * 4, 0);
         }
-        std::printf("video: %s (%s) %dx%d %s%s\n", path.c_str(), card.c_str(), width, height, mjpeg ? "MJPEG" : "YUYV", hdmi ? ", HDMI" : "");
+        std::printf("video: %s (%s) %dx%d %s%s, frames %dx%d\n", path.c_str(), card.c_str(), captureW, captureH, mjpeg ? "MJPEG" : "YUYV", hdmi ? ", HDMI" : "",
+                    width, height);
+        double spentDecode = 0.0, spentPicture = 0.0, spentProbes = 0.0;   // seconds, for the log once
+        int timed = 0;
+        bool timingReported = false;
+        double previewCredit = 1.0;   // the preview's RGBA: at most 25 frames a second
+        auto lastFrameAt = std::chrono::steady_clock::now();
         MjpegDecoder decoder;
         std::vector<std::uint8_t> decoded;   // the MJPEG frame as YUYV
 
@@ -368,15 +398,20 @@ void VideoCapture::run()
             // other row (a stream to the build host takes the YUYV)
             const std::uint8_t* src = static_cast<const std::uint8_t*>(buffers[b.index].start);
             bool good = true;
+            const auto t0 = std::chrono::steady_clock::now();
             if (mjpeg) {
-                good = decoder.decode(src, b.bytesused, width, height, decoded);
+                good = decoder.decode(src, b.bytesused, captureW, captureH, scale, decoded);
                 src = decoded.data();
             }
             std::array<int, 64> bins{};
             int lo = 255, hi = 0;
             long long sum = 0, counted = 0;
             const bool whole = mjpeg ? good : b.bytesused >= static_cast<unsigned>(stride * height);
-            const bool convert = secondsNow() - rgbaAsked.load() < 1.0;
+            const auto arrived = std::chrono::steady_clock::now();
+            previewCredit = std::min(2.0, previewCredit + std::chrono::duration<double>(arrived - lastFrameAt).count() * 25.0);
+            lastFrameAt = arrived;
+            const bool convert = secondsNow() - rgbaAsked.load() < 1.0 && previewCredit >= 0.999 && whole;
+            if (convert) previewCredit -= 1.0;
             for (int y = 0; y < height && whole && !convert; y += 2) {
                 const std::uint8_t* row = src + static_cast<std::size_t>(y) * stride;
                 for (int x = 0; x < width; x += 2) {
@@ -403,6 +438,7 @@ void VideoCapture::run()
                     }
                 }
             }
+            const auto t1 = std::chrono::steady_clock::now();
             // the probes: the brightest 5x5 patch near each point, straight from the YUYV. Near,
             // not at: the composite picture lands some way off where the Zero drew it (overscan)
             std::vector<float> at, level;
@@ -428,6 +464,11 @@ void VideoCapture::run()
                     level[k / 2] = std::clamp((static_cast<float>(best) / 25.0f - 16.0f) / 219.0f, 0.0f, 1.0f);
                 }
             }
+            const auto t2 = std::chrono::steady_clock::now();
+            spentDecode += std::chrono::duration<double>(arrived - t0).count();
+            spentPicture += std::chrono::duration<double>(t1 - arrived).count();
+            spentProbes += std::chrono::duration<double>(t2 - t1).count();
+            ++timed;
             xioctl(fd, VIDIOC_QBUF, &b);
             if (!whole) continue;   // a short frame: skipped
             const bool keepRaw = wantYuyv.load();
@@ -443,13 +484,18 @@ void VideoCapture::run()
             const double span = std::chrono::duration<double>(now - windowStart).count();
             if (span >= 1.0) fps = windowFrames / span, windowFrames = 0, windowStart = now;
             const int most = std::max(1, *std::max_element(bins.begin(), bins.end()));
+            if (!timingReported && std::chrono::duration<double>(now - openedAt).count() > 10.0) {   // where a frame's time goes
+                timingReported = true;
+                std::printf("video: per frame %.2f ms decode, %.2f ms luma/preview, %.2f ms %zu probes\n", 1000.0 * spentDecode / timed,
+                            1000.0 * spentPicture / timed, 1000.0 * spentProbes / timed, at.size() / 2);
+            }
             if (!reported && std::chrono::duration<double>(now - openedAt).count() > 2.0) {   // for the log: is there a picture
                 reported = true;
                 std::printf("video: %.1f fps, luma min %d mean %.1f max %d%s\n", fps, lo, static_cast<double>(sum) / static_cast<double>(std::max(1LL, counted)), hi,
                             hi < 24 ? " - pure black: no signal" : "");
             }
             std::lock_guard<std::mutex> guard(lock);
-            if (convert) frame.swap(rgba);
+            if (convert) frame.swap(rgba), ++rgbaSequence;
             if (keepRaw) raw.swap(yuyv);
             else raw.clear();
             if (level.size() * 2 == probeAt.size()) probeLevel.swap(level);
