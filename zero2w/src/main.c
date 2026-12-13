@@ -413,6 +413,16 @@ static int wanted_type(int fd, drmModeRes *res) {
 // A mode for the connector: composite's own; on HDMI the preferred one if it is no bigger than
 // 1280x720 (the Zero's GPU fills that at frame rate; 1080p it does not), else the largest that is.
 static drmModeModeInfo pick_mode(drmModeConnector *c) {
+    // ZEROAPP_MODE=1024x600 (or 1024x600@60) picks that mode if the output has it
+    const char *want = getenv("ZEROAPP_MODE");
+    unsigned ww = 0, wh = 0, wr = 0;
+    if (want && sscanf(want, "%ux%u@%u", &ww, &wh, &wr) >= 2)
+        for (int i = 0; i < c->count_modes; i++)
+            if (c->modes[i].hdisplay == ww && c->modes[i].vdisplay == wh && (!wr || c->modes[i].vrefresh == wr)) return c->modes[i];
+    // a mode from the kernel command line (video=HDMI-A-1:1024x600@60e) is what was asked for:
+    // a screen whose EDID does not offer its own size (the 7" 1024x600 behind the HDMI splitter)
+    for (int i = 0; i < c->count_modes; i++)
+        if (c->modes[i].type & DRM_MODE_TYPE_USERDEF) return c->modes[i];
     if (c->connector_type != DRM_MODE_CONNECTOR_HDMIA) return c->modes[0];
     int best = -1;
     for (int i = 0; i < c->count_modes; i++) {
