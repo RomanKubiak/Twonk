@@ -97,7 +97,7 @@ PROPHET_BOARD=pico_plus2 ./build.sh   # the Pico Plus 2 + PCM5102 instead
 - Files of your own in [roms/](prophet/roms.md) make the waves and tables exact and add the Pro VS
   Mini's waves 0-31, ADSR times and chord sets, plus your `.syx` banks. Without them the build
   uses upstream's harmonic table and an init program.
-- USB: `0xCAFE:0x4006` (odyssey is `:4005`), product "prophet VS", ALSA port "prophet VS MIDI".
+- USB: `0xCAFE:0x4006` (odyssey is `:4005`), manufacturer "twonk", product "prophet VS", ALSA port "prophet VS MIDI".
 
 ## MIDI
 

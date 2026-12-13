@@ -306,8 +306,8 @@ void Network::drawStream(ImVec2 pos, float width)
         at.y += rowH + gap;
         if (!session) field(at, width, "BUILD HOST", "stream.relay", false, defaultRelay);
         widgets::textLeft(ImVec2(at.x + labelW, at.y), ImVec2(at.x + width, at.y + Theme::px(34.0f)),
-                          session ? "twonk_server.py (the server on the left) mixes the sound of every core online, lined up in time, with this core's picture"
-                                  : "twonk_server.py there encodes; the core sends the grabber's frames and the sound unencoded (~170 Mbit/s)",
+                          session ? "The server (on the left) mixes the sound of every core online, lined up in time, with this core's picture"
+                                  : "The server there encodes; the core sends the grabber's frames and the sound unencoded (~170 Mbit/s)",
                           Theme::px(11.0f), label);
         at.y += Theme::px(38.0f);
     }

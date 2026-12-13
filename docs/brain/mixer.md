@@ -4,7 +4,7 @@ A 16-in, 16-out mixer and effects unit for the hardware synths (Oddy, the Evolve
 Prophet VS to come), on a **Teensy 4.1 with PSRAM** and **two stacked 8x8 audio boards**
 ([palmerr23/Teensy8x8AudioBoard](https://github.com/palmerr23/Teensy8x8AudioBoard), four
 TLV320AIC3104 codecs each), and a **16 x 16 USB audio interface** for the core (UAC2, the card
-"twonk mixer"). The core sets it over USB MIDI.
+"twonk mixer", manufacturer "twonk"). The core sets it over USB MIDI.
 
 The interface runs on the Teensy's own audio clock, next to the Tascam's: the core keeps the
 Tascam as its clock and resamples the mixer's channels to it. A second unit like this one (its

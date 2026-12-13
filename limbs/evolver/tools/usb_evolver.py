@@ -9,8 +9,8 @@
 # checked places, written to the build directory and compiled instead of it. Every other core
 # file keeps USB_MIDI4_SERIAL's settings (endpoints, sizes); only the descriptors say 2 cables,
 # and the firmware uses cables 0 and 1 only. The product name ("Evolver") is in
-# src/teensy/usb_name.c. The manufacturer stays "Teensyduino", so /dev/serial/by-id/*Teensy*
-# (the upload script and the core) still finds the board.
+# src/teensy/usb_name.c, with the manufacturer ("twonk"); /dev/serial/by-id/*_Evolver_* is how the
+# upload script and the core find the board.
 #
 # Linux (snd-usb-audio) names a port "<product> <jack name>", so jack names "1" and "2" make
 # the ALSA ports "Evolver 1" and "Evolver 2" under the client "Evolver".

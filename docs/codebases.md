@@ -68,3 +68,26 @@ pio device monitor           # USB serial debug (115200)
 - Config is [limbs/teensy/platformio.ini](../limbs/teensy/platformio.ini) (`env:teensy40`, `framework = arduino`). The Teensy Audio and SD libraries ship with the teensy platform.
 - The audio graph is sketched in [limbs/teensy/src/audio.cpp](../limbs/teensy/src/audio.cpp), editable in the [Audio System Design Tool](https://www.pjrc.com/teensy/gui/).
 - Drum kits are the `.zip` archives in [brain/samples/](../brain/samples/); lay the WAVs onto the Audio Shield microSD card.
+
+## USB names
+
+Every board Twonk builds reports the manufacturer **twonk**. lsusb, `/dev/serial/by-id` and
+`/dev/snd/by-id` show them as `usb-twonk_<product>_<serial>`. The product name is what the
+core matches on, and ALSA uses it as the card and MIDI client name.
+
+| Board | Firmware | VID:PID | Product |
+|---|---|---|---|
+| Mixer (Teensy 4.1) | brain/mixer/src/teensy/usb_name.c | 16c0 (Teensy) | twonk mixer |
+| Evolver (Teensy 4.0) | limbs/evolver/src/teensy/usb_name.c | 16c0 (Teensy) | Evolver |
+| Odyssey (RP2350) | limbs/odyssey/src/UsbDescriptors.cpp | cafe:4005 | odyssey synth |
+| Prophet (RP2350) | limbs/prophet/src/UsbDescriptors.cpp | cafe:4006 | prophet VS |
+| Teensy test board | limbs/teensy/src/usb_name.c | 16c0 (Teensy) | Teensy MIDI (Teensyduino's default) |
+| Core USB gadget | brain/os/usr/local/sbin/twonk-gadget | Linux gadget | twonk core |
+
+There are two exceptions:
+
+- The XIAO synth's ESP32-C3 shows as Espressif's built-in USB serial/JTAG unit. Its name is
+  fixed in the chip.
+- Boards still running firmware from before the rename say "groovecan" or "Teensyduino". The
+  core accepts those names too.
+

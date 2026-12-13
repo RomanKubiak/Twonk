@@ -31,7 +31,7 @@ case "${1:-test}" in
         # loader waiting takes whatever image comes (it once took this one). EVOLVER_SERIAL
         # picks one board by its USB serial number (a board on another firmware, or one of two).
         # The write is retried: the Pi 3's USB controller drops a transfer now and then.
-        if [ -n "${EVOLVER_SERIAL:-}" ]; then ports="/dev/serial/by-id/*_${EVOLVER_SERIAL}-if00"; else ports="/dev/serial/by-id/*Teensyduino_Evolver_*"; fi
+        if [ -n "${EVOLVER_SERIAL:-}" ]; then ports="/dev/serial/by-id/*_${EVOLVER_SERIAL}-if00"; else ports="/dev/serial/by-id/*_Evolver_*"; fi   # usb-twonk_Evolver_<serial> (usb-Teensyduino_... before the rename)
         ssh "$host" "for p in $ports; do [ -e \"\$p\" ] && stty -F \"\$p\" 134 2>/dev/null; done;                      for try in 1 2 3; do teensy_loader_cli --mcu=$mcu -w -v /tmp/evolver-$board.hex && exit 0; sleep 1; done; exit 1"
         ;;
     clean)    make -C test clean; rm -rf .pio ;;
