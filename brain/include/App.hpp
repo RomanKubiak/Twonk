@@ -1,0 +1,431 @@
+#pragma once
+
+#include "KeyArp.hpp"
+#include "ControlSource.hpp"
+#include "X0xView.hpp"
+#include "Seq1601.hpp"
+#include "Schaltwerk.hpp"
+#include "SequenceView.hpp"
+#include "SynthPatches.hpp"
+#include "SynthPlayer.hpp"
+#include "SynthView.hpp"
+#include "Tb303View.hpp"
+#include "AcidView.hpp"
+#include "Tascam.hpp"
+#include "LivePlay.hpp"
+#include "MidiThru.hpp"
+#include "RoutingView.hpp"
+#include "DeviceStatus.hpp"
+#include "Engine.hpp"
+#include "MenuBar.hpp"
+#include "MixerView.hpp"
+#include "NotesView.hpp"
+#include "TabGroupView.hpp"
+#include "MxrControl.hpp"
+#include "MxrView.hpp"
+#include "ModSources.hpp"
+#include "OscSender.hpp"
+#include "Parameters.hpp"
+#include "SamplePacks.hpp"
+#include "OdysseyLink.hpp"
+#include "Arp1601View.hpp"
+#include "EvolverLink.hpp"
+#include "EvolverView.hpp"
+#include "LooperView.hpp"
+#include "ChipView.hpp"
+#include "CoreModView.hpp"
+#include "CtrlrView.hpp"
+#include "DroneView.hpp"
+#include "HiveView.hpp"
+#include "PlaceholderView.hpp"
+#include "AdcCalibration.hpp"
+#include "ControlProbe.hpp"
+#include "ModMatrix.hpp"
+#include "ExternalFx.hpp"
+#include "MidiHub.hpp"
+#include "StripPresets.hpp"
+#include "Tb303Bank.hpp"
+#include "ModView.hpp"
+#include "XyPad.hpp"
+#include "XyPadView.hpp"
+#include "PositionBar.hpp"
+#include "Prefs.hpp"
+#include "Sequencer.hpp"
+#include "Session.hpp"
+#include "SessionDialog.hpp"
+#include "SessionStore.hpp"
+#include "SettingsView.hpp"
+#include "Transport.hpp"
+#include "TransportBar.hpp"
+#include "VideoControl.hpp"
+#include "VideoCapture.hpp"
+#include "VideoView.hpp"
+#include "Network.hpp"
+
+#include <SDL.h>
+
+class MidiControl;
+
+#include <chrono>
+#include <cstdint>
+#include <memory>
+#include <map>
+#include <utility>
+#include <string>
+#include <vector>
+
+/// @brief The application: SDL window/renderer, Dear ImGui and the main loop.
+///
+/// The screen is laid out top to bottom as the transport bar, the position row, the current view,
+/// and the menu bar. It also owns the audio/MIDI @ref Engine, the @ref Transport and the
+/// @ref Sequencer.
+class App {
+public:
+    /// @brief Command-line options parsed in Main.cpp.
+    struct Options {
+        bool fullscreen = false;    ///< Fill the display (KMS/DRM on the Pi).
+        int width = 800;            ///< Window width when not fullscreen.
+        int height = 480;           ///< Window height when not fullscreen.
+        bool debugInput = false;    ///< Log touch events.
+        std::string screenshotPath; ///< Non-empty: render headless, save a BMP here and exit.
+        int screenshotFrames = 90;  ///< Frames to render before the screenshot.
+        bool startPlaying = false;  ///< Start the transport at launch.
+        int expandTrack = -1;       ///< Track whose properties open at launch, or -1.
+        std::string view;           ///< View to start on, or empty for the default.
+        int videoEdit = -1;         ///< Shader parameter whose modulation editor opens at launch, or -1.
+        int stepMenuTrack = -1;     ///< Track whose step menu opens at launch, or -1.
+        int stepMenuStep = 0;       ///< Step of that menu.
+        int synthPage = 0;          ///< Page of the drum synth's properties shown at launch.
+        int synthTab = 0;           ///< Tab of the SYNTH screen shown at launch (0 = ROLL).
+        int settingsTab = 0;        ///< Tab of the SETTINGS screen shown at launch (0 = AUDIO).
+        bool dark = false;          ///< Start in the dark theme, whatever the settings say.
+        bool seqNotes = false;      ///< Start with the step sequencer playing the synth.
+        int effects = -1;           ///< Track (32-35 = buses A-D, 36 mix, 37 input) whose mixer effects open at launch, or -1.
+        int stripExpand = -1;       ///< A console strip opened at launch, or -1.
+        int stripPresets = -1;      ///< A strip's presets page opened at launch, or -1.
+        int tbView = 0;             ///< The 303s' sequencer view at launch: 0 STEPS, 1 RANDOM.
+        bool evoSequencer = false;  ///< The EVO screen with its sequencer in the keyboard's place.
+        bool loopDemo = false;      ///< A looper rack with a made-up loop in it, for screenshots.
+        bool chipDemo = false;      ///< The first CHIP slots filled, for screenshots.
+        float uiScale = 0.0f;       ///< UI scale of the main screen; 0 = from the panel's size (see uiScaleFor).
+        std::vector<std::string> sets;  ///< "id=value" parameters set at launch (for screenshots).
+        std::vector<std::string> addTracks;  ///< Tracks added at launch: "sampler", "drumsynth" or "midi".
+        int autosaveSeconds = 30;   ///< How often the state is checked and, if changed, autosaved.
+        std::string sessionDir;     ///< Directory for session files; empty = the app's data directory.
+        std::string dialog;         ///< Session dialog to show at launch ("open", "save"), or empty.
+        bool fresh = false;         ///< Start empty instead of reloading the last state.
+    };
+
+    /// @brief Construct with parsed options.
+    explicit App(Options options);
+    ~App();
+
+    /// @brief Run the main loop (or render one headless screenshot) until quit.
+    /// @return Process exit code.
+    int run();
+
+private:
+    bool init();                               ///< @brief Create the window/renderer, ImGui and the engine.
+    void shutdown();                           ///< @brief Tear everything down in reverse.
+    void handleEvent(const SDL_Event& event);  ///< @brief Dispatch one SDL event.
+    void handleTouch(const SDL_Event& event);  ///< @brief Feed a touch finger straight to ImGui (of its screen).
+    /// @brief Open the second window on display @p display: the small panel, showing MOD. @return success.
+    bool openSecondScreen(int display);
+    void drawSecondScreen();                   ///< @brief Build, render and show the second window's frame.
+    void closeSecondScreen();                  ///< @brief Tear the second window down.
+    /// @brief Which screen a touch device drives: 1 the second (the small panel), else 0.
+    int screenOfTouch(SDL_TouchID device);
+    void drawFrame();                          ///< @brief Build and render one UI frame.
+    void triggerSteps();                       ///< @brief Fire engine notes on sequencer step onsets.
+    /// @brief Play a step of a sampler track. @return its hit level, or a negative value if it has no sound.
+    float triggerSample(int track, const Track::Step& data, double stepFrames, int hits, std::uint64_t frame);
+    /// @brief Play a step of a drum synth track.
+    void triggerDrum(int track, const Track::Step& data, double stepSeconds, double stepFrames, int hits, std::uint64_t frame);
+    /// @brief Send a step to the track's MIDI OUT destination: its notes (ratchets included), and
+    ///        on a MIDI track its tone offsets as controllers.
+    void triggerMidi(int track, const Track::Step& data, double stepSeconds, int hits, double delay);
+    /// @brief Play the HIVE's step @p step (every octagon with a hit on it) on frame @p frame.
+    void triggerHive(const HiveState& hv, int octagon, int step, double stepSeconds, double stepFrames, std::uint64_t frame);
+    std::array<double, hive::maxOctagons> hiveFreeNext{};      ///< FREE octagons: the frame of their next step
+    std::array<std::int64_t, hive::maxOctagons> hiveFreeStep{}; ///< ...and its number
+    std::array<bool, hive::maxOctagons> hiveFreeRunning{};      ///< started with the transport
+    /// @brief The 303s' MIDI OUT for 16th @p n of the transport, from their patterns, timed to
+    ///        leave with their sound.
+    void schedule303Midi(std::int64_t n, const TransportLine::Snapshot& line);
+    /// @brief Seconds from now until frame @p frame of the sample clock is heard (0 if past).
+    double secondsUntilHeard(double frame) const;
+    /// @brief When frame @p frame is heard, on the steady clock.
+    std::chrono::steady_clock::time_point heardAt(double frame) const;
+    /// @brief The 303s' steps to their MOD sources and MIDI outs. Every frame.
+    void tb303Outputs();
+    void pushEngineState();                    ///< @brief Give the engine every parameter it keeps itself.
+    void sendToEngine(const Parameter& param); ///< @brief Pass one drum synth, effect, send or bus parameter on.
+    void registerMixerParameters(int tracks);  ///< @brief Inserts and sends of every track, and the buses.
+    /// @brief The screen showing track @p track.
+    SequencerView& viewOfTrack(int track);
+    /// @brief Decay the trigger envelopes one frame (they feed the OSC stream and the mod sources).
+    void decayEnvelopes();
+    /// @brief Stream beat/trigger envelopes to the visualizer over OSC (no-op unless a target is set).
+    void sendOsc();
+    /// @brief PARTIALS' VJ loop: its levels to the Zero (partials.frag draws them), the grabber's
+    ///        reading of the same spots back into its outside levels (FEEDBACK).
+    void partialsVideo();
+    void registerParameters();                 ///< @brief Register the automatable parameters.
+    void pollControls();                       ///< @brief Poll control sources, then apply changed params.
+    void runModulation();                      ///< @brief Run the MOD routes once (before the parameters are applied).
+    void registerModSignals();                 ///< @brief The MOD matrix's sources that are signals, not parameters.
+    void applyParameter(const Parameter& param);  ///< @brief Apply one changed parameter to the model/engine.
+    /// @brief Write a per-track SFZ (the machine's regions + the chosen filter) and return its path.
+    /// @param slot       Track/sample-engine slot.
+    /// @param machine    Machine index in @ref packs, or <0 for none (returns "").
+    /// @param filterType 0 OFF (no filter), 1 LP, 2 HP, 3 BP.
+    std::string writeTrackSfz(int slot, int machine, int filterType);
+    void sendTrackSampleCc(int track);         ///< @brief Push the track's filter/envelope CCs to the sample engine.
+    void loadTrackMachine(int track);          ///< @brief Load a track's machine into its engine slot.
+    /// @brief Per sample-engine slot, the (machine, filter) it holds, or (-1, -1): a kit tab sets a
+    ///        new track's machine as the track comes into use, which would load it twice.
+    std::vector<std::pair<int, int>> loadedSfz;
+    void updateTrackMix();                     ///< @brief Push every track's fader, pan, mute and solo to the engine.
+    void loadAllTracks();                      ///< @brief Load every track's machine.
+    void updateLayout();                       ///< @brief Follow tracks being added and removed.
+    void resetTrack(int track);                ///< @brief Put every parameter of a track back to its start value.
+    void retryEngine();                        ///< @brief Keep trying to open the audio device if it failed.
+    void autosave();                           ///< @brief Queue the state for the ring if it changed.
+    /// @brief Reload the last state at start-up: the newest autosave, else the newest named save.
+    void restoreLastSession();
+    void loadFonts(float size);                ///< @brief Load every font shipped in fonts/.
+    void useFont(const std::string& file);     ///< @brief Make @p file the UI font; "" = the default.
+    void applyPrefs();                         ///< @brief Load the saved settings and apply them.
+    void moveSessions(const std::string& folder);  ///< @brief Keep sessions in @p folder; "" = the default.
+    void attachSettings();                     ///< @brief Give the settings screen the App's side.
+    void updateSessions();                     ///< @brief Open a chosen session; run the autosave timer.
+    bool saveScreenshot() const;               ///< @brief Save the current frame as a BMP.
+    bool saveScreenshotTo(const std::string& path, SDL_Renderer* from = nullptr) const;   ///< @brief ... to @p path.
+    /// @brief A screenshot asked for while running: the file ~/twonk/screenshot.request ("VIEW
+    ///        [SETTINGS-TAB]") switches to that page for a few frames, saves ~/twonk/screen.bmp
+    ///        and switches back (for checking the real screen from a distance).
+    void screenshotRequest(int frame);
+    std::string shotView; int shotFrames = 0; bool shotNow = false; std::string shotBack; int shotTabBack = -1; bool shotMxr = false;
+    bool shotSecond = false;   ///< a screenshot of the second screen asked for ("SMALL"), taken as it is drawn next
+
+
+    Options options;                        ///< Parsed options.
+    SDL_Window* window = nullptr;           ///< SDL window: the main screen.
+    SDL_Renderer* renderer = nullptr;       ///< SDL renderer backing ImGui.
+    ImGuiContext* mainContext = nullptr;    ///< The main screen's ImGui.
+    float mainScale = 1.0f;                 ///< The main screen's UI scale.
+    /// @brief The second display (the small panel beside the controls): its own window, ImGui
+    ///        and scale, showing the MOD routes. Absent with a single display.
+    struct SecondScreen {
+        SDL_Window* window = nullptr;
+        SDL_Renderer* renderer = nullptr;
+        ImGuiContext* context = nullptr;
+        float scale = 1.0f;
+        SDL_FingerID finger = -1;           ///< its primary finger, -1 when none is down
+        unsigned int frame = 0;             ///< main frames counted, for drawing it on every other one
+        int page = 0;                       ///< 0 ROUTES, 1 XY PAD
+    } second;
+    std::map<SDL_TouchID, int> touchScreens;   ///< touch device -> screen, worked out once each
+    bool imguiReady = false;                ///< Whether ImGui is initialised.
+    bool quit = false;                      ///< Main-loop exit flag.
+    SDL_FingerID primaryFinger = -1;        ///< The finger currently fed to ImGui, or -1.
+    static constexpr double lookaheadSeconds = 0.1;   ///< how far ahead of the audio steps are queued:
+                                                     ///< more than an idle UI frame (two refreshes) and a block
+    std::int64_t nextTick = 0;              ///< The first transport tick not yet scheduled.
+    bool scheduling = false;                ///< Steps are being scheduled (the transport runs).
+    /// @brief A hit queued ahead: its envelope goes up when its frame is heard, not when queued.
+    struct PendingHit {
+        std::uint64_t frame;
+        int track;
+        float level;
+    };
+    std::vector<PendingHit> pendingHits;
+    std::chrono::steady_clock::time_point nextLateReport{};   ///< when to say again how many steps came late
+    std::vector<int> midiCutoff, midiReso;  ///< Per-track controller last sent for a step's tone, -1 = none yet.
+    bool wasPlaying = false;                ///< The transport ran last frame (a stop ends the MIDI notes).
+    Tb303Bank tb303Bank;                    ///< The 303s' patterns.
+    StripPresets stripPresets;              ///< Named channel strip settings, beside the preferences.
+    std::array<std::uint32_t, 4> tb303Seen{};   ///< Each 303's step count last frame (a change: a new step).
+    /// @brief Roll / 1601 notes sounding on MIDI hardware: voice, note -> destination, channel, so
+    ///        each ends where it started even if the voice's MIDI OUT changed meanwhile.
+    std::map<std::pair<int, int>, std::pair<int, int>> routedNotes;
+    OscSender osc;                          ///< Optional OSC feed to the Pi Zero visualizer.
+    std::vector<float> trackEnv;            ///< Per-track trigger envelope (set on hit, decays each frame).
+    float hitEnv = 0.0f;                    ///< Global trigger envelope: any track firing kicks it up.
+    std::chrono::steady_clock::time_point nextAutosave;     ///< When the state is next checked.
+    std::chrono::steady_clock::time_point nextEngineRetry;  ///< When the audio device is next tried.
+    std::uint64_t appliedLayout = ~0ull;    ///< Sequencer::layoutVersion last followed.
+    std::vector<bool> activeTracks;         ///< Tracks in use when the layout was last followed.
+    bool profiling = false;                 ///< TWONK_PROFILE set: print the load every 10 s.
+    std::int64_t uiNanos = 0;               ///< UI time since the last report.
+    int uiFrames = 0;                       ///< Frames since the last report.
+    std::map<unsigned int, int> eventCounts;   ///< SDL events by type since the last report (profiling).
+    std::int64_t submitNanos = 0;           ///< ... of it, handing the frame to the renderer.
+    std::int64_t vertices = 0;              ///< Vertices drawn since the last report.
+    std::chrono::steady_clock::time_point profileStart, nextProfile;  ///< Report period.
+    int engineRetries = 0;                  ///< Attempts made to open the audio device after a failure.
+    std::uint64_t watchedFrames = 0;        ///< Engine::framesRendered when it last moved.
+    std::chrono::steady_clock::time_point lastAudioProgress;  ///< When it last moved.
+
+    static constexpr const char* defaultFont = "Roboto-Medium.ttf";  ///< UI font unless one is chosen.
+    Prefs prefs;                            ///< Settings that outlive a session: ports, folders, theme, font.
+    std::array<std::string, ChannelMixer::groupTracks> groupNames;   ///< The mixer groups' names ("": GROUP N), in the session
+    MidiHub midiHub{prefs};                 ///< Notes out to MIDI hardware: the tracks' MIDI OUT.
+    ControlProbe controlProbe;              ///< The hardware controls: touch, I2C, the AD/DA hat.
+    ExternalFx externalFx;                  ///< The outboard Stardust on the effects stick (USB gadget).
+    AdcCalibration adcCalibration;          ///< The analogue inputs' usable ranges.
+    ModMatrix modMatrix;                    ///< The MOD screen's routes.
+    std::array<float, 2> dacSent{-1.0f, -1.0f};  ///< Last DAC values sent, 0..1, so unchanged ones are not re-sent.
+    MidiControl* midiControl = nullptr;     ///< The control input, owned by @ref controls.
+    std::vector<std::pair<std::string, ImFont*>> fonts;  ///< Loaded fonts by file name.
+    std::string sessionsRoot;               ///< The media folder in use: sessions, autosaves, loops, racks, drum packs.
+    bool mediaMissing = false;              ///< The media folder chosen is on a drive that is not mounted.
+    int touchCount = 0;                     ///< Fingers down since start.
+    std::chrono::steady_clock::time_point lastTouch;  ///< When the last one came down.
+    float lastTouchX = 0.0f, lastTouchY = 0.0f;       ///< Where, 0..1.
+    Parameters params;                      ///< All automatable parameters (UI + external sources write them).
+    std::vector<std::unique_ptr<ControlSource>> controls;  ///< External automation (MIDI, I2C-HUI, ...).
+    std::vector<std::uint64_t> appliedGen;  ///< Last-applied generation per parameter.
+    int modSourcesFrom = 0;
+    std::string ctrlrDevices, ctrlrState;   ///< The CTRLR page's device folder and state file, found at start-up.                 ///< The parameters from here on are not yet mod sources (added at run time).
+    SamplePacks packs;                      ///< Drum-machine SFZ catalog for sample tracks.
+    std::string prefsDir;                   ///< Writable dir for per-track generated SFZ files.
+    ModSources modSources;                  ///< Everything that can modulate a shader parameter.
+    VideoControl video;                     ///< Pi Zero shader selection + modulation matrix.
+
+    Engine engine;                ///< Audio/MIDI backend.
+    Transport transport;          ///< Play state and tempo.
+    Sequencer sequencer;          ///< Tracks and global position.
+    SessionStore sessionStore;    ///< Session files and the writer thread.
+    OdysseyLink odyssey;          ///< Link to the odyssey synth board, if it is attached.
+    SynthPatches synthPatches;    ///< The odyssey patches the Core holds.
+    Seq1601 seq1601;              ///< The first 1601-style step sequencer, run on this machine.
+    Seq1601 seq1601b;             ///< The second, under it on the 1601 screen.
+    /// @brief Where the 1601s' notes go: the board, an Evolver or a 303, by the output's target.
+    struct SeqNotes : Schaltwerk::Sink {
+        App& app;
+        explicit SeqNotes(App& a) : app(a) {}
+        void noteOn(int target, int note, int velocity) override;
+        void noteOff(int target, int note) override;
+        void noteOnAt(int target, int note, int velocity, std::uint64_t frame) override;
+        void noteOffAt(int target, int note, std::uint64_t frame) override;
+        /// @brief The Schaltwerk's other events (controllers, aftertouch, pitch bend, program
+        ///        changes) to the engines that take MIDI: an Evolver, VACMOD, the drones.
+        void shortAt(int target, int status, int data1, int data2, std::uint64_t frame) override;
+    } seqNotes{*this};
+    /// @brief The keyboards' arpeggiators and LATCH (KeyArp): their notes, on the audio clock.
+    struct ArpNotes : KeyArp::Out {
+        App& app;
+        explicit ArpNotes(App& a) : app(a) {}
+        void on(const KeyArp& arp, int note, int velocity, std::uint64_t frame) override;
+        void off(const KeyArp& arp, int note, std::uint64_t frame) override;
+    } arpNotes{*this};
+    void pumpArps();   ///< @brief Each KeyArp's notes up to a little ahead of the audio.
+    /// @brief Apply a session; an old one's odyssey patches go to the CTRLR page's ODDY instances.
+    void applySession(const std::string& body);
+    void migrateMidiDevices();   ///< @brief The old per-synth MIDI ports, once, as CONFIG's devices.
+    /// @brief CONFIG's devices changed: the hub's slots, the MIDI OUT lists, the CONTROL inputs.
+    void refreshMidiDevices();
+    void pushCoreMods();
+    void pushDrones();           ///< @brief The "drone.N.*" parameters into the engine's drones.
+    void pushProOnes();          ///< @brief The "proone.N.*" parameters into the engine's Pro-Ones.
+    void pushMc202();            ///< @brief The "mc202.1.*" parameters into the engine's MC-202.
+    void pushWasp();             ///< @brief The "wasp.1.*" parameters into the engine's Wasp.
+    void pushPif();              ///< @brief The "pif.1.*" and "laika.1.*" parameters into the engine's.
+    void pushPartials();         ///< @brief The "partials.1.*" parameters into the engine's PARTIALS.
+    void mc202Out();             ///< @brief CH-2's notes (as the MC-202 played them) out to its MIDI OUT.
+    void pushTascam();           ///< @brief The US-16x08's parameters into the hardware.
+    void pushOutputs();          ///< @brief MAIN, HEADPHONES and each strip's and bus's output into the engine.
+    Tascam tascam;               ///< The US-16x08's hardware mixer (its DSP, routes and meters).
+    unsigned tascamLinksSeen = ~0u;   ///< the input links the hardware was last set up for
+    std::int64_t schedulingStart = 0; ///< the tick the scheduler (re)started on
+    int clockSkipAge = 1000;          ///< frames since the clock's skipped ports were looked at
+    DeviceStatus devices;             ///< the Evolver engine's and the XIAO synth's status, for the bar
+    void proOneMemory();         ///< @brief A sequence the Pro-Ones recorded, into their parameters.
+    std::array<unsigned, 2> proOneMemSeen{};   ///< each Pro-One's memory version last copied
+    bool proOneSyncing = false;               ///< copying a recording into the parameters
+    void updateDroneSources();   ///< @brief Each drone's source, made when what it names changes.
+    struct DroneWanted {
+        int pick = -1;
+        const void* loop = nullptr;
+        int frame = 0;
+    };
+    std::array<DroneWanted, Engine::droneCount> droneWanted;   ///< @brief The MOD page's "mod.*" parameters into the engine's LFOs, envelopes and routes.
+    bool mixerStripShown(int track);       ///< @brief Whether a 303 / rack / CHIP track has a strip on the mixer now.
+    std::uint64_t mixerStripsShown();      ///< @brief Which strips and tracks are there, as one number to compare.
+    std::uint64_t lastStripsShown = 0;     ///< ... as it was last frame
+    bool boardWasOpen = false;            ///< the odyssey board was there last frame
+    SynthPlayer synthPlayer;      ///< The synth voices' piano rolls, and their playback.
+    Session session;              ///< Live state <-> session text.
+    SessionDialog sessionDialog;  ///< Open/save file browser.
+    DrumTabs drumTabs;            ///< The DRUMS screen's kit tabs (kept in the session).
+    X0xView x0xView;              ///< The x0x screen: sampler, drum synth and MIDI tracks on one grid.
+    SynthView rollView;           ///< The ROLL screen: the odyssey voices' piano rolls.
+    Arp1601View seqView;          ///< The 1601s: both sequencers, each as the 1601's panel.
+    Schaltwerk schaltwerk;        ///< The Doepfer Schaltwerk: eight trigger tracks, patterns, songs.
+    std::string schaltwerkState;  ///< Its memory's file (its 128 patterns, 16 songs), found at start-up.
+    double schaltwerkSavedAt = 0.0;
+    SequenceView sequenceView{seqView, schaltwerk};   ///< The SEQUENCE screen: the 1601s or the Schaltwerk.
+    Tb303View tb303View;          ///< The 303 screen: two Open303 voices, their patterns and knobs.
+    AcidView acidView{tb303View, engine, params};   ///< The ACID screen: the 303s, or the two Pro-Ones.
+    MidiThru midiThru{midiHub, prefs};             ///< MIDI inputs patched straight to a destination.
+    /// @brief The other inputs: their notes play the instrument on screen.
+    LivePlay livePlay{midiHub, [this](int unit, int status, int d1, int d2) { evolverLink.sendShort(unit, status, d1, d2); }};
+    View::LiveTarget liveShown;   ///< what the controllers play: the last screen that had an instrument
+    int liveListenAge = 1000;     ///< frames since the inputs were listed
+    void liveFrame();             ///< @brief The route from the screen shown, the inputs, the queued notes.
+    /// @brief Where a screen's target is reached from an input's thread.
+    LivePlay::Route liveRoute(const View::LiveTarget& target) const;
+    /// @brief A controller's note on the DRUMS page: the current tab's track with that note (a
+    ///        kit's own, or a MIDI track's), else the tab's tracks from C1 (36) up.
+    void liveDrums(int note, int velocity);
+    RoutingView routingView{params, midiThru, [this](int t) { return t < Sequencer::poolSize ? sequencer.isActive(t) : mixerStripShown(t); },
+                            [this](int t) {   // a linked input pair: "IN 7-8", as the mixer names it
+                                if (!ChannelMixer::isInputTrack(t)) return ChannelMixer::trackName(t);
+                                bool stereo = false;
+                                engine.inputStrip(ChannelMixer::inputOf(t), stereo);
+                                return ChannelMixer::inputStripName(ChannelMixer::inputOf(t), stereo);
+                            }};   ///< The ROUTING screen.
+    MxrControl mxrControl;        ///< The twonk mixer's settings, over its MIDI port.
+    MxrView mxrView{mxrControl};  ///< The MXR screen: its controls.
+    EvolverLink evolverLink;      ///< SysEx to and from the Evolvers (the Teensy's two, two external).
+    EvolverView evolverView;      ///< The EVO screen: the Mono Evolver's panel.
+    LooperView looperView;        ///< The LOOP screen: the realtime looper and its racks.
+    ChipView chipView;            ///< The CHIP screen: the emulated sound chips.
+    CtrlrView ctrlrView;          ///< The CTRLR screen: editors for outboard gear, from the ctrlr6/ device files.
+    CoreModView coreModView;      ///< The MOD screen: the core's LFOs and envelopes, routed to the effects.
+    DroneView droneView;          ///< The DRONE screen: grains or wavetables from the loops.
+    HiveView hiveView;            ///< The HIVE screen: rhythm generators on octagons.
+    int evolverParamBase = -1;    ///< Index of "evo.1.0"; the 512 Evolver parameters follow it.
+    int evolverStepBase = -1;     ///< Index of "evo.1.s0"; the 256 sequencer steps follow it.
+    bool evoWasPaused = false;    ///< The transport was paused (not stopped) last frame: CONTINUE, not START.
+    void registerEvolverParameters();   ///< @brief The four units' 128 program parameters each.
+    void pollEvolvers();                ///< @brief What the Evolvers sent; a newly found one brought up to date.
+    MixerView mixerView;          ///< Track strips and level meters.
+    VideoCapture grabber;         ///< The analog video grabber (the Zero's composite output), for the VJ page.
+    // PARTIALS' VJ loop (partialsVideo)
+    std::array<float, Additive::videoPartials> partialsSent{};   ///< what the Zero was last sent
+    double partialsOnSince = 0.0;       ///< when the picture last started giving back
+    bool partialsLogged = false;        ///< whether the log has had this loop
+    float partialsF0Sent = 0.0f;        ///< the fundamental it was last sent
+    double partialsSentAt = -10.0;      ///< when everything was last sent (a keep-alive)
+    bool partialsWantVideo = false;     ///< FEEDBACK is up: the grabber stays on
+    bool partialsOutside = false;       ///< the outside levels are not all 1
+    std::uint64_t partialsSeen = 0;     ///< the grabber's last frame read
+    std::vector<float> partialsProbe;   ///< its readings
+    VideoView videoView;          ///< Visualizer shader + modulation routing.
+    ModView modView;              ///< The MOD screen.
+    XyPad xyPad;                  ///< The small screen's X/Y pad, a modulation source.
+    XyPadView xyPadView;          ///< Its page on the small screen.
+    SettingsView settingsView;    ///< Audio, MIDI, folder and UI settings.
+    std::array<DarkTime, DarkTime::units> darkTimes{DarkTime(0), DarkTime(1), DarkTime(2), DarkTime(3)};   ///< The NOTES page's Dark Times.
+    /// @brief The NOTES tab: the roll, the 1601s, the Schaltwerk, the HIVE and the Dark Times, as tabs added on demand.
+    NotesView notesView{params, rollView, sequenceView, hiveView, darkTimes};
+    TascamView tascamView{mixerView};   ///< The Tascam's own mixer, a page of MIX.
+    /// @brief The MIX tab: the core's mixer, the twonk mixer, the Tascam's and the routing.
+    TabGroupView mixGroup{"MIX", "mix", {{IM_COL32(52, 110, 190, 255), IM_COL32(110, 170, 225, 255)}, 2}, {&mixerView, &mxrView, &tascamView, &routingView}};
+    TransportBar transportBar;    ///< Top transport bar.
+    PositionBar positionBar;      ///< Position row under the transport.
+    MenuBar menuBar;              ///< Bottom view-switcher.
+    std::unique_ptr<Network> network;   ///< The loop recorder, the loop server, live streaming (CONFIG > NETWORK).
+};

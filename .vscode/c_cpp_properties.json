@@ -2,13 +2,13 @@
     "version": 4,
     "configurations": [
         {
-            "name": "groovecan core",
+            "name": "twonk core",
             "includePath": [
-                "/home/atom/Documents/DipTrace/Projects/groovecan/core/include",
-                "/home/atom/Documents/DipTrace/Projects/groovecan/core/third_party/imgui",
-                "/home/atom/Documents/DipTrace/Projects/groovecan/core/third_party/imgui/backends",
-                "/home/atom/Documents/DipTrace/Projects/groovecan/core/third_party/miniaudio",
-                "/home/atom/Documents/DipTrace/Projects/groovecan/core/third_party/rtmidi",
+                "/home/atom/Documents/DipTrace/Projects/Twonk/core/include",
+                "/home/atom/Documents/DipTrace/Projects/Twonk/core/third_party/imgui",
+                "/home/atom/Documents/DipTrace/Projects/Twonk/core/third_party/imgui/backends",
+                "/home/atom/Documents/DipTrace/Projects/Twonk/core/third_party/miniaudio",
+                "/home/atom/Documents/DipTrace/Projects/Twonk/core/third_party/rtmidi",
                 "/usr/include/SDL2"
             ],
             "defines": [

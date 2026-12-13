@@ -1,14 +1,16 @@
 build/
 .wget-hsts
-# generated from the sample zips by samples/tools/build_packs.py
-samples/packs/
+# generated from the sample zips by brain/samples/tools/build_packs.py
+brain/samples/packs/
 # Python bytecode
 __pycache__/
 # KiCad's local history (a git repository of its own) and per-machine files
-hardware/.history/
-hardware/*-backups/
-hardware/fp-info-cache
+body/hardware/.history/
+body/hardware/*-backups/
+body/hardware/fp-info-cache
 *.lck
-core/.local/
-# real drum kits' samples, fetched at a pinned commit by samples/tools/build_packs.py
-samples/kits/
+brain/.local/
+# real drum kits' samples, fetched at a pinned commit by brain/samples/tools/build_packs.py
+brain/samples/kits/
+# the generated C++ reference (doxygen, see Doxyfile)
+docs/api/

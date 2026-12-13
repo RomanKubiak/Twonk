@@ -1,0 +1,17 @@
+[Unit]
+Description=twonk USB gadget (audio + MIDI on the USB-C port)
+After=sys-kernel-config.mount
+Before=twonk.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/twonk-gadget up
+# The USB controller serves an isochronous packet every 125 us. On the RT kernel its interrupt is
+# a thread at FIFO 50, which the audio threads (FIFO 70-80) preempt: packets are lost and the
+# Stardust audio drops out. It goes above them.
+ExecStartPost=/bin/sh -c 'for p in $$(pgrep fe980000); do chrt -f -p 85 $$p; done'
+ExecStop=/usr/local/sbin/twonk-gadget down
+
+[Install]
+WantedBy=multi-user.target

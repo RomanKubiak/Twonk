@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# Build the twonk core app (Pi 3B touch UI) inside the pinned podman image.
+#   ./build.sh                     cross build (aarch64)  -> build/aarch64/twonk
+#   ./build.sh debug               cross build, Debug
+#   ./build.sh host                native x86_64 build    -> build/host/twonk (run on the desktop)
+#   ./build.sh screenshot [ARGS]   host build, render headless -> build/screenshot.png
+#   ./build.sh deploy HOST [run]   copy to HOST:~/twonk (and run it fullscreen on KMS/DRM)
+#   ./build.sh gdbserver HOST [port]  debug build -> deploy -> run under gdbserver (default :2345)
+#                                     for the VS Code "Debug core on Pi" launch config
+#   ./build.sh install-service HOST   start the app at boot (twonk.service, restarts on crash)
+#   ./build.sh deploy-blemidi HOST    install the BLE MIDI peripheral bridge on the Pi
+#   ./build.sh clean               remove build/
+#   ./build.sh shell               interactive shell in the build container
+#   ./build.sh image               (re)build the container image only
+set -euo pipefail
+
+cd "$(dirname "$0")"
+IMAGE=twonk-core-build:latest
+
+image() { podman build -t "$IMAGE" -f Containerfile .; }
+ensure_image() { podman image exists "$IMAGE" || image; }
+run() {
+    local tty=; [ -t 0 ] && tty=-it
+    # ../limbs/odyssey and ../limbs/evolver are mounted read-only because the synth protocol and
+    # parameter table headers are shared with the firmware rather than copied; ../eyes holds the
+    # video sources (eyes/video) the app compiles in, found from /src as ../eyes.
+    podman run --rm $tty --userns=keep-id -v "$PWD":/src:Z \
+        -v "$PWD/../limbs/odyssey":/odyssey:Z,ro -v "$PWD/../limbs/evolver":/evolver:Z,ro -v "$PWD/mixer":/mixer:Z,ro -v "$PWD/../food":/food:Z,ro -v "$PWD/../eyes":/eyes:Z,ro -v "$PWD/ctrlr6":/ctrlr6:Z,ro -w /src "$@"
+}
+submodules() { [ -f third_party/imgui/imgui.h ] || git submodule update --init third_party/imgui; }
+
+cross() {
+    submodules
+    ensure_image
+    run "$IMAGE" bash -c "cmake -S . -B build/aarch64 -G Ninja -DCMAKE_BUILD_TYPE=$1 \
+                -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-aarch64.cmake \
+             && cmake --build build/aarch64 && file build/aarch64/twonk"
+}
+
+host() {
+    submodules
+    ensure_image
+    run "$IMAGE" bash -c "cmake -S . -B build/host -G Ninja -DCMAKE_BUILD_TYPE=Debug && cmake --build build/host"
+}
+
+case "${1:-release}" in
+    image) image ;;
+    clean) rm -rf build ;;
+    shell) ensure_image; run "$IMAGE" bash ;;
+    release) cross Release ;;
+    debug) cross Debug ;;
+    host) host ;;
+    screenshot)
+        shift
+        host
+        # dummy video driver + software renderer: no display needed
+        # TWONK_IDCHECK=1 ./build.sh screenshot ...: ImGui ID conflicts reported on stderr
+        run -e SDL_VIDEODRIVER=dummy -e SDL_RENDER_DRIVER=software ${TWONK_IDCHECK:+-e TWONK_IDCHECK=1} ${TWONK_CHIP_SLOT:+-e TWONK_CHIP_SLOT=$TWONK_CHIP_SLOT} ${TWONK_ESQ_VIEW:+-e TWONK_ESQ_VIEW=$TWONK_ESQ_VIEW} ${TWONK_CTRLR_DEVICE:+-e TWONK_CTRLR_DEVICE=$TWONK_CTRLR_DEVICE} ${TWONK_CTRLR_PAGE:+-e TWONK_CTRLR_PAGE=$TWONK_CTRLR_PAGE} ${TWONK_CTRLR_TREE:+-e TWONK_CTRLR_TREE=1} ${TWONK_CTRLR_VARS:+-e TWONK_CTRLR_VARS=$TWONK_CTRLR_VARS} ${TWONK_LOOP_CASSETTE:+-e TWONK_LOOP_CASSETTE=1} ${TWONK_CTRLR_LOOK:+-e TWONK_CTRLR_LOOK=$TWONK_CTRLR_LOOK} ${TWONK_DRONE_SWARM:+-e TWONK_DRONE_SWARM=1} ${TWONK_SEQ_SCHALTWERK:+-e TWONK_SEQ_SCHALTWERK=1} ${TWONK_SCHALTWERK_MENU:+-e TWONK_SCHALTWERK_MENU=$TWONK_SCHALTWERK_MENU} ${TWONK_ACID_PROONE:+-e TWONK_ACID_PROONE=1} ${TWONK_ACID_MC202:+-e TWONK_ACID_MC202=1} ${TWONK_ACID_WASP:+-e TWONK_ACID_WASP=1} ${TWONK_ACID_PIF:+-e TWONK_ACID_PIF=1} ${TWONK_ACID_LAIKA:+-e TWONK_ACID_LAIKA=1} ${TWONK_PIF_SEQ:+-e TWONK_PIF_SEQ=1} ${TWONK_PROONE_SEQ:+-e TWONK_PROONE_SEQ=1} ${TWONK_WASP_SEQ:+-e TWONK_WASP_SEQ=1} ${TWONK_DRONE_PARTIALS:+-e TWONK_DRONE_PARTIALS=1} ${TWONK_PARTIALS_DEMO:+-e TWONK_PARTIALS_DEMO=1} ${TWONK_ROUTING_MIDI:+-e TWONK_ROUTING_MIDI=1} ${TWONK_ROUTING_MONITOR:+-e TWONK_ROUTING_MONITOR=1} ${TWONK_DRUM_TABS:+-e TWONK_DRUM_TABS=$TWONK_DRUM_TABS} ${TWONK_KEY_NAMES:+-e TWONK_KEY_NAMES=1} "$IMAGE" \
+            build/host/twonk --screenshot build/screenshot.bmp "$@"
+        if command -v convert >/dev/null; then
+            convert build/screenshot.bmp build/screenshot.png && echo "build/screenshot.png"
+        fi
+        ;;
+    deploy)
+        host=${2:?usage: $0 deploy user@host [run]}
+        [ -f build/aarch64/twonk ] || cross Release
+        rsync -a build/aarch64/twonk build/aarch64/fonts "$host":twonk/
+        # the machines' ROMs (the CHIP page's ESQ-1), from the repo's food/roms
+        [ -d ../food/roms ] && rsync -a ../food/roms/ "$host":twonk/roms/
+        # the CTRLR page's device files, each a directory with its JSON and resources
+        rsync -a --delete ctrlr6/ "$host":twonk/ctrlr6/
+        # SFZ instrument packs (generated from the zips by samples/tools/build_packs.py) so
+        # sample-source tracks have their samples next to the binary
+        if [ -d samples/packs ]; then
+            rsync -a --delete samples/packs/ "$host":twonk/packs/
+            # ... and onto the media drive when it is there (the app reads them from it, much
+            # faster than the SD card); the copy above is what it falls back to without it
+            media=${TWONK_MEDIA:-/media/ssd/twonk}
+            if ssh "$host" "mountpoint -q '$(dirname "$media")' && test -w '$media'"; then
+                rsync -a --delete samples/packs/ "$host":"$media"/packs/
+            else
+                echo "note: no media drive at $media on $host - packs only on the SD card" >&2
+            fi
+        else
+            echo "note: samples/packs missing - run samples/tools/build_packs.py to deploy samples" >&2
+        fi
+        # the boot service holds the display; restart it with the new binary
+        ssh "$host" 'systemctl is-enabled -q twonk 2>/dev/null && sudo systemctl restart twonk || true'
+        if [ "${3:-}" = run ]; then
+            # when it is stopped (Ctrl-C included) the boot service takes the screen back
+            ssh -t "$host" 'trap : INT; sudo systemctl stop twonk 2>/dev/null; cd twonk && SDL_VIDEODRIVER=kmsdrm TWONK_OSC_TARGET=10.55.0.2:8000 ./twonk --fullscreen; systemctl is-enabled -q twonk 2>/dev/null && sudo systemctl start twonk'
+        fi
+        ;;
+    gdbserver)
+        host=${2:?usage: $0 gdbserver user@host [port]}
+        port=${3:-2345}
+        cross Debug
+        rsync -a build/aarch64/twonk build/aarch64/fonts "$host":twonk/
+        ssh "$host" "command -v gdbserver >/dev/null || { echo 'install it on the Pi: sudo apt install gdbserver' >&2; exit 1; }" || exit 1
+        # free the display and any stale server, then run the app under gdbserver on KMS/DRM
+        echo "gdbserver on $host:$port - attach with the VS Code 'Debug core on Pi' config"
+        ssh -t "$host" "sudo systemctl stop twonk 2>/dev/null; pkill -x gdbserver 2>/dev/null; \
+            cd twonk && SDL_VIDEODRIVER=kmsdrm gdbserver :$port ./twonk --fullscreen"
+        ;;
+    install-service)
+        host=${2:?usage: $0 install-service user@host}
+        scp twonk.service "$host":/tmp/
+        ssh "$host" 'sudo install -m 644 /tmp/twonk.service /etc/systemd/system/ && sudo systemctl daemon-reload \
+            && pkill -x twonk; sudo systemctl enable --now twonk && systemctl --no-pager status twonk | head -5'
+        ;;
+    deploy-blemidi)
+        host=${2:?usage: $0 deploy-blemidi user@host}
+        ssh "$host" 'mkdir -p /tmp/twonk-blemidi'
+        scp tools/ble-midi/ble_midi_bridge.py tools/ble-midi/twonk-blemidi.service \
+            tools/ble-midi/install.sh "$host":/tmp/twonk-blemidi/
+        ssh "$host" 'chmod +x /tmp/twonk-blemidi/install.sh && /tmp/twonk-blemidi/install.sh'
+        ;;
+    *) sed -n '2,13p' "$0"; exit 1 ;;
+esac

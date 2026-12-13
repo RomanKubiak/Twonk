@@ -1,0 +1,315 @@
+cmake_minimum_required(VERSION 3.16)
+
+project(twonk_core VERSION 0.1.0 LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE Release)
+endif()
+
+# pkg-config is pointed at the arm64 multiarch libs by cmake/toolchain-aarch64.cmake
+# when cross-compiling, and at the host libs for a native desktop build.
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2)
+pkg_check_modules(ALSA REQUIRED IMPORTED_TARGET alsa)
+pkg_check_modules(SNDFILE REQUIRED IMPORTED_TARGET sndfile)
+pkg_check_modules(JPEG REQUIRED IMPORTED_TARGET libjpeg)   # the HDMI grabber's MJPEG (libjpeg62-turbo)
+find_package(Threads REQUIRED)
+
+set(IMGUI_DIR ${CMAKE_SOURCE_DIR}/third_party/imgui)
+add_library(imgui STATIC
+    ${IMGUI_DIR}/imgui.cpp
+    ${IMGUI_DIR}/imgui_draw.cpp
+    ${IMGUI_DIR}/imgui_tables.cpp
+    ${IMGUI_DIR}/imgui_widgets.cpp
+    ${IMGUI_DIR}/backends/imgui_impl_sdl2.cpp
+    ${IMGUI_DIR}/backends/imgui_impl_sdlrenderer2.cpp
+)
+target_include_directories(imgui PUBLIC ${IMGUI_DIR} ${IMGUI_DIR}/backends)
+# IMGUI_ENABLE_TEST_ENGINE only compiles ImGui's item hooks in; src/IdCheck.cpp implements them
+# and they run only with TWONK_IDCHECK set (a flag ImGui checks before each call)
+target_compile_definitions(imgui PUBLIC IMGUI_DISABLE_OBSOLETE_FUNCTIONS IMGUI_ENABLE_TEST_ENGINE)
+target_link_libraries(imgui PUBLIC PkgConfig::SDL2)
+
+# Audio (miniaudio) and MIDI (RtMidi) backends, built like imgui: third-party, so without the
+# project's strict warnings. The MA_* defines are PUBLIC so every unit that includes miniaudio.h
+# agrees on the ma_device layout; __LINUX_ALSA__ selects RtMidi's ALSA backend.
+add_library(audio_backends STATIC
+    third_party/miniaudio/miniaudio.cpp
+    third_party/rtmidi/RtMidi.cpp
+)
+target_include_directories(audio_backends PUBLIC
+    ${CMAKE_SOURCE_DIR}/third_party/miniaudio
+    ${CMAKE_SOURCE_DIR}/third_party/rtmidi
+)
+target_compile_definitions(audio_backends PUBLIC
+    MA_ENABLE_ONLY_SPECIFIC_BACKENDS MA_ENABLE_ALSA
+    MA_NO_DECODING MA_NO_ENCODING MA_NO_GENERATION
+    __LINUX_ALSA__
+)
+# miniaudio dlopens ALSA at runtime and needs dl + m + threads; RtMidi links ALSA directly.
+target_link_libraries(audio_backends PUBLIC
+    PkgConfig::ALSA Threads::Threads ${CMAKE_DL_LIBS} m
+)
+
+# liquidsfz: SFZ sample playback (MPL-2.0). Vendored lib/, built without the project's strict
+# warnings; libsndfile loads the WAVs. The sampler synth engine stays; this is the sample engine.
+file(GLOB LIQUIDSFZ_SOURCES ${CMAKE_SOURCE_DIR}/third_party/liquidsfz/*.cc)
+add_library(liquidsfz STATIC ${LIQUIDSFZ_SOURCES})
+
+# The CHIP page's emulations, third-party and built without the project's warnings:
+# ymfm (BSD-3, the Yamaha FM chips), reSIDfp (GPL, the SID), blargg's Game_Music_Emu APUs
+# (LGPL: SN76489, NES, Game Boy, POKEY, SCC) and ayumi (MIT, the AY-3-8910).
+file(GLOB CHIP_YMFM ${CMAKE_SOURCE_DIR}/third_party/ymfm/*.cpp)
+file(GLOB CHIP_RESIDFP ${CMAKE_SOURCE_DIR}/third_party/residfp/*.cpp)
+set(CHIP_GME Blip_Buffer Sms_Apu Nes_Apu Nes_Oscs Gb_Apu Gb_Oscs Sap_Apu Kss_Scc_Apu)
+list(TRANSFORM CHIP_GME PREPEND ${CMAKE_SOURCE_DIR}/third_party/gme/)
+list(TRANSFORM CHIP_GME APPEND .cpp)
+add_library(chipemu STATIC ${CHIP_YMFM} ${CHIP_RESIDFP} ${CMAKE_SOURCE_DIR}/third_party/residfp/version.cc
+    ${CMAKE_SOURCE_DIR}/third_party/residfp/resample/SincResampler.cpp ${CHIP_GME} ${CMAKE_SOURCE_DIR}/third_party/ayumi/ayumi.c
+    ${CMAKE_SOURCE_DIR}/third_party/e6809/e6809.c
+    ${CMAKE_SOURCE_DIR}/third_party/mame/sp0256.cpp ${CMAKE_SOURCE_DIR}/third_party/mame/votrax.cpp ${CMAKE_SOURCE_DIR}/third_party/mame/tms5220.cpp)
+target_include_directories(chipemu SYSTEM PUBLIC ${CMAKE_SOURCE_DIR}/third_party/ymfm ${CMAKE_SOURCE_DIR}/third_party/residfp
+    ${CMAKE_SOURCE_DIR}/third_party/gme ${CMAKE_SOURCE_DIR}/third_party/ayumi ${CMAKE_SOURCE_DIR}/third_party/e6809 ${CMAKE_SOURCE_DIR}/third_party/mame)
+target_compile_options(chipemu PRIVATE -w)
+
+# The CTRLR page's device files are read by libctrlr (libctrlr/, a library of its own that
+# other projects can use too): nlohmann/json (MIT, header only) reads them, Lua 5.4 (MIT)
+# runs the SysEx builders and hooks some of them carry. The core links it statically.
+set(CTRLR_BUILD_SHARED OFF CACHE BOOL "" FORCE)
+add_subdirectory(libctrlr)
+
+# third_party/libebur128 is kept only as the reference the loudness meter is tested against.
+
+target_include_directories(liquidsfz PUBLIC ${CMAKE_SOURCE_DIR}/third_party/liquidsfz)
+target_link_libraries(liquidsfz PUBLIC PkgConfig::SNDFILE Threads::Threads)
+
+add_executable(twonk
+    src/App.cpp
+    src/Clock.cpp
+    src/Engine.cpp
+    src/Main.cpp
+    src/MenuBar.cpp
+    src/MidiControl.cpp
+    src/ModSources.cpp
+    ../eyes/video/src/OscSender.cpp
+    src/Parameters.cpp
+    src/PlaceholderView.cpp
+    src/PositionBar.cpp
+    src/SamplePacks.cpp
+    src/SystemStats.cpp
+    src/Sequencer.cpp
+    src/SequencerView.cpp
+    src/SamplerView.cpp
+    src/DrumSynth.cpp
+    src/BlastDrum.cpp
+    src/RackDrum.cpp
+    src/DrumPresets.cpp
+    src/DrumSynthView.cpp
+    src/Effects.cpp
+    src/Tube2k2m.cpp
+    src/Spring.cpp
+    src/Alienator.cpp
+    src/GpioMonitor.cpp
+    src/Hive.cpp
+    src/HiveView.cpp
+    src/ExternalFx.cpp
+    src/MixerLink.cpp
+    src/MxrControl.cpp
+    src/MxrView.cpp
+    src/TabGroupView.cpp
+    src/NotesView.cpp
+    src/KeyArp.cpp
+    src/DarkTime.cpp
+    src/DarkTimeView.cpp
+    src/MidiHub.cpp
+    src/MidiTrackView.cpp
+    src/X0xView.cpp
+    src/VoiceMidiOut.cpp
+    src/Stardust.cpp
+    src/ChannelMixer.cpp
+    src/SettingsView.cpp
+    src/SfzEngine.cpp
+    src/Theme.cpp
+    src/Track.cpp
+    src/Transport.cpp
+    src/Sha256.cpp
+    src/LoopRecorder.cpp
+    src/NetClient.cpp
+    ../eyes/video/src/Streamer.cpp
+    src/HwH264.cpp
+    src/Network.cpp
+    src/TransportBar.cpp
+    ../eyes/video/src/VideoControl.cpp
+    ../eyes/video/src/VideoView.cpp
+    src/LevelMeter.cpp
+    src/MixerView.cpp
+    src/Widgets/Fader.cpp
+    src/Widgets/Touch.cpp
+    src/ModEngine.cpp
+    src/CoreModView.cpp
+    ../eyes/video/src/VideoCapture.cpp
+    src/Drone.cpp
+    src/Swarmatron.cpp
+    src/SwarmatronPanel.cpp
+    src/DroneView.cpp
+    src/Session.cpp
+    src/SessionStore.cpp
+    src/Prefs.cpp
+    src/ControlProbe.cpp
+    src/AdcCalibration.cpp
+    src/ModMatrix.cpp
+    src/ModView.cpp
+    src/XyPad.cpp
+    src/XyPadView.cpp
+    src/SessionDialog.cpp
+    src/OdysseyLink.cpp
+    src/Seq1601.cpp
+    src/Schaltwerk.cpp
+    src/SchaltwerkView.cpp
+    src/SequenceView.cpp
+    src/AcidView.cpp
+    src/ProOne.cpp
+    src/StepSeq.cpp
+    src/ProOnePanel.cpp
+    src/Mc202.cpp
+    src/Mc202Panel.cpp
+    src/Wasp.cpp
+    src/WaspPanel.cpp
+    src/Pif.cpp
+    src/Laika.cpp
+    src/PifPanel.cpp
+    src/Additive.cpp
+    src/PartialsPanel.cpp
+    src/ToneBender.cpp
+    src/Tascam.cpp
+    src/LivePlay.cpp
+    src/LiveKeys.cpp
+    src/MidiDecoder.cpp
+    src/MidiMonitor.cpp
+    src/MidiThru.cpp
+    src/RoutingView.cpp
+    src/DeviceStatus.cpp
+    src/SynthPatches.cpp
+    src/SynthPresets.cpp
+    src/SynthPattern.cpp
+    src/SynthPlayer.cpp
+    src/SynthView.cpp
+    src/Widgets/Common.cpp
+    src/Widgets/Text.cpp
+    src/Widgets/Button.cpp
+    src/Widgets/IconButton.cpp
+    src/Widgets/Overlay.cpp
+    src/Widgets/HexStep.cpp
+    src/Widgets/HexOptions.cpp
+    src/Widgets/Stepper.cpp
+    src/Widgets/Choice.cpp
+    src/Widgets/Knob.cpp
+    src/Widgets/Hardware.cpp
+    src/EvolverLink.cpp
+    src/EvolverView.cpp
+    src/Arp1601View.cpp
+    src/IdCheck.cpp
+    src/Looper.cpp
+    src/LooperView.cpp
+    src/Chip.cpp
+    src/ChipYamaha.cpp
+    src/ChipSid.cpp
+    src/ChipPsg.cpp
+    src/ChipCasio.cpp
+    src/ChipEsq1.cpp
+    src/ChipSpeech.cpp
+    src/ChipRack.cpp
+    src/ChipView.cpp
+    src/ChipEditors.cpp
+    src/ChipEsqEditor.cpp
+    src/CtrlrView.cpp
+    src/VacMod.cpp
+    src/StallWatch.cpp
+    src/LoopFiles.cpp
+    src/Tb303.cpp
+    src/Tb303Bank.cpp
+    src/StripPresets.cpp
+    src/Tb303View.cpp
+    src/Widgets/Slider.cpp
+    src/Widgets/PanelSlider.cpp
+    src/Widgets/PanelSwitch.cpp
+    src/Widgets/BipolarSlider.cpp
+    src/Widgets/HexSlider.cpp
+    src/Widgets/HexPetal.cpp
+    src/Widgets/HexIconButton.cpp
+    src/Widgets/Group.cpp
+    src/Widgets/Keyboard.cpp
+)
+
+# The synth protocol and parameter table are shared with the odyssey firmware
+# rather than copied, so ids and wire formats cannot drift. Those headers are
+# plain constants and inline code, with no SDK dependency. The container build
+# mounts the firmware at /odyssey; a plain host build sees it as a sibling.
+if(EXISTS /odyssey/include/Proto.hpp)
+    set(ODYSSEY_INCLUDE /odyssey/include)
+else()
+    set(ODYSSEY_INCLUDE ${CMAKE_SOURCE_DIR}/../limbs/odyssey/include)
+endif()
+# The Evolver's parameter table and SysEx code likewise come from its firmware's tree.
+if(EXISTS /evolver/include/ProgramSpec.hpp)
+    set(EVOLVER_INCLUDE /evolver/include)
+else()
+    set(EVOLVER_INCLUDE ${CMAKE_SOURCE_DIR}/../limbs/evolver/include)
+endif()
+# ... and the mixer's parameters and SysEx
+if(EXISTS /mixer/include/MixerSpec.hpp)
+    set(MIXER_INCLUDE /mixer/include)
+else()
+    set(MIXER_INCLUDE ${CMAKE_SOURCE_DIR}/mixer/include)
+endif()
+# the video sources live with the rest of the video code, in eyes/video
+target_include_directories(twonk PRIVATE include ${CMAKE_SOURCE_DIR}/../eyes/video/include ${ODYSSEY_INCLUDE} ${EVOLVER_INCLUDE} ${MIXER_INCLUDE})
+target_sources(twonk PRIVATE ${EVOLVER_INCLUDE}/../src/SysEx.cpp ${EVOLVER_INCLUDE}/../src/Params.cpp)
+# the drive models are the firmware's own source, compiled here too, so the DRIVE insert
+# and the board's per-voice drive are one implementation
+target_sources(twonk PRIVATE ${ODYSSEY_INCLUDE}/../src/Drive.cpp)
+
+# Open303 (Robin Schmidt, MIT): the TB-303 voice and its acid sequencer, as a submodule. The
+# 2009 code takes <climits> and <cstring> for granted, which today's headers no longer drag
+# in, so they are forced in for its files rather than the submodule being edited.
+file(GLOB OPEN303_SOURCES ${CMAKE_SOURCE_DIR}/third_party/open303/Source/DSPCode/*.cpp)
+target_sources(twonk PRIVATE ${OPEN303_SOURCES})
+set_source_files_properties(${OPEN303_SOURCES} PROPERTIES COMPILE_OPTIONS "-include;climits;-include;cstring;-w")
+target_include_directories(twonk PRIVATE ${CMAKE_SOURCE_DIR}/third_party/open303/Source/DSPCode)
+# nlohmann/json (header only): sessions, presets, the net client, the streamer
+target_include_directories(twonk SYSTEM PRIVATE ${CMAKE_SOURCE_DIR}/third_party/json)
+target_compile_options(twonk PRIVATE -Wall -Wextra)
+target_link_libraries(twonk PRIVATE imgui audio_backends liquidsfz chipemu ctrlr::static PkgConfig::JPEG)
+# the crash and stall backtraces (StallWatch) name the functions they pass through
+target_link_options(twonk PRIVATE -rdynamic)
+
+if(CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64")
+    # Cortex-A53 (BCM2837B0 on the Pi 3B+)
+    target_compile_options(twonk PRIVATE -mcpu=cortex-a53)
+    target_compile_options(imgui PRIVATE -mcpu=cortex-a53)
+    target_compile_options(audio_backends PRIVATE -mcpu=cortex-a53)
+    target_compile_options(liquidsfz PRIVATE -mcpu=cortex-a53)
+    target_compile_options(chipemu PRIVATE -mcpu=cortex-a53)
+    target_compile_options(ctrlr_lua PRIVATE -mcpu=cortex-a53)
+    target_compile_options(ctrlr_static PRIVATE -mcpu=cortex-a53)
+endif()
+
+# The UI fonts ship next to the binary (fonts/), found through SDL_GetBasePath(). Roboto is
+# the default; the others are what SETTINGS > UI offers instead. The Proggy fonts are left
+# out: they are bitmap faces drawn for 13 px and blur at the panel's sizes.
+set(UI_FONTS Roboto-Medium.ttf Karla-Regular.ttf DroidSans.ttf Cousine-Regular.ttf)
+set(UI_FONT_FILES)
+foreach(font ${UI_FONTS})
+    list(APPEND UI_FONT_FILES ${IMGUI_DIR}/misc/fonts/${font})
+endforeach()
+add_custom_command(TARGET twonk POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:twonk>/fonts
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${UI_FONT_FILES} $<TARGET_FILE_DIR:twonk>/fonts/)
+
+install(TARGETS twonk RUNTIME DESTINATION bin)
+install(FILES ${UI_FONT_FILES} DESTINATION bin/fonts)
+

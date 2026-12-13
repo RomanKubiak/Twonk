@@ -1,0 +1,44 @@
+# Twonk documentation
+
+Everything written about the project lives here, in folders that mirror the repository.
+Generated documentation goes here too: `doxygen` in the repository root writes the C++ API
+reference to [api/](api/) (not kept in git).
+
+## General
+
+- [STYLE_STATE.md](STYLE_STATE.md)
+- [codebases.md](codebases.md)
+
+## brain/ — the core
+
+- [brain/ctrlr6.md](brain/ctrlr6.md) — the device file format
+- [brain/libctrlr.md](brain/libctrlr.md) — the device file loader as a library (static and shared)
+- [brain/mixer.md](brain/mixer.md)
+- [brain/mixer/usbaudio.md](brain/mixer/usbaudio.md)
+- [brain/os.md](brain/os.md)
+- [brain/samples/osdk.md](brain/samples/osdk.md)
+- [brain/sd.md](brain/sd.md)
+- [brain/tools/ble-midi.md](brain/tools/ble-midi.md)
+
+## eyes/ — video
+
+- [eyes/c2.md](eyes/c2.md)
+- [eyes/visualizer.md](eyes/visualizer.md)
+
+## limbs/ — modules
+
+- [limbs/evolver.md](limbs/evolver.md)
+- [limbs/evolver/program-parameters.txt](limbs/evolver/program-parameters.txt)
+- [limbs/odyssey.md](limbs/odyssey.md)
+- [limbs/odyssey/](limbs/odyssey/): pcm5102-wiring.svg, the ARP Odyssey service manual, 4027.pdf
+- [limbs/prophet.md](limbs/prophet.md)
+- [limbs/prophet/roms.md](limbs/prophet/roms.md)
+- [limbs/stardust/host.md](limbs/stardust/host.md)
+- [limbs/xiaosynth.md](limbs/xiaosynth.md)
+
+## body/ — hardware
+
+- [body/hardware.md](body/hardware.md)
+- [body/hardware/fv1_send.md](body/hardware/fv1_send.md)
+- [body/hardware/mono_line_input.svg](body/hardware/mono_line_input.svg) — a mono line input, jack to the 8x8 board
+- [body/hardware/mono_line_output.svg](body/hardware/mono_line_output.svg) — a mono line output, 8x8 board to jack

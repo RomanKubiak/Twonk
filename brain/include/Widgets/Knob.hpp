@@ -1,0 +1,36 @@
+#pragma once
+
+#include "imgui.h"
+
+/// @file Knob.hpp
+/// @brief A silver rotary knob in the style of the TB-303's.
+
+namespace widgets {
+
+/// @brief How a knob looks: the 303's silver cap, or the TD-3-MO's black one with a red line.
+enum class KnobStyle {
+    silver, black,                     ///< the 303's and the TD-3-MO's
+    red, blue, green, white, dark,     ///< a console's caps, each with a white line
+    brown,                             ///< the console's LF cap
+    evolver,                           ///< the Evolver's: black, knurled, a white line
+};
+
+/// @brief A silver (or black) knob over a 270-degree scale: the label above, the value below.
+///
+/// A finger dragged up turns it up and down turns it down, the way a pot is turned on a
+/// touch screen; the whole knob's height is about a third of its travel, so fine settings
+/// are a short drag and the full sweep a long one.
+/// @param id    ImGui id.
+/// @param size  The cell it fills, label and value included.
+/// @param value In/out, 0..1.
+/// @param label Drawn above, e.g. "CUT OFF FREQ".
+/// @param text  Drawn below, e.g. "820 Hz".
+/// @return @c true on every frame the value changed.
+/// @param compact The knob right under its name and no value line: the value takes the name's
+///                place while the knob is being turned, as on a panel where the scale says it.
+/// @param scale  The ticks (a console's dots) round it; without them the knob takes their room.
+/// @param style   Silver or black cap.
+bool knob(const char* id, ImVec2 size, float* value, const char* label, const char* text,
+          KnobStyle style = KnobStyle::silver, bool compact = false, bool scale = true);
+
+}  // namespace widgets

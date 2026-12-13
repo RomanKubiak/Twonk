@@ -1,0 +1,25 @@
+# zeroapp on the ODROID-C2 under Armbian: the shader visualizer on HDMI (the HDMI splitter feeds
+# the 7" touch screen and the core's HDMI grabber). Installed by eyes/c2/armbian/install.sh.
+# Runs as root: it takes the display (DRM master) and reads the touch screen and the grabber.
+[Unit]
+Description=twonk zeroapp visualizer (HDMI)
+After=network.target
+
+[Service]
+Environment=ZEROAPP_OUTPUT=hdmi
+# the core: where the "here I am" goes until the core answers (it then follows the core's address)
+Environment=ZEROAPP_CORE=192.168.41.184
+Environment=ZEROAPP_SHADER_DIR=/usr/local/share/zeroapp
+# the shader and the effects drawn smaller, stretched to the 1024x600 screen: the Mali-450 makes
+# 17.9 fps of rgbaxes.frag at the full size
+Environment=ZEROAPP_SCALE=0.5
+# Do not pin the GPU's devfreq min_freq to its max here: forcing the jump from the idle 125 MHz
+# to 744 MHz at boot panicked the kernel (three boots in a row). simple_ondemand takes it to
+# 744 MHz under load by itself.
+ExecStart=/usr/local/bin/zeroapp hex.frag
+# exits on purpose when the output changes (a screen plugged in or out): start again
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=multi-user.target

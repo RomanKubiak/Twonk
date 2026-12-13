@@ -1,0 +1,187 @@
+# Host tests for the parts that need no window and no audio device. OdysseyLink
+# is replaced by a recording stub with the same header, so SynthPlayer is tested
+# exactly as it is built.
+#
+#   make        build and run
+#   make clean
+CXXFLAGS ?= -O1 -g -std=c++17 -Wall -Wextra -Werror
+SAN       = -fsanitize=address,undefined
+INC       = -I../include -I../../eyes/video/include -I../../limbs/odyssey/include -I.
+
+test: test_blast test_rack test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip test_ctrlr test_vacmod test_transport test_mixer test_mod test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive test_schaltwerk test_2k2m test_spring test_hive test_alienator test_mididecode test_videofx
+	./test_blast
+	./test_rack
+	./test_synth
+	ASAN_OPTIONS=detect_leaks=0 ./test_seq
+	ASAN_OPTIONS=detect_leaks=0 ./test_session
+	ASAN_OPTIONS=detect_leaks=0 ./test_videofx
+	ASAN_OPTIONS=detect_leaks=0 ./test_presets
+	./test_linkwatch
+	./test_effects
+	./test_modmatrix
+	./test_looper
+	./test_chip
+	./test_ctrlr
+	./test_mixer
+	./test_mod
+	./test_drone
+	./test_swarmatron
+	./test_proone
+	./test_mc202
+	./test_wasp
+	./test_pif
+	./test_additive
+	./test_schaltwerk
+	./test_2k2m
+	./test_spring
+	./test_hive
+	./test_alienator
+	./test_vacmod
+	./test_transport
+	./test_mididecode
+
+test_synth: test_synth.cpp link_stub.cpp ../src/SynthPattern.cpp ../src/SynthPlayer.cpp \
+            $(wildcard ../include/Synth*.hpp) ../include/OdysseyLink.hpp
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ \
+	    test_synth.cpp link_stub.cpp ../src/SynthPattern.cpp ../src/SynthPlayer.cpp
+
+# The session needs rather more of the app: the sequencer, parameters, packs
+# and the visualizer routing it also serialises.
+SESSION_SRC = ../src/ModMatrix.cpp ../src/Session.cpp ../src/Tb303Bank.cpp ../src/Mc202.cpp ../src/Seq1601.cpp ../src/Sequencer.cpp ../src/Track.cpp ../src/Parameters.cpp \
+              ../src/SamplePacks.cpp ../../eyes/video/src/VideoControl.cpp ../src/ModSources.cpp \
+              ../../eyes/video/src/OscSender.cpp ../src/SynthPatches.cpp ../src/SynthPattern.cpp \
+              ../src/SynthPlayer.cpp ../src/XyPad.cpp
+
+test_session: test_session.cpp link_stub.cpp $(SESSION_SRC) $(wildcard ../include/*.hpp)
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_session.cpp link_stub.cpp $(SESSION_SRC)
+
+test_videofx: test_videofx.cpp link_stub.cpp $(SESSION_SRC) $(wildcard ../include/*.hpp)
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_videofx.cpp link_stub.cpp $(SESSION_SRC)
+
+test_seq: test_seq.cpp link_stub.cpp ../src/Seq1601.cpp ../src/SynthPatches.cpp \
+          ../src/SynthPattern.cpp ../src/SynthPlayer.cpp $(wildcard ../include/*.hpp)
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_seq.cpp link_stub.cpp ../src/Seq1601.cpp \
+	    ../src/SynthPatches.cpp ../src/SynthPattern.cpp ../src/SynthPlayer.cpp
+
+test_presets: test_presets.cpp link_stub.cpp ../src/SynthPresets.cpp ../src/SynthPatches.cpp \
+              $(wildcard ../include/Synth*.hpp) $(wildcard ../../limbs/odyssey/include/*.hpp)
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_presets.cpp link_stub.cpp ../src/SynthPresets.cpp ../src/SynthPatches.cpp
+test_linkwatch: test_linkwatch.cpp ../include/LinkWatch.hpp
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_linkwatch.cpp
+test_schaltwerk: test_schaltwerk.cpp ../src/Schaltwerk.cpp ../src/Seq1601.cpp ../include/Schaltwerk.hpp
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -isystem $(CHIP_TP)/json -o $@ test_schaltwerk.cpp ../src/Schaltwerk.cpp ../src/Seq1601.cpp
+
+test_additive: test_additive.cpp ../src/Additive.cpp ../include/Additive.hpp
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_additive.cpp ../src/Additive.cpp
+
+# needs libsndfile: run in the build container (../build.sh shell, or podman run ... make test_net)
+test_net: test_net.cpp ../src/Sha256.cpp ../src/LoopRecorder.cpp ../include/LoopRecorder.hpp ../include/MasterTap.hpp ../include/Sha256.hpp
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_net.cpp ../src/Sha256.cpp ../src/LoopRecorder.cpp -lsndfile -lpthread
+
+bench_additive: test_additive.cpp ../src/Additive.cpp ../include/Additive.hpp
+	$(CXX) -O2 -std=c++17 $(INC) -o $@ test_additive.cpp ../src/Additive.cpp
+
+test_wasp: test_wasp.cpp ../src/Wasp.cpp ../src/StepSeq.cpp ../include/Wasp.hpp ../include/StepSeq.hpp
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_wasp.cpp ../src/Wasp.cpp ../src/StepSeq.cpp
+
+test_pif: test_pif.cpp ../src/Pif.cpp ../src/Laika.cpp ../src/StepSeq.cpp ../include/StepSeq.hpp ../include/Pif.hpp ../include/Laika.hpp ../include/SovietParts.hpp
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_pif.cpp ../src/Pif.cpp ../src/Laika.cpp ../src/StepSeq.cpp
+
+test_mc202: test_mc202.cpp ../src/Mc202.cpp ../include/Mc202.hpp
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_mc202.cpp ../src/Mc202.cpp
+
+test_proone: test_proone.cpp ../src/ProOne.cpp ../src/StepSeq.cpp ../src/ToneBender.cpp ../include/ProOne.hpp ../include/StepSeq.hpp ../include/ToneBender.hpp
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_proone.cpp ../src/ProOne.cpp ../src/StepSeq.cpp ../src/ToneBender.cpp
+
+test_swarmatron: test_swarmatron.cpp ../src/Swarmatron.cpp ../include/Swarmatron.hpp
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_swarmatron.cpp ../src/Swarmatron.cpp
+
+test_drone: test_drone.cpp ../src/Drone.cpp ../include/Drone.hpp
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_drone.cpp ../src/Drone.cpp
+
+test_mod: test_mod.cpp ../src/ModEngine.cpp ../include/ModEngine.hpp ../src/Effects.cpp
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_mod.cpp ../src/ModEngine.cpp ../src/Effects.cpp ../src/VacMod.cpp ../src/Tube2k2m.cpp ../src/Spring.cpp ../src/Alienator.cpp ../src/ToneBender.cpp ../../limbs/odyssey/src/Drive.cpp
+
+test_mixer: test_mixer.cpp ../src/ChannelMixer.cpp ../src/Effects.cpp ../src/LevelMeter.cpp ../include/ChannelMixer.hpp
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_mixer.cpp ../src/ChannelMixer.cpp ../src/Effects.cpp ../src/VacMod.cpp ../src/Tube2k2m.cpp ../src/Spring.cpp ../src/Alienator.cpp ../src/ToneBender.cpp ../src/LevelMeter.cpp ../../limbs/odyssey/src/Drive.cpp
+
+test_effects: test_effects.cpp ../src/Effects.cpp ../src/VacMod.cpp ../src/Tube2k2m.cpp ../src/Spring.cpp ../src/Alienator.cpp ../src/ToneBender.cpp ../../limbs/odyssey/src/Drive.cpp ../include/Effects.hpp ../include/VacMod.hpp
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_effects.cpp ../src/Effects.cpp ../src/VacMod.cpp ../src/Tube2k2m.cpp ../src/Spring.cpp ../src/Alienator.cpp ../src/ToneBender.cpp ../../limbs/odyssey/src/Drive.cpp
+
+# The transport on the audio clock, with the 303 (Open303, built once without warnings) and the looper.
+OPEN303 = $(wildcard ../third_party/open303/Source/DSPCode/*.cpp)
+open303.a: $(OPEN303)
+	mkdir -p open303obj
+	cd open303obj && for f in $(abspath $(OPEN303)); do $(CXX) -O2 -std=c++17 -w -include climits -include cstring -c $$f -o $$(basename $$f .cpp).o || exit 1; done
+	ar rcs $@ open303obj/*.o
+
+test_transport: test_transport.cpp ../src/Clock.cpp ../src/Transport.cpp ../src/Looper.cpp ../src/Tb303.cpp open303.a ../include/Clock.hpp ../include/TransportLine.hpp ../include/Tb303.hpp ../include/Looper.hpp
+	$(CXX) $(CXXFLAGS) $(INC) -isystem ../third_party/open303/Source/DSPCode -o $@ test_transport.cpp ../src/Clock.cpp ../src/Transport.cpp ../src/Looper.cpp ../src/Tb303.cpp open303.a -lpthread
+
+# The vacmod board's simulation: optimised and without sanitizers, so the cost it prints is near the real one.
+test_vacmod: test_vacmod.cpp ../src/VacMod.cpp ../include/VacMod.hpp
+	$(CXX) -O2 -g -std=c++17 -Wall -Wextra -Werror $(INC) -o $@ test_vacmod.cpp ../src/VacMod.cpp
+test_modmatrix: test_modmatrix.cpp ../src/ModMatrix.cpp ../src/Parameters.cpp ../src/AdcCalibration.cpp ../src/Prefs.cpp ../include/ModMatrix.hpp
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_modmatrix.cpp ../src/ModMatrix.cpp ../src/Parameters.cpp ../src/AdcCalibration.cpp ../src/Prefs.cpp
+
+
+test_looper: test_looper.cpp ../src/Looper.cpp ../src/LoopFiles.cpp ../include/Looper.hpp ../include/LoopFiles.hpp
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_looper.cpp ../src/Looper.cpp ../src/LoopFiles.cpp
+
+# The chips: the emulations are third-party, built once with optimisation and no warnings;
+# the drivers with the project's flags (the libraries' headers as system headers). No
+# sanitizers, so the costs it prints are near the real ones.
+CHIP_TP   = ../third_party
+CHIP_INC  = -isystem $(CHIP_TP)/ymfm -isystem $(CHIP_TP)/residfp -isystem $(CHIP_TP)/gme -isystem $(CHIP_TP)/ayumi -isystem $(CHIP_TP)/e6809 -isystem $(CHIP_TP)/mame
+CHIP_LIB  = $(wildcard $(CHIP_TP)/ymfm/*.cpp) $(wildcard $(CHIP_TP)/residfp/*.cpp) $(CHIP_TP)/residfp/version.cc \
+            $(CHIP_TP)/residfp/resample/SincResampler.cpp \
+            $(addprefix $(CHIP_TP)/mame/,sp0256.cpp votrax.cpp tms5220.cpp)             $(addprefix $(CHIP_TP)/gme/,Blip_Buffer.cpp Sms_Apu.cpp Nes_Apu.cpp Nes_Oscs.cpp Gb_Apu.cpp Gb_Oscs.cpp Sap_Apu.cpp Kss_Scc_Apu.cpp)
+CHIP_SRC  = ../src/Chip.cpp ../src/ChipYamaha.cpp ../src/ChipSid.cpp ../src/ChipPsg.cpp ../src/ChipCasio.cpp ../src/ChipEsq1.cpp ../src/ChipSpeech.cpp ../src/ChipRack.cpp
+
+chipemu.a: $(CHIP_LIB) $(CHIP_TP)/ayumi/ayumi.c $(CHIP_TP)/e6809/e6809.c
+	mkdir -p chipobj
+	cd chipobj && for f in $(abspath $(CHIP_LIB)); do $(CXX) -O2 -std=c++17 -w -I$(abspath $(CHIP_TP)/residfp) -I$(abspath $(CHIP_TP)/gme) -I$(abspath $(CHIP_TP)/mame) -c $$f -o $$(basename $$f).o || exit 1; done
+	cd chipobj && $(CC) -O2 -w -c $(abspath $(CHIP_TP)/ayumi/ayumi.c) -o ayumi.o
+	cd chipobj && $(CC) -O2 -w -c $(abspath $(CHIP_TP)/e6809/e6809.c) -o e6809.o
+	ar rcs $@ chipobj/*.o
+
+test_chip: test_chip.cpp $(CHIP_SRC) chipemu.a ../include/Chip.hpp ../include/ChipRack.hpp ../src/ChipCommon.hpp
+	$(CXX) -O2 -g -std=c++17 -Wall -Wextra -Werror $(INC) $(CHIP_INC) -o $@ test_chip.cpp $(CHIP_SRC) chipemu.a -lpthread
+
+# The drum synth's BLAST model: the voice on its own chip (ymfm, from chipemu.a).
+test_blast: test_blast.cpp ../src/BlastDrum.cpp ../include/BlastDrum.hpp chipemu.a
+	$(CXX) -O2 -g -std=c++17 -Wall -Wextra -Werror $(INC) $(CHIP_INC) -o $@ test_blast.cpp ../src/BlastDrum.cpp chipemu.a
+
+RACK_SRC = ../src/RackDrum.cpp ../src/DrumSynth.cpp ../src/DrumPresets.cpp ../src/BlastDrum.cpp ../src/ChannelMixer.cpp            ../src/Effects.cpp ../src/VacMod.cpp ../src/Tube2k2m.cpp ../src/Spring.cpp ../src/Alienator.cpp ../src/ToneBender.cpp            ../src/LevelMeter.cpp ../../limbs/odyssey/src/Drive.cpp
+test_rack: test_rack.cpp $(RACK_SRC) ../src/RackKits.inc ../src/RackBasic.inc ../include/RackDrum.hpp ../include/DrumSynth.hpp chipemu.a
+	$(CXX) -O2 -g -std=c++17 -Wall -Wextra -Werror $(INC) $(CHIP_INC) -o $@ test_rack.cpp $(RACK_SRC) chipemu.a
+
+# The CTRLR page's device files: the loader, with nlohmann/json and Lua (built once, as C).
+lua.a: $(wildcard $(CHIP_TP)/lua/*.c)
+	mkdir -p luaobj
+	cd luaobj && for f in $(abspath $(filter-out %/lua.c %/luac.c %/onelua.c,$(wildcard $(CHIP_TP)/lua/*.c))); do $(CC) -O2 -w -c $$f -o $$(basename $$f .c).o || exit 1; done
+	ar rcs $@ luaobj/*.o
+
+test_ctrlr: test_ctrlr.cpp ../libctrlr/src/ctrlr.cpp ../libctrlr/include/ctrlr/ctrlr.hpp lua.a $(wildcard ../ctrlr6/*/*.json) prophet-vs-dump.txt
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -DCTRLR_STATIC -I../libctrlr/include -isystem $(CHIP_TP)/json -isystem $(CHIP_TP)/lua -o $@ test_ctrlr.cpp ../libctrlr/src/ctrlr.cpp lua.a
+
+clean:
+	rm -f test_blast test_rack test_mididecode test_net test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive bench_additive test_schaltwerk test_spring test_hive test_mod test_mixer test_transport open303.a open303obj/*.o test_vacmod test_ctrlr lua.a luaobj/*.o test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip chipemu.a chipobj/*.o
+
+.PHONY: test clean
+
+# the 2K2M compressor on the bench (prints its measurements)
+test_2k2m: test_2k2m.cpp ../src/Tube2k2m.cpp ../include/Tube2k2m.hpp
+	$(CXX) -O2 -g -std=c++17 -Wall -Wextra -Werror $(INC) -o $@ test_2k2m.cpp ../src/Tube2k2m.cpp
+
+test_mididecode: test_mididecode.cpp ../src/MidiDecoder.cpp ../include/MidiMonitor.hpp
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_mididecode.cpp ../src/MidiDecoder.cpp
+
+test_spring: test_spring.cpp ../src/Spring.cpp ../include/Spring.hpp
+	$(CXX) -O2 -g -std=c++17 -Wall -Wextra -Werror $(INC) -o $@ test_spring.cpp ../src/Spring.cpp
+
+test_hive: test_hive.cpp ../src/Hive.cpp ../include/Hive.hpp
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_hive.cpp ../src/Hive.cpp
+
+test_alienator: test_alienator.cpp ../src/Alienator.cpp ../include/Alienator.hpp
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_alienator.cpp ../src/Alienator.cpp

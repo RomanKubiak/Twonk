@@ -1,0 +1,10 @@
+prefix=@CMAKE_INSTALL_PREFIX@
+libdir=${prefix}/@CMAKE_INSTALL_LIBDIR@
+includedir=${prefix}/@CMAKE_INSTALL_INCLUDEDIR@
+
+Name: ctrlr
+Description: ctrlr6 device file loader (MIDI implementation, panel, Lua hooks)
+Version: @PROJECT_VERSION@
+Libs: -L${libdir} -lctrlr
+Libs.private: -lm -ldl
+Cflags: -I${includedir}
