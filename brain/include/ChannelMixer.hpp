@@ -207,7 +207,7 @@ public:
     ///        (the core's LFOs and envelopes; see fx::Slot::setMod). Audio thread.
     void setSlotMod(int slot, int param, float depth, const float* source);
     /// @brief Track @p track's mono signal after its inserts, before its fader, this block or the
-    ///        last - for a VACMOD reading it as its modulator. Asking for it makes it kept. Audio thread.
+    ///        last - for a cell reading it as its sidechain. Asking for it makes it kept. Audio thread.
     const float* sidechain(int track);
     /// @brief The tracks' names as the screens give them ("TRK 4", "303-1", "IN 1"...).
     static std::string trackName(int track);

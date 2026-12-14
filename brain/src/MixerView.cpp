@@ -1788,11 +1788,8 @@ void MixerView::drawInsert(const std::string& owner, int insert, ImVec2 pos, ImV
         return;
     }
 
-    // the choices under the type, the values as knobs side by side - above a reduction meter,
-    // for an effect that compresses
-    const bool compresses = type->intValue() == fx::tube2k2m;
-    const float meterH = compresses ? Theme::px(22.0f) : 0.0f;
-    const float knobBottom = in.w - meterH;
+    // the choices under the type, the values as knobs side by side
+    const float knobBottom = in.w;
     float x = x0;
     float choiceY = in.y + choiceH + gap + (filled ? moveH + gap : 0.0f);
     for (int v = 0; v < info.paramCount; ++v) {
@@ -1822,26 +1819,23 @@ void MixerView::drawInsert(const std::string& owner, int insert, ImVec2 pos, ImV
         }
         ImGui::PopID();
     }
-    if (cell && in.z - x > Theme::px(240.0f)) {   // the cell's panel, all the room right of the type
+    if (cell) {
         CellRack::Panel panel = cells->panel(p);
-        cellpanel::draw(panel, ImVec2(x, in.y), ImVec2(in.z - x, knobBottom - in.y));
-    }
-    if (compresses) {
-        // gain reduction from the right, held and falling 20 dB a second, as the strip's is
-        const float reduction = engine.insertReduction(type->index());
-        float& shown = insertReductionShown[static_cast<std::size_t>(std::clamp(type->index(), 0, ChannelMixer::slotCount - 1))];
-        shown = std::max(reduction, shown - ImGui::GetIO().DeltaTime * 20.0f);
-        const float y0 = knobBottom + Theme::px(4.0f), y1 = in.w;
-        const float labelW = Theme::px(84.0f);
-        widgets::textLeft(ImVec2(x0, y0), ImVec2(x0 + labelW, y1), "REDUCTION", Theme::px(10.5f), Theme::ink(Theme::labelAlpha));
-        const ImVec2 m0(x0 + labelW, y0 + Theme::px(3.0f)), m1(in.z - Theme::px(70.0f), y1 - Theme::px(3.0f));
-        ImDrawList* dl = ImGui::GetWindowDrawList();
-        dl->AddRectFilled(m0, m1, Theme::ink(Theme::idleAlpha), Theme::px(3.0f));
-        const float w = std::min(1.0f, shown / 30.0f) * (m1.x - m0.x);
-        if (w > 0.5f) dl->AddRectFilled(ImVec2(m1.x - w, m0.y), m1, Theme::accent(0.9f), Theme::px(3.0f));
-        char text[16];
-        std::snprintf(text, sizeof text, "-%.1fdB", static_cast<double>(shown));
-        widgets::textLeft(ImVec2(m1.x + Theme::px(8.0f), y0), ImVec2(in.z, y1), text, Theme::px(11.0f), Theme::ink(Theme::textAlpha));
+        if (Parameter* sc = panel.sidechain; sc && !sc->retired()) {
+            // a cell that takes a sidechain: which track, under the type (a long list: the picker)
+            widgets::textLeft(ImVec2(in.x, choiceY), ImVec2(in.x + leftW, choiceY + Theme::px(14.0f)), "SC TRACK", Theme::px(10.5f),
+                              Theme::ink(Theme::labelAlpha));
+            ImGui::SetCursorScreenPos(ImVec2(in.x, choiceY + Theme::px(14.0f)));
+            int track = sc->intValue();
+            std::snprintf(title, sizeof title, "%s  ->  SC TRACK", name);
+            const std::vector<std::string>& names = sc->options();
+            if (widgets::choice("sctrack", title, track, static_cast<int>(names.size()),
+                                [&names](int o) { return names[static_cast<std::size_t>(o)]; }, ImVec2(leftW, choiceH)))
+                sc->set(static_cast<float>(track));
+            choiceY += choiceH + Theme::px(14.0f) + gap;
+        }
+        if (in.z - x > Theme::px(240.0f))   // the cell's panel, all the room right of the type
+            cellpanel::draw(panel, ImVec2(x, in.y), ImVec2(in.z - x, knobBottom - in.y));
     }
     ImGui::PopID();
 }

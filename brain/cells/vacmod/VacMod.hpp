@@ -4,7 +4,7 @@
 
 /// @file VacMod.hpp
 /// @brief The vacmod board (../vacmod, gen_vacmod.py) as a circuit simulation: the vacuum-tube
-///        ring modulator, run in real time as the mixer's VACMOD insert.
+///        ring modulator, run in real time by the vacmod cell (main.cpp beside it).
 ///
 /// Stage by stage, each solved every sample at twice the rate (Newton, warm-started):
 ///  - V1A, a 6N2P common-cathode stage: 68k plate load from BPLUS_A, 1k cathode bypassed by
@@ -73,12 +73,13 @@ struct Settings {
     float outputDb = 0.0f;       ///< RV3 and the line out, as a gain
     float apcHzPlayed = 0.0f;    ///< > 0: the oscillator's astable at this rate (a MIDI note), not RV5's
     float apcGate = 1.0f;        ///< the oscillator's level, 0 silent (no note held), smoothed
+    bool carrierInput = false;   ///< the track (@p in) is the carrier instead of the sine, whatever the source
     /// @brief The oscillator is the modulator.
     bool usesApc() const { return source == apc || source == apcSync || source == apcTimesInput; }
     /// @brief Another track is the modulator.
     bool usesTrack() const { return source == track || source == trackTimesInput; }
     /// @brief The track itself is the carrier (the sine is not used).
-    bool trackCarrier() const { return source == trackTimesInput || source == apcTimesInput; }
+    bool trackCarrier() const { return carrierInput || source == trackTimesInput || source == apcTimesInput; }
 };
 
 /// @brief Volts at the MOD jack for a full-scale track at @p drive.

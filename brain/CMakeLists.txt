@@ -110,8 +110,6 @@ add_executable(twonk
     src/DrumPresets.cpp
     src/DrumSynthView.cpp
     src/Effects.cpp
-    src/Tube2k2m.cpp
-    src/Spring.cpp
     src/GpioMonitor.cpp
     src/Hive.cpp
     src/HiveView.cpp
@@ -119,6 +117,7 @@ add_executable(twonk
     src/CellCatalog.cpp
     src/CellMidi.cpp
     src/CellRack.cpp
+    src/LoopCell.cpp
     src/MixerLink.cpp
     src/MxrControl.cpp
     src/MxrView.cpp
@@ -230,7 +229,6 @@ add_executable(twonk
     src/ChipEditors.cpp
     src/ChipEsqEditor.cpp
     src/CtrlrView.cpp
-    src/VacMod.cpp
     src/StallWatch.cpp
     src/LoopFiles.cpp
     src/Tb303.cpp
@@ -334,6 +332,14 @@ twonk_cell(stardust_lpd SOURCES cells/stardust_lpd/main.cpp
 target_include_directories(stardust_lpd PRIVATE ${CMAKE_SOURCE_DIR}/cells/stardust_lpd)
 twonk_cell(alienator SOURCES cells/alienator/main.cpp cells/alienator/Alienator.cpp LUA cells/alienator/panel.lua)
 target_include_directories(alienator PRIVATE ${CMAKE_SOURCE_DIR}/cells/alienator)
+twonk_cell(vacmod SOURCES cells/vacmod/main.cpp cells/vacmod/VacMod.cpp)
+target_include_directories(vacmod PRIVATE ${CMAKE_SOURCE_DIR}/cells/vacmod)
+twonk_cell(tube2k2m SOURCES cells/tube2k2m/main.cpp cells/tube2k2m/Tube2k2m.cpp)
+target_include_directories(tube2k2m PRIVATE ${CMAKE_SOURCE_DIR}/cells/tube2k2m)
+twonk_cell(spring SOURCES cells/spring/main.cpp cells/spring/Spring.cpp)
+target_include_directories(spring PRIVATE ${CMAKE_SOURCE_DIR}/cells/spring)
+twonk_cell(bbd SOURCES cells/bbd/main.cpp cells/bbd/BucketBrigade.cpp)
+target_include_directories(bbd PRIVATE ${CMAKE_SOURCE_DIR}/cells/bbd)
 
 if(CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64")
     # The core's CPU: the Pi 4's Cortex-A72. ARMv8.0 with CRC like the A53 of the Pi 3 it was

@@ -3,9 +3,11 @@
 // panel made from its program's sections, and all of it retired after it.
 #include "CellMidi.hpp"
 #include "CellRack.hpp"
+#include "LoopCell.hpp"
 #include "Effects.hpp"
 #include "Parameters.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <csignal>
@@ -69,7 +71,16 @@ int main()
     {
         CellCatalog catalog;
         catalog.scan("cells");
-        CHECK(catalog.entries().size() == 1);
+        CHECK(catalog.entries().size() == 6);
+        CHECK(catalog.find("spring") && catalog.find("spring")->category == "reverb");
+        CHECK(catalog.find("bbd") && catalog.find("bbd")->category == "delay");
+        const CellCatalog::Entry* tb = catalog.find("tube2k2m");
+        CHECK(tb && tb->error.empty() && tb->category == "compressor" && tb->audioIn == 4 && tb->pairsIn == 2 && tb->params == 11);
+        const CellCatalog::Entry* vm = catalog.find("vacmod");
+        CHECK(vm && vm->error.empty() && vm->category == "ring modulator" && (vm->midiIn & cell::midiNote) && vm->params == 14);
+        const CellCatalog::Entry* al = catalog.find("alienator");
+        CHECK(al && al->error.empty() && al->category == "distortion" && al->params == 15 && al->meters == 16);
+        CHECK(catalog.byCategory().count("distortion") == 1);
         const CellCatalog::Entry* sd = catalog.find("stardust_lpd");
         CHECK(sd && sd->error.empty() && sd->category == "mastering" && !sd->deduced);
         CHECK(sd && sd->audioIn == 2 && sd->audioOut == 2 && sd->pairsIn == 1 && sd->pairsOut == 1 && sd->params == 22 && sd->meters == 13);
@@ -224,6 +235,168 @@ int main()
         b.set(fx::none);
         rack.poll(48000);
         CHECK(rack.status().empty());
+    }
+    // VACMOD in a slot: what the hub sends the VACMOD destination reaches it (CellRack::midiIn),
+    // and it plays on the channel it picks - the APC, opened by a note
+    {
+        Parameter& c = params.add("track.1.fx1.type", "FX", ParamKind::option, 0, fx::typeCount - 1, 1, 0, ParamRole::fxType, 9, names);
+        CellRack rack(params);
+        rack.addSlot(9, "track.1.fx1", &c);
+        c.set(fx::vacmod);
+        rack.poll(48000);
+        CHECK(pollUntil(rack, [&] { return params.find("track.1.fx1.vm.midi") != nullptr; }));
+        const auto set = [&](const char* id, float v) {
+            Parameter* q = params.find(std::string("track.1.fx1.vm.") + id);
+            CHECK(q != nullptr);
+            if (!q) return;
+            q->set(v);
+            rack.setParam(9, q->index() % cell::maxParams, v);
+        };
+        set("modulator", 1.0f);   // APC
+        set("carrier", 1.0f);     // SINE
+        set("car.level", 0.0f);
+        set("drive", 0.15f);
+        set("apc.pulse", 0.0f);
+        set("midi", 1.0f);        // OMNI
+        rack.poll(48000);
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        fx::Slot slot;
+        slot.setIndex(9);
+        slot.setType(fx::vacmod);
+        const auto level = [&](int blocks) {
+            double sum = 0.0;
+            for (int b = 0; b < blocks; ++b) {
+                std::vector<float> l(256, 0.0f), r(256, 0.0f);
+                slot.process(l.data(), r.data(), 256);
+                for (float v : l) sum += static_cast<double>(v) * v;
+            }
+            return 10.0 * std::log10(std::max(sum / (blocks * 256.0), 1e-18));
+        };
+        level(40);
+        const double quiet = level(60);
+        const unsigned char on[] = {0x90, 81, 100};
+        rack.midiIn(on, 3);
+        level(40);
+        const double played = level(60);
+        std::printf("vacmod slot: no note %.1f dB, a note from the hub %.1f dB\n", quiet, played);
+        CHECK(played > quiet + 30.0);
+    }
+    // the 2K2M in a slot: a cell that takes a sidechain gets the slot's SC TRACK (OFF, then the
+    // mixer's tracks), and the track it names reaches the cell's inputs 2-3 (fx::sidechainOf)
+    {
+        static std::vector<float> loud(256);
+        for (std::size_t i = 0; i < loud.size(); ++i) loud[i] = static_cast<float>(2.0 * std::sin(2 * M_PI * i / 256.0));   // 187.5 Hz, whole in a block
+        static int asked = -1;
+        fx::setSidechain([](void*, int track) -> const float* { asked = track; return loud.data(); }, nullptr);
+        Parameter& c = params.add("track.2.fx1.type", "FX", ParamKind::option, 0, fx::typeCount - 1, 1, 0, ParamRole::fxType, 12, names);
+        CellRack rack(params);
+        rack.addSlot(12, "track.2.fx1", &c);
+        c.set(fx::tube2k2m);
+        rack.poll(48000);
+        CHECK(pollUntil(rack, [&] { return params.find("track.2.fx1.tb.sc.track") != nullptr; }));
+        Parameter* sc = params.find("track.2.fx1.tb.sc.track");
+        CHECK(sc && sc->options().size() == static_cast<std::size_t>(ChannelMixer::trackCount + 1) && sc->options()[0] == "OFF");
+        CHECK(rack.panel("track.2.fx1").sidechain == sc);
+        Parameter* ext = params.find("track.2.fx1.tb.sidechain");
+        CHECK(ext != nullptr);
+        if (ext) {
+            ext->set(1.0f);   // EXTERNAL
+            rack.setParam(12, ext->index() % cell::maxParams, 1.0f);
+        }
+        fx::Slot slot;
+        slot.setIndex(12);
+        slot.setType(fx::tube2k2m);
+        const auto level = [&](int blocks) {
+            double sum = 0.0;
+            for (int b = 0; b < blocks; ++b) {
+                std::vector<float> l(256), r(256);
+                for (int i = 0; i < 256; ++i) l[static_cast<std::size_t>(i)] = r[static_cast<std::size_t>(i)] = static_cast<float>(0.05 * std::sin(2 * M_PI * 2.0 * i / 256.0));
+                slot.process(l.data(), r.data(), 256);
+                for (float v : l) sum += static_cast<double>(v) * v;
+            }
+            return 10.0 * std::log10(std::max(sum / (blocks * 256.0), 1e-18));
+        };
+        rack.poll(48000);
+        level(100);
+        const double open = level(60);
+        const int before = asked;
+        if (sc) sc->set(4.0f);   // the fourth track
+        rack.poll(48000);
+        level(100);
+        const double ducked = level(60);
+        std::printf("2k2m slot: SC TRACK OFF %.1f dB, a loud track %.1f dB (asked for %d)\n", open, ducked, asked);
+        CHECK(before == -1 && asked == 3);
+        CHECK(ducked < open - 3.0);
+        c.set(fx::none);
+        rack.poll(48000);
+        CHECK(params.find("track.2.fx1.tb.sc.track") == nullptr && sc && sc->retired());   // retired with the cell
+        fx::setSidechain(nullptr, nullptr);
+    }
+
+    // the looper's effect: a cell of its own (LoopCell), heard live and rendered by APPLY FX - the
+    // same as the cell run block by block, its values mapped from the knobs' 0..1
+    {
+        setenv("TWONK_CELLS", "./cells", 1);
+        CHECK(LoopCell::supports(fx::alienator));
+        CHECK(!LoopCell::supports(fx::stardust));
+        CHECK(!LoopCell::supports(fx::reverb));
+        const std::size_t n = 4800;
+        std::vector<float> l(n), r(n);
+        for (std::size_t i = 0; i < n; ++i) {
+            l[i] = static_cast<float>(0.6 * std::sin(2 * M_PI * 220 * i / 48000.0));
+            r[i] = static_cast<float>(0.5 * std::sin(2 * M_PI * 330 * i / 48000.0));
+        }
+        // the cell by hand: synchronous, 256-frame blocks, MODE as given
+        const auto byHand = [&](float mode, std::vector<float>& ol, std::vector<float>& orr) {
+            CellHost h("alienator", "./cells/alienator", 0);
+            for (int i = 0; i < 3000 && !h.live(); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            CHECK(h.live());
+            h.setSynchronous(true);
+            h.setParam(0, h.paramIndex("mode"), mode);
+            ol = l, orr = r;
+            for (std::size_t i = 0; i < n; i += 256) {
+                CellHost::BlockOptions o;
+                o.deadlineNs = CellHost::nowNs() + 1000000000;
+                h.process(0, ol.data() + i, orr.data() + i, static_cast<unsigned int>(std::min<std::size_t>(256, n - i)), {}, o);
+            }
+        };
+        std::vector<float> dl = l, dr = r, hl, hr;
+        std::string error;
+        CHECK(LoopCell::render(fx::alienator, 48000, {}, dl.data(), dr.data(), n, error));
+        byHand(0.0f, hl, hr);
+        float worst = 0.0f, moved = 0.0f;
+        for (std::size_t i = 0; i < n; ++i) {
+            worst = std::max({worst, std::fabs(dl[i] - hl[i]), std::fabs(dr[i] - hr[i])});
+            moved = std::max(moved, std::fabs(dl[i] - l[i]));
+        }
+        std::printf("loop cell: render vs by hand %.2g, effect %.2f %s\n", static_cast<double>(worst), static_cast<double>(moved), error.c_str());
+        CHECK(worst < 1e-6f);
+        CHECK(moved > 0.01f);
+
+        // the editor's knobs: MODE at 1/7 is BINARY, its text the cell's; APPLY FX gives the cell 1
+        LoopCell lc(fx::alienator, 48000);
+        for (int i = 0; i < 3000 && !lc.ready(); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        CHECK(lc.ready());
+        CHECK(lc.count() == 15);
+        int mode = -1;
+        for (int i = 0; i < lc.count(); ++i)
+            if (std::string(lc.info(i).id) == "mode") mode = i;
+        CHECK(mode >= 0);
+        lc.setValue(mode, 1.0f / 7.0f);
+        for (int i = 0; i < 2000 && lc.text(mode) != "BINARY"; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        CHECK(lc.text(mode) == "BINARY");
+        dl = l, dr = r;
+        CHECK(LoopCell::render(fx::alienator, 48000, lc.allValues(), dl.data(), dr.data(), n, error));
+        byHand(1.0f, hl, hr);
+        worst = 0.0f;
+        for (std::size_t i = 0; i < n; ++i) worst = std::max({worst, std::fabs(dl[i] - hl[i]), std::fabs(dr[i] - hr[i])});
+        CHECK(worst < 1e-6f);
+        // live, as the looper plays it: processed in the call (a looper block longer than a cell's)
+        std::vector<float> bl(l.begin(), l.begin() + 2048), br(r.begin(), r.begin() + 2048);
+        lc.process(bl.data(), br.data(), 2048);
+        float live = 0.0f;
+        for (std::size_t i = 0; i < 2048; ++i) live = std::max(live, std::fabs(bl[i] - l[i]));
+        CHECK(live > 0.01f);
     }
     if (failures == 0)
         std::printf("test_cellrack: all passed\n");

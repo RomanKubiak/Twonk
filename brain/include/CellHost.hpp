@@ -16,6 +16,7 @@ struct CellBlockOptions {
     std::uint64_t modMask = 0;    ///< Bit i: @c mod[i] is an offset for this block.
     const float* mod = nullptr;   ///< cell::maxParams offsets, in units of each value's range.
     std::int64_t deadlineNs = 0;  ///< Synchronous: wait until this time (CellHost::nowNs) at most.
+    const float* sidechain = nullptr;   ///< The block's sidechain, mono (inputs 2 and 3, cell::Block::in); null: silence.
 };
 
 /// @brief The core's side of one cell: a plugin in a process of its own (see cell/Abi.hpp).

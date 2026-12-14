@@ -79,7 +79,7 @@ constexpr const char* selfKey = "twonk.cellui";
 
 void tooLong(lua_State* L, lua_Debug*) { luaL_error(L, "the script ran too long and was stopped"); }
 
-const char* const widgetNames[cell::widgetCount] = {"knob", "slider", "list", "radio", "button", "toggle"};
+const char* const widgetNames[cell::widgetCount] = {"knob", "slider", "list", "radio", "button", "toggle", "combo"};
 
 int widgetByName(const std::string& name)
 {

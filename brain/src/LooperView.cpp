@@ -5,6 +5,7 @@
 #include "Effects.hpp"
 #include "Drone.hpp"
 #include "Engine.hpp"
+#include "LoopCell.hpp"
 #include "LoopFiles.hpp"
 #include "Theme.hpp"
 #include "Widgets.hpp"
@@ -18,6 +19,7 @@
 #include <ctime>
 #include <filesystem>
 #include <string>
+#include <thread>
 
 namespace {
 
@@ -25,8 +27,16 @@ constexpr ImU32 wave = IM_COL32(64, 170, 150, 255);
 constexpr ImU32 pendingWave = IM_COL32(236, 150, 60, 255);
 constexpr const char* unitNames[] = {"STEPS", "BEATS", "BARS"};
 
-/// @brief The effects a region can be run through: the inserts', less the Stardust (its units are live, one slot each).
-bool regionEffect(int type) { return type != fx::none && !fx::isCell(type); }
+/// @brief The effects a region can be run through: the inserts', the cells too (each in a process of
+///        its own, LoopCell), less the Stardust (its units are live, one slot each).
+bool regionEffect(int type) { return type != fx::none && (!fx::isCell(type) || LoopCell::supports(type)); }
+
+/// @brief Let go of an insert off this thread: a cell's waits for its process to leave.
+void retire(std::shared_ptr<LoopInsert> insert)
+{
+    if (insert)
+        std::thread([p = std::move(insert)]() mutable { p.reset(); }).detach();
+}
 
 /// @brief A cassette drawn at @p p0 .. @p p1: its shell, label and window, the two tape packs
 ///        (the left one emptying into the right one as @p progress goes 0 .. 1) and the hubs
@@ -279,19 +289,28 @@ void LooperView::updatePreview(const Looper::LoopPtr& cur)
     const bool wanted = cur && regionEffect(fxType) && looper.rate() > 0;
     if (!wanted) {
         if (preview || previewLoop) looper.setInsert(nullptr, nullptr);
+        retire(std::move(preview));
         preview.reset(), previewLoop.reset(), previewType = -1;
         return;
     }
-    if (!preview || previewType != fxType) {   // a new effect: a slot made ready here, then handed over
-        auto ins = std::make_shared<SlotInsert>();
-        ins->slot.setSampleRate(static_cast<float>(looper.rate()));
-        ins->slot.setType(fxType);
-        preview = ins;
+    if (!preview || previewType != fxType) {   // a new effect: made ready here, then handed over
+        std::shared_ptr<LoopInsert> old = std::move(preview);
+        if (fx::isCell(fxType)) {
+            preview = std::make_shared<LoopCell>(fxType, looper.rate());
+        } else {
+            auto ins = std::make_shared<SlotInsert>();
+            ins->slot.setSampleRate(static_cast<float>(looper.rate()));
+            ins->slot.setType(fxType);
+            preview = ins;
+        }
         previewType = fxType;
         previewLoop.reset();
+        looper.setInsert(nullptr, nullptr);   // the old one off every loop before it goes
+        retire(std::move(old));
     }
-    for (int v = 0; v < fx::paramsPerSlot; ++v)   // its values as the knobs have them, every frame
-        static_cast<SlotInsert*>(preview.get())->slot.setParam(v, fxValues[static_cast<std::size_t>(v)]);
+    if (!fx::isCell(fxType))
+        for (int v = 0; v < fx::paramsPerSlot; ++v)   // its values as the knobs have them, every frame
+            static_cast<SlotInsert*>(preview.get())->slot.setParam(v, fxValues[static_cast<std::size_t>(v)]);
     if (previewLoop != cur) {   // on this loop only (an edit makes a new one: it moves with it)
         looper.setInsert(cur, preview);
         previewLoop = cur;
@@ -794,8 +813,27 @@ void LooperView::drawEditor(ImVec2 pos, ImVec2 size)
         // its knobs share what is left of the row, APPLY FX after them - never past the editor
         const float applyW = Theme::px(110.0f);
         const float room = in.z - x - applyW - gap;
-        const float kw = info.paramCount > 0 ? std::clamp(room / static_cast<float>(info.paramCount), Theme::px(38.0f), Theme::px(86.0f)) : 0.0f;
-        for (int v = 0; v < info.paramCount; ++v) {
+        LoopCell* lc = fx::isCell(fxType) ? dynamic_cast<LoopCell*>(preview.get()) : nullptr;
+        const bool cellReady = lc && lc->ready();
+        if (lc) {   // a cell: its own values, as many as it has
+            const int n = cellReady ? lc->count() : 0;
+            const float kw = n > 0 ? std::clamp(room / static_cast<float>(n), Theme::px(38.0f), Theme::px(86.0f)) : 0.0f;
+            if (!cellReady)
+                widgets::textLeft(ImVec2(x, fxY), ImVec2(x + room, fxY + ctlH), "starting the cell...", Theme::px(10.5f), Theme::ink(Theme::labelAlpha));
+            for (int v = 0; v < n; ++v) {
+                float value = lc->value(v);
+                const std::string text = lc->text(v);
+                ImGui::SetCursorScreenPos(ImVec2(x, fxY - Theme::px(4.0f)));
+                ImGui::PushID(600 + v);
+                if (widgets::knob("cellv", ImVec2(kw, ctlH + Theme::px(40.0f)), &value, lc->info(v).label, text.c_str(), widgets::KnobStyle::dark, false))
+                    lc->setValue(v, value);
+                ImGui::PopID();
+                x += kw;
+            }
+            if (n == 0) x += room;
+        }
+        const float kw = !lc && info.paramCount > 0 ? std::clamp(room / static_cast<float>(info.paramCount), Theme::px(38.0f), Theme::px(86.0f)) : 0.0f;
+        for (int v = 0; v < (lc ? 0 : info.paramCount); ++v) {
             char text[16];
             fx::valueText(fxType, v, fxValues[static_cast<std::size_t>(v)], text, sizeof text);
             ImGui::SetCursorScreenPos(ImVec2(x, fxY - Theme::px(4.0f)));
@@ -806,7 +844,22 @@ void LooperView::drawEditor(ImVec2 pos, ImVec2 size)
             x += kw;
         }
         ImGui::SetCursorScreenPos(ImVec2(x, fxY));
-        if (widgets::button("applyfx", "APPLY FX", ImVec2(Theme::px(110.0f), ctlH)) && regionEffect(fxType) && looper.rate() > 0)
+        if (!fxMessage.empty())
+            widgets::textLeft(ImVec2(x, fxY + ctlH + Theme::px(2.0f)), ImVec2(in.z, fxY + ctlH + Theme::px(18.0f)), fxMessage.c_str(),
+                              Theme::px(10.5f), Theme::ink(Theme::labelAlpha));
+        const bool apply = widgets::button("applyfx", "APPLY FX", ImVec2(Theme::px(110.0f), ctlH));
+        if (apply && lc && cellReady && looper.rate() > 0) {
+            const std::vector<float> values = lc->allValues();   // a fresh cell runs over it, waited for
+            const int type = fxType;
+            fxMessage.clear();
+            bool applied = false;
+            edit([&](Looper::Loop& l, Looper::LoopPtr&) {
+                const std::size_t a = region ? selA : 0, b = region ? selB : frames;
+                applied = LoopCell::render(type, looper.rate(), values, l.left.data() + a, l.right.data() + a, b - a, fxMessage);
+                return applied;
+            });
+            if (applied) fxType = fx::none, updatePreview(selected());
+        } else if (apply && !lc && regionEffect(fxType) && looper.rate() > 0)
             edit([&](Looper::Loop& l, Looper::LoopPtr&) {
                 fx::Slot slot;   // a slot of its own, run over the region outside the audio thread
                 slot.setSampleRate(static_cast<float>(looper.rate()));

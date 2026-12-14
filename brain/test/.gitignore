@@ -42,3 +42,15 @@ alienator_test
 sections_al.o
 test_alienator_cell
 cells/
+vacmod_test
+sections_vm.o
+test_vacmod_cell
+tube2k2m_test
+sections_tb.o
+test_2k2m_cell
+spring_test
+sections_sp.o
+bbd_test
+sections_bb.o
+test_spring_cell
+test_bbd

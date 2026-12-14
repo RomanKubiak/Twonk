@@ -8,7 +8,7 @@ CXXFLAGS ?= -O1 -g -std=c++17 -Wall -Wextra -Werror
 SAN       = -fsanitize=address,undefined
 INC       = -I../include -I../../eyes/video/include -I../../limbs/odyssey/include -I.
 
-test: test_blast test_rack test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip test_ctrlr test_vacmod test_transport test_mixer test_mod test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive test_schaltwerk test_2k2m test_spring test_hive test_alienator test_mididecode test_videofx test_cell test_cellui test_cellrack test_alienator_cell
+test: test_blast test_rack test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip test_ctrlr test_vacmod test_transport test_mixer test_mod test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive test_schaltwerk test_2k2m test_spring test_hive test_alienator test_mididecode test_videofx test_cell test_cellui test_cellrack test_alienator_cell test_vacmod_cell test_2k2m_cell test_spring_cell test_bbd
 	./test_blast
 	./test_rack
 	./test_synth
@@ -42,6 +42,10 @@ test: test_blast test_rack test_synth test_seq test_session test_presets test_li
 	./test_cellui
 	./test_cellrack
 	./test_alienator_cell
+	./test_vacmod_cell
+	./test_2k2m_cell
+	./test_spring_cell
+	./test_bbd
 	./test_mididecode
 
 test_synth: test_synth.cpp link_stub.cpp ../src/SynthPattern.cpp ../src/SynthPlayer.cpp \
@@ -85,6 +89,34 @@ alienator_test: ../cells/alienator/main.cpp ../cells/alienator/Alienator.cpp ../
 test_alienator_cell: test_alienator_cell.cpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp alienator_test
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -I../cells/alienator -o $@ test_alienator_cell.cpp ../cells/alienator/Alienator.cpp ../src/CellHost.cpp -lpthread
 
+# the vacmod cell: no panel of its own (the core makes one), so its sections are empty
+vacmod_test: ../cells/vacmod/main.cpp ../cells/vacmod/VacMod.cpp ../cells/vacmod/VacMod.hpp ../cells/runtime/Cell.cpp ../cells/runtime/Cell.hpp ../cells/runtime/Sections.S ../include/cell/Abi.hpp
+	$(CC) -c -o sections_vm.o ../cells/runtime/Sections.S
+	$(CXX) $(CXXFLAGS) -I../include -I../cells/runtime -I../cells/vacmod -o $@ ../cells/vacmod/main.cpp ../cells/vacmod/VacMod.cpp ../cells/runtime/Cell.cpp sections_vm.o -lpthread
+
+test_vacmod_cell: test_vacmod_cell.cpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp vacmod_test
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -I../cells/vacmod -o $@ test_vacmod_cell.cpp ../cells/vacmod/VacMod.cpp ../src/CellHost.cpp -lpthread
+
+# the 2K2M cell: no panel of its own either
+tube2k2m_test: ../cells/tube2k2m/main.cpp ../cells/tube2k2m/Tube2k2m.cpp ../cells/tube2k2m/Tube2k2m.hpp ../cells/runtime/Cell.cpp ../cells/runtime/Cell.hpp ../cells/runtime/Sections.S ../include/cell/Abi.hpp
+	$(CC) -c -o sections_tb.o ../cells/runtime/Sections.S
+	$(CXX) $(CXXFLAGS) -I../include -I../cells/runtime -I../cells/tube2k2m -o $@ ../cells/tube2k2m/main.cpp ../cells/tube2k2m/Tube2k2m.cpp ../cells/runtime/Cell.cpp sections_tb.o -lpthread
+
+test_2k2m_cell: test_2k2m_cell.cpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp tube2k2m_test
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -I../cells/tube2k2m -o $@ test_2k2m_cell.cpp ../cells/tube2k2m/Tube2k2m.cpp ../src/CellHost.cpp -lpthread
+
+# the spring and bbd cells: no panels of their own
+spring_test: ../cells/spring/main.cpp ../cells/spring/Spring.cpp ../cells/spring/Spring.hpp ../cells/runtime/Cell.cpp ../cells/runtime/Cell.hpp ../cells/runtime/Sections.S ../include/cell/Abi.hpp
+	$(CC) -c -o sections_sp.o ../cells/runtime/Sections.S
+	$(CXX) $(CXXFLAGS) -I../include -I../cells/runtime -I../cells/spring -o $@ ../cells/spring/main.cpp ../cells/spring/Spring.cpp ../cells/runtime/Cell.cpp sections_sp.o -lpthread
+
+bbd_test: ../cells/bbd/main.cpp ../cells/bbd/BucketBrigade.cpp ../cells/bbd/BucketBrigade.hpp ../cells/runtime/Cell.cpp ../cells/runtime/Cell.hpp ../cells/runtime/Sections.S ../include/cell/Abi.hpp
+	$(CC) -c -o sections_bb.o ../cells/runtime/Sections.S
+	$(CXX) $(CXXFLAGS) -I../include -I../cells/runtime -I../cells/bbd -o $@ ../cells/bbd/main.cpp ../cells/bbd/BucketBrigade.cpp ../cells/runtime/Cell.cpp sections_bb.o -lpthread
+
+test_spring_cell: test_spring_cell.cpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp spring_test bbd_test
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -I../cells/spring -I../cells/bbd -o $@ test_spring_cell.cpp ../cells/spring/Spring.cpp ../cells/bbd/BucketBrigade.cpp ../src/CellHost.cpp -lpthread
+
 test_cell: test_cell.cpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp stardust_lpd_test
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -I../cells/stardust_lpd -o $@ test_cell.cpp ../src/CellHost.cpp -lpthread
 
@@ -95,9 +127,9 @@ test_cellui: test_cellui.cpp $(CELLUI_SRC) ../include/CellUi.hpp ../libctrlr/inc
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) $(CELLUI_INC) -I../cells/runtime -o $@ test_cellui.cpp $(CELLUI_SRC) ../cells/runtime/Cell.cpp lua.a -lpthread
 
 # the rack finds the cell where the app would: cells/stardust_lpd (TWONK_CELLS=./cells)
-CELLRACK_SRC = ../src/CellRack.cpp ../src/CellCatalog.cpp ../src/CellHost.cpp ../src/Parameters.cpp ../src/Effects.cpp ../src/VacMod.cpp ../src/Tube2k2m.cpp ../src/Spring.cpp ../src/ToneBender.cpp ../../limbs/odyssey/src/Drive.cpp $(CELLUI_SRC)
-test_cellrack: test_cellrack.cpp $(CELLRACK_SRC) ../include/CellMidi.hpp ../include/CellRack.hpp ../include/CellHost.hpp ../include/CellUi.hpp ../include/cell/Abi.hpp stardust_lpd_test lua.a
-	mkdir -p cells && cp stardust_lpd_test cells/stardust_lpd
+CELLRACK_SRC = ../src/CellRack.cpp ../src/LoopCell.cpp ../src/ChannelMixer.cpp ../src/LevelMeter.cpp ../src/CellCatalog.cpp ../src/CellHost.cpp ../src/Parameters.cpp ../src/Effects.cpp ../src/ToneBender.cpp ../../limbs/odyssey/src/Drive.cpp $(CELLUI_SRC)
+test_cellrack: test_cellrack.cpp $(CELLRACK_SRC) ../include/CellMidi.hpp ../include/CellRack.hpp ../include/CellHost.hpp ../include/CellUi.hpp ../include/cell/Abi.hpp ../include/LoopCell.hpp stardust_lpd_test alienator_test vacmod_test tube2k2m_test spring_test bbd_test lua.a
+	mkdir -p cells && cp stardust_lpd_test cells/stardust_lpd && cp alienator_test cells/alienator && cp vacmod_test cells/vacmod && cp tube2k2m_test cells/tube2k2m && cp spring_test cells/spring && cp bbd_test cells/bbd
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) $(CELLUI_INC) -o $@ test_cellrack.cpp $(CELLRACK_SRC) lua.a -lpthread
 
 test_linkwatch: test_linkwatch.cpp ../include/LinkWatch.hpp
@@ -134,13 +166,13 @@ test_drone: test_drone.cpp ../src/Drone.cpp ../include/Drone.hpp
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_drone.cpp ../src/Drone.cpp
 
 test_mod: test_mod.cpp ../src/ModEngine.cpp ../include/ModEngine.hpp ../src/Effects.cpp
-	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_mod.cpp ../src/ModEngine.cpp ../src/Effects.cpp ../src/VacMod.cpp ../src/Tube2k2m.cpp ../src/Spring.cpp ../src/ToneBender.cpp ../../limbs/odyssey/src/Drive.cpp
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_mod.cpp ../src/ModEngine.cpp ../src/Effects.cpp ../src/ToneBender.cpp ../../limbs/odyssey/src/Drive.cpp
 
 test_mixer: test_mixer.cpp ../src/ChannelMixer.cpp ../src/Effects.cpp ../src/LevelMeter.cpp ../include/ChannelMixer.hpp
-	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_mixer.cpp ../src/ChannelMixer.cpp ../src/Effects.cpp ../src/VacMod.cpp ../src/Tube2k2m.cpp ../src/Spring.cpp ../src/ToneBender.cpp ../src/LevelMeter.cpp ../../limbs/odyssey/src/Drive.cpp
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_mixer.cpp ../src/ChannelMixer.cpp ../src/Effects.cpp ../src/ToneBender.cpp ../src/LevelMeter.cpp ../../limbs/odyssey/src/Drive.cpp
 
-test_effects: test_effects.cpp ../src/Effects.cpp ../src/VacMod.cpp ../src/Tube2k2m.cpp ../src/Spring.cpp ../src/ToneBender.cpp ../../limbs/odyssey/src/Drive.cpp ../include/Effects.hpp ../include/VacMod.hpp
-	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_effects.cpp ../src/Effects.cpp ../src/VacMod.cpp ../src/Tube2k2m.cpp ../src/Spring.cpp ../src/ToneBender.cpp ../../limbs/odyssey/src/Drive.cpp
+test_effects: test_effects.cpp ../src/Effects.cpp ../src/ToneBender.cpp ../../limbs/odyssey/src/Drive.cpp ../include/Effects.hpp
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_effects.cpp ../src/Effects.cpp ../src/ToneBender.cpp ../../limbs/odyssey/src/Drive.cpp
 
 # The transport on the audio clock, with the 303 (Open303, built once without warnings) and the looper.
 OPEN303 = $(wildcard ../third_party/open303/Source/DSPCode/*.cpp)
@@ -153,8 +185,8 @@ test_transport: test_transport.cpp ../src/Clock.cpp ../src/Transport.cpp ../src/
 	$(CXX) $(CXXFLAGS) $(INC) -isystem ../third_party/open303/Source/DSPCode -o $@ test_transport.cpp ../src/Clock.cpp ../src/Transport.cpp ../src/Looper.cpp ../src/Tb303.cpp open303.a -lpthread
 
 # The vacmod board's simulation: optimised and without sanitizers, so the cost it prints is near the real one.
-test_vacmod: test_vacmod.cpp ../src/VacMod.cpp ../include/VacMod.hpp
-	$(CXX) -O2 -g -std=c++17 -Wall -Wextra -Werror $(INC) -o $@ test_vacmod.cpp ../src/VacMod.cpp
+test_vacmod: test_vacmod.cpp ../cells/vacmod/VacMod.cpp ../cells/vacmod/VacMod.hpp
+	$(CXX) -O2 -g -std=c++17 -Wall -Wextra -Werror $(INC) -I../cells/vacmod -o $@ test_vacmod.cpp ../cells/vacmod/VacMod.cpp
 test_modmatrix: test_modmatrix.cpp ../src/ModMatrix.cpp ../src/Parameters.cpp ../src/AdcCalibration.cpp ../src/Prefs.cpp ../include/ModMatrix.hpp
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_modmatrix.cpp ../src/ModMatrix.cpp ../src/Parameters.cpp ../src/AdcCalibration.cpp ../src/Prefs.cpp
 
@@ -186,7 +218,7 @@ test_chip: test_chip.cpp $(CHIP_SRC) chipemu.a ../include/Chip.hpp ../include/Ch
 test_blast: test_blast.cpp ../src/BlastDrum.cpp ../include/BlastDrum.hpp chipemu.a
 	$(CXX) -O2 -g -std=c++17 -Wall -Wextra -Werror $(INC) $(CHIP_INC) -o $@ test_blast.cpp ../src/BlastDrum.cpp chipemu.a
 
-RACK_SRC = ../src/RackDrum.cpp ../src/DrumSynth.cpp ../src/DrumPresets.cpp ../src/BlastDrum.cpp ../src/ChannelMixer.cpp            ../src/Effects.cpp ../src/VacMod.cpp ../src/Tube2k2m.cpp ../src/Spring.cpp ../src/ToneBender.cpp            ../src/LevelMeter.cpp ../../limbs/odyssey/src/Drive.cpp
+RACK_SRC = ../src/RackDrum.cpp ../src/DrumSynth.cpp ../src/DrumPresets.cpp ../src/BlastDrum.cpp ../src/ChannelMixer.cpp            ../src/Effects.cpp ../src/ToneBender.cpp            ../src/LevelMeter.cpp ../../limbs/odyssey/src/Drive.cpp
 test_rack: test_rack.cpp $(RACK_SRC) ../src/RackKits.inc ../src/RackBasic.inc ../include/RackDrum.hpp ../include/DrumSynth.hpp chipemu.a
 	$(CXX) -O2 -g -std=c++17 -Wall -Wextra -Werror $(INC) $(CHIP_INC) -o $@ test_rack.cpp $(RACK_SRC) chipemu.a
 
@@ -201,19 +233,23 @@ test_ctrlr: test_ctrlr.cpp ../libctrlr/src/ctrlr.cpp ../libctrlr/include/ctrlr/c
 
 clean:
 	rm -rf cells
-	rm -f test_cell test_cellui test_cellrack stardust_lpd_test sections.o alienator_test sections_al.o test_alienator_cell test_blast test_rack test_mididecode test_net test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive bench_additive test_schaltwerk test_spring test_hive test_mod test_mixer test_transport open303.a open303obj/*.o test_vacmod test_ctrlr lua.a luaobj/*.o test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip chipemu.a chipobj/*.o
+	rm -f test_cell test_cellui test_cellrack stardust_lpd_test sections.o alienator_test sections_al.o test_alienator_cell vacmod_test sections_vm.o test_vacmod_cell tube2k2m_test sections_tb.o test_2k2m_cell spring_test sections_sp.o bbd_test sections_bb.o test_spring_cell test_bbd test_blast test_rack test_mididecode test_net test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive bench_additive test_schaltwerk test_spring test_hive test_mod test_mixer test_transport open303.a open303obj/*.o test_vacmod test_ctrlr lua.a luaobj/*.o test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip chipemu.a chipobj/*.o
 
 .PHONY: test clean
 
 # the 2K2M compressor on the bench (prints its measurements)
-test_2k2m: test_2k2m.cpp ../src/Tube2k2m.cpp ../include/Tube2k2m.hpp
-	$(CXX) -O2 -g -std=c++17 -Wall -Wextra -Werror $(INC) -o $@ test_2k2m.cpp ../src/Tube2k2m.cpp
+test_2k2m: test_2k2m.cpp ../cells/tube2k2m/Tube2k2m.cpp ../cells/tube2k2m/Tube2k2m.hpp
+	$(CXX) -O2 -g -std=c++17 -Wall -Wextra -Werror $(INC) -I../cells/tube2k2m -o $@ test_2k2m.cpp ../cells/tube2k2m/Tube2k2m.cpp
 
 test_mididecode: test_mididecode.cpp ../src/MidiDecoder.cpp ../include/MidiMonitor.hpp
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_mididecode.cpp ../src/MidiDecoder.cpp
 
-test_spring: test_spring.cpp ../src/Spring.cpp ../include/Spring.hpp
-	$(CXX) -O2 -g -std=c++17 -Wall -Wextra -Werror $(INC) -o $@ test_spring.cpp ../src/Spring.cpp
+test_spring: test_spring.cpp ../cells/spring/Spring.cpp ../cells/spring/Spring.hpp
+	$(CXX) -O2 -g -std=c++17 -Wall -Wextra -Werror $(INC) -I../cells/spring -o $@ test_spring.cpp ../cells/spring/Spring.cpp
+
+# the bucket brigade on the bench
+test_bbd: test_bbd.cpp ../cells/bbd/BucketBrigade.cpp ../cells/bbd/BucketBrigade.hpp
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -I../cells/bbd -o $@ test_bbd.cpp ../cells/bbd/BucketBrigade.cpp
 
 test_hive: test_hive.cpp ../src/Hive.cpp ../include/Hive.hpp
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_hive.cpp ../src/Hive.cpp

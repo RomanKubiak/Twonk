@@ -9,7 +9,12 @@ when it fails. A cell that crashes, hangs or runs late costs a few dry blocks; i
 the core or takes it down.
 
 The cells: [stardust_lpd](cells/stardust_lpd.md), the STARDUST insert, and
-[alienator](cells/alienator.md), the ALIENATOR (a decimator with an LFO on the beat, its panel drawn whole in Lua).
+[alienator](cells/alienator.md), the ALIENATOR (a decimator with an LFO on the beat, its panel drawn whole in Lua), and
+[vacmod](cells/vacmod.md), the VACMOD (the tube ring modulator: LEFT the carrier, RIGHT or its APC
+the modulator, the APC played on MIDI), [tube2k2m](cells/tube2k2m.md), the 2K2M (the tube
+compressor, its sidechain another track), [spring](cells/spring.md), the SPRING (a spring reverb
+tank) and [bbd](cells/bbd.md), the BBD (a bucket-brigade delay). The core's own inserts
+(LADDER, EQ, COMP, DRIVE, REVERB) run inside it.
 
 | Part | Where |
 |---|---|
@@ -22,13 +27,14 @@ The cells: [stardust_lpd](cells/stardust_lpd.md), the STARDUST insert, and
 | The cells | `brain/cells/<name>/`, built to `build/aarch64/cells/<name>`, deployed to `~/twonk/cells/<name>` |
 | The catalog: every program in the cells folder asked what it is (`--describe`), by category | [brain/include/CellCatalog.hpp](../../brain/include/CellCatalog.hpp), [brain/src/CellCatalog.cpp](../../brain/src/CellCatalog.cpp) |
 | The cells' raw MIDI devices and device list (RtMidi, ALSA) | [brain/include/CellMidi.hpp](../../brain/include/CellMidi.hpp), [brain/src/CellMidi.cpp](../../brain/src/CellMidi.cpp) |
-| The tests, against the real stardust_lpd | [brain/test/test_cell.cpp](../../brain/test/test_cell.cpp) (the IPC), [brain/test/test_cellui.cpp](../../brain/test/test_cellui.cpp) (the panels), [brain/test/test_cellrack.cpp](../../brain/test/test_cellrack.cpp) (the slots), [brain/test/test_alienator_cell.cpp](../../brain/test/test_alienator_cell.cpp) (a second cell, its transport); `make test_cell test_cellui test_cellrack test_alienator_cell` in brain/test |
+| The tests, against the real stardust_lpd | [brain/test/test_cell.cpp](../../brain/test/test_cell.cpp) (the IPC), [brain/test/test_cellui.cpp](../../brain/test/test_cellui.cpp) (the panels), [brain/test/test_cellrack.cpp](../../brain/test/test_cellrack.cpp) (the slots), [brain/test/test_alienator_cell.cpp](../../brain/test/test_alienator_cell.cpp) (a second cell, its transport), [brain/test/test_vacmod_cell.cpp](../../brain/test/test_vacmod_cell.cpp) (a cell that takes MIDI), [brain/test/test_2k2m_cell.cpp](../../brain/test/test_2k2m_cell.cpp) (a cell that takes a sidechain), [brain/test/test_spring_cell.cpp](../../brain/test/test_spring_cell.cpp) (the SPRING and BBD cells); `make test_cell test_cellui test_cellrack test_alienator_cell test_vacmod_cell test_2k2m_cell test_spring_cell` in brain/test |
 
 ## A cell per slot
 
 `CellRack` watches every insert slot's type (it is told each slot's `.type` parameter when they
 are registered). When a slot's effect becomes a cell effect (CellRack's table: the insert type, its program and
-the key in its values' ids, `fx::stardust` -> stardust_lpd, "sd"; `fx::alienator` -> alienator, "al") it:
+the key in its values' ids, `fx::stardust` -> stardust_lpd, "sd"; `fx::alienator` -> alienator, "al"; `fx::vacmod` -> vacmod, "vm"; `fx::tube2k2m` -> tube2k2m, "tb";
+`fx::spring` -> spring, "sp"; `fx::bbd` -> bbd, "bb") it:
 
 1. reads the panel sections of the cell's program file (see Panels, below);
 2. starts the cell (a `CellHost`) and puts it where the audio thread finds it: an array of
@@ -46,6 +52,22 @@ When the slot's effect changes or is cleared, it takes the pointer away, retires
 destroys the host a second later, off the control thread, so no block can still be in it. CONFIG
 > CELLS lists the running cells (slot, program, pid, restarts, late or missed blocks, the delay) with RESTART, and
 under them the catalog (see "What a cell is", below).
+
+### In the loop editor
+
+The LOOP page's editor runs a loop (or a region of it) through an effect, heard live first and
+put in by APPLY FX. A cell can be that effect too (`LoopCell`, not the Stardust, whose units are
+hardware): it has a cell process of its own, apart from the slots, so the editor's choice never
+takes a slot's cell. Its knobs are the cell's own parameters, 0..1 over each value's range (an
+option's index), with the cell's texts; they are the editor's, not session values.
+
+- **Heard live:** the loop's block goes to the cell synchronously, waited for until half the
+  block's time (a longer looper block is cut into cell-sized pieces); a miss plays dry.
+- **APPLY FX:** a fresh cell with the same values, started for it (up to 5 s) and run over the
+  region in 256-frame blocks on the control thread, each waited for (up to 2 s). If it cannot
+  start, stops or misses a block, the loop is left as it was and the editor says why. A cell's
+  tail past the region (a reverb's) is not rendered.
+- The old effect's cell is let go on a thread of its own (a host waits for its process to leave).
 
 ## How it runs
 
@@ -95,8 +117,8 @@ kept in the prefs as `cells.pipelined`, the programs run a block behind):
 | **1 BLOCK DELAY** (pipelined) | one block, always (5.3 ms at 256 frames, 48 kHz) | the block comes back dry, still one block late (no jump), counted as LATE |
 
 **Waited for.** The core publishes the block and wakes the cell as below, then waits for the
-same block's `doneSeq`: about 20 µs spinning, then asleep on it (`FUTEX_WAIT`, the cell wakes it
-as it stamps the block), until a deadline: `CellRack::syncShare` (60%) of the block's time,
+same block's `doneSeq`, asleep on it (`FUTEX_WAIT`, the cell wakes it as it stamps the block; no
+spinning first, which cost the audio thread CPU and almost never caught a cell), until a deadline: `CellRack::syncShare` (60%) of the block's time,
 counted from the block's start (`fx::Timing::startNs`), shared by every cell waited for in that
 block. The rest of the block is the core's own. A crashed or frozen cell costs the deadline
 once, then dry blocks with no wait while it is down. Its transport is the block's own time (not
@@ -136,15 +158,30 @@ through once; `restartPipe` does the same and clears the cell's state (`laneRese
   its own parameters to the cell's by id ("bass.freq"), never by position, and binds again and
   sends every value each time a cell becomes ready (`CellHost::generation`).
 - **Texts.** The cell writes each parameter's text as it shows it ("104 Hz", "2.50:1") under a
-  sequence count; the core reads the text between two reads of the count. The panel shows these;
+  sequence count (`Processor::paramText`; one it leaves is an option's name, or the value with
+  two decimals); the core reads the text between two reads of the count. The panel shows these;
   while the cell is down it falls back to its own (option names, percentages, numbers).
 - **Meters.** The cell keeps each meter's reading since the core last took it: a level is the
   highest (it rests at 0), a gain the lowest (it rests at 1). The core reads them and bumps
   `meterTake`; the cell starts again from rest.
 - **MIDI.** A ring each way (256 events, one writer and one reader). The core's
   messages reach the cell's next block in order; the cell's go back the same way. Which kinds
-  a cell takes and sends it says in its descriptor (below); nothing in the core sends a track's
-  notes to a cell yet.
+  a cell takes and sends it says in its descriptor (below). What the MIDI hub sends its
+  **VACMOD** destination goes to every slot's cell that takes that kind (`CellRack::midiIn`, on
+  the hub's thread, the rings' one writer), at the start of its next block; each cell keeps the
+  channel it picks (the VACMOD's CHANNEL).
+
+## The sidechain (ABI 9)
+
+A cell may take four channels in (`cell::setAudio(d, 4, 2, 2, 1)`): 0-1 the slot's pair, 2-3
+a **sidechain**. For such a cell `CellRack` registers one more value of the slot's own when the
+cell is first ready, `<slot>.<key>.sc.track` ("SC TRACK": OFF, then every mixer track by
+`ChannelMixer::trackName`), kept in the session and retired with the cell like its values; the
+mixer's insert page shows it under the effect's type (`CellRack::Panel::sidechain`). Each block
+the hook reads the named track's signal (`fx::sidechainOf`: the mixer's tap of it before its
+fader, this block's, or the last one's if that track has not run yet) and passes it as
+`CellBlockOptions::sidechain`; `CellHost` copies it, mono, into `Block::in[2]` and `in[3]`, or
+silence for OFF and for a cell that takes two channels. The 2K2M is the first such cell.
 
 ## What a cell is: capabilities and the scan
 
@@ -218,13 +255,15 @@ with a cell in them, and their values by id ("MB THRESH", "LFO DEPTH"; `CellRack
 A route keeps the cell's index of the value (`mod.route.<n>.param`, 0..63), so a cell should
 keep its parameters' order across versions (add new ones at the end).
 
-Each block the slot takes each route's mean over the block (as most in-core effects do) and
+Each block the slot takes each route's mean over the block (as the in-core effects do) and
 sends it with the block (`Block::modMask`, `Block::mod`, in units of the value's range: depth
 x source; `fx::Slot::setMod` up to `fx::cellParams`). The cell adds it to the value as set,
 clamped to the range (an option: its count - 1, rounded), and hands the moved values to
 `Processor::setParams` for that block; the next block without it goes back to the set values.
 The texts stay the set values. So a cell gets one value per block (5.3 ms at 256 frames),
-in step with the audio; audio-rate modulation (a whole buffer per value) is not there.
+in step with the audio; audio-rate modulation (a whole buffer per value) is not there. A cell
+that needs a value smooth can glide it from block to block itself, as the BBD does its TIME
+([cells/bbd.md](cells/bbd.md)).
 
 ## Raw MIDI devices
 
@@ -343,6 +382,7 @@ the meters:
 | `radio` | a row of buttons, one per option, one lit | an option |
 | `button` | momentary: its last option (ON) while held, the first when let go | an option |
 | `toggle` | a switch: each tap moves to the next of its n positions | an option |
+| `combo` | a combo box: the option's name and an arrow; a tap drops every option down under it (above, near the screen's foot), a tap picks one (ABI 9) | an option with a few choices |
 
 An option asked for as a knob or slider is drawn as a list, and a button or switch given no
 names gets OFF and ON. A level meter fills from the bottom (-60..0 dB, red above 0), a gain

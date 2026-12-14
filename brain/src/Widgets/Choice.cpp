@@ -167,6 +167,70 @@ bool choice(const char* id, const char* title, int& index, int count, const Choi
     return index != before;
 }
 
+bool combo(const char* id, int& index, int count, const ChoiceName& name, ImVec2 size)
+{
+    ImGui::PushID(id);
+    const int before = index;
+    const ImVec2 a = ImGui::GetCursorScreenPos();
+    const ImVec2 b(a.x + size.x, a.y + size.y);
+    if (ImGui::InvisibleButton("box", size) && isTap() && count > 0)
+        ImGui::OpenPopup("drop");
+    const bool pressed = ImGui::IsItemActive();
+    const bool open = ImGui::IsPopupOpen("drop");
+    ImDrawList* d = ImGui::GetWindowDrawList();
+    const float r = Theme::px(detail::rounding);
+    if (pressed || open)
+        d->AddRectFilled(a, b, Theme::ink(Theme::touchedAlpha * 0.5f), r);
+    d->AddRect(a, b, Theme::ink(Theme::groupAlpha), r);
+    // the name, and the arrow at the right: down closed, up open
+    const float arrow = std::min(size.y * 0.28f, Theme::px(9.0f));
+    const float pad = Theme::px(8.0f);
+    const std::string label = count > 0 ? name(std::clamp(index, 0, count - 1)) : std::string();
+    textLeft(ImVec2(a.x + pad, a.y), ImVec2(b.x - 2.0f * arrow - pad, b.y), label.c_str(), ImGui::GetFontSize(), Theme::ink(Theme::textAlpha));
+    const ImVec2 c(b.x - pad - arrow, (a.y + b.y) * 0.5f);
+    if (open)
+        d->AddTriangleFilled(ImVec2(c.x - arrow, c.y + arrow * 0.5f), ImVec2(c.x + arrow, c.y + arrow * 0.5f), ImVec2(c.x, c.y - arrow * 0.5f),
+                             Theme::ink(Theme::textAlpha));
+    else
+        d->AddTriangleFilled(ImVec2(c.x - arrow, c.y - arrow * 0.5f), ImVec2(c.x + arrow, c.y - arrow * 0.5f), ImVec2(c.x, c.y + arrow * 0.5f),
+                             Theme::ink(Theme::textAlpha));
+
+    // the list: under the box, or above it when it would run off the bottom
+    const float rowH = std::max(size.y, Theme::px(34.0f));
+    const float gap = Theme::px(2.0f);
+    const float listH = static_cast<float>(count) * (rowH + gap) + gap;
+    const float screenH = ImGui::GetIO().DisplaySize.y;
+    const float y = b.y + listH <= screenH ? b.y : std::max(0.0f, a.y - listH);
+    ImGui::SetNextWindowPos(ImVec2(a.x, y));
+    ImGui::SetNextWindowSize(ImVec2(size.x, listH));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(gap, gap));
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0.0f, gap));
+    ImGui::PushStyleVar(ImGuiStyleVar_PopupBorderSize, 0.0f);
+    ImGui::PushStyleColor(ImGuiCol_PopupBg, IM_COL32(0, 0, 0, 0));   // no window behind them: only the options' own rounded boxes
+    if (ImGui::BeginPopup("drop", ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings |
+                                      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoTitleBar)) {
+        for (int i = 0; i < count; ++i) {
+            ImGui::PushID(i);
+            // each option a rounded box of its own: the page's colour under the button's tint, so
+            // what lies beneath does not show through, and an outline
+            const ImVec2 p0 = ImGui::GetCursorScreenPos(), p1(p0.x + size.x - 2.0f * gap, p0.y + rowH);
+            ImDrawList* pd = ImGui::GetWindowDrawList();
+            pd->AddRectFilled(p0, p1, Theme::background(), r);
+            pd->AddRect(p0, p1, Theme::ink(Theme::outlineAlpha), r);
+            if (button("o", name(i).c_str(), ImVec2(size.x - 2.0f * gap, rowH), i == index)) {
+                index = i;
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::PopID();
+        }
+        ImGui::EndPopup();
+    }
+    ImGui::PopStyleColor();
+    ImGui::PopStyleVar(3);
+    ImGui::PopID();
+    return index != before;
+}
+
 bool choiceRange(const char* id, const char* title, int& value, int lowest, int highest,
                  const char* format, ImVec2 size)
 {

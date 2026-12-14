@@ -49,6 +49,13 @@ void writeTexts(Instance& in, const Processor& p, const Descriptor& d, const flo
     std::atomic_thread_fence(std::memory_order_release);
     for (std::uint32_t i = 0; i < d.paramCount; ++i) {
         char t[textSize] = {};
+        const ParamInfo& info = d.params[i];   // the default text: an option's name, a value's number
+        if (info.kind == option && info.options > 0) {
+            const long o = std::clamp(std::lround(values[i]), 0L, static_cast<long>(info.options) - 1);
+            std::snprintf(t, sizeof t, "%s", info.optionNames[o]);
+        } else {
+            std::snprintf(t, sizeof t, "%.2f", static_cast<double>(values[i]));
+        }
         p.paramText(static_cast<int>(i), values[i], t, sizeof t);
         std::memcpy(in.text[i], t, sizeof t);
     }
@@ -159,10 +166,8 @@ void serve(Shared& shm, const Descriptor& d, int index, Processor& p, int priori
             p.reset();
 
         Io io{};
-        for (int c = 0; c < maxChannels; ++c) {
-            io.in[c] = b.in[c];
-            io.out[c] = b.out[c];
-        }
+        for (int c = 0; c < maxChannels; ++c) io.in[c] = b.in[c];
+        for (int c = 0; c < maxChannelsOut; ++c) io.out[c] = b.out[c];
         io.frames = std::min<std::uint32_t>(b.frames, static_cast<std::uint32_t>(maxFrames));
         io.midi = midi;
         io.midiCount = midiCount;
@@ -208,10 +213,7 @@ void* serveJob(void* arg)
 
 }  // namespace
 
-void Processor::paramText(int /*index*/, float value, char* out, std::size_t size) const
-{
-    std::snprintf(out, size, "%.2f", static_cast<double>(value));
-}
+void Processor::paramText(int /*index*/, float /*value*/, char* /*out*/, std::size_t /*size*/) const {}
 
 void addParam(Descriptor& d, const char* id, const char* label, const char* group, float min, float max, float def, Widget widget)
 {
@@ -265,7 +267,7 @@ void setCategory(Descriptor& d, const char* category) { copyName(d.category, siz
 void setAudio(Descriptor& d, unsigned in, unsigned out, unsigned pairsIn, unsigned pairsOut)
 {
     d.channelsIn = std::min<unsigned>(in, maxChannels);
-    d.channelsOut = std::min<unsigned>(out, maxChannels);
+    d.channelsOut = std::min<unsigned>(out, maxChannelsOut);
     d.pairsIn = std::min(pairsIn, d.channelsIn / 2);
     d.pairsOut = std::min(pairsOut, d.channelsOut / 2);
 }
@@ -398,7 +400,7 @@ int run(int argc, char** argv, const Spec& spec)
     spec.describe(d);
     d.instances = std::clamp<std::uint32_t>(d.instances, 1, static_cast<std::uint32_t>(maxInstances));
     d.channelsIn = std::min<std::uint32_t>(d.channelsIn, static_cast<std::uint32_t>(maxChannels));
-    d.channelsOut = std::min<std::uint32_t>(d.channelsOut, static_cast<std::uint32_t>(maxChannels));
+    d.channelsOut = std::min<std::uint32_t>(d.channelsOut, static_cast<std::uint32_t>(maxChannelsOut));
     d.rawMidiIn = std::min<std::uint32_t>(d.rawMidiIn, static_cast<std::uint32_t>(maxRawMidi));
     d.rawMidiOut = std::min<std::uint32_t>(d.rawMidiOut, static_cast<std::uint32_t>(maxRawMidi));
 

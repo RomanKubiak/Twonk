@@ -195,7 +195,7 @@ struct CellHost::Impl {
         std::memcpy(&d, &shm->desc, sizeof d);
         if (d.instances < 1 || d.instances > static_cast<std::uint32_t>(cell::maxInstances) || d.paramCount > static_cast<std::uint32_t>(cell::maxParams) ||
             d.meterCount > static_cast<std::uint32_t>(cell::maxMeters) || d.channelsIn > static_cast<std::uint32_t>(cell::maxChannels) ||
-            d.channelsOut > static_cast<std::uint32_t>(cell::maxChannels))
+            d.channelsOut > static_cast<std::uint32_t>(cell::maxChannelsOut))
             return false;
         d.name[cell::nameSize - 1] = 0;
         for (std::uint32_t i = 0; i < d.paramCount; ++i) {
@@ -512,6 +512,10 @@ bool CellHost::process(int instance, float* left, float* right, unsigned int fra
         cell::Block& b = lane.block[seq % cell::pipelineDepth];
         std::copy(pipe.cur[0].data(), pipe.cur[0].data() + frames, b.in[0]);
         std::copy(pipe.cur[1].data(), pipe.cur[1].data() + frames, b.in[1]);
+        for (int c = 2; c < cell::maxChannels; ++c) {   // the sidechain, this block's (ABI 9)
+            if (options.sidechain) std::copy(options.sidechain, options.sidechain + frames, b.in[c]);
+            else std::fill(b.in[c], b.in[c] + frames, 0.0f);
+        }
         b.transport = transport;
         if (b.transport.beatsPerBar == 0) b.transport.beatsPerBar = b.transport.beatUnit = 4;
         if (std::fabs(transport.beat - pipe.nextBeat) > 1e-6 + transport.beatsPerFrame)
@@ -529,13 +533,14 @@ bool CellHost::process(int instance, float* left, float* right, unsigned int fra
         sent = true;
     }
 
-    // synchronous: this block's output, waited for until the deadline (a few µs spinning first,
-    // then asleep on doneSeq, which the cell wakes); missed, the block goes out dry
+    // synchronous: this block's output, waited for until the deadline, asleep on doneSeq (the
+    // cell wakes it). No spinning first: a cell's round trip is ~150 µs, far longer than a
+    // spin could usefully last, and a spinning audio thread is CPU the rest of the core lacks.
+    // Missed, the block goes out dry
     if (sync) {
         bool back = false;
         if (sent) {
             cell::Block& b = lane.block[seq % cell::pipelineDepth];
-            const std::int64_t spinUntil = nowNs() + 20000;
             for (;;) {
                 const std::uint32_t done = b.doneSeq.load(std::memory_order_acquire);
                 if (done == seq) {
@@ -546,8 +551,6 @@ bool CellHost::process(int instance, float* left, float* right, unsigned int fra
                 const std::int64_t remain = options.deadlineNs - now;
                 if (remain <= 0)
                     break;
-                if (now < spinUntil)
-                    continue;
                 const timespec wait{static_cast<time_t>(remain / 1000000000), static_cast<long>(remain % 1000000000)};
                 cell::futexWait(b.doneSeq, done, &wait);
             }

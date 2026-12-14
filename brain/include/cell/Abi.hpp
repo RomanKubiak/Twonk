@@ -65,14 +65,15 @@
 namespace cell {
 
 constexpr std::uint32_t magic = 0x4C4C4543;   ///< "CELL"
-constexpr std::uint32_t abiVersion = 8;       ///< Bumped when this layout changes.
+constexpr std::uint32_t abiVersion = 9;       ///< Bumped when this layout changes.
 
 constexpr std::size_t cacheLine = 64;   ///< Cortex-A72, A76 and A55 alike.
 
 constexpr int maxInstances = 1;   ///< One effect per process; the core starts as many processes as slots use cells.
 constexpr int maxParams = 64;
 constexpr int maxMeters = 16;
-constexpr int maxChannels = 2;
+constexpr int maxChannels = 4;      ///< In: the slot's pair (0-1), and a sidechain pair (2-3) for a cell that asks for one.
+constexpr int maxChannelsOut = 2;   ///< Out: the slot's pair.
 constexpr int maxFrames = 2048;   ///< The longest block a slot carries; longer blocks pass dry.
 constexpr int pipelineDepth = 3;  ///< Slots per lane: the one the cell may still be on, the one the core reads, the one it writes.
 constexpr int maxOptions = 8;
@@ -98,8 +99,9 @@ enum Widget : std::uint32_t {
     radio = 3,    ///< A row of buttons, one per option, one lit.
     button = 4,   ///< Momentary: 1 (its last option) while held, 0 when let go.
     toggle = 5,   ///< A switch: each tap moves to the next of its positions (its options, two when it has none).
+    combo = 6,    ///< A combo box: the option's name; a tap drops all of them down under it (ABI 9).
 };
-constexpr std::uint32_t widgetCount = 6;
+constexpr std::uint32_t widgetCount = 7;
 
 /// @brief The kinds of MIDI message a cell takes (Descriptor::midiIn) or makes (midiOut), as bits.
 enum MidiKind : std::uint32_t {
@@ -149,7 +151,7 @@ struct MeterInfo {
 struct Descriptor {
     char name[nameSize];
     std::uint32_t instances;
-    std::uint32_t channelsIn, channelsOut;   ///< Up to @ref maxChannels each.
+    std::uint32_t channelsIn, channelsOut;   ///< Up to @ref maxChannels in, @ref maxChannelsOut out. In 2-3: the sidechain (see Block::in).
     std::uint32_t paramCount, meterCount;
     ParamInfo params[maxParams];
     MeterInfo meters[maxMeters];
@@ -206,8 +208,11 @@ struct Block {
     Transport transport;   ///< when the block is heard
     std::uint64_t modMask;   ///< Bit i: @c mod[i] holds an offset for this block.
     float mod[maxParams];    ///< The core's modulation of value i: added to it, in units of its range (max - min; an option's: its count - 1).
+    /// The slot's pair (0-1); and (ABI 9) the sidechain (2-3): the track the slot's SIDECHAIN
+    /// picks, its mono signal before its fader on both, silence for none. The core fills 2-3
+    /// whatever the cell asked for; a cell that takes them says channelsIn 4, pairsIn 2.
     alignas(cacheLine) float in[maxChannels][maxFrames];
-    alignas(cacheLine) float out[maxChannels][maxFrames];
+    alignas(cacheLine) float out[maxChannelsOut][maxFrames];
 };
 
 /// @brief An instance's audio: see the file's description.

@@ -66,12 +66,17 @@ public:
         CellUi::Host* host = nullptr;  ///< The slot as the panel reaches it.
         bool live = false;
         std::string event;             ///< The supervisor's last word, while it is not live.
+        /// The slot's SC TRACK (OFF, then every mixer track by name) for a cell that takes a
+        /// sidechain (Descriptor::channelsIn 4); null for one that does not.
+        Parameter* sidechain = nullptr;
     };
     /// @brief The panel of the cell in slot @p prefix ("track.2.fx1"); its ui is null when there is
     ///        no cell there or it has not been ready yet. Control thread.
     Panel panel(const std::string& prefix);
     /// @brief Whether insert type @p type (fx::) is a cell.
     static bool isCell(int type);
+    /// @brief The program of insert type @p type ("alienator"), null when it is not a cell.
+    static const char* program(int type);
 
     /// @brief One running cell, for CONFIG.
     struct Status {
@@ -99,6 +104,11 @@ public:
         virtual void forget(CellHost& host) = 0;
     };
     void setMidiService(MidiService* service) { midi = service; }   ///< Not owned. Control thread.
+
+    /// @brief A short MIDI message (status first, @p count bytes) for every running cell that
+    ///        takes its kind (Descriptor::midiIn), at the start of its next block; each cell
+    ///        picks its own channel. The MIDI hub's thread, only (each cell's ring has one writer).
+    void midiIn(const unsigned char* bytes, std::size_t count);
 
     /// @brief Share of a block's time by which a synchronous cell must be done, counted from the
     ///        block's start (the rest is the core's).
@@ -147,6 +157,7 @@ private:
         std::vector<int> bound;        ///< Our index -> the cell's, -1 unbound.
         unsigned int boundGeneration = 0;
         std::vector<float> meters;     ///< The latest readings, by the cell's index.
+        Parameter* sidechain = nullptr;   ///< "<prefix>.<key>.sc.track", for a cell that takes a sidechain.
         std::unique_ptr<CellUi> ui;
         std::unique_ptr<Host> uiHost;
         std::string paramId(int index) const { return prefix + "." + key + "." + ids[static_cast<std::size_t>(index)]; }
@@ -166,6 +177,8 @@ private:
     std::vector<SlotInfo> slots;
     std::map<int, Cell> cells;   ///< By slot. Control thread only.
     std::array<std::atomic<CellHost*>, ChannelMixer::slotCount> bySlot{};   ///< The audio thread's view.
+    std::array<std::atomic<std::uint32_t>, ChannelMixer::slotCount> midiKinds{};   ///< What each slot's cell takes (cell::MidiKind), for midiIn.
+    std::array<std::atomic<int>, ChannelMixer::slotCount> sidechainTrack{};   ///< Each slot's sidechain, the mixer's track; -1 none.
     std::vector<std::pair<std::chrono::steady_clock::time_point, std::unique_ptr<CellHost>>> stopping;
     bool warnedFull = false;
     std::set<std::string> pipelinedPrograms;   ///< Run a block behind; the rest are waited for.

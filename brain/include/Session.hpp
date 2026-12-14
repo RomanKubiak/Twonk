@@ -84,7 +84,7 @@ private:
     std::string captureCore() const;  ///< @brief Everything except the visualizer routing.
     /// @brief An older file's mixer numbers (from before the pool grew to 96 tracks - @p pooled - or
     ///        before the twonk mixer's tracks) in today's:
-    ///        the mod routes' effect slots and VACMOD's and the 2K2M's TRACK.
+    ///        the mod routes' effect slots.
     void growMixer(bool pooled, int oldMixerTracks, bool pifMissing);
     std::string captureVideo();       ///< @brief The visualizer routing as `v` lines.
 

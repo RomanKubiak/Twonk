@@ -678,16 +678,4 @@ void Session::growMixer(bool pooled, int oldMixerTracks, bool pifMissing)
         if (id.rfind("mod.route.", 0) == 0 && id.size() > 5 && id.compare(id.size() - 5, 5, ".slot") == 0 && param.intValue() >= 0)
             setIfChanged(param, static_cast<float>(grownSlot(param.intValue(), pooled, oldMixerTracks, pifMissing)));
     }
-    // VACMOD's and the 2K2M's TRACK (their P12): a share of the list of every mixer track, which
-    // is longer now - the same track at its new number, at its place in the longer list
-    for (int i = 0; i < params.count(); ++i) {
-        const Parameter& type = params.at(i);
-        if (type.role() != ParamRole::fxType || (type.intValue() != fx::vacmod && type.intValue() != fx::tube2k2m)) continue;
-        const std::string& id = type.id();
-        if (id.size() < 5 || id.compare(id.size() - 5, 5, ".type") != 0) continue;
-        Parameter* track = params.find(id.substr(0, id.size() - 5) + ".p12");
-        if (!track) continue;
-        const int old = std::clamp(static_cast<int>(std::lround(track->value() * static_cast<float>(oldMixerTracks - 1))), 0, oldMixerTracks - 1);
-        setIfChanged(*track, static_cast<float>(grownTrack(old, pooled, pifMissing)) / static_cast<float>(ChannelMixer::trackCount - 1));
-    }
 }

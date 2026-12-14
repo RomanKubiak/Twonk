@@ -17,7 +17,7 @@ namespace cell {
 /// @brief A block's audio and MIDI, as a @ref Processor sees it.
 struct Io {
     const float* in[maxChannels];
-    float* out[maxChannels];
+    float* out[maxChannelsOut];
     unsigned int frames;
     const MidiEvent* midi;     ///< What the core sent since the last block, in order.
     unsigned int midiCount;
@@ -50,7 +50,8 @@ public:
     virtual void process(const Io& io) = 0;
     /// @brief The meters since the last call (the descriptor's order), then back to rest.
     virtual void readMeters(float* /*values*/, int /*count*/) {}
-    /// @brief Parameter @p index's value as the cell shows it ("104.00 Hz").
+    /// @brief Parameter @p index's value as the cell shows it ("104.00 Hz"). @p out comes holding
+    ///        the default, which this one leaves: an option's name, or the value with two decimals.
     virtual void paramText(int index, float value, char* out, std::size_t size) const;
 };
 

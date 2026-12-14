@@ -47,6 +47,17 @@ int choiceStep();
 bool choiceRange(const char* id, const char* title, int& value, int lowest, int highest,
                  const char* format, ImVec2 size);
 
+/// @brief A combo box: the chosen option's name with an arrow; a tap drops the options down
+///        under it (above, when they would run off the screen), a tap on one picks it and
+///        closes the list, a tap anywhere else closes it. For a few options (all of them show).
+/// @param id    ImGui id, unique in the current id scope.
+/// @param index The selected option; changed by a pick.
+/// @param count How many options there are.
+/// @param name  Names an option.
+/// @param size  Size of the closed box (each row of the list is as tall, at least 34 px).
+/// @return @c true when @p index changed this frame.
+bool combo(const char* id, int& index, int count, const ChoiceName& name, ImVec2 size);
+
 /// @brief Draw the list window if a @ref choice opened it. Call once per frame, last.
 /// @param pos  Top-left of the area the window covers.
 /// @param size Size of that area.

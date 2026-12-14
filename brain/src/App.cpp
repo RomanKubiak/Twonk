@@ -367,11 +367,6 @@ bool App::init()
     }
     SDL_free(packsBase);
     midiHub.refreshDevices();   // the devices' names, for the MIDI OUT parameters' lists
-    {   // VACMOD's TRACK list: every mixer track by name
-        std::vector<std::string> names;
-        for (int t = 0; t < ChannelMixer::trackCount; ++t) names.push_back(ChannelMixer::trackName(t));
-        fx::setTrackNames(names);
-    }
     registerParameters();
     if (const char* steps = std::getenv("TWONK_DRUM_TABS"))   // kit tabs and asks, for screenshots
         x0xView.script(steps);
@@ -494,6 +489,7 @@ void App::shutdown()
 
     autosave();
     sessionStore.stop();  // finishes every queued write
+    midiHub.setInternal(MidiHub::vacmodOut, nullptr);   // the hub outlives cellRack: no more MIDI into it
     network.reset();      // the stream ended, the taps off the engine
     engine.stop();
     closeSecondScreen();
@@ -2964,13 +2960,9 @@ void App::attachSettings()
     };
     hooks.midiDestinationsChanged = [this] { midiHub.reconnect(); };
     hooks.midiDevicesChanged = [this] { refreshMidiDevices(); };
-    // VACMOD: notes play the APC of every VACMOD insert on their channel
-    midiHub.setInternal(MidiHub::vacmodOut, [](const unsigned char* bytes, std::size_t count) {
-        if (count < 3) return;
-        const int status = bytes[0] & 0xf0, channel = bytes[0] & 0x0f;
-        if (status == 0x90) fx::vacmodNote(channel, bytes[1], bytes[2]);
-        else if (status == 0x80) fx::vacmodNote(channel, bytes[1], 0);
-    });
+    // VACMOD: what is sent there goes to every insert cell that takes MIDI (the VACMODs' APC:
+    // notes, bend, the mod wheel), each on the channel it picks
+    midiHub.setInternal(MidiHub::vacmodOut, [this](const unsigned char* bytes, std::size_t count) { cellRack.midiIn(bytes, count); });
     // SCHALTWERK: what is sent there feeds its effects (the arpeggiator, record step, transpose...)
     midiHub.setInternal(MidiHub::schaltwerkIn, [this](const unsigned char* bytes, std::size_t count) {
         if (count >= 2) schaltwerk.midiIn(bytes[0], bytes[1], count >= 3 ? bytes[2] : 0);

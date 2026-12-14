@@ -72,6 +72,7 @@ private:
     std::shared_ptr<LoopInsert> preview;   ///< it, as the loop plays through it
     int previewType = -1;
     Looper::LoopPtr previewLoop;      ///< the loop it is on
+    std::string fxMessage;            ///< why the last APPLY FX of a cell did not happen
     /// @brief The editor's effect on @p cur (null: on nothing), made again when either changes.
     void updatePreview(const Looper::LoopPtr& cur);
     // in time with the transport

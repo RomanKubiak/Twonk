@@ -27,7 +27,9 @@ struct Program {
     const char* program;
     const char* key;
 };
-constexpr Program programs[] = {{fx::stardust, "stardust_lpd", "sd"}, {fx::alienator, "alienator", "al"}};
+constexpr Program programs[] = {{fx::stardust, "stardust_lpd", "sd"}, {fx::alienator, "alienator", "al"}, {fx::vacmod, "vacmod", "vm"},
+                               {fx::tube2k2m, "tube2k2m", "tb"},
+                               {fx::spring, "spring", "sp"}, {fx::bbd, "bbd", "bb"}};
 
 const Program* programOf(int type)
 {
@@ -42,6 +44,8 @@ const Program* programOf(int type)
 CellRack::CellRack(Parameters& p) : params(p)
 {
     for (auto& h : bySlot) h.store(nullptr, std::memory_order_relaxed);
+    for (auto& k : midiKinds) k.store(0, std::memory_order_relaxed);
+    for (auto& t : sidechainTrack) t.store(-1, std::memory_order_relaxed);
     fx::setExternal(&CellRack::hook, this);
 }
 
@@ -62,6 +66,41 @@ void CellRack::addSlot(int slot, const std::string& prefix, Parameter* type)
 }
 
 bool CellRack::isCell(int type) { return programOf(type) != nullptr; }
+
+void CellRack::midiIn(const unsigned char* bytes, std::size_t count)
+{
+    if (count == 0 || bytes[0] < 0x80 || count > 3)
+        return;   // the rings carry short messages
+    const unsigned char status = bytes[0];
+    std::uint32_t kind = 0;
+    switch (status & 0xF0) {
+    case 0x80:
+    case 0x90: kind = cell::midiNote; break;
+    case 0xA0: kind = cell::midiPolyPressure; break;
+    case 0xB0: kind = cell::midiControl; break;
+    case 0xC0: kind = cell::midiProgram; break;
+    case 0xD0: kind = cell::midiChannelPressure; break;
+    case 0xE0: kind = cell::midiPitchBend; break;
+    default: kind = status == 0xF8 || status == 0xFA || status == 0xFB || status == 0xFC || status == 0xF2 ? cell::midiClock : 0u; break;
+    }
+    if (kind == 0)
+        return;
+    cell::MidiEvent e{};
+    e.frame = 0;
+    for (std::size_t i = 0; i < count; ++i) e.bytes[i] = bytes[i];
+    for (std::size_t s = 0; s < bySlot.size(); ++s) {
+        if ((midiKinds[s].load(std::memory_order_relaxed) & kind) == 0)
+            continue;
+        if (CellHost* host = bySlot[s].load(std::memory_order_acquire))   // a host outlives its slot by a second
+            host->sendMidi(0, e);
+    }
+}
+
+const char* CellRack::program(int type)
+{
+    const Program* p = programOf(type);
+    return p ? p->program : nullptr;
+}
 
 void CellRack::attach(const SlotInfo& s, int type)
 {
@@ -95,11 +134,15 @@ void CellRack::detach(int slot)
     const auto it = cells.find(slot);
     if (it == cells.end())
         return;
+    midiKinds[static_cast<std::size_t>(slot)].store(0, std::memory_order_relaxed);
+    sidechainTrack[static_cast<std::size_t>(slot)].store(-1, std::memory_order_relaxed);
     bySlot[static_cast<std::size_t>(slot)].store(nullptr, std::memory_order_release);
     Cell& c = it->second;
     if (midi)
         midi->forget(*c.host);
     for (std::size_t i = 0; i < c.ids.size(); ++i) params.retire(c.paramId(static_cast<int>(i)));
+    if (c.sidechain)
+        params.retire(c.sidechain->id());
     stopping.emplace_back(std::chrono::steady_clock::now(), std::move(c.host));
     cells.erase(it);
     warnedFull = false;
@@ -137,6 +180,15 @@ void CellRack::bind(int slot, Cell& c)
     }
     c.desc = d;
     c.registered = true;
+    midiKinds[static_cast<std::size_t>(slot)].store(d.midiIn, std::memory_order_relaxed);
+    // a cell that takes a sidechain (inputs 2-3): which track feeds it, a value of the slot's own
+    // that the session keeps like the cell's (OFF: silence)
+    if (d.channelsIn >= 4 && !c.sidechain) {
+        std::vector<std::string> names{"OFF"};
+        for (int t = 0; t < ChannelMixer::trackCount; ++t) names.push_back(ChannelMixer::trackName(t));
+        c.sidechain = &params.add(c.prefix + "." + c.key + ".sc.track", "SC TRACK", ParamKind::option, 0,
+                                  static_cast<float>(ChannelMixer::trackCount), 1, 0, ParamRole::none, slot, names);
+    }
     c.meters.assign(d.meterCount, 0.0f);
     for (std::uint32_t m = 0; m < d.meterCount; ++m) c.meters[m] = d.meters[m].kind == cell::gain ? 1.0f : 0.0f;
 
@@ -184,6 +236,8 @@ void CellRack::poll(unsigned int engineRate)
         }
         if (c.ui)
             c.ui->tick();
+        sidechainTrack[static_cast<std::size_t>(slot)].store(c.sidechain && !c.sidechain->retired() ? c.sidechain->intValue() - 1 : -1,
+                                                             std::memory_order_relaxed);
     }
 
     // stopped cells: destroyed once no block can be in them, on a thread of their own (a host
@@ -221,6 +275,7 @@ CellRack::Panel CellRack::panel(const std::string& prefix)
             p.ui = c.ui.get();
             p.host = c.uiHost.get();
             p.live = c.host->live();
+            p.sidechain = c.sidechain;
             if (!p.live)
                 p.event = c.host->lastEvent();
             break;
@@ -387,6 +442,9 @@ bool CellRack::hook(void* context, int slot, float* left, float* right, unsigned
     CellHost::BlockOptions options;
     options.mod = mod;
     options.modMask = mod ? modMask : 0u;
+    const int sc = rack->sidechainTrack[static_cast<std::size_t>(slot)].load(std::memory_order_relaxed);
+    if (sc >= 0)
+        options.sidechain = fx::sidechainOf(sc);   // before its fader, this block's (or the last)
     if (sync) {   // done by syncShare of the block's time, counted from its start
         const double rate = rack->engineRate.load(std::memory_order_relaxed);
         const double seconds = (rate > 0.0 ? frames / rate : frames / 48000.0) * syncShare;

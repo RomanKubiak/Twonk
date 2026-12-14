@@ -52,6 +52,7 @@ float unitsOf(const CellUi& ui, const ctrlr::Control& c)
     switch (ui.widgetOf(c.index, c.widget)) {
     case cell::slider: return 1.5f;
     case cell::list: return 1.6f;
+    case cell::combo: return 1.6f;
     case cell::radio: {
         const cell::ParamInfo& p = ui.descriptor().params[std::max(c.index, 0)];
         return std::max(1.5f, 0.55f * static_cast<float>(p.options));
@@ -107,6 +108,17 @@ struct Drawer {
             if (p.options > 0 &&
                 widgets::choice("l", name.c_str(), chosen, static_cast<int>(p.options), [info](int o) { return std::string(info->optionNames[o]); },
                                 ImVec2(size.x, h)))
+                host.setValue(index, static_cast<float>(chosen));
+            break;
+        }
+        case cell::combo: {
+            widgets::textLeft(a, ImVec2(b.x, a.y + labelH), name.c_str(), Theme::px(11.0f), Theme::ink(Theme::labelAlpha));
+            int chosen = static_cast<int>(std::lround(v));
+            const float h = std::min(Theme::px(40.0f), size.y - labelH);
+            ImGui::SetCursorScreenPos(ImVec2(a.x, a.y + labelH));
+            const cell::ParamInfo* info = &p;
+            if (p.options > 0 &&
+                widgets::combo("c", chosen, static_cast<int>(p.options), [info](int o) { return std::string(info->optionNames[o]); }, ImVec2(size.x, h)))
                 host.setValue(index, static_cast<float>(chosen));
             break;
         }

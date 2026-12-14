@@ -25,11 +25,11 @@
 ///    through the same low-pass.
 ///  - SHAKE: rising past half way kicks the tank, as knocking a real one does.
 ///
-/// About 300 KB a unit, made the first time a slot is given one. The cost falls with DAMP:
+/// About 300 KB a unit, one in each spring cell. The cost falls with DAMP:
 /// at the default (4.5 kHz, a quarter rate) about a percent of a Pi 4 core.
 namespace spring {
 
-/// @brief The panel, each 0..1 (the slot's values).
+/// @brief The panel, each 0..1 (the cell's values, main.cpp).
 enum Param { length, decay, damp, shape, scatter, chaos, tone, width, drive, predelay, mix, shake, paramCount };
 
 float lengthSeconds(float v);    ///< 20 .. 200 ms
@@ -48,7 +48,7 @@ public:
     /// @brief Allocate for @p rate. Not on the audio thread.
     void prepare(float rate);
     void reset();   ///< @brief Silence. Audio thread.
-    /// @brief Add the reverb to a stereo block, in place, with the slot's values.
+    /// @brief Add the reverb to a stereo block, in place, with the panel's values.
     void process(float* left, float* right, unsigned int frames, const float* values);
     int divider() const { return div; }   ///< @brief The loop's rate divider now (for the bench).
 

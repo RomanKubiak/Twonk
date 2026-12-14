@@ -5,7 +5,7 @@
 /// @file Tube2k2m.hpp
 /// @brief The 2K2M drum compressor (../../2k2m, 2k2m_fixed.net and FIXED.md) as a circuit
 ///        simulation: a variable-mu compressor on the Soviet 2K2M remote-cutoff pentode, run in
-///        real time as the mixer's 2K2M insert and, with its @ref k2m::Circuit constants, as a
+///        real time as the 2K2M cell (main.cpp) and, with its @ref k2m::Circuit constants, as a
 ///        bench to test the design on.
 ///
 /// Stage by stage, every sample:

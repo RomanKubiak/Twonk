@@ -30,7 +30,7 @@ public:
     /// @brief The MIDI devices of CONFIG > MIDI: each output enabled there has a slot, its own
     ///        destination number from @ref device0, kept for good so a session's MIDI OUT stays put.
     static constexpr int maxDevices = 16;
-    /// @brief The VACMOD inserts' APC: notes to it play every VACMOD on their channel (internal).
+    /// @brief The insert cells that take MIDI (the VACMODs' APC), each on its own channel (internal).
     static constexpr int vacmodOut = device0 + maxDevices;
     /// @brief The drone synths: channel 1 plays drone 1, channel 2 drone 2 (internal).
     static constexpr int droneOut = vacmodOut + 1;

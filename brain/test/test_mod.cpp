@@ -118,15 +118,27 @@ int main()
        ModEngine::travel(ModEngine::step, 0.0f, 0.01f) == 1.0f && ModEngine::travel(ModEngine::hold, 0.0f, 0.99f) == 0.0f);
     // --- a route moves an effect's value: the ladder's cutoff, its mean over the block
     {
-        fx::Slot slot;
-        slot.setSampleRate(static_cast<float>(rate));
-        slot.setType(fx::bbd);
-        std::vector<float> l(block, 0.0f), r(block, 0.0f), mod(block, 1.0f);
-        slot.setMod(0, 0.5f, mod.data());   // TIME up by half its range, sample by sample
-        slot.process(l.data(), r.data(), block);
-        bool finite = true;
-        for (float v : l) finite = finite && std::isfinite(v);
-        ck("an effect takes a route's modulation (BBD TIME, audio rate)", finite);
+        const auto level = [&](float depth) {
+            fx::Slot slot;
+            slot.setSampleRate(static_cast<float>(rate));
+            slot.setType(fx::ladder);
+            const fx::TypeInfo& info = fx::typeInfo(fx::ladder);   // a fresh slot's values are 0: MIX dry
+            for (int v = 0; v < info.paramCount; ++v) slot.setParam(v, info.params[static_cast<std::size_t>(v)].def);
+            std::vector<float> mod(block, 1.0f);
+            double sum = 0.0;
+            for (unsigned b = 0; b < 40; ++b) {
+                std::vector<float> l(block), r(block);
+                for (unsigned i = 0; i < block; ++i)
+                    l[i] = r[i] = 0.3f * std::sin(6.2831853f * 5000.0f * static_cast<float>(b * block + i) / static_cast<float>(rate));
+                slot.setMod(1, depth, mod.data());   // CUTOFF moved by depth (1: the source's mean)
+                slot.process(l.data(), r.data(), block);
+                if (b >= 20)
+                    for (float v : l) sum += static_cast<double>(v) * v;
+            }
+            return sum;
+        };
+        const double open = level(0.0f), closed = level(-0.6f);
+        ck("an effect takes a route's modulation (the ladder's CUTOFF down: 5 kHz quieter)", closed < open * 0.25);
     }
     std::printf(fails ? "\n%d FAILED\n" : "\nall passed\n", fails);
     return fails ? 1 : 0;
