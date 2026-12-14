@@ -25,8 +25,9 @@ brain/build.sh install-service atom@twonk   # start the app at boot (twonk.servi
 ```
 
 - Cells, plugins that run as processes of their own: [brain/cells.md](brain/cells.md); the first is stardust_lpd, the STARDUST insert.
-- Code style: [docs/STYLE_STATE.md](STYLE_STATE.md). Dear ImGui is a submodule at `brain/third_party/imgui`, pinned to v1.92.9.
+- Code style: [scripture/STYLE_STATE.md](STYLE_STATE.md). Dear ImGui is a submodule at `brain/third_party/imgui`, pinned to v1.92.9.
 - First view is the x0x step sequencer: transport bar on top, global position row, hexagon steps (16 per page), track headers that slide open the track properties, view menu at the bottom.
+- Screenshots of the running app: write `<VIEW> [<tab>]` (a view's menu name; the tab a number, for CONFIG and MXR), `MIXER FX MIX` or `MIXER FX <track>` (opens that mixer effects page and leaves it open) or `SMALL` (the second screen) to `~/twonk/screenshot.request` on the core; the app writes `~/twonk/screen.bmp`.
 - Options: `--fullscreen`, `--size WxH`, `--play`, `--expand N`, `--view NAME`, `--screenshot FILE.bmp --frames N`, `--debug-input`.
 - **MIDI controllers** (`brain/src/LivePlay.cpp`): any connected input that sends notes plays the instrument on screen. Pitch bend, the mod wheel and the other controllers go there too. The keys it holds light up on the keyboard shown, and its bend and mod move the wheels on screen. Every page uses the same keyboard (`brain/src/Widgets/Keyboard.cpp`, the Evolver look). Every keyboard plays C0 to G9; < > at its ends move it an octave. CONFIG > UI > NOTE NAMES puts a name on every key.
   - Where the notes go: the ACID page's 303 or Pro-One (the one last touched), its MC-202 or Wasp, the CHIP slot shown, the DRONE page's drone, SWARM or PARTIALS, the odyssey voice being edited (or the first 1601 row's engine), the CTRLR instance shown. Pages without an instrument (MIX, LOOP...) leave the last one playing. A note's end goes where its start went.
@@ -53,7 +54,7 @@ limbs/odyssey/build.sh                  # Release build -> build/odyssey.uf2
 limbs/odyssey/flash.sh atom@twonk   # flash the board attached to the core
 ```
 
-- Waveshare Core2350B (RP2350B + 8 MB PSRAM), audio out over I2S to a PCM5102; all control arrives over USB from the core (`brain/`). See [docs/limbs/odyssey.md](limbs/odyssey.md).
+- Waveshare Core2350B (RP2350B + 8 MB PSRAM), audio out over I2S to a PCM5102; all control arrives over USB from the core (`brain/`). See [scripture/limbs/odyssey.md](limbs/odyssey.md).
 - The board appears as a USB-MIDI port (`odyssey synth`) plus a vendor bulk interface for audio-rate modulation, and a picotool reset interface so it can be reflashed over USB without the BOOTSEL button.
 
 ## limbs/teensy/ — Teensy 4.0 sound engine (Arduino framework)

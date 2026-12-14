@@ -70,7 +70,7 @@ public:
     void draw(ImVec2 pos, ImVec2 size) override;
 
 private:
-    enum class Tab { audio, midi, control, locations, ui, mod, network };
+    enum class Tab { audio, midi, control, locations, ui, mod, network, cells };
     View* modView = nullptr;   ///< See @ref setModView.
     class Network* network = nullptr;   ///< See @ref setNetwork.
     class CellRack* cells = nullptr;   ///< See @ref setCells.
@@ -85,6 +85,7 @@ private:
     void drawGpio(ImVec2 pos, ImVec2 size);
     void drawLocations(ImVec2 pos, float width);
     void drawUi(ImVec2 pos, float width);
+    float drawCells(ImVec2 pos, float width);   ///< @brief CELLS: the running ones and the catalog; returns the bottom.
 
     /// @brief One labelled row with a list choice; @return @c true when the pick changed.
     bool row(ImVec2& at, float width, const char* label, const char* title, int& index,

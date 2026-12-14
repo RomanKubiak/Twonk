@@ -132,7 +132,7 @@ void usb_serial_configure(void)
 
 static void rx_queue_transfer(int i)
 {
-	// twonk: every interrupt, not the USB one alone (../../docs/brain/mixer/usbaudio.md)
+	// twonk: every interrupt, not the USB one alone (../../scripture/brain/mixer/usbaudio.md)
 	uint32_t primask;
 	__asm__ volatile("mrs %0, primask" : "=r" (primask));
 	__disable_irq();
@@ -190,7 +190,7 @@ int usb_serial_read(void *buffer, uint32_t size)
 	uint8_t *p = (uint8_t *)buffer;
 	uint32_t count=0;
 
-	// twonk: every interrupt, not the USB one alone (../../docs/brain/mixer/usbaudio.md)
+	// twonk: every interrupt, not the USB one alone (../../scripture/brain/mixer/usbaudio.md)
 	uint32_t primask;
 	__asm__ volatile("mrs %0, primask" : "=r" (primask));
 	__disable_irq();

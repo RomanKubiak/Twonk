@@ -11,7 +11,7 @@ and the boards and panels it is built from.
 | [limbs/](limbs/) | The microcontroller modules and outboard: Evolver, odyssey, prophet, mangler, XIAO synth, the Teensy sound engine |
 | [body/](body/) | Hardware: the KiCad boards ([body/hardware/](body/hardware/)) and the front panel ([body/frontpanel/](body/frontpanel/)) |
 | [food/](food/) | Inputs the code is generated from or loads: the machines' ROMs, SysEx banks, kit archives |
-| [docs/](docs/) | All documentation: [docs/README.md](docs/README.md) is the index |
+| [scripture/](scripture/) | All documentation: [scripture/README.md](scripture/README.md) is the index |
 
 After cloning: `git submodule update --init --recursive`. How each part builds:
-[docs/codebases.md](docs/codebases.md).
+[scripture/codebases.md](scripture/codebases.md).

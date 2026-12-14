@@ -1,4 +1,4 @@
-/* A cell's panel, carried in its program file (docs/brain/cells.md, "Panels"):
+/* A cell's panel, carried in its program file (scripture/brain/cells.md, "Panels"):
  *   .twonk.ui   a ctrlr6 panel as JSON (CELL_UI_JSON names the file)
  *   .twonk.lua  its Lua (CELL_UI_LUA)
  * Sections that are not loaded: the core reads them from the file, the cell never maps them.

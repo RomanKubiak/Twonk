@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The core's own operating system: a Buildroot image for the Raspberry Pi 4 with twonk on it.
-# It boots from an SD card or a USB SSD: the same image serves both (see ../../docs/brain/sd.md).
+# It boots from an SD card or a USB SSD: the same image serves both (see ../../scripture/brain/sd.md).
 #
 #   ./sd.sh                  build -> images/twonk-core-sdcard.img(.xz)
 #   ./sd.sh menuconfig       any Buildroot target: menuconfig, linux-menuconfig, twonk-rebuild ...

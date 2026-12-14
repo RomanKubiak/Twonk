@@ -17,7 +17,7 @@
 #include <string>
 
 /// @file CellPanelView.cpp
-/// @brief A cell's panel on the screen; see CellPanelView.hpp and docs/brain/cells.md.
+/// @brief A cell's panel on the screen; see CellPanelView.hpp and scripture/brain/cells.md.
 
 namespace cellpanel {
 

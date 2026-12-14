@@ -8,7 +8,8 @@ The core gives a cell audio, parameter values and MIDI through shared memory, an
 when it fails. A cell that crashes, hangs or runs late costs a few dry blocks; it never stalls
 the core or takes it down.
 
-The first cell is [stardust_lpd](cells/stardust_lpd.md), the STARDUST insert.
+The cells: [stardust_lpd](cells/stardust_lpd.md), the STARDUST insert, and
+[alienator](cells/alienator.md), the ALIENATOR (a decimator with an LFO on the beat, its panel drawn whole in Lua).
 
 | Part | Where |
 |---|---|
@@ -19,15 +20,17 @@ The first cell is [stardust_lpd](cells/stardust_lpd.md), the STARDUST insert.
 | A cell's panel: its sections read, its JSON and Lua, the made panel | [brain/include/CellUi.hpp](../../brain/include/CellUi.hpp), [brain/src/CellUi.cpp](../../brain/src/CellUi.cpp) |
 | ... drawn on the mixer page | [brain/include/CellPanelView.hpp](../../brain/include/CellPanelView.hpp), [brain/src/CellPanelView.cpp](../../brain/src/CellPanelView.cpp) |
 | The cells | `brain/cells/<name>/`, built to `build/aarch64/cells/<name>`, deployed to `~/twonk/cells/<name>` |
-| The tests, against the real stardust_lpd | [brain/test/test_cell.cpp](../../brain/test/test_cell.cpp) (the IPC), [brain/test/test_cellui.cpp](../../brain/test/test_cellui.cpp) (the panels), [brain/test/test_cellrack.cpp](../../brain/test/test_cellrack.cpp) (the slots); `make test_cell test_cellui test_cellrack` in brain/test |
+| The catalog: every program in the cells folder asked what it is (`--describe`), by category | [brain/include/CellCatalog.hpp](../../brain/include/CellCatalog.hpp), [brain/src/CellCatalog.cpp](../../brain/src/CellCatalog.cpp) |
+| The cells' raw MIDI devices and device list (RtMidi, ALSA) | [brain/include/CellMidi.hpp](../../brain/include/CellMidi.hpp), [brain/src/CellMidi.cpp](../../brain/src/CellMidi.cpp) |
+| The tests, against the real stardust_lpd | [brain/test/test_cell.cpp](../../brain/test/test_cell.cpp) (the IPC), [brain/test/test_cellui.cpp](../../brain/test/test_cellui.cpp) (the panels), [brain/test/test_cellrack.cpp](../../brain/test/test_cellrack.cpp) (the slots), [brain/test/test_alienator_cell.cpp](../../brain/test/test_alienator_cell.cpp) (a second cell, its transport); `make test_cell test_cellui test_cellrack test_alienator_cell` in brain/test |
 
 ## A cell per slot
 
 `CellRack` watches every insert slot's type (it is told each slot's `.type` parameter when they
 are registered). When a slot's effect becomes a cell effect (CellRack's table: the insert type, its program and
-the key in its values' ids, `fx::stardust` -> stardust_lpd, "sd") it:
+the key in its values' ids, `fx::stardust` -> stardust_lpd, "sd"; `fx::alienator` -> alienator, "al") it:
 
-1. reads the panel sections of the cell's program file (see [Panels](#panels));
+1. reads the panel sections of the cell's program file (see Panels, below);
 2. starts the cell (a `CellHost`) and puts it where the audio thread finds it: an array of
    atomic pointers by the mixer's slot index (`fx::Slot::setIndex`), one acquire load a block;
 3. when the cell is first ready, registers the slot's cell values from what the cell describes,
@@ -41,7 +44,8 @@ The core keeps no list of a cell's parameters: what the cell says is what the sl
 
 When the slot's effect changes or is cleared, it takes the pointer away, retires the values and
 destroys the host a second later, off the control thread, so no block can still be in it. CONFIG
-> AUDIO lists the running cells (slot, program, pid, restarts, late blocks) with RESTART.
+> CELLS lists the running cells (slot, program, pid, restarts, late or missed blocks, the delay) with RESTART, and
+under them the catalog (see "What a cell is", below).
 
 ## How it runs
 
@@ -80,9 +84,28 @@ destroys the host a second later, off the control thread, so no block can still 
   (`PR_SET_PDEATHSIG`); it also checks its parent every 100 ms.
 - **Where.** `cells/<name>` next to the core's binary, or `$TWONK_CELLS/<name>`.
 
-## The pipeline: the core never waits
+## Latency: waited for, or a block behind
 
-A cell's lane holds three blocks (`pipelineDepth`). Each audio block, the core:
+A cell runs one of two ways, chosen per program in CONFIG > CELLS (NO DELAY / 1 BLOCK DELAY,
+kept in the prefs as `cells.pipelined`, the programs run a block behind):
+
+| | Delay | When the cell is slow |
+|---|---|---|
+| **NO DELAY** (synchronous, the default) | none: the block comes back processed in the same call | past the deadline the block goes out dry (a click if the effect is wet), counted as MISSED |
+| **1 BLOCK DELAY** (pipelined) | one block, always (5.3 ms at 256 frames, 48 kHz) | the block comes back dry, still one block late (no jump), counted as LATE |
+
+**Waited for.** The core publishes the block and wakes the cell as below, then waits for the
+same block's `doneSeq`: about 20 µs spinning, then asleep on it (`FUTEX_WAIT`, the cell wakes it
+as it stamps the block), until a deadline: `CellRack::syncShare` (60%) of the block's time,
+counted from the block's start (`fx::Timing::startNs`), shared by every cell waited for in that
+block. The rest of the block is the core's own. A crashed or frozen cell costs the deadline
+once, then dry blocks with no wait while it is down. Its transport is the block's own time (not
+a block later). A round trip (wake, process, wake back) took about 150 µs for the ALIENATOR on
+the build host; the waits show in the core's CPU figure, as its audio thread cannot finish
+sooner. Several cells in one block are waited for one after another (each on its own core, but
+in turn).
+
+**A block behind (the pipeline).** A cell's lane holds three blocks (`pipelineDepth`). Each audio block, the core:
 
 1. takes the cell's output for the block before, if its slot is stamped with that block's
    number. If not (the cell is late, down or restarting), it takes that block's own input
@@ -90,8 +113,9 @@ A cell's lane holds three blocks (`pipelineDepth`). Each audio block, the core:
 2. writes this block's input into the next slot, publishes it (`request`) and wakes the cell;
 3. returns.
 
-The signal through a cell is therefore **one block late, always**, processed or dry, so a late
-block or a restart costs no jump in time. With 256-frame periods at 48 kHz that is 5.3 ms.
+The signal through a pipelined cell is therefore **one block late, always**, processed or dry,
+so a late block or a restart costs no jump in time. With 256-frame periods at 48 kHz that is
+5.3 ms. A change of mode lets one block through untouched.
 
 The cell's thread takes the newest request. A cell that has fallen behind skips to it rather than
 catching up, since the old blocks' time has passed. The core writes a slot again only after the
@@ -118,7 +142,110 @@ through once; `restartPipe` does the same and clears the cell's state (`laneRese
   highest (it rests at 0), a gain the lowest (it rests at 1). The core reads them and bumps
   `meterTake`; the cell starts again from rest.
 - **MIDI.** A ring each way (256 events, one writer and one reader). The core's
-  messages reach the cell's next block in order; the cell's go back the same way.
+  messages reach the cell's next block in order; the cell's go back the same way. Which kinds
+  a cell takes and sends it says in its descriptor (below); nothing in the core sends a track's
+  notes to a cell yet.
+
+## What a cell is: capabilities and the scan
+
+Besides its parameters and meters, a cell's descriptor says (ABI 7, `cell::Descriptor`):
+
+| Field | Set with | Means |
+|---|---|---|
+| `category` | `cell::setCategory(d, "distortion")` | Where it is listed: any word ("distortion", "modulation", "reverb", "delay", "flanger", "fft", "vocoder", "mastering"...), lower case by custom |
+| `channelsIn`, `channelsOut`, `pairsIn`, `pairsOut` | `cell::setAudio(d, in, out, pairsIn, pairsOut)` | The audio it takes and makes, and how many of those channels are stereo pairs (channels 0+1, 2+3...) |
+| `midiIn`, `midiOut` | `cell::setMidi(d, in, out)` | The MIDI kinds it takes and sends through its rings, as bits: `cell::midiNote`, `midiPolyPressure`, `midiControl`, `midiProgram`, `midiChannelPressure`, `midiPitchBend`, `midiClock`, `midiSysex`, or `midiAll` |
+| `rawMidiIn`, `rawMidiOut` | `cell::requestRawMidi(d, in, out)` | Raw MIDI devices it wants as byte streams, up to 4 each way (see Raw MIDI devices, below) |
+| `wantsDevices` | `cell::wantDevices(d)` | It wants the list of MIDI devices, in and out |
+
+A cell that names no category is listed under one made from the rest (`cell::deducedCategory`,
+the first that fits):
+
+| Deduced | When |
+|---|---|
+| audio effect | audio in and out |
+| audio synth | audio out, no audio in; takes notes or a raw MIDI input |
+| audio generator | audio out, no audio in, nothing to play it |
+| audio analyser | audio in, none out |
+| midi controller | no audio; raw MIDI devices |
+| midi effect | no audio; MIDI in and out |
+| midi generator | no audio; MIDI out only |
+| midi sink | no audio; MIDI in only |
+| utility | none of the above |
+
+**The scan.** `<cell> --describe` prints the descriptor as one JSON object on stdout and exits,
+without the shared memory, the threads or the realtime setup (MIDI kinds as their bits):
+
+```json
+{"abi":7,"name":"stardust_lpd","category":"mastering","deduced":"audio effect","instances":1,
+ "audio":{"in":2,"out":2,"pairsIn":1,"pairsOut":1},
+ "midi":{"in":0,"out":0,"rawIn":0,"rawOut":0,"devices":false},
+ "params":[{"id":"bass.phase","label":"PHASE ROT","group":"BASS ENHANCER"}, ...],
+ "meters":["in.l", ...]}
+```
+
+The core's `CellCatalog` runs every executable in the cells folder that way (`posix_spawn`,
+stdin from /dev/null, 2 s each before it is killed), reads the JSON, skips a program whose `abi`
+differs from the core's, and groups the rest by category (the named one, else the deduced one).
+It scans on the first frame and again on RESCAN in CONFIG > CELLS, which lists each category
+with its cells: audio in/out and pairs, MIDI kinds in and out, raw devices, parameters and
+meters. `--describe` is part of `cell::run`, so every cell answers it.
+
+## Transport
+
+Every block carries `Io::transport` (`cell::Transport`):
+
+| Field | |
+|---|---|
+| `beat` | quarter notes since the transport's start, at the block's first frame |
+| `beatsPerFrame` | the pace: tempo / 60 / sample rate |
+| `tempo` | BPM |
+| `frame` | the core's frame count at the block's first frame |
+| `beatsPerBar`, `beatUnit` | the time signature; 4/4 until the core keeps another |
+| `flags` | `cell::transportRunning` while it plays; `cell::transportMoved` when `beat` jumped since the block before (located, looped, started) |
+
+It is the time at which the block is **heard**: pipelined, the cell is one block late, so the
+core gives it the beat and frame of the block after the one it is sending; waited for, the
+block's own. A cell that steps
+with the beat lands on it. With the transport stopped the beat still counts on at the tempo, so
+a free LFO keeps running; `transportMoved` is the cue to reset phases. Panels get the same
+beat as `core.beat()` and `core.running()`.
+
+## Modulation
+
+The MOD page's routes reach a cell's values like any effect's: its targets list the inserts
+with a cell in them, and their values by id ("MB THRESH", "LFO DEPTH"; `CellRack::modNames`).
+A route keeps the cell's index of the value (`mod.route.<n>.param`, 0..63), so a cell should
+keep its parameters' order across versions (add new ones at the end).
+
+Each block the slot takes each route's mean over the block (as most in-core effects do) and
+sends it with the block (`Block::modMask`, `Block::mod`, in units of the value's range: depth
+x source; `fx::Slot::setMod` up to `fx::cellParams`). The cell adds it to the value as set,
+clamped to the range (an option: its count - 1, rounded), and hands the moved values to
+`Processor::setParams` for that block; the next block without it goes back to the set values.
+The texts stay the set values. So a cell gets one value per block (5.3 ms at 256 frames),
+in step with the audio; audio-rate modulation (a whole buffer per value) is not there.
+
+## Raw MIDI devices
+
+A cell that asks for raw ports (`requestRawMidi`) gets `Io::rawIn` and `Io::rawOut`: per port a
+4 KB byte ring (`cell::ByteRing`, one writer and one reader) and the name of the device it wants.
+
+- **Choosing.** The cell writes part of a device's name into `want` and bumps `wantSeq`
+  (`cell::wantDevice(port, "prophet")`; "" closes it). The core's `CellMidi`, on its next poll,
+  opens the first device whose name holds that text, in any case, writes its full name to `device`,
+  sets `open` and stores `openSeq`. The core's own ports and Midi Through are never offered.
+- **In.** Every byte the device sends goes into the ring as it comes (sysex, clock and active
+  sensing too). The cell reads them in its block: `port.ring.read(buf, n)`.
+- **Out.** The cell writes bytes (`port.ring.write(...)`, running status allowed) and calls
+  `cell::ringBell(port)`. A pump thread in the core drains the rings every millisecond, cuts the
+  bytes into whole messages (realtime bytes on their own, even inside a sysex; a status byte
+  cuts an unfinished sysex; stray bytes dropped) and sends them.
+- **The list.** A cell that called `wantDevices` gets `Io::devices`, rewritten when the devices
+  change (looked at every 2 s), under a sequence count. `cell::copyDevices(*io.devices, mine)`
+  takes a consistent copy, or returns false while the core is writing (try again later).
+
+The devices are closed when the cell stops or its slot's effect changes.
 
 ## Built for arm64 and PREEMPT_RT
 
@@ -126,8 +253,8 @@ through once; `restartPipe` does the same and clears the cell's state (`laneRese
   without LSE atomics: every `fetch_add` or compare-exchange would be an LDXR/STXR retry loop.
   Every word has exactly one writer, which stores; its reader loads. With acquire and release
   those are single LDAR and STLR instructions, relaxed ones plain LDR and STR, and nothing is
-  `seq_cst`, so there are no DMB barriers. Checked in the built binaries: `CellHost::process`
-  is 5 LDAR, 1 STLR and the futex wake, the slot's lookup one LDAR more; the cell's loop 10 LDAR and 5 STLR; no LDXR/STXR, no
+  `seq_cst`, so there are no DMB barriers. Checked in the built binaries (ABI 7, before the
+  synchronous mode added its wait): `CellHost::process` is 5 LDAR, 1 STLR and the futex wake, the slot's lookup one LDAR more; the cell's loop 10 LDAR and 5 STLR; no LDXR/STXR, no
   DMB, no calls to the outline-atomics helpers.
 - **No false sharing.** What the core writes and what the cell writes sit on separate 64-byte
   cache lines (the line size of the A72, and of the A76/A55 of an RK3588): the request and done
@@ -153,7 +280,8 @@ void describe(cell::Descriptor& d)
 {
     std::snprintf(d.name, sizeof d.name, "mycell");
     d.instances = 1;
-    d.channelsIn = d.channelsOut = 2;
+    cell::setCategory(d, "distortion");
+    cell::setAudio(d, 2, 2, 1, 1);   // a stereo pair in and out
     cell::addParam(d, "drive", "DRIVE", "DRIVE", 0.0f, 1.0f, 0.5f);                  // a knob
     cell::addParam(d, "mix", "MIX", "DRIVE", 0.0f, 1.0f, 1.0f, cell::slider);
     cell::addOption(d, "mode", "MODE", "DRIVE", {"SOFT", "HARD", "FOLD"}, 0);          // a list
@@ -263,6 +391,7 @@ and calls:
 | `ui.get(var)`, `ui.set(var, v)`, `ui.page(name or n)` | the panel's vars, its page |
 | `core.get(id)`, `core.set(id, v)` | any parameter of the core read; only the slot's own (`<slot>.*`: its cell values) set |
 | `core.tempo()`, `core.slot()`, `core.log(text)` | the BPM, "track.2.fx1", a line in the journal |
+| `core.beat()`, `core.running()` | the transport's beat (quarter notes) and whether it plays, for animating in time |
 | `draw.rect(x, y, w, h, o)`, `draw.line(x1, y1, x2, y2, o)`, `draw.circle(x, y, r, o)` | shapes; `o` = {colour, fill, thick, round} |
 | `draw.text(text, x, y, o)` | `o` = {w, h, size, colour, align = "left" / "center" / "right"} |
 | `draw.widget(id, x, y, w, h, o)` | a parameter's control there, `o` = {widget, label}; it works as on any panel |
@@ -277,6 +406,7 @@ the core draws with its own widgets, so the Lua never touches ImGui. Its changes
 through the parameters like any knob's, so they are learnt, saved and automated alike; a
 parameter's `onParam` comes at the next frame, never inside the call that changed it.
 
+[alienator](cells/alienator.md)'s panel is Lua only: the pedal's face drawn whole, its taps and drags read with `draw.pointer`.
 [stardust_lpd](cells/stardust_lpd.md)'s panel is an example of both: its JSON lays out the five
 sections and a LEVELS box, its Lua greys a compressor's controls while its THRESH is at the top
 (where it does nothing) and draws the gain reduction of the eight bands and the wideband.

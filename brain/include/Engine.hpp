@@ -190,8 +190,6 @@ public:
     void watchEffects(int target);
     /// @brief That strip's level before (@p post false) or after its inserts.
     LevelMeter::Reading effectsLevel(bool post) const;
-    /// @brief An ALIENATOR insert's 12-bit word: the bits that toggled in the last block. Any thread.
-    std::uint32_t insertActivity(int slot) const;
 
     /// @brief A stereo bus: its levels plus its loudness.
     struct BusLevels {

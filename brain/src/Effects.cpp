@@ -40,10 +40,6 @@ enum TubeParam { tbInput, tbThreshold, tbAttack, tbRelease, tbDrive, tbBias, tbM
 constexpr const char* tbHpfNames[] = {"90 Hz", "270 Hz"};
 constexpr const char* tbSidechainNames[] = {"INTERNAL", "EXT TRACK"};
 constexpr const char* tbScreenNames[] = {"CLEAN 75V", "CRUNCH 47V"};
-constexpr const char* alModeNames[] = {"MAGNITUDE", "BINARY", "FOLD I", "FOLD II", "FOLD III", "FOLD IV", "SWAP I", "SWAP II"};
-constexpr const char* alOrientNames[] = {"PRE", "POST"};
-constexpr const char* alRhythmNames[] = {"STEADY", "BLINK"};
-constexpr const char* alPeriodNames[] = {"1/32", "1/16", "1/8T", "1/8", "1/4", "1/2", "1 BAR", "2 BARS"};
 float tbDb(float value) { return -24.0f + 36.0f * value; }   // 0.667 is 0 dB
 enum VacmodParam { vmSource, vmClip, vmDrive, vmCarrier, vmCarrierLevel, vmBalance, vmFeedback, vmApcPitch, vmApcPulse, vmOutput, vmMidi, vmTrack };
 constexpr const char* vmSources[] = {"INPUT", "APC", "APC SYNC", "OTHER TRACK", "OTHER x THIS", "APC x THIS"};
@@ -67,8 +63,7 @@ float vmOutputDb(float value) { return -24.0f + 36.0f * value; }             // 
 
 std::atomic<ExternalHook> externalHook{nullptr};
 // the transport for the block running now (the audio thread writes and reads it)
-double blockBeat = 0.0, blockBeatsPerFrame = 120.0 / 60.0 / 48000.0;
-bool blockRunning = false;
+Timing blockTiming;
 std::atomic<void*> externalContext{nullptr};
 
 
@@ -210,22 +205,9 @@ const std::array<TypeInfo, typeCount>& types()
             {"SCREEN", 0.0f, 2, tbScreenNames},
             {"SC TRACK", 0.0f, 1, vmTrackNames},
         }};
-        // the decimator after the Sonic Alienator: the pedal's panel, and MIX
+        // the decimator after the Sonic Alienator: a cell (cells/alienator), its values its own
         t[alienator].name = "ALIENATOR";
-        t[alienator].paramCount = alien::paramCount;
-        t[alienator].params = {{
-            {"DRIVE", 0.3f, 0, nullptr},
-            {"RATE", 0.85f, 0, nullptr},
-            {"MODE", 0.0f, alien::modeCount, alModeNames},
-            {"BITS", 7.0f / 11.0f, 0, nullptr},
-            {"CUTOFF", 1.0f, 0, nullptr},
-            {"RESO", 0.2f, 0, nullptr},
-            {"FILTER", 1.0f, 2, alOrientNames},
-            {"OUTPUT", 2.0f / 3.0f, 0, nullptr},
-            {"MIX", 1.0f, 0, nullptr},
-            {"RHYTHM", 0.0f, 2, alRhythmNames},
-            {"PERIOD", optionValue(3, alien::periodCount), alien::periodCount, alPeriodNames},   // 1/8
-        }};
+        t[alienator].paramCount = 0;
         // the spring tank: four springs, their chirp from SHAPE; SHAKE past half way knocks it
         t[spring].name = "SPRING";
         t[spring].paramCount = 12;
@@ -258,12 +240,9 @@ const std::array<TypeInfo, typeCount>& types()
 
 }  // namespace
 
-void setTransport(double beat, double beatsPerFrame, bool running)
-{
-    blockBeat = beat;
-    blockBeatsPerFrame = beatsPerFrame;
-    blockRunning = running;
-}
+void setTransport(const Timing& timing) { blockTiming = timing; }
+
+bool isCell(int type) { return type == stardust || type == alienator; }
 
 void setExternal(ExternalHook hook, void* context)
 {
@@ -376,16 +355,6 @@ void valueText(int type, int param, float value, char* out, std::size_t size)
         case tbAttack: ms((c.rAttMin + c.rAtt * value + 2000.0f) * c.ct); return;   // and about 2k of source, through T2
         case tbRelease: ms((c.rRelMin + c.rRel * k2m::logTaper(value)) * c.ct); return;
         case tbBias: std::snprintf(out, size, "%.2fV", static_cast<double>(c.biasMax * value)); return;
-        default: break;
-        }
-    }
-    if (type == alienator) {
-        switch (param) {
-        case alien::drive: std::snprintf(out, size, "+%.1fdB", static_cast<double>(alien::driveDb(value))); return;
-        case alien::rate: hz(alien::rateHz(value)); return;
-        case alien::depth: std::snprintf(out, size, "%d BITS", alien::depthBits(value)); return;
-        case alien::cutoff: hz(alien::cutoffHz(value)); return;
-        case alien::output: std::snprintf(out, size, "%+.1fdB", static_cast<double>(alien::outputDb(value))); return;
         default: break;
         }
     }
@@ -771,7 +740,6 @@ void Slot::setSampleRate(float newRate)
     rate = newRate;
     if (currentType() == vacmod) board.prepare(newRate);
     tube.prepare(newRate);
-    decimator.prepare(newRate);
     filter.setSampleRate(newRate);
     equalizer.setSampleRate(newRate);
     compressor.setSampleRate(newRate);
@@ -869,6 +837,16 @@ void Slot::process(float* left, float* right, unsigned int frames)
     }
     const float* timeMod = modSource[bbdTime];
     const float timeModDepth = modDepth[bbdTime];
+    std::uint64_t cellMask = 0;   // a cell's values moved: their means go to it with the block
+    if (isCell(active) && frames > 0)
+        for (int i = 0; i < cellParams; ++i) {
+            const float* src = modSource[static_cast<std::size_t>(i)];
+            if (!src) continue;
+            float sum = 0.0f;
+            for (unsigned int f = 0; f < frames; ++f) sum += src[f];
+            cellMod[static_cast<std::size_t>(i)] = modDepth[static_cast<std::size_t>(i)] * sum / static_cast<float>(frames);
+            cellMask |= std::uint64_t{1} << i;
+        }
     modSource.fill(nullptr);   // for this block only: the engine sets them again for the next
     if (active == bbd) {
         Bbd* chain = bucket.load(std::memory_order_acquire);
@@ -994,17 +972,11 @@ void Slot::process(float* left, float* right, unsigned int frames)
         gainReduction.store(tube.process(left, right, frames, set, other), std::memory_order_relaxed);
         return;
     }
-    if (active == stardust) {
-        // through the cell, one block late; with no cell yet the signal passes untouched
+    if (isCell(active)) {
+        // through the cell (a block late, or waited for); with no cell yet the signal passes untouched
         const ExternalHook hook = externalHook.load(std::memory_order_acquire);
         if (hook)
-            hook(externalContext.load(std::memory_order_acquire), index, left, right, frames);
-        return;
-    }
-    if (active == alienator) {
-        if (started)
-            decimator.reset();
-        decimator.process(left, right, frames, current.data(), blockBeat, blockBeatsPerFrame, blockRunning);
+            hook(externalContext.load(std::memory_order_acquire), index, left, right, frames, blockTiming, cellMod.data(), cellMask);
         return;
     }
     if (active == spring) {

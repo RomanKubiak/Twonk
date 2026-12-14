@@ -83,7 +83,7 @@ struct lua_State;
 ///              "items" (four names: left, top, right, bottom): an X-Y stick in a square well;
 ///              a double tap centres it
 ///   - keyboard "rect", "wheels": a keyboard (and pitch and mod wheels) playing the device
-///   - meter    "rect", "meter", "label": a reading of a cell's (a panel from @ref loadPanel)
+///   - meter    "rect", "meter", "label": a reading of a cell's (a panel from @ref ctrlr::loadPanel)
 ///   - canvas   "rect", "id": an area a cell's Lua draws (its onDraw)
 /// Any element can carry "when": { "var", "in": [values] } to be shown only then.
 ///
@@ -310,7 +310,7 @@ CTRLR_API bool savePresets(const Device& device, const std::string& path);
 
 /// @brief Load and check the device file at @p path. @return null, with @p error, when it is not one.
 CTRLR_API std::unique_ptr<Device> load(const std::string& path, std::string& error);
-/// @brief A panel for parameters someone else owns (a cell's, docs/brain/cells.md): the ctrlr6
+/// @brief A panel for parameters someone else owns (a cell's, scripture/brain/cells.md): the ctrlr6
 ///        document @p text, called @p name in errors, whose controls name @p params. It needs no
 ///        "device" and has no "midi" or "hooks" (its scripts are the owner's), nor resources.
 ///        @return null, with @p error, when it is not one.

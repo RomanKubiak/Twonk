@@ -1,5 +1,5 @@
 # libctrlr: loads ctrlr6 device files (a device's MIDI implementation and the panel that edits
-# it, see docs/brain/libctrlr.md) and runs their Lua hooks. Builds on its own
+# it, see scripture/brain/libctrlr.md) and runs their Lua hooks. Builds on its own
 # (cmake -S brain/libctrlr -B build) or inside another project (add_subdirectory).
 #
 # Targets: ctrlr::static (libctrlr.a) and ctrlr::shared (libctrlr.so). Lua is compiled into

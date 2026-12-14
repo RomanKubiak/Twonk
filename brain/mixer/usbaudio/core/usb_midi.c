@@ -263,7 +263,7 @@ static void sysex_byte(uint8_t b)
 
 static void rx_queue_transfer(int i)
 {
-	// twonk: every interrupt, not the USB one alone (../../docs/brain/mixer/usbaudio.md)
+	// twonk: every interrupt, not the USB one alone (../../scripture/brain/mixer/usbaudio.md)
 	uint32_t primask;
 	__asm__ volatile("mrs %0, primask" : "=r" (primask));
 	__disable_irq();
@@ -306,7 +306,7 @@ uint32_t usb_midi_available(void)
 uint32_t usb_midi_read_message(void)
 {
 	uint32_t n = 0;
-	// twonk: every interrupt, not the USB one alone (../../docs/brain/mixer/usbaudio.md)
+	// twonk: every interrupt, not the USB one alone (../../scripture/brain/mixer/usbaudio.md)
 	uint32_t primask;
 	__asm__ volatile("mrs %0, primask" : "=r" (primask));
 	__disable_irq();

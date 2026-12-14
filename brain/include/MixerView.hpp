@@ -146,9 +146,6 @@ private:
     void swapInserts(const std::string& owner, int a, int b);
     /// @brief The ALIENATOR's panel, drawn after the pedal: its knobs round the mode selector, the
     ///        12-bit word's ring lit live, ORIENTATION, the rhythm's PERIOD. @p p "<owner>.fxN".
-    void drawAlienator(const std::string& p, int slot, ImVec4 area);
-    std::unordered_map<int, std::array<float, 12>> alienLeds;   ///< a ring's segments, decaying
-    float alienDrag = 0.0f;                                      ///< the selector knob's drag, carried
     /// @brief Bring a hold up to date and report whether the clip light is on.
     static bool updateHold(Hold& hold, float peak, std::uint32_t clips, float dt);
 

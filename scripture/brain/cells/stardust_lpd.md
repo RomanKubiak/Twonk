@@ -61,7 +61,10 @@ in the repo; only the core and its license are.
 
 ## Timing and failures
 
-Through the cell a slot's signal is one block late (5.3 ms at 256 frames, 48 kHz), whether a
-block was processed or, because the cell was late or down, passed dry. On the Pi 4 a cell
-takes a small share of one core. CONFIG > AUDIO lists the running cells: slot, pid, restarts and
-late blocks, or DOWN with the supervisor's last word, and RESTART.
+By default the cell is waited for and adds no delay (a block that misses the deadline goes out
+dry); set to 1 BLOCK DELAY in CONFIG > CELLS it is one block late (5.3 ms at 256 frames, 48 kHz),
+whether a block was processed or, because the cell was late or down, passed dry (see
+[Latency](../cells.md#latency-waited-for-or-a-block-behind)). The MOD page's routes reach its
+values ([Modulation](../cells.md#modulation)). On the Pi 4 a cell
+takes a small share of one core. CONFIG > CELLS lists the running cells: slot, pid, restarts,
+late or missed blocks, the delay, or DOWN with the supervisor's last word, and RESTART.

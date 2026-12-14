@@ -5,7 +5,6 @@
 #include "ToneBender.hpp" // the DRIVE insert's TBEND model, and its gate and cuts
 #include "Tube2k2m.hpp" // the 2K2M compressor, simulated
 #include "Spring.hpp"   // the spring tank
-#include "Alienator.hpp" // the decimator
 
 #include <array>
 #include <atomic>
@@ -25,19 +24,36 @@
 /// type, ready to run.
 namespace fx {
 
+constexpr int cellParams = 64;     ///< Values a cell may have (cell::maxParams): the mod matrix reaches them by the cell's index.
 constexpr int paramsPerSlot = 12;  ///< Values every slot has, whatever its type uses (VACMOD uses all twelve).
 
 /// @brief The effect types. Stored in sessions by number, so new ones go at the end.
 enum Type : int { none, ladder, eq, comp, drive, reverb, stardust, vacmod, bbd, tube2k2m, spring, alienator, typeCount };
 
-/// @brief How a slot whose effect is a cell (@ref stardust) reaches it: set by whoever runs the
+/// @brief Whether effects of @p type run as cells (a process each, see CellRack) rather than here.
+bool isCell(int type);
+
+/// @brief The transport at an audio block's first frame.
+struct Timing {
+    double beat = 0.0;                          ///< quarter notes since the start
+    double beatsPerFrame = 120.0 / 60.0 / 48000.0;
+    double bpm = 120.0;
+    std::uint64_t frame = 0;                    ///< the engine's frame count
+    bool running = false;
+    std::int64_t startNs = 0;                   ///< CLOCK_MONOTONIC at the block's start: synchronous cells' deadline counts from it
+};
+
+/// @brief How a slot whose effect is a cell (@ref isCell) reaches it: set by whoever runs the
 ///        cells (CellRack), so this file needs none of it. It processes the block in place through
 ///        the cell of slot @p slot (the mixer's slot index, Slot::setIndex) and returns false when
-///        it did nothing (the slot has no cell yet).
-using ExternalHook = bool (*)(void* context, int slot, float* left, float* right, unsigned int frames);
-/// @brief The transport for this audio block, for the effects that keep time (the ALIENATOR's
-///        rhythm). The audio thread, before the slots run.
-void setTransport(double beat, double beatsPerFrame, bool running);
+///        it did nothing (the slot has no cell yet). @p timing is the block's.
+/// @p mod and @p modMask: the core's modulation of the cell's values this block (bit i: mod[i],
+/// in units of value i's range, the cell's index).
+using ExternalHook = bool (*)(void* context, int slot, float* left, float* right, unsigned int frames, const Timing& timing,
+                              const float* mod, std::uint64_t modMask);
+/// @brief The transport for this audio block, for the effects that keep time. The audio thread,
+///        before the slots run.
+void setTransport(const Timing& timing);
 /// @brief Install (or, with nullptr, remove) the cells' hook. Any thread.
 void setExternal(ExternalHook hook, void* context);
 
@@ -277,17 +293,17 @@ public:
     int currentType() const { return type.load(std::memory_order_relaxed); }  ///< @brief Any thread.
     /// @brief Modulate value @p param by @p depth times @p source (one value per frame of the next
     ///        block: the core's LFOs and envelopes) - for the next process only. Audio thread.
-    ///        Most effects take the block's mean; the BBD's TIME takes it sample by sample.
+    ///        Most effects take the block's mean; the BBD's TIME takes it sample by sample. A
+    ///        cell's values (@ref isCell) are its own: @p param is the cell's index, up to
+    ///        @ref cellParams, and the block's mean goes to the cell with the block.
     void setMod(int param, float depth, const float* source)
     {
-        if (param < 0 || param >= paramsPerSlot) return;
+        if (param < 0 || param >= cellParams) return;
         modDepth[static_cast<std::size_t>(param)] = depth;
         modSource[static_cast<std::size_t>(param)] = source;
     }
     /// @brief The compressor's (or the 2K2M's) gain reduction over the last block, in dB. Any thread.
     float reduction() const { return gainReduction.load(std::memory_order_relaxed); }
-    /// @brief The ALIENATOR's word: the bits that toggled in the last block. Any thread.
-    std::uint32_t activity() const { return decimator.activity(); }
 
 private:
     std::atomic<int> type{none};
@@ -317,11 +333,10 @@ private:
     // the spring tank: made the first time this slot is one (~300 KB), as the plate is
     std::unique_ptr<::spring::Tank> springOwner;
     std::atomic<::spring::Tank*> springTank{nullptr};
-    // the ALIENATOR: small, so every slot has one
-    alien::Unit decimator;
     // what the core's LFOs and envelopes add this block (see setMod)
-    std::array<const float*, paramsPerSlot> modSource{};
-    std::array<float, paramsPerSlot> modDepth{};
+    std::array<const float*, cellParams> modSource{};
+    std::array<float, cellParams> modDepth{};
+    std::array<float, cellParams> cellMod{};   ///< a cell's: the block's means, for the hook
     // ladder
     LadderFilter filter;
     std::array<float, 2> last{};     ///< Previous output, for the feedback loop.

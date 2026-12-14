@@ -46,6 +46,8 @@ struct FakeHost final : CellUi::Host {
         return true;
     }
     double tempo() override { return 120.0; }
+    double beat() override { return 2.5; }
+    bool running() override { return true; }
     std::string slot() override { return "track.1.fx1"; }
 };
 
@@ -68,6 +70,35 @@ cell::Descriptor stardustLike()
     for (const char* m : {"in.l", "in.r"}) cell::addMeter(d, m, cell::level);
     for (const char* m : {"gr.1", "gr.2", "gr.3", "gr.4", "gr.5", "gr.6", "gr.7", "gr.8", "gr.wide"}) cell::addMeter(d, m, cell::gain);
     for (const char* m : {"out.l", "out.r"}) cell::addMeter(d, m, cell::level);
+    return d;
+}
+
+
+/// @brief ALIENATOR's parameters and meters as the alienator cell says them (its panel.lua names them).
+cell::Descriptor alienatorLike()
+{
+    cell::Descriptor d{};
+    std::snprintf(d.name, sizeof d.name, "alienator");
+    d.instances = 1;
+    // 0 drive, 1 rate, 2 mode, 3 bits, 4 cutoff, 5 reso, 6 filter, 7 output, 8 mix, 9 rhythm, 10 period,
+    // 11 lfo.depth, 12 lfo.target, 13 lfo.shape, 14 lfo.length
+    cell::addParam(d, "drive", "INPUT DRIVE", "PEDAL", 0, 1, 0.3f);
+    cell::addParam(d, "rate", "SAMPLE RATE", "PEDAL", 0, 1, 0.85f);
+    cell::addOption(d, "mode", "MODE", "PEDAL", {"MAGNITUDE", "BINARY", "FOLD I", "FOLD II", "FOLD III", "FOLD IV", "SWAP I", "SWAP II"}, 0);
+    cell::addParam(d, "bits", "BITS", "PEDAL", 1, 12, 8);
+    cell::addParam(d, "cutoff", "CUTOFF", "PEDAL", 0, 1, 1);
+    cell::addParam(d, "reso", "RESO", "PEDAL", 0, 1, 0.2f);
+    cell::addOption(d, "filter", "ORIENTATION", "PEDAL", {"PRE", "POST"}, 1, cell::toggle);
+    cell::addParam(d, "output", "OUTPUT", "PEDAL", 0, 1, 0.67f);
+    cell::addParam(d, "mix", "MIX", "PEDAL", 0, 1, 1);
+    cell::addOption(d, "rhythm", "RHYTHM", "PEDAL", {"STEADY", "BLINK"}, 0, cell::toggle);
+    cell::addOption(d, "period", "PERIOD", "PEDAL", {"1/32", "1/16", "1/8T", "1/8", "1/4", "1/2", "1 BAR", "2 BARS"}, 3);
+    cell::addParam(d, "lfo.depth", "DEPTH", "LFO", 0, 1, 0);
+    cell::addOption(d, "lfo.target", "TARGET", "LFO", {"RATE", "CUTOFF", "BITS", "DRIVE"}, 0, cell::radio);
+    cell::addOption(d, "lfo.shape", "SHAPE", "LFO", {"SINE", "TRI", "SAW", "SQUARE", "S&H"}, 0, cell::radio);
+    cell::addOption(d, "lfo.length", "LENGTH", "LFO", {"PERIOD", "1/16", "1/8", "1/4", "1/2", "1 BAR", "2 BARS", "4 BARS"}, 5);
+    for (const char* m : {"bit.0", "bit.1", "bit.2", "bit.3", "bit.4", "bit.5", "bit.6", "bit.7", "bit.8", "bit.9", "bit.10", "bit.11", "gate", "lfo", "in", "out"})
+        cell::addMeter(d, m, cell::level);
     return d;
 }
 
@@ -221,6 +252,55 @@ int main(int, char** argv)
         s.json = R"J({"format": "ctrlr6", "hooks": {"onLoad": "x()"}, "ui": {"pages": []}})J";
         CellUi ui2(d, s, host, "hooks");
         CHECK(!ui2.fromJson() && ui2.error().find("hooks") != std::string::npos);
+    }
+
+
+    // ALIENATOR: the pedal's face drawn whole by its Lua (no JSON); taps on the selector, the
+    // ring and ORIENTATION go to its values
+    {
+        cellui::Sections al;
+        CHECK(cellui::readSections("./alienator_test", al, error));
+        CHECK(al.json.empty() && al.lua.find("function onDraw") != std::string::npos);
+        FakeHost host;
+        for (int i = 0; i < 15; ++i) host.values[i] = 0.0f;
+        host.values[3] = 8.0f;   // 8 BITS
+        const cell::Descriptor d = alienatorLike();
+        CellUi ui(d, al, host, "alienator");
+        CHECK(ui.error().empty() && ui.luaPanel());
+        if (!ui.error().empty()) std::printf("  %s\n", ui.error().c_str());
+        // 1440 x 400: the face 1100 wide (H 400), the TIME column after it
+        auto cmds = ui.draw("", 1440.0f, 400.0f, {});
+        CHECK(ui.error().empty() && cmds.size() > 100 && cmds.size() < 4096);
+        int widgets = 0;
+        for (const CellUi::Command& c : cmds) widgets += c.kind == CellUi::Command::Kind::widget;
+        CHECK(widgets == 11);   // six knobs, PERIOD, DEPTH, TARGET, SHAPE, LENGTH
+        CellUi::Pointer p;
+        const auto tap = [&](float x, float y) {
+            p = {};
+            p.inside = p.down = p.pressed = true;
+            p.x = x, p.y = y;
+            ui.draw("", 1440.0f, 400.0f, p);
+            p.down = p.pressed = false;
+            ui.draw("", 1440.0f, 400.0f, p);
+        };
+        tap(392.0f, 208.0f);   // the selector's knob: one click on, the same mode blinking
+        CHECK(host.values[2] == 0.0f && host.values[9] == 1.0f);
+        tap(392.0f, 208.0f);   // and on: the next mode, steady
+        CHECK(host.values[2] == 1.0f && host.values[9] == 0.0f);
+        tap(392.0f, 127.0f);   // the ring's top segment (bit 11): BITS down to 1
+        CHECK(host.values[3] == 1.0f);
+        tap(992.0f, 344.0f);   // ORIENTATION: PRE -> POST
+        CHECK(host.values[6] == 1.0f);
+        host.values[11] = 0.5f;   // the LFO on, on each target and shape
+        for (int t = 0; t < 4; ++t)
+            for (int sh = 0; sh < 5; ++sh) {
+                host.values[12] = static_cast<float>(t);
+                host.values[13] = static_cast<float>(sh);
+                ui.draw("", 1440.0f, 400.0f, {});
+            }
+        CHECK(ui.draw("", 300.0f, 120.0f, {}).size() > 50);   // small: the face alone, smaller
+        CHECK(ui.error().empty());
+        if (!ui.error().empty()) std::printf("  %s\n", ui.error().c_str());
     }
 
     if (failures == 0)

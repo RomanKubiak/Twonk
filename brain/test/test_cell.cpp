@@ -79,7 +79,7 @@ float runAndCompare(CellHost& host, stardust::Core& ref, unsigned int first, uns
     for (unsigned int b = 0; b < blocks; ++b) {
         signal(first + b, l.data(), r.data());
         for (unsigned int i = 0; i < frames; ++i) ref.tick(l[i], r[i], el[i], er[i]);
-        CHECK(host.process(0, l.data(), r.data(), frames, 1.0f, 1.0f));
+        CHECK(host.process(0, l.data(), r.data(), frames));
         if (havePrev)   // this call's output is the block before
             for (unsigned int i = 0; i < frames; ++i) worst = std::max({worst, std::fabs(l[i] - pl[i]), std::fabs(r[i] - pr[i])});
         pl = el;
@@ -99,7 +99,7 @@ int main()
     // nothing yet: the block passes untouched
     {
         float l[frames] = {0.5f}, r[frames] = {0.25f};
-        CHECK(!host.process(0, l, r, frames, 1.0f, 1.0f));
+        CHECK(!host.process(0, l, r, frames));
         CHECK(l[0] == 0.5f && r[0] == 0.25f);
     }
     CHECK(waitFor([&] { return host.live(); }, 3000));
@@ -120,14 +120,14 @@ int main()
         std::vector<float> l(frames), r(frames);
         signal(0, l.data(), r.data());
         std::vector<float> l0 = l;
-        CHECK(host.process(0, l.data(), r.data(), frames, 1.0f, 1.0f));
+        CHECK(host.process(0, l.data(), r.data(), frames));
         CHECK(l == l0);
         std::vector<float> el(frames), er(frames);
         for (unsigned int i = 0; i < frames; ++i) ref.tick(l0[i], r[i], el[i], er[i]);
         std::this_thread::sleep_for(std::chrono::milliseconds(3));
         signal(1, l.data(), r.data());
         std::vector<float> l1 = l, r1 = r;
-        CHECK(host.process(0, l.data(), r.data(), frames, 1.0f, 1.0f));
+        CHECK(host.process(0, l.data(), r.data(), frames));
         float d = 0.0f;
         for (unsigned int i = 0; i < frames; ++i) d = std::max({d, std::fabs(l[i] - el[i]), std::fabs(r[i] - er[i])});
         std::printf("block 0 through the cell: largest difference %g\n", static_cast<double>(d));
@@ -137,7 +137,7 @@ int main()
         // block 1's output arrives with block 2; runAndCompare starts afresh, so take it here
         signal(2, l.data(), r.data());
         std::vector<float> l2 = l, r2 = r;
-        CHECK(host.process(0, l.data(), r.data(), frames, 1.0f, 1.0f));
+        CHECK(host.process(0, l.data(), r.data(), frames));
         d = 0.0f;
         for (unsigned int i = 0; i < frames; ++i) d = std::max({d, std::fabs(l[i] - el[i]), std::fabs(r[i] - er[i])});
         CHECK(d == 0.0f);
@@ -145,7 +145,7 @@ int main()
         std::this_thread::sleep_for(std::chrono::milliseconds(3));
         signal(3, l.data(), r.data());
         const std::vector<float> l3 = l, r3 = r;
-        CHECK(host.process(0, l.data(), r.data(), frames, 1.0f, 1.0f));
+        CHECK(host.process(0, l.data(), r.data(), frames));
         d = 0.0f;
         for (unsigned int i = 0; i < frames; ++i) d = std::max({d, std::fabs(l[i] - el[i]), std::fabs(r[i] - er[i])});
         CHECK(d == 0.0f);
@@ -180,9 +180,9 @@ int main()
         std::vector<float> l(frames), r(frames), l0;
         signal(1000, l.data(), r.data());
         l0 = l;
-        CHECK(host.process(0, l.data(), r.data(), frames, 1.0f, 1.0f));
+        CHECK(host.process(0, l.data(), r.data(), frames));
         signal(1001, l.data(), r.data());
-        CHECK(host.process(0, l.data(), r.data(), frames, 1.0f, 1.0f));
+        CHECK(host.process(0, l.data(), r.data(), frames));
         CHECK(l == l0);   // block 1000, dry
     }
     CHECK(waitFor([&] { return host.live(); }, 3000));

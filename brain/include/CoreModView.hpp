@@ -10,6 +10,7 @@ class Engine;
 class Parameters;
 class Parameter;
 class Transport;
+class CellRack;
 
 /// @brief The MOD page: the core's own LFOs and envelopes, and the routes taking them to the
 ///        effects' values.
@@ -28,6 +29,7 @@ public:
     const char* alias() const override { return "mods"; }
     TabColours tabColours() const override { return {{IM_COL32(150, 110, 200, 255), IM_COL32(110, 170, 200, 255)}, 2}; }
     void draw(ImVec2 pos, ImVec2 size) override;
+    void setCells(CellRack* rack) { cells = rack; }   ///< @brief The cells, for their values' names (not owned).
 
 private:
     void drawSources(ImVec2 pos, ImVec2 size);
@@ -51,4 +53,5 @@ private:
     Parameters& params;
     Transport& transport;
     int selected = 0;   ///< 0-3 LFO, 4-7 ENV
+    CellRack* cells = nullptr;
 };

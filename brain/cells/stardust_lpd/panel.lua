@@ -1,4 +1,4 @@
--- STARDUST's panel mechanics (with panel.json; see docs/brain/cells.md, "Panels").
+-- STARDUST's panel mechanics (with panel.json; see scripture/brain/cells.md, "Panels").
 
 -- A compressor whose THRESH is at the top (0.00 dB) does nothing: its other controls are
 -- greyed while it is, as they then change nothing.

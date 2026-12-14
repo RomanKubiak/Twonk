@@ -62,7 +62,8 @@ void describe(cell::Descriptor& d)
 {
     std::snprintf(d.name, sizeof d.name, "stardust_lpd");
     d.instances = 1;
-    d.channelsIn = d.channelsOut = 2;
+    cell::setCategory(d, "mastering");
+    cell::setAudio(d, 2, 2, 1, 1);
     float house[sd::kParams];
     sd::Core::pumpingHouse(house);   // the original's default program
     for (const Entry& e : table) {

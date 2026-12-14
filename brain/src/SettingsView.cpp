@@ -31,8 +31,8 @@ namespace fs = std::filesystem;
 
 namespace {
 
-constexpr const char* tabNames[] = {"AUDIO", "MIDI", "CONTROL", "LOCATIONS", "UI", "MOD", "NETWORK"};
-constexpr int tabCount = 7;
+constexpr const char* tabNames[] = {"AUDIO", "MIDI", "CONTROL", "LOCATIONS", "UI", "MOD", "NETWORK", "CELLS"};
+constexpr int tabCount = 8;
 
 /// The mounted drives a session folder could go on: the user's removable media and /mnt.
 std::vector<std::string> mountedDrives()
@@ -198,7 +198,106 @@ void SettingsView::draw(ImVec2 pos, ImVec2 size)
             if (network)
                 network->draw(body, ImVec2(inner, pos.y + size.y - body.y));
             break;
+        case Tab::cells: {   // more than fit: they scroll
+            ImGui::SetCursorScreenPos(body);
+            ImGui::BeginChild("cellrows", ImVec2(inner, pos.y + size.y - body.y), ImGuiChildFlags_None, ImGuiWindowFlags_NoBackground);
+            const ImVec2 top = ImGui::GetCursorScreenPos();
+            const float bottom = drawCells(top, std::min(inner - Theme::px(36.0f), Theme::px(1400.0f)));
+            ImGui::SetCursorScreenPos(top);
+            ImGui::Dummy(ImVec2(inner - Theme::px(36.0f), bottom - top.y + Theme::px(8.0f)));
+            if (ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) &&
+                ImGui::IsMouseDragging(ImGuiMouseButton_Left, Theme::px(14.0f)))
+                ImGui::SetScrollY(ImGui::GetScrollY() - ImGui::GetIO().MouseDelta.y);
+            ImGui::EndChild();
+            break;
+        }
     }
+}
+
+float SettingsView::drawCells(ImVec2 pos, float width)
+{
+    ImVec2 at = pos;
+    if (!cells) return at.y;
+    // RUNNING: a line for each one running (one per insert whose effect is a cell), and RESTART
+    {
+        const float labelW = Theme::px(150.0f), rowH = Theme::px(34.0f), resetW = Theme::px(120.0f);
+        const auto list = cells->status();
+        widgets::textLeft(at, ImVec2(at.x + labelW, at.y + rowH), "RUNNING", Theme::px(13.0f), Theme::ink(Theme::labelAlpha));
+        ImGui::SetCursorScreenPos(ImVec2(at.x + width - resetW, at.y + Theme::px(2.0f)));
+        if (widgets::button("cellsrestart", "RESTART", ImVec2(resetW, rowH - Theme::px(4.0f)), false))
+            cells->restartAll();
+        if (list.empty()) {
+            widgets::textLeft(ImVec2(at.x + labelW, at.y), ImVec2(at.x + width - resetW - Theme::px(12.0f), at.y + rowH),
+                              "NONE RUNNING (A CELL STARTS WITH ITS INSERT)", Theme::px(13.0f), Theme::ink(Theme::textAlpha));
+            at.y += rowH;
+        }
+        for (const CellRack::Status& c : list) {
+            char line[200];
+            if (c.live)
+                std::snprintf(line, sizeof line, "%s  %s  PID %d  RESTARTS %u  %s %llu  %s", c.slot.c_str(), c.program.c_str(), c.pid, c.restarts,
+                              c.synchronous ? "MISSED" : "LATE", static_cast<unsigned long long>(c.late), c.synchronous ? "NO DELAY" : "1 BLOCK DELAY");
+            else
+                std::snprintf(line, sizeof line, "%s  %s  DOWN - %s", c.slot.c_str(), c.program.c_str(), c.event.c_str());
+            widgets::textLeft(ImVec2(at.x + labelW, at.y), ImVec2(at.x + width - resetW - Theme::px(12.0f), at.y + rowH), line, Theme::px(13.0f),
+                              c.live ? Theme::ink(Theme::textAlpha) : IM_COL32(226, 58, 40, 255));
+            at.y += rowH;
+        }
+        at.y += Theme::px(4.0f);
+        note(at, width, "Each cell is a process of its own; while one restarts its insert passes the signal dry.");
+    }
+
+
+    // AVAILABLE: every cell there is, by category, as each describes itself
+    CellCatalog& catalog = cells->catalog();
+    const float rowH = Theme::px(30.0f), labelW = Theme::px(150.0f), scanW = Theme::px(120.0f);
+    at.y += Theme::px(10.0f);
+    widgets::textLeft(at, ImVec2(at.x + labelW, at.y + rowH), "AVAILABLE", Theme::px(13.0f), Theme::ink(Theme::labelAlpha));
+    char head[160];
+    std::snprintf(head, sizeof head, "%zu IN %s", catalog.entries().size(), catalog.directory().c_str());
+    widgets::textLeft(ImVec2(at.x + labelW, at.y), ImVec2(at.x + width - scanW - Theme::px(12.0f), at.y + rowH), head, Theme::px(13.0f),
+                      Theme::ink(Theme::textAlpha));
+    ImGui::SetCursorScreenPos(ImVec2(at.x + width - scanW, at.y));
+    if (widgets::button("cellsscan", "RESCAN", ImVec2(scanW, rowH - Theme::px(4.0f)), false))
+        catalog.scan();
+    at.y += rowH + Theme::px(4.0f);
+    for (const auto& [category, list] : catalog.byCategory()) {
+        std::string title = category;
+        for (char& ch : title) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+        widgets::textLeft(at, ImVec2(at.x + width, at.y + rowH), title.c_str(), Theme::px(14.0f), Theme::accent(1.0f));
+        at.y += rowH;
+        for (const CellCatalog::Entry* e : list) {
+            char audio[48], line[320];
+            if (e->audioIn + e->audioOut == 0) std::snprintf(audio, sizeof audio, "NO AUDIO");
+            else std::snprintf(audio, sizeof audio, "AUDIO %u IN (%u PAIR) %u OUT (%u PAIR)", e->audioIn, e->pairsIn, e->audioOut, e->pairsOut);
+            std::snprintf(line, sizeof line, "%s   MIDI IN %s  OUT %s%s%s   %u VALUES %u METERS%s", audio, CellCatalog::midiKinds(e->midiIn).c_str(),
+                          CellCatalog::midiKinds(e->midiOut).c_str(), e->rawIn + e->rawOut ? "   RAW DEVICES " : "",
+                          e->rawIn + e->rawOut ? (std::to_string(e->rawIn) + " IN " + std::to_string(e->rawOut) + " OUT").c_str() : "", e->params,
+                          e->meters, e->deduced ? "   (CATEGORY DEDUCED)" : "");
+            widgets::textLeft(ImVec2(at.x + Theme::px(16.0f), at.y), ImVec2(at.x + labelW + Theme::px(60.0f), at.y + rowH), e->name.c_str(),
+                              Theme::px(13.0f), Theme::ink(Theme::textAlpha));
+            const float modeW = Theme::px(170.0f);
+            widgets::textLeft(ImVec2(at.x + labelW + Theme::px(70.0f), at.y), ImVec2(at.x + width - modeW - Theme::px(8.0f), at.y + rowH), line,
+                              Theme::px(12.0f), Theme::ink(Theme::labelAlpha));
+            // its latency: waited for (no delay, a deadline each block) or a block behind (never waited for)
+            const bool behind = cells->pipelined(e->program);
+            ImGui::SetCursorScreenPos(ImVec2(at.x + width - modeW, at.y + Theme::px(1.0f)));
+            if (widgets::button(("cellmode" + e->program).c_str(), behind ? "1 BLOCK DELAY" : "NO DELAY", ImVec2(modeW, rowH - Theme::px(4.0f)), !behind)) {
+                cells->setPipelined(e->program, !behind);
+                prefs.set(Prefs::cellsPipelined, cells->pipelinedList());
+            }
+            at.y += rowH;
+        }
+    }
+    for (const CellCatalog::Entry& e : catalog.entries()) {   // the ones that did not answer
+        if (e.error.empty()) continue;
+        char line[320];
+        std::snprintf(line, sizeof line, "%s: %s", e.program.c_str(), e.error.c_str());
+        widgets::textLeft(at, ImVec2(at.x + width, at.y + rowH), line, Theme::px(12.0f), IM_COL32(226, 58, 40, 255));
+        at.y += rowH;
+    }
+    note(at, width, "Each cell is asked at start-up (and on RESCAN) to describe itself: its program prints JSON on --describe.");
+    note(at, width, "NO DELAY: the core waits for each block, until 60% of its time; a block it misses goes out dry. 1 BLOCK DELAY: never waited for.");
+    return at.y;
 }
 
 void SettingsView::drawAudio(ImVec2 pos, float width)
@@ -255,34 +354,6 @@ void SettingsView::drawAudio(ImVec2 pos, float width)
                       engine.outputLatencySeconds() * 1000.0, engine.outputLatencySeconds() * 2000.0);
         note(at, width, lat);
         note(at, width, "Smaller buffers cost more CPU; 96 kHz about twice the CPU of 48 kHz.");
-    }
-
-    // the cells: a line for each one running (one per insert whose effect is a cell), and RESTART
-    if (cells) {
-        const float labelW = Theme::px(150.0f), rowH = Theme::px(34.0f), resetW = Theme::px(120.0f);
-        const auto list = cells->status();
-        widgets::textLeft(at, ImVec2(at.x + labelW, at.y + rowH), "CELLS", Theme::px(13.0f), Theme::ink(Theme::labelAlpha));
-        ImGui::SetCursorScreenPos(ImVec2(at.x + width - resetW, at.y + Theme::px(2.0f)));
-        if (widgets::button("cellsrestart", "RESTART", ImVec2(resetW, rowH - Theme::px(4.0f)), false))
-            cells->restartAll();
-        if (list.empty()) {
-            widgets::textLeft(ImVec2(at.x + labelW, at.y), ImVec2(at.x + width - resetW - Theme::px(12.0f), at.y + rowH),
-                              "NONE RUNNING (A CELL STARTS WITH ITS INSERT)", Theme::px(13.0f), Theme::ink(Theme::textAlpha));
-            at.y += rowH;
-        }
-        for (const CellRack::Status& c : list) {
-            char line[200];
-            if (c.live)
-                std::snprintf(line, sizeof line, "%s  %s  PID %d  RESTARTS %u  LATE %llu", c.slot.c_str(), c.program.c_str(), c.pid, c.restarts,
-                              static_cast<unsigned long long>(c.late));
-            else
-                std::snprintf(line, sizeof line, "%s  %s  DOWN - %s", c.slot.c_str(), c.program.c_str(), c.event.c_str());
-            widgets::textLeft(ImVec2(at.x + labelW, at.y), ImVec2(at.x + width - resetW - Theme::px(12.0f), at.y + rowH), line, Theme::px(13.0f),
-                              c.live ? Theme::ink(Theme::textAlpha) : IM_COL32(226, 58, 40, 255));
-            at.y += rowH;
-        }
-        at.y += Theme::px(4.0f);
-        note(at, width, "Each cell is a process of its own; while one restarts its insert passes the signal dry.");
     }
 
     // the input channels in pairs, as cards: what each pair is on the interface, STEREO (one

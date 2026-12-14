@@ -38,4 +38,7 @@ test_cellrack
 test_cellui
 stardust_lpd_test
 sections.o
+alienator_test
+sections_al.o
+test_alienator_cell
 cells/

@@ -1,11 +1,13 @@
 // CellRack: a cell per slot whose effect is one, started and stopped with the slot's type; the
 // slot's values registered from what the cell describes (a session's waiting in the stash), its
 // panel made from its program's sections, and all of it retired after it.
+#include "CellMidi.hpp"
 #include "CellRack.hpp"
 #include "Effects.hpp"
 #include "Parameters.hpp"
 
 #include <chrono>
+#include <cmath>
 #include <csignal>
 #include <cstdlib>
 #include <cstdio>
@@ -41,6 +43,58 @@ bool pollUntil(CellRack& rack, F f)
 
 int main()
 {
+    // The raw output splitter: a byte stream into whole messages, as a cell writes it.
+    {
+        CellMidi::Splitter split;
+        std::vector<std::vector<unsigned char>> got;
+        auto send = [&](const unsigned char* m, size_t n) { got.emplace_back(m, m + n); };
+        const unsigned char stream[] = {
+            0x90, 60, 100, 62, 90,        // note on, then one more by running status
+            0xF8,                         // a clock between them
+            0xC1, 5,                      // program change
+            0xF0, 0x7D, 1, 0xF8, 2, 0xF7, // sysex with a clock inside
+            0x45,                         // a data byte: running status is program change
+            0xF0, 1, 2, 0xB0, 7, 127,     // a status cuts the sysex, the CC goes out
+            0xF7, 0xF4, 9,                // a stray EOX, an undefined status, a stray byte
+            0xE0, 0, 64};                 // pitch bend
+        for (unsigned char b : stream) split.feed(b, send);
+        using M = std::vector<unsigned char>;
+        const std::vector<M> want = {{0x90, 60, 100}, {0x90, 62, 90}, {0xF8}, {0xC1, 5}, {0xF8},
+                                     {0xF0, 0x7D, 1, 2, 0xF7}, {0xC1, 0x45}, {0xB0, 7, 127}, {0xE0, 0, 64}};
+        CHECK(got == want);
+        CHECK(midiLength(0xF2) == 3 && midiLength(0xF6) == 1 && midiLength(0xD3) == 2 && midiLength(0x40) == 0);
+    }
+
+    // the catalog: each cell asked with --describe (no shared memory), grouped by category
+    {
+        CellCatalog catalog;
+        catalog.scan("cells");
+        CHECK(catalog.entries().size() == 1);
+        const CellCatalog::Entry* sd = catalog.find("stardust_lpd");
+        CHECK(sd && sd->error.empty() && sd->category == "mastering" && !sd->deduced);
+        CHECK(sd && sd->audioIn == 2 && sd->audioOut == 2 && sd->pairsIn == 1 && sd->pairsOut == 1 && sd->params == 22 && sd->meters == 13);
+        CHECK(catalog.byCategory().count("mastering") == 1);
+        // no category: the deduced one; another ABI: refused
+        CellCatalog::Entry e;
+        std::string error;
+        CHECK(CellCatalog::parse("{\"abi\":" + std::to_string(cell::abiVersion) +
+                                     ",\"name\":\"arp\",\"category\":\"\",\"deduced\":\"midi effect\",\"midi\":{\"in\":1,\"out\":1}}",
+                                 e, error));
+        CHECK(e.deduced && e.category == "midi effect" && e.midiIn == cell::midiNote);
+        CHECK(!CellCatalog::parse("{\"abi\":1,\"name\":\"old\"}", e, error) && error.find("rebuild") != std::string::npos);
+        CHECK(!CellCatalog::parse("not json", e, error));
+        CHECK(CellCatalog::midiKinds(cell::midiNote | cell::midiPitchBend) == "NOTE BEND" && CellCatalog::midiKinds(0) == "-");
+        cell::Descriptor d{};
+        d.channelsOut = 2;
+        d.midiIn = cell::midiNote;
+        CHECK(std::string(cell::deducedCategory(d)) == "audio synth");
+        d.channelsOut = 0;
+        d.midiOut = cell::midiControl;
+        CHECK(std::string(cell::deducedCategory(d)) == "midi effect");
+        d.rawMidiIn = 1;
+        CHECK(std::string(cell::deducedCategory(d)) == "midi controller");
+    }
+
     Parameters params;
     std::vector<std::string> names;
     for (int t = 0; t < fx::typeCount; ++t) names.push_back(fx::typeInfo(t).name);
@@ -100,18 +154,56 @@ int main()
         const auto st = rack.status();
         CHECK(st.size() == 1 && st[0].live && st[0].slot == "track.0.fx1" && st[0].pid > 0);
 
-        // the audio side, through the effects' hook: one block late
+        // the audio side, through the effects' hook: waited for (the default), the block itself
+        // comes back processed, no delay
+        CHECK(st[0].synchronous && !rack.pipelined("stardust_lpd"));
         fx::Slot slot;
         slot.setIndex(5);
         slot.setType(fx::stardust);
         std::vector<float> l(256, 0.25f), r(256, 0.25f);
         slot.process(l.data(), r.data(), 256);
-        CHECK(l[100] == 0.25f);   // the first block goes straight through
+        CHECK(l[100] != 0.25f);   // this block, through the cell
+        const float processed = l[100];
+        // the core's modulation rides on the block: the multiband's OUTPUT pushed down to its
+        // bottom for one block changes it; the next, without, is as before
+        {
+            const std::vector<std::string> names = rack.modNames(5);
+            CHECK(names.size() == 22 && names[11] == "MB OUTPUT");
+            std::vector<float> down(256, -1.0f);
+            for (int round = 0; round < 3; ++round) {   // the compressors settle on the steady input
+                std::fill(l.begin(), l.end(), 0.25f);
+                std::fill(r.begin(), r.end(), 0.25f);
+                slot.process(l.data(), r.data(), 256);
+            }
+            const float plain = l[100];
+            std::fill(l.begin(), l.end(), 0.25f);
+            std::fill(r.begin(), r.end(), 0.25f);
+            slot.setMod(11, 1.0f, down.data());
+            slot.process(l.data(), r.data(), 256);
+            const float moved = l[100];
+            std::fill(l.begin(), l.end(), 0.25f);
+            std::fill(r.begin(), r.end(), 0.25f);
+            slot.process(l.data(), r.data(), 256);
+            std::printf("mod: plain %.4f, modulated %.4f, after %.4f\n", static_cast<double>(plain), static_cast<double>(moved), static_cast<double>(l[100]));
+            CHECK(std::fabs(moved) < std::fabs(plain) * 0.5f);
+            CHECK(std::fabs(l[100]) > std::fabs(moved) * 4.0f);   // for that block only (the input is DC, which the 20 Hz high-pass keeps moving)
+        }
+        (void)processed;
+        // a block behind: the first block after the change goes straight through, then each comes
+        // back a block late
+        rack.setPipelined("stardust_lpd", true);
+        CHECK(rack.pipelinedList() == "stardust_lpd" && !rack.status()[0].synchronous);
+        std::fill(l.begin(), l.end(), 0.25f);
+        std::fill(r.begin(), r.end(), 0.25f);
+        slot.process(l.data(), r.data(), 256);
+        CHECK(l[100] == 0.25f);   // straight through, once
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
         std::fill(l.begin(), l.end(), 0.25f);
         std::fill(r.begin(), r.end(), 0.25f);
         slot.process(l.data(), r.data(), 256);
-        CHECK(l[100] != 0.25f);   // the cell's output for the first block
+        CHECK(l[100] != 0.25f);   // the cell's output for the block before
+        rack.setPipelinedList("");
+        CHECK(rack.status()[0].synchronous);
 
         // a second slot: a second cell
         b.set(fx::stardust);

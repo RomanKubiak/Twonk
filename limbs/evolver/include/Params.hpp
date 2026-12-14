@@ -87,7 +87,7 @@ struct ParamRange {
 /// @return its inclusive range; {0, 127} for anything not yet tabulated.
 /// @note Only the parameters the engine reads are tabulated so far; the rest
 ///       fall through to the permissive default rather than pretending to a
-///       precision this file does not have. See docs/parameters.md.
+///       precision this file does not have. See scripture/parameters.md.
 ParamRange rangeOf(Param id);
 
 /// @brief Scale a hardware value onto 0..1 using the parameter's own range.

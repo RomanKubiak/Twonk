@@ -675,11 +675,6 @@ int ChannelMixer::stripType(int slot)
     return (slot - stripBase) % 2 == 0 ? fx::eq : fx::comp;
 }
 
-std::uint32_t ChannelMixer::activity(int slot) const
-{
-    return slot >= 0 && slot < slotCount ? impl->slots[static_cast<std::size_t>(slot)].activity() : 0u;
-}
-
 float ChannelMixer::reduction(int slot) const
 {
     return slot >= 0 && slot < slotCount ? impl->slots[static_cast<std::size_t>(slot)].reduction() : 0.0f;

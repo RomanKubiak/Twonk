@@ -14,7 +14,7 @@ struct lua_State;
 /// @file CellUi.hpp
 /// @brief A cell's panel: what its program file carries (a ctrlr6 JSON panel, Lua), or one the
 ///        core makes from its parameters' widget types - the model, with no drawing in it
-///        (MixerView draws it; see docs/brain/cells.md, "Panels").
+///        (MixerView draws it; see scripture/brain/cells.md, "Panels").
 
 namespace cellui {
 
@@ -57,6 +57,8 @@ public:
         virtual bool coreValue(const std::string& id, float& value) = 0;   ///< Any parameter of the core.
         virtual bool setCoreValue(const std::string& id, float value) = 0; ///< One of the slot's own (Host says).
         virtual double tempo() = 0;                               ///< BPM.
+        virtual double beat() = 0;                                ///< The transport's beat (quarter notes).
+        virtual bool running() = 0;                               ///< Whether it plays.
         virtual std::string slot() = 0;                           ///< "track.2.fx1".
     };
 

@@ -21,7 +21,7 @@
 /// restarted cell finds the parameter values where it left them.
 ///
 /// The layout keeps an array of instances, so a later cell could serve several voices; every cell
-/// so far has one (@ref maxInstances). Per instance:
+/// so far has one (@ref cell::maxInstances). Per instance:
 /// - parameters: the core writes values, marks them in @c paramSet, then writes the generation;
 ///   the cell takes all of them when the generation has moved: before its next block, or at
 ///   once when the core wakes it with none (a value the core has never set: the descriptor's
@@ -31,8 +31,14 @@
 /// - meters: the cell keeps each one's reading since the core last took them (a level: the
 ///   highest; a gain: the lowest); the core reads them, then bumps @c meterTake, and the cell
 ///   starts again from rest.
-/// - MIDI: a ring each way, one writer and one reader each.
-/// - the lane: a pipeline of @ref pipelineDepth blocks, and the core never waits on it. Each
+/// - MIDI: a ring each way, one writer and one reader each (the kinds the cell says it takes
+///   and makes, @ref cell::MidiKind); and, for a cell that asks for them, raw MIDI devices as byte
+///   streams (@ref cell::RawPort): the core opens the device the cell names and pumps its bytes.
+/// - the transport: each block carries the time it is heard at (@ref Transport).
+/// - modulation: each block carries the core's offsets for the values its LFOs and envelopes
+///   move (@c Block::mod, in units of each value's range); the cell adds them to the values
+///   as set for that block only (the texts stay the set values).
+/// - the lane: a pipeline of @ref cell::pipelineDepth blocks, and the core never waits on it. Each
 ///   block, the core takes the cell's output for the block before (if the cell has finished
 ///   it; if not, that block's own input, dry, so the timing stays the same), then writes the new
 ///   input into the next slot, publishes it with @c request and wakes the cell. A cell insert
@@ -40,6 +46,9 @@
 ///   request, processes it and stamps the slot's @c doneSeq; a cell that falls behind skips
 ///   to the newest block rather than catching up, since the old ones' time has passed. A
 ///   cell that crashes, hangs or runs late costs dry blocks, never a stalled core.
+///   Synchronous (CellHost::setSynchronous): the core waits for the same block's output, up
+///   to a deadline, sleeping on its @c doneSeq (the cell wakes it); the cell then adds no
+///   delay, and a block that misses the deadline goes out dry.
 ///
 /// Made for arm64 (the Pi 4's Cortex-A72; the A76/A55 of an RK3588) on PREEMPT_RT:
 /// - every word has one writer, so nothing needs a read-modify-write: the A72 (ARMv8.0) has no
@@ -49,13 +58,14 @@
 /// - what the core writes and what the cell writes sit on separate 64-byte cache lines (the
 ///   line of both chips), so the two sides never bounce a line between cores (false sharing),
 ///   and the audio a lane carries starts on a line of its own.
-/// - the core only wakes (FUTEX_WAKE); it never sleeps on a cell. Only the cell sleeps, on
-///   @c request, and the supervisor (a normal thread) watches the rest.
+/// - pipelined, the core only wakes (FUTEX_WAKE) and never sleeps on a cell; synchronous, it
+///   sleeps on @c doneSeq until a deadline at most. The cell sleeps on @c request, and the
+///   supervisor (a normal thread) watches the rest.
 /// - the futexes are the shared kind (no FUTEX_PRIVATE_FLAG): two processes, one mapping each.
 namespace cell {
 
 constexpr std::uint32_t magic = 0x4C4C4543;   ///< "CELL"
-constexpr std::uint32_t abiVersion = 6;       ///< Bumped when this layout changes.
+constexpr std::uint32_t abiVersion = 8;       ///< Bumped when this layout changes.
 
 constexpr std::size_t cacheLine = 64;   ///< Cortex-A72, A76 and A55 alike.
 
@@ -69,6 +79,10 @@ constexpr int maxOptions = 8;
 constexpr int midiSlots = 256;    ///< A power of two.
 constexpr int textSize = 16;
 constexpr int nameSize = 32;
+constexpr int maxRawMidi = 4;       ///< Raw MIDI devices a cell may ask for, each way.
+constexpr int rawBytes = 4096;      ///< A raw port's ring, in bytes; a power of two.
+constexpr int maxDevices = 32;      ///< MIDI devices the core lists, each way.
+constexpr int deviceNameSize = 64;
 
 /// @brief A parameter's kind. Values travel as floats: a @c real one within [min, max], an
 ///        @c option one as its index.
@@ -86,6 +100,34 @@ enum Widget : std::uint32_t {
     toggle = 5,   ///< A switch: each tap moves to the next of its positions (its options, two when it has none).
 };
 constexpr std::uint32_t widgetCount = 6;
+
+/// @brief The kinds of MIDI message a cell takes (Descriptor::midiIn) or makes (midiOut), as bits.
+enum MidiKind : std::uint32_t {
+    midiNote = 1u << 0,           ///< note on and off
+    midiPolyPressure = 1u << 1,
+    midiControl = 1u << 2,        ///< control change
+    midiProgram = 1u << 3,
+    midiChannelPressure = 1u << 4,
+    midiPitchBend = 1u << 5,
+    midiClock = 1u << 6,          ///< clock, start, stop, continue, song position
+    midiSysex = 1u << 7,          ///< only through a raw port: the rings carry short messages
+    midiAll = 0xFFu,
+};
+
+/// @brief The time a block is heard at: the core's transport moved on by the block the cell is
+///        late (its output comes out one block after its input went in), so what a cell syncs
+///        to its output lines up with everything else the core plays.
+struct Transport {
+    double beat;              ///< quarter notes since the transport's start, at the block's first frame
+    double beatsPerFrame;     ///< the pace, from the tempo and the sample rate
+    double tempo;             ///< BPM
+    std::uint64_t frame;      ///< the core's frame count at the block's first frame
+    std::uint32_t beatsPerBar, beatUnit;   ///< the time signature (4/4 until the core keeps another)
+    std::uint32_t flags;      ///< @ref transportRunning, @ref transportMoved
+    std::uint32_t pad;
+};
+constexpr std::uint32_t transportRunning = 1;   ///< It plays (stopped, beat still counts on at the tempo).
+constexpr std::uint32_t transportMoved = 2;     ///< beat jumped since the block before (located, looped, started).
 
 struct ParamInfo {
     char id[nameSize];      ///< Stable key, e.g. "bass.freq"; the core binds by it, never by position.
@@ -111,6 +153,12 @@ struct Descriptor {
     std::uint32_t paramCount, meterCount;
     ParamInfo params[maxParams];
     MeterInfo meters[maxMeters];
+    // what it is and what it needs (ABI 7)
+    char category[nameSize];   ///< "distortion", "reverb", "vocoder"...; empty: the core deduces one
+    std::uint32_t pairsIn, pairsOut;    ///< of channelsIn / channelsOut, how many stereo pairs (channels 0-1, 2-3...)
+    std::uint32_t midiIn, midiOut;      ///< @ref MidiKind bits it takes from and gives to the rings
+    std::uint32_t rawMidiIn, rawMidiOut;   ///< raw MIDI devices it wants streamed (up to @ref maxRawMidi each)
+    std::uint32_t wantsDevices;         ///< 1: the core keeps @ref Shared::devices filled
 };
 
 /// @brief A short MIDI message and where in its block it falls.
@@ -155,6 +203,9 @@ struct Block {
     alignas(cacheLine) std::uint32_t seq;
     std::uint32_t frames;
     std::uint32_t flags;   ///< @ref laneReset
+    Transport transport;   ///< when the block is heard
+    std::uint64_t modMask;   ///< Bit i: @c mod[i] holds an offset for this block.
+    float mod[maxParams];    ///< The core's modulation of value i: added to it, in units of its range (max - min; an option's: its count - 1).
     alignas(cacheLine) float in[maxChannels][maxFrames];
     alignas(cacheLine) float out[maxChannels][maxFrames];
 };
@@ -182,6 +233,58 @@ struct Instance {
     Lane lane;
 };
 
+/// @brief A byte stream, one writer and one reader: a raw MIDI device's bytes, as they come.
+struct ByteRing {
+    alignas(cacheLine) std::atomic<std::uint32_t> head;   ///< the writer's
+    alignas(cacheLine) std::atomic<std::uint32_t> tail;   ///< the reader's
+    alignas(cacheLine) std::uint8_t bytes[rawBytes];
+
+    /// @brief Writer side: as many of @p n bytes as fit; returns how many.
+    std::uint32_t write(const std::uint8_t* data, std::uint32_t n)
+    {
+        const std::uint32_t h = head.load(std::memory_order_relaxed);
+        const std::uint32_t room = static_cast<std::uint32_t>(rawBytes) - (h - tail.load(std::memory_order_acquire));
+        n = n < room ? n : room;
+        for (std::uint32_t i = 0; i < n; ++i) bytes[(h + i) & (rawBytes - 1)] = data[i];
+        head.store(h + n, std::memory_order_release);
+        return n;
+    }
+    /// @brief Reader side: up to @p n bytes into @p data; returns how many.
+    std::uint32_t read(std::uint8_t* data, std::uint32_t n)
+    {
+        const std::uint32_t t = tail.load(std::memory_order_relaxed);
+        const std::uint32_t have = head.load(std::memory_order_acquire) - t;
+        n = n < have ? n : have;
+        for (std::uint32_t i = 0; i < n; ++i) data[i] = bytes[(t + i) & (rawBytes - 1)];
+        tail.store(t + n, std::memory_order_release);
+        return n;
+    }
+};
+
+/// @brief A raw MIDI device the cell asked for (Descriptor::rawMidiIn / rawMidiOut): it names
+///        the device, the core opens it and streams its bytes through @c ring - into the cell for
+///        an input, out of it for an output (the cell then rings @c bell).
+struct RawPort {
+    // the cell's
+    alignas(cacheLine) std::atomic<std::uint32_t> wantSeq;   ///< bumped after @c want changes
+    char want[deviceNameSize];   ///< part of a device's name, any case ("" for none)
+    std::atomic<std::uint32_t> bell;   ///< futex: an output's cell bumps it after writing
+    // the core's
+    alignas(cacheLine) std::atomic<std::uint32_t> openSeq;   ///< the wantSeq it last acted on
+    std::atomic<std::uint32_t> open;   ///< 1 while the device is open
+    char device[deviceNameSize];       ///< the device's full name, while open
+    ByteRing ring;
+};
+
+/// @brief The MIDI devices there are, for a cell that asked (Descriptor::wantsDevices). The core
+///        rewrites it under @c seq (odd while it does), whenever the devices change.
+struct DeviceList {
+    alignas(cacheLine) std::atomic<std::uint32_t> seq;
+    std::uint32_t inCount, outCount;
+    char in[maxDevices][deviceNameSize];
+    char out[maxDevices][deviceNameSize];
+};
+
 struct Shared {
     // written by the core (before the cell starts, apart from sampleRate and stop)
     alignas(cacheLine) std::uint32_t magic;
@@ -195,6 +298,9 @@ struct Shared {
     std::atomic<std::uint32_t> heartbeat;                  ///< Bumped about ten times a second.
     alignas(cacheLine) Descriptor desc;
     Instance instance[maxInstances];
+    RawPort rawIn[maxRawMidi];    ///< Devices into the cell.
+    RawPort rawOut[maxRawMidi];   ///< ... and out of it.
+    DeviceList devices;           ///< Written by the core.
 };
 
 static_assert(std::atomic<std::uint32_t>::is_always_lock_free, "the futex words must be plain memory");
@@ -202,6 +308,25 @@ static_assert(std::atomic<float>::is_always_lock_free, "values are shared betwee
 static_assert(std::atomic<std::uint64_t>::is_always_lock_free, "one 64-bit load and store on arm64");
 static_assert(maxParams <= 64, "paramSet has a bit per parameter");
 static_assert(alignof(Shared) == cacheLine, "a mapping is page-aligned, so every line falls where it is meant to");
+
+/// @brief The category of a cell that names none, from what it does: "audio effect" (audio in
+///        and out), "audio synth" (audio out, notes in), "audio generator" (audio out alone),
+///        "audio analyser" (audio in alone), "midi controller" (no audio, a raw device), "midi
+///        effect" (MIDI in and out), "midi generator" (MIDI out alone), "midi sink" (MIDI in
+///        alone), else "utility".
+inline const char* deducedCategory(const Descriptor& d)
+{
+    const bool audioIn = d.channelsIn > 0, audioOut = d.channelsOut > 0;
+    const bool midiIn = d.midiIn != 0 || d.rawMidiIn > 0, midiOut = d.midiOut != 0 || d.rawMidiOut > 0;
+    if (audioIn && audioOut) return "audio effect";
+    if (audioOut) return (d.midiIn & midiNote) || d.rawMidiIn > 0 ? "audio synth" : "audio generator";
+    if (audioIn) return "audio analyser";
+    if (d.rawMidiIn > 0 || d.rawMidiOut > 0) return "midi controller";
+    if (midiIn && midiOut) return "midi effect";
+    if (midiOut) return "midi generator";
+    if (midiIn) return "midi sink";
+    return "utility";
+}
 
 /// @brief Sleep while @p word holds @p expected, at most @p timeout from now (null: until woken).
 ///        Returns at once if it does not hold it. Only cells sleep.

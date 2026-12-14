@@ -26,7 +26,7 @@ constexpr ImU32 pendingWave = IM_COL32(236, 150, 60, 255);
 constexpr const char* unitNames[] = {"STEPS", "BEATS", "BARS"};
 
 /// @brief The effects a region can be run through: the inserts', less the Stardust (its units are live, one slot each).
-bool regionEffect(int type) { return type != fx::none && type != fx::stardust; }
+bool regionEffect(int type) { return type != fx::none && !fx::isCell(type); }
 
 /// @brief A cassette drawn at @p p0 .. @p p1: its shell, label and window, the two tape packs
 ///        (the left one emptying into the right one as @p progress goes 0 .. 1) and the hubs

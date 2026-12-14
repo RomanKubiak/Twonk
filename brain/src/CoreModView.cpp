@@ -1,5 +1,7 @@
 #include "CoreModView.hpp"
 
+#include "CellRack.hpp"
+
 #include "ChannelMixer.hpp"
 #include "Effects.hpp"
 #include "Engine.hpp"
@@ -107,7 +109,7 @@ std::vector<CoreModView::Target> CoreModView::targets() const
     const auto add = [&](const std::string& owner, int firstSlot, int stripOwner) {
         for (int i = 0; i < ChannelMixer::insertCount; ++i) {
             const Parameter* type = p(owner + ".fx" + std::to_string(i + 1) + ".type");
-            if (!type || type->intValue() == fx::none || type->intValue() == fx::stardust) continue;
+            if (!type || type->intValue() == fx::none) continue;
             list.push_back({firstSlot + i, ownerName(owner) + " FX" + std::to_string(i + 1) + " " + fx::typeInfo(type->intValue()).name, type->intValue()});
         }
         if (stripOwner < 0) return;
@@ -433,12 +435,16 @@ void CoreModView::drawRoutes(ImVec2 pos, ImVec2 size)
             if (t.slot == slot->intValue()) type = t.type;
         const bool drone = type < 0;   // a drone: its values, not an effect's
         const fx::TypeInfo& info = fx::typeInfo(drone ? fx::none : type);
-        const int count = drone ? static_cast<int>(Drone::valueCount) : info.paramCount;
+        // a cell: its own values, as it describes them (by its index)
+        const std::vector<std::string> cellNames = !drone && fx::isCell(type) && cells ? cells->modNames(slot->intValue()) : std::vector<std::string>{};
+        const bool isCellSlot = !drone && fx::isCell(type);
+        const int count = drone ? static_cast<int>(Drone::valueCount) : isCellSlot ? static_cast<int>(cellNames.size()) : info.paramCount;
         int pv = std::clamp(param->intValue(), 0, std::max(0, count - 1));
         ImGui::SetCursorScreenPos(ImVec2(x, y));
         if (widgets::choice("param", "ROUTE  ->  VALUE", pv, std::max(1, count),
-                            [&info, drone, count](int i) {
+                            [&info, &cellNames, drone, isCellSlot, count](int i) {
                                 if (drone) return std::string(Drone::valueName(i));
+                                if (isCellSlot) return count > 0 ? cellNames[static_cast<std::size_t>(i)] : std::string("-");
                                 return count > 0 ? std::string(info.params[static_cast<std::size_t>(i)].label) : std::string("-");
                             },
                             ImVec2(colW * 0.17f, rowH)))

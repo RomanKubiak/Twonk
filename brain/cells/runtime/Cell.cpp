@@ -66,6 +66,24 @@ void loadParams(Instance& in, const Descriptor& d, float* values, std::uint32_t&
 
 float rest(const MeterInfo& m) { return m.kind == gain ? 1.0f : 0.0f; }
 
+/// @brief The values as set, each moved by the block's modulation (mod: units of its range).
+void modulate(const Descriptor& d, const float* values, const float* mod, std::uint64_t mask, float* out)
+{
+    for (std::uint32_t i = 0; i < d.paramCount; ++i) {
+        float v = values[i];
+        if ((mask >> i) & 1u) {
+            const ParamInfo& p = d.params[i];
+            if (p.kind == option) {
+                const float top = static_cast<float>(p.options > 0 ? p.options - 1 : 1);
+                v = std::clamp(std::round(v + mod[i] * top), 0.0f, top);
+            } else {
+                v = std::clamp(v + mod[i] * (p.max - p.min), std::min(p.min, p.max), std::max(p.min, p.max));
+            }
+        }
+        out[i] = v;
+    }
+}
+
 /// @brief One instance's realtime thread: wait for a block, process it, stamp it.
 void serve(Shared& shm, const Descriptor& d, int index, Processor& p, int priority, float rate)
 {
@@ -87,6 +105,8 @@ void serve(Shared& shm, const Descriptor& d, int index, Processor& p, int priori
     }
     std::uint32_t take = in.meterTake.load(std::memory_order_acquire);
     MidiEvent midi[midiSlots];
+    float moved[maxParams];   // the values with the block's modulation
+    bool modded = false;      // the block before was modulated
     std::uint32_t last = lane.request.load(std::memory_order_acquire);
     const timespec idle{0, 100 * 1000 * 1000};
 
@@ -117,11 +137,22 @@ void serve(Shared& shm, const Descriptor& d, int index, Processor& p, int priori
             rate = sr;
             p.prepare(rate);
         }
+        bool fresh = false;
         if (in.paramGen.load(std::memory_order_acquire) != seen) {
             loadParams(in, d, values, seen);
-            p.setParams(values, static_cast<int>(d.paramCount));
-            writeTexts(in, p, d, values);
+            fresh = true;
         }
+        // the core's modulation rides on the block: the values as set, moved for this block
+        const std::uint64_t mask = b.modMask;
+        if (mask) {
+            modulate(d, values, b.mod, mask, moved);
+            p.setParams(moved, static_cast<int>(d.paramCount));
+        } else if (fresh || modded) {
+            p.setParams(values, static_cast<int>(d.paramCount));
+        }
+        modded = mask != 0;
+        if (fresh)
+            writeTexts(in, p, d, values);   // the set values' texts, not the moved ones
         unsigned int midiCount = 0;
         while (midiCount < static_cast<unsigned int>(midiSlots) && in.midiIn.pop(midi[midiCount])) ++midiCount;
         if (b.flags & laneReset)
@@ -136,6 +167,10 @@ void serve(Shared& shm, const Descriptor& d, int index, Processor& p, int priori
         io.midi = midi;
         io.midiCount = midiCount;
         io.midiOut = &in.midiOut;
+        io.transport = b.transport;
+        io.rawIn = shm.rawIn;
+        io.rawOut = shm.rawOut;
+        io.devices = &shm.devices;
         p.process(io);
 
         // meters: start again from rest when the core has taken them
@@ -150,6 +185,7 @@ void serve(Shared& shm, const Descriptor& d, int index, Processor& p, int priori
         }
 
         b.doneSeq.store(r, std::memory_order_release);
+        futexWake(b.doneSeq);   // a core that waits for it (synchronous)
         lane.busy.store(0, std::memory_order_release);
     }
 }
@@ -224,8 +260,114 @@ void addMeter(Descriptor& d, const char* id, MeterKind kind)
     m.kind = kind;
 }
 
+void setCategory(Descriptor& d, const char* category) { copyName(d.category, sizeof d.category, category); }
+
+void setAudio(Descriptor& d, unsigned in, unsigned out, unsigned pairsIn, unsigned pairsOut)
+{
+    d.channelsIn = std::min<unsigned>(in, maxChannels);
+    d.channelsOut = std::min<unsigned>(out, maxChannels);
+    d.pairsIn = std::min(pairsIn, d.channelsIn / 2);
+    d.pairsOut = std::min(pairsOut, d.channelsOut / 2);
+}
+
+void setMidi(Descriptor& d, std::uint32_t in, std::uint32_t out)
+{
+    d.midiIn = in & midiAll;
+    d.midiOut = out & midiAll;
+}
+
+void requestRawMidi(Descriptor& d, unsigned in, unsigned out)
+{
+    d.rawMidiIn = std::min<unsigned>(in, maxRawMidi);
+    d.rawMidiOut = std::min<unsigned>(out, maxRawMidi);
+}
+
+void wantDevices(Descriptor& d) { d.wantsDevices = 1; }
+
+void wantDevice(RawPort& p, const char* name)
+{
+    copyName(p.want, sizeof p.want, name);
+    p.wantSeq.store(p.wantSeq.load(std::memory_order_relaxed) + 1, std::memory_order_release);
+}
+
+void ringBell(RawPort& p)
+{
+    p.bell.store(p.bell.load(std::memory_order_relaxed) + 1, std::memory_order_release);
+    futexWake(p.bell);
+}
+
+bool copyDevices(const DeviceList& from, DeviceList& to)
+{
+    for (int attempt = 0; attempt < 8; ++attempt) {
+        const std::uint32_t s = from.seq.load(std::memory_order_acquire);
+        if (s & 1u) continue;
+        to.inCount = std::min<std::uint32_t>(from.inCount, maxDevices);
+        to.outCount = std::min<std::uint32_t>(from.outCount, maxDevices);
+        std::memcpy(to.in, from.in, sizeof to.in);
+        std::memcpy(to.out, from.out, sizeof to.out);
+        std::atomic_thread_fence(std::memory_order_acquire);
+        if (from.seq.load(std::memory_order_relaxed) == s) {
+            to.seq.store(s, std::memory_order_relaxed);
+            return true;
+        }
+    }
+    return false;
+}
+
+namespace {
+
+void printString(std::FILE* to, const char* s)
+{
+    std::fputc('"', to);
+    for (; *s; ++s) {
+        const unsigned char c = static_cast<unsigned char>(*s);
+        if (c == '"' || c == '\\') std::fprintf(to, "\\%c", c);
+        else if (c < 0x20) std::fprintf(to, "\\u%04x", c);
+        else std::fputc(c, to);
+    }
+    std::fputc('"', to);
+}
+
+}  // namespace
+
+void printDescriptor(const Descriptor& d, std::FILE* to)
+{
+    std::fprintf(to, "{\"abi\":%u,\"name\":", abiVersion);
+    printString(to, d.name);
+    std::fprintf(to, ",\"category\":");
+    printString(to, d.category);
+    std::fprintf(to, ",\"deduced\":");
+    printString(to, deducedCategory(d));
+    std::fprintf(to, ",\"instances\":%u,\"audio\":{\"in\":%u,\"out\":%u,\"pairsIn\":%u,\"pairsOut\":%u}", d.instances, d.channelsIn,
+                 d.channelsOut, d.pairsIn, d.pairsOut);
+    std::fprintf(to, ",\"midi\":{\"in\":%u,\"out\":%u,\"rawIn\":%u,\"rawOut\":%u,\"devices\":%s}", d.midiIn, d.midiOut, d.rawMidiIn,
+                 d.rawMidiOut, d.wantsDevices ? "true" : "false");
+    std::fprintf(to, ",\"params\":[");
+    for (std::uint32_t i = 0; i < d.paramCount; ++i) {
+        std::fprintf(to, "%s{\"id\":", i ? "," : "");
+        printString(to, d.params[i].id);
+        std::fprintf(to, ",\"label\":");
+        printString(to, d.params[i].label);
+        std::fprintf(to, ",\"group\":");
+        printString(to, d.params[i].group);
+        std::fprintf(to, "}");
+    }
+    std::fprintf(to, "],\"meters\":[");
+    for (std::uint32_t m = 0; m < d.meterCount; ++m) {
+        std::fprintf(to, "%s", m ? "," : "");
+        printString(to, d.meters[m].id);
+    }
+    std::fprintf(to, "]}\n");
+}
+
 int run(int argc, char** argv, const Spec& spec)
 {
+    if (argc > 1 && std::strcmp(argv[1], "--describe") == 0) {   // the core's list of cells
+        static Descriptor d{};
+        spec.describe(d);
+        printDescriptor(d, stdout);
+        return 0;
+    }
     const int fd = argc > 1 ? std::atoi(argv[1]) : 3;
     const int priority = argc > 2 ? std::atoi(argv[2]) : 0;
     prctl(PR_SET_PDEATHSIG, SIGKILL);   // the core gone, the cell goes too
@@ -257,6 +399,8 @@ int run(int argc, char** argv, const Spec& spec)
     d.instances = std::clamp<std::uint32_t>(d.instances, 1, static_cast<std::uint32_t>(maxInstances));
     d.channelsIn = std::min<std::uint32_t>(d.channelsIn, static_cast<std::uint32_t>(maxChannels));
     d.channelsOut = std::min<std::uint32_t>(d.channelsOut, static_cast<std::uint32_t>(maxChannels));
+    d.rawMidiIn = std::min<std::uint32_t>(d.rawMidiIn, static_cast<std::uint32_t>(maxRawMidi));
+    d.rawMidiOut = std::min<std::uint32_t>(d.rawMidiOut, static_cast<std::uint32_t>(maxRawMidi));
 
     std::uint32_t rate = shm.sampleRate.load(std::memory_order_acquire);
     if (rate == 0)

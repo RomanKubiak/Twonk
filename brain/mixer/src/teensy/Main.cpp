@@ -5,7 +5,7 @@
 /// 16 analogue inputs and outputs over one TDM link (pins 7 out, 8 in, 20 LRCLK, 21 BCLK, 23 MCLK;
 /// 22 resets the codecs; I2C on 18/19 reaches them through each board's PCA9546 mux). The board
 /// with the lower mux address carries channels 1 - 8; with one board, 9 - 16 are silent. USB
-/// audio (../../docs/brain/mixer/usbaudio.md): 16 channels from the core into strips 17 - 32, and outputs 17 - 32
+/// audio (../../scripture/brain/mixer/usbaudio.md): 16 channels from the core into strips 17 - 32, and outputs 17 - 32
 /// to the core - analogue inputs 1 - 16 as they come in, by default. The Teensy's audio clock is
 /// the master; the host follows it. The mixer (Mixer.hpp) runs in the audio interrupt; settings
 /// arrive as SysEx over USB MIDI (Protocol.hpp), meters go back, and STORE keeps them in EEPROM

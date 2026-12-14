@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdio>
 #include <initializer_list>
 #include <memory>
 
@@ -21,7 +22,19 @@ struct Io {
     const MidiEvent* midi;     ///< What the core sent since the last block, in order.
     unsigned int midiCount;
     MidiRing* midiOut;         ///< To the core: midiOut->push(event).
+    Transport transport;       ///< When this block is heard (see cell::Transport).
+    RawPort* rawIn;            ///< The raw devices asked for (Descriptor::rawMidiIn of them): ring.read()
+    RawPort* rawOut;           ///< ... and out: ring.write(), then ringBell(port)
+    const DeviceList* devices; ///< The core's list (Descriptor::wantsDevices): read with copyDevices
 };
+
+/// @brief Ask for the device whose name holds @p name (any case) on raw port @p p; "" closes it.
+///        Not realtime work: from setParams or prepare, say.
+void wantDevice(RawPort& p, const char* name);
+/// @brief Tell the core an output port has bytes (after ring.write).
+void ringBell(RawPort& p);
+/// @brief A consistent copy of the core's device list; false if the core kept rewriting it.
+bool copyDevices(const DeviceList& from, DeviceList& to);
 
 /// @brief One instance of the cell's effect or instrument. Each runs on a realtime thread of its
 ///        own; nothing here may block, allocate or take a lock in @ref process.
@@ -62,5 +75,20 @@ void addOption(Descriptor& d, const char* id, const char* label, const char* gro
                Widget widget = list);
 /// @brief Describe a meter.
 void addMeter(Descriptor& d, const char* id, MeterKind kind);
+
+/// @brief What the cell is, for the list of cells ("distortion", "reverb", "vocoder"...). Without
+///        one the core deduces it from the rest (cell::deducedCategory).
+void setCategory(Descriptor& d, const char* category);
+/// @brief Its audio: @p in channels taken, @p out made, and how many of each are stereo pairs.
+void setAudio(Descriptor& d, unsigned in, unsigned out, unsigned pairsIn, unsigned pairsOut);
+/// @brief The MIDI it takes and makes through the rings (cell::MidiKind bits).
+void setMidi(Descriptor& d, std::uint32_t in, std::uint32_t out);
+/// @brief Raw MIDI devices it wants streamed, each way (it names them with wantDevice).
+void requestRawMidi(Descriptor& d, unsigned in, unsigned out);
+/// @brief It wants the core's list of MIDI devices kept in Io::devices.
+void wantDevices(Descriptor& d);
+
+/// @brief The descriptor as JSON, as `<cell> --describe` prints it (the core's list of cells).
+void printDescriptor(const Descriptor& d, std::FILE* to);
 
 }  // namespace cell

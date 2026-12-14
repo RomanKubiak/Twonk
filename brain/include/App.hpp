@@ -42,6 +42,7 @@
 #include "ControlProbe.hpp"
 #include "ModMatrix.hpp"
 #include "CellRack.hpp"
+#include "CellMidi.hpp"
 #include "MidiHub.hpp"
 #include "StripPresets.hpp"
 #include "Tb303Bank.hpp"
@@ -285,7 +286,9 @@ private:
     std::chrono::steady_clock::time_point lastTouch;  ///< When the last one came down.
     float lastTouchX = 0.0f, lastTouchY = 0.0f;       ///< Where, 0..1.
     Parameters params;                      ///< All automatable parameters (UI + external sources write them).
+    CellMidi cellMidi;                      ///< Raw MIDI ports and the device list for cells; outlives cellRack.
     CellRack cellRack;                      ///< A cell (a plugin process) for each insert slot whose effect is one.
+    bool cellsScanned = false;              ///< The cell catalog asked once (the first frame).
     std::vector<std::unique_ptr<ControlSource>> controls;  ///< External automation (MIDI, I2C-HUI, ...).
     std::vector<std::uint64_t> appliedGen;  ///< Last-applied generation per parameter.
     int modSourcesFrom = 0;

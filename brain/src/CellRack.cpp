@@ -5,6 +5,7 @@
 #include "Realtime.hpp"
 
 #include <algorithm>
+#include <cctype>
 
 #include <cmath>
 #include <cstdio>
@@ -26,7 +27,7 @@ struct Program {
     const char* program;
     const char* key;
 };
-constexpr Program programs[] = {{fx::stardust, "stardust_lpd", "sd"}};
+constexpr Program programs[] = {{fx::stardust, "stardust_lpd", "sd"}, {fx::alienator, "alienator", "al"}};
 
 const Program* programOf(int type)
 {
@@ -48,6 +49,8 @@ CellRack::~CellRack()
 {
     fx::setExternal(nullptr, nullptr);
     for (auto& h : bySlot) h.store(nullptr, std::memory_order_release);
+    if (midi)
+        for (auto& [slot, c] : cells) midi->forget(*c.host);
     cells.clear();      // each host asks its cell to leave, and waits for it
     stopping.clear();
 }
@@ -83,6 +86,7 @@ void CellRack::attach(const SlotInfo& s, int type)
     c.uiHost->rack = this;
     c.uiHost->cell = &c;
     c.host = std::make_unique<CellHost>(c.program + " " + s.prefix, c.path, cellPriority);
+    c.host->setSynchronous(!pipelined(c.program));
     bySlot[static_cast<std::size_t>(s.slot)].store(c.host.get(), std::memory_order_release);
 }
 
@@ -93,6 +97,8 @@ void CellRack::detach(int slot)
         return;
     bySlot[static_cast<std::size_t>(slot)].store(nullptr, std::memory_order_release);
     Cell& c = it->second;
+    if (midi)
+        midi->forget(*c.host);
     for (std::size_t i = 0; i < c.ids.size(); ++i) params.retire(c.paramId(static_cast<int>(i)));
     stopping.emplace_back(std::chrono::steady_clock::now(), std::move(c.host));
     cells.erase(it);
@@ -148,6 +154,7 @@ void CellRack::bind(int slot, Cell& c)
 }
 void CellRack::poll(unsigned int engineRate)
 {
+    this->engineRate.store(static_cast<double>(engineRate), std::memory_order_relaxed);
     for (const SlotInfo& s : slots) {
         const int type = s.type->retired() ? fx::none : s.type->intValue();
         const auto it = cells.find(s.slot);
@@ -168,6 +175,8 @@ void CellRack::poll(unsigned int engineRate)
             c.boundGeneration = g;
             bind(slot, c);
         }
+        if (live && midi && c.registered && (c.desc.wantsDevices || c.desc.rawMidiIn || c.desc.rawMidiOut))
+            midi->serve(host, c.desc);
         if (live && !c.meters.empty()) {
             float m[cell::maxMeters];
             const int n = host.takeMeters(0, m, cell::maxMeters);
@@ -286,6 +295,8 @@ bool CellRack::Host::setCoreValue(const std::string& id, float value)
 }
 
 double CellRack::Host::tempo() { return rack->tempo; }
+double CellRack::Host::beat() { return rack->beat; }
+bool CellRack::Host::running() { return rack->running; }
 
 std::string CellRack::Host::slot() { return cell->prefix; }
 
@@ -300,6 +311,7 @@ std::vector<CellRack::Status> CellRack::status() const
         s.pid = c.host->pid();
         s.restarts = c.host->restarts();
         s.late = c.host->lateBlocks();
+        s.synchronous = c.host->isSynchronous();
         s.event = c.host->lastEvent();
         out.push_back(std::move(s));
     }
@@ -311,10 +323,75 @@ void CellRack::restartAll()
     for (auto& [slot, c] : cells) c.host->restart();
 }
 
-bool CellRack::hook(void* context, int slot, float* left, float* right, unsigned int frames)
+void CellRack::setPipelined(const std::string& program, bool on)
+{
+    if (on) pipelinedPrograms.insert(program);
+    else pipelinedPrograms.erase(program);
+    for (auto& [slot, c] : cells)
+        if (c.program == program) c.host->setSynchronous(!on);
+}
+
+std::string CellRack::pipelinedList() const
+{
+    std::string out;
+    for (const std::string& p : pipelinedPrograms) out += (out.empty() ? "" : ",") + p;
+    return out;
+}
+
+void CellRack::setPipelinedList(const std::string& list)
+{
+    pipelinedPrograms.clear();
+    std::size_t at = 0;
+    while (at <= list.size()) {
+        const std::size_t comma = std::min(list.find(',', at), list.size());
+        if (comma > at) pipelinedPrograms.insert(list.substr(at, comma - at));
+        at = comma + 1;
+    }
+    for (auto& [slot, c] : cells) c.host->setSynchronous(!pipelined(c.program));
+}
+
+std::vector<std::string> CellRack::modNames(int slot) const
+{
+    std::vector<std::string> out;
+    const auto it = cells.find(slot);
+    if (it == cells.end() || !it->second.registered)
+        return out;
+    const cell::Descriptor& d = it->second.desc;
+    for (std::uint32_t i = 0; i < d.paramCount; ++i) {
+        std::string name = d.params[i].id;   // the id: unique where labels repeat ("mb.thresh", "wb.thresh")
+        for (char& ch : name) ch = ch == '.' ? ' ' : static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+        out.push_back(std::move(name));
+    }
+    return out;
+}
+
+bool CellRack::hook(void* context, int slot, float* left, float* right, unsigned int frames, const fx::Timing& timing, const float* mod,
+                    std::uint64_t modMask)
 {
     if (slot < 0 || slot >= ChannelMixer::slotCount)
         return false;
-    CellHost* host = static_cast<CellRack*>(context)->bySlot[static_cast<std::size_t>(slot)].load(std::memory_order_acquire);
-    return host && host->process(0, left, right, frames, 1.0f, 1.0f);   // unity in and out
+    CellRack* rack = static_cast<CellRack*>(context);
+    CellHost* host = rack->bySlot[static_cast<std::size_t>(slot)].load(std::memory_order_acquire);
+    if (!host)
+        return false;
+    // the time the block is heard at: now when the cell is waited for, else a block later
+    const bool sync = host->isSynchronous();
+    const unsigned int ahead = sync ? 0u : frames;
+    cell::Transport t{};
+    t.beatsPerFrame = timing.beatsPerFrame;
+    t.beat = timing.beat + timing.beatsPerFrame * ahead;
+    t.tempo = timing.bpm;
+    t.frame = timing.frame + ahead;
+    t.beatsPerBar = t.beatUnit = 4;
+    t.flags = timing.running ? cell::transportRunning : 0u;
+    CellHost::BlockOptions options;
+    options.mod = mod;
+    options.modMask = mod ? modMask : 0u;
+    if (sync) {   // done by syncShare of the block's time, counted from its start
+        const double rate = rack->engineRate.load(std::memory_order_relaxed);
+        const double seconds = (rate > 0.0 ? frames / rate : frames / 48000.0) * syncShare;
+        const std::int64_t start = timing.startNs ? timing.startNs : CellHost::nowNs();
+        options.deadlineNs = start + static_cast<std::int64_t>(seconds * 1e9);
+    }
+    return host->process(0, left, right, frames, t, options);
 }

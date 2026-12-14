@@ -1,12 +1,12 @@
 # Doxygen for Twonk's own C++: run `doxygen` in the repository root. The reference goes to
-# docs/api/html (not kept in git; open docs/api/html/index.html), the warnings to
-# docs/api/warnings.log. Third-party code, submodules and build trees are left out.
+# scripture/api/html (not kept in git; open scripture/api/html/index.html), the warnings to
+# scripture/api/warnings.log. Third-party code, submodules and build trees are left out.
 PROJECT_NAME           = "Twonk"
 PROJECT_BRIEF          = "The core, its video side and the modules it drives"
-OUTPUT_DIRECTORY       = docs/api
+OUTPUT_DIRECTORY       = scripture/api
 HTML_OUTPUT            = html
 CREATE_SUBDIRS         = NO
-INPUT                  = README.md docs \
+INPUT                  = README.md scripture \
                          brain/include brain/src brain/tools brain/cells \
                          brain/libctrlr/include brain/libctrlr/src \
                          brain/mixer/include brain/mixer/src \
@@ -17,6 +17,7 @@ INPUT                  = README.md docs \
                          limbs/teensy/src \
                          limbs/xiaosynth/firmware/src
 USE_MDFILE_AS_MAINPAGE = README.md
+IMAGE_PATH             = scripture/limbs/amnesia
 FILE_PATTERNS          = *.hpp *.h *.cpp *.c *.inc *.md
 RECURSIVE              = YES
 EXCLUDE_PATTERNS       = */third_party/* */build/* */.pio/* */upstream/* */vst2/*
@@ -33,7 +34,7 @@ WARN_IF_UNDOCUMENTED   = NO
 WARN_IF_DOC_ERROR      = YES
 WARN_IF_INCOMPLETE_DOC = YES
 WARN_NO_PARAMDOC       = NO
-WARN_LOGFILE           = docs/api/warnings.log
+WARN_LOGFILE           = scripture/api/warnings.log
 QUIET                  = YES
 SOURCE_BROWSER         = YES
 STRIP_CODE_COMMENTS    = NO

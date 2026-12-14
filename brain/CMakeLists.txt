@@ -112,11 +112,12 @@ add_executable(twonk
     src/Effects.cpp
     src/Tube2k2m.cpp
     src/Spring.cpp
-    src/Alienator.cpp
     src/GpioMonitor.cpp
     src/Hive.cpp
     src/HiveView.cpp
     src/CellHost.cpp
+    src/CellCatalog.cpp
+    src/CellMidi.cpp
     src/CellRack.cpp
     src/MixerLink.cpp
     src/MxrControl.cpp
@@ -301,7 +302,7 @@ target_link_libraries(cell_runtime PUBLIC Threads::Threads)
 
 # twonk_cell(<name> SOURCES ... [UI <panel.json>] [LUA <panel.lua>]): a cell program in cells/,
 # its panel files carried in sections of its own (.twonk.ui, .twonk.lua; cells/runtime/Sections.S)
-# that the core reads from the file. Either may be left out, or both (docs/brain/cells.md).
+# that the core reads from the file. Either may be left out, or both (scripture/brain/cells.md).
 function(twonk_cell name)
     cmake_parse_arguments(CELL "" "UI;LUA" "SOURCES" ${ARGN})
     set(sections ${CMAKE_SOURCE_DIR}/cells/runtime/Sections.S)
@@ -331,6 +332,8 @@ endfunction()
 twonk_cell(stardust_lpd SOURCES cells/stardust_lpd/main.cpp
            UI cells/stardust_lpd/panel.json LUA cells/stardust_lpd/panel.lua)
 target_include_directories(stardust_lpd PRIVATE ${CMAKE_SOURCE_DIR}/cells/stardust_lpd)
+twonk_cell(alienator SOURCES cells/alienator/main.cpp cells/alienator/Alienator.cpp LUA cells/alienator/panel.lua)
+target_include_directories(alienator PRIVATE ${CMAKE_SOURCE_DIR}/cells/alienator)
 
 if(CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64")
     # The core's CPU: the Pi 4's Cortex-A72. ARMv8.0 with CRC like the A53 of the Pi 3 it was

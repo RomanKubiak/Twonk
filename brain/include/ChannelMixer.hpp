@@ -220,7 +220,6 @@ public:
     }
     /// @brief A slot's compressor gain reduction over the last block, in dB. Any thread.
     float reduction(int slot) const;
-    std::uint32_t activity(int slot) const;   ///< @brief An ALIENATOR's toggling bits (fx::Slot::activity).
 
     /// @brief Start a block: clear the buses. Audio thread.
     void beginBlock(unsigned int frames);

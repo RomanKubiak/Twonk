@@ -13,4 +13,4 @@ brain/.local/
 # real drum kits' samples, fetched at a pinned commit by brain/samples/tools/build_packs.py
 brain/samples/kits/
 # the generated C++ reference (doxygen, see Doxyfile)
-docs/api/
+scripture/api/

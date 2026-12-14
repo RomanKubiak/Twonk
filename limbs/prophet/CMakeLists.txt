@@ -42,7 +42,7 @@ endif()
 
 # --- the engine's data, generated at configure time as upstream's instrument.cmake does ---------
 # From the repository alone the waves come from a harmonic table and the firmware tables from
-# their rules; files of your own in roms/ refine that (see ../../docs/limbs/prophet/roms.md). Rerun when a
+# their rules; files of your own in roms/ refine that (see ../../scripture/limbs/prophet/roms.md). Rerun when a
 # generator or anything in roms/ changes.
 find_program(VS_PYTHON NAMES python3 python REQUIRED)
 file(GLOB VS_SCRIPTS ${VS_TOOLS}/*.py ${VS_TOOLS}/*.txt)

@@ -120,7 +120,7 @@ elements `meter` and `canvas`. The core's cells use it for the panel their progr
 - `brain/test/Makefile` builds `test_ctrlr` straight from `src/ctrlr.cpp`. The test checks
   every device file in `brain/ctrlr6/`, and checks the odyssey file's SysEx against the
   board's own `sysexSet`.
-- The API reference is in the Doxygen output, `docs/api/`, under namespace `ctrlr`.
+- The API reference is in the Doxygen output, `scripture/api/`, under namespace `ctrlr`.
 
 The version is set in two places, which must match: `CTRLR_VERSION_*` in the header and
 `project(ctrlr VERSION ...)` in `CMakeLists.txt`. The shared library's soname follows the

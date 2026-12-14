@@ -288,6 +288,9 @@ bool App::init()
         seq1601.row(0).target = Seq1601::oddy1;
     }
     mixerView.openEffects(options.effects);
+    cellRack.setMidiService(&cellMidi);
+    cellRack.setPipelinedList(prefs.get(Prefs::cellsPipelined));
+    coreModView.setCells(&cellRack);
     mixerView.setCells(&cellRack);
     mixerView.setPresets(&stripPresets);
     mixerView.setGroupNames(groupNames.data());
@@ -768,7 +771,11 @@ void App::drawFrame()
     runModulation();
     pollControls();
     liveFrame();
-    cellRack.setTempo(transport.tempo());
+    cellRack.setTransport(transport.tempo(), static_cast<double>(transport.tick()) / 24.0, transport.isPlaying());
+    if (!cellsScanned) {   // every cell there is, once (CONFIG > CELLS rescans)
+        cellsScanned = true;
+        cellRack.catalog().scan();
+    }
     cellRack.poll(engine.isRunning() ? engine.sampleRate() : 0);   // a cell for each slot whose effect is one
     mxrControl.poll();   // the twonk mixer's settings and meters
     pollEvolvers();
@@ -2302,7 +2309,7 @@ void App::registerMixerParameters(int tracks)
             const std::string p = "mod.route." + std::to_string(k + 1);
             params.add(p + ".src", "Source", ParamKind::option, 0, 8, 1, 0, r, k, sources);
             params.add(p + ".slot", "Effect", ParamKind::integer, -1, ChannelMixer::slotCount + Engine::droneCount - 1, 1, -1, r, k);   // past the slots: the drones
-            params.add(p + ".param", "Value", ParamKind::integer, 0, std::max(fx::paramsPerSlot, static_cast<int>(Drone::valueCount)) - 1, 1, 0, r, k);
+            params.add(p + ".param", "Value", ParamKind::integer, 0, std::max({fx::paramsPerSlot, static_cast<int>(Drone::valueCount), fx::cellParams}) - 1, 1, 0, r, k);   // a cell: its index
             params.add(p + ".depth", "Depth", ParamKind::real, -1, 1, 0.01f, 0.5f, r, k);
         }
     }

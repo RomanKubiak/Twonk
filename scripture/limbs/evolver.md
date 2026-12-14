@@ -265,7 +265,7 @@ debug output. Teensyduino's `USB_MIDI4_SERIAL` has four ports and no names, so
 `../../limbs/evolver/tools/usb_evolver.py` patches its descriptors as they are built: two cables,
 jack names "1" and "2" (Linux names a port "<product> <jack>"), and the product
 name from `../../limbs/evolver/src/teensy/usb_name.c`, which also sets the manufacturer to "twonk"
-(as on every Twonk board). `/dev/serial/by-id/*_Evolver_*` (usb-twonk_Evolver_<serial>) finds
+(as on every Twonk board). `/dev/serial/by-id/*_Evolver_*` (`usb-twonk_Evolver_<serial>`) finds
 the board for uploads (never
 `*Teensy*`: the mixer's Teensy is on the same host, and its loader took this image
 once; `EVOLVER_SERIAL=` picks one board by serial number).

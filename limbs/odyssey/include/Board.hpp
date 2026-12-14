@@ -5,7 +5,7 @@
 /// USB. Only three GPIO drive the PCM5102; all control arrives over USB. BCK and
 /// LRCK must be an adjacent pair (PIO side-set), with LRCK = BCK + 1. GP2/3/4 are
 /// low, free, and clear of the HSTX block (GP12-19).
-/// Pinout: https://www.waveshare.com/wiki/Core2350B0 (docs/limbs/odyssey/pcm5102-wiring.svg).
+/// Pinout: https://www.waveshare.com/wiki/Core2350B0 (scripture/limbs/odyssey/pcm5102-wiring.svg).
 #pragma once
 
 namespace odyssey::board {

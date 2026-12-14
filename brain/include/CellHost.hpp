@@ -10,6 +10,14 @@
 #include "cell/Abi.hpp"
 
 /// @file CellHost.hpp
+/// @brief A block's extras for CellHost::process: the core's modulation of the cell's values,
+///        and a synchronous block's deadline.
+struct CellBlockOptions {
+    std::uint64_t modMask = 0;    ///< Bit i: @c mod[i] is an offset for this block.
+    const float* mod = nullptr;   ///< cell::maxParams offsets, in units of each value's range.
+    std::int64_t deadlineNs = 0;  ///< Synchronous: wait until this time (CellHost::nowNs) at most.
+};
+
 /// @brief The core's side of one cell: a plugin in a process of its own (see cell/Abi.hpp).
 
 /// @brief Runs one cell: makes its shared memory, starts it, watches it and starts it again.
@@ -72,13 +80,30 @@ public:
     /// @brief A MIDI message from @p instance. One consumer thread only.
     bool receiveMidi(int instance, cell::MidiEvent& event);
 
-    /// @brief Run a block of @p instance through the pipeline, in place: @p left and @p right
-    ///        (scaled by @p send) go to the cell, and come back @p ret times the cell's output for
-    ///        the block before - one block late, always. Never waits. Returns false (and leaves
-    ///        the block untouched) when there is no live cell, no such instance or the block is
-    ///        too long; a block the cell has not finished in time goes out as the dry input of
-    ///        that block (also one block late). The audio thread; one thread per instance.
-    bool process(int instance, float* left, float* right, unsigned int frames, float send, float ret);
+    /// @brief Run a block of @p instance through the pipeline, in place: @p left and @p right go
+    ///        to the cell, and come back as the cell's output for the block before - one block
+    ///        late, always. Never waits. Returns false (and leaves the block untouched) when there
+    ///        is no live cell, no such instance or the block is too long; a block the cell has not
+    ///        finished in time goes out as the dry input of that block (also one block late).
+    ///        @p transport is the time the block is heard at (the caller moves the transport on
+    ///        by the block); the host works out cell::transportMoved itself. The audio thread;
+    ///        one thread per instance. Synchronous (@ref setSynchronous), it waits for this
+    ///        block's output instead, until @p options' deadline: no delay; a block that misses
+    ///        it goes out dry (counted in lateBlocks).
+    using BlockOptions = CellBlockOptions;
+    bool process(int instance, float* left, float* right, unsigned int frames, const cell::Transport& transport = {},
+                 const BlockOptions& options = {});
+    /// @brief Whether @ref process waits for the cell (no delay, a deadline) or runs it a block
+    ///        behind (never waiting: the default). Any thread; takes effect at the next block,
+    ///        which goes straight through once.
+    void setSynchronous(bool on) { synchronous.store(on, std::memory_order_relaxed); }
+    bool isSynchronous() const { return synchronous.load(std::memory_order_relaxed); }   ///< @brief Any thread.
+    static std::int64_t nowNs();   ///< @brief CLOCK_MONOTONIC in ns: deadlines are in it.
+
+    /// @brief The memory shared with the cell, for the core's MIDI service (raw ports and the
+    ///        device list, see cell::RawPort): null before it exists. Only the parts the core
+    ///        writes may be written.
+    cell::Shared* shared() const;
 
     /// @brief Forget the block before for @p instance: the next block goes straight through, and
     ///        the cell clears its state first. For a new owner of the instance; its thread.
@@ -87,4 +112,5 @@ public:
 private:
     struct Impl;
     std::unique_ptr<Impl> impl;
+    std::atomic<bool> synchronous{false};
 };

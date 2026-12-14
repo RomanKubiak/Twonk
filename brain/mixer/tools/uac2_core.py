@@ -1,4 +1,4 @@
-# PlatformIO pre-script: the Teensy core with multichannel USB audio (../../docs/brain/mixer/usbaudio.md).
+# PlatformIO pre-script: the Teensy core with multichannel USB audio (../../scripture/brain/mixer/usbaudio.md).
 #
 # The framework's cores/teensy4 is copied into the build directory with the files in
 # usbaudio/core laid over it, and the core is compiled from the copy: every source of the

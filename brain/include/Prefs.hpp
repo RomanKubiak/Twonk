@@ -36,6 +36,7 @@ public:
     static constexpr const char* adcRange = "ads.range";       ///< ADS1115 full scale in volts; "" = the driver's 2.048
     static constexpr const char* theme = "ui.theme";             ///< "light" or "dark"
     static constexpr const char* font = "ui.font";               ///< font file name in fonts/; "" = the default
+    static constexpr const char* cellsPipelined = "cells.pipelined";   ///< "a,b": cell programs run a block behind (the rest are waited for)
     static constexpr const char* keyNames = "ui.keys.names";     ///< "1": the music keyboards name every key
     static constexpr const char* pickerSort = "ui.picker.sort";  ///< "name": the pickers list A to Z; "" = by category (the default of the lists below)
     static constexpr const char* pickerSortOf = "ui.picker.sort.";  ///< + a list's key: "name" A to Z, "group" by category; "" = pickerSort's

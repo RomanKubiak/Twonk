@@ -22,7 +22,8 @@
 ///  - RHYTHM: as on the pedal, the selector's second click on a mode makes its LED blink and the
 ///    decimation rhythmic - on for the first half of each PERIOD, off (the plain signal, through
 ///    the filter) for the second, a few ms crossfaded, PERIOD a note value on the transport.
-/// The word's bits that toggled over the last block are published for the panel's ring.
+/// The word's bits that toggled over the last block are published (activity()); the cell (main.cpp)
+/// makes them its bit meters, for the panel's ring.
 namespace alien {
 
 enum Param { drive, rate, mode, depth, cutoff, reso, orient, output, mix, rhythm, period, paramCount };

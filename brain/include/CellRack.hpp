@@ -7,10 +7,14 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
+#include "CellCatalog.hpp"
 #include "CellHost.hpp"
+
+namespace fx { struct Timing; }
 #include "CellUi.hpp"
 #include "ChannelMixer.hpp"
 
@@ -52,8 +56,9 @@ public:
     /// @brief The cell parameter registered @p index-th for slot @p slot is now @p value.
     ///        Control thread (ParamRole::cellParam, index slot * cell::maxParams + index).
     void setParam(int slot, int index, float value);
-    /// @brief The tempo the panels' scripts see (core.tempo). Control thread, every frame.
-    void setTempo(double bpm) { tempo = bpm; }
+    /// @brief The transport the panels' scripts see (core.tempo, core.beat, core.running).
+    ///        Control thread, every frame.
+    void setTransport(double bpm, double beatNow, bool isRunning) { tempo = bpm, beat = beatNow, running = isRunning; }
 
     /// @brief A slot's panel, for MixerView.
     struct Panel {
@@ -75,14 +80,42 @@ public:
         bool live = false;
         int pid = 0;
         unsigned int restarts = 0;
-        std::uint64_t late = 0;
+        std::uint64_t late = 0;    ///< Blocks that went out dry (pipelined: late; synchronous: past the deadline).
+        bool synchronous = false;  ///< Waited for (no delay), or a block behind.
         std::string event;         ///< The supervisor's last word.
     };
     std::vector<Status> status() const;   ///< @brief Every cell, in slot order. Control thread.
     void restartAll();                    ///< @brief Kill every cell; each starts again at once.
+    /// @brief Every cell there is, as each describes itself (scan it to fill it). Control thread.
+    CellCatalog& catalog() { return cellCatalog; }
+
+    /// @brief What gives cells their MIDI devices (the list, and raw devices as byte streams; see
+    ///        cell::RawPort). The core's is CellMidi; without one, a cell that asks gets nothing.
+    struct MidiService {
+        virtual ~MidiService() = default;
+        /// @brief A live cell whose descriptor @p d asks for devices: act on what it asks. Each poll.
+        virtual void serve(CellHost& host, const cell::Descriptor& d) = 0;
+        /// @brief @p host is going: close what it had. Before it is destroyed.
+        virtual void forget(CellHost& host) = 0;
+    };
+    void setMidiService(MidiService* service) { midi = service; }   ///< Not owned. Control thread.
+
+    /// @brief Share of a block's time by which a synchronous cell must be done, counted from the
+    ///        block's start (the rest is the core's).
+    static constexpr double syncShare = 0.6;
+    /// @brief Run @p program's cells a block behind (@p on) or waited for, without delay (the
+    ///        default). Running ones change at their next block. Control thread.
+    void setPipelined(const std::string& program, bool on);
+    bool pipelined(const std::string& program) const { return pipelinedPrograms.count(program) != 0; }
+    std::string pipelinedList() const;                  ///< @brief "a,b": the programs run a block behind, for Prefs.
+    void setPipelinedList(const std::string& list);     ///< @brief ... and back.
+    /// @brief The values of the cell in slot @p slot, by the cell's index, as the mod matrix names
+    ///        them ("MB THRESH"); empty while there is none or it has not been ready. Control thread.
+    std::vector<std::string> modNames(int slot) const;
 
 private:
-    static bool hook(void* context, int slot, float* left, float* right, unsigned int frames);
+    static bool hook(void* context, int slot, float* left, float* right, unsigned int frames, const fx::Timing& timing,
+                     const float* mod, std::uint64_t modMask);
 
     struct Cell;
     /// @brief The slot as its panel reaches it.
@@ -96,6 +129,8 @@ private:
         bool coreValue(const std::string& id, float& value) override;
         bool setCoreValue(const std::string& id, float value) override;
         double tempo() override;
+        double beat() override;
+        bool running() override;
         std::string slot() override;
         Parameter* param(int index);   ///< The core's parameter for the cell's parameter @p index.
     };
@@ -126,10 +161,16 @@ private:
     void bind(int slot, Cell& c);   ///< A cell has (re)started: register what is new, bind by id, send every value.
 
     Parameters& params;
+    CellCatalog cellCatalog;
+    MidiService* midi = nullptr;
     std::vector<SlotInfo> slots;
     std::map<int, Cell> cells;   ///< By slot. Control thread only.
     std::array<std::atomic<CellHost*>, ChannelMixer::slotCount> bySlot{};   ///< The audio thread's view.
     std::vector<std::pair<std::chrono::steady_clock::time_point, std::unique_ptr<CellHost>>> stopping;
     bool warnedFull = false;
+    std::set<std::string> pipelinedPrograms;   ///< Run a block behind; the rest are waited for.
+    std::atomic<double> engineRate{0.0};       ///< For the audio thread's deadlines.
     double tempo = 120.0;
+    double beat = 0.0;
+    bool running = false;
 };

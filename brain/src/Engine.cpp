@@ -429,7 +429,18 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
         impl->blockBeat = beatNow;
         impl->blockBeatsPerFrame = std::max(20.0, ln.bpm) / 60.0 / rate;
         impl->blockRunning = ln.running;
-        fx::setTransport(beatNow, impl->blockBeatsPerFrame, ln.running);   // the effects that keep time
+        fx::Timing timing;   // the effects that keep time, and the cells
+        timing.beat = beatNow;
+        timing.beatsPerFrame = impl->blockBeatsPerFrame;
+        timing.bpm = std::max(20.0, ln.bpm);
+        timing.frame = static_cast<std::uint64_t>(blockStart);
+        timing.running = ln.running;
+        {
+            timespec now{};
+            clock_gettime(CLOCK_MONOTONIC, &now);   // the deadline of the cells waited for counts from here
+            timing.startNs = static_cast<std::int64_t>(now.tv_sec) * 1000000000 + now.tv_nsec;
+        }
+        fx::setTransport(timing);
         impl->mods.process(frameCount, beatNow, impl->blockBeatsPerFrame, ln.running);
         for (const ModEngine::Route& r : impl->mods.route) {
             const int source = r.source.load(std::memory_order_relaxed), slot = r.slot.load(std::memory_order_relaxed);
@@ -1204,11 +1215,6 @@ LevelMeter::Reading Engine::effectsLevel(bool post) const
 float Engine::insertReduction(int slot) const
 {
     return running ? impl->mixer.reduction(slot) : 0.0f;
-}
-
-std::uint32_t Engine::insertActivity(int slot) const
-{
-    return running ? impl->mixer.activity(slot) : 0u;
 }
 
 std::string Engine::loadReport()

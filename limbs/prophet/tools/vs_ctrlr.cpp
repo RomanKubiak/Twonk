@@ -290,7 +290,7 @@ function vsLoad(bytes)
   for i = 78, 85 do local c = (f[i] & 31) + 1 name = name .. VS_CHARS:sub(c, c) end
   return name
 end
--- twonk's settings block: NRPN 16:n = v (docs/limbs/prophet.md)
+-- twonk's settings block: NRPN 16:n = v (scripture/limbs/prophet.md)
 function vsSetting(n, v)
   local b = 0xB0 | ((ui.channel() - 1) & 15)
   midi.send{b, 99, 16}
