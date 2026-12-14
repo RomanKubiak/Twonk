@@ -1,0 +1,1171 @@
+{
+ "segments": [
+  {
+   "test": "fbamount",
+   "label": "Feedback Amount (freq 24, no osc)",
+   "value": 0,
+   "on": 1130,
+   "off": 2030,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 2430,
+   "metric": null
+  },
+  {
+   "test": "fbamount",
+   "label": "Feedback Amount (freq 24, no osc)",
+   "value": 10,
+   "on": 2510,
+   "off": 3410,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 3810,
+   "metric": null
+  },
+  {
+   "test": "fbamount",
+   "label": "Feedback Amount (freq 24, no osc)",
+   "value": 20,
+   "on": 3890,
+   "off": 4790,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 5190,
+   "metric": null
+  },
+  {
+   "test": "fbamount",
+   "label": "Feedback Amount (freq 24, no osc)",
+   "value": 30,
+   "on": 5270,
+   "off": 6170,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 6570,
+   "metric": null
+  },
+  {
+   "test": "fbamount",
+   "label": "Feedback Amount (freq 24, no osc)",
+   "value": 40,
+   "on": 6650,
+   "off": 7550,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 7950,
+   "metric": null
+  },
+  {
+   "test": "fbamount",
+   "label": "Feedback Amount (freq 24, no osc)",
+   "value": 50,
+   "on": 8030,
+   "off": 8930,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 9330,
+   "metric": null
+  },
+  {
+   "test": "fbamount",
+   "label": "Feedback Amount (freq 24, no osc)",
+   "value": 60,
+   "on": 9410,
+   "off": 10310,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 10710,
+   "metric": null
+  },
+  {
+   "test": "fbamount",
+   "label": "Feedback Amount (freq 24, no osc)",
+   "value": 70,
+   "on": 10790,
+   "off": 11690,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 12090,
+   "metric": null
+  },
+  {
+   "test": "fbamount",
+   "label": "Feedback Amount (freq 24, no osc)",
+   "value": 80,
+   "on": 12170,
+   "off": 13070,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 13470,
+   "metric": null
+  },
+  {
+   "test": "fbamount",
+   "label": "Feedback Amount (freq 24, no osc)",
+   "value": 90,
+   "on": 13550,
+   "off": 14450,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 14850,
+   "metric": null
+  },
+  {
+   "test": "fbamount",
+   "label": "Feedback Amount (freq 24, no osc)",
+   "value": 100,
+   "on": 14930,
+   "off": 15830,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 16230,
+   "metric": null
+  },
+  {
+   "test": "fbfreq",
+   "label": "Feedback Frequency (amount 80, no osc)",
+   "value": 0,
+   "on": 17160,
+   "off": 18060,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 18460,
+   "metric": null
+  },
+  {
+   "test": "fbfreq",
+   "label": "Feedback Frequency (amount 80, no osc)",
+   "value": 6,
+   "on": 18540,
+   "off": 19440,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 19840,
+   "metric": null
+  },
+  {
+   "test": "fbfreq",
+   "label": "Feedback Frequency (amount 80, no osc)",
+   "value": 12,
+   "on": 19920,
+   "off": 20820,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 21220,
+   "metric": null
+  },
+  {
+   "test": "fbfreq",
+   "label": "Feedback Frequency (amount 80, no osc)",
+   "value": 18,
+   "on": 21300,
+   "off": 22200,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 22600,
+   "metric": null
+  },
+  {
+   "test": "fbfreq",
+   "label": "Feedback Frequency (amount 80, no osc)",
+   "value": 24,
+   "on": 22680,
+   "off": 23580,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 23980,
+   "metric": null
+  },
+  {
+   "test": "fbfreq",
+   "label": "Feedback Frequency (amount 80, no osc)",
+   "value": 30,
+   "on": 24060,
+   "off": 24960,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 25360,
+   "metric": null
+  },
+  {
+   "test": "fbfreq",
+   "label": "Feedback Frequency (amount 80, no osc)",
+   "value": 36,
+   "on": 25440,
+   "off": 26340,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 26740,
+   "metric": null
+  },
+  {
+   "test": "fbfreq",
+   "label": "Feedback Frequency (amount 80, no osc)",
+   "value": 42,
+   "on": 26820,
+   "off": 27720,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 28120,
+   "metric": null
+  },
+  {
+   "test": "fbfreq",
+   "label": "Feedback Frequency (amount 80, no osc)",
+   "value": 48,
+   "on": 28200,
+   "off": 29100,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 29500,
+   "metric": null
+  },
+  {
+   "test": "fbprog",
+   "label": "Feedback Amount (freq 24, saw)",
+   "value": 0,
+   "on": 30430,
+   "off": 31330,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 31730,
+   "metric": null
+  },
+  {
+   "test": "fbprog",
+   "label": "Feedback Amount (freq 24, saw)",
+   "value": 20,
+   "on": 31810,
+   "off": 32710,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 33110,
+   "metric": null
+  },
+  {
+   "test": "fbprog",
+   "label": "Feedback Amount (freq 24, saw)",
+   "value": 40,
+   "on": 33190,
+   "off": 34090,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 34490,
+   "metric": null
+  },
+  {
+   "test": "fbprog",
+   "label": "Feedback Amount (freq 24, saw)",
+   "value": 60,
+   "on": 34570,
+   "off": 35470,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 35870,
+   "metric": null
+  },
+  {
+   "test": "fbprog",
+   "label": "Feedback Amount (freq 24, saw)",
+   "value": 80,
+   "on": 35950,
+   "off": 36850,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 37250,
+   "metric": null
+  },
+  {
+   "test": "fbprog",
+   "label": "Feedback Amount (freq 24, saw)",
+   "value": 100,
+   "on": 37330,
+   "off": 38230,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 38630,
+   "metric": null
+  },
+  {
+   "test": "delay_fb1",
+   "label": "Delay Feedback 1 (level 100, time 108)",
+   "value": 10,
+   "on": 39560,
+   "off": 39580,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 40780,
+   "metric": "echo_ratio"
+  },
+  {
+   "test": "delay_fb1",
+   "label": "Delay Feedback 1 (level 100, time 108)",
+   "value": 20,
+   "on": 40860,
+   "off": 40880,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 42080,
+   "metric": "echo_ratio"
+  },
+  {
+   "test": "delay_fb1",
+   "label": "Delay Feedback 1 (level 100, time 108)",
+   "value": 30,
+   "on": 42160,
+   "off": 42180,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 43380,
+   "metric": "echo_ratio"
+  },
+  {
+   "test": "delay_fb1",
+   "label": "Delay Feedback 1 (level 100, time 108)",
+   "value": 40,
+   "on": 43460,
+   "off": 43480,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 44680,
+   "metric": "echo_ratio"
+  },
+  {
+   "test": "delay_fb1",
+   "label": "Delay Feedback 1 (level 100, time 108)",
+   "value": 50,
+   "on": 44760,
+   "off": 44780,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 45980,
+   "metric": "echo_ratio"
+  },
+  {
+   "test": "delay_fb1",
+   "label": "Delay Feedback 1 (level 100, time 108)",
+   "value": 60,
+   "on": 46060,
+   "off": 46080,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 47280,
+   "metric": "echo_ratio"
+  },
+  {
+   "test": "delay_fb1",
+   "label": "Delay Feedback 1 (level 100, time 108)",
+   "value": 70,
+   "on": 47360,
+   "off": 47380,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 48580,
+   "metric": "echo_ratio"
+  },
+  {
+   "test": "delay_fb1",
+   "label": "Delay Feedback 1 (level 100, time 108)",
+   "value": 80,
+   "on": 48660,
+   "off": 48680,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 49880,
+   "metric": "echo_ratio"
+  },
+  {
+   "test": "delay_fb1",
+   "label": "Delay Feedback 1 (level 100, time 108)",
+   "value": 90,
+   "on": 49960,
+   "off": 49980,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 51180,
+   "metric": "echo_ratio"
+  },
+  {
+   "test": "delay_fb1",
+   "label": "Delay Feedback 1 (level 100, time 108)",
+   "value": 100,
+   "on": 51260,
+   "off": 51280,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 52480,
+   "metric": "echo_ratio"
+  },
+  {
+   "test": "delay_level",
+   "label": "Delay 1 Level (time 126)",
+   "value": 10,
+   "on": 53410,
+   "off": 53430,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 54330,
+   "metric": "echo_db"
+  },
+  {
+   "test": "delay_level",
+   "label": "Delay 1 Level (time 126)",
+   "value": 20,
+   "on": 54410,
+   "off": 54430,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 55330,
+   "metric": "echo_db"
+  },
+  {
+   "test": "delay_level",
+   "label": "Delay 1 Level (time 126)",
+   "value": 30,
+   "on": 55410,
+   "off": 55430,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 56330,
+   "metric": "echo_db"
+  },
+  {
+   "test": "delay_level",
+   "label": "Delay 1 Level (time 126)",
+   "value": 40,
+   "on": 56410,
+   "off": 56430,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 57330,
+   "metric": "echo_db"
+  },
+  {
+   "test": "delay_level",
+   "label": "Delay 1 Level (time 126)",
+   "value": 50,
+   "on": 57410,
+   "off": 57430,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 58330,
+   "metric": "echo_db"
+  },
+  {
+   "test": "delay_level",
+   "label": "Delay 1 Level (time 126)",
+   "value": 60,
+   "on": 58410,
+   "off": 58430,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 59330,
+   "metric": "echo_db"
+  },
+  {
+   "test": "delay_level",
+   "label": "Delay 1 Level (time 126)",
+   "value": 70,
+   "on": 59410,
+   "off": 59430,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 60330,
+   "metric": "echo_db"
+  },
+  {
+   "test": "delay_level",
+   "label": "Delay 1 Level (time 126)",
+   "value": 80,
+   "on": 60410,
+   "off": 60430,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 61330,
+   "metric": "echo_db"
+  },
+  {
+   "test": "delay_level",
+   "label": "Delay 1 Level (time 126)",
+   "value": 90,
+   "on": 61410,
+   "off": 61430,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 62330,
+   "metric": "echo_db"
+  },
+  {
+   "test": "delay_level",
+   "label": "Delay 1 Level (time 126)",
+   "value": 100,
+   "on": 62410,
+   "off": 62430,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 63330,
+   "metric": "echo_db"
+  },
+  {
+   "test": "fb_open",
+   "label": "Delay Feedback 2 (open VCA, Feedback 1 0)",
+   "value": 0,
+   "on": 64260,
+   "off": 66260,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 66860,
+   "metric": null
+  },
+  {
+   "test": "fb_open",
+   "label": "Delay Feedback 2 (open VCA, Feedback 1 0)",
+   "value": 20,
+   "on": 66940,
+   "off": 68940,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 69540,
+   "metric": null
+  },
+  {
+   "test": "fb_open",
+   "label": "Delay Feedback 2 (open VCA, Feedback 1 0)",
+   "value": 40,
+   "on": 69620,
+   "off": 71620,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 72220,
+   "metric": null
+  },
+  {
+   "test": "fb_open",
+   "label": "Delay Feedback 2 (open VCA, Feedback 1 0)",
+   "value": 60,
+   "on": 72300,
+   "off": 74300,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 74900,
+   "metric": null
+  },
+  {
+   "test": "fb_open",
+   "label": "Delay Feedback 2 (open VCA, Feedback 1 0)",
+   "value": 80,
+   "on": 74980,
+   "off": 76980,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 77580,
+   "metric": null
+  },
+  {
+   "test": "fb_open",
+   "label": "Delay Feedback 2 (open VCA, Feedback 1 0)",
+   "value": 100,
+   "on": 77660,
+   "off": 79660,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 80260,
+   "metric": null
+  },
+  {
+   "test": "fb_open",
+   "label": "Delay Feedback 2 (open VCA, Feedback 1 57)",
+   "value": 1000,
+   "on": 80690,
+   "off": 82690,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 83290,
+   "metric": null
+  },
+  {
+   "test": "fb_open",
+   "label": "Delay Feedback 2 (open VCA, Feedback 1 57)",
+   "value": 1020,
+   "on": 83370,
+   "off": 85370,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 85970,
+   "metric": null
+  },
+  {
+   "test": "fb_open",
+   "label": "Delay Feedback 2 (open VCA, Feedback 1 57)",
+   "value": 1040,
+   "on": 86050,
+   "off": 88050,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 88650,
+   "metric": null
+  },
+  {
+   "test": "fb_open",
+   "label": "Delay Feedback 2 (open VCA, Feedback 1 57)",
+   "value": 1060,
+   "on": 88730,
+   "off": 90730,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 91330,
+   "metric": null
+  },
+  {
+   "test": "fb_open",
+   "label": "Delay Feedback 2 (open VCA, Feedback 1 57)",
+   "value": 1080,
+   "on": 91410,
+   "off": 93410,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 94010,
+   "metric": null
+  },
+  {
+   "test": "fb_open",
+   "label": "Delay Feedback 2 (open VCA, Feedback 1 57)",
+   "value": 1100,
+   "on": 94090,
+   "off": 96090,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 96690,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 1,
+   "on": 97590,
+   "off": 99090,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 100290,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 2,
+   "on": 100690,
+   "off": 102190,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 103390,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 3,
+   "on": 103790,
+   "off": 105290,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 106490,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 4,
+   "on": 106890,
+   "off": 108390,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 109590,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 5,
+   "on": 109990,
+   "off": 111490,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 112690,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 6,
+   "on": 113090,
+   "off": 114590,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 115790,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 7,
+   "on": 116190,
+   "off": 117690,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 118890,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 8,
+   "on": 119290,
+   "off": 120790,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 121990,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 9,
+   "on": 122390,
+   "off": 123890,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 125090,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 10,
+   "on": 125490,
+   "off": 126990,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 128190,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 11,
+   "on": 128590,
+   "off": 130090,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 131290,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 12,
+   "on": 131690,
+   "off": 133190,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 134390,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 13,
+   "on": 134790,
+   "off": 136290,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 137490,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 14,
+   "on": 137890,
+   "off": 139390,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 140590,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 15,
+   "on": 140990,
+   "off": 142490,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 143690,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 16,
+   "on": 144090,
+   "off": 145590,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 146790,
+   "metric": null
+  }
+ ],
+ "tests": [
+  "fbamount",
+  "fbfreq",
+  "fbprog",
+  "delay_fb1",
+  "delay_level",
+  "fb_open",
+  "factory"
+ ],
+ "duration": 150,
+ "base": [
+  36,
+  50,
+  0,
+  50,
+  36,
+  50,
+  0,
+  50,
+  36,
+  50,
+  0,
+  0,
+  36,
+  50,
+  0,
+  0,
+  164,
+  99,
+  0,
+  50,
+  50,
+  30,
+  0,
+  0,
+  0,
+  100,
+  0,
+  50,
+  100,
+  10,
+  0,
+  80,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  50,
+  50,
+  30,
+  0,
+  37,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  120,
+  6,
+  0,
+  0,
+  2,
+  4,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  99,
+  0,
+  0,
+  99,
+  0,
+  50,
+  0,
+  50,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "when": "2026-11-27 21:23"
+}

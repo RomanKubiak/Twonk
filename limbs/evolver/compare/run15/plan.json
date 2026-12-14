@@ -1,0 +1,674 @@
+{
+ "segments": [
+  {
+   "test": "channels",
+   "label": "evolver",
+   "value": 1,
+   "on": 1050,
+   "off": 1650,
+   "ports": [
+    1
+   ],
+   "end": 2250,
+   "metric": null
+  },
+  {
+   "test": "channels",
+   "label": "teensy",
+   "value": 2,
+   "on": 2250,
+   "off": 2850,
+   "ports": [
+    0
+   ],
+   "end": 3450,
+   "metric": null
+  },
+  {
+   "test": "lfo_depth",
+   "label": "LFO 1 Amount on OscAll Freq (triangle ~1 Hz)",
+   "value": 0,
+   "on": 4380,
+   "off": 6880,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 7180,
+   "metric": "pitch_swing"
+  },
+  {
+   "test": "lfo_depth",
+   "label": "LFO 1 Amount on OscAll Freq (triangle ~1 Hz)",
+   "value": 5,
+   "on": 7260,
+   "off": 9760,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 10060,
+   "metric": "pitch_swing"
+  },
+  {
+   "test": "lfo_depth",
+   "label": "LFO 1 Amount on OscAll Freq (triangle ~1 Hz)",
+   "value": 10,
+   "on": 10140,
+   "off": 12640,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 12940,
+   "metric": "pitch_swing"
+  },
+  {
+   "test": "lfo_depth",
+   "label": "LFO 1 Amount on OscAll Freq (triangle ~1 Hz)",
+   "value": 20,
+   "on": 13020,
+   "off": 15520,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 15820,
+   "metric": "pitch_swing"
+  },
+  {
+   "test": "lfo_depth",
+   "label": "LFO 1 Amount on OscAll Freq (triangle ~1 Hz)",
+   "value": 30,
+   "on": 15900,
+   "off": 18400,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 18700,
+   "metric": "pitch_swing"
+  },
+  {
+   "test": "lfo_depth",
+   "label": "LFO 1 Amount on OscAll Freq (triangle ~1 Hz)",
+   "value": 50,
+   "on": 18780,
+   "off": 21280,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 21580,
+   "metric": "pitch_swing"
+  },
+  {
+   "test": "lfo_depth",
+   "label": "LFO 1 Amount on OscAll Freq (triangle ~1 Hz)",
+   "value": 75,
+   "on": 21660,
+   "off": 24160,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 24460,
+   "metric": "pitch_swing"
+  },
+  {
+   "test": "lfo_depth",
+   "label": "LFO 1 Amount on OscAll Freq (triangle ~1 Hz)",
+   "value": 100,
+   "on": 24540,
+   "off": 27040,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 27340,
+   "metric": "pitch_swing"
+  },
+  {
+   "test": "lfo_cutoff",
+   "label": "LFO 1 Amount on Filter (singing, ~1 Hz)",
+   "value": 0,
+   "on": 28270,
+   "off": 30770,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 31070,
+   "metric": "pitch_swing"
+  },
+  {
+   "test": "lfo_cutoff",
+   "label": "LFO 1 Amount on Filter (singing, ~1 Hz)",
+   "value": 5,
+   "on": 31150,
+   "off": 33650,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 33950,
+   "metric": "pitch_swing"
+  },
+  {
+   "test": "lfo_cutoff",
+   "label": "LFO 1 Amount on Filter (singing, ~1 Hz)",
+   "value": 10,
+   "on": 34030,
+   "off": 36530,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 36830,
+   "metric": "pitch_swing"
+  },
+  {
+   "test": "lfo_cutoff",
+   "label": "LFO 1 Amount on Filter (singing, ~1 Hz)",
+   "value": 20,
+   "on": 36910,
+   "off": 39410,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 39710,
+   "metric": "pitch_swing"
+  },
+  {
+   "test": "lfo_cutoff",
+   "label": "LFO 1 Amount on Filter (singing, ~1 Hz)",
+   "value": 30,
+   "on": 39790,
+   "off": 42290,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 42590,
+   "metric": "pitch_swing"
+  },
+  {
+   "test": "lfo_cutoff",
+   "label": "LFO 1 Amount on Filter (singing, ~1 Hz)",
+   "value": 50,
+   "on": 42670,
+   "off": 45170,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 45470,
+   "metric": "pitch_swing"
+  },
+  {
+   "test": "modwheel",
+   "label": "Mod 1 Amount (mod wheel full, OscAll Freq)",
+   "value": 0,
+   "on": 46450,
+   "off": 47250,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 47550,
+   "metric": null
+  },
+  {
+   "test": "modwheel",
+   "label": "Mod 1 Amount (mod wheel full, OscAll Freq)",
+   "value": 5,
+   "on": 47630,
+   "off": 48430,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 48730,
+   "metric": null
+  },
+  {
+   "test": "modwheel",
+   "label": "Mod 1 Amount (mod wheel full, OscAll Freq)",
+   "value": 10,
+   "on": 48810,
+   "off": 49610,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 49910,
+   "metric": null
+  },
+  {
+   "test": "modwheel",
+   "label": "Mod 1 Amount (mod wheel full, OscAll Freq)",
+   "value": 20,
+   "on": 49990,
+   "off": 50790,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 51090,
+   "metric": null
+  },
+  {
+   "test": "modwheel",
+   "label": "Mod 1 Amount (mod wheel full, OscAll Freq)",
+   "value": 30,
+   "on": 51170,
+   "off": 51970,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 52270,
+   "metric": null
+  },
+  {
+   "test": "modwheel",
+   "label": "Mod 1 Amount (mod wheel full, OscAll Freq)",
+   "value": 40,
+   "on": 52350,
+   "off": 53150,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 53450,
+   "metric": null
+  },
+  {
+   "test": "modwheel",
+   "label": "Mod 1 Amount (mod wheel full, OscAll Freq)",
+   "value": 50,
+   "on": 53530,
+   "off": 54330,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 54630,
+   "metric": null
+  },
+  {
+   "test": "modwheel",
+   "label": "Mod 1 Amount (mod wheel full, OscAll Freq)",
+   "value": 60,
+   "on": 54710,
+   "off": 55510,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 55810,
+   "metric": null
+  },
+  {
+   "test": "modwheel",
+   "label": "Mod 1 Amount (mod wheel full, OscAll Freq)",
+   "value": 80,
+   "on": 55890,
+   "off": 56690,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 56990,
+   "metric": null
+  },
+  {
+   "test": "modwheel",
+   "label": "Mod 1 Amount (mod wheel full, OscAll Freq)",
+   "value": 99,
+   "on": 57070,
+   "off": 57870,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 58170,
+   "metric": null
+  },
+  {
+   "test": "pitchbend",
+   "label": "Pitch Wheel Range (wheel full up)",
+   "value": 0,
+   "on": 59150,
+   "off": 59850,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 60050,
+   "metric": null
+  },
+  {
+   "test": "pitchbend",
+   "label": "Pitch Wheel Range (wheel full up)",
+   "value": 2,
+   "on": 60230,
+   "off": 60930,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 61130,
+   "metric": null
+  },
+  {
+   "test": "pitchbend",
+   "label": "Pitch Wheel Range (wheel full up)",
+   "value": 5,
+   "on": 61310,
+   "off": 62010,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 62210,
+   "metric": null
+  },
+  {
+   "test": "pitchbend",
+   "label": "Pitch Wheel Range (wheel full up)",
+   "value": 7,
+   "on": 62390,
+   "off": 63090,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 63290,
+   "metric": null
+  },
+  {
+   "test": "pitchbend",
+   "label": "Pitch Wheel Range (wheel full up)",
+   "value": 12,
+   "on": 63470,
+   "off": 64170,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 64370,
+   "metric": null
+  },
+  {
+   "test": "pressure",
+   "label": "Pressure Amount (full pressure, OscAll Freq)",
+   "value": 0,
+   "on": 65400,
+   "off": 66100,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 66300,
+   "metric": null
+  },
+  {
+   "test": "pressure",
+   "label": "Pressure Amount (full pressure, OscAll Freq)",
+   "value": 5,
+   "on": 66480,
+   "off": 67180,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 67380,
+   "metric": null
+  },
+  {
+   "test": "pressure",
+   "label": "Pressure Amount (full pressure, OscAll Freq)",
+   "value": 10,
+   "on": 67560,
+   "off": 68260,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 68460,
+   "metric": null
+  },
+  {
+   "test": "pressure",
+   "label": "Pressure Amount (full pressure, OscAll Freq)",
+   "value": 20,
+   "on": 68640,
+   "off": 69340,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 69540,
+   "metric": null
+  },
+  {
+   "test": "pressure",
+   "label": "Pressure Amount (full pressure, OscAll Freq)",
+   "value": 40,
+   "on": 69720,
+   "off": 70420,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 70620,
+   "metric": null
+  }
+ ],
+ "tests": [
+  "channels",
+  "lfo_depth",
+  "lfo_cutoff",
+  "modwheel",
+  "pitchbend",
+  "pressure"
+ ],
+ "duration": 74,
+ "base": [
+  36,
+  50,
+  0,
+  50,
+  36,
+  50,
+  0,
+  50,
+  36,
+  50,
+  0,
+  0,
+  36,
+  50,
+  0,
+  0,
+  164,
+  99,
+  0,
+  50,
+  50,
+  30,
+  0,
+  0,
+  0,
+  100,
+  0,
+  50,
+  100,
+  10,
+  0,
+  80,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  50,
+  50,
+  30,
+  0,
+  37,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  120,
+  6,
+  0,
+  0,
+  2,
+  4,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  99,
+  0,
+  0,
+  99,
+  0,
+  50,
+  0,
+  50,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "when": "2026-11-27 19:52"
+}

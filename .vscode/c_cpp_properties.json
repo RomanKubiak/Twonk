@@ -1,0 +1,30 @@
+{
+    "version": 4,
+    "configurations": [
+        {
+            "name": "twonk core",
+            "includePath": [
+                "/home/atom/Documents/DipTrace/Projects/Twonk/core/include",
+                "/home/atom/Documents/DipTrace/Projects/Twonk/core/third_party/imgui",
+                "/home/atom/Documents/DipTrace/Projects/Twonk/core/third_party/imgui/backends",
+                "/home/atom/Documents/DipTrace/Projects/Twonk/core/third_party/miniaudio",
+                "/home/atom/Documents/DipTrace/Projects/Twonk/core/third_party/rtmidi",
+                "/usr/include/SDL2"
+            ],
+            "defines": [
+                "IMGUI_DISABLE_OBSOLETE_FUNCTIONS",
+                "MA_ENABLE_ONLY_SPECIFIC_BACKENDS",
+                "MA_ENABLE_ALSA",
+                "__LINUX_ALSA__"
+            ],
+            "cStandard": "c17",
+            "cppStandard": "c++17",
+            "intelliSenseMode": "linux-gcc-x64",
+            "compilerPath": "/usr/bin/clang",
+            "_comment": "For full SDL2 IntelliSense install libsdl2-dev on the desktop (the build itself uses the podman image, not these headers).",
+            "compileCommands": [
+                "${workspaceFolder}/zero2w/build/os/build/libdrm-2.4.131/buildroot-build/compile_commands.json"
+            ]
+        }
+    ]
+}

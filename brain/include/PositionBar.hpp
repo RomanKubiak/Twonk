@@ -1,0 +1,30 @@
+#pragma once
+
+#include "Sequencer.hpp"
+
+#include <cstdint>
+
+#include "imgui.h"
+
+/// @brief Thin row under the transport bar: where the pattern has got to.
+///
+/// One section per page, with the page being edited framed as a window over them and the
+/// playhead running through whichever section it is in. Tapping a section moves the
+/// window - it replaces the page button and the row of step dots that used to share this
+/// row, and takes a third of the height they did.
+class PositionBar {
+public:
+    /// @brief Construct bound to the sequencer it reads (not owned; must outlive the bar).
+    explicit PositionBar(Sequencer& sequencer);
+
+    /// @brief Row height in pixels.
+    static float height();
+
+    /// @brief Draw the row.
+    /// @param pos   Top-left corner in pixels.
+    /// @param width Row width in pixels.
+    void draw(ImVec2 pos, float width);
+
+private:
+    Sequencer& sequencer;  ///< Sequencer providing the page and position (not owned).
+};

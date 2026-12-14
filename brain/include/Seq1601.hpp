@@ -1,0 +1,176 @@
+#pragma once
+
+#include "SynthPattern.hpp"
+
+#include <array>
+#include <utility>
+#include <cstdint>
+#include <string>
+
+/// @file Seq1601.hpp
+/// @brief An analogue step sequencer in the shape of the ARP 1601.
+
+/// @brief Two rows of eight stages, three gate buses, and outputs that go anywhere.
+///
+/// The 1601 was not a note sequencer: it is two rows of control voltages and three gate
+/// buses, and what they are patched to is up to you. Here that patching is in two places:
+///
+/// - Each output (A and B) is a **modulation source** - as are the three gate buses - so it
+///   can drive any parameter of any engine from the MOD matrix, like an LFO.
+/// - Each output can also **play notes** on an engine of its own choosing: an Odyssey voice,
+///   an Evolver, or a 303. Its voltage is quantised to semitones and the note is gated by
+///   the output's own gate bus, as a quantizer feeding a synth's CV and gate.
+///
+/// It runs on the Core, off the same transport tick as everything else.
+class Seq1601 {
+public:
+    static constexpr int rowStages = 8;   ///< Stages in a row.
+    static constexpr int stages = 8;      ///< Stages in a row (kept as the row's own count).
+    static constexpr int rows = 2;        ///< Rows of control voltage: A and B.
+    static constexpr int allStages = rowStages * rows;  ///< Sliders in all: the 1601's sixteen.
+    static constexpr int gateBuses = 3;   ///< Gate buses: 1, 2 and 3.
+
+    /// @brief The engines an output can play notes on, in list order (stored in sessions).
+    enum Target : int {
+        off = 0,
+        oddy1, oddy2, oddy3,          ///< the Odyssey board's voices
+        evoA, evoB, evoC, evoD,       ///< the Evolver units (the Teensy's two, two external)
+        tb1, tb2, tb3, tb4,           ///< the 303s
+        chip1, chip2, chip3, chip4, chip5, chip6, chip7, chip8,   ///< the CHIP slots
+        vacmod1, vacmod2, vacmod3, vacmod4,                       ///< the VACMOD inserts on MIDI 1-4: their APC
+        drone1, drone2,                                           ///< the drone synths
+        proOne1, proOne2,                                         ///< the ACID page's Pro-Ones
+        mc202,                                                    ///< and its MC-202
+        partials,                                                 ///< the DRONE page's PARTIALS
+        wasp,                                                     ///< the ACID page's Wasp
+        pif, laika,                                               ///< its PIF and its Laika
+        targetCount
+    };
+    static std::string targetName(int target);   ///< @brief "OFF", "ODDY V1", "EVO A", "303-1"...
+
+    /// @brief Receives the notes an output plays, whichever engine it is.
+    struct NoteSink {
+        virtual ~NoteSink() = default;
+        virtual void noteOn(int target, int note, int velocity) = 0;
+        virtual void noteOff(int target, int note) = 0;
+        /// @brief The same, to be heard at frame @p frame of the audio clock (0: now). A sink
+        ///        that cannot time them plays them now.
+        virtual void noteOnAt(int target, int note, int velocity, std::uint64_t frame) { (void)frame; noteOn(target, note, velocity); }
+        virtual void noteOffAt(int target, int note, std::uint64_t frame) { (void)frame; noteOff(target, note); }
+    };
+
+    /// @brief How the sixteen sliders are divided up, as the 1601's own switch does it.
+    enum class Mode : std::uint8_t {
+        split,   ///< 8/2: two rows of eight, run side by side
+        single,  ///< 16/1: one run of sixteen, A then B
+    };
+
+    /// @brief Whether stages are played in order or picked at random.
+    enum class Order : std::uint8_t { sequential, random };
+
+    /// @brief What gate bus 3 does, beyond being a gate.
+    enum class Bus3 : std::uint8_t {
+        off,    ///< nothing: it is just a third gate
+        skip,   ///< a stage with bus 3 set is passed over
+        reset,  ///< a stage with bus 3 set sends the sequence back to the first
+    };
+
+    /// @brief One row's output.
+    struct Row {
+        std::array<float, stages> cv{};   ///< 0..1 per stage
+        int target = off;                 ///< the engine it plays notes on, or off
+        int gateBus = 0;                  ///< the bus that gates its notes
+    };
+
+    Seq1601();
+
+    // --- edited state -------------------------------------------------------
+    Row& row(int index);                      ///< @brief Row A or B.
+    const Row& row(int index) const;          ///< @brief Row A or B, read-only.
+    /// @brief Whether @p bus fires on stage @p stage, which is 0..allStages-1 - the same
+    ///        sixteen gate switches the hardware has in a line above its sliders.
+    bool gate(int bus, int stage) const;
+    void setGate(int bus, int stage, bool on);///< @brief Set a gate.
+
+    Mode mode() const { return runMode; }     ///< @brief 8/2 or 16/1.
+    void setMode(Mode m);                     ///< @brief Set it, re-clamping the length.
+    Order order() const { return runOrder; }  ///< @brief In order, or at random.
+    void setOrder(Order o) { runOrder = o; }
+    Bus3 bus3() const { return bus3Mode; }    ///< @brief What the third bus does.
+    void setBus3(Bus3 b) { bus3Mode = b; }
+
+    /// @brief The most stages this mode can run: eight per row, or all sixteen.
+    int maxLength() const { return runMode == Mode::single ? allStages : rowStages; }
+    /// @brief Whether the clock is on the slider at @p row, @p column.
+    bool stagePlaying(int row, int column) const;
+
+    int length() const { return steps; }      ///< @brief Stages played before looping.
+    void setLength(int value);                ///< @brief Set the length, clamped to 1..stages.
+    int division() const { return divisionIndex; }  ///< @brief Index into SynthPattern::divisions.
+    void setDivision(int index);                    ///< @brief Set the clock division.
+
+    /// @brief START / STOP: whether it runs with the transport.
+    bool enabled() const { return runEnabled; }
+    void setEnabled(bool on) { runEnabled = on; }
+    void restart() { resetPending = true; }   ///< @brief RESET: the next step is the first stage.
+    void step() { stepPending = true; }       ///< @brief STEP: one stage on, now.
+
+    // --- running ------------------------------------------------------------
+    /// @brief Advance, and play the notes the outputs call for.
+    /// @param tick    Transport tick (24 PPQN).
+    /// @param running Whether the transport is playing.
+    /// @param notes   Where the notes go.
+    void update(std::int64_t tick, bool running, NoteSink& notes);
+
+    // --- running from the audio clock (the app's step scheduler) -------------
+    /// @brief Start or stop with the transport (and its own START / STOP), and take a pending
+    ///        STEP; every frame. The clock steps come from @ref stepAt.
+    void run(bool transportRunning, NoteSink& notes);
+    /// @brief One clock step, its notes to be heard at @p frame. The scheduler calls it, a
+    ///        little ahead, on every tick that is a multiple of @ref ticksPerStep.
+    void stepAt(std::uint64_t frame, NoteSink& notes);
+    int ticksPerStep() const;   ///< @brief Transport ticks a clock step lasts, at the division.
+    /// @brief What the screen and the outputs show: the steps heard by frame @p frame.
+    void showUpTo(std::uint64_t frame);
+    /// @brief Let go of every note it holds.
+    void stop(NoteSink& notes);
+
+    int currentStage() const { return shownStage; }   ///< @brief Playing stage (as heard), or -1 when stopped.
+    /// @brief The note output @p row plays from the slider at @p column.
+    int noteFor(int row, int column) const;
+    /// @brief Output @p row's voltage now, 0..1: the stage it is on, held when stopped.
+    float output(int row) const;
+    /// @brief Whether gate bus @p bus is open now: the stage it is on has it, and it runs.
+    bool gateOpen(int bus) const;
+
+private:
+    void enter(int newStage, NoteSink& notes);
+    int advance(int from) const;              ///< the next position, honouring order and skip
+    int gateIndex(int row, int position) const;  ///< which of the sixteen gates a row reads
+    float cvAt(int row, int position) const;  ///< the voltage a row puts out at @p position
+    int quantise(float cv) const;             ///< a voltage as a note
+
+    std::array<Row, rows> rowData{};
+    std::array<std::array<bool, allStages>, gateBuses> gates{};
+    Mode runMode = Mode::split;
+    Order runOrder = Order::sequential;
+    Bus3 bus3Mode = Bus3::off;
+    std::uint32_t randomSeed = 0x3f8a1c2du;
+    int steps = 8;
+    int divisionIndex = SynthPattern::defaultDivision;
+    bool runEnabled = true;
+    bool resetPending = false;
+    bool stepPending = false;
+
+    int stage = -1;
+    int lastStage = 0;                        ///< the stage the outputs hold while stopped
+    std::int64_t lastTick = -1;
+    bool wasRunning = false;
+    std::array<int, rows> sounding{-1, -1};   ///< each output's note, -1 for none
+    std::array<int, rows> soundingTarget{off, off};
+    std::uint64_t noteFrame = 0;              ///< the frame the step being entered is heard at (0: now)
+    // what is heard: a step scheduled ahead shows when its frame comes
+    int shownStage = -1, shownLast = 0;
+    std::array<std::pair<std::uint64_t, int>, 16> shownQueue{};
+    int shownCount = 0;
+};

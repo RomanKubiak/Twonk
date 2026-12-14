@@ -1,0 +1,93 @@
+{
+ "inputs": {
+  "teensy": 0,
+  "evolver": 1
+ },
+ "offsets": {
+  "teensy": 0,
+  "evolver": 0
+ },
+ "noise": [
+  0.00010296542469975133,
+  0.015770886715878705
+ ],
+ "results": [
+  {
+   "test": "lfo_sync",
+   "label": "LFO 1 synced (tempo 120)",
+   "value": 152,
+   "teensy": {
+    "timing": 0.5012531328320802
+   },
+   "evolver": {
+    "timing": 46.67931688804554
+   }
+  },
+  {
+   "test": "lfo_sync",
+   "label": "LFO 1 synced (tempo 120)",
+   "value": 153,
+   "teensy": {
+    "timing": 1.0025062656641603
+   },
+   "evolver": {
+    "timing": 46.728971962616825
+   }
+  },
+  {
+   "test": "lfo_sync",
+   "label": "LFO 1 synced (tempo 120)",
+   "value": 154,
+   "teensy": {
+    "timing": 2.0
+   },
+   "evolver": {
+    "timing": 46.728971962616825
+   }
+  },
+  {
+   "test": "lfo_sync",
+   "label": "LFO 1 synced (tempo 120)",
+   "value": 155,
+   "teensy": {
+    "timing": 4.0
+   },
+   "evolver": {
+    "timing": 46.704331450094166
+   }
+  },
+  {
+   "test": "lfo_sync",
+   "label": "LFO 1 synced (tempo 120)",
+   "value": 156,
+   "teensy": {
+    "timing": 8.0
+   },
+   "evolver": {
+    "timing": 46.704331450094166
+   }
+  },
+  {
+   "test": "lfo_sync",
+   "label": "LFO 1 synced (tempo 60)",
+   "value": 1153,
+   "teensy": {
+    "timing": 0.0
+   },
+   "evolver": {
+    "timing": 46.704331450094166
+   }
+  },
+  {
+   "test": "lfo_sync",
+   "label": "LFO 1 synced (tempo 60)",
+   "value": 1154,
+   "teensy": {
+    "timing": 1.0025062656641603
+   },
+   "evolver": {
+    "timing": 46.704331450094166
+   }
+  }
+ ]
+}

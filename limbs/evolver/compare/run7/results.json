@@ -1,0 +1,544 @@
+{
+ "inputs": {
+  "teensy": 0,
+  "evolver": 1
+ },
+ "offsets": {
+  "teensy": 297.5,
+  "evolver": 292.5
+ },
+ "noise": [
+  9.335579102667327e-05,
+  7.039744491224532e-05
+ ],
+ "results": [
+  {
+   "test": "vca_attack",
+   "label": "VCA Env Attack",
+   "value": 0,
+   "teensy": {
+    "timing": 5.0
+   },
+   "evolver": {
+    "timing": 5.0
+   }
+  },
+  {
+   "test": "vca_attack",
+   "label": "VCA Env Attack",
+   "value": 10,
+   "teensy": {
+    "timing": 10.0
+   },
+   "evolver": {
+    "timing": 10.0
+   }
+  },
+  {
+   "test": "vca_attack",
+   "label": "VCA Env Attack",
+   "value": 20,
+   "teensy": {
+    "timing": 25.0
+   },
+   "evolver": {
+    "timing": 25.0
+   }
+  },
+  {
+   "test": "vca_attack",
+   "label": "VCA Env Attack",
+   "value": 30,
+   "teensy": {
+    "timing": 55.0
+   },
+   "evolver": {
+    "timing": 60.0
+   }
+  },
+  {
+   "test": "vca_attack",
+   "label": "VCA Env Attack",
+   "value": 40,
+   "teensy": {
+    "timing": 115.0
+   },
+   "evolver": {
+    "timing": 120.0
+   }
+  },
+  {
+   "test": "vca_attack",
+   "label": "VCA Env Attack",
+   "value": 50,
+   "teensy": {
+    "timing": 230.0
+   },
+   "evolver": {
+    "timing": 215.0
+   }
+  },
+  {
+   "test": "vca_attack",
+   "label": "VCA Env Attack",
+   "value": 60,
+   "teensy": {
+    "timing": 420.0
+   },
+   "evolver": {
+    "timing": 425.0
+   }
+  },
+  {
+   "test": "vca_attack",
+   "label": "VCA Env Attack",
+   "value": 70,
+   "teensy": {
+    "timing": 735.0
+   },
+   "evolver": {
+    "timing": 730.0
+   }
+  },
+  {
+   "test": "vca_attack",
+   "label": "VCA Env Attack",
+   "value": 80,
+   "teensy": {
+    "timing": 1390.0
+   },
+   "evolver": {
+    "timing": 1375.0
+   }
+  },
+  {
+   "test": "vca_attack",
+   "label": "VCA Env Attack",
+   "value": 90,
+   "teensy": {
+    "timing": 2260.0
+   },
+   "evolver": {
+    "timing": 2235.0
+   }
+  },
+  {
+   "test": "vca_decay",
+   "label": "VCA Env Decay (sustain 0)",
+   "value": 0,
+   "teensy": {
+    "timing": 10.0
+   },
+   "evolver": {
+    "timing": 5.0
+   }
+  },
+  {
+   "test": "vca_decay",
+   "label": "VCA Env Decay (sustain 0)",
+   "value": 10,
+   "teensy": {
+    "timing": 20.0
+   },
+   "evolver": {
+    "timing": 10.0
+   }
+  },
+  {
+   "test": "vca_decay",
+   "label": "VCA Env Decay (sustain 0)",
+   "value": 20,
+   "teensy": {
+    "timing": 40.0
+   },
+   "evolver": {
+    "timing": 35.0
+   }
+  },
+  {
+   "test": "vca_decay",
+   "label": "VCA Env Decay (sustain 0)",
+   "value": 30,
+   "teensy": {
+    "timing": 75.0
+   },
+   "evolver": {
+    "timing": 75.0
+   }
+  },
+  {
+   "test": "vca_decay",
+   "label": "VCA Env Decay (sustain 0)",
+   "value": 40,
+   "teensy": {
+    "timing": 140.0
+   },
+   "evolver": {
+    "timing": 140.0
+   }
+  },
+  {
+   "test": "vca_decay",
+   "label": "VCA Env Decay (sustain 0)",
+   "value": 50,
+   "teensy": {
+    "timing": 205.0
+   },
+   "evolver": {
+    "timing": 200.0
+   }
+  },
+  {
+   "test": "vca_decay",
+   "label": "VCA Env Decay (sustain 0)",
+   "value": 60,
+   "teensy": {
+    "timing": 320.0
+   },
+   "evolver": {
+    "timing": 320.0
+   }
+  },
+  {
+   "test": "vca_decay",
+   "label": "VCA Env Decay (sustain 0)",
+   "value": 70,
+   "teensy": {
+    "timing": 435.0
+   },
+   "evolver": {
+    "timing": 435.0
+   }
+  },
+  {
+   "test": "vca_decay",
+   "label": "VCA Env Decay (sustain 0)",
+   "value": 80,
+   "teensy": {
+    "timing": 655.0
+   },
+   "evolver": {
+    "timing": 655.0
+   }
+  },
+  {
+   "test": "vca_decay",
+   "label": "VCA Env Decay (sustain 0)",
+   "value": 90,
+   "teensy": {
+    "timing": 1320.0
+   },
+   "evolver": {
+    "timing": 1340.0
+   }
+  },
+  {
+   "test": "vca_release",
+   "label": "VCA Env Release",
+   "value": 0,
+   "teensy": {
+    "timing": 0.0
+   },
+   "evolver": {
+    "timing": 0.0
+   }
+  },
+  {
+   "test": "vca_release",
+   "label": "VCA Env Release",
+   "value": 10,
+   "teensy": {
+    "timing": 20.0
+   },
+   "evolver": {
+    "timing": 30.0
+   }
+  },
+  {
+   "test": "vca_release",
+   "label": "VCA Env Release",
+   "value": 20,
+   "teensy": {
+    "timing": 115.0
+   },
+   "evolver": {
+    "timing": 125.0
+   }
+  },
+  {
+   "test": "vca_release",
+   "label": "VCA Env Release",
+   "value": 30,
+   "teensy": {
+    "timing": 280.0
+   },
+   "evolver": {
+    "timing": 290.0
+   }
+  },
+  {
+   "test": "vca_release",
+   "label": "VCA Env Release",
+   "value": 40,
+   "teensy": {
+    "timing": 505.0
+   },
+   "evolver": {
+    "timing": 540.0
+   }
+  },
+  {
+   "test": "vca_release",
+   "label": "VCA Env Release",
+   "value": 50,
+   "teensy": {
+    "timing": 740.0
+   },
+   "evolver": {
+    "timing": 775.0
+   }
+  },
+  {
+   "test": "vca_release",
+   "label": "VCA Env Release",
+   "value": 60,
+   "teensy": {
+    "timing": 1215.0
+   },
+   "evolver": {
+    "timing": 1245.0
+   }
+  },
+  {
+   "test": "vca_release",
+   "label": "VCA Env Release",
+   "value": 70,
+   "teensy": {
+    "timing": 1665.0
+   },
+   "evolver": {
+    "timing": 1715.0
+   }
+  },
+  {
+   "test": "vca_release",
+   "label": "VCA Env Release",
+   "value": 80,
+   "teensy": {
+    "timing": 2565.0
+   },
+   "evolver": {
+    "timing": 2615.0
+   }
+  },
+  {
+   "test": "vca_release",
+   "label": "VCA Env Release",
+   "value": 90,
+   "teensy": {
+    "timing": null
+   },
+   "evolver": {
+    "timing": null
+   }
+  },
+  {
+   "test": "lfo_level",
+   "label": "LFO 1 Frequency (on OscAll Level)",
+   "value": 30,
+   "teensy": {
+    "timing": 0.0
+   },
+   "evolver": {
+    "timing": 1.7857142857142856
+   }
+  },
+  {
+   "test": "lfo_level",
+   "label": "LFO 1 Frequency (on OscAll Level)",
+   "value": 50,
+   "teensy": {
+    "timing": 0.0
+   },
+   "evolver": {
+    "timing": 12.41050119331742
+   }
+  },
+  {
+   "test": "lfo_level",
+   "label": "LFO 1 Frequency (on OscAll Level)",
+   "value": 70,
+   "teensy": {
+    "timing": 1.0362694300518136
+   },
+   "evolver": {
+    "timing": 4.400977995110025
+   }
+  },
+  {
+   "test": "lfo_level",
+   "label": "LFO 1 Frequency (on OscAll Level)",
+   "value": 90,
+   "teensy": {
+    "timing": 2.4630541871921183
+   },
+   "evolver": {
+    "timing": 12.019230769230768
+   }
+  },
+  {
+   "test": "lfo_level",
+   "label": "LFO 1 Frequency (on OscAll Level)",
+   "value": 110,
+   "teensy": {
+    "timing": 5.8679706601467
+   },
+   "evolver": {
+    "timing": 41.95804195804196
+   }
+  },
+  {
+   "test": "lfo_level",
+   "label": "LFO 1 Frequency (on OscAll Level)",
+   "value": 130,
+   "teensy": {
+    "timing": 13.942307692307692
+   },
+   "evolver": {
+    "timing": 82.21709006928407
+   }
+  },
+  {
+   "test": "lfo_level",
+   "label": "LFO 1 Frequency (on OscAll Level)",
+   "value": 150,
+   "teensy": {
+    "timing": 33.177570093457945
+   },
+   "evolver": {
+    "timing": 56.01965601965602
+   }
+  },
+  {
+   "test": "delay_time",
+   "label": "Delay 1 Time",
+   "value": 90,
+   "teensy": {
+    "timing": 365.0
+   },
+   "evolver": {
+    "timing": 40.0
+   }
+  },
+  {
+   "test": "delay_time",
+   "label": "Delay 1 Time",
+   "value": 96,
+   "teensy": {
+    "timing": 630.0
+   },
+   "evolver": {
+    "timing": 40.0
+   }
+  },
+  {
+   "test": "delay_time",
+   "label": "Delay 1 Time",
+   "value": 102,
+   "teensy": {
+    "timing": 675.0
+   },
+   "evolver": {
+    "timing": 50.0
+   }
+  },
+  {
+   "test": "delay_time",
+   "label": "Delay 1 Time",
+   "value": 108,
+   "teensy": {
+    "timing": 710.0
+   },
+   "evolver": {
+    "timing": 125.0
+   }
+  },
+  {
+   "test": "delay_time",
+   "label": "Delay 1 Time",
+   "value": 114,
+   "teensy": {
+    "timing": 755.0
+   },
+   "evolver": {
+    "timing": 245.0
+   }
+  },
+  {
+   "test": "delay_time",
+   "label": "Delay 1 Time",
+   "value": 120,
+   "teensy": {
+    "timing": 795.0
+   },
+   "evolver": {
+    "timing": 365.0
+   }
+  },
+  {
+   "test": "delay_time",
+   "label": "Delay 1 Time",
+   "value": 126,
+   "teensy": {
+    "timing": 830.0
+   },
+   "evolver": {
+    "timing": 500.0
+   }
+  },
+  {
+   "test": "delay_time",
+   "label": "Delay 1 Time",
+   "value": 132,
+   "teensy": {
+    "timing": 875.0
+   },
+   "evolver": {
+    "timing": 620.0
+   }
+  },
+  {
+   "test": "delay_time",
+   "label": "Delay 1 Time",
+   "value": 138,
+   "teensy": {
+    "timing": 910.0
+   },
+   "evolver": {
+    "timing": 740.0
+   }
+  },
+  {
+   "test": "delay_time",
+   "label": "Delay 1 Time",
+   "value": 144,
+   "teensy": {
+    "timing": 950.0
+   },
+   "evolver": {
+    "timing": 870.0
+   }
+  },
+  {
+   "test": "delay_time",
+   "label": "Delay 1 Time",
+   "value": 150,
+   "teensy": {
+    "timing": 995.0
+   },
+   "evolver": {
+    "timing": 995.0
+   }
+  }
+ ]
+}

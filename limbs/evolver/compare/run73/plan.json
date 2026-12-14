@@ -1,0 +1,1420 @@
+{
+ "segments": [
+  {
+   "test": "cutoff_mod",
+   "label": "Env 3 (held) on the Filter, singing",
+   "value": 0,
+   "on": 1130,
+   "off": 1930,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 2180,
+   "metric": null
+  },
+  {
+   "test": "cutoff_mod",
+   "label": "Env 3 (held) on the Filter, singing",
+   "value": 5,
+   "on": 2260,
+   "off": 3060,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 3310,
+   "metric": null
+  },
+  {
+   "test": "cutoff_mod",
+   "label": "Env 3 (held) on the Filter, singing",
+   "value": 10,
+   "on": 3390,
+   "off": 4190,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 4440,
+   "metric": null
+  },
+  {
+   "test": "cutoff_mod",
+   "label": "Env 3 (held) on the Filter, singing",
+   "value": 20,
+   "on": 4520,
+   "off": 5320,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 5570,
+   "metric": null
+  },
+  {
+   "test": "cutoff_mod",
+   "label": "Env 3 (held) on the Filter, singing",
+   "value": 30,
+   "on": 5650,
+   "off": 6450,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 6700,
+   "metric": null
+  },
+  {
+   "test": "cutoff_mod",
+   "label": "Env 3 (held) on the Filter, singing",
+   "value": 40,
+   "on": 6780,
+   "off": 7580,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 7830,
+   "metric": null
+  },
+  {
+   "test": "lfo_cutoff",
+   "label": "LFO 1 Amount on Filter (singing, ~1 Hz)",
+   "value": 0,
+   "on": 8760,
+   "off": 11260,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 11560,
+   "metric": "pitch_swing"
+  },
+  {
+   "test": "lfo_cutoff",
+   "label": "LFO 1 Amount on Filter (singing, ~1 Hz)",
+   "value": 5,
+   "on": 11640,
+   "off": 14140,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 14440,
+   "metric": "pitch_swing"
+  },
+  {
+   "test": "lfo_cutoff",
+   "label": "LFO 1 Amount on Filter (singing, ~1 Hz)",
+   "value": 10,
+   "on": 14520,
+   "off": 17020,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 17320,
+   "metric": "pitch_swing"
+  },
+  {
+   "test": "lfo_cutoff",
+   "label": "LFO 1 Amount on Filter (singing, ~1 Hz)",
+   "value": 20,
+   "on": 17400,
+   "off": 19900,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 20200,
+   "metric": "pitch_swing"
+  },
+  {
+   "test": "lfo_cutoff",
+   "label": "LFO 1 Amount on Filter (singing, ~1 Hz)",
+   "value": 30,
+   "on": 20280,
+   "off": 22780,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 23080,
+   "metric": "pitch_swing"
+  },
+  {
+   "test": "lfo_cutoff",
+   "label": "LFO 1 Amount on Filter (singing, ~1 Hz)",
+   "value": 50,
+   "on": 23160,
+   "off": 25660,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 25960,
+   "metric": "pitch_swing"
+  },
+  {
+   "test": "lfo_vca",
+   "label": "LFO 1 square on the VCA",
+   "value": 25,
+   "on": 26890,
+   "off": 29290,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 29590,
+   "metric": null
+  },
+  {
+   "test": "lfo_vca",
+   "label": "LFO 1 square on the VCA",
+   "value": 50,
+   "on": 29670,
+   "off": 32070,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 32370,
+   "metric": null
+  },
+  {
+   "test": "lfo_vca",
+   "label": "LFO 1 square on the VCA",
+   "value": 100,
+   "on": 32450,
+   "off": 34850,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 35150,
+   "metric": null
+  },
+  {
+   "test": "lfo_vca",
+   "label": "LFO 1 square on the VCA",
+   "value": 1025,
+   "on": 35580,
+   "off": 37980,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 38280,
+   "metric": null
+  },
+  {
+   "test": "lfo_vca",
+   "label": "LFO 1 square on the VCA",
+   "value": 1050,
+   "on": 38360,
+   "off": 40760,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 41060,
+   "metric": null
+  },
+  {
+   "test": "lfo_vca",
+   "label": "LFO 1 square on the VCA",
+   "value": 1100,
+   "on": 41140,
+   "off": 43540,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 43840,
+   "metric": null
+  },
+  {
+   "test": "lfo_vca",
+   "label": "LFO 1 square on the VCA",
+   "value": 5025,
+   "on": 44270,
+   "off": 46670,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 46970,
+   "metric": null
+  },
+  {
+   "test": "lfo_vca",
+   "label": "LFO 1 square on the VCA",
+   "value": 5050,
+   "on": 47050,
+   "off": 49450,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 49750,
+   "metric": null
+  },
+  {
+   "test": "lfo_vca",
+   "label": "LFO 1 square on the VCA",
+   "value": 5100,
+   "on": 49830,
+   "off": 52230,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 52530,
+   "metric": null
+  },
+  {
+   "test": "highpass_lfo_depth",
+   "label": "LFO 1 reverse saw (key synced) on the highpass",
+   "value": 5,
+   "on": 53460,
+   "off": 54160,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 54410,
+   "metric": null
+  },
+  {
+   "test": "highpass_lfo_depth",
+   "label": "LFO 1 reverse saw (key synced) on the highpass",
+   "value": 10,
+   "on": 54490,
+   "off": 55190,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 55440,
+   "metric": null
+  },
+  {
+   "test": "highpass_lfo_depth",
+   "label": "LFO 1 reverse saw (key synced) on the highpass",
+   "value": 20,
+   "on": 55520,
+   "off": 56220,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 56470,
+   "metric": null
+  },
+  {
+   "test": "highpass_lfo_depth",
+   "label": "LFO 1 reverse saw (key synced) on the highpass",
+   "value": 35,
+   "on": 56550,
+   "off": 57250,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 57500,
+   "metric": null
+  },
+  {
+   "test": "highpass_lfo_depth",
+   "label": "LFO 1 reverse saw (key synced) on the highpass",
+   "value": 50,
+   "on": 57580,
+   "off": 58280,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 58530,
+   "metric": null
+  },
+  {
+   "test": "highpass_mod",
+   "label": "Env 3 (held) on the highpass",
+   "value": 0,
+   "on": 59460,
+   "off": 60160,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 60410,
+   "metric": null
+  },
+  {
+   "test": "highpass_mod",
+   "label": "Env 3 (held) on the highpass",
+   "value": 5,
+   "on": 60490,
+   "off": 61190,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 61440,
+   "metric": null
+  },
+  {
+   "test": "highpass_mod",
+   "label": "Env 3 (held) on the highpass",
+   "value": 10,
+   "on": 61520,
+   "off": 62220,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 62470,
+   "metric": null
+  },
+  {
+   "test": "highpass_mod",
+   "label": "Env 3 (held) on the highpass",
+   "value": 20,
+   "on": 62550,
+   "off": 63250,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 63500,
+   "metric": null
+  },
+  {
+   "test": "highpass_mod",
+   "label": "Env 3 (held) on the highpass",
+   "value": 35,
+   "on": 63580,
+   "off": 64280,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 64530,
+   "metric": null
+  },
+  {
+   "test": "highpass_mod",
+   "label": "Env 3 (held) on the highpass",
+   "value": 50,
+   "on": 64610,
+   "off": 65310,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 65560,
+   "metric": null
+  },
+  {
+   "test": "highpass_mod",
+   "label": "Env 3 (held) on the highpass",
+   "value": 75,
+   "on": 65640,
+   "off": 66340,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 66590,
+   "metric": null
+  },
+  {
+   "test": "highpass_mod",
+   "label": "Env 3 (held) on the highpass",
+   "value": 99,
+   "on": 66670,
+   "off": 67370,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 67620,
+   "metric": null
+  },
+  {
+   "test": "velocity",
+   "label": "Note velocity (VCA Velocity 100)",
+   "value": 16,
+   "on": 68470,
+   "off": 69170,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 69470,
+   "metric": null
+  },
+  {
+   "test": "velocity",
+   "label": "Note velocity (VCA Velocity 100)",
+   "value": 32,
+   "on": 69470,
+   "off": 70170,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 70470,
+   "metric": null
+  },
+  {
+   "test": "velocity",
+   "label": "Note velocity (VCA Velocity 100)",
+   "value": 48,
+   "on": 70470,
+   "off": 71170,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 71470,
+   "metric": null
+  },
+  {
+   "test": "velocity",
+   "label": "Note velocity (VCA Velocity 100)",
+   "value": 64,
+   "on": 71470,
+   "off": 72170,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 72470,
+   "metric": null
+  },
+  {
+   "test": "velocity",
+   "label": "Note velocity (VCA Velocity 100)",
+   "value": 80,
+   "on": 72470,
+   "off": 73170,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 73470,
+   "metric": null
+  },
+  {
+   "test": "velocity",
+   "label": "Note velocity (VCA Velocity 100)",
+   "value": 96,
+   "on": 73470,
+   "off": 74170,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 74470,
+   "metric": null
+  },
+  {
+   "test": "velocity",
+   "label": "Note velocity (VCA Velocity 100)",
+   "value": 112,
+   "on": 74470,
+   "off": 75170,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 75470,
+   "metric": null
+  },
+  {
+   "test": "velocity",
+   "label": "Note velocity (VCA Velocity 100)",
+   "value": 127,
+   "on": 75470,
+   "off": 76170,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 76470,
+   "metric": null
+  },
+  {
+   "test": "envamt",
+   "label": "Filter Env Amount (sustain 100, cutoff 30, singing)",
+   "value": 99,
+   "on": 77400,
+   "off": 78300,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 78700,
+   "metric": null
+  },
+  {
+   "test": "envamt",
+   "label": "Filter Env Amount (sustain 100, cutoff 30, singing)",
+   "value": 110,
+   "on": 78780,
+   "off": 79680,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 80080,
+   "metric": null
+  },
+  {
+   "test": "envamt",
+   "label": "Filter Env Amount (sustain 100, cutoff 30, singing)",
+   "value": 121,
+   "on": 80160,
+   "off": 81060,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 81460,
+   "metric": null
+  },
+  {
+   "test": "envamt",
+   "label": "Filter Env Amount (sustain 100, cutoff 30, singing)",
+   "value": 132,
+   "on": 81540,
+   "off": 82440,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 82840,
+   "metric": null
+  },
+  {
+   "test": "envamt",
+   "label": "Filter Env Amount (sustain 100, cutoff 30, singing)",
+   "value": 143,
+   "on": 82920,
+   "off": 83820,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 84220,
+   "metric": null
+  },
+  {
+   "test": "envamt",
+   "label": "Filter Env Amount (sustain 100, cutoff 30, singing)",
+   "value": 154,
+   "on": 84300,
+   "off": 85200,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 85600,
+   "metric": null
+  },
+  {
+   "test": "envamt",
+   "label": "Filter Env Amount (sustain 100, cutoff 30, singing)",
+   "value": 165,
+   "on": 85680,
+   "off": 86580,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 86980,
+   "metric": null
+  },
+  {
+   "test": "envamt",
+   "label": "Filter Env Amount (sustain 100, cutoff 30, singing)",
+   "value": 176,
+   "on": 87060,
+   "off": 87960,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 88360,
+   "metric": null
+  },
+  {
+   "test": "envamt",
+   "label": "Filter Env Amount (sustain 100, cutoff 30, singing)",
+   "value": 187,
+   "on": 88440,
+   "off": 89340,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 89740,
+   "metric": null
+  },
+  {
+   "test": "envamt",
+   "label": "Filter Env Amount (sustain 100, cutoff 30, singing)",
+   "value": 198,
+   "on": 89820,
+   "off": 90720,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 91120,
+   "metric": null
+  },
+  {
+   "test": "envamt",
+   "label": "Filter Env Amount (sustain 100, cutoff 30, singing)",
+   "value": 198,
+   "on": 91200,
+   "off": 92100,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 92500,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 1,
+   "on": 93400,
+   "off": 94900,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 96100,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 2,
+   "on": 96500,
+   "off": 98000,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 99200,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 3,
+   "on": 99600,
+   "off": 101100,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 102300,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 4,
+   "on": 102700,
+   "off": 104200,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 105400,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 5,
+   "on": 105800,
+   "off": 107300,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 108500,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 6,
+   "on": 108900,
+   "off": 110400,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 111600,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 7,
+   "on": 112000,
+   "off": 113500,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 114700,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 8,
+   "on": 115100,
+   "off": 116600,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 117800,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 9,
+   "on": 118200,
+   "off": 119700,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 120900,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 10,
+   "on": 121300,
+   "off": 122800,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 124000,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 11,
+   "on": 124400,
+   "off": 125900,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 127100,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 12,
+   "on": 127500,
+   "off": 129000,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 130200,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 13,
+   "on": 130600,
+   "off": 132100,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 133300,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 14,
+   "on": 133700,
+   "off": 135200,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 136400,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 15,
+   "on": 136800,
+   "off": 138300,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 139500,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 16,
+   "on": 139900,
+   "off": 141400,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 142600,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 1,
+   "on": 143500,
+   "off": 145000,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 146200,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 2,
+   "on": 146600,
+   "off": 148100,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 149300,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 3,
+   "on": 149700,
+   "off": 151200,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 152400,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 4,
+   "on": 152800,
+   "off": 154300,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 155500,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 5,
+   "on": 155900,
+   "off": 157400,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 158600,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 6,
+   "on": 159000,
+   "off": 160500,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 161700,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 7,
+   "on": 162100,
+   "off": 163600,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 164800,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 8,
+   "on": 165200,
+   "off": 166700,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 167900,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 9,
+   "on": 168300,
+   "off": 169800,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 171000,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 10,
+   "on": 171400,
+   "off": 172900,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 174100,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 11,
+   "on": 174500,
+   "off": 176000,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 177200,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 12,
+   "on": 177600,
+   "off": 179100,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 180300,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 13,
+   "on": 180700,
+   "off": 182200,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 183400,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 14,
+   "on": 183800,
+   "off": 185300,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 186500,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 15,
+   "on": 186900,
+   "off": 188400,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 189600,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 16,
+   "on": 190000,
+   "off": 191500,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 192700,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 17,
+   "on": 193100,
+   "off": 194600,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 195800,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 18,
+   "on": 196200,
+   "off": 197700,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 198900,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 19,
+   "on": 199300,
+   "off": 200800,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 202000,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 20,
+   "on": 202400,
+   "off": 203900,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 205100,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 21,
+   "on": 205500,
+   "off": 207000,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 208200,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 22,
+   "on": 208600,
+   "off": 210100,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 211300,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 23,
+   "on": 211700,
+   "off": 213200,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 214400,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 24,
+   "on": 214800,
+   "off": 216300,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 217500,
+   "metric": null
+  }
+ ],
+ "tests": [
+  "cutoff_mod",
+  "lfo_cutoff",
+  "lfo_vca",
+  "highpass_lfo_depth",
+  "highpass_mod",
+  "velocity",
+  "envamt",
+  "factory",
+  "keyboard"
+ ],
+ "duration": 221,
+ "base": [
+  36,
+  50,
+  0,
+  50,
+  36,
+  50,
+  0,
+  50,
+  36,
+  50,
+  0,
+  0,
+  36,
+  50,
+  0,
+  0,
+  164,
+  99,
+  0,
+  50,
+  50,
+  30,
+  0,
+  0,
+  0,
+  100,
+  0,
+  50,
+  100,
+  10,
+  0,
+  80,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  50,
+  50,
+  30,
+  0,
+  37,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  120,
+  6,
+  0,
+  0,
+  2,
+  4,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  99,
+  0,
+  0,
+  99,
+  0,
+  50,
+  0,
+  50,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "when": "2026-11-28 00:18"
+}

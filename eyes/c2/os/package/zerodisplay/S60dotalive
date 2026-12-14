@@ -1,0 +1,25 @@
+#!/bin/sh
+# "Still alive" animation on the Micro Dot pHAT.
+
+PIDFILE=/var/run/dotalive.pid
+
+case "$1" in
+    start)
+        printf "Starting dotalive: "
+        start-stop-daemon -S -q -b -m -p $PIDFILE -x /usr/bin/dotalive && echo OK || echo FAIL
+        ;;
+    stop)
+        printf "Stopping dotalive: "
+        start-stop-daemon -K -q -p $PIDFILE && echo OK || echo FAIL
+        rm -f $PIDFILE
+        ;;
+    restart)
+        "$0" stop
+        sleep 1
+        "$0" start
+        ;;
+    *)
+        echo "usage: $0 {start|stop|restart}"
+        exit 1
+        ;;
+esac

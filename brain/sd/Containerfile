@@ -1,0 +1,8 @@
+# Buildroot host environment for the core's Pi 4 image (as the Zero's, plus what the core's
+# packages want on the host: cmake comes from Buildroot itself).
+FROM docker.io/library/debian:trixie-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        build-essential bc bzip2 ca-certificates cpio file git gzip libncurses-dev patch perl \
+        python3 rsync unzip wget xz-utils xxd \
+    && rm -rf /var/lib/apt/lists/*

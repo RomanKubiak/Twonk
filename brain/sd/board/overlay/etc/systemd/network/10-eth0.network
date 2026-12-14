@@ -1,0 +1,6 @@
+# Ethernet by DHCP
+[Match]
+Name=eth0
+
+[Network]
+DHCP=yes

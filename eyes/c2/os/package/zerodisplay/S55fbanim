@@ -1,0 +1,25 @@
+#!/bin/sh
+# Moving test animation on the composite (PAL) framebuffer /dev/fb0.
+
+PIDFILE=/var/run/fbanim.pid
+
+case "$1" in
+    start)
+        printf "Starting fbanim: "
+        start-stop-daemon -S -q -b -m -p $PIDFILE -x /usr/bin/fbanim && echo OK || echo FAIL
+        ;;
+    stop)
+        printf "Stopping fbanim: "
+        start-stop-daemon -K -q -p $PIDFILE && echo OK || echo FAIL
+        rm -f $PIDFILE
+        ;;
+    restart)
+        "$0" stop
+        sleep 1
+        "$0" start
+        ;;
+    *)
+        echo "usage: $0 {start|stop|restart}"
+        exit 1
+        ;;
+esac

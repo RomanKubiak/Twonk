@@ -1,0 +1,568 @@
+{
+ "segments": [
+  {
+   "test": "env3_dests2",
+   "label": "Env 3 (held) on destination 11",
+   "value": 1100,
+   "on": 1130,
+   "off": 2030,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 2280,
+   "metric": null
+  },
+  {
+   "test": "env3_dests2",
+   "label": "Env 3 (held) on destination 11",
+   "value": 1110,
+   "on": 2360,
+   "off": 3260,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 3510,
+   "metric": null
+  },
+  {
+   "test": "env3_dests2",
+   "label": "Env 3 (held) on destination 11",
+   "value": 1125,
+   "on": 3590,
+   "off": 4490,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 4740,
+   "metric": null
+  },
+  {
+   "test": "env3_dests2",
+   "label": "Env 3 (held) on destination 11",
+   "value": 1150,
+   "on": 4820,
+   "off": 5720,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 5970,
+   "metric": null
+  },
+  {
+   "test": "env3_dests2",
+   "label": "Env 3 (held) on destination 16",
+   "value": 1600,
+   "on": 6400,
+   "off": 7300,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 7550,
+   "metric": null
+  },
+  {
+   "test": "env3_dests2",
+   "label": "Env 3 (held) on destination 16",
+   "value": 1610,
+   "on": 7630,
+   "off": 8530,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 8780,
+   "metric": null
+  },
+  {
+   "test": "env3_dests2",
+   "label": "Env 3 (held) on destination 16",
+   "value": 1625,
+   "on": 8860,
+   "off": 9760,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 10010,
+   "metric": null
+  },
+  {
+   "test": "env3_dests2",
+   "label": "Env 3 (held) on destination 16",
+   "value": 1650,
+   "on": 10090,
+   "off": 10990,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 11240,
+   "metric": null
+  },
+  {
+   "test": "env3_dests2",
+   "label": "Env 3 (held) on destination 48",
+   "value": 4800,
+   "on": 11670,
+   "off": 12570,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 12820,
+   "metric": null
+  },
+  {
+   "test": "env3_dests2",
+   "label": "Env 3 (held) on destination 48",
+   "value": 4810,
+   "on": 12900,
+   "off": 13800,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 14050,
+   "metric": null
+  },
+  {
+   "test": "env3_dests2",
+   "label": "Env 3 (held) on destination 48",
+   "value": 4825,
+   "on": 14130,
+   "off": 15030,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 15280,
+   "metric": null
+  },
+  {
+   "test": "env3_dests2",
+   "label": "Env 3 (held) on destination 48",
+   "value": 4850,
+   "on": 15360,
+   "off": 16260,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 16510,
+   "metric": null
+  },
+  {
+   "test": "env3_dests3",
+   "label": "Env 3 (held) on destination 38",
+   "value": 3800,
+   "on": 17440,
+   "off": 20440,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 20690,
+   "metric": null
+  },
+  {
+   "test": "env3_dests3",
+   "label": "Env 3 (held) on destination 38",
+   "value": 3810,
+   "on": 20770,
+   "off": 23770,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 24020,
+   "metric": null
+  },
+  {
+   "test": "env3_dests3",
+   "label": "Env 3 (held) on destination 38",
+   "value": 3825,
+   "on": 24100,
+   "off": 27100,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 27350,
+   "metric": null
+  },
+  {
+   "test": "env3_dests3",
+   "label": "Env 3 (held) on destination 38",
+   "value": 3850,
+   "on": 27430,
+   "off": 30430,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 30680,
+   "metric": null
+  },
+  {
+   "test": "env3_dests3",
+   "label": "Env 3 (held) on destination 43",
+   "value": 4300,
+   "on": 31110,
+   "off": 33110,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 33360,
+   "metric": null
+  },
+  {
+   "test": "env3_dests3",
+   "label": "Env 3 (held) on destination 43",
+   "value": 4310,
+   "on": 33440,
+   "off": 35440,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 35690,
+   "metric": null
+  },
+  {
+   "test": "env3_dests3",
+   "label": "Env 3 (held) on destination 43",
+   "value": 4325,
+   "on": 35770,
+   "off": 37770,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 38020,
+   "metric": null
+  },
+  {
+   "test": "env3_dests3",
+   "label": "Env 3 (held) on destination 43",
+   "value": 4350,
+   "on": 38100,
+   "off": 40100,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 40350,
+   "metric": null
+  },
+  {
+   "test": "env3_dests3",
+   "label": "Env 3 (held) on destination 27",
+   "value": 2700,
+   "on": 40780,
+   "off": 41980,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 42230,
+   "metric": null
+  },
+  {
+   "test": "env3_dests3",
+   "label": "Env 3 (held) on destination 27",
+   "value": 2710,
+   "on": 42310,
+   "off": 43510,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 43760,
+   "metric": null
+  },
+  {
+   "test": "env3_dests3",
+   "label": "Env 3 (held) on destination 27",
+   "value": 2725,
+   "on": 43840,
+   "off": 45040,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 45290,
+   "metric": null
+  },
+  {
+   "test": "env3_dests3",
+   "label": "Env 3 (held) on destination 27",
+   "value": 2750,
+   "on": 45370,
+   "off": 46570,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 46820,
+   "metric": null
+  },
+  {
+   "test": "env3_dests3",
+   "label": "Env 3 (held) on destination 18",
+   "value": 1800,
+   "on": 47250,
+   "off": 48150,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 48400,
+   "metric": null
+  },
+  {
+   "test": "env3_dests3",
+   "label": "Env 3 (held) on destination 18",
+   "value": 1810,
+   "on": 48480,
+   "off": 49380,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 49630,
+   "metric": null
+  },
+  {
+   "test": "env3_dests3",
+   "label": "Env 3 (held) on destination 18",
+   "value": 1825,
+   "on": 49710,
+   "off": 50610,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 50860,
+   "metric": null
+  },
+  {
+   "test": "env3_dests3",
+   "label": "Env 3 (held) on destination 18",
+   "value": 1850,
+   "on": 50940,
+   "off": 51840,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 52090,
+   "metric": null
+  }
+ ],
+ "tests": [
+  "env3_dests2",
+  "env3_dests3"
+ ],
+ "duration": 55,
+ "base": [
+  36,
+  50,
+  0,
+  50,
+  36,
+  50,
+  0,
+  50,
+  36,
+  50,
+  0,
+  0,
+  36,
+  50,
+  0,
+  0,
+  164,
+  99,
+  0,
+  50,
+  50,
+  30,
+  0,
+  0,
+  0,
+  100,
+  0,
+  50,
+  100,
+  10,
+  0,
+  80,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  50,
+  50,
+  30,
+  0,
+  37,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  120,
+  6,
+  0,
+  0,
+  2,
+  4,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  99,
+  0,
+  0,
+  99,
+  0,
+  50,
+  0,
+  50,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "when": "2026-11-28 00:34"
+}

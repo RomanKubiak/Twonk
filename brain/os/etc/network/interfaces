@@ -1,0 +1,7 @@
+# The brain's network: DHCP on the Ethernet, nothing else (no NetworkManager, Wi-Fi off:
+# dtoverlay=disable-wifi in /boot/firmware/config.txt). Source: brain/os/etc/network/interfaces.
+auto lo
+iface lo inet loopback
+
+auto eth0
+iface eth0 inet dhcp

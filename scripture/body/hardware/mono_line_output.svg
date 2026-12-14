@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="500" viewBox="0 0 920 500" font-family="Helvetica, Arial, sans-serif" font-size="14">
+  <rect width="920" height="500" fill="#ffffff"/>
+  <text x="460" y="36" text-anchor="middle" font-size="18" font-weight="bold">Mono line output: 8x8 board IDC to jack (one channel)</text>
+
+  <g stroke="#000" stroke-width="2" fill="none">
+    <!-- IDC -->
+    <rect x="40" y="90" width="120" height="220" rx="4"/>
+    <!-- OUT+ -> C1 -> node -> R1 -> tip -->
+    <line x1="160" y1="120" x2="304" y2="120"/>
+    <!-- C1: straight plate (+) codec side, curved plate (-) jack side -->
+    <line x1="304" y1="98" x2="304" y2="142" stroke-width="3"/>
+    <path d="M 316 98 Q 306 120 316 142"/>
+    <line x1="312" y1="120" x2="560" y2="120"/>
+    <rect x="560" y="110" width="70" height="20"/>
+    <line x1="630" y1="120" x2="780" y2="120"/>
+    <!-- R2 470k to ground -->
+    <line x1="440" y1="120" x2="440" y2="170"/>
+    <rect x="430" y="170" width="20" height="70"/>
+    <line x1="440" y1="240" x2="440" y2="280"/>
+    <!-- OUT- not connected -->
+    <line x1="160" y1="200" x2="200" y2="200"/>
+    <line x1="194" y1="192" x2="210" y2="208"/>
+    <line x1="210" y1="192" x2="194" y2="208"/>
+    <!-- ground rail -->
+    <line x1="160" y1="280" x2="780" y2="280"/>
+    <line x1="560" y1="280" x2="560" y2="300"/>
+    <line x1="544" y1="300" x2="576" y2="300"/>
+    <line x1="550" y1="306" x2="570" y2="306"/>
+    <line x1="556" y1="312" x2="564" y2="312"/>
+    <!-- jack -->
+    <rect x="780" y="90" width="100" height="220" rx="6"/>
+  </g>
+
+  <g fill="#000">
+    <circle cx="160" cy="120" r="4"/>
+    <circle cx="160" cy="200" r="4"/>
+    <circle cx="160" cy="280" r="4"/>
+    <circle cx="440" cy="120" r="4"/>
+    <circle cx="440" cy="280" r="4"/>
+    <circle cx="780" cy="120" r="4"/>
+    <circle cx="780" cy="280" r="4"/>
+  </g>
+
+  <!-- IDC labels -->
+  <text x="100" y="80" text-anchor="middle" font-weight="bold">IDC from 8x8 board</text>
+  <text x="148" y="125" text-anchor="end">9  OUT1+</text>
+  <text x="148" y="205" text-anchor="end">10  OUT1−</text>
+  <text x="148" y="285" text-anchor="end">11,12 AGND</text>
+  <text x="218" y="205" font-size="12" fill="#555">not connected</text>
+  <text x="100" y="330" text-anchor="middle" font-size="12" fill="#555">12-pin IDC, pin numbers</text>
+  <text x="100" y="346" text-anchor="middle" font-size="12" fill="#555">for output 1 (see notes)</text>
+
+  <!-- part labels -->
+  <text x="310" y="84" text-anchor="middle" font-weight="bold">C1  100 µF</text>
+  <text x="290" y="112" text-anchor="end" font-size="16">+</text>
+  <text x="326" y="114" font-size="16">−</text>
+  <text x="310" y="164" text-anchor="middle" font-size="12" fill="#555">electrolytic, 10 V+</text>
+  <text x="462" y="200" font-weight="bold">R2  470 kΩ</text>
+  <text x="462" y="218" font-size="12" fill="#555">keeps the jack side at 0 V</text>
+  <text x="462" y="234" font-size="12" fill="#555">(no pop when plugging in)</text>
+  <text x="595" y="100" text-anchor="middle" font-weight="bold">R1  47 Ω</text>
+  <text x="595" y="150" text-anchor="middle" font-size="12" fill="#555">current limit, required</text>
+
+  <!-- jack labels -->
+  <text x="830" y="80" text-anchor="middle" font-weight="bold">J1</text>
+  <text x="830" y="190" text-anchor="middle">mono jack</text>
+  <text x="830" y="208" text-anchor="middle">(TS)</text>
+  <text x="792" y="114" font-size="12">T (tip)</text>
+  <text x="792" y="274" font-size="12">S (sleeve)</text>
+
+  <!-- notes -->
+  <g font-size="13">
+    <text x="40" y="380">• C1's + side faces the codec (its pins sit at the codec's bias voltage). 100 µF also drives headphones; 10–22 µF is enough for line inputs.</text>
+    <text x="40" y="400">• Unbalanced: use OUT+ only, leave OUT− open. The firmware already corrects the board's phase reversal, so OUT+ is in phase.</text>
+    <text x="40" y="420">• Balanced (TRS): repeat C1/R2/R1 on OUT− to the ring. Level: 0.71 V RMS max single-ended, 1.42 V RMS balanced.</text>
+    <text x="40" y="440">• R1 limits the current if the output is shorted (plugging in, or a mono plug in a TRS jack grounding the ring).</text>
+    <text x="40" y="460">• IDC output pins are in reverse order: 3/4 OUT4, 5/6 OUT3, 7/8 OUT2, 9/10 OUT1, 11/12 AGND; leave 1 (V+) and 2 (V−) open.</text>
+    <text x="40" y="484" font-size="11" fill="#777">Values as on the palmerr23 TRS wing. Source: palmerr23 Teensy8x8AudioBoard "Hardware notes" V1.0 (March 2025).</text>
+  </g>
+</svg>

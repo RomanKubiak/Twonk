@@ -1,0 +1,82 @@
+{
+    // build / run / deploy / debug are the everyday tasks; the targets are the Pi 3B and, for the
+    // shaders in shaders/, the Pi Zero behind it. A Zero that is off only warns on run and debug.
+    "version": "2.0.0",
+    "options": {
+        "cwd": "/home/atom/Documents/DipTrace/Projects/Twonk/core"
+    },
+    "tasks": [
+        {
+            "label": "build",
+            "detail": "Release build for the Pi 3B (aarch64).",
+            "type": "shell",
+            "command": "./build.sh release",
+            "group": { "kind": "build", "isDefault": true },
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "run",
+            "detail": "Copy shaders to the Zero, build, deploy and run on the Pi in this terminal. Ctrl-C hands the screen back to the boot service.",
+            "type": "shell",
+            "command": "(../eyes/c2/os/os.sh shaders atom@twonk || echo 'warning: shaders not copied, is the Zero up?') && ./build.sh release && ./build.sh deploy atom@twonk run",
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "deploy",
+            "detail": "Build, install on the Pi 3B and restart the app, then copy shaders to the Zero.",
+            "type": "shell",
+            "command": "./build.sh release && ./build.sh deploy atom@twonk && ../eyes/c2/os/os.sh shaders atom@twonk",
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "debug",
+            "detail": "Copy shaders to the Zero, install a debug build on the Pi and stop the service. Used by the 'Debug core on Pi (gdb over SSH)' launch.",
+            "type": "shell",
+            "command": "(../eyes/c2/os/os.sh shaders atom@twonk || echo 'warning: shaders not copied, is the Zero up?') && ./build.sh debug && ./build.sh deploy atom@twonk && ssh atom@twonk sudo systemctl stop twonk",
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "debug: restart app",
+            "detail": "After a debug session: the boot service takes the screen back (still the debug build until the next deploy).",
+            "type": "shell",
+            "command": "ssh atom@twonk sudo systemctl start twonk",
+            "problemMatcher": []
+        },
+        {
+            "label": "shaders: copy to Zero",
+            "detail": "Make the running Zero's shaders match shaders/ and restart its app. Lasts until the Zero reboots.",
+            "type": "shell",
+            "command": "../eyes/c2/os/os.sh shaders atom@twonk",
+            "problemMatcher": []
+        },
+        {
+            "label": "core: build (host)",
+            "type": "shell",
+            "command": "./build.sh host",
+            "group": "build",
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "core: build (aarch64 debug)",
+            "type": "shell",
+            "command": "./build.sh debug",
+            "group": "build",
+            "problemMatcher": "$gcc"
+        },
+        {
+            "label": "core: gdbserver on Pi",
+            "detail": "Build debug, deploy, run under gdbserver :2345. Used by the 'Debug core on Pi (gdbserver)' launch.",
+            "type": "shell",
+            "command": "(../eyes/c2/os/os.sh shaders atom@twonk || echo 'warning: shaders not copied, is the Zero up?') && ./build.sh gdbserver atom@twonk 2345",
+            "isBackground": true,
+            "problemMatcher": {
+                "pattern": { "regexp": "^$" },
+                "background": {
+                    "activeOnStart": true,
+                    "beginsPattern": ".*gdbserver on .*",
+                    "endsPattern": ".*Listening on port.*"
+                }
+            }
+        }
+    ]
+}

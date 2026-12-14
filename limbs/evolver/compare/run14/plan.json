@@ -1,0 +1,751 @@
+{
+ "segments": [
+  {
+   "test": "channels",
+   "label": "evolver",
+   "value": 1,
+   "on": 1050,
+   "off": 1650,
+   "ports": [
+    1
+   ],
+   "end": 2250,
+   "metric": null
+  },
+  {
+   "test": "channels",
+   "label": "teensy",
+   "value": 2,
+   "on": 2250,
+   "off": 2850,
+   "ports": [
+    0
+   ],
+   "end": 3450,
+   "metric": null
+  },
+  {
+   "test": "lfo_pitch",
+   "label": "LFO 1 Amount on OscAll Freq (held square)",
+   "value": 0,
+   "on": 4380,
+   "off": 5180,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 5480,
+   "metric": null
+  },
+  {
+   "test": "lfo_pitch",
+   "label": "LFO 1 Amount on OscAll Freq (held square)",
+   "value": 10,
+   "on": 5560,
+   "off": 6360,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 6660,
+   "metric": null
+  },
+  {
+   "test": "lfo_pitch",
+   "label": "LFO 1 Amount on OscAll Freq (held square)",
+   "value": 20,
+   "on": 6740,
+   "off": 7540,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 7840,
+   "metric": null
+  },
+  {
+   "test": "lfo_pitch",
+   "label": "LFO 1 Amount on OscAll Freq (held square)",
+   "value": 30,
+   "on": 7920,
+   "off": 8720,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 9020,
+   "metric": null
+  },
+  {
+   "test": "lfo_pitch",
+   "label": "LFO 1 Amount on OscAll Freq (held square)",
+   "value": 40,
+   "on": 9100,
+   "off": 9900,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 10200,
+   "metric": null
+  },
+  {
+   "test": "lfo_pitch",
+   "label": "LFO 1 Amount on OscAll Freq (held square)",
+   "value": 50,
+   "on": 10280,
+   "off": 11080,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 11380,
+   "metric": null
+  },
+  {
+   "test": "lfo_pitch",
+   "label": "LFO 1 Amount on OscAll Freq (held square)",
+   "value": 60,
+   "on": 11460,
+   "off": 12260,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 12560,
+   "metric": null
+  },
+  {
+   "test": "lfo_pitch",
+   "label": "LFO 1 Amount on OscAll Freq (held square)",
+   "value": 70,
+   "on": 12640,
+   "off": 13440,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 13740,
+   "metric": null
+  },
+  {
+   "test": "lfo_pitch",
+   "label": "LFO 1 Amount on OscAll Freq (held square)",
+   "value": 80,
+   "on": 13820,
+   "off": 14620,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 14920,
+   "metric": null
+  },
+  {
+   "test": "lfo_pitch",
+   "label": "LFO 1 Amount on OscAll Freq (held square)",
+   "value": 90,
+   "on": 15000,
+   "off": 15800,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 16100,
+   "metric": null
+  },
+  {
+   "test": "lfo_pitch",
+   "label": "LFO 1 Amount on OscAll Freq (held square)",
+   "value": 100,
+   "on": 16180,
+   "off": 16980,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 17280,
+   "metric": null
+  },
+  {
+   "test": "lfo_filter",
+   "label": "LFO 1 Amount on Filter (held square, singing)",
+   "value": 0,
+   "on": 18210,
+   "off": 19110,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 19410,
+   "metric": null
+  },
+  {
+   "test": "lfo_filter",
+   "label": "LFO 1 Amount on Filter (held square, singing)",
+   "value": 10,
+   "on": 19490,
+   "off": 20390,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 20690,
+   "metric": null
+  },
+  {
+   "test": "lfo_filter",
+   "label": "LFO 1 Amount on Filter (held square, singing)",
+   "value": 20,
+   "on": 20770,
+   "off": 21670,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 21970,
+   "metric": null
+  },
+  {
+   "test": "lfo_filter",
+   "label": "LFO 1 Amount on Filter (held square, singing)",
+   "value": 30,
+   "on": 22050,
+   "off": 22950,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 23250,
+   "metric": null
+  },
+  {
+   "test": "lfo_filter",
+   "label": "LFO 1 Amount on Filter (held square, singing)",
+   "value": 40,
+   "on": 23330,
+   "off": 24230,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 24530,
+   "metric": null
+  },
+  {
+   "test": "lfo_filter",
+   "label": "LFO 1 Amount on Filter (held square, singing)",
+   "value": 50,
+   "on": 24610,
+   "off": 25510,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 25810,
+   "metric": null
+  },
+  {
+   "test": "lfo_filter",
+   "label": "LFO 1 Amount on Filter (held square, singing)",
+   "value": 60,
+   "on": 25890,
+   "off": 26790,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 27090,
+   "metric": null
+  },
+  {
+   "test": "lfo_filter",
+   "label": "LFO 1 Amount on Filter (held square, singing)",
+   "value": 70,
+   "on": 27170,
+   "off": 28070,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 28370,
+   "metric": null
+  },
+  {
+   "test": "lfo_filter",
+   "label": "LFO 1 Amount on Filter (held square, singing)",
+   "value": 80,
+   "on": 28450,
+   "off": 29350,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 29650,
+   "metric": null
+  },
+  {
+   "test": "lfo_filter",
+   "label": "LFO 1 Amount on Filter (held square, singing)",
+   "value": 90,
+   "on": 29730,
+   "off": 30630,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 30930,
+   "metric": null
+  },
+  {
+   "test": "lfo_filter",
+   "label": "LFO 1 Amount on Filter (held square, singing)",
+   "value": 100,
+   "on": 31010,
+   "off": 31910,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 32210,
+   "metric": null
+  },
+  {
+   "test": "modwheel",
+   "label": "Mod 1 Amount (mod wheel full, OscAll Freq)",
+   "value": 0,
+   "on": 33190,
+   "off": 33990,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 34290,
+   "metric": null
+  },
+  {
+   "test": "modwheel",
+   "label": "Mod 1 Amount (mod wheel full, OscAll Freq)",
+   "value": 5,
+   "on": 34370,
+   "off": 35170,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 35470,
+   "metric": null
+  },
+  {
+   "test": "modwheel",
+   "label": "Mod 1 Amount (mod wheel full, OscAll Freq)",
+   "value": 10,
+   "on": 35550,
+   "off": 36350,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 36650,
+   "metric": null
+  },
+  {
+   "test": "modwheel",
+   "label": "Mod 1 Amount (mod wheel full, OscAll Freq)",
+   "value": 20,
+   "on": 36730,
+   "off": 37530,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 37830,
+   "metric": null
+  },
+  {
+   "test": "modwheel",
+   "label": "Mod 1 Amount (mod wheel full, OscAll Freq)",
+   "value": 30,
+   "on": 37910,
+   "off": 38710,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 39010,
+   "metric": null
+  },
+  {
+   "test": "modwheel",
+   "label": "Mod 1 Amount (mod wheel full, OscAll Freq)",
+   "value": 40,
+   "on": 39090,
+   "off": 39890,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 40190,
+   "metric": null
+  },
+  {
+   "test": "modwheel",
+   "label": "Mod 1 Amount (mod wheel full, OscAll Freq)",
+   "value": 50,
+   "on": 40270,
+   "off": 41070,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 41370,
+   "metric": null
+  },
+  {
+   "test": "modwheel",
+   "label": "Mod 1 Amount (mod wheel full, OscAll Freq)",
+   "value": 60,
+   "on": 41450,
+   "off": 42250,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 42550,
+   "metric": null
+  },
+  {
+   "test": "modwheel",
+   "label": "Mod 1 Amount (mod wheel full, OscAll Freq)",
+   "value": 80,
+   "on": 42630,
+   "off": 43430,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 43730,
+   "metric": null
+  },
+  {
+   "test": "modwheel",
+   "label": "Mod 1 Amount (mod wheel full, OscAll Freq)",
+   "value": 99,
+   "on": 43810,
+   "off": 44610,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 44910,
+   "metric": null
+  },
+  {
+   "test": "velocity",
+   "label": "Note velocity (VCA Velocity 100)",
+   "value": 16,
+   "on": 45810,
+   "off": 46510,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 46810,
+   "metric": null
+  },
+  {
+   "test": "velocity",
+   "label": "Note velocity (VCA Velocity 100)",
+   "value": 32,
+   "on": 46810,
+   "off": 47510,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 47810,
+   "metric": null
+  },
+  {
+   "test": "velocity",
+   "label": "Note velocity (VCA Velocity 100)",
+   "value": 48,
+   "on": 47810,
+   "off": 48510,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 48810,
+   "metric": null
+  },
+  {
+   "test": "velocity",
+   "label": "Note velocity (VCA Velocity 100)",
+   "value": 64,
+   "on": 48810,
+   "off": 49510,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 49810,
+   "metric": null
+  },
+  {
+   "test": "velocity",
+   "label": "Note velocity (VCA Velocity 100)",
+   "value": 80,
+   "on": 49810,
+   "off": 50510,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 50810,
+   "metric": null
+  },
+  {
+   "test": "velocity",
+   "label": "Note velocity (VCA Velocity 100)",
+   "value": 96,
+   "on": 50810,
+   "off": 51510,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 51810,
+   "metric": null
+  },
+  {
+   "test": "velocity",
+   "label": "Note velocity (VCA Velocity 100)",
+   "value": 112,
+   "on": 51810,
+   "off": 52510,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 52810,
+   "metric": null
+  },
+  {
+   "test": "velocity",
+   "label": "Note velocity (VCA Velocity 100)",
+   "value": 127,
+   "on": 52810,
+   "off": 53510,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 53810,
+   "metric": null
+  }
+ ],
+ "tests": [
+  "channels",
+  "lfo_pitch",
+  "lfo_filter",
+  "modwheel",
+  "velocity"
+ ],
+ "duration": 57,
+ "base": [
+  36,
+  50,
+  0,
+  50,
+  36,
+  50,
+  0,
+  50,
+  36,
+  50,
+  0,
+  0,
+  36,
+  50,
+  0,
+  0,
+  164,
+  99,
+  0,
+  50,
+  50,
+  30,
+  0,
+  0,
+  0,
+  100,
+  0,
+  50,
+  100,
+  10,
+  0,
+  80,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  50,
+  50,
+  30,
+  0,
+  37,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  120,
+  6,
+  0,
+  0,
+  2,
+  4,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  99,
+  0,
+  0,
+  99,
+  0,
+  50,
+  0,
+  50,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "when": "2026-11-27 19:47"
+}

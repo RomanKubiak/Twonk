@@ -1,0 +1,467 @@
+#include "CellPanelView.hpp"
+
+#include "Theme.hpp"
+#include "Widgets/Button.hpp"
+#include "Widgets/Choice.hpp"
+#include "Widgets/Group.hpp"
+#include "Widgets/Knob.hpp"
+#include "Widgets/PanelSwitch.hpp"
+#include "Widgets/Slider.hpp"
+#include "Widgets/Text.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cfloat>
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+
+/// @file CellPanelView.cpp
+/// @brief A cell's panel on the screen; see CellPanelView.hpp and scripture/brain/cells.md.
+
+namespace cellpanel {
+
+namespace {
+
+ImU32 colourOf(const CellUi::Colour& c)
+{
+    switch (c.theme) {
+    case CellUi::Colour::literal:
+        return IM_COL32((c.rgba >> 24) & 0xFF, (c.rgba >> 16) & 0xFF, (c.rgba >> 8) & 0xFF, c.rgba & 0xFF);
+    case CellUi::Colour::dim: return Theme::ink(Theme::labelAlpha);
+    case CellUi::Colour::accent: return Theme::accent(1.0f);
+    case CellUi::Colour::panel: return Theme::background();
+    case CellUi::Colour::well: return Theme::ink(0.08f);
+    case CellUi::Colour::ink: break;
+    }
+    return Theme::ink(Theme::textAlpha);
+}
+
+/// @brief Grey out what is drawn in a rectangle (ui.dim): the background over it, half through.
+void dimOver(ImVec2 a, ImVec2 b)
+{
+    const ImU32 bg = Theme::background();
+    ImGui::GetWindowDrawList()->AddRectFilled(a, b, (bg & 0x00FFFFFF) | (150u << IM_COL32_A_SHIFT));
+}
+
+/// @brief How wide a control is next to a knob.
+float unitsOf(const CellUi& ui, const ctrlr::Control& c)
+{
+    if (c.widget == "meter") return 0.35f;
+    if (c.widget == "canvas") return 3.0f;
+    switch (ui.widgetOf(c.index, c.widget)) {
+    case cell::slider: return 1.5f;
+    case cell::list: return 1.6f;
+    case cell::combo: return 1.6f;
+    case cell::radio: {
+        const cell::ParamInfo& p = ui.descriptor().params[std::max(c.index, 0)];
+        return std::max(1.5f, 0.55f * static_cast<float>(p.options));
+    }
+    default: return 1.0f;
+    }
+}
+
+struct Drawer {
+    CellUi& ui;
+    CellUi::Host& host;
+
+    /// @brief Parameter @p index as widget @p widget, labelled @p label ("" for its own), in a..b.
+    void param(int index, int widget, const std::string& label, ImVec2 a, ImVec2 b)
+    {
+        if (index < 0 || index >= static_cast<int>(ui.descriptor().paramCount) || b.x - a.x < 4.0f || b.y - a.y < 4.0f)
+            return;
+        const cell::ParamInfo& p = ui.descriptor().params[index];
+        const std::string name = ui.label(p.id, label.empty() ? std::string(p.label) : label);
+        const std::string text = host.text(index);
+        const float v = host.value(index);
+        const ImVec2 size(b.x - a.x, b.y - a.y);
+        const float labelH = Theme::px(16.0f);
+        ImGui::PushID(index);
+        ImGui::PushID(widget);
+        switch (widget) {
+        case cell::knob:
+        default: {
+            float t = (v - p.min) / (p.max - p.min);
+            ImGui::SetCursorScreenPos(a);
+            if (widgets::knob("k", size, &t, name.c_str(), text.c_str())) {
+                float nv = p.min + std::clamp(t, 0.0f, 1.0f) * (p.max - p.min);
+                if (p.kind == cell::option) nv = std::round(nv);
+                host.setValue(index, nv);
+            }
+            break;
+        }
+        case cell::slider: {
+            widgets::textCentered(a, ImVec2(b.x, a.y + labelH), name.c_str(), Theme::px(11.0f), Theme::ink(Theme::labelAlpha));
+            widgets::textCentered(ImVec2(a.x, b.y - labelH), b, text.c_str(), Theme::px(12.0f), Theme::ink(Theme::textAlpha));
+            float t = (v - p.min) / (p.max - p.min);
+            const float h = std::min(Theme::px(44.0f), size.y - 2.0f * labelH);
+            ImGui::SetCursorScreenPos(ImVec2(a.x, a.y + (size.y - h) * 0.5f));
+            if (h > 4.0f && widgets::slider("s", ImVec2(size.x, h), &t)) host.setValue(index, p.min + std::clamp(t, 0.0f, 1.0f) * (p.max - p.min));
+            break;
+        }
+        case cell::list: {
+            widgets::textLeft(a, ImVec2(b.x, a.y + labelH), name.c_str(), Theme::px(11.0f), Theme::ink(Theme::labelAlpha));
+            int chosen = static_cast<int>(std::lround(v));
+            const float h = std::min(Theme::px(44.0f), size.y - labelH);
+            ImGui::SetCursorScreenPos(ImVec2(a.x, a.y + labelH));
+            const cell::ParamInfo* info = &p;
+            if (p.options > 0 &&
+                widgets::choice("l", name.c_str(), chosen, static_cast<int>(p.options), [info](int o) { return std::string(info->optionNames[o]); },
+                                ImVec2(size.x, h)))
+                host.setValue(index, static_cast<float>(chosen));
+            break;
+        }
+        case cell::combo: {
+            widgets::textLeft(a, ImVec2(b.x, a.y + labelH), name.c_str(), Theme::px(11.0f), Theme::ink(Theme::labelAlpha));
+            int chosen = static_cast<int>(std::lround(v));
+            const float h = std::min(Theme::px(40.0f), size.y - labelH);
+            ImGui::SetCursorScreenPos(ImVec2(a.x, a.y + labelH));
+            const cell::ParamInfo* info = &p;
+            if (p.options > 0 &&
+                widgets::combo("c", chosen, static_cast<int>(p.options), [info](int o) { return std::string(info->optionNames[o]); }, ImVec2(size.x, h)))
+                host.setValue(index, static_cast<float>(chosen));
+            break;
+        }
+        case cell::radio: {
+            widgets::textLeft(a, ImVec2(b.x, a.y + labelH), name.c_str(), Theme::px(11.0f), Theme::ink(Theme::labelAlpha));
+            const int n = std::max(1, static_cast<int>(p.options));
+            const float gap = Theme::px(3.0f);
+            const float w = (size.x - gap * static_cast<float>(n - 1)) / static_cast<float>(n);
+            const float h = std::min(Theme::px(40.0f), size.y - labelH);
+            for (int o = 0; o < n; ++o) {
+                ImGui::SetCursorScreenPos(ImVec2(a.x + static_cast<float>(o) * (w + gap), a.y + labelH));
+                ImGui::PushID(o);
+                if (widgets::button("o", p.optionNames[o], ImVec2(w, h), std::lround(v) == o)) host.setValue(index, static_cast<float>(o));
+                ImGui::PopID();
+            }
+            break;
+        }
+        case cell::button: {
+            // momentary: the last option (or max) while held
+            const float h = std::min(Theme::px(44.0f), size.y);
+            ImGui::SetCursorScreenPos(ImVec2(a.x, a.y + (size.y - h) * 0.5f));
+            const bool on = v > p.min;
+            widgets::button("b", name.c_str(), ImVec2(size.x, h), on);
+            const bool held = ImGui::IsItemActive();
+            if (held != on) host.setValue(index, held ? p.max : p.min);
+            break;
+        }
+        case cell::toggle: {
+            const int n = p.options > 0 ? static_cast<int>(p.options) : 2;
+            const char* names[cell::maxOptions];
+            static const char* const offOn[2] = {"OFF", "ON"};
+            for (int o = 0; o < n && o < cell::maxOptions; ++o) names[o] = p.options > 0 ? p.optionNames[o] : offOn[o];
+            int at = std::clamp(static_cast<int>(std::lround(p.options > 0 ? v : (v - p.min) / (p.max - p.min))), 0, n - 1);
+            ImGui::SetCursorScreenPos(a);
+            if (widgets::panelSwitch("t", size, name.c_str(), names, n, &at))
+                host.setValue(index, p.options > 0 ? static_cast<float>(at) : (at ? p.max : p.min));
+            break;
+        }
+        }
+        ImGui::PopID();
+        ImGui::PopID();
+        if (ui.dimmed(p.id)) dimOver(a, b);
+    }
+
+    /// @brief Meter @p index in a..b: a level fills up (-60..0 dB), a gain reduction down from the top (0..24 dB).
+    ///        @p label under it ("" for none; the row is kept so meters side by side line up).
+    void meter(int index, const std::string& label, ImVec2 a, ImVec2 b)
+    {
+        if (index < 0 || index >= static_cast<int>(ui.descriptor().meterCount))
+            return;
+        const cell::MeterInfo& m = ui.descriptor().meters[index];
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        const float labelH = Theme::px(14.0f);
+        const ImVec2 wellA(a.x, a.y), wellB(b.x, b.y - labelH);
+        dl->AddRectFilled(wellA, wellB, colourOf({CellUi::Colour::well, 0}), Theme::px(2.0f));
+        const float v = std::max(host.meter(index), 1e-6f);
+        const float h = wellB.y - wellA.y;
+        if (m.kind == cell::gain) {
+            const float dB = std::clamp(-20.0f * std::log10(std::min(v, 1.0f)), 0.0f, 24.0f);
+            dl->AddRectFilled(wellA, ImVec2(wellB.x, wellA.y + h * dB / 24.0f), IM_COL32(240, 160, 32, 255), Theme::px(2.0f));
+        } else {
+            const float dB = 20.0f * std::log10(v);
+            const float t = std::clamp((dB + 60.0f) / 60.0f, 0.0f, 1.0f);
+            dl->AddRectFilled(ImVec2(wellA.x, wellB.y - h * t), wellB, dB > 0.0f ? IM_COL32(226, 58, 40, 255) : IM_COL32(60, 200, 100, 255),
+                              Theme::px(2.0f));
+        }
+        const std::string name = ui.label(m.id, label);
+        if (!name.empty())
+            widgets::textCentered(ImVec2(a.x - Theme::px(8.0f), b.y - labelH), ImVec2(b.x + Theme::px(8.0f), b.y), name.c_str(), Theme::px(9.5f),
+                                  Theme::ink(Theme::labelAlpha));
+    }
+
+    /// @brief The Lua's canvas @p id ("" for the whole panel) in a..b.
+    void canvas(const std::string& id, ImVec2 a, ImVec2 b)
+    {
+        const ImVec2 mouse = ImGui::GetIO().MousePos;
+        CellUi::Pointer pointer;
+        pointer.x = mouse.x - a.x;
+        pointer.y = mouse.y - a.y;
+        pointer.inside = ImGui::IsWindowHovered() && mouse.x >= a.x && mouse.x < b.x && mouse.y >= a.y && mouse.y < b.y;
+        pointer.down = pointer.inside && ImGui::IsMouseDown(0);
+        pointer.pressed = pointer.inside && ImGui::IsMouseClicked(0);
+        const std::vector<CellUi::Command> list = ui.draw(id, b.x - a.x, b.y - a.y, pointer);   // a copy: a widget may draw again
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        dl->PushClipRect(a, b, true);
+        ImGui::PushID(id.c_str());
+        int n = 0;
+        for (const CellUi::Command& c : list) {
+            const ImU32 col = colourOf(c.colour);
+            const ImVec2 p0(a.x + c.x, a.y + c.y), p1(a.x + c.x + c.w, a.y + c.y + c.h);
+            switch (c.kind) {
+            case CellUi::Command::Kind::rect:
+                if (c.fill) dl->AddRectFilled(p0, p1, col, c.round);
+                else dl->AddRect(p0, p1, col, c.round, c.thick);
+                break;
+            case CellUi::Command::Kind::line: dl->AddLine(p0, ImVec2(a.x + c.w, a.y + c.h), col, c.thick); break;
+            case CellUi::Command::Kind::circle:
+                if (c.fill) dl->AddCircleFilled(p0, c.w, col);
+                else dl->AddCircle(p0, c.w, col, 0, c.thick);
+                break;
+            case CellUi::Command::Kind::text: {
+                const float size = c.size > 0.0f ? c.size : Theme::px(13.0f);
+                if (c.w <= 0.0f) {
+                    widgets::text(p0, c.text.c_str(), size, col);
+                } else {
+                    const ImVec2 q1(p0.x + c.w, p0.y + (c.h > 0.0f ? c.h : size * 1.3f));
+                    if (c.align == 1) widgets::textCentered(p0, q1, c.text.c_str(), size, col);
+                    else if (c.align == 2) {
+                        const float tw = ImGui::GetFont()->CalcTextSizeA(size, FLT_MAX, 0.0f, c.text.c_str()).x;
+                        widgets::text(ImVec2(q1.x - tw, p0.y), c.text.c_str(), size, col);
+                    } else widgets::textLeft(p0, q1, c.text.c_str(), size, col);
+                }
+                break;
+            }
+            case CellUi::Command::Kind::widget:
+                ImGui::PushID(n);
+                param(c.index, c.widget >= 0 ? c.widget : ui.widgetOf(c.index, ""), c.text, p0, p1);
+                ImGui::PopID();
+                break;
+            case CellUi::Command::Kind::meter: meter(c.index, c.text, p0, p1); break;
+            case CellUi::Command::Kind::button:
+                ImGui::SetCursorScreenPos(p0);
+                ImGui::PushID(n);
+                widgets::button("b", c.text.c_str(), ImVec2(c.w, c.h), c.lit);   // the tap is the Lua's (draw.button's answer)
+                ImGui::PopID();
+                break;
+            }
+            ++n;
+        }
+        ImGui::PopID();
+        dl->PopClipRect();
+    }
+
+    /// @brief A plain page: its panels in rows of boxes, the rows chosen so the knobs come out biggest.
+    void plain(const ctrlr::Page& page, ImVec2 pos, ImVec2 size)
+    {
+        struct Box { const ctrlr::Panel* panel; float units; };
+        std::vector<Box> boxes;
+        for (const ctrlr::Panel& pn : page.panels) {
+            if (!ui.shown(pn.title)) continue;
+            float u = 0.0f;
+            for (const ctrlr::Group& g : pn.groups)
+                for (const ctrlr::Control& c : g.controls)
+                    if (ui.shown(c.param)) u += unitsOf(ui, c);
+            if (u > 0.0f) boxes.push_back({&pn, u * std::max(0.1f, pn.width)});
+        }
+        if (boxes.empty()) return;
+        const float gap = Theme::px(6.0f), inset = Theme::px(16.0f);
+        // rows: the panels in order, split where a row's share is full
+        std::vector<std::vector<int>> best;
+        float bestScore = -1.0f;
+        float total = 0.0f;
+        for (const Box& b : boxes) total += b.units;
+        for (int rows = 1; rows <= std::min<int>(3, static_cast<int>(boxes.size())); ++rows) {
+            std::vector<std::vector<int>> split(1);
+            float acc = 0.0f;
+            for (int i = 0; i < static_cast<int>(boxes.size()); ++i) {
+                if (acc >= total / static_cast<float>(rows) * static_cast<float>(split.size()) - 0.01f && static_cast<int>(split.size()) < rows &&
+                    !split.back().empty())
+                    split.emplace_back();
+                split.back().push_back(i);
+                acc += boxes[static_cast<std::size_t>(i)].units;
+            }
+            const float rowH = (size.y - gap * static_cast<float>(split.size() - 1)) / static_cast<float>(split.size()) - inset;
+            float unitW = 1e9f;
+            for (const auto& row : split) {
+                float u = 0.0f;
+                for (const int i : row) u += boxes[static_cast<std::size_t>(i)].units;
+                unitW = std::min(unitW, (size.x - (gap + inset) * static_cast<float>(row.size())) / u);
+            }
+            const float score = std::min(unitW, rowH * 0.8f);
+            if (score > bestScore + 0.5f) bestScore = score, best = split;
+        }
+        const float rowH = (size.y - gap * static_cast<float>(best.size() - 1)) / static_cast<float>(best.size());
+        for (std::size_t r = 0; r < best.size(); ++r) {
+            float u = 0.0f;
+            for (const int i : best[r]) u += boxes[static_cast<std::size_t>(i)].units;
+            const float unitW = (size.x - gap * static_cast<float>(best[r].size() - 1)) / u;
+            float x = pos.x;
+            const float y = pos.y + static_cast<float>(r) * (rowH + gap);
+            for (const int i : best[r]) {
+                const Box& bx = boxes[static_cast<std::size_t>(i)];
+                const float w = bx.units * unitW;
+                const ImVec4 in = widgets::groupBox(ImVec2(x, y), ImVec2(w, rowH), bx.panel->title.c_str());
+                ImGui::PushID(bx.panel);
+                float cu = 0.0f;
+                for (const ctrlr::Group& g : bx.panel->groups)
+                    for (const ctrlr::Control& c : g.controls)
+                        if (ui.shown(c.param)) cu += unitsOf(ui, c);
+                const float each = (in.z - in.x) / cu;
+                float cx = in.x;
+                int k = 0;
+                for (const ctrlr::Group& g : bx.panel->groups)
+                    for (const ctrlr::Control& c : g.controls) {
+                        if (!ui.shown(c.param)) continue;
+                        const float cw = unitsOf(ui, c) * each;
+                        const ImVec2 a(cx + Theme::px(2.0f), in.y), b(cx + cw - Theme::px(2.0f), in.w);
+                        ImGui::PushID(k++);
+                        if (c.widget == "meter") meter(ui.findMeter(c.param), c.label, a, b);
+                        else if (c.widget == "canvas") canvas(c.param, a, b);
+                        else param(c.index, ui.widgetOf(c.index, c.widget), c.label, a, b);
+                        ImGui::PopID();
+                        cx += cw;
+                    }
+                ImGui::PopID();
+                x += w + gap;
+            }
+        }
+    }
+
+    /// @brief "{var}" in @p s replaced by the vars' values.
+    std::string resolve(const std::string& s) const
+    {
+        std::string out;
+        for (std::size_t i = 0; i < s.size(); ++i) {
+            const std::size_t end = s[i] == '{' ? s.find('}', i) : std::string::npos;
+            if (end == std::string::npos) {
+                out += s[i];
+                continue;
+            }
+            out += std::to_string(ui.var(s.substr(i + 1, end - i - 1)));
+            i = end;
+        }
+        return out;
+    }
+
+    /// @brief A front panel: its elements where the design puts them, scaled to fit.
+    void absolute(const ctrlr::Page& page, ImVec2 pos, ImVec2 size)
+    {
+        const float s = std::min(size.x / page.designW, size.y / page.designH);
+        const ImVec2 o(pos.x + (size.x - page.designW * s) * 0.5f, pos.y + (size.y - page.designH * s) * 0.5f);
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        int k = 0;
+        for (const ctrlr::Element& e : page.elements) {
+            ++k;
+            if (!e.id.empty() && !ui.shown(e.id)) continue;
+            if (!e.whenVar.empty() && std::find(e.whenIn.begin(), e.whenIn.end(), ui.var(e.whenVar)) == e.whenIn.end()) continue;
+            const ImVec2 a(o.x + e.x * s, o.y + e.y * s), b(o.x + (e.x + e.w) * s, o.y + (e.y + e.h) * s);
+            const std::string label = e.id.empty() ? e.label : ui.label(e.id, e.label);
+            ImGui::PushID(k);
+            const int index = e.param.empty() ? -1 : ui.find(resolve(e.param));
+            if (e.type == "section") {
+                dl->AddRect(a, b, Theme::ink(0.25f), Theme::px(6.0f));
+                widgets::text(ImVec2(a.x + Theme::px(8.0f), a.y + Theme::px(4.0f)), e.text.c_str(), Theme::px(11.0f), Theme::ink(Theme::labelAlpha));
+            } else if (e.type == "knob" || e.type == "slider" || e.type == "choice" || e.type == "switch") {
+                const int w = e.type == "knob" ? cell::knob : e.type == "slider" ? cell::slider : e.type == "choice" ? cell::list : cell::toggle;
+                param(index, e.style.empty() ? w : ui.widgetOf(index, e.style), label, a, b);
+            } else if (e.type == "key") {
+                int lit = e.id.empty() ? -1 : ui.lit(e.id);
+                if (lit < 0) lit = !e.var.empty() ? ui.var(e.var) == e.value : index >= 0 ? host.value(index) > ui.descriptor().params[index].min : 0;
+                ImGui::SetCursorScreenPos(a);
+                if (widgets::button("key", label.c_str(), ImVec2(b.x - a.x, b.y - a.y), lit != 0)) {
+                    if (!e.var.empty()) ui.setVar(e.var, e.value);
+                    if (index >= 0) {
+                        const cell::ParamInfo& p = ui.descriptor().params[index];
+                        const float v = host.value(index);
+                        host.setValue(index, p.kind == cell::option ? std::fmod(std::round(v) + 1.0f, static_cast<float>(std::max(1u, p.options)))
+                                                                    : (v > p.min ? p.min : p.max));
+                    }
+                    if (e.action.rfind("page:", 0) == 0) {
+                        const auto& pages = ui.pages();
+                        for (std::size_t p = 0; p < pages.size(); ++p)
+                            if (pages[p].name == e.action.substr(5)) ui.setPage(static_cast<int>(p));
+                    }
+                    if (!e.id.empty()) ui.tap(e.id);
+                }
+            } else if (e.type == "led") {
+                const bool on = !e.var.empty() && ui.var(e.var) == e.value;
+                const ImU32 col = e.led == "blue" ? IM_COL32(60, 130, 230, 255) : IM_COL32(226, 58, 40, 255);
+                dl->AddCircleFilled(ImVec2((a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f), std::min(b.x - a.x, b.y - a.y) * 0.18f, on ? col : Theme::ink(0.15f));
+            } else if (e.type == "text" || e.type == "title") {
+                const float size = e.size * s;
+                const ImU32 col = colourOf(CellUi::colour(e.colour));
+                const std::string t = e.id.empty() ? e.text : ui.label(e.id, e.text);
+                if (e.align == "center") widgets::textCentered(a, b, t.c_str(), size, col);
+                else widgets::textLeft(a, b, t.c_str(), size, col);
+            } else if (e.type == "line") {
+                dl->AddLine(a, b, Theme::ink(0.3f), std::max(1.0f, s * 2.0f));
+            } else if (e.type == "list" && !e.var.empty()) {
+                const int n = static_cast<int>(e.items.size());
+                const float h = (b.y - a.y) / static_cast<float>(std::max(1, n));
+                for (int i = 0; i < n; ++i) {
+                    ImGui::SetCursorScreenPos(ImVec2(a.x, a.y + static_cast<float>(i) * h));
+                    ImGui::PushID(i);
+                    if (widgets::button("i", e.items[static_cast<std::size_t>(i)].c_str(), ImVec2(b.x - a.x, h - Theme::px(2.0f)), ui.var(e.var) == i))
+                        ui.setVar(e.var, i);
+                    ImGui::PopID();
+                }
+            } else if (e.type == "meter") {
+                meter(ui.findMeter(e.meter), label, a, b);
+            } else if (e.type == "canvas") {
+                canvas(e.id, a, b);
+            }
+            if (!e.id.empty() && ui.dimmed(e.id)) dimOver(a, b);
+            ImGui::PopID();
+        }
+    }
+};
+
+}  // namespace
+
+void draw(CellRack::Panel& panel, ImVec2 pos, ImVec2 size)
+{
+    if (!panel.ui || !panel.host) {
+        const std::string what = panel.event.empty() ? "STARTING..." : "DOWN: " + panel.event;
+        widgets::textLeft(pos, ImVec2(pos.x + size.x, pos.y + Theme::px(20.0f)), what.c_str(), Theme::px(13.0f), Theme::ink(Theme::labelAlpha));
+        return;
+    }
+    CellUi& ui = *panel.ui;
+    Drawer d{ui, *panel.host};
+    ImGui::PushID(&ui);
+    // under it: the first thing that went wrong with the panel, or a down cell
+    const std::string note = !panel.live ? "DOWN" + (panel.event.empty() ? std::string() : ": " + panel.event) : ui.error();
+    if (!note.empty()) {
+        const float h = Theme::px(16.0f);
+        size.y -= h;
+        widgets::textLeft(ImVec2(pos.x, pos.y + size.y), ImVec2(pos.x + size.x, pos.y + size.y + h), note.c_str(), Theme::px(11.0f),
+                          IM_COL32(226, 58, 40, 255));
+    }
+    if (ui.luaPanel()) {
+        d.canvas("", pos, ImVec2(pos.x + size.x, pos.y + size.y));
+        ImGui::PopID();
+        return;
+    }
+    const auto& pages = ui.pages();
+    if (pages.size() > 1) {   // a tab per page
+        const float h = Theme::px(30.0f), w = std::min(Theme::px(140.0f), size.x / static_cast<float>(pages.size()));
+        for (std::size_t p = 0; p < pages.size(); ++p) {
+            ImGui::SetCursorScreenPos(ImVec2(pos.x + static_cast<float>(p) * w, pos.y));
+            ImGui::PushID(static_cast<int>(p));
+            if (widgets::button("page", pages[p].name.c_str(), ImVec2(w - Theme::px(4.0f), h), static_cast<int>(p) == ui.page()))
+                ui.setPage(static_cast<int>(p));
+            ImGui::PopID();
+        }
+        pos.y += h + Theme::px(4.0f);
+        size.y -= h + Theme::px(4.0f);
+    }
+    if (!pages.empty()) {
+        const ctrlr::Page& page = pages[static_cast<std::size_t>(std::clamp(ui.page(), 0, static_cast<int>(pages.size()) - 1))];
+        if (page.absolute) d.absolute(page, pos, size);
+        else d.plain(page, pos, size);
+    }
+    ImGui::PopID();
+}
+
+}  // namespace cellpanel

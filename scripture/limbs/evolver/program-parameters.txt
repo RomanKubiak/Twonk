@@ -1,0 +1,128 @@
+0       0 - 120   Oscillator 1 Frequency, 0 – 120 in semitones (10 octave
+1        0 - 100   Oscillator 1 Fine Tune; 0 = -50 cents, 50 = 0 (centered), 100 =
+2        0 - 102   Oscillator 1 Shape
+3        0 - 100   Oscillator 1 Level
+4        0 - 120   Oscillator 2 Frequency, 0 – 120 in semitones (10 octave
+5        0 - 100   Oscillator 2 Fine Tune; 0 = -50 cents, 50 = 0 (centered), 100 =
+6        0 - 102   Oscillator 2 Shape
+7        0 - 100   Oscillator 2 Level
+8       0 - 120   Oscillator 3 Frequency, 0 – 120 in semitones (10 octave
+9        0 - 100   Oscillator 3 Fine Tune; 0 = -50 cents, 50 = 0 (centered), 100 =
+10       0 - 127   Oscillator 3 Shape 1 - 128
+11       0 - 100   Oscillator 3 Level
+12       0 - 120   Oscillator 4 Frequency, 0 – 120 in semitones (10 octave
+13       0 - 100   Oscillator 4 Fine Tune; 0 = -50 cents, 50 = 0 (centered), 100 =
+14       0 - 127   Oscillator 4 Shape 1 - 128
+15       0 - 100   Oscillator 4 Level
+16       0 - 164   Filter Frequency, steps in semitones
+17       0 - 100   Filter Envelope Amount
+18       0 - 100   Filter Envelope Attack
+19       0 - 100   Filter Envelope Decay
+20       0 - 100   Filter Envelope Sustain
+21       0 - 100   Filter Envelope Release
+22       0 - 100   Resonance
+23       0 - 100   Filter Keyboard Amount
+24       0 - 100   VCA Level
+25       0 - 100   VCA Envelope Amount
+26       0 - 100   VCA Envelope Attack
+27       0 - 100   VCA Envelope Decay
+28       0 - 100   VCA Envelope Sustain
+29       0 - 100   VCA Envelope Release
+30       0-6       Output Pan
+31       0 - 100   Program Volume
+32       0 - 43    Feedback Frequency – steps in semitones
+33       0 - 100   Feedback Amount
+34       0-1       Grunge; 0 = off, 1 = on
+35       0 - 209   Delay 1 Time
+36       0 - 100   Delay 1 Level
+37       0 - 100   Delay sum feedback to Delay input
+38       0-6       Delay sum feedback to filter input
+39       0 - 14    Output hack amount
+40       0 - 160   LFO 1 Frequency; 0 – 150 unsynced frequency
+41       0-4       LFO 1 Shape
+42       0 - 100   LFO 1 Amount
+43       0 - 36    LFO 1 Destination (see destination table)
+44       0 - 160   LFO 1 Frequency (same as LFO 1)
+45       0-4       LFO 1 Shape (same as LFO 1)
+46       0 - 100   LFO 2 Amount
+47       0 - 36    LFO 2 Destination (see destination table)
+48       0 - 100   Envelope 3 Amount
+49       0 - 46    Envelope 3 Destination (see destination table)
+50       0 - 100   Envelope 3 Envelope Attack
+51       0 - 100   Envelope 3 Envelope Decay
+52       0 - 100   Envelope 3 Envelope Sustain
+53       0 - 100   Envelope 3 Envelope Release
+54       0-5       Trigger Select
+55       0 - 73    Key Off / Transpose – 0 = MIDI notes ignored. 1 = -36
+56       0 - 100    Sequencer 1 Destination (see destination table)
+57       0 - 100    Sequencer 2 Destination (see destination table)
+58       0 - 100    Sequencer 3 Destination (see destination table)
+59       0 - 100    Sequencer 4 Destination (see destination table)
+60       0 - 100    Noise Volume
+61       0 - 100    External Input Volume
+62       0-2        External Input Mode
+63       0 - 14     Input Hack Amount
+64       0 - 100    Glide, Oscillator 1
+65       0-1        Sync; 0 = off, 1 = on
+66       30 - 250   Program tempo
+67       0 - 12     Program Clock Divide (see Master Clock Divide for
+68       0 - 100    Glide, Oscillator 2
+69       0-5        Oscillator Slop
+70       0 - 12     Pitch Bend Range, in semitones
+71       0-5        Key Mode
+72       0 - 100    Glide, Oscillator 3
+73       0 - 100    FM, Oscillator 4 to Oscillator 3
+74       0-4        Shape Mod Oscillator 3; 0 = Off, 1 = Sequence 1, etc.
+75       0 - 100    Ring Mod, Oscillator 4 to Oscillator 3
+76       0 - 100    Glide, Oscillator 4
+77       0 - 100    FM, Oscillator 3 to Oscillator 4
+78       0-4        Shape Mod Oscillator 3; 0 = Off, 1 = Sequence 1, etc
+79       0 - 100    Ring Mod, Oscillator 3 to Oscillator 4
+80       0-1       2/4 Pole Select; 0 = 2 Pole, 1 = 4 Pole
+81       0 - 100   Filter Envelope Velocity
+82       0 - 100   Filter Audio Modulation
+83       0 - 100   Filter Split
+84       0 – 100   Highpass Filter cutoff. 0-99 for filter on input; 100 – 199 for
+85       0 - 24    Modulation 1 Source (see Source Table)
+86       0 - 100   Modulation 1 Amount
+87       0 - 46    Modulation 1 Destination (see Destination Table)
+88       0-1       Linear/Exponential envelopes 0 = Exponential, 1 = Linear
+89       0 - 100   VCA Envelope Velocity
+90       0 - 24    Modulation 2 Source (see Source Table)
+91       0 - 100   Modulation 2 Amount
+92       0 - 46    Modulation 2 Destination (see Destination Table)
+93       0 - 24    Modulation 3 Source (see Source Table)
+94       0 - 100   Modulation 3 Amount
+95       0 - 46    Modulation 3 Destination (see Destination Table)
+96      0 - 24    Modulation 4 Source (see Source Table)
+97      0 - 100   Modulation 4 Amount
+98      0 - 46    Modulation 4 Destination (see Destination Table)
+99      0 - 209   Delay 2 Time
+100      0 - 100   Delay 2 Level
+101      0 - 209   Delay 2 Time
+102      0 - 100   Delay 2 Level
+103      0 - 199   Distortion; 0-99 for distortion on input; 100 – 199 for levels 0-
+104      0 - 160   LFO 3 Frequency (same as LFO 1)
+105      0-4       LFO 3 Shape (same as LFO 1)
+106      0 - 100   LFO 3 Amount
+107      0 - 36    LFO 3 Destination (see destination table)
+108      0 - 160   LFO 4 Frequency (same as LFO 1)
+109      0-4       LFO 4 Shape (same as LFO 1)
+110      0 - 100   LFO 4 Amount
+111      0 - 36    LFO 4 Destination (see destination table)
+112      0 - 100   Envelope 3 Delay
+113      0 - 100   Envelope 3 Velocity
+114      0 - 100   External Input Peak Amount
+115      0 - 46    External Input Peak Destination (see Destination Table)
+116      0 - 100   External Input Envelope Follower Amount
+117      0 - 46    External Input Envelope Follower Destination (see
+118       0 - 100   Velocity Amount
+119       0 - 46    Velocity Destination (see Destination Table)
+120      0 - 100   Mod Wheel Amount
+121      0 - 46    Mod Wheel Destination (see Destination Table)
+122      0 - 100   Pressure Amount
+123      0 - 46    Pressure Destination (see Destination Table)
+124      0 - 100   Breath Controller Amount
+125      0 - 46    Breath Controller Destination (see Destination Table)
+126      0 - 100   Foor Controller Amount
+127      0 - 46    Foor Controller Destination (see Destination Table)

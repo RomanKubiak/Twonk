@@ -1,0 +1,712 @@
+{
+ "segments": [
+  {
+   "test": "highpass_mod",
+   "label": "Env 3 (held) on the highpass",
+   "value": 0,
+   "on": 1130,
+   "off": 1830,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 2080,
+   "metric": null
+  },
+  {
+   "test": "highpass_mod",
+   "label": "Env 3 (held) on the highpass",
+   "value": 5,
+   "on": 2160,
+   "off": 2860,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 3110,
+   "metric": null
+  },
+  {
+   "test": "highpass_mod",
+   "label": "Env 3 (held) on the highpass",
+   "value": 10,
+   "on": 3190,
+   "off": 3890,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 4140,
+   "metric": null
+  },
+  {
+   "test": "highpass_mod",
+   "label": "Env 3 (held) on the highpass",
+   "value": 20,
+   "on": 4220,
+   "off": 4920,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 5170,
+   "metric": null
+  },
+  {
+   "test": "highpass_mod",
+   "label": "Env 3 (held) on the highpass",
+   "value": 35,
+   "on": 5250,
+   "off": 5950,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 6200,
+   "metric": null
+  },
+  {
+   "test": "highpass_mod",
+   "label": "Env 3 (held) on the highpass",
+   "value": 50,
+   "on": 6280,
+   "off": 6980,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 7230,
+   "metric": null
+  },
+  {
+   "test": "highpass_mod",
+   "label": "Env 3 (held) on the highpass",
+   "value": 75,
+   "on": 7310,
+   "off": 8010,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 8260,
+   "metric": null
+  },
+  {
+   "test": "highpass_mod",
+   "label": "Env 3 (held) on the highpass",
+   "value": 99,
+   "on": 8340,
+   "off": 9040,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 9290,
+   "metric": null
+  },
+  {
+   "test": "highpass",
+   "label": "Highpass Filter (C3 saw)",
+   "value": 0,
+   "on": 10220,
+   "off": 10920,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 11220,
+   "metric": null
+  },
+  {
+   "test": "highpass",
+   "label": "Highpass Filter (C3 saw)",
+   "value": 11,
+   "on": 11300,
+   "off": 12000,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 12300,
+   "metric": null
+  },
+  {
+   "test": "highpass",
+   "label": "Highpass Filter (C3 saw)",
+   "value": 22,
+   "on": 12380,
+   "off": 13080,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 13380,
+   "metric": null
+  },
+  {
+   "test": "highpass",
+   "label": "Highpass Filter (C3 saw)",
+   "value": 33,
+   "on": 13460,
+   "off": 14160,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 14460,
+   "metric": null
+  },
+  {
+   "test": "highpass",
+   "label": "Highpass Filter (C3 saw)",
+   "value": 44,
+   "on": 14540,
+   "off": 15240,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 15540,
+   "metric": null
+  },
+  {
+   "test": "highpass",
+   "label": "Highpass Filter (C3 saw)",
+   "value": 55,
+   "on": 15620,
+   "off": 16320,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 16620,
+   "metric": null
+  },
+  {
+   "test": "highpass",
+   "label": "Highpass Filter (C3 saw)",
+   "value": 66,
+   "on": 16700,
+   "off": 17400,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 17700,
+   "metric": null
+  },
+  {
+   "test": "highpass",
+   "label": "Highpass Filter (C3 saw)",
+   "value": 77,
+   "on": 17780,
+   "off": 18480,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 18780,
+   "metric": null
+  },
+  {
+   "test": "highpass",
+   "label": "Highpass Filter (C3 saw)",
+   "value": 88,
+   "on": 18860,
+   "off": 19560,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 19860,
+   "metric": null
+  },
+  {
+   "test": "highpass",
+   "label": "Highpass Filter (C3 saw)",
+   "value": 99,
+   "on": 19940,
+   "off": 20640,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 20940,
+   "metric": null
+  },
+  {
+   "test": "highpass",
+   "label": "Highpass Filter (C3 saw)",
+   "value": 111,
+   "on": 21020,
+   "off": 21720,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 22020,
+   "metric": null
+  },
+  {
+   "test": "highpass",
+   "label": "Highpass Filter (C3 saw)",
+   "value": 133,
+   "on": 22100,
+   "off": 22800,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 23100,
+   "metric": null
+  },
+  {
+   "test": "highpass",
+   "label": "Highpass Filter (C3 saw)",
+   "value": 155,
+   "on": 23180,
+   "off": 23880,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 24180,
+   "metric": null
+  },
+  {
+   "test": "highpass",
+   "label": "Highpass Filter (C3 saw)",
+   "value": 177,
+   "on": 24260,
+   "off": 24960,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 25260,
+   "metric": null
+  },
+  {
+   "test": "highpass",
+   "label": "Highpass Filter (C3 saw)",
+   "value": 199,
+   "on": 25340,
+   "off": 26040,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 26340,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 1,
+   "on": 27240,
+   "off": 28740,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 29940,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 2,
+   "on": 30340,
+   "off": 31840,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 33040,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 3,
+   "on": 33440,
+   "off": 34940,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 36140,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 4,
+   "on": 36540,
+   "off": 38040,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 39240,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 5,
+   "on": 39640,
+   "off": 41140,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 42340,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 6,
+   "on": 42740,
+   "off": 44240,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 45440,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 7,
+   "on": 45840,
+   "off": 47340,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 48540,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 8,
+   "on": 48940,
+   "off": 50440,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 51640,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 9,
+   "on": 52040,
+   "off": 53540,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 54740,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 10,
+   "on": 55140,
+   "off": 56640,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 57840,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 11,
+   "on": 58240,
+   "off": 59740,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 60940,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 12,
+   "on": 61340,
+   "off": 62840,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 64040,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 13,
+   "on": 64440,
+   "off": 65940,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 67140,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 14,
+   "on": 67540,
+   "off": 69040,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 70240,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 15,
+   "on": 70640,
+   "off": 72140,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 73340,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 16,
+   "on": 73740,
+   "off": 75240,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 76440,
+   "metric": null
+  }
+ ],
+ "tests": [
+  "highpass_mod",
+  "highpass",
+  "factory"
+ ],
+ "duration": 80,
+ "base": [
+  36,
+  50,
+  0,
+  50,
+  36,
+  50,
+  0,
+  50,
+  36,
+  50,
+  0,
+  0,
+  36,
+  50,
+  0,
+  0,
+  164,
+  99,
+  0,
+  50,
+  50,
+  30,
+  0,
+  0,
+  0,
+  100,
+  0,
+  50,
+  100,
+  10,
+  0,
+  80,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  50,
+  50,
+  30,
+  0,
+  37,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  120,
+  6,
+  0,
+  0,
+  2,
+  4,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  99,
+  0,
+  0,
+  99,
+  0,
+  50,
+  0,
+  50,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "when": "2026-11-27 23:56"
+}

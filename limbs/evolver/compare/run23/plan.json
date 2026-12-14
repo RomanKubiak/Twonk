@@ -1,0 +1,831 @@
+{
+ "segments": [
+  {
+   "test": "channels",
+   "label": "evolver",
+   "value": 1,
+   "on": 1050,
+   "off": 1650,
+   "ports": [
+    1
+   ],
+   "end": 2250,
+   "metric": null
+  },
+  {
+   "test": "channels",
+   "label": "teensy",
+   "value": 2,
+   "on": 2250,
+   "off": 2850,
+   "ports": [
+    0
+   ],
+   "end": 3450,
+   "metric": null
+  },
+  {
+   "test": "glide",
+   "label": "Osc 1/2 Glide (C3 to C4 legato)",
+   "value": 0,
+   "on": 4880,
+   "off": 7380,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 7680,
+   "metric": "glide"
+  },
+  {
+   "test": "glide",
+   "label": "Osc 1/2 Glide (C3 to C4 legato)",
+   "value": 10,
+   "on": 8360,
+   "off": 10860,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 11160,
+   "metric": "glide"
+  },
+  {
+   "test": "glide",
+   "label": "Osc 1/2 Glide (C3 to C4 legato)",
+   "value": 20,
+   "on": 11840,
+   "off": 14340,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 14640,
+   "metric": "glide"
+  },
+  {
+   "test": "glide",
+   "label": "Osc 1/2 Glide (C3 to C4 legato)",
+   "value": 30,
+   "on": 15320,
+   "off": 17820,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 18120,
+   "metric": "glide"
+  },
+  {
+   "test": "glide",
+   "label": "Osc 1/2 Glide (C3 to C4 legato)",
+   "value": 40,
+   "on": 18800,
+   "off": 21300,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 21600,
+   "metric": "glide"
+  },
+  {
+   "test": "glide",
+   "label": "Osc 1/2 Glide (C3 to C4 legato)",
+   "value": 50,
+   "on": 22280,
+   "off": 24780,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 25080,
+   "metric": "glide"
+  },
+  {
+   "test": "glide",
+   "label": "Osc 1/2 Glide (C3 to C4 legato)",
+   "value": 60,
+   "on": 25760,
+   "off": 28260,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 28560,
+   "metric": "glide"
+  },
+  {
+   "test": "glide",
+   "label": "Osc 1/2 Glide (C3 to C4 legato)",
+   "value": 70,
+   "on": 29240,
+   "off": 31740,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 32040,
+   "metric": "glide"
+  },
+  {
+   "test": "glide",
+   "label": "Osc 1/2 Glide (C3 to C4 legato)",
+   "value": 80,
+   "on": 32720,
+   "off": 35220,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 35520,
+   "metric": "glide"
+  },
+  {
+   "test": "glide",
+   "label": "Osc 1/2 Glide (C3 to C4 legato)",
+   "value": 90,
+   "on": 36200,
+   "off": 38700,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 39000,
+   "metric": "glide"
+  },
+  {
+   "test": "glide",
+   "label": "Osc 1/2 Glide (C3 to C4 legato)",
+   "value": 100,
+   "on": 39680,
+   "off": 42180,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 42480,
+   "metric": "glide"
+  },
+  {
+   "test": "fm43",
+   "label": "FM 4 -> 3",
+   "value": 0,
+   "on": 43510,
+   "off": 44310,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 44710,
+   "metric": null
+  },
+  {
+   "test": "fm43",
+   "label": "FM 4 -> 3",
+   "value": 5,
+   "on": 44790,
+   "off": 45590,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 45990,
+   "metric": null
+  },
+  {
+   "test": "fm43",
+   "label": "FM 4 -> 3",
+   "value": 10,
+   "on": 46070,
+   "off": 46870,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 47270,
+   "metric": null
+  },
+  {
+   "test": "fm43",
+   "label": "FM 4 -> 3",
+   "value": 20,
+   "on": 47350,
+   "off": 48150,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 48550,
+   "metric": null
+  },
+  {
+   "test": "fm43",
+   "label": "FM 4 -> 3",
+   "value": 30,
+   "on": 48630,
+   "off": 49430,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 49830,
+   "metric": null
+  },
+  {
+   "test": "fm43",
+   "label": "FM 4 -> 3",
+   "value": 50,
+   "on": 49910,
+   "off": 50710,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 51110,
+   "metric": null
+  },
+  {
+   "test": "fm43",
+   "label": "FM 4 -> 3",
+   "value": 70,
+   "on": 51190,
+   "off": 51990,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 52390,
+   "metric": null
+  },
+  {
+   "test": "fm43",
+   "label": "FM 4 -> 3",
+   "value": 100,
+   "on": 52470,
+   "off": 53270,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 53670,
+   "metric": null
+  },
+  {
+   "test": "ring43",
+   "label": "Ring Mod 4 -> 3",
+   "value": 0,
+   "on": 54600,
+   "off": 55400,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 55800,
+   "metric": null
+  },
+  {
+   "test": "ring43",
+   "label": "Ring Mod 4 -> 3",
+   "value": 10,
+   "on": 55880,
+   "off": 56680,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 57080,
+   "metric": null
+  },
+  {
+   "test": "ring43",
+   "label": "Ring Mod 4 -> 3",
+   "value": 25,
+   "on": 57160,
+   "off": 57960,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 58360,
+   "metric": null
+  },
+  {
+   "test": "ring43",
+   "label": "Ring Mod 4 -> 3",
+   "value": 50,
+   "on": 58440,
+   "off": 59240,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 59640,
+   "metric": null
+  },
+  {
+   "test": "ring43",
+   "label": "Ring Mod 4 -> 3",
+   "value": 75,
+   "on": 59720,
+   "off": 60520,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 60920,
+   "metric": null
+  },
+  {
+   "test": "ring43",
+   "label": "Ring Mod 4 -> 3",
+   "value": 100,
+   "on": 61000,
+   "off": 61800,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 62200,
+   "metric": null
+  },
+  {
+   "test": "sync21",
+   "label": "Sync off (osc 1 at 36)",
+   "value": -1,
+   "on": 63050,
+   "off": 63750,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 64050,
+   "metric": null
+  },
+  {
+   "test": "sync21",
+   "label": "Osc 1 Frequency under sync (osc 2 at 17)",
+   "value": 36,
+   "on": 64210,
+   "off": 64910,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 65210,
+   "metric": null
+  },
+  {
+   "test": "sync21",
+   "label": "Osc 1 Frequency under sync (osc 2 at 17)",
+   "value": 42,
+   "on": 65290,
+   "off": 65990,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 66290,
+   "metric": null
+  },
+  {
+   "test": "sync21",
+   "label": "Osc 1 Frequency under sync (osc 2 at 17)",
+   "value": 48,
+   "on": 66370,
+   "off": 67070,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 67370,
+   "metric": null
+  },
+  {
+   "test": "sync21",
+   "label": "Osc 1 Frequency under sync (osc 2 at 17)",
+   "value": 54,
+   "on": 67450,
+   "off": 68150,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 68450,
+   "metric": null
+  },
+  {
+   "test": "sync21",
+   "label": "Osc 1 Frequency under sync (osc 2 at 17)",
+   "value": 60,
+   "on": 68530,
+   "off": 69230,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 69530,
+   "metric": null
+  },
+  {
+   "test": "noise",
+   "label": "Noise Volume",
+   "value": 0,
+   "on": 70460,
+   "off": 71260,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 71660,
+   "metric": null
+  },
+  {
+   "test": "noise",
+   "label": "Noise Volume",
+   "value": 10,
+   "on": 71740,
+   "off": 72540,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 72940,
+   "metric": null
+  },
+  {
+   "test": "noise",
+   "label": "Noise Volume",
+   "value": 20,
+   "on": 73020,
+   "off": 73820,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 74220,
+   "metric": null
+  },
+  {
+   "test": "noise",
+   "label": "Noise Volume",
+   "value": 30,
+   "on": 74300,
+   "off": 75100,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 75500,
+   "metric": null
+  },
+  {
+   "test": "noise",
+   "label": "Noise Volume",
+   "value": 40,
+   "on": 75580,
+   "off": 76380,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 76780,
+   "metric": null
+  },
+  {
+   "test": "noise",
+   "label": "Noise Volume",
+   "value": 50,
+   "on": 76860,
+   "off": 77660,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 78060,
+   "metric": null
+  },
+  {
+   "test": "noise",
+   "label": "Noise Volume",
+   "value": 60,
+   "on": 78140,
+   "off": 78940,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 79340,
+   "metric": null
+  },
+  {
+   "test": "noise",
+   "label": "Noise Volume",
+   "value": 80,
+   "on": 79420,
+   "off": 80220,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 80620,
+   "metric": null
+  },
+  {
+   "test": "noise",
+   "label": "Noise Volume",
+   "value": 100,
+   "on": 80700,
+   "off": 81500,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 81900,
+   "metric": null
+  },
+  {
+   "test": "env3",
+   "label": "Env 3 Amount (held, OscAll Freq)",
+   "value": 0,
+   "on": 82830,
+   "off": 83530,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 83830,
+   "metric": null
+  },
+  {
+   "test": "env3",
+   "label": "Env 3 Amount (held, OscAll Freq)",
+   "value": 5,
+   "on": 83910,
+   "off": 84610,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 84910,
+   "metric": null
+  },
+  {
+   "test": "env3",
+   "label": "Env 3 Amount (held, OscAll Freq)",
+   "value": 10,
+   "on": 84990,
+   "off": 85690,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 85990,
+   "metric": null
+  },
+  {
+   "test": "env3",
+   "label": "Env 3 Amount (held, OscAll Freq)",
+   "value": 20,
+   "on": 86070,
+   "off": 86770,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 87070,
+   "metric": null
+  },
+  {
+   "test": "env3",
+   "label": "Env 3 Amount (held, OscAll Freq)",
+   "value": 40,
+   "on": 87150,
+   "off": 87850,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 88150,
+   "metric": null
+  },
+  {
+   "test": "env3",
+   "label": "Env 3 Amount (held, OscAll Freq)",
+   "value": 60,
+   "on": 88230,
+   "off": 88930,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 89230,
+   "metric": null
+  }
+ ],
+ "tests": [
+  "channels",
+  "glide",
+  "fm43",
+  "ring43",
+  "sync21",
+  "noise",
+  "env3"
+ ],
+ "duration": 93,
+ "base": [
+  36,
+  50,
+  0,
+  50,
+  36,
+  50,
+  0,
+  50,
+  36,
+  50,
+  0,
+  0,
+  36,
+  50,
+  0,
+  0,
+  164,
+  99,
+  0,
+  50,
+  50,
+  30,
+  0,
+  0,
+  0,
+  100,
+  0,
+  50,
+  100,
+  10,
+  0,
+  80,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  50,
+  50,
+  30,
+  0,
+  37,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  120,
+  6,
+  0,
+  0,
+  2,
+  4,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  99,
+  0,
+  0,
+  99,
+  0,
+  50,
+  0,
+  50,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "when": "2026-11-27 20:25"
+}

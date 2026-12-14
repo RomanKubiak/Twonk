@@ -1,0 +1,7 @@
+# The visualizer Zero's USB network (it is the gadget, 10.55.0.2): OSC goes there
+[Match]
+Name=usb0
+
+[Network]
+Address=10.55.0.1/24
+LinkLocalAddressing=no

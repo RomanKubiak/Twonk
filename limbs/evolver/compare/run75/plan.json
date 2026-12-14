@@ -1,0 +1,985 @@
+{
+ "segments": [
+  {
+   "test": "env3_dests",
+   "label": "Env 3 (held) on destination 13",
+   "value": 1300,
+   "on": 1130,
+   "off": 2030,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 2280,
+   "metric": null
+  },
+  {
+   "test": "env3_dests",
+   "label": "Env 3 (held) on destination 13",
+   "value": 1310,
+   "on": 2360,
+   "off": 3260,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 3510,
+   "metric": null
+  },
+  {
+   "test": "env3_dests",
+   "label": "Env 3 (held) on destination 13",
+   "value": 1325,
+   "on": 3590,
+   "off": 4490,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 4740,
+   "metric": null
+  },
+  {
+   "test": "env3_dests",
+   "label": "Env 3 (held) on destination 13",
+   "value": 1350,
+   "on": 4820,
+   "off": 5720,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 5970,
+   "metric": null
+  },
+  {
+   "test": "env3_dests",
+   "label": "Env 3 (held) on destination 6",
+   "value": 600,
+   "on": 6400,
+   "off": 7300,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 7550,
+   "metric": null
+  },
+  {
+   "test": "env3_dests",
+   "label": "Env 3 (held) on destination 6",
+   "value": 610,
+   "on": 7630,
+   "off": 8530,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 8780,
+   "metric": null
+  },
+  {
+   "test": "env3_dests",
+   "label": "Env 3 (held) on destination 6",
+   "value": 625,
+   "on": 8860,
+   "off": 9760,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 10010,
+   "metric": null
+  },
+  {
+   "test": "env3_dests",
+   "label": "Env 3 (held) on destination 6",
+   "value": 650,
+   "on": 10090,
+   "off": 10990,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 11240,
+   "metric": null
+  },
+  {
+   "test": "env3_dests",
+   "label": "Env 3 (held) on destination 26",
+   "value": 2600,
+   "on": 11670,
+   "off": 12570,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 12820,
+   "metric": null
+  },
+  {
+   "test": "env3_dests",
+   "label": "Env 3 (held) on destination 26",
+   "value": 2610,
+   "on": 12900,
+   "off": 13800,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 14050,
+   "metric": null
+  },
+  {
+   "test": "env3_dests",
+   "label": "Env 3 (held) on destination 26",
+   "value": 2625,
+   "on": 14130,
+   "off": 15030,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 15280,
+   "metric": null
+  },
+  {
+   "test": "env3_dests",
+   "label": "Env 3 (held) on destination 26",
+   "value": 2650,
+   "on": 15360,
+   "off": 16260,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 16510,
+   "metric": null
+  },
+  {
+   "test": "env3_dests",
+   "label": "Env 3 (held) on destination 22",
+   "value": 2200,
+   "on": 16940,
+   "off": 17840,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 18090,
+   "metric": null
+  },
+  {
+   "test": "env3_dests",
+   "label": "Env 3 (held) on destination 22",
+   "value": 2210,
+   "on": 18170,
+   "off": 19070,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 19320,
+   "metric": null
+  },
+  {
+   "test": "env3_dests",
+   "label": "Env 3 (held) on destination 22",
+   "value": 2225,
+   "on": 19400,
+   "off": 20300,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 20550,
+   "metric": null
+  },
+  {
+   "test": "env3_dests",
+   "label": "Env 3 (held) on destination 22",
+   "value": 2250,
+   "on": 20630,
+   "off": 21530,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 21780,
+   "metric": null
+  },
+  {
+   "test": "env3_dests",
+   "label": "Env 3 (held) on destination 25",
+   "value": 2500,
+   "on": 22210,
+   "off": 23110,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 23360,
+   "metric": null
+  },
+  {
+   "test": "env3_dests",
+   "label": "Env 3 (held) on destination 25",
+   "value": 2510,
+   "on": 23440,
+   "off": 24340,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 24590,
+   "metric": null
+  },
+  {
+   "test": "env3_dests",
+   "label": "Env 3 (held) on destination 25",
+   "value": 2525,
+   "on": 24670,
+   "off": 25570,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 25820,
+   "metric": null
+  },
+  {
+   "test": "env3_dests",
+   "label": "Env 3 (held) on destination 25",
+   "value": 2550,
+   "on": 25900,
+   "off": 26800,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 27050,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 1,
+   "on": 27950,
+   "off": 29450,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 30650,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 2,
+   "on": 31050,
+   "off": 32550,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 33750,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 3,
+   "on": 34150,
+   "off": 35650,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 36850,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 4,
+   "on": 37250,
+   "off": 38750,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 39950,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 5,
+   "on": 40350,
+   "off": 41850,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 43050,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 6,
+   "on": 43450,
+   "off": 44950,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 46150,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 7,
+   "on": 46550,
+   "off": 48050,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 49250,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 8,
+   "on": 49650,
+   "off": 51150,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 52350,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 9,
+   "on": 52750,
+   "off": 54250,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 55450,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 10,
+   "on": 55850,
+   "off": 57350,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 58550,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 11,
+   "on": 58950,
+   "off": 60450,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 61650,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 12,
+   "on": 62050,
+   "off": 63550,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 64750,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 13,
+   "on": 65150,
+   "off": 66650,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 67850,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 14,
+   "on": 68250,
+   "off": 69750,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 70950,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 15,
+   "on": 71350,
+   "off": 72850,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 74050,
+   "metric": null
+  },
+  {
+   "test": "factory",
+   "label": "Bank 1 program",
+   "value": 16,
+   "on": 74450,
+   "off": 75950,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 77150,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 1,
+   "on": 78050,
+   "off": 79550,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 80750,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 2,
+   "on": 81150,
+   "off": 82650,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 83850,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 3,
+   "on": 84250,
+   "off": 85750,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 86950,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 4,
+   "on": 87350,
+   "off": 88850,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 90050,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 5,
+   "on": 90450,
+   "off": 91950,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 93150,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 6,
+   "on": 93550,
+   "off": 95050,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 96250,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 7,
+   "on": 96650,
+   "off": 98150,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 99350,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 8,
+   "on": 99750,
+   "off": 101250,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 102450,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 9,
+   "on": 102850,
+   "off": 104350,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 105550,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 10,
+   "on": 105950,
+   "off": 107450,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 108650,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 11,
+   "on": 109050,
+   "off": 110550,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 111750,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 12,
+   "on": 112150,
+   "off": 113650,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 114850,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 13,
+   "on": 115250,
+   "off": 116750,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 117950,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 14,
+   "on": 118350,
+   "off": 119850,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 121050,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 15,
+   "on": 121450,
+   "off": 122950,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 124150,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 16,
+   "on": 124550,
+   "off": 126050,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 127250,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 17,
+   "on": 127650,
+   "off": 129150,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 130350,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 18,
+   "on": 130750,
+   "off": 132250,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 133450,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 19,
+   "on": 133850,
+   "off": 135350,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 136550,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 20,
+   "on": 136950,
+   "off": 138450,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 139650,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 21,
+   "on": 140050,
+   "off": 141550,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 142750,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 22,
+   "on": 143150,
+   "off": 144650,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 145850,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 23,
+   "on": 146250,
+   "off": 147750,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 148950,
+   "metric": null
+  },
+  {
+   "test": "keyboard",
+   "label": "Bank 2 program",
+   "value": 24,
+   "on": 149350,
+   "off": 150850,
+   "ports": [
+    0,
+    1
+   ],
+   "end": 152050,
+   "metric": null
+  }
+ ],
+ "tests": [
+  "env3_dests",
+  "factory",
+  "keyboard"
+ ],
+ "duration": 155,
+ "base": [
+  36,
+  50,
+  0,
+  50,
+  36,
+  50,
+  0,
+  50,
+  36,
+  50,
+  0,
+  0,
+  36,
+  50,
+  0,
+  0,
+  164,
+  99,
+  0,
+  50,
+  50,
+  30,
+  0,
+  0,
+  0,
+  100,
+  0,
+  50,
+  100,
+  10,
+  0,
+  80,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  50,
+  50,
+  30,
+  0,
+  37,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  120,
+  6,
+  0,
+  0,
+  2,
+  4,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  0,
+  99,
+  0,
+  0,
+  99,
+  0,
+  50,
+  0,
+  50,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  50,
+  0,
+  0,
+  0,
+  0,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  99,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "when": "2026-11-28 00:28"
+}

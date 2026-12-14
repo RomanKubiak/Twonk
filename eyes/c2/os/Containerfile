@@ -1,0 +1,7 @@
+# Buildroot host environment for the Zero 2 W system image.
+FROM docker.io/library/debian:trixie-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        build-essential bc bzip2 ca-certificates cpio file git gzip libncurses-dev patch perl \
+        python3 rsync unzip wget xz-utils dropbear-bin \
+    && rm -rf /var/lib/apt/lists/*

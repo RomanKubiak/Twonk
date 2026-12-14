@@ -1,0 +1,9 @@
+total 5972
+drwxrwxr-x  6 atom atom    4096 Nov 25 22:32 .
+drwx------  9 atom atom    4096 Nov 25 22:43 ..
+drwxr-xr-x  6 atom atom    4096 Nov 22 17:12 ctrlr6
+drwxr-xr-x  2 atom atom    4096 Nov 14 16:05 fonts
+-rwxr-xr-x  1 atom atom 6088016 Nov 25 17:36 twonk
+drwxrwxr-x 15 atom atom    4096 Oct 31 12:49 packs
+drwxr-xr-x  5 atom atom    4096 Nov 21 16:27 roms
+77M	/home/atom/twonk/packs

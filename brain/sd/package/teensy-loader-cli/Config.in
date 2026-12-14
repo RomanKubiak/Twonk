@@ -1,0 +1,9 @@
+config BR2_PACKAGE_TEENSY_LOADER_CLI
+	bool "teensy-loader-cli"
+	select BR2_PACKAGE_LIBUSB
+	select BR2_PACKAGE_LIBUSB_COMPAT
+	help
+	  PJRC's command-line loader for Teensy boards: flashes the
+	  Evolver and mixer Teensys from the core.
+
+	  https://github.com/PaulStoffregen/teensy_loader_cli

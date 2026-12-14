@@ -1,3 +1,18 @@
 [submodule "JUCE"]
 	path = JUCE
 	url = https://github.com/juce-framework/JUCE.git
+[submodule "zero2w/buildroot"]
+	path = eyes/c2/buildroot
+	url = https://gitlab.com/buildroot.org/buildroot.git
+[submodule "core/third_party/imgui"]
+	path = brain/third_party/imgui
+	url = https://github.com/ocornut/imgui.git
+[submodule "mangler"]
+	path = limbs/mangler
+	url = atom@ctrlr.org:/srv/git/mangler.git
+[submodule "core/third_party/open303"]
+	path = brain/third_party/open303
+	url = https://github.com/RobinSchmidt/Open303
+[submodule "prophet/upstream"]
+	path = limbs/prophet/upstream
+	url = https://github.com/Michi71/PicoVintageSynthCollection.git

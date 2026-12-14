@@ -1,0 +1,56 @@
+# Doxygen for Twonk's own C++: run `doxygen` in the repository root. The reference goes to
+# scripture/api/html (not kept in git; open scripture/api/html/index.html), the warnings to
+# scripture/api/warnings.log. Third-party code, submodules and build trees are left out.
+PROJECT_NAME           = "Twonk"
+PROJECT_BRIEF          = "The core, its video side and the modules it drives"
+OUTPUT_DIRECTORY       = scripture/api
+HTML_OUTPUT            = html
+CREATE_SUBDIRS         = NO
+INPUT                  = README.md scripture \
+                         brain/include brain/src brain/tools brain/cells \
+                         brain/libctrlr/include brain/libctrlr/src \
+                         brain/mixer/include brain/mixer/src \
+                         eyes/video/include eyes/video/src eyes/c2/src \
+                         limbs/evolver/include limbs/evolver/src \
+                         limbs/odyssey/include limbs/odyssey/src \
+                         limbs/prophet/include limbs/prophet/src limbs/prophet/tools \
+                         limbs/teensy/src \
+                         limbs/xiaosynth/firmware/src
+USE_MDFILE_AS_MAINPAGE = README.md
+IMAGE_PATH             = scripture/limbs/amnesia
+FILE_PATTERNS          = *.hpp *.h *.cpp *.c *.inc *.md
+RECURSIVE              = YES
+EXCLUDE_PATTERNS       = */third_party/* */build/* */.pio/* */upstream/* */vst2/*
+EXTENSION_MAPPING      = inc=C++
+MARKDOWN_SUPPORT       = YES
+JAVADOC_AUTOBRIEF      = NO
+EXTRACT_ALL            = YES
+EXTRACT_PRIVATE        = YES
+EXTRACT_STATIC         = YES
+EXTRACT_ANON_NSPACES   = YES
+SORT_MEMBER_DOCS       = NO
+WARNINGS               = YES
+WARN_IF_UNDOCUMENTED   = NO
+WARN_IF_DOC_ERROR      = YES
+WARN_IF_INCOMPLETE_DOC = YES
+WARN_NO_PARAMDOC       = NO
+WARN_LOGFILE           = scripture/api/warnings.log
+QUIET                  = YES
+SOURCE_BROWSER         = YES
+STRIP_CODE_COMMENTS    = NO
+REFERENCED_BY_RELATION = NO
+REFERENCES_RELATION    = NO
+GENERATE_HTML          = YES
+GENERATE_TREEVIEW      = YES
+SEARCHENGINE           = YES
+GENERATE_LATEX         = NO
+HAVE_DOT               = YES
+CLASS_GRAPH            = YES
+COLLABORATION_GRAPH    = NO
+INCLUDE_GRAPH          = NO
+INCLUDED_BY_GRAPH      = NO
+CALL_GRAPH             = NO
+CALLER_GRAPH           = NO
+DOT_IMAGE_FORMAT       = svg
+INTERACTIVE_SVG        = YES
+DOT_NUM_THREADS        = 4

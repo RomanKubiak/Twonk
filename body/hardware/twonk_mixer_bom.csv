@@ -1,0 +1,84 @@
+Ref,Value,Footprint
+Cb1,10u,Capacitor_Tantalum_SMD:CP_EIA-3216-18_Kemet-A
+Cb2,10u,Capacitor_Tantalum_SMD:CP_EIA-3216-18_Kemet-A
+CcL,1u,Capacitor_SMD:C_1206_3216Metric
+CcR,1u,Capacitor_SMD:C_1206_3216Metric
+CdA1,100n,Capacitor_SMD:C_1206_3216Metric
+CdA2,100n,Capacitor_SMD:C_1206_3216Metric
+CdA3,100n,Capacitor_SMD:C_1206_3216Metric
+CdA4,100n,Capacitor_SMD:C_1206_3216Metric
+CdO1,100n,Capacitor_SMD:C_1206_3216Metric
+CdO1n,100n,Capacitor_SMD:C_1206_3216Metric
+CdO2,100n,Capacitor_SMD:C_1206_3216Metric
+CdO2n,100n,Capacitor_SMD:C_1206_3216Metric
+CdO3,100n,Capacitor_SMD:C_1206_3216Metric
+CdO3n,100n,Capacitor_SMD:C_1206_3216Metric
+CdPa,100n,Capacitor_SMD:C_1206_3216Metric
+CdPan,100n,Capacitor_SMD:C_1206_3216Metric
+CdPd,100n,Capacitor_SMD:C_1206_3216Metric
+Cin1,1u,Capacitor_SMD:C_1206_3216Metric
+Cin2,1u,Capacitor_SMD:C_1206_3216Metric
+Cin3,1u,Capacitor_SMD:C_1206_3216Metric
+Cin4,1u,Capacitor_SMD:C_1206_3216Metric
+Cin5,1u,Capacitor_SMD:C_1206_3216Metric
+Cin6,1u,Capacitor_SMD:C_1206_3216Metric
+Cin7,1u,Capacitor_SMD:C_1206_3216Metric
+Cin8,1u,Capacitor_SMD:C_1206_3216Metric
+CoL,10u,Capacitor_SMD:C_1206_3216Metric
+CoR,10u,Capacitor_SMD:C_1206_3216Metric
+Cvr,10u,Capacitor_Tantalum_SMD:CP_EIA-3216-18_Kemet-A
+J1,IN1,TerminalBlock:TerminalBlock_MaiXu_MX126-5.0-02P_1x02_P5.00mm
+J2,IN2,TerminalBlock:TerminalBlock_MaiXu_MX126-5.0-02P_1x02_P5.00mm
+J3,IN3,TerminalBlock:TerminalBlock_MaiXu_MX126-5.0-02P_1x02_P5.00mm
+J4,IN4,TerminalBlock:TerminalBlock_MaiXu_MX126-5.0-02P_1x02_P5.00mm
+J5,IN5,TerminalBlock:TerminalBlock_MaiXu_MX126-5.0-02P_1x02_P5.00mm
+J6,IN6,TerminalBlock:TerminalBlock_MaiXu_MX126-5.0-02P_1x02_P5.00mm
+J7,IN7,TerminalBlock:TerminalBlock_MaiXu_MX126-5.0-02P_1x02_P5.00mm
+J8,IN8,TerminalBlock:TerminalBlock_MaiXu_MX126-5.0-02P_1x02_P5.00mm
+JOUT,STEREO OUT,TerminalBlock:TerminalBlock_MaiXu_MX126-5.0-03P_1x03_P5.00mm
+JPWR,PWR +5/GND/-5,TerminalBlock:TerminalBlock_MaiXu_MX126-5.0-03P_1x03_P5.00mm
+JSPI,RPi3B SPI,Connector_PinHeader_2.54mm:PinHeader_2x05_P2.54mm_Vertical
+Rb1,100k,Resistor_SMD:R_1206_3216Metric
+Rb2,100k,Resistor_SMD:R_1206_3216Metric
+Rb3,100k,Resistor_SMD:R_1206_3216Metric
+Rb4,100k,Resistor_SMD:R_1206_3216Metric
+Rb5,100k,Resistor_SMD:R_1206_3216Metric
+Rb6,100k,Resistor_SMD:R_1206_3216Metric
+Rb7,100k,Resistor_SMD:R_1206_3216Metric
+Rb8,100k,Resistor_SMD:R_1206_3216Metric
+RfL,10k,Resistor_SMD:R_1206_3216Metric
+RfR,10k,Resistor_SMD:R_1206_3216Metric
+RoL,100k,Resistor_SMD:R_1206_3216Metric
+RoR,100k,Resistor_SMD:R_1206_3216Metric
+RpL1,4k7,Resistor_SMD:R_1206_3216Metric
+RpL2,4k7,Resistor_SMD:R_1206_3216Metric
+RpL3,4k7,Resistor_SMD:R_1206_3216Metric
+RpL4,4k7,Resistor_SMD:R_1206_3216Metric
+RpL5,4k7,Resistor_SMD:R_1206_3216Metric
+RpL6,4k7,Resistor_SMD:R_1206_3216Metric
+RpL7,4k7,Resistor_SMD:R_1206_3216Metric
+RpL8,4k7,Resistor_SMD:R_1206_3216Metric
+RpR1,4k7,Resistor_SMD:R_1206_3216Metric
+RpR2,4k7,Resistor_SMD:R_1206_3216Metric
+RpR3,4k7,Resistor_SMD:R_1206_3216Metric
+RpR4,4k7,Resistor_SMD:R_1206_3216Metric
+RpR5,4k7,Resistor_SMD:R_1206_3216Metric
+RpR6,4k7,Resistor_SMD:R_1206_3216Metric
+RpR7,4k7,Resistor_SMD:R_1206_3216Metric
+RpR8,4k7,Resistor_SMD:R_1206_3216Metric
+RuCSG,10k,Resistor_SMD:R_1206_3216Metric
+RuCSP,10k,Resistor_SMD:R_1206_3216Metric
+RuMUT,10k,Resistor_SMD:R_1206_3216Metric
+RuRST,10k,Resistor_SMD:R_1206_3216Metric
+RuSHD,10k,Resistor_SMD:R_1206_3216Metric
+RuZCE,10k,Resistor_SMD:R_1206_3216Metric
+Rv1,10k,Resistor_SMD:R_1206_3216Metric
+Rv2,10k,Resistor_SMD:R_1206_3216Metric
+U1,AD8403 10k,Package_SO:SOIC-24W_7.5x15.4mm_P1.27mm
+U2,AD8403 10k,Package_SO:SOIC-24W_7.5x15.4mm_P1.27mm
+U20,TL074,Package_SO:SOIC-14_3.9x8.7mm_P1.27mm
+U21,TL074,Package_SO:SOIC-14_3.9x8.7mm_P1.27mm
+U22,TL074,Package_SO:SOIC-14_3.9x8.7mm_P1.27mm
+U3,AD8403 10k,Package_SO:SOIC-24W_7.5x15.4mm_P1.27mm
+U4,AD8403 10k,Package_SO:SOIC-24W_7.5x15.4mm_P1.27mm
+U9,PGA2311U,Package_SO:SOIC-16W_7.5x10.3mm_P1.27mm

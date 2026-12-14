@@ -1,0 +1,8 @@
+mpris-proxy.service
+dirmngr.socket
+gpg-agent-browser.socket
+gpg-agent-extra.socket
+gpg-agent-ssh.socket
+gpg-agent.socket
+keyboxd.socket
+ssh-agent.socket

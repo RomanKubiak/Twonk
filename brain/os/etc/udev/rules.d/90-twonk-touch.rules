@@ -1,0 +1,5 @@
+# The 21" monitor's touch controller (Melfas LGD AIT) shows up twice: a multitouch screen and a
+# "Mouse" that follows the first finger. SDL reads both, so the emulated mouse's button lands in
+# ImGui next to the app's own finger handling - and a second finger (a held key plus a pitch
+# bend) changes or releases it. The app takes every finger from the touchscreen; hide the Mouse.
+ACTION=="add|change", SUBSYSTEM=="input", ATTRS{name}=="Melfas LGD AIT Touch Controller Mouse", ENV{ID_INPUT}="", ENV{ID_INPUT_MOUSE}="", ENV{ID_INPUT_JOYSTICK}="", ENV{ID_INPUT_KEY}="", ENV{ID_INPUT_TABLET}=""

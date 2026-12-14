@@ -1,0 +1,309 @@
+// CellUi: a cell's panel sections read back from its program, the panel the core makes from
+// the parameters' widget types, and the Lua's hooks and drawing.
+#include "CellUi.hpp"
+#include "Cell.hpp"
+
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <map>
+#include <string>
+
+namespace {
+
+int failures = 0;
+#define CHECK(c)                                                              \
+    do {                                                                      \
+        if (!(c)) {                                                           \
+            std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c);          \
+            ++failures;                                                       \
+        }                                                                     \
+    } while (0)
+
+struct FakeHost final : CellUi::Host {
+    std::map<int, float> values;
+    std::map<int, float> meters;
+    std::map<std::string, float> core;
+    int sets = 0;
+    float value(int index) override { return values[index]; }
+    void setValue(int index, float v) override
+    {
+        values[index] = v;
+        ++sets;
+    }
+    std::string text(int index) override { return std::to_string(values[index]); }
+    float meter(int index) override { return meters.count(index) ? meters[index] : 1.0f; }
+    bool coreValue(const std::string& id, float& v) override
+    {
+        if (!core.count(id)) return false;
+        v = core[id];
+        return true;
+    }
+    bool setCoreValue(const std::string& id, float v) override
+    {
+        if (id.rfind("track.1.fx1.", 0) != 0) return false;
+        core[id] = v;
+        return true;
+    }
+    double tempo() override { return 120.0; }
+    double beat() override { return 2.5; }
+    bool running() override { return true; }
+    std::string slot() override { return "track.1.fx1"; }
+};
+
+/// @brief STARDUST's parameters and meters as stardust_lpd says them (the ids its panel names).
+cell::Descriptor stardustLike()
+{
+    cell::Descriptor d{};
+    std::snprintf(d.name, sizeof d.name, "stardust_lpd");
+    d.instances = 1;
+    const char* groups[][7] = {{"BASS ENHANCER", "bass.phase", "bass.freq", "bass.q", "bass.gain", nullptr},
+                               {"STEREO ENHANCER", "stereo.wide", "stereo.delay", nullptr},
+                               {"MULTIBAND COMPRESSOR", "mb.input", "mb.thresh", "mb.ratio", "mb.attack", "mb.release", "mb.output"},
+                               {"WIDEBAND COMPRESSOR", "wb.input", "wb.thresh", "wb.ratio", "wb.attack", "wb.release", "wb.output"},
+                               {"TREBLE ENHANCER", "treble.phase", "treble.freq", "treble.q", "treble.gain", nullptr}};
+    for (auto& g : groups)
+        for (int i = 1; i < 7 && g[i]; ++i) {
+            if (std::strstr(g[i], ".phase")) cell::addOption(d, g[i], "PHASE ROT", g[0], {"OFF", "2 POLE", "4 POLE", "8 POLE"}, 0, cell::radio);
+            else cell::addParam(d, g[i], "X", g[0], 0, 1, 0.5f);
+        }
+    for (const char* m : {"in.l", "in.r"}) cell::addMeter(d, m, cell::level);
+    for (const char* m : {"gr.1", "gr.2", "gr.3", "gr.4", "gr.5", "gr.6", "gr.7", "gr.8", "gr.wide"}) cell::addMeter(d, m, cell::gain);
+    for (const char* m : {"out.l", "out.r"}) cell::addMeter(d, m, cell::level);
+    return d;
+}
+
+
+/// @brief ALIENATOR's parameters and meters as the alienator cell says them (its panel.lua names them).
+cell::Descriptor alienatorLike()
+{
+    cell::Descriptor d{};
+    std::snprintf(d.name, sizeof d.name, "alienator");
+    d.instances = 1;
+    // 0 drive, 1 rate, 2 mode, 3 bits, 4 cutoff, 5 reso, 6 filter, 7 output, 8 mix, 9 rhythm, 10 period,
+    // 11 lfo.depth, 12 lfo.target, 13 lfo.shape, 14 lfo.length
+    cell::addParam(d, "drive", "INPUT DRIVE", "PEDAL", 0, 1, 0.3f);
+    cell::addParam(d, "rate", "SAMPLE RATE", "PEDAL", 0, 1, 0.85f);
+    cell::addOption(d, "mode", "MODE", "PEDAL", {"MAGNITUDE", "BINARY", "FOLD I", "FOLD II", "FOLD III", "FOLD IV", "SWAP I", "SWAP II"}, 0);
+    cell::addParam(d, "bits", "BITS", "PEDAL", 1, 12, 8);
+    cell::addParam(d, "cutoff", "CUTOFF", "PEDAL", 0, 1, 1);
+    cell::addParam(d, "reso", "RESO", "PEDAL", 0, 1, 0.2f);
+    cell::addOption(d, "filter", "ORIENTATION", "PEDAL", {"PRE", "POST"}, 1, cell::toggle);
+    cell::addParam(d, "output", "OUTPUT", "PEDAL", 0, 1, 0.67f);
+    cell::addParam(d, "mix", "MIX", "PEDAL", 0, 1, 1);
+    cell::addOption(d, "rhythm", "RHYTHM", "PEDAL", {"STEADY", "BLINK"}, 0, cell::toggle);
+    cell::addOption(d, "period", "PERIOD", "PEDAL", {"1/32", "1/16", "1/8T", "1/8", "1/4", "1/2", "1 BAR", "2 BARS"}, 3);
+    cell::addParam(d, "lfo.depth", "DEPTH", "LFO", 0, 1, 0);
+    cell::addOption(d, "lfo.target", "TARGET", "LFO", {"RATE", "CUTOFF", "BITS", "DRIVE"}, 0, cell::radio);
+    cell::addOption(d, "lfo.shape", "SHAPE", "LFO", {"SINE", "TRI", "SAW", "SQUARE", "S&H"}, 0, cell::radio);
+    cell::addOption(d, "lfo.length", "LENGTH", "LFO", {"PERIOD", "1/16", "1/8", "1/4", "1/2", "1 BAR", "2 BARS", "4 BARS"}, 5);
+    for (const char* m : {"bit.0", "bit.1", "bit.2", "bit.3", "bit.4", "bit.5", "bit.6", "bit.7", "bit.8", "bit.9", "bit.10", "bit.11", "gate", "lfo", "in", "out"})
+        cell::addMeter(d, m, cell::level);
+    return d;
+}
+
+}  // namespace
+
+int main(int, char** argv)
+{
+    // the sections, read back from the cell's program file
+    cellui::Sections sd;
+    std::string error;
+    CHECK(cellui::readSections("./stardust_lpd_test", sd, error));
+    CHECK(sd.json.find("\"ctrlr6\"") != std::string::npos);
+    CHECK(sd.lua.find("function onDraw") != std::string::npos);
+    cellui::Sections none;
+    CHECK(cellui::readSections(argv[0], none, error) && none.json.empty() && none.lua.empty());   // a program without
+    CHECK(!cellui::readSections("test_cellui.cpp", none, error) && error.find("ELF") != std::string::npos);
+
+    // STARDUST: the JSON's page, and the Lua's mechanics
+    {
+        FakeHost host;
+        const cell::Descriptor d = stardustLike();
+        CellUi ui(d, sd, host, "stardust_lpd");
+        CHECK(ui.error().empty());
+        if (!ui.error().empty()) std::printf("  %s\n", ui.error().c_str());
+        CHECK(ui.fromJson() && ui.hasLua() && !ui.luaPanel());
+        CHECK(ui.pages().size() == 1 && ui.pages()[0].panels.size() == 6);
+        CHECK(ui.widgetOf(ui.find("bass.phase"), "knob") == cell::knob);   // the panel's choice over the cell's radio
+        CHECK(ui.widgetOf(ui.find("bass.phase"), "") == cell::radio);
+        const int thresh = ui.find("mb.thresh");
+        host.values[thresh] = 1.0f;
+        ui.changed(thresh);
+        ui.tick();
+        CHECK(ui.dimmed("mb.ratio") && ui.dimmed("mb.release") && !ui.dimmed("wb.ratio"));
+        host.values[thresh] = 0.5f;
+        ui.changed(thresh);
+        ui.tick();
+        CHECK(!ui.dimmed("mb.ratio"));
+        // LEVELS: the two meter pairs uncaptioned (a caption under each pair), the reduction's
+        // well, one bar (gr.3 6 dB down) and a name per band
+        host.meters[ui.findMeter("gr.3")] = 0.5f;
+        const std::vector<CellUi::Command> cmds = ui.draw("levels", 200.0f, 110.0f, {});
+        int meters = 0, bars = 0, wells = 0;
+        bool captions = false;
+        for (const CellUi::Command& c : cmds) {
+            if (c.kind == CellUi::Command::Kind::meter) {
+                ++meters;
+                CHECK(c.text.empty());
+            }
+            if (c.kind == CellUi::Command::Kind::text && c.text == "OUT") captions = true;
+            if (c.kind == CellUi::Command::Kind::rect && c.colour.theme == CellUi::Colour::well) ++wells;
+            if (c.kind == CellUi::Command::Kind::rect && c.colour.theme == CellUi::Colour::literal) {
+                ++bars;
+                CHECK(std::fabs(c.h - 96.0f * (-20.0f * std::log10(0.5f)) / 24.0f) < 0.1f);
+            }
+        }
+        CHECK(meters == 4 && captions && wells == 1 && bars == 1);
+        // a label with no override is the fallback, kept (not a reference to a temporary)
+        const std::string fallback = ui.label("bass.q", std::string("Q") + "!");
+        CHECK(fallback == "Q!");
+        CHECK(ui.draw("other", 10, 10, {}).empty());
+        CHECK(ui.error().empty());
+    }
+
+    // neither section: the panel the core makes, a box per group by widget type, and the meters
+    {
+        cell::Descriptor d{};
+        std::snprintf(d.name, sizeof d.name, "plain");
+        cell::addParam(d, "drive", "DRIVE", "TONE", 0, 10, 2);
+        cell::addParam(d, "mix", "MIX", "TONE", 0, 1, 1, cell::slider);
+        cell::addOption(d, "mode", "MODE", "MODE", {"A", "B", "C"}, 1);
+        cell::addOption(d, "bank", "BANK", "MODE", {"1", "2", "3", "4"}, 0, cell::radio);
+        cell::addOption(d, "hold", "HOLD", "MODE", {}, 0, cell::button);
+        cell::addOption(d, "range", "RANGE", "MODE", {"LO", "MID", "HI"}, 0, cell::toggle);
+        cell::addOption(d, "odd", "ODD", "MODE", {"X"}, 0, cell::knob);   // an option asking to be turned: a list
+        cell::addMeter(d, "out", cell::level);
+        FakeHost host;
+        CellUi ui(d, {}, host, "plain");
+        CHECK(!ui.fromJson() && !ui.hasLua() && ui.error().empty());
+        const auto& page = ui.pages().at(0);
+        CHECK(page.panels.size() == 3 && page.panels[0].title == "TONE" && page.panels[1].title == "MODE" && page.panels[2].title == "METERS");
+        CHECK(page.panels[1].groups[0].controls.size() == 5);
+        const int want[] = {cell::knob, cell::slider, cell::list, cell::radio, cell::button, cell::toggle, cell::list};
+        for (int i = 0; i < 7; ++i) CHECK(ui.widgetOf(i, "") == want[i]);
+        CHECK(d.params[4].options == 2 && std::strcmp(d.params[4].optionNames[1], "ON") == 0);   // a button with no names: OFF, ON
+    }
+
+    // Lua alone: it draws the whole panel, reaches the values and the slot, and a failing hook stops
+    {
+        cell::Descriptor d{};
+        std::snprintf(d.name, sizeof d.name, "luaonly");
+        cell::addParam(d, "gain", "GAIN", "", 0, 1, 0.5f);
+        cellui::Sections s;
+        s.lua = R"(
+            local taps = 0
+            function onLoad() ui.set("loaded", 1) end
+            function onDraw(w, h)
+              draw.rect(0, 0, w, h, { colour = "#102030", fill = true })
+              draw.widget("gain", 10, 10, 80, 80, { widget = "slider", label = "LEVEL" })
+              if draw.button("PUSH", 100, 10, 50, 30) then
+                taps = taps + 1
+                param.set("gain", 0.25)
+                core.set("track.1.fx1.send", 0.5)
+              end
+              draw.text(tostring(taps), 0, 0)
+            end
+            function onTap(id) core.set("track.2.fx1.send", 1) end
+            function onTick() if ui.get("spin") == 1 then while true do end end end
+        )";
+        FakeHost host;
+        CellUi ui(d, s, host, "luaonly");
+        CHECK(ui.error().empty() && ui.luaPanel() && ui.var("loaded") == 1);
+        CellUi::Pointer p;
+        auto cmds = ui.draw("", 200, 100, p);
+        CHECK(cmds.size() == 4 && cmds[0].colour.theme == CellUi::Colour::literal && cmds[0].colour.rgba == 0x102030FF);
+        CHECK(cmds[1].kind == CellUi::Command::Kind::widget && cmds[1].widget == cell::slider && cmds[1].text == "LEVEL");
+        CHECK(host.sets == 0 && cmds[3].text == "0");
+        p.inside = p.down = p.pressed = true;
+        p.x = 120, p.y = 20;   // on PUSH
+        cmds = ui.draw("", 200, 100, p);
+        CHECK(host.sets == 1 && host.values[0] == 0.25f && host.core["track.1.fx1.send"] == 0.5f && cmds[3].text == "1");
+        // another slot's value is out of reach: the hook fails, and is not called again
+        ui.tap("x");
+        CHECK(ui.error().find("not this slot's") != std::string::npos);
+        // a script that runs away is stopped
+        ui.setVar("spin", 1);
+        ui.tick();
+        ui.tick();
+        CHECK(ui.draw("", 200, 100, {}).size() == 4);   // the rest still runs
+    }
+    {
+        cell::Descriptor d{};
+        cell::addParam(d, "gain", "GAIN", "", 0, 1, 0.5f);
+        cellui::Sections s;
+        s.lua = "function onTick() while true do end end";
+        FakeHost host;
+        CellUi ui(d, s, host, "spin");
+        ui.tick();
+        CHECK(ui.error().find("too long") != std::string::npos);
+        ui.tick();   // not again (it would take as long)
+    }
+
+    // a JSON that names what the cell has not: the made panel, and why
+    {
+        cell::Descriptor d{};
+        cell::addParam(d, "gain", "GAIN", "G", 0, 1, 0.5f);
+        cellui::Sections s;
+        s.json = R"({"format": "ctrlr6", "ui": {"pages": [{"name": "P", "panels": [{"title": "T", "groups": [{"controls": [{"param": "nope"}]}]}]}]}})";
+        FakeHost host;
+        CellUi ui(d, s, host, "bad");
+        CHECK(!ui.fromJson() && ui.error().find("nope") != std::string::npos && ui.pages().at(0).panels.size() == 1);
+        s.json = R"J({"format": "ctrlr6", "hooks": {"onLoad": "x()"}, "ui": {"pages": []}})J";
+        CellUi ui2(d, s, host, "hooks");
+        CHECK(!ui2.fromJson() && ui2.error().find("hooks") != std::string::npos);
+    }
+
+
+    // ALIENATOR: the pedal's face drawn whole by its Lua (no JSON); taps on the selector, the
+    // ring and ORIENTATION go to its values
+    {
+        cellui::Sections al;
+        CHECK(cellui::readSections("./alienator_test", al, error));
+        CHECK(al.json.empty() && al.lua.find("function onDraw") != std::string::npos);
+        FakeHost host;
+        for (int i = 0; i < 15; ++i) host.values[i] = 0.0f;
+        host.values[3] = 8.0f;   // 8 BITS
+        const cell::Descriptor d = alienatorLike();
+        CellUi ui(d, al, host, "alienator");
+        CHECK(ui.error().empty() && ui.luaPanel());
+        if (!ui.error().empty()) std::printf("  %s\n", ui.error().c_str());
+        // 1440 x 400: the face 1100 wide (H 400), the TIME column after it
+        auto cmds = ui.draw("", 1440.0f, 400.0f, {});
+        CHECK(ui.error().empty() && cmds.size() > 100 && cmds.size() < 4096);
+        int widgets = 0;
+        for (const CellUi::Command& c : cmds) widgets += c.kind == CellUi::Command::Kind::widget;
+        CHECK(widgets == 11);   // six knobs, PERIOD, DEPTH, TARGET, SHAPE, LENGTH
+        CellUi::Pointer p;
+        const auto tap = [&](float x, float y) {
+            p = {};
+            p.inside = p.down = p.pressed = true;
+            p.x = x, p.y = y;
+            ui.draw("", 1440.0f, 400.0f, p);
+            p.down = p.pressed = false;
+            ui.draw("", 1440.0f, 400.0f, p);
+        };
+        tap(392.0f, 208.0f);   // the selector's knob: one click on, the same mode blinking
+        CHECK(host.values[2] == 0.0f && host.values[9] == 1.0f);
+        tap(392.0f, 208.0f);   // and on: the next mode, steady
+        CHECK(host.values[2] == 1.0f && host.values[9] == 0.0f);
+        tap(392.0f, 127.0f);   // the ring's top segment (bit 11): BITS down to 1
+        CHECK(host.values[3] == 1.0f);
+        tap(992.0f, 344.0f);   // ORIENTATION: PRE -> POST
+        CHECK(host.values[6] == 1.0f);
+        host.values[11] = 0.5f;   // the LFO on, on each target and shape
+        for (int t = 0; t < 4; ++t)
+            for (int sh = 0; sh < 5; ++sh) {
+                host.values[12] = static_cast<float>(t);
+                host.values[13] = static_cast<float>(sh);
+                ui.draw("", 1440.0f, 400.0f, {});
+            }
+        CHECK(ui.draw("", 300.0f, 120.0f, {}).size() > 50);   // small: the face alone, smaller
+        CHECK(ui.error().empty());
+        if (!ui.error().empty()) std::printf("  %s\n", ui.error().c_str());
+    }
+
+    if (failures == 0)
+        std::printf("test_cellui: all passed\n");
+    return failures == 0 ? 0 : 1;
+}

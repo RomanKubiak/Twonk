@@ -1,0 +1,189 @@
+#pragma once
+
+#include <array>
+#include <atomic>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "CellCatalog.hpp"
+#include "CellHost.hpp"
+
+namespace fx { struct Timing; }
+#include "CellUi.hpp"
+#include "ChannelMixer.hpp"
+
+class Parameter;
+class Parameters;
+
+/// @file CellRack.hpp
+/// @brief The insert effects that are cells (cell/Abi.hpp): one process per slot that has one.
+
+/// @brief Starts and stops cells as the insert slots' effects change.
+///
+/// A cell effect is one of the insert types, picked like any other (today: STARDUST, the
+/// stardust_lpd cell). Each slot that has one gets a cell of its own, started when the slot's
+/// type becomes it and stopped when the type changes again or the slot is cleared - so there are
+/// never more cells than slots using them, and none at all before one is inserted. A slot's cell
+/// values are parameters of the slot ("<slot>.<key>.<id>", the key the effect's: "sd" for
+/// STARDUST), registered from what the cell describes when it is first ready and retired when it
+/// stops; a session's values for them wait in Parameters::stash until then. The slot's panel
+/// (CellUi) is made then too, from the sections of the cell's program file.
+///
+/// The audio thread finds a slot's cell in an array of atomic pointers by the slot's index (one
+/// acquire load); only the control thread writes it. A stopped cell's host is kept for a second
+/// before it is destroyed, off the control thread, so a block still in it finishes first.
+class CellRack {
+public:
+    static constexpr int maxCells = 16;   ///< Cells at one time; a slot beyond them passes its signal.
+
+    explicit CellRack(Parameters& params);   ///< @brief Installs the cells' hook (fx::setExternal).
+    ~CellRack();                             ///< @brief Stops every cell.
+    CellRack(const CellRack&) = delete;
+    CellRack& operator=(const CellRack&) = delete;
+
+    /// @brief Insert slot @p slot (the mixer's index) is "<prefix>" ("track.2.fx1"), its type
+    ///        parameter @p type. Once for each slot, after they are registered.
+    void addSlot(int slot, const std::string& prefix, Parameter* type);
+    /// @brief Start and stop cells as the slots' types are now; the engine's rate to them; every
+    ///        value to a cell that has (re)started. Control thread, every frame (cheap).
+    void poll(unsigned int engineRate);
+    /// @brief The cell parameter registered @p index-th for slot @p slot is now @p value.
+    ///        Control thread (ParamRole::cellParam, index slot * cell::maxParams + index).
+    void setParam(int slot, int index, float value);
+    /// @brief The transport the panels' scripts see (core.tempo, core.beat, core.running).
+    ///        Control thread, every frame.
+    void setTransport(double bpm, double beatNow, bool isRunning) { tempo = bpm, beat = beatNow, running = isRunning; }
+
+    /// @brief A slot's panel, for MixerView.
+    struct Panel {
+        CellUi* ui = nullptr;          ///< Null until the cell has been ready once.
+        CellUi::Host* host = nullptr;  ///< The slot as the panel reaches it.
+        bool live = false;
+        std::string event;             ///< The supervisor's last word, while it is not live.
+        /// The slot's SC TRACK (OFF, then every mixer track by name) for a cell that takes a
+        /// sidechain (Descriptor::channelsIn 4); null for one that does not.
+        Parameter* sidechain = nullptr;
+    };
+    /// @brief The panel of the cell in slot @p prefix ("track.2.fx1"); its ui is null when there is
+    ///        no cell there or it has not been ready yet. Control thread.
+    Panel panel(const std::string& prefix);
+    /// @brief Whether insert type @p type (fx::) is a cell.
+    static bool isCell(int type);
+    /// @brief The program of insert type @p type ("alienator"), null when it is not a cell.
+    static const char* program(int type);
+
+    /// @brief One running cell, for CONFIG.
+    struct Status {
+        std::string slot;          ///< "track.2.fx1"
+        std::string program;       ///< "stardust_lpd"
+        bool live = false;
+        int pid = 0;
+        unsigned int restarts = 0;
+        std::uint64_t late = 0;    ///< Blocks that went out dry (pipelined: late; synchronous: past the deadline).
+        bool synchronous = false;  ///< Waited for (no delay), or a block behind.
+        std::string event;         ///< The supervisor's last word.
+    };
+    std::vector<Status> status() const;   ///< @brief Every cell, in slot order. Control thread.
+    void restartAll();                    ///< @brief Kill every cell; each starts again at once.
+    /// @brief Every cell there is, as each describes itself (scan it to fill it). Control thread.
+    CellCatalog& catalog() { return cellCatalog; }
+
+    /// @brief What gives cells their MIDI devices (the list, and raw devices as byte streams; see
+    ///        cell::RawPort). The core's is CellMidi; without one, a cell that asks gets nothing.
+    struct MidiService {
+        virtual ~MidiService() = default;
+        /// @brief A live cell whose descriptor @p d asks for devices: act on what it asks. Each poll.
+        virtual void serve(CellHost& host, const cell::Descriptor& d) = 0;
+        /// @brief @p host is going: close what it had. Before it is destroyed.
+        virtual void forget(CellHost& host) = 0;
+    };
+    void setMidiService(MidiService* service) { midi = service; }   ///< Not owned. Control thread.
+
+    /// @brief A short MIDI message (status first, @p count bytes) for every running cell that
+    ///        takes its kind (Descriptor::midiIn), at the start of its next block; each cell
+    ///        picks its own channel. The MIDI hub's thread, only (each cell's ring has one writer).
+    void midiIn(const unsigned char* bytes, std::size_t count);
+
+    /// @brief Share of a block's time by which a synchronous cell must be done, counted from the
+    ///        block's start (the rest is the core's).
+    static constexpr double syncShare = 0.6;
+    /// @brief Run @p program's cells a block behind (@p on) or waited for, without delay (the
+    ///        default). Running ones change at their next block. Control thread.
+    void setPipelined(const std::string& program, bool on);
+    bool pipelined(const std::string& program) const { return pipelinedPrograms.count(program) != 0; }
+    std::string pipelinedList() const;                  ///< @brief "a,b": the programs run a block behind, for Prefs.
+    void setPipelinedList(const std::string& list);     ///< @brief ... and back.
+    /// @brief The values of the cell in slot @p slot, by the cell's index, as the mod matrix names
+    ///        them ("MB THRESH"); empty while there is none or it has not been ready. Control thread.
+    std::vector<std::string> modNames(int slot) const;
+
+private:
+    static bool hook(void* context, int slot, float* left, float* right, unsigned int frames, const fx::Timing& timing,
+                     const float* mod, std::uint64_t modMask);
+
+    struct Cell;
+    /// @brief The slot as its panel reaches it.
+    struct Host final : CellUi::Host {
+        CellRack* rack = nullptr;
+        Cell* cell = nullptr;
+        float value(int index) override;
+        void setValue(int index, float value) override;
+        std::string text(int index) override;
+        float meter(int index) override;
+        bool coreValue(const std::string& id, float& value) override;
+        bool setCoreValue(const std::string& id, float value) override;
+        double tempo() override;
+        double beat() override;
+        bool running() override;
+        std::string slot() override;
+        Parameter* param(int index);   ///< The core's parameter for the cell's parameter @p index.
+    };
+    struct Cell {
+        std::string prefix;            ///< "track.2.fx1"
+        std::string program, key;      ///< "stardust_lpd", "sd"
+        std::string path;
+        std::unique_ptr<CellHost> host;
+        cellui::Sections sections;     ///< Read from the program file once, as the cell starts.
+        cell::Descriptor desc{};       ///< As the cell last said (valid once registered).
+        bool registered = false;
+        std::vector<std::string> ids;  ///< The cell's parameters registered, in order (by our index).
+        std::vector<float> values;     ///< ... their values.
+        std::vector<int> bound;        ///< Our index -> the cell's, -1 unbound.
+        unsigned int boundGeneration = 0;
+        std::vector<float> meters;     ///< The latest readings, by the cell's index.
+        Parameter* sidechain = nullptr;   ///< "<prefix>.<key>.sc.track", for a cell that takes a sidechain.
+        std::unique_ptr<CellUi> ui;
+        std::unique_ptr<Host> uiHost;
+        std::string paramId(int index) const { return prefix + "." + key + "." + ids[static_cast<std::size_t>(index)]; }
+    };
+    struct SlotInfo {
+        int slot;
+        std::string prefix;
+        Parameter* type;
+    };
+    void attach(const SlotInfo& s, int type);
+    void detach(int slot);
+    void bind(int slot, Cell& c);   ///< A cell has (re)started: register what is new, bind by id, send every value.
+
+    Parameters& params;
+    CellCatalog cellCatalog;
+    MidiService* midi = nullptr;
+    std::vector<SlotInfo> slots;
+    std::map<int, Cell> cells;   ///< By slot. Control thread only.
+    std::array<std::atomic<CellHost*>, ChannelMixer::slotCount> bySlot{};   ///< The audio thread's view.
+    std::array<std::atomic<std::uint32_t>, ChannelMixer::slotCount> midiKinds{};   ///< What each slot's cell takes (cell::MidiKind), for midiIn.
+    std::array<std::atomic<int>, ChannelMixer::slotCount> sidechainTrack{};   ///< Each slot's sidechain, the mixer's track; -1 none.
+    std::vector<std::pair<std::chrono::steady_clock::time_point, std::unique_ptr<CellHost>>> stopping;
+    bool warnedFull = false;
+    std::set<std::string> pipelinedPrograms;   ///< Run a block behind; the rest are waited for.
+    std::atomic<double> engineRate{0.0};       ///< For the audio thread's deadlines.
+    double tempo = 120.0;
+    double beat = 0.0;
+    bool running = false;
+};

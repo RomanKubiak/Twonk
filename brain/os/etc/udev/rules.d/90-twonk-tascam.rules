@@ -1,0 +1,3 @@
+# The Tascam US-16x08: the core opens its usbfs node to send the EQ HIGH band itself (the
+# kernel driver writes its frequency without the 0x20 offset the unit wants).
+SUBSYSTEM=="usb", ATTR{idVendor}=="0644", ATTR{idProduct}=="8047", MODE="0666"

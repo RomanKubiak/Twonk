@@ -1,0 +1,92 @@
+#pragma once
+
+#include "SovietParts.hpp"
+#include "StepSeq.hpp"
+
+/// @file Pif.hpp
+/// @brief The PIF (Romny telephone works, USSR, 1980s): a toy transistor organ, as it was.
+
+/// @brief The PIF: 24 keys, one note, five switches (power, VIBRATO, the registers M-1, 1-2 and
+///        2-3) and two knobs (volume, tone). Nothing is added to the instrument; the core's step
+///        sequencer plays its keys, and can move its switches and knobs; NOISE lets its own hum
+///        and hiss, there whenever it is on, be heard.
+///
+/// The controls are the instrument's own. No schematic of it was found; what it does was measured
+/// from a sample pack of one:
+/// - the oscillator is the top register (2-3, C4 up): a pulse whose one half is fixed and whose
+///   other the key sets, so it changes tone up the keyboard; two divider stages make the two below,
+///   even squares, an octave apart (1-2 plays C3 up);
+/// - a key starts and stops it at once, no envelope - but for the 50 ms its output takes to settle,
+///   from loud or from soft, by how the dividers were left;
+/// - each key is off by its own few cents, flat at the bottom and sharp at the top;
+/// - its vibrato is slow (3.6 Hz), and wider up the keyboard; its speaker has no bass.
+/// Estimated: which key plays of several (the highest), the knobs' ranges, and the amplifier (the
+/// pifpaf reproduction's).
+class Pif {
+public:
+    enum Control : int {
+        vibrato, regLow, regMid, regHigh, volume, tone, noise,
+        // the step sequencer (StepSeq): its controls in StepSeq's order from here
+        sqKnobs,
+        sqGates = sqKnobs + StepSeq::gates, sqFlows = sqKnobs + StepSeq::flows,
+        sqRun = sqKnobs + StepSeq::run, sqSync, sqClock, sqWidth, sqDir, sqLength, sqTranspose, sqRange, sqQuant,
+        sqDest, sqAmount = sqKnobs + StepSeq::amount, sqPage = sqKnobs + StepSeq::page,
+        controlCount = sqKnobs + StepSeq::count
+    };
+    static int sqKnob(int page, int step) { return sqKnobs + StepSeq::knob(page, step); }
+    static int sqGate(int step) { return sqGates + step; }
+    static int sqFlow(int step) { return sqFlows + step; }
+    /// @brief The destinations a page can take, and what position @p d is: -1 OFF, -2 PITCH, else
+    ///        a control.
+    static int sqDestCount();
+    static int sqDestControl(int d);
+    struct Spec { const char* key; const char* name; int positions; float def; };
+    static const Spec& spec(int c);
+    static const char* positionName(int c, int position);
+
+    static constexpr int lowKey = 48, keyCount = 24;   ///< C3 up; other notes are folded into them
+    static int keyOf(int note);                        ///< 0 .. 23
+    static float keyHz(int key);                       ///< what a key should play in the top register
+    static float toneHz(float k) { return 350.0f * std::pow(20000.0f / 350.0f, std::clamp(k, 0.0f, 1.0f)); }
+
+    Pif();
+    void prepare(unsigned int sampleRate);
+    void set(int c, float v) { if (c >= 0 && c < controlCount) controls[static_cast<std::size_t>(c)].store(v, std::memory_order_relaxed); }
+    float get(int c) const { return controls[static_cast<std::size_t>(c)].load(std::memory_order_relaxed); }
+    std::atomic<bool> on{false};
+
+    void noteOn(int note, int velocity) { keys.push(velocity > 0, note); }
+    void noteOff(int note) { keys.push(false, note); }
+    void allNotesOff() { panic.store(true, std::memory_order_release); }
+
+    bool render(float* left, float* right, unsigned int frames);
+    /// @brief The transport, for the sequencer's TEMPO. Audio thread, before render.
+    void setTransport(double beat, double beatsPerFrame, bool running) { seq.setTransport(beat, beatsPerFrame, running); }
+    void sqReset() { seq.reset(); }
+    void sqAdvance() { seq.advance(); }
+    void sqJump(int step) { seq.jump(step); }
+    int sqStepShown() const { return seq.stepShown(); }
+    bool sqHaltedShown() const { return seq.haltedShown(); }
+    bool gateShown() const { return gateLed.load(std::memory_order_relaxed); }
+
+private:
+    static constexpr int over = 4;
+    std::array<std::atomic<float>, controlCount> controls;
+    StepSeq seq;
+    std::array<float, controlCount> modOff{};   ///< what the sequencer's pages add to the controls this block
+    float rate = 48000.0f;
+    soviet::KeyQueue keys;
+    std::atomic<bool> panic{false}, gateLed{false};
+    std::array<std::uint8_t, 128> held{};
+    std::array<float, keyCount> keyTuned{};   ///< what each key does play there, found once
+
+    bool div1 = false, div2 = false, sounding = false, vibWas = false;
+    int keyNow = 0, tunedKey = -1;
+    float cyclePhase = 0.0f, hzNow = 440.0f, dutyNow = 0.5f, top = 0.0f;
+    float start1 = 0.0f, start2 = 0.0f, coupled = 0.0f, mixWas = 0.0f;
+    float tonePole = 0.0f, couple = 0.0f, coupleIn = 0.0f;
+    float lfoPhase = 0.0f, quiet = 1e9f, volNow = 0.0f;
+    soviet::SetNoise setNoise;
+    soviet::Decimator decimator;
+    soviet::Biquad speakerLow, speakerHigh;
+};
