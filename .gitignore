@@ -12,5 +12,10 @@ body/hardware/fp-info-cache
 brain/.local/
 # real drum kits' samples, fetched at a pinned commit by brain/samples/tools/build_packs.py
 brain/samples/kits/
+# commercial sample packs (Wave Alchemy, licensed to their owner): built into packs/ like the
+# others, but never published
+brain/samples/korg-kpr-77.zip
+brain/samples/ms20.zip
+brain/samples/vermona-drm.zip
 # the generated C++ reference (doxygen, see Doxyfile)
 scripture/api/

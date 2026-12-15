@@ -15,6 +15,13 @@ in MACHINE_STYLES below, modelled on each device's case and key colours.
 
 The zips stay the source of truth; packs/ is regenerated and git-ignored.
 
+Multi-sampled packs (LAYERED below) name their accent layers and round robins in the file names,
+and one zip may hold several kits. Each kit becomes a machine of its own: one note per sound from
+36 as above, the accent layers across velocity (soft to hard) and the round robins of each layer
+played in turn (seq_length / seq_position), the open hat choked by the closed hat. Velocity only
+picks the layer (amp_veltrack=0): each was recorded at its own level. A pack that is a
+library of named variations instead (MS-20) puts them across velocity like any machine.
+
 Real drum kits (KITS below) are built differently. Their samples are too big for the repository,
 so they are fetched from their own git repository at a pinned commit into samples/kits/<id>/
 (git-ignored). Their mapping is committed as samples/<id>/<id>-map.sfz: velocity layers, round
@@ -95,6 +102,46 @@ MACHINE_STYLES = {
                                          keys=("#2F8BE0", "#E0483E", "#8E6BD8", "#D6E2EE"))),
     "osdk": ("OPEN DRUM KIT", "KIT", dict(body="#3A2A1E",
                                           keys=("#C2432B", "#D08A3A", "#5E8FB0", "#C9A64A"))),
+    # Wave Alchemy's multi-sampled packs (LAYERED below)
+    "kpr77": ("KPR-77", "KPR", dict(body="#2A2724",
+                                     keys=("#D8452B", "#E39A3B", "#E8D9B0", "#9FB7C8"))),
+    "kpr77sat": ("KPR-77 SAT", "KPRS", dict(body="#2A2724",
+                                             keys=("#C23A2A", "#D98A2E", "#D9C48E", "#8FA6B8"))),
+    "kpr77drv": ("KPR-77 DRIVE", "KPRD", dict(body="#2A2724",
+                                               keys=("#B02A22", "#C9702A", "#C9AE72", "#7E95A8"))),
+    "drm1": ("DRM1", "DRM", dict(body="#3E5C78",
+                                 keys=("#E24B2B", "#F0A030", "#7FB2D6", "#D6E4EE"))),
+    "ms20": ("MS-20", "MS20", dict(body="#1E1E1E",
+                                   keys=("#E04A2A", "#E8A13A", "#5FA8D3", "#C8C8C0"))),
+    "ms20raw": ("MS-20 RAW", "MS2R", dict(body="#1E1E1E",
+                                          keys=("#C93E22", "#D88E2E", "#4C93BE", "#B4B4AC"))),
+}
+
+# Multi-sampled packs: per zip, the machines it gives, each as (machine id, a regular expression
+# over the WAV's path in the zip). The expression names the sound (or takes it from the folder),
+# the accent layer and the round robin; a file it does not match is left out (metronomes, docs).
+#   layer - the accent: the layers go across velocity in this order, soft to hard
+#   rr    - the round robin within a layer (missing: one)
+LAYERED = {
+    "korg-kpr-77": [
+        ("kpr77", r"/tape clean/wa_kpr77_tape1_(?P<sound>[a-z]+)_ac(?P<layer>\d)(?:_r(?P<rr>\d+))?\.wav$"),
+        ("kpr77sat", r"/tape saturated/wa_kpr77_tape2_(?P<sound>[a-z]+)_ac(?P<layer>\d)(?:_r(?P<rr>\d+))?\.wav$"),
+        ("kpr77drv", r"/driven kit/wa_kpr77_driven_(?P<sound>[a-z]+)_ac(?P<layer>\d)(?:_r(?P<rr>\d+))?\.wav$"),
+    ],
+    "vermona-drm": [
+        ("drm1", r"^wa_drm_drums/(?P<sound>[^/]+)/[^/]*_acc(?P<layer>\d)_r(?P<rr>\d+)\.wav$"),
+    ],
+    # a library: each drum type's named variations go across velocity like a machine's
+    "ms20": [
+        ("ms20", r"_drums/processed drums/[^/]+/wams20_(?P<sound>[^_]+)_(?P<layer>.+)_[pP]\.wav$"),
+        ("ms20raw", r"/unprocessed drums/[^/]+/wams20_(?P<sound>[^_]+)_(?P<layer>.+)_[uU]\.wav$"),
+    ],
+}
+# The vendors' sound names -> the names the app knows
+LAYERED_NAMES = {
+    "high tom": "hitom", "mid tom": "midtom", "low tom": "lotom", "closed hat": "closedhat",
+    "open hat": "openhat", "snare 1": "snare1", "snare 2": "snare2", "cl-hat": "closedhat",
+    "op-hat": "openhat", "snare-noise-gated": "snare", "example": "patch",
 }
 
 # Real drum kits: where their samples live, and the kit pieces the app lists, as (note, name).
@@ -129,6 +176,8 @@ SHORT_NAMES = {
     "sidestick": "SS", "snarebutt": "SB", "snareoff": "SO", "pedalhat": "PH", "halfclosedhat": "HC",
     "halfopenhat": "HO", "rideedge": "RE", "ridebell": "RB", "crashedge": "CE", "crashbell": "CBL",
     "gongmallet": "GMA", "gongwood": "GWD", "gongmetal": "GMT", "gongscrape": "GSC",
+    "hitomflam": "HF", "lotomflam": "LF", "snare1": "S1", "snare2": "S2", "splash": "SP",
+    "block": "BK", "patch": "PT", "rimshot": "RS",
 }
 
 
@@ -389,6 +438,68 @@ def build_kit(kit_id):
     return sounds
 
 
+def build_layered(zip_path, zip_id):
+    """A multi-sampled zip's machines (LAYERED): each sound on a note from 36, its accent layers
+    across velocity and each layer's round robins in turn. Returns [(machine id, sounds)]."""
+    built = []
+    with zipfile.ZipFile(zip_path) as zf:
+        names = [n for n in zf.namelist() if n.lower().endswith(".wav") and not n.endswith("/")]
+        for machine, pattern in LAYERED[zip_id]:
+            # sound -> layer key -> [(round robin, zip name)]
+            found = {}
+            for name in names:
+                m = re.search(pattern, name)
+                if not m:
+                    continue
+                sound = m.group("sound").lower()
+                sound = LAYERED_NAMES.get(sound, sound).replace(" ", "")
+                rr = int(m.group("rr")) if "rr" in m.groupdict() and m.group("rr") else 1
+                found.setdefault(sound, {}).setdefault(m.group("layer").lower(), []).append((rr, name))
+            if not found:
+                raise SystemExit(f"{zip_id}: nothing matched for {machine}")
+            out = os.path.join(PACKS_DIR, machine)
+            if os.path.isdir(out):
+                shutil.rmtree(out)
+            lines = [f"// {machine} - from {os.path.basename(zip_path)}: one note per sound, accent layers "
+                     "across velocity, round robins in turn", "// @STYLE@"] + MACHINE_HEAD
+            sounds = []
+            for note, sound in enumerate(sorted(found), start=36):
+                layers = sorted(found[sound], key=lambda k: (int(k) if k.isdigit() else 0, k))
+                n = len(layers)
+                # the open hat is cut by the closed hat, as on the machines
+                choke = " group=2 off_by=1" if sound == "openhat" else " group=1" if sound == "closedhat" else ""
+                lines.append(f"// sound {sound}: note {note}, {n} layer(s)")
+                # the layers are the machine's accents (or the library's variations) as recorded: the
+                # velocity picks one and the recording sets its level, not the velocity a second time
+                lines.append(f"<group> key={note} pitch_keycenter={note} amp_veltrack=0{choke}")
+                samples = 0
+                for k, layer in enumerate(layers):
+                    lovel = (k * 128) // n
+                    hivel = 127 if k == n - 1 else ((k + 1) * 128) // n - 1
+                    rounds = sorted(found[sound][layer])
+                    for position, (_, name) in enumerate(rounds, start=1):
+                        rel = f"{sound}/{os.path.basename(name)}"
+                        target = os.path.join(out, "wav", rel)
+                        os.makedirs(os.path.dirname(target), exist_ok=True)
+                        with zf.open(name) as src, open(target, "wb") as dst:
+                            dst.write(src.read())
+                        resample(target, KIT_HEADROOM_DB)   # the same for all, so the layers keep their levels
+                        seq = f" seq_length={len(rounds)} seq_position={position}" if len(rounds) > 1 else ""
+                        lines.append(f"<region> sample={rel} lovel={lovel} hivel={hivel}{seq}")
+                        samples += 1
+                sounds.append((note, sound, n))
+            at = lines.index("// @STYLE@")
+            lines[at:at + 1] = style_block(machine, sounds)
+            with open(os.path.join(out, machine + ".sfz"), "w") as f:
+                f.write("\n".join(lines) + "\n")
+            with open(os.path.join(out, machine + ".sounds"), "w") as f:
+                for note, name, n in sounds:
+                    f.write(f"{note}\t{name}\t{n}\n")
+            print(f"{machine}: {len(sounds)} sounds, {sum(1 for l in lines if l.startswith('<region>'))} samples")
+            built.append((machine, sounds))
+    return built
+
+
 def main(argv):
     wanted = set(argv[1:])
     os.makedirs(PACKS_DIR, exist_ok=True)
@@ -396,6 +507,12 @@ def main(argv):
     zips = sorted(f for f in os.listdir(SAMPLES) if f.endswith(".zip"))
     for zip_name in zips:
         pack_id = os.path.splitext(zip_name)[0]
+        if pack_id in LAYERED:
+            if wanted and pack_id not in wanted and not wanted & {m for m, _ in LAYERED[pack_id]}:
+                continue
+            for machine, sounds in build_layered(os.path.join(SAMPLES, zip_name), pack_id):
+                catalog.append((machine, zip_name, sounds))
+            continue
         if wanted and pack_id not in wanted:
             continue
         sounds = build_pack(os.path.join(SAMPLES, zip_name), pack_id)
@@ -408,8 +525,20 @@ def main(argv):
         sounds = build_kit(kit_id)
         catalog.append((kit_id, KITS[kit_id]["repo"] + "@" + KITS[kit_id]["commit"][:7], sounds))
 
-    with open(os.path.join(PACKS_DIR, "packs.toml"), "w") as f:
+    # building only some: the catalog keeps the others' entries
+    toml = os.path.join(PACKS_DIR, "packs.toml")
+    kept = []
+    if wanted and os.path.exists(toml):
+        rebuilt = {pack_id for pack_id, _, _ in catalog}
+        with open(toml) as f:
+            for block in re.split(r"\n(?=\[)", f.read()):
+                m = re.match(r"\[([^\]]+)\]", block)
+                if m and m.group(1) not in rebuilt:
+                    kept.append(block.rstrip("\n"))
+    with open(toml, "w") as f:
         f.write("# Generated by tools/build_packs.py - catalog of drum-machine SFZ packs.\n")
+        for block in kept:
+            f.write("\n" + block + "\n")
         for pack_id, zip_name, sounds in catalog:
             names = ", ".join(f'"{name}"' for _, name, _ in sounds)
             f.write(f"\n[{pack_id}]\n")
