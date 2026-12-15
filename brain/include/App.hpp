@@ -62,6 +62,8 @@
 #include "VideoCapture.hpp"
 #include "VideoView.hpp"
 #include "Network.hpp"
+#include "Backlight.hpp"
+#include "Screens.hpp"
 
 #include <SDL.h>
 
@@ -130,12 +132,22 @@ private:
     void shutdown();                           ///< @brief Tear everything down in reverse.
     void handleEvent(const SDL_Event& event);  ///< @brief Dispatch one SDL event.
     void handleTouch(const SDL_Event& event);  ///< @brief Feed a touch finger straight to ImGui (of its screen).
-    /// @brief Open the second window on display @p display: the small panel, showing MOD. @return success.
-    bool openSecondScreen(int display);
-    void drawSecondScreen();                   ///< @brief Build, render and show the second window's frame.
-    void closeSecondScreen();                  ///< @brief Tear the second window down.
-    /// @brief Which screen a touch device drives: 1 the second (the small panel), else 0.
-    int screenOfTouch(SDL_TouchID device);
+    struct SecondScreen;
+    /// @brief Open a further screen's window on display @p display: the small panel (@ref second) or
+    ///        the strip (@ref strip). @p size is the window's when there is no such display (a
+    ///        screenshot of the strip). @return success.
+    bool openScreen(SecondScreen& screen, int display, const char* name, screens::Size size = {});
+    void closeScreen(SecondScreen& screen);    ///< @brief Tear a further screen's window down.
+    /// @brief Start @p screen's frame: its ImGui, its scale and one window over all of it. @return its size.
+    ImVec2 beginScreen(SecondScreen& screen);
+    /// @brief Render and show the frame, turned as the screen is; the main screen's ImGui again.
+    void endScreen(SecondScreen& screen);
+    void drawSecondScreen();                   ///< @brief The small panel's frame: ROUTES and XY PAD.
+    void drawStrip();                          ///< @brief The strip's frame: MIXER, DRUMS, ROUTES and XY PAD.
+    /// @brief Tabs of @p names at the top left of a further screen. @return the x after the last.
+    float drawScreenTabs(SecondScreen& screen, const std::vector<const char*>& names);
+    /// @brief The further screen a touch device drives; null: the main one.
+    SecondScreen* screenOfTouch(SDL_TouchID device);
     void drawFrame();                          ///< @brief Build and render one UI frame.
     void triggerSteps();                       ///< @brief Fire engine notes on sequencer step onsets.
     /// @brief Play a step of a sampler track. @return its hit level, or a negative value if it has no sound.
@@ -209,7 +221,6 @@ private:
     ///        stays open.
     void screenshotRequest(int frame);
     std::string shotView; int shotFrames = 0; bool shotNow = false; std::string shotBack; int shotTabBack = -1; bool shotMxr = false;
-    bool shotSecond = false;   ///< a screenshot of the second screen asked for ("SMALL"), taken as it is drawn next
 
 
     Options options;                        ///< Parsed options.
@@ -217,18 +228,25 @@ private:
     SDL_Renderer* renderer = nullptr;       ///< SDL renderer backing ImGui.
     ImGuiContext* mainContext = nullptr;    ///< The main screen's ImGui.
     float mainScale = 1.0f;                 ///< The main screen's UI scale.
-    /// @brief The second display (the small panel beside the controls): its own window, ImGui
-    ///        and scale, showing the MOD routes. Absent with a single display.
+    /// @brief A further display: its own window, ImGui and scale.
     struct SecondScreen {
+        const char* name = "";              ///< for the log
         SDL_Window* window = nullptr;
         SDL_Renderer* renderer = nullptr;
         ImGuiContext* context = nullptr;
         float scale = 1.0f;
         SDL_FingerID finger = -1;           ///< its primary finger, -1 when none is down
+        ImFont* mono = nullptr;             ///< its own monospaced font (a font belongs to one ImGui)
         unsigned int frame = 0;             ///< main frames counted, for drawing it on every other one
-        int page = 0;                       ///< 0 ROUTES, 1 XY PAD
-    } second;
-    std::map<SDL_TouchID, int> touchScreens;   ///< touch device -> screen, worked out once each
+        int page = 0;                       ///< the page showing
+        screens::Turn turn;                 ///< how its picture is turned on the panel
+        std::string shot;                   ///< a screenshot asked for: the file, taken as it is drawn next
+    };
+    SecondScreen second;                    ///< The small panel beside the controls: the MOD routes and the X/Y pad.
+    SecondScreen strip;                     ///< The long 8.8" DSI panel: the mixer, the drums, the routes, the pad.
+    Backlight stripLight;                   ///< The strip's backlight.
+    int stripLightShown = 100;              ///< ... as last set, in percent
+    std::map<SDL_TouchID, SecondScreen*> touchScreens;   ///< touch device -> screen, worked out once each
     bool imguiReady = false;                ///< Whether ImGui is initialised.
     bool quit = false;                      ///< Main-loop exit flag.
     SDL_FingerID primaryFinger = -1;        ///< The finger currently fed to ImGui, or -1.
@@ -422,6 +440,11 @@ private:
     ModView modView;              ///< The MOD screen.
     XyPad xyPad;                  ///< The small screen's X/Y pad, a modulation source.
     XyPadView xyPadView;          ///< Its page on the small screen.
+    // the strip's own pages: a view keeps what is open and dragged on it, so it is one screen's
+    MixerView stripMixer;         ///< The strip's MIXER.
+    X0xView stripDrums;           ///< Its DRUMS.
+    ModView stripRoutes;          ///< Its ROUTES.
+    XyPadView stripPad;           ///< Its XY PAD.
     SettingsView settingsView;    ///< Audio, MIDI, folder and UI settings.
     std::array<DarkTime, DarkTime::units> darkTimes{DarkTime(0), DarkTime(1), DarkTime(2), DarkTime(3)};   ///< The NOTES page's Dark Times.
     /// @brief The NOTES tab: the roll, the 1601s, the Schaltwerk, the HIVE and the Dark Times, as tabs added on demand.

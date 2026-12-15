@@ -155,6 +155,10 @@ App::App(Options options)
     , modView(modMatrix, params)
     , xyPad(params)
     , xyPadView(xyPad, params)
+    , stripMixer(engine, sequencer, params, packs)
+    , stripDrums(sequencer, params, packs, drumTabs)
+    , stripRoutes(modMatrix, params)
+    , stripPad(xyPad, params, 2)
     , settingsView(engine, odyssey, prefs, controlProbe, adcCalibration)
     , transportBar(transport, sequencer, params, sessionDialog, sessionStore, odyssey)
     , positionBar(sequencer)
@@ -182,24 +186,22 @@ bool App::init()
     Uint32 windowFlags = SDL_WINDOW_ALLOW_HIGHDPI;
     if (options.fullscreen)
         windowFlags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
-    // Two displays: the larger is the main screen (the 21" touch monitor), the other the
-    // second screen beside the controls. One display (or a screenshot): just the main one.
-    int mainDisplay = 0, otherDisplay = -1;
+    // Up to three displays: the largest is the main screen (the 21" touch monitor), the long
+    // one the strip (the 8.8" DSI panel) and the other the second screen beside the controls.
+    // One display (or a screenshot): just the main one.
+    screens::Roles roles;
     const int displays = options.fullscreen && options.screenshotPath.empty() ? SDL_GetNumVideoDisplays() : 1;
     if (displays > 1) {
-        long largest = -1;
+        std::vector<screens::Size> sizes;
         for (int d = 0; d < displays; ++d) {
             SDL_Rect r{};
-            if (SDL_GetDisplayBounds(d, &r) != 0)
-                continue;
+            SDL_GetDisplayBounds(d, &r);   // failed: 0x0, the last one chosen for anything
+            sizes.push_back({r.w, r.h});
             std::printf("display %d: %s %dx%d\n", d, SDL_GetDisplayName(d) ? SDL_GetDisplayName(d) : "?", r.w, r.h);
-            if (static_cast<long>(r.w) * r.h > largest) {
-                largest = static_cast<long>(r.w) * r.h;
-                mainDisplay = d;
-            }
         }
-        otherDisplay = mainDisplay == 0 ? 1 : 0;
+        roles = screens::assign(sizes);
     }
+    const int mainDisplay = roles.main;
     window = SDL_CreateWindow("twonk", SDL_WINDOWPOS_CENTERED_DISPLAY(mainDisplay), SDL_WINDOWPOS_CENTERED_DISPLAY(mainDisplay),
                               options.width, options.height, windowFlags);
     if (!window) {
@@ -242,8 +244,15 @@ bool App::init()
     if (std::getenv("TWONK_IDCHECK"))   // report ID conflicts on stderr (src/IdCheck.cpp)
         ImGui::GetCurrentContext()->TestEngineHookItems = true;
     imguiReady = true;
-    if (otherDisplay >= 0 && !openSecondScreen(otherDisplay))
-        std::fprintf(stderr, "second screen: could not open display %d\n", otherDisplay);
+    if (roles.small >= 0 && !openScreen(second, roles.small, "second"))
+        std::fprintf(stderr, "second screen: could not open display %d\n", roles.small);
+    if (roles.strip >= 0) {
+        if (!openScreen(strip, roles.strip, "strip"))
+            std::fprintf(stderr, "strip screen: could not open display %d\n", roles.strip);
+    } else if (const char* page = std::getenv("TWONK_STRIP"); page && !options.fullscreen) {
+        // without the panel: a window of its size, on page 0-3 (a screenshot saves it too)
+        if (openScreen(strip, 0, "strip", {480, 1920})) strip.page = std::clamp(std::atoi(page), 0, 3);
+    }
 
     if (!options.view.empty() && !menuBar.select(options.view.c_str()))
         std::fprintf(stderr, "unknown view %s\n", options.view.c_str());
@@ -265,7 +274,7 @@ bool App::init()
         looperView.demo();
     if (options.chipDemo)
         chipView.demo();
-    if (!second.window)
+    if (!second.window)   // (the strip's ROUTES are a page among others: they can stay behind another)
         settingsView.setModView(&modView);   // MOD: on the second screen, or a CONFIG tab without one
     rollView.setParams(&params);         // each voice's MIDI OUT
     seqView.setParams(&params);
@@ -291,9 +300,11 @@ bool App::init()
     cellRack.setMidiService(&cellMidi);
     cellRack.setPipelinedList(prefs.get(Prefs::cellsPipelined));
     coreModView.setCells(&cellRack);
-    mixerView.setCells(&cellRack);
-    mixerView.setPresets(&stripPresets);
-    mixerView.setGroupNames(groupNames.data());
+    for (MixerView* m : {&mixerView, &stripMixer}) {
+        m->setCells(&cellRack);
+        m->setPresets(&stripPresets);
+        m->setGroupNames(groupNames.data());
+    }
     mixerView.expandStrip(options.stripExpand);
     if (options.stripPresets >= 0)
         mixerView.openPresets(options.stripPresets);
@@ -333,7 +344,7 @@ bool App::init()
     packs.load(packsDir, userPacks);
     std::fprintf(stderr, "packs: %zu from %s%s%s\n", packs.machines().size(), packsDir.c_str(), userPacks.empty() ? "" : ", yours from ",
                  userPacks.c_str());
-    x0xView.setSavePack([this, userPacks](const std::string& title, const std::vector<SoundPick>& picks) {
+    const X0xView::SavePack savePack = [this, userPacks](const std::string& title, const std::vector<SoundPick>& picks) {
         if (userPacks.empty())
             return std::string("NO SETTINGS FOLDER TO SAVE IN");
         std::string error;
@@ -345,7 +356,9 @@ bool App::init()
             if (Sequencer::kindOf(t) == Sequencer::Kind::sampler)
                 params.at(trackParamIndex(t, pMachine)).setRange(0.0f, maxMachine);
         return std::string();
-    });
+    };
+    x0xView.setSavePack(savePack);
+    stripDrums.setSavePack(savePack);
     {
         // the machines' ROMs: roms/ next to the binary (deployed), or the repo's food/roms
         const std::filesystem::path base(packsBase ? packsBase : "./");
@@ -380,6 +393,7 @@ bool App::init()
     pushTascam();
     tascam.start();   // finds the US-16x08 (now or when plugged in) and sends it all of this
     mixerView.setTascam(&tascam);
+    stripMixer.setTascam(&tascam);
     routingView.setTascam(&tascam);
     settingsView.setTascam(&tascam);
     network = std::make_unique<Network>(engine, prefs, transport, grabber);
@@ -492,7 +506,8 @@ void App::shutdown()
     midiHub.setInternal(MidiHub::vacmodOut, nullptr);   // the hub outlives cellRack: no more MIDI into it
     network.reset();      // the stream ended, the taps off the engine
     engine.stop();
-    closeSecondScreen();
+    closeScreen(second);
+    closeScreen(strip);
     if (imguiReady) {
         ImGui::SetCurrentContext(mainContext);
         ImGui_ImplSDLRenderer2_Shutdown();
@@ -521,165 +536,267 @@ void App::handleTouch(const SDL_Event& event)
         lastTouchY = finger.y;
     }
     // each panel drives its own screen; the second's events go to its own ImGui
-    const bool onSecond = second.window && screenOfTouch(finger.touchId) == 1;
-    SDL_FingerID& primary = onSecond ? second.finger : primaryFinger;
+    SecondScreen* const on = screenOfTouch(finger.touchId);
+    ImGuiContext* const context = on ? on->context : mainContext;
+    SDL_FingerID& primary = on ? on->finger : primaryFinger;
+    ImVec2 at;
+    if (on) {   // where it is on the picture, which may be turned on the panel
+        const screens::Size up = on->turn.upright();
+        const screens::Point p = on->turn.fromPanel({finger.x * static_cast<float>(on->turn.panel.w), finger.y * static_cast<float>(on->turn.panel.h)});
+        ImGui::SetCurrentContext(context);
+        const ImVec2 shown = ImGui::GetIO().DisplaySize;
+        at = ImVec2(p.x / static_cast<float>(up.w) * shown.x, p.y / static_cast<float>(up.h) * shown.y);
+        ImGui::SetCurrentContext(mainContext);
+    } else {
+        at = ImVec2(finger.x * ImGui::GetIO().DisplaySize.x, finger.y * ImGui::GetIO().DisplaySize.y);
+    }
     if (event.type == SDL_FINGERDOWN && primary < 0)
         primary = finger.fingerId;
     if (finger.fingerId != primary) {   // another finger: to the knobs, faders and sliders it lands on
-        ImGuiContext* context = onSecond ? second.context : mainContext;
-        ImGuiContext* was = ImGui::GetCurrentContext();
-        ImGui::SetCurrentContext(context);
-        const ImVec2 at(finger.x * ImGui::GetIO().DisplaySize.x, finger.y * ImGui::GetIO().DisplaySize.y);
-        ImGui::SetCurrentContext(was);
         if (event.type == SDL_FINGERDOWN) widgets::touch::down(context, static_cast<long long>(finger.fingerId), at);
         else if (event.type == SDL_FINGERUP) widgets::touch::up(context, static_cast<long long>(finger.fingerId), at);
         else widgets::touch::move(context, static_cast<long long>(finger.fingerId), at);
         return;
     }
 
-    if (onSecond)
-        ImGui::SetCurrentContext(second.context);
+    ImGui::SetCurrentContext(context);
     ImGuiIO& io = ImGui::GetIO();
     io.AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);
-    io.AddMousePosEvent(finger.x * io.DisplaySize.x, finger.y * io.DisplaySize.y);
+    io.AddMousePosEvent(at.x, at.y);
     if (event.type == SDL_FINGERDOWN) {
         io.AddMouseButtonEvent(ImGuiMouseButton_Left, true);
     } else if (event.type == SDL_FINGERUP) {
         io.AddMouseButtonEvent(ImGuiMouseButton_Left, false);
         primary = -1;
     }
-    if (onSecond)
-        ImGui::SetCurrentContext(mainContext);
+    ImGui::SetCurrentContext(mainContext);
     if (options.debugInput && event.type != SDL_FINGERMOTION)
         std::printf("finger %s %.3f %.3f\n", event.type == SDL_FINGERDOWN ? "down" : "up", finger.x, finger.y);
 }
 
-int App::screenOfTouch(SDL_TouchID device)
+App::SecondScreen* App::screenOfTouch(SDL_TouchID device)
 {
     const auto known = touchScreens.find(device);
     if (known != touchScreens.end())
         return known->second;
-    // the small panel's controller is the QDtech MPI5001; anything else is the main monitor's
+    // the small panel's controller is the QDtech MPI5001, the DSI strip's a Goodix; anything else
+    // is the main monitor's
     std::string name;
     for (int i = 0; i < SDL_GetNumTouchDevices(); ++i)
         if (SDL_GetTouchDevice(i) == device && SDL_GetTouchName(i))
             name = SDL_GetTouchName(i);
     const bool small = name.find("QDtech") != std::string::npos || name.find("MPI") != std::string::npos;
-    std::printf("touch: %s -> %s screen\n", name.empty() ? "?" : name.c_str(), small ? "second" : "main");
-    return touchScreens[device] = small ? 1 : 0;
+    const bool goodix = name.find("Goodix") != std::string::npos;
+    SecondScreen* const screen = small && second.window ? &second : goodix && strip.window ? &strip : nullptr;
+    std::printf("touch: %s -> %s screen\n", name.empty() ? "?" : name.c_str(), screen ? screen->name : "main");
+    return touchScreens[device] = screen;
 }
 
-bool App::openSecondScreen(int display)
+bool App::openScreen(SecondScreen& screen, int display, const char* name, screens::Size size)
 {
-    SDL_Rect bounds{};
-    SDL_GetDisplayBounds(display, &bounds);
-    second.window = SDL_CreateWindow("twonk controls", SDL_WINDOWPOS_CENTERED_DISPLAY(display), SDL_WINDOWPOS_CENTERED_DISPLAY(display),
-                                     bounds.w, bounds.h, SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_FULLSCREEN_DESKTOP);
-    if (!second.window) {
-        std::fprintf(stderr, "second screen: %s\n", SDL_GetError());
+    screen.name = name;
+    SDL_Rect bounds{0, 0, size.w, size.h};
+    Uint32 flags = SDL_WINDOW_ALLOW_HIGHDPI;
+    if (size.w == 0) {
+        SDL_GetDisplayBounds(display, &bounds);
+        flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
+    }
+    screen.window = SDL_CreateWindow((std::string("twonk ") + name).c_str(), SDL_WINDOWPOS_CENTERED_DISPLAY(display),
+                                     SDL_WINDOWPOS_CENTERED_DISPLAY(display), bounds.w, bounds.h, flags);
+    if (!screen.window) {
+        std::fprintf(stderr, "%s screen: %s\n", name, SDL_GetError());
         return false;
     }
     // no vsync here: the main screen paces the frames, and waiting for two displays' blanks in
     // turn could halve the rate
-    second.renderer = SDL_CreateRenderer(second.window, -1, 0);
-    if (!second.renderer) {
-        std::fprintf(stderr, "second screen: %s\n", SDL_GetError());
-        closeSecondScreen();
+    screen.renderer = SDL_CreateRenderer(screen.window, -1, 0);
+    if (!screen.renderer) {
+        std::fprintf(stderr, "%s screen: %s\n", name, SDL_GetError());
+        closeScreen(screen);
         return false;
     }
     int w = 0, h = 0;
-    SDL_GetRendererOutputSize(second.renderer, &w, &h);
-    second.scale = uiScaleFor(w, h);
+    SDL_GetRendererOutputSize(screen.renderer, &w, &h);
+    screen.turn = screens::Turn{0, {w, h}};
+    if (&screen == &strip) {
+        // laid out 1920x480 whichever way it scans; 400 design pixels high, which is the small
+        // panel's size of everything on the 8.8" one (a button 4.6 mm on both)
+        screen.turn.degrees = h > w ? 90 : 0;   // or the other way up: applyPrefs
+        screen.scale = static_cast<float>(std::min(w, h)) / 400.0f;
+    } else {
+        screen.scale = uiScaleFor(w, h);
+    }
 
-    second.context = ImGui::CreateContext();
-    ImGui::SetCurrentContext(second.context);
+    screen.context = ImGui::CreateContext();
+    ImGui::SetCurrentContext(screen.context);
     ImGuiIO& io = ImGui::GetIO();
     io.IniFilename = nullptr;
     io.ConfigInputTrickleEventQueue = true;
     io.ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange;
-    Theme::apply(second.scale);
+    Theme::apply(screen.scale);
     char* basePath = SDL_GetBasePath();
-    const std::filesystem::path font = std::filesystem::path(basePath ? basePath : "./") / "fonts" / defaultFont;
+    const std::filesystem::path dir = std::filesystem::path(basePath ? basePath : "./") / "fonts";
     SDL_free(basePath);
-    if (!io.Fonts->AddFontFromFileTTF(font.string().c_str(), Theme::baseFontSize * second.scale))
+    if (!io.Fonts->AddFontFromFileTTF((dir / defaultFont).string().c_str(), Theme::baseFontSize * screen.scale))
         io.Fonts->AddFontDefault();
-    ImGui_ImplSDL2_InitForSDLRenderer(second.window, second.renderer);
-    ImGui_ImplSDLRenderer2_Init(second.renderer);
+    screen.mono = io.Fonts->AddFontFromFileTTF((dir / "Cousine-Regular.ttf").string().c_str(), Theme::baseFontSize * screen.scale);
+    ImGui_ImplSDL2_InitForSDLRenderer(screen.window, screen.renderer);
+    ImGui_ImplSDLRenderer2_Init(screen.renderer);
     ImGui::SetCurrentContext(mainContext);
     Theme::setScale(mainScale);
-    std::printf("second screen: display %d, %dx%d, scale %.2f\n", display, w, h, static_cast<double>(second.scale));
+    std::printf("%s screen: display %d, %dx%d, scale %.2f, turned %d\n", name, display, w, h, static_cast<double>(screen.scale),
+                screen.turn.degrees);
     return true;
 }
 
-void App::closeSecondScreen()
+void App::closeScreen(SecondScreen& screen)
 {
-    if (second.context) {
-        ImGui::SetCurrentContext(second.context);
+    if (screen.context) {
+        ImGui::SetCurrentContext(screen.context);
         ImGui_ImplSDLRenderer2_Shutdown();
         ImGui_ImplSDL2_Shutdown();
-        ImGui::DestroyContext(second.context);
+        ImGui::DestroyContext(screen.context);
         ImGui::SetCurrentContext(mainContext);
     }
-    if (second.renderer)
-        SDL_DestroyRenderer(second.renderer);
-    if (second.window)
-        SDL_DestroyWindow(second.window);
-    second = SecondScreen{};
+    if (screen.renderer)
+        SDL_DestroyRenderer(screen.renderer);
+    if (screen.window)
+        SDL_DestroyWindow(screen.window);
+    screen = SecondScreen{};
 }
 
-void App::drawSecondScreen()
+ImVec2 App::beginScreen(SecondScreen& screen)
 {
-    if (!second.window)
-        return;
-    // every other frame: 30 a second is plenty for the routes, and the Pi has two screens to fill
-    if (++second.frame % 2 != 0)
-        return;
-    ImGui::SetCurrentContext(second.context);
-    Theme::apply(second.scale);   // its own style, every frame: follows the theme when it changes
+    ImGui::SetCurrentContext(screen.context);
+    Theme::apply(screen.scale);   // its own style, every frame: follows the theme when it changes
+    std::swap(Theme::mono, screen.mono);
     ImGui_ImplSDLRenderer2_NewFrame();
     ImGui_ImplSDL2_NewFrame();
+    if (screen.turn.degrees != 0) {   // laid out upright; the backend only knows the panel
+        const screens::Size up = screen.turn.upright();
+        ImGui::GetIO().DisplaySize = ImVec2(static_cast<float>(up.w), static_cast<float>(up.h));
+        ImGui::GetIO().DisplayFramebufferScale = ImVec2(1.0f, 1.0f);
+    }
     ImGui::NewFrame();
     const ImVec2 size = ImGui::GetIO().DisplaySize;
     ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
     ImGui::SetNextWindowSize(size);
-    ImGui::Begin("controls", nullptr,
+    ImGui::Begin(screen.name, nullptr,
                  ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
                      ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoScrollWithMouse);
+    return size;
+}
+
+void App::endScreen(SecondScreen& screen)
+{
+    widgets::drawChoicePicker(ImVec2(0.0f, 0.0f), ImGui::GetIO().DisplaySize);   // its lists open over it, not on the main screen
+    ImGui::End();
+    ImGui::Render();
+    widgets::touch::endFrame(screen.context);
+    ImDrawData* data = ImGui::GetDrawData();
+    if (screen.turn.degrees != 0) {
+        // the triangles are turned rather than the finished picture: no second pass over it for
+        // the GPU, and the text stays sharp (a quarter turn puts pixels on pixels)
+        const auto turned = [&](float x, float y) {
+            const screens::Point p = screen.turn.toPanel({x, y});
+            return ImVec2(p.x, p.y);
+        };
+        for (ImDrawList* list : data->CmdLists) {
+            for (ImDrawVert& v : list->VtxBuffer) v.pos = turned(v.pos.x, v.pos.y);
+            for (ImDrawCmd& c : list->CmdBuffer) {
+                const ImVec2 a = turned(c.ClipRect.x, c.ClipRect.y), b = turned(c.ClipRect.z, c.ClipRect.w);
+                c.ClipRect = ImVec4(std::min(a.x, b.x), std::min(a.y, b.y), std::max(a.x, b.x), std::max(a.y, b.y));
+            }
+        }
+        data->DisplaySize = ImVec2(static_cast<float>(screen.turn.panel.w), static_cast<float>(screen.turn.panel.h));
+    }
+    SDL_RenderSetScale(screen.renderer, data->FramebufferScale.x, data->FramebufferScale.y);
+    const ImVec4 clear = ImGui::ColorConvertU32ToFloat4(Theme::background());
+    SDL_SetRenderDrawColor(screen.renderer, static_cast<Uint8>(clear.x * 255.0f), static_cast<Uint8>(clear.y * 255.0f),
+                           static_cast<Uint8>(clear.z * 255.0f), 255);
+    SDL_RenderClear(screen.renderer);
+    ImGui_ImplSDLRenderer2_RenderDrawData(data, screen.renderer);
+    if (!screen.shot.empty()) {
+        saveScreenshotTo(screen.shot, screen.renderer);
+        screen.shot.clear();
+    }
+    SDL_RenderPresent(screen.renderer);
+    std::swap(Theme::mono, screen.mono);
+    ImGui::SetCurrentContext(mainContext);
+    Theme::setScale(mainScale);
+}
+
+float App::drawScreenTabs(SecondScreen& screen, const std::vector<const char*>& names)
+{
+    const float pad = Theme::px(6.0f), tabW = Theme::px(110.0f);
+    float x = pad;
+    for (int p = 0; p < static_cast<int>(names.size()); ++p) {
+        ImGui::SetCursorScreenPos(ImVec2(x, pad));
+        ImGui::PushID(p);
+        if (widgets::button("page", names[static_cast<std::size_t>(p)], ImVec2(tabW, Theme::px(30.0f)), screen.page == p)) screen.page = p;
+        ImGui::PopID();
+        x += tabW + Theme::px(4.0f);
+    }
+    return x;
+}
+
+void App::drawSecondScreen()
+{
+    // every other frame: 30 a second is plenty for the routes, and the Pi has two screens to fill
+    if (!second.window || ++second.frame % 2 != 0)
+        return;
+    const ImVec2 size = beginScreen(second);
     // its pages: the MOD routes (next to the joystick, faders and NeoSlider they mostly route)
     // and the X/Y pad, which is a source for them
     const float pad = Theme::px(6.0f);
-    const float tabH = Theme::px(30.0f), tabW = Theme::px(110.0f);
-    static const char* const pages[2] = {"ROUTES", "XY PAD"};
-    for (int p = 0; p < 2; ++p) {
-        ImGui::SetCursorScreenPos(ImVec2(pad + static_cast<float>(p) * (tabW + Theme::px(4.0f)), pad));
-        ImGui::PushID(p);
-        if (widgets::button("page", pages[p], ImVec2(tabW, tabH), second.page == p)) second.page = p;
-        ImGui::PopID();
-    }
-    const ImVec2 body(pad, pad + tabH + Theme::px(4.0f));
+    drawScreenTabs(second, {"ROUTES", "XY PAD"});
+    const ImVec2 body(pad, pad + Theme::px(34.0f));
     const ImVec2 bodySize(size.x - 2.0f * pad, size.y - body.y - pad);
     if (second.page == 1)
         xyPadView.draw(ImVec2(body.x + Theme::px(6.0f), body.y + Theme::px(6.0f)), ImVec2(bodySize.x - Theme::px(12.0f), bodySize.y - Theme::px(12.0f)));
     else
         modView.draw(body, bodySize);
-    widgets::drawChoicePicker(ImVec2(0.0f, 0.0f), size);   // its lists open over it, not on the main screen
-    ImGui::End();
-    ImGui::Render();
-    widgets::touch::endFrame(second.context);
-    const ImGuiIO& io = ImGui::GetIO();
-    SDL_RenderSetScale(second.renderer, io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
-    const ImVec4 clear = ImGui::ColorConvertU32ToFloat4(Theme::background());
-    SDL_SetRenderDrawColor(second.renderer, static_cast<Uint8>(clear.x * 255.0f), static_cast<Uint8>(clear.y * 255.0f),
-                           static_cast<Uint8>(clear.z * 255.0f), 255);
-    SDL_RenderClear(second.renderer);
-    ImGui_ImplSDLRenderer2_RenderDrawData(ImGui::GetDrawData(), second.renderer);
-    if (shotSecond) {
-        shotSecond = false;
-        if (const char* home = std::getenv("HOME")) saveScreenshotTo(std::string(home) + "/twonk/screen.bmp", second.renderer);
+    endScreen(second);
+}
+
+void App::drawStrip()
+{
+    // every other frame, the ones the small panel leaves out
+    if (!strip.window || ++strip.frame % 2 != 1)
+        return;
+    const ImVec2 size = beginScreen(strip);
+    const float pad = Theme::px(6.0f), gap = Theme::px(4.0f), tabH = Theme::px(30.0f);
+    const int page = strip.page;
+    drawScreenTabs(strip, {"MIXER", "DRUMS", "ROUTES", "XY PAD"});
+    if (strip.page != page) prefs.set(Prefs::stripPage, std::to_string(strip.page));
+    // at the right end: the panel's light, and the picture the other way up (the touch goes with it)
+    float x = size.x - pad - Theme::px(80.0f);
+    bool flip = false;
+    ImGui::SetCursorScreenPos(ImVec2(x, pad));
+    if (widgets::button("flip", "FLIP", ImVec2(Theme::px(80.0f), tabH), false)) flip = true;
+    if (stripLight.present()) {
+        x -= Theme::px(110.0f) + gap;
+        ImGui::SetCursorScreenPos(ImVec2(x, pad));
+        const std::string label = "LIGHT " + std::to_string(stripLightShown) + "%";
+        if (widgets::button("light", label.c_str(), ImVec2(Theme::px(110.0f), tabH), false)) {
+            stripLightShown = stripLightShown <= 10 ? 100 : stripLightShown <= 25 ? 10 : stripLightShown <= 50 ? 25 : 50;
+            stripLight.set(stripLightShown);
+            prefs.set(Prefs::stripLight, std::to_string(stripLightShown));
+        }
     }
-    SDL_RenderPresent(second.renderer);
-    ImGui::SetCurrentContext(mainContext);
-    Theme::setScale(mainScale);
+    const ImVec2 body(pad, pad + tabH + gap);
+    const ImVec2 bodySize(size.x - 2.0f * pad, size.y - body.y - pad);
+    switch (strip.page) {
+    case 1: stripDrums.draw(body, bodySize); break;
+    case 2: stripRoutes.draw(body, bodySize); break;
+    case 3: stripPad.draw(body, bodySize); break;
+    default: stripMixer.draw(body, bodySize); break;
+    }
+    endScreen(strip);
+    if (flip) {
+        strip.turn.degrees = (strip.turn.degrees + 180) % 360;
+        prefs.set(Prefs::stripTurn, strip.turn.degrees >= 180 ? "270" : "90");
+    }
 }
 
 void App::handleEvent(const SDL_Event& event)
@@ -908,6 +1025,7 @@ void App::drawFrame()
         else if (shotTabBack >= 0) settingsView.setTab(shotTabBack);
     }
     drawSecondScreen();
+    drawStrip();
 }
 
 double App::secondsUntilHeard(double frame) const
@@ -2887,6 +3005,15 @@ void App::applyPrefs()
     SequencerView::pickerByName = prefs.get(Prefs::pickerSort) == "name";
     SequencerView::pickerPrefs = &prefs;
     useFont(prefs.get(Prefs::font));
+    if (strip.window) {
+        strip.page = std::clamp(std::atoi(prefs.get(Prefs::stripPage, "0").c_str()), 0, 3);
+        if ((prefs.get(Prefs::stripTurn) == "270") != (strip.turn.degrees >= 180)) strip.turn.degrees = (strip.turn.degrees + 180) % 360;
+        if (stripLight.open())
+            if (const std::string light = prefs.get(Prefs::stripLight); !light.empty()) {
+                stripLightShown = std::clamp(std::atoi(light.c_str()), 5, 100);
+                stripLight.set(stripLightShown);
+            }
+    }
     odyssey.choosePorts(prefs.get(Prefs::odysseyOut), prefs.get(Prefs::odysseyIn));
     migrateMidiDevices();
     if (network) network->loadPrefs();
@@ -3208,7 +3335,14 @@ void App::screenshotRequest(int frame)
     }
     std::remove((dir + "screenshot.request").c_str());
     if (view == "SMALL") {   // the second screen, as it is drawn next
-        shotSecond = second.window != nullptr;
+        if (second.window) second.shot = dir + "screen.bmp";
+        return;
+    }
+    if (view == "STRIP") {   // the strip, as its panel scans it (turned); "STRIP 1" shows a page first
+        if (strip.window) {
+            if (!word.empty()) strip.page = std::clamp(std::atoi(word.c_str()), 0, 3);
+            strip.shot = dir + "screen.bmp";
+        }
         return;
     }
     shotBack = menuBar.current().shownName();
@@ -3295,6 +3429,8 @@ int App::run()
         }
         drawFrame();
         if (!screenshot) screenshotRequest(frame);
+        if (screenshot && strip.window && frame + 3 == options.screenshotFrames)
+            strip.shot = options.screenshotPath + ".strip.bmp";   // drawn every other frame: in time for the last
         if (screenshot && frame + 1 >= options.screenshotFrames)
             return saveScreenshot() ? 0 : 1;
         SDL_RenderPresent(renderer);

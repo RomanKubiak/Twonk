@@ -83,10 +83,13 @@ put etc/rpi/swap.conf.d/90-twonk.conf /etc/rpi/swap.conf.d/90-twonk.conf
 put etc/udev/rules.d/90-twonk-ads1115.rules /etc/udev/rules.d/90-twonk-ads1115.rules
 # the 21" monitor's touch controller also shows up as a mouse that breaks multitouch: hidden
 put etc/udev/rules.d/90-twonk-touch.rules /etc/udev/rules.d/90-twonk-touch.rules
+# the 8.8" DSI strip's backlight, for its LIGHT button (the panel itself: brain/build.sh strip-on)
+put etc/udev/rules.d/90-twonk-backlight.rules /etc/udev/rules.d/90-twonk-backlight.rules
 run udevadm control --reload
 
 echo "== services"
 put etc/systemd/system/twonk.service /etc/systemd/system/twonk.service
+put etc/systemd/system/twonk.service.d/wait-hdmi.conf /etc/systemd/system/twonk.service.d/wait-hdmi.conf
 put etc/systemd/system/twonk-blemidi.service /etc/systemd/system/twonk-blemidi.service
 put etc/systemd/system/getty@tty1.service.d/autologin.conf /etc/systemd/system/getty@tty1.service.d/autologin.conf
 if [ -d "$HERE/opt/twonk-blemidi" ]; then

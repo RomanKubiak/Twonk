@@ -10,6 +10,9 @@
 #   ./build.sh install-service HOST   start the app at boot (twonk.service, restarts on crash)
 #   ./build.sh deploy-blemidi HOST    install the BLE MIDI peripheral bridge on the Pi
 #   ./build.sh install-mixer-console HOST   the mixer's serial console to the journal (crash reports)
+#   ./build.sh strip-on HOST       the 8.8" DSI strip: its driver from the next boot (connect the panel
+#                                  first: without it the brain boots with no picture on any screen)
+#   ./build.sh strip-off HOST      ... and off again
 #   ./build.sh clean               remove build/
 #   ./build.sh shell               interactive shell in the build container
 #   ./build.sh image               (re)build the container image only
@@ -56,7 +59,7 @@ case "${1:-release}" in
         host
         # dummy video driver + software renderer: no display needed
         # TWONK_IDCHECK=1 ./build.sh screenshot ...: ImGui ID conflicts reported on stderr
-        run -e SDL_VIDEODRIVER=dummy -e SDL_RENDER_DRIVER=software ${TWONK_IDCHECK:+-e TWONK_IDCHECK=1} ${TWONK_CHIP_SLOT:+-e TWONK_CHIP_SLOT=$TWONK_CHIP_SLOT} ${TWONK_ESQ_VIEW:+-e TWONK_ESQ_VIEW=$TWONK_ESQ_VIEW} ${TWONK_CTRLR_DEVICE:+-e TWONK_CTRLR_DEVICE=$TWONK_CTRLR_DEVICE} ${TWONK_CTRLR_PAGE:+-e TWONK_CTRLR_PAGE=$TWONK_CTRLR_PAGE} ${TWONK_CTRLR_TREE:+-e TWONK_CTRLR_TREE=1} ${TWONK_CTRLR_VARS:+-e TWONK_CTRLR_VARS=$TWONK_CTRLR_VARS} ${TWONK_LOOP_CASSETTE:+-e TWONK_LOOP_CASSETTE=1} ${TWONK_CTRLR_LOOK:+-e TWONK_CTRLR_LOOK=$TWONK_CTRLR_LOOK} ${TWONK_DRONE_SWARM:+-e TWONK_DRONE_SWARM=1} ${TWONK_SEQ_SCHALTWERK:+-e TWONK_SEQ_SCHALTWERK=1} ${TWONK_SCHALTWERK_MENU:+-e TWONK_SCHALTWERK_MENU=$TWONK_SCHALTWERK_MENU} ${TWONK_ACID_PROONE:+-e TWONK_ACID_PROONE=1} ${TWONK_ACID_MC202:+-e TWONK_ACID_MC202=1} ${TWONK_ACID_WASP:+-e TWONK_ACID_WASP=1} ${TWONK_ACID_PIF:+-e TWONK_ACID_PIF=1} ${TWONK_ACID_LAIKA:+-e TWONK_ACID_LAIKA=1} ${TWONK_PIF_SEQ:+-e TWONK_PIF_SEQ=1} ${TWONK_PROONE_SEQ:+-e TWONK_PROONE_SEQ=1} ${TWONK_WASP_SEQ:+-e TWONK_WASP_SEQ=1} ${TWONK_DRONE_PARTIALS:+-e TWONK_DRONE_PARTIALS=1} ${TWONK_PARTIALS_DEMO:+-e TWONK_PARTIALS_DEMO=1} ${TWONK_ROUTING_MIDI:+-e TWONK_ROUTING_MIDI=1} ${TWONK_ROUTING_MONITOR:+-e TWONK_ROUTING_MONITOR=1} ${TWONK_DRUM_TABS:+-e TWONK_DRUM_TABS=$TWONK_DRUM_TABS} ${TWONK_KEY_NAMES:+-e TWONK_KEY_NAMES=1} "$IMAGE" \
+        run -e SDL_VIDEODRIVER=dummy -e SDL_RENDER_DRIVER=software ${TWONK_IDCHECK:+-e TWONK_IDCHECK=1} ${TWONK_CHIP_SLOT:+-e TWONK_CHIP_SLOT=$TWONK_CHIP_SLOT} ${TWONK_ESQ_VIEW:+-e TWONK_ESQ_VIEW=$TWONK_ESQ_VIEW} ${TWONK_CTRLR_DEVICE:+-e TWONK_CTRLR_DEVICE=$TWONK_CTRLR_DEVICE} ${TWONK_CTRLR_PAGE:+-e TWONK_CTRLR_PAGE=$TWONK_CTRLR_PAGE} ${TWONK_CTRLR_TREE:+-e TWONK_CTRLR_TREE=1} ${TWONK_CTRLR_VARS:+-e TWONK_CTRLR_VARS=$TWONK_CTRLR_VARS} ${TWONK_LOOP_CASSETTE:+-e TWONK_LOOP_CASSETTE=1} ${TWONK_CTRLR_LOOK:+-e TWONK_CTRLR_LOOK=$TWONK_CTRLR_LOOK} ${TWONK_DRONE_SWARM:+-e TWONK_DRONE_SWARM=1} ${TWONK_SEQ_SCHALTWERK:+-e TWONK_SEQ_SCHALTWERK=1} ${TWONK_SCHALTWERK_MENU:+-e TWONK_SCHALTWERK_MENU=$TWONK_SCHALTWERK_MENU} ${TWONK_ACID_PROONE:+-e TWONK_ACID_PROONE=1} ${TWONK_ACID_MC202:+-e TWONK_ACID_MC202=1} ${TWONK_ACID_WASP:+-e TWONK_ACID_WASP=1} ${TWONK_ACID_PIF:+-e TWONK_ACID_PIF=1} ${TWONK_ACID_LAIKA:+-e TWONK_ACID_LAIKA=1} ${TWONK_PIF_SEQ:+-e TWONK_PIF_SEQ=1} ${TWONK_PROONE_SEQ:+-e TWONK_PROONE_SEQ=1} ${TWONK_WASP_SEQ:+-e TWONK_WASP_SEQ=1} ${TWONK_DRONE_PARTIALS:+-e TWONK_DRONE_PARTIALS=1} ${TWONK_PARTIALS_DEMO:+-e TWONK_PARTIALS_DEMO=1} ${TWONK_ROUTING_MIDI:+-e TWONK_ROUTING_MIDI=1} ${TWONK_ROUTING_MONITOR:+-e TWONK_ROUTING_MONITOR=1} ${TWONK_DRUM_TABS:+-e TWONK_DRUM_TABS=$TWONK_DRUM_TABS} ${TWONK_KEY_NAMES:+-e TWONK_KEY_NAMES=1} ${TWONK_STRIP:+-e TWONK_STRIP=$TWONK_STRIP} "$IMAGE" \
             build/host/twonk --screenshot build/screenshot.bmp "$@"
         if command -v convert >/dev/null; then
             convert build/screenshot.bmp build/screenshot.png && echo "build/screenshot.png"
@@ -108,6 +111,29 @@ case "${1:-release}" in
         scp twonk.service "$host":/tmp/
         ssh "$host" 'sudo install -m 644 /tmp/twonk.service /etc/systemd/system/ && sudo systemctl daemon-reload \
             && pkill -x twonk; sudo systemctl enable --now twonk && systemctl --no-pager status twonk | head -5'
+        ;;
+    strip-on|strip-off)
+        mode=$1
+        host=${2:?usage: $0 $mode user@host}
+        scp os/etc/udev/rules.d/90-twonk-backlight.rules "$host":/tmp/
+        ssh "$host" "MODE=$mode sh -s" <<'REMOTE'
+set -e
+cfg=/boot/firmware/config.txt
+line=dtoverlay=vc4-kms-dsi-waveshare-panel,8_8_inch
+sudo install -m 644 /tmp/90-twonk-backlight.rules /etc/udev/rules.d/ && sudo udevadm control --reload
+if [ "$MODE" = strip-on ]; then
+    [ -f /boot/firmware/overlays/vc4-kms-dsi-waveshare-panel.dtbo ] || { echo "no such overlay in this kernel package" >&2; exit 1; }
+    if grep -qxF "$line" "$cfg"; then echo "already on"; exit 0; fi
+    sudo cp "$cfg" "$cfg.before-strip"
+    printf '[all]\n%s\n' "$line" | sudo tee -a "$cfg" > /dev/null
+    echo "on from the next boot. Power off, connect the panel to the DISPLAY (DSI) port, power on."
+    echo "With this on and no panel connected, no screen gets a picture: undo with strip-off over SSH."
+else
+    sudo sed -i "\|^$line\$|d" "$cfg"
+    echo "off from the next boot"
+fi
+sync
+REMOTE
         ;;
     install-mixer-console)
         host=${2:?usage: $0 install-mixer-console user@host}

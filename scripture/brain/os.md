@@ -35,6 +35,7 @@ server as `twonk-os-20261114/15.tar.gz`.)
 | Device | Path / address | Used by | Notes |
 |---|---|---|---|
 | Touch panel QDtech MPI5001 (5", 800×480 HDMI) | HDMI-A-1; touch `/dev/input/event0` | the app (SDL KMS/DRM, finger events) | mode forced in `cmdline.txt`: `video=HDMI-A-1:800x480M@60`. No software backlight: no `/sys/class/backlight`, DDC/CI not implemented by the panel |
+| Waveshare 8.8" DSI LCD (480×1920, Goodix touch) | DSI-1 (the DISPLAY port) | the app's strip: see [screens.md](screens.md) | off until `brain/build.sh strip-on HOST`; backlight in `/sys/class/backlight`, opened to the `video` group by `90-twonk-backlight.rules` |
 | Audio: Burr-Brown/TI PCM2902 "USB Audio CODEC" | ALSA card `CODEC` (number varies) | engine output and input | ALSA's default (`/etc/asound.conf`) points at it by name. The engine opens "default" by that name only: with no device given, miniaudio would quietly try `hw:0,0`, and card 0 is whatever enumerated first (on 2026-12-13 the mixer, on a port of its own, which the engine then took from MixerLink). When "default" does not open (no CODEC plugged in), the engine takes the first card that opens, never the mixer's: the US-16x08 |
 | odyssey synth board (RP2350) | USB `cafe:4005`; ALSA seq client `odyssey synth` | `OdysseyLink`: notes, SysEx params, telemetry on ch 16 | flashed with `picotool` (`odyssey/flash.sh`) |
 | Teensy (sound engine) | USB `16c0:0489` "Teensy MIDI" | MIDI | was not enumerating at the time of the backup |

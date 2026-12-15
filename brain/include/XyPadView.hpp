@@ -13,7 +13,8 @@ class XyPad;
 /// SYNC, BARS and CLEAR. Route "xypad.x", "xypad.y" and "xypad.touch" on the ROUTES page.
 class XyPadView : public View {
 public:
-    XyPadView(XyPad& pad, Parameters& params);
+    /// @brief Construct over the pad; @p source tells its finger from the other screens' (see XyPad::finger).
+    XyPadView(XyPad& pad, Parameters& params, int source = 0);
     const char* name() const override { return "XY PAD"; }
     void draw(ImVec2 pos, ImVec2 size) override;
 
@@ -23,4 +24,5 @@ private:
 
     XyPad& pad;
     Parameters& params;
+    int source;   ///< whose finger this view's is
 };

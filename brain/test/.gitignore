@@ -61,3 +61,4 @@ drive_test
 plate_test
 sections_empty.o
 test_inserts_cell
+test_screens

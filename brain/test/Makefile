@@ -8,7 +8,7 @@ CXXFLAGS ?= -O1 -g -std=c++17 -Wall -Wextra -Werror
 SAN       = -fsanitize=address,undefined
 INC       = -I../include -I../../eyes/video/include -I../../limbs/odyssey/include -I.
 
-test: test_blast test_rack test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip test_ctrlr test_vacmod test_transport test_mixer test_mod test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive test_schaltwerk test_2k2m test_spring test_hive test_alienator test_mididecode test_videofx test_cell test_cellui test_cellrack test_alienator_cell test_vacmod_cell test_2k2m_cell test_spring_cell test_bbd test_inserts_cell
+test: test_blast test_rack test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip test_ctrlr test_vacmod test_transport test_mixer test_mod test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive test_schaltwerk test_2k2m test_spring test_hive test_alienator test_mididecode test_videofx test_cell test_cellui test_cellrack test_alienator_cell test_vacmod_cell test_2k2m_cell test_spring_cell test_bbd test_inserts_cell test_screens
 	./test_blast
 	./test_rack
 	./test_synth
@@ -17,6 +17,7 @@ test: test_blast test_rack test_synth test_seq test_session test_presets test_li
 	ASAN_OPTIONS=detect_leaks=0 ./test_videofx
 	ASAN_OPTIONS=detect_leaks=0 ./test_presets
 	./test_linkwatch
+	./test_screens
 	./test_effects
 	./test_modmatrix
 	./test_looper
@@ -155,6 +156,8 @@ test_cellrack: test_cellrack.cpp $(CELLRACK_SRC) ../include/CellMidi.hpp ../incl
 	    && cp ladder_test cells/ladder && cp eq_test cells/eq && cp comp_test cells/comp && cp drive_test cells/drive && cp plate_test cells/plate
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) $(CELLUI_INC) -o $@ test_cellrack.cpp $(CELLRACK_SRC) lua.a -lpthread
 
+test_screens: test_screens.cpp ../include/Screens.hpp ../include/Backlight.hpp
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_screens.cpp
 test_linkwatch: test_linkwatch.cpp ../include/LinkWatch.hpp
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_linkwatch.cpp
 test_schaltwerk: test_schaltwerk.cpp ../src/Schaltwerk.cpp ../src/Seq1601.cpp ../include/Schaltwerk.hpp
@@ -257,7 +260,7 @@ test_ctrlr: test_ctrlr.cpp ../libctrlr/src/ctrlr.cpp ../libctrlr/include/ctrlr/c
 
 clean:
 	rm -rf cells
-	rm -f test_cell test_cellui test_cellrack stardust_lpd_test sections.o alienator_test sections_al.o test_alienator_cell vacmod_test sections_vm.o test_vacmod_cell tube2k2m_test sections_tb.o test_2k2m_cell spring_test sections_sp.o bbd_test sections_bb.o test_spring_cell test_bbd test_inserts_cell $(INSERT_CELLS) sections_empty.o test_blast test_rack test_mididecode test_net test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive bench_additive test_schaltwerk test_spring test_hive test_mod test_mixer test_transport open303.a open303obj/*.o test_vacmod test_ctrlr lua.a luaobj/*.o test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip chipemu.a chipobj/*.o
+	rm -f test_screens test_cell test_cellui test_cellrack stardust_lpd_test sections.o alienator_test sections_al.o test_alienator_cell vacmod_test sections_vm.o test_vacmod_cell tube2k2m_test sections_tb.o test_2k2m_cell spring_test sections_sp.o bbd_test sections_bb.o test_spring_cell test_bbd test_inserts_cell $(INSERT_CELLS) sections_empty.o test_blast test_rack test_mididecode test_net test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive bench_additive test_schaltwerk test_spring test_hive test_mod test_mixer test_transport open303.a open303obj/*.o test_vacmod test_ctrlr lua.a luaobj/*.o test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip chipemu.a chipobj/*.o
 
 .PHONY: test clean
 

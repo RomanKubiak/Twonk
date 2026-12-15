@@ -11,9 +11,10 @@
 #include <cstdio>
 #include <string>
 
-XyPadView::XyPadView(XyPad& pad, Parameters& params)
+XyPadView::XyPadView(XyPad& pad, Parameters& params, int source)
     : pad(pad)
     , params(params)
+    , source(source)
 {
 }
 
@@ -89,9 +90,9 @@ void XyPadView::drawPad(ImVec2 pos, float side)
     ImGui::InvisibleButton("pad", ImVec2(side, side));
     if (ImGui::IsItemActive()) {
         const ImVec2 m = ImGui::GetIO().MousePos;
-        pad.finger(true, (m.x - pos.x) / side, 1.0f - (m.y - pos.y) / side);
-    } else if (pad.fingerDown() && pad.fingerSource() == 0) {
-        pad.finger(false);
+        pad.finger(true, (m.x - pos.x) / side, 1.0f - (m.y - pos.y) / side, source);
+    } else if (pad.fingerDown() && pad.fingerSource() == source) {
+        pad.finger(false, 0.0f, 0.0f, source);
     }
 }
 

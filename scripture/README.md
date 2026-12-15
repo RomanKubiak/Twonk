@@ -17,9 +17,10 @@ reference to [api/](api/) (not kept in git).
 - [brain/mixer/usbaudio.md](brain/mixer/usbaudio.md)
 - [brain/os.md](brain/os.md)
 - [brain/samples/osdk.md](brain/samples/osdk.md)
+- [brain/screens.md](brain/screens.md) — the main screen, the small panel and the 8.8" DSI strip
 - [brain/sd.md](brain/sd.md)
-- [brain/cells.md](brain/cells.md) � plugins as processes of their own (memfd, futex, pidfd)
-- [brain/cells/stardust_lpd.md](brain/cells/stardust_lpd.md) � the STARDUST insert
+- [brain/cells.md](brain/cells.md) — plugins as processes of their own (memfd, futex, pidfd)
+- [brain/cells/stardust_lpd.md](brain/cells/stardust_lpd.md) — the STARDUST insert
 - [brain/tools/ble-midi.md](brain/tools/ble-midi.md)
 
 ## eyes/ — video
