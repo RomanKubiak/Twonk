@@ -189,10 +189,17 @@ void setUpCodecs()
     diag::scan(400000);
     diag::scan(100000);   // a marginal bus (weak pull-ups, long wires) works here and not at 400
     diag::muxes();
-    boards = aic.begin();   // finds the boards, the lowest address the first
+    // the library asks each address once and believes a glitch: again until it finds what answers
+    const int real = __builtin_popcount(diag::muxesNow());
+    for (int i = 0; i < 10; ++i)
+        if ((boards = aic.begin()) == real) break;   // the boards, the lowest address the first
+    if (boards != real) {
+        Serial.printf("setup: the library finds %d board(s), %d answer reliably\n", boards, real);
+        boards = std::min(boards, real);
+    }
     diag::giveBack(aic);
     aic.inputMode(AIC_DIFF);   // differential for single-ended sources too: the board notes say so
-    aic.enable();              // always true: what came of it is read back below
+    if (boards > 0) aic.enable();   // always true: what came of it is read back below
     aic.volume(1.0f, CH_BOTH, AIC_ALL_CODECS);   // enable() leaves the DACs muted; levels are the mixer's
     aic.adcHPF(10);                               // DC out of the inputs (10 Hz)
     for (int ch = 0; ch < gmix::analogCount; ++ch) applyPga(ch);
@@ -354,20 +361,30 @@ void setup()
     Serial.println("setup: send ? for the debug commands");
 }
 
-/// @brief The serial port's commands, a line each ("levels", "t3"; the first letter is enough).
+/// @brief The serial port's commands, a line each: the whole word or its first letter, "t3" for a
+///        tone. Anything else is passed over in silence: a terminal in echo mode (Linux opens a
+///        port so) sends back every line printed here.
 void command(const char* line)
 {
-    const char what = static_cast<char>(tolower(line[0]));
-    const char* digits = line;
-    while (*digits && !isdigit(static_cast<unsigned char>(*digits))) ++digits;
-    const int number = atoi(digits);
+    int number = 0;
+    char what = 0;
+    for (const char* word : {"scan", "codecs", "levels", "reset", "quiet", "?"})
+        if (strcasecmp(line, word) == 0 || (tolower(line[0]) == word[0] && line[1] == 0)) what = word[0];
+    if (tolower(line[0]) == 't' && isdigit(static_cast<unsigned char>(line[1])) && std::strlen(line) <= 3) {
+        what = 't';
+        number = atoi(line + 1);
+    }
+    if (!what) return;
     Serial.printf("> %s\n", line);
     switch (what) {
         case 's':   // the bus, the boards: the audio goes on
+            Wire.end();
+            diag::lines();
+            Wire.begin();
             diag::scan(400000);
             diag::scan(100000);
             diag::muxes();
-            diag::giveBack(aic);
+            diag::giveBack(aic);   // (a line that is down has the boards reset to test it: r sets them up)
             break;
         case 'c': codecsOk = diag::registers(aic, std::min(boards * 4, codecs), true); break;
         case 'l': levels.start(); break;   // printed by loop() when a second is gathered
@@ -398,22 +415,28 @@ void serialPort()
 {
     static char line[24];
     static std::size_t length = 0;
+    static bool tooLong = false;
     static elapsedMillis sinceByte;
     while (Serial.available()) {
         const int b = Serial.read();
         sinceByte = 0;
         if (b == '\n' || b == '\r') {
             line[length] = 0;
-            if (length) command(line);
+            if (length && !tooLong) command(line);
             length = 0;
-        } else if (b >= ' ' && b < 127 && length + 1 < sizeof line) {
+            tooLong = false;
+        } else if (length + 1 >= sizeof line) {
+            tooLong = true;   // no command: passed over to its end
+            line[0] = ' ';
+        } else if (b >= ' ' && b < 127) {
             line[length++] = static_cast<char>(b);
         }
     }
     if (length && sinceByte > 500) {   // a terminal that sends no line end
         line[length] = 0;
         length = 0;
-        command(line);
+        if (!tooLong) command(line);
+        tooLong = false;
     }
     static elapsedMillis sinceStart;
     static bool gathering = false;

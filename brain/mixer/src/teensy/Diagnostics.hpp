@@ -43,16 +43,67 @@ inline unsigned muxesNow()
     return bits;
 }
 
-/// @brief The bus's idle levels, before Wire takes the pins: the boards' 3.3k pull-ups win over
-///        the Teensy's own 100k pull-down, so a low line has no pull-up or is held down.
+/// @brief The voltage the Teensy's 22k pull-up lifts @p pin to.
+inline float liftedTo(int pin)
+{
+    pinMode(pin, INPUT_PULLUP);
+    delay(2);
+    analogReadResolution(12);
+    return static_cast<float>(analogRead(pin)) * 3.3f / 4095.0f;
+}
+
+/// @brief One I2C line at rest, as a voltage against the Teensy's own 100k pull-down, and how
+///        long it takes to rise after it is let go.
+inline void line(const char* name, int pin)
+{
+    pinMode(pin, INPUT_PULLDOWN);
+    delay(1);
+    analogReadResolution(12);
+    float low = 4.0f, high = 0.0f;
+    for (int i = 0; i < 200; ++i) {
+        const float v = static_cast<float>(analogRead(pin)) * 3.3f / 4095.0f;
+        low = std::min(low, v);
+        high = std::max(high, v);
+    }
+    pinMode(pin, OUTPUT_OPENDRAIN);
+    digitalWriteFast(pin, LOW);
+    delayMicroseconds(20);
+    noInterrupts();
+    const std::uint32_t from = ARM_DWT_CYCCNT;
+    digitalWriteFast(pin, HIGH);   // let go
+    while (!digitalReadFast(pin) && ARM_DWT_CYCCNT - from < F_CPU_ACTUAL / 20000u) {}
+    const std::uint32_t took = ARM_DWT_CYCCNT - from;
+    interrupts();
+    const bool rose = digitalReadFast(pin);
+    pinMode(pin, INPUT);
+    const double ns = static_cast<double>(took) * 1e9 / static_cast<double>(F_CPU_ACTUAL);
+    Serial.printf("i2c lines: %s (pin %d) rests at %.2f - %.2f V, ", name, pin, static_cast<double>(low), static_cast<double>(high));
+    if (rose) Serial.printf("rises in %.0f ns", ns);
+    else Serial.print("does not rise in 50 us");
+    Serial.println(low > 3.0f ? ": pulled up, as with a powered board" : (high < 0.5f ? ": NOT PULLED UP" : ": WEAK or disturbed"));
+    if (low > 3.0f) return;
+    // open, or held? The Teensy's own 22k pull-up lifts an open line all the way, and one that is
+    // held or shorted to ground hardly at all; a chip that holds it lets go in reset
+    const float up = liftedTo(pin);
+    digitalWriteFast(resetPin, LOW);
+    const float reset = liftedTo(pin);
+    digitalWriteFast(resetPin, HIGH);
+    delay(5);
+    pinMode(pin, INPUT);
+    Serial.printf("i2c lines: %s with the Teensy's own pull-up: %.2f V, and with the boards in reset: %.2f V: %s\n", name, static_cast<double>(up),
+                  static_cast<double>(reset),
+                  up > 3.0f ? "OPEN - the pin reaches no pull-up: a bad contact or joint, or R8 / R10 missing"
+                            : (reset > 3.0f ? "HELD LOW by a chip on a board (it lets go in reset)"
+                                            : "HELD LOW - a short to ground, or a chip without power (or this pin of the Teensy)"));
+}
+
+/// @brief Both lines. Takes the pins from Wire: begin it again after.
 inline void lines()
 {
-    pinMode(sdaPin, INPUT_PULLDOWN);
-    pinMode(sclPin, INPUT_PULLDOWN);
-    delayMicroseconds(200);
-    const bool sda = digitalReadFast(sdaPin), scl = digitalReadFast(sclPin);
-    Serial.printf("i2c lines: SDA (18) %s, SCL (19) %s%s\n", sda ? "high" : "LOW", scl ? "high" : "LOW",
-                  sda && scl ? "" : " - no pull-ups (no board powered or plugged in), or the line is held down");
+    pinMode(resetPin, OUTPUT);
+    digitalWriteFast(resetPin, HIGH);
+    line("SDA", sdaPin);
+    line("SCL", sclPin);
 }
 
 /// @brief Pulse the boards' reset (pin 22), and say whether it reaches them: a mux held in reset
@@ -84,14 +135,20 @@ inline void scan(std::uint32_t hz)
 {
     Wire.setClock(hz);
     Serial.printf("i2c scan at %lu kHz:", static_cast<unsigned long>(hz / 1000));
-    int found = 0;
+    int found = 0, glitches = 0;
     for (std::uint8_t a = 1; a < 127; ++a) {
         if (answers(a, 2) == 0) continue;
         const int got = answers(a, tries);
-        Serial.printf(" 0x%02X %d/%d%s", a, got, tries, got == tries ? "" : (got <= 2 ? " (a glitch, no device)" : " (UNRELIABLE)"));
+        if (got <= tries / 10) {
+            ++glitches;
+            continue;
+        }
+        Serial.printf(" 0x%02X %d/%d%s", a, got, tries, got == tries ? "" : " (UNRELIABLE)");
         ++found;
     }
-    Serial.println(found ? "" : " nothing answers");
+    if (!found) Serial.print(" nothing answers");
+    if (glitches) Serial.printf(", %d addresses answered once by chance: SDA is disturbed", glitches);
+    Serial.println();
     Wire.setClock(400000);
 }
 

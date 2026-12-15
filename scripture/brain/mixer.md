@@ -86,9 +86,9 @@ At power-on, in order:
 | Line | Says |
 |---|---|
 | `setup: twonk mixer, built ...` | the firmware's build, the Teensy, its temperature; then why it started |
-| `i2c lines:` | SDA and SCL at rest. LOW: no pull-ups (no board there, or no power), or a chip holds the line |
+| `i2c lines:` | the voltage SDA and SCL rest at, and how fast they rise. A powered board pulls them to about 3.2 V; near 0 V: no board in contact, no power on it, or a chip holding the line - a second line then says which: OPEN (a bad contact or joint, no pull-up) or HELD LOW (a short, or a chip) |
 | `reset: mux 0x71 answers before, silent while held, answers after` | the reset line (pin 22) reaches that board. ANSWERS while held: it does not |
-| `i2c scan at 400 kHz: 0x71 20/20` | who answers, and how often of 20. A device answers every time; 1 or 2 are a glitch. Again at 100 kHz: a bus that only works there is marginal |
+| `i2c scan at 400 kHz: 0x71 20/20` | who answers, and how often of 20. A device answers every time; answers by chance are only counted, and mean SDA is disturbed. Again at 100 kHz: a bus that only works there is marginal |
 | `board 0x71 (A2 A1 A0 = 0 0 1): mux 20/20, codec 1 ok, ...` | each board, and each of its codecs through the mux. 0x70 and 0x71 always have a line |
 | `codec 1 (ch 1- 2): TDM offset 1, ADC L on ...` | each codec's registers read back after the set-up |
 | `setup: ok - 1 board(s), 4 of 4 codecs up` | ok only when every codec holds what it was given |
@@ -101,14 +101,15 @@ codecs. A board that stops answering, or starts, gets a line of its own.
 
 | Command | Does |
 |---|---|
-| `scan` | the bus and the boards again; the audio goes on |
+| `scan` | the I2C lines, the bus and the boards again; the audio goes on |
 | `codecs` | every codec's registers |
 | `levels` | a second of each analogue input as the TDM link delivers it: peak, rms, DC. STILL: the slot never changes, so no codec converts there (a working one always has a little noise) |
 | `t3` | a 440 Hz tone at -20 dBFS on analogue output 3 for 3 s instead of what it plays, and the inputs' levels meanwhile: with a cable from an output to an input, the whole path |
 | `reset` | resets the boards and sets them up again, for a board plugged in or changed; the outputs drop out meanwhile |
 | `quiet` | the status line off, and on again |
 
-The first letter is enough; `?` lists them.
+The first letter is enough; `?` lists them. Any other line is passed over: Linux opens a serial
+port with its echo on, and the mixer's own lines come back to it.
 
 **One board found with two plugged in:** the same address on both (they answer as one, and nothing
 on the bus tells them apart), an address jumper left open, or no power or a wrongly fitted mux on
