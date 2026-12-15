@@ -113,7 +113,7 @@ bool CellCatalog::parse(const std::string& text, Entry& e, std::string& error)
         e.rawIn = midi.value("rawIn", 0u);
         e.rawOut = midi.value("rawOut", 0u);
         e.devices = midi.value("devices", false);
-        e.params = static_cast<unsigned>(j.value("params", nlohmann::json::array()).size());
+        e.params = static_cast<unsigned>(static_cast<unsigned>(j.value("params", nlohmann::json::array()).size())) + j.value("controls", 0u);   // an instrument's are its panel's
         e.meters = static_cast<unsigned>(j.value("meters", nlohmann::json::array()).size());
         if (e.name.empty()) {
             error = "no name";

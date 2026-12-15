@@ -1,7 +1,7 @@
 # Cells: plugins as processes of their own
 
 A cell is a plugin that runs as its own process next to the core: one effect in one insert
-slot. Cell effects are in the insert list with the others; each slot that has one gets a cell of
+slot, or one of the ACID page's synths (see Instruments, below). Cell effects are in the insert list with the others; each slot that has one gets a cell of
 its own, started when the effect is picked and stopped when it is changed or cleared, so no more
 cells run than slots use (none before the first is inserted; at most `CellRack::maxCells`, 32).
 The core gives a cell audio, parameter values and MIDI through shared memory, and restarts it
@@ -159,6 +159,47 @@ catching up, since the old blocks' time has passed. The core writes a slot again
 cell has moved on from it (`busy`). The first block after a new block length goes straight
 through once; `restartPipe` does the same and clears the cell's state (`laneReset`).
 
+## Instruments (ABI 10)
+
+Four of the ACID page's synths are cells too: [proone](cells/proone.md), [wasp](cells/wasp.md),
+[pif](cells/pif.md) and [laika](cells/laika.md). They sit in no insert slot: each has its mixer track, its panel on
+the ACID page and its MIDI OUT destination, as it had when it ran inside the core.
+
+| Part | Where |
+|---|---|
+| The core's stand-ins: `InstrumentCell`, `SynthCell<S>`, `ProOneCell` | [brain/include/SynthCell.hpp](../../brain/include/SynthCell.hpp), [brain/src/SynthCell.cpp](../../brain/src/SynthCell.cpp) |
+| The cell's side: a synth class run from the panel block | [brain/cells/runtime/Instrument.hpp](../../brain/cells/runtime/Instrument.hpp) |
+| Which control and state is which, for both | [brain/include/cell/Instrument.hpp](../../brain/include/cell/Instrument.hpp) |
+| The test: each cell against the same synth run in the test, sample for sample | [brain/test/test_synth_cell.cpp](../../brain/test/test_synth_cell.cpp) (`make test_synth_cell`) |
+
+- **A stand-in, not a new interface.** `SynthCell<Wasp>` has the calls the `Wasp` class has
+  (`set`, `on`, `noteOn`, `sqStepShown`...), so the parameters (`wasp.1.*`), the panels, the MIDI
+  and the sessions are as they were. The synth's class is unchanged; only the cell runs it. The
+  core still links it, for the table of its controls (`spec`).
+- **The panel block.** A slot's cell has at most 64 values; these synths have 100 to 160 with their
+  step sequencers. `cell::Panel` carries 256 controls to the cell and 64 states back (the gate, the
+  sequencer's step, the LFO's light, the Pro-One's memory). The core's audio thread writes every
+  control before each block, so nothing is queued and a restarted cell has them all with its first
+  block. Buttons (the sequencer's RESET, STEP, JUMP) travel as counts, so none is lost.
+- **In parallel.** The engine sends the block to every instrument at its start
+  (`CellHost::beginBlock`), renders the rest, and takes their sound with the other synths
+  (`endBlock`, same deadline as the inserts). They render on other cores meanwhile, where the core used to
+  render them one after another on its audio thread.
+- **Late or down: silent.** There is no dry signal for a synth. A missed block is silence, counted
+  as MISSED in CONFIG > CELLS, which lists them as "ACID wasp" and so on, with the slots' cells.
+  1 BLOCK DELAY works for them too.
+- **Started when on.** The process starts with the synth's power switch and is stopped 3 s after it
+  is off and its release has died away. Keys pressed in the first moments, before it is up, are
+  not heard.
+- **Notes** go from any thread into a queue in the stand-in; the audio thread, the MIDI ring's one
+  writer, moves them into it with each block.
+- **The Pro-One's memory.** What the cell records comes back in its states and into the session's
+  parameters; the stand-in keeps a copy in the controls, so a cell that crashed starts with it.
+
+A new one: a class with the calls `InstrumentProcessor` uses, a `cells/<name>/main.cpp` like the
+Wasp's, a `twonk_cell` line, a `SynthCell` member in the engine with its `begin` and `end`, and
+`CellRack::addInstrument` in App.
+
 ## Parameters, texts, meters, MIDI
 
 - **Parameters.** The core writes a value, marks it in `paramSet`, then stores the generation;
@@ -208,6 +249,7 @@ Besides its parameters and meters, a cell's descriptor says (ABI 7, `cell::Descr
 | `channelsIn`, `channelsOut`, `pairsIn`, `pairsOut` | `cell::setAudio(d, in, out, pairsIn, pairsOut)` | The audio it takes and makes, and how many of those channels are stereo pairs (channels 0+1, 2+3...) |
 | `midiIn`, `midiOut` | `cell::setMidi(d, in, out)` | The MIDI kinds it takes and sends through its rings, as bits: `cell::midiNote`, `midiPolyPressure`, `midiControl`, `midiProgram`, `midiChannelPressure`, `midiPitchBend`, `midiClock`, `midiSysex`, or `midiAll` |
 | `rawMidiIn`, `rawMidiOut` | `cell::requestRawMidi(d, in, out)` | Raw MIDI devices it wants as byte streams, up to 4 each way (see Raw MIDI devices, below) |
+| `controls` | `cell::describeInstrument<S>` | An instrument's controls in the panel block (ABI 10); the core refuses a program with another number than its own |
 | `wantsDevices` | `cell::wantDevices(d)` | It wants the list of MIDI devices, in and out |
 
 A cell that names no category is listed under one made from the rest (`cell::deducedCategory`,

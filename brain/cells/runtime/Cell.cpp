@@ -176,6 +176,8 @@ void serve(Shared& shm, const Descriptor& d, int index, Processor& p, int priori
         io.rawIn = shm.rawIn;
         io.rawOut = shm.rawOut;
         io.devices = &shm.devices;
+        io.controls = shm.panel.control;
+        io.states = shm.panel.state;
         p.process(io);
 
         // meters: start again from rest when the core has taken them
@@ -344,6 +346,7 @@ void printDescriptor(const Descriptor& d, std::FILE* to)
                  d.channelsOut, d.pairsIn, d.pairsOut);
     std::fprintf(to, ",\"midi\":{\"in\":%u,\"out\":%u,\"rawIn\":%u,\"rawOut\":%u,\"devices\":%s}", d.midiIn, d.midiOut, d.rawMidiIn,
                  d.rawMidiOut, d.wantsDevices ? "true" : "false");
+    std::fprintf(to, ",\"controls\":%u", d.controls);
     std::fprintf(to, ",\"params\":[");
     for (std::uint32_t i = 0; i < d.paramCount; ++i) {
         std::fprintf(to, "%s{\"id\":", i ? "," : "");

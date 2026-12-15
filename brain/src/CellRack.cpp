@@ -3,6 +3,7 @@
 #include "Effects.hpp"
 #include "Parameters.hpp"
 #include "Realtime.hpp"
+#include "SynthCell.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -16,9 +17,6 @@
 
 namespace {
 
-/// @brief Just under the audio callback (80): the cells run while it does its other work, and
-///        above the input callback (75), which may run a slot too.
-constexpr int cellPriority = realtime::audioPriority - 2;
 constexpr auto stopGrace = std::chrono::seconds(1);   ///< A stopped cell's host lives this long more.
 
 /// @brief The insert types that are cells: the program, and the key in their values' ids.
@@ -127,7 +125,7 @@ void CellRack::attach(const SlotInfo& s, int type)
     c.uiHost = std::make_unique<Host>();
     c.uiHost->rack = this;
     c.uiHost->cell = &c;
-    c.host = std::make_unique<CellHost>(c.program + " " + s.prefix, c.path, cellPriority);
+    c.host = std::make_unique<CellHost>(c.program + " " + s.prefix, c.path, realtime::cellPriority);
     c.host->setSynchronous(!pipelined(c.program));
     bySlot[static_cast<std::size_t>(s.slot)].store(c.host.get(), std::memory_order_release);
 }
@@ -210,6 +208,7 @@ void CellRack::bind(int slot, Cell& c)
 void CellRack::poll(unsigned int engineRate)
 {
     this->engineRate.store(static_cast<double>(engineRate), std::memory_order_relaxed);
+    for (InstrumentCell* i : instruments) i->poll(engineRate);
     for (const SlotInfo& s : slots) {
         const int type = s.type->retired() ? fx::none : s.type->intValue();
         const auto it = cells.find(s.slot);
@@ -373,12 +372,27 @@ std::vector<CellRack::Status> CellRack::status() const
         s.event = c.host->lastEvent();
         out.push_back(std::move(s));
     }
+    for (const InstrumentCell* i : instruments) {
+        const CellHost* host = i->cell();
+        if (!host) continue;
+        Status s;
+        s.slot = i->slot();
+        s.program = i->program();
+        s.live = host->live();
+        s.pid = host->pid();
+        s.restarts = host->restarts();
+        s.late = host->lateBlocks();
+        s.synchronous = host->isSynchronous();
+        s.event = host->lastEvent();
+        out.push_back(std::move(s));
+    }
     return out;
 }
 
 void CellRack::restartAll()
 {
     for (auto& [slot, c] : cells) c.host->restart();
+    for (InstrumentCell* i : instruments) i->restart();
 }
 
 void CellRack::setPipelined(const std::string& program, bool on)
@@ -387,6 +401,8 @@ void CellRack::setPipelined(const std::string& program, bool on)
     else pipelinedPrograms.erase(program);
     for (auto& [slot, c] : cells)
         if (c.program == program) c.host->setSynchronous(!on);
+    for (InstrumentCell* i : instruments)
+        if (i->program() == program) i->setPipelined(on);
 }
 
 std::string CellRack::pipelinedList() const
@@ -406,6 +422,7 @@ void CellRack::setPipelinedList(const std::string& list)
         at = comma + 1;
     }
     for (auto& [slot, c] : cells) c.host->setSynchronous(!pipelined(c.program));
+    for (InstrumentCell* i : instruments) i->setPipelined(pipelined(i->program()));
 }
 
 std::vector<std::string> CellRack::modNames(int slot) const

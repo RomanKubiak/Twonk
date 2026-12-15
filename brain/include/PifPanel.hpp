@@ -1,5 +1,6 @@
 #pragma once
 
+#include "SynthCell.hpp"
 #include "imgui.h"
 #include "Widgets/Keyboard.hpp"
 
@@ -37,7 +38,7 @@ private:
     };
     void pifFace(bool keysShown);
     void laikaFace(bool keysShown);
-    template <class S> void drawSequencer(S& synth, ImVec2 pos, ImVec2 size);
+    template <class S> void drawSequencer(SynthCell<S>& synth, ImVec2 pos, ImVec2 size);
 
     void fit(ImVec2 pos, ImVec2 size, float w, float h);
     Parameter* p(int control) const;

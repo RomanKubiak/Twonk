@@ -36,10 +36,10 @@ public:
     void editSlot(int slot);
 
 private:
-    /// @brief Shader selector row and link status. @return the height used.
     /// @brief The C2's camera: AUTO, OFF or one of those connected to it.
     void drawCameraChoice(ImVec2 pos, ImVec2 size);
     static constexpr float wideHeader = 1200.0f;   ///< From this width (design px) it is in the header, else with the effects.
+    /// @brief Shader selector row and link status. @return the height used.
     float drawHeader(ImVec2 pos, float width);
     void drawOverview(ImVec2 pos, ImVec2 size);          ///< @brief Grid of parameter sliders.
     /// @brief The post effects in applying order: on/off, move up/down, their sliders and MODs.

@@ -1,4 +1,5 @@
 #include "Engine.hpp"
+#include "CellRack.hpp"
 #include "MasterTap.hpp"
 #include "Realtime.hpp"
 
@@ -115,12 +116,13 @@ struct Engine::Impl {
     ModEngine mods;                                               ///< the MOD page's LFOs and envelopes
     std::array<Drone, Engine::droneCount> drones;                 ///< the DRONE page's grain synth
     Swarmatron swarm;                                             ///< and its SWARM synth
-    std::array<ProOne, Engine::proOneCount> proOnes;              ///< the ACID page's Pro-Ones
+    // these four are cells: processes of their own, here their stand-ins (SynthCell.hpp)
+    std::array<ProOneCell, Engine::proOneCount> proOnes;              ///< the ACID page's Pro-Ones
     Mc202 mc202;                                                  ///< and its MC-202
     Additive partials;                                            ///< the DRONE page's PARTIALS
-    Wasp wasp;                                                    ///< the ACID page's Wasp
-    Pif pif;                                                      ///< its PIF
-    Laika laika;                                                  ///< and its Laika
+    SynthCell<Wasp> wasp{"wasp", "ACID wasp"};                                                    ///< the ACID page's Wasp
+    SynthCell<Pif> pif{"pif", "ACID pif"};                                                      ///< its PIF
+    SynthCell<Laika> laika{"laika", "ACID laika"};                                                  ///< and its Laika
     std::array<std::atomic<MasterTap*>, 2> taps{};                ///< readers of the master
     /// The master, made here and then put on the outputs (MAIN, HEADPHONES) with the direct ones.
     std::vector<float> mainMix = std::vector<float>(65536 * 2, 0.0f);
@@ -420,6 +422,7 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
         impl->mixer.setCapture(code >= Looper::stripBase ? code - Looper::stripBase : -1);
     }
     impl->mixer.beginBlock(frameCount);
+    std::int64_t cellDeadline = 0;   // when the instrument cells must be done, as the inserts' (CellRack::syncShare)
     // the core's LFOs and envelopes for this block, on the transport's beat, and their routes
     // into the effect slots that run below
     {
@@ -441,6 +444,22 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
             timing.startNs = static_cast<std::int64_t>(now.tv_sec) * 1000000000 + now.tv_nsec;
         }
         fx::setTransport(timing);
+        // the instruments that are cells start on this block now, each on a core of its own, while
+        // the rest is rendered here; their sound is taken with the synths, below
+        {
+            cell::Transport t{};
+            t.beat = beatNow;
+            t.beatsPerFrame = impl->blockBeatsPerFrame;
+            t.tempo = timing.bpm;
+            t.frame = timing.frame;
+            t.beatsPerBar = t.beatUnit = 4;
+            t.flags = ln.running ? cell::transportRunning : 0u;
+            for (ProOneCell& p : impl->proOnes) p.begin(frameCount, t);
+            impl->wasp.begin(frameCount, t);
+            impl->pif.begin(frameCount, t);
+            impl->laika.begin(frameCount, t);
+            cellDeadline = timing.startNs + static_cast<std::int64_t>(frameCount / rate * CellRack::syncShare * 1e9);
+        }
         impl->mods.process(frameCount, beatNow, impl->blockBeatsPerFrame, ln.running);
         for (const ModEngine::Route& r : impl->mods.route) {
             const int source = r.source.load(std::memory_order_relaxed), slot = r.slot.load(std::memory_order_relaxed);
@@ -515,9 +534,7 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
             impl->mixer.addTrack(ChannelMixer::droneTrack(Engine::droneCount), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
         // the Pro-Ones, each through its own track
         for (int i = 0; i < Engine::proOneCount; ++i)
-            impl->proOnes[static_cast<std::size_t>(i)].setTransport(impl->blockBeat, impl->blockBeatsPerFrame, impl->blockRunning);
-        for (int i = 0; i < Engine::proOneCount; ++i)
-            if (impl->proOnes[static_cast<std::size_t>(i)].render(impl->loopLeft.data(), impl->loopRight.data(), n))
+            if (impl->proOnes[static_cast<std::size_t>(i)].end(impl->loopLeft.data(), impl->loopRight.data(), n, cellDeadline))
                 impl->mixer.addTrack(ChannelMixer::proOneTrack(i), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
         // the MC-202 (CH-2's notes stamped with the frame they fall on)
         impl->mc202.setFrameCounter(blockStart);
@@ -525,14 +542,11 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
             impl->mixer.addTrack(ChannelMixer::mc202Track(), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
         if (impl->partials.render(impl->loopLeft.data(), impl->loopRight.data(), n))   // and PARTIALS
             impl->mixer.addTrack(ChannelMixer::partialsTrack(), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
-        impl->wasp.setTransport(impl->blockBeat, impl->blockBeatsPerFrame, impl->blockRunning);
-        if (impl->wasp.render(impl->loopLeft.data(), impl->loopRight.data(), n))   // and the Wasp
+        if (impl->wasp.end(impl->loopLeft.data(), impl->loopRight.data(), n, cellDeadline))   // and the Wasp
             impl->mixer.addTrack(ChannelMixer::waspTrack(), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
-        impl->pif.setTransport(impl->blockBeat, impl->blockBeatsPerFrame, impl->blockRunning);
-        if (impl->pif.render(impl->loopLeft.data(), impl->loopRight.data(), n))   // the PIF
+        if (impl->pif.end(impl->loopLeft.data(), impl->loopRight.data(), n, cellDeadline))   // the PIF
             impl->mixer.addTrack(ChannelMixer::pifTrack(), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
-        impl->laika.setTransport(impl->blockBeat, impl->blockBeatsPerFrame, impl->blockRunning);
-        if (impl->laika.render(impl->loopLeft.data(), impl->loopRight.data(), n))   // and the Laika
+        if (impl->laika.end(impl->loopLeft.data(), impl->loopRight.data(), n, cellDeadline))   // and the Laika
             impl->mixer.addTrack(ChannelMixer::laikaTrack(), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
     }
     clock.lap(8);  // synths
@@ -911,12 +925,8 @@ bool Engine::start(const Config& config)
     impl->mods.prepare(activeSampleRate);
     for (Drone& d : impl->drones) d.prepare(activeSampleRate);
     impl->swarm.prepare(activeSampleRate);
-    for (ProOne& p : impl->proOnes) p.prepare(activeSampleRate);
     impl->mc202.prepare(activeSampleRate);
     impl->partials.prepare(activeSampleRate);
-    impl->wasp.prepare(activeSampleRate);
-    impl->pif.prepare(activeSampleRate);
-    impl->laika.prepare(activeSampleRate);
     impl->chips.setSampleRate(activeSampleRate);
     impl->analysis.setSampleRate(activeSampleRate);
     impl->outputMeter.setSampleRate(activeSampleRate);
@@ -1131,11 +1141,11 @@ void Engine::setBusOut(int bus, int code) { impl->mixer.setBusOut(bus, code); }
 
 Mc202& Engine::mc202() { return impl->mc202; }
 Additive& Engine::partials() { return impl->partials; }
-Wasp& Engine::wasp() { return impl->wasp; }
-Pif& Engine::pif() { return impl->pif; }
-Laika& Engine::laika() { return impl->laika; }
+SynthCell<Wasp>& Engine::wasp() { return impl->wasp; }
+SynthCell<Pif>& Engine::pif() { return impl->pif; }
+SynthCell<Laika>& Engine::laika() { return impl->laika; }
 
-ProOne& Engine::proOne(int index)
+ProOneCell& Engine::proOne(int index)
 {
     return impl->proOnes[static_cast<std::size_t>(std::clamp(index, 0, proOneCount - 1))];
 }
@@ -1421,12 +1431,8 @@ bool Engine::setAudioDevice(int index)
     impl->mods.prepare(activeSampleRate);
     for (Drone& d : impl->drones) d.prepare(activeSampleRate);
     impl->swarm.prepare(activeSampleRate);
-    for (ProOne& p : impl->proOnes) p.prepare(activeSampleRate);
     impl->mc202.prepare(activeSampleRate);
     impl->partials.prepare(activeSampleRate);
-    impl->wasp.prepare(activeSampleRate);
-    impl->pif.prepare(activeSampleRate);
-    impl->laika.prepare(activeSampleRate);
     impl->chips.setSampleRate(activeSampleRate);
     impl->outputMeter.setSampleRate(activeSampleRate);
     impl->outputLoudness.configure(activeSampleRate, activeChannels);

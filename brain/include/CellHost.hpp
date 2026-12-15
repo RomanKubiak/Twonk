@@ -94,6 +94,16 @@ public:
     using BlockOptions = CellBlockOptions;
     bool process(int instance, float* left, float* right, unsigned int frames, const cell::Transport& transport = {},
                  const BlockOptions& options = {});
+    /// @name A block in two halves, for an instrument (no audio in)
+    /// What @ref process does for an effect, split, so that several cells render at once while the
+    /// audio thread does its other work. The audio thread, one after the other.
+    /// @{
+    /// @brief Send the block (@p frames, at @p transport). Never waits. False: not sent.
+    bool beginBlock(int instance, unsigned int frames, const cell::Transport& transport);
+    /// @brief The block's sound - synchronous: waited for until @p deadlineNs; else the block
+    ///        before's. False when it is not there in time (@p left and @p right untouched).
+    bool endBlock(int instance, float* left, float* right, unsigned int frames, std::int64_t deadlineNs);
+    /// @}
     /// @brief Whether @ref process waits for the cell (no delay, a deadline) or runs it a block
     ///        behind (never waiting: the default). Any thread; takes effect at the next block,
     ///        which goes straight through once.

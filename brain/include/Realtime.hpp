@@ -20,6 +20,9 @@ namespace realtime {
 constexpr int audioPriority = 80;
 constexpr int inputPriority = 75;
 constexpr int midiPriority = 70;
+/// The cells' processing threads: just under the audio callback (they run while it does its other
+/// work), above the input callback, which may run a slot too.
+constexpr int cellPriority = audioPriority - 2;
 
 /// @brief Make the calling thread SCHED_FIFO at @p priority. Once per thread is enough; safe
 ///        to call again. @return whether it took.

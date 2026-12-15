@@ -176,6 +176,7 @@ add_executable(twonk
     src/SchaltwerkView.cpp
     src/SequenceView.cpp
     src/AcidView.cpp
+    src/SynthCell.cpp
     src/ProOne.cpp
     src/StepSeq.cpp
     src/ProOnePanel.cpp
@@ -349,6 +350,12 @@ twonk_cell(tube2k2m SOURCES cells/tube2k2m/main.cpp cells/tube2k2m/Tube2k2m.cpp)
 target_include_directories(tube2k2m PRIVATE ${CMAKE_SOURCE_DIR}/cells/tube2k2m)
 twonk_cell(spring SOURCES cells/spring/main.cpp cells/spring/Spring.cpp)
 target_include_directories(spring PRIVATE ${CMAKE_SOURCE_DIR}/cells/spring)
+# the ACID page's synths, as cells (cells/runtime/Instrument.hpp). The core links their sources as
+# well, for the tables of their controls; it runs them only here
+twonk_cell(proone SOURCES cells/proone/main.cpp src/ProOne.cpp src/StepSeq.cpp src/ToneBender.cpp)
+twonk_cell(wasp SOURCES cells/wasp/main.cpp src/Wasp.cpp src/StepSeq.cpp)
+twonk_cell(pif SOURCES cells/pif/main.cpp src/Pif.cpp src/StepSeq.cpp)
+twonk_cell(laika SOURCES cells/laika/main.cpp src/Laika.cpp src/StepSeq.cpp)
 twonk_cell(bbd SOURCES cells/bbd/main.cpp cells/bbd/BucketBrigade.cpp)
 target_include_directories(bbd PRIVATE ${CMAKE_SOURCE_DIR}/cells/bbd)
 

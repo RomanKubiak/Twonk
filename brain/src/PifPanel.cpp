@@ -510,7 +510,7 @@ void PifPanel::laikaFace(bool keysShown)
 }
 
 // --- the step sequencer, as the Wasp's ------------------------------------------------------------------
-template <class S> void PifPanel::drawSequencer(S& synth, ImVec2 pos, ImVec2 size)
+template <class S> void PifPanel::drawSequencer(SynthCell<S>& synth, ImVec2 pos, ImVec2 size)
 {
     fit(pos, size, seqWidth, seqHeight);
     ImGui::PushID("seq");

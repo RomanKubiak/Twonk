@@ -190,7 +190,7 @@ void ProOnePanel::paddle(int control, float x, float y, const char* label, int n
 
 void ProOnePanel::wheels()
 {
-    ProOne& synth = engine.proOne(index);
+    ProOneCell& synth = engine.proOne(index);
     // the wheel well, then two wheels: pitch (springs back to the middle) and mod
     dl->AddRectFilled(at(26, 30), at(108, 422), rgb(14, 14, 16), px(8));
     for (int w = 0; w < 2; ++w) {
@@ -239,7 +239,7 @@ void ProOnePanel::wheels()
 void ProOnePanel::readout(float x, float y)
 {
     // what it plays: the note, the step, and the sequencer's two banks
-    ProOne& synth = engine.proOne(index);
+    ProOneCell& synth = engine.proOne(index);
     std::array<int, ProOne::memorySize> notes{};
     int l1 = 0, l2 = 0;
     synth.memory(notes, l1, l2);
@@ -307,7 +307,7 @@ void ProOnePanel::drawWithKeys(ImVec2 pos, ImVec2 size)
     ImGui::PopID();
     // the pointer's key plays it, sliding legato from key to key as the Pro-One's single voice does
     // (with ARP or LATCH on, the arp plays them)
-    ProOne& synth = engine.proOne(index);
+    ProOneCell& synth = engine.proOne(index);
     const int pointer = arp.takes() ? -1 : keys.pointer;
     if (pointer != heldKey) {
         if (pointer >= 0) synth.noteOn(pointer, 100);
@@ -381,7 +381,7 @@ void ProOnePanel::drawSequencer(ImVec2 pos, ImVec2 size)
     origin = ImVec2(pos.x + (size.x - width * scale) * 0.5f, pos.y + (size.y - seqHeight * scale) * 0.5f);
     dl = ImGui::GetWindowDrawList();
     ImGui::PushID(index + 7900);
-    ProOne& synth = engine.proOne(index);
+    ProOneCell& synth = engine.proOne(index);
     const auto sw = [&](int c) { Parameter* q = p(c); return q ? q->intValue() : 0; };
 
     // the case: walnut cheeks, the black plate

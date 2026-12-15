@@ -8,7 +8,7 @@ CXXFLAGS ?= -O1 -g -std=c++17 -Wall -Wextra -Werror
 SAN       = -fsanitize=address,undefined
 INC       = -I../include -I../../eyes/video/include -I../../limbs/odyssey/include -I.
 
-test: test_blast test_rack test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip test_ctrlr test_vacmod test_transport test_mixer test_mod test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive test_schaltwerk test_2k2m test_spring test_hive test_alienator test_mididecode test_videofx test_cell test_cellui test_cellrack test_alienator_cell test_vacmod_cell test_2k2m_cell test_spring_cell test_bbd test_inserts_cell test_screens
+test: test_blast test_rack test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip test_ctrlr test_vacmod test_transport test_mixer test_mod test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive test_schaltwerk test_2k2m test_spring test_hive test_alienator test_mididecode test_videofx test_cell test_cellui test_cellrack test_alienator_cell test_vacmod_cell test_2k2m_cell test_spring_cell test_bbd test_inserts_cell test_screens test_synth_cell
 	./test_blast
 	./test_rack
 	./test_synth
@@ -48,6 +48,7 @@ test: test_blast test_rack test_synth test_seq test_session test_presets test_li
 	./test_spring_cell
 	./test_bbd
 	./test_inserts_cell
+	TWONK_CELLS=./synthcells ./test_synth_cell
 	./test_mididecode
 
 test_synth: test_synth.cpp link_stub.cpp ../src/SynthPattern.cpp ../src/SynthPlayer.cpp \
@@ -140,6 +141,14 @@ INSERTS_UNITS = ../cells/ladder/LadderFilter.cpp ../src/Equalizer.cpp ../src/Com
 test_inserts_cell: test_inserts_cell.cpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp $(INSERTS_UNITS) $(INSERT_CELLS)
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -I../cells/ladder -I../cells/plate -o $@ test_inserts_cell.cpp $(INSERTS_UNITS) ../src/CellHost.cpp -lpthread
 
+# the ACID page's synths as cells, and the core's stand-ins for them
+SYNTH_UNITS = ../src/ProOne.cpp ../src/Wasp.cpp ../src/Pif.cpp ../src/Laika.cpp ../src/StepSeq.cpp ../src/ToneBender.cpp
+synthcells/%: ../cells/%/main.cpp ../cells/runtime/Instrument.hpp ../include/cell/Instrument.hpp $(SYNTH_UNITS) $(CELL_DEPS) sections_empty.o
+	mkdir -p synthcells
+	$(CXX) $(CXXFLAGS) $(INC) -I../cells/runtime -o $@ $< $(SYNTH_UNITS) ../cells/runtime/Cell.cpp sections_empty.o -lpthread
+test_synth_cell: test_synth_cell.cpp ../src/SynthCell.cpp ../include/SynthCell.hpp ../src/CellHost.cpp ../include/CellHost.hpp $(SYNTH_UNITS) synthcells/proone synthcells/wasp synthcells/pif synthcells/laika
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_synth_cell.cpp ../src/SynthCell.cpp ../src/CellHost.cpp $(SYNTH_UNITS) -lpthread
+
 test_cell: test_cell.cpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp stardust_lpd_test
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -I../cells/stardust_lpd -o $@ test_cell.cpp ../src/CellHost.cpp -lpthread
 
@@ -150,7 +159,7 @@ test_cellui: test_cellui.cpp $(CELLUI_SRC) ../include/CellUi.hpp ../libctrlr/inc
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) $(CELLUI_INC) -I../cells/runtime -o $@ test_cellui.cpp $(CELLUI_SRC) ../cells/runtime/Cell.cpp lua.a -lpthread
 
 # the rack finds the cell where the app would: cells/stardust_lpd (TWONK_CELLS=./cells)
-CELLRACK_SRC = ../src/CellRack.cpp ../src/LoopCell.cpp ../src/ChannelMixer.cpp ../src/LevelMeter.cpp ../src/CellCatalog.cpp ../src/CellHost.cpp ../src/Parameters.cpp ../src/Effects.cpp ../src/Equalizer.cpp ../src/Compressor.cpp $(CELLUI_SRC)
+CELLRACK_SRC = ../src/CellRack.cpp ../src/SynthCell.cpp $(SYNTH_UNITS) ../src/LoopCell.cpp ../src/ChannelMixer.cpp ../src/LevelMeter.cpp ../src/CellCatalog.cpp ../src/CellHost.cpp ../src/Parameters.cpp ../src/Effects.cpp ../src/Equalizer.cpp ../src/Compressor.cpp $(CELLUI_SRC)
 test_cellrack: test_cellrack.cpp $(CELLRACK_SRC) ../include/CellMidi.hpp ../include/CellRack.hpp ../include/CellHost.hpp ../include/CellUi.hpp ../include/cell/Abi.hpp ../include/LoopCell.hpp stardust_lpd_test alienator_test vacmod_test tube2k2m_test spring_test bbd_test $(INSERT_CELLS) lua.a
 	mkdir -p cells && cp stardust_lpd_test cells/stardust_lpd && cp alienator_test cells/alienator && cp vacmod_test cells/vacmod && cp tube2k2m_test cells/tube2k2m && cp spring_test cells/spring && cp bbd_test cells/bbd \
 	    && cp ladder_test cells/ladder && cp eq_test cells/eq && cp comp_test cells/comp && cp drive_test cells/drive && cp plate_test cells/plate
@@ -259,7 +268,8 @@ test_ctrlr: test_ctrlr.cpp ../libctrlr/src/ctrlr.cpp ../libctrlr/include/ctrlr/c
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -DCTRLR_STATIC -I../libctrlr/include -isystem $(CHIP_TP)/json -isystem $(CHIP_TP)/lua -o $@ test_ctrlr.cpp ../libctrlr/src/ctrlr.cpp lua.a
 
 clean:
-	rm -rf cells
+	rm -rf cells synthcells
+	rm -f test_synth_cell
 	rm -f test_screens test_cell test_cellui test_cellrack stardust_lpd_test sections.o alienator_test sections_al.o test_alienator_cell vacmod_test sections_vm.o test_vacmod_cell tube2k2m_test sections_tb.o test_2k2m_cell spring_test sections_sp.o bbd_test sections_bb.o test_spring_cell test_bbd test_inserts_cell $(INSERT_CELLS) sections_empty.o test_blast test_rack test_mididecode test_net test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive bench_additive test_schaltwerk test_spring test_hive test_mod test_mixer test_transport open303.a open303obj/*.o test_vacmod test_ctrlr lua.a luaobj/*.o test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip chipemu.a chipobj/*.o
 
 .PHONY: test clean

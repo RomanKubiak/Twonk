@@ -18,6 +18,7 @@ namespace fx { struct Timing; }
 #include "CellUi.hpp"
 #include "ChannelMixer.hpp"
 
+class InstrumentCell;
 class Parameter;
 class Parameters;
 
@@ -50,6 +51,9 @@ public:
     /// @brief Insert slot @p slot (the mixer's index) is "<prefix>" ("track.2.fx1"), its type
     ///        parameter @p type. Once for each slot, after they are registered.
     void addSlot(int slot, const std::string& prefix, Parameter* type);
+    /// @brief An instrument that is a cell (not owned; it outlives every call here): polled,
+    ///        listed and restarted with the slots' cells. Once each, at the start.
+    void addInstrument(InstrumentCell* instrument) { instruments.push_back(instrument); }
     /// @brief Start and stop cells as the slots' types are now; the engine's rate to them; every
     ///        value to a cell that has (re)started. Control thread, every frame (cheap).
     void poll(unsigned int engineRate);
@@ -175,6 +179,7 @@ private:
     CellCatalog cellCatalog;
     MidiService* midi = nullptr;
     std::vector<SlotInfo> slots;
+    std::vector<InstrumentCell*> instruments;
     std::map<int, Cell> cells;   ///< By slot. Control thread only.
     std::array<std::atomic<CellHost*>, ChannelMixer::slotCount> bySlot{};   ///< The audio thread's view.
     std::array<std::atomic<std::uint32_t>, ChannelMixer::slotCount> midiKinds{};   ///< What each slot's cell takes (cell::MidiKind), for midiIn.

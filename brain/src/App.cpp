@@ -298,6 +298,10 @@ bool App::init()
     }
     mixerView.openEffects(options.effects);
     cellRack.setMidiService(&cellMidi);
+    for (int i = 0; i < Engine::proOneCount; ++i) cellRack.addInstrument(&engine.proOne(i));   // the synths that are cells
+    cellRack.addInstrument(&engine.wasp());
+    cellRack.addInstrument(&engine.pif());
+    cellRack.addInstrument(&engine.laika());
     cellRack.setPipelinedList(prefs.get(Prefs::cellsPipelined));
     coreModView.setCells(&cellRack);
     for (MixerView* m : {&mixerView, &stripMixer}) {
@@ -859,10 +863,6 @@ void App::drawFrame()
 
     updateLayout();
     engine.setTb303Transport(transport.isPlaying(), transport.tempo());   // the acid sequencers follow it
-    for (int i = 0; i < Engine::proOneCount; ++i) {   // and the Pro-Ones' clock, set to TEMPO
-        engine.proOne(i).transportRunning.store(transport.isPlaying(), std::memory_order_relaxed);
-        engine.proOne(i).transportTempo.store(static_cast<float>(transport.tempo()), std::memory_order_relaxed);
-    }
     proOneMemory();
     engine.mc202().transportRunning.store(transport.isPlaying(), std::memory_order_relaxed);   // the MC-202 too
     engine.mc202().transportTempo.store(static_cast<float>(transport.tempo()), std::memory_order_relaxed);
@@ -2702,7 +2702,7 @@ void App::pushDrones()
 void App::pushProOnes()
 {
     for (int i = 0; i < Engine::proOneCount; ++i) {
-        ProOne& synth = engine.proOne(i);
+        ProOneCell& synth = engine.proOne(i);
         const std::string q = "proone." + std::to_string(i + 1) + ".";
         if (const Parameter* on = params.find(q + "on")) synth.on.store(on->boolValue(), std::memory_order_relaxed);
         for (int c = 0; c < ProOne::controlCount; ++c)
@@ -2745,7 +2745,7 @@ void App::pushPartials()
 
 void App::pushWasp()
 {
-    Wasp& w = engine.wasp();
+    SynthCell<Wasp>& w = engine.wasp();
     if (const Parameter* on = params.find("wasp.1.on")) {
         if (w.on.load() && !on->boolValue()) w.allNotesOff();
         w.on.store(on->boolValue(), std::memory_order_relaxed);
@@ -2761,7 +2761,7 @@ void App::pushPif()
             if (synth.on.load() && !on->boolValue()) synth.allNotesOff();
             synth.on.store(on->boolValue(), std::memory_order_relaxed);
         }
-        using Synth = std::decay_t<decltype(synth)>;
+        using Synth = typename std::decay_t<decltype(synth)>::Synth;
         for (int c = 0; c < Synth::controlCount; ++c)
             if (const Parameter* v = params.find(prefix + Synth::spec(c).key)) synth.set(c, v->value());
     };
@@ -2858,7 +2858,7 @@ void App::proOneMemory()
 {
     // what a Pro-One recorded, into its parameters - so a session keeps it
     for (int i = 0; i < Engine::proOneCount; ++i) {
-        ProOne& synth = engine.proOne(i);
+        ProOneCell& synth = engine.proOne(i);
         const unsigned v = synth.memoryVersion();
         if (v == proOneMemSeen[static_cast<std::size_t>(i)]) continue;
         std::array<int, ProOne::memorySize> notes{};
@@ -3119,7 +3119,7 @@ void App::attachSettings()
         if (count < 2) return;
         const int status = bytes[0] & 0xf0, channel = bytes[0] & 0x0f;
         if (channel >= Engine::proOneCount) return;
-        ProOne& synth = engine.proOne(channel);
+        ProOneCell& synth = engine.proOne(channel);
         const int d1 = bytes[1], d2 = count >= 3 ? bytes[2] : 0;
         if (status == 0x90) synth.noteOn(d1, d2);
         else if (status == 0x80) synth.noteOff(d1);
@@ -3140,7 +3140,7 @@ void App::attachSettings()
     midiHub.setInternal(MidiHub::waspOut, [this](const unsigned char* bytes, std::size_t count) {
         if (count < 2) return;
         const int status = bytes[0] & 0xf0, d1 = bytes[1], d2 = count >= 3 ? bytes[2] : 0;
-        Wasp& w = engine.wasp();
+        SynthCell<Wasp>& w = engine.wasp();
         if (status == 0x90 && d2 > 0) w.noteOn(d1, d2);
         else if (status == 0x80 || status == 0x90) w.noteOff(d1);
         else if (status == 0xe0) w.midiBend.store(static_cast<float>((d2 << 7 | d1) - 8192) / 8192.0f, std::memory_order_relaxed);
@@ -3157,7 +3157,7 @@ void App::attachSettings()
     midiHub.setInternal(MidiHub::laikaOut, [this](const unsigned char* bytes, std::size_t count) {
         if (count < 2) return;
         const int status = bytes[0] & 0xf0, d1 = bytes[1], d2 = count >= 3 ? bytes[2] : 0;
-        Laika& l = engine.laika();
+        SynthCell<Laika>& l = engine.laika();
         if (status == 0x90 && d2 > 0) l.noteOn(d1, d2);
         else if (status == 0x80 || status == 0x90) l.noteOff(d1);
         else if (status == 0xe0) l.midiBend.store(static_cast<float>((d2 << 7 | d1) - 8192) / 8192.0f, std::memory_order_relaxed);

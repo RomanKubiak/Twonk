@@ -148,7 +148,7 @@ void WaspPanel::keyboard(float x, float y, float w, float h)
 {
     // C0 up, two octaves and a C shown (< > move them); a touch plays, a MIDI controller playing
     // the Wasp lights its keys
-    Wasp& wasp = engine.wasp();
+    SynthCell<Wasp>& wasp = engine.wasp();
     View::LiveTarget me;
     me.kind = View::LiveTarget::instrument;
     me.target = Seq1601::wasp;
@@ -193,7 +193,7 @@ void WaspPanel::drawWithSequencer(ImVec2 pos, ImVec2 size)
 
 void WaspPanel::top()
 {
-    Wasp& wasp = engine.wasp();
+    SynthCell<Wasp>& wasp = engine.wasp();
     // --- the top: the grille, the plate and its sockets, power ----------------------
     dl->AddRectFilled(at(110, 30), at(560, 170), rgb(8, 8, 8), px(6));
     for (int k = 0; k < 9; ++k) {
@@ -336,7 +336,7 @@ void WaspPanel::drawSequencer(ImVec2 pos, ImVec2 size)
     scale = std::min(size.x / width, size.y / seqHeight);
     origin = ImVec2(pos.x + (size.x - width * scale) * 0.5f, pos.y + (size.y - seqHeight * scale) * 0.5f);
     dl = ImGui::GetWindowDrawList();
-    Wasp& wasp = engine.wasp();
+    SynthCell<Wasp>& wasp = engine.wasp();
     ImGui::PushID("waspseq");
     const auto sw = [&](int c) { Parameter* q = p(c); return q ? q->intValue() : 0; };
 

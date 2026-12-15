@@ -62,3 +62,5 @@ plate_test
 sections_empty.o
 test_inserts_cell
 test_screens
+test_synth_cell
+synthcells/

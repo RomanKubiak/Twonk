@@ -65,7 +65,7 @@
 namespace cell {
 
 constexpr std::uint32_t magic = 0x4C4C4543;   ///< "CELL"
-constexpr std::uint32_t abiVersion = 9;       ///< Bumped when this layout changes.
+constexpr std::uint32_t abiVersion = 10;      ///< Bumped when this layout changes.
 
 constexpr std::size_t cacheLine = 64;   ///< Cortex-A72, A76 and A55 alike.
 
@@ -84,6 +84,9 @@ constexpr int maxRawMidi = 4;       ///< Raw MIDI devices a cell may ask for, ea
 constexpr int rawBytes = 4096;      ///< A raw port's ring, in bytes; a power of two.
 constexpr int maxDevices = 32;      ///< MIDI devices the core lists, each way.
 constexpr int deviceNameSize = 64;
+
+constexpr int maxControls = 256;    ///< An instrument's controls (@ref Panel).
+constexpr int maxStates = 64;       ///< ... and what it shows.
 
 /// @brief A parameter's kind. Values travel as floats: a @c real one within [min, max], an
 ///        @c option one as its index.
@@ -161,6 +164,7 @@ struct Descriptor {
     std::uint32_t midiIn, midiOut;      ///< @ref MidiKind bits it takes from and gives to the rings
     std::uint32_t rawMidiIn, rawMidiOut;   ///< raw MIDI devices it wants streamed (up to @ref maxRawMidi each)
     std::uint32_t wantsDevices;         ///< 1: the core keeps @ref Shared::devices filled
+    std::uint32_t controls;             ///< an instrument's own controls in @ref Panel (ABI 10); 0: it has none
 };
 
 /// @brief A short MIDI message and where in its block it falls.
@@ -290,6 +294,16 @@ struct DeviceList {
     char out[maxDevices][deviceNameSize];
 };
 
+/// @brief An instrument's front panel (ABI 10): more controls than a slot's cell has parameters
+///        (the Laika has some 150), and what its screen shows. The core's audio thread writes
+///        every control before each block it publishes, so a cell that starts again has them all
+///        with its first block; the cell writes the states before it stamps the block done. Which
+///        is which: cell/Instrument.hpp.
+struct Panel {
+    alignas(cacheLine) std::atomic<float> control[maxControls];   ///< the core's
+    alignas(cacheLine) std::atomic<float> state[maxStates];       ///< the cell's
+};
+
 struct Shared {
     // written by the core (before the cell starts, apart from sampleRate and stop)
     alignas(cacheLine) std::uint32_t magic;
@@ -306,6 +320,7 @@ struct Shared {
     RawPort rawIn[maxRawMidi];    ///< Devices into the cell.
     RawPort rawOut[maxRawMidi];   ///< ... and out of it.
     DeviceList devices;           ///< Written by the core.
+    Panel panel;                  ///< An instrument's controls and states.
 };
 
 static_assert(std::atomic<std::uint32_t>::is_always_lock_free, "the futex words must be plain memory");

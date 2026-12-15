@@ -4,10 +4,7 @@
 #include "Drone.hpp"
 #include "Additive.hpp"
 #include "Mc202.hpp"
-#include "Wasp.hpp"
-#include "Pif.hpp"
-#include "Laika.hpp"
-#include "ProOne.hpp"
+#include "SynthCell.hpp"
 #include "Swarmatron.hpp"
 #include "ModEngine.hpp"
 #include "Tb303.hpp"
@@ -170,10 +167,10 @@ public:
     /// @brief Output @p channel's gain (an output strip's fader and CUT), applied last. Any thread.
     void setOutputGain(int channel, float gain);
     static constexpr int proOneCount = 1;   ///< the ACID page's Pro-One (mixer track ChannelMixer::proOneTrack(0))
-    ProOne& proOne(int index);
-    Pif& pif();       ///< its PIF (mixer track ChannelMixer::pifTrack)
-    Laika& laika();   ///< its Laika (mixer track ChannelMixer::laikaTrack)
-    Wasp& wasp();     ///< the ACID page's Wasp (mixer track ChannelMixer::waspTrack)
+    ProOneCell& proOne(int index);   ///< It, and the three below: stand-ins for cells (SynthCell.hpp).
+    SynthCell<Pif>& pif();       ///< its PIF (mixer track ChannelMixer::pifTrack)
+    SynthCell<Laika>& laika();   ///< its Laika (mixer track ChannelMixer::laikaTrack)
+    SynthCell<Wasp>& wasp();     ///< the ACID page's Wasp (mixer track ChannelMixer::waspTrack)
     Mc202& mc202();   ///< the ACID page's MC-202 (mixer track ChannelMixer::mc202Track)
     Additive& partials();   ///< the DRONE page's additive synth (mixer track ChannelMixer::partialsTrack)
     /// @brief The CHIP page's slots.

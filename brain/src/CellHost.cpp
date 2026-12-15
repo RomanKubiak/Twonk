@@ -67,6 +67,8 @@ struct Pipe {
     bool reset = false;                      ///< Ask the cell to clear its state with the next block.
     double nextBeat = -1.0;                  ///< Where the transport should be next block if it runs on.
     bool sync = false;                       ///< The mode the last block went in.
+    bool sent = false;                       ///< beginBlock: the block went to the cell.
+    bool ready = false;                      ///< ... and the block before is in @c cur (pipelined).
 };
 
 }  // namespace
@@ -226,6 +228,57 @@ struct CellHost::Impl {
         say(why + ", killing it");
         isLive.store(false, std::memory_order_release);
         pidfdSignal(pidfd, SIGKILL);
+    }
+
+    /// @brief Block @p seq into the slot the cell is done with - unless the cell is so far behind
+    ///        that it may still be reading it: then it is not sent, and false. No input: silence.
+    bool publish(Pipe& pipe, cell::Lane& lane, std::uint32_t seq, unsigned int frames, const float* left, const float* right,
+                 const cell::Transport& transport, const CellBlockOptions& options)
+    {
+        if (lane.busy.load(std::memory_order_acquire) == seq - cell::pipelineDepth && seq > cell::pipelineDepth)
+            return false;
+        cell::Block& b = lane.block[seq % cell::pipelineDepth];
+        if (left) std::copy(left, left + frames, b.in[0]);
+        else std::fill(b.in[0], b.in[0] + frames, 0.0f);
+        if (right) std::copy(right, right + frames, b.in[1]);
+        else std::fill(b.in[1], b.in[1] + frames, 0.0f);
+        for (int c = 2; c < cell::maxChannels; ++c) {   // the sidechain, this block's (ABI 9)
+            if (options.sidechain) std::copy(options.sidechain, options.sidechain + frames, b.in[c]);
+            else std::fill(b.in[c], b.in[c] + frames, 0.0f);
+        }
+        b.transport = transport;
+        if (b.transport.beatsPerBar == 0) b.transport.beatsPerBar = b.transport.beatUnit = 4;
+        if (std::fabs(transport.beat - pipe.nextBeat) > 1e-6 + transport.beatsPerFrame)
+            b.transport.flags |= cell::transportMoved;
+        pipe.nextBeat = transport.beat + transport.beatsPerFrame * frames;
+        b.modMask = options.mod ? options.modMask : 0u;
+        if (b.modMask)
+            std::copy(options.mod, options.mod + cell::maxParams, b.mod);
+        b.seq = seq;
+        b.frames = frames;
+        b.flags = pipe.reset ? cell::laneReset : 0;
+        pipe.reset = false;
+        lane.request.store(seq, std::memory_order_release);
+        cell::futexWake(lane.request);
+        return true;
+    }
+
+    /// @brief Sleep on block @p seq's doneSeq (the cell wakes it) until @p deadlineNs. No spinning
+    ///        first: a cell's round trip is ~150 us, far longer than a spin could usefully last,
+    ///        and a spinning audio thread is CPU the rest of the core lacks.
+    static bool waitFor(cell::Lane& lane, std::uint32_t seq, std::int64_t deadlineNs)
+    {
+        cell::Block& b = lane.block[seq % cell::pipelineDepth];
+        for (;;) {
+            const std::uint32_t done = b.doneSeq.load(std::memory_order_acquire);
+            if (done == seq)
+                return true;
+            const std::int64_t remain = deadlineNs - CellHost::nowNs();
+            if (remain <= 0)
+                return false;
+            const timespec wait{static_cast<time_t>(remain / 1000000000), static_cast<long>(remain % 1000000000)};
+            cell::futexWait(b.doneSeq, done, &wait);
+        }
     }
 
     void supervise()
@@ -504,63 +557,19 @@ bool CellHost::process(int instance, float* left, float* right, unsigned int fra
         }
     }
 
-    // this block out, into the slot the cell is done with - unless the cell is so far behind
-    // that it may still be reading it; then the block is simply not sent (it comes back dry)
     const std::uint32_t seq = pipe.seq + 1;
-    bool sent = false;
-    if (up && (lane.busy.load(std::memory_order_acquire) != seq - cell::pipelineDepth || seq <= cell::pipelineDepth)) {
-        cell::Block& b = lane.block[seq % cell::pipelineDepth];
-        std::copy(pipe.cur[0].data(), pipe.cur[0].data() + frames, b.in[0]);
-        std::copy(pipe.cur[1].data(), pipe.cur[1].data() + frames, b.in[1]);
-        for (int c = 2; c < cell::maxChannels; ++c) {   // the sidechain, this block's (ABI 9)
-            if (options.sidechain) std::copy(options.sidechain, options.sidechain + frames, b.in[c]);
-            else std::fill(b.in[c], b.in[c] + frames, 0.0f);
-        }
-        b.transport = transport;
-        if (b.transport.beatsPerBar == 0) b.transport.beatsPerBar = b.transport.beatUnit = 4;
-        if (std::fabs(transport.beat - pipe.nextBeat) > 1e-6 + transport.beatsPerFrame)
-            b.transport.flags |= cell::transportMoved;
-        pipe.nextBeat = transport.beat + transport.beatsPerFrame * frames;
-        b.modMask = options.mod ? options.modMask : 0u;
-        if (b.modMask)
-            std::copy(options.mod, options.mod + cell::maxParams, b.mod);
-        b.seq = seq;
-        b.frames = frames;
-        b.flags = pipe.reset ? cell::laneReset : 0;
-        pipe.reset = false;
-        lane.request.store(seq, std::memory_order_release);
-        cell::futexWake(lane.request);
-        sent = true;
-    }
+    const bool sent = up && impl->publish(pipe, lane, seq, frames, pipe.cur[0].data(), pipe.cur[1].data(), transport, options);
 
-    // synchronous: this block's output, waited for until the deadline, asleep on doneSeq (the
-    // cell wakes it). No spinning first: a cell's round trip is ~150 µs, far longer than a
-    // spin could usefully last, and a spinning audio thread is CPU the rest of the core lacks.
-    // Missed, the block goes out dry
+    // synchronous: this block's output, waited for until the deadline; missed, the block goes out dry
     if (sync) {
-        bool back = false;
-        if (sent) {
-            cell::Block& b = lane.block[seq % cell::pipelineDepth];
-            for (;;) {
-                const std::uint32_t done = b.doneSeq.load(std::memory_order_acquire);
-                if (done == seq) {
-                    back = true;
-                    break;
-                }
-                const std::int64_t now = nowNs();
-                const std::int64_t remain = options.deadlineNs - now;
-                if (remain <= 0)
-                    break;
-                const timespec wait{static_cast<time_t>(remain / 1000000000), static_cast<long>(remain % 1000000000)};
-                cell::futexWait(b.doneSeq, done, &wait);
+        const bool back = sent && impl->waitFor(lane, seq, options.deadlineNs);
+        if (back) {
+            const cell::Block& b = lane.block[seq % cell::pipelineDepth];
+            for (unsigned int i = 0; i < frames; ++i) {
+                left[i] = b.out[0][i];
+                right[i] = b.out[1][i];
             }
-            if (back) {
-                for (unsigned int i = 0; i < frames; ++i) {
-                    left[i] = b.out[0][i];
-                    right[i] = b.out[1][i];
-                }
-                pipe.lastBack.store(ms, std::memory_order_relaxed);
-            }
+            pipe.lastBack.store(ms, std::memory_order_relaxed);
         }
         if (!back && up && pipe.frames == frames)
             pipe.late.store(pipe.late.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
@@ -571,6 +580,63 @@ bool CellHost::process(int instance, float* left, float* right, unsigned int fra
     std::swap(pipe.prev[0], pipe.cur[0]);
     std::swap(pipe.prev[1], pipe.cur[1]);
     return true;
+}
+
+bool CellHost::beginBlock(int instance, unsigned int frames, const cell::Transport& transport)
+{
+    if (!live() || instance < 0 || instance >= instances() || frames == 0 || frames > static_cast<unsigned int>(cell::maxFrames))
+        return false;
+    Pipe& pipe = impl->pipes[static_cast<std::size_t>(instance)];
+    cell::Lane& lane = impl->shm->instance[instance].lane;
+    const bool sync = synchronous.load(std::memory_order_relaxed);
+    if (sync != pipe.sync) {
+        pipe.sync = sync;
+        pipe.frames = 0;
+    }
+    pipe.ready = false;
+    if (!sync && pipe.seq != 0 && pipe.frames == frames) {   // the block before, taken before its slot is used again
+        const cell::Block& b = lane.block[pipe.seq % cell::pipelineDepth];
+        if (b.doneSeq.load(std::memory_order_acquire) == pipe.seq) {
+            std::copy(b.out[0], b.out[0] + frames, pipe.cur[0].data());
+            std::copy(b.out[1], b.out[1] + frames, pipe.cur[1].data());
+            pipe.ready = true;
+        }
+    }
+    const std::uint32_t seq = pipe.seq + 1;
+    pipe.sent = impl->publish(pipe, lane, seq, frames, nullptr, nullptr, transport, {});
+    pipe.seq = seq;
+    return true;
+}
+
+bool CellHost::endBlock(int instance, float* left, float* right, unsigned int frames, std::int64_t deadlineNs)
+{
+    if (instance < 0 || instance >= instances())
+        return false;
+    Pipe& pipe = impl->pipes[static_cast<std::size_t>(instance)];
+    cell::Lane& lane = impl->shm->instance[instance].lane;
+    bool back;
+    if (pipe.sync) {
+        back = pipe.sent && impl->waitFor(lane, pipe.seq, deadlineNs);
+        if (back) {
+            const cell::Block& b = lane.block[pipe.seq % cell::pipelineDepth];
+            std::copy(b.out[0], b.out[0] + frames, left);
+            std::copy(b.out[1], b.out[1] + frames, right);
+        }
+    } else {
+        back = pipe.ready;
+        if (back) {
+            std::copy(pipe.cur[0].data(), pipe.cur[0].data() + frames, left);
+            std::copy(pipe.cur[1].data(), pipe.cur[1].data() + frames, right);
+        }
+    }
+    const std::int64_t ms = nowMs();
+    if (back)
+        pipe.lastBack.store(ms, std::memory_order_relaxed);
+    else if (pipe.frames == frames)   // not the first block of a length
+        pipe.late.store(pipe.late.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
+    pipe.lastOut.store(ms, std::memory_order_relaxed);
+    pipe.frames = frames;
+    return back;
 }
 
 void CellHost::restartPipe(int instance)
