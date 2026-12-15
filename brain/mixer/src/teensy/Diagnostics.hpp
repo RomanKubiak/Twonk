@@ -92,7 +92,7 @@ inline void line(const char* name, int pin)
     pinMode(pin, INPUT);
     Serial.printf("i2c lines: %s with the Teensy's own pull-up: %.2f V, and with the boards in reset: %.2f V: %s\n", name, static_cast<double>(up),
                   static_cast<double>(reset),
-                  up > 3.0f ? "OPEN - the pin reaches no pull-up: a bad contact or joint, or R8 / R10 missing"
+                  up > 3.0f ? "OPEN - the pin reaches no pull-up: a bad contact or joint, or R4 (SCL) / R6 (SDA) missing"
                             : (reset > 3.0f ? "HELD LOW by a chip on a board (it lets go in reset)"
                                             : "HELD LOW - a short to ground, or a chip without power (or this pin of the Teensy)"));
 }

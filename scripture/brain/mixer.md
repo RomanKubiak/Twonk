@@ -45,7 +45,7 @@ From the board's *Technical Notes* and *Commissioning Notes* (V1.0, 2025):
 2. **Nothing to cut for 16x16.** The DI/DO 0R jumpers on the back stay as they come; they
    are only re-routed for boards 3 and 4 (32x32). Both boards share one TDM line: each codec
    only drives its own slots and goes Hi-Z otherwise. The 47 ohm clock resistors and the
-   3.3k I2C pull-ups (R8, R10) are right for two boards; only four boards would need changes.
+   3.3k I2C pull-ups (R4 on SCL, R6 on SDA) are right for two boards; only four boards would need changes.
 
 3. **Headers.** Use the supplied long-pin 14-pin female headers on both boards so the Teensy
    signals pass through, and stack on 12 mm x M3 spacers. The 5x2 power header (long-pin
