@@ -129,6 +129,21 @@ public:
     void setRemoteHud(bool on);
     bool remoteHud() const { return remoteHudOn; }   ///< @brief See @ref setRemoteHud.
 
+    /// @brief A camera on the C2: the grabber, the microscope...
+    struct Camera {
+        std::string id;     ///< What picks it (the driver's name for it).
+        std::string name;   ///< "MICROSCOPE", "GRABBER"...
+    };
+    /// @brief The cameras connected to the C2 now (/zero/cams).
+    const std::vector<Camera>& cameras() const { return cameraList; }
+    /// @brief The choice: "auto" (the first there is), "off" or a camera's id, connected or not.
+    const std::string& cameraChoice() const { return cameraWanted; }
+    const std::string& cameraRunning() const { return cameraOpen; }   ///< @brief The id of the one running, or "".
+    const std::string& cameraError() const { return cameraFault; }    ///< @brief Why the chosen one is not, or "".
+    /// @brief Choose the C2's camera (see @ref cameraChoice): the picture of the CAMERA effect and of
+    ///        shaders using `u_cam`. Kept in the config file, not in sessions: it is about what is plugged in.
+    void selectCamera(const std::string& id);
+
     const std::vector<Shader>& shaders() const { return catalog; }  ///< @brief The Zero's shaders.
     /// @brief Index of the selected shader in @ref shaders, or -1 until the catalog is known.
     int currentShader() const;
@@ -267,4 +282,8 @@ private:
     std::vector<std::string> statLines;       ///< The last /zero/stats.
     SteadyClock::time_point statsAt;          ///< ... and when it came.
     bool remoteHudOn = false;                 ///< See @ref setRemoteHud.
+
+    std::vector<Camera> cameraList;           ///< See @ref cameras.
+    std::string cameraWanted = "auto";        ///< See @ref cameraChoice.
+    std::string cameraOpen, cameraFault;      ///< See @ref cameraRunning and @ref cameraError.
 };

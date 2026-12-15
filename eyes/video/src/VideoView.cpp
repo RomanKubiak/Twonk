@@ -226,6 +226,28 @@ void VideoView::draw(ImVec2 pos, ImVec2 size)
         drawSourcePicker(slot, pos, size);
 }
 
+void VideoView::drawCameraChoice(ImVec2 pos, ImVec2 size)
+{
+    // AUTO, OFF, then what is connected to the C2 - and the chosen one when it is not
+    const std::vector<VideoControl::Camera>& cameras = video.cameras();
+    const std::string& chosen = video.cameraChoice();
+    std::vector<std::string> ids{"auto", "off"}, names{"CAMERA AUTO", "CAMERA OFF"};
+    for (const VideoControl::Camera& c : cameras) {
+        ids.push_back(c.id);
+        names.push_back(c.name);
+        if (chosen == "auto" && c.id == video.cameraRunning()) names[0] = "AUTO: " + c.name;
+    }
+    int index = static_cast<int>(std::find(ids.begin(), ids.end(), chosen) - ids.begin());
+    if (index == static_cast<int>(ids.size())) {
+        ids.push_back(chosen);
+        names.push_back(chosen.substr(0, 16) + " (UNPLUGGED)");
+    }
+    ImGui::SetCursorScreenPos(pos);
+    if (widgets::choice("camera", "CAMERA ON THE C2", index, static_cast<int>(ids.size()),
+                        [&names](int i) { return names[static_cast<std::size_t>(i)]; }, size, true))
+        video.selectCamera(ids[static_cast<std::size_t>(index)]);
+}
+
 float VideoView::drawHeader(ImVec2 pos, float width)
 {
     const float pad = Theme::px(10.0f);
@@ -266,6 +288,8 @@ float VideoView::drawHeader(ImVec2 pos, float width)
         effectsShown = !effectsShown;
         editSlot(-1);
     }
+    x += Theme::px(130.0f) + Theme::px(8.0f);
+    if (width >= Theme::px(wideHeader)) drawCameraChoice(ImVec2(x, y), ImVec2(Theme::px(300.0f), rowH));
 
     // link status, right-aligned: a dot plus text
     const VideoControl::Link link = video.link();
@@ -282,10 +306,10 @@ float VideoView::drawHeader(ImVec2 pos, float width)
                                                                                    : Theme::accent(0.9f));
 
     float height = Theme::px(8.0f) + rowH + Theme::px(6.0f);
-    // the Zero's last error (e.g. a compile log), on its own line
-    if (!video.lastError().empty()) {
+    // the Zero's last error (e.g. a compile log), or its camera's, on its own line
+    if (!video.lastError().empty() || !video.cameraError().empty()) {
         const float errH = Theme::px(20.0f);
-        std::string err = video.lastError();
+        std::string err = video.lastError().empty() ? "CAMERA  -  " + video.cameraError() : video.lastError();
         std::replace(err.begin(), err.end(), '\n', ' ');
         if (err.size() > 110)
             err = err.substr(0, 107) + "...";
@@ -394,6 +418,10 @@ void VideoView::drawEffects(ImVec2 pos, ImVec2 size)
     widgets::textLeft(ImVec2(left, y), ImVec2(left + width, y + Theme::px(20.0f)),
                       "ON TOP OF THE SHADER, TOP ONE FIRST  -  ALL OFF: NO EXTRA WORK ON THE C2", Theme::px(12.0f), labelColor);
     y += Theme::px(26.0f);
+    if (size.x < Theme::px(wideHeader) && !previewShown) {   // no room for it in a narrow screen's header
+        drawCameraChoice(ImVec2(left, y), ImVec2(Theme::px(300.0f), rowH));
+        y += rowH + gap;
+    }
 
     const std::array<int, VideoControl::fxCount> order = video.fxOrder();   // a copy: UP/DOWN change it
     int position = 0;

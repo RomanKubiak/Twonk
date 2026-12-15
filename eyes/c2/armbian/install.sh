@@ -30,12 +30,14 @@ fi
 ssh "$host" 'mkdir -p zeroapp/src zeroapp/shaders && rm -f zeroapp/shaders/*.frag'
 scp -q src/main.c src/camera.h src/touch.h src/hud.h "$host":zeroapp/src/
 scp -q ../shaders/*.frag "$host":zeroapp/shaders/
-scp -q armbian/zeroapp.service "$host":zeroapp/
+scp -q armbian/zeroapp.service armbian/90-twonk-codec.rules "$host":zeroapp/
 ssh "$host" 'cd zeroapp &&
     gcc -O2 -std=gnu11 -Wall -Wextra $(pkg-config --cflags libdrm) -o zeroapp src/main.c -lEGL -lGLESv2 -lgbm -ldrm -lm &&
     sudo install -m 755 zeroapp /usr/local/bin/zeroapp &&
     sudo rm -rf /usr/local/share/zeroapp && sudo install -d /usr/local/share/zeroapp &&
     sudo install -m 644 shaders/*.frag /usr/local/share/zeroapp/ &&
     sudo install -m 644 zeroapp.service /etc/systemd/system/zeroapp.service &&
+    sudo install -m 644 90-twonk-codec.rules /etc/udev/rules.d/ && sudo udevadm control --reload &&
+    sudo udevadm trigger --action=add --subsystem-match=usb --attr-match=bInterfaceClass=03 &&
     sudo systemctl daemon-reload && sudo systemctl enable zeroapp >/dev/null 2>&1 &&
     sudo systemctl restart zeroapp && sleep 2 && systemctl --no-pager -n 8 status zeroapp | tail -8'

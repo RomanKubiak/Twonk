@@ -192,6 +192,25 @@ int main()
         check(fresh && rgba[16] == 0 && rgba[20] == 66 && rgba[24] == 132 && rgba[28] == 198, "the second row: four greys");
         check(!v3.preview(rgba, w, h, seen), "the same frame again: nothing new");
         check(v3.previewLive(), "the picture is live");
+        // the cameras on the C2, and picking one
+        std::vector<std::uint8_t> cams;
+        putString(cams, "/zero/cams");
+        putString(cams, ",sssssss");
+        for (const char* s : {"auto", "USB Cam", "", "stk1160", "GRABBER", "USB Cam", "MICROSCOPE"}) putString(cams, s);
+        sendPacket(cams);
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        v3.update();
+        check(v3.cameras().size() == 2 && v3.cameras()[1].id == "USB Cam" && v3.cameras()[1].name == "MICROSCOPE" &&
+                  v3.cameraRunning() == "USB Cam" && v3.cameraChoice() == "auto", "two cameras on the C2, AUTO running the microscope");
+        v3.selectCamera("stk1160");
+        bool picked = false;
+        for (int i = 0; i < 40 && !picked; ++i) {
+            const ssize_t n = recv(c2, got, sizeof got, 0);
+            if (n <= 0) break;
+            picked = std::strcmp(got, "/zero/camera") == 0 && std::strcmp(got + 20, "stk1160") == 0;
+        }
+        check(picked && v3.cameraChoice() == "stk1160", "picking the grabber: /zero/camera stk1160 to the C2");
+        check(v3.routingText().find("stk1160") == std::string::npos, "the camera is not in the routing text (sessions)");
         const std::vector<std::string> shown = v3.stats();
         check(shown.size() == 8 && shown[0] == "LINE 0" && shown[7] == "LINE 7", "the C2's stats: 8 lines");
         close(c2);

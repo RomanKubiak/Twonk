@@ -122,6 +122,7 @@ void VideoControl::refresh()
 {
     osc.send("/zero/list");
     osc.send("/zero/hud", {OscArg::real(remoteHudOn ? 1.0f : 0.0f)});   // again: the C2 may have restarted
+    osc.send("/zero/camera", {OscArg::text(cameraWanted)});
     lastPing = SteadyClock::now();
     everPinged = true;
 }
@@ -207,6 +208,12 @@ void VideoControl::handle(const OscMessage& m)
         for (const OscArg& a : m.args)
             statLines.push_back(a.s);
         statsAt = SteadyClock::now();
+    } else if (m.path == "/zero/cams" && m.args.size() >= 3 && m.args.size() % 2 == 1 && m.matches(std::string(m.args.size(), 's').c_str())) {
+        cameraOpen = m.args[1].s;
+        cameraFault = m.args[2].s;
+        cameraList.clear();
+        for (std::size_t i = 3; i + 1 < m.args.size(); i += 2)
+            cameraList.push_back(Camera{m.args[i].s, m.args[i + 1].s});
     } else if (m.path == "/zero/size" && m.matches("ii")) {
         if (m.args[0].i > 0 && m.args[1].i > 0) aspect = static_cast<float>(m.args[0].i) / static_cast<float>(m.args[1].i);
     } else if (m.path == "/zero/current" && m.matches("s")) {
@@ -246,6 +253,16 @@ std::vector<std::string> VideoControl::stats() const
     if (statLines.empty() || SteadyClock::now() - statsAt > std::chrono::seconds(2))
         return {};
     return statLines;
+}
+
+void VideoControl::selectCamera(const std::string& id)
+{
+    const std::string wanted = id.empty() ? "auto" : id;
+    if (wanted != cameraWanted) {
+        cameraWanted = wanted;
+        save();
+    }
+    osc.send("/zero/camera", {OscArg::text(cameraWanted)});
 }
 
 void VideoControl::setRemoteHud(bool on)
@@ -669,7 +686,7 @@ void VideoControl::save()
         return;
     std::ofstream out(configPath);
     if (out)
-        out << "# twonk visualizer routing (VideoControl)\n" << text;
+        out << "# twonk visualizer routing (VideoControl)\n" << "camera=" << cameraWanted << '\n' << text;
 }
 
 void VideoControl::readFx(const std::string& line, bool& seen)
@@ -768,6 +785,10 @@ void VideoControl::load()
     if (!in)
         return;
     readRouting(in);
+    in.clear();
+    in.seekg(0);
+    for (std::string line; std::getline(in, line);)
+        if (line.rfind("camera=", 0) == 0 && line.size() > 7) cameraWanted = line.substr(7);
     loadLive();
     dirty = false;
 }

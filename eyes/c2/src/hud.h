@@ -14,7 +14,8 @@
 //   GPU 744 MHZ (MAX 744)  MEM 1450M  the Mali's clock (devfreq) and its top; memory available
 //                                     (lima reports no GPU busy time: DRAW high while the CPU
 //                                     is idle and the clock is at its top means the GPU is full)
-//   CAM 29.9 FPS 480X320              the grabber's frames a second (OFF without one)
+//   CAM 8.3 FPS 640X480 MICROSCOPE    the camera's frames a second (OFF without one; what is wrong
+//                                     when it will not start)
 //   OSC 120/S  LAST 0.0 S             messages from the core a second; since the last one
 //   HEX.FRAG 512X300 FX VHS           the shader, the size it is drawn at, the post effects
 #pragma once
@@ -268,7 +269,8 @@ static bool hud_update(float now, unsigned osc_count, float osc_age, int pw, int
 
     const int cf = g_cam.frames - g_hud.cam_frames;
     g_hud.cam_frames = g_cam.frames;
-    if (g_cam.fd >= 0) snprintf(lines[5], sizeof lines[5], "CAM %.1f FPS %dX%d", span > 0.0f ? (float)cf / span : 0.0f, g_cam.w, g_cam.h);
+    if (g_cam.fd >= 0) snprintf(lines[5], sizeof lines[5], "CAM %.1f FPS %dX%d %s", span > 0.0f ? (float)cf / span : 0.0f, g_cam.w, g_cam.h, cam_name());
+    else if (g_cam.error[0]) snprintf(lines[5], sizeof lines[5], "CAM %s", g_cam.error);
     else snprintf(lines[5], sizeof lines[5], "CAM OFF");
 
     const unsigned oc = osc_count - g_hud.osc_count;

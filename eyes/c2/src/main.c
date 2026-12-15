@@ -709,7 +709,7 @@ static void osc_begin(struct osc_out *m, const char *path, const char *types) {
     m->n = 0;
     m->overflow = false;
     osc_put_s(m, path);
-    char tt[16];
+    char tt[24];
     snprintf(tt, sizeof tt, ",%s", types);
     osc_put_s(m, tt);
 }
@@ -768,6 +768,23 @@ static void stats_send(int fd) {
     osc_begin(&m, "/zero/stats", "ssssssss");
     for (int r = 0; r < 8; r++) osc_put_s(&m, g_hud_lines[r]);
     osc_send(fd, &m, &g_peer);
+}
+
+// The cameras, for the core's picker: the choice, the running one, what is wrong, then each
+// one's id and name.
+static void cams_send(int fd, const struct sockaddr_in *to) {
+    struct osc_out m;
+    char types[4 + 2 * CAM_MAX] = "sss";
+    for (int i = 0; i < g_cam_count; i++) strcat(types, "ss");
+    osc_begin(&m, "/zero/cams", types);
+    osc_put_s(&m, g_cam.want);
+    osc_put_s(&m, g_cam.id);
+    osc_put_s(&m, g_cam.error);
+    for (int i = 0; i < g_cam_count; i++) {
+        osc_put_s(&m, g_cams[i].id);
+        osc_put_s(&m, g_cams[i].name);
+    }
+    osc_send(fd, &m, to);
 }
 
 static void send_catalog(int fd, const struct sockaddr_in *to) {
@@ -838,6 +855,7 @@ static void osc_handle(int fd, const unsigned char *buf, int n, const struct soc
     }
     if (strcmp(path, "/zero/list") == 0) {
         send_catalog(fd, from);
+        cams_send(fd, from);
         return;
     }
     if (strcmp(path, "/zero/watch") == 0) {
@@ -846,6 +864,11 @@ static void osc_handle(int fd, const unsigned char *buf, int n, const struct soc
         const bool st = buf[off + 7] || buf[off + 6] || buf[off + 5] || buf[off + 4];
         g_watch_pv_until = pv ? g_now + WATCH_SPAN : -1.0f;
         g_watch_stats_until = st ? g_now + WATCH_SPAN : -1.0f;
+        return;
+    }
+    if (strcmp(path, "/zero/camera") == 0) {
+        if (types[0] != 's' || off >= n || (int)strnlen((const char *)(buf + off), n - off) >= n - off) return;
+        cam_select((const char *)(buf + off));
         return;
     }
     if (strcmp(path, "/zero/fx") == 0) {
@@ -1051,6 +1074,11 @@ int main(int argc, char **argv) {
             }
         }
         cam_poll(t, d.mode.hdisplay, d.mode.vdisplay);
+        static unsigned cams_told;
+        if (cams_told != g_cam.changes && osc >= 0 && g_have_peer) {
+            cams_told = g_cam.changes;
+            cams_send(osc, &g_peer);
+        }
         const float camon = cam_live(t) ? 1.0f : 0.0f;
         glActiveTexture(GL_TEXTURE1);
         glBindTexture(GL_TEXTURE_2D, g_cam.tex);
