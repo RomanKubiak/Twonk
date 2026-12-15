@@ -30,7 +30,8 @@ constexpr Program programs[] = {{fx::ladder, "ladder", "ld"},       {fx::eq, "eq
                                {fx::reverb, "plate", "pl"},        {fx::stardust, "stardust_lpd", "sd"},
                                {fx::alienator, "alienator", "al"}, {fx::vacmod, "vacmod", "vm"},
                                {fx::tube2k2m, "tube2k2m", "tb"},   {fx::spring, "spring", "sp"},
-                               {fx::bbd, "bbd", "bb"}};
+                               {fx::bbd, "bbd", "bb"},             {fx::drop, "drop", "dp"},
+                               {fx::grains, "grains", "gr"}};
 
 const Program* programOf(int type)
 {

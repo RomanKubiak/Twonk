@@ -51,6 +51,10 @@ test_2k2m_cell
 spring_test
 sections_sp.o
 bbd_test
+drop_test
+grains_test
+test_drop
+test_grains
 sections_bb.o
 test_spring_cell
 test_bbd

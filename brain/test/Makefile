@@ -8,7 +8,7 @@ CXXFLAGS ?= -O1 -g -std=c++17 -Wall -Wextra -Werror
 SAN       = -fsanitize=address,undefined
 INC       = -I../include -I../../eyes/video/include -I../../limbs/odyssey/include -I.
 
-test: test_blast test_rack test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip test_ctrlr test_vacmod test_transport test_mixer test_mod test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive test_schaltwerk test_2k2m test_spring test_hive test_alienator test_mididecode test_videofx test_cell test_cellui test_cellrack test_alienator_cell test_vacmod_cell test_2k2m_cell test_spring_cell test_bbd test_inserts_cell test_screens test_synth_cell
+test: test_blast test_rack test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip test_ctrlr test_vacmod test_transport test_mixer test_mod test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive test_schaltwerk test_2k2m test_spring test_hive test_alienator test_mididecode test_videofx test_cell test_cellui test_cellrack test_alienator_cell test_vacmod_cell test_2k2m_cell test_spring_cell test_bbd test_inserts_cell test_screens test_synth_cell test_drop test_grains
 	./test_blast
 	./test_rack
 	./test_synth
@@ -47,6 +47,8 @@ test: test_blast test_rack test_synth test_seq test_session test_presets test_li
 	./test_2k2m_cell
 	./test_spring_cell
 	./test_bbd
+	./test_drop
+	./test_grains
 	./test_inserts_cell
 	TWONK_CELLS=./synthcells ./test_synth_cell
 	./test_mididecode
@@ -120,10 +122,22 @@ bbd_test: ../cells/bbd/main.cpp ../cells/bbd/BucketBrigade.cpp ../cells/bbd/Buck
 test_spring_cell: test_spring_cell.cpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp spring_test bbd_test
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -I../cells/spring -I../cells/bbd -o $@ test_spring_cell.cpp ../cells/spring/Spring.cpp ../cells/bbd/BucketBrigade.cpp ../src/CellHost.cpp -lpthread
 
+CELL_DEPS = ../cells/runtime/Cell.cpp ../cells/runtime/Cell.hpp ../cells/runtime/Sections.S ../include/cell/Abi.hpp
+# the drop-tune shifter, on the bench and as its cell
+drop_test: ../cells/drop/main.cpp ../cells/drop/DropShifter.cpp ../cells/drop/DropShifter.hpp $(CELL_DEPS) sections_empty.o
+	$(CXX) $(CXXFLAGS) -I../include -I../cells/runtime -I../cells/drop -o $@ ../cells/drop/main.cpp ../cells/drop/DropShifter.cpp ../cells/runtime/Cell.cpp sections_empty.o -lpthread
+test_drop: test_drop.cpp ../cells/drop/DropShifter.cpp ../cells/drop/DropShifter.hpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp drop_test
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -I../cells/drop -o $@ test_drop.cpp ../cells/drop/DropShifter.cpp ../src/CellHost.cpp -lpthread
+
+# the granulator, on the bench and as its cell
+grains_test: ../cells/grains/main.cpp ../cells/grains/Granulator.cpp ../cells/grains/Granulator.hpp $(CELL_DEPS) sections_empty.o
+	$(CXX) $(CXXFLAGS) -I../include -I../cells/runtime -I../cells/grains -o $@ ../cells/grains/main.cpp ../cells/grains/Granulator.cpp ../cells/runtime/Cell.cpp sections_empty.o -lpthread
+test_grains: test_grains.cpp ../cells/grains/Granulator.cpp ../cells/grains/Granulator.hpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp grains_test
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -I../cells/grains -o $@ test_grains.cpp ../cells/grains/Granulator.cpp ../src/CellHost.cpp -lpthread
+
 # the core's old inserts: no panels of their own. The EQ and the compressor are the channel
 # strip's sources, the drive the odyssey board's models and the Pro-One's Tone Bender
 INSERT_CELLS = ladder_test eq_test comp_test drive_test plate_test
-CELL_DEPS = ../cells/runtime/Cell.cpp ../cells/runtime/Cell.hpp ../cells/runtime/Sections.S ../include/cell/Abi.hpp
 sections_empty.o: ../cells/runtime/Sections.S
 	$(CC) -c -o $@ ../cells/runtime/Sections.S
 ladder_test: ../cells/ladder/main.cpp ../cells/ladder/LadderFilter.cpp ../cells/ladder/LadderFilter.hpp $(CELL_DEPS) sections_empty.o
@@ -160,8 +174,8 @@ test_cellui: test_cellui.cpp $(CELLUI_SRC) ../include/CellUi.hpp ../libctrlr/inc
 
 # the rack finds the cell where the app would: cells/stardust_lpd (TWONK_CELLS=./cells)
 CELLRACK_SRC = ../src/CellRack.cpp ../src/SynthCell.cpp $(SYNTH_UNITS) ../src/LoopCell.cpp ../src/ChannelMixer.cpp ../src/LevelMeter.cpp ../src/CellCatalog.cpp ../src/CellHost.cpp ../src/Parameters.cpp ../src/Effects.cpp ../src/Equalizer.cpp ../src/Compressor.cpp $(CELLUI_SRC)
-test_cellrack: test_cellrack.cpp $(CELLRACK_SRC) ../include/CellMidi.hpp ../include/CellRack.hpp ../include/CellHost.hpp ../include/CellUi.hpp ../include/cell/Abi.hpp ../include/LoopCell.hpp stardust_lpd_test alienator_test vacmod_test tube2k2m_test spring_test bbd_test $(INSERT_CELLS) lua.a
-	mkdir -p cells && cp stardust_lpd_test cells/stardust_lpd && cp alienator_test cells/alienator && cp vacmod_test cells/vacmod && cp tube2k2m_test cells/tube2k2m && cp spring_test cells/spring && cp bbd_test cells/bbd \
+test_cellrack: test_cellrack.cpp $(CELLRACK_SRC) ../include/CellMidi.hpp ../include/CellRack.hpp ../include/CellHost.hpp ../include/CellUi.hpp ../include/cell/Abi.hpp ../include/LoopCell.hpp stardust_lpd_test alienator_test vacmod_test tube2k2m_test spring_test bbd_test drop_test grains_test $(INSERT_CELLS) lua.a
+	mkdir -p cells && cp stardust_lpd_test cells/stardust_lpd && cp alienator_test cells/alienator && cp vacmod_test cells/vacmod && cp tube2k2m_test cells/tube2k2m && cp spring_test cells/spring && cp bbd_test cells/bbd && cp drop_test cells/drop && cp grains_test cells/grains \
 	    && cp ladder_test cells/ladder && cp eq_test cells/eq && cp comp_test cells/comp && cp drive_test cells/drive && cp plate_test cells/plate
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) $(CELLUI_INC) -o $@ test_cellrack.cpp $(CELLRACK_SRC) lua.a -lpthread
 
@@ -269,7 +283,7 @@ test_ctrlr: test_ctrlr.cpp ../libctrlr/src/ctrlr.cpp ../libctrlr/include/ctrlr/c
 
 clean:
 	rm -rf cells synthcells
-	rm -f test_synth_cell
+	rm -f test_synth_cell test_drop drop_test test_grains grains_test
 	rm -f test_screens test_cell test_cellui test_cellrack stardust_lpd_test sections.o alienator_test sections_al.o test_alienator_cell vacmod_test sections_vm.o test_vacmod_cell tube2k2m_test sections_tb.o test_2k2m_cell spring_test sections_sp.o bbd_test sections_bb.o test_spring_cell test_bbd test_inserts_cell $(INSERT_CELLS) sections_empty.o test_blast test_rack test_mididecode test_net test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive bench_additive test_schaltwerk test_spring test_hive test_mod test_mixer test_transport open303.a open303obj/*.o test_vacmod test_ctrlr lua.a luaobj/*.o test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip chipemu.a chipobj/*.o
 
 .PHONY: test clean

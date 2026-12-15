@@ -44,6 +44,8 @@ const std::array<TypeInfo, typeCount>& types()
         t[tube2k2m].name = "2K2M";
         t[spring].name = "SPRING";
         t[alienator].name = "ALIENATOR";
+        t[drop].name = "DROP";
+        t[grains].name = "GRAINS";
         return t;
     }();
     return list;

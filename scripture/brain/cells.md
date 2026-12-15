@@ -13,7 +13,9 @@ The cells: [stardust_lpd](cells/stardust_lpd.md), the STARDUST insert, and
 [vacmod](cells/vacmod.md), the VACMOD (the tube ring modulator: LEFT the carrier, RIGHT or its APC
 the modulator, the APC played on MIDI), [tube2k2m](cells/tube2k2m.md), the 2K2M (the tube
 compressor, its sidechain another track), [spring](cells/spring.md), the SPRING (a spring reverb
-tank) and [bbd](cells/bbd.md), the BBD (a bucket-brigade delay), and what were the core's own
+tank) and [bbd](cells/bbd.md), the BBD (a bucket-brigade delay),
+[drop](cells/drop.md), the DROP (a lo-fi drop-tune pitch shifter),
+[grains](cells/grains.md), the GRAINS (a live granulator after Boris), and what were the core's own
 inserts until 2026-12-14: [ladder](cells/ladder.md), the LADDER (JUCE's ladder filter with a
 feedback loop), [eq](cells/eq.md), the EQ, [comp](cells/comp.md), the COMP (its sidechain another
 track), [drive](cells/drive.md), the DRIVE (the odyssey board's models and the Tone Bender) and
@@ -34,7 +36,7 @@ strips would be too many.
 | The cells | `brain/cells/<name>/`, built to `build/aarch64/cells/<name>`, deployed to `~/twonk/cells/<name>` |
 | The catalog: every program in the cells folder asked what it is (`--describe`), by category | [brain/include/CellCatalog.hpp](../../brain/include/CellCatalog.hpp), [brain/src/CellCatalog.cpp](../../brain/src/CellCatalog.cpp) |
 | The cells' raw MIDI devices and device list (RtMidi, ALSA) | [brain/include/CellMidi.hpp](../../brain/include/CellMidi.hpp), [brain/src/CellMidi.cpp](../../brain/src/CellMidi.cpp) |
-| The tests, against the real stardust_lpd | [brain/test/test_cell.cpp](../../brain/test/test_cell.cpp) (the IPC), [brain/test/test_cellui.cpp](../../brain/test/test_cellui.cpp) (the panels), [brain/test/test_cellrack.cpp](../../brain/test/test_cellrack.cpp) (the slots), [brain/test/test_alienator_cell.cpp](../../brain/test/test_alienator_cell.cpp) (a second cell, its transport), [brain/test/test_vacmod_cell.cpp](../../brain/test/test_vacmod_cell.cpp) (a cell that takes MIDI), [brain/test/test_2k2m_cell.cpp](../../brain/test/test_2k2m_cell.cpp) (a cell that takes a sidechain), [brain/test/test_spring_cell.cpp](../../brain/test/test_spring_cell.cpp) (the SPRING and BBD cells), [brain/test/test_inserts_cell.cpp](../../brain/test/test_inserts_cell.cpp) (the LADDER, EQ, COMP, DRIVE and REVERB cells); `make test_cell test_cellui test_cellrack test_alienator_cell test_vacmod_cell test_2k2m_cell test_spring_cell test_inserts_cell` in brain/test |
+| The tests, against the real stardust_lpd | [brain/test/test_cell.cpp](../../brain/test/test_cell.cpp) (the IPC), [brain/test/test_cellui.cpp](../../brain/test/test_cellui.cpp) (the panels), [brain/test/test_cellrack.cpp](../../brain/test/test_cellrack.cpp) (the slots), [brain/test/test_alienator_cell.cpp](../../brain/test/test_alienator_cell.cpp) (a second cell, its transport), [brain/test/test_vacmod_cell.cpp](../../brain/test/test_vacmod_cell.cpp) (a cell that takes MIDI), [brain/test/test_2k2m_cell.cpp](../../brain/test/test_2k2m_cell.cpp) (a cell that takes a sidechain), [brain/test/test_spring_cell.cpp](../../brain/test/test_spring_cell.cpp) (the SPRING and BBD cells), [brain/test/test_inserts_cell.cpp](../../brain/test/test_inserts_cell.cpp) (the LADDER, EQ, COMP, DRIVE and REVERB cells), [brain/test/test_drop.cpp](../../brain/test/test_drop.cpp) (the DROP), [brain/test/test_grains.cpp](../../brain/test/test_grains.cpp) (the GRAINS); `make test_cell test_cellui test_cellrack test_alienator_cell test_vacmod_cell test_2k2m_cell test_spring_cell test_inserts_cell test_drop test_grains` in brain/test |
 
 ## A cell per slot
 
@@ -42,7 +44,7 @@ strips would be too many.
 are registered). When a slot's effect becomes a cell effect (CellRack's table: the insert type, its program and
 the key in its values' ids, `fx::ladder` -> ladder, "ld"; `fx::eq` -> eq, "eq"; `fx::comp` -> comp, "cp";
 `fx::drive` -> drive, "dr"; `fx::reverb` -> plate, "pl"; `fx::stardust` -> stardust_lpd, "sd"; `fx::alienator` -> alienator, "al"; `fx::vacmod` -> vacmod, "vm"; `fx::tube2k2m` -> tube2k2m, "tb";
-`fx::spring` -> spring, "sp"; `fx::bbd` -> bbd, "bb") it:
+`fx::spring` -> spring, "sp"; `fx::bbd` -> bbd, "bb"; `fx::drop` -> drop, "dp"; `fx::grains` -> grains, "gr") it:
 
 1. reads the panel sections of the cell's program file (see Panels, below);
 2. starts the cell (a `CellHost`) and puts it where the audio thread finds it: an array of

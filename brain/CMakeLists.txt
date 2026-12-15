@@ -358,6 +358,10 @@ twonk_cell(pif SOURCES cells/pif/main.cpp src/Pif.cpp src/StepSeq.cpp)
 twonk_cell(laika SOURCES cells/laika/main.cpp src/Laika.cpp src/StepSeq.cpp)
 twonk_cell(bbd SOURCES cells/bbd/main.cpp cells/bbd/BucketBrigade.cpp)
 target_include_directories(bbd PRIVATE ${CMAKE_SOURCE_DIR}/cells/bbd)
+twonk_cell(drop SOURCES cells/drop/main.cpp cells/drop/DropShifter.cpp)
+target_include_directories(drop PRIVATE ${CMAKE_SOURCE_DIR}/cells/drop)
+twonk_cell(grains SOURCES cells/grains/main.cpp cells/grains/Granulator.cpp)
+target_include_directories(grains PRIVATE ${CMAKE_SOURCE_DIR}/cells/grains)
 
 if(CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64")
     # The core's CPU: the Pi 4's Cortex-A72. ARMv8.0 with CRC like the A53 of the Pi 3 it was
