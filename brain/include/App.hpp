@@ -148,7 +148,7 @@ private:
     float drawScreenTabs(SecondScreen& screen, const std::vector<const char*>& names);
     /// @brief The further screen a touch device drives; null: the main one.
     SecondScreen* screenOfTouch(SDL_TouchID device);
-    void drawFrame();                          ///< @brief Build and render one UI frame.
+    void drawFrame();                          ///< @brief Build and render one UI frame of the main screen; run() shows it.
     void triggerSteps();                       ///< @brief Fire engine notes on sequencer step onsets.
     /// @brief Play a step of a sampler track. @return its hit level, or a negative value if it has no sound.
     float triggerSample(int track, const Track::Step& data, double stepFrames, int hits, std::uint64_t frame);

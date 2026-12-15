@@ -1024,8 +1024,6 @@ void App::drawFrame()
         if (shotTabBack >= 0 && shotMxr) mxrView.setPage(shotTabBack);
         else if (shotTabBack >= 0) settingsView.setTab(shotTabBack);
     }
-    drawSecondScreen();
-    drawStrip();
 }
 
 double App::secondsUntilHeard(double frame) const
@@ -3446,7 +3444,11 @@ int App::run()
             strip.shot = options.screenshotPath + ".strip.bmp";   // drawn every other frame: in time for the last
         if (screenshot && frame + 1 >= options.screenshotFrames)
             return saveScreenshot() ? 0 : 1;
+        // before the others are drawn: SDL shows a window only while it is the one last drawn to,
+        // and drops the frame without a word otherwise
         SDL_RenderPresent(renderer);
+        drawSecondScreen();
+        drawStrip();
         if (screenshot)
             std::this_thread::sleep_for(std::chrono::milliseconds(16));
     }

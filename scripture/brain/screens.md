@@ -27,6 +27,11 @@ The panel scans 480×1920 and neither KMS on the Pi nor SDL turns a picture by 9
 turns the triangles ImGui gives it just before they are drawn (`App::endScreen`), and turns the
 fingers back (`App::handleTouch`). It is drawn every other frame, in turn with the small panel.
 
+Each screen is shown before the next one is drawn (`App::run`, `App::endScreen`). SDL's `opengles2`
+renderer shows a window only while it is the one last drawn to, and otherwise drops the frame with no
+message. Until 2026-12-15 the main screen was shown last: it lost every other frame to the small panel,
+and all of them once the strip took the frames between, so the monitor stayed on the Linux console.
+
 ## Connecting it
 
 1. `brain/build.sh strip-on HOST` adds `dtoverlay=vc4-kms-dsi-waveshare-panel,8_8_inch` to
