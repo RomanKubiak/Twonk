@@ -70,12 +70,27 @@ VideoView::VideoView(VideoControl& video, ModSources& sources, VideoCapture& gra
 VideoView::~VideoView()
 {
     if (texture) SDL_DestroyTexture(texture);
+    if (streamTexture) SDL_DestroyTexture(streamTexture);
 }
 
 void VideoView::drawPreview(ImVec2 pos, ImVec2 size)
 {
     const VideoCapture::Status st = grabber.status();
-    const ImVec4 in = widgets::groupBox(pos, size, !st.open ? "GRABBER" : st.hdmi ? "GRABBER  -  HDMI (the C2's output)" : "GRABBER  -  analog");
+    // the grabber when it has frames; else the C2's own picture, smaller, over the network
+    const bool grabbing = st.open && st.frames > 0 && st.fps >= 1.0;
+    video.watch(!grabbing, statsShown);
+    if (renderer && video.preview(streamPixels, streamW, streamH, streamSeen)) {
+        int tw = 0, th = 0;
+        if (streamTexture) SDL_QueryTexture(streamTexture, nullptr, nullptr, &tw, &th);
+        if (!streamTexture || tw != streamW || th != streamH) {
+            if (streamTexture) SDL_DestroyTexture(streamTexture);
+            streamTexture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STREAMING, streamW, streamH);
+        }
+        if (streamTexture) SDL_UpdateTexture(streamTexture, nullptr, streamPixels.data(), streamW * 4);
+    }
+    const bool streaming = !grabbing && streamTexture && video.previewLive();
+    const ImVec4 in = widgets::groupBox(pos, size, streaming ? "PREVIEW  -  the C2 over the network (no grabber frames)"
+                                                   : !st.open ? "GRABBER" : st.hdmi ? "GRABBER  -  HDMI (the C2's output)" : "GRABBER  -  analog");
     ImDrawList* d = ImGui::GetWindowDrawList();
     // the picture: the newest frame into the texture, drawn in the picture's shape (an HDMI
     // grabber squeezes 16:9 into its 720 x 576 frame) or the one picked
@@ -91,6 +106,7 @@ void VideoView::drawPreview(ImVec2 pos, ImVec2 size)
     const float frameAspect = textureW > 0 && textureH > 0 ? static_cast<float>(textureW) / static_cast<float>(textureH) : 16.0f / 9.0f;
     const float aspect = previewAspect == 1 ? 16.0f / 9.0f
                          : previewAspect == 2 ? 4.0f / 3.0f
+                         : streaming ? video.pictureAspect()
                          : previewAspect == 3 || st.aspect <= 0.0f ? frameAspect
                                                                    : st.aspect;
     const float statsH = Theme::px(150.0f);
@@ -100,13 +116,30 @@ void VideoView::drawPreview(ImVec2 pos, ImVec2 size)
     if (ph > boxH) ph = boxH, pw = ph * aspect;
     const ImVec2 p0(in.x + (in.z - in.x - pw) * 0.5f, in.y + (boxH - ph) * 0.5f), p1(p0.x + pw, p0.y + ph);
     d->AddRectFilled(p0, p1, IM_COL32(8, 8, 10, 255), Theme::px(4.0f));
-    if (texture && st.open)
+    if (streaming)
+        d->AddImage(static_cast<ImTextureID>(reinterpret_cast<std::intptr_t>(streamTexture)), p0, p1);
+    else if (texture && st.open)
         d->AddImage(static_cast<ImTextureID>(reinterpret_cast<std::intptr_t>(texture)), p0, p1);
     // what is wrong, over the picture, in plain words
     const bool black = st.open && st.frames > 0 && st.lumaMax < 24.0f;
-    const char* verdict = !st.open ? "NO GRABBER" : st.frames == 0 || st.fps < 1.0 ? "NO FRAMES" : black ? "NO SIGNAL  -  the frames are pure black" : nullptr;
+    const char* verdict = streaming ? nullptr
+                          : !st.open ? "NO GRABBER" : st.frames == 0 || st.fps < 1.0 ? "NO FRAMES" : black ? "NO SIGNAL  -  the frames are pure black" : nullptr;
     if (verdict)
         widgets::textCentered(p0, p1, verdict, Theme::px(18.0f), IM_COL32(240, 120, 90, 255));
+    // the C2's stats, top right over the picture (its own screen shows them only with C2 OSD)
+    if (statsShown) {
+        const std::vector<std::string> lines = video.stats();
+        if (!lines.empty()) {
+            const float lh = Theme::px(15.0f), fs = Theme::px(12.0f), bw = Theme::px(300.0f);
+            const ImVec2 b0(std::max(p0.x, p1.x - bw - Theme::px(6.0f)), p0.y + Theme::px(6.0f));
+            const ImVec2 b1(p1.x - Theme::px(6.0f), b0.y + lh * static_cast<float>(lines.size()) + Theme::px(8.0f));
+            d->AddRectFilled(b0, b1, IM_COL32(0, 0, 0, 170), Theme::px(4.0f));
+            for (std::size_t i = 0; i < lines.size(); ++i) {
+                const float y = b0.y + Theme::px(4.0f) + lh * static_cast<float>(i);
+                widgets::textLeft(ImVec2(b0.x + Theme::px(6.0f), y), ImVec2(b1.x, y + lh), lines[i].c_str(), fs, IM_COL32(235, 235, 235, 255));
+            }
+        }
+    }
 
     // the numbers: device, format, rate, brightness - and the brightness histogram
     const float sy = in.y + boxH + Theme::px(8.0f);
@@ -116,15 +149,27 @@ void VideoView::drawPreview(ImVec2 pos, ImVec2 size)
     ImGui::SetCursorScreenPos(ImVec2(in.z - ab.x, sy));
     if (widgets::button("aspect", aspects[previewAspect], ab, previewAspect != 0))
         previewAspect = (previewAspect + 1) % 4;
+    // the C2's stats: over this preview, and on the C2's own screen
+    const ImVec2 sb(Theme::px(96.0f), Theme::px(36.0f));
+    ImGui::SetCursorScreenPos(ImVec2(in.z - ab.x - Theme::px(8.0f) - sb.x, sy));
+    if (widgets::button("stats", "STATS", sb, statsShown))
+        statsShown = !statsShown;
+    ImGui::SetCursorScreenPos(ImVec2(in.z - ab.x - Theme::px(16.0f) - 2.0f * sb.x, sy));
+    if (widgets::button("c2osd", "C2 OSD", sb, video.remoteHud()))
+        video.setRemoteHud(!video.remoteHud());
+    const float textEnd = in.z - ab.x - Theme::px(24.0f) - 2.0f * sb.x;
     char line[160];
-    if (st.open)
+    if (streaming)
+        std::snprintf(line, sizeof line, "the C2's picture, %d x %d, over the network: %s", streamW, streamH,
+                      st.open ? "the grabber has no frames" : "no grabber");
+    else if (st.open)
         std::snprintf(line, sizeof line, "%s  %s  %s%s  %.1f fps  %llu frames", st.device.c_str(), st.card.c_str(), st.hdmi ? "HDMI " : "",
                       st.format.c_str(), st.fps, static_cast<unsigned long long>(st.frames));
     else
         std::snprintf(line, sizeof line, "%s", st.error.empty() ? "starting..." : st.error.c_str());
-    widgets::textLeft(ImVec2(in.x, sy), ImVec2(in.z - ab.x - Theme::px(8.0f), sy + Theme::px(18.0f)), line, Theme::px(12.0f), Theme::ink(Theme::textAlpha));
+    widgets::textLeft(ImVec2(in.x, sy), ImVec2(textEnd, sy + Theme::px(18.0f)), line, Theme::px(12.0f), Theme::ink(Theme::textAlpha));
     std::snprintf(line, sizeof line, "LUMA  min %.0f  mean %.1f  max %.0f   (black is 16, white 235)", st.lumaMin, st.lumaMean, st.lumaMax);
-    widgets::textLeft(ImVec2(in.x, sy + Theme::px(20.0f)), ImVec2(in.z - ab.x - Theme::px(8.0f), sy + Theme::px(38.0f)), line, Theme::px(12.0f), Theme::ink(Theme::labelAlpha));
+    widgets::textLeft(ImVec2(in.x, sy + Theme::px(20.0f)), ImVec2(textEnd, sy + Theme::px(38.0f)), line, Theme::px(12.0f), Theme::ink(Theme::labelAlpha));
     const ImVec2 h0(in.x, sy + Theme::px(44.0f)), h1(in.z, in.w);
     d->AddRectFilled(h0, h1, Theme::ink(Theme::idleAlpha * 0.9f), Theme::px(4.0f));
     const float bw = (h1.x - h0.x) / static_cast<float>(st.histogram.size());
@@ -199,7 +244,7 @@ float VideoView::drawHeader(ImVec2 pos, float width)
     ImGui::SetCursorScreenPos(ImVec2(x, y));
     int shader = std::max(current, 0);
     if (widgets::choice("shader", "SHADER", shader, count,
-                        [&shaders](int i) { return shaders[static_cast<std::size_t>(i)].name; },
+                        [&shaders](int i) { return shaders[static_cast<std::size_t>(i)].listName(); },
                         ImVec2(Theme::px(280.0f), rowH), true))
         video.selectShader(shader);
     x += Theme::px(280.0f) + Theme::px(8.0f);
@@ -534,7 +579,7 @@ void VideoView::drawShaderPicker(ImVec2 pos, ImVec2 size)
             ImGui::SetCursorScreenPos(ImVec2(origin.x + static_cast<float>(col) * (cellW + gap),
                                              origin.y + static_cast<float>(row) * (cellH + gap)));
             ImGui::PushID(static_cast<int>(i));
-            if (widgets::button("item", shaders[i].name.c_str(), ImVec2(cellW, cellH),
+            if (widgets::button("item", shaders[i].listName().c_str(), ImVec2(cellW, cellH),
                                 static_cast<int>(i) == video.currentShader())) {
                 video.selectShader(static_cast<int>(i));
                 shaderPickerOpen = false;

@@ -760,7 +760,10 @@ void App::drawFrame()
         static std::uint32_t touchSeen = 0;
         float tx = 0.0f, ty = 0.0f;
         bool tdown = false;
-        if (video.remoteTouch(tx, ty, tdown, touchSeen) && (tdown || xyPad.fingerSource() == 1)) xyPad.finger(tdown, tx, ty, 1);
+        if (video.remoteTouch(tx, ty, tdown, touchSeen)) {
+            modSources.setTouch(tx, ty, tdown);   // TOUCH X / Y / DOWN, for the shaders' routes and the rest
+            if (tdown || xyPad.fingerSource() == 1) xyPad.finger(tdown, tx, ty, 1);
+        }
     }
     xyPad.update(std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(), transport.tick(),
                  transport.isPlaying(), transport.tempo());   // the pad moves on (spring, ball, take) before the routes read it
@@ -1941,10 +1944,7 @@ void App::registerMixerParameters(int tracks)
             const int slot = firstSlot + i;
             Parameter& type = params.add(p + ".type", "FX", ParamKind::option, 0, static_cast<float>(fx::typeCount - 1), 1, 0,
                                          ParamRole::fxType, slot, typeNames);
-            cellRack.addSlot(slot, p, &type);   // a cell for the slot while its effect is one
-            for (int v = 0; v < fx::paramsPerSlot; ++v)
-                params.add(p + ".p" + std::to_string(v + 1), "P" + std::to_string(v + 1), ParamKind::real, 0, 1, 0.02f, 0,
-                           ParamRole::fxParam, slot * fx::paramsPerSlot + v);
+            cellRack.addSlot(slot, p, &type);   // its effect's cell, whose values are its own
         }
     };
     // the pool's tracks, then the 303s'

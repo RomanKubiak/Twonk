@@ -71,8 +71,14 @@ int main()
     {
         CellCatalog catalog;
         catalog.scan("cells");
-        CHECK(catalog.entries().size() == 6);
+        CHECK(catalog.entries().size() == 11);
         CHECK(catalog.find("spring") && catalog.find("spring")->category == "reverb");
+        CHECK(catalog.find("plate") && catalog.find("plate")->category == "reverb" && catalog.find("plate")->params == 6);
+        CHECK(catalog.find("ladder") && catalog.find("ladder")->category == "filter");
+        CHECK(catalog.find("eq") && catalog.find("eq")->category == "eq" && catalog.find("eq")->params == 6);
+        const CellCatalog::Entry* cp = catalog.find("comp");
+        CHECK(cp && cp->error.empty() && cp->category == "compressor" && cp->audioIn == 4 && cp->params == 7);
+        CHECK(catalog.find("drive") && catalog.find("drive")->category == "distortion" && catalog.find("drive")->params == 8);
         CHECK(catalog.find("bbd") && catalog.find("bbd")->category == "delay");
         const CellCatalog::Entry* tb = catalog.find("tube2k2m");
         CHECK(tb && tb->error.empty() && tb->category == "compressor" && tb->audioIn == 4 && tb->pairsIn == 2 && tb->params == 11);
@@ -80,7 +86,7 @@ int main()
         CHECK(vm && vm->error.empty() && vm->category == "ring modulator" && (vm->midiIn & cell::midiNote) && vm->params == 14);
         const CellCatalog::Entry* al = catalog.find("alienator");
         CHECK(al && al->error.empty() && al->category == "distortion" && al->params == 15 && al->meters == 16);
-        CHECK(catalog.byCategory().count("distortion") == 1);
+        CHECK(catalog.byCategory().count("distortion") == 1 && catalog.byCategory().at("distortion").size() == 2);   // the ALIENATOR and the DRIVE
         const CellCatalog::Entry* sd = catalog.find("stardust_lpd");
         CHECK(sd && sd->error.empty() && sd->category == "mastering" && !sd->deduced);
         CHECK(sd && sd->audioIn == 2 && sd->audioOut == 2 && sd->pairsIn == 1 && sd->pairsOut == 1 && sd->params == 22 && sd->meters == 13);
@@ -223,7 +229,7 @@ int main()
 
         // the effect changed: its cell stops, its values go
         const int pid = st[0].pid;
-        a.set(fx::reverb);
+        a.set(fx::none);
         rack.poll(48000);
         CHECK(rack.status().size() == 1);
         const Parameter* gone = params.find("track.0.fx1.sd.mb.ratio");
@@ -339,7 +345,7 @@ int main()
         setenv("TWONK_CELLS", "./cells", 1);
         CHECK(LoopCell::supports(fx::alienator));
         CHECK(!LoopCell::supports(fx::stardust));
-        CHECK(!LoopCell::supports(fx::reverb));
+        CHECK(!LoopCell::supports(fx::none));
         const std::size_t n = 4800;
         std::vector<float> l(n), r(n);
         for (std::size_t i = 0; i < n; ++i) {

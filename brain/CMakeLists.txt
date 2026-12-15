@@ -110,6 +110,8 @@ add_executable(twonk
     src/DrumPresets.cpp
     src/DrumSynthView.cpp
     src/Effects.cpp
+    src/Equalizer.cpp
+    src/Compressor.cpp
     src/GpioMonitor.cpp
     src/Hive.cpp
     src/HiveView.cpp
@@ -270,9 +272,6 @@ endif()
 # the video sources live with the rest of the video code, in eyes/video
 target_include_directories(twonk PRIVATE include ${CMAKE_SOURCE_DIR}/../eyes/video/include ${ODYSSEY_INCLUDE} ${EVOLVER_INCLUDE} ${MIXER_INCLUDE})
 target_sources(twonk PRIVATE ${EVOLVER_INCLUDE}/../src/SysEx.cpp ${EVOLVER_INCLUDE}/../src/Params.cpp)
-# the drive models are the firmware's own source, compiled here too, so the DRIVE insert
-# and the board's per-voice drive are one implementation
-target_sources(twonk PRIVATE ${ODYSSEY_INCLUDE}/../src/Drive.cpp)
 
 # Open303 (Robin Schmidt, MIT): the TB-303 voice and its acid sequencer, as a submodule. The
 # 2009 code takes <climits> and <cstring> for granted, which today's headers no longer drag
@@ -325,6 +324,18 @@ function(twonk_cell name)
     endif()
     add_dependencies(twonk ${name})
 endfunction()
+
+# the core's own inserts, as cells: the EQ and the compressor are the channel strip's sources,
+# the DRIVE's models the odyssey firmware's own (so the insert and the board's per-voice drive
+# are one implementation) and the Pro-One's Tone Bender
+twonk_cell(ladder SOURCES cells/ladder/main.cpp cells/ladder/LadderFilter.cpp)
+target_include_directories(ladder PRIVATE ${CMAKE_SOURCE_DIR}/cells/ladder)
+twonk_cell(eq SOURCES cells/eq/main.cpp src/Equalizer.cpp)
+twonk_cell(comp SOURCES cells/comp/main.cpp src/Compressor.cpp)
+twonk_cell(drive SOURCES cells/drive/main.cpp src/ToneBender.cpp ${ODYSSEY_INCLUDE}/../src/Drive.cpp)
+target_include_directories(drive PRIVATE ${ODYSSEY_INCLUDE})
+twonk_cell(plate SOURCES cells/plate/main.cpp cells/plate/Plate.cpp)
+target_include_directories(plate PRIVATE ${CMAKE_SOURCE_DIR}/cells/plate)
 
 # stardust_lpd: the STARDUST inserts (koswir's emulation of Arguru's Stardust 1.5.1, MIT)
 twonk_cell(stardust_lpd SOURCES cells/stardust_lpd/main.cpp

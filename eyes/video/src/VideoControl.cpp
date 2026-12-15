@@ -121,6 +121,7 @@ void VideoControl::setConfigPath(std::string path)
 void VideoControl::refresh()
 {
     osc.send("/zero/list");
+    osc.send("/zero/hud", {OscArg::real(remoteHudOn ? 1.0f : 0.0f)});   // again: the C2 may have restarted
     lastPing = SteadyClock::now();
     everPinged = true;
 }
@@ -148,9 +149,9 @@ void VideoControl::handle(const OscMessage& m)
         pendingParamCounts.clear();
         pendingCount = m.args[0].i;
         pendingCurrentIndex = m.args[1].i;
-    } else if (m.path == "/zero/item" && m.matches("isi")) {
+    } else if (m.path == "/zero/item" && (m.matches("isi") || m.matches("isif"))) {   // isif: with its average fps
         if (pendingCount >= 0 && m.args[0].i == static_cast<int>(pending.size())) {
-            pending.push_back(Shader{m.args[1].s, displayName(m.args[1].s), {}});
+            pending.push_back(Shader{m.args[1].s, displayName(m.args[1].s), {}, m.args.size() > 3 ? m.args[3].f : 0.0f});
             pendingParamCounts.push_back(std::clamp(m.args[2].i, 0, maxParams));
         }
     } else if (m.path == "/zero/param" && m.matches("iisfffs")) {
@@ -174,6 +175,38 @@ void VideoControl::handle(const OscMessage& m)
         touchY = std::clamp(m.args[1].f, 0.0f, 1.0f);
         touchDown = m.args[2].f > 0.5f;
         ++touchCount;
+    } else if (m.path == "/zero/pv" && m.matches("iiiib")) {
+        // rows of the C2's picture, RGB565 big-endian; a frame is done with its last rows (a lost
+        // packet leaves the rows from the frame before)
+        const int w = m.args[1].i, h = m.args[2].i, row = m.args[3].i;
+        const std::string& b = m.args[4].s;
+        if (w <= 0 || h <= 0 || w > 640 || h > 480 || row < 0 || row >= h || b.size() % (static_cast<std::size_t>(w) * 2) != 0)
+            return;
+        if (w != pvWidth || h != pvHeight) {
+            pvWidth = w, pvHeight = h;
+            pvPixels.assign(static_cast<std::size_t>(w) * static_cast<std::size_t>(h) * 4, 0);
+        }
+        pvFrame = m.args[0].i;
+        const int rows = std::min(static_cast<int>(b.size() / (static_cast<std::size_t>(w) * 2)), h - row);
+        const auto* in = reinterpret_cast<const unsigned char*>(b.data());
+        std::uint8_t* out = pvPixels.data() + static_cast<std::size_t>(row) * static_cast<std::size_t>(w) * 4;
+        for (int i = 0; i < rows * w; ++i, in += 2, out += 4) {
+            const unsigned v = static_cast<unsigned>(in[0]) << 8 | in[1];
+            const unsigned r = v >> 11, g = (v >> 5) & 63u, bl = v & 31u;
+            out[0] = static_cast<std::uint8_t>(r << 3 | r >> 2);
+            out[1] = static_cast<std::uint8_t>(g << 2 | g >> 4);
+            out[2] = static_cast<std::uint8_t>(bl << 3 | bl >> 2);
+            out[3] = 255;
+        }
+        if (row + rows >= h) {
+            ++pvDone;
+            pvAt = SteadyClock::now();
+        }
+    } else if (m.path == "/zero/stats" && m.matches("ssssssss")) {
+        statLines.clear();
+        for (const OscArg& a : m.args)
+            statLines.push_back(a.s);
+        statsAt = SteadyClock::now();
     } else if (m.path == "/zero/size" && m.matches("ii")) {
         if (m.args[0].i > 0 && m.args[1].i > 0) aspect = static_cast<float>(m.args[0].i) / static_cast<float>(m.args[1].i);
     } else if (m.path == "/zero/current" && m.matches("s")) {
@@ -183,6 +216,51 @@ void VideoControl::handle(const OscMessage& m)
     } else if (m.path == "/zero/error" && m.matches("s")) {
         zeroError = m.args[0].s;
     }
+}
+
+void VideoControl::watch(bool preview, bool stats)
+{
+    watchPreview = preview;
+    watchStats = stats;
+    watchedAt = SteadyClock::now();
+}
+
+bool VideoControl::preview(std::vector<std::uint8_t>& rgba, int& width, int& height, std::uint64_t& seen) const
+{
+    if (pvDone == seen || pvPixels.empty())
+        return false;
+    seen = pvDone;
+    rgba = pvPixels;
+    width = pvWidth;
+    height = pvHeight;
+    return true;
+}
+
+bool VideoControl::previewLive() const
+{
+    return pvDone > 0 && SteadyClock::now() - pvAt < std::chrono::seconds(1);
+}
+
+std::vector<std::string> VideoControl::stats() const
+{
+    if (statLines.empty() || SteadyClock::now() - statsAt > std::chrono::seconds(2))
+        return {};
+    return statLines;
+}
+
+void VideoControl::setRemoteHud(bool on)
+{
+    remoteHudOn = on;
+    osc.send("/zero/hud", {OscArg::real(on ? 1.0f : 0.0f)});
+}
+
+std::string VideoControl::Shader::listName() const
+{
+    if (fps < 0.5f)
+        return name;
+    char text[16];
+    std::snprintf(text, sizeof text, "%.0f FPS  ", static_cast<double>(fps));
+    return text + name;   // in front: the lists cut a long name short at its end
 }
 
 void VideoControl::commitCatalog()
@@ -462,6 +540,12 @@ void VideoControl::update()
         handle(message);
     if (osc.active() && (!everPinged || now - lastPing >= pingInterval))
         refresh();
+    // the picture and the stats, while the VIDEO page shows them: asked again every second
+    const bool watched = now - watchedAt < std::chrono::milliseconds(500) && (watchPreview || watchStats);
+    if (osc.active() && watched && now - watchSentAt >= std::chrono::seconds(1)) {
+        watchSentAt = now;
+        osc.send("/zero/watch", {OscArg::integer(watchPreview ? 1 : 0), OscArg::integer(watchStats ? 1 : 0)});
+    }
 
     // the shader choice arrives as a parameter change (UI, MIDI, HUI alike)
     if (shaderParam->generation() != shaderGen) {

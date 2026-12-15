@@ -27,9 +27,12 @@ struct Program {
     const char* program;
     const char* key;
 };
-constexpr Program programs[] = {{fx::stardust, "stardust_lpd", "sd"}, {fx::alienator, "alienator", "al"}, {fx::vacmod, "vacmod", "vm"},
-                               {fx::tube2k2m, "tube2k2m", "tb"},
-                               {fx::spring, "spring", "sp"}, {fx::bbd, "bbd", "bb"}};
+constexpr Program programs[] = {{fx::ladder, "ladder", "ld"},       {fx::eq, "eq", "eq"},
+                               {fx::comp, "comp", "cp"},           {fx::drive, "drive", "dr"},
+                               {fx::reverb, "plate", "pl"},        {fx::stardust, "stardust_lpd", "sd"},
+                               {fx::alienator, "alienator", "al"}, {fx::vacmod, "vacmod", "vm"},
+                               {fx::tube2k2m, "tube2k2m", "tb"},   {fx::spring, "spring", "sp"},
+                               {fx::bbd, "bbd", "bb"}};
 
 const Program* programOf(int type)
 {

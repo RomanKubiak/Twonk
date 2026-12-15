@@ -88,6 +88,12 @@ void ModSources::build(Parameters& params, int tracks)
         addSignal(k + "slide", name + "SLIDE", "303");
     }
 
+    // the visualizer's touch screen (the C2's), as it plays the XY pad too
+    touchX = addSignal("touch.x", "TOUCH X", "TOUCH");
+    touchY = addSignal("touch.y", "TOUCH Y", "TOUCH");
+    touchDown = addSignal("touch.down", "TOUCH DOWN", "TOUCH");
+    signal[static_cast<std::size_t>(touchX)] = signal[static_cast<std::size_t>(touchY)] = 0.5f;
+
     // Parameters, in the folders the registry lists them in
     addParams(params, 0);
 }
@@ -124,6 +130,17 @@ void ModSources::addParams(Parameters& params, int from)
         list.push_back(ModSource{id, label, group, &param});
         signal.push_back(0.0f);
     }
+}
+
+void ModSources::setTouch(float x, float y, bool down)
+{
+    if (touchX < 0)
+        return;
+    if (down) {   // a lifted finger leaves X and Y where it was
+        signal[static_cast<std::size_t>(touchX)] = std::clamp(x, 0.0f, 1.0f);
+        signal[static_cast<std::size_t>(touchY)] = std::clamp(y, 0.0f, 1.0f);
+    }
+    signal[static_cast<std::size_t>(touchDown)] = down ? 1.0f : 0.0f;
 }
 
 void ModSources::setTb303(int voice, int note, bool gate, bool accent, bool slide)

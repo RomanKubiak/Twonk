@@ -60,6 +60,10 @@ public:
     void setTb303(int voice, int note, bool gate, bool accent, bool slide);
     static constexpr int tb303Voices = 4;
 
+    /// @brief The visualizer's touch screen (the C2's): a finger at @p x, @p y (0..1, y up), or
+    ///        lifted. X and Y hold where the finger last was, as a CV would. Control thread.
+    void setTouch(float x, float y, bool down);
+
     /// @brief List the parameters from index @p from on as well: the ones added since @ref build
     ///        (a CTRLR instance's). Only ever appends, so the sources' indexes stay; a retired
     ///        parameter keeps its place (see @ref listed).
@@ -83,6 +87,7 @@ private:
     int anyHit = -1, barStep = -1;
     int trackHit0 = -1, trackPos0 = -1, trackCount = 0;
     int tb303First = -1;   ///< four per voice: note, gate, accent, slide
+    int touchX = -1, touchY = -1, touchDown = -1;   ///< the C2's touch screen
     int level = -1, peak = -1, low = -1, mid = -1, high = -1;
 
     std::int64_t lastBeat = -1;   ///< Beat index of the previous frame (pulse onset detection).

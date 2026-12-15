@@ -109,6 +109,14 @@ Shadertoy `M3BXzm` and is a good template. The audio texture's FFT/waveform row
 order is version-dependent, so sampling both heights (as `groove.frag` does) is the
 robust pattern.
 
+For the C2's zeroapp, a Shadertoy file saved as is in `eyes/shaders/` converts in place with
+`python3 -I eyes/shaders/tools/shadertoy2zero.py file.frag` (it adds the header, the
+`p_speed`/`p_bright`/`p_beat` parameters and `main()`, then checks it with
+`glslangValidator`). The Mali-450 takes GLSL ES 1.00 only: arrays of vectors built with
+`vec2[N](...)` do not compile, so `SDF_arbitary_2D_polygon.frag` passes its corners as
+separate arguments instead. `eyes/c2/armbian/install.sh` then compiles zeroapp on the C2 and
+installs the shaders. How fast each one draws there is in c2.md, under "Frame rate per shader".
+
 ## Beat/trigger reactivity over OSC (sender + receiver)
 
 The audio texture handles *spectral* reactivity; OSC adds *event* reactivity straight

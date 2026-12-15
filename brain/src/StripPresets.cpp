@@ -14,12 +14,8 @@ std::vector<std::string> StripPresets::suffixes()
         out.push_back("eq.p" + std::to_string(v));
         out.push_back("comp.p" + std::to_string(v));
     }
-    for (int i = 1; i <= 8; ++i) {
-        const std::string fx = "fx" + std::to_string(i);
-        out.push_back(fx + ".type");
-        for (int v = 1; v <= 6; ++v)
-            out.push_back(fx + ".p" + std::to_string(v));
-    }
+    for (int i = 1; i <= 8; ++i)
+        out.push_back("fx" + std::to_string(i) + ".type");   // an insert's values are its cell's
     return out;
 }
 

@@ -158,8 +158,8 @@ static void hud_init(GLuint (*build)(const char *)) {
 
 // One frame's times, in seconds: from start to start, drawing (until eglSwapBuffers returned), the
 // wait for the page flip.
+// Always, the overlay on or not: the core's preview shows the same numbers (/zero/stats).
 static void hud_frame(float frame, float draw, float flip) {
-    if (!g_hud.on) return;
     g_hud.frames++;
     g_hud.frame_sum += frame;
     if (frame > g_hud.frame_max) g_hud.frame_max = frame;
@@ -213,8 +213,13 @@ static float hud_self(float now) {
 
 // Make the text again (every 0.5 s). @p osc_count: the OSC messages so far; @p osc_age: seconds
 // since the last; @p pw x @p ph: the size the shader is drawn at.
-static void hud_update(float now, unsigned osc_count, float osc_age, int pw, int ph, const char *shader, const char *chain) {
-    if (!g_hud.prog || now - g_hud.last < 0.5f) return;
+// The text last made, for the core's preview too (main.c sends it as /zero/stats).
+static char g_hud_lines[HUD_ROWS][128];
+
+// Twice a second: the text from the numbers since the last time, and the overlay's texture from it
+// when the overlay is on. True when it made new text.
+static bool hud_update(float now, unsigned osc_count, float osc_age, int pw, int ph, const char *shader, const char *chain) {
+    if (!g_hud.prog || now - g_hud.last < 0.5f) return false;
     const float span = g_hud.last > 0.0f ? now - g_hud.last : 0.0f;
     g_hud.last = now;
 
@@ -270,6 +275,8 @@ static void hud_update(float now, unsigned osc_count, float osc_age, int pw, int
     g_hud.osc_count = osc_count;
     snprintf(lines[6], sizeof lines[6], "OSC %.0f/S  LAST %.1f S", span > 0.0f ? (float)oc / span : 0.0f, osc_age);
     snprintf(lines[7], sizeof lines[7], "%.20s %dX%d%s%.20s", shader, pw, ph, chain[0] ? " FX " : "", chain);
+    memcpy(g_hud_lines, lines, sizeof g_hud_lines);
+    if (!g_hud.on) return true;
 
     memset(g_hud.pix, 0, sizeof g_hud.pix);
     for (int y = 0; y < HUD_H; y++)
@@ -280,6 +287,7 @@ static void hud_update(float now, unsigned osc_count, float osc_age, int pw, int
     glBindTexture(GL_TEXTURE_2D, g_hud.tex);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, HUD_W, HUD_H, GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE, g_hud.pix);
+    return true;
 }
 
 // Over the finished picture on the screen (framebuffer 0, @p sw x @p sh): the box in the top-right

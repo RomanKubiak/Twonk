@@ -1746,9 +1746,9 @@ void MixerView::drawInsert(const std::string& owner, int insert, ImVec2 pos, ImV
     ImGui::PushID(insert);
 
     // The left column: the effect type as a list, the same "- name +" control as everywhere
-    // else (the list of effects will grow), and under it the effect's choices, if it has any
-    // (the ladder's MODE, the drive's MODEL), as lists too - each a button's height, since the
-    // list's - and + are as wide as it is tall.
+    // else (the list of effects will grow), and under it the cell's sidechain track, if it takes
+    // one, as a list too - each a button's height, since the list's - and + are as wide as it is
+    // tall.
     const float leftW = Theme::px(176.0f);
     const float choiceH = Theme::px(44.0f);
     ImGui::SetCursorScreenPos(ImVec2(in.x, in.y));
@@ -1757,13 +1757,7 @@ void MixerView::drawInsert(const std::string& owner, int insert, ImVec2 pos, ImV
     std::snprintf(title, sizeof title, "%s  ->  EFFECT", name);
     if (widgets::choice("type", title, chosen, fx::typeCount, [](int t) { return std::string(fx::typeInfo(t).name); },
                         ImVec2(leftW, choiceH)) && chosen != type->intValue()) {
-        if (chosen != type->intValue()) {
-            type->set(static_cast<float>(chosen));
-            // a new effect starts from its own defaults
-            for (int v = 0; v < fx::paramsPerSlot; ++v)
-                if (Parameter* value = params.find(p + ".p" + std::to_string(v + 1)))
-                    value->set(fx::typeInfo(chosen).params[static_cast<std::size_t>(v)].def);
-        }
+        type->set(static_cast<float>(chosen));   // its cell starts from its own defaults
     }
 
     // the order: up runs it earlier in the chain, down later
@@ -1779,64 +1773,34 @@ void MixerView::drawInsert(const std::string& owner, int insert, ImVec2 pos, ImV
             swapInserts(owner, insert, insert + 1);
     }
 
-    const fx::TypeInfo& info = fx::typeInfo(type->intValue());
     const float x0 = in.x + leftW + gap * 3.0f;
     const bool cell = cells && CellRack::isCell(type->intValue());
-    if (info.paramCount == 0 && !cell) {
+    if (!cell) {
         widgets::textLeft(ImVec2(x0, in.y), ImVec2(in.z, in.w), "EMPTY - choose an effect", Theme::px(13.0f), Theme::ink(Theme::labelAlpha));
         ImGui::PopID();
         return;
     }
 
-    // the choices under the type, the values as knobs side by side
+    // the cell's choices that need it under the type, its panel beside them
     const float knobBottom = in.w;
-    float x = x0;
+    const float x = x0;
     float choiceY = in.y + choiceH + gap + (filled ? moveH + gap : 0.0f);
-    for (int v = 0; v < info.paramCount; ++v) {
-        const fx::ParamInfo& pi = info.params[static_cast<std::size_t>(v)];
-        Parameter* value = params.find(p + ".p" + std::to_string(v + 1));
-        if (!value)
-            continue;
-        ImGui::PushID(100 + v);
-        if (pi.options > 0) {
-            // under the type while there is room; past that, in the row with the knobs
-            const bool under = choiceY + Theme::px(14.0f) + choiceH <= in.w + Theme::px(2.0f);
-            const float cx = under ? in.x : x, cy = under ? choiceY : in.y + (knobBottom - in.y - choiceH) * 0.5f - Theme::px(7.0f);
-            widgets::textLeft(ImVec2(cx, cy), ImVec2(cx + leftW, cy + Theme::px(14.0f)), pi.label, Theme::px(10.5f), Theme::ink(Theme::labelAlpha));
-            ImGui::SetCursorScreenPos(ImVec2(cx, cy + Theme::px(14.0f)));
-            int option = fx::optionIndex(value->value(), pi.options);
-            std::snprintf(title, sizeof title, "%s  ->  %s", name, pi.label);
-            const char* const* names = pi.names;
-            if (widgets::choice("option", title, option, pi.options, [names](int o) { return std::string(names[o]); },
-                                ImVec2(leftW, choiceH)))
-                value->set(fx::optionValue(option, pi.options));
-            if (under) choiceY += choiceH + Theme::px(14.0f) + gap;
-            else x += leftW + gap;
-        } else {
-            char text[16];
-            fx::valueText(type->intValue(), v, value->value(), text, sizeof text);
-            x += fxKnob("value", value, pi.label, text, ImVec2(x, in.y), knobBottom - in.y) + gap;
-        }
-        ImGui::PopID();
+    CellRack::Panel panel = cells->panel(p);
+    if (Parameter* sc = panel.sidechain; sc && !sc->retired()) {
+        // a cell that takes a sidechain: which track, under the type (a long list: the picker)
+        widgets::textLeft(ImVec2(in.x, choiceY), ImVec2(in.x + leftW, choiceY + Theme::px(14.0f)), "SC TRACK", Theme::px(10.5f),
+                          Theme::ink(Theme::labelAlpha));
+        ImGui::SetCursorScreenPos(ImVec2(in.x, choiceY + Theme::px(14.0f)));
+        int track = sc->intValue();
+        std::snprintf(title, sizeof title, "%s  ->  SC TRACK", name);
+        const std::vector<std::string>& names = sc->options();
+        if (widgets::choice("sctrack", title, track, static_cast<int>(names.size()),
+                            [&names](int o) { return names[static_cast<std::size_t>(o)]; }, ImVec2(leftW, choiceH)))
+            sc->set(static_cast<float>(track));
+        choiceY += choiceH + Theme::px(14.0f) + gap;
     }
-    if (cell) {
-        CellRack::Panel panel = cells->panel(p);
-        if (Parameter* sc = panel.sidechain; sc && !sc->retired()) {
-            // a cell that takes a sidechain: which track, under the type (a long list: the picker)
-            widgets::textLeft(ImVec2(in.x, choiceY), ImVec2(in.x + leftW, choiceY + Theme::px(14.0f)), "SC TRACK", Theme::px(10.5f),
-                              Theme::ink(Theme::labelAlpha));
-            ImGui::SetCursorScreenPos(ImVec2(in.x, choiceY + Theme::px(14.0f)));
-            int track = sc->intValue();
-            std::snprintf(title, sizeof title, "%s  ->  SC TRACK", name);
-            const std::vector<std::string>& names = sc->options();
-            if (widgets::choice("sctrack", title, track, static_cast<int>(names.size()),
-                                [&names](int o) { return names[static_cast<std::size_t>(o)]; }, ImVec2(leftW, choiceH)))
-                sc->set(static_cast<float>(track));
-            choiceY += choiceH + Theme::px(14.0f) + gap;
-        }
-        if (in.z - x > Theme::px(240.0f))   // the cell's panel, all the room right of the type
-            cellpanel::draw(panel, ImVec2(x, in.y), ImVec2(in.z - x, knobBottom - in.y));
-    }
+    if (in.z - x > Theme::px(240.0f))   // the cell's panel, all the room right of the type
+        cellpanel::draw(panel, ImVec2(x, in.y), ImVec2(in.z - x, knobBottom - in.y));
     ImGui::PopID();
 }
 
@@ -1850,16 +1814,23 @@ void MixerView::swapInserts(const std::string& owner, int a, int b)
     if (!ta || !tb)
         return;
     const int slotA = ta->index(), slotB = tb->index();
-    // the values first, then the types: a slot given its new effect finds its values already there
-    for (int v = 0; v < fx::paramsPerSlot; ++v) {
-        Parameter* va = params.find(pa + ".p" + std::to_string(v + 1));
-        Parameter* vb = params.find(pb + ".p" + std::to_string(v + 1));
-        if (!va || !vb)
-            continue;
-        const float x = va->value();
-        va->set(vb->value());
-        vb->set(x);
+    // the cells' values go with them: <slot>.<key>.<id> under the other slot's name. The same
+    // effect both sides keeps its cells, so they trade values; otherwise each new cell finds
+    // them in the stash as it binds (CellRack::bind), as a session's are found
+    std::vector<std::pair<std::string, float>> fromA, fromB;
+    for (int i = 0; i < params.count(); ++i) {
+        const Parameter& q = params.at(i);
+        if (q.retired()) continue;
+        const std::string& id = q.id();
+        if (id.rfind(pa + ".", 0) == 0 && id != pa + ".type") fromA.emplace_back(pb + id.substr(pa.size()), q.value());
+        else if (id.rfind(pb + ".", 0) == 0 && id != pb + ".type") fromB.emplace_back(pa + id.substr(pb.size()), q.value());
     }
+    const bool same = ta->intValue() == tb->intValue();
+    for (const auto* list : {&fromA, &fromB})
+        for (const auto& [id, value] : *list) {
+            if (!same) params.stash(id, value);
+            else if (Parameter* q = params.find(id)) q->set(value);
+        }
     const float t = ta->value();
     ta->set(tb->value());
     tb->set(t);

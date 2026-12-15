@@ -86,8 +86,6 @@ private:
     ///        loop beside it in the rack. The drone is pointed at it and switched on.
     void sendToDrone(const Looper::LoopPtr& cur);
     double grabAt = 0.0;              ///< the transport beat it fires on
-    std::array<float, fx::paramsPerSlot> fxValues{};   // every value a slot has (it was 6 when slots had 6)
-    int fxTypeShown = -1;
     float gainDb = 0.0f;
     std::vector<float> trace;
     // the tape

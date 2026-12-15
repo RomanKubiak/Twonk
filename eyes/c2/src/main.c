@@ -9,8 +9,9 @@
 //                /zero/shader ,s f    switch to shader file f (the old one stays if f fails)
 //                /zero/fx ,s "a b"    post effects over the shader, in this order ("" = none)
 //                /zero/hud ,f on      the stats overlay in the top-right corner (hud.h) on / off
+//                /zero/watch ,ii p s  for the next 3 s: stream the picture (p) and the stats (s) back
 //   Zero -> 3B   /zero/begin ,ii      n shaders, index of the running one (-1 if none)
-//                /zero/item ,isi      index, file name, parameter count
+//                /zero/item ,isif     index, file name, parameter count, average fps (0: not run yet)
 //                /zero/param ,iisfffs shader, param index, uniform, min, max, default, label
 //                /zero/size ,ii       the picture's width and height (with the catalog)
 //                /zero/end ,i         n shaders (the catalog is complete)
@@ -19,6 +20,9 @@
 //                /zero/hello          "here I am" to the core (twonk.core= on the kernel command
 //                                     line, port 8001) while it has been quiet for 5 s
 //                /zero/touch ,fff     the touch screen: x, y (0..1, y up), down (1/0)
+//                /zero/pv ,iiiib      while watched: frame, width, height, first row, rows of the
+//                                     picture shrunk to PV_W x PV_H as RGB565 (big-endian), top row first
+//                /zero/stats ,ssssssss while watched, twice a second: the overlay's 8 lines
 //
 // A shader declares its tunable parameters inline, one per float uniform:
 //   uniform float p_speed;   // @param 0.0 4.0 1.0 Speed
@@ -27,6 +31,8 @@
 // Usage: zeroapp [shader.frag]   (default hex.frag in the shader dir)
 // Env:   ZEROAPP_OSC_PORT (default 8000), ZEROAPP_SHADER_DIR (default /usr/share/zeroapp)
 //        ZEROAPP_HUD=1: the stats overlay (hud.h) from the start
+//        ZEROAPP_FPS_FILE: where each shader's average frame rate is kept (default
+//        /var/lib/zeroapp/fps; "" keeps it in memory only)
 //        ZEROAPP_OUTPUT: auto (default: HDMI when a monitor is on it, else composite),
 //        composite or hdmi. On the Zero both share one pixel valve, so only one shows at a
 //        time; in auto the app exits when a monitor comes or goes and zeroapp-run starts it
@@ -35,6 +41,7 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -44,6 +51,7 @@
 #include <unistd.h>
 
 #include <arpa/inet.h>
+#include <sys/stat.h>
 #include <sys/select.h>
 #include <sys/socket.h>
 
@@ -68,6 +76,7 @@ static int g_uniform_count;
 
 static GLuint g_prog;
 static GLint u_time_loc = -1, u_res_loc = -1;
+#define TIME_WRAP (8.0 * 3.14159265358979323846)   // u_time wraps here: see the frame loop
 static GLuint g_fxprog;   // the post effects (0 = none: the shader draws straight to the screen)
 static GLint fx_time_loc = -1, fx_res_loc = -1, fx_scene_loc = -1;
 static GLint u_camon_loc = -1, fx_camon_loc = -1;   // u_cam_on: 1 while the grabber delivers
@@ -106,6 +115,87 @@ static struct shader g_shaders[MAX_SHADERS];
 static int g_shader_count;
 static char g_dir[256];
 static char g_current[FILE_LEN];   // file name of the running shader ("" = none)
+
+// ---- each shader's frame rate ----------------------------------------------
+// Averaged over the time it has been on screen, as drawn (post effects, scale and vsync
+// included), and kept in a file across restarts. The first seconds after a switch are left out
+// (the compile and the first frames). Past FPS_WINDOW seconds the old time weighs less and less, so
+// an edited shader's figure follows it. Sent with the catalog for the core's shader list.
+#define FPS_KEEP 64
+#define FPS_SETTLE 2.0
+#define FPS_WINDOW 600.0
+struct fps_rec { char file[FILE_LEN]; double frames, seconds; };
+static struct fps_rec g_fps[FPS_KEEP];
+static int g_fps_count;
+static char g_fps_path[256];
+static bool g_fps_dirty;
+
+static struct fps_rec *fps_find(const char *file, bool add) {
+    for (int i = 0; i < g_fps_count; i++)
+        if (strcmp(g_fps[i].file, file) == 0) return &g_fps[i];
+    if (!add || !file[0]) return NULL;
+    struct fps_rec *r = g_fps_count < FPS_KEEP ? &g_fps[g_fps_count++] : &g_fps[FPS_KEEP - 1];
+    snprintf(r->file, sizeof r->file, "%s", file);
+    r->frames = r->seconds = 0.0;
+    return r;
+}
+
+static float fps_of(const char *file) {
+    const struct fps_rec *r = fps_find(file, false);
+    return r && r->seconds >= 1.0 ? (float)(r->frames / r->seconds) : 0.0f;
+}
+
+static void fps_load(void) {
+    const char *env = getenv("ZEROAPP_FPS_FILE");
+    snprintf(g_fps_path, sizeof g_fps_path, "%s", env ? env : "/var/lib/zeroapp/fps");
+    if (!g_fps_path[0]) return;
+    FILE *f = fopen(g_fps_path, "r");
+    if (!f) return;
+    char file[FILE_LEN];
+    double frames, seconds;
+    while (g_fps_count < FPS_KEEP && fscanf(f, "%63s %lf %lf", file, &frames, &seconds) == 3) {
+        struct fps_rec *r = fps_find(file, true);
+        r->frames = frames, r->seconds = seconds;
+    }
+    fclose(f);
+}
+
+static void fps_save(void) {
+    if (!g_fps_path[0] || !g_fps_dirty) return;
+    char dir[256], tmp[300];
+    snprintf(dir, sizeof dir, "%s", g_fps_path);
+    char *slash = strrchr(dir, '/');
+    if (slash && slash != dir) { *slash = 0; mkdir(dir, 0755); }
+    snprintf(tmp, sizeof tmp, "%s.new", g_fps_path);
+    FILE *f = fopen(tmp, "w");
+    if (!f) return;
+    for (int i = 0; i < g_fps_count; i++)
+        fprintf(f, "%s %.0f %.1f\n", g_fps[i].file, g_fps[i].frames, g_fps[i].seconds);
+    if (fclose(f) == 0 && rename(tmp, g_fps_path) == 0) g_fps_dirty = false;
+}
+
+// once a frame, after it is shown: counts it for the running shader
+static void fps_frame(double t) {
+    static char shown[FILE_LEN];
+    static double since, last;
+    if (strcmp(shown, g_current) != 0) {
+        snprintf(shown, sizeof shown, "%s", g_current);
+        since = last = t;
+        return;
+    }
+    const double dt = t - last;
+    last = t;
+    if (t - since < FPS_SETTLE || dt <= 0.0) return;
+    struct fps_rec *r = fps_find(g_current, true);
+    if (!r) return;
+    r->frames += 1.0;
+    r->seconds += dt;
+    if (r->seconds > FPS_WINDOW) {   // the older time fades out
+        const double k = FPS_WINDOW / r->seconds;
+        r->frames *= k, r->seconds *= k;
+    }
+    g_fps_dirty = true;
+}
 
 static char *read_file(const char *path) {
     FILE *f = fopen(path, "rb");
@@ -314,6 +404,24 @@ static GLuint g_fbo, g_fbo_tex;     // the shader's frame (for the effects, or t
 static float g_scale = 1.0f;
 static int g_rw, g_rh;
 static GLuint g_fbo2, g_fbo2_tex, g_blit;   // the effects' frame, and the stretching pass
+
+// The core's preview: while it asks (/zero/watch), the finished picture shrunk on the GPU, read
+// back and sent as /zero/pv, PV_ROWS rows a packet, and the stats overlay's text as /zero/stats.
+#define PV_W 192
+#define PV_H 112
+#define PV_ROWS 3                 // 3 x 192 x 2 bytes: one packet under the network's 1500
+#define PV_PERIOD 0.1f            // 10 frames a second at most
+#define WATCH_SPAN 3.0f           // a /zero/watch lasts this long; the core repeats it every second
+static float g_watch_pv_until = -1.0f, g_watch_stats_until = -1.0f;
+static GLuint g_pv_fbo, g_pv_tex;
+static int32_t g_pv_frame;
+static bool g_pv_failed;          // the GPU refused the small target: no preview
+
+// The core: who last spoke to us, else twonk.core from the kernel command line (port 8001).
+static struct sockaddr_in g_peer;
+static bool g_have_peer;
+static float g_last_rx = -100.0f, g_last_hello = -100.0f, g_now;
+static unsigned g_osc_count;   // messages from the core so far (the overlay's rate)
 
 // A framebuffer drawing into a new w x h texture. False (and g_gl_error) if the GPU refuses it.
 static bool make_target(GLuint *fbo, GLuint *tex, int w, int h) {
@@ -559,6 +667,10 @@ static int osc_open(int port) {
     if (fd < 0) return -1;
     int flags = fcntl(fd, F_GETFL, 0);
     fcntl(fd, F_SETFL, flags | O_NONBLOCK);
+    // read once a frame: the core's uniforms (32 partials, 8 tracks ...) pile up in between, and each
+    // small packet holds a whole network buffer, so the default 208 KB dropped some
+    const int rcvbuf = 1 << 20;
+    setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &rcvbuf, sizeof rcvbuf);
     struct sockaddr_in a = {0};
     a.sin_family = AF_INET;
     a.sin_addr.s_addr = htonl(INADDR_ANY);
@@ -605,6 +717,59 @@ static void osc_send(int fd, const struct osc_out *m, const struct sockaddr_in *
     if (!m->overflow) sendto(fd, m->buf, m->n, 0, (const struct sockaddr *)to, sizeof *to);
 }
 
+// The finished picture (the texture @p tex, g_rw x g_rh) shrunk to PV_W x PV_H and sent to the core.
+// The read-back waits for the GPU to finish the frame; at 10 a second it costs little.
+static void preview_send(int fd, GLuint tex) {
+    if (!g_pv_fbo && !make_target(&g_pv_fbo, &g_pv_tex, PV_W, PV_H)) {
+        fprintf(stderr, "zeroapp: no preview: %s\n", g_gl_error);
+        g_pv_failed = true;
+        return;
+    }
+    static unsigned char rgba[PV_H][PV_W][4];
+    glBindFramebuffer(GL_FRAMEBUFFER, g_pv_fbo);
+    glViewport(0, 0, PV_W, PV_H);
+    glUseProgram(g_blit);
+    glUniform2f(glGetUniformLocation(g_blit, "u_size"), (float)PV_W, (float)PV_H);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    glReadPixels(0, 0, PV_W, PV_H, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+    glUniform2f(glGetUniformLocation(g_blit, "u_size"), (float)g_width, (float)g_height);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+
+    ++g_pv_frame;
+    static unsigned char pkt[64 + PV_ROWS * PV_W * 2];
+    for (int row = 0; row < PV_H; row += PV_ROWS) {
+        const int rows = row + PV_ROWS <= PV_H ? PV_ROWS : PV_H - row, bytes = rows * PV_W * 2;
+        struct osc_out m;
+        osc_begin(&m, "/zero/pv", "iiiib");
+        osc_put_i(&m, g_pv_frame);
+        osc_put_i(&m, PV_W);
+        osc_put_i(&m, PV_H);
+        osc_put_i(&m, row);
+        osc_put_i(&m, bytes);
+        memcpy(pkt, m.buf, m.n);
+        unsigned char *o = pkt + m.n;
+        for (int r = 0; r < rows; r++) {
+            const unsigned char *px = rgba[PV_H - 1 - (row + r)][0];   // GL's rows run bottom up
+            for (int x = 0; x < PV_W; x++, px += 4) {
+                const unsigned v = ((px[0] >> 3) << 11) | ((px[1] >> 2) << 5) | (px[2] >> 3);
+                *o++ = (unsigned char)(v >> 8);
+                *o++ = (unsigned char)v;
+            }
+        }
+        sendto(fd, pkt, (size_t)(o - pkt), 0, (const struct sockaddr *)&g_peer, sizeof g_peer);
+    }
+}
+
+// The overlay's 8 lines, as the core's preview shows them.
+static void stats_send(int fd) {
+    struct osc_out m;
+    osc_begin(&m, "/zero/stats", "ssssssss");
+    for (int r = 0; r < 8; r++) osc_put_s(&m, g_hud_lines[r]);
+    osc_send(fd, &m, &g_peer);
+}
+
 static void send_catalog(int fd, const struct sockaddr_in *to) {
     catalog_scan();
     struct osc_out m;
@@ -614,10 +779,11 @@ static void send_catalog(int fd, const struct sockaddr_in *to) {
     osc_send(fd, &m, to);
     for (int i = 0; i < g_shader_count; i++) {
         const struct shader *s = &g_shaders[i];
-        osc_begin(&m, "/zero/item", "isi");
+        osc_begin(&m, "/zero/item", "isif");
         osc_put_i(&m, i);
         osc_put_s(&m, s->file);
         osc_put_i(&m, s->nparams);
+        osc_put_f(&m, fps_of(s->file));
         osc_send(fd, &m, to);
         for (int p = 0; p < s->nparams; p++) {
             const struct param *pp = &s->params[p];
@@ -674,6 +840,14 @@ static void osc_handle(int fd, const unsigned char *buf, int n, const struct soc
         send_catalog(fd, from);
         return;
     }
+    if (strcmp(path, "/zero/watch") == 0) {
+        if (strncmp(types, "ii", 2) != 0 || off + 8 > n) return;
+        const bool pv = buf[off + 3] || buf[off + 2] || buf[off + 1] || buf[off];
+        const bool st = buf[off + 7] || buf[off + 6] || buf[off + 5] || buf[off + 4];
+        g_watch_pv_until = pv ? g_now + WATCH_SPAN : -1.0f;
+        g_watch_stats_until = st ? g_now + WATCH_SPAN : -1.0f;
+        return;
+    }
     if (strcmp(path, "/zero/fx") == 0) {
         if (types[0] != 's' || off >= n) return;
         char chain[256];
@@ -713,11 +887,6 @@ static void osc_handle(int fd, const unsigned char *buf, int n, const struct soc
     if (u) u->value = f;
 }
 
-// The core: who last spoke to us, else twonk.core from the kernel command line (port 8001).
-static struct sockaddr_in g_peer;
-static bool g_have_peer;
-static float g_last_rx = -100.0f, g_last_hello = -100.0f, g_now;
-static unsigned g_osc_count;   // messages from the core so far (the overlay's rate)
 
 static void core_default(void) {
     char line[1024] = {0}, ip[64] = {0};
@@ -766,6 +935,7 @@ int main(int argc, char **argv) {
     else snprintf(path, sizeof path, "%s/%s", g_dir, arg);
 
     setvbuf(stdout, NULL, _IOLBF, 0);   // its lines reach a log as they are printed
+    fps_load();
     struct drm d = {0};
     if (drm_open(&d)) return 1;
     g_width = d.mode.hdisplay;
@@ -847,10 +1017,15 @@ int main(int argc, char **argv) {
     float fps_since = 0.0f;   // the frame rate, for the log every 30 s
     int fps_frames = 0;
     float frame_start = 0.0f;   // the last frame's start, for the overlay's frame times
+    float pv_last = -1.0f;      // when the last preview frame went to the core
     while (1) {
         struct timespec now;
         clock_gettime(CLOCK_MONOTONIC, &now);
         float t = (now.tv_sec - t0.tv_sec) + (now.tv_nsec - t0.tv_nsec) * 1e-9f;
+        // The Mali-450 computes in 16-bit floats whatever the precision asked for: past a few
+        // hundred seconds u_time would step by 0.25 s and more. The shaders get a time that wraps
+        // at 8 pi s instead (steps of 1/64 s); sin(t), sin(2t), sin(t/2), sin(t/4) run on unbroken.
+        const float shader_t = (float)fmod((now.tv_sec - t0.tv_sec) + (now.tv_nsec - t0.tv_nsec) * 1e-9, TIME_WRAP);
         g_now = t;
         if (osc >= 0) osc_drain(osc);
 
@@ -887,7 +1062,7 @@ int main(int argc, char **argv) {
         glBindFramebuffer(GL_FRAMEBUFFER, g_fxprog || scaled ? g_fbo : 0);
         glViewport(0, 0, pw, ph);
         glUseProgram(g_prog);
-        if (u_time_loc >= 0) glUniform1f(u_time_loc, t);
+        if (u_time_loc >= 0) glUniform1f(u_time_loc, shader_t);
         if (u_res_loc >= 0) glUniform2f(u_res_loc, (float)pw, (float)ph);
         if (u_camon_loc >= 0) glUniform1f(u_camon_loc, camon);
         for (int i = 0; i < g_uniform_count; i++)
@@ -898,7 +1073,7 @@ int main(int argc, char **argv) {
             glUseProgram(g_fxprog);
             glActiveTexture(GL_TEXTURE0);
             glBindTexture(GL_TEXTURE_2D, g_fbo_tex);
-            if (fx_time_loc >= 0) glUniform1f(fx_time_loc, t);
+            if (fx_time_loc >= 0) glUniform1f(fx_time_loc, shader_t);
             if (fx_res_loc >= 0) glUniform2f(fx_res_loc, (float)pw, (float)ph);
             if (fx_camon_loc >= 0) glUniform1f(fx_camon_loc, camon);
             for (int i = 0; i < g_uniform_count; i++)
@@ -913,16 +1088,26 @@ int main(int argc, char **argv) {
             glBindTexture(GL_TEXTURE_2D, g_fxprog ? g_fbo2_tex : g_fbo_tex);
             glDrawArrays(GL_TRIANGLES, 0, 3);
         }
-        if (g_hud.on) {
-            hud_update(t, g_osc_count, t - g_last_rx, pw, ph, g_current, g_chain);
+        // the core's preview: the picture before the overlay (the core draws its own), while it asks
+        if (scaled && osc >= 0 && g_have_peer && t < g_watch_pv_until && !g_pv_failed &&
+            t - pv_last >= PV_PERIOD) {
+            pv_last = t;
+            preview_send(osc, g_fxprog ? g_fbo2_tex : g_fbo_tex);
+        }
+        const bool stats_wanted = osc >= 0 && g_have_peer && t < g_watch_stats_until;
+        if (g_hud.on || stats_wanted) {
+            if (hud_update(t, g_osc_count, t - g_last_rx, pw, ph, g_current, g_chain) && stats_wanted) stats_send(osc);
             hud_draw(d.mode.hdisplay, d.mode.vdisplay);
         }
         eglSwapBuffers(dpy, surf);
         const float swapped = seconds_since(&t0);
         ++fps_frames;
+        fps_frame(swapped);
         if (t - fps_since >= 30.0f) {
-            printf("zeroapp: %.1f fps (%dx%d)\n", fps_frames / (t - fps_since), pw, ph);
+            printf("zeroapp: %.1f fps (%dx%d), %s on average %.1f\n", fps_frames / (t - fps_since), pw, ph, g_current,
+                   fps_of(g_current));
             fps_since = t, fps_frames = 0;
+            fps_save();
         }
 
         bo = gbm_surface_lock_front_buffer(gs);

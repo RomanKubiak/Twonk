@@ -12,10 +12,10 @@
 
 /// @brief One OSC argument: an int32 ('i'), float32 ('f') or string ('s').
 struct OscArg {
-    char type = 'f';    ///< Type tag: 'i', 'f' or 's'.
+    char type = 'f';    ///< Type tag: 'i', 'f', 's' or 'b' (a blob, received only).
     int i = 0;          ///< Value when @ref type is 'i'.
     float f = 0.0f;     ///< Value when @ref type is 'f'.
-    std::string s;      ///< Value when @ref type is 's'.
+    std::string s;      ///< Value when @ref type is 's', or the blob's bytes when 'b'.
 
     static OscArg integer(int v) { OscArg a; a.type = 'i'; a.i = v; return a; }        ///< @brief Make an int32 arg.
     static OscArg real(float v) { OscArg a; a.type = 'f'; a.f = v; return a; }         ///< @brief Make a float32 arg.

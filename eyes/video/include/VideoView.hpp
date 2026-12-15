@@ -67,4 +67,10 @@ private:
     bool previewShown = true;   ///< the preview panel beside the parameters
     bool effectsShown = false;  ///< the post effects instead of the shader's parameters
     int previewAspect = 0;      ///< the preview's shape: 0 AUTO (the grabber's), 1 16:9, 2 4:3, 3 as the frame
+    // the C2's own picture over the network, shown while the grabber has no frames
+    SDL_Texture* streamTexture = nullptr;
+    int streamW = 0, streamH = 0;
+    std::vector<std::uint8_t> streamPixels;
+    std::uint64_t streamSeen = 0;
+    bool statsShown = true;     ///< the C2's stats over the preview
 };

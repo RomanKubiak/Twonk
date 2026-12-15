@@ -75,6 +75,9 @@ public:
         std::string file;                 ///< File name on the Zero, e.g. "hex.frag".
         std::string name;                 ///< Display name, e.g. "HEX".
         std::vector<ShaderParam> params;  ///< At most @ref maxParams.
+        float fps = 0.0f;                 ///< The Zero's average frame rate for it, as drawn; 0 until it has run.
+        /// @brief The name for the shader lists: with its frame rate, once it has one, in front ("23 FPS  HEX").
+        std::string listName() const;
     };
 
     /// @brief State of the OSC link to the Zero.
@@ -111,6 +114,21 @@ public:
         down = touchDown;
         return true;
     }
+    /// @brief Ask the C2 for its picture (@p preview) and its stats lines (@p stats) while the
+    ///        VIDEO page shows them: call every frame it is drawn. The C2 sends them while asked
+    ///        (a /zero/watch every second, each good for 3 s).
+    void watch(bool preview, bool stats);
+    /// @brief The C2's picture, shrunk (/zero/pv): RGBA rows, top first. @return true when a
+    ///        newer frame than @p seen arrived (updated).
+    bool preview(std::vector<std::uint8_t>& rgba, int& width, int& height, std::uint64_t& seen) const;
+    /// @brief Whether a frame of the C2's picture arrived in the last second.
+    bool previewLive() const;
+    /// @brief The C2's stats overlay text (/zero/stats), or none when it has not sent any lately.
+    std::vector<std::string> stats() const;
+    /// @brief The stats overlay on the C2's own screen: on or off (/zero/hud, sent again every few seconds).
+    void setRemoteHud(bool on);
+    bool remoteHud() const { return remoteHudOn; }   ///< @brief See @ref setRemoteHud.
+
     const std::vector<Shader>& shaders() const { return catalog; }  ///< @brief The Zero's shaders.
     /// @brief Index of the selected shader in @ref shaders, or -1 until the catalog is known.
     int currentShader() const;
@@ -236,4 +254,17 @@ private:
     float touchX = 0.5f, touchY = 0.5f;   ///< see remoteTouch
     bool touchDown = false;
     std::uint32_t touchCount = 0;
+
+    // the C2's picture and stats, while watched
+    SteadyClock::time_point watchedAt;        ///< Last frame the VIDEO page asked for them.
+    SteadyClock::time_point watchSentAt;      ///< Last /zero/watch sent.
+    bool watchPreview = false, watchStats = false;   ///< What the page asked for.
+    std::vector<std::uint8_t> pvPixels;       ///< The picture being filled, RGBA.
+    int pvWidth = 0, pvHeight = 0;
+    std::int32_t pvFrame = -1;                ///< The C2's number of the frame being filled.
+    std::uint64_t pvDone = 0;                 ///< Frames completed (see @ref preview).
+    SteadyClock::time_point pvAt;             ///< When the last frame completed.
+    std::vector<std::string> statLines;       ///< The last /zero/stats.
+    SteadyClock::time_point statsAt;          ///< ... and when it came.
+    bool remoteHudOn = false;                 ///< See @ref setRemoteHud.
 };

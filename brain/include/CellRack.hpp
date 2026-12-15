@@ -40,7 +40,7 @@ class Parameters;
 /// before it is destroyed, off the control thread, so a block still in it finishes first.
 class CellRack {
 public:
-    static constexpr int maxCells = 16;   ///< Cells at one time; a slot beyond them passes its signal.
+    static constexpr int maxCells = 32;   ///< Cells at one time; a slot beyond them passes its signal.
 
     explicit CellRack(Parameters& params);   ///< @brief Installs the cells' hook (fx::setExternal).
     ~CellRack();                             ///< @brief Stops every cell.

@@ -112,6 +112,11 @@ bool OscSender::openSocket()
     const int flags = fcntl(fd, F_GETFL, 0);
     if (flags >= 0)
         fcntl(fd, F_SETFL, flags | O_NONBLOCK);
+    // The visualizer's catalog comes as one burst of a packet per shader and per parameter, and
+    // each small packet holds a whole network buffer: the default 208 KB dropped the tail of a
+    // 13-shader catalog, so the list never arrived complete. 1 MB holds several hundred.
+    const int rcvbuf = 1 << 20;
+    setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &rcvbuf, sizeof(rcvbuf));
     // a known port, for a visualizer's /zero/hello (busy: it just cannot be found that way)
     const char* listen = std::getenv("TWONK_OSC_LISTEN");
     const int port = listen && *listen ? std::atoi(listen) : 8001;
@@ -265,6 +270,15 @@ bool OscSender::receive(OscMessage& message)
             case 's':
                 ok = getString(data, len, offset, arg.s);
                 break;
+            case 'b': {   // int32 size, the bytes, zeros to a multiple of 4
+                ok = getBE32(data, len, offset, bits) && bits <= len - offset;
+                if (ok) {
+                    arg.s.assign(reinterpret_cast<const char*>(data + offset), bits);
+                    offset += (bits + 3u) & ~3u;
+                    ok = offset <= len;
+                }
+                break;
+            }
             default:
                 ok = false;  // unsupported type tag
                 break;
