@@ -26,12 +26,17 @@
 
 #include "control_tlv320aic3104.h"
 
+#include "Diagnostics.hpp"
+
 #include "Mixer.hpp"
 #include "Protocol.hpp"
 
 extern "C" uint8_t external_psram_size;   // MB of PSRAM found at start-up (the core's startup.c)
 
 namespace {
+
+diag::Levels levels;             // the serial port's LEVELS command
+volatile int toneOutput = -1;    // ... and TONE: the analogue output that plays the test tone
 
 constexpr int codecs = 8;   // four per board, two boards
 constexpr float sampleRate = AUDIO_SAMPLE_RATE_EXACT;
@@ -50,6 +55,8 @@ public:
     {
         audio_block_t* in[gmix::stripCount];
         for (int i = 0; i < gmix::stripCount; ++i) in[i] = receiveReadOnly(i);
+        if (levels.running)
+            for (int c = 0; c < gmix::analogCount; ++c) levels.add(c, in[c] ? in[c]->data : nullptr, AUDIO_BLOCK_SAMPLES);
         if (mixer) {
             for (int c = 0; c < gmix::stripCount; ++c)
                 for (int i = 0; i < AUDIO_BLOCK_SAMPLES; ++i) inF[c][i] = in[c] ? in[c]->data[i] * (1.0f / 32768.0f) : 0.0f;
@@ -58,6 +65,12 @@ public:
             for (int c = 0; c < gmix::stripCount; ++c) ip[c] = inF[c];
             for (int o = 0; o < gmix::outputCount; ++o) op[o] = outF[o];
             mixer->process(ip, op, AUDIO_BLOCK_SAMPLES);
+            if (const int t = toneOutput; t >= 0)   // 440 Hz at -20 dBFS instead of what it plays
+                for (int i = 0; i < AUDIO_BLOCK_SAMPLES; ++i) {
+                    outF[t][i] = 0.1f * sinf(tonePhase);
+                    tonePhase += 2.0f * 3.14159265f * 440.0f / sampleRate;
+                    if (tonePhase > 6.2831853f) tonePhase -= 6.2831853f;
+                }
             for (int o = 0; o < gmix::outputCount; ++o) {
                 audio_block_t* b = allocate();
                 if (!b) continue;
@@ -75,6 +88,7 @@ public:
     }
 private:
     audio_block_t* queue[gmix::stripCount];
+    float tonePhase = 0.0f;
     float inF[gmix::stripCount][AUDIO_BLOCK_SAMPLES];
     float outF[gmix::outputCount][AUDIO_BLOCK_SAMPLES];
 };
@@ -95,10 +109,11 @@ static_assert(sizeof(psramDelay) <= (8u << 20), "the delay must stay on the firs
 DMAMEM float fallbackDelay[2][fallbackDelayFrames];
 
 int boards = 0;
-/// Every address that answered on the I2C bus after the reset (the muxes are 0x70 - 0x77): a
-/// board missing tells apart from one at the wrong address or held in reset.
-char i2cSeen[96] = "";
-/// Whether the codecs came up: a board found and every codec answering its set-up. The LED
+int codecsOk = 0;         ///< codecs that answer and hold the set-up they were given
+unsigned muxesSeen = 0;   ///< the boards that answered at the last look, a bit each from 0x70
+bool statusOn = true;     ///< the status line every 5 s
+/// Whether the codecs came up: a board found and every codec holding its set-up, read back (the
+/// library's own enable() says true whatever happens). The LED
 /// (pin 13, free of the TDM pins) says it without a serial port: a heartbeat when they did, a
 /// fast blink when not.
 bool initOk = false;
@@ -163,6 +178,32 @@ bool loadSettings()   // before the audio runs the mixer: applied directly
 }
 
 // --- the codecs' own settings ----------------------------------------------------------------
+
+void applyPga(int ch);
+
+/// @brief Find the boards and set their codecs up, saying what is found on the way. At the start,
+///        and again on the serial port's RESET (the outputs drop out meanwhile).
+void setUpCodecs()
+{
+    diag::resetBoards();
+    diag::scan(400000);
+    diag::scan(100000);   // a marginal bus (weak pull-ups, long wires) works here and not at 400
+    diag::muxes();
+    boards = aic.begin();   // finds the boards, the lowest address the first
+    diag::giveBack(aic);
+    aic.inputMode(AIC_DIFF);   // differential for single-ended sources too: the board notes say so
+    aic.enable();              // always true: what came of it is read back below
+    aic.volume(1.0f, CH_BOTH, AIC_ALL_CODECS);   // enable() leaves the DACs muted; levels are the mixer's
+    aic.adcHPF(10);                               // DC out of the inputs (10 Hz)
+    for (int ch = 0; ch < gmix::analogCount; ++ch) applyPga(ch);
+    delay(20);   // the converters power up
+    codecsOk = diag::registers(aic, std::min(boards * 4, codecs), true);
+    muxesSeen = diag::muxesNow();
+    initOk = boards > 0 && codecsOk == boards * 4;
+    Serial.printf("setup: %s - %d board(s), %d of %d codecs up\n", initOk ? "ok" : "FAILED", boards, codecsOk, boards * 4);
+    if (boards == 1)
+        Serial.println("setup: one board only. A second one that is plugged in has the same address (they then look like one), an open address jumper, or no power");
+}
 
 /// @brief Input @p ch's PGA (the codec's analogue gain) to what the mixer holds for it.
 void applyPga(int ch)
@@ -241,6 +282,13 @@ void onControlChange(uint8_t channel, uint8_t cc, uint8_t value)
 
 }  // namespace
 
+/// @brief The Teensy's serial number, as its USB name has it.
+std::uint32_t teensySerial()
+{
+    const std::uint32_t n = HW_OCOTP_MAC0 & 0xFFFFFFu;
+    return n < 10000000u ? n * 10u : n;
+}
+
 void setup()
 {
     pinMode(LED_BUILTIN, OUTPUT);
@@ -249,6 +297,8 @@ void setup()
     // a moment for the port to be opened, so the start-up lines (and why the last run ended)
     // are seen; with nobody listening it goes on after 2 s
     while (!Serial && millis() < 2000) {}
+    Serial.printf("\nsetup: twonk mixer, built " __DATE__ " " __TIME__ ", Teensy %lu, %lu MHz, %.0f C\n", static_cast<unsigned long>(teensySerial()),
+                  static_cast<unsigned long>(F_CPU_ACTUAL / 1000000u), static_cast<double>(tempmonGetTemp()));
     // why this run started, always (CrashReport only speaks when a fault handler left data: a CPU
     // lockup, a watchdog or a power dip leave none). Read before CrashReport, which may clear it.
     const std::uint32_t srsr = SRC_SRSR, gpr5 = SRC_GPR5;
@@ -282,30 +332,11 @@ void setup()
     mixer.init(sampleRate, dl, dr, delayFrames);   // clears the delay memory, sets every default
     fromEeprom = loadSettings();
 
-    Serial.println("setup: codecs (reset on pin 22, the muxes)");
+    Serial.println("setup: boards and codecs");
+    diag::lines();
     Wire.begin();
     Wire.setClock(400000);
-    boards = aic.begin();   // resets the codecs and muxes (pin 22), finds the boards
-    for (std::uint8_t a = 1; a < 127; a++) {   // who answers after the reset, for the status line
-        Wire.beginTransmission(a);
-        if (Wire.endTransmission() == 0 && std::strlen(i2cSeen) + 6 < sizeof i2cSeen) {
-            char one[8];
-            std::snprintf(one, sizeof one, " 0x%02X", a);
-            std::strcat(i2cSeen, one);
-        }
-    }
-    Serial.printf("setup: %d board(s) found, i2c:%s\n", boards, i2cSeen[0] ? i2cSeen : " nothing");
-    aic.listMuxes();
-    Serial.println("setup: codecs enable");
-    aic.inputMode(AIC_DIFF);   // differential for single-ended sources too: the board notes say so
-    initOk = boards > 0;
-    if (!aic.enable()) {
-        Serial.println("setup: a codec did not answer");
-        initOk = false;
-    }
-    aic.volume(1.0f, CH_BOTH, AIC_ALL_CODECS);   // enable() leaves the DACs muted; levels are the mixer's
-    aic.adcHPF(10);                               // DC out of the inputs (10 Hz)
-    for (int ch = 0; ch < gmix::analogCount; ++ch) applyPga(ch);
+    setUpCodecs();
 
     Serial.println("setup: audio connections");
     int cord = 0;
@@ -317,10 +348,94 @@ void setup()
 
     usbMIDI.setHandleSystemExclusive(onSysEx);
     usbMIDI.setHandleControlChange(onControlChange);
-    Serial.printf("setup: %s\n", initOk ? "ok" : "FAILED (no board, or a codec did not answer)");
-    Serial.printf("setup: %d board(s), %.0f Hz, psram %u MB, delay %.1f s, settings %s\n", boards, static_cast<double>(sampleRate),
+    Serial.printf("setup: done: %d board(s), %.0f Hz, psram %u MB, delay %.1f s, settings %s\n", boards, static_cast<double>(sampleRate),
                   static_cast<unsigned>(external_psram_size), static_cast<double>(delayFrames) / sampleRate,
                   fromEeprom ? "from EEPROM" : "defaults");
+    Serial.println("setup: send ? for the debug commands");
+}
+
+/// @brief The serial port's commands, a line each ("levels", "t3"; the first letter is enough).
+void command(const char* line)
+{
+    const char what = static_cast<char>(tolower(line[0]));
+    const char* digits = line;
+    while (*digits && !isdigit(static_cast<unsigned char>(*digits))) ++digits;
+    const int number = atoi(digits);
+    Serial.printf("> %s\n", line);
+    switch (what) {
+        case 's':   // the bus, the boards: the audio goes on
+            diag::scan(400000);
+            diag::scan(100000);
+            diag::muxes();
+            diag::giveBack(aic);
+            break;
+        case 'c': codecsOk = diag::registers(aic, std::min(boards * 4, codecs), true); break;
+        case 'l': levels.start(); break;   // printed by loop() when a second is gathered
+        case 't':
+            if (number < 1 || number > gmix::analogCount) {
+                Serial.println("tone: t1 to t16");
+                break;
+            }
+            Serial.printf("tone: 440 Hz at -20 dBFS on output %d for 3 s, and the inputs meanwhile\n", number);
+            toneOutput = number - 1;
+            break;
+        case 'r':
+            Serial.println("reset: the boards, all set up again");
+            setUpCodecs();
+            break;
+        case 'q':
+            statusOn = !statusOn;
+            Serial.printf("status line %s\n", statusOn ? "on" : "off");
+            break;
+        default:
+            Serial.println("commands: s(can) the I2C bus and boards | c(odecs) registers | l(evels) of the inputs | t<n> test tone on output n | "
+                           "r(eset) the boards and set them up again | q(uiet) the status line on/off");
+    }
+}
+
+/// @brief Take the commands as they come, and finish what takes time (a second of levels, a tone).
+void serialPort()
+{
+    static char line[24];
+    static std::size_t length = 0;
+    static elapsedMillis sinceByte;
+    while (Serial.available()) {
+        const int b = Serial.read();
+        sinceByte = 0;
+        if (b == '\n' || b == '\r') {
+            line[length] = 0;
+            if (length) command(line);
+            length = 0;
+        } else if (b >= ' ' && b < 127 && length + 1 < sizeof line) {
+            line[length++] = static_cast<char>(b);
+        }
+    }
+    if (length && sinceByte > 500) {   // a terminal that sends no line end
+        line[length] = 0;
+        length = 0;
+        command(line);
+    }
+    static elapsedMillis sinceStart;
+    static bool gathering = false;
+    static int tone = -1;
+    if (toneOutput != tone) {   // a tone began: half a second for it to settle, then the levels
+        tone = toneOutput;
+        sinceStart = 0;
+        gathering = false;
+    }
+    if (tone >= 0 && !levels.running && sinceStart > 500 && sinceStart < 1500) levels.start();
+    if (levels.running && !gathering) {
+        gathering = true;
+        if (tone < 0) sinceStart = 0;
+    }
+    if (gathering && sinceStart > (tone >= 0 ? 2500u : 1000u)) {
+        gathering = false;
+        levels.print(boards);
+    }
+    if (tone >= 0 && sinceStart > 3000) {
+        toneOutput = tone = -1;
+        Serial.println("tone: off");
+    }
 }
 
 /// @brief The LED: a heartbeat (two short pulses a second) when the set-up succeeded, a fast
@@ -342,6 +457,7 @@ void loop()
 {
     while (usbMIDI.read()) {}
     blinkLed();
+    serialPort();
 
     static elapsedMillis meterClock, statusClock;
     if (meterClock >= 33 && sinceHost < 5000) {   // the meters, about 30 a second, while the core asks
@@ -352,11 +468,22 @@ void loop()
         std::uint8_t buf[gmix::proto::metersLength];
         sendSysEx(buf, gmix::proto::buildMeters(buf, in, out, gr));
     }
-    if (statusClock >= 5000 && Serial) {   // only to an open port: nothing queued for nobody
+    if (statusClock >= 5000) {
         statusClock = 0;
-        Serial.printf("cpu %.1f%% max %.1f%%  blocks %d/%d  boards %d %s  i2c:%s  usb buffered: from the core %.0f, to it %.0f samples\n",
-                      static_cast<double>(AudioProcessorUsage()), static_cast<double>(AudioProcessorUsageMax()), AudioMemoryUsage(),
-                      AudioMemoryUsageMax(), boards, initOk ? "ok" : "FAILED", i2cSeen[0] ? i2cSeen : " nothing",
-                      static_cast<double>(usbIn.getBufferedSamplesSmooth()), static_cast<double>(usbOut.getBufferedSamplesSmooth()));
+        // the boards now: one that comes loose, or answers late, is said at once
+        const unsigned now = diag::muxesNow();
+        for (int m = 0; m < diag::muxCount; ++m)
+            if ((now ^ muxesSeen) >> m & 1u)
+                Serial.printf("board 0x%02X %s\n", diag::firstMux + m, now >> m & 1u ? "answers now: r sets it up" : "STOPPED ANSWERING");
+        muxesSeen = now;
+        if (statusOn && Serial) {   // only to an open port: nothing queued for nobody
+            char there[8 * 5 + 1] = "";
+            for (int m = 0; m < diag::muxCount; ++m)
+                if (now >> m & 1u) std::snprintf(there + std::strlen(there), sizeof there - std::strlen(there), " 0x%02X", diag::firstMux + m);
+            Serial.printf("cpu %.1f%% max %.1f%%  blocks %d/%d  boards %d (now:%s)  codecs %d/%d %s  usb buffered: from the core %.0f, to it %.0f samples\n",
+                          static_cast<double>(AudioProcessorUsage()), static_cast<double>(AudioProcessorUsageMax()), AudioMemoryUsage(),
+                          AudioMemoryUsageMax(), boards, there[0] ? there : " none", codecsOk, boards * 4, initOk ? "ok" : "FAILED",
+                          static_cast<double>(usbIn.getBufferedSamplesSmooth()), static_cast<double>(usbOut.getBufferedSamplesSmooth()));
+        }
     }
 }
