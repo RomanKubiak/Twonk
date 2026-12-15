@@ -17,7 +17,8 @@ own.
 | Tests | [test_grains.cpp](../../../brain/test/test_grains.cpp) (the envelopes, pitch and direction, POSITION, FREEZE, the clock and the grid, the limiter, the cell against the granulator) |
 
 It describes itself as `granular`, a stereo pair in and out, and has no panel of its own: the core
-makes one from its values, by group.
+makes one from its values, by group, in a row as tall as the ALIENATOR's (`MixerView::drawInsertList`), since
+its 22 values do not fit an ordinary one.
 
 ## Values
 
