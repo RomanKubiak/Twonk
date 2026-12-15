@@ -74,6 +74,11 @@ From the board's *Technical Notes* and *Commissioning Notes* (V1.0, 2025):
    mux are sometimes fitted rotated on JLCPCB-assembled boards. Check their pin 1 before
    powering up.
 
+## The jacks
+
+[body/hardware/io16.md](../body/hardware/io16.md): a board with 16 mono inputs and 16 mono outputs, the
+parts each needs, and the eight ribbons to the two audio boards.
+
 ## The serial port
 
 The firmware says what it finds at power-on, and takes commands. On the core the console service

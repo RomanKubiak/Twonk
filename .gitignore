@@ -8,6 +8,7 @@ __pycache__/
 body/hardware/.history/
 body/hardware/*-backups/
 body/hardware/fp-info-cache
+body/hardware/io16/*.kicad_prl
 *.lck
 brain/.local/
 # real drum kits' samples, fetched at a pinned commit by brain/samples/tools/build_packs.py

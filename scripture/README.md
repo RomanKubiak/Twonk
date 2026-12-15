@@ -42,5 +42,6 @@ reference to [api/](api/) (not kept in git).
 
 - [body/hardware.md](body/hardware.md)
 - [body/hardware/fv1_send.md](body/hardware/fv1_send.md)
+- [body/hardware/io16.md](body/hardware/io16.md) — the mixer's jack board: 16 mono ins, 16 mono outs, ribbons to the 8x8 boards
 - [body/hardware/mono_line_input.svg](body/hardware/mono_line_input.svg) — a mono line input, jack to the 8x8 board
 - [body/hardware/mono_line_output.svg](body/hardware/mono_line_output.svg) — a mono line output, 8x8 board to jack
