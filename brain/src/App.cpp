@@ -3325,6 +3325,19 @@ void App::screenshotRequest(int frame)
     int tab = -1;
     in >> view >> word;
     in.close();
+    if (view == "SET") {   // SET <parameter> <value>, a line each: no shot
+        std::ifstream again(dir + "screenshot.request");
+        std::string id;
+        float value = 0.0f;
+        while (again >> view >> id >> value) {
+            Parameter* p = view == "SET" ? params.find(id) : nullptr;
+            if (p) p->set(value);
+            std::printf("request: %s %s %g\n", p ? "set" : "no parameter", id.c_str(), static_cast<double>(p ? p->value() : value));
+        }
+        std::fflush(stdout);
+        std::remove((dir + "screenshot.request").c_str());
+        return;
+    }
     if (word == "FX") {   // MIX FX <target>: an effects page, left open
         std::string target;
         std::ifstream again(dir + "screenshot.request");
