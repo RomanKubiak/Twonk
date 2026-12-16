@@ -55,6 +55,9 @@ drop_test
 grains_test
 test_drop
 test_grains
+tresonator_test
+test_tresonator
+sections_tr.o
 sections_bb.o
 test_spring_cell
 test_bbd

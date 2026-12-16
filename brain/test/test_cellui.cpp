@@ -102,6 +102,22 @@ cell::Descriptor alienatorLike()
     return d;
 }
 
+/// @brief T-RESONATOR's parameters and meters as its cell says them (its panel.lua names them).
+cell::Descriptor tresonatorLike()
+{
+    cell::Descriptor d{};
+    std::snprintf(d.name, sizeof d.name, "tresonator");
+    d.instances = 1;
+    for (const char* id : {"gain", "intensity", "lfo.rate", "env.1", "env.2", "cutoff.1", "cutoff.2", "feedback.1", "feedback.2", "mix.21", "mix.12", "fm.21", "fm.12"})
+        cell::addParam(d, id, "X", "IN", -1, 1, 0);
+    cell::addOption(d, "program", "PROGRAM", "DELAY", {"1", "2", "3", "4", "5", "6", "7", "8"}, 5, cell::list);   // 13
+    for (const char* id : {"para.1", "para.2", "delay.in.1", "delay.in.2", "delay.fb.1", "delay.fb.2"}) cell::addParam(d, id, "X", "DELAY", -1, 1, 0);
+    cell::addOption(d, "on", "ON", "OUT", {}, 1, cell::toggle);   // 20
+    for (const char* id : {"comp", "level", "mix"}) cell::addParam(d, id, "X", "OUT", 0, 1, 0);
+    for (const char* m : {"in", "out", "reduction", "mod.up", "mod.down"}) cell::addMeter(d, m, cell::level);
+    return d;
+}
+
 }  // namespace
 
 int main(int, char** argv)
@@ -299,6 +315,47 @@ int main(int, char** argv)
                 ui.draw("", 1440.0f, 400.0f, {});
             }
         CHECK(ui.draw("", 300.0f, 120.0f, {}).size() > 50);   // small: the face alone, smaller
+        CHECK(ui.error().empty());
+        if (!ui.error().empty()) std::printf("  %s\n", ui.error().c_str());
+    }
+
+    // T-RESONATOR: the box's face, dark in either theme; a tap on a program's LED chooses it, the foot
+    // switch turns it on and off
+    {
+        cellui::Sections tr;
+        CHECK(cellui::readSections("./tresonator_test", tr, error));
+        CHECK(tr.json.empty() && tr.lua.find("function onDraw") != std::string::npos);
+        FakeHost host;
+        const cell::Descriptor d = tresonatorLike();
+        for (int i = 0; i < 24; ++i) host.values[i] = 0.0f;
+        CellUi ui(d, tr, host, "tresonator");
+        CHECK(ui.error().empty() && ui.luaPanel());
+        const auto cmds = ui.draw("", 1600.0f, 800.0f, {});
+        CHECK(ui.error().empty() && cmds.size() > 100 && cmds.size() < 2000);
+        int widgets = 0, dark = 0;
+        for (const CellUi::Command& c : cmds) {
+            widgets += c.kind == CellUi::Command::Kind::widget;
+            dark += c.dark;
+        }
+        CHECK(widgets == 23 && dark == 26);   // all the values but ON, and three meters
+        const auto tap = [&](float x, float y) {
+            CellUi::Pointer p;
+            p.inside = p.down = p.pressed = true;
+            p.x = x, p.y = y;
+            ui.draw("", 1600.0f, 800.0f, p);
+        };
+        tap(767.0f, 370.0f);   // the last LED
+        CHECK(host.values[13] == 7.0f);
+        tap(625.0f, 370.0f);   // the first
+        CHECK(host.values[13] == 0.0f);
+        tap(1496.0f, 80.0f);
+        CHECK(host.values[20] == 1.0f);
+        for (int program = 0; program < 8; ++program) {
+            host.values[13] = static_cast<float>(program);
+            for (int i = 0; i < 13; ++i) host.values[i] = program & 1 ? -1.0f : 1.0f;
+            ui.draw("", 700.0f, 260.0f, {});
+        }
+        ui.draw("", 60.0f, 20.0f, {});
         CHECK(ui.error().empty());
         if (!ui.error().empty()) std::printf("  %s\n", ui.error().c_str());
     }

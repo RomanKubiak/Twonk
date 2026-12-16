@@ -1959,7 +1959,16 @@ void MixerView::drawInsertList(const std::string& owner, ImVec2 pos, ImVec2 size
 {
     const int shown = visibleInserts(owner);
     const widgets::ScrollStyle scroll;
-    const bool scrolls = static_cast<float>(shown) * (rowH + gap) - gap + Theme::px(6.0f) > size.y + 0.5f;
+    // an ALIENATOR's or a GRAINS' row is as tall as the list shows (up to a size its panel reads well at);
+    // a T-RESONATOR's, with its 24 controls, taller still, and the list scrolls where it does not fit
+    const auto heightOf = [&](int i) {
+        const Parameter* type = params.find(owner + ".fx" + std::to_string(i + 1) + ".type");
+        if (type && type->intValue() == fx::tresonator) return std::clamp(size.y - Theme::px(8.0f), Theme::px(360.0f), Theme::px(760.0f));
+        return type && (type->intValue() == fx::alienator || type->intValue() == fx::grains) ? std::max(rowH, std::min(size.y - Theme::px(8.0f), Theme::px(400.0f))) : rowH;
+    };
+    float all = Theme::px(6.0f) - gap;
+    for (int i = 0; i < shown; ++i) all += heightOf(i) + gap;
+    const bool scrolls = all > size.y + 0.5f;
     ImGui::SetCursorScreenPos(pos);
     ImGui::BeginChild("insertlist", size, ImGuiChildFlags_None,
                       ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollWithMouse |
@@ -1967,11 +1976,6 @@ void MixerView::drawInsertList(const std::string& owner, ImVec2 pos, ImVec2 size
     // a little room above the first box, whose title sits on its top edge
     const ImVec2 origin(ImGui::GetCursorScreenPos().x, ImGui::GetCursorScreenPos().y + Theme::px(6.0f));
     const float width = size.x - (scrolls ? scroll.width + Theme::px(6.0f) : 0.0f);
-    // an ALIENATOR's or a GRAINS' row is as tall as the list shows (up to a size its panel reads well at)
-    const auto heightOf = [&](int i) {
-        const Parameter* type = params.find(owner + ".fx" + std::to_string(i + 1) + ".type");
-        return type && (type->intValue() == fx::alienator || type->intValue() == fx::grains) ? std::max(rowH, std::min(size.y - Theme::px(8.0f), Theme::px(400.0f))) : rowH;
-    };
     float y = origin.y;
     for (int i = 0; i < shown; ++i) {
         const float h = heightOf(i);

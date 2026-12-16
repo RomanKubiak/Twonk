@@ -362,6 +362,8 @@ twonk_cell(drop SOURCES cells/drop/main.cpp cells/drop/DropShifter.cpp)
 target_include_directories(drop PRIVATE ${CMAKE_SOURCE_DIR}/cells/drop)
 twonk_cell(grains SOURCES cells/grains/main.cpp cells/grains/Granulator.cpp)
 target_include_directories(grains PRIVATE ${CMAKE_SOURCE_DIR}/cells/grains)
+twonk_cell(tresonator SOURCES cells/tresonator/main.cpp cells/tresonator/Resonator.cpp LUA cells/tresonator/panel.lua)
+target_include_directories(tresonator PRIVATE ${CMAKE_SOURCE_DIR}/cells/tresonator)
 
 if(CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64")
     # The core's CPU: the Pi 4's Cortex-A72. ARMv8.0 with CRC like the A53 of the Pi 3 it was

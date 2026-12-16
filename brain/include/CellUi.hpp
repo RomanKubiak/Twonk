@@ -76,6 +76,7 @@ public:
         float x = 0, y = 0, w = 0, h = 0;   ///< A line: from (x, y) to (w, h); a circle: centre (x, y), radius w.
         float thick = 1.0f, round = 0.0f, size = 0.0f;
         bool fill = false, lit = false;
+        bool dark = false;  ///< A widget, a meter: light print and a black knob, for a dark panel in either theme.
         Colour colour;
         std::string text;   ///< Text, a button's or a widget's label ("" for its own).
         int index = -1;     ///< A widget's parameter, a meter's meter.

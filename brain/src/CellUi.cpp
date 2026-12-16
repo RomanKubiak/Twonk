@@ -354,6 +354,7 @@ struct CellUiLua {
         c.x = n(L, 2), c.y = n(L, 3), c.w = n(L, 4), c.h = n(L, 5);
         c.widget = widgetByName(field(L, 6, "widget", ""));
         c.text = field(L, 6, "label", "");
+        c.dark = flag(L, 6, "dark");
         return 0;
     }
     static int drawMeter(lua_State* L)
@@ -365,6 +366,7 @@ struct CellUiLua {
         c.index = index;
         c.x = n(L, 2), c.y = n(L, 3), c.w = n(L, 4), c.h = n(L, 5);
         c.text = field(L, 6, "label", id);   // "" for none
+        c.dark = flag(L, 6, "dark");
         return 0;
     }
     static int drawButton(lua_State* L)

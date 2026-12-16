@@ -14,6 +14,7 @@
 #include <cfloat>
 #include <cstdio>
 #include <cstdlib>
+#include <optional>
 #include <string>
 
 /// @file CellPanelView.cpp
@@ -65,8 +66,9 @@ struct Drawer {
     CellUi& ui;
     CellUi::Host& host;
 
-    /// @brief Parameter @p index as widget @p widget, labelled @p label ("" for its own), in a..b.
-    void param(int index, int widget, const std::string& label, ImVec2 a, ImVec2 b)
+    /// @brief Parameter @p index as widget @p widget, labelled @p label ("" for its own), in a..b;
+    ///        a knob in @p style.
+    void param(int index, int widget, const std::string& label, ImVec2 a, ImVec2 b, widgets::KnobStyle style = widgets::KnobStyle::silver)
     {
         if (index < 0 || index >= static_cast<int>(ui.descriptor().paramCount) || b.x - a.x < 4.0f || b.y - a.y < 4.0f)
             return;
@@ -83,7 +85,7 @@ struct Drawer {
         default: {
             float t = (v - p.min) / (p.max - p.min);
             ImGui::SetCursorScreenPos(a);
-            if (widgets::knob("k", size, &t, name.c_str(), text.c_str())) {
+            if (widgets::knob("k", size, &t, name.c_str(), text.c_str(), style)) {
                 float nv = p.min + std::clamp(t, 0.0f, 1.0f) * (p.max - p.min);
                 if (p.kind == cell::option) nv = std::round(nv);
                 host.setValue(index, nv);
@@ -208,6 +210,8 @@ struct Drawer {
         int n = 0;
         for (const CellUi::Command& c : list) {
             const ImU32 col = colourOf(c.colour);
+            std::optional<Theme::PaletteScope> dark;
+            if (c.dark) dark.emplace(ImVec4(0.94f, 0.94f, 0.92f, 1.0f), ImVec4(0.05f, 0.05f, 0.055f, 1.0f));
             const ImVec2 p0(a.x + c.x, a.y + c.y), p1(a.x + c.x + c.w, a.y + c.y + c.h);
             switch (c.kind) {
             case CellUi::Command::Kind::rect:
@@ -235,7 +239,8 @@ struct Drawer {
             }
             case CellUi::Command::Kind::widget:
                 ImGui::PushID(n);
-                param(c.index, c.widget >= 0 ? c.widget : ui.widgetOf(c.index, ""), c.text, p0, p1);
+                param(c.index, c.widget >= 0 ? c.widget : ui.widgetOf(c.index, ""), c.text, p0, p1,
+                      c.dark ? widgets::KnobStyle::evolver : widgets::KnobStyle::silver);
                 ImGui::PopID();
                 break;
             case CellUi::Command::Kind::meter: meter(c.index, c.text, p0, p1); break;

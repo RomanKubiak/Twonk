@@ -46,6 +46,7 @@ const std::array<TypeInfo, typeCount>& types()
         t[alienator].name = "ALIENATOR";
         t[drop].name = "DROP";
         t[grains].name = "GRAINS";
+        t[tresonator].name = "T-RESONATOR";
         return t;
     }();
     return list;
