@@ -74,3 +74,4 @@ synthcells/
 glitch_test
 test_glitch
 sections_gl.o
+obj/

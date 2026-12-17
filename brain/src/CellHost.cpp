@@ -94,7 +94,7 @@ struct CellHost::Impl {
 
     std::array<Pipe, cell::maxInstances> pipes;
     std::array<std::uint32_t, cell::maxInstances> paramGen{};   ///< The control thread's own count.
-    std::array<std::uint64_t, cell::maxInstances> paramSet{};   ///< ... and mask.
+    std::array<std::array<std::uint64_t, cell::setWords>, cell::maxInstances> paramSet{};   ///< ... and mask.
     std::array<std::uint32_t, cell::maxInstances> meterTake{};
     std::thread supervisor;
 
@@ -253,7 +253,7 @@ struct CellHost::Impl {
         pipe.nextBeat = transport.beat + transport.beatsPerFrame * frames;
         b.modMask = options.mod ? options.modMask : 0u;
         if (b.modMask)
-            std::copy(options.mod, options.mod + cell::maxParams, b.mod);
+            std::copy(options.mod, options.mod + cell::modParams, b.mod);
         b.seq = seq;
         b.frames = frames;
         b.flags = pipe.reset ? cell::laneReset : 0;
@@ -457,10 +457,10 @@ void CellHost::setParam(int instance, int index, float value)
         return;
     cell::Instance& in = impl->shm->instance[instance];
     in.param[index].store(value, std::memory_order_relaxed);
-    std::uint64_t& set = impl->paramSet[static_cast<std::size_t>(instance)];
-    if (!(set & (std::uint64_t{1} << index))) {
-        set |= std::uint64_t{1} << index;
-        in.paramSet.store(set, std::memory_order_relaxed);
+    std::uint64_t& set = impl->paramSet[static_cast<std::size_t>(instance)][static_cast<std::size_t>(index / 64)];
+    if (!(set & (std::uint64_t{1} << (index % 64)))) {
+        set |= std::uint64_t{1} << (index % 64);
+        in.paramSet[index / 64].store(set, std::memory_order_relaxed);
     }
     // one writer: a plain store of the next count, released after the value; then the cell's
     // thread is woken, so it takes the value without waiting for a block (the control thread's

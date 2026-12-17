@@ -7,17 +7,19 @@
 -- width its whole range; two quick taps put it back where a fresh cell has it.
 
 local floor, max, min, abs = math.floor, math.max, math.min, math.abs
-local RANDOM, CUT, CODES = 10, 11, 22
+local RANDOM, CUT, CODES = 14, 15, 30
 
 local night, white, dim = "#070714", "#f4f0ff", "#8a86b8"
 local pink, cyan = "#ff2bd6", "#21e6ff"
-local neon = { "#ff2e55", "#ff8a1f", "#ffe234", "#3dff6e", "#21f3ff", "#3d7dff", "#8a5bff", "#cf3bff", "#ff2bb0", "#f4f0ff" }
+local neon = { "#ff2e55", "#ff8a1f", "#ffe234", "#3dff6e", "#21f3ff", "#3d7dff", "#8a5bff", "#cf3bff", "#ff2bb0",
+  "#ffa58f", "#1fd6a8", "#b6ff3d", "#9fc4ff", "#f4f0ff" }
 neon[0] = "#4a4770"
-local names = { "STOP", "RING", "RETRIG", "SHUFFLE", "REVERSE", "CRUSH", "GATE", "ECHO", "STRETCH", "RANDOM" }
+local names = { "STOP", "RING", "RETRIG", "SHUFFLE", "REVERSE", "CRUSH", "GATE", "ECHO", "STRETCH", "DRIVE", "BBD", "SPRING", "DROP", "RANDOM" }
 names[0] = "ERASE"
 local own = {   -- each effect's bars
   { "stop", "spin" }, { "freq", "sweep" }, { "repeat", "pitch", "decay" }, { "slice", "reach" }, { "back", "speed" },
-  { "rate", "bits", "mode" }, { "gate", "width" }, { "time", "feedback" }, { "stretch", "grain" }, {},
+  { "rate", "bits", "mode" }, { "gate", "width" }, { "time", "feedback" }, { "stretch", "grain" },
+  { "model", "drive", "tone" }, { "clock", "depth", "regen" }, { "coil", "tail", "splash" }, { "drop", "glide" }, {},
 }
 own[0] = {}
 local all = { { "step", "length", "amount" }, { "seed", "smooth", "shape" }, { "mix", "level" } }
@@ -49,7 +51,9 @@ local icons = {   -- seven by seven
   "1001001|1001001|1101101|1111111|1101101|1001001|1001001", "0000011|1100111|0011010|0001100|0011010|1100111|0000011",
   "0001000|0011000|0111111|1111111|0111111|0011000|0001000", "0000011|0000011|0011000|0011000|1100000|1101100|0001100",
   "1110111|1010101|1010101|1010101|1010101|1010101|1011101", "1000000|1010000|1010100|1010101|1010100|1010000|1000000",
-  "0000000|0100010|1100011|1111111|1100011|0100010|0000000", "0111110|1100011|0000011|0001110|0001100|0000000|0001100",
+  "0000000|0100010|1100011|1111111|1100011|0100010|0000000", "0001110|0011100|0111000|1111110|0011100|0110000|1000000",
+  "0101010|1111111|1000001|1011001|1000001|1111111|0101010", "0110000|0001100|0000011|0011100|1100000|0011000|0000110",
+  "0011100|0011100|0011100|1111111|0111110|0011100|0001000", "0111110|1100011|0000011|0001110|0001100|0000000|0001100",
 }
 icons[0] = "1000001|0100010|0010100|0001000|0010100|0100010|1000001"
 for i = 0, RANDOM do icons[i] = icons[i]:gsub("|", "\n"):gsub("0", " ") end
@@ -141,7 +145,7 @@ local function randomPattern()
   local s, i = {}, 0
   local long = { 1, 2, 2, 2, 4, 4 }
   while i < 32 do
-    local n, code = long[math.random(#long)], math.random() < 0.35 and 0 or math.random(9)
+    local n, code = long[math.random(#long)], math.random() < 0.35 and 0 or math.random(RANDOM - 1)
     for k = i, min(31, i + n - 1) do s[k] = code end
     if code ~= 0 then s[i] = code + CUT end
     i = i + n
@@ -303,11 +307,13 @@ function onDraw(w, h, canvas)
   -- the pads
   local padY, padH = seqY + seqH + g * 1.5, h * 0.225
   do
-    local pw = (w - g) / 11
+    local pw = (w - g) / (RANDOM + 1)
     local holdH = padH * 0.40
     local touched = 0
-    for k = 0, 10 do
-      local e = (k + 1) % 11                       -- ERASE last
+    local small = min(dot, (pw - g * 1.8) / 41)   -- one size for all their names: the longest, SHUFFLE, fits
+    if small >= 2 then small = floor(small) end
+    for k = 0, RANDOM do
+      local e = (k + 1) % (RANDOM + 1)                       -- ERASE last
       local x, c = g + k * pw, e == 0 and dim or neon[e]
       local chosen, sounds = e == brush, e > 0 and e < RANDOM and playing == e
       local chooseH = e > 0 and e < RANDOM and padH - holdH - g * 0.5 or padH
@@ -315,7 +321,7 @@ function onDraw(w, h, canvas)
       local id = max(1, floor(min(chooseH * 0.5, pw * 0.5) / 7))
       draw.pixels(icons[e], floor(x + (pw - g - 7 * id) * 0.5), padY + (chooseH - 5 * dot - g) * 0.5 - 3.5 * id + g * 0.3, id,
         { colour = chosen and white or c, glow = sounds and g or 0 })
-      write(names[e], x + g * 0.4, padY + chooseH - 5 * dot - g, pw - g * 1.8, dot, chosen and white or c, 0)
+      write(names[e], x + g * 0.4, padY + chooseH - 5 * small - g, pw - g * 1.8, small, chosen and white or c, 0)
       if pressed and over(x, padY, pw - g, chooseH) then brush = e end
       if e > 0 and e < RANDOM then
         local y = padY + padH - holdH
@@ -377,7 +383,7 @@ function onDraw(w, h, canvas)
       if grab.moved then
         last.at = -100
         local to = max(least, min(most, grab.value + (px - grab.x) / ww * (options > 0 and options or most - least)))
-        if options > 0 or id == "length" or id == "seed" or id == "reach" or id == "bits" then to = floor(to + 0.5) end
+        if options > 0 or id == "length" or id == "seed" or id == "reach" or id == "bits" or id == "drop" then to = floor(to + 0.5) end
         if to ~= v then param.set(id, to) end
       end
     end

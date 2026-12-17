@@ -57,7 +57,13 @@ Signal render(const Signal& in, const Values& v, const std::function<unsigned in
         unit->process(&l[i], &r[i], n, v.data(), static_cast<double>(i) * pace, pace);
         i += n;
     }
-    CHECK(l == r);
+    bool stereo = false;   // BBD and SPRING (and what RANDOM may draw) give two sides of one
+    for (int i = 0; i < valuesPerPattern; ++i) {
+        int four[stepsPerValue];
+        unpack(v[static_cast<std::size_t>(pSteps + i)], four);
+        for (int code : four) stereo = stereo || code % cut == bucket || code % cut == splash || code % cut == glitch::random;
+    }
+    CHECK(stereo || l == r);
     return l;
 }
 
@@ -146,6 +152,9 @@ int main()
         char text[8];
         written(packed("3cRr"), text);
         CHECK(std::strcmp(text, "3cRr") == 0);
+        written(packed("JMjm"), text);
+        CHECK(std::strcmp(text, "JMjm") == 0);
+        CHECK(valueTop < 1e6f);
     }
 
     const Signal hiss = noise(2.0f);
@@ -153,7 +162,7 @@ int main()
     // a pattern of nothing, AMOUNT at 0, SEQ off, MIX at 0: a wire, to the bit
     {
         CHECK(render(hiss, with("")) == hiss);
-        Values v = with("123456789RRRR");
+        Values v = with("123456789JKLMRRRR");
         CHECK(render(hiss, v) != hiss);
         v[pAmount] = 0.0f;
         CHECK(render(hiss, v) == hiss);
@@ -300,6 +309,64 @@ int main()
         CHECK(off(render(hiss, v), 0, hiss, 0, 40000) < 1e-5f);   // not stretched: as it was
     }
 
+    // DRIVE: every pedal adds harmonics, about as loud as what goes in
+    {
+        const Signal in = sine(200.0, 1.0f, 0.4);
+        const double loud = rms(in, 6000, 24000);
+        for (int model = 0; model < 7; ++model) {
+            Values v = with("JJJJ");
+            v[pModel] = static_cast<float>(model);
+            const Signal x = render(in, v);
+            const double gain = rms(x, 6000, 24000) / loud, third = at(x, 600.0, 6000, 24000) + at(x, 400.0, 6000, 24000);
+            std::printf("drive %d: %.2f times as loud, harmonics %.3f\n", model, gain, third);
+            CHECK(gain > 0.5 && gain < 2.0 && third > 0.02);
+        }
+    }
+
+    // BBD: a click comes back after TIME, then weaker by REGEN, and stops with the block
+    {
+        Values v = with("KKKKKKKK");
+        v[pClock] = std::log(0.05f / 0.0005f) / std::log(2000.0f), v[pDepth] = 0.0f, v[pRegen] = 0.6f;   // 50 ms
+        Signal in(72000, 0.0f);
+        for (std::size_t i = 0; i < 48; ++i) in[1000 + i] = 0.6f;
+        const Signal x = render(in, v);
+        const double first = rms(x, 3300, 3700), second = rms(x, 5700, 6100);
+        std::printf("bbd: back at %.4f, again at %.4f, between %.4f\n", first, second, rms(x, 4500, 5000));
+        CHECK(first > 0.01 && second > 0.1 * first && second < first && rms(x, 4500, 5000) < 0.5 * first);
+        CHECK(rms(x, 8 * stepLength + 24, 72000) == 0.0);
+    }
+
+    // SPRING: the block passes as it is with the tank added; it rings on after the block, then is a wire again
+    {
+        Values v = with("LL..............................");
+        v[pTail] = 0.0f;   // 0.3 s
+        Signal in = noise(4.0f);
+        for (std::size_t i = 12000; i < 150000; ++i) in[i] = 0.0f;
+        const Signal x = render(in, v);
+        const double inside = rms(x, 14000, 18000), later = rms(x, 60000, 70000);
+        std::printf("spring: after the block %.4f, a second later %.6f\n", inside, later);
+        CHECK(inside > 0.005 && later < 0.1 * inside);
+        CHECK(off(x, 150000, in, 150000, 30000) == 0.0f);
+        v[pSplash] = 0.0f;
+        CHECK(render(in, v) == in);
+    }
+
+    // DROP: down by DROP; with GLIDE it falls there over the block; up works from its start
+    {
+        Values v = with("MMMMMMMM");
+        v[pGlide] = 0.0f;
+        const Signal in = sine(800.0, 1.0f, 0.5);
+        Signal x = render(in, v);
+        CHECK(at(x, 400.0, 6000, 46000) > 0.25 && at(x, 800.0, 6000, 46000) < 0.05);
+        Values up = with("....MMMM");
+        up[pGlide] = 0.0f, up[pDrop] = 12.0f;
+        x = render(in, up);
+        CHECK(rms(x, 24600, 26000) > 0.15 && at(x, 1600.0, 25000, 47000) > 0.2);
+        v[pGlide] = 1.0f;
+        x = render(in, v);
+        CHECK(at(x, 800.0, 0, 1500) > 0.2 && at(x, 400.0, 45000, 47900) > 0.15);
+    }
+
     // RANDOM: the same each time with the same SEED, another with another; AMOUNT lets some blocks by
     {
         Values v = with("rrrrrrrrrrrrrrrr");
@@ -318,7 +385,7 @@ int main()
         }
         std::printf("amount at half: %d of %d blocks passed\n", untouched, all);
         CHECK(untouched > all / 3 && untouched < 2 * all / 3);
-        // each of the nine is drawn
+        // each of the thirteen is drawn
         std::set<int> drawn;
         Glitcher unit;
         unit.prepare(rate);
@@ -329,7 +396,7 @@ int main()
             drawn.insert(unit.effect());
             CHECK(unit.step() == s % 32);
         }
-        CHECK(drawn.size() == 9 && *drawn.begin() == 1 && *drawn.rbegin() == 9);
+        CHECK(drawn.size() == 13 && *drawn.begin() == 1 && *drawn.rbegin() == 13);
     }
 
     // a pad plays at once, whatever the pattern and SEQ say, and lets go at once
@@ -351,20 +418,20 @@ int main()
 
     // blocks of any length give the same sound
     {
-        Values v = with("1122334455667788RRRR99");
+        Values v = with("1122334455667788RRRR99JJKKLLMM");
         v[pSmooth] = 0.3f, v[pPitch] = 3.0f, v[pShape] = -0.5f, v[pSpin] = 0.2f;
         unsigned int seed = 5;
-        const Signal whole = render(noise(3.0f), v), other = render(noise(3.0f), v, [&] { return 1u + (seed = seed * 1103515245u + 12345u) / 65536u % 900u; });
+        const Signal whole = render(noise(4.2f), v), other = render(noise(4.2f), v, [&] { return 1u + (seed = seed * 1103515245u + 12345u) / 65536u % 900u; });
         const float worst = off(whole, 0, other, 0, whole.size());
         std::printf("blocks of any length: %.2g apart\n", static_cast<double>(worst));
-        CHECK(worst < 2e-3f);
+        CHECK(worst < 4e-3f);   // noise: what the filters make of a glide in other pieces
     }
 
     // SMOOTH: a soft sine through every effect makes no hard jump where blocks meet
-    for (int effect = tapeStop; effect <= stretch; ++effect) {
-        if (effect == crush || effect == ring) continue;   // what they do is jump; the carrier is fast
+    for (int effect = tapeStop; effect <= dive; ++effect) {
+        if (effect == crush || effect == ring || effect == overdrive) continue;   // what they do is jump; the carrier is fast
         std::string text;
-        for (int i = 0; i < 8; ++i) text += std::string(2, static_cast<char>('0' + effect)) + "..";
+        for (int i = 0; i < 8; ++i) text += std::string(2, static_cast<char>(effect < 10 ? '0' + effect : 'A' + effect - 1)) + "..";
         Values v = with(text);
         v[pSmooth] = 0.6f;
         const Signal x = render(sine(110.0, 4.0f, 0.5), v);
@@ -380,14 +447,15 @@ int main()
         unit.prepare(rate);
         unsigned int seed = 1;
         const auto next = [&] { return static_cast<float>((seed = seed * 1664525u + 1013904223u) >> 8) / 16777216.0f; };
-        const float top[pSteps] = {1, 3, 32, 3, 1, 99, 1, 1, 1, 0, 9, 1, 1, 1, 1, 7, 12, 1, 7, 16, 7, 2, 1, 12, 7, 7, 1, 7, 1, 8, 200};
+        const float top[pSteps] = {1, 3, 32, 3, 1, 99, 1, 1, 1, 0, 13, 1, 1, 1, 1, 7, 12, 1, 7, 16, 7, 2, 1, 12, 7, 7, 1, 7, 1, 8, 200,
+                                   6, 1, 1, 1, 1, 1, 1, 1, 1, 12, 1};
         float worst = 0.0f;
         bool finite = true;
         double beat = -20.0;
         for (int b = 0; b < 4000; ++b) {
             Values v;
             for (std::size_t i = 0; i < v.size(); ++i) v[i] = next() * (i < pSteps ? top[i] : valueTop);
-            for (int i : {pShape, pSweep, pPitch}) v[static_cast<std::size_t>(i)] *= next() > 0.5f ? 1.0f : -1.0f;
+            for (int i : {pShape, pSweep, pPitch, pDrop}) v[static_cast<std::size_t>(i)] *= next() > 0.5f ? 1.0f : -1.0f;
             if (next() > 0.1f) v[pHold] = 0.0f;
             Signal l(1 + static_cast<std::size_t>(next() * 2047.0f)), r(l.size());
             for (std::size_t i = 0; i < l.size(); ++i) l[i] = 2 * next() - 1, r[i] = 2 * next() - 1;
@@ -420,18 +488,27 @@ int main()
         CHECK(host.paramText(0, host.paramIndex("shape"), text, sizeof text) && std::strcmp(text, "FLAT") == 0);
         // the values and their names stand in the same order
         const char* ids[pSteps] = {"run", "pattern", "length", "step", "amount", "seed", "smooth", "shape", "mix", "level", "hold", "stop", "spin", "freq", "sweep", "repeat",
-                                   "pitch", "decay", "slice", "reach", "back", "speed", "rate", "bits", "mode", "gate", "width", "time", "feedback", "stretch", "grain"};
+                                   "pitch", "decay", "slice", "reach", "back", "speed", "rate", "bits", "mode", "gate", "width", "time", "feedback", "stretch", "grain",
+                                   "model", "drive", "tone", "clock", "depth", "regen", "coil", "tail", "splash", "drop", "glide"};
         for (int i = 0; i < pSteps; ++i) CHECK(host.paramIndex(ids[i]) == i);
         CHECK(host.paramIndex("d.8") == paramCount - 1);
         Glitcher unit;
         unit.prepare(rate);
-        const Signal in = noise(4.0f);
+        const Signal in = noise(8.0f);
+        Values v = defaults;
         float worst = 0.0f, changed = 0.0f;
         for (std::size_t i = 0; i + frames <= in.size(); i += frames) {
+            if (i >= in.size() / 2 && v[pPattern] < 0.5f) {   // pattern A, then B; a step past the 64th value set to what it is
+                v[pPattern] = 1.0f;
+                host.setParam(0, pPattern, 1.0f);
+                v[paramCount - 1] = packed("L..M"), v[pSteps + 8] = packed("KKMM");
+                host.setParam(0, paramCount - 1, v[paramCount - 1]);
+                host.setParam(0, pSteps + 8, v[pSteps + 8]);
+            }
             Signal l(in.begin() + static_cast<std::ptrdiff_t>(i), in.begin() + static_cast<std::ptrdiff_t>(i + frames)), r = l, wl = l, wr = l;
             cell::Transport t{};
             t.beat = static_cast<double>(i) * pace, t.beatsPerFrame = pace, t.tempo = 120.0, t.flags = cell::transportRunning;
-            unit.process(wl.data(), wr.data(), frames, defaults.data(), t.beat, pace);
+            unit.process(wl.data(), wr.data(), frames, v.data(), t.beat, pace);
             CellHost::BlockOptions o;
             o.deadlineNs = CellHost::nowNs() + 1000000000;
             CHECK(host.process(0, l.data(), r.data(), frames, t, o));
@@ -442,6 +519,7 @@ int main()
         }
         std::printf("glitch cell: worst %.2g against the sequencer, late %llu\n", static_cast<double>(worst), static_cast<unsigned long long>(host.lateBlocks()));
         CHECK(worst < 1e-5f && changed > 0.1f && host.lateBlocks() == 0);
+        CHECK(host.paramText(0, host.paramIndex("d.8"), text, sizeof text) && std::strcmp(text, "L..M") == 0);   // beyond the first 64
     }
 
     if (failures == 0) std::printf("test_glitch: all passed\n");

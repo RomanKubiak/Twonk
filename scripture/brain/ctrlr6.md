@@ -134,7 +134,7 @@ A script that runs more than about two million Lua instructions is stopped, and 
 appears in the top bar.
 
 The test is `brain/test/test_ctrlr.cpp`. It loads every file here and checks the messages they
-build. Running `make` in `brain/test` runs it.
+build. Running `make` in `brain/test` runs it with the others ([test.md](test.md)).
 
 ## Value display, looks, presets
 

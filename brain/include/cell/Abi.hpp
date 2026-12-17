@@ -65,12 +65,14 @@
 namespace cell {
 
 constexpr std::uint32_t magic = 0x4C4C4543;   ///< "CELL"
-constexpr std::uint32_t abiVersion = 10;      ///< Bumped when this layout changes.
+constexpr std::uint32_t abiVersion = 11;      ///< Bumped when this layout changes.
 
 constexpr std::size_t cacheLine = 64;   ///< Cortex-A72, A76 and A55 alike.
 
 constexpr int maxInstances = 1;   ///< One effect per process; the core starts as many processes as slots use cells.
-constexpr int maxParams = 64;
+constexpr int maxParams = 96;
+constexpr int modParams = 64;     ///< How many of them, the first, the core can modulate (Block::modMask).
+constexpr int setWords = (maxParams + 63) / 64;   ///< Words of @c paramSet.
 constexpr int maxMeters = 16;
 constexpr int maxChannels = 4;      ///< In: the slot's pair (0-1), and a sidechain pair (2-3) for a cell that asks for one.
 constexpr int maxChannelsOut = 2;   ///< Out: the slot's pair.
@@ -210,8 +212,8 @@ struct Block {
     std::uint32_t frames;
     std::uint32_t flags;   ///< @ref laneReset
     Transport transport;   ///< when the block is heard
-    std::uint64_t modMask;   ///< Bit i: @c mod[i] holds an offset for this block.
-    float mod[maxParams];    ///< The core's modulation of value i: added to it, in units of its range (max - min; an option's: its count - 1).
+    std::uint64_t modMask;   ///< Bit i: @c mod[i] holds an offset for this block (the first @ref modParams values).
+    float mod[modParams];    ///< The core's modulation of value i: added to it, in units of its range (max - min; an option's: its count - 1).
     /// The slot's pair (0-1); and (ABI 9) the sidechain (2-3): the track the slot's SIDECHAIN
     /// picks, its mono signal before its fader on both, silence for none. The core fills 2-3
     /// whatever the cell asked for; a cell that takes them says channelsIn 4, pairsIn 2.
@@ -230,7 +232,7 @@ constexpr std::uint32_t laneReset = 1;   ///< Clear the instance's state (delay 
 struct Instance {
     // written by the core
     alignas(cacheLine) std::atomic<std::uint32_t> paramGen;
-    std::atomic<std::uint64_t> paramSet;   ///< Bit i: the core has set param[i].
+    std::atomic<std::uint64_t> paramSet[setWords];   ///< Bit i % 64 of word i / 64: the core has set param[i].
     std::atomic<float> param[maxParams];
     alignas(cacheLine) std::atomic<std::uint32_t> meterTake;
     // written by the cell
@@ -326,7 +328,7 @@ struct Shared {
 static_assert(std::atomic<std::uint32_t>::is_always_lock_free, "the futex words must be plain memory");
 static_assert(std::atomic<float>::is_always_lock_free, "values are shared between processes");
 static_assert(std::atomic<std::uint64_t>::is_always_lock_free, "one 64-bit load and store on arm64");
-static_assert(maxParams <= 64, "paramSet has a bit per parameter");
+static_assert(modParams <= 64 && modParams <= maxParams, "modMask has a bit per value");
 static_assert(alignof(Shared) == cacheLine, "a mapping is page-aligned, so every line falls where it is meant to");
 
 /// @brief The category of a cell that names none, from what it does: "audio effect" (audio in

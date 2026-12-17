@@ -20,7 +20,7 @@
 /// every strip would be hundreds - from the strip's @ref paramsPerSlot values in [0, 1].
 namespace fx {
 
-constexpr int cellParams = 64;     ///< Values a cell may have (cell::maxParams): the mod matrix reaches them by the cell's index.
+constexpr int cellParams = 64;     ///< Values of a cell the mod matrix reaches, by the cell's index: its first (cell::modParams).
 constexpr int paramsPerSlot = 6;   ///< Values a channel strip stage has (the EQ's and the compressor's six).
 
 /// @brief The effect types. Stored in sessions by number, so new ones go at the end.

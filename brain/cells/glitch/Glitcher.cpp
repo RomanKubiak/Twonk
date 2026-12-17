@@ -12,6 +12,10 @@ namespace {
 
 constexpr double pi = 3.14159265358979;
 constexpr float historySeconds = 10.0f;  ///< At least; a power of two of frames is kept.
+constexpr int pedals = 7;                ///< MODEL's choices: the odyssey board's six, then the Tone Bender.
+constexpr float pedalLevel[pedals] = {0.35f, 0.36f, 0.65f, 0.38f, 1.0f, 0.5f, 0.25f};   ///< their LEVEL, for about the input's loudness
+constexpr float tailFloor = 1e-4f;       ///< The spring is done once it stays under this
+constexpr float tailSeconds = 0.35f;     ///< for this long, longer than its longest way round.
 constexpr double padSteps = 4.0;       ///< A held pad's block: what STOP, SWEEP and SHAPE take as its length, steps.
 
 int choice(float value, int count) { return std::clamp(static_cast<int>(std::lround(value)), 0, count - 1); }
@@ -62,7 +66,7 @@ void written(float value, char* text)
 {
     int four[stepsPerValue];
     unpack(value, four);
-    for (int i = 0; i < stepsPerValue; ++i) text[i] = ".123456789R.abcdefghir"[four[i]];
+    for (int i = 0; i < stepsPerValue; ++i) text[i] = ".123456789JKLMR.abcdefghijklmr"[four[i]];
     text[stepsPerValue] = '\0';
 }
 
@@ -73,7 +77,12 @@ void Glitcher::prepare(float sampleRate)
     while (size < static_cast<std::uint64_t>(rate * historySeconds)) size *= 2;
     past.assign(2 * size, 0.0f);
     mask = size - 1;
-    for (Voice& voice : voices) voice.crusher.prepare(rate);
+    for (Voice& voice : voices) {
+        voice.crusher.prepare(rate);
+        voice.chips.prepare(rate);
+        voice.shifter.prepare(rate);
+    }
+    tank.prepare(rate);
     reset();
 }
 
@@ -84,6 +93,8 @@ void Glitcher::reset()
     for (Voice& voice : voices) voice.effect = through, voice.block = -1;
     current = 0;
     fade = 0;
+    send = 0.0f;
+    ringing = 0;
     lastStep = INT64_MIN;
     at = 0;
     held = 0;
@@ -178,6 +189,25 @@ void Glitcher::change(int effect, std::int64_t block, double frames, double step
         voice.grain = {voice.start - voice.hop, voice.start};   // the first two: the input as it comes
         voice.next = voice.hop;
         break;
+    case overdrive:
+        for (std::size_t c = 0; c < 2; ++c) voice.drives[c].init(rate), voice.benders[c].init(rate);
+        break;
+    case bucket: voice.chips.reset(); break;
+    case dive: {   // the shifter is given what came just before, to splice from when it goes up
+        voice.shifter.reset();
+        std::array<float, drop::paramCount> still = drop::defaults;
+        still[drop::pShift] = 0.0f;
+        float l[chunk], r[chunk];
+        const unsigned int before = static_cast<unsigned int>(0.002f * still[drop::pWindow] * rate) / chunk * chunk;
+        for (unsigned int done = 0; done < before; done += chunk) {
+            for (unsigned int i = 0; i < chunk; ++i) {
+                const float* from = &past[2 * ((write - before + done + i) & mask)];
+                l[i] = from[0], r[i] = from[1];
+            }
+            voice.shifter.process(l, r, chunk, still.data());
+        }
+        break;
+    }
     default: break;
     }
     fade = fadeLength = std::max(static_cast<int>(std::min(edge(v), 0.5 * voice.stepFrames)), 1);
@@ -218,7 +248,7 @@ void Glitcher::render(Voice& voice, const float* inL, const float* inR, float* o
 {
     std::copy(inL, inL + frames, outL);
     std::copy(inR, inR + frames, outR);
-    if (voice.effect == through) return;
+    if (voice.effect == through || voice.effect == splash) return;   // the spring is added after: splashOver
     const int sliceFade = static_cast<int>(std::min(edge(v), 0.25 * voice.slice));
     const double first = static_cast<double>(write - frames);   // the frame of the chunk's first sample
     const auto put = [&](unsigned int i, const std::array<float, 2>& s) { outL[i] = s[0], outR[i] = s[1]; };
@@ -332,6 +362,42 @@ void Glitcher::render(Voice& voice, const float* inL, const float* inR, float* o
         }
         break;
     }
+    case overdrive: {
+        const int pedal = choice(v[pModel], pedals);
+        const float gain = unit(v[pDrive]), tone = unit(v[pTone]);
+        float* out[2] = {outL, outR};
+        if (pedal == pedals - 1) {
+            for (std::size_t c = 0; c < 2; ++c) {
+                voice.benders[c].set(gain, tone, pedalLevel[pedal], 0.0f, 0.0f, 0.0f);
+                for (unsigned int i = 0; i < frames; ++i) out[c][i] = voice.benders[c].process(out[c][i]);
+            }
+            break;
+        }
+        odyssey::DrivePatch patch;
+        patch.model = static_cast<odyssey::DriveModel>(1 + pedal);
+        patch.drive = gain, patch.tone = tone, patch.level = pedalLevel[pedal];
+        for (std::size_t c = 0; c < 2; ++c)
+            for (unsigned int i = 0; i < frames; ++i) out[c][i] = voice.drives[c].process(out[c][i], patch);
+        break;
+    }
+    case bucket: {   // its LFO once round in the block: the pitch falls, then climbs back
+        float a[bbd::paramCount] = {0.35f, 2.0f, 0.4f, 0.3f, 0.5f, 0.5f, 0.2f, 0.8f, 0.2f, 0.4f};
+        a[bbd::pTime] = unit(v[pClock]);
+        a[bbd::pRate] = std::clamp(std::log(rate / static_cast<float>(voice.length) / 0.02f) / std::log(1000.0f), 0.0f, 1.0f);
+        a[bbd::pDepth] = unit(v[pDepth]);
+        a[bbd::pFeedback] = 0.5f + 0.5f * unit(v[pRegen]);
+        voice.chips.process(outL, outR, frames, a, nullptr);
+        break;
+    }
+    case dive: {
+        std::array<float, drop::paramCount> a = drop::defaults;
+        const double way = voice.length * static_cast<double>(unit(v[pGlide]));
+        const float along = way > 1.0 ? static_cast<float>(std::min(ageAt(frames) / way, 1.0)) : 1.0f;
+        a[drop::pShift] = std::round(std::clamp(v[pDrop], drop::minShift, drop::maxShift)) * along;
+        a[drop::pStep] = 1.0f;   // between the semitones on the way
+        voice.shifter.process(outL, outR, frames, a.data());
+        break;
+    }
     default: break;
     }
 
@@ -344,6 +410,35 @@ void Glitcher::render(Voice& voice, const float* inL, const float* inR, float* o
             outL[i] *= loud, outR[i] *= loud;
         }
     voice.age += frames;
+}
+
+/// @brief SPRING: what its blocks pass goes into the tank as well, and the tank is added to whatever sounds
+///        until it has died away.
+void Glitcher::splashOver(float* left, float* right, unsigned int frames, unsigned int done, float mixStep, float levelStep, const float* v)
+{
+    const bool feeds = voices[current].effect == splash;
+    if (!feeds && ringing <= 0) return;
+    if (ringing <= 0) tank.reset(), send = 0.0f;
+    float a[spring::paramCount] = {0.5f, 0.6f, 0.69f, 0.9f, 0.5f, 0.2f, 0.5f, 0.7f, 0.2f, 0.0f, 1.0f, 0.0f};
+    a[spring::length] = unit(v[pCoil]);
+    a[spring::decay] = unit(v[pTail]);
+    float l[chunk], r[chunk];
+    const float most = 1.0f / static_cast<float>(std::max(edge(v), 1.0));
+    for (unsigned int i = 0; i < frames; ++i) {
+        const float* in = &past[2 * ((write - frames + i) & mask)];
+        send += std::clamp((feeds ? 1.0f : 0.0f) - send, -most, most);
+        l[i] = in[0] * send, r[i] = in[1] * send;
+    }
+    tank.process(l, r, frames, a);
+    const float amount = unit(v[pSplash]);
+    float peak = 0.0f;
+    for (unsigned int i = 0; i < frames; ++i) {
+        const float at_ = static_cast<float>(done + i), g = amount * (mix + mixStep * at_) * (level + levelStep * at_);
+        left[i] += l[i] * g, right[i] += r[i] * g;
+        peak = std::max(peak, std::max(std::fabs(l[i]), std::fabs(r[i])));
+    }
+    if (feeds || send > 0.0f || peak > tailFloor) ringing = static_cast<int>(tailSeconds * rate);
+    else ringing -= static_cast<int>(frames);
 }
 
 void Glitcher::process(float* left, float* right, unsigned int frames, const float* v, double beat, double beatsPerFrame)
@@ -389,7 +484,7 @@ void Glitcher::process(float* left, float* right, unsigned int frames, const flo
             float wetL[chunk], wetR[chunk], oldL[chunk], oldR[chunk];
             const auto play_ = [&](Voice& voice, float* a, float* b) {   // LEVEL is the effects' alone
                 render(voice, l, r, a, b, n, v);
-                if (voice.effect == through) return;
+                if (voice.effect == through || voice.effect == splash) return;
                 for (unsigned int i = 0; i < n; ++i) {
                     const float g = level + levelStep * static_cast<float>(done + i);
                     a[i] *= g, b[i] *= g;
@@ -411,6 +506,7 @@ void Glitcher::process(float* left, float* right, unsigned int frames, const flo
                 r[i] += (wetR[i] - r[i]) * m;
             }
         }
+        splashOver(l, r, n, done, mixStep, levelStep, v);
         done += n;
     }
     mix = mixTo;

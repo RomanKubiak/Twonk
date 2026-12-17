@@ -434,7 +434,7 @@ std::vector<std::string> CellRack::modNames(int slot) const
     if (it == cells.end() || !it->second.registered)
         return out;
     const cell::Descriptor& d = it->second.desc;
-    for (std::uint32_t i = 0; i < d.paramCount; ++i) {
+    for (std::uint32_t i = 0; i < d.paramCount && i < static_cast<std::uint32_t>(cell::modParams); ++i) {
         std::string name = d.params[i].id;   // the id: unique where labels repeat ("mb.thresh", "wb.thresh")
         for (char& ch : name) ch = ch == '.' ? ' ' : static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
         out.push_back(std::move(name));

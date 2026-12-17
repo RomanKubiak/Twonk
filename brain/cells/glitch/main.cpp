@@ -1,5 +1,5 @@
 /// @file main.cpp
-/// @brief glitch: the GLITCH inserts - a step sequencer of nine glitch effects (Glitcher.hpp) as a
+/// @brief glitch: the GLITCH inserts - a step sequencer of thirteen glitch effects (Glitcher.hpp) as a
 ///        cell. Its panel: panel.lua.
 #include <algorithm>
 #include <cmath>
@@ -59,6 +59,17 @@ void describe(cell::Descriptor& d)
     real("feedback", "FEEDBACK", "ECHO", pFeedback);
     real("stretch", "STRETCH", "STRETCH", pStretch, 1.0f, 8.0f);
     real("grain", "GRAIN", "STRETCH", pGrain, 10.0f, 200.0f);
+    cell::addOption(d, "model", "MODEL", "DRIVE", {"CLIP", "DIODE", "GERM", "RAT", "MUFF", "FOLD", "TBEND"}, index(pModel), cell::combo);
+    real("drive", "DRIVE", "DRIVE", pDrive);
+    real("tone", "TONE", "DRIVE", pTone);
+    real("clock", "TIME", "BBD", pClock);
+    real("depth", "DEPTH", "BBD", pDepth);
+    real("regen", "REGEN", "BBD", pRegen);
+    real("coil", "LENGTH", "SPRING", pCoil);
+    real("tail", "DECAY", "SPRING", pTail);
+    real("splash", "SPLASH", "SPRING", pSplash);
+    real("drop", "DROP", "DROP", pDrop, drop::minShift, drop::maxShift);
+    real("glide", "GLIDE", "DROP", pGlide);
     for (int p = 0; p < patterns; ++p)
         for (int i = 0; i < valuesPerPattern; ++i) {
             char id[16], label[32];
@@ -126,6 +137,12 @@ public:
         case pDecay:
         case pSpeed:
         case pWidth:
+        case pDrive:
+        case pTone:
+        case pDepth:
+        case pRegen:
+        case pSplash:
+        case pGlide:
         case pFeedback: std::snprintf(out, size, "%.0f%%", x * 100.0); return;
         case pShape:
             if (std::fabs(x) < 0.005) std::snprintf(out, size, "FLAT");
@@ -135,6 +152,10 @@ public:
         case pLevel: std::snprintf(out, size, "%+.1f dB", x); return;
         case pFreq: hertz(ringHz(value), out, size); return;
         case pRate: hertz(alien::rateHz(value), out, size); return;
+        case pClock: std::snprintf(out, size, "%.1f ms", 1000.0 * static_cast<double>(bbd::timeSeconds(value))); return;
+        case pCoil: std::snprintf(out, size, "%.0f ms", 1000.0 * static_cast<double>(spring::lengthSeconds(value))); return;
+        case pTail: std::snprintf(out, size, "%.1f s", static_cast<double>(spring::decaySeconds(value))); return;
+        case pDrop: std::snprintf(out, size, "%+.0f ST", x); return;
         case pPitch: std::snprintf(out, size, "%+.1f ST", x); return;
         case pBits: std::snprintf(out, size, "%.0f BIT", x); return;
         case pStretch: std::snprintf(out, size, "%.1f X", x); return;

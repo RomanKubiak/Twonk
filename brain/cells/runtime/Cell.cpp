@@ -66,9 +66,10 @@ void writeTexts(Instance& in, const Processor& p, const Descriptor& d, const flo
 void loadParams(Instance& in, const Descriptor& d, float* values, std::uint32_t& seen)
 {
     seen = in.paramGen.load(std::memory_order_acquire);
-    const std::uint64_t set = in.paramSet.load(std::memory_order_relaxed);
+    std::uint64_t set[setWords];
+    for (int w = 0; w < setWords; ++w) set[w] = in.paramSet[w].load(std::memory_order_relaxed);
     for (std::uint32_t i = 0; i < d.paramCount; ++i)
-        values[i] = (set >> i) & 1u ? in.param[i].load(std::memory_order_relaxed) : d.params[i].def;
+        values[i] = (set[i / 64] >> (i % 64)) & 1u ? in.param[i].load(std::memory_order_relaxed) : d.params[i].def;
 }
 
 float rest(const MeterInfo& m) { return m.kind == gain ? 1.0f : 0.0f; }
@@ -78,7 +79,7 @@ void modulate(const Descriptor& d, const float* values, const float* mod, std::u
 {
     for (std::uint32_t i = 0; i < d.paramCount; ++i) {
         float v = values[i];
-        if ((mask >> i) & 1u) {
+        if (i < static_cast<std::uint32_t>(modParams) && ((mask >> i) & 1u)) {
             const ParamInfo& p = d.params[i];
             if (p.kind == option) {
                 const float top = static_cast<float>(p.options > 0 ? p.options - 1 : 1);

@@ -41,9 +41,9 @@ void Unit::reset()
     for (int k = 0; k < 2; ++k) {
         Chain& c = chains[k];
         std::fill(c.buckets.begin(), c.buckets.end(), 0.0f);
-        const std::vector<float> keep = std::move(c.buckets);
+        std::vector<float> keep = std::move(c.buckets);
         c = Chain{};
-        c.buckets = keep;
+        c.buckets = std::move(keep);   // not copied: this runs on the audio thread
         c.seed = 0x9E3779B9u + static_cast<std::uint32_t>(k) * 7919u;
     }
     lfo = 0.0;

@@ -1,7 +1,7 @@
 # glitch: the GLITCH insert
 
 A pattern of 32 steps on the transport (see [cells.md](../cells.md)): each step passes the sound or
-breaks it one of nine ways. The idea is Illformed's Glitch; the effects here are written anew, the
+breaks it one of thirteen ways. The idea is Illformed's Glitch; the effects here are written anew, the
 per-effect filter, pan, mix and gain of the original left out, and the panel is its own.
 
 | Part | Where |
@@ -9,11 +9,13 @@ per-effect filter, pan, mix and gain of the original left out, and the panel is 
 | The cell: values, texts, meters | [brain/cells/glitch/main.cpp](../../../brain/cells/glitch/main.cpp) |
 | The sequencer and the effects: `glitch::Glitcher` | [brain/cells/glitch/Glitcher.hpp](../../../brain/cells/glitch/Glitcher.hpp), [Glitcher.cpp](../../../brain/cells/glitch/Glitcher.cpp) |
 | CRUSH's converter: ALIENATOR's `alien::Unit` | [brain/cells/alienator/Alienator.hpp](../../../brain/cells/alienator/Alienator.hpp) |
+| DRIVE's pedals: the odyssey board's `odyssey::Drive` and the Pro-One's `ToneBender`, as in the DRIVE insert | [limbs/odyssey/include/Drive.hpp](../../../limbs/odyssey/include/Drive.hpp), [brain/include/ToneBender.hpp](../../../brain/include/ToneBender.hpp) |
+| BBD, SPRING, DROP: the engines of the inserts of those names | [BucketBrigade.hpp](../../../brain/cells/bbd/BucketBrigade.hpp), [Spring.hpp](../../../brain/cells/spring/Spring.hpp), [DropShifter.hpp](../../../brain/cells/drop/DropShifter.hpp) |
 | The panel | [brain/cells/glitch/panel.lua](../../../brain/cells/glitch/panel.lua) |
 | Tests | [test_glitch.cpp](../../../brain/test/test_glitch.cpp) (the packing, the timing, each effect, RANDOM and AMOUNT, the pads, the cell against the sequencer), the panel in [test_cellui.cpp](../../../brain/test/test_cellui.cpp) |
 
 It describes itself as `glitch`, a stereo pair in and out, and adds no delay. With nothing to do (an
-empty step, SEQ off, AMOUNT or MIX at 0) the sound passes to the bit.
+empty step, SEQ off, AMOUNT or MIX at 0) the sound passes to the bit, once a SPRING has rung out.
 
 ## The pattern
 
@@ -35,7 +37,7 @@ located; stopped, the transport's beat counts on and the pattern with it.
 
 ## The effects
 
-A slice's length is a choice of steps: 4, 2, 1, 1/2, 1/3, 1/4, 1/6, 1/8. All but RING and CRUSH read one
+A slice's length is a choice of steps: 4, 2, 1, 1/2, 1/3, 1/4, 1/6, 1/8. STOP, RETRIG, SHUFFLE, REVERSE, ECHO and STRETCH read one
 history of the input (about 11 s at 48 kHz), at another place, speed or direction, so only the effect that
 sounds costs anything.
 
@@ -50,7 +52,15 @@ sounds costs anything.
 | 7 | GATE | PULSE: a slice; WIDTH: how much of it is open |
 | 8 | ECHO: up to 12 echoes of what came before, also from before the block; cut off at its end | TIME: a slice; FEEDBACK. The sum is scaled by its power, so it does not get loud |
 | 9 | STRETCH: slower at the same pitch, in overlapping grains | STRETCH 1 to 8 times; GRAIN 10 to 200 ms |
-| R | RANDOM: one of the nine for each block | |
+| J | DRIVE: one of seven pedals, their levels matched to the input's within a decibel or two at the default DRIVE | MODEL: CLIP, DIODE, GERM, RAT, MUFF, FOLD, TBEND; DRIVE; TONE |
+| K | BBD: a bucket-brigade delay of 1024 stages, empty at the block's start and cut off at its end | TIME 0.5 ms to 1 s (short: a flanger; long: a dark echo); DEPTH: how far its clock swings, once round in the block, so the pitch bends and comes back; REGEN |
+| L | SPRING: the block passes as it is and goes into a spring tank, which **rings on after the block** | LENGTH 20 to 200 ms; DECAY 0.3 to 10 s; SPLASH: how loud |
+| M | DROP: the lo-fi pitch shifter | DROP -24 to +12 semitones; GLIDE: how much of the block it takes to get there (0: at once) |
+| R | RANDOM: one of the thirteen for each block | |
+
+There is one spring tank for all blocks: a new SPRING block adds to what still rings. SHAPE does not touch it.
+The tank stops once it has been silent for a third of a second. The rest of these engines' values are fixed
+(`Glitcher::render`, `Glitcher::splashOver`); their own inserts have them all.
 
 STRETCH does not line its grains up with the wave: a steady tone flutters, as on old samplers.
 
@@ -72,16 +82,18 @@ diagonal streaks flash at each step an effect plays, in its colour.
 
 ## What is kept
 
-A cell has at most 64 values, so a pattern's steps are packed, four to a value: `a.1` to `d.8`, each the
-four steps' codes in base 22 (0 through, 1 to 9 the effects, 10 random, 11 more for a new block), the
+A cell has at most 96 values, so a pattern's steps are packed, four to a value: `a.1` to `d.8`, each the
+four steps' codes in base 30 (0 through, 1 to 13 the effects, 14 random, 15 more for a new block), the
 first the lowest. That is under a million, as a session writes six digits. Their text is the steps as
-characters, `..33`; modulating one makes no sense, though nothing stops it. HOLD is a value too (0 none, 1 to 9),
+characters, `..33`: 1 to 9 and J to M the effects, R random, lower case (a to m, r) where a new block begins.
+They stand after everything else, as modulating one makes no sense. HOLD is a value too (0 none, 1 to 13),
 so it can be learnt like any other.
 
-The meters `effect` and `step` are what sounds (0 to 9, after RANDOM has drawn) and the step it is at.
+The meters `effect` and `step` are what sounds (0 to 13, after RANDOM has drawn) and the step it is at.
 
 ## Cost
 
-Measured on the Pi 4: the cell takes about 1 % of a core, up to 1.2 % while ECHO sounds. A frame of the panel
+Measured on the Pi 4: the cell takes about 1 % of a core, 0.6 % passing the sound; each effect held: ECHO 1.3 %, DRIVE 0.9 %,
+BBD 2.0 %, SPRING 1.5 %, DROP 1.3 %. The cell holds about 11 MB. A frame of the panel
 takes 2.2 ms of Lua at 1650 x 650 (T-RESONATOR 1.2, ALIENATOR 0.3), which is why its colours, words and
 parameter descriptions are kept between frames.

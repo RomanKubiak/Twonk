@@ -6,16 +6,21 @@
 #include <vector>
 
 #include "Alienator.hpp"
+#include "BucketBrigade.hpp"
+#include "Drive.hpp"
+#include "DropShifter.hpp"
+#include "Spring.hpp"
+#include "ToneBender.hpp"
 
 /// @file Glitcher.hpp
 /// @brief The GLITCH insert: a pattern of steps on the transport, each passing the sound or
-///        breaking it one of nine ways.
+///        breaking it one of thirteen ways.
 
 /// @brief A step sequencer of glitch effects, after the idea of Illformed's Glitch.
 namespace glitch {
 
 /// @brief What a step does. Patterns keep these by number, so the order is for good.
-enum Effect : int { through, tapeStop, ring, retrigger, shuffle, reverse, crush, gate, echo, stretch, random, effectCount };
+enum Effect : int { through, tapeStop, ring, retrigger, shuffle, reverse, crush, gate, echo, stretch, overdrive, bucket, splash, dive, random, effectCount };
 constexpr int cut = effectCount;        ///< Added to a step's effect: a new block starts here, even after the same effect.
 constexpr int codes = 2 * effectCount;  ///< Codes a step has.
 
@@ -36,6 +41,10 @@ enum Param : int {
     pGate, pWidth,                   // gate
     pTime, pFeedback,                // echo
     pStretch, pGrain,                // stretch
+    pModel, pDrive, pTone,           // overdrive
+    pClock, pDepth, pRegen,          // bucket
+    pCoil, pTail, pSplash,           // splash
+    pDrop, pGlide,                   // dive
     pSteps, paramCount = pSteps + patterns * valuesPerPattern
 };
 
@@ -44,8 +53,8 @@ double sizeSteps(int index);         ///< @brief A slice's length in steps: 4, 2
 double stepBeats(int index);         ///< @brief STEP's length in beats: 1/32, 1/16, 1/8T, 1/8.
 float ringHz(float value);           ///< @brief FREQ: 20 Hz to 5 kHz.
 
-/// @brief Four steps written as characters: '.' through, '1'..'9' the effects, 'R' random; 'a'..'i' and
-///        'r' the same, starting a new block.
+/// @brief Four steps written as characters: '.' through, '1'..'9' and 'J'..'M' the effects, 'R' random;
+///        'a'..'m' and 'r' the same, starting a new block.
 constexpr float packed(const char* four)
 {
     int value = 0;
@@ -54,7 +63,8 @@ constexpr float packed(const char* four)
         int code = 0;
         if (c >= '1' && c <= '9') code = c - '0';
         else if (c == 'R') code = random;
-        else if (c >= 'a' && c <= 'i') code = c - 'a' + 1 + cut;
+        else if (c >= 'J' && c <= 'M') code = c - 'A' + 1;
+        else if (c >= 'a' && c <= 'm') code = c - 'a' + 1 + cut;
         else if (c == 'r') code = random + cut;
         value = value * codes + code;
     }
@@ -76,13 +86,17 @@ constexpr std::array<float, paramCount> defaults = {
     3.0f, 0.5f,
     3.0f, 0.6f,
     3.0f, 60.0f,
+    3.0f, 0.6f, 0.5f,
+    0.4f, 0.5f, 0.7f,
+    0.4f, 0.5f, 0.8f,
+    -12.0f, 0.5f,
     packed("...."), packed("..33"), packed("...."), packed("5566"), packed("...."), packed("..44"), packed("..77"), packed("3311"),
-    packed("7777"), packed("33cc"), packed("5555"), packed("2222"), packed("4444"), packed("8888"), packed("9999"), packed("6611"),
+    packed("7777"), packed("33cc"), packed("JJJJ"), packed("5555"), packed("KKKK"), packed("8888"), packed("LLMM"), packed("6611"),
     packed("RRrR"), packed("rRrR"), packed("rRrR"), packed("rRrR"), packed("rRrR"), packed("rRrR"), packed("rRrR"), packed("rRrR"),
 };
 
-/// @brief The sequencer and its effects, stereo. All of them read one history of the input, so only the one
-///        that sounds costs anything. Adds no delay. No allocation after prepare.
+/// @brief The sequencer and its effects, stereo. Only the effect that sounds costs anything, and
+///        the spring while it rings on after its block. Adds no delay. No allocation after prepare.
 class Glitcher {
 public:
     void prepare(float sampleRate);   ///< @brief Size the history and clear it. Allocates.
@@ -124,6 +138,10 @@ private:
         std::array<double, 2> grain{};   ///< the stretcher's two grains: where each starts
         double hop = 1;
         alien::Unit crusher;
+        std::array<odyssey::Drive, 2> drives;
+        std::array<ToneBender, 2> benders;
+        bbd::Unit chips;
+        drop::Shifter shifter;
     };
 
     std::array<float, 2> read(double pos) const;
@@ -134,11 +152,16 @@ private:
     void onStep(const float* v, std::int64_t absolute, double stepFrames);
     void render(Voice& voice, const float* inL, const float* inR, float* outL, float* outR, unsigned int frames, const float* v);
 
+    void splashOver(float* left, float* right, unsigned int frames, unsigned int done, float mixStep, float levelStep, const float* v);
+
     std::vector<float> past;          ///< the history, left and right in turn
     std::uint64_t mask = 0, write = 0;
     float rate = 48000.0f;
     std::array<Voice, 2> voices;
     std::size_t current = 0;
+    spring::Tank tank;                ///< SPRING's, one for all blocks: it rings on after them
+    float send = 0.0f;                ///< how much of the input goes into it
+    int ringing = 0;                  ///< frames of near silence before it stops, 0 stopped
     int fade = 0, fadeLength = 1;     ///< frames left of the crossfade from the other voice
     std::int64_t lastStep = INT64_MIN;
     int at = 0;

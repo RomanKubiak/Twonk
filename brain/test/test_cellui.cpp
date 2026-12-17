@@ -375,11 +375,11 @@ int main(int, char** argv)
         real("length", 1, 32, 32);
         cell::addOption(d, "step", "STEP", "SEQ", {"1/32", "1/16", "1/8T", "1/8"}, 1, cell::combo);
         for (const char* id : {"amount", "seed", "smooth", "shape", "mix", "level", "hold", "stop", "spin", "freq", "sweep", "pitch", "decay", "reach", "speed", "rate", "bits", "width",
-                               "feedback", "stretch", "grain"})
-            real(id, id == std::string("hold") ? 0.0f : -1.0f, id == std::string("hold") ? 9.0f : 1.0f, 0.5f);
-        for (const char* id : {"repeat", "slice", "back", "mode", "gate", "time"}) cell::addOption(d, id, id, "X", {"4", "2", "1", "1/2", "1/3", "1/4", "1/6", "1/8"}, 2, cell::combo);
+                               "feedback", "stretch", "grain", "drive", "tone", "clock", "depth", "regen", "coil", "tail", "splash", "drop", "glide"})
+            real(id, id == std::string("hold") ? 0.0f : -1.0f, id == std::string("hold") ? 13.0f : 1.0f, 0.5f);
+        for (const char* id : {"repeat", "slice", "back", "mode", "gate", "time", "model"}) cell::addOption(d, id, id, "X", {"4", "2", "1", "1/2", "1/3", "1/4", "1/6", "1/8"}, 2, cell::combo);
         for (const char* p : {"a", "b", "c", "d"})
-            for (int i = 1; i <= 8; ++i) real(std::string(p) + "." + std::to_string(i), 0, 234255, 0);
+            for (int i = 1; i <= 8; ++i) real(std::string(p) + "." + std::to_string(i), 0, 809999, 0);
         for (const char* m : {"effect", "step", "in", "out"}) cell::addMeter(d, m, cell::level);
         CellUi ui(d, gl, host, "glitch");
         CHECK(ui.error().empty() && ui.luaPanel());
@@ -406,22 +406,22 @@ int main(int, char** argv)
         finger(g + cell * 2.5f, seqY + 20, false);
         finger(g + cell * 3.5f, seqY + 20, false);
         lift();
-        CHECK(get("a.1") == 22.0f * (14 + 22 * (3 + 22 * 3)));
+        CHECK(get("a.1") == 30.0f * (18 + 30 * (3 + 30 * 3)));
         // another stroke beside it is another block; a tap on the same effect takes the step out
         finger(g + cell * 4.5f, seqY + 20, true);
         lift();
-        CHECK(get("a.2") == 14.0f);
+        CHECK(get("a.2") == 18.0f);
         finger(g + cell * 2.5f, seqY + 20, true);
         lift();
-        CHECK(get("a.1") == 22.0f * (14 + 22 * (0 + 22 * 14)));
+        CHECK(get("a.1") == 30.0f * (18 + 30 * (0 + 30 * 18)));
         // a pad: above it chooses, below it plays while it is held
-        const float padY = seqY + h * 0.275f + g * 1.5f, pad = (w - g) / 11.0f;
+        const float padY = seqY + h * 0.275f + g * 1.5f, pad = (w - g) / 15.0f;
         finger(g + pad * 6.5f, padY + 10, true);
         CHECK(get("hold") == 0.0f);
         lift();
         finger(g + cell * 8.5f, seqY + 20, true);
         lift();
-        CHECK(get("a.3") == 7.0f + 11);
+        CHECK(get("a.3") == 7.0f + 15);
         finger(g + pad * 0.5f, padY + h * 0.225f - 10, true);
         CHECK(get("hold") == 1.0f);
         finger(g + pad * 1.5f, padY + h * 0.225f - 10, false);   // slid to the next
@@ -432,9 +432,9 @@ int main(int, char** argv)
         const auto tool = [&](float share) { finger(w * share, g + 20, true), lift(); };
         const float first = get("a.1"), second = get("a.2");
         tool(0.839f);
-        CHECK(get("pattern") == 1.0f && get("b.1") == first && get("b.2") == second && get("b.3") == 18.0f);
+        CHECK(get("pattern") == 1.0f && get("b.1") == first && get("b.2") == second && get("b.3") == 22.0f);
         tool(0.649f);   // a step later: the block at 8 is at 9 now
-        CHECK(get("b.3") == 18.0f * 22 && get("a.3") == 18.0f);
+        CHECK(get("b.3") == 22.0f * 30 && get("a.3") == 22.0f);
         tool(0.946f);
         for (int i = 1; i <= 8; ++i) CHECK(get("b." + std::to_string(i)) == 0.0f);
         CHECK(get("a.1") == first);

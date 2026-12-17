@@ -18,7 +18,7 @@ tank) and [bbd](cells/bbd.md), the BBD (a bucket-brigade delay),
 [grains](cells/grains.md), the GRAINS (a live granulator after Boris),
 [tresonator](cells/tresonator.md), the T-RESONATOR (two ladder filters and two delays in one feedback
 network, after the Jomox T-Resonator, its panel drawn whole in Lua),
-[glitch](cells/glitch.md), the GLITCH (a pattern of nine glitch effects on the transport, its panel in
+[glitch](cells/glitch.md), the GLITCH (a pattern of thirteen glitch effects on the transport, its panel in
 neon pixels), and what were the core's own
 inserts until 2026-12-14: [ladder](cells/ladder.md), the LADDER (JUCE's ladder filter with a
 feedback loop), [eq](cells/eq.md), the EQ, [comp](cells/comp.md), the COMP (its sidechain another
@@ -182,7 +182,7 @@ the ACID page and its MIDI OUT destination, as it had when it ran inside the cor
   (`set`, `on`, `noteOn`, `sqStepShown`...), so the parameters (`wasp.1.*`), the panels, the MIDI
   and the sessions are as they were. The synth's class is unchanged; only the cell runs it. The
   core still links it, for the table of its controls (`spec`).
-- **The panel block.** A slot's cell has at most 64 values; these synths have 100 to 160 with their
+- **The panel block.** A slot's cell has at most 96 values (64 until ABI 11); these synths have 100 to 160 with their
   step sequencers. `cell::Panel` carries 256 controls to the cell and 64 states back (the gate, the
   sequencer's step, the LFO's light, the Pro-One's memory). The core's audio thread writes every
   control before each block, so nothing is queued and a restarted cell has them all with its first
@@ -208,6 +208,9 @@ Wasp's, a `twonk_cell` line, a `SynthCell` member in the engine with its `begin`
 
 ## Parameters, texts, meters, MIDI
 
+- **How many.** Up to 96 (`cell::maxParams`, ABI 11; 64 before). The core can modulate the first 64 only
+  (`cell::modParams`: a block carries one 64-bit mask), and only those are offered as targets, so what
+  makes no sense to modulate goes last.
 - **Parameters.** The core writes a value, marks it in `paramSet`, then stores the generation;
   the cell reloads all values when the generation has moved, before its next block, or at once:
   the core wakes the cell's thread after a change (from the control thread), so the texts follow
