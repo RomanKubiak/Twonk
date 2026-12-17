@@ -71,14 +71,15 @@ public:
 
     /// @brief One thing a script drew, in its canvas's pixels from the top left.
     struct Command {
-        enum class Kind { rect, line, circle, text, widget, meter, button };
+        enum class Kind { rect, line, circle, text, widget, meter, button, pixels };
         Kind kind = Kind::rect;
         float x = 0, y = 0, w = 0, h = 0;   ///< A line: from (x, y) to (w, h); a circle: centre (x, y), radius w.
         float thick = 1.0f, round = 0.0f, size = 0.0f;
+        float glow = 0.0f;  ///< A rectangle, a line, pixels: light round it, this far out.
         bool fill = false, lit = false;
         bool dark = false;  ///< A widget, a meter: light print and a black knob, for a dark panel in either theme.
         Colour colour;
-        std::string text;   ///< Text, a button's or a widget's label ("" for its own).
+        std::string text;   ///< Text, a button's or a widget's label ("" for its own); pixels: rows of them, '\n' between, a space an empty one.
         int index = -1;     ///< A widget's parameter, a meter's meter.
         int widget = -1;    ///< A widget drawn as this cell::Widget, -1 as its parameter says.
         int align = 0;      ///< Text: 0 left, 1 centre, 2 right.

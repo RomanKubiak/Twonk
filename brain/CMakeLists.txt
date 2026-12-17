@@ -364,6 +364,8 @@ twonk_cell(grains SOURCES cells/grains/main.cpp cells/grains/Granulator.cpp)
 target_include_directories(grains PRIVATE ${CMAKE_SOURCE_DIR}/cells/grains)
 twonk_cell(tresonator SOURCES cells/tresonator/main.cpp cells/tresonator/Resonator.cpp LUA cells/tresonator/panel.lua)
 target_include_directories(tresonator PRIVATE ${CMAKE_SOURCE_DIR}/cells/tresonator)
+twonk_cell(glitch SOURCES cells/glitch/main.cpp cells/glitch/Glitcher.cpp cells/alienator/Alienator.cpp LUA cells/glitch/panel.lua)
+target_include_directories(glitch PRIVATE ${CMAKE_SOURCE_DIR}/cells/glitch ${CMAKE_SOURCE_DIR}/cells/alienator)
 
 if(CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64")
     # The core's CPU: the Pi 4's Cortex-A72. ARMv8.0 with CRC like the A53 of the Pi 3 it was

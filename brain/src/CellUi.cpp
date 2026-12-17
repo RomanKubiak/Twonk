@@ -311,6 +311,7 @@ struct CellUiLua {
         c.kind = kind;
         c.colour = colourOf(field(L, options, "colour", ""));
         c.thick = number(L, options, "thick", 1.0f);
+        c.glow = number(L, options, "glow", 0.0f);
         c.fill = flag(L, options, "fill");
         return c;
     }
@@ -344,6 +345,14 @@ struct CellUiLua {
         c.size = number(L, 4, "size", 0.0f);
         const std::string align = field(L, 4, "align", "left");
         c.align = align == "center" || align == "centre" ? 1 : align == "right" ? 2 : 0;
+        return 0;
+    }
+    static int drawPixels(lua_State* L)
+    {
+        const char* rows = luaL_checkstring(L, 1);
+        CellUi::Command& c = add(L, CellUi::Command::Kind::pixels, 5);
+        c.text = rows;
+        c.x = n(L, 2), c.y = n(L, 3), c.size = n(L, 4);
         return 0;
     }
     static int drawWidget(lua_State* L)
@@ -497,7 +506,7 @@ void CellUi::loadLua(const std::string& code, const std::string& name)
     table("core", {{"get", CellUiLua::coreGet}, {"set", CellUiLua::coreSet}, {"tempo", CellUiLua::coreTempo}, {"beat", CellUiLua::coreBeat}, {"running", CellUiLua::coreRunning},
                    {"slot", CellUiLua::coreSlot}, {"log", CellUiLua::coreLog}});
     table("draw", {{"rect", CellUiLua::drawRect}, {"line", CellUiLua::drawLine}, {"circle", CellUiLua::drawCircle},
-                   {"text", CellUiLua::drawText}, {"widget", CellUiLua::drawWidget}, {"meter", CellUiLua::drawMeter},
+                   {"text", CellUiLua::drawText}, {"pixels", CellUiLua::drawPixels}, {"widget", CellUiLua::drawWidget}, {"meter", CellUiLua::drawMeter},
                    {"button", CellUiLua::drawButton}, {"pointer", CellUiLua::drawPointer}});
 
     // the chunk runs once, defining the hooks it has

@@ -1960,9 +1960,11 @@ void MixerView::drawInsertList(const std::string& owner, ImVec2 pos, ImVec2 size
     const int shown = visibleInserts(owner);
     const widgets::ScrollStyle scroll;
     // an ALIENATOR's or a GRAINS' row is as tall as the list shows (up to a size its panel reads well at);
-    // a T-RESONATOR's, with its 24 controls, taller still, and the list scrolls where it does not fit
+    // a T-RESONATOR's, with its 24 controls, and a GLITCH's, its pattern and pads, taller still, and the
+    // list scrolls where they do not fit
     const auto heightOf = [&](int i) {
         const Parameter* type = params.find(owner + ".fx" + std::to_string(i + 1) + ".type");
+        if (type && type->intValue() == fx::glitch) return std::clamp(size.y - Theme::px(8.0f), Theme::px(360.0f), Theme::px(680.0f));
         if (type && type->intValue() == fx::tresonator) return std::clamp(size.y - Theme::px(8.0f), Theme::px(360.0f), Theme::px(760.0f));
         return type && (type->intValue() == fx::alienator || type->intValue() == fx::grains) ? std::max(rowH, std::min(size.y - Theme::px(8.0f), Theme::px(400.0f))) : rowH;
     };

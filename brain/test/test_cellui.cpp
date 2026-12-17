@@ -360,6 +360,99 @@ int main(int, char** argv)
         if (!ui.error().empty()) std::printf("  %s\n", ui.error().c_str());
     }
 
+    // GLITCH: steps painted with a finger, a new block each stroke; the pads choose and play; the bars
+    {
+        cellui::Sections gl;
+        CHECK(cellui::readSections("./glitch_test", gl, error));
+        CHECK(gl.json.empty() && gl.lua.find("function onDraw") != std::string::npos);
+        FakeHost host;
+        cell::Descriptor d{};
+        std::snprintf(d.name, sizeof d.name, "glitch");
+        d.instances = 1;
+        const auto real = [&](const std::string& id, float min, float max, float def) { cell::addParam(d, id.c_str(), id.c_str(), "X", min, max, def); };
+        cell::addOption(d, "run", "SEQ", "SEQ", {}, 1, cell::toggle);
+        cell::addOption(d, "pattern", "PATTERN", "SEQ", {"A", "B", "C", "D"}, 0, cell::radio);
+        real("length", 1, 32, 32);
+        cell::addOption(d, "step", "STEP", "SEQ", {"1/32", "1/16", "1/8T", "1/8"}, 1, cell::combo);
+        for (const char* id : {"amount", "seed", "smooth", "shape", "mix", "level", "hold", "stop", "spin", "freq", "sweep", "pitch", "decay", "reach", "speed", "rate", "bits", "width",
+                               "feedback", "stretch", "grain"})
+            real(id, id == std::string("hold") ? 0.0f : -1.0f, id == std::string("hold") ? 9.0f : 1.0f, 0.5f);
+        for (const char* id : {"repeat", "slice", "back", "mode", "gate", "time"}) cell::addOption(d, id, id, "X", {"4", "2", "1", "1/2", "1/3", "1/4", "1/6", "1/8"}, 2, cell::combo);
+        for (const char* p : {"a", "b", "c", "d"})
+            for (int i = 1; i <= 8; ++i) real(std::string(p) + "." + std::to_string(i), 0, 234255, 0);
+        for (const char* m : {"effect", "step", "in", "out"}) cell::addMeter(d, m, cell::level);
+        CellUi ui(d, gl, host, "glitch");
+        CHECK(ui.error().empty() && ui.luaPanel());
+        const auto set = [&](const char* id, float v) { host.values[ui.find(id)] = v; };
+        const auto get = [&](const std::string& id) { return host.values[ui.find(id)]; };
+        set("run", 1), set("length", 32), set("pattern", 0), set("hold", 0);
+        constexpr float w = 1600.0f, h = 680.0f;
+        const auto finger = [&](float x, float y, bool pressed) {
+            CellUi::Pointer p;
+            p.inside = p.down = true, p.pressed = pressed, p.x = x, p.y = y;
+            return ui.draw("", w, h, p);
+        };
+        const auto lift = [&] { return ui.draw("", w, h, {}); };
+        const auto cmds = lift();
+        CHECK(ui.error().empty());
+        if (!ui.error().empty()) std::printf("  %s\n", ui.error().c_str());
+        CHECK(cmds.size() > 200 && cmds.size() < 2500);
+        int bitmaps = 0, glows = 0;
+        for (const CellUi::Command& c : cmds) bitmaps += c.kind == CellUi::Command::Kind::pixels && !c.text.empty() && c.size >= 1.0f, glows += c.glow > 0.0f;
+        CHECK(bitmaps > 40 && glows > 5);
+        // a stroke over steps 1 to 3 of the first row with RETRIG, the one chosen at first
+        const float g = h * 0.014f, seqY = g + h * 0.105f + g * 1.5f, cell = (w - 2 * g) / 16.0f;
+        finger(g + cell * 1.5f, seqY + 20, true);
+        finger(g + cell * 2.5f, seqY + 20, false);
+        finger(g + cell * 3.5f, seqY + 20, false);
+        lift();
+        CHECK(get("a.1") == 22.0f * (14 + 22 * (3 + 22 * 3)));
+        // another stroke beside it is another block; a tap on the same effect takes the step out
+        finger(g + cell * 4.5f, seqY + 20, true);
+        lift();
+        CHECK(get("a.2") == 14.0f);
+        finger(g + cell * 2.5f, seqY + 20, true);
+        lift();
+        CHECK(get("a.1") == 22.0f * (14 + 22 * (0 + 22 * 14)));
+        // a pad: above it chooses, below it plays while it is held
+        const float padY = seqY + h * 0.275f + g * 1.5f, pad = (w - g) / 11.0f;
+        finger(g + pad * 6.5f, padY + 10, true);
+        CHECK(get("hold") == 0.0f);
+        lift();
+        finger(g + cell * 8.5f, seqY + 20, true);
+        lift();
+        CHECK(get("a.3") == 7.0f + 11);
+        finger(g + pad * 0.5f, padY + h * 0.225f - 10, true);
+        CHECK(get("hold") == 1.0f);
+        finger(g + pad * 1.5f, padY + h * 0.225f - 10, false);   // slid to the next
+        CHECK(get("hold") == 2.0f);
+        lift();
+        CHECK(get("hold") == 0.0f);
+        // the tools: copied to B, shifted there, cleared
+        const auto tool = [&](float share) { finger(w * share, g + 20, true), lift(); };
+        const float first = get("a.1"), second = get("a.2");
+        tool(0.839f);
+        CHECK(get("pattern") == 1.0f && get("b.1") == first && get("b.2") == second && get("b.3") == 18.0f);
+        tool(0.649f);   // a step later: the block at 8 is at 9 now
+        CHECK(get("b.3") == 18.0f * 22 && get("a.3") == 18.0f);
+        tool(0.946f);
+        for (int i = 1; i <= 8; ++i) CHECK(get("b." + std::to_string(i)) == 0.0f);
+        CHECK(get("a.1") == first);
+        // every effect's bars, at the smallest and with any meters
+        for (int k = 0; k < 11; ++k) {
+            finger(g + pad * (static_cast<float>(k) + 0.5f), padY + 10, true);
+            lift();
+            for (int f = 0; f < 4; ++f) finger(g + 30 + static_cast<float>(f) * 60, h - 40 - static_cast<float>(k % 3) * 60, f == 0);
+            lift();
+            host.meters[0] = static_cast<float>(k % 10), host.meters[1] = static_cast<float>(k * 3);
+            lift();
+        }
+        ui.draw("", 700.0f, 300.0f, {});
+        ui.draw("", 60.0f, 20.0f, {});
+        CHECK(ui.error().empty());
+        if (!ui.error().empty()) std::printf("  %s\n", ui.error().c_str());
+    }
+
     if (failures == 0)
         std::printf("test_cellui: all passed\n");
     return failures == 0 ? 0 : 1;

@@ -71,7 +71,7 @@ int main()
     {
         CellCatalog catalog;
         catalog.scan("cells");
-        CHECK(catalog.entries().size() == 14);
+        CHECK(catalog.entries().size() == 15);
         CHECK(catalog.find("spring") && catalog.find("spring")->category == "reverb");
         CHECK(catalog.find("plate") && catalog.find("plate")->category == "reverb" && catalog.find("plate")->params == 6);
         CHECK(catalog.find("ladder") && catalog.find("ladder")->category == "filter");
@@ -82,6 +82,7 @@ int main()
         CHECK(catalog.find("drop") && catalog.find("drop")->category == "pitch" && catalog.find("drop")->params == 11);
         CHECK(catalog.find("grains") && catalog.find("grains")->category == "granular" && catalog.find("grains")->params == 22);
         CHECK(catalog.find("tresonator") && catalog.find("tresonator")->category == "filter" && catalog.find("tresonator")->params == 24 && catalog.find("tresonator")->meters == 5);
+        CHECK(catalog.find("glitch") && catalog.find("glitch")->category == "glitch" && catalog.find("glitch")->params == 63 && catalog.find("glitch")->meters == 4);
         CHECK(catalog.find("bbd") && catalog.find("bbd")->category == "delay");
         const CellCatalog::Entry* tb = catalog.find("tube2k2m");
         CHECK(tb && tb->error.empty() && tb->category == "compressor" && tb->audioIn == 4 && tb->pairsIn == 2 && tb->params == 11);

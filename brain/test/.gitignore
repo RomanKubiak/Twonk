@@ -71,3 +71,6 @@ test_inserts_cell
 test_screens
 test_synth_cell
 synthcells/
+glitch_test
+test_glitch
+sections_gl.o

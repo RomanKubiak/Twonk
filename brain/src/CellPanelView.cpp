@@ -38,6 +38,40 @@ ImU32 colourOf(const CellUi::Colour& c)
     return Theme::ink(Theme::textAlpha);
 }
 
+/// @brief A rectangle's light: three soft ones round it, each further out.
+void glowRound(ImDrawList* dl, ImVec2 a, ImVec2 b, ImU32 col, float round, float reach)
+{
+    const ImU32 alpha = static_cast<ImU32>(static_cast<float>(col >> IM_COL32_A_SHIFT) * 0.13f);
+    const ImU32 soft = (col & ~IM_COL32_A_MASK) | (alpha << IM_COL32_A_SHIFT);
+    for (int k = 3; k > 0; --k) {
+        const float out = reach * static_cast<float>(k) / 3.0f;
+        dl->AddRectFilled(ImVec2(a.x - out, a.y - out), ImVec2(b.x + out, b.y + out), soft, round + out);
+    }
+}
+
+/// @brief A script's bitmap: each row's runs of pixels as one rectangle.
+void pixels(ImDrawList* dl, const std::string& rows, ImVec2 at, float size, ImU32 col, float glow)
+{
+    const auto runs = [&](const auto& each) {
+        float y = at.y;
+        std::size_t line = 0;
+        for (std::size_t i = 0; i <= rows.size(); ++i) {
+            if (i == rows.size() || rows[i] == '\n') {
+                y += size;
+                line = i + 1;
+                continue;
+            }
+            if (rows[i] == ' ') continue;
+            std::size_t end = i;
+            while (end < rows.size() && rows[end] != ' ' && rows[end] != '\n') ++end;
+            each(ImVec2(at.x + static_cast<float>(i - line) * size, y), ImVec2(at.x + static_cast<float>(end - line) * size, y + size));
+            i = end - 1;
+        }
+    };
+    if (glow > 0.0f) runs([&](ImVec2 a, ImVec2 b) { glowRound(dl, a, b, col, 0.0f, glow); });
+    runs([&](ImVec2 a, ImVec2 b) { dl->AddRectFilled(a, b, col); });
+}
+
 /// @brief Grey out what is drawn in a rectangle (ui.dim): the background over it, half through.
 void dimOver(ImVec2 a, ImVec2 b)
 {
@@ -215,10 +249,18 @@ struct Drawer {
             const ImVec2 p0(a.x + c.x, a.y + c.y), p1(a.x + c.x + c.w, a.y + c.y + c.h);
             switch (c.kind) {
             case CellUi::Command::Kind::rect:
+                if (c.glow > 0.0f) glowRound(dl, p0, p1, col, c.round, c.glow);
                 if (c.fill) dl->AddRectFilled(p0, p1, col, c.round);
                 else dl->AddRect(p0, p1, col, c.round, c.thick);
                 break;
-            case CellUi::Command::Kind::line: dl->AddLine(p0, ImVec2(a.x + c.w, a.y + c.h), col, c.thick); break;
+            case CellUi::Command::Kind::line:
+                if (c.glow > 0.0f) {
+                    const ImU32 soft = (col & ~IM_COL32_A_MASK) | (static_cast<ImU32>(static_cast<float>(col >> IM_COL32_A_SHIFT) * 0.13f) << IM_COL32_A_SHIFT);
+                    for (int k = 3; k > 0; --k) dl->AddLine(p0, ImVec2(a.x + c.w, a.y + c.h), soft, c.thick + c.glow * 2.0f * static_cast<float>(k) / 3.0f);
+                }
+                dl->AddLine(p0, ImVec2(a.x + c.w, a.y + c.h), col, c.thick);
+                break;
+            case CellUi::Command::Kind::pixels: pixels(dl, c.text, p0, c.size, col, c.glow); break;
             case CellUi::Command::Kind::circle:
                 if (c.fill) dl->AddCircleFilled(p0, c.w, col);
                 else dl->AddCircle(p0, c.w, col, 0, c.thick);
