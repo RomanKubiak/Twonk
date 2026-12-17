@@ -12,6 +12,7 @@
 #include "Seq1601.hpp"
 #include "SynthPatches.hpp"
 #include "SynthPlayer.hpp"
+#include "Tb303Bank.hpp"
 #include "VideoControl.hpp"
 
 #include <algorithm>
@@ -364,6 +365,31 @@ int main()
                                                                !error.empty());
         ck("and leaves nothing behind", !fs::exists(root / "mine" / "my-broken"));
         fs::remove_all(root);
+    }
+
+    // the 303s' RANDOM page: APPLY is a switch, and writes only for changes made while it is on
+    {
+        Tb303Bank::Live apply;
+        Tb303Bank::Random settings;
+        int frame = 10;
+        ck("off, a change writes nothing", !apply.due(settings, frame++, 0) && (settings.seed = 5, !apply.due(settings, frame++, 0)));
+        apply.toggle();
+        ck("switched on, it writes once", apply.on() && apply.due(settings, frame++, 0) && !apply.due(settings, frame++, 0));
+        settings.seed = 6;
+        ck("a change writes at once, and once", apply.due(settings, frame++, 0) && !apply.due(settings, frame++, 0));
+        settings.seed = 7;
+        ck("a change made while the page was away does not", !apply.due(settings, frame += 50, 0) && !apply.due(settings, ++frame, 0));
+        settings.seed = 8;
+        ck("a session loading does not", !apply.due(settings, ++frame, 1) && !apply.due(settings, ++frame, 1));
+        settings.seed = 9;
+        ck("the next change does", apply.due(settings, ++frame, 1));
+        apply.toggle();
+        settings.seed = 10;
+        ck("switched off, no more", !apply.on() && !apply.due(settings, ++frame, 1));
+        Tb303Bank bank;
+        const unsigned int before = bank.clears();
+        bank.clear();
+        ck("a load is seen by the bank's count", bank.clears() != before);
     }
 
     std::printf("\n%s\n", fails ? "FAILURES" : "all ok");

@@ -141,6 +141,7 @@ bool Tb303Bank::apply(const std::string& line)
 void Tb303Bank::clear()
 {
     bank = {};
+    ++clearCount;
 }
 
 Tb303Bank::Random Tb303Bank::randomOf(Parameters& params, int voice)

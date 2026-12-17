@@ -47,7 +47,8 @@ public:
     std::string capture(Parameters& params);
     /// @brief Take one session line; @return whether it was one of the bank's.
     bool apply(const std::string& line);
-    void clear();   ///< @brief Every pattern empty, the first one current.
+    void clear();   ///< @brief Every pattern empty, the first one current (a session is about to load).
+    unsigned int clears() const { return clearCount; }   ///< @brief How often @ref clear ran.
 
     /// @brief The random pattern generator's settings, as on the abl3's page.
     struct Random {
@@ -59,6 +60,38 @@ public:
         float slide = 0.2f;            ///< how many slide
         float accent = 0.3f;           ///< how many are accented
         int seed = 1;
+        bool operator==(const Random& o) const
+        {
+            return root == o.root && scale == o.scale && octaves == o.octaves && note == o.note && gate == o.gate && slide == o.slide &&
+                   accent == o.accent && seed == o.seed;
+        }
+    };
+    /// @brief APPLY on the generator's page: a switch. While it is on, the pattern is written again at
+    ///        each change of the settings - and only then, so steps edited since, FIX SCALE or another
+    ///        pattern chosen stay until something is changed.
+    class Live {
+    public:
+        bool on() const { return enabled; }
+        void toggle() { enabled = !enabled, fresh = enabled; }
+        /// @brief Once a frame while the page shows: whether to write the pattern @p now gives. Settings
+        ///        that moved while it did not show (@p frame jumped) or with a session loading
+        ///        (@p clears moved) are not a change made here.
+        bool due(const Random& now, int frame, unsigned int clears)
+        {
+            const bool followed = frame == lastFrame + 1 && clears == lastClears;
+            const bool write = enabled && (fresh || (followed && !(now == last)));
+            fresh = false;
+            last = now;
+            lastFrame = frame;
+            lastClears = clears;
+            return write;
+        }
+
+    private:
+        bool enabled = false, fresh = false;   ///< on; just switched on
+        Random last;
+        int lastFrame = -2;
+        unsigned int lastClears = 0;
     };
     /// @brief The pattern @p settings give: the same every time for the same seed.
     static Tb303Pattern generate(const Random& settings, int length);
@@ -69,4 +102,5 @@ public:
 
 private:
     std::array<std::array<Tb303Pattern, patterns>, voices> bank{};
+    unsigned int clearCount = 0;
 };

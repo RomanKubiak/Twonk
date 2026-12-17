@@ -704,6 +704,9 @@ void Tb303View::drawRandom(ImVec2 pos, ImVec2 size)
     const int length = lengthParam ? static_cast<int>(Tb303::toUnits(Tb303::length, lengthParam->value())) : 16;
     const Tb303Bank::Random settings = Tb303Bank::randomOf(params, voice);
     const Tb303Pattern preview = Tb303Bank::generate(settings, length);
+    Tb303Bank::Live& apply = live[static_cast<std::size_t>(voice)];
+    if (apply.due(settings, ImGui::GetFrameCount(), bank ? bank->clears() : 0))
+        writePattern(preview);
     const float previewH = Theme::px(26.0f);
     const float cw = (size.x - 2.0f * pad) / 16.0f;
     for (int s = 0; s < 16; ++s) {
@@ -816,6 +819,6 @@ void Tb303View::drawRandom(ImVec2 pos, ImVec2 size)
         writePattern(Tb303Bank::fixScale(Tb303Bank::edited(params, voice), settings));
     by += bh + gap;
     ImGui::SetCursorScreenPos(ImVec2(bx, by));
-    if (widgets::button("apply", "APPLY", ImVec2(bw, end.y - pad - by), true))   // the preview becomes the pattern
-        writePattern(preview);
+    if (widgets::button("apply", "APPLY", ImVec2(bw, end.y - pad - by), apply.on()))   // lit: the preview is the pattern, at every change
+        apply.toggle();
 }
