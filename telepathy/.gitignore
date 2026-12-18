@@ -1,0 +1,4 @@
+build/
+loops/
+telepathy.json
+*.tmp
