@@ -568,6 +568,7 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
         }
         if (impl->link.pull(n))   // and the twonk mixer's, while it is linked
             for (int c = 0; c < MixerLink::channels; ++c) {
+                impl->mixer.keepLinkInput(c, impl->link.input(c), n);
                 bool stereo = false;
                 if (!ChannelMixer::inputStrip(c, MixerLink::channels, links >> 8, stereo)) continue;
                 std::copy_n(impl->link.input(c), n, impl->loopLeft.data());
@@ -1216,6 +1217,8 @@ void Engine::setInsertType(int slot, int type)
 {
     impl->mixer.setInsertType(slot, type);
 }
+
+external::Loop* Engine::externalLoop(int slot) { return impl->mixer.externalLoop(slot); }
 
 void Engine::setInsertParam(int slot, int param, float value)
 {

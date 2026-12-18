@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ExternalLoop.hpp"
 #include "Looper.hpp"
 #include "Drone.hpp"
 #include "Additive.hpp"
@@ -185,6 +186,8 @@ public:
     void setInsertType(int slot, int type);
     /// @brief One value of an insert slot. Safe from any thread.
     void setInsertParam(int slot, int param, float value);
+    /// @brief The loop of the EXTERNAL insert in slot @p slot, or null (ChannelMixer::externalLoop). Control thread.
+    external::Loop* externalLoop(int slot);
     /// @brief A slot's compressor gain reduction in dB. Safe from any thread.
     float insertReduction(int slot) const;
     /// @brief Meter one strip before and after its inserts (see ChannelMixer::setWatch); -1 none.

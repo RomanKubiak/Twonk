@@ -26,7 +26,8 @@ Twonk that is sold), and what were the core's own
 inserts until 2026-12-14: [ladder](cells/ladder.md), the LADDER (JUCE's ladder filter with a
 feedback loop), [eq](cells/eq.md), the EQ, [comp](cells/comp.md), the COMP (its sidechain another
 track), [drive](cells/drive.md), the DRIVE (the odyssey board's models and the Tone Bender) and
-[plate](cells/plate.md), the REVERB (Dattorro's plate). Every insert effect is a cell now; only the
+[plate](cells/plate.md), the REVERB (Dattorro's plate). Every insert effect is a cell now but
+[EXTERNAL](external.md), which goes out to an effect on the desk; only the
 channel strips' EQ and compressor still run inside the core (`fx::Slot::setStrip`): they are the
 same sources as the EQ and COMP cells ([Equalizer.hpp](../../brain/include/Equalizer.hpp),
 [Compressor.hpp](../../brain/include/Compressor.hpp)), and a process for each of the hundreds of

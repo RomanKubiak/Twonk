@@ -24,9 +24,9 @@ constexpr int cellParams = 64;     ///< Values of a cell the mod matrix reaches,
 constexpr int paramsPerSlot = 6;   ///< Values a channel strip stage has (the EQ's and the compressor's six).
 
 /// @brief The effect types. Stored in sessions by number, so new ones go at the end.
-enum Type : int { none, ladder, eq, comp, drive, reverb, stardust, vacmod, bbd, tube2k2m, spring, alienator, drop, grains, tresonator, glitch, openrig, sher, typeCount };
+enum Type : int { none, ladder, eq, comp, drive, reverb, stardust, vacmod, bbd, tube2k2m, spring, alienator, drop, grains, tresonator, glitch, openrig, sher, external, typeCount };
 
-/// @brief Whether @p type, as an insert, runs as a cell (every type but none does).
+/// @brief Whether @p type, as an insert, runs as a cell (every type but none and external does).
 bool isCell(int type);
 
 /// @brief The transport at an audio block's first frame.
@@ -52,6 +52,11 @@ using ExternalHook = bool (*)(void* context, int slot, float* left, float* right
 void setTransport(const Timing& timing);
 /// @brief Install (or, with nullptr, remove) the cells' hook. Any thread.
 void setExternal(ExternalHook hook, void* context);
+
+/// @brief How an EXTERNAL slot reaches the interface's outputs and inputs (ExternalLoop.hpp): set by
+///        the mixer that owns the slots. Processes the block in place.
+using HardwareHook = void (*)(void* context, int slot, float* left, float* right, unsigned int frames);
+void setHardware(HardwareHook hook, void* context);
 
 /// @brief Another mixer track's audio, as a slot reads it (a cell's sidechain, CellRack): set by
 ///        the mixer that owns the slots. Returns the track's mono signal, before its fader, for

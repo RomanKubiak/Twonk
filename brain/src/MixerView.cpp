@@ -1,4 +1,5 @@
 #include "MixerView.hpp"
+#include "ExternalInserts.hpp"
 
 #include "Tascam.hpp"
 
@@ -1774,6 +1775,11 @@ void MixerView::drawInsert(const std::string& owner, int insert, ImVec2 pos, ImV
     }
 
     const float x0 = in.x + leftW + gap * 3.0f;
+    if (type->intValue() == fx::external) {
+        if (in.z - x0 > Theme::px(240.0f)) drawExternal(p, ImVec2(x0, in.y), ImVec2(in.z - x0, in.w - in.y));
+        ImGui::PopID();
+        return;
+    }
     const bool cell = cells && CellRack::isCell(type->intValue());
     if (!cell) {
         widgets::textLeft(ImVec2(x0, in.y), ImVec2(in.z, in.w), "EMPTY - choose an effect", Theme::px(13.0f), Theme::ink(Theme::labelAlpha));
@@ -1802,6 +1808,124 @@ void MixerView::drawInsert(const std::string& owner, int insert, ImVec2 pos, ImV
     if (in.z - x > Theme::px(240.0f))   // the cell's panel, all the room right of the type
         cellpanel::draw(panel, ImVec2(x, in.y), ImVec2(in.z - x, knobBottom - in.y));
     ImGui::PopID();
+}
+
+void MixerView::drawExternal(const std::string& prefix, ImVec2 pos, ImVec2 size)
+{
+    const ExternalInserts::Item* item = externals ? externals->find(prefix) : nullptr;
+    if (!item) {
+        const bool input = prefix.rfind("input.", 0) == 0;
+        widgets::textLeft(pos, ImVec2(pos.x + size.x, pos.y + size.y), input ? "NOT HERE: THE INPUT'S EFFECTS RUN BEFORE THE OUTPUTS" : "...", Theme::px(13.0f), Theme::ink(Theme::labelAlpha));
+        return;
+    }
+    const auto V = [&](int f) -> Parameter& { return *item->values[static_cast<std::size_t>(f)]; };
+    const float gap = Theme::px(10.0f);
+    const float rowH = Theme::px(44.0f);
+    const float noteH = Theme::px(24.0f);
+    const float bottom = pos.y + size.y - noteH - gap;
+    const ImU32 label = Theme::ink(Theme::labelAlpha), ink = Theme::ink(Theme::textAlpha);
+    const ImU32 warn = IM_COL32(232, 150, 40, 255);
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+
+    // the way: out of here, the box on the desk, back in - each end with its level
+    const float wayW = std::clamp(size.x * 0.44f, Theme::px(300.0f), Theme::px(680.0f));
+    const float boxW = std::min(Theme::px(120.0f), wayW * 0.2f);
+    const float endW = (wayW - boxW - 4.0f * gap) * 0.5f;
+    const float lineY = pos.y + Theme::px(18.0f) + rowH * 0.5f;
+    external::Loop* loop = engine.externalLoop(V(external::on).index() / external::fieldCount);
+    std::array<float, 2>& shown = externalMeters[prefix];
+    const auto end = [&](int which, const char* title, int field, float x) {
+        widgets::textLeft(ImVec2(x, pos.y), ImVec2(x + endW, pos.y + Theme::px(16.0f)), title, Theme::px(12.0f), label);
+        ImGui::SetCursorScreenPos(ImVec2(x, pos.y + Theme::px(18.0f)));
+        int code = V(field).intValue();
+        const std::vector<std::string>& names = V(field).options();
+        if (widgets::choice(which == 0 ? "sendto" : "backfrom", title, code, static_cast<int>(names.size()), [&names](int o) { return names[static_cast<std::size_t>(o)]; }, ImVec2(endW, rowH)))
+            V(field).set(static_cast<float>(code));
+        const float peak = loop ? loop->takePeak(which == 1) : 0.0f;
+        shown[static_cast<std::size_t>(which)] = std::max(peak, shown[static_cast<std::size_t>(which)] * std::exp(-ImGui::GetIO().DeltaTime * 4.0f));
+        const float db = shown[static_cast<std::size_t>(which)] > 1e-4f ? 20.0f * std::log10(shown[static_cast<std::size_t>(which)]) : -80.0f;
+        const ImVec2 m0(x, pos.y + Theme::px(18.0f) + rowH + Theme::px(8.0f)), m1(x + endW, m0.y + Theme::px(10.0f));
+        dl->AddRectFilled(m0, m1, Theme::ink(Theme::idleAlpha), Theme::px(3.0f));
+        const float part = std::clamp((db + 60.0f) / 60.0f, 0.0f, 1.0f);
+        if (part > 0.0f) dl->AddRectFilled(m0, ImVec2(m0.x + part * (m1.x - m0.x), m1.y), db > -0.5f ? IM_COL32(220, 50, 40, 255) : Theme::accent(Theme::enabledAlpha), Theme::px(3.0f));
+    };
+    const auto arrow = [&](float x0, float x1) {
+        dl->AddLine(ImVec2(x0, lineY), ImVec2(x1, lineY), ink, Theme::px(2.0f));
+        dl->AddTriangleFilled(ImVec2(x1, lineY), ImVec2(x1 - Theme::px(9.0f), lineY - Theme::px(6.0f)), ImVec2(x1 - Theme::px(9.0f), lineY + Theme::px(6.0f)), ink);
+    };
+    const float boxX = pos.x + endW + 2.0f * gap;
+    end(0, "SEND TO", external::sendTo, pos.x);
+    end(1, "RETURN FROM", external::backFrom, boxX + boxW + 2.0f * gap);
+    arrow(pos.x + endW + Theme::px(3.0f), boxX - Theme::px(3.0f));
+    arrow(boxX + boxW + Theme::px(3.0f), boxX + boxW + 2.0f * gap - Theme::px(3.0f));
+    const bool on = V(external::on).boolValue();
+    ImGui::SetCursorScreenPos(ImVec2(boxX, pos.y + Theme::px(18.0f)));
+    if (widgets::button("exton", on ? "ON" : "OFF", ImVec2(boxW, rowH), on)) V(external::on).set(on ? 0.0f : 1.0f);
+
+    // the round trip, under the way
+    const float tripY = pos.y + Theme::px(18.0f) + rowH + Theme::px(30.0f);
+    const float tripH = std::min(rowH, bottom - tripY);
+    const float buttonW = std::min(Theme::px(190.0f), (wayW - gap) * 0.36f);
+    const bool drums = prefix.rfind("track.", 0) == 0 && Sequencer::kindOf(std::atoi(prefix.c_str() + 6)) != Sequencer::Kind::midi;
+    if (tripH > Theme::px(20.0f)) {
+        ImGui::SetCursorScreenPos(ImVec2(pos.x, tripY));
+        if (widgets::button("measure", item->measuring ? "..." : "MEASURE", ImVec2(buttonW, tripH), item->measuring)) externals->measure(prefix);
+        if (drums) {
+            const bool early = V(external::early).boolValue();
+            ImGui::SetCursorScreenPos(ImVec2(pos.x + buttonW + gap, tripY));
+            if (widgets::button("early", "PLAY STEPS EARLY", ImVec2(buttonW, tripH), early)) V(external::early).set(early ? 0.0f : 1.0f);
+        }
+    }
+
+    // the knobs
+    const float kx = pos.x + wayW + 2.0f * gap;
+    const float kw = std::min(Theme::px(150.0f), (pos.x + size.x - kx) / 4.0f);
+    const float kh = std::min(bottom - pos.y, kw * 1.45f);
+    struct { int field; const char* name; widgets::KnobStyle style; } knobs[] = {{external::sendGain, "SEND", widgets::KnobStyle::red},
+                                                                               {external::backGain, "RETURN", widgets::KnobStyle::red},
+                                                                               {external::mix, "MIX", widgets::KnobStyle::white},
+                                                                               {external::latency, "ROUND TRIP", widgets::KnobStyle::blue}};
+    for (int k = 0; k < 4; ++k) {
+        Parameter& p = V(knobs[k].field);
+        char text[24];
+        const double v = static_cast<double>(p.value());
+        if (knobs[k].field == external::mix) std::snprintf(text, sizeof text, "%.0f %%", v * 100.0);
+        else if (knobs[k].field == external::latency) std::snprintf(text, sizeof text, "%.1f ms", v);
+        else if (p.value() <= p.min() + 0.01f) std::snprintf(text, sizeof text, "OFF");
+        else std::snprintf(text, sizeof text, "%+.1f dB", v);
+        // the round trip's knob over its first 60 ms, where interfaces are; MEASURE and a longer one still show
+        const float top = knobs[k].field == external::latency ? 60.0f : p.max();
+        float t = std::clamp((p.value() - p.min()) / (top - p.min()), 0.0f, 1.0f);
+        ImGui::SetCursorScreenPos(ImVec2(kx + kw * static_cast<float>(k), pos.y));
+        ImGui::PushID(k);
+        if (widgets::knob("k", ImVec2(kw, kh), &t, knobs[k].name, text, knobs[k].style)) p.set(p.min() + t * (top - p.min()));
+        ImGui::PopID();
+    }
+
+    // what to know: first what keeps it from working
+    const int send = V(external::sendTo).intValue();
+    const external::Channels back = external::backChannels(V(external::backFrom).intValue());
+    const int outputs = static_cast<int>(engine.outputChannels());
+    const bool sendMixer = send >= ChannelMixer::mxrCode, backMixer = back.left >= external::deviceInputs;
+    const int lastOut = send <= ChannelMixer::maxOutputs ? send : (send - ChannelMixer::maxOutputs) * 2;
+    const Parameter* main = params.find("out.main");
+    const Parameter* onPhones = params.find("out.phonesmaster");
+    const auto masterOn = [&](int pair) { return send == ChannelMixer::maxOutputs + 1 + pair || (send > 0 && send <= ChannelMixer::maxOutputs && (send - 1) / 2 == pair); };
+    const std::string clash = externals->clash(*item);
+    std::string note;
+    bool bad = true;
+    if (!item->running) note = "THERE ARE " + std::to_string(ChannelMixer::externalLoops) + " AT ONE TIME: TAKE ANOTHER OUT FIRST";
+    else if (send == 0 || back.left < 0) note = "CHOOSE THE OUTPUT TO THE EFFECT AND THE INPUT IT COMES BACK ON. UNTIL THEN THE SIGNAL PASSES.", bad = false;
+    else if ((sendMixer || backMixer) && !engine.mixerLinked()) note = "THE TWONK MIXER IS NOT LINKED";
+    else if (!sendMixer && lastOut > outputs) note = "THE INTERFACE HAS " + std::to_string(outputs) + " OUTPUTS: NOTHING IS SENT";
+    else if (!backMixer && back.right >= engine.inputChannels()) note = "THE INTERFACE HAS " + std::to_string(engine.inputChannels()) + " INPUTS: NOTHING COMES BACK";
+    else if ((main && masterOn(main->intValue())) || (onPhones && onPhones->boolValue() && masterOn(0)))
+        note = std::string(ChannelMixer::outName(send)) + " ALSO CARRIES THE MASTER: CHOOSE ANOTHER, OR MOVE THE MASTER ON THE ROUTING PAGE";
+    else if (!clash.empty()) note = "SHARES AN OUTPUT OR INPUT WITH " + clash;
+    else if (item->measuring || !item->said.empty()) note = item->said, bad = item->said.find("ROUND TRIP") == std::string::npos && !item->measuring;
+    else if (V(external::latency).value() <= 0.0f) note = "PRESS MEASURE WITH THE EFFECT CONNECTED: A CLICK GOES OUT AND IS TIMED", bad = false;
+    else note = "KEEP THE RETURN'S OWN STRIP DOWN IN THE MIXER, OR IT IS HEARD TWICE", bad = false;
+    widgets::textLeft(ImVec2(pos.x, pos.y + size.y - noteH), ImVec2(pos.x + size.x, pos.y + size.y), note.c_str(), Theme::px(13.0f), bad ? warn : label);
 }
 
 void MixerView::swapInserts(const std::string& owner, int a, int b)
@@ -1964,6 +2088,7 @@ void MixerView::drawInsertList(const std::string& owner, ImVec2 pos, ImVec2 size
     // GLITCH's, its pattern and pads, taller still, and the list scrolls where they do not fit
     const auto heightOf = [&](int i) {
         const Parameter* type = params.find(owner + ".fx" + std::to_string(i + 1) + ".type");
+        if (type && type->intValue() == fx::external) return std::max(rowH, Theme::px(250.0f));
         if (type && type->intValue() == fx::glitch) return std::clamp(size.y - Theme::px(8.0f), Theme::px(360.0f), Theme::px(680.0f));
         if (type && (type->intValue() == fx::tresonator || type->intValue() == fx::sher)) return std::clamp(size.y - Theme::px(8.0f), Theme::px(360.0f), Theme::px(760.0f));
         if (type && type->intValue() == fx::openrig) return std::clamp(size.y - Theme::px(8.0f), Theme::px(340.0f), Theme::px(480.0f));

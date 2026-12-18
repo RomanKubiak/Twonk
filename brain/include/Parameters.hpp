@@ -39,6 +39,7 @@ enum class ParamRole {
     tb303Knob,   ///< A 303 knob, 0..1; its index is voice * Tb303::paramCount + knob.
     tb303Step,   ///< A field of a 303 step; its index is (voice * 16 + step) * 5 + field (key, oct, accent, slide, gate).
     tb303Mix,    ///< A 303's level (0, dB), pan (1) or mute (2); its index is voice * 3 + which.
+    externalParam,  ///< A setting of an EXTERNAL insert (ExternalInserts); its index is slot * external::fieldCount + field.
     cellParam,      ///< A cell effect's value (CellRack); its index is slot * cell::maxParams + the slot's own index.
     evolverParam,  ///< An Evolver program parameter; its index is unit * 128 + parameter number.
     evolverStep,   ///< An Evolver sequencer step; its index is unit * 64 + step.

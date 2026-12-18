@@ -87,3 +87,4 @@ test_sher
 sections_sh.o
 sher_dsp.o
 test_groove
+test_external

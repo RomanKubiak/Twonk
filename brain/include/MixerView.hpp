@@ -4,6 +4,7 @@
 #include "Engine.hpp"
 #include "View.hpp"
 
+#include <map>
 #include <array>
 #include <unordered_map>
 #include <string>
@@ -42,6 +43,7 @@ public:
     static int mixEffects();   ///< @brief The mix's target for @ref openEffects.
     /// @brief The link to the effects stick, for the STARDUST page's status (not owned).
     void setCells(CellRack* rack) { cells = rack; }
+    void setExternals(class ExternalInserts* inserts) { externals = inserts; }   ///< @brief The EXTERNAL inserts, for their panels.
     /// @brief The strip preset library (not owned).
     void setPresets(StripPresets* library) { presets = library; }
     /// @brief The groups' names (ChannelMixer::groupTracks of them, "" for GROUP N; not owned).
@@ -166,5 +168,9 @@ private:
     std::string presetChosen;    ///< The preset picked in the list (for DELETE).
     std::vector<float> trackReduction;   ///< Each track's compressor reduction as shown, falling back slowly.
     float reductionShown = 0.0f;///< Gain reduction on the meter, falling back slowly.
+    /// @brief An EXTERNAL insert's panel: where it goes and comes back, its levels, MIX and round trip.
+    void drawExternal(const std::string& prefix, ImVec2 pos, ImVec2 size);
+    class ExternalInserts* externals = nullptr;
+    std::map<std::string, std::array<float, 2>> externalMeters;   ///< its levels as shown, falling
     CellRack* cells = nullptr;        ///< The cell effects, for their panels.
 };

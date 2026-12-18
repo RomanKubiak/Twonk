@@ -16,6 +16,8 @@ std::atomic<SidechainReader> sidechainReader{nullptr};
 std::atomic<void*> sidechainContext{nullptr};
 std::atomic<ExternalHook> externalHook{nullptr};
 std::atomic<void*> externalContext{nullptr};
+std::atomic<HardwareHook> hardwareHook{nullptr};
+std::atomic<void*> hardwareContext{nullptr};
 // the transport for the block running now (the audio thread writes and reads it)
 Timing blockTiming;
 
@@ -50,6 +52,7 @@ const std::array<TypeInfo, typeCount>& types()
         t[glitch].name = "GLITCH";
         t[openrig].name = "OPENRIG";
         t[sher].name = "SHER";
+        t[external].name = "EXTERNAL";
         return t;
     }();
     return list;
@@ -59,12 +62,18 @@ const std::array<TypeInfo, typeCount>& types()
 
 void setTransport(const Timing& timing) { blockTiming = timing; }
 
-bool isCell(int type) { return type > none && type < typeCount; }
+bool isCell(int type) { return type > none && type < typeCount && type != external; }
 
 void setExternal(ExternalHook hook, void* context)
 {
     externalContext.store(context, std::memory_order_release);
     externalHook.store(hook, std::memory_order_release);
+}
+
+void setHardware(HardwareHook hook, void* context)
+{
+    hardwareContext.store(context, std::memory_order_release);
+    hardwareHook.store(hook, std::memory_order_release);
 }
 
 void setSidechain(SidechainReader reader, void* context)
@@ -145,6 +154,8 @@ void Slot::process(float* left, float* right, unsigned int frames)
     }
     if (!isCell(active)) {
         modSource.fill(nullptr);
+        const HardwareHook hardware = active == external ? hardwareHook.load(std::memory_order_acquire) : nullptr;
+        if (hardware) hardware(hardwareContext.load(std::memory_order_acquire), index, left, right, frames);
         return;
     }
     std::uint64_t cellMask = 0;   // the cell's values moved: their means go to it with the block

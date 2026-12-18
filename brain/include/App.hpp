@@ -42,6 +42,7 @@
 #include "ControlProbe.hpp"
 #include "ModMatrix.hpp"
 #include "CellRack.hpp"
+#include "ExternalInserts.hpp"
 #include "CellMidi.hpp"
 #include "MidiHub.hpp"
 #include "StripPresets.hpp"
@@ -307,6 +308,7 @@ private:
     Parameters params;                      ///< All automatable parameters (UI + external sources write them).
     CellMidi cellMidi;                      ///< Raw MIDI ports and the device list for cells; outlives cellRack.
     CellRack cellRack;                      ///< A cell (a plugin process) for each insert slot whose effect is one.
+    ExternalInserts externals;       ///< The slots that go out to an effect on the desk.
     bool cellsScanned = false;              ///< The cell catalog asked once (the first frame).
     std::uint64_t drumLayoutSeen = ~std::uint64_t{0};   ///< The lanes the drum voices' cells were last set from.
     std::vector<std::unique_ptr<ControlSource>> controls;  ///< External automation (MIDI, I2C-HUI, ...).

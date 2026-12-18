@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ExternalLoop.hpp"
 #include "LevelMeter.hpp"
 #include "Sequencer.hpp"
 
@@ -203,6 +204,12 @@ public:
     void setMasterLevel(float gain);                           ///< @brief The master fader, after the master's effects.
     void setInsertType(int slot, int type);                    ///< @brief An insert's effect (fx::Type).
     void setInsertParam(int slot, int param, float value);     ///< @brief One of an insert's values.
+    static constexpr int externalLoops = 8;   ///< EXTERNAL inserts at one time; a slot beyond them passes its signal.
+    /// @brief The loop of the EXTERNAL insert in slot @p slot, or null. Control thread, as @ref setInsertType.
+    external::Loop* externalLoop(int slot);
+    /// @brief Channel @p channel (0-based) of the twonk mixer this block, for the EXTERNAL inserts that
+    ///        return there: they have it in the next block. Audio thread.
+    void keepLinkInput(int channel, const float* data, unsigned int frames);
     /// @brief Modulate value @p param of slot @p slot by @p depth times @p source for the next block
     ///        (the core's LFOs and envelopes; see fx::Slot::setMod). Audio thread.
     void setSlotMod(int slot, int param, float depth, const float* source);

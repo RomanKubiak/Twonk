@@ -63,7 +63,7 @@ int main()
     // --- the types
     {
         bool all = true;
-        for (int t = fx::none + 1; t < fx::typeCount; ++t) all = all && fx::isCell(t);
+        for (int t = fx::none + 1; t < fx::typeCount; ++t) all = all && fx::isCell(t) == (t != fx::external);
         ck("every insert type is a cell, NONE none", all && !fx::isCell(fx::none));
         ck("the strip's EQ and COMP keep their six values here", fx::typeInfo(fx::eq).paramCount == 6 && fx::typeInfo(fx::comp).paramCount == 6
                                                                        && fx::typeInfo(fx::ladder).paramCount == 0);

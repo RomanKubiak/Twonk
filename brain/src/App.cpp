@@ -135,6 +135,7 @@ int toCc(const Parameter& param) { return toCc(param.normalized()); }
 App::App(Options options)
     : options(std::move(options))
     , cellRack(params)
+    , externals(params, engine)
     , video(params, modSources, osc)
     , session(sequencer, params, packs, video, synthPlayer, synthPatches, seq1601)
     , sessionDialog(session, sessionStore)
@@ -307,6 +308,7 @@ bool App::init()
     coreModView.setCells(&cellRack);
     for (MixerView* m : {&mixerView, &stripMixer}) {
         m->setCells(&cellRack);
+        m->setExternals(&externals);
         m->setPresets(&stripPresets);
         m->setGroupNames(groupNames.data());
     }
@@ -898,6 +900,7 @@ void App::drawFrame()
         for (int v = 0; v < DrumSynth::voiceCount; ++v)
             engine.setDrumVoiceActive(v, sequencer.isActive(Sequencer::trackOf(Sequencer::Kind::drumSynth, v)));
     }
+    externals.poll();
     cellRack.poll(engine.isRunning() ? engine.sampleRate() : 0);   // a cell for each slot whose effect is one
     mxrControl.poll();   // the twonk mixer's settings and meters
     pollEvolvers();
@@ -1151,6 +1154,9 @@ void App::triggerSteps()
             offset = std::clamp(offset, -limit, 0.5f);
             const double at = line.frameAt(static_cast<double>(boundary) + static_cast<double>(offset) * ticksPerStep);
             const std::uint64_t frame = at <= 0.0 ? 0 : static_cast<std::uint64_t>(std::llround(at));
+            // through an effect on the desk it comes back late: played as much ahead, it is heard in time
+            const std::uint64_t ahead = externals.earlyFrames(static_cast<int>(i));
+            const std::uint64_t played = frame > ahead ? frame - ahead : 0;
             // a ratcheted step splits its length into equal sub-hits, each on its own sample
             const double stepSeconds = static_cast<double>(ticksPerStep) / Clock::ppqn * 60.0 / std::max(1.0, line.bpm);
             const double stepFrames = static_cast<double>(ticksPerStep) / ticksPerFrame;
@@ -1163,13 +1169,13 @@ void App::triggerSteps()
                 continue;
             }
             if (data.inputMod != 0)
-                engine.inputMod(track, data.inputMod, data.inputModDepth, stepSeconds, frame);
+                engine.inputMod(track, data.inputMod, data.inputModDepth, stepSeconds, played);
             if (Sequencer::kindOf(track) == Sequencer::Kind::sampler) {
-                level = triggerSample(track, data, stepFrames, hits, frame);
+                level = triggerSample(track, data, stepFrames, hits, played);
                 if (level < 0.0f)
                     continue;
             } else {
-                triggerDrum(track, data, stepSeconds, stepFrames, hits, frame);
+                triggerDrum(track, data, stepSeconds, stepFrames, hits, played);
             }
             pendingHits.push_back({frame, track, level});
             }
@@ -1686,6 +1692,7 @@ void App::applyParameter(const Parameter& param)
     case ParamRole::tb303Knob:
     case ParamRole::tb303Step:
     case ParamRole::tb303Mix:
+    case ParamRole::externalParam:
     case ParamRole::cellParam:
     case ParamRole::evolverParam:
     case ParamRole::evolverStep:
@@ -1977,6 +1984,9 @@ void App::sendToEngine(const Parameter& param)
                                 gate->boolValue(), tie && tie->boolValue());
         break;
     }
+    case ParamRole::externalParam:
+        externals.apply(index, param.value());
+        break;
     case ParamRole::cellParam:   // index: slot * cell::maxParams + the slot's own
         cellRack.setParam(index / cell::maxParams, index % cell::maxParams, param.value());
         break;
@@ -2088,6 +2098,7 @@ void App::registerMixerParameters(int tracks)
             Parameter& type = params.add(p + ".type", "FX", ParamKind::option, 0, static_cast<float>(fx::typeCount - 1), 1, 0,
                                          ParamRole::fxType, slot, typeNames);
             cellRack.addSlot(slot, p, &type);   // its effect's cell, whose values are its own
+            externals.addSlot(slot, p, &type);
         }
     };
     // the pool's tracks, then the 303s'

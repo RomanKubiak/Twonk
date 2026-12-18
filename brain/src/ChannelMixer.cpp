@@ -121,6 +121,30 @@ struct ChannelMixer::Impl {
             }
         }
     }
+    // the EXTERNAL inserts: the loops, which slot has which, what goes out, and the twonk mixer's
+    // channels as they came last (they are pulled after the tracks have run)
+    std::array<external::Loop, externalLoops> loops;
+    std::array<std::atomic<int>, externalLoops> loopSlot;
+    std::vector<float> loopLeft = std::vector<float>(scratchFrames), loopRight = std::vector<float>(scratchFrames);
+    std::array<std::vector<float>, mxrTracks> linkIn;
+    bool linkSeen = false, linkFresh = false;
+    void runLoop(int slot, float* left, float* right, unsigned int frames)
+    {
+        for (std::size_t k = 0; k < loops.size(); ++k) {
+            if (loopSlot[k].load(std::memory_order_acquire) != slot) continue;
+            external::Loop& loop = loops[k];
+            const unsigned int n = std::min(frames, blockFrames);
+            const auto input = [&](int channel) -> const float* {
+                if (channel < 0) return nullptr;
+                if (channel < inputTracks) return inChannels[static_cast<std::size_t>(channel)].data();
+                return linkFresh ? linkIn[static_cast<std::size_t>(channel - inputTracks)].data() : nullptr;
+            };
+            const external::Channels back = external::backChannels(static_cast<int>(std::lround(loop.get(external::backFrom))));
+            loop.process(left, right, n, input(back.left), input(back.right), loopLeft.data(), loopRight.data());
+            toDirect(static_cast<int>(std::lround(loop.get(external::sendTo))), loopLeft.data(), loopRight.data(), n);
+            return;
+        }
+    }
     // the sidechains: each track's signal, kept while something reads it
     std::array<std::vector<float>, trackCount> tap;
     std::array<bool, trackCount> tapWanted{};
@@ -146,6 +170,8 @@ struct ChannelMixer::Impl {
             busRight[static_cast<std::size_t>(b)].assign(scratchFrames, 0.0f);
         }
         for (std::atomic<int>& g : trackGroup) g.store(-1);
+        for (std::atomic<int>& s : loopSlot) s.store(-1);
+        for (auto& c : linkIn) c.assign(scratchFrames, 0.0f);
         for (int g = 0; g < groupTracks; ++g) {
             groupLeft[static_cast<std::size_t>(g)].assign(scratchFrames, 0.0f);
             groupRight[static_cast<std::size_t>(g)].assign(scratchFrames, 0.0f);
@@ -160,6 +186,8 @@ ChannelMixer::ChannelMixer() : impl(std::make_unique<Impl>())
         impl->slots[static_cast<std::size_t>(s)].setIndex(s);
         impl->slots[static_cast<std::size_t>(s)].setStrip(s >= stripBase);   // the strips' EQ and COMP run here, not as cells
     }
+    // not the input's inserts: they run on the capture thread, before there are outputs to send to
+    fx::setHardware([](void* self, int slot, float* left, float* right, unsigned int frames) { static_cast<Impl*>(self)->runLoop(slot, left, right, frames); }, impl.get());
     fx::setSidechain([](void* self, int track) { return static_cast<ChannelMixer*>(self)->sidechain(track); }, this);
 }
 
@@ -197,6 +225,8 @@ ChannelMixer::~ChannelMixer() = default;
 
 void ChannelMixer::setSampleRate(unsigned int rate)
 {
+    for (external::Loop& loop : impl->loops)
+        if (rate > 0) loop.setRate(static_cast<float>(rate));
     if (rate == 0)
         return;
     for (fx::Slot& slot : impl->slots)
@@ -325,8 +355,37 @@ void ChannelMixer::addInput(float* output, unsigned int frames, unsigned int cha
 
 void ChannelMixer::setInsertType(int slot, int type)
 {
-    if (slot >= 0 && slot < slotCount)
+    if (slot < 0 || slot >= slotCount) return;
+    if (type != fx::external) {
         impl->slots[static_cast<std::size_t>(slot)].setType(type);
+        for (std::atomic<int>& s : impl->loopSlot)
+            if (s.load() == slot) s.store(-1, std::memory_order_release);
+        return;
+    }
+    const bool input = slot >= inputSlot(0) && slot < inputSlot(0) + insertCount;
+    if (!input && !externalLoop(slot))
+        for (std::size_t k = 0; k < impl->loops.size(); ++k)
+            if (impl->loopSlot[k].load() < 0) {
+                for (int f = 0; f < external::fieldCount; ++f) impl->loops[k].set(f, external::info(f).def);
+                impl->loops[k].clear();
+                impl->loopSlot[k].store(slot, std::memory_order_release);
+                break;
+            }
+    impl->slots[static_cast<std::size_t>(slot)].setType(type);
+}
+
+external::Loop* ChannelMixer::externalLoop(int slot)
+{
+    for (std::size_t k = 0; k < impl->loops.size(); ++k)
+        if (slot >= 0 && impl->loopSlot[k].load(std::memory_order_acquire) == slot) return &impl->loops[k];
+    return nullptr;
+}
+
+void ChannelMixer::keepLinkInput(int channel, const float* data, unsigned int frames)
+{
+    if (channel < 0 || channel >= mxrTracks) return;
+    std::copy_n(data, std::min<std::size_t>(frames, scratchFrames), impl->linkIn[static_cast<std::size_t>(channel)].begin());
+    impl->linkSeen = true;
 }
 
 void ChannelMixer::setInsertParam(int slot, int param, float value)
@@ -346,6 +405,8 @@ void ChannelMixer::beginBlock(unsigned int frames)
     impl->blockFrames = std::min<unsigned int>(frames, scratchFrames);
     ++impl->block;
     impl->watchSeen = false;
+    impl->linkFresh = impl->linkSeen;
+    impl->linkSeen = false;
 
     // this block's share of the input: little latency, and never an unbounded lag between the
     // two devices' clocks (the excess is dropped, a shortage is filled with silence)
