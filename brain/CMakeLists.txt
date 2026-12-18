@@ -109,6 +109,7 @@ add_executable(twonk
     src/RackDrum.cpp
     src/DrumPresets.cpp
     src/DrumSynthView.cpp
+    src/DrumModelPanels.cpp
     src/Effects.cpp
     src/Equalizer.cpp
     src/Compressor.cpp

@@ -21,7 +21,7 @@ namespace {
 using S = DrumSynth;
 constexpr const char* attackPages[] = {"TRACK", "OSC", "MIX", "FILTER", "ENV", "LFO"};
 constexpr const char* blastPages[] = {"TRACK", "VOICE", "MOD", "FX"};
-constexpr const char* geonkickPages[] = {"TRACK", "MAIN", "LAYER 1", "LAYER 2", "LAYER 3"};
+constexpr const char* geonkickPages[] = {"TRACK", "MAIN", "OSC 1", "OSC 2", "OSC 3"};
 constexpr const char* weirdPages[] = {"TRACK", "SOUND"};
 constexpr int attackPageCount = sizeof attackPages / sizeof attackPages[0];
 constexpr int blastPageCount = sizeof blastPages / sizeof blastPages[0];
@@ -45,23 +45,6 @@ constexpr int raAmp[] = {S::raVolume, S::raVolMod, S::raVolSrc, S::raTranspose};
 constexpr int raPanBox[] = {S::raPan, S::raPanMod, S::raPanSrc, S::raPanCtl, S::raPanCtlSrc};
 constexpr int raLfo1[] = {S::raL1Speed, S::raL1Shape, S::raL1Sync, S::raL1OneShot};
 constexpr int raLfo2[] = {S::raL2Speed, S::raL2Shape, S::raL2Sync, S::raL2Mod, S::raL2CtlSrc};
-
-// GEONKICK, by its place in cells/geonkick's order (Geonkick::Layout)
-constexpr int gk(int c) { return S::gkFirst + c; }
-constexpr int gkLayer(int layer, int k) { return gk(16 + layer * 4 + k); }
-constexpr int gkOsc(int osc, int k) { return gk(28 + osc * 16 + k); }
-constexpr int gkKick[] = {gk(0), gk(1), gk(2), gk(11)};
-constexpr int gkFilter[] = {gk(3), gk(4), gk(5), gk(6)};
-constexpr int gkDist[] = {gk(7), gk(8), gk(9), gk(10)};
-constexpr int gkHuman[] = {gk(12), gk(13)};
-constexpr int gkLayers[] = {gkLayer(0, 0), gkLayer(0, 1), gkLayer(1, 0), gkLayer(1, 1), gkLayer(2, 0), gkLayer(2, 1)};
-
-// WEIRDDRUMS, by its place in cells/weirddrums' order (WeirdDrums::Control)
-constexpr int wd(int c) { return S::wdFirst + c; }
-constexpr int wdOsc[] = {wd(0), wd(1), wd(2), wd(3)};
-constexpr int wdPitch[] = {wd(4), wd(5), wd(6), wd(7)};
-constexpr int wdNoise[] = {wd(8), wd(9), wd(10), wd(11), wd(12)};
-constexpr int wdOut[] = {wd(13), wd(14), wd(15)};
 
 template <std::size_t n>
 constexpr int countOf(const int (&)[n]) { return static_cast<int>(n); }
@@ -269,7 +252,7 @@ void DrumSynthView::drawProperties(int index, ImVec2 pos, ImVec2 size)
     const float pad = Theme::px(8.0f);
     const float gap = gapPx();
     // room for it all (the big display): one view, no pages
-    if (model(index) <= S::modelBlast && size.x >= Theme::px(1300.0f) && size.y >= Theme::px(620.0f)) {
+    if (size.x >= Theme::px(1300.0f) && size.y >= Theme::px(620.0f)) {
         drawAll(index, ImVec2(pos.x + pad, pos.y + pad), ImVec2(size.x - 2.0f * pad, size.y - 2.0f * pad));
         return;
     }
@@ -298,11 +281,11 @@ void DrumSynthView::drawProperties(int index, ImVec2 pos, ImVec2 size)
         contentSize.y -= barH + gap;
     }
     if (model(index) == S::modelGeonkick && page > 0) {
-        drawGeonkickPage(index, page, contentPos, contentSize);
+        drawGeonkickPanel(index, contentPos, contentSize, page - 1);
         return;
     }
     if (model(index) == S::modelWeirdDrums && page > 0) {
-        drawWeirdPage(index, contentPos, contentSize);
+        drawWeirdPanel(index, contentPos, contentSize);
         return;
     }
     if (blast(index) && page > 0) {
@@ -317,7 +300,7 @@ void DrumSynthView::drawProperties(int index, ImVec2 pos, ImVec2 size)
         drawTrackPage(index, contentPos, contentSize);
 }
 
-void DrumSynthView::knobRow(int index, const int* list, int count, float x0, float x1, float y0, float y1)
+void DrumSynthView::knobRow(int index, const int* list, int count, float x0, float x1, float y0, float y1, bool silver)
 {
     if (count <= 0) return;
     const float cell = (x1 - x0) / static_cast<float>(count);
@@ -331,7 +314,7 @@ void DrumSynthView::knobRow(int index, const int* list, int count, float x0, flo
         float t = target.normalized();
         ImGui::SetCursorScreenPos(ImVec2(x0 + cell * static_cast<float>(i) + (cell - kw) * 0.5f, ky));
         ImGui::PushID(list[i]);
-        if (widgets::knob("k", ImVec2(kw, kh), &t, S::info(list[i]).label, text, widgets::KnobStyle::dark, false))
+        if (widgets::knob("k", ImVec2(kw, kh), &t, S::info(list[i]).label, text, silver ? widgets::KnobStyle::silver : widgets::KnobStyle::dark, false))
             target.setNormalized(t);
         ImGui::PopID();
     }
@@ -401,54 +384,6 @@ void DrumSynthView::boxRow(int index, const ParamBox* boxes, int count, ImVec2 p
         ImGui::PopID();
         x += w + gap;
     }
-}
-
-void DrumSynthView::drawGeonkickPage(int index, int which, ImVec2 pos, ImVec2 size)
-{
-    const float gap = gapPx();
-    ImGui::PushID(100 + which);
-    if (which == 1) {   // the kick as a whole, and which layers sound
-        const float rowH = (size.y - gap) * 0.5f;
-        const ParamBox top[] = {{"KICK", gkKick, countOf(gkKick)}, {"FILTER", gkFilter, countOf(gkFilter)}};
-        const ParamBox bottom[] = {{"DISTORTION", gkDist, countOf(gkDist)}, {"HUMANIZE", gkHuman, countOf(gkHuman)},
-                                   {"LAYERS 1 2 3", gkLayers, countOf(gkLayers)}};
-        boxRow(index, top, 2, pos, ImVec2(size.x, rowH));
-        ImGui::PushID("b");
-        boxRow(index, bottom, 3, ImVec2(pos.x, pos.y + rowH + gap), ImVec2(size.x, rowH));
-        ImGui::PopID();
-        ImGui::PopID();
-        return;
-    }
-    // a layer: its three oscillators, a row each
-    const int layer = std::clamp(which - 2, 0, 2);
-    const float rowH = (size.y - 2.0f * gap) / 3.0f;
-    for (int k = 0; k < 3; ++k) {
-        const int osc = layer * 3 + k;
-        const int sound[] = {gkOsc(osc, 0), gkOsc(osc, 1), gkOsc(osc, 2), gkOsc(osc, 3), gkOsc(osc, 4), gkOsc(osc, 5), gkOsc(osc, 6)};
-        const int filter[] = {gkOsc(osc, 7), gkOsc(osc, 8), gkOsc(osc, 9), gkOsc(osc, 10)};
-        const int dist[] = {gkOsc(osc, 11), gkOsc(osc, 12)};
-        char title[16];
-        std::snprintf(title, sizeof title, "OSC %d", osc + 1);
-        const ParamBox row[] = {{title, sound, countOf(sound)}, {"FILTER", filter, countOf(filter)}, {"DIST", dist, countOf(dist)}};
-        ImGui::PushID(k);
-        boxRow(index, row, 3, ImVec2(pos.x, pos.y + static_cast<float>(k) * (rowH + gap)), ImVec2(size.x, rowH));
-        ImGui::PopID();
-    }
-    ImGui::PopID();
-}
-
-void DrumSynthView::drawWeirdPage(int index, ImVec2 pos, ImVec2 size)
-{
-    const float gap = gapPx();
-    const float rowH = (size.y - gap) * 0.5f;
-    const ParamBox top[] = {{"OSCILLATOR", wdOsc, countOf(wdOsc)}, {"PITCH", wdPitch, countOf(wdPitch)}};
-    const ParamBox bottom[] = {{"NOISE", wdNoise, countOf(wdNoise)}, {"OUT", wdOut, countOf(wdOut)}};
-    ImGui::PushID("weird");
-    boxRow(index, top, 2, pos, ImVec2(size.x, rowH));
-    ImGui::PushID("b");
-    boxRow(index, bottom, 2, ImVec2(pos.x, pos.y + rowH + gap), ImVec2(size.x, rowH));
-    ImGui::PopID();
-    ImGui::PopID();
 }
 
 void DrumSynthView::drawAttackPage(int index, int which, ImVec2 pos, ImVec2 size)
@@ -522,6 +457,14 @@ void DrumSynthView::drawAll(int index, ImVec2 pos, ImVec2 size)
     const float barH = rowH * 1.4f;
     modelBar(index, pos.x, pos.y + trackH + gap, size.x, barH);
     const float top = pos.y + trackH + gap + barH + gap;
+    if (model(index) == S::modelGeonkick) {
+        drawGeonkickPanel(index, ImVec2(pos.x, top), ImVec2(size.x, pos.y + size.y - top));
+        return;
+    }
+    if (model(index) == S::modelWeirdDrums) {
+        drawWeirdPanel(index, ImVec2(pos.x, top), ImVec2(size.x, pos.y + size.y - top));
+        return;
+    }
     const float boxH = (pos.y + size.y - top - gap) * 0.5f;
     // a row of boxes, each as wide as what it holds: knobs, an option column, a graph
     struct Box {

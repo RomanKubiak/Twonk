@@ -1,0 +1,313 @@
+/// @file DrumModelPanels.cpp
+/// @brief The panels of the DRUMSYNTH models that are cells of other people's synths, GEONKICK
+///        and WEIRD: each on one screen, laid out as the original's editor groups its controls,
+///        drawn with the insert effects' widgets (silver knobs, option buttons), and each section
+///        in a colour of its own: a function keeps its colour wherever it is (a filter is cyan,
+///        a distortion red), so a glance finds it.
+#include "DrumSynthView.hpp"
+
+#include "DrumSynth.hpp"
+#include "Parameters.hpp"
+#include "Theme.hpp"
+#include "Widgets.hpp"
+#include "Widgets/Knob.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+
+namespace {
+
+using S = DrumSynth;
+
+// the colours, by function
+const ImU32 kickColour = IM_COL32(240, 144, 42, 255);
+const ImU32 filterColour = IM_COL32(46, 196, 214, 255);
+const ImU32 distColour = IM_COL32(232, 71, 90, 255);
+const ImU32 humanColour = IM_COL32(160, 112, 224, 255);
+const ImU32 layerColour = IM_COL32(222, 196, 56, 255);
+const ImU32 oscColours[3] = {IM_COL32(74, 140, 240, 255), IM_COL32(60, 200, 140, 255), IM_COL32(224, 96, 176, 255)};
+
+// GEONKICK, by its place in cells/geonkick's order (Geonkick::Layout)
+constexpr int gk(int c) { return S::gkFirst + c; }
+constexpr int gkLayer(int layer, int k) { return gk(16 + layer * 4 + k); }
+constexpr int gkOsc(int osc, int k) { return gk(28 + osc * 16 + k); }
+
+// WEIRDDRUMS, by its place in cells/weirddrums' order (WeirdDrums::Control)
+constexpr int wd(int c) { return S::wdFirst + c; }
+
+template <std::size_t n>
+constexpr int countOf(const int (&)[n]) { return static_cast<int>(n); }
+
+float gapPx() { return Theme::px(8.0f); }
+
+ImU32 withAlpha(ImU32 colour, float alpha)
+{
+    return (colour & ~IM_COL32_A_MASK) | (static_cast<ImU32>(std::clamp(alpha, 0.0f, 1.0f) * 255.0f) << IM_COL32_A_SHIFT);
+}
+
+/// @brief A section's box: tinted in @p colour, its title on a strip of it. @return the room inside.
+ImVec4 section(ImVec2 pos, ImVec2 size, const char* title, ImU32 colour)
+{
+    ImDrawList* d = ImGui::GetWindowDrawList();
+    const float round = Theme::px(7.0f);
+    const float stripH = Theme::px(19.0f);
+    const ImVec2 end(pos.x + size.x, pos.y + size.y);
+    d->AddRectFilled(pos, end, withAlpha(colour, 0.10f), round);
+    d->AddRectFilled(pos, ImVec2(end.x, pos.y + stripH), withAlpha(colour, 0.85f), round, ImDrawFlags_RoundCornersTop);
+    d->AddRect(pos, end, withAlpha(colour, 0.65f), round, Theme::px(1.5f));
+    widgets::textLeft(ImVec2(pos.x + Theme::px(9.0f), pos.y), ImVec2(end.x - Theme::px(6.0f), pos.y + stripH), title, Theme::px(12.0f),
+                      IM_COL32(16, 16, 18, 255));
+    const float pad = Theme::px(8.0f);
+    return ImVec4(pos.x + pad, pos.y + stripH + Theme::px(4.0f), end.x - pad, end.y - Theme::px(6.0f));
+}
+
+/// @brief Whether option parameter @p target is an OFF/ON switch.
+bool isToggle(Parameter& target)
+{
+    return target.options().size() == 2 && target.options()[0] == "OFF";
+}
+
+}  // namespace
+
+float DrumSynthView::buttonGrid(int index, const int* list, int count, int columns, float width, const ImVec4& in)
+{
+    struct Item {
+        int param;
+        int option;   ///< -1: the toggle
+    };
+    Item items[16];
+    int n = 0;
+    for (int k = 0; k < count; ++k) {
+        Parameter& target = sound(index, list[k]);
+        if (isToggle(target)) {
+            if (n < 16) items[n++] = {list[k], -1};
+            continue;
+        }
+        for (int o = 0; o < static_cast<int>(target.options().size()) && n < 16; ++o) items[n++] = {list[k], o};
+    }
+    if (n == 0) return in.x;
+    const int rows = (n + columns - 1) / columns;
+    const float gap = Theme::px(4.0f);
+    const float buttonW = (width - static_cast<float>(columns - 1) * gap) / static_cast<float>(columns);
+    const float buttonH = std::min(Theme::px(40.0f), (in.w - in.y - static_cast<float>(rows - 1) * gap) / static_cast<float>(rows));
+    const float y0 = in.y + (in.w - in.y - (static_cast<float>(rows) * (buttonH + gap) - gap)) * 0.5f;
+    for (int i = 0; i < n; ++i) {
+        Parameter& target = sound(index, items[i].param);
+        const bool toggle = items[i].option < 0;
+        const char* label = toggle ? "ON" : target.options()[static_cast<std::size_t>(items[i].option)].c_str();
+        const bool lit = toggle ? target.intValue() != 0 : target.intValue() == items[i].option;
+        ImGui::SetCursorScreenPos(ImVec2(in.x + static_cast<float>(i % columns) * (buttonW + gap), y0 + static_cast<float>(i / columns) * (buttonH + gap)));
+        ImGui::PushID(items[i].param);
+        ImGui::PushID(items[i].option);
+        if (widgets::button("b", label, ImVec2(buttonW, buttonH), lit))
+            target.set(toggle ? (lit ? 0.0f : 1.0f) : static_cast<float>(items[i].option));
+        ImGui::PopID();
+        ImGui::PopID();
+    }
+    return in.x + width;
+}
+
+void DrumSynthView::sectionRow(int index, const Section* sections, int count, ImVec2 pos, ImVec2 size)
+{
+    const float gap = gapPx();
+    // a graph gives up most of its room on a small screen: the knobs need it more
+    const float graphShare = size.x < Theme::px(1200.0f) ? 0.4f : 1.0f;
+    const auto units = [graphShare](const Section& s) { return static_cast<float>(s.knobCount) + (s.buttonW + s.graphW * graphShare) / 100.0f; };
+    float total = 0.0f;
+    for (int i = 0; i < count; ++i) total += units(sections[i]);
+    const float unit = (size.x - gap * static_cast<float>(count - 1)) / std::max(total, 0.1f);
+    float x = pos.x;
+    for (int i = 0; i < count; ++i) {
+        const Section& s = sections[i];
+        const float w = unit * units(s);
+        const Theme::AccentScope accent(s.colour);
+        const ImVec4 in = section(ImVec2(x, pos.y), ImVec2(w, size.y), s.title, s.colour);
+        ImGui::PushID(i);
+        float kx = in.x;
+        if (s.buttonCount > 0) kx = buttonGrid(index, s.buttons, s.buttonCount, s.columns, std::min(Theme::px(s.buttonW), in.z - in.x), in) + gap;
+        if (s.graph >= 0) {
+            const float gw = std::min(unit * s.graphW * graphShare / 100.0f, in.z - kx);
+            drawWeirdGraph(index, s.graph, ImVec2(kx, in.y), ImVec2(kx + gw - gap, in.w));
+            kx += gw;
+        }
+        knobRow(index, s.knobs, s.knobCount, kx, in.z, in.y, in.w, true);
+        ImGui::PopID();
+        x += w + gap;
+    }
+}
+
+void DrumSynthView::geonkickLayers(int index, ImVec2 pos, ImVec2 size)
+{
+    const float gap = gapPx();
+    const Theme::AccentScope accent(layerColour);
+    const ImVec4 in = section(pos, size, "LAYERS", layerColour);
+    const float colW = (in.z - in.x - 2.0f * gap) / 3.0f;
+    for (int l = 0; l < 3; ++l) {
+        const float x = in.x + static_cast<float>(l) * (colW + gap);
+        const float buttonsW = colW * 0.48f;
+        const float buttonH = std::min(Theme::px(40.0f), (in.w - in.y - Theme::px(4.0f)) * 0.5f);
+        ImGui::PushID(l);
+        char name[16];
+        std::snprintf(name, sizeof name, "LAYER %d", l + 1);
+        ImGui::SetCursorScreenPos(ImVec2(x, in.y + (in.w - in.y) * 0.5f - buttonH - Theme::px(2.0f)));
+        if (widgets::button("show", name, ImVec2(buttonsW, buttonH), gkLayerShown == l))
+            gkLayerShown = l;
+        Parameter& on = sound(index, gkLayer(l, 0));
+        ImGui::SetCursorScreenPos(ImVec2(x, in.y + (in.w - in.y) * 0.5f + Theme::px(2.0f)));
+        if (widgets::button("on", "ON", ImVec2(buttonsW, buttonH), on.intValue() != 0))
+            on.set(on.intValue() != 0 ? 0.0f : 1.0f);
+        const int amp[] = {gkLayer(l, 1)};
+        knobRow(index, amp, 1, x + buttonsW + Theme::px(4.0f), x + colW, in.y, in.w, true);
+        ImGui::PopID();
+    }
+}
+
+void DrumSynthView::drawGeonkickPanel(int index, ImVec2 pos, ImVec2 size, int part)
+{
+    const float gap = gapPx();
+    ImGui::PushID("geonkick");
+    // the kick as a whole: geonkick's "General" controls
+    static const int play[] = {gk(11)};
+    static const int kick[] = {gk(0), gk(1), gk(2)};
+    static const int filterButtons[] = {gk(3), gk(4)};
+    static const int filterKnobs[] = {gk(5), gk(6)};
+    static const int distButtons[] = {gk(7)};
+    static const int distKnobs[] = {gk(8), gk(9), gk(10)};
+    static const int human[] = {gk(12), gk(13)};
+    const Section general[] = {
+        {"KICK", kickColour, play, 1, 1, 96.0f, kick, countOf(kick)},
+        {"FILTER", filterColour, filterButtons, 2, 2, 110.0f, filterKnobs, countOf(filterKnobs)},
+        {"DISTORTION", distColour, distButtons, 1, 1, 60.0f, distKnobs, countOf(distKnobs)},
+        {"HUMANIZE", humanColour, nullptr, 0, 1, 0.0f, human, countOf(human)},
+    };
+    // oscillator k of the layer shown: its wave, its sound, its own filter and distortion
+    const int layer = std::clamp(gkLayerShown, 0, 2);
+    const auto oscillator = [&](int k, ImVec2 at, ImVec2 room, bool stacked) {
+        const int osc = layer * 3 + k;
+        const int wave[] = {gkOsc(osc, 0), gkOsc(osc, 1)};
+        const int sound[] = {gkOsc(osc, 2), gkOsc(osc, 3), gkOsc(osc, 4), gkOsc(osc, 5), gkOsc(osc, 6)};
+        const int oscFilterButtons[] = {gkOsc(osc, 7), gkOsc(osc, 8)};
+        const int oscFilterKnobs[] = {gkOsc(osc, 9), gkOsc(osc, 10)};
+        const int oscDistButtons[] = {gkOsc(osc, 11)};
+        const int oscDistKnobs[] = {gkOsc(osc, 12)};
+        char title[32];
+        std::snprintf(title, sizeof title, "LAYER %d  OSCILLATOR %d", layer + 1, k + 1);
+        const Section row[] = {
+            {title, oscColours[k], wave, 2, 4, 260.0f, sound, countOf(sound)},
+            {"FILTER", filterColour, oscFilterButtons, 2, 2, 110.0f, oscFilterKnobs, countOf(oscFilterKnobs)},
+            {"DISTORTION", distColour, oscDistButtons, 1, 1, 60.0f, oscDistKnobs, countOf(oscDistKnobs)},
+        };
+        ImGui::PushID(osc);
+        if (stacked) {   // a page of its own: the sound above, the filter and distortion under it
+            const float h = (room.y - gap) * 0.5f;
+            sectionRow(index, row, 1, at, ImVec2(room.x, h));
+            sectionRow(index, row + 1, 2, ImVec2(at.x, at.y + h + gap), ImVec2(room.x, h));
+        } else {
+            sectionRow(index, row, 3, at, room);
+        }
+        ImGui::PopID();
+    };
+    if (part == 0) {   // a page: the kick, then humanize and the layers
+        const float h = (size.y - gap) * 0.5f;
+        sectionRow(index, general, 3, pos, ImVec2(size.x, h));
+        ImGui::PushID("b");
+        sectionRow(index, general + 3, 1, ImVec2(pos.x, pos.y + h + gap), ImVec2(size.x * 0.3f, h));
+        geonkickLayers(index, ImVec2(pos.x + size.x * 0.3f + gap, pos.y + h + gap), ImVec2(size.x * 0.7f - gap, h));
+        ImGui::PopID();
+    } else if (part > 0) {
+        oscillator(std::min(part, 3) - 1, pos, size, true);
+    } else {
+        // all of it: the kick and the layers across the top, the layer's oscillators a row each
+        const float topH = std::min(Theme::px(150.0f), (size.y - 3.0f * gap) * 0.3f);
+        const float layersW = size.x * 0.27f;
+        sectionRow(index, general, 4, pos, ImVec2(size.x - layersW - gap, topH));
+        geonkickLayers(index, ImVec2(pos.x + size.x - layersW, pos.y), ImVec2(layersW, topH));
+        const float oscTop = pos.y + topH + gap;
+        const float rowH = (pos.y + size.y - oscTop - 2.0f * gap) / 3.0f;
+        for (int k = 0; k < 3; ++k)
+            oscillator(k, ImVec2(pos.x, oscTop + static_cast<float>(k) * (rowH + gap)), ImVec2(size.x, rowH), false);
+    }
+    ImGui::PopID();
+}
+
+void DrumSynthView::drawWeirdPanel(int index, ImVec2 pos, ImVec2 size)
+{
+    // WeirdDrums' editor: the oscillator with its pitch envelope and LFO, the noise with its
+    // filter and envelope, and the mix of the two
+    const float gap = gapPx();
+    const float rowH = (size.y - gap) * 0.5f;
+    static const int oscWave[] = {wd(3)};
+    static const int osc[] = {wd(2), wd(0), wd(1)};
+    static const int pitch[] = {wd(4), wd(5)};
+    static const int lfo[] = {wd(6), wd(7)};
+    static const int noiseType[] = {wd(8)};
+    static const int noise[] = {wd(9), wd(10), wd(11), wd(12)};
+    static const int out[] = {wd(13), wd(14), wd(15)};
+    const Section top[] = {
+        {"OSCILLATOR", oscColours[0], oscWave, 1, 1, 90.0f, osc, countOf(osc), 0, 380.0f},
+        {"PITCH ENVELOPE", humanColour, nullptr, 0, 1, 0.0f, pitch, countOf(pitch)},
+        {"LFO", layerColour, nullptr, 0, 1, 0.0f, lfo, countOf(lfo)},
+    };
+    const Section bottom[] = {
+        {"NOISE", filterColour, noiseType, 1, 1, 90.0f, noise, countOf(noise), 1, 380.0f},
+        {"OUTPUT", kickColour, nullptr, 0, 1, 0.0f, out, countOf(out)},
+    };
+    ImGui::PushID("weird");
+    sectionRow(index, top, 3, pos, ImVec2(size.x, rowH));
+    ImGui::PushID("b");
+    sectionRow(index, bottom, 2, ImVec2(pos.x, pos.y + rowH + gap), ImVec2(size.x, rowH));
+    ImGui::PopID();
+    ImGui::PopID();
+}
+
+void DrumSynthView::drawWeirdGraph(int index, int which, ImVec2 p0, ImVec2 p1)
+{
+    // the cell's envelopes (WeirdDrums::Envelope): from a floor of 1e-4 up to 1 and back, each
+    // stretch exponential; the pitch sweeps from FREQ + 1 kHz x P ENV down to FREQ in P RATE
+    const auto physical = [&](int c) { return S::physical(wd(c), sound(index, wd(c)).value()); };
+    const float oscA = std::max(physical(0), 0.0001f), oscD = std::max(physical(1), 0.0001f);
+    const float noiseA = std::max(physical(11), 0.0001f), noiseD = std::max(physical(12), 0.0001f);
+    const float rate = std::max(physical(5), 0.001f);
+    const float amount = std::clamp(sound(index, wd(4)).value(), 0.0f, 1.0f);
+    const float freq = std::max(physical(2), 20.0f);
+    const float total = std::max(oscA + oscD, noiseA + noiseD);
+    const auto level = [](float t, float a, float d) {
+        constexpr float floorDb = -9.21034f;   // ln(1e-4)
+        if (t < a) return std::exp(floorDb * (1.0f - t / a));
+        if (t < a + d) return std::exp(floorDb * (t - a) / d);
+        return 0.0f;
+    };
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    dl->AddRectFilled(p0, p1, IM_COL32(0, 0, 0, 70), Theme::px(5.0f));
+    const float inset = Theme::px(8.0f);
+    const ImVec2 g0(p0.x + inset, p0.y + inset + Theme::px(14.0f)), g1(p1.x - inset, p1.y - inset);
+    dl->AddLine(ImVec2(g0.x, g1.y), ImVec2(g1.x, g1.y), IM_COL32(255, 255, 255, 60), 1.0f);
+    constexpr int steps = 120;
+    const auto plot = [&](auto value, ImU32 colour, bool fill) {
+        ImVec2 points[steps + 1];
+        for (int i = 0; i <= steps; ++i) {
+            const float t = total * static_cast<float>(i) / steps;
+            points[i] = ImVec2(g0.x + (g1.x - g0.x) * static_cast<float>(i) / steps, g1.y - (g1.y - g0.y) * std::clamp(value(t), 0.0f, 1.0f));
+        }
+        if (fill)
+            for (int i = 0; i < steps; ++i)
+                dl->AddQuadFilled(points[i], points[i + 1], ImVec2(points[i + 1].x, g1.y), ImVec2(points[i].x, g1.y), withAlpha(colour, 0.2f));
+        dl->AddPolyline(points, steps + 1, colour, Theme::px(2.0f));
+    };
+    char text[64];
+    if (which == 0) {
+        plot([&](float t) { return level(t, oscA, oscD); }, oscColours[0], true);
+        // the pitch, on a scale up to where the sweep starts
+        const float top = freq + 1000.0f * amount;
+        if (amount > 0.0f)
+            plot([&](float t) { return (freq + (top - freq) * level(t, rate, rate)) / top; }, humanColour, false);
+        std::snprintf(text, sizeof text, "LEVEL %.0f ms   PITCH %.0f > %.0f Hz", static_cast<double>(oscA + oscD) * 1000.0,
+                      static_cast<double>(top), static_cast<double>(freq));
+    } else {
+        plot([&](float t) { return level(t, noiseA, noiseD); }, filterColour, true);
+        std::snprintf(text, sizeof text, "NOISE %.0f ms", static_cast<double>(noiseA + noiseD) * 1000.0);
+    }
+    widgets::textLeft(ImVec2(p0.x + inset, p0.y + Theme::px(3.0f)), ImVec2(p1.x - inset, p0.y + Theme::px(20.0f)), text, Theme::px(11.0f),
+                      IM_COL32(230, 230, 230, 200));
+}

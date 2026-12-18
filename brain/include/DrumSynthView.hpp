@@ -11,8 +11,10 @@ class Parameter;
 /// The grid, gestures and step menu are the sampler's. A track's properties are split into pages
 /// so that every control stays large enough for a finger without scrolling. The pages follow the
 /// track's MODEL: ATTACK's (the RackAttack's) oscillators, mixer, filter, envelopes and LFOs,
-/// BLAST's operator, second operator and effects, GEONKICK's kick and its three layers of three
-/// oscillators, or WEIRDDRUMS' one page.
+/// BLAST's operator, second operator and effects, GEONKICK's kick and layers and its three
+/// oscillators, or WEIRDDRUMS' one page. On the big display everything is one view; GEONKICK
+/// and WEIRD have panels of their own there and on their pages (DrumModelPanels.cpp): silver
+/// knobs and option buttons as the insert effects' cells have, a colour to each section.
 class DrumSynthView : public SequencerView {
 public:
     /// @brief Construct over the sequencer and parameters (not owned).
@@ -66,10 +68,36 @@ private:
     bool blast(int index) const;
     /// @brief The model track @p index plays (DrumSynth::Model).
     int model(int index) const;
-    /// @brief GEONKICK page @p page (1: the kick and its layers, 2..4: a layer's oscillators).
-    void drawGeonkickPage(int index, int page, ImVec2 pos, ImVec2 size);
-    /// @brief WEIRDDRUMS' page: oscillator, pitch, noise, output.
-    void drawWeirdPage(int index, ImVec2 pos, ImVec2 size);
+    /// @brief GEONKICK's panel, all on one screen: the kick, its filter, distortion and humanize,
+    ///        the three layers, and the oscillators of the layer chosen (DrumModelPanels.cpp).
+    ///        @p part: -1 all of it (the big display), 0 the kick and layers, 1..3 one oscillator of
+    ///        the layer shown (pages, on a smaller screen).
+    void drawGeonkickPanel(int index, ImVec2 pos, ImVec2 size, int part = -1);
+    /// @brief GEONKICK's LAYERS section: a button each to show its oscillators, ON, AMP.
+    void geonkickLayers(int index, ImVec2 pos, ImVec2 size);
+    /// @brief WEIRDDRUMS' panel, all on one screen: oscillator, pitch, LFO, noise, output.
+    void drawWeirdPanel(int index, ImVec2 pos, ImVec2 size);
+    /// @brief A section of a model panel: what it holds, in the colour that marks it.
+    struct Section {
+        const char* title;
+        ImU32 colour;
+        const int* buttons;   ///< option parameters, as buttons: a toggle (OFF/ON) as one ON button
+        int buttonCount;
+        int columns;          ///< of the buttons
+        float buttonW;        ///< the buttons' width, in unscaled pixels (0: none)
+        const int* knobs;
+        int knobCount;
+        int graph = -1;        ///< WEIRD's envelope graph drawn before the knobs (0 oscillator, 1 noise), -1 none
+        float graphW = 0.0f;   ///< its width, in unscaled pixels
+    };
+    /// @brief WEIRD's envelopes over time in @p p0 .. @p p1: @p which 0 the oscillator's level and
+    ///        pitch sweep, 1 the noise's level; both on the time scale of the longer.
+    void drawWeirdGraph(int index, int which, ImVec2 p0, ImVec2 p1);
+    /// @brief A row of sections across @p pos .. @p size, each as wide as what it holds.
+    void sectionRow(int index, const Section* sections, int count, ImVec2 pos, ImVec2 size);
+    /// @brief The option parameters @p list as a grid of buttons in @p in, @p width wide. @return their right edge.
+    float buttonGrid(int index, const int* list, int count, int columns, float width, const ImVec4& in);
+    int gkLayerShown = 0;   ///< GEONKICK: the layer whose oscillators the panel shows
     /// @brief The top of the instrument: the MODEL choice and the model's preset button, in one row.
     void modelBar(int index, float x, float y, float width, float height);
     /// @brief The preset track @p index was last set from: its index in the whole table.
@@ -80,7 +108,8 @@ private:
     ///        enough (the big display) for the pages to be one view.
     void drawAll(int index, ImVec2 pos, ImVec2 size);
     /// @brief Knobs for @p list, spread across @p x0 .. @p x1, centred between @p y0 and @p y1.
-    void knobRow(int index, const int* list, int count, float x0, float x1, float y0, float y1);
+    ///        Silver knobs (the insert effects' cells') when @p silver, else dark.
+    void knobRow(int index, const int* list, int count, float x0, float x1, float y0, float y1, bool silver = false);
     /// @brief ATTACK envelope @p which (0, 1) over time in @p p0 .. @p p1: attack, decay to the
     ///        sustain in its shape, a held stretch, release.
     void drawEnvelope(int index, int which, ImVec2 p0, ImVec2 p1);
