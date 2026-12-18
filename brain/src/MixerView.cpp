@@ -428,6 +428,10 @@ void MixerView::draw(ImVec2 pos, ImVec2 size)
         drawPresets(pos, size);
     if (groupPage >= 0)
         drawGroupPage(pos, size);
+    if (fxTarget < 0 || (!devicePage.empty() && (!externals || !externals->find(devicePage))))
+        devicePage.clear();
+    if (!devicePage.empty())
+        drawDevices(pos, size);
 }
 
 void MixerView::drawGroupPage(ImVec2 pos, ImVec2 size)
@@ -1742,7 +1746,8 @@ void MixerView::drawInsert(const std::string& owner, int insert, ImVec2 pos, ImV
         return;
     char name[24];
     std::snprintf(name, sizeof name, "INSERT %d", insert + 1);
-    const ImVec4 in = widgets::groupBox(pos, size, name);
+    const ExternalDevices::Device* device = externals && type->intValue() == fx::external ? externals->deviceIn(p) : nullptr;
+    const ImVec4 in = widgets::groupBox(pos, size, device ? (std::string(name) + "  -  " + device->name).c_str() : name);
     const float gap = Theme::px(6.0f);
     ImGui::PushID(insert);
 
@@ -1753,12 +1758,23 @@ void MixerView::drawInsert(const std::string& owner, int insert, ImVec2 pos, ImV
     const float leftW = Theme::px(176.0f);
     const float choiceH = Theme::px(44.0f);
     ImGui::SetCursorScreenPos(ImVec2(in.x, in.y));
-    int chosen = type->intValue();
+    // the types, then the effects on the desk by name (not for the input, which cannot have one)
+    static const std::vector<ExternalDevices::Device> nothing;
+    const std::vector<ExternalDevices::Device>& devices = externals && owner != "input" ? externals->devices().list() : nothing;
+    const auto shownAs = [&] { return device ? fx::typeCount + static_cast<int>(device - devices.data()) : type->intValue(); };
+    int chosen = shownAs();
     char title[48];
     std::snprintf(title, sizeof title, "%s  ->  EFFECT", name);
-    if (widgets::choice("type", title, chosen, fx::typeCount, [](int t) { return std::string(fx::typeInfo(t).name); },
-                        ImVec2(leftW, choiceH)) && chosen != type->intValue()) {
-        type->set(static_cast<float>(chosen));   // its cell starts from its own defaults
+    if (widgets::choice("type", title, chosen, fx::typeCount + static_cast<int>(devices.size()),
+                        [&devices](int t) { return t < fx::typeCount ? std::string(fx::typeInfo(t).name) : devices[static_cast<std::size_t>(t - fx::typeCount)].name; },
+                        ImVec2(leftW, choiceH)) && chosen != shownAs()) {
+        if (chosen >= fx::typeCount) {
+            externals->insert(p, devices[static_cast<std::size_t>(chosen - fx::typeCount)].id);
+        } else if (device && chosen == fx::external) {   // the same settings, as no device's
+            if (Parameter* d = params.find(p + ".ext.device")) d->set(0.0f);
+        } else {
+            type->set(static_cast<float>(chosen));   // its cell starts from its own defaults
+        }
     }
 
     // the order: up runs it earlier in the chain, down later
@@ -1865,7 +1881,8 @@ void MixerView::drawExternal(const std::string& prefix, ImVec2 pos, ImVec2 size)
     // the round trip, under the way
     const float tripY = pos.y + Theme::px(18.0f) + rowH + Theme::px(30.0f);
     const float tripH = std::min(rowH, bottom - tripY);
-    const float buttonW = std::min(Theme::px(190.0f), (wayW - gap) * 0.36f);
+    const float buttonW = std::min(Theme::px(220.0f), (wayW - 2.0f * gap) / 3.0f);
+    const bool brief = buttonW < Theme::px(150.0f);   // no room for the long names
     const bool drums = prefix.rfind("track.", 0) == 0 && Sequencer::kindOf(std::atoi(prefix.c_str() + 6)) != Sequencer::Kind::midi;
     if (tripH > Theme::px(20.0f)) {
         ImGui::SetCursorScreenPos(ImVec2(pos.x, tripY));
@@ -1873,7 +1890,16 @@ void MixerView::drawExternal(const std::string& prefix, ImVec2 pos, ImVec2 size)
         if (drums) {
             const bool early = V(external::early).boolValue();
             ImGui::SetCursorScreenPos(ImVec2(pos.x + buttonW + gap, tripY));
-            if (widgets::button("early", "PLAY STEPS EARLY", ImVec2(buttonW, tripH), early)) V(external::early).set(early ? 0.0f : 1.0f);
+            if (widgets::button("early", brief ? "EARLY" : "PLAY STEPS EARLY", ImVec2(buttonW, tripH), early)) V(external::early).set(early ? 0.0f : 1.0f);
+        }
+        const ExternalDevices::Device* device = externals->deviceIn(prefix);
+        const bool changed = device && !ExternalDevices::same(*device, ExternalInserts::valuesOf(*item));
+        ImGui::SetCursorScreenPos(ImVec2(pos.x + (drums ? 2.0f : 1.0f) * (buttonW + gap), tripY));
+        if (widgets::button("devices", !device ? (brief ? "SAVE AS" : "NAME AND SAVE") : changed ? (brief ? "CHANGED" : "DEVICE: CHANGED") : "DEVICE", ImVec2(buttonW, tripH), changed)) {
+            devicePage = prefix;
+            deviceName = device ? device->name : "";
+            deviceSaid.clear();
+            deviceShift = deviceName.empty();
         }
     }
 
@@ -1921,11 +1947,140 @@ void MixerView::drawExternal(const std::string& prefix, ImVec2 pos, ImVec2 size)
     else if (!backMixer && back.right >= engine.inputChannels()) note = "THE INTERFACE HAS " + std::to_string(engine.inputChannels()) + " INPUTS: NOTHING COMES BACK";
     else if ((main && masterOn(main->intValue())) || (onPhones && onPhones->boolValue() && masterOn(0)))
         note = std::string(ChannelMixer::outName(send)) + " ALSO CARRIES THE MASTER: CHOOSE ANOTHER, OR MOVE THE MASTER ON THE ROUTING PAGE";
-    else if (!clash.empty()) note = "SHARES AN OUTPUT OR INPUT WITH " + clash;
+    else if (!clash.empty()) {
+        const ExternalDevices::Device* other = externals->deviceIn(clash);
+        note = "SHARES AN OUTPUT OR INPUT WITH " + (other ? other->name + " (" + clash + ")" : clash);
+    }
     else if (item->measuring || !item->said.empty()) note = item->said, bad = item->said.find("ROUND TRIP") == std::string::npos && !item->measuring;
     else if (V(external::latency).value() <= 0.0f) note = "PRESS MEASURE WITH THE EFFECT CONNECTED: A CLICK GOES OUT AND IS TIMED", bad = false;
     else note = "KEEP THE RETURN'S OWN STRIP DOWN IN THE MIXER, OR IT IS HEARD TWICE", bad = false;
     widgets::textLeft(ImVec2(pos.x, pos.y + size.y - noteH), ImVec2(pos.x + size.x, pos.y + size.y), note.c_str(), Theme::px(13.0f), bad ? warn : label);
+}
+
+void MixerView::drawDevices(ImVec2 pos, ImVec2 size)
+{
+    const ExternalInserts::Item* item = externals->find(devicePage);
+    ExternalDevices& library = externals->devices();
+    const ExternalDevices::Device* mine = externals->deviceIn(devicePage);
+    ImGui::SetCursorScreenPos(pos);
+    ImGui::BeginChild("devices", size, ImGuiChildFlags_None, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoBackground);
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    draw->AddRectFilled(pos, ImVec2(pos.x + size.x, pos.y + size.y), Theme::background());
+    const float pad = Theme::px(10.0f), gap = Theme::px(6.0f), headH = Theme::px(40.0f);
+    widgets::textLeft(ImVec2(pos.x + pad, pos.y + pad), ImVec2(pos.x + size.x * 0.4f, pos.y + pad + headH), "EFFECTS ON THE DESK", Theme::px(16.0f), Theme::ink(Theme::textAlpha));
+    const float closeW = Theme::px(110.0f);
+    ImGui::SetCursorScreenPos(ImVec2(pos.x + size.x - pad - closeW, pos.y + pad));
+    if (widgets::button("dclose", "CLOSE", ImVec2(closeW, headH))) devicePage.clear();
+    const float top = pos.y + pad + headH + gap;
+    const float bottom = pos.y + size.y - pad;
+    const bool low = bottom - top < Theme::px(480.0f);   // a short screen: the buttons beside the name, the keys get the height
+    const auto slotText = [&](const ExternalDevices::Values& v) {
+        const int send = static_cast<int>(std::lround(v[external::sendTo])), back = static_cast<int>(std::lround(v[external::backFrom]));
+        return std::string(send == 0 ? "OFF" : ChannelMixer::outName(send)) + "  >  " + external::backName(back);
+    };
+
+    // the library: a tap puts one in the slot
+    const float listW = size.x * 0.4f, rowH = Theme::px(44.0f);
+    ImGui::SetCursorScreenPos(ImVec2(pos.x + pad, top));
+    {
+        const widgets::ScrollStyle scroll;
+        const ImVec2 listSize(listW, bottom - top - rowH - gap);
+        ImGui::BeginChild("dlist", listSize, ImGuiChildFlags_None, ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_AlwaysVerticalScrollbar);
+        const ImVec2 origin = ImGui::GetCursorScreenPos();
+        const float w = listW - scroll.width - gap;
+        if (library.list().empty())
+            widgets::textLeft(origin, ImVec2(origin.x + w, origin.y + rowH), "NONE YET: TYPE A NAME FOR THIS SLOT'S SETTINGS AND SAVE", Theme::px(12.0f), Theme::ink(Theme::labelAlpha));
+        float y = origin.y;
+        int picked = 0;
+        for (const ExternalDevices::Device& d : library.list()) {
+            ImGui::PushID(d.id);
+            ImGui::SetCursorScreenPos(ImVec2(origin.x, y));
+            if (widgets::button("pick", d.name.c_str(), ImVec2(w * 0.62f, rowH), mine && mine->id == d.id)) picked = d.id;
+            widgets::textLeft(ImVec2(origin.x + w * 0.62f + pad, y), ImVec2(origin.x + w, y + rowH), slotText(d.values).c_str(), Theme::px(12.0f), Theme::ink(Theme::labelAlpha));
+            ImGui::PopID();
+            y += rowH + gap;
+        }
+        ImGui::SetCursorScreenPos(ImVec2(origin.x, y));
+        ImGui::Dummy(ImVec2(w, 1.0f));
+        ImGui::EndChild();
+        if (picked != 0) {
+            externals->insert(devicePage, picked);
+            deviceName = library.find(picked)->name;
+            deviceShift = false;
+            deviceSaid = deviceName + " IS IN THE SLOT";
+        }
+    }
+    mine = externals->deviceIn(devicePage);
+    ImGui::SetCursorScreenPos(ImVec2(pos.x + pad, bottom - rowH));
+    if (widgets::button("ddelete", mine ? ("DELETE " + mine->name).c_str() : "DELETE", ImVec2(listW, rowH), false, !mine) && mine) {
+        deviceSaid = mine->name + " IS DELETED; THE SLOT KEEPS ITS SETTINGS";
+        library.remove(mine->id);
+        mine = nullptr;
+    }
+
+    // the name, and what to do with it
+    const float kx = pos.x + pad + listW + Theme::px(20.0f);
+    const float kw = pos.x + size.x - pad - kx;
+    const float fieldH = Theme::px(48.0f);
+    const float nameW = low ? kw * 0.54f : kw;
+    draw->AddRectFilled(ImVec2(kx, top), ImVec2(kx + nameW, top + fieldH), Theme::ink(Theme::idleAlpha), Theme::px(7.0f));
+    draw->AddRect(ImVec2(kx, top), ImVec2(kx + nameW, top + fieldH), Theme::ink(Theme::outlineAlpha), Theme::px(7.0f), Theme::px(2.0f));
+    widgets::textLeft(ImVec2(kx + Theme::px(12.0f), top), ImVec2(kx + nameW, top + fieldH), (deviceName + "_").c_str(), Theme::px(low ? 16.0f : 20.0f), Theme::ink(Theme::textAlpha));
+    const std::string typed = ExternalDevices::tidy(deviceName);
+    const ExternalDevices::Device* named = library.find(typed);
+    const float bx = low ? kx + nameW + gap : kx, half = (kx + kw - bx - gap) * 0.5f, buttonH = low ? fieldH : rowH;
+    float y = low ? top : top + fieldH + gap;
+    ImGui::SetCursorScreenPos(ImVec2(bx, y));
+    if (widgets::button("dsave", named ? "SAVE OVER" : low ? "SAVE" : "SAVE AS NEW", ImVec2(half, buttonH), !typed.empty(), typed.empty())) {
+        const int id = library.save(typed, ExternalInserts::valuesOf(*item));
+        if (id != 0) item->values[external::device]->set(static_cast<float>(id));
+        deviceSaid = id != 0 ? typed + " IS SAVED: IT IS IN EVERY INSERT'S LIST OF EFFECTS" : "THE LIBRARY IS FULL";
+    }
+    mine = externals->deviceIn(devicePage);
+    named = library.find(typed);
+    const bool canRename = mine && !typed.empty() && typed != mine->name && (!named || named->id == mine->id);
+    ImGui::SetCursorScreenPos(ImVec2(bx + half + gap, y));
+    if (widgets::button("drename", "RENAME", ImVec2(half, buttonH), false, !canRename) && canRename)
+        deviceSaid = library.rename(mine->id, typed) ? "RENAMED TO " + typed : "THAT NAME IS TAKEN";
+    y += buttonH + gap;
+    const std::string line = deviceSaid.empty() ? "THIS SLOT:  " + slotText(ExternalInserts::valuesOf(*item)) : deviceSaid;
+    const float lineY = low ? pos.y + pad + headH * 0.5f - Theme::px(12.0f) : y;   // beside CLOSE when low
+    widgets::textLeft(ImVec2(kx, lineY), ImVec2(low ? pos.x + size.x - pad - closeW - gap : kx + kw, lineY + Theme::px(24.0f)), line.c_str(), Theme::px(13.0f), Theme::ink(Theme::labelAlpha));
+    if (!low) y += Theme::px(24.0f) + gap;
+
+    // the keys; a word starts with a capital unless SHIFT says otherwise
+    static constexpr const char* rows[] = {"1234567890", "qwertyuiop", "asdfghjkl-", "zxcvbnm./+"};
+    const float keyW = (kw - 9.0f * gap) / 10.0f;
+    const float keyH = std::min(Theme::px(64.0f), (bottom - y - 4.0f * gap) / 5.0f);
+    const auto put = [&](char c) {
+        if (deviceName.size() >= ExternalDevices::longestName) return;
+        deviceName += c;
+        deviceShift = c == ' ';
+        deviceSaid.clear();
+    };
+    for (int r = 0; r < 4; ++r)
+        for (int c = 0; rows[r][c]; ++c) {
+            const char key = deviceShift ? static_cast<char>(std::toupper(static_cast<unsigned char>(rows[r][c]))) : rows[r][c];
+            const char label[2] = {key, '\0'};
+            ImGui::SetCursorScreenPos(ImVec2(kx + static_cast<float>(c) * (keyW + gap), y + static_cast<float>(r) * (keyH + gap)));
+            ImGui::PushID(r * 16 + c);
+            if (widgets::button("dk", label, ImVec2(keyW, keyH))) put(key);
+            ImGui::PopID();
+        }
+    const float ly = y + 4.0f * (keyH + gap);
+    const auto wide = [&](const char* id, const char* label, float from, float keys, bool lit) {
+        ImGui::SetCursorScreenPos(ImVec2(kx + from * (keyW + gap), ly));
+        return widgets::button(id, label, ImVec2(keys * (keyW + gap) - gap, keyH), lit);
+    };
+    if (wide("dshift", "SHIFT", 0, 2, deviceShift)) deviceShift = !deviceShift;
+    if (wide("dspace", "SPACE", 2, 4, false) && !deviceName.empty()) put(' ');
+    if (wide("ddel", "DEL", 6, 2, false) && !deviceName.empty()) {
+        deviceName.pop_back();
+        deviceShift = deviceName.empty() || deviceName.back() == ' ';
+        deviceSaid.clear();
+    }
+    if (wide("dclear", "CLEAR", 8, 2, false)) deviceName.clear(), deviceShift = true, deviceSaid.clear();
+    ImGui::EndChild();
 }
 
 void MixerView::swapInserts(const std::string& owner, int a, int b)

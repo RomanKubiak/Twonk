@@ -126,15 +126,19 @@ bool choice(const char* id, const char* title, int& index, int count, const Choi
     }
 
     const ImVec2 start = ImGui::GetCursorScreenPos();
-    const float buttonWidth = size.y;
+    // with no room for the name between - and +, the name has it all and opens the list
+    const bool steppers = size.x >= 2.5f * size.y;
+    const float buttonWidth = steppers ? size.y : 0.0f;
     const auto step = [&](int delta) {
         if (count <= 0) return;
         lastStep = delta;
         index = wrap ? ((index + delta) % count + count) % count : std::clamp(index + delta, 0, count - 1);
     };
-    if (button("minus", "-", ImVec2(buttonWidth, size.y)))
-        step(-1);
-    ImGui::SameLine(0.0f, 0.0f);
+    if (steppers) {
+        if (button("minus", "-", ImVec2(buttonWidth, size.y)))
+            step(-1);
+        ImGui::SameLine(0.0f, 0.0f);
+    }
     const ImVec2 middleMin = ImGui::GetCursorScreenPos();
     const ImVec2 middleSize(size.x - 2.0f * buttonWidth, size.y);
     const bool listOpen = picker.owner == self;
@@ -151,9 +155,11 @@ bool choice(const char* id, const char* title, int& index, int count, const Choi
         picker.pickedBy = 0;   // a pick left over for a control no longer drawn is forgotten
     }
     const bool pressed = ImGui::IsItemActive();
-    ImGui::SameLine(0.0f, 0.0f);
-    if (button("plus", "+", ImVec2(buttonWidth, size.y)))
-        step(1);
+    if (steppers) {
+        ImGui::SameLine(0.0f, 0.0f);
+        if (button("plus", "+", ImVec2(buttonWidth, size.y)))
+            step(1);
+    }
 
     ImDrawList* drawList = ImGui::GetWindowDrawList();
     const ImVec2 middleMax(middleMin.x + middleSize.x, middleMin.y + middleSize.y);

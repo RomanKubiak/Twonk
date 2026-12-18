@@ -24,6 +24,7 @@ enum Field {
     mix,        ///< 0 the signal itself, 1 only what comes back
     latency,    ///< The round trip in ms.
     early,      ///< Play a drum track's steps ahead by the round trip, so what comes back is on the beat.
+    device,     ///< The device (ExternalDevices) the settings came from, 0 none; nothing to the loop itself.
     fieldCount
 };
 

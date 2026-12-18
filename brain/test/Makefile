@@ -280,8 +280,8 @@ test_mod: test_mod.cpp ../src/ModEngine.cpp ../include/ModEngine.hpp $(FX_SRC)
 test_mixer: test_mixer.cpp ../src/ChannelMixer.cpp ../src/ExternalLoop.cpp $(FX_SRC) ../src/LevelMeter.cpp ../include/ChannelMixer.hpp
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_mixer.cpp ../src/ChannelMixer.cpp ../src/ExternalLoop.cpp $(FX_SRC) ../src/LevelMeter.cpp
 
-test_external: test_external.cpp ../src/ChannelMixer.cpp ../src/ExternalLoop.cpp $(FX_SRC) ../src/LevelMeter.cpp ../include/ChannelMixer.hpp ../include/ExternalLoop.hpp
-	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_external.cpp ../src/ChannelMixer.cpp ../src/ExternalLoop.cpp $(FX_SRC) ../src/LevelMeter.cpp
+test_external: test_external.cpp ../src/ChannelMixer.cpp ../src/ExternalLoop.cpp ../src/ExternalDevices.cpp $(FX_SRC) ../src/LevelMeter.cpp ../include/ChannelMixer.hpp ../include/ExternalLoop.hpp
+	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_external.cpp ../src/ChannelMixer.cpp ../src/ExternalLoop.cpp ../src/ExternalDevices.cpp $(FX_SRC) ../src/LevelMeter.cpp
 
 test_effects: test_effects.cpp $(FX_SRC) ../cells/plate/Plate.cpp ../include/Effects.hpp ../cells/plate/Plate.hpp
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -I../cells/plate -o $@ test_effects.cpp $(FX_SRC) ../cells/plate/Plate.cpp

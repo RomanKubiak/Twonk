@@ -3049,6 +3049,7 @@ void App::refreshMidiDevices()
 void App::applyPrefs()
 {
     prefs.load(prefsDir.empty() ? std::string() : prefsDir + "prefs.conf");
+    externals.devices().load(prefsDir.empty() ? std::string() : prefsDir + "external-devices.conf");
     stripPresets.load(prefsDir.empty() ? std::string() : prefsDir + "strip-presets.conf");
     Theme::setDark(prefs.get(Prefs::theme) == "dark");
     widgets::keyboardNoteNames = prefs.get(Prefs::keyNames) == "1";

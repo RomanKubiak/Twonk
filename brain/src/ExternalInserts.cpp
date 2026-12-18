@@ -33,7 +33,7 @@ void ExternalInserts::poll()
                     for (int c = 0; c < ChannelMixer::outCodes; ++c) names.emplace_back(c == 0 ? "OFF" : ChannelMixer::outName(c));
                 if (f == external::backFrom)
                     for (int c = 0; c < external::backCodes; ++c) names.emplace_back(external::backName(c));
-                const ParamKind kind = !names.empty() ? ParamKind::option : f == external::on || f == external::early ? ParamKind::boolean : ParamKind::real;
+                const ParamKind kind = !names.empty() ? ParamKind::option : f == external::device ? ParamKind::integer : f == external::on || f == external::early ? ParamKind::boolean : ParamKind::real;
                 item.values[static_cast<std::size_t>(f)] = &params.add(s.prefix + ".ext." + g.key, g.label, kind, g.min, g.max, g.step, g.def, ParamRole::externalParam,
                                                                        s.slot * external::fieldCount + f, names);
             }
@@ -119,4 +119,38 @@ std::string ExternalInserts::clash(const Item& item) const
         if (ins(item.values[external::backFrom]->intValue()) & ins(other.values[external::backFrom]->intValue())) return other.prefix;
     }
     return {};
+}
+
+void ExternalInserts::insert(const std::string& prefix, int id)
+{
+    const ExternalDevices::Device* d = library.find(id);
+    if (!d) return;
+    ExternalDevices::Values values = d->values;
+    values[external::on] = 1.0f;
+    values[external::device] = static_cast<float>(id);
+    for (auto& [slot, item] : items)
+        if (item.prefix == prefix) {
+            for (std::size_t f = 0; f < values.size(); ++f) item.values[f]->set(values[f]);
+            item.said.clear();
+            return;
+        }
+    // something else is in the slot: the settings are there when poll registers them
+    for (const Slot& s : slots)
+        if (s.prefix == prefix) {
+            for (int f = 0; f < external::fieldCount; ++f) params.stash(prefix + ".ext." + external::info(f).key, values[static_cast<std::size_t>(f)]);
+            s.type->set(static_cast<float>(fx::external));
+        }
+}
+
+const ExternalDevices::Device* ExternalInserts::deviceIn(const std::string& prefix) const
+{
+    const Item* item = find(prefix);
+    return item ? library.find(item->values[external::device]->intValue()) : nullptr;
+}
+
+ExternalDevices::Values ExternalInserts::valuesOf(const Item& item)
+{
+    ExternalDevices::Values out{};
+    for (std::size_t f = 0; f < out.size(); ++f) out[f] = item.values[f]->value();
+    return out;
 }

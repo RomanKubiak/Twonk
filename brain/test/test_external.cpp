@@ -2,10 +2,12 @@
 /// @brief The EXTERNAL insert through the mixer, with a cable (a delay and a gain) for the effect.
 #include "ChannelMixer.hpp"
 #include "Effects.hpp"
+#include "ExternalDevices.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -199,6 +201,41 @@ int main()
         ck("a twonk mixer channel comes back, sent to another", std::fabs(l[5] - 0.3f) < 1e-5f && m.mxrOut() && std::fabs(m.mxrOut()[5 * ChannelMixer::mxrOutputs] - 0.1f) < 1e-5f);
         block(false), block(false);
         ck("the mixer unplugged: silence, not the last block over again", l[5] == 0.0f);
+    }
+    // the devices by name
+    {
+        const std::string file = "external-devices.test";
+        std::remove(file.c_str());
+        ExternalDevices::Values v{};
+        for (int f = 0; f < fieldCount; ++f) v[static_cast<std::size_t>(f)] = info(f).def;
+        v[sendTo] = 10, v[backFrom] = 19, v[sendGain] = -3.5f, v[mix] = 0.75f, v[latency] = 23.4375f, v[early] = 0;
+        ExternalDevices lib;
+        lib.load(file);
+        ck("no file: no devices", lib.list().empty());
+        const int ring = lib.save("  MoogerFooger RingMod ", v);
+        v[sendTo] = 11;
+        const int echo = lib.save("Echo", v);
+        ck("two kept, A to Z, the name tidied", ring > 0 && echo > 0 && ring != echo && lib.list().size() == 2 && lib.list()[1].name == "MoogerFooger RingMod");
+        ck("no name: not kept", lib.save("   ", v) == 0 && lib.list().size() == 2);
+        ExternalDevices again;
+        again.load(file);
+        const ExternalDevices::Device* d = again.find(ring);
+        ck("read back as they were", d && d->name == "MoogerFooger RingMod" && d->values[sendTo] == 10 && d->values[early] == 0 && again.list().size() == 2);
+        ExternalDevices::Values was = v;
+        was[sendTo] = 10;
+        ck("and the same as the slot it came from, ON or not", d && ExternalDevices::same(*d, was) && (was[on] = 0, ExternalDevices::same(*d, was)));
+        was[mix] = 0.5f;
+        ck("a knob turned: changed", d && !ExternalDevices::same(*d, was));
+        ck("saved again under its name, in any case: the same device", again.save("moogerfooger ringmod", was) == ring && again.list().size() == 2 && again.find(ring)->values[mix] == 0.5f);
+        ck("renamed: the same number, so a session finds it", again.rename(ring, "Ring") && again.find(ring)->name == "Ring" && !again.rename(ring, "ECHO"));
+        again.remove(ring);
+        ExternalDevices later;
+        later.load(file);
+        ck("deleted: gone, and its number is not given again", !later.find(ring) && later.save("Phaser", v) > std::max(ring, echo));
+        std::ofstream(file) << "device x\nmix 9\ndevice 4 Bad\nmix 99\nlatency nan\nwhat 1\ndevice 4 Twice\ndevice 5\n";
+        later.load(file);
+        ck("a damaged file: what can be read, in range", later.list().size() == 1 && later.list()[0].name == "Bad" && later.list()[0].values[mix] == 1.0f && later.list()[0].values[latency] == 0.0f);
+        std::remove(file.c_str());
     }
     std::printf(fails ? "\n%d FAILED\n" : "\ntest_external: all passed\n", fails);
     return fails ? 1 : 0;

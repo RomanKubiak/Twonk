@@ -170,6 +170,12 @@ private:
     float reductionShown = 0.0f;///< Gain reduction on the meter, falling back slowly.
     /// @brief An EXTERNAL insert's panel: where it goes and comes back, its levels, MIX and round trip.
     void drawExternal(const std::string& prefix, ImVec2 pos, ImVec2 size);
+    /// @brief The devices' page for @ref devicePage: put one in the slot, or name and keep the slot's settings.
+    void drawDevices(ImVec2 pos, ImVec2 size);
+    std::string devicePage;      ///< The insert slot whose devices' page is open ("track.2.fx1"), or "".
+    std::string deviceName;      ///< The name being typed there.
+    std::string deviceSaid;      ///< What came of the last button there.
+    bool deviceShift = true;     ///< Its keys give capitals.
     class ExternalInserts* externals = nullptr;
     std::map<std::string, std::array<float, 2>> externalMeters;   ///< its levels as shown, falling
     CellRack* cells = nullptr;        ///< The cell effects, for their panels.

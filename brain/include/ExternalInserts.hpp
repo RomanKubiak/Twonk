@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ExternalDevices.hpp"
 #include "ExternalLoop.hpp"
 
 #include <array>
@@ -41,6 +42,15 @@ public:
     };
     const Item* find(const std::string& prefix) const;
     void measure(const std::string& prefix);
+    /// @brief The effects on the desk by name.
+    ExternalDevices& devices() { return library; }
+    const ExternalDevices& devices() const { return library; }
+    /// @brief Put device @p id in slot @p prefix, whatever is there now: EXTERNAL, with its settings, ON.
+    void insert(const std::string& prefix, int id);
+    /// @brief The device in slot @p prefix, or null: none, or not in the library (any more).
+    const ExternalDevices::Device* deviceIn(const std::string& prefix) const;
+    /// @brief A slot's settings as a device holds them.
+    static ExternalDevices::Values valuesOf(const Item& item);
     /// @brief Another slot that uses the same output or input as @p item ("" none).
     std::string clash(const Item& item) const;
 
@@ -54,4 +64,5 @@ private:
     Engine& engine;
     std::vector<Slot> slots;
     std::map<int, Item> items;   ///< by slot
+    ExternalDevices library;
 };

@@ -34,6 +34,7 @@ const FieldInfo& info(int field)
         {"mix", "External Mix", 0, 1, 0.01f, 1},
         {"latency", "External Latency", 0, static_cast<float>(Loop::maxLatencyMs), 0.1f, 0},
         {"early", "External Play Early", 0, 1, 1, 1},
+        {"device", "External Device", 0, 9999, 1, 0},
     };
     return fields[std::clamp(field, 0, static_cast<int>(fieldCount) - 1)];
 }

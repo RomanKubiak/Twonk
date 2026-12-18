@@ -136,6 +136,7 @@ add_executable(twonk
     src/CellUi.cpp
     src/CellPanelView.cpp
     src/ChannelMixer.cpp
+    src/ExternalDevices.cpp
     src/ExternalInserts.cpp
     src/ExternalLoop.cpp
     src/SettingsView.cpp
