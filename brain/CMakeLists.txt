@@ -360,6 +360,17 @@ twonk_cell(bbd SOURCES cells/bbd/main.cpp cells/bbd/BucketBrigade.cpp)
 target_include_directories(bbd PRIVATE ${CMAKE_SOURCE_DIR}/cells/bbd)
 twonk_cell(drop SOURCES cells/drop/main.cpp cells/drop/DropShifter.cpp)
 target_include_directories(drop PRIVATE ${CMAKE_SOURCE_DIR}/cells/drop)
+
+# GEONKICK: geonkick's percussion synthesis, vendored under cells/geonkick/upstream. It is GPL-3.0
+# and the only GPL-3.0 thing here, so it is built into this cell's own process and NOTHING of it
+# goes near the twonk target: read cells/geonkick/README.md before moving any of it.
+file(GLOB GEONKICK_DSP ${CMAKE_SOURCE_DIR}/cells/geonkick/upstream/*.c)
+twonk_cell(geonkick SOURCES cells/geonkick/main.cpp cells/geonkick/Geonkick.cpp ${GEONKICK_DSP})
+target_include_directories(geonkick PRIVATE
+    ${CMAKE_SOURCE_DIR}/cells/geonkick ${CMAKE_SOURCE_DIR}/cells/geonkick/upstream
+    ${CMAKE_SOURCE_DIR}/cells/geonkick/upstream/quamplex_dsp_tools)
+# upstream's own C, compiled as upstream wrote it: its warnings are not ours to answer
+set_source_files_properties(${GEONKICK_DSP} PROPERTIES COMPILE_OPTIONS "-w;-O2")
 twonk_cell(grains SOURCES cells/grains/main.cpp cells/grains/Granulator.cpp)
 target_include_directories(grains PRIVATE ${CMAKE_SOURCE_DIR}/cells/grains)
 twonk_cell(tresonator SOURCES cells/tresonator/main.cpp cells/tresonator/Resonator.cpp LUA cells/tresonator/panel.lua)
