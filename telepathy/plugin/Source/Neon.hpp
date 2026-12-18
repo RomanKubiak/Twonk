@@ -48,4 +48,11 @@ void sky(juce::Graphics& g, juce::Rectangle<int> area);
 /// @param lit how many of @p count are lit.
 void meter(juce::Graphics& g, juce::Rectangle<float> area, int count, int lit, juce::Colour colour);
 
+/// @brief A loop's shape, as a row of bars standing out from the middle line.
+/// @param peaks @p count values from 0 to 1; drawn above and below the centre, as a waveform reads.
+/// @param played how far through the loop it is, 0 to 1; the part already gone is drawn brighter.
+///        Pass a negative value for a loop that is not playing, which draws it all the same.
+void wave(juce::Graphics& g, juce::Rectangle<float> area, const float* peaks, int count, juce::Colour colour,
+          float played = -1.0f);
+
 }  // namespace neon

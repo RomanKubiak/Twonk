@@ -91,6 +91,23 @@ then: Options → Manage plugins → add the folder, then find plugins. The plug
 The plugin speaks the protocol through `telepathy-client`, the same library the tests use, so there
 is one implementation of it and not two.
 
+- **Two panels, never both.** Before joining there is the login: server, port, user, password, and
+  what went wrong if it did. Once in, that panel is gone — fields and all — and the session's panel
+  takes its place. Mixing them leaves a panel that is mostly disabled controls, and a password field
+  for a session already joined. The view follows the session's state, not a button.
+- **Slots.** A session is `telepathy::maxSlots` — eight — places, and all eight are on the panel from
+  the moment you are in, free ones included, so the room left in the session is as plain as the room
+  taken. A peer holds their slot while they are in the session and for as long after as their last
+  loop is still playing, so the panel does not reshuffle under the mouse when somebody comes or goes.
+  Each slot draws its loop as a waveform, with the part already played brighter, and carries **M**
+  and **S** — solo wins over mute, as in every mixer — and a gain bar that is dragged. Your own slot
+  shows the take you are sending and has no M, S or gain: what goes out is set by `INPUT`.
+  Mute, solo and gain belong to the slot, not to the loop in it, because a peer sends a fresh loop
+  every few bars and anything keyed by loop id would be forgotten at once.
+- **Sending and fetching are always on.** Neither is a setting. Recording arms itself the moment you
+  are in the session and disarms when you leave; every take goes out as it is finished, and every
+  loop the session has is fetched as the session hears of it. A peer that takes without giving, or
+  sits there deaf, is a bug rather than a thing to configure.
 - **Playing in time.** A loop is placed on the host's own bar grid: its position is worked out from
   `ppqPosition` every block rather than counted on from where it started, so it cannot drift, and a
   host that loops its timeline or is dragged about still lands in the right place. A loop recorded
@@ -110,16 +127,19 @@ is one implementation of it and not two.
 - **The password is not saved.** Everything else goes in the host's project file; a session password
   has no business travelling with a project that gets copied and shared, so it is typed each time.
 
-## Taking over from the Python server
+## It has taken over from the Python server
 
-The Python server is running as pid 4121979 on `atom@192.168.41.1`, and **its folder no longer
-exists on disk** — the config with every user's key, and the uploads, went with it. The users exist
-only in that process's memory. If it is restarted before the users are added again, every login
-fails. So: add the users to a `telepathy.json`, start this server on another port, move the cores
-over, and only then stop the old one.
+The Python server is stopped and gone, and this one is the live one, on `192.168.41.1:7700`. It is
+bound to that address alone and not to every interface: the host is a gateway with tunnels and a
+second LAN on it, and a session has no business being reachable from any of them.
 
-The salt changed with the name, so a user's stored key is not the one it was: every password has to
-be set again with `adduser` whatever happens.
+Nothing was carried over, and nothing could be: the Python server's folder was already gone from
+disk when it was stopped, so the config with every user's key went with it, and the salt changed with
+the name anyway. Every password is set again with `adduser`, which is the only way it could have
+gone.
+
+It does not survive a reboot — there is no systemd unit yet, only `start.sh`, which refuses to run a
+second copy.
 
 ## What is not here yet
 

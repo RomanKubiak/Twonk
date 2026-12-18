@@ -61,8 +61,122 @@ void TelepathyPlugin::apply(const Settings& wanted)
     gain.store(wanted.sessionGain, std::memory_order_relaxed);
     through.store(wanted.passInput, std::memory_order_relaxed);
     recorder.setBars(wanted.bars);
-    recorder.setArmed(wanted.sendEverything);
     if (rejoin && client.online()) join();
+}
+
+int TelepathyPlugin::slotFor(const juce::String& user)
+{
+    if (user.isEmpty()) return -1;
+    for (int i = 0; i < telepathy::maxSlots; ++i)
+        if (places[static_cast<std::size_t>(i)].user == user) return i;
+    for (int i = 0; i < telepathy::maxSlots; ++i)
+        if (places[static_cast<std::size_t>(i)].user.isEmpty()) {
+            places[static_cast<std::size_t>(i)] = Slot{};
+            places[static_cast<std::size_t>(i)].user = user;
+            return i;
+        }
+    return -1;   // a full session: the ninth peer is not shown, and nothing pretends otherwise
+}
+
+void TelepathyPlugin::refreshSlots()
+{
+    const juce::String me = settings().user;
+    const telepathy::Client::Status status = client.status();
+
+    for (Slot& slot : places) slot.present = slot.leader = false;
+
+    if (client.online() && me.isNotEmpty())
+        if (const int mine = slotFor(me); mine >= 0) {
+            places[static_cast<std::size_t>(mine)].present = true;
+            places[static_cast<std::size_t>(mine)].self = true;
+        }
+
+    for (const telepathy::Client::Peer& peer : status.peers) {
+        const int at = slotFor(juce::String(peer.user));
+        if (at < 0) continue;
+        Slot& slot = places[static_cast<std::size_t>(at)];
+        slot.present = true;
+        slot.leader = peer.leader;
+        slot.self = slot.user == me;
+    }
+
+    // what each slot is playing, from the loops the audio thread actually holds
+    std::array<LoopPlayer::Entry, LoopPlayer::maxLoops> loaded{};
+    const int n = playing.describe(loaded);
+    for (Slot& slot : places)
+        if (!slot.self) slot.hasLoop = false;
+
+    for (int i = 0; i < n; ++i) {
+        const LoopPlayer::Entry& entry = loaded[static_cast<std::size_t>(i)];
+        const int at = slotFor(juce::String(entry.user));
+        if (at < 0) continue;
+        Slot& slot = places[static_cast<std::size_t>(at)];
+        slot.hasLoop = true;
+        slot.bars = entry.bars;
+        slot.beatsPerBar = entry.beatsPerBar;
+        slot.bpm = entry.bpm;
+        slot.seconds = entry.seconds;
+        slot.gain = entry.gain;
+        slot.muted = entry.muted;
+        slot.soloed = entry.soloed;
+    }
+
+    // a slot is let go only once its peer has gone and their loop with it
+    for (Slot& slot : places)
+        if (!slot.present && !slot.hasLoop) slot = Slot{};
+}
+
+void TelepathyPlugin::setSlotMuted(int slot, bool muted)
+{
+    if (slot < 0 || slot >= telepathy::maxSlots) return;
+    Slot& it = places[static_cast<std::size_t>(slot)];
+    if (it.user.isEmpty() || it.self) return;
+    it.muted = muted;
+    playing.setMuted(it.user.toStdString(), muted);
+}
+
+void TelepathyPlugin::setSlotSoloed(int slot, bool soloed)
+{
+    if (slot < 0 || slot >= telepathy::maxSlots) return;
+    Slot& it = places[static_cast<std::size_t>(slot)];
+    if (it.user.isEmpty() || it.self) return;
+    it.soloed = soloed;
+    playing.setSoloed(it.user.toStdString(), soloed);
+}
+
+void TelepathyPlugin::setSlotGain(int slot, float level)
+{
+    if (slot < 0 || slot >= telepathy::maxSlots) return;
+    Slot& it = places[static_cast<std::size_t>(slot)];
+    if (it.user.isEmpty() || it.self) return;
+    it.gain = juce::jlimit(0.0f, 1.0f, level);
+    playing.setGain(it.user.toStdString(), it.gain);
+}
+
+void TelepathyPlugin::traceWave(const juce::AudioBuffer<float>& audio, int frames,
+                                std::array<float, waveformPoints>& into)
+{
+    into.fill(0.0f);
+    const int channels = audio.getNumChannels();
+    const int length = juce::jmin(frames, audio.getNumSamples());
+    if (length <= 0 || channels <= 0) return;
+
+    float loudest = 0.0f;
+    for (int p = 0; p < waveformPoints; ++p) {
+        const int from = static_cast<int>(static_cast<std::int64_t>(p) * length / waveformPoints);
+        const int to = juce::jmax(from + 1, static_cast<int>(static_cast<std::int64_t>(p + 1) * length / waveformPoints));
+        float peak = 0.0f;
+        for (int c = 0; c < channels; ++c) {
+            const float* from_ = audio.getReadPointer(c);
+            for (int s = from; s < to && s < length; ++s) peak = juce::jmax(peak, std::abs(from_[s]));
+        }
+        into[static_cast<std::size_t>(p)] = peak;
+        loudest = juce::jmax(loudest, peak);
+    }
+
+    // scaled to its own loudest point, so a quiet loop still reads as a shape rather than a line
+    if (loudest > 1.0e-6f)
+        for (float& point : into) point /= loudest;
 }
 
 void TelepathyPlugin::join()
@@ -177,6 +291,16 @@ void TelepathyPlugin::bringIn(telepathy::Client::Fetched& got)
         }
     }
 
+    // the slot's switches outlive the loops that pass through it, so the new one arrives already set
+    if (const int at = slotFor(juce::String(loop->user)); at >= 0) {
+        Slot& slot = places[static_cast<std::size_t>(at)];
+        loop->gain.store(slot.gain, std::memory_order_relaxed);
+        loop->muted.store(slot.muted, std::memory_order_relaxed);
+        loop->soloed.store(slot.soloed, std::memory_order_relaxed);
+        traceWave(loop->audio, loop->audio.getNumSamples(), slot.wave);
+        slot.haveWave = true;
+    }
+
     if (!playing.offer(std::move(loop))) {
         const juce::ScopedLock held(settingsLock);
         said = "too many loops arrived at once";
@@ -187,6 +311,19 @@ void TelepathyPlugin::sendTake()
 {
     LoopCapture::Take take;
     if (!recorder.finished(take) || !take.audio || take.frames <= 0) return;
+
+    // our own slot, from the take itself: nothing of ours comes back from the session to draw
+    if (const int mine = slotFor(settings().user); mine >= 0) {
+        Slot& slot = places[static_cast<std::size_t>(mine)];
+        slot.self = true;
+        slot.hasLoop = true;
+        slot.bars = take.bars;
+        slot.beatsPerBar = take.beatsPerBar;
+        slot.bpm = take.bpm;
+        slot.seconds = getSampleRate() > 0.0 ? static_cast<double>(take.frames) / getSampleRate() : 0.0;
+        traceWave(*take.audio, take.frames, slot.wave);
+        slot.haveWave = true;
+    }
 
     auto bytes = std::make_shared<std::vector<std::uint8_t>>();
     {
@@ -242,21 +379,29 @@ void TelepathyPlugin::timerCallback()
     playing.collect();
 
     const Settings now = settings();
-    if (now.fetchEverything) {
-        const std::uint64_t serial = client.loopSerial();
-        if (serial != seenLoops) {
-            seenLoops = serial;
-            const juce::String me = now.user;
-            for (const telepathy::LoopInfo& loop : client.loops())
-                if (loop.user != me.toStdString() && !playing.has(loop.id)) client.fetch(loop.id);
-        }
+    const bool joined = client.online();
+
+    // Recording runs for as long as we are in the session and stops the moment we are not: armed
+    // off-session it would fill buffers nobody would ever hear.
+    recorder.setArmed(joined);
+
+    // everything the session has that we have not: no switch, because a peer that does not listen
+    // is not in the session
+    const std::uint64_t serial = client.loopSerial();
+    if (serial != seenLoops) {
+        seenLoops = serial;
+        const std::string me = now.user.toStdString();
+        for (const telepathy::LoopInfo& loop : client.loops())
+            if (loop.user != me && !playing.has(loop.id)) client.fetch(loop.id);
     }
 
     telepathy::Client::Fetched got;
     while (client.takeFetched(got)) bringIn(got);
 
-    if (now.sendEverything) sendTake();
+    // and every take we finish goes out as it is finished, for the same reason
+    sendTake();
     tellTempo();
+    refreshSlots();
 
     if (auto* editor = dynamic_cast<TelepathyEditor*>(getActiveEditor())) editor->refresh();
 }
@@ -270,8 +415,6 @@ void TelepathyPlugin::getStateInformation(juce::MemoryBlock& into)
     state.setAttribute("host", now.host);
     state.setAttribute("port", now.port);
     state.setAttribute("user", now.user);
-    state.setAttribute("fetchEverything", now.fetchEverything);
-    state.setAttribute("sendEverything", now.sendEverything);
     state.setAttribute("lead", now.lead);
     state.setAttribute("bars", now.bars);
     state.setAttribute("sessionGain", now.sessionGain);
@@ -287,9 +430,9 @@ void TelepathyPlugin::setStateInformation(const void* data, int bytes)
     now.host = state->getStringAttribute("host", now.host);
     now.port = state->getIntAttribute("port", now.port);
     now.user = state->getStringAttribute("user", now.user);
-    now.fetchEverything = state->getBoolAttribute("fetchEverything", now.fetchEverything);
-    now.sendEverything = state->getBoolAttribute("sendEverything", now.sendEverything);
     now.lead = state->getBoolAttribute("lead", now.lead);
+    // fetchEverything and sendEverything were saved by earlier versions; both are always on now, so
+    // a project written back then is read without them and behaves the way it should.
     now.bars = state->getIntAttribute("bars", now.bars);
     now.sessionGain = static_cast<float>(state->getDoubleAttribute("sessionGain", now.sessionGain));
     now.passInput = state->getBoolAttribute("passInput", now.passInput);

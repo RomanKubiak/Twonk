@@ -66,9 +66,21 @@ void LoopPlayer::render(juce::AudioBuffer<float>& out, double ppq, double hostBp
     if (frames <= 0 || outChannels <= 0) return;
 
     const int n = count.load(std::memory_order_acquire);
+
+    // Solo first, because it decides what mute even means: with one peer soloed the rest are out
+    // whatever their own switch says.
+    bool anySoloed = false;
+    for (int i = 0; i < n; ++i)
+        if (const Loop* loop = live[static_cast<std::size_t>(i)]; loop && loop->soloed.load(std::memory_order_relaxed)) {
+            anySoloed = true;
+            break;
+        }
+
     for (int i = 0; i < n; ++i) {
         const Loop* loop = live[static_cast<std::size_t>(i)];
-        if (!loop || loop->muted.load(std::memory_order_relaxed)) continue;
+        if (!loop) continue;
+        if (anySoloed ? !loop->soloed.load(std::memory_order_relaxed) : loop->muted.load(std::memory_order_relaxed))
+            continue;
         const float gain = loop->gain.load(std::memory_order_relaxed) * level;
         if (gain <= 0.0f) continue;
 
@@ -122,24 +134,33 @@ int LoopPlayer::describe(std::array<Entry, maxLoops>& into) const
         e.seconds = rate > 0.0 ? static_cast<double>(loop->audio.getNumSamples()) / rate : 0.0;
         e.gain = loop->gain.load(std::memory_order_relaxed);
         e.muted = loop->muted.load(std::memory_order_relaxed);
+        e.soloed = loop->soloed.load(std::memory_order_relaxed);
     }
     return written;
 }
 
-void LoopPlayer::setGain(const std::string& id, float gain)
+void LoopPlayer::setGain(const std::string& user, float gain)
 {
     const int n = count.load(std::memory_order_acquire);
     for (int i = 0; i < n; ++i)
-        if (Loop* loop = live[static_cast<std::size_t>(i)]; loop && loop->id == id)
+        if (Loop* loop = live[static_cast<std::size_t>(i)]; loop && loop->user == user)
             loop->gain.store(juce::jlimit(0.0f, 4.0f, gain), std::memory_order_relaxed);
 }
 
-void LoopPlayer::setMuted(const std::string& id, bool muted)
+void LoopPlayer::setMuted(const std::string& user, bool muted)
 {
     const int n = count.load(std::memory_order_acquire);
     for (int i = 0; i < n; ++i)
-        if (Loop* loop = live[static_cast<std::size_t>(i)]; loop && loop->id == id)
+        if (Loop* loop = live[static_cast<std::size_t>(i)]; loop && loop->user == user)
             loop->muted.store(muted, std::memory_order_relaxed);
+}
+
+void LoopPlayer::setSoloed(const std::string& user, bool soloed)
+{
+    const int n = count.load(std::memory_order_acquire);
+    for (int i = 0; i < n; ++i)
+        if (Loop* loop = live[static_cast<std::size_t>(i)]; loop && loop->user == user)
+            loop->soloed.store(soloed, std::memory_order_relaxed);
 }
 
 bool LoopPlayer::has(const std::string& id) const

@@ -6,7 +6,11 @@ namespace {
 
 constexpr int barChoices[] = {1, 2, 4, 8, 16};
 
-juce::String twoPlaces(double v) { return juce::String(v, 1); }
+/// @brief How many slots stand side by side; eight of them read best as two columns of four.
+constexpr int slotColumns = 2;
+constexpr int slotRows = telepathy::maxSlots / slotColumns;
+
+juce::String onePlace(double v) { return juce::String(v, 1); }
 
 }  // namespace
 
@@ -31,8 +35,8 @@ TelepathyEditor::TelepathyEditor(TelepathyPlugin& p) : AudioProcessorEditor(&p),
     };
 
     setResizable(true, true);
-    setResizeLimits(640, 440, 1800, 1200);
-    setSize(880, 600);
+    setResizeLimits(640, 480, 1800, 1200);
+    setSize(880, 640);
     refresh();
 }
 
@@ -65,28 +69,56 @@ void TelepathyEditor::writeSettings()
     now = plugin.settings();
 }
 
+TelepathyEditor::View TelepathyEditor::wanted() const
+{
+    return session.state == telepathy::Client::State::online ? View::running : View::login;
+}
+
 void TelepathyEditor::refresh()
 {
     readSettings();
     session = plugin.session().status();
-    rowCount = plugin.player().describe(rows);
+
+    // the view follows the session, and the fields exist only in the one that uses them
+    if (const View should = wanted(); should != view) {
+        view = should;
+        dragging = -1;
+        const bool typing = view == View::login;
+        for (juce::TextEditor* field : {&hostField, &portField, &userField, &passwordField})
+            field->setVisible(typing);
+        if (typing) passwordField.clear();   // joined once, it is not retyped to stay in
+        resized();
+    }
     repaint();
 }
 
 void TelepathyEditor::resized()
 {
     dot = juce::jlimit(2, 5, getHeight() / 150);
-    const int pad = 14 * dot;
-    auto area = getLocalBounds().reduced(pad);
-    const int column = juce::jmin(area.getWidth() / 2 - pad / 2, 460);
-    serverArea = area.removeFromLeft(column);
-    area.removeFromLeft(pad);
-    sessionArea = area;
+    const int pad = 12 * dot;
+    juce::Rectangle<int> area = getLocalBounds().reduced(pad);
 
-    // the four fields down the left, under their labels
-    const int rowHigh = 11 * dot, gap = 5 * dot, labelWide = 26 * dot;
-    juce::Rectangle<int> at = serverArea;
-    at.removeFromTop(10 * dot);
+    if (view == View::login) {
+        // one column down the middle: there is nothing else to look at yet
+        const int wide = juce::jmin(area.getWidth(), 100 * dot);
+        loginArea = area.withSizeKeepingCentre(wide, juce::jmin(area.getHeight(), 86 * dot));
+        headArea = slotsArea = {};
+    } else {
+        headArea = area.removeFromTop(38 * dot);
+        area.removeFromTop(3 * dot);
+        slotsArea = area;
+        loginArea = {};
+    }
+    placeFields();
+}
+
+void TelepathyEditor::placeFields()
+{
+    if (view != View::login) return;
+
+    const int rowHigh = 11 * dot, gap = 5 * dot, labelWide = 30 * dot;
+    juce::Rectangle<int> at = loginArea;
+    at.removeFromTop(20 * dot);   // under the title
     for (juce::TextEditor* field : {&hostField, &portField, &userField, &passwordField}) {
         juce::Rectangle<int> row = at.removeFromTop(rowHigh);
         row.removeFromLeft(labelWide);
@@ -96,40 +128,60 @@ void TelepathyEditor::resized()
     }
 }
 
+void TelepathyEditor::paintTitle(juce::Graphics& g, juce::Rectangle<int> area, int size) const
+{
+    // the name, torn in two colours as the cell tears it
+    neon::write(g, "TELEPATHY", area.translated(-size / 2, -size / 2), size, neon::pink.withAlpha(0.9f),
+                neon::Align::left, static_cast<float>(size) * 0.5f);
+    neon::write(g, "TELEPATHY", area.translated(size / 2, size / 2), size, neon::cyan.withAlpha(0.8f));
+    neon::write(g, "TELEPATHY", area, size, neon::white);
+}
+
 void TelepathyEditor::layOut()
 {
     buttons.clear();
-    gainBars.clear();
+    gainBars.fill({});
+    if (view == View::login) layOutLogin();
+    else layOutRunning();
+}
 
-    const int rowHigh = 11 * dot, gap = 5 * dot, labelWide = 26 * dot;
-    juce::Rectangle<int> at = serverArea;
-    at.removeFromTop(10 * dot + 4 * (rowHigh + gap));
+void TelepathyEditor::layOutLogin()
+{
+    const int rowHigh = 11 * dot, gap = 5 * dot, labelWide = 30 * dot;
+    juce::Rectangle<int> at = loginArea;
+    at.removeFromTop(20 * dot + 4 * (rowHigh + gap));
 
     juce::Rectangle<int> row = at.removeFromTop(rowHigh);
     row.removeFromLeft(labelWide);
-    const bool joined = session.state == telepathy::Client::State::online;
-    buttons.push_back({row.removeFromLeft(34 * dot), joined ? "LEAVE" : "JOIN", joined ? neon::of(0) : neon::of(3),
-                       joined, joinOrLeave, 0});
-    at.removeFromTop(gap + 14 * dot);
+    const bool busy = session.state == telepathy::Client::State::connecting ||
+                      session.state == telepathy::Client::State::loggingIn;
+    buttons.push_back({row.removeFromLeft(38 * dot), busy ? "JOINING" : "JOIN", neon::of(3), busy, joinOrLeave, 0});
+}
 
-    // what it does once it is in
-    const auto toggle = [&](const juce::String& label, bool lit, int what, int which, int wide) {
-        juce::Rectangle<int> place = at.removeFromTop(rowHigh);
-        place.removeFromLeft(labelWide);
-        buttons.push_back({place.removeFromLeft(wide * dot), label, neon::of(which), lit, what, 0});
-        at.removeFromTop(gap);
+void TelepathyEditor::layOutRunning()
+{
+    juce::Rectangle<int> at = headArea;
+    at.removeFromTop(9 * dot);          // the title
+    at.removeFromTop(7 * dot);          // who and where
+    at.removeFromTop(6 * dot);          // the clock
+
+    // LEAVE sits up on the title line, at the far end of it
+    juce::Rectangle<int> top = headArea.withHeight(10 * dot);
+    buttons.push_back({top.removeFromRight(32 * dot).withSizeKeepingCentre(32 * dot, 10 * dot), "LEAVE", neon::of(0),
+                       false, joinOrLeave, 0});
+
+    juce::Rectangle<int> controls = at.removeFromTop(11 * dot);
+    const auto toggle = [&](const juce::String& label, bool lit, int what, int colour, int wide) {
+        buttons.push_back({controls.removeFromLeft(wide * dot).reduced(dot, 0), label, neon::of(colour), lit, what, 0});
+        controls.removeFromLeft(2 * dot);
     };
-    toggle(now.fetchEverything ? "FETCH: EVERY LOOP" : "FETCH: NOTHING", now.fetchEverything, fetchEverything, 4, 44);
-    toggle(now.sendEverything ? "SEND: EVERY TAKE" : "SEND: NOTHING", now.sendEverything, sendEverything, 8, 44);
-    toggle(now.lead ? "TEMPO: THIS HOST LEADS" : "TEMPO: FOLLOW", now.lead, lead, 6, 52);
-    toggle(now.passInput ? "INPUT: THROUGH" : "INPUT: MUTED", now.passInput, passInput, 11, 44);
+    toggle(now.lead ? "TEMPO: LEADING" : "TEMPO: FOLLOWING", now.lead, lead, 6, 46);
+    toggle(now.passInput ? "INPUT: THROUGH" : "INPUT: MUTED", now.passInput, passInput, 11, 42);
 
-    juce::Rectangle<int> barsRow = at.removeFromTop(rowHigh);
-    barsRow.removeFromLeft(labelWide);
-    for (const int choice : barChoices) {
-        buttons.push_back({barsRow.removeFromLeft(10 * dot).reduced(dot, 0), juce::String(choice), neon::of(2),
+    controls.removeFromLeft(2 * dot);
+    for (const int choice : barChoices)
+        buttons.push_back({controls.removeFromLeft(9 * dot).reduced(dot, 0), juce::String(choice), neon::of(2),
                            now.bars == choice, bars, choice});
-    }
 }
 
 void TelepathyEditor::paintButton(juce::Graphics& g, const Button& b, int size) const
@@ -145,176 +197,178 @@ void TelepathyEditor::paint(juce::Graphics& g)
     // the session: building them anywhere else would leave stale ones behind to be drawn and pressed.
     layOut();
     neon::sky(g, getLocalBounds());
-    paintServer(g, serverArea);
-    paintSession(g, sessionArea);   // this adds one button a loop, so it comes before they are drawn
+    if (view == View::login) paintLogin(g);
+    else paintRunning(g);
     for (const Button& b : buttons) paintButton(g, b, dot);
 }
 
-void TelepathyEditor::paintServer(juce::Graphics& g, juce::Rectangle<int> area)
+void TelepathyEditor::paintLogin(juce::Graphics& g)
 {
-    // the name, torn in two colours as the cell tears it
-    juce::Rectangle<int> title = area.removeFromTop(9 * dot);
-    const int big = dot * 2;
-    neon::write(g, "TELEPATHY", title.translated(-dot, -dot), big, neon::pink.withAlpha(0.9f), neon::Align::left,
-                static_cast<float>(dot));
-    neon::write(g, "TELEPATHY", title.translated(dot, dot), big, neon::cyan.withAlpha(0.8f));
-    neon::write(g, "TELEPATHY", title, big, neon::white);
+    juce::Rectangle<int> at = loginArea;
+    paintTitle(g, at.removeFromTop(12 * dot), dot * 2);
+    neon::write(g, "A SESSION, FROM INSIDE THE HOST", at.removeFromTop(8 * dot), dot, neon::dim);
 
-    const int rowHigh = 11 * dot, gap = 5 * dot, labelWide = 26 * dot;
-    juce::Rectangle<int> at = area;
-    at.removeFromTop(dot);
+    const int rowHigh = 11 * dot, gap = 5 * dot, labelWide = 30 * dot;
     for (const char* label : {"SERVER", "PORT", "USER", "PASSWORD"}) {
         juce::Rectangle<int> row = at.removeFromTop(rowHigh);
         neon::write(g, label, row.removeFromLeft(labelWide).withTop(row.getCentreY() - 2 * dot), dot, neon::dim);
         at.removeFromTop(gap);
     }
 
-    // where joining has got to
+    // where joining has got to, and why it stopped if it did
     at.removeFromTop(rowHigh + gap);
-    juce::Rectangle<int> state = at.removeFromTop(7 * dot);
     static const char* says[] = {"NOT JOINED", "CONNECTING", "LOGGING IN", "IN THE SESSION", "REFUSED"};
-    const juce::Colour colour = session.state == telepathy::Client::State::online ? neon::of(3)
-                               : session.state == telepathy::Client::State::failed ? neon::of(0)
-                                                                                   : neon::of(2);
-    neon::write(g, says[static_cast<int>(session.state)], state.withLeft(state.getX() + labelWide), dot, colour,
-                neon::Align::left, session.state == telepathy::Client::State::online ? static_cast<float>(dot) * 0.4f : 0.0f);
+    const juce::Colour colour = session.state == telepathy::Client::State::failed ? neon::of(0) : neon::of(2);
+    neon::write(g, says[static_cast<int>(session.state)], at.removeFromTop(7 * dot), dot, colour);
 
-    juce::Rectangle<int> told = at.removeFromTop(6 * dot).withLeft(area.getX() + labelWide);
     const juce::String message = plugin.note().isNotEmpty() ? plugin.note() : juce::String(session.message);
-    if (message.isNotEmpty()) neon::write(g, message.toUpperCase(), told, juce::jmax(1, dot - 1), neon::dim);
+    if (message.isNotEmpty())
+        neon::write(g, message.toUpperCase(), at.removeFromTop(6 * dot), juce::jmax(1, dot - 1), neon::dim);
 }
 
-void TelepathyEditor::paintSession(juce::Graphics& g, juce::Rectangle<int> area)
+void TelepathyEditor::paintRunning(juce::Graphics& g)
 {
-    juce::Rectangle<int> at = area;
-    neon::write(g, "THE SESSION", at.removeFromTop(8 * dot), dot + 1, neon::cyan);
+    juce::Rectangle<int> at = headArea;
+    paintTitle(g, at.removeFromTop(9 * dot), dot + 1);
 
-    // who is in, and who leads it
-    juce::Rectangle<int> who = at.removeFromTop(7 * dot);
-    juce::String peers;
+    // who we are and where, and who is keeping the time
+    juce::String leader;
     for (const telepathy::Client::Peer& p : session.peers)
-        peers += (peers.isEmpty() ? "" : "  ") + juce::String(p.user) + (p.leader ? "*" : "");
-    neon::write(g, peers.isEmpty() ? "NOBODY YET" : peers, who, dot, neon::white);
-    at.removeFromTop(2 * dot);
-
-    // the clock, and how the host's tempo compares with the session's
-    const TelepathyPlugin::Host h = plugin.host();
-    juce::Rectangle<int> clock = at.removeFromTop(6 * dot);
+        if (p.leader) leader = juce::String(p.user);
     neon::write(g,
-                "ROUND TRIP " + twoPlaces(session.rttMs) + " MS   HOST " + twoPlaces(h.bpm) + " BPM" +
-                    (h.known ? "" : "   NO TRANSPORT"),
-                clock, juce::jmax(1, dot - 1), neon::dim);
-    at.removeFromTop(2 * dot);
+                now.user.toUpperCase() + " AT " + now.host.toUpperCase() + ":" + juce::String(now.port) +
+                    (leader.isNotEmpty() ? "   TEMPO FROM " + leader.toUpperCase() : ""),
+                at.removeFromTop(7 * dot), dot, neon::white);
 
-    telepathy::Client::Tempo tempo;
-    if (plugin.session().newTempo(tempo, 0) && tempo.bpm > 0.0 && h.known) {
-        const double apart = std::abs(tempo.bpm - h.bpm);
-        if (apart > 0.05) {
-            juce::Rectangle<int> warn = at.removeFromTop(6 * dot);
-            neon::write(g, "SESSION IS " + twoPlaces(tempo.bpm) + " BPM: SET THE HOST TO IT", warn,
-                        juce::jmax(1, dot - 1), neon::of(0), neon::Align::left, static_cast<float>(dot) * 0.3f);
-            at.removeFromTop(2 * dot);
-        }
-    }
-
-    // what is being recorded
-    juce::Rectangle<int> rec = at.removeFromTop(5 * dot);
+    const TelepathyPlugin::Host h = plugin.host();
     const double going = plugin.capture().progress();
-    neon::glassBox(g, rec.toFloat(), neon::of(8), false, static_cast<float>(juce::jmax(1, dot / 2)));
+    const int lostTakes = plugin.capture().dropped();
+    neon::write(g,
+                "ROUND TRIP " + onePlace(session.rttMs) + " MS   HOST " + onePlace(h.bpm) + " BPM" +
+                    (h.known ? "" : "   NO TRANSPORT") +
+                    (going > 0.0 ? "   SENDING" : "   WAITING FOR A BAR LINE") +
+                    (lostTakes > 0 ? "   " + juce::String(lostTakes) + " DROPPED" : ""),
+                at.removeFromTop(6 * dot), juce::jmax(1, dot - 1), neon::dim);
+
+    at.removeFromTop(11 * dot);   // the controls, drawn as buttons
+
+    // the take going out right now: it runs always, so this is a state of things, not a switch
+    juce::Rectangle<int> rec = at.removeFromTop(3 * dot);
+    g.setColour(neon::of(8).withAlpha(0.18f));
+    g.fillRect(rec);
     if (going > 0.0) {
         g.setColour(neon::of(8));
         g.fillRect(rec.toFloat().withWidth(static_cast<float>(rec.getWidth()) * static_cast<float>(going)));
     }
-    at.removeFromTop(2 * dot);
-    juce::Rectangle<int> recWhat = at.removeFromTop(6 * dot);
-    const int lostTakes = plugin.capture().dropped();
-    neon::write(g,
-                juce::String(now.sendEverything ? (going > 0.0 ? "RECORDING" : "WAITING FOR A BAR LINE") : "NOT RECORDING") +
-                    (lostTakes > 0 ? "   " + juce::String(lostTakes) + " DROPPED" : ""),
-                recWhat, juce::jmax(1, dot - 1), neon::dim);
-    at.removeFromTop(3 * dot);
 
-    loopsArea = at;
-    paintLoops(g, at);
+    telepathy::Client::Tempo tempo;
+    if (plugin.session().newTempo(tempo, 0) && tempo.bpm > 0.0 && h.known && std::abs(tempo.bpm - h.bpm) > 0.05)
+        neon::write(g, "SESSION IS " + onePlace(tempo.bpm) + " BPM: SET THE HOST TO IT", at.removeFromTop(6 * dot),
+                    juce::jmax(1, dot - 1), neon::of(0), neon::Align::left, static_cast<float>(dot) * 0.3f);
+
+    // all eight slots, always: the empty ones say how much room the session has left
+    const int gap = 2 * dot;
+    const int wide = (slotsArea.getWidth() - gap * (slotColumns - 1)) / slotColumns;
+    const int high = (slotsArea.getHeight() - gap * (slotRows - 1)) / slotRows;
+    for (int i = 0; i < telepathy::maxSlots; ++i) {
+        const int column = i % slotColumns, row = i / slotColumns;
+        paintSlot(g, {slotsArea.getX() + column * (wide + gap), slotsArea.getY() + row * (high + gap), wide, high}, i);
+    }
 }
 
-void TelepathyEditor::paintLoops(juce::Graphics& g, juce::Rectangle<int> area)
+void TelepathyEditor::paintSlot(juce::Graphics& g, juce::Rectangle<int> area, int index)
 {
-    juce::Rectangle<int> at = area;
-    neon::write(g, "LOOPS", at.removeFromTop(7 * dot), dot, neon::of(4));
-    at.removeFromTop(2 * dot);
+    const TelepathyPlugin::Slot& slot = plugin.slots()[static_cast<std::size_t>(index)];
+    const bool taken = slot.user.isNotEmpty();
+    const juce::Colour colour = taken ? neon::of(index + 3) : neon::of(-1);
+    const bool quiet = slot.muted && !slot.soloed;
 
-    if (rowCount == 0) {
-        neon::write(g, now.fetchEverything ? "NONE YET: THEY ARRIVE AS THEY ARE PLAYED" : "FETCHING IS OFF", at,
-                    juce::jmax(1, dot - 1), neon::dim);
+    neon::glassBox(g, area.toFloat(), colour, taken && !quiet, static_cast<float>(juce::jmax(1, dot / 2)));
+    juce::Rectangle<int> inside = area.reduced(2 * dot);
+
+    // the slot's number, always, so the eight places stay the eight places
+    juce::Rectangle<int> head = inside.removeFromTop(5 * dot);
+    neon::write(g, juce::String(index + 1), head.removeFromLeft(5 * dot), dot, taken ? colour : neon::dim);
+
+    if (!taken) {
+        neon::write(g, "FREE", head, dot, neon::dim);
         return;
     }
 
-    const TelepathyPlugin::Host h = plugin.host();
-    const int rowHigh = 13 * dot;
-    for (int i = 0; i < rowCount && at.getHeight() >= rowHigh; ++i) {
-        const LoopPlayer::Entry& row = rows[static_cast<std::size_t>(i)];
-        juce::Rectangle<int> line = at.removeFromTop(rowHigh);
-        const juce::Colour colour = neon::of(i + 3);
-        neon::glassBox(g, line.toFloat(), colour, !row.muted, static_cast<float>(juce::jmax(1, dot / 2)));
+    // mute and solo, at the far end of the name; ours has neither, there being nothing to mute
+    if (!slot.self) {
+        juce::Rectangle<int> keys = head.removeFromRight(20 * dot);
+        buttons.push_back({keys.removeFromRight(9 * dot), "S", neon::of(2), slot.soloed, solo, index});
+        keys.removeFromRight(2 * dot);
+        buttons.push_back({keys.removeFromRight(9 * dot), "M", neon::of(0), slot.muted, mute, index});
+    }
 
-        juce::Rectangle<int> inside = line.reduced(2 * dot, 2 * dot);
-        juce::Rectangle<int> muteArea = inside.removeFromRight(12 * dot);
-        juce::Rectangle<int> level = inside.removeFromRight(24 * dot).reduced(dot, 3 * dot);
-        buttons.push_back({muteArea, row.muted ? "OFF" : "ON", colour, !row.muted, mute, i});
+    neon::write(g, slot.user.toUpperCase() + (slot.leader ? " *" : "") + (slot.self ? " (YOU)" : ""), head, dot,
+                quiet ? neon::dim : neon::white);
 
-        neon::write(g, juce::String(row.user).toUpperCase(), inside.removeFromTop(5 * dot), dot,
-                    row.muted ? neon::dim : neon::white);
-        neon::write(g,
-                    juce::String(row.bars) + " BARS  " + twoPlaces(row.bpm) + " BPM  " + twoPlaces(row.seconds) + " S",
-                    inside.removeFromTop(5 * dot), juce::jmax(1, dot - 1), neon::dim);
+    // what it is, under the name
+    juce::Rectangle<int> what = inside.removeFromTop(5 * dot);
+    neon::write(g,
+                slot.hasLoop ? juce::String(slot.bars) + " BARS  " + onePlace(slot.bpm) + " BPM  " +
+                                   onePlace(slot.seconds) + " S"
+                             : (slot.present ? "NOTHING YET" : "GONE: LAST LOOP STILL PLAYING"),
+                what, juce::jmax(1, dot - 1), neon::dim);
 
-        // how loud it is, and where it is in the loop right now
-        gainBars.push_back(level);
+    // how loud it is, dragged; ours is set by INPUT rather than here
+    if (!slot.self) {
+        juce::Rectangle<int> level = inside.removeFromBottom(4 * dot).reduced(0, dot);
+        gainBars[static_cast<std::size_t>(index)] = level;
         g.setColour(colour.withAlpha(0.18f));
         g.fillRect(level);
-        g.setColour(colour);
-        g.fillRect(level.toFloat().withWidth(static_cast<float>(level.getWidth()) * juce::jlimit(0.0f, 1.0f, row.gain)));
-
-        if (h.playing && row.bars > 0) {
-            const double beats = static_cast<double>(row.bars) * static_cast<double>(row.beatsPerBar > 0 ? row.beatsPerBar : 4);
-            double into = std::fmod(h.ppq, beats);
-            if (into < 0.0) into += beats;
-            neon::meter(g, line.reduced(2 * dot).removeFromBottom(dot).toFloat(), row.bars,
-                        static_cast<int>(into / beats * row.bars) + 1, colour);
-        }
-        at.removeFromTop(2 * dot);
+        g.setColour(quiet ? neon::of(-1) : colour);
+        g.fillRect(level.toFloat().withWidth(static_cast<float>(level.getWidth()) *
+                                             juce::jlimit(0.0f, 1.0f, slot.gain)));
     }
+
+    // and the loop itself, filling what is left
+    const TelepathyPlugin::Host h = plugin.host();
+    float played = -1.0f;
+    if (h.playing && slot.hasLoop && slot.bars > 0) {
+        const double beats = static_cast<double>(slot.bars) * static_cast<double>(slot.beatsPerBar > 0 ? slot.beatsPerBar : 4);
+        double into = std::fmod(h.ppq, beats);
+        if (into < 0.0) into += beats;
+        played = static_cast<float>(into / beats);
+    }
+    if (slot.haveWave)
+        neon::wave(g, inside.reduced(0, dot).toFloat(), slot.wave.data(), TelepathyPlugin::waveformPoints,
+                   quiet ? neon::of(-1) : colour, played);
+    else
+        neon::write(g, slot.present ? "LISTENING" : "", inside.withTop(inside.getCentreY() - 2 * dot),
+                    juce::jmax(1, dot - 1), neon::dim, neon::Align::centre);
 }
 
 void TelepathyEditor::mouseDown(const juce::MouseEvent& e)
 {
-    for (std::size_t i = 0; i < gainBars.size(); ++i)
-        if (gainBars[i].contains(e.getPosition())) {
-            dragging = static_cast<int>(i);
+    for (int i = 0; i < telepathy::maxSlots; ++i)
+        if (!gainBars[static_cast<std::size_t>(i)].isEmpty() &&
+            gainBars[static_cast<std::size_t>(i)].expanded(0, 2 * dot).contains(e.getPosition())) {
+            dragging = i;
             mouseDrag(e);
             return;
         }
 
     for (const Button& b : buttons) {
         if (!b.area.contains(e.getPosition())) continue;
-        TelepathyPlugin::Settings wanted = plugin.settings();
+        TelepathyPlugin::Settings want = plugin.settings();
         switch (b.what) {
         case joinOrLeave:
-            writeSettings();
-            if (session.state == telepathy::Client::State::online) plugin.leave();
-            else plugin.join();
+            if (session.state == telepathy::Client::State::online) {
+                plugin.leave();
+            } else {
+                writeSettings();
+                plugin.join();
+            }
             break;
-        case fetchEverything: wanted.fetchEverything = !wanted.fetchEverything; plugin.apply(wanted); break;
-        case sendEverything: wanted.sendEverything = !wanted.sendEverything; plugin.apply(wanted); break;
-        case lead: wanted.lead = !wanted.lead; plugin.apply(wanted); break;
-        case passInput: wanted.passInput = !wanted.passInput; plugin.apply(wanted); break;
-        case bars: wanted.bars = b.which; plugin.apply(wanted); break;
-        case mute:
-            if (b.which >= 0 && b.which < rowCount)
-                plugin.player().setMuted(rows[static_cast<std::size_t>(b.which)].id,
-                                         !rows[static_cast<std::size_t>(b.which)].muted);
-            break;
+        case lead: want.lead = !want.lead; plugin.apply(want); break;
+        case passInput: want.passInput = !want.passInput; plugin.apply(want); break;
+        case bars: want.bars = b.which; plugin.apply(want); break;
+        case mute: plugin.setSlotMuted(b.which, !plugin.slots()[static_cast<std::size_t>(b.which)].muted); break;
+        case solo: plugin.setSlotSoloed(b.which, !plugin.slots()[static_cast<std::size_t>(b.which)].soloed); break;
         default: break;
         }
         refresh();
@@ -324,10 +378,10 @@ void TelepathyEditor::mouseDown(const juce::MouseEvent& e)
 
 void TelepathyEditor::mouseDrag(const juce::MouseEvent& e)
 {
-    if (dragging < 0 || dragging >= static_cast<int>(gainBars.size()) || dragging >= rowCount) return;
+    if (dragging < 0 || dragging >= telepathy::maxSlots) return;
     const juce::Rectangle<int> bar = gainBars[static_cast<std::size_t>(dragging)];
-    const float part = juce::jlimit(0.0f, 1.0f, static_cast<float>(e.x - bar.getX()) / static_cast<float>(juce::jmax(1, bar.getWidth())));
-    plugin.player().setGain(rows[static_cast<std::size_t>(dragging)].id, part);
+    if (bar.isEmpty()) return;
+    plugin.setSlotGain(dragging, static_cast<float>(e.x - bar.getX()) / static_cast<float>(juce::jmax(1, bar.getWidth())));
     refresh();
 }
 

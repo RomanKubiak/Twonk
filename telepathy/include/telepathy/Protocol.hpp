@@ -31,6 +31,13 @@ constexpr std::uint16_t defaultPort = 7700;
 /// @brief What the protocol understands; a peer closes the connection on anything else.
 constexpr int version = 1;
 
+/// @brief How many peers a session holds, and so how many slots everyone shows.
+///
+/// A slot is a peer's place in the session: one person, one loop playing, one set of controls over
+/// it. Eight is what fits on a panel and reads at a glance, and it is the same number everywhere, so
+/// every peer draws the same session.
+constexpr int maxSlots = 8;
+
 /// @brief The largest frame payload accepted, so a bad length cannot ask for a huge allocation.
 constexpr std::uint32_t maxPayload = 16u << 20;
 

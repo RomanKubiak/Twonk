@@ -1,15 +1,20 @@
 #pragma once
 
-#include "LoopPlayer.hpp"
 #include "Neon.hpp"
 #include "Plugin.hpp"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <array>
+#include <vector>
 
 /// @file Editor.hpp
 /// @brief The panel: the GLITCH cell's night sky and neon pixels, over a session.
+///
+/// There are two panels, not one, and never both at once. Before joining there is nothing worth
+/// showing but where to join and as whom, and once in there is nothing worth showing about typing a
+/// password again: mixing the two leaves a panel that is mostly disabled controls. @ref View says
+/// which one is up, and it follows the session rather than anything the user clicks.
 class TelepathyEditor final : public juce::AudioProcessorEditor {
 public:
     explicit TelepathyEditor(TelepathyPlugin& plugin);
@@ -25,6 +30,9 @@ public:
     void mouseUp(const juce::MouseEvent& e) override;
 
 private:
+    /// @brief Which panel is up.
+    enum class View { login, running };
+
     /// @brief Something that can be pressed; what it does is decided by @ref what.
     struct Button {
         juce::Rectangle<int> area;
@@ -32,36 +40,42 @@ private:
         juce::Colour colour;
         bool lit = false;
         int what = 0;         ///< @ref Does
-        int which = 0;        ///< the row it belongs to, for the per-peer ones
+        int which = 0;        ///< which slot or which choice, for the ones that need it
     };
 
     /// @brief What a press does.
-    enum Does { nothing, joinOrLeave, fetchEverything, sendEverything, lead, passInput, bars, mute, solo };
+    enum Does { nothing, joinOrLeave, lead, passInput, bars, mute, solo };
+
+    /// @brief What the session says, which is what decides the view.
+    View wanted() const;
 
     void readSettings();
     void writeSettings();
-    void layOut();
-    void paintServer(juce::Graphics& g, juce::Rectangle<int> area);
-    void paintSession(juce::Graphics& g, juce::Rectangle<int> area);
-    void paintLoops(juce::Graphics& g, juce::Rectangle<int> area);
-    void paintButton(juce::Graphics& g, const Button& b, int dot) const;
     void style(juce::TextEditor& field, const juce::String& hint, bool secret = false);
+    void placeFields();
+
+    void layOut();
+    void layOutLogin();
+    void layOutRunning();
+    void paintLogin(juce::Graphics& g);
+    void paintRunning(juce::Graphics& g);
+    void paintSlot(juce::Graphics& g, juce::Rectangle<int> area, int index);
+    void paintButton(juce::Graphics& g, const Button& b, int dot) const;
+    void paintTitle(juce::Graphics& g, juce::Rectangle<int> area, int size) const;
 
     TelepathyPlugin& plugin;
 
     juce::TextEditor hostField, portField, userField, passwordField;
-    juce::Label hostLabel, portLabel, userLabel, passwordLabel;
 
     std::vector<Button> buttons;
-    juce::Rectangle<int> serverArea, sessionArea, loopsArea;
-    std::array<LoopPlayer::Entry, LoopPlayer::maxLoops> rows{};
-    int rowCount = 0;
-    std::vector<juce::Rectangle<int>> gainBars;   ///< one per row, dragged to set how loud it is
-    int dragging = -1;
+    juce::Rectangle<int> loginArea, headArea, slotsArea;
+    std::array<juce::Rectangle<int>, telepathy::maxSlots> gainBars{};
 
     TelepathyPlugin::Settings now;
     telepathy::Client::Status session;
-    int dot = 2;   ///< the size of a letter's pixel, from the window's size
+    View view = View::login;
+    int dot = 2;          ///< the size of a letter's pixel, from the window's size
+    int dragging = -1;    ///< the slot whose gain is being dragged
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(TelepathyEditor)
 };

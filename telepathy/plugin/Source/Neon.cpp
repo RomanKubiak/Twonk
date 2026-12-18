@@ -171,4 +171,28 @@ void meter(juce::Graphics& g, juce::Rectangle<float> area, int count, int lit, j
     }
 }
 
+void wave(juce::Graphics& g, juce::Rectangle<float> area, const float* peaks, int count, juce::Colour colour,
+          float played)
+{
+    if (!peaks || count <= 0 || area.getHeight() <= 0.0f) return;
+
+    const float middle = area.getCentreY();
+    const float reach = area.getHeight() * 0.5f;
+    const float each = area.getWidth() / static_cast<float>(count);
+    const float wide = juce::jmax(1.0f, each - juce::jmax(1.0f, each * 0.2f));
+    const float through = played * static_cast<float>(count);
+
+    // the centre line, so an empty or silent stretch still reads as a loop rather than as nothing
+    g.setColour(colour.withAlpha(0.22f));
+    g.fillRect(juce::Rectangle<float>(area.getX(), middle - 0.5f, area.getWidth(), 1.0f));
+
+    for (int i = 0; i < count; ++i) {
+        const float peak = juce::jlimit(0.0f, 1.0f, peaks[static_cast<std::size_t>(i)]);
+        const float high = juce::jmax(1.0f, peak * reach);
+        const bool behind = played >= 0.0f && static_cast<float>(i) <= through;
+        g.setColour(colour.withAlpha(behind ? 0.95f : 0.45f));
+        g.fillRect(juce::Rectangle<float>(area.getX() + static_cast<float>(i) * each, middle - high, wide, high * 2.0f));
+    }
+}
+
 }  // namespace neon

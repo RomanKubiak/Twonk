@@ -8,6 +8,7 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include <array>
 #include <atomic>
 #include <cmath>
 
@@ -19,17 +20,56 @@ public:
     TelepathyPlugin();
     ~TelepathyPlugin() override;
 
+    /// @brief How many points a slot's waveform is drawn from.
+    static constexpr int waveformPoints = 96;
+
     /// @brief Where to join and as whom, and what to do once in.
+    ///
+    /// @note Fetching and sending are not in here. A session is only a session if everyone's sound
+    ///       reaches everyone: a peer that takes without giving, or sits there deaf, is a bug rather
+    ///       than a setting, so both run always and neither can be switched off.
     struct Settings {
         juce::String host, user, password;
         int port = telepathy::defaultPort;
-        bool fetchEverything = true;    ///< fetch each loop as the session hears of it
-        bool sendEverything = false;    ///< send every take as it is finished
         bool lead = false;              ///< offer this host's transport as the session's tempo
         int bars = 4;
         float sessionGain = 1.0f;       ///< how loud the other peers are against what comes in
         bool passInput = true;          ///< let what comes in go out as well
     };
+
+    /// @brief One peer's place in the session: who, what they are playing, and the say we have over it.
+    ///
+    /// A slot is held by a peer for as long as they are in the session, and for as long after as
+    /// their last loop is still playing, so the panel does not reshuffle itself under the mouse
+    /// whenever somebody comes or goes. Mute, solo and gain belong to the slot rather than to the
+    /// loop in it, because a peer sends a fresh loop every few bars.
+    struct Slot {
+        juce::String user;                           ///< empty when the slot is free
+        bool present = false;                        ///< in the session right now
+        bool leader = false;                         ///< their host sets the session's tempo
+        bool self = false;                            ///< this is us
+        bool hasLoop = false;
+        int bars = 0, beatsPerBar = 4;
+        double bpm = 0.0, seconds = 0.0;
+        float gain = 1.0f;
+        bool muted = false, soloed = false;
+        bool haveWave = false;
+        std::array<float, waveformPoints> wave{};    ///< the loop's shape, 0 to 1
+    };
+
+    /// @brief The session's slots, all @ref telepathy::maxSlots of them, free ones included.
+    /// @note Message thread only: the timer fills these in and the editor draws them, and both of
+    ///       those are the message thread, so none of it needs a lock.
+    const std::array<Slot, telepathy::maxSlots>& slots() const { return places; }
+
+    /// @brief Mutes or unmutes the peer in a slot.
+    void setSlotMuted(int slot, bool muted);
+
+    /// @brief Solos or unsolos the peer in a slot.
+    void setSlotSoloed(int slot, bool soloed);
+
+    /// @brief Sets how loud the peer in a slot is, 0 to 1.
+    void setSlotGain(int slot, float gain);
 
     /// @brief What it is set to; safe from the message thread.
     Settings settings() const;
@@ -91,6 +131,12 @@ private:
     void sendTake();
     /// @brief Tells the session where this host's transport is, when this peer leads.
     void tellTempo();
+    /// @brief Matches the slots to who is in the session and what is playing.
+    void refreshSlots();
+    /// @brief The slot a peer holds, taking a free one if they have none; -1 when all eight are taken.
+    int slotFor(const juce::String& user);
+    /// @brief Reduces a buffer to a slot's worth of peaks, scaled so the loudest point is 1.
+    static void traceWave(const juce::AudioBuffer<float>& audio, int frames, std::array<float, waveformPoints>& into);
 
     telepathy::Client client;
     LoopPlayer playing;
@@ -100,6 +146,8 @@ private:
     mutable juce::CriticalSection settingsLock;
     Settings kept;
     juce::String said;
+
+    std::array<Slot, telepathy::maxSlots> places{};
 
     std::atomic<double> ppq{0.0}, bpm{120.0};
     std::atomic<int> beatsPerBar{4};
