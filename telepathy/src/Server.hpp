@@ -41,6 +41,19 @@ public:
     /// @brief Who this is, once they are logged in; empty before that.
     const std::string& user() const { return who; }
 
+    /// @brief What the stats page shows of one peer.
+    struct Traffic {
+        std::string from;              ///< the address it connected from
+        double since = 0;              ///< when it connected, seconds on the wall clock
+        double heard = 0;              ///< when it last sent anything, on @ref Server::now
+        std::uint64_t bytesIn = 0, bytesOut = 0, framesIn = 0, framesOut = 0;
+    };
+    const Traffic& traffic() const { return seen; }
+    /// @brief Frames waiting to go out to this peer: a slow link shows here first.
+    std::size_t queued() const { return outbox.size(); }
+    /// @brief How far the loop this peer is sending has got, 0..1; -1 when none is on its way.
+    double uploading() const;
+
     /// @brief Stops the session and closes its socket.
     void close();
 
@@ -66,6 +79,7 @@ private:
     std::vector<std::uint8_t> incoming;
     std::deque<std::vector<std::uint8_t>> outbox;
     bool open = true;   ///< false once nothing more will be queued; the writer then drains and closes
+    Traffic seen;
 
     /// @brief The loop this peer is sending, between its offer and its done.
     struct Incoming {
@@ -86,12 +100,29 @@ public:
         int iterations = defaultIterations;
         std::map<std::string, std::string> users;   ///< name -> the key hex @ref auth::deriveKey made
         std::uint32_t chunkBytes = 64 * 1024;       ///< how much of a loop goes in one blob frame
+        int webPort = defaultPort + 1;              ///< the stats page, on the same address; 0: none
     };
+
+    /// @brief Everything counted since the server started, for the stats page.
+    struct Counters {
+        std::uint64_t connections = 0, logins = 0, refused = 0;
+        std::uint64_t bytesIn = 0, bytesOut = 0, framesIn = 0, framesOut = 0;
+        std::uint64_t loopsStored = 0, bytesStored = 0, fetches = 0;
+    };
+    Counters counters;
 
     Server(asio::io_context& io, Config config, LoopStore& store);
 
     /// @brief Accepts peers until the context stops.
     asio::awaitable<void> accept();
+
+    /// @brief Serves the stats page and its JSON on @ref Config::webPort until the context stops.
+    /// @note Web.cpp: plain HTTP/1.0, one request per connection, nothing that changes anything.
+    asio::awaitable<void> web();
+    /// @brief Takes a sample of the process, the traffic and the store once a second.
+    asio::awaitable<void> sample();
+    /// @brief The numbers the stats page draws, as JSON.
+    std::string stats() const;
 
     /// @brief Seconds on the server's own clock: what every time in the protocol is measured on.
     static double now();
@@ -123,6 +154,21 @@ private:
     LoopStore& store;
     std::vector<std::shared_ptr<Session>> peers;   ///< logged in, longest first
     std::string tempo;                             ///< the leader's last word on the transport
+
+    /// @brief One second's sample, for the page's graphs.
+    struct Sample {
+        double at = 0, cpu = 0, rss = 0, in = 0, out = 0, lag = 0;   ///< %, bytes, bytes/s, ms
+        int peers = 0;
+    };
+    std::deque<Sample> history;                    ///< the last few minutes, oldest first
+    /// @brief What the store's folder holds, counted every few seconds rather than per request.
+    struct Disk {
+        std::uint64_t used = 0, files = 0, loops = 0, partial = 0;
+        std::uint64_t capacity = 0, free = 0, available = 0;
+    } disk;
+    mutable std::deque<std::string> recent;        ///< the last lines @ref log printed
+    double startedAt = now();                      ///< on @ref now
+    double startedWall = 0;                        ///< the same moment on the wall clock
 };
 
 }  // namespace telepathy

@@ -23,7 +23,8 @@
 ///     telepathy adduser NAME [--config F] add a user, or change their password
 ///     telepathy deluser NAME [--config F]
 ///
-/// The config is JSON: listen, port, storage, iterations and users. Only each password's derived
+/// The config is JSON: listen, port, web (the stats page's port, 0 for none; port + 1 when left
+/// out), storage, iterations and users. Only each password's derived
 /// key is kept, never the password.
 
 using nlohmann::json;
@@ -69,6 +70,7 @@ bool load(const fs::path& path, telepathy::Server::Config& out)
     out.port = j.value("port", out.port);
     if (j.contains("storage")) out.storage = fs::path(j.value("storage", std::string()));
     out.iterations = j.value("iterations", out.iterations);
+    out.webPort = j.value("web", out.port == 0 ? 0 : out.port + 1);
     if (j.contains("users") && j["users"].is_object())
         for (const auto& [name, entry] : j["users"].items())
             if (entry.is_object()) out.users[name] = entry.value("key", "");
@@ -80,7 +82,7 @@ bool save(const fs::path& path, const telepathy::Server::Config& c)
     json users = json::object();
     for (const auto& [name, key] : c.users) users[name] = json{{"key", key}};
     const json j{{"listen", c.listen}, {"port", c.port}, {"storage", c.storage.string()},
-                 {"iterations", c.iterations}, {"users", users}};
+                 {"iterations", c.iterations}, {"web", c.webPort}, {"users", users}};
     const fs::path tmp = fs::path(path).concat(".tmp");
     {
         std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
@@ -169,6 +171,8 @@ int main(int argc, char** argv)
         asio::signal_set signals(io, SIGINT, SIGTERM);
         signals.async_wait([&io](const asio::error_code&, int) { io.stop(); });
         asio::co_spawn(io, [&server] { return server.accept(); }, asio::detached);
+        asio::co_spawn(io, [&server] { return server.sample(); }, asio::detached);
+        if (config.webPort != 0) asio::co_spawn(io, [&server] { return server.web(); }, asio::detached);
         io.run();
     } catch (const std::exception& e) {
         std::cerr << "stopped: " << e.what() << '\n';

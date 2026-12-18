@@ -52,6 +52,17 @@ Session::Session(Server& s, asio::ip::tcp::socket sock)
 {
     asio::error_code ec;
     socket.set_option(asio::ip::tcp::no_delay(true), ec);   // the tempo's small frames go at once
+    const auto end = socket.remote_endpoint(ec);
+    seen.from = ec ? std::string("?") : end.address().to_string();
+    seen.since = static_cast<double>(std::time(nullptr));
+    seen.heard = Server::now();
+    ++server.counters.connections;
+}
+
+double Session::uploading() const
+{
+    if (!arriving || arriving->info.bytes == 0) return -1;
+    return static_cast<double>(arriving->got) / static_cast<double>(arriving->info.bytes);
 }
 
 void Session::send(const std::string& text)
@@ -84,7 +95,11 @@ asio::awaitable<bool> Session::nextFrame(Frame& out)
 {
     for (;;) {
         std::string why;
-        if (take(incoming, out, why)) co_return true;
+        if (take(incoming, out, why)) {
+            ++seen.framesIn;
+            ++server.counters.framesIn;
+            co_return true;
+        }
         if (!why.empty()) {
             server.log((who.empty() ? std::string("a peer") : who) + ": " + why);
             co_return false;
@@ -93,6 +108,9 @@ asio::awaitable<bool> Session::nextFrame(Frame& out)
         const auto [ec, n] =
             co_await socket.async_read_some(asio::buffer(buf), asio::as_tuple(asio::use_awaitable));
         if (ec || n == 0) co_return false;
+        seen.bytesIn += n;
+        server.counters.bytesIn += n;
+        seen.heard = Server::now();
         incoming.insert(incoming.end(), buf, buf + n);
     }
 }
@@ -111,6 +129,10 @@ asio::awaitable<void> Session::write()
         const auto [ec, n] =
             co_await asio::async_write(socket, asio::buffer(frame), asio::as_tuple(asio::use_awaitable));
         if (ec) break;
+        seen.bytesOut += n;
+        ++seen.framesOut;
+        server.counters.bytesOut += n;
+        ++server.counters.framesOut;
     }
     close();
 }
@@ -142,10 +164,12 @@ asio::awaitable<bool> Session::login()
         json no = message(Message::error);
         no["message"] = "wrong user name or password";
         send(no.dump());
+        ++server.counters.refused;
         server.log("refused " + (user.empty() ? std::string("(no name)") : user));
         co_return false;
     }
     who = user;
+    ++server.counters.logins;
     co_return true;
 }
 
@@ -212,6 +236,8 @@ asio::awaitable<void> Session::onJson(const std::string& text)
         finished.at = Server::now();
         std::string why;
         if (server.loops().finish(finished, why)) {
+            ++server.counters.loopsStored;
+            server.counters.bytesStored += finished.bytes;
             server.log("stored " + finished.id.substr(0, 12) + " from " + who + ", " +
                        std::to_string(finished.bytes) + " bytes");
             json out = message(Message::loop);
@@ -238,6 +264,7 @@ asio::awaitable<void> Session::onJson(const std::string& text)
             send(no.dump());
             break;
         }
+        ++server.counters.fetches;
         asio::co_spawn(socket.get_executor(),
                        [self = shared_from_this(), id, request, offset] { return self->feedFetch(id, request, offset); },
                        asio::detached);
@@ -313,7 +340,7 @@ asio::awaitable<void> Session::run()
 // --- the server --------------------------------------------------------------------------------
 
 Server::Server(asio::io_context& context, Config settings, LoopStore& loops)
-    : io(context), config(std::move(settings)), store(loops)
+    : io(context), config(std::move(settings)), store(loops), startedWall(static_cast<double>(std::time(nullptr)))
 {
 }
 
@@ -334,6 +361,8 @@ void Server::log(const std::string& line) const
 #endif
     std::strftime(when, sizeof when, "%Y-%m-%d %H:%M:%S", &tm);
     std::cout << when << ' ' << line << std::endl;
+    recent.push_back(std::string(when) + ' ' + line);
+    while (recent.size() > 40) recent.pop_front();
 }
 
 Session* Server::leader() const { return peers.empty() ? nullptr : peers.front().get(); }

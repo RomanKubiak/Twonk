@@ -48,7 +48,7 @@ target_include_directories(telepathy-proto PUBLIC include ${brain}/include ${bra
 add_library(telepathy-client STATIC src/Client.cpp)
 target_link_libraries(telepathy-client PUBLIC telepathy-proto asio)
 
-add_executable(telepathy src/Main.cpp src/Server.cpp)
+add_executable(telepathy src/Main.cpp src/Server.cpp src/Web.cpp)
 target_include_directories(telepathy PRIVATE src)
 target_link_libraries(telepathy PRIVATE telepathy-proto asio)
 

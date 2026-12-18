@@ -21,6 +21,21 @@ On Windows the build needs a `vcvars64.bat` shell (MSVC and the Windows SDK); on
 newer. `--config` defaults to `telepathy.json` in the working directory, and the loops go in
 `loops/` beside it. Only each password's derived key is stored, never the password.
 
+### The stats page
+
+The server also answers plain HTTP on the next port up (`7701` by default; `"web"` in the config
+sets it, `0` turns it off), on the same address the session listens on. `/` is a page that shows
+who is in (from where, for how long, what they sent and received, how full their queue is, how far
+an upload has got) and which users are not; CPU, memory, network and loop lag over the last five
+minutes, sampled once a second; the store (loops, files, bytes taken, what is arriving) and the
+disk it is on (free, free to the server's user, size); totals since the start; and the last log
+lines. `/stats.json` is the same numbers for anything else that wants them. It changes nothing and
+has no login, but it names users and their addresses: keep it on the LAN.
+
+Loop lag is how late a one-second timer wakes on the server's one thread. Everything a peer sends
+waits behind whatever else that thread is doing, so it is the number to watch when a session feels
+slow.
+
 ## The protocol
 
 One TCP connection on one port (7700) carries everything. Every frame is
@@ -146,8 +161,13 @@ is one implementation of it and not two.
 - **The look** is the GLITCH cell's, ported from `brain/cells/glitch/panel.lua`: the same palette,
   the same five-by-five pixel letters, the night sky and its horizon, glass boxes with neon edges.
   No system font is used for anything but the four text fields.
-- **The password is not saved.** Everything else goes in the host's project file; a session password
-  has no business travelling with a project that gets copied and shared, so it is typed each time.
+- **The password is saved, sealed to this machine.** It goes in the host's project file (and the
+  standalone's settings) BlowFish-encrypted under a key made from the computer's name and the
+  account's login name, as `v1:` and base64. That keeps it out of plain sight in a project that is
+  copied and shared, and on another machine it simply does not open, so the field comes up empty.
+  It is not protection against someone who has this account: they can open it the same way.
+- **Small letters do not glow.** The glow is only drawn from four-pixel dots up, and never wider
+  than 0.4 of one, so the smallest text stays sharp; labels wrap rather than run under buttons.
 
 ## It has taken over from the Python server
 
