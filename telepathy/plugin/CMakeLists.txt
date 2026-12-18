@@ -14,6 +14,12 @@ FetchContent_MakeAvailable(JUCE)
 # build output instead.
 option(TELEPATHY_INSTALL_PLUGIN "Copy the built VST3 into the system plugin folder" ON)
 
+# ASIO is Steinberg's, and its SDK may not be redistributed, so it cannot be fetched the way JUCE is:
+# point this at the SDK's common/ folder (the one holding iasiodrv.h) and the standalone offers ASIO
+# as well. Left empty, Windows still has WASAPI (shared and exclusive) and DirectSound, which need
+# nothing. CoreAudio and ALSA are always there on their own platforms.
+set(TELEPATHY_ASIO_SDK "" CACHE PATH "The Steinberg ASIO SDK's common/ folder; ASIO is left out when empty")
+
 juce_add_plugin(telepathy-plugin
     VERSION                 ${PROJECT_VERSION}
     PRODUCT_NAME            "Telepathy"
@@ -21,7 +27,7 @@ juce_add_plugin(telepathy-plugin
     BUNDLE_ID               "org.twonk.telepathy"
     PLUGIN_MANUFACTURER_CODE Twnk
     PLUGIN_CODE             Tjam
-    FORMATS                 VST3
+    FORMATS                 VST3 Standalone
     VST3_CATEGORIES         Fx
     IS_SYNTH                FALSE
     NEEDS_MIDI_INPUT        FALSE
@@ -57,4 +63,14 @@ target_link_libraries(telepathy-plugin
 
 if(MSVC)
     target_compile_options(telepathy-plugin PRIVATE /bigobj)
+endif()
+
+if(TELEPATHY_ASIO_SDK)
+    if(NOT EXISTS "${TELEPATHY_ASIO_SDK}/iasiodrv.h")
+        message(FATAL_ERROR "TELEPATHY_ASIO_SDK is set but ${TELEPATHY_ASIO_SDK}/iasiodrv.h is not there: "
+                            "it wants the SDK's common/ folder.")
+    endif()
+    target_compile_definitions(telepathy-plugin PUBLIC JUCE_ASIO=1)
+    target_include_directories(telepathy-plugin PUBLIC ${TELEPATHY_ASIO_SDK})
+    message(STATUS "telepathy: the standalone will offer ASIO, from ${TELEPATHY_ASIO_SDK}")
 endif()

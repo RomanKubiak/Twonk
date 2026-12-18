@@ -175,6 +175,14 @@ void TelepathyEditor::layOutRunning()
         buttons.push_back({controls.removeFromLeft(wide * dot).reduced(dot, 0), label, neon::of(colour), lit, what, 0});
         controls.removeFromLeft(2 * dot);
     };
+    // a transport of our own, when the host has none: without it nothing would play at all
+    if (plugin.ownTransport()) {
+        const bool going = plugin.ownPlaying();
+        toggle(going ? "STOP" : "PLAY", going, playStop, going ? 0 : 3, 22);
+        buttons.push_back({controls.removeFromLeft(7 * dot).reduced(dot, 0), "-", neon::of(6), false, slower, 0});
+        buttons.push_back({controls.removeFromLeft(7 * dot).reduced(dot, 0), "+", neon::of(6), false, faster, 0});
+        controls.removeFromLeft(2 * dot);
+    }
     toggle(now.lead ? "TEMPO: LEADING" : "TEMPO: FOLLOWING", now.lead, lead, 6, 46);
     toggle(now.passInput ? "INPUT: THROUGH" : "INPUT: MUTED", now.passInput, passInput, 11, 42);
 
@@ -244,8 +252,8 @@ void TelepathyEditor::paintRunning(juce::Graphics& g)
     const double going = plugin.capture().progress();
     const int lostTakes = plugin.capture().dropped();
     neon::write(g,
-                "ROUND TRIP " + onePlace(session.rttMs) + " MS   HOST " + onePlace(h.bpm) + " BPM" +
-                    (h.known ? "" : "   NO TRANSPORT") +
+                "ROUND TRIP " + onePlace(session.rttMs) + " MS   " + (h.own ? "OWN " : "HOST ") +
+                    onePlace(h.bpm) + " BPM" + (h.own && !h.playing ? "   STOPPED" : "") +
                     (going > 0.0 ? "   SENDING" : "   WAITING FOR A BAR LINE") +
                     (lostTakes > 0 ? "   " + juce::String(lostTakes) + " DROPPED" : ""),
                 at.removeFromTop(6 * dot), juce::jmax(1, dot - 1), neon::dim);
@@ -367,6 +375,12 @@ void TelepathyEditor::mouseDown(const juce::MouseEvent& e)
         case lead: want.lead = !want.lead; plugin.apply(want); break;
         case passInput: want.passInput = !want.passInput; plugin.apply(want); break;
         case bars: want.bars = b.which; plugin.apply(want); break;
+        case playStop: plugin.startStop(!plugin.ownPlaying()); break;
+        case slower:
+        case faster:
+            want.ownBpm = juce::jlimit(40.0, 300.0, want.ownBpm + (b.what == faster ? 1.0 : -1.0));
+            plugin.apply(want);
+            break;
         case mute: plugin.setSlotMuted(b.which, !plugin.slots()[static_cast<std::size_t>(b.which)].muted); break;
         case solo: plugin.setSlotSoloed(b.which, !plugin.slots()[static_cast<std::size_t>(b.which)].soloed); break;
         default: break;

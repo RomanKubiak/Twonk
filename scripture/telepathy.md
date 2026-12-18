@@ -69,6 +69,28 @@ cmake --build telepathy/build --target telepathy-plugin_VST3
 # -> telepathy/build/plugin/telepathy-plugin_artefacts/<config>/VST3/Telepathy.vst3
 ```
 
+It builds as a **VST3 and a standalone**. The standalone is `telepathy-plugin_artefacts/<config>/
+Standalone/Telepathy.exe`, and its Options button opens JUCE's own device selector: the device type
+(WASAPI, DirectSound, ALSA, CoreAudio, and ASIO when it is built in), the input and output device,
+the channels, the rate and the buffer size. Two things about it:
+
+- **ASIO needs a licence.** Steinberg's SDK may not be redistributed, so it cannot be fetched the way
+  JUCE is. Point `-DTELEPATHY_ASIO_SDK=<path>` at the SDK's `common/` folder, the one holding
+  `iasiodrv.h`, and the standalone offers ASIO too. Without it Windows still has WASAPI, shared and
+  exclusive, and DirectSound, which need nothing.
+- **Its input starts muted.** JUCE mutes a standalone's input when the plugin has both input and
+  output, because speakers feeding a microphone is a feedback loop. Press *Unmute Input* to send
+  anything to the session.
+
+**The standalone keeps a transport of its own**, and has to: a plugin host always has one, and the
+standalone has none at all - JUCE only fits a playhead to an iOS Inter-App Audio device - while
+everything here, playing and recording alike, is placed on a bar grid. So PLAY, STOP and a tempo
+appear in the panel only when the host gives us none. Joined to a session with a leader, that
+transport follows the leader instead: the leader's anchor says a tick at a moment on the server's
+clock, and the clock sync makes that moment comparable with ours, so the grids line up rather than
+merely running at the same speed. In a plugin host none of this applies and the host's own grid is
+followed, untouched.
+
 JUCE 8.0.9, fetched by CMake; x86-64, Windows and Linux. `-DTELEPATHY_PLUGIN=ON` is needed because
 the server has no use for JUCE and should not wait for it. `TELEPATHY_INSTALL_PLUGIN` is on, so each
 build also drops the bundle into the system's VST3 folder and no host can load a stale copy:

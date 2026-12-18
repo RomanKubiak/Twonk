@@ -46,6 +46,7 @@ TelepathyPlugin::Host TelepathyPlugin::host() const
     h.beatsPerBar = beatsPerBar.load(std::memory_order_relaxed);
     h.playing = rolling.load(std::memory_order_relaxed);
     h.known = haveHost.load(std::memory_order_relaxed);
+    h.own = mine.load(std::memory_order_relaxed);
     return h;
 }
 
@@ -61,7 +62,16 @@ void TelepathyPlugin::apply(const Settings& wanted)
     gain.store(wanted.sessionGain, std::memory_order_relaxed);
     through.store(wanted.passInput, std::memory_order_relaxed);
     recorder.setBars(wanted.bars);
+    // our own tempo, which only matters when nobody in the session is leading
+    if (wanted.ownBpm > 0.0 && !client.online()) mineBpm.store(wanted.ownBpm, std::memory_order_relaxed);
     if (rejoin && client.online()) join();
+}
+
+void TelepathyPlugin::startStop(bool playing)
+{
+    if (!mine.load(std::memory_order_relaxed)) return;
+    if (!playing) minePpq.store(0.0, std::memory_order_relaxed);   // stopped goes back to the top
+    minePlaying.store(playing, std::memory_order_relaxed);
 }
 
 int TelepathyPlugin::slotFor(const juce::String& user)
@@ -235,6 +245,23 @@ void TelepathyPlugin::processBlock(juce::AudioBuffer<float>& audio, juce::MidiBu
             rolls = position->getIsPlaying();
             if (const auto signature = position->getTimeSignature()) perBar = juce::jmax(1, signature->numerator);
         }
+    // A host with no transport of its own (the standalone): we are the transport. Everything below
+    // is placed on a bar grid, so without this nothing would play and nothing would be recorded.
+    mine.store(!known, std::memory_order_relaxed);
+    if (!known) {
+        if (anchorWanted.exchange(false, std::memory_order_acquire))
+            minePpq.store(anchorTo.load(std::memory_order_relaxed), std::memory_order_relaxed);
+        atBpm = mineBpm.load(std::memory_order_relaxed);
+        if (atBpm <= 0.0) atBpm = 120.0;
+        rolls = minePlaying.load(std::memory_order_relaxed);
+        atPpq = minePpq.load(std::memory_order_relaxed);
+        known = true;   // from here on it is a transport like any other
+        const double rate = getSampleRate() > 0.0 ? getSampleRate() : 48000.0;
+        if (rolls)
+            minePpq.store(atPpq + static_cast<double>(audio.getNumSamples()) * atBpm / 60.0 / rate,
+                          std::memory_order_relaxed);
+    }
+
     ppq.store(atPpq, std::memory_order_relaxed);
     bpm.store(atBpm, std::memory_order_relaxed);
     beatsPerBar.store(perBar, std::memory_order_relaxed);
@@ -374,6 +401,29 @@ void TelepathyPlugin::tellTempo()
     lastToldAt = at;
 }
 
+void TelepathyPlugin::followTempo()
+{
+    // Only a host without a transport of its own: a plugin host's own bar grid is the one to follow,
+    // and the session's tempo is reported against it rather than imposed on it.
+    if (!mine.load(std::memory_order_relaxed)) return;
+    const Settings now = settings();
+    if (now.lead) return;   // we are the one setting it
+
+    telepathy::Client::Tempo tempo;
+    if (!client.newTempo(tempo, seenTempo) || tempo.bpm <= 0.0) return;
+    seenTempo = tempo.serial;
+
+    // Where the leader's grid is now: its anchor says a tick at a moment on the server's clock, and
+    // the clock sync makes that moment comparable with ours, so the two grids line up rather than
+    // merely running at the same speed.
+    const double ppqn = tempo.ppqn > 0 ? static_cast<double>(tempo.ppqn) : 24.0;
+    const double since = client.serverNow() - tempo.at;
+    mineBpm.store(tempo.bpm, std::memory_order_relaxed);
+    anchorTo.store(tempo.tick / ppqn + since * tempo.bpm / 60.0, std::memory_order_relaxed);
+    anchorWanted.store(true, std::memory_order_release);
+    minePlaying.store(tempo.playing, std::memory_order_relaxed);
+}
+
 void TelepathyPlugin::timerCallback()
 {
     playing.collect();
@@ -401,6 +451,7 @@ void TelepathyPlugin::timerCallback()
     // and every take we finish goes out as it is finished, for the same reason
     sendTake();
     tellTempo();
+    followTempo();
     refreshSlots();
 
     if (auto* editor = dynamic_cast<TelepathyEditor*>(getActiveEditor())) editor->refresh();
@@ -416,6 +467,7 @@ void TelepathyPlugin::getStateInformation(juce::MemoryBlock& into)
     state.setAttribute("port", now.port);
     state.setAttribute("user", now.user);
     state.setAttribute("lead", now.lead);
+    state.setAttribute("ownBpm", now.ownBpm);
     state.setAttribute("bars", now.bars);
     state.setAttribute("sessionGain", now.sessionGain);
     state.setAttribute("passInput", now.passInput);
@@ -431,6 +483,7 @@ void TelepathyPlugin::setStateInformation(const void* data, int bytes)
     now.port = state->getIntAttribute("port", now.port);
     now.user = state->getStringAttribute("user", now.user);
     now.lead = state->getBoolAttribute("lead", now.lead);
+    now.ownBpm = state->getDoubleAttribute("ownBpm", now.ownBpm);
     // fetchEverything and sendEverything were saved by earlier versions; both are always on now, so
     // a project written back then is read without them and behaves the way it should.
     now.bars = state->getIntAttribute("bars", now.bars);

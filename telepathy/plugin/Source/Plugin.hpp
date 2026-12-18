@@ -33,6 +33,7 @@ public:
         int port = telepathy::defaultPort;
         bool lead = false;              ///< offer this host's transport as the session's tempo
         int bars = 4;
+        double ownBpm = 120.0;          ///< the tempo of @ref Host::own, for a host that has no transport
         float sessionGain = 1.0f;       ///< how loud the other peers are against what comes in
         bool passInput = true;          ///< let what comes in go out as well
     };
@@ -92,8 +93,22 @@ public:
         double ppq = 0.0, bpm = 120.0;
         int beatsPerBar = 4;
         bool playing = false, known = false;
+        bool own = false;   ///< the transport is ours, the host having none (the standalone)
     };
     Host host() const;
+
+    /// @brief Whether the host gives us no transport, so we keep one of our own.
+    ///
+    /// A plugin host always has one. The standalone has none at all - JUCE only fits a playhead to
+    /// an iOS Inter-App Audio device - and without one nothing would play and nothing would be
+    /// recorded, both being placed on the host's bar grid. So the standalone runs a transport of its
+    /// own, which follows the session's leader when there is one and the user's own tempo when there
+    /// is not.
+    bool ownTransport() const { return mine.load(std::memory_order_relaxed); }
+
+    /// @brief Starts or stops our own transport; nothing happens when the host has its own.
+    void startStop(bool playing);
+    bool ownPlaying() const { return minePlaying.load(std::memory_order_relaxed); }
 
     /// @brief What the editor should say went wrong, or is going on; "" when all is well.
     juce::String note() const;
@@ -131,6 +146,8 @@ private:
     void sendTake();
     /// @brief Tells the session where this host's transport is, when this peer leads.
     void tellTempo();
+    /// @brief Puts our own transport on the session leader's grid; only for a host with none.
+    void followTempo();
     /// @brief Matches the slots to who is in the session and what is playing.
     void refreshSlots();
     /// @brief The slot a peer holds, taking a free one if they have none; -1 when all eight are taken.
@@ -154,6 +171,13 @@ private:
     std::atomic<bool> rolling{false}, haveHost{false};
     std::atomic<float> gain{1.0f};
     std::atomic<bool> through{true};
+
+    // our own transport, for a host with none: the audio thread moves @ref minePpq on, and the
+    // message thread may ask it to jump, which is how a peer locks to the session's leader
+    std::atomic<bool> mine{false}, minePlaying{false};
+    std::atomic<double> minePpq{0.0}, mineBpm{120.0};
+    std::atomic<double> anchorTo{0.0};
+    std::atomic<bool> anchorWanted{false};
 
     std::uint64_t seenLoops = 0, seenTempo = 0;
     double lastToldAt = 0.0;

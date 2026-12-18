@@ -44,7 +44,7 @@ private:
     };
 
     /// @brief What a press does.
-    enum Does { nothing, joinOrLeave, lead, passInput, bars, mute, solo };
+    enum Does { nothing, joinOrLeave, lead, passInput, bars, mute, solo, playStop, slower, faster };
 
     /// @brief What the session says, which is what decides the view.
     View wanted() const;
