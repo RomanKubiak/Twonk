@@ -7,6 +7,8 @@ extern "C" {
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
+#include <cstdlib>
 #include <cstring>
 
 namespace {
@@ -29,6 +31,74 @@ float hertz(float value) { return std::clamp(value, 20.0f, 20000.0f); }
 
 /// @brief A 0..1 value.
 float unit(float value) { return std::clamp(value, 0.0f, 1.0f); }
+
+/// @brief A filter's factor (its Q), as upstream's knob gives it.
+float factor(float value) { return std::clamp(value, 0.01f, 1000.0f); }
+
+/// @brief A distortion's drive, as upstream's knob gives it.
+float drive(float value) { return std::clamp(value, 0.0f, 100.0f); }
+
+// the built-in presets' shapes (tools/geonkick_presets.py)
+struct ShapePoint {
+    float x, y;
+    bool control;
+};
+struct ShapeEnvelope {
+    int owner;   ///< 0..8 an oscillator, 9 the kick
+    int type;    ///< geonkick_envelope_type
+    int apply;   ///< gkick_envelope_apply_type, -1 left as it is
+    int first, count;
+};
+struct Shape {
+    int firstEnvelope, envelopes;
+    bool tuned;
+    float fmK[Geonkick::oscillators];
+    unsigned int seed[Geonkick::oscillators];
+    int sample[Geonkick::oscillators];   ///< in shapeSamples, -1 none
+};
+#include "Shapes.inc"
+constexpr int shapeCount = static_cast<int>(sizeof shapeTable / sizeof shapeTable[0]);
+constexpr int kickOwner = 9;
+
+/// @brief A sample as a preset keeps it: 32-bit floats, little-endian, in base64.
+std::vector<float> decodeSample(const char* text)
+{
+    static const auto digit = [](char c) -> int {
+        if (c >= 'A' && c <= 'Z') return c - 'A';
+        if (c >= 'a' && c <= 'z') return c - 'a' + 26;
+        if (c >= '0' && c <= '9') return c - '0' + 52;
+        if (c == '+') return 62;
+        if (c == '/') return 63;
+        return -1;
+    };
+    std::vector<std::uint8_t> bytes;
+    unsigned int bits = 0;
+    int held = 0;
+    for (const char* c = text; c && *c; ++c) {
+        const int d = digit(*c);
+        if (d < 0) continue;   // '=' and anything else
+        bits = (bits << 6) | static_cast<unsigned int>(d);
+        held += 6;
+        if (held >= 8) {
+            held -= 8;
+            bytes.push_back(static_cast<std::uint8_t>((bits >> held) & 0xFFu));
+        }
+    }
+    std::vector<float> out(bytes.size() / 4);
+    for (std::size_t i = 0; i < out.size(); ++i) {
+        const std::uint32_t word = static_cast<std::uint32_t>(bytes[4 * i]) | static_cast<std::uint32_t>(bytes[4 * i + 1]) << 8 |
+                                   static_cast<std::uint32_t>(bytes[4 * i + 2]) << 16 | static_cast<std::uint32_t>(bytes[4 * i + 3]) << 24;
+        std::memcpy(&out[i], &word, sizeof word);
+    }
+    return out;
+}
+
+/// @brief The envelopes a preset may set: the kick's, then each oscillator's.
+constexpr int kickEnvelopes[] = {GEONKICK_AMPLITUDE_ENVELOPE, GEONKICK_FILTER_CUTOFF_ENVELOPE, GEONKICK_FILTER_Q_ENVELOPE,
+                                 GEONKICK_DISTORTION_DRIVE_ENVELOPE, GEONKICK_DISTORTION_VOLUME_ENVELOPE};
+constexpr int oscEnvelopes[] = {GEONKICK_AMPLITUDE_ENVELOPE, GEONKICK_FREQUENCY_ENVELOPE, GEONKICK_FILTER_CUTOFF_ENVELOPE,
+                                GEONKICK_DISTORTION_DRIVE_ENVELOPE, GEONKICK_DISTORTION_VOLUME_ENVELOPE,
+                                GEONKICK_PITCH_SHIFT_ENVELOPE, GEONKICK_FILTER_Q_ENVELOPE, GEONKICK_NOISE_DENSITY_ENVELOPE};
 
 }  // namespace
 
@@ -54,6 +124,32 @@ void Geonkick::prepare(unsigned int sampleRate)
     geonkick_enable_instrument(kick, ourInstrument, true);
     geonkick_enable_synthesis(kick, true);
     geonkick_tune_audio_output(kick, ourInstrument, true);   // a key is a pitch: 69 as synthesised
+    // geonkick's own envelopes, which a preset's shape starts from (and shape 0 is)
+    defaults.clear();
+    const auto keep = [this](int owner, int type, gkick_envelope_point_info* points, std::size_t n) {
+        Envelope e{owner, type, {}};
+        for (std::size_t i = 0; i < n; ++i) {
+            e.points.push_back(static_cast<float>(points[i].x));
+            e.points.push_back(static_cast<float>(points[i].y));
+            e.points.push_back(points[i].control_point ? 1.0f : 0.0f);
+        }
+        std::free(points);
+        defaults.push_back(std::move(e));
+    };
+    for (const int type : kickEnvelopes) {
+        gkick_envelope_point_info* points = nullptr;
+        std::size_t n = 0;
+        geonkick_kick_envelope_get_points(kick, static_cast<enum geonkick_envelope_type>(type), &points, &n);
+        keep(oscillators, type, points, n);
+    }
+    for (int osc = 0; osc < oscillators; ++osc)
+        for (const int type : oscEnvelopes) {
+            gkick_envelope_point_info* points = nullptr;
+            std::size_t n = 0;
+            geonkick_osc_envelope_get_points(kick, static_cast<std::size_t>(osc), static_cast<std::size_t>(type), &points, &n);
+            keep(osc, type, points, n);
+        }
+    shape = 0;
     // the controls are passed again for the new synthesiser, since it starts at its own defaults
     known = false;
     playingKey = -1;
@@ -82,18 +178,22 @@ void Geonkick::apply(int index, float value)
     if (index < static_cast<int>(layerBase)) {
         switch (index - static_cast<int>(globalBase)) {
         case gLength: geonkick_set_length(kick, std::clamp(value, 0.01f, 4.0f)); break;   // seconds
-        case gAmplitude: geonkick_kick_set_amplitude(kick, unit(value)); break;
-        case gLimiter: geonkick_set_limiter_value(kick, unit(value)); break;
+        case gAmplitude: geonkick_kick_set_amplitude(kick, std::clamp(value, 0.0f, 4.0f)); break;
+        case gLimiter: geonkick_set_limiter_value(kick, std::clamp(value, 0.0f, 4.0f)); break;
         case gFilterOn: geonkick_kick_filter_enable(kick, value >= 0.5f); break;
         case gFilterType:
             geonkick_set_kick_filter_type(kick, static_cast<enum gkick_filter_type>(choice(value, 3)));
             break;
         case gFilterCutoff: geonkick_kick_set_filter_frequency(kick, hertz(value)); break;
-        case gFilterQ: geonkick_kick_set_filter_factor(kick, 0.01f + unit(value) * 9.99f); break;
+        case gFilterQ: geonkick_kick_set_filter_factor(kick, factor(value)); break;
         case gDistortionOn: geonkick_distortion_enable(kick, value >= 0.5f); break;
-        case gDistortionDrive: geonkick_distortion_set_drive(kick, unit(value) * 10.0f); break;
+        case gDistortionDrive: geonkick_distortion_set_drive(kick, drive(value)); break;
         case gDistortionIn: geonkick_distortion_set_in_limiter(kick, unit(value)); break;
-        case gDistortionOut: geonkick_distortion_set_out_limiter(kick, unit(value)); break;
+        case gDistortionOut: geonkick_distortion_set_out_limiter(kick, std::clamp(value, 0.0f, 10.0f)); break;
+        case gDistortionType:
+            geonkick_distortion_set_type(kick, static_cast<enum gkick_distortion_type>(choice(value, 10)));
+            break;
+        case gPreset: loadShape(static_cast<int>(std::lround(value))); break;
         case gPlaybackMode:
             geonkick_instrument_set_playback_mode(kick, ourInstrument,
                                                  static_cast<enum geonkick_playback_mode>(choice(value, 3)));
@@ -124,10 +224,10 @@ void Geonkick::apply(int index, float value)
         if (value >= 0.5f) geonkick_enable_oscillator(kick, osc);
         else geonkick_disable_oscillator(kick, osc);
         break;
-    case oFunction:   // SAMPLE (7) is left out: no sample is ever loaded, it would be silence
-        geonkick_set_osc_function(kick, osc, static_cast<enum geonkick_osc_func_type>(choice(value, 7)));
+    case oFunction:   // SAMPLE (7) plays the sample the preset's shape brought, silence without one
+        geonkick_set_osc_function(kick, osc, static_cast<enum geonkick_osc_func_type>(choice(value, 8)));
         break;
-    case oAmplitude: geonkick_set_osc_amplitude(kick, osc, unit(value)); break;
+    case oAmplitude: geonkick_set_osc_amplitude(kick, osc, std::clamp(value, 0.0f, 4.0f)); break;
     case oFrequency: geonkick_set_osc_frequency(kick, osc, hertz(value)); break;
     case oPhase: geonkick_set_osc_phase(kick, osc, unit(value) * 2.0f * 3.14159265358979f); break;
     case oPitchShift: geonkick_set_osc_pitch_shift(kick, osc, std::clamp(value, -48.0f, 48.0f)); break;
@@ -137,10 +237,67 @@ void Geonkick::apply(int index, float value)
         geonkick_set_osc_filter_type(kick, osc, static_cast<enum gkick_filter_type>(choice(value, 3)));
         break;
     case oFilterCutoff: geonkick_set_osc_filter_cutoff_freq(kick, osc, hertz(value)); break;
-    case oFilterQ: geonkick_set_osc_filter_factor(kick, osc, 0.01f + unit(value) * 9.99f); break;
+    case oFilterQ: geonkick_set_osc_filter_factor(kick, osc, factor(value)); break;
     case oDistortionOn: geonkick_osc_distortion_enable(kick, osc, value >= 0.5f); break;
-    case oDistortionDrive: geonkick_osc_distortion_set_drive(kick, osc, unit(value) * 10.0f); break;
+    case oDistortionDrive: geonkick_osc_distortion_set_drive(kick, osc, drive(value)); break;
+    case oFm: geonkick_osc_set_fm(kick, osc, value >= 0.5f); break;
     default: break;
+    }
+}
+
+void Geonkick::loadShape(int number)
+{
+    if (!kick) return;
+    number = std::clamp(number, 0, shapeCount);
+    shape = number;
+    // from geonkick's own, so what this shape leaves out is as a fresh synthesiser has it
+    for (const Envelope& e : defaults) {
+        std::vector<gkick_envelope_point_info> points(e.points.size() / 3);
+        for (std::size_t i = 0; i < points.size(); ++i)
+            points[i] = {e.points[3 * i], e.points[3 * i + 1], e.points[3 * i + 2] != 0.0f};
+        if (points.empty()) continue;
+        if (e.owner == oscillators)
+            geonkick_kick_envelope_set_points(kick, static_cast<enum geonkick_envelope_type>(e.type), points.data(), points.size());
+        else
+            geonkick_osc_envelope_set_points(kick, static_cast<std::size_t>(e.owner), static_cast<std::size_t>(e.type), points.data(),
+                                             points.size());
+    }
+    // upstream's app sets the frequency's and the filters' apply type with every preset (linear
+    // when it does not say), and an FM amount of 1 where a preset has none
+    geonkick_kick_env_set_apply_type(kick, GEONKICK_FILTER_CUTOFF_ENVELOPE, GEONKICK_ENVELOPE_APPLY_LINEAR);
+    for (int osc = 0; osc < oscillators; ++osc) {
+        const auto o = static_cast<std::size_t>(osc);
+        geonkick_osc_envelope_set_apply_type(kick, o, GEONKICK_FREQUENCY_ENVELOPE, GEONKICK_ENVELOPE_APPLY_LINEAR);
+        geonkick_osc_envelope_set_apply_type(kick, o, GEONKICK_FILTER_CUTOFF_ENVELOPE, GEONKICK_ENVELOPE_APPLY_LINEAR);
+        geonkick_osc_set_fm_k(kick, o, number > 0 ? shapeTable[number - 1].fmK[osc] : 1.0f);
+        geonkick_set_osc_seed(kick, o, number > 0 ? shapeTable[number - 1].seed[osc] : 100u);   // 100: a fresh oscillator's
+        if (number > 0 && shapeTable[number - 1].sample[osc] >= 0) {
+            const std::vector<float> data = decodeSample(shapeSamples[shapeTable[number - 1].sample[osc]]);
+            if (!data.empty()) geonkick_set_osc_sample(kick, o, data.data(), data.size());
+        }
+    }
+    // the output tuned or not: a preset that is not plays its own pitch whatever the key
+    geonkick_tune_audio_output(kick, ourInstrument, number > 0 ? shapeTable[number - 1].tuned : true);
+    if (number == 0) return;
+
+    const Shape& sh = shapeTable[number - 1];
+    for (int k = 0; k < sh.envelopes; ++k) {
+        const ShapeEnvelope& e = shapeEnvelopes[sh.firstEnvelope + k];
+        std::vector<gkick_envelope_point_info> points(static_cast<std::size_t>(e.count));
+        for (int i = 0; i < e.count; ++i) {
+            const ShapePoint& p = shapePoints[e.first + i];
+            points[static_cast<std::size_t>(i)] = {p.x, p.y, p.control};
+        }
+        const auto type = static_cast<enum geonkick_envelope_type>(e.type);
+        if (e.owner == kickOwner) {
+            geonkick_kick_envelope_set_points(kick, type, points.data(), points.size());
+            if (e.apply >= 0) geonkick_kick_env_set_apply_type(kick, type, static_cast<enum gkick_envelope_apply_type>(e.apply));
+        } else {
+            const auto o = static_cast<std::size_t>(e.owner);
+            geonkick_osc_envelope_set_points(kick, o, static_cast<std::size_t>(e.type), points.data(), points.size());
+            if (e.apply >= 0)
+                geonkick_osc_envelope_set_apply_type(kick, o, type, static_cast<enum gkick_envelope_apply_type>(e.apply));
+        }
     }
 }
 

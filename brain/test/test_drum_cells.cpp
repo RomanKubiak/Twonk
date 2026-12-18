@@ -196,6 +196,49 @@ int main()
         d.setVoiceActive(voice, false);
         ck(who, "stops once its track is out of use", waitFor(d, voice, model, false));
     }
+    // --- GEONKICK's factory presets (tools/geonkick_presets.py): each one sounds, and its shape
+    // (the envelopes the cell loads by gk.preset) is heard: without it the same knobs differ ---
+    {
+        const int voice = 2;
+        d.setVoiceActive(voice, true);
+        ck("geonkick", "the cell comes up again", waitFor(d, voice, DrumSynth::modelGeonkick, true));
+        const auto hear = [&](const DrumPreset& p, float shape) {
+            for (int q = 0; q < DrumSynth::paramCount; ++q) d.setParam(voice, q, p.values[static_cast<std::size_t>(q)]);
+            d.setParam(voice, DrumSynth::gkFirst + 15, shape);
+            play(d, voice, 2, left, right);   // the values reach the cell; it synthesises in the background
+            std::this_thread::sleep_for(std::chrono::milliseconds(250));
+            play(d, voice, blocks * 2, left, right);
+        };
+        int presets = 0, sounding = 0, shaped = 0, tested = 0;
+        for (int i = 0; i < DrumPresets::count(); ++i) {
+            const DrumPreset& p = DrumPresets::at(i);
+            if (static_cast<int>(p.values[DrumSynth::model]) != DrumSynth::modelGeonkick) continue;
+            ++presets;
+            const float shape = p.values[static_cast<std::size_t>(DrumSynth::gkFirst + 15)];
+            hear(p, shape);
+            const float after = peak(left, frames + hitFrame, left.size());
+            const bool ok = after > 0.001f && finite(left) && finite(right);
+            if (ok) ++sounding;
+            else std::printf("           %s / %s: peak %g%s\n", p.group.c_str(), p.name.c_str(), static_cast<double>(after),
+                             finite(left) ? "" : ", not finite");
+            if (presets % 10 == 1) {   // every tenth: the same knobs without the shape sound otherwise
+                const std::vector<float> with = left;
+                hear(p, 0.0f);
+                float diff = 0.0f;
+                for (std::size_t s = 0; s < with.size(); ++s) diff = std::max(diff, std::fabs(with[s] - left[s]));
+                ++tested;
+                if (diff > 0.01f) ++shaped;
+                else std::printf("           %s / %s: the same without its shape\n", p.group.c_str(), p.name.c_str());
+            }
+        }
+        std::printf("           %d presets, %d sounding, %d of %d sound otherwise without their shape\n", presets, sounding,
+                    shaped, tested);
+        ck("geonkick", "the factory presets are there", presets == 102);
+        ck("geonkick", "every one sounds, finite", sounding == presets);
+        ck("geonkick", "their shapes are loaded", shaped == tested);
+        d.setVoiceActive(voice, false);
+        ck("geonkick", "stops again once out of use", waitFor(d, voice, DrumSynth::modelGeonkick, false));
+    }
     d.setVoiceActive(0, false);
     ck("blast", "stops once its track is out of use", waitFor(d, 0, DrumSynth::modelBlast, false));
 

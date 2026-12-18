@@ -46,29 +46,59 @@ buffer, which suits a cell well. It also decides how `Geonkick::set` works: a se
 re-synthesis, and the core writes every control every block, so a value is passed on only when it
 has really moved.
 
-**The envelopes are not on the knobs.** Geonkick's sound is mostly the shape of its amplitude and
-frequency envelopes, which are lists of points; the cell ABI carries values, not curves. What plays
-is geonkick's own default envelopes, shaped by the controls around them.
+**The envelopes are not on the knobs.** Geonkick's sound is mostly the shape of its envelopes, which
+are lists of points; the cell ABI carries values, not curves. So the envelopes come with a preset:
+the control PRESET (`gk.preset`) names one of the factory presets built into the cell
+(`Shapes.inc`), and when it changes the cell loads that preset's envelopes (the kick's amplitude,
+filter cutoff and Q, distortion drive and volume; each oscillator's amplitude, frequency, pitch
+shift, noise density, filter cutoff and Q, distortion drive and volume), their apply types, the FM
+amounts, the noise seeds, the sampled oscillators' samples and whether the output is tuned, as
+upstream's own app loads a preset (`src/InstrumentState.cpp`). It starts from geonkick's defaults,
+as `prepare` found them, so what a preset leaves out is as a fresh synthesiser has it; PRESET 0 is
+those defaults. The knobs then scale what the envelopes draw, as upstream's knobs do. Loading a
+shape happens on the cell's processing thread and allocates (geonkick copies the points); it is
+done only when PRESET changes.
 
 ## As a DRUMSYNTH model
 
 It is the GEONKICK model of the drum tracks: a cell for each voice that plays it, started while the
 track is in use (`src/DrumSynth.cpp`). The controls, their names, ranges and defaults are the core's
 (`gk.*` in `src/DrumParams.cpp`), and they arrive as the core keeps them: a switch or a choice as
-its index, a frequency in Hz, the length in seconds, a pitch in semitones, the rest in 0..1. A hit
+its index, a frequency in Hz, the length in seconds, a pitch in semitones, a filter's Q and a
+drive as upstream's knobs give them (1..1000, 1..63), amplitudes 0..4, the rest in 0..1. A hit
 comes over the MIDI ring at its own frame (`include/cell/Drum.hpp`); it strikes key 69 plus its
 pitch with the output tuned, so a step's pitch is heard, and lets the key go when its gate runs out
-(which NOTE OFF playback hears). The wave choice leaves out SAMPLE: no sample is ever loaded.
+(which NOTE OFF playback hears). A preset whose output is not tuned plays its own pitch whatever the
+step's. The wave choice SAMPLE plays the sample the preset brought, and is silent without one.
 
 One instrument and one stereo pair: upstream is a kit of sixteen with sixteen outputs, and a cell is
 one voice in one slot — which is also how the drum tracks are built, a voice to a track.
 
-## The presets are not here
+## The presets
 
-Upstream's `presets/` holds nine archives from several third parties (AVL Drumkit, DSoS,
-DigitalSamba, GeonkickBells, HaraldReveryKicks, SPKickPresetsVol1, TimeKit, ToniLinkTechnoKicks,
-UnfaTutorial). The repository states **no licence for any of them** — there is no LICENSE or README
-in that folder, and `factory.txt` is only a marker file — and some of them carry sampled audio
-rather than only parameters. They are therefore not covered by geonkick's own GPL-3.0 as far as the
-repository says, and none has been copied here. Each would have to be cleared on its own terms
-before it could be shipped.
+`tools/geonkick_presets.py` reads upstream's preset packs (`presets/*.tar*` of a geonkick checkout,
+the commit in `upstream/VERSION.txt`) and writes the GEONKICK presets of the drum tracks
+(`src/GeonkickKits.inc`: the knobs) and their shapes (`Shapes.inc`: what the knobs do not hold):
+102 presets, filed in the picker under their pack.
+
+Each pack carries its licence in the README inside its archive (the repository's `presets/` folder
+itself says nothing, which is why an earlier note here said they had none):
+
+| Pack | Author | Licence | Presets |
+|---|---|---|---|
+| DigitalSamba | Bart Brouns | CC-BY-SA 4.0 | 16 |
+| DSoS | Dark Side of Synth | CC-BY 4.0 | 5 |
+| GeonkickBells | Geonkick (geonkick.org) | CC0 1.0 | 16 |
+| HaraldReveryKicks | Harald Revery | CC0 1.0 | 7 |
+| SPKickPresetsVol1 | Oleh Bardiuk | CC0 1.0 | 17 |
+| TimeKit | Iurie (geonkick.org) | CC-BY 4.0 | 8 |
+| ToniLinkTechnoKicks | Toni Link | CC-BY 4.0 | 20 |
+| UnfaTutorial | Unfa | CC-BY 4.0 | 13 |
+
+The converted presets keep those terms: the CC-BY packs ask for the credit above wherever they are
+shipped, and what is made from DigitalSamba stays CC-BY-SA 4.0.
+
+Left out: **AVL-Drumkit** (CC-BY-SA 3.0, after the AVL Drumkits samples) is sixteen four-second
+recordings played back, 12 MB of samples, a sampler rather than synthesis and too big to lock into
+every drum voice's cell; the **kits** (`.gkit`) hold the same instruments as the packs' `.gkick`
+files; the **compressor** a preset may set is not in the DSP geonkick ships.

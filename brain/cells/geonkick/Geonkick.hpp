@@ -18,10 +18,11 @@ struct geonkick;
 /// moved. The core writes every control into the panel block every block, and the cell runtime hands
 /// all of them over every block, so without that guard every block would re-render the hit.
 ///
-/// What is not here: the envelopes. Geonkick's sound is mostly the shape of its amplitude and
-/// frequency envelopes, which are lists of points, and the cell ABI carries values rather than
-/// curves (@ref cell::ParamInfo). Envelopes therefore come from presets, not from the knobs, and a
-/// control changes what a preset set rather than drawing it afresh.
+/// The envelopes are not controls. Geonkick's sound is mostly the shape of its envelopes, which are
+/// lists of points, and the cell ABI carries values rather than curves (@ref cell::ParamInfo). So
+/// they come with a preset: @ref gPreset names one of the factory presets built in (Shapes.inc,
+/// made by tools/geonkick_presets.py), whose envelopes, FM amounts, noise seeds and samples are
+/// loaded when it changes; the knobs then scale what it drew, as upstream's do.
 ///
 /// One instrument, one stereo pair: geonkick is a kit of sixteen with sixteen outputs, and a cell is
 /// one voice in one slot (@ref cell::maxInstances, @ref cell::maxChannelsOut), which is also how the
@@ -64,6 +65,8 @@ public:
         gPlaybackMode,    ///< full length, note off, cut
         gHumanizeVelocity,
         gHumanizeTiming,
+        gDistortionType,  ///< gkick_distortion_type
+        gPreset,          ///< the preset whose shape is loaded (Shapes.inc, 1-based), 0 geonkick's defaults
     };
 
     /// @brief A layer's controls, from @ref layerBase + layer * @ref layerStride.
@@ -84,6 +87,7 @@ public:
         oFilterQ,
         oDistortionOn,
         oDistortionDrive,
+        oFm,              ///< frequency-modulates the next oscillator up
     };
 
     Geonkick();
@@ -115,7 +119,17 @@ public:
 private:
     /// @brief Passes a control on to geonkick; @p index is one of @ref controlCount.
     void apply(int index, float value);
+    /// @brief Loads preset @p number's shape (0: geonkick's own defaults, as @ref prepare found them).
+    void loadShape(int number);
 
+    /// @brief One envelope as geonkick had it when made: @ref loadShape starts from these.
+    struct Envelope {
+        int owner;   ///< an oscillator, or @ref oscillators for the kick
+        int type;    ///< geonkick_envelope_type
+        std::vector<float> points;   ///< x, y, control, x, y, control...
+    };
+    std::vector<Envelope> defaults;
+    int shape = 0;   ///< the shape loaded
     struct geonkick* kick = nullptr;
     unsigned int rate = 0;
     float held[controlCount];

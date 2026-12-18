@@ -87,6 +87,19 @@ DrumPreset rack(const char* name, const char* shortName, std::uint32_t color, co
     return preset;
 }
 
+/// @brief A GEONKICK preset (see tools/geonkick_presets.py): its knobs, filed under its pack.
+DrumPreset geonkick(const char* name, const char* shortName, std::uint32_t color, const char* group,
+                    std::initializer_list<Setting> settings)
+{
+    DrumPreset preset = make(name, shortName, color, settings);
+    preset.values[static_cast<std::size_t>(S::model)] = static_cast<float>(S::modelGeonkick);
+    preset.group = group;
+    return preset;
+}
+
+/// @brief GEONKICK control @p c (cells/geonkick's number) as a row.
+constexpr int gk(int c) { return S::gkFirst + c; }
+
 // BLAST: one instrument of the OPL3 rhythm section each
 constexpr float blast = 1;
 constexpr float bd = 0, sd = 1, tom = 2, hat = 3, cym = 4;
@@ -132,6 +145,7 @@ const std::vector<DrumPreset>& table()
             {S::bbDecay, 12.0f}, {S::bbModTune, 333.0f}, {S::bbModFall, 0.63f}, {S::bbFreeze, 0.06f}}),
 #include "BlastKits.inc"  // the Blast Beats factory kits, one preset per voice
 #include "RackKits.inc"   // the RackAttack factory programs, one preset per sound
+#include "GeonkickKits.inc"   // geonkick's factory preset packs, one preset per instrument
     };
     return presets;
 }

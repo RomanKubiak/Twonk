@@ -47,7 +47,8 @@ const std::vector<std::string> offOn{"OFF", "ON"};
 
 // GEONKICK's and WEIRDDRUMS' choices, in their order
 const std::vector<std::string> gkFilters{"LP", "HP", "BP"};
-const std::vector<std::string> gkWaves{"SINE", "SQR", "TRI", "SAW", "WHITE", "PINK", "BROWN"};
+const std::vector<std::string> gkWaves{"SINE", "SQR", "TRI", "SAW", "WHITE", "PINK", "BROWN", "SAMPLE"};
+const std::vector<std::string> gkDistortions{"HARD", "TANH", "ATAN", "EXP", "POLY", "LOG", "FOLD", "HALF", "FULL", "OLD"};
 const std::vector<std::string> gkPlayback{"FULL", "NOTE OFF", "CUT"};
 const std::vector<std::string> wdWaves{"SINE", "SAW", "SQR"};
 const std::vector<std::string> wdFilters{"LP", "BP", "HP"};
@@ -104,6 +105,18 @@ Info hz(const char* id, const char* label, float hz, float low, float high)
     return curved(id, label, std::log(hz / low) / std::log(high / low), Curve::frequency, low, high);
 }
 
+/// @brief A knob over @p low .. @p high on a log scale (a factor, a drive) that starts at @p at.
+Info ranged(const char* id, const char* label, float at, float low, float high)
+{
+    return curved(id, label, std::log(at / low) / std::log(high / low), Curve::ratio, low, high);
+}
+
+/// @brief A plain value from 0 to @p max (an amplitude that goes past 1) that starts at @p def.
+Info linear(const char* id, const char* label, float def, float max)
+{
+    return Info{id, label, ParamKind::real, 0.0f, max, def, Curve::plain, 0.0f, 0.0f, {}};
+}
+
 /// @brief A time knob up to @p high seconds that starts at @p seconds.
 Info secs(const char* id, const char* label, float seconds, float high)
 {
@@ -115,26 +128,27 @@ Info secs(const char* id, const char* label, float seconds, float high)
 ///        rows too, so that a control's number in the cell is its row here less @ref DrumSynth::gkFirst.
 void geonkickRows(std::vector<Info>& t)
 {
-    const std::size_t start = t.size();
     const float cutoff = 1262.0f;   // where geonkick's own filters start
+    // ranges as upstream's own knobs have them (its general, filter and distortion views)
     const Info globals[] = {
-        secs("gk.length", "LENGTH", 0.3f, 2.0f),
-        plainReal("gk.amp", "AMP", 0.8f),
-        plainReal("gk.limiter", "LIMIT", 0.9f),
+        secs("gk.length", "LENGTH", 0.3f, 4.0f),
+        linear("gk.amp", "AMP", 0.8f, 4.0f),
+        linear("gk.limiter", "LIMIT", 0.9f, 4.0f),
         choice("gk.flt.on", "FILTER", offOn),
         choice("gk.flt.type", "TYPE", gkFilters),
         hz("gk.flt.cut", "CUTOFF", cutoff, 20.0f, 20000.0f),
-        plainReal("gk.flt.q", "Q", 0.1f),
+        ranged("gk.flt.q", "Q", 1.0f, 1.0f, 1000.0f),
         choice("gk.dist.on", "DIST", offOn),
-        plainReal("gk.dist.drive", "DRIVE", 0.1f),
-        plainReal("gk.dist.in", "IN", 0.5f),
-        plainReal("gk.dist.out", "OUT", 0.5f),
+        ranged("gk.dist.drive", "DRIVE", 1.0f, 1.0f, 63.0f),
+        plainReal("gk.dist.in", "IN", 1.0f),
+        ranged("gk.dist.out", "OUT", 1.0f, 0.01f, 10.0f),
         choice("gk.playback", "PLAY", gkPlayback),
         plainReal("gk.hum.vel", "HUM VEL", 0.0f),
         plainReal("gk.hum.time", "HUM TIME", 0.0f),
+        choice("gk.dist.type", "TYPE", gkDistortions, 1.0f),
+        whole("gk.preset", "PRESET", 1023.0f, 0.0f),   // the preset whose envelopes the cell loads (cells/geonkick/Shapes.inc)
     };
     for (const Info& g : globals) t.push_back(g);
-    while (t.size() < start + 16) t.push_back(plainReal(kept("gk.r" + std::to_string(t.size() - start)), "", 0.0f));
     // one layer and one oscillator sound to begin with, so a track that has just picked GEONKICK is not silent
     for (int l = 1; l <= 3; ++l) {
         const std::string k = "gk.l" + std::to_string(l) + ".";
@@ -147,19 +161,20 @@ void geonkickRows(std::vector<Info>& t)
         const std::string k = "gk.o" + std::to_string(o) + ".";
         t.push_back(choice(kept(k + "on"), "ON", offOn, o == 1 ? 1.0f : 0.0f));
         t.push_back(choice(kept(k + "wave"), "WAVE", gkWaves));
-        t.push_back(plainReal(kept(k + "amp"), "AMP", 0.8f));
+        t.push_back(linear(kept(k + "amp"), "AMP", 0.8f, 4.0f));
         t.push_back(hz(kept(k + "freq"), "FREQ", 40.0f, 20.0f, 20000.0f));
         t.push_back(plainReal(kept(k + "phase"), "PHASE", 0.0f));
-        Info pitch = bipolar(kept(k + "pitch"), "PITCH", Curve::semitones, 24.0f);
+        Info pitch = bipolar(kept(k + "pitch"), "PITCH", Curve::semitones, 48.0f);
         t.push_back(pitch);
         t.push_back(plainReal(kept(k + "noise"), "DENSITY", 0.5f));
         t.push_back(choice(kept(k + "flt.on"), "FILTER", offOn));
         t.push_back(choice(kept(k + "flt.type"), "TYPE", gkFilters));
         t.push_back(hz(kept(k + "flt.cut"), "CUTOFF", cutoff, 20.0f, 20000.0f));
-        t.push_back(plainReal(kept(k + "flt.q"), "Q", 0.1f));
+        t.push_back(ranged(kept(k + "flt.q"), "Q", 1.0f, 1.0f, 1000.0f));
         t.push_back(choice(kept(k + "dist.on"), "DIST", offOn));
-        t.push_back(plainReal(kept(k + "dist.drive"), "DRIVE", 0.1f));
-        for (int r = 13; r < 16; ++r) t.push_back(plainReal(kept(k + "r" + std::to_string(r)), "", 0.0f));
+        t.push_back(ranged(kept(k + "dist.drive"), "DRIVE", 1.0f, 1.0f, 63.0f));
+        t.push_back(choice(kept(k + "fm"), "FM", offOn));   // frequency-modulates the next oscillator up
+        for (int r = 14; r < 16; ++r) t.push_back(plainReal(kept(k + "r" + std::to_string(r)), "", 0.0f));
     }
 }
 
@@ -459,6 +474,8 @@ void DrumSynth::valueText(int param, float value, char* out, std::size_t size)
     }
     if (p.kind == ParamKind::real && p.min < 0.0f)
         std::snprintf(out, size, "%+.0f%%", static_cast<double>(value) * 100.0);  // the falls: below 0 a rise
+    else if (p.kind == ParamKind::real && p.max > 1.0f)
+        std::snprintf(out, size, "%.2f", static_cast<double>(value));   // an amplitude that goes past 1
     else if (p.kind == ParamKind::real)
         std::snprintf(out, size, "%.0f%%", (value - p.min) / (p.max - p.min) * 100.0);
     else

@@ -96,7 +96,9 @@ float DrumSynthView::buttonGrid(int index, const int* list, int count, int colum
     for (int i = 0; i < n; ++i) {
         Parameter& target = sound(index, items[i].param);
         const bool toggle = items[i].option < 0;
-        const char* label = toggle ? "ON" : target.options()[static_cast<std::size_t>(items[i].option)].c_str();
+        // the section's own switch is ON (its title says what), any other switch is named
+        const char* label = toggle ? (i == 0 ? "ON" : S::info(items[i].param).label)
+                                   : target.options()[static_cast<std::size_t>(items[i].option)].c_str();
         const bool lit = toggle ? target.intValue() != 0 : target.intValue() == items[i].option;
         ImGui::SetCursorScreenPos(ImVec2(in.x + static_cast<float>(i % columns) * (buttonW + gap), y0 + static_cast<float>(i / columns) * (buttonH + gap)));
         ImGui::PushID(items[i].param);
@@ -174,7 +176,7 @@ void DrumSynthView::drawGeonkickPanel(int index, ImVec2 pos, ImVec2 size, int pa
     static const int filterButtons[] = {gk(3), gk(4)};
     static const int filterKnobs[] = {gk(5), gk(6)};
     static const int distButtons[] = {gk(7)};
-    static const int distKnobs[] = {gk(8), gk(9), gk(10)};
+    static const int distKnobs[] = {gk(14), gk(8), gk(9), gk(10)};
     static const int human[] = {gk(12), gk(13)};
     const Section general[] = {
         {"KICK", kickColour, play, 1, 1, 96.0f, kick, countOf(kick)},
@@ -186,7 +188,7 @@ void DrumSynthView::drawGeonkickPanel(int index, ImVec2 pos, ImVec2 size, int pa
     const int layer = std::clamp(gkLayerShown, 0, 2);
     const auto oscillator = [&](int k, ImVec2 at, ImVec2 room, bool stacked) {
         const int osc = layer * 3 + k;
-        const int wave[] = {gkOsc(osc, 0), gkOsc(osc, 1)};
+        const int wave[] = {gkOsc(osc, 0), gkOsc(osc, 1), gkOsc(osc, 13)};
         const int sound[] = {gkOsc(osc, 2), gkOsc(osc, 3), gkOsc(osc, 4), gkOsc(osc, 5), gkOsc(osc, 6)};
         const int oscFilterButtons[] = {gkOsc(osc, 7), gkOsc(osc, 8)};
         const int oscFilterKnobs[] = {gkOsc(osc, 9), gkOsc(osc, 10)};
@@ -195,7 +197,7 @@ void DrumSynthView::drawGeonkickPanel(int index, ImVec2 pos, ImVec2 size, int pa
         char title[32];
         std::snprintf(title, sizeof title, "LAYER %d  OSCILLATOR %d", layer + 1, k + 1);
         const Section row[] = {
-            {title, oscColours[k], wave, 2, 4, 260.0f, sound, countOf(sound)},
+            {title, oscColours[k], wave, 3, 5, 330.0f, sound, countOf(sound)},
             {"FILTER", filterColour, oscFilterButtons, 2, 2, 110.0f, oscFilterKnobs, countOf(oscFilterKnobs)},
             {"DISTORTION", distColour, oscDistButtons, 1, 1, 60.0f, oscDistKnobs, countOf(oscDistKnobs)},
         };
