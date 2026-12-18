@@ -135,6 +135,7 @@ void SequencerView::draw(ImVec2 pos, ImVec2 size)
         updateGesture();
         const ImVec2 propPos(pos.x, rowPos.y + rowH);
         const ImVec2 propSize(size.x, pos.y + size.y - propPos.y);
+        if (!pickerOpen) groovePicker = false;
         drawProperties(idx, propPos, propSize);
         if (pickerOpen)
             drawPicker(idx, pos, size);
@@ -387,7 +388,7 @@ void SequencerView::drawSteps(Track& track, int trackIndex, ImVec2 pos, float wi
         look.selected = menuTrack == trackIndex && menuStep == step;
         look.tweaked = data.level != 1.0f || data.pitch != 0 || data.cutoff != 0.0f || data.reso != 0.0f ||
                        data.decay != 0.0f || data.inputMod != 0;
-        look.level = data.level;
+        look.level = track.playingNow(step).level;   // as it will play, its GROOVE on it
         look.pieces = data.ratchet;
         widgets::hexStep("step", cellSize, look);  // taps are handled by updateGesture()
         if (moving || data.nudge != 0.0f) {
@@ -721,17 +722,6 @@ float SequencerView::drawCommonRows(int index, float tx, float ty, float tw)
     }
     ty += rowH + gap;
 
-    // SWING: every second step late, 50 % straight .. 75 %
-    if (Parameter* swing = params.find("track." + std::to_string(index) + ".swing")) {
-        widgets::textLeft(ImVec2(tx, ty), ImVec2(tx + labelW, ty + rowH), "SWING", Theme::px(12.0f), labelColor);
-        ImGui::SetCursorScreenPos(ImVec2(tx + labelW, ty));
-        int sw = swing->intValue();
-        if (widgets::choiceRange("swing", "SWING", sw, 50, 75, "%d %%", ImVec2(Theme::px(150.0f), rowH))) swing->set(static_cast<float>(sw));
-        widgets::textLeft(ImVec2(tx + labelW + Theme::px(160.0f), ty), ImVec2(tx + tw, ty + rowH),
-                          "50 straight, 66 triplet  -  two fingers held on a step move it in time", Theme::px(11.0f), labelColor);
-        ty += rowH + gap;
-    }
-
     // MIDI OUT: where the steps also go as notes, on which channel, at which note
     Parameter& dest = P(pMidiDest);
     Parameter& channel = P(pMidiChannel);
@@ -757,7 +747,156 @@ float SequencerView::drawCommonRows(int index, float tx, float ty, float tw)
         }, ImVec2(cw, rowH)))
         note.set(static_cast<float>(key));
     ImGui::EndDisabled();
+    ty += rowH + gap;
+
+    widgets::textLeft(ImVec2(tx, ty), ImVec2(tx + tw, ty + rowH), "HOLD A STEP: ITS SETTINGS  -  TWO FINGERS ON A STEP: MOVE IT IN TIME",
+                      Theme::px(11.0f), labelColor);
     return ty + rowH;
+}
+
+// ---- GROOVE --------------------------------------------------------------------------------------
+
+Parameter* SequencerView::grooveParam(int index, int field) const
+{
+    return params.find("track." + std::to_string(index) + ".groove." + groove::info(field).key);
+}
+
+bool SequencerView::grooveBeside(float width) { return width >= Theme::px(1300.0f); }
+float SequencerView::grooveHeight(float width) { return Theme::px(width >= Theme::px(820.0f) ? 190.0f : 300.0f); }
+
+void SequencerView::drawGroove(int index, ImVec2 pos, ImVec2 size)
+{
+    Parameter* setting[groove::fieldCount];
+    for (int f = 0; f < groove::fieldCount; ++f)
+        if (!(setting[f] = grooveParam(index, f))) return;
+    Parameter* swing = params.find("track." + std::to_string(index) + ".swing");
+    const Track& track = sequencer.tracks()[static_cast<std::size_t>(index)];
+    const TrackPalette& palette = trackPalette(index);
+    const ImVec4 in = widgets::groupBox(pos, size, "GROOVE");
+    ImGui::PushID("groove");
+    const float gap = Theme::px(8.0f);
+    const float rowH = Theme::px(34.0f);
+    const float width = in.z - in.x;
+    const int preset = setting[groove::preset]->intValue();
+    const bool on = preset > 0;
+
+    // the preset, then HUMANIZE's loop and dice, and the make-up gain
+    const float small = std::min(Theme::px(112.0f), (width - 3.0f * gap) * 0.19f);
+    const float loopW = small * 1.35f;
+    const float presetW = width - 2.0f * small - loopW - 3.0f * gap;
+    float x = in.x;
+    ImGui::SetCursorScreenPos(ImVec2(x, in.y));
+    const std::string name = on ? std::string(groove::groupName(groove::presetGroup(preset))) + "  -  " + groove::presetName(preset) : std::string("OFF  -  TAP FOR A GROOVE");
+    if (widgets::button("preset", name.c_str(), ImVec2(presetW, rowH), on)) {
+        pickerOpen = true;
+        groovePicker = true;
+        pickerGroup = -1;
+    }
+    x += presetW + gap;
+    ImGui::BeginDisabled(!on);
+    ImGui::SetCursorScreenPos(ImVec2(x, in.y));
+    int loop = setting[groove::loop]->intValue();
+    if (widgets::combo("loop", loop, groove::loopCount, [](int i) { return std::string("LOOP ") + groove::loopNames[i]; }, ImVec2(loopW, rowH)))
+        setting[groove::loop]->set(static_cast<float>(loop));
+    x += loopW + gap;
+    ImGui::SetCursorScreenPos(ImVec2(x, in.y));
+    if (widgets::button("dice", "DICE", ImVec2(small, rowH))) {
+        // the next of a run through all ten thousand
+        const int seed = setting[groove::seed]->intValue();
+        setting[groove::seed]->set(static_cast<float>((seed * 4161 + 2377) % 10000));
+    }
+    x += small + gap;
+    ImGui::SetCursorScreenPos(ImVec2(x, in.y));
+    const bool makeup = setting[groove::makeup]->boolValue();
+    if (widgets::button("makeup", "MAKE-UP", ImVec2(small, rowH), makeup && on)) setting[groove::makeup]->set(makeup ? 0.0f : 1.0f);
+    ImGui::EndDisabled();
+
+    // the knobs; the bars beside them, or under them on a narrow screen
+    const bool beside = width >= Theme::px(820.0f);
+    const float top = in.y + rowH + gap;
+    const float knobsW = beside ? std::min(width * 0.58f, Theme::px(680.0f)) : width;
+    const float knobsH = beside ? in.w - top : (in.w - top - gap) * 0.55f;
+    struct { const char* label; Parameter* param; widgets::KnobStyle style; } knobs[] = {
+        {"AMOUNT", setting[groove::amount], widgets::KnobStyle::red},    {"LEVEL", setting[groove::level], widgets::KnobStyle::silver},
+        {"DECAY", setting[groove::decay], widgets::KnobStyle::silver},   {"TONE", setting[groove::tone], widgets::KnobStyle::silver},
+        {"TIME", setting[groove::timing], widgets::KnobStyle::silver},   {"HUMANIZE", setting[groove::human], widgets::KnobStyle::blue},
+        {"SWING", swing, widgets::KnobStyle::green},
+    };
+    constexpr int knobCount = static_cast<int>(sizeof knobs / sizeof knobs[0]);
+    const float cell = knobsW / static_cast<float>(knobCount);
+    const float kw = std::min(cell, Theme::px(104.0f));
+    const float kh = std::min(knobsH, kw * 1.45f);
+    for (int k = 0; k < knobCount; ++k) {
+        Parameter* p = knobs[k].param;
+        if (!p) continue;
+        const bool isSwing = p == swing;   // works with no groove as well
+        char text[16];
+        const int percent = static_cast<int>(std::lround(isSwing ? p->value() : p->value() * 100.0f));
+        std::snprintf(text, sizeof text, p->min() < 0.0f && percent != 0 ? "%+d %%" : "%d %%", percent);
+        float t = p->normalized();
+        ImGui::BeginDisabled(!on && !isSwing);
+        ImGui::PushID(k);
+        ImGui::SetCursorScreenPos(ImVec2(in.x + cell * static_cast<float>(k) + (cell - kw) * 0.5f, top + (knobsH - kh) * 0.5f));
+        if (widgets::knob("k", ImVec2(kw, kh), &t, knobs[k].label, text, knobs[k].style)) p->setNormalized(t);
+        ImGui::PopID();
+        ImGui::EndDisabled();
+    }
+
+    // the steps as they play: a bar's height is the level, its width the decay, its place the time
+    const ImVec2 b0(beside ? in.x + knobsW + gap * 2.0f : in.x, beside ? top : top + knobsH + gap);
+    const ImVec2 b1(in.z, in.w);
+    if (b1.y - b0.y >= Theme::px(40.0f)) {
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        dl->AddRectFilled(b0, b1, Theme::ink(Theme::idleAlpha * 0.9f), Theme::px(5.0f));
+        const float textH = Theme::px(18.0f);
+        const float pad = Theme::px(8.0f);
+        const int steps = std::max(1, track.length());
+        const float stepW = (b1.x - b0.x - 2.0f * pad) / static_cast<float>(steps);
+        const float base = b1.y - textH;
+        const float tall = base - b0.y - Theme::px(6.0f);
+        for (int s = 0; s < steps; ++s) {
+            const Track::Step step = track.playingNow(s);
+            const float swung = s % 2 == 1 ? static_cast<float>(track.swing() - 50) / 50.0f : 0.0f;
+            const float left = b0.x + pad + stepW * static_cast<float>(s);
+            if (s % Sequencer::stepsPerBeat == 0)
+                dl->AddLine(ImVec2(left, b0.y + Theme::px(4.0f)), ImVec2(left, base), Theme::ink(Theme::outlineAlpha), 1.0f);
+            const float w = stepW * std::clamp(0.45f + 0.4f * step.decay, 0.12f, 0.9f);
+            const float bx = left + stepW * std::clamp(step.nudge + swung, -0.5f, 0.5f) + Theme::px(1.0f);
+            const ImU32 colour = !step.on ? Theme::ink(Theme::outlineAlpha * 0.6f) : track.position() == s ? palette.playhead : palette.on;
+            dl->AddRectFilled(ImVec2(std::max(b0.x, bx), base - std::max(Theme::px(2.0f), tall * step.level)), ImVec2(std::min(b1.x, bx + w), base), colour, Theme::px(2.0f));
+        }
+        dl->AddLine(ImVec2(b0.x + pad, base), ImVec2(b1.x - pad, base), Theme::ink(Theme::outlineAlpha), 1.0f);
+        widgets::textCentered(ImVec2(b0.x, base), b1, "HEIGHT: LEVEL   WIDTH: DECAY   PLACE: TIME", Theme::px(11.0f), Theme::ink(Theme::labelAlpha));
+    }
+    ImGui::PopID();
+}
+
+std::string SequencerView::listKey(int index) const { return groovePicker ? "groove" : pickerListKey(index); }
+int SequencerView::listCount(int index) const { return groovePicker ? groove::presetCount() : pickerCount(index); }
+int SequencerView::listGroupCount(int index) const { return groovePicker ? groove::groupCount() : pickerGroupCount(index); }
+std::string SequencerView::listGroupName(int index, int group) const { return groovePicker ? groove::groupName(group) : pickerGroupName(index, group); }
+int SequencerView::listGroupOf(int index, int item) const { return groovePicker ? groove::presetGroup(item) : pickerGroupOf(index, item); }
+std::string SequencerView::listName(int index, int item) const { return groovePicker ? groove::presetName(item) : pickerName(index, item); }
+
+int SequencerView::listCurrent(int index) const
+{
+    if (!groovePicker) return pickerCurrent(index);
+    const Parameter* p = grooveParam(index, groove::preset);
+    return p ? p->intValue() : -1;
+}
+
+void SequencerView::listChoose(int index, int item)
+{
+    if (!groovePicker) {
+        pickerChoose(index, item);
+        return;
+    }
+    Parameter* p = grooveParam(index, groove::preset);
+    if (!p) return;
+    // its SWING comes with it, unless SWING was set by hand
+    Parameter* swing = params.find("track." + std::to_string(index) + ".swing");
+    if (swing && swing->intValue() == groove::presetSwing(p->intValue())) swing->set(static_cast<float>(groove::presetSwing(item)));
+    p->set(static_cast<float>(item));
 }
 
 void SequencerView::drawPicker(int index, ImVec2 pos, ImVec2 size)
@@ -797,7 +936,7 @@ void SequencerView::drawPicker(int index, ImVec2 pos, ImVec2 size)
 
     const float headH = Theme::px(44.0f);
     widgets::textLeft(ImVec2(panelMin.x + pad, panelMin.y), ImVec2(panelMin.x + Theme::px(200.0f), panelMin.y + headH),
-                      pickerTitle(), Theme::px(17.0f), Theme::ink(Theme::textAlpha));
+                      (groovePicker ? "GROOVE" : pickerTitle()), Theme::px(17.0f), Theme::ink(Theme::textAlpha));
     const float closeW = Theme::px(80.0f);
     ImGui::SetCursorScreenPos(ImVec2(panelMax.x - pad - closeW, panelMin.y + Theme::px(6.0f)));
     if (widgets::button("pickclose", "CLOSE", ImVec2(closeW, Theme::px(32.0f)))) {
@@ -805,23 +944,23 @@ void SequencerView::drawPicker(int index, ImVec2 pos, ImVec2 size)
         pickerGroup = -1;
     }
     // this list's order, kept for it alone: A to Z, or its own (by category, where it has them)
-    const std::string sortKey = std::string(Prefs::pickerSortOf) + pickerListKey(index);
+    const std::string sortKey = std::string(Prefs::pickerSortOf) + listKey(index);
     const std::string kept = pickerPrefs ? pickerPrefs->get(sortKey) : std::string();
     const bool byName = kept.empty() ? pickerByName : kept == "name";
     {
         const float sortW = Theme::px(170.0f);
-        const bool filed = pickerGroupCount(index) > 1;
+        const bool filed = listGroupCount(index) > 1;
         ImGui::SetCursorScreenPos(ImVec2(panelMax.x - pad - closeW - Theme::px(10.0f) - sortW, panelMin.y + Theme::px(6.0f)));
         if (widgets::button("picksort", byName ? "SORT: A-Z" : filed ? "SORT: CATEGORY" : "SORT: OWN", ImVec2(sortW, Theme::px(32.0f))) && pickerPrefs)
             pickerPrefs->set(sortKey, byName ? "group" : "name");
     }
 
-    const int count = pickerCount(index);
-    const int current = pickerCurrent(index);
+    const int count = listCount(index);
+    const int current = listCurrent(index);
     // filed in groups: a column of them on the left, the shown group's choices beside it
-    const int groups = byName ? 0 : pickerGroupCount(index);
+    const int groups = byName ? 0 : listGroupCount(index);
     if (groups > 1 && (pickerGroup < 0 || pickerGroup >= groups || pickerGroupTrack != index)) {
-        pickerGroup = current >= 0 ? pickerGroupOf(index, current) : 0;
+        pickerGroup = current >= 0 ? listGroupOf(index, current) : 0;
         pickerGroupTrack = index;
     }
 
@@ -846,7 +985,7 @@ void SequencerView::drawPicker(int index, ImVec2 pos, ImVec2 size)
         for (int g = 0; g < groups; ++g) {
             ImGui::SetCursorScreenPos(ImVec2(groupOrigin.x, groupOrigin.y + static_cast<float>(g) * (cellH + gap)));
             ImGui::PushID(g);
-            if (widgets::button("group", pickerGroupName(index, g).c_str(), ImVec2(groupW - scrollbar - gap, cellH), g == pickerGroup))
+            if (widgets::button("group", listGroupName(index, g).c_str(), ImVec2(groupW - scrollbar - gap, cellH), g == pickerGroup))
                 pickerGroup = g;
             ImGui::PopID();
         }
@@ -859,14 +998,14 @@ void SequencerView::drawPicker(int index, ImVec2 pos, ImVec2 size)
     // the choices shown: all of them, or the shown group's
     std::vector<int> shown;
     for (int i = 0; i < count; ++i)
-        if (groups <= 1 || pickerGroupOf(index, i) == pickerGroup)
+        if (groups <= 1 || listGroupOf(index, i) == pickerGroup)
             shown.push_back(i);
     if (byName) {
         // A to Z, ignoring case; the names are looked up once, not in every comparison
         std::vector<std::pair<std::string, int>> keyed;
         keyed.reserve(shown.size());
         for (const int i : shown) {
-            std::string key = pickerName(index, i);
+            std::string key = listName(index, i);
             for (char& c : key) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
             keyed.emplace_back(std::move(key), i);
         }
@@ -892,11 +1031,11 @@ void SequencerView::drawPicker(int index, ImVec2 pos, ImVec2 size)
             const int row = n / cols;
             const ImVec2 cell(origin.x + static_cast<float>(col) * (cellW + gap),
                               origin.y + static_cast<float>(row) * (cellH + gap));
-            const std::string name = pickerName(index, i);
+            const std::string name = listName(index, i);
             ImGui::SetCursorScreenPos(cell);
             ImGui::PushID(i);
             if (widgets::button("item", name.c_str(), ImVec2(cellW, cellH), i == current)) {
-                pickerChoose(index, i);
+                listChoose(index, i);
                 pickerOpen = false;
                 pickerGroup = -1;
             }

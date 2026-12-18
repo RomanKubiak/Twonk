@@ -93,7 +93,9 @@ void MidiTrackView::drawProperties(int index, ImVec2 pos, ImVec2 size)
 
     const int rows = 2 + commonRows;
     const float boxH = static_cast<float>(rows) * rowH + static_cast<float>(rows - 1) * gap + Theme::px(26.0f);
-    const ImVec4 in = widgets::groupBox(pos, ImVec2(size.x, std::min(size.y, boxH)), "MIDI TRACK");
+    const bool beside = size.x >= Theme::px(1150.0f) || size.y < boxH + gap + grooveHeight(size.x);
+    const float boxW = beside ? (size.x - gap) * 0.42f : size.x;
+    const ImVec4 in = widgets::groupBox(pos, ImVec2(boxW, std::min(size.y, boxH)), "MIDI TRACK");
     const float tw = in.z - in.x;
     float y = in.y;
 
@@ -116,4 +118,6 @@ void MidiTrackView::drawProperties(int index, ImVec2 pos, ImVec2 size)
     slider("gate", "GATE", P(pMidiGate), value);
 
     drawCommonRows(index, in.x, y, tw);
+    if (beside) drawGroove(index, ImVec2(pos.x + boxW + gap, pos.y), ImVec2(size.x - boxW - gap, std::min(size.y, boxH)));
+    else drawGroove(index, ImVec2(pos.x, pos.y + boxH + gap), ImVec2(size.x, grooveHeight(size.x)));
 }

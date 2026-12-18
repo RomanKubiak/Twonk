@@ -201,6 +201,7 @@ private:
     void updateTrackMix();                     ///< @brief Push every track's fader, pan, mute and solo to the engine.
     void loadAllTracks();                      ///< @brief Load every track's machine.
     void updateLayout();                       ///< @brief Follow tracks being added and removed.
+    std::vector<float> grooveGains;            ///< What each track's strip is raised by for its GROOVE.
     void resetTrack(int track);                ///< @brief Put every parameter of a track back to its start value.
     void retryEngine();                        ///< @brief Keep trying to open the audio device if it failed.
     void autosave();                           ///< @brief Queue the state for the ring if it changed.

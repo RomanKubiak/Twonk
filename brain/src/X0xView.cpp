@@ -81,6 +81,9 @@ void X0xView::drawProperties(int index, ImVec2 pos, ImVec2 size)
         view.pickerOpen = false;
         pickerOpen = true;
         pickerHost = &view;
+        groovePicker = view.groovePicker;
+        view.groovePicker = false;
+        pickerGroup = -1;
     }
 }
 

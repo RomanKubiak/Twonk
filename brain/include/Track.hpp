@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Groove.hpp"
+
 #include <array>
 #include <cstdint>
 #include <string>
@@ -92,6 +94,18 @@ public:
     int output() const { return audioOutput; }   ///< @brief Output number (1..8) the steps route to.
     void setOutput(int output);                  ///< @brief Set the output number.
 
+    /// @brief The track's GROOVE: what is done to its steps as they are played.
+    groove::Settings& groove() { return grooveSettings; }
+    const groove::Settings& groove() const { return grooveSettings; }
+    /// @brief Step @p index as it plays at transport tick @p tick (its place on the grid): its own
+    ///        settings with the groove on them.
+    Step playing(int index, std::int64_t tick) const;
+    /// @brief Step @p index as it plays in the pass of the pattern that runs now (stopped: the first).
+    Step playingNow(int index) const;
+    /// @brief What the groove's MAKE-UP raises the track by: the level its accents took from the
+    ///        steps that are on, as a factor from 1 to 2.
+    float grooveGain() const;
+
     /// @brief Advance this track's step position from the global tick.
     /// @param tick    Current transport tick (24 PPQN).
     /// @param running Whether the transport is playing.
@@ -110,4 +124,6 @@ private:
     int sample = 1;                         ///< Teensy sample slot.
     int audioOutput = 1;                    ///< Output number (1..8).
     int currentStep = -1;                   ///< Current step, -1 while stopped.
+    std::int64_t passTick = 0;              ///< Where the running pass of the pattern began.
+    groove::Settings grooveSettings;        ///< see @ref groove
 };

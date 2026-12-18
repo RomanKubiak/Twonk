@@ -256,7 +256,7 @@ void DrumSynthView::drawProperties(int index, ImVec2 pos, ImVec2 size)
         drawAll(index, ImVec2(pos.x + pad, pos.y + pad), ImVec2(size.x - 2.0f * pad, size.y - 2.0f * pad));
         return;
     }
-    const int pages = pageCount(index);
+    const int pages = pageCount(index) + 1;   // the last: GROOVE
     page = std::min(page, pages - 1);
     const float tabW = Theme::px(84.0f);
     const float tabH = (size.y - 2.0f * pad - static_cast<float>(pages - 1) * gap) / static_cast<float>(pages);
@@ -267,13 +267,17 @@ void DrumSynthView::drawProperties(int index, ImVec2 pos, ImVec2 size)
                                  : model(index) == S::modelGeonkick   ? geonkickPages
                                  : model(index) == S::modelWeirdDrums ? weirdPages
                                                                       : attackPages;
-        if (widgets::button("drumpage", names[i], ImVec2(tabW, tabH), page == i))
+        if (widgets::button("drumpage", i == pages - 1 ? "GROOVE" : names[i], ImVec2(tabW, tabH), page == i))
             page = i;
         ImGui::PopID();
     }
 
     ImVec2 contentPos(pos.x + pad + tabW + gap, pos.y + pad);
     ImVec2 contentSize(size.x - 2.0f * pad - tabW - gap, size.y - 2.0f * pad);
+    if (page == pages - 1) {
+        drawGroove(index, contentPos, ImVec2(contentSize.x, std::min(contentSize.y, Theme::px(380.0f))));
+        return;
+    }
     if (page == 1) {   // the instrument's first page: its model and preset above its sound
         const float barH = Theme::px(34.0f) * 1.4f;
         modelBar(index, contentPos.x, contentPos.y, contentSize.x, barH);
@@ -447,11 +451,13 @@ void DrumSynthView::drawAll(int index, ImVec2 pos, ImVec2 size)
 {
     const float gap = gapPx();
     const float rowH = Theme::px(34.0f);
-    // the track: LEN, DIVISION, SWING and MIDI OUT
+    // the track: LEN, DIVISION and MIDI OUT, its GROOVE beside it
     const float trackH = static_cast<float>(commonRows) * (rowH + Theme::px(8.0f)) + Theme::px(30.0f) - Theme::px(8.0f);
     {
-        const ImVec4 in = widgets::groupBox(pos, ImVec2(size.x, trackH), "TRACK");
+        const float trackW = (size.x - gap) * 0.36f;
+        const ImVec4 in = widgets::groupBox(pos, ImVec2(trackW, trackH), "TRACK");
         drawCommonRows(index, in.x, in.y, in.z - in.x);
+        drawGroove(index, ImVec2(pos.x + trackW + gap, pos.y), ImVec2(size.x - trackW - gap, trackH));
     }
     // the instrument: its model and preset, then its sound
     const float barH = rowH * 1.4f;

@@ -9,7 +9,7 @@ CXXFLAGS ?= -O1 -g -std=c++17 -Wall -Wextra -Werror
 SAN       = -fsanitize=address,undefined
 INC       = -I../include -I../../eyes/video/include -I../../limbs/odyssey/include -I.
 
-TESTS = test_blast test_rack test_drumcell test_drum_cells test_synth test_seq test_session test_presets test_linkwatch test_effects \
+TESTS = test_groove test_blast test_rack test_drumcell test_drum_cells test_synth test_seq test_session test_presets test_linkwatch test_effects \
         test_modmatrix test_looper test_chip test_ctrlr test_vacmod test_transport test_mixer test_mod \
         test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive test_schaltwerk \
         test_2k2m test_spring test_hive test_alienator test_mididecode test_videofx test_cell test_cellui \
@@ -54,7 +54,7 @@ test_synth: test_synth.cpp link_stub.cpp ../src/SynthPattern.cpp ../src/SynthPla
 
 # The session needs rather more of the app: the sequencer, parameters, packs
 # and the visualizer routing it also serialises.
-SESSION_SRC = ../src/ModMatrix.cpp ../src/Session.cpp ../src/Tb303Bank.cpp ../src/Mc202.cpp ../src/Seq1601.cpp ../src/Sequencer.cpp ../src/Track.cpp ../src/Parameters.cpp \
+SESSION_SRC = ../src/ModMatrix.cpp ../src/Session.cpp ../src/Tb303Bank.cpp ../src/Mc202.cpp ../src/Seq1601.cpp ../src/Sequencer.cpp ../src/Groove.cpp ../src/Track.cpp ../src/Parameters.cpp \
               ../src/SamplePacks.cpp ../../eyes/video/src/VideoControl.cpp ../src/ModSources.cpp \
               ../../eyes/video/src/OscSender.cpp ../src/SynthPatches.cpp ../src/SynthPattern.cpp \
               ../src/SynthPlayer.cpp ../src/XyPad.cpp
@@ -64,6 +64,9 @@ test_session: test_session.cpp link_stub.cpp $(SESSION_SRC) $(wildcard ../includ
 
 test_videofx: test_videofx.cpp link_stub.cpp $(SESSION_SRC) $(wildcard ../include/*.hpp)
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_videofx.cpp link_stub.cpp $(SESSION_SRC)
+
+test_groove: test_groove.cpp ../src/Groove.cpp ../src/Track.cpp ../include/Groove.hpp ../include/Track.hpp
+	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_groove.cpp ../src/Groove.cpp ../src/Track.cpp
 
 test_seq: test_seq.cpp link_stub.cpp ../src/Seq1601.cpp ../src/SynthPatches.cpp \
           ../src/SynthPattern.cpp ../src/SynthPlayer.cpp $(wildcard ../include/*.hpp)

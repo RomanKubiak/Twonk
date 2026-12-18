@@ -1,6 +1,7 @@
 #include "Track.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <utility>
 
@@ -88,11 +89,44 @@ void Track::setOutput(int output)
     audioOutput = std::clamp(output, 1, 8);
 }
 
+Track::Step Track::playing(int index, std::int64_t tick) const
+{
+    Step s = stepAt(index);
+    if (!grooveSettings.on()) return s;
+    const groove::Point p = groove::at(grooveSettings, index, tick, divisions[static_cast<std::size_t>(divisionIndex)].ticksPerStep);
+    s.level *= p.level;
+    s.decay = std::clamp(s.decay + p.decay, -1.0f, 1.0f);
+    s.cutoff = std::clamp(s.cutoff + p.tone, -1.0f, 1.0f);
+    s.nudge = std::clamp(s.nudge + p.time, -0.5f, 0.5f);
+    return s;
+}
+
+Track::Step Track::playingNow(int index) const
+{
+    return playing(index, passTick + static_cast<std::int64_t>(index) * divisions[static_cast<std::size_t>(divisionIndex)].ticksPerStep);
+}
+
+float Track::grooveGain() const
+{
+    if (!grooveSettings.on() || grooveSettings.v[groove::makeup] < 0.5f) return 1.0f;
+    float plain = 0.0f, with = 0.0f;
+    for (int i = 0; i < stepCount; ++i) {
+        const Step& s = steps[static_cast<std::size_t>(i)];
+        if (!s.on) continue;
+        const float level = s.level * groove::shaped(grooveSettings, i, divisions[static_cast<std::size_t>(divisionIndex)].ticksPerStep).level;
+        plain += s.level * s.level;
+        with += level * level;
+    }
+    return with > 0.0f ? std::clamp(std::sqrt(plain / with), 1.0f, 2.0f) : 1.0f;
+}
+
 void Track::updatePosition(int64_t tick, bool running)
 {
     if (!running && tick == 0) {
         currentStep = -1;
+        passTick = 0;
         return;
     }
     currentStep = static_cast<int>((tick / divisions[divisionIndex].ticksPerStep) % stepCount);
+    passTick = tick - tick % (static_cast<int64_t>(divisions[divisionIndex].ticksPerStep) * stepCount);
 }

@@ -928,6 +928,19 @@ void App::drawFrame()
     evoWasPaused = transport.state() == Transport::State::paused;
     transport.update();
     sequencer.update(transport.tick(), transport.isPlaying());
+    // what each track's GROOVE is made up for follows its steps
+    {
+        const std::vector<Track>& tracks = sequencer.tracks();
+        grooveGains.resize(tracks.size(), 1.0f);
+        bool moved = false;
+        for (std::size_t t = 0; t < tracks.size(); ++t) {
+            const float gain = tracks[t].grooveGain();
+            if (std::fabs(gain - grooveGains[t]) <= 0.001f) continue;
+            grooveGains[t] = gain;
+            moved = true;
+        }
+        if (moved) updateTrackMix();
+    }
     odyssey.poll(ImGui::GetTime());
     // the board's sound is the CTRLR page's ODDY instances: a board that has just turned up
     // starts from its own defaults, so it is sent everything they hold
@@ -1130,7 +1143,7 @@ void App::triggerSteps()
                 continue;
 
             const int track = static_cast<int>(i);
-            const Track::Step& data = tracks[i].stepAt(step);
+            const Track::Step data = tracks[i].playing(step, boundary);   // with its GROOVE
             // where it sounds: its nudge, and SWING on every second step
             float offset = data.nudge;
             if (step % 2 == 1) offset += static_cast<float>(tracks[i].swing() - 50) / 50.0f;
@@ -1636,6 +1649,12 @@ void App::applyParameter(const Parameter& param)
         if (validTrack)
             tracks[track].setSwing(param.intValue());
         break;
+    case ParamRole::trackGroove: {
+        const int owner = param.index() / groove::fieldCount;
+        if (owner >= 0 && owner < static_cast<int>(tracks.size()))
+            tracks[static_cast<std::size_t>(owner)].groove().v[static_cast<std::size_t>(param.index() % groove::fieldCount)] = param.value();
+        break;
+    }
     case ParamRole::trackDivision:
         if (validTrack)
             tracks[track].setDivision(param.intValue());
@@ -1830,7 +1849,8 @@ void App::updateTrackMix()
         const bool audible = sequencer.isActive(t) && !params.at(trackParamIndex(t, pMute)).boolValue() &&
                              (!anySolo || heard[static_cast<std::size_t>(t)]);
         // the bottom of the fader is off; the track keeps playing silently, so it is in time when raised
-        const float gain = audible && level.value() > level.min() + 0.05f ? std::pow(10.0f, level.value() / 20.0f) : 0.0f;
+        const float makeup = static_cast<std::size_t>(t) < grooveGains.size() ? grooveGains[static_cast<std::size_t>(t)] : 1.0f;
+        const float gain = audible && level.value() > level.min() + 0.05f ? makeup * std::pow(10.0f, level.value() / 20.0f) : 0.0f;
         const float pan = params.at(trackParamIndex(t, pPan)).value();
         const float left = gain * std::min(1.0f, 1.0f - pan);
         const float right = gain * std::min(1.0f, 1.0f + pan);
@@ -2097,6 +2117,20 @@ void App::registerMixerParameters(int tracks)
     // each track's SWING (kept apart from the per-track layout, which TrackParams.hpp fixes)
     for (int i = 0; i < static_cast<int>(sequencer.tracks().size()); ++i)
         params.add("track." + std::to_string(i) + ".swing", "Swing", ParamKind::integer, 50, 75, 1, 50, ParamRole::trackSwing, i);
+    // and its GROOVE; each track starts with its own unevenness
+    {
+        std::vector<std::string> presets, loops(groove::loopNames, groove::loopNames + groove::loopCount);
+        for (int p = 0; p < groove::presetCount(); ++p) presets.emplace_back(groove::presetName(p));
+        for (int i = 0; i < static_cast<int>(sequencer.tracks().size()); ++i)
+            for (int f = 0; f < groove::fieldCount; ++f) {
+                const groove::FieldInfo& g = groove::info(f);
+                const bool option = f == groove::preset || f == groove::loop;
+                const ParamKind kind = option ? ParamKind::option : f == groove::makeup ? ParamKind::boolean : f == groove::seed ? ParamKind::integer : ParamKind::real;
+                params.add("track." + std::to_string(i) + ".groove." + g.key, g.label, kind, g.min, g.max, g.step, f == groove::seed ? static_cast<float>(i) : g.def,
+                           ParamRole::trackGroove, i * groove::fieldCount + f,
+                           f == groove::preset ? presets : f == groove::loop ? loops : std::vector<std::string>{});
+            }
+    }
     // where audio leaves: the master's two pairs, every strip's and bus's output, and the
     // US-16x08's hardware - its strips (on the input strips), its master and its line outs' routes
     {

@@ -20,6 +20,7 @@ enum class ParamKind { real, integer, boolean, option };
 enum class ParamRole {
     none, tempo,
     trackMute, trackLength, trackDivision, trackOutput, trackSwing,
+    trackGroove, ///< A setting of a track's GROOVE; its index is track * groove::fieldCount + field.
     trackLevel, trackPan, trackSolo,
     trackMachine, trackSound, trackVelocity,
     trackFilter, trackCutoff, trackReso,

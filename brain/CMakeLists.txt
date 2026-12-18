@@ -139,6 +139,7 @@ add_executable(twonk
     src/SettingsView.cpp
     src/SfzEngine.cpp
     src/Theme.cpp
+    src/Groove.cpp
     src/Track.cpp
     src/Transport.cpp
     src/Sha256.cpp

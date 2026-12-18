@@ -91,12 +91,19 @@ protected:
     /// @brief The group a choice is in.
     virtual int pickerGroupOf(int index, int item) const { (void)index; (void)item; return 0; }
 
-    /// @brief LEN, MUTE, OUT, DIVISION, SWING and the MIDI OUT (destination, channel, note), as
-    ///        four rows of the panel. @return the y below them.
+    /// @brief LEN, MUTE, OUT, DIVISION and the MIDI OUT (destination, channel, note), as three
+    ///        rows of the panel, and a line of help. @return the y below them.
     float drawCommonRows(int index, float x, float y, float width);
-    /// @brief Rows @ref drawCommonRows takes, for the panels that size a box around them (every
-    ///        track has a swing, so the SWING row is always there).
+    /// @brief Rows @ref drawCommonRows takes, for the panels that size a box around them.
     static constexpr int commonRows = 4;
+
+    /// @brief The GROOVE box (Groove.hpp) with SWING in it: its preset, its knobs and, where there
+    ///        is room, a bar for each step as it will play.
+    void drawGroove(int index, ImVec2 pos, ImVec2 size);
+    /// @brief How tall @ref drawGroove needs to be at @p width.
+    static float grooveHeight(float width);
+    /// @brief Whether a TRACK box and a GROOVE box go side by side in @p width.
+    static bool grooveBeside(float width);
 
     /// @brief The tracks the list shows, in order: this screen's lane (every track in use, on
     ///        the x0x screen). The DRUMS screen's tabs show a part of it.
@@ -109,6 +116,7 @@ protected:
     Sequencer& sequencer;     ///< Edited sequencer (not owned).
     Parameters& params;       ///< Parameters the panels edit (not owned).
     bool pickerOpen = false;  ///< The picker overlay is showing.
+    bool groovePicker = false;///< The picker lists the GROOVE presets, not the screen's own choices.
     int pickerGroup = -1;     ///< The group the picker shows; -1: the chosen item's, when it opens.
     int pickerGroupTrack = -1;///< The track @ref pickerGroup was picked for.
 
@@ -132,6 +140,19 @@ private:
     void drawSteps(Track& track, int trackIndex, ImVec2 pos, float width);  ///< @brief The 16 step hexagons.
     /// @brief The full-screen picker overlay.
     void drawPicker(int index, ImVec2 pos, ImVec2 size);
+    /// @name What the picker lists: the GROOVE presets, or the screen's own choices.
+    /// @{
+    std::string listKey(int index) const;
+    int listCount(int index) const;
+    int listCurrent(int index) const;
+    std::string listName(int index, int item) const;
+    void listChoose(int index, int item);
+    int listGroupCount(int index) const;
+    std::string listGroupName(int index, int group) const;
+    int listGroupOf(int index, int item) const;
+    /// @}
+    /// @brief The parameter of a GROOVE setting of track @p index.
+    Parameter* grooveParam(int index, int field) const;
     /// @brief Long press / paint / tap state machine over the step cells (run once per frame after
     ///        the rows are drawn, while the cells' positions are known).
     void updateGesture();

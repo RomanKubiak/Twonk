@@ -161,7 +161,9 @@ void SamplerView::drawProperties(int index, ImVec2 pos, ImVec2 size)
     {
         const int rows = 2 + commonRows;   // pickers, velocity, then the common rows
         const float innerH = static_cast<float>(rows) * rowH + static_cast<float>(rows - 1) * gap;
-        const ImVec4 in = widgets::groupBox(ImVec2(left, y), ImVec2(width, innerH + groupChrome), "TRACK");
+        const bool beside = grooveBeside(width);
+        const float trackW = beside ? (width - gap) * 0.4f : width;
+        const ImVec4 in = widgets::groupBox(ImVec2(left, y), ImVec2(trackW, innerH + groupChrome), "TRACK");
         const float tx = in.x;
         const float tw = in.z - in.x;
         float ty = in.y;
@@ -188,8 +190,13 @@ void SamplerView::drawProperties(int index, ImVec2 pos, ImVec2 size)
         ty += rowH + gap;
 
         drawCommonRows(index, tx, ty, tw);
+        if (beside) drawGroove(index, ImVec2(left + trackW + gap, y), ImVec2(width - trackW - gap, innerH + groupChrome));
 
         y += innerH + groupChrome + gap;
+        if (!beside) {
+            drawGroove(index, ImVec2(left, y), ImVec2(width, grooveHeight(width)));
+            y += grooveHeight(width) + gap;
+        }
     }
 
     // FILTER + AMP ENVELOPE in one row below.
