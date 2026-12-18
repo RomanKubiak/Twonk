@@ -81,6 +81,21 @@ public:
         oDistortionDrive,
     };
 
+    /// @brief What a control is, as the core needs it to host this as a cell (@ref SynthCell).
+    struct Spec {
+        const char* key;    ///< stable name, for saving and for binding
+        const char* name;   ///< short name for the screen
+        int positions;      ///< 0 for a knob, otherwise how many places a switch has
+        float def;          ///< where it starts, as a panel value in 0 to 1
+    };
+
+    /// @brief The description of control @p c; out of range gives the first.
+    ///
+    /// Built rather than written out: there are nine oscillators with the same thirteen controls
+    /// each, and a table of a hundred and seventy-two lines would be a hundred and seventy-two
+    /// chances to put one in the wrong row.
+    static const Spec& spec(int c);
+
     Geonkick();
     ~Geonkick();
     Geonkick(const Geonkick&) = delete;

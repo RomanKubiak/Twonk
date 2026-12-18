@@ -31,6 +31,34 @@ float remap(float value, float fromLow, float fromHigh, float toLow, float toHig
 }  // namespace
 
 // ---------------------------------------------------------------------------------------------
+// what the controls are
+
+const WeirdDrums::Spec& WeirdDrums::spec(int c)
+{
+    // The defaults are a kick, so a track that has only just picked this model makes a usable sound
+    // rather than silence: a low sine swept down, a touch of noise, and a little drive.
+    static const Spec all[controlCount] = {
+        {"osc.attack",   "ATT",    0, 0.000f},
+        {"osc.decay",    "DEC",    0, 0.250f},
+        {"osc.freq",     "FREQ",   0, 0.002f},
+        {"osc.wave",     "WAVE",   3, 0.000f},
+        {"pitch.amount", "P ENV",  0, 0.150f},
+        {"pitch.rate",   "P RATE", 0, 0.050f},
+        {"lfo.amount",   "LFO",    0, 0.000f},
+        {"lfo.rate",     "L RATE", 0, 0.000f},
+        {"noise.type",   "TYPE",   3, 0.000f},
+        {"noise.cutoff", "CUT",    0, 0.500f},
+        {"noise.reso",   "RESO",   0, 0.200f},
+        {"noise.attack", "N ATT",  0, 0.000f},
+        {"noise.decay",  "N DEC",  0, 0.020f},
+        {"mix",          "MIX",    0, 0.200f},
+        {"distort",      "DRIVE",  0, 0.100f},
+        {"level",        "LEVEL",  0, 0.900f},
+    };
+    return all[(c >= 0 && c < controlCount) ? c : 0];
+}
+
+// ---------------------------------------------------------------------------------------------
 // the envelope
 
 void WeirdDrums::Envelope::setTimes(float attack, float decay)

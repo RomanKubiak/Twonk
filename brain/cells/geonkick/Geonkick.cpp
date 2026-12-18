@@ -5,6 +5,7 @@ extern "C" {
 }
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 
@@ -29,6 +30,52 @@ float hertz(float value, float low, float high)
 }
 
 }  // namespace
+
+const Geonkick::Spec& Geonkick::spec(int c)
+{
+    static const std::array<Spec, controlCount> table = [] {
+        std::array<Spec, controlCount> made{};
+
+        const Spec globals[] = {
+            {"length", "LEN", 0, 0.08f},   {"amp", "AMP", 0, 0.80f},      {"limiter", "LIM", 0, 0.90f},
+            {"flt.on", "FLT", 2, 0.00f},   {"flt.type", "TYPE", 3, 0.00f}, {"flt.cut", "CUT", 0, 0.60f},
+            {"flt.q", "Q", 0, 0.10f},      {"dist.on", "DIST", 2, 0.00f},  {"dist.drive", "DRV", 0, 0.10f},
+            {"dist.in", "IN", 0, 0.50f},   {"dist.out", "OUT", 0, 0.50f},  {"playback", "MODE", 3, 0.00f},
+            {"hum.vel", "H VEL", 0, 0.00f}, {"hum.time", "H TIM", 0, 0.00f},
+        };
+        for (std::size_t i = 0; i < sizeof globals / sizeof globals[0]; ++i)
+            made[static_cast<std::size_t>(globalBase) + i] = globals[i];
+
+        // One layer and one oscillator sound to begin with, so a track that has just picked this
+        // model is not silent; the other eight wait to be switched on.
+        const char* layerKeys[layerStride] = {"on", "amp", "", ""};
+        const char* layerNames[layerStride] = {"ON", "AMP", "", ""};
+        for (int l = 0; l < layers; ++l)
+            for (int k = 0; k < layerStride; ++k) {
+                Spec one{layerKeys[k], layerNames[k], k == lOn ? 2 : 0, k == lOn ? 0.0f : 0.80f};
+                if (k == lOn && l == 0) one.def = 1.0f;
+                made[static_cast<std::size_t>(layerBase + l * layerStride + k)] = one;
+            }
+
+        const char* oscKeys[oscStride] = {"on", "wave", "amp", "freq", "phase", "pitch", "noise",
+                                          "flt.on", "flt.type", "flt.cut", "flt.q",
+                                          "dist.on", "dist.drive", "", "", ""};
+        const char* oscNames[oscStride] = {"ON", "WAVE", "AMP", "FREQ", "PHASE", "PITCH", "DENS",
+                                           "FLT", "TYPE", "CUT", "Q", "DIST", "DRV", "", "", ""};
+        const int oscPositions[oscStride] = {2, 8, 0, 0, 0, 0, 0, 2, 3, 0, 0, 2, 0, 0, 0, 0};
+        const float oscDefaults[oscStride] = {0.00f, 0.00f, 0.80f, 0.10f, 0.00f, 0.50f, 0.50f,
+                                              0.00f, 0.00f, 0.60f, 0.10f, 0.00f, 0.10f, 0.00f, 0.00f, 0.00f};
+        for (int o = 0; o < oscillators; ++o)
+            for (int k = 0; k < oscStride; ++k) {
+                Spec one{oscKeys[k], oscNames[k], oscPositions[k], oscDefaults[k]};
+                if (k == oOn && o == 0) one.def = 1.0f;
+                made[static_cast<std::size_t>(oscBase + o * oscStride + k)] = one;
+            }
+
+        return made;
+    }();
+    return table[(c >= 0 && c < static_cast<int>(controlCount)) ? static_cast<std::size_t>(c) : 0];
+}
 
 Geonkick::Geonkick() { std::fill_n(held, static_cast<int>(controlCount), 0.0f); }
 

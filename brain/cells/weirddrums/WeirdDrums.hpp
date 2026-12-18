@@ -46,6 +46,17 @@ public:
     /// @brief The noise filter's shapes (values of @ref filterType).
     enum Filter : int { lowPass = 0, bandPass, highPass };
 
+    /// @brief What a control is, as the core needs it to host this as a cell (@ref SynthCell).
+    struct Spec {
+        const char* key;    ///< stable name, for saving and for binding
+        const char* name;   ///< short name for the screen
+        int positions;      ///< 0 for a knob, otherwise how many places a switch has
+        float def;          ///< where it starts, as a panel value in 0 to 1
+    };
+
+    /// @brief The description of control @p c; out of range gives the first.
+    static const Spec& spec(int c);
+
     void prepare(unsigned int sampleRate);
 
     /// @brief Sets control @p index from a panel value in 0 to 1, mapped to the range above.
