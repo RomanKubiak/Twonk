@@ -7,16 +7,19 @@ namespace {
 
 constexpr double pi = 3.14159265358979323846;
 
-/// @brief A control's 0 to 1 across a straight range.
+/// @brief A 0..1 control across a straight range.
 float span(float value, float low, float high)
 {
     return low + std::min(std::max(value, 0.0f), 1.0f) * (high - low);
 }
 
-/// @brief ... and one of @p count choices.
+/// @brief A value the core sends in its own unit (seconds, Hz), kept within upstream's range.
+float within(float value, float low, float high) { return std::min(std::max(value, low), high); }
+
+/// @brief A choice's index, as the core sends it, kept within @p count.
 int choice(float value, int count)
 {
-    return std::min(std::max(static_cast<int>(value * static_cast<float>(count)), 0), count - 1);
+    return std::min(std::max(static_cast<int>(std::lround(value)), 0), count - 1);
 }
 
 float fromDecibels(float db) { return std::pow(10.0f, db * 0.05f); }
@@ -30,33 +33,6 @@ float remap(float value, float fromLow, float fromHigh, float toLow, float toHig
 
 }  // namespace
 
-// ---------------------------------------------------------------------------------------------
-// what the controls are
-
-const WeirdDrums::Spec& WeirdDrums::spec(int c)
-{
-    // The defaults are a kick, so a track that has only just picked this model makes a usable sound
-    // rather than silence: a low sine swept down, a touch of noise, and a little drive.
-    static const Spec all[controlCount] = {
-        {"osc.attack",   "ATT",    0, 0.000f},
-        {"osc.decay",    "DEC",    0, 0.250f},
-        {"osc.freq",     "FREQ",   0, 0.002f},
-        {"osc.wave",     "WAVE",   3, 0.000f},
-        {"pitch.amount", "P ENV",  0, 0.150f},
-        {"pitch.rate",   "P RATE", 0, 0.050f},
-        {"lfo.amount",   "LFO",    0, 0.000f},
-        {"lfo.rate",     "L RATE", 0, 0.000f},
-        {"noise.type",   "TYPE",   3, 0.000f},
-        {"noise.cutoff", "CUT",    0, 0.500f},
-        {"noise.reso",   "RESO",   0, 0.200f},
-        {"noise.attack", "N ATT",  0, 0.000f},
-        {"noise.decay",  "N DEC",  0, 0.020f},
-        {"mix",          "MIX",    0, 0.200f},
-        {"distort",      "DRIVE",  0, 0.100f},
-        {"level",        "LEVEL",  0, 0.900f},
-    };
-    return all[(c >= 0 && c < controlCount) ? c : 0];
-}
 
 // ---------------------------------------------------------------------------------------------
 // the envelope
@@ -173,7 +149,6 @@ void WeirdDrums::prepare(unsigned int sampleRate)
     noiseFilter.reset();
     oscPhase = lfoPhase = 0.0;
     voiceOn = false;
-    note = -1;
 }
 
 void WeirdDrums::set(int index, float value)
@@ -182,17 +157,21 @@ void WeirdDrums::set(int index, float value)
     controls[index] = value;
 }
 
-void WeirdDrums::noteOn(std::uint8_t which, std::uint8_t howHard)
+void WeirdDrums::hit(const cell::DrumHit& h)
 {
-    if (!on.load(std::memory_order_relaxed)) return;
-    note = which;
-    velocity = static_cast<float>(howHard) / 127.0f;
+    pitchFactor = std::exp2(h.pitch / 12.0f);
+    noteOn(h.level);
+}
+
+void WeirdDrums::noteOn(float howHard)
+{
+    velocity = std::min(std::max(howHard, 0.0f), 1.0f);
 
     // the times are taken as the note starts, as upstream does in setPerNoteParams
-    ampEnvelope.setTimes(span(controls[oscAttack], 0.0001f, 1.0f), span(controls[oscDecay], 0.0001f, 2.0f));
-    noiseEnvelope.setTimes(span(controls[noiseAttack], 0.0001f, 1.0f), span(controls[noiseDecay], 0.0001f, 2.0f));
+    ampEnvelope.setTimes(within(controls[oscAttack], 0.0001f, 1.0f), within(controls[oscDecay], 0.0001f, 2.0f));
+    noiseEnvelope.setTimes(within(controls[noiseAttack], 0.0001f, 1.0f), within(controls[noiseDecay], 0.0001f, 2.0f));
     // the pitch envelope sweeps on the way in and is over quickly: one rate serves both halves
-    const float sweep = span(controls[pitchEnvRate], 0.001f, 1.0f);
+    const float sweep = within(controls[pitchEnvRate], 0.001f, 1.0f);
     pitchEnvelope.setTimes(sweep, sweep);
 
     oscPhase = 0.0;   // from the top, so a hit does not click
@@ -203,23 +182,20 @@ void WeirdDrums::noteOn(std::uint8_t which, std::uint8_t howHard)
     voiceOn = true;
 }
 
-void WeirdDrums::noteOff(std::uint8_t which)
+void WeirdDrums::release()
 {
-    if (note != which) return;
     ampEnvelope.noteOff();
     noiseEnvelope.noteOff();
     pitchEnvelope.noteOff();
-    note = -1;
 }
 
-void WeirdDrums::allNotesOff()
+void WeirdDrums::silence()
 {
     ampEnvelope.reset();
     noiseEnvelope.reset();
     pitchEnvelope.reset();
     noiseFilter.reset();
     voiceOn = false;
-    note = -1;
 }
 
 bool WeirdDrums::render(float* left, float* right, unsigned int frames)
@@ -228,15 +204,15 @@ bool WeirdDrums::render(float* left, float* right, unsigned int frames)
 
     const int wave = choice(controls[oscWave], 3);
     const int filter = choice(controls[filterType], 3);
-    const float baseFreq = span(controls[oscFreq], 20.0f, 20000.0f);
+    const float baseFreq = within(controls[oscFreq], 20.0f, 20000.0f) * pitchFactor;
     const float envAmount = std::min(std::max(controls[pitchEnvAmount], 0.0f), 1.0f);
     const float lfoAmount = std::min(std::max(controls[pitchLfoAmount], 0.0f), 1.0f);
-    const float lfoRate = span(controls[pitchLfoRate], 0.1f, 80.0f);
+    const float lfoRate = within(controls[pitchLfoRate], 0.1f, 80.0f);
     const float wet = std::min(std::max(controls[mix], 0.0f), 1.0f);
     const float preGain = fromDecibels(span(controls[distort], 0.0f, 40.0f));
     const float outGain = fromDecibels(span(controls[level], -60.0f, 6.0f));
 
-    noiseFilter.set(span(controls[filterCutoff], 20.0f, 18000.0f), span(controls[filterResonance], 1.0f, 5.0f));
+    noiseFilter.set(within(controls[filterCutoff], 20.0f, 18000.0f), span(controls[filterResonance], 1.0f, 5.0f));
 
     bool heard = false;
     for (unsigned int i = 0; i < frames; ++i) {

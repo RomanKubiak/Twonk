@@ -9,7 +9,7 @@ CXXFLAGS ?= -O1 -g -std=c++17 -Wall -Wextra -Werror
 SAN       = -fsanitize=address,undefined
 INC       = -I../include -I../../eyes/video/include -I../../limbs/odyssey/include -I.
 
-TESTS = test_blast test_rack test_synth test_seq test_session test_presets test_linkwatch test_effects \
+TESTS = test_blast test_rack test_drumcell test_drum_cells test_synth test_seq test_session test_presets test_linkwatch test_effects \
         test_modmatrix test_looper test_chip test_ctrlr test_vacmod test_transport test_mixer test_mod \
         test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive test_schaltwerk \
         test_2k2m test_spring test_hive test_alienator test_mididecode test_videofx test_cell test_cellui \
@@ -43,6 +43,7 @@ each = printf '%s\n' $(1) | xargs -P $(JOBS) -I{} sh -c '$(2) -c "$$1" -o "$$(ba
 
 run-test_seq run-test_session run-test_videofx run-test_presets: export ASAN_OPTIONS = detect_leaks=0
 run-test_synth_cell: export TWONK_CELLS = ./synthcells
+run-test_drum_cells: export TWONK_CELLS = ./drumcells
 $(addprefix run-,$(TESTS)): run-%: %
 	./$*
 
@@ -174,6 +175,30 @@ synthcells/%: ../cells/%/main.cpp ../cells/runtime/Instrument.hpp ../include/cel
 test_synth_cell: test_synth_cell.cpp ../src/SynthCell.cpp ../include/SynthCell.hpp ../src/CellHost.cpp ../include/CellHost.hpp $(SYNTH_UNITS) synthcells/proone synthcells/wasp synthcells/pif synthcells/laika
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_synth_cell.cpp ../src/SynthCell.cpp ../src/CellHost.cpp $(SYNTH_UNITS) -lpthread
 
+# the DRUMSYNTH models as cells, and the core's DrumSynth driving them
+GEONKICK_C = $(wildcard ../cells/geonkick/upstream/*.c)
+GEONKICK_INC = -DGEONKICK_SINGLE -I../cells/geonkick -I../cells/geonkick/upstream -I../cells/geonkick/upstream/quamplex_dsp_tools
+geonkick.a: $(GEONKICK_C)
+	mkdir -p geonkickobj
+	cd geonkickobj && for f in $(abspath $(GEONKICK_C)); do $(CC) -O2 -w -DGEONKICK_SINGLE $(addprefix -I,$(abspath ../cells/geonkick/upstream ../cells/geonkick/upstream/quamplex_dsp_tools)) -c $$f || exit 1; done
+	ar rcs $@ geonkickobj/*.o
+DRUM_CELL_DEPS = ../cells/runtime/Drum.hpp ../include/cell/Drum.hpp $(CELL_DEPS) sections_empty.o
+drumcells/rackattack: ../cells/rackattack/main.cpp ../src/RackDrum.cpp ../src/DrumParams.cpp ../include/DrumModels.hpp $(DRUM_CELL_DEPS)
+	mkdir -p drumcells
+	$(PROGRAM) $(CXXFLAGS) $(INC) -I../cells/runtime -o $@ $< ../src/RackDrum.cpp ../src/DrumParams.cpp ../cells/runtime/Cell.cpp sections_empty.o -lpthread
+drumcells/blast: ../cells/blast/main.cpp ../src/BlastDrum.cpp ../src/RackDrum.cpp ../src/DrumParams.cpp ../include/DrumModels.hpp chipemu.a $(DRUM_CELL_DEPS)
+	mkdir -p drumcells
+	$(PROGRAM) $(CXXFLAGS) $(INC) $(CHIP_INC) -I../cells/runtime -o $@ $< ../src/BlastDrum.cpp ../src/RackDrum.cpp ../src/DrumParams.cpp ../cells/runtime/Cell.cpp sections_empty.o chipemu.a -lpthread
+drumcells/weirddrums: ../cells/weirddrums/main.cpp ../cells/weirddrums/WeirdDrums.cpp ../cells/weirddrums/WeirdDrums.hpp $(DRUM_CELL_DEPS)
+	mkdir -p drumcells
+	$(PROGRAM) $(CXXFLAGS) $(INC) -I../cells/runtime -I../cells/weirddrums -o $@ $< ../cells/weirddrums/WeirdDrums.cpp ../cells/runtime/Cell.cpp sections_empty.o -lpthread
+drumcells/geonkick: ../cells/geonkick/main.cpp ../cells/geonkick/Geonkick.cpp ../cells/geonkick/Geonkick.hpp geonkick.a $(DRUM_CELL_DEPS)
+	mkdir -p drumcells
+	$(PROGRAM) $(CXXFLAGS) $(INC) $(GEONKICK_INC) -I../cells/runtime -o $@ $< ../cells/geonkick/Geonkick.cpp ../cells/runtime/Cell.cpp sections_empty.o geonkick.a -lpthread -lm
+DRUMS_SRC = ../src/DrumSynth.cpp ../src/DrumParams.cpp ../src/DrumPresets.cpp ../src/RackDrum.cpp ../src/BlastDrum.cpp ../src/SynthCell.cpp ../src/CellHost.cpp $(SYNTH_UNITS) ../src/ChannelMixer.cpp ../src/Effects.cpp ../src/Equalizer.cpp ../src/Compressor.cpp ../src/LevelMeter.cpp
+test_drum_cells: test_drum_cells.cpp $(DRUMS_SRC) ../include/DrumSynth.hpp ../include/SynthCell.hpp chipemu.a drumcells/rackattack drumcells/blast drumcells/weirddrums drumcells/geonkick
+	$(PROGRAM) $(CXXFLAGS) $(INC) $(CHIP_INC) -o $@ test_drum_cells.cpp $(DRUMS_SRC) chipemu.a -lpthread
+
 test_cell: test_cell.cpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp stardust_lpd_test
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -I../cells/stardust_lpd -o $@ test_cell.cpp ../src/CellHost.cpp -lpthread
 
@@ -279,9 +304,13 @@ test_chip: test_chip.cpp $(CHIP_SRC) chipemu.a ../include/Chip.hpp ../include/Ch
 test_blast: test_blast.cpp ../src/BlastDrum.cpp ../include/BlastDrum.hpp chipemu.a
 	$(PROGRAM) -O2 -g -std=c++17 -Wall -Wextra -Werror $(INC) $(CHIP_INC) -o $@ test_blast.cpp ../src/BlastDrum.cpp chipemu.a
 
-RACK_SRC = ../src/RackDrum.cpp ../src/DrumSynth.cpp ../src/DrumPresets.cpp ../src/BlastDrum.cpp ../src/ChannelMixer.cpp ../src/Effects.cpp ../src/Equalizer.cpp ../src/Compressor.cpp ../src/LevelMeter.cpp
-test_rack: test_rack.cpp $(RACK_SRC) ../src/RackKits.inc ../src/RackBasic.inc ../include/RackDrum.hpp ../include/DrumSynth.hpp chipemu.a
-	$(PROGRAM) -O2 -g -std=c++17 -Wall -Wextra -Werror $(INC) $(CHIP_INC) -o $@ test_rack.cpp $(RACK_SRC) chipemu.a
+RACK_SRC = ../src/RackDrum.cpp ../src/DrumParams.cpp ../src/DrumPresets.cpp
+test_rack: test_rack.cpp $(RACK_SRC) ../src/RackKits.inc ../src/RackBasic.inc ../include/RackDrum.hpp ../include/DrumSynth.hpp ../include/DrumModels.hpp
+	$(PROGRAM) -O2 -g -std=c++17 -Wall -Wextra -Werror $(INC) -o $@ test_rack.cpp $(RACK_SRC)
+
+# A drum hit over the MIDI ring (cell/Drum.hpp), and the drum cell runtime striking on its frame.
+test_drumcell: test_drumcell.cpp ../include/cell/Drum.hpp ../cells/runtime/Drum.hpp
+	$(PROGRAM) -O2 -g -std=c++17 -Wall -Wextra -Werror $(INC) -I../cells/runtime -o $@ test_drumcell.cpp ../cells/runtime/Cell.cpp -lpthread
 
 # The CTRLR page's device files: the loader, with nlohmann/json and Lua (built once, as C).
 lua.a: $(wildcard $(CHIP_TP)/lua/*.c)
@@ -295,7 +324,7 @@ test_ctrlr: test_ctrlr.cpp ../libctrlr/src/ctrlr.cpp ../libctrlr/include/ctrlr/c
 clean:
 	rm -rf cells synthcells obj
 	rm -f test_synth_cell test_drop drop_test test_grains grains_test test_tresonator tresonator_test sections_tr.o test_glitch glitch_test sections_gl.o
-	rm -f test_screens test_cell test_cellui test_cellrack stardust_lpd_test sections.o alienator_test sections_al.o test_alienator_cell vacmod_test sections_vm.o test_vacmod_cell tube2k2m_test sections_tb.o test_2k2m_cell spring_test sections_sp.o bbd_test sections_bb.o test_spring_cell test_bbd test_inserts_cell $(INSERT_CELLS) sections_empty.o test_blast test_rack test_mididecode test_net test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive bench_additive test_schaltwerk test_spring test_hive test_mod test_mixer test_transport open303.a open303obj/*.o test_vacmod test_ctrlr lua.a luaobj/*.o test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip chipemu.a chipobj/*.o
+	rm -f test_screens test_cell test_cellui test_cellrack stardust_lpd_test sections.o alienator_test sections_al.o test_alienator_cell vacmod_test sections_vm.o test_vacmod_cell tube2k2m_test sections_tb.o test_2k2m_cell spring_test sections_sp.o bbd_test sections_bb.o test_spring_cell test_bbd test_inserts_cell $(INSERT_CELLS) sections_empty.o test_blast test_rack test_drumcell test_drum_cells drumcells/* geonkick.a geonkickobj/*.o test_mididecode test_net test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive bench_additive test_schaltwerk test_spring test_hive test_mod test_mixer test_transport open303.a open303obj/*.o test_vacmod test_ctrlr lua.a luaobj/*.o test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip chipemu.a chipobj/*.o
 
 .PHONY: test build clean $(addprefix run-,$(TESTS))
 

@@ -302,6 +302,7 @@ bool App::init()
     cellRack.addInstrument(&engine.wasp());
     cellRack.addInstrument(&engine.pif());
     cellRack.addInstrument(&engine.laika());
+    for (InstrumentCell* drum : engine.drumCells()) cellRack.addInstrument(drum);   // each drum voice's model
     cellRack.setPipelinedList(prefs.get(Prefs::cellsPipelined));
     coreModView.setCells(&cellRack);
     for (MixerView* m : {&mixerView, &stripMixer}) {
@@ -891,6 +892,11 @@ void App::drawFrame()
     if (!cellsScanned) {   // every cell there is, once (CONFIG > CELLS rescans)
         cellsScanned = true;
         cellRack.catalog().scan();
+    }
+    if (sequencer.layoutVersion() != drumLayoutSeen) {   // a drum voice's cell runs while its track is in use
+        drumLayoutSeen = sequencer.layoutVersion();
+        for (int v = 0; v < DrumSynth::voiceCount; ++v)
+            engine.setDrumVoiceActive(v, sequencer.isActive(Sequencer::trackOf(Sequencer::Kind::drumSynth, v)));
     }
     cellRack.poll(engine.isRunning() ? engine.sampleRate() : 0);   // a cell for each slot whose effect is one
     mxrControl.poll();   // the twonk mixer's settings and meters

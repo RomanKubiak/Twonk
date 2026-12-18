@@ -75,3 +75,7 @@ glitch_test
 test_glitch
 sections_gl.o
 obj/
+test_drumcell
+test_drum_cells
+drumcells/
+geonkickobj/

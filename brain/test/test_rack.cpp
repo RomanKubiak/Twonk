@@ -1,5 +1,6 @@
 // The ATTACK drum model (the RackAttack): the scales are the manual's, the oscillators, crack,
 // filter and envelopes do what they say, and every factory sound plays, stays in range and stops.
+#include "DrumModels.hpp"
 #include "DrumPresets.hpp"
 #include "DrumSynth.hpp"
 #include "RackDrum.hpp"
@@ -38,37 +39,10 @@ static float crossingsHz(const std::vector<float>& v, unsigned from, unsigned fr
 
 static bool near(float a, float b, float tolerance) { return std::fabs(a - b) <= tolerance * std::fabs(b); }
 
-/// A preset's ATTACK values as RackDrum settings, as DrumSynth reads them.
+/// A preset's ATTACK values as RackDrum settings, as the ATTACK cell makes them (DrumModels.hpp).
 static RackDrum::Settings settingsOf(const DrumPreset& p)
 {
-    auto v = [&](int which) { return static_cast<int>(std::lround(p.values[static_cast<std::size_t>(which)])); };
-    using S = DrumSynth;
-    RackDrum::Settings s;
-    for (int o = 0; o < 2; ++o) {
-        const int b = o == 0 ? S::raO1Shape : S::raO2Shape;
-        s.osc[o] = RackDrum::Osc{v(b), v(b + 1), v(b + 2), v(b + 3), v(b + 4), v(b + 5), v(b + 6), v(b + 7)};
-    }
-    s.fm = v(S::raFm); s.fmMod = v(S::raFmMod); s.fmCtl = v(S::raFmCtl); s.fmSource = v(S::raFmSrc); s.fmControl = v(S::raFmCtlSrc);
-    s.mix1 = v(S::raMix1); s.mix2 = v(S::raMix2); s.ring = v(S::raRing);
-    s.osc2Mod = v(S::raO2Mod); s.osc2Ctl = v(S::raO2Ctl); s.osc2Source = v(S::raO2Src); s.osc2Control = v(S::raO2CtlSrc);
-    s.crackMix = v(S::raCrackMix); s.crackSpeed = v(S::raCrackSpeed); s.crackLength = v(S::raCrackLength);
-    s.filterType = v(S::raFilterType); s.cutoff = v(S::raCutoff); s.reso = v(S::raReso); s.drive = v(S::raDrive); s.keytrack = v(S::raKeytrack);
-    for (int m = 0; m < 2; ++m) {
-        const int b = m == 0 ? S::raCut1Mod : S::raCut2Mod;
-        s.cutMod[m] = v(b); s.cutCtl[m] = v(b + 1); s.cutSource[m] = v(b + 2); s.cutControl[m] = v(b + 3);
-    }
-    s.volume = v(S::raVolume); s.volMod = v(S::raVolMod); s.volSource = v(S::raVolSrc);
-    s.pan = v(S::raPan); s.panMod = v(S::raPanMod); s.panCtl = v(S::raPanCtl); s.panSource = v(S::raPanSrc); s.panControl = v(S::raPanCtlSrc);
-    for (int e = 0; e < 2; ++e) {
-        const int b = e == 0 ? S::raE1Attack : S::raE2Attack;
-        s.env[e] = RackDrum::Env{v(b), v(b + 1), v(b + 2), v(b + 3), v(b + 4)};
-    }
-    s.lfo[0] = RackDrum::Lfo{v(S::raL1Speed), v(S::raL1Shape), v(S::raL1Sync)};
-    s.lfo1OneShot = v(S::raL1OneShot) != 0;
-    s.lfo[1] = RackDrum::Lfo{v(S::raL2Speed), v(S::raL2Shape), v(S::raL2Sync)};
-    s.lfo2Mod = v(S::raL2Mod); s.lfo2Control = v(S::raL2CtlSrc);
-    s.transpose = v(S::raTranspose);
-    return s;
+    return rackSettingsFrom([&p](int which) { return p.values[static_cast<std::size_t>(which)]; });
 }
 
 int main()

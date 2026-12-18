@@ -307,6 +307,7 @@ private:
     CellMidi cellMidi;                      ///< Raw MIDI ports and the device list for cells; outlives cellRack.
     CellRack cellRack;                      ///< A cell (a plugin process) for each insert slot whose effect is one.
     bool cellsScanned = false;              ///< The cell catalog asked once (the first frame).
+    std::uint64_t drumLayoutSeen = ~std::uint64_t{0};   ///< The lanes the drum voices' cells were last set from.
     std::vector<std::unique_ptr<ControlSource>> controls;  ///< External automation (MIDI, I2C-HUI, ...).
     std::vector<std::uint64_t> appliedGen;  ///< Last-applied generation per parameter.
     int modSourcesFrom = 0;

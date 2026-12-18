@@ -458,6 +458,7 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
             impl->wasp.begin(frameCount, t);
             impl->pif.begin(frameCount, t);
             impl->laika.begin(frameCount, t);
+            impl->drums.begin(frameCount, t);   // the drum voices, each its model's cell, the hits at their frames
             cellDeadline = timing.startNs + static_cast<std::int64_t>(frameCount / rate * CellRack::syncShare * 1e9);
         }
         impl->mods.process(frameCount, beatNow, impl->blockBeatsPerFrame, ln.running);
@@ -478,8 +479,7 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
     clock.lap(1);  // input share
     impl->sfz.render(out, frameCount, channels);        // into miniaudio's pre-silenced buffer, through the mixer
     clock.lap(2);  // sampler (and its tracks' mixer work)
-    impl->drums.render(out, frameCount, channels);
-    clock.lap(3);  // drum synth (and its tracks' mixer work)
+    clock.lap(3);  // (the drum synth: its cells, taken with the synths below)
     // the 303s: always rendered, so their sequencers keep time with the transport even when
     // a voice is out of the mix; an idle Open303 costs next to nothing
     {
@@ -532,6 +532,8 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
         const ma_uint32 n = std::min<ma_uint32>(frameCount, static_cast<ma_uint32>(impl->loopLeft.size()));
         if (impl->swarm.render(impl->loopLeft.data(), impl->loopRight.data(), n))
             impl->mixer.addTrack(ChannelMixer::droneTrack(Engine::droneCount), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
+        // the drum voices, each through its drum synth track
+        impl->drums.end(out, n, channels, cellDeadline);
         // the Pro-Ones, each through its own track
         for (int i = 0; i < Engine::proOneCount; ++i)
             if (impl->proOnes[static_cast<std::size_t>(i)].end(impl->loopLeft.data(), impl->loopRight.data(), n, cellDeadline))
@@ -918,7 +920,6 @@ bool Engine::start(const Config& config)
 
     // Prepare the sample engine before the callback can run.
     impl->sfz.setOutputSampleRate(activeSampleRate);
-    impl->drums.setSampleRate(activeSampleRate);
     for (Tb303& tb : impl->tb303) tb.setSampleRate(activeSampleRate);
     impl->mixer.setSampleRate(activeSampleRate);
     impl->looper.prepare(activeSampleRate);   // its ring, while the device is not running
@@ -1066,6 +1067,16 @@ void Engine::setDrumParam(int voice, int param, float value)
     impl->drums.setParam(voice, param, value);
 }
 
+void Engine::setDrumVoiceActive(int voice, bool active)
+{
+    impl->drums.setVoiceActive(voice, active);
+}
+
+std::vector<InstrumentCell*> Engine::drumCells()
+{
+    return impl->drums.cells();
+}
+
 
 void Engine::setTrackTrim(int track, float gain)
 {
@@ -1174,7 +1185,6 @@ void Engine::tb303Note(int voice, int note, bool on, std::uint64_t frame)
 void Engine::setTb303Transport(bool running, double bpm)
 {
     for (Tb303& tb : impl->tb303) tb.setTransport(running, bpm);
-    impl->drums.setTempo(static_cast<float>(bpm));   // the ATTACK model's synced LFOs
 }
 
 void Engine::setInputMix(float gainLeft, float gainRight)
@@ -1424,7 +1434,6 @@ bool Engine::setAudioDevice(int index)
     activeChannels = impl->device.playback.channels;
     impl->analysis.setSampleRate(activeSampleRate);
     impl->sfz.setOutputSampleRate(activeSampleRate);
-    impl->drums.setSampleRate(activeSampleRate);
     for (Tb303& tb : impl->tb303) tb.setSampleRate(activeSampleRate);
     impl->mixer.setSampleRate(activeSampleRate);
     impl->looper.prepare(activeSampleRate);   // its ring, while the device is not running

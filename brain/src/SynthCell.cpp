@@ -85,11 +85,14 @@ void InstrumentCell::begin(unsigned int frames, const cell::Transport& now)
     unsigned head = noteHead.load(std::memory_order_relaxed);
     if (!up || !sounding.load(std::memory_order_relaxed)) {   // nobody to play them: the notes are gone
         noteHead.store(tail, std::memory_order_release);
+        timedCount = 0;
         if (!on) sounding.store(false, std::memory_order_relaxed);
         return;
     }
     for (; head != tail; ++head) h->sendMidi(0, notes[head % notes.size()]);
     noteHead.store(head, std::memory_order_release);
+    for (std::size_t i = 0; i < timedCount; ++i) h->sendMidi(0, timed[i]);
+    timedCount = 0;
 
     cell::Panel& panel = h->shared()->panel;
     // the count of memory sets first, and released last: a cell that sees it sees the memory

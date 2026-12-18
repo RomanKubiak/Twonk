@@ -1,0 +1,204 @@
+// The DRUMSYNTH models as cells (cells/rackattack, blast, geonkick, weirddrums) through the core's
+// DrumSynth: ATTACK and BLAST sample for sample what the core made of them when it played them
+// itself, every model silent before its hit's frame and sounding from it, a model's cell only up
+// while its voice is in use, and a model switched away from ringing out in its cell.
+#include "BlastDrum.hpp"
+#include "DrumModels.hpp"
+#include "DrumPresets.hpp"
+#include "DrumSynth.hpp"
+#include "RackDrum.hpp"
+#include "SynthCell.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <thread>
+#include <vector>
+
+namespace {
+
+int failures = 0;
+void ck(const char* who, const char* what, bool ok)
+{
+    std::printf("%-10s %-56s %s\n", who, what, ok ? "ok" : "FAIL");
+    if (!ok) ++failures;
+}
+
+constexpr unsigned int frames = 256, rate = 48000, hitFrame = 100;
+
+cell::Transport at(unsigned block)
+{
+    cell::Transport t{};
+    t.beatsPerFrame = 120.0 / 60.0 / rate;
+    t.beat = t.beatsPerFrame * frames * block;
+    t.tempo = 120.0;
+    t.frame = static_cast<std::uint64_t>(frames) * block;
+    t.flags = cell::transportRunning;
+    return t;
+}
+
+/// Polls every cell, blocks running as the engine runs them (a cell that is off learns it has gone
+/// quiet from one), until voice @p v's cell of model @p m is up (or not, @p up false).
+bool waitFor(DrumSynth& d, int v, int m, bool up)
+{
+    InstrumentCell* c = d.cells()[static_cast<std::size_t>(v * DrumSynth::modelCount + m)];
+    std::vector<float> out(frames * 2);
+    for (int i = 0; i < 8000; ++i) {
+        for (InstrumentCell* each : d.cells()) each->poll(rate);
+        d.begin(frames, at(0));
+        d.end(out.data(), frames, 2, CellHost::nowNs() + 1000000000);
+        const bool live = c->cell() && c->cell()->live();
+        if (live == up) {
+            for (InstrumentCell* each : d.cells()) each->poll(rate);   // the stand-in takes a live host on its next poll
+            return true;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    return false;
+}
+
+/// Plays @p blocks blocks, the hit at @ref hitFrame of the second, into left and right.
+void play(DrumSynth& d, int voice, int blocks, std::vector<float>& left, std::vector<float>& right)
+{
+    std::vector<float> out(frames * 2);
+    left.assign(static_cast<std::size_t>(blocks) * frames, 0.0f);
+    right = left;
+    for (int b = 0; b < blocks; ++b) {
+        if (b == 1) {
+            DrumSynth::Hit hit;
+            hit.level = 1.0f;   // on a 14-bit step (cell/Drum.hpp), so the comparisons below can be exact
+            hit.gate = rate / 8;
+            d.hit(voice, hit, hitFrame);
+        }
+        std::fill(out.begin(), out.end(), 0.0f);
+        d.begin(frames, at(static_cast<unsigned>(b)));
+        d.end(out.data(), frames, 2, CellHost::nowNs() + 1000000000);
+        for (unsigned int f = 0; f < frames; ++f) {
+            left[b * frames + f] = out[f * 2];
+            right[b * frames + f] = out[f * 2 + 1];
+        }
+    }
+}
+
+float peak(const std::vector<float>& x, std::size_t from, std::size_t to)
+{
+    float p = 0.0f;
+    for (std::size_t i = from; i < to && i < x.size(); ++i) p = std::max(p, std::fabs(x[i]));
+    return p;
+}
+
+bool finite(const std::vector<float>& x)
+{
+    return std::all_of(x.begin(), x.end(), [](float v) { return std::isfinite(v); });
+}
+
+int presetOf(int model)
+{
+    for (int i = 0; i < DrumPresets::count(); ++i)
+        if (static_cast<int>(DrumPresets::at(i).values[DrumSynth::model] + 0.5f) == model) return i;
+    return -1;
+}
+
+void load(DrumSynth& d, int voice, int preset)
+{
+    for (int p = 0; p < DrumSynth::paramCount; ++p) d.setParam(voice, p, DrumPresets::at(preset).values[static_cast<std::size_t>(p)]);
+}
+
+}  // namespace
+
+int main()
+{
+    setenv("TWONK_CELLS", "./drumcells", 1);
+    constexpr int blocks = 40;
+    DrumSynth d;
+    std::vector<float> left, right;
+
+    // --- ATTACK: the cell against RackDrum run here, as the core used to ---
+    {
+        const int preset = presetOf(DrumSynth::modelAttack);
+        load(d, 0, preset);
+        d.setVoiceActive(0, true);
+        ck("attack", "the cell comes up while the voice is in use", waitFor(d, 0, DrumSynth::modelAttack, true));
+        play(d, 0, blocks, left, right);
+        const DrumPreset& p = DrumPresets::at(preset);
+        const RackDrum::Settings s = rackSettingsFrom([&p](int which) { return p.values[static_cast<std::size_t>(which)]; });
+        RackDrum ref;
+        ref.setSampleRate(rate);
+        std::vector<float> l(static_cast<std::size_t>(blocks) * frames, 0.0f), r(l.size(), 0.0f);
+        for (int b = 0; b < blocks; ++b) {
+            if (!ref.sounding() && b != 1) continue;   // the core made a block only when the voice sounded or was hit in it
+            ref.setTempo(120.0f);
+            ref.update(s);
+            unsigned int from = 0;
+            if (b == 1) {
+                ref.process(l.data() + b * frames, r.data() + b * frames, hitFrame);
+                ref.hit(s, RackDrum::Hit{1.0f, 0.0f, 0.0f, 0.0f, 0.0f, rate / 8});
+                from = hitFrame;
+            }
+            ref.process(l.data() + b * frames + from, r.data() + b * frames + from, frames - from);
+        }
+        float worst = 0.0f;
+        for (std::size_t i = 0; i < l.size(); ++i) worst = std::max({worst, std::fabs(l[i] - left[i]), std::fabs(r[i] - right[i])});
+        std::printf("           %s: peak %.3f, largest difference %g\n", p.name.c_str(), static_cast<double>(peak(left, 0, left.size())), static_cast<double>(worst));
+        ck("attack", "silent before the hit's frame", peak(left, 0, frames + hitFrame) == 0.0f && peak(right, 0, frames + hitFrame) == 0.0f);
+        ck("attack", "sounding from it", peak(left, frames + hitFrame, frames + hitFrame + 64) > 0.0f);
+        ck("attack", "sample for sample the core's own", worst < 1e-6f);
+    }
+    // --- the model switched: ATTACK rings out in its cell, which stops; BLAST's comes up ---
+    {
+        const int preset = presetOf(DrumSynth::modelBlast);
+        load(d, 0, preset);
+        ck("attack", "the ATTACK one rings out, then stops", waitFor(d, 0, DrumSynth::modelAttack, false));
+        ck("blast", "the BLAST cell comes up for the voice", waitFor(d, 0, DrumSynth::modelBlast, true));
+        play(d, 0, blocks, left, right);
+        const DrumPreset& p = DrumPresets::at(preset);
+        const BlastDrum::Settings s = blastSettingsFrom([&p](int which) { return p.values[static_cast<std::size_t>(which)]; });
+        BlastDrum ref;
+        ref.setSampleRate(rate);
+        std::vector<float> mono(static_cast<std::size_t>(blocks) * frames, 0.0f);
+        for (int b = 1; b < blocks; ++b) {
+            if (!ref.sounding() && b != 1) continue;
+            ref.update(s);
+            unsigned int from = 0;
+            if (b == 1) {
+                ref.process(mono.data() + b * frames, hitFrame);
+                ref.hit(s, BlastDrum::Hit{1.0f, 0.0f, 0.0f, 0.0f, rate / 8});
+                from = hitFrame;
+            }
+            ref.process(mono.data() + b * frames + from, frames - from);
+        }
+        float worst = 0.0f;
+        for (std::size_t i = 0; i < mono.size(); ++i) worst = std::max({worst, std::fabs(mono[i] - left[i]), std::fabs(mono[i] - right[i])});
+        std::printf("           %s: peak %.3f, largest difference %g\n", p.name.c_str(), static_cast<double>(peak(left, 0, left.size())), static_cast<double>(worst));
+        ck("blast", "silent before the hit's frame", peak(left, 0, frames + hitFrame) == 0.0f);
+        ck("blast", "sounding from it", peak(left, frames + hitFrame, left.size()) > 0.0f);
+        ck("blast", "sample for sample the core's own", worst < 1e-6f);
+    }
+    // --- GEONKICK and WEIRDDRUMS, at their defaults ---
+    for (int model : {DrumSynth::modelGeonkick, DrumSynth::modelWeirdDrums}) {
+        const char* who = model == DrumSynth::modelGeonkick ? "geonkick" : "weirddrums";
+        const int voice = model == DrumSynth::modelGeonkick ? 2 : 3;
+        for (int p = 0; p < DrumSynth::paramCount; ++p) d.setParam(voice, p, DrumSynth::info(p).def);
+        d.setParam(voice, DrumSynth::model, static_cast<float>(model));
+        d.setVoiceActive(voice, true);
+        ck(who, "the cell comes up", waitFor(d, voice, model, true));
+        play(d, voice, blocks * 2, left, right);   // geonkick synthesises in the background: give it time
+        if (model == DrumSynth::modelGeonkick) {   // ... so once more, its hit made by now
+            std::this_thread::sleep_for(std::chrono::milliseconds(300));
+            play(d, voice, blocks * 2, left, right);
+        }
+        const float before = peak(left, 0, frames + hitFrame), after = peak(left, frames + hitFrame, left.size());
+        std::printf("           peak after the hit %.3f\n", static_cast<double>(after));
+        ck(who, "silent before the hit's frame", before == 0.0f);
+        ck(who, "sounding from it, finite", after > 0.01f && finite(left) && finite(right));
+        ck(who, "a hit lasts (it is no click)", peak(left, frames * 4, left.size()) > 0.0f);
+        d.setVoiceActive(voice, false);
+        ck(who, "stops once its track is out of use", waitFor(d, voice, model, false));
+    }
+    d.setVoiceActive(0, false);
+    ck("blast", "stops once its track is out of use", waitFor(d, 0, DrumSynth::modelBlast, false));
+
+    std::printf(failures == 0 ? "test_drum_cells: all passed\n" : "test_drum_cells: %d failed\n", failures);
+    return failures == 0 ? 0 : 1;
+}

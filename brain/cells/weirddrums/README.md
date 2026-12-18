@@ -34,3 +34,12 @@ note and wobbled by an LFO, under an attack-decay envelope; in parallel, white n
 band or high pass under an envelope of its own. `MIX` crossfades them, `DISTORT` drives a `tanh`, and
 `LEVEL` sets the output. Sixteen controls, in upstream's own order — there is no sustain, this being
 a drum.
+
+## As a DRUMSYNTH model
+
+It is the WEIRD model of the drum tracks: a cell for each voice that plays it (`src/DrumSynth.cpp`).
+The controls, their names, ranges and defaults (a kick: a 60 Hz sine swept down, a touch of noise, a
+little drive) are the core's, `wd.*` in `src/DrumParams.cpp`, and they arrive as the core keeps
+them: a choice as its index, times in seconds, frequencies in Hz, the rest in 0..1. A hit comes at
+its own frame (`include/cell/Drum.hpp`): its level is the velocity, its pitch moves the oscillator,
+and the envelopes let go when its gate runs out.

@@ -10,8 +10,9 @@ class Parameter;
 ///
 /// The grid, gestures and step menu are the sampler's. A track's properties are split into pages
 /// so that every control stays large enough for a finger without scrolling. The pages follow the
-/// track's MODEL: ATTACK's (the RackAttack's) oscillators, mixer, filter, envelopes and LFOs, or
-/// BLAST's operator, second operator and effects.
+/// track's MODEL: ATTACK's (the RackAttack's) oscillators, mixer, filter, envelopes and LFOs,
+/// BLAST's operator, second operator and effects, GEONKICK's kick and its three layers of three
+/// oscillators, or WEIRDDRUMS' one page.
 class DrumSynthView : public SequencerView {
 public:
     /// @brief Construct over the sequencer and parameters (not owned).
@@ -63,6 +64,12 @@ private:
     void drawBlastFxPage(int index, ImVec2 pos, ImVec2 size);     ///< @brief BLAST: tremolo, vibrato, drill, bend, freeze, wiggle.
     /// @brief Whether track @p index plays the BLAST model.
     bool blast(int index) const;
+    /// @brief The model track @p index plays (DrumSynth::Model).
+    int model(int index) const;
+    /// @brief GEONKICK page @p page (1: the kick and its layers, 2..4: a layer's oscillators).
+    void drawGeonkickPage(int index, int page, ImVec2 pos, ImVec2 size);
+    /// @brief WEIRDDRUMS' page: oscillator, pitch, noise, output.
+    void drawWeirdPage(int index, ImVec2 pos, ImVec2 size);
     /// @brief The top of the instrument: the MODEL choice and the model's preset button, in one row.
     void modelBar(int index, float x, float y, float width, float height);
     /// @brief The preset track @p index was last set from: its index in the whole table.

@@ -54,6 +54,14 @@ public:
     void allNotesOff() { send(0xB0, 123, 0); }
 
     // --- the audio thread ---------------------------------------------------------------------
+    /// @brief An event at its own frame of the coming block (a drum hit, cell/Drum.hpp), sent at
+    ///        @ref begin after the notes. @return false when the block has no more room for one.
+    bool sendAt(const cell::MidiEvent& event)
+    {
+        if (timedCount == timed.size()) return false;
+        timed[timedCount++] = event;
+        return true;
+    }
     /// @brief The block is @p frames from @p now: hand it to the cell. Never waits.
     void begin(unsigned int frames, const cell::Transport& now);
     /// @brief Its sound, waited for until @p deadlineNs (CellHost::nowNs).
@@ -88,6 +96,8 @@ private:
     std::atomic<unsigned> noteHead{0}, noteTail{0};
 
     // the audio thread's own
+    std::array<cell::MidiEvent, 128> timed{};   ///< see sendAt
+    std::size_t timedCount = 0;
     CellHost* blockHost = nullptr;   ///< where this block went, null: nowhere
     CellHost* memoryHost = nullptr;  ///< the cell the memory's version below is of
     unsigned int memoryGeneration = 0;

@@ -1,7 +1,11 @@
 # geonkick/ — percussion synthesis, as a cell
 
-This cell is **GPL-3.0**, and it is the only part of Twonk that is. Read this before moving any of
-it anywhere else.
+This cell is **GPL-3.0**. Read this before moving any of it anywhere else.
+
+It is not the only GPL code in the tree: `third_party/residfp` (reSIDfp, the SID emulation of the
+CHIP page) is GPL-2.0-or-later, and the core links it statically through the `chipemu` library.
+That one is the core's own question, separate from this folder; it is noted here so that nobody
+reads this cell as the line between a GPL and a non-GPL Twonk.
 
 ## Where it comes from
 
@@ -43,8 +47,18 @@ re-synthesis, and the core writes every control every block, so a value is passe
 has really moved.
 
 **The envelopes are not on the knobs.** Geonkick's sound is mostly the shape of its amplitude and
-frequency envelopes, which are lists of points; the cell ABI carries values, not curves. Envelopes
-come from presets, and the controls change what a preset set rather than drawing one afresh.
+frequency envelopes, which are lists of points; the cell ABI carries values, not curves. What plays
+is geonkick's own default envelopes, shaped by the controls around them.
+
+## As a DRUMSYNTH model
+
+It is the GEONKICK model of the drum tracks: a cell for each voice that plays it, started while the
+track is in use (`src/DrumSynth.cpp`). The controls, their names, ranges and defaults are the core's
+(`gk.*` in `src/DrumParams.cpp`), and they arrive as the core keeps them: a switch or a choice as
+its index, a frequency in Hz, the length in seconds, a pitch in semitones, the rest in 0..1. A hit
+comes over the MIDI ring at its own frame (`include/cell/Drum.hpp`); it strikes key 69 plus its
+pitch with the output tuned, so a step's pitch is heard, and lets the key go when its gate runs out
+(which NOTE OFF playback hears). The wave choice leaves out SAMPLE: no sample is ever loaded.
 
 One instrument and one stereo pair: upstream is a kit of sixteen with sixteen outputs, and a cell is
 one voice in one slot — which is also how the drum tracks are built, a voice to a track.

@@ -114,6 +114,10 @@ public:
 
     /// @brief Set a drum synth sound parameter (see @ref DrumSynth::Param). Safe from any thread.
     void setDrumParam(int voice, int param, float value);
+    /// @brief Whether drum synth voice @p voice's track is in use: its model's cell runs only then.
+    void setDrumVoiceActive(int voice, bool active);
+    /// @brief The drum voices' cells, one per voice and model (DrumSynth::cells), for the cell rack.
+    std::vector<InstrumentCell*> drumCells();
 
     /// @brief A track's send to a bus (linear gain). Safe from any thread.
     void setSend(int track, int bus, float gain);

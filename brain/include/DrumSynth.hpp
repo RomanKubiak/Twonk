@@ -9,22 +9,32 @@
 #include <vector>
 
 class ChannelMixer;
+class InstrumentCell;
+namespace cell { struct Transport; }
 
 /// @file DrumSynth.hpp
 /// @brief The synthesized drum voices played by the DRUMSYNTH tracks.
 
-/// @brief One monophonic synth voice per track, built for drum sounds, in one of two models.
+/// @brief One monophonic synth voice per track, built for drum sounds, in one of four models.
 ///
 /// MODEL picks how a track's voice is made: ATTACK, a sound of the Waldorf RackAttack (see
-/// @ref RackDrum), or BLAST, one voice of the Twisted Electrons Blast Beats - an OPL3 rhythm
-/// instrument with the device's effects (see @ref BlastDrum). Each model has its own parameters;
-/// the other's are kept, unused. The ATTACK parameters are the RackAttack's own 0..127 values.
+/// @ref RackDrum); BLAST, one voice of the Twisted Electrons Blast Beats - an OPL3 rhythm
+/// instrument with the device's effects (see @ref BlastDrum); GEONKICK, geonkick's percussion
+/// synthesis; or WEIRDDRUMS, the WeirdDrums voice. Each model has its own parameters; the others'
+/// are kept, unused. The ATTACK parameters are the RackAttack's own 0..127 values.
 ///
-/// @ref setParam is safe from any thread. @ref hit and @ref render
-/// run only on the audio thread and never allocate.
+/// Every model runs as a cell (cells/rackattack, blast, geonkick, weirddrums), a process of its own
+/// for each voice that plays it: a voice is a cell while its track is in use (@ref setVoiceActive)
+/// and that model is chosen. A model switched away from rings out in its cell, which then stops.
+/// The hits go over the cell's MIDI ring at their own frames (cell/Drum.hpp).
+///
+/// @ref setParam and @ref setVoiceActive are safe from any thread. @ref hit, @ref begin and
+/// @ref end run only on the audio thread and never allocate.
 class DrumSynth {
 public:
     static constexpr int voiceCount = 16; ///< One voice per drum synth track.
+    static constexpr int geonkickControls = 172;   ///< GEONKICK's controls (cells/geonkick, Geonkick::controlCount)
+    static constexpr int weirdDrumsControls = 16;  ///< WEIRDDRUMS' (cells/weirddrums, WeirdDrums::controlCount)
 
     /// @brief The sound parameters of a voice.
     enum Param : int {
@@ -50,6 +60,12 @@ public:
         bbModLevel, bbModWave, bbModMult, bbModTune, bbModFall, bbModAttack, bbModDecay, bbFeedback,
         // BLAST effects
         bbBend, bbTremRate, bbTremDepth, bbTremShape, bbVibRate, bbVibDepth, bbVibShape, bbDrill, bbFreeze, bbWiggle,
+        // GEONKICK: the cell's controls in its order (globals, the three layers, the nine oscillators)
+        gkFirst,
+        gkLast = gkFirst + geonkickControls - 1,
+        // WEIRDDRUMS: the same
+        wdFirst,
+        wdLast = wdFirst + weirdDrumsControls - 1,
         paramCount,
     };
 
@@ -67,7 +83,7 @@ public:
     };
 
     /// @brief The models a voice can be made with (values of @ref model).
-    enum Model : int { modelAttack, modelBlast };
+    enum Model : int { modelAttack, modelBlast, modelGeonkick, modelWeirdDrums, modelCount };
 
     /// @brief What a parameter is: enough to register it and to show it.
     struct ParamInfo {
@@ -107,15 +123,25 @@ public:
     /// @brief Write @p value of @p param as short text, such as "48Hz" or "120ms".
     static void valueText(int param, float value, char* out, std::size_t size);
 
-    /// @brief Set the output sample rate, while the audio device is stopped.
-    void setSampleRate(unsigned int rate);
+    /// @brief Model @p model's cell: its program, its first parameter, and how many controls it has.
+    static const char* cellProgram(int model);
+    static int firstParam(int model);
+    static int controlCount(int model);
+    /// @brief The model whose parameter @p param is, or -1 (MODEL itself).
+    static int modelOf(int param);
+    /// @brief What the cell is sent for @p value of @p param: ATTACK and BLAST their values as they
+    ///        are, GEONKICK and WEIRDDRUMS a choice as its index, a curve in its unit (Hz, seconds,
+    ///        semitones: @ref physical), the rest as they are.
+    static float cellValue(int param, float value);
 
     /// @brief Set a sound parameter of a voice. Any thread.
     void setParam(int voice, int param, float value);
-    /// @brief The tempo the ATTACK model's synced LFOs follow, in BPM. Any thread.
-    void setTempo(float bpm);
+    /// @brief Whether voice @p voice's track is in use: its model's cell runs only then. Any thread.
+    void setVoiceActive(int voice, bool active);
+    /// @brief Every voice's cell of every model, for the cell rack to start, stop and list.
+    std::vector<InstrumentCell*> cells();
 
-    /// @brief Strike a voice at @p frame of the next @ref render block. Audio thread.
+    /// @brief Strike a voice at @p frame of the next @ref begin block. Audio thread.
     ///
     /// Within a block the hits of one voice must come in non-decreasing @p frame order.
     void hit(int voice, const Hit& hit, unsigned int frame);
@@ -123,8 +149,11 @@ public:
     /// @brief Send each voice through @p mixer as its drum synth track (not owned). Before start.
     void setMixer(ChannelMixer* mixer);
 
-    /// @brief Add every voice to the interleaved output. Audio thread.
-    void render(float* output, unsigned int frameCount, unsigned int channels);
+    /// @brief Hand this block's hits and controls to the cells, which render it meanwhile. Audio thread.
+    void begin(unsigned int frameCount, const cell::Transport& transport);
+    /// @brief Add every voice to the interleaved output, each through its track, waiting for the
+    ///        cells until @p deadlineNs (CellHost::nowNs). Audio thread.
+    void end(float* output, unsigned int frameCount, unsigned int channels, std::int64_t deadlineNs);
 
 private:
     struct Impl;                 ///< Hides the voices.

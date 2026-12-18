@@ -1,6 +1,7 @@
 #pragma once
 
-#include <atomic>
+#include "cell/Drum.hpp"
+
 #include <cstdint>
 
 /// @file WeirdDrums.hpp
@@ -46,43 +47,24 @@ public:
     /// @brief The noise filter's shapes (values of @ref filterType).
     enum Filter : int { lowPass = 0, bandPass, highPass };
 
-    /// @brief What a control is, as the core needs it to host this as a cell (@ref SynthCell).
-    struct Spec {
-        const char* key;    ///< stable name, for saving and for binding
-        const char* name;   ///< short name for the screen
-        int positions;      ///< 0 for a knob, otherwise how many places a switch has
-        float def;          ///< where it starts, as a panel value in 0 to 1
-    };
-
-    /// @brief The description of control @p c; out of range gives the first.
-    static const Spec& spec(int c);
-
     void prepare(unsigned int sampleRate);
 
-    /// @brief Sets control @p index from a panel value in 0 to 1, mapped to the range above.
+    /// @brief Sets control @p index, as the core keeps it (DrumSynth, wd.*): a choice as its index,
+    ///        times in seconds, frequencies in Hz, the rest in 0..1.
     void set(int index, float value);
 
-    void noteOn(std::uint8_t note, std::uint8_t velocity);
-    void noteOff(std::uint8_t note);
-    void allNotesOff();
+    /// @brief Once a block: nothing to do, a hit is a hit.
+    void block(double /*tempo*/, bool /*hits*/) {}
+    static constexpr bool gateWithHit = false;   ///< it lets go by a release
+
+    /// @brief Strikes, as hard as the hit's level, its pitch moving the oscillator.
+    void hit(const cell::DrumHit& h);
+    /// @brief The gate has run out: the envelopes let go.
+    void release();
+    void silence();
 
     /// @brief Fills @p left and @p right; false when the hit has played out.
     bool render(float* left, float* right, unsigned int frames);
-
-    /// @brief WeirdDrums does not follow the beat: a hit is a hit.
-    void setTransport(double, double, bool) {}
-
-    bool gateShown() const { return voiceOn; }
-
-    /// @brief It has no sequencer of its own; the brain's steps play it.
-    void sqReset() {}
-    void sqAdvance() {}
-    void sqJump(int) {}
-    int sqStepShown() const { return 0; }
-    bool sqHaltedShown() const { return false; }
-
-    /// @brief POWER, which the cell runtime drives.
-    std::atomic<bool> on{true};
 
 private:
     /// @brief Upstream's own attack-decay envelope, arithmetic and all (Source/Envelope.h).
@@ -131,6 +113,7 @@ private:
     };
 
     void updateModulation();
+    void noteOn(float howHard);
 
     float controls[controlCount] = {};
     double rate = 44100.0;
@@ -141,6 +124,6 @@ private:
     double oscPhase = 0.0, lfoPhase = 0.0;
     std::uint32_t noiseSeed = 0x9E3779B9u;
     float velocity = 1.0f;
-    int note = -1;
+    float pitchFactor = 1.0f;   ///< the hit's pitch, as a ratio of the oscillator's frequency
     bool voiceOn = false;
 };

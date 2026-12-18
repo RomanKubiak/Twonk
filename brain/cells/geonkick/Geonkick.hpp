@@ -1,13 +1,15 @@
 #pragma once
 
-#include <atomic>
+#include "cell/Drum.hpp"
+
 #include <cstdint>
+#include <vector>
 
 struct geonkick;
 
 /// @file Geonkick.hpp
 /// @brief Geonkick's percussion synthesis (cells/geonkick/upstream, GPL-3.0) behind the interface
-///        an instrument cell wants (cells/runtime/Instrument.hpp).
+///        a drum cell wants (cells/runtime/Drum.hpp).
 ///
 /// Geonkick is not a voice that is rendered as it sounds. Changing a parameter re-synthesises the
 /// whole hit into a buffer on a worker thread of its own, and playing a note plays that buffer back.
@@ -43,6 +45,9 @@ public:
         controlCount = oscBase + oscillators * oscStride,   ///< 172
     };
 
+    /// @brief The controls come as the core keeps them (DrumSynth, gk.*): a switch or a choice as
+    ///        its index, a frequency in Hz, a length in seconds, a pitch in semitones, the rest in 0..1.
+    ///
     /// @brief The global controls, from @ref globalBase.
     enum Global : int {
         gLength = 0,      ///< how long the hit is, seconds
@@ -81,21 +86,6 @@ public:
         oDistortionDrive,
     };
 
-    /// @brief What a control is, as the core needs it to host this as a cell (@ref SynthCell).
-    struct Spec {
-        const char* key;    ///< stable name, for saving and for binding
-        const char* name;   ///< short name for the screen
-        int positions;      ///< 0 for a knob, otherwise how many places a switch has
-        float def;          ///< where it starts, as a panel value in 0 to 1
-    };
-
-    /// @brief The description of control @p c; out of range gives the first.
-    ///
-    /// Built rather than written out: there are nine oscillators with the same thirteen controls
-    /// each, and a table of a hundred and seventy-two lines would be a hundred and seventy-two
-    /// chances to put one in the wrong row.
-    static const Spec& spec(int c);
-
     Geonkick();
     ~Geonkick();
     Geonkick(const Geonkick&) = delete;
@@ -107,28 +97,20 @@ public:
     /// @brief Sets control @p index, and only passes it on when the value has really moved.
     void set(int index, float value);
 
-    void noteOn(std::uint8_t note, std::uint8_t velocity);
-    void noteOff(std::uint8_t note);
-    void allNotesOff();
+    /// @brief Once a block, before any of it sounds: nothing to do, a hit is a hit.
+    void block(double /*tempo*/, bool /*hits*/) {}
+    static constexpr bool gateWithHit = false;   ///< it lets go by a release
+
+    /// @brief Strikes: the key 69 + the hit's pitch (the output is tuned, so a key is a pitch), as
+    ///        hard as its level.
+    void hit(const cell::DrumHit& h);
+    /// @brief The gate has run out: the key is let go (heard in NOTE OFF playback).
+    void release();
+    void silence();
 
     /// @brief Fills @p left and @p right; false when it made no sound, which lets the cell runtime
     ///        clear the block instead.
     bool render(float* left, float* right, unsigned int frames);
-
-    /// @brief The transport, which geonkick does not use: a hit is a hit, whatever the beat.
-    void setTransport(double beat, double beatsPerFrame, bool running);
-
-    bool gateShown() const { return sounding; }
-
-    /// @brief Geonkick has no sequencer of its own; the brain's steps play it.
-    void sqReset() {}
-    void sqAdvance() {}
-    void sqJump(int) {}
-    int sqStepShown() const { return 0; }
-    bool sqHaltedShown() const { return false; }
-
-    /// @brief POWER, which the cell runtime drives.
-    std::atomic<bool> on{true};
 
 private:
     /// @brief Passes a control on to geonkick; @p index is one of @ref controlCount.
@@ -137,6 +119,7 @@ private:
     struct geonkick* kick = nullptr;
     unsigned int rate = 0;
     float held[controlCount];
+    std::vector<float> scratch = std::vector<float>(4096);   ///< where the pairs that are not ours go
     bool known = false;        ///< whether @ref held has been filled in once
     bool sounding = false;
     int playingKey = -1;

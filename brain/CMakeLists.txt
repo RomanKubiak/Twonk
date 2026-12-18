@@ -105,7 +105,7 @@ add_executable(twonk
     src/SequencerView.cpp
     src/SamplerView.cpp
     src/DrumSynth.cpp
-    src/BlastDrum.cpp
+    src/DrumParams.cpp
     src/RackDrum.cpp
     src/DrumPresets.cpp
     src/DrumSynthView.cpp
@@ -361,14 +361,24 @@ target_include_directories(bbd PRIVATE ${CMAKE_SOURCE_DIR}/cells/bbd)
 twonk_cell(drop SOURCES cells/drop/main.cpp cells/drop/DropShifter.cpp)
 target_include_directories(drop PRIVATE ${CMAKE_SOURCE_DIR}/cells/drop)
 
-# GEONKICK: geonkick's percussion synthesis, vendored under cells/geonkick/upstream. It is GPL-3.0
-# and the only GPL-3.0 thing here, so it is built into this cell's own process and NOTHING of it
-# goes near the twonk target: read cells/geonkick/README.md before moving any of it.
+# The DRUMSYNTH models, a cell each (cell/Drum.hpp, cells/runtime/Drum.hpp): ATTACK and BLAST are
+# the core's own RackDrum and BlastDrum, their settings made from the parameters as DrumModels.hpp
+# says, the same mapping the core used to play them with.
+twonk_cell(rackattack SOURCES cells/rackattack/main.cpp src/RackDrum.cpp src/DrumParams.cpp)
+twonk_cell(blast SOURCES cells/blast/main.cpp src/BlastDrum.cpp src/RackDrum.cpp src/DrumParams.cpp)
+target_link_libraries(blast PRIVATE chipemu)   # ymfm's OPL3 (only that is pulled out of the archive)
+
+# GEONKICK: geonkick's percussion synthesis, vendored under cells/geonkick/upstream. It is GPL-3.0,
+# so it is built into this cell's own process and NOTHING of it goes near the twonk target: read
+# cells/geonkick/README.md before moving any of it. (Not the only GPL code in the tree: chipemu
+# above carries reSIDfp, GPL-2.0-or-later, and the core links that one statically.)
 file(GLOB GEONKICK_DSP ${CMAKE_SOURCE_DIR}/cells/geonkick/upstream/*.c)
 twonk_cell(geonkick SOURCES cells/geonkick/main.cpp cells/geonkick/Geonkick.cpp ${GEONKICK_DSP})
 target_include_directories(geonkick PRIVATE
     ${CMAKE_SOURCE_DIR}/cells/geonkick ${CMAKE_SOURCE_DIR}/cells/geonkick/upstream
     ${CMAKE_SOURCE_DIR}/cells/geonkick/upstream/quamplex_dsp_tools)
+# one instrument, as upstream's own "Geonkick Single" plugin builds it: a cell plays one
+target_compile_definitions(geonkick PRIVATE GEONKICK_SINGLE)
 # upstream's own C, compiled as upstream wrote it: its warnings are not ours to answer
 set_source_files_properties(${GEONKICK_DSP} PROPERTIES COMPILE_OPTIONS "-w;-O2")
 
