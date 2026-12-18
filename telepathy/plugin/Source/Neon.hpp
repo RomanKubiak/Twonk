@@ -1,0 +1,51 @@
+#pragma once
+
+#include <juce_graphics/juce_graphics.h>
+
+/// @file Neon.hpp
+/// @brief The GLITCH cell's look, in a plugin: neon on a night sky, everything in square pixels.
+///
+/// The colours and the five-by-five letters are the ones in `brain/cells/glitch/panel.lua`, so the
+/// plugin and the cell are plainly the same instrument. Nothing here uses a system font: text is
+/// drawn as pixels, which is what makes it look the way it does at any size.
+namespace neon {
+
+/// @brief Where everything sits: the night sky behind the panel.
+extern const juce::Colour night;
+extern const juce::Colour white;
+extern const juce::Colour dim;
+extern const juce::Colour pink;
+extern const juce::Colour cyan;
+
+/// @brief One of the fourteen neon colours; @p i wraps, and -1 is the dim one things are off in.
+juce::Colour of(int i);
+
+/// @brief How wide @p text is, in pixels of size @p dot.
+int widthOf(const juce::String& text, int dot);
+
+/// @brief The biggest pixel size at which @p text fits in @p width, never more than @p dot.
+int fit(const juce::String& text, int width, int dot);
+
+/// @brief How text is placed across the space it is given.
+enum class Align { left, centre, right };
+
+/// @brief Draws @p text as square pixels.
+/// @param area where it goes; it is placed across the width and at the top of it.
+/// @param dot how big one pixel of a letter is.
+/// @param glow how far the light around it reaches, in pixels (0: none).
+/// @return the pixel size it was actually drawn at, which may be less than @p dot to make it fit.
+int write(juce::Graphics& g, const juce::String& text, juce::Rectangle<int> area, int dot, juce::Colour colour,
+          Align align = Align::left, float glow = 0.0f);
+
+/// @brief A box of dark glass with a neon edge, as every panel of the cell is.
+/// @param lit whether it is the one in use, which fills it with its own colour.
+void glassBox(juce::Graphics& g, juce::Rectangle<float> box, juce::Colour edge, bool lit, float line = 1.0f);
+
+/// @brief The night sky: the horizon's lines and the ones running away from it.
+void sky(juce::Graphics& g, juce::Rectangle<int> area);
+
+/// @brief A row of lit and unlit blocks, as the cell shows a pattern.
+/// @param lit how many of @p count are lit.
+void meter(juce::Graphics& g, juce::Rectangle<float> area, int count, int lit, juce::Colour colour);
+
+}  // namespace neon

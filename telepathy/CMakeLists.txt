@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
-project(telepathy CXX)
+# C as well as C++: JUCE's bundled FLAC and Ogg are C, and the VST3 wrapper needs a resource step.
+project(telepathy VERSION 0.1.0 LANGUAGES C CXX)
 
 # C++20, for the coroutines the server is written in: the brain is C++17, this codebase is not.
 set(CMAKE_CXX_STANDARD 20)
@@ -42,6 +43,11 @@ add_library(telepathy-proto STATIC
     ${brain}/src/Sha256.cpp)
 target_include_directories(telepathy-proto PUBLIC include ${brain}/include ${brain}/third_party/json)
 
+# A peer's side of a session, with no UI and no JUCE in it: the plugin links this, and so do the
+# tests, so the protocol is written and checked once.
+add_library(telepathy-client STATIC src/Client.cpp)
+target_link_libraries(telepathy-client PUBLIC telepathy-proto asio)
+
 add_executable(telepathy src/Main.cpp src/Server.cpp)
 target_include_directories(telepathy PRIVATE src)
 target_link_libraries(telepathy PRIVATE telepathy-proto asio)
@@ -58,3 +64,13 @@ enable_testing()
 add_executable(telepathy-test test/TestProtocol.cpp)
 target_link_libraries(telepathy-test PRIVATE telepathy-proto)
 add_test(NAME protocol COMMAND telepathy-test)
+
+# Not in ctest: it needs a server running, and is given where. See scripture/telepathy.md.
+add_executable(telepathy-client-test test/TestClient.cpp)
+target_link_libraries(telepathy-client-test PRIVATE telepathy-client)
+
+# Off by default: it downloads JUCE, which the server has no use for.
+option(TELEPATHY_PLUGIN "Also build the VST3 plugin (downloads JUCE)" OFF)
+if(TELEPATHY_PLUGIN)
+    add_subdirectory(plugin)
+endif()

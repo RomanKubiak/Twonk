@@ -61,6 +61,41 @@ that will not be told anything.
 checks the bytes hash to the id before it stores them, so a loop is never what it is not. Coming
 back: `fetch` (id, offset) → `blob` → `B` frames → `end`.
 
+## plugin/ — the session as a VST3
+
+```sh
+cmake -S telepathy -B telepathy/build -G Ninja -DTELEPATHY_PLUGIN=ON   # the first configure downloads JUCE
+cmake --build telepathy/build --target telepathy-plugin_VST3
+# -> telepathy/build/plugin/telepathy-plugin_artefacts/<config>/VST3/Telepathy.vst3
+```
+
+JUCE 8.0.9, fetched by CMake; x86-64, Windows and Linux. `-DTELEPATHY_PLUGIN=ON` is needed because
+the server has no use for JUCE and should not wait for it. `-DTELEPATHY_INSTALL_PLUGIN=ON` copies
+the built plugin into the system's VST3 folder; it is off, because that folder is not ours to change
+unasked.
+
+The plugin speaks the protocol through `telepathy-client`, the same library the tests use, so there
+is one implementation of it and not two.
+
+- **Playing in time.** A loop is placed on the host's own bar grid: its position is worked out from
+  `ppqPosition` every block rather than counted on from where it started, so it cannot drift, and a
+  host that loops its timeline or is dragged about still lands in the right place. A loop recorded
+  at another tempo is played to fit the host's, which keeps it locked to the bar at the cost of its
+  pitch - better than letting it slide. When the tempos agree, which is the normal case, nothing is
+  resampled at all. The panel says so when they do not agree.
+- **Recording.** A take starts on a bar line and ends on the one `bars` later. A take that was not
+  heard whole - the transport stopped, the timeline jumped, the tempo moved far enough that it would
+  not fit - is thrown away rather than sent as something it is not, and counted as dropped.
+- **Threads.** The audio thread allocates nothing, frees nothing and takes no lock. Loops are
+  decoded and resampled on the message thread and handed over through a queue; whatever they displace
+  goes back the same way to be deleted. The session's own thread is inside `telepathy::Client` and
+  never touches the audio thread.
+- **The look** is the GLITCH cell's, ported from `brain/cells/glitch/panel.lua`: the same palette,
+  the same five-by-five pixel letters, the night sky and its horizon, glass boxes with neon edges.
+  No system font is used for anything but the four text fields.
+- **The password is not saved.** Everything else goes in the host's project file; a session password
+  has no business travelling with a project that gets copied and shared, so it is typed each time.
+
 ## Taking over from the Python server
 
 The Python server is running as pid 4121979 on `atom@192.168.41.1`, and **its folder no longer
