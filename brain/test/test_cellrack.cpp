@@ -71,7 +71,7 @@ int main()
     {
         CellCatalog catalog;
         catalog.scan("cells");
-        CHECK(catalog.entries().size() == 15);
+        CHECK(catalog.entries().size() == 16);
         CHECK(catalog.find("spring") && catalog.find("spring")->category == "reverb");
         CHECK(catalog.find("plate") && catalog.find("plate")->category == "reverb" && catalog.find("plate")->params == 6);
         CHECK(catalog.find("ladder") && catalog.find("ladder")->category == "filter");
@@ -83,6 +83,7 @@ int main()
         CHECK(catalog.find("grains") && catalog.find("grains")->category == "granular" && catalog.find("grains")->params == 22);
         CHECK(catalog.find("tresonator") && catalog.find("tresonator")->category == "filter" && catalog.find("tresonator")->params == 24 && catalog.find("tresonator")->meters == 5);
         CHECK(catalog.find("glitch") && catalog.find("glitch")->category == "glitch" && catalog.find("glitch")->params == 74 && catalog.find("glitch")->meters == 4);
+        CHECK(catalog.find("openrig") && catalog.find("openrig")->category == "distortion" && catalog.find("openrig")->params == 19 && catalog.find("openrig")->meters == 2);
         CHECK(catalog.find("bbd") && catalog.find("bbd")->category == "delay");
         const CellCatalog::Entry* tb = catalog.find("tube2k2m");
         CHECK(tb && tb->error.empty() && tb->category == "compressor" && tb->audioIn == 4 && tb->pairsIn == 2 && tb->params == 11);
@@ -90,7 +91,7 @@ int main()
         CHECK(vm && vm->error.empty() && vm->category == "ring modulator" && (vm->midiIn & cell::midiNote) && vm->params == 14);
         const CellCatalog::Entry* al = catalog.find("alienator");
         CHECK(al && al->error.empty() && al->category == "distortion" && al->params == 15 && al->meters == 16);
-        CHECK(catalog.byCategory().count("distortion") == 1 && catalog.byCategory().at("distortion").size() == 2);   // the ALIENATOR and the DRIVE
+        CHECK(catalog.byCategory().count("distortion") == 1 && catalog.byCategory().at("distortion").size() == 3);   // the ALIENATOR, the DRIVE and the OPENRIG
         const CellCatalog::Entry* sd = catalog.find("stardust_lpd");
         CHECK(sd && sd->error.empty() && sd->category == "mastering" && !sd->deduced);
         CHECK(sd && sd->audioIn == 2 && sd->audioOut == 2 && sd->pairsIn == 1 && sd->pairsOut == 1 && sd->params == 22 && sd->meters == 13);

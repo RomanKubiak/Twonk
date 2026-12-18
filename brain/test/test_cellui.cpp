@@ -453,6 +453,56 @@ int main(int, char** argv)
         if (!ui.error().empty()) std::printf("  %s\n", ui.error().c_str());
     }
 
+    // OPENRIG: the arrows go through a box's presets, its switch, and the choice's keys
+    {
+        cellui::Sections orig;
+        CHECK(cellui::readSections("./openrig_test", orig, error));
+        CHECK(orig.json.empty() && orig.lua.find("function onDraw") != std::string::npos);
+        FakeHost host;
+        cell::Descriptor d{};
+        std::snprintf(d.name, sizeof d.name, "openrig");
+        d.instances = 1;
+        const auto real = [&](const char* id, float min, float max, float def) { cell::addParam(d, id, id, "X", min, max, def); };
+        for (const char* id : {"green.drive", "green.tone", "green.tight", "drive.drive", "drive.tone", "black.dist", "black.tone", "mix"}) real(id, 0, 100, 50);
+        for (const char* id : {"green.level", "drive.bass", "drive.level", "black.level", "input"}) real(id, -24, 24, 0);
+        for (const char* id : {"green.on", "drive.on", "black.on"}) cell::addOption(d, id, id, "X", {}, 0, cell::toggle);
+        for (const char* id : {"green.voicing", "drive.mode", "black.diodes"}) cell::addOption(d, id, id, "X", {"A", "B", "C", "D"}, 0, cell::radio);
+        for (const char* m : {"in", "out"}) cell::addMeter(d, m, cell::level);
+        CellUi ui(d, orig, host, "openrig");
+        CHECK(ui.error().empty() && ui.luaPanel());
+        const auto get = [&](const char* id) { return host.values[ui.find(id)]; };
+        for (const char* id : {"green.on", "drive.on", "black.on", "green.voicing", "drive.mode", "black.diodes", "green.level", "green.tight"}) host.values[ui.find(id)] = 0;
+        host.values[ui.find("green.drive")] = host.values[ui.find("green.tone")] = 50;
+        constexpr float w = 1500.0f, h = 440.0f;
+        const auto tap = [&](float x, float y) {
+            CellUi::Pointer p;
+            p.inside = p.down = p.pressed = true, p.x = x, p.y = y;
+            ui.draw("", w, h, p);
+            return ui.draw("", w, h, {});
+        };
+        const auto shows = [](const std::vector<CellUi::Command>& cmds, const char* text) {
+            for (const CellUi::Command& c : cmds)
+                if (c.kind == CellUi::Command::Kind::text && c.text == text) return true;
+            return false;
+        };
+        const auto first = ui.draw("", w, h, {});
+        if (!ui.error().empty()) std::printf("  %s\n", ui.error().c_str());
+        CHECK(ui.error().empty() && first.size() > 200 && first.size() < 2000 && shows(first, "CLASSIC GREEN"));
+        int knobs = 0;
+        for (const CellUi::Command& c : first) knobs += c.kind == CellUi::Command::Kind::widget;
+        CHECK(knobs == 13);
+        const float gap = 18.0f, box = (w - h * 0.36f - 3 * gap) / 3.0f;
+        CHECK(shows(tap(box * 0.85f, h * 0.09f), "LEAD HUMP") && get("green.drive") == 80.0f && get("green.tone") == 60.0f);
+        CHECK(shows(tap(box * 0.15f, h * 0.09f), "CLASSIC GREEN"));
+        CHECK(shows(tap(box * 0.15f, h * 0.09f), "TIGHT BOOST") && get("green.level") == 9.0f && std::fabs(get("green.tight") - 79.16f) < 0.02f);
+        tap(box + gap + box * 0.83f, h * 0.865f);
+        CHECK(get("drive.on") == 1.0f && get("green.on") == 0.0f && get("black.on") == 0.0f);
+        tap(box + gap + box * 0.83f, h * 0.865f);
+        CHECK(get("drive.on") == 0.0f);
+        tap(2 * (box + gap) + box * 0.5f, h * 0.655f);
+        CHECK(get("black.diodes") == 1.0f);
+    }
+
     if (failures == 0)
         std::printf("test_cellui: all passed\n");
     return failures == 0 ? 0 : 1;

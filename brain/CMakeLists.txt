@@ -396,6 +396,11 @@ twonk_cell(glitch SOURCES cells/glitch/main.cpp cells/glitch/Glitcher.cpp cells/
 target_include_directories(glitch PRIVATE ${CMAKE_SOURCE_DIR}/cells/glitch ${CMAKE_SOURCE_DIR}/cells/alienator ${CMAKE_SOURCE_DIR}/cells/bbd
                            ${CMAKE_SOURCE_DIR}/cells/spring ${CMAKE_SOURCE_DIR}/cells/drop ${ODYSSEY_INCLUDE})
 
+# OPENRIG: the three distortion pedals of Siryu6/openrig-fx, ported from its Rust. GPL-3.0-or-later,
+# so as with GEONKICK nothing of it goes near the twonk target (cells/openrig/README.md).
+twonk_cell(openrig SOURCES cells/openrig/main.cpp cells/openrig/Pedals.cpp cells/openrig/Dsp.cpp LUA cells/openrig/panel.lua)
+target_include_directories(openrig PRIVATE ${CMAKE_SOURCE_DIR}/cells/openrig)
+
 if(CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64")
     # The core's CPU: the Pi 4's Cortex-A72. ARMv8.0 with CRC like the A53 of the Pi 3 it was
     # tuned for before, so the code runs on either; only the scheduling is the A72's. (An RK3588

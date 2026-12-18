@@ -79,3 +79,6 @@ test_drumcell
 test_drum_cells
 drumcells/
 geonkickobj/
+openrig_test
+test_openrig
+sections_or.o

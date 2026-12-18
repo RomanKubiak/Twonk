@@ -48,6 +48,7 @@ const std::array<TypeInfo, typeCount>& types()
         t[grains].name = "GRAINS";
         t[tresonator].name = "T-RESONATOR";
         t[glitch].name = "GLITCH";
+        t[openrig].name = "OPENRIG";
         return t;
     }();
     return list;
