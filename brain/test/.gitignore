@@ -82,3 +82,7 @@ geonkickobj/
 openrig_test
 test_openrig
 sections_or.o
+sher_test
+test_sher
+sections_sh.o
+sher_dsp.o

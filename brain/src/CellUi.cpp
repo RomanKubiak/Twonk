@@ -366,6 +366,17 @@ struct CellUiLua {
         c.dark = flag(L, 6, "dark");
         return 0;
     }
+    static int drawKnob(lua_State* L)   // centre and radius, as a circle
+    {
+        const int index = param(L, 1);
+        CellUi::Command& c = add(L, CellUi::Command::Kind::knob, 5);
+        c.index = index;
+        c.x = n(L, 2), c.y = n(L, 3), c.w = n(L, 4);
+        const std::string band = field(L, 5, "band", ""), cap = field(L, 5, "cap", "");
+        if (!band.empty()) c.band = colourOf(band);
+        if (!cap.empty()) c.cap = colourOf(cap);
+        return 0;
+    }
     static int drawMeter(lua_State* L)
     {
         const char* id = luaL_checkstring(L, 1);
@@ -506,7 +517,7 @@ void CellUi::loadLua(const std::string& code, const std::string& name)
     table("core", {{"get", CellUiLua::coreGet}, {"set", CellUiLua::coreSet}, {"tempo", CellUiLua::coreTempo}, {"beat", CellUiLua::coreBeat}, {"running", CellUiLua::coreRunning},
                    {"slot", CellUiLua::coreSlot}, {"log", CellUiLua::coreLog}});
     table("draw", {{"rect", CellUiLua::drawRect}, {"line", CellUiLua::drawLine}, {"circle", CellUiLua::drawCircle},
-                   {"text", CellUiLua::drawText}, {"pixels", CellUiLua::drawPixels}, {"widget", CellUiLua::drawWidget}, {"meter", CellUiLua::drawMeter},
+                   {"text", CellUiLua::drawText}, {"pixels", CellUiLua::drawPixels}, {"widget", CellUiLua::drawWidget}, {"knob", CellUiLua::drawKnob}, {"meter", CellUiLua::drawMeter},
                    {"button", CellUiLua::drawButton}, {"pointer", CellUiLua::drawPointer}});
 
     // the chunk runs once, defining the hooks it has

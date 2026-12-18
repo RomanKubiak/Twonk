@@ -285,6 +285,18 @@ struct Drawer {
                       c.dark ? widgets::KnobStyle::evolver : widgets::KnobStyle::silver);
                 ImGui::PopID();
                 break;
+            case CellUi::Command::Kind::knob: {
+                if (c.index < 0 || c.index >= static_cast<int>(ui.descriptor().paramCount) || c.w < 4.0f) break;
+                const cell::ParamInfo& p = ui.descriptor().params[c.index];
+                float t = (host.value(c.index) - p.min) / (p.max - p.min);
+                ImGui::PushID(n);
+                if (widgets::bandKnob("b", p0, c.w, &t, colourOf(c.band), col, colourOf(c.cap))) {
+                    const float v = p.min + std::clamp(t, 0.0f, 1.0f) * (p.max - p.min);
+                    host.setValue(c.index, p.kind == cell::option ? std::round(v) : v);
+                }
+                ImGui::PopID();
+                break;
+            }
             case CellUi::Command::Kind::meter: meter(c.index, c.text, p0, p1); break;
             case CellUi::Command::Kind::button:
                 ImGui::SetCursorScreenPos(p0);

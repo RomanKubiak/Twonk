@@ -14,7 +14,7 @@ TESTS = test_blast test_rack test_drumcell test_drum_cells test_synth test_seq t
         test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive test_schaltwerk \
         test_2k2m test_spring test_hive test_alienator test_mididecode test_videofx test_cell test_cellui \
         test_cellrack test_alienator_cell test_vacmod_cell test_2k2m_cell test_spring_cell test_bbd \
-        test_inserts_cell test_screens test_synth_cell test_drop test_grains test_tresonator test_glitch test_openrig
+        test_inserts_cell test_screens test_synth_cell test_drop test_grains test_tresonator test_glitch test_openrig test_sher
 
 # As many at once as there are cores and free gigabytes: a compiler with the sanitizers takes up to one.
 ifndef JOBS
@@ -211,16 +211,27 @@ openrig_test: ../cells/openrig/main.cpp $(OPENRIG_DEPS) ../cells/openrig/panel.l
 test_openrig: test_openrig.cpp openrig_golden.inc $(OPENRIG_DEPS) ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp openrig_test
 	$(PROGRAM) $(CXXFLAGS) -O2 $(SAN) $(INC) -I../cells/openrig -o $@ test_openrig.cpp $(OPENRIG_SRC) ../src/CellHost.cpp -lpthread
 
+# the SHER filterbank: upstream's C, its presets through the cell's unit and through the engine alone
+SHER_INC = -I../cells/sher/upstream
+SHER_DEPS = ../cells/sher/main.cpp sher_dsp.o ../cells/sher/upstream/sher_dsp.h
+sher_dsp.o: $(wildcard ../cells/sher/upstream/*)
+	$(CC) -c -O2 -w -o $@ ../cells/sher/upstream/sher_dsp.c
+sher_test: $(SHER_DEPS) ../cells/sher/panel.lua ../cells/sher/presets.lua $(CELL_DEPS)
+	$(CC) -c -o sections_sh.o -DCELL_UI_LUA='"$(abspath ../cells/sher/panel.lua)"' -DCELL_UI_LUA_DATA='"$(abspath ../cells/sher/presets.lua)"' ../cells/runtime/Sections.S
+	$(PROGRAM) $(CXXFLAGS) -I../include -I../cells/runtime $(SHER_INC) -o $@ ../cells/sher/main.cpp sher_dsp.o ../cells/runtime/Cell.cpp sections_sh.o -lpthread -lm
+test_sher: test_sher.cpp $(SHER_DEPS) ../cells/sher/presets.lua ../cells/runtime/Cell.cpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp sher_test
+	$(PROGRAM) $(CXXFLAGS) -O2 $(SAN) $(INC) -I../cells/runtime $(SHER_INC) -o $@ test_sher.cpp sher_dsp.o ../cells/runtime/Cell.cpp ../src/CellHost.cpp -lpthread -lm
+
 # the panels: the sections read back, the made panel, the Lua's hooks and drawing
 CELLUI_SRC = ../src/CellUi.cpp ../libctrlr/src/ctrlr.cpp
 CELLUI_INC = -DCTRLR_STATIC -I../libctrlr/include -isystem $(CHIP_TP)/json -isystem $(CHIP_TP)/lua
-test_cellui: test_cellui.cpp $(CELLUI_SRC) ../include/CellUi.hpp ../libctrlr/include/ctrlr/ctrlr.hpp lua.a stardust_lpd_test alienator_test tresonator_test glitch_test openrig_test
+test_cellui: test_cellui.cpp $(CELLUI_SRC) ../include/CellUi.hpp ../libctrlr/include/ctrlr/ctrlr.hpp lua.a stardust_lpd_test alienator_test tresonator_test glitch_test openrig_test sher_test
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) $(CELLUI_INC) -I../cells/runtime -o $@ test_cellui.cpp $(CELLUI_SRC) ../cells/runtime/Cell.cpp lua.a -lpthread
 
 # the rack finds the cell where the app would: cells/stardust_lpd (TWONK_CELLS=./cells)
 CELLRACK_SRC = ../src/CellRack.cpp ../src/SynthCell.cpp $(SYNTH_UNITS) ../src/LoopCell.cpp ../src/ChannelMixer.cpp ../src/LevelMeter.cpp ../src/CellCatalog.cpp ../src/CellHost.cpp ../src/Parameters.cpp ../src/Effects.cpp ../src/Equalizer.cpp ../src/Compressor.cpp $(CELLUI_SRC)
-test_cellrack: test_cellrack.cpp $(CELLRACK_SRC) ../include/CellMidi.hpp ../include/CellRack.hpp ../include/CellHost.hpp ../include/CellUi.hpp ../include/cell/Abi.hpp ../include/LoopCell.hpp stardust_lpd_test alienator_test vacmod_test tube2k2m_test spring_test bbd_test drop_test grains_test tresonator_test glitch_test openrig_test $(INSERT_CELLS) lua.a
-	mkdir -p cells && cp stardust_lpd_test cells/stardust_lpd && cp alienator_test cells/alienator && cp vacmod_test cells/vacmod && cp tube2k2m_test cells/tube2k2m && cp spring_test cells/spring && cp bbd_test cells/bbd && cp drop_test cells/drop && cp grains_test cells/grains && cp tresonator_test cells/tresonator && cp glitch_test cells/glitch && cp openrig_test cells/openrig \
+test_cellrack: test_cellrack.cpp $(CELLRACK_SRC) ../include/CellMidi.hpp ../include/CellRack.hpp ../include/CellHost.hpp ../include/CellUi.hpp ../include/cell/Abi.hpp ../include/LoopCell.hpp stardust_lpd_test alienator_test vacmod_test tube2k2m_test spring_test bbd_test drop_test grains_test tresonator_test glitch_test openrig_test sher_test $(INSERT_CELLS) lua.a
+	mkdir -p cells && cp stardust_lpd_test cells/stardust_lpd && cp alienator_test cells/alienator && cp vacmod_test cells/vacmod && cp tube2k2m_test cells/tube2k2m && cp spring_test cells/spring && cp bbd_test cells/bbd && cp drop_test cells/drop && cp grains_test cells/grains && cp tresonator_test cells/tresonator && cp glitch_test cells/glitch && cp openrig_test cells/openrig && cp sher_test cells/sher \
 	    && cp ladder_test cells/ladder && cp eq_test cells/eq && cp comp_test cells/comp && cp drive_test cells/drive && cp plate_test cells/plate
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) $(CELLUI_INC) -o $@ test_cellrack.cpp $(CELLRACK_SRC) lua.a -lpthread
 
@@ -332,7 +343,7 @@ test_ctrlr: test_ctrlr.cpp ../libctrlr/src/ctrlr.cpp ../libctrlr/include/ctrlr/c
 
 clean:
 	rm -rf cells synthcells obj
-	rm -f test_synth_cell test_drop drop_test test_grains grains_test test_tresonator tresonator_test sections_tr.o test_glitch glitch_test sections_gl.o test_openrig openrig_test sections_or.o
+	rm -f test_synth_cell test_drop drop_test test_grains grains_test test_tresonator tresonator_test sections_tr.o test_glitch glitch_test sections_gl.o test_openrig openrig_test sections_or.o test_sher sher_test sections_sh.o sher_dsp.o
 	rm -f test_screens test_cell test_cellui test_cellrack stardust_lpd_test sections.o alienator_test sections_al.o test_alienator_cell vacmod_test sections_vm.o test_vacmod_cell tube2k2m_test sections_tb.o test_2k2m_cell spring_test sections_sp.o bbd_test sections_bb.o test_spring_cell test_bbd test_inserts_cell $(INSERT_CELLS) sections_empty.o test_blast test_rack test_drumcell test_drum_cells drumcells/* geonkick.a geonkickobj/*.o test_mididecode test_net test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive bench_additive test_schaltwerk test_spring test_hive test_mod test_mixer test_transport open303.a open303obj/*.o test_vacmod test_ctrlr lua.a luaobj/*.o test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip chipemu.a chipobj/*.o
 
 .PHONY: test build clean $(addprefix run-,$(TESTS))

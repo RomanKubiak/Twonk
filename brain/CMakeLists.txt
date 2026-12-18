@@ -299,11 +299,12 @@ target_include_directories(cell_runtime PUBLIC ${CMAKE_SOURCE_DIR}/cells/runtime
 target_compile_options(cell_runtime PRIVATE -Wall -Wextra)
 target_link_libraries(cell_runtime PUBLIC Threads::Threads)
 
-# twonk_cell(<name> SOURCES ... [UI <panel.json>] [LUA <panel.lua>]): a cell program in cells/,
+# twonk_cell(<name> SOURCES ... [UI <panel.json>] [LUA <panel.lua> [LUA_DATA <tables.lua>]]): a cell program in cells/,
 # its panel files carried in sections of its own (.twonk.ui, .twonk.lua; cells/runtime/Sections.S)
 # that the core reads from the file. Either may be left out, or both (scripture/brain/cells.md).
+# LUA_DATA goes in front of the Lua, in one chunk with it.
 function(twonk_cell name)
-    cmake_parse_arguments(CELL "" "UI;LUA" "SOURCES" ${ARGN})
+    cmake_parse_arguments(CELL "" "UI;LUA;LUA_DATA" "SOURCES" ${ARGN})
     set(sections ${CMAKE_SOURCE_DIR}/cells/runtime/Sections.S)
     add_executable(${name} ${CELL_SOURCES} ${sections})
     target_link_libraries(${name} PRIVATE cell_runtime)
@@ -319,6 +320,11 @@ function(twonk_cell name)
         get_filename_component(CELL_LUA ${CELL_LUA} ABSOLUTE)
         target_compile_definitions(${name} PRIVATE CELL_UI_LUA="${CELL_LUA}")
         list(APPEND embedded ${CELL_LUA})
+    endif()
+    if(CELL_LUA_DATA)
+        get_filename_component(CELL_LUA_DATA ${CELL_LUA_DATA} ABSOLUTE)
+        target_compile_definitions(${name} PRIVATE CELL_UI_LUA_DATA="${CELL_LUA_DATA}")
+        list(APPEND embedded ${CELL_LUA_DATA})
     endif()
     # .incbin is not followed by the dependency scan: name the files, so an edit rebuilds
     if(embedded)
@@ -400,6 +406,13 @@ target_include_directories(glitch PRIVATE ${CMAKE_SOURCE_DIR}/cells/glitch ${CMA
 # so as with GEONKICK nothing of it goes near the twonk target (cells/openrig/README.md).
 twonk_cell(openrig SOURCES cells/openrig/main.cpp cells/openrig/Pedals.cpp cells/openrig/Dsp.cpp LUA cells/openrig/panel.lua)
 target_include_directories(openrig PRIVATE ${CMAKE_SOURCE_DIR}/cells/openrig)
+
+# SHER: sunskiefer/SHER's dual filterbank, its engine vendored under cells/sher/upstream. PolyForm
+# NONCOMMERCIAL: not free software, and not for a Twonk that is sold. It stays in this cell's own
+# process and nothing of it goes near the twonk target (cells/sher/README.md).
+twonk_cell(sher SOURCES cells/sher/main.cpp cells/sher/upstream/sher_dsp.c LUA cells/sher/panel.lua LUA_DATA cells/sher/presets.lua)
+target_include_directories(sher PRIVATE ${CMAKE_SOURCE_DIR}/cells/sher/upstream)
+set_source_files_properties(${CMAKE_SOURCE_DIR}/cells/sher/upstream/sher_dsp.c PROPERTIES COMPILE_OPTIONS "-w;-O2")
 
 if(CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64")
     # The core's CPU: the Pi 4's Cortex-A72. ARMv8.0 with CRC like the A53 of the Pi 3 it was

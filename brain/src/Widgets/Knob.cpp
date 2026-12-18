@@ -55,9 +55,27 @@ void litDisc(ImDrawList* draw, ImVec2 c, float r, ImU32 lit, ImU32 shade, bool a
 
 /// @brief The knob as it stands still: its scale and its body, centred on (0, 0) - everything
 ///        but the pointer.
-void drawBody(ImDrawList* draw, float radius, KnobStyle style, bool ticks)
+void drawBody(ImDrawList* draw, float radius, KnobStyle style, bool ticks, ImU32 ink)
 {
     const ImVec2 centre(0.0f, 0.0f);
+    if (style == KnobStyle::banded) {
+        if (ticks) {   // the band, its ends square
+            const float middle = radius * (1.06f + bandReach) * 0.5f;
+            draw->PathArcTo(centre, middle, sweepStart - 0.12f, sweepStart + sweep + 0.12f, 48);
+            draw->PathStroke(ink, radius * (bandReach - 1.06f));
+        }
+        for (int k = 4; k > 0; --k)   // the shadow it throws
+            draw->AddCircleFilled(ImVec2(radius * 0.05f, radius * 0.10f), radius * (1.0f + 0.04f * static_cast<float>(k)), grey(0.0f, 0.10f), 0);
+        litDisc(draw, centre, radius, grey(0.24f), grey(0.07f));
+        for (int k = 0; k < 32; ++k) {
+            const float a = 2.0f * pi * static_cast<float>(k) / 32.0f;
+            draw->AddLine(ImVec2(std::cos(a) * radius * 0.88f, std::sin(a) * radius * 0.88f), ImVec2(std::cos(a) * radius * 0.99f, std::sin(a) * radius * 0.99f),
+                          grey(0.30f), Theme::px(1.0f));
+        }
+        litDisc(draw, centre, radius * 0.80f, grey(0.22f), grey(0.12f));
+        draw->AddCircle(centre, radius * 0.80f, grey(0.33f), 0, Theme::px(1.0f));
+        return;
+    }
     const bool console = style != KnobStyle::silver && style != KnobStyle::black && style != KnobStyle::evolver;
     // the scale: ticks around the sweep, in the panel's ink so it reads on either theme (a
     // console's is its dots instead)
@@ -137,10 +155,9 @@ struct Body {
 };
 std::vector<Body> bodies;
 
-void cachedBody(ImDrawList* draw, ImVec2 centre, float radius, KnobStyle style, bool ticks)
+void cachedBody(ImDrawList* draw, ImVec2 centre, float radius, KnobStyle style, bool ticks, ImU32 ink = Theme::ink(Theme::labelAlpha))
 {
     radius = std::round(radius * 2.0f) * 0.5f;   // to half a pixel, so a resize does not make hundreds
-    const ImU32 ink = Theme::ink(Theme::labelAlpha);
     const ImVec2 white = draw->_Data->TexUvWhitePixel;
     const float scale = Theme::px(1.0f);
     Body* found = nullptr;
@@ -157,7 +174,7 @@ void cachedBody(ImDrawList* draw, ImVec2 centre, float radius, KnobStyle style, 
         build.Flags = draw->Flags;
         build.PushClipRect(ImVec2(-4096.0f, -4096.0f), ImVec2(4096.0f, 4096.0f));
         build.PushTexture(draw->_TextureStack.back());
-        drawBody(&build, radius, style, ticks);
+        drawBody(&build, radius, style, ticks, ink);
         bodies.push_back(Body{style, ticks, radius, ink, white, scale, build.VtxBuffer, build.IdxBuffer});
         found = &bodies.back();
     }
@@ -180,21 +197,12 @@ void cachedBody(ImDrawList* draw, ImVec2 centre, float radius, KnobStyle style, 
     draw->_VtxCurrentIdx += static_cast<unsigned int>(nv);
 }
 
-}  // namespace
-
-bool knob(const char* id, ImVec2 size, float* value, const char* label, const char* text, KnobStyle style, bool compact, bool scale)
+/// @brief What a finger does to a knob of @p size at the cursor: up turns it up, down turns it down.
+struct Turn {
+    bool changed, active;
+};
+Turn turn(const char* id, ImVec2 size, float radius, float* value)
 {
-    ImDrawList* draw = ImGui::GetWindowDrawList();
-    const ImVec2 pos = ImGui::GetCursorScreenPos();
-    const float labelH = Theme::px(16.0f);
-    const float textH = compact ? 0.0f : Theme::px(16.0f);
-    const float bodyH = size.y - labelH - textH;
-    const float margin = Theme::px(scale ? 8.0f : 2.0f);   // room for the scale round it
-    const float radius = std::max(4.0f, std::min(size.x, bodyH) * 0.5f - margin);
-    // compact: just under the name, its scale clear of it; otherwise in the middle of its room
-    const ImVec2 centre(pos.x + size.x * 0.5f,
-                        compact ? pos.y + labelH + radius + margin : pos.y + labelH + bodyH * 0.5f);
-
     ImGui::PushID(id);
     ImGui::InvisibleButton("knob", size);
     bool changed = false;
@@ -226,6 +234,26 @@ bool knob(const char* id, ImVec2 size, float* value, const char* label, const ch
     }
     const bool active = ImGui::IsItemActive() || finger;
     ImGui::PopID();
+    return {changed, active};
+}
+
+}  // namespace
+
+bool knob(const char* id, ImVec2 size, float* value, const char* label, const char* text, KnobStyle style, bool compact, bool scale)
+{
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    const ImVec2 pos = ImGui::GetCursorScreenPos();
+    const float labelH = Theme::px(16.0f);
+    const float textH = compact ? 0.0f : Theme::px(16.0f);
+    const float bodyH = size.y - labelH - textH;
+    const float margin = Theme::px(scale ? 8.0f : 2.0f);   // room for the scale round it
+    const float radius = std::max(4.0f, std::min(size.x, bodyH) * 0.5f - margin);
+    // compact: just under the name, its scale clear of it; otherwise in the middle of its room
+    const ImVec2 centre(pos.x + size.x * 0.5f,
+                        compact ? pos.y + labelH + radius + margin : pos.y + labelH + bodyH * 0.5f);
+
+    const Turn turned = turn(id, size, radius, value);
+    const bool active = turned.active, changed = turned.changed;
 
     // Everything but the pointer comes from a cached body; only the pointer and the touch ring
     // are drawn fresh.
@@ -250,6 +278,24 @@ bool knob(const char* id, ImVec2 size, float* value, const char* label, const ch
     }
     caption(draw, pos, size, labelH, textH, label, text, active, compact);
     return changed;
+}
+
+bool bandKnob(const char* id, ImVec2 centre, float radius, float* value, ImU32 band, ImU32 mark, ImU32 cap)
+{
+    const float reach = radius * bandReach;
+    ImGui::SetCursorScreenPos(ImVec2(centre.x - reach, centre.y - reach));
+    const Turn turned = turn(id, ImVec2(reach * 2.0f, reach * 2.0f), radius, value);
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    cachedBody(draw, centre, radius, KnobStyle::banded, band != 0, band);
+    if (cap) {
+        litDisc(draw, centre, radius * 0.82f, Theme::mix(cap, IM_COL32_WHITE, 0.25f), cap);
+        mark = IM_COL32(255, 255, 255, 255);
+    }
+    const float a = sweepStart + sweep * std::clamp(*value, 0.0f, 1.0f), ca = std::cos(a), sa = std::sin(a);
+    if (turned.active) draw->AddCircle(centre, radius * 1.03f, Theme::accent(1.0f), 0, Theme::px(2.0f));
+    draw->AddLine(ImVec2(centre.x + ca * radius * 0.32f, centre.y + sa * radius * 0.32f),
+                  ImVec2(centre.x + ca * radius * 0.94f, centre.y + sa * radius * 0.94f), mark, std::max(Theme::px(2.0f), radius * 0.13f));
+    return turned.changed;
 }
 
 }  // namespace widgets

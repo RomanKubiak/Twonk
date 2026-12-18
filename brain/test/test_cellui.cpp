@@ -503,6 +503,72 @@ int main(int, char** argv)
         CHECK(get("black.diodes") == 1.0f);
     }
 
+    // SHER: bare knobs (draw.knob) with a second file of Lua in front, the presets' arrows and list,
+    // the switches and HIT
+    {
+        cellui::Sections sh;
+        CHECK(cellui::readSections("./sher_test", sh, error));
+        CHECK(sh.json.empty() && sh.lua.find("local presets = {") < sh.lua.find("function onDraw"));
+        FakeHost host;
+        cell::Descriptor d{};
+        std::snprintf(d.name, sizeof d.name, "sher");
+        d.instances = 1;
+        const auto real = [&](const char* id, float min, float max, float def) { cell::addParam(d, id, id, "X", min, max, def); };
+        for (const char* id : {"input", "f1_lbh", "f1_corr", "f2_lbh", "f2_corr", "par_ser", "byp_eff", "fm", "am", "lfo_speed", "lfo_depth", "adsr_a", "adsr_d", "adsr_s", "adsr_r", "ar_a",
+                               "ar_r", "fol_a", "fol_sens", "fol_r", "noise", "hum", "fm_bleed", "lfo_bleed"})
+            real(id, id[0] == 'l' ? -10.0f : 0.0f, 10.0f, 5.0f);
+        for (const char* id : {"f1_freq", "f1_reso", "f2_freq", "f2_reso"}) real(id, 1, 10, 5);
+        for (const char* id : {"f1_env", "f2_env", "fol_focus", "a2dep", "asym", "out1_main"}) real(id, -1, 1, 0);
+        for (const char* id : {"trig", "a2spd", "fm_sc", "am_sc", "eq_low", "eq_mid", "eq_hi", "trim", "wet", "output", "width", "ceiling"}) real(id, -90, 24, 0);
+        real("eq_lof", 20, 1000, 250), real("eq_hif", 1000, 16000, 2500), real("harm", 0, 11, 0);
+        for (const char* id : {"hi_eq", "sens_lim", "transpose", "track", "fm_src_sh", "fm_src", "outputs", "quality"}) cell::addOption(d, id, id, "X", {"A", "B", "C"}, 1, cell::combo);
+        for (const char* id : {"mod_src", "ar_trig", "trig_src", "fol_src", "am_src", "curve", "source"}) cell::addOption(d, id, id, "X", {"A", "B"}, 0, cell::combo);
+        for (const char* id : {"character", "safety"}) cell::addOption(d, id, id, "X", {"A", "B", "C", "D"}, 0, cell::combo);
+        for (const char* id : {"ar_on", "lfo_sync", "pre_eq", "audio_adsr", "audio_ar", "adsr_fast", "ar_fast", "power", "gate"}) cell::addOption(d, id, id, "X", {}, 0, cell::toggle);
+        for (const char* m : {"in", "out", "hertz", "adsr", "ar", "lfo", "gate"}) cell::addMeter(d, m, cell::level);
+        CellUi ui(d, sh, host, "sher");
+        CHECK(ui.error().empty() && ui.luaPanel());
+        for (std::uint32_t i = 0; i < d.paramCount; ++i) host.values[static_cast<int>(i)] = d.params[i].def;
+        const auto get = [&](const char* id) { return host.values[ui.find(id)]; };
+        constexpr float w = 1660.0f, h = 740.0f;
+        const auto press = [&](float x, float y) {
+            CellUi::Pointer p;
+            p.inside = p.down = p.pressed = true, p.x = x, p.y = y;
+            return ui.draw("", w, h, p);
+        };
+        const auto lift = [&] { return ui.draw("", w, h, {}); };
+        const auto shows = [](const std::vector<CellUi::Command>& cmds, const char* text) {
+            for (const CellUi::Command& c : cmds)
+                if (c.kind == CellUi::Command::Kind::text && c.text == text) return true;
+            return false;
+        };
+        const auto first = lift();
+        if (!ui.error().empty()) std::printf("  %s\n", ui.error().c_str());
+        int knobs = 0;
+        for (const CellUi::Command& c : first) knobs += c.kind == CellUi::Command::Kind::knob && c.band.rgba != 0 && c.index >= 0;
+        std::printf("sher's panel: %zu commands, %d knobs\n", first.size(), knobs);
+        CHECK(ui.error().empty() && first.size() > 400 && first.size() < 2000 && knobs == 46);
+        press(450, 28);   // > : the second preset
+        CHECK(get("input") == 8.5f && get("harm") == 6.0f && get("ar_on") == 0.0f && shows(lift(), "SHERMAN CLASSIC"));
+        press(250, 28);   // the list, then its 14th
+        CHECK(shows(lift(), "MAX VAR 01"));
+        press(12 + 1636.0f / 8 * 1.5f, 64 + 56 * 1.5f);
+        CHECK(get("input") != 8.5f && shows(lift(), "SQUELCH BASS"));
+        press(262, 104), lift();   // HI BOOST, and back to the middle
+        CHECK(get("hi_eq") == 0.0f);
+        press(262, 104), lift();
+        CHECK(get("hi_eq") == 1.0f);
+        press(262, 132), lift();
+        CHECK(get("hi_eq") == 2.0f);
+        press(160, 550);   // HIT as long as it is held
+        CHECK(get("gate") == 1.0f);
+        lift();
+        CHECK(get("gate") == 0.0f);
+        host.values[ui.find("f1_reso")] = 9;
+        press(623, 392), lift(), press(623, 392), lift();   // two taps: as a fresh one
+        CHECK(get("f1_reso") == 5.0f && ui.error().empty());
+    }
+
     if (failures == 0)
         std::printf("test_cellui: all passed\n");
     return failures == 0 ? 0 : 1;

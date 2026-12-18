@@ -20,7 +20,9 @@ tank) and [bbd](cells/bbd.md), the BBD (a bucket-brigade delay),
 network, after the Jomox T-Resonator, its panel drawn whole in Lua),
 [glitch](cells/glitch.md), the GLITCH (a pattern of thirteen glitch effects on the transport, its panel in
 neon pixels), [openrig](cells/openrig.md), the OPENRIG (OpenRig's three distortion pedals on one board;
-GPL-3.0, like the geonkick drum cell), and what were the core's own
+GPL-3.0, like the geonkick drum cell),
+[sher](cells/sher.md), the SHER (a dual filterbank after the Sherman; PolyForm Noncommercial, so not for a
+Twonk that is sold), and what were the core's own
 inserts until 2026-12-14: [ladder](cells/ladder.md), the LADDER (JUCE's ladder filter with a
 feedback loop), [eq](cells/eq.md), the EQ, [comp](cells/comp.md), the COMP (its sidechain another
 track), [drive](cells/drive.md), the DRIVE (the odyssey board's models and the Tone Bender) and
@@ -41,7 +43,7 @@ strips would be too many.
 | The cells | `brain/cells/<name>/`, built to `build/aarch64/cells/<name>`, deployed to `~/twonk/cells/<name>` |
 | The catalog: every program in the cells folder asked what it is (`--describe`), by category | [brain/include/CellCatalog.hpp](../../brain/include/CellCatalog.hpp), [brain/src/CellCatalog.cpp](../../brain/src/CellCatalog.cpp) |
 | The cells' raw MIDI devices and device list (RtMidi, ALSA) | [brain/include/CellMidi.hpp](../../brain/include/CellMidi.hpp), [brain/src/CellMidi.cpp](../../brain/src/CellMidi.cpp) |
-| The tests, against the real stardust_lpd | [brain/test/test_cell.cpp](../../brain/test/test_cell.cpp) (the IPC), [brain/test/test_cellui.cpp](../../brain/test/test_cellui.cpp) (the panels), [brain/test/test_cellrack.cpp](../../brain/test/test_cellrack.cpp) (the slots), [brain/test/test_alienator_cell.cpp](../../brain/test/test_alienator_cell.cpp) (a second cell, its transport), [brain/test/test_vacmod_cell.cpp](../../brain/test/test_vacmod_cell.cpp) (a cell that takes MIDI), [brain/test/test_2k2m_cell.cpp](../../brain/test/test_2k2m_cell.cpp) (a cell that takes a sidechain), [brain/test/test_spring_cell.cpp](../../brain/test/test_spring_cell.cpp) (the SPRING and BBD cells), [brain/test/test_inserts_cell.cpp](../../brain/test/test_inserts_cell.cpp) (the LADDER, EQ, COMP, DRIVE and REVERB cells), [brain/test/test_drop.cpp](../../brain/test/test_drop.cpp) (the DROP), [brain/test/test_grains.cpp](../../brain/test/test_grains.cpp) (the GRAINS), [brain/test/test_tresonator.cpp](../../brain/test/test_tresonator.cpp) (the T-RESONATOR), [brain/test/test_glitch.cpp](../../brain/test/test_glitch.cpp) (the GLITCH), [brain/test/test_openrig.cpp](../../brain/test/test_openrig.cpp) (the OPENRIG); `make test_cell test_cellui test_cellrack test_alienator_cell test_vacmod_cell test_2k2m_cell test_spring_cell test_inserts_cell test_drop test_grains test_tresonator test_glitch test_openrig` in brain/test |
+| The tests, against the real stardust_lpd | [brain/test/test_cell.cpp](../../brain/test/test_cell.cpp) (the IPC), [brain/test/test_cellui.cpp](../../brain/test/test_cellui.cpp) (the panels), [brain/test/test_cellrack.cpp](../../brain/test/test_cellrack.cpp) (the slots), [brain/test/test_alienator_cell.cpp](../../brain/test/test_alienator_cell.cpp) (a second cell, its transport), [brain/test/test_vacmod_cell.cpp](../../brain/test/test_vacmod_cell.cpp) (a cell that takes MIDI), [brain/test/test_2k2m_cell.cpp](../../brain/test/test_2k2m_cell.cpp) (a cell that takes a sidechain), [brain/test/test_spring_cell.cpp](../../brain/test/test_spring_cell.cpp) (the SPRING and BBD cells), [brain/test/test_inserts_cell.cpp](../../brain/test/test_inserts_cell.cpp) (the LADDER, EQ, COMP, DRIVE and REVERB cells), [brain/test/test_drop.cpp](../../brain/test/test_drop.cpp) (the DROP), [brain/test/test_grains.cpp](../../brain/test/test_grains.cpp) (the GRAINS), [brain/test/test_tresonator.cpp](../../brain/test/test_tresonator.cpp) (the T-RESONATOR), [brain/test/test_glitch.cpp](../../brain/test/test_glitch.cpp) (the GLITCH), [brain/test/test_openrig.cpp](../../brain/test/test_openrig.cpp) (the OPENRIG), [brain/test/test_sher.cpp](../../brain/test/test_sher.cpp) (the SHER); `make test_cell test_cellui test_cellrack test_alienator_cell test_vacmod_cell test_2k2m_cell test_spring_cell test_inserts_cell test_drop test_grains test_tresonator test_glitch test_openrig test_sher` in brain/test |
 
 ## A cell per slot
 
@@ -49,7 +51,7 @@ strips would be too many.
 are registered). When a slot's effect becomes a cell effect (CellRack's table: the insert type, its program and
 the key in its values' ids, `fx::ladder` -> ladder, "ld"; `fx::eq` -> eq, "eq"; `fx::comp` -> comp, "cp";
 `fx::drive` -> drive, "dr"; `fx::reverb` -> plate, "pl"; `fx::stardust` -> stardust_lpd, "sd"; `fx::alienator` -> alienator, "al"; `fx::vacmod` -> vacmod, "vm"; `fx::tube2k2m` -> tube2k2m, "tb";
-`fx::spring` -> spring, "sp"; `fx::bbd` -> bbd, "bb"; `fx::drop` -> drop, "dp"; `fx::grains` -> grains, "gr"; `fx::tresonator` -> tresonator, "tr"; `fx::glitch` -> glitch, "gl"; `fx::openrig` -> openrig, "or") it:
+`fx::spring` -> spring, "sp"; `fx::bbd` -> bbd, "bb"; `fx::drop` -> drop, "dp"; `fx::grains` -> grains, "gr"; `fx::tresonator` -> tresonator, "tr"; `fx::glitch` -> glitch, "gl"; `fx::openrig` -> openrig, "or"; `fx::sher` -> sher, "sh") it:
 
 1. reads the panel sections of the cell's program file (see Panels, below);
 2. starts the cell (a `CellHost`) and puts it where the audio thread finds it: an array of
@@ -408,7 +410,7 @@ int main(int argc, char** argv) { return cell::run(argc, argv, {describe, make})
 ```
 
 `process` runs on a realtime thread: no allocating, locking or blocking there. Build it with
-`twonk_cell(<name> SOURCES ... [UI panel.json] [LUA panel.lua])` in brain/CMakeLists.txt (it goes
+`twonk_cell(<name> SOURCES ... [UI panel.json] [LUA panel.lua [LUA_DATA data.lua]])` in brain/CMakeLists.txt (it goes
 to `build/.../cells/`), add an insert type for it (fx::Type), and add a line to CellRack's
 table: the type, the program, the key for its values' ids.
 
@@ -420,7 +422,7 @@ cell's program file carries in two ELF sections of its own:
 | Section | What | From |
 |---|---|---|
 | `.twonk.ui` | A panel in the ctrlr6 JSON format ([ctrlr6.md](ctrlr6.md)), read by libctrlr's `loadPanel` | `twonk_cell(... UI panel.json)` |
-| `.twonk.lua` | Lua: the panel's mechanics, and drawing | `twonk_cell(... LUA panel.lua)` |
+| `.twonk.lua` | Lua: the panel's mechanics, and drawing. `LUA_DATA`: a second file put in front of it in the same chunk, for tables that are generated (the SHER's presets) | `twonk_cell(... LUA panel.lua [LUA_DATA data.lua])` |
 
 They are put in by the assembler (`.incbin` in [Sections.S](../../brain/cells/runtime/Sections.S),
 not loaded: the cell never maps them) and read by the core from the file before the cell
@@ -503,6 +505,7 @@ and calls:
 | `draw.text(text, x, y, o)` | `o` = {w, h, size, colour, align = "left" / "center" / "right"} |
 | `draw.pixels(rows, x, y, size, o)` | a bitmap, each of its pixels `size` wide: rows with a newline between, a space an empty pixel, anything else a lit one; `o` = {colour, glow}. One thing of the list, however big |
 | `draw.widget(id, x, y, w, h, o)` | a parameter's control there, `o` = {widget, label, dark}; it works as on any panel. `dark`: light print and a black knob, for a panel that is dark in either theme |
+| `draw.knob(id, x, y, r, o)` | a parameter's bare knob, centred there, without label or value: for a face that prints its own; `o` = {band, colour, cap}: the scale band round it, the pointer, the cap |
 | `draw.meter(id, x, y, w, h, o)` | a meter, `o` = {label, dark} (no label given: its id; "" for none) |
 | `draw.button(label, x, y, w, h, o)` | a button, `o` = {lit}; returns true on the frame it is tapped |
 | `draw.pointer()` | x, y, down, pressed over the canvas, or nil |

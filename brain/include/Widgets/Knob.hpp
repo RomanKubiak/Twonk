@@ -13,6 +13,7 @@ enum class KnobStyle {
     red, blue, green, white, dark,     ///< a console's caps, each with a white line
     brown,                             ///< the console's LF cap
     evolver,                           ///< the Evolver's: black, knurled, a white line
+    banded,                            ///< black in a solid band for a scale (@ref bandKnob)
 };
 
 /// @brief A silver (or black) knob over a 270-degree scale: the label above, the value below.
@@ -32,5 +33,16 @@ enum class KnobStyle {
 /// @param style   Silver or black cap.
 bool knob(const char* id, ImVec2 size, float* value, const char* label, const char* text,
           KnobStyle style = KnobStyle::silver, bool compact = false, bool scale = true);
+
+/// @brief A knob without its name and value, for a panel that prints its own: a black cap with a
+///        coloured pointer, in a solid band from 7 to 5 o'clock on which the panel puts numbers.
+///        It turns as @ref knob does.
+/// @param centre The cap's, on the screen.
+/// @param radius The cap's; the band reaches to @ref bandReach times that.
+/// @param band   The band's colour; 0 for none.
+/// @param mark   The pointer's.
+/// @param cap    A coloured top, as on a big cutoff knob; 0 for the black one.
+bool bandKnob(const char* id, ImVec2 centre, float radius, float* value, ImU32 band, ImU32 mark, ImU32 cap = 0);
+constexpr float bandReach = 1.55f;
 
 }  // namespace widgets
