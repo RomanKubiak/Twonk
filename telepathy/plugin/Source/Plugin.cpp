@@ -3,6 +3,7 @@
 #include "Editor.hpp"
 
 #include <juce_audio_formats/juce_audio_formats.h>
+#include <juce_cryptography/juce_cryptography.h>
 
 namespace {
 
@@ -459,6 +460,41 @@ void TelepathyPlugin::timerCallback()
 
 juce::AudioProcessorEditor* TelepathyPlugin::createEditor() { return new TelepathyEditor(*this); }
 
+namespace {
+
+/// @brief The key a saved password is sealed with: this machine and this account, hashed.
+juce::MemoryBlock sealKey()
+{
+    const juce::String who = "telepathy/" + juce::SystemStats::getComputerName() + "/" + juce::SystemStats::getLogonName();
+    const juce::MemoryBlock digest = juce::SHA256(who.toUTF8()).getRawData();
+    return digest;
+}
+
+/// @brief @p password encrypted for this machine and account, as text ("" for none).
+juce::String sealPassword(const juce::String& password)
+{
+    if (password.isEmpty()) return {};
+    juce::MemoryBlock data(password.toRawUTF8(), password.getNumBytesAsUTF8());
+    const juce::MemoryBlock key = sealKey();
+    juce::BlowFish(key.getData(), static_cast<int>(key.getSize())).encrypt(data);
+    return "v1:" + data.toBase64Encoding();
+}
+
+/// @brief A password @ref sealPassword wrote; "" when it was sealed elsewhere or is not one.
+juce::String openPassword(const juce::String& sealed)
+{
+    if (!sealed.startsWith("v1:")) return {};
+    juce::MemoryBlock data;
+    if (!data.fromBase64Encoding(sealed.substring(3))) return {};
+    const juce::MemoryBlock key = sealKey();
+    const int size = juce::BlowFish(key.getData(), static_cast<int>(key.getSize())).decrypt(data.getData(), data.getSize());
+    if (size <= 0) return {};   // bad padding: another key
+    const auto* text = static_cast<const char*>(data.getData());
+    return juce::CharPointer_UTF8::isValidString(text, size) ? juce::String::fromUTF8(text, size) : juce::String();
+}
+
+}  // namespace
+
 void TelepathyPlugin::getStateInformation(juce::MemoryBlock& into)
 {
     const Settings now = settings();
@@ -471,6 +507,7 @@ void TelepathyPlugin::getStateInformation(juce::MemoryBlock& into)
     state.setAttribute("bars", now.bars);
     state.setAttribute("sessionGain", now.sessionGain);
     state.setAttribute("passInput", now.passInput);
+    state.setAttribute("secret", sealPassword(now.password));
     copyXmlToBinary(state, into);
 }
 
@@ -489,7 +526,9 @@ void TelepathyPlugin::setStateInformation(const void* data, int bytes)
     now.bars = state->getIntAttribute("bars", now.bars);
     now.sessionGain = static_cast<float>(state->getDoubleAttribute("sessionGain", now.sessionGain));
     now.passInput = state->getBoolAttribute("passInput", now.passInput);
-    apply(now);   // the password is not in here: it is typed each time
+    if (const juce::String password = openPassword(state->getStringAttribute("secret")); password.isNotEmpty())
+        now.password = password;   // sealed on another machine or account, it stays as it was: asked for
+    apply(now);
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new TelepathyPlugin(); }

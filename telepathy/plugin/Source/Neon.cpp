@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cmath>
+#include <vector>
 
 namespace neon {
 
@@ -48,6 +49,10 @@ const std::uint8_t* glyph(juce::juce_wchar c)
     static const std::array<std::uint8_t, 5> less = {0x02, 0x04, 0x08, 0x04, 0x02};
     static const std::array<std::uint8_t, 5> more = {0x08, 0x04, 0x02, 0x04, 0x08};
     static const std::array<std::uint8_t, 5> colon = {0x00, 0x04, 0x00, 0x04, 0x00};
+    static const std::array<std::uint8_t, 5> open = {0x02, 0x04, 0x04, 0x04, 0x02};
+    static const std::array<std::uint8_t, 5> close = {0x08, 0x04, 0x04, 0x04, 0x08};
+    static const std::array<std::uint8_t, 5> star = {0x00, 0x15, 0x0E, 0x15, 0x00};
+    static const std::array<std::uint8_t, 5> comma = {0x00, 0x00, 0x00, 0x04, 0x08};
 
     if (c >= 'a' && c <= 'z') c = static_cast<juce::juce_wchar>(c - 'a' + 'A');
     if (c >= 'A' && c <= 'Z') return letters[c - 'A'].data();
@@ -61,6 +66,10 @@ const std::uint8_t* glyph(juce::juce_wchar c)
     case '<': return less.data();
     case '>': return more.data();
     case ':': return colon.data();
+    case '(': return open.data();
+    case ')': return close.data();
+    case '*': return star.data();
+    case ',': return comma.data();
     default: return nullptr;
     }
 }
@@ -97,7 +106,10 @@ int write(juce::Graphics& g, const juce::String& text, juce::Rectangle<int> area
     const int x = area.getX() + (align == Align::left ? 0 : align == Align::centre ? spare / 2 : spare);
     const int y = area.getY();
 
-    if (glow > 0.0f) {   // the light around it: the same pixels, bigger and faint
+    // the light around it: the same pixels, bigger and faint. Only on big letters: on small ones it
+    // fills the gaps between their pixels, which is all that makes them letters
+    glow = size >= glowFrom ? juce::jmin(glow, static_cast<float>(size) * 0.4f) : 0.0f;
+    if (glow > 0.0f) {
         g.setColour(colour.withAlpha(0.25f));
         for (int i = 0; i < text.length(); ++i) {
             const std::uint8_t* rows = glyph(text[i]);
@@ -121,6 +133,45 @@ int write(juce::Graphics& g, const juce::String& text, juce::Rectangle<int> area
                 if (rows[r] >> (glyphWide - 1 - b) & 1) g.fillRect(cx + b * size, y + r * size, size, size);
     }
     return size;
+}
+
+std::vector<juce::String> wrap(const juce::String& text, int width, int dot)
+{
+    std::vector<juce::String> lines;
+    juce::String line;
+    for (const juce::String& word : juce::StringArray::fromTokens(text, " ", "")) {
+        if (word.isEmpty()) {   // the runs of spaces that part one thing from the next stay in a line
+            if (line.isNotEmpty()) line += " ";
+            continue;
+        }
+        const juce::String longer = line.isEmpty() ? word : line + " " + word;
+        if (line.isNotEmpty() && widthOf(longer.trimEnd(), dot) > width) {
+            lines.push_back(line.trimEnd());
+            line = word;
+        } else {
+            line = longer;
+        }
+    }
+    if (line.trim().isNotEmpty()) lines.push_back(line.trimEnd());
+    return lines;
+}
+
+int lineHeight(int dot) { return (glyphHigh + 2) * dot; }
+
+int heightOf(const juce::String& text, int width, int dot)
+{
+    return static_cast<int>(wrap(text, width, dot).size()) * lineHeight(dot);
+}
+
+int writeLines(juce::Graphics& g, const juce::String& text, juce::Rectangle<int> area, int dot, juce::Colour colour,
+               Align align, float glow)
+{
+    int y = area.getY();
+    for (const juce::String& line : wrap(text, area.getWidth(), dot)) {
+        write(g, line, area.withY(y).withHeight(lineHeight(dot)), dot, colour, align, glow);
+        y += lineHeight(dot);
+    }
+    return y - area.getY();
 }
 
 void glassBox(juce::Graphics& g, juce::Rectangle<float> box, juce::Colour edge, bool lit, float line)

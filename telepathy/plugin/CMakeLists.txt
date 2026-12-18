@@ -55,6 +55,7 @@ target_link_libraries(telepathy-plugin
     PRIVATE
         telepathy-client
         juce::juce_audio_utils
+        juce::juce_cryptography
         juce::juce_audio_formats
         juce::juce_dsp
     PUBLIC

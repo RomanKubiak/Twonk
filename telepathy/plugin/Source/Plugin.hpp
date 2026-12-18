@@ -132,9 +132,11 @@ public:
     const juce::String getProgramName(int) override { return {}; }
     void changeProgramName(int, const juce::String&) override {}
 
-    /// @note The password is deliberately not saved: a host writes this into its project file,
-    ///       which gets copied about and shared, and a session password has no business travelling
-    ///       with it. Everything else is remembered.
+    /// @note The password is saved too, but never as it is: encrypted (Blowfish) with a key made
+    ///       from this computer's name and the account's (@ref sealPassword). A host writes this
+    ///       into its project file, which gets copied about; on another machine or account the
+    ///       password does not open, and is simply asked for again. It keeps a casual reader out,
+    ///       not someone with this machine and time.
     void getStateInformation(juce::MemoryBlock& into) override;
     void setStateInformation(const void* data, int bytes) override;
 

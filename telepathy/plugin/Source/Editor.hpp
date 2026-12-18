@@ -41,6 +41,7 @@ private:
         bool lit = false;
         int what = 0;         ///< @ref Does
         int which = 0;        ///< which slot or which choice, for the ones that need it
+        int size = 0;         ///< the pixel size of its label (0: the panel's)
     };
 
     /// @brief What a press does.
@@ -61,6 +62,11 @@ private:
     void paintRunning(juce::Graphics& g);
     void paintSlot(juce::Graphics& g, juce::Rectangle<int> area, int index);
     void paintButton(juce::Graphics& g, const Button& b, int dot) const;
+    juce::String whoText() const;       ///< who we are, where, and who keeps the time
+    juce::String statusText() const;    ///< the round trip, the tempo, and the take going out
+    juce::String warningText() const;   ///< the host's tempo against the session's, or ""
+    /// @brief The width the login's labels take: the longest of them, and room after it.
+    int labelWidth() const;
     void paintTitle(juce::Graphics& g, juce::Rectangle<int> area, int size) const;
 
     TelepathyPlugin& plugin;
@@ -69,6 +75,9 @@ private:
 
     std::vector<Button> buttons;
     juce::Rectangle<int> loginArea, headArea, slotsArea;
+    /// @brief The running panel's rows, worked out with its buttons (@ref layOutRunning).
+    juce::Rectangle<int> titleRow, whoArea, statusArea, takeBar, warnArea;
+    int statusDot = 2;    ///< the status line's pixel size
     std::array<juce::Rectangle<int>, telepathy::maxSlots> gainBars{};
 
     TelepathyPlugin::Settings now;
