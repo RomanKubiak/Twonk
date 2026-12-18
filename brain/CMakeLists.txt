@@ -371,6 +371,11 @@ target_include_directories(geonkick PRIVATE
     ${CMAKE_SOURCE_DIR}/cells/geonkick/upstream/quamplex_dsp_tools)
 # upstream's own C, compiled as upstream wrote it: its warnings are not ours to answer
 set_source_files_properties(${GEONKICK_DSP} PROPERTIES COMPILE_OPTIONS "-w;-O2")
+
+# WEIRDDRUMS: a drum voice ported from dfilaretti/WeirdDrums (MIT). Upstream is a JUCE plugin, so
+# none of it is vendored: cells/weirddrums is ours, written against the same signal path.
+twonk_cell(weirddrums SOURCES cells/weirddrums/main.cpp cells/weirddrums/WeirdDrums.cpp)
+target_include_directories(weirddrums PRIVATE ${CMAKE_SOURCE_DIR}/cells/weirddrums)
 twonk_cell(grains SOURCES cells/grains/main.cpp cells/grains/Granulator.cpp)
 target_include_directories(grains PRIVATE ${CMAKE_SOURCE_DIR}/cells/grains)
 twonk_cell(tresonator SOURCES cells/tresonator/main.cpp cells/tresonator/Resonator.cpp LUA cells/tresonator/panel.lua)
