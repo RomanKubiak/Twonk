@@ -36,6 +36,9 @@ public:
     void frame();
     /// @brief CONFIG > NETWORK.
     void draw(ImVec2 pos, ImVec2 size);
+    /// @brief The login-failed alert, over every view, when a login has just failed in a new way:
+    ///        the client's report word for word, with OK and RETRY. Draw it last.
+    void drawAlert(ImVec2 pos, ImVec2 size);
     /// @brief The last whole loop to the server. @return false: none, or not online.
     bool uploadLast();
 
@@ -78,6 +81,11 @@ private:
     std::chrono::steady_clock::time_point sentAt{};
     double syncErrorMs = 0.0;
     int loopsSeen = 0;
+
+    // the login-failed alert
+    std::uint64_t alertSeen = 0;   ///< the client's alert count when it last opened
+    bool alertOpen = false;
+    std::string alertText;
 
     // the session broadcast (on the build host, every core's sound mixed)
     bool feeding = false;      ///< our stream is a feed of it

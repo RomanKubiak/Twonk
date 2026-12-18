@@ -21,6 +21,21 @@ On Windows the build needs a `vcvars64.bat` shell (MSVC and the Windows SDK); on
 newer. `--config` defaults to `telepathy.json` in the working directory, and the loops go in
 `loops/` beside it. Only each password's derived key is stored, never the password.
 
+### When a login fails
+
+The server says exactly why in its `error`: there is no such user (names are case-sensitive), the
+password is wrong, the client speaks another protocol or version, or no name was given, with a
+`reason` code beside the words (`unknown-user`, `wrong-password`, `protocol`, `version`, `no-user`).
+`"explain": false` in the config folds the first two back into "wrong user name or password"
+(`refused`) for a server that should not say who exists; the timing is the same either way.
+
+Every client (the plugin, the standalone, the brain) turns a failed login into a report: the
+reason, what it was doing (finding the host, connecting, waiting for the challenge, waiting to be
+let in), the address it reached, the server's words and code, the PBKDF2 rounds, how long it took,
+and what to try. It pops up as a LOGIN FAILED alert (the plugin's has COPY, the brain's RETRY),
+once for each new way of failing, not on every retry. A refusal stops the retrying: the server
+would only say the same again.
+
 ### The stats page
 
 The server also answers plain HTTP on the next port up (`7701` by default; `"web"` in the config

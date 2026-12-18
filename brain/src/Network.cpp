@@ -9,6 +9,7 @@
 #include "json.hpp"
 
 #include <algorithm>
+#include <cfloat>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -471,6 +472,76 @@ void Network::startStream()
         if (s.relay.empty()) s.relay = defaultRelay;
     }
     stream.start(s);
+}
+
+void Network::drawAlert(ImVec2 pos, ImVec2 size)
+{
+    const NetClient::Status st = net.status();
+    if (st.alerts != alertSeen && !st.report.empty()) {
+        alertSeen = st.alerts;
+        alertText = st.report;
+        alertOpen = true;
+    }
+    if (!alertOpen) return;
+
+    // its own child window, submitted last, so it sits over every view and takes the presses
+    ImGui::SetCursorScreenPos(pos);
+    ImGui::BeginChild("netalert", size, ImGuiChildFlags_None,
+                      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoBackground);
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    dl->AddRectFilled(pos, ImVec2(pos.x + size.x, pos.y + size.y), IM_COL32(0, 0, 0, 190));
+
+    ImFont* font = ImGui::GetFont();
+    const float textSize = Theme::px(17.0f), pad = Theme::px(24.0f), lineGap = Theme::px(6.0f);
+    const float boxW = std::min(size.x - Theme::px(80.0f), Theme::px(1100.0f));
+    const float keyW = Theme::px(190.0f), valueW = boxW - 2.0f * pad - keyW;
+    // the report's lines: "WHAT: detail", the detail wrapped beside its name
+    struct Row { std::string key, value; float high; };
+    std::vector<Row> rows;
+    float bodyH = 0.0f;
+    std::size_t start = 0;
+    while (start <= alertText.size()) {
+        std::size_t end = alertText.find('\n', start);
+        if (end == std::string::npos) end = alertText.size();
+        const std::string lineText = alertText.substr(start, end - start);
+        start = end + 1;
+        if (lineText.empty()) continue;
+        const std::size_t colon = lineText.find(": ");
+        Row r;
+        if (colon != std::string::npos) { r.key = lineText.substr(0, colon); r.value = lineText.substr(colon + 2); }
+        else r.value = lineText;
+        r.high = font->CalcTextSizeA(textSize, FLT_MAX, valueW, r.value.c_str()).y;
+        bodyH += r.high + lineGap;
+        rows.push_back(std::move(r));
+    }
+    const float titleH = Theme::px(44.0f), buttonH = Theme::px(56.0f);
+    const float boxH = std::min(size.y - Theme::px(40.0f), titleH + bodyH + buttonH + 3.0f * pad);
+    const ImVec2 b0(pos.x + (size.x - boxW) * 0.5f, pos.y + (size.y - boxH) * 0.5f), b1(b0.x + boxW, b0.y + boxH);
+    dl->AddRectFilled(b0, b1, Theme::background(), Theme::px(8.0f));
+    dl->AddRect(b0, b1, IM_COL32(255, 80, 80, 255), Theme::px(8.0f), Theme::px(2.0f));
+
+    float y = b0.y + pad;
+    widgets::textLeft(ImVec2(b0.x + pad, y), ImVec2(b1.x - pad, y + titleH), "LOGIN FAILED", Theme::px(26.0f), IM_COL32(255, 90, 90, 255));
+    y += titleH + Theme::px(8.0f);
+    dl->PushClipRect(ImVec2(b0.x, y), ImVec2(b1.x, b1.y - buttonH - pad), true);
+    for (const Row& r : rows) {
+        if (!r.key.empty())
+            dl->AddText(font, textSize, ImVec2(b0.x + pad, y), Theme::accent(1.0f), r.key.c_str());
+        dl->AddText(font, textSize, ImVec2(b0.x + pad + keyW, y), Theme::ink(Theme::textAlpha), r.value.c_str(), nullptr, valueW);
+        y += r.high + lineGap;
+    }
+    dl->PopClipRect();
+
+    const float buttonW = Theme::px(180.0f);
+    ImGui::SetCursorScreenPos(ImVec2(b1.x - pad - buttonW, b1.y - pad - buttonH));
+    if (widgets::button("alertok", "OK", ImVec2(buttonW, buttonH), true)) alertOpen = false;
+    ImGui::SetCursorScreenPos(ImVec2(b1.x - pad - 2.0f * buttonW - Theme::px(10.0f), b1.y - pad - buttonH));
+    if (widgets::button("alertretry", "RETRY", ImVec2(buttonW, buttonH))) {
+        alertOpen = false;
+        prefs.set("net.on", "1");
+        connectFromPrefs();
+    }
+    ImGui::EndChild();
 }
 
 void Network::draw(ImVec2 pos, ImVec2 size)

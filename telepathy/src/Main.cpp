@@ -71,6 +71,7 @@ bool load(const fs::path& path, telepathy::Server::Config& out)
     if (j.contains("storage")) out.storage = fs::path(j.value("storage", std::string()));
     out.iterations = j.value("iterations", out.iterations);
     out.webPort = j.value("web", out.port == 0 ? 0 : out.port + 1);
+    out.explain = j.value("explain", out.explain);
     if (j.contains("users") && j["users"].is_object())
         for (const auto& [name, entry] : j["users"].items())
             if (entry.is_object()) out.users[name] = entry.value("key", "");
@@ -82,7 +83,7 @@ bool save(const fs::path& path, const telepathy::Server::Config& c)
     json users = json::object();
     for (const auto& [name, key] : c.users) users[name] = json{{"key", key}};
     const json j{{"listen", c.listen}, {"port", c.port}, {"storage", c.storage.string()},
-                 {"iterations", c.iterations}, {"web", c.webPort}, {"users", users}};
+                 {"iterations", c.iterations}, {"web", c.webPort}, {"explain", c.explain}, {"users", users}};
     const fs::path tmp = fs::path(path).concat(".tmp");
     {
         std::ofstream out(tmp, std::ios::binary | std::ios::trunc);

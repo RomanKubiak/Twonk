@@ -86,13 +86,24 @@ void TelepathyEditor::refresh()
     if (const View should = wanted(); should != view) {
         view = should;
         dragging = -1;
-        const bool typing = view == View::login;
-        for (juce::TextEditor* field : {&hostField, &portField, &userField, &passwordField})
-            field->setVisible(typing);
-        if (typing) passwordField.clear();   // joined once, it is not retyped to stay in
+        if (view == View::login) passwordField.clear();   // joined once, it is not retyped to stay in
         resized();
     }
+    // a login that failed in a new way says exactly how, once, until it is dismissed
+    if (session.alerts != alertSeen && !session.report.empty()) {
+        alertSeen = session.alerts;
+        alertText = juce::String(session.report);
+        alertOpen = true;
+    }
+    showFields();
     repaint();
+}
+
+void TelepathyEditor::showFields()
+{
+    const bool typing = view == View::login && !alertOpen;
+    for (juce::TextEditor* field : {&hostField, &portField, &userField, &passwordField})
+        if (field->isVisible() != typing) field->setVisible(typing);
 }
 
 void TelepathyEditor::resized()
@@ -290,6 +301,55 @@ void TelepathyEditor::paint(juce::Graphics& g)
     if (view == View::login) paintLogin(g);
     else paintRunning(g);
     for (const Button& b : buttons) paintButton(g, b, dot);
+    if (alertOpen) paintAlert(g);
+}
+
+void TelepathyEditor::paintAlert(juce::Graphics& g)
+{
+    g.fillAll(juce::Colours::black.withAlpha(0.72f));   // the panel behind is not for pressing now
+
+    // the report in a plain monospace face: it quotes names, addresses and the server's own words,
+    // which the pixel letters cannot all spell
+    const float textSize = juce::jlimit(12.0f, 20.0f, 3.4f * static_cast<float>(dot));
+    const juce::Font mono(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), textSize, juce::Font::plain));
+    juce::AttributedString text;
+    text.setWordWrap(juce::AttributedString::byWord);
+    text.setLineSpacing(textSize * 0.25f);
+    for (const juce::String& line : juce::StringArray::fromLines(alertText)) {
+        const int colon = line.indexOf(": ");
+        if (colon > 0 && line.substring(0, colon).toUpperCase() == line.substring(0, colon)) {
+            text.append(line.substring(0, colon + 1), mono.boldened(), neon::of(2));
+            text.append(line.substring(colon + 1) + "\n", mono, neon::white);
+        } else {
+            text.append(line + "\n", mono, neon::white);
+        }
+    }
+
+    const int pad = 6 * dot;
+    const int wide = juce::jmin(getWidth() - 8 * dot, 190 * dot);
+    juce::TextLayout layout;
+    layout.createLayout(text, static_cast<float>(wide - 2 * pad));
+    const int titleHigh = 14 * dot, buttonHigh = 10 * dot;
+    const int high = juce::jmin(getHeight() - 8 * dot,
+                                titleHigh + static_cast<int>(std::ceil(layout.getHeight())) + buttonHigh + 3 * pad);
+    const juce::Rectangle<int> box = getLocalBounds().withSizeKeepingCentre(wide, high);
+
+    g.setColour(neon::night.withAlpha(0.97f));
+    g.fillRoundedRectangle(box.toFloat(), 3.0f * static_cast<float>(dot));
+    neon::glassBox(g, box.toFloat(), neon::of(0), true, static_cast<float>(dot) * 0.5f);
+
+    juce::Rectangle<int> at = box.reduced(pad);
+    neon::write(g, "LOGIN FAILED", at.removeFromTop(titleHigh - pad / 2), 2 * dot, neon::of(0));
+    juce::Rectangle<int> row = at.removeFromBottom(buttonHigh);
+    at.removeFromBottom(pad);
+    layout.draw(g, at.toFloat());
+
+    alertButtons.clear();
+    const int buttonWide = neon::widthOf("COPY", dot) + 10 * dot;
+    alertButtons.push_back({row.removeFromRight(buttonWide), "OK", neon::of(2), true, alertOk, 0, dot});
+    row.removeFromRight(3 * dot);
+    alertButtons.push_back({row.removeFromRight(buttonWide), "COPY", neon::of(1), false, alertCopy, 0, dot});
+    for (const Button& b : alertButtons) paintButton(g, b, dot);
 }
 
 void TelepathyEditor::paintLogin(juce::Graphics& g)
@@ -412,6 +472,16 @@ void TelepathyEditor::paintSlot(juce::Graphics& g, juce::Rectangle<int> area, in
 
 void TelepathyEditor::mouseDown(const juce::MouseEvent& e)
 {
+    if (alertOpen) {   // only the alert's own buttons answer while it is up
+        for (const Button& b : alertButtons) {
+            if (!b.area.contains(e.getPosition())) continue;
+            if (b.what == alertCopy) juce::SystemClipboard::copyTextToClipboard(alertText);
+            else alertOpen = false;
+        }
+        showFields();
+        repaint();
+        return;
+    }
     for (int i = 0; i < telepathy::maxSlots; ++i)
         if (!gainBars[static_cast<std::size_t>(i)].isEmpty() &&
             gainBars[static_cast<std::size_t>(i)].expanded(0, 2 * dot).contains(e.getPosition())) {

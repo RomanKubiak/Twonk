@@ -1007,6 +1007,7 @@ void App::drawFrame()
     menuBar.current().draw(ImVec2(0.0f, y), ImVec2(displaySize.x, viewHeight));
     menuBar.draw(ImVec2(0.0f, displaySize.y - MenuBar::height()), displaySize.x);
     sessionDialog.draw(ImVec2(0.0f, 0.0f), displaySize);
+    if (network) network->drawAlert(ImVec2(0.0f, 0.0f), displaySize);   // a failed login says why, over everything
     widgets::drawChoicePicker(ImVec2(0.0f, 0.0f), displaySize);  // over everything, dialogs included
 
     ImGui::End();

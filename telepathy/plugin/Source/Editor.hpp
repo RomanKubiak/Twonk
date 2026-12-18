@@ -45,7 +45,7 @@ private:
     };
 
     /// @brief What a press does.
-    enum Does { nothing, joinOrLeave, lead, passInput, bars, mute, solo, playStop, slower, faster };
+    enum Does { nothing, joinOrLeave, lead, passInput, bars, mute, solo, playStop, slower, faster, alertOk, alertCopy };
 
     /// @brief What the session says, which is what decides the view.
     View wanted() const;
@@ -62,6 +62,10 @@ private:
     void paintRunning(juce::Graphics& g);
     void paintSlot(juce::Graphics& g, juce::Rectangle<int> area, int index);
     void paintButton(juce::Graphics& g, const Button& b, int dot) const;
+    /// @brief The login-failed alert, over everything: the client's report, word for word.
+    void paintAlert(juce::Graphics& g);
+    /// @brief Shows or hides the text fields: only on the login panel, and never under the alert.
+    void showFields();
     juce::String whoText() const;       ///< who we are, where, and who keeps the time
     juce::String statusText() const;    ///< the round trip, the tempo, and the take going out
     juce::String warningText() const;   ///< the host's tempo against the session's, or ""
@@ -85,6 +89,12 @@ private:
     View view = View::login;
     int dot = 2;          ///< the size of a letter's pixel, from the window's size
     int dragging = -1;    ///< the slot whose gain is being dragged
+
+    // the login-failed alert
+    bool alertOpen = false;
+    std::uint64_t alertSeen = 0;      ///< the client's alert count when it last opened
+    juce::String alertText;           ///< what it shows, kept as it was when it opened
+    std::vector<Button> alertButtons; ///< OK and COPY, the only things pressable while it is up
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(TelepathyEditor)
 };

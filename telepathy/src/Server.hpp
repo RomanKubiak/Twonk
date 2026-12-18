@@ -60,6 +60,10 @@ public:
 private:
     /// @brief Answers the challenge or fails; false means say no more and go.
     asio::awaitable<bool> login();
+    /// @brief Tells the peer why it is not let in, in @ref Message::error, and logs it.
+    /// @param reason a short code a client can act on: protocol, version, no-user, unknown-user,
+    ///        wrong-password, or refused when the server keeps the detail to itself.
+    void refuse(const std::string& reason, const std::string& message);
     /// @brief Reads one frame, growing @ref incoming until a whole one is there.
     asio::awaitable<bool> nextFrame(Frame& out);
     /// @brief Acts on one control message.
@@ -101,6 +105,9 @@ public:
         std::map<std::string, std::string> users;   ///< name -> the key hex @ref auth::deriveKey made
         std::uint32_t chunkBytes = 64 * 1024;       ///< how much of a loop goes in one blob frame
         int webPort = defaultPort + 1;              ///< the stats page, on the same address; 0: none
+        /// @brief Whether a refused login is told exactly why (no such user, wrong password, wrong
+        ///        protocol). Off, both credential cases read "wrong user name or password".
+        bool explain = true;
     };
 
     /// @brief Everything counted since the server started, for the stats page.

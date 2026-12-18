@@ -101,7 +101,11 @@ asio::awaitable<bool> Session::nextFrame(Frame& out)
             co_return true;
         }
         if (!why.empty()) {
-            server.log((who.empty() ? std::string("a peer") : who) + ": " + why);
+            if (who.empty())   // before a login it is most likely a client that speaks something else
+                refuse("protocol", "that is not the telepathy protocol (" + why +
+                                       "): an old client, or not a telepathy client at all");
+            else
+                server.log(who + ": " + why);
             co_return false;
         }
         std::uint8_t buf[16 * 1024];
@@ -148,29 +152,61 @@ asio::awaitable<bool> Session::login()
     send(challenge.dump());
 
     Frame f;
-    if (!co_await nextFrame(f) || f.kind != Kind::json) co_return false;
+    if (!co_await nextFrame(f)) co_return false;   // nextFrame has said why, if there was a why
+    if (f.kind != Kind::json) {
+        refuse("protocol", "the first thing sent was not a hello but a binary frame");
+        co_return false;
+    }
     const json m = json::parse(f.text(), nullptr, false);
+    if (!m.is_object()) {
+        refuse("protocol", "the hello was not a JSON object");
+        co_return false;
+    }
+    const auto text = [&m](const char* k) {
+        return m.contains(k) && m[k].is_string() ? m[k].get<std::string>() : std::string();
+    };
+    const std::string said = text("t");
     Message t{};
-    if (!m.is_object() || !parse(m.value("t", "").c_str(), t) || t != Message::hello) co_return false;
+    if (!parse(said.c_str(), t) || t != Message::hello) {
+        refuse("protocol", said.empty() ? std::string("the hello had no \"t\": an old client?")
+                                        : "expected a hello, got \"" + said + "\"");
+        co_return false;
+    }
+    const int theirs = m.contains("version") && m["version"].is_number_integer() ? m["version"].get<int>() : 0;
+    if (theirs != version) {
+        refuse("version", "this server speaks protocol " + std::to_string(version) + ", the client " +
+                              (theirs ? std::to_string(theirs) : std::string("did not say which")));
+        co_return false;
+    }
 
-    const std::string user = m.value("user", "");
+    const std::string user = text("user");
     const auto& users = server.settings().users;
     const auto it = users.find(user);
     // a name that is not on the list costs exactly what one on it costs: one HMAC, against a key
     // that cannot match, so the time taken says nothing about who exists
     const std::string key = it != users.end() ? it->second : auth::hex(auth::randomBytes(32));
-    const bool right = it != users.end() && auth::sameSecret(auth::proof(key, nonce), m.value("proof", ""));
+    const bool right = it != users.end() && auth::sameSecret(auth::proof(key, nonce), text("proof"));
     if (!right) {
-        json no = message(Message::error);
-        no["message"] = "wrong user name or password";
-        send(no.dump());
-        ++server.counters.refused;
-        server.log("refused " + (user.empty() ? std::string("(no name)") : user));
+        if (user.empty()) refuse("no-user", "no user name was given");
+        else if (!server.settings().explain) refuse("refused", "wrong user name or password");
+        else if (it == users.end())
+            refuse("unknown-user", "there is no user \"" + user + "\" on this server (names are case-sensitive)");
+        else refuse("wrong-password", "wrong password for \"" + user + "\"");
         co_return false;
     }
     who = user;
     ++server.counters.logins;
     co_return true;
+}
+
+void Session::refuse(const std::string& reason, const std::string& text)
+{
+    json no = message(Message::error);
+    no["message"] = text;
+    no["reason"] = reason;
+    send(no.dump());
+    ++server.counters.refused;
+    server.log("refused " + seen.from + ": " + text);
 }
 
 asio::awaitable<void> Session::onJson(const std::string& text)

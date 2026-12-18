@@ -10,6 +10,8 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cstdio>
+#include <iterator>
 
 using nlohmann::json;
 
@@ -117,8 +119,11 @@ void Client::connect(const Settings& s)
     {
         std::lock_guard<std::mutex> guard(lock);
         settings = s;
+        const std::uint64_t alerts = state.alerts;   // an alert still to be shown stays to be shown
         state = Status{};
+        state.alerts = alerts;
         state.state = State::connecting;
+        lastFailure.clear();
     }
     wanted = true;
     ++generation;
@@ -129,7 +134,9 @@ void Client::disconnect()
     wanted = false;
     ++generation;
     std::lock_guard<std::mutex> guard(lock);
+    const std::uint64_t alerts = state.alerts;
     state = Status{};
+    state.alerts = alerts;
 }
 
 bool Client::online() const
@@ -146,6 +153,30 @@ Client::Status Client::status() const
 
 double Client::serverNow() const { return steadyNow() + offset.load(); }
 
+namespace {
+
+/// @brief What to try, for a login that failed with @p why and the server's @p reason code.
+std::string hintFor(const std::string& why, const std::string& reason, bool spoke)
+{
+    if (reason == "unknown-user") return "check the name: names are case-sensitive. The server's admin adds users with: telepathy adduser NAME";
+    if (reason == "wrong-password") return "type the password again: a saved one may be out of date";
+    if (reason == "refused") return "the user name or the password is wrong (this server does not say which)";
+    if (reason == "no-user") return "fill in USER";
+    if (reason == "version") return "this client and the server are different versions: update the older one";
+    if (reason == "protocol") return "this client and that server do not speak the same protocol: update the older one";
+    const auto has = [&why](const char* s) { return why.find(s) != std::string::npos; };
+    if (has("cannot find")) return "the name does not resolve: try the server's IP address";
+    if (has("refused")) return "nothing is listening on that port: is the server running, and is that its port?";
+    if (has("no answer") || has("timed out") || has("unreachable"))
+        return "the machine did not answer: a wrong address, the machine is off, or a firewall drops the port";
+    if (!spoke) return "something took the connection but never spoke telepathy: an old server, or another program on that port";
+    if (has("closed")) return "the server hung up without saying why: it may be an older build, or it was restarted";
+    if (has("quiet")) return "the server stopped answering in the middle of the login";
+    return "see the server's log (and its stats page) for its side of it";
+}
+
+}  // namespace
+
 void Client::fail(const std::string& why)
 {
     std::lock_guard<std::mutex> guard(lock);
@@ -153,6 +184,38 @@ void Client::fail(const std::string& why)
     state.message = why;
     state.peers.clear();
     state.leader = false;
+    if (attempt.loggedIn) return;   // a session that ended is not a login that failed
+
+    const bool spoke = attempt.rounds > 0 || !attempt.serverSaid.empty();
+    char took[32];
+    std::snprintf(took, sizeof took, "%.2f s", attempt.started > 0 ? steadyNow() - attempt.started : 0.0);
+    std::string r = "REASON: " + why + "\n";
+    if (!attempt.stage.empty()) r += "WHILE: " + attempt.stage + "\n";
+    r += "SERVER: " + attempt.host + ":" + std::to_string(attempt.port);
+    if (!attempt.address.empty()) r += " (" + attempt.address + ")";
+    r += "\nUSER: " + (attempt.user.empty() ? std::string("(none)") : attempt.user) + "\n";
+    if (!attempt.serverSaid.empty())
+        r += "THE SERVER SAID: " + attempt.serverSaid + (attempt.reason.empty() ? "" : " [" + attempt.reason + "]") + "\n";
+    else if (attempt.rounds == 0 && !attempt.address.empty())
+        r += "THE SERVER SAID: nothing a telepathy server would say\n";
+    if (attempt.rounds > 0) r += "LOGIN: PBKDF2-SHA256, " + std::to_string(attempt.rounds) + " rounds\n";
+    r += "AFTER: " + std::string(took) + "\n";
+    r += "TRY: " + hintFor(why, attempt.reason, spoke);
+
+    // a refusal is final: the server would only say the same again, so it stops asking
+    static const char* const final[] = {"unknown-user", "wrong-password", "refused", "no-user", "version", "protocol"};
+    state.gaveUp = std::find(std::begin(final), std::end(final), attempt.reason) != std::end(final);
+    if (state.gaveUp) {
+        wanted = false;
+        r += "\nIT HAS STOPPED TRYING: change the settings and join again";
+    }
+    state.report = r;
+    state.reason = attempt.reason;
+    const std::string key = why + "|" + attempt.reason;
+    if (key != lastFailure || state.gaveUp) {
+        lastFailure = key;
+        ++state.alerts;
+    }
 }
 
 void Client::sendTempo(bool playing, double bpm, double tick, double at, int ppqn, int beatsPerBar)
@@ -242,6 +305,12 @@ bool Client::hold()
     m.uploads.clear();
     m.fetches.clear();
     m.readings.clear();
+    attempt = Attempt{};
+    attempt.host = s.host;
+    attempt.port = s.port;
+    attempt.user = s.user;
+    attempt.started = steadyNow();
+    attempt.stage = "looking up " + s.host;
 
     if (s.host.empty()) {
         fail("no server set");
@@ -253,6 +322,8 @@ bool Client::hold()
     try {
         asio::ip::tcp::resolver resolver(m.io);
         const auto found = resolver.resolve(s.host, std::to_string(s.port));
+        if (!found.empty()) attempt.address = found.begin()->endpoint().address().to_string();
+        attempt.stage = "connecting to " + (attempt.address.empty() ? s.host : attempt.address) + " port " + std::to_string(s.port);
         m.socket = asio::ip::tcp::socket(m.io);
         asio::async_connect(m.socket, found, [&ec](const asio::error_code& e, const asio::ip::tcp::endpoint&) { ec = e; });
         m.io.restart();
@@ -274,6 +345,7 @@ bool Client::hold()
         std::lock_guard<std::mutex> guard(lock);
         state.state = State::loggingIn;
     }
+    attempt.stage = "waiting for the server's challenge";
 
     bool loggedIn = false;
     std::string nonce;
@@ -287,6 +359,8 @@ bool Client::hold()
         case Message::challenge: {
             nonce = auth::unhex(msg.value("nonce", ""));
             const int rounds = msg.value("iterations", defaultIterations);
+            attempt.rounds = rounds;
+            attempt.stage = "waiting for the server to let " + s.user + " in";
             const std::string key = auth::deriveKey(s.password, s.user, rounds);
             m.sayJson(json{{"t", name(Message::hello)}, {"user", s.user}, {"proof", auth::proof(key, nonce)},
                            {"client", "telepathy"}, {"version", msg.value("version", version)}});
@@ -294,6 +368,7 @@ bool Client::hold()
         }
         case Message::welcome: {
             loggedIn = true;
+            attempt.loggedIn = true;
             std::lock_guard<std::mutex> guard(lock);
             state.state = State::online;
             state.you = msg.value("you", s.user);
@@ -406,12 +481,15 @@ bool Client::hold()
             break;
         }
         case Message::error: {
-            std::lock_guard<std::mutex> guard(lock);
-            state.message = msg.value("message", "error");
-            if (!loggedIn) {
-                state.state = State::failed;
+            const std::string said = msg.value("message", "error");
+            if (!loggedIn) {   // the server's last word: why it will not let us in
+                attempt.serverSaid = said;
+                attempt.reason = msg.value("reason", "");
+                fail(said);
                 return false;
             }
+            std::lock_guard<std::mutex> guard(lock);
+            state.message = said;
             break;
         }
         default: break;

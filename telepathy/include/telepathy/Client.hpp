@@ -66,6 +66,17 @@ public:
         double offsetMs = 0.0;      ///< what to add to our clock to get the server's
         std::uint64_t uploadSent = 0, uploadTotal = 0;
         std::uint64_t fetchGot = 0, fetchTotal = 0;
+        /// @brief Why the last login failed, whole: what it was doing, what went wrong, what the
+        ///        server said, and what to try. Lines of "WHAT: detail", for an alert to show.
+        std::string report;
+        /// @brief The server's code for a refused login (protocol, version, no-user, unknown-user,
+        ///        wrong-password, refused), when it gave one.
+        std::string reason;
+        /// @brief Goes up when a login fails in a way it had not just failed in: show @ref report
+        ///        when this moves. A retry that fails the same way does not move it again.
+        std::uint64_t alerts = 0;
+        /// @brief True when it has stopped retrying, because the server's answer would be the same.
+        bool gaveUp = false;
     };
 
     /// @brief A loop that arrived, whole.
@@ -129,6 +140,18 @@ private:
     void run();                                  ///< the thread: connect, hold, and again
     bool hold();                                 ///< one session, until it ends; true when asked to stop
     void fail(const std::string& why);
+
+    /// @brief How the current login attempt is going, for the report if it fails. Worker thread only.
+    struct Attempt {
+        std::string host, address, user;   ///< what was asked for, and the address it reached
+        std::uint16_t port = 0;
+        std::string stage;                 ///< what it was doing
+        std::string serverSaid, reason;    ///< the server's error, if any
+        int rounds = 0;                    ///< the PBKDF2 rounds the challenge asked for
+        double started = 0.0;
+        bool loggedIn = false;
+    } attempt;
+    std::string lastFailure;               ///< what the last alert was about, so a retry does not repeat it
 
     class Impl;                                  ///< the socket and the buffers, kept out of this header
     std::unique_ptr<Impl> impl;
