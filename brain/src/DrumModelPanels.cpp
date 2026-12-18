@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <random>
 
 namespace {
 
@@ -256,7 +257,22 @@ void DrumSynthView::drawWeirdPanel(int index, ImVec2 pos, ImVec2 size)
     ImGui::PushID("weird");
     sectionRow(index, top, 3, pos, ImVec2(size.x, rowH));
     ImGui::PushID("b");
-    sectionRow(index, bottom, 2, ImVec2(pos.x, pos.y + rowH + gap), ImVec2(size.x, rowH));
+    // the plugin's bottom bar: INIT and RAND, beside the output
+    const float patchW = std::min(Theme::px(150.0f), size.x * 0.14f);
+    sectionRow(index, bottom, 2, ImVec2(pos.x, pos.y + rowH + gap), ImVec2(size.x - patchW - gap, rowH));
+    {
+        const ImU32 patchColour = IM_COL32(150, 156, 170, 255);
+        const Theme::AccentScope accent(patchColour);
+        const ImVec4 in = section(ImVec2(pos.x + size.x - patchW, pos.y + rowH + gap), ImVec2(patchW, rowH), "PATCH", patchColour);
+        const float buttonH = std::min(Theme::px(52.0f), (in.w - in.y - gap) * 0.5f);
+        const float y0 = in.y + (in.w - in.y - 2.0f * buttonH - gap) * 0.5f;
+        ImGui::SetCursorScreenPos(ImVec2(in.x, y0));
+        if (widgets::button("init", "INIT", ImVec2(in.z - in.x, buttonH)))
+            for (int c = 0; c < S::weirdDrumsControls; ++c) sound(index, wd(c)).set(S::info(wd(c)).def);
+        ImGui::SetCursorScreenPos(ImVec2(in.x, y0 + buttonH + gap));
+        if (widgets::button("rand", "RAND", ImVec2(in.z - in.x, buttonH)))
+            randomizeWeird(index);
+    }
     ImGui::PopID();
     ImGui::PopID();
 }
@@ -310,4 +326,19 @@ void DrumSynthView::drawWeirdGraph(int index, int which, ImVec2 p0, ImVec2 p1)
     }
     widgets::textLeft(ImVec2(p0.x + inset, p0.y + Theme::px(3.0f)), ImVec2(p1.x - inset, p0.y + Theme::px(20.0f)), text, Theme::px(11.0f),
                       IM_COL32(230, 230, 230, 200));
+}
+
+void DrumSynthView::randomizeWeird(int index)
+{
+    // as the plugin's RAND: every control anywhere over its range (on its own curve, so a time
+    // or a frequency spreads as the knob does), but the output level, which it leaves alone
+    static std::mt19937 rng{std::random_device{}()};
+    std::uniform_real_distribution<float> unit(0.0f, 1.0f);
+    for (int c = 0; c < S::weirdDrumsControls; ++c) {
+        if (wd(c) == wd(15)) continue;   // LEVEL
+        Parameter& target = sound(index, wd(c));
+        const int options = static_cast<int>(target.options().size());
+        if (options > 0) target.set(static_cast<float>(std::min(options - 1, static_cast<int>(unit(rng) * static_cast<float>(options)))));
+        else target.setNormalized(unit(rng));
+    }
 }

@@ -93,6 +93,8 @@ private:
     /// @brief WEIRD's envelopes over time in @p p0 .. @p p1: @p which 0 the oscillator's level and
     ///        pitch sweep, 1 the noise's level; both on the time scale of the longer.
     void drawWeirdGraph(int index, int which, ImVec2 p0, ImVec2 p1);
+    /// @brief WEIRD's RAND: every control but LEVEL anywhere over its range.
+    void randomizeWeird(int index);
     /// @brief A row of sections across @p pos .. @p size, each as wide as what it holds.
     void sectionRow(int index, const Section* sections, int count, ImVec2 pos, ImVec2 size);
     /// @brief The option parameters @p list as a grid of buttons in @p in, @p width wide. @return their right edge.
