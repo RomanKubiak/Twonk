@@ -8,8 +8,11 @@ FetchContent_Declare(JUCE
     GIT_SHALLOW    TRUE)
 FetchContent_MakeAvailable(JUCE)
 
-# Off by default: it writes into the system's VST3 folder, which is not ours to change unasked.
-option(TELEPATHY_INSTALL_PLUGIN "Copy the built VST3 into the user's plugin folder" OFF)
+# Each build drops the bundle straight into the system's VST3 folder, so a host never loads a stale
+# copy. On Windows that folder is Common Files\VST3, which an ordinary account cannot write to until
+# someone grants it: turn this off if the copy fails and you would rather point the host at the
+# build output instead.
+option(TELEPATHY_INSTALL_PLUGIN "Copy the built VST3 into the system plugin folder" ON)
 
 juce_add_plugin(telepathy-plugin
     VERSION                 ${PROJECT_VERSION}
@@ -19,7 +22,7 @@ juce_add_plugin(telepathy-plugin
     PLUGIN_MANUFACTURER_CODE Twnk
     PLUGIN_CODE             Tjam
     FORMATS                 VST3
-    VST3_CATEGORIES         Fx Network
+    VST3_CATEGORIES         Fx
     IS_SYNTH                FALSE
     NEEDS_MIDI_INPUT        FALSE
     NEEDS_MIDI_OUTPUT       FALSE

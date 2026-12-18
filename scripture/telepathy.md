@@ -70,9 +70,23 @@ cmake --build telepathy/build --target telepathy-plugin_VST3
 ```
 
 JUCE 8.0.9, fetched by CMake; x86-64, Windows and Linux. `-DTELEPATHY_PLUGIN=ON` is needed because
-the server has no use for JUCE and should not wait for it. `-DTELEPATHY_INSTALL_PLUGIN=ON` copies
-the built plugin into the system's VST3 folder; it is off, because that folder is not ours to change
-unasked.
+the server has no use for JUCE and should not wait for it. `TELEPATHY_INSTALL_PLUGIN` is on, so each
+build also drops the bundle into the system's VST3 folder and no host can load a stale copy:
+`C:\Program Files\Common Files\VST3` on Windows, `~/.vst3` on Linux. The Windows folder belongs to
+the system, so an ordinary account cannot write to it until someone grants it — once, elevated:
+
+```powershell
+New-Item -ItemType Directory -Force "$env:CommonProgramFiles\VST3"
+icacls "$env:CommonProgramFiles\VST3" /grant "$($env:USERNAME):(OI)(CI)M"
+```
+
+Turn `-DTELEPATHY_INSTALL_PLUGIN=OFF` if you would rather leave that folder alone and point the host
+at the build output instead.
+
+A host that still does not list the plugin is usually not looking in a VST3 folder at all. FL Studio
+builds its search paths when it installs, and it adds no VST3 entry if the folder did not exist
+then: Options → Manage plugins → add the folder, then find plugins. The plugin is an effect
+(`IS_SYNTH FALSE`), so it appears in a mixer insert slot, never among the generators.
 
 The plugin speaks the protocol through `telepathy-client`, the same library the tests use, so there
 is one implementation of it and not two.
