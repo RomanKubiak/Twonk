@@ -1,0 +1,57 @@
+# COMB's presets: NULL JSFX's eleven factory presets (upstream/FactoryPresets.hpp, MIT), as the insert's
+# preset list shows them. "preset NAME", then "id value"; a value not named is its default.
+preset Default
+freq 500
+feedback 0.5
+mode 0
+gain 0
+preset Hollow Pad Color
+freq 800
+feedback 0.4
+mode 0
+gain 2
+preset Subtle Phasey Tone
+freq 2500
+feedback 0.3
+mode 0
+gain 1.5
+preset Metallic Snare Ring
+freq 220
+feedback 0.85
+mode 1
+gain 4
+preset Tuned Hat Shimmer
+freq 1760
+feedback 0.7
+mode 1
+gain 3
+preset Karplus Pluck A2
+freq 110
+feedback 0.97
+mode 1
+gain 4
+preset Tube Resonance
+freq 330
+feedback 0.6
+mode 1
+gain 3
+preset Robotic Buzz
+freq 100
+feedback 0.9
+mode 1
+gain 12
+preset Flanged Air
+freq 5000
+feedback 0.5
+mode 0
+gain 0
+preset Tuned E3 Drone
+freq 165
+feedback 0.9
+mode 1
+gain 6
+preset Low Body Comb
+freq 150
+feedback 0.35
+mode 0
+gain 0

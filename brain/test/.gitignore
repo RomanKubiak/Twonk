@@ -79,6 +79,9 @@ test_drumcell
 test_drum_cells
 drumcells/
 geonkickobj/
+tuner_test
+test_tuner
+sections_tu.o
 openrig_test
 test_openrig
 sections_or.o
@@ -88,3 +91,11 @@ sections_sh.o
 sher_dsp.o
 test_groove
 test_external
+resonator_test
+test_resonator
+sections_rs.o
+rings.a
+rings.o.d/
+comb_test
+test_comb
+sections_cb.o

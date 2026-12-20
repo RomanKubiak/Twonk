@@ -71,7 +71,7 @@ int main()
     {
         CellCatalog catalog;
         catalog.scan("cells");
-        CHECK(catalog.entries().size() == 17);
+        CHECK(catalog.entries().size() == 18);
         CHECK(catalog.find("spring") && catalog.find("spring")->category == "reverb");
         CHECK(catalog.find("plate") && catalog.find("plate")->category == "reverb" && catalog.find("plate")->params == 6);
         CHECK(catalog.find("ladder") && catalog.find("ladder")->category == "filter");
@@ -84,6 +84,8 @@ int main()
         CHECK(catalog.find("tresonator") && catalog.find("tresonator")->category == "filter" && catalog.find("tresonator")->params == 24 && catalog.find("tresonator")->meters == 5);
         CHECK(catalog.find("glitch") && catalog.find("glitch")->category == "glitch" && catalog.find("glitch")->params == 74 && catalog.find("glitch")->meters == 4);
         CHECK(catalog.find("openrig") && catalog.find("openrig")->category == "distortion" && catalog.find("openrig")->params == 19 && catalog.find("openrig")->meters == 2);
+        const CellCatalog::Entry* tn = catalog.find("tuner");
+        CHECK(tn && tn->error.empty() && tn->category == "tuner" && tn->params == 4 && tn->meters == 3);
         const CellCatalog::Entry* sh = catalog.find("sher");
         CHECK(sh && sh->error.empty() && sh->category == "filter" && sh->audioIn == 4 && sh->pairsIn == 2 && sh->params == 75 && sh->meters == 7);
         CHECK(catalog.find("bbd") && catalog.find("bbd")->category == "delay");

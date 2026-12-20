@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <functional>
 #include <map>
 #include <string>
 
@@ -453,6 +454,74 @@ int main(int, char** argv)
         if (!ui.error().empty()) std::printf("  %s\n", ui.error().c_str());
     }
 
+    // TUNER: what it hears as a note, whole or in pieces; the strings found and kept; the tunings
+    {
+        cellui::Sections tu;
+        CHECK(cellui::readSections("./tuner_test", tu, error));
+        CHECK(tu.json.empty() && tu.lua.find("function onDraw") != std::string::npos);
+        FakeHost host;
+        cell::Descriptor d{};
+        std::snprintf(d.name, sizeof d.name, "tuner");
+        d.instances = 1;
+        cell::addParam(d, "tuning", "TUNING", "TUNER", 0, 12, 1);
+        cell::addOption(d, "string", "STRING", "TUNER", {"AUTO", "1", "2", "3", "4", "5", "6", "7"}, 0);
+        cell::addParam(d, "a4", "A4", "TUNER", 415, 466, 440);
+        cell::addOption(d, "mute", "MUTE", "TUNER", {}, 0, cell::toggle);
+        for (const char* m : {"freq", "clarity", "in"}) cell::addMeter(d, m, cell::level);
+        enum { tuning, string, a4, mute };
+        host.values = {{tuning, 1.0f}, {string, 0.0f}, {a4, 440.0f}, {mute, 0.0f}};
+        host.meters = {{0, 0.0f}, {1, 0.0f}, {2, 0.0f}};
+        CellUi ui(d, tu, host, "tuner");
+        CHECK(ui.error().empty() && ui.luaPanel());
+        constexpr float w = 1600.0f, h = 480.0f;
+        // in tune once the needle has arrived: the note's fifteen slices glow
+        const auto good = [&](float hz) {
+            host.meters[0] = hz;
+            for (int i = 0; i < 40; ++i) ui.draw("", w, h, {});
+            int n = 0;
+            for (const CellUi::Command& c : ui.draw("", w, h, {})) n += c.kind == CellUi::Command::Kind::pixels && c.glow > 0.0f;
+            return n >= 15;
+        };
+        CHECK(!good(0.0f));
+        CHECK(good(82.41f) && !good(80.0f) && good(110.0f));     // the E, a flat one, the A found by itself
+        CHECK(!good(103.83f));                                   // a G sharp is no string here
+        host.values[tuning] = 0.0f;
+        CHECK(good(103.83f));                                    // ... but a note in CHROMATIC
+        host.values[tuning] = 11.0f;
+        CHECK(!good(30.87f));                                    // a low B: not on a bass's four strings, but on five
+        host.values[tuning] = 12.0f;
+        CHECK(good(30.87f));
+        host.values[tuning] = 1.0f, host.values[a4] = 432.0f;
+        CHECK(good(108.0f) && !good(110.0f));
+        host.values[a4] = 440.0f;
+        const auto tap = [&](float x, float y) {
+            CellUi::Pointer p;
+            p.inside = p.down = p.pressed = true, p.x = x, p.y = y;
+            ui.draw("", w, h, p);
+            ui.draw("", w, h, {});
+        };
+        const float pad = w / 7.0f, foot = h - 20.0f;
+        tap(pad * 1.5f, foot);                                   // the thickest is string 6: only that one now
+        CHECK(host.values[string] == 6.0f && !good(110.0f) && good(82.41f));
+        tap(pad * 1.5f, foot);                                   // again: let go
+        CHECK(host.values[string] == 0.0f);
+        tap(pad * 6.5f, foot);
+        CHECK(host.values[string] == 1.0f);
+        tap(pad * 0.5f, foot);                                   // AUTO
+        CHECK(host.values[string] == 0.0f);
+        tap(w * 0.96f, 20.0f);
+        CHECK(host.values[mute] == 1.0f);
+        for (int t = 0; t <= 12; ++t)                            // every tuning, also with a string it has not, at any size
+            for (float hz : {0.0f, 27.0f, 82.0f, 1400.0f}) {
+                host.values[tuning] = static_cast<float>(t), host.values[string] = 7.0f, host.meters[0] = hz;
+                CHECK(ui.draw("", w, h, {}).size() < 1500);
+                ui.draw("", 700.0f, 300.0f, {});
+                ui.draw("", 60.0f, 20.0f, {});
+            }
+        CHECK(ui.error().empty());
+        if (!ui.error().empty()) std::printf("  %s\n", ui.error().c_str());
+    }
+
     // OPENRIG: the arrows go through a box's presets, its switch, and the choice's keys
     {
         cellui::Sections orig;
@@ -567,6 +636,80 @@ int main(int, char** argv)
         host.values[ui.find("f1_reso")] = 9;
         press(623, 392), lift(), press(623, 392), lift();   // two taps: as a fresh one
         CHECK(get("f1_reso") == 5.0f && ui.error().empty());
+    }
+
+    // RESONATOR and COMB: drawn at every size, tapped and dragged all over, every value staying in its range
+    {
+        struct Panel {
+            const char* program;
+            std::function<void(cell::Descriptor&)> describe;
+        };
+        const Panel panels[] = {
+            {"./resonator_test",
+             [](cell::Descriptor& d) {
+                 for (const char* k : {"frequency", "structure", "brightness", "damping", "position"}) cell::addParam(d, k, k, "RESONATOR", 0, 1, 0.5f);
+                 cell::addOption(d, "model", "MODEL", "RESONATOR", {"MODAL", "SYMPATHETIC", "STRING", "FM", "SYMP. QUANT.", "STRING+VERB"}, 0);
+                 cell::addOption(d, "polyphony", "POLYPHONY", "RESONATOR", {"1", "2", "3", "4"}, 0, cell::radio);
+                 cell::addOption(d, "egg", "STRING SYNTH", "RESONATOR", {}, 0, cell::toggle);
+                 cell::addOption(d, "input", "IN", "IN", {"AUTO", "AUDIO", "EXCITER"}, 0, cell::radio);
+                 cell::addParam(d, "gain", "IN GAIN", "IN", -24, 12, 0);
+                 for (const char* k : {"stereo", "volume", "mix"}) cell::addParam(d, k, k, "OUT", 0, 1, 1);
+                 cell::addOption(d, "midi.pitch", "MIDI PITCH", "PLAY", {}, 0, cell::toggle);
+                 cell::addOption(d, "midi.strum", "MIDI STRUM", "PLAY", {}, 0, cell::toggle);
+                 cell::addOption(d, "every", "STRUM", "PLAY", {"OFF", "BAR", "1/2", "1/4", "1/8", "1/16"}, 0, cell::radio);
+                 cell::addOption(d, "strike", "STRIKE", "PLAY", {}, 0, cell::button);
+                 for (const char* m : {"in", "out", "strum", "patched", "pitch"}) cell::addMeter(d, m, cell::level);
+             }},
+            {"./comb_test",
+             [](cell::Descriptor& d) {
+                 cell::addParam(d, "freq", "FREQ", "COMB", 20, 20000, 500);
+                 cell::addParam(d, "feedback", "FEEDBACK", "COMB", 0, 0.99f, 0.5f);
+                 cell::addOption(d, "mode", "MODE", "COMB", {"FWD", "BACK"}, 0, cell::radio);
+                 cell::addParam(d, "gain", "GAIN", "COMB", -12, 12, 0);
+                 cell::addParam(d, "mix", "MIX", "OUT", 0, 1, 1);
+                 cell::addOption(d, "note", "NOTE", "COMB", {}, 0, cell::toggle);
+                 for (const char* m : {"in", "out"}) cell::addMeter(d, m, cell::level);
+             }},
+        };
+        for (const Panel& panel : panels) {
+            cellui::Sections s;
+            CHECK(cellui::readSections(panel.program, s, error));
+            CHECK(s.json.empty() && s.lua.find("function onDraw") != std::string::npos);
+            cell::Descriptor d{};
+            std::snprintf(d.name, sizeof d.name, "%s", panel.program + 2);
+            d.instances = 1;
+            panel.describe(d);
+            FakeHost host;
+            for (unsigned i = 0; i < d.paramCount; ++i) host.values[static_cast<int>(i)] = d.params[i].def;
+            for (unsigned i = 0; i < d.meterCount; ++i) host.meters[static_cast<int>(i)] = 0.0f;
+            CellUi ui(d, s, host, d.name);
+            CHECK(ui.error().empty() && ui.luaPanel());
+            const auto inRange = [&] {
+                for (unsigned i = 0; i < d.paramCount; ++i) {
+                    const float v = host.values[static_cast<int>(i)];
+                    if (!(v >= d.params[i].min - 1e-4f && v <= d.params[i].max + 1e-4f)) {
+                        std::printf("  %s %s = %g\n", d.name, d.params[i].id, static_cast<double>(v));
+                        return false;
+                    }
+                }
+                return true;
+            };
+            for (const auto& [w, h] : std::vector<std::pair<float, float>>{{1700, 640}, {700, 330}, {1200, 300}, {60, 20}}) {
+                for (float y = 5; y < h; y += h / 14)
+                    for (float x = 5; x < w; x += w / 23) {
+                        CellUi::Pointer p;
+                        p.inside = p.down = p.pressed = true, p.x = x, p.y = y;
+                        ui.draw("", w, h, p);
+                        p.pressed = false, p.x = x + w * 0.05f;   // and dragged a little
+                        ui.draw("", w, h, p);
+                        ui.draw("", w, h, {});
+                    }
+                host.meters[0] = 0.7f, host.meters[1] = 0.9f;
+                ui.draw("", w, h, {});
+            }
+            if (!ui.error().empty()) std::printf("  %s: %s\n", d.name, ui.error().c_str());
+            CHECK(ui.error().empty() && inRange() && host.sets > 20);
+        }
     }
 
     if (failures == 0)

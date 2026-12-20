@@ -2239,14 +2239,14 @@ void MixerView::drawInsertList(const std::string& owner, ImVec2 pos, ImVec2 size
     const int shown = visibleInserts(owner);
     const widgets::ScrollStyle scroll;
     // an ALIENATOR's or a GRAINS' row is as tall as the list shows (up to a size its panel reads well at);
-    // an OPENRIG's, its three boxes, a little taller; a T-RESONATOR's, with its 24 controls, a SHER's and a
+    // an OPENRIG's, its three boxes, and a TUNER's a little taller; a T-RESONATOR's, with its 24 controls, a SHER's and a
     // GLITCH's, its pattern and pads, taller still, and the list scrolls where they do not fit
     const auto heightOf = [&](int i) {
         const Parameter* type = params.find(owner + ".fx" + std::to_string(i + 1) + ".type");
         if (type && type->intValue() == fx::external) return std::max(rowH, Theme::px(250.0f));
-        if (type && type->intValue() == fx::glitch) return std::clamp(size.y - Theme::px(8.0f), Theme::px(360.0f), Theme::px(680.0f));
+        if (type && (type->intValue() == fx::glitch || type->intValue() == fx::resonator)) return std::clamp(size.y - Theme::px(8.0f), Theme::px(360.0f), Theme::px(680.0f));
         if (type && (type->intValue() == fx::tresonator || type->intValue() == fx::sher)) return std::clamp(size.y - Theme::px(8.0f), Theme::px(360.0f), Theme::px(760.0f));
-        if (type && type->intValue() == fx::openrig) return std::clamp(size.y - Theme::px(8.0f), Theme::px(340.0f), Theme::px(480.0f));
+        if (type && (type->intValue() == fx::openrig || type->intValue() == fx::tuner || type->intValue() == fx::comb)) return std::clamp(size.y - Theme::px(8.0f), Theme::px(340.0f), Theme::px(480.0f));
         return type && (type->intValue() == fx::alienator || type->intValue() == fx::grains) ? std::max(rowH, std::min(size.y - Theme::px(8.0f), Theme::px(400.0f))) : rowH;
     };
     float all = Theme::px(6.0f) - gap;

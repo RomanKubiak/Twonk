@@ -1,0 +1,75 @@
+# RESONATOR's presets, made here (the plugin has none): "preset NAME", then "id value"; a value not
+# named is its default. MODEL: 0 MODAL, 1 SYMPATHETIC, 2 STRING, 3 FM, 4 SYMP QUANT, 5 STRING+VERB;
+# with egg 1 the string synth's FORMANT, CHORUS, REVERB, FORMANT 2, ENSEMBLE, REVERB 2. polyphony 0..3
+# is 1..4 voices; input 0 AUTO, 1 AUDIO, 2 EXCITER; every 0 OFF, 1 BAR, 2 1/2, 3 1/4, 4 1/8, 5 1/16.
+preset Init
+preset Modal Bell
+model 0
+structure 0.72
+brightness 0.7
+damping 0.72
+position 0.3
+preset Glass Marimba
+model 0
+structure 0.27
+brightness 0.45
+damping 0.45
+position 0.2
+preset Sympathetic Sitar
+model 1
+structure 0.55
+brightness 0.62
+damping 0.8
+position 0.5
+preset Plucked String
+model 2
+structure 0.22
+brightness 0.5
+damping 0.5
+position 0.15
+preset Metal String
+model 2
+structure 0.9
+brightness 0.8
+damping 0.6
+position 0.35
+preset FM Chime
+model 3
+structure 0.5
+brightness 0.7
+damping 0.62
+preset Chord Pad
+model 4
+structure 0.4
+brightness 0.5
+damping 0.9
+polyphony 3
+mix 0.7
+preset String Verb Wash
+model 5
+brightness 0.4
+damping 0.85
+mix 0.6
+preset Formant Synth
+egg 1
+model 0
+structure 0.5
+brightness 0.6
+preset Ensemble Strings
+egg 1
+model 4
+damping 0.8
+preset Beat Pluck 1/8
+model 2
+input 2
+every 4
+brightness 0.6
+damping 0.45
+position 0.25
+preset Bar Gong
+model 0
+structure 0.85
+brightness 0.5
+damping 0.9
+input 2
+every 1

@@ -1,0 +1,6 @@
+stevelittlefish/unracked-vst 66ba703a7d4f44d1670ea6ca37e1d26e44e8b149 (2026-12-10)
+  plugins/resonator/resonator.cpp, resonator_params.h, docs/resonator.md: kept for reference, not built
+  src/mb_*.{h,cpp}, third_party/eurorack/mb_shim.h -> mb/                           GPL-3.0-or-later
+  third_party/eurorack/rings/{dsp,resources.*}  -> rings/  (eurorack f4cfa76)        MIT
+  third_party/eurorack/stmlib/{dsp,utils,stmlib.h,LICENSE} -> stmlib/ (stmlib e3bd7c9) MIT
+Unchanged.

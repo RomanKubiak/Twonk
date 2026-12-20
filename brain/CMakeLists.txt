@@ -303,12 +303,12 @@ target_include_directories(cell_runtime PUBLIC ${CMAKE_SOURCE_DIR}/cells/runtime
 target_compile_options(cell_runtime PRIVATE -Wall -Wextra)
 target_link_libraries(cell_runtime PUBLIC Threads::Threads)
 
-# twonk_cell(<name> SOURCES ... [UI <panel.json>] [LUA <panel.lua> [LUA_DATA <tables.lua>]]): a cell program in cells/,
+# twonk_cell(<name> SOURCES ... [UI <panel.json>] [LUA <panel.lua> [LUA_DATA <tables.lua>]] [PRESETS <presets.txt>]): a cell program in cells/,
 # its panel files carried in sections of its own (.twonk.ui, .twonk.lua; cells/runtime/Sections.S)
 # that the core reads from the file. Either may be left out, or both (scripture/brain/cells.md).
 # LUA_DATA goes in front of the Lua, in one chunk with it.
 function(twonk_cell name)
-    cmake_parse_arguments(CELL "" "UI;LUA;LUA_DATA" "SOURCES" ${ARGN})
+    cmake_parse_arguments(CELL "" "UI;LUA;LUA_DATA;PRESETS" "SOURCES" ${ARGN})
     set(sections ${CMAKE_SOURCE_DIR}/cells/runtime/Sections.S)
     add_executable(${name} ${CELL_SOURCES} ${sections})
     target_link_libraries(${name} PRIVATE cell_runtime)
@@ -324,6 +324,11 @@ function(twonk_cell name)
         get_filename_component(CELL_LUA ${CELL_LUA} ABSOLUTE)
         target_compile_definitions(${name} PRIVATE CELL_UI_LUA="${CELL_LUA}")
         list(APPEND embedded ${CELL_LUA})
+    endif()
+    if(CELL_PRESETS)
+        get_filename_component(CELL_PRESETS ${CELL_PRESETS} ABSOLUTE)
+        target_compile_definitions(${name} PRIVATE CELL_PRESETS="${CELL_PRESETS}")
+        list(APPEND embedded ${CELL_PRESETS})
     endif()
     if(CELL_LUA_DATA)
         get_filename_component(CELL_LUA_DATA ${CELL_LUA_DATA} ABSOLUTE)
@@ -405,6 +410,27 @@ twonk_cell(glitch SOURCES cells/glitch/main.cpp cells/glitch/Glitcher.cpp cells/
            cells/spring/Spring.cpp cells/drop/DropShifter.cpp src/ToneBender.cpp ${ODYSSEY_INCLUDE}/../src/Drive.cpp LUA cells/glitch/panel.lua)
 target_include_directories(glitch PRIVATE ${CMAKE_SOURCE_DIR}/cells/glitch ${CMAKE_SOURCE_DIR}/cells/alienator ${CMAKE_SOURCE_DIR}/cells/bbd
                            ${CMAKE_SOURCE_DIR}/cells/spring ${CMAKE_SOURCE_DIR}/cells/drop ${ODYSSEY_INCLUDE})
+
+# TUNER: a guitar and bass tuner, its panel in GLITCH's pixels
+twonk_cell(tuner SOURCES cells/tuner/main.cpp cells/tuner/Detector.cpp LUA cells/tuner/panel.lua)
+target_include_directories(tuner PRIVATE ${CMAKE_SOURCE_DIR}/cells/tuner)
+
+# RESONATOR: Mutable Instruments Rings (MIT) as stevelittlefish/unracked-vst's Resonator plays it,
+# GPL-3.0-or-later like OPENRIG, so nothing of it goes near the twonk target (cells/resonator/README.md).
+# Rings' own code is built as upstream builds it: TEST (stmlib's portable code), its printfs shimmed out.
+set(RINGS ${CMAKE_SOURCE_DIR}/cells/resonator/upstream)
+set(RINGS_SOURCES ${RINGS}/rings/dsp/fm_voice.cc ${RINGS}/rings/dsp/part.cc ${RINGS}/rings/dsp/resonator.cc ${RINGS}/rings/dsp/string.cc
+    ${RINGS}/rings/dsp/string_synth_part.cc ${RINGS}/rings/resources.cc ${RINGS}/stmlib/dsp/units.cc ${RINGS}/stmlib/dsp/atan.cc
+    ${RINGS}/stmlib/utils/random.cc)
+twonk_cell(resonator SOURCES cells/resonator/main.cpp ${RINGS_SOURCES} ${RINGS}/mb/mb_resample.cpp LUA cells/resonator/panel.lua PRESETS cells/resonator/presets.txt)
+target_include_directories(resonator SYSTEM PRIVATE ${RINGS} ${RINGS}/mb)
+target_compile_definitions(resonator PRIVATE TEST)
+target_compile_options(resonator PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-include ${RINGS}/mb/mb_shim.h>)
+set_source_files_properties(${RINGS_SOURCES} ${RINGS}/mb/mb_resample.cpp PROPERTIES COMPILE_OPTIONS "-w")
+
+# COMB: NULL JSFX's comb filter (MIT), its engine unchanged under cells/comb/upstream
+twonk_cell(comb SOURCES cells/comb/main.cpp LUA cells/comb/panel.lua PRESETS cells/comb/presets.txt)
+target_include_directories(comb PRIVATE ${CMAKE_SOURCE_DIR}/cells/comb/upstream)
 
 # OPENRIG: the three distortion pedals of Siryu6/openrig-fx, ported from its Rust. GPL-3.0-or-later,
 # so as with GEONKICK nothing of it goes near the twonk target (cells/openrig/README.md).

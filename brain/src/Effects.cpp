@@ -53,6 +53,9 @@ const std::array<TypeInfo, typeCount>& types()
         t[openrig].name = "OPENRIG";
         t[sher].name = "SHER";
         t[external].name = "EXTERNAL";
+        t[tuner].name = "TUNER";
+        t[resonator].name = "RESONATOR";
+        t[comb].name = "COMB";
         return t;
     }();
     return list;

@@ -24,7 +24,7 @@ constexpr int cellParams = 64;     ///< Values of a cell the mod matrix reaches,
 constexpr int paramsPerSlot = 6;   ///< Values a channel strip stage has (the EQ's and the compressor's six).
 
 /// @brief The effect types. Stored in sessions by number, so new ones go at the end.
-enum Type : int { none, ladder, eq, comp, drive, reverb, stardust, vacmod, bbd, tube2k2m, spring, alienator, drop, grains, tresonator, glitch, openrig, sher, external, typeCount };
+enum Type : int { none, ladder, eq, comp, drive, reverb, stardust, vacmod, bbd, tube2k2m, spring, alienator, drop, grains, tresonator, glitch, openrig, sher, external, tuner, resonator, comb, typeCount };
 
 /// @brief Whether @p type, as an insert, runs as a cell (every type but none and external does).
 bool isCell(int type);
