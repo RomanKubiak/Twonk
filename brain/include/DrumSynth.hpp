@@ -35,6 +35,7 @@ public:
     static constexpr int voiceCount = 16; ///< One voice per drum synth track.
     static constexpr int geonkickControls = 172;   ///< GEONKICK's controls (cells/geonkick, Geonkick::controlCount)
     static constexpr int weirdDrumsControls = 16;  ///< WEIRDDRUMS' (cells/weirddrums, WeirdDrums::controlCount)
+    static constexpr int bellControls = 6;         ///< BELL's (cells/nijimonbell, NijimonBell::controlCount)
 
     /// @brief The sound parameters of a voice.
     enum Param : int {
@@ -66,6 +67,13 @@ public:
         // WEIRDDRUMS: the same
         wdFirst,
         wdLast = wdFirst + weirdDrumsControls - 1,
+        // BELL: Nijimon Bell's five knobs, then TUNE
+        nbBite,
+        nbDecay,
+        nbTone,
+        nbDrive,
+        nbGain,
+        nbTune,
         paramCount,
     };
 
@@ -83,7 +91,7 @@ public:
     };
 
     /// @brief The models a voice can be made with (values of @ref model).
-    enum Model : int { modelAttack, modelBlast, modelGeonkick, modelWeirdDrums, modelCount };
+    enum Model : int { modelAttack, modelBlast, modelGeonkick, modelWeirdDrums, modelBell, modelCount };
 
     /// @brief What a parameter is: enough to register it and to show it.
     struct ParamInfo {

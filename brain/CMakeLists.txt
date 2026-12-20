@@ -110,6 +110,7 @@ add_executable(twonk
     src/DrumPresets.cpp
     src/DrumSynthView.cpp
     src/DrumModelPanels.cpp
+    src/BellPanel.cpp
     src/Effects.cpp
     src/Equalizer.cpp
     src/Compressor.cpp
@@ -403,6 +404,10 @@ set_source_files_properties(${GEONKICK_DSP} PROPERTIES COMPILE_OPTIONS "-w;-O2")
 # none of it is vendored: cells/weirddrums is ours, written against the same signal path.
 twonk_cell(weirddrums SOURCES cells/weirddrums/main.cpp cells/weirddrums/WeirdDrums.cpp)
 target_include_directories(weirddrums PRIVATE ${CMAKE_SOURCE_DIR}/cells/weirddrums)
+# BELL: hergezod/Nijimon-Bell's 808 cowbell (MIT), its engine vendored unchanged in cells/nijimonbell/upstream
+twonk_cell(nijimonbell SOURCES cells/nijimonbell/main.cpp cells/nijimonbell/NijimonBell.cpp
+           cells/nijimonbell/upstream/dsp/CowbellEngine.cpp cells/nijimonbell/upstream/dsp/CowbellVoice.cpp)
+target_include_directories(nijimonbell PRIVATE ${CMAKE_SOURCE_DIR}/cells/nijimonbell ${CMAKE_SOURCE_DIR}/cells/nijimonbell/upstream)
 twonk_cell(grains SOURCES cells/grains/main.cpp cells/grains/Granulator.cpp)
 target_include_directories(grains PRIVATE ${CMAKE_SOURCE_DIR}/cells/grains)
 twonk_cell(tresonator SOURCES cells/tresonator/main.cpp cells/tresonator/Resonator.cpp LUA cells/tresonator/panel.lua)

@@ -24,7 +24,7 @@ using Info = DrumSynth::ParamInfo;
 using Curve = DrumSynth::Curve;
 using Display = RackDrum::Display;
 
-const std::vector<std::string> models{"ATTACK", "BLAST", "GEONKICK", "WEIRD"};
+const std::vector<std::string> models{"ATTACK", "BLAST", "GEONKICK", "WEIRD", "BELL"};
 const std::vector<std::string> blastInstruments{"BD", "SD", "TOM", "HAT", "CYM"};
 const std::vector<std::string> oplWaves{"SINE", "HALF", "ABS", "QUART", "ALT", "CAMEL", "SQR", "LSAW"};
 /// The OPL MULT register's sixteen values, the repeats included: the chip has them.
@@ -307,6 +307,13 @@ const std::vector<Info>& paramTable()
     };
     geonkickRows(table);
     weirdDrumsRows(table);
+    // BELL: Nijimon Bell's knobs at its first preset (MIDNIGHT FART), and TUNE in semitones from its C4
+    table.push_back(plainReal("nb.bite", "BITE", 0.32f));
+    table.push_back(plainReal("nb.decay", "DECAY", 0.24f));
+    table.push_back(plainReal("nb.tone", "TONE", 0.34f));
+    table.push_back(plainReal("nb.drive", "DRIVE", 0.38f));
+    table.push_back(plainReal("nb.gain", "GAIN", 0.76f));
+    table.push_back(Info{"nb.tune", "TUNE", ParamKind::integer, -24.0f, 24.0f, 0.0f, Curve::plain, 0.0f, 0.0f, {}});
     if (static_cast<int>(table.size()) != DrumSynth::paramCount) {   // a row missing or extra: every index after it is wrong
         std::fprintf(stderr, "DrumSynth: %zu parameter rows for %d parameters\n", table.size(), static_cast<int>(DrumSynth::paramCount));
         std::abort();
@@ -341,19 +348,19 @@ float physicalValue(const Info& info, float value)
 
 const char* DrumSynth::cellProgram(int model)
 {
-    static const char* const programs[modelCount] = {"rackattack", "blast", "geonkick", "weirddrums"};
+    static const char* const programs[modelCount] = {"rackattack", "blast", "geonkick", "weirddrums", "nijimonbell"};
     return programs[std::clamp(model, 0, modelCount - 1)];
 }
 
 int DrumSynth::firstParam(int model)
 {
-    static const int first[modelCount] = {raO1Shape, bbInstrument, gkFirst, wdFirst};
+    static const int first[modelCount] = {raO1Shape, bbInstrument, gkFirst, wdFirst, nbBite};
     return first[std::clamp(model, 0, modelCount - 1)];
 }
 
 int DrumSynth::controlCount(int model)
 {
-    static const int count[modelCount] = {raTranspose - raO1Shape + 1, bbWiggle - bbInstrument + 1, geonkickControls, weirdDrumsControls};
+    static const int count[modelCount] = {raTranspose - raO1Shape + 1, bbWiggle - bbInstrument + 1, geonkickControls, weirdDrumsControls, bellControls};
     return count[std::clamp(model, 0, modelCount - 1)];
 }
 

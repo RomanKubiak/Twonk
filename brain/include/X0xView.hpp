@@ -53,6 +53,8 @@ public:
     void setDrumPage(int page) { drums.setPage(page); }
     /// @brief What plays a drum synth track once, for its preset picker (DrumSynthView::setAudition).
     void setAudition(std::function<void(int track)> play) { drums.setAudition(std::move(play)); }
+    /// @brief A track's level, for the drum panels' meters (DrumSynthView::setLevels).
+    void setLevels(DrumSynthView::Levels read) { drums.setLevels(std::move(read)); }
     /// @brief Set what SAVE AS PACK calls (the App: it knows where the user's packs go).
     void setSavePack(SavePack save) { savePack = std::move(save); }
 

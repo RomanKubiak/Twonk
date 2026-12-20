@@ -198,9 +198,13 @@ drumcells/weirddrums: ../cells/weirddrums/main.cpp ../cells/weirddrums/WeirdDrum
 drumcells/geonkick: ../cells/geonkick/main.cpp ../cells/geonkick/Geonkick.cpp ../cells/geonkick/Geonkick.hpp geonkick.a $(DRUM_CELL_DEPS)
 	mkdir -p drumcells
 	$(PROGRAM) $(CXXFLAGS) $(INC) $(GEONKICK_INC) -I../cells/runtime -o $@ $< ../cells/geonkick/Geonkick.cpp ../cells/runtime/Cell.cpp sections_empty.o geonkick.a -lpthread -lm
+NB = ../cells/nijimonbell
+drumcells/nijimonbell: $(NB)/main.cpp $(NB)/NijimonBell.cpp $(NB)/NijimonBell.hpp $(wildcard $(NB)/upstream/dsp/*) $(DRUM_CELL_DEPS)
+	mkdir -p drumcells
+	$(PROGRAM) $(CXXFLAGS) $(INC) -I../cells/runtime -I$(NB) -I$(NB)/upstream -o $@ $< $(NB)/NijimonBell.cpp $(NB)/upstream/dsp/CowbellEngine.cpp $(NB)/upstream/dsp/CowbellVoice.cpp ../cells/runtime/Cell.cpp sections_empty.o -lpthread
 DRUMS_SRC = ../src/DrumSynth.cpp ../src/DrumParams.cpp ../src/DrumPresets.cpp ../src/RackDrum.cpp ../src/BlastDrum.cpp ../src/SynthCell.cpp ../src/CellHost.cpp $(SYNTH_UNITS) ../src/ChannelMixer.cpp ../src/ExternalLoop.cpp ../src/Effects.cpp ../src/Equalizer.cpp ../src/Compressor.cpp ../src/LevelMeter.cpp
-test_drum_cells: test_drum_cells.cpp $(DRUMS_SRC) ../include/DrumSynth.hpp ../include/SynthCell.hpp chipemu.a drumcells/rackattack drumcells/blast drumcells/weirddrums drumcells/geonkick
-	$(PROGRAM) $(CXXFLAGS) $(INC) $(CHIP_INC) -o $@ test_drum_cells.cpp $(DRUMS_SRC) chipemu.a -lpthread
+test_drum_cells: test_drum_cells.cpp $(DRUMS_SRC) ../include/DrumSynth.hpp ../include/SynthCell.hpp chipemu.a drumcells/rackattack drumcells/blast drumcells/weirddrums drumcells/geonkick drumcells/nijimonbell
+	$(PROGRAM) $(CXXFLAGS) $(INC) $(CHIP_INC) -I$(NB)/upstream -o $@ test_drum_cells.cpp $(DRUMS_SRC) $(NB)/upstream/dsp/CowbellEngine.cpp $(NB)/upstream/dsp/CowbellVoice.cpp chipemu.a -lpthread
 
 test_cell: test_cell.cpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp stardust_lpd_test
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -I../cells/stardust_lpd -o $@ test_cell.cpp ../src/CellHost.cpp -lpthread

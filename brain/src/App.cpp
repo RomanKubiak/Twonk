@@ -378,6 +378,13 @@ bool App::init()
     };
     x0xView.setAudition(audition);
     stripDrums.setAudition(audition);
+    const auto levels = [this](int track, bool& clipped) {
+        const LevelMeter::Reading r = engine.trackLevels(track);
+        clipped = std::max(r.peak[0], r.peak[1]) >= 0.98f;
+        return r.peak;
+    };
+    x0xView.setLevels(levels);
+    stripDrums.setLevels(levels);
     {
         // the machines' ROMs: roms/ next to the binary (deployed), or the repo's food/roms
         const std::filesystem::path base(packsBase ? packsBase : "./");

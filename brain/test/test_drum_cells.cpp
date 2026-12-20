@@ -6,6 +6,7 @@
 #include "DrumModels.hpp"
 #include "DrumPresets.hpp"
 #include "DrumSynth.hpp"
+#include "dsp/CowbellEngine.h"
 #include "RackDrum.hpp"
 #include "SynthCell.hpp"
 
@@ -175,10 +176,10 @@ int main()
         ck("blast", "sounding from it", peak(left, frames + hitFrame, left.size()) > 0.0f);
         ck("blast", "sample for sample the core's own", worst < 1e-6f);
     }
-    // --- GEONKICK and WEIRDDRUMS, at their defaults ---
-    for (int model : {DrumSynth::modelGeonkick, DrumSynth::modelWeirdDrums}) {
-        const char* who = model == DrumSynth::modelGeonkick ? "geonkick" : "weirddrums";
-        const int voice = model == DrumSynth::modelGeonkick ? 2 : 3;
+    // --- GEONKICK, WEIRDDRUMS and BELL, at their defaults ---
+    for (int model : {DrumSynth::modelGeonkick, DrumSynth::modelWeirdDrums, DrumSynth::modelBell}) {
+        const char* who = model == DrumSynth::modelGeonkick ? "geonkick" : model == DrumSynth::modelBell ? "bell" : "weirddrums";
+        const int voice = model == DrumSynth::modelGeonkick ? 2 : model == DrumSynth::modelBell ? 4 : 3;
         for (int p = 0; p < DrumSynth::paramCount; ++p) d.setParam(voice, p, DrumSynth::info(p).def);
         d.setParam(voice, DrumSynth::model, static_cast<float>(model));
         d.setVoiceActive(voice, true);
@@ -243,5 +244,49 @@ int main()
     ck("blast", "stops once its track is out of use", waitFor(d, 0, DrumSynth::modelBlast, false));
 
     std::printf(failures == 0 ? "test_drum_cells: all passed\n" : "test_drum_cells: %d failed\n", failures);
+    // --- BELL's presets: the cell, through the core, is Nijimon Bell's engine alone, sample for sample ---
+    {
+        const int voice = 4;
+        d.setParam(voice, DrumSynth::model, static_cast<float>(DrumSynth::modelBell));
+        d.setVoiceActive(voice, true);
+        ck("bell", "the cell comes up again", waitFor(d, voice, DrumSynth::modelBell, true));
+        int compared = 0;
+        for (int i = 0; i < DrumPresets::count(); ++i) {
+            const DrumPreset& p = DrumPresets::at(i);
+            if (static_cast<int>(p.values[DrumSynth::model] + 0.5f) != DrumSynth::modelBell) continue;
+            load(d, voice, i);
+            std::vector<float> left, right;
+            {   // the last one rings out first (a hit can last 0.55 s)
+                std::vector<float> out(frames * 2);
+                for (unsigned b = 0; b < 140; ++b) {
+                    d.begin(frames, at(b));
+                    d.end(out.data(), frames, 2, CellHost::nowNs() + 1000000000);
+                }
+            }
+            play(d, voice, blocks, left, right);
+            nb::CowbellEngine engine;
+            engine.prepare(rate);
+            nb::ParameterValues v;
+            v.bite = p.values[DrumSynth::nbBite];
+            v.decay = p.values[DrumSynth::nbDecay];
+            v.tone = p.values[DrumSynth::nbTone];
+            v.drive = p.values[DrumSynth::nbDrive];
+            v.gain = p.values[DrumSynth::nbGain];
+            engine.setParameters(v);
+            std::vector<float> l(left.size()), r(left.size());
+            const std::size_t at = frames + hitFrame;
+            engine.render(l.data(), r.data(), static_cast<int>(at));
+            engine.noteOn(60 + static_cast<int>(std::lround(p.values[DrumSynth::nbTune])), 1.0f);
+            engine.render(l.data() + at, r.data() + at, static_cast<int>(l.size() - at));
+            float worst = 0.0f;
+            for (std::size_t f = 0; f < l.size(); ++f) worst = std::max({worst, std::fabs(l[f] - left[f]), std::fabs(r[f] - right[f])});
+            std::printf("           %s: peak %.3f, largest difference %g\n", p.name.c_str(), static_cast<double>(peak(left, 0, left.size())),
+                        static_cast<double>(worst));
+            ck("bell", "sample for sample Nijimon Bell's own", worst == 0.0f && peak(left, at, left.size()) > 0.05f);
+            ++compared;
+        }
+        ck("bell", "its ten presets", compared == 10);
+        d.setVoiceActive(voice, false);
+    }
     return failures == 0 ? 0 : 1;
 }

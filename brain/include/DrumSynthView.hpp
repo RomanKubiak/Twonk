@@ -1,6 +1,8 @@
 #pragma once
 
 #include <functional>
+#include <map>
+#include <array>
 
 #include "SequencerView.hpp"
 
@@ -28,6 +30,10 @@ public:
     void setPage(int page);
     /// @brief What plays track @p track once, to hear a preset as it is picked (the App's engine).
     void setAudition(std::function<void(int track)> play) { audition = std::move(play); }
+    /// @brief Track @p track's level now (left, right peaks) and whether it clips, for the BELL's
+    ///        meter and its picture's strike (the App's engine).
+    using Levels = std::function<std::array<float, 2>(int track, bool& clipped)>;
+    void setLevels(Levels read) { levels = std::move(read); }
 
 protected:
     TrackNames trackNames(int index) const override;
@@ -83,6 +89,17 @@ private:
     void geonkickLayers(int index, ImVec2 pos, ImVec2 size);
     /// @brief WEIRDDRUMS' panel, all on one screen: oscillator, pitch, LFO, noise, output.
     void drawWeirdPanel(int index, ImVec2 pos, ImVec2 size);
+    /// @brief BELL's panel (BellPanel.cpp): Nijimon Bell's editor in the glitch style.
+    void drawBellPanel(int index, ImVec2 pos, ImVec2 size);
+    /// @brief What the BELL panel keeps of a track between frames.
+    struct BellState {
+        float last = 0.0f;         ///< the level last frame
+        float struck = -10.0f;     ///< when it last jumped (a hit): the picture tears
+        float smoke = 0.0f;        ///< the burnout, 1 on a hit, dying away
+        float clipUntil = 0.0f;    ///< CLIP stays lit until then
+    };
+    std::map<int, BellState> bellStates;
+    Levels levels;   ///< see setLevels
     /// @brief A section of a model panel: what it holds, in the colour that marks it.
     struct Section {
         const char* title;

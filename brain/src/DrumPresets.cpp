@@ -97,6 +97,17 @@ DrumPreset geonkick(const char* name, const char* shortName, std::uint32_t color
     return preset;
 }
 
+/// @brief A BELL preset: Nijimon Bell's five knobs (0..1), TUNE in semitones, filed under @p group.
+DrumPreset bell(const char* name, const char* shortName, float bite, float decay, float tone, float drive, float gain,
+                float tune = 0.0f, const char* group = "NIJIMON BELL")
+{
+    DrumPreset preset = make(name, shortName, 0xC23BE0u, {{S::nbBite, bite}, {S::nbDecay, decay}, {S::nbTone, tone},
+                                                         {S::nbDrive, drive}, {S::nbGain, gain}, {S::nbTune, tune}});
+    preset.values[static_cast<std::size_t>(S::model)] = static_cast<float>(S::modelBell);
+    preset.group = group;
+    return preset;
+}
+
 /// @brief GEONKICK control @p c (cells/geonkick's number) as a row.
 constexpr int gk(int c) { return S::gkFirst + c; }
 
@@ -146,6 +157,17 @@ const std::vector<DrumPreset>& table()
 #include "BlastKits.inc"  // the Blast Beats factory kits, one preset per voice
 #include "RackKits.inc"   // the RackAttack factory programs, one preset per sound
 #include "GeonkickKits.inc"   // geonkick's factory preset packs, one preset per instrument
+        // BELL: Nijimon Bell's own five (its State.h), and a few tunings of them
+        bell("MIDNIGHT FART", "MF", 0.32f, 0.24f, 0.34f, 0.38f, 0.76f),
+        bell("CARPET SALE", "CS", 0.42f, 0.42f, 0.69f, 0.42f, 0.69f),
+        bell("PIGEON JACUZZI", "PJ", 0.34f, 0.75f, 0.22f, 0.48f, 0.75f),
+        bell("TACO DRIFT", "TD", 0.61f, 0.84f, 0.37f, 0.65f, 0.72f),
+        bell("SMOKE VOMIT", "SV", 0.88f, 0.92f, 0.52f, 0.82f, 0.69f),
+        bell("808 BELL LOW", "BL", 0.32f, 0.40f, 0.30f, 0.30f, 0.76f, -5.0f, "TUNED"),
+        bell("808 BELL HIGH", "BH", 0.40f, 0.30f, 0.45f, 0.35f, 0.72f, 7.0f, "TUNED"),
+        bell("AGOGO TICK", "AT", 0.70f, 0.08f, 0.70f, 0.20f, 0.70f, 12.0f, "TUNED"),
+        bell("COWBASS", "CB", 0.25f, 1.00f, 0.15f, 0.70f, 0.74f, -24.0f, "TUNED"),
+        bell("PARKING LOT CLANG", "PL", 0.95f, 0.60f, 0.80f, 1.00f, 0.90f, -2.0f, "TUNED"),
     };
     return presets;
 }

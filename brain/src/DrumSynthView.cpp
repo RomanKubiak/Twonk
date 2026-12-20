@@ -23,10 +23,12 @@ constexpr const char* attackPages[] = {"TRACK", "OSC", "MIX", "FILTER", "ENV", "
 constexpr const char* blastPages[] = {"TRACK", "VOICE", "MOD", "FX"};
 constexpr const char* geonkickPages[] = {"TRACK", "MAIN", "OSC 1", "OSC 2", "OSC 3"};
 constexpr const char* weirdPages[] = {"TRACK", "SOUND"};
+constexpr const char* bellPages[] = {"TRACK", "BELL"};
 constexpr int attackPageCount = sizeof attackPages / sizeof attackPages[0];
 constexpr int blastPageCount = sizeof blastPages / sizeof blastPages[0];
 constexpr int geonkickPageCount = sizeof geonkickPages / sizeof geonkickPages[0];
 constexpr int weirdPageCount = sizeof weirdPages / sizeof weirdPages[0];
+constexpr int bellPageCount = sizeof bellPages / sizeof bellPages[0];
 constexpr int maxPages = attackPageCount > blastPageCount ? attackPageCount : blastPageCount;
 
 // the ATTACK controls, by section, in the RackAttack's order
@@ -69,6 +71,7 @@ int DrumSynthView::pageCount(int index) const
     case S::modelBlast: return blastPageCount;
     case S::modelGeonkick: return geonkickPageCount;
     case S::modelWeirdDrums: return weirdPageCount;
+    case S::modelBell: return bellPageCount;
     default: return attackPageCount;
     }
 }
@@ -267,6 +270,7 @@ void DrumSynthView::drawProperties(int index, ImVec2 pos, ImVec2 size)
         const char* const* names = model(index) == S::modelBlast      ? blastPages
                                  : model(index) == S::modelGeonkick   ? geonkickPages
                                  : model(index) == S::modelWeirdDrums ? weirdPages
+                                 : model(index) == S::modelBell       ? bellPages
                                                                       : attackPages;
         if (widgets::button("drumpage", i == pages - 1 ? "GROOVE" : names[i], ImVec2(tabW, tabH), page == i))
             page = i;
@@ -291,6 +295,10 @@ void DrumSynthView::drawProperties(int index, ImVec2 pos, ImVec2 size)
     }
     if (model(index) == S::modelWeirdDrums && page > 0) {
         drawWeirdPanel(index, contentPos, contentSize);
+        return;
+    }
+    if (model(index) == S::modelBell && page > 0) {
+        drawBellPanel(index, contentPos, contentSize);
         return;
     }
     if (blast(index) && page > 0) {
@@ -470,6 +478,10 @@ void DrumSynthView::drawAll(int index, ImVec2 pos, ImVec2 size)
     }
     if (model(index) == S::modelWeirdDrums) {
         drawWeirdPanel(index, ImVec2(pos.x, top), ImVec2(size.x, pos.y + size.y - top));
+        return;
+    }
+    if (model(index) == S::modelBell) {
+        drawBellPanel(index, ImVec2(pos.x, top), ImVec2(size.x, pos.y + size.y - top));
         return;
     }
     const float boxH = (pos.y + size.y - top - gap) * 0.5f;
