@@ -184,6 +184,50 @@ is one implementation of it and not two.
 - **Small letters do not glow.** The glow is only drawn from four-pixel dots up, and never wider
   than 0.4 of one, so the smallest text stays sharp; labels wrap rather than run under buttons.
 
+## android/ — the session on a phone
+
+A JUCE app for Android, built for the realme phone on the bench (Android 16, arm64). For now it
+is bare: SERVER, PORT, USER and PASSWORD, CONNECT, and a log. It uses the same `telepathy::Client`
+as the plugin, and logs the state changes, the server's reason when a login fails, the peers, the
+clock (round trip and offset every 5 s), the tempo and the loops. Sound comes next.
+
+The log goes to three places at once: the screen, logcat under the tag `Telepathy`, and a file,
+`telepathy.log` in the app's data folder (started again past 512 KB):
+
+```
+adb logcat -s Telepathy
+adb shell run-as org.twonk.telepathy cat Telepathy/telepathy.log
+```
+
+The server, port and user are kept between runs. The password is not kept at all yet; it will go
+into the Android keystore, and never into a file as it is.
+
+```
+powershell -ExecutionPolicy Bypass -File telepathy\android\build.ps1 -Run -Log
+```
+
+The script writes a Projucer project (`Telepathy.jucer`) into
+`%USERPROFILE%\Twonk-build\telepathy-android`, with every source referred to where it is in the
+repository. Projucer makes the Gradle project from that, and Gradle builds the APK there and not on
+the share. `adb install -r` puts it on the phone, `-Run` starts it, and `-Log` follows the log. Use
+`-NoInstall` to build only. JUCE's CMake has no Android support, which is why Projucer is used.
+
+What it needs on Windows, and where it is here:
+
+| | |
+|---|---|
+| JDK 17 (Gradle's) | `C:\Android\jdk-17` (the script sets `JAVA_HOME`; the Java on the PATH is a 25 JRE) |
+| Android SDK | `C:\Android`: `platform-tools` (adb), `platforms/android-36`, `build-tools/36.0.0`, `cmake/3.22.1` |
+| NDK | `C:\Android\ndk\28.1.13356709`, the one JUCE 8.0.9's Projucer asks for |
+| SDK manager | `C:\Android\cmdline-tools\latest\bin\android.exe --sdk=C:\Android sdk install <package>` |
+| Projucer | built from the plugin build's JUCE, `%USERPROFILE%\Twonk-build\projucer\...\Release\Projucer.exe` |
+| JUCE and asio | the plugin build's copies, under `%USERPROFILE%\Twonk-build\telepathy\_deps` |
+
+Gradle itself and the Android Gradle plugin are downloaded on the first build (a few hundred MB);
+the network here drops now and then, so run it again if that times out.
+
+On the phone, developer options and USB debugging have to be on, and this computer allowed.
+
 ## It has taken over from the Python server
 
 The Python server is stopped and gone, and this one is the live one, on `192.168.41.1:7700`. It is
