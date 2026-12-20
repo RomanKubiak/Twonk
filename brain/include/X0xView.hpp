@@ -81,6 +81,8 @@ protected:
     int pickerGroupCount(int index) const override { return pickerHost ? pickerHost->pickerGroupCount(index) : 0; }
     std::string pickerGroupName(int index, int group) const override { return pickerHost ? pickerHost->pickerGroupName(index, group) : ""; }
     int pickerGroupOf(int index, int item) const override { return pickerHost ? pickerHost->pickerGroupOf(index, item) : 0; }
+    /// The kind's say: a drum synth's presets stay open, each heard as it is tapped.
+    bool pickerStaysOpen(int index) const override { return pickerHost && pickerHost->pickerStaysOpen(index); }
     void pickerChoose(int index, int item) override
     {
         if (pickerHost)
