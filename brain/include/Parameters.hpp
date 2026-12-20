@@ -164,6 +164,11 @@ public:
     ///        a parameter that comes with something it starts, such as a cell's, which exists
     ///        only once its slot has the cell. @ref add sets the parameter to it.
     void stash(const std::string& id, float value) { stashed[id] = value; }
+    /// @brief Forget the stashed values whose ids start with @p prefix (a slot's effect changes again).
+    void unstash(const std::string& prefix)
+    {
+        for (auto it = stashed.begin(); it != stashed.end();) it = it->first.rfind(prefix, 0) == 0 ? stashed.erase(it) : std::next(it);
+    }
     void clearStash() { stashed.clear(); }   ///< @brief Forget every stashed value (a session load starts).
     /// @brief Bumped by every add and retire, for lists built from the registry.
     std::uint64_t layoutVersion() const { return layout; }

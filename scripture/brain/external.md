@@ -40,7 +40,7 @@ Other sources (synths, groups, buses, the master) come out late by the round tri
 ## Devices: an effect by its name
 
 NAME AND SAVE in the panel keeps the slot's outputs, inputs and settings under a name ("MoogerFooger
-RingMod"). The name is then in the list of effects of every insert slot, after the built-in ones, and
+RingMod"). The name is then among every insert slot's effects (after the built-in ones with - and +, in UTILITY in the effect list, [cells.md](cells.md#the-effect-list-and-presets)), and
 picking it there puts the effect in with all of that set and ON.
 
 - The slot has a copy: what is turned there stays there (DEVICE reads CHANGED) until SAVE OVER gives it to

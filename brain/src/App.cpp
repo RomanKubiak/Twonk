@@ -310,11 +310,14 @@ bool App::init()
         m->setCells(&cellRack);
         m->setExternals(&externals);
         m->setPresets(&stripPresets);
+        m->setInsertPresets(&insertPresets);
         m->setGroupNames(groupNames.data());
     }
     mixerView.expandStrip(options.stripExpand);
     if (options.stripPresets >= 0)
         mixerView.openPresets(options.stripPresets);
+    if (!options.effectList.empty())
+        mixerView.openEffectList(options.effectList);
     // the transport's time is the engine's sample clock, and its line the audio thread's
     transport.setFrameSource([this] { return engine.isRunning() ? static_cast<std::int64_t>(engine.framesRendered()) : std::int64_t{-1}; },
                              [this] { return engine.isRunning() ? static_cast<double>(engine.sampleRate()) : 48000.0; });
@@ -3051,6 +3054,7 @@ void App::applyPrefs()
     prefs.load(prefsDir.empty() ? std::string() : prefsDir + "prefs.conf");
     externals.devices().load(prefsDir.empty() ? std::string() : prefsDir + "external-devices.conf");
     stripPresets.load(prefsDir.empty() ? std::string() : prefsDir + "strip-presets.conf");
+    insertPresets.load(prefsDir.empty() ? std::string() : prefsDir + "insert-presets.conf");
     Theme::setDark(prefs.get(Prefs::theme) == "dark");
     widgets::keyboardNoteNames = prefs.get(Prefs::keyNames) == "1";
     SequencerView::pickerByName = prefs.get(Prefs::pickerSort) == "name";

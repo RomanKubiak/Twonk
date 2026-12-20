@@ -242,6 +242,7 @@ add_executable(twonk
     src/Tb303.cpp
     src/Tb303Bank.cpp
     src/StripPresets.cpp
+    src/InsertPresets.cpp
     src/Tb303View.cpp
     src/Widgets/Slider.cpp
     src/Widgets/PanelSlider.cpp
@@ -440,7 +441,7 @@ target_include_directories(openrig PRIVATE ${CMAKE_SOURCE_DIR}/cells/openrig)
 # SHER: sunskiefer/SHER's dual filterbank, its engine vendored under cells/sher/upstream. PolyForm
 # NONCOMMERCIAL: not free software, and not for a Twonk that is sold. It stays in this cell's own
 # process and nothing of it goes near the twonk target (cells/sher/README.md).
-twonk_cell(sher SOURCES cells/sher/main.cpp cells/sher/upstream/sher_dsp.c LUA cells/sher/panel.lua LUA_DATA cells/sher/presets.lua)
+twonk_cell(sher SOURCES cells/sher/main.cpp cells/sher/upstream/sher_dsp.c LUA cells/sher/panel.lua LUA_DATA cells/sher/presets.lua PRESETS cells/sher/presets.txt)
 target_include_directories(sher PRIVATE ${CMAKE_SOURCE_DIR}/cells/sher/upstream)
 set_source_files_properties(${CMAKE_SOURCE_DIR}/cells/sher/upstream/sher_dsp.c PROPERTIES COMPILE_OPTIONS "-w;-O2")
 

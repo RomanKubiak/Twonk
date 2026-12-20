@@ -54,7 +54,8 @@ bool readSections(const std::string& path, Sections& out, std::string& error)
         if (s.sh_name >= strings.size() || s.sh_type == SHT_NOBITS)
             continue;
         const char* name = strings.c_str() + s.sh_name;
-        std::string* to = std::strcmp(name, ".twonk.ui") == 0 ? &out.json : std::strcmp(name, ".twonk.lua") == 0 ? &out.lua : nullptr;
+        std::string* to = std::strcmp(name, ".twonk.ui") == 0 ? &out.json : std::strcmp(name, ".twonk.lua") == 0 ? &out.lua
+                         : std::strcmp(name, ".twonk.presets") == 0 ? &out.presets : nullptr;
         if (!to)
             continue;
         if (s.sh_size > biggest) {

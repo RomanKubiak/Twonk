@@ -49,4 +49,15 @@ with open(here + "presets.lua", "w") as f:
         v = ours(dict(zip(order, row)))
         f.write('  { "%s", { %s } },\n' % (title, ", ".join("%s = %g" % (k, x) for k, x in v.items() if abs(x - base[k]) > 1e-6)))
     f.write("}\n")
+# the same for the effect list's preset picker (InsertPresets): the machine's settings are not the sound's
+machine = {"gate", "quality", "power"}
+with open(here + "presets.txt", "w") as f:
+    f.write("# Made by tools/sher_presets.py from upstream/sher_presets.h (Copyright 2026 L'Cronx, PolyForm\n"
+            "# Noncommercial 1.0.0); do not edit. A value not named is its default.\n")
+    for title, row in zip(titles, rows):
+        v = ours(dict(zip(order, row)))
+        f.write("preset %s\n" % title)
+        for k, x in v.items():
+            if k not in machine and abs(x - base[k]) > 1e-6:
+                f.write("%s %g\n" % (k, x))
 print(len(titles), "presets")

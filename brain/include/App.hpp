@@ -46,6 +46,7 @@
 #include "CellMidi.hpp"
 #include "MidiHub.hpp"
 #include "StripPresets.hpp"
+#include "InsertPresets.hpp"
 #include "Tb303Bank.hpp"
 #include "ModView.hpp"
 #include "XyPad.hpp"
@@ -107,6 +108,7 @@ public:
         int effects = -1;           ///< Track (32-35 = buses A-D, 36 mix, 37 input) whose mixer effects open at launch, or -1.
         int stripExpand = -1;       ///< A console strip opened at launch, or -1.
         int stripPresets = -1;      ///< A strip's presets page opened at launch, or -1.
+        std::string effectList;     ///< An insert slot whose effect list opens at launch ("track.0.fx1"), or "".
         int tbView = 0;             ///< The 303s' sequencer view at launch: 0 STEPS, 1 RANDOM.
         bool evoSequencer = false;  ///< The EVO screen with its sequencer in the keyboard's place.
         bool loopDemo = false;      ///< A looper rack with a made-up loop in it, for screenshots.
@@ -268,6 +270,8 @@ private:
     bool wasPlaying = false;                ///< The transport ran last frame (a stop ends the MIDI notes).
     Tb303Bank tb303Bank;                    ///< The 303s' patterns.
     StripPresets stripPresets;              ///< Named channel strip settings, beside the preferences.
+    /// The insert effects' presets: their cells' and the user's, beside the preferences.
+    InsertPresets insertPresets{[](const std::string& program) { return CellHost::defaultPath(program); }};
     std::array<std::uint32_t, 4> tb303Seen{};   ///< Each 303's step count last frame (a change: a new step).
     /// @brief Roll / 1601 notes sounding on MIDI hardware: voice, note -> destination, channel, so
     ///        each ends where it started even if the voice's MIDI OUT changed meanwhile.

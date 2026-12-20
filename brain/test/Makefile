@@ -9,7 +9,7 @@ CXXFLAGS ?= -O1 -g -std=c++17 -Wall -Wextra -Werror
 SAN       = -fsanitize=address,undefined
 INC       = -I../include -I../../eyes/video/include -I../../limbs/odyssey/include -I.
 
-TESTS = test_external test_groove test_blast test_rack test_drumcell test_drum_cells test_synth test_seq test_session test_presets test_linkwatch test_effects \
+TESTS = test_insert_presets test_external test_groove test_blast test_rack test_drumcell test_drum_cells test_synth test_seq test_session test_presets test_linkwatch test_effects \
         test_modmatrix test_looper test_chip test_ctrlr test_vacmod test_transport test_mixer test_mod \
         test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive test_schaltwerk \
         test_2k2m test_spring test_hive test_alienator test_mididecode test_videofx test_cell test_cellui \
@@ -227,8 +227,8 @@ SHER_INC = -I../cells/sher/upstream
 SHER_DEPS = ../cells/sher/main.cpp sher_dsp.o ../cells/sher/upstream/sher_dsp.h
 sher_dsp.o: $(wildcard ../cells/sher/upstream/*)
 	$(CC) -c -O2 -w -o $@ ../cells/sher/upstream/sher_dsp.c
-sher_test: $(SHER_DEPS) ../cells/sher/panel.lua ../cells/sher/presets.lua $(CELL_DEPS)
-	$(CC) -c -o sections_sh.o -DCELL_UI_LUA='"$(abspath ../cells/sher/panel.lua)"' -DCELL_UI_LUA_DATA='"$(abspath ../cells/sher/presets.lua)"' ../cells/runtime/Sections.S
+sher_test: $(SHER_DEPS) ../cells/sher/panel.lua ../cells/sher/presets.lua ../cells/sher/presets.txt $(CELL_DEPS)
+	$(CC) -c -o sections_sh.o -DCELL_UI_LUA='"$(abspath ../cells/sher/panel.lua)"' -DCELL_UI_LUA_DATA='"$(abspath ../cells/sher/presets.lua)"' -DCELL_PRESETS='"$(abspath ../cells/sher/presets.txt)"' ../cells/runtime/Sections.S
 	$(PROGRAM) $(CXXFLAGS) -I../include -I../cells/runtime $(SHER_INC) -o $@ ../cells/sher/main.cpp sher_dsp.o ../cells/runtime/Cell.cpp sections_sh.o -lpthread -lm
 test_sher: test_sher.cpp $(SHER_DEPS) ../cells/sher/presets.lua ../cells/runtime/Cell.cpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp sher_test
 	$(PROGRAM) $(CXXFLAGS) -O2 $(SAN) $(INC) -I../cells/runtime $(SHER_INC) -o $@ test_sher.cpp sher_dsp.o ../cells/runtime/Cell.cpp ../src/CellHost.cpp -lpthread -lm
@@ -262,6 +262,9 @@ test_cellui: test_cellui.cpp $(CELLUI_SRC) ../include/CellUi.hpp ../libctrlr/inc
 
 # the rack finds the cell where the app would: cells/stardust_lpd (TWONK_CELLS=./cells)
 CELLRACK_SRC = ../src/CellRack.cpp ../src/SynthCell.cpp $(SYNTH_UNITS) ../src/LoopCell.cpp ../src/ChannelMixer.cpp ../src/ExternalLoop.cpp ../src/LevelMeter.cpp ../src/CellCatalog.cpp ../src/CellHost.cpp ../src/Parameters.cpp ../src/Effects.cpp ../src/Equalizer.cpp ../src/Compressor.cpp $(CELLUI_SRC)
+test_insert_presets: test_insert_presets.cpp ../src/InsertPresets.cpp ../include/InsertPresets.hpp $(CELLRACK_SRC) resonator_test comb_test sher_test lua.a
+	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) $(CELLUI_INC) -o $@ test_insert_presets.cpp ../src/InsertPresets.cpp $(CELLRACK_SRC) lua.a -lpthread
+
 test_cellrack: test_cellrack.cpp $(CELLRACK_SRC) ../include/CellMidi.hpp ../include/CellRack.hpp ../include/CellHost.hpp ../include/CellUi.hpp ../include/cell/Abi.hpp ../include/LoopCell.hpp stardust_lpd_test alienator_test vacmod_test tube2k2m_test spring_test bbd_test drop_test grains_test tresonator_test glitch_test openrig_test sher_test tuner_test $(INSERT_CELLS) lua.a
 	mkdir -p cells && cp stardust_lpd_test cells/stardust_lpd && cp alienator_test cells/alienator && cp vacmod_test cells/vacmod && cp tube2k2m_test cells/tube2k2m && cp spring_test cells/spring && cp bbd_test cells/bbd && cp drop_test cells/drop && cp grains_test cells/grains && cp tresonator_test cells/tresonator && cp glitch_test cells/glitch && cp openrig_test cells/openrig && cp sher_test cells/sher && cp tuner_test cells/tuner \
 	    && cp ladder_test cells/ladder && cp eq_test cells/eq && cp comp_test cells/comp && cp drive_test cells/drive && cp plate_test cells/plate

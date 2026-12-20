@@ -414,7 +414,7 @@ int main(int argc, char** argv) { return cell::run(argc, argv, {describe, make})
 ```
 
 `process` runs on a realtime thread: no allocating, locking or blocking there. Build it with
-`twonk_cell(<name> SOURCES ... [UI panel.json] [LUA panel.lua [LUA_DATA data.lua]])` in brain/CMakeLists.txt (it goes
+`twonk_cell(<name> SOURCES ... [UI panel.json] [LUA panel.lua [LUA_DATA data.lua]] [PRESETS presets.txt])` in brain/CMakeLists.txt (it goes
 to `build/.../cells/`), add an insert type for it (fx::Type), and add a line to CellRack's
 table: the type, the program, the key for its values' ids.
 
@@ -427,6 +427,7 @@ cell's program file carries in two ELF sections of its own:
 |---|---|---|
 | `.twonk.ui` | A panel in the ctrlr6 JSON format ([ctrlr6.md](ctrlr6.md)), read by libctrlr's `loadPanel` | `twonk_cell(... UI panel.json)` |
 | `.twonk.lua` | Lua: the panel's mechanics, and drawing. `LUA_DATA`: a second file put in front of it in the same chunk, for tables that are generated (the SHER's presets) | `twonk_cell(... LUA panel.lua [LUA_DATA data.lua])` |
+| `.twonk.presets` | The effect's presets, for the effect list (below) | `twonk_cell(... PRESETS presets.txt)` |
 
 They are put in by the assembler (`.incbin` in [Sections.S](../../brain/cells/runtime/Sections.S),
 not loaded: the cell never maps them) and read by the core from the file before the cell
@@ -442,6 +443,37 @@ Which panel a cell gets:
 | no | yes, with `onDraw` | The Lua draws all of it (`onDraw(w, h, "")`) |
 | no | yes, without `onDraw` | The made panel, with the Lua's hooks |
 | no | no | The made panel |
+
+## The effect list and presets
+
+An insert's effect shows as `- NAME +` in its slot: - and + step through the effects, and the
+name opens the effect list over the mixer page, in three columns: the categories
+(`InsertPresets::categoryOf`: FILTER, DYNAMICS, DRIVE, MODULATION, SPACE, RESONATORS, LO-FI,
+GLITCH, UTILITY), the category's effects (in UTILITY, EXTERNAL and the effects on the desk,
+[external.md](external.md)), and the chosen effect's presets. A tap on a preset puts the effect
+in the slot with it and closes the list; the slot then shows the preset's name under the
+effect's. DEFAULT is the effect as its cell describes it. EMPTY takes the effect out.
+
+A cell's own presets are in its `.twonk.presets` section, read from the program file the first
+time the list shows them, without starting it ([InsertPresets](../../brain/include/InsertPresets.hpp)):
+
+```
+# a note
+preset Karplus Pluck A2
+freq 110
+feedback 0.97
+```
+
+Each `preset NAME` is followed by its values, by the cell's own ids; one it does not name is its
+default. A cell's own preset named Default or Init is not listed: DEFAULT is it. Today COMB
+(11), RESONATOR (13) and SHER (96, made with its Lua table by tools/sher_presets.py) carry some.
+
+SAVE THIS SLOT'S SETTINGS AS A PRESET (when the slot has the effect) names the slot's values
+that are not their defaults on the keys, and keeps them in `insert-presets.conf` beside the
+preferences, under an `effect <program>` line; they are listed after the cell's, A to Z, with a
+* and a DEL button. A preset for a running cell sets its values at once; for one that is to start,
+they wait in `Parameters::stash` until it registers them (the slot's earlier waiting values are
+dropped first, `Parameters::unstash`).
 
 **The made panel** is a box per parameter group, in the order the cell gave them, each
 parameter drawn as its widget type says (`cell::Widget`, in `ParamInfo::widget`), then a box of

@@ -22,6 +22,7 @@ namespace cellui {
 ///        (a ctrlr6 panel, JSON) and ".twonk.lua" (Lua) sections, each empty when it has none.
 struct Sections {
     std::string json, lua;
+    std::string presets;   ///< ".twonk.presets": its presets, for InsertPresets
 };
 
 /// @brief Read the panel sections of the ELF program at @p path. A program without them is

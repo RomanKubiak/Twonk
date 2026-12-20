@@ -13,6 +13,7 @@
 #include "CellPanelView.hpp"
 #include "CellRack.hpp"
 #include "StripPresets.hpp"
+#include "InsertPresets.hpp"
 #include "Widgets/Hardware.hpp"
 #include "Parameters.hpp"
 #include "SamplePacks.hpp"
@@ -23,6 +24,7 @@
 #include "imgui_internal.h"
 
 #include <algorithm>
+#include <optional>
 #include <cctype>
 #include <cstdlib>
 #include <vector>
@@ -432,6 +434,9 @@ void MixerView::draw(ImVec2 pos, ImVec2 size)
         devicePage.clear();
     if (!devicePage.empty())
         drawDevices(pos, size);
+    if (fxTarget < 0 || !insertPresets) pickSlot.clear();
+    if (!pickSlot.empty())
+        drawEffectList(pos, size);
 }
 
 void MixerView::drawGroupPage(ImVec2 pos, ImVec2 size)
@@ -1762,18 +1767,35 @@ void MixerView::drawInsert(const std::string& owner, int insert, ImVec2 pos, ImV
     static const std::vector<ExternalDevices::Device> nothing;
     const std::vector<ExternalDevices::Device>& devices = externals && owner != "input" ? externals->devices().list() : nothing;
     const auto shownAs = [&] { return device ? fx::typeCount + static_cast<int>(device - devices.data()) : type->intValue(); };
-    int chosen = shownAs();
+    // - and + step through them; the name opens the effect list, by category, with each one's presets
+    const int total = fx::typeCount + static_cast<int>(devices.size());
+    const int shown = shownAs();
+    const auto nameOf = [&devices](int t) { return t < fx::typeCount ? std::string(fx::typeInfo(t).name) : devices[static_cast<std::size_t>(t - fx::typeCount)].name; };
     char title[48];
-    std::snprintf(title, sizeof title, "%s  ->  EFFECT", name);
-    if (widgets::choice("type", title, chosen, fx::typeCount + static_cast<int>(devices.size()),
-                        [&devices](int t) { return t < fx::typeCount ? std::string(fx::typeInfo(t).name) : devices[static_cast<std::size_t>(t - fx::typeCount)].name; },
-                        ImVec2(leftW, choiceH)) && chosen != shownAs()) {
-        if (chosen >= fx::typeCount) {
-            externals->insert(p, devices[static_cast<std::size_t>(chosen - fx::typeCount)].id);
-        } else if (device && chosen == fx::external) {   // the same settings, as no device's
-            if (Parameter* d = params.find(p + ".ext.device")) d->set(0.0f);
+    {
+        const float stepW = std::min(choiceH, leftW * 0.25f);
+        ImGui::SetCursorScreenPos(ImVec2(in.x, in.y));
+        if (widgets::button("prev", "-", ImVec2(stepW, choiceH))) putEffect(p, (shown - 1 + total) % total);
+        ImGui::SetCursorScreenPos(ImVec2(in.x + leftW - stepW, in.y));
+        if (widgets::button("next", "+", ImVec2(stepW, choiceH))) putEffect(p, (shown + 1) % total);
+        const ImVec2 a(in.x + stepW, in.y), b(in.x + leftW - stepW, in.y + choiceH);
+        ImGui::SetCursorScreenPos(a);
+        if (widgets::button("list", "", ImVec2(b.x - a.x, choiceH)) && insertPresets) {
+            pickSlot = p;
+            pickType = device ? -1 : type->intValue();
+            pickCategory = InsertPresets::categoryOf(device ? fx::external : type->intValue());
+            pickSaving = false;
+            pickSaid.clear();
+        }
+        const auto known = slotPreset.find(p);
+        const bool withPreset = known != slotPreset.end() && known->second.first == type->intValue() && !device;
+        const std::string label = device ? device->name : nameOf(type->intValue());
+        if (withPreset) {
+            const float mid = a.y + choiceH * 0.56f;
+            widgets::textCentered(ImVec2(a.x + 2.0f, a.y), ImVec2(b.x - 2.0f, mid), label.c_str(), Theme::px(14.0f), Theme::ink(Theme::textAlpha));
+            widgets::textCentered(ImVec2(a.x + 2.0f, mid - Theme::px(2.0f)), ImVec2(b.x - 2.0f, b.y - Theme::px(3.0f)), known->second.second.c_str(), Theme::px(11.0f), Theme::ink(Theme::labelAlpha));
         } else {
-            type->set(static_cast<float>(chosen));   // its cell starts from its own defaults
+            widgets::textCentered(a, b, label.c_str(), Theme::px(14.0f), Theme::ink(Theme::textAlpha));
         }
     }
 
@@ -2083,6 +2105,301 @@ void MixerView::drawDevices(ImVec2 pos, ImVec2 size)
     ImGui::EndChild();
 }
 
+void MixerView::putEffect(const std::string& p, int chosen)
+{
+    Parameter* type = params.find(p + ".type");
+    if (!type) return;
+    const ExternalDevices::Device* device = externals && type->intValue() == fx::external ? externals->deviceIn(p) : nullptr;
+    const int shown = device && externals ? fx::typeCount + static_cast<int>(device - externals->devices().list().data()) : type->intValue();
+    if (chosen == shown) return;
+    slotPreset.erase(p);
+    if (chosen >= fx::typeCount) {
+        if (!externals) return;
+        const auto& list = externals->devices().list();
+        if (static_cast<std::size_t>(chosen - fx::typeCount) < list.size())
+            externals->insert(p, list[static_cast<std::size_t>(chosen - fx::typeCount)].id);
+    } else if (device && chosen == fx::external) {   // the same settings, as no device's
+        if (Parameter* d = params.find(p + ".ext.device")) d->set(0.0f);
+    } else {
+        if (const char* key = CellRack::key(chosen)) params.unstash(p + "." + key + ".");   // its cell starts from its own defaults
+        type->set(static_cast<float>(chosen));
+    }
+}
+
+void MixerView::putPreset(const std::string& slot, int t, const std::vector<std::pair<std::string, float>>& values)
+{
+    Parameter* type = params.find(slot + ".type");
+    const char* key = CellRack::key(t);
+    if (!type || !key) return;
+    const std::string prefix = slot + "." + key + ".";
+    const auto valueOf = [&](const std::string& id, float fallback) {
+        for (const auto& [name, v] : values)
+            if (name == id) return v;
+        return fallback;
+    };
+    bool running = false;   // the cell is in and has its values: they change now
+    if (type->intValue() == t)
+        for (int i = 0; i < params.count(); ++i) {
+            Parameter& q = params.at(i);
+            if (q.retired() || q.id().rfind(prefix, 0) != 0) continue;
+            running = true;
+            q.set(valueOf(q.id().substr(prefix.size()), q.defaultValue()));
+        }
+    if (!running) {   // they wait for the cell; what is not named comes as its default
+        params.unstash(prefix);
+        for (const auto& [id, v] : values) params.stash(prefix + id, v);
+        type->set(static_cast<float>(t));
+    }
+}
+
+std::vector<std::pair<std::string, float>> MixerView::cellValues(const std::string& slot) const
+{
+    std::vector<std::pair<std::string, float>> out;
+    const Parameter* type = params.find(slot + ".type");
+    const char* key = type ? CellRack::key(type->intValue()) : nullptr;
+    if (!key) return out;
+    const std::string prefix = slot + "." + key + ".";
+    for (int i = 0; i < params.count(); ++i) {
+        const Parameter& q = params.at(i);
+        if (q.retired() || q.id().rfind(prefix, 0) != 0) continue;
+        if (std::fabs(q.value() - q.defaultValue()) > 1e-6f) out.emplace_back(q.id().substr(prefix.size()), q.value());
+    }
+    return out;
+}
+
+void MixerView::drawEffectList(ImVec2 pos, ImVec2 size)
+{
+    Parameter* type = params.find(pickSlot + ".type");
+    if (!type) {
+        pickSlot.clear();
+        return;
+    }
+    const std::string slot = pickSlot;
+    if (pickType == -2) {   // opened at launch: at the effect in the slot
+        pickType = type->intValue() == fx::none ? -1 : type->intValue();
+        pickCategory = InsertPresets::categoryOf(type->intValue());
+    }
+    ImGui::SetCursorScreenPos(pos);
+    ImGui::BeginChild("effectlist", size, ImGuiChildFlags_None, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoBackground);
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    draw->AddRectFilled(pos, ImVec2(pos.x + size.x, pos.y + size.y), Theme::background());
+    const float pad = Theme::px(10.0f), gap = Theme::px(6.0f), headH = Theme::px(40.0f);
+    const float right = pos.x + size.x - pad, bottom = pos.y + size.y - pad;
+    const ExternalDevices::Device* device = externals && type->intValue() == fx::external ? externals->deviceIn(slot) : nullptr;
+    const auto known = slotPreset.find(slot);
+    const bool withPreset = known != slotPreset.end() && known->second.first == type->intValue() && !device;
+
+    // the head: which slot, what is in it, EMPTY and CLOSE
+    const std::size_t number = slot.rfind(".fx");
+    std::string title = "INSERT " + (number == std::string::npos ? std::string("?") : slot.substr(number + 3));
+    std::string inNow = type->intValue() == fx::none ? std::string("EMPTY") : device ? device->name : std::string(fx::typeInfo(type->intValue()).name);
+    if (withPreset) inNow += "  -  " + known->second.second;
+    title += "  -  NOW " + inNow;
+    const float closeW = Theme::px(110.0f), emptyW = Theme::px(110.0f);
+    widgets::textLeft(ImVec2(pos.x + pad, pos.y + pad), ImVec2(right - closeW - emptyW - 2.0f * gap, pos.y + pad + headH), title.c_str(), Theme::px(16.0f), Theme::ink(Theme::textAlpha));
+    ImGui::SetCursorScreenPos(ImVec2(right - closeW - gap - emptyW, pos.y + pad));
+    if (widgets::button("lempty", "EMPTY", ImVec2(emptyW, headH), false, type->intValue() == fx::none)) {
+        putEffect(slot, fx::none);
+        pickSlot.clear();
+    }
+    ImGui::SetCursorScreenPos(ImVec2(right - closeW, pos.y + pad));
+    if (widgets::button("lclose", "CLOSE", ImVec2(closeW, headH))) pickSlot.clear();
+    const float top = pos.y + pad + headH + gap * 2.0f;
+    const float lineH = Theme::px(24.0f);
+    const float listBottom = bottom - lineH - gap;
+
+    // the categories
+    const int categories = InsertPresets::categoryCount();
+    // one column of them, or two on a short screen, so that each stays a finger high
+    const auto rowsOf = [&](int columns) { return (categories + columns - 1) / columns; };
+    const auto heightIn = [&](int columns) { return (listBottom - top - gap * static_cast<float>(rowsOf(columns) - 1)) / static_cast<float>(rowsOf(columns)); };
+    const int catColumns = heightIn(1) < Theme::px(40.0f) ? 2 : 1;
+    const float catColumnW = std::max(Theme::px(catColumns == 1 ? 150.0f : 128.0f), size.x * 0.15f);
+    const float catW = catColumnW * static_cast<float>(catColumns) + gap * static_cast<float>(catColumns - 1);
+    const float catH = std::min(Theme::px(48.0f), heightIn(catColumns));
+    for (int c = 0; c < categories; ++c) {
+        ImGui::PushID(c);
+        ImGui::SetCursorScreenPos(ImVec2(pos.x + pad + static_cast<float>(c % catColumns) * (catColumnW + gap), top + static_cast<float>(c / catColumns) * (catH + gap)));
+        if (widgets::button("cat", InsertPresets::categoryName(c), ImVec2(catColumnW, catH), c == pickCategory)) {
+            pickCategory = c;
+            pickSaving = false;
+        }
+        ImGui::PopID();
+    }
+
+    // the category's effects, and in UTILITY the effects on the desk; a device or a plain EXTERNAL goes straight in
+    static const std::vector<ExternalDevices::Device> nothing;
+    const bool inputSlot = slot.rfind("input.", 0) == 0;
+    const std::vector<ExternalDevices::Device>& devices = externals && !inputSlot ? externals->devices().list() : nothing;
+    std::vector<int> shownTypes;
+    for (int t = 0; t < fx::typeCount; ++t)
+        if (t != fx::none && InsertPresets::categoryOf(t) == pickCategory) shownTypes.push_back(t);
+    if (pickCategory == InsertPresets::categoryOf(fx::external))
+        for (std::size_t d = 0; d < devices.size(); ++d) shownTypes.push_back(fx::typeCount + static_cast<int>(d));
+    const float fxX = pos.x + pad + catW + Theme::px(16.0f);
+    const float fxW = std::max(Theme::px(170.0f), size.x * (catColumns == 1 ? 0.22f : 0.2f));
+    const float fxH = std::min(Theme::px(48.0f), std::max(Theme::px(40.0f), catH));
+    {
+        const widgets::ScrollStyle scroll;
+        ImGui::SetCursorScreenPos(ImVec2(fxX, top));
+        ImGui::BeginChild("lfx", ImVec2(fxW, listBottom - top), ImGuiChildFlags_None, ImGuiWindowFlags_NoBackground);
+        const ImVec2 origin = ImGui::GetCursorScreenPos();
+        const float w = fxW - (static_cast<float>(shownTypes.size()) * (fxH + gap) > listBottom - top ? scroll.width + gap : 0.0f);
+        float y = origin.y;
+        int tapped = -1;
+        for (int t : shownTypes) {
+            ImGui::PushID(t);
+            ImGui::SetCursorScreenPos(ImVec2(origin.x, y));
+            const bool isIn = t < fx::typeCount ? (!device && type->intValue() == t) : (device && devices[static_cast<std::size_t>(t - fx::typeCount)].id == device->id);
+            const std::string label = t < fx::typeCount ? std::string(fx::typeInfo(t).name) : devices[static_cast<std::size_t>(t - fx::typeCount)].name;
+            if (widgets::button("fx", label.c_str(), ImVec2(w, fxH), t == pickType || (pickType < 0 && isIn))) tapped = t;
+            if (isIn)   // a mark for the one in the slot
+                draw->AddRectFilled(ImVec2(origin.x + Theme::px(5.0f), y + fxH * 0.3f), ImVec2(origin.x + Theme::px(9.0f), y + fxH * 0.7f), Theme::ink(Theme::textAlpha));
+            ImGui::PopID();
+            y += fxH + gap;
+        }
+        ImGui::SetCursorScreenPos(ImVec2(origin.x, y));
+        ImGui::Dummy(ImVec2(w, 1.0f));
+        ImGui::EndChild();
+        if (tapped >= 0) {
+            pickSaving = false;
+            pickSaid.clear();
+            if (tapped >= fx::typeCount || !CellRack::isCell(tapped)) {
+                putEffect(slot, tapped);
+                pickSlot.clear();
+            } else {
+                pickType = tapped;
+            }
+        }
+    }
+
+    // the effect's presets: DEFAULT, its cell's, the user's; a tap puts it in the slot and closes the list
+    const float px = fxX + fxW + Theme::px(16.0f);
+    const float pw = right - px;
+    const float rowH = Theme::px(44.0f);
+    const bool cellChosen = pickType >= 0 && CellRack::isCell(pickType);
+    const bool slotHasIt = cellChosen && type->intValue() == pickType;
+    if (!cellChosen) {
+        widgets::textLeft(ImVec2(px, top), ImVec2(right, top + rowH), "CHOOSE AN EFFECT FOR ITS PRESETS", Theme::px(13.0f), Theme::ink(Theme::labelAlpha));
+    } else if (!pickSaving) {
+        std::vector<const InsertPresets::Preset*> list;   // a cell's own "Default" or "Init" is DEFAULT
+        for (const InsertPresets::Preset& p : insertPresets->of(pickType)) {
+            std::string n = p.name;
+            for (char& c : n) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            if (p.mine || (n != "default" && n != "init")) list.push_back(&p);
+        }
+        const widgets::ScrollStyle scroll;
+        ImGui::SetCursorScreenPos(ImVec2(px, top));
+        const float listH = listBottom - top - rowH - gap;
+        ImGui::BeginChild("lpresets", ImVec2(pw, listH), ImGuiChildFlags_None, ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_AlwaysVerticalScrollbar);
+        const ImVec2 origin = ImGui::GetCursorScreenPos();
+        const float w = pw - scroll.width - gap;
+        const float delW = Theme::px(70.0f);
+        const int columns = w > Theme::px(560.0f) ? 2 : 1;   // a wide screen: two to a row
+        const float cellW = (w - gap * static_cast<float>(columns - 1)) / static_cast<float>(columns);
+        int picked = -2, deleted = -1;
+        const std::string current = withPreset && slotHasIt ? known->second.second : std::string();
+        for (int i = -1; i < static_cast<int>(list.size()); ++i) {
+            const int at = i + 1;
+            const float x = origin.x + static_cast<float>(at % columns) * (cellW + gap);
+            const float y = origin.y + static_cast<float>(at / columns) * (rowH + gap);
+            ImGui::PushID(i);
+            ImGui::SetCursorScreenPos(ImVec2(x, y));
+            const bool mine = i >= 0 && list[static_cast<std::size_t>(i)]->mine;
+            const std::string label = i < 0 ? std::string("DEFAULT") : list[static_cast<std::size_t>(i)]->name;
+            const bool lit = i >= 0 ? label == current : slotHasIt && current.empty() && cellValues(slot).empty();
+            if (widgets::button("p", mine ? (label + "  *").c_str() : label.c_str(), ImVec2(mine ? cellW - delW - gap : cellW, rowH), lit)) picked = i;
+            if (mine) {
+                ImGui::SetCursorScreenPos(ImVec2(x + cellW - delW, y));
+                if (widgets::button("pdel", "DEL", ImVec2(delW, rowH))) deleted = i;
+            }
+            ImGui::PopID();
+        }
+        const int rows = (static_cast<int>(list.size()) + 1 + columns - 1) / columns;
+        ImGui::SetCursorScreenPos(ImVec2(origin.x, origin.y + static_cast<float>(rows) * (rowH + gap)));
+        ImGui::Dummy(ImVec2(w, 1.0f));
+        ImGui::EndChild();
+        if (deleted >= 0) {
+            const std::string gone = list[static_cast<std::size_t>(deleted)]->name;
+            insertPresets->remove(pickType, gone);
+            pickSaid = gone + " IS DELETED";
+        } else if (picked >= -1) {
+            static const std::vector<std::pair<std::string, float>> defaults;
+            const InsertPresets::Preset* p = picked >= 0 ? list[static_cast<std::size_t>(picked)] : nullptr;
+            const int t = pickType;
+            if (device || type->intValue() != t) slotPreset.erase(slot);
+            putPreset(slot, t, p ? p->values : defaults);
+            if (p) slotPreset[slot] = {t, p->name};
+            else slotPreset.erase(slot);
+            pickSlot.clear();
+        }
+        ImGui::SetCursorScreenPos(ImVec2(px, listBottom - rowH));
+        if (widgets::button("lsave", slotHasIt ? "SAVE THIS SLOT'S SETTINGS AS A PRESET" : "PUT IT IN TO SAVE ITS SETTINGS", ImVec2(pw, rowH), false, !slotHasIt) && slotHasIt) {
+            pickSaving = true;
+            pickName = withPreset ? known->second.second : std::string();
+            pickShift = pickName.empty();
+            pickSaid.clear();
+        }
+    } else {
+        // the name on the keys, SAVE and CANCEL beside it
+        constexpr std::size_t longest = 32;
+        const float fieldH = Theme::px(48.0f), buttonW = Theme::px(120.0f);
+        const float nameW = pw - 2.0f * (buttonW + gap);
+        draw->AddRectFilled(ImVec2(px, top), ImVec2(px + nameW, top + fieldH), Theme::ink(Theme::idleAlpha), Theme::px(7.0f));
+        draw->AddRect(ImVec2(px, top), ImVec2(px + nameW, top + fieldH), Theme::ink(Theme::outlineAlpha), Theme::px(7.0f), Theme::px(2.0f));
+        widgets::textLeft(ImVec2(px + Theme::px(12.0f), top), ImVec2(px + nameW, top + fieldH), (pickName + "_").c_str(), Theme::px(18.0f), Theme::ink(Theme::textAlpha));
+        std::string typed = pickName;
+        while (!typed.empty() && typed.back() == ' ') typed.pop_back();
+        bool taken = false;
+        for (const InsertPresets::Preset& p : insertPresets->of(pickType)) taken = taken || (p.mine && p.name == typed);
+        ImGui::SetCursorScreenPos(ImVec2(px + nameW + gap, top));
+        if (widgets::button("lsaveit", taken ? "SAVE OVER" : "SAVE", ImVec2(buttonW, fieldH), !typed.empty(), typed.empty() || !slotHasIt) && !typed.empty() && slotHasIt) {
+            if (insertPresets->save(pickType, typed, cellValues(slot))) {
+                slotPreset[slot] = {pickType, typed};
+                pickSaid = typed + " IS SAVED IN " + fx::typeInfo(pickType).name + "'S PRESETS";
+            }
+            pickSaving = false;
+        }
+        ImGui::SetCursorScreenPos(ImVec2(px + nameW + gap + buttonW + gap, top));
+        if (widgets::button("lcancel", "CANCEL", ImVec2(buttonW, fieldH))) pickSaving = false;
+        static constexpr const char* rows[] = {"1234567890", "qwertyuiop", "asdfghjkl-", "zxcvbnm./+"};
+        const float ky = top + fieldH + gap * 2.0f;
+        const float keyW = (pw - 9.0f * gap) / 10.0f;
+        const float keyH = std::min(Theme::px(64.0f), (listBottom - ky - 4.0f * gap) / 5.0f);
+        const auto put = [&](char c) {
+            if (pickName.size() >= longest) return;
+            pickName += c;
+            pickShift = c == ' ';
+        };
+        for (int r = 0; r < 4; ++r)
+            for (int c = 0; rows[r][c]; ++c) {
+                const char key = pickShift ? static_cast<char>(std::toupper(static_cast<unsigned char>(rows[r][c]))) : rows[r][c];
+                const char label[2] = {key, '\0'};
+                ImGui::SetCursorScreenPos(ImVec2(px + static_cast<float>(c) * (keyW + gap), ky + static_cast<float>(r) * (keyH + gap)));
+                ImGui::PushID(r * 16 + c);
+                if (widgets::button("lk", label, ImVec2(keyW, keyH))) put(key);
+                ImGui::PopID();
+            }
+        const float ly = ky + 4.0f * (keyH + gap);
+        const auto wide = [&](const char* id, const char* label, float from, float keys, bool lit) {
+            ImGui::SetCursorScreenPos(ImVec2(px + from * (keyW + gap), ly));
+            return widgets::button(id, label, ImVec2(keys * (keyW + gap) - gap, keyH), lit);
+        };
+        if (wide("lshift", "SHIFT", 0, 2, pickShift)) pickShift = !pickShift;
+        if (wide("lspace", "SPACE", 2, 4, false) && !pickName.empty()) put(' ');
+        if (wide("ldel", "DEL", 6, 2, false) && !pickName.empty()) {
+            pickName.pop_back();
+            pickShift = pickName.empty() || pickName.back() == ' ';
+        }
+        if (wide("lclear", "CLEAR", 8, 2, false)) pickName.clear(), pickShift = true;
+    }
+    const std::string line = !pickSaid.empty() ? pickSaid
+                           : cellChosen ? std::string(fx::typeInfo(pickType).name) + ": A TAP ON A PRESET PUTS IT IN THE SLOT  (* YOURS)"
+                                        : std::string("A CATEGORY, AN EFFECT, A PRESET");
+    widgets::textLeft(ImVec2(pos.x + pad, bottom - lineH), ImVec2(right, bottom), line.c_str(), Theme::px(13.0f), Theme::ink(Theme::labelAlpha));
+    ImGui::EndChild();
+}
+
 void MixerView::swapInserts(const std::string& owner, int a, int b)
 {
     if (a < 0 || b < 0 || a >= ChannelMixer::insertCount || b >= ChannelMixer::insertCount || a == b)
@@ -2113,6 +2430,13 @@ void MixerView::swapInserts(const std::string& owner, int a, int b)
     const float t = ta->value();
     ta->set(tb->value());
     tb->set(t);
+    // and the names of the presets they were given
+    const auto ka = slotPreset.find(pa);
+    std::optional<std::pair<int, std::string>> fromSlotA, fromSlotB;
+    if (ka != slotPreset.end()) fromSlotA = ka->second, slotPreset.erase(ka);
+    if (const auto again = slotPreset.find(pb); again != slotPreset.end()) fromSlotB = again->second, slotPreset.erase(again);
+    if (fromSlotA) slotPreset[pb] = *fromSlotA;
+    if (fromSlotB) slotPreset[pa] = *fromSlotB;
     // the core's LFO and envelope routes stay on the effect they were set on
     for (int r = 1; r <= ModEngine::routeCount; ++r)
         if (Parameter* slot = params.find("mod.route." + std::to_string(r) + ".slot")) {

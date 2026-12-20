@@ -107,6 +107,12 @@ const char* CellRack::program(int type)
     return p ? p->program : nullptr;
 }
 
+const char* CellRack::key(int type)
+{
+    const Program* p = programOf(type);
+    return p ? p->key : nullptr;
+}
+
 void CellRack::attach(const SlotInfo& s, int type)
 {
     const Program* program = programOf(type);

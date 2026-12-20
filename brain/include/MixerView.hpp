@@ -46,10 +46,14 @@ public:
     void setExternals(class ExternalInserts* inserts) { externals = inserts; }   ///< @brief The EXTERNAL inserts, for their panels.
     /// @brief The strip preset library (not owned).
     void setPresets(StripPresets* library) { presets = library; }
+    /// @brief The insert effects' presets, for the effect list (not owned).
+    void setInsertPresets(class InsertPresets* library) { insertPresets = library; }
     /// @brief The groups' names (ChannelMixer::groupTracks of them, "" for GROUP N; not owned).
     void setGroupNames(std::string* names) { groupNames = names; }
     /// @brief Open track @p track's console strip panels, or its presets page (launch options).
     void expandStrip(int track) { if (track >= 0) { expanded.assign(ChannelMixer::trackCount, false); expanded[static_cast<std::size_t>(track)] = true; } }
+    /// @brief Open insert slot @p slot's effect list (launch options), at the effect in it.
+    void openEffectList(const std::string& slot) { pickSlot = slot, pickType = -2, pickSaving = false; }
     void openPresets(int track) { presetTrack = track; presetName = "TRACK " + std::to_string(track + 1); }
     void draw(ImVec2 pos, ImVec2 size) override;
 
@@ -179,4 +183,26 @@ private:
     class ExternalInserts* externals = nullptr;
     std::map<std::string, std::array<float, 2>> externalMeters;   ///< its levels as shown, falling
     CellRack* cells = nullptr;        ///< The cell effects, for their panels.
+
+    /// @brief The effect list of @ref pickSlot: categories, their effects, an effect's presets.
+    void drawEffectList(ImVec2 pos, ImVec2 size);
+    /// @brief Put effect @p chosen in slot @p slot: a type (fx::), or past fx::typeCount one of the
+    ///        devices on the desk, by its place in their list. Its cell starts from its defaults.
+    void putEffect(const std::string& slot, int chosen);
+    /// @brief Put type @p type in slot @p slot with @p values (a preset's: id, value; what it does
+    ///        not name, its default). A cell already running there takes them now; one that starts
+    ///        finds them waiting (Parameters::stash).
+    void putPreset(const std::string& slot, int type, const std::vector<std::pair<std::string, float>>& values);
+    /// @brief Slot @p slot's cell values that are not their defaults (id, value), for a preset.
+    std::vector<std::pair<std::string, float>> cellValues(const std::string& slot) const;
+    class InsertPresets* insertPresets = nullptr;
+    std::string pickSlot;        ///< The insert slot whose effect list is open ("track.2.fx1"), or "".
+    int pickCategory = 0;        ///< The category shown there.
+    int pickType = -1;           ///< The effect whose presets are shown, or -1.
+    bool pickSaving = false;     ///< Naming the slot's settings as a preset, on the keys.
+    std::string pickName;        ///< That name.
+    std::string pickSaid;        ///< What came of the last button there.
+    bool pickShift = true;       ///< The keys give capitals.
+    /// The preset last put in each slot, with its effect: shown under the effect's name while it is still in.
+    std::map<std::string, std::pair<int, std::string>> slotPreset;
 };

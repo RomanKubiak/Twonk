@@ -76,6 +76,8 @@ int main(int argc, char** argv)
             options.stripExpand = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--strip-presets") == 0 && hasValue) {
             options.stripPresets = std::atoi(argv[++i]);
+        } else if (std::strcmp(arg, "--effect-list") == 0 && hasValue) {
+            options.effectList = argv[++i];
         } else if (std::strcmp(arg, "--loop-demo") == 0) {
             options.loopDemo = true;
         } else if (std::strcmp(arg, "--chip-demo") == 0) {
