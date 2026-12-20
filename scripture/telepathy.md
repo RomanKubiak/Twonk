@@ -199,6 +199,12 @@ adb logcat -s Telepathy
 adb shell run-as org.twonk.telepathy cat Telepathy/telepathy.log
 ```
 
+It draws through OpenGL, and both builds are optimised (`-O3`, the debug one too). Without the GPU,
+JUCE draws in software and Android has it redraw the whole screen for every change, a key pressed
+or the caret blinking: on the phone that was 50 to 60 ms a frame in an unoptimised build and 25
+optimised, enough to make typing and deleting lag. Through OpenGL only what changed is drawn, in
+0.5 to 3 ms.
+
 The server, port and user are kept between runs. The password is not kept at all yet; it will go
 into the Android keystore, and never into a file as it is.
 

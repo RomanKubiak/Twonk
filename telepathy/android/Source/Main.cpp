@@ -124,10 +124,15 @@ public:
                 + juce::String(juce::SystemStats::getNumCpus()) + " cores");
         log.add("log file: " + log.where().getFullPathName());
         startTimerHz(10);
+        // JUCE draws in software, and Android has it redraw the whole screen for every change, a key
+        // pressed or the caret blinking: on the GPU that costs nothing, in software it lags the typing
+        gl.setComponentPaintingEnabled(true);
+        gl.attachTo(*this);
     }
 
     ~MainComponent() override
     {
+        gl.detach();
         stopTimer();
         client.disconnect();
     }
@@ -310,6 +315,7 @@ private:
         }
     }
 
+    juce::OpenGLContext gl;
     std::unique_ptr<juce::PropertiesFile> settings;
     Field host, port, user, password;
     juce::TextButton connect;

@@ -48,7 +48,7 @@ $files = ($sources | ForEach-Object -Begin { $i = 0 } -Process {
 }) -join "`n"
 $headers = @("$telepathy\include", "$brain\include", "$brain\third_party\json", "$Asio\asio\include") | ForEach-Object { Slash $_ }
 $headerPath = Esc ($headers -join ";")
-$modules = "juce_core", "juce_data_structures", "juce_events", "juce_graphics", "juce_gui_basics"
+$modules = "juce_core", "juce_data_structures", "juce_events", "juce_graphics", "juce_gui_basics", "juce_gui_extra", "juce_opengl"
 $moduleList = ($modules | ForEach-Object { "    <MODULE id=`"$_`" showAllCode=`"1`" useLocalCopy=`"0`" useGlobalPath=`"0`"/>" }) -join "`n"
 $modulePaths = ($modules | ForEach-Object { "        <MODULEPATH id=`"$_`" path=`"$(Esc (Slash "$Juce\modules"))`"/>" }) -join "`n"
 $defines = "ASIO_STANDALONE=1&#10;ASIO_NO_DEPRECATED=1&#10;JUCE_WEB_BROWSER=0&#10;JUCE_USE_CURL=0"
@@ -72,8 +72,8 @@ $moduleList
                    androidScreenOrientation="unspecified" androidTheme="@android:style/Theme.DeviceDefault.NoActionBar"
                    extraCompilerFlags="-fexceptions -frtti" androidVersionCode="1">
       <CONFIGURATIONS>
-        <CONFIGURATION isDebug="1" name="Debug" headerPath="$headerPath" androidArchitectures="arm64-v8a"/>
-        <CONFIGURATION isDebug="0" name="Release" headerPath="$headerPath" androidArchitectures="arm64-v8a"/>
+        <CONFIGURATION isDebug="1" name="Debug" headerPath="$headerPath" androidArchitectures="arm64-v8a" optimisation="3"/>
+        <CONFIGURATION isDebug="0" name="Release" headerPath="$headerPath" androidArchitectures="arm64-v8a" optimisation="3"/>
       </CONFIGURATIONS>
       <MODULEPATHS>
 $modulePaths
