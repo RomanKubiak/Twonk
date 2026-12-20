@@ -937,6 +937,9 @@ void SequencerView::drawPicker(int index, ImVec2 pos, ImVec2 size)
     const float headH = Theme::px(44.0f);
     widgets::textLeft(ImVec2(panelMin.x + pad, panelMin.y), ImVec2(panelMin.x + Theme::px(200.0f), panelMin.y + headH),
                       (groovePicker ? "GROOVE" : pickerTitle()), Theme::px(17.0f), Theme::ink(Theme::textAlpha));
+    if (!groovePicker && pickerStaysOpen(index))   // between the heading and SORT, where there is room
+        widgets::textLeft(ImVec2(panelMin.x + Theme::px(150.0f), panelMin.y), ImVec2(panelMax.x - pad - Theme::px(270.0f), panelMin.y + headH),
+                          "A TAP PUTS IT ON THE TRACK AND PLAYS IT", Theme::px(12.0f), Theme::ink(Theme::labelAlpha));
     const float closeW = Theme::px(80.0f);
     ImGui::SetCursorScreenPos(ImVec2(panelMax.x - pad - closeW, panelMin.y + Theme::px(6.0f)));
     if (widgets::button("pickclose", "CLOSE", ImVec2(closeW, Theme::px(32.0f)))) {
@@ -1036,8 +1039,10 @@ void SequencerView::drawPicker(int index, ImVec2 pos, ImVec2 size)
             ImGui::PushID(i);
             if (widgets::button("item", name.c_str(), ImVec2(cellW, cellH), i == current)) {
                 listChoose(index, i);
-                pickerOpen = false;
-                pickerGroup = -1;
+                if (groovePicker || !pickerStaysOpen(index)) {
+                    pickerOpen = false;
+                    pickerGroup = -1;
+                }
             }
             ImGui::PopID();
         }

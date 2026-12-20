@@ -200,6 +200,7 @@ void DrumSynthView::pickerChoose(int index, int item)
     const DrumPreset& preset = DrumPresets::at(chosen);
     for (int p = 0; p < S::paramCount; ++p)
         sound(index, p).set(preset.values[static_cast<std::size_t>(p)]);
+    if (audition) audition(index);   // heard at once: the picker stays open for the next
 }
 
 void DrumSynthView::hexParam(int index, int param, ImVec2 pos, ImVec2 size)

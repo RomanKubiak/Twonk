@@ -369,6 +369,15 @@ bool App::init()
     };
     x0xView.setSavePack(savePack);
     stripDrums.setSavePack(savePack);
+    // a drum preset tapped in its picker is heard: one hit, a moment later, when its new values
+    // have reached the voice (and a cell model's process)
+    const auto audition = [this](int track) {
+        DrumSynth::Hit hit;
+        hit.level = 0.9f;
+        engine.drumHit(Sequencer::slotOf(track), hit, 0.25, 0.06);
+    };
+    x0xView.setAudition(audition);
+    stripDrums.setAudition(audition);
     {
         // the machines' ROMs: roms/ next to the binary (deployed), or the repo's food/roms
         const std::filesystem::path base(packsBase ? packsBase : "./");

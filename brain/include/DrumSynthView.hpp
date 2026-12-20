@@ -1,5 +1,7 @@
 #pragma once
 
+#include <functional>
+
 #include "SequencerView.hpp"
 
 #include <vector>
@@ -24,6 +26,8 @@ public:
 
     /// @brief Show a page of the properties (0-based, clamped).
     void setPage(int page);
+    /// @brief What plays track @p track once, to hear a preset as it is picked (the App's engine).
+    void setAudition(std::function<void(int track)> play) { audition = std::move(play); }
 
 protected:
     TrackNames trackNames(int index) const override;
@@ -35,11 +39,13 @@ protected:
     int pickerCurrent(int index) const override;
     std::string pickerName(int index, int item) const override;
     void pickerChoose(int index, int item) override;
+    bool pickerStaysOpen(int) const override { return true; }
     int pickerGroupCount(int index) const override;
     std::string pickerGroupName(int index, int group) const override;
     int pickerGroupOf(int index, int item) const override;
 
 private:
+    std::function<void(int)> audition;   ///< see setAudition
     /// @brief A sound parameter of track @p index.
     Parameter& sound(int index, int param) const;
     /// @brief One hexagon slider, bound to sound parameter @p param.

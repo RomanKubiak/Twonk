@@ -84,6 +84,9 @@ protected:
     virtual int pickerCurrent(int index) const = 0;               ///< @brief The chosen one, or -1.
     virtual std::string pickerName(int index, int item) const = 0;///< @brief The name of a choice.
     virtual void pickerChoose(int index, int item) = 0;           ///< @brief Act on a choice.
+    /// @brief Whether the picker stays open after a choice, for the next (a drum's presets: each
+    ///        is heard as it is tapped); CLOSE or a tap beside it closes it.
+    virtual bool pickerStaysOpen(int index) const { (void)index; return false; }
     /// @brief Groups the choices are filed in (a column beside them); below 2, one plain list.
     virtual int pickerGroupCount(int index) const { (void)index; return 0; }
     /// @brief The name of a group.

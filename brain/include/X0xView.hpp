@@ -51,6 +51,8 @@ public:
 
     /// @brief Show a page of the drum synth tracks' properties (0-based, clamped).
     void setDrumPage(int page) { drums.setPage(page); }
+    /// @brief What plays a drum synth track once, for its preset picker (DrumSynthView::setAudition).
+    void setAudition(std::function<void(int track)> play) { drums.setAudition(std::move(play)); }
     /// @brief Set what SAVE AS PACK calls (the App: it knows where the user's packs go).
     void setSavePack(SavePack save) { savePack = std::move(save); }
 
