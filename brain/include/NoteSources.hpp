@@ -47,6 +47,7 @@ public:
     virtual void show(std::uint64_t) {}               ///< @brief What the panel shows: what is heard by that frame.
     virtual void silence(Seq1601::NoteSink&) {}
     virtual const CellHost* host() const { return nullptr; }
+    virtual std::string written() const { return {}; }  ///< @brief Its lanes' notes, for the log.
     virtual std::string status() const { return {}; }   ///< @brief How it is doing, for the log.
     virtual void restart() {}
     virtual std::unique_ptr<CellHost> takeHost() { return nullptr; }

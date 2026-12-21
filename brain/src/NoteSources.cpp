@@ -48,6 +48,20 @@ std::string NoteSource::name() const { return kind == roll ? kindName(kind) : st
 
 namespace {
 
+/// @brief "| 60 62 - 64 |" a lane, @p at(lane, step) its note, under 0 a rest.
+template <class F> std::string noteRows(int lanes, int steps, F at)
+{
+    std::string out = "|";
+    for (int l = 0; l < lanes; ++l) {
+        for (int s = 0; s < steps; ++s) {
+            const int n = at(l, s);
+            out += n < 0 ? " -" : " " + std::to_string(n);
+        }
+        out += " |";
+    }
+    return out;
+}
+
 class RollSource final : public NoteSource {
 public:
     explicit RollSource(View& view) : NoteSource(roll, 1), view(view) {}
@@ -97,7 +111,7 @@ public:
         for (int l = 0; l < cell.seq.lanes(); ++l) lanes += cell.seq.keys.pending(l) ? '?' : (cell.seq.keys.playing() >> l) & 1u ? '#' : '.';
         return "keys " + cell.seq.keys.save() + ", lanes " + lanes + ", " + std::to_string(cell.seq.keys.semitones()) + " semitones, holding " +
                std::to_string(cell.seq.holding.size()) + ", at tick " + std::to_string(cell.seq.nextTick) + ", stretches: its cell " + std::to_string(cell.played) +
-               ", the core " + std::to_string(cell.playedHere);
+               ", the core " + std::to_string(cell.playedHere) + ", notes " + written();
     }
     std::unique_ptr<CellHost> takeHost() override { return std::move(cell.host); }
 
@@ -194,6 +208,12 @@ public:
         static_cast<Seq1601&>(cell.seq) = Seq1601{};
     }
 
+    std::string written() const override
+    {
+        const Seq1601& s = cell.seq;
+        return noteRows(2, Seq1601::rowStages, [&](int l, int k) { return s.gate(s.row(l).gateBus, l * Seq1601::rowStages + k) ? s.noteFor(l, k) : -1; });
+    }
+
 private:
     void panel(ImVec2 pos, ImVec2 size) override { view.draw(pos, size); }
     int plays() const override { return cell.seq.row(0).target; }
@@ -243,6 +263,13 @@ public:
             cell.seq.load(line.substr(7));
             cell.seq.takeTempo();
         }
+    }
+    std::string written() const override
+    {
+        return noteRows(2, Schaltwerk::stepCount, [&](int l, int k) {
+            const Schaltwerk::Track& t = cell.seq.editView().track[static_cast<std::size_t>(l)];
+            return t.step[static_cast<std::size_t>(k)] ? t.note + t.stepNote[static_cast<std::size_t>(k)] : -1;
+        });
     }
     // (a session that says nothing of its memory leaves it as it is, as the hardware would)
 
@@ -308,6 +335,14 @@ public:
     }
     ~SourceDarkTime() override { DarkTime::retireParameters(params, number - 1); }
     std::string laneName(int lane) const override { return lane == 0 ? "A" : "B"; }
+    std::string written() const override
+    {
+        return noteRows(2, DarkTime::rowSteps, [&](int l, int k) {
+            const int at = l * DarkTime::rowSteps + k;
+            const Parameter* pad = settings[static_cast<std::size_t>(DarkTime::sPad + at)];
+            return pad && pad->intValue() == DarkTime::padOn ? cell.seq.noteOf(at) : -1;
+        });
+    }
 
 private:
     void refresh() override { cell.seq.read(settings); }

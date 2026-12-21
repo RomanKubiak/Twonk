@@ -36,6 +36,8 @@ public:
     virtual int after(int step) const { return (step + 1) % std::max(1, steps()); }
     /// @brief Recording starts (or changes): ready @p lane, and the one after it with @p duo.
     virtual void prepare(Mode mode, int lane, bool duo) { (void)mode; (void)lane; (void)duo; }
+    /// @brief What keeps @p lane from being heard, in capitals for the strip; empty when nothing does.
+    virtual std::string mute(int lane) const { (void)lane; return {}; }
     virtual void write(int lane, int step, int note, int velocity) = 0;
     virtual void rest(int lane, int step) = 0;
     /// @brief One gate for all its lanes: a step with one voice plays it on both.
@@ -63,6 +65,7 @@ public:
     void arm(const std::string& owner, Mode mode);
     Mode mode(const std::string& owner) const { return owner == armed ? how : off; }
     bool active() const { return how != off; }
+    bool keyboard = true;   ///< a MIDI controller is listened to (else the strip says there is none)
     const std::string& owner() const { return armed; }
     /// @brief The step the next note goes on, in step mode, for the owner's page to mark; -1 none.
     int cursor(const std::string& owner) const { return mode(owner) == step ? at : -1; }

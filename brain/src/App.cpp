@@ -3633,6 +3633,24 @@ void App::screenshotRequest(int frame)
         std::remove((dir + "screenshot.request").c_str());
         return;
     }
+    if (view == "REC") {   // REC <kind> <number> step|live|off [two] [lane]: its page shown and armed; no shot
+        std::ifstream again(dir + "screenshot.request");
+        std::string kind, mode;
+        int number = 0, two = 0, lane = 0;
+        again >> view >> kind >> number >> mode >> two >> lane;
+        rec::Recorder& recorder = rec::Recorder::get();
+        for (const auto& s : noteSources.all())
+            if (kind == NoteSource::kindWord(s->kind) && number == s->number) {
+                menuBar.select(s->name().c_str());
+                recorder.arm(s->owner(), mode == "step" ? rec::step : mode == "live" ? rec::live : rec::off);
+                recorder.setDuo(two != 0);
+                recorder.setLane(lane);
+            }
+        std::printf("request: recording %s\n", recorder.active() ? recorder.owner().c_str() : "nothing");
+        std::fflush(stdout);
+        std::remove((dir + "screenshot.request").c_str());
+        return;
+    }
     if (view == "SOURCE") {   // SOURCE <kind> <number> [add | remove | a line it is saved as]: set, and how it is doing; no shot
         std::ifstream again(dir + "screenshot.request");
         for (std::string line; std::getline(again, line);) {
@@ -4127,6 +4145,7 @@ void App::liveFrame()
             else if (play == "1") include.push_back(name);
         }
         livePlay.listen(exclude, include);
+        rec::Recorder::get().keyboard = !livePlay.ports().empty();
     }
 
     // every note as it was played: for what records

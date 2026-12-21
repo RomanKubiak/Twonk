@@ -76,8 +76,16 @@ void recordStrip(const std::string& owner, rec::Target& target, ImVec2 pos, ImVe
     } else {
         say = "from a MIDI controller: step by step, or in time as it runs";
     }
+    if (!r.keyboard) {
+        say = "no keyboard is listened to: turn its PLAY on in CONFIG > MIDI";
+    } else if (mode != rec::off) {
+        const int lane = std::clamp(r.lane(), 0, std::max(0, target.lanes() - 1));
+        std::string why = target.mute(lane);
+        if (why.empty() && r.duo() && lane + 1 < target.lanes()) why = target.mute(lane + 1);
+        if (!why.empty()) say += "   (not heard: " + why + ")";
+    }
     const float right = pos.x + size.x - unit * 0.8f;
-    textLeft(ImVec2(x + gap, pos.y), ImVec2(right - gap, pos.y + h), say.c_str(), font, mode == rec::off ? Theme::ink(Theme::labelAlpha) : red);
+    textLeft(ImVec2(x + gap, pos.y), ImVec2(right - gap, pos.y + h), say.c_str(), font, mode == rec::off && r.keyboard ? Theme::ink(Theme::labelAlpha) : red);
     if (mode != rec::off) {   // CLEAR: a second tap clears
         static std::string asked;
         static double askedAt = 0.0;

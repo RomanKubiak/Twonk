@@ -14,6 +14,7 @@ namespace rec {
 class Seq1601Target final : public Target {
 public:
     explicit Seq1601Target(Seq1601& seq) : seq(seq) {}
+    std::string mute(int lane) const override;
     int steps() const override { return seq.length(); }
     int lanes() const override { return 2; }
     std::string laneName(int lane) const override { return seq.mode() == Seq1601::Mode::single ? "1 - 16" : lane == 0 ? "ROW A" : "ROW B"; }
@@ -38,6 +39,8 @@ public:
     std::string laneName(int lane) const override { return "TRACK " + std::to_string(lane + 1); }
     double heard() const override { return static_cast<double>(sw.playingStep(first)); }
     int after(int step) const override;
+    void prepare(Mode mode, int lane, bool duo) override;
+    std::string mute(int lane) const override;
     void write(int lane, int step, int note, int velocity) override { sw.recordStep(lane, step, note, velocity); }
     void rest(int lane, int step) override { sw.recordRest(lane, step); }
     void clear(int lane, bool duo) override;
@@ -53,6 +56,7 @@ private:
 class DarkTimeTarget final : public Target {
 public:
     DarkTimeTarget(const DarkTime& unit, const DarkTime::Settings& settings, int lane) : unit(unit), at(settings), first(lane) {}
+    std::string mute(int lane) const override;
     int steps() const override { return unit.linked() == DarkTime::sixteen ? DarkTime::steps : DarkTime::rowSteps; }
     int lanes() const override { return 2; }
     std::string laneName(int lane) const override { return unit.linked() == DarkTime::sixteen ? "1 - 16" : lane == 0 ? "ROW 1-8" : "ROW 9-16"; }

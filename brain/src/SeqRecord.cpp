@@ -21,8 +21,16 @@ void Seq1601Target::gate(int lane, int step, bool on)
     seq.setGate(seq.row(lane).gateBus, lane * Seq1601::rowStages + step, on);
 }
 
-void Seq1601Target::prepare(Mode, int, bool duo)
+std::string Seq1601Target::mute(int lane) const
 {
+    if (!seq.enabled()) return "RUN IS OFF";
+    if (seq.mode() == Seq1601::Mode::single) return seq.row(0).target == Seq1601::off && seq.row(1).target == Seq1601::off ? "BOTH OUTPUTS ARE OFF" : "";
+    return seq.row(lane).target == Seq1601::off ? (lane == 0 ? "OUTPUT A IS OFF" : "OUTPUT B IS OFF") : "";
+}
+
+void Seq1601Target::prepare(Mode mode, int, bool duo)
+{
+    if (mode == live) seq.setEnabled(true);   // in time with it: it has to run
     if (duo && seq.mode() == Seq1601::Mode::single) {
         seq.setMode(Seq1601::Mode::split);
         seq.setLength(Seq1601::rowStages);
@@ -64,6 +72,18 @@ int SchaltwerkTarget::after(int step) const
     return step + 1 > t.end - 1 || step + 1 < t.start - 1 ? t.start - 1 : step + 1;
 }
 
+void SchaltwerkTarget::prepare(Mode mode, int, bool)
+{
+    if (mode == live && !sw.running()) sw.pressStart();
+}
+
+std::string SchaltwerkTarget::mute(int lane) const
+{
+    const Schaltwerk::Track& t = sw.editView().track[static_cast<std::size_t>(std::clamp(lane, 0, Schaltwerk::trackCount - 1))];
+    const std::string track = "TRACK " + std::to_string(lane + 1);
+    return t.target == Seq1601::off ? track + " PLAYS NOTHING: Chn Event" : !t.on ? track + " IS NOT ON" : !sw.running() ? "STOPPED: Start" : "";
+}
+
 void SchaltwerkTarget::clear(int lane, bool duo)
 {
     for (int s = 0; s < Schaltwerk::stepCount; ++s) {
@@ -98,8 +118,16 @@ void DarkTimeTarget::set(int setting, float value)
     if (Parameter* q = at[static_cast<std::size_t>(setting)]) q->set(value);
 }
 
-void DarkTimeTarget::prepare(Mode, int, bool duo)
+std::string DarkTimeTarget::mute(int lane) const
 {
+    if (!unit.running()) return "STOPPED: Start/Stop";
+    const int row = unit.linked() == DarkTime::sixteen ? 0 : lane;
+    return unit.target(row) == Seq1601::off ? (row == 0 ? "1-8 PLAYS OFF" : "9-16 PLAYS OFF") : "";
+}
+
+void DarkTimeTarget::prepare(Mode mode, int, bool duo)
+{
+    if (mode == live) set(DarkTime::sRun, 1.0f);
     if (duo) set(DarkTime::sLink, static_cast<float>(DarkTime::twoRows));
     const DarkTime was = now();
     for (int row = 0; row < DarkTime::rows; ++row) widen(row, was.rootOf(row));

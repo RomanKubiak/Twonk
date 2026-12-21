@@ -244,7 +244,7 @@ void Recorder::liveOff(Target& target, const Event& e, double now)
 void Recorder::put(Target&, int lane, int st, int note, int velocity)
 {
     waiting.erase(std::remove_if(waiting.begin(), waiting.end(), [&](const Waiting& w) { return w.lane == lane && w.step == st; }), waiting.end());
-    waiting.push_back({lane, st, note, velocity, 1, now()});
+    waiting.push_back({lane, st, note, velocity, 1, seen});
 }
 
 void Recorder::stretch(Target& target, int lane, int st, int length)

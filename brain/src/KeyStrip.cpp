@@ -1,5 +1,6 @@
 #include "KeyStrip.hpp"
 
+#include "NoteRecorder.hpp"
 #include "NoteSources.hpp"
 #include "Theme.hpp"
 #include "Widgets.hpp"
@@ -44,6 +45,11 @@ void keyStrip(NoteSource& source, ImVec2 pos, ImVec2 size)
     choice("mode", "A KEY PLAYS IT  ->  WHILE HELD / UNTIL STRUCK AGAIN / ONCE THROUGH", keys->mode, KeyTrigger::modeCount,
            [](int i) { return std::string(KeyTrigger::modeName(i)); }, place(Theme::px(130.0f)));
     if (keys->mode != was) keys->letGo();
+    if (keys->mode != KeyTrigger::off && !rec::Recorder::get().keyboard) {
+        // (the lamps' place, and all after it, is for this)
+        const char* none = "no keyboard is listened to: turn its PLAY on in CONFIG > MIDI";
+        textLeft(ImVec2(pos.x + size.x - textSize(none, font).x - gap, pos.y), ImVec2(pos.x + size.x, pos.y + h), none, font, IM_COL32(214, 40, 34, 255));
+    }
     if (keys->mode == KeyTrigger::off) {
         textLeft(ImVec2(x + gap, pos.y), ImVec2(pos.x + size.x, pos.y + h),
                  "a MIDI keyboard starts, stops and transposes it in time: GATE while a key is held, LATCH until it is struck again, ONCE one time through", font,

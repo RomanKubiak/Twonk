@@ -32,6 +32,15 @@ The last three have no note lengths: TIE writes the note again on the next step.
 While a sequencer records, a key held on the controller has the voice, and the sequencer takes it
 back when the key is let go.
 
+## When nothing is recorded or heard
+
+- "no keyboard is listened to": every MIDI input has its PLAY off. Turn the controller's on in
+  CONFIG > MIDI.
+- "not heard: ...": the notes are recorded, but the lane plays nothing, and this is why (its output
+  is OFF, the track is not on, the sequencer is stopped).
+- REALTIME turns on a 1601's RUN, a Schaltwerk's Start and a Dark Time's Start/Stop by itself; the
+  transport's PLAY is still yours to press.
+
 ## In the code
 
 `NoteRecorder.hpp` has the recorder and `rec::Target`, which a sequencer implements to be recorded

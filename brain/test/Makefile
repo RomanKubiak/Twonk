@@ -187,8 +187,8 @@ seqcells/%: ../cells/%/main.cpp ../cells/runtime/SeqProcessor.hpp ../include/cel
 	$(PROGRAM) $(CXXFLAGS) $(INC) -I../cells/runtime -isystem ../third_party/json -o $@ $< $(SEQ_UNITS) ../cells/runtime/Cell.cpp sections_empty.o -lpthread
 test_seqcell: test_seqcell.cpp ../include/SeqCell.hpp ../src/CellHost.cpp ../include/CellHost.hpp $(SEQ_UNITS) seqcells/seq1601 seqcells/schaltwerk seqcells/hive seqcells/darktime
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -isystem ../third_party/json -o $@ test_seqcell.cpp ../src/CellHost.cpp $(SEQ_UNITS) -lpthread
-test_keytrigger: test_keytrigger.cpp ../src/SeqRecord.cpp ../include/SeqRecord.hpp ../include/NoteRecorder.hpp $(SEQ_UNITS) $(SEQ_HEADERS)
-	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -isystem ../third_party/json -o $@ test_keytrigger.cpp ../src/SeqRecord.cpp $(SEQ_UNITS)
+test_keytrigger: test_keytrigger.cpp ../src/SeqRecord.cpp ../src/NoteRecorder.cpp ../src/SynthPattern.cpp ../include/SeqRecord.hpp ../include/NoteRecorder.hpp $(SEQ_UNITS) $(SEQ_HEADERS)
+	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -isystem ../third_party/json -o $@ test_keytrigger.cpp ../src/SeqRecord.cpp ../src/NoteRecorder.cpp ../src/SynthPattern.cpp $(SEQ_UNITS)
 
 # the DRUMSYNTH models as cells, and the core's DrumSynth driving them
 GEONKICK_C = $(wildcard ../cells/geonkick/upstream/*.c)

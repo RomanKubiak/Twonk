@@ -11,6 +11,8 @@
 #include <algorithm>
 #include <cstdio>
 #include <map>
+#include <memory>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -80,6 +82,57 @@ void set(Seq1601& s)
         s.setNote(1, k, 50 + k);
         s.setGate(0, k, true);
         s.setGate(0, k + 8, true);
+    }
+}
+
+/// Record @p r's sequencer in time, as its page does a frame: keys at 1000 frames a tick, 6 ticks a step.
+template <class T, class M, class F, class N> void inTime(const char* who, Rig<T>& r, M target, F refresh, N noteAt)
+{
+    for (const bool two : {false, true}) {
+        rec::Recorder rec;
+        rec.arm("x", rec::live);
+        rec.setDuo(two);
+        rec.setLane(0);
+        const double start = rec::Recorder::now();
+        // steps are a run of eight from here on; the second round is recorded, on steps known by then
+        struct Key { double step; bool on; int note; };
+        const std::vector<Key> keys = {{9.0, true, 50}, {9.8, false, 50},       // on the beat
+                                       {10.75, true, 53}, {11.5, false, 53},    // early for step 12
+                                       {13.3, true, 57}, {14.0, false, 57},     // late for 13
+                                       {15.0, true, 48}, {15.05, true, 64}, {15.9, false, 48}, {15.9, false, 64}};
+        const std::int64_t from = r.frame;
+        std::size_t next = 0;
+        int cycle = 8;
+        std::int64_t zero = -1;
+        while (r.frame < from + 26 * 6000) {
+            refresh();
+            r.w.now = r.frame;
+            r.w.horizon = r.frame + 5760;
+            playWindow(r.seq, r.w, r.log);
+            r.seq.showUpTo(static_cast<std::uint64_t>(r.frame));
+            auto t = target(0);
+            cycle = t->steps();
+            const double now = start + static_cast<double>(r.frame) / 48000.0;
+            if (zero < 0 && t->heard() == 0.0) zero = r.frame - r.frame % 6000;
+            if (zero >= 0)
+                while (next < keys.size() && static_cast<double>(zero) + keys[next].step * 6000.0 <= static_cast<double>(r.frame)) {
+                    const Key& k = keys[next++];
+                    rec.push({k.on, k.note, 100, start + (static_cast<double>(zero) + k.step * 6000.0) / 48000.0});
+                }
+            rec.run("x", *t, now);
+            r.frame += 800;
+        }
+        refresh();
+        const auto at = [&](int lane, int step) { return noteAt(lane, step % cycle); };
+        const bool one = at(0, 9) == 50 && at(0, 11) == 53 && at(0, 13) == 57;
+        const bool last = two ? at(0, 15) == 48 && at(1, 15) == 64 : at(0, 15) == 64;
+        ck((std::string(who) + (two ? ", TWO VOICES" : "") + ": REALTIME, each key on the step it was meant for").c_str(), next == keys.size() && one);
+        ck(two ? "... two together, the lower to the first lane" : "... two together in ONE VOICE: the last", last);
+        if (!one || !last)
+            for (int l = 0; l < 2; ++l) {
+                for (int s = 0; s < cycle; ++s) std::printf(" %d", noteAt(l, s));
+                std::printf("  (of %d, start %lld)\n", cycle, static_cast<long long>(zero));
+            }
     }
 }
 
@@ -284,6 +337,24 @@ int main()
         s.setLength(16);
         rec.write(0, 12, 30, 100);
         ck("... 16/1: step 13 is on row B, for both outputs", s.noteFor(1, 4) == 30 && s.gate(s.row(0).gateBus, 12));
+    }
+    {   // REALTIME, each of them: struck on, early and late of a step's beat, one voice and two
+        Rig<Seq1601> a;
+        set(a.seq);
+        a.seq.setEnabled(false);
+        inTime("1601", a, [&](int) { return std::make_unique<rec::Seq1601Target>(a.seq); }, [] {},
+               [&](int l, int s) { return a.seq.gate(a.seq.row(l).gateBus, l * 8 + s) ? a.seq.noteFor(l, s) : -1; });
+        Rig<Schaltwerk> b;
+        inTime("SCHALTWERK", b, [&](int l) { return std::make_unique<rec::SchaltwerkTarget>(b.seq, l); }, [] {}, [&](int l, int s) {
+            const Schaltwerk::Track& t = b.seq.editView().track[static_cast<std::size_t>(l)];
+            return t.step[static_cast<std::size_t>(s)] ? t.note + t.stepNote[static_cast<std::size_t>(s)] : -1;
+        });
+        Parameters params;
+        const DarkTime::Settings at = DarkTime::registerParameters(params, 0);
+        at[DarkTime::sRun]->set(0);
+        Rig<DarkTime> c(0);
+        inTime("DARK TIME", c, [&](int l) { return std::make_unique<rec::DarkTimeTarget>(c.seq, at, l); }, [&] { c.seq.read(at); },
+               [&](int l, int s) { return at[static_cast<std::size_t>(DarkTime::sPad + l * 8 + s)]->intValue() == DarkTime::padOn ? c.seq.noteOf(l * 8 + s) : -1; });
     }
     std::printf(fails ? "%d FAILED\n" : "all passed\n", fails);
     return fails ? 1 : 0;
