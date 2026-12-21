@@ -386,7 +386,7 @@ test_ctrlr: test_ctrlr.cpp ../libctrlr/src/ctrlr.cpp ../libctrlr/include/ctrlr/c
 clean:
 	rm -rf cells synthcells obj
 	rm -f test_synth_cell test_drop drop_test test_grains grains_test test_tresonator tresonator_test sections_tr.o test_glitch glitch_test sections_gl.o test_openrig openrig_test sections_or.o test_sher sher_test sections_sh.o sher_dsp.o test_tuner tuner_test sections_tu.o
-	rm -f test_screens test_cell test_cellui test_cellrack stardust_lpd_test sections.o alienator_test sections_al.o test_alienator_cell vacmod_test sections_vm.o test_vacmod_cell tube2k2m_test sections_tb.o test_2k2m_cell spring_test sections_sp.o bbd_test sections_bb.o test_spring_cell test_bbd test_inserts_cell $(INSERT_CELLS) sections_empty.o test_blast test_rack test_drumcell test_drum_cells drumcells/* geonkick.a geonkickobj/*.o test_mididecode test_net test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive bench_additive test_schaltwerk test_spring test_hive test_mod test_mixer test_transport open303.a open303obj/*.o test_vacmod test_ctrlr lua.a luaobj/*.o test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip chipemu.a chipobj/*.o
+	rm -f test_midihotplug test_midiclock test_rtmidi.o test_screens test_cell test_cellui test_cellrack stardust_lpd_test sections.o alienator_test sections_al.o test_alienator_cell vacmod_test sections_vm.o test_vacmod_cell tube2k2m_test sections_tb.o test_2k2m_cell spring_test sections_sp.o bbd_test sections_bb.o test_spring_cell test_bbd test_inserts_cell $(INSERT_CELLS) sections_empty.o test_blast test_rack test_drumcell test_drum_cells drumcells/* geonkick.a geonkickobj/*.o test_mididecode test_net test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive bench_additive test_schaltwerk test_spring test_hive test_mod test_mixer test_transport open303.a open303obj/*.o test_vacmod test_ctrlr lua.a luaobj/*.o test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip chipemu.a chipobj/*.o
 
 .PHONY: test build clean $(addprefix run-,$(TESTS))
 
@@ -396,6 +396,22 @@ test_2k2m: test_2k2m.cpp ../cells/tube2k2m/Tube2k2m.cpp ../cells/tube2k2m/Tube2k
 
 test_mididecode: test_mididecode.cpp ../src/MidiDecoder.cpp ../include/MidiMonitor.hpp
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_mididecode.cpp ../src/MidiDecoder.cpp
+
+# The MIDI clock and devices plugged in and out, against ALSA's real sequencer: they need libasound and
+# /dev/snd/seq, so they are not among TESTS. "make test-midi" on a machine with both, or from brain/:
+#   podman run --rm --userns=keep-id --group-add keep-groups --device /dev/snd/seq -v "$$PWD":/src:Z \
+#          -w /src/test twonk-core-build make test-midi
+MIDI_SRC = ../src/MidiHub.cpp ../src/Prefs.cpp ../src/MidiPortWatch.cpp
+MIDI_HDR = ../include/MidiHub.hpp ../include/MidiPortWatch.hpp ../include/MidiNames.hpp
+MIDI_INC = -D__LINUX_ALSA__ -I../third_party/rtmidi
+test_rtmidi.o: ../third_party/rtmidi/RtMidi.cpp
+	$(CXX) -O1 -std=c++17 -w $(MIDI_INC) -c -o $@ $<
+test_midihotplug test_midiclock: %: %.cpp $(MIDI_SRC) $(MIDI_HDR) test_rtmidi.o
+	$(CXX) $(CXXFLAGS) $(INC) $(MIDI_INC) -o $@ $< $(MIDI_SRC) test_rtmidi.o -lasound -lpthread
+.PHONY: test-midi
+test-midi: test_midihotplug test_midiclock
+	./test_midiclock
+	./test_midihotplug
 
 test_spring: test_spring.cpp ../cells/spring/Spring.cpp ../cells/spring/Spring.hpp
 	$(PROGRAM) -O2 -g -std=c++17 -Wall -Wextra -Werror $(INC) -I../cells/spring -o $@ test_spring.cpp ../cells/spring/Spring.cpp

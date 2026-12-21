@@ -114,6 +114,17 @@ public:
     void allNotesOff();
     /// @brief Forget the open ports, so a changed choice in CONFIG is picked up. Control thread.
     void reconnect();
+    /// @brief The port @p alsaName (as RtMidi names it, numbers and all) was unplugged: closed, as
+    ///        ALSA dropped the connection though RtMidi still calls it open. The other ports are
+    ///        left alone. Control thread.
+    void portGone(const std::string& alsaName);
+    /// @brief The port @p alsaName was plugged in: a destination that goes to it opens it on its
+    ///        next message, and one taking the clock joins the running song with SONG POSITION and
+    ///        CONTINUE on the next 16th. Control thread.
+    void portCame(const std::string& alsaName);
+    /// @brief The clock output as it is, in a line for CONFIG: the tempo measured from the ticks
+    ///        really sent, and to which ports. Control thread.
+    std::string clockState();
     /// @brief The port a destination resolves to now, or "" (for CONFIG's notes).
     std::string portOf(int destination) const;
     /// @brief Deliver @p destination's messages to @p sink instead of a port (CHIP: the app's

@@ -13,6 +13,7 @@ reference to [api/](api/) (not kept in git).
 
 - [brain/ctrlr6.md](brain/ctrlr6.md) — the device file format
 - [brain/libctrlr.md](brain/libctrlr.md) — the device file loader as a library (static and shared)
+- [brain/midi.md](brain/midi.md) — MIDI devices plugged in and out, and the clock out
 - [brain/mixer.md](brain/mixer.md)
 - [brain/mixer/usbaudio.md](brain/mixer/usbaudio.md)
 - [brain/os.md](brain/os.md)

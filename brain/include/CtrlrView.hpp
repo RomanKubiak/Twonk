@@ -51,6 +51,9 @@ public:
     LiveTarget liveTarget() const override;
     /// @brief The ports the instances read their device's own MIDI from (not a controller's).
     std::vector<std::string> instanceInputs() const;
+    /// @brief The port @p alsaName was plugged in or out: an input on it is closed, and looked for
+    ///        again on the next frame.
+    void portChanged(const std::string& alsaName);
     /// @brief A controller's message the live route delivered to @p destination on @p channel
     ///        (0-15): the instances there show what it changed, without sending it again.
     void forwarded(int destination, int channel, const std::vector<unsigned char>& message);

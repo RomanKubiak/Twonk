@@ -8,6 +8,7 @@
 #include "StallWatch.hpp"
 #include "Effects.hpp"
 #include "MidiControl.hpp"
+#include "MidiNames.hpp"
 #include "Prefs.hpp"
 #include "Theme.hpp"
 #include "Tb303.hpp"
@@ -908,6 +909,7 @@ void App::drawFrame()
                  transport.isPlaying(), transport.tempo());   // the pad moves on (spring, ball, take) before the routes read it
     runModulation();
     pollControls();
+    pollMidiPorts();
     liveFrame();
     cellRack.setTransport(transport.tempo(), static_cast<double>(transport.tick()) / 24.0, transport.isPlaying());
     if (!cellsScanned) {   // every cell there is, once (CONFIG > CELLS rescans)
@@ -3057,6 +3059,38 @@ void App::refreshMidiDevices()
         const bool dest = id.size() > 10 && (id.compare(id.size() - 10, 10, ".midi.dest") == 0);
         if (dest && static_cast<int>(p.options().size()) == MidiHub::allDestinations) p.setOptions(names);
     }
+    listenControls();
+}
+
+void App::pollMidiPorts()
+{
+    const std::vector<MidiPortWatch::Event> events = midiPorts.poll();
+    if (events.empty()) return;
+    bool controls = false, came = false;
+    for (const MidiPortWatch::Event& e : events) {
+        std::printf("midi: %s: %s\n", MidiHub::displayName(e.name).c_str(), MidiPortWatch::describe(e).c_str());
+        if (e.plugged) {
+            midiHub.portCame(e.name);
+            came = true;
+        } else {
+            midiHub.portGone(e.name);
+            midiThru.portGone(e.name);
+            livePlay.portGone(e.name);
+        }
+        ctrlrView.portChanged(e.name);
+        settingsView.midiPortChanged(e);
+        for (int s = 0; s < MidiHub::maxDevices; ++s)
+            controls = controls || (prefs.get(MidiHub::deviceKey(s, ".control")) == "1" && samePort(prefs.get(MidiHub::deviceKey(s)), e.name));
+        const std::string chosen = prefs.get(Prefs::midiInput);
+        if (e.plugged && midiControl && !chosen.empty() && samePort(chosen, e.name)) midiControl->openNamed(chosen);
+    }
+    if (came) midiThru.refresh();
+    if (controls) listenControls();
+    liveListenAge = 1000;   // the instruments' inputs, on this frame
+}
+
+void App::listenControls()
+{
     // the controllers: every device whose IN is enabled and marked CONTROL
     std::vector<std::string> control;
     for (int s = 0; s < MidiHub::maxDevices; ++s)
@@ -3158,6 +3192,7 @@ void App::attachSettings()
     };
     hooks.midiDestinationsChanged = [this] { midiHub.reconnect(); };
     hooks.midiDevicesChanged = [this] { refreshMidiDevices(); };
+    hooks.midiClockState = [this] { return midiHub.clockState(); };
     // VACMOD: what is sent there goes to every insert cell that takes MIDI (the VACMODs' APC:
     // notes, bend, the mod wheel), each on the channel it picks
     midiHub.setInternal(MidiHub::vacmodOut, [this](const unsigned char* bytes, std::size_t count) { cellRack.midiIn(bytes, count); });

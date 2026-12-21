@@ -101,3 +101,6 @@ test_comb
 sections_cb.o
 test_insert_presets
 insert-presets-test.conf
+test_midihotplug
+test_midiclock
+test_rtmidi.o

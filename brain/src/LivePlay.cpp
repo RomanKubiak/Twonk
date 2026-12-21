@@ -196,6 +196,12 @@ void LivePlay::listen(const std::vector<std::string>& exclude, const std::vector
     }
 }
 
+void LivePlay::portGone(const std::string& alsaName)
+{
+    auto& ports = impl->ports;
+    ports.erase(std::remove_if(ports.begin(), ports.end(), [&](const std::unique_ptr<Impl::Port>& p) { return p->name == alsaName; }), ports.end());
+}
+
 std::vector<std::string> LivePlay::ports() const
 {
     std::vector<std::string> out;

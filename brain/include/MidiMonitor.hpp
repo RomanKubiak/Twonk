@@ -44,7 +44,7 @@ class MidiMonitor {
 public:
     struct Line {
         std::string time, source, text;
-        int kind = 0;   ///< 0 a message, 1 a decoded (N)RPN, 2 SysEx / system
+        int kind = 0;   ///< 0 a message, 1 a decoded (N)RPN, 2 SysEx / system, 3 plugged in, 4 unplugged
     };
     static constexpr std::size_t maxLines = 400;
 
@@ -56,6 +56,10 @@ public:
     /// @brief Open the inputs that came, close the ones that went. UI thread, while shown
     ///        (it looks again every two seconds by itself).
     void poll(double now);
+    /// @brief The port @p alsaName was plugged in or out: @p text goes into the lines (shown or not,
+    ///        so what happened meanwhile is there when the tab is opened), and the ports are looked
+    ///        at again on the next @ref poll. UI thread.
+    void portChanged(const std::string& alsaName, bool plugged, const std::string& text);
     /// @brief The lines, oldest first, and a count that grows with every line added.
     std::vector<Line> lines(std::uint64_t* added = nullptr) const;
     void clear();

@@ -90,15 +90,24 @@ struct MidiHub::Impl {
     std::atomic<bool> freeRun{true};        ///< the clock while stopped
     Clock::time_point freeNext{};           ///< the next tick while stopped
     std::vector<std::string> clockSkip;     ///< ports clocked elsewhere (under portLock)
+    std::array<std::atomic<bool>, allDestinations> joining{};   ///< plugged in mid-song: to be told where it is
+    std::array<std::atomic<std::uint64_t>, allDestinations> clockSent{};   ///< ticks handed to an open port
+    // clockState's measurement (control thread)
+    std::array<std::uint64_t, allDestinations> clockSeen{};
+    Clock::time_point clockSeenAt{};
+    std::string clockLine;
 
     explicit Impl(const Prefs& p) : prefs(p) {}
     /// @brief Song Position Pointer (16ths) to every destination taking the clock, now.
-    void songPointer(int sixteenths);
+    ///        @p only: to that one alone.
+    void songPointer(int sixteenths, int only = off);
     bool skipped(int destination);
 
     /// @brief A one-byte realtime message to every destination taking the clock, now.
-    void realtime(unsigned char status);
+    void realtime(unsigned char status, int only = off);
     void clockLoop();
+    /// @brief Before tick @p tick goes out, with no lock held: whoever was plugged in mid-song.
+    void join(long long tick);
 
     std::string wanted(int destination) const;
     bool ensure(int destination);   ///< worker thread, lock held
@@ -186,6 +195,8 @@ void MidiHub::Impl::run()
                 try {
                     if (!message.longer.empty()) port.out->sendMessage(message.longer.data(), message.longer.size());
                     else port.out->sendMessage(message.bytes.data(), message.length);
+                    if (message.longer.empty() && message.bytes[0] == 0xF8)
+                        clockSent[static_cast<std::size_t>(message.destination)].fetch_add(1, std::memory_order_relaxed);
                 } catch (const RtMidiError&) {
                     port.out->closePort();   // gone (unplugged): looked for again on a later message
                     port.name.clear();
@@ -304,7 +315,7 @@ bool MidiHub::Impl::skipped(int destination)
     return false;
 }
 
-void MidiHub::Impl::songPointer(int sixteenths)
+void MidiHub::Impl::songPointer(int sixteenths, int only)
 {
     const int v = std::clamp(sixteenths, 0, 16383);
 
@@ -314,6 +325,7 @@ void MidiHub::Impl::songPointer(int sixteenths)
         std::lock_guard<std::mutex> guard(lock);
         for (int d = off + 1; d < allDestinations; ++d) {
             if (!clockOn[static_cast<std::size_t>(d)].load(std::memory_order_relaxed) || skip[static_cast<std::size_t>(d)]) continue;
+            if (only != off && d != only) continue;
             Pending p(Clock::now(), d, {0xF2, static_cast<unsigned char>(v & 0x7F), static_cast<unsigned char>((v >> 7) & 0x7F)}, false);
             queue.insert(std::upper_bound(queue.begin(), queue.end(), p, [](const Pending& a, const Pending& b) { return a.at < b.at; }), p);
         }
@@ -321,7 +333,17 @@ void MidiHub::Impl::songPointer(int sixteenths)
     wake.notify_all();
 }
 
-void MidiHub::Impl::realtime(unsigned char status)
+void MidiHub::Impl::join(long long tick)
+{
+    if (tick % 6 != 0) return;   // a song position counts 16ths
+    for (int d = off + 1; d < allDestinations; ++d) {
+        if (!joining[static_cast<std::size_t>(d)].exchange(false, std::memory_order_relaxed)) continue;
+        songPointer(static_cast<int>(tick / 6), d);
+        realtime(0xFB, d);
+    }
+}
+
+void MidiHub::Impl::realtime(unsigned char status, int only)
 {
     // which destinations are skipped, looked at before the queue's lock (never both held)
     std::array<bool, allDestinations> skip{};
@@ -330,6 +352,7 @@ void MidiHub::Impl::realtime(unsigned char status)
         std::lock_guard<std::mutex> guard(lock);
         for (int d = off + 1; d < allDestinations; ++d) {
             if (!clockOn[static_cast<std::size_t>(d)].load(std::memory_order_relaxed) || skip[static_cast<std::size_t>(d)]) continue;
+            if (only != off && d != only) continue;
             Pending p(Clock::now(), d, {status, 0, 0}, false);
             p.length = 1;
             queue.insert(std::upper_bound(queue.begin(), queue.end(), p, [](const Pending& a, const Pending& b) { return a.at < b.at; }), p);
@@ -368,6 +391,7 @@ void MidiHub::Impl::clockLoop()
                 continue;
             }
             startPending = false;
+            for (auto& j : joining) j.store(false, std::memory_order_relaxed);   // told with everyone else
             const unsigned char status = startStatus;
             const int position = songPosition;
             guard.unlock();
@@ -380,7 +404,9 @@ void MidiHub::Impl::clockLoop()
         while (static_cast<double>(ticksSent + 1) <= due) {   // every tick come due, the first at once
             ++ticksSent;
             ticks.store(ticksSent, std::memory_order_relaxed);
+            const long long tick = ticksSent;
             guard.unlock();
+            join(tick);
             realtime(0xF8);
             guard.lock();
         }
@@ -621,8 +647,12 @@ void MidiHub::allNotesOff()
 {
     {
         std::lock_guard<std::mutex> guard(impl->lock);
-        // whatever was still to start is dropped; whatever is sounding ends now
-        impl->queue.erase(std::remove_if(impl->queue.begin(), impl->queue.end(), [](const Pending& p) { return !p.noteOff; }),
+        // whatever was still to start is dropped; whatever is sounding ends now. The clock's own
+        // messages stay: the STOP that goes with this may not have left yet
+        impl->queue.erase(std::remove_if(impl->queue.begin(), impl->queue.end(), [](const Pending& p) {
+                              const bool system = !p.call && p.longer.empty() && p.bytes[0] >= 0xF2;
+                              return !p.noteOff && !system;
+                          }),
                           impl->queue.end());
         for (Pending& p : impl->queue)
             p.at = Clock::now();
@@ -639,6 +669,59 @@ void MidiHub::reconnect()
         port.name.clear();
         port.nextTry = {};
     }
+}
+
+void MidiHub::portGone(const std::string& alsaName)
+{
+    std::lock_guard<std::mutex> guard(impl->portLock);
+    for (Impl::Port& port : impl->ports) {
+        if (port.name != alsaName) continue;
+        if (port.out && port.out->isPortOpen()) port.out->closePort();
+        port.name.clear();
+        port.nextTry = {};
+    }
+}
+
+void MidiHub::portCame(const std::string& alsaName)
+{
+    {
+        std::lock_guard<std::mutex> guard(impl->portLock);
+        for (Impl::Port& port : impl->ports) port.nextTry = {};   // looked for at once, not in two seconds
+    }
+    for (int d = off + 1; d < allDestinations; ++d) {
+        const std::string name = impl->wanted(d);
+        const std::size_t i = static_cast<std::size_t>(d);
+        if (!name.empty() && samePort(name, alsaName) && impl->clockOn[i].load(std::memory_order_relaxed))
+            impl->joining[i].store(true, std::memory_order_relaxed);
+    }
+}
+
+std::string MidiHub::clockState()
+{
+    const Clock::time_point now = Clock::now();
+    const double span = std::chrono::duration<double>(now - impl->clockSeenAt).count();
+    if (span < 1.0 && !impl->clockLine.empty()) return impl->clockLine;
+    impl->clockSeenAt = now;
+    std::string to, missing;
+    double fastest = 0.0;
+    const auto add = [](std::string& list, const char* name) { list += (list.empty() ? "" : ", ") + std::string(name); };
+    for (int d = off + 1; d < allDestinations; ++d) {
+        const std::size_t i = static_cast<std::size_t>(d);
+        const std::uint64_t sent = impl->clockSent[i].load(std::memory_order_relaxed);
+        const std::uint64_t since = sent - impl->clockSeen[i];
+        impl->clockSeen[i] = sent;
+        if (!impl->clockOn[i].load(std::memory_order_relaxed) || impl->wanted(d).empty()) continue;
+        if (portOf(d).empty()) add(missing, destinationName(d));
+        else if (since > 0) {
+            add(to, destinationName(d));
+            if (span < 3.0) fastest = std::max(fastest, static_cast<double>(since) / span);
+        }
+    }
+    char tempo[32] = "";
+    if (fastest > 0.0) std::snprintf(tempo, sizeof tempo, "%.0f BPM ", fastest * 60.0 / 24.0);
+    impl->clockLine = to.empty() ? (missing.empty() ? "no device gets it (OUT ENABLED and CLOCK OUT, both on)" : "nothing sent") : tempo + ("to " + to);
+    if (!missing.empty()) impl->clockLine += "   NOT CONNECTED: " + missing;
+    return impl->clockLine;
 }
 
 void MidiHub::setInternal(int destination, std::function<void(const unsigned char*, std::size_t)> sink)

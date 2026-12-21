@@ -45,6 +45,7 @@
 #include "ExternalInserts.hpp"
 #include "CellMidi.hpp"
 #include "MidiHub.hpp"
+#include "MidiPortWatch.hpp"
 #include "StripPresets.hpp"
 #include "InsertPresets.hpp"
 #include "Tb303Bank.hpp"
@@ -357,6 +358,9 @@ private:
     void migrateMidiDevices();   ///< @brief The old per-synth MIDI ports, once, as CONFIG's devices.
     /// @brief CONFIG's devices changed: the hub's slots, the MIDI OUT lists, the CONTROL inputs.
     void refreshMidiDevices();
+    void listenControls();        ///< @brief Open the inputs marked CONTROL.
+    void pollMidiPorts();         ///< @brief MIDI devices plugged in and out: everyone with a port on one is told.
+    MidiPortWatch midiPorts;
     void pushCoreMods();
     void pushDrones();           ///< @brief The "drone.N.*" parameters into the engine's drones.
     void pushProOnes();          ///< @brief The "proone.N.*" parameters into the engine's Pro-Ones.

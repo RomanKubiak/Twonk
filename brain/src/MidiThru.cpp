@@ -97,6 +97,13 @@ void MidiThru::save()
     prefs.set(prefsKey, text);
 }
 
+void MidiThru::portGone(const std::string& alsaName)
+{
+    std::lock_guard<std::mutex> guard(lock);
+    for (auto& r : routes)
+        if (r->name == MidiHub::displayName(alsaName)) r->in.reset();
+}
+
 void MidiThru::refresh()
 {
     std::lock_guard<std::mutex> guard(lock);

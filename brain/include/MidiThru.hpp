@@ -27,6 +27,8 @@ public:
     /// @brief Open the patched ports that have appeared, close the ones that went (call now and
     ///        then, from the UI thread).
     void refresh();
+    /// @brief The port @p alsaName was unplugged: closed, for @ref refresh to open again. UI thread.
+    void portGone(const std::string& alsaName);
 
 private:
     struct Route;

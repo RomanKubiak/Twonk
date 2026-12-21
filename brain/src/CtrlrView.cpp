@@ -1417,6 +1417,13 @@ const std::vector<std::string>& CtrlrView::inputPorts()
     return inputNames;
 }
 
+void CtrlrView::portChanged(const std::string& alsaName)
+{
+    inputsListedAt = -100.0;
+    for (auto& [port, slot] : inputs)
+        if (samePort(port, alsaName)) slot = Input{};
+}
+
 void CtrlrView::pollInputs()
 {
     std::set<std::string> wanted;

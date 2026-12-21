@@ -60,6 +60,8 @@ public:
     ///        the modules not in @p include; one that has gone is closed, one that came is opened.
     ///        UI thread, now and then.
     void listen(const std::vector<std::string>& exclude, const std::vector<std::string>& include);
+    /// @brief The port @p alsaName was unplugged: closed, for @ref listen to open again. UI thread.
+    void portGone(const std::string& alsaName);
     /// @brief The ports listened to now, as people call them.
     std::vector<std::string> ports() const;
     /// @brief The messages for the control thread since the last call.

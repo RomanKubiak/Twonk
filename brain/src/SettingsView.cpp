@@ -93,6 +93,16 @@ void SettingsView::refresh()
     loaded = true;
 }
 
+void SettingsView::midiPortChanged(const MidiPortWatch::Event& event)
+{
+    monitor.portChanged(event.name, event.plugged, MidiPortWatch::describe(event));
+    if (!loaded) return;   // read whole when CONFIG is first shown
+    controlOut = engine.midiPorts();
+    controlIn = hooks.midiInputs ? hooks.midiInputs() : std::vector<std::string>{};
+    portsOut = OdysseyLink::outputPorts();
+    portsIn = OdysseyLink::inputPorts();
+}
+
 bool SettingsView::row(ImVec2& at, float width, const char* label, const char* title, int& index,
                        const std::vector<std::string>& options, bool enabled)
 {
@@ -477,7 +487,8 @@ void SettingsView::drawMonitor(ImVec2 pos, ImVec2 size)
         const float textX = pad + timeW + sourceW + Theme::px(8.0f);
         widest = std::max(widest, textX + font->CalcTextSizeA(fontPx, FLT_MAX, 0.0f, l.text.c_str()).x);
         if (y + lineH < viewTop || y > viewBottom) continue;   // drawn only where it shows
-        const ImU32 textCol = l.kind == 1 ? IM_COL32(255, 196, 80, 255) : l.kind == 2 ? IM_COL32(140, 190, 255, 255) : IM_COL32(200, 230, 200, 255);
+        const ImU32 textCol = l.kind == 1 ? IM_COL32(255, 196, 80, 255) : l.kind == 2 ? IM_COL32(140, 190, 255, 255)
+                              : l.kind == 3 ? IM_COL32(90, 240, 120, 255) : l.kind == 4 ? IM_COL32(255, 110, 90, 255) : IM_COL32(200, 230, 200, 255);
         list->AddText(font, fontPx, ImVec2(origin.x + pad, origin.y + y), IM_COL32(110, 120, 130, 255), l.time.c_str());
         list->AddText(font, fontPx, ImVec2(origin.x + pad + timeW, origin.y + y), IM_COL32(120, 200, 230, 255), source.c_str());
         list->AddText(font, fontPx, ImVec2(origin.x + textX, origin.y + y), textCol, l.text.c_str());
@@ -556,7 +567,7 @@ float SettingsView::drawMidi(ImVec2 pos, float width)
     widgets::textLeft(ImVec2(inX, at.y), ImVec2(at.x + width, at.y + Theme::px(22.0f)), "IN", Theme::px(12.0f), label);
     at.y += Theme::px(26.0f);
     if (list.empty()) {
-        note(at, width, "No MIDI devices found. Plug one in and press REFRESH.");
+        note(at, width, "No MIDI devices found. Plug one in: it appears here by itself.");
         return at.y;
     }
     bool changed = false;
@@ -611,7 +622,7 @@ float SettingsView::drawMidi(ImVec2 pos, float width)
         const auto toggle = [&](const char* id, const char* text, float x, const char* field, bool enabled) {
             const bool on = flag(d.name, field);
             ImGui::SetCursorScreenPos(ImVec2(x, at.y + Theme::px(3.0f)));
-            if (widgets::button(id, text, ImVec2(bw, rowH - Theme::px(6.0f)), on, !enabled) && enabled) {
+            if (widgets::button(id, text, ImVec2(bw, rowH - Theme::px(6.0f)), on && enabled, !enabled) && enabled) {
                 const int s = claim(d.name);
                 if (s >= 0) prefs.set(MidiHub::deviceKey(s, field), on ? "" : "1"), changed = true;
             }
@@ -666,6 +677,11 @@ float SettingsView::drawMidi(ImVec2 pos, float width)
         ImGui::SetCursorScreenPos(ImVec2(at.x + bwide + Theme::px(10.0f), at.y));
         if (widgets::button("clockstopped", "CLOCK WHILE STOPPED", ImVec2(bwide, bh), stopped)) prefs.set("midi.clockstopped", stopped ? "0" : "1");
         at.y += bh + Theme::px(8.0f);
+    }
+    if (hooks.midiClockState) {   // what is really going out, not only what is switched on
+        widgets::textLeft(at, ImVec2(at.x + width, at.y + Theme::px(22.0f)), ("CLOCK NOW: " + hooks.midiClockState()).c_str(), Theme::px(13.0f),
+                          Theme::ink(Theme::textAlpha));
+        at.y += Theme::px(28.0f);
     }
     if (changed && hooks.midiDevicesChanged)
         hooks.midiDevicesChanged();

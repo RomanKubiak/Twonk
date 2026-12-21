@@ -30,12 +30,8 @@ struct MidiMonitor::Impl {
 
     explicit Impl(MidiMonitor& o) : owner(o) {}
 
-    void message(const Port& port, const std::vector<unsigned char>& m)
+    static std::string clockText()
     {
-        if (m.empty() || owner.paused) return;
-        if (!owner.showClock && (m[0] == 0xf8 || m[0] == 0xfe)) return;
-        // the odyssey's status (load, voices, clock, peak...: limbs/odyssey/include/Midi.hpp), for the status bar
-        if (!owner.showStatus && port.odyssey && m.size() >= 3 && m[0] == 0xBF && m[1] >= 20 && m[1] <= 29) return;
         const auto now = std::chrono::system_clock::now();
         const std::time_t secs = std::chrono::system_clock::to_time_t(now);
         const int ms = static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count() % 1000);
@@ -43,6 +39,16 @@ struct MidiMonitor::Impl {
         localtime_r(&secs, &tm);
         char t[16];
         std::snprintf(t, sizeof t, "%02d:%02d:%02d.%03d", tm.tm_hour, tm.tm_min, tm.tm_sec, ms);
+        return t;
+    }
+
+    void message(const Port& port, const std::vector<unsigned char>& m)
+    {
+        if (m.empty() || owner.paused) return;
+        if (!owner.showClock && (m[0] == 0xf8 || m[0] == 0xfe)) return;
+        // the odyssey's status (load, voices, clock, peak...: limbs/odyssey/include/Midi.hpp), for the status bar
+        if (!owner.showStatus && port.odyssey && m.size() >= 3 && m[0] == 0xBF && m[1] >= 20 && m[1] <= 29) return;
+        const std::string t = clockText();
         std::lock_guard<std::mutex> g(lock);
         const std::vector<std::string> texts = decoder.feed(port.shown, m.data(), m.size());
         for (std::size_t i = 0; i < texts.size(); ++i) {
@@ -115,6 +121,20 @@ void MidiMonitor::poll(double now)
         } catch (const RtMidiError&) {
         }
     }
+}
+
+void MidiMonitor::portChanged(const std::string& alsaName, bool plugged, const std::string& text)
+{
+    impl->listedAt = -100.0;
+    if (!plugged) {   // closed now: back at once under the same name, it would pass for the old one
+        auto& ports = impl->ports;
+        ports.erase(std::remove_if(ports.begin(), ports.end(), [&](const std::unique_ptr<Impl::Port>& p) { return p->name == alsaName; }), ports.end());
+    }
+    if (paused) return;
+    std::lock_guard<std::mutex> g(impl->lock);
+    impl->lines.push_back({Impl::clockText(), MidiHub::displayName(alsaName), text, plugged ? 3 : 4});
+    ++impl->added;
+    while (impl->lines.size() > maxLines) impl->lines.pop_front();
 }
 
 std::vector<MidiMonitor::Line> MidiMonitor::lines(std::uint64_t* added) const

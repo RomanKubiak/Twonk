@@ -4,6 +4,7 @@
 #include "ControlProbe.hpp"
 #include "GpioMonitor.hpp"
 #include "MidiMonitor.hpp"
+#include "MidiPortWatch.hpp"
 #include "Engine.hpp"
 #include "View.hpp"
 
@@ -45,6 +46,7 @@ public:
         std::function<void()> midiDestinationsChanged;               ///< an EXT port was chosen: reconnect
         std::function<void()> evolverPortsChanged;                   ///< an EVO unit's port was chosen: reconnect
         std::function<void()> midiDevicesChanged;                    ///< a device's IN or OUT was switched
+        std::function<std::string()> midiClockState;                 ///< where the MIDI clock goes now, in a line
     };
 
     /// @brief Construct over the parts it configures (not owned; must outlive the view).
@@ -54,6 +56,9 @@ public:
 
     /// @brief Give it the App's side of things. Call before the first draw.
     void attach(Hooks hooks);
+
+    /// @brief A MIDI device was plugged in or out: said in the monitor, and the device list with it.
+    void midiPortChanged(const MidiPortWatch::Event& event);
 
     /// @brief Show tab @p index: 0 AUDIO, 1 MIDI, 2 CONTROL, 3 LOCATIONS, 4 UI, 5 MOD.
     void setTab(int index);
