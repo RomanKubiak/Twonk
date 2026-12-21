@@ -19,6 +19,8 @@ struct Keyboard {
     int octave = 3;            ///< the lowest C shown: C<octave>; < and > move it
     bool chord = false;        ///< every finger on it plays (else the pointer only, sliding legato)
     int pointer = -1;          ///< the pointer's key the last frame
+    int follow = -1;           ///< a note to bring into view, the next frame it is drawn (a controller's)
+    std::bitset<128> played;   ///< a controller's notes, the last frame
 };
 
 /// @brief What happened on a keyboard this frame.

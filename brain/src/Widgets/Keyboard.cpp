@@ -72,6 +72,13 @@ KeyboardResult keyboard(const char* id, ImVec2 pos, ImVec2 size, Keyboard& kb, c
             d->AddRectFilled(a, b, down ? IM_COL32(70, 80, 120, 255) : IM_COL32(44, 44, 52, 255), Theme::px(4.0f));
             widgets::textCentered(a, b, label, Theme::px(22.0f), can ? IM_COL32(242, 244, 255, 255) : IM_COL32(90, 90, 100, 255));
         };
+        if (kb.follow >= 0 && kb.pointer < 0) {   // a controller's: as few octaves along as bring it in
+            const auto at = [&](int n) { return static_cast<int>(std::lower_bound(whites.begin(), whites.end(), n) - whites.begin()); };
+            const int side = isBlack(kb.follow) ? 1 : 0;   // a black key shows between its two white ones
+            const int low = at(kb.follow - side), high = std::min(at(kb.follow + side), total - 1);
+            while (kb.octave > lowest && low < std::min(startOf(kb.octave), last)) --kb.octave;
+            while (kb.octave < highest && high >= std::min(startOf(kb.octave), last) + fit) ++kb.octave;
+        }
         arrow("down", pos.x + inset, "<", -1);
         arrow("up", pos.x + size.x - inset - arrowW, ">", 1);
         kb.octave = std::clamp(kb.octave, lowest, highest);

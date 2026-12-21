@@ -106,6 +106,11 @@ KeyboardResult arpKeyboard(const char* id, ImVec2 pos, ImVec2 size, Keyboard& kb
     ImGui::PushID(id);
     arpStrip("arp", pos, ImVec2(size.x, strip), arp);
     ImGui::PopID();
+    // a controller's note beyond the keys drawn: they move to show it (the arp's own notes move nothing)
+    kb.follow = -1;
+    for (int n = 0; n < 128; ++n)
+        if (lit[static_cast<std::size_t>(n)] && !kb.played[static_cast<std::size_t>(n)]) kb.follow = n;
+    kb.played = lit;
     lit |= arp.lit();
     // while the arp has the keys, every finger on them counts (the screen takes ten)
     const bool chord = kb.chord;

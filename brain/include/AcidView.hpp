@@ -19,6 +19,7 @@ public:
     void draw(ImVec2 pos, ImVec2 size) override;
     /// @brief The instrument chosen along the top; of the 303s and the Pro-Ones, the one last touched.
     LiveTarget liveTarget() const override;
+    bool selectInside(const char* name) override;   ///< @brief "PRO-ONE", "MC-202", "WASP", "PIF".
 
     enum Which { tb303s, proOnes, mc202, wasp, pif };
     void show(Which w) { which = w; }

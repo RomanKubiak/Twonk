@@ -9,6 +9,7 @@
 #include "Widgets.hpp"
 
 #include <algorithm>
+#include <strings.h>
 #include <cstdlib>
 
 AcidView::AcidView(Tb303View& t, Engine& engine, Parameters& params)
@@ -94,6 +95,17 @@ void AcidView::draw(ImVec2 pos, ImVec2 size)
     if (proOneSeq) recordRow("proone", engine.proOne(0), 48, at, room);
     if (proOneSeq) proOne.drawWithSequencer(at, room);
     else proOne.drawWithKeys(at, room);
+}
+
+bool AcidView::selectInside(const char* name)
+{
+    static constexpr const char* names[] = {"PRO-ONE", "MC-202", "WASP", "PIF"};
+    for (int k = 0; k < 4; ++k)
+        if (strcasecmp(name, names[k]) == 0) {
+            which = static_cast<Which>(proOnes + k);
+            return true;
+        }
+    return false;
 }
 
 View::LiveTarget AcidView::liveTarget() const
