@@ -81,11 +81,7 @@ void XyPadView::drawPad(ImVec2 pos, ImVec2 size)
     const int mode = modeP ? modeP->intValue() : XyPad::hold;
     const bool kaoss = mode == XyPad::kaoss;
     float touch = 0.0f;
-    bool anyDown = false;
-    for (int p = 0; p < XyPad::points; ++p) {
-        touch = std::max(touch, pad.point(p).touch);
-        anyDown = anyDown || pad.fingerDown(p);
-    }
+    for (int p = 0; p < XyPad::points; ++p) touch = std::max(touch, pad.point(p).touch);
 
     // the plate, a neon grid (brighter in KAOSS with the depth)
     draw->AddRectFilled(pos, end, g::plate);
@@ -154,7 +150,6 @@ void XyPadView::drawPad(ImVec2 pos, ImVec2 size)
         draw->AddRect(ImVec2(toScreen(0.5f, 0.5f).x - Theme::px(5.0f), toScreen(0.5f, 0.5f).y - Theme::px(5.0f)),
                       ImVec2(toScreen(0.5f, 0.5f).x + Theme::px(5.0f), toScreen(0.5f, 0.5f).y + Theme::px(5.0f)), g::alpha(g::cyan, 0.6f), 0.0f,
                       Theme::px(1.5f));
-    g::tears(draw, pos, end, anyDown ? 0.35f + 0.4f * touch : 0.08f, g::pink, source);
     g::scanlines(draw, pos, end, 0.8f);
     g::frame(draw, pos, end, g::pink);
 }
