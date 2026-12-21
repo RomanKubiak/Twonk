@@ -24,7 +24,20 @@ struct FaderLook {
     float mark = -1.0f;                 ///< Position of a reference tick such as 0 dB, or < 0 for none.
     const char* text = nullptr;         ///< Readout drawn at the top of the bar, or nullptr.
     bool thumb = false;                 ///< A thin bar: the level fills it and a thumb marks the value.
+    ImU32 cap = 0;                      ///< With @ref thumb: a plastic cap of this colour (@ref caps) for the thumb.
 };
+
+/// @brief The plastic caps' colours: a channel's, an input's, an output's, the master's.
+namespace caps {
+constexpr ImU32 channel = IM_COL32(228, 228, 222, 255);
+constexpr ImU32 input = IM_COL32(40, 62, 168, 255);
+constexpr ImU32 output = IM_COL32(28, 158, 82, 255);
+constexpr ImU32 master = IM_COL32(214, 38, 34, 255);
+}  // namespace caps
+
+/// @brief A fader's plastic cap, seen from above, filling @p min..@p max: ridges on its back
+///        half, a curved front, a white line across the middle; lit from above.
+void faderCap(ImDrawList* d, ImVec2 min, ImVec2 max, ImU32 colour, bool held);
 
 /// @brief Vertical fader: the whole bar is the control and the value a fill with a line on top.
 ///        The value follows the finger's movement rather than jumping to where it landed, so

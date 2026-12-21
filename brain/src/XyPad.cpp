@@ -15,10 +15,13 @@ XyPad::XyPad(Parameters& params)
 
 void XyPad::registerParams(Parameters& params)
 {
-    // the point: what the routes read
-    params.add("xypad.x", "Pad X", ParamKind::real, 0, 1, 0.01f, 0.5f, ParamRole::none, 0);
-    params.add("xypad.y", "Pad Y", ParamKind::real, 0, 1, 0.01f, 0.5f, ParamRole::none, 0);
-    params.add("xypad.touch", "Pad Touch", ParamKind::real, 0, 1, 0.01f, 0.0f, ParamRole::none, 0);
+    // the points: what the routes read
+    for (int p = 0; p < points; ++p) {
+        const std::string n = std::to_string(p + 1);
+        params.add(pointId(p, "x"), "Pad X" + n, ParamKind::real, 0, 1, 0.01f, 0.5f, ParamRole::none, 0);
+        params.add(pointId(p, "y"), "Pad Y" + n, ParamKind::real, 0, 1, 0.01f, 0.5f, ParamRole::none, 0);
+        params.add(pointId(p, "touch"), "Pad Touch" + n, ParamKind::real, 0, 1, 0.01f, 0.0f, ParamRole::none, 0);
+    }
     // how it behaves
     params.add("xypad.mode", "Pad Mode", ParamKind::option, 0, modeCount - 1, 1, hold, ParamRole::none, 0,
                {"HOLD", "SPRING", "BOUNCE", "KAOSS"});
@@ -34,36 +37,41 @@ void XyPad::registerParams(Parameters& params)
     params.add("xypad.sync", "Sync", ParamKind::boolean, 0, 1, 1, 1, ParamRole::none, 0);
 }
 
+const XyPad::Ball& XyPad::ball(int which) const { return balls[static_cast<std::size_t>(std::clamp(which, 0, points - 1))]; }
+
 float XyPad::setting(const char* key, float fallback) const
 {
     const Parameter* p = params.find(std::string("xypad.") + key);
     return p ? p->value() : fallback;
 }
 
-void XyPad::finger(bool isDown, float x, float y, int from)
+void XyPad::finger(int which, bool isDown, float x, float y, int from)
 {
-    if (down && from != source && isDown) return;   // the other screen has it
-    if (!down && !isDown) return;
-    source = from;
+    if (which < 0 || which >= points) return;
+    Ball& b = balls[static_cast<std::size_t>(which)];
+    if (b.down && from != b.source && isDown) return;   // another screen has it
+    if (!b.down && !isDown) return;
+    b.source = from;
     const double t = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
     if (isDown) {
-        fx = std::clamp(x, 0.0f, 1.0f);
-        fy = std::clamp(y, 0.0f, 1.0f);
-        if (!down) { lastFx = fx; lastFy = fy; vx = vy = 0.0f; path.clear(); recent.clear(); }
-        recent.push_back({t, fx, fy});
-        if (recent.size() > 16) recent.erase(recent.begin());
-    } else if (down) {
+        b.fx = std::clamp(x, 0.0f, 1.0f);
+        b.fy = std::clamp(y, 0.0f, 1.0f);
+        if (!b.down) { b.vx = b.vy = 0.0f; b.path.clear(); b.recent.clear(); }
+        b.used = true;
+        b.recent.push_back({t, b.fx, b.fy});
+        if (b.recent.size() > 16) b.recent.erase(b.recent.begin());
+    } else if (b.down) {
         // let go: thrown with the speed of its last 0.1 s (none if it stopped before lifting)
-        vx = vy = 0.0f;
-        for (const Sample& s : recent)
-            if (t - s.t <= 0.12 && t - s.t > 0.02 && !recent.empty()) {
-                const float span = static_cast<float>(recent.back().t - s.t);
-                if (span > 0.01f) { vx = (recent.back().x - s.x) / span; vy = (recent.back().y - s.y) / span; }
+        b.vx = b.vy = 0.0f;
+        for (const Sample& s : b.recent)
+            if (t - s.t <= 0.12 && t - s.t > 0.02) {
+                const float span = static_cast<float>(b.recent.back().t - s.t);
+                if (span > 0.01f) { b.vx = (b.recent.back().x - s.x) / span; b.vy = (b.recent.back().y - s.y) / span; }
                 break;
             }
-        recent.clear();
+        b.recent.clear();
     }
-    down = isDown;
+    b.down = isDown;
 }
 
 void XyPad::record()
@@ -88,11 +96,60 @@ void XyPad::clearTake()
     position = 0.0f;
 }
 
+void XyPad::move(Ball& b, int mode, float dt)
+{
+    if (b.down) {
+        b.now = {b.fx, b.fy, 1.0f};
+        return;
+    }
+    Point& now = b.now;
+    switch (mode) {
+    case spring: {
+        const float rate = 1.5f + 30.0f * setting("return", 0.5f);
+        const float k = 1.0f - std::exp(-dt * rate);
+        now.x += (0.5f - now.x) * k;
+        now.y += (0.5f - now.y) * k;
+        now.touch = 0.0f;
+        break;
+    }
+    case bounce: {
+        const float restitution = setting("bounce", 0.85f);
+        b.vy -= 4.0f * setting("gravity", 0.0f) * dt;                       // pad heights a second, squared
+        const float drag = std::exp(-dt * 4.0f * setting("friction", 0.1f));
+        b.vx *= drag;
+        b.vy *= drag;
+        now.x += b.vx * dt;
+        now.y += b.vy * dt;
+        if (now.x < 0.0f) { now.x = -now.x; b.vx = -b.vx * restitution; }
+        if (now.x > 1.0f) { now.x = 2.0f - now.x; b.vx = -b.vx * restitution; }
+        if (now.y < 0.0f) { now.y = -now.y; b.vy = -b.vy * restitution; }
+        if (now.y > 1.0f) { now.y = 2.0f - now.y; b.vy = -b.vy * restitution; }
+        now.x = std::clamp(now.x, 0.0f, 1.0f);
+        now.y = std::clamp(now.y, 0.0f, 1.0f);
+        if (std::fabs(b.vx) < 1e-3f && std::fabs(b.vy) < 1e-3f && now.y <= 1e-3f) b.vx = b.vy = 0.0f;   // come to rest
+        now.touch = 0.0f;
+        break;
+    }
+    case kaoss: {
+        if (setting("hold", 0.0f) > 0.5f) { now.touch = 1.0f; break; }
+        const float fade = 0.02f + 2.0f * setting("fade", 0.3f);   // seconds to fade out
+        now.touch = std::max(0.0f, now.touch - dt / fade);
+        break;
+    }
+    default:
+        now.touch = 0.0f;
+        break;
+    }
+}
+
 void XyPad::update(double seconds, std::int64_t tick, bool playing, double bpm)
 {
-    if (!px) px = params.find("xypad.x");
-    if (!py) py = params.find("xypad.y");
-    if (!ptouch) ptouch = params.find("xypad.touch");
+    for (int p = 0; p < points; ++p) {
+        Ball& b = balls[static_cast<std::size_t>(p)];
+        if (!b.px) b.px = params.find(pointId(p, "x"));
+        if (!b.py) b.py = params.find(pointId(p, "y"));
+        if (!b.ptouch) b.ptouch = params.find(pointId(p, "touch"));
+    }
     const float dt = last < 0.0 ? 0.0f : static_cast<float>(std::clamp(seconds - last, 0.0, 0.1));
     last = seconds;
     const int mode = std::clamp(static_cast<int>(setting("mode", 0.0f)), 0, modeCount - 1);
@@ -110,52 +167,10 @@ void XyPad::update(double seconds, std::int64_t tick, bool playing, double bpm)
     }
     if (!sync) beat = ownBeat;
 
-    // the finger, or what the point does without one
-    if (down) {
-        lastFx = fx;
-        lastFy = fy;
-        now.x = fx;
-        now.y = fy;
-        now.touch = 1.0f;
-    } else {
-        switch (mode) {
-        case spring: {
-            const float rate = 1.5f + 30.0f * setting("return", 0.5f);
-            const float k = 1.0f - std::exp(-dt * rate);
-            now.x += (0.5f - now.x) * k;
-            now.y += (0.5f - now.y) * k;
-            now.touch = 0.0f;
-            break;
-        }
-        case bounce: {
-            const float restitution = setting("bounce", 0.85f);
-            vy -= 4.0f * setting("gravity", 0.0f) * dt;                       // pad heights a second, squared
-            const float drag = std::exp(-dt * 4.0f * setting("friction", 0.1f));
-            vx *= drag;
-            vy *= drag;
-            now.x += vx * dt;
-            now.y += vy * dt;
-            if (now.x < 0.0f) { now.x = -now.x; vx = -vx * restitution; }
-            if (now.x > 1.0f) { now.x = 2.0f - now.x; vx = -vx * restitution; }
-            if (now.y < 0.0f) { now.y = -now.y; vy = -vy * restitution; }
-            if (now.y > 1.0f) { now.y = 2.0f - now.y; vy = -vy * restitution; }
-            now.x = std::clamp(now.x, 0.0f, 1.0f);
-            now.y = std::clamp(now.y, 0.0f, 1.0f);
-            if (std::fabs(vx) < 1e-3f && std::fabs(vy) < 1e-3f && now.y <= 1e-3f) vx = vy = 0.0f;   // come to rest
-            now.touch = 0.0f;
-            break;
-        }
-        case kaoss: {
-            if (setting("hold", 0.0f) > 0.5f) { now.touch = 1.0f; break; }
-            const float fade = 0.02f + 2.0f * setting("fade", 0.3f);   // seconds to fade out
-            now.touch = std::max(0.0f, now.touch - dt / fade);
-            break;
-        }
-        default:
-            now.touch = 0.0f;
-            break;
-        }
-    }
+    // the fingers, or what the points do without them
+    for (Ball& b : balls) move(b, mode, dt);
+    Frame frame;
+    for (int p = 0; p < points; ++p) frame[static_cast<std::size_t>(p)] = balls[static_cast<std::size_t>(p)].now;
 
     // the take: armed, it starts on the next bar (synced) or at once
     if (rec == Rec::armed) {
@@ -165,7 +180,7 @@ void XyPad::update(double seconds, std::int64_t tick, bool playing, double bpm)
             recStart = sync ? std::floor(beat / 4.0) * 4.0 : beat;
             static const int barsOf[4] = {1, 2, 4, 8};
             const int bars = barsOf[std::clamp(static_cast<int>(setting("bars", 1.0f)), 0, 3)];
-            take.assign(static_cast<std::size_t>(bars * 4 * pointsPerBeat), Point{});
+            take.assign(static_cast<std::size_t>(bars * 4 * pointsPerBeat), Frame{});
             recFilled = -1;
         }
     }
@@ -175,7 +190,7 @@ void XyPad::update(double seconds, std::int64_t tick, bool playing, double bpm)
             rec = Rec::armed;
         } else {
             for (int i = recFilled + 1; i <= at && i < static_cast<int>(take.size()); ++i)
-                take[static_cast<std::size_t>(i)] = now;
+                take[static_cast<std::size_t>(i)] = frame;
             recFilled = std::max(recFilled, std::min(at, static_cast<int>(take.size()) - 1));
             position = static_cast<float>(recFilled + 1) / static_cast<float>(take.size());
             if (at >= static_cast<int>(take.size())) {   // done: it plays from here on
@@ -189,25 +204,28 @@ void XyPad::update(double seconds, std::int64_t tick, bool playing, double bpm)
         double phase = std::fmod(beat - takeOffset, length);
         if (phase < 0.0) phase += length;
         position = static_cast<float>(phase / length);
-        if (!down) {   // a finger overrides the take while it is down
-            const double f = phase * pointsPerBeat;
-            const std::size_t i = static_cast<std::size_t>(f) % take.size();
-            const Point& a = take[i];
-            const Point& b = take[(i + 1) % take.size()];
-            const float t = static_cast<float>(f - std::floor(f));
-            now.x = a.x + (b.x - a.x) * t;
-            now.y = a.y + (b.y - a.y) * t;
-            now.touch = a.touch + (b.touch - a.touch) * t;
-            vx = vy = 0.0f;
+        const double f = phase * pointsPerBeat;
+        const std::size_t i = static_cast<std::size_t>(f) % take.size();
+        const float t = static_cast<float>(f - std::floor(f));
+        for (int p = 0; p < points; ++p) {
+            Ball& b = balls[static_cast<std::size_t>(p)];
+            if (b.down) continue;   // a finger overrides its point of the take while it is down
+            const Point& a = take[i][static_cast<std::size_t>(p)];
+            const Point& c = take[(i + 1) % take.size()][static_cast<std::size_t>(p)];
+            b.now = {a.x + (c.x - a.x) * t, a.y + (c.y - a.y) * t, a.touch + (c.touch - a.touch) * t};
+            if (b.now.touch > 0.0f || std::fabs(b.now.x - 0.5f) > 1e-3f || std::fabs(b.now.y - 0.5f) > 1e-3f) b.used = true;
+            b.vx = b.vy = 0.0f;
         }
     }
     lastBeat = beat;
 
-    if (down) {   // the trail: the finger's last half second or so
-        path.push_back(now);
-        if (path.size() > 24) path.erase(path.begin());
-    } else if (!path.empty() && dt > 0.0f) {
-        path.erase(path.begin());
+    for (Ball& b : balls) {
+        if (b.down) {   // the trail: the finger's last half second or so
+            b.path.push_back(b.now);
+            if (b.path.size() > 24) b.path.erase(b.path.begin());
+        } else if (!b.path.empty() && dt > 0.0f) {
+            b.path.erase(b.path.begin());
+        }
     }
     write();
 }
@@ -217,21 +235,32 @@ void XyPad::write()
     const auto put = [](Parameter* p, float v) {
         if (p && std::fabs(p->value() - v) > 1e-4f) p->set(v);
     };
-    put(px, now.x);
-    put(py, now.y);
-    put(ptouch, now.touch);
+    for (Ball& b : balls) {
+        put(b.px, b.now.x);
+        put(b.py, b.now.y);
+        put(b.ptouch, b.now.touch);
+    }
 }
 
 std::string XyPad::capture() const
 {
     if (take.empty()) return "";
     std::string out = "xyrec " + std::to_string(take.size() / pointsPerBeat);
-    char number[48];
+    char number[160];
     std::snprintf(number, sizeof number, " %.4f", takeOffset);
     out += number;
-    for (const Point& p : take) {
-        std::snprintf(number, sizeof number, " %d,%d,%d", static_cast<int>(std::lround(p.x * 1000.0f)),
-                      static_cast<int>(std::lround(p.y * 1000.0f)), static_cast<int>(std::lround(p.touch * 1000.0f)));
+    // a frame a field: the first point, and the others only when they were played
+    bool others = false;
+    for (const Frame& f : take)
+        for (int p = 1; p < points; ++p)
+            others = others || f[static_cast<std::size_t>(p)].touch > 0.0f || std::fabs(f[static_cast<std::size_t>(p)].x - 0.5f) > 1e-3f ||
+                     std::fabs(f[static_cast<std::size_t>(p)].y - 0.5f) > 1e-3f;
+    const auto milli = [](float v) { return static_cast<int>(std::lround(v * 1000.0f)); };
+    for (const Frame& f : take) {
+        int n = std::snprintf(number, sizeof number, " %d,%d,%d", milli(f[0].x), milli(f[0].y), milli(f[0].touch));
+        for (int p = 1; others && p < points; ++p)
+            n += std::snprintf(number + n, sizeof number - static_cast<std::size_t>(n), ",%d,%d,%d", milli(f[static_cast<std::size_t>(p)].x),
+                               milli(f[static_cast<std::size_t>(p)].y), milli(f[static_cast<std::size_t>(p)].touch));
         out += number;
     }
     return out + "\n";
@@ -244,16 +273,21 @@ bool XyPad::apply(const std::string& line)
     int beats = 0;
     double offset = 0.0;
     if (!(in >> beats >> offset) || beats < 1 || beats > maxBars * 4) return true;
-    std::vector<Point> points;
-    points.reserve(static_cast<std::size_t>(beats * pointsPerBeat));
+    std::vector<Frame> frames;
+    frames.reserve(static_cast<std::size_t>(beats * pointsPerBeat));
     std::string field;
-    while (in >> field && static_cast<int>(points.size()) < beats * pointsPerBeat) {
-        int x = 500, y = 500, t = 0;
-        if (std::sscanf(field.c_str(), "%d,%d,%d", &x, &y, &t) != 3) break;
-        points.push_back({std::clamp(x, 0, 1000) / 1000.0f, std::clamp(y, 0, 1000) / 1000.0f, std::clamp(t, 0, 1000) / 1000.0f});
+    while (in >> field && static_cast<int>(frames.size()) < beats * pointsPerBeat) {
+        int v[3 * points] = {500, 500, 0, 500, 500, 0, 500, 500, 0};
+        const int got = std::sscanf(field.c_str(), "%d,%d,%d,%d,%d,%d,%d,%d,%d", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7], &v[8]);
+        if (got < 3) break;
+        Frame f;
+        for (int p = 0; p < points; ++p)
+            f[static_cast<std::size_t>(p)] = {std::clamp(v[3 * p], 0, 1000) / 1000.0f, std::clamp(v[3 * p + 1], 0, 1000) / 1000.0f,
+                                              std::clamp(v[3 * p + 2], 0, 1000) / 1000.0f};
+        frames.push_back(f);
     }
-    if (static_cast<int>(points.size()) == beats * pointsPerBeat) {
-        take = std::move(points);
+    if (static_cast<int>(frames.size()) == beats * pointsPerBeat) {
+        take = std::move(frames);
         takeOffset = offset;
     }
     return true;

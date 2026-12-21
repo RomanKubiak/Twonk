@@ -18,6 +18,9 @@ Laid out 1920×480, at 1.2 times the design size, so that a button is as big as 
 - **MIXER, DRUMS, ROUTES, XY PAD**: the same pages as on the other screens, with their own scroll
   position and open panels, so the strip can stay on the mixer while the main screen is elsewhere.
   They edit the same parameters. The page is remembered (`ui.strip.page`).
+- **MIXER and XY PAD** are in the glitch look here (neon on black, scanlines): the mixer's strips
+  wider than on the monitor, with bigger faders and buttons for a finger
+  (`MixerView::setGlitch`).
 - **LIGHT**: the backlight: 100, 50, 25, 10 %. Remembered (`ui.strip.light`). Shown only when the
   app may write the backlight.
 - **FLIP**: the picture the other way up, for a panel mounted with its cable at the other end. The
@@ -67,3 +70,16 @@ On the brain, `STRIP` (or `STRIP 1` for a page) in `~/twonk/screenshot.request` 
 
 As of 2026-12-15 the panel has not been connected to the brain. Its picture, touch direction and
 backlight, and the Pi 4 driving three displays at once, are still to be seen.
+
+## The X/Y pad
+
+The pad takes 70 % of the page and its settings the rest. Up to three fingers at once, each a point
+of its own and a colour: 1 pink, 2 cyan, 3 lime. On the ROUTES page they are the sources PAD X1, PAD
+Y1, PAD TOUCH1 to PAD TOUCH3 (`xypad.x`, `xypad.y`, `xypad.touch`, then `xypad.x2` .. `xypad.touch3`).
+The MODE moves each point when its finger lets go; REC records all three. The C2's touch screen plays
+point 1. Test: `make run-test_xypad` in `brain/test`.
+
+## Fader caps
+
+Every mixer's faders have plastic caps by what they carry: a channel's white, an input's blue, an
+output's green, the master's red (`widgets::faderCap`, `widgets::caps`).

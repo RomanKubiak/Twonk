@@ -4,10 +4,52 @@
 #include "Theme.hpp"
 #include "Widgets/Common.hpp"
 #include "Widgets/Text.hpp"
+#include "imgui_internal.h"
 
 #include <algorithm>
 
 namespace widgets {
+
+void faderCap(ImDrawList* d, ImVec2 c0, ImVec2 c1, ImU32 colour, bool held)
+{
+    const float w = c1.x - c0.x, h = c1.y - c0.y;
+    const float r = std::min(w, h) * 0.16f;
+    const ImU32 base = held ? Theme::mix(colour, IM_COL32(255, 255, 255, 255), 0.12f) : colour;
+    const ImU32 hi = Theme::mix(base, IM_COL32(255, 255, 255, 255), 0.42f);
+    const ImU32 lo = Theme::mix(base, IM_COL32(0, 0, 0, 255), 0.42f);
+    const ImU32 deep = Theme::mix(base, IM_COL32(0, 0, 0, 255), 0.62f);
+    const float midY = c0.y + h * 0.5f;
+    d->AddRectFilled(ImVec2(c0.x + Theme::px(1.0f), c0.y + Theme::px(3.0f)), ImVec2(c1.x + Theme::px(2.0f), c1.y + Theme::px(5.0f)), IM_COL32(0, 0, 0, 110), r);
+    const auto shaded = [&](ImVec2 p0, ImVec2 p1, ImDrawFlags corners, ImU32 from, ImU32 to) {
+        const int v = d->VtxBuffer.Size;
+        d->AddRectFilled(p0, p1, IM_COL32_WHITE, r, corners);
+        ImGui::ShadeVertsLinearColorGradientKeepAlpha(d, v, d->VtxBuffer.Size, ImVec2(p0.x, p0.y), ImVec2(p0.x, p1.y), from, to);
+    };
+    // the back half rises to the ridges; the front curves away from the light
+    shaded(c0, ImVec2(c1.x, midY), ImDrawFlags_RoundCornersTop, hi, base);
+    shaded(ImVec2(c0.x, midY), c1, ImDrawFlags_RoundCornersBottom, base, lo);
+    const float ridge0 = c0.y + h * 0.09f, ridge1 = midY - h * 0.07f;
+    const int ridges = std::clamp(static_cast<int>((ridge1 - ridge0) / Theme::px(3.5f)), 2, 5);
+    for (int g = 0; g < ridges; ++g) {
+        const float gy = ridge0 + (ridge1 - ridge0) * (static_cast<float>(g) + 0.5f) / static_cast<float>(ridges);
+        d->AddLine(ImVec2(c0.x + Theme::px(2.0f), gy), ImVec2(c1.x - Theme::px(2.0f), gy), deep, Theme::px(1.2f));
+        d->AddLine(ImVec2(c0.x + Theme::px(2.0f), gy + Theme::px(1.2f)), ImVec2(c1.x - Theme::px(2.0f), gy + Theme::px(1.2f)),
+                   Theme::mix(hi, IM_COL32(255, 255, 255, 255), 0.3f), Theme::px(1.0f));
+    }
+    // the shine along the front's curve
+    d->AddRectFilled(ImVec2(c0.x + Theme::px(2.0f), midY + h * 0.10f), ImVec2(c1.x - Theme::px(2.0f), midY + h * 0.18f), IM_COL32(255, 255, 255, 46), r * 0.5f);
+    // the sides, rounder and darker
+    d->AddRectFilledMultiColor(ImVec2(c0.x, c0.y + r), ImVec2(c0.x + w * 0.14f, c1.y - r), IM_COL32(0, 0, 0, 70), IM_COL32(0, 0, 0, 0),
+                               IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, 70));
+    d->AddRectFilledMultiColor(ImVec2(c1.x - w * 0.14f, c0.y + r), ImVec2(c1.x, c1.y - r), IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, 70),
+                               IM_COL32(0, 0, 0, 70), IM_COL32(0, 0, 0, 0));
+    // the white line across the middle, to read it by
+    const float line = std::max(Theme::px(2.0f), h * 0.07f);
+    d->AddRectFilled(ImVec2(c0.x, midY - line * 0.5f), ImVec2(c1.x, midY + line * 0.5f), IM_COL32(244, 244, 238, 255));
+    d->AddLine(ImVec2(c0.x, midY + line * 0.5f), ImVec2(c1.x, midY + line * 0.5f), IM_COL32(0, 0, 0, 60), 1.0f);
+    d->AddLine(ImVec2(c0.x + r, c0.y + Theme::px(0.8f)), ImVec2(c1.x - r, c0.y + Theme::px(0.8f)), IM_COL32(255, 255, 255, 140), Theme::px(1.0f));
+    d->AddRect(c0, c1, deep, r, Theme::px(1.0f));
+}
 
 bool fader(const char* id, ImVec2 size, float* value01, const FaderLook& look)
 {
@@ -53,6 +95,14 @@ bool fader(const char* id, ImVec2 size, float* value01, const FaderLook& look)
             const float y = yAt(look.mark);
             drawList->AddLine(ImVec2(min.x, y), ImVec2(min.x + size.x * 0.25f, y), Theme::ink(Theme::labelAlpha), Theme::px(1.5f));
             drawList->AddLine(ImVec2(max.x - size.x * 0.25f, y), ImVec2(max.x, y), Theme::ink(Theme::labelAlpha), Theme::px(1.5f));
+        }
+        if (look.cap != 0) {   // a plastic cap, wider than the bar
+            const float capW = size.x + Theme::px(8.0f);
+            const float capH = std::max(Theme::px(28.0f), capW * 0.9f);
+            const float cy = std::clamp(yAt(*value01), min.y + capH * 0.5f, max.y - capH * 0.5f);
+            const float cx = (min.x + max.x) * 0.5f;
+            faderCap(drawList, ImVec2(cx - capW * 0.5f, cy - capH * 0.5f), ImVec2(cx + capW * 0.5f, cy + capH * 0.5f), look.cap, active);
+            return moved;
         }
         const float thumbH = Theme::px(16.0f);
         const float y = yAt(*value01);

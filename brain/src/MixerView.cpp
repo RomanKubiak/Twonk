@@ -19,6 +19,7 @@
 #include "SamplePacks.hpp"
 #include "Sequencer.hpp"
 #include "Theme.hpp"
+#include "Widgets/Glitch.hpp"
 #include "Widgets.hpp"
 #include "Widgets/Knob.hpp"
 #include "imgui_internal.h"
@@ -39,6 +40,8 @@ constexpr float floorDb = -60.0f;     ///< Bottom of every scale.
 constexpr float holdSeconds = 2.0f;   ///< How long a peak is held.
 constexpr float clipSeconds = 2.0f;   ///< How long the clip light stays on.
 constexpr float zeroDetentDb = 0.4f;  ///< The fader snaps to 0 dB this close to it.
+/// @brief The strip screen's look is being drawn (MixerView::setGlitch): the console's colours follow it.
+bool glitchNow = false;
 constexpr float stripWidth = 56.0f;   ///< Design px of a track strip.
 constexpr float stripGap = 3.0f;      ///< Design px between strips.
 constexpr float sideWidth = 24.0f;    ///< Design px of a strip's button column.
@@ -253,6 +256,20 @@ bool MixerView::updateHold(Hold& hold, float peak, std::uint32_t clips, float dt
 
 void MixerView::draw(ImVec2 pos, ImVec2 size)
 {
+    glitchNow = glitchLook;
+    struct Off { ~Off() { glitchNow = false; } } off;
+    if (glitchNow) ImGui::GetWindowDrawList()->AddRectFilled(pos, ImVec2(pos.x + size.x, pos.y + size.y), widgets::glitch::plate);
+    std::optional<Theme::PaletteScope> look;
+    if (glitchNow) look.emplace(widgets::glitch::inkColour(), widgets::glitch::plateColour());
+    drawBody(pos, size);
+    if (glitchNow) {   // over it all: the tube's lines, and now and then a band that slips
+        widgets::glitch::scanlines(ImGui::GetWindowDrawList(), pos, ImVec2(pos.x + size.x, pos.y + size.y), 0.55f);
+        widgets::glitch::tears(ImGui::GetWindowDrawList(), pos, ImVec2(pos.x + size.x, pos.y + size.y), 0.06f, widgets::glitch::cyan, 3);
+    }
+}
+
+void MixerView::drawBody(ImVec2 pos, ImVec2 size)
+{
     bind();
     const float dt = ImGui::GetIO().DeltaTime;
 
@@ -326,9 +343,10 @@ void MixerView::draw(ImVec2 pos, ImVec2 size)
     const float avail = size.x - 2.0f * pad - 3.0f * sectionGap;
     const int strips = static_cast<int>(inputs.size() + core.size()) + outputPairs + 1;
     const float share = avail / static_cast<float>(std::max(1, strips)) - Theme::px(stripGap);
-    wideStrips = share >= Theme::px(84.0f) || (Theme::px(84.0f) * 16.0f < avail && stripHeight > Theme::px(560.0f));
-    const float stripW = wideStrips ? std::clamp(share * 0.8f, Theme::px(84.0f), Theme::px(136.0f)) : Theme::px(stripWidth);
-    const float busW = wideStrips ? std::max(stripW, Theme::px(96.0f)) : Theme::px(stripWidth);
+    wideStrips = !glitchNow && (share >= Theme::px(84.0f) || (Theme::px(84.0f) * 16.0f < avail && stripHeight > Theme::px(560.0f)));
+    const float narrowW = Theme::px(glitchNow ? 84.0f : stripWidth);   // the strip screen's: wider, for fingers
+    const float stripW = wideStrips ? std::clamp(share * 0.8f, Theme::px(84.0f), Theme::px(136.0f)) : narrowW;
+    const float busW = wideStrips ? std::max(stripW, Theme::px(96.0f)) : narrowW;
     const float step = stripW + Theme::px(stripGap);
     const float inW = inVisible > 0 ? static_cast<float>(inVisible) * step - Theme::px(stripGap) : 0.0f;
     const float outW = static_cast<float>(outVisible) * step - Theme::px(stripGap);
@@ -562,14 +580,19 @@ void MixerView::drawStrip(int track, ImVec2 pos, ImVec2 size, float dt)
 
     ImGui::PushID(track);
     ImDrawList* drawList = ImGui::GetWindowDrawList();
-    drawList->AddRectFilled(pos, ImVec2(pos.x + size.x, pos.y + size.y), palette.backdrop, Theme::px(4.0f));
+    if (glitchNow) {
+        drawList->AddRectFilled(pos, ImVec2(pos.x + size.x, pos.y + size.y), widgets::glitch::panel);
+        widgets::glitch::frame(drawList, pos, ImVec2(pos.x + size.x, pos.y + size.y), palette.on);
+    } else {
+        drawList->AddRectFilled(pos, ImVec2(pos.x + size.x, pos.y + size.y), palette.backdrop, Theme::px(4.0f));
+    }
 
     const float inset = Theme::px(3.0f);
     const float innerX = pos.x + inset;
     const float innerW = size.x - 2.0f * inset;
     float y = pos.y + inset;
 
-    const float panH = Theme::px(20.0f);
+    const float panH = Theme::px(glitchNow ? 30.0f : 20.0f);
     ImGui::SetCursorScreenPos(ImVec2(innerX, y));
     float pan = strip.pan->value();
     if (widgets::bipolarSlider("pan", ImVec2(innerW, panH), &pan))
@@ -587,7 +610,7 @@ void MixerView::drawStrip(int track, ImVec2 pos, ImVec2 size, float dt)
 
 
     // the fader is a thin bar the level fills, its thumb riding in the middle of it
-    const float sideW = Theme::px(sideWidth);
+    const float sideW = Theme::px(glitchNow ? 34.0f : sideWidth);
     const float faderW = innerW - sideW - inset;
     const float bottom = pos.y + size.y - inset;
     const LevelMeter::Reading level = engine.trackLevels(track);
@@ -603,6 +626,7 @@ void MixerView::drawStrip(int track, ImVec2 pos, ImVec2 size, float dt)
     look.meter = &meter;
     look.mark = (0.0f - floorDb) / (trackTopDb - floorDb);
     look.thumb = true;
+    look.cap = isInput ? widgets::caps::input : widgets::caps::channel;
     ImGui::SetCursorScreenPos(ImVec2(innerX + Theme::px(2.0f), y));
     float value = strip.level->normalized();
     if (widgets::fader("fader", ImVec2(faderW - Theme::px(2.0f), bottom - y), &value, look)) {
@@ -613,7 +637,7 @@ void MixerView::drawStrip(int track, ImVec2 pos, ImVec2 size, float dt)
 
     // mute, solo and effects down the side, then the name along the rest of it
     const float sideX = innerX + innerW - sideW;
-    const float buttonH = Theme::px(26.0f);
+    const float buttonH = Theme::px(glitchNow ? 36.0f : 26.0f);
     ImGui::SetCursorScreenPos(ImVec2(sideX, y));
     if (widgets::button("mute", "M", ImVec2(sideW, buttonH), strip.mute->boolValue()))
         strip.mute->set(strip.mute->boolValue() ? 0.0f : 1.0f);
@@ -625,9 +649,15 @@ void MixerView::drawStrip(int track, ImVec2 pos, ImVec2 size, float dt)
         fxTarget = track;
     const float nameTop = y + 3.0f * (buttonH + inset);
     if (bottom - nameTop > Theme::px(20.0f)) {
-        drawList->AddRectFilled(ImVec2(sideX, nameTop), ImVec2(sideX + sideW, bottom), palette.header, Theme::px(4.0f));
+        drawList->AddRectFilled(ImVec2(sideX, nameTop), ImVec2(sideX + sideW, bottom), glitchNow ? widgets::glitch::alpha(palette.on, 0.22f) : palette.header,
+                                Theme::px(glitchNow ? 0.0f : 4.0f));
+        if (glitchNow)   // the colours split, as on a tube that slips
+            for (const auto& [dx, c] : {std::pair<float, ImU32>{-Theme::px(1.2f), widgets::glitch::alpha(IM_COL32(255, 30, 90, 255), 0.6f)},
+                                        std::pair<float, ImU32>{Theme::px(1.2f), widgets::glitch::alpha(widgets::glitch::cyan, 0.6f)}})
+                widgets::textVertical(ImVec2(sideX + dx, nameTop + Theme::px(4.0f)), ImVec2(sideX + sideW + dx, bottom - Theme::px(4.0f)), name.c_str(),
+                                      Theme::px(15.0f), c);
         widgets::textVertical(ImVec2(sideX, nameTop + Theme::px(4.0f)), ImVec2(sideX + sideW, bottom - Theme::px(4.0f)), name.c_str(),
-                              Theme::px(13.0f), palette.headerText);
+                              Theme::px(glitchNow ? 15.0f : 13.0f), glitchNow ? IM_COL32(250, 250, 255, 255) : palette.headerText);
     }
     ImGui::PopID();
 }
@@ -702,14 +732,17 @@ namespace {
 /// @brief The console's colours: a dark grey panel and light lettering, whatever the theme.
 ImVec4 consolePanel()
 {
+    if (glitchNow) return ImGui::ColorConvertU32ToFloat4(widgets::glitch::panel);
     return Theme::isDark() ? ImVec4(0.235f, 0.240f, 0.250f, 1.0f) : ImVec4(0.835f, 0.832f, 0.818f, 1.0f);
 }
 ImVec4 consoleAddon()
 {
+    if (glitchNow) return ImGui::ColorConvertU32ToFloat4(widgets::glitch::plate);
     return Theme::isDark() ? ImVec4(0.205f, 0.208f, 0.215f, 1.0f) : ImVec4(0.775f, 0.772f, 0.758f, 1.0f);
 }
 ImVec4 consoleInk()
 {
+    if (glitchNow) return widgets::glitch::inkColour();
     return Theme::isDark() ? ImVec4(0.88f, 0.88f, 0.86f, 1.0f) : ImVec4(0.13f, 0.13f, 0.14f, 1.0f);
 }
 
@@ -897,12 +930,13 @@ void MixerView::drawConsoleStrip(int track, ImVec2 pos, float width, float heigh
     else std::snprintf(text, sizeof text, "%+.1f", static_cast<double>(strip.level->value()));
     widgets::textCentered(ImVec2(x, y), ImVec2(x + w, y + Theme::px(14.0f)), text, Theme::px(11.0f), Theme::ink(Theme::textAlpha));
     y += Theme::px(16.0f);
-    consoleFader(strip.level, engine.trackLevels(track), true, trackHolds[static_cast<std::size_t>(track)], x, y, w, end.y - pad, dt);
+    consoleFader(strip.level, engine.trackLevels(track), true, trackHolds[static_cast<std::size_t>(track)], x, y, w, end.y - pad, dt, false,
+                 ChannelMixer::isInputTrack(track) ? widgets::caps::input : widgets::caps::channel);
     ImGui::PopID();
 }
 
 void MixerView::consoleFader(Parameter* level, const LevelMeter::Reading& reading, bool metered, Hold& hold, float x, float y, float w,
-                             float bottom, float dt, bool monitor)
+                             float bottom, float dt, bool monitor, ImU32 cap)
 {
     // the LEDs' colours: the console's orange and red, or the monitor's teal (used nowhere else)
     const ImU32 litUnder = monitor ? IM_COL32(60, 196, 204, 255) : IM_COL32(236, 112, 70, 255);
@@ -912,8 +946,8 @@ void MixerView::consoleFader(Parameter* level, const LevelMeter::Reading& readin
     if (!level)
         return;
     const float meterW = w * 0.28f;
-    const float capW = std::clamp((w - meterW) * 0.42f, Theme::px(18.0f), Theme::px(26.0f));
-    const float capH = capW * 2.4f;
+    const float capW = std::clamp((w - meterW) * 0.5f, Theme::px(20.0f), Theme::px(30.0f));
+    const float capH = capW * 1.7f;
     const float top = y + Theme::px(8.0f);
     const float travel = bottom - capH * 0.5f - top;   // the cap's centre from +6 dB to the bottom, the cap within the strip
     const auto yOf = [&](float f) { return top + (1.0f - std::clamp(f, 0.0f, 1.0f)) * travel; };
@@ -999,39 +1033,7 @@ void MixerView::consoleFader(Parameter* level, const LevelMeter::Reading& readin
                 level->set(0.0f);
         }
     }
-    // drawn as rounded shapes shaded afterwards, so the corners stay see-through
-    const float r = Theme::px(3.0f);
-    const ImVec2 c0(slotX - capW * 0.5f, capY - capH * 0.5f), c1(slotX + capW * 0.5f, capY + capH * 0.5f);
-    const float midY = (c0.y + c1.y) * 0.5f;
-    d->AddRectFilled(ImVec2(c0.x + Theme::px(1.0f), c0.y + Theme::px(3.0f)), ImVec2(c1.x + Theme::px(2.0f), c1.y + Theme::px(5.0f)), IM_COL32(0, 0, 0, 110), r);
-    const auto shaded = [&](ImVec2 p0, ImVec2 p1, ImDrawFlags corners, ImU32 from, ImU32 to) {
-        const int v = d->VtxBuffer.Size;
-        d->AddRectFilled(p0, p1, IM_COL32_WHITE, r, corners);
-        ImGui::ShadeVertsLinearColorGradientKeepAlpha(d, v, d->VtxBuffer.Size, ImVec2(p0.x, p0.y), ImVec2(p0.x, p1.y), from, to);
-    };
-    const int lift = held ? 18 : 0;   // a touch lightens it a little
-    // the top and bottom halves each lit from above, a groove between them, as the console's
-    shaded(c0, ImVec2(c1.x, midY), ImDrawFlags_RoundCornersTop, IM_COL32(196 + lift, 198 + lift, 200 + lift, 255), IM_COL32(128 + lift, 130 + lift, 134 + lift, 255));
-    shaded(ImVec2(c0.x, midY), c1, ImDrawFlags_RoundCornersBottom, IM_COL32(150 + lift, 152 + lift, 156 + lift, 255), IM_COL32(92 + lift, 94 + lift, 98 + lift, 255));
-    // the edge lit along its top, darker at the sides
-    d->AddLine(ImVec2(c0.x + r, c0.y + Theme::px(1.0f)), ImVec2(c1.x - r, c0.y + Theme::px(1.0f)), IM_COL32(236, 236, 238, 220), Theme::px(1.0f));
-    d->AddRectFilledMultiColor(ImVec2(c0.x, c0.y + r), ImVec2(c0.x + Theme::px(2.0f), c1.y - r), IM_COL32(0, 0, 0, 60), IM_COL32(0, 0, 0, 0),
-                               IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, 60));
-    d->AddRectFilledMultiColor(ImVec2(c1.x - Theme::px(2.0f), c0.y + r), ImVec2(c1.x, c1.y - r), IM_COL32(0, 0, 0, 0), IM_COL32(0, 0, 0, 60),
-                               IM_COL32(0, 0, 0, 60), IM_COL32(0, 0, 0, 0));
-    // grip ridges near either end, and the white line to read across the middle
-    for (int g = 0; g < 3; ++g) {
-        const float gy0 = c0.y + capH * (0.10f + 0.06f * static_cast<float>(g));
-        const float gy1 = c1.y - capH * (0.10f + 0.06f * static_cast<float>(g));
-        for (float gy : {gy0, gy1}) {
-            d->AddLine(ImVec2(c0.x + Theme::px(3.0f), gy), ImVec2(c1.x - Theme::px(3.0f), gy), IM_COL32(70, 70, 74, 200), Theme::px(1.0f));
-            d->AddLine(ImVec2(c0.x + Theme::px(3.0f), gy + Theme::px(1.0f)), ImVec2(c1.x - Theme::px(3.0f), gy + Theme::px(1.0f)), IM_COL32(220, 220, 224, 90),
-                       Theme::px(1.0f));
-        }
-    }
-    d->AddRectFilled(ImVec2(c0.x, midY - Theme::px(2.5f)), ImVec2(c1.x, midY + Theme::px(2.5f)), IM_COL32(26, 26, 28, 255));
-    d->AddLine(ImVec2(c0.x + Theme::px(1.0f), midY), ImVec2(c1.x - Theme::px(1.0f), midY), IM_COL32(245, 245, 245, 255), Theme::px(1.5f));
-    d->AddRect(c0, c1, IM_COL32(30, 30, 34, 255), r, Theme::px(1.0f));
+    widgets::faderCap(d, ImVec2(slotX - capW * 0.5f, capY - capH * 0.5f), ImVec2(slotX + capW * 0.5f, capY + capH * 0.5f), cap, held);
 }
 
 void MixerView::drawOutputStrip(int pair, ImVec2 pos, float width, float height, float dt)
@@ -1088,7 +1090,7 @@ void MixerView::drawOutputStrip(int pair, ImVec2 pos, float width, float height,
     LevelMeter::Reading reading;
     reading.peak = {engine.outputPeak(2 * pair), engine.outputPeak(2 * pair + 1)};
     reading.rms = {reading.peak[0] * 0.7f, reading.peak[1] * 0.7f};
-    consoleFader(level, reading, engine.isRunning(), outputStripHolds[static_cast<std::size_t>(pair)], x, y, w, end.y - pad, dt);
+    consoleFader(level, reading, engine.isRunning(), outputStripHolds[static_cast<std::size_t>(pair)], x, y, w, end.y - pad, dt, false, widgets::caps::output);
     ImGui::PopID();
 }
 
@@ -1163,7 +1165,7 @@ void MixerView::drawMonitorMixer(ImVec2 pos, ImVec2 size)
             reading.peak = {v, r};
             reading.rms = {v * 0.7f, r * 0.7f};
         }
-        consoleFader(level, reading, present, monitorHolds[static_cast<std::size_t>(c)], x, y, w, end.y - pad, dt, true);
+        consoleFader(level, reading, present, monitorHolds[static_cast<std::size_t>(c)], x, y, w, end.y - pad, dt, true, widgets::caps::input);
         ImGui::PopID();
     }
 }
@@ -1283,7 +1285,8 @@ void MixerView::drawConsoleBus(const char* id, const char* title, const Engine::
     else std::snprintf(text, sizeof text, "--");
     widgets::textCentered(ImVec2(x, y), ImVec2(x + w, y + Theme::px(14.0f)), text, Theme::px(11.0f), Theme::ink(Theme::textAlpha));
     y += Theme::px(16.0f);
-    consoleFader(level, bus.level, bus.available, holds[0], x, y, w, end.y - pad, dt);
+    consoleFader(level, bus.level, bus.available, holds[0], x, y, w, end.y - pad, dt, false,
+                 effectsTarget == inputTarget ? widgets::caps::input : widgets::caps::master);
     ImGui::PopID();
 }
 
@@ -1492,8 +1495,9 @@ void MixerView::drawBus(const char* id, const char* title, const Engine::BusLeve
     // readout, the fader with the level inside it, and the buttons down the side.
     ImGui::PushID(id);
     ImDrawList* drawList = ImGui::GetWindowDrawList();
-    drawList->AddRectFilled(pos, ImVec2(pos.x + size.x, pos.y + size.y), Theme::ink(Theme::idleAlpha * 0.6f), Theme::px(4.0f));
     const bool isInput = effectsTarget == inputTarget;
+    drawList->AddRectFilled(pos, ImVec2(pos.x + size.x, pos.y + size.y), Theme::ink(Theme::idleAlpha * 0.6f), Theme::px(4.0f));
+    if (glitchNow) widgets::glitch::frame(drawList, pos, ImVec2(pos.x + size.x, pos.y + size.y), isInput ? widgets::glitch::cyan : widgets::glitch::pink);
     Parameter* level = params.find(isInput ? "input.level" : "master.level");
     Parameter* pan = isInput ? params.find("input.pan") : nullptr;
     Parameter* mute = isInput ? params.find("input.mute") : nullptr;
@@ -1503,7 +1507,7 @@ void MixerView::drawBus(const char* id, const char* title, const Engine::BusLeve
     const float innerW = size.x - 2.0f * inset;
     float y = pos.y + inset;
 
-    const float panH = Theme::px(20.0f);
+    const float panH = Theme::px(glitchNow ? 30.0f : 20.0f);
     if (pan) {
         ImGui::SetCursorScreenPos(ImVec2(innerX, y));
         float p = pan->value();
@@ -1525,7 +1529,7 @@ void MixerView::drawBus(const char* id, const char* title, const Engine::BusLeve
                           Theme::ink(Theme::textAlpha));
     y += readoutH + inset;
 
-    const float sideW = Theme::px(sideWidth);
+    const float sideW = Theme::px(glitchNow ? 34.0f : sideWidth);
     const float faderW = innerW - sideW - inset;
     const float bottom = pos.y + size.y - inset;
     const bool clipL = updateHold(holds[0], bus.level.peak[0], bus.level.clips, dt);
@@ -1541,6 +1545,7 @@ void MixerView::drawBus(const char* id, const char* title, const Engine::BusLeve
     look.meter = bus.available ? &meter : nullptr;   // no device: the fader still sets the level
     look.mark = (0.0f - floorDb) / (trackTopDb - floorDb);
     look.thumb = true;
+    look.cap = isInput ? widgets::caps::input : widgets::caps::master;
     if (level) {
         ImGui::SetCursorScreenPos(ImVec2(innerX + Theme::px(2.0f), y));
         float value = level->normalized();
@@ -1553,7 +1558,7 @@ void MixerView::drawBus(const char* id, const char* title, const Engine::BusLeve
 
     // down the side: mute (the input), FX, the send buses (the mix), and RESET of the meters
     const float sideX = innerX + innerW - sideW;
-    const float buttonH = Theme::px(26.0f);
+    const float buttonH = Theme::px(glitchNow ? 36.0f : 26.0f);
     float by = y;
     const auto sideButton = [&](const char* bid, const char* label, bool on) {
         ImGui::SetCursorScreenPos(ImVec2(sideX, by));

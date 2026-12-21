@@ -56,6 +56,8 @@ public:
     void openEffectList(const std::string& slot) { pickSlot = slot, pickType = -2, pickSaving = false; }
     void openPresets(int track) { presetTrack = track; presetName = "TRACK " + std::to_string(track + 1); }
     void draw(ImVec2 pos, ImVec2 size) override;
+    /// @brief The glitch look (the strip screen's): neon on black, wider strips, bigger faders and buttons.
+    void setGlitch(bool on) { glitchLook = on; }
 
 private:
     /// @brief A meter's held peak and clip light, kept between frames.
@@ -77,6 +79,8 @@ private:
         Parameter* preset = nullptr;   ///< Its preset, on a drum synth track.
     };
 
+    void drawBody(ImVec2 pos, ImVec2 size);
+    bool glitchLook = false;
     void bind();                                               ///< @brief Find the parameters once.
     void drawStrip(int track, ImVec2 pos, ImVec2 size, float dt);  ///< @brief One track's strip.
     /// @brief One track as a console strip: trim and phase, pan, the four sends, FX and EXPAND,
@@ -86,7 +90,7 @@ private:
     /// @brief A console fader from @p y down to @p bottom: the LED meter of @p reading (when
     ///        @p metered), the slot and its cap for @p level, and the scale.
     void consoleFader(Parameter* level, const LevelMeter::Reading& reading, bool metered, Hold& hold, float x, float y, float w,
-                      float bottom, float dt, bool monitor = false);
+                      float bottom, float dt, bool monitor = false, ImU32 cap = 0xFFDEE4E4u);
     std::array<Hold, 17> monitorHolds{};   ///< the monitor mixer's meters
     std::array<Hold, 4> outputStripHolds{};  ///< the output strips' meters
     /// @brief Output pair @p pair (OUT 1/2 ...) as a console strip: what feeds it, CUT, its fader

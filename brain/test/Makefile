@@ -9,7 +9,7 @@ CXXFLAGS ?= -O1 -g -std=c++17 -Wall -Wextra -Werror
 SAN       = -fsanitize=address,undefined
 INC       = -I../include -I../../eyes/video/include -I../../limbs/odyssey/include -I.
 
-TESTS = test_clockin test_keyarp test_recorder test_keytrigger test_seqcell test_pads test_thermal test_mediawatch test_insert_presets test_external test_groove test_blast test_rack test_drumcell test_drum_cells test_synth test_seq test_session test_presets test_linkwatch test_effects \
+TESTS = test_xypad test_clockin test_keyarp test_recorder test_keytrigger test_seqcell test_pads test_thermal test_mediawatch test_insert_presets test_external test_groove test_blast test_rack test_drumcell test_drum_cells test_synth test_seq test_session test_presets test_linkwatch test_effects \
         test_modmatrix test_looper test_chip test_ctrlr test_vacmod test_transport test_mixer test_mod \
         test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive test_schaltwerk \
         test_2k2m test_spring test_hive test_alienator test_mididecode test_videofx test_cell test_cellui \
@@ -415,6 +415,10 @@ test_clockin: test_clockin.cpp ../src/ClockFollower.cpp ../src/Clock.cpp ../src/
 # the keyboards' arpeggiator
 test_keyarp: test_keyarp.cpp ../src/KeyArp.cpp ../include/KeyArp.hpp ../include/TransportLine.hpp
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -I../third_party/imgui -o $@ test_keyarp.cpp ../src/KeyArp.cpp
+
+# the X/Y pad's three points, their take, and their names on the ROUTES page
+test_xypad: test_xypad.cpp ../src/XyPad.cpp ../src/ModMatrix.cpp ../src/Parameters.cpp ../src/AdcCalibration.cpp ../src/Prefs.cpp ../include/XyPad.hpp
+	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_xypad.cpp ../src/XyPad.cpp ../src/ModMatrix.cpp ../src/Parameters.cpp ../src/AdcCalibration.cpp ../src/Prefs.cpp
 
 # the Bluetooth controllers' controls
 test_pads: test_pads.cpp ../src/PadNode.cpp ../src/BtPads.cpp ../include/PadNode.hpp ../include/BtPads.hpp

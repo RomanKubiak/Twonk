@@ -3,19 +3,30 @@
 #include "Parameters.hpp"
 #include "Theme.hpp"
 #include "Widgets.hpp"
+#include "Widgets/Glitch.hpp"
 #include "Widgets/Knob.hpp"
+#include "Widgets/Touch.hpp"
 #include "XyPad.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <string>
+#include <vector>
+
+namespace g = widgets::glitch;
 
 XyPadView::XyPadView(XyPad& pad, Parameters& params, int source)
     : pad(pad)
     , params(params)
     , source(source)
 {
+}
+
+unsigned XyPadView::colourOf(int point)
+{
+    static constexpr ImU32 colours[XyPad::points] = {g::pink, g::cyan, g::lime};
+    return colours[std::clamp(point, 0, XyPad::points - 1)];
 }
 
 void XyPadView::settingKnob(const char* key, const char* label, ImVec2 pos, ImVec2 size)
@@ -31,92 +42,155 @@ void XyPadView::settingKnob(const char* key, const char* label, ImVec2 pos, ImVe
     ImGui::PopID();
 }
 
-void XyPadView::drawPad(ImVec2 pos, float side)
+void XyPadView::fingers(ImVec2 pos, ImVec2 size)
+{
+    // every finger on the pad: the first (ImGui's pointer) and those after it
+    struct Touch { long long id; ImVec2 at; };
+    std::vector<Touch> on;
+    ImGui::SetCursorScreenPos(pos);
+    ImGui::InvisibleButton("pad", size);
+    if (ImGui::IsItemActive()) on.push_back({-1, ImGui::GetIO().MousePos});
+    for (const widgets::touch::Finger* f : widgets::touch::dragAll()) on.push_back({f->id, f->pos});
+    const auto isOn = [&](long long id) { return std::any_of(on.begin(), on.end(), [id](const Touch& t) { return t.id == id; }); };
+    // a finger gone lets its point go
+    for (int p = 0; p < XyPad::points; ++p)
+        if (held[static_cast<std::size_t>(p)] != none && !isOn(held[static_cast<std::size_t>(p)])) {
+            pad.finger(p, false, 0.0f, 0.0f, source);
+            held[static_cast<std::size_t>(p)] = none;
+        }
+    // a new one takes the first point free (not held here, nor by a finger on another screen)
+    for (const Touch& t : on) {
+        if (std::find(held.begin(), held.end(), t.id) != held.end()) continue;
+        for (int p = 0; p < XyPad::points; ++p)
+            if (held[static_cast<std::size_t>(p)] == none && !(pad.fingerDown(p) && pad.fingerSource(p) != source)) {
+                held[static_cast<std::size_t>(p)] = t.id;
+                break;
+            }
+    }
+    for (const Touch& t : on)
+        for (int p = 0; p < XyPad::points; ++p)
+            if (held[static_cast<std::size_t>(p)] == t.id)
+                pad.finger(p, true, std::clamp((t.at.x - pos.x) / size.x, 0.0f, 1.0f), std::clamp(1.0f - (t.at.y - pos.y) / size.y, 0.0f, 1.0f), source);
+}
+
+void XyPadView::drawPad(ImVec2 pos, ImVec2 size)
 {
     ImDrawList* draw = ImGui::GetWindowDrawList();
-    const ImVec2 end(pos.x + side, pos.y + side);
+    const ImVec2 end(pos.x + size.x, pos.y + size.y);
     const Parameter* modeP = params.find("xypad.mode");
     const int mode = modeP ? modeP->intValue() : XyPad::hold;
     const bool kaoss = mode == XyPad::kaoss;
-    const XyPad::Point pt = pad.point();
+    float touch = 0.0f;
+    bool anyDown = false;
+    for (int p = 0; p < XyPad::points; ++p) {
+        touch = std::max(touch, pad.point(p).touch);
+        anyDown = anyDown || pad.fingerDown(p);
+    }
 
-    // the surface: dark, a grid; KAOSS's glows with the depth
-    draw->AddRectFilled(pos, end, kaoss ? IM_COL32(18, 10, 28, 255) : IM_COL32(22, 24, 28, 255), Theme::px(8.0f));
-    const ImU32 grid = kaoss ? IM_COL32(150, 90, 255, static_cast<int>(40 + 90 * pt.touch)) : IM_COL32(255, 255, 255, 28);
+    // the plate, a neon grid (brighter in KAOSS with the depth)
+    draw->AddRectFilled(pos, end, g::plate);
+    const ImU32 grid = g::alpha(kaoss ? g::purple : g::cyan, kaoss ? 0.12f + 0.35f * touch : 0.13f);
     for (int i = 1; i < 8; ++i) {
         const float t = static_cast<float>(i) / 8.0f;
-        const float w = i == 4 ? Theme::px(1.5f) : Theme::px(1.0f);
-        draw->AddLine(ImVec2(pos.x + side * t, pos.y), ImVec2(pos.x + side * t, end.y), grid, w);
-        draw->AddLine(ImVec2(pos.x, pos.y + side * t), ImVec2(end.x, pos.y + side * t), grid, w);
+        const float w = i == 4 ? Theme::px(2.0f) : Theme::px(1.0f);
+        const ImU32 c = i == 4 ? g::alpha(kaoss ? g::purple : g::cyan, 0.3f) : grid;
+        draw->AddLine(ImVec2(pos.x + size.x * t, pos.y), ImVec2(pos.x + size.x * t, end.y), c, w);
+        draw->AddLine(ImVec2(pos.x, pos.y + size.y * t), ImVec2(end.x, pos.y + size.y * t), c, w);
     }
-    const auto toScreen = [&](float x, float y) { return ImVec2(pos.x + x * side, pos.y + (1.0f - y) * side); };
+    const auto toScreen = [&](float x, float y) { return ImVec2(pos.x + x * size.x, pos.y + (1.0f - y) * size.y); };
+    const float block = Theme::px(6.0f);   // the 8-bit pixel
+    const auto pixel = [&](ImVec2 c, float half, ImU32 colour) {   // snapped to the pixel grid
+        const float x = pos.x + std::floor((c.x - pos.x) / block) * block, y = pos.y + std::floor((c.y - pos.y) / block) * block;
+        draw->AddRectFilled(ImVec2(x - half + block * 0.5f, y - half + block * 0.5f), ImVec2(x + half + block * 0.5f, y + half + block * 0.5f), colour);
+    };
 
-    // the take's path, faint, and where it is
+    // the take's paths, faint, each point's in its colour
     const auto& take = pad.takePoints();
     if (!take.empty()) {
-        const std::size_t stride = std::max<std::size_t>(1, take.size() / 400);
-        for (std::size_t i = stride; i < take.size(); i += stride)
-            draw->AddLine(toScreen(take[i - stride].x, take[i - stride].y), toScreen(take[i].x, take[i].y),
-                          IM_COL32(255, 170, 60, 60), Theme::px(1.5f));
+        const std::size_t stride = std::max<std::size_t>(1, take.size() / 300);
+        for (int p = 0; p < XyPad::points; ++p) {
+            if (!pad.used(p)) continue;
+            for (std::size_t i = stride; i < take.size(); i += stride) {
+                const XyPad::Point& a = take[i - stride][static_cast<std::size_t>(p)];
+                const XyPad::Point& b = take[i][static_cast<std::size_t>(p)];
+                draw->AddLine(toScreen(a.x, a.y), toScreen(b.x, b.y), g::alpha(colourOf(p), 0.22f), Theme::px(1.5f));
+            }
+        }
     }
-    // the finger's trail
-    const auto& trail = pad.trail();
-    for (std::size_t i = 1; i < trail.size(); ++i) {
-        const int a = static_cast<int>(200.0f * static_cast<float>(i) / static_cast<float>(trail.size()));
-        draw->AddLine(toScreen(trail[i - 1].x, trail[i - 1].y), toScreen(trail[i].x, trail[i].y),
-                      kaoss ? IM_COL32(190, 120, 255, a) : IM_COL32(120, 200, 255, a), Theme::px(3.0f));
+    // each finger's trail: pixels that fade
+    for (int p = 0; p < XyPad::points; ++p) {
+        const auto& trail = pad.trail(p);
+        for (std::size_t i = 0; i < trail.size(); ++i) {
+            const float a = static_cast<float>(i + 1) / static_cast<float>(trail.size());
+            pixel(toScreen(trail[i].x, trail[i].y), block * (0.3f + 0.5f * a), g::alpha(colourOf(p), 0.6f * a));
+        }
     }
-    // the point: cross-hairs, then the ball
-    const ImVec2 c = toScreen(pt.x, pt.y);
-    const ImU32 hair = IM_COL32(255, 255, 255, 70);
-    draw->AddLine(ImVec2(pos.x, c.y), ImVec2(end.x, c.y), hair, Theme::px(1.0f));
-    draw->AddLine(ImVec2(c.x, pos.y), ImVec2(c.x, end.y), hair, Theme::px(1.0f));
-    const float r = Theme::px(14.0f);
-    if (kaoss) {
-        for (int k = 3; k >= 1; --k)
-            draw->AddCircleFilled(c, r * (1.0f + 0.6f * static_cast<float>(k)), IM_COL32(170, 90, 255, static_cast<int>(30.0f * pt.touch)), 32);
-        draw->AddCircleFilled(c, r, IM_COL32(200, 140, 255, static_cast<int>(90 + 165 * pt.touch)), 32);
-    } else {
-        draw->AddCircleFilled(ImVec2(c.x + Theme::px(2.0f), c.y + Theme::px(3.0f)), r, IM_COL32(0, 0, 0, 90), 32);
-        draw->AddCircleFilled(c, r, pad.fingerDown() ? IM_COL32(255, 130, 50, 255) : IM_COL32(240, 240, 240, 255), 32);
-        draw->AddCircleFilled(ImVec2(c.x - r * 0.3f, c.y - r * 0.3f), r * 0.35f, IM_COL32(255, 255, 255, 160), 16);
+    // the points: cross-hairs, then a pixel ball whose colours split as it is played
+    const float r = Theme::px(15.0f);
+    for (int p = XyPad::points - 1; p >= 0; --p) {
+        if (p > 0 && !pad.used(p)) continue;
+        const XyPad::Point pt = pad.point(p);
+        const ImU32 colour = colourOf(p);
+        const ImVec2 c = toScreen(pt.x, pt.y);
+        const bool down = pad.fingerDown(p);
+        draw->AddLine(ImVec2(pos.x, c.y), ImVec2(end.x, c.y), g::alpha(colour, down ? 0.45f : 0.2f), Theme::px(1.0f));
+        draw->AddLine(ImVec2(c.x, pos.y), ImVec2(c.x, end.y), g::alpha(colour, down ? 0.45f : 0.2f), Theme::px(1.0f));
+        const float lit = kaoss ? 0.35f + 0.65f * pt.touch : (down ? 1.0f : 0.75f);
+        if (kaoss || down)
+            for (int k = 3; k >= 1; --k)
+                draw->AddRectFilled(ImVec2(c.x - r * (1.0f + 0.5f * static_cast<float>(k)), c.y - r * (1.0f + 0.5f * static_cast<float>(k))),
+                                    ImVec2(c.x + r * (1.0f + 0.5f * static_cast<float>(k)), c.y + r * (1.0f + 0.5f * static_cast<float>(k))),
+                                    g::alpha(colour, 0.06f * lit));
+        const float split = down ? Theme::px(3.0f) : Theme::px(1.0f);
+        draw->AddRectFilled(ImVec2(c.x - r - split, c.y - r), ImVec2(c.x + r - split, c.y + r), g::alpha(IM_COL32(255, 30, 90, 255), 0.45f * lit));
+        draw->AddRectFilled(ImVec2(c.x - r + split, c.y - r), ImVec2(c.x + r + split, c.y + r), g::alpha(g::cyan, 0.45f * lit));
+        draw->AddRectFilled(ImVec2(c.x - r, c.y - r), ImVec2(c.x + r, c.y + r), g::alpha(colour, lit));
+        draw->AddRectFilled(ImVec2(c.x - r, c.y - r), ImVec2(c.x - r * 0.4f, c.y - r * 0.4f), IM_COL32(255, 255, 255, 150));   // the shine
+        char n[4];
+        std::snprintf(n, sizeof n, "%d", p + 1);
+        widgets::textCentered(ImVec2(c.x - r, c.y - r), ImVec2(c.x + r, c.y + r), n, Theme::px(14.0f), g::plate);
     }
-    if (mode == XyPad::spring)   // the middle it goes back to
-        draw->AddCircle(toScreen(0.5f, 0.5f), Theme::px(6.0f), IM_COL32(255, 255, 255, 90), 16, Theme::px(1.5f));
-    draw->AddRect(pos, end, IM_COL32(255, 255, 255, 50), Theme::px(8.0f), Theme::px(1.0f));
-
-    // the finger
-    ImGui::SetCursorScreenPos(pos);
-    ImGui::InvisibleButton("pad", ImVec2(side, side));
-    if (ImGui::IsItemActive()) {
-        const ImVec2 m = ImGui::GetIO().MousePos;
-        pad.finger(true, (m.x - pos.x) / side, 1.0f - (m.y - pos.y) / side, source);
-    } else if (pad.fingerDown() && pad.fingerSource() == source) {
-        pad.finger(false, 0.0f, 0.0f, source);
-    }
+    if (mode == XyPad::spring)   // the middle they go back to
+        draw->AddRect(ImVec2(toScreen(0.5f, 0.5f).x - Theme::px(5.0f), toScreen(0.5f, 0.5f).y - Theme::px(5.0f)),
+                      ImVec2(toScreen(0.5f, 0.5f).x + Theme::px(5.0f), toScreen(0.5f, 0.5f).y + Theme::px(5.0f)), g::alpha(g::cyan, 0.6f), 0.0f,
+                      Theme::px(1.5f));
+    g::tears(draw, pos, end, anyDown ? 0.35f + 0.4f * touch : 0.08f, g::pink, source);
+    g::scanlines(draw, pos, end, 0.8f);
+    g::frame(draw, pos, end, g::pink);
 }
 
 void XyPadView::draw(ImVec2 pos, ImVec2 size)
 {
     const float gap = Theme::px(6.0f);
-    const float side = std::min(size.y, size.x * 0.6f);
-    drawPad(pos, side);
+    ImDrawList* d = ImGui::GetWindowDrawList();
+    d->AddRectFilled(pos, ImVec2(pos.x + size.x, pos.y + size.y), g::plate);
+    const Theme::PaletteScope look(g::inkColour(), g::plateColour());
 
-    // the right column: X, Y, TOUCH; MODE; the mode's knobs; the take
-    const float x0 = pos.x + side + Theme::px(10.0f);
+    // the pad, 70 % of the page
+    const ImVec2 padSize(size.x * 0.7f - gap, size.y);
+    fingers(pos, padSize);
+    drawPad(pos, padSize);
+
+    // the right column: the points; MODE; the mode's knobs; the take
+    const float x0 = pos.x + padSize.x + gap * 2.0f;
     const float w = pos.x + size.x - x0;
     float y = pos.y;
-    const XyPad::Point pt = pad.point();
-    char text[64];
-    std::snprintf(text, sizeof text, "X %3.0f%%   Y %3.0f%%   TOUCH %3.0f%%", static_cast<double>(pt.x * 100.0f),
-                  static_cast<double>(pt.y * 100.0f), static_cast<double>(pt.touch * 100.0f));
-    widgets::textLeft(ImVec2(x0, y), ImVec2(x0 + w, y + Theme::px(18.0f)), text, Theme::px(12.0f), Theme::ink(Theme::textAlpha));
-    y += Theme::px(20.0f);
+    const float rowH = Theme::px(16.0f);
+    for (int p = 0; p < XyPad::points; ++p) {   // a line a point, in its colour
+        const XyPad::Point pt = pad.point(p);
+        char text[64];
+        std::snprintf(text, sizeof text, "X%d %3.0f  Y%d %3.0f  T%d %3.0f", p + 1, static_cast<double>(pt.x * 100.0f), p + 1,
+                      static_cast<double>(pt.y * 100.0f), p + 1, static_cast<double>(pt.touch * 100.0f));
+        ImFont* mono = Theme::mono ? Theme::mono : ImGui::GetFont();   // the digits all one width
+        d->AddText(mono, Theme::px(12.0f), ImVec2(x0, y + Theme::px(1.0f)), g::alpha(colourOf(p), pad.fingerDown(p) ? 1.0f : 0.7f), text);
+        y += rowH;
+    }
+    y += Theme::px(4.0f);
 
     Parameter* modeP = params.find("xypad.mode");
     const int mode = modeP ? modeP->intValue() : 0;
     static const char* const modes[XyPad::modeCount] = {"HOLD", "SPRING", "BOUNCE", "KAOSS"};
-    const float bh = Theme::px(32.0f);
+    const float bh = std::clamp((size.y - Theme::px(220.0f)) / 6.0f, Theme::px(30.0f), Theme::px(40.0f));
     const float bw2 = (w - gap) * 0.5f;
     for (int m = 0; m < XyPad::modeCount; ++m) {
         ImGui::SetCursorScreenPos(ImVec2(x0 + static_cast<float>(m % 2) * (bw2 + gap), y + static_cast<float>(m / 2) * (bh + gap)));
@@ -127,7 +201,7 @@ void XyPadView::draw(ImVec2 pos, ImVec2 size)
     y += 2.0f * (bh + gap);
 
     // that mode's settings
-    const float kh = Theme::px(84.0f);
+    const float kh = std::clamp(size.y - y + pos.y - 4.0f * (bh + gap) - Theme::px(26.0f), Theme::px(56.0f), Theme::px(84.0f));
     const float kw = (w - 2.0f * gap) / 3.0f;
     switch (mode) {
     case XyPad::spring:
@@ -141,18 +215,18 @@ void XyPadView::draw(ImVec2 pos, ImVec2 size)
     case XyPad::kaoss: {
         settingKnob("fade", "FADE", ImVec2(x0, y), ImVec2(kw, kh));
         Parameter* hold = params.find("xypad.hold");
-        ImGui::SetCursorScreenPos(ImVec2(x0 + kw + gap, y + Theme::px(20.0f)));
+        ImGui::SetCursorScreenPos(ImVec2(x0 + kw + gap, y + (kh - bh) * 0.5f));
         if (hold && widgets::button("hold", "HOLD", ImVec2(kw * 2.0f + gap, bh), hold->boolValue())) hold->set(hold->boolValue() ? 0.0f : 1.0f);
         break;
     }
     default:
-        widgets::textLeft(ImVec2(x0, y), ImVec2(x0 + w, y + kh), "stays where it is let go", Theme::px(12.0f), Theme::ink(Theme::labelAlpha));
+        g::text(ImVec2(x0, y), ImVec2(x0 + w, y + kh), "STAYS WHERE IT IS LET GO", Theme::px(12.0f), g::alpha(g::cyan, 0.8f));
         break;
     }
     y += kh + gap;
 
     // the take
-    widgets::textLeft(ImVec2(x0, y), ImVec2(x0 + w, y + Theme::px(16.0f)), "RECORD / REPLAY", Theme::px(11.0f), Theme::ink(Theme::labelAlpha));
+    widgets::textLeft(ImVec2(x0, y), ImVec2(x0 + w, y + Theme::px(16.0f)), "RECORD / REPLAY", Theme::px(11.0f), g::alpha(g::pink, 0.9f));
     y += Theme::px(18.0f);
     const XyPad::Rec rec = pad.recState();
     const bool blink = std::fmod(ImGui::GetTime(), 0.5) < 0.25;
@@ -160,10 +234,9 @@ void XyPadView::draw(ImVec2 pos, ImVec2 size)
     if (widgets::button("rec", rec == XyPad::Rec::recording ? "REC  STOP" : rec == XyPad::Rec::armed ? "ARMED" : "REC", ImVec2(bw2, bh),
                         rec == XyPad::Rec::recording || (rec == XyPad::Rec::armed && blink)))
         pad.record();
-    if (rec != XyPad::Rec::idle) {
-        ImDrawList* draw = ImGui::GetWindowDrawList();
-        draw->AddCircleFilled(ImVec2(x0 + Theme::px(12.0f), y + bh * 0.5f), Theme::px(5.0f), IM_COL32(235, 40, 30, rec == XyPad::Rec::armed && !blink ? 80 : 255));
-    }
+    if (rec != XyPad::Rec::idle)
+        d->AddRectFilled(ImVec2(x0 + Theme::px(8.0f), y + bh * 0.5f - Theme::px(4.0f)), ImVec2(x0 + Theme::px(16.0f), y + bh * 0.5f + Theme::px(4.0f)),
+                         IM_COL32(255, 40, 70, rec == XyPad::Rec::armed && !blink ? 80 : 255));
     Parameter* play = params.find("xypad.play");
     ImGui::SetCursorScreenPos(ImVec2(x0 + bw2 + gap, y));
     if (play && widgets::button("play", "PLAY", ImVec2(bw2, bh), play->boolValue(), !pad.hasTake())) play->set(play->boolValue() ? 0.0f : 1.0f);
@@ -184,11 +257,10 @@ void XyPadView::draw(ImVec2 pos, ImVec2 size)
         ImGui::PopID();
     }
     y += bh + gap;
-    // where the take is
-    ImDrawList* draw = ImGui::GetWindowDrawList();
-    const ImVec2 b0(x0, y), b1(x0 + w, y + Theme::px(6.0f));
-    draw->AddRectFilled(b0, b1, Theme::ink(Theme::idleAlpha), Theme::px(3.0f));
+    // where the take is: a row of pixels
+    const ImVec2 b0(x0, y), b1(x0 + w, std::min(y + Theme::px(6.0f), pos.y + size.y));
+    d->AddRectFilled(b0, b1, g::panel);
     if (pad.hasTake() || rec == XyPad::Rec::recording)
-        draw->AddRectFilled(b0, ImVec2(x0 + w * pad.takePosition(), b1.y),
-                            rec == XyPad::Rec::recording ? IM_COL32(235, 40, 30, 255) : Theme::ink(Theme::enabledAlpha), Theme::px(3.0f));
+        d->AddRectFilled(b0, ImVec2(x0 + w * pad.takePosition(), b1.y), rec == XyPad::Rec::recording ? IM_COL32(255, 40, 70, 255) : g::cyan);
+    g::scanlines(d, ImVec2(x0 - gap, pos.y), ImVec2(pos.x + size.x, pos.y + size.y), 0.5f);
 }

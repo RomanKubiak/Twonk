@@ -167,6 +167,7 @@ add_executable(twonk
     src/LevelMeter.cpp
     src/MixerView.cpp
     src/Widgets/Fader.cpp
+    src/Widgets/Glitch.cpp
     src/Widgets/Touch.cpp
     src/ModEngine.cpp
     src/CoreModView.cpp

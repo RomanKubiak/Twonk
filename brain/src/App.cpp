@@ -3,6 +3,7 @@
 #include "NoteRecorder.hpp"
 
 #include "ModEngine.hpp"
+#include "Widgets/Glitch.hpp"
 #include "Widgets/Touch.hpp"
 
 #include "ChannelMixer.hpp"
@@ -27,6 +28,7 @@
 #include "imgui_internal.h"
 #include "ProgramSpec.hpp"
 
+#include <optional>
 #include <algorithm>
 #include <memory>
 #include <unordered_map>
@@ -444,6 +446,7 @@ bool App::init()
     tascam.start();   // finds the US-16x08 (now or when plugged in) and sends it all of this
     mixerView.setTascam(&tascam);
     stripMixer.setTascam(&tascam);
+    stripMixer.setGlitch(true);   // the strip screen's own look
     routingView.setTascam(&tascam);
     settingsView.setTascam(&tascam);
     network = std::make_unique<Network>(engine, prefs, transport, grabber);
@@ -823,6 +826,12 @@ void App::drawStrip()
     const ImVec2 size = beginScreen(strip);
     const float pad = Theme::px(6.0f), gap = Theme::px(4.0f), tabH = Theme::px(30.0f);
     const int page = strip.page;
+    // the MIXER and the XY PAD are in the glitch look, the tabs over them too
+    std::optional<Theme::PaletteScope> glitchLook;
+    if (page == 0 || page == 3) {
+        ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(0.0f, 0.0f), size, widgets::glitch::plate);
+        glitchLook.emplace(widgets::glitch::inkColour(), widgets::glitch::plateColour());
+    }
     drawScreenTabs(strip, {"MIXER", "DRUMS", "ROUTES", "XY PAD"});
     if (strip.page != page) prefs.set(Prefs::stripPage, std::to_string(strip.page));
     // at the right end: the panel's light, and the picture the other way up (the touch goes with it)
