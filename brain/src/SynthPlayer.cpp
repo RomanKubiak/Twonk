@@ -35,6 +35,10 @@ void SynthPlayer::setMuted(int voice, bool mute)
     voices[static_cast<std::size_t>(std::clamp(voice, 0, voiceCount - 1))].mute = mute;
 }
 
+void SynthPlayer::setPoly(int voice, bool on) { voices[static_cast<std::size_t>(std::clamp(voice, 0, voiceCount - 1))].poly = on; }
+
+bool SynthPlayer::poly(int voice) const { return voices[static_cast<std::size_t>(std::clamp(voice, 0, voiceCount - 1))].poly; }
+
 void SynthPlayer::setDiverted(int voice, bool on)
 {
     VoiceState& v = voices[static_cast<std::size_t>(std::clamp(voice, 0, voiceCount - 1))];
@@ -96,7 +100,7 @@ void SynthPlayer::startAt(int voice, std::int64_t absStep, OdysseyLink& link)
         }
 
         if (n.start != step) continue;                  // only notes that begin here
-        if (!p.audibleAt(index, step)) continue;        // the board would not sound it anyway
+        if (!v.poly && !p.audibleAt(index, step)) continue;        // the board would not sound it anyway
 
         Sounding* slot = nullptr;
         for (Sounding& s : v.sounding)

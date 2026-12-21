@@ -19,7 +19,7 @@
 class SynthPlayer {
 public:
     static constexpr int voiceCount = OdysseyLink::voiceCount;
-    static constexpr int maxSounding = 8;   ///< Notes one voice can hold at once.
+    static constexpr int maxSounding = 16;   ///< Notes one voice can hold at once.
 
     SynthPlayer();
 
@@ -41,6 +41,10 @@ public:
     /// @brief Whether voice @p voice is muted.
     bool muted(int voice) const;
     void setMuted(int voice, bool mute);           ///< @brief Mute or unmute a voice.
+
+    /// @brief It plays every note of a chord (over MIDI), not only the two the board would sound.
+    void setPoly(int voice, bool on);
+    bool poly(int voice) const;
 
     /// @brief Stop sending a voice's notes to the board, and just report them instead.
     ///
@@ -64,6 +68,7 @@ private:
         std::array<Sounding, maxSounding> sounding{};
         int step = -1;
         bool mute = false;
+        bool poly = false;
         bool divert = false;    ///< notes are reported rather than played
         int lastNote = -1;      ///< the last note it would have played
     };

@@ -189,6 +189,65 @@ int main()
         r.tie(target);
         ck("step by step: TIE makes it longer", roll.findAt(2, 50) >= 0 && roll.notes()[static_cast<std::size_t>(roll.findAt(0, 50))].length == 3 && r.cursor("x") == 3);
     }
+    {   // the roll, polyphonic
+        SynthPattern roll;
+        roll.setLength(16);
+        double tick = -1.0;
+        rec::RollTarget target(roll, [&] { return tick; }, 0.5 / 24.0);
+        const auto has = [&](int step, int note, int length) {
+            const int k = roll.findAt(step, note);
+            return k >= 0 && roll.notes()[static_cast<std::size_t>(k)].start == step && roll.notes()[static_cast<std::size_t>(k)].length == length;
+        };
+        r.arm("x", rec::off);
+        r.arm("x", rec::step);
+        r.setCount(Recorder::poly);
+        for (const int n : {60, 64, 67, 71}) play(target, true, n);
+        for (const int n : {60, 64, 67, 71}) play(target, false, n);
+        for (const int n : {65, 57, 60}) play(target, true, n);
+        for (const int n : {65, 57, 60}) play(target, false, n);
+        r.tie(target);
+        ck("POLY step by step: a chord of four, then one of three, tied", roll.notes().size() == 7 && has(0, 60, 1) && has(0, 71, 1) && has(1, 57, 2) && has(1, 60, 2) && has(1, 65, 2) && r.cursor("x") == 3);
+        r.back(target), r.back(target), r.back(target);
+        play(target, true, 50), play(target, false, 50);
+        ck("... played again, the chord there is replaced", has(0, 50, 1) && roll.findAt(0, 60) < 0 && roll.findAt(0, 71) < 0 && roll.notes().size() == 4);
+        r.clear(target);
+        r.arm("x", rec::live);
+        r.setCount(Recorder::poly);
+        double from = 0.0;
+        const auto at = [&](double seconds) { t = 3000.0 + seconds; tick = (seconds - from) / (0.5 / 24.0); r.run("x", target, t); };
+        at(0.0);
+        for (const int n : {48, 60, 64, 67, 72}) at(0.51 + n * 0.0002), play(target, true, n);
+        at(0.77), play(target, false, 72);
+        at(0.78), play(target, true, 74);   // the melody goes on over the chord held
+        at(1.02);
+        for (const int n : {48, 60, 64, 67, 74}) play(target, false, n);
+        at(1.3);
+        ck("POLY in realtime: five notes together, each its own length", has(4, 48, 4) && has(4, 60, 4) && has(4, 64, 4) && has(4, 67, 4) && has(4, 72, 2) && has(6, 74, 2) && roll.notes().size() == 6);
+        for (double s = 1.4; s < 2.5; s += 0.05) at(s);
+        at(2.51), play(target, true, 55);   // round again
+        at(2.6), play(target, false, 55);
+        at(2.8);
+        ck("... another time round adds to it", roll.notes().size() == 7 && has(4, 55, 1) && has(4, 48, 4));
+        // standing: the first key starts it
+        r.clear(target);
+        r.arm("x", rec::off);
+        r.arm("x", rec::live);
+        bool started = false;
+        r.start = [&] { started = true; };
+        tick = -1.0;
+        t = 4000.0;
+        r.run("x", target, t);
+        play(target, true, 62);
+        ck("REALTIME, the transport standing: the first key starts it", started && roll.notes().empty());
+        from = 1000.03;
+        for (double s = 1000.05; s < 1000.3; s += 0.02) at(s);
+        play(target, false, 62);
+        at(1000.4);
+        ck("... and is the first note", roll.notes().size() == 1 && has(0, 62, 2));
+        r.start = nullptr;
+        r.arm("x", rec::off);
+        r.setCount(Recorder::one);
+    }
     std::printf(failures ? "%d FAILED\n" : "all passed\n", failures);
     return failures ? 1 : 0;
 }

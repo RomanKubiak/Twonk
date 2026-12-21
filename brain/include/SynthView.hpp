@@ -8,6 +8,7 @@
 #include "View.hpp"
 
 #include <array>
+#include <bitset>
 #include <cstdint>
 #include <vector>
 
@@ -61,6 +62,8 @@ public:
     void setParams(Parameters* list) { params = list; }
     /// @brief Where the ODDY panel's look (light or dark) is kept between runs (not owned).
     void setPrefs(Prefs* store) { prefs = store; }
+    /// @brief The roll's zoom: steps across (4 to 64, all of them), rows of pitch (12 to 36: one to three octaves).
+    void setZoom(int steps, int rows);
 
     void draw(ImVec2 pos, ImVec2 size) override;
 
@@ -111,8 +114,13 @@ private:
 
     Page page = Page::roll;
     int voice = 0;                  ///< which odyssey voice is being edited
-    int stepPage = 0;               ///< which block of 16 steps the roll shows
-    int topPitch = 72;              ///< pitch at the top row of the roll
+    int visibleSteps() const;       ///< @brief Steps across: the zoom's, or all when there are fewer.
+    int viewSteps = 16;             ///< zoom: steps across, at most
+    int viewRows = 36;              ///< zoom: rows of pitch, 12 an octave
+    int firstShown = 0;             ///< the first step shown
+    int topPitch = 84;              ///< pitch at the top row of the roll
+    ImVec2 panned{0.0f, 0.0f};      ///< a drag across the roll, what is not yet a whole step or row
+    std::bitset<128> livePitches;   ///< a controller's notes the last frame
     int newLength = 1;              ///< length in steps for a note added by a tap
     int newVelocity = 100;          ///< velocity for a note added by a tap
 
@@ -124,9 +132,6 @@ private:
     /// @brief Let a drawn line sit on top of what is already there, so two lines sound
     /// together and the voice's duophony splits them across the oscillators.
     bool drawDuo = false;
-    /// @brief Show the whole roll rather than one page, so a line can be drawn across
-    /// every pattern in one go.
-    bool spanAll = false;
 
     bool drawing = false;           ///< a line is being drawn right now
     int drawFirst = 0;              ///< the step it started on

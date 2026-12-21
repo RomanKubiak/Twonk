@@ -23,8 +23,8 @@ using odyssey::ParamKind;
 
 namespace {
 
-constexpr int stepsPerPage = 16;      ///< Steps the roll shows at once, as elsewhere in the app.
-constexpr int pitchRowsMax = 48;      ///< Never draw more rows than this, however tall the screen.
+constexpr int rowsLeast = 12, rowsMost = 36;   ///< The roll's zoom: one octave to three.
+constexpr int stepsLeast = 4;                  ///< ... and the fewest steps across.
 
 constexpr const char* pageNames[] = {"ROLL", "SEQ", "ROUTE", "VCO", "LFO", "VCF", "MIX", "ENV", "FX"};
 
@@ -543,6 +543,24 @@ void SynthView::drawHeader(ImVec2 pos, ImVec2 size)
         return;
     }
 
+    if (section == Section::roll) {   // the zoom: steps across, octaves up
+        const ImVec2 cell(Theme::px(150.0f), size.y);
+        const int length = player.pattern(voice).length();
+        int fewer = 0;   // 4, 8 .. below the roll's length, then all of it
+        while ((stepsLeast << fewer) < length) ++fewer;
+        int across = 0;
+        while (across < fewer && (stepsLeast << across) < viewSteps) ++across;
+        float x = pos.x + SynthPlayer::voiceCount * (voiceW + gap) + gap;
+        ImGui::SetCursorScreenPos(ImVec2(x, pos.y));
+        if (widgets::choice("zoomx", "ZOOM  ->  STEPS ACROSS", across, fewer + 1, [&](int i) { return i == fewer ? std::string("ALL STEPS") : std::to_string(stepsLeast << i) + " STEPS"; }, cell))
+            setZoom(across == fewer ? SynthPattern::maxSteps : stepsLeast << across, viewRows);
+        x += cell.x + gap;
+        ImGui::SetCursorScreenPos(ImVec2(x, pos.y));
+        int up = (viewRows - rowsLeast) / 6;
+        if (widgets::choice("zoomy", "ZOOM  ->  OCTAVES", up, (rowsMost - rowsLeast) / 6 + 1, [](int i) { return std::to_string(1 + i / 2) + (i % 2 ? ".5 OCT" : " OCT"); }, cell))
+            setZoom(viewSteps, rowsLeast + up * 6);
+    }
+
     // this screen's page tabs fill what is left (none when it has one page)
     const int first = firstPage(), count = lastPage() - firstPage() + 1;
     if (count < 2)
@@ -557,6 +575,17 @@ void SynthView::drawHeader(ImVec2 pos, ImVec2 size)
             page = static_cast<Page>(p);
         ImGui::PopID();
     }
+}
+
+int SynthView::visibleSteps() const { return std::clamp(viewSteps, 1, player.pattern(voice).length()); }
+
+void SynthView::setZoom(int steps, int rows)
+{
+    viewSteps = std::clamp(steps, stepsLeast, SynthPattern::maxSteps);
+    firstShown = firstShown / visibleSteps() * visibleSteps();
+    const int before = viewRows;
+    viewRows = std::clamp(rows, rowsLeast, rowsMost);
+    topPitch = std::clamp(topPitch + (viewRows - before) / 2, SynthPattern::lowestPitch + viewRows - 1, SynthPattern::highestPitch);   // about its middle
 }
 
 void SynthView::drawFooter(ImVec2 pos, ImVec2 size)
@@ -594,23 +623,16 @@ void SynthView::drawFooter(ImVec2 pos, ImVec2 size)
                 drawDuo = !drawDuo;
             ImGui::PopID();
 
-            ImGui::PushID(4);
-            if (widgets::button("f", spanAll ? "ALL" : "PAGE", cell(Theme::px(74.0f)), spanAll))
-                spanAll = !spanAll;
-            ImGui::PopID();
-
             std::snprintf(label, sizeof label, "VEL %d", newVelocity);
             ImGui::PushID(5);
             if (widgets::button("f", label, cell(Theme::px(76.0f))))
                 newVelocity = newVelocity >= 127 ? 40 : std::min(127, newVelocity + 29);
             ImGui::PopID();
         } else {
-            const int pages = (roll.length() + stepsPerPage - 1) / stepsPerPage;
-            std::snprintf(label, sizeof label, "PAGE %d/%d", stepPage + 1,
-                          std::min(99, std::max(1, pages)));
+            const int across = visibleSteps(), pages = (roll.length() + across - 1) / across;
+            std::snprintf(label, sizeof label, "PAGE %d/%d", firstShown / across + 1, pages);
             ImGui::PushID(6);
-            if (widgets::button("f", label, cell(Theme::px(88.0f))))
-                stepPage = (stepPage + 1) % std::max(1, pages);
+            if (widgets::button("f", label, cell(Theme::px(88.0f)))) firstShown = (firstShown / across + 1) % pages * across;
             ImGui::PopID();
 
             std::snprintf(label, sizeof label, "LEN %d", roll.length());
@@ -620,7 +642,6 @@ void SynthView::drawFooter(ImVec2 pos, ImVec2 size)
                 int next = steps[0];
                 for (int s : steps) if (s > roll.length()) { next = s; break; }
                 roll.setLength(next);
-                stepPage = std::min(stepPage, (roll.length() - 1) / stepsPerPage);
             }
             ImGui::PopID();
 
@@ -650,14 +671,14 @@ void SynthView::drawFooter(ImVec2 pos, ImVec2 size)
         }
 
         ImGui::PushID(11);
-        if (widgets::button("f", player.muted(voice) ? "MUTED" : "PLAY",
+        if (widgets::button("f", player.muted(voice) ? "MUTED" : "MUTE",
                             cell(Theme::px(72.0f)), player.muted(voice)))
             player.setMuted(voice, !player.muted(voice));
         ImGui::PopID();
 
         ImGui::PushID(12);
         if (widgets::button("f", "OCT -", cell(Theme::px(60.0f))))
-            topPitch = std::max(SynthPattern::lowestPitch + 12, topPitch - 12);
+            topPitch = std::max(SynthPattern::lowestPitch + viewRows - 1, topPitch - 12);
         ImGui::PopID();
         ImGui::PushID(13);
         if (widgets::button("f", "OCT +", cell(Theme::px(60.0f))))
@@ -672,25 +693,33 @@ void SynthView::drawRoll(ImVec2 pos, ImVec2 size)
     SynthPattern& roll = player.pattern(voice);
 
     const float keyW = Theme::px(34.0f);
-    const float rowH = Theme::px(18.0f);
-    const int rows = std::min(pitchRowsMax, std::max(1, static_cast<int>(size.y / rowH)));
+    const int rows = viewRows;
+    const float rowH = size.y / static_cast<float>(rows);
     const float gridX = pos.x + keyW;
     const float gridW = pos.x + size.x - gridX;
-    // Either one page, or the whole roll at once: a line meant to run across all four
-    // patterns has to be drawable in a single gesture, and that cannot be done a page
-    // at a time.
-    const int visibleSteps = spanAll ? roll.length() : stepsPerPage;
-    const int firstStep = spanAll ? 0 : stepPage * stepsPerPage;
-    const float colW = gridW / static_cast<float>(std::max(1, visibleSteps));
-    if (const int c = rec::Recorder::get().cursor("roll." + std::to_string(voice)); c >= 0) {   // recorded step by step: where it goes next
-        if (!spanAll) stepPage = c / stepsPerPage;
-        if (c >= firstStep && c < firstStep + visibleSteps)
-            widgets::recordCursor(ImVec2(gridX + static_cast<float>(c - firstStep) * colW, pos.y), ImVec2(gridX + static_cast<float>(c - firstStep + 1) * colW, pos.y + size.y));
-    }
+    const int visibleSteps = this->visibleSteps();
+    const float colW = gridW / static_cast<float>(visibleSteps);
     const int playing = player.currentStep(voice);
+    const rec::Recorder& recorder = rec::Recorder::get();
+    const std::string owner = "roll." + std::to_string(voice);
+    const int cursor = recorder.cursor(owner);
+    // recorded, it shows where: the step the next note goes on, or the one playing
+    if (const int c = recorder.mode(owner) == rec::live ? playing : cursor; c >= 0 && (c < firstShown || c >= firstShown + visibleSteps)) firstShown = c / visibleSteps * visibleSteps;
+    firstShown = std::clamp(firstShown, 0, roll.length() - visibleSteps);
+    const int firstStep = firstShown;
+    if (cursor >= firstStep && cursor < firstStep + visibleSteps)
+        widgets::recordCursor(ImVec2(gridX + static_cast<float>(cursor - firstStep) * colW, pos.y), ImVec2(gridX + static_cast<float>(cursor - firstStep + 1) * colW, pos.y + size.y));
 
     // --- rows ---------------------------------------------------------------
     const bool livePlayed = live::playing(liveTarget());   // a MIDI controller's notes light the keys
+    const std::bitset<128> down = livePlayed ? live::heldNotes() : std::bitset<128>();
+    for (int n = SynthPattern::lowestPitch; n <= SynthPattern::highestPitch; ++n)   // one out of sight brings its row in
+        if (down[static_cast<std::size_t>(n)] && !livePitches[static_cast<std::size_t>(n)]) {
+            if (n > topPitch) topPitch = std::min(n + 2, SynthPattern::highestPitch);
+            else if (n <= topPitch - rows) topPitch = std::max(n - 2, SynthPattern::lowestPitch) + rows - 1;
+        }
+    livePitches = down;
+    topPitch = std::clamp(topPitch, SynthPattern::lowestPitch + rows - 1, SynthPattern::highestPitch);
     for (int r = 0; r < rows; ++r) {
         const int pitch = topPitch - r;
         if (pitch < SynthPattern::lowestPitch || pitch > SynthPattern::highestPitch) continue;
@@ -707,7 +736,7 @@ void SynthView::drawRoll(ImVec2 pos, ImVec2 size)
                             liveHeld ? Theme::accent(1.0f) : Theme::ink(black ? Theme::enabledAlpha : Theme::idleAlpha),
                             Theme::px(2.0f));
         widgets::textCentered(ImVec2(pos.x, y), ImVec2(pos.x + keyW - 2.0f, y + rowH), name,
-                              Theme::baseFontSize * 0.58f,
+                              std::clamp(rowH * 0.5f, Theme::baseFontSize * 0.58f, Theme::baseFontSize * 0.85f),
                               black ? Theme::onEnabled() : Theme::ink(Theme::textAlpha));
 
         // and the row behind it, so octaves are easy to count across the grid
@@ -745,7 +774,7 @@ void SynthView::drawRoll(ImVec2 pos, ImVec2 size)
             const float y = pos.y + static_cast<float>(row) * rowH;
             const ImVec2 a0(x0 + 1.0f, y + Theme::px(2.0f));
             const ImVec2 b0(x1 - 1.0f, y + rowH - Theme::px(2.0f));
-            if (roll.audibleAt(static_cast<int>(i), n.start))
+            if (player.poly(voice) || roll.audibleAt(static_cast<int>(i), n.start))
                 draw->AddRectFilled(a0, b0, Theme::accent(alpha), Theme::px(3.0f));
             else
                 // the duophonic rule leaves this one out, so do not pretend it plays
@@ -820,6 +849,18 @@ void SynthView::drawRoll(ImVec2 pos, ImVec2 size)
         }
     } else {
         const widgets::detail::Touch touch = widgets::detail::touchItem("roll", gridSize);
+        if (ImGui::IsItemActive() && !widgets::isTap()) {   // a drag moves the roll under the finger
+            const ImVec2 by = ImGui::GetIO().MouseDelta;
+            panned.x -= by.x / colW;
+            panned.y += by.y / rowH;
+            const int steps = static_cast<int>(panned.x), up = static_cast<int>(panned.y);
+            panned.x -= static_cast<float>(steps);
+            panned.y -= static_cast<float>(up);
+            firstShown = std::clamp(firstShown + steps, 0, roll.length() - visibleSteps);
+            topPitch = std::clamp(topPitch + up, SynthPattern::lowestPitch + rows - 1, SynthPattern::highestPitch);
+        } else if (!ImGui::IsItemActive()) {
+            panned = ImVec2(0.0f, 0.0f);
+        }
         if (touch.tapped) {
             const ImVec2 m = ImGui::GetIO().MousePos;
             const int col = static_cast<int>((m.x - gridX) / colW);
@@ -877,7 +918,7 @@ void SynthView::draw(ImVec2 pos, ImVec2 size)
         drawFooter(ImVec2(at.x, at.y + inner.y - footerH), ImVec2(inner.x, Theme::px(28.0f)));
         const TransportLine::Snapshot line = transport.snapshot();
         rec::RollTarget target(player.pattern(voice), [&] { return line.running ? line.tickAt(transport.now()) : -1.0; },
-                               60.0 / std::max(1.0, line.bpm) / TransportLine::ppqn);
+                               60.0 / std::max(1.0, line.bpm) / TransportLine::ppqn, !player.poly(voice));
         widgets::recordStrip("roll." + std::to_string(voice), target, ImVec2(at.x, at.y + inner.y - recordH), ImVec2(inner.x, recordH));
     }
 

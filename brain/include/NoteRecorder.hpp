@@ -36,6 +36,10 @@ public:
     virtual int after(int step) const { return (step + 1) % std::max(1, steps()); }
     /// @brief Recording starts (or changes): ready @p lane, and the one after it with @p duo.
     virtual void prepare(Mode mode, int lane, bool duo) { (void)mode; (void)lane; (void)duo; }
+    /// @brief How many notes a step takes when it is recorded polyphonic (0: it is not).
+    virtual int chords() const { return 0; }
+    /// @brief Recorded polyphonic: what is there stays, and a note goes with it. Told every frame.
+    virtual void setPoly(bool on) { (void)on; }
     /// @brief What keeps @p lane from being heard, in capitals for the strip; empty when nothing does.
     virtual std::string mute(int lane) const { (void)lane; return {}; }
     virtual void write(int lane, int step, int note, int velocity) = 0;
@@ -70,8 +74,15 @@ public:
     /// @brief The step the next note goes on, in step mode, for the owner's page to mark; -1 none.
     int cursor(const std::string& owner) const { return mode(owner) == step ? at : -1; }
 
-    bool duo() const { return two; }
-    void setDuo(bool on) { two = on; ready = false; }
+    static constexpr int most = 10;   ///< voices: fingers
+    enum { one = 1, two, poly };
+    int count() const { return wanted; }
+    void setCount(int voices) { wanted = std::clamp(voices, 1, 3); ready = false; }   ///< @brief @ref one, @ref two or @ref poly.
+    bool duo() const { return wanted >= two; }   ///< @brief Two lanes (or more notes, where there can be).
+    void setDuo(bool on) { setCount(on ? two : one); }
+    /// @brief REALTIME with the transport standing: called by the first key, to start it. The key is
+    ///        written where it starts.
+    std::function<void()> start;
     int lane() const { return first; }
     void setLane(int lane) { first = lane; ready = false; }
 
@@ -100,7 +111,7 @@ private:
     void stepOn(Target& target, const Event& e);
     void stepOff(Target& target, const Event& e);
     void writeTake(Target& target);
-    void liveOn(Target& target, const Event& e, double now);
+    void liveOn(Target& target, const Event& e, double now, int step);
     void liveOff(Target& target, const Event& e, double now);
     /// @brief The step nearest what was heard at @p time; -1 when it does not run.
     int nearest(const Target& target, double time, double now) const;
@@ -113,7 +124,10 @@ private:
 
     std::string armed;
     Mode how = off;
-    bool two = false, ready = false;
+    int wanted = one;
+    bool ready = false;
+    std::vector<Event> early;         ///< struck while it stood: for the step it starts on
+    double earlyAt = 0.0;
     int first = 0;
     int at = 0;                       ///< the cursor
     std::vector<Event> queue;
@@ -121,7 +135,7 @@ private:
     std::vector<int> down;            ///< the keys held
     int lastStep = -1, lastLength = 1;
     std::vector<Event> lastTake;
-    std::array<Voice, 2> voice;
+    std::array<Voice, most> voice;
     struct Waiting { int lane, step, note, velocity, length; double since; };
     std::vector<Waiting> waiting;
     double seen = 0.0;                ///< when its page last ran it
@@ -169,7 +183,11 @@ private:
 class RollTarget final : public Target {
 public:
     /// @param position the transport's tick now (fractional), below 0 when it stands.
-    RollTarget(SynthPattern& roll, std::function<double()> position, double secondsPerTick);
+    /// @param duophonic it plays on the board, which sounds the lowest and the highest of a chord.
+    RollTarget(SynthPattern& roll, std::function<double()> position, double secondsPerTick, bool duophonic = false);
+    int chords() const override { return Recorder::most; }
+    void setPoly(bool on) override { poly = on; }
+    std::string mute(int) const override { return poly && duophonic ? "THE MIDDLE OF A CHORD, ON ODDY" : ""; }
 
     int steps() const override;
     int lanes() const override { return 2; }
@@ -187,9 +205,10 @@ private:
     SynthPattern& roll;
     std::function<double()> position;
     double secondsPerTick;
+    bool duophonic, poly = false;
     void clearStep(int step, const std::function<bool(const SynthPattern::Note&)>& keep);
     struct Kept { int step = -1, pitch = -1; };
-    static std::array<Kept, 2> kept;   ///< each lane's last note, across the frames
+    static std::array<Kept, Recorder::most> kept;   ///< each lane's last note, across the frames
 };
 
 }  // namespace rec

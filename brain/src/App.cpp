@@ -261,6 +261,7 @@ bool App::init()
         else transport.setTempo(bpm);
     };
     noteSources.addDefaults();
+    rec::Recorder::get().start = [this] { transport.play(); };
     if (!options.view.empty() && !menuBar.select(options.view.c_str()))
         std::fprintf(stderr, "unknown view %s\n", options.view.c_str());
     if (options.expandTrack >= 0)
@@ -1001,6 +1002,10 @@ void App::drawFrame()
     boardWasOpen = odyssey.isOpen();
     // The sequencer may have the notes, in which case the roll keeps running but what
     // it plays transposes the sequence instead of sounding.
+    for (int v = 0; v < SynthPlayer::voiceCount; ++v) {   // the board has two notes a voice, what is on MIDI its own number
+        const Parameter* dest = params.find("synth.v" + std::to_string(v + 1) + ".midi.dest");
+        synthPlayer.setPoly(v, dest && dest->intValue() != MidiHub::oddy && dest->intValue() != MidiHub::off);
+    }
     synthPlayer.update(transport.tick(), transport.isPlaying(), odyssey);
     if (const NoteSource* sw = noteSources.find(NoteSource::schaltwerk, 1); sw && !schaltwerkState.empty() && SDL_GetTicks() / 1000.0 - schaltwerkSavedAt > 2.0) {
         // SCHALTWERK 1's memory, as the hardware keeps it: written a moment after a change
@@ -3633,7 +3638,15 @@ void App::screenshotRequest(int frame)
         std::remove((dir + "screenshot.request").c_str());
         return;
     }
-    if (view == "REC") {   // REC <kind> <number> step|live|off [two] [lane]: its page shown and armed; no shot
+    if (view == "ROLL" && !word.empty()) {   // ROLL <steps> <rows>: its zoom; no shot
+        std::ifstream again(dir + "screenshot.request");
+        int steps = 16, rows = 36;
+        again >> view >> steps >> rows;
+        rollView.setZoom(steps, rows);
+        std::remove((dir + "screenshot.request").c_str());
+        return;
+    }
+    if (view == "REC") {   // REC <kind> <number> step|live|off [0 one, 1 two voices, 2 poly] [lane]: its page shown and armed; no shot
         std::ifstream again(dir + "screenshot.request");
         std::string kind, mode;
         int number = 0, two = 0, lane = 0;
@@ -3642,11 +3655,13 @@ void App::screenshotRequest(int frame)
         for (const auto& s : noteSources.all())
             if (kind == NoteSource::kindWord(s->kind) && number == s->number) {
                 menuBar.select(s->name().c_str());
-                recorder.arm(s->owner(), mode == "step" ? rec::step : mode == "live" ? rec::live : rec::off);
-                recorder.setDuo(two != 0);
+                recorder.arm(s->kind == NoteSource::roll ? "roll.0" : s->owner(), mode == "step" ? rec::step : mode == "live" ? rec::live : rec::off);
+                recorder.setCount(two + 1);
+                if (mode == "clear") synthPlayer.pattern(0).clear();
                 recorder.setLane(lane);
             }
         std::printf("request: recording %s\n", recorder.active() ? recorder.owner().c_str() : "nothing");
+        for (const SynthPattern::Note& n : synthPlayer.pattern(0).notes()) std::printf("request: roll 1: note %d on step %d, %d long\n", n.pitch, n.start + 1, n.length);
         std::fflush(stdout);
         std::remove((dir + "screenshot.request").c_str());
         return;

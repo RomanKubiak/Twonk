@@ -37,6 +37,7 @@ void Recorder::arm(const std::string& owner, Mode mode)
     down.clear();
     voice.fill(Voice{});
     waiting.clear();
+    early.clear();
     heardStep = -1;
     interval = 0.0;
     seen = now();
@@ -53,10 +54,15 @@ void Recorder::idle(double now)
     if (how != off && now - seen > 0.6) arm(armed, off);
 }
 
-int Recorder::voices(const Target& target) const { return two && target.lanes() > 1 ? 2 : 1; }
+int Recorder::voices(const Target& target) const
+{
+    if (wanted == poly && target.chords() > 2) return std::min(target.chords(), most);
+    return duo() && target.lanes() > 1 ? 2 : 1;
+}
 
 int Recorder::laneOf(const Target& target, int v) const
 {
+    if (voices(target) > 2) return v;   // polyphonic: a voice is only which of the notes held it is
     const int lanes = std::max(1, target.lanes());
     const int from = voices(target) == 2 ? std::min(first, lanes - 2) : std::min(first, lanes - 1);
     return std::clamp(from + v, 0, lanes - 1);
@@ -83,8 +89,9 @@ void Recorder::run(const std::string& owner, Target& target, double now)
 {
     if (owner != armed || how == off) return;
     seen = now;
+    target.setPoly(voices(target) > 2);
     if (!ready) {
-        target.prepare(how, laneOf(target, 0), voices(target) == 2);
+        target.prepare(how, laneOf(target, 0), voices(target) >= 2);
         ready = true;
     }
     if (!target.exact()) {
@@ -101,9 +108,31 @@ void Recorder::run(const std::string& owner, Target& target, double now)
     at = std::clamp(at, 0, std::max(0, target.steps() - 1));
     std::vector<Event> events;
     events.swap(queue);
+    if (how == live && !early.empty()) {
+        const double h = target.heard();
+        if (h >= 0.0) {   // it has started: what was struck for it is on this step
+            for (Event e : early) {
+                e.at = std::max(e.at, now);
+                e.on ? liveOn(target, e, now, static_cast<int>(h)) : liveOff(target, e, now);
+            }
+            early.clear();
+        } else if (now - earlyAt > 2.0) {
+            early.clear();   // it did not start
+        }
+    }
     for (const Event& e : events) {
-        if (how == step) e.on ? stepOn(target, e) : stepOff(target, e);
-        else e.on ? liveOn(target, e, now) : liveOff(target, e, now);
+        if (how == step) {
+            e.on ? stepOn(target, e) : stepOff(target, e);
+        } else if (target.heard() < 0.0) {   // it stands: the first key starts it
+            if (early.empty()) {
+                if (!e.on || !start) continue;
+                earlyAt = now;
+                start();
+            }
+            early.push_back(e);
+        } else {
+            e.on ? liveOn(target, e, now, nearest(target, e.at, now)) : liveOff(target, e, now);
+        }
     }
     if (how == live && target.lengths()) {   // a note held grows as it is held
         const double len = secondsAStep(target);
@@ -124,6 +153,11 @@ void Recorder::writeTake(Target& target)
     std::vector<Event> notes = take;
     std::sort(notes.begin(), notes.end(), [](const Event& a, const Event& b) { return a.note < b.note; });
     if (notes.empty()) return;
+    if (voices(target) > 2) {   // a chord, in place of what was there
+        if (take.size() == 1) target.rest(0, at);
+        for (std::size_t k = 0; k < take.size(); ++k) target.write(static_cast<int>(k), at, take[k].note, take[k].velocity);
+        return;
+    }
     if (voices(target) == 1) {
         const Event& e = take.back();
         target.write(laneOf(target, 0), at, e.note, e.velocity);
@@ -193,7 +227,7 @@ void Recorder::back(Target& target)
 
 void Recorder::clear(Target& target)
 {
-    target.clear(laneOf(target, 0), voices(target) == 2);
+    target.clear(laneOf(target, 0), voices(target) >= 2);
     at = 0;
     lastStep = -1;
     take.clear();
@@ -202,10 +236,18 @@ void Recorder::clear(Target& target)
 
 // ---------------------------------------------------------------- in realtime
 
-void Recorder::liveOn(Target& target, const Event& e, double now)
+void Recorder::liveOn(Target& target, const Event& e, double now, int s)
 {
-    const int s = nearest(target, e.at, now);
-    if (s < 0) return;   // it stands: nothing to record into
+    if (s < 0) return;   // nothing to record into yet
+    if (voices(target) > 2) {   // polyphonic: any voice with nothing on this step
+        Voice* free = nullptr;
+        for (Voice& o : voice)
+            if (!o.held && o.step != s) { free = &o; break; }
+        if (!free) free = &*std::min_element(voice.begin(), voice.end(), [](const Voice& a, const Voice& b) { return a.from < b.from; });
+        *free = {e.note, s, e.velocity, true, e.at};
+        put(target, static_cast<int>(free - voice.data()), s, e.note, e.velocity);
+        return;
+    }
     int v = 0;
     if (voices(target) == 2) {   // the voice that is free; both busy: the one struck first
         const bool busy0 = voice[0].held || (voice[0].step == s && now - voice[0].from < 2.0 * std::max(0.05, secondsAStep(target)));
@@ -232,7 +274,7 @@ void Recorder::liveOff(Target& target, const Event& e, double now)
 {
     (void)now;
     const double len = secondsAStep(target);
-    for (int v = 0; v < 2; ++v) {
+    for (int v = 0; v < voices(target); ++v) {
         Voice& o = voice[static_cast<std::size_t>(v)];
         if (!o.held || o.note != e.note) continue;
         o.held = false;
@@ -397,10 +439,10 @@ void StepSeqTarget::clear(int, bool)
 
 // ---------------------------------------------------------------- the piano roll
 
-std::array<RollTarget::Kept, 2> RollTarget::kept{};
+std::array<RollTarget::Kept, Recorder::most> RollTarget::kept{};
 
-RollTarget::RollTarget(SynthPattern& r, std::function<double()> pos, double spt)
-    : roll(r), position(std::move(pos)), secondsPerTick(spt)
+RollTarget::RollTarget(SynthPattern& r, std::function<double()> pos, double spt, bool duo)
+    : roll(r), position(std::move(pos)), secondsPerTick(spt), duophonic(duo)
 {
 }
 
@@ -417,6 +459,11 @@ double RollTarget::stepSeconds() const { return secondsPerTick * roll.ticksPerSt
 
 void RollTarget::write(int lane, int st, int note, int velocity)
 {
+    if (poly) {   // with what is there
+        roll.add(st, note, 1, velocity);
+        kept[static_cast<std::size_t>(std::clamp(lane, 0, Recorder::most - 1))] = {st, note};
+        return;
+    }
     Kept& mine = kept[static_cast<std::size_t>(std::clamp(lane, 0, 1))];
     if (mine.step == st && mine.pitch != note) roll.removeAt(st, mine.pitch);   // played again: in its place
     // two voices at most: what was there goes, but the other lane's; one held into the step ends here
@@ -428,7 +475,7 @@ void RollTarget::write(int lane, int st, int note, int velocity)
 
 void RollTarget::setLength(int lane, int st, int length)
 {
-    const Kept& mine = kept[static_cast<std::size_t>(std::clamp(lane, 0, 1))];
+    const Kept& mine = kept[static_cast<std::size_t>(std::clamp(lane, 0, Recorder::most - 1))];
     if (mine.step != st) return;
     const int at = roll.findAt(st, mine.pitch);
     if (at < 0) return;

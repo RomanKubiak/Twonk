@@ -57,7 +57,10 @@ void recordStrip(const std::string& owner, rec::Target& target, ImVec2 pos, ImVe
     if (key("step", "STEP", unit * 0.75f, mode == rec::step)) r.arm(owner, mode == rec::step ? rec::off : rec::step);
     if (key("live", "REALTIME", unit, mode == rec::live)) r.arm(owner, mode == rec::live ? rec::off : rec::live);
     if (target.lanes() > 1) {
-        if (key("duo", r.duo() ? "TWO VOICES" : "ONE VOICE", unit * 1.15f, r.duo() && mode != rec::off)) r.setDuo(!r.duo());
+        const bool chords = target.chords() > 2;
+        const int count = std::min(r.count(), chords ? 3 : 2);
+        static constexpr const char* names[] = {"ONE VOICE", "TWO VOICES", "POLY"};
+        if (key("duo", names[count - 1], unit * 1.15f, count > 1 && mode != rec::off)) r.setCount(count % (chords ? 3 : 2) + 1);
         const int most = std::max(1, target.lanes() - (r.duo() ? 1 : 0));
         const int lane = std::min(r.lane(), most - 1);
         const std::string where = r.duo() ? target.laneName(lane) + " + " + target.laneName(lane + 1) : target.laneName(lane);
@@ -70,9 +73,9 @@ void recordStrip(const std::string& owner, rec::Target& target, ImVec2 pos, ImVe
         if (key("tie", "TIE", unit * 0.6f, false)) r.tie(target);
         if (key("back", "BACK", unit * 0.7f, false)) r.back(target);
         say = "STEP " + std::to_string(r.cursor(owner) + 1) + " / " + std::to_string(target.steps()) +
-              (target.lanes() > 1 && r.duo() ? "  -  play one or two keys, let go: the next step" : "  -  play a key: the next step");
+              (target.chords() > 2 && r.count() == rec::Recorder::poly ? "  -  play a chord, let go: the next step" : target.lanes() > 1 && r.duo() ? "  -  play one or two keys, let go: the next step" : "  -  play a key: the next step");
     } else if (mode == rec::live) {
-        say = target.heard() < 0.0 ? "waiting: press PLAY, then play the keys" : "recording: each key goes on the nearest step";
+        say = target.heard() < 0.0 ? "waiting: the first key starts the transport, and is recorded" : "recording: each key goes on the nearest step";
     } else {
         say = "from a MIDI controller: step by step, or in time as it runs";
     }
