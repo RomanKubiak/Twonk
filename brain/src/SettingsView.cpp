@@ -1025,7 +1025,7 @@ void SettingsView::drawLocations(ImVec2 pos, float width)
     if (row(at, width, "MEDIA", "MEDIA STORAGE", index, options) && hooks.setSessionsDir)
         hooks.setSessionsDir(index == 0 ? std::string() : options[static_cast<std::size_t>(index)]);
     if (!missing.empty())
-        note(at, width, "Drive not mounted - using " + (inUse.empty() ? std::string("no storage") : inUse));
+        note(at, width, "The drive is not there - using " + (inUse.empty() ? std::string("no storage") : inUse) + " until it is back");
     else
         note(at, width, current.empty() ? "No storage" : current);
     note(at, width, "Sessions, autosaves, loops, saved racks and drum packs; sample packs too when deployed there (packs and drum packs from the next start)");

@@ -76,6 +76,13 @@ public:
     int saveUserPack(const std::string& userDir, const std::string& title, const std::vector<SoundPick>& picks,
                      std::string& error);
 
+    /// @brief The machines under @p from are read from their copy under @p to, where there is one:
+    ///        the drive they are on went, or came back. No index changes.
+    void follow(const std::string& from, const std::string& to);
+
+    /// @brief Add the user's packs in @p userDir that are not listed yet, at the end. @return how many.
+    int addUserPacks(const std::string& userDir);
+
     /// @brief All machines found, sorted by name (empty if the packs are not deployed).
     const std::vector<Machine>& machines() const { return machineList; }
 

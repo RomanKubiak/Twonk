@@ -9,7 +9,7 @@ CXXFLAGS ?= -O1 -g -std=c++17 -Wall -Wextra -Werror
 SAN       = -fsanitize=address,undefined
 INC       = -I../include -I../../eyes/video/include -I../../limbs/odyssey/include -I.
 
-TESTS = test_insert_presets test_external test_groove test_blast test_rack test_drumcell test_drum_cells test_synth test_seq test_session test_presets test_linkwatch test_effects \
+TESTS = test_mediawatch test_insert_presets test_external test_groove test_blast test_rack test_drumcell test_drum_cells test_synth test_seq test_session test_presets test_linkwatch test_effects \
         test_modmatrix test_looper test_chip test_ctrlr test_vacmod test_transport test_mixer test_mod \
         test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive test_schaltwerk \
         test_2k2m test_spring test_hive test_alienator test_mididecode test_videofx test_cell test_cellui \
@@ -386,7 +386,7 @@ test_ctrlr: test_ctrlr.cpp ../libctrlr/src/ctrlr.cpp ../libctrlr/include/ctrlr/c
 clean:
 	rm -rf cells synthcells obj
 	rm -f test_synth_cell test_drop drop_test test_grains grains_test test_tresonator tresonator_test sections_tr.o test_glitch glitch_test sections_gl.o test_openrig openrig_test sections_or.o test_sher sher_test sections_sh.o sher_dsp.o test_tuner tuner_test sections_tu.o
-	rm -f test_midihotplug test_midiclock test_rtmidi.o test_screens test_cell test_cellui test_cellrack stardust_lpd_test sections.o alienator_test sections_al.o test_alienator_cell vacmod_test sections_vm.o test_vacmod_cell tube2k2m_test sections_tb.o test_2k2m_cell spring_test sections_sp.o bbd_test sections_bb.o test_spring_cell test_bbd test_inserts_cell $(INSERT_CELLS) sections_empty.o test_blast test_rack test_drumcell test_drum_cells drumcells/* geonkick.a geonkickobj/*.o test_mididecode test_net test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive bench_additive test_schaltwerk test_spring test_hive test_mod test_mixer test_transport open303.a open303obj/*.o test_vacmod test_ctrlr lua.a luaobj/*.o test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip chipemu.a chipobj/*.o
+	rm -f test_mediawatch test_midihotplug test_midiclock test_rtmidi.o test_screens test_cell test_cellui test_cellrack stardust_lpd_test sections.o alienator_test sections_al.o test_alienator_cell vacmod_test sections_vm.o test_vacmod_cell tube2k2m_test sections_tb.o test_2k2m_cell spring_test sections_sp.o bbd_test sections_bb.o test_spring_cell test_bbd test_inserts_cell $(INSERT_CELLS) sections_empty.o test_blast test_rack test_drumcell test_drum_cells drumcells/* geonkick.a geonkickobj/*.o test_mididecode test_net test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive bench_additive test_schaltwerk test_spring test_hive test_mod test_mixer test_transport open303.a open303obj/*.o test_vacmod test_ctrlr lua.a luaobj/*.o test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip chipemu.a chipobj/*.o
 
 .PHONY: test build clean $(addprefix run-,$(TESTS))
 
@@ -396,6 +396,9 @@ test_2k2m: test_2k2m.cpp ../cells/tube2k2m/Tube2k2m.cpp ../cells/tube2k2m/Tube2k
 
 test_mididecode: test_mididecode.cpp ../src/MidiDecoder.cpp ../include/MidiMonitor.hpp
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_mididecode.cpp ../src/MidiDecoder.cpp
+
+test_mediawatch: test_mediawatch.cpp ../src/MediaWatch.cpp ../src/SamplePacks.cpp ../src/SessionStore.cpp ../include/MediaWatch.hpp ../include/SamplePacks.hpp ../include/SessionStore.hpp
+	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_mediawatch.cpp ../src/MediaWatch.cpp ../src/SamplePacks.cpp ../src/SessionStore.cpp
 
 # The MIDI clock and devices plugged in and out, against ALSA's real sequencer: they need libasound and
 # /dev/snd/seq, so they are not among TESTS. "make test-midi" on a machine with both, or from brain/:

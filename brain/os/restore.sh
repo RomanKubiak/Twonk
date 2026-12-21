@@ -85,6 +85,11 @@ put etc/udev/rules.d/90-twonk-ads1115.rules /etc/udev/rules.d/90-twonk-ads1115.r
 put etc/udev/rules.d/90-twonk-touch.rules /etc/udev/rules.d/90-twonk-touch.rules
 # the 8.8" DSI strip's backlight, for its LIGHT button (the panel itself: brain/build.sh strip-on)
 put etc/udev/rules.d/90-twonk-backlight.rules /etc/udev/rules.d/90-twonk-backlight.rules
+# the media drive on USB: mounted again when it drops off the bus and comes back (brain/build.sh install-media)
+put etc/udev/rules.d/91-twonk-media.rules /etc/udev/rules.d/91-twonk-media.rules
+put etc/systemd/system/twonk-media.service /etc/systemd/system/twonk-media.service
+put usr/local/sbin/twonk-media /usr/local/sbin/twonk-media
+run chmod 755 /usr/local/sbin/twonk-media
 run udevadm control --reload
 
 echo "== services"

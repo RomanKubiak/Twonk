@@ -68,6 +68,10 @@ public:
     /// @param body Session body text.
     void save(std::string name, std::string body);
 
+    /// @brief The named saves that could not be written (name, body), once: for another folder.
+    ///        Call it while stopped.
+    std::vector<std::pair<std::string, std::string>> takeUnwritten();
+
     /// @brief Whether a write is queued or in progress.
     bool busy() const { return outstanding.load(std::memory_order_relaxed) > 0; }
 
@@ -92,7 +96,7 @@ public:
 
 private:
     void run();                                ///< @brief Writer thread body.
-    void write(const std::string& path, std::uint64_t seq, const std::string& body);  ///< @brief Atomic write.
+    bool write(const std::string& path, std::uint64_t seq, const std::string& body);  ///< @brief Atomic write. @return whether it is on disk.
     std::vector<Entry> listDirectory(const std::string& dir) const;  ///< @brief Read every file of a directory.
 
     std::string sessionsDir;                   ///< Named saves.
@@ -102,6 +106,7 @@ private:
     std::condition_variable wake;              ///< Signals the writer.
     std::optional<std::string> ringJob;        ///< Newest autosave waiting to be written.
     std::deque<std::pair<std::string, std::string>> saveJobs;  ///< (path, body) of named saves.
+    std::vector<std::pair<std::string, std::string>> unwritten;  ///< See @ref takeUnwritten.
     bool stopping = false;                     ///< The writer should drain and exit.
     std::uint64_t nextSeq = 1;                 ///< Next autosave sequence number (writer thread).
     std::atomic<int> outstanding{0};           ///< Writes queued or running.

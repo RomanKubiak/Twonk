@@ -202,6 +202,7 @@ add_executable(twonk
     src/MidiDecoder.cpp
     src/MidiMonitor.cpp
     src/MidiPortWatch.cpp
+    src/MediaWatch.cpp
     src/MidiThru.cpp
     src/RoutingView.cpp
     src/DeviceStatus.cpp

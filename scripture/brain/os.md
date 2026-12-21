@@ -66,6 +66,29 @@ without something listening when the mixer comes back the reason for a restart i
 that drops off the bus and returns about 7 s later has restarted: its CrashReport (or the lack
 of one: a power dip leaves none) is in `journalctl -t mixer` just after the drop.
 
+## The media drive (USB)
+
+`/media/ssd` is mounted by UUID from `/etc/fstab`; the app's MEDIA STORAGE folder is on it. When a
+USB drive drops off the bus it comes back under another name (`sda`, then `sdb`), and its old mount
+stays on the folder, giving I/O errors, while a program has one of its files open. So that it
+comes back by itself (`brain/build.sh install-media HOST`):
+
+- `91-twonk-media.rules` starts `twonk-media.service` each time a disk comes or goes. Its script,
+  `/usr/local/sbin/twonk-media`, lets go of a dead mount (`umount -l`) and mounts the drive again as
+  fstab says. `journalctl -u twonk-media` lists every time it happened.
+- The app looks at the folder every second (`MediaWatch`). While the drive is away, sessions,
+  autosaves and new drum packs go to the app's data folder on the SD card, and kits chosen are read
+  from the copy beside the program; the ones playing are in memory. The state is saved there at once,
+  with any named save the drive did not take.
+- Once the drive has stayed for three seconds the app goes back to it: the state on the screen is
+  saved there, and named sessions and drum packs saved meanwhile are copied to it (one whose name is
+  taken gets `-2`). If the app was started without the drive and nothing was changed or played, the
+  last session on the drive is opened instead.
+
+Loops and racks saved while it was away stay in the data folder's `loops/`. The drive's enclosure is
+an RTL9210B (`0bda:9210`) in a USB 3 port. On 2026-12-21 it dropped off twice, once together with the
+hubs: `journalctl -k | grep "USB disconnect"`.
+
 ## The big monitor's touch
 
 The touch controller in the big monitor (Melfas LGD AIT, `1fd2:5101`, full-speed, port 4 of the

@@ -1,0 +1,4 @@
+# The media drive (USB) dropped off the bus, or came back: /usr/local/sbin/twonk-media sorts out its
+# mount. For any disk: which one it is, the script reads in /etc/fstab.
+ACTION=="add", SUBSYSTEM=="block", KERNEL=="sd*|nvme*", ENV{ID_FS_USAGE}=="filesystem", TAG+="systemd", ENV{SYSTEMD_WANTS}+="twonk-media.service"
+ACTION=="remove", SUBSYSTEM=="block", KERNEL=="sd*|nvme*", ENV{DEVTYPE}=="partition", RUN+="/usr/bin/systemctl --no-block start twonk-media.service"

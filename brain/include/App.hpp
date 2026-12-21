@@ -46,6 +46,7 @@
 #include "CellMidi.hpp"
 #include "MidiHub.hpp"
 #include "MidiPortWatch.hpp"
+#include "MediaWatch.hpp"
 #include "StripPresets.hpp"
 #include "InsertPresets.hpp"
 #include "Tb303Bank.hpp"
@@ -214,6 +215,12 @@ private:
     void loadFonts(float size);                ///< @brief Load every font shipped in fonts/.
     void useFont(const std::string& file);     ///< @brief Make @p file the UI font; "" = the default.
     void applyPrefs();                         ///< @brief Load the saved settings and apply them.
+    void pollMedia();                          ///< @brief The media folder's drive went or came back: use what is there.
+    void mediaAway();                          ///< @brief The drive went: carry on in the app's data folder.
+    void mediaBack();                          ///< @brief The drive is back: carry on there, with what was made meanwhile.
+    void openMedia(const std::string& root);   ///< @brief Sessions, loops and racks in @p root from now on.
+    void userPacksAdded();                     ///< @brief Every sampler track may choose the packs just added.
+    std::string mediaChosen() const;           ///< @brief The media folder asked for, there or not; "" = the default.
     void moveSessions(const std::string& folder);  ///< @brief Keep sessions in @p folder; "" = the default.
     void attachSettings();                     ///< @brief Give the settings screen the App's side.
     void updateSessions();                     ///< @brief Open a chosen session; run the autosave timer.
@@ -306,6 +313,13 @@ private:
     MidiControl* midiControl = nullptr;     ///< The control input, owned by @ref controls.
     std::vector<std::pair<std::string, ImFont*>> fonts;  ///< Loaded fonts by file name.
     std::string sessionsRoot;               ///< The media folder in use: sessions, autosaves, loops, racks, drum packs.
+    MediaWatch mediaWatch;                  ///< Whether its drive is there.
+    std::string localPacks;                 ///< The deployed packs beside the program, for while the drive is away.
+    std::string userPacksDir;               ///< Where SAVE AS PACK puts them: the media folder's drumpacks/.
+    std::int64_t mediaAwaySince = 0;        ///< Unix time the drive went (or the app started without it).
+    bool startedWithoutMedia = false;       ///< ... and the last session is still on it.
+    bool startSettled = false;              ///< ... and the start-up values are all in.
+    bool stateChanged = false;              ///< Something was changed since the start or the last session read.
     bool mediaMissing = false;              ///< The media folder chosen is on a drive that is not mounted.
     int touchCount = 0;                     ///< Fingers down since start.
     std::chrono::steady_clock::time_point lastTouch;  ///< When the last one came down.

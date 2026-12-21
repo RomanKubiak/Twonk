@@ -106,6 +106,12 @@ void SessionStore::save(std::string name, std::string body)
     wake.notify_one();
 }
 
+std::vector<std::pair<std::string, std::string>> SessionStore::takeUnwritten()
+{
+    std::lock_guard<std::mutex> guard(lock);
+    return std::exchange(unwritten, {});
+}
+
 void SessionStore::run()
 {
     // Linux applies nice() per thread: keep SD card work behind the UI.
@@ -118,7 +124,10 @@ void SessionStore::run()
             auto job = std::move(saveJobs.front());
             saveJobs.pop_front();
             guard.unlock();
-            write(job.first, 0, job.second);
+            if (!write(job.first, 0, job.second)) {
+                std::lock_guard<std::mutex> keep(lock);
+                unwritten.emplace_back(fs::path(job.first).stem().string(), std::move(job.second));
+            }
         } else if (ringJob) {
             std::string body = std::move(*ringJob);
             ringJob.reset();
@@ -135,7 +144,7 @@ void SessionStore::run()
     }
 }
 
-void SessionStore::write(const std::string& path, std::uint64_t seq, const std::string& body)
+bool SessionStore::write(const std::string& path, std::uint64_t seq, const std::string& body)
 {
     std::string text = magic;
     char line[64];
@@ -163,6 +172,7 @@ void SessionStore::write(const std::string& path, std::uint64_t seq, const std::
         ::unlink(temporary.c_str());
     }
     writeFailed.store(!ok, std::memory_order_relaxed);
+    return ok;
 }
 
 bool SessionStore::read(const std::string& path, std::string& body, Entry* info)

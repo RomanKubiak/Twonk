@@ -1,0 +1,8 @@
+[Unit]
+Description=mount the media drive again when it comes back
+# as often as the drive comes and goes
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/twonk-media /media/ssd

@@ -184,6 +184,32 @@ void SamplePacks::load(const std::string& packsDir, const std::string& userDir)
     }
 }
 
+void SamplePacks::follow(const std::string& from, const std::string& to)
+{
+    if (from.empty() || to.empty() || from == to) return;
+    namespace fs = std::filesystem;
+    for (Machine& m : machineList) {
+        const fs::path dir = fs::path(m.sfzPath).parent_path();
+        if (dir.parent_path() != fs::path(from)) continue;
+        const fs::path there = fs::path(to) / dir.filename() / fs::path(m.sfzPath).filename();
+        std::error_code ec;
+        if (fs::exists(there, ec)) m.sfzPath = there.string();
+    }
+}
+
+int SamplePacks::addUserPacks(const std::string& userDir)
+{
+    SamplePacks found;
+    found.load(std::string(), userDir);
+    int added = 0;
+    for (Machine& m : found.machineList)
+        if (std::none_of(machineList.begin(), machineList.end(), [&](const Machine& have) { return have.user && have.name == m.name; })) {
+            machineList.push_back(std::move(m));
+            ++added;
+        }
+    return added;
+}
+
 namespace {
 
 /// @brief One header of an SFZ (`<group>`, `<region>`...) and its opcodes in order.

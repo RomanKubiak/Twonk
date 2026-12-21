@@ -1,0 +1,36 @@
+#!/bin/sh
+# Keep the media drive mounted: run by udev (91-twonk-media.rules, twonk-media.service) each time a
+# disk comes or goes. A USB drive that drops off the bus comes back under another name (sda, then
+# sdb), while its old mount stays on the folder for as long as a program has one of its files open,
+# and gives I/O errors. That one is let go of (umount -l: the files still open are lost with the
+# drive anyway), and the drive is mounted again as /etc/fstab says.
+#   twonk-media [FOLDER]     default /media/ssd
+at=${1:-/media/ssd}
+unit=$(systemd-escape -p --suffix=mount "$at")
+what=$(findmnt --fstab -rno SOURCE --mountpoint "$at") || { echo "$at is not in /etc/fstab"; exit 0; }
+drive() { findfs "$what" 2>/dev/null || true; }
+
+# good: mounted from the drive that is there now, and it can be read
+good() {
+    now=$(findmnt -rno SOURCE,OPTIONS --mountpoint "$at" | tail -n 1)
+    [ -n "$now" ] && [ "${now%% *}" = "$(drive)" ] || return 1
+    case ",${now#* }," in *,shutdown,*) return 1 ;; esac
+    ls "$at" >/dev/null 2>&1
+}
+
+good && exit 0
+for i in 1 2 3 4 5; do   # one dead mount can lie on top of another
+    mountpoint -q "$at" || [ -n "$(findmnt -rno SOURCE --mountpoint "$at")" ] || break
+    echo "letting go of $(findmnt -rno SOURCE --mountpoint "$at" | tail -n 1) on $at"
+    umount -l "$at" || break
+done
+[ -n "$(drive)" ] || { echo "no drive for $at: waiting for it"; exit 0; }
+for i in 1 2 3 4 5 6 7 8 9 10; do   # systemd takes a moment to see that the old one is gone
+    systemctl reset-failed "$unit" 2>/dev/null
+    systemctl start "$unit"
+    good && { echo "$(drive) mounted on $at"; exit 0; }
+    [ -n "$(drive)" ] || { echo "the drive for $at went again"; exit 0; }
+    sleep 0.5
+done
+echo "$(drive) could not be mounted on $at" >&2
+exit 1

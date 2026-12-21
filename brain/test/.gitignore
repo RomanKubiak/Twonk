@@ -104,3 +104,4 @@ insert-presets-test.conf
 test_midihotplug
 test_midiclock
 test_rtmidi.o
+test_mediawatch

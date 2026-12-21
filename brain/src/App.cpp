@@ -33,6 +33,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -53,8 +54,7 @@ std::string mediaFolder(const std::string& chosen, const std::string& dataDir, b
     missing = false;
     if (chosen.empty())
         return dataDir;
-    std::error_code ec;
-    if (std::filesystem::is_directory(chosen, ec))
+    if (MediaWatch::usable(chosen))
         return chosen;
     missing = true;
     return dataDir;
@@ -336,7 +336,9 @@ bool App::init()
     // The media folder (the settings' MEDIA STORAGE: a fast drive) holds them when a deploy put
     // them there, else they are read next to the binary. The user's own (SAVE AS PACK on a kit
     // tab) go in its drumpacks/, apart from packs/, which a deploy replaces whole.
-    std::string userPacks, packsDir = std::string(packsBase ? packsBase : "./") + "packs";
+    std::string& userPacks = userPacksDir;
+    std::string packsDir = std::string(packsBase ? packsBase : "./") + "packs";
+    localPacks = packsDir;
     if (options.screenshotPath.empty()) {
         char* pref = SDL_GetPrefPath("twonk", "twonk");
         const std::string dataDir = pref ? pref : "";
@@ -355,17 +357,13 @@ bool App::init()
     packs.load(packsDir, userPacks);
     std::fprintf(stderr, "packs: %zu from %s%s%s\n", packs.machines().size(), packsDir.c_str(), userPacks.empty() ? "" : ", yours from ",
                  userPacks.c_str());
-    const X0xView::SavePack savePack = [this, userPacks](const std::string& title, const std::vector<SoundPick>& picks) {
-        if (userPacks.empty())
+    const X0xView::SavePack savePack = [this](const std::string& title, const std::vector<SoundPick>& picks) {
+        if (userPacksDir.empty())
             return std::string("NO SETTINGS FOLDER TO SAVE IN");
         std::string error;
-        if (packs.saveUserPack(userPacks, title, picks, error) < 0)
+        if (packs.saveUserPack(userPacksDir, title, picks, error) < 0)
             return error.empty() ? std::string("NOT SAVED") : error;
-        // the new machine is the last: every sampler track may choose it now
-        const float maxMachine = static_cast<float>(packs.machines().size() - 1);
-        for (int t = 0; t < Sequencer::poolSize; ++t)
-            if (Sequencer::kindOf(t) == Sequencer::Kind::sampler)
-                params.at(trackParamIndex(t, pMachine)).setRange(0.0f, maxMachine);
+        userPacksAdded();   // the new machine is the last
         return std::string();
     };
     x0xView.setSavePack(savePack);
@@ -495,14 +493,15 @@ bool App::init()
     // Session files: named saves plus the autosave ring, written on their own thread.
     session.setModMatrix(&modMatrix);   // the MOD routes are part of a session
     // --session-dir wins over the folder chosen in the settings, which wins over the default
-    const std::string chosenRoot = prefs.get(Prefs::sessionsDir);
-    sessionsRoot = mediaFolder(!options.sessionDir.empty() ? options.sessionDir : chosenRoot, prefsDir, mediaMissing);
-    if (mediaMissing)
-        std::fprintf(stderr, "media: %s is not there (drive not mounted?) - using %s\n", chosenRoot.c_str(), sessionsRoot.c_str());
-    if (!sessionsRoot.empty()) {
-        sessionStore.start(sessionsRoot);
-        looperView.setLoopsFolder((std::filesystem::path(sessionsRoot) / "loops").string());
+    const std::string chosenRoot = mediaChosen();
+    const std::string root = mediaFolder(chosenRoot, prefsDir, mediaMissing);
+    if (mediaMissing) {
+        std::fprintf(stderr, "media: %s is not there (drive not mounted?) - using %s\n", chosenRoot.c_str(), root.c_str());
+        startedWithoutMedia = true;
+        mediaAwaySince = std::time(nullptr);
     }
+    openMedia(root);
+    mediaWatch.watch(chosenRoot);
     attachSettings();
     // A restart - a reboot, a crash, a new build deployed - comes back to where it was,
     // synth program, piano roll and 1601 included. A screenshot renders a known state.
@@ -1015,6 +1014,7 @@ void App::drawFrame()
                 if (out->value() != values[k]) out->set(values[k]);
     }
     retryEngine();
+    pollMedia();
     updateSessions();
     triggerSteps();
     pumpArps();
@@ -3138,8 +3138,123 @@ void App::applyPrefs()
     }
 }
 
+std::string App::mediaChosen() const
+{
+    return !options.sessionDir.empty() ? options.sessionDir : prefs.get(Prefs::sessionsDir);
+}
+
+void App::openMedia(const std::string& root)
+{
+    sessionsRoot = root;
+    if (root.empty()) return;
+    sessionStore.start(root);
+    looperView.setLoopsFolder((std::filesystem::path(root) / "loops").string());
+}
+
+void App::userPacksAdded()
+{
+    const float maxMachine = static_cast<float>(packs.machines().size() - 1);
+    for (int t = 0; t < Sequencer::poolSize; ++t)
+        if (Sequencer::kindOf(t) == Sequencer::Kind::sampler)
+            params.at(trackParamIndex(t, pMachine)).setRange(0.0f, maxMachine);
+}
+
+void App::pollMedia()
+{
+    if (startedWithoutMedia && !startSettled) {
+        // The effects report their values in the first moments: only after that does "nothing was
+        // changed" mean nobody changed anything, and the drive's last session may be opened.
+        if (std::time(nullptr) - mediaAwaySince < 5) return;
+        startSettled = true;
+        if (touchCount == 0 && !transport.isPlaying()) {
+            session.mark();
+            stateChanged = false;
+        }
+    }
+    const MediaWatch::State now = mediaWatch.state();
+    if (now == MediaWatch::State::gone && !mediaMissing) mediaAway();
+    else if (now == MediaWatch::State::there && mediaMissing) mediaBack();
+}
+
+void App::mediaAway()
+{
+    namespace fs = std::filesystem;
+    const std::string drive = sessionsRoot;
+    std::fprintf(stderr, "media: %s went away - using %s until it is back\n", drive.c_str(), prefsDir.c_str());
+    mediaMissing = true;
+    mediaAwaySince = std::time(nullptr);
+    startedWithoutMedia = false;
+    sessionStore.stop();   // what was still to be written fails now, and is written below
+    auto unwritten = sessionStore.takeUnwritten();
+    openMedia(prefsDir);
+    if (sessionStore.active()) {
+        for (auto& [name, body] : unwritten) sessionStore.save(name, std::move(body));
+        // whole, changed or not: the last state is on the drive, and a restart reads this ring
+        sessionStore.pushAutosave(session.capture());
+        session.mark();
+    }
+    // The kits playing are in memory. Another one chosen now is read from the copy beside the program.
+    packs.follow((fs::path(drive) / "packs").string(), localPacks);
+    if (!prefsDir.empty()) userPacksDir = (fs::path(prefsDir) / "drumpacks").string();
+}
+
+void App::mediaBack()
+{
+    namespace fs = std::filesystem;
+    const std::string drive = mediaChosen();
+    std::fprintf(stderr, "media: %s is back\n", drive.c_str());
+    // the named sessions saved meanwhile go along
+    std::vector<std::pair<std::string, std::string>> carried;
+    std::string body;
+    if (sessionStore.active() && session.captureIfChanged(body)) stateChanged = true;
+    sessionStore.stop();   // waits for every queued write
+    if (!sessionsRoot.empty())
+        for (const SessionStore::Entry& e : sessionStore.sessions())
+            if (e.valid && e.time >= mediaAwaySince && SessionStore::read(e.path, body)) carried.emplace_back(e.name, body);
+    const std::string away = sessionsRoot;
+    mediaMissing = false;
+    openMedia(drive);
+    for (auto& [name, text] : carried) {
+        // one of the same name there is another session: both are kept
+        std::string as = name;
+        for (int n = 2; sessionStore.exists(as) && n < 100; ++n) as = name.substr(0, 20) + "-" + std::to_string(n);
+        sessionStore.save(as, std::move(text));
+    }
+
+    std::error_code ec;
+    packs.follow(localPacks, (fs::path(drive) / "packs").string());
+    userPacksDir = (fs::path(drive) / "drumpacks").string();
+    if (!away.empty()) {   // the packs saved meanwhile: beside the others, unless there is one of that name
+        const fs::path from = fs::path(away) / "drumpacks";
+        for (const Machine& m : packs.machines()) {
+            const fs::path dir = fs::path(m.sfzPath).parent_path();
+            if (!m.user || dir.parent_path() != from || fs::exists(fs::path(userPacksDir) / dir.filename(), ec)) continue;
+            fs::create_directories(userPacksDir, ec);
+            fs::copy(dir, fs::path(userPacksDir) / dir.filename(), fs::copy_options::recursive, ec);
+            if (ec) std::fprintf(stderr, "media: pack %s not copied: %s\n", m.name.c_str(), ec.message().c_str());
+        }
+        packs.follow(from.string(), userPacksDir);
+    }
+    if (packs.addUserPacks(userPacksDir) > 0) userPacksAdded();
+
+    // Started before the drive was there and nothing touched since: now the last session can be
+    // read. Otherwise what is on the screen is the newest state, on the drive too.
+    if (startedWithoutMedia && !stateChanged && !options.fresh && !transport.isPlaying() && options.screenshotPath.empty()) {
+        restoreLastSession();
+        session.mark();
+    } else {
+        sessionStore.pushAutosave(session.capture());
+        session.mark();
+    }
+    startedWithoutMedia = false;
+    for (int t = 0; t < Sequencer::poolSize; ++t)   // the kits that could not be read until now
+        if (Sequencer::kindOf(t) == Sequencer::Kind::sampler) loadTrackMachine(t);
+}
+
 void App::moveSessions(const std::string& folder)
 {
+    mediaWatch.watch(folder);
+    startedWithoutMedia = false;   // chosen by hand: what is on the screen goes there
     bool missing = false;
     const std::string root = mediaFolder(folder, prefsDir, missing);
     prefs.set(Prefs::sessionsDir, folder);
@@ -3149,11 +3264,8 @@ void App::moveSessions(const std::string& folder)
         return;
     autosave();               // the state so far goes where it was going
     sessionStore.stop();      // waits for every queued write
-    sessionsRoot = root;
-    if (!sessionsRoot.empty()) {
-        sessionStore.start(sessionsRoot);
-        looperView.setLoopsFolder((std::filesystem::path(sessionsRoot) / "loops").string());
-    }
+    if (missing) mediaAwaySince = std::time(nullptr);
+    openMedia(root);
 }
 
 void App::attachSettings()
@@ -3333,8 +3445,10 @@ void App::restoreLastSession()
 void App::autosave()
 {
     std::string body;
-    if (sessionStore.active() && session.captureIfChanged(body))
+    if (sessionStore.active() && session.captureIfChanged(body)) {
         sessionStore.pushAutosave(std::move(body));
+        stateChanged = true;
+    }
 }
 
 void App::updateSessions()
