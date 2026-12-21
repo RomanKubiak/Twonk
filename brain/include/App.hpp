@@ -16,6 +16,9 @@
 #include "MidiThru.hpp"
 #include "RoutingView.hpp"
 #include "DeviceStatus.hpp"
+#include "QwiicDevices.hpp"
+#include "Bluetooth.hpp"
+#include "BtPads.hpp"
 #include "Engine.hpp"
 #include "MenuBar.hpp"
 #include "MixerView.hpp"
@@ -190,6 +193,8 @@ private:
     /// @brief PARTIALS' VJ loop: its levels to the Zero (partials.frag draws them), the grabber's
     ///        reading of the same spots back into its outside levels (FEEDBACK).
     void partialsVideo();
+    void partialsThermal();
+    void pollPads();
     void registerParameters();                 ///< @brief Register the automatable parameters.
     void pollControls();                       ///< @brief Poll control sources, then apply changed params.
     void runModulation();                      ///< @brief Run the MOD routes once (before the parameters are applied).
@@ -398,6 +403,14 @@ private:
     unsigned tascamLinksSeen = ~0u;   ///< the input links the hardware was last set up for
     std::int64_t schedulingStart = 0; ///< the tick the scheduler (re)started on
     int clockSkipAge = 1000;          ///< frames since the clock's skipped ports were looked at
+    BtPads pads;                      ///< the game controllers connected over Bluetooth
+    Bluetooth bluetooth;              ///< pairing them
+    std::vector<BtPads::Device> padsNow;
+    std::uint64_t padsVersion = 0;
+    QwiicDevices qwiic;               ///< the thermal camera and the small display on I2C
+    ThermalPartials thermalPartials;  ///< the camera's picture as PARTIALS' levels
+    std::uint64_t thermalSeen = 0;    ///< the picture last read for them
+    double thermalAt = 0.0;           ///< when
     DeviceStatus devices;             ///< the Evolver engine's and the XIAO synth's status, for the bar
     void proOneMemory();         ///< @brief A sequence the Pro-Ones recorded, into their parameters.
     std::array<unsigned, 2> proOneMemSeen{};   ///< each Pro-One's memory version last copied

@@ -42,6 +42,20 @@ TransportBar::TransportBar(Transport& transport, Sequencer& sequencer, Parameter
 {
 }
 
+const TransportBar::BlockInfo& TransportBar::blockInfo(int block)
+{
+    static const BlockInfo info[blockCount] = {
+        {"cpu", "CPU", IM_COL32(34, 92, 62, 255), IM_COL32(255, 255, 255, 255)},          // green: this machine
+        {"oddy", "ODDY", IM_COL32(112, 70, 36, 255), IM_COL32(255, 255, 255, 255)},       // brown
+        {"evo", "EVO", IM_COL32(28, 74, 158, 255), IM_COL32(255, 255, 255, 255)},         // blue
+        {"prophet", "PROPHET", IM_COL32(44, 46, 54, 255), IM_COL32(104, 172, 255, 255)},  // dark grey, blue letters
+        {"xiao", "XIAO", IM_COL32(92, 56, 122, 255), IM_COL32(255, 255, 255, 255)},       // violet
+        {"net", "NET", IM_COL32(0, 104, 112, 255), IM_COL32(255, 255, 255, 255)},         // teal
+        {"live", "LIVE", IM_COL32(158, 28, 44, 255), IM_COL32(255, 255, 255, 255)},       // red: on air
+    };
+    return info[block];
+}
+
 float TransportBar::height()
 {
     return Theme::px(60.0f);
@@ -145,90 +159,115 @@ void TransportBar::draw(ImVec2 pos, float width)
     }
     x += Theme::px(6.0f);
 
-    // a block of two readout lines, a rule before it so the machines are not read as one
-    const auto block = [&](const char* top, const char* bottom, bool warn, bool rule) {
-        if (rule) {
-            x += Theme::px(10.0f);
-            dl->AddLine(ImVec2(x, y + Theme::px(1.0f)), ImVec2(x, y + controlHeight - Theme::px(3.0f)), Theme::ink(Theme::idleAlpha * 2.0f), 1.0f);
-            x += Theme::px(10.0f);
-        }
-        monoText(ImVec2(x, y - Theme::px(1.0f)), top, labelSize, warn ? Theme::accent(Theme::enabledAlpha) : Theme::ink(Theme::labelAlpha));
-        monoText(ImVec2(x, y + Theme::px(16.0f)), bottom, labelSize, Theme::ink(Theme::labelAlpha));
-        x += std::max(monoWidth(top, labelSize), monoWidth(bottom, labelSize));
-    };
-
-    // This machine's load: CPU across all cores, its temperature (which is what throttles it -
-    // from about 80 C, so it says so before) and memory in use
-    stats.update();
-    char cpuText[40];
-    char memText[40];
-    if (stats.cpuTempC() > 0.0f)
-        std::snprintf(cpuText, sizeof cpuText, "CPU %3.0f%%  %2.0f\xc2\xb0" "C", stats.cpuPercent(), stats.cpuTempC());
-    else
-        std::snprintf(cpuText, sizeof cpuText, "CPU %3.0f%%", stats.cpuPercent());
-    std::snprintf(memText, sizeof memText, "MEM %5d MB", stats.memUsedMb());
-    block(cpuText, memText, stats.cpuTempC() >= 70.0f, false);
-
-    // ODDY: the synth board
-    char top[48];
-    char bottom[48];
-    const OdysseyLink::Telemetry& tel = link.telemetry();
-    if (!link.isOpen()) {
-        std::snprintf(top, sizeof top, "ODDY  --");
-        std::snprintf(bottom, sizeof bottom, "no board");
-    } else if (!tel.everSeen) {
-        std::snprintf(top, sizeof top, "ODDY  --");
-        std::snprintf(bottom, sizeof bottom, "waiting");
-    } else {
-        std::snprintf(top, sizeof top, "ODDY %3d%%", tel.loadPercent);
-        std::snprintf(bottom, sizeof bottom, "%2d vc %3d MB", tel.voicesActive, tel.psramMb);
-    }
-    block(top, bottom, link.isOpen() && tel.everSeen && tel.loadPercent >= 90, true);
-
-    // EVO: the Teensy's two Evolvers, while it is there
-    if (devices) {
-        const DeviceStatus::Evolver e = devices->evolver();
-        if (e.present) {
-            std::snprintf(top, sizeof top, "EVO %4.1f%% %4.1f", static_cast<double>(e.cpu), static_cast<double>(e.cpuMax));
-            std::snprintf(bottom, sizeof bottom, "A %d%s B %d%s %2d MB", e.voices[0], e.codec[0] ? "" : "!", e.voices[1], e.codec[1] ? "" : "!", e.psramMb);
-            block(top, bottom, e.cpuMax >= 80.0f, true);
-        }
-        // XIAO: the GM synth (its firmware only passes MIDI on: it has no load to tell)
-        if (devices->xiaoPresent()) block("XIAO", "GM ready", false, true);
-    }
-
-    // NET: the loop server (tapped: the last loop up); LIVE: the stream
-    if (network) {
-        const NetClient::Status ns = network->client().status();
-        if (ns.state != NetClient::State::off) {
-            const bool online = ns.state == NetClient::State::online;
-            const float x0 = x + Theme::px(20.0f);
-            std::snprintf(top, sizeof top, "NET %s", online ? (ns.leader ? "LEAD" : "SYNC") : "--");
-            if (online && ns.uploadTotal > 0 && ns.uploadSent < ns.uploadTotal)
-                std::snprintf(bottom, sizeof bottom, "up %3.0f%%", 100.0 * static_cast<double>(ns.uploadSent) / static_cast<double>(ns.uploadTotal));
-            else if (online)
-                std::snprintf(bottom, sizeof bottom, "%d on %3.0f ms", static_cast<int>(ns.users.size()), ns.rttMs);
-            else
-                std::snprintf(bottom, sizeof bottom, "%s", ns.state == NetClient::State::failed ? "no server" : "connecting");
-            block(top, bottom, !online, true);
-            ImGui::SetCursorScreenPos(ImVec2(x0, y));
-            if (ImGui::InvisibleButton("netupload", ImVec2(std::max(1.0f, x - x0), controlHeight))) network->uploadLast();
-        }
-        const Streamer::Status ss = network->streamer().status();
-        if (ss.running) {
-            const int sec = static_cast<int>(ss.seconds);
-            std::snprintf(top, sizeof top, "LIVE %d:%02d", sec / 60, sec % 60);
-            std::snprintf(bottom, sizeof bottom, "%4.0f kb %3.1fx", ss.kbps, ss.speed);
-            block(top, bottom, true, true);
-        }
-    }
-
+    // The readouts: a block a device, all one size, in the device's colour - darker while it is
+    // not there, its first line yellow when something is up. What does not fit is left out.
     char positionText[24];
     std::snprintf(positionText, sizeof positionText, "%03d.%d.%d", sequencer.bar(), sequencer.beat(),
                   sequencer.sixteenth());
     const float bigSize = Theme::px(26.0f);
     const ImVec2 positionSize(monoWidth(positionText, bigSize), bigSize);
     const float right = pos.x + width - pad;
+    const float blocksEnd = right - positionSize.x - gap;
+    const ImVec2 blockSize(Theme::px(136.0f), controlHeight);
+    char top[48];
+    char bottom[48];
+    /// @return whether it was drawn; it is the last item then, @c false for a hidden one
+    const auto block = [&](Block which, bool there, bool warn) {
+        if (!blockShown[which] || x + blockSize.x > blocksEnd) return false;
+        const BlockInfo& info = blockInfo(which);
+        // darker while it is not there: see-through it would be white on nearly white in the light theme
+        const auto dark = [](ImU32 c) { return ((c >> 1 & 0x007f7f7fu) + (c >> 3 & 0x001f1f1fu)) | IM_COL32_A_MASK; };
+        dl->AddRectFilled(ImVec2(x, y), ImVec2(x + blockSize.x, y + blockSize.y), there ? info.back : dark(info.back), Theme::px(5.0f));
+        const float size = Theme::px(13.0f), in = Theme::px(8.0f);
+        const float lineGap = (blockSize.y - 2.0f * size) / 3.0f;
+        const float fit = blockSize.x - 2.0f * in;
+        const auto line = [&](const char* t, float at, ImU32 c) {
+            const float w = monoWidth(t, size);
+            monoText(ImVec2(x + in, at), t, w > fit ? size * fit / w : size, c);
+        };
+        const ImU32 white = IM_COL32(255, 255, 255, 255);
+        const ImU32 first = there ? info.ink : which == prophetBlock ? info.ink : white;
+        line(top, y + lineGap, warn ? IM_COL32(255, 214, 64, 255) : there ? first : (first & ~IM_COL32_A_MASK) | IM_COL32(0, 0, 0, 190));
+        line(bottom, y + 2.0f * lineGap + size, ((which == prophetBlock ? info.ink : white) & ~IM_COL32_A_MASK) | (there ? IM_COL32(0, 0, 0, 215) : IM_COL32(0, 0, 0, 150)));
+        x += blockSize.x + Theme::px(6.0f);
+        return true;
+    };
+
+    // CPU: this machine's load across all cores, its temperature (which is what throttles it -
+    // from about 80 C, so it says so before) and memory in use
+    stats.update();
+    if (stats.cpuTempC() > 0.0f)
+        std::snprintf(top, sizeof top, "CPU %3.0f%% %2.0f\xc2\xb0" "C", stats.cpuPercent(), stats.cpuTempC());
+    else
+        std::snprintf(top, sizeof top, "CPU %3.0f%%", stats.cpuPercent());
+    std::snprintf(bottom, sizeof bottom, "MEM %d MB", stats.memUsedMb());
+    block(cpuBlock, true, stats.cpuTempC() >= 70.0f);
+
+    // ODDY: the synth board
+    const OdysseyLink::Telemetry& tel = link.telemetry();
+    if (link.isOpen() && tel.everSeen) {
+        std::snprintf(top, sizeof top, "ODDY %3d%%", tel.loadPercent);
+        std::snprintf(bottom, sizeof bottom, "%d VOICE%s %d MB", tel.voicesActive, tel.voicesActive == 1 ? "" : "S", tel.psramMb);
+    } else {
+        std::snprintf(top, sizeof top, "ODDY");
+        std::snprintf(bottom, sizeof bottom, "%s", link.isOpen() ? "waiting" : "not connected");
+    }
+    block(oddyBlock, link.isOpen(), link.isOpen() && tel.everSeen && tel.loadPercent >= 90);
+
+    if (devices) {
+        // EVO: the Teensy's two Evolvers
+        const DeviceStatus::Evolver e = devices->evolver();
+        if (e.present) {
+            std::snprintf(top, sizeof top, "EVO %2.0f%% MAX %2.0f", static_cast<double>(e.cpu), static_cast<double>(e.cpuMax));
+            std::snprintf(bottom, sizeof bottom, "A %d%s B %d%s %d MB", e.voices[0], e.codec[0] ? "" : "!", e.voices[1], e.codec[1] ? "" : "!", e.psramMb);
+        } else {
+            std::snprintf(top, sizeof top, "EVO");
+            std::snprintf(bottom, sizeof bottom, "not connected");
+        }
+        block(evoBlock, e.present, e.present && e.cpuMax >= 80.0f);
+
+        // PROPHET: the VS board
+        const DeviceStatus::Prophet p = devices->prophet();
+        if (p.status) {
+            std::snprintf(top, sizeof top, "PROPHET %3d%%", p.load);
+            std::snprintf(bottom, sizeof bottom, "%d VOICE%s MAX %d", p.voices, p.voices == 1 ? "" : "S", p.peak);
+        } else {   // connected but saying nothing: its firmware is from before it did
+            std::snprintf(top, sizeof top, "PROPHET");
+            std::snprintf(bottom, sizeof bottom, "%s", p.present ? "connected" : "not connected");
+        }
+        block(prophetBlock, p.present, p.status && p.peak >= 90);
+
+        // XIAO: the GM synth (its firmware has no load to tell)
+        std::snprintf(top, sizeof top, "XIAO GM");
+        std::snprintf(bottom, sizeof bottom, "%s", devices->xiaoPresent() ? "ready" : "not connected");
+        block(xiaoBlock, devices->xiaoPresent(), false);
+    }
+
+    // NET: the loop server (tapped: the last loop up); LIVE: the stream, while it runs
+    if (network) {
+        const NetClient::Status ns = network->client().status();
+        const bool off = ns.state == NetClient::State::off, online = ns.state == NetClient::State::online;
+        std::snprintf(top, sizeof top, "NET %s", online ? (ns.leader ? "LEAD" : "SYNC") : "");
+        if (online && ns.uploadTotal > 0 && ns.uploadSent < ns.uploadTotal)
+            std::snprintf(bottom, sizeof bottom, "UP %3.0f%%", 100.0 * static_cast<double>(ns.uploadSent) / static_cast<double>(ns.uploadTotal));
+        else if (online)
+            std::snprintf(bottom, sizeof bottom, "%d ON  %.0f MS", static_cast<int>(ns.users.size()), ns.rttMs);
+        else
+            std::snprintf(bottom, sizeof bottom, "%s", off ? "off" : ns.state == NetClient::State::failed ? "no server" : "connecting");
+        const float x0 = x;
+        if (block(netBlock, online, !off && !online) && !off) {
+            ImGui::SetCursorScreenPos(ImVec2(x0, y));
+            if (ImGui::InvisibleButton("netupload", blockSize)) network->uploadLast();
+        }
+        const Streamer::Status ss = network->streamer().status();
+        if (ss.running) {
+            const int sec = static_cast<int>(ss.seconds);
+            std::snprintf(top, sizeof top, "LIVE %d:%02d", sec / 60, sec % 60);
+            std::snprintf(bottom, sizeof bottom, "%.0f KB %.1fx", ss.kbps, ss.speed);
+            block(liveBlock, true, false);
+        }
+    }
+
     monoText(ImVec2(right - positionSize.x, y + controlHeight - positionSize.y + Theme::px(2.0f)), positionText, bigSize,
              Theme::ink(Theme::textAlpha));
     const char* state = stateName(transport.state());

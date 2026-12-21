@@ -148,7 +148,7 @@ int main() {
     tusb_init();
     audio.init(render);
 
-    std::uint32_t lastReport = 0, lastNote = 0, lastBeat = 0, beatBlocks = 0;
+    std::uint32_t lastReport = 0, lastStatus = 0, lastNote = 0, lastBeat = 0, beatBlocks = 0;
     [[maybe_unused]] std::uint32_t lastPublish = 0;
     bool alive = false;
     while (true) {
@@ -186,6 +186,16 @@ int main() {
             publishPanel(now);
         }
 #endif
+
+        // the load for the core's top bar (brain/src/DeviceStatus.cpp), once a second: not into the
+        // middle of a dump
+        if (now - lastStatus >= 1000 && !controller.sending() && prophet::usbmidi::room() >= 8) {
+            lastStatus = now;
+            const auto seven = [](float v) { return static_cast<std::uint8_t>(v < 0.f ? 0.f : v > 127.f ? 127.f : v); };
+            const std::uint8_t m[8] = {0xF0, 0x7D, 'P', 1, seven(audio.load()), seven(audio.peakLoad()),
+                                       seven(static_cast<float>(engine.activeVoices())), 0xF7};
+            if (tud_mounted()) prophet::usbmidi::write(m, sizeof m);
+        }
 
         if (now - lastReport >= 5000) {
             lastReport = now;

@@ -45,7 +45,7 @@ int ModSources::addSignal(std::string key, std::string label, std::string group)
 {
     if (std::find(groupList.begin(), groupList.end(), group) == groupList.end())
         groupList.push_back(group);
-    list.push_back(ModSource{std::move(key), std::move(label), std::move(group), nullptr});
+    list.push_back(ModSource{std::move(key), std::move(label), std::move(group), nullptr, true});
     signal.push_back(0.0f);
     return static_cast<int>(list.size()) - 1;
 }
@@ -127,9 +127,26 @@ void ModSources::addParams(Parameters& params, int from)
         }
         if (std::find(groupList.begin(), groupList.end(), group) == groupList.end())
             groupList.push_back(group);
-        list.push_back(ModSource{id, label, group, &param});
+        list.push_back(ModSource{id, label, group, &param, true});
         signal.push_back(0.0f);
     }
+}
+
+void ModSources::setControllers(const std::vector<ModSource>& controls)
+{
+    for (const int i : controllerAt) list[static_cast<std::size_t>(i)].there = false;
+    controllerAt.clear();
+    for (const ModSource& c : controls) {
+        const auto it = std::find_if(list.begin(), list.end(), [&](const ModSource& s) { return !s.param && s.key == c.key; });
+        const int i = it != list.end() ? static_cast<int>(it - list.begin()) : addSignal(c.key, c.label, c.group);
+        list[static_cast<std::size_t>(i)].there = true;
+        controllerAt.push_back(i);
+    }
+}
+
+void ModSources::setController(std::size_t i, float value)
+{
+    if (i < controllerAt.size()) signal[static_cast<std::size_t>(controllerAt[i])] = std::clamp(value, 0.0f, 1.0f);
 }
 
 void ModSources::setTouch(float x, float y, bool down)
@@ -215,7 +232,7 @@ bool ModSources::listed(int i) const
     if (i < 0 || i >= count())
         return false;
     const Parameter* p = list[static_cast<std::size_t>(i)].param;
-    return !p || !p->retired();
+    return p ? !p->retired() : list[static_cast<std::size_t>(i)].there;
 }
 
 int ModSources::find(const std::string& key) const

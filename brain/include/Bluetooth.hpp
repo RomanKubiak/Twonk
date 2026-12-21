@@ -1,0 +1,71 @@
+#pragma once
+
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <deque>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+/// @file Bluetooth.hpp
+/// @brief Finding, pairing and connecting Bluetooth devices, through the system's BlueZ.
+
+/// @brief BlueZ over D-Bus, on a thread of its own: everything here returns at once and the state
+///        shows what became of it.
+///
+/// It is only for the controllers (@ref BtPads reads them once connected). BLE MIDI is the
+/// twonk-blemidi service's, which this leaves alone: the agent here answers only for the device
+/// being paired from here.
+class Bluetooth {
+public:
+    struct Device {
+        std::string path;      ///< BlueZ's object
+        std::string address;
+        std::string name;      ///< "" when it has not said
+        int rssi = 0;          ///< dBm while it is being heard, else 0
+        bool paired = false, connected = false;
+        bool controller = false;   ///< says it is a game controller, or reads like one
+    };
+    struct State {
+        bool ready = false;        ///< there is a Bluetooth adapter and BlueZ answers
+        bool scanning = false;
+        std::string busy;          ///< the address something is being done to
+        std::string message;       ///< what that is, or how the last one went
+        bool failed = false;       ///< the message is of a failure
+        std::vector<Device> devices;   ///< connected first, then paired, then by how near
+    };
+
+    ~Bluetooth();
+    /// @brief Keep the state fresh: called every frame while a page shows it. Starts the thread.
+    void want();
+    State state() const;
+
+    void scan(bool on);                         ///< @brief Look for devices, for up to a minute.
+    void pair(const std::string& address);      ///< @brief Pair, trust (it may reconnect by itself) and connect.
+    void connect(const std::string& address);
+    void disconnect(const std::string& address);
+    void forget(const std::string& address);    ///< @brief Remove the pairing.
+    void stop();
+
+    /// @brief What to say to a BlueZ error ("org.bluez.Error.AuthenticationFailed").
+    static std::string explain(const std::string& error, const std::string& text);
+    /// @brief Whether a device is a controller, by what it says of itself.
+    static bool looksLikeController(const std::string& icon, unsigned deviceClass, unsigned appearance, const std::string& name);
+
+private:
+    struct Impl;
+    enum class Do { scanOn, scanOff, pair, connect, disconnect, forget };
+    void ask(Do what, const std::string& address = std::string());
+    void run();
+
+    std::thread thread;
+    mutable std::mutex lock;
+    std::condition_variable wake;
+    std::deque<std::pair<Do, std::string>> asked;
+    State now;
+    std::chrono::steady_clock::time_point wantedUntil{};
+    std::atomic<bool> stopping{false};
+};

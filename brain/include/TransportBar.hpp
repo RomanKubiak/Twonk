@@ -6,6 +6,8 @@
 
 #include "imgui.h"
 
+#include <array>
+
 class DeviceStatus;
 class Network;
 class OdysseyLink;
@@ -26,6 +28,16 @@ public:
     /// @param store The session store, for the current session's name.
     TransportBar(Transport& transport, Sequencer& sequencer, Parameters& params, SessionDialog& dialog,
                  const SessionStore& store, const OdysseyLink& link);
+
+    /// @brief The readout blocks, each one's colour its device's; every one can be left out.
+    enum Block { cpuBlock, oddyBlock, evoBlock, prophetBlock, xiaoBlock, netBlock, liveBlock, blockCount };
+    struct BlockInfo {
+        const char* key;     ///< for the settings file (Prefs::barBlock + it)
+        const char* name;    ///< on CONFIG > UI
+        ImU32 back, ink;     ///< the block's colour, and its first line's
+    };
+    static const BlockInfo& blockInfo(int block);
+    static inline std::array<bool, blockCount> blockShown{true, true, true, true, true, true, true};   ///< CONFIG > UI
 
     /// @brief Bar height in pixels.
     static float height();

@@ -3,6 +3,8 @@
 #include "Additive.hpp"
 #include "Engine.hpp"
 #include "Parameters.hpp"
+#include "QwiicDevices.hpp"
+#include "ThermalPicture.hpp"
 #include "Theme.hpp"
 #include "Widgets.hpp"
 #include "LiveKeys.hpp"
@@ -139,6 +141,48 @@ void PartialsPanel::drawShapes(ImVec2 pos, ImVec2 size)
     dl->AddText(ImVec2(pos.x + Theme::px(10), pos.y + Theme::px(6)), ink, "SPIRAL  (THE ZERO'S VIEW)");
 }
 
+void PartialsPanel::drawThermal(ImVec2 pos, ImVec2 size)
+{
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const Additive& a = engine.partials();
+    dl->AddRectFilled(pos, ImVec2(pos.x + size.x, pos.y + size.y), IM_COL32(4, 4, 10, 255), Theme::px(6));
+    dl->AddText(ImVec2(pos.x + Theme::px(10), pos.y + Theme::px(6)), ink, "THERMAL CAMERA");
+    if (!qwiic || !qwiic->picture(picture, pictureSeen)) {
+        dl->AddText(ImVec2(pos.x + Theme::px(10), pos.y + Theme::px(30)), dim, "NOT CONNECTED (I2C 0x69): THE PARTIALS PLAY AS SET");
+        return;
+    }
+    float low, high;
+    thermal::range(picture, low, high);
+    constexpr int n = ThermalPartials::side;
+    const float top = pos.y + Theme::px(28);
+    const float cell = std::floor(std::min(size.x - Theme::px(20), pos.y + size.y - Theme::px(8) - top) / static_cast<float>(n));
+    const ImVec2 at(pos.x + (size.x - cell * static_cast<float>(n)) * 0.5f, top);
+    const float f0 = a.fundamentalShown() > 0.0f ? a.fundamentalShown() : 110.0f;
+    const int count = a.partialCount();
+    const float ts = std::min(Theme::px(13), cell * 0.42f);
+    for (int k = 0; k < ThermalPartials::count; ++k) {
+        const int px = ThermalPartials::pixelOf(k);
+        const ImVec2 c(at.x + cell * static_cast<float>(px % n), at.y + cell * static_cast<float>(px / n));
+        const ImVec2 d(c.x + cell - Theme::px(2), c.y + cell - Theme::px(2));
+        const float t = picture[static_cast<std::size_t>(px)];
+        dl->AddRectFilled(c, d, thermal::colour(t, low, high), Theme::px(3));
+        // what sounds: a frame in the partial's pitch class, as bright as it is loud
+        const float lv = a.partialShown(k);
+        if (lv > 0.001f) {
+            const float db = std::clamp(1.0f + 20.0f * std::log10(lv) / 60.0f, 0.0f, 1.0f);
+            dl->AddRect(c, d, hsv(hueOf(f0 * static_cast<float>(k + 1)), 0.75f, 1.0f, static_cast<int>(255 * db)), Theme::px(3), Theme::px(3));
+        }
+        char num[8];
+        std::snprintf(num, sizeof num, "%d", k + 1);
+        const bool bright = (t - low) / (high - low) > 0.7f;
+        const int alpha = k < count ? 255 : 90;   // past PARTIALS' knob: not played
+        dl->AddText(ImGui::GetFont(), ts, ImVec2(c.x + Theme::px(5), c.y + Theme::px(4)), bright ? IM_COL32(20, 10, 20, alpha) : IM_COL32(214, 210, 240, alpha), num);
+    }
+    char text[40];
+    std::snprintf(text, sizeof text, "%.1f - %.1f \xc2\xb0" "C", static_cast<double>(low), static_cast<double>(*std::max_element(picture.begin(), picture.end())));
+    dl->AddText(ImVec2(pos.x + size.x - Theme::px(10) - ImGui::CalcTextSize(text).x, pos.y + Theme::px(6)), dim, text);
+}
+
 void PartialsPanel::knobRow(const char* title, const int* knobs, int count, ImVec2 pos, ImVec2 size)
 {
     ImDrawList* dl = ImGui::GetWindowDrawList();
@@ -209,6 +253,10 @@ void PartialsPanel::draw(ImVec2 pos, ImVec2 size)
         demoDone = true;
         if (Parameter* on = p("on")) on->set(1.0f);
         a.on.store(true);
+        if (std::getenv("TWONK_THERMAL_DEMO")) {
+            if (Parameter* s = p("source")) s->set(1.0f);
+            if (Parameter* d = p("feedback")) d->set(1.0f);
+        }
         hold = true;
         for (int n : {45, 52, 57, 61}) { latched[static_cast<std::size_t>(n)] = true; a.noteOn(n, 100); }
     }
@@ -228,6 +276,22 @@ void PartialsPanel::draw(ImVec2 pos, ImVec2 size)
         if (pressed >= 0) { a.noteOff(pressed); pressed = -1; }
     }
     x += Theme::px(90) + gap;
+    // where the levels come from (FEEDBACK is how far): the Zero's picture, or the thermal camera
+    Parameter* source = p("source");
+    const bool heat = source && source->intValue() == 1;
+    if (source) {
+        for (int i = 0; i < 2; ++i) {
+            ImGui::SetCursorScreenPos(ImVec2(x, y));
+            ImGui::PushID(i);
+            if (widgets::button("source", i == 0 ? "LEVELS: VIDEO" : "LEVELS: THERMAL", ImVec2(Theme::px(150), rowH), (source->intValue() == 1) == (i == 1))) {
+                source->set(static_cast<float>(i));
+                Parameter* depth = p("feedback");   // chosen with FEEDBACK down it would do nothing
+                if (i == 1 && depth && depth->value() < 0.01f) depth->set(1.0f);
+            }
+            ImGui::PopID();
+            x += Theme::px(150) + gap;
+        }
+    }
     const char* t = "MIDI: DRONE CH 3";
     dl->AddText(ImVec2(x + gap, y + rowH * 0.5f - ImGui::GetTextLineHeight() * 0.5f), Theme::ink(Theme::labelAlpha), t);
 
@@ -245,7 +309,9 @@ void PartialsPanel::draw(ImVec2 pos, ImVec2 size)
     const float top = y0 + rowH + gap;
     const float picH = pos.y + size.y - pad - keysH - 2 * (knobH + gap * 2) - gap - top;
     drawSpectrum(ImVec2(pos.x + pad, top), ImVec2(inner * 0.62f, picH));
-    drawShapes(ImVec2(pos.x + pad + inner * 0.62f + gap, top), ImVec2(inner * 0.38f - gap, picH));
+    const ImVec2 rightAt(pos.x + pad + inner * 0.62f + gap, top), rightSize(inner * 0.38f - gap, picH);
+    if (heat) drawThermal(rightAt, rightSize);
+    else drawShapes(rightAt, rightSize);
     static constexpr int spectrumKnobs[] = {A::partials, A::tilt, A::oddEven, A::stretch, A::combFreq, A::comb, A::formant, A::formantDepth, A::bright, A::volume};
     static constexpr int motionKnobs[] = {A::damp, A::shimmer, A::shimmerRate, A::vibrato, A::vibratoRate, A::spread, A::feedback};
     static constexpr int envKnobs[] = {A::attack, A::decay, A::sustain, A::release};

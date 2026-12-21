@@ -29,5 +29,6 @@ private:
     Parameters& params;                         ///< What they read and drive (not owned).
     std::vector<ModMatrix::Endpoint> sources;   ///< Cached: a couple of thousand entries.
     std::vector<ModMatrix::Endpoint> targets;   ///< Cached likewise.
+    int listedSignals = -1;                     ///< ModMatrix::signalsSet then.
     int listedParams = -1;                      ///< Parameter count the lists were built for.
 };

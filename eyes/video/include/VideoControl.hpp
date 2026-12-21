@@ -170,6 +170,9 @@ public:
     /// @brief Remove a route; later routes (and their amounts) move up one.
     void removeRoute(int slot, int route);
 
+    /// @brief Find the sources of the routes that had none: a controller has been connected.
+    void resolveSources();
+
     /// @brief The shader choice and every shader's routing as text (the format of the config file).
     std::string routingText();
     /// @brief Replace the shader choice and routings from @ref routingText output.

@@ -359,6 +359,13 @@ void VideoControl::storeLive()
     }
 }
 
+void VideoControl::resolveSources()
+{
+    for (auto& slot : routes)
+        for (Route& r : slot)
+            if (r.source < 0) r.source = sources.find(r.key);
+}
+
 void VideoControl::loadLive()
 {
     const Shader* meta = current();

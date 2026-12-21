@@ -55,6 +55,7 @@ struct MidiMonitor::Impl {
         if (size == 0 || owner.paused) return;
         if (!owner.showClock && (m[0] == 0xf8 || m[0] == 0xfe)) return;
         // the odyssey's status (load, voices, clock, peak...: limbs/odyssey/include/Midi.hpp), for the status bar
+        if (!owner.showStatus && size == 8 && m[0] == 0xF0 && m[1] == 0x7D && m[2] == 'P') return;   // the Prophet's (limbs/prophet/src/Main.cpp)
         if (!owner.showStatus && port.odyssey && size >= 3 && m[0] == 0xBF && m[1] >= 20 && m[1] <= 29) return;
         const std::string t = clockText();
         std::lock_guard<std::mutex> g(lock);

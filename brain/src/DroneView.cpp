@@ -5,6 +5,8 @@
 #include "Drone.hpp"
 #include "Engine.hpp"
 #include "Parameters.hpp"
+#include "QwiicDevices.hpp"
+#include "ThermalPicture.hpp"
 #include "Theme.hpp"
 #include "Widgets.hpp"
 #include "Widgets/Knob.hpp"
@@ -31,6 +33,31 @@ DroneView::DroneView(Engine& engine, Parameters& params)
 {
     if (std::getenv("TWONK_DRONE_SWARM")) shown = Engine::droneCount;   // open on the SWARM (screenshots)
     if (std::getenv("TWONK_DRONE_PARTIALS")) shown = Engine::droneCount + 1;
+}
+
+void DroneView::setThermal(QwiicDevices* q, std::function<void(int)> turned)
+{
+    qwiic = q;
+    thermalTurned = std::move(turned);
+    partialsPanel.setThermal(q);
+}
+
+void DroneView::drawThermal(float from, float right, float top, float side)
+{
+    if (right - side < from + Theme::px(60.0f) || !qwiic || !qwiic->picture(thermalShown, thermalSeen)) return;
+    const ImVec2 at(right - side, top);
+    ImGui::SetCursorScreenPos(at);
+    if (ImGui::InvisibleButton("thermal", ImVec2(side, side))) {   // turned, then mirrored and turned
+        qwiic->setWay(qwiic->way() + 1);
+        if (thermalTurned) thermalTurned(qwiic->way());
+    }
+    thermal::draw(thermalShown, at, side);
+    ImGui::GetWindowDrawList()->AddRect(at, ImVec2(at.x + side, at.y + side), Theme::ink(Theme::outlineAlpha), 0.0f, 1.0f);
+    char text[16];
+    std::snprintf(text, sizeof text, "%.1f\xc2\xb0", static_cast<double>(*std::max_element(thermalShown.begin(), thermalShown.end())));
+    const float size = Theme::px(14.0f);
+    const ImVec2 ts = widgets::textSize(text, size);
+    widgets::text(ImVec2(at.x - ts.x - Theme::px(8.0f), top), text, size, Theme::ink(Theme::textAlpha));
 }
 
 Parameter* DroneView::p(const std::string& suffix) const
@@ -74,12 +101,14 @@ void DroneView::draw(ImVec2 pos, ImVec2 size)
     if (shown == Engine::droneCount + 1) {   // PARTIALS: its panel fills the page
         const float top = at.y + rowH + gap;
         partialsPanel.draw(ImVec2(at.x, top), ImVec2(inner, pos.y + size.y - pad - top));
+        drawThermal(at.x + Theme::px(680.0f), at.x + inner, at.y, rowH * 2.0f);   // down to its panel's top
         ImGui::PopID();
         return;
     }
     if (shown >= Engine::droneCount) {   // the SWARM: its front panel fills the page (its key is its ON)
         const float top = at.y + rowH + gap;
         swarmPanel.draw(ImVec2(at.x, top), ImVec2(inner, pos.y + size.y - pad - top));
+        drawThermal(x, at.x + inner, at.y, rowH);
         ImGui::PopID();
         return;
     }
@@ -124,7 +153,7 @@ void DroneView::draw(ImVec2 pos, ImVec2 size)
         x += Theme::px(140.0f) + gap;
     }
     // the second row: the chord, the scan, the grains' shape
-    const float y2 = at.y + rowH + gap;
+    const float y2 = at.y + rowH + gap, firstEnd = x;
     x = at.x;
     choice("chord", "chord", "DRONE  ->  CHORD", ImVec2(x, y2), Theme::px(180.0f), rowH);
     x += Theme::px(180.0f) + gap;
@@ -156,7 +185,9 @@ void DroneView::draw(ImVec2 pos, ImVec2 size)
         choice("window", "window", "GRAINS  ->  WINDOW", ImVec2(x, y2), Theme::px(160.0f), rowH);
         x += Theme::px(160.0f) + gap;
         choice("quantize", "quantize", "GRAINS  ->  PITCH QUANTIZE", ImVec2(x, y2), Theme::px(200.0f), rowH);
+        x += Theme::px(200.0f) + gap;
     }
+    drawThermal(std::max(x, firstEnd), at.x + inner, at.y, y2 + rowH - at.y);
     const float top = y2 + rowH + gap * 2.0f;
     const float knobsH = std::min(Theme::px(300.0f), (pos.y + size.y - pad - top) * 0.45f);
     drawSource(ImVec2(at.x, top), ImVec2(inner, pos.y + size.y - pad - top - knobsH - gap));

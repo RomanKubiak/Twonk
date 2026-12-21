@@ -2,7 +2,11 @@
 
 #include "PartialsPanel.hpp"
 #include "SwarmatronPanel.hpp"
+#include "ThermalPartials.hpp"
 #include "View.hpp"
+
+#include <cstdint>
+#include <functional>
 
 #include <string>
 
@@ -26,12 +30,18 @@ public:
     const char* alias() const override { return "drone"; }
     TabColours tabColours() const override { return {{IM_COL32(80, 120, 110, 255), IM_COL32(140, 110, 80, 255)}, 2}; }
     void draw(ImVec2 pos, ImVec2 size) override;
+    /// @brief The thermal camera, shown small at the top right while it is there (not owned).
+    /// @param turned The picture was tapped: how it is turned now, to be kept.
+    void setThermal(class QwiicDevices* q, std::function<void(int)> turned);
     LiveTarget liveTarget() const override;   ///< @brief The drone, the SWARM or PARTIALS, as shown.
 
 private:
     Parameter* p(const std::string& suffix) const;   ///< "drone.<shown>.<suffix>"
     /// @brief An option parameter as a "- name +" list.
     void choice(const char* id, const std::string& suffix, const char* title, ImVec2 pos, float width, float height);
+    /// @brief The camera's picture, its right edge at @p right; a tap turns it. Left out where it
+    ///        would come over the controls, which end at @p from.
+    void drawThermal(float from, float right, float top, float side);
     void drawSource(ImVec2 pos, ImVec2 size);
     void drawKnobs(ImVec2 pos, ImVec2 size);
     /// @brief The source's picture as a touch surface: one finger dragged across moves POSITION
@@ -46,5 +56,9 @@ private:
     Parameters& params;
     SwarmatronPanel swarmPanel;
     PartialsPanel partialsPanel;
+    class QwiicDevices* qwiic = nullptr;
+    std::function<void(int)> thermalTurned;
+    ThermalPartials::Picture thermalShown{};
+    std::uint64_t thermalSeen = 0;
     int shown = 0;   ///< 0: the grain drone; Engine::droneCount: the SWARM; one past it: PARTIALS
 };

@@ -17,4 +17,8 @@ RUN dpkg --add-architecture arm64 \
         libjpeg62-turbo-dev \
     && rm -rf /var/lib/apt/lists/*
 
+# BlueZ over D-Bus (src/Bluetooth.cpp): pairing the game controllers
+RUN apt-get update && apt-get install -y --no-install-recommends libdbus-1-dev:arm64 libdbus-1-dev \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /src

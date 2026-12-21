@@ -13,6 +13,7 @@
 
 #include "MidiNames.hpp"
 #include "OdysseyLink.hpp"
+#include "TransportBar.hpp"
 #include "Prefs.hpp"
 #include "SequencerView.hpp"
 #include "Theme.hpp"
@@ -187,14 +188,17 @@ void SettingsView::draw(ImVec2 pos, ImVec2 size)
             ImGui::PopStyleVar();
             break;
         }
-        case Tab::control: {   // INPUTS (two columns: the whole width) or the GPIO monitor
+        case Tab::control: {   // INPUTS (two columns: the whole width), the GPIO monitor or the controllers
             const float subW = Theme::px(120.0f), subH = Theme::px(30.0f);
             ImGui::SetCursorScreenPos(body);
-            if (widgets::button("inputs", "INPUTS", ImVec2(subW, subH), !gpioPage)) gpioPage = false;
+            if (widgets::button("inputs", "INPUTS", ImVec2(subW, subH), controlPage == 0)) controlPage = 0;
             ImGui::SetCursorScreenPos(ImVec2(body.x + subW + gap, body.y));
-            if (widgets::button("gpio", "GPIO", ImVec2(subW, subH), gpioPage)) gpioPage = true;
+            if (widgets::button("gpio", "GPIO", ImVec2(subW, subH), controlPage == 1)) controlPage = 1;
+            ImGui::SetCursorScreenPos(ImVec2(body.x + 2.0f * (subW + gap), body.y));
+            if (widgets::button("bluetooth", "BLUETOOTH", ImVec2(subW, subH), controlPage == 2)) controlPage = 2;
             const ImVec2 under(body.x, body.y + subH + Theme::px(8.0f));
-            if (gpioPage) drawGpio(under, ImVec2(inner, pos.y + size.y - under.y));
+            if (controlPage == 2) controllers.draw(under, ImVec2(inner, pos.y + size.y - under.y));
+            else if (controlPage == 1) drawGpio(under, ImVec2(inner, pos.y + size.y - under.y));
             else drawControl(under, inner);
             break;
         }
@@ -1070,4 +1074,24 @@ void SettingsView::drawUi(ImVec2 pos, float width)
     }
     note(at, width, "The music keyboards: a name on every key, or only on the Cs");
 
+    // the top bar's blocks, a switch each
+    const float rowH = Theme::px(34.0f), labelW = Theme::px(150.0f), gap = Theme::px(6.0f);
+    widgets::textLeft(at, ImVec2(at.x + labelW, at.y + rowH), "TOP BAR", Theme::px(13.0f), Theme::ink(Theme::labelAlpha));
+    const float w = (width - labelW - gap * static_cast<float>(TransportBar::blockCount - 1)) / static_cast<float>(TransportBar::blockCount);
+    for (int b = 0; b < TransportBar::blockCount; ++b) {
+        const TransportBar::BlockInfo& info = TransportBar::blockInfo(b);
+        bool& shown = TransportBar::blockShown[static_cast<std::size_t>(b)];
+        const ImVec2 p0(at.x + labelW + static_cast<float>(b) * (w + gap), at.y);
+        ImGui::SetCursorScreenPos(p0);
+        ImGui::PushID(b);
+        if (widgets::button("bar", info.name, ImVec2(w, rowH), shown)) {
+            shown = !shown;
+            prefs.set(std::string(Prefs::barBlock) + info.key, shown ? "" : "0");
+        }
+        ImGui::PopID();
+        ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(p0.x + Theme::px(4), p0.y + rowH - Theme::px(5)),
+                                                  ImVec2(p0.x + w - Theme::px(4), p0.y + rowH - Theme::px(2)), info.back);
+    }
+    at.y += rowH + Theme::px(8.0f);
+    note(at, width, "The blocks at the top of the screen: which are shown (LIVE only while streaming)");
 }

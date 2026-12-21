@@ -41,6 +41,9 @@ server as `twonk-os-20261114/15.tar.gz`.)
 | Teensy (sound engine) | USB `16c0:0489` "Teensy MIDI" | MIDI | was not enumerating at the time of the backup |
 | Adafruit NeoSlider (seesaw, ATtiny817) | I2C bus 1, **0x30** | SETTINGS > CONTROL (`ControlProbe`, thread `hui-i2c`) | seesaw product 5295; slider on seesaw ADC pin 18 |
 | ADS1115 ADC | I2C bus 1, **0x48**; IIO `iio:device0` (`ti-ads1015`) | CONTROL and MOD: joystick on **A1..A3**, A0 free | overlay `ads1115,addr=0x48`. The driver starts at ±2.048 V, short of a 3.3 V joystick: SETTINGS > CONTROL > RANGE sets ±4.096 V (kept in `prefs.conf`, re-applied at each start), which `../../brain/os/etc/udev/rules.d/90-twonk-ads1115.rules` lets the `i2c` group do. Each input's usable MIN/MAX is calibrated there too |
+| SparkFun Grid-EYE (Panasonic AMG8833, 8×8 thermal camera) | I2C bus 1, **0x69** (0x68 with its jumper) | `QwiicDevices`, thread `i2c-qwiic`: the DRONE page's preview and PARTIALS' levels, see [qwiic.md](qwiic.md) | read ten times a second, only while its picture is wanted |
+| SparkFun Qwiic Alphanumeric Display (VK16K33) | I2C bus 1, **0x70** | `QwiicDevices`: CPU load, CPU temperature and memory in turn | two seconds each; dark when the app stops |
+| Bluetooth controllers | `/dev/input/event*` with bus type 5 | `BtPads` reads them, `Bluetooth` pairs them, see [controllers.md](controllers.md) | paired on CONFIG > CONTROL > BLUETOOTH |
 | Waveshare High-Precision AD/DA board | SPI0 `/dev/spidev0.0` | CONTROL (`hui-spi-in`, `hui-dac-out`) | ADS1256: CS **GPIO22**, DRDY **GPIO17**, RESET GPIO18; DAC8532: CS **GPIO23** |
 | MCP23017 on the IO HAT | I2C bus 1, **0x21** | nothing since the Zero went (it pulled the Zero's RUN pad) | **not answering at the time of the backup** — check the IO HAT is fitted |
 | Ethernet | `eth0`, DHCP (192.168.41.184, fixed by MAC on the build server's DHCP) | ifupdown + dhcpcd (`/etc/network/interfaces`, `networking.service`); NetworkManager is purged | |

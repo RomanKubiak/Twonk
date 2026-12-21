@@ -16,7 +16,8 @@ ModView::ModView(ModMatrix& matrix, Parameters& params)
 
 void ModView::refreshLists()
 {
-    if (params.count() == listedParams) return;
+    if (params.count() == listedParams && ModMatrix::signalsSet() == listedSignals) return;
+    listedSignals = ModMatrix::signalsSet();   // (a controller came or went)
     sources = ModMatrix::sources(params);
     targets = ModMatrix::destinations(params);
     listedParams = params.count();
@@ -78,7 +79,7 @@ void ModView::draw(ImVec2 pos, ImVec2 size)
         std::snprintf(title, sizeof title, "MOD %zu  ->  SOURCE", r + 1);
         int src = indexOf(sources, route.source);
         if (src < 0) {   // a session's route from a parameter no longer offered: it still runs, and shows
-            sources.push_back({route.source, route.source.substr(route.source.find(':') + 1)});
+            sources.push_back({route.source, route.source.substr(route.source.find(':') + 1) + (route.source.rfind("sig:pad.", 0) == 0 ? " (NOT CONNECTED)" : "")});
             src = static_cast<int>(sources.size()) - 1;
         }
         ImGui::SetCursorScreenPos(ImVec2(x, y));

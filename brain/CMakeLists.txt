@@ -16,6 +16,7 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2)
 pkg_check_modules(ALSA REQUIRED IMPORTED_TARGET alsa)
 pkg_check_modules(SNDFILE REQUIRED IMPORTED_TARGET sndfile)
+pkg_check_modules(DBUS REQUIRED IMPORTED_TARGET dbus-1)   # BlueZ, for the Bluetooth controllers
 pkg_check_modules(JPEG REQUIRED IMPORTED_TARGET libjpeg)   # the HDMI grabber's MJPEG (libjpeg62-turbo)
 find_package(Threads REQUIRED)
 
@@ -170,6 +171,12 @@ add_executable(twonk
     src/SessionStore.cpp
     src/Prefs.cpp
     src/ControlProbe.cpp
+    src/QwiicDevices.cpp
+    src/PadNode.cpp
+    src/BtPads.cpp
+    src/Bluetooth.cpp
+    src/ControllersPanel.cpp
+    src/ThermalPicture.cpp
     src/AdcCalibration.cpp
     src/ModMatrix.cpp
     src/ModView.cpp
@@ -298,7 +305,7 @@ target_include_directories(twonk SYSTEM PRIVATE ${CMAKE_SOURCE_DIR}/third_party/
 # the cells' panel scripts (CellUi) run on libctrlr's Lua, which ctrlr::static carries
 target_include_directories(twonk SYSTEM PRIVATE ${CMAKE_SOURCE_DIR}/third_party/lua)
 target_compile_options(twonk PRIVATE -Wall -Wextra)
-target_link_libraries(twonk PRIVATE imgui audio_backends liquidsfz chipemu ctrlr::static PkgConfig::JPEG)
+target_link_libraries(twonk PRIVATE imgui audio_backends liquidsfz chipemu ctrlr::static PkgConfig::JPEG PkgConfig::DBUS)
 # the crash and stall backtraces (StallWatch) name the functions they pass through
 target_link_options(twonk PRIVATE -rdynamic)
 

@@ -20,6 +20,7 @@ struct ModSource {
     std::string label;            ///< Short upper-case name for the UI, e.g. "BASS".
     std::string group;            ///< Picker group, e.g. "AUDIO", "TRACK 3".
     Parameter* param = nullptr;   ///< The parameter read for parameter sources, else nullptr.
+    bool there = true;            ///< whether it is connected (a controller's), always for the rest
 };
 
 /// @brief Every value that can drive a shader parameter, each normalized to [0, 1].
@@ -64,11 +65,17 @@ public:
     ///        lifted. X and Y hold where the finger last was, as a CV would. Control thread.
     void setTouch(float x, float y, bool down);
 
+    /// @brief The Bluetooth controllers' controls there are now (key, label, group). One that was
+    ///        listed before keeps its place; one that has gone keeps it too, not @ref listed.
+    void setControllers(const std::vector<ModSource>& controls);
+    /// @brief Where control @p i of the last @ref setControllers is, 0..1.
+    void setController(std::size_t i, float value);
+
     /// @brief List the parameters from index @p from on as well: the ones added since @ref build
     ///        (a CTRLR instance's). Only ever appends, so the sources' indexes stay; a retired
     ///        parameter keeps its place (see @ref listed).
     void addParams(Parameters& params, int from);
-    /// @brief Whether source @p i is one to offer: not a retired parameter.
+    /// @brief Whether source @p i is one to offer: not a retired parameter, nor a controller that has gone.
     bool listed(int i) const;
 
     /// @brief Group names in display order.
@@ -87,6 +94,7 @@ private:
     int anyHit = -1, barStep = -1;
     int trackHit0 = -1, trackPos0 = -1, trackCount = 0;
     int tb303First = -1;   ///< four per voice: note, gate, accent, slide
+    std::vector<int> controllerAt;   ///< the sources of setControllers' controls
     int touchX = -1, touchY = -1, touchDown = -1;   ///< the C2's touch screen
     int level = -1, peak = -1, low = -1, mid = -1, high = -1;
 

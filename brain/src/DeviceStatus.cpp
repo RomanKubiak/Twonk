@@ -1,5 +1,7 @@
 #include "DeviceStatus.hpp"
 
+#include "RtMidi.h"
+
 #include <dirent.h>
 #include <fcntl.h>
 #include <poll.h>
@@ -10,7 +12,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <string>
+#include <vector>
 
 namespace {
 long long nowMs()
@@ -60,6 +64,17 @@ DeviceStatus::Evolver DeviceStatus::evolver() const
     return e;
 }
 
+DeviceStatus::Prophet DeviceStatus::prophet() const
+{
+    Prophet p;
+    p.present = prophetThere.load(std::memory_order_relaxed);
+    p.status = p.present && nowMs() - prophetMs.load(std::memory_order_relaxed) < 4000;
+    p.load = prophetLoad.load(std::memory_order_relaxed);
+    p.peak = prophetPeak.load(std::memory_order_relaxed);
+    p.voices = prophetVoices.load(std::memory_order_relaxed);
+    return p;
+}
+
 void DeviceStatus::parse(const char* line)
 {
     // "cpu 3.0% max 3.1%  blocks 12/12  psram 16 MB  audio running"
@@ -87,11 +102,61 @@ void DeviceStatus::run()
     int fd = -1;
     std::string buf;
     long long lastLook = 0;
+    // the boards that are MIDI only: whether their ports are there, and what the Prophet says
+    std::unique_ptr<RtMidiIn> midi;
+    std::string prophetPort;    // the one open, "" none
+    const auto lookMidi = [&](long long now) {
+        try {
+            if (!midi) midi = std::make_unique<RtMidiIn>(RtMidi::LINUX_ALSA, "twonk status");
+            std::string found;
+            unsigned at = 0;
+            bool x = false;
+            for (unsigned i = 0; i < midi->getPortCount(); ++i) {
+                const std::string name = midi->getPortName(i);
+                if (name.rfind("prophet VS:", 0) == 0) found = name, at = i;
+                if (name.rfind("XIAO Synth:", 0) == 0) x = true;
+            }
+            xiao.store(x || !serialById("Espressif").empty(), std::memory_order_relaxed);   // (or its bridge, before it had USB MIDI)
+            prophetThere.store(!found.empty(), std::memory_order_relaxed);
+            // gone, back under another number, or fallen silent (unplugged and back between two looks)
+            const long long heard = prophetMs.load(std::memory_order_relaxed);
+            const bool stale = !prophetPort.empty() && heard > 0 && now - heard > 4000;
+            if (found != prophetPort || stale) {
+                midi->closePort();
+                prophetPort.clear();
+                prophetMs.store(-1000000, std::memory_order_relaxed);
+                if (!found.empty()) {
+                    midi->openPort(at, "twonk status in");
+                    midi->ignoreTypes(false, true, true);   // its status is a SysEx
+                    prophetPort = found;
+                }
+            }
+        } catch (const RtMidiError&) {
+            midi.reset();
+            prophetPort.clear();
+        }
+    };
+    const auto readMidi = [&] {
+        if (!midi || prophetPort.empty()) return;
+        try {
+            std::vector<unsigned char> m;
+            Prophet p;
+            for (midi->getMessage(&m); !m.empty(); midi->getMessage(&m))
+                if (parseProphet(m.data(), m.size(), p)) {
+                    prophetLoad.store(p.load, std::memory_order_relaxed);
+                    prophetPeak.store(p.peak, std::memory_order_relaxed);
+                    prophetVoices.store(p.voices, std::memory_order_relaxed);
+                    prophetMs.store(nowMs(), std::memory_order_relaxed);
+                }
+        } catch (const RtMidiError&) {
+        }
+    };
     while (running.load()) {
+        readMidi();
         const long long now = nowMs();
         if (now - lastLook > 1500) {   // the XIAO's port, and the Teensy's when it is not open
             lastLook = now;
-            xiao.store(!serialById("Espressif").empty(), std::memory_order_relaxed);
+            lookMidi(now);
             if (fd < 0) {
                 const std::string path = serialById("Evolver")   /* not the twonk mixer, the other Teensy */;
                 if (!path.empty()) {

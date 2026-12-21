@@ -41,6 +41,8 @@ public:
     static constexpr const char* stripLight = "ui.strip.light";  ///< the strip's backlight in percent; "" = as the panel starts
     static constexpr const char* stripPage = "ui.strip.page";    ///< the page the strip shows (0 MIXER, 1 DRUMS, 2 ROUTES, 3 XY PAD)
     static constexpr const char* keyNames = "ui.keys.names";     ///< "1": the music keyboards name every key
+    static constexpr const char* thermalWay = "thermal.way";   ///< how the thermal camera's picture is turned, 0-7
+    static constexpr const char* barBlock = "ui.bar.";         ///< + a top bar block's key: "0" hides it
     static constexpr const char* pickerSort = "ui.picker.sort";  ///< "name": the pickers list A to Z; "" = by category (the default of the lists below)
     static constexpr const char* pickerSortOf = "ui.picker.sort.";  ///< + a list's key: "name" A to Z, "group" by category; "" = pickerSort's
 

@@ -106,4 +106,6 @@ test_midiclock
 test_rtmidi.o
 test_mediawatch
 test_clockin
+test_pads
+test_thermal
 test_seqinputs

@@ -426,6 +426,10 @@ bool App::init()
     settingsView.setCells(&cellRack);
     transportBar.setNetwork(network.get());
     devices.start();
+    qwiic.start();
+    pads.start();
+    settingsView.setControllers(&bluetooth, &pads);
+    droneView.setThermal(&qwiic, [this](int way) { prefs.set(Prefs::thermalWay, std::to_string(way)); });
     transportBar.setDevices(&devices);
     routingView.setMixer(&mixerView);
     routingView.setEngine(&engine);
@@ -527,6 +531,9 @@ void App::shutdown()
     synthPlayer.stopAll(odyssey);
     odyssey.allNotesOff();
 
+    qwiic.stop();   // the small display goes dark
+    pads.stop();
+    bluetooth.stop();
     autosave();
     sessionStore.stop();  // finishes every queued write
     midiHub.setInternal(MidiHub::vacmodOut, nullptr);   // the hub outlives cellRack: no more MIDI into it
@@ -906,6 +913,7 @@ void App::drawFrame()
     }
     xyPad.update(std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(), transport.tick(),
                  transport.isPlaying(), transport.tempo());   // the pad moves on (spring, ball, take) before the routes read it
+    pollPads();
     runModulation();
     pollControls();
     pollMidiPorts();
@@ -1475,6 +1483,14 @@ void App::partialsVideo()
         if (all) partialsSentAt = now;
     }
 
+    // the levels from outside: the thermal camera's picture, or
+    const Parameter* source = params.find("partials.1.source");
+    const bool thermalSource = source && source->intValue() == 1;
+    if (sounding && fb && fb->value() > 0.001f && thermalSource) {
+        partialsWantVideo = false;
+        partialsThermal();
+        return;
+    }
     // back from the grabber: each partial's spot on the picture, brightest one 1
     partialsWantVideo = sounding && fb && fb->value() > 0.001f;
     if (!partialsWantVideo) {
@@ -1514,6 +1530,28 @@ void App::partialsVideo()
         std::printf("partials: video feedback on, brightest %.2f, partials 1-32 at%s %%\n", static_cast<double>(most), line.c_str());
     }
     partialsOutside = true;   // the partials past the 32nd stay as they are (1)
+}
+
+void App::partialsThermal()
+{
+    Additive& a = engine.partials();
+    ThermalPartials::Picture p;
+    std::uint64_t seen = thermalSeen;
+    const double now = ImGui::GetTime();
+    if (!qwiic.picture(p, seen)) {   // no camera: the partials as they are
+        if (partialsOutside) for (int k = 0; k < Additive::maxPartials; ++k) a.setExternal(k, 1.0f);
+        partialsOutside = false;
+        thermalPartials.reset();
+        return;
+    }
+    if (seen != thermalSeen) {
+        thermalPartials.picture(p, std::clamp(static_cast<float>(now - thermalAt), 0.0f, 1.0f));
+        thermalSeen = seen;
+        thermalAt = now;
+    }
+    thermalPartials.step(std::min(0.1f, ImGui::GetIO().DeltaTime));
+    for (int k = 0; k < Additive::maxPartials; ++k) a.setExternal(k, thermalPartials.level(k));   // past the 64th: silent
+    partialsOutside = true;
 }
 
 void App::registerParameters()
@@ -2260,6 +2298,7 @@ void App::registerMixerParameters(int tracks)
         params.add(p + ".on", "Power", ParamKind::boolean, 0, 1, 1, 0, ParamRole::partialsParam, 0);
         for (int k = 0; k < Additive::knobCount; ++k)
             params.add(p + "." + Additive::spec(k).key, Additive::spec(k).name, ParamKind::real, 0, 1, 0.005f, Additive::spec(k).def, ParamRole::partialsParam, 0);
+        params.add(p + ".source", "Levels From", ParamKind::option, 0, 1, 1, 0, ParamRole::partialsParam, 0, {"VIDEO", "THERMAL"});
     }
     {   // the Wasp: a strip and its panel's controls
         mixerTracks.push_back(ChannelMixer::waspTrack());
@@ -2625,7 +2664,7 @@ void App::registerModSignals()
     auto signals = std::make_shared<std::unordered_map<std::string, int>>();
     for (int i = 0; i < modSources.count(); ++i) {
         const ModSource& s = modSources.at(i);
-        if (s.param) continue;   // the parameters: settings, not signals
+        if (s.param || !modSources.listed(i)) continue;   // the parameters: settings, not signals; a controller that has gone
         (*signals)[s.key] = i;
         const bool named = s.group == "SEQUENCER" || s.group == "303";   // "TRK 3 HIT", "303-1 NOTE" say what they are
         list.push_back({"sig:" + s.key, named ? s.label : s.group + " " + s.label});
@@ -2644,6 +2683,24 @@ void App::registerModSignals()
         const auto it = signals->find(name);
         return it == signals->end() ? -1.0f : modSources.value(it->second);
     });
+}
+
+void App::pollPads()
+{
+    if (pads.read(padsNow, padsVersion)) {   // one came or went: its controls on the lists, or off them
+        std::vector<ModSource> list;
+        for (const BtPads::Device& d : padsNow) {
+            std::string name = d.name;
+            for (char& c : name) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+            for (const BtPads::Control& c : d.controls) list.push_back({c.key, c.label, name, nullptr, true});
+        }
+        modSources.setControllers(list);
+        video.resolveSources();
+        registerModSignals();
+    }
+    std::size_t i = 0;
+    for (const BtPads::Device& d : padsNow)
+        for (const BtPads::Control& c : d.controls) modSources.setController(i++, c.value);
 }
 
 void App::runModulation()
@@ -3179,6 +3236,9 @@ void App::applyPrefs()
     insertPresets.load(prefsDir.empty() ? std::string() : prefsDir + "insert-presets.conf");
     Theme::setDark(prefs.get(Prefs::theme) == "dark");
     widgets::keyboardNoteNames = prefs.get(Prefs::keyNames) == "1";
+    for (int b = 0; b < TransportBar::blockCount; ++b)
+        TransportBar::blockShown[static_cast<std::size_t>(b)] = prefs.get(std::string(Prefs::barBlock) + TransportBar::blockInfo(b).key) != "0";
+    qwiic.setWay(std::atoi(prefs.get(Prefs::thermalWay, "0").c_str()));
     SequencerView::pickerByName = prefs.get(Prefs::pickerSort) == "name";
     SequencerView::pickerPrefs = &prefs;
     useFont(prefs.get(Prefs::font));

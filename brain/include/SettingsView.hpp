@@ -2,12 +2,14 @@
 
 #include "AdcCalibration.hpp"
 #include "ControlProbe.hpp"
+#include "ControllersPanel.hpp"
 #include "GpioMonitor.hpp"
 #include "MidiMonitor.hpp"
 #include "MidiPortWatch.hpp"
 #include "Engine.hpp"
 #include "View.hpp"
 
+#include <cstdlib>
 #include <functional>
 #include <string>
 #include <vector>
@@ -66,6 +68,8 @@ public:
     int currentTab() const { return static_cast<int>(tab); }   ///< the tab showing
     /// @brief The MOD screen, shown as the MOD tab until the second display takes it (not owned).
     void setModView(View* view) { modView = view; }
+    /// @brief CONTROL > BLUETOOTH's parts (not owned).
+    void setControllers(class Bluetooth* b, const BtPads* p) { controllers.attach(b, p); }
     /// @brief What CONFIG > NETWORK draws.
     void setNetwork(class Network* n) { network = n; }
     /// @brief The Stardust link, for the AUDIO tab's status and RESET.
@@ -106,7 +110,8 @@ private:
     Hooks hooks;                            ///< The App's side.
     Tab tab = Tab::audio;                   ///< Tab showing.
     bool loaded = false;                    ///< Whether the lists have been read yet.
-    bool gpioPage = false;                  ///< CONTROL shows the GPIO monitor instead of the inputs
+    int controlPage = std::getenv("TWONK_PAD_DEMO") ? 2 : 0;                    ///< CONTROL shows 0 the inputs, 1 the GPIO monitor, 2 the Bluetooth controllers
+    ControllersPanel controllers;
     std::string renaming;                   ///< the MIDI device being given a name of its own ("" none)
     std::string renameText;                 ///< what has been typed for it
     int gpioSelected = -1;                  ///< the header pin (1..40) or expander pin (1000 + 16 * n + bit) tapped

@@ -13,6 +13,8 @@ reference to [api/](api/) (not kept in git).
 
 - [brain/ctrlr6.md](brain/ctrlr6.md) — the device file format
 - [brain/libctrlr.md](brain/libctrlr.md) — the device file loader as a library (static and shared)
+- [brain/controllers.md](brain/controllers.md) — Bluetooth game controllers: pairing them, and what they give the MOD page
+- [brain/qwiic.md](brain/qwiic.md) — the thermal camera (PARTIALS' levels) and the small I2C display
 - [brain/midi.md](brain/midi.md) — MIDI devices plugged in and out, and the clock out
 - [brain/mixer.md](brain/mixer.md)
 - [brain/mixer/usbaudio.md](brain/mixer/usbaudio.md)

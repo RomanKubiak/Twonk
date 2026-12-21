@@ -2,6 +2,7 @@
 
 #include <array>
 #include <atomic>
+#include <cstddef>
 #include <thread>
 
 /// @file DeviceStatus.hpp
@@ -29,6 +30,23 @@ public:
         std::array<bool, 2> codec{};       ///< each instance's audio board answered
     };
     Evolver evolver() const;
+
+    /// @brief The Prophet VS board (limbs/prophet): it says its load once a second in a SysEx.
+    struct Prophet {
+        bool present = false;   ///< its MIDI port is there
+        bool status = false;    ///< it told its load in the last few seconds
+        int load = 0, peak = 0, voices = 0;
+    };
+    Prophet prophet() const;
+    /// @brief The status message (F0 7D 'P' 1 load peak voices F7), or something else.
+    static bool parseProphet(const unsigned char* m, std::size_t n, Prophet& out)
+    {
+        if (n != 8 || m[0] != 0xF0 || m[1] != 0x7D || m[2] != 'P' || m[3] != 1 || m[7] != 0xF7) return false;
+        out.load = m[4];
+        out.peak = m[5];
+        out.voices = m[6];
+        return true;
+    }
     bool xiaoPresent() const { return xiao.load(std::memory_order_relaxed); }
 
 private:
@@ -43,4 +61,7 @@ private:
     std::array<std::atomic<int>, 2> voices{};
     std::array<std::atomic<bool>, 2> codec{};
     std::atomic<long long> lastLineMs{0};
+    std::atomic<bool> prophetThere{false};
+    std::atomic<int> prophetLoad{0}, prophetPeak{0}, prophetVoices{0};
+    std::atomic<long long> prophetMs{-1000000};
 };

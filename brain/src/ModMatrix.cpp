@@ -64,6 +64,7 @@ std::vector<ModMatrix::Endpoint> externalList;                    ///< see setEx
 std::function<void(const std::string&, float)> externalWriter;
 std::vector<ModMatrix::Endpoint> signalList;                      ///< see setSignals
 std::function<float(const std::string&)> signalReader;
+int signalSets = 0;
 
 /// A control's reading, 0..1; negative when it is not there to read.
 float readControl(const std::string& key, const ModMatrix::ControlInputs& in)
@@ -144,7 +145,10 @@ void ModMatrix::setSignals(std::vector<Endpoint> sources, std::function<float(co
 {
     signalList = std::move(sources);
     signalReader = std::move(reader);
+    ++signalSets;
 }
+
+int ModMatrix::signalsSet() { return signalSets; }
 
 std::vector<ModMatrix::Endpoint> ModMatrix::destinations(const Parameters& params)
 {

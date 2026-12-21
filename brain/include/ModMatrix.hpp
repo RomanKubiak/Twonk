@@ -76,6 +76,8 @@ public:
     ///        audio and sequencer signals - and how a route reads one (its key; 0..1, or
     ///        negative when it is not there). Keys start "sig:".
     static void setSignals(std::vector<Endpoint> sources, std::function<float(const std::string&)> reader);
+    /// @brief How often @ref setSignals was called: the list may have changed when this has.
+    static int signalsSet();
     /// @brief Everything a route can drive: the controls' outputs first, then every parameter.
     static std::vector<Endpoint> destinations(const Parameters& params);
 
