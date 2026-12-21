@@ -23,7 +23,7 @@ using S = DrumSynth;
 
 // the colours, by function
 const ImU32 kickColour = IM_COL32(240, 144, 42, 255);
-const ImU32 filterColour = IM_COL32(46, 196, 214, 255);
+const ImU32 filterColour = widgets::colours::filter;
 const ImU32 distColour = IM_COL32(232, 71, 90, 255);
 const ImU32 humanColour = IM_COL32(160, 112, 224, 255);
 const ImU32 layerColour = IM_COL32(222, 196, 56, 255);
@@ -48,20 +48,7 @@ ImU32 withAlpha(ImU32 colour, float alpha)
 }
 
 /// @brief A section's box: tinted in @p colour, its title on a strip of it. @return the room inside.
-ImVec4 section(ImVec2 pos, ImVec2 size, const char* title, ImU32 colour)
-{
-    ImDrawList* d = ImGui::GetWindowDrawList();
-    const float round = Theme::px(7.0f);
-    const float stripH = Theme::px(19.0f);
-    const ImVec2 end(pos.x + size.x, pos.y + size.y);
-    d->AddRectFilled(pos, end, withAlpha(colour, 0.10f), round);
-    d->AddRectFilled(pos, ImVec2(end.x, pos.y + stripH), withAlpha(colour, 0.85f), round, ImDrawFlags_RoundCornersTop);
-    d->AddRect(pos, end, withAlpha(colour, 0.65f), round, Theme::px(1.5f));
-    widgets::textLeft(ImVec2(pos.x + Theme::px(9.0f), pos.y), ImVec2(end.x - Theme::px(6.0f), pos.y + stripH), title, Theme::px(12.0f),
-                      IM_COL32(16, 16, 18, 255));
-    const float pad = Theme::px(8.0f);
-    return ImVec4(pos.x + pad, pos.y + stripH + Theme::px(4.0f), end.x - pad, end.y - Theme::px(6.0f));
-}
+ImVec4 section(ImVec2 pos, ImVec2 size, const char* title, ImU32 colour) { return widgets::colourBox(pos, size, title, colour); }
 
 /// @brief Whether option parameter @p target is an OFF/ON switch.
 bool isToggle(Parameter& target)

@@ -4,7 +4,27 @@
 #include "Widgets/Common.hpp"
 #include "Widgets/Text.hpp"
 
+#include <algorithm>
+
 namespace widgets {
+
+ImVec4 colourBox(ImVec2 pos, ImVec2 size, const char* name, ImU32 colour)
+{
+    const auto alpha = [colour](float a) {
+        return (colour & ~IM_COL32_A_MASK) | (static_cast<ImU32>(std::clamp(a, 0.0f, 1.0f) * 255.0f) << IM_COL32_A_SHIFT);
+    };
+    ImDrawList* d = ImGui::GetWindowDrawList();
+    const float round = Theme::px(7.0f);
+    const float stripH = Theme::px(19.0f);
+    const ImVec2 end(pos.x + size.x, pos.y + size.y);
+    d->AddRectFilled(pos, end, alpha(0.10f), round);
+    d->AddRectFilled(pos, ImVec2(end.x, pos.y + stripH), alpha(0.85f), round, ImDrawFlags_RoundCornersTop);
+    d->AddRect(pos, end, alpha(0.65f), round, Theme::px(1.5f));
+    textLeft(ImVec2(pos.x + Theme::px(9.0f), pos.y), ImVec2(end.x - Theme::px(6.0f), pos.y + stripH), name, Theme::px(12.0f),
+             IM_COL32(16, 16, 18, 255));
+    const float pad = Theme::px(8.0f);
+    return ImVec4(pos.x + pad, pos.y + stripH + Theme::px(4.0f), end.x - pad, end.y - Theme::px(6.0f));
+}
 
 ImVec4 groupBox(ImVec2 pos, ImVec2 size, const char* name)
 {

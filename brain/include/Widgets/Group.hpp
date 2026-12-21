@@ -15,4 +15,15 @@ namespace widgets {
 ///         into, inset for the border and the title.
 ImVec4 groupBox(ImVec2 pos, ImVec2 size, const char* name);
 
+/// @brief A section tinted in @p colour, its title on a strip of it: a function keeps its colour
+///        wherever it is (a filter is cyan), so a glance finds it.
+/// @return The room inside, as @ref groupBox.
+ImVec4 colourBox(ImVec2 pos, ImVec2 size, const char* name, ImU32 colour);
+
+/// @brief The colours of @ref colourBox, by function.
+namespace colours {
+constexpr ImU32 filter = IM_COL32(46, 196, 214, 255);
+constexpr ImU32 envelope = IM_COL32(60, 200, 140, 255);
+}  // namespace colours
+
 }  // namespace widgets

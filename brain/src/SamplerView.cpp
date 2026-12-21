@@ -4,6 +4,7 @@
 #include "Theme.hpp"
 #include "TrackParams.hpp"
 #include "Widgets.hpp"
+#include "Widgets/Knob.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -242,55 +243,57 @@ void SamplerView::drawProperties(int index, ImVec2 pos, ImVec2 size)
         }
     }
 
-    // FILTER + AMP ENVELOPE in one row below.
+    // FILTER + AMP ENVELOPE in one row below: knobs, each section in its function's colour
     {
-        // One hex-box slider bound to a parameter (fill by sliding up/down, value drawn inside).
-        auto hexBox = [&](const char* id, const char* lbl, int which, ImVec2 cell, ImVec2 cellSize) {
-            char v[16];
-            percentText(v, sizeof v, P(which));
-            ImGui::SetCursorScreenPos(cell);
-            float t = P(which).normalized();
-            if (widgets::hexSlider(id, cellSize, &t, v, lbl, widgets::Side::bottom))
-                P(which).setNormalized(t);
+        const auto knobs = [&](const int* which, const char* const* labels, int count, float x0, float x1, float y0, float y1) {
+            const float cell = (x1 - x0) / static_cast<float>(count);
+            const float kw = std::min(cell, Theme::px(104.0f));
+            const float kh = std::min(y1 - y0, kw * 1.45f);
+            for (int k = 0; k < count; ++k) {
+                Parameter& target = P(which[k]);
+                char v[16];
+                percentText(v, sizeof v, target);
+                float t = target.normalized();
+                ImGui::SetCursorScreenPos(ImVec2(x0 + cell * static_cast<float>(k) + (cell - kw) * 0.5f, y0 + (y1 - y0 - kh) * 0.5f));
+                ImGui::PushID(which[k]);
+                if (widgets::knob("k", ImVec2(kw, kh), &t, labels[k], v, widgets::KnobStyle::silver, false))
+                    target.setNormalized(t);
+                ImGui::PopID();
+            }
         };
-        const float hexH = Theme::px(92.0f);
-        const float shapeH = hexH + groupChrome;
-        const float filterW = (width - gap) * 0.46f;
+        const float shapeH = Theme::px(150.0f);
+        const float filterW = (width - gap) * 0.42f;
         const float envW = width - gap - filterW;
 
-        // FILTER group: OFF/LP/HP/BP as a vertical column, with CUTOFF and RESO as hex boxes beside it.
+        // FILTER: OFF/LP/HP/BP as a column, CUTOFF and RESO beside it
         {
-            const ImVec4 in = widgets::groupBox(ImVec2(left, y), ImVec2(filterW, shapeH), "FILTER");
+            const Theme::AccentScope tint(widgets::colours::filter);
+            const ImVec4 in = widgets::colourBox(ImVec2(left, y), ImVec2(filterW, shapeH), "FILTER", widgets::colours::filter);
             const float ih = in.w - in.y;
             Parameter& filter = P(pFilter);
-            const float typeW = Theme::px(56.0f);
-            const float btnH = (ih - 3.0f * gap) / 4.0f;
+            const float typeW = Theme::px(64.0f);
+            const float btnGap = Theme::px(4.0f);
+            const float btnH = (ih - 3.0f * btnGap) / 4.0f;
             for (std::size_t f = 0; f < filter.options().size(); ++f) {
-                ImGui::SetCursorScreenPos(ImVec2(in.x, in.y + static_cast<float>(f) * (btnH + gap)));
+                ImGui::SetCursorScreenPos(ImVec2(in.x, in.y + static_cast<float>(f) * (btnH + btnGap)));
                 ImGui::PushID(static_cast<int>(f));
                 if (widgets::button("flt", filter.options()[f].c_str(), ImVec2(typeW, btnH),
                                     filter.intValue() == static_cast<int>(f)))
                     filter.set(static_cast<float>(f));
                 ImGui::PopID();
             }
-            const float hx = in.x + typeW + gap * 2.0f;
-            const float hw = (in.z - hx - gap) / 2.0f;
-            hexBox("cutoff", "CUTOFF", pCutoff, ImVec2(hx, in.y), ImVec2(hw, ih));
-            hexBox("reso", "RESO", pReso, ImVec2(hx + hw + gap, in.y), ImVec2(hw, ih));
+            static constexpr int which[] = {pCutoff, pReso};
+            static constexpr const char* labels[] = {"CUTOFF", "RESO"};
+            knobs(which, labels, 2, in.x + typeW + gap, in.z, in.y, in.w);
         }
 
-        // AMP ENVELOPE group: ATTACK / DECAY / SUSTAIN / RELEASE hex boxes.
+        // AMP ENVELOPE: ATTACK / DECAY / SUSTAIN / RELEASE
         {
-            const ImVec4 in = widgets::groupBox(ImVec2(left + filterW + gap, y), ImVec2(envW, shapeH), "AMP ENVELOPE");
-            const float iw = in.z - in.x;
-            const float ih = in.w - in.y;
-            struct { const char* id; const char* label; int which; } env[] = {
-                {"atk", "ATTACK", pEnvA}, {"dec", "DECAY", pEnvD}, {"sus", "SUSTAIN", pEnvS}, {"rel", "RELEASE", pEnvR},
-            };
-            const float cellW = (iw - 3.0f * gap) / 4.0f;
-            for (int e = 0; e < 4; ++e)
-                hexBox(env[e].id, env[e].label, env[e].which,
-                       ImVec2(in.x + static_cast<float>(e) * (cellW + gap), in.y), ImVec2(cellW, ih));
+            const Theme::AccentScope tint(widgets::colours::envelope);
+            const ImVec4 in = widgets::colourBox(ImVec2(left + filterW + gap, y), ImVec2(envW, shapeH), "AMP ENVELOPE", widgets::colours::envelope);
+            static constexpr int which[] = {pEnvA, pEnvD, pEnvS, pEnvR};
+            static constexpr const char* labels[] = {"ATTACK", "DECAY", "SUSTAIN", "RELEASE"};
+            knobs(which, labels, 4, in.x, in.z, in.y, in.w);
         }
         y += shapeH + gap;
     }
