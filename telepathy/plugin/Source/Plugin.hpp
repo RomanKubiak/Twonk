@@ -110,6 +110,14 @@ public:
     void startStop(bool playing);
     bool ownPlaying() const { return minePlaying.load(std::memory_order_relaxed); }
 
+    /// @brief Whether what comes in is recorded and sent to the session. On unless turned off.
+    ///
+    /// The plugin and its standalone never turn it off (see @ref Settings). The phone app does, with
+    /// its own switch, because a phone's microphone is not always what someone wants to send; the
+    /// take in progress is thrown away when it goes off.
+    void setSending(bool on) { send.store(on, std::memory_order_relaxed); }
+    bool sending() const { return send.load(std::memory_order_relaxed); }
+
     /// @brief What the editor should say went wrong, or is going on; "" when all is well.
     juce::String note() const;
 
@@ -173,6 +181,7 @@ private:
     std::atomic<bool> rolling{false}, haveHost{false};
     std::atomic<float> gain{1.0f};
     std::atomic<bool> through{true};
+    std::atomic<bool> send{true};
 
     // our own transport, for a host with none: the audio thread moves @ref minePpq on, and the
     // message thread may ask it to jump, which is how a peer locks to the session's leader

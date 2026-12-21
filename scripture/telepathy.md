@@ -186,10 +186,30 @@ is one implementation of it and not two.
 
 ## android/ — the session on a phone
 
-A JUCE app for Android, built for the realme phone on the bench (Android 16, arm64). For now it
-is bare: SERVER, PORT, USER and PASSWORD, CONNECT, and a log. It uses the same `telepathy::Client`
-as the plugin, and logs the state changes, the server's reason when a login fails, the peers, the
-clock (round trip and offset every 5 s), the tempo and the loops. Sound comes next.
+A JUCE app for Android, built for the realme phone on the bench (Android 16, arm64). It logs in
+with SERVER, PORT, USER and PASSWORD, and once in, the session screen takes over:
+
+- **The eight slots**, as in the plugin: who holds each, their loop's waveform with the part already
+  played brighter, bars, tempo and length, mute (M), solo (S), and how loud (drag the bar). Your own
+  slot shows what you last sent. One column when there is room for eight readable rows, two otherwise.
+- **The transport.** PLAY/STOP, the tempo (- and +), TEMPO: LEADING or FOLLOWING, and BARS (1 to 16) a
+  take is. While another peer leads, their start and stop are followed, so the button only says
+  STOPPED or PLAYING; TEMPO: LEADING takes it over.
+- **The input.** INPUT opens the list of what Android can record from: the system default, the
+  built-in microphone, a USB interface or headset when one is plugged in (LOOK AGAIN after plugging
+  one in, since Android's list is read once). The call line, the system mix and the FM tuner are left
+  out. SEND says whether the input is recorded and sent (on by default; a take in progress is thrown
+  away when it goes off), MONITOR plays it back on the phone (off by default: a phone's speaker next to
+  its microphone howls), and the meter shows how loud it is, red when it clips.
+- **LOG** shows the log over the slots; **LEAVE** goes back to the login.
+
+The sound is the plugin's own processor (`plugin/Source/Plugin.cpp` with `LoopPlayer`, `LoopCapture`
+and `Neon`), compiled into the app as it is: Oboe drives it (`android/Source/Audio.cpp`) the way a
+host would, so fetching, playing on the bar grid, recording whole bars, FLAC and uploading behave
+exactly as in the VST and the standalone. Its transport is its own, as in the standalone, and follows
+the session's leader. The only thing added to the plugin for the phone is `setSending`, which the VST
+and the standalone never turn off. The microphone is asked for when the app starts; without it the app
+only listens.
 
 The log goes to three places at once: the screen, logcat under the tag `Telepathy`, and a file,
 `telepathy.log` in the app's data folder (started again past 512 KB):

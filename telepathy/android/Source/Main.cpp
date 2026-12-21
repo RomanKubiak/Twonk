@@ -1,10 +1,12 @@
-// Telepathy for Android, the first bare app: join a session with the same client the plugin uses,
-// and say everything that happens - on the screen, to logcat (tag "Telepathy") and to a file.
-//
-// Nothing plays or records yet. What this proves is the path: the phone reaches the server, logs in,
-// keeps the clock, sees the peers, the tempo and the loops, exactly as the plugin does.
+// Telepathy for Android: the session on a phone. Logging in is a screen of its own; once in, the
+// session screen shows the eight slots and the input (SessionScreen), and the sound is the plugin's
+// own processor driven by the phone's audio device (Audio.hpp). Everything that happens is said on
+// the screen (LOG), to logcat (tag "Telepathy") and to a file.
 #include <JuceHeader.h>
 
+#include "Audio.hpp"
+#include "Plugin.hpp"
+#include "SessionScreen.hpp"
 #include "telepathy/Client.hpp"
 
 #if JUCE_ANDROID
@@ -123,7 +125,33 @@ public:
         log.add(juce::SystemStats::getOperatingSystemName() + ", " + juce::SystemStats::getDeviceDescription() + ", "
                 + juce::String(juce::SystemStats::getNumCpus()) + " cores");
         log.add("log file: " + log.where().getFullPathName());
-        startTimerHz(10);
+
+        // the plugin's settings as the phone keeps them; the password is never kept
+        auto kept = plugin.settings();
+        kept.passInput = settings->getBoolValue("monitor", false);   // a phone's speaker next to its microphone howls
+        kept.lead = settings->getBoolValue("lead", false);
+        kept.bars = settings->getIntValue("bars", 4);
+        kept.ownBpm = settings->getDoubleValue("bpm", 120.0);
+        plugin.apply(kept);
+        plugin.setSending(settings->getBoolValue("send", true));
+
+        addChildComponent(screen);
+        screen.onLeave = [this] { toggle(); };
+        screen.onLog = [this] {
+            logShown = !logShown;
+            screen.setLogShown(logShown);
+            resized();
+        };
+        screen.onChanged = [this] { keep(); };
+
+        // the microphone has to be asked for while running; the sound starts either way, so the
+        // session is heard even without it
+        juce::RuntimePermissions::request(juce::RuntimePermissions::recordAudio, [this](bool granted) {
+            log.add(granted ? "microphone allowed" : "microphone not allowed: only listening");
+            audio.start(granted, settings->getValue("input"));
+            log.add("inputs: " + audio.inputs().joinIntoString(", "));
+        });
+        startTimerHz(15);
         // JUCE draws in software, and Android has it redraw the whole screen for every change, a key
         // pressed or the caret blinking: on the GPU that costs nothing, in software it lags the typing
         gl.setComponentPaintingEnabled(true);
@@ -134,7 +162,7 @@ public:
     {
         gl.detach();
         stopTimer();
-        client.disconnect();
+        plugin.leave();
     }
 
     void paint(juce::Graphics& g) override
@@ -167,6 +195,26 @@ public:
     void resized() override
     {
         laidOutFor = insets();
+        const bool session = inSession;
+        for (auto* f : {&host, &port, &user, &password}) {
+            f->name.setVisible(!session);
+            f->box.setVisible(!session);
+        }
+        connect.setVisible(!session);
+        state.setVisible(!session);
+        screen.setVisible(session);
+        if (session) {
+            // the session screen has it all; the log goes over its slots when LOG asks for it
+            screen.setBounds(area());
+            logView.setVisible(logShown);
+            if (logShown) {
+                logView.setBounds(screen.logArea().isEmpty() ? area().withTrimmedTop(area().getHeight() / 2)
+                                                             : screen.logArea() + screen.getPosition());
+                logView.toFront(false);
+            }
+            return;
+        }
+        logView.setVisible(true);
         auto r = area();
         r.removeFromTop(titleHeight());
         const int rowH = juce::jlimit(36, 56, getHeight() / 18);
@@ -217,7 +265,7 @@ private:
     {
         if (wanted) {
             log.add("leaving the session");
-            client.disconnect();
+            plugin.leave();
             wanted = false;
             connect.setButtonText("CONNECT");
             return;
@@ -236,9 +284,28 @@ private:
         settings->setValue("user", user.box.getText().trim());
         settings->saveIfNeeded();
         log.add("joining " + juce::String(s.host) + ":" + juce::String(s.port) + " as " + juce::String(s.user));
-        client.connect(s);
+        auto want = plugin.settings();
+        want.host = juce::String(s.host);
+        want.port = s.port;
+        want.user = juce::String(s.user);
+        want.password = password.box.getText();
+        plugin.apply(want);
+        plugin.join();
         wanted = true;
         connect.setButtonText("DISCONNECT");
+    }
+
+    /// @brief Keeps what the session screen set, for the next time the app starts.
+    void keep()
+    {
+        const auto now = plugin.settings();
+        settings->setValue("monitor", now.passInput);
+        settings->setValue("lead", now.lead);
+        settings->setValue("bars", now.bars);
+        settings->setValue("bpm", now.ownBpm);
+        settings->setValue("send", plugin.sending());
+        if (audio.input().isNotEmpty()) settings->setValue("input", audio.input());
+        settings->saveIfNeeded();
     }
 
     void timerCallback() override
@@ -247,7 +314,22 @@ private:
             resized();
             repaint();
         }
-        const auto st = client.status();
+        const auto st = plugin.session().status();
+        // the session screen once in, the login screen otherwise, as the plugin does
+        if (const bool now = st.state == telepathy::Client::State::online; now != inSession) {
+            inSession = now;
+            if (now) password.box.clear();   // in once, it is not kept
+            resized();
+            repaint();
+        }
+        if (inSession) {
+            screen.repaint();
+            if (logShown && !screen.logArea().isEmpty() && logView.getBounds() != screen.logArea() + screen.getPosition()) resized();
+        }
+        if (const auto note = plugin.note(); note != lastNote) {
+            lastNote = note;
+            if (note.isNotEmpty()) log.add(note);
+        }
         // the state, as it moves
         if (st.state != lastState || st.message != lastMessage) {
             log.add(juce::String(stateName(st.state)) + (st.message.empty() ? "" : ": " + juce::String(st.message)));
@@ -279,14 +361,19 @@ private:
         }
         // the tempo, when the leader moves it
         telepathy::Client::Tempo t;
-        if (client.newTempo(t, tempoSerial)) {
+        if (plugin.session().newTempo(t, tempoSerial)) {
             tempoSerial = t.serial;
-            log.add(juce::String::formatted("tempo: %s %.2f BPM, %d/4, tick %.1f", t.playing ? "PLAYING" : "STOPPED", t.bpm, t.beatsPerBar, t.tick));
+            // the leader says where it is every second: only a change is worth a line
+            const auto said = juce::String::formatted("%d %.3f %d", t.playing ? 1 : 0, t.bpm, t.beatsPerBar);
+            if (said != lastTempo) {
+                lastTempo = said;
+                log.add(juce::String::formatted("tempo: %s %.2f BPM, %d/4, tick %.1f", t.playing ? "PLAYING" : "STOPPED", t.bpm, t.beatsPerBar, t.tick));
+            }
         }
         // the loops the session holds
-        if (client.loopSerial() != loopSerial) {
-            loopSerial = client.loopSerial();
-            const auto loops = client.loops();
+        if (plugin.session().loopSerial() != loopSerial) {
+            loopSerial = plugin.session().loopSerial();
+            const auto loops = plugin.session().loops();
             log.add("loops: " + juce::String(static_cast<int>(loops.size())));
             for (size_t i = 0; i < loops.size() && i < 8; ++i) {
                 const auto& l = loops[i];
@@ -322,8 +409,17 @@ private:
     juce::Label state;
     juce::TextEditor logView;
     Log log;
-    telepathy::Client client;
-    bool wanted = false;
+    TelepathyPlugin plugin;
+    AudioEngine audio{plugin, [this](const juce::String& line) {
+        // the device may speak from its own thread: the log is the message thread's
+        if (juce::MessageManager::getInstance()->isThisTheMessageThread()) log.add(line);
+        else juce::MessageManager::callAsync([safe = juce::Component::SafePointer<MainComponent>(this), line] {
+            if (safe != nullptr) safe->log.add(line);
+        });
+    }};
+    SessionScreen screen{plugin, audio};
+    bool wanted = false, inSession = false, logShown = false;
+    juce::String lastNote, lastTempo;
     telepathy::Client::State lastState = telepathy::Client::State::off;
     std::string lastMessage;
     std::uint64_t lastAlerts = 0, tempoSerial = 0, loopSerial = 0;

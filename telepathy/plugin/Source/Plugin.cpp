@@ -434,7 +434,7 @@ void TelepathyPlugin::timerCallback()
 
     // Recording runs for as long as we are in the session and stops the moment we are not: armed
     // off-session it would fill buffers nobody would ever hear.
-    recorder.setArmed(joined);
+    recorder.setArmed(joined && send.load(std::memory_order_relaxed));
 
     // everything the session has that we have not: no switch, because a peer that does not listen
     // is not in the session

@@ -37,6 +37,14 @@ function Esc([string]$s) { return [System.Security.SecurityElement]::Escape($s) 
 New-Item -ItemType Directory -Force $Work | Out-Null
 $sources = @(
     @{ name = "Main.cpp";      path = "$here\Source\Main.cpp" },
+    @{ name = "Audio.cpp";     path = "$here\Source\Audio.cpp" },
+    @{ name = "SessionScreen.cpp"; path = "$here\Source\SessionScreen.cpp" },
+    # the plugin's processor and its neon, used as they are: the session behaves as it does there
+    @{ name = "Plugin.cpp";    path = "$telepathy\plugin\Source\Plugin.cpp" },
+    @{ name = "Editor.cpp";    path = "$telepathy\plugin\Source\Editor.cpp" },
+    @{ name = "Neon.cpp";      path = "$telepathy\plugin\Source\Neon.cpp" },
+    @{ name = "LoopPlayer.cpp"; path = "$telepathy\plugin\Source\LoopPlayer.cpp" },
+    @{ name = "LoopCapture.cpp"; path = "$telepathy\plugin\Source\LoopCapture.cpp" },
     @{ name = "Client.cpp";    path = "$telepathy\src\Client.cpp" },
     @{ name = "Protocol.cpp";  path = "$telepathy\src\Protocol.cpp" },
     @{ name = "Frame.cpp";     path = "$telepathy\src\Frame.cpp" },
@@ -46,9 +54,10 @@ $sources = @(
 $files = ($sources | ForEach-Object -Begin { $i = 0 } -Process {
     $i++; "      <FILE id=`"src$i`" name=`"$($_.name)`" compile=`"1`" resource=`"0`" file=`"$(Esc (Slash $_.path))`"/>"
 }) -join "`n"
-$headers = @("$telepathy\include", "$brain\include", "$brain\third_party\json", "$Asio\asio\include") | ForEach-Object { Slash $_ }
+$headers = @("$here\Source", "$telepathy\plugin\Source", "$telepathy\include", "$brain\include", "$brain\third_party\json", "$Asio\asio\include") | ForEach-Object { Slash $_ }
 $headerPath = Esc ($headers -join ";")
-$modules = "juce_core", "juce_data_structures", "juce_events", "juce_graphics", "juce_gui_basics", "juce_gui_extra", "juce_opengl"
+$modules = "juce_core", "juce_data_structures", "juce_events", "juce_graphics", "juce_gui_basics", "juce_gui_extra", "juce_opengl",
+    "juce_audio_basics", "juce_audio_devices", "juce_audio_formats", "juce_audio_processors", "juce_cryptography"
 $moduleList = ($modules | ForEach-Object { "    <MODULE id=`"$_`" showAllCode=`"1`" useLocalCopy=`"0`" useGlobalPath=`"0`"/>" }) -join "`n"
 $modulePaths = ($modules | ForEach-Object { "        <MODULEPATH id=`"$_`" path=`"$(Esc (Slash "$Juce\modules"))`"/>" }) -join "`n"
 $defines = "ASIO_STANDALONE=1&#10;ASIO_NO_DEPRECATED=1&#10;JUCE_WEB_BROWSER=0&#10;JUCE_USE_CURL=0"
@@ -68,9 +77,9 @@ $moduleList
   </MODULES>
   <JUCEOPTIONS JUCE_STRICT_REFCOUNTEDPOINTER="1"/>
   <EXPORTFORMATS>
-    <ANDROIDSTUDIO targetFolder="Builds/Android" androidMinimumSDK="26" androidTargetSDK="36" androidInternetNeeded="1"
+    <ANDROIDSTUDIO targetFolder="Builds/Android" androidMinimumSDK="26" androidTargetSDK="36" androidInternetNeeded="1" microphonePermissionNeeded="1"
                    androidScreenOrientation="unspecified" androidTheme="@android:style/Theme.DeviceDefault.NoActionBar"
-                   extraCompilerFlags="-fexceptions -frtti" androidVersionCode="1">
+                   extraCompilerFlags="-fexceptions -frtti -include $(Esc (Slash "$Work\JuceLibraryCode\AppConfig.h"))" androidVersionCode="1">
       <CONFIGURATIONS>
         <CONFIGURATION isDebug="1" name="Debug" headerPath="$headerPath" androidArchitectures="arm64-v8a" optimisation="3"/>
         <CONFIGURATION isDebug="0" name="Release" headerPath="$headerPath" androidArchitectures="arm64-v8a" optimisation="3"/>
