@@ -11,7 +11,7 @@ public:
     /// @brief Transport run state.
     enum class State { stopped, playing, paused };
 
-    /// @brief Timing source. Only the internal clock exists so far; MIDI and external come later.
+    /// @brief Timing source: its own clock, or the MIDI clock of the device marked CLOCK IN (MidiSync). External comes later.
     enum class SyncSource { internal, midi, external };
 
     void play();        ///< @brief Start (or resume) playback.
@@ -32,6 +32,13 @@ public:
     void setSyncSource(SyncSource source) { syncSource = source; }  ///< @brief Choose the timing source.
     SyncSource sync() const { return syncSource; }                 ///< @brief Current timing source.
 
+    /// @brief How the MIDI clock is, for the screens: set by the App each frame.
+    enum class MidiClock { none, waiting, locked };   ///< no device marked CLOCK IN; nothing comes; followed
+    void setMidiClock(MidiClock state) { midiClockState = state; }
+    MidiClock midiClock() const { return midiClockState; }
+    /// @brief Whether the tempo comes from outside now, so it cannot be set here.
+    bool tempoFollows() const { return syncSource == SyncSource::midi && midiClockState == MidiClock::locked; }
+
     /// @brief Advance the clock and publish its line if it moved; call once per frame.
     void update();
     int64_t tick() const { return clock.tick(); }  ///< @brief Current tick (24 PPQN).
@@ -50,4 +57,5 @@ private:
     std::uint32_t published = ~0u;                  ///< The clock's version last published.
     State currentState = State::stopped;            ///< Run state.
     SyncSource syncSource = SyncSource::internal;   ///< Timing source.
+    MidiClock midiClockState = MidiClock::none;     ///< See @ref setMidiClock.
 };

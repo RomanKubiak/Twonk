@@ -45,7 +45,9 @@
 #include "ExternalInserts.hpp"
 #include "CellMidi.hpp"
 #include "MidiHub.hpp"
+#include "MidiClockIn.hpp"
 #include "MidiPortWatch.hpp"
+#include "MidiSync.hpp"
 #include "MediaWatch.hpp"
 #include "StripPresets.hpp"
 #include "InsertPresets.hpp"
@@ -313,6 +315,10 @@ private:
     MidiControl* midiControl = nullptr;     ///< The control input, owned by @ref controls.
     std::vector<std::pair<std::string, ImFont*>> fonts;  ///< Loaded fonts by file name.
     std::string sessionsRoot;               ///< The media folder in use: sessions, autosaves, loops, racks, drum packs.
+    MidiClockIn midiClockIn;                ///< The clock of the device marked CLOCK IN.
+    bool clockInLoaded = false;             ///< The one of the last run was taken up.
+    MidiSync midiSync;                      ///< The transport kept to it.
+    Transport::SyncSource syncSeen = Transport::SyncSource::internal;   ///< SYNC, as last looked at.
     MediaWatch mediaWatch;                  ///< Whether its drive is there.
     std::string localPacks;                 ///< The deployed packs beside the program, for while the drive is away.
     std::string userPacksDir;               ///< Where SAVE AS PACK puts them: the media folder's drumpacks/.
@@ -373,6 +379,9 @@ private:
     /// @brief CONFIG's devices changed: the hub's slots, the MIDI OUT lists, the CONTROL inputs.
     void refreshMidiDevices();
     void listenControls();        ///< @brief Open the inputs marked CONTROL.
+    void chooseClockIn();         ///< @brief CONFIG's CLOCK IN device: listened to, SYNC switched to MIDI with it.
+    void pollClockIn();           ///< @brief SYNC: MIDI - the transport kept to the clock coming in.
+    std::string clockInState() const;   ///< @brief The clock coming in, in a line for CONFIG.
     void pollMidiPorts();         ///< @brief MIDI devices plugged in and out: everyone with a port on one is told.
     MidiPortWatch midiPorts;
     void pushCoreMods();

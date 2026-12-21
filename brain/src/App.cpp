@@ -924,6 +924,7 @@ void App::drawFrame()
     cellRack.poll(engine.isRunning() ? engine.sampleRate() : 0);   // a cell for each slot whose effect is one
     mxrControl.poll();   // the twonk mixer's settings and meters
     pollEvolvers();
+    pollClockIn();
     // the Evolvers set to follow the Core: start, stop and clock with the transport
     const TransportLine::Snapshot line = transport.snapshot();
     const auto anchorTime = heardAt(static_cast<double>(line.anchorFrame));
@@ -1635,7 +1636,7 @@ void App::applyParameter(const Parameter& param)
 
     switch (param.role()) {
     case ParamRole::tempo:
-        transport.setTempo(param.value());
+        if (!transport.tempoFollows()) transport.setTempo(param.value());   // else the clock coming in has it
         break;
     case ParamRole::ctrlrParam:
     case ParamRole::ctrlrProgram:   // a CTRLR instance's control: sent to where that instance sends
@@ -3060,6 +3061,75 @@ void App::refreshMidiDevices()
         if (dest && static_cast<int>(p.options().size()) == MidiHub::allDestinations) p.setOptions(names);
     }
     listenControls();
+    chooseClockIn();
+}
+
+void App::chooseClockIn()
+{
+    // the one marked CLOCK IN, while its IN is enabled
+    std::string device = prefs.get(MidiHub::clockInKey);
+    bool enabled = false;
+    for (int s = 0; s < MidiHub::maxDevices && !device.empty() && !enabled; ++s)
+        enabled = samePort(prefs.get(MidiHub::deviceKey(s)), device) && prefs.get(MidiHub::deviceKey(s, ".in")) == "1";
+    if (!enabled) device.clear();
+    const bool other = device != midiClockIn.device();
+    midiClockIn.setDevice(device);
+    if (device.empty()) {
+        transport.setMidiClock(Transport::MidiClock::none);
+        if (transport.sync() == Transport::SyncSource::midi) transport.setSyncSource(Transport::SyncSource::internal);
+    } else if (other) {   // marked just now: SYNC goes to MIDI with it; at the start, as it was left
+        transport.setMidiClock(Transport::MidiClock::waiting);
+        if (clockInLoaded) prefs.set("midi.sync", "1");
+        if (prefs.get("midi.sync", "1") == "1") transport.setSyncSource(Transport::SyncSource::midi);
+        midiSync.begins(midiClockIn.line());
+        syncSeen = transport.sync();
+    }
+    clockInLoaded = true;
+}
+
+void App::pollClockIn()
+{
+    if (midiClockIn.device().empty()) return;
+    const ClockFollower::Line line = midiClockIn.line();
+    if (transport.sync() != syncSeen) {   // switched on the top bar
+        syncSeen = transport.sync();
+        prefs.set("midi.sync", syncSeen == Transport::SyncSource::midi ? "1" : "0");
+        midiSync.begins(line);
+    }
+    transport.setMidiClock(line.ticking && line.bpm > 0.0 ? Transport::MidiClock::locked : Transport::MidiClock::waiting);
+    if (transport.sync() != Transport::SyncSource::midi) return;
+    if (network) {   // in a session someone else leads, theirs is the time
+        const NetClient::Status st = network->client().status();
+        if (st.state == NetClient::State::online && !st.leader) return;
+    }
+    const bool leads = midiSync.follow(transport, line, [this](std::chrono::steady_clock::time_point at) {
+        return engine.isRunning() ? engine.frameHeardAt(at)
+                                  : static_cast<double>(transport.now()) - std::chrono::duration<double>(std::chrono::steady_clock::now() - at).count() * 48000.0;
+    });
+    // the tempo slider and whoever reads the parameter go along (whole BPM; the transport has the tenths)
+    if (leads)
+        if (Parameter* t = params.find("transport.tempo"); t && t->intValue() != static_cast<int>(std::lround(std::clamp(transport.tempo(), 40.0, 300.0))))
+            t->set(static_cast<float>(std::lround(std::clamp(transport.tempo(), 40.0, 300.0))));
+}
+
+std::string App::clockInState() const
+{
+    if (midiClockIn.device().empty()) return "no device (IN ENABLED, then CLOCK IN on one of them)";
+    const std::string name = MidiHub::displayName(midiClockIn.device());
+    if (!midiClockIn.connected()) return name + " is not connected";
+    const ClockFollower::Line line = midiClockIn.line();
+    if (!line.ticking || line.bpm <= 0.0) return "nothing comes from " + name;
+    char text[96];
+    if (line.running) {
+        const int sixteenth = static_cast<int>(line.tick) / 6;
+        std::snprintf(text, sizeof text, "%.1f BPM from %%s, playing at %d.%d.%d", line.bpm, sixteenth / 16 + 1, sixteenth / 4 % 4 + 1, sixteenth % 4 + 1);
+    } else {
+        std::snprintf(text, sizeof text, "%.1f BPM from %%s, stopped", line.bpm);
+    }
+    std::string out = text;
+    out.replace(out.find("%s"), 2, name);
+    if (transport.sync() != Transport::SyncSource::midi) out += "   (SYNC is not on MIDI: not followed)";
+    return out;
 }
 
 void App::pollMidiPorts()
@@ -3071,9 +3141,11 @@ void App::pollMidiPorts()
         std::printf("midi: %s: %s\n", MidiHub::displayName(e.name).c_str(), MidiPortWatch::describe(e).c_str());
         if (e.plugged) {
             midiHub.portCame(e.name);
+            midiClockIn.portCame(e.name);
             came = true;
         } else {
             midiHub.portGone(e.name);
+            midiClockIn.portGone(e.name);
             midiThru.portGone(e.name);
             livePlay.portGone(e.name);
         }
@@ -3305,6 +3377,7 @@ void App::attachSettings()
     hooks.midiDestinationsChanged = [this] { midiHub.reconnect(); };
     hooks.midiDevicesChanged = [this] { refreshMidiDevices(); };
     hooks.midiClockState = [this] { return midiHub.clockState(); };
+    hooks.midiClockInState = [this] { return clockInState(); };
     // VACMOD: what is sent there goes to every insert cell that takes MIDI (the VACMODs' APC:
     // notes, bend, the mod wheel), each on the channel it picks
     midiHub.setInternal(MidiHub::vacmodOut, [this](const unsigned char* bytes, std::size_t count) { cellRack.midiIn(bytes, count); });

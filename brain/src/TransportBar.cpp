@@ -113,7 +113,8 @@ void TransportBar::draw(ImVec2 pos, float width)
         dl->AddRectFilled(t0, ImVec2(x + f * tempoW, t1.y), Theme::accent(active ? Theme::enabledAlpha : Theme::enabledAlpha * 0.45f), Theme::px(6.0f));
         dl->AddRect(t0, t1, Theme::ink(Theme::outlineAlpha), Theme::px(6.0f), 1.0f);
         char text[24];
-        std::snprintf(text, sizeof text, "%3d BPM", tempo->intValue());
+        if (transport.tempoFollows()) std::snprintf(text, sizeof text, "%.1f BPM", transport.tempo());   // the clock's
+        else std::snprintf(text, sizeof text, "%3d BPM", tempo->intValue());
         const float big = Theme::px(22.0f);
         const float tw = monoWidth(text, big);
         monoText(ImVec2(x + (tempoW - tw) * 0.5f, y + (controlHeight - big) * 0.5f), text, big, Theme::ink(Theme::textAlpha));
@@ -121,6 +122,10 @@ void TransportBar::draw(ImVec2 pos, float width)
     x += tempoW + gap;
 
     widgets::text(ImVec2(x, y - Theme::px(1.0f)), "SYNC", labelSize, Theme::ink(Theme::labelAlpha));
+    if (transport.sync() == Transport::SyncSource::midi) {   // under it: whether the clock comes in
+        const bool locked = transport.midiClock() == Transport::MidiClock::locked;
+        widgets::text(ImVec2(x, y + Theme::px(16.0f)), locked ? "LOCK" : "WAIT", labelSize, locked ? Theme::ink(Theme::textAlpha) : Theme::accent(Theme::enabledAlpha));
+    }
     x += Theme::px(38.0f);
     const struct {
         const char* label;
@@ -128,7 +133,7 @@ void TransportBar::draw(ImVec2 pos, float width)
         bool available;
     } syncOptions[] = {
         {"INT", Transport::SyncSource::internal, true},
-        {"MIDI", Transport::SyncSource::midi, false},
+        {"MIDI", Transport::SyncSource::midi, transport.midiClock() != Transport::MidiClock::none},
         {"EXT", Transport::SyncSource::external, false},
     };
     for (const auto& option : syncOptions) {

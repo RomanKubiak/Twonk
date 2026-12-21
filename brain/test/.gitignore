@@ -105,3 +105,5 @@ test_midihotplug
 test_midiclock
 test_rtmidi.o
 test_mediawatch
+test_clockin
+test_seqinputs

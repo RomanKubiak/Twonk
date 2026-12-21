@@ -47,6 +47,7 @@ public:
         std::function<void()> evolverPortsChanged;                   ///< an EVO unit's port was chosen: reconnect
         std::function<void()> midiDevicesChanged;                    ///< a device's IN or OUT was switched
         std::function<std::string()> midiClockState;                 ///< where the MIDI clock goes now, in a line
+        std::function<std::string()> midiClockInState;               ///< the clock coming in, in a line
     };
 
     /// @brief Construct over the parts it configures (not owned; must outlive the view).

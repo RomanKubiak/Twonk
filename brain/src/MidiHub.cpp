@@ -137,14 +137,16 @@ bool MidiHub::Impl::ensure(int destination)
     if (now < port.nextTry)
         return false;
     port.nextTry = now + std::chrono::seconds(2);   // a missing synth is looked for again, not on every note
+    const std::string chosen = wanted(destination);
+    // with nothing chosen, the board and the Teensy are found by name; an EXT slot needs a choice
+    const char* fallback = destination == oddy ? "odyssey" : destination == evo ? "evolver board" : nullptr;
+    if (chosen.empty() && !fallback) {
+        port.out.reset();   // each is a client of ALSA's, which has room for 64 programs' in all
+        return false;
+    }
     try {
         if (!port.out)
             port.out = std::make_unique<RtMidiOut>(RtMidi::LINUX_ALSA, "twonk notes");
-        const std::string chosen = wanted(destination);
-        // with nothing chosen, the board and the Teensy are found by name; an EXT slot needs a choice
-        const char* fallback = destination == oddy ? "odyssey" : destination == evo ? "evolver board" : nullptr;
-        if (chosen.empty() && !fallback)
-            return false;
         const unsigned int count = port.out->getPortCount();
         for (unsigned int i = 0; i < count; ++i) {
             const std::string name = port.out->getPortName(i);
@@ -664,8 +666,7 @@ void MidiHub::reconnect()
 {
     std::lock_guard<std::mutex> guard(impl->portLock);
     for (Impl::Port& port : impl->ports) {
-        if (port.out && port.out->isPortOpen())
-            port.out->closePort();
+        port.out.reset();
         port.name.clear();
         port.nextTry = {};
     }

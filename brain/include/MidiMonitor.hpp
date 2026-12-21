@@ -39,7 +39,7 @@ private:
 
 /// @brief Listens to every MIDI input there is (the core's own left out) and keeps the last few
 ///        hundred messages as lines for CONFIG > MIDI. Opened the first time the tab is shown;
-///        RtMidi is kept out of this header.
+///        ALSA is kept out of this header.
 class MidiMonitor {
 public:
     struct Line {

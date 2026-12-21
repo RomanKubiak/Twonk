@@ -639,7 +639,7 @@ float SettingsView::drawMidi(ImVec2 pos, float width)
             // CLOCK IN: one device at most - picking another moves it
             const bool isClock = !clockIn.empty() && samePort(clockIn, d.name);
             ImGui::SetCursorScreenPos(ImVec2(inX + 2.0f * (bw + gap), at.y + Theme::px(3.0f)));
-            if (widgets::button("clockin", "CLOCK IN", ImVec2(bw, rowH - Theme::px(6.0f)), isClock, !inOn) && inOn) {
+            if (widgets::button("clockin", "CLOCK IN", ImVec2(bw, rowH - Theme::px(6.0f)), isClock && inOn, !inOn) && inOn) {
                 prefs.set(MidiHub::clockInKey, isClock ? "" : d.name);
                 changed = true;
             }
@@ -683,11 +683,16 @@ float SettingsView::drawMidi(ImVec2 pos, float width)
                           Theme::ink(Theme::textAlpha));
         at.y += Theme::px(28.0f);
     }
+    if (hooks.midiClockInState) {
+        widgets::textLeft(at, ImVec2(at.x + width, at.y + Theme::px(22.0f)), ("CLOCK IN: " + hooks.midiClockInState()).c_str(), Theme::px(13.0f),
+                          Theme::ink(Theme::textAlpha));
+        at.y += Theme::px(28.0f);
+    }
     if (changed && hooks.midiDevicesChanged)
         hooks.midiDevicesChanged();
     note(at, width, "OUT ENABLED: in every MIDI OUT list (tracks, 303s, ROLL, 1601, CTRLR).  CLOCK OUT: it gets the transport's MIDI clock.");
     note(at, width, "The clock is timed to the audio: START (or SONG POSITION + CONTINUE, on the next 16th) when that beat is heard. A port the Evolver link clocks is not clocked twice.");
-    note(at, width, "IN ENABLED: the core listens to it.  CONTROL: its controllers move mapped parameters.  CLOCK IN: the one device MIDI sync follows.  PLAY: its notes, bend and mod wheel play the instrument on screen.");
+    note(at, width, "IN ENABLED: the core listens to it.  CONTROL: its controllers move mapped parameters.  CLOCK IN: the one device whose clock SYNC MIDI follows.  PLAY: its notes, bend and mod wheel play the instrument on screen.");
     note(at, width, "The odyssey board (ODDY) and the Evolver engine on the Teensy are found by name.");
     return at.y;
 }
