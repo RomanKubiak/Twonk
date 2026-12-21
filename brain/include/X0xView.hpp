@@ -53,6 +53,8 @@ public:
     void setDrumPage(int page) { drums.setPage(page); }
     /// @brief What plays a drum synth track once, for its preset picker (DrumSynthView::setAudition).
     void setAudition(std::function<void(int track)> play) { drums.setAudition(std::move(play)); }
+    /// @brief The same for a sampler track and its sound picker (SamplerView::setAudition).
+    void setSampleAudition(std::function<void(int track)> play) { sampler.setAudition(std::move(play)); }
     /// @brief A track's level, for the drum panels' meters (DrumSynthView::setLevels).
     void setLevels(DrumSynthView::Levels read) { drums.setLevels(std::move(read)); }
     /// @brief Set what SAVE AS PACK calls (the App: it knows where the user's packs go).
@@ -83,6 +85,8 @@ protected:
     int pickerGroupOf(int index, int item) const override { return pickerHost ? pickerHost->pickerGroupOf(index, item) : 0; }
     /// The kind's say: a drum synth's presets stay open, each heard as it is tapped.
     bool pickerStaysOpen(int index) const override { return pickerHost && pickerHost->pickerStaysOpen(index); }
+    std::string pickerBackName(int index) const override { return pickerHost ? pickerHost->pickerBackName(index) : ""; }
+    void pickerBack(int index) override { if (pickerHost) pickerHost->pickerBack(index); }
     void pickerChoose(int index, int item) override
     {
         if (pickerHost)

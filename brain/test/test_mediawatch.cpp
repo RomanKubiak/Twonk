@@ -4,6 +4,8 @@
 #include "SamplePacks.hpp"
 #include "SessionStore.hpp"
 
+#include <unistd.h>
+
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -102,6 +104,33 @@ int main()
         ck("... and saved in the folder that is there", SessionStore::read((sd / "sessions/LOST.gcs").string(), body) && body == "body\n");
     }
     fs::remove_all(root);
+    {   // what files a pack in the pickers
+        const std::filesystem::path root = std::filesystem::temp_directory_path() / ("twonk-cat-" + std::to_string(::getpid()));
+        const auto pack = [&](const char* set, const std::string& id, const std::string& twonk, int sounds) {
+            std::filesystem::create_directories(root / set / id);
+            std::ofstream sfz(root / set / id / (id + ".sfz")), side(root / set / id / (id + ".sounds"));
+            sfz << "// <twonk " << twonk << ">\n";
+            for (int n = 0; n < sounds; ++n) {
+                sfz << "//   <sound note=\"" << 36 + n << "\" group=\"" << (n < 15 ? "A" : n < 18 ? "B" : "C") << "\"/>\n";
+                side << 36 + n << "\tsound " << n << "\t1\n";
+            }
+            sfz << "// </twonk>\n";
+        };
+        pack("packs", "tr808", "name=\"TR-808\"", 16);
+        pack("packs", "osdk", "name=\"KIT\"", 3);
+        pack("user", "fl-kicks", "name=\"K\" category=\"KICKS\" library=\"1\"", 20);
+        pack("user", "my-kit", "name=\"M\"", 12);
+        pack("user", "odd", "name=\"O\" category=\"ODD\"", 1);
+        SamplePacks p;
+        p.load((root / "packs").string(), (root / "user").string());
+        ck("the categories come in their order, an unknown one last",
+           p.categories() == std::vector<std::string>{"DRUM MACHINES", "DRUM KITS", "MY PACKS", "KICKS", "ODD"});
+        const int kicks = p.findMachine("fl-kicks");
+        ck("a sound has its group", p.machines()[static_cast<std::size_t>(kicks)].sounds[16].group == "B");
+        ck("a library lays out eight, from each of its groups", p.tabSounds(kicks) == std::vector<int>{0, 1, 2, 3, 4, 5, 15, 18});
+        ck("a kit lays out whole", p.tabSounds(p.findMachine("tr808")).size() == 16 && p.tabSounds(p.findMachine("my-kit")).size() == 12);
+        std::filesystem::remove_all(root);
+    }
     std::printf("\n%s\n", fails ? "FAILED" : "all passed");
     return fails ? 1 : 0;
 }

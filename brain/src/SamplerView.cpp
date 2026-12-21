@@ -5,6 +5,7 @@
 #include "TrackParams.hpp"
 #include "Widgets.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
@@ -91,10 +92,51 @@ void SamplerView::pickerChoose(int index, int item)
 {
     if (pickerSound) {
         params.at(trackParamIndex(index, pSound)).set(static_cast<float>(item));
+        if (audition) audition(index);   // heard at once: the picker stays open for the next
     } else {
         params.at(trackParamIndex(index, pMachine)).set(static_cast<float>(item));
         params.at(trackParamIndex(index, pSound)).set(0.0f);  // reset to the new machine's first sound
+        pickerSound = true;   // its sounds next
     }
+}
+
+const std::vector<std::string>& SamplerView::groupsOf(int index) const
+{
+    const int machine = pickerSound ? packs.clampMachine(params.at(trackParamIndex(index, pMachine)).intValue()) : -1;
+    if (machine == groupsFor && groupsAt == packs.machines().size()) return groups;
+    groupsFor = machine;
+    groupsAt = packs.machines().size();
+    groups.clear();
+    if (machine < 0) {
+        groups = packs.categories();
+    } else {
+        for (const Sound& s : packs.machines()[static_cast<std::size_t>(machine)].sounds)
+            if (std::find(groups.begin(), groups.end(), s.group) == groups.end()) groups.push_back(s.group);
+    }
+    return groups;
+}
+
+int SamplerView::pickerGroupCount(int index) const { return static_cast<int>(groupsOf(index).size()); }
+
+std::string SamplerView::pickerGroupName(int index, int group) const
+{
+    const std::vector<std::string>& g = groupsOf(index);
+    return group >= 0 && group < static_cast<int>(g.size()) ? g[static_cast<std::size_t>(group)] : std::string();
+}
+
+int SamplerView::pickerGroupOf(int index, int item) const
+{
+    const std::vector<std::string>& g = groupsOf(index);
+    const std::vector<Machine>& machines = packs.machines();
+    const std::string* name = nullptr;
+    if (groupsFor < 0) {
+        if (item >= 0 && item < static_cast<int>(machines.size())) name = &machines[static_cast<std::size_t>(item)].category;
+    } else {
+        const std::vector<Sound>& sounds = machines[static_cast<std::size_t>(groupsFor)].sounds;
+        if (item >= 0 && item < static_cast<int>(sounds.size())) name = &sounds[static_cast<std::size_t>(item)].group;
+    }
+    const auto it = name ? std::find(g.begin(), g.end(), *name) : g.end();
+    return it == g.end() ? 0 : static_cast<int>(it - g.begin());
 }
 
 void SamplerView::sliderRow(const char* id, const char* label, Parameter& param, const char* valueText,

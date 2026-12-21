@@ -27,6 +27,7 @@ struct Sound {
     std::string name;       ///< Display name (kick, snare, ...).
     int variations = 1;     ///< Number of sample variations spread across velocity.
     std::string shortName;  ///< Short name shown on the track, e.g. "BD".
+    std::string group;      ///< What the picker files it under in a large pack ("MINIMAL"), or "".
     TrackPalette palette;   ///< Colours of a track playing this sound.
 };
 
@@ -38,6 +39,8 @@ struct Machine {
     std::string shortName;      ///< Short name shown on the track, e.g. "808".
     std::vector<Sound> sounds;  ///< Sounds, in note order.
     bool user = false;          ///< One the user saved (in the prefs folder), not a deployed pack.
+    std::string category;       ///< What the picker files it under: "DRUM MACHINES", "KICKS"...
+    bool library = false;       ///< A collection of one kind of sound, not a kit to lay out whole.
 };
 
 /// @brief One sound of a machine, as a custom pack is made of them.
@@ -57,6 +60,9 @@ struct SoundPick {
 ///     //          mark="#FFFFFF" header="#D9381E" headertext="#FFFFFF" accent="#D9381E"/>
 ///     //   <sound note="36" short="BD" on="#D9381E"/>
 ///     // </twonk>
+///
+/// `<twonk category="KICKS" library="1">` files the pack in the picker and says it is a collection, and
+/// a `<sound group="MINIMAL">` files the sound (samples/tools/import_fl.py writes these).
 ///
 /// A `<sound>` overrides any of the `<track>` colours for that sound. In comments, so every SFZ player
 /// ignores it. Used by the App to drive the tracks and by the UI.
@@ -85,6 +91,13 @@ public:
 
     /// @brief All machines found, sorted by name (empty if the packs are not deployed).
     const std::vector<Machine>& machines() const { return machineList; }
+
+    /// @brief The categories that have machines, in the order to show them.
+    std::vector<std::string> categories() const;
+
+    /// @brief The sounds of @p machine a kit tab starts with: all of a kit's; of a library, eight,
+    ///        from as many of its groups as there are.
+    std::vector<int> tabSounds(int machine) const;
 
     /// @brief Whether any machine was found.
     bool empty() const { return machineList.empty(); }

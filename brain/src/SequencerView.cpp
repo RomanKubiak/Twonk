@@ -937,8 +937,9 @@ void SequencerView::drawPicker(int index, ImVec2 pos, ImVec2 size)
     const float headH = Theme::px(44.0f);
     widgets::textLeft(ImVec2(panelMin.x + pad, panelMin.y), ImVec2(panelMin.x + Theme::px(200.0f), panelMin.y + headH),
                       (groovePicker ? "GROOVE" : pickerTitle()), Theme::px(17.0f), Theme::ink(Theme::textAlpha));
+    const std::string back = groovePicker ? std::string() : pickerBackName(index);
     if (!groovePicker && pickerStaysOpen(index))   // between the heading and SORT, where there is room
-        widgets::textLeft(ImVec2(panelMin.x + Theme::px(150.0f), panelMin.y), ImVec2(panelMax.x - pad - Theme::px(270.0f), panelMin.y + headH),
+        widgets::textLeft(ImVec2(panelMin.x + Theme::px(150.0f), panelMin.y), ImVec2(panelMax.x - pad - Theme::px(back.empty() ? 270.0f : 430.0f), panelMin.y + headH),
                           "A TAP PUTS IT ON THE TRACK AND PLAYS IT", Theme::px(12.0f), Theme::ink(Theme::labelAlpha));
     const float closeW = Theme::px(80.0f);
     ImGui::SetCursorScreenPos(ImVec2(panelMax.x - pad - closeW, panelMin.y + Theme::px(6.0f)));
@@ -956,6 +957,14 @@ void SequencerView::drawPicker(int index, ImVec2 pos, ImVec2 size)
         ImGui::SetCursorScreenPos(ImVec2(panelMax.x - pad - closeW - Theme::px(10.0f) - sortW, panelMin.y + Theme::px(6.0f)));
         if (widgets::button("picksort", byName ? "SORT: A-Z" : filed ? "SORT: CATEGORY" : "SORT: OWN", ImVec2(sortW, Theme::px(32.0f))) && pickerPrefs)
             pickerPrefs->set(sortKey, byName ? "group" : "name");
+        if (!back.empty()) {
+            const float backW = Theme::px(150.0f);
+            ImGui::SetCursorScreenPos(ImVec2(panelMax.x - pad - closeW - Theme::px(20.0f) - sortW - backW, panelMin.y + Theme::px(6.0f)));
+            if (widgets::button("pickback", back.c_str(), ImVec2(backW, Theme::px(32.0f)))) {
+                pickerBack(index);
+                pickerGroup = -1;
+            }
+        }
     }
 
     const int count = listCount(index);
@@ -1038,7 +1047,9 @@ void SequencerView::drawPicker(int index, ImVec2 pos, ImVec2 size)
             ImGui::SetCursorScreenPos(cell);
             ImGui::PushID(i);
             if (widgets::button("item", name.c_str(), ImVec2(cellW, cellH), i == current)) {
+                const std::string list = listKey(index);
                 listChoose(index, i);
+                if (listKey(index) != list) pickerGroup = -1;   // it led to another list
                 if (groovePicker || !pickerStaysOpen(index)) {
                     pickerOpen = false;
                     pickerGroup = -1;

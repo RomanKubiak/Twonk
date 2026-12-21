@@ -175,7 +175,8 @@ int X0xView::addKitTab(int machine)
     tab.name = kit.displayName;
     for (int n = 2; std::any_of(tabs.tabs.begin(), tabs.tabs.end(), [&](const DrumTab& t) { return t.name == tab.name; }); ++n)
         tab.name = kit.displayName + " " + std::to_string(n);
-    for (int s = 0; s < static_cast<int>(kit.sounds.size()); ++s) {
+    const std::vector<int> sounds = packs.tabSounds(m);
+    for (const int s : sounds) {
         const int track = sequencer.addTrack(Sequencer::Kind::sampler);
         if (track < 0)
             break;   // no sampler track left
@@ -183,7 +184,9 @@ int X0xView::addKitTab(int machine)
         tab.tracks.push_back(track);
     }
     const int laid = static_cast<int>(tab.tracks.size());
-    if (laid < static_cast<int>(kit.sounds.size()))
+    if (laid == static_cast<int>(sounds.size()) && laid < static_cast<int>(kit.sounds.size()))
+        notify(std::to_string(laid) + " OF ITS " + std::to_string(kit.sounds.size()) + " SOUNDS LAID OUT: THE OTHERS ARE IN EACH TRACK'S PICKER");
+    else if (laid < static_cast<int>(kit.sounds.size()))
         notify(std::to_string(laid) + " OF " + std::to_string(kit.sounds.size()) + " SOUNDS: NO MORE SAMPLER TRACKS FREE");
     tabs.tabs.push_back(std::move(tab));
     tabs.current = static_cast<int>(tabs.tabs.size()) - 1;
@@ -230,7 +233,12 @@ void X0xView::script(const std::string& steps)
             saveName = tabs.current >= 0 ? lower(tabs.tabs[static_cast<std::size_t>(tabs.current)].name) : "";
         } else if (step == "remove")
             removeTabAsk = tabs.current;
-        else if (std::isdigit(static_cast<unsigned char>(step[0])))
+        else if ((step == "machines" || step == "sounds") && !listedTracks().empty()) {   // the first track's picker
+            setExpanded(listedTracks().front(), true, false);
+            sampler.setPickerSound(step == "sounds");
+            pickerHost = &sampler;
+            pickerOpen = true;
+        } else if (std::isdigit(static_cast<unsigned char>(step[0])))
             tabs.current = std::min(std::atoi(step.c_str()), static_cast<int>(tabs.tabs.size())) - 1;
         else if (packs.findMachine(step) >= 0)
             addKitTab(packs.findMachine(step));
@@ -362,9 +370,15 @@ void X0xView::drawAddTab(ImVec2 pos, ImVec2 size)
     const int columns = 3;
     const float buttonW = (listSize.x - static_cast<float>(columns - 1) * pad) / static_cast<float>(columns);
     const ImVec2 origin = ImGui::GetCursorScreenPos();
-    const int entries = 1 + static_cast<int>(packs.machines().size());
-    for (int e = 0; e < entries; ++e) {
-        const ImVec2 at(origin.x + static_cast<float>(e % columns) * (buttonW + pad), origin.y + static_cast<float>(e / columns) * (buttonH + pad));
+    // under a heading for each category
+    float y = origin.y;
+    int column = 0;
+    const auto place = [&](int e) {
+        if (column == columns) {
+            column = 0;
+            y += buttonH + pad;
+        }
+        const ImVec2 at(origin.x + static_cast<float>(column++) * (buttonW + pad), y);
         ImGui::SetCursorScreenPos(at);
         ImGui::PushID(e);
         if (e == 0) {
@@ -374,15 +388,25 @@ void X0xView::drawAddTab(ImVec2 pos, ImVec2 size)
             }
         } else {
             const Machine& m = packs.machines()[static_cast<std::size_t>(e - 1)];
-            const std::string label = (m.user ? "MY  " : "") + m.displayName + "  -  " + std::to_string(m.sounds.size());
+            const std::string label = m.displayName + "  -  " + std::to_string(m.sounds.size());
             if (widgets::button("kit", label.c_str(), ImVec2(buttonW, buttonH), false, free == 0)) {
                 addTabAsk = false;
                 addKitTab(e - 1);
             }
         }
         ImGui::PopID();
+    };
+    place(0);
+    for (const std::string& category : packs.categories()) {
+        y += buttonH + pad;
+        const float headH = Theme::px(22.0f);
+        widgets::textLeft(ImVec2(origin.x, y), ImVec2(origin.x + listSize.x, y + headH), category.c_str(), Theme::px(13.0f), Theme::ink(Theme::textAlpha));
+        y += headH + Theme::px(4.0f);
+        column = 0;
+        for (std::size_t i = 0; i < packs.machines().size() && addTabAsk; ++i)   // one tapped ends it
+            if (packs.machines()[i].category == category) place(static_cast<int>(i) + 1);
     }
-    ImGui::SetCursorScreenPos(ImVec2(origin.x, origin.y + static_cast<float>((entries + columns - 1) / columns) * (buttonH + pad)));
+    ImGui::SetCursorScreenPos(ImVec2(origin.x, y + buttonH + pad));
     ImGui::Dummy(ImVec2(1.0f, 1.0f));
     if (ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) && ImGui::IsMouseDragging(ImGuiMouseButton_Left, Theme::px(14.0f)))
         ImGui::SetScrollY(ImGui::GetScrollY() - ImGui::GetIO().MouseDelta.y);
@@ -497,5 +521,13 @@ void X0xView::drawNotice(ImVec2 pos, ImVec2 size)
     const ImVec2 p1(p0.x + w, p0.y + h);
     ImDrawList* drawList = ImGui::GetForegroundDrawList();
     drawList->AddRectFilled(p0, p1, Theme::ink(0.9f), Theme::px(9.0f));
-    widgets::textCentered(p0, p1, notice.c_str(), Theme::px(14.0f), Theme::background());
+    // on the same list as its box: a widget's text goes on the window's, under it
+    ImFont* font = ImGui::GetFont();
+    float px = Theme::px(14.0f);
+    float textW = font->CalcTextSizeA(px, 1e9f, 0.0f, notice.c_str()).x;
+    if (const float room = w - Theme::px(24.0f); textW > room) {
+        px *= room / textW;
+        textW = room;
+    }
+    drawList->AddText(font, px, ImVec2((p0.x + p1.x - textW) * 0.5f, (p0.y + p1.y - px) * 0.5f), Theme::background(), notice.c_str());
 }

@@ -377,6 +377,12 @@ bool App::init()
     };
     x0xView.setAudition(audition);
     stripDrums.setAudition(audition);
+    // a sampler track's sound likewise (its machine is loaded already)
+    const auto auditionSample = [this](int track) {
+        if (engine.isRunning()) triggerSample(track, Track::Step{}, 0.0, 1, 0);
+    };
+    x0xView.setSampleAudition(auditionSample);
+    stripDrums.setSampleAudition(auditionSample);
     const auto levels = [this](int track, bool& clipped) {
         const LevelMeter::Reading r = engine.trackLevels(track);
         clipped = std::max(r.peak[0], r.peak[1]) >= 0.98f;
@@ -3327,7 +3333,10 @@ void App::mediaAway()
     }
     // The kits playing are in memory. Another one chosen now is read from the copy beside the program.
     packs.follow((fs::path(drive) / "packs").string(), localPacks);
-    if (!prefsDir.empty()) userPacksDir = (fs::path(prefsDir) / "drumpacks").string();
+    if (!prefsDir.empty()) {
+        userPacksDir = (fs::path(prefsDir) / "drumpacks").string();
+        packs.follow((fs::path(drive) / "drumpacks").string(), userPacksDir);   // the user's, where there is a copy
+    }
 }
 
 void App::mediaBack()

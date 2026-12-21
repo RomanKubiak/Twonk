@@ -114,6 +114,10 @@ void loadStyle(Machine& machine)
                 machine.displayName = it->second;
             if (const auto it = attributes.find("short"); it != attributes.end())
                 machine.shortName = it->second;
+            if (const auto it = attributes.find("category"); it != attributes.end())
+                machine.category = it->second;
+            if (const auto it = attributes.find("library"); it != attributes.end())
+                machine.library = it->second == "1";
         } else if (name == "track") {
             applyPalette(attributes, palette);
         }
@@ -127,6 +131,8 @@ void loadStyle(Machine& machine)
                 continue;
             if (const auto it = attributes.find("short"); it != attributes.end())
                 sound.shortName = it->second;
+            if (const auto it = attributes.find("group"); it != attributes.end())
+                sound.group = it->second;
             applyPalette(attributes, sound.palette);
         }
     }
@@ -150,7 +156,7 @@ bool SamplePacks::readMachine(const std::string& dir, Machine& machine)
         int variations = 1;
         char name[64];
         while (std::fscanf(f, "%d\t%63[^\t]\t%d\n", &note, name, &variations) == 3)
-            machine.sounds.push_back({note, name, variations, {}, {}});
+            machine.sounds.push_back({note, name, variations, {}, {}, {}});
         std::fclose(f);
     }
     if (machine.sounds.empty())
@@ -175,6 +181,8 @@ void SamplePacks::load(const std::string& packsDir, const std::string& userDir)
             Machine machine;
             if (it->is_directory() && readMachine(it->path().string(), machine)) {
                 machine.user = set == 1;
+                if (machine.category.empty())   // one that does not say
+                    machine.category = machine.user ? "MY PACKS" : machine.name == "osdk" ? "DRUM KITS" : "DRUM MACHINES";
                 found.push_back(std::move(machine));
             }
         }
@@ -460,8 +468,38 @@ int SamplePacks::saveUserPack(const std::string& userDir, const std::string& tit
         return fail("SAVED PACK DOES NOT READ BACK");
     }
     machine.user = true;
+    machine.category = "MY PACKS";
     machineList.push_back(std::move(machine));
     return static_cast<int>(machineList.size()) - 1;
+}
+
+std::vector<std::string> SamplePacks::categories() const
+{
+    // the ones the packs are known to have, then any other as it comes
+    std::vector<std::string> out;
+    const auto has = [&](const std::string& c) { return std::any_of(machineList.begin(), machineList.end(), [&](const Machine& m) { return m.category == c; }); };
+    for (const char* c : {"DRUM MACHINES", "DRUM KITS", "MY PACKS", "KICKS", "SNARES", "CLAPS + RIMS", "HATS", "CYMBALS + TOMS", "LATIN + PERCUSSION", "FX + VOICES"})
+        if (has(c)) out.push_back(c);
+    for (const Machine& m : machineList)
+        if (std::find(out.begin(), out.end(), m.category) == out.end()) out.push_back(m.category);
+    return out;
+}
+
+std::vector<int> SamplePacks::tabSounds(int machine) const
+{
+    std::vector<int> out;
+    const int count = soundCount(machine);
+    if (count == 0) return out;
+    const Machine& m = machineList[static_cast<std::size_t>(clampMachine(machine))];
+    const int most = m.library ? std::min(count, 8) : count;
+    std::set<std::string> groups;
+    if (m.library)
+        for (int s = 0; s < count && static_cast<int>(out.size()) < most; ++s)
+            if (groups.insert(m.sounds[static_cast<std::size_t>(s)].group).second) out.push_back(s);
+    for (int s = 0; s < count && static_cast<int>(out.size()) < most; ++s)
+        if (std::find(out.begin(), out.end(), s) == out.end()) out.push_back(s);
+    std::sort(out.begin(), out.end());
+    return out;
 }
 
 int SamplePacks::clampMachine(int machine) const
