@@ -2,6 +2,7 @@
 
 #include "ChannelMixer.hpp"
 #include "DrumTabs.hpp"
+#include "KeyArp.hpp"
 
 #include "Mc202.hpp"
 #include "Tb303Bank.hpp"
@@ -143,6 +144,7 @@ std::string Session::captureCore() const
         out += tb303->capture(params);   // the 303s' patterns, the edited ones included
     if (mc202)
         out += mc202->capture();   // the MC-202's two channels of notes
+    out += KeyArp::capture();   // the keyboards' arpeggiators
     out += "order";   // the x0x screen's order across the kinds
     for (int track : sequencer.order())
         out += " " + std::to_string(track);
@@ -370,6 +372,7 @@ void Session::apply(const std::string& body)
     }
     if (mods)
         mods->clear();    // nor the routes
+    KeyArp::resetAll();   // nor the keyboards' arpeggiators
 
     const int trackCount = static_cast<int>(tracks.size());
     // the lanes first, so the rest lands on tracks in use; a file from before tracks could be
@@ -598,6 +601,10 @@ void Session::apply(const std::string& body)
             const int index = packs.findSound(m, name);
             if (index >= 0)
                 setIfChanged(*sound, static_cast<float>(index));
+        } else if (kind == "arp") {
+            std::string record;
+            std::getline(fields >> std::ws, record);
+            KeyArp::restore(record);
         } else if (kind == "step") {
             int t = -1;
             int s = -1;

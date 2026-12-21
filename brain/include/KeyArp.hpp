@@ -7,6 +7,7 @@
 
 #include <bitset>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 /// @file KeyArp.hpp
@@ -60,6 +61,17 @@ public:
     /// @brief Every KeyArp there is (the engines' and the CTRLR instances'), for the App to pump.
     static const std::vector<KeyArp*>& all();
 
+    /// @brief Every arp's settings for the session file, an "arp" record for each one not at its
+    ///        defaults (steps, modes and scales by name: a table may grow). The notes latched are not in it.
+    static std::string capture();
+    /// @brief Back to the defaults, all of them, the notes latched let go: before a session's records.
+    static void resetAll();
+    /// @brief A session's record, what follows "arp ". One for an instance that is not there waits for it.
+    static void restore(const std::string& record);
+    /// @brief The name a hub one's (a CTRLR instance's) record goes by, without spaces, not starting
+    ///        with a digit; takes the record waiting for it.
+    void setKey(const std::string& name);
+
     // the settings (the strip changes them)
     bool on = false, hold = false, sync = true;   ///< ARP, LATCH, SYNC (else FREE)
     int division = 14 /* 1/16 */, mode = up, scale = 0, octaves = 1;
@@ -83,6 +95,10 @@ public:
     void silence(Out& out);
 
 private:
+    std::string key;                  ///< see @ref setKey
+    void reset();                     ///< @brief The settings at their defaults, nothing latched.
+    std::string settings() const;     ///< @brief As the record has them, after the name.
+    void apply(const std::string& fields);
     std::vector<int> order;           ///< the notes held (or held over), in the order played
     std::bitset<128> lastDown, sounding;
     std::int64_t nextFrame = -1;      ///< the next step's frame, -1: not running

@@ -2,6 +2,7 @@
 // exactly as they went in, and an old file without them must still load.
 #include "ChannelMixer.hpp"
 #include "DrumTabs.hpp"
+#include "KeyArp.hpp"
 #include "ModSources.hpp"
 #include "TrackParams.hpp"
 #include "OscSender.hpp"
@@ -21,6 +22,7 @@
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <tuple>
 #include <vector>
 
 static int fails = 0;
@@ -365,6 +367,62 @@ int main()
                                                                !error.empty());
         ck("and leaves nothing behind", !fs::exists(root / "mine" / "my-broken"));
         fs::remove_all(root);
+    }
+
+    // the keyboards' arpeggiators
+    {
+        // copied out: a load resets every KeyArp there is
+        const auto values = [](const KeyArp& a) { return std::make_tuple(a.on, a.hold, a.sync, a.division, a.mode, a.scale, a.octaves, a.hz); };
+        KeyArp& wasp = KeyArp::of(Seq1601::wasp);
+        ck("an arp at its defaults is not in the file", session.capture().find("\narp ") == std::string::npos);
+        std::string body;
+        session.mark();
+        wasp.on = true;
+        ck("a change of one is a change of the session", session.captureIfChanged(body) && !session.captureIfChanged(body));
+        bool each = true;
+        for (int i = 0; i < KeyArp::scaleCount(); ++i) {   // every scale, step and mode by its name
+            wasp.on = i % 2; wasp.hold = i % 3 == 0; wasp.sync = i % 5 == 0;
+            wasp.scale = i; wasp.division = i % KeyArp::divisionCount;
+            wasp.mode = i % KeyArp::modeCount; wasp.octaves = 1 + i % 4;
+            wasp.setHz(0.1f + 0.7f * static_cast<float>(i));
+            const auto want = values(wasp);
+            body = session.capture();
+            wasp.scale = 3; wasp.on = !wasp.on; wasp.hz = 9.0f; wasp.mode = 0; wasp.division = 1; wasp.octaves = 1; wasp.hold = !wasp.hold;
+            session.apply(body);
+            each = each && values(wasp) == want && session.capture() == body;
+        }
+        ck("every step, mode and scale comes back, FREE's tenths too", each);
+
+        // a CTRLR instance's, there or added after the session was opened
+        wasp.on = false;
+        {
+            KeyArp evolver;
+            evolver.setKey("evolver_2");
+            evolver.hold = true; evolver.octaves = 3; evolver.setHz(0.1f); evolver.sync = false;
+            body = session.capture();
+            evolver.hold = false; evolver.octaves = 1;
+            session.apply(body);
+            ck("a CTRLR instance's comes back by its name", evolver.hold && evolver.octaves == 3 && evolver.hz == 0.1f && !evolver.sync);
+        }
+        session.apply(body);
+        ck("one whose instance is not there stays in the file", session.capture().find("arp evolver_2 on=0 latch=1") != std::string::npos);
+        KeyArp late;
+        late.setKey("evolver_2");
+        ck("and is taken when it is added", late.hold && late.octaves == 3);
+
+        // notes latched before do not play on into the session opened
+        wasp.hold = true;
+        wasp.input({});
+        wasp.input(std::bitset<128>(1) << 60);
+        const bool held = wasp.lit().test(60);
+        body = session.capture();
+        session.apply(body);
+        ck("a session opened lets go of the notes latched", held && wasp.hold && wasp.lit().none());
+        session.apply("arp\narp 44\narp 9999 on=1\narp 46 step=9/9 mode=NONE hz=x oct=99 scale=NO/SUCH ONE\n");
+        ck("a file without them, or a broken record, gives the defaults", !wasp.hold && !late.hold && KeyArp::of(46).octaves == 4 &&
+           KeyArp::of(46).division == KeyArp().division && KeyArp::of(46).hz == 8.0f && KeyArp::of(46).scale == 0);
+        session.applyEmpty();
+        ck("a clean start does too", session.capture().find("\narp ") == std::string::npos);
     }
 
     // the 303s' RANDOM page: APPLY is a switch, and writes only for changes made while it is on

@@ -4,8 +4,12 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdio>
+#include <cstdlib>
 #include <initializer_list>
+#include <map>
 #include <memory>
+#include <sstream>
 
 namespace {
 std::vector<KeyArp*>& registry()
@@ -120,6 +124,120 @@ KeyArp& KeyArp::of(int t)
 }
 
 const std::vector<KeyArp*>& KeyArp::all() { return registry(); }
+
+namespace {
+/// @brief The session's records whose instance is not there (yet), by its key.
+std::map<std::string, std::string>& waiting()
+{
+    static std::map<std::string, std::string> records;
+    return records;
+}
+std::string scaleId(int s) { return std::string(KeyArp::scaleAt(s).group) + "/" + KeyArp::scaleAt(s).name; }
+}  // namespace
+
+void KeyArp::reset()
+{
+    on = hold = false;
+    sync = true;
+    division = 14;
+    mode = up;
+    scale = 0;
+    octaves = 1;
+    hz = 8.0f;
+    order.clear();
+}
+
+std::string KeyArp::settings() const
+{
+    char rate[32];
+    std::snprintf(rate, sizeof rate, "%g", static_cast<double>(hz));
+    // the scale last: its name has spaces
+    return std::string("on=") + (on ? "1" : "0") + " latch=" + (hold ? "1" : "0") + " sync=" + (sync ? "1" : "0") + " step=" + divisionName(division) +
+           " hz=" + rate + " mode=" + modeName(mode) + " oct=" + std::to_string(octaves) + " scale=" + scaleId(scale);
+}
+
+void KeyArp::apply(const std::string& fields)
+{
+    reset();
+    std::istringstream in(fields);
+    std::string field;
+    while (in >> field) {
+        const std::size_t equals = field.find('=');
+        if (equals == std::string::npos) continue;
+        const std::string name = field.substr(0, equals);
+        std::string value = field.substr(equals + 1);
+        if (name == "scale") {
+            std::string rest;
+            std::getline(in, rest);
+            value += rest;
+            for (int s = 0; s < scaleCount(); ++s)
+                if (value == scaleId(s)) scale = s;
+        } else if (name == "on") on = value == "1";
+        else if (name == "latch") hold = value == "1";
+        else if (name == "sync") sync = value == "1";
+        else if (name == "hz") {
+            const float v = static_cast<float>(std::atof(value.c_str()));
+            if (v > 0.0f) setHz(v);
+        } else if (name == "oct") octaves = std::clamp(std::atoi(value.c_str()), 1, 4);
+        else if (name == "step") {
+            for (int d = 0; d < divisionCount; ++d)
+                if (value == divisionName(d)) division = d;
+        } else if (name == "mode") {
+            for (int m = 0; m < modeCount; ++m)
+                if (value == modeName(m)) mode = m;
+        }
+    }
+}
+
+std::string KeyArp::capture()
+{
+    static const std::string defaults = [] { return KeyArp().settings(); }();
+    std::map<std::string, std::string> records = waiting();   // sorted: the same settings, the same text
+    for (const KeyArp* a : registry()) {
+        const std::string name = a->target >= 0 ? std::to_string(a->target) : a->key;
+        if (name.empty()) continue;
+        std::string s = a->settings();
+        if (s != defaults) records[name] = std::move(s);
+    }
+    std::string out;
+    for (const auto& [name, s] : records) out += "arp " + name + " " + s + "\n";
+    return out;
+}
+
+void KeyArp::resetAll()
+{
+    waiting().clear();
+    for (KeyArp* a : registry()) a->reset();
+}
+
+void KeyArp::restore(const std::string& record)
+{
+    std::istringstream in(record);
+    std::string name, fields;
+    if (!(in >> name)) return;
+    std::getline(in, fields);
+    if (!fields.empty()) fields.erase(0, 1);
+    if (name.find_first_not_of("0123456789") == std::string::npos) {   // an engine's
+        const int t = std::atoi(name.c_str());
+        if (name.size() <= 2 && t < 64) of(t).apply(fields);
+        return;
+    }
+    for (KeyArp* a : registry())
+        if (a->target < 0 && a->key == name) {
+            a->apply(fields);
+            return;
+        }
+    waiting()[name] = fields;
+}
+
+void KeyArp::setKey(const std::string& name)
+{
+    key = name;
+    const auto it = waiting().find(name);
+    if (it == waiting().end()) return;
+    apply(it->second);
+    waiting().erase(it);
+}
 
 void KeyArp::input(const std::bitset<128>& down)
 {

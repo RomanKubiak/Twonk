@@ -18,5 +18,10 @@ another run of the same scale from its own note; one outside the scale takes the
 MELODIC MINOR, BHIMPALASI, DESH and NAHAWAND come down another way than they go up: UP plays the one,
 DOWN the other, UP-DN both.
 
+The settings are saved with the session, each keyboard's own (the CTRLR instances' too); the notes
+latched are not: a session opened lets go of them, and with ARP or LATCH on it waits for a key.
+One from before this gives the defaults.
+
 The scales are what twelve semitones can play. The maqams built on quarter tones (Rast, Bayati,
-Sikah, Saba) are left out for that reason. The table is in `src/KeyArp.cpp`. Test: `test_keyarp`.
+Sikah, Saba) are left out for that reason. The table is in `src/KeyArp.cpp`. Tests: `test_keyarp`,
+`test_session`.

@@ -36,6 +36,9 @@ class VideoControl;
 ///     seqrow 0 2 14 1.00 0.5 0.5 ...       a row: index, destination, parameter, amount, 8 voltages
 ///     seqgate 0 1101001011010010           a gate bus and its sixteen stages
 ///     pool 96                              the pool the mixer's track and slot numbers count in
+///     arp 44 on=1 latch=0 sync=1 step=1/8T hz=8 mode=UP oct=2 scale=INDIAN/DESH
+///                                          a keyboard's arpeggiator: its engine's number, or
+///                                          its CTRLR instance's key (see KeyArp::capture)
 ///     drumtab tr909 48,49,50 TR-909        a DRUMS kit tab: its pack (- custom), tracks, name
 ///
 /// Runs on the control thread.

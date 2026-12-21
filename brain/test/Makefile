@@ -54,16 +54,16 @@ test_synth: test_synth.cpp link_stub.cpp ../src/SynthPattern.cpp ../src/SynthPla
 
 # The session needs rather more of the app: the sequencer, parameters, packs
 # and the visualizer routing it also serialises.
-SESSION_SRC = ../src/ModMatrix.cpp ../src/Session.cpp ../src/Tb303Bank.cpp ../src/Mc202.cpp ../src/Seq1601.cpp ../src/Sequencer.cpp ../src/Groove.cpp ../src/Track.cpp ../src/Parameters.cpp \
+SESSION_SRC = ../src/ModMatrix.cpp ../src/Session.cpp ../src/KeyArp.cpp ../src/Tb303Bank.cpp ../src/Mc202.cpp ../src/Seq1601.cpp ../src/Sequencer.cpp ../src/Groove.cpp ../src/Track.cpp ../src/Parameters.cpp \
               ../src/SamplePacks.cpp ../../eyes/video/src/VideoControl.cpp ../src/ModSources.cpp \
               ../../eyes/video/src/OscSender.cpp ../src/SynthPatches.cpp ../src/SynthPattern.cpp \
               ../src/SynthPlayer.cpp ../src/XyPad.cpp
 
 test_session: test_session.cpp link_stub.cpp $(SESSION_SRC) $(wildcard ../include/*.hpp)
-	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_session.cpp link_stub.cpp $(SESSION_SRC)
+	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -I../third_party/imgui -o $@ test_session.cpp link_stub.cpp $(SESSION_SRC)
 
 test_videofx: test_videofx.cpp link_stub.cpp $(SESSION_SRC) $(wildcard ../include/*.hpp)
-	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_videofx.cpp link_stub.cpp $(SESSION_SRC)
+	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -I../third_party/imgui -o $@ test_videofx.cpp link_stub.cpp $(SESSION_SRC)
 
 test_groove: test_groove.cpp ../src/Groove.cpp ../src/Track.cpp ../include/Groove.hpp ../include/Track.hpp
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_groove.cpp ../src/Groove.cpp ../src/Track.cpp

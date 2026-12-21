@@ -160,6 +160,7 @@ CtrlrView::Instance& CtrlrView::addInstance(int device, int number)
     Instance in;
     in.device = device;
     in.key = stem + "_" + std::to_string(number);
+    in.arp->setKey(in.key);   // the session has its settings under it
     in.name = upper(d.name) + " " + std::to_string(number);
     in.channel = d.channelPerInstance ? std::clamp(number, 1, 16) : d.channel;
     in.destination = MidiHub::off;
