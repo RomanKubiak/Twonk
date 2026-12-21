@@ -1,0 +1,1838 @@
+{
+ "format": "ctrlr6",
+ "version": 1,
+ "device": {
+  "id": "maq16-3",
+  "name": "MAQ16/3",
+  "manufacturer": "Doepfer",
+  "model": "MAQ16/3 MIDI analog sequencer",
+  "channel": 1,
+  "programs": 0
+ },
+ "midi": {
+  "parameters": [
+   {
+    "id": "remote_ch",
+    "name": "Remote Channel",
+    "type": "sysex",
+    "min": 1,
+    "max": 16,
+    "default": 16,
+    "script": "REMOTE = value - 1\nreturn {{}}"
+   },
+   {
+    "id": "tempo",
+    "name": "Tempo",
+    "type": "sysex",
+    "min": 0,
+    "max": 127,
+    "default": 64,
+    "script": "return {0xB0 | REMOTE, 3, value}"
+   },
+   {
+    "id": "dump",
+    "name": "Dump Request",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 0,
+    "script": "if value ~= 1 then return {{}} end\nreturn {0xF0, 0x00, 0x20, 0x20, 0x10, 0x00, 0x23, 0x00, 0x00, 0xF7}",
+    "options": [
+     "-",
+     "REQUEST"
+    ]
+   },
+   {
+    "id": "r1_on",
+    "name": "Row 1 On",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "return {pc(REMOTE, 1), pc(REMOTE, value == 1 and 4 or 5)}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r1_mode",
+    "name": "Row 1 Mode",
+    "type": "sysex",
+    "min": 0,
+    "max": 3,
+    "default": 0,
+    "script": "return {pc(REMOTE, 1), pc(REMOTE, 9 + value)}",
+    "options": [
+     "FORWARD",
+     "BACKWARD",
+     "PENDULUM",
+     "RANDOM"
+    ]
+   },
+   {
+    "id": "r1_first",
+    "name": "Row 1 First Step",
+    "type": "sysex",
+    "min": 1,
+    "max": 16,
+    "default": 1,
+    "script": "return {pc(REMOTE, 1), pc(REMOTE, 48 + value)}"
+   },
+   {
+    "id": "r1_last",
+    "name": "Row 1 Last Step",
+    "type": "sysex",
+    "min": 1,
+    "max": 16,
+    "default": 16,
+    "script": "return {pc(REMOTE, 1), pc(REMOTE, 64 + value)}"
+   },
+   {
+    "id": "r1_event",
+    "name": "Row 1 Event",
+    "type": "sysex",
+    "min": 0,
+    "max": 47,
+    "default": 32,
+    "script": "return {pc(REMOTE, 1), pc(REMOTE, 81 + value)}",
+    "options": [
+     "C0",
+     "C1",
+     "C2",
+     "C3",
+     "C4",
+     "C5",
+     "C6",
+     "C7",
+     "C8",
+     "C9",
+     "C10",
+     "C11",
+     "C12",
+     "C13",
+     "C14",
+     "C15",
+     "C16",
+     "C17",
+     "C18",
+     "C19",
+     "C64",
+     "C65",
+     "C66",
+     "C67",
+     "C68",
+     "C69",
+     "C70",
+     "C71",
+     "C72",
+     "C73",
+     "C74",
+     "C84",
+     "NA1",
+     "NA2",
+     "NA3",
+     "NA4",
+     "NA5",
+     "NR1",
+     "NR2",
+     "NR3",
+     "NR4",
+     "NR5",
+     "PIT",
+     "PIP",
+     "PI-",
+     "PRG",
+     "CN1",
+     "AD1"
+    ]
+   },
+   {
+    "id": "r1_vel",
+    "name": "Row 1 Velocity",
+    "type": "sysex",
+    "min": 0,
+    "max": 127,
+    "default": 100,
+    "script": "return {0xB0 | REMOTE, 0, value}"
+   },
+   {
+    "id": "r1_pos",
+    "name": "Row 1 Step Position",
+    "type": "sysex",
+    "min": 0,
+    "max": 127,
+    "default": 0,
+    "script": "return {0xB0 | REMOTE, 4, value}"
+   },
+   {
+    "id": "r1_gate",
+    "name": "Row 1 Gate Time",
+    "type": "sysex",
+    "min": 0,
+    "max": 127,
+    "default": 64,
+    "script": "return {0xB0 | REMOTE, 7, value}"
+   },
+   {
+    "id": "r1_note",
+    "name": "Row 1 Note Time",
+    "type": "sysex",
+    "min": 0,
+    "max": 127,
+    "default": 64,
+    "script": "return {0xB0 | REMOTE, 10, value}"
+   },
+   {
+    "id": "r1_prog",
+    "name": "Row 1 Program",
+    "type": "sysex",
+    "min": 0,
+    "max": 127,
+    "default": 0,
+    "script": "return {0xB0 | REMOTE, 28, value}"
+   },
+   {
+    "id": "r1_s1",
+    "name": "Row 1 Step 1",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 36, 100} end\nreturn {0x80 | REMOTE, 36, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r1_s2",
+    "name": "Row 1 Step 2",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 37, 100} end\nreturn {0x80 | REMOTE, 37, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r1_s3",
+    "name": "Row 1 Step 3",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 38, 100} end\nreturn {0x80 | REMOTE, 38, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r1_s4",
+    "name": "Row 1 Step 4",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 39, 100} end\nreturn {0x80 | REMOTE, 39, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r1_s5",
+    "name": "Row 1 Step 5",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 40, 100} end\nreturn {0x80 | REMOTE, 40, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r1_s6",
+    "name": "Row 1 Step 6",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 41, 100} end\nreturn {0x80 | REMOTE, 41, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r1_s7",
+    "name": "Row 1 Step 7",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 42, 100} end\nreturn {0x80 | REMOTE, 42, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r1_s8",
+    "name": "Row 1 Step 8",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 43, 100} end\nreturn {0x80 | REMOTE, 43, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r1_s9",
+    "name": "Row 1 Step 9",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 44, 100} end\nreturn {0x80 | REMOTE, 44, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r1_s10",
+    "name": "Row 1 Step 10",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 45, 100} end\nreturn {0x80 | REMOTE, 45, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r1_s11",
+    "name": "Row 1 Step 11",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 46, 100} end\nreturn {0x80 | REMOTE, 46, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r1_s12",
+    "name": "Row 1 Step 12",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 47, 100} end\nreturn {0x80 | REMOTE, 47, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r1_s13",
+    "name": "Row 1 Step 13",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 48, 100} end\nreturn {0x80 | REMOTE, 48, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r1_s14",
+    "name": "Row 1 Step 14",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 49, 100} end\nreturn {0x80 | REMOTE, 49, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r1_s15",
+    "name": "Row 1 Step 15",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 50, 100} end\nreturn {0x80 | REMOTE, 50, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r1_s16",
+    "name": "Row 1 Step 16",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 51, 100} end\nreturn {0x80 | REMOTE, 51, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r2_on",
+    "name": "Row 2 On",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "return {pc(REMOTE, 2), pc(REMOTE, value == 1 and 4 or 5)}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r2_mode",
+    "name": "Row 2 Mode",
+    "type": "sysex",
+    "min": 0,
+    "max": 3,
+    "default": 0,
+    "script": "return {pc(REMOTE, 2), pc(REMOTE, 9 + value)}",
+    "options": [
+     "FORWARD",
+     "BACKWARD",
+     "PENDULUM",
+     "RANDOM"
+    ]
+   },
+   {
+    "id": "r2_first",
+    "name": "Row 2 First Step",
+    "type": "sysex",
+    "min": 1,
+    "max": 16,
+    "default": 1,
+    "script": "return {pc(REMOTE, 2), pc(REMOTE, 48 + value)}"
+   },
+   {
+    "id": "r2_last",
+    "name": "Row 2 Last Step",
+    "type": "sysex",
+    "min": 1,
+    "max": 16,
+    "default": 16,
+    "script": "return {pc(REMOTE, 2), pc(REMOTE, 64 + value)}"
+   },
+   {
+    "id": "r2_event",
+    "name": "Row 2 Event",
+    "type": "sysex",
+    "min": 0,
+    "max": 47,
+    "default": 32,
+    "script": "return {pc(REMOTE, 2), pc(REMOTE, 81 + value)}",
+    "options": [
+     "C0",
+     "C1",
+     "C2",
+     "C3",
+     "C4",
+     "C5",
+     "C6",
+     "C7",
+     "C8",
+     "C9",
+     "C10",
+     "C11",
+     "C12",
+     "C13",
+     "C14",
+     "C15",
+     "C16",
+     "C17",
+     "C18",
+     "C19",
+     "C64",
+     "C65",
+     "C66",
+     "C67",
+     "C68",
+     "C69",
+     "C70",
+     "C71",
+     "C72",
+     "C73",
+     "C74",
+     "C84",
+     "NA1",
+     "NA2",
+     "NA3",
+     "NA4",
+     "NA5",
+     "NR1",
+     "NR2",
+     "NR3",
+     "NR4",
+     "NR5",
+     "PIT",
+     "PIP",
+     "PI-",
+     "PRG",
+     "CN1",
+     "AD1"
+    ]
+   },
+   {
+    "id": "r2_vel",
+    "name": "Row 2 Velocity",
+    "type": "sysex",
+    "min": 0,
+    "max": 127,
+    "default": 100,
+    "script": "return {0xB0 | REMOTE, 1, value}"
+   },
+   {
+    "id": "r2_pos",
+    "name": "Row 2 Step Position",
+    "type": "sysex",
+    "min": 0,
+    "max": 127,
+    "default": 0,
+    "script": "return {0xB0 | REMOTE, 5, value}"
+   },
+   {
+    "id": "r2_gate",
+    "name": "Row 2 Gate Time",
+    "type": "sysex",
+    "min": 0,
+    "max": 127,
+    "default": 64,
+    "script": "return {0xB0 | REMOTE, 8, value}"
+   },
+   {
+    "id": "r2_note",
+    "name": "Row 2 Note Time",
+    "type": "sysex",
+    "min": 0,
+    "max": 127,
+    "default": 64,
+    "script": "return {0xB0 | REMOTE, 11, value}"
+   },
+   {
+    "id": "r2_prog",
+    "name": "Row 2 Program",
+    "type": "sysex",
+    "min": 0,
+    "max": 127,
+    "default": 0,
+    "script": "return {0xB0 | REMOTE, 29, value}"
+   },
+   {
+    "id": "r2_s1",
+    "name": "Row 2 Step 1",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 52, 100} end\nreturn {0x80 | REMOTE, 52, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r2_s2",
+    "name": "Row 2 Step 2",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 53, 100} end\nreturn {0x80 | REMOTE, 53, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r2_s3",
+    "name": "Row 2 Step 3",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 54, 100} end\nreturn {0x80 | REMOTE, 54, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r2_s4",
+    "name": "Row 2 Step 4",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 55, 100} end\nreturn {0x80 | REMOTE, 55, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r2_s5",
+    "name": "Row 2 Step 5",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 56, 100} end\nreturn {0x80 | REMOTE, 56, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r2_s6",
+    "name": "Row 2 Step 6",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 57, 100} end\nreturn {0x80 | REMOTE, 57, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r2_s7",
+    "name": "Row 2 Step 7",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 58, 100} end\nreturn {0x80 | REMOTE, 58, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r2_s8",
+    "name": "Row 2 Step 8",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 59, 100} end\nreturn {0x80 | REMOTE, 59, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r2_s9",
+    "name": "Row 2 Step 9",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 60, 100} end\nreturn {0x80 | REMOTE, 60, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r2_s10",
+    "name": "Row 2 Step 10",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 61, 100} end\nreturn {0x80 | REMOTE, 61, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r2_s11",
+    "name": "Row 2 Step 11",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 62, 100} end\nreturn {0x80 | REMOTE, 62, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r2_s12",
+    "name": "Row 2 Step 12",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 63, 100} end\nreturn {0x80 | REMOTE, 63, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r2_s13",
+    "name": "Row 2 Step 13",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 64, 100} end\nreturn {0x80 | REMOTE, 64, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r2_s14",
+    "name": "Row 2 Step 14",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 65, 100} end\nreturn {0x80 | REMOTE, 65, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r2_s15",
+    "name": "Row 2 Step 15",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 66, 100} end\nreturn {0x80 | REMOTE, 66, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r2_s16",
+    "name": "Row 2 Step 16",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 67, 100} end\nreturn {0x80 | REMOTE, 67, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r3_on",
+    "name": "Row 3 On",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "return {pc(REMOTE, 3), pc(REMOTE, value == 1 and 4 or 5)}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r3_mode",
+    "name": "Row 3 Mode",
+    "type": "sysex",
+    "min": 0,
+    "max": 3,
+    "default": 0,
+    "script": "return {pc(REMOTE, 3), pc(REMOTE, 9 + value)}",
+    "options": [
+     "FORWARD",
+     "BACKWARD",
+     "PENDULUM",
+     "RANDOM"
+    ]
+   },
+   {
+    "id": "r3_first",
+    "name": "Row 3 First Step",
+    "type": "sysex",
+    "min": 1,
+    "max": 16,
+    "default": 1,
+    "script": "return {pc(REMOTE, 3), pc(REMOTE, 48 + value)}"
+   },
+   {
+    "id": "r3_last",
+    "name": "Row 3 Last Step",
+    "type": "sysex",
+    "min": 1,
+    "max": 16,
+    "default": 16,
+    "script": "return {pc(REMOTE, 3), pc(REMOTE, 64 + value)}"
+   },
+   {
+    "id": "r3_event",
+    "name": "Row 3 Event",
+    "type": "sysex",
+    "min": 0,
+    "max": 47,
+    "default": 32,
+    "script": "return {pc(REMOTE, 3), pc(REMOTE, 81 + value)}",
+    "options": [
+     "C0",
+     "C1",
+     "C2",
+     "C3",
+     "C4",
+     "C5",
+     "C6",
+     "C7",
+     "C8",
+     "C9",
+     "C10",
+     "C11",
+     "C12",
+     "C13",
+     "C14",
+     "C15",
+     "C16",
+     "C17",
+     "C18",
+     "C19",
+     "C64",
+     "C65",
+     "C66",
+     "C67",
+     "C68",
+     "C69",
+     "C70",
+     "C71",
+     "C72",
+     "C73",
+     "C74",
+     "C84",
+     "NA1",
+     "NA2",
+     "NA3",
+     "NA4",
+     "NA5",
+     "NR1",
+     "NR2",
+     "NR3",
+     "NR4",
+     "NR5",
+     "PIT",
+     "PIP",
+     "PI-",
+     "PRG",
+     "CN1",
+     "AD1"
+    ]
+   },
+   {
+    "id": "r3_vel",
+    "name": "Row 3 Velocity",
+    "type": "sysex",
+    "min": 0,
+    "max": 127,
+    "default": 100,
+    "script": "return {0xB0 | REMOTE, 2, value}"
+   },
+   {
+    "id": "r3_pos",
+    "name": "Row 3 Step Position",
+    "type": "sysex",
+    "min": 0,
+    "max": 127,
+    "default": 0,
+    "script": "return {0xB0 | REMOTE, 6, value}"
+   },
+   {
+    "id": "r3_gate",
+    "name": "Row 3 Gate Time",
+    "type": "sysex",
+    "min": 0,
+    "max": 127,
+    "default": 64,
+    "script": "return {0xB0 | REMOTE, 9, value}"
+   },
+   {
+    "id": "r3_note",
+    "name": "Row 3 Note Time",
+    "type": "sysex",
+    "min": 0,
+    "max": 127,
+    "default": 64,
+    "script": "return {0xB0 | REMOTE, 12, value}"
+   },
+   {
+    "id": "r3_prog",
+    "name": "Row 3 Program",
+    "type": "sysex",
+    "min": 0,
+    "max": 127,
+    "default": 0,
+    "script": "return {0xB0 | REMOTE, 30, value}"
+   },
+   {
+    "id": "r3_s1",
+    "name": "Row 3 Step 1",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 68, 100} end\nreturn {0x80 | REMOTE, 68, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r3_s2",
+    "name": "Row 3 Step 2",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 69, 100} end\nreturn {0x80 | REMOTE, 69, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r3_s3",
+    "name": "Row 3 Step 3",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 70, 100} end\nreturn {0x80 | REMOTE, 70, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r3_s4",
+    "name": "Row 3 Step 4",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 71, 100} end\nreturn {0x80 | REMOTE, 71, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r3_s5",
+    "name": "Row 3 Step 5",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 72, 100} end\nreturn {0x80 | REMOTE, 72, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r3_s6",
+    "name": "Row 3 Step 6",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 73, 100} end\nreturn {0x80 | REMOTE, 73, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r3_s7",
+    "name": "Row 3 Step 7",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 74, 100} end\nreturn {0x80 | REMOTE, 74, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r3_s8",
+    "name": "Row 3 Step 8",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 75, 100} end\nreturn {0x80 | REMOTE, 75, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r3_s9",
+    "name": "Row 3 Step 9",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 76, 100} end\nreturn {0x80 | REMOTE, 76, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r3_s10",
+    "name": "Row 3 Step 10",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 77, 100} end\nreturn {0x80 | REMOTE, 77, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r3_s11",
+    "name": "Row 3 Step 11",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 78, 100} end\nreturn {0x80 | REMOTE, 78, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r3_s12",
+    "name": "Row 3 Step 12",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 79, 100} end\nreturn {0x80 | REMOTE, 79, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r3_s13",
+    "name": "Row 3 Step 13",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 80, 100} end\nreturn {0x80 | REMOTE, 80, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r3_s14",
+    "name": "Row 3 Step 14",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 81, 100} end\nreturn {0x80 | REMOTE, 81, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r3_s15",
+    "name": "Row 3 Step 15",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 82, 100} end\nreturn {0x80 | REMOTE, 82, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "r3_s16",
+    "name": "Row 3 Step 16",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "if value == 1 then return {0x90 | REMOTE, 83, 100} end\nreturn {0x80 | REMOTE, 83, 0}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   }
+  ]
+ },
+ "ui": {
+  "targets": [
+   {
+    "name": "desktop",
+    "width": 1920,
+    "height": 1080,
+    "capabilities": [
+     "mouse",
+     "keyboard",
+     "hover"
+    ]
+   },
+   {
+    "name": "touch",
+    "width": 1280,
+    "height": 800,
+    "capabilities": [
+     "touch",
+     "multitouch"
+    ]
+   }
+  ],
+  "resources": {
+   "icon": "icon.svg"
+  },
+  "keyboard": true,
+  "pages": [
+   {
+    "name": "PANEL",
+    "panels": [
+     {
+      "title": "MAQ16/3 - REMOTE",
+      "width": 0.55,
+      "ink": "#e8e8e8",
+      "background": "#1b1b1e",
+      "accent": "#e04a2a",
+      "groups": [
+       {
+        "title": "REMOTE CHANNEL (ROW 2'S AT POWER-UP)",
+        "controls": [
+         {
+          "param": "remote_ch",
+          "label": "CHANNEL",
+          "style": "red"
+         }
+        ]
+       },
+       {
+        "title": "CLOCK",
+        "controls": [
+         {
+          "param": "tempo",
+          "label": "TEMPO",
+          "style": "silver"
+         }
+        ]
+       },
+       {
+        "title": "ITS 30 PRESETS",
+        "controls": [
+         {
+          "param": "dump",
+          "label": "SYSEX DUMP",
+          "style": "silver",
+          "widget": "switch"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "title": "ROW 1",
+      "width": 1.0,
+      "ink": "#e8e8e8",
+      "background": "#1b1b1e",
+      "accent": "#e04a2a",
+      "groups": [
+       {
+        "title": "RUN",
+        "controls": [
+         {
+          "param": "r1_on",
+          "label": "ROW",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r1_mode",
+          "label": "MODE",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r1_first",
+          "label": "FIRST",
+          "style": "red"
+         },
+         {
+          "param": "r1_last",
+          "label": "LAST",
+          "style": "red"
+         }
+        ]
+       },
+       {
+        "title": "EVENT",
+        "controls": [
+         {
+          "param": "r1_event",
+          "label": "EVENT",
+          "style": "red"
+         },
+         {
+          "param": "r1_vel",
+          "label": "VELOCITY",
+          "style": "silver"
+         },
+         {
+          "param": "r1_prog",
+          "label": "PROGRAM",
+          "style": "silver"
+         }
+        ]
+       },
+       {
+        "title": "TIME",
+        "controls": [
+         {
+          "param": "r1_gate",
+          "label": "GATE",
+          "style": "silver"
+         },
+         {
+          "param": "r1_note",
+          "label": "NOTE",
+          "style": "silver"
+         },
+         {
+          "param": "r1_pos",
+          "label": "POSITION",
+          "style": "silver"
+         }
+        ]
+       },
+       {
+        "title": "STEPS 1-8",
+        "controls": [
+         {
+          "param": "r1_s1",
+          "label": "1",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r1_s2",
+          "label": "2",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r1_s3",
+          "label": "3",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r1_s4",
+          "label": "4",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r1_s5",
+          "label": "5",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r1_s6",
+          "label": "6",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r1_s7",
+          "label": "7",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r1_s8",
+          "label": "8",
+          "style": "silver",
+          "widget": "switch"
+         }
+        ]
+       },
+       {
+        "title": "STEPS 9-16",
+        "controls": [
+         {
+          "param": "r1_s9",
+          "label": "9",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r1_s10",
+          "label": "10",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r1_s11",
+          "label": "11",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r1_s12",
+          "label": "12",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r1_s13",
+          "label": "13",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r1_s14",
+          "label": "14",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r1_s15",
+          "label": "15",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r1_s16",
+          "label": "16",
+          "style": "silver",
+          "widget": "switch"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "title": "ROW 2",
+      "width": 1.0,
+      "ink": "#e8e8e8",
+      "background": "#1b1b1e",
+      "accent": "#e04a2a",
+      "groups": [
+       {
+        "title": "RUN",
+        "controls": [
+         {
+          "param": "r2_on",
+          "label": "ROW",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r2_mode",
+          "label": "MODE",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r2_first",
+          "label": "FIRST",
+          "style": "blue"
+         },
+         {
+          "param": "r2_last",
+          "label": "LAST",
+          "style": "blue"
+         }
+        ]
+       },
+       {
+        "title": "EVENT",
+        "controls": [
+         {
+          "param": "r2_event",
+          "label": "EVENT",
+          "style": "blue"
+         },
+         {
+          "param": "r2_vel",
+          "label": "VELOCITY",
+          "style": "silver"
+         },
+         {
+          "param": "r2_prog",
+          "label": "PROGRAM",
+          "style": "silver"
+         }
+        ]
+       },
+       {
+        "title": "TIME",
+        "controls": [
+         {
+          "param": "r2_gate",
+          "label": "GATE",
+          "style": "silver"
+         },
+         {
+          "param": "r2_note",
+          "label": "NOTE",
+          "style": "silver"
+         },
+         {
+          "param": "r2_pos",
+          "label": "POSITION",
+          "style": "silver"
+         }
+        ]
+       },
+       {
+        "title": "STEPS 1-8",
+        "controls": [
+         {
+          "param": "r2_s1",
+          "label": "1",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r2_s2",
+          "label": "2",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r2_s3",
+          "label": "3",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r2_s4",
+          "label": "4",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r2_s5",
+          "label": "5",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r2_s6",
+          "label": "6",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r2_s7",
+          "label": "7",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r2_s8",
+          "label": "8",
+          "style": "silver",
+          "widget": "switch"
+         }
+        ]
+       },
+       {
+        "title": "STEPS 9-16",
+        "controls": [
+         {
+          "param": "r2_s9",
+          "label": "9",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r2_s10",
+          "label": "10",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r2_s11",
+          "label": "11",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r2_s12",
+          "label": "12",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r2_s13",
+          "label": "13",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r2_s14",
+          "label": "14",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r2_s15",
+          "label": "15",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r2_s16",
+          "label": "16",
+          "style": "silver",
+          "widget": "switch"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "title": "ROW 3",
+      "width": 1.0,
+      "ink": "#e8e8e8",
+      "background": "#1b1b1e",
+      "accent": "#e04a2a",
+      "groups": [
+       {
+        "title": "RUN",
+        "controls": [
+         {
+          "param": "r3_on",
+          "label": "ROW",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r3_mode",
+          "label": "MODE",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r3_first",
+          "label": "FIRST",
+          "style": "green"
+         },
+         {
+          "param": "r3_last",
+          "label": "LAST",
+          "style": "green"
+         }
+        ]
+       },
+       {
+        "title": "EVENT",
+        "controls": [
+         {
+          "param": "r3_event",
+          "label": "EVENT",
+          "style": "green"
+         },
+         {
+          "param": "r3_vel",
+          "label": "VELOCITY",
+          "style": "silver"
+         },
+         {
+          "param": "r3_prog",
+          "label": "PROGRAM",
+          "style": "silver"
+         }
+        ]
+       },
+       {
+        "title": "TIME",
+        "controls": [
+         {
+          "param": "r3_gate",
+          "label": "GATE",
+          "style": "silver"
+         },
+         {
+          "param": "r3_note",
+          "label": "NOTE",
+          "style": "silver"
+         },
+         {
+          "param": "r3_pos",
+          "label": "POSITION",
+          "style": "silver"
+         }
+        ]
+       },
+       {
+        "title": "STEPS 1-8",
+        "controls": [
+         {
+          "param": "r3_s1",
+          "label": "1",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r3_s2",
+          "label": "2",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r3_s3",
+          "label": "3",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r3_s4",
+          "label": "4",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r3_s5",
+          "label": "5",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r3_s6",
+          "label": "6",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r3_s7",
+          "label": "7",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r3_s8",
+          "label": "8",
+          "style": "silver",
+          "widget": "switch"
+         }
+        ]
+       },
+       {
+        "title": "STEPS 9-16",
+        "controls": [
+         {
+          "param": "r3_s9",
+          "label": "9",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r3_s10",
+          "label": "10",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r3_s11",
+          "label": "11",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r3_s12",
+          "label": "12",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r3_s13",
+          "label": "13",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r3_s14",
+          "label": "14",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r3_s15",
+          "label": "15",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "r3_s16",
+          "label": "16",
+          "style": "silver",
+          "widget": "switch"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "hooks": {
+  "lib": "local names = {'C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'}\nfunction noteName(n) return names[n % 12 + 1] .. tostring(n // 12 - 1) end\n-- a program change by the manual's number, counted from 1\nfunction pc(channel, n) return {0xC0 | channel, (n - 1) & 0x7F} end\nREMOTE = 15   -- the remote channel, 0-15 (see remote_ch)\n",
+  "onLoad": "REMOTE = (param.get('remote_ch') or 16) - 1",
+  "onParam": {
+   "remote_ch": "REMOTE = value - 1",
+   "dump": "if value == 1 then param.update('dump', 0) end"
+  }
+ },
+ "presets": [
+  {
+   "name": "PRESET 0 DEFAULTS",
+   "whole": true,
+   "values": {
+    "remote_ch": 16,
+    "tempo": 64,
+    "dump": 0,
+    "r1_on": 1,
+    "r1_mode": 0,
+    "r1_first": 1,
+    "r1_last": 16,
+    "r1_event": 32,
+    "r1_vel": 100,
+    "r1_pos": 0,
+    "r1_gate": 64,
+    "r1_note": 64,
+    "r1_prog": 0,
+    "r1_s1": 1,
+    "r1_s2": 1,
+    "r1_s3": 1,
+    "r1_s4": 1,
+    "r1_s5": 1,
+    "r1_s6": 1,
+    "r1_s7": 1,
+    "r1_s8": 1,
+    "r1_s9": 1,
+    "r1_s10": 1,
+    "r1_s11": 1,
+    "r1_s12": 1,
+    "r1_s13": 1,
+    "r1_s14": 1,
+    "r1_s15": 1,
+    "r1_s16": 1,
+    "r2_on": 1,
+    "r2_mode": 0,
+    "r2_first": 1,
+    "r2_last": 16,
+    "r2_event": 32,
+    "r2_vel": 100,
+    "r2_pos": 0,
+    "r2_gate": 64,
+    "r2_note": 64,
+    "r2_prog": 0,
+    "r2_s1": 1,
+    "r2_s2": 1,
+    "r2_s3": 1,
+    "r2_s4": 1,
+    "r2_s5": 1,
+    "r2_s6": 1,
+    "r2_s7": 1,
+    "r2_s8": 1,
+    "r2_s9": 1,
+    "r2_s10": 1,
+    "r2_s11": 1,
+    "r2_s12": 1,
+    "r2_s13": 1,
+    "r2_s14": 1,
+    "r2_s15": 1,
+    "r2_s16": 1,
+    "r3_on": 1,
+    "r3_mode": 0,
+    "r3_first": 1,
+    "r3_last": 16,
+    "r3_event": 32,
+    "r3_vel": 100,
+    "r3_pos": 0,
+    "r3_gate": 64,
+    "r3_note": 64,
+    "r3_prog": 0,
+    "r3_s1": 1,
+    "r3_s2": 1,
+    "r3_s3": 1,
+    "r3_s4": 1,
+    "r3_s5": 1,
+    "r3_s6": 1,
+    "r3_s7": 1,
+    "r3_s8": 1,
+    "r3_s9": 1,
+    "r3_s10": 1,
+    "r3_s11": 1,
+    "r3_s12": 1,
+    "r3_s13": 1,
+    "r3_s14": 1,
+    "r3_s15": 1,
+    "r3_s16": 1
+   }
+  }
+ ]
+}

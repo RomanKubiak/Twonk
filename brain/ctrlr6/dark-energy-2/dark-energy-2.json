@@ -1,0 +1,928 @@
+{
+ "format": "ctrlr6",
+ "version": 1,
+ "device": {
+  "id": "dark-energy-2",
+  "name": "Dark Energy II",
+  "manufacturer": "Doepfer",
+  "model": "Dark Energy II",
+  "channel": 1,
+  "programs": 0
+ },
+ "midi": {
+  "parameters": [
+   {
+    "id": "cv3_vel",
+    "name": "CV3 Velocity",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 0,
+    "script": "return pc(channel, ({1, 2})[value + 1])",
+    "options": [
+     "VOLUME",
+     "VOL x VEL"
+    ]
+   },
+   {
+    "id": "cv4_vel",
+    "name": "CV4 Velocity",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 0,
+    "script": "return pc(channel, ({3, 4})[value + 1])",
+    "options": [
+     "CONTROL",
+     "CTL x VEL"
+    ]
+   },
+   {
+    "id": "retrigger",
+    "name": "Retrigger",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 1,
+    "script": "return pc(channel, ({5, 6})[value + 1])",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "assign",
+    "name": "Key Assign / Arpeggiator",
+    "type": "sysex",
+    "min": 0,
+    "max": 6,
+    "default": 0,
+    "script": "return pc(channel, ({15, 16, 17, 18, 19, 20, 21})[value + 1])",
+    "options": [
+     "HIGHEST",
+     "LAST",
+     "REFERENCE",
+     "STACK",
+     "ARP NOTE",
+     "ARP HOLD",
+     "ARP OVERWRITE"
+    ]
+   },
+   {
+    "id": "arp_sync",
+    "name": "Arpeggiator Sync",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 0,
+    "script": "return pc(channel, ({22, 23})[value + 1])",
+    "options": [
+     "INTERNAL",
+     "MIDI CLOCK"
+    ]
+   },
+   {
+    "id": "ref_note",
+    "name": "Reference Note",
+    "type": "sysex",
+    "min": 0,
+    "max": 67,
+    "default": 36,
+    "script": "return {{0x90 | channel, value, 100}, {0x80 | channel, value, 0}}",
+    "display": "return noteName(value)"
+   },
+   {
+    "id": "cv4_cc",
+    "name": "CV4 Controller",
+    "type": "sysex",
+    "min": 1,
+    "max": 127,
+    "default": 1,
+    "script": "CV4CC = value\nif value == 32 then return {{}} end\nreturn {0xB0 | channel, value, 0}",
+    "display": "return value == 32 and '32 (NO)' or ('CC ' .. value)"
+   },
+   {
+    "id": "bend",
+    "name": "Pitch Bend",
+    "type": "pitchbend",
+    "min": 0,
+    "max": 16383,
+    "default": 8192,
+    "center": 8192
+   },
+   {
+    "id": "cv3",
+    "name": "CV3 Volume",
+    "type": "cc",
+    "min": 0,
+    "max": 127,
+    "default": 100,
+    "number": 7
+   },
+   {
+    "id": "cv4",
+    "name": "CV4 Controller",
+    "type": "sysex",
+    "min": 0,
+    "max": 127,
+    "default": 0,
+    "script": "return {0xB0 | channel, CV4CC, value}"
+   },
+   {
+    "id": "sustain",
+    "name": "Sustain",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 0,
+    "script": "return {0xB0 | channel, 64, value * 127}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "legato",
+    "name": "Legato",
+    "type": "sysex",
+    "min": 0,
+    "max": 1,
+    "default": 0,
+    "script": "return {0xB0 | channel, 68, value * 127}",
+    "options": [
+     "OFF",
+     "ON"
+    ]
+   },
+   {
+    "id": "arp_tempo",
+    "name": "Arp Tempo",
+    "type": "cc",
+    "min": 0,
+    "max": 127,
+    "default": 64,
+    "number": 1,
+    "display": "return value == 0 and 'STOP' or tostring(value)"
+   },
+   {
+    "id": "arp_gate",
+    "name": "Arp Gate Length",
+    "type": "cc",
+    "min": 0,
+    "max": 127,
+    "default": 6,
+    "number": 0
+   },
+   {
+    "id": "arp_octave",
+    "name": "Arp Octaves",
+    "type": "cc",
+    "min": 0,
+    "max": 6,
+    "default": 1,
+    "number": 2
+   },
+   {
+    "id": "vco_tune",
+    "name": "VCO Tune",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 50,
+    "script": "return {{}}",
+    "display": "return string.format('%.1f', value / 10)"
+   },
+   {
+    "id": "vco_octave",
+    "name": "VCO Octave",
+    "type": "sysex",
+    "min": 0,
+    "max": 2,
+    "default": 1,
+    "script": "return {{}}",
+    "options": [
+     "DOWN",
+     "0",
+     "UP"
+    ]
+   },
+   {
+    "id": "vco_fm",
+    "name": "VCO FM",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 50,
+    "script": "return {{}}",
+    "display": "return string.format('%.1f', value / 10)"
+   },
+   {
+    "id": "vco_fm_src",
+    "name": "VCO FM Source",
+    "type": "sysex",
+    "min": 0,
+    "max": 2,
+    "default": 1,
+    "script": "return {{}}",
+    "options": [
+     "LFO1",
+     "OFF",
+     "ADSR"
+    ]
+   },
+   {
+    "id": "vco_pw",
+    "name": "VCO PW",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 50,
+    "script": "return {{}}",
+    "display": "return string.format('%.1f', value / 10)"
+   },
+   {
+    "id": "vco_pwm",
+    "name": "VCO PWM",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 50,
+    "script": "return {{}}",
+    "display": "return string.format('%.1f', value / 10)"
+   },
+   {
+    "id": "vco_pwm_src",
+    "name": "VCO PWM Source",
+    "type": "sysex",
+    "min": 0,
+    "max": 2,
+    "default": 1,
+    "script": "return {{}}",
+    "options": [
+     "LFO2",
+     "OFF",
+     "ADSR"
+    ]
+   },
+   {
+    "id": "vco_shape",
+    "name": "VCO Shape",
+    "type": "sysex",
+    "min": 0,
+    "max": 2,
+    "default": 1,
+    "script": "return {{}}",
+    "options": [
+     "SAW",
+     "OFF",
+     "INV SAW"
+    ]
+   },
+   {
+    "id": "vcf_freq",
+    "name": "VCF Frequency",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 50,
+    "script": "return {{}}",
+    "display": "return string.format('%.1f', value / 10)"
+   },
+   {
+    "id": "vcf_xfm",
+    "name": "VCF XFM",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 50,
+    "script": "return {{}}",
+    "display": "return string.format('%.1f', value / 10)"
+   },
+   {
+    "id": "vcf_xfm_src",
+    "name": "VCF XFM Source",
+    "type": "sysex",
+    "min": 0,
+    "max": 2,
+    "default": 1,
+    "script": "return {{}}",
+    "options": [
+     "LFO2",
+     "OFF",
+     "ADSR"
+    ]
+   },
+   {
+    "id": "vcf_mode",
+    "name": "VCF Mode",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 50,
+    "script": "return {{}}",
+    "display": "return string.format('%.1f', value / 10)"
+   },
+   {
+    "id": "vcf_res",
+    "name": "VCF Resonance",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 50,
+    "script": "return {{}}",
+    "display": "return string.format('%.1f', value / 10)"
+   },
+   {
+    "id": "vcf_track",
+    "name": "VCF Track",
+    "type": "sysex",
+    "min": 0,
+    "max": 2,
+    "default": 1,
+    "script": "return {{}}",
+    "options": [
+     "HALF",
+     "OFF",
+     "FULL"
+    ]
+   },
+   {
+    "id": "vca_amp",
+    "name": "VCA Amp",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 50,
+    "script": "return {{}}",
+    "display": "return string.format('%.1f', value / 10)"
+   },
+   {
+    "id": "vca_am",
+    "name": "VCA AM",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 50,
+    "script": "return {{}}",
+    "display": "return string.format('%.1f', value / 10)"
+   },
+   {
+    "id": "vca_am_src",
+    "name": "VCA AM Source",
+    "type": "sysex",
+    "min": 0,
+    "max": 2,
+    "default": 1,
+    "script": "return {{}}",
+    "options": [
+     "LFO1",
+     "OFF",
+     "ADSR"
+    ]
+   },
+   {
+    "id": "adsr_a",
+    "name": "Attack",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 50,
+    "script": "return {{}}",
+    "display": "return string.format('%.1f', value / 10)"
+   },
+   {
+    "id": "adsr_d",
+    "name": "Decay",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 50,
+    "script": "return {{}}",
+    "display": "return string.format('%.1f', value / 10)"
+   },
+   {
+    "id": "adsr_s",
+    "name": "Sustain",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 50,
+    "script": "return {{}}",
+    "display": "return string.format('%.1f', value / 10)"
+   },
+   {
+    "id": "adsr_r",
+    "name": "Release",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 50,
+    "script": "return {{}}",
+    "display": "return string.format('%.1f', value / 10)"
+   },
+   {
+    "id": "adsr_range",
+    "name": "ADSR Range",
+    "type": "sysex",
+    "min": 0,
+    "max": 2,
+    "default": 1,
+    "script": "return {{}}",
+    "options": [
+     "LONG",
+     "SHORT",
+     "MEDIUM"
+    ]
+   },
+   {
+    "id": "lfo1_freq",
+    "name": "LFO1 Frequency",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 50,
+    "script": "return {{}}",
+    "display": "return string.format('%.1f', value / 10)"
+   },
+   {
+    "id": "lfo1_range",
+    "name": "LFO1 Range",
+    "type": "sysex",
+    "min": 0,
+    "max": 2,
+    "default": 1,
+    "script": "return {{}}",
+    "options": [
+     "LOW",
+     "AUDIO",
+     "MEDIUM"
+    ]
+   },
+   {
+    "id": "lfo1_shape",
+    "name": "LFO1 Shape",
+    "type": "sysex",
+    "min": 0,
+    "max": 2,
+    "default": 1,
+    "script": "return {{}}",
+    "options": [
+     "TRI",
+     "OFF",
+     "SQUARE"
+    ]
+   },
+   {
+    "id": "lfo2_freq",
+    "name": "LFO2 Frequency",
+    "type": "sysex",
+    "min": 0,
+    "max": 100,
+    "default": 50,
+    "script": "return {{}}",
+    "display": "return string.format('%.1f', value / 10)"
+   },
+   {
+    "id": "lfo2_range",
+    "name": "LFO2 Range",
+    "type": "sysex",
+    "min": 0,
+    "max": 2,
+    "default": 1,
+    "script": "return {{}}",
+    "options": [
+     "LOW",
+     "AUDIO",
+     "MEDIUM"
+    ]
+   },
+   {
+    "id": "lfo2_shape",
+    "name": "LFO2 Shape",
+    "type": "sysex",
+    "min": 0,
+    "max": 2,
+    "default": 1,
+    "script": "return {{}}",
+    "options": [
+     "TRI",
+     "OFF",
+     "SQUARE"
+    ]
+   }
+  ]
+ },
+ "ui": {
+  "targets": [
+   {
+    "name": "desktop",
+    "width": 1920,
+    "height": 1080,
+    "capabilities": [
+     "mouse",
+     "keyboard",
+     "hover"
+    ]
+   },
+   {
+    "name": "touch",
+    "width": 1280,
+    "height": 800,
+    "capabilities": [
+     "touch",
+     "multitouch"
+    ]
+   }
+  ],
+  "resources": {
+   "icon": "icon.svg"
+  },
+  "keyboard": true,
+  "pages": [
+   {
+    "name": "PANEL",
+    "panels": [
+     {
+      "title": "SETUP - HOLD LEARN (REAR) 1 S, THEN CHANGE ONE",
+      "width": 1.0,
+      "ink": "#f0f0f0",
+      "background": "#151515",
+      "accent": "#f0a020",
+      "groups": [
+       {
+        "title": "CHANNEL = THIS PANEL'S, NOTE FOR 0 V",
+        "controls": [
+         {
+          "param": "ref_note",
+          "label": "REF NOTE",
+          "style": "red"
+         }
+        ]
+       },
+       {
+        "title": "KEYS / ARPEGGIATOR",
+        "controls": [
+         {
+          "param": "assign",
+          "label": "MODE",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "arp_sync",
+          "label": "ARP SYNC",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "retrigger",
+          "label": "RETRIG",
+          "style": "silver",
+          "widget": "switch"
+         }
+        ]
+       },
+       {
+        "title": "CV3, CV4",
+        "controls": [
+         {
+          "param": "cv3_vel",
+          "label": "CV3",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "cv4_cc",
+          "label": "CV4 CC",
+          "style": "red"
+         },
+         {
+          "param": "cv4_vel",
+          "label": "CV4",
+          "style": "silver",
+          "widget": "switch"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "title": "PLAY",
+      "width": 0.9,
+      "ink": "#f0f0f0",
+      "background": "#151515",
+      "accent": "#f0a020",
+      "groups": [
+       {
+        "title": "ARPEGGIATOR (CC 1, 0, 2)",
+        "controls": [
+         {
+          "param": "arp_tempo",
+          "label": "TEMPO",
+          "style": "red"
+         },
+         {
+          "param": "arp_gate",
+          "label": "GATE",
+          "style": "silver"
+         },
+         {
+          "param": "arp_octave",
+          "label": "OCTAVES",
+          "style": "silver"
+         }
+        ]
+       },
+       {
+        "title": "CV2 BEND, CV3 VOL, CV4",
+        "controls": [
+         {
+          "param": "bend",
+          "label": "CV2 BEND",
+          "style": "white"
+         },
+         {
+          "param": "cv3",
+          "label": "CV3",
+          "style": "green"
+         },
+         {
+          "param": "cv4",
+          "label": "CV4",
+          "style": "blue"
+         }
+        ]
+       },
+       {
+        "title": "GATE",
+        "controls": [
+         {
+          "param": "sustain",
+          "label": "SUSTAIN",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "legato",
+          "label": "LEGATO",
+          "style": "silver",
+          "widget": "switch"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "title": "FRONT PANEL - BY HAND: A SHEET, STORED WITH THE PRESET",
+      "width": 2.2,
+      "ink": "#f0f0f0",
+      "background": "#232323",
+      "accent": "#f0a020",
+      "groups": [
+       {
+        "title": "VCO",
+        "controls": [
+         {
+          "param": "vco_tune",
+          "label": "TUNE",
+          "style": "white"
+         },
+         {
+          "param": "vco_octave",
+          "label": "OCTAVE",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "vco_fm",
+          "label": "FM",
+          "style": "silver"
+         },
+         {
+          "param": "vco_fm_src",
+          "label": "FM SRC",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "vco_pw",
+          "label": "PW",
+          "style": "silver"
+         },
+         {
+          "param": "vco_pwm",
+          "label": "PWM",
+          "style": "silver"
+         },
+         {
+          "param": "vco_pwm_src",
+          "label": "PWM SRC",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "vco_shape",
+          "label": "SHAPE",
+          "style": "silver",
+          "widget": "switch"
+         }
+        ]
+       },
+       {
+        "title": "VCF",
+        "controls": [
+         {
+          "param": "vcf_freq",
+          "label": "FREQ",
+          "style": "red"
+         },
+         {
+          "param": "vcf_xfm",
+          "label": "XFM",
+          "style": "silver"
+         },
+         {
+          "param": "vcf_xfm_src",
+          "label": "XFM SRC",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "vcf_mode",
+          "label": "MODE",
+          "style": "silver"
+         },
+         {
+          "param": "vcf_res",
+          "label": "RES",
+          "style": "red"
+         },
+         {
+          "param": "vcf_track",
+          "label": "TRACK",
+          "style": "silver",
+          "widget": "switch"
+         }
+        ]
+       },
+       {
+        "title": "VCA",
+        "controls": [
+         {
+          "param": "vca_amp",
+          "label": "AMP",
+          "style": "silver"
+         },
+         {
+          "param": "vca_am",
+          "label": "AM",
+          "style": "silver"
+         },
+         {
+          "param": "vca_am_src",
+          "label": "AM SRC",
+          "style": "silver",
+          "widget": "switch"
+         }
+        ]
+       },
+       {
+        "title": "ADSR",
+        "controls": [
+         {
+          "param": "adsr_a",
+          "label": "A",
+          "style": "blue"
+         },
+         {
+          "param": "adsr_d",
+          "label": "D",
+          "style": "blue"
+         },
+         {
+          "param": "adsr_s",
+          "label": "S",
+          "style": "blue"
+         },
+         {
+          "param": "adsr_r",
+          "label": "R",
+          "style": "blue"
+         },
+         {
+          "param": "adsr_range",
+          "label": "RANGE",
+          "style": "silver",
+          "widget": "switch"
+         }
+        ]
+       },
+       {
+        "title": "LFO 1",
+        "controls": [
+         {
+          "param": "lfo1_freq",
+          "label": "FREQ",
+          "style": "green"
+         },
+         {
+          "param": "lfo1_range",
+          "label": "RANGE",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "lfo1_shape",
+          "label": "SHAPE",
+          "style": "silver",
+          "widget": "switch"
+         }
+        ]
+       },
+       {
+        "title": "LFO 2",
+        "controls": [
+         {
+          "param": "lfo2_freq",
+          "label": "FREQ",
+          "style": "green"
+         },
+         {
+          "param": "lfo2_range",
+          "label": "RANGE",
+          "style": "silver",
+          "widget": "switch"
+         },
+         {
+          "param": "lfo2_shape",
+          "label": "SHAPE",
+          "style": "silver",
+          "widget": "switch"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "hooks": {
+  "lib": "local names = {'C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'}\nfunction noteName(n) return names[n % 12 + 1] .. tostring(n // 12 - 1) end\n-- a program change by the manual's number, counted from 1\nfunction pc(channel, n) return {0xC0 | channel, (n - 1) & 0x7F} end\nCV4CC = 1   -- CV4's controller, as last set (see cv4_cc)\n",
+  "onLoad": "CV4CC = param.get('cv4_cc') or 1",
+  "onParam": {
+   "cv4_cc": "CV4CC = value"
+  }
+ },
+ "presets": [
+  {
+   "name": "FACTORY",
+   "whole": true,
+   "values": {
+    "cv3_vel": 0,
+    "cv4_vel": 0,
+    "retrigger": 1,
+    "assign": 0,
+    "arp_sync": 0,
+    "ref_note": 36,
+    "cv4_cc": 1,
+    "bend": 8192,
+    "cv3": 100,
+    "cv4": 0,
+    "sustain": 0,
+    "legato": 0,
+    "arp_tempo": 64,
+    "arp_gate": 6,
+    "arp_octave": 1,
+    "vco_tune": 50,
+    "vco_octave": 1,
+    "vco_fm": 50,
+    "vco_fm_src": 1,
+    "vco_pw": 50,
+    "vco_pwm": 50,
+    "vco_pwm_src": 1,
+    "vco_shape": 1,
+    "vcf_freq": 50,
+    "vcf_xfm": 50,
+    "vcf_xfm_src": 1,
+    "vcf_mode": 50,
+    "vcf_res": 50,
+    "vcf_track": 1,
+    "vca_amp": 50,
+    "vca_am": 50,
+    "vca_am_src": 1,
+    "adsr_a": 50,
+    "adsr_d": 50,
+    "adsr_s": 50,
+    "adsr_r": 50,
+    "adsr_range": 1,
+    "lfo1_freq": 50,
+    "lfo1_range": 1,
+    "lfo1_shape": 1,
+    "lfo2_freq": 50,
+    "lfo2_range": 1,
+    "lfo2_shape": 1
+   }
+  }
+ ]
+}
