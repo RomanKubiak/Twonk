@@ -260,15 +260,6 @@ bool App::init()
         if (Parameter* t = params.find("transport.tempo")) t->set(static_cast<float>(bpm));
         else transport.setTempo(bpm);
     };
-    noteSources.addDefaults();
-    rec::Recorder::get().start = [this] { transport.play(); };
-    if (!options.view.empty() && !menuBar.select(options.view.c_str()))
-        std::fprintf(stderr, "unknown view %s\n", options.view.c_str());
-    if (options.expandTrack >= 0)
-        viewOfTrack(options.expandTrack).setExpanded(options.expandTrack, true, false);
-    x0xView.setDrumPage(options.synthPage);
-    for (SynthView* v : {&rollView})   // the one holding that page takes it
-        v->setPage(options.synthTab);
     session.setTb303Bank(&tb303Bank);
     session.setMc202(&engine.mc202());
     session.setNoteSources(&noteSources);
@@ -421,15 +412,25 @@ bool App::init()
         schaltwerkState = options.screenshotPath.empty() && pref ? std::string(pref) + "schaltwerk.json" : std::string();
         SDL_free(pref);
     }
+    SDL_free(packsBase);
+    midiHub.refreshDevices();   // the devices' names, for the MIDI OUT parameters' lists
+    registerParameters();
+    // the NOTES sequencers register parameters of their own: after the tracks, whose places are counted
+    noteSources.addDefaults();
+    rec::Recorder::get().start = [this] { transport.play(); };
+    if (!options.view.empty() && !menuBar.select(options.view.c_str()))
+        std::fprintf(stderr, "unknown view %s\n", options.view.c_str());
+    if (options.expandTrack >= 0)
+        viewOfTrack(options.expandTrack).setExpanded(options.expandTrack, true, false);
+    x0xView.setDrumPage(options.synthPage);
+    for (SynthView* v : {&rollView})   // the one holding that page takes it
+        v->setPage(options.synthTab);
     if (!schaltwerkState.empty()) {   // SCHALTWERK 1's memory, kept from the last time as the hardware's is
         std::ifstream in(schaltwerkState);
         std::stringstream text;
         text << in.rdbuf();
         if (NoteSource* sw = noteSources.find(NoteSource::schaltwerk, 1); sw && !text.str().empty()) sw->load("memory " + text.str());
     }
-    SDL_free(packsBase);
-    midiHub.refreshDevices();   // the devices' names, for the MIDI OUT parameters' lists
-    registerParameters();
     if (const char* steps = std::getenv("TWONK_DRUM_TABS"))   // kit tabs and asks, for screenshots
         x0xView.script(steps);
     pushCoreMods();   // the MOD page's settings as they start
@@ -1579,6 +1580,14 @@ void App::registerParameters()
         params.add(p + ".sample.sustain", "Sustain", ParamKind::real, 0, 1, 0.02f, 1.0f, ParamRole::trackEnvS, i);
         params.add(p + ".sample.release", "Release", ParamKind::real, 0, 1, 0.02f, 0.1f, ParamRole::trackEnvR, i);
     }
+    // the views find a track's parameters by counting (TrackParams.hpp): anything registered before
+    // these would have them read and write another track's
+    for (int i = 0; i < tracks; ++i)
+        if (params.at(trackParamIndex(i, pLength)).id() != "track." + std::to_string(i) + ".length") {
+            std::fprintf(stderr, "twonk: the track parameters are not where TrackParams.hpp counts them (track %d: %s)\n", i,
+                         std::string(params.at(trackParamIndex(i, pLength)).id()).c_str());
+            std::abort();
+        }
     registerMixerParameters(tracks);
     // the visualizer's own parameters (shader, slot bases, route amounts) go last, so the track
     // layout above stays index-stable; the mod sources then list every non-video parameter

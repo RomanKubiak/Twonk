@@ -1049,10 +1049,15 @@ void SequencerView::drawPicker(int index, ImVec2 pos, ImVec2 size)
             if (widgets::button("item", name.c_str(), ImVec2(cellW, cellH), i == current)) {
                 const std::string list = listKey(index);
                 listChoose(index, i);
-                if (listKey(index) != list) pickerGroup = -1;   // it led to another list
+                const bool another = listKey(index) != list;
+                if (another) pickerGroup = -1;   // it led to another list
                 if (groovePicker || !pickerStaysOpen(index)) {
                     pickerOpen = false;
                     pickerGroup = -1;
+                }
+                if (another || !pickerOpen) {   // the rest of these are not of the list now shown
+                    ImGui::PopID();
+                    break;
                 }
             }
             ImGui::PopID();

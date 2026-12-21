@@ -82,6 +82,7 @@ int SamplerView::pickerCurrent(int index) const
 
 std::string SamplerView::pickerName(int index, int item) const
 {
+    if (item < 0 || item >= pickerCount(index)) return {};
     if (!pickerSound)
         return packs.machines()[static_cast<std::size_t>(item)].displayName;
     const int machine = packs.clampMachine(params.at(trackParamIndex(index, pMachine)).intValue());
