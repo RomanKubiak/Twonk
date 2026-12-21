@@ -20,9 +20,13 @@
 /// - LATCH (@ref hold): a key touched goes into the notes, touched again comes out; they play on
 ///   (as a chord, or arpeggiated) until LATCH or ARP is turned off. Without it, the keys held on
 ///   the screen - every finger: the screen takes ten touches.
-/// - ARP: the held (or held over) notes one after the other - UP, DOWN, UP-DN, RANDOM or in the
-///   order played - over 1 to 4 octaves; SYNC steps on the transport's divisions (on the tempo
-///   when it is stopped), FREE at its own rate.
+/// - ARP: the held (or held over) notes one after the other, in one of @ref Mode's ways, over 1 to 4
+///   octaves; SYNC steps on the transport's divisions (on the tempo when it is stopped), FREE at
+///   its own rate, 0.1 to 30 steps a second.
+/// - A scale: the arpeggio runs through it instead of the notes alone. The lowest key (in PLAYED the
+///   first) is the tonic, and every key held starts a run of the same scale from its own place in
+///   it. A scale that comes down another way than it goes up (a raga's avaroha) does so in the
+///   modes that go down.
 /// UI thread only.
 class KeyArp {
 public:
@@ -32,13 +36,19 @@ public:
         virtual void on(const KeyArp& arp, int note, int velocity, std::uint64_t frame) = 0;   ///< frame 0: now
         virtual void off(const KeyArp& arp, int note, std::uint64_t frame) = 0;
     };
-    enum Mode : int { up, down, upDown, random, played, modeCount };
-    static constexpr int divisionCount = 6;
-    static const char* divisionName(int d);   ///< "1/4" .. "1/32"
-    static int divisionTicks(int d);          ///< ticks of TransportLine::ppqn
+    enum Mode : int { up, down, upDown, downUp, converge, diverge, thirds, pedal, walk, random, played, modeCount };
+    static constexpr int divisionCount = 24;
+    static const char* divisionName(int d);   ///< "4/1" .. "1/64T": D dotted, T triplet, Q five and S seven in the time of four
+    static double divisionTicks(int d);       ///< ticks of TransportLine::ppqn, not always whole
     static const char* modeName(int m);
-    static constexpr float rates[] = {1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 25, 30};   ///< FREE, steps a second
-    static constexpr int rateCount = static_cast<int>(sizeof rates / sizeof rates[0]);
+    struct Scale {
+        const char* group;                    ///< "INDIAN", "" for the Western ones
+        const char* name;
+        std::uint16_t up, down;               ///< bit n: n semitones over the tonic; going up, coming down
+    };
+    static int scaleCount();                  ///< 0 is OFF: the notes held, as they are
+    static const Scale& scaleAt(int s);
+    static constexpr float slowest = 0.1f, fastest = 30.0f;   ///< FREE, steps a second, in tenths
 
     explicit KeyArp(int target = -1);
     ~KeyArp();
@@ -52,7 +62,9 @@ public:
 
     // the settings (the strip changes them)
     bool on = false, hold = false, sync = true;   ///< ARP, LATCH, SYNC (else FREE)
-    int division = 3, rate = 6, mode = up, octaves = 1;
+    int division = 14 /* 1/16 */, mode = up, scale = 0, octaves = 1;
+    float hz = 8.0f;                              ///< FREE's rate; @ref setHz keeps it on the tenths
+    void setHz(float v);
     float gate = 0.5f;
     int velocity = 100;
 
@@ -74,18 +86,21 @@ private:
     std::vector<int> order;           ///< the notes held (or held over), in the order played
     std::bitset<128> lastDown, sounding;
     std::int64_t nextFrame = -1;      ///< the next step's frame, -1: not running
-    std::int64_t nextTick = 0;
+    std::int64_t lastFrame = -1;      ///< the last one's, -1: none yet
+    std::int64_t nextStep = 0;        ///< on the transport: the next step, counted in divisions from its start
+    double stepTicks = 0.0;           ///< the division that is counted in
     bool onTicks = false;
-    int position = 0, direction = 1;
+    int position = 0;
     std::uint32_t seed = 0x2545F491u;
-    struct Pending { int note; std::int64_t frame; };
-    std::vector<Pending> offs;        ///< note-offs queued, until their frame has passed
-    std::vector<int> sequence() const;
+    struct Pending { int note; std::int64_t frame; bool sent; };
+    std::vector<Pending> offs;        ///< note-offs to come: sent when due (a slow step's is seconds away), kept till they have passed
+    std::vector<int> sequence() const;   ///< @brief One time round of the mode, the note of each step.
     int nextNote(const std::vector<int>& seq);
+    void endAll(Out& out);            ///< @brief The offs not sent yet, now.
 };
 
 namespace widgets {
-/// @brief The strip over a keyboard: ARP, LATCH, SYNC / FREE, the rate, the mode, the octaves.
+/// @brief The strip over a keyboard: ARP, LATCH, SYNC / FREE, the rate, the mode, the scale, the octaves.
 void arpStrip(const char* id, ImVec2 pos, ImVec2 size, KeyArp& arp);
 /// @brief The strip (its height taken from the top of @p size) and the keyboard under it. When the
 ///        arp @ref KeyArp::takes the keys it is given them; @p lit gets the arp's notes too.

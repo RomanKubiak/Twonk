@@ -129,6 +129,7 @@ add_executable(twonk
     src/TabGroupView.cpp
     src/NotesView.cpp
     src/KeyArp.cpp
+    src/ArpStrip.cpp
     src/DarkTime.cpp
     src/DarkTimeView.cpp
     src/MidiHub.cpp

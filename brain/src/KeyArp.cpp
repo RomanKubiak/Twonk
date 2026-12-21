@@ -1,12 +1,10 @@
 #include "KeyArp.hpp"
 
-#include "Theme.hpp"
-#include "Widgets/Button.hpp"
-#include "Widgets/Text.hpp"
-
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
+#include <initializer_list>
 #include <memory>
 
 namespace {
@@ -17,24 +15,93 @@ std::vector<KeyArp*>& registry()
 }
 }  // namespace
 
-const char* KeyArp::divisionName(int d)
-{
-    static constexpr const char* names[divisionCount] = {"1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32"};
-    return names[std::clamp(d, 0, divisionCount - 1)];
-}
+namespace {
+struct Division { const char* name; double beats; };
+constexpr Division divisions[KeyArp::divisionCount] = {
+    {"4/1", 16.0}, {"2/1", 8.0}, {"1/1D", 6.0}, {"1/1", 4.0}, {"1/2D", 3.0}, {"1/2", 2.0},
+    {"1/4D", 1.5}, {"1/2T", 4.0 / 3.0}, {"1/4", 1.0}, {"1/8D", 0.75}, {"1/4T", 2.0 / 3.0}, {"1/8", 0.5},
+    {"1/16D", 0.375}, {"1/8T", 1.0 / 3.0}, {"1/16", 0.25}, {"1/16Q", 0.2}, {"1/32D", 0.1875}, {"1/16T", 1.0 / 6.0},
+    {"1/16S", 1.0 / 7.0}, {"1/32", 0.125}, {"1/64D", 0.09375}, {"1/32T", 1.0 / 12.0}, {"1/64", 0.0625}, {"1/64T", 1.0 / 24.0}};
 
-int KeyArp::divisionTicks(int d)
+constexpr std::uint16_t notes(std::initializer_list<int> semitones)
 {
-    constexpr int p = TransportLine::ppqn;
-    static constexpr int ticks[divisionCount] = {p, p / 2, p / 3, p / 4, p / 6, p / 8};
-    return ticks[std::clamp(d, 0, divisionCount - 1)];
+    std::uint16_t bits = 0;
+    for (const int n : semitones) bits = static_cast<std::uint16_t>(bits | 1u << n);
+    return bits;
 }
+constexpr KeyArp::Scale same(const char* group, const char* name, std::initializer_list<int> n) { return {group, name, notes(n), notes(n)}; }
+
+// The Indian, Arabian and other scales as far as the twelve semitones go: maqams that live on
+// quarter tones (Rast, Bayati, Sikah, Saba) are not here, they would be other scales.
+constexpr KeyArp::Scale scales[] = {
+    {"", "SCALE OFF", 0, 0},
+    same("", "MAJOR", {0, 2, 4, 5, 7, 9, 11}),
+    same("", "MINOR", {0, 2, 3, 5, 7, 8, 10}),
+    same("", "HARMONIC MINOR", {0, 2, 3, 5, 7, 8, 11}),
+    {"", "MELODIC MINOR", notes({0, 2, 3, 5, 7, 9, 11}), notes({0, 2, 3, 5, 7, 8, 10})},
+    same("", "DORIAN", {0, 2, 3, 5, 7, 9, 10}),
+    same("", "PHRYGIAN", {0, 1, 3, 5, 7, 8, 10}),
+    same("", "LYDIAN", {0, 2, 4, 6, 7, 9, 11}),
+    same("", "MIXOLYDIAN", {0, 2, 4, 5, 7, 9, 10}),
+    same("", "LOCRIAN", {0, 1, 3, 5, 6, 8, 10}),
+    same("", "MAJOR PENTATONIC", {0, 2, 4, 7, 9}),
+    same("", "MINOR PENTATONIC", {0, 3, 5, 7, 10}),
+    same("", "BLUES", {0, 3, 5, 6, 7, 10}),
+    same("", "WHOLE TONE", {0, 2, 4, 6, 8, 10}),
+    same("", "DIMINISHED", {0, 2, 3, 5, 6, 8, 9, 11}),
+    same("", "CHROMATIC", {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}),
+    same("INDIAN", "BHAIRAV", {0, 1, 4, 5, 7, 8, 11}),
+    same("INDIAN", "BHAIRAVI", {0, 1, 3, 5, 7, 8, 10}),
+    same("INDIAN", "YAMAN", {0, 2, 4, 6, 7, 9, 11}),
+    same("INDIAN", "MARWA", {0, 1, 4, 6, 9, 11}),
+    same("INDIAN", "PURVI", {0, 1, 4, 6, 7, 8, 11}),
+    same("INDIAN", "TODI", {0, 1, 3, 6, 7, 8, 11}),
+    same("INDIAN", "ASAVARI", {0, 2, 3, 5, 7, 8, 10}),
+    same("INDIAN", "KAFI", {0, 2, 3, 5, 7, 9, 10}),
+    same("INDIAN", "CHARUKESHI", {0, 2, 4, 5, 7, 8, 10}),
+    same("INDIAN", "MALKAUNS", {0, 3, 5, 8, 10}),
+    same("INDIAN", "BHUPALI", {0, 2, 4, 7, 9}),
+    same("INDIAN", "SHIVRANJANI", {0, 2, 3, 7, 9}),
+    same("INDIAN", "HAMSADHWANI", {0, 2, 4, 7, 11}),
+    same("INDIAN", "MEGH", {0, 2, 5, 7, 10}),
+    {"INDIAN", "BHIMPALASI", notes({0, 3, 5, 7, 10}), notes({0, 2, 3, 5, 7, 9, 10})},
+    {"INDIAN", "DESH", notes({0, 2, 5, 7, 11}), notes({0, 2, 4, 5, 7, 9, 10})},
+    same("ARABIAN", "HIJAZ", {0, 1, 4, 5, 7, 8, 10}),
+    same("ARABIAN", "HIJAZ KAR", {0, 1, 4, 5, 7, 8, 11}),
+    {"ARABIAN", "NAHAWAND", notes({0, 2, 3, 5, 7, 8, 11}), notes({0, 2, 3, 5, 7, 8, 10})},
+    same("ARABIAN", "KURD", {0, 1, 3, 5, 7, 8, 10}),
+    same("ARABIAN", "AJAM", {0, 2, 4, 5, 7, 9, 11}),
+    same("ARABIAN", "NIKRIZ", {0, 2, 3, 6, 7, 9, 10}),
+    same("ARABIAN", "NAWA ATHAR", {0, 2, 3, 6, 7, 8, 11}),
+    same("ARABIAN", "ATHAR KURD", {0, 1, 3, 6, 7, 8, 11}),
+    same("PERSIAN", "PERSIAN", {0, 1, 4, 5, 6, 8, 11}),
+    same("SPANISH", "EIGHT TONE", {0, 1, 3, 4, 5, 6, 8, 10}),
+    same("HUNGARIAN", "MAJOR", {0, 3, 4, 6, 7, 9, 10}),
+    same("ETHIOPIAN", "TIZITA MINOR", {0, 2, 3, 7, 8}),
+    same("ETHIOPIAN", "BATI", {0, 4, 5, 7, 11}),
+    same("ETHIOPIAN", "AMBASSEL", {0, 1, 5, 7, 8}),
+    same("ETHIOPIAN", "ANCHIHOYE", {0, 1, 5, 6, 9}),
+    same("JAPANESE", "HIRAJOSHI", {0, 2, 3, 7, 8}),
+    same("JAPANESE", "IN SEN", {0, 1, 5, 7, 10}),
+    same("JAPANESE", "IWATO", {0, 1, 5, 6, 10}),
+    same("JAPANESE", "YO", {0, 2, 5, 7, 9}),
+    same("JAPANESE", "RYUKYU", {0, 4, 5, 7, 11}),
+    same("BALINESE", "PELOG", {0, 1, 3, 7, 8}),
+};
+}  // namespace
+
+const char* KeyArp::divisionName(int d) { return divisions[std::clamp(d, 0, divisionCount - 1)].name; }
+double KeyArp::divisionTicks(int d) { return divisions[std::clamp(d, 0, divisionCount - 1)].beats * TransportLine::ppqn; }
+int KeyArp::scaleCount() { return static_cast<int>(sizeof scales / sizeof scales[0]); }
+const KeyArp::Scale& KeyArp::scaleAt(int s) { return scales[std::clamp(s, 0, scaleCount() - 1)]; }
 
 const char* KeyArp::modeName(int m)
 {
-    static constexpr const char* names[modeCount] = {"UP", "DOWN", "UP-DN", "RANDOM", "PLAYED"};
+    static constexpr const char* names[modeCount] = {"UP", "DOWN", "UP-DN", "DN-UP", "CONVERGE", "DIVERGE", "THIRDS", "PEDAL", "WALK", "RANDOM", "PLAYED"};
     return names[std::clamp(m, 0, modeCount - 1)];
 }
+
+void KeyArp::setHz(float v) { hz = std::clamp(std::round(v * 10.0f) / 10.0f, slowest, fastest); }
 
 KeyArp::KeyArp(int t) : target(t) { registry().push_back(this); }
 
@@ -91,44 +158,118 @@ std::bitset<128> KeyArp::lit() const
 std::vector<int> KeyArp::sequence() const
 {
     std::vector<int> base = order;
+    if (base.empty()) return base;
     if (mode != played) std::sort(base.begin(), base.end());
+    const int span = 12 * std::clamp(octaves, 1, 4);
+    const Scale& s = scaleAt(scale);
+    // rising: what is gone up; falling: what is come down; ladder: rising with its top, for the
+    // modes that need both ends
+    std::vector<int> rising, falling, ladder;
+    if (!s.up) {
+        for (int o = 0; o < span; o += 12)
+            for (const int n : base) rising.push_back(n + o);
+        ladder = rising;
+        falling.assign(rising.rbegin(), rising.rend());
+    } else {
+        const int tonic = base.front();
+        const auto in = [&](std::uint16_t set, int n) { return set >> (((n - tonic) % 12 + 12) % 12) & 1; };
+        for (const int key : base) {
+            int from = key;
+            while (!in(s.up, from)) --from;   // a key outside the scale: the note of it below
+            for (int n = from; n < from + span; ++n)
+                if (in(s.up, n)) rising.push_back(n);
+            for (int n = from + span; n > from; --n)
+                if (in(s.down, n)) falling.push_back(n);
+        }
+        ladder = rising;
+        ladder.push_back(rising.back() - (rising.back() - tonic) % 12 + 12);
+        std::sort(ladder.begin(), ladder.end());
+        ladder.erase(std::unique(ladder.begin(), ladder.end()), ladder.end());
+    }
     std::vector<int> seq;
-    for (int o = 0; o < std::clamp(octaves, 1, 4); ++o)
-        for (const int n : base)
-            if (n + 12 * o < 128) seq.push_back(n + 12 * o);
-    if (mode == down) std::reverse(seq.begin(), seq.end());
+    const auto add = [&](const std::vector<int>& v, std::size_t skipFirst = 0, std::size_t skipLast = 0) {
+        for (std::size_t i = skipFirst; i + skipLast < v.size(); ++i) seq.push_back(v[i]);
+    };
+    const std::size_t count = ladder.size();
+    switch (mode) {
+    case down: add(falling); break;
+    case upDown:   // a scale's way down starts on the tonic above and ends over the one below: no note twice
+        add(rising);
+        if (s.up) add(falling);
+        else add(falling, 1, 1);
+        break;
+    case downUp:
+        add(falling);
+        if (s.up) add(rising);
+        else add(rising, 1, 1);
+        break;
+    case converge:
+    case diverge:
+        for (std::size_t i = 0; i < count; ++i) seq.push_back(i % 2 ? ladder[count - 1 - i / 2] : ladder[i / 2]);
+        if (mode == diverge) std::reverse(seq.begin(), seq.end());
+        break;
+    case thirds:   // each note and the next but one
+        for (std::size_t i = 0; i < rising.size(); ++i) {
+            const std::size_t third = i + 2;
+            seq.push_back(rising[i]);
+            seq.push_back(rising[third % rising.size()] + static_cast<int>(third / rising.size()) * span);
+        }
+        break;
+    case pedal:    // the lowest between all the others
+        for (std::size_t i = 1; i < count; ++i) seq.push_back(ladder[0]), seq.push_back(ladder[i]);
+        if (count == 1) add(ladder);
+        break;
+    case walk: add(ladder); break;
+    default: add(rising); break;
+    }
+    seq.erase(std::remove_if(seq.begin(), seq.end(), [](int n) { return n < 0 || n > 127; }), seq.end());
     return seq;
 }
 
 int KeyArp::nextNote(const std::vector<int>& seq)
 {
     const int count = static_cast<int>(seq.size());
-    if (mode == random) {
-        seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
-        return seq[seed % static_cast<std::uint32_t>(count)];
-    }
-    if (mode == upDown && count > 1) {
-        if (position >= count) position = count - 1;
-        const int n = seq[static_cast<std::size_t>(position)];
-        if (position + direction < 0 || position + direction >= count) direction = -direction;
-        position += direction;
+    const auto dice = [&] { seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5; return seed; };
+    if (mode == random) return seq[dice() % static_cast<std::uint32_t>(count)];
+    if (mode == walk) {   // a step up or down, turned back at the ends
+        const int n = seq[static_cast<std::size_t>(std::min(position, count - 1))];
+        position = std::min(position, count - 1) + (dice() >> 16 & 1 ? 1 : -1);
+        if (position < 0) position = std::min(1, count - 1);
+        if (position >= count) position = std::max(0, count - 2);
         return n;
     }
     if (position >= count) position = 0;
     return seq[static_cast<std::size_t>(position++)];
 }
 
-void KeyArp::pump(Out& out, std::int64_t now, std::int64_t horizon, const TransportLine::Snapshot& line)
+void KeyArp::endAll(Out& out)
 {
-    // the note-offs whose frame has gone by: no longer sounding
     offs.erase(std::remove_if(offs.begin(), offs.end(), [&](const Pending& p) {
-                   if (p.frame > now) return false;
+                   if (p.sent) return false;
+                   out.off(*this, p.note, 0);
                    sounding.reset(static_cast<std::size_t>(p.note));
                    return true;
                }), offs.end());
+}
+
+void KeyArp::pump(Out& out, std::int64_t now, std::int64_t horizon, const TransportLine::Snapshot& line)
+{
+    // the note-offs due go out; those whose frame has gone by are done with
+    for (std::size_t i = 0; i < offs.size();) {
+        Pending& p = offs[i];
+        if (!p.sent && p.frame <= horizon) {
+            out.off(*this, p.note, static_cast<std::uint64_t>(std::max<std::int64_t>(1, p.frame)));
+            p.sent = true;
+        }
+        if (!p.sent || p.frame > now) { ++i; continue; }
+        const int note = p.note;
+        offs.erase(offs.begin() + static_cast<std::ptrdiff_t>(i));
+        if (std::none_of(offs.begin(), offs.end(), [note](const Pending& q) { return q.note == note; })) sounding.reset(static_cast<std::size_t>(note));
+    }
 
     if (!on) {
-        nextFrame = -1;
+        nextFrame = lastFrame = -1;
+        offs.erase(std::remove_if(offs.begin(), offs.end(), [](const Pending& p) { return !p.sent; }), offs.end());
         // HOLD alone (or nothing): what sounds is what is held
         std::bitset<128> want;
         if (hold) for (const int n : order) want.set(static_cast<std::size_t>(n));
@@ -146,41 +287,53 @@ void KeyArp::pump(Out& out, std::int64_t now, std::int64_t horizon, const Transp
 
     const std::vector<int> seq = sequence();
     if (seq.empty()) {
-        nextFrame = -1;
+        endAll(out);   // a slow step's note is not left on after its key
+        nextFrame = lastFrame = -1;
         position = 0;
-        direction = 1;
         return;
     }
     const bool ticks = sync && line.running;
-    if (nextFrame < 0 || ticks != onTicks) {   // a start: on the next division (SYNC), or now
-        onTicks = ticks;
-        if (ticks) {
-            const int tps = std::max(1, divisionTicks(division));
-            nextTick = static_cast<std::int64_t>(std::ceil(line.tickAt(now) / tps)) * tps;
-            nextFrame = static_cast<std::int64_t>(std::llround(line.frameAt(static_cast<double>(nextTick))));
-        } else if (nextFrame < now) {
-            nextFrame = now;
+    const double tps = divisionTicks(division);
+    const double stepFrames = sync ? tps / std::max(1e-9, line.ticksPerFrame()) : line.rate / static_cast<double>(std::clamp(hz, slowest, fastest));
+    const auto onLine = [&] { return static_cast<std::int64_t>(std::llround(line.frameAt(static_cast<double>(nextStep) * tps))); };
+    if (ticks) {
+        // on the next division when it starts, when the division is another, and when the transport has jumped
+        const bool jumped = onTicks && nextFrame >= 0 && static_cast<double>(onLine() - horizon) > stepFrames * 1.5;
+        if (nextFrame < 0 || !onTicks || tps != stepTicks || jumped) {
+            const std::int64_t from = jumped ? now : std::max(now, lastFrame + 1);
+            nextStep = static_cast<std::int64_t>(std::ceil(line.tickAt(from) / tps - 1e-6));
+            if (onLine() <= lastFrame && !jumped) ++nextStep;
         }
+        nextFrame = onLine();   // where the line has it now: the tempo may have moved
+    } else {
+        nextFrame = lastFrame < 0 ? now : std::max(now, lastFrame + static_cast<std::int64_t>(std::llround(stepFrames)));
     }
-    if (nextFrame < now - static_cast<std::int64_t>(0.05 * line.rate)) nextFrame = now;   // after a stall
+    onTicks = ticks;
+    stepTicks = tps;
+    if (nextFrame < now - static_cast<std::int64_t>(0.05 * line.rate)) {   // after a stall
+        nextFrame = now;
+        if (ticks) nextStep = static_cast<std::int64_t>(std::floor(line.tickAt(now) / tps));
+    }
     while (nextFrame <= horizon) {
-        double stepFrames;
-        if (sync) {
-            const int tps = std::max(1, divisionTicks(division));
-            stepFrames = static_cast<double>(tps) / std::max(1e-9, line.ticksPerFrame());
-        } else {
-            stepFrames = line.rate / static_cast<double>(rates[std::clamp(rate, 0, rateCount - 1)]);
-        }
         const int note = nextNote(seq);
         const std::uint64_t at = static_cast<std::uint64_t>(std::max<std::int64_t>(1, nextFrame));
-        const std::int64_t end = nextFrame + std::max<std::int64_t>(1, static_cast<std::int64_t>(stepFrames * std::clamp(gate, 0.05f, 0.95f)));
+        // whatever the last step (a slower one, before the rate was turned up) still has on ends here
+        for (Pending& p : offs)
+            if (!p.sent) {
+                p.frame = std::min(p.frame, nextFrame);
+                out.off(*this, p.note, static_cast<std::uint64_t>(std::max<std::int64_t>(1, p.frame)));
+                p.sent = true;
+            }
         out.on(*this, note, velocity, at);
-        out.off(*this, note, static_cast<std::uint64_t>(end));
         sounding.set(static_cast<std::size_t>(note));
-        offs.push_back({note, end});
-        if (onTicks) {
-            nextTick += std::max(1, divisionTicks(division));
-            nextFrame = static_cast<std::int64_t>(std::llround(line.frameAt(static_cast<double>(nextTick))));
+        const std::int64_t end = nextFrame + std::max<std::int64_t>(1, static_cast<std::int64_t>(stepFrames * std::clamp(gate, 0.05f, 0.95f)));
+        const bool due = end <= horizon;
+        if (due) out.off(*this, note, static_cast<std::uint64_t>(end));
+        offs.push_back({note, end, due});
+        lastFrame = nextFrame;
+        if (ticks) {
+            ++nextStep;
+            nextFrame = onLine();
         } else {
             nextFrame += static_cast<std::int64_t>(std::llround(stepFrames));
         }
@@ -194,75 +347,5 @@ void KeyArp::silence(Out& out)
     sounding.reset();
     offs.clear();
     order.clear();
-    nextFrame = -1;
+    nextFrame = lastFrame = -1;
 }
-
-namespace widgets {
-
-float arpStripHeight() { return Theme::px(34.0f); }
-
-void arpStrip(const char* id, ImVec2 pos, ImVec2 size, KeyArp& arp)
-{
-    ImGui::PushID(id);
-    const float gap = Theme::px(4.0f);
-    // on a light bed of its own, readable on any panel
-    ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(pos.x - Theme::px(3.0f), pos.y - Theme::px(3.0f)),
-                                              ImVec2(pos.x + size.x + Theme::px(3.0f), pos.y + size.y + Theme::px(3.0f)), Theme::background(), Theme::px(7.0f));
-    // ARP HOLD SYNC  -  rate  +  MODE OCT
-    const float weights[8] = {1.0f, 1.0f, 1.0f, 0.55f, 1.0f, 0.55f, 1.2f, 1.0f};
-    float total = 0.0f;
-    for (const float w : weights) total += w;
-    const float unit = (size.x - gap * 7.0f) / total;
-    float x = pos.x;
-    int cell = 0;
-    const auto next = [&]() {
-        const ImVec2 at(x, pos.y), sz(unit * weights[cell], size.y);
-        ImGui::SetCursorScreenPos(at);
-        x += sz.x + gap;
-        ++cell;
-        return sz;
-    };
-    if (button("arp", "ARP", next(), arp.on)) arp.on = !arp.on;
-    if (button("hold", "LATCH", next(), arp.hold)) arp.hold = !arp.hold;
-    if (button("sync", arp.sync ? "SYNC" : "FREE", next(), arp.sync)) arp.sync = !arp.sync;
-    if (button("slower", "-", next())) {
-        if (arp.sync) arp.division = std::max(0, arp.division - 1);
-        else arp.rate = std::max(0, arp.rate - 1);
-    }
-    {
-        char t[16];
-        if (arp.sync) std::snprintf(t, sizeof t, "%s", KeyArp::divisionName(arp.division));
-        else std::snprintf(t, sizeof t, "%g Hz", static_cast<double>(KeyArp::rates[std::clamp(arp.rate, 0, KeyArp::rateCount - 1)]));
-        const ImVec2 sz = next();
-        const ImVec2 at(x - gap - sz.x, pos.y);
-        ImGui::GetWindowDrawList()->AddRect(at, ImVec2(at.x + sz.x, at.y + sz.y), Theme::ink(Theme::outlineAlpha), Theme::px(5.0f), Theme::px(1.5f));
-        textCentered(at, ImVec2(at.x + sz.x, at.y + sz.y), t, Theme::px(15.0f), Theme::ink(Theme::textAlpha));
-    }
-    if (button("faster", "+", next())) {
-        if (arp.sync) arp.division = std::min(KeyArp::divisionCount - 1, arp.division + 1);
-        else arp.rate = std::min(KeyArp::rateCount - 1, arp.rate + 1);
-    }
-    if (button("mode", KeyArp::modeName(arp.mode), next(), false)) arp.mode = (arp.mode + 1) % KeyArp::modeCount;
-    char oct[12];
-    std::snprintf(oct, sizeof oct, "OCT %d", std::clamp(arp.octaves, 1, 4));
-    if (button("oct", oct, next(), false)) arp.octaves = arp.octaves % 4 + 1;
-    ImGui::PopID();
-}
-
-KeyboardResult arpKeyboard(const char* id, ImVec2 pos, ImVec2 size, Keyboard& kb, std::bitset<128> lit, KeyArp& arp)
-{
-    const float strip = arpStripHeight(), gap = Theme::px(4.0f);
-    ImGui::PushID(id);
-    arpStrip("arp", pos, ImVec2(size.x, strip), arp);
-    ImGui::PopID();
-    lit |= arp.lit();
-    // while the arp has the keys, every finger on them counts (the screen takes ten)
-    const bool chord = kb.chord;
-    if (arp.takes()) kb.chord = true;
-    const KeyboardResult r = keyboard(id, ImVec2(pos.x, pos.y + strip + gap), ImVec2(size.x, size.y - strip - gap), kb, lit);
-    kb.chord = chord;
-    arp.input(r.held);
-    return r;
-}
-
-}  // namespace widgets
