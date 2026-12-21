@@ -89,6 +89,10 @@ public:
     /// @brief Where the take is, 0..1: being recorded, or played.
     float takePosition() const { return position; }
     const std::vector<Frame>& takePoints() const { return take; }
+    /// @brief Whether a point moves by itself now (a ball flying, a spring going back, a KAOSS
+    ///        depth fading, the take playing) or under a finger: the screens keep their full
+    ///        frame rate for it.
+    bool moving() const;
     /// @brief Point @p which now (as written to the parameters).
     Point point(int which = 0) const { return ball(which).now; }
     bool fingerDown(int which = 0) const { return ball(which).down; }

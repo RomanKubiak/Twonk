@@ -74,6 +74,20 @@ void XyPad::finger(int which, bool isDown, float x, float y, int from)
     b.down = isDown;
 }
 
+bool XyPad::moving() const
+{
+    if (!take.empty() && setting("play", 1.0f) > 0.5f) return true;
+    const int mode = std::clamp(static_cast<int>(setting("mode", 0.0f)), 0, modeCount - 1);
+    for (const Ball& b : balls) {
+        if (b.down) return true;
+        if (mode == bounce && (std::fabs(b.vx) > 1e-3f || std::fabs(b.vy) > 1e-3f || b.now.y > 1e-3f) && setting("gravity", 0.0f) > 0.0f) return true;
+        if (mode == bounce && (std::fabs(b.vx) > 1e-3f || std::fabs(b.vy) > 1e-3f)) return true;
+        if (mode == spring && (std::fabs(b.now.x - 0.5f) > 1e-3f || std::fabs(b.now.y - 0.5f) > 1e-3f)) return true;
+        if (mode == kaoss && b.now.touch > 0.0f && b.now.touch < 1.0f) return true;
+    }
+    return false;
+}
+
 void XyPad::record()
 {
     if (rec != Rec::idle) {   // stop: a take cut short keeps its whole beats

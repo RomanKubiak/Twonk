@@ -8,6 +8,8 @@
 #include <cmath>
 #include <cstdio>
 #include <string>
+#include <thread>
+#include <chrono>
 
 static int fails = 0;
 static void ck(const char* what, bool ok)
@@ -59,6 +61,21 @@ int main()
     run(0.02);
     ck("a point held on one screen is not taken by another's", near(value("xypad.x"), 0.3f));
     pad.finger(0, false, 0.0f, 0.0f, 0);
+
+    // BOUNCE: thrown, it flies on, and the screens keep their frame rate while it does
+    params.find("xypad.mode")->set(XyPad::bounce);
+    params.find("xypad.friction")->set(0.0f);
+    for (int k = 0; k < 4; ++k) {   // the finger's speed is by the steady clock: a real 30 ms a move
+        pad.finger(1, true, 0.2f + 0.05f * static_cast<float>(k), 0.5f);
+        run(0.03);
+        std::this_thread::sleep_for(std::chrono::milliseconds(30));
+    }
+    pad.finger(1, false);
+    run(3.0);
+    ck("BOUNCE: three seconds on, the ball still moves", pad.moving());
+    params.find("xypad.mode")->set(XyPad::hold);
+    run(0.02);
+    ck("HOLD, nothing held: still, the screens may idle", !pad.moving());
 
     // a take of all three, its record and back
     params.find("xypad.sync")->set(0.0f);

@@ -3795,7 +3795,7 @@ int App::run()
         // Idle (no finger down, nothing touched for a second): every other display refresh is
         // enough, and halves the drawing. A touch wakes it at once.
         const auto now = std::chrono::steady_clock::now();
-        if (input || primaryFinger >= 0)
+        if (input || primaryFinger >= 0 || xyPad.moving())   // a pad's ball flying is not idle either
             lastInput = now;
         // Stopped as well: only the meters move, and a frame every ~40 ms is plenty (the UI
         // costs a good share of a core at full rate). A touch still wakes it at once.
