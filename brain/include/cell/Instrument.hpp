@@ -21,7 +21,8 @@ enum InstrumentControl : int {
     ctlLength1,       ///< the Pro-One's memory: SEQ 1's length, SEQ 2's, the notes
     ctlLength2,
     ctlMemory,
-    ctlCount = ctlMemory + 40
+    ctlMonitor = ctlMemory + 40,   ///< the step sequencer is being recorded: a key held plays the voice
+    ctlCount
 };
 static_assert(ctlCount <= maxControls, "the instruments' controls fit the panel block");
 

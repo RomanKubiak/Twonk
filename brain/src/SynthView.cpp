@@ -1,4 +1,7 @@
 #include "SynthView.hpp"
+
+#include "NoteRecorder.hpp"
+#include "RecordStrip.hpp"
 #include "LiveKeys.hpp"
 
 #include "Prefs.hpp"
@@ -680,6 +683,11 @@ void SynthView::drawRoll(ImVec2 pos, ImVec2 size)
     const int visibleSteps = spanAll ? roll.length() : stepsPerPage;
     const int firstStep = spanAll ? 0 : stepPage * stepsPerPage;
     const float colW = gridW / static_cast<float>(std::max(1, visibleSteps));
+    if (const int c = rec::Recorder::get().cursor("roll." + std::to_string(voice)); c >= 0) {   // recorded step by step: where it goes next
+        if (!spanAll) stepPage = c / stepsPerPage;
+        if (c >= firstStep && c < firstStep + visibleSteps)
+            widgets::recordCursor(ImVec2(gridX + static_cast<float>(c - firstStep) * colW, pos.y), ImVec2(gridX + static_cast<float>(c - firstStep + 1) * colW, pos.y + size.y));
+    }
     const int playing = player.currentStep(voice);
 
     // --- rows ---------------------------------------------------------------
@@ -841,7 +849,8 @@ void SynthView::draw(ImVec2 pos, ImVec2 size)
     // height instead: its sliders want every pixel, and what the footer used to say
     // about the board is in the transport bar now, where it shows on every screen.
     const bool hasFooter = page == Page::roll;
-    const float footerH = hasFooter ? Theme::px(28.0f) : 0.0f;
+    const float recordH = hasFooter ? widgets::recordStripHeight() : 0.0f;
+    const float footerH = hasFooter ? Theme::px(28.0f) + pad + recordH : 0.0f;
     const float footerGap = hasFooter ? pad : 0.0f;
 
     const ImVec2 inner(size.x - pad * 2.0f, size.y - pad * 2.0f);
@@ -865,8 +874,13 @@ void SynthView::draw(ImVec2 pos, ImVec2 size)
             drawPanel(bodyPos, bodySize);
     }
 
-    if (hasFooter)
-        drawFooter(ImVec2(at.x, at.y + inner.y - footerH), ImVec2(inner.x, footerH));
+    if (hasFooter) {
+        drawFooter(ImVec2(at.x, at.y + inner.y - footerH), ImVec2(inner.x, Theme::px(28.0f)));
+        const TransportLine::Snapshot line = transport.snapshot();
+        rec::RollTarget target(player.pattern(voice), [&] { return line.running ? line.tickAt(transport.now()) : -1.0; },
+                               60.0 / std::max(1.0, line.bpm) / TransportLine::ppqn);
+        widgets::recordStrip("roll." + std::to_string(voice), target, ImVec2(at.x, at.y + inner.y - recordH), ImVec2(inner.x, recordH));
+    }
 
     if (presetPickerOpen)
         drawPresetPicker(pos, size);

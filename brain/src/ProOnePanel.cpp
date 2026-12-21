@@ -1,4 +1,7 @@
 #include "ProOnePanel.hpp"
+
+#include "NoteRecorder.hpp"
+#include "RecordStrip.hpp"
 #include "KeyArp.hpp"
 
 #include "Engine.hpp"
@@ -432,6 +435,7 @@ void ProOnePanel::drawSequencer(ImVec2 pos, ImVec2 size)
         text(cx + 24, 232, "JUMP", 11.0f);
         text(cx, 186, "OFF", 9.0f);
         text(cx, 200, "CONT", 9.0f);
+        if (st == rec::Recorder::get().cursor("proone")) widgets::recordCursor(at(cx - stepW * 0.5f + 2, 16), at(cx + stepW * 0.5f - 2, 246));
         if (st >= length)   // past the LENGTH: dimmed, not played
             dl->AddRectFilled(at(cx - stepW * 0.5f + 2, 16), at(cx + stepW * 0.5f - 2, 246), rgb(0, 0, 0, 150), px(6));
     }
@@ -524,7 +528,7 @@ void ProOnePanel::drawSequencer(ImVec2 pos, ImVec2 size)
         const char* how = sw(P::sqSync) == 1 ? "ON THE TRANSPORT" : "FREE RUNNING";
         text(1810, 404, how, 12.0f);
         bool pitch = false;
-        for (int pg = 0; pg < P::sqPages; ++pg) pitch = pitch || ProOne::sqDestControl(sw(P::sqDest + pg)) == -2;
+        for (int pg = 0; pg < P::sqPages; ++pg) pitch = pitch || ProOne::sqDestControl(sw(P::sqDest + pg)) <= -2;
         text(1810, 428, pitch ? "PLAYS THE VOICE - KEYS TRANSPOSE" : "MODULATION ONLY - KEYS PLAY", 11.0f);
     }
     ImGui::PopID();

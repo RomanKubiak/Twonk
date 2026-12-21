@@ -138,6 +138,7 @@ void StepSeq::land(int st)
 void StepSeq::updatePitch()
 {
     // the pages on a pitch: semitones, quantized, TRANSPOSE and the keys added
+    if (monitored) shift = 0;   // recorded: at the pitch it is written
     const auto of = [this](int destination) {
         float semisNow = 0.0f;
         if (runOn && pos >= 0) {

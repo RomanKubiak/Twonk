@@ -1,5 +1,7 @@
 #include "App.hpp"
 
+#include "NoteRecorder.hpp"
+
 #include "ModEngine.hpp"
 #include "Widgets/Touch.hpp"
 
@@ -4167,6 +4169,16 @@ void App::liveFrame()
         }
         livePlay.listen(exclude, include);
     }
+
+    // every note as it was played: for what records
+    rec::Recorder& recorder = rec::Recorder::get();
+    for (const LivePlay::Heard& h : livePlay.takeHeard())
+        recorder.push({h.on, h.note, h.velocity, std::chrono::duration<double>(h.at.time_since_epoch()).count()});
+    recorder.idle(rec::Recorder::now());
+    engine.proOne(0).sqMonitor(recorder.mode("proone") != rec::off);   // recorded, a key held plays the voice
+    engine.wasp().sqMonitor(recorder.mode("wasp") != rec::off);
+    engine.pif().sqMonitor(recorder.mode("pif") != rec::off);
+    engine.laika().sqMonitor(recorder.mode("laika") != rec::off);
 
     for (const LivePlay::Queued& q : livePlay.take()) {
         const int status = q.bytes[0] & 0xf0, note = q.bytes[1], velocity = q.bytes[2];

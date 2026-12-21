@@ -276,7 +276,7 @@ int main()
         };
         const float closed = loud(false), opened = loud(true);
         ck("a page on CUTOFF opens the filter", opened > closed * 3.0f);
-        ck("the destinations: OFF, PITCH and the 28 knobs", ProOne::sqDestCount() == 30 && ProOne::sqDestControl(0) == -1 &&
+        ck("the destinations: OFF, PITCH, the 28 knobs, PITCH OSC B", ProOne::sqDestCount() == 31 && ProOne::sqDestControl(30) == -3 && ProOne::sqDestControl(0) == -1 &&
            ProOne::sqDestControl(1) == -2);
     }
     {

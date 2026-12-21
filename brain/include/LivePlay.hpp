@@ -2,6 +2,7 @@
 
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -64,6 +65,14 @@ public:
     void portGone(const std::string& alsaName);
     /// @brief The ports listened to now, as people call them.
     std::vector<std::string> ports() const;
+    /// @brief A note a controller played, whatever it was routed to.
+    struct Heard {
+        bool on = false;
+        int note = 0, velocity = 0, channel = 0;   ///< channel 0-15
+        std::chrono::steady_clock::time_point at;
+    };
+    /// @brief The notes since the last call (the recorder's, the note sequencers'). UI thread.
+    std::vector<Heard> takeHeard();
     /// @brief The messages for the control thread since the last call.
     std::vector<Queued> take();
     /// @brief A controller's control change delivered to a hub destination, for the page that

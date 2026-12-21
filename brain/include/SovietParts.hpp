@@ -216,6 +216,11 @@ struct KeyQueue {
         events[t % events.size()] = {static_cast<std::uint8_t>(on), static_cast<std::uint8_t>(std::clamp(note, 0, 127))};
         tail.store(t + 1, std::memory_order_release);
     }
+    /// @brief Every key waiting, left where it is (the audio thread).
+    template <class F> void peek(F&& f) const
+    {
+        for (unsigned h = head.load(std::memory_order_relaxed); h != tail.load(std::memory_order_acquire); ++h) f(events[h % events.size()]);
+    }
     bool pop(Event& e)
     {
         const unsigned h = head.load(std::memory_order_relaxed);

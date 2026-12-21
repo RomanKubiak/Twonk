@@ -281,7 +281,7 @@ int main()
             return rms(tail(run(w, 0.5f), 0.3f));
         };
         ck("a page on FILTER FREQ opens the filter", level(true) > level(false) * 3.0f);
-        ck("the destinations: OFF, PITCH and the 19 knobs", Wasp::sqDestCount() == 21);
+        ck("the destinations: OFF, PITCH, the 19 knobs, PITCH OSC 2", Wasp::sqDestCount() == 22 && Wasp::sqDestControl(21) == -3);
         ck("the sequencer's keys are the Pro-One's", std::string(Wasp::spec(Wasp::sqRun).key) == "sqrun" &&
            std::string(Wasp::spec(Wasp::sqKnob(2, 15)).key) == "sqc16");
     }

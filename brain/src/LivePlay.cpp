@@ -43,10 +43,11 @@ struct LivePlay::Impl {
     std::map<int, Route> held;   // note -> where its start went (one per note: the last)
     std::vector<Queued> queue;
     std::vector<Forwarded> forwarded;
+    std::vector<Heard> heard;
     std::atomic<long long> lastNoteNs{0};
 
-    SeqInputs inputs{"twonk live", [this](const std::string&, const unsigned char* bytes, std::size_t count, std::chrono::steady_clock::time_point) {
-                         message(std::vector<unsigned char>(bytes, bytes + count));
+    SeqInputs inputs{"twonk live", [this](const std::string&, const unsigned char* bytes, std::size_t count, std::chrono::steady_clock::time_point at) {
+                         message(std::vector<unsigned char>(bytes, bytes + count), at);
                      }};
 
     Impl(MidiHub& h, EvolverSend e) : hub(h), evolver(std::move(e)) {}
@@ -80,13 +81,15 @@ struct LivePlay::Impl {
     }
 
     // the input thread
-    void message(const std::vector<unsigned char>& m)
+    void message(const std::vector<unsigned char>& m, std::chrono::steady_clock::time_point at)
     {
         if (m.empty() || m[0] < 0x80 || m[0] >= 0xf0) return;   // channel messages only (clock and SysEx stay out)
         const int status = m[0] & 0xf0;
         const std::size_t n = (status == 0xc0 || status == 0xd0) ? 2 : 3;
         if (m.size() < n) return;
         std::lock_guard<std::mutex> g(lock);
+        if ((status == 0x90 || status == 0x80) && heard.size() < 4096)
+            heard.push_back({status == 0x90 && m[2] > 0, m[1], m[2], m[0] & 15, at});
         if (status == 0x90 && m[2] > 0) {
             held[m[1]] = current;
             live::noteOn(m[1]);
@@ -169,6 +172,14 @@ std::vector<LivePlay::Queued> LivePlay::take()
     std::lock_guard<std::mutex> g(impl->lock);
     std::vector<Queued> out;
     out.swap(impl->queue);
+    return out;
+}
+
+std::vector<LivePlay::Heard> LivePlay::takeHeard()
+{
+    std::lock_guard<std::mutex> g(impl->lock);
+    std::vector<Heard> out;
+    out.swap(impl->heard);
     return out;
 }
 

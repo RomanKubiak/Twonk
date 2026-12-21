@@ -68,6 +68,7 @@ public:
     bool render(float* left, float* right, unsigned int frames);
     /// @brief The transport, for the sequencer's TEMPO. Audio thread, before render.
     void setTransport(double beat, double beatsPerFrame, bool running) { seq.setTransport(beat, beatsPerFrame, running); }
+    void sqMonitor(bool on) { seq.setMonitor(on); }   ///< @brief Being recorded (StepSeq::setMonitor). Audio thread.
     void sqReset() { seq.reset(); }
     void sqAdvance() { seq.advance(); }
     void sqJump(int step) { seq.jump(step); }

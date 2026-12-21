@@ -124,6 +124,8 @@ public:
     Value<bool> on{*this, cell::ctlOn};
     Value<float> midiBend{*this, cell::ctlBend};
 
+    void sqMonitor(bool on) { control(cell::ctlMonitor, on ? 1.0f : 0.0f); }   ///< @brief Being recorded: the keys are heard.
+
     // the step sequencer's buttons (the screen's thread: the one writer of the counts)
     void sqReset() { count(cell::ctlResets); }
     void sqAdvance() { count(cell::ctlAdvances); }

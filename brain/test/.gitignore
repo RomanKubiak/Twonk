@@ -110,3 +110,5 @@ test_keyarp
 test_pads
 test_thermal
 test_seqinputs
+test_recorder
+test_proone

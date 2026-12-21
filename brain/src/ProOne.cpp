@@ -72,11 +72,12 @@ const std::vector<int>& destKnobs()
 }
 }  // namespace
 
-int ProOne::sqDestCount() { return 2 + static_cast<int>(destKnobs().size()); }
+int ProOne::sqDestCount() { return 3 + static_cast<int>(destKnobs().size()); }   // the last: oscillator B's own pitch
 int ProOne::sqDestControl(int d)
 {
     if (d <= 0) return -1;
     if (d == 1) return -2;
+    if (d == sqDestCount() - 1) return -3;
     const std::size_t k = static_cast<std::size_t>(d - 2);
     return k < destKnobs().size() ? destKnobs()[k] : -1;
 }
@@ -141,7 +142,7 @@ const char* ProOne::positionName(int c, int position)
         if (c >= sqKnobs) {   // the step sequencer's
             if (c >= sqDest && c < sqDest + sqPages) {
                 const int d = sqDestControl(position);
-                return d == -1 ? "OFF" : d == -2 ? "PITCH" : spec(d).name;
+                return d == -1 ? "OFF" : d == -2 ? "PITCH" : d == -3 ? "PITCH OSC B" : spec(d).name;
             }
             return StepSeq::positionName(c - sqKnobs, position);
         }
@@ -154,6 +155,7 @@ float ProOne::lfoHz(float k) { return 0.1f * std::pow(300.0f, clamp01(k)); }
 
 ProOne::ProOne()
 {
+    seq.setSecondPitch(sqDestCount() - 1);
     for (int c = 0; c < controlCount; ++c) controls[static_cast<std::size_t>(c)].store(spec(c).def);
     // the factory memory: a 20-note scale up in SEQ 1, down in SEQ 2
     static constexpr int scale[7] = {0, 2, 4, 5, 7, 9, 11};
@@ -328,14 +330,17 @@ bool ProOne::render(float* left, float* right, unsigned int frames)
     if (!(arpOn && recording)) { latching = false; latchedCount = 0; }
 
     // --- the step sequencer: its switches and buttons, and what its pages add to the knobs -------
+    // the keys that go down and up in this block, first: recorded, it lets them have the voice
+    for (unsigned h = qHead.load(std::memory_order_relaxed); h != qTail.load(std::memory_order_acquire); ++h) seq.key(queue[h % queue.size()].on, queue[h % queue.size()].note);
     seq.begin(&controls[static_cast<std::size_t>(sqKnobs)], rate);
     const bool sqDriving = seq.driving();
     modOff.fill(0.0f);
     seq.addTo(modOff.data(), destKnobs());
-    const float sqNote = static_cast<float>(keyC1) + seq.semis();
+    const bool sqFirst = seq.drivesFirst(), sqSecond = seq.drivesSecond();
+    const float sqNote = static_cast<float>(keyC1) + seq.semis(), sqNote2 = static_cast<float>(keyC1) + seq.semis2();
 
     // --- the keys ------------------------------------------------------------------------------
-    if (panic.exchange(false, std::memory_order_relaxed)) { heldCount = 0; keyGate = false; latchedCount = 0; }
+    if (panic.exchange(false, std::memory_order_relaxed)) { seq.keysUp(); heldCount = 0; keyGate = false; latchedCount = 0; }
     bool retrigger = false;
     for (unsigned h = qHead.load(std::memory_order_relaxed); h != qTail.load(std::memory_order_acquire); ++h) {
         const Event e = queue[h % queue.size()];
@@ -487,7 +492,7 @@ bool ProOne::render(float* left, float* right, unsigned int frames)
         float target = static_cast<float>(keyNote);
         if (sqDriving) {
             gate = seq.gate();
-            target = sqNote;
+            if (sqFirst) target = sqNote;
         } else if (arpOn || seqPlay) {
             gate = stepGate && clockHigh;
             target = static_cast<float>(stepNote >= 0 ? stepNote : keyNote);
@@ -507,6 +512,7 @@ bool ProOne::render(float* left, float* right, unsigned int frames)
         const bool glideNow = !autoGlide || (legato && heldCount > 1 && !arpOn && !seqPlay && !sqDriving);
         const float t = target;
         glideNote = glideNow && glideCoef > 0.0f ? t + (glideNote - t) * glideCoef : t;
+        glideNote2 = !sqSecond ? glideNote : glideNow && glideCoef > 0.0f ? sqNote2 + (glideNote2 - sqNote2) * glideCoef : sqNote2;
 
         // --- the envelopes and the modulation buses ---------------------------------------------
         const float fe = fEnv.tick(fEnvA, fEnvD, fSus, fEnvR);
@@ -520,7 +526,7 @@ bool ProOne::render(float* left, float* right, unsigned int frames)
         const auto bus = [&](int d) { return d == 0 ? wheelBus : (d == 2 ? direct : 0.0f); };
 
         // --- OSC B (first: it modulates A and syncs it) ---------------------------------------
-        const float bNote = (bTracks ? glideNote : static_cast<float>(keyC1)) + bSemis + bus(dBF) * 36.0f;
+        const float bNote = (bTracks ? glideNote2 : static_cast<float>(keyC1)) + bSemis + bus(dBF) * 36.0f;
         const float incB = std::min(0.45f, 440.0f * std::exp2((bNote - 69.0f) / 12.0f) / rate);
         phaseB += incB;
         bool wrapB = false;

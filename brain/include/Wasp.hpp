@@ -103,6 +103,7 @@ public:
     void setTransport(double beat, double beatsPerFrame, bool running) { seq.setTransport(beat, beatsPerFrame, running); }
 
     // --- the step sequencer's buttons and lights, any thread ------------------------------------
+    void sqMonitor(bool on) { seq.setMonitor(on); }   ///< @brief Being recorded (StepSeq::setMonitor). Audio thread.
     void sqReset() { seq.reset(); }
     void sqAdvance() { seq.advance(); }
     void sqJump(int step) { seq.jump(step); }

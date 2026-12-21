@@ -24,7 +24,12 @@ public:
     void show(Which w) { which = w; }
 
 private:
+    /// @brief The recording row under a synth's step sequencer: takes its height off @p room.
+    template <class Cell> void recordRow(const char* owner, Cell& cell, int base, ImVec2 at, ImVec2& room);
+
     Tb303View& tb303;
+    Engine& engine;
+    Parameters& params;
     ProOnePanel proOne;
     Mc202Panel mc202Panel;
     WaspPanel waspPanel;

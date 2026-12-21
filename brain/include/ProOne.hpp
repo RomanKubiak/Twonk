@@ -104,6 +104,7 @@ public:
     static double sqBeats(float k);
     static const char* sqDivisionName(float k);
 
+    void sqMonitor(bool on) { seq.setMonitor(on); }   ///< @brief Being recorded (StepSeq::setMonitor). Audio thread.
     void sqReset() { seq.reset(); }             ///< @brief Back to the first step.
     void sqAdvance() { seq.advance(); }         ///< @brief One step on, now.
     /// @brief To step @p step now (its JUMP switch), running again if a STOP halted it.
@@ -200,7 +201,7 @@ private:
     bool keyGate = false;
     bool gateWas = false;
     bool legato = false;         ///< the new key came while another was held (AUTO glide)
-    float glideNote = 48.0f;
+    float glideNote = 48.0f, glideNote2 = 48.0f;   ///< and oscillator B's, with a page on its own pitch
     double phaseA = 0.0, phaseB = 0.0, lfoPhase = 0.0;
     float lfoSah = 0.0f;
     struct Env {

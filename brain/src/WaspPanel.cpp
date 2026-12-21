@@ -1,5 +1,8 @@
 #include "WaspPanel.hpp"
 
+#include "NoteRecorder.hpp"
+#include "RecordStrip.hpp"
+
 #include "Engine.hpp"
 #include "Parameters.hpp"
 #include "Wasp.hpp"
@@ -397,6 +400,7 @@ void WaspPanel::drawSequencer(ImVec2 pos, ImVec2 size)
             }
             ImGui::PopID();
         }
+        if (st == rec::Recorder::get().cursor("wasp")) widgets::recordCursor(at(cx - stepW * 0.5f + 2, 24), at(cx + stepW * 0.5f - 2, 284));
         if (st >= length)   // past the LENGTH: dimmed, not played
             dl->AddRectFilled(at(cx - stepW * 0.5f + 2, 24), at(cx + stepW * 0.5f - 2, 284), rgb(0, 0, 0, 160), px(6));
         ImGui::PopID();
@@ -496,7 +500,7 @@ void WaspPanel::drawSequencer(ImVec2 pos, ImVec2 size)
     if (button("power", on ? "POWER ON" : "POWER OFF", 1636, 418, 150, 56, on)) if (power) power->set(on ? 0.0f : 1.0f);
     {
         bool pitch = false;
-        for (int pg = 0; pg < StepSeq::pages; ++pg) pitch = pitch || Wasp::sqDestControl(sw(W::sqDest + pg)) == -2;
+        for (int pg = 0; pg < StepSeq::pages; ++pg) pitch = pitch || Wasp::sqDestControl(sw(W::sqDest + pg)) <= -2;
         text(1876, 432, sw(W::sqSync) == 1 ? "ON THE TRANSPORT" : "FREE RUNNING", 13);
         text(1876, 456, pitch ? "PLAYS THE VOICE" : "MODULATION ONLY", 13);
         const bool g = wasp.gateShown();

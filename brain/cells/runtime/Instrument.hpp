@@ -29,6 +29,7 @@ public:
         const auto state = [&io](int i, float v) { io.states[i].store(v, std::memory_order_relaxed); };
         for (int c = 0; c < S::controlCount; ++c) synth.set(c, control(c));
         synth.on.store(control(ctlOn) >= 0.5f, std::memory_order_relaxed);
+        synth.sqMonitor(control(ctlMonitor) >= 0.5f);
         fromCore(io, first);
         // the buttons: counted, so none is lost between blocks; what was pressed before this cell
         // started is not pressed again

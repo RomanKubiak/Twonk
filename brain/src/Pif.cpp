@@ -123,8 +123,10 @@ void Pif::prepare(unsigned int sampleRate)
 bool Pif::render(float* left, float* right, unsigned int frames)
 {
     const bool powered = on.load(std::memory_order_relaxed);
-    if (panic.exchange(false, std::memory_order_acq_rel)) held.fill(0);
+    if (panic.exchange(false, std::memory_order_acq_rel)) { held.fill(0); seq.keysUp(); }
     // the step sequencer: its switches and buttons, what its pages add
+    // the keys that go down and up in this block, first: recorded, it lets them have the voice
+    keys.peek([this](const KeyQueue::Event& k) { seq.key(k.on, k.note); });
     seq.begin(&controls[static_cast<std::size_t>(sqKnobs)], rate);
     const bool driving = powered && seq.driving();
     modOff.fill(0.0f);

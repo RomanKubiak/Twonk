@@ -1,4 +1,7 @@
 #include "PifPanel.hpp"
+
+#include "NoteRecorder.hpp"
+#include "RecordStrip.hpp"
 #include "KeyArp.hpp"
 
 #include "Engine.hpp"
@@ -573,6 +576,7 @@ template <class S> void PifPanel::drawSequencer(SynthCell<S>& synth, ImVec2 pos,
             }
             ImGui::PopID();
         }
+        if (st == rec::Recorder::get().cursor(laika ? "laika" : "pif")) widgets::recordCursor(at(cx - stepW * 0.5f + 2, 24), at(cx + stepW * 0.5f - 2, 284));
         if (st >= length)   // past the LENGTH: dimmed, not played
             dl->AddRectFilled(at(cx - stepW * 0.5f + 2, 24), at(cx + stepW * 0.5f - 2, 284), rgb(0, 0, 0, 160), px(6));
         ImGui::PopID();

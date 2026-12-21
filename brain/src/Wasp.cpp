@@ -98,11 +98,12 @@ const std::vector<int>& destKnobs()
 }
 }  // namespace
 
-int Wasp::sqDestCount() { return 2 + static_cast<int>(destKnobs().size()); }
+int Wasp::sqDestCount() { return 3 + static_cast<int>(destKnobs().size()); }   // the last: oscillator 2's own pitch
 int Wasp::sqDestControl(int d)
 {
     if (d <= 0) return -1;
     if (d == 1) return -2;
+    if (d == sqDestCount() - 1) return -3;
     const std::size_t k = static_cast<std::size_t>(d - 2);
     return k < destKnobs().size() ? destKnobs()[k] : -1;
 }
@@ -143,7 +144,7 @@ const char* Wasp::positionName(int c, int p)
     default:
         if (c >= sqDest && c < sqDest + StepSeq::pages) {
             const int d = sqDestControl(p);
-            return d == -1 ? "OFF" : d == -2 ? "PITCH" : spec(d).name;
+            return d == -1 ? "OFF" : d == -2 ? "PITCH" : d == -3 ? "PITCH OSC 2" : spec(d).name;
         }
         if (c >= sqKnobs) return StepSeq::positionName(c - sqKnobs, p);
         return "";
@@ -169,6 +170,7 @@ float Wasp::bendSemis(float k)
 
 Wasp::Wasp()
 {
+    seq.setSecondPitch(sqDestCount() - 1);
     for (int c = 0; c < controlCount; ++c) controls[static_cast<std::size_t>(c)].store(spec(c).def);
 }
 
@@ -239,9 +241,12 @@ bool Wasp::render(float* left, float* right, unsigned int frames)
     const bool powered = on.load(std::memory_order_relaxed);
     if (panic.exchange(false, std::memory_order_acq_rel)) {
         heldCount = 0;
+        seq.keysUp();
         gate = false;
     }
     // the step sequencer: its switches and buttons, what its pages add to the knobs
+    // the keys that go down and up in this block, first: recorded, it lets them have the voice
+    for (unsigned h = keyHead.load(std::memory_order_relaxed); h != keyTail.load(std::memory_order_acquire); ++h) seq.key(keys[h % keys.size()].on, keys[h % keys.size()].note);
     seq.begin(&controls[static_cast<std::size_t>(sqKnobs)], rate);
     const bool driving = seq.driving();
     modOff.fill(0.0f);
@@ -253,7 +258,14 @@ bool Wasp::render(float* left, float* right, unsigned int frames)
         const KeyEvent e = keys[h % keys.size()];
         keyHead.store(h + 1, std::memory_order_release);
         if (driving) {
-            if (e.on) seq.keyShift(std::clamp(static_cast<int>(e.note) - 48, -36, 36));
+            if (e.on) {
+                seq.keyShift(std::clamp(static_cast<int>(e.note) - 48, -36, 36));
+                continue;
+            }
+            int w = 0;   // a key held since before it played: up
+            for (int i = 0; i < heldCount; ++i)
+                if (held[static_cast<std::size_t>(i)] != e.note) held[static_cast<std::size_t>(w++)] = held[static_cast<std::size_t>(i)];
+            heldCount = w;
             continue;
         }
         if (e.on) {
@@ -318,7 +330,8 @@ bool Wasp::render(float* left, float* right, unsigned int frames)
     const float osRate = rate * static_cast<float>(over);
     const float overInv = 1.0f / static_cast<float>(over);
 
-    const float seqNote = 48.0f + seq.semis();
+    const bool seq1 = seq.drivesFirst(), seq2 = seq.drivesSecond();
+    const float seqNote = 48.0f + seq.semis(), seqNote2 = 48.0f + seq.semis2();
     for (unsigned int i = 0; i < frames; ++i) {
         // --- the step sequencer: its clock, and while it plays the voice its gate ------------------------
         const bool seqStart = seq.sample(i);
@@ -369,8 +382,10 @@ bool Wasp::render(float* left, float* right, unsigned int frames)
         }
 
         // --- the oscillators: the keys, BEND, TUNE and the control oscillator, then each one's glide -------
-        const float key = (driving ? seqNote : static_cast<float>(note)) + bendNow + tuneNow + lfo * pmDepth;
-        const float want1 = key + ft1, want2 = key + ft2 + interval;
+        const float moved = bendNow + tuneNow + lfo * pmDepth;
+        const float key = (seq1 ? seqNote : static_cast<float>(note)) + moved;
+        const float key2 = seq2 ? seqNote2 + moved : key;   // a page on PITCH OSC 2: its own note
+        const float want1 = key + ft1, want2 = key2 + ft2 + interval;
         const float target1 = 440.0f * std::exp2((want1 - 69.0f) / 12.0f);
         const float target2 = 440.0f * std::exp2((want2 - 69.0f) / 12.0f);
         // the lag in pitch (log frequency): hz from its octaves
