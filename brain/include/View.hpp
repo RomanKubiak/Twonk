@@ -31,6 +31,7 @@ public:
             instrument,   ///< one of the core's engines: @ref target is a Seq1601::Target
             device,       ///< a MIDI destination: @ref destination (MidiHub's) on @ref channel (1-16)
             drums,        ///< the DRUMS page: the notes play the current kit tab's tracks
+            taken,        ///< a note sequencer started from the keyboard: the notes play nothing themselves
         } kind = none;
         int target = 0;
         int destination = 0, channel = 1;

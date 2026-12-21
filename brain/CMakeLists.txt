@@ -133,6 +133,11 @@ add_executable(twonk
     src/RecordStrip.cpp
     src/ArpStrip.cpp
     src/DarkTime.cpp
+    src/HivePlayer.cpp
+    src/KeyTrigger.cpp
+    src/KeyStrip.cpp
+    src/NoteSources.cpp
+    src/SeqRecord.cpp
     src/DarkTimeView.cpp
     src/MidiHub.cpp
     src/MidiTrackView.cpp
@@ -190,7 +195,6 @@ add_executable(twonk
     src/Seq1601.cpp
     src/Schaltwerk.cpp
     src/SchaltwerkView.cpp
-    src/SequenceView.cpp
     src/AcidView.cpp
     src/SynthCell.cpp
     src/ProOne.cpp
@@ -389,6 +393,14 @@ twonk_cell(proone SOURCES cells/proone/main.cpp src/ProOne.cpp src/StepSeq.cpp s
 twonk_cell(wasp SOURCES cells/wasp/main.cpp src/Wasp.cpp src/StepSeq.cpp)
 twonk_cell(pif SOURCES cells/pif/main.cpp src/Pif.cpp src/StepSeq.cpp)
 twonk_cell(laika SOURCES cells/laika/main.cpp src/Laika.cpp src/StepSeq.cpp)
+# the NOTES page's sequencers, as cells (cells/runtime/SeqProcessor.hpp): one process for each on the page.
+# The core has them too: they are its model of what the panel shows, and it plays a stretch itself
+# when a cell is late with it
+twonk_cell(seq1601 SOURCES cells/seq1601/main.cpp src/Seq1601.cpp src/KeyTrigger.cpp)
+twonk_cell(schaltwerk SOURCES cells/schaltwerk/main.cpp src/Schaltwerk.cpp src/Seq1601.cpp src/KeyTrigger.cpp)
+target_include_directories(schaltwerk SYSTEM PRIVATE ${CMAKE_SOURCE_DIR}/third_party/json)
+twonk_cell(hive SOURCES cells/hive/main.cpp src/HivePlayer.cpp src/Hive.cpp src/Seq1601.cpp src/KeyTrigger.cpp)
+twonk_cell(darktime SOURCES cells/darktime/main.cpp src/DarkTime.cpp src/StepSeq.cpp src/Parameters.cpp src/Seq1601.cpp src/KeyTrigger.cpp)
 twonk_cell(bbd SOURCES cells/bbd/main.cpp cells/bbd/BucketBrigade.cpp)
 target_include_directories(bbd PRIVATE ${CMAKE_SOURCE_DIR}/cells/bbd)
 twonk_cell(drop SOURCES cells/drop/main.cpp cells/drop/DropShifter.cpp)

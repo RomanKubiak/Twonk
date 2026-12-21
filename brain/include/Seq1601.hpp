@@ -1,11 +1,13 @@
 #pragma once
 
+#include "Few.hpp"
 #include "SynthPattern.hpp"
 
 #include <array>
 #include <utility>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 /// @file Seq1601.hpp
 /// @brief An analogue step sequencer in the shape of the ARP 1601.
@@ -57,6 +59,19 @@ public:
         ///        that cannot time them plays them now.
         virtual void noteOnAt(int target, int note, int velocity, std::uint64_t frame) { (void)frame; noteOn(target, note, velocity); }
         virtual void noteOffAt(int target, int note, std::uint64_t frame) { (void)frame; noteOff(target, note); }
+        /// @brief The other channel messages (status without its channel).
+        virtual void shortAt(int target, int status, int data1, int data2, std::uint64_t frame) { (void)target; (void)status; (void)data1; (void)data2; (void)frame; }
+        /// @brief Which of the sequencer's lanes (a row, a track) the calls after it are for.
+        virtual void lane(int lane) { (void)lane; }
+        /// @brief A HIVE's hit: on a drum track or, @c gate of the step long, a synth.
+        struct Hit {
+            int lane = 0, target = 0;     ///< @c target as HiveTargets has it
+            int note = 60, velocity = 100;
+            float gate = 0.5f;
+            double stepSeconds = 0.0, stepFrames = 0.0;
+            std::uint64_t frame = 0;
+        };
+        virtual void hit(const Hit& h) { (void)h; }
     };
 
     /// @brief How the sixteen sliders are divided up, as the 1601's own switch does it.
@@ -80,7 +95,12 @@ public:
         std::array<float, stages> cv{};   ///< 0..1 per stage
         int target = off;                 ///< the engine it plays notes on, or off
         int gateBus = 0;                  ///< the bus that gates its notes
+        int low = 36, span = 24;          ///< the note a slider plays at the bottom, and its travel in semitones
     };
+    /// @brief The row's range made wide enough for @p note, its other notes kept.
+    void reach(int row, int note);
+    void setRange(int row, int low, int span);   ///< @brief Another range, the notes kept where they fit.
+    void setNote(int row, int column, int note); ///< @brief The slider at @p column onto @p note, the range widened if it has to be.
 
     Seq1601();
 
@@ -112,6 +132,9 @@ public:
     /// @brief START / STOP: whether it runs with the transport.
     bool enabled() const { return runEnabled; }
     void setEnabled(bool on) { runEnabled = on; }
+    std::vector<std::string> save() const;    ///< @brief Its settings, a line each.
+    void load(const std::string& line);       ///< @brief One of them back.
+
     void restart() { resetPending = true; }   ///< @brief RESET: the next step is the first stage.
     void step() { stepPending = true; }       ///< @brief STEP: one stage on, now.
 
@@ -129,6 +152,16 @@ public:
     /// @brief One clock step, its notes to be heard at @p frame. The scheduler calls it, a
     ///        little ahead, on every tick that is a multiple of @ref ticksPerStep.
     void stepAt(std::uint64_t frame, NoteSink& notes);
+    // --- from the keyboard, for playWindow (KeyTrigger.hpp) -------------------
+    int lanes() const { return rows; }
+    void transport(bool running, std::int64_t now, NoteSink& notes) { (void)now; run(running, notes); }
+    void playTick(std::int64_t tick, std::uint64_t frame, double framesPerTick, std::uint32_t lanes, NoteSink& notes);
+    void playFree(std::int64_t, std::int64_t, double, std::uint32_t, bool, NoteSink&) {}
+    bool startLanes(std::uint32_t which, std::uint32_t others, std::int64_t from);
+    void stopLanes(std::uint32_t which, std::uint32_t others);
+    void onTheGrid() { origin = 0; }
+    void keyStart() {}
+    std::int64_t cycleTicks(int) const { return static_cast<std::int64_t>(steps) * ticksPerStep(); }
     int ticksPerStep() const;   ///< @brief Transport ticks a clock step lasts, at the division.
     /// @brief What the screen and the outputs show: the steps heard by frame @p frame.
     void showUpTo(std::uint64_t frame);
@@ -148,7 +181,7 @@ private:
     int advance(int from) const;              ///< the next position, honouring order and skip
     int gateIndex(int row, int position) const;  ///< which of the sixteen gates a row reads
     float cvAt(int row, int position) const;  ///< the voltage a row puts out at @p position
-    int quantise(float cv) const;             ///< a voltage as a note
+    int quantise(int row, float cv) const;    ///< a voltage of @p row's output as a note
 
     std::array<Row, rows> rowData{};
     std::array<std::array<bool, allStages>, gateBuses> gates{};
@@ -168,9 +201,10 @@ private:
     bool wasRunning = false;
     std::array<int, rows> sounding{-1, -1};   ///< each output's note, -1 for none
     std::array<int, rows> soundingTarget{off, off};
+    std::int64_t origin = 0;                  ///< the tick its first step falls on
     std::uint64_t noteFrame = 0;              ///< the frame the step being entered is heard at (0: now)
     // what is heard: a step scheduled ahead shows when its frame comes
     int shownStage = -1, shownLast = 0;
-    std::array<std::pair<std::uint64_t, int>, 16> shownQueue{};
+    std::array<Two<std::uint64_t, int>, 16> shownQueue{};
     int shownCount = 0;
 };

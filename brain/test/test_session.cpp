@@ -32,6 +32,28 @@ static void ck(const char* what, bool ok)
     if (!ok) fails++;
 }
 
+/// The NOTES page's part of a session, with one 1601 in it.
+struct One1601 final : SessionPart {
+    explicit One1601(Seq1601& s) : seq(s) {}
+    std::string capture() const override
+    {
+        std::string out;
+        for (const std::string& l : seq.save()) out += "source 1601 1 " + l + "\n";
+        return out;
+    }
+    void apply(const std::string& body) override
+    {
+        seq = Seq1601{};
+        const std::string head = "source 1601 1 ";
+        for (std::size_t at = 0; at < body.size();) {
+            const std::size_t end = std::min(body.find('\n', at), body.size());
+            if (body.compare(at, head.size(), head) == 0) seq.load(body.substr(at + head.size(), end - at - head.size()));
+            at = end + 1;
+        }
+    }
+    Seq1601& seq;
+};
+
 int main()
 {
     Sequencer sequencer;
@@ -44,7 +66,9 @@ int main()
     SynthPlayer synth;
     SynthPatches patches;
     Seq1601 seq;
-    Session session(sequencer, params, packs, video, synth, patches, seq);
+    Session session(sequencer, params, packs, video, synth, patches);
+    One1601 part(seq);
+    session.setNoteSources(&part);
 
     // --- set something up ---------------------------------------------------
     synth.pattern(0).setLength(32);
@@ -93,7 +117,9 @@ int main()
     SynthPlayer synth2;
     SynthPatches patches2;
     Seq1601 seq2;
-    Session session2(sequencer2, params2, packs2, video2, synth2, patches2, seq2);
+    Session session2(sequencer2, params2, packs2, video2, synth2, patches2);
+    One1601 part2(seq2);
+    session2.setNoteSources(&part2);
     // an old session's patch lines still read (the App brings them across to the ODDY instances)
     const auto id = [](odyssey::Param p) { return std::to_string(static_cast<unsigned>(p)); };
     const std::string old = saved + "patch 0 " + id(odyssey::Param::cutoff) + " 12345\n" + "patch 1 " + id(odyssey::Param::reso) + " 54321\n" +
@@ -205,7 +231,9 @@ int main()
         SynthPlayer sy;
         SynthPatches pa;
         Seq1601 sq;
-        Session s(seqr, ps, packs, vid, sy, pa, sq);
+        Session s(seqr, ps, packs, vid, sy, pa);
+        One1601 part3(sq);
+        s.setNoteSources(&part3);
         tempo.set(97.0f);
         level.set(-12.0f);
         sy.pattern(0).add(0, 60, 4, 100);
@@ -268,7 +296,9 @@ int main()
         SynthPlayer sy;
         SynthPatches pa;
         Seq1601 s1;
-        Session s(sq, ps, packs, vid, sy, pa, s1);
+        Session s(sq, ps, packs, vid, sy, pa);
+        One1601 part4(s1);
+        s.setNoteSources(&part4);
         DrumTabs tabs;
         s.setDrumTabs(&tabs);
         const int a = sq.addTrack(Sequencer::Kind::sampler);

@@ -5,7 +5,6 @@
 #include "X0xView.hpp"
 #include "Seq1601.hpp"
 #include "Schaltwerk.hpp"
-#include "SequenceView.hpp"
 #include "SynthPatches.hpp"
 #include "SynthPlayer.hpp"
 #include "SynthView.hpp"
@@ -31,7 +30,6 @@
 #include "Parameters.hpp"
 #include "SamplePacks.hpp"
 #include "OdysseyLink.hpp"
-#include "Arp1601View.hpp"
 #include "EvolverLink.hpp"
 #include "EvolverView.hpp"
 #include "LooperView.hpp"
@@ -168,10 +166,8 @@ private:
     ///        on a MIDI track its tone offsets as controllers.
     void triggerMidi(int track, const Track::Step& data, double stepSeconds, int hits, double delay);
     /// @brief Play the HIVE's step @p step (every octagon with a hit on it) on frame @p frame.
-    void triggerHive(const HiveState& hv, int octagon, int step, double stepSeconds, double stepFrames, std::uint64_t frame);
-    std::array<double, hive::maxOctagons> hiveFreeNext{};      ///< FREE octagons: the frame of their next step
-    std::array<std::int64_t, hive::maxOctagons> hiveFreeStep{}; ///< ...and its number
-    std::array<bool, hive::maxOctagons> hiveFreeRunning{};      ///< started with the transport
+    void playHit(const Seq1601::NoteSink::Hit& h);   ///< @brief A HIVE's hit: on its sampler or drum track, or synth.
+    void playSources();                              ///< @brief The NOTES page's sequencers, up to the horizon.
     /// @brief The 303s' MIDI OUT for 16th @p n of the transport, from their patterns, timed to
     ///        leave with their sound.
     void schedule303Midi(std::int64_t n, const TransportLine::Snapshot& line);
@@ -356,8 +352,6 @@ private:
     SessionStore sessionStore;    ///< Session files and the writer thread.
     OdysseyLink odyssey;          ///< Link to the odyssey synth board, if it is attached.
     SynthPatches synthPatches;    ///< The odyssey patches the Core holds.
-    Seq1601 seq1601;              ///< The first 1601-style step sequencer, run on this machine.
-    Seq1601 seq1601b;             ///< The second, under it on the 1601 screen.
     /// @brief Where the 1601s' notes go: the board, an Evolver or a 303, by the output's target.
     struct SeqNotes : Schaltwerk::Sink {
         App& app;
@@ -369,6 +363,7 @@ private:
         /// @brief The Schaltwerk's other events (controllers, aftertouch, pitch bend, program
         ///        changes) to the engines that take MIDI: an Evolver, VACMOD, the drones.
         void shortAt(int target, int status, int data1, int data2, std::uint64_t frame) override;
+        void hit(const Hit& h) override { app.playHit(h); }
     } seqNotes{*this};
     /// @brief The keyboards' arpeggiators and LATCH (KeyArp): their notes, on the audio clock.
     struct ArpNotes : KeyArp::Out {
@@ -432,11 +427,9 @@ private:
     DrumTabs drumTabs;            ///< The DRUMS screen's kit tabs (kept in the session).
     X0xView x0xView;              ///< The x0x screen: sampler, drum synth and MIDI tracks on one grid.
     SynthView rollView;           ///< The ROLL screen: the odyssey voices' piano rolls.
-    Arp1601View seqView;          ///< The 1601s: both sequencers, each as the 1601's panel.
-    Schaltwerk schaltwerk;        ///< The Doepfer Schaltwerk: eight trigger tracks, patterns, songs.
-    std::string schaltwerkState;  ///< Its memory's file (its 128 patterns, 16 songs), found at start-up.
+    std::string schaltwerkState;  ///< SCHALTWERK 1's memory's file (its 128 patterns, 16 songs), found at start-up.
     double schaltwerkSavedAt = 0.0;
-    SequenceView sequenceView{seqView, schaltwerk};   ///< The SEQUENCE screen: the 1601s or the Schaltwerk.
+    unsigned schaltwerkSaved = 0;   ///< its revision then
     Tb303View tb303View;          ///< The 303 screen: two Open303 voices, their patterns and knobs.
     AcidView acidView{tb303View, engine, params};   ///< The ACID screen: the 303s, or the two Pro-Ones.
     MidiThru midiThru{midiHub, prefs};             ///< MIDI inputs patched straight to a destination.
@@ -466,7 +459,6 @@ private:
     CtrlrView ctrlrView;          ///< The CTRLR screen: editors for outboard gear, from the ctrlr6/ device files.
     CoreModView coreModView;      ///< The MOD screen: the core's LFOs and envelopes, routed to the effects.
     DroneView droneView;          ///< The DRONE screen: grains or wavetables from the loops.
-    HiveView hiveView;            ///< The HIVE screen: rhythm generators on octagons.
     int evolverParamBase = -1;    ///< Index of "evo.1.0"; the 512 Evolver parameters follow it.
     int evolverStepBase = -1;     ///< Index of "evo.1.s0"; the 256 sequencer steps follow it.
     bool evoWasPaused = false;    ///< The transport was paused (not stopped) last frame: CONTINUE, not START.
@@ -494,9 +486,9 @@ private:
     ModView stripRoutes;          ///< Its ROUTES.
     XyPadView stripPad;           ///< Its XY PAD.
     SettingsView settingsView;    ///< Audio, MIDI, folder and UI settings.
-    std::array<DarkTime, DarkTime::units> darkTimes{DarkTime(0), DarkTime(1), DarkTime(2), DarkTime(3)};   ///< The NOTES page's Dark Times.
     /// @brief The NOTES tab: the roll, the 1601s, the Schaltwerk, the HIVE and the Dark Times, as tabs added on demand.
-    NotesView notesView{params, rollView, sequenceView, hiveView, darkTimes};
+    NoteSources noteSources{engine, params, transport, rollView, seqNotes};
+    NotesView notesView{noteSources};
     TascamView tascamView{mixerView};   ///< The Tascam's own mixer, a page of MIX.
     /// @brief The MIX tab: the core's mixer, the twonk mixer, the Tascam's and the routing.
     TabGroupView mixGroup{"MIX", "mix", {{IM_COL32(52, 110, 190, 255), IM_COL32(110, 170, 225, 255)}, 2}, {&mixerView, &mxrView, &tascamView, &routingView}};

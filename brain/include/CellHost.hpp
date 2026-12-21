@@ -38,7 +38,8 @@ public:
     /// @param name the cell's name, for the log ("stardust_lpd").
     /// @param path its program. Starting it is the supervisor's job; the constructor returns at once.
     /// @param priority the SCHED_FIFO priority of the cell's processing threads.
-    CellHost(std::string name, std::string path, int priority);
+    /// @param extraBytes memory shared with the cell beyond cell::Shared (see @ref extra).
+    CellHost(std::string name, std::string path, int priority, std::size_t extraBytes = 0);
     ~CellHost();   ///< @brief Asks the cell to leave, then kills it if it has not within 300 ms.
     CellHost(const CellHost&) = delete;
     CellHost& operator=(const CellHost&) = delete;
@@ -115,6 +116,8 @@ public:
     ///        device list, see cell::RawPort): null before it exists. Only the parts the core
     ///        writes may be written.
     cell::Shared* shared() const;
+    /// @brief The memory after it asked for at the start, zeroed then; null without any.
+    void* extra() const;
 
     /// @brief Forget the block before for @p instance: the next block goes straight through, and
     ///        the cell clears its state first. For a new owner of the instance; its thread.

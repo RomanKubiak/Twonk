@@ -1,7 +1,9 @@
 #include "DarkTimeView.hpp"
 
 #include "DarkTime.hpp"
+#include "NoteRecorder.hpp"
 #include "Parameters.hpp"
+#include "RecordStrip.hpp"
 #include "Theme.hpp"
 #include "Widgets.hpp"
 #include "Widgets/Hardware.hpp"
@@ -161,6 +163,12 @@ void DarkTimeView::draw(DarkTime& dt, int unit, ImVec2 pos, ImVec2 size)
             const std::string n = std::to_string(s + 1);
             const bool lit = dt.shownStep(row) == s || (dt.shownStep(0) == s);
             knob(p(unit, "k" + n), ImVec2(X(cx), Y(top + 60)), 24.0f * scale, true, lit);
+            {   // recorded step by step: where it goes next
+                const rec::Recorder& r = rec::Recorder::get();
+                const int at = r.cursor("darktime." + std::to_string(unit + 1));
+                if (at >= 0 && (dt.linked() == DarkTime::sixteen ? at == s : at % 8 == c && (r.duo() || std::min(r.lane(), 1) == row)))
+                    widgets::recordCursor(ImVec2(X(cx - colW * 0.48f), Y(top + 4)), ImVec2(X(cx + colW * 0.48f), Y(top + 168)));
+            }
             ImGui::PushID(s);
             toggle(p(unit, "pad" + n), ImVec2(X(cx - 26), Y(top + 134)), 8.5f * scale, "Skip", "Off", "On", 3);
             toggle(p(unit, "flow" + n), ImVec2(X(cx + 26), Y(top + 134)), 8.5f * scale, "Stop", "Cont.", "Jump", 3);

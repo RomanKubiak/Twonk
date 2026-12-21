@@ -41,7 +41,7 @@ public:
     /// @param seq       The step sequencer, which shares the screen with the roll.
     /// @param section   Which of the three screens this one is.
     SynthView(Transport& transport, OdysseyLink& link, SynthPlayer& player, SynthPatches& patches,
-              Seq1601& seq, Section section = Section::synth);
+              Section section = Section::synth);
 
     const char* name() const override { return section == Section::roll ? "ROLL" : section == Section::seq ? "1601" : "ODDY"; }
     /// @brief What --view and the scripts call it.
@@ -108,7 +108,6 @@ private:
     OdysseyLink& link;
     SynthPlayer& player;
     SynthPatches& patches;
-    Seq1601& seq;
 
     Page page = Page::roll;
     int voice = 0;                  ///< which odyssey voice is being edited

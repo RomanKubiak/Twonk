@@ -235,13 +235,12 @@ void noteName(int pitch, char* out, std::size_t n)
 }  // namespace
 
 SynthView::SynthView(Transport& transportIn, OdysseyLink& linkIn, SynthPlayer& playerIn,
-                     SynthPatches& patchesIn, Seq1601& seqIn, Section sectionIn)
+                     SynthPatches& patchesIn, Section sectionIn)
     : section(sectionIn)
     , transport(transportIn)
     , link(linkIn)
     , player(playerIn)
     , patches(patchesIn)
-    , seq(seqIn)
 {
     page = static_cast<Page>(firstPage());
 }
@@ -943,6 +942,5 @@ View::LiveTarget SynthView::liveTarget() const
     LiveTarget t;
     t.kind = LiveTarget::instrument;
     t.target = Seq1601::oddy1 + voice;
-    if (section == Section::seq && seq.row(0).target != Seq1601::off) t.target = seq.row(0).target;
     return t;
 }

@@ -16,7 +16,7 @@ class Schaltwerk;
 /// values as bars (a tap picks the step, a drag up or down sets it).
 class SchaltwerkView {
 public:
-    explicit SchaltwerkView(Schaltwerk& sequencer) : sw(sequencer) {}
+    SchaltwerkView(Schaltwerk& sequencer, int number) : sw(sequencer), number(number) {}
     void draw(ImVec2 pos, ImVec2 size);
 
 private:
@@ -33,6 +33,7 @@ private:
     bool blink(double hz) const;
 
     Schaltwerk& sw;
+    const int number;   ///< "SCHALTWERK 2"
     ImDrawList* dl = nullptr;
     float encoderAccum = 0.0f, cardAccum = 0.0f, barAccum = 0.0f;
 };

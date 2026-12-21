@@ -1,5 +1,7 @@
 #include "SchaltwerkView.hpp"
 
+#include "NoteRecorder.hpp"
+#include "RecordStrip.hpp"
 #include "Schaltwerk.hpp"
 #include "Theme.hpp"
 #include "Widgets/Touch.hpp"
@@ -302,6 +304,9 @@ void SchaltwerkView::draw(ImVec2 pos, ImVec2 size)
             else if (sw.recordPosition(t, s)) led = blink(2.0) ? 2 : led;       // record step's place: slow
             ImGui::PushID(s);
             if (button("step", ImVec2(x, y), bs, led, sw.playingStep(t) == s)) sw.pressStep(t, s);
+            const rec::Recorder& r = rec::Recorder::get();
+            if (r.cursor("schaltwerk." + std::to_string(number)) == s && (t == r.lane() || (r.duo() && t == r.lane() + 1)))   // recorded: where it goes next
+                widgets::recordCursor(ImVec2(x - C * 0.48f, y - R * 0.46f), ImVec2(x + C * 0.48f, y + R * 0.46f));
             ImGui::PopID();
         }
         ImGui::PopID();

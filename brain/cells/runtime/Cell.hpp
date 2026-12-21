@@ -28,6 +28,7 @@ struct Io {
     const DeviceList* devices; ///< The core's list (Descriptor::wantsDevices): read with copyDevices
     const std::atomic<float>* controls;   ///< An instrument's controls (cell::Panel), as of this block
     std::atomic<float>* states;           ///< ... and what it shows: written here
+    void* extra;                          ///< the memory after cell::Shared (Shared::extraBytes of it), null without any
 };
 
 /// @brief Ask for the device whose name holds @p name (any case) on raw port @p p; "" closes it.

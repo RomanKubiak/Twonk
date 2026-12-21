@@ -23,34 +23,35 @@ class Parameters;
 /// SKIP passes a step over, OFF is a step without a note, STOP halts the row after the step
 /// until CONT, and a switch thrown to JUMP sends the row to its step on the next clock.
 ///
-/// Its settings are "darktime.N.*" parameters, so sessions keep them. The app reads them once a
+/// There can be any number of them. Its settings are "darktime.N.*" parameters, so sessions keep them. The app reads them once a
 /// frame (@ref read) and clocks it from its step scheduler (@ref tick, @ref runFree), ahead of
 /// the sound, each step's notes on their frame; everything is on the UI thread.
 class DarkTime {
 public:
-    static constexpr int units = 4;          ///< Dark Times there can be on the NOTES page
     static constexpr int rowSteps = 8, steps = 16, rows = 2;
     enum Pad : int { padSkip, padOff, padOn };        ///< a step's upper switch, top to bottom
     enum Flow : int { flowStop, flowCont, flowJump };    ///< its other switch
-    enum Sync : int { internal, transport };
+    enum Sync : int { internal, synced };
     enum Link : int { twoRows, sixteen };
 
-    explicit DarkTime(int unit) : unit(unit) {}
+    explicit DarkTime(int unit = 0) : unit(unit) {}
 
-    static void registerParameters(Parameters& params);
+    /// @brief Its settings, one parameter each, in this order.
+    enum Setting : int { sKnob = 0, sPad = steps, sFlow = steps * 2, sTransA = steps * 3, sTransB, sRange, sQuant, sDirA, sDirB, sLink, sSync,
+                         sClock, sWidth, sRun, sTargetA, sTargetB, sRootA, sRootB, sVel, settingCount };
+    using Settings = std::array<Parameter*, settingCount>;
+    /// @brief Unit @p unit's parameters added (again); where they are, to @ref read from.
+    static Settings registerParameters(Parameters& params, int unit);
+    static void retireParameters(Parameters& params, int unit);
     /// @brief "darktime.2.k5" for unit 1 (from 0), @p what "k5".
     static std::string key(int unit, const std::string& what);
     std::string key(const std::string& what) const { return key(unit, what); }
 
     /// @brief Its settings from the parameters, once a frame (before the scheduler runs).
-    void read(Parameters& params);
+    void read(const Settings& from);
     /// @brief Start and stop with the transport and RUN, and take the buttons. Every frame;
     ///        @p now: the frame being heard (STEP's note is timed from it; 0: now).
     void run(bool transportRunning, std::uint64_t now, Seq1601::NoteSink& notes);
-    /// @brief Transport tick @p tick, heard at @p frame: a clock step when synced and due.
-    void tick(std::int64_t tick, std::uint64_t frame, double framesPerTick, Seq1601::NoteSink& notes);
-    /// @brief INTERNAL: the clock steps from frame @p now up to @p horizon, at @p rate Hz.
-    void runFree(std::int64_t now, std::int64_t horizon, double rate, Seq1601::NoteSink& notes);
     void stop(Seq1601::NoteSink& notes);     ///< @brief Let go of its notes, from the start again.
     void showUpTo(std::uint64_t frame);      ///< @brief The lights: the steps heard by @p frame.
 
@@ -67,10 +68,24 @@ public:
     int noteOf(int s) const;
     /// @brief What CLOCK reads: "4.0 Hz", or "1/16" synced.
     std::string clockText() const;
+    int linked() const { return link; }
+    int rootOf(int row) const { return root[static_cast<std::size_t>(link == sixteen ? 0 : row)]; }
+
+    // --- from the keyboard, for playWindow (KeyTrigger.hpp) ---------------------------------
+    int lanes() const { return link == sixteen ? 1 : rows; }
+    void transport(bool running, std::int64_t now, Seq1601::NoteSink& notes) { run(running, static_cast<std::uint64_t>(now), notes); }
+    void playTick(std::int64_t tick, std::uint64_t frame, double framesPerTick, std::uint32_t lanes, Seq1601::NoteSink& notes);
+    void playFree(std::int64_t now, std::int64_t horizon, double rate, std::uint32_t lanes, bool atOnce, Seq1601::NoteSink& notes);
+    bool startLanes(std::uint32_t which, std::uint32_t others, std::int64_t from);
+    void stopLanes(std::uint32_t which, std::uint32_t others);
+    void onTheGrid() { origin = 0; }
+    void keyStart() {}
+    std::int64_t cycleTicks(int) const { return static_cast<std::int64_t>(link == sixteen ? steps : rowSteps) * ticksPerStep(); }
+
     int target(int row) const { return targets[static_cast<std::size_t>(row)]; }
 
 private:
-    void clockStep(std::uint64_t frame, double stepFrames, Seq1601::NoteSink& notes);
+    void clockStep(std::uint64_t frame, double stepFrames, Seq1601::NoteSink& notes, std::uint32_t lanes = 3u);
     int nextStep(int row);
     void land(int row, int s, std::uint64_t frame, double stepFrames, Seq1601::NoteSink& notes);
     float random01();
@@ -81,7 +96,7 @@ private:
     std::array<float, steps> knob{};
     std::array<int, steps> pad{}, flow{}, flowWas{};
     std::array<int, rows> transpose{}, direction{}, targets{}, root{};
-    int range = 0, quantize = 0, link = twoRows, sync = transport, velocity = 100;
+    int range = 0, quantize = 0, link = twoRows, sync = synced, velocity = 100;
     float clock = 0.5f, width = 0.5f;
     bool runOn = true, readOnce = false;
     // what it is doing
@@ -91,6 +106,7 @@ private:
     std::array<int, rows> sounding{-1, -1}, soundingTarget{};
     bool contWanted = false, resetWanted = false, stepWanted = false, wasPlaying = false;
     double freeNext = -1.0;
+    std::int64_t origin = 0;   ///< the tick a first step falls on
     std::uint32_t seed = 0x2545F491u;
     // the lights, as heard
     std::array<int, rows> shown{-1, -1};

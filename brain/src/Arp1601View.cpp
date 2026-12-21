@@ -1,5 +1,7 @@
 #include "Arp1601View.hpp"
 
+#include "NoteRecorder.hpp"
+#include "RecordStrip.hpp"
 #include "Seq1601.hpp"
 #include "SynthPattern.hpp"
 #include "Theme.hpp"
@@ -90,34 +92,21 @@ bool Arp1601View::slideSwitch(const char* id, ImVec2 pos, ImVec2 size, const cha
 
 void Arp1601View::draw(ImVec2 pos, ImVec2 size)
 {
-    if (shown >= 0) {   // one of them, the whole height: room for the gates and the sliders
-        drawPanel(shown, pos, size);
-        return;
-    }
-    const float gap = Theme::px(8.0f);
-    const float h = (size.y - gap) * 0.5f;
-    drawPanel(0, pos, ImVec2(size.x, h));
-    drawPanel(1, ImVec2(pos.x, pos.y + h + gap), ImVec2(size.x, h));
-}
-
-void Arp1601View::drawPanel(int index, ImVec2 pos, ImVec2 size)
-{
-    Seq1601& seq = *seqs[static_cast<std::size_t>(index)];
     ImDrawList* d = ImGui::GetWindowDrawList();
     const ImVec2 end(pos.x + size.x, pos.y + size.y);
     d->AddRectFilled(pos, end, ImGui::GetColorU32(slate), Theme::px(6.0f));
     const Theme::PaletteScope colours(printInk, slate);
-    ImGui::PushID(index);
+    ImGui::PushID(number);
     char text[64];
 
     const float pad = Theme::px(10.0f);
     const float ctlH = Theme::px(32.0f);
 
     // ---- across the top: its name, and the MOD sources its outputs and gates are
-    std::snprintf(text, sizeof text, "ARP  Sequencer  %d", index + 1);
+    std::snprintf(text, sizeof text, "ARP  Sequencer  %d", number);
     widgets::textLeft(ImVec2(pos.x + pad, pos.y + Theme::px(4.0f)), ImVec2(pos.x + Theme::px(320.0f), pos.y + Theme::px(4.0f) + ctlH), text,
                       Theme::px(22.0f), print);
-    std::snprintf(text, sizeof text, "MOD SOURCES:  1601 %d  OUT A / OUT B / GATE 1-3", index + 1);
+    std::snprintf(text, sizeof text, "MOD SOURCES:  1601 %d  OUT A / OUT B / GATE 1-3", number);
     textRight(ImVec2(end.x - pad - Theme::px(500.0f), pos.y + Theme::px(4.0f)), ImVec2(end.x - pad, pos.y + Theme::px(4.0f) + ctlH), text,
               Theme::px(12.0f), printDim);
 
@@ -192,6 +181,13 @@ void Arp1601View::drawPanel(int index, ImVec2 pos, ImVec2 size)
         if (widgets::panelSlider("cv", ImVec2(colW, sliderH), &v, widgets::CapColour::yellow, false, past ? nullptr : text))
             r.cv[static_cast<std::size_t>(s)] = v;
         ImGui::PopID();
+    }
+    if (const int step = rec::Recorder::get().cursor("1601." + std::to_string(number)); step >= 0) {   // recorded step by step: where it goes next
+        const int first = single ? step : std::min(rec::Recorder::get().lane(), 1) * 8 + step % 8;
+        for (const int c : {first, !single && rec::Recorder::get().duo() ? step % 8 + 8 : first}) {
+            const float x = x0 + static_cast<float>(c) * colW + (c >= 8 ? groupGap : 0.0f);
+            widgets::recordCursor(ImVec2(x, gateTop - Theme::px(1.0f)), ImVec2(x + colW, numberY + Theme::px(16.0f)));
+        }
     }
     // the two outputs' lines, A under the first eight, B under the second
     for (int row = 0; row < 2; ++row) {
@@ -282,7 +278,7 @@ void Arp1601View::drawPanel(int index, ImVec2 pos, ImVec2 size)
             // the targets but PRO-ONE 2 (one Pro-One now; an old session's still plays it)
             const auto toTarget = [](int i) { return i >= Seq1601::proOne2 ? i + 1 : i; };
             int target = r.target > Seq1601::proOne2 ? r.target - 1 : r.target == Seq1601::proOne2 ? Seq1601::proOne1 : r.target;
-            std::snprintf(text, sizeof text, "1601 %d  OUTPUT %c  ->  PLAYS", index + 1, row == 0 ? 'A' : 'B');
+            std::snprintf(text, sizeof text, "1601 %d  OUTPUT %c  ->  PLAYS", number, row == 0 ? 'A' : 'B');
             if (widgets::choice("target", text, target, Seq1601::targetCount - 1, [&](int i) { return Seq1601::targetName(toTarget(i)); }, ImVec2(qw, ctlH)))
                 r.target = toTarget(target);
             y += ctlH + Theme::px(6.0f);
@@ -291,6 +287,17 @@ void Arp1601View::drawPanel(int index, ImVec2 pos, ImVec2 size)
             std::snprintf(text, sizeof text, "GATE BUS %d", r.gateBus + 1);
             if (widgets::button("bus", text, ImVec2(qw * 0.65f, ctlH), r.target != Seq1601::off))
                 r.gateBus = (r.gateBus + 1) % Seq1601::gateBuses;
+            y += ctlH + Theme::px(6.0f);
+            if (boxH > Theme::px(150.0f)) {   // what a slider's travel is: from which note, how many octaves
+                widgets::textLeft(ImVec2(qx, y), ImVec2(qx + qw * 0.4f, y + ctlH), "RANGE", Theme::px(11.0f), r.target != Seq1601::off ? print : printDim);
+                ImGui::SetCursorScreenPos(ImVec2(qx + qw * 0.2f, y));
+                int low = r.low / 12, octaves = std::clamp(r.span / 12, 1, 10) - 1;
+                if (widgets::choice("low", "SLIDERS  ->  LOWEST NOTE", low, 9, [](int i) { return "C" + std::to_string(i - 1); }, ImVec2(qw * 0.36f, ctlH)))
+                    seq.setRange(row, low * 12, r.span);
+                ImGui::SetCursorScreenPos(ImVec2(qx + qw * 0.58f, y));
+                if (widgets::choice("span", "SLIDERS  ->  OCTAVES", octaves, 8, [](int i) { return std::to_string(i + 1) + " OCT"; }, ImVec2(qw * 0.42f, ctlH)))
+                    seq.setRange(row, r.low, (octaves + 1) * 12);
+            }
             ImGui::PopID();
         }
     }

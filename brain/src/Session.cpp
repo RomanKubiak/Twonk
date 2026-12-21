@@ -12,7 +12,6 @@
 #include "Parameters.hpp"
 #include "SamplePacks.hpp"
 #include "ModMatrix.hpp"
-#include "Seq1601.hpp"
 #include "Sequencer.hpp"
 #include "SynthPatches.hpp"
 #include "SynthPlayer.hpp"
@@ -117,14 +116,13 @@ int grownSlot(int slot, bool pooled, int oldMixerTracks, bool pifMissing)
 }  // namespace
 
 Session::Session(Sequencer& sequencer, Parameters& params, SamplePacks& packs, VideoControl& video,
-                 SynthPlayer& synth, SynthPatches& patches, Seq1601& seq)
+                 SynthPlayer& synth, SynthPatches& patches)
     : sequencer(sequencer)
     , params(params)
     , packs(packs)
     , video(video)
     , synth(synth)
     , patches(patches)
-    , seq(seq)
 {
 }
 
@@ -255,33 +253,7 @@ std::string Session::captureSynth() const
         }
     }
     // the board's patches are not written: they are the CTRLR page's ODDY instances' parameters now
-    out += captureSeq(seq, "seq");
-    if (seq2)
-        out += captureSeq(*seq2, "seq2");
-    return out;
-}
-
-/// @brief The step sequencer: its settings, its two rows and its gate buses.
-std::string Session::captureSeq(const Seq1601& seq, const std::string& prefix) const
-{
-    // the settings line keeps its old places (the three zeros were the voice link's), so an
-    // older build still reads the rest
-    std::string out = prefix + " " + std::to_string(seq.length()) + " " + std::to_string(seq.division()) + " 0 0 0 " +
-                      std::to_string(static_cast<int>(seq.mode())) + " " + std::to_string(static_cast<int>(seq.order())) + " " +
-                      std::to_string(static_cast<int>(seq.bus3())) + " " + std::to_string(seq.enabled() ? 1 : 0) + "\n";
-    for (int r = 0; r < Seq1601::rows; ++r) {
-        const Seq1601::Row& row = seq.row(r);
-        out += prefix + "row " + std::to_string(r) + " 0 0 1";
-        for (int s = 0; s < Seq1601::rowStages; ++s)
-            out += " " + formatValue(row.cv[static_cast<std::size_t>(s)]);
-        out += "\n";
-        out += prefix + "out " + std::to_string(r) + " " + std::to_string(row.target) + " " + std::to_string(row.gateBus) + "\n";
-    }
-    for (int b = 0; b < Seq1601::gateBuses; ++b) {
-        out += prefix + "gate " + std::to_string(b) + " ";
-        for (int s = 0; s < Seq1601::allStages; ++s) out += seq.gate(b, s) ? '1' : '0';
-        out += "\n";
-    }
+    if (noteSources) out += noteSources->capture();
     return out;
 }
 
@@ -366,10 +338,7 @@ void Session::apply(const std::string& body)
     }
     patches.reset();
     patchLines = 0;
-    seq = Seq1601{};      // a file never inherits the sequencer that was loaded before it
-    if (seq2) {
-        *seq2 = Seq1601{};
-    }
+    if (noteSources) noteSources->apply(body);   // which there are, and what they hold: their parameters come with the rest
     if (mods)
         mods->clear();    // nor the routes
     KeyArp::resetAll();   // nor the keyboards' arpeggiators
@@ -474,45 +443,6 @@ void Session::apply(const std::string& body)
                 std::getline(fields, rest);
                 mods->applyRecord(rest);
             }
-        } else if ((kind == "seq" || kind == "seq2") && (kind == "seq" || seq2)) {
-            Seq1601& seq = kind == "seq" ? this->seq : *seq2;
-            int len = 8, div = 2, unused = 0, mode = 0, order = 0, bus3 = 0, enabled = 1;
-            if (!(fields >> len >> div >> unused >> unused >> unused)) continue;
-            fields >> mode >> order >> bus3 >> enabled;   // absent in a file written before these existed
-            seq.setMode(static_cast<Seq1601::Mode>(std::clamp(mode, 0, 1)));
-            seq.setOrder(static_cast<Seq1601::Order>(std::clamp(order, 0, 1)));
-            seq.setBus3(static_cast<Seq1601::Bus3>(std::clamp(bus3, 0, 2)));
-            seq.setLength(len);                 // after the mode, which sets its ceiling
-            seq.setDivision(div);
-            seq.setEnabled(enabled != 0);
-        } else if ((kind == "seqrow" || kind == "seq2row") && (kind == "seqrow" || seq2)) {
-            Seq1601& seq = kind == "seqrow" ? this->seq : *seq2;
-            int r = -1, dest = 0, param = 0;
-            float amount = 1.0f;
-            if (!(fields >> r >> dest >> param >> amount) || r < 0 || r >= Seq1601::rows)
-                continue;
-            Seq1601::Row& row = seq.row(r);
-            // a file from before the outputs had engines: a row that played pitch plays the
-            // first Odyssey voice; its seqout line, if any, follows and decides
-            row.target = dest == 1 || dest == 3 || dest == 4 ? Seq1601::oddy1 : Seq1601::off;
-            for (int s = 0; s < Seq1601::rowStages; ++s) {
-                float cv = 0.5f;
-                if (!(fields >> cv)) break;
-                row.cv[static_cast<std::size_t>(s)] = std::clamp(cv, 0.0f, 1.0f);
-            }
-        } else if ((kind == "seqout" || kind == "seq2out") && (kind == "seqout" || seq2)) {
-            Seq1601& seq = kind == "seqout" ? this->seq : *seq2;
-            int r = -1, target = 0, bus = 0;
-            if (!(fields >> r >> target >> bus) || r < 0 || r >= Seq1601::rows) continue;
-            seq.row(r).target = std::clamp(target, 0, Seq1601::targetCount - 1);
-            seq.row(r).gateBus = std::clamp(bus, 0, Seq1601::gateBuses - 1);
-        } else if ((kind == "seqgate" || kind == "seq2gate") && (kind == "seqgate" || seq2)) {
-            Seq1601& seq = kind == "seqgate" ? this->seq : *seq2;
-            int b = -1;
-            std::string bits;
-            if (!(fields >> b >> bits) || b < 0 || b >= Seq1601::gateBuses) continue;
-            for (int s = 0; s < Seq1601::allStages; ++s)
-                seq.setGate(b, s, s < static_cast<int>(bits.size()) && bits[static_cast<std::size_t>(s)] == '1');
         } else if (kind == "roll") {
             int v = -1, length = 16, division = SynthPattern::defaultDivision, mute = 0;
             if (!(fields >> v >> length >> division) || v < 0 || v >= SynthPlayer::voiceCount)

@@ -65,7 +65,7 @@
 namespace cell {
 
 constexpr std::uint32_t magic = 0x4C4C4543;   ///< "CELL"
-constexpr std::uint32_t abiVersion = 11;      ///< Bumped when this layout changes.
+constexpr std::uint32_t abiVersion = 12;      ///< Bumped when this layout changes.
 
 constexpr std::size_t cacheLine = 64;   ///< Cortex-A72, A76 and A55 alike.
 
@@ -314,6 +314,7 @@ struct Shared {
     std::uint32_t parent;                    ///< The core's pid: the cell leaves when it is gone.
     std::atomic<std::uint32_t> sampleRate;   ///< The core's; the cell prepares again when it moves.
     std::atomic<std::uint32_t> stop;         ///< The core asks the cell to leave.
+    std::uint32_t extraBytes;                ///< (ABI 12) Memory of its own after this struct: a note sequencer's, cell/Sequencer.hpp.
     // written by the cell
     alignas(cacheLine) std::atomic<std::uint32_t> ready;   ///< futex: the cell's pid once it serves.
     std::atomic<std::uint32_t> heartbeat;                  ///< Bumped about ten times a second.

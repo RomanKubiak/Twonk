@@ -42,70 +42,76 @@ int onScale(float semis, const int* scale, int count)
 
 std::string DarkTime::key(int unit, const std::string& what) { return "darktime." + std::to_string(unit + 1) + "." + what; }
 
-void DarkTime::registerParameters(Parameters& params)
+DarkTime::Settings DarkTime::registerParameters(Parameters& params, int u)
 {
-    std::vector<std::string> targetNames;
-    for (int k = 0; k < Seq1601::targetCount; ++k) targetNames.push_back(Seq1601::targetName(k));
-    const auto role = ParamRole::none;
-    for (int u = 0; u < units; ++u) {
-        const auto add = [&](const std::string& what, const char* label, ParamKind kind, float lo, float hi, float step, float def,
-                             const std::vector<std::string>& options = {}) {
-            Parameter& p = params.add(key(u, what), label, kind, lo, hi, step, def, role, -1, options);
-            p.setGroup("NOTES/DARK TIME " + std::to_string(u + 1));
-        };
-        for (int s = 0; s < steps; ++s) {
-            const std::string n = std::to_string(s + 1);
-            add("k" + n, ("Step " + n).c_str(), ParamKind::real, 0, 1, 0.01f, 0.3f + 0.05f * static_cast<float>(s % 8));
-            add("pad" + n, ("Step " + n + " on").c_str(), ParamKind::option, 0, 2, 1, padOn, padNames);
-            add("flow" + n, ("Step " + n + " flow").c_str(), ParamKind::option, 0, 2, 1, flowCont, flowNames);
-        }
-        add("transa", "Transpose 1-8", ParamKind::option, 0, 2, 1, 1, transposeNames);
-        add("transb", "Transpose 9-16", ParamKind::option, 0, 2, 1, 1, transposeNames);
-        add("range", "Range", ParamKind::option, 0, 2, 1, 0, rangeNames);
-        add("quant", "Quantize", ParamKind::option, 0, 2, 1, 0, quantizeNames);
-        add("dira", "Direction 1-8", ParamKind::option, 0, 2, 1, 0, directionNames);
-        add("dirb", "Direction 9-16", ParamKind::option, 0, 2, 1, 0, directionNames);
-        add("link", "Link", ParamKind::option, 0, 1, 1, twoRows, linkNames);
-        add("sync", "Sync", ParamKind::option, 0, 1, 1, transport, syncNames);
-        add("clock", "Clock", ParamKind::real, 0, 1, 0.01f, 5.0f / 7.0f);   // synced: 1/16
-        add("width", "Pulse width", ParamKind::real, 0.05f, 1, 0.01f, 0.5f);
-        add("run", "Run", ParamKind::boolean, 0, 1, 1, 1);
-        add("targeta", "1-8 plays", ParamKind::option, 0, static_cast<float>(Seq1601::targetCount - 1), 1, Seq1601::off, targetNames);
-        add("targetb", "9-16 plays", ParamKind::option, 0, static_cast<float>(Seq1601::targetCount - 1), 1, Seq1601::off, targetNames);
-        add("roota", "1-8 root", ParamKind::integer, 12, 96, 1, 36);
-        add("rootb", "9-16 root", ParamKind::integer, 12, 96, 1, 48);
-        add("vel", "Velocity", ParamKind::integer, 1, 127, 1, 100);
-    }
-}
-
-void DarkTime::read(Parameters& params)
-{
-    const auto get = [&](const std::string& what) {
-        const Parameter* p = params.find(key(what));
-        return p ? p->value() : 0.0f;
+    static const std::vector<std::string> targetNames = [] {
+        std::vector<std::string> names;
+        for (int k = 0; k < Seq1601::targetCount; ++k) names.push_back(Seq1601::targetName(k));
+        return names;
+    }();
+    Settings at{};
+    const auto add = [&](int setting, const std::string& what, const std::string& label, ParamKind kind, float lo, float hi, float step, float def,
+                         const std::vector<std::string>& options = {}) {
+        Parameter& p = params.add(key(u, what), label, kind, lo, hi, step, def, ParamRole::none, -1, options);
+        p.setGroup("NOTES/DARK TIME " + std::to_string(u + 1));
+        at[static_cast<std::size_t>(setting)] = &p;
     };
-    const auto geti = [&](const std::string& what) { return static_cast<int>(std::lround(get(what))); };
     for (int s = 0; s < steps; ++s) {
         const std::string n = std::to_string(s + 1);
+        add(sKnob + s, "k" + n, "Step " + n, ParamKind::real, 0, 1, 0.01f, 0.3f + 0.05f * static_cast<float>(s % 8));
+        add(sPad + s, "pad" + n, "Step " + n + " on", ParamKind::option, 0, 2, 1, padOn, padNames);
+        add(sFlow + s, "flow" + n, "Step " + n + " flow", ParamKind::option, 0, 2, 1, flowCont, flowNames);
+    }
+    add(sTransA, "transa", "Transpose 1-8", ParamKind::option, 0, 2, 1, 1, transposeNames);
+    add(sTransB, "transb", "Transpose 9-16", ParamKind::option, 0, 2, 1, 1, transposeNames);
+    add(sRange, "range", "Range", ParamKind::option, 0, 2, 1, 0, rangeNames);
+    add(sQuant, "quant", "Quantize", ParamKind::option, 0, 2, 1, 0, quantizeNames);
+    add(sDirA, "dira", "Direction 1-8", ParamKind::option, 0, 2, 1, 0, directionNames);
+    add(sDirB, "dirb", "Direction 9-16", ParamKind::option, 0, 2, 1, 0, directionNames);
+    add(sLink, "link", "Link", ParamKind::option, 0, 1, 1, twoRows, linkNames);
+    add(sSync, "sync", "Sync", ParamKind::option, 0, 1, 1, synced, syncNames);
+    add(sClock, "clock", "Clock", ParamKind::real, 0, 1, 0.01f, 5.0f / 7.0f);   // synced: 1/16
+    add(sWidth, "width", "Pulse width", ParamKind::real, 0.05f, 1, 0.01f, 0.5f);
+    add(sRun, "run", "Run", ParamKind::boolean, 0, 1, 1, 1);
+    add(sTargetA, "targeta", "1-8 plays", ParamKind::option, 0, static_cast<float>(Seq1601::targetCount - 1), 1, Seq1601::off, targetNames);
+    add(sTargetB, "targetb", "9-16 plays", ParamKind::option, 0, static_cast<float>(Seq1601::targetCount - 1), 1, Seq1601::off, targetNames);
+    add(sRootA, "roota", "1-8 root", ParamKind::integer, 0, 96, 1, 36);
+    add(sRootB, "rootb", "9-16 root", ParamKind::integer, 0, 96, 1, 48);
+    add(sVel, "vel", "Velocity", ParamKind::integer, 1, 127, 1, 100);
+    return at;
+}
+
+void DarkTime::retireParameters(Parameters& params, int unit)
+{
+    const std::string prefix = "darktime." + std::to_string(unit + 1) + ".";
+    for (int k = 0; k < params.count(); ++k)
+        if (!params.at(k).retired() && params.at(k).id().rfind(prefix, 0) == 0) params.retire(std::string(params.at(k).id()));
+}
+
+void DarkTime::read(const Settings& from)
+{
+    const auto get = [&](int setting) { return from[static_cast<std::size_t>(setting)] ? from[static_cast<std::size_t>(setting)]->value() : 0.0f; };
+    const auto geti = [&](int setting) { return static_cast<int>(std::lround(get(setting))); };
+    for (int s = 0; s < steps; ++s) {
         const std::size_t k = static_cast<std::size_t>(s);
-        knob[k] = get("k" + n);
-        pad[k] = geti("pad" + n);
-        flow[k] = geti("flow" + n);
+        knob[k] = get(sKnob + s);
+        pad[k] = geti(sPad + s);
+        flow[k] = geti(sFlow + s);
         if (readOnce && flow[k] == flowJump && flowWas[k] != flowJump) jumpTo[static_cast<std::size_t>(link == sixteen ? 0 : s / rowSteps)] = s;
         flowWas[k] = flow[k];
     }
-    transpose = {geti("transa"), geti("transb")};
-    direction = {geti("dira"), geti("dirb")};
-    targets = {geti("targeta"), geti("targetb")};
-    root = {geti("roota"), geti("rootb")};
-    range = geti("range");
-    quantize = geti("quant");
-    link = geti("link");
-    sync = geti("sync");
-    clock = get("clock");
-    width = std::clamp(get("width"), 0.05f, 1.0f);
-    runOn = get("run") >= 0.5f;
-    velocity = std::clamp(geti("vel"), 1, 127);
+    transpose = {geti(sTransA), geti(sTransB)};
+    direction = {geti(sDirA), geti(sDirB)};
+    targets = {geti(sTargetA), geti(sTargetB)};
+    root = {geti(sRootA), geti(sRootB)};
+    range = geti(sRange);
+    quantize = geti(sQuant);
+    link = geti(sLink);
+    sync = geti(sSync);
+    clock = get(sClock);
+    width = std::clamp(get(sWidth), 0.05f, 1.0f);
+    runOn = get(sRun) >= 0.5f;
+    velocity = std::clamp(geti(sVel), 1, 127);
     readOnce = true;
 }
 
@@ -126,7 +132,7 @@ int DarkTime::noteOf(int s) const
 
 std::string DarkTime::clockText() const
 {
-    if (sync == transport) return StepSeq::divisionName(clock);
+    if (sync == synced) return StepSeq::divisionName(clock);
     char t[16];
     std::snprintf(t, sizeof t, "%.1f Hz", static_cast<double>(StepSeq::hz(clock)));
     return t;
@@ -189,7 +195,7 @@ void DarkTime::land(int row, int s, std::uint64_t frame, double stepFrames, Seq1
     soundingTarget[r] = target;
 }
 
-void DarkTime::clockStep(std::uint64_t frame, double stepFrames, Seq1601::NoteSink& notes)
+void DarkTime::clockStep(std::uint64_t frame, double stepFrames, Seq1601::NoteSink& notes, std::uint32_t lanes)
 {
     if (resetWanted) {
         pos = {-1, -1};
@@ -199,7 +205,8 @@ void DarkTime::clockStep(std::uint64_t frame, double stepFrames, Seq1601::NoteSi
     const int rowCount = link == sixteen ? 1 : rows;
     if (link == sixteen) pos[1] = -1;
     for (int row = 0; row < rowCount; ++row) {
-        if (held[static_cast<std::size_t>(row)]) continue;
+        if (held[static_cast<std::size_t>(row)] || !((lanes >> row) & 1u)) continue;
+        notes.lane(row);
         const int s = nextStep(row);
         if (s >= 0) land(row, s, frame, stepFrames, notes);
     }
@@ -237,23 +244,45 @@ void DarkTime::run(bool transportRunning, std::uint64_t now, Seq1601::NoteSink& 
     }
 }
 
-void DarkTime::tick(std::int64_t tick, std::uint64_t frame, double framesPerTick, Seq1601::NoteSink& notes)
+void DarkTime::playTick(std::int64_t tick, std::uint64_t frame, double framesPerTick, std::uint32_t lanes, Seq1601::NoteSink& notes)
 {
-    if (!wasPlaying || sync != transport) return;
+    if (!wasPlaying || sync != synced || tick < origin) return;
     const int tps = ticksPerStep();
-    if (tick % tps == 0) clockStep(std::max<std::uint64_t>(1, frame), framesPerTick * tps, notes);
+    if ((tick - origin) % tps == 0) clockStep(frame, framesPerTick * tps, notes, lanes);
 }
 
-void DarkTime::runFree(std::int64_t now, std::int64_t horizon, double rate, Seq1601::NoteSink& notes)
+bool DarkTime::startLanes(std::uint32_t which, std::uint32_t others, std::int64_t from)
 {
-    if (!wasPlaying || sync != internal) {
+    if (!others) {   // the rows share the clock: a second one starts over on the next step of it
+        origin = from;
+        freeNext = -1.0;
+    }
+    for (int r = 0; r < rows; ++r)
+        if ((which >> r) & 1u) pos[static_cast<std::size_t>(r)] = -1, held[static_cast<std::size_t>(r)] = false;
+    return !others;
+}
+
+void DarkTime::stopLanes(std::uint32_t which, std::uint32_t others)
+{
+    for (int r = 0; r < rows; ++r)
+        if ((which >> r) & 1u) {
+            const std::size_t k = static_cast<std::size_t>(r);
+            sounding[k] = pos[k] = shown[k] = -1;
+            held[k] = false;
+        }
+    if (!others) queued = 0;
+}
+
+void DarkTime::playFree(std::int64_t now, std::int64_t horizon, double rate, std::uint32_t lanes, bool atOnce, Seq1601::NoteSink& notes)
+{
+    if (!wasPlaying || sync != internal || !lanes) {
         freeNext = -1.0;
         return;
     }
     const double stepFrames = rate / std::max(0.05, static_cast<double>(StepSeq::hz(clock)));
     if (freeNext < 0.0 || freeNext < static_cast<double>(now) - rate) freeNext = static_cast<double>(now);
     while (freeNext <= static_cast<double>(horizon)) {
-        clockStep(static_cast<std::uint64_t>(std::max(1.0, std::round(freeNext))), stepFrames, notes);
+        clockStep(atOnce ? 0 : static_cast<std::uint64_t>(std::max(1.0, std::round(freeNext))), stepFrames, notes, lanes);
         freeNext += stepFrames;
     }
 }
@@ -261,6 +290,7 @@ void DarkTime::runFree(std::int64_t now, std::int64_t horizon, double rate, Seq1
 void DarkTime::stop(Seq1601::NoteSink& notes)
 {
     for (std::size_t r = 0; r < rows; ++r) {
+        notes.lane(static_cast<int>(r));
         if (sounding[r] >= 0) notes.noteOff(soundingTarget[r], sounding[r]);
         sounding[r] = -1;
     }

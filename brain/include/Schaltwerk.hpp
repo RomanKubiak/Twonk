@@ -1,10 +1,10 @@
 #pragma once
 
+#include "Few.hpp"
 #include "Seq1601.hpp"
 
 #include <array>
 #include <cstdint>
-#include <functional>
 #include <string>
 #include <vector>
 
@@ -59,8 +59,8 @@ public:
         int program = 0;                    ///< Program Change with the pattern: 0 off, 1 - 128
         int note = 36;                      ///< the note (the controller number, ...)
         int velocity = 127;                 ///< the velocity (the controller value, ...)
-        std::array<int, stepCount> stepNote{};   ///< added to the note, -64 .. +63
-        std::array<int, stepCount> stepVelocity; ///< multiplied with the velocity, 0 - 127
+        std::array<std::int8_t, stepCount> stepNote{};   ///< added to the note, -64 .. +63
+        std::array<std::uint8_t, stepCount> stepVelocity; ///< multiplied with the velocity, 0 - 127
         int stepTime = 6, gateTime = 3, delay = 0;   ///< MIDI clocks
         int start = 1, end = 16;            ///< the steps it runs between, 1 - 16
         std::uint8_t run = forward;
@@ -81,7 +81,7 @@ public:
         int jump = 0;             ///< for a jump: the song step it goes to (0 - 127)
         std::uint8_t mutes = 0xff;   ///< bit t: track t on
     };
-    struct Song { std::vector<SongStep> steps; };
+    struct Song { Few<SongStep, songSteps> steps; };
 
     /// @brief The 16 menu buttons, numbered as the manual numbers them (1 upper left .. 16).
     enum Menu : int {
@@ -106,9 +106,7 @@ public:
 
     /// @brief Where the notes and other events go. Notes as the 1601's sink takes them; the
     ///        other events (status without its channel) go to @ref shortAt.
-    struct Sink : Seq1601::NoteSink {
-        virtual void shortAt(int target, int status, int data1, int data2, std::uint64_t frame) { (void)target; (void)status; (void)data1; (void)data2; (void)frame; }
-    };
+    using Sink = Seq1601::NoteSink;
 
     Schaltwerk();
 
@@ -175,9 +173,31 @@ public:
     /// @brief A MIDI message on the SCHALTWERK destination (the effects' input).
     void midiIn(int status, int data1, int data2);
 
-    /// @brief The tempo, from the transport and to it (the App's).
-    std::function<double()> tempoNow;
-    std::function<void(double)> setTempo;
+    // --- from the keyboard, for playWindow (KeyTrigger.hpp) ---------------------------------
+    int lanes() const { return trackCount; }
+    void transport(bool running, std::int64_t now, Sink& sink) { (void)now; run(running, sink); }
+    void playTick(std::int64_t tick, std::uint64_t frame, double framesPerTick, std::uint32_t lanes, Sink& sink);
+    void playFree(std::int64_t, std::int64_t, double, std::uint32_t, bool, Sink&) {}
+    bool startLanes(std::uint32_t which, std::uint32_t others, std::int64_t from);
+    void stopLanes(std::uint32_t which, std::uint32_t others);
+    void onTheGrid() {}
+    void keyStart()   ///< @brief A key is a START too.
+    {
+        if (!armed) pressStart();
+    }
+    std::int64_t cycleTicks(int track) const;
+
+    /// @brief A recorded note on step @p s of track @p t (the step's offset from the track's note), or a rest.
+    void recordStep(int t, int s, int note, int velocity);
+    void recordRest(int t, int s);
+
+    /// @brief The transport's tempo (the core's, every frame).
+    void tellTempo(double bpm) { transportBpm = bpm; }
+    /// @brief The tempo it wants the transport at, 0 for none; then none.
+    int takeTempo() { const int t = tempoAsked; tempoAsked = 0; return t; }
+    /// @brief Where what changes as it plays begins: the memory before it does not.
+    std::size_t hotOffset() const { return static_cast<std::size_t>(reinterpret_cast<const char*>(&edit) - reinterpret_cast<const char*>(this)); }
+    unsigned revision() const { return revisions; }   ///< bumped by every change to what @ref save writes
 
     // --- memory: the non-volatile part, as JSON ----------------------------------------------
     std::string save() const;
@@ -200,7 +220,7 @@ private:
         int gateLeft = -1;                   // clocks before its note-off
         int soundingNote = -1, soundingTarget = Seq1601::off;
         std::uint8_t soundingEvent = noteEvent;
-        std::vector<int> chord;              // the chord trigger's notes sounding
+        Few<int, 64> chord;              // the chord trigger's notes sounding
         bool started = false;
         int stepNow = -1;                    // the step it is on
     };
@@ -223,12 +243,15 @@ private:
     std::pair<int, int> range(int menu, int item) const;
     std::string valueText(const Track& t, int menu, int item) const;
     std::string itemLabel(int menu, int item) const;
-    void touch() { changed = true; }
+    void touch() { changed = true; ++revisions; }
+    double bpmNow() const { return transportBpm > 0.0 ? transportBpm : edit.tempo; }
 
+    // the memory: only the panel changes it (see hotOffset)
     std::array<Pattern, patternCount> memory{};
+    std::array<Song, songCount> songs{};
+    // ... and what playing does
     Pattern edit, clipboard;
     bool clipFull = false;
-    std::array<Song, songCount> songs{};
     Song songEdit;
     std::array<bool, patternCount / 2> link12{};     // pairs (1,2), (3,4) ...
     std::array<bool, patternCount / 4> link1234{};   // quads (1-4), (5-8) ...
@@ -244,7 +267,7 @@ private:
     int songStepEdit = 0;                    // the song step the Song Sequ. menu is at
     bool masterTempoOn = true;               // the transport's tempo, not each pattern's
     bool stopOnce = false;
-    std::string report;                      // a tool's "done" on the display's second line
+    Word report;                      // a tool's "done" on the display's second line
     // remote and sync
     int patternChannel = 0, songChannel = 0, arpHoldCc = 64, chordHoldCc = 66;
     std::array<int, patternCount> patternProgram{};
@@ -255,13 +278,16 @@ private:
     std::int64_t lastTick = -1;
     std::array<Play, trackCount> play{};
     std::array<int, trackCount> shownStep{};
-    std::array<std::pair<std::uint64_t, std::array<int, trackCount>>, 32> shownQueue{};
+    std::array<Two<std::uint64_t, std::array<int, trackCount>>, 32> shownQueue{};
     int shownCount = 0;
     std::array<int, trackCount> recordPos{};
     // the effects
-    std::vector<std::pair<int, int>> heldNotes;   // (channel, note) held at the input, in order
+    Few<Two<int, int>, 64> heldNotes;   // (channel, note) held at the input, in order
     std::array<int, 16> transposeBy{};             // per input channel: the last note's transpose
     bool arpHold = false, chordHold = false;
-    std::vector<std::array<int, 3>> chordCache;    // (channel, note, velocity)
+    Few<std::array<int, 3>, 64> chordCache;    // (channel, note, velocity)
     bool changed = false;
+    unsigned revisions = 0;
+    double transportBpm = 0.0;
+    int tempoAsked = 0;
 };

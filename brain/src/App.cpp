@@ -140,11 +140,10 @@ App::App(Options options)
     , cellRack(params)
     , externals(params, engine)
     , video(params, modSources, osc)
-    , session(sequencer, params, packs, video, synthPlayer, synthPatches, seq1601)
+    , session(sequencer, params, packs, video, synthPlayer, synthPatches)
     , sessionDialog(session, sessionStore)
     , x0xView(sequencer, params, packs, drumTabs)
-    , rollView(transport, odyssey, synthPlayer, synthPatches, seq1601, SynthView::Section::roll)
-    , seqView({&seq1601, &seq1601b})
+    , rollView(transport, odyssey, synthPlayer, synthPatches, SynthView::Section::roll)
     , tb303View(params, transport)
     , evolverLink(prefs)
     , evolverView(params, evolverLink)
@@ -153,7 +152,6 @@ App::App(Options options)
     , ctrlrView(params, midiHub)
     , coreModView(engine, params, transport)
     , droneView(engine, params)
-    , hiveView(engine, params, transport)
     , mixerView(engine, sequencer, params, packs)
     , videoView(video, modSources, grabber)
     , modView(modMatrix, params)
@@ -258,6 +256,11 @@ bool App::init()
         if (openScreen(strip, 0, "strip", {480, 1920})) strip.page = std::clamp(std::atoi(page), 0, 3);
     }
 
+    noteSources.setTempo = [this](double bpm) {   // a Schaltwerk's TEMPO, or a pattern's own
+        if (Parameter* t = params.find("transport.tempo")) t->set(static_cast<float>(bpm));
+        else transport.setTempo(bpm);
+    };
+    noteSources.addDefaults();
     if (!options.view.empty() && !menuBar.select(options.view.c_str()))
         std::fprintf(stderr, "unknown view %s\n", options.view.c_str());
     if (options.expandTrack >= 0)
@@ -267,7 +270,7 @@ bool App::init()
         v->setPage(options.synthTab);
     session.setTb303Bank(&tb303Bank);
     session.setMc202(&engine.mc202());
-    session.setSecondSequencer(&seq1601b);
+    session.setNoteSources(&noteSources);
     session.setDrumTabs(&drumTabs);
     session.setGroupNames(groupNames.data());
     session.setXyPad(&xyPad);
@@ -281,25 +284,31 @@ bool App::init()
     if (!second.window)   // (the strip's ROUTES are a page among others: they can stay behind another)
         settingsView.setModView(&modView);   // MOD: on the second screen, or a CONFIG tab without one
     rollView.setParams(&params);         // each voice's MIDI OUT
-    seqView.setParams(&params);
-    // the Schaltwerk's tempo is the transport's (TEMPO shows and sets it; a pattern's, without MASTER TEMPO)
-    schaltwerk.tempoNow = [this]() { return transport.tempo(); };
-    schaltwerk.setTempo = [this](double bpm) {
-        if (Parameter* t = params.find("transport.tempo")) t->set(static_cast<float>(bpm));
-        else transport.setTempo(bpm);
+    cellRack.others = [this](std::vector<CellRack::Status>& out) {   // the sequencers, in CONFIG's list of cells
+        for (const auto& source : noteSources.all()) {
+            const CellHost* host = source->host();
+            if (!host) continue;
+            CellRack::Status st;
+            st.slot = "NOTES " + source->name();
+            st.program = source->kind == NoteSource::arp1601 ? "seq1601" : NoteSource::kindWord(source->kind);
+            st.live = host->live();
+            st.pid = host->pid();
+            st.restarts = host->restarts();
+            st.late = host->lateBlocks();
+            st.synchronous = host->isSynchronous();
+            st.event = host->lastEvent();
+            out.push_back(std::move(st));
+        }
     };
-    if (!schaltwerkState.empty()) {   // its memory, kept from the last time
-        std::ifstream in(schaltwerkState);
-        std::stringstream text;
-        text << in.rdbuf();
-        if (!text.str().empty()) schaltwerk.load(text.str());
-    }
+    cellRack.restartOthers = [this] {
+        for (const auto& source : noteSources.all())
+            if (source->host()) source->restart();
+    };
     settingsView.setTab(options.settingsTab);
     if (options.dark)
         Theme::setDark(true);
-    if (options.seqNotes) {        // for trying the sequencer without reaching the screen
-        seq1601.row(0).target = Seq1601::oddy1;
-    }
+    if (options.seqNotes)          // for trying the sequencer without reaching the screen
+        if (NoteSource* seq = noteSources.find(NoteSource::arp1601, 1)) seq->load("row 0 " + std::to_string(Seq1601::oddy1) + " 0 36 24");
     mixerView.openEffects(options.effects);
     cellRack.setMidiService(&cellMidi);
     for (int i = 0; i < Engine::proOneCount; ++i) cellRack.addInstrument(&engine.proOne(i));   // the synths that are cells
@@ -410,6 +419,12 @@ bool App::init()
         ctrlrState = options.screenshotPath.empty() && pref ? std::string(pref) + "ctrlr6.json" : std::string();
         schaltwerkState = options.screenshotPath.empty() && pref ? std::string(pref) + "schaltwerk.json" : std::string();
         SDL_free(pref);
+    }
+    if (!schaltwerkState.empty()) {   // SCHALTWERK 1's memory, kept from the last time as the hardware's is
+        std::ifstream in(schaltwerkState);
+        std::stringstream text;
+        text << in.rdbuf();
+        if (NoteSource* sw = noteSources.find(NoteSource::schaltwerk, 1); sw && !text.str().empty()) sw->load("memory " + text.str());
     }
     SDL_free(packsBase);
     midiHub.refreshDevices();   // the devices' names, for the MIDI OUT parameters' lists
@@ -533,9 +548,7 @@ void App::shutdown()
     // Let go of the synth board first. It is a separate machine and keeps playing
     // whatever it was last told to: a note left gated here sounds until someone
     // power-cycles it, and restarting this service would do exactly that.
-    seq1601.stop(seqNotes);
-    seq1601b.stop(seqNotes);
-    for (DarkTime& dt : darkTimes) dt.stop(seqNotes);
+    noteSources.silence();
     synthPlayer.stopAll(odyssey);
     odyssey.allNotesOff();
 
@@ -989,51 +1002,21 @@ void App::drawFrame()
     // The sequencer may have the notes, in which case the roll keeps running but what
     // it plays transposes the sequence instead of sounding.
     synthPlayer.update(transport.tick(), transport.isPlaying(), odyssey);
-    // the 1601s: notes to whichever engines their outputs play, and their outputs and gates as
-    // parameters, which the MOD matrix reads as sources
-    if (engine.isRunning()) {   // the Schaltwerk: its ticks from triggerSteps, ahead; here its start and stop
-        schaltwerk.run(transport.isPlaying(), seqNotes);
-        schaltwerk.showUpTo(engine.framesRendered());
-    } else {
-        schaltwerk.update(transport.tick(), transport.isPlaying(), seqNotes);
-    }
-    if (schaltwerk.dirty() && !schaltwerkState.empty() && SDL_GetTicks() / 1000.0 - schaltwerkSavedAt > 2.0) {
-        // its memory, as the hardware keeps it: written a moment after a change
-        std::ofstream(schaltwerkState) << schaltwerk.save();
-        schaltwerk.clean();
+    if (const NoteSource* sw = noteSources.find(NoteSource::schaltwerk, 1); sw && !schaltwerkState.empty() && SDL_GetTicks() / 1000.0 - schaltwerkSavedAt > 2.0) {
+        // SCHALTWERK 1's memory, as the hardware keeps it: written a moment after a change
         schaltwerkSavedAt = SDL_GetTicks() / 1000.0;
-    }
-    notesView.refresh();   // what is on the NOTES page plays; the rest does not
-    for (int u = 0; u < DarkTime::units; ++u) {
-        DarkTime& dt = darkTimes[static_cast<std::size_t>(u)];
-        dt.read(params);
-        dt.run(transport.isPlaying() && notesView.has(NotesView::darkTime + u), engine.isRunning() ? engine.framesRendered() : 0, seqNotes);
-        dt.showUpTo(engine.isRunning() ? engine.framesRendered() : ~std::uint64_t{0});
-    }
-    Seq1601* const seqs[2] = {&seq1601, &seq1601b};
-    for (int q = 0; q < 2; ++q) {
-        if (!notesView.has(q == 0 ? NotesView::arp1 : NotesView::arp2)) {
-            seqs[q]->stop(seqNotes);
-            continue;
-        }
-        if (engine.isRunning()) {   // its steps come from triggerSteps, ahead, each on its frame
-            seqs[q]->run(transport.isPlaying(), seqNotes);
-            seqs[q]->showUpTo(engine.framesRendered());
-        } else {
-            seqs[q]->update(transport.tick(), transport.isPlaying(), seqNotes);
-        }
-        const std::string p = "seq1601." + std::to_string(q + 1) + ".";
-        const float values[5] = {seqs[q]->output(0), seqs[q]->output(1), seqs[q]->gateOpen(0) ? 1.0f : 0.0f,
-                                 seqs[q]->gateOpen(1) ? 1.0f : 0.0f, seqs[q]->gateOpen(2) ? 1.0f : 0.0f};
-        static constexpr const char* names[5] = {"a", "b", "gate1", "gate2", "gate3"};
-        for (int k = 0; k < 5; ++k)
-            if (Parameter* out = params.find(p + names[k]))
-                if (out->value() != values[k]) out->set(values[k]);
+        for (const std::string& line : sw->save())
+            if (line.rfind("memory ", 0) == 0) {
+                const unsigned now = static_cast<unsigned>(std::hash<std::string>{}(line));
+                if (now != schaltwerkSaved && schaltwerkSaved != 0) std::ofstream(schaltwerkState) << line.substr(7);
+                schaltwerkSaved = now;
+            }
     }
     retryEngine();
     pollMedia();
     updateSessions();
     triggerSteps();
+    playSources();
     pumpArps();
     if (wasPlaying && !transport.isPlaying())
         midiHub.allNotesOff();   // nothing hangs on the hardware after STOP
@@ -1146,7 +1129,6 @@ void App::triggerSteps()
     }
     const std::int64_t now = static_cast<std::int64_t>(rendered);
     if (!scheduling) {   // a start (from tick 0) or a resume (from the tick it paused on)
-        hiveFreeRunning.fill(false);   // the free octagons start over with it
         nextTick = static_cast<std::int64_t>(std::ceil(std::max(line.anchorTick, line.tickAt(now))));
         schedulingStart = nextTick;   // the steps within half a step of it are caught up there
         scheduling = true;
@@ -1161,11 +1143,8 @@ void App::triggerSteps()
     if (trackEnv.size() != tracks.size())
         trackEnv.assign(tracks.size(), 0.0f);
     const double ticksPerFrame = line.ticksPerFrame();
-    const HiveState hv = HiveView::read(params);   // the HIVE's patterns, once a frame
     for (; nextTick <= last; ++nextTick) {
         const std::int64_t tick = nextTick;
-        const double at = line.frameAt(static_cast<double>(tick));
-        const std::uint64_t frame = at <= 0.0 ? 0 : static_cast<std::uint64_t>(std::llround(at));
         for (std::size_t i = 0; i < tracks.size(); ++i) {
             const int ticksPerStep = Track::divisions[static_cast<std::size_t>(tracks[i].division())].ticksPerStep;
             // a step is looked at half a step before its own tick, so a nudge can put it early:
@@ -1218,52 +1197,21 @@ void App::triggerSteps()
             pendingHits.push_back({frame, track, level});
             }
         }
-        if (hv.length > 0 && notesView.has(NotesView::hive))   // the HIVE: each octagon with the hive or at its own synced division
-            for (int o = 0; o < hive::maxOctagons; ++o) {
-                const HiveState::Voice& v = hv.voices[static_cast<std::size_t>(o)];
-                if (!hv.layout[static_cast<std::size_t>(o)].on || v.clock == hive::clockFree) continue;
-                const int tps = std::max(1, v.ticksPerStep);
-                if (tick % tps != 0) continue;
-                const int step = static_cast<int>((tick / tps) % hv.length);
-                const double stepSeconds = static_cast<double>(tps) / Clock::ppqn * 60.0 / std::max(1.0, line.bpm);
-                triggerHive(hv, o, step, stepSeconds, static_cast<double>(tps) / ticksPerFrame, frame);
-                hiveView.setPlaying(o, step);
-            }
         if (tick % (Clock::ppqn / 4) == 0)   // a 16th: the 303s' MIDI OUT, from their patterns
             schedule303Midi(tick / (Clock::ppqn / 4), line);
-        for (int q = 0; q < 2; ++q) {   // the 1601s' clock steps
-            Seq1601* seq = q == 0 ? &seq1601 : &seq1601b;
-            if (notesView.has(q == 0 ? NotesView::arp1 : NotesView::arp2) && tick % std::max(1, seq->ticksPerStep()) == 0)
-                seq->stepAt(std::max<std::uint64_t>(1, frame), seqNotes);
-        }
-        if (notesView.has(NotesView::schaltwerk))
-            schaltwerk.tickAt(tick, std::max<std::uint64_t>(1, frame), seqNotes);   // the Schaltwerk: every MIDI clock
-        for (DarkTime& dt : darkTimes) dt.tick(tick, frame, 1.0 / ticksPerFrame, seqNotes);   // the Dark Times synced to it
     }
-    for (DarkTime& dt : darkTimes) dt.runFree(now, horizon, line.rate, seqNotes);   // the Dark Times on their own clock
-    // the HIVE's FREE octagons: their own tempo, on the audio frames, up to the same horizon
-    for (int o = 0; o < hive::maxOctagons && hv.length > 0 && notesView.has(NotesView::hive); ++o) {
-        const std::size_t k = static_cast<std::size_t>(o);
-        const HiveState::Voice& v = hv.voices[k];
-        if (!hv.layout[k].on || v.clock != hive::clockFree) {
-            hiveFreeRunning[k] = false;
-            continue;
-        }
-        const double stepFrames = static_cast<double>(line.rate) * 60.0 / std::max(1, v.bpm) / 4.0;   // a 16th
-        if (!hiveFreeRunning[k]) {
-            hiveFreeRunning[k] = true;
-            hiveFreeNext[k] = static_cast<double>(now);
-            hiveFreeStep[k] = 0;
-        }
-        while (hiveFreeNext[k] <= static_cast<double>(horizon)) {
-            const int step = static_cast<int>(hiveFreeStep[k] % hv.length);
-            triggerHive(hv, o, step, stepFrames / static_cast<double>(line.rate), stepFrames,
-                        static_cast<std::uint64_t>(std::max(1.0, std::round(hiveFreeNext[k]))));
-            hiveView.setPlaying(o, step);
-            hiveFreeNext[k] += stepFrames;
-            ++hiveFreeStep[k];
-        }
-    }
+}
+
+void App::playSources()
+{
+    // the 1601s, the Schaltwerks, the HIVEs and the Dark Times: their cells play the same stretch
+    // of the transport the steps above were queued for, and say what sounds on which frame
+    SeqWindow w;
+    w.line = transport.snapshot();
+    w.atOnce = !engine.isRunning();
+    w.now = w.atOnce ? transport.now() : static_cast<std::int64_t>(engine.framesRendered());
+    w.horizon = w.atOnce ? w.now : w.now + static_cast<std::int64_t>(lookaheadSeconds * w.line.rate);
+    noteSources.play(w);
 }
 
 void App::schedule303Midi(std::int64_t n, const TransportLine::Snapshot& line)
@@ -1370,42 +1318,31 @@ void App::triggerMidi(int track, const Track::Step& data, double stepSeconds, in
         midiHub.note(destination, channel, key, velocity, delay + sub * h, sub * gate);
 }
 
-void App::triggerHive(const HiveState& hv, int o, int step, double stepSeconds, double stepFrames, std::uint64_t frame)
+void App::playHit(const Seq1601::NoteSink::Hit& h)
 {
-    {
-        const std::size_t k = static_cast<std::size_t>(o);
-        const HiveState::Voice& v = hv.voices[k];
-        if (!hv.layout[k].on || v.mute || step < 0 || step >= hive::maxSteps || !hv.patterns[k][static_cast<std::size_t>(step)])
-            return;
-        const int velocity = hv.velocityAt(o, step);
-        int index = 0;
-        switch (HiveView::targetKind(v.target, index)) {
-        case HiveView::sampler: {   // the sampler track's sound, the velocity as the hit's level
-            const int track = Sequencer::trackOf(Sequencer::Kind::sampler, index);
-            Track::Step data;
-            data.on = true;
-            data.level = static_cast<float>(velocity) / 127.0f;
-            const float level = triggerSample(track, data, stepFrames, 1, frame);
-            if (level >= 0.0f) pendingHits.push_back({frame, track, level});
-            break;
-        }
-        case HiveView::drum: {
-            const int track = Sequencer::trackOf(Sequencer::Kind::drumSynth, index);
-            Track::Step data;
-            data.on = true;
-            data.level = static_cast<float>(velocity) / 127.0f;
-            triggerDrum(track, data, stepSeconds, stepFrames, 1, frame);
-            pendingHits.push_back({frame, track, data.level});
-            break;
-        }
-        case HiveView::synth: {   // a note on that engine, GATE of the step long
-            const std::uint64_t on = std::max<std::uint64_t>(1, frame);
-            seqNotes.noteOnAt(index, v.note, velocity, on);
-            seqNotes.noteOffAt(index, v.note, on + static_cast<std::uint64_t>(std::llround(std::max(1.0, stepFrames * v.gate))));
-            break;
-        }
-        default: break;
-        }
+    int index = 0;
+    const std::uint64_t frame = std::max<std::uint64_t>(1, h.frame);
+    Track::Step data;
+    data.on = true;
+    data.level = static_cast<float>(h.velocity) / 127.0f;
+    switch (HiveView::targetKind(h.target, index)) {
+    case HiveView::sampler: {   // the sampler track's sound, the velocity as the hit's level
+        const int track = Sequencer::trackOf(Sequencer::Kind::sampler, index);
+        const float level = triggerSample(track, data, h.stepFrames, 1, frame);
+        if (level >= 0.0f) pendingHits.push_back({frame, track, level});
+        break;
+    }
+    case HiveView::drum: {
+        const int track = Sequencer::trackOf(Sequencer::Kind::drumSynth, index);
+        triggerDrum(track, data, h.stepSeconds, h.stepFrames, 1, frame);
+        pendingHits.push_back({frame, track, data.level});
+        break;
+    }
+    case HiveView::synth:   // a note on that engine, GATE of the step long
+        seqNotes.noteOnAt(index, h.note, h.velocity, frame);
+        seqNotes.noteOffAt(index, h.note, frame + static_cast<std::uint64_t>(std::llround(std::max(1.0, h.stepFrames * static_cast<double>(h.gate)))));
+        break;
+    default: break;
     }
 }
 
@@ -1644,9 +1581,6 @@ void App::registerParameters()
     modSources.build(params, tracks);
     registerModSignals();
     registerEvolverParameters();   // after the mod sources: a SysEx stream per frame is no modulation target
-    HiveView::registerParameters(params);   // the HIVE page's generators
-    DarkTime::registerParameters(params);   // the NOTES page's Dark Times
-    NotesView::registerParameters(params);  // and its tabs
     appliedGen.assign(static_cast<std::size_t>(params.count()), 0);
     modSourcesFrom = params.count();   // what is added from here on (the CTRLR instances) is a mod source again
 }
@@ -2147,15 +2081,6 @@ void App::sendToEngine(const Parameter& param)
 
 void App::registerMixerParameters(int tracks)
 {
-    // the 1601s' outputs and gate buses: written by the sequencers every frame, read by the
-    // MOD matrix as sources, so a sequencer can drive any parameter of any engine
-    for (int q = 1; q <= 2; ++q) {
-        const std::string p = "seq1601." + std::to_string(q) + ".";
-        params.add(p + "a", "1601 OUT A", ParamKind::real, 0, 1, 0.01f, 0.5f, ParamRole::none, 0);
-        params.add(p + "b", "1601 OUT B", ParamKind::real, 0, 1, 0.01f, 0.5f, ParamRole::none, 0);
-        for (int g = 1; g <= 3; ++g)
-            params.add(p + "gate" + std::to_string(g), "1601 GATE", ParamKind::boolean, 0, 1, 1, 0, ParamRole::none, 0);
-    }
     std::vector<std::string> typeNames;
     for (int type = 0; type < fx::typeCount; ++type)
         typeNames.push_back(fx::typeInfo(type).name);
@@ -3454,7 +3379,7 @@ void App::attachSettings()
     midiHub.setInternal(MidiHub::vacmodOut, [this](const unsigned char* bytes, std::size_t count) { cellRack.midiIn(bytes, count); });
     // SCHALTWERK: what is sent there feeds its effects (the arpeggiator, record step, transpose...)
     midiHub.setInternal(MidiHub::schaltwerkIn, [this](const unsigned char* bytes, std::size_t count) {
-        if (count >= 2) schaltwerk.midiIn(bytes[0], bytes[1], count >= 3 ? bytes[2] : 0);
+        if (count >= 2) noteSources.midiIn(bytes[0], bytes[1], count >= 3 ? bytes[2] : 0);
     });
     // DRONE: channel 1 plays the grain drone, channel 2 the SWARM (its external trigger and pitch),
     // channel 3 PARTIALS
@@ -3697,6 +3622,40 @@ void App::screenshotRequest(int frame)
             Parameter* p = view == "SET" ? params.find(id) : nullptr;
             if (p) p->set(value);
             std::printf("request: %s %s %g\n", p ? "set" : "no parameter", id.c_str(), static_cast<double>(p ? p->value() : value));
+        }
+        std::fflush(stdout);
+        std::remove((dir + "screenshot.request").c_str());
+        return;
+    }
+    if (view == "TRANSPORT") {   // TRANSPORT 1 | 0: start, stop
+        if (word == "1") transport.play();
+        else transport.stop();
+        std::remove((dir + "screenshot.request").c_str());
+        return;
+    }
+    if (view == "SOURCE") {   // SOURCE <kind> <number> [add | remove | a line it is saved as]: set, and how it is doing; no shot
+        std::ifstream again(dir + "screenshot.request");
+        for (std::string line; std::getline(again, line);) {
+            std::istringstream fields(line);
+            std::string kind, rest;
+            int number = 0;
+            fields >> view >> kind >> number;
+            std::getline(fields >> std::ws, rest);
+            int kindOf = 0;
+            while (kindOf < NoteSource::kindCount && kind != NoteSource::kindWord(kindOf)) ++kindOf;
+            if (view == "SOURCE" && rest == "add") {
+                noteSources.add(kindOf);
+                continue;
+            }
+            if (view == "SOURCE" && rest == "remove") {
+                noteSources.remove(noteSources.find(kindOf, number));
+                continue;
+            }
+            for (const auto& s : noteSources.all()) {
+                if (view != "SOURCE" || kind != NoteSource::kindWord(s->kind) || number != s->number) continue;
+                if (!rest.empty()) s->load(rest);
+                std::printf("request: %s: %s\n", s->name().c_str(), s->status().c_str());
+            }
         }
         std::fflush(stdout);
         std::remove((dir + "screenshot.request").c_str());
@@ -4172,8 +4131,16 @@ void App::liveFrame()
 
     // every note as it was played: for what records
     rec::Recorder& recorder = rec::Recorder::get();
-    for (const LivePlay::Heard& h : livePlay.takeHeard())
+    const NoteSource* const onScreen = &menuBar.current() == &notesView ? notesView.current() : nullptr;
+    const TransportLine::Snapshot line = transport.snapshot();
+    const std::int64_t frameNow = engine.isRunning() ? static_cast<std::int64_t>(engine.framesRendered()) : transport.now();
+    const auto clockNow = std::chrono::steady_clock::now();
+    for (const LivePlay::Heard& h : livePlay.takeHeard()) {
         recorder.push({h.on, h.note, h.velocity, std::chrono::duration<double>(h.at.time_since_epoch()).count()});
+        // ... and for the note sequencers a keyboard starts, on the tick it was struck at
+        const double ago = std::max(0.0, std::chrono::duration<double>(clockNow - h.at).count());
+        noteSources.key(h.on, h.note, h.channel, line.tickAt(static_cast<double>(frameNow) - ago * line.rate), onScreen);
+    }
     recorder.idle(rec::Recorder::now());
     engine.proOne(0).sqMonitor(recorder.mode("proone") != rec::off);   // recorded, a key held plays the voice
     engine.wasp().sqMonitor(recorder.mode("wasp") != rec::off);

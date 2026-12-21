@@ -1,6 +1,7 @@
 #pragma once
 
-#include "Hive.hpp"
+#include "HivePlayer.hpp"
+#include "KeyTrigger.hpp"
 #include "View.hpp"
 
 #include <array>
@@ -10,31 +11,6 @@ class Engine;
 class Parameter;
 class Parameters;
 class Transport;
-
-/// @brief The HIVE as its parameters have it, read once for the screen or the scheduler.
-struct HiveState {
-    hive::Layout layout{};
-    std::array<hive::Generator, hive::maxOctagons> gens{};
-    std::array<hive::Pattern, hive::maxOctagons> patterns{};   ///< logic applied
-    std::vector<hive::Side> outline;
-    std::vector<int> weight;    ///< indispensability over the length, for ACCENT
-    int sides = 0;              ///< the outline's sides
-    int length = 0;             ///< steps played: sides plus LENGTH, 1..64 (0: no hive)
-    int ticksPerStep = 6;
-    bool twosOnTop = false;
-    struct Voice {
-        int target = 0;         ///< see HiveView::targetName
-        int note = 60, velocity = 100;
-        float accent = 0.5f, gate = 0.5f;
-        bool mute = false;
-        int clock = hive::clockHive;   ///< HIVE, SYNC or FREE
-        int ticksPerStep = 6;          ///< SYNC: its division's ticks (HIVE: the hive's)
-        int bpm = 120;                 ///< FREE: its tempo, a step a 16th of it
-    };
-    std::array<Voice, hive::maxOctagons> voices{};
-    /// @brief Step @p step's velocity for octagon @p o, ACCENT scaling it by the step's weight.
-    int velocityAt(int o, int step) const;
-};
 
 /// @brief The HIVE page: rhythm generators on octagons.
 ///
@@ -46,20 +22,20 @@ struct HiveState {
 /// pattern in with AND, OR, XOR or NOT. Each octagon is clocked with the hive, at a division of
 /// its own locked to the transport (SYNC, 1/1 to 1/64T), or FREE at a tempo of its own. The
 /// playing step lights its side of the outline and each octagon's own step its dot in its ring.
-/// Everything is a "hive.*" parameter.
+/// HIVE N's settings are "hive.N.*" parameters.
 class HiveView : public View {
 public:
-    HiveView(Engine& engine, Parameters& params, const Transport& transport) : engine(engine), params(params), transport(transport) {}
+    HiveView(Engine& engine, Parameters& params, const Transport& transport, int number, const HivePlayer::Settings& settings, const Keyed<HivePlayer>& player)
+        : engine(engine), params(params), transport(transport), number(number), settings(settings), player(player) {}
 
     const char* name() const override { return "HIVE"; }
     const char* alias() const override { return "hive"; }
     TabColours tabColours() const override { return {{IM_COL32(200, 150, 60, 255), IM_COL32(60, 170, 160, 255)}, 2}; }
     void draw(ImVec2 pos, ImVec2 size) override;
 
-    static void registerParameters(Parameters& params);
-    /// @brief The step octagon @p o is playing (the App's scheduler says, as it plays it).
-    void setPlaying(int o, int step) { if (o >= 0 && o < hive::maxOctagons) playing[static_cast<std::size_t>(o)] = step; }
-    static HiveState read(const Parameters& params);
+    /// @brief HIVE @p number's parameters added (again); where they are.
+    static HivePlayer::Settings registerParameters(Parameters& params, int number);
+    static std::string prefix(int number);   ///< @brief "hive.2."
     /// @brief The targets: OFF, SAMPLER 1-16, DRUM 1-16, then the 1601's engines.
     static int targetCount();
     static std::string targetName(int target);
@@ -79,6 +55,9 @@ private:
     Engine& engine;
     Parameters& params;
     const Transport& transport;
+    const int number;
+    const HivePlayer::Settings& settings;
+    const Keyed<HivePlayer>& player;
     int selected = 0;
     int lastStep = -1;
     std::array<float, hive::maxOctagons> flash{};

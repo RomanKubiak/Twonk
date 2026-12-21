@@ -112,3 +112,6 @@ test_thermal
 test_seqinputs
 test_recorder
 test_proone
+test_keytrigger
+test_seqcell
+seqcells/

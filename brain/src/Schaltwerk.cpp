@@ -500,9 +500,9 @@ void Schaltwerk::turn(int delta)
             return;
         case tempoMenu:
             if (item == 0) {
-                const int now = static_cast<int>((tempoNow ? tempoNow() : edit.tempo) + 0.5);
+                const int now = static_cast<int>(bpmNow() + 0.5);
                 edit.tempo = clampi(now + delta, 50, 240);
-                if (setTempo) setTempo(edit.tempo);
+                tempoAsked = edit.tempo;
                 touch();
             } else masterTempoOn = delta > 0;
             return;
@@ -635,7 +635,7 @@ std::string Schaltwerk::lcdLine(int line) const
             return item == 0 ? fit(startEqualsContinue ? "Mode:Start=Cont" : "Mode:Start; Cont") : fit("Mode:Transport");
         case tempoMenu:
             if (line == 0) return fit(masterTempoOn ? "Tempo  (MASTER)" : "Tempo");
-            return item == 0 ? fit(d3(static_cast<int>((tempoNow ? tempoNow() : edit.tempo) + 0.5)) + " BpM") : fit(std::string("MasterTempo:") + (masterTempoOn ? "ON" : "OFF"));
+            return item == 0 ? fit(d3(static_cast<int>(bpmNow() + 0.5)) + " BpM") : fit(std::string("MasterTempo:") + (masterTempoOn ? "ON" : "OFF"));
         default: return fit("");
     }
 }
@@ -727,7 +727,7 @@ Schaltwerk::Detail Schaltwerk::detail() const
             for (int i = 0; i < 3; ++i) d.items.push_back({names[i], "", i == item, true});
             d.items.push_back({"TRACK", std::to_string(toolArg[0] + 1), false});
             if (item < 2) d.items.push_back({item == 0 ? "TO TRACK" : "WITH TRACK", std::to_string(toolArg[1] + 1), false});
-            d.hint = report.empty() ? "press SELECT buttons for the tracks, then OK" : report;
+            d.hint = report.empty() ? "press SELECT buttons for the tracks, then OK" : std::string(report);
             break;
         }
         case patternTools: {
@@ -736,7 +736,7 @@ Schaltwerk::Detail Schaltwerk::detail() const
             for (int i = 0; i < 4; ++i) d.items.push_back({names[i], "", i == item, true});
             d.items.push_back({item == 0 ? "STORE TO" : "PATTERN", std::string(1, static_cast<char>('A' + toolArg[0] / perBank)) + std::to_string(toolArg[0] % perBank + 1) + " (" + std::to_string(toolArg[0] + 1) + ")", false});
             if (item == 1 || item == 2) d.items.push_back({item == 1 ? "TO" : "WITH", std::string(1, static_cast<char>('A' + toolArg[1] / perBank)) + std::to_string(toolArg[1] % perBank + 1), false});
-            d.hint = report.empty() ? "press PATTERN buttons (and a BANK), then OK" : report;
+            d.hint = report.empty() ? "press PATTERN buttons (and a BANK), then OK" : std::string(report);
             break;
         }
         case songTools: {
@@ -745,7 +745,7 @@ Schaltwerk::Detail Schaltwerk::detail() const
             for (int i = 0; i < 4; ++i) d.items.push_back({names[i], "", i == item, true});
             d.items.push_back({item == 0 ? "STORE TO" : "SONG", std::to_string(toolArg[0] + 1), false});
             if (item == 1 || item == 2) d.items.push_back({item == 1 ? "TO" : "WITH", std::to_string(toolArg[1] + 1), false});
-            d.hint = report.empty() ? "press SONG buttons (and a SONG BANK), then OK" : report;
+            d.hint = report.empty() ? "press SONG buttons (and a SONG BANK), then OK" : std::string(report);
             break;
         }
         case songSequence: {
@@ -780,7 +780,7 @@ Schaltwerk::Detail Schaltwerk::detail() const
             break;
         case tempoMenu:
             d.title = "TEMPO";
-            d.items = {{"BPM", std::to_string(static_cast<int>((tempoNow ? tempoNow() : edit.tempo) + 0.5)), item == 0},
+            d.items = {{"BPM", std::to_string(static_cast<int>(bpmNow() + 0.5)), item == 0},
                        {"MASTER TEMPO", masterTempoOn ? "ON - patterns keep this tempo" : "OFF - each pattern its own", item == 1}};
             d.hint = "TEMPO again: MASTER TEMPO on / off";
             break;
@@ -813,9 +813,10 @@ void Schaltwerk::recall(int n, std::uint64_t frame, Sink* sink)
 {
     n = clampi(n, 0, patternCount - 1);
     edit = memory[static_cast<std::size_t>(n)];
+    ++revisions;
     patternNumber = n;
     bank = n / perBank;
-    if (!masterTempoOn && setTempo) setTempo(edit.tempo);
+    if (!masterTempoOn) tempoAsked = edit.tempo;
     if (songOn) applySongStep();
     if (sink) sendPrograms(frame, *sink);
 }
@@ -903,6 +904,7 @@ void Schaltwerk::startTracks()
 void Schaltwerk::releaseTrack(int t, std::uint64_t frame, Sink& sink)
 {
     Play& p = play[static_cast<std::size_t>(t)];
+    sink.lane(t);
     if (p.soundingTarget != Seq1601::off) {
         if (p.soundingEvent == noteEvent) {
             if (p.soundingNote >= 0) sink.noteOffAt(p.soundingTarget, p.soundingNote, frame);
@@ -923,6 +925,7 @@ void Schaltwerk::releaseTrack(int t, std::uint64_t frame, Sink& sink)
 void Schaltwerk::stepTrack(int t, std::uint64_t frame, Sink& sink)
 {
     Play& p = play[static_cast<std::size_t>(t)];
+    sink.lane(t);
     const Track& tr = edit.track[static_cast<std::size_t>(t)];
     const auto ord = order(tr);
     if (ord.empty()) return;
@@ -977,9 +980,61 @@ void Schaltwerk::stepTrack(int t, std::uint64_t frame, Sink& sink)
     }
 }
 
-void Schaltwerk::tickAt(std::int64_t tick, std::uint64_t frame, Sink& sink)
+void Schaltwerk::recordStep(int t, int s, int note, int velocity)
 {
-    (void)tick;
+    if (t < 0 || t >= trackCount || s < 0 || s >= stepCount) return;
+    Track& tr = edit.track[static_cast<std::size_t>(t)];
+    tr.event = noteEvent;
+    tr.stepNote[static_cast<std::size_t>(s)] = static_cast<std::int8_t>(clampi(note - tr.note, -64, 63));
+    tr.stepVelocity[static_cast<std::size_t>(s)] = static_cast<std::uint8_t>(clampi(velocity * 127 / std::max(1, tr.velocity), 1, 127));
+    tr.step[static_cast<std::size_t>(s)] = true;
+    touch();
+}
+
+void Schaltwerk::recordRest(int t, int s)
+{
+    if (t < 0 || t >= trackCount || s < 0 || s >= stepCount) return;
+    edit.track[static_cast<std::size_t>(t)].step[static_cast<std::size_t>(s)] = false;
+    touch();
+}
+
+void Schaltwerk::tickAt(std::int64_t tick, std::uint64_t frame, Sink& sink) { playTick(tick, frame, 0.0, (1u << trackCount) - 1u, sink); }
+
+bool Schaltwerk::startLanes(std::uint32_t which, std::uint32_t others, std::int64_t from)
+{
+    (void)others;
+    (void)from;
+    for (int t = 0; t < trackCount; ++t) {
+        if (!((which >> t) & 1u)) continue;
+        Play& p = play[static_cast<std::size_t>(t)];
+        p.index = 0;
+        p.wait = edit.track[static_cast<std::size_t>(t)].delay;
+        p.started = false;
+    }
+    fresh = false;
+    return true;
+}
+
+void Schaltwerk::stopLanes(std::uint32_t which, std::uint32_t others)
+{
+    for (int t = 0; t < trackCount; ++t) {
+        if (!((which >> t) & 1u)) continue;
+        play[static_cast<std::size_t>(t)] = Play{};
+        shownStep[static_cast<std::size_t>(t)] = -1;
+    }
+    if (!others) shownCount = 0;
+}
+
+std::int64_t Schaltwerk::cycleTicks(int t) const
+{
+    const Track& tr = edit.track[static_cast<std::size_t>(std::clamp(t, 0, trackCount - 1))];
+    return static_cast<std::int64_t>(order(tr).size()) * std::max(1, tr.stepTime) + tr.delay;
+}
+
+void Schaltwerk::playTick(std::int64_t tick, std::uint64_t frame, double framesPerTick, std::uint32_t lanes, Sink& sink)
+{
+    (void)framesPerTick;
+    const auto playing = [lanes](int t) { return ((lanes >> t) & 1u) != 0; };
     if (!armed || !wasRunning) return;
     if (fresh) {
         startTracks();
@@ -990,24 +1045,27 @@ void Schaltwerk::tickAt(std::int64_t tick, std::uint64_t frame, Sink& sink)
     // the notes due off this tick, then the steps
     for (int t = 0; t < trackCount; ++t) {
         Play& p = play[static_cast<std::size_t>(t)];
-        if (p.gateLeft > 0 && --p.gateLeft == 0) releaseTrack(t, frame, sink);
+        if (playing(t) && p.gateLeft > 0 && --p.gateLeft == 0) releaseTrack(t, frame, sink);
     }
     {   // the master track first: when it has come round, the next pattern before anything steps
         Play& m = play[static_cast<std::size_t>(masterTrack)];
         const int size = static_cast<int>(order(edit.track[static_cast<std::size_t>(masterTrack)]).size());
-        if (m.wait == 0 && m.started && size > 0 && m.index >= size) patternEnd(frame, sink);
+        if (playing(masterTrack) ? m.wait == 0 && m.started && size > 0 && m.index >= size
+                                 : (nextPattern >= 0 || nextSong >= 0) && tick % 96 == 0)   // no key on track 8: at the bar
+            patternEnd(frame, sink);
     }
     std::array<int, trackCount> heard{};
     for (int t = 0; t < trackCount; ++t) {
         Play& p = play[static_cast<std::size_t>(t)];
-        if (p.wait > 0) {
+        if (!playing(t)) {
+        } else if (p.wait > 0) {
             --p.wait;
         } else {
             stepTrack(t, frame, sink);
             p.started = true;
             p.wait = std::max(1, edit.track[static_cast<std::size_t>(t)].stepTime) - 1;
         }
-        heard[static_cast<std::size_t>(t)] = p.stepNow;
+        heard[static_cast<std::size_t>(t)] = playing(t) ? p.stepNow : -1;
     }
     if (shownCount < static_cast<int>(shownQueue.size())) shownQueue[static_cast<std::size_t>(shownCount++)] = {frame, heard};
     else shownStep = heard;
@@ -1079,7 +1137,7 @@ void Schaltwerk::midiIn(int status, int data1, int data2)
     // the held notes, and the arpeggiator's step count with them
     const std::size_t heldBefore = static_cast<std::size_t>(std::count_if(heldNotes.begin(), heldNotes.end(), [ch](const auto& h) { return h.first == ch; }));
     if (on) heldNotes.push_back({ch, data1});
-    else heldNotes.erase(std::remove(heldNotes.begin(), heldNotes.end(), std::pair<int, int>{ch, data1}), heldNotes.end());
+    else heldNotes.erase(std::remove(heldNotes.begin(), heldNotes.end(), Two<int, int>{ch, data1}), heldNotes.end());
     const int heldNow = static_cast<int>(std::count_if(heldNotes.begin(), heldNotes.end(), [ch](const auto& h) { return h.first == ch; }));
     for (int t = 0; t < trackCount; ++t) {
         Track& tr = edit.track[static_cast<std::size_t>(t)];
@@ -1087,8 +1145,8 @@ void Schaltwerk::midiIn(int status, int data1, int data2)
         if (tr.arpeggiator != inputOff && !arpHold && !chordHold) {   // into the next step, the end step following
             if (on && heldBefore < stepCount) {
                 const int at = clampi(tr.start - 1 + static_cast<int>(heldBefore), 0, stepCount - 1);
-                tr.stepNote[static_cast<std::size_t>(at)] = clampi(data1 - tr.note, -64, 63);
-                tr.stepVelocity[static_cast<std::size_t>(at)] = data2;
+                tr.stepNote[static_cast<std::size_t>(at)] = static_cast<std::int8_t>(clampi(data1 - tr.note, -64, 63));
+                tr.stepVelocity[static_cast<std::size_t>(at)] = static_cast<std::uint8_t>(data2);
                 if (heldBefore == 0) tr.step[static_cast<std::size_t>(tr.start - 1)] = true;
             }
             tr.end = clampi(tr.start - 1 + std::max(1, heldNow), tr.start, stepCount);
@@ -1097,16 +1155,16 @@ void Schaltwerk::midiIn(int status, int data1, int data2)
         if (on && tr.recordStep != inputOff) {   // into the record position, which moves on
             int& p = recordPos[static_cast<std::size_t>(t)];
             if (p < tr.start - 1 || p > tr.end - 1) p = tr.start - 1;
-            tr.stepNote[static_cast<std::size_t>(p)] = clampi(data1 - tr.note, -64, 63);
-            tr.stepVelocity[static_cast<std::size_t>(p)] = data2;
+            tr.stepNote[static_cast<std::size_t>(p)] = static_cast<std::int8_t>(clampi(data1 - tr.note, -64, 63));
+            tr.stepVelocity[static_cast<std::size_t>(p)] = static_cast<std::uint8_t>(data2);
             p = p + 1 > tr.end - 1 ? tr.start - 1 : p + 1;
             touch();
         }
         if (on && tr.overdub != inputOff) {   // onto the step playing now
             const int s = play[static_cast<std::size_t>(t)].stepNow;
             if (s >= 0) {
-                tr.stepNote[static_cast<std::size_t>(s)] = clampi(data1 - tr.note, -64, 63);
-                tr.stepVelocity[static_cast<std::size_t>(s)] = data2;
+                tr.stepNote[static_cast<std::size_t>(s)] = static_cast<std::int8_t>(clampi(data1 - tr.note, -64, 63));
+                tr.stepVelocity[static_cast<std::size_t>(s)] = static_cast<std::uint8_t>(data2);
                 tr.step[static_cast<std::size_t>(s)] = true;
                 touch();
             }
@@ -1140,8 +1198,13 @@ void trackFrom(const nlohmann::json& j, Schaltwerk::Track& t)
 {
     t.event = j.value("event", t.event); t.target = j.value("target", t.target); t.inChannel = j.value("in", t.inChannel);
     t.program = j.value("program", t.program); t.note = j.value("note", t.note); t.velocity = j.value("velocity", t.velocity);
-    if (j.contains("stepNote")) t.stepNote = j["stepNote"].get<std::array<int, Schaltwerk::stepCount>>();
-    if (j.contains("stepVelocity")) t.stepVelocity = j["stepVelocity"].get<std::array<int, Schaltwerk::stepCount>>();
+    const auto steps = [&j](const char* key, auto& to, int low, int high) {
+        if (!j.contains(key)) return;
+        const auto from = j[key].get<std::array<int, Schaltwerk::stepCount>>();
+        for (std::size_t k = 0; k < to.size(); ++k) to[k] = static_cast<std::decay_t<decltype(to[k])>>(clampi(from[k], low, high));
+    };
+    steps("stepNote", t.stepNote, -64, 63);
+    steps("stepVelocity", t.stepVelocity, 0, 127);
     t.stepTime = j.value("stepTime", t.stepTime); t.gateTime = j.value("gateTime", t.gateTime); t.delay = j.value("delay", t.delay);
     t.start = j.value("start", t.start); t.end = j.value("end", t.end); t.run = j.value("run", t.run); t.octaves = j.value("octaves", t.octaves);
     t.arpeggiator = j.value("arp", t.arpeggiator); t.recordStep = j.value("rec", t.recordStep); t.overdub = j.value("overdub", t.overdub);

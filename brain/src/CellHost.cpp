@@ -79,6 +79,7 @@ struct CellHost::Impl {
     int memfd = -1;
     cell::Shared* shm = nullptr;
     std::size_t mapSize = 0;
+    std::size_t extraBytes = 0;
 
     std::atomic<bool> quit{false};
     std::atomic<bool> restartAsked{false};
@@ -108,7 +109,7 @@ struct CellHost::Impl {
 
     bool map()
     {
-        mapSize = (sizeof(cell::Shared) + 4095) & ~static_cast<std::size_t>(4095);
+        mapSize = (sizeof(cell::Shared) + extraBytes + 4095) & ~static_cast<std::size_t>(4095);
         const int fd = memfd_create(("cell-" + name).c_str(), MFD_CLOEXEC);
         if (fd < 0 || ftruncate(fd, static_cast<off_t>(mapSize)) != 0) {
             say(std::string("no shared memory: ") + std::strerror(errno));
@@ -129,6 +130,7 @@ struct CellHost::Impl {
         shm->abi = cell::abiVersion;
         shm->size = static_cast<std::uint32_t>(sizeof(cell::Shared));
         shm->parent = static_cast<std::uint32_t>(getpid());
+        shm->extraBytes = static_cast<std::uint32_t>(extraBytes);
         if (shm->sampleRate.load(std::memory_order_relaxed) == 0)
             shm->sampleRate.store(48000, std::memory_order_relaxed);
         for (Pipe& pipe : pipes)
@@ -374,11 +376,12 @@ struct CellHost::Impl {
     }
 };
 
-CellHost::CellHost(std::string name, std::string path, int priority) : impl(std::make_unique<Impl>())
+CellHost::CellHost(std::string name, std::string path, int priority, std::size_t extraBytes) : impl(std::make_unique<Impl>())
 {
     impl->name = std::move(name);
     impl->path = std::move(path);
     impl->priority = priority;
+    impl->extraBytes = extraBytes;
     if (impl->map())
         impl->supervisor = std::thread([this] { impl->supervise(); });
 }
@@ -432,6 +435,7 @@ std::string CellHost::lastEvent() const
 }
 
 cell::Shared* CellHost::shared() const { return impl->shm; }
+void* CellHost::extra() const { return impl->shm && impl->extraBytes ? static_cast<void*>(impl->shm + 1) : nullptr; }
 
 bool CellHost::descriptor(cell::Descriptor& out) const
 {

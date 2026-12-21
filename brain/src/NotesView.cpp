@@ -1,234 +1,159 @@
 #include "NotesView.hpp"
 
-#include "Parameters.hpp"
-#include "SequenceView.hpp"
 #include "Theme.hpp"
 #include "Widgets.hpp"
 
 #include <algorithm>
-#include <cstdio>
-#include <cstdlib>
 #include <string>
 #include <strings.h>
 
 /// @file NotesView.cpp
 /// @brief The NOTES page.
 
-namespace {
-constexpr int defaults[] = {NotesView::roll, NotesView::arp1, NotesView::arp2, NotesView::schaltwerk, NotesView::hive};
-const int allKinds[] = {NotesView::roll, NotesView::arp1, NotesView::arp2, NotesView::schaltwerk, NotesView::hive,
-                        NotesView::darkTime, NotesView::darkTime + 1, NotesView::darkTime + 2, NotesView::darkTime + 3};
-
-const char* describe(int kind)
+NoteSource* NotesView::current() const
 {
-    switch (kind) {
-    case NotesView::roll: return "the piano roll of the odyssey voices";
-    case NotesView::arp1: case NotesView::arp2: return "ARP 1601: two rows of eight, three gate buses";
-    case NotesView::schaltwerk: return "Doepfer Schaltwerk: eight trigger tracks, patterns, songs";
-    case NotesView::hive: return "rhythm generators on octagons";
-    default: return "Doepfer Dark Time: two rows of eight, SKIP, STOP and JUMP";
-    }
-}
-}  // namespace
-
-NotesView::NotesView(Parameters& params, View& roll, SequenceView& sequences, View& hive, std::array<DarkTime, DarkTime::units>& darkTimes)
-    : params(params), rollPage(roll), sequences(sequences), hivePage(hive), darkTimes(darkTimes), darkTimeView(params)
-{
+    if (NoteSource* s = sources.find(kind, number)) return s;
+    return sources.all().empty() ? nullptr : sources.all().front().get();
 }
 
-void NotesView::registerParameters(Parameters& params)
+void NotesView::choose(const NoteSource& s)
 {
-    Parameter& edited = params.add("notes.edited", "Tabs edited", ParamKind::boolean, 0, 1, 1, 0, ParamRole::none, -1);
-    edited.setGroup("NOTES");
-    for (int k = 0; k < maxTabs; ++k) {
-        Parameter& t = params.add("notes.tab." + std::to_string(k + 1), "Tab", ParamKind::integer, 0, 99, 1, 0, ParamRole::none, k);
-        t.setGroup("NOTES");
-    }
-}
-
-const char* NotesView::kindName(int kind)
-{
-    switch (kind) {
-    case roll: return "ROLL";
-    case arp1: return "1601  1";
-    case arp2: return "1601  2";
-    case schaltwerk: return "SCHALTWERK";
-    case hive: return "HIVE";
-    case darkTime: return "DARK TIME 1";
-    case darkTime + 1: return "DARK TIME 2";
-    case darkTime + 2: return "DARK TIME 3";
-    case darkTime + 3: return "DARK TIME 4";
-    default: return "";
-    }
-}
-
-void NotesView::refresh()
-{
-    const int wasKind = current < tabs.size() ? tabs[current] : none;
-    tabs.clear();
-    const Parameter* edited = params.find("notes.edited");
-    if (!edited || !edited->boolValue()) {
-        tabs.assign(std::begin(defaults), std::end(defaults));
-    } else {
-        for (int k = 0; k < maxTabs; ++k)
-            if (const Parameter* t = params.find("notes.tab." + std::to_string(k + 1)); t && *kindName(t->intValue()) &&
-                std::find(tabs.begin(), tabs.end(), t->intValue()) == tabs.end())
-                tabs.push_back(t->intValue());
-    }
-    // the same source stays chosen when the tabs change round it (a session loaded)
-    const auto again = std::find(tabs.begin(), tabs.end(), wasKind);
-    if (again != tabs.end()) current = static_cast<std::size_t>(again - tabs.begin());
-    if (current >= tabs.size()) current = tabs.empty() ? 0 : tabs.size() - 1;
-}
-
-bool NotesView::has(int kind) const { return std::find(tabs.begin(), tabs.end(), kind) != tabs.end(); }
-
-void NotesView::writeTabs()
-{
-    if (Parameter* e = params.find("notes.edited")) e->set(1.0f);
-    for (int k = 0; k < maxTabs; ++k)
-        if (Parameter* t = params.find("notes.tab." + std::to_string(k + 1)))
-            t->set(static_cast<float>(k < static_cast<int>(tabs.size()) ? tabs[static_cast<std::size_t>(k)] : none));
-}
-
-void NotesView::add(int kind)
-{
-    if (has(kind) || static_cast<int>(tabs.size()) >= maxTabs) return;
-    tabs.push_back(kind);
-    current = tabs.size() - 1;
-    writeTabs();
-}
-
-void NotesView::remove(std::size_t tab)
-{
-    if (tab >= tabs.size()) return;
-    tabs.erase(tabs.begin() + static_cast<std::ptrdiff_t>(tab));
-    if (current >= tabs.size() && current > 0) --current;
-    writeTabs();
-}
-
-View* NotesView::viewOf(int kind) const
-{
-    switch (kind) {
-    case roll: return &rollPage;
-    case hive: return &hivePage;
-    default: return nullptr;
-    }
+    kind = s.kind;
+    number = s.number;
+    adding = removing = false;
+    reveal = true;
 }
 
 View::LiveTarget NotesView::liveTarget() const
 {
-    if (current >= tabs.size()) return {};
-    const int kind = tabs[current];
-    if (View* v = viewOf(kind)) return v->liveTarget();
-    if (kind >= darkTime) {   // what its first row plays
-        LiveTarget t;
-        const int target = darkTimes[static_cast<std::size_t>(kind - darkTime)].target(0);
-        if (target != Seq1601::off) {
-            t.kind = LiveTarget::instrument;
-            t.target = target;
-        }
-        return t;
-    }
-    return sequences.liveTarget();
+    const NoteSource* s = current();
+    return s ? s->liveTarget() : LiveTarget{};
 }
 
-bool NotesView::selectInside(const char* name)
+bool NotesView::selectInside(const char* wanted)
 {
-    for (std::size_t k = 0; k < tabs.size(); ++k) {
-        const View* v = viewOf(tabs[k]);
-        const bool match = strcasecmp(kindName(tabs[k]), name) == 0 || (v && (strcasecmp(v->name(), name) == 0 || (v->alias() && strcasecmp(v->alias(), name) == 0))) ||
-                           ((tabs[k] == arp1 || tabs[k] == arp2 || tabs[k] == schaltwerk) && (strcasecmp(name, "SEQUENCE") == 0 || strcasecmp(name, "seq") == 0) &&
-                            (tabs[k] != schaltwerk || std::getenv("TWONK_SEQ_SCHALTWERK")));
-        if (match) {
-            current = k;
+    const auto is = [wanted](const char* s) { return strcasecmp(s, wanted) == 0; };
+    for (const auto& s : sources.all())
+        if (is(s->name().c_str()) || is(NoteSource::kindName(s->kind)) || is(NoteSource::kindWord(s->kind))) {
+            choose(*s);
             return true;
         }
-    }
+    for (int k = 0; k < NoteSource::kindCount; ++k)
+        if (is(NoteSource::kindName(k)) || is(NoteSource::kindWord(k)))
+            if (const NoteSource* s = sources.add(k)) {
+                choose(*s);
+                return true;
+            }
     return false;
 }
 
-const char* NotesView::shownName() const { return current < tabs.size() ? kindName(tabs[current]) : name(); }
+const char* NotesView::shownName() const
+{
+    const NoteSource* s = current();
+    shown = s ? s->name() : name();
+    return shown.c_str();
+}
 
 void NotesView::draw(ImVec2 pos, ImVec2 size)
 {
-    const float pad = Theme::px(6.0f), h = Theme::px(34.0f), w = Theme::px(140.0f);
+    const float pad = Theme::px(6.0f), h = Theme::px(34.0f), addW = Theme::px(100.0f), removeW = Theme::px(210.0f);
     const ImU32 band = IM_COL32(190, 156, 112, 255);
     ImDrawList* d = ImGui::GetWindowDrawList();
-    // the tabs, then + ADD; at the right REMOVE for the one shown
-    float x = pos.x + pad;
-    for (std::size_t k = 0; k < tabs.size(); ++k) {
-        const ImVec2 at(x, pos.y + pad * 0.5f);
-        ImGui::SetCursorScreenPos(at);
+    const auto& all = sources.all();
+    NoteSource* now = current();
+    // the tabs, then + ADD; at the right REMOVE for the one shown. More than fit: narrower, then dragged along
+    const float room = size.x - removeW - addW - 4.0f * pad;
+    const float count = static_cast<float>(std::max<std::size_t>(1, all.size()));
+    const float w = std::clamp(room / count - pad, Theme::px(116.0f), Theme::px(140.0f));
+    const float total = static_cast<float>(all.size()) * (w + pad), over = std::max(0.0f, total - room);
+    const float left = pos.x + pad, top0 = pos.y + pad * 0.5f;
+    if (reveal)
+        for (std::size_t k = 0; k < all.size(); ++k)
+            if (all[k].get() == now) {
+                const float at = static_cast<float>(k) * (w + pad);
+                if (at < scroll) scroll = at;
+                if (at + w > scroll + room) scroll = at + w - room;
+            }
+    reveal = false;
+    scroll = std::clamp(scroll, 0.0f, over);
+    d->PushClipRect(ImVec2(left, pos.y), ImVec2(left + std::max(0.0f, room), top0 + h), true);
+    const NoteSource* tapped = nullptr;
+    for (std::size_t k = 0; k < all.size(); ++k) {
+        const ImVec2 at(left + static_cast<float>(k) * (w + pad) - scroll, top0);
+        const float seen0 = std::max(at.x, left), seen1 = std::min(at.x + w, left + room);
+        if (seen1 - seen0 < Theme::px(8.0f)) continue;
+        ImGui::SetCursorScreenPos(ImVec2(seen0, at.y));
         ImGui::PushID(static_cast<int>(8600 + k));
-        if (ImGui::InvisibleButton("tab", ImVec2(w, h)) && widgets::isTap()) {
-            current = k;
-            adding = false;
-            removing = -1;
-        }
-        const bool on = k == current && !adding, pressed = ImGui::IsItemActive();
+        if (ImGui::InvisibleButton("tab", ImVec2(seen1 - seen0, h)) && widgets::isTap()) tapped = all[k].get();
+        const bool pressed = ImGui::IsItemActive();
+        if (pressed && over > 0.0f) scroll -= ImGui::GetIO().MouseDelta.x;
+        const bool on = all[k].get() == now && !adding;
         const ImU32 fill = on ? band : Theme::mix(Theme::background(), band, pressed ? 0.5f : 0.2f);
         d->AddRectFilled(at, ImVec2(at.x + w, at.y + h), fill, Theme::px(6.0f));
-        widgets::textCentered(at, ImVec2(at.x + w, at.y + h), kindName(tabs[k]), Theme::px(14.0f), on ? Theme::contrastOn(band) : Theme::ink(Theme::textAlpha));
+        const std::string name = all[k]->name();
+        widgets::textCentered(at, ImVec2(at.x + w, at.y + h), name.c_str(), Theme::px(14.0f), on ? Theme::contrastOn(band) : Theme::ink(Theme::textAlpha));
+        if (const KeyTrigger* keys = all[k]->keys(); keys && keys->active())   // started from the keyboard: a lamp, lit while it plays
+            d->AddCircleFilled(ImVec2(at.x + w - Theme::px(8.0f), at.y + Theme::px(8.0f)), Theme::px(4.0f),
+                               keys->playing() ? IM_COL32(40, 190, 100, 255) : Theme::ink(Theme::outlineAlpha));
         ImGui::PopID();
-        x += w + pad;
     }
-    const bool full = std::all_of(std::begin(allKinds), std::end(allKinds), [&](int kd) { return has(kd); });
-    ImGui::SetCursorScreenPos(ImVec2(x, pos.y + pad * 0.5f));
-    if (widgets::button("notesadd", "+ ADD", ImVec2(Theme::px(100.0f), h), adding, full)) {
+    d->PopClipRect();
+    if (tapped) {
+        choose(*tapped);
+        now = current();
+    }
+    ImGui::SetCursorScreenPos(ImVec2(left + std::min(total, room), top0));
+    if (widgets::button("notesadd", "+ ADD", ImVec2(addW, h), adding)) {
         adding = !adding;
-        removing = -1;
+        removing = false;
     }
-    if (!adding && current < tabs.size()) {
-        const float rw = Theme::px(200.0f);
-        ImGui::SetCursorScreenPos(ImVec2(pos.x + size.x - pad - rw, pos.y + pad * 0.5f));
-        const std::string label = removing == static_cast<int>(current) ? std::string("REMOVE ") + kindName(tabs[current]) + "?" : "REMOVE";
-        if (widgets::button("notesremove", label.c_str(), ImVec2(rw, h), removing == static_cast<int>(current))) {
-            if (removing == static_cast<int>(current)) {
-                remove(current);
-                removing = -1;
+    if (!adding && now) {
+        ImGui::SetCursorScreenPos(ImVec2(pos.x + size.x - pad - removeW, top0));
+        const std::string label = removing ? "REMOVE " + now->name() + "?" : "REMOVE";
+        if (widgets::button("notesremove", label.c_str(), ImVec2(removeW, h), removing)) {
+            if (!removing) {
+                removing = true;
             } else {
-                removing = static_cast<int>(current);
+                std::size_t k = 0;
+                while (k < all.size() && all[k].get() != now) ++k;
+                sources.remove(now);
+                removing = false;
+                if (!all.empty()) choose(*all[std::min(k, all.size() - 1)]);
+                now = current();
             }
         }
     }
     const float top = h + pad;
     d->AddLine(ImVec2(pos.x, pos.y + top - 1.0f), ImVec2(pos.x + size.x, pos.y + top - 1.0f), Theme::mix(Theme::background(), band, 0.6f), Theme::px(2.0f));
-    const ImVec2 at(pos.x, pos.y + top), room(size.x, size.y - top);
+    const ImVec2 at(pos.x, pos.y + top), area(size.x, size.y - top);
 
-    if (adding) {   // what can be added: those not on the page, each with what it is
+    if (adding) {   // what can be added, each with what it is
         float y = at.y + Theme::px(20.0f);
-        widgets::textLeft(ImVec2(at.x + Theme::px(20), y), ImVec2(at.x + room.x, y + Theme::px(24)), "ADD A SOURCE OF NOTES  -  its settings are as it was left",
-                          Theme::px(16.0f), Theme::ink(Theme::labelAlpha));
+        widgets::textLeft(ImVec2(at.x + Theme::px(20), y), ImVec2(at.x + area.x, y + Theme::px(24)), "ADD A SOURCE OF NOTES  -  as many of each as you like", Theme::px(16.0f),
+                          Theme::ink(Theme::labelAlpha));
         y += Theme::px(40.0f);
-        for (int kind : allKinds) {
-            if (has(kind)) continue;
+        for (int k = 0; k < NoteSource::kindCount; ++k) {
+            if (!sources.canAdd(k)) continue;
             ImGui::SetCursorScreenPos(ImVec2(at.x + Theme::px(20), y));
-            ImGui::PushID(kind);
-            if (widgets::button("kind", kindName(kind), ImVec2(Theme::px(220.0f), Theme::px(48.0f)))) {
-                add(kind);
-                adding = false;
-            }
+            ImGui::PushID(k);
+            const bool add = widgets::button("kind", NoteSource::kindName(k), ImVec2(Theme::px(220.0f), Theme::px(48.0f)));
             ImGui::PopID();
-            widgets::textLeft(ImVec2(at.x + Theme::px(260), y), ImVec2(at.x + room.x, y + Theme::px(48)), describe(kind), Theme::px(15.0f),
-                              Theme::ink(Theme::textAlpha));
+            std::string what = NoteSource::describe(k);
+            if (const auto n = std::count_if(all.begin(), all.end(), [k](const auto& s) { return s->kind == k; }); n > 0) what += "  -  " + std::to_string(n) + " here";
+            widgets::textLeft(ImVec2(at.x + Theme::px(260), y), ImVec2(at.x + area.x, y + Theme::px(48)), what.c_str(), Theme::px(15.0f), Theme::ink(Theme::textAlpha));
             y += Theme::px(56.0f);
+            if (!add) continue;
+            if (const NoteSource* s = sources.add(k)) choose(*s);
+            break;
         }
         return;
     }
-    if (current >= tabs.size()) {
-        widgets::textCentered(at, ImVec2(at.x + room.x, at.y + room.y), "Nothing here: + ADD puts a source of notes on the page.", Theme::px(18.0f),
+    if (!now) {
+        widgets::textCentered(at, ImVec2(at.x + area.x, at.y + area.y), "Nothing here: + ADD puts a source of notes on the page.", Theme::px(18.0f),
                               Theme::ink(Theme::labelAlpha));
         return;
     }
-    const int kind = tabs[current];
-    ImGui::PushID(8500 + kind);
-    if (View* v = viewOf(kind)) v->draw(at, room);
-    else if (kind >= darkTime) {
-        const int unit = kind - darkTime;
-        darkTimeView.draw(darkTimes[static_cast<std::size_t>(unit)], unit, at, room);
-    } else {
-        sequences.drawOne(kind == arp1 ? SequenceView::arp1601 : kind == arp2 ? SequenceView::arp1601b : SequenceView::schaltwerk, at, room);
-    }
+    ImGui::PushID(now->owner().c_str());
+    now->draw(at, area);
     ImGui::PopID();
 }

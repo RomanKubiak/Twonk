@@ -27,8 +27,6 @@ ImU32 colourOf(int o, float alpha)
     return IM_COL32(rgb[o][0], rgb[o][1], rgb[o][2], a);
 }
 
-std::string id(int o, const char* suffix) { return "hive." + std::to_string(o + 1) + "." + suffix; }
-
 /// @brief Corner @p k of an octagon at @p c, circumradius @p r (corners at 22.5 + 45 k degrees).
 ImVec2 corner(ImVec2 c, float r, float degrees)
 {
@@ -62,110 +60,101 @@ HiveView::TargetKind HiveView::targetKind(int t, int& index)
     return synth;
 }
 
-void HiveView::registerParameters(Parameters& params)
+HivePlayer::Settings HiveView::registerParameters(Parameters& params, int number)
 {
-    std::vector<std::string> divisions, algos, ops, logics, targets, clocks, syncs;
-    for (int k = 0; k < hive::clockCount; ++k) clocks.emplace_back(hive::clockName(k));
-    for (int k = 0; k < hive::syncDivisionCount; ++k) syncs.emplace_back(hive::syncDivision(k).label);
-    for (const Track::Division& d : Track::divisions) divisions.emplace_back(d.label);
-    for (int k = 0; k < hive::algorithmCount; ++k) algos.emplace_back(hive::algorithmName(k));
-    for (int k = 0; k < hive::bitOpCount; ++k) ops.emplace_back(hive::bitOpName(k));
-    for (int k = 0; k < hive::logicCount; ++k) logics.emplace_back(hive::logicName(k));
-    for (int k = 0; k < targetCount(); ++k) targets.push_back(targetName(k));
-    const auto role = ParamRole::none;
-    params.add("hive.offset", "Length", ParamKind::integer, -16, 16, 1, 0, role, -1);
-    params.add("hive.division", "Division", ParamKind::option, 0, static_cast<float>(divisions.size() - 1), 1, Track::defaultDivision, role, -1, divisions);
-    params.add("hive.metre", "Metre", ParamKind::option, 0, 1, 1, 0, role, -1, {metreNames[0], metreNames[1]});
+    struct Names {
+        std::vector<std::string> divisions, algos, ops, logics, targets, clocks, syncs;
+        Names()
+        {
+            for (int k = 0; k < hive::clockCount; ++k) clocks.emplace_back(hive::clockName(k));
+            for (int k = 0; k < hive::syncDivisionCount; ++k) syncs.emplace_back(hive::syncDivision(k).label);
+            for (const Track::Division& d : Track::divisions) divisions.emplace_back(d.label);
+            for (int k = 0; k < hive::algorithmCount; ++k) algos.emplace_back(hive::algorithmName(k));
+            for (int k = 0; k < hive::bitOpCount; ++k) ops.emplace_back(hive::bitOpName(k));
+            for (int k = 0; k < hive::logicCount; ++k) logics.emplace_back(hive::logicName(k));
+            for (int k = 0; k < targetCount(); ++k) targets.push_back(targetName(k));
+        }
+    };
+    static const Names names;
+    HivePlayer::Settings at;
+    const std::string group = "NOTES/HIVE " + std::to_string(number);
+    const auto common = [&](int which, const char* suffix, const char* label, ParamKind kind, float lo, float hi, float def, const std::vector<std::string>& options = {}) {
+        Parameter& q = params.add(prefix(number) + suffix, label, kind, lo, hi, 1, def, ParamRole::none, -1, options);
+        q.setGroup(group);
+        at.common[static_cast<std::size_t>(which)] = &q;
+    };
+    common(HivePlayer::cOffset, "offset", "Length", ParamKind::integer, -16, 16, 0);
+    common(HivePlayer::cDivision, "division", "Division", ParamKind::option, 0, static_cast<float>(names.divisions.size() - 1), Track::defaultDivision, names.divisions);
+    common(HivePlayer::cMetre, "metre", "Metre", ParamKind::option, 0, 1, 0, {metreNames[0], metreNames[1]});
     for (int o = 0; o < hive::maxOctagons; ++o) {
-        params.add(id(o, "on"), "On", ParamKind::boolean, 0, 1, 1, o == 0 ? 1.0f : 0.0f, role, o);
-        params.add(id(o, "col"), "Column", ParamKind::integer, 0, hive::cols - 1, 1, 1, role, o);
-        params.add(id(o, "row"), "Row", ParamKind::integer, 0, hive::rows - 1, 1, 1, role, o);
-        params.add(id(o, "algo"), "Algorithm", ParamKind::option, 0, hive::algorithmCount - 1, 1, 0, role, o, algos);
-        params.add(id(o, "fill"), "Fill", ParamKind::integer, 0, hive::maxSteps, 1, static_cast<float>(3 + o), role, o);
-        params.add(id(o, "rotate"), "Rotate", ParamKind::integer, 0, hive::maxSteps - 1, 1, 0, role, o);
-        params.add(id(o, "a"), "A", ParamKind::integer, 0, 63, 1, 1, role, o);
-        params.add(id(o, "b"), "B", ParamKind::integer, 1, 63, 1, 1, role, o);
-        params.add(id(o, "op"), "Operation", ParamKind::option, 0, hive::bitOpCount - 1, 1, 0, role, o, ops);
-        params.add(id(o, "logic"), "Logic", ParamKind::option, 0, hive::logicCount - 1, 1, 0, role, o, logics);
-        params.add(id(o, "target"), "Target", ParamKind::option, 0, static_cast<float>(targetCount() - 1), 1, 0, role, o, targets);
-        params.add(id(o, "note"), "Note", ParamKind::integer, 0, 127, 1, 60, role, o);
-        params.add(id(o, "vel"), "Velocity", ParamKind::integer, 1, 127, 1, 100, role, o);
-        params.add(id(o, "accent"), "Accent", ParamKind::real, 0, 1, 0.02f, 0.5f, role, o);
-        params.add(id(o, "gate"), "Gate", ParamKind::real, 0.05f, 1, 0.05f, 0.5f, role, o);
-        params.add(id(o, "mute"), "Mute", ParamKind::boolean, 0, 1, 1, 0, role, o);
-        params.add(id(o, "clock"), "Clock", ParamKind::option, 0, hive::clockCount - 1, 1, 0, role, o, clocks);
-        params.add(id(o, "sync"), "Division", ParamKind::option, 0, hive::syncDivisionCount - 1, 1, hive::defaultSyncDivision, role, o, syncs);
-        params.add(id(o, "bpm"), "Tempo", ParamKind::integer, 20, 400, 1, 120, role, o);
+        const auto add = [&](int which, const char* suffix, const char* label, ParamKind kind, float lo, float hi, float step, float def, const std::vector<std::string>& options = {}) {
+            Parameter& q = params.add(prefix(number) + std::to_string(o + 1) + "." + suffix, label, kind, lo, hi, step, def, ParamRole::none, o, options);
+            q.setGroup(group + "/OCTAGON " + std::to_string(o + 1));
+            at.octagon[static_cast<std::size_t>(o)][static_cast<std::size_t>(which)] = &q;
+        };
+        using H = HivePlayer;
+        add(H::oOn, "on", "On", ParamKind::boolean, 0, 1, 1, o == 0 ? 1.0f : 0.0f);
+        add(H::oCol, "col", "Column", ParamKind::integer, 0, hive::cols - 1, 1, 1);
+        add(H::oRow, "row", "Row", ParamKind::integer, 0, hive::rows - 1, 1, 1);
+        add(H::oAlgo, "algo", "Algorithm", ParamKind::option, 0, hive::algorithmCount - 1, 1, 0, names.algos);
+        add(H::oFill, "fill", "Fill", ParamKind::integer, 0, hive::maxSteps, 1, static_cast<float>(3 + o));
+        add(H::oRotate, "rotate", "Rotate", ParamKind::integer, 0, hive::maxSteps - 1, 1, 0);
+        add(H::oA, "a", "A", ParamKind::integer, 0, 63, 1, 1);
+        add(H::oB, "b", "B", ParamKind::integer, 1, 63, 1, 1);
+        add(H::oOp, "op", "Operation", ParamKind::option, 0, hive::bitOpCount - 1, 1, 0, names.ops);
+        add(H::oLogic, "logic", "Logic", ParamKind::option, 0, hive::logicCount - 1, 1, 0, names.logics);
+        add(H::oTarget, "target", "Target", ParamKind::option, 0, static_cast<float>(targetCount() - 1), 1, 0, names.targets);
+        add(H::oNote, "note", "Note", ParamKind::integer, 0, 127, 1, 60);
+        add(H::oVel, "vel", "Velocity", ParamKind::integer, 1, 127, 1, 100);
+        add(H::oAccent, "accent", "Accent", ParamKind::real, 0, 1, 0.02f, 0.5f);
+        add(H::oGate, "gate", "Gate", ParamKind::real, 0.05f, 1, 0.05f, 0.5f);
+        add(H::oMute, "mute", "Mute", ParamKind::boolean, 0, 1, 1, 0);
+        add(H::oClock, "clock", "Clock", ParamKind::option, 0, hive::clockCount - 1, 1, 0, names.clocks);
+        add(H::oSync, "sync", "Division", ParamKind::option, 0, hive::syncDivisionCount - 1, 1, hive::defaultSyncDivision, names.syncs);
+        add(H::oBpm, "bpm", "Tempo", ParamKind::integer, 20, 400, 1, 120);
     }
+    return at;
 }
 
-HiveState HiveView::read(const Parameters& params)
+HiveSettings HivePlayer::read(const Settings& from)
 {
-    HiveState s;
-    const auto get = [&](const std::string& key, float fallback) {
-        const Parameter* q = params.find(key);
-        return q ? q->value() : fallback;
-    };
-    const auto geti = [&](const std::string& key, int fallback) {
-        const Parameter* q = params.find(key);
-        return q ? q->intValue() : fallback;
-    };
-    for (int o = 0; o < hive::maxOctagons; ++o) {
-        const std::size_t k = static_cast<std::size_t>(o);
-        s.layout[k] = {get(id(o, "on"), 0) >= 0.5f, geti(id(o, "col"), 0), geti(id(o, "row"), 0)};
+    HiveSettings s;
+    const auto value = [](const Parameter* q, float fallback) { return q ? q->value() : fallback; };
+    const auto whole = [](const Parameter* q, int fallback) { return q ? q->intValue() : fallback; };
+    for (std::size_t k = 0; k < from.octagon.size(); ++k) {
+        const auto& p = from.octagon[k];
+        s.layout[k] = {value(p[oOn], 0) >= 0.5f, whole(p[oCol], 0), whole(p[oRow], 0)};
         hive::Generator& g = s.gens[k];
-        g.algorithm = geti(id(o, "algo"), 0);
-        g.fill = geti(id(o, "fill"), 3);
-        g.rotate = geti(id(o, "rotate"), 0);
-        g.a = geti(id(o, "a"), 1);
-        g.b = geti(id(o, "b"), 1);
-        g.op = geti(id(o, "op"), 0);
-        g.logic = geti(id(o, "logic"), 0);
-        HiveState::Voice& v = s.voices[k];
-        v.target = geti(id(o, "target"), 0);
-        v.note = geti(id(o, "note"), 60);
-        v.velocity = geti(id(o, "vel"), 100);
-        v.accent = get(id(o, "accent"), 0.5f);
-        v.gate = get(id(o, "gate"), 0.5f);
-        v.mute = get(id(o, "mute"), 0) >= 0.5f;
-        v.clock = geti(id(o, "clock"), hive::clockHive);
-        v.ticksPerStep = hive::syncDivision(geti(id(o, "sync"), hive::defaultSyncDivision)).ticks;
-        v.bpm = geti(id(o, "bpm"), 120);
+        g.algorithm = whole(p[oAlgo], 0);
+        g.fill = whole(p[oFill], 3);
+        g.rotate = whole(p[oRotate], 0);
+        g.a = whole(p[oA], 1);
+        g.b = whole(p[oB], 1);
+        g.op = whole(p[oOp], 0);
+        g.logic = whole(p[oLogic], 0);
+        HiveSettings::Voice& v = s.voices[k];
+        v.target = whole(p[oTarget], 0);
+        v.note = whole(p[oNote], 60);
+        v.velocity = whole(p[oVel], 100);
+        v.accent = value(p[oAccent], 0.5f);
+        v.gate = value(p[oGate], 0.5f);
+        v.mute = value(p[oMute], 0) >= 0.5f;
+        v.clock = whole(p[oClock], hive::clockHive);
+        v.ticksPerStep = hive::syncDivision(whole(p[oSync], hive::defaultSyncDivision)).ticks;
+        v.bpm = whole(p[oBpm], 120);
     }
-    // two octagons on one cell (a hand-edited session): the later one is left out
-    for (int o = 1; o < hive::maxOctagons; ++o)
-        for (int e = 0; e < o; ++e)
-            if (s.layout[static_cast<std::size_t>(o)].on && s.layout[static_cast<std::size_t>(e)].on &&
-                s.layout[static_cast<std::size_t>(o)].col == s.layout[static_cast<std::size_t>(e)].col &&
-                s.layout[static_cast<std::size_t>(o)].row == s.layout[static_cast<std::size_t>(e)].row)
-                s.layout[static_cast<std::size_t>(o)].on = false;
-    s.outline = hive::outline(s.layout);
-    s.sides = static_cast<int>(s.outline.size());
-    s.length = s.sides == 0 ? 0 : std::clamp(s.sides + geti("hive.offset", 0), 1, hive::maxSteps);
-    s.ticksPerStep = Track::divisions[static_cast<std::size_t>(std::clamp(geti("hive.division", Track::defaultDivision), 0,
-                                                                           static_cast<int>(Track::divisions.size()) - 1))].ticksPerStep;
-    s.twosOnTop = geti("hive.metre", 0) == 1;
-    for (HiveState::Voice& v : s.voices)
-        if (v.clock == hive::clockHive) v.ticksPerStep = s.ticksPerStep;
-    if (s.length > 0) {
-        s.patterns = hive::patterns(s.layout, s.gens, s.length, s.twosOnTop);
-        s.weight = hive::indispensability(s.length, s.twosOnTop);
-    }
+    s.offset = whole(from.common[cOffset], 0);
+    s.ticksPerStep = Track::divisions[static_cast<std::size_t>(std::clamp(whole(from.common[cDivision], Track::defaultDivision), 0,
+                                                                         static_cast<int>(Track::divisions.size()) - 1))].ticksPerStep;
+    s.twosOnTop = whole(from.common[cMetre], 0) == 1;
     return s;
-}
-
-int HiveState::velocityAt(int o, int step) const
-{
-    const Voice& v = voices[static_cast<std::size_t>(o)];
-    const float w = length > 1 && step >= 0 && step < static_cast<int>(weight.size())
-                        ? static_cast<float>(weight[static_cast<std::size_t>(step)]) / static_cast<float>(length - 1) : 1.0f;
-    const float scaled = static_cast<float>(v.velocity) * (1.0f - v.accent + v.accent * w);
-    return std::clamp(static_cast<int>(std::lround(scaled)), 1, 127);
 }
 
 // ---- screen -----------------------------------------------------------------------------------
 
-Parameter* HiveView::p(int o, const char* suffix) const { return params.find(id(o, suffix)); }
+std::string HiveView::prefix(int number) { return "hive." + std::to_string(number) + "."; }
+
+Parameter* HiveView::p(int o, const char* suffix) const { return params.find(prefix(number) + std::to_string(o + 1) + "." + suffix); }
 
 void HiveView::intChoice(const char* cid, Parameter* q, const char* title, const char* format, ImVec2 pos, ImVec2 size)
 {
@@ -200,7 +189,7 @@ void HiveView::percentChoice(const char* cid, Parameter* q, const char* title, c
 
 void HiveView::draw(ImVec2 pos, ImVec2 size)
 {
-    const HiveState hv = read(params);
+    const HiveState hv(HivePlayer::read(settings));
     // the step being played: where the transport is at the frame now going out
     int step = -1;
     const TransportLine::Snapshot line = transport.snapshot();
@@ -210,7 +199,9 @@ void HiveView::draw(ImVec2 pos, ImVec2 size)
         if (tick >= 0.0) step = static_cast<int>(static_cast<std::int64_t>(tick / hv.ticksPerStep) % hv.length);
     }
     lastStep = step;
-    if (!line.running) playing.fill(-1);
+    const bool keyed = player.keys.active();
+    for (int o = 0; o < hive::maxOctagons; ++o) playing[static_cast<std::size_t>(o)] = line.running ? player.shownStep(o) : -1;
+    if (keyed) step = playing[static_cast<std::size_t>(selected)];   // each octagon where its key put it: the one chosen
     for (int o = 0; o < hive::maxOctagons; ++o) {   // each octagon flashes on a hit of its own clock
         const std::size_t k = static_cast<std::size_t>(o);
         const int s = playing[k];
@@ -235,11 +226,11 @@ void HiveView::draw(ImVec2 pos, ImVec2 size)
         widgets::textCentered(ImVec2(box.x, box.y), ImVec2(box.z, box.w), t, Theme::px(13.0f), Theme::ink(Theme::textAlpha));
         x += bw + gap;
     }
-    intChoice("offset", params.find("hive.offset"), "LENGTH  ->  SHORTEN / LENGTHEN", "%+d STEPS", ImVec2(x, y), ImVec2(Theme::px(170.0f), rowH));
+    intChoice("offset", params.find(prefix(number) + "offset"), "LENGTH  ->  SHORTEN / LENGTHEN", "%+d STEPS", ImVec2(x, y), ImVec2(Theme::px(170.0f), rowH));
     x += Theme::px(170.0f) + gap;
-    optionChoice("division", params.find("hive.division"), "HIVE  ->  STEP", ImVec2(x, y), ImVec2(Theme::px(100.0f), rowH));
-    x += Theme::px(100.0f) + gap;
-    if (Parameter* metre = params.find("hive.metre")) {   // its two readings, each with the strata it gives this length
+    optionChoice("division", params.find(prefix(number) + "division"), "HIVE  ->  STEP", ImVec2(x, y), ImVec2(Theme::px(120.0f), rowH));
+    x += Theme::px(120.0f) + gap;
+    if (Parameter* metre = params.find(prefix(number) + "metre")) {   // its two readings, each with the strata it gives this length
         int v = metre->intValue();
         const int n = std::max(1, hv.length);
         ImGui::SetCursorScreenPos(ImVec2(x, y));
@@ -345,7 +336,7 @@ void HiveView::drawHive(ImVec2 pos, ImVec2 size, const HiveState& hv, int step)
         widgets::textCentered(ImVec2(m.x - apothem, m.y - apothem * 0.12f), ImVec2(m.x + apothem, m.y + apothem * 0.14f), what.c_str(), Theme::px(13.0f),
                               Theme::ink(Theme::textAlpha));
         std::string where = muted ? std::string("MUTED") : targetName(hv.voices[k].target);
-        if (hv.voices[k].clock == hive::clockSync) where += "  " + std::string(hive::syncDivision(params.find(id(o, "sync")) ? params.find(id(o, "sync"))->intValue() : 0).label);
+        if (hv.voices[k].clock == hive::clockSync) where += "  " + std::string(hive::syncDivision(p(o, "sync") ? p(o, "sync")->intValue() : 0).label);
         else if (hv.voices[k].clock == hive::clockFree) where += "  " + std::to_string(hv.voices[k].bpm) + " BPM";
         widgets::textCentered(ImVec2(m.x - apothem, m.y + apothem * 0.14f), ImVec2(m.x + apothem, m.y + apothem * 0.38f), where.c_str(), Theme::px(11.0f),
                               Theme::ink(Theme::labelAlpha));

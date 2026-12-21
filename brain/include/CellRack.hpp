@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <set>
@@ -182,6 +183,11 @@ private:
     MidiService* midi = nullptr;
     std::vector<SlotInfo> slots;
     std::vector<InstrumentCell*> instruments;
+public:
+    /// @brief Cells that are someone else's, for the list (the note sequencers'): it adds theirs.
+    std::function<void(std::vector<Status>&)> others;
+    std::function<void()> restartOthers;
+private:
     std::map<int, Cell> cells;   ///< By slot. Control thread only.
     std::array<std::atomic<CellHost*>, ChannelMixer::slotCount> bySlot{};   ///< The audio thread's view.
     std::array<std::atomic<std::uint32_t>, ChannelMixer::slotCount> midiKinds{};   ///< What each slot's cell takes (cell::MidiKind), for midiIn.

@@ -243,6 +243,12 @@ Wasp's, a `twonk_cell` line, a `SynthCell` member in the engine with its `begin`
   the hub's thread, the rings' one writer), at the start of its next block; each cell keeps the
   channel it picks (the VACMOD's CHANNEL).
 
+## Note sequencers (ABI 12)
+
+The NOTES page's 1601s, Schaltwerks, HIVEs and Dark Times are cells that make notes, not sound, any
+number of each: see [sequencers.md](sequencers.md). ABI 12 gives a cell memory of its own shape after
+`cell::Shared` (`extraBytes`, `Io::extra`), where they keep the sequencer and what it plays.
+
 ## The sidechain (ABI 9)
 
 A cell may take four channels in (`cell::setAudio(d, 4, 2, 2, 1)`): 0-1 the slot's pair, 2-3

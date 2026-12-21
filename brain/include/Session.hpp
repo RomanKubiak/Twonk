@@ -7,13 +7,20 @@ class Parameters;
 class SamplePacks;
 class Sequencer;
 class ModMatrix;
-class Seq1601;
 class SynthPatches;
 class SynthPlayer;
 class VideoControl;
 
 /// @file Session.hpp
 /// @brief The whole instrument state as text: what a session file holds.
+
+/// @brief Something that says what it holds in lines of its own.
+class SessionPart {
+public:
+    virtual ~SessionPart() = default;
+    virtual std::string capture() const = 0;             ///< @brief Its lines, each ended.
+    virtual void apply(const std::string& body) = 0;     ///< @brief From a whole session, before its parameters are.
+};
 
 /// @brief Converts the live state to and from the session body text.
 ///
@@ -31,10 +38,8 @@ class VideoControl;
 ///     glide 0 4 100 60 60.5 61 62          a drawn note: voice, step, velocity, then one
 ///                                          pitch per step, which may be between semitones
 ///     patch 0 19 32768                     a synth parameter: voice (g = global), id, wire value
-///     seq 8 2 0 0 0 0 0 0                  the step sequencer: length, division, notes,
-///                                          gate bus, voice, layout, order, bus-3 mode
-///     seqrow 0 2 14 1.00 0.5 0.5 ...       a row: index, destination, parameter, amount, 8 voltages
-///     seqgate 0 1101001011010010           a gate bus and its sixteen stages
+///     source darktime 2                    a source of notes on the NOTES page (NoteSources), and
+///     source 1601 1 row 0 9 0 36 24 0.5 .. what it holds, a line each
 ///     pool 96                              the pool the mixer's track and slot numbers count in
 ///     arp 44 on=1 latch=0 sync=1 step=1/8T hz=8 mode=UP oct=2 scale=INDIAN/DESH
 ///                                          a keyboard's arpeggiator: its engine's number, or
@@ -46,7 +51,7 @@ class Session {
 public:
     /// @brief Construct over the state it reads and writes (none owned).
     Session(Sequencer& sequencer, Parameters& params, SamplePacks& packs, VideoControl& video,
-            SynthPlayer& synth, SynthPatches& patches, Seq1601& seq);
+            SynthPlayer& synth, SynthPatches& patches);
 
     /// @brief The current state as body text.
     std::string capture();
@@ -92,8 +97,6 @@ private:
     std::string captureVideo();       ///< @brief The visualizer routing as `v` lines.
 
     std::string captureSynth() const;   ///< @brief The synth rolls and patches as records.
-    /// @brief A step sequencer as records whose kinds start with @p prefix ("seq", "seq2").
-    std::string captureSeq(const Seq1601& s, const std::string& prefix) const;
 
     Sequencer& sequencer;  ///< Tracks and steps (not owned).
     Parameters& params;    ///< Parameters (not owned).
@@ -102,11 +105,10 @@ private:
     SynthPlayer& synth;    ///< The synth voices' piano rolls (not owned).
     SynthPatches& patches; ///< The odyssey patches (not owned).
     int patchLines = 0;    ///< see legacyPatchLines
-    Seq1601& seq;          ///< The first step sequencer (not owned).
-    Seq1601* seq2 = nullptr;   ///< The second, saved as seq2 records (not owned).
+    SessionPart* noteSources = nullptr;   ///< The NOTES page's sequencers (not owned).
 public:
-    /// @brief The second 1601, kept in the file beside the first.
-    void setSecondSequencer(Seq1601* s) { seq2 = s; }
+    /// @brief The note sequencers, which make their own lines.
+    void setNoteSources(SessionPart* s) { noteSources = s; }
 private:
     ModMatrix* mods = nullptr;  ///< The modulation routes, if the app has them (not owned).
     class Tb303Bank* tb303 = nullptr;   ///< The 303s' patterns, if the app has them (not owned).

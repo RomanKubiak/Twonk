@@ -1,7 +1,8 @@
 # Recording notes from a MIDI controller
 
 A `REC` strip sits under each sequencer that can be recorded: the step sequencers of the Pro-One,
-the Wasp, the PIF and the Laika (ACID), and the piano roll (NOTES > ROLL). One sequencer records at
+the Wasp, the PIF and the Laika (ACID), and the piano roll, the 1601s, the Schaltwerks and the Dark
+Times ([NOTES](sequencers.md)). One sequencer records at
 a time; arming another one, or leaving its page, stops the first.
 
 | Button | |
@@ -18,6 +19,15 @@ a time; arming another one, or leaving its page, stops the first.
   up. Both lanes share the gate, so a step is ON when either has a note.
 - **PIF**: it has one voice, so there is no DUO.
 - **Piano roll**: two notes on the same step.
+- **1601**: its two rows; DUO puts it on 8/2. In 16/1 both rows are one lane of sixteen. A note
+  outside a row's RANGE widens the range by octaves, and the other sliders keep their notes.
+- **Schaltwerk**: two of its eight tracks, one after the other. A step's note is written as its
+  distance from the track's note, with its velocity.
+- **Dark Time**: its two rows; linked 1-16 they are one lane, and DUO unlinks them. Recording puts
+  RANGE on 5V and QUANTIZE and TRANSPOSE off, and moves the ROOT by octaves, so that a knob reaches five
+  octaves of semitones. The other steps keep their notes. A rest is the step's switch on OFF.
+
+The last three have no note lengths: TIE writes the note again on the next step.
 
 While a sequencer records, a key held on the controller has the voice, and the sequencer takes it
 back when the key is let go.
@@ -25,5 +35,6 @@ back when the key is let go.
 ## In the code
 
 `NoteRecorder.hpp` has the recorder and `rec::Target`, which a sequencer implements to be recorded
-(`StepSeqTarget`, `RollTarget`). `RecordStrip.hpp` draws the strip. `App::liveFrame` feeds it what
+(`StepSeqTarget`, `RollTarget`, and `Seq1601Target`, `SchaltwerkTarget`, `DarkTimeTarget` in
+`SeqRecord.hpp`). `RecordStrip.hpp` draws the strip. `App::liveFrame` feeds it what
 `LivePlay` heard. Test: `make run-test_recorder` in `brain/test`.

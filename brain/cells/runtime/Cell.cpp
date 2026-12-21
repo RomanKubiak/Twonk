@@ -179,6 +179,7 @@ void serve(Shared& shm, const Descriptor& d, int index, Processor& p, int priori
         io.devices = &shm.devices;
         io.controls = shm.panel.control;
         io.states = shm.panel.state;
+        io.extra = shm.extraBytes ? static_cast<void*>(&shm + 1) : nullptr;
         p.process(io);
 
         // meters: start again from rest when the core has taken them

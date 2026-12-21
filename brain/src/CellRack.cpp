@@ -396,6 +396,7 @@ std::vector<CellRack::Status> CellRack::status() const
         s.event = host->lastEvent();
         out.push_back(std::move(s));
     }
+    if (others) others(out);
     return out;
 }
 
@@ -403,6 +404,7 @@ void CellRack::restartAll()
 {
     for (auto& [slot, c] : cells) c.host->restart();
     for (InstrumentCell* i : instruments) i->restart();
+    if (restartOthers) restartOthers();
 }
 
 void CellRack::setPipelined(const std::string& program, bool on)

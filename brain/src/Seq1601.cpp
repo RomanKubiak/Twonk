@@ -2,11 +2,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <sstream>
 
 namespace {
 
-constexpr int baseNote = 36;                 // C2: a slider at the bottom
-constexpr int pitchRangeSemitones = 24;      // two octaves over its travel
 constexpr std::int64_t maxCatchUp = 16;      // stages a long frame may skip through at most
 
 }  // namespace
@@ -106,16 +106,75 @@ void Seq1601::setDivision(int index)
     divisionIndex = std::clamp(index, 0, static_cast<int>(SynthPattern::divisions.size()) - 1);
 }
 
-int Seq1601::quantise(float cv) const
+int Seq1601::quantise(int row, float cv) const
 {
-    const int semis = static_cast<int>(cv * static_cast<float>(pitchRangeSemitones) + 0.5f);
-    return std::clamp(baseNote + semis, 0, 127);
+    const Row& r = rowData[static_cast<std::size_t>(std::clamp(row, 0, rows - 1))];
+    return std::clamp(r.low + static_cast<int>(cv * static_cast<float>(r.span) + 0.5f), 0, 127);
+}
+
+void Seq1601::setRange(int row, int low, int span)
+{
+    if (row < 0 || row >= rows) return;
+    Row& r = rowData[static_cast<std::size_t>(row)];
+    std::array<int, rowStages> notes{};
+    for (int c = 0; c < rowStages; ++c) notes[static_cast<std::size_t>(c)] = noteFor(row, c);
+    span = std::clamp(span, 12, 120);
+    r.low = std::clamp(low, 0, 127 - 12);
+    r.span = span;
+    for (int c = 0; c < rowStages; ++c)
+        r.cv[static_cast<std::size_t>(c)] = std::clamp(static_cast<float>(notes[static_cast<std::size_t>(c)] - r.low) / static_cast<float>(span), 0.0f, 1.0f);
+}
+
+void Seq1601::reach(int row, int note)
+{
+    if (row < 0 || row >= rows) return;
+    const Row& r = rowData[static_cast<std::size_t>(row)];
+    note = std::clamp(note, 0, 127);
+    if (note >= r.low && note <= r.low + r.span) return;
+    // by octaves, up or down
+    int low = r.low, top = r.low + r.span;
+    while (note < low) low = std::max(0, low - 12);
+    while (note > top) top += 12;
+    setRange(row, low, top - low);
+}
+
+void Seq1601::setNote(int row, int column, int note)
+{
+    if (row < 0 || row >= rows || column < 0 || column >= rowStages) return;
+    reach(row, note);
+    Row& r = rowData[static_cast<std::size_t>(row)];
+    r.cv[static_cast<std::size_t>(column)] = std::clamp(static_cast<float>(note - r.low) / static_cast<float>(r.span), 0.0f, 1.0f);
+}
+
+void Seq1601::playTick(std::int64_t tick, std::uint64_t frame, double framesPerTick, std::uint32_t lanes, NoteSink& notes)
+{
+    (void)framesPerTick;
+    if (lanes && tick >= origin && (tick - origin) % std::max(1, ticksPerStep()) == 0) stepAt(frame, notes);
+}
+
+bool Seq1601::startLanes(std::uint32_t which, std::uint32_t others, std::int64_t from)
+{
+    (void)which;
+    if (others) return false;   // the rows share one clock: a second one comes in where the first is
+    origin = from;
+    stage = -1;
+    return true;
+}
+
+void Seq1601::stopLanes(std::uint32_t which, std::uint32_t others)
+{
+    for (int r = 0; r < rows; ++r)
+        if ((which >> r) & 1u) sounding[static_cast<std::size_t>(r)] = -1;
+    if (others) return;
+    stage = -1;
+    shownStage = -1;
+    shownCount = 0;
 }
 
 int Seq1601::noteFor(int row, int column) const
 {
     if (row < 0 || row >= rows || column < 0 || column >= rowStages) return -1;
-    return quantise(rowData[static_cast<std::size_t>(row)].cv[static_cast<std::size_t>(column)]);
+    return quantise(row, rowData[static_cast<std::size_t>(row)].cv[static_cast<std::size_t>(column)]);
 }
 
 float Seq1601::output(int row) const { return cvAt(row, shownStage >= 0 ? shownStage : shownLast); }
@@ -195,13 +254,14 @@ void Seq1601::enter(int newStage, NoteSink& notes)
         const Row& out = rowData[static_cast<std::size_t>(r)];
         int& held = sounding[static_cast<std::size_t>(r)];
         int& heldOn = soundingTarget[static_cast<std::size_t>(r)];
+        notes.lane(r);
         if (held >= 0) {
             notes.noteOffAt(heldOn, held, noteFrame);
             held = -1;
         }
         if (out.target == off || !gate(out.gateBus, gateIndex(r, stage)))
             continue;
-        held = quantise(cvAt(r, stage));
+        held = quantise(r, cvAt(r, stage));
         heldOn = out.target;
         notes.noteOnAt(heldOn, held, 100, noteFrame);
     }
@@ -253,7 +313,64 @@ void Seq1601::stop(NoteSink& notes)
     shownCount = 0;
     for (int r = 0; r < rows; ++r) {
         int& held = sounding[static_cast<std::size_t>(r)];
+        notes.lane(r);
         if (held >= 0) notes.noteOff(soundingTarget[static_cast<std::size_t>(r)], held);
         held = -1;
+    }
+}
+
+std::vector<std::string> Seq1601::save() const
+{
+    std::vector<std::string> out;
+    out.push_back("set " + std::to_string(steps) + " " + std::to_string(divisionIndex) + " " + std::to_string(static_cast<int>(runMode)) + " " +
+                  std::to_string(static_cast<int>(runOrder)) + " " + std::to_string(static_cast<int>(bus3Mode)) + " " + std::to_string(runEnabled ? 1 : 0));
+    for (int r = 0; r < rows; ++r) {
+        const Row& row = rowData[static_cast<std::size_t>(r)];
+        std::string line = "row " + std::to_string(r) + " " + std::to_string(row.target) + " " + std::to_string(row.gateBus) + " " + std::to_string(row.low) +
+                           " " + std::to_string(row.span);
+        for (float cv : row.cv) {
+            char t[24];
+            std::snprintf(t, sizeof t, " %g", static_cast<double>(cv));
+            line += t;
+        }
+        out.push_back(line);
+    }
+    for (int b = 0; b < gateBuses; ++b) {
+        std::string line = "gate " + std::to_string(b) + " ";
+        for (int s = 0; s < allStages; ++s) line += gate(b, s) ? '1' : '0';
+        out.push_back(line);
+    }
+    return out;
+}
+
+void Seq1601::load(const std::string& line)
+{
+    std::istringstream in(line);
+    std::string what;
+    in >> what;
+    if (what == "set") {
+        int len = 8, div = SynthPattern::defaultDivision, mode = 0, order = 0, bus = 0, on = 1;
+        if (!(in >> len >> div >> mode >> order >> bus >> on)) return;
+        setMode(static_cast<Mode>(std::clamp(mode, 0, 1)));   // first: it sets the length's ceiling
+        setOrder(static_cast<Order>(std::clamp(order, 0, 1)));
+        setBus3(static_cast<Bus3>(std::clamp(bus, 0, 2)));
+        setLength(len);
+        setDivision(div);
+        runEnabled = on != 0;
+    } else if (what == "row") {
+        int r = -1, target = 0, bus = 0, low = 36, span = 24;
+        if (!(in >> r >> target >> bus >> low >> span) || r < 0 || r >= rows) return;
+        Row& row = rowData[static_cast<std::size_t>(r)];
+        row.target = std::clamp(target, 0, targetCount - 1);
+        row.gateBus = std::clamp(bus, 0, gateBuses - 1);
+        row.low = std::clamp(low, 0, 115);
+        row.span = std::clamp(span, 12, 120);
+        for (float& cv : row.cv)
+            if (float v = 0.0f; in >> v) cv = std::clamp(v, 0.0f, 1.0f);
+    } else if (what == "gate") {
+        int b = -1;
+        std::string bits;
+        if (!(in >> b >> bits) || b < 0 || b >= gateBuses) return;
+        for (int s = 0; s < allStages; ++s) setGate(b, s, s < static_cast<int>(bits.size()) && bits[static_cast<std::size_t>(s)] == '1');
     }
 }
