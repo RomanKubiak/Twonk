@@ -113,6 +113,9 @@ MACHINE_STYLES = {
                                  keys=("#E24B2B", "#F0A030", "#7FB2D6", "#D6E4EE"))),
     "ms20": ("MS-20", "MS20", dict(body="#1E1E1E",
                                    keys=("#E04A2A", "#E8A13A", "#5FA8D3", "#C8C8C0"))),
+    # Iain McCurdy's synthesized Korg/Univibe Mini Pops 7 (Freesound pack 35537, CC BY 4.0)
+    "minipops": ("MINI POPS 7", "MPOP", dict(body="#4A3426",
+                                             keys=("#E2572B", "#E9A23B", "#F0D36A", "#E8DFC8"))),
     "ms20raw": ("MS-20 RAW", "MS2R", dict(body="#1E1E1E",
                                           keys=("#C93E22", "#D88E2E", "#4C93BE", "#B4B4AC"))),
 }
@@ -131,6 +134,10 @@ LAYERED = {
     "vermona-drm": [
         ("drm1", r"^wa_drm_drums/(?P<sound>[^/]+)/[^/]*_acc(?P<layer>\d)_r(?P<rr>\d+)\.wav$"),
     ],
+    # one file a sound, some numbered (snare 1, 2; bongo 1-3): the numbers go across velocity
+    "mini-pops-7": [
+        ("minipops", r"korgunivibe-mini-pops-7-(?P<sound>[a-z-]+?)-?(?P<layer>\d?)\.wav$"),
+    ],
     # a library: each drum type's named variations go across velocity like a machine's
     "ms20": [
         ("ms20", r"_drums/processed drums/[^/]+/wams20_(?P<sound>[^_]+)_(?P<layer>.+)_[pP]\.wav$"),
@@ -142,6 +149,7 @@ LAYERED_NAMES = {
     "high tom": "hitom", "mid tom": "midtom", "low tom": "lotom", "closed hat": "closedhat",
     "open hat": "openhat", "snare 1": "snare1", "snare 2": "snare2", "cl-hat": "closedhat",
     "op-hat": "openhat", "snare-noise-gated": "snare", "example": "patch",
+    "kickdrum": "kick", "rim-shot": "rim", "claves": "clave", "tambourine": "tamb",
 }
 
 # Real drum kits: where their samples live, and the kit pieces the app lists, as (note, name).
@@ -492,6 +500,11 @@ def build_layered(zip_path, zip_id):
             lines[at:at + 1] = style_block(machine, sounds)
             with open(os.path.join(out, machine + ".sfz"), "w") as f:
                 f.write("\n".join(lines) + "\n")
+            # a pack under a licence that asks for credit: its readme goes along with it
+            for name in zf.namelist():
+                if os.path.basename(name).lower() in ("_readme_and_license.txt", "license.txt", "readme.txt"):
+                    with zf.open(name) as src, open(os.path.join(out, os.path.basename(name)), "wb") as dst:
+                        dst.write(src.read())
             with open(os.path.join(out, machine + ".sounds"), "w") as f:
                 for note, name, n in sounds:
                     f.write(f"{note}\t{name}\t{n}\n")

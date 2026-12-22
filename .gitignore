@@ -20,3 +20,5 @@ brain/samples/ms20.zip
 brain/samples/vermona-drm.zip
 # the generated C++ reference (doxygen, see Doxyfile)
 scripture/api/
+# a sample pack kept out of the repository (built into samples/packs by build_packs.py)
+brain/samples/mini-pops-7.zip
