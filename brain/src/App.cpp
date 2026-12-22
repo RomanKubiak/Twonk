@@ -1844,10 +1844,6 @@ bool App::mixerStripShown(int track)
         const Parameter* on = params.find("drone." + std::to_string(track - ChannelMixer::droneTrack(0) + 1) + ".on");
         return on && on->boolValue();
     }
-    if (ChannelMixer::isGameTrack(track)) {   // the GAME once it has been played
-        const Parameter* on = params.find("game.1.on");
-        return on && on->boolValue();
-    }
     if (ChannelMixer::isInputTrack(track)) {   // an input channel starting a strip, as the links have it
         bool stereo = false;
         return engine.inputStrip(ChannelMixer::inputOf(track), stereo);

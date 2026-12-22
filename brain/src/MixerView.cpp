@@ -314,8 +314,7 @@ void MixerView::drawBody(ImVec2 pos, ImVec2 size)
         shown.push_back(ChannelMixer::laikaTrack());
     if (!engine.slicer().empty())   // the SLICER while it has a sample
         shown.push_back(ChannelMixer::slicerTrack());
-    if (const Parameter* on = params.find("game.1.on"); on && on->boolValue())   // and the strip's GAME once played
-        shown.push_back(ChannelMixer::gameTrack());
+    shown.push_back(ChannelMixer::gameTrack());   // and the GAME, always: it plays on the strip screen and the C2
     // the four sections: the inputs (at most four in view), every core track, the outputs (four
     // in view), then the master - each section scrolled sideways by its own bar
     std::vector<int> inputs, core;
@@ -653,7 +652,14 @@ void MixerView::drawStrip(int track, ImVec2 pos, ImVec2 size, float dt)
     ImGui::SetCursorScreenPos(ImVec2(sideX, y + 2.0f * (buttonH + inset)));
     if (widgets::button("fx", "FX", ImVec2(sideW, buttonH), fxTarget == track || hasEffects(ownerOf(track))))
         fxTarget = track;
-    const float nameTop = y + 3.0f * (buttonH + inset);
+    float nameTop = y + 3.0f * (buttonH + inset);
+    if (isGroup)   // a group: open its tracks' strips beside it (<>), or fold them away (><)
+        if (Parameter* fold = params.find(ownerOf(track) + ".fold")) {
+            ImGui::SetCursorScreenPos(ImVec2(sideX, nameTop));
+            if (widgets::button("fold", fold->boolValue() ? "<>" : "><", ImVec2(sideW, buttonH), !fold->boolValue()))
+                fold->set(fold->boolValue() ? 0.0f : 1.0f);
+            nameTop += buttonH + inset;
+        }
     if (bottom - nameTop > Theme::px(20.0f)) {
         drawList->AddRectFilled(ImVec2(sideX, nameTop), ImVec2(sideX + sideW, bottom), glitchNow ? widgets::glitch::alpha(palette.on, 0.22f) : palette.header,
                                 Theme::px(glitchNow ? 0.0f : 4.0f));
