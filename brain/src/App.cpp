@@ -321,6 +321,7 @@ bool App::init()
         m->setInsertPresets(&insertPresets);
         m->setGroupNames(groupNames.data());
     }
+    for (X0xView* d : {&x0xView, &stripDrums}) d->setGroupNames(groupNames.data());
     mixerView.expandStrip(options.stripExpand);
     if (options.stripPresets >= 0)
         mixerView.openPresets(options.stripPresets);
@@ -539,8 +540,12 @@ bool App::init()
     attachSettings();
     // A restart - a reboot, a crash, a new build deployed - comes back to where it was,
     // synth program, piano roll and 1601 included. A screenshot renders a known state.
-    if (!options.fresh && options.screenshotPath.empty() && sessionStore.active())
-        restoreLastSession();
+    // Nothing to come back to (or --fresh): an empty project - no NOTES tabs, the 303s off.
+    // A screenshot keeps the defaults it was made with.
+    if (options.screenshotPath.empty() && (options.fresh || !sessionStore.active() || !restoreLastSession())) {
+        noteSources.apply("source none 0\n");
+        Session::emptyProject(params);
+    }
     session.mark();  // the start-up state is not worth a ring slot
     nextAutosave = std::chrono::steady_clock::now() + std::chrono::seconds(options.autosaveSeconds);
     if (options.dialog == "open")
@@ -3565,7 +3570,7 @@ void App::attachSettings()
     settingsView.attach(std::move(hooks));
 }
 
-void App::restoreLastSession()
+bool App::restoreLastSession()
 {
     // Autosaves are ordered by their own sequence number, not the clock: the Pi has no
     // battery-backed clock, so file times before NTP has run can be anything. The ring is
@@ -3586,10 +3591,11 @@ void App::restoreLastSession()
                 from = entry.path;
             }
         if (from.empty() || !SessionStore::read(from, body))
-            return;
+            return false;
     }
     applySession(body);
     std::printf("session: restored %s\n", from.c_str());
+    return true;
 }
 
 void App::autosave()

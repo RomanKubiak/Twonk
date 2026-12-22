@@ -323,7 +323,14 @@ void Session::applyEmpty()
     }
     // the rest is an ordinary load of a file with both lanes empty: it clears the steps,
     // the synth patches and rolls and the 1601, then marks the result as saved
-    apply("lanes sampler\nlanes drumsynth\nlanes midi\n");
+    // and no NOTES tabs ("source none": taken off, all of them)
+    apply("lanes sampler\nlanes drumsynth\nlanes midi\nsource none 0\n");
+    emptyProject(params);
+}
+
+void Session::emptyProject(Parameters& params)
+{
+    for (int v = 1; Parameter* power = params.find("tb303." + std::to_string(v) + ".power"); ++v) power->set(0.0f);
 }
 
 void Session::apply(const std::string& body)

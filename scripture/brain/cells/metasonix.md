@@ -29,7 +29,7 @@ Added for an insert:
 | The four netlists | [Boards.hpp](../../../brain/cells/metasonix/Boards.hpp), [Boards.cpp](../../../brain/cells/metasonix/Boards.cpp) |
 | The circuit solver | [Net.hpp](../../../brain/cells/metasonix/Net.hpp), [Net.cpp](../../../brain/cells/metasonix/Net.cpp) |
 | The tube models | [Tubes.hpp](../../../brain/cells/metasonix/Tubes.hpp) |
-| The panel: each model's front after its photograph, the tabs, the insert's back | [panel.lua](../../../brain/cells/metasonix/panel.lua) |
+| The panel: each model's front as a Soviet instrument plate with a glitch over it (Cyrillic in a 5×7 pixel font, the English under it), the models as push-keys, the insert's side in neon | [panel.lua](../../../brain/cells/metasonix/panel.lua) |
 | Presets (17) | [presets.txt](../../../brain/cells/metasonix/presets.txt) |
 | The fits against the datasheets; the check against ngspice | [brain/tools/metasonix/fit.cpp](../../../brain/tools/metasonix/fit.cpp), [check.cpp](../../../brain/tools/metasonix/check.cpp) |
 | Tests | [test_metasonix.cpp](../../../brain/test/test_metasonix.cpp) |
@@ -109,7 +109,7 @@ On the server's Xeon each model takes 12 to 21 %.
   - It is the LM1458 relaxation oscillator, modelled as a Schmitt trigger: its threshold is out·10/110, it swings between ±10.5 V rails, it slews at 0.5 V/µs, and it charges C9 through R24 + VR4.
   - RANGE puts 5 µF in place of 220 nF.
   - The two deflectors get +0.901 and −0.901 of the carrier times CARRIER LEVEL.
-  - The Ballantine meter on the panel shows the outputs' peak-to-peak volts.
+  - The panel meter on the TX-2's plate shows the outputs' peak-to-peak volts (the `volts` meter); the TM-1's plate has a CRT drawn from the carrier, BEAM and LEVEL instead.
 - **TM-7.**
   - C17 has a 100 MΩ bleed, so it is not left floating when SMASH is off.
   - The outputs are clipped at ±10.5 V, the op amps' rails.

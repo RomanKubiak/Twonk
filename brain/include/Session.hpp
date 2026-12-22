@@ -68,8 +68,12 @@ public:
     void apply(const std::string& body);
 
     /// @brief Start clean: no sampler or drum synth tracks, every parameter at its default
-    /// (the tempo apart), the synth patches, rolls and 1601 as they start.
+    /// (the tempo apart), the synth patches, rolls and 1601 as they start; no NOTES tabs, and
+    /// the 303s switched off (see @ref emptyProject).
     void applyEmpty();
+    /// @brief What an empty project has besides the defaults: the 303s' POWER off. Their
+    ///        default stays on, so that the files saved before, which do not say it, keep them.
+    static void emptyProject(Parameters& params);
     /// @brief The odyssey patch lines the last session applied had: an old session's, whose
     ///        patches the App brings across to the CTRLR page's ODDY instances.
     int legacyPatchLines() const { return patchLines; }

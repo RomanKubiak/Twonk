@@ -59,9 +59,13 @@ public:
     void setLevels(DrumSynthView::Levels read) { drums.setLevels(std::move(read)); }
     /// @brief Set what SAVE AS PACK calls (the App: it knows where the user's packs go).
     void setSavePack(SavePack save) { savePack = std::move(save); }
+    /// @brief The mixer groups' names (the App's, in the session): a kit's group is named after it.
+    void setGroupNames(std::string* names) { groupNames = names; }
 
     /// @brief Make a kit tab from machine @p machine: each of its sounds on a free sampler track,
-    ///        as many as there are free. @return the number of sounds laid out.
+    ///        as many as there are free, and those tracks in a mixer group of their own (the
+    ///        first free one, named after the kit), folded behind its strip. @return the number
+    ///        of sounds laid out.
     int addKitTab(int machine);
     /// @brief Make an empty (custom) tab and show it.
     void addEmptyTab();
@@ -118,6 +122,10 @@ private:
     SamplePacks& packs;                    ///< The packs a tab is made from (not owned).
     DrumTabs& tabs;                        ///< The tabs (not owned; kept in the session).
     SavePack savePack;                     ///< See @ref setSavePack.
+    std::string* groupNames = nullptr;     ///< See @ref setGroupNames.
+    /// @brief Put @p tracks in the first mixer group no track is in, named @p name and folded;
+    ///        left as they are when all the groups are taken.
+    void groupKit(const std::vector<int>& tracks, const std::string& name);
     bool addTabAsk = false;                ///< The pack of a new tab is being asked for.
     int removeTabAsk = -1;                 ///< Tab whose removal is being asked about, or -1.
     bool saveAsk = false;                  ///< The current tab's pack is being named.

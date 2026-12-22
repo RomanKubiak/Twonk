@@ -215,7 +215,7 @@ private:
     void retryEngine();                        ///< @brief Keep trying to open the audio device if it failed.
     void autosave();                           ///< @brief Queue the state for the ring if it changed.
     /// @brief Reload the last state at start-up: the newest autosave, else the newest named save.
-    void restoreLastSession();
+    bool restoreLastSession();   ///< @return whether a session was found and loaded
     void loadFonts(float size);                ///< @brief Load every font shipped in fonts/.
     void useFont(const std::string& file);     ///< @brief Make @p file the UI font; "" = the default.
     void applyPrefs();                         ///< @brief Load the saved settings and apply them.

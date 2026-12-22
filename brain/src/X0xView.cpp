@@ -1,5 +1,7 @@
 #include "X0xView.hpp"
 
+#include "ChannelMixer.hpp"
+
 #include "Parameters.hpp"
 #include "StepGrid.hpp"
 #include "Theme.hpp"
@@ -188,10 +190,30 @@ int X0xView::addKitTab(int machine)
         notify(std::to_string(laid) + " OF ITS " + std::to_string(kit.sounds.size()) + " SOUNDS LAID OUT: THE OTHERS ARE IN EACH TRACK'S PICKER");
     else if (laid < static_cast<int>(kit.sounds.size()))
         notify(std::to_string(laid) + " OF " + std::to_string(kit.sounds.size()) + " SOUNDS: NO MORE SAMPLER TRACKS FREE");
+    groupKit(tab.tracks, tab.name);
     tabs.tabs.push_back(std::move(tab));
     tabs.current = static_cast<int>(tabs.tabs.size()) - 1;
     setExpanded(-1, false);
     return laid;
+}
+
+void X0xView::groupKit(const std::vector<int>& tracks, const std::string& name)
+{
+    if (tracks.empty())
+        return;
+    const auto groupParam = [&](int track) { return params.find(mixerTrackOwner(track) + ".group"); };
+    for (int g = 0; g < ChannelMixer::groupTracks; ++g) {
+        bool used = false;
+        for (int t = 0; t < ChannelMixer::trackCount && !used; ++t)
+            if (const Parameter* q = groupParam(t)) used = q->intValue() == g + 1;
+        if (used)
+            continue;
+        for (int t : tracks)
+            if (Parameter* q = groupParam(t)) q->set(static_cast<float>(g + 1));
+        if (Parameter* f = params.find(mixerTrackOwner(ChannelMixer::groupTrack(g)) + ".fold")) f->set(1.0f);
+        if (groupNames) groupNames[g] = name;
+        return;
+    }
 }
 
 void X0xView::addEmptyTab()
@@ -208,8 +230,11 @@ void X0xView::removeTab(int tab)
     if (tab < 0 || tab >= static_cast<int>(tabs.tabs.size()))
         return;
     const std::vector<int> tracks = tabs.tabs[static_cast<std::size_t>(tab)].tracks;
-    for (int t : tracks)
+    for (int t : tracks) {
         sequencer.removeTrack(t);
+        // out of its group too, so the next sound on that track does not land in it
+        if (Parameter* g = params.find(mixerTrackOwner(t) + ".group")) g->set(0.0f);
+    }
     tabs.tabs.erase(tabs.tabs.begin() + tab);
     tabs.current = -1;
     setExpanded(-1, false);

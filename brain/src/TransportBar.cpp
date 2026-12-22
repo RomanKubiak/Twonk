@@ -222,7 +222,8 @@ void TransportBar::draw(ImVec2 pos, float width)
     // CPU: this machine's load across all cores, its temperature (which is what throttles it -
     // from about 80 C, so it says so before) and memory in use; the bolt after it: the firmware
     // held it back (red while under-voltage or throttled, yellow while capped or at the soft
-    // limit, faint once over), with how many times since the program started
+    // limit, faint once over, fainter still when it never has), with how many times since the
+    // program started; always there, so its absence says nothing went wrong
     stats.update();
     if (stats.cpuTempC() > 0.0f)
         std::snprintf(top, sizeof top, "%3.0f%% %2.0f\xc2\xb0" "C", stats.cpuPercent(), stats.cpuTempC());
@@ -232,10 +233,10 @@ void TransportBar::draw(ImVec2 pos, float width)
     const std::uint32_t held = throttle.now();
     const int heldTimes = throttle.events();
     block(cpuBlock, true, stats.cpuTempC() >= 70.0f || held != 0, true, [&](float ex, float ey, float size) {
-        if (held == 0 && heldTimes == 0) return;
         const ImU32 c = held & (ThrottleWatch::underVoltage | ThrottleWatch::throttled) ? IM_COL32(220, 30, 20, 255)
                         : held != 0                                                    ? IM_COL32(214, 128, 0, 255)
-                                                                                       : IM_COL32(0, 0, 0, 120);
+                        : heldTimes > 0                                                ? IM_COL32(0, 0, 0, 120)
+                                                                                       : IM_COL32(0, 0, 0, 55);
         const float bx = ex + Theme::px(4.0f);
         icons::bolt(dl, ImVec2(bx, ey), ImVec2(bx + size * 0.6f, ey + size), c);
         if (heldTimes > 0) {
