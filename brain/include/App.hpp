@@ -486,7 +486,6 @@ private:
     X0xView stripDrums;           ///< Its DRUMS.
     ModView stripRoutes;          ///< Its ROUTES.
     XyPadView stripPad;           ///< Its XY PAD.
-    ArcadeView stripGame;         ///< Its GAME (NEON SIEGE), its sounds on the mixer's GAME strip.
     SettingsView settingsView;    ///< Audio, MIDI, folder and UI settings.
     /// @brief The NOTES tab: the roll, the 1601s, the Schaltwerk, the HIVE and the Dark Times, as tabs added on demand.
     NoteSources noteSources{engine, params, transport, rollView, seqNotes};

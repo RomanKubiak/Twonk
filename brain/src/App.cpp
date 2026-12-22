@@ -163,7 +163,6 @@ App::App(Options options)
     , stripDrums(sequencer, params, packs, drumTabs)
     , stripRoutes(modMatrix, params)
     , stripPad(xyPad, params, 2)
-    , stripGame(engine.sfx(), params)
     , settingsView(engine, odyssey, prefs, controlProbe, adcCalibration)
     , transportBar(transport, sequencer, params, sessionDialog, sessionStore, odyssey)
     , positionBar(sequencer)
@@ -256,7 +255,7 @@ bool App::init()
             std::fprintf(stderr, "strip screen: could not open display %d\n", roles.strip);
     } else if (const char* page = std::getenv("TWONK_STRIP"); page && !options.fullscreen) {
         // without the panel: a window of its size, on page 0-4 (a screenshot saves it too)
-        if (openScreen(strip, 0, "strip", {480, 1920})) strip.page = std::clamp(std::atoi(page), 0, 4);
+        if (openScreen(strip, 0, "strip", {480, 1920})) strip.page = std::clamp(std::atoi(page), 0, 3);
     }
 
     noteSources.setTempo = [this](double bpm) {   // a Schaltwerk's TEMPO, or a pattern's own
@@ -835,11 +834,11 @@ void App::drawStrip()
     const int page = strip.page;
     // the MIXER, the XY PAD and the GAME are in the glitch look, the tabs over them too
     std::optional<Theme::PaletteScope> glitchLook;
-    if (page == 0 || page == 3 || page == 4) {
+    if (page == 0 || page == 3) {
         ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(0.0f, 0.0f), size, widgets::glitch::plate);
         glitchLook.emplace(widgets::glitch::inkColour(), widgets::glitch::plateColour());
     }
-    drawScreenTabs(strip, {"MIXER", "DRUMS", "ROUTES", "XY PAD", "GAME"});
+    drawScreenTabs(strip, {"MIXER", "DRUMS", "ROUTES", "XY PAD"});
     if (strip.page != page) prefs.set(Prefs::stripPage, std::to_string(strip.page));
     // at the right end: the panel's light, and the picture the other way up (the touch goes with it)
     float x = size.x - pad - Theme::px(80.0f);
@@ -862,7 +861,6 @@ void App::drawStrip()
     case 1: stripDrums.draw(body, bodySize); break;
     case 2: stripRoutes.draw(body, bodySize); break;
     case 3: stripPad.draw(body, bodySize); break;
-    case 4: stripGame.draw(body, bodySize); break;
     default: stripMixer.draw(body, bodySize); break;
     }
     endScreen(strip);
@@ -3247,7 +3245,7 @@ void App::applyPrefs()
     SequencerView::pickerPrefs = &prefs;
     useFont(prefs.get(Prefs::font));
     if (strip.window) {
-        strip.page = std::clamp(std::atoi(prefs.get(Prefs::stripPage, "0").c_str()), 0, 4);
+        strip.page = std::clamp(std::atoi(prefs.get(Prefs::stripPage, "0").c_str()), 0, 3);
         if ((prefs.get(Prefs::stripTurn) == "270") != (strip.turn.degrees >= 180)) strip.turn.degrees = (strip.turn.degrees + 180) % 360;
         if (stripLight.open())
             if (const std::string light = prefs.get(Prefs::stripLight); !light.empty()) {
@@ -3891,8 +3889,16 @@ int App::run()
         SDL_RenderPresent(renderer);
         drawSecondScreen();
         drawStrip();
-        if (screenshot)
+        if (screenshot) {
             std::this_thread::sleep_for(std::chrono::milliseconds(16));
+        } else {   // 60 a second at most: where the vsync does not hold the loop (the brain's KMS), it
+                   // ran at 140, sending the visualizer every value as often
+            static std::chrono::steady_clock::time_point next = std::chrono::steady_clock::now();
+            next += std::chrono::microseconds(16667);
+            const auto at = std::chrono::steady_clock::now();
+            if (next > at) std::this_thread::sleep_until(next);
+            else next = at;
+        }
     }
     return 0;
 }
