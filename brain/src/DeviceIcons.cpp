@@ -22,11 +22,11 @@ struct Pen {
     ImDrawList* dl;
     ImVec2 o;
     float s;
-    bool dim;
+    float alpha;
     ImU32 c(ImU32 colour) const
     {
-        if (!dim) return colour;
-        const unsigned a = (colour >> IM_COL32_A_SHIFT & 0xffu) * 2u / 5u;
+        if (alpha >= 1.0f) return colour;
+        const auto a = static_cast<unsigned>(static_cast<float>(colour >> IM_COL32_A_SHIFT & 0xffu) * std::max(0.0f, alpha));
         return (colour & ~IM_COL32_A_MASK) | (a << IM_COL32_A_SHIFT);
     }
     ImVec2 p(float x, float y) const { return ImVec2(o.x + x * s, o.y + y * s); }
@@ -85,13 +85,13 @@ void chip(const Pen& q)
         q.rect(0.04f, a - 0.05f, 0.22f, a + 0.05f, gold, 0.03f);
         q.rect(0.78f, a - 0.05f, 0.96f, a + 0.05f, gold, 0.03f);
     }
-    q.rect(0.17f, 0.17f, 0.83f, 0.83f, white, 0.08f);   // light: it sits on the coloured blocks
-    q.rect(0.32f, 0.32f, 0.68f, 0.68f, slate, 0.04f);
+    q.rect(0.17f, 0.17f, 0.83f, 0.83f, slate, 0.08f);
+    q.dot(0.33f, 0.33f, 0.06f, silver);
 }
 
 void ram(const Pen& q)
 {
-    q.rect(0.0f, 0.1f, 2.2f, 0.74f, white, 0.06f);   // light: it sits on the coloured blocks
+    q.rect(0.0f, 0.1f, 2.2f, 0.74f, board, 0.06f);
     for (int k = 0; k < 3; ++k) q.rect(0.18f + 0.66f * static_cast<float>(k), 0.22f, 0.66f + 0.66f * static_cast<float>(k), 0.56f, slate, 0.04f);
     for (int k = 0; k < 13; ++k) {
         const float x = 0.12f + 0.155f * static_cast<float>(k);
@@ -233,11 +233,11 @@ void bolt(ImDrawList* dl, ImVec2 min, ImVec2 max, ImU32 colour)
     dl->AddRectFilled(p(0.42f, 0.42f), p(0.58f, 0.58f), colour);
 }
 
-void draw(ImDrawList* dl, Device d, ImVec2 min, ImVec2 max, bool dim)
+void draw(ImDrawList* dl, Device d, ImVec2 min, ImVec2 max, float alpha)
 {
     const float a = aspect(d), w = max.x - min.x, h = max.y - min.y;
     const float s = std::min(h, w / a);
-    const Pen q{dl, ImVec2(min.x + (w - a * s) * 0.5f, min.y + (h - s) * 0.5f), s, dim};
+    const Pen q{dl, ImVec2(min.x + (w - a * s) * 0.5f, min.y + (h - s) * 0.5f), s, alpha};
     switch (d) {
     case Device::pi: pi(q); break;
     case Device::chip: chip(q); break;

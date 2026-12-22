@@ -183,20 +183,24 @@ void TransportBar::draw(ImVec2 pos, float width)
     /// @return whether it was drawn; it is the last item then, @c false for a hidden one
     const auto block = [&](Block which, bool there, bool warn, bool glyphs = false,
                            const std::function<void(float x, float y, float size)>& after = {}) {
-        if (!blockShown[which] || x + blockSize.x > blocksEnd) return false;
+        // a machine not there, or switched off, is not shown at all
+        if (!there || !blockShown[which] || x + blockSize.x > blocksEnd) return false;
         const BlockInfo& info = blockInfo(which);
-        // darker while it is not there: see-through it would be white on nearly white in the light theme
-        const auto dark = [](ImU32 c) { return ((c >> 1 & 0x007f7f7fu) + (c >> 3 & 0x001f1f1fu)) | IM_COL32_A_MASK; };
-        dl->AddRectFilled(ImVec2(x, y), ImVec2(x + blockSize.x, y + blockSize.y), there ? info.back : dark(info.back), Theme::px(5.0f));
+        // a very light, bright tint of the machine's colour, the text black over its picture
+        const auto pastel = [](ImU32 c) {
+            const auto ch = [&](int shift) { return static_cast<int>(255.0f - (255.0f - static_cast<float>(c >> shift & 0xffu)) * 0.24f); };
+            return IM_COL32(ch(IM_COL32_R_SHIFT), ch(IM_COL32_G_SHIFT), ch(IM_COL32_B_SHIFT), 255);
+        };
+        dl->AddRectFilled(ImVec2(x, y), ImVec2(x + blockSize.x, y + blockSize.y), pastel(info.back), Theme::px(5.0f));
         const float size = Theme::px(13.0f), in = Theme::px(7.0f);
         const float lineGap = (blockSize.y - 2.0f * size) / 3.0f;
-        // the picture: as tall as the block allows, no wider than a third of it
+        // the picture: as tall as the block, at its right, under the text and faded for it
         const icons::Device picture = pictures[which];
-        const float ph = blockSize.y - Theme::px(8.0f), pw = std::min(ph * icons::aspect(picture), blockSize.x * 0.36f);
-        const float pictureX = x + blockSize.x - Theme::px(5.0f) - pw;
-        icons::draw(dl, picture, ImVec2(pictureX, y + blockSize.y - Theme::px(4.0f) - ph), ImVec2(pictureX + pw, y + blockSize.y - Theme::px(4.0f)), !there);
+        const float ph = blockSize.y - Theme::px(4.0f), pw = std::min(ph * icons::aspect(picture), blockSize.x * 0.62f);
+        const float pictureX = x + blockSize.x - Theme::px(3.0f) - pw;
+        icons::draw(dl, picture, ImVec2(pictureX, y + Theme::px(2.0f)), ImVec2(pictureX + pw, y + Theme::px(2.0f) + ph), 0.42f);
         const float glyphW = glyphs ? size * 1.25f : 0.0f;
-        const float fit = pictureX - Theme::px(4.0f) - (x + in + glyphW);
+        const float fit = blockSize.x - 2.0f * in - glyphW;
         float lineEnd = 0.0f;
         const auto line = [&](const char* t, float at, ImU32 c) {
             const float w = monoWidth(t, size);
@@ -205,13 +209,11 @@ void TransportBar::draw(ImVec2 pos, float width)
             lineEnd = x + in + glyphW + w * s / size;
         };
         if (glyphs) {
-            icons::draw(dl, icons::Device::chip, ImVec2(x + in, y + lineGap), ImVec2(x + in + size, y + lineGap + size), !there);
-            icons::draw(dl, icons::Device::ram, ImVec2(x + in, y + 2.0f * lineGap + size), ImVec2(x + in + size, y + 2.0f * lineGap + 2.0f * size), !there);
+            icons::draw(dl, icons::Device::chip, ImVec2(x + in, y + lineGap), ImVec2(x + in + size, y + lineGap + size));
+            icons::draw(dl, icons::Device::ram, ImVec2(x + in, y + 2.0f * lineGap + size), ImVec2(x + in + size, y + 2.0f * lineGap + 2.0f * size));
         }
-        const ImU32 white = IM_COL32(255, 255, 255, 255);
-        const ImU32 first = there ? info.ink : which == prophetBlock ? info.ink : white;
-        line(top, y + lineGap, warn ? IM_COL32(255, 214, 64, 255) : there ? first : (first & ~IM_COL32_A_MASK) | IM_COL32(0, 0, 0, 190));
-        line(bottom, y + 2.0f * lineGap + size, ((which == prophetBlock ? info.ink : white) & ~IM_COL32_A_MASK) | (there ? IM_COL32(0, 0, 0, 215) : IM_COL32(0, 0, 0, 150)));
+        line(top, y + lineGap, warn ? IM_COL32(200, 40, 0, 255) : IM_COL32(0, 0, 0, 255));
+        line(bottom, y + 2.0f * lineGap + size, IM_COL32(0, 0, 0, 200));
         if (after) after(lineEnd, y + 2.0f * lineGap + size, size);
         x += blockSize.x + Theme::px(6.0f);
         return true;
@@ -231,9 +233,9 @@ void TransportBar::draw(ImVec2 pos, float width)
     const int heldTimes = throttle.events();
     block(cpuBlock, true, stats.cpuTempC() >= 70.0f || held != 0, true, [&](float ex, float ey, float size) {
         if (held == 0 && heldTimes == 0) return;
-        const ImU32 c = held & (ThrottleWatch::underVoltage | ThrottleWatch::throttled) ? IM_COL32(255, 72, 64, 255)
-                        : held != 0                                                    ? IM_COL32(255, 214, 64, 255)
-                                                                                       : IM_COL32(255, 255, 255, 150);
+        const ImU32 c = held & (ThrottleWatch::underVoltage | ThrottleWatch::throttled) ? IM_COL32(220, 30, 20, 255)
+                        : held != 0                                                    ? IM_COL32(214, 128, 0, 255)
+                                                                                       : IM_COL32(0, 0, 0, 120);
         const float bx = ex + Theme::px(4.0f);
         icons::bolt(dl, ImVec2(bx, ey), ImVec2(bx + size * 0.6f, ey + size), c);
         if (heldTimes > 0) {
@@ -247,7 +249,7 @@ void TransportBar::draw(ImVec2 pos, float width)
     const OdysseyLink::Telemetry& tel = link.telemetry();
     if (link.isOpen() && tel.everSeen) {
         std::snprintf(top, sizeof top, "%3d%%", tel.loadPercent);
-        std::snprintf(bottom, sizeof bottom, "%d VOICE%s %d MB", tel.voicesActive, tel.voicesActive == 1 ? "" : "S", tel.psramMb);
+        std::snprintf(bottom, sizeof bottom, "%d V %d MB", tel.voicesActive, tel.psramMb);
     } else {
         top[0] = 0;
         std::snprintf(bottom, sizeof bottom, "%s", link.isOpen() ? "waiting" : "not connected");
@@ -270,7 +272,7 @@ void TransportBar::draw(ImVec2 pos, float width)
         const DeviceStatus::Prophet p = devices->prophet();
         if (p.status) {
             std::snprintf(top, sizeof top, "%3d%%", p.load);
-            std::snprintf(bottom, sizeof bottom, "%d VOICE%s MAX %d", p.voices, p.voices == 1 ? "" : "S", p.peak);
+            std::snprintf(bottom, sizeof bottom, "%d V MAX %d", p.voices, p.peak);
         } else {   // connected but saying nothing: its firmware is from before it did
             top[0] = 0;
             std::snprintf(bottom, sizeof bottom, "%s", p.present ? "connected" : "not connected");
@@ -278,8 +280,8 @@ void TransportBar::draw(ImVec2 pos, float width)
         block(prophetBlock, p.present, p.status && p.peak >= 90);
 
         // XIAO: the GM synth (its firmware has no load to tell)
-        std::snprintf(top, sizeof top, "GM");
-        std::snprintf(bottom, sizeof bottom, "%s", devices->xiaoPresent() ? "ready" : "not connected");
+        std::snprintf(top, sizeof top, "XIAO");
+        bottom[0] = 0;
         block(xiaoBlock, devices->xiaoPresent(), false);
     }
 
@@ -295,7 +297,7 @@ void TransportBar::draw(ImVec2 pos, float width)
         else
             std::snprintf(bottom, sizeof bottom, "%s", off ? "off" : ns.state == NetClient::State::failed ? "no server" : "connecting");
         const float x0 = x;
-        if (block(netBlock, online, !off && !online) && !off) {
+        if (block(netBlock, !off, !online)) {
             ImGui::SetCursorScreenPos(ImVec2(x0, y));
             if (ImGui::InvisibleButton("netupload", blockSize)) network->uploadLast();
         }

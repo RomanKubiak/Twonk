@@ -27,8 +27,8 @@ enum class Device {
 float aspect(Device d);
 
 /// @brief Draw @p d centred in the box @p min - @p max, as large as fits at its aspect.
-/// @param dim drawn faded (the machine is not there).
-void draw(ImDrawList* dl, Device d, ImVec2 min, ImVec2 max, bool dim = false);
+/// @param alpha its opacity (faded under text over it).
+void draw(ImDrawList* dl, Device d, ImVec2 min, ImVec2 max, float alpha = 1.0f);
 
 /// @brief A bolt in @p colour, for the throttle mark (its colour says what holds).
 void bolt(ImDrawList* dl, ImVec2 min, ImVec2 max, ImU32 colour);
