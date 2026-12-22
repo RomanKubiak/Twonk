@@ -28,7 +28,7 @@ const std::array<TypeInfo, typeCount>& types()
         // every insert is a cell (CellRack), whose values are its own; the strip's EQ and COMP
         // run here, with these
         t[none].name = "NONE";
-        t[ladder].name = "LADDER";
+        t[ladder].name = "FILTER";
         t[eq].name = "EQ";
         t[eq].paramCount = eqValueCount;
         t[eq].params = {{{"LOW", eqDefaults[eqLow]}, {"MID", eqDefaults[eqMid]}, {"MID FREQ", eqDefaults[eqMidFreq]},

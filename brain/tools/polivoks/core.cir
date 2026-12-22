@@ -1,0 +1,70 @@
+* The Polivoks filter's core (clarionut/Polivoks_filter, Schematics/Polivoks filter.kicad_sch,
+* exported with kicad-cli; the original Polivoks board's filter), for ngspice. Included by the decks
+* fit.cpp writes, which set FRQ (the frequency pot's wiper, 0..12 V), ALPHA (the resonance pot:
+* 1 its wiper at the BP end, 0 at ground) and drive AUDIO.
+*
+* Q1: the exponential converter, a 2N3904 (the Eurorack build's; the Polivoks has a KT315) with the
+* Fairchild card. U1B: ideal. U2A, U3A: MC1776 programmable op amps as integrators - see .subckt.
+
+.model Q2N3904 NPN(IS=6.734f XTI=3 EG=1.11 VAF=74.03 BF=416.4 NE=1.259 ISE=6.734f IKF=66.78m XTB=1.5
++ BR=.7371 NC=2 ISC=0 IKR=0 RC=1 CJC=3.638p MJC=.3085 VJC=.75 FC=.5 CJE=4.493p MJE=.2593 VJE=.75
++ TR=239.5n TF=301.2p ITF=.4 VTF=4 XTF=2 RB=10)
+.model Q2N3906 PNP(IS=1.41f XTI=3 EG=1.11 VAF=18.7 BF=180.7 NE=1.5 ISE=0 IKF=80m XTB=1.5 BR=4.977
++ NC=2 ISC=0 IKR=0 RC=2.5 CJC=9.728p MJC=.5776 VJC=.75 FC=.5 CJE=8.063p MJE=.3677 VJE=.75 TR=33.42n
++ TF=179.3p ITF=.4 VTF=4 XTF=6 RB=10)
+.model DCLAMP D(IS=1e-14 N=1)
+
+* The MC1776 (uA776) as an integrator: pins inp inn out iset. Its input is the 741's composite
+* stage, two base-emitter junctions a side (here Darlington pairs), so the pair opens over 4 VT; its
+* tail is ISET mirrored; the current difference charges the 30 pF compensation capacitor, whose node
+* the output follows up to the rails. Pin 8 sits a VBE under V+ (a diode-connected PNP).
+.subckt MC1776 inp inn out iset vp vn
+* ISET comes from V+ through the PNP and out of pin 8; it is mirrored, 1:1, into the tail
+Vset vp sx 0
+Qset iset iset sx Q2N3906
+Ftail tail vn Vset 1
+Qa1 vp inp a1 Q2N3904
+Qa2 cl a1 tail Q2N3904
+Qb1 vp inn b1 Q2N3904
+Qb2 cr b1 tail Q2N3904
+Vcl vp cl 0
+Vcr vp cr 0
+Fl 0 hi Vcl 1
+Fr hi 0 Vcr 1
+Cc hi 0 30p
+* the open-loop gain, 200k (the data sheet's, at any ISET): the output's resistance falls as ISET grows
+Bleak hi 0 I = V(hi)*I(Vset)/(200k*0.1034)
+Dtop hi top DCLAMP
+Vtop top 0 10.5
+Dbot bot hi DCLAMP
+Vbot bot 0 -10.5
+Eout out 0 hi 0 1
+.ends
+
+Vp vp 0 12
+Vn vn 0 -12
+
+* the CV summer and Q1: the base is U1B's summing node, held at 0 V; the emitter is its output
+R7 vp base 100k
+R2 frq base 180k
+Vfrq frq 0 {FRQ}
+R8 base emit 3k
+Eu1b emit 0 0 base 1e6
+Q1 qc base emit Q2N3904
+* Q1's collector sinks both ISET pins through their 110k
+R12 qc iset2a 110k
+R15 qc iset3a 110k
+
+* U2A: + grounded, - the sum of the input, the LP and the resonance pot's wiper (47k each, 1k down)
+R4 audio sum2 47k
+R9 wiper sum2 47k
+R10 lp sum2 47k
+R11 sum2 0 1k
+Xu2 0 sum2 bp iset2a vp vn MC1776
+* the resonance pot (100k): BP at its top, ground at its foot
+Rpt bp wiper {max(100k*(1-ALPHA),1)}
+Rpb wiper 0 {max(100k*ALPHA,1)}
+* U3A: BP through 47k into its +, 1k down; - grounded
+R13 bp in3 47k
+R14 in3 0 1k
+Xu3 in3 0 lp iset3a vp vn MC1776

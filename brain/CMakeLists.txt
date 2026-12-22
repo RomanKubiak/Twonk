@@ -369,8 +369,10 @@ endfunction()
 # the core's own inserts, as cells: the EQ and the compressor are the channel strip's sources,
 # the DRIVE's models the odyssey firmware's own (so the insert and the board's per-voice drive
 # are one implementation) and the Pro-One's Tone Bender
-twonk_cell(ladder SOURCES cells/ladder/main.cpp cells/ladder/LadderFilter.cpp)
-target_include_directories(ladder PRIVATE ${CMAKE_SOURCE_DIR}/cells/ladder)
+# FILTER: the LADDER (JUCE's) with the POLIVOKS (from its circuit) and va-filter's SALLEN-KEY and SVF
+# (GPL-3.0, so this program is too); its Lua only shows the chosen model's values
+twonk_cell(filter SOURCES cells/filter/main.cpp cells/filter/LadderFilter.cpp cells/filter/VaFilter.cpp LUA cells/filter/panel.lua)
+target_include_directories(filter PRIVATE ${CMAKE_SOURCE_DIR}/cells/filter)
 twonk_cell(eq SOURCES cells/eq/main.cpp src/Equalizer.cpp)
 twonk_cell(comp SOURCES cells/comp/main.cpp src/Compressor.cpp)
 twonk_cell(drive SOURCES cells/drive/main.cpp src/ToneBender.cpp ${ODYSSEY_INCLUDE}/../src/Drive.cpp)

@@ -14,7 +14,7 @@ TESTS = test_xypad test_clockin test_keyarp test_recorder test_keytrigger test_s
         test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive test_schaltwerk \
         test_2k2m test_spring test_hive test_alienator test_mididecode test_videofx test_cell test_cellui \
         test_cellrack test_alienator_cell test_vacmod_cell test_2k2m_cell test_spring_cell test_bbd \
-        test_inserts_cell test_screens test_synth_cell test_drop test_grains test_tresonator test_glitch test_openrig test_sher test_tuner test_resonator test_comb test_slicer test_ps101
+        test_inserts_cell test_screens test_synth_cell test_drop test_grains test_tresonator test_glitch test_openrig test_sher test_tuner test_resonator test_comb test_slicer test_ps101 test_filter
 
 # As many at once as there are cores and free gigabytes: a compiler with the sanitizers takes up to one.
 ifndef JOBS
@@ -154,11 +154,16 @@ test_glitch: test_glitch.cpp $(GLITCH_DEPS) ../src/CellHost.cpp ../include/CellH
 
 # the core's old inserts: no panels of their own. The EQ and the compressor are the channel
 # strip's sources, the drive the odyssey board's models and the Pro-One's Tone Bender
-INSERT_CELLS = ladder_test eq_test comp_test drive_test plate_test
+INSERT_CELLS = filter_test eq_test comp_test drive_test plate_test
 sections_empty.o: ../cells/runtime/Sections.S
 	$(CC) -c -o $@ ../cells/runtime/Sections.S
-ladder_test: ../cells/ladder/main.cpp ../cells/ladder/LadderFilter.cpp ../cells/ladder/LadderFilter.hpp $(CELL_DEPS) sections_empty.o
-	$(PROGRAM) $(CXXFLAGS) -I../include -I../cells/runtime -I../cells/ladder -o $@ ../cells/ladder/main.cpp ../cells/ladder/LadderFilter.cpp ../cells/runtime/Cell.cpp sections_empty.o -lpthread
+FILTER_SRC = ../cells/filter/main.cpp ../cells/filter/LadderFilter.cpp ../cells/filter/VaFilter.cpp
+FILTER_DEPS = $(FILTER_SRC) ../cells/filter/LadderFilter.hpp ../cells/filter/VaFilter.hpp ../cells/filter/Polivoks.hpp ../cells/filter/panel.lua
+filter_test: $(FILTER_DEPS) $(CELL_DEPS)
+	$(CC) -c -o sections_fl.o -DCELL_UI_LUA='"$(abspath ../cells/filter/panel.lua)"' ../cells/runtime/Sections.S
+	$(PROGRAM) $(CXXFLAGS) -O2 -I../include -I../cells/runtime -I../cells/filter -o $@ $(FILTER_SRC) ../cells/runtime/Cell.cpp sections_fl.o -lpthread
+test_filter: test_filter.cpp ../cells/filter/Polivoks.hpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp filter_test
+	$(PROGRAM) $(CXXFLAGS) -O2 $(SAN) $(INC) -I../cells/filter -o $@ test_filter.cpp ../src/CellHost.cpp -lpthread
 eq_test: ../cells/eq/main.cpp ../src/Equalizer.cpp ../include/Equalizer.hpp $(CELL_DEPS) sections_empty.o
 	$(PROGRAM) $(CXXFLAGS) -I../include -I../cells/runtime -o $@ ../cells/eq/main.cpp ../src/Equalizer.cpp ../cells/runtime/Cell.cpp sections_empty.o -lpthread
 comp_test: ../cells/comp/main.cpp ../src/Compressor.cpp ../include/Compressor.hpp $(CELL_DEPS) sections_empty.o
@@ -168,9 +173,9 @@ drive_test: ../cells/drive/main.cpp ../src/ToneBender.cpp ../../limbs/odyssey/sr
 plate_test: ../cells/plate/main.cpp ../cells/plate/Plate.cpp ../cells/plate/Plate.hpp $(CELL_DEPS) sections_empty.o
 	$(PROGRAM) $(CXXFLAGS) -I../include -I../cells/runtime -I../cells/plate -o $@ ../cells/plate/main.cpp ../cells/plate/Plate.cpp ../cells/runtime/Cell.cpp sections_empty.o -lpthread
 
-INSERTS_UNITS = ../cells/ladder/LadderFilter.cpp ../src/Equalizer.cpp ../src/Compressor.cpp ../src/ToneBender.cpp ../../limbs/odyssey/src/Drive.cpp ../cells/plate/Plate.cpp
+INSERTS_UNITS = ../cells/filter/LadderFilter.cpp ../src/Equalizer.cpp ../src/Compressor.cpp ../src/ToneBender.cpp ../../limbs/odyssey/src/Drive.cpp ../cells/plate/Plate.cpp
 test_inserts_cell: test_inserts_cell.cpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp $(INSERTS_UNITS) $(INSERT_CELLS)
-	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -I../cells/ladder -I../cells/plate -o $@ test_inserts_cell.cpp $(INSERTS_UNITS) ../src/CellHost.cpp -lpthread
+	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -I../cells/filter -I../cells/plate -o $@ test_inserts_cell.cpp $(INSERTS_UNITS) ../src/CellHost.cpp -lpthread
 
 # the ACID page's synths as cells, and the core's stand-ins for them
 SYNTH_UNITS = ../src/ProOne.cpp ../src/Wasp.cpp ../src/Pif.cpp ../src/Laika.cpp ../src/StepSeq.cpp ../src/ToneBender.cpp
@@ -296,7 +301,7 @@ test_insert_presets: test_insert_presets.cpp ../src/InsertPresets.cpp ../include
 
 test_cellrack: test_cellrack.cpp $(CELLRACK_SRC) ../include/CellMidi.hpp ../include/CellRack.hpp ../include/CellHost.hpp ../include/CellUi.hpp ../include/cell/Abi.hpp ../include/LoopCell.hpp stardust_lpd_test alienator_test vacmod_test tube2k2m_test spring_test bbd_test drop_test grains_test tresonator_test glitch_test openrig_test sher_test tuner_test $(INSERT_CELLS) lua.a
 	mkdir -p cells && cp stardust_lpd_test cells/stardust_lpd && cp alienator_test cells/alienator && cp vacmod_test cells/vacmod && cp tube2k2m_test cells/tube2k2m && cp spring_test cells/spring && cp bbd_test cells/bbd && cp drop_test cells/drop && cp grains_test cells/grains && cp tresonator_test cells/tresonator && cp glitch_test cells/glitch && cp openrig_test cells/openrig && cp sher_test cells/sher && cp tuner_test cells/tuner \
-	    && cp ladder_test cells/ladder && cp eq_test cells/eq && cp comp_test cells/comp && cp drive_test cells/drive && cp plate_test cells/plate
+	    && cp filter_test cells/filter && cp eq_test cells/eq && cp comp_test cells/comp && cp drive_test cells/drive && cp plate_test cells/plate
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) $(CELLUI_INC) -o $@ test_cellrack.cpp $(CELLRACK_SRC) lua.a -lpthread
 
 test_screens: test_screens.cpp ../include/Screens.hpp ../include/Backlight.hpp

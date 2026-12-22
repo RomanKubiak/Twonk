@@ -74,7 +74,7 @@ int main()
         CHECK(catalog.entries().size() == 18);
         CHECK(catalog.find("spring") && catalog.find("spring")->category == "reverb");
         CHECK(catalog.find("plate") && catalog.find("plate")->category == "reverb" && catalog.find("plate")->params == 6);
-        CHECK(catalog.find("ladder") && catalog.find("ladder")->category == "filter");
+        CHECK(catalog.find("filter") && catalog.find("filter")->category == "filter");
         CHECK(catalog.find("eq") && catalog.find("eq")->category == "eq" && catalog.find("eq")->params == 6);
         const CellCatalog::Entry* cp = catalog.find("comp");
         CHECK(cp && cp->error.empty() && cp->category == "compressor" && cp->audioIn == 4 && cp->params == 7);

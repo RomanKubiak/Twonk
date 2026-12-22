@@ -102,9 +102,9 @@ int main()
 {
     // --- ladder
     {
-        const std::string json = describe("ladder_test");
-        CHECK(json.find("\"name\":\"ladder\"") != std::string::npos && json.find("\"category\":\"filter\"") != std::string::npos);
-        CellHost host("ladder", "./ladder_test", 0);
+        const std::string json = describe("filter_test");   // the FILTER cell, its LADDER model (the default)
+        CHECK(json.find("\"name\":\"filter\"") != std::string::npos && json.find("\"category\":\"filter\"") != std::string::npos);
+        CellHost host("filter", "./filter_test", 0);
         CHECK(start(host));
         char text[64];
         CHECK(host.paramText(0, host.paramIndex("mode"), text, sizeof text) && std::strcmp(text, "LP24") == 0);

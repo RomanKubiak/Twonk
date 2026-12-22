@@ -25,7 +25,7 @@ struct Program {
     const char* program;
     const char* key;
 };
-constexpr Program programs[] = {{fx::ladder, "ladder", "ld"},       {fx::eq, "eq", "eq"},
+constexpr Program programs[] = {{fx::ladder, "filter", "ld"},       {fx::eq, "eq", "eq"},
                                {fx::comp, "comp", "cp"},           {fx::drive, "drive", "dr"},
                                {fx::reverb, "plate", "pl"},        {fx::stardust, "stardust_lpd", "sd"},
                                {fx::alienator, "alienator", "al"}, {fx::vacmod, "vacmod", "vm"},

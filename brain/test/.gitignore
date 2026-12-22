@@ -61,7 +61,8 @@ sections_tr.o
 sections_bb.o
 test_spring_cell
 test_bbd
-ladder_test
+filter_test
+test_filter
 eq_test
 comp_test
 drive_test
@@ -120,3 +121,5 @@ slicercells/
 test_slicer
 ps101_test
 test_ps101
+sections_ps.o
+sections_fl.o
