@@ -330,8 +330,8 @@ int main()
         s.apply("pool 96\nparam mod.route.1.slot " + std::to_string(50 * ic + 1) + "\n");
         ck("a file of this pool is taken as it is", route.intValue() == 50 * ic + 1);
 
-        // a file from before the PIF and the Laika (two tracks fewer): what came after them moves up
-        const int before = ChannelMixer::trackCount - ChannelMixer::groupTracks - ChannelMixer::pifTracks;
+        // a file from before the PIF and the Laika (two tracks fewer, and no SLICER): what came after them moves up
+        const int before = ChannelMixer::trackCount - ChannelMixer::groupTracks - ChannelMixer::pifTracks - ChannelMixer::slicerTracks;
         const std::string head = "pool 96\nmixer " + std::to_string(before) + "\nparam mod.route.1.slot ";
         s.apply(head + std::to_string(ChannelMixer::waspTrack() * ic + 1) + "\n");
         ck("before the PIF: the Wasp's slot stays", route.intValue() == ChannelMixer::waspTrack() * ic + 1);
@@ -342,11 +342,24 @@ int main()
         s.apply("pool 96\nmixer " + std::to_string(ChannelMixer::trackCount) + "\nparam mod.route.1.slot " + std::to_string(ChannelMixer::mxrTrack(0) * ic + 1) + "\n");
         ck("a file of now is taken as it is", route.intValue() == ChannelMixer::mxrTrack(0) * ic + 1);
         // a file from before the groups (the last tracks): the tracks stay, what counts past them moves up
-        const std::string pre = "pool 96\nmixer " + std::to_string(ChannelMixer::trackCount - ChannelMixer::groupTracks) + "\nparam mod.route.1.slot ";
-        s.apply(pre + std::to_string(ChannelMixer::mxrTrack(15) * ic + 3) + "\n");
-        ck("before the groups: a track's slot stays", route.intValue() == ChannelMixer::mxrTrack(15) * ic + 3);
-        s.apply(pre + std::to_string((ChannelMixer::trackCount - ChannelMixer::groupTracks) * ic + 2) + "\n");
+        // (and the SLICER: the mixer's channels a track lower)
+        const int preGroups = ChannelMixer::trackCount - ChannelMixer::groupTracks - ChannelMixer::slicerTracks;
+        const std::string pre = "pool 96\nmixer " + std::to_string(preGroups) + "\nparam mod.route.1.slot ";
+        s.apply(pre + std::to_string(ChannelMixer::laikaTrack() * ic + 3) + "\n");
+        ck("before the groups: the Laika's slot stays", route.intValue() == ChannelMixer::laikaTrack() * ic + 3);
+        s.apply(pre + std::to_string((ChannelMixer::mxrTrack(15) - 1) * ic + 3) + "\n");
+        ck("...a mixer channel's moves past the SLICER", route.intValue() == ChannelMixer::mxrTrack(15) * ic + 3);
+        s.apply(pre + std::to_string(preGroups * ic + 2) + "\n");
         ck("...the buses' move past the groups", route.intValue() == ChannelMixer::trackCount * ic + 2);
+        // a file from after the groups, before the SLICER
+        const int preSlicer = ChannelMixer::trackCount - ChannelMixer::slicerTracks;
+        const std::string older = "pool 96\nmixer " + std::to_string(preSlicer) + "\nparam mod.route.1.slot ";
+        s.apply(older + std::to_string(ChannelMixer::slicerTrack() * ic + 1) + "\n");   // the mixer's first channel, then
+        ck("before the SLICER: the mixer's first channel moves past it", route.intValue() == ChannelMixer::mxrTrack(0) * ic + 1);
+        s.apply(older + std::to_string((ChannelMixer::groupTrack(0) - 1) * ic + 1) + "\n");
+        ck("...and a group's", route.intValue() == ChannelMixer::groupTrack(0) * ic + 1);
+        s.apply(older + std::to_string(preSlicer * ic + 2) + "\n");
+        ck("...and the buses'", route.intValue() == ChannelMixer::trackCount * ic + 2);
     }
 
     // --- SAVE AS PACK: sounds of two packs as a pack of the user's --------------------

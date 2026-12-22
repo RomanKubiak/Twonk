@@ -50,10 +50,12 @@ void Looper::prepare(unsigned int rate)
     const std::size_t frames = static_cast<std::size_t>(rate) * ringSeconds;
     inputTape.prepare(frames);
     outputTape.prepare(frames);
+    dryTape.prepare(frames);
     written.store(0);
 }
 
-void Looper::capture(const float* inLeft, const float* inRight, const float* mix, unsigned int frames, unsigned int channels)
+void Looper::capture(const float* inLeft, const float* inRight, const float* dryLeft, const float* dryRight, const float* mix, unsigned int frames,
+                     unsigned int channels)
 {
     if (inputTape.left.empty())
         return;
@@ -62,11 +64,12 @@ void Looper::capture(const float* inLeft, const float* inRight, const float* mix
     const unsigned int right = channels > 1 ? 1 : 0;
     for (unsigned int i = 0; i < frames; ++i, ++at) {
         const float inL = inLeft ? inLeft[i] : 0.0f, inR = inRight ? inRight[i] : 0.0f;
+        const float dL = dryLeft ? dryLeft[i] : inL, dR = dryRight ? dryRight[i] : inR;
         const bool peakDone = (at + 1) % peakFrames == 0;
         switch (s) {
-            case Source::inputLeft: inputTape.put(at, inL, inL, peakDone); break;
-            case Source::inputRight: inputTape.put(at, inR, inR, peakDone); break;
-            default: inputTape.put(at, inL, inR, peakDone); break;   // the output source still keeps the input
+            case Source::inputLeft: inputTape.put(at, inL, inL, peakDone), dryTape.put(at, dL, dL, peakDone); break;
+            case Source::inputRight: inputTape.put(at, inR, inR, peakDone), dryTape.put(at, dR, dR, peakDone); break;
+            default: inputTape.put(at, inL, inR, peakDone), dryTape.put(at, dL, dR, peakDone); break;   // the output source still keeps the input
         }
         outputTape.put(at, mix ? mix[i * channels] : 0.0f, mix ? mix[i * channels + right] : 0.0f, peakDone);
     }
@@ -419,9 +422,10 @@ void Looper::trace(double beats, int points, std::vector<float>& out, double& be
     }
 }
 
-bool Looper::grab(double beats, double unit, bool fromOutput)
+bool Looper::grab(double beats, double unit, bool fromOutput, bool dry)
 {
-    const Tape& tape = tapeFor(fromOutput || currentSource() == Source::output);
+    const bool output = fromOutput || currentSource() == Source::output;
+    const Tape& tape = dry && !output ? dryTape : tapeFor(output);
     if (tape.left.empty() || sampleRate == 0 || beats <= 0.0)
         return false;
     const double framesPerBeat = 60.0 / wantBpm.load(std::memory_order_relaxed) * static_cast<double>(sampleRate);

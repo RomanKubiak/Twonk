@@ -44,7 +44,8 @@ public:
     static constexpr int waspOut = mc202Out + 1;
     /// @brief The PIF and the Laika: the same.
     static constexpr int pifOut = waspOut + 1, laikaOut = pifOut + 1;
-    static constexpr int allDestinations = laikaOut + 1;
+    static constexpr int slicerOut = laikaOut + 1;   ///< the LOOP page's SLICER
+    static constexpr int allDestinations = slicerOut + 1;
     static bool isDevice(int destination) { return destination >= device0 && destination < device0 + maxDevices; }
     static const char* destinationName(int destination);   ///< @brief "OFF", "ODDY", "EVO", a device's name...
     /// @brief An ALSA port's name as a person would say it: "Teensy MIDIx4:Teensy MIDIx4 MIDI 1 20:0"

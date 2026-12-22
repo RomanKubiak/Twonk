@@ -5,6 +5,7 @@
 #include "Looper.hpp"
 #include "Parameters.hpp"
 #include "Effects.hpp"
+#include "SlicerView.hpp"
 #include "View.hpp"
 
 #include <array>
@@ -30,12 +31,19 @@ public:
     void setStripShown(std::function<bool(int)> f) { stripShown = std::move(f); }
     /// @brief Where WAVs are loaded from and racks saved to (racks/ under it); "" = `<data>/loops`.
     void setLoopsFolder(std::string folder) { loopsDir = std::move(folder); }
-    LooperView(Engine& engine, Parameters& params) : engine(engine), params(params) {}
+    LooperView(Engine& engine, Parameters& params) : engine(engine), params(params), slicerView(engine)
+    {
+        slicerView.setFolder([this] { return loopsFolder(); });
+    }
+    /// @brief Which tab shows: 0 the LOOPER, 1 the SLICER.
+    void setPage(int p) { page = p; }
 
     const char* name() const override { return "LOOP"; }
     const char* alias() const override { return "loop"; }
     TabColours tabColours() const override { return {{IM_COL32(64, 170, 150, 255)}, 1}; }
     void draw(ImVec2 pos, ImVec2 size) override;
+    /// @brief The LOOPER tab (the page as it was before the SLICER came).
+    void drawLooper(ImVec2 pos, ImVec2 size);
     /// @brief A rack with a made-up four-beat loop in it, selected (--loop-demo, for screenshots).
     void demo();
 
@@ -78,8 +86,13 @@ private:
     // in time with the transport
     int syncChoice = 2;               ///< PLAY waits for: 0 nothing, 1 a beat, 2 a bar, 3 two bars, 4 four bars
     double syncBeats() const { static const double q[] = {0.0, 1.0, 4.0, 8.0, 16.0}; return q[syncChoice]; }
-    int grabArmed = 0;                ///< 1 GRAB, 2 GRAB OUT: waiting for the next unit's start
-    int sendDrone = 0;                ///< the drone SEND gives the edited loop to
+    int grabArmed = 0;                ///< 1 GRAB, 2 GRAB OUT, 3 GRAB DRY: waiting for the next unit's start
+    int sendDrone = 0;                ///< the drone SEND gives the edited loop to (Engine::droneCount: the SLICER)
+    /// @brief The edited loop (its region, when one is selected) to the SLICER, as it is or as its
+    ///        tape plays it, and the SLICER's tab shown.
+    void sendToSlicer(const Looper::LoopPtr& cur);
+    SlicerView slicerView;            ///< the SLICER's tab
+    int page = 0;                     ///< 0 the LOOPER, 1 the SLICER
     bool sendTape = false;            ///< SEND it as its cassette plays it (rendered into a new loop)
     std::string sendMessage;          ///< what the last SEND did
     /// @brief The edited loop to drone @p drone: as it is, or rendered through its tape into a new

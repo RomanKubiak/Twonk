@@ -14,7 +14,7 @@ TESTS = test_xypad test_clockin test_keyarp test_recorder test_keytrigger test_s
         test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive test_schaltwerk \
         test_2k2m test_spring test_hive test_alienator test_mididecode test_videofx test_cell test_cellui \
         test_cellrack test_alienator_cell test_vacmod_cell test_2k2m_cell test_spring_cell test_bbd \
-        test_inserts_cell test_screens test_synth_cell test_drop test_grains test_tresonator test_glitch test_openrig test_sher test_tuner test_resonator test_comb
+        test_inserts_cell test_screens test_synth_cell test_drop test_grains test_tresonator test_glitch test_openrig test_sher test_tuner test_resonator test_comb test_slicer
 
 # As many at once as there are cores and free gigabytes: a compiler with the sanitizers takes up to one.
 ifndef JOBS
@@ -43,6 +43,7 @@ each = printf '%s\n' $(1) | xargs -P $(JOBS) -I{} sh -c '$(2) -c "$$1" -o "$$(ba
 
 run-test_seq run-test_session run-test_videofx run-test_presets: export ASAN_OPTIONS = detect_leaks=0
 run-test_synth_cell: export TWONK_CELLS = ./synthcells
+run-test_slicer: export TWONK_CELLS = ./slicercells
 run-test_seqcell: export TWONK_CELLS = ./seqcells
 run-test_drum_cells: export TWONK_CELLS = ./drumcells
 $(addprefix run-,$(TESTS)): run-%: %
@@ -109,12 +110,12 @@ test_2k2m_cell: test_2k2m_cell.cpp ../src/CellHost.cpp ../include/CellHost.hpp .
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -I../cells/tube2k2m -o $@ test_2k2m_cell.cpp ../cells/tube2k2m/Tube2k2m.cpp ../src/CellHost.cpp -lpthread
 
 # the spring and bbd cells: no panels of their own
-spring_test: ../cells/spring/main.cpp ../cells/spring/Spring.cpp ../cells/spring/Spring.hpp ../cells/runtime/Cell.cpp ../cells/runtime/Cell.hpp ../cells/runtime/Sections.S ../include/cell/Abi.hpp
-	$(CC) -c -o sections_sp.o ../cells/runtime/Sections.S
+spring_test: ../cells/spring/main.cpp ../cells/spring/Spring.cpp ../cells/spring/Spring.hpp ../cells/spring/presets.txt ../cells/runtime/Cell.cpp ../cells/runtime/Cell.hpp ../cells/runtime/Sections.S ../include/cell/Abi.hpp
+	$(CC) -c -o sections_sp.o -DCELL_PRESETS='"$(abspath ../cells/spring/presets.txt)"' ../cells/runtime/Sections.S
 	$(PROGRAM) $(CXXFLAGS) -I../include -I../cells/runtime -I../cells/spring -o $@ ../cells/spring/main.cpp ../cells/spring/Spring.cpp ../cells/runtime/Cell.cpp sections_sp.o -lpthread
 
-bbd_test: ../cells/bbd/main.cpp ../cells/bbd/BucketBrigade.cpp ../cells/bbd/BucketBrigade.hpp ../cells/runtime/Cell.cpp ../cells/runtime/Cell.hpp ../cells/runtime/Sections.S ../include/cell/Abi.hpp
-	$(CC) -c -o sections_bb.o ../cells/runtime/Sections.S
+bbd_test: ../cells/bbd/main.cpp ../cells/bbd/BucketBrigade.cpp ../cells/bbd/BucketBrigade.hpp ../cells/bbd/presets.txt ../cells/runtime/Cell.cpp ../cells/runtime/Cell.hpp ../cells/runtime/Sections.S ../include/cell/Abi.hpp
+	$(CC) -c -o sections_bb.o -DCELL_PRESETS='"$(abspath ../cells/bbd/presets.txt)"' ../cells/runtime/Sections.S
 	$(PROGRAM) $(CXXFLAGS) -I../include -I../cells/runtime -I../cells/bbd -o $@ ../cells/bbd/main.cpp ../cells/bbd/BucketBrigade.cpp ../cells/runtime/Cell.cpp sections_bb.o -lpthread
 
 test_spring_cell: test_spring_cell.cpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp spring_test bbd_test
@@ -178,6 +179,13 @@ synthcells/%: ../cells/%/main.cpp ../cells/runtime/Instrument.hpp ../include/cel
 	$(PROGRAM) $(CXXFLAGS) $(INC) -I../cells/runtime -o $@ $< $(SYNTH_UNITS) ../cells/runtime/Cell.cpp sections_empty.o -lpthread
 test_synth_cell: test_synth_cell.cpp ../src/SynthCell.cpp ../include/SynthCell.hpp ../src/CellHost.cpp ../include/CellHost.hpp $(SYNTH_UNITS) synthcells/proone synthcells/wasp synthcells/pif synthcells/laika
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_synth_cell.cpp ../src/SynthCell.cpp ../src/CellHost.cpp $(SYNTH_UNITS) -lpthread
+
+# the LOOP page's SLICER: its kit, and its cell playing it
+slicercells/slicer: ../cells/slicer/main.cpp ../include/cell/Slicer.hpp ../include/cell/Instrument.hpp $(CELL_DEPS) sections_empty.o
+	mkdir -p slicercells
+	$(PROGRAM) $(CXXFLAGS) $(INC) -I../cells/runtime -o $@ $< ../cells/runtime/Cell.cpp sections_empty.o -lpthread
+test_slicer: test_slicer.cpp ../src/Slicer.cpp ../include/Slicer.hpp ../src/SynthCell.cpp ../src/CellHost.cpp ../src/Looper.cpp ../src/LoopFiles.cpp $(SYNTH_UNITS) slicercells/slicer
+	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -isystem ../third_party/json -o $@ test_slicer.cpp ../src/Slicer.cpp ../src/SynthCell.cpp ../src/CellHost.cpp ../src/Looper.cpp ../src/LoopFiles.cpp $(SYNTH_UNITS) -lpthread
 
 # the NOTES page's sequencers: from the keyboard, from the recorder, and as cells
 SEQ_UNITS = ../src/Seq1601.cpp ../src/KeyTrigger.cpp ../src/Schaltwerk.cpp ../src/HivePlayer.cpp ../src/Hive.cpp ../src/DarkTime.cpp ../src/StepSeq.cpp ../src/Parameters.cpp
@@ -278,7 +286,7 @@ test_cellui: test_cellui.cpp $(CELLUI_SRC) ../include/CellUi.hpp ../libctrlr/inc
 
 # the rack finds the cell where the app would: cells/stardust_lpd (TWONK_CELLS=./cells)
 CELLRACK_SRC = ../src/CellRack.cpp ../src/SynthCell.cpp $(SYNTH_UNITS) ../src/LoopCell.cpp ../src/ChannelMixer.cpp ../src/ExternalLoop.cpp ../src/LevelMeter.cpp ../src/CellCatalog.cpp ../src/CellHost.cpp ../src/Parameters.cpp ../src/Effects.cpp ../src/Equalizer.cpp ../src/Compressor.cpp $(CELLUI_SRC)
-test_insert_presets: test_insert_presets.cpp ../src/InsertPresets.cpp ../include/InsertPresets.hpp $(CELLRACK_SRC) resonator_test comb_test sher_test lua.a
+test_insert_presets: test_insert_presets.cpp ../src/InsertPresets.cpp ../include/InsertPresets.hpp $(CELLRACK_SRC) resonator_test comb_test sher_test spring_test bbd_test lua.a
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) $(CELLUI_INC) -o $@ test_insert_presets.cpp ../src/InsertPresets.cpp $(CELLRACK_SRC) lua.a -lpthread
 
 test_cellrack: test_cellrack.cpp $(CELLRACK_SRC) ../include/CellMidi.hpp ../include/CellRack.hpp ../include/CellHost.hpp ../include/CellUi.hpp ../include/cell/Abi.hpp ../include/LoopCell.hpp stardust_lpd_test alienator_test vacmod_test tube2k2m_test spring_test bbd_test drop_test grains_test tresonator_test glitch_test openrig_test sher_test tuner_test $(INSERT_CELLS) lua.a

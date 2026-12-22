@@ -11,10 +11,12 @@
 ///        for a 303's (whose LEVEL, PAN and MUTE are its fader, pan and cut).
 inline std::string mixerTrackOwner(int track)
 {
-    if (track >= Sequencer::poolSize + 4 + 8 + 8 + 16 + 2 + 2 + 1 + 1 + 1 + 1 + 1 + 16)   // the groups, after the twonk mixer's channels
-        return "group." + std::to_string(track - Sequencer::poolSize - 61 + 1);
-    if (track >= Sequencer::poolSize + 4 + 8 + 8 + 16 + 2 + 2 + 1 + 1 + 1 + 1 + 1)   // the twonk mixer's channels, after the Laika
-        return "mxr." + std::to_string(track - Sequencer::poolSize - 45 + 1);
+    if (track >= Sequencer::poolSize + 4 + 8 + 8 + 16 + 2 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 16)   // the groups, after the twonk mixer's channels
+        return "group." + std::to_string(track - Sequencer::poolSize - 62 + 1);
+    if (track >= Sequencer::poolSize + 4 + 8 + 8 + 16 + 2 + 2 + 1 + 1 + 1 + 1 + 1 + 1)   // the twonk mixer's channels, after the SLICER
+        return "mxr." + std::to_string(track - Sequencer::poolSize - 46 + 1);
+    if (track >= Sequencer::poolSize + 4 + 8 + 8 + 16 + 2 + 2 + 1 + 1 + 1 + 1 + 1)   // the LOOP page's SLICER, after the Laika
+        return "slicer." + std::to_string(track - Sequencer::poolSize - 45 + 1);
     if (track >= Sequencer::poolSize + 4 + 8 + 8 + 16 + 2 + 2 + 1 + 1 + 1 + 1)   // the Laika, after the PIF
         return "laika." + std::to_string(track - Sequencer::poolSize - 44 + 1);
     if (track >= Sequencer::poolSize + 4 + 8 + 8 + 16 + 2 + 2 + 1 + 1 + 1)   // the PIF, after the Wasp
@@ -62,18 +64,21 @@ public:
     static constexpr int partialsTracks = 1;   ///< PARTIALS' track (the DRONE page's additive synth), after the MC-202.
     static constexpr int waspTracks = 1;   ///< The Wasp's track (the ACID page), after PARTIALS.
     static constexpr int pifTracks = 2;    ///< The PIF's track and the Laika's (the ACID page), after the Wasp.
+    static constexpr int slicerTracks = 1; ///< The LOOP page's SLICER, after the Laika.
     static constexpr int mxrTracks = 16;   ///< The twonk mixer's channels (MixerLink), after the Laika: inputs past the interface's.
     static constexpr int inputStrips = inputTracks + mxrTracks;   ///< Every audio input: the interface's, then the mixer's.
     /// @brief The groups, after the mixer's channels: a strip of their own each, that the tracks
     ///        put in it are summed into (after their faders) in place of going to their output.
     static constexpr int groupTracks = 8;
-    static constexpr int trackCount = Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks + proOneTracks + mc202Tracks + partialsTracks + waspTracks + pifTracks + mxrTracks + groupTracks;  ///< The pool, the 303s, the racks, the chips, the inputs, the drones, the Pro-Ones, the MC-202, PARTIALS, the Wasp, the PIF, the Laika, the mixer's channels, the groups.
+    static constexpr int trackCount = Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks + proOneTracks + mc202Tracks + partialsTracks + waspTracks + pifTracks + slicerTracks + mxrTracks + groupTracks;  ///< The pool, the 303s, the racks, the chips, the inputs, the drones, the Pro-Ones, the MC-202, PARTIALS, the Wasp, the PIF, the Laika, the mixer's channels, the groups.
     static constexpr int waspTrack() { return Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks + proOneTracks + mc202Tracks + partialsTracks; }
     static constexpr bool isWaspTrack(int track) { return track == waspTrack(); }
     static constexpr int pifTrack() { return waspTrack() + waspTracks; }
     static constexpr bool isPifTrack(int track) { return track == pifTrack(); }
     static constexpr int laikaTrack() { return pifTrack() + 1; }
     static constexpr bool isLaikaTrack(int track) { return track == laikaTrack(); }
+    static constexpr int slicerTrack() { return pifTrack() + pifTracks; }
+    static constexpr bool isSlicerTrack(int track) { return track == slicerTrack(); }
     static constexpr int partialsTrack() { return Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks + proOneTracks + mc202Tracks; }
     static constexpr bool isPartialsTrack(int track) { return track == partialsTrack(); }
     static constexpr int mc202Track() { return Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks + proOneTracks; }
@@ -89,7 +94,7 @@ public:
     /// @brief Whether mixer track @p track is a CHIP slot's.
     static constexpr bool isChipTrack(int track) { return track >= chipTrack(0) && track < chipTrack(0) + chipTracks; }
     /// @brief The mixer track of the twonk mixer's channel @p channel (0-based).
-    static constexpr int mxrTrack(int channel) { return pifTrack() + pifTracks + channel; }
+    static constexpr int mxrTrack(int channel) { return slicerTrack() + slicerTracks + channel; }
     static constexpr bool isMxrTrack(int track) { return track >= mxrTrack(0) && track < mxrTrack(0) + mxrTracks; }
     /// @brief The mixer track of group @p group (0-based).
     static constexpr int groupTrack(int group) { return mxrTrack(0) + mxrTracks + group; }
@@ -187,6 +192,9 @@ public:
     ///        the tracks and @ref endBlock.
     const float* captureLeft() const;
     const float* captureRight() const;
+    /// @brief ... and as it was before its inserts (its effects).
+    const float* captureDryLeft() const;
+    const float* captureDryRight() const;
     /// @brief A track's input trim, before its inserts; negative turns its phase over.
     void setTrim(int track, float gain);
     LevelMeter::Reading level(int track) const;                ///< @brief A track's post-fader level.
@@ -233,6 +241,9 @@ public:
     /// @brief This block's input, left and right, after @ref beginBlock. Audio thread.
     const float* inputLeft() const;
     const float* inputRight() const;
+    /// @brief ... as it was before the input's effects. Audio thread.
+    const float* inputDryLeft() const;
+    const float* inputDryRight() const;
     /// @brief This block's input channel @p channel (0-based; silence past the device's). Audio thread.
     const float* inputChannel(int channel) const;
     /// @brief How many channels the input device gives (0 until it has given any). Any thread.
@@ -255,7 +266,8 @@ public:
     bool processInput(const float* input, float* output, unsigned int frames, unsigned int channels);
 
     /// @brief Hand the (processed) input to the playback side, for the step modulation. Capture thread.
-    void pushInput(const float* input, unsigned int frames, unsigned int channels);
+    /// @param dry the input before its effects (null: the same), its first two kept for the looper.
+    void pushInput(const float* input, const float* dry, unsigned int frames, unsigned int channels);
     /// @brief Start (@p on) or end the input modulation of a track at @p frame of this block. Audio
     ///        thread, before the track's @ref addTrack. An end only applies to the start with the
     ///        same @p id, so the end of one step cannot cut the next step's modulation short.

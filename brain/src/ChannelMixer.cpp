@@ -39,11 +39,12 @@ struct ChannelMixer::Impl {
     /// @brief Input frames on their way from the capture thread to the playback thread.
     struct InputRing {
         static constexpr std::size_t capacity = 1 << 14;  ///< Frames (every input channel each); a power of two.
-        static constexpr std::size_t width = maxInputChannels;
+        static constexpr std::size_t width = maxInputChannels + 2;   ///< every channel, then the first two before the input's effects
         std::vector<float> data = std::vector<float>(capacity * width);
         std::atomic<std::size_t> written{0}, read{0};
     } ring;
     std::vector<float> inLeft = std::vector<float>(scratchFrames), inRight = std::vector<float>(scratchFrames);
+    std::vector<float> inDryLeft = std::vector<float>(scratchFrames), inDryRight = std::vector<float>(scratchFrames);   ///< ... before its effects
     std::array<std::vector<float>, maxInputChannels> inChannels;   ///< this block's input, channel by channel
     std::atomic<int> inputChannels{0};                           ///< what the device gives
 
@@ -82,6 +83,7 @@ struct ChannelMixer::Impl {
     // the looper's source, when it is a strip: its signal before the fader, this block
     std::atomic<int> capture{-1};
     std::vector<float> captureL = std::vector<float>(scratchFrames, 0.0f), captureR = std::vector<float>(scratchFrames, 0.0f);
+    std::vector<float> captureDryL = std::vector<float>(scratchFrames, 0.0f), captureDryR = std::vector<float>(scratchFrames, 0.0f);   ///< ... before its inserts
     // the direct outputs: where each track and bus goes (0: the master), and this block's
     std::array<std::atomic<int>, trackCount> trackOut{};
     std::array<std::atomic<int>, busCount> busOut{};
@@ -217,6 +219,7 @@ std::string ChannelMixer::trackName(int track)
     if (kind == "wasp") return "WASP";
     if (kind == "pif") return "PIF";
     if (kind == "laika") return "LAIKA";
+    if (kind == "slicer") return "SLICER";
     if (kind == "drone") return n == "1" ? std::string("DRONE") : std::string("SWARM");   // the grain drone, then the Swarmatron
     return owner;
 }
@@ -422,9 +425,12 @@ void ChannelMixer::beginBlock(unsigned int frames)
         if (read != written) {
             const std::size_t at = (read & (Impl::InputRing::capacity - 1)) * Impl::InputRing::width;
             for (int c = 0; c < maxInputChannels; ++c) impl->inChannels[static_cast<std::size_t>(c)][i] = ring.data[at + static_cast<std::size_t>(c)];
+            impl->inDryLeft[i] = ring.data[at + maxInputChannels];
+            impl->inDryRight[i] = ring.data[at + maxInputChannels + 1];
             ++read;
         } else {
             for (int c = 0; c < maxInputChannels; ++c) impl->inChannels[static_cast<std::size_t>(c)][i] = 0.0f;
+            impl->inDryLeft[i] = impl->inDryRight[i] = 0.0f;
         }
         // the first two, as the steps' modulation, the looper and the 303s' FILTER IN take it
         impl->inLeft[i] = impl->inChannels[0][i];
@@ -434,6 +440,8 @@ void ChannelMixer::beginBlock(unsigned int frames)
     if (impl->capture.load(std::memory_order_relaxed) >= 0) {   // the looper's strip: silence until it plays
         std::fill_n(impl->captureL.begin(), impl->blockFrames, 0.0f);
         std::fill_n(impl->captureR.begin(), impl->blockFrames, 0.0f);
+        std::fill_n(impl->captureDryL.begin(), impl->blockFrames, 0.0f);
+        std::fill_n(impl->captureDryR.begin(), impl->blockFrames, 0.0f);
     }
     if (impl->directUsed || impl->directClear) {   // last block's direct outputs away
         std::fill_n(impl->direct.begin(), static_cast<std::size_t>(scratchFrames) * maxOutputs, 0.0f);
@@ -453,6 +461,8 @@ void ChannelMixer::beginBlock(unsigned int frames)
 
 const float* ChannelMixer::inputLeft() const { return impl->inLeft.data(); }
 const float* ChannelMixer::inputRight() const { return impl->inRight.data(); }
+const float* ChannelMixer::inputDryLeft() const { return impl->inDryLeft.data(); }
+const float* ChannelMixer::inputDryRight() const { return impl->inDryRight.data(); }
 const float* ChannelMixer::inputChannel(int channel) const
 {
     return impl->inChannels[static_cast<std::size_t>(std::clamp(channel, 0, maxInputChannels - 1))].data();
@@ -541,6 +551,11 @@ void ChannelMixer::addTrack(int track, float* left, float* right, unsigned int f
     }
 
     const bool watched = impl->watch.load(std::memory_order_relaxed) == track;
+    if (impl->capture.load(std::memory_order_relaxed) == track) {   // the looper's source, before its inserts too
+        const unsigned int n = std::min(frames, impl->blockFrames);
+        std::copy_n(left, n, impl->captureDryL.begin());
+        std::copy_n(right, n, impl->captureDryR.begin());
+    }
     if (watched)
         impl->watchPre.process(left, right, frames, 1);
     for (int i = 0; i < insertCount; ++i)
@@ -643,6 +658,8 @@ void ChannelMixer::setCapture(int target) { impl->capture.store(target, std::mem
 void ChannelMixer::setWatch(int target) { impl->watch.store(target, std::memory_order_relaxed); }
 LevelMeter::Reading ChannelMixer::watchLevel(bool post) const { return post ? impl->watchPost.read() : impl->watchPre.read(); }
 const float* ChannelMixer::captureLeft() const { return impl->captureL.data(); }
+const float* ChannelMixer::captureDryLeft() const { return impl->captureDryL.data(); }
+const float* ChannelMixer::captureDryRight() const { return impl->captureDryR.data(); }
 const float* ChannelMixer::captureRight() const { return impl->captureR.data(); }
 
 const float* ChannelMixer::directOut() const { return impl->directUsed ? impl->direct.data() : nullptr; }
@@ -692,6 +709,10 @@ void ChannelMixer::endBlock(float* output, unsigned int frames, unsigned int cha
         float* left = impl->busLeft[static_cast<std::size_t>(b)].data();
         float* right = impl->busRight[static_cast<std::size_t>(b)].data();
         const bool watched = impl->watch.load(std::memory_order_relaxed) == trackCount + b;
+        if (impl->capture.load(std::memory_order_relaxed) == trackCount + b) {   // the looper's source, before its inserts too
+            std::copy_n(left, n, impl->captureDryL.begin());
+            std::copy_n(right, n, impl->captureDryR.begin());
+        }
         if (watched)
             impl->watchPre.process(left, right, n, 1);
         for (int i = 0; i < insertCount; ++i)
@@ -863,7 +884,7 @@ bool ChannelMixer::processInput(const float* input, float* output, unsigned int 
     return true;
 }
 
-void ChannelMixer::pushInput(const float* input, unsigned int frames, unsigned int channels)
+void ChannelMixer::pushInput(const float* input, const float* dry, unsigned int frames, unsigned int channels)
 {
     Impl::InputRing& ring = impl->ring;
     impl->inputChannels.store(static_cast<int>(std::min<unsigned int>(channels, maxInputChannels)), std::memory_order_relaxed);
@@ -875,7 +896,10 @@ void ChannelMixer::pushInput(const float* input, unsigned int frames, unsigned i
             break;  // the playback side is not reading: drop rather than overwrite what it may be reading
         const std::size_t at = (written & (Impl::InputRing::capacity - 1)) * Impl::InputRing::width;
         const float* frame = input + static_cast<std::size_t>(i) * channels;
-        for (unsigned int c = 0; c < Impl::InputRing::width; ++c) ring.data[at + c] = c < carried ? frame[c] : 0.0f;
+        for (unsigned int c = 0; c < maxInputChannels; ++c) ring.data[at + c] = c < carried ? frame[c] : 0.0f;
+        const float* raw = (dry ? dry : input) + static_cast<std::size_t>(i) * channels;   // the first two, before the input's effects
+        ring.data[at + maxInputChannels] = raw[0];
+        ring.data[at + maxInputChannels + 1] = raw[channels > 1 ? 1 : 0];
         ++written;
     }
     ring.written.store(written, std::memory_order_release);

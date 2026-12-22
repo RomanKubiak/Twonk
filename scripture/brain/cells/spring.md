@@ -27,6 +27,17 @@ makes one from its values, by group.
 | SHAKE | IN | A button: pressed, it knocks the tank |
 | TONE, WIDTH, MIX | OUT | A tilt (±9 dB), the springs spread to stereo, and the wet share |
 
+## Presets
+
+[presets.txt](../../../brain/cells/spring/presets.txt) is embedded in the cell. It lists:
+- tanks long and short: LONG TANK 3-SPRING, AMP COMBO, SMALL BOX, LONG STUDIO TANK;
+- driven ones: SURF DRIP, DUB SPRING, KICK THE TANK (press SHAKE with it);
+- a few that are no tank at all: DARK WASH, CHIRPLESS ROOM, REVERSE CHIRP.
+
+Every value is worked out through the tank's mappings (Spring.cpp): a 37 ms LENGTH, a 3 s
+DECAY, and so on. `test_spring_cell` checks each value is in its knob's range and runs each
+preset on a burst of noise for 4 s. `test_insert_presets` checks every id is one the cell has.
+
 ## Meters
 
 `in` and `out`: the peaks of both channels since the core last took them.

@@ -59,7 +59,8 @@ int main()
     InsertPresets library(locate);
     library.load(file);
     struct Expect { int type; const char* program; std::size_t count; };
-    for (const Expect& e : {Expect{fx::resonator, "resonator", 13}, Expect{fx::comb, "comb", 11}, Expect{fx::sher, "sher", 96}}) {
+    for (const Expect& e : {Expect{fx::resonator, "resonator", 13}, Expect{fx::comb, "comb", 11}, Expect{fx::sher, "sher", 96},
+                          Expect{fx::spring, "spring", 10}, Expect{fx::bbd, "bbd", 13}}) {
         const auto& list = library.of(e.type);
         std::printf("%s: %zu presets\n", e.program, list.size());
         CHECK(list.size() == e.count);

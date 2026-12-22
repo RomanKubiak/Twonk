@@ -9,8 +9,8 @@
 /// @file SynthCell.cpp
 /// @brief The instrument cells, from the core: see SynthCell.hpp.
 
-InstrumentCell::InstrumentCell(std::string program, std::string slot, int controls)
-    : name(std::move(program)), label(std::move(slot)), controlCount(controls)
+InstrumentCell::InstrumentCell(std::string program, std::string slot, int controls, std::size_t extra)
+    : name(std::move(program)), label(std::move(slot)), controlCount(controls), extraBytes(extra)
 {
     clearStates();
 }
@@ -37,7 +37,7 @@ void InstrumentCell::poll(unsigned int rate)
     if (on || sounding.load(std::memory_order_relaxed)) lastNeeded = now;
 
     if (on && !host && !refused) {
-        host = std::make_unique<CellHost>(name, CellHost::defaultPath(name), realtime::cellPriority);
+        host = std::make_unique<CellHost>(name, CellHost::defaultPath(name), realtime::cellPriority, extraBytes);
         host->setSynchronous(!pipelined);
     }
     if (host && rate > 0) host->setSampleRate(rate);

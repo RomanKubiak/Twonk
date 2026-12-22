@@ -122,7 +122,10 @@ public:
     // --- audio thread ---------------------------------------------------------
     /// @brief Record one block: the input's two channels onto the input tape (as the source
     ///        asks), the output (interleaved, @p channels wide) onto the output tape.
-    void capture(const float* inLeft, const float* inRight, const float* mix, unsigned int frames, unsigned int channels);
+    /// @param dryLeft,dryRight the same input before its effects (an insert's, the input's), for
+    ///        GRAB DRY; null: the input as it is.
+    void capture(const float* inLeft, const float* inRight, const float* dryLeft, const float* dryRight, const float* mix, unsigned int frames,
+                 unsigned int channels);
     /// @brief Rack @p rack's playing loops summed into @p left and @p right (which it fills).
     /// @return false when the rack has nothing playing, so its mixer track can rest.
     bool render(int rack, float* left, float* right, unsigned int frames);
@@ -158,7 +161,8 @@ public:
     /// @brief Take the last @p beats beats as the pending loop: up to the last whole @p unit
     ///        (in beats) when the transport runs, up to now when it does not. It comes from the
     ///        source's tape, or from the output tape whatever the source when @p fromOutput.
-    bool grab(double beats, double unit, bool fromOutput = false);
+    ///        With @p dry, from the source as it was before its effects (not for the output).
+    bool grab(double beats, double unit, bool fromOutput = false, bool dry = false);
     const LoopPtr& pending() const { return pendingLoop; }
     void discard() { pendingLoop.reset(); }
     /// @brief Hold @p loop as the pending one, as a grab would (a demo, a loaded file).
@@ -207,6 +211,7 @@ private:
 
     unsigned int sampleRate = 0;
     Tape inputTape, outputTape;
+    Tape dryTape;   ///< the input tape's source before its effects
     std::atomic<std::uint64_t> written{0};   ///< frames ever written, the same on both tapes
     std::atomic<int> source{static_cast<int>(Source::input)};
 

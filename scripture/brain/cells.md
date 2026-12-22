@@ -209,6 +209,10 @@ the ACID page and its MIDI OUT destination, as it had when it ran inside the cor
 - **The Pro-One's memory.** What the cell records comes back in its states and into the session's
   parameters; the stand-in keeps a copy in the controls, so a cell that crashed starts with it.
 
+The LOOP page's [slicer](cells/slicer.md) (the SLICER, after INTERSECT) is an instrument cell
+as well, with its own stand-in (`SlicerCell`). It has a single extra: the sample and its slices
+reach it in the memory after `cell::Shared`, not in the panel block.
+
 A new one: a class with the calls `InstrumentProcessor` uses, a `cells/<name>/main.cpp` like the
 Wasp's, a `twonk_cell` line, a `SynthCell` member in the engine with its `begin` and `end`, and
 `CellRack::addInstrument` in App.

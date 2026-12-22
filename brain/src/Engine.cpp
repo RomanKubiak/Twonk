@@ -123,6 +123,8 @@ struct Engine::Impl {
     SynthCell<Wasp> wasp{"wasp", "ACID wasp"};                                                    ///< the ACID page's Wasp
     SynthCell<Pif> pif{"pif", "ACID pif"};                                                      ///< its PIF
     SynthCell<Laika> laika{"laika", "ACID laika"};                                                  ///< and its Laika
+    SlicerCell slicerCell;                                        ///< the LOOP page's SLICER
+    Slicer slicer{slicerCell};                                    ///< ... its kit
     std::array<std::atomic<MasterTap*>, 2> taps{};                ///< readers of the master
     /// The master, made here and then put on the outputs (MAIN, HEADPHONES) with the direct ones.
     std::vector<float> mainMix = std::vector<float>(65536 * 2, 0.0f);
@@ -458,6 +460,7 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
             impl->wasp.begin(frameCount, t);
             impl->pif.begin(frameCount, t);
             impl->laika.begin(frameCount, t);
+            impl->slicerCell.begin(frameCount, t);
             impl->drums.begin(frameCount, t);   // the drum voices, each its model's cell, the hits at their frames
             cellDeadline = timing.startNs + static_cast<std::int64_t>(frameCount / rate * CellRack::syncShare * 1e9);
         }
@@ -550,6 +553,8 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
             impl->mixer.addTrack(ChannelMixer::pifTrack(), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
         if (impl->laika.end(impl->loopLeft.data(), impl->loopRight.data(), n, cellDeadline))   // and the Laika
             impl->mixer.addTrack(ChannelMixer::laikaTrack(), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
+        if (impl->slicerCell.end(impl->loopLeft.data(), impl->loopRight.data(), n, cellDeadline))   // the LOOP page's SLICER
+            impl->mixer.addTrack(ChannelMixer::slicerTrack(), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
     }
     clock.lap(8);  // synths
     // the audio inputs: a strip per channel, or per linked pair, each through its mixer track
@@ -584,6 +589,7 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
     {   // a strip as the source comes in where the input's does
         const bool strip = impl->looper.sourceCode() >= Looper::stripBase;
         impl->looper.capture(strip ? impl->mixer.captureLeft() : impl->mixer.inputLeft(), strip ? impl->mixer.captureRight() : impl->mixer.inputRight(),
+                             strip ? impl->mixer.captureDryLeft() : impl->mixer.inputDryLeft(), strip ? impl->mixer.captureDryRight() : impl->mixer.inputDryRight(),
                              out, frameCount, channels);
     }
     impl->looper.endBlock(frameCount, blockStart);
@@ -670,9 +676,10 @@ void Engine::Impl::captureCallback(ma_device* device, void* output, const void* 
     clock.start();
     // the input's effects; the meters hear them, and so does the mix when the input's fader is up
     const std::size_t samples = static_cast<std::size_t>(frameCount) * channels;
+    const float* raw = in;   // as it came, for the looper's GRAB DRY
     if (samples <= impl->captureScratch.size() && impl->mixer.processInput(in, impl->captureScratch.data(), frameCount, channels))
         in = impl->captureScratch.data();
-    impl->mixer.pushInput(in, frameCount, channels);  // for the steps that modulate their sound with it
+    impl->mixer.pushInput(in, raw, frameCount, channels);  // for the steps that modulate their sound with it
     clock.lap(0);
     impl->inputMeter.process(in, channels > 1 ? in + 1 : in, frameCount, channels);
     clock.lap(1);
@@ -1156,6 +1163,8 @@ Additive& Engine::partials() { return impl->partials; }
 SynthCell<Wasp>& Engine::wasp() { return impl->wasp; }
 SynthCell<Pif>& Engine::pif() { return impl->pif; }
 SynthCell<Laika>& Engine::laika() { return impl->laika; }
+SlicerCell& Engine::slicerCell() { return impl->slicerCell; }
+Slicer& Engine::slicer() { return impl->slicer; }
 
 ProOneCell& Engine::proOne(int index)
 {

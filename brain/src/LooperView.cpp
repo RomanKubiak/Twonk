@@ -299,9 +299,35 @@ void LooperView::updatePreview(const Looper::LoopPtr& cur)
     }
 }
 
+void LooperView::sendToSlicer(const Looper::LoopPtr& cur)
+{
+    Looper& looper = engine.looper();
+    const unsigned int rate = looper.rate() > 0 ? looper.rate() : 48000u;
+    Looper::LoopPtr from = cur;
+    if (sendTape) from = Looper::renderTape(*cur, rate);
+    Looper::Loop part;
+    part.name = cur->name;
+    const std::size_t n = from->frames();
+    std::size_t a = 0, b = n;
+    if (selA != selB) a = std::min(selA, selB), b = std::min(n, std::max(selA, selB));   // the region
+    if (b <= a) return;
+    part.left.assign(from->left.begin() + static_cast<std::ptrdiff_t>(a), from->left.begin() + static_cast<std::ptrdiff_t>(b));
+    part.right.assign(from->right.begin() + static_cast<std::ptrdiff_t>(a), from->right.begin() + static_cast<std::ptrdiff_t>(b));
+    part.beats = n > 0 ? from->beats * static_cast<double>(b - a) / static_cast<double>(n) : 0.0;
+    if (part.beats > 0.0 && std::fabs(part.beats - std::round(part.beats)) < 0.02) part.beats = std::round(part.beats);
+    engine.slicer().load(part, rate);
+    slicerView.select(-1);
+    sendMessage = cur->name + (selA != selB ? " (REGION)" : "") + "  ->  SLICER";
+    page = 1;
+}
+
 void LooperView::sendToDrone(const Looper::LoopPtr& cur)
 {
     Looper& looper = engine.looper();
+    if (sendDrone >= Engine::droneCount) {   // the SLICER
+        if (cur) sendToSlicer(cur);
+        return;
+    }
     if (!cur || !looper.rackActive(rack)) return;
     int index = loop;
     std::string what = cur->name;
@@ -378,6 +404,26 @@ void LooperView::waveform(const Looper::Loop& l, ImVec2 p0, ImVec2 p1, ImU32 col
 
 void LooperView::draw(ImVec2 pos, ImVec2 size)
 {
+    // the tabs: the LOOPER and the SLICER
+    const float pad = Theme::px(8.0f), tabH = Theme::px(36.0f), tabW = Theme::px(170.0f);
+    static const char* tabs[] = {"LOOPER", "SLICER"};
+    for (int t = 0; t < 2; ++t) {
+        ImGui::SetCursorScreenPos(ImVec2(pos.x + pad + t * (tabW + Theme::px(6.0f)), pos.y + pad));
+        if (widgets::button(t == 0 ? "tab0" : "tab1", tabs[t], ImVec2(tabW, tabH), page == t)) page = t;
+    }
+    const ImVec2 below(pos.x, pos.y + tabH + pad);
+    const ImVec2 room(size.x, size.y - tabH - pad);
+    if (page == 1) {
+        ImGui::PushID("slicer");
+        slicerView.draw(ImVec2(below.x + pad, below.y + pad), ImVec2(room.x - 2.0f * pad, room.y - 2.0f * pad));
+        ImGui::PopID();
+        return;
+    }
+    drawLooper(below, room);
+}
+
+void LooperView::drawLooper(ImVec2 pos, ImVec2 size)
+{
     const float pad = Theme::px(8.0f), gap = Theme::px(8.0f);
     const float topH = (size.y - 2.0f * pad - gap) * 0.46f;
     const float racksW = std::min(Theme::px(520.0f), size.x * 0.32f);
@@ -421,19 +467,19 @@ void LooperView::drawLive(ImVec2 pos, ImVec2 size)
     for (std::size_t k = 0; k < codes.size(); ++k)
         if (codes[k] == looper.sourceCode()) src = static_cast<int>(k);
     if (widgets::choice("source", "LOOPER  ->  SOURCE", src, static_cast<int>(codes.size()),
-                        [&names](int i) { return names[static_cast<std::size_t>(i)]; }, ImVec2(Theme::px(190.0f), ctlH)))
+                        [&names](int i) { return names[static_cast<std::size_t>(i)]; }, ImVec2(Theme::px(170.0f), ctlH)))
         looper.setSourceCode(codes[static_cast<std::size_t>(src)]);
-    x += Theme::px(190.0f) + gap * 2.0f;
+    x += Theme::px(170.0f) + gap * 2.0f;
     label("LAST", Theme::px(40.0f));
     ImGui::SetCursorScreenPos(ImVec2(x, in.y));
     int len = length - 1;
-    if (widgets::choice("length", "LOOPER  ->  LENGTH", len, 32, [](int i) { return std::to_string(i + 1); }, ImVec2(Theme::px(130.0f), ctlH)))
+    if (widgets::choice("length", "LOOPER  ->  LENGTH", len, 32, [](int i) { return std::to_string(i + 1); }, ImVec2(Theme::px(110.0f), ctlH)))
         length = len + 1;
-    x += Theme::px(130.0f) + gap;
+    x += Theme::px(110.0f) + gap;
     ImGui::SetCursorScreenPos(ImVec2(x, in.y));
-    if (widgets::choice("unit", "LOOPER  ->  UNIT", unit, 3, [](int i) { return std::string(unitNames[i]); }, ImVec2(Theme::px(150.0f), ctlH)))
+    if (widgets::choice("unit", "LOOPER  ->  UNIT", unit, 3, [](int i) { return std::string(unitNames[i]); }, ImVec2(Theme::px(130.0f), ctlH)))
         unit = std::clamp(unit, 0, 2);
-    x += Theme::px(150.0f) + gap * 2.0f;
+    x += Theme::px(130.0f) + gap * 2.0f;
     ImGui::SetCursorScreenPos(ImVec2(x, in.y));
     // TWONK_LOOP_SELFTEST: GRAB a few seconds in (to chase a crash)
     static const bool selftest = std::getenv("TWONK_LOOP_SELFTEST") != nullptr;
@@ -449,34 +495,40 @@ void LooperView::drawLive(ImVec2 pos, ImVec2 size)
         if (looper.running()) {
             grabArmed = which;
             grabAt = std::ceil(looper.beatNow() / unitBeats() - 1e-6) * unitBeats();
-        } else if (looper.grab(static_cast<double>(length) * unitBeats(), unitBeats(), which == 2)) {
+        } else if (looper.grab(static_cast<double>(length) * unitBeats(), unitBeats(), which == 2, which == 3)) {
             landPending();
         }
     };
     if (grabArmed && !looper.running()) grabArmed = 0;
     if (grabArmed && looper.beatNow() >= grabAt) {
-        const bool out = grabArmed == 2;
+        const bool out = grabArmed == 2, dry = grabArmed == 3;
         grabArmed = 0;
-        if (looper.grab(static_cast<double>(length) * unitBeats(), unitBeats(), out)) landPending();
+        if (looper.grab(static_cast<double>(length) * unitBeats(), unitBeats(), out, dry)) landPending();
     }
-    if (widgets::button("grab", grabArmed == 1 ? "GRAB ..." : "GRAB", ImVec2(Theme::px(110.0f), ctlH), grabArmed == 1) || autoGrab) press(1);
-    x += Theme::px(110.0f) + gap;
+    if (widgets::button("grab", grabArmed == 1 ? "GRAB ..." : "GRAB", ImVec2(Theme::px(90.0f), ctlH), grabArmed == 1) || autoGrab) press(1);
+    x += Theme::px(90.0f) + gap;
+    // the source as it was before its effects (the input's inserts, or the strip's)
+    ImGui::SetCursorScreenPos(ImVec2(x, in.y));
+    if (widgets::button("grabdry", grabArmed == 3 ? "GRAB DRY ..." : "GRAB DRY", ImVec2(Theme::px(116.0f), ctlH), grabArmed == 3,
+                        looper.currentSource() == Looper::Source::output))
+        press(3);
+    x += Theme::px(116.0f) + gap;
     // the output as it is playing, whatever the source shows
     ImGui::SetCursorScreenPos(ImVec2(x, in.y));
-    if (widgets::button("grabout", grabArmed == 2 ? "GRAB OUT ..." : "GRAB OUT", ImVec2(Theme::px(130.0f), ctlH), grabArmed == 2)) press(2);
-    x += Theme::px(130.0f) + gap * 2.0f;
+    if (widgets::button("grabout", grabArmed == 2 ? "GRAB OUT ..." : "GRAB OUT", ImVec2(Theme::px(116.0f), ctlH), grabArmed == 2)) press(2);
+    x += Theme::px(116.0f) + gap * 2.0f;
     // LAND AS: how a grab plays once it is in the rack - as recorded, or off a cassette
     label("LAND AS", Theme::px(64.0f));
     ImGui::SetCursorScreenPos(ImVec2(x, in.y));
     if (widgets::button("landdigital", "DIGITAL", ImVec2(Theme::px(104.0f), ctlH), !landCassette)) landCassette = false;
     x += Theme::px(104.0f) + gap;
     ImGui::SetCursorScreenPos(ImVec2(x, in.y));
-    if (widgets::button("landcassette", "       CASSETTE", ImVec2(Theme::px(146.0f), ctlH), landCassette)) landCassette = true;
+    if (widgets::button("landcassette", "       CASSETTE", ImVec2(Theme::px(136.0f), ctlH), landCassette)) landCassette = true;
     {
         const float ih = ctlH * 0.46f, ix = x + Theme::px(10.0f), iy = in.y + (ctlH - ih) * 0.5f;
         drawCassette(ImGui::GetWindowDrawList(), ImVec2(ix, iy), ImVec2(ix + ih * 1.58f, iy + ih), 0.5f, 0.0f, 0.4f, false);
     }
-    x += Theme::px(146.0f) + gap * 2.0f;
+    x += Theme::px(136.0f) + gap * 2.0f;
     // MUTE INPUT: every input strip out of the mix (their M on the mixer); the looper still hears them
     {
         std::vector<Parameter*> mutes;
@@ -842,7 +894,8 @@ void LooperView::drawEditor(ImVec2 pos, ImVec2 size)
         const float sy = playTop + Theme::px(16.0f);
         ImGui::SetCursorScreenPos(ImVec2(sx, sy));
         int which = sendDrone;
-        if (widgets::choice("senddrone", "SEND  ->  TO DRONE", which, Engine::droneCount, [](int i) { return "DRONE " + std::to_string(i + 1); },
+        if (widgets::choice("senddrone", "SEND  ->  TO DRONE OR SLICER", which, Engine::droneCount + 1,
+                            [](int i) { return i == Engine::droneCount ? std::string("SLICER") : "DRONE " + std::to_string(i + 1); },
                             ImVec2(sw, ctlH)))
             sendDrone = which;
         sx += sw + gap;
@@ -945,5 +998,13 @@ void LooperView::demo()
         l->tape->varispeed.store(-0.03f);
         landCassette = true;
         selA = selB = 0;
+    }
+    // TWONK_SLICER_DEMO: the demo loop sent to the SLICER, cut at its hits, its tab shown
+    if (std::getenv("TWONK_SLICER_DEMO")) {
+        engine.slicer().load(*l, rate);
+        engine.slicer().chopTransients(0.5f);
+        engine.slicer().set(2, cell::sfPitch, 7.0f);   // a slice with a lock of its own
+        slicerView.select(2);
+        page = 1;
     }
 }

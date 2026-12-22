@@ -309,6 +309,7 @@ bool App::init()
     cellRack.addInstrument(&engine.wasp());
     cellRack.addInstrument(&engine.pif());
     cellRack.addInstrument(&engine.laika());
+    cellRack.addInstrument(&engine.slicerCell());
     for (InstrumentCell* drum : engine.drumCells()) cellRack.addInstrument(drum);   // each drum voice's model
     cellRack.setPipelinedList(prefs.get(Prefs::cellsPipelined));
     coreModView.setCells(&cellRack);
@@ -933,6 +934,22 @@ void App::drawFrame()
         pushTascam();
     }
     engine.looper().setTransport(transport.isPlaying(), transport.tempo());   // and the looper's beat clock
+    {   // the SLICER: its kit to its cell, and onto the media a couple of seconds after it changed
+        Slicer& sl = engine.slicer();
+        sl.poll();
+        static double changedAt = -1.0;
+        if (!sl.unsaved() || sl.empty() || sessionsRoot.empty()) {
+            changedAt = -1.0;
+        } else if (changedAt < 0.0) {
+            changedAt = ImGui::GetTime();
+        } else if (ImGui::GetTime() - changedAt > 2.0) {
+            std::string error;
+            if (!sl.save((std::filesystem::path(sessionsRoot) / "slicer").string(), error, sl.sampleUnsaved()))
+                std::fprintf(stderr, "slicer: %s\n", error.c_str());
+            sl.markSaved();
+            changedAt = -1.0;
+        }
+    }
     chipView.frame();   // a --chip-demo waiting for the restored session
     {   // the visualizer's touch screen (the C2's) plays the pad too
         static std::uint32_t touchSeen = 0;
@@ -1793,6 +1810,7 @@ bool App::mixerStripShown(int track)
         const Parameter* on = params.find("proone." + std::to_string(track - ChannelMixer::proOneTrack(0) + 1) + ".on");
         return on && on->boolValue();
     }
+    if (ChannelMixer::isSlicerTrack(track)) return !engine.slicer().empty();   // the SLICER while it has a sample
     if (ChannelMixer::isPifTrack(track) || ChannelMixer::isLaikaTrack(track)) {   // the PIF, the Laika while it is on
         const Parameter* on = params.find(mixerTrackOwner(track) + ".on");
         return on && on->boolValue();
@@ -3237,6 +3255,14 @@ void App::openMedia(const std::string& root)
     if (root.empty()) return;
     sessionStore.start(root);
     looperView.setLoopsFolder((std::filesystem::path(root) / "loops").string());
+    // the SLICER's kit as it was left (see the frame's autosave)
+    const std::string kit = (std::filesystem::path(root) / "slicer").string();
+    if (engine.slicer().empty() && std::filesystem::exists(std::filesystem::path(kit) / "kit.json")) {
+        std::string error;
+        const unsigned int rate = engine.looper().rate() > 0 ? engine.looper().rate() : 48000u;
+        if (engine.slicer().load(kit, rate, error)) engine.slicer().markSaved();
+        else std::fprintf(stderr, "slicer: %s\n", error.c_str());
+    }
 }
 
 void App::userPacksAdded()
@@ -3472,6 +3498,15 @@ void App::attachSettings()
         else if (status == 0x80 || status == 0x90) l.noteOff(d1);
         else if (status == 0xe0) l.midiBend.store(static_cast<float>((d2 << 7 | d1) - 8192) / 8192.0f, std::memory_order_relaxed);
         else if (status == 0xb0 && (d1 == 123 || d1 == 120)) l.allNotesOff();
+    });
+    midiHub.setInternal(MidiHub::slicerOut, [this](const unsigned char* bytes, std::size_t count) {   // the LOOP page's SLICER
+        if (count < 2) return;
+        const int status = bytes[0] & 0xf0, d1 = bytes[1], d2 = count >= 3 ? bytes[2] : 0;
+        SlicerCell& s = engine.slicerCell();
+        if (status == 0x90 && d2 > 0) s.noteOn(d1, d2);
+        else if (status == 0x80 || status == 0x90) s.noteOff(d1);
+        else if (status == 0xe0) s.control(cell::ctlBend, static_cast<float>((d2 << 7 | d1) - 8192) / 8192.0f);
+        else if (status == 0xb0 && (d1 == 123 || d1 == 120)) s.allNotesOff();
     });
     midiHub.setInternal(MidiHub::chip, [this](const unsigned char* bytes, std::size_t count) {
         if (count < 3) return;

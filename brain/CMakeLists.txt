@@ -246,6 +246,8 @@ add_executable(twonk
     src/IdCheck.cpp
     src/Looper.cpp
     src/LooperView.cpp
+    src/Slicer.cpp
+    src/SlicerView.cpp
     src/Chip.cpp
     src/ChipYamaha.cpp
     src/ChipSid.cpp
@@ -386,7 +388,7 @@ twonk_cell(vacmod SOURCES cells/vacmod/main.cpp cells/vacmod/VacMod.cpp)
 target_include_directories(vacmod PRIVATE ${CMAKE_SOURCE_DIR}/cells/vacmod)
 twonk_cell(tube2k2m SOURCES cells/tube2k2m/main.cpp cells/tube2k2m/Tube2k2m.cpp)
 target_include_directories(tube2k2m PRIVATE ${CMAKE_SOURCE_DIR}/cells/tube2k2m)
-twonk_cell(spring SOURCES cells/spring/main.cpp cells/spring/Spring.cpp)
+twonk_cell(spring SOURCES cells/spring/main.cpp cells/spring/Spring.cpp PRESETS cells/spring/presets.txt)
 target_include_directories(spring PRIVATE ${CMAKE_SOURCE_DIR}/cells/spring)
 # the ACID page's synths, as cells (cells/runtime/Instrument.hpp). The core links their sources as
 # well, for the tables of their controls; it runs them only here
@@ -394,6 +396,8 @@ twonk_cell(proone SOURCES cells/proone/main.cpp src/ProOne.cpp src/StepSeq.cpp s
 twonk_cell(wasp SOURCES cells/wasp/main.cpp src/Wasp.cpp src/StepSeq.cpp)
 twonk_cell(pif SOURCES cells/pif/main.cpp src/Pif.cpp src/StepSeq.cpp)
 twonk_cell(laika SOURCES cells/laika/main.cpp src/Laika.cpp src/StepSeq.cpp)
+# the LOOP page's SLICER (after INTERSECT, GPL-3.0): its kit in the shared memory, cell/Slicer.hpp
+twonk_cell(slicer SOURCES cells/slicer/main.cpp)
 # the NOTES page's sequencers, as cells (cells/runtime/SeqProcessor.hpp): one process for each on the page.
 # The core has them too: they are its model of what the panel shows, and it plays a stretch itself
 # when a cell is late with it
@@ -402,7 +406,7 @@ twonk_cell(schaltwerk SOURCES cells/schaltwerk/main.cpp src/Schaltwerk.cpp src/S
 target_include_directories(schaltwerk SYSTEM PRIVATE ${CMAKE_SOURCE_DIR}/third_party/json)
 twonk_cell(hive SOURCES cells/hive/main.cpp src/HivePlayer.cpp src/Hive.cpp src/Seq1601.cpp src/KeyTrigger.cpp)
 twonk_cell(darktime SOURCES cells/darktime/main.cpp src/DarkTime.cpp src/StepSeq.cpp src/Parameters.cpp src/Seq1601.cpp src/KeyTrigger.cpp)
-twonk_cell(bbd SOURCES cells/bbd/main.cpp cells/bbd/BucketBrigade.cpp)
+twonk_cell(bbd SOURCES cells/bbd/main.cpp cells/bbd/BucketBrigade.cpp PRESETS cells/bbd/presets.txt)
 target_include_directories(bbd PRIVATE ${CMAKE_SOURCE_DIR}/cells/bbd)
 twonk_cell(drop SOURCES cells/drop/main.cpp cells/drop/DropShifter.cpp)
 target_include_directories(drop PRIVATE ${CMAKE_SOURCE_DIR}/cells/drop)

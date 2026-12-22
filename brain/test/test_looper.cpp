@@ -26,7 +26,7 @@ int main()
     looper.setTransport(true, bpm);
 
     // the input: a ramp that counts frames, so a frame tells where in time it came from
-    std::vector<float> left(block), right(block), out(block * 2, 0.0f);
+    std::vector<float> left(block), right(block), out(block * 2, 0.0f), dryLeft(block), dryRight(block);
     long frame = 0;
     const auto run = [&](long frames) {
         for (long done = 0; done < frames; done += block) {
@@ -39,7 +39,8 @@ int main()
                 out[i * 2] = left[i] * 0.5f;
                 out[i * 2 + 1] = right[i] * 0.5f;
             }
-            looper.capture(left.data(), right.data(), out.data(), block, 2);
+            for (unsigned i = 0; i < block; ++i) dryLeft[i] = left[i] * 0.25f, dryRight[i] = right[i] * 0.25f;   // before its effects: a quarter
+            looper.capture(left.data(), right.data(), dryLeft.data(), dryRight.data(), out.data(), block, 2);
             looper.endBlock(block);
             frame += block;
         }
@@ -61,6 +62,13 @@ int main()
     const Looper::LoopPtr fromOut = looper.pending();
     ck("it is the output (the sawtooth at half)",
        fromOut && pending && std::fabs(fromOut->left[1000] - pending->left[1000] * 0.5f) < 1e-6f);
+
+    // the input before its effects: GRAB DRY, the same span from the dry tape
+    ck("a grab of the dry input is taken", looper.grab(2.0, 1.0, false, true));
+    const Looper::LoopPtr dry = looper.pending();
+    ck("it is the input before its effects (the sawtooth at a quarter)",
+       dry && pending && dry->frames() == pending->frames() && std::fabs(dry->left[1000] - pending->left[1000] * 0.25f) < 1e-6f
+           && std::fabs(dry->right[1000] - pending->right[1000] * 0.25f) < 1e-6f);
     looper.setPending(pending);
 
     // into a rack, playing: it should play the sawtooth back in step with the beat

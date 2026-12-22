@@ -30,7 +30,8 @@ class InstrumentCell {
 public:
     /// @param program the cell's ("wasp"). @param slot how CONFIG calls it ("ACID wasp").
     /// @param controls the synth's own controls; a program with another number is not used.
-    InstrumentCell(std::string program, std::string slot, int controls);
+    /// @param extraBytes memory shared with the cell besides the panel block (CellHost::extra).
+    InstrumentCell(std::string program, std::string slot, int controls, std::size_t extraBytes = 0);
     ~InstrumentCell();
     InstrumentCell(const InstrumentCell&) = delete;
     InstrumentCell& operator=(const InstrumentCell&) = delete;
@@ -43,6 +44,9 @@ public:
     const std::string& program() const { return name; }
     const std::string& slot() const { return label; }
     const CellHost* cell() const { return host.get(); }   ///< @brief The running cell's host, or null.
+    /// @brief The memory shared with the cell besides the panel block (null: no cell, or none
+    ///        asked for). The control thread; a new host has new memory.
+    void* extra() const { return host ? host->extra() : nullptr; }
     void restart() { if (host) host->restart(); }         ///< @brief Kill the cell; it starts again.
 
     // --- any thread -----------------------------------------------------------------------------
@@ -81,6 +85,7 @@ private:
 
     std::string name, label;
     int controlCount;
+    std::size_t extraBytes = 0;
     bool pipelined = false;
     std::unique_ptr<CellHost> host;
     bool refused = false;   ///< the program is not the one this core was built with

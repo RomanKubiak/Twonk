@@ -35,6 +35,24 @@ pitch as a turned BBD clock does, without steps. In the core the mod matrix coul
 audio rate; as a cell it moves it at block rate, glided: modulation far above the block rate
 (about 190 Hz at 256 frames) is lost.
 
+## Presets
+
+[presets.txt](../../../brain/cells/bbd/presets.txt) is embedded in the cell. It lists:
+- choruses: JUNO-106 CHORUS I, II and I+II, DIMENSION WIDE, COMPACT CHORUS, LUSH ENSEMBLE;
+- flangers: CLASSIC, NEGATIVE, JET and STEREO;
+- VIBRATO (all wet);
+- two echoes on 4096 stages: SLAPBACK and DARK ECHO.
+
+The Juno-106 ones follow its chorus as it is commonly measured:
+- an MN3009, so 256 stages;
+- a triangle LFO at 0.513 Hz for I and 0.863 Hz for II;
+- the delay swept from 1.66 to 5.35 ms;
+- the right side's LFO opposite the left's (SPREAD full);
+- dry and wet even, and no feedback.
+
+I+II is the fast, shallow one: 9.75 Hz, 3.22 to 3.56 ms. `test_spring_cell` checks that I and II
+sweep 1.66 to 5.35 ms at their rates, and runs every preset on noise to check it stays stable.
+
 ## Meters
 
 `in` and `out`: the peaks of both channels since the core last took them.

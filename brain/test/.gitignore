@@ -116,3 +116,5 @@ test_keytrigger
 test_seqcell
 seqcells/
 test_xypad
+slicercells/
+test_slicer

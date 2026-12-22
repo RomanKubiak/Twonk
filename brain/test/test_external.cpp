@@ -38,7 +38,7 @@ struct Desk {
         mixer.setSampleRate(48000);
         mixer.setMix(track, 1, 1);
         std::vector<float> silence(n * inputs, 0.0f);
-        mixer.pushInput(silence.data(), n, inputs);   // the capture is a block ahead of the playback
+        mixer.pushInput(silence.data(), nullptr, n, inputs);   // the capture is a block ahead of the playback
     }
     static constexpr int track = 3, slot = ChannelMixer::trackSlot(3, 0);
     external::Loop* loop() { return mixer.externalLoop(slot); }
@@ -67,7 +67,7 @@ struct Desk {
                 in[i * inputs + 4] = (plugged && from >= 0 ? gain * wireL[static_cast<std::size_t>(from)] : 0.0f) + hiss * noise();
                 in[i * inputs + 5] = (plugged && from >= 0 ? gain * wireR[static_cast<std::size_t>(from)] : 0.0f) + hiss * noise();
             }
-            mixer.pushInput(in.data(), n, inputs);
+            mixer.pushInput(in.data(), nullptr, n, inputs);
             at += n;
         }
     }

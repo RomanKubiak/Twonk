@@ -27,7 +27,7 @@ int main()
     std::vector<float> in(frames * channels);
     for (unsigned i = 0; i < frames; ++i)
         for (unsigned c = 0; c < channels; ++c) in[i * channels + c] = 0.1f * static_cast<float>(c + 1);
-    mixer.pushInput(in.data(), frames, channels);
+    mixer.pushInput(in.data(), nullptr, frames, channels);
     mixer.beginBlock(frames);
     ck("the device's channels are counted", mixer.inputChannels() == 4);
     bool each = true;
