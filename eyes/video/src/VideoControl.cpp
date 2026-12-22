@@ -176,6 +176,9 @@ void VideoControl::handle(const OscMessage& m)
         touchY = std::clamp(m.args[1].f, 0.0f, 1.0f);
         touchDown = m.args[2].f > 0.5f;
         ++touchCount;
+    } else if (m.path == "/zero/sfx" && m.matches("ifff")) {
+        if (sfx.size() < 64)   // a flood from a confused peer stays bounded
+            sfx.push_back(Sfx{m.args[0].i, std::clamp(m.args[1].f, -1.0f, 1.0f), std::clamp(m.args[2].f, 0.25f, 4.0f), std::clamp(m.args[3].f, 0.0f, 2.0f)});
     } else if (m.path == "/zero/pv" && m.matches("iiiib")) {
         // rows of the C2's picture, RGB565 big-endian; a frame is done with its last rows (a lost
         // packet leaves the rows from the frame before)

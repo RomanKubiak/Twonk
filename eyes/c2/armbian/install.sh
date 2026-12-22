@@ -28,11 +28,16 @@ if [ "${2:-}" = setup ]; then
 fi
 
 ssh "$host" 'mkdir -p zeroapp/src zeroapp/shaders && rm -f zeroapp/shaders/*.frag'
-scp -q src/main.c src/camera.h src/touch.h src/hud.h "$host":zeroapp/src/
+scp -q src/main.c src/camera.h src/touch.h src/hud.h src/game.h src/game.cpp src/gamefont.h "$host":zeroapp/src/
+# NEON SIEGE's rules are the brain's own (game.cpp draws them here)
+scp -q ../../brain/include/ArcadeGame.hpp ../../brain/include/ArcadeSynth.hpp ../../brain/src/ArcadeGame.cpp "$host":zeroapp/src/
 scp -q ../shaders/*.frag "$host":zeroapp/shaders/
 scp -q armbian/zeroapp.service armbian/90-twonk-codec.rules "$host":zeroapp/
 ssh "$host" 'cd zeroapp &&
-    gcc -O2 -std=gnu11 -Wall -Wextra $(pkg-config --cflags libdrm) -o zeroapp src/main.c -lEGL -lGLESv2 -lgbm -ldrm -lm &&
+    gcc -O2 -std=gnu11 -Wall -Wextra $(pkg-config --cflags libdrm) -c -o main.o src/main.c &&
+    g++ -O2 -std=c++17 -Wall -Wextra -Isrc -c -o game.o src/game.cpp &&
+    g++ -O2 -std=c++17 -Wall -Wextra -Isrc -c -o arcade.o src/ArcadeGame.cpp &&
+    g++ -o zeroapp main.o game.o arcade.o -lEGL -lGLESv2 -lgbm -ldrm -lm &&
     sudo install -m 755 zeroapp /usr/local/bin/zeroapp &&
     sudo rm -rf /usr/local/share/zeroapp && sudo install -d /usr/local/share/zeroapp &&
     sudo install -m 644 shaders/*.frag /usr/local/share/zeroapp/ &&

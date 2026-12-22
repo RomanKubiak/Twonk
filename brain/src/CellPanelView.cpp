@@ -68,7 +68,16 @@ void pixels(ImDrawList* dl, const std::string& rows, ImVec2 at, float size, ImU3
             i = end - 1;
         }
     };
-    if (glow > 0.0f) runs([&](ImVec2 a, ImVec2 b) { glowRound(dl, a, b, col, 0.0f, glow); });
+    // the glow: one soft halo round the whole bitmap - a halo a run made a line of pixel text into
+    // thousands of rounded rectangles (a METASONIX panel past 100k vertices a frame on the Pi)
+    if (glow > 0.0f) {
+        ImVec2 lo(FLT_MAX, FLT_MAX), hi(-FLT_MAX, -FLT_MAX);
+        runs([&](ImVec2 a, ImVec2 b) {
+            lo = ImVec2(std::min(lo.x, a.x), std::min(lo.y, a.y));
+            hi = ImVec2(std::max(hi.x, b.x), std::max(hi.y, b.y));
+        });
+        if (lo.x < hi.x) glowRound(dl, lo, hi, col, size, glow);
+    }
     runs([&](ImVec2 a, ImVec2 b) { dl->AddRectFilled(a, b, col); });
 }
 

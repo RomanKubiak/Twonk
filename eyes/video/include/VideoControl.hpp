@@ -114,6 +114,11 @@ public:
         down = touchDown;
         return true;
     }
+    /// @brief A sound NEON SIEGE on the C2 asks for ("/zero/sfx ,ifff": the sound, pan -1..1,
+    ///        pitch, gain): the core plays it, on the GAME strip.
+    struct Sfx { int sound = 0; float pan = 0.0f, pitch = 1.0f, gain = 1.0f; };
+    /// @brief The sounds asked for since the last call.
+    std::vector<Sfx> takeSfx() { std::vector<Sfx> out; out.swap(sfx); return out; }
     /// @brief Ask the C2 for its picture (@p preview) and its stats lines (@p stats) while the
     ///        VIDEO page shows them: call every frame it is drawn. The C2 sends them while asked
     ///        (a /zero/watch every second, each good for 3 s).
@@ -272,6 +277,7 @@ private:
     float touchX = 0.5f, touchY = 0.5f;   ///< see remoteTouch
     bool touchDown = false;
     std::uint32_t touchCount = 0;
+    std::vector<Sfx> sfx;   ///< see takeSfx
 
     // the C2's picture and stats, while watched
     SteadyClock::time_point watchedAt;        ///< Last frame the VIDEO page asked for them.

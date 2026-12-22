@@ -966,6 +966,12 @@ void App::drawFrame()
             modSources.setTouch(tx, ty, tdown);   // TOUCH X / Y / DOWN, for the shaders' routes and the rest
             if (tdown || xyPad.fingerSource() == 1) xyPad.finger(tdown, tx, ty, 1);
         }
+        // NEON SIEGE played on the C2: its sounds come from here, on the GAME strip
+        for (const VideoControl::Sfx& s : video.takeSfx()) {
+            if (s.sound < 0 || s.sound >= arcade::soundCount) continue;
+            if (Parameter* on = params.find("game.1.on"); on && !on->boolValue()) on->set(1.0f);
+            ArcadeView::play(engine.sfx(), params, static_cast<arcade::Sound>(s.sound), s.pan, s.pitch, s.gain);
+        }
     }
     xyPad.update(std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(), transport.tick(),
                  transport.isPlaying(), transport.tempo());   // the pad moves on (spring, ball, take) before the routes read it

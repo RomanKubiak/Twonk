@@ -19,7 +19,10 @@
 //                /zero/error ,s       why the last /zero/shader failed
 //                /zero/hello          "here I am" to the core (twonk.core= on the kernel command
 //                                     line, port 8001) while it has been quiet for 5 s
-//                /zero/touch ,fff     the touch screen: x, y (0..1, y up), down (1/0)
+//                /zero/touch ,fff     the touch screen: x, y (0..1, y up), down (1/0); not while the
+//                                     game runs (the screen is the game's then)
+//                /zero/sfx ,ifff      NEON SIEGE (game.cpp, over a shader with "@game" in it) wants a
+//                                     sound: Sound's index, pan -1..1, pitch, gain - the core plays it
 //                /zero/pv ,iiiib      while watched: frame, width, height, first row, rows of the
 //                                     picture shrunk to PV_W x PV_H as RGB565 (big-endian), top row first
 //                /zero/stats ,ssssssss while watched, twice a second: the overlay's 8 lines
@@ -64,6 +67,7 @@
 #include "camera.h"
 #include "touch.h"
 #include "hud.h"
+#include "game.h"
 
 // ---- uniforms ------------------------------------------------------------
 // Every float uniform the 3B has sent, by name. Locations are re-resolved whenever the
@@ -75,6 +79,8 @@ static struct uniform g_uniforms[MAX_UNIFORMS];
 static int g_uniform_count;
 
 static GLuint g_prog;
+static bool g_game;      // the running shader asks for the game ("@game" in its source): game.cpp draws over it
+static bool g_game_ok;   // its drawing program built
 static GLint u_time_loc = -1, u_res_loc = -1;
 #define TIME_WRAP (8.0 * 3.14159265358979323846)   // u_time wraps here: see the frame loop
 static GLuint g_fxprog;   // the post effects (0 = none: the shader draws straight to the screen)
@@ -325,8 +331,11 @@ static bool load_shader(const char *path) {
     GLuint prog = build_program(frag);
     struct shader meta;
     parse_params(frag, &meta);
+    const bool game = strstr(frag, "@game") != NULL;
     free(frag);
     if (!prog) return false;
+    if (g_game && !game) game_leave();
+    g_game = game;
 
     if (g_prog) glDeleteProgram(g_prog);
     g_prog = prog;
@@ -1015,6 +1024,11 @@ int main(int argc, char **argv) {
     core_default();
     cam_init_gl(build_program);
     hud_init(build_program);
+    {
+        char err[512] = {0};
+        g_game_ok = game_init(err, sizeof err) == 0;
+        if (!g_game_ok) fprintf(stderr, "zeroapp: no game: %s\n", err);
+    }
     if (g_scale < 1.0f) {   // the smaller picture, and the pass that stretches it to the screen
         g_blit = build_program("precision mediump float;\nuniform sampler2D u_tex;\nuniform vec2 u_size;\n"
                                "void main() { gl_FragColor = texture2D(u_tex, gl_FragCoord.xy / u_size); }\n");
@@ -1059,12 +1073,15 @@ int main(int argc, char **argv) {
             osc_begin(&m, "/zero/hello", "");
             osc_send(osc, &m, &g_peer);
         }
+        static bool was_down, landed;   // a finger landing: the game fires there
         if (touch_poll(t)) {
+            if (g_touch.down && !was_down) landed = true;
+            was_down = g_touch.down;
             struct uniform *u;
             if ((u = uniform_get("u_touch_x"))) u->value = g_touch.x;
             if ((u = uniform_get("u_touch_y"))) u->value = g_touch.y;
             if ((u = uniform_get("u_touch"))) u->value = g_touch.down ? 1.0f : 0.0f;
-            if (osc >= 0 && g_have_peer) {
+            if (osc >= 0 && g_have_peer && !g_game) {   // the game's screen does not play the core's pad
                 struct osc_out m;
                 osc_begin(&m, "/zero/touch", "fff");
                 osc_put_f(&m, g_touch.x);
@@ -1096,6 +1113,23 @@ int main(int argc, char **argv) {
         for (int i = 0; i < g_uniform_count; i++)
             if (g_uniforms[i].loc >= 0) glUniform1f(g_uniforms[i].loc, g_uniforms[i].value);
         glDrawArrays(GL_TRIANGLES, 0, 3);
+        if (g_game && g_game_ok) {   // NEON SIEGE over the sky, before the effects take the picture
+            static float game_last = -1.0f;
+            game_frame(game_last < 0.0f ? 0.0f : t - game_last, pw, ph, g_touch.x, g_touch.y, g_touch.down, landed, tri);
+            game_last = t;
+            struct game_cue cue[32];
+            const int n = game_take_cues(cue, 32);
+            for (int i = 0; i < n && osc >= 0 && g_have_peer; i++) {
+                struct osc_out m;
+                osc_begin(&m, "/zero/sfx", "ifff");
+                osc_put_i(&m, cue[i].sound);
+                osc_put_f(&m, cue[i].pan);
+                osc_put_f(&m, cue[i].pitch);
+                osc_put_f(&m, cue[i].gain);
+                osc_send(osc, &m, &g_peer);
+            }
+        }
+        landed = false;
         if (g_fxprog) {
             glBindFramebuffer(GL_FRAMEBUFFER, scaled ? g_fbo2 : 0);
             glUseProgram(g_fxprog);

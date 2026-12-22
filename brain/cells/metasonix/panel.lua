@@ -149,8 +149,8 @@ local function screw(x, y, turn, head, slot)
   line(x - cos(a) * 7, y - sin(a) * 7, x + cos(a) * 7, y + sin(a) * 7, slot, 2.6)
 end
 local function hammer(w, h)
-  for i = 0, 150 do
-    disc((i * 97) % w, (i * 61 + (i * i) % 37) % h, 1.3, i % 2 == 0 and tint("#ffffff", 0.07) or tint("#000000", 0.1))
+  for i = 0, 89 do   -- squares, not discs: a disc is a few dozen vertices
+    rect((i * 97) % w, (i * 61 + (i * i) % 37) % h, 2.5, 2.5, { colour = i % 2 == 0 and tint("#ffffff", 0.07) or tint("#000000", 0.1), fill = true })
   end
 end
 local function plate(colour, edge, ink, turns, head, slot)
