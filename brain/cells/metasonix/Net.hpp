@@ -84,6 +84,10 @@ public:
     int lastIterations() const { return iterations; }
     /// @brief Samples whose Newton did not converge since the last call (they keep the last iterate).
     int takeFailures() { const int f = failures; failures = 0; return f; }
+    /// @brief Rescues (a continuation, an operating point again) still allowed: the cell sets it each
+    ///        block, so no input can keep the solve searching past the block's time. Spent, a sample
+    ///        that does not settle within a few steps keeps its iterate.
+    int budget = 1 << 30;
     long long totalIterations = 0, totalSteps = 0, reductions = 0, continued = 0, resets = 0;   ///< for the bench
 
     /// @brief The netlist as ngspice lines (elements only: no analysis). Sources named in

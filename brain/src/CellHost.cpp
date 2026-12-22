@@ -574,6 +574,10 @@ bool CellHost::process(int instance, float* left, float* right, unsigned int fra
                 right[i] = b.out[1][i];
             }
             pipe.lastBack.store(ms, std::memory_order_relaxed);
+        } else if (up && pipe.seq != 0 && lane.block[pipe.seq % cell::pipelineDepth].doneSeq.load(std::memory_order_acquire) == pipe.seq) {
+            // past the deadline, but the block before came back since: late, not stuck - the
+            // watchdog leaves it be (the late count says it)
+            pipe.lastBack.store(ms, std::memory_order_relaxed);
         }
         if (!back && up && pipe.frames == frames)
             pipe.late.store(pipe.late.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
@@ -634,9 +638,12 @@ bool CellHost::endBlock(int instance, float* left, float* right, unsigned int fr
         }
     }
     const std::int64_t ms = nowMs();
-    if (back)
+    // past the deadline, but the block before came back since: late, not stuck (see process)
+    const bool alive = back || (pipe.sync && pipe.seq > 1 &&
+                                lane.block[(pipe.seq - 1) % cell::pipelineDepth].doneSeq.load(std::memory_order_acquire) == pipe.seq - 1);
+    if (alive)
         pipe.lastBack.store(ms, std::memory_order_relaxed);
-    else if (pipe.frames == frames)   // not the first block of a length
+    if (!back && pipe.frames == frames)   // not the first block of a length
         pipe.late.store(pipe.late.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
     pipe.lastOut.store(ms, std::memory_order_relaxed);
     pipe.frames = frames;

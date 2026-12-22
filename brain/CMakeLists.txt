@@ -102,6 +102,7 @@ add_executable(twonk
     src/PositionBar.cpp
     src/SamplePacks.cpp
     src/SystemStats.cpp
+    src/DeviceIcons.cpp
     src/Sequencer.cpp
     src/SequencerView.cpp
     src/SamplerView.cpp

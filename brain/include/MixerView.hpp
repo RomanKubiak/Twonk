@@ -40,6 +40,7 @@ public:
 
     /// @brief Open an effects page: a track; bus b as trackCount + b; then the mix; then the input. -1 closes it.
     void openEffects(int target) { fxTarget = target; }
+    void home() override { fxTarget = -1; }   ///< @brief The MIX tab tapped again: the mixer, its effects page closed.
     static int mixEffects();   ///< @brief The mix's target for @ref openEffects.
     /// @brief The link to the effects stick, for the STARDUST page's status (not owned).
     void setCells(CellRack* rack) { cells = rack; }

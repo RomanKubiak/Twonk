@@ -26,6 +26,7 @@ public:
     void draw(ImVec2 pos, ImVec2 size) override;
     bool selectInside(const char* name) override;
     const char* shownName() const override { return pages[current]->shownName(); }
+    void home() override;   ///< @brief The first page, at its own start.
 
     static float barHeight();   ///< @brief The row of tabs along the top.
 

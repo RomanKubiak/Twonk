@@ -58,6 +58,7 @@ private:
     SessionDialog& dialog; ///< Opened by the open/save hexagons (not owned).
     const SessionStore& store;  ///< Shows when a write is pending (not owned).
     const OdysseyLink& link;    ///< Synth board, for its load readout (not owned).
+    ThrottleWatch throttle;   ///< the Pi held back: a bolt in the CPU block, each change in the log
     SystemStats stats;     ///< CPU/memory/temperature meter shown in the bar.
     const DeviceStatus* devices = nullptr;
     Network* network = nullptr;

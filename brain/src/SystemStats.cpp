@@ -2,6 +2,8 @@
 
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
+#include <string>
 #include <string_view>
 
 /// @file SystemStats.cpp
@@ -92,4 +94,50 @@ void SystemStats::update()
         usedMb = static_cast<int>(used / 1024);
     }
     tempC = readTemp();
+}
+
+// ---------------------------------------------------------------------------------------------
+
+ThrottleWatch::ThrottleWatch() : worker([this] { run(); }) {}
+
+ThrottleWatch::~ThrottleWatch()
+{
+    stop.store(true);
+    if (worker.joinable()) worker.join();
+}
+
+void ThrottleWatch::run()
+{
+    static const char* const names[4] = {"under-voltage", "arm clock capped", "throttled", "soft temperature limit"};
+    std::uint32_t last = 0;
+    bool first = true;
+    while (!stop.load()) {
+        std::FILE* p = popen("vcgencmd get_throttled 2>/dev/null", "r");
+        unsigned int bits = 0;
+        const bool ok = p && std::fscanf(p, "throttled=%x", &bits) == 1;
+        if (p) pclose(p);
+        if (!ok) {
+            if (first) return;   // not a Pi (or no firmware to ask): nothing to watch
+        } else {
+            known.store(true, std::memory_order_relaxed);
+            state.store(bits, std::memory_order_relaxed);
+            const float temp = readTemp();
+            if (first && (bits >> 16 & 0xfu))
+                for (int b = 0; b < 4; ++b)
+                    if (bits >> (16 + b) & 1u) std::printf("throttle: since boot: %s\n", names[b]);
+            for (int b = 0; b < 4; ++b) {
+                const bool on = bits >> b & 1u, was = last >> b & 1u;
+                if (on && !was) {
+                    count.fetch_add(1, std::memory_order_relaxed);
+                    std::printf("throttle: %s (%.0f C)\n", names[b], static_cast<double>(temp));
+                } else if (!on && was) {
+                    std::printf("throttle: %s over (%.0f C)\n", names[b], static_cast<double>(temp));
+                }
+            }
+            std::fflush(stdout);
+            last = bits & 0xfu;
+        }
+        first = false;
+        for (int i = 0; i < 20 && !stop.load(); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
 }

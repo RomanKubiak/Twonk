@@ -48,4 +48,7 @@ public:
     virtual bool selectInside(const char* name) { (void)name; return false; }
     /// @brief The name of what is on screen: this view's, or the one it shows inside it.
     virtual const char* shownName() const { return name(); }
+    /// @brief Its tab tapped while it is already showing: back to where the view starts (the MIX
+    ///        tab: the mixer, an effects page it had open closed).
+    virtual void home() {}
 };

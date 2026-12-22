@@ -15,6 +15,7 @@
 /// sidechain, and OUTPUTS (the unit's two jacks as left and right, or either alone on both).
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <iterator>
@@ -209,6 +210,25 @@ public:
     }
     void process(const cell::Io& io) override
     {
+        // a block far over its time said in the log, with what the solve did in it
+        const auto t0 = std::chrono::steady_clock::now();
+        ms::Net& n = boards[model]->net;
+        const long long it0 = n.totalIterations, st0 = n.totalSteps, co0 = n.continued, re0 = n.resets;
+        work(io);
+        const double took = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        spent += took;
+        heard += io.frames;
+        steps += n.totalSteps - st0, iters += n.totalIterations - it0, rescues += n.continued - co0, resets += n.resets - re0;
+        if (heard >= 2.0 * rate) {   // the load over two seconds, in the log when it nears the whole of a core
+            const double load = spent * rate / static_cast<double>(heard);
+            if (load > 0.6)
+                std::fprintf(stderr, "metasonix: model %d at %.0f %% of real time (blocks of %u): %.1f iterations a step, %lld rescues, %lld resets\n",
+                             static_cast<int>(model), 100.0 * load, io.frames, static_cast<double>(iters) / static_cast<double>(std::max(1LL, steps)), rescues, resets);
+            spent = 0.0, heard = 0, steps = iters = rescues = resets = 0;
+        }
+    }
+    void work(const cell::Io& io)
+    {
         // the knobs glide at the block's rate (a pot's travel, a route's steps), and the board is
         // told of them when they moved: a resistor that changed re-reduces its netlist
         const double glide = 1.0 - std::exp(-static_cast<double>(io.frames) / (0.020 * rate));
@@ -220,6 +240,7 @@ public:
             moved = moved || std::fabs(glided[i] - was) > 1e-6;
         }
         ms::Board& b = *boards[model];
+        b.net.budget = 2 + static_cast<int>(io.frames / 64);   // rescues this block (see ms::Net::budget)
         if (moved) {
             b.apply(controls(model));
             applied = static_cast<int>(model);
@@ -246,7 +267,7 @@ public:
                 d.carrier = 10.0 * ss[k];
                 b.run(d, jl[k], jr[k]);
                 if (!std::isfinite(jl[k]) || !std::isfinite(jr[k])) {   // the solve lost: the operating point again
-                    b.settle();
+                    if (b.net.budget > 0) b.net.budget -= 4, b.settle();
                     jl[k] = jr[k] = 0.0;
                 }
             }
@@ -271,7 +292,7 @@ public:
                     boards[model]->settle();
                     dcL = dcR = 0.0;
                     for (Halfband& f : down) f.clear();
-                    process(sliceOf(io, i + 1));
+                    work(sliceOf(io, i + 1));
                     return;
                 }
             } else {
@@ -350,6 +371,8 @@ private:
     Halfband up[2], down[2];
     Model model = ms::tx1;
     int applied = -1;
+    double spent = 0.0;   ///< the load's log (see process)
+    long long heard = 0, steps = 0, iters = 0, rescues = 0, resets = 0;
     double rate = 48000.0, dcCoef = 0.0, dcL = 0.0, dcR = 0.0, fade = 1.0, fadeStep = 0.001;
     float v[paramCount] = {};
     double glided[paramCount] = {};

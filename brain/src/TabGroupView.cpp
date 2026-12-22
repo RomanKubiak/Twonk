@@ -29,7 +29,10 @@ void TabGroupView::draw(ImVec2 pos, ImVec2 size)
         const ImVec2 at(pos.x + pad + static_cast<float>(k) * (w + pad), pos.y + pad * 0.5f);
         ImGui::SetCursorScreenPos(at);
         ImGui::PushID(static_cast<int>(8800 + k));
-        if (ImGui::InvisibleButton("page", ImVec2(w, h)) && widgets::isTap()) current = k;
+        if (ImGui::InvisibleButton("page", ImVec2(w, h)) && widgets::isTap()) {
+            if (k == current) pages[k]->home();   // its tab again: the page from its start
+            current = k;
+        }
         const bool on = k == current, pressed = ImGui::IsItemActive();
         const ImU32 fill = on ? band : Theme::mix(Theme::background(), band, pressed ? 0.5f : 0.18f);
         d->AddRectFilled(at, ImVec2(at.x + w, at.y + h), fill, Theme::px(6.0f));
@@ -55,6 +58,12 @@ bool TabGroupView::selectInside(const char* name)
         }
     }
     return false;
+}
+
+void TabGroupView::home()
+{
+    current = 0;
+    pages[0]->home();
 }
 
 void TascamView::draw(ImVec2 pos, ImVec2 size) { mixer.drawMonitorMixer(pos, size); }

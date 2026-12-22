@@ -35,15 +35,19 @@ void MenuBar::draw(ImVec2 pos, float width)
         const View::TabColours colours = viewList[i]->tabColours();
         const bool current = i == currentIndex;
         if (colours.count == 0) {
-            if (widgets::button("view", viewList[i]->name(), ImVec2(buttonWidth, buttonHeight), current))
+            if (widgets::button("view", viewList[i]->name(), ImVec2(buttonWidth, buttonHeight), current)) {
+                if (current) viewList[i]->home();   // its tab again: the view from its start
                 currentIndex = i;
+            }
             ImGui::PopID();
             continue;
         }
         // A coloured tab: its colours in bands, full strength when chosen and softened over
         // the page otherwise, the name in whatever reads on them.
-        if (ImGui::InvisibleButton("view", ImVec2(buttonWidth, buttonHeight)) && widgets::isTap())
+        if (ImGui::InvisibleButton("view", ImVec2(buttonWidth, buttonHeight)) && widgets::isTap()) {
+            if (current) viewList[i]->home();   // its tab again: the view from its start
             currentIndex = i;
+        }
         const bool pressed = ImGui::IsItemActive();
         const float rounding = Theme::px(7.0f);
         const float bandW = buttonWidth / static_cast<float>(colours.count);

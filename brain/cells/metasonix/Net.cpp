@@ -269,7 +269,7 @@ template <bool slopes> void Net::devices_(const double* v, double scale)
 bool Net::newton(bool dc, double scale)
 {
     const auto K = static_cast<std::size_t>(nn);
-    const int limit = dc ? 200 : maxIterations;
+    const int limit = dc ? 200 : budget > 0 ? maxIterations : 8;
     bool fresh = dc || !haveLu;   // a Jacobian of this sample's own
     int chord = 0;
     for (iterations = 1; iterations <= limit; ++iterations) {
@@ -429,7 +429,7 @@ void Net::step()
     if (!newton(false, 1.0)) {
         jumped = true;
         ++continued;
-        if (!continuation()) {
+        if (budget <= 0 || (--budget, !continuation())) {
             ++failures;
             std::copy(x1.begin(), x1.end(), vn.begin());
         }
@@ -439,7 +439,12 @@ void Net::step()
     // a node far past any supply: the solve has run away; back to the operating point
     if (!std::all_of(vn.begin(), vn.end(), [](double q) { return std::isfinite(q) && std::fabs(q) < 5000.0; })) {
         ++resets;
-        operatingPoint();
+        if (budget > 0) {
+            budget -= 4;
+            operatingPoint();
+        } else {
+            vn = x1;   // the last good sample held until the next block's budget
+        }
         return;
     }
     x2 = x1;
