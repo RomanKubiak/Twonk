@@ -126,3 +126,4 @@ sections_fl.o
 metasonix_test
 test_metasonix
 sections_ms.o
+test_arcade
