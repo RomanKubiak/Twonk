@@ -49,6 +49,18 @@ inline bool promote(int priority, const char* who)
         }                                                           \
     } while (0)
 
+/// @brief Threads started from now on get a 1 MB stack, not the default 8 MB: with every page
+///        locked (lockMemory) each stack is in RAM whole, used or not, and 35 threads at 8 MB
+///        came to 272 MB. Call it first thing, before any thread starts.
+inline void smallStacks()
+{
+    pthread_attr_t attr;
+    if (pthread_attr_init(&attr) != 0) return;
+    if (pthread_attr_setstacksize(&attr, 1u << 20) != 0 || pthread_setattr_default_np(&attr) != 0)
+        std::fprintf(stderr, "realtime: thread stacks left at the default\n");
+    pthread_attr_destroy(&attr);
+}
+
 /// @brief Keep every page of the process in RAM: a page fault in the audio callback is a
 ///        dropout. Without the right to it (LimitMEMLOCK), it says so and goes on.
 inline void lockMemory()

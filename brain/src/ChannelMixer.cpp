@@ -67,6 +67,8 @@ struct ChannelMixer::Impl {
     std::array<std::atomic<int>, trackCount> trackGroup;   ///< the group a track is summed into, -1 none
     std::array<std::vector<float>, groupTracks> groupLeft, groupRight;
     std::array<bool, groupTracks> groupFed{};   ///< something was summed into the group this block
+    std::array<unsigned int, groupTracks> groupQuiet{};  ///< Frames since anything was summed into it.
+    std::array<unsigned int, groupTracks> groupSilent{}; ///< Frames since its inserts last left anything above -120 dB.
     std::array<LevelMeter, trackCount> meters;
     std::array<Gain, busCount> busGain;
     Gain inputGainLeft{0.0f}, inputGainRight{0.0f};   ///< out of the mix until its fader is raised
@@ -76,6 +78,8 @@ struct ChannelMixer::Impl {
     std::array<std::vector<float>, busCount> busLeft, busRight;
     std::array<bool, busCount> busFed{};          ///< Something was sent to the bus this block.
     std::array<unsigned int, busCount> busQuiet{};///< Frames since anything was sent to it.
+    std::atomic<std::uint32_t> lastRun{0};        ///< What endBlock ran last (lastRun()).
+    std::array<unsigned int, busCount> busSilent{};///< Frames since it last put out anything above -120 dB.
     std::vector<float> masterLeft = std::vector<float>(scratchFrames), masterRight = std::vector<float>(scratchFrames);
     std::vector<float> inputLeft = std::vector<float>(scratchFrames), inputRight = std::vector<float>(scratchFrames);
 
@@ -679,34 +683,35 @@ const char* ChannelMixer::outName(int code)
 void ChannelMixer::endBlock(float* output, unsigned int frames, unsigned int channels)
 {
     const unsigned int n = std::min(frames, impl->blockFrames);
+    std::uint32_t ran = 0;
     // the groups first: each a track of its own over what its tracks summed into it (before the
     // buses, which its sends feed)
     for (int g = 0; g < groupTracks; ++g) {
         const std::size_t gi = static_cast<std::size_t>(g);
-        if (!impl->groupFed[gi] && restsWhenSilent(groupTrack(g))) continue;
+        // nothing summed into it for two seconds and only silence out of its inserts for as long:
+        // skipped, as a bus is (an insert in another process, a cell, would be waited on each block)
+        impl->groupQuiet[gi] = impl->groupFed[gi] ? 0u : std::min(impl->groupQuiet[gi] + n, 1u << 30);
+        if (!impl->groupFed[gi] && (restsWhenSilent(groupTrack(g)) || (impl->groupQuiet[gi] > 96000u && impl->groupSilent[gi] > 96000u))) continue;
+        ran |= 1u << (8 + g);
         addTrack(groupTrack(g), impl->groupLeft[gi].data(), impl->groupRight[gi].data(), n, output, channels);
+        {
+            float peak = 0.0f;
+            for (unsigned int i = 0; i < n; ++i) peak = std::max(peak, std::max(std::fabs(impl->groupLeft[gi][i]), std::fabs(impl->groupRight[gi][i])));
+            impl->groupSilent[gi] = peak >= 1e-6f ? 0u : std::min(impl->groupSilent[gi] + n, 1u << 30);
+        }
         std::fill_n(impl->groupLeft[gi].begin(), n, 0.0f);   // what its inserts left in it too
         std::fill_n(impl->groupRight[gi].begin(), n, 0.0f);
         impl->groupFed[gi] = false;
     }
     for (int b = 0; b < busCount; ++b) {
-        // a bus nothing was sent to for two seconds, whose meter is at rest, is skipped - unless
-        // an insert could make sound on its own (the ladder's feedback can self-oscillate)
+        // a bus nothing was sent to for two seconds, that has put out only silence for as long, is
+        // skipped: a reverb's or a delay's tail has died away, while an insert sounding on its own
+        // (the ladder self-oscillating, a hiss) is never silent, so it keeps its bus running
         const std::size_t bi = static_cast<std::size_t>(b);
         impl->busQuiet[bi] = impl->busFed[bi] ? 0u : std::min(impl->busQuiet[bi] + n, 1u << 30);
         impl->busFed[bi] = false;
-        if (impl->busQuiet[bi] > 96000u) {
-            bool selfSounding = false;
-            for (int i = 0; i < insertCount && !selfSounding; ++i) {
-                const int type = impl->slots[static_cast<std::size_t>(busSlot(b, i))].currentType();
-                selfSounding = type != fx::none && type != fx::eq && type != fx::comp && type != fx::tube2k2m && type != fx::alienator &&
-                               type != fx::drop && type != fx::openrig && type != fx::tuner && type != fx::comb &&
-                               type != fx::ps101;
-            }
-            const LevelMeter::Reading reading = impl->busMeters[bi].read();
-            if (!selfSounding && reading.peak[0] < 1e-6f && reading.peak[1] < 1e-6f && reading.rms[0] < 1e-6f && reading.rms[1] < 1e-6f)
-                continue;
-        }
+        if (impl->busQuiet[bi] > 96000u && impl->busSilent[bi] > 96000u) continue;
+        ran |= 1u << b;
         float* left = impl->busLeft[static_cast<std::size_t>(b)].data();
         float* right = impl->busRight[static_cast<std::size_t>(b)].data();
         const bool watched = impl->watch.load(std::memory_order_relaxed) == trackCount + b;
@@ -738,6 +743,11 @@ void ChannelMixer::endBlock(float* output, unsigned int frames, unsigned int cha
         }
         gain.end();
         impl->busMeters[static_cast<std::size_t>(b)].process(left, right, n, 1);
+        {
+            float peak = 0.0f;
+            for (unsigned int i = 0; i < n; ++i) peak = std::max(peak, std::max(std::fabs(left[i]), std::fabs(right[i])));
+            impl->busSilent[bi] = peak >= 1e-6f ? 0u : std::min(impl->busSilent[bi] + n, 1u << 30);
+        }
         if (const int code = impl->busOut[static_cast<std::size_t>(b)].load(std::memory_order_relaxed); code > 0) {
             impl->toDirect(code, left, right, n);
             continue;
@@ -749,12 +759,18 @@ void ChannelMixer::endBlock(float* output, unsigned int frames, unsigned int cha
                 out[1] += right[i];
         }
     }
+    impl->lastRun.store(ran, std::memory_order_relaxed);
     // a watched track or bus that played nothing this block: its meters fall as the strip's do
     const int w = impl->watch.load(std::memory_order_relaxed);
     if (w >= 0 && w < trackCount + busCount && !impl->watchSeen) {
         impl->watchPre.process(impl->silence.data(), impl->silence.data(), n, 1);
         impl->watchPost.process(impl->silence.data(), impl->silence.data(), n, 1);
     }
+}
+
+std::uint32_t ChannelMixer::lastRun() const
+{
+    return impl->lastRun.load(std::memory_order_relaxed);
 }
 
 int ChannelMixer::stripType(int slot)

@@ -4,6 +4,7 @@
 #include "LevelMeter.hpp"
 #include "Sequencer.hpp"
 
+#include <cstdint>
 #include <memory>
 #include <string>
 
@@ -264,6 +265,9 @@ public:
     void addInput(float* output, unsigned int frames, unsigned int channels);
     /// @brief Process the buses and add them to @p output. Audio thread.
     void endBlock(float* output, unsigned int frames, unsigned int channels);
+    /// @brief What the last @ref endBlock ran, for the profile: bits 0-3 the buses that ran, bit 8 on
+    ///        the groups that ran. Any thread.
+    std::uint32_t lastRun() const;
     /// @brief Run the master inserts over the interleaved mix, in place, then its fader. Audio
     ///        thread, after @ref endBlock.
     void processMaster(float* output, unsigned int frames, unsigned int channels);

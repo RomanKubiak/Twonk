@@ -1281,7 +1281,9 @@ std::string Engine::loadReport()
     };
     static constexpr const char* playback[] = {"events", "input", "sampler", "drums", "acid", "loops", "chip", "drones", "synths", "strips", "buses", "master", "analysis", "meter", "loudness"};
     static constexpr const char* captureNames[] = {"fx+ring", "meter", "loudness"};
-    return "audio " + report(impl->stages, playback, 15) + "  |  input " + report(impl->captureStages, captureNames, 3) + "  |  chips" + impl->chips.idleReport();
+    char ran[48];
+    std::snprintf(ran, sizeof ran, " (ran 0x%x)", static_cast<unsigned>(impl->mixer.lastRun()));
+    return "audio " + report(impl->stages, playback, 15) + ran + "  |  input " + report(impl->captureStages, captureNames, 3) + "  |  chips" + impl->chips.idleReport();
 }
 
 uint64_t Engine::framesRendered() const

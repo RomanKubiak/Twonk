@@ -44,6 +44,7 @@ int main(int argc, char** argv)
 {
     // logs go to a file when started in the background; keep them line by line
     std::setvbuf(stdout, nullptr, _IOLBF, 0);
+    realtime::smallStacks();  // before the first thread: every stack is locked in RAM whole
     stallwatch::install();   // a crash or a stalled UI thread leaves its stack in the log
     realtime::lockMemory();  // no page faults in the audio callback (needs LimitMEMLOCK)
 
