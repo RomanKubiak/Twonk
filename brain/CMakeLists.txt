@@ -468,6 +468,8 @@ set_source_files_properties(${RINGS_SOURCES} ${RINGS}/mb/mb_resample.cpp PROPERT
 
 # COMB: NULL JSFX's comb filter (MIT), its engine unchanged under cells/comb/upstream
 twonk_cell(comb SOURCES cells/comb/main.cpp LUA cells/comb/panel.lua PRESETS cells/comb/presets.txt)
+# PS-101: the Eventide Instant Phaser, from its manual and schematic; its rack face in Lua
+twonk_cell(ps101 SOURCES cells/ps101/main.cpp LUA cells/ps101/panel.lua PRESETS cells/ps101/presets.txt)
 target_include_directories(comb PRIVATE ${CMAKE_SOURCE_DIR}/cells/comb/upstream)
 
 # OPENRIG: the three distortion pedals of Siryu6/openrig-fx, ported from its Rust. GPL-3.0-or-later,

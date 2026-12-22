@@ -2579,6 +2579,7 @@ void MixerView::drawInsertList(const std::string& owner, ImVec2 pos, ImVec2 size
         if (type && type->intValue() == fx::external) return std::max(rowH, Theme::px(250.0f));
         if (type && (type->intValue() == fx::glitch || type->intValue() == fx::resonator)) return std::clamp(size.y - Theme::px(8.0f), Theme::px(360.0f), Theme::px(680.0f));
         if (type && (type->intValue() == fx::tresonator || type->intValue() == fx::sher)) return std::clamp(size.y - Theme::px(8.0f), Theme::px(360.0f), Theme::px(760.0f));
+        if (type && type->intValue() == fx::ps101) return std::clamp(size.x * 600.0f / 1600.0f, Theme::px(300.0f), Theme::px(560.0f));   // the rack face, its width
         if (type && (type->intValue() == fx::openrig || type->intValue() == fx::tuner || type->intValue() == fx::comb)) return std::clamp(size.y - Theme::px(8.0f), Theme::px(340.0f), Theme::px(480.0f));
         return type && (type->intValue() == fx::alienator || type->intValue() == fx::grains) ? std::max(rowH, std::min(size.y - Theme::px(8.0f), Theme::px(400.0f))) : rowH;
     };

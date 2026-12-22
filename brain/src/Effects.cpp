@@ -56,6 +56,7 @@ const std::array<TypeInfo, typeCount>& types()
         t[tuner].name = "TUNER";
         t[resonator].name = "RESONATOR";
         t[comb].name = "COMB";
+        t[ps101].name = "PS-101";
         return t;
     }();
     return list;

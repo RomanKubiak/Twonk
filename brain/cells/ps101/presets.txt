@@ -1,0 +1,61 @@
+# PS-101 presets. osc: 0.1 * 100^v Hz; release: 0.1 * 50^v s; function: 0 MANUAL, 1 OSCILLATOR,
+# 2 ENVELOPE, 3 REMOTE; outputs: 0 MAIN + AUX, 1 TWO UNITS; envfrom: 0 INPUT, 1 SIDECHAIN.
+# The manual's own suggestions first.
+preset Tape Flange Sweep
+function 1
+osc 0.05
+depth 1
+preset Shortwave Fading
+function 1
+osc 0.12
+depth 0.85
+preset Doppler
+function 1
+osc 0.62
+depth 0
+preset Vibrato
+function 1
+osc 0.89
+depth 0
+preset Pseudo Stereo
+function 0
+phase 0.55
+depth 1
+outputs 0
+preset Cymbal Follower
+function 2
+threshold 0.7
+release 0.83
+depth 1
+preset Drum Bus Follower
+function 2
+threshold 0.55
+release 0.42
+depth 1
+preset Sidechain Swirl
+function 2
+envfrom 1
+threshold 0.65
+release 0.6
+depth 1
+preset Two Units Slow
+function 1
+osc 0.2
+outputs 1
+depth 1
+preset Fast Warble
+function 1
+osc 0.7
+depth 0.7
+preset Low Notch
+function 0
+phase 0.25
+depth 1
+preset High Notch
+function 0
+phase 0.82
+depth 1
+preset Remote Pedal
+function 3
+remote 0.5
+depth 1

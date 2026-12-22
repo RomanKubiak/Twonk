@@ -46,7 +46,8 @@ int InsertPresets::categoryOf(int type)
     case fx::stardust: return 1;
     case fx::drive:
     case fx::openrig: return 2;
-    case fx::vacmod: return 3;
+    case fx::vacmod:
+    case fx::ps101: return 3;
     case fx::reverb:
     case fx::spring:
     case fx::bbd: return 4;

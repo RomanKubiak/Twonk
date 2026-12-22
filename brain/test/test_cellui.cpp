@@ -638,7 +638,7 @@ int main(int, char** argv)
         CHECK(get("f1_reso") == 5.0f && ui.error().empty());
     }
 
-    // RESONATOR and COMB: drawn at every size, tapped and dragged all over, every value staying in its range
+    // RESONATOR, COMB and PS-101: drawn at every size, tapped and dragged all over, every value staying in its range
     {
         struct Panel {
             const char* program;
@@ -669,6 +669,17 @@ int main(int, char** argv)
                  cell::addParam(d, "mix", "MIX", "OUT", 0, 1, 1);
                  cell::addOption(d, "note", "NOTE", "COMB", {}, 0, cell::toggle);
                  for (const char* m : {"in", "out"}) cell::addMeter(d, m, cell::level);
+             }},
+            {"./ps101_test",
+             [](cell::Descriptor& d) {
+                 cell::addOption(d, "inout", "IN / OUT", "PHASER", {"OUT", "IN"}, 1, cell::toggle);
+                 for (const char* k : {"depth", "osc", "phase", "threshold", "release"}) cell::addParam(d, k, k, "PHASER", 0, 1, 0.5f);
+                 cell::addOption(d, "function", "FUNCTION", "CONTROL", {"MANUAL", "OSCILLATOR", "ENVELOPE", "REMOTE"}, 1, cell::radio);
+                 cell::addOption(d, "power", "POWER", "PHASER", {"OFF", "ON"}, 1, cell::toggle);
+                 cell::addParam(d, "remote", "REMOTE", "CONTROL", 0, 1, 0);
+                 cell::addOption(d, "outputs", "OUTPUTS", "REAR", {"MAIN + AUX", "TWO UNITS"}, 0, cell::radio);
+                 cell::addOption(d, "envfrom", "ENV FROM", "REAR", {"INPUT", "SIDECHAIN"}, 0, cell::radio);
+                 for (const char* m : {"in", "out", "control", "lamp", "hertz", "env"}) cell::addMeter(d, m, cell::level);
              }},
         };
         for (const Panel& panel : panels) {
