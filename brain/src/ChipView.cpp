@@ -11,6 +11,7 @@
 #include "Theme.hpp"
 #include "Widgets.hpp"
 #include "Widgets/Knob.hpp"
+#include "ArcadeSynth.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -68,6 +69,7 @@ void ChipView::fillDemo()
     // TWONK_CHIP_SLOT picks the slot shown, for screenshots of the others
     const char* shown = std::getenv("TWONK_CHIP_SLOT");
     slot = shown ? std::clamp(std::atoi(shown) - 1, 0, ChipRack::slots - 1) : 0;
+    sfxShown = shown && std::atoi(shown) == ChipRack::slots + 1;   // one past the slots: GAME SFX
     if (const char* view = std::getenv("TWONK_ESQ_VIEW")) esqView = std::clamp(std::atoi(view), 0, 2);   // and the ESQ-1's view
 }
 
@@ -80,6 +82,10 @@ void ChipView::draw(ImVec2 pos, ImVec2 size)
     const ImVec2 origin(pos.x + pad, pos.y + pad);
     drawSlots(origin, ImVec2(slotsW, size.y - 2.0f * pad));
     const float x = origin.x + slotsW + gap, w = size.x - 2.0f * pad - slotsW - gap;
+    if (sfxShown) {
+        drawGameSfx(ImVec2(x, origin.y), ImVec2(w, size.y - 2.0f * pad));
+        return;
+    }
     drawPatch(ImVec2(x, origin.y), ImVec2(w, size.y - 2.0f * pad - keysH - gap));
     drawKeys(ImVec2(x, pos.y + size.y - pad - keysH), ImVec2(w, keysH));
 }
@@ -88,7 +94,7 @@ void ChipView::drawSlots(ImVec2 pos, ImVec2 size)
 {
     const ImVec4 in = widgets::groupBox(pos, size, "SLOTS");
     const float gap = Theme::px(6.0f);
-    const float rowH = std::min(Theme::px(76.0f), (in.w - in.y - gap * (ChipRack::slots - 1)) / ChipRack::slots);
+    const float rowH = std::min(Theme::px(76.0f), (in.w - in.y - gap * ChipRack::slots) / (ChipRack::slots + 1));
     ImDrawList* d = ImGui::GetWindowDrawList();
     ChipRack& rack = engine.chips();
     for (int s = 0; s < ChipRack::slots; ++s) {
@@ -98,11 +104,17 @@ void ChipView::drawSlots(ImVec2 pos, ImVec2 size)
         std::snprintf(label, sizeof label, "%d  %s", s + 1, type == chip::Type::none ? "-" : chip::typeName(type));
         ImGui::SetCursorScreenPos(ImVec2(in.x, y));
         ImGui::PushID(s);
-        if (widgets::button("slot", label, ImVec2(in.z - in.x, rowH), s == slot)) slot = s;
+        if (widgets::button("slot", label, ImVec2(in.z - in.x, rowH), s == slot && !sfxShown)) slot = s, sfxShown = false;
         ImGui::PopID();
         if (rack.sounding(s) > 0)   // a light while it plays
             d->AddCircleFilled(ImVec2(in.z - Theme::px(16.0f), y + rowH * 0.5f), Theme::px(6.0f), chipColour);
     }
+    // the strip's game's sounds, under them
+    const float y = in.y + ChipRack::slots * (rowH + gap);
+    ImGui::SetCursorScreenPos(ImVec2(in.x, y));
+    if (widgets::button("gamesfx", "GAME SFX", ImVec2(in.z - in.x, rowH), sfxShown)) sfxShown = true;
+    if (engine.sfx().sounding() > 0)
+        d->AddCircleFilled(ImVec2(in.z - Theme::px(16.0f), y + rowH * 0.5f), Theme::px(6.0f), chipColour);
 }
 
 void ChipView::drawPatch(ImVec2 pos, ImVec2 size)

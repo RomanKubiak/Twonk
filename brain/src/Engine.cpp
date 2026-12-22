@@ -224,6 +224,7 @@ struct Engine::Impl {
     double blockBeat = 0.0, blockBeatsPerFrame = 0.0;             ///< this block's place on the transport
     bool blockRunning = false;
     ChipRack chips;                                               ///< the CHIP page's slots
+    arcade::Synth sfx;                                            ///< the strip's GAME, its sounds
     std::vector<float> loopLeft = std::vector<float>(8192);      ///< a rack's block
     std::vector<float> loopRight = std::vector<float>(8192);
     std::vector<float> tb303Left = std::vector<float>(8192);      ///< ... as its strip's left and right
@@ -519,6 +520,11 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
         const ma_uint32 n = std::min<ma_uint32>(frameCount, static_cast<ma_uint32>(impl->loopLeft.size()));
         if (impl->chips.render(s, impl->loopLeft.data(), impl->loopRight.data(), n, blockStart))
             impl->mixer.addTrack(ChannelMixer::chipTrack(s), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
+    }
+    {   // the strip's GAME: its sound effects
+        const ma_uint32 n = std::min<ma_uint32>(frameCount, static_cast<ma_uint32>(impl->loopLeft.size()));
+        if (impl->sfx.render(impl->loopLeft.data(), impl->loopRight.data(), static_cast<int>(n)))
+            impl->mixer.addTrack(ChannelMixer::gameTrack(), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
     }
     clock.lap(6);  // chip
     // the drones, each through its mixer track, as their thread rendered them
@@ -937,6 +943,7 @@ bool Engine::start(const Config& config)
     impl->mc202.prepare(activeSampleRate);
     impl->partials.prepare(activeSampleRate);
     impl->chips.setSampleRate(activeSampleRate);
+    impl->sfx.setSampleRate(static_cast<float>(activeSampleRate));
     impl->analysis.setSampleRate(activeSampleRate);
     impl->outputMeter.setSampleRate(activeSampleRate);
     impl->outputLoudness.configure(activeSampleRate, activeChannels);
@@ -1184,6 +1191,11 @@ Looper& Engine::looper()
 ChipRack& Engine::chips()
 {
     return impl->chips;
+}
+
+arcade::Synth& Engine::sfx()
+{
+    return impl->sfx;
 }
 
 void Engine::tb303Note(int voice, int note, bool on, std::uint64_t frame)
@@ -1455,6 +1467,7 @@ bool Engine::setAudioDevice(int index)
     impl->mc202.prepare(activeSampleRate);
     impl->partials.prepare(activeSampleRate);
     impl->chips.setSampleRate(activeSampleRate);
+    impl->sfx.setSampleRate(static_cast<float>(activeSampleRate));
     impl->outputMeter.setSampleRate(activeSampleRate);
     impl->outputLoudness.configure(activeSampleRate, activeChannels);
 

@@ -56,6 +56,7 @@
 #include "ModView.hpp"
 #include "XyPad.hpp"
 #include "XyPadView.hpp"
+#include "ArcadeView.hpp"
 #include "PositionBar.hpp"
 #include "Prefs.hpp"
 #include "Sequencer.hpp"
@@ -151,7 +152,7 @@ private:
     /// @brief Render and show the frame, turned as the screen is; the main screen's ImGui again.
     void endScreen(SecondScreen& screen);
     void drawSecondScreen();                   ///< @brief The small panel's frame: ROUTES and XY PAD.
-    void drawStrip();                          ///< @brief The strip's frame: MIXER, DRUMS, ROUTES and XY PAD.
+    void drawStrip();                          ///< @brief The strip's frame: MIXER, DRUMS, ROUTES, XY PAD and GAME.
     /// @brief Tabs of @p names at the top left of a further screen. @return the x after the last.
     float drawScreenTabs(SecondScreen& screen, const std::vector<const char*>& names);
     /// @brief The further screen a touch device drives; null: the main one.
@@ -485,6 +486,7 @@ private:
     X0xView stripDrums;           ///< Its DRUMS.
     ModView stripRoutes;          ///< Its ROUTES.
     XyPadView stripPad;           ///< Its XY PAD.
+    ArcadeView stripGame;         ///< Its GAME (NEON SIEGE), its sounds on the mixer's GAME strip.
     SettingsView settingsView;    ///< Audio, MIDI, folder and UI settings.
     /// @brief The NOTES tab: the roll, the 1601s, the Schaltwerk, the HIVE and the Dark Times, as tabs added on demand.
     NoteSources noteSources{engine, params, transport, rollView, seqNotes};

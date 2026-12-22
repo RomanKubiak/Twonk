@@ -18,7 +18,8 @@ class Parameters;
 /// right, the selected slot: which chip, a preset, and its patch as knobs in the chip's own
 /// boxes (the operators of an FM chip, the SID's filter ...), and a keyboard to play it.
 /// A slot plays what a sequencer track sends to MIDI OUT "CHIP" on the slot's channel, what
-/// the 1601 sends to "CHIP n", and its keys; each slot is a mixer strip of its own.
+/// the 1601 sends to "CHIP n", and its keys; each slot is a mixer strip of its own. Under the
+/// slots, GAME SFX: the strip's game's sound effects, to edit and try.
 class ChipView : public View {
 public:
     ChipView(Engine& engine, Parameters& params) : engine(engine), params(params) {}
@@ -54,6 +55,8 @@ private:
     void drawCz(ImVec4 area);
     /// @brief The ESQ-1 slot: its panel, an editor of its programs, its banks (ChipEsqEditor.cpp).
     void drawEsq(chip::Chip& machine, const chip::Chip::PanelText& text, ImVec4 area);
+    /// @brief The strip's GAME's sounds: a knob for each control, a pad to try each (ChipGameSfx.cpp).
+    void drawGameSfx(ImVec2 pos, ImVec2 size);
     void loadEsqBanks();                ///< @brief The patch collection's folders and banks, from roms/esq1/banks.
     int knob(int k) const;              ///< @brief Knob @p k of the shown slot.
     void setKnob(int k, int value);     ///< @brief Set knob @p k of the shown slot.
@@ -65,6 +68,8 @@ private:
     int held = -1;             ///< the key the keyboard is holding down
     widgets::Keyboard keys{12, 127, 15, 4};   ///< C0 - G9, 15 white keys from C4
     bool demoPending = false;
+    bool sfxShown = false;   ///< GAME SFX, under the slots, in place of a slot
+    int sfxSound = 0;        ///< the sound it edits
     int sidTab = 0, sidVoice = 0;              ///< the SID editor's tab and voice
     int czLine = 0, czEnv = 2, czFocus = 3;    ///< the CZ editor's line, envelope, and what it shows (0 waves, 1/2 key follow, 3 envelope)
     float esqData = 1.0f, esqPitch = 0.5f, esqMod = 0.0f;   ///< the ESQ-1's slider and wheels

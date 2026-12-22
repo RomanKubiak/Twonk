@@ -163,6 +163,7 @@ App::App(Options options)
     , stripDrums(sequencer, params, packs, drumTabs)
     , stripRoutes(modMatrix, params)
     , stripPad(xyPad, params, 2)
+    , stripGame(engine.sfx(), params)
     , settingsView(engine, odyssey, prefs, controlProbe, adcCalibration)
     , transportBar(transport, sequencer, params, sessionDialog, sessionStore, odyssey)
     , positionBar(sequencer)
@@ -254,8 +255,8 @@ bool App::init()
         if (!openScreen(strip, roles.strip, "strip"))
             std::fprintf(stderr, "strip screen: could not open display %d\n", roles.strip);
     } else if (const char* page = std::getenv("TWONK_STRIP"); page && !options.fullscreen) {
-        // without the panel: a window of its size, on page 0-3 (a screenshot saves it too)
-        if (openScreen(strip, 0, "strip", {480, 1920})) strip.page = std::clamp(std::atoi(page), 0, 3);
+        // without the panel: a window of its size, on page 0-4 (a screenshot saves it too)
+        if (openScreen(strip, 0, "strip", {480, 1920})) strip.page = std::clamp(std::atoi(page), 0, 4);
     }
 
     noteSources.setTempo = [this](double bpm) {   // a Schaltwerk's TEMPO, or a pattern's own
@@ -827,13 +828,13 @@ void App::drawStrip()
     const ImVec2 size = beginScreen(strip);
     const float pad = Theme::px(6.0f), gap = Theme::px(4.0f), tabH = Theme::px(30.0f);
     const int page = strip.page;
-    // the MIXER and the XY PAD are in the glitch look, the tabs over them too
+    // the MIXER, the XY PAD and the GAME are in the glitch look, the tabs over them too
     std::optional<Theme::PaletteScope> glitchLook;
-    if (page == 0 || page == 3) {
+    if (page == 0 || page == 3 || page == 4) {
         ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(0.0f, 0.0f), size, widgets::glitch::plate);
         glitchLook.emplace(widgets::glitch::inkColour(), widgets::glitch::plateColour());
     }
-    drawScreenTabs(strip, {"MIXER", "DRUMS", "ROUTES", "XY PAD"});
+    drawScreenTabs(strip, {"MIXER", "DRUMS", "ROUTES", "XY PAD", "GAME"});
     if (strip.page != page) prefs.set(Prefs::stripPage, std::to_string(strip.page));
     // at the right end: the panel's light, and the picture the other way up (the touch goes with it)
     float x = size.x - pad - Theme::px(80.0f);
@@ -856,6 +857,7 @@ void App::drawStrip()
     case 1: stripDrums.draw(body, bodySize); break;
     case 2: stripRoutes.draw(body, bodySize); break;
     case 3: stripPad.draw(body, bodySize); break;
+    case 4: stripGame.draw(body, bodySize); break;
     default: stripMixer.draw(body, bodySize); break;
     }
     endScreen(strip);
@@ -1831,6 +1833,10 @@ bool App::mixerStripShown(int track)
         const Parameter* on = params.find("drone." + std::to_string(track - ChannelMixer::droneTrack(0) + 1) + ".on");
         return on && on->boolValue();
     }
+    if (ChannelMixer::isGameTrack(track)) {   // the GAME once it has been played
+        const Parameter* on = params.find("game.1.on");
+        return on && on->boolValue();
+    }
     if (ChannelMixer::isInputTrack(track)) {   // an input channel starting a strip, as the links have it
         bool stereo = false;
         return engine.inputStrip(ChannelMixer::inputOf(track), stereo);
@@ -2406,6 +2412,23 @@ void App::registerMixerParameters(int tracks)
         params.add(p + ".pan", "Pan", ParamKind::real, -1, 1, 0.02f, 0, ParamRole::chipMix, s);
         params.add(p + ".mute", "Mute", ParamKind::boolean, 0, 1, 1, 0, ParamRole::chipMix, s);
         params.add(p + ".solo", "Solo", ParamKind::boolean, 0, 1, 1, 0, ParamRole::chipMix, s);
+    }
+    {   // the strip's GAME: a strip once it is played, and its sounds' controls (the CHIP page's GAME SFX)
+        const int t = ChannelMixer::gameTrack();
+        mixerTracks.push_back(t);
+        const std::string p = mixerTrackOwner(t);
+        params.add(p + ".on", "Played", ParamKind::boolean, 0, 1, 1, 0, ParamRole::droneMix, 200);
+        params.add(p + ".level", "Level", ParamKind::real, -60, 6, 0.5f, 0, ParamRole::droneMix, 200);
+        params.add(p + ".pan", "Pan", ParamKind::real, -1, 1, 0.02f, 0, ParamRole::droneMix, 200);
+        params.add(p + ".mute", "Mute", ParamKind::boolean, 0, 1, 1, 0, ParamRole::droneMix, 200);
+        params.add(p + ".solo", "Solo", ParamKind::boolean, 0, 1, 1, 0, ParamRole::droneMix, 200);
+        for (int s = 0; s < arcade::soundCount; ++s) {
+            const auto sound = static_cast<arcade::Sound>(s);
+            for (int c = 0; c < arcade::controlCount; ++c)
+                params.add(std::string("sfx.") + arcade::soundKey(sound) + "." + arcade::controlKey(c),
+                           std::string(arcade::soundName(sound)) + " " + arcade::controlName(c), ParamKind::real, 0, 1, 0.005f,
+                           arcade::defaults(sound)[static_cast<std::size_t>(c)], ParamRole::none, s * arcade::controlCount + c);
+        }
     }
     for (int g = 0; g < ChannelMixer::groupTracks; ++g) {   // the groups: a strip each, FOLD hiding their tracks' strips
         const int t = ChannelMixer::groupTrack(g);
@@ -3217,7 +3240,7 @@ void App::applyPrefs()
     SequencerView::pickerPrefs = &prefs;
     useFont(prefs.get(Prefs::font));
     if (strip.window) {
-        strip.page = std::clamp(std::atoi(prefs.get(Prefs::stripPage, "0").c_str()), 0, 3);
+        strip.page = std::clamp(std::atoi(prefs.get(Prefs::stripPage, "0").c_str()), 0, 4);
         if ((prefs.get(Prefs::stripTurn) == "270") != (strip.turn.degrees >= 180)) strip.turn.degrees = (strip.turn.degrees + 180) % 360;
         if (stripLight.open())
             if (const std::string light = prefs.get(Prefs::stripLight); !light.empty()) {

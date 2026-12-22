@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ArcadeSynth.hpp"
 #include "ExternalLoop.hpp"
 #include "Looper.hpp"
 #include "Drone.hpp"
@@ -183,6 +184,8 @@ public:
     Additive& partials();   ///< the DRONE page's additive synth (mixer track ChannelMixer::partialsTrack)
     /// @brief The CHIP page's slots.
     ChipRack& chips();
+    /// @brief The strip's GAME: its sound effects (mixer track ChannelMixer::gameTrack).
+    arcade::Synth& sfx();
     /// @brief A send bus's level.
     LevelMeter::Reading busLevels(int bus) const;
     /// @brief An insert slot's effect type (see ChannelMixer::trackSlot, fx::Type). Safe from any thread.

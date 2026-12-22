@@ -260,6 +260,10 @@ add_executable(twonk
     src/ChipView.cpp
     src/ChipEditors.cpp
     src/ChipEsqEditor.cpp
+    src/ChipGameSfx.cpp
+    src/ArcadeSynth.cpp
+    src/ArcadeGame.cpp
+    src/ArcadeView.cpp
     src/CtrlrView.cpp
     src/StallWatch.cpp
     src/LoopFiles.cpp

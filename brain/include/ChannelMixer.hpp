@@ -11,6 +11,8 @@
 ///        for a 303's (whose LEVEL, PAN and MUTE are its fader, pan and cut).
 inline std::string mixerTrackOwner(int track)
 {
+    if (track >= Sequencer::poolSize + 4 + 8 + 8 + 16 + 2 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 16 + 8)   // the strip's GAME, after the groups
+        return "game." + std::to_string(track - Sequencer::poolSize - 70 + 1);
     if (track >= Sequencer::poolSize + 4 + 8 + 8 + 16 + 2 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 16)   // the groups, after the twonk mixer's channels
         return "group." + std::to_string(track - Sequencer::poolSize - 62 + 1);
     if (track >= Sequencer::poolSize + 4 + 8 + 8 + 16 + 2 + 2 + 1 + 1 + 1 + 1 + 1 + 1)   // the twonk mixer's channels, after the SLICER
@@ -70,7 +72,8 @@ public:
     /// @brief The groups, after the mixer's channels: a strip of their own each, that the tracks
     ///        put in it are summed into (after their faders) in place of going to their output.
     static constexpr int groupTracks = 8;
-    static constexpr int trackCount = Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks + proOneTracks + mc202Tracks + partialsTracks + waspTracks + pifTracks + slicerTracks + mxrTracks + groupTracks;  ///< The pool, the 303s, the racks, the chips, the inputs, the drones, the Pro-Ones, the MC-202, PARTIALS, the Wasp, the PIF, the Laika, the mixer's channels, the groups.
+    static constexpr int gameTracks = 1;   ///< The strip's GAME, its sound effects: the very last track.
+    static constexpr int trackCount = Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks + proOneTracks + mc202Tracks + partialsTracks + waspTracks + pifTracks + slicerTracks + mxrTracks + groupTracks + gameTracks;  ///< The pool, the 303s, the racks, the chips, the inputs, the drones, the Pro-Ones, the MC-202, PARTIALS, the Wasp, the PIF, the Laika, the mixer's channels, the groups, the GAME.
     static constexpr int waspTrack() { return Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks + proOneTracks + mc202Tracks + partialsTracks; }
     static constexpr bool isWaspTrack(int track) { return track == waspTrack(); }
     static constexpr int pifTrack() { return waspTrack() + waspTracks; }
@@ -99,6 +102,9 @@ public:
     /// @brief The mixer track of group @p group (0-based).
     static constexpr int groupTrack(int group) { return mxrTrack(0) + mxrTracks + group; }
     static constexpr bool isGroupTrack(int track) { return track >= groupTrack(0) && track < groupTrack(0) + groupTracks; }
+    /// @brief The mixer track of the strip's GAME.
+    static constexpr int gameTrack() { return groupTrack(0) + groupTracks; }
+    static constexpr bool isGameTrack(int track) { return track == gameTrack(); }
     /// @brief The mixer track of the input strip starting on channel @p channel (0-based; from
     ///        @ref inputTracks up the twonk mixer's).
     static constexpr int inputTrack(int channel)
