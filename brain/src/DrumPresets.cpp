@@ -108,6 +108,25 @@ DrumPreset bell(const char* name, const char* shortName, float bite, float decay
     return preset;
 }
 
+/// @brief A MESH preset: every one of its controls, in MeshDrum's order and each in its own unit
+///        (Hz, seconds, an option's number, semitones), filed under @p group.
+DrumPreset meshDrum(const char* name, const char* shortName, std::uint32_t color, std::initializer_list<float> values,
+                    const char* group = "PHYSICAL")
+{
+    std::vector<Setting> settings;
+    int p = S::pmFirst;
+    for (const float v : values) settings.emplace_back(p++, v);
+    DrumPreset preset = make(name, shortName, color, {});
+    for (const Setting& setting : settings) {
+        const S::ParamInfo& info = S::info(setting.first);
+        preset.values[static_cast<std::size_t>(setting.first)] =
+            info.kind == ParamKind::real ? S::valueFor(setting.first, setting.second) : setting.second;
+    }
+    preset.values[static_cast<std::size_t>(S::model)] = static_cast<float>(S::modelMesh);
+    preset.group = group;
+    return preset;
+}
+
 /// @brief GEONKICK control @p c (cells/geonkick's number) as a row.
 constexpr int gk(int c) { return S::gkFirst + c; }
 
@@ -168,6 +187,25 @@ const std::vector<DrumPreset>& table()
         bell("AGOGO TICK", "AT", 0.70f, 0.08f, 0.70f, 0.20f, 0.70f, 12.0f, "TUNED"),
         bell("COWBASS", "CB", 0.25f, 1.00f, 0.15f, 0.70f, 0.74f, -24.0f, "TUNED"),
         bell("PARKING LOT CLANG", "PL", 0.95f, 0.60f, 0.80f, 1.00f, 0.90f, -2.0f, "TUNED"),
+        // MESH: ours. EXCITER HARD POSITION PRESSURE ATTACK | BODY FREQ DECAY DAMP SPREAD BEND |
+        // MESH SIZE M DECAY M TONE NONLIN | TO MESH TO BODY | DRIVE LEVEL TUNE
+        meshDrum("KICK DRUM", "KD", 0xE8782Au, {1, 0.7f, 0.1f, 0.5f, 0.05f, 1, 52, 0.45f, 0.6f, 0.5f, 0.45f, 0.05f, 0.9f, 0.3f, 2000, 0, 0.1f, 0, 0.25f, 0.85f, 0}),
+        meshDrum("FLOOR TOM", "FT", 0xE8902Au, {0, 0.5f, 0.3f, 0.5f, 0.05f, 1, 82, 0.9f, 0.5f, 0.5f, 0.3f, 0.15f, 0.8f, 0.5f, 3000, 0, 0.2f, 0, 0.1f, 0.8f, 0}),
+        meshDrum("RACK TOM", "RT", 0xE8A82Au, {0, 0.55f, 0.3f, 0.5f, 0.05f, 1, 140, 0.6f, 0.5f, 0.5f, 0.25f, 0.15f, 0.6f, 0.4f, 4000, 0, 0.2f, 0, 0.1f, 0.8f, 0}),
+        meshDrum("TIMPANI", "TI", 0xC8862Au, {1, 0.4f, 0.25f, 0.5f, 0.05f, 1, 98, 3.0f, 0.35f, 0.5f, 0.1f, 0.2f, 0.9f, 1.5f, 2500, 0, 0.2f, 0.05f, 0, 0.8f, 0}),
+        meshDrum("CONGA", "CG", 0xB8682Au, {2, 0.6f, 0.5f, 0.5f, 0.05f, 0, 210, 0.35f, 0.6f, 0.5f, 0.15f, 0.1f, 0.4f, 0.2f, 5000, 0, 0.1f, 0, 0.05f, 0.9f, 0}),
+        meshDrum("TALKING HAND", "TH", 0xB8502Au, {2, 0.7f, 0.6f, 0.5f, 0.05f, 1, 330, 1.2f, 0.3f, 0.45f, 0.6f, 0.1f, 0.3f, 0.3f, 6000, 0, 0.1f, 0, 0.05f, 0.9f, 0}),
+        meshDrum("SNARE", "SN", 0xD8D8D8u, {0, 0.85f, 0.4f, 0.5f, 0.05f, 0, 200, 0.25f, 0.7f, 0.55f, 0.1f, 0.55f, 0.25f, 0.35f, 12000, 0.4f, 0.6f, 0.1f, 0.2f, 0.8f, 0}),
+        meshDrum("BRUSH SNARE", "BS", 0xB8B8C8u, {3, 0.6f, 0.7f, 0.5f, 0.01f, 0, 190, 0.35f, 0.7f, 0.55f, 0, 0.6f, 0.3f, 0.4f, 9000, 0.3f, 0.5f, 0.1f, 0.1f, 0.8f, 0}),
+        meshDrum("MARIMBA", "MR", 0xA0602Au, {1, 0.55f, 0.4f, 0.5f, 0.05f, 3, 262, 1.2f, 0.6f, 0.5f, 0, 0, 0.45f, 0.6f, 6000, 0, 0, 0, 0, 0.8f, 0}),
+        meshDrum("GLOCKENSPIEL", "GL", 0xC0C8E0u, {0, 0.8f, 0.3f, 0.5f, 0.05f, 2, 784, 2.5f, 0.4f, 0.5f, 0, 0, 0.45f, 0.6f, 6000, 0, 0, 0, 0, 0.75f, 0}),
+        meshDrum("STEEL TONGUE", "ST", 0x90A8C0u, {1, 0.6f, 0.4f, 0.5f, 0.05f, 2, 392, 3.0f, 0.5f, 0.45f, 0, 0, 0.45f, 0.6f, 6000, 0, 0, 0, 0, 0.8f, 0}),
+        meshDrum("WOOD BLOCK", "WB", 0xC09050u, {0, 0.9f, 0.4f, 0.5f, 0.05f, 7, 900, 0.12f, 0.8f, 0.5f, 0, 0, 0.45f, 0.6f, 6000, 0, 0, 0, 0, 0.85f, 0}),
+        meshDrum("CHURCH BELL", "CB", 0xD0A040u, {0, 0.7f, 0.5f, 0.5f, 0.05f, 5, 220, 6.0f, 0.3f, 0.5f, 0, 0.1f, 0.2f, 2.0f, 8000, 0.2f, 0.1f, 0, 0, 0.8f, 0}),
+        meshDrum("SINGING BOWL", "SB", 0xD0B060u, {4, 0.5f, 0.5f, 0.6f, 0.4f, 6, 330, 8.0f, 0.2f, 0.5f, 0, 0, 0.45f, 0.6f, 6000, 0, 0, 0, 0, 0.8f, 0}),
+        meshDrum("GONG", "GO", 0xB09030u, {1, 0.45f, 0.5f, 0.5f, 0.05f, 4, 70, 5.0f, 0.3f, 0.5f, 0.05f, 0.6f, 1.0f, 5.0f, 4000, 0.7f, 0.5f, 0.2f, 0.15f, 0.8f, 0}),
+        meshDrum("CYMBAL", "CY", 0xE0D070u, {0, 0.9f, 0.7f, 0.5f, 0.05f, 4, 420, 2.5f, 0.3f, 0.6f, 0, 0.85f, 0.05f, 2.5f, 15000, 0.85f, 0.7f, 0.3f, 0.1f, 0.75f, 0}),
+        meshDrum("BOWED PLATE", "BP", 0x9070C0u, {4, 0.5f, 0.5f, 0.5f, 0.3f, 4, 180, 6.0f, 0.3f, 0.5f, 0, 0.4f, 0.5f, 4.0f, 9000, 0.4f, 0.5f, 0.1f, 0, 0.8f, 0}),
     };
     return presets;
 }

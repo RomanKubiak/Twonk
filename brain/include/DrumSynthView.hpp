@@ -116,6 +116,12 @@ private:
     /// @brief WEIRD's envelopes over time in @p p0 .. @p p1: @p which 0 the oscillator's level and
     ///        pitch sweep, 1 the noise's level; both on the time scale of the longer.
     void drawWeirdGraph(int index, int which, ImVec2 p0, ImVec2 p1);
+    /// @brief MESH's panel (DrumModelPanels.cpp): the exciter, the body with its modes, the mesh,
+    ///        their coupling, the output.
+    void drawMeshPanel(int index, ImVec2 pos, ImVec2 size);
+    /// @brief MESH's pictures in @p p0 .. @p p1: @p which 0 the body's modes over frequency, 1 the
+    ///        mesh with where it is struck and heard.
+    void drawMeshGraph(int index, int which, ImVec2 p0, ImVec2 p1);
     /// @brief WEIRD's RAND: every control but LEVEL anywhere over its range.
     void randomizeWeird(int index);
     /// @brief A row of sections across @p pos .. @p size, each as wide as what it holds.

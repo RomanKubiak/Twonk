@@ -11,6 +11,7 @@
 #include "Theme.hpp"
 #include "Widgets.hpp"
 #include "Widgets/Knob.hpp"
+#include "cell/MeshBodies.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -36,6 +37,7 @@ constexpr int gkOsc(int osc, int k) { return gk(28 + osc * 16 + k); }
 
 // WEIRDDRUMS, by its place in cells/weirddrums' order (WeirdDrums::Control)
 constexpr int wd(int c) { return S::wdFirst + c; }
+constexpr int pm(int c) { return S::pmFirst + c; }
 
 template <std::size_t n>
 constexpr int countOf(const int (&)[n]) { return static_cast<int>(n); }
@@ -118,7 +120,8 @@ void DrumSynthView::sectionRow(int index, const Section* sections, int count, Im
         if (s.buttonCount > 0) kx = buttonGrid(index, s.buttons, s.buttonCount, s.columns, std::min(Theme::px(s.buttonW), in.z - in.x), in) + gap;
         if (s.graph >= 0) {
             const float gw = std::min(unit * s.graphW * graphShare / 100.0f, in.z - kx);
-            drawWeirdGraph(index, s.graph, ImVec2(kx, in.y), ImVec2(kx + gw - gap, in.w));
+            if (s.graph >= 10) drawMeshGraph(index, s.graph - 10, ImVec2(kx, in.y), ImVec2(kx + gw - gap, in.w));
+            else drawWeirdGraph(index, s.graph, ImVec2(kx, in.y), ImVec2(kx + gw - gap, in.w));
             kx += gw;
         }
         knobRow(index, s.knobs, s.knobCount, kx, in.z, in.y, in.w, true);
@@ -330,4 +333,104 @@ void DrumSynthView::randomizeWeird(int index)
         if (options > 0) target.set(static_cast<float>(std::min(options - 1, static_cast<int>(unit(rng) * static_cast<float>(options)))));
         else target.setNormalized(unit(rng));
     }
+}
+
+void DrumSynthView::drawMeshPanel(int index, ImVec2 pos, ImVec2 size)
+{
+    // MESH: what strikes it and the body it strikes, above; the mesh, how the two feed each
+    // other, and the output, below. Each section in its own colour.
+    const float gap = gapPx();
+    const float rowH = (size.y - gap) * 0.5f;
+    static const int exciterButton[] = {pm(0)};
+    static const int exciter[] = {pm(1), pm(2), pm(3), pm(4)};
+    static const int bodyButton[] = {pm(5)};
+    static const int body[] = {pm(6), pm(7), pm(8), pm(9), pm(10)};
+    static const int meshKnobs[] = {pm(11), pm(12), pm(13), pm(14), pm(15)};
+    static const int couple[] = {pm(16), pm(17)};
+    static const int out[] = {pm(18), pm(19), pm(20)};
+    const ImU32 exciterColour = IM_COL32(236, 120, 64, 255), bodyColour = IM_COL32(222, 178, 64, 255);
+    const ImU32 meshColour = IM_COL32(72, 180, 220, 255), coupleColour = IM_COL32(160, 112, 224, 255);
+    const Section top[] = {
+        {"EXCITER", exciterColour, exciterButton, 1, 1, 100.0f, exciter, countOf(exciter)},
+        {"BODY", bodyColour, bodyButton, 1, 1, 110.0f, body, countOf(body), 10, 260.0f},
+    };
+    const Section bottom[] = {
+        {"MESH", meshColour, nullptr, 0, 1, 0.0f, meshKnobs, countOf(meshKnobs), 11, 150.0f},
+        {"COUPLING", coupleColour, nullptr, 0, 1, 0.0f, couple, countOf(couple)},
+        {"OUTPUT", kickColour, nullptr, 0, 1, 0.0f, out, countOf(out)},
+    };
+    ImGui::PushID("mesh");
+    sectionRow(index, top, 2, pos, ImVec2(size.x, rowH));
+    ImGui::PushID("b");
+    sectionRow(index, bottom, 3, ImVec2(pos.x, pos.y + rowH + gap), ImVec2(size.x, rowH));
+    ImGui::PopID();
+    ImGui::PopID();
+}
+
+void DrumSynthView::drawMeshGraph(int index, int which, ImVec2 p0, ImVec2 p1)
+{
+    const auto physical = [&](int c) { return S::physical(pm(c), sound(index, pm(c)).value()); };
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    dl->AddRectFilled(p0, p1, IM_COL32(0, 0, 0, 70), Theme::px(5.0f));
+    const float inset = Theme::px(8.0f);
+    const ImVec2 g0(p0.x + inset, p0.y + inset + Theme::px(14.0f)), g1(p1.x - inset, p1.y - inset);
+    char text[64];
+    if (which == 0) {
+        // the modes: a line each at its frequency (20 Hz .. 20 kHz, log), as tall as a strike
+        // there sounds it, as bright as it rings long
+        const int bodyNow = std::clamp(static_cast<int>(std::lround(sound(index, pm(5)).value())), 0, mesh::bodyCount - 1);
+        const double f0 = std::max(10.0f, physical(6)) * std::exp2(sound(index, pm(20)).value() / 12.0);
+        const double decay = std::max(0.004f, physical(7));
+        const double damping = 1.6 * std::clamp(sound(index, pm(8)).value(), 0.0f, 1.0f);
+        const double stretch = 0.8 + 0.4 * std::clamp(sound(index, pm(9)).value(), 0.0f, 1.0f);
+        const double where = std::clamp(sound(index, pm(2)).value(), 0.0f, 1.0f);
+        const auto xOf = [&](double f) { return g0.x + (g1.x - g0.x) * static_cast<float>(std::log(f / 20.0) / std::log(1000.0)); };
+        for (double f : {100.0, 1000.0, 10000.0}) dl->AddLine(ImVec2(xOf(f), g0.y), ImVec2(xOf(f), g1.y), IM_COL32(255, 255, 255, 30), 1.0f);
+        dl->AddLine(ImVec2(g0.x, g1.y), ImVec2(g1.x, g1.y), IM_COL32(255, 255, 255, 60), 1.0f);
+        const ImU32 colour = Theme::accent(1.0f);
+        for (int k = 0; k < mesh::modeCount; ++k) {
+            const double ratio = std::pow(mesh::ratio(bodyNow, k), stretch);
+            const double f = f0 * ratio;
+            if (f < 20.0 || f > 20000.0) continue;
+            const double t60 = std::max(0.004, decay * std::pow(ratio, -damping));
+            const float bright = static_cast<float>(std::clamp(0.3 + 0.7 * std::log10(1.0 + 9.0 * std::min(1.0, t60 / 2.0)), 0.3, 1.0));
+            const float h = static_cast<float>(mesh::weight(k, where)) * (g1.y - g0.y);
+            const float x = xOf(f);
+            dl->AddLine(ImVec2(x, g1.y), ImVec2(x, g1.y - h), withAlpha(colour, bright), Theme::px(k == 0 ? 3.0f : 2.0f));
+            dl->AddCircleFilled(ImVec2(x, g1.y - h), Theme::px(2.5f), withAlpha(colour, bright));
+        }
+        std::snprintf(text, sizeof text, "%s  %.0f Hz", mesh::bodyNames[bodyNow], f0);
+        widgets::text(ImVec2(p0.x + inset, p0.y + Theme::px(4.0f)), text, Theme::px(13.0f), IM_COL32(255, 255, 255, 170));
+        return;
+    }
+    // the mesh: its junctions, where the stick lands (the POSITION along the middle row), the two
+    // places it is heard (L, R); the rim as thick as it is bent; a ripple out from the strike
+    constexpr int side = 8;
+    const float cell = std::min((g1.x - g0.x), (g1.y - g0.y)) / side;
+    const ImVec2 o(g0.x + ((g1.x - g0.x) - cell * side) * 0.5f, g0.y + ((g1.y - g0.y) - cell * side) * 0.5f);
+    const float nonlin = std::clamp(sound(index, pm(15)).value(), 0.0f, 1.0f);
+    const float mix = std::clamp(sound(index, pm(11)).value(), 0.0f, 1.0f);
+    const ImU32 colour = Theme::accent(1.0f);
+    dl->AddRect(o, ImVec2(o.x + cell * side, o.y + cell * side), withAlpha(colour, 0.35f + 0.65f * nonlin), Theme::px(4.0f),
+                Theme::px(1.0f + 4.0f * nonlin));
+    const int strikeCol = 3 - static_cast<int>(std::lround(std::clamp(sound(index, pm(2)).value(), 0.0f, 1.0f) * 3.0f));
+    const float t = static_cast<float>(ImGui::GetTime());
+    for (int row = 0; row < side; ++row)
+        for (int col = 0; col < side; ++col) {
+            const ImVec2 c(o.x + cell * (static_cast<float>(col) + 0.5f), o.y + cell * (static_cast<float>(row) + 0.5f));
+            const float d = std::hypot(static_cast<float>(col - strikeCol), static_cast<float>(row - 3));
+            const float ripple = 0.5f + 0.5f * std::sin(6.0f * t - 1.6f * d);
+            dl->AddCircleFilled(c, Theme::px(2.5f) + cell * 0.12f * ripple * mix, withAlpha(colour, 0.6f + 0.4f * mix * ripple), 12);
+        }
+    const auto mark = [&](int row, int col, const char* label, ImU32 c) {
+        const ImVec2 at(o.x + cell * (static_cast<float>(col) + 0.5f), o.y + cell * (static_cast<float>(row) + 0.5f));
+        dl->AddCircle(at, cell * 0.38f, c, 16, Theme::px(2.0f));
+        widgets::text(ImVec2(at.x + cell * 0.3f, at.y - cell * 0.6f), label, Theme::px(11.0f), c);
+    };
+    mark(3, strikeCol, "HIT", IM_COL32(255, 200, 80, 255));
+    mark(2, 5, "L", IM_COL32(255, 255, 255, 200));
+    mark(5, 2, "R", IM_COL32(255, 255, 255, 200));
+    const int segment = 1 + static_cast<int>(std::lround(std::clamp(sound(index, pm(12)).value(), 0.0f, 1.0f) * 15.0f));
+    std::snprintf(text, sizeof text, "8 x 8, %d SAMPLES A SEGMENT", segment);
+    widgets::text(ImVec2(p0.x + inset, p0.y + Theme::px(4.0f)), text, Theme::px(13.0f), IM_COL32(255, 255, 255, 170));
 }

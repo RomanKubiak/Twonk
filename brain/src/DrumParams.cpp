@@ -24,7 +24,7 @@ using Info = DrumSynth::ParamInfo;
 using Curve = DrumSynth::Curve;
 using Display = RackDrum::Display;
 
-const std::vector<std::string> models{"ATTACK", "BLAST", "GEONKICK", "WEIRD", "BELL"};
+const std::vector<std::string> models{"ATTACK", "BLAST", "GEONKICK", "WEIRD", "BELL", "MESH"};
 const std::vector<std::string> blastInstruments{"BD", "SD", "TOM", "HAT", "CYM"};
 const std::vector<std::string> oplWaves{"SINE", "HALF", "ABS", "QUART", "ALT", "CAMEL", "SQR", "LSAW"};
 /// The OPL MULT register's sixteen values, the repeats included: the chip has them.
@@ -52,6 +52,9 @@ const std::vector<std::string> gkDistortions{"HARD", "TANH", "ATAN", "EXP", "POL
 const std::vector<std::string> gkPlayback{"FULL", "NOTE OFF", "CUT"};
 const std::vector<std::string> wdWaves{"SINE", "SAW", "SQR"};
 const std::vector<std::string> wdFilters{"LP", "BP", "HP"};
+// MESH's (cells/meshdrum, cell/MeshBodies.hpp)
+const std::vector<std::string> pmExciters{"STICK", "MALLET", "HAND", "BRUSH", "BOW"};
+const std::vector<std::string> pmBodies{"MEMBRANE", "TOM", "BAR", "MARIMBA", "PLATE", "BELL", "BOWL", "BLOCK"};
 
 Info plainReal(const char* id, const char* label, float def)
 {
@@ -314,6 +317,28 @@ const std::vector<Info>& paramTable()
     table.push_back(plainReal("nb.drive", "DRIVE", 0.38f));
     table.push_back(plainReal("nb.gain", "GAIN", 0.76f));
     table.push_back(Info{"nb.tune", "TUNE", ParamKind::integer, -24.0f, 24.0f, 0.0f, Curve::plain, 0.0f, 0.0f, {}});
+    // MESH: a tom struck with a stick, a little of the mesh under it (MeshDrum::defaults)
+    table.push_back(choice("pm.exciter", "EXCITER", pmExciters));
+    table.push_back(plainReal("pm.hard", "HARD", 0.55f));
+    table.push_back(plainReal("pm.pos", "POSITION", 0.3f));
+    table.push_back(plainReal("pm.pressure", "PRESSURE", 0.5f));
+    table.push_back(secs("pm.attack", "ATTACK", 0.05f, 1.0f));
+    table.push_back(choice("pm.body", "BODY", pmBodies, 1.0f));
+    table.push_back(hz("pm.freq", "FREQ", 110.0f, 20.0f, 2000.0f));
+    table.push_back(secs("pm.decay", "DECAY", 0.7f, 8.0f));
+    table.push_back(plainReal("pm.damp", "DAMP", 0.45f));
+    table.push_back(plainReal("pm.spread", "SPREAD", 0.5f));
+    table.push_back(plainReal("pm.bend", "BEND", 0.15f));
+    table.push_back(plainReal("pm.mesh", "MESH", 0.25f));
+    table.push_back(plainReal("pm.size", "SIZE", 0.45f));
+    table.push_back(secs("pm.mdecay", "M DECAY", 0.6f, 6.0f));
+    table.push_back(hz("pm.tone", "M TONE", 6000.0f, 200.0f, 18000.0f));
+    table.push_back(plainReal("pm.nonlin", "NONLIN", 0.0f));
+    table.push_back(plainReal("pm.tomesh", "TO MESH", 0.15f));
+    table.push_back(plainReal("pm.tobody", "TO BODY", 0.0f));
+    table.push_back(plainReal("pm.drive", "DRIVE", 0.1f));
+    table.push_back(plainReal("pm.level", "LEVEL", 0.8f));
+    table.push_back(Info{"pm.tune", "TUNE", ParamKind::integer, -24.0f, 24.0f, 0.0f, Curve::plain, 0.0f, 0.0f, {}});
     if (static_cast<int>(table.size()) != DrumSynth::paramCount) {   // a row missing or extra: every index after it is wrong
         std::fprintf(stderr, "DrumSynth: %zu parameter rows for %d parameters\n", table.size(), static_cast<int>(DrumSynth::paramCount));
         std::abort();
@@ -348,19 +373,19 @@ float physicalValue(const Info& info, float value)
 
 const char* DrumSynth::cellProgram(int model)
 {
-    static const char* const programs[modelCount] = {"rackattack", "blast", "geonkick", "weirddrums", "nijimonbell"};
+    static const char* const programs[modelCount] = {"rackattack", "blast", "geonkick", "weirddrums", "nijimonbell", "meshdrum"};
     return programs[std::clamp(model, 0, modelCount - 1)];
 }
 
 int DrumSynth::firstParam(int model)
 {
-    static const int first[modelCount] = {raO1Shape, bbInstrument, gkFirst, wdFirst, nbBite};
+    static const int first[modelCount] = {raO1Shape, bbInstrument, gkFirst, wdFirst, nbBite, pmFirst};
     return first[std::clamp(model, 0, modelCount - 1)];
 }
 
 int DrumSynth::controlCount(int model)
 {
-    static const int count[modelCount] = {raTranspose - raO1Shape + 1, bbWiggle - bbInstrument + 1, geonkickControls, weirdDrumsControls, bellControls};
+    static const int count[modelCount] = {raTranspose - raO1Shape + 1, bbWiggle - bbInstrument + 1, geonkickControls, weirdDrumsControls, bellControls, meshControls};
     return count[std::clamp(model, 0, modelCount - 1)];
 }
 

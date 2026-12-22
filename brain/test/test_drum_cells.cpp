@@ -177,9 +177,9 @@ int main()
         ck("blast", "sample for sample the core's own", worst < 1e-6f);
     }
     // --- GEONKICK, WEIRDDRUMS and BELL, at their defaults ---
-    for (int model : {DrumSynth::modelGeonkick, DrumSynth::modelWeirdDrums, DrumSynth::modelBell}) {
-        const char* who = model == DrumSynth::modelGeonkick ? "geonkick" : model == DrumSynth::modelBell ? "bell" : "weirddrums";
-        const int voice = model == DrumSynth::modelGeonkick ? 2 : model == DrumSynth::modelBell ? 4 : 3;
+    for (int model : {DrumSynth::modelGeonkick, DrumSynth::modelWeirdDrums, DrumSynth::modelBell, DrumSynth::modelMesh}) {
+        const char* who = model == DrumSynth::modelGeonkick ? "geonkick" : model == DrumSynth::modelBell ? "bell" : model == DrumSynth::modelMesh ? "mesh" : "weirddrums";
+        const int voice = model == DrumSynth::modelGeonkick ? 2 : model == DrumSynth::modelBell ? 4 : model == DrumSynth::modelMesh ? 5 : 3;
         for (int p = 0; p < DrumSynth::paramCount; ++p) d.setParam(voice, p, DrumSynth::info(p).def);
         d.setParam(voice, DrumSynth::model, static_cast<float>(model));
         d.setVoiceActive(voice, true);
@@ -286,6 +286,29 @@ int main()
             ++compared;
         }
         ck("bell", "its ten presets", compared == 10);
+        d.setVoiceActive(voice, false);
+    }
+    // --- MESH's presets: each sounds, finite, below full scale's +6 dB ---
+    {
+        const int voice = 5;
+        d.setParam(voice, DrumSynth::model, static_cast<float>(DrumSynth::modelMesh));
+        d.setVoiceActive(voice, true);
+        ck("mesh", "the cell comes up again", waitFor(d, voice, DrumSynth::modelMesh, true));
+        int heard = 0, good = 0;
+        for (int i = 0; i < DrumPresets::count(); ++i) {
+            const DrumPreset& p = DrumPresets::at(i);
+            if (static_cast<int>(p.values[DrumSynth::model] + 0.5f) != DrumSynth::modelMesh) continue;
+            load(d, voice, i);
+            std::vector<float> left, right;
+            play(d, voice, blocks, left, right);
+            const float after = peak(left, frames + hitFrame, left.size());
+            const bool ok = after > 0.02f && after < 2.0f && finite(left) && finite(right);   // the last may still ring before it
+            std::printf("           %s: peak %.3f%s\n", p.name.c_str(), static_cast<double>(after), ok ? "" : "  <- wrong");
+            ++heard;
+            if (ok) ++good;
+        }
+        ck("mesh", "its seventeen presets", heard == 17);
+        ck("mesh", "every one sounds, finite, in range", good == heard);
         d.setVoiceActive(voice, false);
     }
     return failures == 0 ? 0 : 1;

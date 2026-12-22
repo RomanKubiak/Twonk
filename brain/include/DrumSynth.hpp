@@ -36,6 +36,7 @@ public:
     static constexpr int geonkickControls = 172;   ///< GEONKICK's controls (cells/geonkick, Geonkick::controlCount)
     static constexpr int weirdDrumsControls = 16;  ///< WEIRDDRUMS' (cells/weirddrums, WeirdDrums::controlCount)
     static constexpr int bellControls = 6;         ///< BELL's (cells/nijimonbell, NijimonBell::controlCount)
+    static constexpr int meshControls = 21;        ///< MESH's (cells/meshdrum, MeshDrum::controlCount)
 
     /// @brief The sound parameters of a voice.
     enum Param : int {
@@ -74,6 +75,9 @@ public:
         nbDrive,
         nbGain,
         nbTune,
+        // MESH: the exciter, the body's modes, the mesh, their coupling, the output (MeshDrum's order)
+        pmFirst,
+        pmLast = pmFirst + meshControls - 1,
         paramCount,
     };
 
@@ -91,7 +95,7 @@ public:
     };
 
     /// @brief The models a voice can be made with (values of @ref model).
-    enum Model : int { modelAttack, modelBlast, modelGeonkick, modelWeirdDrums, modelBell, modelCount };
+    enum Model : int { modelAttack, modelBlast, modelGeonkick, modelWeirdDrums, modelBell, modelMesh, modelCount };
 
     /// @brief What a parameter is: enough to register it and to show it.
     struct ParamInfo {

@@ -443,6 +443,10 @@ target_include_directories(weirddrums PRIVATE ${CMAKE_SOURCE_DIR}/cells/weirddru
 twonk_cell(nijimonbell SOURCES cells/nijimonbell/main.cpp cells/nijimonbell/NijimonBell.cpp
            cells/nijimonbell/upstream/dsp/CowbellEngine.cpp cells/nijimonbell/upstream/dsp/CowbellVoice.cpp)
 target_include_directories(nijimonbell PRIVATE ${CMAKE_SOURCE_DIR}/cells/nijimonbell ${CMAKE_SOURCE_DIR}/cells/nijimonbell/upstream)
+# MESH: ours, a physically modelled percussion voice (modes and a waveguide mesh)
+twonk_cell(meshdrum SOURCES cells/meshdrum/main.cpp cells/meshdrum/MeshDrum.cpp)
+target_include_directories(meshdrum PRIVATE ${CMAKE_SOURCE_DIR}/cells/meshdrum)
+set_source_files_properties(cells/meshdrum/MeshDrum.cpp PROPERTIES COMPILE_OPTIONS "-O3")
 twonk_cell(grains SOURCES cells/grains/main.cpp cells/grains/Granulator.cpp)
 target_include_directories(grains PRIVATE ${CMAKE_SOURCE_DIR}/cells/grains)
 twonk_cell(tresonator SOURCES cells/tresonator/main.cpp cells/tresonator/Resonator.cpp LUA cells/tresonator/panel.lua)

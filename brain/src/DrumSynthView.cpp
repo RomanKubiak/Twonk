@@ -24,11 +24,13 @@ constexpr const char* blastPages[] = {"TRACK", "VOICE", "MOD", "FX"};
 constexpr const char* geonkickPages[] = {"TRACK", "MAIN", "OSC 1", "OSC 2", "OSC 3"};
 constexpr const char* weirdPages[] = {"TRACK", "SOUND"};
 constexpr const char* bellPages[] = {"TRACK", "BELL"};
+constexpr const char* meshPages[] = {"TRACK", "MESH"};
 constexpr int attackPageCount = sizeof attackPages / sizeof attackPages[0];
 constexpr int blastPageCount = sizeof blastPages / sizeof blastPages[0];
 constexpr int geonkickPageCount = sizeof geonkickPages / sizeof geonkickPages[0];
 constexpr int weirdPageCount = sizeof weirdPages / sizeof weirdPages[0];
 constexpr int bellPageCount = sizeof bellPages / sizeof bellPages[0];
+constexpr int meshPageCount = sizeof meshPages / sizeof meshPages[0];
 constexpr int maxPages = attackPageCount > blastPageCount ? attackPageCount : blastPageCount;
 
 // the ATTACK controls, by section, in the RackAttack's order
@@ -72,6 +74,7 @@ int DrumSynthView::pageCount(int index) const
     case S::modelGeonkick: return geonkickPageCount;
     case S::modelWeirdDrums: return weirdPageCount;
     case S::modelBell: return bellPageCount;
+    case S::modelMesh: return meshPageCount;
     default: return attackPageCount;
     }
 }
@@ -271,6 +274,7 @@ void DrumSynthView::drawProperties(int index, ImVec2 pos, ImVec2 size)
                                  : model(index) == S::modelGeonkick   ? geonkickPages
                                  : model(index) == S::modelWeirdDrums ? weirdPages
                                  : model(index) == S::modelBell       ? bellPages
+                                 : model(index) == S::modelMesh       ? meshPages
                                                                       : attackPages;
         if (widgets::button("drumpage", i == pages - 1 ? "GROOVE" : names[i], ImVec2(tabW, tabH), page == i))
             page = i;
@@ -295,6 +299,10 @@ void DrumSynthView::drawProperties(int index, ImVec2 pos, ImVec2 size)
     }
     if (model(index) == S::modelWeirdDrums && page > 0) {
         drawWeirdPanel(index, contentPos, contentSize);
+        return;
+    }
+    if (model(index) == S::modelMesh && page > 0) {
+        drawMeshPanel(index, contentPos, contentSize);
         return;
     }
     if (model(index) == S::modelBell && page > 0) {
@@ -478,6 +486,10 @@ void DrumSynthView::drawAll(int index, ImVec2 pos, ImVec2 size)
     }
     if (model(index) == S::modelWeirdDrums) {
         drawWeirdPanel(index, ImVec2(pos.x, top), ImVec2(size.x, pos.y + size.y - top));
+        return;
+    }
+    if (model(index) == S::modelMesh) {
+        drawMeshPanel(index, ImVec2(pos.x, top), ImVec2(size.x, pos.y + size.y - top));
         return;
     }
     if (model(index) == S::modelBell) {
