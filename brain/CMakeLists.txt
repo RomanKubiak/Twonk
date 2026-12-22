@@ -389,7 +389,7 @@ twonk_cell(alienator SOURCES cells/alienator/main.cpp cells/alienator/Alienator.
 target_include_directories(alienator PRIVATE ${CMAKE_SOURCE_DIR}/cells/alienator)
 twonk_cell(vacmod SOURCES cells/vacmod/main.cpp cells/vacmod/VacMod.cpp)
 target_include_directories(vacmod PRIVATE ${CMAKE_SOURCE_DIR}/cells/vacmod)
-twonk_cell(tube2k2m SOURCES cells/tube2k2m/main.cpp cells/tube2k2m/Tube2k2m.cpp)
+twonk_cell(tube2k2m SOURCES cells/tube2k2m/main.cpp cells/tube2k2m/Tube2k2m.cpp LUA cells/tube2k2m/panel.lua)
 target_include_directories(tube2k2m PRIVATE ${CMAKE_SOURCE_DIR}/cells/tube2k2m)
 twonk_cell(spring SOURCES cells/spring/main.cpp cells/spring/Spring.cpp PRESETS cells/spring/presets.txt)
 target_include_directories(spring PRIVATE ${CMAKE_SOURCE_DIR}/cells/spring)

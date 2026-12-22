@@ -90,7 +90,7 @@ int main()
         CHECK(sh && sh->error.empty() && sh->category == "filter" && sh->audioIn == 4 && sh->pairsIn == 2 && sh->params == 75 && sh->meters == 7);
         CHECK(catalog.find("bbd") && catalog.find("bbd")->category == "delay");
         const CellCatalog::Entry* tb = catalog.find("tube2k2m");
-        CHECK(tb && tb->error.empty() && tb->category == "compressor" && tb->audioIn == 4 && tb->pairsIn == 2 && tb->params == 11);
+        CHECK(tb && tb->error.empty() && tb->category == "compressor" && tb->audioIn == 4 && tb->pairsIn == 2 && tb->params == 12);
         const CellCatalog::Entry* vm = catalog.find("vacmod");
         CHECK(vm && vm->error.empty() && vm->category == "ring modulator" && (vm->midiIn & cell::midiNote) && vm->params == 14);
         const CellCatalog::Entry* al = catalog.find("alienator");

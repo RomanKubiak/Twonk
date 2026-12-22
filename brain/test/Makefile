@@ -101,9 +101,9 @@ vacmod_test: ../cells/vacmod/main.cpp ../cells/vacmod/VacMod.cpp ../cells/vacmod
 test_vacmod_cell: test_vacmod_cell.cpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp vacmod_test
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -I../cells/vacmod -o $@ test_vacmod_cell.cpp ../cells/vacmod/VacMod.cpp ../src/CellHost.cpp -lpthread
 
-# the 2K2M cell: no panel of its own either
-tube2k2m_test: ../cells/tube2k2m/main.cpp ../cells/tube2k2m/Tube2k2m.cpp ../cells/tube2k2m/Tube2k2m.hpp ../cells/runtime/Cell.cpp ../cells/runtime/Cell.hpp ../cells/runtime/Sections.S ../include/cell/Abi.hpp
-	$(CC) -c -o sections_tb.o ../cells/runtime/Sections.S
+# the 2K2M cell: its front in Lua
+tube2k2m_test: ../cells/tube2k2m/main.cpp ../cells/tube2k2m/Tube2k2m.cpp ../cells/tube2k2m/Tube2k2m.hpp ../cells/tube2k2m/panel.lua ../cells/runtime/Cell.cpp ../cells/runtime/Cell.hpp ../cells/runtime/Sections.S ../include/cell/Abi.hpp
+	$(CC) -c -o sections_tb.o -DCELL_UI_LUA='"$(abspath ../cells/tube2k2m/panel.lua)"' ../cells/runtime/Sections.S
 	$(PROGRAM) $(CXXFLAGS) -I../include -I../cells/runtime -I../cells/tube2k2m -o $@ ../cells/tube2k2m/main.cpp ../cells/tube2k2m/Tube2k2m.cpp ../cells/runtime/Cell.cpp sections_tb.o -lpthread
 
 test_2k2m_cell: test_2k2m_cell.cpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp tube2k2m_test
@@ -303,7 +303,7 @@ test_comb: test_comb.cpp ../cells/comb/upstream/CombFilterDSP.hpp ../src/CellHos
 # the panels: the sections read back, the made panel, the Lua's hooks and drawing
 CELLUI_SRC = ../src/CellUi.cpp ../libctrlr/src/ctrlr.cpp
 CELLUI_INC = -DCTRLR_STATIC -I../libctrlr/include -isystem $(CHIP_TP)/json -isystem $(CHIP_TP)/lua
-test_cellui: test_cellui.cpp $(CELLUI_SRC) ../include/CellUi.hpp ../libctrlr/include/ctrlr/ctrlr.hpp lua.a stardust_lpd_test alienator_test tresonator_test glitch_test openrig_test sher_test tuner_test resonator_test comb_test ps101_test metasonix_test
+test_cellui: test_cellui.cpp $(CELLUI_SRC) ../include/CellUi.hpp ../libctrlr/include/ctrlr/ctrlr.hpp lua.a stardust_lpd_test alienator_test tresonator_test glitch_test openrig_test sher_test tuner_test resonator_test comb_test ps101_test metasonix_test tube2k2m_test
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) $(CELLUI_INC) -I../cells/runtime -o $@ test_cellui.cpp $(CELLUI_SRC) ../cells/runtime/Cell.cpp lua.a -lpthread
 
 # the rack finds the cell where the app would: cells/stardust_lpd (TWONK_CELLS=./cells)

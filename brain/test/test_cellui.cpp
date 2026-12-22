@@ -681,6 +681,17 @@ int main(int, char** argv)
                  cell::addOption(d, "envfrom", "ENV FROM", "REAR", {"INPUT", "SIDECHAIN"}, 0, cell::radio);
                  for (const char* m : {"in", "out", "control", "lamp", "hertz", "env"}) cell::addMeter(d, m, cell::level);
              }},
+            {"./tube2k2m_test",
+             [](cell::Descriptor& d) {
+                 for (const char* k : {"input", "thresh", "attack", "release", "drive", "bias", "mix", "output"}) cell::addParam(d, k, k, "2K2M", 0, 1, 0.5f);
+                 cell::addOption(d, "sc.hpf", "SC HPF", "DETECTOR", {"90 Hz", "270 Hz"}, 0, cell::toggle);
+                 cell::addOption(d, "sidechain", "SIDECHAIN", "DETECTOR", {"INTERNAL", "EXTERNAL"}, 0, cell::toggle);
+                 cell::addOption(d, "screen", "SCREEN", "OUTPUT STAGE", {"CLEAN 75V", "CRUNCH 47V"}, 0, cell::toggle);
+                 cell::addOption(d, "stereo", "STEREO", "OUT", {"MONO", "LINKED", "DUAL"}, 1, cell::radio);
+                 cell::addMeter(d, "in", cell::level);
+                 cell::addMeter(d, "out", cell::level);
+                 cell::addMeter(d, "reduction", cell::gain);
+             }},
             {"./metasonix_test",
              [](cell::Descriptor& d) {
                  cell::addOption(d, "model", "MODEL", "METASONIX", {"TX-1", "TX-2", "TM-1", "TM-7"}, 0, cell::radio);

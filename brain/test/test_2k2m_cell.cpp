@@ -152,6 +152,42 @@ int main()
     CHECK(db(duckMeter) < -3.0f);            // and the meter shows it
     CHECK(db(m[2]) > db(duckMeter) + 3.0f);  // less once the sidechain is silent
 
+    // STEREO: a loud left, a quiet right. LINKED pulls the right down with the left; DUAL leaves it
+    // its own; MONO puts the one channel on both sides
+    set("sidechain", 0.0f);
+    const auto stereo = [&](float mode, float& gainRight, float& sideDiff) {
+        set("stereo", mode);
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        std::vector<float> l(frames), r(frames);
+        double in = 0.0, out = 0.0;
+        sideDiff = 0.0f;
+        for (unsigned int b = 0; b < 190; ++b) {
+            for (unsigned int i = 0; i < frames; ++i) {
+                const double t = (b * frames + i) / static_cast<double>(rate);
+                l[i] = static_cast<float>(1.5 * std::sin(2 * M_PI * 200.0 * t));
+                r[i] = static_cast<float>(0.02 * std::sin(2 * M_PI * 300.0 * t));
+                if (b >= 95) in += static_cast<double>(r[i]) * r[i];
+            }
+            CellHost::BlockOptions o;
+            o.deadlineNs = CellHost::nowNs() + 1000000000;
+            CHECK(host.process(0, l.data(), r.data(), frames, {}, o));
+            for (unsigned int i = 0; i < frames; ++i) {
+                if (b >= 95) out += static_cast<double>(r[i]) * r[i];
+                sideDiff = std::max(sideDiff, std::fabs(l[i] - r[i]));
+            }
+        }
+        gainRight = db(static_cast<float>(std::sqrt(out / in)));
+    };
+    float linkedRight = 0.0f, dualRight = 0.0f, monoRight = 0.0f, diff = 0.0f, monoDiff = 0.0f;
+    stereo(1.0f, linkedRight, diff);
+    stereo(2.0f, dualRight, diff);
+    stereo(0.0f, monoRight, monoDiff);
+    std::printf("2k2m cell: STEREO the quiet right's gain: LINKED %.1f dB, DUAL %.1f dB; MONO's sides differ by %g\n",
+                static_cast<double>(linkedRight), static_cast<double>(dualRight), static_cast<double>(monoDiff));
+    CHECK(dualRight > linkedRight + 3.0f);   // its own detector: not pulled down by the left
+    CHECK(monoDiff < 1e-6f);                 // one channel on both sides
+    set("stereo", 1.0f);
+
     if (failures == 0) std::printf("test_2k2m_cell: all passed\n");
     return failures == 0 ? 0 : 1;
 }
