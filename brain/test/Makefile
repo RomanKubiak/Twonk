@@ -14,7 +14,7 @@ TESTS = test_xypad test_clockin test_keyarp test_recorder test_keytrigger test_s
         test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive test_schaltwerk \
         test_2k2m test_spring test_hive test_alienator test_mididecode test_videofx test_cell test_cellui \
         test_cellrack test_alienator_cell test_vacmod_cell test_2k2m_cell test_spring_cell test_bbd \
-        test_inserts_cell test_screens test_synth_cell test_drop test_grains test_tresonator test_glitch test_openrig test_sher test_tuner test_resonator test_comb test_slicer test_ps101 test_filter
+        test_inserts_cell test_screens test_synth_cell test_drop test_grains test_tresonator test_glitch test_openrig test_sher test_tuner test_resonator test_comb test_slicer test_ps101 test_filter test_metasonix
 
 # As many at once as there are cores and free gigabytes: a compiler with the sanitizers takes up to one.
 ifndef JOBS
@@ -285,18 +285,26 @@ ps101_test: ../cells/ps101/main.cpp ../cells/ps101/panel.lua ../cells/ps101/pres
 	$(PROGRAM) $(CXXFLAGS) -O2 -I../include -I../cells/runtime -o $@ ../cells/ps101/main.cpp ../cells/runtime/Cell.cpp sections_ps.o -lpthread
 test_ps101: test_ps101.cpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp ps101_test
 	$(PROGRAM) $(CXXFLAGS) -O2 $(SAN) $(INC) -o $@ test_ps101.cpp ../src/CellHost.cpp -lpthread
+# METASONIX: the four units' netlists solved by ms::Net, -O3 as the build has them
+MS = ../cells/metasonix
+MS_SRC = $(MS)/main.cpp $(MS)/Net.cpp $(MS)/Boards.cpp
+metasonix_test: $(MS_SRC) $(MS)/Net.hpp $(MS)/Boards.hpp $(MS)/Tubes.hpp $(MS)/panel.lua $(MS)/presets.txt $(CELL_DEPS)
+	$(CC) -c -o sections_ms.o -DCELL_UI_LUA='"$(abspath $(MS)/panel.lua)"' -DCELL_PRESETS='"$(abspath $(MS)/presets.txt)"' ../cells/runtime/Sections.S
+	$(PROGRAM) $(CXXFLAGS) -O3 -I../include -I../cells/runtime -I$(MS) -o $@ $(MS_SRC) ../cells/runtime/Cell.cpp sections_ms.o -lpthread
+test_metasonix: test_metasonix.cpp $(MS)/Tubes.hpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp metasonix_test
+	$(PROGRAM) $(CXXFLAGS) -O2 $(SAN) $(INC) -I$(MS) -o $@ test_metasonix.cpp ../src/CellHost.cpp -lpthread
 test_comb: test_comb.cpp ../cells/comb/upstream/CombFilterDSP.hpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp comb_test
 	$(PROGRAM) $(CXXFLAGS) -O2 $(SAN) $(INC) -I../cells/comb/upstream -o $@ test_comb.cpp ../src/CellHost.cpp -lpthread
 
 # the panels: the sections read back, the made panel, the Lua's hooks and drawing
 CELLUI_SRC = ../src/CellUi.cpp ../libctrlr/src/ctrlr.cpp
 CELLUI_INC = -DCTRLR_STATIC -I../libctrlr/include -isystem $(CHIP_TP)/json -isystem $(CHIP_TP)/lua
-test_cellui: test_cellui.cpp $(CELLUI_SRC) ../include/CellUi.hpp ../libctrlr/include/ctrlr/ctrlr.hpp lua.a stardust_lpd_test alienator_test tresonator_test glitch_test openrig_test sher_test tuner_test resonator_test comb_test ps101_test
+test_cellui: test_cellui.cpp $(CELLUI_SRC) ../include/CellUi.hpp ../libctrlr/include/ctrlr/ctrlr.hpp lua.a stardust_lpd_test alienator_test tresonator_test glitch_test openrig_test sher_test tuner_test resonator_test comb_test ps101_test metasonix_test
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) $(CELLUI_INC) -I../cells/runtime -o $@ test_cellui.cpp $(CELLUI_SRC) ../cells/runtime/Cell.cpp lua.a -lpthread
 
 # the rack finds the cell where the app would: cells/stardust_lpd (TWONK_CELLS=./cells)
 CELLRACK_SRC = ../src/CellRack.cpp ../src/SynthCell.cpp $(SYNTH_UNITS) ../src/LoopCell.cpp ../src/ChannelMixer.cpp ../src/ExternalLoop.cpp ../src/LevelMeter.cpp ../src/CellCatalog.cpp ../src/CellHost.cpp ../src/Parameters.cpp ../src/Effects.cpp ../src/Equalizer.cpp ../src/Compressor.cpp $(CELLUI_SRC)
-test_insert_presets: test_insert_presets.cpp ../src/InsertPresets.cpp ../include/InsertPresets.hpp $(CELLRACK_SRC) resonator_test comb_test sher_test spring_test bbd_test ps101_test lua.a
+test_insert_presets: test_insert_presets.cpp ../src/InsertPresets.cpp ../include/InsertPresets.hpp $(CELLRACK_SRC) resonator_test comb_test sher_test spring_test bbd_test ps101_test metasonix_test lua.a
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) $(CELLUI_INC) -o $@ test_insert_presets.cpp ../src/InsertPresets.cpp $(CELLRACK_SRC) lua.a -lpthread
 
 test_cellrack: test_cellrack.cpp $(CELLRACK_SRC) ../include/CellMidi.hpp ../include/CellRack.hpp ../include/CellHost.hpp ../include/CellUi.hpp ../include/cell/Abi.hpp ../include/LoopCell.hpp stardust_lpd_test alienator_test vacmod_test tube2k2m_test spring_test bbd_test drop_test grains_test tresonator_test glitch_test openrig_test sher_test tuner_test $(INSERT_CELLS) lua.a

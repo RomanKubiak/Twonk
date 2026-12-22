@@ -472,6 +472,10 @@ set_source_files_properties(${RINGS_SOURCES} ${RINGS}/mb/mb_resample.cpp PROPERT
 twonk_cell(comb SOURCES cells/comb/main.cpp LUA cells/comb/panel.lua PRESETS cells/comb/presets.txt)
 # PS-101: the Eventide Instant Phaser, from its manual and schematic; its rack face in Lua
 twonk_cell(ps101 SOURCES cells/ps101/main.cpp LUA cells/ps101/panel.lua PRESETS cells/ps101/presets.txt)
+# METASONIX: the TX-1, TX-2, TM-1 and TM-7 tube units as netlists solved sample by sample; -O3, which
+# halves the solver's cost (tools/metasonix checks them against ngspice)
+twonk_cell(metasonix SOURCES cells/metasonix/main.cpp cells/metasonix/Net.cpp cells/metasonix/Boards.cpp LUA cells/metasonix/panel.lua PRESETS cells/metasonix/presets.txt)
+set_source_files_properties(cells/metasonix/main.cpp cells/metasonix/Net.cpp cells/metasonix/Boards.cpp PROPERTIES COMPILE_OPTIONS "-O3")
 target_include_directories(comb PRIVATE ${CMAKE_SOURCE_DIR}/cells/comb/upstream)
 
 # OPENRIG: the three distortion pedals of Siryu6/openrig-fx, ported from its Rust. GPL-3.0-or-later,

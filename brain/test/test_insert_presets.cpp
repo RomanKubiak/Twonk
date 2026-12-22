@@ -61,7 +61,7 @@ int main()
     struct Expect { int type; const char* program; std::size_t count; };
     for (const Expect& e : {Expect{fx::resonator, "resonator", 13}, Expect{fx::comb, "comb", 11}, Expect{fx::sher, "sher", 96},
                           Expect{fx::spring, "spring", 10}, Expect{fx::bbd, "bbd", 13},
-                          Expect{fx::ps101, "ps101", 13}}) {
+                          Expect{fx::ps101, "ps101", 13}, Expect{fx::metasonix, "metasonix", 17}}) {
         const auto& list = library.of(e.type);
         std::printf("%s: %zu presets\n", e.program, list.size());
         CHECK(list.size() == e.count);

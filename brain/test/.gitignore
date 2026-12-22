@@ -123,3 +123,6 @@ ps101_test
 test_ps101
 sections_ps.o
 sections_fl.o
+metasonix_test
+test_metasonix
+sections_ms.o

@@ -638,7 +638,7 @@ int main(int, char** argv)
         CHECK(get("f1_reso") == 5.0f && ui.error().empty());
     }
 
-    // RESONATOR, COMB and PS-101: drawn at every size, tapped and dragged all over, every value staying in its range
+    // RESONATOR, COMB, PS-101 and METASONIX (its tabs tapped through, so every model): drawn at every size, tapped and dragged all over, every value staying in its range
     {
         struct Panel {
             const char* program;
@@ -680,6 +680,26 @@ int main(int, char** argv)
                  cell::addOption(d, "outputs", "OUTPUTS", "REAR", {"MAIN + AUX", "TWO UNITS"}, 0, cell::radio);
                  cell::addOption(d, "envfrom", "ENV FROM", "REAR", {"INPUT", "SIDECHAIN"}, 0, cell::radio);
                  for (const char* m : {"in", "out", "control", "lamp", "hertz", "env"}) cell::addMeter(d, m, cell::level);
+             }},
+            {"./metasonix_test",
+             [](cell::Descriptor& d) {
+                 cell::addOption(d, "model", "MODEL", "METASONIX", {"TX-1", "TX-2", "TM-1", "TM-7"}, 0, cell::radio);
+                 cell::addParam(d, "input", "INPUT", "INSERT", -24, 24, 0);
+                 cell::addParam(d, "output", "OUTPUT", "INSERT", -24, 24, 0);
+                 cell::addParam(d, "mix", "MIX", "INSERT", 0, 1, 1);
+                 cell::addParam(d, "bplus", "B+", "INSERT", 0.6f, 1.2f, 1);
+                 cell::addOption(d, "cvjack", "CV JACK", "INSERT", {"EMPTY", "KNOB", "SIDECHAIN"}, 0, cell::radio);
+                 cell::addParam(d, "cv", "CV", "INSERT", -10, 10, 0);
+                 cell::addOption(d, "outputs", "OUTPUTS", "INSERT", {"BOTH JACKS", "LEFT JACK", "RIGHT JACK"}, 0, cell::radio);
+                 for (const char* k : {"tx1level", "grind", "strangle", "pound"}) cell::addParam(d, k, k, "TX-1", 0, 1, 0.5f);
+                 cell::addOption(d, "suckbass", "SUCKBASS", "TX-1", {"OFF", "ON"}, 0, cell::toggle);
+                 for (const char* k : {"tx2level", "ream", "screw", "fist", "tm1level", "pulse", "beam", "cartune", "carlevel"}) cell::addParam(d, k, k, "TX-2", 0, 1, 0.5f);
+                 cell::addOption(d, "range", "RANGE", "TM-1", {"HIGH", "LOW"}, 0, cell::toggle);
+                 cell::addOption(d, "carrier", "CARRIER", "TM-1", {"INTERNAL", "SIDECHAIN"}, 0, cell::radio);
+                 for (const char* k : {"scrotum", "mega", "upyaass"}) cell::addParam(d, k, k, "TM-7", 0, 1, 0.5f);
+                 cell::addOption(d, "double", "DOUBLE SCROTUM", "TM-7", {"OFF", "ON"}, 0, cell::toggle);
+                 cell::addOption(d, "smash", "SMASH", "TM-7", {"OFF", "ON"}, 0, cell::toggle);
+                 for (const char* m : {"in", "out", "glow", "carrier", "pulse", "volts", "left", "right"}) cell::addMeter(d, m, cell::level);
              }},
         };
         for (const Panel& panel : panels) {

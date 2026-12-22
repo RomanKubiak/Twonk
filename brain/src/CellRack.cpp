@@ -35,7 +35,8 @@ constexpr Program programs[] = {{fx::ladder, "filter", "ld"},       {fx::eq, "eq
                                {fx::glitch, "glitch", "gl"}, {fx::openrig, "openrig", "or"},
                                {fx::sher, "sher", "sh"}, {fx::tuner, "tuner", "tn"},
                                {fx::resonator, "resonator", "rs"}, {fx::comb, "comb", "cb"},
-                               {fx::ps101, "ps101", "ps"}};
+                               {fx::ps101, "ps101", "ps"},
+                               {fx::metasonix, "metasonix", "ms"}};
 
 const Program* programOf(int type)
 {
