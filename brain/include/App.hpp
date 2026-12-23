@@ -34,6 +34,7 @@
 #include "EvolverView.hpp"
 #include "LooperView.hpp"
 #include "ChipView.hpp"
+#include "PolyView.hpp"
 #include "CoreModView.hpp"
 #include "CtrlrView.hpp"
 #include "DroneView.hpp"
@@ -456,6 +457,7 @@ private:
     EvolverLink evolverLink;      ///< SysEx to and from the Evolvers (the Teensy's two, two external).
     EvolverView evolverView;      ///< The EVO screen: the Mono Evolver's panel.
     LooperView looperView;        ///< The LOOP screen: the realtime looper and its racks.
+    PolyView polyView;            ///< The POLY screen: a polyphonic synth that is a cell, the JD-990.
     ChipView chipView;            ///< The CHIP screen: the emulated sound chips.
     CtrlrView ctrlrView;          ///< The CTRLR screen: editors for outboard gear, from the ctrlr6/ device files.
     CoreModView coreModView;      ///< The MOD screen: the core's LFOs and envelopes, routed to the effects.

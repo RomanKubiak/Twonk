@@ -103,7 +103,8 @@ public:
     /// audio thread does its other work. The audio thread, one after the other.
     /// @{
     /// @brief Send the block (@p frames, at @p transport). Never waits. False: not sent.
-    bool beginBlock(int instance, unsigned int frames, const cell::Transport& transport);
+    ///        @p options: the core's modulation goes with it.
+    bool beginBlock(int instance, unsigned int frames, const cell::Transport& transport, const BlockOptions& options = {});
     /// @brief The block's sound - synchronous: waited for until @p deadlineNs; else the block
     ///        before's. False when it is not there in time (@p left and @p right untouched).
     bool endBlock(int instance, float* left, float* right, unsigned int frames, std::int64_t deadlineNs);

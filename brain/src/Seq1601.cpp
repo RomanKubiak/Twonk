@@ -28,6 +28,8 @@ std::string Seq1601::targetName(int target)
         case wasp: return "WASP";
         case pif: return "PIF";
         case laika: return "LAIKA";
+        case poly: return "POLY";
+        case slicer: return "SLICER";
         default: return "OFF";
     }
 }

@@ -258,6 +258,7 @@ add_executable(twonk
     src/ChipSpeech.cpp
     src/ChipRack.cpp
     src/ChipView.cpp
+    src/PolyView.cpp
     src/ChipEditors.cpp
     src/ChipEsqEditor.cpp
     src/ChipGameSfx.cpp

@@ -86,7 +86,8 @@ Under SETTINGS OF:
 - **LEVEL** sets the kit's volume.
 - **VELOCITY** sets how much a key's velocity sets the level.
 - **Playing it from elsewhere.** Its MIDI destination is SLICER: any track, keyboard or sequencer
-  whose MIDI OUT is SLICER plays it. Pitch bend moves it ±2 semitones.
+  whose MIDI OUT is SLICER plays it, and the NOTES sequencers (the 1601, the SCHALTWERK, the DARK TIME, the HIVE) have
+  SLICER in the list of what they play. A MIDI controller plays it while its tab is shown. Pitch bend moves it ±2 semitones.
 - **Mixer.** It has a mixer track of its own, SLICER, after the Laika. The track is shown while
   there is a sample.
 

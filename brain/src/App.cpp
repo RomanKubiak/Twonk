@@ -151,6 +151,7 @@ App::App(Options options)
     , evolverView(params, evolverLink)
     , looperView(engine, params)
     , chipView(engine, params)
+    , polyView(params, cellRack)
     , ctrlrView(params, midiHub)
     , coreModView(engine, params, transport)
     , droneView(engine, params)
@@ -166,7 +167,7 @@ App::App(Options options)
     , settingsView(engine, odyssey, prefs, controlProbe, adcCalibration)
     , transportBar(transport, sequencer, params, sessionDialog, sessionStore, odyssey)
     , positionBar(sequencer)
-    , menuBar({&x0xView, &acidView, &notesView, &chipView, &looperView, &ctrlrView, &coreModView, &droneView, &mixGroup, &videoView, &settingsView})
+    , menuBar({&x0xView, &acidView, &polyView, &notesView, &chipView, &looperView, &ctrlrView, &coreModView, &droneView, &mixGroup, &videoView, &settingsView})
 {
 }
 
@@ -313,6 +314,7 @@ bool App::init()
     for (InstrumentCell* drum : engine.drumCells()) cellRack.addInstrument(drum);   // each drum voice's model
     cellRack.setPipelinedList(prefs.get(Prefs::cellsPipelined));
     coreModView.setCells(&cellRack);
+    engine.setCells(&cellRack);
     for (MixerView* m : {&mixerView, &stripMixer}) {
         m->setCells(&cellRack);
         m->setExternals(&externals);
@@ -568,6 +570,8 @@ void App::shutdown()
     bluetooth.stop();
     autosave();
     sessionStore.stop();  // finishes every queued write
+    midiHub.setInternal(MidiHub::polyOut, nullptr);
+    engine.setCells(nullptr);
     midiHub.setInternal(MidiHub::vacmodOut, nullptr);   // the hub outlives cellRack: no more MIDI into it
     network.reset();      // the stream ended, the taps off the engine
     engine.stop();
@@ -1821,6 +1825,10 @@ bool App::mixerStripShown(int track)
         const Parameter* on = params.find("proone." + std::to_string(track - ChannelMixer::proOneTrack(0) + 1) + ".on");
         return on && on->boolValue();
     }
+    if (ChannelMixer::isPolyTrack(track)) {   // the POLY page's synth while there is one
+        const Parameter* synth = params.find("poly.1.synth");
+        return synth && synth->intValue() > 0;
+    }
     if (ChannelMixer::isSlicerTrack(track)) return !engine.slicer().empty();   // the SLICER while it has a sample
     if (ChannelMixer::isPifTrack(track) || ChannelMixer::isLaikaTrack(track)) {   // the PIF, the Laika while it is on
         const Parameter* on = params.find(mixerTrackOwner(track) + ".on");
@@ -2434,6 +2442,17 @@ void App::registerMixerParameters(int tracks)
                            std::string(arcade::soundName(sound)) + " " + arcade::controlName(c), ParamKind::real, 0, 1, 0.005f,
                            arcade::defaults(sound)[static_cast<std::size_t>(c)], ParamRole::none, s * arcade::controlCount + c);
         }
+    }
+    {   // the POLY page's synth: which, and a strip; its values are its cell's
+        mixerTracks.push_back(ChannelMixer::polyTrack());
+        const std::string p = mixerTrackOwner(ChannelMixer::polyTrack());
+        const std::vector<std::string> synths = CellRack::polyNames();
+        Parameter& synth = params.add(p + ".synth", "Synth", ParamKind::option, 0, static_cast<float>(synths.size() - 1), 1, 0, ParamRole::droneMix, 201, synths);
+        params.add(p + ".level", "Level", ParamKind::real, -60, 6, 0.5f, 0, ParamRole::droneMix, 201);
+        params.add(p + ".pan", "Pan", ParamKind::real, -1, 1, 0.02f, 0, ParamRole::droneMix, 201);
+        params.add(p + ".mute", "Mute", ParamKind::boolean, 0, 1, 1, 0, ParamRole::droneMix, 201);
+        params.add(p + ".solo", "Solo", ParamKind::boolean, 0, 1, 1, 0, ParamRole::droneMix, 201);
+        cellRack.addPoly(p, &synth);
     }
     for (int g = 0; g < ChannelMixer::groupTracks; ++g) {   // the groups: a strip each, FOLD hiding their tracks' strips
         const int t = ChannelMixer::groupTrack(g);
@@ -3453,6 +3472,7 @@ void App::attachSettings()
     hooks.midiClockInState = [this] { return clockInState(); };
     // VACMOD: what is sent there goes to every insert cell that takes MIDI (the VACMODs' APC:
     // notes, bend, the mod wheel), each on the channel it picks
+    midiHub.setInternal(MidiHub::polyOut, [this](const unsigned char* bytes, std::size_t count) { cellRack.polyMidi(bytes, count); });
     midiHub.setInternal(MidiHub::vacmodOut, [this](const unsigned char* bytes, std::size_t count) { cellRack.midiIn(bytes, count); });
     // SCHALTWERK: what is sent there feeds its effects (the arpeggiator, record step, transpose...)
     midiHub.setInternal(MidiHub::schaltwerkIn, [this](const unsigned char* bytes, std::size_t count) {
@@ -3981,6 +4001,8 @@ std::pair<int, int> hubTarget(int target)
     if (target == Seq1601::wasp) return {MidiHub::waspOut, 0};
     if (target == Seq1601::pif) return {MidiHub::pifOut, 0};
     if (target == Seq1601::laika) return {MidiHub::laikaOut, 0};
+    if (target == Seq1601::poly) return {MidiHub::polyOut, 0};
+    if (target == Seq1601::slicer) return {MidiHub::slicerOut, 0};
     return {-1, 0};
 }
 }  // namespace

@@ -598,7 +598,7 @@ bool CellHost::process(int instance, float* left, float* right, unsigned int fra
     return true;
 }
 
-bool CellHost::beginBlock(int instance, unsigned int frames, const cell::Transport& transport)
+bool CellHost::beginBlock(int instance, unsigned int frames, const cell::Transport& transport, const BlockOptions& options)
 {
     if (!live() || instance < 0 || instance >= instances() || frames == 0 || frames > static_cast<unsigned int>(cell::maxFrames))
         return false;
@@ -619,7 +619,7 @@ bool CellHost::beginBlock(int instance, unsigned int frames, const cell::Transpo
         }
     }
     const std::uint32_t seq = pipe.seq + 1;
-    pipe.sent = impl->publish(pipe, lane, seq, frames, nullptr, nullptr, transport, {});
+    pipe.sent = impl->publish(pipe, lane, seq, frames, nullptr, nullptr, transport, options);
     pipe.seq = seq;
     return true;
 }

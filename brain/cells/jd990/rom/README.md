@@ -18,7 +18,7 @@ Without it, or with another version, the cell is left out of the build with a wa
 | `jd990_wb.bin` | 2097152 | `15f7111543fa9e5686a1e5cbd329d63e` |
 | `jd990_wc.bin` | 2097152 | `68aba5ad943a52b00dcb1d3491a3bc0b` |
 
-While they are not here, the JD-800's three do for the 108 waves the two machines share, and the panel
+(Dumps are also found as `wa_r15209393.bin`, `wb_r15209394.bin` and `wc_r15209395.bin`, after the chips.) While they are not here, the JD-800's three do for the 108 waves the two machines share, and the panel
 dims the rest:
 
 | File | Bytes | SHA-1 |

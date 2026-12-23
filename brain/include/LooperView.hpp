@@ -42,6 +42,7 @@ public:
     const char* alias() const override { return "loop"; }
     TabColours tabColours() const override { return {{IM_COL32(64, 170, 150, 255)}, 1}; }
     void draw(ImVec2 pos, ImVec2 size) override;
+    LiveTarget liveTarget() const override;   ///< @brief The SLICER while its tab shows; the LOOPER plays no notes.
     /// @brief The LOOPER tab (the page as it was before the SLICER came).
     void drawLooper(ImVec2 pos, ImVec2 size);
     /// @brief A rack with a made-up four-beat loop in it, selected (--loop-demo, for screenshots).

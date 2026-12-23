@@ -28,6 +28,8 @@
 /// @file Engine.hpp
 /// @brief Realtime audio + MIDI backend for the twonk core.
 
+class CellRack;
+
 /// @brief Owns the realtime audio device, the @ref SfzEngine and the MIDI output.
 ///
 /// miniaudio runs the audio callback - the realtime thread that drains a lock-free event queue,
@@ -179,6 +181,7 @@ public:
     SynthCell<Laika>& laika();   ///< its Laika (mixer track ChannelMixer::laikaTrack)
     SlicerCell& slicerCell();    ///< the LOOP page's SLICER, its cell (mixer track ChannelMixer::slicerTrack)
     Slicer& slicer();            ///< ... and its kit (the control thread's)
+    void setCells(CellRack* rack);   ///< @brief What runs the POLY page's synth (mixer track ChannelMixer::polyTrack); null: none. Not owned.
     SynthCell<Wasp>& wasp();     ///< the ACID page's Wasp (mixer track ChannelMixer::waspTrack)
     Mc202& mc202();   ///< the ACID page's MC-202 (mixer track ChannelMixer::mc202Track)
     Additive& partials();   ///< the DRONE page's additive synth (mixer track ChannelMixer::partialsTrack)

@@ -6,6 +6,7 @@
 #include "SynthCell.hpp"
 
 #include <algorithm>
+#include <iterator>
 #include <cctype>
 
 #include <cmath>
@@ -38,6 +39,10 @@ constexpr Program programs[] = {{fx::ladder, "filter", "ld"},       {fx::eq, "eq
                                {fx::ps101, "ps101", "ps"},
                                {fx::metasonix, "metasonix", "ms"},
                                {fx::comp3630, "comp3630", "a3"}, {fx::bbe362, "bbe362", "be"}, {fx::quadraverb, "quadraverb", "qv"}, {fx::jd990, "jd990", "jd"}};
+
+/// @brief The synths the POLY page can have, in its list's order (kept in sessions: add at the end).
+constexpr int polyTypes[] = {fx::none, fx::jd990};
+constexpr int polyCount = static_cast<int>(std::size(polyTypes));
 
 const Program* programOf(int type)
 {
@@ -73,6 +78,71 @@ void CellRack::addSlot(int slot, const std::string& prefix, Parameter* type)
         slots.push_back({slot, prefix, type});
 }
 
+int CellRack::typeOf(const SlotInfo& s)
+{
+    if (s.type->retired()) return fx::none;
+    return s.slot == polySlot ? polyType(s.type->intValue()) : s.type->intValue();
+}
+
+int CellRack::polyType(int synth) { return synth >= 0 && synth < polyCount ? polyTypes[synth] : static_cast<int>(fx::none); }
+
+std::vector<std::string> CellRack::polyNames()
+{
+    std::vector<std::string> names{"OFF"};
+    for (int k = 1; k < polyCount; ++k) names.push_back(fx::typeInfo(polyTypes[k]).name);
+    return names;
+}
+
+void CellRack::polyMidi(const unsigned char* bytes, std::size_t count)
+{
+    if (count == 0 || count > 3 || bytes[0] < 0x80 || bytes[0] >= 0xF0) return;
+    cell::MidiEvent e{};
+    for (std::size_t i = 0; i < count; ++i) e.bytes[i] = bytes[i];
+    const std::lock_guard<std::mutex> lock(polyWriters);
+    const unsigned head = polyHead.load(std::memory_order_relaxed);
+    if (head - polyTail.load(std::memory_order_acquire) >= polyNotes.size()) return;
+    polyNotes[head % polyNotes.size()] = e;
+    polyHead.store(head + 1, std::memory_order_release);
+}
+
+void CellRack::polyMod(int param, float depth, const float* source, unsigned int frames)
+{
+    if (param < 0 || param >= cell::modParams || !source || frames == 0) return;
+    float sum = 0.0f;
+    for (unsigned int f = 0; f < frames; ++f) sum += source[f];
+    polyMods[static_cast<std::size_t>(param)] = depth * sum / static_cast<float>(frames);
+    polyMask |= std::uint64_t{1} << param;
+}
+
+void CellRack::polyBegin(unsigned int frames, const cell::Transport& now)
+{
+    CellHost* host = bySlot[static_cast<std::size_t>(polySlot)].load(std::memory_order_acquire);
+    const bool up = host && host->live();
+    const unsigned head = polyHead.load(std::memory_order_acquire);
+    unsigned tail = polyTail.load(std::memory_order_relaxed);
+    for (; tail != head; ++tail)   // with no synth to take them they are let go: not played minutes later
+        if (up) host->sendMidi(0, polyNotes[tail % polyNotes.size()]);
+    polyTail.store(tail, std::memory_order_release);
+    polyHost = nullptr;
+    if (up) {
+        cell::Transport t = now;
+        if (!host->isSynchronous()) {   // heard a block later
+            t.beat += t.beatsPerFrame * frames;
+            t.frame += frames;
+        }
+        CellHost::BlockOptions options;
+        options.mod = polyMods.data();
+        options.modMask = polyMask;
+        if (host->beginBlock(0, frames, t, options)) polyHost = host;
+    }
+    polyMask = 0;
+}
+
+bool CellRack::polyEnd(float* left, float* right, unsigned int frames, std::int64_t deadlineNs)
+{
+    return polyHost && polyHost->endBlock(0, left, right, frames, deadlineNs);
+}
+
 bool CellRack::isCell(int type) { return programOf(type) != nullptr; }
 
 void CellRack::midiIn(const unsigned char* bytes, std::size_t count)
@@ -96,7 +166,7 @@ void CellRack::midiIn(const unsigned char* bytes, std::size_t count)
     cell::MidiEvent e{};
     e.frame = 0;
     for (std::size_t i = 0; i < count; ++i) e.bytes[i] = bytes[i];
-    for (std::size_t s = 0; s < bySlot.size(); ++s) {
+    for (std::size_t s = 0; s < static_cast<std::size_t>(ChannelMixer::slotCount); ++s) {   // the inserts'; POLY has a destination of its own
         if ((midiKinds[s].load(std::memory_order_relaxed) & kind) == 0)
             continue;
         if (CellHost* host = bySlot[s].load(std::memory_order_acquire))   // a host outlives its slot by a second
@@ -223,7 +293,7 @@ void CellRack::poll(unsigned int engineRate)
     this->engineRate.store(static_cast<double>(engineRate), std::memory_order_relaxed);
     for (InstrumentCell* i : instruments) i->poll(engineRate);
     for (const SlotInfo& s : slots) {
-        const int type = s.type->retired() ? fx::none : s.type->intValue();
+        const int type = typeOf(s);
         const auto it = cells.find(s.slot);
         const bool wanted = programOf(type) != nullptr;
         if (it != cells.end() && (!wanted || it->second.program != programOf(type)->program))
@@ -420,6 +490,7 @@ void CellRack::restartAll()
 
 void CellRack::setPipelined(const std::string& program, bool on)
 {
+    if (alwaysPipelined(program)) return;
     if (on) pipelinedPrograms.insert(program);
     else pipelinedPrograms.erase(program);
     for (auto& [slot, c] : cells)

@@ -127,6 +127,8 @@ std::vector<CoreModView::Target> CoreModView::targets() const
     add("input", ChannelMixer::inputSlot(0), -1);
     for (int i = 0; i < Engine::droneCount; ++i)   // the drones, past the effect slots
         list.push_back({ChannelMixer::slotCount + i, "DRONE " + std::to_string(i + 1), -1 - i});
+    if (const Parameter* synth = p("poly.1.synth"); synth && synth->intValue() > 0)   // and the POLY page's synth
+        list.push_back({CellRack::polySlot, "POLY " + synth->options()[static_cast<std::size_t>(synth->intValue())], CellRack::polyType(synth->intValue())});
     return list;
 }
 

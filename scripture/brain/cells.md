@@ -219,6 +219,11 @@ The LOOP page's [slicer](cells/slicer.md) (the SLICER, after INTERSECT) is an in
 as well, with its own stand-in (`SlicerCell`). It has a single extra: the sample and its slices
 reach it in the memory after `cell::Shared`, not in the panel block.
 
+The POLY page's synth, today the [jd990](cells/jd990.md), is not of this kind: it has far more values than the
+panel block and a panel of its own, so it is an ordinary slot's cell in a slot past the inserts
+(`CellRack::polySlot`), taken in two halves like these. Another one for the page: a cell as for a slot, and its
+type at the end of `polyTypes` in [CellRack.cpp](../../brain/src/CellRack.cpp).
+
 A new one: a class with the calls `InstrumentProcessor` uses, a `cells/<name>/main.cpp` like the
 Wasp's, a `twonk_cell` line, a `SynthCell` member in the engine with its `begin` and `end`, and
 `CellRack::addInstrument` in App.

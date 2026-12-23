@@ -441,7 +441,7 @@ function pages.play()
   row({ "bend", "wheel", "touch", "velocity" }, BX + 12, BY + 8, 640, 160, red)
   strip("channel", BX + 700, BY + 40, 300, 48, blue)
   write("MIDI CHANNEL IT LISTENS TO", BX + 700, BY + 26, 300, 2, tint(blue, 1), -1)
-  write("NOTES SENT TO VACMOD IN THE MIDI HUB PLAY IT,", BX + 700, BY + 116, 880, 2, tint(dim, 1), -1)
+  write("NOTES SENT TO " .. (core.slot():match("^poly") and "POLY" or "VACMOD") .. " IN THE MIDI HUB PLAY IT,", BX + 700, BY + 116, 880, 2, tint(dim, 1), -1)
   write("AND SO DO THE KEYS BELOW", BX + 700, BY + 140, 880, 2, tint(dim, 1), -1)
   strip("note", BX + 1020, BY + 40, 300, 48, orange)
   write("THE KEYBOARD'S LOWEST KEY IS BY THIS NOTE", BX + 1020, BY + 26, 560, 2, tint(orange, 1), -1)
@@ -533,9 +533,10 @@ function onDraw(w, h, canvas)
   if own > 0 and button("RESET", 910, 10, 150, 36, yellow) then choose(p) end
   local have = floor(meter.get("waves") + 0.5)
   write(have .. " OF 195 WAVES", 912, 66, 150, 2, tint(have == 195 and green or have > 0 and orange or red, 1), -1)
-  switch("input", "INPUT", 1076, 10, 190, 76, green, "PASSES BY", "INTO EFFECTS")
-  switch("analog", "ANALOG OUT", 1276, 10, 160, 76, violet, "OFF", "ON")
-  switch("power", "POWER", 1446, 10, 180, 76, red, "OFF", "ON")
+  local alone = core.slot():match("^poly") ~= nil   -- the POLY page's: no sound comes in, and the page has its switch
+  if not alone then switch("input", "INPUT", 1076, 10, 190, 76, green, "PASSES BY", "INTO EFFECTS") end
+  switch("analog", "ANALOG OUT", alone and 1466 or 1276, 10, 160, 76, violet, "OFF", "ON")
+  if not alone then switch("power", "POWER", 1446, 10, 180, 76, red, "OFF", "ON") end
   if tap(328, 10, 512, 76) then listing = not listing if listing then bank = p // 64 end end
 
   if listing then programs()
@@ -571,8 +572,8 @@ function onDraw(w, h, canvas)
   -- the foot: the insert's own, the palette, the value in hand, the levels
   local y = 618
   box(BX, y, 420, 114, violet, false)
-  bar("level", BX + 14, y + 10, 188, 94, green)
-  bar("thru", BX + 218, y + 10, 188, 94, cyan)
+  bar("level", BX + 14, y + 10, alone and 392 or 188, 94, green)
+  if not alone then bar("thru", BX + 218, y + 10, 188, 94, cyan) end
   box(BX + 430, y, 640, 114, orange, false)
   local rest = touched and touched:match("^[abcd]%.(.+)$") or "flt.cutoff"
   write("PALETTE", BX + 442, y + 14, 120, 2, orange, -1)

@@ -224,6 +224,7 @@ std::string ChannelMixer::trackName(int track)
     if (kind == "pif") return "PIF";
     if (kind == "laika") return "LAIKA";
     if (kind == "slicer") return "SLICER";
+    if (kind == "poly") return "POLY";
     if (kind == "drone") return n == "1" ? std::string("DRONE") : std::string("SWARM");   // the grain drone, then the Swarmatron
     return owner;
 }

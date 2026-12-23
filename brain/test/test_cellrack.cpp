@@ -14,6 +14,7 @@
 #include <cstdlib>
 #include <cstdio>
 #include <cstring>
+#include <fstream>
 #include <thread>
 #include <vector>
 
@@ -71,7 +72,7 @@ int main()
     {
         CellCatalog catalog;
         catalog.scan("cells");
-        CHECK(catalog.entries().size() == 18);
+        CHECK(catalog.entries().size() == (std::ifstream("./cells/jd990") ? 19u : 18u));
         CHECK(catalog.find("spring") && catalog.find("spring")->category == "reverb");
         CHECK(catalog.find("plate") && catalog.find("plate")->category == "reverb" && catalog.find("plate")->params == 6);
         CHECK(catalog.find("filter") && catalog.find("filter")->category == "filter");
@@ -295,6 +296,52 @@ int main()
         const double played = level(60);
         std::printf("vacmod slot: no note %.1f dB, a note from the hub %.1f dB\n", quiet, played);
         CHECK(played > quiet + 30.0);
+    }
+    // the POLY page's synth, when its ROM was here to build it: in a slot of its own past the inserts', its sound taken
+    // in two halves, its notes from polyMidi and not from the inserts' destination
+    if (std::ifstream("./cells/jd990")) {
+        const std::vector<std::string> synths = CellRack::polyNames();
+        CHECK(synths.size() == 2 && synths[0] == "OFF" && CellRack::polyType(1) == fx::jd990 && CellRack::polyType(0) == fx::none && CellRack::polyType(9) == fx::none);
+        Parameter& synth = params.add("poly.1.synth", "Synth", ParamKind::option, 0, 1, 1, 0, ParamRole::droneMix, 201, synths);
+        CellRack rack(params);
+        rack.addPoly("poly.1", &synth);
+        std::vector<float> l(512, 0.0f), r(512, 0.0f);
+        rack.poll(48000);
+        rack.polyBegin(512, {});
+        CHECK(!rack.polyEnd(l.data(), r.data(), 512, CellHost::nowNs() + 1000000));   // off: none
+        synth.set(1.0f);
+        rack.poll(48000);
+        CHECK(pollUntil(rack, [&] { return params.find("poly.1.jd.a.flt.cutoff") != nullptr; }));
+        rack.setPipelined("jd990", false);   // too slow to be waited for: a block behind whatever is asked
+        CHECK(rack.pipelined("jd990") && rack.pipelinedList().empty() && rack.status().size() == 1 && !rack.status()[0].synchronous);
+        CHECK(rack.panel("poly.1").ui != nullptr && !rack.modNames(CellRack::polySlot).empty());
+        const std::vector<float> lfo(512, -1.0f);
+        const int level = params.find("poly.1.jd.level")->index() % cell::maxParams;
+        const auto loud = [&](int blocks, float mod) {
+            float peak = 0.0f;
+            for (int b = 0; b < blocks; ++b) {
+                if (mod > 0.0f) rack.polyMod(level, mod, lfo.data(), 512);
+                rack.polyBegin(512, {});
+                std::this_thread::sleep_for(std::chrono::milliseconds(11));   // a block behind: in its own time
+                if (!rack.polyEnd(l.data(), r.data(), 512, CellHost::nowNs() + 2000000000)) continue;
+                for (float v : l) peak = std::max(peak, std::fabs(v));
+            }
+            return peak;
+        };
+        loud(100, 0.0f);
+        const unsigned char on[] = {0x90, 60, 110}, off[] = {0x80, 60, 0};
+        rack.midiIn(on, 3);   // the inserts' destination: not for it
+        const float quiet = loud(60, 0.0f);
+        rack.polyMidi(on, 3);
+        const float played = loud(120, 0.0f);
+        loud(20, 1.0f);
+        const float turned = loud(60, 1.0f);   // its LEVEL modulated all the way down
+        rack.polyMidi(off, 3);
+        std::printf("poly: silent %.5f, a note %.4f, its level modulated down %.4f\n", static_cast<double>(quiet), static_cast<double>(played), static_cast<double>(turned));
+        CHECK(quiet < 0.001f && played > 0.01f && turned < played * 0.5f && turned > 0.0f);
+        synth.set(0.0f);
+        rack.poll(48000);
+        CHECK(rack.status().empty());
     }
     // the 2K2M in a slot: a cell that takes a sidechain gets the slot's SC TRACK (OFF, then the
     // mixer's tracks), and the track it names reaches the cell's inputs 2-3 (fx::sidechainOf)

@@ -1,5 +1,7 @@
 #include "LooperView.hpp"
 
+#include "Seq1601.hpp"
+
 #include "ChannelMixer.hpp"
 #include "Chip.hpp"
 #include "Effects.hpp"
@@ -297,6 +299,16 @@ void LooperView::updatePreview(const Looper::LoopPtr& cur)
         looper.setInsert(cur, preview);
         previewLoop = cur;
     }
+}
+
+View::LiveTarget LooperView::liveTarget() const
+{
+    LiveTarget t;
+    if (page == 1) {
+        t.kind = LiveTarget::instrument;
+        t.target = Seq1601::slicer;
+    }
+    return t;
 }
 
 void LooperView::sendToSlicer(const Looper::LoopPtr& cur)

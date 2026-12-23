@@ -125,6 +125,8 @@ struct Engine::Impl {
     SynthCell<Laika> laika{"laika", "ACID laika"};                                                  ///< and its Laika
     SlicerCell slicerCell;                                        ///< the LOOP page's SLICER
     Slicer slicer{slicerCell};                                    ///< ... its kit
+    std::atomic<CellRack*> cells{nullptr};                        ///< runs the POLY page's synth
+    CellRack* blockCells = nullptr;                               ///< ... this block (the audio thread's)
     std::array<std::atomic<MasterTap*>, 2> taps{};                ///< readers of the master
     /// The master, made here and then put on the outputs (MAIN, HEADPHONES) with the direct ones.
     std::vector<float> mainMix = std::vector<float>(65536 * 2, 0.0f);
@@ -465,10 +467,16 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
             impl->drums.begin(frameCount, t);   // the drum voices, each its model's cell, the hits at their frames
             cellDeadline = timing.startNs + static_cast<std::int64_t>(frameCount / rate * CellRack::syncShare * 1e9);
         }
+        impl->blockCells = impl->cells.load(std::memory_order_acquire);
         impl->mods.process(frameCount, beatNow, impl->blockBeatsPerFrame, ln.running);
         for (const ModEngine::Route& r : impl->mods.route) {
             const int source = r.source.load(std::memory_order_relaxed), slot = r.slot.load(std::memory_order_relaxed);
             if (source < 0 || source >= ModEngine::sourceCount || slot < 0) continue;
+            if (slot == CellRack::polySlot) {   // the POLY page's synth
+                if (impl->blockCells)
+                    impl->blockCells->polyMod(r.param.load(std::memory_order_relaxed), r.depth.load(std::memory_order_relaxed), impl->mods.buffer(source), frameCount);
+                continue;
+            }
             if (slot >= ChannelMixer::slotCount) {   // past the effect slots: a drone's values
                 if (slot - ChannelMixer::slotCount < Engine::droneCount)
                     impl->drones[static_cast<std::size_t>(slot - ChannelMixer::slotCount)].setMod(r.param.load(std::memory_order_relaxed),
@@ -476,6 +484,16 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
                 continue;
             }
             impl->mixer.setSlotMod(slot, r.param.load(std::memory_order_relaxed), r.depth.load(std::memory_order_relaxed), impl->mods.buffer(source));
+        }
+        if (impl->blockCells) {   // the POLY page's synth starts with its modulation; its sound is taken with the others'
+            cell::Transport t{};
+            t.beat = beatNow;
+            t.beatsPerFrame = impl->blockBeatsPerFrame;
+            t.tempo = timing.bpm;
+            t.frame = timing.frame;
+            t.beatsPerBar = t.beatUnit = 4;
+            t.flags = ln.running ? cell::transportRunning : 0u;
+            impl->blockCells->polyBegin(frameCount, t);
         }
     }
     // the drones start on their own core now, while the rest is rendered here
@@ -561,6 +579,8 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
             impl->mixer.addTrack(ChannelMixer::laikaTrack(), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
         if (impl->slicerCell.end(impl->loopLeft.data(), impl->loopRight.data(), n, cellDeadline))   // the LOOP page's SLICER
             impl->mixer.addTrack(ChannelMixer::slicerTrack(), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
+        if (impl->blockCells && impl->blockCells->polyEnd(impl->loopLeft.data(), impl->loopRight.data(), n, cellDeadline))   // the POLY page's
+            impl->mixer.addTrack(ChannelMixer::polyTrack(), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
     }
     clock.lap(8);  // synths
     // the audio inputs: a strip per channel, or per linked pair, each through its mixer track
@@ -1170,6 +1190,8 @@ Additive& Engine::partials() { return impl->partials; }
 SynthCell<Wasp>& Engine::wasp() { return impl->wasp; }
 SynthCell<Pif>& Engine::pif() { return impl->pif; }
 SynthCell<Laika>& Engine::laika() { return impl->laika; }
+static_assert(CellRack::polySlot == ChannelMixer::slotCount + Engine::droneCount, "the mod routes' slots: the drones, then the POLY page's synth");
+void Engine::setCells(CellRack* rack) { impl->cells.store(rack, std::memory_order_release); }
 SlicerCell& Engine::slicerCell() { return impl->slicerCell; }
 Slicer& Engine::slicer() { return impl->slicer; }
 

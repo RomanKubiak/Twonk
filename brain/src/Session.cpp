@@ -75,17 +75,20 @@ constexpr int poolGrowth = Sequencer::poolSize - oldPool;
 /// Every one of those is from before the groups too, the very last tracks, and before the SLICER.
 constexpr int oldTrackCount(bool pooled, bool mixerCounted)
 {
-    return ChannelMixer::trackCount - ChannelMixer::gameTracks - ChannelMixer::groupTracks - ChannelMixer::pifTracks - ChannelMixer::slicerTracks -
+    return ChannelMixer::trackCount - ChannelMixer::polyTracks - ChannelMixer::gameTracks - ChannelMixer::groupTracks - ChannelMixer::pifTracks - ChannelMixer::slicerTracks -
            (mixerCounted ? 0 : ChannelMixer::mxrTracks) - (pooled ? poolGrowth : 0);
 }
 /// @brief The tracks of a file from after the PIF and the Laika, before the groups (and the SLICER).
-constexpr int preGroupTrackCount = ChannelMixer::trackCount - ChannelMixer::gameTracks - ChannelMixer::groupTracks - ChannelMixer::slicerTracks;
+constexpr int preGroupTrackCount = ChannelMixer::trackCount - ChannelMixer::polyTracks - ChannelMixer::gameTracks - ChannelMixer::groupTracks - ChannelMixer::slicerTracks;
 /// @brief The tracks of a file from after the groups, before the SLICER (which went in after the
 ///        Laika, ahead of the mixer's channels).
-constexpr int preSlicerTrackCount = ChannelMixer::trackCount - ChannelMixer::gameTracks - ChannelMixer::slicerTracks;
-/// @brief The tracks of a file from before the GAME, the last track: none moved for it, but the
+constexpr int preSlicerTrackCount = ChannelMixer::trackCount - ChannelMixer::polyTracks - ChannelMixer::gameTracks - ChannelMixer::slicerTracks;
+/// @brief The tracks of a file from before the GAME, a track after all of those: none moved for it, but the
 ///        effect slots past the tracks (the buses', the strips') counted one track less.
-constexpr int preGameTrackCount = ChannelMixer::trackCount - ChannelMixer::gameTracks;
+constexpr int preGameTrackCount = ChannelMixer::trackCount - ChannelMixer::polyTracks - ChannelMixer::gameTracks;
+
+/// @brief ... and of one from before the POLY page's synth, the last track now: the same.
+constexpr int prePolyTrackCount = ChannelMixer::trackCount - ChannelMixer::polyTracks;
 
 /// @brief Mixer track @p track of the old numbering, in the new one. @p pooled: of the 48-track
 ///        pool; @p pifMissing: from before the PIF and the Laika (which went in ahead of the
@@ -601,7 +604,7 @@ void Session::apply(const std::string& body)
         growMixer(pool == oldPool, oldTrackCount(pool == oldPool, mixerCounted), true, true);
     else if (mixerTracks == preGroupTrackCount || mixerTracks == preSlicerTrackCount)   // from before the groups or the SLICER
         growMixer(false, mixerTracks, false, true);
-    else if (mixerTracks == preGameTrackCount)   // from before the GAME
+    else if (mixerTracks == preGameTrackCount || mixerTracks == prePolyTrackCount)   // from before the GAME, or the POLY page
         growMixer(false, mixerTracks, false, false);
     if (drumTabs)
         drumTabs->prune(sequencer);

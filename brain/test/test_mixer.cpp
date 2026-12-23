@@ -77,7 +77,7 @@ int main()
                                                              ChannelMixer::inputOf(ChannelMixer::inputTrack(31)) == 31 && ChannelMixer::inputOf(ChannelMixer::inputTrack(5)) == 5);
     ck("...the last tracks but the groups", ChannelMixer::inputTrack(31) == ChannelMixer::groupTrack(0) - 1 && !ChannelMixer::isInputTrack(ChannelMixer::waspTrack()));
     ck("...their parameters are \"mxr.N\"", mixerTrackOwner(ChannelMixer::inputTrack(16)) == "mxr.1" && mixerTrackOwner(ChannelMixer::groupTrack(0) - 1) == "mxr.16" && mixerTrackOwner(ChannelMixer::groupTrack(7)) == "group.8" && mixerTrackOwner(ChannelMixer::gameTrack()) == "game.1" &&
-                                                ChannelMixer::gameTrack() == ChannelMixer::trackCount - 1 &&
+                                                ChannelMixer::polyTrack() == ChannelMixer::gameTrack() + 1 && ChannelMixer::polyTrack() == ChannelMixer::trackCount - 1 && mixerTrackOwner(ChannelMixer::polyTrack()) == "poly.1" && ChannelMixer::trackName(ChannelMixer::polyTrack()) == "POLY" &&
                                                 mixerTrackOwner(ChannelMixer::waspTrack()) == "wasp.1" &&
                                                 mixerTrackOwner(ChannelMixer::pifTrack()) == "pif.1" && mixerTrackOwner(ChannelMixer::laikaTrack()) == "laika.1");
     ck("...their names \"MXR 3-4\"", ChannelMixer::inputStripName(18, true) == "MXR 3-4");
