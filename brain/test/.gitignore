@@ -132,3 +132,7 @@ bbe362_test
 test_lemus
 sections_a3.o
 sections_be.o
+test_quadraverb
+quadraverb_test
+rom_qv.o
+sections_qv.o

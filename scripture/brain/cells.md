@@ -27,6 +27,7 @@ GPL-3.0, like the geonkick drum cell),
 [ps101](cells/ps101.md), the PS-101 (the Eventide Instant Phaser, from its manual and schematic, its rack face drawn in Lua),
 [metasonix](cells/metasonix.md), the METASONIX (the TX-1, TX-2, TM-1 and TM-7 tube units as circuits solved sample by sample, checked against ngspice, each front drawn after its photograph),
 [comp3630](cells/comp3630.md), the 3630, and [bbe362](cells/bbe362.md), the BBE 362 (the Alesis compressor and the Sonic Maximizer, lemus's circuits, their fronts in GLITCH's pixels; AGPL-3.0),
+[quadraverb](cells/quadraverb.md), the QUADRAVERB (the Alesis QuadraVerb Plus, its own firmware on lemus's model of the unit; AGPL-3.0, and built only when its ROM is in the source tree: [ROMS.md](../../brain/cells/ROMS.md)),
 [sher](cells/sher.md), the SHER (a dual filterbank after the Sherman; PolyForm Noncommercial, so not for a
 Twonk that is sold), and what were the core's own
 inserts until 2026-12-14: [filter](cells/filter.md), the FILTER (the LADDER, JUCE's ladder filter with a
@@ -51,7 +52,7 @@ strips would be too many.
 | The cells | `brain/cells/<name>/`, built to `build/aarch64/cells/<name>`, deployed to `~/twonk/cells/<name>` |
 | The catalog: every program in the cells folder asked what it is (`--describe`), by category | [brain/include/CellCatalog.hpp](../../brain/include/CellCatalog.hpp), [brain/src/CellCatalog.cpp](../../brain/src/CellCatalog.cpp) |
 | The cells' raw MIDI devices and device list (RtMidi, ALSA) | [brain/include/CellMidi.hpp](../../brain/include/CellMidi.hpp), [brain/src/CellMidi.cpp](../../brain/src/CellMidi.cpp) |
-| The tests, against the real stardust_lpd | [brain/test/test_cell.cpp](../../brain/test/test_cell.cpp) (the IPC), [brain/test/test_cellui.cpp](../../brain/test/test_cellui.cpp) (the panels), [brain/test/test_cellrack.cpp](../../brain/test/test_cellrack.cpp) (the slots), [brain/test/test_alienator_cell.cpp](../../brain/test/test_alienator_cell.cpp) (a second cell, its transport), [brain/test/test_vacmod_cell.cpp](../../brain/test/test_vacmod_cell.cpp) (a cell that takes MIDI), [brain/test/test_2k2m_cell.cpp](../../brain/test/test_2k2m_cell.cpp) (a cell that takes a sidechain), [brain/test/test_spring_cell.cpp](../../brain/test/test_spring_cell.cpp) (the SPRING and BBD cells), [brain/test/test_inserts_cell.cpp](../../brain/test/test_inserts_cell.cpp) (the LADDER, EQ, COMP, DRIVE and REVERB cells), [brain/test/test_drop.cpp](../../brain/test/test_drop.cpp) (the DROP), [brain/test/test_grains.cpp](../../brain/test/test_grains.cpp) (the GRAINS), [brain/test/test_tresonator.cpp](../../brain/test/test_tresonator.cpp) (the T-RESONATOR), [brain/test/test_glitch.cpp](../../brain/test/test_glitch.cpp) (the GLITCH), [brain/test/test_openrig.cpp](../../brain/test/test_openrig.cpp) (the OPENRIG), [brain/test/test_sher.cpp](../../brain/test/test_sher.cpp) (the SHER), [brain/test/test_tuner.cpp](../../brain/test/test_tuner.cpp) (the TUNER), [brain/test/test_resonator.cpp](../../brain/test/test_resonator.cpp) (the RESONATOR), [brain/test/test_comb.cpp](../../brain/test/test_comb.cpp) (the COMB), [brain/test/test_ps101.cpp](../../brain/test/test_ps101.cpp) (the PS-101), [brain/test/test_filter.cpp](../../brain/test/test_filter.cpp) (the FILTER), [brain/test/test_metasonix.cpp](../../brain/test/test_metasonix.cpp) (the METASONIX), [brain/test/test_lemus.cpp](../../brain/test/test_lemus.cpp) (the 3630 and the BBE 362); `make test_cell test_cellui test_cellrack test_alienator_cell test_vacmod_cell test_2k2m_cell test_spring_cell test_inserts_cell test_drop test_grains test_tresonator test_glitch test_openrig test_sher test_tuner test_resonator test_comb test_ps101 test_filter test_metasonix test_lemus` in brain/test |
+| The tests, against the real stardust_lpd | [brain/test/test_cell.cpp](../../brain/test/test_cell.cpp) (the IPC), [brain/test/test_cellui.cpp](../../brain/test/test_cellui.cpp) (the panels), [brain/test/test_cellrack.cpp](../../brain/test/test_cellrack.cpp) (the slots), [brain/test/test_alienator_cell.cpp](../../brain/test/test_alienator_cell.cpp) (a second cell, its transport), [brain/test/test_vacmod_cell.cpp](../../brain/test/test_vacmod_cell.cpp) (a cell that takes MIDI), [brain/test/test_2k2m_cell.cpp](../../brain/test/test_2k2m_cell.cpp) (a cell that takes a sidechain), [brain/test/test_spring_cell.cpp](../../brain/test/test_spring_cell.cpp) (the SPRING and BBD cells), [brain/test/test_inserts_cell.cpp](../../brain/test/test_inserts_cell.cpp) (the LADDER, EQ, COMP, DRIVE and REVERB cells), [brain/test/test_drop.cpp](../../brain/test/test_drop.cpp) (the DROP), [brain/test/test_grains.cpp](../../brain/test/test_grains.cpp) (the GRAINS), [brain/test/test_tresonator.cpp](../../brain/test/test_tresonator.cpp) (the T-RESONATOR), [brain/test/test_glitch.cpp](../../brain/test/test_glitch.cpp) (the GLITCH), [brain/test/test_openrig.cpp](../../brain/test/test_openrig.cpp) (the OPENRIG), [brain/test/test_sher.cpp](../../brain/test/test_sher.cpp) (the SHER), [brain/test/test_tuner.cpp](../../brain/test/test_tuner.cpp) (the TUNER), [brain/test/test_resonator.cpp](../../brain/test/test_resonator.cpp) (the RESONATOR), [brain/test/test_comb.cpp](../../brain/test/test_comb.cpp) (the COMB), [brain/test/test_ps101.cpp](../../brain/test/test_ps101.cpp) (the PS-101), [brain/test/test_filter.cpp](../../brain/test/test_filter.cpp) (the FILTER), [brain/test/test_metasonix.cpp](../../brain/test/test_metasonix.cpp) (the METASONIX), [brain/test/test_lemus.cpp](../../brain/test/test_lemus.cpp) (the 3630 and the BBE 362), [brain/test/test_quadraverb.cpp](../../brain/test/test_quadraverb.cpp) (the QUADRAVERB, when its ROM is there); `make test_cell test_cellui test_cellrack test_alienator_cell test_vacmod_cell test_2k2m_cell test_spring_cell test_inserts_cell test_drop test_grains test_tresonator test_glitch test_openrig test_sher test_tuner test_resonator test_comb test_ps101 test_filter test_metasonix test_lemus` in brain/test |
 
 ## A cell per slot
 
@@ -59,7 +60,7 @@ strips would be too many.
 are registered). When a slot's effect becomes a cell effect (CellRack's table: the insert type, its program and
 the key in its values' ids, `fx::ladder` -> filter, "ld" (the key the LADDER had, so its sessions' values still land); `fx::eq` -> eq, "eq"; `fx::comp` -> comp, "cp";
 `fx::drive` -> drive, "dr"; `fx::reverb` -> plate, "pl"; `fx::stardust` -> stardust_lpd, "sd"; `fx::alienator` -> alienator, "al"; `fx::vacmod` -> vacmod, "vm"; `fx::tube2k2m` -> tube2k2m, "tb";
-`fx::spring` -> spring, "sp"; `fx::bbd` -> bbd, "bb"; `fx::drop` -> drop, "dp"; `fx::grains` -> grains, "gr"; `fx::tresonator` -> tresonator, "tr"; `fx::glitch` -> glitch, "gl"; `fx::openrig` -> openrig, "or"; `fx::sher` -> sher, "sh"; `fx::tuner` -> tuner, "tn"; `fx::resonator` -> resonator, "rs"; `fx::comb` -> comb, "cb"; `fx::ps101` -> ps101, "ps"; `fx::metasonix` -> metasonix, "ms"; `fx::comp3630` -> comp3630, "a3"; `fx::bbe362` -> bbe362, "be") it:
+`fx::spring` -> spring, "sp"; `fx::bbd` -> bbd, "bb"; `fx::drop` -> drop, "dp"; `fx::grains` -> grains, "gr"; `fx::tresonator` -> tresonator, "tr"; `fx::glitch` -> glitch, "gl"; `fx::openrig` -> openrig, "or"; `fx::sher` -> sher, "sh"; `fx::tuner` -> tuner, "tn"; `fx::resonator` -> resonator, "rs"; `fx::comb` -> comb, "cb"; `fx::ps101` -> ps101, "ps"; `fx::metasonix` -> metasonix, "ms"; `fx::comp3630` -> comp3630, "a3"; `fx::bbe362` -> bbe362, "be"; `fx::quadraverb` -> quadraverb, "qv") it:
 
 1. reads the panel sections of the cell's program file (see Panels, below);
 2. starts the cell (a `CellHost`) and puts it where the audio thread finds it: an array of
@@ -193,7 +194,7 @@ the ACID page and its MIDI OUT destination, as it had when it ran inside the cor
   (`set`, `on`, `noteOn`, `sqStepShown`...), so the parameters (`wasp.1.*`), the panels, the MIDI
   and the sessions are as they were. The synth's class is unchanged; only the cell runs it. The
   core still links it, for the table of its controls (`spec`).
-- **The panel block.** A slot's cell has at most 96 values (64 until ABI 11); these synths have 100 to 160 with their
+- **The panel block.** A slot's cell has at most 192 values (96 until ABI 13); these synths have 100 to 160 with their
   step sequencers. `cell::Panel` carries 256 controls to the cell and 64 states back (the gate, the
   sequencer's step, the LFO's light, the Pro-One's memory). The core's audio thread writes every
   control before each block, so nothing is queued and a restarted cell has them all with its first
@@ -223,7 +224,7 @@ Wasp's, a `twonk_cell` line, a `SynthCell` member in the engine with its `begin`
 
 ## Parameters, texts, meters, MIDI
 
-- **How many.** Up to 96 (`cell::maxParams`, ABI 11; 64 before). The core can modulate the first 64 only
+- **How many.** Up to 192 (`cell::maxParams`, ABI 13; 96 before). The core can modulate the first 64 only
   (`cell::modParams`: a block carries one 64-bit mask), and only those are offered as targets, so what
   makes no sense to modulate goes last.
 - **Parameters.** The core writes a value, marks it in `paramSet`, then stores the generation;
@@ -233,6 +234,14 @@ Wasp's, a `twonk_cell` line, a `SynthCell` member in the engine with its `begin`
   default. The last value wins and nothing queues, so a knob
   turned fast cannot overflow anything. Values are floats: a real parameter within [min, max],
   an option as its index.
+- **Following a program (ABI 13).** For a cell with programs of its own (the QUADRAVERB's 90, in its
+  firmware) a value made with `cell::addFollowing` rests at -1: "as the loaded program has it". The cell
+  says where it stands (`Processor::stands`, `Instance::stands`, the panel's `param.at`), modulation starts
+  from there, and `Processor::changed` has the texts written again once a program has loaded. So a session
+  or a preset holds the program and only what was changed in it.
+- **Work without blocks.** A silent track rests, and its cell gets no blocks. `Processor::idle` is called
+  meanwhile (again at once while it returns true, else every 100 ms), for what must not wait for sound:
+  a program to load.
 - **Binding by id.** The cell describes itself in `Descriptor`: its parameters (id, label,
   group, kind, widget, range, default, option names), meters, instances and channels. The core binds
   its own parameters to the cell's by id ("bass.freq"), never by position, and binds again and
@@ -428,7 +437,7 @@ int main(int argc, char** argv) { return cell::run(argc, argv, {describe, make})
 ```
 
 `process` runs on a realtime thread: no allocating, locking or blocking there. Build it with
-`twonk_cell(<name> SOURCES ... [UI panel.json] [LUA panel.lua [LUA_DATA data.lua]] [PRESETS presets.txt])` in brain/CMakeLists.txt (it goes
+`twonk_cell(<name> SOURCES ... [UI panel.json] [LUA panel.lua [LUA_LIB kit.lua] [LUA_DATA data.lua]] [PRESETS presets.txt])` in brain/CMakeLists.txt (it goes
 to `build/.../cells/`), add an insert type for it (fx::Type), and add a line to CellRack's
 table: the type, the program, the key for its values' ids.
 
@@ -440,7 +449,7 @@ cell's program file carries in two ELF sections of its own:
 | Section | What | From |
 |---|---|---|
 | `.twonk.ui` | A panel in the ctrlr6 JSON format ([ctrlr6.md](ctrlr6.md)), read by libctrlr's `loadPanel` | `twonk_cell(... UI panel.json)` |
-| `.twonk.lua` | Lua: the panel's mechanics, and drawing. `LUA_DATA`: a second file put in front of it in the same chunk, for tables that are generated (the SHER's presets) | `twonk_cell(... LUA panel.lua [LUA_DATA data.lua])` |
+| `.twonk.lua` | Lua: the panel's mechanics, and drawing. `LUA_DATA`: a second file put in front of it in the same chunk, for tables that are generated (the SHER's presets). `LUA_LIB`: one before both, drawing shared by panels: [neon.lua](../../brain/cells/runtime/neon.lua), GLITCH's look as functions (dials, faders, choices, curves, five by five letters) | `twonk_cell(... LUA panel.lua [LUA_LIB kit.lua] [LUA_DATA data.lua])`. For a screenshot of a page behind taps, `TWONK_CELL_TAPS="0.2,0.3 0.5,0.7"` taps the canvas there, in shares of it |
 | `.twonk.presets` | The effect's presets, for the effect list (below) | `twonk_cell(... PRESETS presets.txt)` |
 
 They are put in by the assembler (`.incbin` in [Sections.S](../../brain/cells/runtime/Sections.S),
@@ -545,7 +554,8 @@ and calls:
 | Call | Does |
 |---|---|
 | `param.get(id)`, `param.set(id, v)`, `param.text(id)` | a value (real: in its range; option: its index), set it as a knob would, the cell's text |
-| `param.list()`, `param.info(id)` | the ids; {label, group, kind, widget, min, max, default, options} |
+| `param.at(id)` | where a value stands: as set, or for one that follows the cell's program and is let go (its minimum), what the program has |
+| `param.list()`, `param.info(id)` | the ids; {label, group, kind, widget, min, max, default, follows, options} |
 | `meter.get(id)` | the latest reading |
 | `ui.show(id, on)`, `ui.dim(id, on)`, `ui.label(id, text)` | a control (by parameter id), panel (by title) or element (by id) hidden, greyed, renamed |
 | `ui.get(var)`, `ui.set(var, v)`, `ui.page(name or n)` | the panel's vars, its page |
@@ -553,13 +563,14 @@ and calls:
 | `core.tempo()`, `core.slot()`, `core.log(text)` | the BPM, "track.2.fx1", a line in the journal |
 | `core.beat()`, `core.running()` | the transport's beat (quarter notes) and whether it plays, for animating in time |
 | `draw.rect(x, y, w, h, o)`, `draw.line(x1, y1, x2, y2, o)`, `draw.circle(x, y, r, o)` | shapes; `o` = {colour, fill, thick, round, glow}. `glow` (not a circle's): soft light round it, that many pixels out |
+| `draw.path({x1, y1, x2, y2, ...}, o)` | a line through all the points, one thing of the list; `o` = {colour, thick, glow, base, shade}: with `base`, a height, what lies between it and the line is filled with `shade` |
 | `draw.text(text, x, y, o)` | `o` = {w, h, size, colour, align = "left" / "center" / "right"} |
 | `draw.pixels(rows, x, y, size, o)` | a bitmap, each of its pixels `size` wide: rows with a newline between, a space an empty pixel, anything else a lit one; `o` = {colour, glow}. One thing of the list, however big |
 | `draw.widget(id, x, y, w, h, o)` | a parameter's control there, `o` = {widget, label, dark}; it works as on any panel. `dark`: light print and a black knob, for a panel that is dark in either theme |
 | `draw.knob(id, x, y, r, o)` | a parameter's bare knob, centred there, without label or value: for a face that prints its own; `o` = {band, colour, cap}: the scale band round it, the pointer, the cap |
 | `draw.meter(id, x, y, w, h, o)` | a meter, `o` = {label, dark} (no label given: its id; "" for none) |
 | `draw.button(label, x, y, w, h, o)` | a button, `o` = {lit}; returns true on the frame it is tapped |
-| `draw.pointer()` | x, y, down, pressed over the canvas, or nil |
+| `draw.pointer()` | x, y, down, pressed over the canvas, or nil; a drag that began on it is followed wherever it goes |
 
 Colours are "#rrggbb", "#rrggbbaa", the theme's "ink", "dim", "accent", "panel", "well" (a
 meter's empty track: use it, not a fixed grey or white, so a canvas reads on any theme), or "red",

@@ -16,6 +16,14 @@ TESTS = test_xypad test_clockin test_keyarp test_recorder test_keytrigger test_s
         test_cellrack test_alienator_cell test_vacmod_cell test_2k2m_cell test_spring_cell test_bbd \
         test_inserts_cell test_screens test_synth_cell test_drop test_grains test_tresonator test_glitch test_openrig test_sher test_tuner test_resonator test_comb test_slicer test_ps101 test_filter test_metasonix test_lemus test_arcade
 
+# These need a ROM that is not in the repository (cells/ROMS.md): left out without it.
+QV_ROM = $(wildcard ../cells/quadraverb/rom/qvv203.bin)
+ifneq ($(QV_ROM),)
+TESTS += test_quadraverb
+else
+$(warning test_quadraverb is left out: it needs brain/cells/quadraverb/rom/qvv203.bin, see brain/cells/ROMS.md)
+endif
+
 # As many at once as there are cores and free gigabytes: a compiler with the sanitizers takes up to one.
 ifndef JOBS
 JOBS := $(shell awk -v c=$$(nproc) '/^MemAvailable/ { m = int($$2 / 1048576); if (m > c) m = c; print (m > 1 ? m : 1) }' /proc/meminfo)
@@ -314,18 +322,29 @@ bbe362_test: ../cells/bbe362/main.cpp $(BBE362_SRC) $(wildcard $(BBE362)/bbe362/
 	$(PROGRAM) $(CXXFLAGS) -O2 -I../include -I../cells/runtime -I$(BBE362) -o $@ ../cells/bbe362/main.cpp $(BBE362_SRC) ../cells/runtime/Cell.cpp sections_be.o -lpthread
 test_lemus: test_lemus.cpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp comp3630_test bbe362_test
 	$(PROGRAM) $(CXXFLAGS) -O2 $(SAN) $(INC) -I$(A3630) -I$(BBE362) -o $@ test_lemus.cpp $(A3630_SRC) $(BBE362_SRC) ../src/CellHost.cpp -lpthread
+# lemus's QUADRAVERB PLUS: the unit's board running its firmware; the test has the cell in it, and looks into its memory
+QV = ../cells/quadraverb
+QV_SRC = $(wildcard $(QV)/upstream/qv/core/*.cpp)
+QV_FLAGS = -O2 -I../cells/runtime -I$(QV) -I$(QV)/upstream -DQUADRAVERB_ROM='"$(abspath $(QV_ROM))"'
+QV_DEPS = $(QV)/main.cpp $(QV)/Controls.hpp $(QV)/Rom.S $(QV_SRC) $(wildcard $(QV)/upstream/qv/core/*.h) $(QV_ROM) $(CELL_DEPS)
+quadraverb_test: $(QV_DEPS) $(QV)/panel.lua $(QV)/programs.lua $(QV)/presets.txt ../cells/runtime/neon.lua
+	$(CC) -c -o sections_qv.o -DCELL_UI_LUA='"$(abspath $(QV)/panel.lua)"' -DCELL_UI_LUA_LIB='"$(abspath ../cells/runtime/neon.lua)"' -DCELL_UI_LUA_DATA='"$(abspath $(QV)/programs.lua)"' -DCELL_PRESETS='"$(abspath $(QV)/presets.txt)"' ../cells/runtime/Sections.S
+	$(CC) -c -o rom_qv.o -DQUADRAVERB_ROM='"$(abspath $(QV_ROM))"' $(QV)/Rom.S
+	$(PROGRAM) $(CXXFLAGS) -I../include $(QV_FLAGS) -o $@ $(QV)/main.cpp $(QV_SRC) ../cells/runtime/Cell.cpp sections_qv.o rom_qv.o -lpthread
+test_quadraverb: test_quadraverb.cpp ../src/CellHost.cpp ../include/CellHost.hpp quadraverb_test
+	$(PROGRAM) $(CXXFLAGS) $(INC) $(QV_FLAGS) -o $@ test_quadraverb.cpp $(QV_SRC) ../src/CellHost.cpp ../cells/runtime/Cell.cpp rom_qv.o -lpthread
 test_comb: test_comb.cpp ../cells/comb/upstream/CombFilterDSP.hpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp comb_test
 	$(PROGRAM) $(CXXFLAGS) -O2 $(SAN) $(INC) -I../cells/comb/upstream -o $@ test_comb.cpp ../src/CellHost.cpp -lpthread
 
 # the panels: the sections read back, the made panel, the Lua's hooks and drawing
 CELLUI_SRC = ../src/CellUi.cpp ../libctrlr/src/ctrlr.cpp
 CELLUI_INC = -DCTRLR_STATIC -I../libctrlr/include -isystem $(CHIP_TP)/json -isystem $(CHIP_TP)/lua
-test_cellui: test_cellui.cpp $(CELLUI_SRC) ../include/CellUi.hpp ../libctrlr/include/ctrlr/ctrlr.hpp lua.a stardust_lpd_test alienator_test tresonator_test glitch_test openrig_test sher_test tuner_test resonator_test comb_test ps101_test metasonix_test tube2k2m_test comp3630_test bbe362_test
+test_cellui: test_cellui.cpp $(CELLUI_SRC) ../include/CellUi.hpp ../libctrlr/include/ctrlr/ctrlr.hpp lua.a stardust_lpd_test alienator_test tresonator_test glitch_test openrig_test sher_test tuner_test resonator_test comb_test ps101_test metasonix_test tube2k2m_test comp3630_test bbe362_test $(if $(QV_ROM),quadraverb_test)
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) $(CELLUI_INC) -I../cells/runtime -o $@ test_cellui.cpp $(CELLUI_SRC) ../cells/runtime/Cell.cpp lua.a -lpthread
 
 # the rack finds the cell where the app would: cells/stardust_lpd (TWONK_CELLS=./cells)
 CELLRACK_SRC = ../src/CellRack.cpp ../src/SynthCell.cpp $(SYNTH_UNITS) ../src/LoopCell.cpp ../src/ChannelMixer.cpp ../src/ExternalLoop.cpp ../src/LevelMeter.cpp ../src/CellCatalog.cpp ../src/CellHost.cpp ../src/Parameters.cpp ../src/Effects.cpp ../src/Equalizer.cpp ../src/Compressor.cpp $(CELLUI_SRC)
-test_insert_presets: test_insert_presets.cpp ../src/InsertPresets.cpp ../include/InsertPresets.hpp $(CELLRACK_SRC) resonator_test comb_test sher_test spring_test bbd_test ps101_test metasonix_test comp3630_test bbe362_test lua.a
+test_insert_presets: test_insert_presets.cpp ../src/InsertPresets.cpp ../include/InsertPresets.hpp $(CELLRACK_SRC) resonator_test comb_test sher_test spring_test bbd_test ps101_test metasonix_test comp3630_test bbe362_test $(if $(QV_ROM),quadraverb_test) lua.a
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) $(CELLUI_INC) -o $@ test_insert_presets.cpp ../src/InsertPresets.cpp $(CELLRACK_SRC) lua.a -lpthread
 
 test_cellrack: test_cellrack.cpp $(CELLRACK_SRC) ../include/CellMidi.hpp ../include/CellRack.hpp ../include/CellHost.hpp ../include/CellUi.hpp ../include/cell/Abi.hpp ../include/LoopCell.hpp stardust_lpd_test alienator_test vacmod_test tube2k2m_test spring_test bbd_test drop_test grains_test tresonator_test glitch_test openrig_test sher_test tuner_test $(INSERT_CELLS) lua.a
@@ -448,6 +467,7 @@ test_ctrlr: test_ctrlr.cpp ../libctrlr/src/ctrlr.cpp ../libctrlr/include/ctrlr/c
 
 clean:
 	rm -rf cells synthcells seqcells obj
+	rm -f test_quadraverb quadraverb_test sections_qv.o rom_qv.o
 	rm -f test_lemus comp3630_test bbe362_test sections_a3.o sections_be.o
 	rm -f test_synth_cell test_drop drop_test test_grains grains_test test_tresonator tresonator_test sections_tr.o test_glitch glitch_test sections_gl.o test_openrig openrig_test sections_or.o test_sher sher_test sections_sh.o sher_dsp.o test_tuner tuner_test sections_tu.o
 	rm -f test_arcade test_clockin test_keyarp test_recorder test_keytrigger test_seqcell test_pads test_thermal test_seqinputs test_mediawatch test_midihotplug test_midiclock test_rtmidi.o test_screens test_cell test_cellui test_cellrack stardust_lpd_test sections.o alienator_test sections_al.o test_alienator_cell vacmod_test sections_vm.o test_vacmod_cell tube2k2m_test sections_tb.o test_2k2m_cell spring_test sections_sp.o bbd_test sections_bb.o test_spring_cell test_bbd test_inserts_cell $(INSERT_CELLS) sections_empty.o test_blast test_rack test_drumcell test_drum_cells drumcells/* geonkick.a geonkickobj/*.o test_mididecode test_net test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive bench_additive test_schaltwerk test_spring test_hive test_mod test_mixer test_transport open303.a open303obj/*.o test_vacmod test_ctrlr lua.a luaobj/*.o test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip chipemu.a chipobj/*.o

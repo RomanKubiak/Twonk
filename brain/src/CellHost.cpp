@@ -491,6 +491,14 @@ bool CellHost::paramText(int instance, int index, char* out, std::size_t size) c
     return t[0] != 0;
 }
 
+bool CellHost::stands(int instance, int index, float& out) const
+{
+    if (!live() || instance < 0 || instance >= instances() || index < 0 || index >= cell::maxParams)
+        return false;
+    out = impl->shm->instance[instance].stands[index].load(std::memory_order_relaxed);
+    return true;
+}
+
 int CellHost::takeMeters(int instance, float* out, int capacity)
 {
     if (!live() || instance < 0 || instance >= instances())

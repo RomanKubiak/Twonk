@@ -37,7 +37,7 @@ constexpr Program programs[] = {{fx::ladder, "filter", "ld"},       {fx::eq, "eq
                                {fx::resonator, "resonator", "rs"}, {fx::comb, "comb", "cb"},
                                {fx::ps101, "ps101", "ps"},
                                {fx::metasonix, "metasonix", "ms"},
-                               {fx::comp3630, "comp3630", "a3"}, {fx::bbe362, "bbe362", "be"}};
+                               {fx::comp3630, "comp3630", "a3"}, {fx::bbe362, "bbe362", "be"}, {fx::quadraverb, "quadraverb", "qv"}};
 
 const Program* programOf(int type)
 {
@@ -319,6 +319,14 @@ void CellRack::Host::setValue(int index, float value)
         p->set(value);
 }
 
+float CellRack::Host::stands(int index)
+{
+    // only for one that follows: any other is where it was set, and this frame's setting has not been to the cell yet
+    float v = value(index);
+    if (index >= 0 && index < static_cast<int>(cell->desc.paramCount) && cell->desc.params[index].follows && v < 0.0f)
+        cell->host->stands(0, index, v);
+    return v;
+}
 std::string CellRack::Host::text(int index)
 {
     char out[cell::textSize + 1];

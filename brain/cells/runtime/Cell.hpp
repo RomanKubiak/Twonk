@@ -56,6 +56,17 @@ public:
     /// @brief Parameter @p index's value as the cell shows it ("104.00 Hz"). @p out comes holding
     ///        the default, which this one leaves: an option's name, or the value with two decimals.
     virtual void paramText(int index, float value, char* out, std::size_t size) const;
+    /// @brief Where a value set to @p value stands: itself, unless it follows the cell's program
+    ///        (@ref addFollowing) and is at its minimum - then what the program has. Modulation
+    ///        starts from it, and the panel's param.at() reads it.
+    virtual float stands(int /*index*/, float value) const { return value; }
+    /// @brief True once after the texts and @ref stands have changed with no value moved (a
+    ///        program has loaded): the runtime then writes them again. Asked after every block.
+    virtual bool changed() { return false; }
+    /// @brief While no blocks come (a silent track rests, the core is stopped): a millisecond or three
+    ///        of work that does not wait for sound, a program to load, say. True while there is more:
+    ///        it is then called again at once, else with the next value or in 100 ms.
+    virtual bool idle() { return false; }
 };
 
 /// @brief What @ref run needs: the description, and one processor per instance.
@@ -72,6 +83,9 @@ int run(int argc, char** argv, const Spec& spec);
 /// @brief Describe a parameter that takes any value in [@p min, @p max].
 void addParam(Descriptor& d, const char* id, const char* label, const char* group, float min, float max, float def,
               Widget widget = knob);
+/// @brief Describe a whole-numbered value of the cell's program, [0, @p max]: it starts at -1, which
+///        means "as the program has it" (see Processor::stands).
+void addFollowing(Descriptor& d, const char* id, const char* label, const char* group, int max, Widget widget = knob);
 /// @brief Describe a parameter that is a choice among @p names; @p def is an index. @p widget
 ///        is how the core draws it: a list, a row of radio buttons, a momentary button or a
 ///        switch of as many positions as there are names (no names: OFF and ON).

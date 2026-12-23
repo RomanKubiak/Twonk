@@ -142,6 +142,7 @@ private:
         float value(int index) override;
         void setValue(int index, float value) override;
         std::string text(int index) override;
+        float stands(int index) override;
         float meter(int index) override;
         bool coreValue(const std::string& id, float& value) override;
         bool setCoreValue(const std::string& id, float value) override;

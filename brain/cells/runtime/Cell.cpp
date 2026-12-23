@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -58,6 +59,7 @@ void writeTexts(Instance& in, const Processor& p, const Descriptor& d, const flo
         }
         p.paramText(static_cast<int>(i), values[i], t, sizeof t);
         std::memcpy(in.text[i], t, sizeof t);
+        in.stands[i].store(p.stands(static_cast<int>(i), values[i]), std::memory_order_relaxed);
     }
     in.textSeq.store(s + 2, std::memory_order_release);
 }
@@ -75,17 +77,19 @@ void loadParams(Instance& in, const Descriptor& d, float* values, std::uint32_t&
 float rest(const MeterInfo& m) { return m.kind == gain ? 1.0f : 0.0f; }
 
 /// @brief The values as set, each moved by the block's modulation (mod: units of its range).
-void modulate(const Descriptor& d, const float* values, const float* mod, std::uint64_t mask, float* out)
+void modulate(const Processor& of, const Descriptor& d, const float* values, const float* mod, std::uint64_t mask, float* out)
 {
     for (std::uint32_t i = 0; i < d.paramCount; ++i) {
         float v = values[i];
         if (i < static_cast<std::uint32_t>(modParams) && ((mask >> i) & 1u)) {
             const ParamInfo& p = d.params[i];
+            v = of.stands(static_cast<int>(i), v);
             if (p.kind == option) {
                 const float top = static_cast<float>(p.options > 0 ? p.options - 1 : 1);
                 v = std::clamp(std::round(v + mod[i] * top), 0.0f, top);
             } else {
-                v = std::clamp(v + mod[i] * (p.max - p.min), std::min(p.min, p.max), std::max(p.min, p.max));
+                const float low = p.follows ? p.min + 1.0f : p.min;   // moved, it no longer follows
+                v = std::clamp(v + mod[i] * (p.max - low), std::min(low, p.max), std::max(low, p.max));
             }
         }
         out[i] = v;
@@ -117,6 +121,7 @@ void serve(Shared& shm, const Descriptor& d, int index, Processor& p, int priori
     bool modded = false;      // the block before was modulated
     std::uint32_t last = lane.request.load(std::memory_order_acquire);
     const timespec idle{0, 100 * 1000 * 1000};
+    auto lastBlock = std::chrono::steady_clock::now();
 
     while (!leaving.load(std::memory_order_relaxed) && shm.stop.load(std::memory_order_acquire) == 0) {
         const std::uint32_t r = lane.request.load(std::memory_order_acquire);
@@ -128,6 +133,12 @@ void serve(Shared& shm, const Descriptor& d, int index, Processor& p, int priori
                 p.setParams(values, static_cast<int>(d.paramCount));
                 writeTexts(in, p, d, values);
                 continue;
+            }
+            // a cell's own work goes on without blocks, but never in between two of them
+            if (std::chrono::steady_clock::now() - lastBlock > std::chrono::milliseconds(80)) {
+                const bool more = p.idle();
+                if (p.changed()) writeTexts(in, p, d, values);
+                if (more) continue;
             }
             futexWait(lane.request, last, &idle);
             continue;
@@ -153,7 +164,7 @@ void serve(Shared& shm, const Descriptor& d, int index, Processor& p, int priori
         // the core's modulation rides on the block: the values as set, moved for this block
         const std::uint64_t mask = b.modMask;
         if (mask) {
-            modulate(d, values, b.mod, mask, moved);
+            modulate(p, d, values, b.mod, mask, moved);
             p.setParams(moved, static_cast<int>(d.paramCount));
         } else if (fresh || modded) {
             p.setParams(values, static_cast<int>(d.paramCount));
@@ -181,6 +192,9 @@ void serve(Shared& shm, const Descriptor& d, int index, Processor& p, int priori
         io.states = shm.panel.state;
         io.extra = shm.extraBytes ? static_cast<void*>(&shm + 1) : nullptr;
         p.process(io);
+        lastBlock = std::chrono::steady_clock::now();
+        if (p.changed())
+            writeTexts(in, p, d, values);
 
         // meters: start again from rest when the core has taken them
         const std::uint32_t t = in.meterTake.load(std::memory_order_acquire);
@@ -233,6 +247,14 @@ void addParam(Descriptor& d, const char* id, const char* label, const char* grou
     p.min = min;
     p.max = max;
     p.def = def;
+}
+
+void addFollowing(Descriptor& d, const char* id, const char* label, const char* group, int max, Widget widget)
+{
+    const std::uint32_t before = d.paramCount;
+    addParam(d, id, label, group, -1.0f, static_cast<float>(max), -1.0f, widget);
+    if (d.paramCount > before)
+        d.params[before].follows = 1;
 }
 
 void addOption(Descriptor& d, const char* id, const char* label, const char* group, std::initializer_list<const char*> names, int def,

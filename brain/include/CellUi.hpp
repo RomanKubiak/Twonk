@@ -54,6 +54,7 @@ public:
         virtual float value(int index) = 0;                       ///< Parameter @p index (the cell's).
         virtual void setValue(int index, float value) = 0;        ///< ... set, as if turned on the panel.
         virtual std::string text(int index) = 0;                  ///< ... as the cell writes it.
+        virtual float stands(int index) { return value(index); }  ///< ... where it stands (cell::Instance::stands).
         virtual float meter(int index) = 0;                       ///< The latest reading of meter @p index.
         virtual bool coreValue(const std::string& id, float& value) = 0;   ///< Any parameter of the core.
         virtual bool setCoreValue(const std::string& id, float value) = 0; ///< One of the slot's own (Host says).
@@ -72,7 +73,7 @@ public:
 
     /// @brief One thing a script drew, in its canvas's pixels from the top left.
     struct Command {
-        enum class Kind { rect, line, circle, text, widget, meter, button, pixels, knob };
+        enum class Kind { rect, line, circle, text, widget, meter, button, pixels, knob, path };
         Kind kind = Kind::rect;
         float x = 0, y = 0, w = 0, h = 0;   ///< A line: from (x, y) to (w, h); a circle: centre (x, y), radius w.
         float thick = 1.0f, round = 0.0f, size = 0.0f;
@@ -81,6 +82,8 @@ public:
         bool dark = false;  ///< A widget, a meter: light print and a black knob, for a dark panel in either theme.
         Colour colour;
         Colour band{Colour::literal, 0}, cap{Colour::literal, 0};   ///< A bare knob's scale and top, rgba 0 for none (colour: its pointer).
+        std::vector<float> points;   ///< A path's: x and y in turn.
+        float base = -1.0f;          ///< A path's: when not negative, what lies between it and this height is filled with @c band.
         std::string text;   ///< Text, a button's or a widget's label ("" for its own); pixels: rows of them, '\n' between, a space an empty one.
         int index = -1;     ///< A widget's parameter, a meter's meter.
         int widget = -1;    ///< A widget drawn as this cell::Widget, -1 as its parameter says.
@@ -90,7 +93,7 @@ public:
     /// @brief The finger or pointer over a canvas, in its pixels.
     struct Pointer {
         float x = 0, y = 0;
-        bool inside = false;    ///< Over the canvas.
+        bool inside = false;    ///< Over the canvas, or held since it went down on it.
         bool down = false;      ///< Held.
         bool pressed = false;   ///< Went down this frame.
     };

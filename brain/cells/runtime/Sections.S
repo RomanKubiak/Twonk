@@ -1,6 +1,7 @@
 /* A cell's panel, carried in its program file (scripture/brain/cells.md, "Panels"):
  *   .twonk.ui   a ctrlr6 panel as JSON (CELL_UI_JSON names the file)
- *   .twonk.lua  its Lua (CELL_UI_LUA; before it CELL_UI_LUA_DATA, a table of presets, say)
+ *   .twonk.lua  its Lua (CELL_UI_LUA; before it CELL_UI_LUA_LIB, drawing functions shared by panels, and
+ *               CELL_UI_LUA_DATA, a table of presets, say: all one chunk)
  *   .twonk.presets  its presets as text (CELL_PRESETS): "preset NAME", then "id value" lines
  * Sections that are not loaded: the core reads them from the file, the cell never maps them.
  * A cell with neither gets a panel the core draws from its parameters' widget types. */
@@ -10,6 +11,9 @@
 #endif
 #ifdef CELL_UI_LUA
     .section .twonk.lua,"",%progbits
+#ifdef CELL_UI_LUA_LIB
+    .incbin CELL_UI_LUA_LIB
+#endif
 #ifdef CELL_UI_LUA_DATA
     .incbin CELL_UI_LUA_DATA
 #endif

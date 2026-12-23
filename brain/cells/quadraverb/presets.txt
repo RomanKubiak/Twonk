@@ -1,0 +1,216 @@
+# QUADRAVERB's presets: the unit's 90 factory programs by name (each is only its number: the values are in
+# the firmware), then Twonk's own. "preset NAME", then "id value"; a value not named is as the program has it.
+preset 00 EQ+CRS+DLY+RVB
+program 0
+preset 01 PRE EQ REVERB
+program 1
+preset 02 POST EQ REVERB
+program 2
+preset 03 GATED REVERB
+program 3
+preset 04 STEREO CHORUS
+program 4
+preset 05 STEREO FLANGE
+program 5
+preset 06 PINGPONG DELAY
+program 6
+preset 07 DETUNE +12
+program 7
+preset 08 LEZLY aftr tch
+program 8
+preset 09 5 BAND PARA EQ
+program 9
+preset 10 SMALL ROOM
+program 10
+preset 11 MEDIUM ROOM
+program 11
+preset 12 LARGE ROOM
+program 12
+preset 13 SMALL HALL
+program 13
+preset 14 MEDIUM HALL
+program 14
+preset 15 Concert Hall 1
+program 15
+preset 16 Concert Hall 2
+program 16
+preset 17 SML VOCALPLATE
+program 17
+preset 18 MED VOCALPLATE
+program 18
+preset 19 LRG VOCALPLATE
+program 19
+preset 20 LO DIFUZ CHMBR
+program 20
+preset 21 RICH CHAMBER
+program 21
+preset 22 KINGS CHAMBER
+program 22
+preset 23 SML TIGHT GATE
+program 23
+preset 24 BRITELITE GATE
+program 24
+preset 25 SMOOTH GATE
+program 25
+preset 26 MEAN GATE
+program 26
+preset 27 GATE PLUS VERB
+program 27
+preset 28 FLANGE/GATE
+program 28
+preset 29 FLANGE/GATE 2
+program 29
+preset 30 MONO FLANGE
+program 30
+preset 31 TRIGGER FLANGE
+program 31
+preset 32 TWITCH FLANGER
+program 32
+preset 33 MONO CHORUS
+program 33
+preset 34 CHORUS ROOM
+program 34
+preset 35 CHORUS REVERB
+program 35
+preset 36 CHORUS DELAY
+program 36
+preset 37 STEREO PITCH
+program 37
+preset 38 LOOSE LEZLIE
+program 38
+preset 39 P.BEND LEZLIE
+program 39
+preset 40 167 ms DELAY
+program 40
+preset 41 250 ms DELAY
+program 41
+preset 42 500 ms DELAY
+program 42
+preset 43 1500 ms DELAY
+program 43
+preset 44 ECHO 2the LEFT
+program 44
+preset 45 ECHO-FLANGE
+program 45
+preset 46 FLANGED ECHOES
+program 46
+preset 47 FLANGED ECHO 2
+program 47
+preset 48 REVERSE ECHO
+program 48
+preset 49 PichReversEcho
+program 49
+preset 50 RAD KICK
+program 50
+preset 51 AMAZING BASS
+program 51
+preset 52 BALLAD SNARE 1
+program 52
+preset 53 BALLAD SNARE 2
+program 53
+preset 54 WET RHYTHM GTR
+program 54
+preset 55 WET ECHO STRAT
+program 55
+preset 56 SKANK GUITAR
+program 56
+preset 57 LEAD GUITAR 1
+program 57
+preset 58 Lead Guitar 2
+program 58
+preset 59 GREASE GUITAR
+program 59
+preset 60 CONCERT GUITAR
+program 60
+preset 61 ACOUSTIC GTR
+program 61
+preset 62 ROCK ACOUSTIC
+program 62
+preset 63 CHORUSTRINGS 1
+program 63
+preset 64 CHORUSTRINGS 2
+program 64
+preset 65 Roadz Chorus+
+program 65
+preset 66 HOLMES'Plate
+program 66
+preset 67 SUSPEDAL LEZLY
+program 67
+preset 68 STEREO SPREAD1
+program 68
+preset 69 STEREO SPREAD2
+program 69
+preset 70 DELAYED REVERB
+program 70
+preset 71 DEEP SPACE EKO
+program 71
+preset 72 RONG WAY VERB
+program 72
+preset 73 VERB SHIFTER
+program 73
+preset 74 MULTI VOCAL
+program 74
+preset 75 TAJ MAHAL modw
+program 75
+preset 76 VELOCITY ECHO+
+program 76
+preset 77 VELOCITY ECHO-
+program 77
+preset 78 VELOCITY+REVRB
+program 78
+preset 79 VELOCITY-REVRB
+program 79
+preset 80 MULTI TAP
+program 80
+preset 81 TOUCH PANTAP+
+program 81
+preset 82 MEDM TAP PAN~
+program 82
+preset 83 MULTITAP 80BPM
+program 83
+preset 84 FLASHBACK
+program 84
+preset 85 SAMPLING QV
+program 85
+preset 86 AUTO-PANNING
+program 86
+preset 87 TREMOLO QV
+program 87
+preset 88 RNG MOD+4 RHDS
+program 88
+preset 89 RESONATION+RVB
+program 89
+preset Send Hall
+program 16
+dry 0
+preset Send Plate
+program 19
+dry 0
+preset Dub Chamber
+program 21
+dry 0
+rev.decay 92
+rev.high 18
+rev.low 56
+preset Ring Drone
+program 88
+ring.shift 37
+rev.decay 88
+preset Tuned Resonance
+program 89
+res.decay 94
+res.1 24
+res.2 31
+res.3 36
+res.4 39
+res.5 43
+preset Wide Taps
+program 80
+tap1.pan 0
+tap2.pan 198
+dly.master 45
+preset Reverse Swell
+program 16
+rev.type 4
+rev.decay 70
+dry 0

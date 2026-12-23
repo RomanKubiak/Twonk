@@ -243,9 +243,28 @@ struct Drawer {
         CellUi::Pointer pointer;
         pointer.x = mouse.x - a.x;
         pointer.y = mouse.y - a.y;
-        pointer.inside = ImGui::IsWindowHovered() && mouse.x >= a.x && mouse.x < b.x && mouse.y >= a.y && mouse.y < b.y;
+        const bool over = ImGui::IsWindowHovered() && mouse.x >= a.x && mouse.x < b.x && mouse.y >= a.y && mouse.y < b.y;
+        // a drag that began on this canvas stays its own until it is let go, wherever it goes
+        ImGuiStorage* kept = ImGui::GetStateStorage();
+        const ImGuiID heldId = ImGui::GetID((id + "##held").c_str());
+        bool mine = kept->GetBool(heldId);
+        if (over && ImGui::IsMouseClicked(0)) mine = true;
+        else if (!ImGui::IsMouseDown(0)) mine = false;
+        kept->SetBool(heldId, mine);
+        pointer.inside = over || mine;
         pointer.down = pointer.inside && ImGui::IsMouseDown(0);
-        pointer.pressed = pointer.inside && ImGui::IsMouseClicked(0);
+        pointer.pressed = over && ImGui::IsMouseClicked(0);
+        if (static const char* const taps = std::getenv("TWONK_CELL_TAPS"); taps) {   // screenshots: "0.2,0.3 0.5,0.7", taps in shares of the canvas
+            const int frame = ImGui::GetFrameCount() - 60;
+            float tx = 0.0f, ty = 0.0f;
+            int used = 0, n = 0;
+            for (const char* at = taps; frame >= 0 && std::sscanf(at, " %f,%f%n", &tx, &ty, &used) == 2; at += used, ++n)
+                if (frame / 8 == n && frame % 8 < 2) {
+                    pointer.x = tx * (b.x - a.x), pointer.y = ty * (b.y - a.y);
+                    pointer.inside = pointer.down = true;
+                    pointer.pressed = frame % 8 == 0;
+                }
+        }
         const std::vector<CellUi::Command> list = ui.draw(id, b.x - a.x, b.y - a.y, pointer);   // a copy: a widget may draw again
         ImDrawList* dl = ImGui::GetWindowDrawList();
         dl->PushClipRect(a, b, true);
@@ -270,6 +289,24 @@ struct Drawer {
                 dl->AddLine(p0, ImVec2(a.x + c.w, a.y + c.h), col, c.thick);
                 break;
             case CellUi::Command::Kind::pixels: pixels(dl, c.text, p0, c.size, col, c.glow); break;
+            case CellUi::Command::Kind::path: {
+                static std::vector<ImVec2> way;
+                way.clear();
+                for (std::size_t i = 0; i + 1 < c.points.size(); i += 2) way.emplace_back(a.x + c.points[i], a.y + c.points[i + 1]);
+                if (way.size() < 2) break;
+                if (c.base >= 0.0f) {
+                    const float base = a.y + c.base;
+                    const ImU32 shade = colourOf(c.band);
+                    for (std::size_t i = 0; i + 1 < way.size(); ++i)
+                        dl->AddQuadFilled(way[i], way[i + 1], ImVec2(way[i + 1].x, base), ImVec2(way[i].x, base), shade);
+                }
+                if (c.glow > 0.0f) {
+                    const ImU32 soft = (col & ~IM_COL32_A_MASK) | (static_cast<ImU32>(static_cast<float>(col >> IM_COL32_A_SHIFT) * 0.13f) << IM_COL32_A_SHIFT);
+                    for (int k = 3; k > 0; --k) dl->AddPolyline(way.data(), static_cast<int>(way.size()), soft, c.thick + c.glow * 2.0f * static_cast<float>(k) / 3.0f);
+                }
+                dl->AddPolyline(way.data(), static_cast<int>(way.size()), col, c.thick);
+                break;
+            }
             case CellUi::Command::Kind::circle:
                 if (c.fill) dl->AddCircleFilled(p0, c.w, col);
                 else dl->AddCircle(p0, c.w, col, 0, c.thick);

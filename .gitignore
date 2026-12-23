@@ -25,3 +25,9 @@ brain/samples/mini-pops-7.zip
 
 # keys and Wi-Fi settings of the old visualizer image: never in git
 /eyes/c2/os/local/
+
+# ROMs: never in git. A cell that needs one is built only when the file is there (brain/cells/ROMS.md)
+/brain/cells/*/rom/*
+!/brain/cells/*/rom/README.md
+/food/roms/EPROM Pack 90s vintage synths/
+/food/roms/EPROM Pack 90s vintage synths.zip

@@ -156,6 +156,11 @@ struct CellUiLua {
         lua_pushstring(L, self(L).host.text(param(L, 1)).c_str());
         return 1;
     }
+    static int paramAt(lua_State* L)
+    {
+        lua_pushnumber(L, self(L).host.stands(param(L, 1)));
+        return 1;
+    }
     static int paramList(lua_State* L)
     {
         const cell::Descriptor& d = self(L).desc;
@@ -177,6 +182,7 @@ struct CellUiLua {
         lua_pushnumber(L, p.min), lua_setfield(L, -2, "min");
         lua_pushnumber(L, p.max), lua_setfield(L, -2, "max");
         lua_pushnumber(L, p.def), lua_setfield(L, -2, "default");
+        lua_pushboolean(L, p.follows != 0), lua_setfield(L, -2, "follows");
         lua_createtable(L, static_cast<int>(p.options), 0);
         for (std::uint32_t o = 0; o < p.options && o < static_cast<std::uint32_t>(cell::maxOptions); ++o) {
             lua_pushstring(L, p.optionNames[o]);
@@ -327,6 +333,23 @@ struct CellUiLua {
     {
         CellUi::Command& c = add(L, CellUi::Command::Kind::line, 5);
         c.x = n(L, 1), c.y = n(L, 2), c.w = n(L, 3), c.h = n(L, 4);
+        return 0;
+    }
+    static int drawPath(lua_State* L)   // {x1, y1, x2, y2, ...}
+    {
+        luaL_checktype(L, 1, LUA_TTABLE);
+        const lua_Integer count = std::min<lua_Integer>(static_cast<lua_Integer>(lua_rawlen(L, 1)), 2048);
+        CellUi::Command& c = add(L, CellUi::Command::Kind::path, 2);
+        c.points.reserve(static_cast<std::size_t>(count));
+        for (lua_Integer i = 1; i + 1 <= count; i += 2)
+            for (lua_Integer k = 0; k < 2; ++k) {
+                lua_rawgeti(L, 1, i + k);
+                c.points.push_back(static_cast<float>(lua_tonumber(L, -1)));
+                lua_pop(L, 1);
+            }
+        c.base = number(L, 2, "base", -1.0f);
+        const std::string shade = field(L, 2, "shade", "");
+        if (!shade.empty()) c.band = colourOf(shade);
         return 0;
     }
     static int drawCircle(lua_State* L)
@@ -510,14 +533,14 @@ void CellUi::loadLua(const std::string& code, const std::string& name)
         }
         lua_setglobal(L, tableName);
     };
-    table("param", {{"get", CellUiLua::paramGet}, {"set", CellUiLua::paramSet}, {"text", CellUiLua::paramText},
+    table("param", {{"get", CellUiLua::paramGet}, {"set", CellUiLua::paramSet}, {"text", CellUiLua::paramText}, {"at", CellUiLua::paramAt},
                     {"list", CellUiLua::paramList}, {"info", CellUiLua::paramInfo}});
     table("meter", {{"get", CellUiLua::meterGet}});
     table("ui", {{"show", CellUiLua::uiShow}, {"dim", CellUiLua::uiDim}, {"label", CellUiLua::uiLabel}, {"get", CellUiLua::uiGet},
                  {"set", CellUiLua::uiSet}, {"page", CellUiLua::uiPage}});
     table("core", {{"get", CellUiLua::coreGet}, {"set", CellUiLua::coreSet}, {"tempo", CellUiLua::coreTempo}, {"beat", CellUiLua::coreBeat}, {"running", CellUiLua::coreRunning},
                    {"slot", CellUiLua::coreSlot}, {"log", CellUiLua::coreLog}});
-    table("draw", {{"rect", CellUiLua::drawRect}, {"line", CellUiLua::drawLine}, {"circle", CellUiLua::drawCircle},
+    table("draw", {{"rect", CellUiLua::drawRect}, {"line", CellUiLua::drawLine}, {"path", CellUiLua::drawPath}, {"circle", CellUiLua::drawCircle},
                    {"text", CellUiLua::drawText}, {"pixels", CellUiLua::drawPixels}, {"widget", CellUiLua::drawWidget}, {"knob", CellUiLua::drawKnob}, {"meter", CellUiLua::drawMeter},
                    {"button", CellUiLua::drawButton}, {"pointer", CellUiLua::drawPointer}});
 

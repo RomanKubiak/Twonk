@@ -71,7 +71,7 @@ case "${1:-release}" in
         [ -f build/aarch64/twonk ] || cross Release
         rsync -a build/aarch64/twonk build/aarch64/fonts build/aarch64/cells "$host":twonk/
         # the machines' ROMs (the CHIP page's ESQ-1), from the repo's food/roms
-        [ -d ../food/roms ] && rsync -a ../food/roms/ "$host":twonk/roms/
+        [ -d ../food/roms ] && rsync -a --exclude 'EPROM Pack*' ../food/roms/ "$host":twonk/roms/
         # the CTRLR page's device files, each a directory with its JSON and resources
         rsync -a --delete ctrlr6/ "$host":twonk/ctrlr6/
         # SFZ instrument packs (generated from the zips by samples/tools/build_packs.py) so

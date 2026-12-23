@@ -28,6 +28,8 @@
 ///   default). The last value wins; nothing queues.
 /// - value texts: the cell writes each parameter's text as it shows it ("104.00 Hz"), under a
 ///   sequence count the core reads around its copy.
+/// - where they stand (ABI 13): the cell writes each value as it is in force beside its text; the same
+///   as set, but for one that follows the cell's program (@c ParamInfo::follows).
 /// - meters: the cell keeps each one's reading since the core last took them (a level: the
 ///   highest; a gain: the lowest); the core reads them, then bumps @c meterTake, and the cell
 ///   starts again from rest.
@@ -65,12 +67,12 @@
 namespace cell {
 
 constexpr std::uint32_t magic = 0x4C4C4543;   ///< "CELL"
-constexpr std::uint32_t abiVersion = 12;      ///< Bumped when this layout changes.
+constexpr std::uint32_t abiVersion = 13;      ///< Bumped when this layout changes.
 
 constexpr std::size_t cacheLine = 64;   ///< Cortex-A72, A76 and A55 alike.
 
 constexpr int maxInstances = 1;   ///< One effect per process; the core starts as many processes as slots use cells.
-constexpr int maxParams = 96;
+constexpr int maxParams = 192;
 constexpr int modParams = 64;     ///< How many of them, the first, the core can modulate (Block::modMask).
 constexpr int setWords = (maxParams + 63) / 64;   ///< Words of @c paramSet.
 constexpr int maxMeters = 16;
@@ -143,6 +145,7 @@ struct ParamInfo {
     std::uint32_t kind;     ///< @ref ParamKind
     std::uint32_t options;  ///< An option parameter's choice count.
     std::uint32_t widget;   ///< @ref Widget
+    std::uint32_t follows;  ///< 1 (ABI 13): min means "as the loaded program has it"; its own range starts at min + 1.
     float min, max, def;
     char optionNames[maxOptions][textSize];
 };
@@ -238,6 +241,7 @@ struct Instance {
     // written by the cell
     alignas(cacheLine) std::atomic<std::uint32_t> textSeq;   ///< Odd while the cell rewrites @c text.
     char text[maxParams][textSize];
+    std::atomic<float> stands[maxParams];   ///< (ABI 13) Where each value stands: as set, or what the program has for one that follows it.
     alignas(cacheLine) std::atomic<float> meter[maxMeters];
     MidiRing midiIn;    ///< Core to cell, taken before the next block.
     MidiRing midiOut;   ///< Cell to core.

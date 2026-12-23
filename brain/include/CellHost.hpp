@@ -74,6 +74,9 @@ public:
     /// @brief The cell's text for parameter @p index of @p instance as it now stands. False when
     ///        the cell is not live or the text was being rewritten.
     bool paramText(int instance, int index, char* out, std::size_t size) const;
+    /// @brief Where the cell has parameter @p index: as set, or, for one that follows the cell's
+    ///        program, what the program has. False when the cell is not live.
+    bool stands(int instance, int index, float& out) const;
     /// @brief The meters of @p instance since the last call, then put back to rest. One thread
     ///        only (it is the one writer of the take count). Returns how many were written.
     int takeMeters(int instance, float* out, int capacity);

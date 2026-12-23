@@ -332,12 +332,12 @@ target_include_directories(cell_runtime PUBLIC ${CMAKE_SOURCE_DIR}/cells/runtime
 target_compile_options(cell_runtime PRIVATE -Wall -Wextra)
 target_link_libraries(cell_runtime PUBLIC Threads::Threads)
 
-# twonk_cell(<name> SOURCES ... [UI <panel.json>] [LUA <panel.lua> [LUA_DATA <tables.lua>]] [PRESETS <presets.txt>]): a cell program in cells/,
+# twonk_cell(<name> SOURCES ... [UI <panel.json>] [LUA <panel.lua> [LUA_LIB <kit.lua>] [LUA_DATA <tables.lua>]] [PRESETS <presets.txt>]): a cell program in cells/,
 # its panel files carried in sections of its own (.twonk.ui, .twonk.lua; cells/runtime/Sections.S)
 # that the core reads from the file. Either may be left out, or both (scripture/brain/cells.md).
-# LUA_DATA goes in front of the Lua, in one chunk with it.
+# LUA_LIB (cells/runtime/neon.lua, the neon panels' kit) and LUA_DATA go in front of the Lua, in one chunk with it.
 function(twonk_cell name)
-    cmake_parse_arguments(CELL "" "UI;LUA;LUA_DATA;PRESETS" "SOURCES" ${ARGN})
+    cmake_parse_arguments(CELL "" "UI;LUA;LUA_LIB;LUA_DATA;PRESETS" "SOURCES" ${ARGN})
     set(sections ${CMAKE_SOURCE_DIR}/cells/runtime/Sections.S)
     add_executable(${name} ${CELL_SOURCES} ${sections})
     target_link_libraries(${name} PRIVATE cell_runtime)
@@ -363,6 +363,11 @@ function(twonk_cell name)
         get_filename_component(CELL_LUA_DATA ${CELL_LUA_DATA} ABSOLUTE)
         target_compile_definitions(${name} PRIVATE CELL_UI_LUA_DATA="${CELL_LUA_DATA}")
         list(APPEND embedded ${CELL_LUA_DATA})
+    endif()
+    if(CELL_LUA_LIB)
+        get_filename_component(CELL_LUA_LIB ${CELL_LUA_LIB} ABSOLUTE)
+        target_compile_definitions(${name} PRIVATE CELL_UI_LUA_LIB="${CELL_LUA_LIB}")
+        list(APPEND embedded ${CELL_LUA_LIB})
     endif()
     # .incbin is not followed by the dependency scan: name the files, so an edit rebuilds
     if(embedded)
@@ -504,6 +509,35 @@ foreach(unit "comp3630;a3630;unit.cpp;oversampler.cpp" "bbe362;bbe362;unit.cpp;o
     target_include_directories(${name} PRIVATE ${upstream})
     set_source_files_properties(cells/${name}/main.cpp ${unit} PROPERTIES COMPILE_OPTIONS "-O3")
 endforeach()
+
+# QUADRAVERB: lemus's Alesis QuadraVerb Plus (AGPL-3.0) running the unit's own firmware, which is not in the
+# repository: the cell is built when the ROM is in its folder, and left out, with a word about it, when not
+# (cells/ROMS.md). Its slot is in the list either way, and plays dry without the program.
+function(twonk_rom ok cell file sha1)
+    set(${ok} OFF PARENT_SCOPE)
+    if(NOT EXISTS ${CMAKE_SOURCE_DIR}/${file})
+        message(WARNING "the ${cell} cell is left out: it needs ${file} (brain/cells/ROMS.md)")
+        return()
+    endif()
+    file(SHA1 ${CMAKE_SOURCE_DIR}/${file} found)
+    if(NOT found STREQUAL sha1)
+        message(WARNING "the ${cell} cell is left out: ${file} is not the ROM it needs (SHA-1 ${found}, not ${sha1}; brain/cells/ROMS.md)")
+        return()
+    endif()
+    set(${ok} ON PARENT_SCOPE)
+endfunction()
+# looked for again at every build, so that a ROM put there later is found without configuring by hand
+file(GLOB CELL_ROMS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/cells/*/rom/*)
+twonk_rom(QUADRAVERB_ROM_OK quadraverb cells/quadraverb/rom/qvv203.bin 5f97c5cb6b209643bed6ec4046662c87c317a9ee)
+if(QUADRAVERB_ROM_OK)
+    set(QV ${CMAKE_SOURCE_DIR}/cells/quadraverb/upstream/qv/core)
+    set(QV_SOURCES cells/quadraverb/main.cpp ${QV}/unit.cpp ${QV}/board.cpp ${QV}/dasp24.cpp ${QV}/i8031.cpp)
+    twonk_cell(quadraverb SOURCES ${QV_SOURCES} cells/quadraverb/Rom.S
+               LUA cells/quadraverb/panel.lua LUA_LIB cells/runtime/neon.lua LUA_DATA cells/quadraverb/programs.lua PRESETS cells/quadraverb/presets.txt)
+    target_include_directories(quadraverb PRIVATE ${CMAKE_SOURCE_DIR}/cells/quadraverb/upstream)
+    target_compile_definitions(quadraverb PRIVATE QUADRAVERB_ROM="${CMAKE_SOURCE_DIR}/cells/quadraverb/rom/qvv203.bin")
+    set_source_files_properties(${QV_SOURCES} PROPERTIES COMPILE_OPTIONS "-O3")
+endif()
 
 # OPENRIG: the three distortion pedals of Siryu6/openrig-fx, ported from its Rust. GPL-3.0-or-later,
 # so as with GEONKICK nothing of it goes near the twonk target (cells/openrig/README.md).

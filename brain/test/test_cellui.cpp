@@ -2,13 +2,16 @@
 // the parameters' widget types, and the Lua's hooks and drawing.
 #include "CellUi.hpp"
 #include "Cell.hpp"
+#include "../cells/quadraverb/Describe.hpp"
 
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <fstream>
 #include <functional>
 #include <map>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -644,7 +647,7 @@ int main(int, char** argv)
             const char* program;
             std::function<void(cell::Descriptor&)> describe;
         };
-        const Panel panels[] = {
+        const Panel fixed[] = {
             {"./resonator_test",
              [](cell::Descriptor& d) {
                  for (const char* k : {"frequency", "structure", "brightness", "damping", "position"}) cell::addParam(d, k, k, "RESONATOR", 0, 1, 0.5f);
@@ -732,6 +735,17 @@ int main(int, char** argv)
                  for (const char* m : {"in", "out", "glow", "carrier", "pulse", "volts", "left", "right"}) cell::addMeter(d, m, cell::level);
              }},
         };
+        std::vector<Panel> panels(std::begin(fixed), std::end(fixed));
+        // the QUADRAVERB in each of its configurations, when its ROM was here to build it
+        if (std::ifstream("./quadraverb_test")) {
+            panels.push_back({"./quadraverb_test", quad::describe});
+            static int configuration;
+            for (configuration = 0; configuration < quad::configCount; ++configuration)
+                panels.push_back({"./quadraverb_test", [c = configuration](cell::Descriptor& d) {
+                                      quad::describe(d);
+                                      d.params[quad::lateFirst + quad::lConfig].def = static_cast<float>(c);
+                                  }});
+        }
         for (const Panel& panel : panels) {
             cellui::Sections s;
             CHECK(cellui::readSections(panel.program, s, error));
