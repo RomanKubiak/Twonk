@@ -193,7 +193,7 @@ void VideoView::editSlot(int slot)
 void VideoView::draw(ImVec2 pos, ImVec2 size)
 {
     // a different shader has different parameters: leave its editor (but not while the catalog
-    // is still unknown, so an editor opened at launch survives until the Zero answers)
+    // is still unknown, so an editor opened at launch survives until the C2 answers)
     const int shaderIndex = video.currentShader();
     if (shaderIndex >= 0 && shownShader >= 0 && shaderIndex != shownShader && editingSlot < VideoControl::maxParams)
         editSlot(-1);
@@ -306,7 +306,7 @@ float VideoView::drawHeader(ImVec2 pos, float width)
                                                                                    : Theme::accent(0.9f));
 
     float height = Theme::px(8.0f) + rowH + Theme::px(6.0f);
-    // the Zero's last error (e.g. a compile log), or its camera's, on its own line
+    // the C2's last error (e.g. a compile log), or its camera's, on its own line
     if (!video.lastError().empty() || !video.cameraError().empty()) {
         const float errH = Theme::px(20.0f);
         std::string err = video.lastError().empty() ? "CAMERA  -  " + video.cameraError() : video.lastError();

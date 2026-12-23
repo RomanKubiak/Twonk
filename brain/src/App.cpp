@@ -474,9 +474,9 @@ bool App::init()
         activeTracks.push_back(sequencer.isActive(track));
     appliedLayout = sequencer.layoutVersion();  // the start layout; the engine loads its instruments itself
 
-    // Optional OSC link to the Pi Zero visualizer. Set TWONK_OSC_TARGET=host:port (the Zero's
-    // address and zeroapp's port) to enable it; unset = no-op. Opened even for headless screenshots
-    // so the VIDEO view can be captured against a stand-in Zero.
+    // Optional OSC link to the ODROID-C2 visualizer. Set TWONK_OSC_TARGET=host:port (the C2's
+    // address and c2app's port) to enable it; unset = no-op. Opened even for headless screenshots
+    // so the VIDEO view can be captured against a stand-in C2.
     osc.openFromEnv();
 
     // Audio/MIDI engine + external control. Skipped in headless screenshot runs, which have no audio
@@ -1449,8 +1449,8 @@ void App::partialsVideo()
     const double now = ImGui::GetTime();
     constexpr int n = Additive::videoPartials;
 
-    // to the Zero: the first 32 partials' levels, as uniform float u_part[32], -60..0 dB as 0..1
-    // like the SPECTRUM - each when it moves, all of them twice a second (a Zero that restarted
+    // to the C2: the first 32 partials' levels, as uniform float u_part[32], -60..0 dB as 0..1
+    // like the SPECTRUM - each when it moves, all of them twice a second (a C2 that restarted
     // gets them again)
     if (osc.active()) {
         const bool all = now - partialsSentAt > 0.5;
@@ -1491,7 +1491,7 @@ void App::partialsVideo()
     if (!grabber.running()) grabber.start();
     const VideoCapture::Status st = grabber.status();
     if (!st.open || st.width <= 0 || st.height <= 0) return;
-    const float aspect = video.pictureAspect();   // the Zero's picture, however the grabber squeezes it
+    const float aspect = video.pictureAspect();   // the C2's picture, however the grabber squeezes it
     std::vector<float> xy(static_cast<std::size_t>(2 * n));
     for (int k = 0; k < n; ++k)
         Additive::videoSpot(k + 1, aspect, 0.0f, xy[static_cast<std::size_t>(2 * k)], xy[static_cast<std::size_t>(2 * k + 1)]);

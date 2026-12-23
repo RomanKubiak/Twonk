@@ -42,7 +42,6 @@
 /etc/NetworkManager/system-connections/dlink6.nmconnection
 /etc/NetworkManager/system-connections/vault6.nmconnection
 /etc/NetworkManager/system-connections/vault.nmconnection
-/etc/NetworkManager/system-connections/zero2w.nmconnection
 /etc/networks
 /etc/nsswitch.conf
 /etc/pam.d/common-account
@@ -86,7 +85,6 @@
 /etc/systemd/system/twonk-gadget.service
 /etc/systemd/system/twonk.service
 /etc/systemd/system/sshd.service
-/etc/systemd/system/zero2w-rpiboot.service
 /etc/timezone
 /etc/udev/rules.d/90-twonk-ads1115.rules
 /etc/udev/rules.d/99-rpi-keyboard.rules

@@ -26,7 +26,6 @@ systemd-pstore.service
 systemd-timesyncd.service
 udisks2.service
 wpa_supplicant.service
-zero2w-rpiboot.service
 cloud-init-hotplugd.socket
 remote-fs.target
 apt-daily-upgrade.timer

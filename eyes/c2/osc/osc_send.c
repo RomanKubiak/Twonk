@@ -1,7 +1,7 @@
 /* osc_send - tiny OSC-over-UDP sender. Zero dependencies.
  *
  * Fires one OSC message with float arguments - enough to poke a shader uniform in
- * glslViewer (or osc_recv) without running the full twonk app.
+ * c2app (or osc_recv) without running the full twonk app.
  *
  *   make
  *   ./osc_send 127.0.0.1 8000 /u_hit 1.0

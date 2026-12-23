@@ -1,7 +1,7 @@
 // NEON SIEGE on the C2: the brain's game (brain/src/ArcadeGame.cpp, copied over by install.sh)
 // run here and drawn over a shader that asks for it ("@game" in its source), into the frame the
 // post effects read - so the game is one more picture for the VJ page. The touch screen plays it;
-// its sounds are the brain's (/zero/sfx: the core's synth, on the GAME strip).
+// its sounds are the brain's (/c2/sfx: the core's synth, on the GAME strip).
 #pragma once
 #ifdef __cplusplus
 extern "C" {

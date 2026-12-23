@@ -33,7 +33,6 @@ reference to [api/](api/) (not kept in git).
 ## eyes/ — video
 
 - [eyes/c2.md](eyes/c2.md)
-- [eyes/visualizer.md](eyes/visualizer.md)
 
 ## limbs/ — modules
 

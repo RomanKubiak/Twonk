@@ -13,7 +13,7 @@ class Parameter;
 class Parameters;
 
 /// @brief PARTIALS on the DRONE page: the spectrum as it sounds (a bar a partial, coloured by
-///        the pitch class it falls on), the same partials as the Zero will draw them (a polygon
+///        the pitch class it falls on), the same partials as the C2 will draw them (a polygon
 ///        each on a spiral - its sides from its number, its size from its level, its turn from
 ///        its frequency, its colour from its pitch class), the knobs in three groups (SPECTRUM,
 ///        MOTION, ENVELOPE) and two octaves of keys to play it - HOLD keeps a chord sounding.
@@ -24,7 +24,7 @@ public:
     void setThermal(class QwiicDevices* q) { qwiic = q; }   ///< @brief The camera the levels can come from (not owned).
 
     /// @brief A partial's hue (0..1) from the pitch class its frequency falls on: C red, round
-    ///        the wheel to B. The Zero uses the same.
+    ///        the wheel to B. The C2 uses the same.
     static float hueOf(float hz);
 
 private:

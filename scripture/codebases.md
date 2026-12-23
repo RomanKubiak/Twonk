@@ -5,13 +5,13 @@ Separate codebases, each with its own pinned build environment:
 | Dir | Target | Toolchain | Output |
 |-----|--------|-----------|--------|
 | [brain/](../brain/) | Raspberry Pi 4, the core (Raspberry Pi OS trixie, or its own Buildroot image) | aarch64-linux-gnu-g++ 14, SDL 2.32, Dear ImGui 1.92.9 | `brain/build/aarch64/twonk` |
-| [eyes/c2/](../eyes/c2/) | zeroapp, the shader visualizer: the ODROID-C2 (Armbian, built on the C2) and the Pi Zero (Buildroot) | gcc, EGL/GLES2 | `/usr/local/bin/zeroapp` on the C2 |
+| [eyes/c2/](../eyes/c2/) | c2app, the shader visualizer: the ODROID-C2 (Armbian, built on the C2) | gcc, EGL/GLES2 | `/usr/local/bin/c2app` on the C2 |
 | [limbs/teensy/](../limbs/teensy/) | Teensy 4.0 + Audio Shield (SGTL5000), the sound engine | PlatformIO, Arduino framework (`board = teensy40`) | `limbs/teensy/.pio/build/teensy40/firmware.hex` |
 | [limbs/odyssey/](../limbs/odyssey/) | Waveshare Core2350B (RP2350B + 8 MB PSRAM) + PCM5102 I2S DAC, a multitimbral ARP-Odyssey-style synth | C++17, Pico C SDK 2.1.1 + TinyUSB, arm-none-eabi-gcc 12 | `limbs/odyssey/build/odyssey.uf2` |
 | [limbs/evolver/](../limbs/evolver/) | Teensy 4.1 + audio shield Rev D, a DSI Evolver simulation that poly-chains with the hardware | C++17, PlatformIO + Teensy audio library | `limbs/evolver/.pio/build/teensy41/firmware.hex` |
 | [telepathy/](../telepathy/) | the network session server and its protocol: x86-64 Windows and Linux | C++20, standalone Asio 1.30, CMake + Ninja (MSVC or g++ 14) | `telepathy/build/telepathy` |
 
-The `podman`-based codebases (`brain/`, `eyes/c2/` for the Pi Zero, `limbs/odyssey/`, `limbs/prophet/`) need only `podman` on the host; the first build of each image downloads its toolchain and takes a few minutes. The Teensy firmware (`brain/mixer/`, `limbs/evolver/`, `limbs/teensy/`) build with [PlatformIO](https://platformio.org/) instead.
+The `podman`-based codebases (`brain/`, `limbs/odyssey/`, `limbs/prophet/`) need only `podman` on the host; the first build of each image downloads its toolchain and takes a few minutes. The Teensy firmware (`brain/mixer/`, `limbs/evolver/`, `limbs/teensy/`) build with [PlatformIO](https://platformio.org/) instead.
 
 [limbs/mangler/](../limbs/mangler/) is a git submodule (its own repo); run `git submodule update --init --recursive` after cloning.
 
@@ -50,18 +50,15 @@ builds with whatever host compiler there is. See [scripture/telepathy.md](telepa
 [telepathy/include/telepathy/Protocol.hpp](../telepathy/include/telepathy/Protocol.hpp) for the
 protocol itself.
 
-## eyes/c2/ — the visualizer's build container (Pi Zero 2 W, older)
+## eyes/c2/ — c2app, the visualizer (ODROID-C2)
 
 ```sh
-eyes/c2/build.sh                     # cross build -> build/aarch64/twonk
-eyes/c2/build.sh host                # native x86_64 build to run on your desktop
-eyes/c2/build/host/twonk
-eyes/c2/deploy.sh pi@twonk.local [run]
+eyes/c2/armbian/install.sh [user@c2] setup   # first time: packages, screen mode, service
+eyes/c2/armbian/install.sh [user@c2]         # copy sources and shaders, compile on the C2, restart
+make -C eyes/c2/osc                          # osc_send, osc_recv: test the OSC link by hand
 ```
 
-- The Debian bookworm container with arm64 multiarch packages matches 64-bit Raspberry Pi OS bookworm, so there is no sysroot to sync. On the Pi you only need `sudo apt install libsdl2-2.0-0`.
-- Cross settings live in [eyes/c2/cmake/toolchain-aarch64.cmake](../eyes/c2/cmake/toolchain-aarch64.cmake). To add a library, install `libfoo-dev:arm64` in the [Containerfile](../eyes/c2/Containerfile) and use `pkg_check_modules` in CMake.
-- On Raspberry Pi OS Lite (no desktop), SDL uses KMS/DRM directly. `--fullscreen` scales the 1024x600 logical canvas to the attached display (7" HDMI touch panel; touch is handled as SDL finger events, `--debug-input` logs them). If SDL picks the wrong backend, set `SDL_VIDEODRIVER=kmsdrm`.
+See [eyes/c2.md](eyes/c2.md).
 
 ## limbs/odyssey/ — multitimbral ARP-Odyssey-style synth (RP2350B)
 

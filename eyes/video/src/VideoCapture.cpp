@@ -440,7 +440,7 @@ void VideoCapture::run()
             }
             const auto t1 = std::chrono::steady_clock::now();
             // the probes: the brightest 5x5 patch near each point, straight from the YUYV. Near,
-            // not at: the composite picture lands some way off where the Zero drew it (overscan)
+            // not at: the composite picture lands some way off where the C2 drew it (overscan)
             std::vector<float> at, level;
             {
                 std::lock_guard<std::mutex> guard(lock);

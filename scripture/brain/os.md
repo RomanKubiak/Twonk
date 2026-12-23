@@ -45,7 +45,7 @@ server as `twonk-os-20261114/15.tar.gz`.)
 | SparkFun Qwiic Alphanumeric Display (VK16K33) | I2C bus 1, **0x70** | `QwiicDevices`: CPU load, CPU temperature and memory in turn | two seconds each; dark when the app stops |
 | Bluetooth controllers | `/dev/input/event*` with bus type 5 | `BtPads` reads them, `Bluetooth` pairs them, see [controllers.md](controllers.md) | paired on CONFIG > CONTROL > BLUETOOTH |
 | Waveshare High-Precision AD/DA board | SPI0 `/dev/spidev0.0` | CONTROL (`hui-spi-in`, `hui-dac-out`) | ADS1256: CS **GPIO22**, DRDY **GPIO17**, RESET GPIO18; DAC8532: CS **GPIO23** |
-| MCP23017 on the IO HAT | I2C bus 1, **0x21** | nothing since the Zero went (it pulled the Zero's RUN pad) | **not answering at the time of the backup** — check the IO HAT is fitted |
+| MCP23017 on the IO HAT | I2C bus 1, **0x21** | nothing | **not answering at the time of the backup** — check the IO HAT is fitted |
 | Ethernet | `eth0`, DHCP (192.168.41.184, fixed by MAC on the build server's DHCP) | ifupdown + dhcpcd (`/etc/network/interfaces`, `networking.service`); NetworkManager is purged | |
 | Wi-Fi / Bluetooth | Wi-Fi off (`dtoverlay=disable-wifi`); Bluetooth `hciuart` | `twonk-blemidi` advertises BLE-MIDI and bridges to ALSA | Wi-Fi off since 2026-12-13; Bluetooth stays |
 

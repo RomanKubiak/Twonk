@@ -5,11 +5,11 @@
 // finished picture (one quad, its own viewport). It is drawn after the scaling, at the screen's
 // size, so it stays sharp; the core's HDMI grabber sees it too.
 //
-// On with ZEROAPP_HUD=1 (zeroapp.service on the C2 sets it), or from the core: /zero/hud ,f 1 / 0.
+// On with C2APP_HUD=1 (c2app.service on the C2 sets it), or from the core: /c2/hud ,f 1 / 0.
 //
 //   FPS 41.7  FRAME 24.0 MAX 39.1     frames drawn a second; ms per frame, mean and worst
 //   DRAW 20.3  FLIP 3.7 MS            ms until eglSwapBuffers returned; ms waiting for the flip
-//   CPU 38% (CORE 71%) SELF 27%       all cores; the busiest one; zeroapp itself (of one core)
+//   CPU 38% (CORE 71%) SELF 27%       all cores; the busiest one; c2app itself (of one core)
 //   LOAD 1.09  1536 MHZ  48 C         load average; CPU clock; SoC temperature
 //   GPU 744 MHZ (MAX 744)  MEM 1450M  the Mali's clock (devfreq) and its top; memory available
 //                                     (lima reports no GPU busy time: DRAW high while the CPU
@@ -127,12 +127,12 @@ static long long hud_read_ll(const char *path, long long dflt) {
 }
 
 static void hud_init(GLuint (*build)(const char *)) {
-    const char *env = getenv("ZEROAPP_HUD");
+    const char *env = getenv("C2APP_HUD");
     g_hud.on = env && atoi(env) != 0;
     g_hud.prog = build("precision mediump float;\nuniform sampler2D u_tex;\nuniform vec2 u_origin, u_size;\n"
                        "void main() { vec2 p = (gl_FragCoord.xy - u_origin) / u_size;\n"
                        "  gl_FragColor = texture2D(u_tex, vec2(p.x, 1.0 - p.y)); }\n");
-    if (!g_hud.prog) { fprintf(stderr, "zeroapp: overlay shader failed - no overlay\n"); return; }
+    if (!g_hud.prog) { fprintf(stderr, "c2app: overlay shader failed - no overlay\n"); return; }
     g_hud.origin_loc = glGetUniformLocation(g_hud.prog, "u_origin");
     g_hud.size_loc = glGetUniformLocation(g_hud.prog, "u_size");
     glUseProgram(g_hud.prog);
@@ -159,7 +159,7 @@ static void hud_init(GLuint (*build)(const char *)) {
 
 // One frame's times, in seconds: from start to start, drawing (until eglSwapBuffers returned), the
 // wait for the page flip.
-// Always, the overlay on or not: the core's preview shows the same numbers (/zero/stats).
+// Always, the overlay on or not: the core's preview shows the same numbers (/c2/stats).
 static void hud_frame(float frame, float draw, float flip) {
     g_hud.frames++;
     g_hud.frame_sum += frame;
@@ -192,7 +192,7 @@ static void hud_cpu(float pct[5]) {
     fclose(f);
 }
 
-// zeroapp's own CPU since the last call, in percent of one core; -1 the first time.
+// c2app's own CPU since the last call, in percent of one core; -1 the first time.
 static float hud_self(float now) {
     FILE *f = fopen("/proc/self/stat", "r");
     if (!f) return -1.0f;
@@ -214,7 +214,7 @@ static float hud_self(float now) {
 
 // Make the text again (every 0.5 s). @p osc_count: the OSC messages so far; @p osc_age: seconds
 // since the last; @p pw x @p ph: the size the shader is drawn at.
-// The text last made, for the core's preview too (main.c sends it as /zero/stats).
+// The text last made, for the core's preview too (main.c sends it as /c2/stats).
 static char g_hud_lines[HUD_ROWS][128];
 
 // Twice a second: the text from the numbers since the last time, and the overlay's texture from it

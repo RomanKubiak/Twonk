@@ -1,2 +1,0 @@
-source "$BR2_EXTERNAL_TWONK_PATH/package/zerodisplay/Config.in"
-source "$BR2_EXTERNAL_TWONK_PATH/package/zeroapp/Config.in"

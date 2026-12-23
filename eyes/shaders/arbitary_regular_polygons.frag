@@ -1,4 +1,4 @@
-// Converted from Shadertoy for zeroapp (GLSL ES 1.00) by eyes/shaders/tools/shadertoy2zero.py.
+// Converted from Shadertoy for c2app (GLSL ES 1.00) by eyes/shaders/tools/shadertoy2c2.py.
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else

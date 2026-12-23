@@ -1,6 +1,6 @@
 {
     // build / run / deploy / debug are the everyday tasks; the targets are the Pi 3B and, for the
-    // shaders in shaders/, the Pi Zero behind it. A Zero that is off only warns on run and debug.
+    // visualizer and its shaders, the ODROID-C2. A C2 that is off only warns on run and debug.
     "version": "2.0.0",
     "options": {
         "cwd": "/home/atom/Documents/DipTrace/Projects/Twonk/core"
@@ -16,23 +16,23 @@
         },
         {
             "label": "run",
-            "detail": "Copy shaders to the Zero, build, deploy and run on the Pi in this terminal. Ctrl-C hands the screen back to the boot service.",
+            "detail": "Install the visualizer on the C2, build, deploy and run on the Pi in this terminal. Ctrl-C hands the screen back to the boot service.",
             "type": "shell",
-            "command": "(../eyes/c2/os/os.sh shaders atom@twonk || echo 'warning: shaders not copied, is the Zero up?') && ./build.sh release && ./build.sh deploy atom@twonk run",
+            "command": "(../eyes/c2/armbian/install.sh || echo 'warning: visualizer not installed, is the C2 up?') && ./build.sh release && ./build.sh deploy atom@twonk run",
             "problemMatcher": "$gcc"
         },
         {
             "label": "deploy",
-            "detail": "Build, install on the Pi 3B and restart the app, then copy shaders to the Zero.",
+            "detail": "Build, install on the Pi 3B and restart the app, then install the visualizer on the C2.",
             "type": "shell",
-            "command": "./build.sh release && ./build.sh deploy atom@twonk && ../eyes/c2/os/os.sh shaders atom@twonk",
+            "command": "./build.sh release && ./build.sh deploy atom@twonk && ../eyes/c2/armbian/install.sh",
             "problemMatcher": "$gcc"
         },
         {
             "label": "debug",
-            "detail": "Copy shaders to the Zero, install a debug build on the Pi and stop the service. Used by the 'Debug core on Pi (gdb over SSH)' launch.",
+            "detail": "Install the visualizer on the C2, install a debug build on the Pi and stop the service. Used by the 'Debug core on Pi (gdb over SSH)' launch.",
             "type": "shell",
-            "command": "(../eyes/c2/os/os.sh shaders atom@twonk || echo 'warning: shaders not copied, is the Zero up?') && ./build.sh debug && ./build.sh deploy atom@twonk && ssh atom@twonk sudo systemctl stop twonk",
+            "command": "(../eyes/c2/armbian/install.sh || echo 'warning: visualizer not installed, is the C2 up?') && ./build.sh debug && ./build.sh deploy atom@twonk && ssh atom@twonk sudo systemctl stop twonk",
             "problemMatcher": "$gcc"
         },
         {
@@ -43,10 +43,10 @@
             "problemMatcher": []
         },
         {
-            "label": "shaders: copy to Zero",
-            "detail": "Make the running Zero's shaders match shaders/ and restart its app. Lasts until the Zero reboots.",
+            "label": "visualizer: install on the C2",
+            "detail": "Build the visualizer on the C2, copy eyes/shaders/ there and restart it.",
             "type": "shell",
-            "command": "../eyes/c2/os/os.sh shaders atom@twonk",
+            "command": "../eyes/c2/armbian/install.sh",
             "problemMatcher": []
         },
         {
@@ -67,7 +67,7 @@
             "label": "core: gdbserver on Pi",
             "detail": "Build debug, deploy, run under gdbserver :2345. Used by the 'Debug core on Pi (gdbserver)' launch.",
             "type": "shell",
-            "command": "(../eyes/c2/os/os.sh shaders atom@twonk || echo 'warning: shaders not copied, is the Zero up?') && ./build.sh gdbserver atom@twonk 2345",
+            "command": "(../eyes/c2/armbian/install.sh || echo 'warning: visualizer not installed, is the C2 up?') && ./build.sh gdbserver atom@twonk 2345",
             "isBackground": true,
             "problemMatcher": {
                 "pattern": { "regexp": "^$" },

@@ -39,8 +39,8 @@ cd ~/Documents/DipTrace/Projects/Twonk/core/sd
 ```
 
 - Everything runs in a podman container (`Containerfile`).
-- The Buildroot checkout is the Zero's submodule (`eyes/c2/buildroot`), and the downloads are
-  shared with it (`eyes/c2/build/dl`).
+- The Buildroot checkout is the submodule `eyes/c2/buildroot`, and the downloads go to
+  `eyes/c2/build/dl`.
 - The build tree is 10-15 GB, so it lives at `/data/devel/twonk-br/core-sd`. Set `OUT=` to
   move it.
 - Results go to `images/`, which is not in git: the SD image and `SHA256SUMS`.

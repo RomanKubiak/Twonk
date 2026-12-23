@@ -22,7 +22,7 @@
             },
             "environment": [
                 { "name": "SDL_VIDEODRIVER", "value": "kmsdrm" },
-                { "name": "TWONK_OSC_TARGET", "value": "10.55.0.2:8000" }
+                { "name": "TWONK_OSC_TARGET", "value": "auto" }
             ],
             "preLaunchTask": "debug",
             "postDebugTask": "debug: restart app",

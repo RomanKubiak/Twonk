@@ -106,7 +106,7 @@ void PartialsPanel::drawSpectrum(ImVec2 pos, ImVec2 size)
 
 void PartialsPanel::drawShapes(ImVec2 pos, ImVec2 size)
 {
-    // as the Zero draws them (eyes/shaders/partials.frag): a dot a partial on a log spiral, one turn
+    // as the C2 draws them (eyes/shaders/partials.frag): a dot a partial on a log spiral, one turn
     // an octave, its brightness the partial's level in dB; the grabber reads the same spots back
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const Additive& a = engine.partials();
@@ -138,7 +138,7 @@ void PartialsPanel::drawShapes(ImVec2 pos, ImVec2 size)
         dl->AddCircleFilled(at, 0.016f * h, IM_COL32(255, 255, 255, static_cast<int>(255 * db)));
     }
     dl->PopClipRect();
-    dl->AddText(ImVec2(pos.x + Theme::px(10), pos.y + Theme::px(6)), ink, "SPIRAL  (THE ZERO'S VIEW)");
+    dl->AddText(ImVec2(pos.x + Theme::px(10), pos.y + Theme::px(6)), ink, "SPIRAL  (THE C2'S VIEW)");
 }
 
 void PartialsPanel::drawThermal(ImVec2 pos, ImVec2 size)
@@ -276,7 +276,7 @@ void PartialsPanel::draw(ImVec2 pos, ImVec2 size)
         if (pressed >= 0) { a.noteOff(pressed); pressed = -1; }
     }
     x += Theme::px(90) + gap;
-    // where the levels come from (FEEDBACK is how far): the Zero's picture, or the thermal camera
+    // where the levels come from (FEEDBACK is how far): the C2's picture, or the thermal camera
     Parameter* source = p("source");
     const bool heat = source && source->intValue() == 1;
     if (source) {

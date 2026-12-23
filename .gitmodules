@@ -1,4 +1,4 @@
-[submodule "zero2w/buildroot"]
+[submodule "eyes/c2/buildroot"]
 	path = eyes/c2/buildroot
 	url = https://gitlab.com/buildroot.org/buildroot.git
 [submodule "core/third_party/imgui"]

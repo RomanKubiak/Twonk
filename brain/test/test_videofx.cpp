@@ -1,4 +1,4 @@
-// The VJ page's post effects (VideoControl): the chain sent to the Zero, its order, the effect
+// The VJ page's post effects (VideoControl): the chain sent to the C2, its order, the effect
 // slots' values, and that the whole lot survives the routing text (video.conf, sessions). Also the
 // C2's picture and stats coming back over the network (played by a socket here), and its touch
 // screen as modulation sources.
@@ -27,7 +27,7 @@ namespace {
 
 int failures = 0;
 
-// OSC by hand, as zeroapp builds it
+// OSC by hand, as c2app builds it
 void putString(std::vector<std::uint8_t>& out, const std::string& text)
 {
     out.insert(out.end(), text.begin(), text.end());
@@ -64,7 +64,7 @@ int main()
 
     const int pix = fxNamed("pixelate"), vhs = fxNamed("vhs"), neg = fxNamed("negative"), kal = fxNamed("kaleido");
     check(pix >= 0 && vhs >= 0 && neg >= 0 && kal >= 0, "the catalog has pixelate, vhs, negative and kaleido");
-    check(video.fxChain().empty(), "nothing on: an empty chain (the Zero skips its post pass)");
+    check(video.fxChain().empty(), "nothing on: an empty chain (the C2 skips its post pass)");
 
     video.setFxEnabled(neg, true);
     video.setFxEnabled(pix, true);
@@ -116,7 +116,7 @@ int main()
     video2.setRoutingText("shader=hex.frag\n");
     check(video2.fxChain() == "negative pixelate", "old routing text without effects: the chain stays");
 
-    // the shader lists: a shader's average frame rate on the Zero after its name, once it has run
+    // the shader lists: a shader's average frame rate on the C2 after its name, once it has run
     {
         VideoControl::Shader hex{"hex.frag", "HEX", {}, 23.4f};
         VideoControl::Shader fresh{"new.frag", "NEW", {}, 0.0f};
@@ -145,7 +145,7 @@ int main()
             sendto(c2, p.data(), p.size(), 0, reinterpret_cast<sockaddr*>(&core), sizeof core);
         };
 
-        // the page asks: a /zero/watch for both
+        // the page asks: a /c2/watch for both
         v3.watch(true, true);
         v3.update();
         bool asked = false;
@@ -153,14 +153,14 @@ int main()
         for (int i = 0; i < 20 && !asked; ++i) {
             const ssize_t n = recv(c2, got, sizeof got, 0);
             if (n <= 0) break;
-            asked = std::strcmp(got, "/zero/watch") == 0 && std::memcmp(got + 12, ",ii", 3) == 0 &&
+            asked = std::strcmp(got, "/c2/watch") == 0 && std::memcmp(got + 12, ",ii", 3) == 0 &&
                     got[19] == 1 && got[23] == 1;
         }
-        check(asked, "the VIDEO page watching: /zero/watch 1 1 to the C2");
+        check(asked, "the VIDEO page watching: /c2/watch 1 1 to the C2");
 
         // a 4 x 2 picture in one packet: red, green, blue, white over four greys
         std::vector<std::uint8_t> pv;
-        putString(pv, "/zero/pv");
+        putString(pv, "/c2/pv");
         putString(pv, ",iiiib");
         putInt(pv, 7);
         putInt(pv, 4);
@@ -173,7 +173,7 @@ int main()
         }
         sendPacket(pv);
         std::vector<std::uint8_t> lines;
-        putString(lines, "/zero/stats");
+        putString(lines, "/c2/stats");
         putString(lines, ",ssssssss");
         for (int i = 0; i < 8; ++i) putString(lines, "LINE " + std::to_string(i));
         sendPacket(lines);
@@ -194,7 +194,7 @@ int main()
         check(v3.previewLive(), "the picture is live");
         // the cameras on the C2, and picking one
         std::vector<std::uint8_t> cams;
-        putString(cams, "/zero/cams");
+        putString(cams, "/c2/cams");
         putString(cams, ",sssssss");
         for (const char* s : {"auto", "USB Cam", "", "stk1160", "GRABBER", "USB Cam", "MICROSCOPE"}) putString(cams, s);
         sendPacket(cams);
@@ -207,9 +207,9 @@ int main()
         for (int i = 0; i < 40 && !picked; ++i) {
             const ssize_t n = recv(c2, got, sizeof got, 0);
             if (n <= 0) break;
-            picked = std::strcmp(got, "/zero/camera") == 0 && std::strcmp(got + 20, "stk1160") == 0;
+            picked = std::strcmp(got, "/c2/camera") == 0 && std::strcmp(got + 16, "stk1160") == 0;
         }
-        check(picked && v3.cameraChoice() == "stk1160", "picking the grabber: /zero/camera stk1160 to the C2");
+        check(picked && v3.cameraChoice() == "stk1160", "picking the grabber: /c2/camera stk1160 to the C2");
         check(v3.routingText().find("stk1160") == std::string::npos, "the camera is not in the routing text (sessions)");
         const std::vector<std::string> shown = v3.stats();
         check(shown.size() == 8 && shown[0] == "LINE 0" && shown[7] == "LINE 7", "the C2's stats: 8 lines");

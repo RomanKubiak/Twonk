@@ -1,13 +1,13 @@
-// groove.frag - track-reactive hex field for zeroapp on the Raspberry Pi Zero.
+// groove.frag - track-reactive hex field for c2app on the ODROID-C2.
 //
 // Design language matches the twonk core UI: pointy-top hexagons (a vertex at
 // top/bottom, flat left/right sides), the same tiling the RPi3B software draws its
 // steps and buttons with. The rings of the grid follow the sequencer's eight track
 // lanes - the first lane (the kick) in the middle, the later ones toward the edges -
 // and the whole field breathes with every hit, so it reads well through the soft
-// analog-composite output of a CRT.
+// output of a CRT.
 //
-// Uniforms: u_resolution, u_time from zeroapp; u_hit and u_trk0..7 (decaying trigger
+// Uniforms: u_resolution, u_time from c2app; u_hit and u_trk0..7 (decaying trigger
 // envelopes) streamed by the 3B over OSC. They are 0 with nothing connected, so the
 // field still shimmers on its own. GLES2-safe: constant loop bounds, mediump floats.
 

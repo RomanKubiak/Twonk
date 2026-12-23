@@ -1,6 +1,6 @@
 // The cameras: the analog grabber (stk1160, em28xx, usbtv), the USB microscope, any UVC camera.
 // One at a time - each takes most of the one USB bus's isochronous time, so two cannot stream -
-// the one the core picked (/zero/camera), else the first there is. V4L2 YUYV frames, uploaded as
+// the one the core picked (/c2/camera), else the first there is. V4L2 YUYV frames, uploaded as
 // an RGBA texture half as wide (Y0 U Y1 V per texel) and turned into RGB by a small pass into
 // cam_tex. Shaders and post effects read it as `uniform sampler2D u_cam` (texture unit 1, the
 // right way up in uv like u_scene); u_cam_on is 1 while frames arrive. No camera: a black
@@ -71,7 +71,7 @@ static void cam_init_gl(GLuint (*build)(const char *)) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     g_cam.prog = build(CAM_FRAG);
-    if (!g_cam.prog) fprintf(stderr, "zeroapp: camera shader failed - no camera\n");
+    if (!g_cam.prog) fprintf(stderr, "c2app: camera shader failed - no camera\n");
 }
 
 static void cam_stop(void) {
@@ -87,7 +87,7 @@ static void cam_stop(void) {
 static void cam_close(void) {
     if (g_cam.fd < 0) return;
     cam_stop();
-    printf("zeroapp: camera %s closed\n", g_cam.id);
+    printf("c2app: camera %s closed\n", g_cam.id);
     g_cam.id[0] = 0;
     g_cam.changes++;
 }
@@ -96,7 +96,7 @@ static void cam_error(const char *text) {
     if (strcmp(text, g_cam.error) == 0) return;
     snprintf(g_cam.error, sizeof g_cam.error, "%s", text);
     g_cam.changes++;
-    if (text[0]) fprintf(stderr, "zeroapp: camera: %s\n", text);
+    if (text[0]) fprintf(stderr, "c2app: camera: %s\n", text);
 }
 
 // One line of a file in sysfs, without its newline; "" when there is none.
@@ -177,7 +177,7 @@ static void cam_scan(void) {
         if (strcmp(vid, "05e3") == 0 && strcmp(pid, "0510") == 0) snprintf(c.name, sizeof c.name, "MICROSCOPE%s", suffix ? suffix : "");
         else if (strcmp(driver, "uvcvideo") != 0) snprintf(c.name, sizeof c.name, "GRABBER%s", suffix ? suffix : "");
         else snprintf(c.name, sizeof c.name, "%.39s", c.id);
-        printf("zeroapp: camera found: %s (%s, %s)\n", c.name, c.id, dev);
+        printf("c2app: camera found: %s (%s, %s)\n", c.name, c.id, dev);
         found[n++] = c;
     }
     bool same = n == g_cam_count;
@@ -247,7 +247,7 @@ static bool cam_try(const struct camera *c) {
     g_cam.h = f.fmt.pix.height;
     snprintf(g_cam.id, sizeof g_cam.id, "%s", c->id);
     g_cam.changes++;
-    printf("zeroapp: camera %s (%s, %s) %dx%d\n", c->name, c->id, dev, g_cam.w, g_cam.h);
+    printf("c2app: camera %s (%s, %s) %dx%d\n", c->name, c->id, dev, g_cam.w, g_cam.h);
     return true;
 }
 

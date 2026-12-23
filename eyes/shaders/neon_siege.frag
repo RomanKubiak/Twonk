@@ -1,5 +1,5 @@
 // NEON SIEGE: the brain's game, played on the C2's touch screen (eyes/c2/src/game.cpp).
-// @game  - zeroapp runs the game over this shader while it is chosen
+// @game  - c2app runs the game over this shader while it is chosen
 // This is only the sky behind it: night to violet at the horizon, a haze that swells with the
 // beat. The game draws everything else (the stars too) over it, and the post effects take the lot.
 #ifdef GL_FRAGMENT_PRECISION_HIGH

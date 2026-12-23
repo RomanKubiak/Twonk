@@ -1,10 +1,10 @@
 /* osc_recv - tiny OSC-over-UDP monitor. Zero dependencies.
  *
  * Prints every OSC message arriving on a UDP port, so you can confirm the 3B's
- * sender (or `osc_send`) is reaching this machine before pointing glslViewer at it.
+ * sender (or `osc_send`) is reaching this machine before pointing c2app at it.
  *
  *   make            # build
- *   ./osc_recv 8000 # listen on port 8000 (glslViewer's default here)
+ *   ./osc_recv 8000 # listen on port 8000 (c2app's default here)
  *
  * Handles the argument types the twonk sender uses: f (float32) and i (int32).
  */

@@ -11,7 +11,7 @@ class VideoControl;
 struct SDL_Renderer;
 struct SDL_Texture;
 
-/// @brief VIDEO screen: choose the Zero's shader and route modulation onto its parameters.
+/// @brief VIDEO screen: choose the C2's shader and route modulation onto its parameters.
 ///
 /// The overview shows the shader selector and one slider per shader parameter (its base value),
 /// with an accent marker for the live, modulated value. Tapping a parameter's MOD button opens its
@@ -49,7 +49,7 @@ private:
     void drawSourcePicker(int slot, ImVec2 pos, ImVec2 size);  ///< @brief Grouped source list.
     /// @brief A slot's base-value slider with an accent marker at the live, modulated value.
     void baseSlider(const char* id, int slot, ImVec2 pos, ImVec2 size);
-    /// @brief The grabber's picture and what it measures - to see the Zero's output, or why not.
+    /// @brief The grabber's picture and what it measures - to see the C2's output, or why not.
     void drawPreview(ImVec2 pos, ImVec2 size);
 
     VideoControl& video;        ///< Visualizer control (not owned).

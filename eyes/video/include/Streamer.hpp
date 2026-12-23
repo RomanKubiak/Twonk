@@ -13,7 +13,7 @@
 class VideoCapture;
 
 /// @file Streamer.hpp
-/// @brief Live: the master and the VJ picture (the Zero's output, through the grabber) sent to a
+/// @brief Live: the master and the VJ picture (the C2's output, through the grabber) sent to a
 ///        streaming service by ffmpeg - the Pi's hardware H.264 encoder and AAC over RTMP(S), or
 ///        the sound alone as Ogg Opus to an Icecast server.
 ///

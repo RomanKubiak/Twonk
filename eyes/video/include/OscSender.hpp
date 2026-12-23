@@ -24,7 +24,7 @@ struct OscArg {
 
 /// @brief A decoded OSC message.
 struct OscMessage {
-    std::string path;           ///< Address pattern, e.g. "/zero/item".
+    std::string path;           ///< Address pattern, e.g. "/c2/item".
     std::vector<OscArg> args;   ///< Arguments in order.
 
     /// @brief Whether the arguments match the type tags in @p types (e.g. "isi").
@@ -33,8 +33,8 @@ struct OscMessage {
 
 /// @brief Minimal Open Sound Control link: one UDP datagram per message, encoded by hand.
 ///
-/// Used to push the sequencer's beat/trigger envelopes and the shader parameters to the Pi Zero
-/// visualizer (zeroapp), which maps an OSC path like `/u_hit` onto `uniform float u_hit`, and to
+/// Used to push the sequencer's beat/trigger envelopes and the shader parameters to the ODROID-C2
+/// visualizer (c2app), which maps an OSC path like `/u_hit` onto `uniform float u_hit`, and to
 /// read its replies (the shader catalog) back on the same socket via @ref receive.
 /// Fully optional: if no target is configured the sender is inactive and every send is a no-op,
 /// so the core runs unchanged when the second screen is not attached. The socket is non-blocking
@@ -53,7 +53,7 @@ public:
     ///        "auto": no target until a visualizer announces itself (below).
     ///
     /// Either way the socket also listens on TWONK_OSC_LISTEN (default 8001): a visualizer
-    /// on the network - the ODROID-C2, which gets its address by DHCP - sends "/zero/hello" there
+    /// on the network - the ODROID-C2, which gets its address by DHCP - sends "/c2/hello" there
     /// and becomes the target, at the address and port it sent from.
     /// @return true if the var was set and the socket opened; false (and inactive) otherwise.
     bool openFromEnv(const char* var = "TWONK_OSC_TARGET");

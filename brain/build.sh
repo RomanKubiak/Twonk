@@ -93,7 +93,7 @@ case "${1:-release}" in
         ssh "$host" 'systemctl is-enabled -q twonk 2>/dev/null && sudo systemctl restart twonk || true'
         if [ "${3:-}" = run ]; then
             # when it is stopped (Ctrl-C included) the boot service takes the screen back
-            ssh -t "$host" 'trap : INT; sudo systemctl stop twonk 2>/dev/null; cd twonk && SDL_VIDEODRIVER=kmsdrm TWONK_OSC_TARGET=10.55.0.2:8000 ./twonk --fullscreen; systemctl is-enabled -q twonk 2>/dev/null && sudo systemctl start twonk'
+            ssh -t "$host" 'trap : INT; sudo systemctl stop twonk 2>/dev/null; cd twonk && SDL_VIDEODRIVER=kmsdrm TWONK_OSC_TARGET=auto ./twonk --fullscreen; systemctl is-enabled -q twonk 2>/dev/null && sudo systemctl start twonk'
         fi
         ;;
     gdbserver)

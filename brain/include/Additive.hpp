@@ -63,7 +63,7 @@ public:
     /// @brief Render a block (stereo). @return false when silent.
     bool render(float* left, float* right, unsigned int frames);
 
-    // --- for the screen (and the Zero) ------------------------------------------------------------
+    // --- for the screen (and the C2) ------------------------------------------------------------
     /// @brief Partial @p n's level now, the loudest voice's, 0..1.
     float partialShown(int n) const { return shown[static_cast<std::size_t>(n)].load(std::memory_order_relaxed); }
     /// @brief The fundamental of the voice last started, Hz (0: none sounding).
@@ -72,7 +72,7 @@ public:
     int partialCount() const;   ///< as PARTIALS sets it
 
     // --- the VJ loop -------------------------------------------------------------------------------
-    /// The partials the Zero draws (eyes/shaders/partials.frag) and the grabber reads back.
+    /// The partials the C2 draws (eyes/shaders/partials.frag) and the grabber reads back.
     static constexpr int videoPartials = 32;
     /// @brief Where partial @p n (1-based) sits on the spiral partials.frag draws: one turn an
     ///        octave clockwise from the top, 0.06 of the height out at the fundamental and 0.076

@@ -187,7 +187,7 @@ private:
     void decayEnvelopes();
     /// @brief Stream beat/trigger envelopes to the visualizer over OSC (no-op unless a target is set).
     void sendOsc();
-    /// @brief PARTIALS' VJ loop: its levels to the Zero (partials.frag draws them), the grabber's
+    /// @brief PARTIALS' VJ loop: its levels to the C2 (partials.frag draws them), the grabber's
     ///        reading of the same spots back into its outside levels (FEEDBACK).
     void partialsVideo();
     void partialsThermal();
@@ -288,7 +288,7 @@ private:
     /// @brief Roll / 1601 notes sounding on MIDI hardware: voice, note -> destination, channel, so
     ///        each ends where it started even if the voice's MIDI OUT changed meanwhile.
     std::map<std::pair<int, int>, std::pair<int, int>> routedNotes;
-    OscSender osc;                          ///< Optional OSC feed to the Pi Zero visualizer.
+    OscSender osc;                          ///< Optional OSC feed to the ODROID-C2 visualizer.
     std::vector<float> trackEnv;            ///< Per-track trigger envelope (set on hit, decays each frame).
     float hitEnv = 0.0f;                    ///< Global trigger envelope: any track firing kicks it up.
     std::chrono::steady_clock::time_point nextAutosave;     ///< When the state is next checked.
@@ -345,7 +345,7 @@ private:
     SamplePacks packs;                      ///< Drum-machine SFZ catalog for sample tracks.
     std::string prefsDir;                   ///< Writable dir for per-track generated SFZ files.
     ModSources modSources;                  ///< Everything that can modulate a shader parameter.
-    VideoControl video;                     ///< Pi Zero shader selection + modulation matrix.
+    VideoControl video;                     ///< ODROID-C2 shader selection + modulation matrix.
 
     Engine engine;                ///< Audio/MIDI backend.
     Transport transport;          ///< Play state and tempo.
@@ -466,9 +466,9 @@ private:
     void registerEvolverParameters();   ///< @brief The four units' 128 program parameters each.
     void pollEvolvers();                ///< @brief What the Evolvers sent; a newly found one brought up to date.
     MixerView mixerView;          ///< Track strips and level meters.
-    VideoCapture grabber;         ///< The analog video grabber (the Zero's composite output), for the VJ page.
+    VideoCapture grabber;         ///< The analog video grabber (the C2's picture), for the VJ page.
     // PARTIALS' VJ loop (partialsVideo)
-    std::array<float, Additive::videoPartials> partialsSent{};   ///< what the Zero was last sent
+    std::array<float, Additive::videoPartials> partialsSent{};   ///< what the C2 was last sent
     double partialsOnSince = 0.0;       ///< when the picture last started giving back
     bool partialsLogged = false;        ///< whether the log has had this loop
     float partialsF0Sent = 0.0f;        ///< the fundamental it was last sent

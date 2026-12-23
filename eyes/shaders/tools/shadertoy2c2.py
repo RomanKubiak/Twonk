@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Convert a Shadertoy shader into a zeroapp shader (GLSL ES 1.00, the Pi Zero's GPU).
+"""Convert a Shadertoy shader into a c2app shader (GLSL ES 1.00, the ODROID-C2's GPU).
 
-    python3 -I shadertoy2zero.py in.frag [out.frag]     # out defaults to in (converted in place)
+    python3 -I shadertoy2c2.py in.frag [out.frag]     # out defaults to in (converted in place)
 
 What it does:
-  - adds the precision header and the zeroapp uniforms (u_resolution, u_time, u_hit);
+  - adds the precision header and the c2app uniforms (u_resolution, u_time, u_hit);
   - maps iTime, iResolution, iDate, iMouse and iFrame onto them;
   - texture() -> texture2D(), and a round() where the shader uses it (ES 1.00 has none);
   - wraps mainImage() in a main() writing gl_FragColor;
@@ -19,7 +19,7 @@ import shutil
 import subprocess
 import sys
 
-HEADER = """// Converted from Shadertoy for zeroapp (GLSL ES 1.00) by eyes/shaders/tools/shadertoy2zero.py.
+HEADER = """// Converted from Shadertoy for c2app (GLSL ES 1.00) by eyes/shaders/tools/shadertoy2c2.py.
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
@@ -61,7 +61,7 @@ void main()
 
 def convert(source):
     if re.search(r"\bvoid\s+main\s*\(", source):
-        return None  # already a zeroapp shader
+        return None  # already a c2app shader
     body = re.sub(r"\btexture\s*\(", "texture2D(", source)
     extra = ROUND if re.search(r"\bround\s*\(", body) else ""
     return HEADER + extra + "\n" + body.rstrip() + "\n" + FOOTER

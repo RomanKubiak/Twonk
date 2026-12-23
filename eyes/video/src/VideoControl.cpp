@@ -11,11 +11,11 @@
 #include <utility>
 
 /// @file VideoControl.cpp
-/// @brief Zero catalog protocol, the per-frame modulation sum, and routing persistence.
+/// @brief The C2's catalog protocol, the per-frame modulation sum, and routing persistence.
 
 namespace {
 
-constexpr auto pingInterval = std::chrono::seconds(3);  ///< /zero/list keep-alive period.
+constexpr auto pingInterval = std::chrono::seconds(3);  ///< /c2/list keep-alive period.
 constexpr auto onlineTimeout = std::chrono::seconds(7); ///< No reply for this long = offline.
 constexpr auto saveDelay = std::chrono::seconds(1);     ///< Debounce for writing the config.
 
@@ -120,9 +120,9 @@ void VideoControl::setConfigPath(std::string path)
 
 void VideoControl::refresh()
 {
-    osc.send("/zero/list");
-    osc.send("/zero/hud", {OscArg::real(remoteHudOn ? 1.0f : 0.0f)});   // again: the C2 may have restarted
-    osc.send("/zero/camera", {OscArg::text(cameraWanted)});
+    osc.send("/c2/list");
+    osc.send("/c2/hud", {OscArg::real(remoteHudOn ? 1.0f : 0.0f)});   // again: the C2 may have restarted
+    osc.send("/c2/camera", {OscArg::text(cameraWanted)});
     lastPing = SteadyClock::now();
     everPinged = true;
 }
@@ -137,7 +137,7 @@ VideoControl::Link VideoControl::link() const
 void VideoControl::requestShader()
 {
     if (!currentFile.empty() && zeroCurrent != currentFile)
-        osc.send("/zero/shader", {OscArg::text(currentFile)});
+        osc.send("/c2/shader", {OscArg::text(currentFile)});
 }
 
 void VideoControl::handle(const OscMessage& m)
@@ -145,24 +145,24 @@ void VideoControl::handle(const OscMessage& m)
     lastReply = SteadyClock::now();
     everReplied = true;
 
-    if (m.path == "/zero/begin" && m.matches("ii")) {
+    if (m.path == "/c2/begin" && m.matches("ii")) {
         pending.clear();
         pendingParamCounts.clear();
         pendingCount = m.args[0].i;
         pendingCurrentIndex = m.args[1].i;
-    } else if (m.path == "/zero/item" && (m.matches("isi") || m.matches("isif"))) {   // isif: with its average fps
+    } else if (m.path == "/c2/item" && (m.matches("isi") || m.matches("isif"))) {   // isif: with its average fps
         if (pendingCount >= 0 && m.args[0].i == static_cast<int>(pending.size())) {
             pending.push_back(Shader{m.args[1].s, displayName(m.args[1].s), {}, m.args.size() > 3 ? m.args[3].f : 0.0f});
             pendingParamCounts.push_back(std::clamp(m.args[2].i, 0, maxParams));
         }
-    } else if (m.path == "/zero/param" && m.matches("iisfffs")) {
+    } else if (m.path == "/c2/param" && m.matches("iisfffs")) {
         const int s = m.args[0].i;
         if (pendingCount >= 0 && s >= 0 && s < static_cast<int>(pending.size())) {
             std::vector<ShaderParam>& list = pending[static_cast<std::size_t>(s)].params;
             if (m.args[1].i == static_cast<int>(list.size()) && m.args[1].i < maxParams)
                 list.push_back(ShaderParam{m.args[2].s, m.args[6].s, m.args[3].f, m.args[4].f, m.args[5].f});
         }
-    } else if (m.path == "/zero/end" && m.matches("i")) {
+    } else if (m.path == "/c2/end" && m.matches("i")) {
         // UDP may drop a packet: only adopt a catalog that arrived complete; else wait for the next ping.
         bool complete = pendingCount >= 0 && m.args[0].i == pendingCount &&
                         static_cast<int>(pending.size()) == pendingCount;
@@ -171,15 +171,15 @@ void VideoControl::handle(const OscMessage& m)
         if (complete)
             commitCatalog();
         pendingCount = -1;
-    } else if (m.path == "/zero/touch" && m.matches("fff")) {
+    } else if (m.path == "/c2/touch" && m.matches("fff")) {
         touchX = std::clamp(m.args[0].f, 0.0f, 1.0f);
         touchY = std::clamp(m.args[1].f, 0.0f, 1.0f);
         touchDown = m.args[2].f > 0.5f;
         ++touchCount;
-    } else if (m.path == "/zero/sfx" && m.matches("ifff")) {
+    } else if (m.path == "/c2/sfx" && m.matches("ifff")) {
         if (sfx.size() < 64)   // a flood from a confused peer stays bounded
             sfx.push_back(Sfx{m.args[0].i, std::clamp(m.args[1].f, -1.0f, 1.0f), std::clamp(m.args[2].f, 0.25f, 4.0f), std::clamp(m.args[3].f, 0.0f, 2.0f)});
-    } else if (m.path == "/zero/pv" && m.matches("iiiib")) {
+    } else if (m.path == "/c2/pv" && m.matches("iiiib")) {
         // rows of the C2's picture, RGB565 big-endian; a frame is done with its last rows (a lost
         // packet leaves the rows from the frame before)
         const int w = m.args[1].i, h = m.args[2].i, row = m.args[3].i;
@@ -206,25 +206,25 @@ void VideoControl::handle(const OscMessage& m)
             ++pvDone;
             pvAt = SteadyClock::now();
         }
-    } else if (m.path == "/zero/stats" && m.matches("ssssssss")) {
+    } else if (m.path == "/c2/stats" && m.matches("ssssssss")) {
         statLines.clear();
         for (const OscArg& a : m.args)
             statLines.push_back(a.s);
         statsAt = SteadyClock::now();
-    } else if (m.path == "/zero/cams" && m.args.size() >= 3 && m.args.size() % 2 == 1 && m.matches(std::string(m.args.size(), 's').c_str())) {
+    } else if (m.path == "/c2/cams" && m.args.size() >= 3 && m.args.size() % 2 == 1 && m.matches(std::string(m.args.size(), 's').c_str())) {
         cameraOpen = m.args[1].s;
         cameraFault = m.args[2].s;
         cameraList.clear();
         for (std::size_t i = 3; i + 1 < m.args.size(); i += 2)
             cameraList.push_back(Camera{m.args[i].s, m.args[i + 1].s});
-    } else if (m.path == "/zero/size" && m.matches("ii")) {
+    } else if (m.path == "/c2/size" && m.matches("ii")) {
         if (m.args[0].i > 0 && m.args[1].i > 0) aspect = static_cast<float>(m.args[0].i) / static_cast<float>(m.args[1].i);
-    } else if (m.path == "/zero/current" && m.matches("s")) {
+    } else if (m.path == "/c2/current" && m.matches("s")) {
         zeroCurrent = m.args[0].s;
         if (zeroCurrent == currentFile)
-            zeroError.clear();
-    } else if (m.path == "/zero/error" && m.matches("s")) {
-        zeroError = m.args[0].s;
+            c2Error.clear();
+    } else if (m.path == "/c2/error" && m.matches("s")) {
+        c2Error = m.args[0].s;
     }
 }
 
@@ -265,13 +265,13 @@ void VideoControl::selectCamera(const std::string& id)
         cameraWanted = wanted;
         save();
     }
-    osc.send("/zero/camera", {OscArg::text(cameraWanted)});
+    osc.send("/c2/camera", {OscArg::text(cameraWanted)});
 }
 
 void VideoControl::setRemoteHud(bool on)
 {
     remoteHudOn = on;
-    osc.send("/zero/hud", {OscArg::real(on ? 1.0f : 0.0f)});
+    osc.send("/c2/hud", {OscArg::real(on ? 1.0f : 0.0f)});
 }
 
 std::string VideoControl::Shader::listName() const
@@ -298,7 +298,7 @@ void VideoControl::commitCatalog()
 
     int index = findShader(currentFile);
     if (index < 0) {
-        // nothing chosen yet, or the chosen shader is gone: follow what the Zero runs
+        // nothing chosen yet, or the chosen shader is gone: follow what the C2 runs
         index = pendingCurrentIndex >= 0 && pendingCurrentIndex < n ? pendingCurrentIndex : 0;
         switchTo(catalog[static_cast<std::size_t>(index)].file);
     } else if (liveFromDefaults) {
@@ -571,7 +571,7 @@ void VideoControl::update()
     const bool watched = now - watchedAt < std::chrono::milliseconds(500) && (watchPreview || watchStats);
     if (osc.active() && watched && now - watchSentAt >= std::chrono::seconds(1)) {
         watchSentAt = now;
-        osc.send("/zero/watch", {OscArg::integer(watchPreview ? 1 : 0), OscArg::integer(watchStats ? 1 : 0)});
+        osc.send("/c2/watch", {OscArg::integer(watchPreview ? 1 : 0), OscArg::integer(watchStats ? 1 : 0)});
     }
 
     // the shader choice arrives as a parameter change (UI, MIDI, HUI alike)
@@ -616,11 +616,11 @@ void VideoControl::update()
             osc.sendFloat("/" + p.uniform, p.min + outputs[s] * (p.max - p.min));
         }
     }
-    // the post effects: the chain when it changes (and now and then, for a Zero that restarted),
+    // the post effects: the chain when it changes (and now and then, for a C2 that restarted),
     // then the enabled ones' parameters
     const std::string chain = fxChain();
     if (osc.active() && (chain != fxSent || now - fxSentAt >= pingInterval)) {
-        osc.send("/zero/fx", {OscArg::text(chain)});
+        osc.send("/c2/fx", {OscArg::text(chain)});
         fxSent = chain;
         fxSentAt = now;
     }

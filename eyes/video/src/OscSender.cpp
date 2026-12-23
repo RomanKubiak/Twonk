@@ -117,7 +117,7 @@ bool OscSender::openSocket()
     // 13-shader catalog, so the list never arrived complete. 1 MB holds several hundred.
     const int rcvbuf = 1 << 20;
     setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &rcvbuf, sizeof(rcvbuf));
-    // a known port, for a visualizer's /zero/hello (busy: it just cannot be found that way)
+    // a known port, for a visualizer's /c2/hello (busy: it just cannot be found that way)
     const char* listen = std::getenv("TWONK_OSC_LISTEN");
     const int port = listen && *listen ? std::atoi(listen) : 8001;
     sockaddr_in local{};
@@ -141,7 +141,7 @@ bool OscSender::openFromEnv(const char* var)
         if (!openSocket())
             return false;
         hasTarget = false;
-        std::fprintf(stderr, "osc: waiting for a visualizer's /zero/hello\n");
+        std::fprintf(stderr, "osc: waiting for a visualizer's /c2/hello\n");
         return true;
     }
     const std::string::size_type colon = spec.rfind(':');
@@ -229,7 +229,7 @@ bool OscSender::receive(OscMessage& message)
         const ssize_t n = ::recvfrom(fd, data, sizeof(data), 0, reinterpret_cast<sockaddr*>(&from), &fromLen);
         if (n <= 0)
             return false;  // nothing pending (EWOULDBLOCK) or an error
-        static const char hello[] = "/zero/hello";
+        static const char hello[] = "/c2/hello";
         if (static_cast<std::size_t>(n) >= sizeof(hello) && std::memcmp(data, hello, sizeof(hello)) == 0) {
             // a visualizer announcing itself: it becomes the target, where it sent from
             if (!hasTarget || from.sin_addr.s_addr != addr.sin_addr.s_addr || from.sin_port != addr.sin_port) {

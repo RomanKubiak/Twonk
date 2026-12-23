@@ -171,7 +171,7 @@ std::string Session::captureCore() const
         if (param.retired())
             continue;  // its owner is gone
         if (param.id().rfind("video.", 0) == 0)
-            continue;  // indexes into the Zero's catalog; the routing lines carry this by name
+            continue;  // indexes into the C2's catalog; the routing lines carry this by name
         if (param.id().rfind("seq1601.", 0) == 0)
             continue;  // a sequencer's outputs: what it plays now, not a setting
         const int owner = trackOfId(param.id());
