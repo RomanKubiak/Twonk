@@ -231,9 +231,13 @@ MD = ../cells/meshdrum
 drumcells/meshdrum: $(MD)/main.cpp $(MD)/MeshDrum.cpp $(MD)/MeshDrum.hpp ../include/cell/MeshBodies.hpp $(DRUM_CELL_DEPS)
 	mkdir -p drumcells
 	$(PROGRAM) $(CXXFLAGS) -O3 $(INC) -I../cells/runtime -I$(MD) -o $@ $< $(MD)/MeshDrum.cpp ../cells/runtime/Cell.cpp sections_empty.o -lpthread
+AD = ../cells/acousticdrum
+drumcells/acousticdrum: $(AD)/main.cpp $(AD)/AcousticDrum.cpp $(AD)/AcousticDrum.hpp ../include/cell/AcousticDrums.hpp ../include/cell/AcousticDrums.inc $(DRUM_CELL_DEPS)
+	mkdir -p drumcells
+	$(PROGRAM) $(CXXFLAGS) -O3 $(INC) -I../cells/runtime -I$(AD) -o $@ $< $(AD)/AcousticDrum.cpp ../cells/runtime/Cell.cpp sections_empty.o -lpthread
 DRUMS_SRC = ../src/DrumSynth.cpp ../src/DrumParams.cpp ../src/DrumPresets.cpp ../src/RackDrum.cpp ../src/BlastDrum.cpp ../src/SynthCell.cpp ../src/CellHost.cpp $(SYNTH_UNITS) ../src/ChannelMixer.cpp ../src/ExternalLoop.cpp ../src/Effects.cpp ../src/Equalizer.cpp ../src/Compressor.cpp ../src/LevelMeter.cpp
-test_drum_cells: test_drum_cells.cpp $(DRUMS_SRC) ../include/DrumSynth.hpp ../include/SynthCell.hpp chipemu.a drumcells/rackattack drumcells/blast drumcells/weirddrums drumcells/geonkick drumcells/nijimonbell drumcells/meshdrum
-	$(PROGRAM) $(CXXFLAGS) $(INC) $(CHIP_INC) -I$(NB)/upstream -o $@ test_drum_cells.cpp $(DRUMS_SRC) $(NB)/upstream/dsp/CowbellEngine.cpp $(NB)/upstream/dsp/CowbellVoice.cpp chipemu.a -lpthread
+test_drum_cells: test_drum_cells.cpp $(AD)/AcousticDrum.cpp $(DRUMS_SRC) ../include/DrumSynth.hpp ../include/SynthCell.hpp chipemu.a drumcells/rackattack drumcells/blast drumcells/weirddrums drumcells/geonkick drumcells/nijimonbell drumcells/meshdrum drumcells/acousticdrum
+	$(PROGRAM) $(CXXFLAGS) $(INC) $(CHIP_INC) -I$(NB)/upstream -I$(AD) -o $@ test_drum_cells.cpp $(AD)/AcousticDrum.cpp $(DRUMS_SRC) $(NB)/upstream/dsp/CowbellEngine.cpp $(NB)/upstream/dsp/CowbellVoice.cpp chipemu.a -lpthread
 
 test_cell: test_cell.cpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp stardust_lpd_test
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -I../cells/stardust_lpd -o $@ test_cell.cpp ../src/CellHost.cpp -lpthread

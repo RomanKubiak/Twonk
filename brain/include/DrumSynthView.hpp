@@ -39,18 +39,21 @@ protected:
     TrackNames trackNames(int index) const override;
     const TrackPalette& trackPalette(int index) const override;
     void drawProperties(int index, ImVec2 pos, ImVec2 size) override;
-    const char* pickerTitle() const override { return "PRESET"; }
+    const char* pickerTitle() const override { return modelPicker ? "MODEL" : "PRESET"; }
     std::string pickerListKey(int index) const override;
     int pickerCount(int index) const override;
     int pickerCurrent(int index) const override;
     std::string pickerName(int index, int item) const override;
     void pickerChoose(int index, int item) override;
-    bool pickerStaysOpen(int) const override { return true; }
+    bool pickerStaysOpen(int) const override { return !modelPicker; }   // a model leads on to its presets
+    std::string pickerBackName(int) const override { return modelPicker ? "" : "< MODELS"; }
+    void pickerBack(int) override { modelPicker = true; }
     int pickerGroupCount(int index) const override;
     std::string pickerGroupName(int index, int group) const override;
     int pickerGroupOf(int index, int item) const override;
 
 private:
+    bool modelPicker = false;            ///< the picker lists the models, not the model's presets
     std::function<void(int)> audition;   ///< see setAudition
     /// @brief A sound parameter of track @p index.
     Parameter& sound(int index, int param) const;
@@ -122,6 +125,12 @@ private:
     /// @brief MESH's pictures in @p p0 .. @p p1: @p which 0 the body's modes over frequency, 1 the
     ///        mesh with where it is struck and heard.
     void drawMeshGraph(int index, int which, ImVec2 p0, ImVec2 p1);
+    /// @brief ACOUSTIC's panel (DrumModelPanels.cpp): the drum and its measured modes, how it is
+    ///        struck, its shell, its wires, the output. @p part: -1 all of it (the big display), 0
+    ///        the drum and the stroke, 1 the rest (pages, on a smaller screen).
+    void drawAcousticPanel(int index, ImVec2 pos, ImVec2 size, int part = -1);
+    /// @brief ACOUSTIC's picture in @p p0 .. @p p1: the drum's modes over frequency, its noise behind them.
+    void drawAcousticGraph(int index, ImVec2 p0, ImVec2 p1);
     /// @brief WEIRD's RAND: every control but LEVEL anywhere over its range.
     void randomizeWeird(int index);
     /// @brief A row of sections across @p pos .. @p size, each as wide as what it holds.
@@ -129,7 +138,7 @@ private:
     /// @brief The option parameters @p list as a grid of buttons in @p in, @p width wide. @return their right edge.
     float buttonGrid(int index, const int* list, int count, int columns, float width, const ImVec4& in);
     int gkLayerShown = 0;   ///< GEONKICK: the layer whose oscillators the panel shows
-    /// @brief The top of the instrument: the MODEL choice and the model's preset button, in one row.
+    /// @brief The top of the instrument: two buttons, MODEL and PRESET, each opening its list.
     void modelBar(int index, float x, float y, float width, float height);
     /// @brief The preset track @p index was last set from: its index in the whole table.
     int presetIndex(int index) const;

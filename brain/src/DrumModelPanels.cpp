@@ -11,6 +11,7 @@
 #include "Theme.hpp"
 #include "Widgets.hpp"
 #include "Widgets/Knob.hpp"
+#include "cell/AcousticDrums.hpp"
 #include "cell/MeshBodies.hpp"
 
 #include <algorithm>
@@ -38,6 +39,7 @@ constexpr int gkOsc(int osc, int k) { return gk(28 + osc * 16 + k); }
 // WEIRDDRUMS, by its place in cells/weirddrums' order (WeirdDrums::Control)
 constexpr int wd(int c) { return S::wdFirst + c; }
 constexpr int pm(int c) { return S::pmFirst + c; }
+constexpr int ac(int c) { return S::acFirst + c; }   // cells/acousticdrum's order (AcousticDrum::Control)
 
 template <std::size_t n>
 constexpr int countOf(const int (&)[n]) { return static_cast<int>(n); }
@@ -120,7 +122,8 @@ void DrumSynthView::sectionRow(int index, const Section* sections, int count, Im
         if (s.buttonCount > 0) kx = buttonGrid(index, s.buttons, s.buttonCount, s.columns, std::min(Theme::px(s.buttonW), in.z - in.x), in) + gap;
         if (s.graph >= 0) {
             const float gw = std::min(unit * s.graphW * graphShare / 100.0f, in.z - kx);
-            if (s.graph >= 10) drawMeshGraph(index, s.graph - 10, ImVec2(kx, in.y), ImVec2(kx + gw - gap, in.w));
+            if (s.graph == 20) drawAcousticGraph(index, ImVec2(kx, in.y), ImVec2(kx + gw - gap, in.w));
+            else if (s.graph >= 10) drawMeshGraph(index, s.graph - 10, ImVec2(kx, in.y), ImVec2(kx + gw - gap, in.w));
             else drawWeirdGraph(index, s.graph, ImVec2(kx, in.y), ImVec2(kx + gw - gap, in.w));
             kx += gw;
         }
@@ -433,4 +436,86 @@ void DrumSynthView::drawMeshGraph(int index, int which, ImVec2 p0, ImVec2 p1)
     const int segment = 1 + static_cast<int>(std::lround(std::clamp(sound(index, pm(12)).value(), 0.0f, 1.0f) * 15.0f));
     std::snprintf(text, sizeof text, "8 x 8, %d SAMPLES A SEGMENT", segment);
     widgets::text(ImVec2(p0.x + inset, p0.y + Theme::px(4.0f)), text, Theme::px(13.0f), IM_COL32(255, 255, 255, 170));
+}
+
+void DrumSynthView::drawAcousticPanel(int index, ImVec2 pos, ImVec2 size, int part)
+{
+    // ACOUSTIC: which drum, a button each, and what was measured of it; under it how it is struck,
+    // what rings, what rattles, and the output. A smaller screen has it on two pages.
+    const float gap = gapPx();
+    static const int stroke[] = {ac(1), ac(2), ac(3), ac(4)};
+    static const int shell[] = {ac(5), ac(6), ac(7), ac(8), ac(9)};
+    static const int wires[] = {ac(10), ac(11), ac(12)};
+    static const int out[] = {ac(13), ac(14), ac(15), ac(16)};
+    const ImU32 drumColour = IM_COL32(222, 178, 64, 255), strokeColour = IM_COL32(236, 120, 64, 255);
+    const ImU32 shellColour = IM_COL32(72, 180, 220, 255), wireColour = IM_COL32(160, 112, 224, 255);
+    const Section middle[] = {
+        {"STROKE", strokeColour, nullptr, 0, 1, 0.0f, stroke, countOf(stroke)},
+        {"SHELL", shellColour, nullptr, 0, 1, 0.0f, shell, countOf(shell)},
+    };
+    const Section bottom[] = {
+        {"WIRES", wireColour, nullptr, 0, 1, 0.0f, wires, countOf(wires)},
+        {"OUTPUT", kickColour, nullptr, 0, 1, 0.0f, out, countOf(out)},
+    };
+    ImGui::PushID("acoustic");
+    const auto drums = [&](float height) {
+        const ImVec4 in = section(pos, ImVec2(size.x, height), "DRUM", drumColour);
+        const float right = optionGrid(index, ac(0), 5, (in.z - in.x) * (part < 0 ? 0.62f : 0.72f), in);
+        drawAcousticGraph(index, ImVec2(right + gap, in.y), ImVec2(in.z, in.w));
+    };
+    if (part == 0) {
+        const float topH = (size.y - gap) * 0.55f;
+        drums(topH);
+        sectionRow(index, middle, 1, ImVec2(pos.x, pos.y + topH + gap), ImVec2(size.x, size.y - topH - gap));
+    } else if (part > 0) {
+        const float rowH = (size.y - gap) * 0.5f;
+        sectionRow(index, middle + 1, 1, pos, ImVec2(size.x, rowH));
+        ImGui::PushID("b");
+        sectionRow(index, bottom, 2, ImVec2(pos.x, pos.y + rowH + gap), ImVec2(size.x, rowH));
+        ImGui::PopID();
+    } else {
+        const float topH = (size.y - 2.0f * gap) * 0.40f, rowH = (size.y - 2.0f * gap) * 0.30f;
+        drums(topH);
+        sectionRow(index, middle, 2, ImVec2(pos.x, pos.y + topH + gap), ImVec2(size.x, rowH));
+        ImGui::PushID("b");
+        sectionRow(index, bottom, 2, ImVec2(pos.x, pos.y + topH + rowH + 2.0f * gap), ImVec2(size.x, rowH));
+        ImGui::PopID();
+    }
+    ImGui::PopID();
+}
+
+void DrumSynthView::drawAcousticGraph(int index, ImVec2 p0, ImVec2 p1)
+{
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    dl->AddRectFilled(p0, p1, IM_COL32(0, 0, 0, 70), Theme::px(5.0f));
+    const float inset = Theme::px(8.0f);
+    const ImVec2 g0(p0.x + inset, p0.y + inset), g1(p1.x - inset, p1.y - inset);
+    if (g1.x - g0.x < Theme::px(60.0f)) return;
+    const int which = std::clamp(sound(index, ac(0)).intValue(), 0, acoustic::drumCount - 1);
+    const acoustic::Drum& d = acoustic::drums[which];
+    const float larger = std::exp2(2.0f * (sound(index, ac(6)).value() - 0.5f));
+    const float pitch = std::exp2(sound(index, ac(5)).value() / 12.0f) / larger;
+    const float noisePitch = which >= acoustic::firstCymbal ? pitch : 1.0f / std::sqrt(larger);
+    const auto around = [](float v) { return 20.0f * std::log10(std::max(1e-4f, 4.0f * v * v)); };
+    const float shellDb = around(sound(index, ac(7)).value()), wiresDb = around(sound(index, ac(10)).value());
+    const auto xOf = [&](float f) { return g0.x + (g1.x - g0.x) * std::log(f / 20.0f) / std::log(1000.0f); };
+    const auto yOf = [&](float db) { return g1.y - (g1.y - g0.y) * std::clamp((db + 66.0f) / 66.0f, 0.0f, 1.0f); };
+    for (float f : {100.0f, 1000.0f, 10000.0f}) dl->AddLine(ImVec2(xOf(f), g0.y), ImVec2(xOf(f), g1.y), IM_COL32(255, 255, 255, 30), 1.0f);
+    // the noise behind: a bar a band, its stroke and its wash together
+    for (const acoustic::Band& b : d.bands) {
+        const float level = std::hypot(b.stroke[2], b.wash[2]);
+        if (level <= 0.0f) continue;
+        const float f0 = b.f * noisePitch * 0.87f, f1 = b.f * noisePitch * 1.15f;
+        if (f0 < 20.0f || f1 > 20000.0f) continue;
+        dl->AddRectFilled(ImVec2(xOf(f0), yOf(20.0f * std::log10(level) + wiresDb)), ImVec2(xOf(f1), g1.y), IM_COL32(160, 112, 224, 110));
+    }
+    // the modes: a line each, as tall as it sounds at a hard hit, brighter the longer it rings
+    const ImU32 colour = Theme::accent(1.0f);
+    for (const acoustic::Mode& m : d.modes) {
+        const float f = m.f * pitch;
+        if (f < 20.0f || f > 20000.0f || m.level[2] <= 0.0f) continue;
+        const float bright = std::clamp(0.35f + 0.65f * std::log10(1.0f + 9.0f * std::min(1.0f, m.t60)), 0.35f, 1.0f);
+        dl->AddLine(ImVec2(xOf(f), g1.y), ImVec2(xOf(f), yOf(20.0f * std::log10(m.level[2]) + shellDb)), withAlpha(colour, bright), Theme::px(1.5f));
+    }
+    dl->AddLine(ImVec2(g0.x, g1.y), ImVec2(g1.x, g1.y), IM_COL32(255, 255, 255, 60), 1.0f);
 }

@@ -2,6 +2,7 @@
 // DrumSynth: ATTACK and BLAST sample for sample what the core made of them when it played them
 // itself, every model silent before its hit's frame and sounding from it, a model's cell only up
 // while its voice is in use, and a model switched away from ringing out in its cell.
+#include "AcousticDrum.hpp"
 #include "BlastDrum.hpp"
 #include "DrumModels.hpp"
 #include "DrumPresets.hpp"
@@ -177,9 +178,9 @@ int main()
         ck("blast", "sample for sample the core's own", worst < 1e-6f);
     }
     // --- GEONKICK, WEIRDDRUMS and BELL, at their defaults ---
-    for (int model : {DrumSynth::modelGeonkick, DrumSynth::modelWeirdDrums, DrumSynth::modelBell, DrumSynth::modelMesh}) {
-        const char* who = model == DrumSynth::modelGeonkick ? "geonkick" : model == DrumSynth::modelBell ? "bell" : model == DrumSynth::modelMesh ? "mesh" : "weirddrums";
-        const int voice = model == DrumSynth::modelGeonkick ? 2 : model == DrumSynth::modelBell ? 4 : model == DrumSynth::modelMesh ? 5 : 3;
+    for (int model : {DrumSynth::modelGeonkick, DrumSynth::modelWeirdDrums, DrumSynth::modelBell, DrumSynth::modelMesh, DrumSynth::modelAcoustic}) {
+        const char* who = model == DrumSynth::modelGeonkick ? "geonkick" : model == DrumSynth::modelBell ? "bell" : model == DrumSynth::modelMesh ? "mesh" : model == DrumSynth::modelAcoustic ? "acoustic" : "weirddrums";
+        const int voice = model == DrumSynth::modelGeonkick ? 2 : model == DrumSynth::modelBell ? 4 : model == DrumSynth::modelMesh ? 5 : model == DrumSynth::modelAcoustic ? 6 : 3;
         for (int p = 0; p < DrumSynth::paramCount; ++p) d.setParam(voice, p, DrumSynth::info(p).def);
         d.setParam(voice, DrumSynth::model, static_cast<float>(model));
         d.setVoiceActive(voice, true);
@@ -310,6 +311,84 @@ int main()
         ck("mesh", "its seventeen presets", heard == 17);
         ck("mesh", "every one sounds, finite, in range", good == heard);
         d.setVoiceActive(voice, false);
+    }
+    // --- ACOUSTIC: every preset sounds, finite, in range; a soft hit is quieter and duller than a hard
+    // one; no two hits are the same; SHELL and WIRES at nothing leave silence ---
+    {
+        const int voice = 6;
+        DrumSynth d;   // its own: MESH's BOWED PLATE may still be sounding in the other
+        d.setParam(voice, DrumSynth::model, static_cast<float>(DrumSynth::modelAcoustic));
+        d.setVoiceActive(voice, true);
+        ck("acoustic", "the cell comes up again", waitFor(d, voice, DrumSynth::modelAcoustic, true));
+        int heard = 0, good = 0;
+        for (int i = 0; i < DrumPresets::count(); ++i) {
+            const DrumPreset& p = DrumPresets::at(i);
+            if (static_cast<int>(p.values[DrumSynth::model] + 0.5f) != DrumSynth::modelAcoustic) continue;
+            load(d, voice, i);
+            play(d, voice, blocks, left, right);
+            const float after = peak(left, frames + hitFrame, left.size());
+            const bool ok = after > 0.1f && after < 2.0f && finite(left) && finite(right);
+            std::printf("           %s: peak %.3f%s\n", p.name.c_str(), static_cast<double>(after), ok ? "" : "  <- wrong");
+            ++heard;
+            if (ok) ++good;
+        }
+        ck("acoustic", "its twenty-six presets", heard == 26);
+        ck("acoustic", "every one sounds, finite, in range", good == heard);
+
+        const auto ac = [](AcousticDrum::Control which) { return DrumSynth::acFirst + which; };
+        load(d, voice, presetOf(DrumSynth::modelAcoustic) + 1);   // the snare
+        play(d, voice, blocks * 4, left, right);
+        const std::vector<float> first = left;
+        play(d, voice, blocks * 4, left, right);
+        ck("acoustic", "no two hits alike", first != left);
+        d.setParam(voice, ac(AcousticDrum::shell), 0.0f);
+        d.setParam(voice, ac(AcousticDrum::wires), 0.0f);
+        d.setParam(voice, ac(AcousticDrum::stroke), 0.0f);
+        play(d, voice, blocks * 4, left, right);                  // what still rang
+        play(d, voice, blocks * 4, left, right);
+        ck("acoustic", "silent with nothing of it turned up", peak(left, 0, left.size()) < 1e-3f);
+        d.setVoiceActive(voice, false);
+
+        // the engine alone: strength, decay, and an end
+        AcousticDrum drum;
+        drum.prepare(rate);
+        bool louder = true, brighter = true, ends = true, longer = true;
+        for (int k = 0; k < acoustic::drumCount; ++k) {
+            const auto strike = [&](float strength, float decay, int& lasted) {
+                drum.silence();
+                drum.set(AcousticDrum::drum, static_cast<float>(k));
+                drum.set(AcousticDrum::human, 0.0f);
+                drum.set(AcousticDrum::decay, decay);
+                drum.set(AcousticDrum::wiresDecay, decay);
+                cell::DrumHit h;
+                h.level = strength;
+                drum.hit(h);
+                std::vector<float> l(rate / 5), r(rate / 5), more(frames), other(frames);
+                lasted = drum.render(l.data(), r.data(), rate / 5) ? 1 : 0;
+                while (lasted < 20000 && drum.render(more.data(), other.data(), frames)) ++lasted;
+                return l;
+            };
+            // how fast it moves against how much: its brightness, near enough
+            const auto brightness = [](const std::vector<float>& s) {
+                double moves = 0.0, power = 1e-20;
+                for (std::size_t i = 1; i < s.size(); ++i) moves += (s[i] - s[i - 1]) * (s[i] - s[i - 1]), power += s[i] * s[i];
+                return moves / power;
+            };
+            int soft = 0, hard = 0, brief = 0;
+            const std::vector<float> a = strike(0.3f, 0.5f, soft), b = strike(1.0f, 0.5f, hard);
+            strike(1.0f, 0.25f, brief);
+            louder = louder && peak(b, 0, b.size()) > 2.0f * peak(a, 0, a.size());
+            const bool stick = k == 3 || k == 4;   // SIDESTICK, RIMSHOT: wood on the rim, as bright however hard (so recorded)
+            if (k < acoustic::firstCymbal && !stick) brighter = brighter && brightness(b) > brightness(a);
+            ends = ends && hard < 20000;
+            longer = longer && hard > brief;
+            std::printf("           %s: brightness %.4f soft, %.4f hard; rings %.2f s, with less DECAY %.2f s\n", acoustic::drums[k].name,
+                        brightness(a), brightness(b), 0.2 + hard * double(frames) / rate, 0.2 + brief * double(frames) / rate);
+        }
+        ck("acoustic", "a hard hit is louder than a soft one, every drum", louder);
+        ck("acoustic", "and brighter, the kick, the snares and the toms", brighter);
+        ck("acoustic", "every drum rings out", ends);
+        ck("acoustic", "sooner with less DECAY", longer);
     }
     return failures == 0 ? 0 : 1;
 }

@@ -127,6 +127,18 @@ DrumPreset meshDrum(const char* name, const char* shortName, std::uint32_t color
     return preset;
 }
 
+/// @brief An ACOUSTIC preset, filed under @p group: {its control (AcousticDrum's number), its value}
+///        for what differs from the drum as it was recorded.
+DrumPreset acousticDrum(const char* name, const char* shortName, std::uint32_t color, const char* group,
+                        std::initializer_list<Setting> values)
+{
+    DrumPreset preset = make(name, shortName, color, {});
+    for (const Setting& setting : values) preset.values[static_cast<std::size_t>(S::acFirst + setting.first)] = setting.second;
+    preset.values[static_cast<std::size_t>(S::model)] = static_cast<float>(S::modelAcoustic);
+    preset.group = group;
+    return preset;
+}
+
 /// @brief GEONKICK control @p c (cells/geonkick's number) as a row.
 constexpr int gk(int c) { return S::gkFirst + c; }
 
@@ -206,6 +218,34 @@ const std::vector<DrumPreset>& table()
         meshDrum("GONG", "GO", 0xB09030u, {1, 0.45f, 0.5f, 0.5f, 0.05f, 4, 70, 5.0f, 0.3f, 0.5f, 0.05f, 0.6f, 1.0f, 5.0f, 4000, 0.7f, 0.5f, 0.2f, 0.15f, 0.8f, 0}),
         meshDrum("CYMBAL", "CY", 0xE0D070u, {0, 0.9f, 0.7f, 0.5f, 0.05f, 4, 420, 2.5f, 0.3f, 0.6f, 0, 0.85f, 0.05f, 2.5f, 15000, 0.85f, 0.7f, 0.3f, 0.1f, 0.75f, 0}),
         meshDrum("BOWED PLATE", "BP", 0x9070C0u, {4, 0.5f, 0.5f, 0.5f, 0.3f, 4, 180, 6.0f, 0.3f, 0.5f, 0, 0.4f, 0.5f, 4.0f, 9000, 0.4f, 0.5f, 0.1f, 0, 0.8f, 0}),
+        // ACOUSTIC: ours. 0 DRUM 1 HARD 2 POSITION 3 STROKE 4 BEND 5 TUNE 6 SIZE 7 SHELL 8 DECAY 9 DAMP
+        // 10 WIRES 11 W DECAY 12 RATTLE 13 HUMAN 14 WIDTH 15 DRIVE 16 LEVEL
+        acousticDrum("KICK", "KD", colorKick, "REAL KIT", {{0, 0}}),
+        acousticDrum("SNARE", "SD", colorSnare, "REAL KIT", {{0, 1}}),
+        acousticDrum("SNARE OFF", "SO", colorSnare, "REAL KIT", {{0, 2}}),
+        acousticDrum("SIDESTICK", "SS", colorClap, "REAL KIT", {{0, 3}}),
+        acousticDrum("RIMSHOT", "RS", colorClap, "REAL KIT", {{0, 4}}),
+        acousticDrum("HIGH TOM", "HT", colorTom, "REAL KIT", {{0, 5}}),
+        acousticDrum("MID TOM", "MT", colorTom, "REAL KIT", {{0, 6}}),
+        acousticDrum("FLOOR TOM", "FT", colorTom, "REAL KIT", {{0, 7}}),
+        acousticDrum("CLOSED HAT", "CH", colorClosed, "REAL KIT", {{0, 8}}),
+        acousticDrum("OPEN HAT", "OH", colorOpen, "REAL KIT", {{0, 9}, {14, 0.6f}}),
+        acousticDrum("RIDE", "RD", colorOpen, "REAL KIT", {{0, 10}, {14, 0.6f}}),
+        acousticDrum("RIDE BELL", "RB", colorBell, "REAL KIT", {{0, 11}, {14, 0.6f}}),
+        acousticDrum("CRASH", "CR", colorOpen, "REAL KIT", {{0, 12}, {14, 0.6f}}),
+        acousticDrum("JAZZ KICK", "JK", colorKick, "TUNED KIT", {{0, 0}, {1, 0.35f}, {5, 7}, {6, 0.42f}, {8, 0.6f}}),
+        acousticDrum("STUDIO KICK", "SK", colorKick, "TUNED KIT", {{0, 0}, {1, 0.7f}, {3, 0.75f}, {8, 0.35f}, {9, 0.15f}, {15, 0.1f}}),
+        acousticDrum("ARENA KICK", "AK", colorKick, "TUNED KIT", {{0, 0}, {1, 0.6f}, {4, 0.7f}, {5, -3}, {6, 0.6f}, {7, 0.55f}, {8, 0.65f}, {15, 0.2f}}),
+        acousticDrum("PICCOLO SNARE", "PS", colorSnare, "TUNED KIT", {{0, 1}, {1, 0.6f}, {5, 6}, {6, 0.42f}, {10, 0.55f}}),
+        acousticDrum("FAT SNARE", "FS", colorSnare, "TUNED KIT", {{0, 1}, {1, 0.4f}, {5, -4}, {6, 0.6f}, {7, 0.6f}, {9, 0.15f}, {15, 0.15f}}),
+        acousticDrum("TOWEL SNARE", "TS", colorSnare, "TUNED KIT", {{0, 1}, {1, 0.35f}, {5, -3}, {7, 0.6f}, {9, 0.5f}, {10, 0.6f}}),
+        acousticDrum("LOOSE WIRES", "LW", colorSnare, "TUNED KIT", {{0, 1}, {10, 0.65f}, {11, 0.65f}, {12, 0.5f}}),
+        acousticDrum("BUZZING TOM", "BT", colorTom, "TUNED KIT", {{0, 7}, {8, 0.55f}, {12, 0.4f}}),
+        acousticDrum("ROTO TOM", "RT", colorTom, "TUNED KIT", {{0, 5}, {1, 0.6f}, {4, 0.9f}, {5, 7}, {8, 0.6f}}),
+        acousticDrum("CONCERT TOM", "CT", colorTom, "TUNED KIT", {{0, 7}, {1, 0.35f}, {5, -4}, {6, 0.65f}, {8, 0.65f}, {14, 0.6f}}),
+        acousticDrum("SPLASH", "SP", colorOpen, "TUNED KIT", {{0, 12}, {6, 0.25f}, {8, 0.3f}, {11, 0.3f}, {14, 0.5f}}),
+        acousticDrum("CHINA GONG", "CG", colorOpen, "TUNED KIT", {{0, 12}, {1, 0.45f}, {5, -7}, {6, 0.8f}, {7, 0.65f}, {8, 0.65f}, {14, 0.7f}}),
+        acousticDrum("TINY HAT", "TH", colorClosed, "TUNED KIT", {{0, 8}, {1, 0.6f}, {5, 5}, {11, 0.4f}}),
     };
     return presets;
 }

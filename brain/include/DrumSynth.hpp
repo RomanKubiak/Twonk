@@ -15,15 +15,16 @@ namespace cell { struct Transport; }
 /// @file DrumSynth.hpp
 /// @brief The synthesized drum voices played by the DRUMSYNTH tracks.
 
-/// @brief One monophonic synth voice per track, built for drum sounds, in one of four models.
+/// @brief One monophonic synth voice per track, built for drum sounds, in one of seven models.
 ///
 /// MODEL picks how a track's voice is made: ATTACK, a sound of the Waldorf RackAttack (see
 /// @ref RackDrum); BLAST, one voice of the Twisted Electrons Blast Beats - an OPL3 rhythm
 /// instrument with the device's effects (see @ref BlastDrum); GEONKICK, geonkick's percussion
-/// synthesis; or WEIRDDRUMS, the WeirdDrums voice. Each model has its own parameters; the others'
+/// synthesis; WEIRDDRUMS, the WeirdDrums voice; BELL, Nijimon Bell's cowbell; MESH, a physically
+/// modelled drum; or ACOUSTIC, a real kit's drums resynthesised from their measured modes. Each model has its own parameters; the others'
 /// are kept, unused. The ATTACK parameters are the RackAttack's own 0..127 values.
 ///
-/// Every model runs as a cell (cells/rackattack, blast, geonkick, weirddrums), a process of its own
+/// Every model runs as a cell (@ref cellProgram), a process of its own
 /// for each voice that plays it: a voice is a cell while its track is in use (@ref setVoiceActive)
 /// and that model is chosen. A model switched away from rings out in its cell, which then stops.
 /// The hits go over the cell's MIDI ring at their own frames (cell/Drum.hpp).
@@ -37,6 +38,7 @@ public:
     static constexpr int weirdDrumsControls = 16;  ///< WEIRDDRUMS' (cells/weirddrums, WeirdDrums::controlCount)
     static constexpr int bellControls = 6;         ///< BELL's (cells/nijimonbell, NijimonBell::controlCount)
     static constexpr int meshControls = 21;        ///< MESH's (cells/meshdrum, MeshDrum::controlCount)
+    static constexpr int acousticControls = 17;    ///< ACOUSTIC's (cells/acousticdrum, AcousticDrum::controlCount)
 
     /// @brief The sound parameters of a voice.
     enum Param : int {
@@ -78,6 +80,9 @@ public:
         // MESH: the exciter, the body's modes, the mesh, their coupling, the output (MeshDrum's order)
         pmFirst,
         pmLast = pmFirst + meshControls - 1,
+        // ACOUSTIC: the drum, how it is struck, its shell, its wires, the output (AcousticDrum's order)
+        acFirst,
+        acLast = acFirst + acousticControls - 1,
         paramCount,
     };
 
@@ -95,7 +100,7 @@ public:
     };
 
     /// @brief The models a voice can be made with (values of @ref model).
-    enum Model : int { modelAttack, modelBlast, modelGeonkick, modelWeirdDrums, modelBell, modelMesh, modelCount };
+    enum Model : int { modelAttack, modelBlast, modelGeonkick, modelWeirdDrums, modelBell, modelMesh, modelAcoustic, modelCount };
 
     /// @brief What a parameter is: enough to register it and to show it.
     struct ParamInfo {

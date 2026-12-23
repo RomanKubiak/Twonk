@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstddef>
 #include <cstdio>
 
@@ -25,12 +26,14 @@ constexpr const char* geonkickPages[] = {"TRACK", "MAIN", "OSC 1", "OSC 2", "OSC
 constexpr const char* weirdPages[] = {"TRACK", "SOUND"};
 constexpr const char* bellPages[] = {"TRACK", "BELL"};
 constexpr const char* meshPages[] = {"TRACK", "MESH"};
+constexpr const char* acousticPages[] = {"TRACK", "DRUM", "SHELL"};
 constexpr int attackPageCount = sizeof attackPages / sizeof attackPages[0];
 constexpr int blastPageCount = sizeof blastPages / sizeof blastPages[0];
 constexpr int geonkickPageCount = sizeof geonkickPages / sizeof geonkickPages[0];
 constexpr int weirdPageCount = sizeof weirdPages / sizeof weirdPages[0];
 constexpr int bellPageCount = sizeof bellPages / sizeof bellPages[0];
 constexpr int meshPageCount = sizeof meshPages / sizeof meshPages[0];
+constexpr int acousticPageCount = sizeof acousticPages / sizeof acousticPages[0];
 constexpr int maxPages = attackPageCount > blastPageCount ? attackPageCount : blastPageCount;
 
 // the ATTACK controls, by section, in the RackAttack's order
@@ -75,6 +78,7 @@ int DrumSynthView::pageCount(int index) const
     case S::modelWeirdDrums: return weirdPageCount;
     case S::modelBell: return bellPageCount;
     case S::modelMesh: return meshPageCount;
+    case S::modelAcoustic: return acousticPageCount;
     default: return attackPageCount;
     }
 }
@@ -96,14 +100,27 @@ bool DrumSynthView::blast(int index) const
 
 void DrumSynthView::modelBar(int index, float x, float y, float width, float height)
 {
+    // two wide buttons, each opening its list over the page: MODEL, then the model's own presets
     const float gap = gapPx();
-    const float modelW = std::min(Theme::px(400.0f), width * 0.55f);
-    optionGrid(index, S::model, S::modelCount, modelW, ImVec4(x, y, x + modelW, y + height));
-    // the model's own presets; a sound from another model's (the model switched under it) is CUSTOM
-    const int current = pickerCurrent(index);
-    ImGui::SetCursorScreenPos(ImVec2(x + modelW + gap, y));
-    if (widgets::button("pickpreset", current >= 0 ? pickerName(index, current).c_str() : "CUSTOM", ImVec2(width - modelW - gap, height)))
+    const float modelW = (width - gap) * 0.42f;
+    ImGui::SetCursorScreenPos(ImVec2(x, y));
+    const std::string modelText = "MODEL:  " + S::info(S::model).options[static_cast<std::size_t>(model(index))];
+    if (widgets::button("pickmodel", modelText.c_str(), ImVec2(modelW, height))) {
+        modelPicker = true;
         pickerOpen = true;
+        pickerGroup = -1;
+    }
+    if (static bool demo = std::getenv("TWONK_DRUM_MODELS") != nullptr; demo) modelPicker = pickerOpen = true, demo = false;   // open on it (screenshots)
+    // a sound from another model's (the model switched under it) is CUSTOM
+    const std::vector<int>& list = modelPresets(index);
+    const int now = presetIndex(index);
+    const std::string presetText = "PRESET:  " + (std::find(list.begin(), list.end(), now) != list.end() ? DrumPresets::at(now).name : std::string("CUSTOM"));
+    ImGui::SetCursorScreenPos(ImVec2(x + modelW + gap, y));
+    if (widgets::button("pickpreset", presetText.c_str(), ImVec2(width - modelW - gap, height))) {
+        modelPicker = false;
+        pickerOpen = true;
+        pickerGroup = -1;
+    }
 }
 
 int DrumSynthView::presetIndex(int index) const
@@ -149,11 +166,13 @@ const std::vector<int>& DrumSynthView::modelPresets(int index) const
 
 std::string DrumSynthView::pickerListKey(int index) const
 {
+    if (modelPicker) return "drummodel";
     return "preset." + std::to_string(sound(index, S::model).intValue());
 }
 
 int DrumSynthView::pickerGroupCount(int index) const
 {
+    if (modelPicker) return 0;
     return static_cast<int>(modelIndex(sound(index, S::model).intValue()).groups.size());
 }
 
@@ -181,11 +200,13 @@ const TrackPalette& DrumSynthView::trackPalette(int index) const
 
 int DrumSynthView::pickerCount(int index) const
 {
+    if (modelPicker) return S::modelCount;
     return static_cast<int>(modelPresets(index).size());
 }
 
 int DrumSynthView::pickerCurrent(int index) const
 {
+    if (modelPicker) return model(index);
     const std::vector<int>& list = modelPresets(index);
     const auto at = std::find(list.begin(), list.end(), presetIndex(index));
     return at == list.end() ? -1 : static_cast<int>(at - list.begin());
@@ -193,12 +214,22 @@ int DrumSynthView::pickerCurrent(int index) const
 
 std::string DrumSynthView::pickerName(int index, int item) const
 {
+    if (modelPicker) {   // each with what it is
+        static constexpr const char* what[S::modelCount] = {"RACKATTACK", "OPL3 FM", "KICK LAB", "ONE OSC + NOISE", "808 COWBELL", "PHYSICAL", "REAL KIT"};
+        return item >= 0 && item < S::modelCount ? S::info(S::model).options[static_cast<std::size_t>(item)] + "  -  " + what[item] : std::string();
+    }
     const std::vector<int>& list = modelPresets(index);
     return item >= 0 && item < static_cast<int>(list.size()) ? DrumPresets::at(list[static_cast<std::size_t>(item)]).name : std::string();
 }
 
 void DrumSynthView::pickerChoose(int index, int item)
 {
+    if (modelPicker) {   // the model, then its presets
+        if (item < 0 || item >= S::modelCount) return;
+        sound(index, S::model).set(static_cast<float>(item));
+        modelPicker = false;
+        return;
+    }
     const std::vector<int>& list = modelPresets(index);
     if (item < 0 || item >= static_cast<int>(list.size())) return;
     const int chosen = list[static_cast<std::size_t>(item)];
@@ -275,6 +306,7 @@ void DrumSynthView::drawProperties(int index, ImVec2 pos, ImVec2 size)
                                  : model(index) == S::modelWeirdDrums ? weirdPages
                                  : model(index) == S::modelBell       ? bellPages
                                  : model(index) == S::modelMesh       ? meshPages
+                                 : model(index) == S::modelAcoustic   ? acousticPages
                                                                       : attackPages;
         if (widgets::button("drumpage", i == pages - 1 ? "GROOVE" : names[i], ImVec2(tabW, tabH), page == i))
             page = i;
@@ -299,6 +331,10 @@ void DrumSynthView::drawProperties(int index, ImVec2 pos, ImVec2 size)
     }
     if (model(index) == S::modelWeirdDrums && page > 0) {
         drawWeirdPanel(index, contentPos, contentSize);
+        return;
+    }
+    if (model(index) == S::modelAcoustic && page > 0) {
+        drawAcousticPanel(index, contentPos, contentSize, page - 1);
         return;
     }
     if (model(index) == S::modelMesh && page > 0) {
@@ -486,6 +522,10 @@ void DrumSynthView::drawAll(int index, ImVec2 pos, ImVec2 size)
     }
     if (model(index) == S::modelWeirdDrums) {
         drawWeirdPanel(index, ImVec2(pos.x, top), ImVec2(size.x, pos.y + size.y - top));
+        return;
+    }
+    if (model(index) == S::modelAcoustic) {
+        drawAcousticPanel(index, ImVec2(pos.x, top), ImVec2(size.x, pos.y + size.y - top));
         return;
     }
     if (model(index) == S::modelMesh) {

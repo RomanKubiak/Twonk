@@ -46,7 +46,7 @@ struct Voice {
     }
 };
 
-const char* const modelNames[DrumSynth::modelCount] = {"attack", "blast", "geonkick", "weird", "bell", "mesh"};
+const char* const modelNames[DrumSynth::modelCount] = {"attack", "blast", "geonkick", "weird", "bell", "mesh", "acoustic"};
 
 }  // namespace
 
