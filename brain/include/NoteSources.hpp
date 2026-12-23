@@ -2,6 +2,7 @@
 
 #include "CellHost.hpp"
 #include "KeyTrigger.hpp"
+#include "NoteRoutes.hpp"
 #include "Session.hpp"
 #include "View.hpp"
 
@@ -42,6 +43,12 @@ public:
     virtual KeyTrigger* keys() { return nullptr; }
     virtual int lanes() const { return 0; }
     virtual std::string laneName(int lane) const { return std::to_string(lane + 1); }
+    /// @name Where each of its lanes plays, for the ROUTING page
+    /// @{
+    virtual bool routed(int lane) const { return lane < lanes(); }   ///< @brief Whether that lane is there to patch.
+    virtual noteroutes::Route route(int lane) const { (void)lane; return {}; }
+    virtual void setRoute(int lane, const noteroutes::Route& r) { (void)lane; (void)r; }
+    /// @}
     virtual void begin(const SeqWindow&) {}
     virtual void finish(std::int64_t, Seq1601::NoteSink&) {}
     virtual void show(std::uint64_t) {}               ///< @brief What the panel shows: what is heard by that frame.

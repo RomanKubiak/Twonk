@@ -461,7 +461,10 @@ void Schaltwerk::turn(int delta)
         case chnEvent: case noteMenu: case velocityMenu: case timingMenu: case runModeMenu: case effectsMenu: {
             const int first = firstSelected();
             if (first < 0) return;
-            const int v = value(edit.track[static_cast<std::size_t>(first)], currentMenu, item) + delta;
+            int v = value(edit.track[static_cast<std::size_t>(first)], currentMenu, item) + delta;
+            if (currentMenu == chnEvent && item == 0)   // the outputs: past those there are not
+                while (v > 0 && v < Seq1601::targetCount && !Seq1601::targetOffered(v)) v += delta > 0 ? 1 : -1;
+            if (currentMenu == chnEvent && item == 0 && v >= Seq1601::targetCount) return;
             for (int t = 0; t < trackCount; ++t)   // every selected track to the same value
                 if (trackSelected(t)) setValue(edit.track[static_cast<std::size_t>(t)], currentMenu, item, v);
             touch();

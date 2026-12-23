@@ -84,9 +84,9 @@ test_videofx: test_videofx.cpp link_stub.cpp $(SESSION_SRC) $(wildcard ../includ
 test_groove: test_groove.cpp ../src/Groove.cpp ../src/Track.cpp ../include/Groove.hpp ../include/Track.hpp
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_groove.cpp ../src/Groove.cpp ../src/Track.cpp
 
-test_seq: test_seq.cpp link_stub.cpp ../src/Seq1601.cpp ../src/SynthPatches.cpp \
+test_seq: test_seq.cpp link_stub.cpp ../src/NoteRoutes.cpp ../src/Seq1601.cpp ../src/SynthPatches.cpp \
           ../src/SynthPattern.cpp ../src/SynthPlayer.cpp $(wildcard ../include/*.hpp)
-	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_seq.cpp link_stub.cpp ../src/Seq1601.cpp \
+	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_seq.cpp link_stub.cpp ../src/NoteRoutes.cpp ../src/Seq1601.cpp \
 	    ../src/SynthPatches.cpp ../src/SynthPattern.cpp ../src/SynthPlayer.cpp
 
 test_presets: test_presets.cpp link_stub.cpp ../src/SynthPresets.cpp ../src/SynthPatches.cpp \

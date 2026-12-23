@@ -142,6 +142,12 @@ public:
     int songStepPlaying() const { return songPos; }   ///< the song step playing, from 1 (0: none yet)
     int songLength() const { return static_cast<int>(songEdit.steps.size()); }
     int repeatsToGo() const { return repeatsLeft; }
+    /// @brief Track @p t of the pattern shown plays engine @p target from now on (the ROUTING page).
+    void setTarget(int t, int target)
+    {
+        edit.track[static_cast<std::size_t>(t)].target = target;
+        touch();
+    }
     const Pattern& editView() const { return edit; }   ///< the edit buffer, read-only (for the screen)
     bool stepEditing(int t, int s) const;   ///< the step being edited (its LED blinks fast)
     bool recordPosition(int t, int s) const;   ///< record step's next place (its LED blinks slowly)

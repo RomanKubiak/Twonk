@@ -213,7 +213,8 @@ const char* MidiHub::destinationName(int destination)
 {
     static constexpr const char* names[destinationCount] = {"OFF", "ODDY", "EVO", "EXT A", "EXT B", "EXT C", "EXT D", "CHIP"};
     if (isDevice(destination)) return deviceLabels[static_cast<std::size_t>(destination - device0)].c_str();
-    if (destination == vacmodOut) return "VACMOD";
+    if (destination == vacmodOut) return "ALL FX";
+    if (isFx(destination)) return fxlines::name(destination - fxOut);
     if (destination == droneOut) return "DRONE";
     if (destination == schaltwerkIn) return "SCHALTWERK";
     if (destination == proOneOut) return "PRO-ONE";
@@ -256,7 +257,9 @@ std::string MidiHub::deviceKey(int slot, const char* field)
 
 std::vector<int> MidiHub::outputChoices(int current)
 {
-    std::vector<int> out = {off, oddy, evo, chip, vacmodOut, droneOut, schaltwerkIn, proOneOut, mc202Out, waspOut, pifOut, laikaOut, slicerOut, polyOut};
+    std::vector<int> out = {off, oddy, evo, chip, droneOut, schaltwerkIn, proOneOut, mc202Out, waspOut, pifOut, laikaOut, slicerOut, polyOut};
+    for (int l = 0; l < fxlines::count; ++l)   // the effects there are
+        if (fxlines::used(l)) out.push_back(fxOut + l);
     for (int s = 0; s < maxDevices; ++s)
         if (deviceOut[static_cast<std::size_t>(s)]) out.push_back(device0 + s);
     for (int d = extA; d <= extD; ++d)   // an old session's EXT slot, while its port is still set

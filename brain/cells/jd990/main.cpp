@@ -316,7 +316,7 @@ private:
     void forward(const cell::MidiEvent& e)
     {
         const int kind = e.bytes[0] & 0xF0, channel = static_cast<int>(std::lround(late(lChannel)));
-        if (through || !powered || (channel > 0 && (e.bytes[0] & 0x0F) != channel - 1)) return;
+        if (through || !powered || (channel > 0 && !e.addressed() && (e.bytes[0] & 0x0F) != channel - 1)) return;
         if (kind == 0x80 || kind == 0x90) {
             std::uint8_t& down = keys[e.bytes[1] & 127u];
             const bool on = kind == 0x90 && e.bytes[2] > 0;

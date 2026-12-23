@@ -27,7 +27,7 @@ enum Value {
 enum Modulator { mRight, mApc, mApcSync, modulatorCount };
 enum Carrier { cLeft, cSine, carrierCount };
 enum Notes { nGate, nHold, notesCount };
-constexpr int midiCount = 18;   ///< OFF, OMNI, 1 .. 16
+constexpr int midiCount = 2;   ///< FREE, PLAYED
 enum MeterId { mInLeft, mInRight, mOut, mApcGate, meterCount };
 
 float carrierHz(float value) { return 20.0f * std::pow(250.0f, value); }   // 20 Hz .. 5 kHz
@@ -52,8 +52,7 @@ void describe(cell::Descriptor& d)
     cell::addParam(d, "apc.pitch", "PITCH", "APC", 0.0f, 1.0f, 0.5f);
     cell::addParam(d, "apc.pulse", "PULSE", "APC", 0.0f, 1.0f, 0.3f);
     cell::addParam(d, "output", "OUTPUT", "BOARD", 0.0f, 1.0f, 2.0f / 3.0f);
-    cell::addOption(d, "midi", "CHANNEL", "MIDI", {"OFF", "OMNI", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"},
-                    0);
+    cell::addOption(d, "midi", "APC", "MIDI", {"FREE", "PLAYED"}, 0, cell::toggle);
     cell::addOption(d, "notes", "NOTES", "MIDI", {"GATE", "HOLD"}, nGate, cell::toggle);
     cell::addOption(d, "bend", "BEND", "MIDI", {"2 SEMI", "12 SEMI"}, 0, cell::toggle);
     cell::addMeter(d, "in.left", cell::level);
@@ -144,14 +143,12 @@ public:
     }
 
 private:
-    /// @brief One MIDI message on the chosen channel (or any, OMNI): a note into or out of the
+    /// @brief One MIDI message, while the APC is PLAYED: a note into or out of the
     ///        held stack (the last on top), the bend, the mod wheel, all notes off.
     void take(const cell::MidiEvent& e)
     {
-        const int midi = option(v[vMidi], midiCount);
-        if (midi == 0) return;
-        const int status = e.bytes[0] & 0xF0, channel = e.bytes[0] & 0x0F;
-        if (midi >= 2 && channel != midi - 2) return;
+        if (option(v[vMidi], midiCount) == 0) return;
+        const int status = e.bytes[0] & 0xF0;
         const int d1 = e.bytes[1] & 0x7F, d2 = e.bytes[2] & 0x7F;
         if (status == 0x90 || status == 0x80) {
             for (int i = 0; i < depth; ++i)   // out of the stack first, wherever it is

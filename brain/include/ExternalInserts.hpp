@@ -41,6 +41,13 @@ public:
         std::string said;         ///< What MEASURE found, "" before it was asked.
     };
     const Item* find(const std::string& prefix) const;
+    /// @brief Every slot that has one, in slot order.
+    std::vector<const Item*> all() const
+    {
+        std::vector<const Item*> out;
+        for (const auto& [slot, item] : items) out.push_back(&item);
+        return out;
+    }
     void measure(const std::string& prefix);
     /// @brief The effects on the desk by name.
     ExternalDevices& devices() { return library; }

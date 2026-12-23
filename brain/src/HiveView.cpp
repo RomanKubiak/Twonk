@@ -1,11 +1,13 @@
 #include "HiveView.hpp"
 
 #include "Engine.hpp"
+#include "NoteRoutes.hpp"
 #include "Parameters.hpp"
 #include "Seq1601.hpp"
 #include "Theme.hpp"
 #include "Track.hpp"
 #include "Transport.hpp"
+#include "TargetChoice.hpp"
 #include "Widgets.hpp"
 #include "Widgets/Knob.hpp"
 
@@ -15,7 +17,7 @@
 
 namespace {
 
-constexpr int trackTargets = 16;   ///< SAMPLER 1-16, DRUM 1-16
+constexpr int trackTargets = noteroutes::hiveTracks;   ///< SAMPLER 1-16, DRUM 1-16
 constexpr float pi = 3.14159265358979f;
 const char* metreNames[] = {"ODD ON TOP", "TWOS ON TOP"};
 
@@ -457,7 +459,11 @@ void HiveView::drawPanel(ImVec2 pos, ImVec2 size, const HiveState& hv)
         y += rowH + gap;
     }
     // where it plays, and how
-    optionChoice("target", p(o, "target"), "OCTAGON  ->  PLAYS", left(y), ImVec2(half, rowH), "> ");
+    if (Parameter* target = p(o, "target")) {
+        int t = target->intValue();
+        ImGui::SetCursorScreenPos(left(y));
+        if (widgets::hiveTargetChoice("target", "OCTAGON  ->  PLAYS", t, ImVec2(half, rowH))) target->set(static_cast<float>(t));
+    }
     intChoice("vel", p(o, "vel"), "VELOCITY", "VEL %d", right(y), ImVec2(half, rowH));
     y += rowH + gap;
     percentChoice("accent", p(o, "accent"), "ACCENT  ->  VELOCITY BY EACH STEP'S INDISPENSABILITY", "ACC", left(y), ImVec2(half, rowH));

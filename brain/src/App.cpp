@@ -465,6 +465,9 @@ bool App::init()
     transportBar.setDevices(&devices);
     routingView.setMixer(&mixerView);
     routingView.setEngine(&engine);
+    routingView.setEffects(&cellRack, &externals);
+    routingView.setNotes(&noteSources);
+    routingView.setDestinationShown([this](int d) { return destinationHere(d); });
     looperView.setStripShown([this](int t) { return t < Sequencer::poolSize ? sequencer.isActive(t) : mixerStripShown(t); });
     // the CTRLR instances' parameters come after every fixed one, so those keep their indexes
     ctrlrView.setup(ctrlrDevices, ctrlrState);
@@ -572,6 +575,7 @@ void App::shutdown()
     sessionStore.stop();  // finishes every queued write
     midiHub.setInternal(MidiHub::polyOut, nullptr);
     engine.setCells(nullptr);
+    for (int l = 0; l < fxlines::count; ++l) midiHub.setInternal(MidiHub::fxOut + l, nullptr);
     midiHub.setInternal(MidiHub::vacmodOut, nullptr);   // the hub outlives cellRack: no more MIDI into it
     network.reset();      // the stream ended, the taps off the engine
     engine.stop();
@@ -930,6 +934,19 @@ void App::drawFrame()
     }
     ImGui_ImplSDLRenderer2_NewFrame();
     ImGui_ImplSDL2_NewFrame();
+    // screenshots: "x,y>x,y ...", drags on the whole screen from frame 60 on, twelve frames each (a tap: twice the same place)
+    if (static const char* const drags = options.screenshotPath.empty() ? nullptr : std::getenv("TWONK_DRAG"); drags) {
+        const int frame = ImGui::GetFrameCount() - 60;
+        float x0 = 0.0f, y0 = 0.0f, x1 = 0.0f, y1 = 0.0f;
+        int used = 0, n = 0;
+        for (const char* at = drags; frame >= 0 && std::sscanf(at, " %f,%f>%f,%f%n", &x0, &y0, &x1, &y1, &used) == 4; at += used, ++n) {
+            if (frame / 12 != n) continue;
+            const float t = std::clamp(static_cast<float>(frame % 12 - 2) / 6.0f, 0.0f, 1.0f);
+            ImGui::GetIO().AddMousePosEvent(x0 + t * (x1 - x0), y0 + t * (y1 - y0));
+            if (frame % 12 == 1) ImGui::GetIO().AddMouseButtonEvent(0, true);
+            if (frame % 12 == 10) ImGui::GetIO().AddMouseButtonEvent(0, false);
+        }
+    }
     ImGui::NewFrame();
 
     updateLayout();
@@ -994,6 +1011,10 @@ void App::drawFrame()
     }
     externals.poll();
     cellRack.poll(engine.isRunning() ? engine.sampleRate() : 0);   // a cell for each slot whose effect is one
+    if (cellRack.linesVersion() != fxLinesSeen) {   // an effect that takes MIDI came or went
+        fxLinesSeen = cellRack.linesVersion();
+        nameMidiDestinations();
+    }
     mxrControl.poll();   // the twonk mixer's settings and meters
     pollEvolvers();
     pollClockIn();
@@ -1810,6 +1831,35 @@ void App::loadTrackMachine(int track)
     sendTrackSampleCc(track);
 }
 
+bool App::destinationHere(int destination)
+{
+    const auto shown = [this](int track) { return mixerStripShown(track); };
+    switch (destination) {
+    case MidiHub::oddy: return odyssey.isOpen();
+    case MidiHub::evo:
+        for (int u = 0; u < EvolverLink::unitCount; ++u)
+            if (evolverLink.isConnected(u)) return true;
+        return false;
+    case MidiHub::chip:
+        for (int s = 0; s < ChannelMixer::chipTracks; ++s)
+            if (shown(ChannelMixer::chipTrack(s))) return true;
+        return false;
+    case MidiHub::droneOut: return shown(ChannelMixer::droneTrack(0)) || shown(ChannelMixer::droneTrack(1)) || shown(ChannelMixer::partialsTrack());
+    case MidiHub::schaltwerkIn:
+        for (const auto& s : noteSources.all())
+            if (s->kind == NoteSource::schaltwerk) return true;
+        return false;
+    case MidiHub::proOneOut: return shown(ChannelMixer::proOneTrack(0));
+    case MidiHub::mc202Out: return shown(ChannelMixer::mc202Track());
+    case MidiHub::waspOut: return shown(ChannelMixer::waspTrack());
+    case MidiHub::pifOut: return shown(ChannelMixer::pifTrack());
+    case MidiHub::laikaOut: return shown(ChannelMixer::laikaTrack());
+    case MidiHub::slicerOut: return shown(ChannelMixer::slicerTrack());
+    case MidiHub::polyOut: return shown(ChannelMixer::polyTrack());
+    default: return true;
+    }
+}
+
 bool App::mixerStripShown(int track)
 {
     if (ChannelMixer::isGroupTrack(track)) {   // a group while a track is in it
@@ -1836,6 +1886,10 @@ bool App::mixerStripShown(int track)
     }
     if (ChannelMixer::isWaspTrack(track)) {   // the Wasp while it is on
         const Parameter* on = params.find("wasp.1.on");
+        return on && on->boolValue();
+    }
+    if (ChannelMixer::isGameTrack(track)) {   // the strip's GAME once it is played
+        const Parameter* on = params.find(mixerTrackOwner(track) + ".on");
         return on && on->boolValue();
     }
     if (ChannelMixer::isPartialsTrack(track)) {   // PARTIALS while it is on
@@ -3129,7 +3183,14 @@ void App::migrateMidiDevices()
 void App::refreshMidiDevices()
 {
     midiHub.refreshDevices();
-    // the MIDI OUT parameters' option names: a device's name in its slot
+    nameMidiDestinations();
+    listenControls();
+    chooseClockIn();
+}
+
+void App::nameMidiDestinations()
+{
+    // the MIDI OUT parameters' option names: a device's name in its slot, an effect's on its line
     std::vector<std::string> names;
     for (int d = 0; d < MidiHub::allDestinations; ++d) names.emplace_back(MidiHub::destinationName(d));
     for (int i = 0; i < params.count(); ++i) {
@@ -3138,8 +3199,6 @@ void App::refreshMidiDevices()
         const bool dest = id.size() > 10 && (id.compare(id.size() - 10, 10, ".midi.dest") == 0);
         if (dest && static_cast<int>(p.options().size()) == MidiHub::allDestinations) p.setOptions(names);
     }
-    listenControls();
-    chooseClockIn();
 }
 
 void App::chooseClockIn()
@@ -3473,6 +3532,8 @@ void App::attachSettings()
     // VACMOD: what is sent there goes to every insert cell that takes MIDI (the VACMODs' APC:
     // notes, bend, the mod wheel), each on the channel it picks
     midiHub.setInternal(MidiHub::polyOut, [this](const unsigned char* bytes, std::size_t count) { cellRack.polyMidi(bytes, count); });
+    for (int l = 0; l < fxlines::count; ++l)
+        midiHub.setInternal(MidiHub::fxOut + l, [this, l](const unsigned char* bytes, std::size_t count) { cellRack.midiLine(l, bytes, count); });
     midiHub.setInternal(MidiHub::vacmodOut, [this](const unsigned char* bytes, std::size_t count) { cellRack.midiIn(bytes, count); });
     // SCHALTWERK: what is sent there feeds its effects (the arpeggiator, record step, transpose...)
     midiHub.setInternal(MidiHub::schaltwerkIn, [this](const unsigned char* bytes, std::size_t count) {
@@ -4003,6 +4064,7 @@ std::pair<int, int> hubTarget(int target)
     if (target == Seq1601::laika) return {MidiHub::laikaOut, 0};
     if (target == Seq1601::poly) return {MidiHub::polyOut, 0};
     if (target == Seq1601::slicer) return {MidiHub::slicerOut, 0};
+    if (target >= Seq1601::fx1 && target < Seq1601::targetCount) return {MidiHub::fxOut + target - Seq1601::fx1, 0};
     return {-1, 0};
 }
 }  // namespace

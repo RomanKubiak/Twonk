@@ -1,5 +1,7 @@
 #pragma once
 
+#include "FxLines.hpp"
+
 #include <chrono>
 #include <cstdint>
 #include <functional>
@@ -30,7 +32,8 @@ public:
     /// @brief The MIDI devices of CONFIG > MIDI: each output enabled there has a slot, its own
     ///        destination number from @ref device0, kept for good so a session's MIDI OUT stays put.
     static constexpr int maxDevices = 64;
-    /// @brief The insert cells that take MIDI (the VACMODs' APC), each on its own channel (internal).
+    /// @brief Every insert cell that takes MIDI at once, each on the channel it picks: what sessions from
+    ///        before @ref fxOut say; no list offers it (internal).
     static constexpr int vacmodOut = device0 + maxDevices;
     /// @brief The drone synths: channel 1 plays drone 1, channel 2 drone 2 (internal).
     static constexpr int droneOut = vacmodOut + 1;
@@ -46,7 +49,10 @@ public:
     static constexpr int pifOut = waspOut + 1, laikaOut = pifOut + 1;
     static constexpr int slicerOut = laikaOut + 1;   ///< the LOOP page's SLICER
     static constexpr int polyOut = slicerOut + 1;     ///< the POLY page's synth: every message, any channel
-    static constexpr int allDestinations = polyOut + 1;
+    /// @brief The insert effects that take MIDI, one by one: each cell's line (FxLines.hpp), any channel.
+    static constexpr int fxOut = polyOut + 1;
+    static constexpr int allDestinations = fxOut + fxlines::count;
+    static bool isFx(int destination) { return destination >= fxOut && destination < fxOut + fxlines::count; }
     static bool isDevice(int destination) { return destination >= device0 && destination < device0 + maxDevices; }
     static const char* destinationName(int destination);   ///< @brief "OFF", "ODDY", "EVO", a device's name...
     /// @brief An ALSA port's name as a person would say it: "Teensy MIDIx4:Teensy MIDIx4 MIDI 1 20:0"

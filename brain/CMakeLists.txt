@@ -137,6 +137,7 @@ add_executable(twonk
     src/HivePlayer.cpp
     src/KeyTrigger.cpp
     src/KeyStrip.cpp
+    src/NoteRoutes.cpp
     src/NoteSources.cpp
     src/SeqRecord.cpp
     src/DarkTimeView.cpp

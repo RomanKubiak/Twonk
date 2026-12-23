@@ -4,6 +4,7 @@
 #include "Engine.hpp"
 #include "View.hpp"
 
+#include <functional>
 #include <map>
 #include <cstdlib>
 #include <set>
@@ -203,6 +204,9 @@ private:
     /// @brief Slot @p slot's cell values that are not their defaults (id, value), for a preset.
     std::vector<std::pair<std::string, float>> cellValues(const std::string& slot) const;
     class InsertPresets* insertPresets = nullptr;
+public:
+    std::function<void()> openRouting;   ///< The ROUTING page brought up, for the EXTERNAL's ends.
+private:
     /// @brief The slots whose effect shows its full view, not its rack strip; TWONK_FULL opens one (screenshots).
     std::set<std::string> fullView = [] {
         const char* slot = std::getenv("TWONK_FULL");

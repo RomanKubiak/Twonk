@@ -1,5 +1,6 @@
 #pragma once
 
+#include "FxLines.hpp"
 #include "Few.hpp"
 #include "SynthPattern.hpp"
 
@@ -48,8 +49,12 @@ public:
         pif, laika,                                               ///< its PIF and its Laika
         poly,                                                     ///< the POLY page's synth
         slicer,                                                   ///< the LOOP page's SLICER
-        targetCount
+        fx1,                                                      ///< the insert effects that take MIDI, a line each (FxLines.hpp)
+        targetCount = fx1 + fxlines::count
     };
+    /// @brief Whether a list is to offer @p target: not a line without an effect, nor what is kept for old
+    ///        sessions only (the second Pro-One, VACMOD 1-4).
+    static bool targetOffered(int target);
     static std::string targetName(int target);   ///< @brief "OFF", "ODDY V1", "EVO A", "303-1"...
 
     /// @brief Receives the notes an output plays, whichever engine it is.

@@ -59,6 +59,7 @@ CellRack::CellRack(Parameters& p) : params(p)
     for (auto& h : bySlot) h.store(nullptr, std::memory_order_relaxed);
     for (auto& k : midiKinds) k.store(0, std::memory_order_relaxed);
     for (auto& t : sidechainTrack) t.store(-1, std::memory_order_relaxed);
+    for (auto& l : lineSlot) l.store(-1, std::memory_order_relaxed);
     fx::setExternal(&CellRack::hook, this);
 }
 
@@ -145,33 +146,96 @@ bool CellRack::polyEnd(float* left, float* right, unsigned int frames, std::int6
 
 bool CellRack::isCell(int type) { return programOf(type) != nullptr; }
 
-void CellRack::midiIn(const unsigned char* bytes, std::size_t count)
+namespace {
+/// @brief A short message as the cells' rings carry it, and its cell::MidiKind (0: not one they carry).
+std::uint32_t eventOf(const unsigned char* bytes, std::size_t count, cell::MidiEvent& e)
 {
-    if (count == 0 || bytes[0] < 0x80 || count > 3)
-        return;   // the rings carry short messages
+    if (count == 0 || bytes[0] < 0x80 || count > 3) return 0;
+    e = cell::MidiEvent{};
+    for (std::size_t i = 0; i < count; ++i) e.bytes[i] = bytes[i];
     const unsigned char status = bytes[0];
-    std::uint32_t kind = 0;
     switch (status & 0xF0) {
     case 0x80:
-    case 0x90: kind = cell::midiNote; break;
-    case 0xA0: kind = cell::midiPolyPressure; break;
-    case 0xB0: kind = cell::midiControl; break;
-    case 0xC0: kind = cell::midiProgram; break;
-    case 0xD0: kind = cell::midiChannelPressure; break;
-    case 0xE0: kind = cell::midiPitchBend; break;
-    default: kind = status == 0xF8 || status == 0xFA || status == 0xFB || status == 0xFC || status == 0xF2 ? cell::midiClock : 0u; break;
+    case 0x90: return cell::midiNote;
+    case 0xA0: return cell::midiPolyPressure;
+    case 0xB0: return cell::midiControl;
+    case 0xC0: return cell::midiProgram;
+    case 0xD0: return cell::midiChannelPressure;
+    case 0xE0: return cell::midiPitchBend;
+    default: return status == 0xF8 || status == 0xFA || status == 0xFB || status == 0xFC || status == 0xF2 ? cell::midiClock : 0u;
     }
-    if (kind == 0)
-        return;
-    cell::MidiEvent e{};
-    e.frame = 0;
-    for (std::size_t i = 0; i < count; ++i) e.bytes[i] = bytes[i];
-    for (std::size_t s = 0; s < static_cast<std::size_t>(ChannelMixer::slotCount); ++s) {   // the inserts'; POLY has a destination of its own
-        if ((midiKinds[s].load(std::memory_order_relaxed) & kind) == 0)
-            continue;
-        if (CellHost* host = bySlot[s].load(std::memory_order_acquire))   // a host outlives its slot by a second
-            host->sendMidi(0, e);
+}
+}  // namespace
+
+void CellRack::sendTo(std::size_t s, const cell::MidiEvent& e, std::uint32_t kind)
+{
+    if ((midiKinds[s].load(std::memory_order_relaxed) & kind) == 0) return;
+    if (CellHost* host = bySlot[s].load(std::memory_order_acquire))   // a host outlives its slot by a second
+        host->sendMidi(0, e);
+}
+
+void CellRack::midiIn(const unsigned char* bytes, std::size_t count)
+{
+    cell::MidiEvent e;
+    if (const std::uint32_t kind = eventOf(bytes, count, e))
+        for (std::size_t s = 0; s < static_cast<std::size_t>(ChannelMixer::slotCount); ++s) sendTo(s, e, kind);   // the inserts'; POLY has a destination of its own
+}
+
+void CellRack::midiLine(int line, const unsigned char* bytes, std::size_t count)
+{
+    if (line < 0 || line >= fxlines::count) return;
+    const int slot = lineSlot[static_cast<std::size_t>(line)].load(std::memory_order_acquire);
+    cell::MidiEvent e;
+    const std::uint32_t kind = slot >= 0 ? eventOf(bytes, count, e) : 0u;
+    if (kind == 0) return;
+    e.bytes[3] = 1;   // MidiEvent::addressed
+    sendTo(static_cast<std::size_t>(slot), e, kind);
+}
+
+void CellRack::giveLines()
+{
+    std::array<Cell*, fxlines::count> on{};
+    std::array<int, fxlines::count> at{};
+    at.fill(-1);
+    std::vector<std::pair<int, Cell*>> without;
+    for (auto& [slot, c] : cells) {
+        if (!c.line || c.line->retired()) continue;
+        const int l = c.line->intValue() - 1;
+        if (l >= 0 && l < fxlines::count && !on[static_cast<std::size_t>(l)]) on[static_cast<std::size_t>(l)] = &c, at[static_cast<std::size_t>(l)] = slot;
+        else without.emplace_back(slot, &c);   // new, or a copy of a slot with one: the first that is free
     }
+    for (auto& [slot, c] : without) {
+        std::size_t l = 0;
+        while (l < on.size() && on[l]) ++l;
+        const float line = l < on.size() ? static_cast<float>(l + 1) : 0.0f;
+        if (c->line->value() != line) c->line->set(line);
+        if (l < on.size()) on[l] = c, at[l] = slot;
+    }
+    for (std::size_t l = 0; l < on.size(); ++l) {
+        lineSlot[l].store(at[l], std::memory_order_release);
+        std::string name;
+        if (on[l])
+            for (const SlotInfo& s : slots)
+                if (s.slot == at[l]) name = fx::typeInfo(typeOf(s)).name;
+        if (fxlines::effects()[l] != name) fxlines::effects()[l] = name, ++linesChanged;
+    }
+}
+
+std::vector<CellRack::Port> CellRack::ports() const
+{
+    std::vector<Port> out;
+    for (const auto& [slot, c] : cells) {
+        if (slot >= ChannelMixer::slotCount || (!c.sidechain && !c.line)) continue;
+        for (const SlotInfo& s : slots)
+            if (s.slot == slot) out.push_back({slot, c.prefix, typeOf(s), c.key, c.sidechain, c.line});
+    }
+    return out;
+}
+
+bool CellRack::isRouting(const std::string& id)
+{
+    const auto ends = [&id](const char* with, std::size_t n) { return id.size() >= n && id.compare(id.size() - n, n, with) == 0; };
+    return ends("sc.track", 8) || ends("midi.line", 9);
 }
 
 const char* CellRack::program(int type)
@@ -227,6 +291,8 @@ void CellRack::detach(int slot)
     for (std::size_t i = 0; i < c.ids.size(); ++i) params.retire(c.paramId(static_cast<int>(i)));
     if (c.sidechain)
         params.retire(c.sidechain->id());
+    if (c.line)
+        params.retire(c.line->id());
     stopping.emplace_back(std::chrono::steady_clock::now(), std::move(c.host));
     cells.erase(it);
     warnedFull = false;
@@ -273,6 +339,8 @@ void CellRack::bind(int slot, Cell& c)
         c.sidechain = &params.add(c.prefix + "." + c.key + ".sc.track", "SC TRACK", ParamKind::option, 0,
                                   static_cast<float>(ChannelMixer::trackCount), 1, 0, ParamRole::none, slot, names);
     }
+    if ((d.midiIn & cell::midiNote) != 0 && slot < ChannelMixer::slotCount && !c.line)   // one that takes notes: its line
+        c.line = &params.add(c.prefix + "." + c.key + ".midi.line", "MIDI LINE", ParamKind::integer, 0, fxlines::count, 1, 0, ParamRole::none, slot);
     c.meters.assign(d.meterCount, 0.0f);
     for (std::uint32_t m = 0; m < d.meterCount; ++m) c.meters[m] = d.meters[m].kind == cell::gain ? 1.0f : 0.0f;
 
@@ -324,6 +392,7 @@ void CellRack::poll(unsigned int engineRate)
         sidechainTrack[static_cast<std::size_t>(slot)].store(c.sidechain && !c.sidechain->retired() ? c.sidechain->intValue() - 1 : -1,
                                                              std::memory_order_relaxed);
     }
+    giveLines();
 
     // stopped cells: destroyed once no block can be in them, on a thread of their own (a host
     // waits up to a second and a half for its cell to leave)
@@ -373,6 +442,7 @@ CellRack::Panel CellRack::panel(const std::string& prefix)
             p.host = c.uiHost.get();
             p.live = c.host->live();
             p.sidechain = c.sidechain;
+            p.line = c.line;
             if (!p.live)
                 p.event = c.host->lastEvent();
             break;

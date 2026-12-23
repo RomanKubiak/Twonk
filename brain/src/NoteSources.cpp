@@ -217,6 +217,8 @@ public:
 private:
     void panel(ImVec2 pos, ImVec2 size) override { view.draw(pos, size); }
     int plays() const override { return cell.seq.row(0).target; }
+    noteroutes::Route route(int lane) const override { return noteroutes::routeOf(cell.seq.row(lane).target); }
+    void setRoute(int lane, const noteroutes::Route& r) override { cell.seq.row(lane).target = noteroutes::targetOf(r); }
     void recordRow(ImVec2 pos, ImVec2 size) override
     {
         rec::Seq1601Target target(cell.seq);
@@ -284,6 +286,8 @@ private:
         cell.seq.tellTempo(transport.tempo());
     }
     void panel(ImVec2 pos, ImVec2 size) override { view.draw(pos, size); }
+    noteroutes::Route route(int l) const override { return noteroutes::routeOf(cell.seq.editView().track[static_cast<std::size_t>(l)].target); }
+    void setRoute(int l, const noteroutes::Route& r) override { cell.seq.setTarget(l, noteroutes::targetOf(r)); }
     int lane() const { return std::clamp(rec::Recorder::get().lane(), 0, Schaltwerk::trackCount - 1); }
     int plays() const override { return cell.seq.editView().track[static_cast<std::size_t>(lane())].target; }
     void recordRow(ImVec2 pos, ImVec2 size) override
@@ -321,6 +325,21 @@ public:
 private:
     void refresh() override { cell.seq.set(HivePlayer::read(settings)); }
     void panel(ImVec2 pos, ImVec2 size) override { view.draw(pos, size); }
+    Parameter* target(int lane) const { return params.find(HiveView::prefix(number) + std::to_string(lane + 1) + ".target"); }
+    bool routed(int lane) const override
+    {
+        const Parameter* on = settings.octagon[static_cast<std::size_t>(lane)][HivePlayer::oOn];
+        return on && on->boolValue();
+    }
+    noteroutes::Route route(int lane) const override
+    {
+        const Parameter* p = target(lane);
+        return p ? noteroutes::hiveRouteOf(p->intValue()) : noteroutes::Route{};
+    }
+    void setRoute(int lane, const noteroutes::Route& r) override
+    {
+        if (Parameter* p = target(lane)) p->set(static_cast<float>(noteroutes::hiveTargetOf(r)));
+    }
     bool records() const override { return false; }   // what it plays is worked out, not written
     Parameters& params;
     HivePlayer::Settings settings;
@@ -348,6 +367,20 @@ private:
     void refresh() override { cell.seq.read(settings); }
     void panel(ImVec2 pos, ImVec2 size) override { view.draw(cell.seq, number - 1, pos, size); }
     int plays() const override { return cell.seq.target(0); }
+    bool routed(int lane) const override
+    {
+        const Parameter* link = settings[DarkTime::sLink];
+        return lane == 0 || !link || link->intValue() != DarkTime::sixteen;   // all sixteen in one: they play A's
+    }
+    noteroutes::Route route(int lane) const override
+    {
+        const Parameter* p = settings[static_cast<std::size_t>(lane == 0 ? DarkTime::sTargetA : DarkTime::sTargetB)];
+        return p ? noteroutes::routeOf(p->intValue()) : noteroutes::Route{};
+    }
+    void setRoute(int lane, const noteroutes::Route& r) override
+    {
+        if (Parameter* p = settings[static_cast<std::size_t>(lane == 0 ? DarkTime::sTargetA : DarkTime::sTargetB)]) p->set(static_cast<float>(noteroutes::targetOf(r)));
+    }
     void recordRow(ImVec2 pos, ImVec2 size) override
     {
         rec::DarkTimeTarget target(cell.seq, settings, rec::Recorder::get().lane());

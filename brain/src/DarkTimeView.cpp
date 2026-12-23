@@ -5,6 +5,7 @@
 #include "Parameters.hpp"
 #include "RecordStrip.hpp"
 #include "Theme.hpp"
+#include "TargetChoice.hpp"
 #include "Widgets.hpp"
 #include "Widgets/Hardware.hpp"
 #include "Widgets/Touch.hpp"
@@ -225,7 +226,7 @@ void DarkTimeView::draw(DarkTime& dt, int unit, ImVec2 pos, ImVec2 size)
         int t = target->intValue();
         ImGui::SetCursorScreenPos(ImVec2(x, y));
         const char* title = sixteen ? "1-16 PLAYS" : row == 0 ? "1-8 PLAYS" : "9-16 PLAYS";
-        if (widgets::choice("target", title, t, Seq1601::targetCount, [](int k) { return Seq1601::targetName(k); }, ImVec2(cw, h)))
+        if (widgets::targetChoice("target", title, t, ImVec2(cw, h)))
             target->set(static_cast<float>(t));
         widgets::textLeft(ImVec2(x, y - Theme::px(16)), ImVec2(x + cw, y), title, Theme::px(12.0f), Theme::ink(Theme::labelAlpha));
         x += cw + pad;

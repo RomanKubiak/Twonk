@@ -198,19 +198,13 @@ int main()
     CHECK(rms(diff) > 0.1f * rms(bent));                   // the wheel changes the pulse
     CHECK(db(closed) < db(rms(played)) - 30.0f);           // the note's end closes it
 
-    // CHANNEL 5: a note on channel 1 is not for it; one on channel 5 is
-    set("midi", 6.0f);
-    midi(host, 0xB0, 1, 0);
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    // FREE: notes do nothing, the APC runs on at its knob's pitch
+    set("midi", 0.0f);
     midi(host, 0x90, 81, 100);
     silence(host, 40);
-    const float other = rms(silence(host, 60));
-    midi(host, 0x80, 81, 0);
-    midi(host, 0x94, 81, 100);
-    silence(host, 40);
-    const float own = rms(silence(host, 60));
-    std::printf("vacmod cell: channel 1 %.1f dB, channel 5 %.1f dB\n", static_cast<double>(db(other)), static_cast<double>(db(own)));
-    CHECK(db(own) > db(other) + 30.0f);
+    const std::vector<float> free = silence(host, 60);
+    std::printf("vacmod cell: free %.1f dB, its 880 Hz %.5f\n", static_cast<double>(db(rms(free))), static_cast<double>(level(free, 880.0f)));
+    CHECK(rms(free) > 1e-3f && level(free, 880.0f) < 0.25f * f880);
 
     if (failures == 0) std::printf("test_vacmod_cell: all passed\n");
     return failures == 0 ? 0 : 1;

@@ -1,7 +1,9 @@
 // The 1601: the notes its outputs play on the engines, gated by their buses, and the
 // voltages and gates it offers the MOD matrix.
+#include "NoteRoutes.hpp"
 #include "Seq1601.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <set>
 #include <string>
@@ -40,6 +42,25 @@ int main()
         std::set<std::string> names;
         for (int t = 0; t < Seq1601::targetCount; ++t) names.insert(Seq1601::targetName(t));
         ck("every target has a name of its own", static_cast<int>(names.size()) == Seq1601::targetCount);
+        // as the ROUTING page patches them: each to a jack and back, but those kept for old sessions
+        bool back = true, hive = true;
+        for (int t = 0; t < Seq1601::targetCount; ++t) {
+            const bool old = t == Seq1601::proOne2 || (t >= Seq1601::vacmod1 && t <= Seq1601::vacmod4);
+            const noteroutes::Route r = noteroutes::routeOf(t);
+            back = back && (old || (noteroutes::targetOf(r) == t && r.unit < std::max(1, noteroutes::units(r.place))));
+        }
+        for (int t = 0; t < 2 * noteroutes::hiveTracks + Seq1601::targetCount; ++t) {
+            const int seq = t - 2 * noteroutes::hiveTracks;
+            const bool old = seq == Seq1601::proOne2 || (seq >= Seq1601::vacmod1 && seq <= Seq1601::vacmod4);
+            hive = hive && (old || noteroutes::hiveTargetOf(noteroutes::hiveRouteOf(t)) == t);
+        }
+        ck("every target is a jack's and comes back from it", back);
+        ck("and a HIVE's, the samplers and drums too", hive);
+        ck("no jack takes a voice it has not", noteroutes::targetOf({MidiHub::oddy, 3}) == Seq1601::off && noteroutes::targetOf({MidiHub::schaltwerkIn, 0}) == Seq1601::off);
+        fxlines::effects()[2] = "RESONATOR";
+        ck("a line is offered while an effect is on it", Seq1601::targetOffered(Seq1601::fx1 + 2) && !Seq1601::targetOffered(Seq1601::fx1 + 3) &&
+                                                              Seq1601::targetName(Seq1601::fx1 + 2) == "FX 3 RESONATOR" && !Seq1601::targetOffered(Seq1601::vacmod1));
+        fxlines::effects()[2].clear();
         ck("the Odyssey, the Evolvers and the 303s are all there",
            names.count("ODDY V1") && names.count("EVO A") && names.count("EVO D") && names.count("303-4"));
     }

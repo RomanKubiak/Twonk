@@ -1,5 +1,6 @@
 #pragma once
 
+#include "FxLines.hpp"
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -93,7 +94,23 @@ public:
         /// The slot's SC TRACK (OFF, then every mixer track by name) for a cell that takes a
         /// sidechain (Descriptor::channelsIn 4); null for one that does not.
         Parameter* sidechain = nullptr;
+        /// Its MIDI line (0 none, 1 - fxlines::count), for an insert cell that takes notes; else null.
+        Parameter* line = nullptr;
     };
+    /// @brief An insert as the ROUTING page patches it: what it has besides the slot's own signal.
+    struct Port {
+        int slot;
+        std::string prefix;        ///< "track.2.fx1"
+        int type;                  ///< fx::
+        std::string key;           ///< its values' ("tb")
+        Parameter* sidechain;      ///< as in @ref Panel
+        Parameter* line;
+    };
+    /// @brief The inserts whose cell takes a sidechain or MIDI, in slot order. Control thread.
+    std::vector<Port> ports() const;
+    /// @brief Whether @p id is where a slot's sidechain or MIDI comes from: the ROUTING page's, so no preset has it.
+    static bool isRouting(const std::string& id);
+    unsigned linesVersion() const { return linesChanged; }   ///< @brief Bumped when an effect takes or leaves a line.
     /// @brief The panel of the cell in slot @p prefix ("track.2.fx1"); its ui is null when there is
     ///        no cell there or it has not been ready yet. Control thread.
     Panel panel(const std::string& prefix);
@@ -138,6 +155,8 @@ public:
     ///        takes its kind (Descriptor::midiIn), at the start of its next block; each cell
     ///        picks its own channel. The MIDI hub's thread, only (each cell's ring has one writer).
     void midiIn(const unsigned char* bytes, std::size_t count);
+    /// @brief The same for the one cell on line @p line (from 0; FxLines.hpp), whatever channel it listens to.
+    void midiLine(int line, const unsigned char* bytes, std::size_t count);
 
     /// @brief Share of a block's time by which a synchronous cell must be done, counted from the
     ///        block's start (the rest is the core's).
@@ -191,6 +210,7 @@ private:
         unsigned int boundGeneration = 0;
         std::vector<float> meters;     ///< The latest readings, by the cell's index.
         Parameter* sidechain = nullptr;   ///< "<prefix>.<key>.sc.track", for a cell that takes a sidechain.
+        Parameter* line = nullptr;        ///< "<prefix>.<key>.midi.line", for one that takes notes.
         std::unique_ptr<CellUi> ui;
         std::unique_ptr<Host> uiHost;
         std::string paramId(int index) const { return prefix + "." + key + "." + ids[static_cast<std::size_t>(index)]; }
@@ -219,6 +239,10 @@ private:
     static constexpr int rackSlots = polySlot + 1;
     std::array<std::atomic<CellHost*>, rackSlots> bySlot{};   ///< The audio thread's view.
     std::array<std::atomic<std::uint32_t>, rackSlots> midiKinds{};   ///< What each slot's cell takes (cell::MidiKind), for midiIn.
+    std::array<std::atomic<int>, fxlines::count> lineSlot{};   ///< The slot on each MIDI line, -1 none.
+    unsigned linesChanged = 0;
+    void giveLines();   ///< Every cell that takes notes on a line of its own; the names (fxlines).
+    void sendTo(std::size_t slot, const cell::MidiEvent& e, std::uint32_t kind);
     std::array<std::atomic<int>, rackSlots> sidechainTrack{};   ///< Each slot's sidechain, the mixer's track; -1 none.
     // the POLY synth's messages: any thread writes (under the lock), the audio thread reads
     std::mutex polyWriters;

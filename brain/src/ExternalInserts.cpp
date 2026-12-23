@@ -90,7 +90,7 @@ void ExternalInserts::measure(const std::string& prefix)
         external::Loop* loop = engine.externalLoop(slot);
         if (item.prefix != prefix || !loop || item.measuring) continue;
         if (!engine.isRunning() || item.values[external::sendTo]->intValue() == 0 || item.values[external::backFrom]->intValue() == 0) {
-            item.said = "CHOOSE SEND TO AND RETURN FROM FIRST";
+            item.said = "PATCH ITS SEND AND RETURN ON THE ROUTING PAGE FIRST";
             return;
         }
         item.said = "MEASURING";

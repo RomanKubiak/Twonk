@@ -175,7 +175,10 @@ struct Descriptor {
 /// @brief A short MIDI message and where in its block it falls.
 struct MidiEvent {
     std::uint32_t frame;
-    std::uint8_t bytes[4];   ///< Status first; unused bytes 0.
+    std::uint8_t bytes[4];   ///< Status first; unused bytes 0. The last: see @ref addressed.
+
+    /// @brief Sent to this cell and no other: its channel says nothing.
+    bool addressed() const { return bytes[3] == 1; }
 };
 
 /// @brief One writer, one reader. The writer owns @c head, the reader @c tail, each on its own line.

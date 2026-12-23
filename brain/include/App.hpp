@@ -380,6 +380,8 @@ private:
     void migrateMidiDevices();   ///< @brief The old per-synth MIDI ports, once, as CONFIG's devices.
     /// @brief CONFIG's devices changed: the hub's slots, the MIDI OUT lists, the CONTROL inputs.
     void refreshMidiDevices();
+    void nameMidiDestinations();  ///< @brief The names in the MIDI OUT lists, as the devices and effects are now.
+    unsigned fxLinesSeen = 0;     ///< CellRack::linesVersion they were made at.
     void listenControls();        ///< @brief Open the inputs marked CONTROL.
     void chooseClockIn();         ///< @brief CONFIG's CLOCK IN device: listened to, SYNC switched to MIDI with it.
     void pollClockIn();           ///< @brief SYNC: MIDI - the transport kept to the clock coming in.
@@ -419,6 +421,8 @@ private:
         int frame = 0;
     };
     std::array<DroneWanted, Engine::droneCount> droneWanted;   ///< @brief The MOD page's "mod.*" parameters into the engine's LFOs, envelopes and routes.
+    /// @brief Whether MIDI destination @p destination (MidiHub) is there now, for the ROUTING page.
+    bool destinationHere(int destination);
     bool mixerStripShown(int track);       ///< @brief Whether a 303 / rack / CHIP track has a strip on the mixer now.
     std::uint64_t mixerStripsShown();      ///< @brief Which strips and tracks are there, as one number to compare.
     std::uint64_t lastStripsShown = 0;     ///< ... as it was last frame

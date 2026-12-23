@@ -273,7 +273,7 @@ int main()
         set("car.level", 0.0f);
         set("drive", 0.15f);
         set("apc.pulse", 0.0f);
-        set("midi", 1.0f);        // OMNI
+        set("midi", 1.0f);        // PLAYED
         rack.poll(48000);
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
         fx::Slot slot;
@@ -296,6 +296,38 @@ int main()
         const double played = level(60);
         std::printf("vacmod slot: no note %.1f dB, a note from the hub %.1f dB\n", quiet, played);
         CHECK(played > quiet + 30.0);
+        const unsigned char off[] = {0x80, 81, 0}, high[] = {0x9B, 81, 100}, highOff[] = {0x8B, 81, 0};
+        rack.midiIn(off, 3);
+
+        // its own line (FxLines.hpp): the first, named after it; what goes there is its alone, on any channel
+        Parameter* line = params.find("track.1.fx1.vm.midi.line");
+        CHECK(line && line->intValue() == 1 && rack.panel("track.1.fx1").line == line && std::string(fxlines::name(0)) == "FX 1 VACMOD");
+        rack.midiLine(1, high, 3);
+        level(200);
+        const double other = level(60);
+        rack.midiLine(0, high, 3);
+        level(40);
+        const double own = level(60);
+        rack.midiLine(0, highOff, 3);
+        std::printf("vacmod slot: line 2 %.1f dB, its line %.1f dB\n", other, own);
+        CHECK(own > other + 30.0);
+        // a second effect takes the next; a copied slot's line, taken already, gives way; the page's list
+        Parameter& c2 = params.add("track.1.fx2.type", "FX", ParamKind::option, 0, fx::typeCount - 1, 1, 0, ParamRole::fxType, 10, names);
+        rack.addSlot(10, "track.1.fx2", &c2);
+        params.stash("track.1.fx2.vm.midi.line", 1.0f);
+        const unsigned before = rack.linesVersion();
+        c2.set(fx::vacmod);
+        CHECK(pollUntil(rack, [&] { return fxlines::used(1); }));
+        Parameter* second = params.find("track.1.fx2.vm.midi.line");
+        CHECK(second && second->intValue() == 2 && line->intValue() == 1 && rack.linesVersion() != before);
+        CHECK(rack.ports().size() == 2 && rack.ports()[1].prefix == "track.1.fx2" && rack.ports()[1].line == second && !rack.ports()[1].sidechain);
+        CHECK(CellRack::isRouting(line->id()) && CellRack::isRouting("track.2.fx1.tb.sc.track") && !CellRack::isRouting("track.2.fx1.tb.sidechain"));
+        c.set(fx::none);
+        rack.poll(48000);
+        CHECK(!fxlines::used(0) && fxlines::used(1) && second->intValue() == 2);   // the other stays where it is
+        c2.set(fx::none);
+        rack.poll(48000);
+        CHECK(!fxlines::used(1) && rack.ports().empty());
     }
     // the POLY page's synth, when its ROM was here to build it: in a slot of its own past the inserts', its sound taken
     // in two halves, its notes from polyMidi and not from the inserts' destination

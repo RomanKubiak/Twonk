@@ -30,8 +30,14 @@ std::string Seq1601::targetName(int target)
         case laika: return "LAIKA";
         case poly: return "POLY";
         case slicer: return "SLICER";
-        default: return "OFF";
+        default: return target >= fx1 && target < targetCount ? fxlines::name(target - fx1) : "OFF";
     }
+}
+
+bool Seq1601::targetOffered(int target)
+{
+    if (target >= fx1) return fxlines::used(target - fx1);
+    return target >= off && target != proOne2 && (target < vacmod1 || target > vacmod4);
 }
 
 Seq1601::Seq1601()

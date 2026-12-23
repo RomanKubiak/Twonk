@@ -1,10 +1,13 @@
 #include "RoutingView.hpp"
 
 #include "ChannelMixer.hpp"
+#include "Effects.hpp"
 #include "Engine.hpp"
+#include "ExternalInserts.hpp"
 #include "MixerView.hpp"
 #include "MidiHub.hpp"
 #include "MidiThru.hpp"
+#include "NoteSources.hpp"
 #include "Parameters.hpp"
 #include "SynthPlayer.hpp"
 #include "Tascam.hpp"
@@ -29,7 +32,11 @@ enum Kind : int {
     kMxrSingle,    ///< one of them (index: 0 - 15)
     kMidiExt,      ///< a MIDI input port (name)
     kMidiSource,   ///< a sequencing source (name: its parameter's prefix, "track.3.midi")
-    kMidiDest,     ///< a MIDI destination (index: the hub's)
+    kMidiDest,     ///< a MIDI destination (index: the hub's, or a noteroutes::Place past them)
+    kLane,         ///< a NOTES sequencer's lane (index: its lane, name: the sequencer's)
+    kFxSide,       ///< an effect's sidechain (name: its values' prefix, "track.2.fx1.tb")
+    kFxSend,       ///< an EXTERNAL's way out (name: "track.2.fx1")
+    kFxReturn,     ///< and back in
 };
 
 ImU32 hue(int i, float alpha = 1.0f)
@@ -40,6 +47,16 @@ ImU32 hue(int i, float alpha = 1.0f)
                                     IM_COL32(90, 210, 200, 255), IM_COL32(210, 210, 100, 255)};
     const ImU32 c = palette[static_cast<std::size_t>(std::abs(i)) % (sizeof palette / sizeof palette[0])];
     return (c & 0x00FFFFFFu) | (static_cast<ImU32>(alpha * 255.0f) << 24);
+}
+
+const char* placeName(int place)
+{
+    switch (place) {
+    case noteroutes::acid303: return "303";
+    case noteroutes::samplers: return "SAMPLERS";
+    case noteroutes::drums: return "DRUMS";
+    default: return MidiHub::destinationName(place);
+    }
 }
 
 std::string busOwner(int b) { return std::string("bus.") + static_cast<char>('a' + b); }
@@ -57,6 +74,7 @@ Parameter* RoutingView::p(const std::string& id) const { return params.find(id);
 void RoutingView::draw(ImVec2 pos, ImVec2 size)
 {
     jacks.clear();
+    cables.clear();
     const float pad = Theme::px(6), rowH = Theme::px(30), w = Theme::px(120);
     static constexpr const char* names[2] = {"AUDIO", "MIDI"};
     for (int k = 0; k < 2; ++k) {
@@ -66,7 +84,7 @@ void RoutingView::draw(ImVec2 pos, ImVec2 size)
         ImGui::PopID();
     }
     widgets::textLeft(ImVec2(pos.x + 2.0f * (w + pad) + Theme::px(16), pos.y + pad), ImVec2(pos.x + size.x, pos.y + pad + rowH),
-                      "drag from a jack to a jack to patch  -  tap a jack on the left to unpatch", Theme::px(14),
+                      "drag from a jack to a jack to patch  -  tap a jack to unpatch it", Theme::px(14),
                       Theme::ink(Theme::labelAlpha));
     const float top = rowH + pad * 2.0f;
     const ImVec2 at(pos.x + pad, pos.y + top), room(size.x - 2.0f * pad, size.y - top - pad);
@@ -74,8 +92,12 @@ void RoutingView::draw(ImVec2 pos, ImVec2 size)
     else if (page == 0) drawAudio(at, room);
     else drawMidi(at, room);
 
-    // a cable being pulled out, then where it lands
-    ImDrawList* dl = ImGui::GetWindowDrawList();
+    for (const Cable& c : cables) cable(c.a, c.b, c.c, c.thin);
+
+    // a cable being pulled out: a ring round every jack it goes to; then where it lands
+    if (dragging)
+        for (const Jack& j : jacks)
+            if (accepts(dragFrom, j) || accepts(j, dragFrom)) ImGui::GetWindowDrawList()->AddCircle(j.at, j.r * 1.5f, Theme::accent(0.9f), 24, Theme::px(2.5f));
     const ImVec2 mouse = ImGui::GetIO().MousePos;
     if (dragging) cable(dragFrom.at, mouse, Theme::accent(0.9f));
     if (dragging && !ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
@@ -84,7 +106,6 @@ void RoutingView::draw(ImVec2 pos, ImVec2 size)
         if (moved < Theme::px(10)) tap(dragFrom);
         else if (const Jack* to = jackAt(mouse, false)) drop(dragFrom, *to);
     }
-    (void)dl;
 }
 
 void RoutingView::jack(ImVec2 c, float r, int kind, int index, bool source, ImU32 ring, const std::string& name)
@@ -127,62 +148,279 @@ const RoutingView::Jack* RoutingView::jackAt(ImVec2 m, bool sourceWanted) const
     return nullptr;
 }
 
+namespace {
+/// @brief "track.2.fx1.tb": the slot, and its cell's key.
+std::pair<std::string, std::string> slotAndKey(const std::string& name)
+{
+    const std::size_t dot = name.rfind('.');
+    return {name.substr(0, dot), name.substr(dot + 1)};
+}
+}  // namespace
+
+NoteSource* RoutingView::lane(const Jack& j, int& lane) const
+{
+    lane = j.index;
+    if (notes)
+        for (const auto& s : notes->all())
+            if (s->owner() == j.name) return s.get();
+    return nullptr;
+}
+
+int RoutingView::trackOf(const std::string& prefix) const
+{
+    const std::string owner = prefix.substr(0, prefix.rfind(".fx"));
+    for (int t = 0; t < ChannelMixer::trackCount; ++t)
+        if (mixerTrackOwner(t) == owner) return t;
+    return -1;
+}
+
+std::string RoutingView::slotName(const std::string& prefix) const
+{
+    const std::size_t at = prefix.rfind(".fx");
+    const std::string owner = prefix.substr(0, at), insert = "  -  INSERT " + prefix.substr(at + 3);
+    if (owner.rfind("bus.", 0) == 0) return std::string("BUS ") + static_cast<char>(std::toupper(static_cast<unsigned char>(owner.back()))) + insert;
+    if (const int t = trackOf(prefix); t >= 0) return (stripName ? stripName(t) : ChannelMixer::trackName(t)) + insert;
+    return (owner == "input" ? "INPUT" : "MASTER") + insert;
+}
+
+void RoutingView::tell(const std::string& prefix, const std::string& key, bool side, bool on)
+{
+    const auto set = [&](const char* id, float v) {
+        Parameter* q = p(prefix + "." + key + "." + id);
+        if (q) q->set(v);
+        return q != nullptr;
+    };
+    if (side) {   // the detector's INTERNAL / EXTERNAL, the PS-101's ENV FROM
+        if (!set("sidechain", on ? 1.0f : 0.0f)) set("envfrom", on ? 1.0f : 0.0f);
+    } else if (on) {   // the VACMOD's APC played; the resonator, unless one of its two is on already
+        const Parameter* pitch = p(prefix + "." + key + ".midi.pitch");
+        const Parameter* strum = p(prefix + "." + key + ".midi.strum");
+        if (!set("midi", 1.0f) && pitch && strum && !pitch->boolValue() && !strum->boolValue()) set("midi.pitch", 1.0f), set("midi.strum", 1.0f);
+    }
+}
+
 void RoutingView::tap(const Jack& j)
 {
+    const auto clear = [this](const std::string& id) {
+        if (Parameter* q = p(id)) q->set(0.0f);
+    };
     switch (j.kind) {
-    case kStrip: {
-        const std::string owner = j.index < ChannelMixer::trackCount ? mixerTrackOwner(j.index) : busOwner(j.index - ChannelMixer::trackCount);
-        if (Parameter* out = p(owner + ".out")) out->set(0.0f);   // back to the MASTER
+    case kStrip: clear((j.index < ChannelMixer::trackCount ? mixerTrackOwner(j.index) : busOwner(j.index - ChannelMixer::trackCount)) + ".out"); break;   // back to the MASTER
+    case kMain: clear("out.mixermaster"); break;   // off the twonk mixer
+    case kMidiExt: thru.patch(j.name, 0); break;
+    case kMidiSource: clear(j.name + ".dest"); break;
+    case kLane: {
+        int l = 0;
+        if (NoteSource* s = lane(j, l)) s->setRoute(l, {});
         break;
     }
-    case kMain: if (Parameter* q = p("out.mixermaster")) q->set(0.0f); break;   // off the twonk mixer
-    case kMidiExt: thru.patch(j.name, 0); break;
-    case kMidiSource: if (Parameter* d = p(j.name + ".dest")) d->set(0.0f); break;
+    case kFxSide: {
+        clear(j.name + ".sc.track");
+        const auto [slot, key] = slotAndKey(j.name);
+        tell(slot, key, true, false);
+        break;
+    }
+    case kFxSend: clear(j.name + ".ext.send"); break;
+    case kFxReturn: clear(j.name + ".ext.return"); break;
     default: break;
+    }
+}
+
+bool RoutingView::accepts(const Jack& from, const Jack& to) const
+{
+    const bool output = to.kind == kOutSingle || to.kind == kOutPair || to.kind == kMxrSingle || to.kind == kMxrPair;
+    switch (from.kind) {
+    case kStrip:
+        if (to.kind == kFxSide) return from.index < ChannelMixer::trackCount;   // a bus is not one of the tracks tapped
+        if (to.kind == kFxReturn) return ChannelMixer::isInputTrack(from.index) || ChannelMixer::isMxrTrack(from.index);
+        return output || to.kind == kMasterIn;
+    case kFxSend: return output;
+    case kMain: return to.kind == kOutPair || to.kind == kMxrPair;
+    case kHw: return to.kind == kOutSingle;
+    case kMidiExt:
+    case kMidiSource: return to.kind == kMidiDest && to.index < MidiHub::allDestinations;
+    case kLane: {
+        if (to.kind != kMidiDest || noteroutes::units(to.index) == 0) return false;
+        const bool hive = from.name.rfind(NoteSource::kindWord(NoteSource::hive), 0) == 0;
+        return hive || (to.index != noteroutes::samplers && to.index != noteroutes::drums);
+    }
+    default: return false;
     }
 }
 
 void RoutingView::drop(const Jack& from, const Jack& to)
 {
+    if (accepts(from, to)) patch(from, to);
+    else if (accepts(to, from)) patch(to, from);   // pulled from the other end
+}
+
+void RoutingView::patch(const Jack& from, const Jack& to)
+{
+    // an output's code, as a strip's ".out" and an EXTERNAL's SEND have it
+    const int code = to.kind == kOutSingle    ? 1 + to.index
+                     : to.kind == kOutPair    ? 1 + ChannelMixer::maxOutputs + to.index
+                     : to.kind == kMxrSingle  ? ChannelMixer::mxrCode + to.index
+                     : to.kind == kMxrPair    ? ChannelMixer::mxrPairCode + to.index
+                                              : 0;
+    const auto set = [this](const std::string& id, int v) {
+        if (Parameter* q = p(id)) q->set(static_cast<float>(v));
+    };
     switch (from.kind) {
-    case kStrip: {
-        const std::string owner = from.index < ChannelMixer::trackCount ? mixerTrackOwner(from.index) : busOwner(from.index - ChannelMixer::trackCount);
-        Parameter* out = p(owner + ".out");
-        if (!out) return;
-        if (to.kind == kMasterIn) out->set(0.0f);
-        else if (to.kind == kOutSingle) out->set(static_cast<float>(1 + to.index));
-        else if (to.kind == kOutPair) out->set(static_cast<float>(1 + ChannelMixer::maxOutputs + to.index));
-        else if (to.kind == kMxrSingle) out->set(static_cast<float>(ChannelMixer::mxrCode + to.index));
-        else if (to.kind == kMxrPair) out->set(static_cast<float>(ChannelMixer::mxrPairCode + to.index));
+    case kStrip:
+        if (to.kind == kFxSide) {
+            set(to.name + ".sc.track", from.index + 1);
+            const auto [slot, key] = slotAndKey(to.name);
+            tell(slot, key, true, true);
+        } else if (to.kind == kFxReturn) {   // a channel, or a linked pair
+            const int input = ChannelMixer::inputOf(from.index);
+            bool stereo = false;
+            if (engine) engine->inputStrip(input, stereo);
+            const int side = input % external::deviceInputs, base = input < external::deviceInputs ? 1 : 1 + external::deviceInputs * 3 / 2;
+            set(to.name + ".ext.return", stereo ? base + external::deviceInputs + side / 2 : base + side);
+        } else {
+            set((from.index < ChannelMixer::trackCount ? mixerTrackOwner(from.index) : busOwner(from.index - ChannelMixer::trackCount)) + ".out", code);
+        }
+        break;
+    case kFxSend: set(from.name + ".ext.send", code); break;
+    case kMain:
+        if (to.kind == kOutPair) set("out.main", to.index);
+        else set("out.mixermaster", 1 + to.index);   // on the twonk mixer as well
+        break;
+    case kHw: set("tascam.route." + std::to_string(to.index + 1), from.index); break;
+    case kMidiExt: thru.patch(from.name, to.index); break;
+    case kMidiSource: set(from.name + ".dest", to.index); break;
+    case kLane: {
+        int l = 0;
+        if (NoteSource* s = lane(from, l))
+            if (s->route(l).place != to.index) s->setRoute(l, {to.index, 0});   // the voice beside the lane, from the first
         break;
     }
-    case kMain:
-        if (to.kind == kOutPair)
-            if (Parameter* q = p("out.main")) q->set(static_cast<float>(to.index));
-        if (to.kind == kMxrPair)   // on the twonk mixer as well
-            if (Parameter* q = p("out.mixermaster")) q->set(static_cast<float>(1 + to.index));
-        break;
-    case kHw:
-        if (to.kind == kOutSingle)
-            if (Parameter* q = p("tascam.route." + std::to_string(to.index + 1))) q->set(static_cast<float>(from.index));
-        break;
-    case kMidiExt:
-        if (to.kind == kMidiDest) thru.patch(from.name, to.index);
-        break;
-    case kMidiSource:
-        if (to.kind == kMidiDest)
-            if (Parameter* d = p(from.name + ".dest")) d->set(static_cast<float>(to.index));
-        break;
     default: break;
     }
+    if (to.kind == kMidiDest && MidiHub::isFx(to.index) && rack)   // an effect played from now on
+        for (const CellRack::Port& e : rack->ports())
+            if (e.line && e.line->intValue() - 1 == to.index - MidiHub::fxOut) tell(e.prefix, e.key, false, true);
+}
+
+void RoutingView::scrolled(const char* id, int which, ImVec2 pos, float grab, float height, float content, float row)
+{
+    float& at = scroll[which];
+    ImGui::SetCursorScreenPos(pos);
+    ImGui::SetNextItemAllowOverlap();
+    ImGui::InvisibleButton(id, ImVec2(grab, height));
+    if (ImGui::IsItemActive() && !dragging) at -= ImGui::GetIO().MouseDelta.y;
+    if (ImGui::IsItemHovered()) at -= ImGui::GetIO().MouseWheel * row * 2.0f;
+    at = std::clamp(at, 0.0f, std::max(0.0f, content - height));
+    if (content > height) {   // the scroll's place
+        const float barH = height * height / content, barY = pos.y + at / content * height;
+        ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(pos.x - Theme::px(5), barY), ImVec2(pos.x - Theme::px(2), barY + barH), Theme::ink(0.3f), Theme::px(2));
+    }
+}
+
+void RoutingView::drawAudioEffects(ImVec2 pos, ImVec2 size)
+{
+    // one row for each sidechain, one for each EXTERNAL's way out and back
+    struct Row { CellRack::Port port; const ExternalInserts::Item* outside; };
+    std::vector<Row> rows;
+    if (rack)
+        for (const CellRack::Port& e : rack->ports())
+            if (e.sidechain) rows.push_back({e, nullptr});
+    if (externals)
+        for (const ExternalInserts::Item* item : externals->all()) rows.push_back({{0, item->prefix, fx::external, "", nullptr, nullptr}, item});
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const ImU32 box = Theme::ink(0.10f), edge = Theme::ink(0.35f), text = Theme::ink(Theme::textAlpha), label = Theme::ink(Theme::labelAlpha);
+    const float jr = Theme::px(11), headH = Theme::px(26), sideH = Theme::px(74), outsideH = Theme::px(142), rowGap = Theme::px(8);
+    widgets::textLeft(pos, ImVec2(pos.x + size.x, pos.y + headH), "EFFECTS", Theme::px(16), text);
+    if (rows.empty()) {
+        widgets::textLeft(ImVec2(pos.x, pos.y + headH), ImVec2(pos.x + size.x, pos.y + headH * 2.0f), "none loaded with a sidechain or a send", Theme::px(12), label);
+        return;
+    }
+    const ImVec2 top(pos.x, pos.y + headH);
+    const float height = size.y - headH;
+    float content = 0.0f;
+    for (const Row& r : rows) content += (r.outside ? outsideH : sideH) + rowGap;
+    scrolled("audiofx", audioEffects, top, size.x, height, content, sideH);
+    dl->PushClipRect(ImVec2(top.x - jr, top.y), ImVec2(top.x + size.x + jr, top.y + height), true);
+    float y = top.y - scroll[audioEffects];
+    // a chooser of what is there, for the jack beside it
+    const auto choice = [](const char* id, const char* title, Parameter& q, const std::vector<int>& there, ImVec2 at, ImVec2 room) {
+        std::vector<int> list = there;
+        const int now = q.intValue();
+        if (std::find(list.begin(), list.end(), now) == list.end()) list.push_back(now);
+        int k = static_cast<int>(std::find(list.begin(), list.end(), now) - list.begin());
+        ImGui::SetCursorScreenPos(at);
+        const std::vector<std::string>& names = q.options();
+        if (!widgets::choice(id, title, k, static_cast<int>(list.size()), [&](int i) { return names[static_cast<std::size_t>(list[static_cast<std::size_t>(i)])]; }, room)) return false;
+        q.set(static_cast<float>(list[static_cast<std::size_t>(k)]));
+        return true;
+    };
+    for (const Row& r : rows) {
+        const float h = r.outside ? outsideH : sideH, y0 = y;
+        y += h + rowGap;
+        if (y0 + h < top.y || y0 > top.y + height) continue;
+        dl->AddRectFilled(ImVec2(top.x, y0), ImVec2(top.x + size.x, y0 + h), box, Theme::px(8));
+        dl->AddRect(ImVec2(top.x, y0), ImVec2(top.x + size.x, y0 + h), edge, Theme::px(8), Theme::px(1.5f));
+        const float x0 = top.x + Theme::px(34), x1 = top.x + size.x - Theme::px(34), mid = top.x + size.x * 0.52f, rowH = Theme::px(34);
+        const ExternalDevices::Device* device = r.outside ? externals->deviceIn(r.port.prefix) : nullptr;
+        ImGui::PushID(r.port.prefix.c_str());
+        widgets::textLeft(ImVec2(x0, y0 + Theme::px(4)), ImVec2(x1, y0 + Theme::px(24)), device ? device->name.c_str() : fx::typeInfo(r.port.type).name, Theme::px(15), text);
+        widgets::textLeft(ImVec2(mid, y0 + Theme::px(4)), ImVec2(top.x + size.x, y0 + Theme::px(24)), slotName(r.port.prefix).c_str(), Theme::px(12), label);
+        // a jack's row: its name, the choice, its jack at the side its cable comes from
+        const auto ring = [](int code) { return code > 0 ? hue(code) : Theme::ink(0.5f); };
+        const auto line = [&](float at, const char* name) { widgets::textLeft(ImVec2(x0, at), ImVec2(mid, at + rowH), name, Theme::px(12), label); };
+        const float width = x1 - mid + Theme::px(28);
+        if (!r.outside) {
+            const float at = y0 + Theme::px(32);
+            line(at, "SIDECHAIN FROM");
+            std::vector<int> there{0};
+            for (int t = 0; t < ChannelMixer::trackCount; ++t)
+                if (stripShown(t)) there.push_back(t + 1);
+            if (choice("side", (slotName(r.port.prefix) + "  ->  SIDECHAIN FROM").c_str(), *r.port.sidechain, there, ImVec2(mid, at), ImVec2(width, rowH)))
+                tell(r.port.prefix, r.port.key, true, r.port.sidechain->intValue() > 0);
+            const int track = r.port.sidechain->intValue() - 1;
+            const ImVec2 j(top.x + Theme::px(16), at + rowH * 0.5f);
+            jack(j, jr, kFxSide, r.port.slot, true, ring(track + 1), r.port.prefix + "." + r.port.key);
+            if (track >= 0 && stripAt[static_cast<std::size_t>(track)].x > 0.0f) cables.push_back({stripAt[static_cast<std::size_t>(track)], j, hue(track + 1), true});
+        } else {
+            Parameter& send = *r.outside->values[external::sendTo];
+            Parameter& back = *r.outside->values[external::backFrom];
+            const int outputs = engine ? static_cast<int>(engine->outputChannels()) : 0, inputs = engine ? engine->inputChannels() : 0;
+            const bool linked = engine && engine->mixerLinked();
+            std::vector<int> outs{0}, ins{0};
+            for (int c = 1; c < ChannelMixer::outCodes; ++c)
+                if (c >= ChannelMixer::mxrCode ? linked : c <= ChannelMixer::maxOutputs ? c <= outputs : 2 * (c - ChannelMixer::maxOutputs) <= outputs) outs.push_back(c);
+            for (int c = 1; c < external::backCodes; ++c) {
+                const external::Channels in = external::backChannels(c);
+                if (in.left >= external::deviceInputs ? linked : in.right < inputs) ins.push_back(c);
+            }
+            const float a = y0 + Theme::px(30), b = a + rowH + Theme::px(4);
+            line(a, "SEND TO");
+            choice("send", (slotName(r.port.prefix) + "  ->  SEND TO").c_str(), send, outs, ImVec2(mid - Theme::px(28), a), ImVec2(width - Theme::px(4), rowH));
+            jack(ImVec2(top.x + size.x - Theme::px(16), a + rowH * 0.5f), jr, kFxSend, 0, true, ring(send.intValue()), r.port.prefix);
+            line(b, "RETURN FROM");
+            choice("back", (slotName(r.port.prefix) + "  ->  RETURN FROM").c_str(), back, ins, ImVec2(mid - Theme::px(28), b), ImVec2(width + Theme::px(28), rowH));
+            const ImVec2 j(top.x + Theme::px(16), b + rowH * 0.5f);
+            jack(j, jr, kFxReturn, 0, true, ring(back.intValue()), r.port.prefix);
+            if (const external::Channels in = external::backChannels(back.intValue()); in.left >= 0) {
+                const std::size_t strip = static_cast<std::size_t>(in.left < external::deviceInputs ? ChannelMixer::inputTrack(in.left) : ChannelMixer::mxrTrack(in.left - external::deviceInputs));
+                if (stripAt[strip].x > 0.0f) cables.push_back({stripAt[strip], j, hue(back.intValue()), true});
+            }
+            // what keeps it from sounding, as its own panel says
+            if (const std::string other = externals->clash(*r.outside); !other.empty())
+                widgets::textLeft(ImVec2(x0, b + rowH), ImVec2(x1, y0 + h), ("SHARED WITH " + slotName(other)).c_str(), Theme::px(12), IM_COL32(232, 150, 40, 255));
+        }
+        ImGui::PopID();
+    }
+    dl->PopClipRect();
 }
 
 void RoutingView::drawAudio(ImVec2 pos, ImVec2 size)
 {
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const float gap = Theme::px(8), jr = Theme::px(11);
-    const float leftW = size.x * 0.30f, midX = pos.x + size.x * 0.40f, midW = size.x * 0.24f;
-    const float outX = pos.x + size.x * 0.72f, outW = size.x * 0.28f;
+    const float leftW = size.x * 0.21f, fxX = pos.x + size.x * 0.255f, fxW = size.x * 0.235f;
+    const float midX = pos.x + size.x * 0.53f, midW = size.x * 0.205f;
+    const float outX = pos.x + size.x * 0.765f, outW = size.x * 0.235f;
     const ImU32 box = Theme::ink(0.10f), edge = Theme::ink(0.35f);
     const ImU32 text = Theme::ink(Theme::textAlpha), label = Theme::ink(Theme::labelAlpha);
 
@@ -357,8 +595,7 @@ void RoutingView::drawAudio(ImVec2 pos, ImVec2 size)
     }
 
     // --- the strips and buses, scrolled, each its jack and where it goes ----------------------
-    struct Cable { ImVec2 a, b; ImU32 c; bool thin; };
-    std::vector<Cable> cables;
+    stripAt.assign(static_cast<std::size_t>(ChannelMixer::trackCount + ChannelMixer::busCount), ImVec2(0.0f, 0.0f));
     std::vector<int> sources;
     for (int t = 0; t < ChannelMixer::trackCount; ++t)
         if (stripShown(t)) sources.push_back(t);
@@ -366,16 +603,11 @@ void RoutingView::drawAudio(ImVec2 pos, ImVec2 size)
     const float rowH = Theme::px(34);
     const float listH = size.y;
     const float contentH = rowH * static_cast<float>(sources.size());
-    // scrolled by dragging the list or the wheel
-    ImGui::SetCursorScreenPos(pos);
-    ImGui::InvisibleButton("audiolist", ImVec2(leftW - jr * 3.0f, listH));   // clear of the jacks
-    if (ImGui::IsItemActive() && !dragging) scroll[0] -= ImGui::GetIO().MouseDelta.y;
-    if (ImGui::IsItemHovered()) scroll[0] -= ImGui::GetIO().MouseWheel * rowH * 2.0f;
-    scroll[0] = std::clamp(scroll[0], 0.0f, std::max(0.0f, contentH - listH));
+    scrolled("audiolist", strips, pos, leftW - jr * 3.0f, listH, contentH, rowH);   // clear of the jacks
     dl->PushClipRect(pos, ImVec2(pos.x + leftW + jr * 2.0f, pos.y + listH), true);
     for (std::size_t i = 0; i < sources.size(); ++i) {
         const int s = sources[i];
-        const float y = pos.y + static_cast<float>(i) * rowH - scroll[0];
+        const float y = pos.y + static_cast<float>(i) * rowH - scroll[strips];
         if (y + rowH < pos.y || y > pos.y + listH) continue;
         const bool isBus = s >= ChannelMixer::trackCount;
         const std::string owner = isBus ? busOwner(s - ChannelMixer::trackCount) : mixerTrackOwner(s);
@@ -390,16 +622,24 @@ void RoutingView::drawAudio(ImVec2 pos, ImVec2 size)
                           code == 0 ? label : hue(code));
         const ImVec2 at(pos.x + leftW - jr, y + rowH * 0.5f);
         jack(at, jr, kStrip, s, true, code == 0 ? Theme::ink(0.5f) : hue(code));
+        stripAt[static_cast<std::size_t>(s)] = at;
         if (code >= ChannelMixer::mxrCode) {   // to the twonk mixer: no cable while it is away
             if (mxrHere) cables.push_back({at, code < ChannelMixer::mxrPairCode ? mxrSingleAt[code - ChannelMixer::mxrCode] : mxrPairAt[code - ChannelMixer::mxrPairCode], hue(code), false});
         } else if (code >= 1 && code <= ChannelMixer::maxOutputs) cables.push_back({at, singleAt[code - 1], hue(code), false});
         else if (code > ChannelMixer::maxOutputs) cables.push_back({at, pairAt[code - ChannelMixer::maxOutputs - 1], hue(code), false});
     }
     dl->PopClipRect();
-    if (contentH > listH) {   // the scroll's place
-        const float barH = listH * listH / contentH, barY = pos.y + scroll[0] / contentH * listH;
-        dl->AddRectFilled(ImVec2(pos.x - Theme::px(5), barY), ImVec2(pos.x - Theme::px(2), barY + barH), Theme::ink(0.3f), Theme::px(2));
-    }
+    drawAudioEffects(ImVec2(fxX, pos.y), ImVec2(fxW, size.y));
+    // where the EXTERNALs send
+    if (externals)
+        for (const ExternalInserts::Item* item : externals->all())
+            for (const Jack& j : jacks) {
+                const int code = item->values[external::sendTo]->intValue();
+                if (j.kind != kFxSend || j.name != item->prefix || code <= 0) continue;
+                if (code < ChannelMixer::mxrCode || mxrHere)
+                    cables.push_back({j.at, code >= ChannelMixer::mxrPairCode ? mxrPairAt[code - ChannelMixer::mxrPairCode] : code >= ChannelMixer::mxrCode ? mxrSingleAt[code - ChannelMixer::mxrCode]
+                                            : code > ChannelMixer::maxOutputs ? pairAt[code - ChannelMixer::maxOutputs - 1] : singleAt[code - 1], hue(code), true});
+            }
 
     // the MASTER's and the hardware mix's cables, then the strips'
     cables.push_back({mainAt, pairAt[std::clamp(mainPair, 0, 3)], hue(2), false});
@@ -408,7 +648,6 @@ void RoutingView::drawAudio(ImVec2 pos, ImVec2 size)
     for (int o = 0; o < Tascam::outputs; ++o)
         if (const Parameter* r = p("tascam.route." + std::to_string(o + 1)); r && r->intValue() <= 1)
             cables.push_back({hwAt[r->intValue()], singleAt[o], hue(6), false});
-    for (const Cable& c : cables) cable(c.a, c.b, c.c, c.thin);
 }
 
 void RoutingView::drawMonitor(ImVec2 pos, ImVec2 size)
@@ -424,11 +663,45 @@ void RoutingView::drawMonitor(ImVec2 pos, ImVec2 size)
     if (mixer) mixer->drawMonitorMixer(ImVec2(pos.x, pos.y + headH + gap), ImVec2(size.x, size.y - headH - gap));
 }
 
+void RoutingView::drawMidiEffects(ImVec2 pos, ImVec2 size, std::vector<ImVec2>& destAt)
+{
+    std::vector<CellRack::Port> rows;
+    if (rack)
+        for (const CellRack::Port& e : rack->ports())
+            if (e.line && e.line->intValue() > 0) rows.push_back(e);
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const ImU32 text = Theme::ink(Theme::textAlpha), label = Theme::ink(Theme::labelAlpha);
+    const float jr = Theme::px(11), headH = Theme::px(26), rowH = Theme::px(56), height = size.y - headH;
+    widgets::textLeft(pos, ImVec2(pos.x + size.x, pos.y + headH), "EFFECTS", Theme::px(16), text);
+    if (rows.empty()) {
+        widgets::textLeft(ImVec2(pos.x, pos.y + headH), ImVec2(pos.x + size.x, pos.y + headH * 2.0f), "none loaded that takes MIDI", Theme::px(12), label);
+        return;
+    }
+    const ImVec2 top(pos.x, pos.y + headH);
+    scrolled("midifx", midiEffects, top, size.x, height, rowH * static_cast<float>(rows.size()), rowH);
+    dl->PushClipRect(ImVec2(top.x - jr, top.y), ImVec2(top.x + size.x + jr, top.y + height), true);
+    for (std::size_t i = 0; i < rows.size(); ++i) {
+        const float y = top.y + static_cast<float>(i) * rowH - scroll[midiEffects];
+        if (y + rowH < top.y || y > top.y + height) continue;
+        const int dest = MidiHub::fxOut + rows[i].line->intValue() - 1;
+        dl->AddRectFilled(ImVec2(top.x, y + Theme::px(2)), ImVec2(top.x + size.x, y + rowH - Theme::px(2)), Theme::ink(0.10f), Theme::px(5));
+        const ImVec2 at(top.x + Theme::px(20), y + rowH * 0.5f);
+        destAt[static_cast<std::size_t>(dest)] = at;
+        jack(at, jr, kMidiDest, dest, false, hue(dest));
+        widgets::textLeft(ImVec2(top.x + Theme::px(40), y + Theme::px(6)), ImVec2(top.x + size.x, y + rowH * 0.55f), fx::typeInfo(rows[i].type).name, Theme::px(15), text);
+        widgets::textLeft(ImVec2(top.x + Theme::px(40), y + rowH * 0.5f), ImVec2(top.x + size.x, y + rowH - Theme::px(6)), slotName(rows[i].prefix).c_str(), Theme::px(12), label);
+        char line[8];
+        std::snprintf(line, sizeof line, "FX %d", rows[i].line->intValue());   // as the MIDI OUT and target lists name it
+        widgets::textLeft(ImVec2(top.x + size.x - Theme::px(56), y), ImVec2(top.x + size.x, y + rowH), line, Theme::px(13), label);
+    }
+    dl->PopClipRect();
+}
+
 void RoutingView::drawMidi(ImVec2 pos, ImVec2 size)
 {
     ImDrawList* dl = ImGui::GetWindowDrawList();
-    const float gap = Theme::px(6), jr = Theme::px(11);
-    const float leftW = size.x * 0.36f, destX = pos.x + size.x * 0.66f, destW = size.x * 0.34f;
+    const float jr = Theme::px(11);
+    const float leftW = size.x * 0.31f, fxX = pos.x + size.x * 0.42f, fxW = size.x * 0.20f, destX = pos.x + size.x * 0.73f, destW = size.x * 0.27f;
     const ImU32 box = Theme::ink(0.10f), text = Theme::ink(Theme::textAlpha), label = Theme::ink(Theme::labelAlpha);
     if (++portsAge > 120) {   // the ports, read again every couple of seconds
         portsAge = 0;
@@ -436,66 +709,84 @@ void RoutingView::drawMidi(ImVec2 pos, ImVec2 size)
         thru.refresh();
     }
 
-    // --- the destinations ------------------------------------------------------------------------
-    std::vector<int> dests = MidiHub::outputChoices(0);
-    dests.erase(std::remove(dests.begin(), dests.end(), static_cast<int>(MidiHub::off)), dests.end());
-    std::vector<ImVec2> destAt(static_cast<std::size_t>(MidiHub::allDestinations), ImVec2(0, 0));
-    const float dRow = std::min(Theme::px(46), (size.y - gap) / static_cast<float>(std::max<std::size_t>(1, dests.size())));
+    // --- the sources: the MIDI inputs, the NOTES sequencers' lanes, the tracks, the 303s, the ROLL's voices -------
+    struct Source { std::string title, id; int kind, index; NoteSource* lane; int place; };
+    std::vector<Source> sources;
+    const auto param = [&](const std::string& title, const std::string& id) {
+        const Parameter* d = p(id + ".dest");
+        if (d) sources.push_back({title, id, kMidiSource, 0, nullptr, d->intValue()});
+    };
+    for (const std::string& port : midiPorts) sources.push_back({"IN  " + port, port, kMidiExt, 0, nullptr, thru.destination(port)});
+    bool sequencers = false, hives = false, roll = false;
+    if (notes)
+        for (const auto& s : notes->all()) {
+            roll = roll || s->kind == NoteSource::roll;
+            hives = hives || s->kind == NoteSource::hive;
+            for (int l = 0; l < s->lanes(); ++l) {
+                if (!s->routed(l)) continue;
+                sequencers = true;
+                sources.push_back({s->name() + " - " + s->laneName(l), s->owner(), kLane, l, s.get(), s->route(l).place});
+            }
+        }
+    if (roll)
+        for (int v = 0; v < SynthPlayer::voiceCount; ++v) param("ROLL V" + std::to_string(v + 1), "synth.v" + std::to_string(v + 1) + ".midi");
+    for (int t = 0; t < Sequencer::poolSize; ++t)
+        if (stripShown(t)) param(ChannelMixer::trackName(t), "track." + std::to_string(t) + ".midi");
+    for (int v = 0; v < ChannelMixer::tb303Tracks; ++v) param("303-" + std::to_string(v + 1), "tb303." + std::to_string(v + 1) + ".midi");
+
+    // --- the destinations: what is there, and what something is patched to all the same ------------------------
+    std::vector<int> dests;
+    for (const int d : MidiHub::outputChoices(0))
+        if (d != MidiHub::off && !MidiHub::isFx(d) && (!destinationShown || destinationShown(d))) dests.push_back(d);
+    if (sequencers) dests.push_back(noteroutes::acid303);
+    if (hives) dests.push_back(noteroutes::samplers), dests.push_back(noteroutes::drums);
+    for (const Source& s : sources)
+        if (s.place != MidiHub::off && !MidiHub::isFx(s.place) && std::find(dests.begin(), dests.end(), s.place) == dests.end()) dests.push_back(s.place);
+    std::vector<ImVec2> destAt(static_cast<std::size_t>(noteroutes::placeCount), ImVec2(0, 0));
+    const float dRow = Theme::px(44), dContent = dRow * static_cast<float>(dests.size());
+    scrolled("destlist", destinations, ImVec2(destX, pos.y), destW, size.y, dContent, dRow);
+    dl->PushClipRect(ImVec2(destX - jr, pos.y), ImVec2(destX + destW, pos.y + size.y), true);
     for (std::size_t i = 0; i < dests.size(); ++i) {
-        const float y = pos.y + static_cast<float>(i) * dRow;
+        const float y = pos.y + static_cast<float>(i) * dRow - scroll[destinations];
+        if (y + dRow < pos.y || y > pos.y + size.y) continue;
         dl->AddRectFilled(ImVec2(destX, y + Theme::px(2)), ImVec2(destX + destW, y + dRow - Theme::px(2)), box, Theme::px(5));
         const ImVec2 at(destX + Theme::px(20), y + dRow * 0.5f);
-        if (dests[i] >= 0 && dests[i] < MidiHub::allDestinations) destAt[static_cast<std::size_t>(dests[i])] = at;
+        if (dests[i] >= 0 && dests[i] < noteroutes::placeCount) destAt[static_cast<std::size_t>(dests[i])] = at;
         jack(at, jr, kMidiDest, dests[i], false, hue(dests[i]));
-        widgets::textLeft(ImVec2(destX + Theme::px(40), y), ImVec2(destX + destW, y + dRow), MidiHub::destinationName(dests[i]), Theme::px(15), text);
+        widgets::textLeft(ImVec2(destX + Theme::px(40), y), ImVec2(destX + destW, y + dRow), placeName(dests[i]), Theme::px(15), text);
     }
-
-    // --- the sources: the MIDI inputs, then the tracks, the 303s, the ROLL's voices -------------
-    struct Source { std::string title, id; bool ext; };
-    std::vector<Source> sources;
-    for (const std::string& port : midiPorts) sources.push_back({"IN  " + port, port, true});
-    for (int t = 0; t < Sequencer::poolSize; ++t)
-        if (stripShown(t) && p("track." + std::to_string(t) + ".midi.dest")) sources.push_back({ChannelMixer::trackName(t), "track." + std::to_string(t) + ".midi", false});
-    for (int v = 0; v < 4; ++v) sources.push_back({"303-" + std::to_string(v + 1), "tb303." + std::to_string(v + 1) + ".midi", false});
-    for (int v = 0; v < SynthPlayer::voiceCount; ++v) sources.push_back({"ROLL V" + std::to_string(v + 1), "synth.v" + std::to_string(v + 1) + ".midi", false});
+    dl->PopClipRect();
+    drawMidiEffects(ImVec2(fxX, pos.y), ImVec2(fxW, size.y), destAt);
 
     const float rowH = Theme::px(38), listH = size.y, contentH = rowH * static_cast<float>(sources.size());
-    ImGui::SetCursorScreenPos(pos);
-    ImGui::InvisibleButton("midilist", ImVec2(leftW - Theme::px(120), listH));
-    if (ImGui::IsItemActive() && !dragging) scroll[1] -= ImGui::GetIO().MouseDelta.y;
-    if (ImGui::IsItemHovered()) scroll[1] -= ImGui::GetIO().MouseWheel * rowH * 2.0f;
-    scroll[1] = std::clamp(scroll[1], 0.0f, std::max(0.0f, contentH - listH));
-    struct Cable { ImVec2 a, b; ImU32 c; };
-    std::vector<Cable> cables;
+    scrolled("midilist", midiSources, pos, leftW - Theme::px(170), listH, contentH, rowH);
     dl->PushClipRect(pos, ImVec2(pos.x + leftW + jr * 2.0f, pos.y + listH), true);
     for (std::size_t i = 0; i < sources.size(); ++i) {
         const Source& s = sources[i];
-        const float y = pos.y + static_cast<float>(i) * rowH - scroll[1];
+        const float y = pos.y + static_cast<float>(i) * rowH - scroll[midiSources];
         if (y + rowH < pos.y || y > pos.y + listH) continue;
         dl->AddRectFilled(ImVec2(pos.x, y + Theme::px(2)), ImVec2(pos.x + leftW - jr * 2.0f, y + rowH - Theme::px(2)), box, Theme::px(5));
-        widgets::textLeft(ImVec2(pos.x + Theme::px(10), y), ImVec2(pos.x + leftW - Theme::px(150), y + rowH), s.title.c_str(), Theme::px(14),
-                          s.ext ? hue(3) : text);
-        int dest = 0;
-        if (s.ext) {
-            dest = thru.destination(s.id);
-            widgets::textLeft(ImVec2(pos.x + leftW - Theme::px(140), y), ImVec2(pos.x + leftW - jr * 2.5f, y + rowH), "THRU", Theme::px(12), label);
-        } else {
-            if (const Parameter* d = p(s.id + ".dest")) dest = d->intValue();
-            if (Parameter* ch = p(s.id + ".channel")) {   // its channel, beside its jack
-                int c = ch->intValue();
-                ImGui::SetCursorScreenPos(ImVec2(pos.x + leftW - Theme::px(140), y + Theme::px(4)));
-                ImGui::PushID(s.id.c_str());
-                if (widgets::choiceRange("ch", "CHANNEL", c, 1, 16, "CH %d", ImVec2(Theme::px(100), rowH - Theme::px(8)))) ch->set(static_cast<float>(c));
-                ImGui::PopID();
-            }
+        const float cw = Theme::px(150), cx = pos.x + leftW - Theme::px(38) - cw;
+        widgets::textLeft(ImVec2(pos.x + Theme::px(10), y), ImVec2(cx, y + rowH), s.title.c_str(), Theme::px(14), s.kind == kMidiExt ? hue(3) : s.kind == kLane ? hue(4) : text);
+        ImGui::PushID(static_cast<int>(i));
+        ImGui::SetCursorScreenPos(ImVec2(cx, y + Theme::px(4)));
+        if (s.kind == kMidiExt) {
+            widgets::textLeft(ImVec2(cx, y), ImVec2(cx + cw, y + rowH), "THRU", Theme::px(12), label);
+        } else if (s.kind == kLane) {   // which of the voices there it plays
+            const noteroutes::Route now = s.lane->route(s.index);
+            int unit = now.unit;
+            const int units = noteroutes::units(now.place);
+            if (units > 1 && widgets::choice("unit", (s.title + "  ->  PLAYS").c_str(), unit, units, [&](int u) { return noteroutes::unitName({now.place, u}); }, ImVec2(cw, rowH - Theme::px(8))))
+                s.lane->setRoute(s.index, {now.place, unit});
+        } else if (Parameter* ch = p(s.id + ".channel")) {   // its channel, beside its jack
+            int c = ch->intValue();
+            if (widgets::choiceRange("ch", "CHANNEL", c, 1, 16, "CH %d", ImVec2(cw, rowH - Theme::px(8)))) ch->set(static_cast<float>(c));
         }
+        ImGui::PopID();
         const ImVec2 at(pos.x + leftW - jr, y + rowH * 0.5f);
-        jack(at, jr, s.ext ? kMidiExt : kMidiSource, static_cast<int>(i), true, dest > 0 ? hue(dest) : Theme::ink(0.5f), s.id);
-        if (dest > 0 && dest < MidiHub::allDestinations && destAt[static_cast<std::size_t>(dest)].x > 0.0f)
-            cables.push_back({at, destAt[static_cast<std::size_t>(dest)], hue(dest)});
+        jack(at, jr, s.kind, s.index, true, s.place > 0 ? hue(s.place) : Theme::ink(0.5f), s.id);
+        if (s.place > 0 && s.place < noteroutes::placeCount && destAt[static_cast<std::size_t>(s.place)].x > 0.0f)
+            cables.push_back({at, destAt[static_cast<std::size_t>(s.place)], hue(s.place), false});
     }
     dl->PopClipRect();
-    for (const Cable& c : cables) cable(c.a, c.b, c.c);
-    widgets::textLeft(ImVec2(pos.x + leftW + Theme::px(20), pos.y + size.y - Theme::px(60)), ImVec2(destX - Theme::px(10), pos.y + size.y),
-                      "the 1601s and the SCHALTWERK choose their targets on their own pages", Theme::px(12), label);
 }

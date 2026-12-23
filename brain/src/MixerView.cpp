@@ -1803,9 +1803,8 @@ void MixerView::drawInsert(const std::string& owner, int insert, ImVec2 pos, ImV
     ImGui::PushID(insert);
 
     // The left column: the effect type as a list, the same "- name +" control as everywhere
-    // else (the list of effects will grow), and under it the cell's sidechain track, if it takes
-    // one, as a list too - each a button's height, since the list's - and + are as wide as it is
-    // tall.
+    // else (the list of effects will grow), a button's height, since the
+    // list's - and + are as wide as it is tall. What feeds a sidechain is patched on the ROUTING page.
     const float leftW = Theme::px(176.0f);
     const float choiceH = Theme::px(44.0f);
     ImGui::SetCursorScreenPos(ImVec2(in.x, in.y));
@@ -1817,7 +1816,6 @@ void MixerView::drawInsert(const std::string& owner, int insert, ImVec2 pos, ImV
     const int total = fx::typeCount + static_cast<int>(devices.size());
     const int shown = shownAs();
     const auto nameOf = [&devices](int t) { return t < fx::typeCount ? std::string(fx::typeInfo(t).name) : devices[static_cast<std::size_t>(t - fx::typeCount)].name; };
-    char title[48];
     {
         const float stepW = std::min(choiceH, leftW * 0.25f);
         ImGui::SetCursorScreenPos(ImVec2(in.x, in.y));
@@ -1857,6 +1855,26 @@ void MixerView::drawInsert(const std::string& owner, int insert, ImVec2 pos, ImV
         if (widgets::button("down", "DOWN", ImVec2(half, moveH), false, insert + 1 >= ChannelMixer::insertCount))
             swapInserts(owner, insert, insert + 1);
     }
+    // the ear's foot: the strip or the full view, and the slot emptied
+    const bool full = fullView.count(p) > 0;
+    if (filled) {
+        const float y = pos.y + size.y - Theme::px(rack ? 30.0f : 10.0f) - moveH, emptyW = Theme::px(64.0f);
+        if (rack) {
+            ImGui::SetCursorScreenPos(ImVec2(in.x, y));
+            if (widgets::button("view", full ? "RACK" : "FULL", ImVec2(leftW - emptyW - gap, moveH), full)) {
+                if (full) fullView.erase(p);
+                else fullView.insert(p);
+                scrollTo = p;
+            }
+        }
+        ImGui::SetCursorScreenPos(ImVec2(in.x + leftW - emptyW, y));
+        if (widgets::button("empty", "EMPTY", ImVec2(emptyW, moveH))) {
+            fullView.erase(p);
+            putEffect(p, fx::none);
+            ImGui::PopID();
+            return;   // what is drawn below is gone
+        }
+    }
 
     const float x0 = in.x + leftW + gap * 3.0f;
     if (type->intValue() == fx::external) {
@@ -1871,32 +1889,16 @@ void MixerView::drawInsert(const std::string& owner, int insert, ImVec2 pos, ImV
         return;
     }
 
-    // the cell's choices that need it under the type, its panel beside them
+    // the cell's panel, right of the ear
     const float knobBottom = in.w;
     const float x = x0;
-    float choiceY = in.y + choiceH + gap + (filled ? moveH + gap : 0.0f);
     CellRack::Panel panel = cells->panel(p);
-    if (Parameter* sc = panel.sidechain; sc && !sc->retired()) {
-        // a cell that takes a sidechain: which track, under the type (a long list: the picker)
-        widgets::textLeft(ImVec2(in.x, choiceY), ImVec2(in.x + leftW, choiceY + Theme::px(14.0f)), "SC TRACK", Theme::px(10.5f),
-                          Theme::ink(Theme::labelAlpha));
-        ImGui::SetCursorScreenPos(ImVec2(in.x, choiceY + Theme::px(14.0f)));
-        int track = sc->intValue();
-        std::snprintf(title, sizeof title, "%s  ->  SC TRACK", name);
-        const std::vector<std::string>& names = sc->options();
-        if (widgets::choice("sctrack", title, track, static_cast<int>(names.size()),
-                            [&names](int o) { return names[static_cast<std::size_t>(o)]; }, ImVec2(leftW, choiceH)))
-            sc->set(static_cast<float>(track));
-        choiceY += choiceH + Theme::px(14.0f) + gap;
+    if (Parameter* sc = panel.sidechain; sc && !sc->retired() && sc->intValue() > 0) {   // what the ROUTING page feeds it
+        const float y = in.y + choiceH + gap + moveH + Theme::px(5.0f);
+        widgets::textLeft(ImVec2(in.x, y), ImVec2(in.x + leftW, y + Theme::px(16.0f)), ("SIDECHAIN  " + sc->options()[static_cast<std::size_t>(sc->intValue())]).c_str(),
+                          Theme::px(11.0f), Theme::ink(Theme::labelAlpha));
     }
-    if (rack) {   // its strip, or its full view, right of the ear; the button between the two at the ear's foot
-        const bool full = fullView.count(p) > 0;
-        ImGui::SetCursorScreenPos(ImVec2(in.x, pos.y + size.y - Theme::px(30.0f) - moveH));
-        if (widgets::button("view", full ? "RACK" : "FULL", ImVec2(leftW, moveH), full)) {
-            if (full) fullView.erase(p);
-            else fullView.insert(p);
-            scrollTo = p;
-        }
+    if (rack) {   // its strip, or its full view
         if (size.x - earW > Theme::px(240.0f))
             cellpanel::draw(panel, ImVec2(pos.x + earW, pos.y + Theme::px(1.0f)), ImVec2(size.x - earW, size.y - Theme::px(2.0f)), !full);
     } else if (in.z - x > Theme::px(240.0f))   // the cell's panel, all the room right of the type
@@ -1931,10 +1933,9 @@ void MixerView::drawExternal(const std::string& prefix, ImVec2 pos, ImVec2 size)
     const auto end = [&](int which, const char* title, int field, float x) {
         widgets::textLeft(ImVec2(x, pos.y), ImVec2(x + endW, pos.y + Theme::px(16.0f)), title, Theme::px(12.0f), label);
         ImGui::SetCursorScreenPos(ImVec2(x, pos.y + Theme::px(18.0f)));
-        int code = V(field).intValue();
-        const std::vector<std::string>& names = V(field).options();
-        if (widgets::choice(which == 0 ? "sendto" : "backfrom", title, code, static_cast<int>(names.size()), [&names](int o) { return names[static_cast<std::size_t>(o)]; }, ImVec2(endW, rowH)))
-            V(field).set(static_cast<float>(code));
+        const int code = V(field).intValue();   // patched on the ROUTING page: a tap goes there
+        const std::string where = code == 0 ? "ROUTING..." : V(field).options()[static_cast<std::size_t>(code)];
+        if (widgets::button(which == 0 ? "sendto" : "backfrom", where.c_str(), ImVec2(endW, rowH), code != 0) && openRouting) openRouting();
         const float peak = loop ? loop->takePeak(which == 1) : 0.0f;
         shown[static_cast<std::size_t>(which)] = std::max(peak, shown[static_cast<std::size_t>(which)] * std::exp(-ImGui::GetIO().DeltaTime * 4.0f));
         const float db = shown[static_cast<std::size_t>(which)] > 1e-4f ? 20.0f * std::log10(shown[static_cast<std::size_t>(which)]) : -80.0f;
@@ -2019,7 +2020,7 @@ void MixerView::drawExternal(const std::string& prefix, ImVec2 pos, ImVec2 size)
     std::string note;
     bool bad = true;
     if (!item->running) note = "THERE ARE " + std::to_string(ChannelMixer::externalLoops) + " AT ONE TIME: TAKE ANOTHER OUT FIRST";
-    else if (send == 0 || back.left < 0) note = "CHOOSE THE OUTPUT TO THE EFFECT AND THE INPUT IT COMES BACK ON. UNTIL THEN THE SIGNAL PASSES.", bad = false;
+    else if (send == 0 || back.left < 0) note = "PATCH ITS SEND AND RETURN ON THE ROUTING PAGE. UNTIL THEN THE SIGNAL PASSES.", bad = false;
     else if ((sendMixer || backMixer) && !engine.mixerLinked()) note = "THE TWONK MIXER IS NOT LINKED";
     else if (!sendMixer && lastOut > outputs) note = "THE INTERFACE HAS " + std::to_string(outputs) + " OUTPUTS: NOTHING IS SENT";
     else if (!backMixer && back.right >= engine.inputChannels()) note = "THE INTERFACE HAS " + std::to_string(engine.inputChannels()) + " INPUTS: NOTHING COMES BACK";
@@ -2197,7 +2198,7 @@ void MixerView::putPreset(const std::string& slot, int t, const std::vector<std:
     if (type->intValue() == t)
         for (int i = 0; i < params.count(); ++i) {
             Parameter& q = params.at(i);
-            if (q.retired() || q.id().rfind(prefix, 0) != 0) continue;
+            if (q.retired() || q.id().rfind(prefix, 0) != 0 || CellRack::isRouting(q.id())) continue;
             running = true;
             q.set(valueOf(q.id().substr(prefix.size()), q.defaultValue()));
         }
@@ -2217,7 +2218,7 @@ std::vector<std::pair<std::string, float>> MixerView::cellValues(const std::stri
     const std::string prefix = slot + "." + key + ".";
     for (int i = 0; i < params.count(); ++i) {
         const Parameter& q = params.at(i);
-        if (q.retired() || q.id().rfind(prefix, 0) != 0) continue;
+        if (q.retired() || q.id().rfind(prefix, 0) != 0 || CellRack::isRouting(q.id())) continue;
         if (std::fabs(q.value() - q.defaultValue()) > 1e-6f) out.emplace_back(q.id().substr(prefix.size()), q.value());
     }
     return out;

@@ -177,7 +177,11 @@ public:
     void process(const cell::Io& io) override
     {
         if (io.transport.tempo > 20.0 && io.transport.tempo < 400.0) core.bpm = io.transport.tempo;
-        for (unsigned int i = 0; i < io.midiCount; ++i) trigger(io.midi[i].bytes);   // channel 16, upstream's notes
+        for (unsigned int i = 0; i < io.midiCount; ++i) {   // channel 16, upstream's notes; sent to this cell alone, on any
+            const cell::MidiEvent& e = io.midi[i];
+            const std::uint8_t note[3] = {static_cast<std::uint8_t>(e.addressed() ? e.bytes[0] | 0x0F : e.bytes[0]), e.bytes[1], e.bytes[2]};
+            trigger(note);
+        }
         if ((want.back() > 0.5f) != held) {
             held = !held;
             const std::uint8_t note[3] = {static_cast<std::uint8_t>(held ? 0x9F : 0x8F), 80, 127};

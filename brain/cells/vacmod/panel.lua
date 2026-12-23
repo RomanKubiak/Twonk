@@ -38,5 +38,5 @@ local view = { name = "VACMOD", line = "RING MODULATOR + ATARI PUNK CONSOLE", se
   groups = { { { "ROUTING", cyan, { { "modulator", keys = true, u = 2.7 }, { "carrier", keys = true, u = 1.7 } } },
       { "BOARD", orange, { { "clip", keys = true, u = 2.7 }, { "drive" }, { "car.freq" }, { "car.level" }, { "balance" }, { "feedback" }, { "output" } } } },
     { { "ATARI PUNK CONSOLE", hot, { { "apc.pitch" }, { "apc.pulse" } } },
-      { "MIDI", green, { { "midi" }, { "notes", keys = true, u = 1.6 }, { "bend", keys = true, u = 1.8 } } } } } }
+      { "MIDI", green, { { "midi", keys = true, u = 1.8 }, { "notes", keys = true, u = 1.6 }, { "bend", keys = true, u = 1.8 } } } } } }
 function onDraw(w, h) full(w, h, view) end

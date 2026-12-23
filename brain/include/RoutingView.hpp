@@ -1,5 +1,7 @@
 #pragma once
 
+#include "CellRack.hpp"
+#include "NoteRoutes.hpp"
 #include "View.hpp"
 
 #include <functional>
@@ -9,26 +11,34 @@
 class MidiThru;
 class Parameter;
 class Parameters;
+class ExternalInserts;
+class NoteSource;
+class NoteSources;
 class Tascam;
 
 /// @brief The ROUTING page: where audio and MIDI go, as a patch bay - jacks and cables.
 ///
-/// AUDIO: on the left every strip on the mixer and the send buses, each with its output jack;
-/// in the middle the MASTER (all the strips not patched elsewhere), with a MAIN and a PHONES
-/// jack, the US-16x08's own hardware mix (L and R) and its master section; on the right the
-/// interface's eight outputs in four pairs, each pair a stereo jack and its two mono jacks, each
-/// output saying whether it plays the core or the hardware mix. Drag from a jack to a jack to
-/// patch; tap a strip's jack to send it back to the MASTER, tap an output playing the hardware
-/// mix to give it back to the core.
+/// Only what is there is on it: the strips in use, the loaded effects, the synths and sequencers
+/// that run, the devices plugged in.
 ///
-/// MIDI: on the left the MIDI inputs (patched through as they are, MIDI THRU), the sequencer's
-/// tracks, the 303s and the ROLL's voices, each with its channel; on the right every MIDI
-/// destination - the synths inside, the Evolvers, the MIDI devices. Drag to patch, tap to
-/// unpatch.
+/// AUDIO: on the left every strip on the mixer and the send buses, each with its output jack;
+/// then the EFFECTS with more than their slot's own signal: a SIDECHAIN jack, fed by a strip, and
+/// the EXTERNAL's SEND (to an output) and RETURN (from an input); then the MASTER (all the strips
+/// not patched elsewhere), with a MAIN and a PHONES jack, the US-16x08's own hardware mix (L and R)
+/// and its master section; on the right the interface's eight outputs in four pairs, each pair a
+/// stereo jack and its two mono jacks, each output saying whether it plays the core or the hardware
+/// mix. Drag from a jack to a jack to patch; tap one to unpatch it.
+///
+/// MIDI: on the left the MIDI inputs (patched through as they are, MIDI THRU), each lane of the
+/// NOTES sequencers with the voice it plays, the sequencer's tracks, the 303s and the ROLL's
+/// voices, each with its channel; then the EFFECTS that take MIDI, each on a line of its own
+/// (FxLines.hpp); on the right every other destination - the synths inside, the Evolvers, the MIDI
+/// devices.
 ///
 /// Everything it changes is a parameter the rest of the core already has (a strip's ".out",
-/// "out.main", "tascam.route.N", a track's ".midi.dest"...), so the session keeps it - but the
-/// MIDI THRU patches, which belong to the ports and live in the prefs.
+/// "out.main", "tascam.route.N", a track's ".midi.dest", an effect's ".sc.track"...) or a
+/// sequencer's own target, so the session keeps it - but the MIDI THRU patches, which belong to
+/// the ports and live in the prefs.
 class RoutingView : public View {
 public:
     /// @param stripName A strip's name (a linked input pair's is both its channels); empty = the track's own.
@@ -45,6 +55,10 @@ public:
     void setTascam(const Tascam* t) { tascam = t; }
     void setMixer(class MixerView* m) { mixer = m; }   ///< for the MONITOR MIXER, drawn as its strips
     void setEngine(class Engine* e) { engine = e; }    ///< for the outputs' levels
+    void setEffects(const CellRack* cells, const ExternalInserts* outside) { rack = cells, externals = outside; }
+    void setNotes(const NoteSources* n) { notes = n; }
+    /// @brief Whether a MIDI destination (MidiHub's) is there: a synth switched on, a board plugged in.
+    void setDestinationShown(std::function<bool(int)> f) { destinationShown = std::move(f); }
 
 private:
     /// @brief A jack drawn this frame, where a cable can be dropped or start.
@@ -69,6 +83,17 @@ private:
     const Jack* jackAt(ImVec2 p, bool sourceWanted) const;
     void drop(const Jack& from, const Jack& to);
     void tap(const Jack& j);
+    bool accepts(const Jack& from, const Jack& to) const;   ///< @brief Whether a cable goes from one to the other.
+    void patch(const Jack& from, const Jack& to);
+    void drawAudioEffects(ImVec2 pos, ImVec2 size);
+    void drawMidiEffects(ImVec2 pos, ImVec2 size, std::vector<ImVec2>& destAt);
+    /// @brief A column's list scrolled by dragging it (@p grab wide) or the wheel; its place at the left edge.
+    void scrolled(const char* id, int which, ImVec2 pos, float grab, float height, float content, float row);
+    std::string slotName(const std::string& prefix) const;   ///< @brief "track.2.fx1": "TRK 3  -  INSERT 1".
+    int trackOf(const std::string& prefix) const;            ///< @brief The mixer track it is on, -1 a bus, the MASTER or the input.
+    /// @brief The effect's own switch for what is patched ("sidechain", "midi"), so that it is heard at once.
+    void tell(const std::string& prefix, const std::string& key, bool side, bool on);
+    NoteSource* lane(const Jack& j, int& lane) const;        ///< @brief The sequencer behind a kLane jack, and which lane.
     Parameter* p(const std::string& id) const;
 
     Parameters& params;
@@ -81,7 +106,15 @@ private:
     bool dragging = false;
     Jack dragFrom{};
     ImVec2 pressAt{};
-    float scroll[2] = {0.0f, 0.0f};     ///< each page's source list, scrolled
+    enum List { strips, midiSources, audioEffects, midiEffects, destinations, listCount };
+    float scroll[listCount] = {};       ///< each list, scrolled
+    const CellRack* rack = nullptr;
+    const ExternalInserts* externals = nullptr;
+    const NoteSources* notes = nullptr;
+    std::function<bool(int)> destinationShown;
+    struct Cable { ImVec2 a, b; ImU32 c; bool thin; };
+    std::vector<Cable> cables;          ///< this frame's, drawn over everything
+    std::vector<ImVec2> stripAt;        ///< where each strip's jack is this frame ({0, 0}: scrolled away)
     std::vector<std::string> midiPorts;
     int portsAge = 1000;                ///< frames since the port list was read
 };
