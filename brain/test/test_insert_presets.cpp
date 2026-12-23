@@ -62,9 +62,10 @@ int main()
     for (const Expect& e : {Expect{fx::resonator, "resonator", 13}, Expect{fx::comb, "comb", 11}, Expect{fx::sher, "sher", 96},
                           Expect{fx::spring, "spring", 10}, Expect{fx::bbd, "bbd", 13},
                           Expect{fx::ps101, "ps101", 13}, Expect{fx::metasonix, "metasonix", 17},
-                          Expect{fx::comp3630, "comp3630", 12}, Expect{fx::bbe362, "bbe362", 9}, Expect{fx::quadraverb, "quadraverb", 97}}) {
-        if (e.type == fx::quadraverb && !std::ifstream(locate(e.program))) {
-            std::printf("quadraverb: not built, its ROM is not here\n");
+                          Expect{fx::comp3630, "comp3630", 12}, Expect{fx::bbe362, "bbe362", 9}, Expect{fx::quadraverb, "quadraverb", 97},
+                          Expect{fx::jd990, "jd990", 202}}) {
+        if ((e.type == fx::quadraverb || e.type == fx::jd990) && !std::ifstream(locate(e.program))) {
+            std::printf("%s: not built, its ROM is not here\n", e.program);
             continue;
         }
         const auto& list = library.of(e.type);

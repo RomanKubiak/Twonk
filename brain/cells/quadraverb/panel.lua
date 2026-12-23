@@ -23,7 +23,6 @@ local ways = {
   [RESO] = { { "pitch", "RESONATOR" }, { "delay", "DELAY" }, { "reverb", "REVERB" } },
   [SAMPLING] = { { "pitch", "SAMPLER" } },
 }
-local function at(id) return floor(param.at(id) + 0.5) end
 local config = QUAD
 
 for _, id in ipairs({ "eq.low.freq", "eq.lomid.freq" }) do ranges[id] = { 20, id == "eq.low.freq" and 999 or 500, "log" } end
@@ -42,13 +41,6 @@ local function reach()
 end
 
 -- ---- pictures
-
-local function screen(x, y, w, h, c)
-  rect(x, y, w, h, { colour = "#05050f", fill = true })
-  for i = 1, 7 do line(x + w * i / 8, y, x + w * i / 8, y + h, tint(c, 0.10), 1) end
-  for i = 1, 3 do line(x, y + h * i / 4, x + w, y + h * i / 4, tint(c, 0.10), 1) end
-  rect(x, y, w, h, { colour = tint(c, 0.55), thick = 2 })
-end
 
 -- the reverb: the sound, the predelay, the tail (or the reverse, or the gate that cuts it)
 local function tail(x, y, w, h)
@@ -386,23 +378,6 @@ local function targets()
   run(64, ({ [QUAD] = 5, [LEZLIE] = 4, [GRAPHIC] = 3, [FIVE] = 4, [THREE] = 3, [RING] = 5, [RESO] = 5 })[config] or 0)
   return list
 end
--- a value picked along a strip: its text large, minus and plus at the ends
-local function strip(id, x, y, w, h, c, list)
-  local v, n = at(id), list and #list or infoOf(id).max + 1
-  local index = v
-  if list then index = 0 for i, t in ipairs(list) do if t >= v then index = i - 1 break end if i == #list then index = i - 1 end end end
-  local function to(i) i = max(0, min(n - 1, floor(i + 0.5))) param.set(id, list and list[i + 1] or i) end
-  if tap(x, y, 40, h) then touched = id to(index - 1)
-  elseif tap(x + w - 40, y, 40, h) then touched = id to(index + 1)
-  elseif seize(id, x + 40, y, w - 80, h) and grab then grab.value = index end
-  if held(id) then local dx = dragged() if dx then to(grab.value + dx / (w - 80) * min(n, 60)) end end
-  local own = changed(id)
-  rect(x, y, w, h, { colour = tint("#0c0a22", 0.85), fill = true })
-  rect(x + 40, y + h - 5, (w - 80) * index / max(1, n - 1), 5, { colour = tint(c, own and 1 or 0.5), fill = true })
-  rect(x, y, w, h, { colour = tint(c, own and 1 or 0.45), thick = 1.5 })
-  write("-", x, y + h / 2, 40, 3, c, 0) write("+", x + w - 40, y + h / 2, 40, 3, c, 0)
-  write(param.text(id), x + 42, y + h / 2 - 1, w - 84, 2.5, own and white or tint(white, 0.75), 0)
-end
 function pages.mod()
   local list = targets()
   local tall = (BH - 40) / 8
@@ -442,8 +417,6 @@ local function programs()
   end
   listing = "shown"
 end
-
-local function button(name, x, y, w, h, c) box(x, y, w, h, c, false) write(name, x, y + h / 2, w, 4, c, 0) return tap(x, y, w, h) end
 
 function onDraw(w, h, canvas)
   if canvas ~= "" then return end

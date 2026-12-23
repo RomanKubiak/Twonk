@@ -23,6 +23,12 @@ TESTS += test_quadraverb
 else
 $(warning test_quadraverb is left out: it needs brain/cells/quadraverb/rom/qvv203.bin, see brain/cells/ROMS.md)
 endif
+JD_ROM = $(wildcard ../cells/jd990/rom/jd990_v105.bin)
+ifneq ($(JD_ROM),)
+TESTS += test_jd990
+else
+$(warning test_jd990 is left out: it needs brain/cells/jd990/rom/jd990_v105.bin, see brain/cells/ROMS.md)
+endif
 
 # As many at once as there are cores and free gigabytes: a compiler with the sanitizers takes up to one.
 ifndef JOBS
@@ -333,18 +339,42 @@ quadraverb_test: $(QV_DEPS) $(QV)/panel.lua $(QV)/programs.lua $(QV)/presets.txt
 	$(PROGRAM) $(CXXFLAGS) -I../include $(QV_FLAGS) -o $@ $(QV)/main.cpp $(QV_SRC) ../cells/runtime/Cell.cpp sections_qv.o rom_qv.o -lpthread
 test_quadraverb: test_quadraverb.cpp ../src/CellHost.cpp ../include/CellHost.hpp quadraverb_test
 	$(PROGRAM) $(CXXFLAGS) $(INC) $(QV_FLAGS) -o $@ test_quadraverb.cpp $(QV_SRC) ../src/CellHost.cpp ../cells/runtime/Cell.cpp rom_qv.o -lpthread
+# gearmulator's JD-990, likewise; its effects chips interpreted, and the waves of whichever ROMs are here
+JD = ../cells/jd990
+JD_SRC = $(shell find $(JD)/upstream -name '*.cpp' -not -path '*/asmjit/*' -not -name 'jit_x64_*')
+JD_OBJ = $(patsubst $(JD)/upstream/%.cpp,jd_obj/%.o,$(JD_SRC))
+JD_FLAGS = -std=c++20 -O2 -DCHIPS_FORCE_NO_JIT=1 $(addprefix -isystem $(JD)/upstream/,. ronaldo framework cpu cpu/dsp56300/source)
+JD_WAVES =
+ifneq ($(wildcard $(JD)/rom/jd990_wc.bin),)
+JD_WAVES = $(addprefix $(JD)/rom/,jd990_wa.bin jd990_wb.bin jd990_wc.bin)
+else ifneq ($(wildcard $(JD)/rom/roland_jd800_waverom3.bin),)
+JD_WAVES = $(addprefix $(JD)/rom/,roland_jd800_waverom1.bin roland_jd800_waverom2.bin roland_jd800_waverom3.bin)
+endif
+JD_DEPS = $(JD)/main.cpp $(JD)/Controls.hpp $(JD)/Texts.hpp $(JD)/Describe.hpp $(JD)/Waves.hpp jd990.a rom_jd.o $(CELL_DEPS)
+jd_obj/%.o: $(JD)/upstream/%.cpp
+	@mkdir -p $(@D)
+	$(CXX) $(JD_FLAGS) -O3 -w -c -o $@ $<
+jd990.a: $(JD_OBJ)
+	ar rcs $@ $^
+rom_jd.o: $(JD)/Rom.S $(JD_ROM) $(JD_WAVES)
+	$(CC) -c -o $@ -DJD990_FIRMWARE='"$(abspath $(JD_ROM))"' $(if $(JD_WAVES),-DJD990_WAVES_A='"$(abspath $(word 1,$(JD_WAVES)))"' -DJD990_WAVES_B='"$(abspath $(word 2,$(JD_WAVES)))"' -DJD990_WAVES_C='"$(abspath $(word 3,$(JD_WAVES)))"') $<
+jd990_test: $(JD_DEPS) $(JD)/panel.lua $(JD)/programs.lua $(JD)/presets.txt ../cells/runtime/neon.lua
+	$(CC) -c -o sections_jd.o -DCELL_UI_LUA='"$(abspath $(JD)/panel.lua)"' -DCELL_UI_LUA_LIB='"$(abspath ../cells/runtime/neon.lua)"' -DCELL_UI_LUA_DATA='"$(abspath $(JD)/programs.lua)"' -DCELL_PRESETS='"$(abspath $(JD)/presets.txt)"' ../cells/runtime/Sections.S
+	$(PROGRAM) $(CXXFLAGS) $(JD_FLAGS) -I../include -I../cells/runtime -I$(JD) -o $@ $(JD)/main.cpp ../cells/runtime/Cell.cpp sections_jd.o rom_jd.o jd990.a -lpthread
+test_jd990: test_jd990.cpp ../src/CellHost.cpp ../include/CellHost.hpp jd990_test
+	$(PROGRAM) $(CXXFLAGS) $(JD_FLAGS) $(INC) -I../cells/runtime -I$(JD) -o $@ test_jd990.cpp ../src/CellHost.cpp ../cells/runtime/Cell.cpp rom_jd.o jd990.a -lpthread
 test_comb: test_comb.cpp ../cells/comb/upstream/CombFilterDSP.hpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp comb_test
 	$(PROGRAM) $(CXXFLAGS) -O2 $(SAN) $(INC) -I../cells/comb/upstream -o $@ test_comb.cpp ../src/CellHost.cpp -lpthread
 
 # the panels: the sections read back, the made panel, the Lua's hooks and drawing
 CELLUI_SRC = ../src/CellUi.cpp ../libctrlr/src/ctrlr.cpp
 CELLUI_INC = -DCTRLR_STATIC -I../libctrlr/include -isystem $(CHIP_TP)/json -isystem $(CHIP_TP)/lua
-test_cellui: test_cellui.cpp $(CELLUI_SRC) ../include/CellUi.hpp ../libctrlr/include/ctrlr/ctrlr.hpp lua.a stardust_lpd_test alienator_test tresonator_test glitch_test openrig_test sher_test tuner_test resonator_test comb_test ps101_test metasonix_test tube2k2m_test comp3630_test bbe362_test $(if $(QV_ROM),quadraverb_test)
+test_cellui: test_cellui.cpp $(CELLUI_SRC) ../include/CellUi.hpp ../libctrlr/include/ctrlr/ctrlr.hpp lua.a stardust_lpd_test alienator_test tresonator_test glitch_test openrig_test sher_test tuner_test resonator_test comb_test ps101_test metasonix_test tube2k2m_test comp3630_test bbe362_test $(if $(QV_ROM),quadraverb_test) $(if $(JD_ROM),jd990_test)
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) $(CELLUI_INC) -I../cells/runtime -o $@ test_cellui.cpp $(CELLUI_SRC) ../cells/runtime/Cell.cpp lua.a -lpthread
 
 # the rack finds the cell where the app would: cells/stardust_lpd (TWONK_CELLS=./cells)
 CELLRACK_SRC = ../src/CellRack.cpp ../src/SynthCell.cpp $(SYNTH_UNITS) ../src/LoopCell.cpp ../src/ChannelMixer.cpp ../src/ExternalLoop.cpp ../src/LevelMeter.cpp ../src/CellCatalog.cpp ../src/CellHost.cpp ../src/Parameters.cpp ../src/Effects.cpp ../src/Equalizer.cpp ../src/Compressor.cpp $(CELLUI_SRC)
-test_insert_presets: test_insert_presets.cpp ../src/InsertPresets.cpp ../include/InsertPresets.hpp $(CELLRACK_SRC) resonator_test comb_test sher_test spring_test bbd_test ps101_test metasonix_test comp3630_test bbe362_test $(if $(QV_ROM),quadraverb_test) lua.a
+test_insert_presets: test_insert_presets.cpp ../src/InsertPresets.cpp ../include/InsertPresets.hpp $(CELLRACK_SRC) resonator_test comb_test sher_test spring_test bbd_test ps101_test metasonix_test comp3630_test bbe362_test $(if $(QV_ROM),quadraverb_test) $(if $(JD_ROM),jd990_test) lua.a
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) $(CELLUI_INC) -o $@ test_insert_presets.cpp ../src/InsertPresets.cpp $(CELLRACK_SRC) lua.a -lpthread
 
 test_cellrack: test_cellrack.cpp $(CELLRACK_SRC) ../include/CellMidi.hpp ../include/CellRack.hpp ../include/CellHost.hpp ../include/CellUi.hpp ../include/cell/Abi.hpp ../include/LoopCell.hpp stardust_lpd_test alienator_test vacmod_test tube2k2m_test spring_test bbd_test drop_test grains_test tresonator_test glitch_test openrig_test sher_test tuner_test $(INSERT_CELLS) lua.a
@@ -466,7 +496,8 @@ test_ctrlr: test_ctrlr.cpp ../libctrlr/src/ctrlr.cpp ../libctrlr/include/ctrlr/c
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -DCTRLR_STATIC -I../libctrlr/include -isystem $(CHIP_TP)/json -isystem $(CHIP_TP)/lua -o $@ test_ctrlr.cpp ../libctrlr/src/ctrlr.cpp lua.a
 
 clean:
-	rm -rf cells synthcells seqcells obj
+	rm -rf cells synthcells seqcells obj jd_obj
+	rm -f test_jd990 jd990_test jd990.a sections_jd.o rom_jd.o
 	rm -f test_quadraverb quadraverb_test sections_qv.o rom_qv.o
 	rm -f test_lemus comp3630_test bbe362_test sections_a3.o sections_be.o
 	rm -f test_synth_cell test_drop drop_test test_grains grains_test test_tresonator tresonator_test sections_tr.o test_glitch glitch_test sections_gl.o test_openrig openrig_test sections_or.o test_sher sher_test sections_sh.o sher_dsp.o test_tuner tuner_test sections_tu.o

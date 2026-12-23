@@ -136,3 +136,9 @@ test_quadraverb
 quadraverb_test
 rom_qv.o
 sections_qv.o
+test_jd990
+jd990_test
+jd990.a
+jd_obj/
+rom_jd.o
+sections_jd.o

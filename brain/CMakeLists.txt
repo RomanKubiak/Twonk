@@ -539,6 +539,68 @@ if(QUADRAVERB_ROM_OK)
     set_source_files_properties(${QV_SOURCES} PROPERTIES COMPILE_OPTIONS "-O3")
 endif()
 
+# JD990: gearmulator's Roland JD-990 (GPL-3.0) running the instrument's own firmware, which is not in the
+# repository either: left out without it, as QUADRAVERB is. Its waves are in more ROMs: the JD-990's own three
+# (known by their MD5, as upstream knows them), or the JD-800's three, which have the first 108 of the 195
+# waves, or none, and then the instrument is silent but for its effects (cells/jd990/rom/README.md).
+twonk_rom(JD990_ROM_OK jd990 cells/jd990/rom/jd990_v105.bin 9e74c6e8b22b26e4427830487ca5074bdd2bd352)
+if(JD990_ROM_OK)
+    set(JD ${CMAKE_SOURCE_DIR}/cells/jd990)
+    # upstream's code: as it came, C++20, and on the brain with its compiler for the two effects chips' programs
+    # (asmjit); elsewhere they are interpreted
+    file(GLOB_RECURSE JD_SOURCES CONFIGURE_DEPENDS ${JD}/upstream/*.cpp)
+    list(FILTER JD_SOURCES EXCLUDE REGEX "jit_x64_")
+    if(NOT CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64")
+        list(FILTER JD_SOURCES EXCLUDE REGEX "/asmjit/")
+    endif()
+    add_library(jd990_engine STATIC ${JD_SOURCES})
+    set_target_properties(jd990_engine PROPERTIES CXX_STANDARD 20)
+    target_include_directories(jd990_engine SYSTEM PUBLIC ${JD}/upstream ${JD}/upstream/ronaldo ${JD}/upstream/framework ${JD}/upstream/cpu
+                               ${JD}/upstream/cpu/dsp56300/source ${JD}/upstream/cpu/dsp56300/source/asmjit/src)
+    target_compile_options(jd990_engine PRIVATE -O3 -w)
+    if(CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64")
+        target_compile_definitions(jd990_engine PUBLIC ASMJIT_STATIC ASMJIT_NO_X86)
+    else()
+        target_compile_definitions(jd990_engine PUBLIC CHIPS_FORCE_NO_JIT=1)
+    endif()
+    target_link_libraries(jd990_engine PUBLIC Threads::Threads)
+    twonk_cell(jd990 SOURCES cells/jd990/main.cpp cells/jd990/Rom.S
+               LUA cells/jd990/panel.lua LUA_LIB cells/runtime/neon.lua LUA_DATA cells/jd990/programs.lua PRESETS cells/jd990/presets.txt)
+    set_target_properties(jd990 PROPERTIES CXX_STANDARD 20)
+    target_link_libraries(jd990 PRIVATE jd990_engine)
+    set_source_files_properties(cells/jd990/main.cpp PROPERTIES COMPILE_OPTIONS "-O3")
+    set(JD_ROMS JD990_FIRMWARE="${JD}/rom/jd990_v105.bin")
+    set(JD_WAVES)
+    foreach(set "990;jd990_wa.bin;f11ddecc8638b7c384170b79c58c035b;jd990_wb.bin;15f7111543fa9e5686a1e5cbd329d63e;jd990_wc.bin;68aba5ad943a52b00dcb1d3491a3bc0b"
+                "800;roland_jd800_waverom1.bin;b32877ac0fd4f900891b96481e423c8c;roland_jd800_waverom2.bin;735ee0c95e9f32c86e8ac2e0efe1336e;roland_jd800_waverom3.bin;a8ef41761da9ed100c436ea516ae947c")
+        list(POP_FRONT set which a ha b hb c hc)
+        set(good ON)
+        foreach(one "${a};${ha}" "${b};${hb}" "${c};${hc}")
+            list(POP_FRONT one file sum)
+            set(found missing)
+            if(EXISTS ${JD}/rom/${file})
+                file(MD5 ${JD}/rom/${file} found)
+                if(NOT found STREQUAL sum)
+                    message(WARNING "cells/jd990/rom/${file} is not the ROM jd990 can use (MD5 ${found}, not ${sum}; brain/cells/jd990/rom/README.md)")
+                endif()
+            endif()
+            if(NOT found STREQUAL sum)
+                set(good OFF)
+            endif()
+        endforeach()
+        if(good AND NOT JD_WAVES)
+            set(JD_WAVES ${which})
+            list(APPEND JD_ROMS JD990_WAVES_A="${JD}/rom/${a}" JD990_WAVES_B="${JD}/rom/${b}" JD990_WAVES_C="${JD}/rom/${c}")
+        endif()
+    endforeach()
+    if(JD_WAVES)
+        message(STATUS "jd990: with the waves of the JD-${JD_WAVES}'s ROMs")
+    else()
+        message(WARNING "jd990 has no waves and will be silent: they are in more ROMs (brain/cells/jd990/rom/README.md)")
+    endif()
+    set_source_files_properties(cells/jd990/Rom.S PROPERTIES COMPILE_DEFINITIONS "${JD_ROMS}" OBJECT_DEPENDS "${CELL_ROMS}")
+endif()
+
 # OPENRIG: the three distortion pedals of Siryu6/openrig-fx, ported from its Rust. GPL-3.0-or-later,
 # so as with GEONKICK nothing of it goes near the twonk target (cells/openrig/README.md).
 twonk_cell(openrig SOURCES cells/openrig/main.cpp cells/openrig/Pedals.cpp cells/openrig/Dsp.cpp LUA cells/openrig/panel.lua)

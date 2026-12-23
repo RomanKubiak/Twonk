@@ -1,0 +1,620 @@
+# JD-990's presets: its 192 factory programs by name (each is only its number: the values are in the
+# firmware), then Twonk's own. "preset NAME", then "id value"; a value not named is as the program has it.
+preset I01 Deep SEAmphony
+program 0
+preset I02 Fourdimensional
+program 1
+preset I03 Ac.Piano 1
+program 2
+preset I04 Nasty Man Bass
+program 3
+preset I05 DistSynChorus
+program 4
+preset I06 Hybrid Strings
+program 5
+preset I07 Slow Sync Lead
+program 6
+preset I08 Fantasia 990
+program 7
+preset I09 Vectoring 1
+program 8
+preset I10 Genesises
+program 9
+preset I11 Digital Rhodes
+program 10
+preset I12 Analog Brass 1
+program 11
+preset I13 Throaty Clav
+program 12
+preset I14 Belstring
+program 13
+preset I15 Delicate Lead
+program 14
+preset I16 Hearts of Space
+program 15
+preset I17 Swimotion
+program 16
+preset I18 Phlangy Vox Pad
+program 17
+preset I19 Midi Stack
+program 18
+preset I20 Mr.990 Brass!
+program 19
+preset I21 FX Strat <add C>
+program 20
+preset I22 Beauty Stack
+program 21
+preset I23 Voice Pipe Solo
+program 22
+preset I24 Clear Bells
+program 23
+preset I25 TechnoLFO
+program 24
+preset I26 Dawn Sweep
+program 25
+preset I27 Pizza Hutt
+program 26
+preset I28 Orch Stab 990
+program 27
+preset I29 Funky Chicken
+program 28
+preset I30 Look into Abyss
+program 29
+preset I31 Lyric Pipe Solo
+program 30
+preset I32 Psycho <::>
+program 31
+preset I33 Vectoring 2
+program 32
+preset I34 Golden Sands
+program 33
+preset I35 MIDIed Grand
+program 34
+preset I36 Tenor Break
+program 35
+preset I37 Ming Dynasty
+program 36
+preset I38 JD's Sentiment
+program 37
+preset I39 World -<:>- Lead
+program 38
+preset I40 Deduk
+program 39
+preset I41 Flourish
+program 40
+preset I42 Vectoring 3
+program 41
+preset I43 Crystal Rhodes 1
+program 42
+preset I44 Mo Funk Bass
+program 43
+preset I45 Wailing Guitar
+program 44
+preset I46 Ghosts
+program 45
+preset I47 Digirez Lead
+program 46
+preset I48 Radio
+program 47
+preset I49 Lover Dance
+program 48
+preset I50 Thor!!!
+program 49
+preset I51 Space Harp
+program 50
+preset I52 SyncStringsBass
+program 51
+preset I53 Gamelan 990
+program 52
+preset I54 Velo Syn Strings
+program 53
+preset I55 Fusionic
+program 54
+preset I56 CrazyHorse
+program 55
+preset I57 Ring Boom
+program 56
+preset I58 The RiverII.:.:.
+program 57
+preset I59 Piano & Voice
+program 58
+preset I60 Big Apple Bass
+program 59
+preset I61 Book Mark
+program 60
+preset I62 Bell-Ringer 990
+program 61
+preset I63 Analog 5th Lead
+program 62
+preset I64 Mellowtron Str
+program 63
+preset A01 Killer Pad
+program 64
+preset A02 Pulse Pad
+program 65
+preset A03 Lovely Vox Pad
+program 66
+preset A04 Tempest
+program 67
+preset A05 Deep Breath Pad
+program 68
+preset A06 Pure Glass
+program 69
+preset A07 Cherish
+program 70
+preset A08 GlassVoices
+program 71
+preset A09 Ac.Piano 2
+program 72
+preset A10 Ac.Piano Hybrid
+program 73
+preset A11 Crystal Rhodes 2
+program 74
+preset A12 E.Piano 1
+program 75
+preset A13 E.Piano 2
+program 76
+preset A14 Agogo Rhodes
+program 77
+preset A15 Seq E.Piano
+program 78
+preset A16 Whispery Piano
+program 79
+preset A17 Pipe Organ
+program 80
+preset A18 Choir Organ
+program 81
+preset A19 CLS 222 <Mod> 1
+program 82
+preset A20 Ring Organ
+program 83
+preset A21 CLS 222 <Mod> 2
+program 84
+preset A22 Jazz Organ
+program 85
+preset A23 Dist.Organ
+program 86
+preset A24 French New Organ
+program 87
+preset A25 Authentic Harp
+program 88
+preset A26 Harmo Harpo
+program 89
+preset A27 Authentic Clav
+program 90
+preset A28 Digital Clav
+program 91
+preset A29 Nylon Guitar
+program 92
+preset A30 6 String Guitar
+program 93
+preset A31 Electric Guitar
+program 94
+preset A32 Velo Harmonics
+program 95
+preset A33 12 String Guitar
+program 96
+preset A34 Clang Guitar
+program 97
+preset A35 Stratomaster PJ
+program 98
+preset A36 That's Funky
+program 99
+preset A37 ChinaGuitar
+program 100
+preset A38 Reso Strat
+program 101
+preset A39 Big Country
+program 102
+preset A40 Velo-Crunch
+program 103
+preset A41 Fretless Bass
+program 104
+preset A42 Woody Bass
+program 105
+preset A43 Velo-Switch Bass
+program 106
+preset A44 Slap Bass
+program 107
+preset A45 Pick Bass
+program 108
+preset A46 Fingered Bass
+program 109
+preset A47 Flubber Bass
+program 110
+preset A48 House Bass
+program 111
+preset A49 Rubber Bass
+program 112
+preset A50 Big Stick Bass
+program 113
+preset A51 Wiry Sync Bass
+program 114
+preset A52 A Funk Bass 1
+program 115
+preset A53 A Funk Bass 2
+program 116
+preset A54 Techno Bass
+program 117
+preset A55 Structure Bass
+program 118
+preset A56 Mega Mono Bass
+program 119
+preset A57 Warm Vibe
+program 120
+preset A58 Marimba
+program 121
+preset A59 Night Kalimba
+program 122
+preset A60 Perc Stab
+program 123
+preset A61 Harlequin 990
+program 124
+preset A62 Cow Vibes
+program 125
+preset A63 Ethnic
+program 126
+preset A64 AfricaMetals
+program 127
+preset B01 JD-T.Chimes
+program 128
+preset B02 Wave Bells
+program 129
+preset B03 Tria Bells
+program 130
+preset B04 Lite Delay
+program 131
+preset B05 Like Dee
+program 132
+preset B06 Reincarnate
+program 133
+preset B07 Fantasy Bell
+program 134
+preset B08 Ring Chimes
+program 135
+preset B09 Brass Section
+program 136
+preset B10 Brass Mix
+program 137
+preset B11 French Horn
+program 138
+preset B12 Bad Wolf Horn
+program 139
+preset B13 Wagner Chorale
+program 140
+preset B14 Analog Brass 2
+program 141
+preset B15 Brass Vel.Fall
+program 142
+preset B16 Sax Tpt Tbn
+program 143
+preset B17 Trumpet Solo
+program 144
+preset B18 Harmon Mute
+program 145
+preset B19 Trombone Solo
+program 146
+preset B20 Alto Sax
+program 147
+preset B21 Tenor Sax
+program 148
+preset B22 Intimate Flute
+program 149
+preset B23 Mellowtron Flute
+program 150
+preset B24 Panhandler
+program 151
+preset B25 Fusion Solo
+program 152
+preset B26 Tap Sequence
+program 153
+preset B27 Wavy Flutone
+program 154
+preset B28 KoreanTongPoo
+program 155
+preset B29 Lyric Flute Solo
+program 156
+preset B30 BendSaxVoice
+program 157
+preset B31 Saw Lead
+program 158
+preset B32 Bubbly Lead
+program 159
+preset B33 990 Strings
+program 160
+preset B34 Pizzicato
+program 161
+preset B35 Soaring Strings
+program 162
+preset B36 Silky Strings
+program 163
+preset B37 Carry on it
+program 164
+preset B38 B/V's Oooze
+program 165
+preset B39 Dreaming Time
+program 166
+preset B40 Waveola Vox Rize
+program 167
+preset B41 Tangerine
+program 168
+preset B42 Twinkling String
+program 169
+preset B43 Strat'O'Dreams
+program 170
+preset B44 Euro E.Piano
+program 171
+preset B45 Betazoid Harp
+program 172
+preset B46 Glory
+program 173
+preset B47 Orgatoron
+program 174
+preset B48 Oasis
+program 175
+preset B49 WinterVox
+program 176
+preset B50 From Far East
+program 177
+preset B51 Macho Swell
+program 178
+preset B52 R-Mod Brass Pad
+program 179
+preset B53 The Pad
+program 180
+preset B54 Story Pad
+program 181
+preset B55 Hybrid Poly Syn
+program 182
+preset B56 JX Sweepee
+program 183
+preset B57 Let's Dance !!
+program 184
+preset B58 GreatExpectation
+program 185
+preset B59 Letting Go
+program 186
+preset B60 Aqueous Strings
+program 187
+preset B61 CyberneticEmpire
+program 188
+preset B62 Kalahari
+program 189
+preset B63 Passing Asteroid
+program 190
+preset B64 Pink Bomb
+program 191
+# Twonk's own: the JD-990's effects for the sound that comes in, its tones silent
+preset FX CHORUS HALL
+input 1
+program 0
+layer 0
+fx.balance 40
+fxa.1 0
+fxa.2 0
+fxa.3 0
+fxa.4 0
+fxb.order 0
+fxb.1 1
+fxb.2 0
+fxb.3 1
+cho.rate 4
+cho.depth 55
+cho.level 100
+cho.delay 55
+cho.feedback 49
+rev.type 3
+rev.time 28
+rev.level 80
+rev.predelay 30
+rev.early 40
+rev.damp 12
+preset FX PING PONG
+input 1
+program 0
+layer 0
+fx.balance 35
+fxa.1 0
+fxa.2 0
+fxa.3 0
+fxa.4 0
+fxb.order 0
+fxb.1 0
+fxb.2 1
+fxb.3 0
+dly.mode 0
+dly.c.time 125
+dly.c.level 0
+dly.l.time 110
+dly.l.level 100
+dly.r.time 125
+dly.r.level 90
+dly.feedback 72
+preset FX THREE TAPS
+input 1
+program 0
+layer 0
+fx.balance 40
+fxa.1 0
+fxa.2 0
+fxa.3 0
+fxa.4 0
+fxb.order 0
+fxb.1 0
+fxb.2 1
+fxb.3 1
+dly.mode 0
+dly.c.time 118
+dly.c.level 70
+dly.l.time 105
+dly.l.level 90
+dly.r.time 111
+dly.r.level 90
+dly.feedback 66
+rev.type 1
+rev.time 9
+rev.level 45
+rev.predelay 5
+rev.early 50
+rev.damp 11
+preset FX FUZZ PHASER
+input 1
+program 0
+layer 0
+fx.balance 0
+fxa.order 0
+fxa.1 1
+fxa.2 1
+fxa.3 0
+fxa.4 0
+fxb.1 0
+fxb.2 0
+fxb.3 0
+dst.type 6
+dst.drive 70
+dst.level 45
+pha.manual 48
+pha.rate 5
+pha.depth 70
+pha.reso 60
+pha.mix 100
+preset FX MELLOW DRIVE
+input 1
+program 0
+layer 0
+fx.balance 15
+fxa.order 0
+fxa.1 1
+fxa.2 0
+fxa.3 1
+fxa.4 0
+fxb.order 0
+fxb.1 0
+fxb.2 0
+fxb.3 1
+dst.type 0
+dst.drive 50
+dst.level 65
+spc.1 16
+spc.2 18
+spc.3 17
+spc.4 15
+spc.5 12
+spc.6 9
+spc.width 2
+rev.type 0
+rev.time 6
+rev.level 60
+rev.predelay 3
+rev.early 50
+rev.damp 11
+preset FX DRUM ROOM
+input 1
+program 0
+layer 0
+fx.balance 30
+fxa.order 0
+fxa.1 0
+fxa.2 0
+fxa.3 0
+fxa.4 1
+enh.sens 60
+enh.mix 40
+fxb.order 0
+fxb.1 0
+fxb.2 0
+fxb.3 1
+rev.type 1
+rev.time 7
+rev.level 90
+rev.predelay 0
+rev.early 80
+rev.damp 13
+preset FX GATED DRUMS
+input 1
+program 0
+layer 0
+fx.balance 45
+fxa.1 0
+fxa.2 0
+fxa.3 0
+fxa.4 0
+fxb.order 0
+fxb.1 0
+fxb.2 0
+fxb.3 1
+rev.type 6
+rev.time 20
+rev.level 100
+rev.predelay 0
+rev.early 60
+rev.damp 14
+preset FX REVERSE
+input 1
+program 0
+layer 0
+fx.balance 55
+fxa.1 0
+fxa.2 0
+fxa.3 0
+fxa.4 0
+fxb.order 0
+fxb.1 0
+fxb.2 0
+fxb.3 1
+rev.type 7
+rev.time 30
+rev.level 100
+rev.predelay 0
+rev.early 0
+rev.damp 13
+preset FX JET FLANGE
+input 1
+program 0
+layer 0
+fx.balance 50
+fxa.1 0
+fxa.2 0
+fxa.3 0
+fxa.4 0
+fxb.order 0
+fxb.1 1
+fxb.2 0
+fxb.3 0
+cho.rate 1
+cho.depth 80
+cho.level 100
+cho.delay 14
+cho.feedback 88
+preset FX FLYING HALL
+input 1
+program 0
+layer 0
+fx.balance 50
+fxa.1 0
+fxa.2 0
+fxa.3 0
+fxa.4 0
+fxb.order 0
+fxb.1 1
+fxb.2 1
+fxb.3 1
+cho.rate 3
+cho.depth 50
+cho.level 100
+cho.delay 60
+cho.feedback 49
+dly.mode 0
+dly.c.time 130
+dly.c.level 40
+dly.l.time 115
+dly.l.level 40
+dly.r.time 123
+dly.r.level 40
+dly.feedback 70
+rev.type 8
+rev.time 60
+rev.level 90
+rev.predelay 40
+rev.early 20
+rev.damp 11

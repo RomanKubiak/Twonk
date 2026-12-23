@@ -116,6 +116,19 @@ void serve(Shared& shm, const Descriptor& d, int index, Processor& p, int priori
         in.meter[m].store(meters[m], std::memory_order_relaxed);
     }
     std::uint32_t take = in.meterTake.load(std::memory_order_acquire);
+    // meters: start again from rest when the core has taken them
+    const auto writeMeters = [&] {
+        const std::uint32_t t = in.meterTake.load(std::memory_order_acquire);
+        const bool taken = t != take;
+        take = t;
+        for (std::uint32_t m = 0; m < d.meterCount; ++m) reading[m] = rest(d.meters[m]);
+        p.readMeters(reading, static_cast<int>(d.meterCount));
+        for (std::uint32_t m = 0; m < d.meterCount; ++m) {
+            const float base = taken ? rest(d.meters[m]) : meters[m];
+            meters[m] = d.meters[m].kind == gain ? std::min(base, reading[m]) : std::max(base, reading[m]);
+            in.meter[m].store(meters[m], std::memory_order_relaxed);
+        }
+    };
     MidiEvent midi[midiSlots];
     float moved[maxParams];   // the values with the block's modulation
     bool modded = false;      // the block before was modulated
@@ -138,6 +151,7 @@ void serve(Shared& shm, const Descriptor& d, int index, Processor& p, int priori
             if (std::chrono::steady_clock::now() - lastBlock > std::chrono::milliseconds(80)) {
                 const bool more = p.idle();
                 if (p.changed()) writeTexts(in, p, d, values);
+                writeMeters();   // what they tell of that work, and levels back at rest
                 if (more) continue;
             }
             futexWait(lane.request, last, &idle);
@@ -196,16 +210,7 @@ void serve(Shared& shm, const Descriptor& d, int index, Processor& p, int priori
         if (p.changed())
             writeTexts(in, p, d, values);
 
-        // meters: start again from rest when the core has taken them
-        const std::uint32_t t = in.meterTake.load(std::memory_order_acquire);
-        const bool taken = t != take;
-        take = t;
-        p.readMeters(reading, static_cast<int>(d.meterCount));
-        for (std::uint32_t m = 0; m < d.meterCount; ++m) {
-            const float base = taken ? rest(d.meters[m]) : meters[m];
-            meters[m] = d.meters[m].kind == gain ? std::min(base, reading[m]) : std::max(base, reading[m]);
-            in.meter[m].store(meters[m], std::memory_order_relaxed);
-        }
+        writeMeters();
 
         b.doneSeq.store(r, std::memory_order_release);
         futexWake(b.doneSeq);   // a core that waits for it (synchronous)

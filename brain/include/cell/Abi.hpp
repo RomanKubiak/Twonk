@@ -67,12 +67,12 @@
 namespace cell {
 
 constexpr std::uint32_t magic = 0x4C4C4543;   ///< "CELL"
-constexpr std::uint32_t abiVersion = 13;      ///< Bumped when this layout changes.
+constexpr std::uint32_t abiVersion = 14;      ///< Bumped when this layout changes.
 
 constexpr std::size_t cacheLine = 64;   ///< Cortex-A72, A76 and A55 alike.
 
 constexpr int maxInstances = 1;   ///< One effect per process; the core starts as many processes as slots use cells.
-constexpr int maxParams = 192;
+constexpr int maxParams = 512;
 constexpr int modParams = 64;     ///< How many of them, the first, the core can modulate (Block::modMask).
 constexpr int setWords = (maxParams + 63) / 64;   ///< Words of @c paramSet.
 constexpr int maxMeters = 16;
@@ -82,7 +82,7 @@ constexpr int maxFrames = 2048;   ///< The longest block a slot carries; longer 
 constexpr int pipelineDepth = 3;  ///< Slots per lane: the one the cell may still be on, the one the core reads, the one it writes.
 constexpr int maxOptions = 8;
 constexpr int midiSlots = 256;    ///< A power of two.
-constexpr int textSize = 16;
+constexpr int textSize = 24;
 constexpr int nameSize = 32;
 constexpr int maxRawMidi = 4;       ///< Raw MIDI devices a cell may ask for, each way.
 constexpr int rawBytes = 4096;      ///< A raw port's ring, in bytes; a power of two.

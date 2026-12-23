@@ -292,6 +292,114 @@ local function path(points, colour, thick, glow, base, shade)
   draw.path(to, { colour = colour, thick = max(1, (thick or 2) * s), glow = (glow or 0) * s, base = base and oy + base * s or nil, shade = shade })
 end
 
+-- where a value stands, as a whole number
+local function at(id) return floor(param.at(id) + 0.5) end
+
+-- a dark screen with its grid
+local function screen(x, y, w, h, c)
+  rect(x, y, w, h, { colour = "#05050f", fill = true })
+  for i = 1, 7 do line(x + w * i / 8, y, x + w * i / 8, y + h, tint(c, 0.10), 1) end
+  for i = 1, 3 do line(x, y + h * i / 4, x + w, y + h * i / 4, tint(c, 0.10), 1) end
+  rect(x, y, w, h, { colour = tint(c, 0.55), thick = 2 })
+end
+
+-- a value picked along a strip: its text large, minus and plus at the ends
+local function strip(id, x, y, w, h, c, list)
+  local v, n = at(id), list and #list or infoOf(id).max + 1
+  local index = v
+  if list then index = 0 for i, t in ipairs(list) do if t >= v then index = i - 1 break end if i == #list then index = i - 1 end end end
+  local function to(i) i = max(0, min(n - 1, floor(i + 0.5))) param.set(id, list and list[i + 1] or i) end
+  if tap(x, y, 40, h) then touched = id to(index - 1)
+  elseif tap(x + w - 40, y, 40, h) then touched = id to(index + 1)
+  elseif seize(id, x + 40, y, w - 80, h) and grab then grab.value = index end
+  if held(id) then local dx = dragged() if dx then to(grab.value + dx / (w - 80) * min(n, 60)) end end
+  local own = changed(id)
+  rect(x, y, w, h, { colour = tint("#0c0a22", 0.85), fill = true })
+  rect(x + 40, y + h - 5, (w - 80) * index / max(1, n - 1), 5, { colour = tint(c, own and 1 or 0.5), fill = true })
+  rect(x, y, w, h, { colour = tint(c, own and 1 or 0.45), thick = 1.5 })
+  write("-", x, y + h / 2, 40, 3, c, 0) write("+", x + w - 40, y + h / 2, 40, 3, c, 0)
+  write(param.text(id), x + 42, y + h / 2 - 1, w - 84, 2.5, own and white or tint(white, 0.75), 0)
+end
+
+local function button(name, x, y, w, h, c) box(x, y, w, h, c, false) write(name, x, y + h / 2, w, 4, c, 0) return tap(x, y, w, h) end
+
+-- an envelope, drawn and dragged. `steps` in their order: { time = id, level = id }, either may be missing (no
+-- time: where it begins; no level: down to nothing); the key is let go after step `hold`. A handle goes sideways
+-- for its time and up and down for its level; two quick taps give both back to the program. `ghosts`: other
+-- envelopes' steps with their colours, thin behind it; `middle`: its levels go both ways from there; `words`: the
+-- times are written under it
+local function envelope(steps, hold, x, y, w, h, c, o)
+  o = o or {}
+  local n = 0
+  for _, p in ipairs(steps) do if p.time then n = n + 1 end end
+  local gap, foot = w * 0.09, y + h - (o.words and 34 or 14)
+  local each, tall = (w - 32 - gap) / n, foot - y - 16
+  local function points(list)
+    local at, to, line = x + 16, {}, {}
+    for i, p in ipairs(list) do
+      if p.time then
+        if #line == 0 then line[1], line[2] = at, foot end
+        at = at + 3 + shareOf(p.time) * (each - 3)
+      end
+      local up = foot - (p.level and shareOf(p.level) or 0) * tall
+      to[i] = { at, up }
+      line[#line + 1], line[#line + 2] = at, up
+      if i == hold then at = at + gap line[#line + 1], line[#line + 2] = at, up end
+    end
+    return to, line
+  end
+  screen(x, y, w, h, c)
+  if o.middle then line(x, foot - tall / 2, x + w, foot - tall / 2, tint(c, 0.4), 1) end
+  for _, g in ipairs(o.ghosts or {}) do
+    local _, l = points(g[1])
+    path(l, tint(g[2], 0.45), 1.5)
+  end
+  local to, l = points(steps)
+  local off = to[hold][1] + gap
+  for k = 0, 9 do rect(off - 1, y + 8 + k * (foot - y - 8) / 10, 2, (foot - y - 8) / 20, { colour = tint(white, 0.35), fill = true }) end
+  if h > 120 then write("KEY OFF", off - 40, y + 12, 80, 2, tint(white, 0.45), 0) end
+  path(l, c, 3, 7, o.middle and foot - tall / 2 or foot, tint(c, 0.16))
+  if tap(x, y, w, h) then
+    local near, best = nil, 120
+    for i, p in ipairs(to) do
+      local d = abs((px - ox) / s - p[1]) + 0.4 * abs((py - oy) / s - p[2])
+      if d < best and (steps[i].time or steps[i].level) then near, best = i, d end
+    end
+    if near then
+      local p = steps[near]
+      local id = "env:" .. (p.time or p.level)
+      touched = p.level or p.time
+      if last.id == id and frame - last.at < 25 then
+        if p.time then letGo(p.time) end
+        if p.level then letGo(p.level) end
+        last.at = -100
+      else
+        grab = { id = id, x = px, y = py, value = 0, moved = false, time = p.time and shareOf(p.time), level = p.level and shareOf(p.level) }
+        last.id, last.at = id, frame
+      end
+    end
+  end
+  for i, p in ipairs(steps) do
+    local mine = held("env:" .. (p.time or p.level))
+    if mine then
+      local dx, dy = dragged()
+      if dx then
+        if p.time then place(p.time, grab.time + dx / (each - 3)) end
+        if p.level then place(p.level, grab.level - dy / tall) end
+        touched = p.level and (abs(dy) >= abs(dx) or not p.time) and p.level or p.time
+      end
+    end
+    local hx, hy, own = to[i][1], to[i][2], p.time and changed(p.time) or p.level and changed(p.level)
+    rect(hx - 9, hy - 9, 18, 18, { colour = tint(own and c or "#dcd6ff", mine and 1 or 0.85), fill = true, glow = (mine or own) and 10 or 0 })
+    rect(hx - 9, hy - 9, 18, 18, { colour = night, thick = 2 })
+    if mine then
+      local words = (p.time and param.text(p.time) or "") .. (p.time and p.level and " / " or "") .. (p.level and param.text(p.level) or "")
+      write(words, max(x + 4, min(x + w - 124, hx - 60)), max(y + 14, hy - 26), 120, 3, white, 0, 6)
+    end
+    if o.words and p.time then write("T" .. param.text(p.time), x + 16 + (i - (steps[1].time and 1 or 2)) * (w - 32) / n, foot + 20, (w - 32) / n, 2, tint(c, 0.9), 0) end
+  end
+end
+
 -- the night, the sun's grid at the foot, and streaks that burn with `heat`
 local function sky(w, h, heat, colours)
   draw.rect(0, 0, w, h, { colour = night, fill = true })

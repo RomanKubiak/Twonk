@@ -3,6 +3,10 @@
 #include "CellUi.hpp"
 #include "Cell.hpp"
 #include "../cells/quadraverb/Describe.hpp"
+#include "../cells/jd990/Describe.hpp"
+
+#include <sys/wait.h>
+#include <unistd.h>
 
 #include <cmath>
 #include <cstdio>
@@ -646,6 +650,7 @@ int main(int, char** argv)
         struct Panel {
             const char* program;
             std::function<void(cell::Descriptor&)> describe;
+            const char* page = nullptr;   ///< The page the JD-990's panel is held on.
         };
         const Panel fixed[] = {
             {"./resonator_test",
@@ -746,10 +751,37 @@ int main(int, char** argv)
                                       d.params[quad::lateFirst + quad::lConfig].def = static_cast<float>(c);
                                   }});
         }
-        for (const Panel& panel : panels) {
+        // the JD-990 on each of its pages, likewise
+        if (std::ifstream("./jd990_test"))
+            for (const char* page : {"wave", "pitch", "filter", "amp", "envelopes", "lfo", "control", "keys", "patch", "fx a", "fx b", "play"})
+                panels.push_back({"./jd990_test", jd::describe, page});
+        // four processes share them out: tapped all over, they are the slow part
+        const int before = failures;
+        std::fflush(stdout);
+        constexpr std::size_t sharers = 4;
+        std::vector<pid_t> children;
+        for (std::size_t sharer = 0; sharer < sharers; ++sharer) {
+        const pid_t child = fork();
+        CHECK(child >= 0);
+        if (child != 0) {
+            if (child > 0) children.push_back(child);
+            continue;
+        }
+        for (std::size_t which = sharer; which < panels.size(); which += sharers) {
+            const Panel& panel = panels[which];
             cellui::Sections s;
             CHECK(cellui::readSections(panel.program, s, error));
             CHECK(s.json.empty() && s.lua.find("function onDraw") != std::string::npos);
+            if (panel.page) {   // that page from the start, and its tabs held, so that every page is tapped all over
+                const auto swap = [&](const std::string& from, const std::string& to) {
+                    const std::size_t at = s.lua.find(from);
+                    CHECK(at != std::string::npos);
+                    if (at != std::string::npos) s.lua.replace(at, from.size(), to);
+                };
+                swap("\"a\", \"envelopes\"", "\"a\", \"" + std::string(panel.page) + "\"");
+                swap("each - 6, 42) then open = t end", "each - 6, 42) then end");
+                swap("open:sub(1, 2) == \"fx\" then open = \"envelopes\" end", "open:sub(1, 2) == \"fx\" then end");
+            }
             cell::Descriptor d{};
             std::snprintf(d.name, sizeof d.name, "%s", panel.program + 2);
             d.instances = 1;
@@ -784,6 +816,13 @@ int main(int, char** argv)
             }
             if (!ui.error().empty()) std::printf("  %s: %s\n", d.name, ui.error().c_str());
             CHECK(ui.error().empty() && inRange() && host.sets > 20);
+        }
+        std::fflush(stdout);
+        _exit(failures == before ? 0 : 1);
+        }
+        for (const pid_t child : children) {
+            int status = 0;
+            CHECK(waitpid(child, &status, 0) == child && WIFEXITED(status) && WEXITSTATUS(status) == 0);
         }
     }
 
