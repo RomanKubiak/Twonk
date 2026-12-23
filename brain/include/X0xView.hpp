@@ -2,6 +2,7 @@
 
 #include "DrumSynthView.hpp"
 #include "DrumTabs.hpp"
+#include "MachineTrackView.hpp"
 #include "MidiTrackView.hpp"
 #include "SamplerView.hpp"
 #include "SequencerView.hpp"
@@ -22,6 +23,8 @@
 ///   track of its own, so kits play side by side (an acoustic kit and a TR-909, say). An EMPTY
 ///   tab starts with no tracks, for a custom set: ADD TRACK adds a sampler track there, and its
 ///   picker chooses any sound of any pack.
+/// - A **drum machine** (DrumMachines.hpp) is a tab too, there once: a track for each of its sounds,
+///   its own panel over them, its outputs' strips in a mixer group.
 /// - **SAVE AS PACK** stores a tab's sounds as a new pack of the user's, listed with the others
 ///   from then on. **REMOVE TAB** removes a tab with its tracks.
 class X0xView : public SequencerView {
@@ -56,6 +59,10 @@ public:
     /// @brief The same for a sampler track and its sound picker (SamplerView::setAudition).
     void setSampleAudition(std::function<void(int track)> play) { sampler.setAudition(std::move(play)); }
     /// @brief A track's level, for the drum panels' meters (DrumSynthView::setLevels).
+    /// @brief The same for a drum machine's track.
+    void setMachineAudition(std::function<void(int track)> play) { machine.setAudition(std::move(play)); }
+    /// @brief What draws the panel of the cell with prefix @p prefix ("tr707") in a rectangle.
+    void setMachinePanel(std::function<void(const std::string& prefix, ImVec2 pos, ImVec2 size)> draw) { machinePanel = std::move(draw); }
     void setLevels(DrumSynthView::Levels read) { drums.setLevels(std::move(read)); }
     /// @brief Set what SAVE AS PACK calls (the App: it knows where the user's packs go).
     void setSavePack(SavePack save) { savePack = std::move(save); }
@@ -67,6 +74,8 @@ public:
     ///        first free one, named after the kit), folded behind its strip. @return the number
     ///        of sounds laid out.
     int addKitTab(int machine);
+    /// @brief Make the tab of drum machine @p which (drm::Id), or show it when it is there.
+    void addMachineTab(int which);
     /// @brief Make an empty (custom) tab and show it.
     void addEmptyTab();
     /// @brief Remove tab @p tab and its tracks.
@@ -108,6 +117,8 @@ private:
     void setTrackSound(int track, int machine, int sound);
     /// @brief Sampler tracks not in use.
     int freeSamplers() const;
+    /// @brief The drum machine the current tab is, -1: none.
+    int currentMachine() const;
     void drawTabBar(ImVec2 pos, ImVec2 size);   ///< @brief MAIN, the tabs, + TAB and the tab's actions.
     void drawAddTab(ImVec2 pos, ImVec2 size);   ///< @brief The "which pack?" chooser over the view.
     void drawRemoveTab(ImVec2 pos, ImVec2 size);   ///< @brief The "remove this tab?" question.
@@ -118,12 +129,15 @@ private:
     mutable SamplerView sampler;
     mutable DrumSynthView drums;
     mutable MidiTrackView midi;
+    mutable MachineTrackView machine;
+    std::function<void(const std::string&, ImVec2, ImVec2)> machinePanel;   ///< See @ref setMachinePanel.
+    bool panelShown = false;               ///< On a small screen, the machine's panel in place of its tracks.
     SequencerView* pickerHost = nullptr;   ///< The kind whose panel opened the picker.
     SamplePacks& packs;                    ///< The packs a tab is made from (not owned).
     DrumTabs& tabs;                        ///< The tabs (not owned; kept in the session).
     SavePack savePack;                     ///< See @ref setSavePack.
     std::string* groupNames = nullptr;     ///< See @ref setGroupNames.
-    /// @brief Put @p tracks in the first mixer group no track is in, named @p name and folded;
+    /// @brief Put the mixer's @p tracks in the first mixer group no track is in, named @p name and folded;
     ///        left as they are when all the groups are taken.
     void groupKit(const std::vector<int>& tracks, const std::string& name);
     bool addTabAsk = false;                ///< The pack of a new tab is being asked for.

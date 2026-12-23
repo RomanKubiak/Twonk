@@ -209,6 +209,7 @@ const float* ChannelMixer::sidechain(int track)
 std::string ChannelMixer::trackName(int track)
 {
     if (const synths::Id s = synthOf(track); s.kind >= 0) return synths::name(s.kind, s.index);
+    if (const int m = machineOf(track); m >= 0) return std::string(drm::list[m].tag) + " " + drm::list[m].outs[track - machineTrack(m, 0)].name;
     const std::string owner = mixerTrackOwner(track);
     const std::size_t dot = owner.find('.');
     const std::string kind = owner.substr(0, dot), n = dot == std::string::npos ? "" : owner.substr(dot + 1);

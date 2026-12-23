@@ -29,6 +29,12 @@ TESTS += test_jd990
 else
 $(warning test_jd990 is left out: it needs brain/cells/jd990/rom/jd990_v105.bin, see brain/cells/ROMS.md)
 endif
+T7_ROMS = $(wildcard $(patsubst %,../cells/tr707/rom/tr707_%.bin,ic34 ic35 ic19 ic22))
+ifeq ($(words $(T7_ROMS)),4)
+TESTS += test_tr707
+else
+$(warning test_tr707 is left out: it needs the four sample ROMs in brain/cells/tr707/rom, see brain/cells/ROMS.md)
+endif
 
 # As many at once as there are cores and free gigabytes: a compiler with the sanitizers takes up to one.
 ifndef JOBS
@@ -342,6 +348,17 @@ quadraverb_test: $(QV_DEPS) $(QV)/panel.lua $(QV)/programs.lua $(QV)/presets.txt
 	$(PROGRAM) $(CXXFLAGS) -I../include $(QV_FLAGS) -o $@ $(QV)/main.cpp $(QV_SRC) ../cells/runtime/Cell.cpp sections_qv.o rom_qv.o -lpthread
 test_quadraverb: test_quadraverb.cpp ../src/CellHost.cpp ../include/CellHost.hpp quadraverb_test
 	$(PROGRAM) $(CXXFLAGS) $(INC) $(QV_FLAGS) -o $@ test_quadraverb.cpp $(QV_SRC) ../src/CellHost.cpp ../cells/runtime/Cell.cpp rom_qv.o -lpthread
+# lemus's TR-707, its sound board alone
+T7 = ../cells/tr707
+T7_SRC = $(wildcard $(T7)/upstream/tr707/core/*.cpp)
+T7_FLAGS = -std=c++20 -O2 -I../cells/runtime -I$(T7) -I$(T7)/upstream -I$(T7)/upstream/tr707/core
+T7_DEPS = $(T7)/main.cpp $(T7)/Describe.hpp $(T7)/Rom.S $(T7_SRC) $(wildcard $(T7)/upstream/tr707/core/*.h) $(T7_ROMS) $(CELL_DEPS)
+tr707_test: $(T7_DEPS) $(T7)/panel.lua ../cells/runtime/neon.lua
+	$(CC) -c -o rom_t7.o -Wa,-I$(abspath $(T7)/rom) $(T7)/Rom.S
+	$(CC) -c -o sections_t7.o -DCELL_UI_LUA='"$(abspath $(T7)/panel.lua)"' -DCELL_UI_LUA_LIB='"$(abspath ../cells/runtime/neon.lua)"' ../cells/runtime/Sections.S
+	$(PROGRAM) $(CXXFLAGS) -w -I../include $(T7_FLAGS) -o $@ $(T7)/main.cpp $(T7_SRC) ../cells/runtime/Cell.cpp rom_t7.o sections_t7.o -lpthread
+test_tr707: test_tr707.cpp ../src/CellHost.cpp ../include/CellHost.hpp tr707_test
+	$(PROGRAM) $(CXXFLAGS) -w $(INC) $(T7_FLAGS) -o $@ test_tr707.cpp $(T7_SRC) ../src/CellHost.cpp ../cells/runtime/Cell.cpp rom_t7.o sections_t7.o -lpthread
 # gearmulator's JD-990, likewise; its effects chips interpreted, and the waves of whichever ROMs are here
 JD = ../cells/jd990
 JD_SRC = $(shell find $(JD)/upstream -name '*.cpp' -not -path '*/asmjit/*' -not -name 'jit_x64_*')
@@ -503,6 +520,7 @@ clean:
 	rm -rf cells synthcells seqcells obj jd_obj
 	rm -f stardust_rack_test sections_rack_*.o
 	rm -f test_jd990 jd990_test jd990.a sections_jd.o rom_jd.o
+	rm -f test_tr707 tr707_test sections_t7.o rom_t7.o
 	rm -f test_quadraverb quadraverb_test sections_qv.o rom_qv.o
 	rm -f test_lemus comp3630_test bbe362_test sections_a3.o sections_be.o
 	rm -f test_synth_cell test_drop drop_test test_grains grains_test test_tresonator tresonator_test sections_tr.o test_glitch glitch_test sections_gl.o test_openrig openrig_test sections_or.o test_sher sher_test sections_sh.o sher_dsp.o test_tuner tuner_test sections_tu.o

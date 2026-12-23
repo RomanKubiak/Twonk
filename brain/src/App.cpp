@@ -1,5 +1,7 @@
 #include "App.hpp"
 
+#include "CellPanelView.hpp"
+
 #include "NoteRecorder.hpp"
 
 #include "ModEngine.hpp"
@@ -397,6 +399,15 @@ bool App::init()
         return r.peak;
     };
     x0xView.setLevels(levels);
+    x0xView.setMachineAudition([this](int track) {
+        Track::Step data;
+        data.on = true;
+        triggerMachine(track, data, 0.0, 1, 0);
+    });
+    x0xView.setMachinePanel([this](const std::string& prefix, ImVec2 pos, ImVec2 size) {
+        CellRack::Panel panel = cellRack.panel(prefix);
+        cellpanel::draw(panel, pos, size);
+    });
     stripDrums.setLevels(levels);
     {
         // the machines' ROMs: roms/ next to the binary (deployed), or the repo's food/roms
@@ -479,6 +490,7 @@ bool App::init()
     activeTracks.clear();
     for (int track = 0; track < static_cast<int>(sequencer.tracks().size()); ++track)
         activeTracks.push_back(sequencer.isActive(track));
+    followMachines();
     appliedLayout = sequencer.layoutVersion();  // the start layout; the engine loads its instruments itself
 
     // Optional OSC link to the ODROID-C2 visualizer. Set TWONK_OSC_TARGET=host:port (the C2's
@@ -1246,7 +1258,9 @@ void App::triggerSteps()
             const double at = line.frameAt(static_cast<double>(boundary) + static_cast<double>(offset) * ticksPerStep);
             const std::uint64_t frame = at <= 0.0 ? 0 : static_cast<std::uint64_t>(std::llround(at));
             // through an effect on the desk it comes back late: played as much ahead, it is heard in time
-            const std::uint64_t ahead = externals.earlyFrames(static_cast<int>(i));
+            const bool ofMachine = Sequencer::kindOf(track) == Sequencer::Kind::machine;
+            if (ofMachine && !machineTrackHeard(track)) continue;
+            const std::uint64_t ahead = externals.earlyFrames(ofMachine ? machineStrip(track) : track);
             const std::uint64_t played = frame > ahead ? frame - ahead : 0;
             // a ratcheted step splits its length into equal sub-hits, each on its own sample
             const double stepSeconds = static_cast<double>(ticksPerStep) / Clock::ppqn * 60.0 / std::max(1.0, line.bpm);
@@ -1255,6 +1269,10 @@ void App::triggerSteps()
 
             float level = data.level;
             triggerMidi(track, data, stepSeconds, hits, secondsUntilHeard(at));   // its MIDI OUT, when it has one
+            if (ofMachine) {
+                pendingHits.push_back({frame, track, triggerMachine(track, data, stepFrames, hits, played)});
+                continue;
+            }
             if (Sequencer::kindOf(track) == Sequencer::Kind::midi) {
                 pendingHits.push_back({frame, track, level});
                 continue;
@@ -1323,6 +1341,35 @@ void App::schedule303Midi(std::int64_t n, const TransportLine::Snapshot& line)
     }
 }
 
+int App::machineStrip(int track) const
+{
+    const int slot = Sequencer::slotOf(track);
+    const drm::Sound* sound = drm::soundOf(slot);
+    return sound ? ChannelMixer::machineTrack(drm::machineOfTrack(slot), sound->out) : 0;
+}
+
+bool App::machineTrackHeard(int track)
+{
+    // its sounds share strips, so a solo among them is one of steps
+    if (params.at(trackParamIndex(track, pSolo)).boolValue()) return true;
+    const int machine = drm::machineOfTrack(Sequencer::slotOf(track));
+    for (int t : sequencer.lane(Sequencer::Kind::machine))
+        if (drm::machineOfTrack(Sequencer::slotOf(t)) == machine && params.at(trackParamIndex(t, pSolo)).boolValue()) return false;
+    return true;
+}
+
+float App::triggerMachine(int track, const Track::Step& data, double stepFrames, int hits, std::uint64_t frame)
+{
+    const int slot = Sequencer::slotOf(track);
+    const drm::Sound* sound = drm::soundOf(slot);
+    if (!sound) return 0.0f;
+    const float level = static_cast<float>(params.at(trackParamIndex(track, pMachineVelocity)).intValue()) / 127.0f * data.level;
+    const int velocity = std::clamp(static_cast<int>(std::lround(level * 127.0f)), 1, 127);
+    for (int h = 0; h < hits; ++h)
+        cellRack.machineNote(drm::machineOfTrack(slot), sound->note, velocity, frame + static_cast<std::uint64_t>(std::llround(stepFrames * h / hits)));
+    return level;
+}
+
 float App::triggerSample(int track, const Track::Step& data, double stepFrames, int hits, std::uint64_t frame)
 {
     auto offset = [&](float base, float delta) { return std::clamp(base + delta, 0.0f, 1.0f); };
@@ -1382,7 +1429,8 @@ void App::triggerMidi(int track, const Track::Step& data, double stepSeconds, in
     }
     // the step's level scales the velocity: a MIDI track's own, a sampler track's, else 100
     const int base = midiTrack ? P(pMidiVelocity).intValue()
-                     : Sequencer::kindOf(track) == Sequencer::Kind::sampler ? params.at(trackParamIndex(track, pVelocity)).intValue() : 100;
+                     : Sequencer::kindOf(track) == Sequencer::Kind::sampler ? params.at(trackParamIndex(track, pVelocity)).intValue()
+                     : Sequencer::kindOf(track) == Sequencer::Kind::machine ? params.at(trackParamIndex(track, pMachineVelocity)).intValue() : 100;
     const int velocity = std::clamp(static_cast<int>(std::lround(static_cast<float>(base) * data.level)), 1, 127);
     const int key = P(pMidiNote).intValue() + data.pitch;
     // the gate is a share of the (sub-)step; the step's DECAY lengthens or shortens it
@@ -1607,8 +1655,13 @@ void App::registerParameters()
             params.add(p + ".midi.dest", "MIDI Out", ParamKind::option, 0, static_cast<float>(MidiHub::allDestinations - 1), 1,
                        kind == Sequencer::Kind::midi ? static_cast<float>(MidiHub::extA) : 0.0f, ParamRole::none, i, destinations);
             params.add(p + ".midi.channel", "MIDI Ch", ParamKind::integer, 1, 16, 1, 1, ParamRole::none, i);
-            const float key = kind == Sequencer::Kind::midi ? 60.0f : static_cast<float>(36 + Sequencer::slotOf(i) % 16);
+            const drm::Sound* const ofMachine = kind == Sequencer::Kind::machine ? drm::soundOf(Sequencer::slotOf(i)) : nullptr;
+            const float key = ofMachine ? static_cast<float>(ofMachine->note) : kind == Sequencer::Kind::midi ? 60.0f : static_cast<float>(36 + Sequencer::slotOf(i) % 16);
             params.add(p + ".midi.note", "MIDI Note", ParamKind::integer, 0, 127, 1, key, ParamRole::none, i);
+            if (kind == Sequencer::Kind::machine) {
+                params.add(p + ".velocity", "Velocity", ParamKind::integer, 1, 127, 1, 100, ParamRole::none, i);
+                continue;
+            }
             if (kind == Sequencer::Kind::midi) {
                 params.add(p + ".midi.velocity", "Velocity", ParamKind::integer, 1, 127, 1, 100, ParamRole::none, i);
                 params.add(p + ".midi.gate", "Gate", ParamKind::real, 0.05f, 1.0f, 0.05f, 0.5f, ParamRole::none, i);
@@ -1872,6 +1925,7 @@ bool App::mixerStripShown(int track)
     if (ChannelMixer::isLoopTrack(track)) return engine.looper().rackActive(track - ChannelMixer::loopTrack(0));
     if (ChannelMixer::isChipTrack(track)) return engine.chips().type(track - ChannelMixer::chipTrack(0)) != chip::Type::none;
     if (const synths::Id synth = ChannelMixer::synthOf(track); synth.kind >= 0) return synths::here(synth.kind, synth.index);
+    if (const int out = track - ChannelMixer::machineTrack(0, 0); out >= 0) return drm::here(ChannelMixer::machineOf(track));   // a drum machine's outputs while it is there
     if (ChannelMixer::isSlicerTrack(track)) return !engine.slicer().empty();   // the SLICER while it has a sample
     if (ChannelMixer::isGameTrack(track)) {   // the strip's GAME once it is played
         const Parameter* on = params.find(mixerTrackOwner(track) + ".on");
@@ -1928,6 +1982,8 @@ void App::updateTrackMix()
     for (int t = 0; t < count && t < Sequencer::poolSize; ++t) soloed[static_cast<std::size_t>(t)] = params.at(trackParamIndex(t, pSolo)).boolValue();
     for (int t = ChannelMixer::tb303Track(0); t < ChannelMixer::trackCount; ++t)
         if (const Parameter* solo = params.find(mixerTrackOwner(t) + ".solo")) soloed[static_cast<std::size_t>(t)] = solo->boolValue();
+    for (int t : sequencer.lane(Sequencer::Kind::machine))   // a drum machine's sound soloed: through the strip it comes out of
+        if (params.at(trackParamIndex(t, pSolo)).boolValue()) soloed[static_cast<std::size_t>(machineStrip(t))] = 1;
     std::vector<char> heard = soloed;
     for (int t = 0; t < ChannelMixer::trackCount; ++t) {
         const Parameter* g = params.find(mixerTrackOwner(t) + ".group");
@@ -1952,7 +2008,7 @@ void App::updateTrackMix()
         const float gain = audible && level->value() > level->min() + 0.05f ? std::pow(10.0f, level->value() / 20.0f) : 0.0f;
         engine.setTrackMix(t, gain * std::min(1.0f, 1.0f - pan->value()), gain * std::min(1.0f, 1.0f + pan->value()));
     }
-    for (int t = 0; t < count; ++t) {
+    for (int t = 0; t < count && t < Sequencer::poolSize; ++t) {   // the drum machines' tracks have no strip of their own
         const Parameter& level = params.at(trackParamIndex(t, pLevel));
         const bool audible = sequencer.isActive(t) && !params.at(trackParamIndex(t, pMute)).boolValue() &&
                              (!anySolo || heard[static_cast<std::size_t>(t)]);
@@ -1992,7 +2048,25 @@ void App::updateLayout()
             }
         }
     }
+    followMachines();
     updateTrackMix();
+}
+
+void App::followMachines()
+{
+    // a drum machine is there while one of its tracks is; gone, all of it is as new
+    std::array<bool, drm::machines> now{};
+    for (int t : sequencer.lane(Sequencer::Kind::machine))
+        if (const int m = drm::machineOfTrack(Sequencer::slotOf(t)); m < drm::machines) now[static_cast<std::size_t>(m)] = true;
+    for (int m = 0; m < drm::machines; ++m) {
+        const bool here = now[static_cast<std::size_t>(m)];
+        const std::string prefix = std::string(drm::list[m].id) + ".";
+        if (!here && drm::here(m))
+            for (int i = 0; i < params.count(); ++i)
+                if (Parameter& q = params.at(i); q.id().rfind(prefix, 0) == 0 && !q.retired() && q.value() != q.defaultValue()) q.set(q.defaultValue());
+        if (Parameter* q = params.find(prefix + "here"); q && q->boolValue() != here) q->set(here ? 1.0f : 0.0f);
+    }
+    drm::now() = now;
 }
 
 void App::resetTrack(int track)
@@ -2454,6 +2528,19 @@ void App::registerMixerParameters(int tracks)
         params.add(p + ".solo", "Solo", ParamKind::boolean, 0, 1, 1, 0, ParamRole::droneMix, 201 + i);
         cellRack.addPoly(i, p, &synth);
     }
+    for (int m = 0; m < drm::machines; ++m) {   // the drum machines: whether each is there, and a strip for each of its outputs
+        const std::string p = drm::list[m].id;
+        cellRack.addMachine(m, p, &params.add(p + ".here", "Here", ParamKind::boolean, 0, 1, 1, 0, ParamRole::none, m));
+        for (int o = 0; o < drm::outsOf(m); ++o) {
+            const int t = ChannelMixer::machineTrack(m, o);
+            mixerTracks.push_back(t);
+            const std::string q = mixerTrackOwner(t);
+            params.add(q + ".level", "Level", ParamKind::real, -60, 6, 0.5f, 0, ParamRole::droneMix, 300 + t);
+            params.add(q + ".pan", "Pan", ParamKind::real, -1, 1, 0.02f, 0, ParamRole::droneMix, 300 + t);
+            params.add(q + ".mute", "Mute", ParamKind::boolean, 0, 1, 1, 0, ParamRole::droneMix, 300 + t);
+            params.add(q + ".solo", "Solo", ParamKind::boolean, 0, 1, 1, 0, ParamRole::droneMix, 300 + t);
+        }
+    }
     for (int g = 0; g < ChannelMixer::groupTracks; ++g) {   // the groups: a strip each, FOLD hiding their tracks' strips
         const int t = ChannelMixer::groupTrack(g);
         mixerTracks.push_back(t);
@@ -2554,7 +2641,7 @@ void App::registerMixerParameters(int tracks)
         for (int k = 0; k < ModEngine::routeCount; ++k) {
             const std::string p = "mod.route." + std::to_string(k + 1);
             params.add(p + ".src", "Source", ParamKind::option, 0, 8, 1, 0, r, k, sources);
-            params.add(p + ".slot", "Effect", ParamKind::integer, -1, CellRack::polySlot(CellRack::polyCount) - 1, 1, -1, r, k);   // past the slots: the drones, the POLY page's synths
+            params.add(p + ".slot", "Effect", ParamKind::integer, -1, CellRack::polySlot(CellRack::cellCount) - 1, 1, -1, r, k);   // past the slots: the drones, the POLY page's synths, the drum machines
             params.add(p + ".param", "Value", ParamKind::integer, 0, std::max({fx::paramsPerSlot, static_cast<int>(Drone::valueCount), fx::cellParams}) - 1, 1, 0, r, k);   // a cell: its index
             params.add(p + ".depth", "Depth", ParamKind::real, -1, 1, 0.01f, 0.5f, r, k);
         }
@@ -3714,6 +3801,11 @@ void App::screenshotRequest(int frame)
         std::remove((dir + "screenshot.request").c_str());
         return;
     }
+    if (view == "DRUMTAB") {   // DRUMTAB <steps>: X0xView::script's, such as 1 or cell:tr707; no shot
+        x0xView.script(word);
+        std::remove((dir + "screenshot.request").c_str());
+        return;
+    }
     if (view == "TRANSPORT") {   // TRANSPORT 1 | 0: start, stop
         if (word == "1") transport.play();
         else transport.stop();
@@ -4313,6 +4405,10 @@ void App::liveDrums(int note, int velocity)
             return sound < 0 ? -1 : packs.machines()[static_cast<std::size_t>(machine)].sounds[static_cast<std::size_t>(sound)].note;
         }
         case Sequencer::Kind::midi: return params.at(trackParamIndex(track, pMidiNote)).intValue();
+        case Sequencer::Kind::machine: {
+            const drm::Sound* sound = drm::soundOf(Sequencer::slotOf(track));
+            return sound ? sound->note : -1;
+        }
         default: return -1;
         }
     };
@@ -4335,6 +4431,9 @@ void App::liveDrums(int note, int velocity)
             break;
         case Sequencer::Kind::midi:
             triggerMidi(t, data, 0.25, 1, 0.0);
+            break;
+        case Sequencer::Kind::machine:
+            pendingHits.push_back({frame, t, triggerMachine(t, data, 0.0, 1, 0)});
             break;
         default: break;
         }

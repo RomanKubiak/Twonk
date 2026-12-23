@@ -9,7 +9,7 @@
 /// @brief The layout of the parameter list: index 0 is the tempo, then each track's block.
 ///
 /// Every block starts with the parameters all tracks have. The blocks follow the pool: the
-/// alternating sampler and drum synth blocks, the MIDI tracks, then the sampler tracks after them.
+/// alternating sampler and drum synth blocks, the MIDI tracks, the sampler tracks after them, the drum machines'.
 namespace trackparams {
 
 /// @brief What every track has. The MIDI out: where its steps also go as notes (a
@@ -29,6 +29,9 @@ enum Sampler {
     pSamplerCount,
 };
 
+/// @brief What follows on a drum machine's track: how hard a full-level step hits.
+enum MachineSound { pMachineVelocity = pCommonCount, pMachineCount };
+
 /// @brief What follows on a drum synth track: the preset, then one per @ref DrumSynth::Param.
 enum Drum { pPreset = pCommonCount, pSynth, pDrumCount = pSynth + DrumSynth::paramCount };
 
@@ -38,6 +41,8 @@ inline int trackParamIndex(int track, int which)
     constexpr int group = Sequencer::groupSize;
     constexpr int pair = group * (pSamplerCount + pDrumCount);  // one sampler block and one drum synth block
     constexpr int audio = 1 + (Sequencer::audioPoolSize / (2 * group)) * pair;   // past the alternating blocks
+    if (track >= Sequencer::machineBase)   // after all of those
+        return audio + Sequencer::capacity * pMidiCount + Sequencer::extraSamplers * pSamplerCount + (track - Sequencer::machineBase) * pMachineCount + which;
     if (track >= Sequencer::extraSamplerBase)   // after the MIDI tracks
         return audio + Sequencer::capacity * pMidiCount + (track - Sequencer::extraSamplerBase) * pSamplerCount + which;
     if (track >= Sequencer::midiBase)

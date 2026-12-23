@@ -69,6 +69,7 @@ struct Pipe {
     bool sync = false;                       ///< The mode the last block went in.
     bool sent = false;                       ///< beginBlock: the block went to the cell.
     bool ready = false;                      ///< ... and the block before is in @c cur (pipelined).
+    std::uint32_t heard = 0;                 ///< The block endBlock last gave (@ref CellHost::output), 0: none.
 };
 
 }  // namespace
@@ -655,7 +656,16 @@ bool CellHost::endBlock(int instance, float* left, float* right, unsigned int fr
         pipe.late.store(pipe.late.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
     pipe.lastOut.store(ms, std::memory_order_relaxed);
     pipe.frames = frames;
+    pipe.heard = back ? pipe.sync ? pipe.seq : pipe.seq - 1 : 0;
     return back;
+}
+
+const float* CellHost::output(int instance, int channel) const
+{
+    if (instance < 0 || instance >= instances() || channel < 0 || channel >= cell::maxChannelsOut)
+        return nullptr;
+    const std::uint32_t seq = impl->pipes[static_cast<std::size_t>(instance)].heard;
+    return seq == 0 ? nullptr : impl->shm->instance[instance].lane.block[seq % cell::pipelineDepth].out[channel];
 }
 
 void CellHost::restartPipe(int instance)

@@ -14,8 +14,8 @@
 /// @brief One kit tab: a drum kit laid out on tracks of its own, or an empty set to fill.
 struct DrumTab {
     std::string name;      ///< Shown on the tab ("TR-909", "CUSTOM 1", a saved pack's name).
-    std::string machine;   ///< The pack it was made from (its id), or "" for a custom tab.
-    std::vector<int> tracks;   ///< Its sampler tracks, in the order shown.
+    std::string machine;   ///< The pack it was made from (its id), "cell:<id>" for a drum machine (drm::tabMachine), or "" for a custom tab.
+    std::vector<int> tracks;   ///< Its sampler tracks, or the machine's, in the order shown.
 };
 
 /// @brief The kit tabs of a set. MAIN, which is not one of them, shows every track no tab holds.
@@ -78,13 +78,21 @@ public:
             std::string item;
             while (std::getline(items, item, ',')) {
                 const int t = std::atoi(item.c_str());
-                if (t >= 0 && t < Sequencer::poolSize && Sequencer::kindOf(t) == Sequencer::Kind::sampler && tabOf(t) < 0 &&
+                if (t >= 0 && t < Sequencer::trackTotal && fits(tab, t) && tabOf(t) < 0 &&
                     std::find(tab.tracks.begin(), tab.tracks.end(), t) == tab.tracks.end())
                     tab.tracks.push_back(t);
             }
         }
         tabs.push_back(std::move(tab));
         return true;
+    }
+
+    /// @brief Whether track @p t can be on @p tab: a sampler's, and on a drum machine's the machine's own.
+    static bool fits(const DrumTab& tab, int t)
+    {
+        const int machine = drm::ofTab(tab.machine);
+        if (machine < 0) return Sequencer::kindOf(t) == Sequencer::Kind::sampler;
+        return Sequencer::kindOf(t) == Sequencer::Kind::machine && drm::machineOfTrack(Sequencer::slotOf(t)) == machine;
     }
 
     /// @brief No tabs, MAIN shown.

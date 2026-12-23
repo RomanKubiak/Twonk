@@ -59,6 +59,15 @@ public:
     ///        Once each, at the start.
     void addPoly(int index, const std::string& prefix, Parameter* synth) { slots.push_back({polySlot(index), prefix, synth}); }
     static constexpr int polyCount = synths::each;
+    /// @brief The cell of drum machine @p machine (DrumMachines.hpp), in a slot of its own after the POLY page's; there while
+    ///        @p here is on. It is index polyCount + @p machine of @ref polyBegin, @ref polyEnd and @ref polyMod. Once each, at the start.
+    void addMachine(int machine, const std::string& prefix, Parameter* here) { slots.push_back({polySlot(polyCount + machine), prefix, here}); }
+    static constexpr int machineType(int machine) { return 1000 + machine; }   ///< @brief Its type, past every insert's (fx::).
+    static constexpr int cellCount = polyCount + drm::machines;   ///< The POLY page's synths, then the drum machines.
+    /// @brief A hit of a drum machine, on stream frame @p frame (0: at once). Any thread.
+    void machineNote(int machine, int note, int velocity, std::uint64_t frame);
+    /// @brief Its cell's output @p channel, after its @ref polyEnd; null: none. Audio thread.
+    const float* machineOut(int machine, int channel) const;
     /// @brief The slot number of a POLY page's synth, for the mod routes: after the inserts and the drone.
     static constexpr int polySlot(int index) { return ChannelMixer::slotCount + 1 + index; }
     static std::vector<std::string> polyNames();   ///< @brief "OFF", then the synths it can have.
@@ -70,7 +79,8 @@ public:
     /// @brief Value @p param modulated by @p depth times the mean of @p source over the coming block. Before @ref polyBegin.
     void polyMod(int index, int param, float depth, const float* source, unsigned int frames);
     /// @brief Hand it the block: it renders on another core meanwhile. Never waits.
-    void polyBegin(int index, unsigned int frames, const cell::Transport& now);
+    ///        @p blockStart: the stream frame it begins on, for a machine's hits.
+    void polyBegin(int index, unsigned int frames, const cell::Transport& now, std::uint64_t blockStart = 0);
     /// @brief Its sound, waited for until @p deadlineNs. False: none (no synth, down or late).
     bool polyEnd(int index, float* left, float* right, unsigned int frames, std::int64_t deadlineNs);
     /// @}
@@ -168,8 +178,8 @@ public:
     void setPipelined(const std::string& program, bool on);
     bool pipelined(const std::string& program) const { return alwaysPipelined(program) || pipelinedPrograms.count(program) != 0; }
     /// @brief A program too slow to be waited for within @ref syncShare: always a block behind (the
-    ///        JD-990: half of the brain's block on average, 85 % at its worst).
-    static bool alwaysPipelined(const std::string& program) { return program == "jd990"; }
+    ///        JD-990: half of the brain's block on average, 85 % at its worst; the drum machines, whose hits are sent as much ahead).
+    static bool alwaysPipelined(const std::string& program) { return program == "jd990" || drm::find(program) >= 0; }
     std::string pipelinedList() const;                  ///< @brief "a,b": the programs run a block behind, for Prefs.
     void setPipelinedList(const std::string& list);     ///< @brief ... and back.
     /// @brief The values of the cell in slot @p slot, by the cell's index, as the mod matrix names
@@ -238,7 +248,7 @@ public:
     std::function<void()> restartOthers;
 private:
     std::map<int, Cell> cells;   ///< By slot. Control thread only.
-    static constexpr int rackSlots = ChannelMixer::slotCount + 1 + polyCount;   ///< the POLY page's the last (polySlot)
+    static constexpr int rackSlots = ChannelMixer::slotCount + 1 + cellCount;   ///< the POLY page's and the drum machines' the last (polySlot)
     std::array<std::atomic<CellHost*>, rackSlots> bySlot{};   ///< The audio thread's view.
     std::array<std::atomic<std::uint32_t>, rackSlots> midiKinds{};   ///< What each slot's cell takes (cell::MidiKind), for midiIn.
     std::array<std::atomic<int>, fxlines::count> lineSlot{};   ///< The slot on each MIDI line, -1 none.
@@ -256,7 +266,21 @@ private:
         std::uint64_t mask = 0;
         CellHost* host = nullptr;   ///< Where this block went, null: nowhere.
     };
-    std::array<Poly, polyCount> polys;
+    std::array<Poly, cellCount> polys;
+    /// @brief A drum machine's hits, sent up to a tenth of a second ahead.
+    struct TimedNote {
+        std::uint64_t frame;
+        std::uint8_t note, velocity;
+    };
+    struct Timed {
+        std::mutex writers;
+        std::array<TimedNote, 512> ring{};
+        std::atomic<unsigned> head{0}, tail{0};
+        std::array<TimedNote, 512> waiting{};   ///< The audio thread's: by frame.
+        std::size_t count = 0;
+    };
+    std::array<Timed, drm::machines> timed;
+    void sendTimed(int machine, CellHost* host, std::uint64_t from, unsigned int frames);
     std::vector<std::pair<std::chrono::steady_clock::time_point, std::unique_ptr<CellHost>>> stopping;
     bool warnedFull = false;
     std::set<std::string> pipelinedPrograms;   ///< Run a block behind; the rest are waited for.

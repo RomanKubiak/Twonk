@@ -77,7 +77,7 @@ int main()
                                                              ChannelMixer::inputOf(ChannelMixer::inputTrack(31)) == 31 && ChannelMixer::inputOf(ChannelMixer::inputTrack(5)) == 5);
     ck("...the last tracks but the groups", ChannelMixer::inputTrack(31) == ChannelMixer::groupTrack(0) - 1 && !ChannelMixer::isInputTrack(ChannelMixer::waspTrack()));
     ck("...their parameters are \"mxr.N\"", mixerTrackOwner(ChannelMixer::inputTrack(16)) == "mxr.1" && mixerTrackOwner(ChannelMixer::groupTrack(0) - 1) == "mxr.16" && mixerTrackOwner(ChannelMixer::groupTrack(7)) == "group.8" && mixerTrackOwner(ChannelMixer::gameTrack()) == "game.1" &&
-                                                ChannelMixer::polyTrack() == ChannelMixer::gameTrack() + 1 && ChannelMixer::polyTrack() == ChannelMixer::trackCount - 1 - ChannelMixer::moreSynthTracks && mixerTrackOwner(ChannelMixer::polyTrack()) == "poly.1" && ChannelMixer::trackName(ChannelMixer::polyTrack()) == "POLY" &&
+                                                ChannelMixer::polyTrack() == ChannelMixer::gameTrack() + 1 && ChannelMixer::polyTrack() == ChannelMixer::trackCount - 1 - ChannelMixer::moreSynthTracks - ChannelMixer::machineTracks && mixerTrackOwner(ChannelMixer::polyTrack()) == "poly.1" && ChannelMixer::trackName(ChannelMixer::polyTrack()) == "POLY" &&
                                                 mixerTrackOwner(ChannelMixer::waspTrack()) == "wasp.1" &&
                                                 mixerTrackOwner(ChannelMixer::pifTrack()) == "pif.1" && mixerTrackOwner(ChannelMixer::laikaTrack()) == "laika.1");
     {   // the synths that come and go: every one a track of its own, the further ones the last
@@ -90,8 +90,15 @@ int main()
                 own = own && id.kind == k && id.index == i && mixerTrackOwner(t) == synths::owner(k, i);
                 last = std::max(last, t);
             }
-        ck("each synth has a track, named after it", own && last == ChannelMixer::trackCount - 1 && ChannelMixer::synthOf(ChannelMixer::gameTrack()).kind < 0 &&
+        ck("each synth has a track, named after it", own && last == ChannelMixer::trackCount - 1 - ChannelMixer::machineTracks && ChannelMixer::synthOf(ChannelMixer::gameTrack()).kind < 0 &&
                                                          mixerTrackOwner(ChannelMixer::proOneTrack(1)) == "proone.2" && ChannelMixer::trackName(ChannelMixer::synthTrack(synths::laika, 3)) == "LAIKA 4");
+    }
+    {   // the drum machines' outputs: a strip each, the very last
+        const int bass = ChannelMixer::machineTrack(drm::tr707, 0), ride = ChannelMixer::machineTrack(drm::tr707, 9);
+        ck("a drum machine's outputs have a strip each", mixerTrackOwner(bass) == "tr707.bass" && ChannelMixer::trackName(bass) == "707 BASS" &&
+                                                            mixerTrackOwner(ride) == "tr707.ride" && ride == bass + 9 && ChannelMixer::machineOf(ride) == drm::tr707);
+        ck("...after every other", bass == ChannelMixer::trackCount - ChannelMixer::machineTracks && ChannelMixer::machineOf(bass - 1) < 0 &&
+                                       ChannelMixer::synthOf(bass).kind < 0 && ChannelMixer::machineOf(ChannelMixer::trackCount - 1) < 0);
     }
     ck("...their names \"MXR 3-4\"", ChannelMixer::inputStripName(18, true) == "MXR 3-4");
     {

@@ -162,6 +162,11 @@ private:
     void triggerSteps();                       ///< @brief Fire engine notes on sequencer step onsets.
     /// @brief Play a step of a sampler track. @return its hit level, or a negative value if it has no sound.
     float triggerSample(int track, const Track::Step& data, double stepFrames, int hits, std::uint64_t frame);
+    /// @brief The same for a drum machine's track: its sound, in the one cell of its machine. @return its level.
+    float triggerMachine(int track, const Track::Step& data, double stepFrames, int hits, std::uint64_t frame);
+    int machineStrip(int track) const;        ///< @brief The mixer track a drum machine's track comes out of.
+    bool machineTrackHeard(int track);        ///< @brief Whether no other sound of its machine is soloed.
+    void followMachines();                    ///< @brief Each drum machine there while its tracks are.
     /// @brief Play a step of a drum synth track.
     void triggerDrum(int track, const Track::Step& data, double stepSeconds, double stepFrames, int hits, std::uint64_t frame);
     /// @brief Send a step to the track's MIDI OUT destination: its notes (ratchets included), and

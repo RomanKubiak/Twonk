@@ -60,6 +60,7 @@ X0xView::X0xView(Sequencer& sequencer, Parameters& params, SamplePacks& packs, D
     , sampler(sequencer, params, packs)
     , drums(sequencer, params)
     , midi(sequencer, params)
+    , machine(sequencer, params)
     , packs(packs)
     , tabs(tabs)
 {
@@ -70,6 +71,7 @@ SequencerView& X0xView::kindView(int index) const
     switch (Sequencer::kindOf(index)) {
     case Sequencer::Kind::drumSynth: return drums;
     case Sequencer::Kind::midi: return midi;
+    case Sequencer::Kind::machine: return machine;
     default: return sampler;
     }
 }
@@ -104,7 +106,14 @@ std::vector<int> X0xView::listedTracks() const
 
 bool X0xView::roomToAdd() const
 {
+    if (const int m = currentMachine(); m >= 0)   // a sound taken off its tab can come back
+        return static_cast<int>(tabs.tabs[static_cast<std::size_t>(tabs.current)].tracks.size()) < drm::list[m].soundCount;
     return tabs.current < 0 ? SequencerView::roomToAdd() : freeSamplers() > 0;
+}
+
+int X0xView::currentMachine() const
+{
+    return tabs.current >= 0 && tabs.current < static_cast<int>(tabs.tabs.size()) ? drm::ofTab(tabs.tabs[static_cast<std::size_t>(tabs.current)].machine) : -1;
 }
 
 int X0xView::freeSamplers() const
@@ -119,6 +128,15 @@ void X0xView::addTrackTapped()
         return;
     }
     DrumTab& tab = tabs.tabs[static_cast<std::size_t>(tabs.current)];
+    if (const int m = currentMachine(); m >= 0) {   // the first of its sounds that is not there
+        for (int i = 0; i < drm::list[m].soundCount; ++i)
+            if (const int t = Sequencer::trackOf(Sequencer::Kind::machine, m * drm::tracksEach + i); sequencer.useTrack(t)) {
+                tab.tracks.push_back(t);
+                std::sort(tab.tracks.begin(), tab.tracks.end());
+                return;
+            }
+        return;
+    }
     if (packs.empty())
         return;
     // a kit's next sound not on the tab yet; on a custom tab, the sound after its last track's
@@ -190,11 +208,37 @@ int X0xView::addKitTab(int machine)
         notify(std::to_string(laid) + " OF ITS " + std::to_string(kit.sounds.size()) + " SOUNDS LAID OUT: THE OTHERS ARE IN EACH TRACK'S PICKER");
     else if (laid < static_cast<int>(kit.sounds.size()))
         notify(std::to_string(laid) + " OF " + std::to_string(kit.sounds.size()) + " SOUNDS: NO MORE SAMPLER TRACKS FREE");
-    groupKit(tab.tracks, tab.name);
+    groupKit(tab.tracks, tab.name);   // a sampler track's number is its mixer track's
     tabs.tabs.push_back(std::move(tab));
     tabs.current = static_cast<int>(tabs.tabs.size()) - 1;
     setExpanded(-1, false);
     return laid;
+}
+
+void X0xView::addMachineTab(int which)
+{
+    if (which < 0 || which >= drm::machines)
+        return;
+    for (std::size_t t = 0; t < tabs.tabs.size(); ++t)
+        if (drm::ofTab(tabs.tabs[t].machine) == which) {   // one there is
+            tabs.current = static_cast<int>(t);
+            setExpanded(-1, false);
+            return;
+        }
+    DrumTab tab;
+    tab.machine = drm::tabMachine(which);
+    tab.name = drm::list[which].name;
+    for (int i = 0; i < drm::list[which].soundCount; ++i) {
+        const int track = Sequencer::trackOf(Sequencer::Kind::machine, which * drm::tracksEach + i);
+        sequencer.useTrack(track);
+        tab.tracks.push_back(track);
+    }
+    std::vector<int> outs;
+    for (int o = 0; o < drm::outsOf(which); ++o) outs.push_back(ChannelMixer::machineTrack(which, o));
+    groupKit(outs, tab.name);
+    tabs.tabs.push_back(std::move(tab));
+    tabs.current = static_cast<int>(tabs.tabs.size()) - 1;
+    setExpanded(-1, false);
 }
 
 void X0xView::groupKit(const std::vector<int>& tracks, const std::string& name)
@@ -232,6 +276,7 @@ void X0xView::removeTab(int tab)
     const std::vector<int> tracks = tabs.tabs[static_cast<std::size_t>(tab)].tracks;
     for (int t : tracks) {
         sequencer.removeTrack(t);
+        if (Sequencer::kindOf(t) == Sequencer::Kind::machine) continue;   // its strips go with the machine (App::updateLayout)
         // out of its group too, so the next sound on that track does not land in it
         if (Parameter* g = params.find(mixerTrackOwner(t) + ".group")) g->set(0.0f);
     }
@@ -265,6 +310,10 @@ void X0xView::script(const std::string& steps)
             pickerOpen = true;
         } else if (std::isdigit(static_cast<unsigned char>(step[0])))
             tabs.current = std::min(std::atoi(step.c_str()), static_cast<int>(tabs.tabs.size())) - 1;
+        else if (drm::ofTab(step) >= 0)
+            addMachineTab(drm::ofTab(step));
+        else if (step == "panel")
+            panelShown = !panelShown;
         else if (packs.findMachine(step) >= 0)
             addKitTab(packs.findMachine(step));
     }
@@ -286,7 +335,19 @@ void X0xView::draw(ImVec2 pos, ImVec2 size)
     } else {
         const float barH = Theme::px(50.0f);
         drawTabBar(pos, ImVec2(size.x, barH));
-        SequencerView::draw(ImVec2(pos.x, pos.y + barH), ImVec2(size.x, size.y - barH));
+        ImVec2 at(pos.x, pos.y + barH), room(size.x, size.y - barH);
+        if (const int m = currentMachine(); m >= 0 && machinePanel) {   // its panel over its tracks, or in their place where there is no room for both
+            const bool both = room.y >= Theme::px(700.0f);
+            const float pad = Theme::px(4.0f), h = both ? std::min(room.y * 0.34f, room.x * 0.22f) : room.y;
+            if (both || panelShown) {
+                ImGui::PushID("machine");
+                machinePanel(drm::list[m].id, ImVec2(at.x + pad, at.y + pad), ImVec2(room.x - 2.0f * pad, h - 2.0f * pad));
+                ImGui::PopID();
+                at.y += h;
+                room.y -= h;
+            }
+        }
+        if (room.y > Theme::px(60.0f)) SequencerView::draw(at, room);
     }
     if (addTabAsk)
         drawAddTab(pos, size);
@@ -355,7 +416,9 @@ void X0xView::drawTabBar(ImVec2 pos, ImVec2 size)
     if (onTab) {
         ImGui::SetCursorScreenPos(ImVec2(right - 2.0f * actionW - gap, y));
         const bool empty = tabs.tabs[static_cast<std::size_t>(tabs.current)].tracks.empty();
-        if (widgets::button("tabsave", "SAVE AS PACK", ImVec2(actionW, h), false, empty)) {
+        if (currentMachine() >= 0) {
+            if (widgets::button("tabpanel", "PANEL", ImVec2(actionW, h), panelShown)) panelShown = !panelShown;
+        } else if (widgets::button("tabsave", "SAVE AS PACK", ImVec2(actionW, h), false, empty)) {
             saveAsk = true;
             saveError.clear();
             saveName = lower(tabs.tabs[static_cast<std::size_t>(tabs.current)].name);
@@ -422,6 +485,23 @@ void X0xView::drawAddTab(ImVec2 pos, ImVec2 size)
         ImGui::PopID();
     };
     place(0);
+    if (drm::machines > 0) {   // the machines that are cells, once each
+        y += buttonH + pad;
+        const float headH = Theme::px(22.0f);
+        widgets::textLeft(ImVec2(origin.x, y), ImVec2(origin.x + listSize.x, y + headH), "DRUM MACHINES  -  THE UNIT ITSELF, ITS OUTPUTS ON THE MIXER", Theme::px(13.0f), Theme::ink(Theme::textAlpha));
+        y += headH + Theme::px(4.0f);
+        for (int m = 0; m < drm::machines; ++m) {
+            const bool there = std::any_of(tabs.tabs.begin(), tabs.tabs.end(), [&](const DrumTab& t) { return drm::ofTab(t.machine) == m; });
+            ImGui::SetCursorScreenPos(ImVec2(origin.x + static_cast<float>(m) * (buttonW + pad), y));
+            ImGui::PushID(1000 + m);
+            const std::string label = std::string(drm::list[m].name) + (there ? "  -  HERE" : "  -  " + std::to_string(drm::list[m].soundCount));
+            if (widgets::button("machine", label.c_str(), ImVec2(buttonW, buttonH), false, there)) {
+                addTabAsk = false;
+                addMachineTab(m);
+            }
+            ImGui::PopID();
+        }
+    }
     for (const std::string& category : packs.categories()) {
         y += buttonH + pad;
         const float headH = Theme::px(22.0f);

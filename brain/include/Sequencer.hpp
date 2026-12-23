@@ -1,5 +1,6 @@
 #pragma once
 
+#include "DrumMachines.hpp"
 #include "Track.hpp"
 
 #include <cstdint>
@@ -14,7 +15,9 @@
 /// 16-23 sampler, ...), which keeps the numbers of sessions saved before tracks could be added.
 /// The MIDI tracks, which play no audio of their own, follow the audio pool (32-47), so adding
 /// them renumbered nothing. More sampler tracks follow them (48-95), for the DRUMS screen's kit
-/// tabs, which put a whole drum kit on tracks of its own. Each kind has a lane: the tracks of
+/// tabs, which put a whole drum kit on tracks of its own. Last are the drum machines'
+/// (DrumMachines.hpp): each a sound of a machine that is one cell, so they have no mixer track of
+/// their own, and the pool the mixer counts, @ref poolSize, ends before them. Each kind has a lane: the tracks of
 /// that kind in use; @ref order is all of them in the order the x0x screen shows them.
 class Sequencer {
 public:
@@ -23,8 +26,8 @@ public:
     static constexpr int stepsPerPage = 16;                       ///< Steps shown on one page.
     static constexpr int pageCount = Track::maxSteps / stepsPerPage;  ///< Pages to cover a track.
     /// @brief What a track plays.
-    enum class Kind { sampler, drumSynth, midi };
-    static constexpr int kindCount = 3;
+    enum class Kind { sampler, drumSynth, midi, machine };
+    static constexpr int kindCount = 4;
     static constexpr int groupSize = 8;                            ///< Tracks of one kind in a block.
     static constexpr int capacity = 16;                            ///< Tracks of each kind in the first blocks; most drum synth and MIDI tracks.
     static constexpr int audioPoolSize = 2 * capacity;             ///< The alternating sampler and drum synth blocks.
@@ -32,33 +35,38 @@ public:
     static constexpr int extraSamplerBase = midiBase + capacity;   ///< First of the sampler tracks after the MIDI ones.
     static constexpr int extraSamplers = 48;                       ///< Sampler tracks there.
     static constexpr int samplerCapacity = capacity + extraSamplers;   ///< Most sampler tracks (each its own SFZ slot).
-    static constexpr int poolSize = extraSamplerBase + extraSamplers;  ///< Tracks in the pool.
+    static constexpr int poolSize = extraSamplerBase + extraSamplers;  ///< Tracks in the pool: those the mixer has a track for.
+    static constexpr int machineBase = poolSize;                   ///< First of the drum machines' tracks.
+    static constexpr int trackTotal = machineBase + drm::trackCount;   ///< Every track.
     /// @brief Most tracks of @p kind.
-    static constexpr int capacityOf(Kind kind) { return kind == Kind::sampler ? samplerCapacity : capacity; }
+    static constexpr int capacityOf(Kind kind) { return kind == Kind::sampler ? samplerCapacity : kind == Kind::machine ? drm::trackCount : capacity; }
     static constexpr int startTracks = 8;                          ///< Tracks of each audio kind a new set starts with.
 
     /// @brief The kind of track @p track.
     static constexpr Kind kindOf(int track)
     {
-        return track >= extraSamplerBase ? Kind::sampler
+        return track >= machineBase      ? Kind::machine
+             : track >= extraSamplerBase ? Kind::sampler
              : track >= midiBase       ? Kind::midi
              : (track / groupSize) % 2 == 0 ? Kind::sampler : Kind::drumSynth;
     }
     /// @brief Track @p track's number among its kind: its SFZ slot, drum synth voice or MIDI track.
     static constexpr int slotOf(int track)
     {
-        return track >= extraSamplerBase ? capacity + track - extraSamplerBase
+        return track >= machineBase      ? track - machineBase
+             : track >= extraSamplerBase ? capacity + track - extraSamplerBase
              : track >= midiBase       ? track - midiBase
              : (track / (2 * groupSize)) * groupSize + track % groupSize;
     }
     /// @brief The track that is number @p slot of kind @p kind.
     static constexpr int trackOf(Kind kind, int slot)
     {
-        return kind == Kind::midi                          ? midiBase + slot
+        return kind == Kind::machine                       ? machineBase + slot
+             : kind == Kind::midi                          ? midiBase + slot
              : kind == Kind::sampler && slot >= capacity ? extraSamplerBase + slot - capacity
              : (slot / groupSize) * 2 * groupSize + (kind == Kind::drumSynth ? groupSize : 0) + slot % groupSize;
     }
-    /// @brief The lane number of @p kind (0 sampler, 1 drum synth, 2 MIDI).
+    /// @brief The lane number of @p kind (0 sampler, 1 drum synth, 2 MIDI, 3 drum machine).
     static constexpr int laneOf(Kind kind) { return static_cast<int>(kind); }
 
     Sequencer();
@@ -91,6 +99,8 @@ public:
     bool isActive(int track) const;
     /// @brief Put a free track of @p kind at the end of its lane. @return it, or -1 when all are in use.
     int addTrack(Kind kind);
+    /// @brief Put track @p track itself in use, at the end of its lane. @return whether it was free.
+    bool useTrack(int track);
     /// @brief Take a track out of use; its steps are cleared.
     void removeTrack(int track);
     /// @brief Set a lane (from a session); tracks of the wrong kind or repeated are left out.
@@ -109,7 +119,7 @@ private:
     std::vector<Track> trackList;        ///< Owned tracks.
     int64_t currentGlobalStep = -1;      ///< Global 1/16 position; -1 while stopped.
     int currentPage = 0;                 ///< Page shown in the UI.
-    std::vector<int> lanes[kindCount];   ///< Tracks in use: sampler, drum synth, MIDI.
+    std::vector<int> lanes[kindCount];   ///< Tracks in use: sampler, drum synth, MIDI, drum machine.
     std::vector<int> displayOrder;       ///< See @ref order.
     void syncOrder();                    ///< @brief Bring @ref displayOrder in line with the lanes.
     std::uint64_t layoutCount = 0;       ///< See @ref layoutVersion.

@@ -67,7 +67,7 @@
 namespace cell {
 
 constexpr std::uint32_t magic = 0x4C4C4543;   ///< "CELL"
-constexpr std::uint32_t abiVersion = 14;      ///< Bumped when this layout changes.
+constexpr std::uint32_t abiVersion = 15;      ///< Bumped when this layout changes.
 
 constexpr std::size_t cacheLine = 64;   ///< Cortex-A72, A76 and A55 alike.
 
@@ -77,7 +77,7 @@ constexpr int modParams = 64;     ///< How many of them, the first, the core can
 constexpr int setWords = (maxParams + 63) / 64;   ///< Words of @c paramSet.
 constexpr int maxMeters = 16;
 constexpr int maxChannels = 4;      ///< In: the slot's pair (0-1), and a sidechain pair (2-3) for a cell that asks for one.
-constexpr int maxChannelsOut = 2;   ///< Out: the slot's pair.
+constexpr int maxChannelsOut = 12;  ///< Out: the slot's pair (0-1), and (ABI 15) a drum machine's single outputs.
 constexpr int maxFrames = 2048;   ///< The longest block a slot carries; longer blocks pass dry.
 constexpr int pipelineDepth = 3;  ///< Slots per lane: the one the cell may still be on, the one the core reads, the one it writes.
 constexpr int maxOptions = 8;

@@ -10,6 +10,10 @@ to do.
 |---|---|---|---|---|
 | [quadraverb](quadraverb/rom/README.md) | `brain/cells/quadraverb/rom/qvv203.bin` | 65536 | `5f97c5cb6b209643bed6ec4046662c87c317a9ee` | Alesis QuadraVerb Plus, firmware v2.03 |
 | [jd990](jd990/rom/README.md) | `brain/cells/jd990/rom/jd990_v105.bin` | 524288 | `9e74c6e8b22b26e4427830487ca5074bdd2bd352` | Roland JD-990, firmware v1.05 |
+| [tr707](tr707/rom/README.md) | `brain/cells/tr707/rom/tr707_ic34.bin` | 32768 | `fd2bfe67d4d03d2b2134aa7feebe9167c44b1f8d` | Roland TR-707, voices |
+| | `brain/cells/tr707/rom/tr707_ic35.bin` | 32768 | `5cc866f345906d817147ae2a61bc36d7be926511` | Roland TR-707, voices |
+| | `brain/cells/tr707/rom/tr707_ic19.bin` | 32768 | `965e23ad71e1f95d56307fa67272725dff46ba67` | Roland TR-707, crash cymbal |
+| | `brain/cells/tr707/rom/tr707_ic22.bin` | 32768 | `6c7c0f002ed66e4ccf182a4538d9bb239623ac43` | Roland TR-707, ride cymbal |
 
 The jd990 also has wave ROMs, without which it builds but is silent: `jd990_wa.bin`, `jd990_wb.bin` and
 `jd990_wc.bin`, or in their place the JD-800's three. Their sizes and sums are in its

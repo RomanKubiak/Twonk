@@ -335,7 +335,7 @@ int main()
         ck("a file of this pool is taken as it is", route.intValue() == 50 * ic + 1);
 
         // a file from before the PIF and the Laika (two tracks fewer, and no SLICER): what came after them moves up
-        const int before = ChannelMixer::trackCount - ChannelMixer::moreSynthTracks - ChannelMixer::polyTracks - ChannelMixer::gameTracks - ChannelMixer::groupTracks - ChannelMixer::pifTracks - ChannelMixer::slicerTracks;
+        const int before = ChannelMixer::trackCount - ChannelMixer::machineTracks - ChannelMixer::moreSynthTracks - ChannelMixer::polyTracks - ChannelMixer::gameTracks - ChannelMixer::groupTracks - ChannelMixer::pifTracks - ChannelMixer::slicerTracks;
         const std::string head = "pool 96\nmixer " + std::to_string(before) + "\nparam mod.route.1.slot ";
         s.apply(head + std::to_string(ChannelMixer::waspTrack() * ic + 1) + "\n");
         ck("before the PIF: the Wasp's slot stays", route.intValue() == ChannelMixer::waspTrack() * ic + 1);
@@ -347,7 +347,7 @@ int main()
         ck("a file of now is taken as it is", route.intValue() == ChannelMixer::mxrTrack(0) * ic + 1);
         // a file from before the groups (the last tracks): the tracks stay, what counts past them moves up
         // (and the SLICER: the mixer's channels a track lower)
-        const int preGroups = ChannelMixer::trackCount - ChannelMixer::moreSynthTracks - ChannelMixer::polyTracks - ChannelMixer::gameTracks - ChannelMixer::groupTracks - ChannelMixer::slicerTracks;
+        const int preGroups = ChannelMixer::trackCount - ChannelMixer::machineTracks - ChannelMixer::moreSynthTracks - ChannelMixer::polyTracks - ChannelMixer::gameTracks - ChannelMixer::groupTracks - ChannelMixer::slicerTracks;
         const std::string pre = "pool 96\nmixer " + std::to_string(preGroups) + "\nparam mod.route.1.slot ";
         s.apply(pre + std::to_string(ChannelMixer::laikaTrack() * ic + 3) + "\n");
         ck("before the groups: the Laika's slot stays", route.intValue() == ChannelMixer::laikaTrack() * ic + 3);
@@ -356,7 +356,7 @@ int main()
         s.apply(pre + std::to_string(preGroups * ic + 2) + "\n");
         ck("...the buses' move past the groups", route.intValue() == ChannelMixer::trackCount * ic + 2);
         // a file from after the groups, before the SLICER
-        const int preSlicer = ChannelMixer::trackCount - ChannelMixer::moreSynthTracks - ChannelMixer::polyTracks - ChannelMixer::gameTracks - ChannelMixer::slicerTracks;
+        const int preSlicer = ChannelMixer::trackCount - ChannelMixer::machineTracks - ChannelMixer::moreSynthTracks - ChannelMixer::polyTracks - ChannelMixer::gameTracks - ChannelMixer::slicerTracks;
         const std::string older = "pool 96\nmixer " + std::to_string(preSlicer) + "\nparam mod.route.1.slot ";
         s.apply(older + std::to_string(ChannelMixer::slicerTrack() * ic + 1) + "\n");   // the mixer's first channel, then
         ck("before the SLICER: the mixer's first channel moves past it", route.intValue() == ChannelMixer::mxrTrack(0) * ic + 1);
@@ -365,16 +365,16 @@ int main()
         s.apply(older + std::to_string(preSlicer * ic + 2) + "\n");
         ck("...and the buses'", route.intValue() == ChannelMixer::trackCount * ic + 2);
         // a file from before the GAME (the very last track): every track stays, the buses move up one
-        const int preGame = ChannelMixer::trackCount - ChannelMixer::moreSynthTracks - ChannelMixer::polyTracks - ChannelMixer::gameTracks;
+        const int preGame = ChannelMixer::trackCount - ChannelMixer::machineTracks - ChannelMixer::moreSynthTracks - ChannelMixer::polyTracks - ChannelMixer::gameTracks;
         const std::string recent = "pool 96\nmixer " + std::to_string(preGame) + "\nparam mod.route.1.slot ";
         s.apply(recent + std::to_string(ChannelMixer::groupTrack(7) * ic + 4) + "\n");
         ck("before the GAME: the last group's slot stays", route.intValue() == ChannelMixer::groupTrack(7) * ic + 4);
         s.apply(recent + std::to_string(preGame * ic + 2) + "\n");
         ck("...the buses' move past it", route.intValue() == ChannelMixer::trackCount * ic + 2);
-        s.apply(recent + std::to_string(ChannelMixer::stripSlot(ChannelMixer::busCount + 1 + 3, 1) - (ChannelMixer::gameTracks + ChannelMixer::polyTracks + ChannelMixer::moreSynthTracks) * ic) + "\n");   // the strips began those tracks' inserts lower
+        s.apply(recent + std::to_string(ChannelMixer::stripSlot(ChannelMixer::busCount + 1 + 3, 1) - (ChannelMixer::gameTracks + ChannelMixer::polyTracks + ChannelMixer::moreSynthTracks + ChannelMixer::machineTracks) * ic) + "\n");   // the strips began those tracks' inserts lower
         ck("...a track's strip moves past it", route.intValue() == ChannelMixer::stripSlot(ChannelMixer::busCount + 1 + 3, 1));
         // a file from before the POLY page (the last track now): the same, and a drone's values past every slot
-        const int prePoly = ChannelMixer::trackCount - ChannelMixer::moreSynthTracks - ChannelMixer::polyTracks;
+        const int prePoly = ChannelMixer::trackCount - ChannelMixer::machineTracks - ChannelMixer::moreSynthTracks - ChannelMixer::polyTracks;
         const std::string beforePoly = "pool 96\nmixer " + std::to_string(prePoly) + "\nparam mod.route.1.slot ";
         s.apply(beforePoly + std::to_string(ChannelMixer::gameTrack() * ic + 4) + "\n");
         ck("before the POLY page: the GAME's slot stays", route.intValue() == ChannelMixer::gameTrack() * ic + 4);
@@ -383,12 +383,40 @@ int main()
         s.apply(beforePoly + std::to_string((prePoly + ChannelMixer::busCount + 2) * ic + (ChannelMixer::busCount + 1 + prePoly) * 2) + "\n");
         ck("...and a drone's", route.intValue() == ChannelMixer::slotCount);
         // a file from before there could be more than one of a synth: the POLY page's slot stays, what counts past the tracks moves
-        const int preMore = ChannelMixer::trackCount - ChannelMixer::moreSynthTracks;
+        const int preMore = ChannelMixer::trackCount - ChannelMixer::machineTracks - ChannelMixer::moreSynthTracks;
         const std::string beforeMore = "pool 96\nmixer " + std::to_string(preMore) + "\nparam mod.route.1.slot ";
         s.apply(beforeMore + std::to_string(ChannelMixer::polyTrack() * ic + 4) + "\n");
         ck("before the further synths: the POLY strip's slot stays", route.intValue() == ChannelMixer::polyTrack() * ic + 4);
         s.apply(beforeMore + std::to_string(preMore * ic + 2) + "\n");
         ck("...the buses' move past them", route.intValue() == ChannelMixer::trackCount * ic + 2);
+        // a file from before the drum machines' outputs, the very last tracks now
+        const int preMachines = ChannelMixer::trackCount - ChannelMixer::machineTracks;
+        const std::string beforeMachines = "pool 96\nmixer " + std::to_string(preMachines) + "\nparam mod.route.1.slot ";
+        s.apply(beforeMachines + std::to_string((preMachines - 1) * ic + 4) + "\n");
+        ck("before the drum machines: the last synth's slot stays", route.intValue() == (preMachines - 1) * ic + 4);
+        s.apply(beforeMachines + std::to_string(preMachines * ic + 2) + "\n");
+        ck("...the buses' move past their strips", route.intValue() == ChannelMixer::trackCount * ic + 2);
+
+        // a drum machine: its tracks are its own, in a tab that says so, and it all comes back
+        const int first = Sequencer::trackOf(Sequencer::Kind::machine, 0);
+        std::vector<int> all;
+        for (int i = 0; i < drm::list[drm::tr707].soundCount; ++i)
+            if (sq.useTrack(first + i)) all.push_back(first + i);
+        ck("each of its sounds has a track", static_cast<int>(all.size()) == drm::list[drm::tr707].soundCount && sq.lane(Sequencer::Kind::machine) == all);
+        ck("... past the mixer's own", first >= Sequencer::poolSize && ChannelMixer::machineOf(first) < 0);
+        tabs.tabs.clear();
+        tabs.tabs.push_back({"TR-707", drm::tabMachine(drm::tr707), all});
+        tabs.prune(sq);
+        ck("its tab keeps them", tabs.tabs[0].tracks == all);
+        sq.tracks()[static_cast<std::size_t>(all[3])].stepAt(5).on = true;
+        sq.tracks()[static_cast<std::size_t>(all[3])].stepAt(5).level = 0.75f;
+        const std::string withMachine = s.capture();
+        ck("the file has its lane and its tab", withMachine.find("lanes machine 96 ") != std::string::npos && withMachine.find("drumtab cell:tr707 ") != std::string::npos);
+        s.apply("pool 96\nmixer " + std::to_string(ChannelMixer::trackCount) + "\n");
+        ck("a file without it has none", sq.lane(Sequencer::Kind::machine).empty() && tabs.tabs.empty());
+        s.apply(withMachine);
+        ck("the machine's tracks, tab and steps come back", sq.lane(Sequencer::Kind::machine) == all && tabs.tabs.size() == 1 && tabs.tabs[0].tracks == all &&
+                                                                sq.tracks()[static_cast<std::size_t>(all[3])].stepAt(5).on && std::fabs(sq.tracks()[static_cast<std::size_t>(all[3])].stepAt(5).level - 0.75f) < 0.01f);
     }
 
     // --- SAVE AS PACK: sounds of two packs as a pack of the user's --------------------

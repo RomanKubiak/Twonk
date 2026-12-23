@@ -490,7 +490,7 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
             const int source = r.source.load(std::memory_order_relaxed), slot = r.slot.load(std::memory_order_relaxed);
             if (source < 0 || source >= ModEngine::sourceCount || slot < 0) continue;
             if (slot >= CellRack::polySlot(0)) {   // the POLY page's synths
-                if (impl->blockCells && slot < CellRack::polySlot(CellRack::polyCount))
+                if (impl->blockCells && slot < CellRack::polySlot(CellRack::cellCount))
                     impl->blockCells->polyMod(slot - CellRack::polySlot(0), r.param.load(std::memory_order_relaxed), r.depth.load(std::memory_order_relaxed), impl->mods.buffer(source), frameCount);
                 continue;
             }
@@ -510,7 +510,7 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
             t.frame = timing.frame;
             t.beatsPerBar = t.beatUnit = 4;
             t.flags = ln.running ? cell::transportRunning : 0u;
-            for (int i = 0; i < CellRack::polyCount; ++i) impl->blockCells->polyBegin(i, frameCount, t);
+            for (int i = 0; i < CellRack::cellCount; ++i) impl->blockCells->polyBegin(i, frameCount, t, static_cast<std::uint64_t>(blockStart));
         }
     }
     // the drones start on their own core now, while the rest is rendered here
@@ -593,6 +593,18 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
         for (int i = 0; impl->blockCells && i < CellRack::polyCount; ++i)   // the POLY page's
             if (impl->blockCells->polyEnd(i, impl->loopLeft.data(), impl->loopRight.data(), n, cellDeadline))
                 impl->mixer.addTrack(ChannelMixer::synthTrack(synths::poly, i), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
+        for (int m = 0; impl->blockCells && m < drm::machines; ++m) {   // the drum machines, each output through its own strip
+            if (!impl->blockCells->polyEnd(CellRack::polyCount + m, impl->loopLeft.data(), impl->loopRight.data(), n, cellDeadline)) continue;
+            for (int o = 0; o < drm::outsOf(m); ++o) {
+                const drm::Out& jack = drm::list[m].outs[o];
+                const float* const left = impl->blockCells->machineOut(m, jack.left);
+                const float* const right = jack.right < 0 ? left : impl->blockCells->machineOut(m, jack.right);
+                if (!left || !right) continue;
+                std::copy_n(left, n, impl->loopLeft.data());
+                std::copy_n(right, n, impl->loopRight.data());
+                impl->mixer.addTrack(ChannelMixer::machineTrack(m, o), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
+            }
+        }
     }
     clock.lap(8);  // synths
     // the audio inputs: a strip per channel, or per linked pair, each through its mixer track

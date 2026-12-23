@@ -62,7 +62,7 @@ int trackOfId(const std::string& id)
     return dot == std::string::npos ? -1 : std::atoi(id.c_str() + 6);
 }
 
-constexpr const char* laneNames[Sequencer::kindCount] = {"sampler", "drumsynth", "midi"};
+constexpr const char* laneNames[Sequencer::kindCount] = {"sampler", "drumsynth", "midi", "machine"};
 
 /// @brief A file without a "pool" record is from the 48-track pool (before the sampler tracks
 ///        after the MIDI ones). Every mixer track past the pool sat that much lower then.
@@ -70,7 +70,9 @@ constexpr int oldPool = 48;
 constexpr int poolGrowth = Sequencer::poolSize - oldPool;
 /// @brief The tracks of a file from before there could be more than one of a synth (Synths.hpp): theirs are
 ///        the very last, so no track moved for them, but the effect slots past the tracks counted that much less.
-constexpr int preSynthsTrackCount = ChannelMixer::trackCount - ChannelMixer::moreSynthTracks;
+constexpr int preSynthsTrackCount = ChannelMixer::trackCount - ChannelMixer::machineTracks - ChannelMixer::moreSynthTracks;
+/// @brief ... and of one from before the drum machines' outputs, after all of those: the same.
+constexpr int preMachinesTrackCount = ChannelMixer::trackCount - ChannelMixer::machineTracks;
 /// @brief A file without a "mixer" record is from before the twonk mixer's tracks, the last
 ///        ones. The numbers that count past the tracks (the effect slots) were lower by them.
 ///        One that counts as many less as the PIF and the Laika is from before those, which went
@@ -388,6 +390,7 @@ void Session::apply(const std::string& body)
         std::istringstream scan(body);
         std::string line;
         sequencer.setLane(Sequencer::Kind::midi, {});   // a file from before MIDI tracks has none
+        sequencer.setLane(Sequencer::Kind::machine, {});   // nor drum machines
         while (std::getline(scan, line)) {
             if (line.rfind("order", 0) == 0) {
                 std::istringstream fields(line.substr(5));
@@ -411,6 +414,8 @@ void Session::apply(const std::string& body)
                 sequencer.setLane(Sequencer::Kind::drumSynth, lane);
             else if (name == laneNames[2])
                 sequencer.setLane(Sequencer::Kind::midi, lane);
+            else if (name == laneNames[3])
+                sequencer.setLane(Sequencer::Kind::machine, lane);
             found = true;
         }
         if (!found)
@@ -621,7 +626,8 @@ void Session::apply(const std::string& body)
         growMixer(pool == oldPool, oldTrackCount(pool == oldPool, mixerCounted), true, true);
     else if (mixerTracks == preGroupTrackCount || mixerTracks == preSlicerTrackCount)   // from before the groups or the SLICER
         growMixer(false, mixerTracks, false, true);
-    else if (mixerTracks == preGameTrackCount || mixerTracks == prePolyTrackCount || mixerTracks == preSynthsTrackCount)   // from before the GAME, the POLY page or the further synths
+    else if (mixerTracks == preGameTrackCount || mixerTracks == prePolyTrackCount || mixerTracks == preSynthsTrackCount ||
+             mixerTracks == preMachinesTrackCount)   // from before the GAME, the POLY page, the further synths or the drum machines
         growMixer(false, mixerTracks, false, false);
     if (drumTabs)
         drumTabs->prune(sequencer);

@@ -22,7 +22,7 @@ void setSteps(Track& track, std::initializer_list<int> indices)
 
 Sequencer::Sequencer()
 {
-    for (int i = 0; i < poolSize; ++i)
+    for (int i = 0; i < trackTotal; ++i)
         trackList.emplace_back("Track " + std::to_string(i + 1), 1, 1);
 
     // demo kit on the sampler tracks (the TR-808)
@@ -51,19 +51,25 @@ int Sequencer::addTrack(Kind kind)
 {
     for (int slot = 0; slot < capacityOf(kind); ++slot) {
         const int track = trackOf(kind, slot);
-        if (!isActive(track)) {
-            lanes[laneOf(kind)].push_back(track);
-            displayOrder.push_back(track);
-            ++layoutCount;
+        if (useTrack(track))
             return track;
-        }
     }
     return -1;
 }
 
+bool Sequencer::useTrack(int track)
+{
+    if (track < 0 || track >= trackTotal || isActive(track))
+        return false;
+    lanes[laneOf(kindOf(track))].push_back(track);
+    displayOrder.push_back(track);
+    ++layoutCount;
+    return true;
+}
+
 void Sequencer::removeTrack(int track)
 {
-    if (track < 0 || track >= poolSize)
+    if (track < 0 || track >= trackTotal)
         return;
     std::vector<int>& l = lanes[laneOf(kindOf(track))];
     const auto it = std::find(l.begin(), l.end(), track);
@@ -82,7 +88,7 @@ void Sequencer::setLane(Kind kind, const std::vector<int>& tracks)
     std::vector<int>& l = lanes[laneOf(kind)];
     l.clear();
     for (int track : tracks)
-        if (track >= 0 && track < poolSize && kindOf(track) == kind && std::find(l.begin(), l.end(), track) == l.end())
+        if (track >= 0 && track < trackTotal && kindOf(track) == kind && std::find(l.begin(), l.end(), track) == l.end())
             l.push_back(track);
     syncOrder();
     ++layoutCount;
@@ -92,7 +98,7 @@ void Sequencer::setOrder(const std::vector<int>& tracks)
 {
     displayOrder.clear();
     for (int track : tracks)
-        if (track >= 0 && track < poolSize && isActive(track) &&
+        if (track >= 0 && track < trackTotal && isActive(track) &&
             std::find(displayOrder.begin(), displayOrder.end(), track) == displayOrder.end())
             displayOrder.push_back(track);
     syncOrder();
@@ -119,6 +125,7 @@ void Sequencer::resetLanes()
         setLane(kind, tracks);
     }
     setLane(Kind::midi, {});   // a new set has no MIDI tracks: they are added as needed
+    setLane(Kind::machine, {});
 }
 
 void Sequencer::update(int64_t tick, bool running)

@@ -145,6 +145,7 @@ add_executable(twonk
     src/DarkTimeView.cpp
     src/MidiHub.cpp
     src/MidiTrackView.cpp
+    src/MachineTrackView.cpp
     src/X0xView.cpp
     src/VoiceMidiOut.cpp
     src/CellUi.cpp
@@ -547,6 +548,27 @@ if(QUADRAVERB_ROM_OK)
     target_include_directories(quadraverb PRIVATE ${CMAKE_SOURCE_DIR}/cells/quadraverb/upstream)
     target_compile_definitions(quadraverb PRIVATE QUADRAVERB_ROM="${CMAKE_SOURCE_DIR}/cells/quadraverb/rom/qvv203.bin")
     set_source_files_properties(${QV_SOURCES} PROPERTIES COMPILE_OPTIONS "-O3")
+endif()
+
+# TR707: lemus's Roland TR-707 (AGPL-3.0), its sound board alone; the samples are Roland's, in four ROMs
+set(T7 ${CMAKE_SOURCE_DIR}/cells/tr707)
+set(TR707_OK ON)
+foreach(rom "ic34;fd2bfe67d4d03d2b2134aa7feebe9167c44b1f8d" "ic35;5cc866f345906d817147ae2a61bc36d7be926511"
+            "ic19;965e23ad71e1f95d56307fa67272725dff46ba67" "ic22;6c7c0f002ed66e4ccf182a4538d9bb239623ac43")
+    list(POP_FRONT rom chip sum)
+    twonk_rom(one tr707 cells/tr707/rom/tr707_${chip}.bin ${sum})
+    if(NOT one)
+        set(TR707_OK OFF)
+    endif()
+endforeach()
+if(TR707_OK)
+    file(GLOB T7_SOURCES CONFIGURE_DEPENDS ${T7}/upstream/tr707/core/*.cpp)
+    twonk_cell(tr707 SOURCES cells/tr707/main.cpp ${T7_SOURCES} cells/tr707/Rom.S LUA cells/tr707/panel.lua LUA_LIB cells/runtime/neon.lua)
+    set_target_properties(tr707 PROPERTIES CXX_STANDARD 20)
+    target_include_directories(tr707 PRIVATE ${T7}/upstream)
+    set_source_files_properties(cells/tr707/Rom.S PROPERTIES COMPILE_OPTIONS "-Wa,-I${T7}/rom"
+                                OBJECT_DEPENDS "${T7}/rom/tr707_ic34.bin;${T7}/rom/tr707_ic35.bin;${T7}/rom/tr707_ic19.bin;${T7}/rom/tr707_ic22.bin")
+    set_source_files_properties(cells/tr707/main.cpp ${T7_SOURCES} PROPERTIES COMPILE_OPTIONS "-O3")
 endif()
 
 # JD990: gearmulator's Roland JD-990 (GPL-3.0) running the instrument's own firmware, which is not in the

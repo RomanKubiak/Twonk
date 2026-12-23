@@ -108,6 +108,9 @@ public:
     /// @brief The block's sound - synchronous: waited for until @p deadlineNs; else the block
     ///        before's. False when it is not there in time (@p left and @p right untouched).
     bool endBlock(int instance, float* left, float* right, unsigned int frames, std::int64_t deadlineNs);
+    /// @brief Output @p channel of the block @ref endBlock has just given (a cell with more than a
+    ///        pair has them all here), until the next @ref beginBlock; null when none came back.
+    const float* output(int instance, int channel) const;
     /// @}
     /// @brief Whether @ref process waits for the cell (no delay, a deadline) or runs it a block
     ///        behind (never waiting: the default). Any thread; takes effect at the next block,
