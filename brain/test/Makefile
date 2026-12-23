@@ -158,12 +158,12 @@ INSERT_CELLS = filter_test eq_test comp_test drive_test plate_test
 sections_empty.o: ../cells/runtime/Sections.S
 	$(CC) -c -o $@ ../cells/runtime/Sections.S
 FILTER_SRC = ../cells/filter/main.cpp ../cells/filter/LadderFilter.cpp ../cells/filter/VaFilter.cpp
-FILTER_DEPS = $(FILTER_SRC) ../cells/filter/LadderFilter.hpp ../cells/filter/VaFilter.hpp ../cells/filter/Polivoks.hpp ../cells/filter/panel.lua
-filter_test: $(FILTER_DEPS) $(CELL_DEPS)
+FILTER_DEPS = $(FILTER_SRC) ../cells/filter/LadderFilter.hpp ../cells/filter/VaFilter.hpp ../cells/filter/Polivoks.hpp ../cells/filter/Acid.hpp ../cells/filter/panel.lua
+filter_test: $(FILTER_DEPS) $(CELL_DEPS) open303.a
 	$(CC) -c -o sections_fl.o -DCELL_UI_LUA='"$(abspath ../cells/filter/panel.lua)"' ../cells/runtime/Sections.S
-	$(PROGRAM) $(CXXFLAGS) -O2 -I../include -I../cells/runtime -I../cells/filter -o $@ $(FILTER_SRC) ../cells/runtime/Cell.cpp sections_fl.o -lpthread
-test_filter: test_filter.cpp ../cells/filter/Polivoks.hpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp filter_test
-	$(PROGRAM) $(CXXFLAGS) -O2 $(SAN) $(INC) -I../cells/filter -o $@ test_filter.cpp ../src/CellHost.cpp -lpthread
+	$(PROGRAM) $(CXXFLAGS) -O2 -I../include -I../cells/runtime -I../cells/filter -isystem ../third_party/open303/Source/DSPCode -o $@ $(FILTER_SRC) ../cells/runtime/Cell.cpp sections_fl.o open303.a -lpthread
+test_filter: test_filter.cpp ../cells/filter/Polivoks.hpp ../cells/filter/Acid.hpp open303.a ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp filter_test
+	$(PROGRAM) $(CXXFLAGS) -O2 $(SAN) $(INC) -I../cells/filter -isystem ../third_party/open303/Source/DSPCode -o $@ test_filter.cpp ../src/CellHost.cpp open303.a -lpthread
 eq_test: ../cells/eq/main.cpp ../src/Equalizer.cpp ../include/Equalizer.hpp $(CELL_DEPS) sections_empty.o
 	$(PROGRAM) $(CXXFLAGS) -I../include -I../cells/runtime -o $@ ../cells/eq/main.cpp ../src/Equalizer.cpp ../cells/runtime/Cell.cpp sections_empty.o -lpthread
 comp_test: ../cells/comp/main.cpp ../src/Compressor.cpp ../include/Compressor.hpp $(CELL_DEPS) sections_empty.o

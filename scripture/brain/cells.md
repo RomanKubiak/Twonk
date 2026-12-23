@@ -30,7 +30,7 @@ GPL-3.0, like the geonkick drum cell),
 Twonk that is sold), and what were the core's own
 inserts until 2026-12-14: [filter](cells/filter.md), the FILTER (the LADDER, JUCE's ladder filter with a
 feedback loop, beside the POLIVOKS, rebuilt from its circuit and fitted to ngspice, and va-filter's
-SALLEN-KEY and SVF; GPL-3.0), [eq](cells/eq.md), the EQ, [comp](cells/comp.md), the COMP (its sidechain another
+SALLEN-KEY and SVF, and the brain's 303s' own filter, Open303's; GPL-3.0), [eq](cells/eq.md), the EQ, [comp](cells/comp.md), the COMP (its sidechain another
 track), [drive](cells/drive.md), the DRIVE (the odyssey board's models and the Tone Bender) and
 [plate](cells/plate.md), the REVERB (Dattorro's plate). Every insert effect is a cell now but
 [EXTERNAL](external.md), which goes out to an effect on the desk; only the

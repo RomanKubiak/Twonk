@@ -375,9 +375,12 @@ endfunction()
 # the DRIVE's models the odyssey firmware's own (so the insert and the board's per-voice drive
 # are one implementation) and the Pro-One's Tone Bender
 # FILTER: the LADDER (JUCE's) with the POLIVOKS (from its circuit) and va-filter's SALLEN-KEY and SVF
-# (GPL-3.0, so this program is too); its Lua only shows the chosen model's values
-twonk_cell(filter SOURCES cells/filter/main.cpp cells/filter/LadderFilter.cpp cells/filter/VaFilter.cpp LUA cells/filter/panel.lua)
+# (GPL-3.0, so this program is too) and the 303s' filter (Open303's, above); its Lua only shows the chosen model's values
+twonk_cell(filter SOURCES cells/filter/main.cpp cells/filter/LadderFilter.cpp cells/filter/VaFilter.cpp
+           third_party/open303/Source/DSPCode/rosic_TeeBeeFilter.cpp third_party/open303/Source/DSPCode/rosic_OnePoleFilter.cpp
+           LUA cells/filter/panel.lua)
 target_include_directories(filter PRIVATE ${CMAKE_SOURCE_DIR}/cells/filter)
+target_include_directories(filter SYSTEM PRIVATE ${CMAKE_SOURCE_DIR}/third_party/open303/Source/DSPCode)
 twonk_cell(eq SOURCES cells/eq/main.cpp src/Equalizer.cpp)
 twonk_cell(comp SOURCES cells/comp/main.cpp src/Compressor.cpp)
 twonk_cell(drive SOURCES cells/drive/main.cpp src/ToneBender.cpp ${ODYSSEY_INCLUDE}/../src/Drive.cpp)

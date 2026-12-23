@@ -1,5 +1,5 @@
 /// @file main.cpp
-/// @brief filter: the FILTER insert - four filter models behind one MODEL choice, with a feedback
+/// @brief filter: the FILTER insert - five filter models behind one MODEL choice, with a feedback
 ///        loop round the filter (the output back to the input, its DC taken out so it cannot lock
 ///        up) and a dry/wet mix (scripture/brain/cells/filter.md).
 ///
@@ -8,8 +8,9 @@
 ///   LP, BP, or the two mixed at equal power (the Eurorack version's MIX).
 /// - SALLEN-KEY: va-filter's MS-20-like low pass (VaFilter.hpp, GPL-3.0).
 /// - SVF: va-filter's Wasp-like multimode (LP, HP, BP, NOTCH, BP NORM).
+/// - TB-303: the filter of the brain's 303s, Open303's (Acid.hpp).
 ///
-/// The three after the ladder run at twice the rate, through va-filter's half-band filters, behind
+/// The four after the ladder run at twice the rate, through va-filter's half-band filters, behind
 /// its DC filter. This program is GPL-3.0 because va-filter is (VaFilter.cpp).
 ///
 /// The values keep the LADDER's order, the new ones after them, so a session's values and the MOD
@@ -21,6 +22,7 @@
 #include <cstdio>
 #include <memory>
 
+#include "Acid.hpp"
 #include "Cell.hpp"
 #include "LadderFilter.hpp"
 #include "Polivoks.hpp"
@@ -30,7 +32,7 @@ namespace {
 
 enum Value { vMode, vCutoff, vReso, vDrive, vFeedback, vMix, vModel, vSvfMode, vPoliMode, vBlend, valueCount };
 enum MeterId { mIn, mOut, meterCount };
-enum Model { ladderModel, polivoksModel, sallenKeyModel, svfModel, modelCount };
+enum Model { ladderModel, polivoksModel, sallenKeyModel, svfModel, tb303Model, modelCount };
 constexpr float defaults[valueCount] = {1.0f, 0.75f, 0.2f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.5f};   // LP24 ladder
 constexpr float pi = 3.14159265358979f;
 constexpr float minCutoff = 20.0f;
@@ -57,7 +59,7 @@ void describe(cell::Descriptor& d)
     cell::addParam(d, "drive", "DRIVE", "DRIVE", 0.0f, 1.0f, defaults[vDrive]);
     cell::addParam(d, "feedback", "FEEDBACK", "DRIVE", 0.0f, 1.0f, defaults[vFeedback]);
     cell::addParam(d, "mix", "MIX", "OUT", 0.0f, 1.0f, defaults[vMix]);
-    cell::addOption(d, "model", "MODEL", "FILTER", {"LADDER", "POLIVOKS", "SALLEN-KEY", "SVF"}, 0, cell::radio);
+    cell::addOption(d, "model", "MODEL", "FILTER", {"LADDER", "POLIVOKS", "SALLEN-KEY", "SVF", "TB-303"}, 0, cell::radio);
     cell::addOption(d, "svfmode", "SVF MODE", "FILTER", {"LP", "HP", "BP", "NOTCH", "BP NORM"}, 0, cell::radio);
     cell::addOption(d, "polimode", "OUTPUT", "FILTER", {"LP", "BP", "MIX"}, 0, cell::radio);
     cell::addParam(d, "blend", "LP > BP", "FILTER", 0.0f, 1.0f, defaults[vBlend]);
@@ -73,12 +75,13 @@ struct Chain {
     va::SallenKey sk;
     va::Svf svf;
     polivoks::Filter poli;
+    acid::Filter acid;
     float last = 0.0f, loopDc = 0.0f;   ///< the feedback loop's previous output, and its DC
     void reset()
     {
         dc = {};
         up.reset(), down.reset();
-        sk.reset(), svf.reset(), poli.reset();
+        sk.reset(), svf.reset(), poli.reset(), acid.reset();
         last = loopDc = 0.0f;
     }
 };
@@ -147,6 +150,7 @@ public:
         if (index == vCutoff) {
             double hzText = cutoffHz(value);
             if (m == polivoksModel) hzText = std::clamp(hzText, poliLow, poliHigh);
+            if (m == tb303Model) hzText = std::clamp(hzText, acid::minHz, acid::maxHz);
             if (hzText >= 1000.0) std::snprintf(out, size, "%.1f kHz", hzText / 1000.0);
             else std::snprintf(out, size, hzText < 100.0 ? "%.1f Hz" : "%.0f Hz", hzText);
             return;
@@ -177,7 +181,8 @@ private:
     double targetHz() const
     {
         const double h = cutoffHz(v[vCutoff]);
-        return modelOf(v[vModel]) == polivoksModel ? std::clamp(h, poliLow, poliHigh) : h;
+        const int m = modelOf(v[vModel]);
+        return m == polivoksModel ? std::clamp(h, poliLow, poliHigh) : m == tb303Model ? std::clamp(h, acid::minHz, acid::maxHz) : h;
     }
     /// @brief The models' settings from the glided cutoff and resonance, at the oversampled rate.
     void updateModels()
@@ -189,12 +194,14 @@ private:
         for (Chain& c : chains) {
             c.sk.update(), c.svf.update();
             c.poli.set(hz, res, rate2);
+            c.acid.set(hz, res, rate2);
         }
     }
     float tick(Chain& c, float x)
     {
         switch (model) {
         case sallenKeyModel: return c.sk.tick(x);
+        case tb303Model: return static_cast<float>(c.acid.tick(static_cast<double>(x * params.drive)));
         case svfModel: {
             // va-filter's circuit gives LP and BP at -6 dB and HP at -14 dB; made up, so that a change of
             // model or mode keeps the level (NOTCH and BP NORM are at 0 dB already)

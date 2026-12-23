@@ -1,8 +1,9 @@
 // The FILTER cell (cells/filter): its POLIVOKS against what ngspice made of the circuit (the figures
 // below come from brain/tools/polivoks/fit.cpp's runs of core.cir), then the real cell through
 // CellHost: every model passes low tones and stops high ones (the SVF's HP the other way), the
-// POLIVOKS screams with its pot at the foot, nothing blows up driven hard with the loop fed back,
+// POLIVOKS screams with its pot at the foot, the TB-303 is the 303s' own filter, nothing blows up driven hard with the loop fed back,
 // and a mono block gives two equal channels.
+#include "Acid.hpp"
 #include "CellHost.hpp"
 #include "Polivoks.hpp"
 
@@ -140,13 +141,14 @@ int main()
     };
     const float cutoff1k = static_cast<float>(std::log(1000.0 / 20.0) / std::log(1000.0));   // CUTOFF at 1 kHz
     set("cutoff", cutoff1k), set("reso", 0.0f), set("drive", 0.0f), set("feedback", 0.0f), set("mix", 1.0f);
-    const char* names[] = {"LADDER", "POLIVOKS", "SALLEN-KEY", "SVF"};
-    for (int model = 0; model < 4; ++model) {
+    const char* names[] = {"LADDER", "POLIVOKS", "SALLEN-KEY", "SVF", "TB-303"};
+    for (int model = 0; model < 5; ++model) {
         set("model", static_cast<float>(model));
         if (model == 0) set("mode", 1.0f);
         const double low = levelOf(100.0), high = levelOf(8000.0);
         std::printf("%-10s LP: 100 Hz %+.1f dB, 8 kHz %+.1f dB\n", names[model], low, high);
-        CHECK(std::fabs(low) < 1.0);   // passes, at its level
+        // passes, at its level; the TB-303's knee is a soft one, the 303s' own filter is 2.8 dB down here
+        CHECK(std::fabs(low) < (model == 4 ? 3.5 : 1.0));
         CHECK(high < low - 20.0);      // two poles, three octaves up
     }
     // the SVF's HP: the other way round
@@ -170,8 +172,28 @@ int main()
         set("reso", 0.0f);
     }
 
+    // the TB-303 against the 303s' filter run as Open303 runs it, at four times the rate (at +6 dB):
+    // the same response through the cell, its resonance and slope included
+    set("model", 4.0f);
+    for (float reso : {0.0f, 0.5f, 1.0f}) {
+        set("reso", reso);
+        for (double hz : {100.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0}) {
+            rosic::TeeBeeFilter f;
+            f.setSampleRate(4 * cellRate);
+            f.setFeedbackHighpassCutoff(150.0);
+            f.setResonance(100.0 * static_cast<double>(reso));
+            f.setCutoff(20.0 * std::pow(1000.0, static_cast<double>(cutoff1k)));
+            std::vector<double> v;
+            for (int i = 0; i < static_cast<int>(4 * cellRate * 0.4); ++i) v.push_back(f.getSample(0.05 * std::sin(2 * M_PI * hz * i / (4 * cellRate))));
+            const double want = db(harmonic(v, hz, 1, 4 * cellRate) / 0.1), got = levelOf(hz);
+            std::printf("TB-303     reso %.1f, %4.0f Hz: %+.1f dB (the 303's %+.1f)\n", static_cast<double>(reso), hz, got, want);
+            CHECK(std::fabs(got - want) < 0.5);
+        }
+    }
+    set("reso", 0.0f);
+
     // every model, every mode, driven hard with the loop fed back: finite and bounded; mono stays mono
-    for (int model = 0; model < 4; ++model) {
+    for (int model = 0; model < 5; ++model) {
         set("model", static_cast<float>(model));
         for (float reso : {0.0f, 0.7f, 1.0f})
             for (float drive : {0.0f, 1.0f}) {

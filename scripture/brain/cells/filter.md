@@ -1,6 +1,6 @@
 # filter: the FILTER insert
 
-The FILTER insert type runs through this cell (see [cells.md](../cells.md)): four filter models
+The FILTER insert type runs through this cell (see [cells.md](../cells.md)): five filter models
 behind one MODEL choice, with the old LADDER's feedback loop round them (the output back to the
 input, a 10 Hz DC blocker in the loop so it cannot lock up) and its dry/wet mix.
 
@@ -10,6 +10,7 @@ input, a 10 Hz DC blocker in the loop so it cannot lock up) and its dry/wet mix.
 | POLIVOKS | The Polivoks synthesizer's filter: two programmable op amps as integrators; LP, BP, or the two mixed at equal power | Its circuit ([clarionut/Polivoks_filter](https://github.com/clarionut/Polivoks_filter), the original's filter as a Eurorack board), fitted to ngspice: below |
 | SALLEN-KEY | A 2-pole low pass after the MS-20's second revision (OTA core, op amp buffers, a diode pair on the resonance) | [Fredemus/va-filter](https://github.com/Fredemus/va-filter) (GPL-3.0), ported from Rust |
 | SVF | A 2-pole multimode after the EDP Wasp's: LP, HP, BP, NOTCH, BP NORM | va-filter, ported |
+| TB-303 | The filter of the brain's own 303s: a low pass after the TB-303's diode ladder | [Open303](https://github.com/RobinSchmidt/Open303) (MIT), the submodule the 303s run on |
 
 **Licence.** va-filter is GPL-3.0, so this cell program is too: like the geonkick and OpenRig
 cells, it is a separate program the core runs, and its sources stay with it.
@@ -20,6 +21,7 @@ cells, it is a separate program the core runs, and its sources stay with it.
 | LADDER | [LadderFilter.hpp](../../../brain/cells/filter/LadderFilter.hpp), [LadderFilter.cpp](../../../brain/cells/filter/LadderFilter.cpp) |
 | POLIVOKS | [Polivoks.hpp](../../../brain/cells/filter/Polivoks.hpp) |
 | SALLEN-KEY, SVF, the half-band filters, the DC filter | [VaFilter.hpp](../../../brain/cells/filter/VaFilter.hpp), [VaFilter.cpp](../../../brain/cells/filter/VaFilter.cpp) |
+| TB-303 | [Acid.hpp](../../../brain/cells/filter/Acid.hpp), over [third_party/open303](../../../brain/third_party/open303) |
 | The panel's hooks: only the chosen model's values shown | [panel.lua](../../../brain/cells/filter/panel.lua) |
 | The POLIVOKS' circuit, and the fit against it | [brain/tools/polivoks/core.cir](../../../brain/tools/polivoks/core.cir), [fit.cpp](../../../brain/tools/polivoks/fit.cpp) |
 | Tests | [test_filter.cpp](../../../brain/test/test_filter.cpp) (the models, the POLIVOKS against the circuit), [test_inserts_cell.cpp](../../../brain/test/test_inserts_cell.cpp) (the LADDER against its filter) |
@@ -33,12 +35,12 @@ with a LADDER opens as the FILTER on LADDER.
 | Value | Group | What it does |
 |---|---|---|
 | MODE | FILTER | The LADDER's: LP12, LP24 (the default), HP12, HP24, BP12, BP24 |
-| CUTOFF | FILTER | 20 Hz .. 20 kHz on a log scale. For POLIVOKS, kept within its pot's range, 5.2 Hz .. 10.4 kHz |
+| CUTOFF | FILTER | 20 Hz .. 20 kHz on a log scale. For POLIVOKS, kept within its pot's range, 5.2 Hz .. 10.4 kHz; for TB-303, 200 Hz .. 20 kHz |
 | RESO | FILTER | Resonance. For POLIVOKS: its pot, from its top (a Q of one) to its foot, where it screams |
-| DRIVE | DRIVE | The input's level: LADDER 1 .. 10; SALLEN-KEY and SVF va-filter's 0 .. 24 dB; POLIVOKS 0 .. 20 dB into the circuit, half of it taken back after |
+| DRIVE | DRIVE | The input's level: LADDER 1 .. 10; SALLEN-KEY and SVF va-filter's 0 .. 24 dB, TB-303 the same; POLIVOKS 0 .. 20 dB into the circuit, half of it taken back after |
 | FEEDBACK | DRIVE | Output fed back to the input, up to 1.2 |
 | MIX | OUT | The wet share |
-| MODEL | FILTER | LADDER, POLIVOKS, SALLEN-KEY, SVF. A change starts the filter from silence |
+| MODEL | FILTER | LADDER, POLIVOKS, SALLEN-KEY, SVF, TB-303. A change starts the filter from silence |
 | SVF MODE | FILTER | The SVF's: LP, HP, BP, NOTCH, BP NORM |
 | OUTPUT | FILTER | The POLIVOKS': LP, BP, MIX |
 | LP > BP | FILTER | The POLIVOKS' MIX between LP and BP, at equal power |
@@ -54,12 +56,13 @@ than steps.
 **Mono.** A mono block runs the filter once. The second channel takes over the first's state when
 the signal turns stereo.
 
-**The three new models.** They run at twice the rate, behind va-filter's DC filter, through its
+**The models after the LADDER.** They run at twice the rate, behind va-filter's DC filter, through its
 8th-order steep polyphase half-band filters, as va-filter runs them below 88.2 kHz.
 
 **Levels.** va-filter's SVF gives its LP and BP at -6 dB and its HP at -14 dB, the circuit's
 gains. The cell makes those up, so a change of model or mode keeps the level; NOTCH and BP NORM
-are at 0 dB already. Each model passes within 0.2 dB (`test_filter`).
+are at 0 dB already. Each model but the TB-303, whose knee is soft, passes
+within 0.2 dB at 100 Hz (`test_filter`).
 
 ## POLIVOKS: from the circuit, through ngspice
 
@@ -156,6 +159,22 @@ unbounded time on the audio thread. va-filter's loop has no bound.
 
 They cost more when driven hard. A mono signal halves it.
 
+## TB-303: Open303's
+
+`rosic::TeeBeeFilter`, the class the brain's 303s play ([Tb303.cpp](../../../brain/src/Tb303.cpp)),
+from the same submodule and run as Open303 runs it: its `TB_303` mode (four coupled stages, after
+the diode ladder), the 150 Hz high pass in the resonance's path, four times the sample rate.
+
+- **The slope** is the 303's, usually called 18 dB an octave. The four stages load each other, so
+  the knee is soft and the slope grows: with CUTOFF at 1 kHz and RESO at 0, 14 dB from 1 to 2 kHz,
+  19 dB from 2 to 4 kHz, 22 dB from 4 to 8 kHz. 100 Hz is already 3 dB down.
+- **The bass** drops as RESO goes up, as on the 303: nothing is made up for it.
+- **CUTOFF** stops at 200 Hz, as the class does.
+- **RESO** is the 303's knob, 0 .. 100%.
+- **The level:** the filter passes at +6 dB; the cell takes that back.
+- **DRIVE** is the cell's: 0 .. 24 dB into a tanh in front of the filter, which itself is linear.
+  The tanh also bounds the FEEDBACK loop, which the 303 has not got.
+
 ## Meters
 
 `in` and `out`: the peaks of both channels since the core last took them.
@@ -164,8 +183,8 @@ They cost more when driven hard. A mono signal halves it.
 
 `test_filter`:
 - the POLIVOKS model against the circuit's figures from the fit;
-- in the cell: every model's pass and stop bands, the SVF's HP, the POLIVOKS oscillating, every
-  model and resonance driven hard with the loop fed back (finite, bounded), and a mono block
-  staying mono.
+- in the cell: every model's pass and stop bands, the SVF's HP, the POLIVOKS oscillating, the
+  TB-303 against the 303s' filter, every model and resonance driven hard with the loop
+  fed back (finite, bounded), and a mono block staying mono.
 
 `test_inserts_cell` checks the LADDER model sample for sample against `ladder::LadderFilter`.
