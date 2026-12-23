@@ -27,9 +27,10 @@ struct FaderLook {
     ImU32 cap = 0;                      ///< With @ref thumb: a plastic cap of this colour (@ref caps) for the thumb.
 };
 
-/// @brief The plastic caps' colours: a channel's, an input's, an output's, the master's.
+/// @brief The plastic caps' colours: a channel's, a group's, an input's, an output's, the master's.
 namespace caps {
 constexpr ImU32 channel = IM_COL32(228, 228, 222, 255);
+constexpr ImU32 group = IM_COL32(246, 200, 22, 255);
 constexpr ImU32 input = IM_COL32(40, 62, 168, 255);
 constexpr ImU32 output = IM_COL32(28, 158, 82, 255);
 constexpr ImU32 master = IM_COL32(214, 38, 34, 255);

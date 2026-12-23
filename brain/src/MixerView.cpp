@@ -622,7 +622,7 @@ void MixerView::drawStrip(int track, ImVec2 pos, ImVec2 size, float dt)
     look.meter = &meter;
     look.mark = (0.0f - floorDb) / (trackTopDb - floorDb);
     look.thumb = true;
-    look.cap = isInput ? widgets::caps::input : widgets::caps::channel;
+    look.cap = isGroup ? widgets::caps::group : isInput ? widgets::caps::input : widgets::caps::channel;
     ImGui::SetCursorScreenPos(ImVec2(innerX + Theme::px(2.0f), y));
     float value = strip.level->normalized();
     if (widgets::fader("fader", ImVec2(faderW - Theme::px(2.0f), bottom - y), &value, look)) {
@@ -933,7 +933,7 @@ void MixerView::drawConsoleStrip(int track, ImVec2 pos, float width, float heigh
     widgets::textCentered(ImVec2(x, y), ImVec2(x + w, y + Theme::px(14.0f)), text, Theme::px(11.0f), Theme::ink(Theme::textAlpha));
     y += Theme::px(16.0f);
     consoleFader(strip.level, engine.trackLevels(track), true, trackHolds[static_cast<std::size_t>(track)], x, y, w, end.y - pad, dt, false,
-                 ChannelMixer::isInputTrack(track) ? widgets::caps::input : widgets::caps::channel);
+                 isGroup ? widgets::caps::group : ChannelMixer::isInputTrack(track) ? widgets::caps::input : widgets::caps::channel);
     ImGui::PopID();
 }
 
