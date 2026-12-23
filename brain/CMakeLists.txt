@@ -494,6 +494,17 @@ twonk_cell(metasonix SOURCES cells/metasonix/main.cpp cells/metasonix/Net.cpp ce
 set_source_files_properties(cells/metasonix/main.cpp cells/metasonix/Net.cpp cells/metasonix/Boards.cpp PROPERTIES COMPILE_OPTIONS "-O3")
 target_include_directories(comb PRIVATE ${CMAKE_SOURCE_DIR}/cells/comb/upstream)
 
+# COMP3630 and BBE362: lemus's circuits of the Alesis 3630 and the BBE 362 (AGPL-3.0), so as with
+# OPENRIG nothing of them goes near the twonk target (cells/comp3630/README.md); -O3 as upstream builds them
+foreach(unit "comp3630;a3630;unit.cpp;oversampler.cpp" "bbe362;bbe362;unit.cpp;oversampler.cpp;xr1071.cpp")
+    list(POP_FRONT unit name core)
+    set(upstream ${CMAKE_SOURCE_DIR}/cells/${name}/upstream)
+    list(TRANSFORM unit PREPEND ${upstream}/${core}/core/)
+    twonk_cell(${name} SOURCES cells/${name}/main.cpp ${unit} LUA cells/${name}/panel.lua PRESETS cells/${name}/presets.txt)
+    target_include_directories(${name} PRIVATE ${upstream})
+    set_source_files_properties(cells/${name}/main.cpp ${unit} PROPERTIES COMPILE_OPTIONS "-O3")
+endforeach()
+
 # OPENRIG: the three distortion pedals of Siryu6/openrig-fx, ported from its Rust. GPL-3.0-or-later,
 # so as with GEONKICK nothing of it goes near the twonk target (cells/openrig/README.md).
 twonk_cell(openrig SOURCES cells/openrig/main.cpp cells/openrig/Pedals.cpp cells/openrig/Dsp.cpp LUA cells/openrig/panel.lua)

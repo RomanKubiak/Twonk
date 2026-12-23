@@ -127,3 +127,8 @@ metasonix_test
 test_metasonix
 sections_ms.o
 test_arcade
+comp3630_test
+bbe362_test
+test_lemus
+sections_a3.o
+sections_be.o

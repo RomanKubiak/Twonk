@@ -58,6 +58,8 @@ const std::array<TypeInfo, typeCount>& types()
         t[comb].name = "COMB";
         t[ps101].name = "PS-101";
         t[metasonix].name = "METASONIX";
+        t[comp3630].name = "3630";
+        t[bbe362].name = "BBE 362";
         return t;
     }();
     return list;

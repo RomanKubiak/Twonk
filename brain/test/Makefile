@@ -14,7 +14,7 @@ TESTS = test_xypad test_clockin test_keyarp test_recorder test_keytrigger test_s
         test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive test_schaltwerk \
         test_2k2m test_spring test_hive test_alienator test_mididecode test_videofx test_cell test_cellui \
         test_cellrack test_alienator_cell test_vacmod_cell test_2k2m_cell test_spring_cell test_bbd \
-        test_inserts_cell test_screens test_synth_cell test_drop test_grains test_tresonator test_glitch test_openrig test_sher test_tuner test_resonator test_comb test_slicer test_ps101 test_filter test_metasonix test_arcade
+        test_inserts_cell test_screens test_synth_cell test_drop test_grains test_tresonator test_glitch test_openrig test_sher test_tuner test_resonator test_comb test_slicer test_ps101 test_filter test_metasonix test_lemus test_arcade
 
 # As many at once as there are cores and free gigabytes: a compiler with the sanitizers takes up to one.
 ifndef JOBS
@@ -301,18 +301,31 @@ metasonix_test: $(MS_SRC) $(MS)/Net.hpp $(MS)/Boards.hpp $(MS)/Tubes.hpp $(MS)/p
 	$(PROGRAM) $(CXXFLAGS) -O3 -I../include -I../cells/runtime -I$(MS) -o $@ $(MS_SRC) ../cells/runtime/Cell.cpp sections_ms.o -lpthread
 test_metasonix: test_metasonix.cpp $(MS)/Tubes.hpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp metasonix_test
 	$(PROGRAM) $(CXXFLAGS) -O2 $(SAN) $(INC) -I$(MS) -o $@ test_metasonix.cpp ../src/CellHost.cpp -lpthread
+# lemus's circuits, the 3630 and the BBE 362, each as its cell and alone
+A3630 = ../cells/comp3630/upstream
+BBE362 = ../cells/bbe362/upstream
+A3630_SRC = $(A3630)/a3630/core/unit.cpp $(A3630)/a3630/core/oversampler.cpp
+BBE362_SRC = $(BBE362)/bbe362/core/unit.cpp $(BBE362)/bbe362/core/oversampler.cpp $(BBE362)/bbe362/core/xr1071.cpp
+comp3630_test: ../cells/comp3630/main.cpp $(A3630_SRC) $(wildcard $(A3630)/a3630/core/*.h) ../cells/comp3630/panel.lua ../cells/comp3630/presets.txt $(CELL_DEPS)
+	$(CC) -c -o sections_a3.o -DCELL_UI_LUA='"$(abspath ../cells/comp3630/panel.lua)"' -DCELL_PRESETS='"$(abspath ../cells/comp3630/presets.txt)"' ../cells/runtime/Sections.S
+	$(PROGRAM) $(CXXFLAGS) -O2 -I../include -I../cells/runtime -I$(A3630) -o $@ ../cells/comp3630/main.cpp $(A3630_SRC) ../cells/runtime/Cell.cpp sections_a3.o -lpthread
+bbe362_test: ../cells/bbe362/main.cpp $(BBE362_SRC) $(wildcard $(BBE362)/bbe362/core/*.h) ../cells/bbe362/panel.lua ../cells/bbe362/presets.txt $(CELL_DEPS)
+	$(CC) -c -o sections_be.o -DCELL_UI_LUA='"$(abspath ../cells/bbe362/panel.lua)"' -DCELL_PRESETS='"$(abspath ../cells/bbe362/presets.txt)"' ../cells/runtime/Sections.S
+	$(PROGRAM) $(CXXFLAGS) -O2 -I../include -I../cells/runtime -I$(BBE362) -o $@ ../cells/bbe362/main.cpp $(BBE362_SRC) ../cells/runtime/Cell.cpp sections_be.o -lpthread
+test_lemus: test_lemus.cpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp comp3630_test bbe362_test
+	$(PROGRAM) $(CXXFLAGS) -O2 $(SAN) $(INC) -I$(A3630) -I$(BBE362) -o $@ test_lemus.cpp $(A3630_SRC) $(BBE362_SRC) ../src/CellHost.cpp -lpthread
 test_comb: test_comb.cpp ../cells/comb/upstream/CombFilterDSP.hpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp comb_test
 	$(PROGRAM) $(CXXFLAGS) -O2 $(SAN) $(INC) -I../cells/comb/upstream -o $@ test_comb.cpp ../src/CellHost.cpp -lpthread
 
 # the panels: the sections read back, the made panel, the Lua's hooks and drawing
 CELLUI_SRC = ../src/CellUi.cpp ../libctrlr/src/ctrlr.cpp
 CELLUI_INC = -DCTRLR_STATIC -I../libctrlr/include -isystem $(CHIP_TP)/json -isystem $(CHIP_TP)/lua
-test_cellui: test_cellui.cpp $(CELLUI_SRC) ../include/CellUi.hpp ../libctrlr/include/ctrlr/ctrlr.hpp lua.a stardust_lpd_test alienator_test tresonator_test glitch_test openrig_test sher_test tuner_test resonator_test comb_test ps101_test metasonix_test tube2k2m_test
+test_cellui: test_cellui.cpp $(CELLUI_SRC) ../include/CellUi.hpp ../libctrlr/include/ctrlr/ctrlr.hpp lua.a stardust_lpd_test alienator_test tresonator_test glitch_test openrig_test sher_test tuner_test resonator_test comb_test ps101_test metasonix_test tube2k2m_test comp3630_test bbe362_test
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) $(CELLUI_INC) -I../cells/runtime -o $@ test_cellui.cpp $(CELLUI_SRC) ../cells/runtime/Cell.cpp lua.a -lpthread
 
 # the rack finds the cell where the app would: cells/stardust_lpd (TWONK_CELLS=./cells)
 CELLRACK_SRC = ../src/CellRack.cpp ../src/SynthCell.cpp $(SYNTH_UNITS) ../src/LoopCell.cpp ../src/ChannelMixer.cpp ../src/ExternalLoop.cpp ../src/LevelMeter.cpp ../src/CellCatalog.cpp ../src/CellHost.cpp ../src/Parameters.cpp ../src/Effects.cpp ../src/Equalizer.cpp ../src/Compressor.cpp $(CELLUI_SRC)
-test_insert_presets: test_insert_presets.cpp ../src/InsertPresets.cpp ../include/InsertPresets.hpp $(CELLRACK_SRC) resonator_test comb_test sher_test spring_test bbd_test ps101_test metasonix_test lua.a
+test_insert_presets: test_insert_presets.cpp ../src/InsertPresets.cpp ../include/InsertPresets.hpp $(CELLRACK_SRC) resonator_test comb_test sher_test spring_test bbd_test ps101_test metasonix_test comp3630_test bbe362_test lua.a
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) $(CELLUI_INC) -o $@ test_insert_presets.cpp ../src/InsertPresets.cpp $(CELLRACK_SRC) lua.a -lpthread
 
 test_cellrack: test_cellrack.cpp $(CELLRACK_SRC) ../include/CellMidi.hpp ../include/CellRack.hpp ../include/CellHost.hpp ../include/CellUi.hpp ../include/cell/Abi.hpp ../include/LoopCell.hpp stardust_lpd_test alienator_test vacmod_test tube2k2m_test spring_test bbd_test drop_test grains_test tresonator_test glitch_test openrig_test sher_test tuner_test $(INSERT_CELLS) lua.a
@@ -435,6 +448,7 @@ test_ctrlr: test_ctrlr.cpp ../libctrlr/src/ctrlr.cpp ../libctrlr/include/ctrlr/c
 
 clean:
 	rm -rf cells synthcells seqcells obj
+	rm -f test_lemus comp3630_test bbe362_test sections_a3.o sections_be.o
 	rm -f test_synth_cell test_drop drop_test test_grains grains_test test_tresonator tresonator_test sections_tr.o test_glitch glitch_test sections_gl.o test_openrig openrig_test sections_or.o test_sher sher_test sections_sh.o sher_dsp.o test_tuner tuner_test sections_tu.o
 	rm -f test_arcade test_clockin test_keyarp test_recorder test_keytrigger test_seqcell test_pads test_thermal test_seqinputs test_mediawatch test_midihotplug test_midiclock test_rtmidi.o test_screens test_cell test_cellui test_cellrack stardust_lpd_test sections.o alienator_test sections_al.o test_alienator_cell vacmod_test sections_vm.o test_vacmod_cell tube2k2m_test sections_tb.o test_2k2m_cell spring_test sections_sp.o bbd_test sections_bb.o test_spring_cell test_bbd test_inserts_cell $(INSERT_CELLS) sections_empty.o test_blast test_rack test_drumcell test_drum_cells drumcells/* geonkick.a geonkickobj/*.o test_mididecode test_net test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive bench_additive test_schaltwerk test_spring test_hive test_mod test_mixer test_transport open303.a open303obj/*.o test_vacmod test_ctrlr lua.a luaobj/*.o test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip chipemu.a chipobj/*.o
 

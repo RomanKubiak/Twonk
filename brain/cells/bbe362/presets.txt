@@ -1,0 +1,36 @@
+# BBE 362's presets, Twonk's own. "preset NAME", then "id value"; a value not named is its default.
+# lo and process run 0 to 1 for the front's nine dots, 1 to 9.
+preset Gentle Lift
+lo 0.3
+process 0.3
+preset Full Range
+lo 0.6
+process 0.6
+output -2
+preset Air Only
+lo 0
+process 0.75
+preset Bass Contour
+lo 0.8
+process 0.15
+output -3
+preset Drum Bus
+lo 0.65
+process 0.5
+input 3
+output -5
+preset Synth Sheen
+lo 0.25
+process 0.85
+preset Loudness Smile
+lo 1
+process 1
+output -6
+preset Vocal Front
+lo 0.1
+process 0.55
+preset Driven Rails
+lo 0.5
+process 0.7
+input 18
+output -14

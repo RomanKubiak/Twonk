@@ -1,0 +1,5 @@
+https://github.com/lemus-dev/lemus  tag al-comp-3630-v0.1.2
+commit 60d0c5c8114b4fd6bf36fffa73fc5350adb0fd76
+machines/bbe362/core. AGPL-3.0 (LICENSE)
+One change: oversampler.h, HalfBand::V2 is aligned to 16 bytes, not 8 (GCC drops the 8 inside
+std::fill and then stores to it as if it were 16: a crash on x86). The sound is the same to the bit.

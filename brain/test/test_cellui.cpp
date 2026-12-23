@@ -638,7 +638,7 @@ int main(int, char** argv)
         CHECK(get("f1_reso") == 5.0f && ui.error().empty());
     }
 
-    // RESONATOR, COMB, PS-101 and METASONIX (its tabs tapped through, so every model): drawn at every size, tapped and dragged all over, every value staying in its range
+    // RESONATOR, COMB, PS-101, 3630, BBE 362 and METASONIX (its tabs tapped through, so every model): drawn at every size, tapped and dragged all over, every value staying in its range
     {
         struct Panel {
             const char* program;
@@ -691,6 +691,25 @@ int main(int, char** argv)
                  cell::addMeter(d, "in", cell::level);
                  cell::addMeter(d, "out", cell::level);
                  cell::addMeter(d, "reduction", cell::gain);
+             }},
+            {"./comp3630_test",
+             [](cell::Descriptor& d) {
+                 for (const std::string side : {"a.", "b."}) {
+                     for (const char* k : {"thresh", "ratio", "attack", "release", "output", "gate", "rate"}) cell::addParam(d, (side + k).c_str(), k, "CHANNEL", 0, 1, 0.5f);
+                     for (const char* k : {"detector", "knee", "meter", "bypass"}) cell::addOption(d, (side + k).c_str(), k, "CHANNEL", {}, 0, cell::toggle);
+                 }
+                 for (const char* k : {"link", "sidechain", "level", "power"}) cell::addOption(d, k, k, "UNIT", {}, 1, cell::toggle);
+                 cell::addParam(d, "input", "INPUT", "INSERT", -24, 24, 0);
+                 cell::addParam(d, "mix", "MIX", "INSERT", 0, 1, 1);
+                 for (const char* m : {"in", "out", "gr.a", "gr.b", "io.a", "io.b", "open.a", "open.b", "close.a", "close.b", "rail"}) cell::addMeter(d, m, cell::level);
+             }},
+            {"./bbe362_test",
+             [](cell::Descriptor& d) {
+                 for (const char* k : {"lo", "process"}) cell::addParam(d, k, k, "PROCESS", 0, 1, 0.5f);
+                 for (const char* k : {"function", "power"}) cell::addOption(d, k, k, "PROCESS", {}, 1, cell::toggle);
+                 cell::addParam(d, "input", "INPUT", "INSERT", -12, 24, 0);
+                 cell::addParam(d, "output", "OUTPUT", "INSERT", -24, 12, 0);
+                 for (const char* m : {"in", "out", "clip.a", "clip.b", "high.a", "high.b", "rail"}) cell::addMeter(d, m, cell::level);
              }},
             {"./metasonix_test",
              [](cell::Descriptor& d) {
