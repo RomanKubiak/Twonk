@@ -16,9 +16,10 @@ own.
 | The granulator: `grains::Granulator` | [brain/cells/grains/Granulator.hpp](../../../brain/cells/grains/Granulator.hpp), [Granulator.cpp](../../../brain/cells/grains/Granulator.cpp) |
 | Tests | [test_grains.cpp](../../../brain/test/test_grains.cpp) (the envelopes, pitch and direction, POSITION, FREEZE, the clock and the grid, the limiter, the cell against the granulator) |
 
-It describes itself as `granular`, a stereo pair in and out, and has no panel of its own: the core
-makes one from its values, by group, in a row as tall as the ALIENATOR's (`MixerView::drawInsertList`), since
-its 22 values do not fit an ordinary one.
+It describes itself as `granular`, a stereo pair in and out, and has a rack strip and a full view
+([panel.lua](../../../brain/cells/grains/panel.lua), [the rack strips](../cells.md#the-rack-strips)).
+The strip has nine of its values and FREEZE, SYNC and MUTE, the full view all 22; DENSITY is grey while
+SYNC is on, where it does nothing.
 
 ## Values
 

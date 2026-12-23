@@ -13,8 +13,9 @@ into the cell unchanged.
 | The Tone Bender, its gate and cuts: `ToneBender` | [brain/include/ToneBender.hpp](../../../brain/include/ToneBender.hpp), [brain/src/ToneBender.cpp](../../../brain/src/ToneBender.cpp) |
 | Tests | [test_inserts_cell.cpp](../../../brain/test/test_inserts_cell.cpp) (the cell against the board's RAT, every model bounded and not a bypass) |
 
-It describes itself as `distortion`, a stereo pair in and out, and has no panel of its own: the
-core makes one from its values, by group.
+It describes itself as `distortion`, a stereo pair in and out, and has a rack strip and a full view
+([panel.lua](../../../brain/cells/drive/panel.lua), [the rack strips](../cells.md#the-rack-strips)).
+Both draw what the chosen model does to a sine.
 
 ## Values
 

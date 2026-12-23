@@ -1,22 +1,15 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- OPENRIG's panel: three stompboxes side by side in the order the sound goes through them, drawn
--- whole (no panel.json; see scripture/brain/cells.md, "Panels" and scripture/brain/cells/openrig.md).
---
--- The faces are after OpenRig FX's own: worn enamel with cream lettering, a light selector with an
--- orange mark, the name at the bottom. Each has its presets on top, its knobs, its choice and a
--- footswitch with its LED; a box that is off is darker. At the right: the board's input, mix, meters.
-
-local floor, max, min, abs = math.floor, math.max, math.min, math.abs
-local cream, orange, ink = "#ece6cf", "#f0a43c", "#0a0a0c"
-local function tint(hex, a) return string.format("%s%02x", hex, floor(max(0, min(1, a)) * 255 + 0.5)) end
-local function pick(id) return floor(param.get(id) + 0.5) end
+-- OPENRIG's panel, on the rack kit (cells/runtime/rack.lua): three pedals side by side in the order the sound
+-- goes through them, on its strip each with its footswitch and three knobs, in its full view whole - its presets
+-- on top, what it does to a wave, its knobs, its choice, its footswitch - and the board's input and mix beside
+-- them (scripture/brain/cells/openrig.md). A pedal that is off is dim.
 
 -- TIGHT's rotation for a corner in hertz
 local function turn(hz) return 100 * math.log(hz / 5) / math.log(140) end
 
 -- The boxes. A preset's values stand in the order of `keys`, as OpenRig's own presets have them.
 local boxes = {
-  { id = "green", name = "GREEN", about = "MID-HUMP OVERDRIVE", plate = "#2e5a3a", rest = "#213e2a", wear = "#b9d0b0", marks = 16, seed = 3,
+  { id = "green", c = "#46e07a", name = "GREEN", about = "MID-HUMP OVERDRIVE",
     knobs = { { "drive", "DRIVE" }, { "tone", "TONE" }, { "tight", "TIGHT" }, { "level", "LEVEL" } },
     choice = "voicing", names = { "CLASSIC", "FAT", "ASYMMETRIC" },
     keys = { "drive", "tone", "tight", "level", "voicing" },
@@ -24,7 +17,7 @@ local boxes = {
       { "CLEAN PUSH", 0, 50, 0, 6, 0 }, { "TIGHT BOOST", 0, 55, turn(250), 9, 0 }, { "CLASSIC GREEN", 50, 50, 0, 0, 0 },
       { "LEAD HUMP", 80, 60, 0, 0, 0 }, { "FAT RHYTHM", 40, 40, 0, 0, 1 }, { "ASYMMETRIC CRUNCH", 70, 55, 0, -2, 2 },
     } },
-  { id = "drive", name = "DRIVE", about = "FOUR CIRCUITS", plate = "#9a4d14", rest = "#5a3010", wear = "#f2cf9a", marks = 16, seed = 11,
+  { id = "drive", c = orange, name = "DRIVE", about = "FOUR CIRCUITS",
     knobs = { { "drive", "DRIVE" }, { "tone", "TONE" }, { "bass", "BASS" }, { "level", "LEVEL" } },
     choice = "mode", names = { "BOOST", "OVERDRIVE", "DISTORTION", "FUZZ" },
     keys = { "mode", "drive", "tone", "bass", "level" },
@@ -32,7 +25,7 @@ local boxes = {
       { "CLEAN BOOST", 0, 60, 55, 0, 0 }, { "EDGE OF BREAKUP", 1, 25, 55, 0, 2 }, { "MID LEAD", 1, 70, 60, -3, 0 },
       { "CRUNCH", 2, 45, 60, -2, 0 }, { "SATURATED LEAD", 2, 85, 45, 0, 0 }, { "WALL OF FUZZ", 3, 80, 50, 0, 0 },
     } },
-  { id = "black", name = "BLACK", about = "HARD CLIPPING", plate = "#2b2b30", rest = "#17171a", wear = "#8f8f9a", marks = 10, seed = 7, brushed = true,
+  { id = "black", c = "#b9a4ff", name = "BLACK", about = "HARD CLIPPING",
     knobs = { { "dist", "DIST" }, { "tone", "TONE" }, { "level", "LEVEL" } },
     choice = "diodes", names = { "SILICON", "LED", "NONE" },
     keys = { "dist", "tone", "level", "diodes" },
@@ -42,21 +35,7 @@ local boxes = {
     } },
 }
 
--- the same scratches every time: where, how long, which way
-for _, b in ipairs(boxes) do
-  local s = b.seed
-  local function next_()
-    s = (s * 16807) % 2147483647
-    return s / 2147483647
-  end
-  for _ = 1, 4 do next_() end
-  b.scratches = {}
-  for i = 1, b.marks do
-    b.scratches[i] = { next_(), next_(), (next_() - 0.5) * 0.12, (next_() - 0.5) * 0.16, 0.1 + 0.25 * next_() }
-  end
-end
-
-local last = {}   -- the preset each box was last given, for the arrows to go on from
+local given = {}   -- the preset each box was last given, for the arrows to go on from
 
 -- which preset a box stands at now, or nil
 local function presetOf(b)
@@ -71,143 +50,101 @@ end
 
 local function load_(b, i)
   for k, key in ipairs(b.keys) do param.set(b.id .. "." .. key, b.presets[i][k + 1]) end
-  last[b.id] = i
+  given[b.id] = i
 end
 
-local function screw(x, y, r, turned)
-  draw.circle(x, y, r, { colour = "#8c8c90", fill = true })
-  draw.circle(x, y, r, { colour = "#00000090", thick = 1 })
-  local c, s = math.cos(turned) * r * 0.75, math.sin(turned) * r * 0.75
-  draw.line(x - c, y - s, x + c, y + s, { colour = "#202022", thick = max(1, r * 0.3) })
+-- what a pedal does to a wave: a sketch from its choice and how far it is driven
+local function shaped(b, v)
+  local kind, gain = at(b.id .. "." .. b.choice), 1 + param.get(b.id .. "." .. b.knobs[1][1]) * 0.09
+  if b.id == "green" then
+    if kind == 2 and v < 0 then return -0.6 * (1 - math.exp(v * gain)) end
+    v = v * gain * (kind == 1 and 1.4 or 1)
+    return v / (1 + abs(v)) * 1.1
+  elseif b.id == "drive" then
+    if kind == 0 then return v * (0.5 + gain * 0.05) end
+    if kind == 1 then v = v * gain return v / (1 + abs(v)) * 1.1 end
+    return max(-1, min(1, v * gain * (kind == 3 and 6 or 1.6)))
+  end
+  local top = kind == 0 and 0.5 or kind == 1 and 0.75 or 1
+  return max(-top, min(top, v * gain))
+end
+local function wave(b, x, y, w, h, lit)
+  frameOf(x, y, w, h, b.c)
+  local clean, dirty, cy = {}, {}, y + h / 2
+  for i = 0, 110 do
+    local t = i / 110
+    local v = sin(t * 5 * math.pi - (lit and frame * 0.06 or 0))
+    clean[#clean + 1] = x + 4 + (w - 8) * t clean[#clean + 1] = cy - v * h * 0.24
+    dirty[#dirty + 1] = x + 4 + (w - 8) * t dirty[#dirty + 1] = cy - (lit and shaped(b, v) or v * 0.55) * h * 0.40
+  end
+  if lit then path(clean, tint(white, 0.35), 1.5) end
+  path(dirty, tint(b.c, lit and 1 or 0.4), lit and 3.5 or 2, lit and 7 or 0, cy, tint(b.c, lit and 0.16 or 0.05))
 end
 
-local function arrow(x, y, s, way, colour)
-  local o = { colour = colour, thick = max(1.5, s * 0.28) }
-  draw.line(x - way * s * 0.5, y - s, x + way * s * 0.5, y, o)
-  draw.line(x - way * s * 0.5, y + s, x + way * s * 0.5, y, o)
+-- a pedal's body, its lamp and its footswitch at fx, fy; it answers a good way round the switch
+local function body(b, x, y, w, h, fx, fy, fr)
+  local id = b.id .. ".on"
+  if tap(fx - fr * 1.5, fy - fr * 1.9, fr * 3, fr * 3.5) then param.set(id, 1 - at(id)) touched = id end
+  local lit = at(id) == 1
+  rect(x, y, w, h, { colour = "#08070c", fill = true, round = 5 * s })
+  rect(x, y, w, h, { colour = tint(b.c, lit and 0.15 or 0.04), fill = true, round = 5 * s })
+  rect(x, y, w, h, { colour = tint(b.c, lit and 1 or 0.4), thick = 2, round = 5 * s, glow = 0 })
+  for i, q in ipairs({ { 1.12, "#000000" }, { 1, "#8f8c99" }, { 0.74, lit and "#ffffff" or "#c9c6d2" } }) do
+    draw.circle(ox + fx * s, oy + fy * s, fr * q[1] * s, { colour = q[2], fill = true })
+  end
+  rect(fx - 9, fy - fr * 1.12 - 16, 18, 9, { colour = tint(b.c, lit and 1 or 0.2), fill = true, glow = lit and 10 or 0 })
+  return lit
 end
 
-local function box(b, x, y, w, h, tap)
-  local on = param.get(b.id .. ".on") > 0.5
-  local round, edge = h * 0.035, h * 0.03
-  local lit = on and 1 or 0.6
-  draw.rect(x, y, w, h, { colour = on and b.plate or b.rest, fill = true, round = round })
-  -- brushed, or scratched; worn along the rim
-  if b.brushed then
-    local n = floor(h / 5)
-    for i = 1, n - 1 do
-      local a = 0.02 + 0.045 * abs(math.sin(i * 12.9898))
-      draw.line(x + 2, y + i * h / n, x + w - 2, y + i * h / n, { colour = tint("#ffffff", a), thick = 1 })
+function onRack(w, h)
+  front(w, h, hot, "none", function()
+    camo(61, 0, 0, 238, 250, hot, 1, 0.44)
+    logo("OPEN", 20, 28, 190, 54, "split", hot)
+    logo("RIG", 48, 96, 150, 54, "split", hot)
+    tag("THREE PEDALS, ONE BOX", 18, 166, 200, 13, white)
+    pill("GREEN > DRIVE > BLACK", 18, 198, 196)
+    for i, b in ipairs(boxes) do
+      local x = 244 + (i - 1) * 426
+      local lit = body(b, x, 16, 418, 214, x + 64, 154, 37)
+      logo(b.name, x + 14, 28, 130, 34, "split", tint(b.c, lit and 1 or 0.6))
+      say(lit and "ON" or "BYPASS", x + 20, 204, 88, 12, white)
+      for k, j in ipairs({ 1, 2, #b.knobs }) do kn(b.id .. "." .. b.knobs[j][1], x + 176 + (k - 1) * 94, 134, 31, b.c, b.knobs[j][2], not lit) end
     end
-  end
-  for _, s in ipairs(b.scratches) do
-    local x0, y0 = x + (0.05 + 0.9 * s[1]) * w, y + (0.08 + 0.84 * s[2]) * h
-    local x1, y1 = max(x + 3, min(x + w - 3, x0 + s[3] * w)), max(y + 3, min(y + h - 3, y0 + s[4] * h))
-    draw.line(x0, y0, x1, y1, { colour = tint(b.wear, s[5] * lit), thick = 1 })
-  end
-  draw.rect(x + 1, y + 1, w - 2, h - 2, { colour = tint(b.wear, 0.4 * lit), round = round, thick = 1.5 })
-  local r = h * 0.013
-  screw(x + edge, y + edge, r, 0.6)
-  screw(x + w - edge, y + edge, r, 2.1)
-  screw(x + edge, y + h - edge, r, 1.2)
-  screw(x + w - edge, y + h - edge, r, 2.7)
+    kn("mix", 1580, 134, 33, hot)
+  end)
+end
 
-  local letter = max(10, min(h * 0.042, w * 0.034))
-
-  -- the presets: a dark window between two arrows, each half of it a step
-  do
-    local px, py, pw, ph = x + w * 0.09, y + h * 0.045, w * 0.82, h * 0.1
-    local at = presetOf(b)
-    if tap(px, py, pw, ph) then
-      local mx = draw.pointer()
-      local way, from = mx < px + pw * 0.5 and -1 or 1, at or last[b.id]
-      local i = from and (from - 1 + way) % #b.presets + 1 or (way > 0 and 1 or #b.presets)
-      load_(b, i)
-      at = i
+function onDraw(w, h)
+  begin(w, h, RW, FH)
+  plate(FH, hot, "none")
+  for i, b in ipairs(boxes) do
+    local x, y, bw, bh = 16 + (i - 1) * 508, 14, 496, FH - 28
+    local lit = body(b, x, y, bw, bh, x + bw - 86, y + bh - 76, 46)
+    camo(61 + i, x + 3, y + bh - 164, bw - 170, 161, tint(b.c, 0.4), 1, 0.36)
+    -- the presets: a display between two arrows, each half of it a step
+    local now = presetOf(b)
+    if tap(x + 20, y + 18, bw - 40, 56) then
+      local way, from = over(x + 20, y + 18, bw / 2 - 20, 56) and -1 or 1, now or given[b.id]
+      now = from and (from - 1 + way) % #b.presets + 1 or (way > 0 and 1 or #b.presets)
+      load_(b, now)
     end
-    draw.rect(px, py, pw, ph, { colour = ink, fill = true, round = ph * 0.2 })
-    draw.rect(px, py, pw, ph, { colour = "#00000080", round = ph * 0.2, thick = 1 })
-    arrow(px + ph * 0.55, py + ph * 0.5, ph * 0.2, -1, cream)
-    arrow(px + pw - ph * 0.55, py + ph * 0.5, ph * 0.2, 1, cream)
-    draw.text(at and b.presets[at][1] or "MANUAL", px + ph, py, { w = pw - 2 * ph, h = ph, size = letter * 1.1, colour = at and orange or "#a09a88", align = "center" })
-  end
-
-  -- the knobs
-  do
-    local ky, kh = y + h * 0.175, h * 0.4
+    lcd(x + 68, y + 22, bw - 136, 48, "dark", { now and b.presets[now][1] or "MANUAL" }, 3)
+    write("<", x + 18, y + 46, 40, 5, b.c, 0)
+    write(">", x + bw - 58, y + 46, 40, 5, b.c, 0)
+    wave(b, x + 24, y + 98, bw - 48, 162, lit)
     local n = #b.knobs
-    local cw = (w - 2 * edge) / n
-    local kw = min(cw * 0.98, kh * 0.98)
-    for i, k in ipairs(b.knobs) do
-      draw.widget(b.id .. "." .. k[1], x + edge + cw * (i - 0.5) - kw * 0.5, ky, kw, kh, { widget = "knob", label = k[2], dark = true })
-    end
+    local each = (bw - 24) / n
+    for k, knob_ in ipairs(b.knobs) do kn(b.id .. "." .. knob_[1], x + 12 + each * (k - 0.5), y + 364, n > 3 and 40 or 46, b.c, knob_[2], not lit) end
+    keys(b.id .. "." .. b.choice, x + 18, y + 482, (bw - 36) / #b.names, 54, b.c, b.names, b.choice:upper())
+    logo(b.name, x + 24, y + bh - 148, bw - 220, 78, "split", tint(b.c, lit and 1 or 0.6))
+    tag(b.about, x + 28, y + bh - 44, 300, 14, white)
+    if i < 3 then rect(x + bw, y + 300, 12, 10, { colour = "#8f8c99", fill = true }) end
   end
-
-  -- the choice: light keys, the one chosen raised with an orange mark under it
-  do
-    local id = b.id .. "." .. b.choice
-    local sx, sy, sw, sh = x + w * 0.05, y + h * 0.6, w * 0.9, h * 0.115
-    local n, chosen = #b.names, pick(id)
-    local cw = sw / n
-    draw.rect(sx, sy, sw, sh, { colour = on and "#e9e6dd" or "#b4b1a8", fill = true, round = sh * 0.14 })
-    local size = min(letter, cw * 0.15)
-    for i, name in ipairs(b.names) do
-      local cx = sx + (i - 1) * cw
-      if tap(cx, sy, cw, sh) then param.set(id, i - 1); chosen = i - 1 end
-      if chosen == i - 1 then
-        draw.rect(cx + 2, sy + 2, cw - 4, sh - 4, { colour = "#ffffff", fill = true, round = sh * 0.12 })
-        draw.rect(cx + 2, sy + 2, cw - 4, sh - 4, { colour = "#00000040", round = sh * 0.12, thick = 1 })
-        draw.rect(cx + cw * 0.3, sy + sh * 0.82, cw * 0.4, max(2, sh * 0.07), { colour = "#c8780c", fill = true })
-      end
-      draw.text(name, cx, sy, { w = cw, h = sh, size = size, colour = chosen == i - 1 and "#17171a" or "#5c5a55", align = "center" })
-    end
-  end
-
-  -- the name, spaced out, and what it is; the LED and the footswitch, which answers a good way round it
-  local fy, fr = y + h * 0.865, h * 0.075
-  local big, space = min(h * 0.1, w * 0.078), min(h * 0.1, w * 0.078) * 0.92
-  for i = 1, #b.name do
-    draw.text(b.name:sub(i, i), x + w * 0.055 + (i - 1) * space, y + h * 0.775, { w = space, h = big * 1.2, size = big, colour = tint(cream, on and 1 or 0.65), align = "center" })
-  end
-  draw.text(b.about, x + w * 0.065, y + h * 0.775 + big * 1.25, { w = w * 0.5, h = letter * 1.4, size = letter * 0.95, colour = tint(cream, on and 0.75 or 0.55) })
-  local fx = x + w * 0.83
-  if tap(fx - w * 0.15, y + h * 0.745, w * 0.3, h * 0.24) then param.set(b.id .. ".on", on and 0 or 1) end
-  local lx, lr = fx - fr * 2.1, h * 0.019
-  if on then draw.rect(lx - lr, fy - lr, lr * 2, lr * 2, { colour = "#7dff6a", fill = true, round = lr, glow = lr * 1.6 })
-  else draw.circle(lx, fy, lr, { colour = "#16301a", fill = true }) end
-  draw.circle(lx, fy, lr * 1.35, { colour = "#000000a0", thick = max(1, lr * 0.3) })
-  draw.circle(fx, fy, fr * 1.22, { colour = "#0000005a", fill = true })
-  draw.circle(fx, fy, fr * 1.08, { colour = "#6e6f74", fill = true })
-  draw.circle(fx, fy, fr * 0.94, { colour = "#3b3c40", thick = max(1, fr * 0.08) })
-  draw.circle(fx, fy, fr * 0.78, { colour = on and "#b9bac0" or "#cfd0d5", fill = true })
-  draw.circle(fx - fr * 0.18, fy - fr * 0.2, fr * 0.36, { colour = "#ffffff48", fill = true })
-end
-
-function onDraw(w, h, canvas)
-  if canvas ~= "" then return end
-  local px, py, _, pressed = draw.pointer()
-  local function tap(x, y, tw, th) return pressed and px >= x and px < x + tw and py >= y and py < y + th end
-  local side = min(w * 0.11, h * 0.36)
-  local gap = max(8, w * 0.012)
-  local bw = (w - side - 3 * gap) / 3
-
-  draw.rect(0, 0, w, h, { colour = "#0d0d10", fill = true, round = h * 0.02 })
-  -- the leads between the boxes
-  for i = 1, 3 do
-    local x = i * bw + (i - 1) * gap
-    draw.line(x - 2, h * 0.5, x + gap + 2, h * 0.5, { colour = "#5a5e6e", thick = max(2, h * 0.012) })
-  end
-  for i, b in ipairs(boxes) do box(b, (i - 1) * (bw + gap), 0, bw, h, tap) end
-
   -- the board: how hard it is played, how much of it, and the levels
-  local sx = w - side
-  draw.rect(sx, 0, side, h, { colour = "#1a1b20", fill = true, round = h * 0.035 })
-  draw.rect(sx + 1, 1, side - 2, h - 2, { colour = "#f0a43c70", round = h * 0.035, thick = 1.5 })
-  local kh = h * 0.31
-  local kw = min(side * 0.9, kh)
-  draw.widget("input", sx + (side - kw) * 0.5, h * 0.03, kw, kh, { widget = "knob", label = "INPUT", dark = true })
-  draw.widget("mix", sx + (side - kw) * 0.5, h * 0.36, kw, kh, { widget = "knob", label = "MIX", dark = true })
-  local mw = side * 0.36
-  draw.meter("in", sx + side * 0.1, h * 0.7, mw, h * 0.27, { label = "IN", dark = true })
-  draw.meter("out", sx + side * 0.54, h * 0.7, mw, h * 0.27, { label = "OUT", dark = true })
+  local x = 1540
+  rect(x, 14, RW - x - 14, FH - 28, { colour = "#08070c", fill = true, round = 5 * s })
+  rect(x, 14, RW - x - 14, FH - 28, { colour = tint(hot, 0.8), thick = 2, round = 5 * s })
+  kn("input", x + 90, 130, 44, hot)
+  kn("mix", x + 90, 330, 44, hot)
+  levels(450, 250)
 end

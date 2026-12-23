@@ -13,9 +13,10 @@ signals the ring modulator multiplies.
 | Tests | [test_vacmod.cpp](../../../brain/test/test_vacmod.cpp) (the board), [test_vacmod_cell.cpp](../../../brain/test/test_vacmod_cell.cpp) (the cell against the board, and MIDI), the VACMOD block of [test_cellrack.cpp](../../../brain/test/test_cellrack.cpp) (MIDI from the hub to a slot) |
 
 It describes itself as `ring modulator`, a stereo pair in and out, and takes notes, controllers
-and pitch bend (`vacmod --describe`). It has no panel of its own: the core makes one from its
-values, by group; MODULATOR, CARRIER and CLIP are combo boxes (`cell::combo`: a tap drops the
-choices down).
+and pitch bend (`vacmod --describe`). It has a rack strip and a full view
+([panel.lua](../../../brain/cells/vacmod/panel.lua), [the rack strips](../cells.md#the-rack-strips)).
+Both draw the modulator, the carrier and their product; MODULATOR, CARRIER and CLIP step on the strip
+at a tap on their left or right half. The MIDI values are in the full view only.
 
 ## Routing: LEFT is the carrier
 

@@ -61,7 +61,8 @@ loading), `sampler` (0 ready, 1 waits for sound, 2 records, 3 plays, 4 stopped).
 
 ## The panel
 
-GLITCH's neon pixels, not the unit's front: the signal's blocks in their order, as the configuration has
+The rack strip has the program on a display with < and >, the blocks that sound as lamps, and six knobs
+([the rack strips](../cells.md#the-rack-strips)). The full view is GLITCH's neon pixels, not the unit's front: the signal's blocks in their order, as the configuration has
 them; the one tapped opens all its values, with a picture of them - the reverb's tail with its predelay
 and gate, the echoes in time left and right, the EQ's curve with a handle for each band (drag it), the
 LEZLIE's rotors at their speed, the sidebands, the sample. The program's name opens the list of all ninety.

@@ -22,7 +22,7 @@ cells, it is a separate program the core runs, and its sources stay with it.
 | POLIVOKS | [Polivoks.hpp](../../../brain/cells/filter/Polivoks.hpp) |
 | SALLEN-KEY, SVF, the half-band filters, the DC filter | [VaFilter.hpp](../../../brain/cells/filter/VaFilter.hpp), [VaFilter.cpp](../../../brain/cells/filter/VaFilter.cpp) |
 | TB-303 | [Acid.hpp](../../../brain/cells/filter/Acid.hpp), over [third_party/open303](../../../brain/third_party/open303) |
-| The panel's hooks: only the chosen model's values shown | [panel.lua](../../../brain/cells/filter/panel.lua) |
+| The panel: its rack strip and its full view | [panel.lua](../../../brain/cells/filter/panel.lua) |
 | The POLIVOKS' circuit, and the fit against it | [brain/tools/polivoks/core.cir](../../../brain/tools/polivoks/core.cir), [fit.cpp](../../../brain/tools/polivoks/fit.cpp) |
 | Tests | [test_filter.cpp](../../../brain/test/test_filter.cpp) (the models, the POLIVOKS against the circuit), [test_inserts_cell.cpp](../../../brain/test/test_inserts_cell.cpp) (the LADDER against its filter) |
 
@@ -45,8 +45,8 @@ with a LADDER opens as the FILTER on LADDER.
 | OUTPUT | FILTER | The POLIVOKS': LP, BP, MIX |
 | LP > BP | FILTER | The POLIVOKS' MIX between LP and BP, at equal power |
 
-The panel is the made one, a box a group. Its Lua shows only what the chosen model uses: MODE for
-LADDER, OUTPUT (and LP > BP on MIX) for POLIVOKS, SVF MODE for SVF.
+The panel ([the rack strips](../cells.md#the-rack-strips)) draws the response of the chosen model, and
+shows only what it uses: MODE for LADDER, OUTPUT (and LP > BP on MIX) for POLIVOKS, SVF MODE for SVF.
 
 **Smoothing.** The LADDER smooths CUTOFF and RESO itself (50 ms). For the other models the cell
 glides them over 20 ms, CUTOFF on a log scale, and works out the models' settings every eighth

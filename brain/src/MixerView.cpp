@@ -1775,7 +1775,30 @@ void MixerView::drawInsert(const std::string& owner, int insert, ImVec2 pos, ImV
     char name[24];
     std::snprintf(name, sizeof name, "INSERT %d", insert + 1);
     const ExternalDevices::Device* device = externals && type->intValue() == fx::external ? externals->deviceIn(p) : nullptr;
-    const ImVec4 in = widgets::groupBox(pos, size, device ? (std::string(name) + "  -  " + device->name).c_str() : name);
+    if (type->intValue() == fx::none && insertPresets) {   // an empty slot: one button, to the effect list
+        ImGui::SetCursorScreenPos(pos);
+        if (widgets::button((p + ".add").c_str(), (std::string("+  ADD EFFECT  -  ") + name).c_str(), size)) openEffectList(p);
+        return;
+    }
+    const bool rack = CellRack::hasRack(type->intValue());
+    const float earW = Theme::px(212.0f);
+    std::optional<Theme::PaletteScope> dark;   // a rack's ear is black in either theme
+    ImVec4 in;
+    if (rack) {
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        const ImVec2 end(pos.x + size.x, pos.y + size.y);
+        dl->AddRectFilled(pos, end, IM_COL32(11, 10, 15, 255), Theme::px(3.0f));
+        dl->AddRectFilled(pos, ImVec2(pos.x + earW - Theme::px(3.0f), end.y), IM_COL32(24, 22, 29, 255), Theme::px(3.0f));
+        for (const float y : {pos.y + Theme::px(16.0f), end.y - Theme::px(16.0f)}) {   // its slots, a screw in each
+            dl->AddRectFilled(ImVec2(pos.x + Theme::px(7.0f), y - Theme::px(7.0f)), ImVec2(pos.x + Theme::px(29.0f), y + Theme::px(7.0f)), IM_COL32(0, 0, 0, 255), Theme::px(7.0f));
+            dl->AddCircleFilled(ImVec2(pos.x + Theme::px(18.0f), y), Theme::px(6.0f), IM_COL32(119, 116, 127, 255));
+        }
+        widgets::textLeft(ImVec2(pos.x + Theme::px(38.0f), pos.y + Theme::px(7.0f)), ImVec2(pos.x + earW, pos.y + Theme::px(25.0f)), name, Theme::px(11.0f), IM_COL32(255, 61, 154, 255));
+        dark.emplace(ImVec4(0.94f, 0.94f, 0.92f, 1.0f), ImVec4(0.095f, 0.087f, 0.115f, 1.0f));
+        in = ImVec4(pos.x + Theme::px(16.0f), pos.y + Theme::px(30.0f), end.x, end.y);
+    } else {
+        in = widgets::groupBox(pos, size, device ? (std::string(name) + "  -  " + device->name).c_str() : name);
+    }
     const float gap = Theme::px(6.0f);
     ImGui::PushID(insert);
 
@@ -1866,7 +1889,17 @@ void MixerView::drawInsert(const std::string& owner, int insert, ImVec2 pos, ImV
             sc->set(static_cast<float>(track));
         choiceY += choiceH + Theme::px(14.0f) + gap;
     }
-    if (in.z - x > Theme::px(240.0f))   // the cell's panel, all the room right of the type
+    if (rack) {   // its strip, or its full view, right of the ear; the button between the two at the ear's foot
+        const bool full = fullView.count(p) > 0;
+        ImGui::SetCursorScreenPos(ImVec2(in.x, pos.y + size.y - Theme::px(30.0f) - moveH));
+        if (widgets::button("view", full ? "RACK" : "FULL", ImVec2(leftW, moveH), full)) {
+            if (full) fullView.erase(p);
+            else fullView.insert(p);
+            scrollTo = p;
+        }
+        if (size.x - earW > Theme::px(240.0f))
+            cellpanel::draw(panel, ImVec2(pos.x + earW, pos.y + Theme::px(1.0f)), ImVec2(size.x - earW, size.y - Theme::px(2.0f)), !full);
+    } else if (in.z - x > Theme::px(240.0f))   // the cell's panel, all the room right of the type
         cellpanel::draw(panel, ImVec2(x, in.y), ImVec2(in.z - x, knobBottom - in.y));
     ImGui::PopID();
 }
@@ -2460,6 +2493,9 @@ void MixerView::swapInserts(const std::string& owner, int a, int b)
     if (const auto again = slotPreset.find(pb); again != slotPreset.end()) fromSlotB = again->second, slotPreset.erase(again);
     if (fromSlotA) slotPreset[pb] = *fromSlotA;
     if (fromSlotB) slotPreset[pa] = *fromSlotB;
+    const bool fullA = fullView.erase(pa) > 0, fullB = fullView.erase(pb) > 0;   // and which view each shows
+    if (fullA) fullView.insert(pb);
+    if (fullB) fullView.insert(pa);
     // the core's LFO and envelope routes stay on the effect they were set on
     for (int r = 1; r <= ModEngine::routeCount; ++r)
         if (Parameter* slot = params.find("mod.route." + std::to_string(r) + ".slot")) {
@@ -2585,22 +2621,23 @@ void MixerView::drawInsertList(const std::string& owner, ImVec2 pos, ImVec2 size
 {
     const int shown = visibleInserts(owner);
     const widgets::ScrollStyle scroll;
-    // an ALIENATOR's or a GRAINS' row is as tall as the list shows (up to a size its panel reads well at);
-    // an OPENRIG's, its three boxes, and a TUNER's a little taller; a T-RESONATOR's, with its 24 controls, a SHER's and a
+    // an ALIENATOR's row is as tall as the list shows (up to a size its panel reads well at); a TUNER's and a COMB's a little taller; a T-RESONATOR's, with its 24 controls, a SHER's and a
     // GLITCH's, its pattern and pads, taller still, and the list scrolls where they do not fit
     const auto heightOf = [&](int i) {
         const Parameter* type = params.find(owner + ".fx" + std::to_string(i + 1) + ".type");
+        if (type && type->intValue() == fx::none && insertPresets) return Theme::px(38.0f);   // an empty slot: a line to tap
+        // a cell with a rack strip: every strip the same height, three to the page; its full view all the page
+        if (type && CellRack::hasRack(type->intValue()))
+            return fullView.count(owner + ".fx" + std::to_string(i + 1)) ? std::clamp(size.y - Theme::px(52.0f), Theme::px(360.0f), Theme::px(764.0f)) : Theme::px(246.0f);
         if (type && type->intValue() == fx::external) return std::max(rowH, Theme::px(250.0f));
         if (type && (type->intValue() == fx::glitch || type->intValue() == fx::resonator)) return std::clamp(size.y - Theme::px(8.0f), Theme::px(360.0f), Theme::px(680.0f));
         if (type && (type->intValue() == fx::tresonator || type->intValue() == fx::sher)) return std::clamp(size.y - Theme::px(8.0f), Theme::px(360.0f), Theme::px(760.0f));
         if (type && type->intValue() == fx::metasonix) return std::clamp(size.x * 640.0f / 1600.0f, Theme::px(320.0f), Theme::px(640.0f));   // the unit's front and the back
-        if (type && type->intValue() == fx::tube2k2m) return std::clamp(size.x * 600.0f / 1600.0f, Theme::px(300.0f), Theme::px(560.0f));   // its front and the insert's own
         if (type && type->intValue() == fx::comp3630) return std::clamp(size.x * 660.0f / 1500.0f, Theme::px(320.0f), Theme::px(680.0f));   // both channels of its front
-        if (type && (type->intValue() == fx::quadraverb || type->intValue() == fx::jd990)) return std::clamp(size.y - Theme::px(8.0f), Theme::px(360.0f), Theme::px(760.0f));
+        if (type && type->intValue() == fx::jd990) return std::clamp(size.y - Theme::px(8.0f), Theme::px(360.0f), Theme::px(760.0f));
         if (type && type->intValue() == fx::bbe362) return std::clamp(size.x * 440.0f / 1500.0f, Theme::px(260.0f), Theme::px(460.0f));
-        if (type && type->intValue() == fx::ps101) return std::clamp(size.x * 600.0f / 1600.0f, Theme::px(300.0f), Theme::px(560.0f));   // the rack face, its width
-        if (type && (type->intValue() == fx::openrig || type->intValue() == fx::tuner || type->intValue() == fx::comb)) return std::clamp(size.y - Theme::px(8.0f), Theme::px(340.0f), Theme::px(480.0f));
-        return type && (type->intValue() == fx::alienator || type->intValue() == fx::grains) ? std::max(rowH, std::min(size.y - Theme::px(8.0f), Theme::px(400.0f))) : rowH;
+        if (type && (type->intValue() == fx::tuner || type->intValue() == fx::comb)) return std::clamp(size.y - Theme::px(8.0f), Theme::px(340.0f), Theme::px(480.0f));
+        return type && type->intValue() == fx::alienator ? std::max(rowH, std::min(size.y - Theme::px(8.0f), Theme::px(400.0f))) : rowH;
     };
     float all = Theme::px(6.0f) - gap;
     for (int i = 0; i < shown; ++i) all += heightOf(i) + gap;
@@ -2615,6 +2652,10 @@ void MixerView::drawInsertList(const std::string& owner, ImVec2 pos, ImVec2 size
     float y = origin.y;
     for (int i = 0; i < shown; ++i) {
         const float h = heightOf(i);
+        if (!scrollTo.empty() && scrollTo == owner + ".fx" + std::to_string(i + 1)) {
+            ImGui::SetScrollY(y - origin.y);
+            scrollTo.clear();
+        }
         drawInsert(owner, i, ImVec2(origin.x, y), ImVec2(width, h));
         y += h + gap;
     }

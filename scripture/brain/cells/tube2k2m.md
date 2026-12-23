@@ -13,7 +13,10 @@ that takes a **sidechain** (ABI 9): its inputs 2-3 carry the track the slot's SC
 | Tests | [test_2k2m.cpp](../../../brain/test/test_2k2m.cpp) (the circuit on the bench), [test_2k2m_cell.cpp](../../../brain/test/test_2k2m_cell.cpp) (the cell against the circuit, INTERNAL and EXTERNAL), the 2K2M block of [test_cellrack.cpp](../../../brain/test/test_cellrack.cpp) (SC TRACK through a slot) |
 
 It describes itself as `compressor`, four channels in (two pairs: the slot's, the sidechain's)
-and two out. It has no panel of its own: the core makes one from its values, by group.
+and two out. It has a rack strip and a full view
+([panel.lua](../../../brain/cells/tube2k2m/panel.lua), [the rack strips](../cells.md#the-rack-strips)).
+The full view is the unit's own front in neon; the strip has its meter, its five tubes and every value
+but the switches of the front.
 
 ## Values
 

@@ -322,6 +322,27 @@ struct CellUiLua {
         c.fill = flag(L, options, "fill");
         return c;
     }
+    static int drawKeep(lua_State* L)   // key, fn: what fn draws, drawn again without calling it while the key is known
+    {
+        CellUi& ui = self(L);
+        luaL_checktype(L, 1, LUA_TSTRING);
+        luaL_checktype(L, 2, LUA_TFUNCTION);
+        lua_settop(L, 2);
+        lua_pushvalue(L, 1);
+        lua_pushstring(L, ui.canvasKey.c_str());
+        lua_concat(L, 2);   // the key stays Lua's: an error must not pass over a std::string
+        const std::size_t from = ui.commands.size();
+        if (const std::vector<CellUi::Command>* known = ui.keptAs(lua_tostring(L, 3))) {
+            if (from + known->size() > 4096) luaL_error(L, "too much drawn (4096 things)");
+            ui.commands.insert(ui.commands.end(), known->begin(), known->end());
+            return 0;
+        }
+        lua_pushvalue(L, 2);
+        lua_call(L, 0, 0);
+        if (ui.kept.size() >= 400) ui.kept.clear();   // keys that change all the time: begun again
+        ui.kept[lua_tostring(L, 3)].assign(ui.commands.begin() + static_cast<std::ptrdiff_t>(from), ui.commands.end());
+        return 0;
+    }
     static int drawRect(lua_State* L)
     {
         CellUi::Command& c = add(L, CellUi::Command::Kind::rect, 5);
@@ -540,7 +561,7 @@ void CellUi::loadLua(const std::string& code, const std::string& name)
                  {"set", CellUiLua::uiSet}, {"page", CellUiLua::uiPage}});
     table("core", {{"get", CellUiLua::coreGet}, {"set", CellUiLua::coreSet}, {"tempo", CellUiLua::coreTempo}, {"beat", CellUiLua::coreBeat}, {"running", CellUiLua::coreRunning},
                    {"slot", CellUiLua::coreSlot}, {"log", CellUiLua::coreLog}});
-    table("draw", {{"rect", CellUiLua::drawRect}, {"line", CellUiLua::drawLine}, {"path", CellUiLua::drawPath}, {"circle", CellUiLua::drawCircle},
+    table("draw", {{"keep", CellUiLua::drawKeep}, {"rect", CellUiLua::drawRect}, {"line", CellUiLua::drawLine}, {"path", CellUiLua::drawPath}, {"circle", CellUiLua::drawCircle},
                    {"text", CellUiLua::drawText}, {"pixels", CellUiLua::drawPixels}, {"widget", CellUiLua::drawWidget}, {"knob", CellUiLua::drawKnob}, {"meter", CellUiLua::drawMeter},
                    {"button", CellUiLua::drawButton}, {"pointer", CellUiLua::drawPointer}});
 
@@ -564,6 +585,7 @@ void CellUi::loadLua(const std::string& code, const std::string& name)
     hook("onVar", onVar);
     hook("onTick", onTick);
     hook("onDraw", onDraw);
+    hook("onRack", onRack);
     hook("onTap", onTap);
     hook("lit", litRef);
     if (onLoad >= 0) {
@@ -725,12 +747,35 @@ int CellUi::lit(const std::string& id)
     return on;
 }
 
+const std::vector<CellUi::Command>* CellUi::keptAs(const char* key) const
+{
+    const auto it = kept.find(key);
+    return it == kept.end() ? nullptr : &it->second;
+}
+
+void CellUi::draw(const std::string& canvas, float w, float h, const Pointer& p, std::vector<Command>& into)
+{
+    draw(canvas, w, h, p);
+    commands.swap(into);
+}
+
 const std::vector<CellUi::Command>& CellUi::draw(const std::string& canvas, float w, float h, const Pointer& p)
 {
     commands.clear();
-    if (!lua || onDraw < 0)
+    if (!lua)
         return commands;
     pointer = p;
+    canvasKey = "\n" + canvas + ":" + std::to_string(w) + "x" + std::to_string(h);
+    if (canvas == "rack" && onRack >= 0) {
+        lua_rawgeti(lua, LUA_REGISTRYINDEX, onRack);
+        lua_pushnumber(lua, w);
+        lua_pushnumber(lua, h);
+        if (call(onRack, "onRack", 2))
+            lua_pop(lua, 1);
+        return commands;
+    }
+    if (onDraw < 0)
+        return commands;
     lua_rawgeti(lua, LUA_REGISTRYINDEX, onDraw);
     lua_pushnumber(lua, w);
     lua_pushnumber(lua, h);

@@ -12,6 +12,7 @@ namespace cellpanel {
 ///        plain one in rows of boxes, or a front panel scaled to fit), the Lua's drawing, or the
 ///        panel made from the parameters; while the cell has never been ready, a line saying so.
 ///        The pages' tabs above it when there are several, a script's error under it.
-void draw(CellRack::Panel& panel, ImVec2 pos, ImVec2 size);
+///        @p rack: its rack strip instead (CellUi::hasRack).
+void draw(CellRack::Panel& panel, ImVec2 pos, ImVec2 size, bool rack = false);
 
 }  // namespace cellpanel

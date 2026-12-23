@@ -265,7 +265,11 @@ struct Drawer {
                     pointer.pressed = frame % 8 == 0;
                 }
         }
-        const std::vector<CellUi::Command> list = ui.draw(id, b.x - a.x, b.y - a.y, pointer);   // a copy: a widget may draw again
+        // its own list, as a widget may draw a canvas again; the room of the last one is used again
+        static std::vector<std::vector<CellUi::Command>> spare;
+        std::vector<CellUi::Command> list;
+        if (!spare.empty()) list = std::move(spare.back()), spare.pop_back();
+        ui.draw(id, b.x - a.x, b.y - a.y, pointer, list);
         ImDrawList* dl = ImGui::GetWindowDrawList();
         dl->PushClipRect(a, b, true);
         ImGui::PushID(id.c_str());
@@ -355,6 +359,7 @@ struct Drawer {
         }
         ImGui::PopID();
         dl->PopClipRect();
+        spare.push_back(std::move(list));
     }
 
     /// @brief A plain page: its panels in rows of boxes, the rows chosen so the knobs come out biggest.
@@ -525,7 +530,7 @@ struct Drawer {
 
 }  // namespace
 
-void draw(CellRack::Panel& panel, ImVec2 pos, ImVec2 size)
+void draw(CellRack::Panel& panel, ImVec2 pos, ImVec2 size, bool rack)
 {
     if (!panel.ui || !panel.host) {
         const std::string what = panel.event.empty() ? "STARTING..." : "DOWN: " + panel.event;
@@ -542,6 +547,11 @@ void draw(CellRack::Panel& panel, ImVec2 pos, ImVec2 size)
         size.y -= h;
         widgets::textLeft(ImVec2(pos.x, pos.y + size.y), ImVec2(pos.x + size.x, pos.y + size.y + h), note.c_str(), Theme::px(11.0f),
                           IM_COL32(226, 58, 40, 255));
+    }
+    if (rack && ui.hasRack()) {
+        d.canvas("rack", pos, ImVec2(pos.x + size.x, pos.y + size.y));
+        ImGui::PopID();
+        return;
     }
     if (ui.luaPanel()) {
         d.canvas("", pos, ImVec2(pos.x + size.x, pos.y + size.y));

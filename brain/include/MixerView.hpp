@@ -5,6 +5,8 @@
 #include "View.hpp"
 
 #include <map>
+#include <cstdlib>
+#include <set>
 #include <array>
 #include <unordered_map>
 #include <string>
@@ -201,6 +203,12 @@ private:
     /// @brief Slot @p slot's cell values that are not their defaults (id, value), for a preset.
     std::vector<std::pair<std::string, float>> cellValues(const std::string& slot) const;
     class InsertPresets* insertPresets = nullptr;
+    /// @brief The slots whose effect shows its full view, not its rack strip; TWONK_FULL opens one (screenshots).
+    std::set<std::string> fullView = [] {
+        const char* slot = std::getenv("TWONK_FULL");
+        return slot ? std::set<std::string>{slot} : std::set<std::string>{};
+    }();
+    std::string scrollTo;        ///< The slot the insert list is to scroll to (its view just opened), or "".
     std::string pickSlot;        ///< The insert slot whose effect list is open ("track.2.fx1"), or "".
     int pickCategory = 0;        ///< The category shown there.
     int pickType = -1;           ///< The effect whose presets are shown, or -1.

@@ -338,13 +338,18 @@ target_link_libraries(cell_runtime PUBLIC Threads::Threads)
 # that the core reads from the file. Either may be left out, or both (scripture/brain/cells.md).
 # LUA_LIB (cells/runtime/neon.lua, the neon panels' kit) and LUA_DATA go in front of the Lua, in one chunk with it.
 function(twonk_cell name)
-    cmake_parse_arguments(CELL "" "UI;LUA;LUA_LIB;LUA_DATA;PRESETS" "SOURCES" ${ARGN})
+    cmake_parse_arguments(CELL "RACK" "UI;LUA;LUA_LIB;LUA_DATA;PRESETS" "SOURCES" ${ARGN})
     set(sections ${CMAKE_SOURCE_DIR}/cells/runtime/Sections.S)
     add_executable(${name} ${CELL_SOURCES} ${sections})
     target_link_libraries(${name} PRIVATE cell_runtime)
     target_compile_options(${name} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -O2>)
     set_target_properties(${name} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/cells)
     set(embedded)
+    if(CELL_RACK)   # its panel has a rack strip: the two kits it is drawn with
+        set(CELL_LUA_LIB cells/runtime/neon.lua)
+        target_compile_definitions(${name} PRIVATE CELL_UI_LUA_RACK="${CMAKE_SOURCE_DIR}/cells/runtime/rack.lua")
+        list(APPEND embedded ${CMAKE_SOURCE_DIR}/cells/runtime/rack.lua)
+    endif()
     if(CELL_UI)
         get_filename_component(CELL_UI ${CELL_UI} ABSOLUTE)
         target_compile_definitions(${name} PRIVATE CELL_UI_JSON="${CELL_UI}")
@@ -384,27 +389,28 @@ endfunction()
 # (GPL-3.0, so this program is too) and the 303s' filter (Open303's, above); its Lua only shows the chosen model's values
 twonk_cell(filter SOURCES cells/filter/main.cpp cells/filter/LadderFilter.cpp cells/filter/VaFilter.cpp
            third_party/open303/Source/DSPCode/rosic_TeeBeeFilter.cpp third_party/open303/Source/DSPCode/rosic_OnePoleFilter.cpp
-           LUA cells/filter/panel.lua)
+           RACK LUA cells/filter/panel.lua)
 target_include_directories(filter PRIVATE ${CMAKE_SOURCE_DIR}/cells/filter)
 target_include_directories(filter SYSTEM PRIVATE ${CMAKE_SOURCE_DIR}/third_party/open303/Source/DSPCode)
 twonk_cell(eq SOURCES cells/eq/main.cpp src/Equalizer.cpp)
 twonk_cell(comp SOURCES cells/comp/main.cpp src/Compressor.cpp)
-twonk_cell(drive SOURCES cells/drive/main.cpp src/ToneBender.cpp ${ODYSSEY_INCLUDE}/../src/Drive.cpp)
+twonk_cell(drive SOURCES cells/drive/main.cpp src/ToneBender.cpp ${ODYSSEY_INCLUDE}/../src/Drive.cpp
+           RACK LUA cells/drive/panel.lua)
 target_include_directories(drive PRIVATE ${ODYSSEY_INCLUDE})
 twonk_cell(plate SOURCES cells/plate/main.cpp cells/plate/Plate.cpp)
 target_include_directories(plate PRIVATE ${CMAKE_SOURCE_DIR}/cells/plate)
 
 # stardust_lpd: the STARDUST inserts (koswir's emulation of Arguru's Stardust 1.5.1, MIT)
 twonk_cell(stardust_lpd SOURCES cells/stardust_lpd/main.cpp
-           UI cells/stardust_lpd/panel.json LUA cells/stardust_lpd/panel.lua)
+           RACK LUA cells/stardust_lpd/panel.lua)
 target_include_directories(stardust_lpd PRIVATE ${CMAKE_SOURCE_DIR}/cells/stardust_lpd)
 twonk_cell(alienator SOURCES cells/alienator/main.cpp cells/alienator/Alienator.cpp LUA cells/alienator/panel.lua)
 target_include_directories(alienator PRIVATE ${CMAKE_SOURCE_DIR}/cells/alienator)
-twonk_cell(vacmod SOURCES cells/vacmod/main.cpp cells/vacmod/VacMod.cpp)
+twonk_cell(vacmod SOURCES cells/vacmod/main.cpp cells/vacmod/VacMod.cpp RACK LUA cells/vacmod/panel.lua)
 target_include_directories(vacmod PRIVATE ${CMAKE_SOURCE_DIR}/cells/vacmod)
-twonk_cell(tube2k2m SOURCES cells/tube2k2m/main.cpp cells/tube2k2m/Tube2k2m.cpp LUA cells/tube2k2m/panel.lua)
+twonk_cell(tube2k2m SOURCES cells/tube2k2m/main.cpp cells/tube2k2m/Tube2k2m.cpp RACK LUA cells/tube2k2m/panel.lua)
 target_include_directories(tube2k2m PRIVATE ${CMAKE_SOURCE_DIR}/cells/tube2k2m)
-twonk_cell(spring SOURCES cells/spring/main.cpp cells/spring/Spring.cpp PRESETS cells/spring/presets.txt)
+twonk_cell(spring SOURCES cells/spring/main.cpp cells/spring/Spring.cpp RACK LUA cells/spring/panel.lua PRESETS cells/spring/presets.txt)
 target_include_directories(spring PRIVATE ${CMAKE_SOURCE_DIR}/cells/spring)
 # the ACID page's synths, as cells (cells/runtime/Instrument.hpp). The core links their sources as
 # well, for the tables of their controls; it runs them only here
@@ -422,9 +428,9 @@ twonk_cell(schaltwerk SOURCES cells/schaltwerk/main.cpp src/Schaltwerk.cpp src/S
 target_include_directories(schaltwerk SYSTEM PRIVATE ${CMAKE_SOURCE_DIR}/third_party/json)
 twonk_cell(hive SOURCES cells/hive/main.cpp src/HivePlayer.cpp src/Hive.cpp src/Seq1601.cpp src/KeyTrigger.cpp)
 twonk_cell(darktime SOURCES cells/darktime/main.cpp src/DarkTime.cpp src/StepSeq.cpp src/Parameters.cpp src/Seq1601.cpp src/KeyTrigger.cpp)
-twonk_cell(bbd SOURCES cells/bbd/main.cpp cells/bbd/BucketBrigade.cpp PRESETS cells/bbd/presets.txt)
+twonk_cell(bbd SOURCES cells/bbd/main.cpp cells/bbd/BucketBrigade.cpp RACK LUA cells/bbd/panel.lua PRESETS cells/bbd/presets.txt)
 target_include_directories(bbd PRIVATE ${CMAKE_SOURCE_DIR}/cells/bbd)
-twonk_cell(drop SOURCES cells/drop/main.cpp cells/drop/DropShifter.cpp)
+twonk_cell(drop SOURCES cells/drop/main.cpp cells/drop/DropShifter.cpp RACK LUA cells/drop/panel.lua)
 target_include_directories(drop PRIVATE ${CMAKE_SOURCE_DIR}/cells/drop)
 
 # The DRUMSYNTH models, a cell each (cell/Drum.hpp, cells/runtime/Drum.hpp): ATTACK and BLAST are
@@ -464,7 +470,7 @@ set_source_files_properties(cells/meshdrum/MeshDrum.cpp PROPERTIES COMPILE_OPTIO
 twonk_cell(acousticdrum SOURCES cells/acousticdrum/main.cpp cells/acousticdrum/AcousticDrum.cpp)
 target_include_directories(acousticdrum PRIVATE ${CMAKE_SOURCE_DIR}/cells/acousticdrum)
 set_source_files_properties(cells/acousticdrum/AcousticDrum.cpp PROPERTIES COMPILE_OPTIONS "-O3")
-twonk_cell(grains SOURCES cells/grains/main.cpp cells/grains/Granulator.cpp)
+twonk_cell(grains SOURCES cells/grains/main.cpp cells/grains/Granulator.cpp RACK LUA cells/grains/panel.lua)
 target_include_directories(grains PRIVATE ${CMAKE_SOURCE_DIR}/cells/grains)
 twonk_cell(tresonator SOURCES cells/tresonator/main.cpp cells/tresonator/Resonator.cpp LUA cells/tresonator/panel.lua)
 target_include_directories(tresonator PRIVATE ${CMAKE_SOURCE_DIR}/cells/tresonator)
@@ -493,7 +499,7 @@ set_source_files_properties(${RINGS_SOURCES} ${RINGS}/mb/mb_resample.cpp PROPERT
 # COMB: NULL JSFX's comb filter (MIT), its engine unchanged under cells/comb/upstream
 twonk_cell(comb SOURCES cells/comb/main.cpp LUA cells/comb/panel.lua PRESETS cells/comb/presets.txt)
 # PS-101: the Eventide Instant Phaser, from its manual and schematic; its rack face in Lua
-twonk_cell(ps101 SOURCES cells/ps101/main.cpp LUA cells/ps101/panel.lua PRESETS cells/ps101/presets.txt)
+twonk_cell(ps101 SOURCES cells/ps101/main.cpp RACK LUA cells/ps101/panel.lua PRESETS cells/ps101/presets.txt)
 # METASONIX: the TX-1, TX-2, TM-1 and TM-7 tube units as netlists solved sample by sample; -O3, which
 # halves the solver's cost (tools/metasonix checks them against ngspice)
 twonk_cell(metasonix SOURCES cells/metasonix/main.cpp cells/metasonix/Net.cpp cells/metasonix/Boards.cpp LUA cells/metasonix/panel.lua PRESETS cells/metasonix/presets.txt)
@@ -534,7 +540,7 @@ if(QUADRAVERB_ROM_OK)
     set(QV ${CMAKE_SOURCE_DIR}/cells/quadraverb/upstream/qv/core)
     set(QV_SOURCES cells/quadraverb/main.cpp ${QV}/unit.cpp ${QV}/board.cpp ${QV}/dasp24.cpp ${QV}/i8031.cpp)
     twonk_cell(quadraverb SOURCES ${QV_SOURCES} cells/quadraverb/Rom.S
-               LUA cells/quadraverb/panel.lua LUA_LIB cells/runtime/neon.lua LUA_DATA cells/quadraverb/programs.lua PRESETS cells/quadraverb/presets.txt)
+               RACK LUA cells/quadraverb/panel.lua LUA_DATA cells/quadraverb/programs.lua PRESETS cells/quadraverb/presets.txt)
     target_include_directories(quadraverb PRIVATE ${CMAKE_SOURCE_DIR}/cells/quadraverb/upstream)
     target_compile_definitions(quadraverb PRIVATE QUADRAVERB_ROM="${CMAKE_SOURCE_DIR}/cells/quadraverb/rom/qvv203.bin")
     set_source_files_properties(${QV_SOURCES} PROPERTIES COMPILE_OPTIONS "-O3")
@@ -604,7 +610,7 @@ endif()
 
 # OPENRIG: the three distortion pedals of Siryu6/openrig-fx, ported from its Rust. GPL-3.0-or-later,
 # so as with GEONKICK nothing of it goes near the twonk target (cells/openrig/README.md).
-twonk_cell(openrig SOURCES cells/openrig/main.cpp cells/openrig/Pedals.cpp cells/openrig/Dsp.cpp LUA cells/openrig/panel.lua)
+twonk_cell(openrig SOURCES cells/openrig/main.cpp cells/openrig/Pedals.cpp cells/openrig/Dsp.cpp RACK LUA cells/openrig/panel.lua)
 target_include_directories(openrig PRIVATE ${CMAKE_SOURCE_DIR}/cells/openrig)
 
 # SHER: sunskiefer/SHER's dual filterbank, its engine vendored under cells/sher/upstream. PolyForm

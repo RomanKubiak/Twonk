@@ -352,6 +352,18 @@ void CellRack::setParam(int slot, int index, float value)
         c.ui->changed(b);
 }
 
+bool CellRack::hasRack(int type)
+{
+    const char* name = program(type);
+    if (!name) return false;
+    static std::map<int, bool> known;
+    const auto it = known.find(type);
+    if (it != known.end()) return it->second;
+    cellui::Sections sections;
+    std::string error;
+    return known[type] = cellui::readSections(CellHost::defaultPath(name), sections, error) && sections.lua.find("function onRack(") != std::string::npos;
+}
+
 CellRack::Panel CellRack::panel(const std::string& prefix)
 {
     Panel p;

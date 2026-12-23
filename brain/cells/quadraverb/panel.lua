@@ -418,6 +418,31 @@ local function programs()
   listing = "shown"
 end
 
+-- its rack strip (cells/runtime/rack.lua): the program on the unit's display and its number, the blocks it uses,
+-- the pots, and one value of each kind of block, grey where the configuration has none
+function onRack(w, h)
+  config = at("config")
+  front(w, h, violet, "pins", function()
+    camo(97, 0, 130, 390, 120, hot, 1, 0.38)
+    logo("QUADRA", 24, 42, 330, 78, "ghost", hot, cyan)
+    tag("DIGITAL MULTI-EFFECTS PROCESSOR", 26, 130, 340, 15, white)
+    pill("ALESIS FIRMWARE 2.03", 26, 176, 210)
+    local n, info, has, way = at("program"), infoOf("program"), {}, {}
+    for _, b in ipairs(ways[config] or {}) do has[b[1]] = true way[#way + 1] = b[2] end
+    lcd(396, 54, 430, 84, "green", { string.format("%02d %s", n, programNames[n + 1] or ""), touched and touched ~= "program" and touchedLine("") or table.concat(way, ">") }, 3.4)
+    for i, t in ipairs({ "<", ">" }) do
+      if button(t, 394 + (i - 1) * 90, 164, 82, 60, hot) then param.set("program", max(info.min, min(info.max, n + (i == 1 and -1 or 1)))) touched = "program" end
+    end
+    segments(string.format("%2d", n), 866, 58, 76, red)
+    stairs({ "EQ", "PITCH", "DELAY", "REVERB" }, function(i) return has[({ "eq", "pitch", "delay", "reverb" })[i]] end, 620, 222, 80, 14, hot)
+    row({ "input", "output" }, 1046, 130, 100, 34, cyan)
+    kn("rev.decay", 1252, 130, 34, hot, "REVERB", not has.reverb)
+    kn("dly.feedback", 1352, 130, 34, hot, "DELAY", not has.delay)
+    kn("pch.depth", 1452, 130, 34, hot, "PITCH", not has.pitch or config == LEZLIE or config == RING or config == RESO or config == SAMPLING)
+    kn("mix", 1562, 130, 37, white)
+  end)
+end
+
 function onDraw(w, h, canvas)
   if canvas ~= "" then return end
   begin(w, h, W, H)

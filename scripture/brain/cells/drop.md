@@ -11,8 +11,9 @@ front, no FFT.
 | The shifter: `drop::Shifter` | [brain/cells/drop/DropShifter.hpp](../../../brain/cells/drop/DropShifter.hpp), [DropShifter.cpp](../../../brain/cells/drop/DropShifter.cpp) |
 | Tests | [test_drop.cpp](../../../brain/test/test_drop.cpp) (the pitch, the splices, the switch and the glide, the crush, the cell against the shifter) |
 
-It describes itself as `pitch`, a stereo pair in and out, and has no panel of its own: the core
-makes one from its values, by group.
+It describes itself as `pitch`, a stereo pair in and out, and has a rack strip and a full view
+([panel.lua](../../../brain/cells/drop/panel.lua), [the rack strips](../cells.md#the-rack-strips)).
+The strip shows the semitones on a display; STEP and SPLICE are in the full view only.
 
 ## Values
 

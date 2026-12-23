@@ -10,6 +10,52 @@
 -- A knob is turned by dragging; two quick taps put it back where a fresh unit has it; a toggle flips
 -- at a tap.
 
+-- Its rack strip, on the kits in front of this file (cells/runtime/rack.lua); the full view below has its own
+-- drawing and hides their names with its own. The tubes and the needle are as there.
+do
+  local amber, needle = "#ffb21f", 1
+  local function db(v) return 20 * log(max(v, 1e-6), 10) end
+  local function tube(x, y, c, heat, name)
+    rect(x - 15.5, y - 37, 31, 67, { colour = "#1b1622", fill = true, round = 15 * s })
+    rect(x - 15.5, y - 37, 31, 67, { colour = tint(white, 0.45), thick = 1.5, round = 15 * s })
+    rect(x - 6.5, y - 20, 13, 37, { colour = tint(c, 0.25 + 0.75 * heat), fill = true, glow = 16 * heat, round = 3 })
+    for i = 0, 3 do line(x - 10, y - 15 + i * 9, x + 10, y - 15 + i * 9, tint(white, 0.5), 1) end
+    rect(x - 17, y + 30, 34, 8, { colour = "#5d5a68", fill = true })
+    say(name, x - 30, y + 39, 60, 12, grey)
+  end
+  local function vu(x, y)      -- the gain taken away: 0 dB at the right, 20 at the left
+    rect(x, y, 262, 186, { colour = "#000000", fill = true, round = 5 })
+    rect(x + 8, y + 8, 246, 170, { colour = "#ffd9a0", fill = true, glow = 10, round = 4 })
+    local cx, cy = x + 131, y + 168
+    for i = 0, 10 do
+      local a, long = rad(-48 + i * 9.6), i % 5 == 0 and 16 or 10
+      line(cx + sin(a) * 118, cy - cos(a) * 118, cx + sin(a) * (118 + long), cy - cos(a) * (118 + long), i < 4 and red or "#2a1400", 3)
+      if i % 5 == 0 then write(tostring(20 - i * 2), cx + sin(a) * 100 - 20, cy - cos(a) * 100, 40, 2, "#7a3c00", 0) end
+    end
+    needle = needle + (1 + max(-20, min(0, db(max(meter.get("reduction"), 1e-3)))) / 20 - needle) * 0.25
+    local a = rad(-48 + 96 * needle)
+    line(cx, cy, cx + sin(a) * 124, cy - cos(a) * 124, "#2a1400", 3)
+    write("GR DB", x + 91, y + 128, 80, 3, "#7a3c00", 0)
+  end
+  function onRack(w, h)
+    front(w, h, amber, "none", function()
+      camo(41, 620, 196, 800, 52, hot, -1, 0.44)
+      rect(0, 0, 330, RH, { colour = "#000000", fill = true })
+      rect(330, 0, 4, RH, { colour = hot, fill = true })
+      logo("2K2M", 24, 26, 270, 74, "split", amber)
+      tag("VARI-MU TUBE COMPRESSOR", 26, 108, 290, 14, white)
+      local squeeze = max(0, min(1, -db(max(meter.get("reduction"), 1e-3)) / 12))
+      local loudIn, loudOut = max(0, min(1, (db(meter.get("in")) + 36) / 36)), max(0, min(1, (db(meter.get("out")) + 36) / 36))
+      for i, heat in ipairs({ squeeze, squeeze, loudOut, loudIn, 0.85 }) do tube(48 + (i - 1) * 56, 178, i == 3 and hot or amber, 0.2 + 0.8 * heat, "V" .. i) end
+      vu(352, 28)
+      row({ "input", "thresh", "attack", "release", "drive", "bias" }, 690, 124, 102, 35, amber)
+      row({ "mix", "output" }, 1312, 124, 104, 35, hot)
+      keys("sc.hpf", 1486, 42, 66, 38, amber, { "90", "270" }, "SC HPF")
+      keys("stereo", 1486, 120, 132, 34, hot, nil, "STEREO", 1)
+    end)
+  end
+end
+
 local floor, max, min, abs, sin, cos, log, pi = math.floor, math.max, math.min, math.abs, math.sin, math.cos, math.log, math.pi
 local W, H = 1400, 600
 local s, ox, oy = 1, 0, 0

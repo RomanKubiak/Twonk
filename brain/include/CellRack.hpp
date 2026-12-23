@@ -101,6 +101,9 @@ public:
     static bool isCell(int type);
     /// @brief The program of insert type @p type ("alienator"), null when it is not a cell.
     static const char* program(int type);
+    /// @brief Whether insert type @p type's panel has a rack strip (its Lua an onRack), read once from its program
+    ///        file: known before the cell runs, so that its row has its height from the start. Control thread.
+    static bool hasRack(int type);
     /// @brief The key of insert type @p type's values ("sd": "<slot>.sd.<id>"), null when it is not a cell.
     static const char* key(int type);
 

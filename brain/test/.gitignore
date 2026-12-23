@@ -142,3 +142,5 @@ jd990.a
 jd_obj/
 rom_jd.o
 sections_jd.o
+stardust_rack_test
+sections_rack_*.o

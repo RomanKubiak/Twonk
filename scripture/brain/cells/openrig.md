@@ -26,7 +26,11 @@ Three distortion pedals on one board, GREEN into DRIVE into BLACK (see [cells.md
 INPUT plays all three harder or softer and is taken out again after them, so it changes the dirt more
 than the level. MIX is the input against the board. A fresh slot has BLACK on and the others off.
 
-The window on top of a box steps through OpenRig's presets for that pedal (its left half back, its
+The rack strip has each pedal with its footswitch and three of its knobs, and MIX; the full view has the
+pedals whole, each with what it does to a wave, and INPUT ([the rack strips](../cells.md#the-rack-strips)). A
+pedal that is off is dim.
+
+The display on top of a pedal in the full view steps through OpenRig's presets for that pedal (its left half back, its
 right half on) and reads MANUAL when the values are none of them. A preset leaves the footswitch alone.
 
 ## What it costs

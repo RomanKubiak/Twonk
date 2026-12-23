@@ -4,6 +4,7 @@
 #include "Cell.hpp"
 #include "../cells/quadraverb/Describe.hpp"
 #include "../cells/jd990/Describe.hpp"
+#include "json.hpp"
 
 #include <sys/wait.h>
 #include <unistd.h>
@@ -14,6 +15,8 @@
 #include <fstream>
 #include <functional>
 #include <map>
+#include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -33,7 +36,12 @@ struct FakeHost final : CellUi::Host {
     std::map<int, float> meters;
     std::map<std::string, float> core;
     int sets = 0;
-    float value(int index) override { return values[index]; }
+    std::set<int> read;   ///< Whose values were asked for.
+    float value(int index) override
+    {
+        read.insert(index);
+        return values[index];
+    }
     void setValue(int index, float v) override
     {
         values[index] = v;
@@ -123,6 +131,37 @@ cell::Descriptor tresonatorLike()
     cell::addOption(d, "on", "ON", "OUT", {}, 1, cell::toggle);   // 20
     for (const char* id : {"comp", "level", "mix"}) cell::addParam(d, id, "X", "OUT", 0, 1, 0);
     for (const char* m : {"in", "out", "reduction", "mod.up", "mod.down"}) cell::addMeter(d, m, cell::level);
+    return d;
+}
+
+/// @brief What the cell @p program says of itself (--describe): its values with their ranges, its meters.
+std::unique_ptr<cell::Descriptor> described(const std::string& program)
+{
+    auto d = std::make_unique<cell::Descriptor>();
+    std::string all;
+    if (FILE* p = popen((program + " --describe").c_str(), "r")) {
+        char buffer[4096];
+        for (std::size_t n; (n = fread(buffer, 1, sizeof buffer, p)) > 0;) all.append(buffer, n);
+        pclose(p);
+    }
+    const nlohmann::json j = nlohmann::json::parse(all, nullptr, false);
+    if (j.is_discarded()) return d;
+    std::snprintf(d->name, sizeof d->name, "%s", j["name"].get<std::string>().c_str());
+    d->instances = 1;
+    for (const auto& q : j["params"]) {
+        const std::string id = q["id"], label = q["label"], group = q["group"];
+        if (q.contains("options")) {
+            cell::addOption(*d, id.c_str(), label.c_str(), group.c_str(), {"A", "B"}, 0);
+            cell::ParamInfo& p = d->params[d->paramCount - 1];
+            p.options = 0;
+            for (const auto& o : q["options"]) std::snprintf(p.optionNames[p.options++], sizeof p.optionNames[0], "%s", o.get<std::string>().c_str());
+        } else {
+            cell::addParam(*d, id.c_str(), label.c_str(), group.c_str(), 0, 1, 0);
+        }
+        cell::ParamInfo& p = d->params[d->paramCount - 1];
+        p.min = q["min"], p.max = q["max"], p.def = q["default"];
+    }
+    for (const auto& m : j["meters"]) cell::addMeter(*d, m.get<std::string>().c_str(), cell::level);
     return d;
 }
 
@@ -251,6 +290,40 @@ int main(int, char** argv)
         ui.tick();
         ui.tick();
         CHECK(ui.draw("", 200, 100, {}).size() == 4);   // the rest still runs
+    }
+    // draw.keep: what a function draws is drawn again without calling it, while the key and the size are the same
+    {
+        cell::Descriptor d{};
+        cell::addParam(d, "gain", "GAIN", "", 0, 1, 0.5f);
+        cellui::Sections s;
+        s.lua = R"(
+            local calls = 0
+            local function still() calls = calls + 1 draw.rect(1, 2, 3, 4, { colour = "#102030", fill = true }) draw.text("K", 5, 6) end
+            function onDraw(w, h)
+              draw.keep("a" .. param.get("gain"), still)
+              draw.text(tostring(calls), 0, 0)
+              if w == 77 then draw.keep("many", function() for i = 1, 3000 do draw.rect(0, 0, 1, 1) end end) draw.keep("many", still) end
+            end
+        )";
+        FakeHost host;
+        CellUi ui(d, s, host, "keep");
+        const auto calls = [&](float w) { const auto c = ui.draw("", w, 100, {}); return c.size() == 3 && c[0].h == 4.0f && c[1].text == "K" ? c[2].text : std::string("?"); };
+        CHECK(calls(200) == "1" && calls(200) == "1");
+        host.values[0] = 0.75f;
+        CHECK(calls(200) == "2" && calls(200) == "2");
+        host.values[0] = 0.0f;
+        for (const auto& [w, want] : std::vector<std::pair<float, std::string>>{{200, "2"}, {300, "3"}, {200, "3"}}) {   // the first key again: known; another size: not
+            const std::string got = calls(w);
+            if (got != want) std::printf("  keep at %g: %s, not %s (%s)\n", static_cast<double>(w), got.c_str(), want.c_str(), ui.error().c_str());
+            CHECK(got == want);
+        }
+        std::vector<CellUi::Command> list;
+        ui.draw("", 200, 100, {}, list);
+        CHECK(list.size() == 3);
+        ui.draw("", 200, 100, {}, list);
+        CHECK(list.size() == 3);
+        ui.draw("", 77, 100, {});   // more than a canvas may draw, the second time from what was kept
+        CHECK(ui.error().find("too much drawn") != std::string::npos);
     }
     {
         cell::Descriptor d{};
@@ -549,34 +622,35 @@ int main(int, char** argv)
         const auto get = [&](const char* id) { return host.values[ui.find(id)]; };
         for (const char* id : {"green.on", "drive.on", "black.on", "green.voicing", "drive.mode", "black.diodes", "green.level", "green.tight"}) host.values[ui.find(id)] = 0;
         host.values[ui.find("green.drive")] = host.values[ui.find("green.tone")] = 50;
-        constexpr float w = 1500.0f, h = 440.0f;
+        constexpr float w = 1734.0f, h = 762.0f;   // the panel's own units, so a place in it is a place here
         const auto tap = [&](float x, float y) {
             CellUi::Pointer p;
             p.inside = p.down = p.pressed = true, p.x = x, p.y = y;
             ui.draw("", w, h, p);
             return ui.draw("", w, h, {});
         };
-        const auto shows = [](const std::vector<CellUi::Command>& cmds, const char* text) {
-            for (const CellUi::Command& c : cmds)
-                if (c.kind == CellUi::Command::Kind::text && c.text == text) return true;
-            return false;
-        };
         const auto first = ui.draw("", w, h, {});
         if (!ui.error().empty()) std::printf("  %s\n", ui.error().c_str());
-        CHECK(ui.error().empty() && first.size() > 200 && first.size() < 2000 && shows(first, "CLASSIC GREEN"));
-        int knobs = 0;
-        for (const CellUi::Command& c : first) knobs += c.kind == CellUi::Command::Kind::widget;
-        CHECK(knobs == 13);
-        const float gap = 18.0f, box = (w - h * 0.36f - 3 * gap) / 3.0f;
-        CHECK(shows(tap(box * 0.85f, h * 0.09f), "LEAD HUMP") && get("green.drive") == 80.0f && get("green.tone") == 60.0f);
-        CHECK(shows(tap(box * 0.15f, h * 0.09f), "CLASSIC GREEN"));
-        CHECK(shows(tap(box * 0.15f, h * 0.09f), "TIGHT BOOST") && get("green.level") == 9.0f && std::fabs(get("green.tight") - 79.16f) < 0.02f);
-        tap(box + gap + box * 0.83f, h * 0.865f);
+        CHECK(ui.error().empty() && first.size() > 200 && first.size() < 3500);
+        CHECK(get("green.drive") == 50.0f);   // CLASSIC GREEN, the third of its presets
+        constexpr float left = 60.0f, right = 470.0f, bar = 60.0f, next = 508.0f;
+        tap(right, bar);   // LEAD HUMP
+        CHECK(get("green.drive") == 80.0f && get("green.tone") == 60.0f);
+        tap(left, bar), tap(left, bar);   // back past CLASSIC GREEN to TIGHT BOOST
+        CHECK(get("green.level") == 9.0f && std::fabs(get("green.tight") - 79.16f) < 0.02f);
+        const float sx = 16.0f + 496.0f - 86.0f, sy = 14.0f + 734.0f - 76.0f;
+        tap(sx + next, sy);
         CHECK(get("drive.on") == 1.0f && get("green.on") == 0.0f && get("black.on") == 0.0f);
-        tap(box + gap + box * 0.83f, h * 0.865f);
+        tap(sx + next, sy);
         CHECK(get("drive.on") == 0.0f);
-        tap(2 * (box + gap) + box * 0.5f, h * 0.655f);
+        tap(16.0f + 2 * next + 248.0f, 14.0f + 482.0f + 27.0f);
         CHECK(get("black.diodes") == 1.0f);
+        // the strip has a footswitch each as well
+        CHECK(ui.hasRack());
+        CellUi::Pointer p;
+        p.inside = p.down = p.pressed = true, p.x = 244.0f + 426.0f + 64.0f, p.y = 154.0f;
+        ui.draw("rack", 1734.0f, 250.0f, p);
+        CHECK(get("drive.on") == 1.0f && ui.error().empty());
     }
 
     // SHER: bare knobs (draw.knob) with a second file of Lua in front, the presets' arrows and list,
@@ -643,6 +717,79 @@ int main(int, char** argv)
         host.values[ui.find("f1_reso")] = 9;
         press(623, 392), lift(), press(623, 392), lift();   // two taps: as a fresh one
         CHECK(get("f1_reso") == 5.0f && ui.error().empty());
+    }
+
+    // The cells with a rack strip, as each describes itself: strip and full view drawn at several sizes, within what
+    // a canvas may draw, tapped and dragged all over with every value staying in its range; and every value is
+    // somewhere in the full view (the FILTER's with the model it goes with)
+    {
+        std::vector<const char*> racks = {"bbd", "filter", "spring", "stardust_rack", "tube2k2m", "drive", "openrig", "vacmod", "ps101", "drop", "grains"};
+        if (std::ifstream("./quadraverb_test")) racks.push_back("quadraverb");
+        const int before = failures;
+        std::fflush(stdout);
+        std::vector<pid_t> children;
+        constexpr std::size_t sharers = 4;
+        for (std::size_t sharer = 0; sharer < sharers; ++sharer) {
+            const pid_t child = fork();
+            CHECK(child >= 0);
+            if (child != 0) {
+                if (child > 0) children.push_back(child);
+                continue;
+            }
+            for (std::size_t which = sharer; which < racks.size(); which += sharers) {
+                const std::string program = "./" + std::string(racks[which]) + "_test";
+                cellui::Sections s;
+                CHECK(cellui::readSections(program, s, error));
+                const std::unique_ptr<cell::Descriptor> d = described(program);
+                CHECK(d->paramCount > 0);
+                FakeHost host;
+                for (unsigned i = 0; i < d->paramCount; ++i) host.values[static_cast<int>(i)] = d->params[i].def;
+                for (unsigned i = 0; i < d->meterCount; ++i) host.meters[static_cast<int>(i)] = 0.3f;
+                CellUi ui(*d, s, host, d->name);
+                CHECK(ui.error().empty() && ui.luaPanel() && ui.hasRack());
+                ui.tick();
+                // what a full view shows, over the settings that change what there is to show
+                host.read.clear();
+                const int model = ui.find("model"), poli = ui.find("polimode");
+                for (int m = 0; m < (poli >= 0 ? 5 : 1); ++m) {
+                    if (poli >= 0) host.values[model] = static_cast<float>(m), host.values[poli] = 2.0f;
+                    ui.draw("", 1692, 762, {});
+                }
+                if (std::string(racks[which]) != "quadraverb")   // its values are on pages behind its keys: quad's own test
+                    for (unsigned i = 0; i < d->paramCount; ++i)
+                        if (!host.read.count(static_cast<int>(i))) std::printf("  %s: %s is not in the full view\n", d->name, d->params[i].id), ++failures;
+                for (const char* view : {"rack", ""}) {
+                    const int setsBefore = host.sets;
+                    int drags = 0;
+                    for (const auto& [w, h] : *view ? std::vector<std::pair<float, float>>{{1692, 244}, {1100, 244}, {60, 20}} : std::vector<std::pair<float, float>>{{1692, 762}, {700, 330}}) {
+                        const bool main = w > 1600;   // the size it has on the brain: all over; the others here and there
+                        for (float y = h * 0.02f; y < h; y += h / (main ? 13.0f : 4.0f))
+                            for (float x = w * 0.003f; x < w; x += w / (main ? 31.0f : 9.0f)) {
+                                CellUi::Pointer p;
+                                p.inside = p.down = p.pressed = true, p.x = x, p.y = y;
+                                ui.draw(view, w, h, p);
+                                p.pressed = false, p.x = x + w * (++drags % 2 ? 0.03f : -0.03f);
+                                ui.draw(view, w, h, p);
+                                const std::size_t drew = ui.draw(view, w, h, {}).size();
+                                if (drew < 100 || drew > 3500) std::printf("  %s '%s' draws %zu things\n", d->name, view, drew), ++failures;
+                            }
+                    }
+                    if (host.sets <= setsBefore + 20) std::printf("  %s '%s': %d values set\n", d->name, view, host.sets - setsBefore), ++failures;
+                }
+                for (unsigned i = 0; i < d->paramCount; ++i) {
+                    const float v = host.values[static_cast<int>(i)];
+                    if (!(v >= d->params[i].min - 1e-4f && v <= d->params[i].max + 1e-4f)) std::printf("  %s %s = %g\n", d->name, d->params[i].id, static_cast<double>(v)), ++failures;
+                }
+                if (!ui.error().empty()) std::printf("  %s: %s\n", d->name, ui.error().c_str());
+                CHECK(ui.error().empty());
+            }
+            std::fflush(stdout);
+            _exit(failures == before ? 0 : 1);
+        }
+        for (const pid_t child : children) {
+            int status = 0;
+            CHECK(waitpid(child, &status, 0) == child && WIFEXITED(status) && WEXITSTATUS(status) == 0);
+        }
     }
 
     // RESONATOR, COMB, PS-101, 3630, BBE 362 and METASONIX (its tabs tapped through, so every model): drawn at every size, tapped and dragged all over, every value staying in its range

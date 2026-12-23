@@ -384,6 +384,16 @@ void printDescriptor(const Descriptor& d, std::FILE* to)
         printString(to, d.params[i].label);
         std::fprintf(to, ",\"group\":");
         printString(to, d.params[i].group);
+        const ParamInfo& p = d.params[i];
+        std::fprintf(to, ",\"min\":%.9g,\"max\":%.9g,\"default\":%.9g", static_cast<double>(p.min), static_cast<double>(p.max), static_cast<double>(p.def));
+        if (p.kind == option) {
+            std::fprintf(to, ",\"options\":[");
+            for (std::uint32_t o = 0; o < p.options; ++o) {
+                if (o) std::fprintf(to, ",");
+                printString(to, p.optionNames[o]);
+            }
+            std::fprintf(to, "]");
+        }
         std::fprintf(to, "}");
     }
     std::fprintf(to, "],\"meters\":[");

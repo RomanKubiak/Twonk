@@ -12,8 +12,9 @@ core (`fx::Slot`); the chip moved into the cell unchanged.
 | The chip: `bbd::Unit` | [brain/cells/bbd/BucketBrigade.hpp](../../../brain/cells/bbd/BucketBrigade.hpp), [BucketBrigade.cpp](../../../brain/cells/bbd/BucketBrigade.cpp) (not `Bbd.hpp`: the odyssey limb has one of that name on the include path) |
 | Tests | [test_bbd.cpp](../../../brain/test/test_bbd.cpp) (the chip on the bench: the delay, the highs against the clock, TIME swept), [test_spring_cell.cpp](../../../brain/test/test_spring_cell.cpp) (the cell against the chip, TIME's glide) |
 
-It describes itself as `delay`, a stereo pair in and out, and has no panel of its own: the core
-makes one from its values, by group; STAGES is a combo box.
+It describes itself as `delay`, a stereo pair in and out, and has a rack strip and a full view
+([panel.lua](../../../brain/cells/bbd/panel.lua), [the rack strips](../cells.md#the-rack-strips)).
+Both draw the buckets, a charge in each and its colour the clock's phase it moves on.
 
 ## Values
 

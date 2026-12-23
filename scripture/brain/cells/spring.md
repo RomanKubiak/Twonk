@@ -11,8 +11,9 @@ springs), each a delay loop through a chain of allpasses that gives every hit it
 | The tank: `spring::Tank` | [brain/cells/spring/Spring.hpp](../../../brain/cells/spring/Spring.hpp), [Spring.cpp](../../../brain/cells/spring/Spring.cpp) |
 | Tests | [test_spring.cpp](../../../brain/test/test_spring.cpp) (the tank on the bench: decay, length, stability, cost), [test_spring_cell.cpp](../../../brain/test/test_spring_cell.cpp) (the cell against the tank, SHAKE) |
 
-It describes itself as `reverb`, a stereo pair in and out, and has no panel of its own: the core
-makes one from its values, by group.
+It describes itself as `reverb`, a stereo pair in and out, and has a rack strip and a full view
+([panel.lua](../../../brain/cells/spring/panel.lua), [the rack strips](../cells.md#the-rack-strips)).
+Both draw the three springs and have KNOCK.
 
 ## Values
 

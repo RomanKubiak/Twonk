@@ -9,7 +9,7 @@ path, the gadget and `limbs/stardust/` were removed on 2026-12-13.
 | The cell | [brain/cells/stardust_lpd/main.cpp](../../../brain/cells/stardust_lpd/main.cpp) |
 | The sound: `stardust::Core`, unchanged | [brain/cells/stardust_lpd/StardustCore.h](../../../brain/cells/stardust_lpd/StardustCore.h), [LICENSE](../../../brain/cells/stardust_lpd/LICENSE) |
 | The core's side: a cell per STARDUST slot | [brain/include/CellRack.hpp](../../../brain/include/CellRack.hpp), [brain/src/CellRack.cpp](../../../brain/src/CellRack.cpp) |
-| Its panel, carried in the program ([Panels](../cells.md#panels)) | [panel.json](../../../brain/cells/stardust_lpd/panel.json), [panel.lua](../../../brain/cells/stardust_lpd/panel.lua) |
+| Its panel, carried in the program ([Panels](../cells.md#panels)) | [panel.lua](../../../brain/cells/stardust_lpd/panel.lua) |
 
 ## The emulation
 
@@ -45,19 +45,19 @@ in the repo; only the core and its license are.
 - Values are the original's knob positions, 0..1. A rotator (PHASE ROT) is an option, OFF / 2 /
   4 / 8 POLE, sent as its index; the cell gives the emulation index / 3, which its thresholds
   (0.25, 0.5, 0.75) read as the same choice.
-- The panel is the program's own (panel.json): the five sections, then LEVELS. It shows the
-  cell's texts, as the original formats them: "104 Hz", "12.50 kHz", "-12.00 dB", "2.50:1" or
-  "LIMITER", "35.40 ms", "1.20 s"; while the cell is down, percentages. The rotators are stepped
-  knobs there (the cell describes them as radio buttons, which is how a panel the core made
-  would draw them), labelled PHASE as PHASE ROT does not fit a knob that narrow.
-- Its Lua (panel.lua) greys a compressor's RATIO, ATTACK and RELEASE while its THRESH is at the
-  top, 0.00 dB, where they change nothing.
+- The panel is a rack strip and a full view ([the rack strips](../cells.md#the-rack-strips)). The strip
+  has the three enhancers' amounts, the multiband's INPUT and THRESH and the wideband's THRESH, RATIO and
+  OUTPUT; the full view has all of them, in the original's five sections. The values are the cell's texts,
+  as the original formats them: "104 Hz", "12.50 kHz", "-12.00 dB", "2.50:1" or "LIMITER", "35.40 ms",
+  "1.20 s".
+- A compressor's RATIO, ATTACK and RELEASE are grey while its THRESH is at the top, 0.00 dB, where they
+  change nothing.
+- The picture has the enhancers' two humps and, falling from the top, the gain reduction of the 8 bands
+  and the wideband (W).
 - The slot has no values of its own (the SEND and RETURN it once had are gone): the signal goes
-  into the cell and comes back at unity, and the panel takes all the room right of the type.
-- LEVELS is one canvas the Lua draws: the input and output peak as a pair of meters each
-  (draw.meter, captioned IN and OUT under the pair), and between them the gain reduction of the
-  8 bands and the wideband (W), a bar each falling from the top in a "well", with a 6/12/18 dB
-  scale, held a moment so a short duck shows. The panel gives LEVELS a width of 1.5.
+  into the cell and comes back at unity.
+- The JSON panel it had until 2026-12-23 is kept as a fixture for the tests
+  ([stardust.json](../../../brain/test/panels/stardust.json)).
 
 ## Timing and failures
 

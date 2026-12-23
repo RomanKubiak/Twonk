@@ -4,6 +4,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "cell/Abi.hpp"
@@ -112,6 +113,9 @@ public:
     const std::vector<ctrlr::Page>& pages() const;
     bool fromJson() const { return layout != nullptr; }   ///< @brief Whether the pages are the JSON's.
     bool hasLua() const { return lua != nullptr; }        ///< @brief Whether there is Lua (it loaded).
+    /// @brief Whether the Lua draws a rack strip (it has onRack): the insert's small view, canvas "rack" of @ref draw;
+    ///        the rest of the panel is then its full view.
+    bool hasRack() const { return onRack >= 0; }
     bool luaPanel() const;   ///< @brief Whether the Lua draws the whole panel (no JSON, and it has onDraw).
     /// @brief The first thing that went wrong: the JSON or the Lua not loading, or a script
     ///        failing. "" while all is well.
@@ -143,9 +147,12 @@ public:
     void tap(const std::string& id);
     /// @brief Whether element @p id lights, by lit(id): 1 or 0, -1 when the Lua has no lit.
     int lit(const std::string& id);
-    /// @brief Run onDraw(w, h, canvas) for canvas @p canvas ("" for the whole panel), @p w x @p h
-    ///        pixels, with the pointer @p pointer. @return what it drew.
+    /// @brief Run onDraw(w, h, canvas) for canvas @p canvas ("" for the whole panel; "rack": onRack(w, h),
+    ///        where there is one), @p w x @p h pixels, with the pointer @p pointer. @return what it drew.
     const std::vector<Command>& draw(const std::string& canvas, float w, float h, const Pointer& pointer);
+    /// @brief The same with the list put in @p into, whose room the next one is made in: for a caller that keeps
+    ///        one a canvas and draws every frame, without a copy.
+    void draw(const std::string& canvas, float w, float h, const Pointer& pointer, std::vector<Command>& into);
 
 private:
     friend struct CellUiLua;
@@ -153,13 +160,14 @@ private:
     void loadLua(const std::string& code, const std::string& name);
     bool call(int& ref, const char* what, int args);   ///< The function and its args are pushed.
     void fail(const std::string& message);
+    const std::vector<Command>* keptAs(const char* key) const;   ///< What draw.keep has under @p key, null for nothing.
 
     cell::Descriptor desc;
     Host& host;
     std::unique_ptr<ctrlr::Device> layout;   ///< The JSON's.
     std::vector<ctrlr::Page> made;           ///< Without JSON: one page from the parameters.
     lua_State* lua = nullptr;
-    int onLoad = -1, onParam = -1, onVar = -1, onTick = -1, onDraw = -1, onTap = -1, litRef = -1;
+    int onLoad = -1, onParam = -1, onVar = -1, onTick = -1, onDraw = -1, onRack = -1, onTap = -1, litRef = -1;
     std::string problem;
     std::map<std::string, int> vars;
     std::map<std::string, bool> hidden, greyed;
@@ -168,5 +176,7 @@ private:
     std::vector<std::string> varsChanged;
     int current = 0;
     std::vector<Command> commands;   ///< What the call of draw that is running drew.
+    std::unordered_map<std::string, std::vector<Command>> kept;   ///< draw.keep's, by its key and the canvas drawn (@ref canvasKey).
+    std::string canvasKey;
     Pointer pointer;
 };

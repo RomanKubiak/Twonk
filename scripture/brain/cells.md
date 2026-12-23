@@ -320,7 +320,8 @@ without the shared memory, the threads or the realtime setup (MIDI kinds as thei
 {"abi":7,"name":"stardust_lpd","category":"mastering","deduced":"audio effect","instances":1,
  "audio":{"in":2,"out":2,"pairsIn":1,"pairsOut":1},
  "midi":{"in":0,"out":0,"rawIn":0,"rawOut":0,"devices":false},
- "params":[{"id":"bass.phase","label":"PHASE ROT","group":"BASS ENHANCER"}, ...],
+ "params":[{"id":"bass.phase","label":"PHASE ROT","group":"BASS ENHANCER","min":0,"max":3,"default":2,
+            "options":["OFF", ...]}, ...],
  "meters":["in.l", ...]}
 ```
 
@@ -444,7 +445,7 @@ int main(int argc, char** argv) { return cell::run(argc, argv, {describe, make})
 ```
 
 `process` runs on a realtime thread: no allocating, locking or blocking there. Build it with
-`twonk_cell(<name> SOURCES ... [UI panel.json] [LUA panel.lua [LUA_LIB kit.lua] [LUA_DATA data.lua]] [PRESETS presets.txt])` in brain/CMakeLists.txt (it goes
+`twonk_cell(<name> SOURCES ... [UI panel.json] [LUA panel.lua [RACK | LUA_LIB kit.lua] [LUA_DATA data.lua]] [PRESETS presets.txt])` in brain/CMakeLists.txt (it goes
 to `build/.../cells/`), add an insert type for it (fx::Type), and add a line to CellRack's
 table: the type, the program, the key for its values' ids.
 
@@ -456,7 +457,7 @@ cell's program file carries in two ELF sections of its own:
 | Section | What | From |
 |---|---|---|
 | `.twonk.ui` | A panel in the ctrlr6 JSON format ([ctrlr6.md](ctrlr6.md)), read by libctrlr's `loadPanel` | `twonk_cell(... UI panel.json)` |
-| `.twonk.lua` | Lua: the panel's mechanics, and drawing. `LUA_DATA`: a second file put in front of it in the same chunk, for tables that are generated (the SHER's presets). `LUA_LIB`: one before both, drawing shared by panels: [neon.lua](../../brain/cells/runtime/neon.lua), GLITCH's look as functions (dials, faders, choices, curves, five by five letters; `envelope`, a time and level envelope dragged by its corners with others behind it; `screen`, `strip`, `button`) | `twonk_cell(... LUA panel.lua [LUA_LIB kit.lua] [LUA_DATA data.lua])`. For a screenshot of a page behind taps, `TWONK_CELL_TAPS="0.2,0.3 0.5,0.7"` taps the canvas there, in shares of it |
+| `.twonk.lua` | Lua: the panel's mechanics, and drawing. `LUA_DATA`: a second file put in front of it in the same chunk, for tables that are generated (the SHER's presets). `LUA_LIB`: one before both, drawing shared by panels: [neon.lua](../../brain/cells/runtime/neon.lua), GLITCH's look as functions (dials, faders, choices, curves, five by five letters; `envelope`, a time and level envelope dragged by its corners with others behind it; `screen`, `strip`, `button`). `RACK`: neon.lua and after it [rack.lua](../../brain/cells/runtime/rack.lua), for a panel with a rack strip (below) | `twonk_cell(... LUA panel.lua [LUA_LIB kit.lua] [LUA_DATA data.lua])`. For a screenshot of a page behind taps, `TWONK_CELL_TAPS="0.2,0.3 0.5,0.7"` taps the canvas there, in shares of it |
 | `.twonk.presets` | The effect's presets, for the effect list (below) | `twonk_cell(... PRESETS presets.txt)` |
 
 They are put in by the assembler (`.incbin` in [Sections.S](../../brain/cells/runtime/Sections.S),
@@ -555,6 +556,7 @@ these:
 | `onTap(id)` | a key with an id was tapped |
 | `lit(id)` | whether key `id` is lit (nil: as its var or parameter says) |
 | `onDraw(w, h, canvas)` | each frame for each canvas shown ("" for a panel the Lua draws whole), w x h pixels |
+| `onRack(w, h)` | each frame while the slot shows the effect's rack strip |
 
 and calls:
 
@@ -577,6 +579,7 @@ and calls:
 | `draw.knob(id, x, y, r, o)` | a parameter's bare knob, centred there, without label or value: for a face that prints its own; `o` = {band, colour, cap}: the scale band round it, the pointer, the cap |
 | `draw.meter(id, x, y, w, h, o)` | a meter, `o` = {label, dark} (no label given: its id; "" for none) |
 | `draw.button(label, x, y, w, h, o)` | a button, `o` = {lit}; returns true on the frame it is tapped |
+| `draw.keep(key, fn)` | what `fn` draws, without calling it again while the key and the canvas's size are the same: for what stands still, with everything it depends on in the key. It saves the Lua's time, which was half of a rack strip's cost on the brain (400 keys a panel, then all are forgotten) |
 | `draw.pointer()` | x, y, down, pressed over the canvas, or nil; a drag that began on it is followed wherever it goes |
 
 Colours are "#rrggbb", "#rrggbbaa", the theme's "ink", "dim", "accent", "panel", "well" (a
@@ -587,9 +590,35 @@ through the parameters like any knob's, so they are learnt, saved and automated 
 parameter's `onParam` comes at the next frame, never inside the call that changed it.
 
 [alienator](cells/alienator.md)'s panel is Lua only: the pedal's face drawn whole, its taps and drags read with `draw.pointer`.
-[stardust_lpd](cells/stardust_lpd.md)'s panel is an example of both: its JSON lays out the five
-sections and a LEVELS box, its Lua greys a compressor's controls while its THRESH is at the top
-(where it does nothing) and draws the gain reduction of the eight bands and the wideband.
+An example with both a JSON and a Lua is the panel STARDUST had until 2026-12-23, kept for the tests
+([stardust.json](../../brain/test/panels/stardust.json), [stardust.lua](../../brain/test/panels/stardust.lua)):
+its JSON lays out the sections, its Lua greys a compressor's controls and draws the gain reduction.
+
+### The rack strips
+
+An effect whose Lua has `onRack` shows two ways in its slot: a strip like the front of a 3U rack unit, the
+same size for every effect, so that three fit the page, and a full view with all its values (`onDraw`). FULL
+and RACK at the foot of the slot's left part change between them; a slot starts on its strip, and moving an
+insert UP or DOWN takes its view along. The look is ART's effects of the nineties (SGX 2000, DR-X) - black
+brushed metal, torn camouflage, slanted names cut in stripes, lit displays - with GLITCH's tears. It is
+black in both themes. Those that have one: BBD, FILTER, SPRING, STARDUST, 2K2M, DRIVE, OPENRIG, VACMOD,
+PS-101, QUADRAVERB, DROP and GRAINS. The other effects keep one view, with their own heights.
+
+To give an effect one, build it with `twonk_cell(... RACK LUA panel.lua)` and draw with
+[rack.lua](../../brain/cells/runtime/rack.lua):
+
+| Function | Does |
+|---|---|
+| `front(w, h, colour, style, inside, a, b)` | a strip, 1734 by 250 units: the plate (`style`: "pins", "foot", "slash" or "none"), what `inside` draws, the levels of meters `a` and `b` ("in", "out") |
+| `full(w, h, view)` | a full view, 1734 by 762, from a table: name, colours, a picture, and the values in rows of groups |
+| `logo`, `camo`, `tag`, `pill`, `bracket` | the name, the camouflage, a caption, a caption in a pill, a group's heading |
+| `lcd`, `segments`, `stairs`, `levels`, `frameOf` | a display of dotted characters, one of seven segments, lamps in steps, the level meters, a dark screen for a curve |
+| `kn`, `row`, `keys`, `flip`, `picks` | a knob, several, a choice as buttons, one button, a choice between two arrows |
+
+`test_cellui` draws both views of each of them at several sizes, taps and drags all over them, and checks
+that every value is in the full view. `TWONK_FULL=track.0.fx1` opens a slot on its full view, for a
+screenshot. On the brain three strips
+take about 10 ms a frame to draw (three EQs 7 ms); rack.lua draws all that stands still through `draw.keep`.
 
 ### Other ways, not built
 
