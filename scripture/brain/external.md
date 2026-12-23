@@ -18,8 +18,8 @@ It is the one insert that is not a cell: it needs the device's channels, which o
 ## Setting one up
 
 1. Cable an output or a pair to the effect, and the effect to an input or a pair.
-2. Put EXTERNAL in an insert slot, choose SEND TO and RETURN FROM. The interface's outputs and the
-   twonk mixer's channels can be sent to, and both come back. Until both are chosen the signal passes.
+2. Put EXTERNAL in an insert slot. ROUTING... on it opens MIX > ROUTING ([routing.md](routing.md)): patch its send and its return there. The interface's outputs and the
+   twonk mixer's channels can be sent to, and both come back. Until both are patched the signal passes.
 3. Press MEASURE. After half a second of nothing, a click goes out and the panel reads how long it took.
    The track passes meanwhile.
 

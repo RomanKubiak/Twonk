@@ -65,7 +65,7 @@ void PifPanel::fit(ImVec2 pos, ImVec2 size, float w, float h)
     dl = ImGui::GetWindowDrawList();
 }
 
-Parameter* PifPanel::p(int control) const { return params.find(std::string(voice.prefix) + voice.key(control)); }
+Parameter* PifPanel::p(int control) const { return params.find(voice.prefix + voice.key(control)); }
 
 void PifPanel::text(float x, float y, const char* s, float size, bool centred, ImU32 colour, ImFont* font)
 {
@@ -335,7 +335,7 @@ void PifPanel::padColumn(int control, float x, float y, float w, float h, float 
 
 void PifPanel::power(float x, float y, float w, float h)
 {
-    Parameter* q = params.find(std::string(voice.prefix) + "on");
+    Parameter* q = params.find(voice.prefix + "on");
     const bool on = q && q->boolValue();
     if (sideKey("power", x, y, w, h, on, on ? red : rgb(150, 36, 48)) && q) q->set(on ? 0.0f : 1.0f);
 }
@@ -344,14 +344,14 @@ void PifPanel::keyboard(float x, float y, float w, float h)
 {
     View::LiveTarget me;
     me.kind = View::LiveTarget::instrument;
-    me.target = laika ? Seq1601::laika : Seq1601::pif;
+    me.target = Seq1601::synthTarget(laika ? synths::laika : synths::pif, index);
     widgets::Keyboard& kb = laika ? laikaKeys : pifKeys;
     KeyArp& arp = KeyArp::of(me.target);
     widgets::arpKeyboard("keys", at(x, y), ImVec2(px(w), px(h)), kb, live::playing(me) ? live::heldNotes() : std::bitset<128>(), arp);
     int& was = heldKey[laika ? 1 : 0];
     const auto play = [&](int note, bool down) {
-        if (laika) down ? engine.laika().noteOn(note, 100) : engine.laika().noteOff(note);
-        else down ? engine.pif().noteOn(note, 100) : engine.pif().noteOff(note);
+        if (laika) down ? engine.laika(index).noteOn(note, 100) : engine.laika(index).noteOff(note);
+        else down ? engine.pif(index).noteOn(note, 100) : engine.pif(index).noteOff(note);
     };
     if (arp.takes()) {   // the arp plays the keys
         if (was >= 0) play(was, false);
@@ -413,7 +413,7 @@ void PifPanel::pifFace(bool keysShown)
     } else {
         knob(Pif::volume, 128, 664, 40, "VOLUME");
         knob(Pif::tone, 300, 664, 40, "TONE");
-        if (engine.pif().gateShown()) dl->AddCircleFilled(at(1530, 664), px(12), red, 20);
+        if (engine.pif(index).gateShown()) dl->AddCircleFilled(at(1530, 664), px(12), red, 20);
     }
 }
 
@@ -464,9 +464,9 @@ void PifPanel::laikaFace(bool keysShown)
     // TRANSPOSE: the keys two octaves down, as they are, or two up
     toggle(L::octave, 1145, 92, 96, 40);
     text(1145, 150, "TRANSPOSE", 13);
-    const bool lit = engine.laika().gateShown();
+    const bool lit = engine.laika(index).gateShown();
     dl->AddCircleFilled(at(1130, 182), px(8), lit ? red : rgb(96, 62, 62), 16);
-    const float l = engine.laika().lfoShown();
+    const float l = engine.laika(index).lfoShown();
     dl->AddCircleFilled(at(1160, 182), px(8), rgb(static_cast<int>(90 + 140 * l), static_cast<int>(70 + 80 * l), 40), 16);
 
     // the sections, two rows of sliders, what each is fed under it
@@ -671,7 +671,7 @@ template <class S> void PifPanel::drawSequencer(SynthCell<S>& synth, ImVec2 pos,
         if (Parameter* q = p(S::sqRun)) q->set(running ? 0.0f : 1.0f);
     if (pad("reset", "RESET", 1746, 346, 100, 56, false, 20)) synth.sqReset();
     if (pad("step", "STEP", 1856, 346, 100, 56, false, 20)) synth.sqAdvance();
-    Parameter* powered = params.find(std::string(voice.prefix) + "on");
+    Parameter* powered = params.find(voice.prefix + "on");
     const bool on = powered && powered->boolValue();
     if (pad("power", on ? "POWER ON" : "POWER OFF", 1636, 418, 150, 56, on, 18)) if (powered) powered->set(on ? 0.0f : 1.0f);
     {
@@ -691,8 +691,8 @@ template <class S> void PifPanel::drawSequencer(SynthCell<S>& synth, ImVec2 pos,
 void PifPanel::draw(ImVec2 pos, ImVec2 size, bool isLaika, bool seq)
 {
     laika = isLaika;
-    if (laika) voice = {"laika.1.", [](int c) { return Laika::spec(c).key; }, [](int c) { return Laika::spec(c).positions; }, [](int c, int k) { return Laika::positionName(c, k); }};
-    else voice = {"pif.1.", [](int c) { return Pif::spec(c).key; }, [](int c) { return Pif::spec(c).positions; }, [](int c, int k) { return Pif::positionName(c, k); }};
+    if (laika) voice = {synths::owner(synths::laika, index) + ".", [](int c) { return Laika::spec(c).key; }, [](int c) { return Laika::spec(c).positions; }, [](int c, int k) { return Laika::positionName(c, k); }};
+    else voice = {synths::owner(synths::pif, index) + ".", [](int c) { return Pif::spec(c).key; }, [](int c) { return Pif::spec(c).positions; }, [](int c, int k) { return Pif::positionName(c, k); }};
     const float w = laika ? 2000.0f : 1600.0f;
     ImGui::PushID(laika ? "laika" : "pif");
     if (!seq) {
@@ -705,7 +705,7 @@ void PifPanel::draw(ImVec2 pos, ImVec2 size, bool isLaika, bool seq)
         fit(pos, ImVec2(size.x, size.y - seqH - gap), w, faceH);
         laika ? laikaFace(false) : pifFace(false);
         const ImVec2 under(pos.x, pos.y + size.y - seqH), room(size.x, seqH);
-        laika ? drawSequencer(engine.laika(), under, room) : drawSequencer(engine.pif(), under, room);
+        laika ? drawSequencer(engine.laika(index), under, room) : drawSequencer(engine.pif(index), under, room);
     }
     ImGui::PopID();
 }

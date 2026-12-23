@@ -434,12 +434,13 @@ NoteSource* NoteSources::add(int kind)
     std::unique_ptr<NoteSource> s = make(kind, number);
     if (!s) return nullptr;
     list.push_back(std::move(s));
+    if (added) added(*list.back());
     return list.back().get();
 }
 
 void NoteSources::addDefaults()
 {
-    for (const int kind : {NoteSource::roll, NoteSource::arp1601, NoteSource::arp1601, NoteSource::schaltwerk, NoteSource::hive}) add(kind);
+    add(NoteSource::roll);   // the rest are cells: none runs until it is asked for
 }
 
 void NoteSources::retire(std::unique_ptr<NoteSource> source)
@@ -524,7 +525,7 @@ void NoteSources::apply(const std::string& body)
         std::getline(fields >> std::ws, l.rest);
         lines.push_back(std::move(l));
     }
-    if (!said)   // from before they could be added: what a new session has
+    if (!said)   // from before they could be added: what every session had then
         lines = {{NoteSource::roll, 1, {}}, {NoteSource::arp1601, 1, {}}, {NoteSource::arp1601, 2, {}}, {NoteSource::schaltwerk, 1, {}}, {NoteSource::hive, 1, {}}};
     // those there already stay, their cells running; the rest go or come
     std::vector<std::unique_ptr<NoteSource>> before = std::move(list);

@@ -1,4 +1,5 @@
 #include "KeyArp.hpp"
+#include "Seq1601.hpp"
 
 #include <algorithm>
 #include <array>
@@ -117,8 +118,9 @@ KeyArp::~KeyArp()
 
 KeyArp& KeyArp::of(int t)
 {
-    static std::array<std::unique_ptr<KeyArp>, 64> engines;
-    const std::size_t k = static_cast<std::size_t>(std::clamp(t, 0, 63));
+    static std::array<std::unique_ptr<KeyArp>, 96> engines;
+    static_assert(Seq1601::targetCount <= 96, "an arp for every target");
+    const std::size_t k = static_cast<std::size_t>(std::clamp(t, 0, 95));
     if (!engines[k]) engines[k] = std::make_unique<KeyArp>(static_cast<int>(k));
     return *engines[k];
 }

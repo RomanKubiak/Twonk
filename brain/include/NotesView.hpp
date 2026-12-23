@@ -2,6 +2,7 @@
 
 #include "NoteSources.hpp"
 #include "View.hpp"
+#include "Widgets/DeviceTabs.hpp"
 
 /// @file NotesView.hpp
 /// @brief The NOTES page: the sources of notes, each instance under a tab of its own.
@@ -28,9 +29,6 @@ private:
 
     NoteSources& sources;
     int kind = NoteSource::roll, number = 1;   ///< the tab chosen: by name, as a session may bring others
-    float scroll = 0.0f;                       ///< the tabs, when there are more than fit
-    bool reveal = true;                        ///< ... the one chosen into view
-    bool adding = false;                       ///< the list of what can be added is open
-    bool removing = false;                     ///< REMOVE was tapped once: a second tap removes it
+    widgets::DeviceTabs tabs;
     mutable std::string shown;                 ///< @ref shownName's
 };

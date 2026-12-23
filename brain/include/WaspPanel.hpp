@@ -18,7 +18,8 @@ class Parameters;
 /// do. < > beside the keyboard move it an octave at a time (the unit plays its two from C2).
 class WaspPanel {
 public:
-    WaspPanel(Engine& engine, Parameters& params) : engine(engine), params(params) {}
+    /// @param index which of the Wasps, from 0.
+    WaspPanel(Engine& engine, Parameters& params, int index) : engine(engine), params(params), index(index) {}
     void draw(ImVec2 pos, ImVec2 size);
     /// @brief The panel and, under it in place of the keys, the step sequencer (see StepSeq).
     void drawWithSequencer(ImVec2 pos, ImVec2 size);
@@ -49,6 +50,7 @@ private:
 
     Engine& engine;
     Parameters& params;
+    int index;
     ImVec2 origin{};
     float scale = 1.0f;
     ImDrawList* dl = nullptr;

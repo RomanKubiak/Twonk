@@ -3,6 +3,7 @@
 #include "FxLines.hpp"
 #include "Few.hpp"
 #include "SynthPattern.hpp"
+#include "Synths.hpp"
 
 #include <array>
 #include <utility>
@@ -42,7 +43,7 @@ public:
         chip1, chip2, chip3, chip4, chip5, chip6, chip7, chip8,   ///< the CHIP slots
         vacmod1, vacmod2, vacmod3, vacmod4,                       ///< the VACMOD inserts on MIDI 1-4: their APC
         drone1, drone2,                                           ///< the drone synths
-        proOne1, proOne2,                                         ///< the ACID page's Pro-Ones
+        proOne1, proOne2,                                         ///< the ACID page's first Pro-One (the second number: old sessions')
         mc202,                                                    ///< and its MC-202
         partials,                                                 ///< the DRONE page's PARTIALS
         wasp,                                                     ///< the ACID page's Wasp
@@ -50,9 +51,23 @@ public:
         poly,                                                     ///< the POLY page's synth
         slicer,                                                   ///< the LOOP page's SLICER
         fx1,                                                      ///< the insert effects that take MIDI, a line each (FxLines.hpp)
-        targetCount = fx1 + fxlines::count
+        moreSynths = fx1 + fxlines::count,                        ///< the ACID and POLY pages' synths past the first of each kind (Synths.hpp)
+        targetCount = moreSynths + synths::more
     };
-    /// @brief Whether a list is to offer @p target: not a line without an effect, nor what is kept for old
+    /// @brief The target of a synth that comes and goes, and which one @p target is (kind -1: none).
+    static constexpr int synthTarget(int kind, int index)
+    {
+        constexpr int first[synths::kinds] = {proOne1, wasp, pif, laika, poly};
+        return index > 0 ? moreSynths + synths::moreOf(kind, index) : first[kind];
+    }
+    static constexpr synths::Id synthOf(int target)
+    {
+        for (int k = 0; k < synths::kinds; ++k)
+            for (int i = 0; i < synths::each; ++i)
+                if (synthTarget(k, i) == target) return {k, i};
+        return {};
+    }
+    /// @brief Whether a list is to offer @p target: not a line without an effect, a synth that is not there, nor what is kept for old
     ///        sessions only (the second Pro-One, VACMOD 1-4).
     static bool targetOffered(int target);
     static std::string targetName(int target);   ///< @brief "OFF", "ODDY V1", "EVO A", "303-1"...

@@ -208,6 +208,7 @@ const float* ChannelMixer::sidechain(int track)
 
 std::string ChannelMixer::trackName(int track)
 {
+    if (const synths::Id s = synthOf(track); s.kind >= 0) return synths::name(s.kind, s.index);
     const std::string owner = mixerTrackOwner(track);
     const std::size_t dot = owner.find('.');
     const std::string kind = owner.substr(0, dot), n = dot == std::string::npos ? "" : owner.substr(dot + 1);
@@ -217,14 +218,9 @@ std::string ChannelMixer::trackName(int track)
     if (kind == "chip") return "CHIP " + n;
     if (kind == "in") return "IN " + n;
     if (kind == "mxr") return "MXR " + n;
-    if (kind == "proone") return "PRO1-" + n;
     if (kind == "mc202") return "MC-202";
     if (kind == "partials") return "PARTIALS";
-    if (kind == "wasp") return "WASP";
-    if (kind == "pif") return "PIF";
-    if (kind == "laika") return "LAIKA";
     if (kind == "slicer") return "SLICER";
-    if (kind == "poly") return "POLY";
     if (kind == "game") return "GAME";
     if (kind == "group") return "GROUP " + n;
     if (kind == "drone") return n == "1" ? std::string("DRONE") : std::string("SWARM");   // the grain drone, then the Swarmatron

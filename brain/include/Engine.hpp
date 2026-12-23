@@ -175,14 +175,15 @@ public:
     float outputPeak(int channel);
     /// @brief Output @p channel's gain (an output strip's fader and CUT), applied last. Any thread.
     void setOutputGain(int channel, float gain);
-    static constexpr int proOneCount = 1;   ///< the ACID page's Pro-One (mixer track ChannelMixer::proOneTrack(0))
-    ProOneCell& proOne(int index);   ///< It, and the three below: stand-ins for cells (SynthCell.hpp).
-    SynthCell<Pif>& pif();       ///< its PIF (mixer track ChannelMixer::pifTrack)
-    SynthCell<Laika>& laika();   ///< its Laika (mixer track ChannelMixer::laikaTrack)
+    // the ACID page's synths that come and go (Synths.hpp), @p index from 0: stand-ins for cells (SynthCell.hpp)
+    ProOneCell& proOne(int index);
+    InstrumentCell& synth(int kind, int index);   ///< Any of them by its synths::Kind (not the POLY page's: they are the CellRack's).
+    SynthCell<Pif>& pif(int index);
+    SynthCell<Laika>& laika(int index);
     SlicerCell& slicerCell();    ///< the LOOP page's SLICER, its cell (mixer track ChannelMixer::slicerTrack)
     Slicer& slicer();            ///< ... and its kit (the control thread's)
     void setCells(CellRack* rack);   ///< @brief What runs the POLY page's synth (mixer track ChannelMixer::polyTrack); null: none. Not owned.
-    SynthCell<Wasp>& wasp();     ///< the ACID page's Wasp (mixer track ChannelMixer::waspTrack)
+    SynthCell<Wasp>& wasp(int index);
     Mc202& mc202();   ///< the ACID page's MC-202 (mixer track ChannelMixer::mc202Track)
     Additive& partials();   ///< the DRONE page's additive synth (mixer track ChannelMixer::partialsTrack)
     /// @brief The CHIP page's slots.

@@ -390,10 +390,9 @@ private:
     MidiPortWatch midiPorts;
     void pushCoreMods();
     void pushDrones();           ///< @brief The "drone.N.*" parameters into the engine's drones.
-    void pushProOnes();          ///< @brief The "proone.N.*" parameters into the engine's Pro-Ones.
+    void pushSynth(int kind, int index);   ///< @brief The parameters of an ACID synth that comes and goes ("wasp.2.*") into the engine's.
+    void pushProOneMemory(int index);
     void pushMc202();            ///< @brief The "mc202.1.*" parameters into the engine's MC-202.
-    void pushWasp();             ///< @brief The "wasp.1.*" parameters into the engine's Wasp.
-    void pushPif();              ///< @brief The "pif.1.*" and "laika.1.*" parameters into the engine's.
     void pushPartials();         ///< @brief The "partials.1.*" parameters into the engine's PARTIALS.
     void mc202Out();             ///< @brief CH-2's notes (as the MC-202 played them) out to its MIDI OUT.
     void pushTascam();           ///< @brief The US-16x08's parameters into the hardware.
@@ -412,7 +411,7 @@ private:
     double thermalAt = 0.0;           ///< when
     DeviceStatus devices;             ///< the Evolver engine's and the XIAO synth's status, for the bar
     void proOneMemory();         ///< @brief A sequence the Pro-Ones recorded, into their parameters.
-    std::array<unsigned, 2> proOneMemSeen{};   ///< each Pro-One's memory version last copied
+    std::array<unsigned, synths::each> proOneMemSeen{};   ///< each Pro-One's memory version last copied
     bool proOneSyncing = false;               ///< copying a recording into the parameters
     void updateDroneSources();   ///< @brief Each drone's source, made when what it names changes.
     struct DroneWanted {
@@ -437,7 +436,7 @@ private:
     double schaltwerkSavedAt = 0.0;
     unsigned schaltwerkSaved = 0;   ///< its revision then
     Tb303View tb303View;          ///< The 303 screen: two Open303 voices, their patterns and knobs.
-    AcidView acidView{tb303View, engine, params};   ///< The ACID screen: the 303s, or the two Pro-Ones.
+    AcidView acidView{tb303View, engine, params};   ///< The ACID screen: the 303s, the MC-202, the synths added.
     MidiThru midiThru{midiHub, prefs};             ///< MIDI inputs patched straight to a destination.
     /// @brief The other inputs: their notes play the instrument on screen.
     LivePlay livePlay{midiHub, [this](int unit, int status, int d1, int d2) { evolverLink.sendShort(unit, status, d1, d2); }};
@@ -461,7 +460,7 @@ private:
     EvolverLink evolverLink;      ///< SysEx to and from the Evolvers (the Teensy's two, two external).
     EvolverView evolverView;      ///< The EVO screen: the Mono Evolver's panel.
     LooperView looperView;        ///< The LOOP screen: the realtime looper and its racks.
-    PolyView polyView;            ///< The POLY screen: a polyphonic synth that is a cell, the JD-990.
+    PolyView polyView;            ///< The POLY screen: polyphonic synths that are cells, the JD-990.
     ChipView chipView;            ///< The CHIP screen: the emulated sound chips.
     CtrlrView ctrlrView;          ///< The CTRLR screen: editors for outboard gear, from the ctrlr6/ device files.
     CoreModView coreModView;      ///< The MOD screen: the core's LFOs and envelopes, routed to the effects.

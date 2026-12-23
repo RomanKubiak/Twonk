@@ -54,23 +54,25 @@ public:
     /// @brief Insert slot @p slot (the mixer's index) is "<prefix>" ("track.2.fx1"), its type
     ///        parameter @p type. Once for each slot, after they are registered.
     void addSlot(int slot, const std::string& prefix, Parameter* type);
-    /// @brief The POLY page's synth: a cell in a slot of its own (@ref polySlot), past every insert's, whose
-    ///        sound is a mixer track's. @p synth picks which (@ref polyNames, 0 none). Once, at the start.
-    void addPoly(const std::string& prefix, Parameter* synth) { slots.push_back({polySlot, prefix, synth}); }
-    /// @brief The slot number of the POLY page's synth, for the mod routes: after the inserts and the drone.
-    static constexpr int polySlot = ChannelMixer::slotCount + 1;
+    /// @brief One of the POLY page's synths, @p index from 0: a cell in a slot of its own (@ref polySlot), past
+    ///        every insert's, whose sound is a mixer track's. @p synth picks which (@ref polyNames, 0 none).
+    ///        Once each, at the start.
+    void addPoly(int index, const std::string& prefix, Parameter* synth) { slots.push_back({polySlot(index), prefix, synth}); }
+    static constexpr int polyCount = synths::each;
+    /// @brief The slot number of a POLY page's synth, for the mod routes: after the inserts and the drone.
+    static constexpr int polySlot(int index) { return ChannelMixer::slotCount + 1 + index; }
     static std::vector<std::string> polyNames();   ///< @brief "OFF", then the synths it can have.
     static int polyType(int synth);                ///< @brief The insert type (fx::) of one of those.
-    /// @brief A short MIDI message for the POLY page's synth, at the start of its next block. Any thread.
-    void polyMidi(const unsigned char* bytes, std::size_t count);
-    /// @name The POLY page's synth, on the audio thread, each block
+    /// @brief A short MIDI message for POLY synth @p index, at the start of its next block. Any thread.
+    void polyMidi(int index, const unsigned char* bytes, std::size_t count);
+    /// @name The POLY page's synths, on the audio thread, each block
     /// @{
     /// @brief Value @p param modulated by @p depth times the mean of @p source over the coming block. Before @ref polyBegin.
-    void polyMod(int param, float depth, const float* source, unsigned int frames);
+    void polyMod(int index, int param, float depth, const float* source, unsigned int frames);
     /// @brief Hand it the block: it renders on another core meanwhile. Never waits.
-    void polyBegin(unsigned int frames, const cell::Transport& now);
+    void polyBegin(int index, unsigned int frames, const cell::Transport& now);
     /// @brief Its sound, waited for until @p deadlineNs. False: none (no synth, down or late).
-    bool polyEnd(float* left, float* right, unsigned int frames, std::int64_t deadlineNs);
+    bool polyEnd(int index, float* left, float* right, unsigned int frames, std::int64_t deadlineNs);
     /// @}
     /// @brief An instrument that is a cell (not owned; it outlives every call here): polled,
     ///        listed and restarted with the slots' cells. Once each, at the start.
@@ -236,7 +238,7 @@ public:
     std::function<void()> restartOthers;
 private:
     std::map<int, Cell> cells;   ///< By slot. Control thread only.
-    static constexpr int rackSlots = polySlot + 1;
+    static constexpr int rackSlots = ChannelMixer::slotCount + 1 + polyCount;   ///< the POLY page's the last (polySlot)
     std::array<std::atomic<CellHost*>, rackSlots> bySlot{};   ///< The audio thread's view.
     std::array<std::atomic<std::uint32_t>, rackSlots> midiKinds{};   ///< What each slot's cell takes (cell::MidiKind), for midiIn.
     std::array<std::atomic<int>, fxlines::count> lineSlot{};   ///< The slot on each MIDI line, -1 none.
@@ -244,14 +246,17 @@ private:
     void giveLines();   ///< Every cell that takes notes on a line of its own; the names (fxlines).
     void sendTo(std::size_t slot, const cell::MidiEvent& e, std::uint32_t kind);
     std::array<std::atomic<int>, rackSlots> sidechainTrack{};   ///< Each slot's sidechain, the mixer's track; -1 none.
-    // the POLY synth's messages: any thread writes (under the lock), the audio thread reads
-    std::mutex polyWriters;
-    std::array<cell::MidiEvent, 256> polyNotes{};
-    std::atomic<unsigned> polyHead{0}, polyTail{0};
-    // the audio thread's own
-    std::array<float, cell::modParams> polyMods{};
-    std::uint64_t polyMask = 0;
-    CellHost* polyHost = nullptr;   ///< Where this block went, null: nowhere.
+    struct Poly {
+        // its messages: any thread writes (under the lock), the audio thread reads
+        std::mutex writers;
+        std::array<cell::MidiEvent, 256> notes{};
+        std::atomic<unsigned> head{0}, tail{0};
+        // the audio thread's own
+        std::array<float, cell::modParams> mods{};
+        std::uint64_t mask = 0;
+        CellHost* host = nullptr;   ///< Where this block went, null: nowhere.
+    };
+    std::array<Poly, polyCount> polys;
     std::vector<std::pair<std::chrono::steady_clock::time_point, std::unique_ptr<CellHost>>> stopping;
     bool warnedFull = false;
     std::set<std::string> pipelinedPrograms;   ///< Run a block behind; the rest are waited for.

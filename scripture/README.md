@@ -16,6 +16,7 @@ reference to [api/](api/) (not kept in git).
 - [brain/arp.md](brain/arp.md) — the on-screen keyboards' arpeggiator: steps, modes, scales
 - [brain/controllers.md](brain/controllers.md) — Bluetooth game controllers: pairing them, and what they give the MOD page
 - [brain/qwiic.md](brain/qwiic.md) — the thermal camera (PARTIALS' levels) and the small I2C display
+- [brain/routing.md](brain/routing.md) — ROUTING: sidechains, sends and notes patched to the effects, strips to the outputs
 - [brain/midi.md](brain/midi.md) — MIDI devices plugged in and out, and the clock out
 - [brain/mixer.md](brain/mixer.md)
 - [brain/mixer/usbaudio.md](brain/mixer/usbaudio.md)

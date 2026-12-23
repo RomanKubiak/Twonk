@@ -66,6 +66,7 @@ public:
     static std::string capture();
     /// @brief Back to the defaults, all of them, the notes latched let go: before a session's records.
     static void resetAll();
+    void reset();                     ///< @brief The settings at their defaults, nothing latched.
     /// @brief A session's record, what follows "arp ". One for an instance that is not there waits for it.
     static void restore(const std::string& record);
     /// @brief The name a hub one's (a CTRLR instance's) record goes by, without spaces, not starting
@@ -96,7 +97,6 @@ public:
 
 private:
     std::string key;                  ///< see @ref setKey
-    void reset();                     ///< @brief The settings at their defaults, nothing latched.
     std::string settings() const;     ///< @brief As the record has them, after the name.
     void apply(const std::string& fields);
     std::vector<int> order;           ///< the notes held (or held over), in the order played

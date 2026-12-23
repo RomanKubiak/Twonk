@@ -2,8 +2,8 @@
 
 The NOTES page has a tab for each source of notes: the piano roll, and any number of ARP 1601s,
 Doepfer Schaltwerks, HIVEs and Doepfer Dark Times. `+ ADD` puts another on the page, `REMOVE`
-(tapped twice) takes the one shown off it. A new session has the roll, two 1601s, a Schaltwerk and
-a HIVE. What is on the page, and what each holds, is saved with the session.
+(tapped twice) takes the one shown off it. A new session has only
+the roll: the others are cells, and none runs until it is added. What is on the page, and what each holds, is saved with the session.
 
 Each is numbered (`HIVE 2`), and its parameters with it (`hive.2.…`, `darktime.2.…`,
 `seq1601.2.a`), so the MOD matrix and MIDI learn reach every one.

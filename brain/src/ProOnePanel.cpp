@@ -302,7 +302,7 @@ void ProOnePanel::drawWithKeys(ImVec2 pos, ImVec2 size)
     d->AddRectFilledMultiColor(ImVec2(x + w - cheek, top), ImVec2(x + w, top + keysH), rgb(104, 46, 26), rgb(132, 62, 34), rgb(118, 54, 30), rgb(92, 40, 22));
     View::LiveTarget me;
     me.kind = View::LiveTarget::instrument;
-    me.target = Seq1601::proOne1 + index;
+    me.target = Seq1601::synthTarget(synths::proOne, index);
     ImGui::PushID(index + 7800);
     KeyArp& arp = KeyArp::of(me.target);
     widgets::arpKeyboard("keys", ImVec2(x + cheek + Theme::px(4.0f), top), ImVec2(w - 2.0f * cheek - Theme::px(8.0f), keysH), keys,

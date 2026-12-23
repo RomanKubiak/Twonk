@@ -1,6 +1,7 @@
 #pragma once
 
 #include "FxLines.hpp"
+#include "Synths.hpp"
 
 #include <chrono>
 #include <cstdint>
@@ -39,7 +40,7 @@ public:
     static constexpr int droneOut = vacmodOut + 1;
     /// @brief The Schaltwerk's MIDI input: notes and controllers to it feed its effects (internal).
     static constexpr int schaltwerkIn = droneOut + 1;
-    /// @brief The Pro-Ones: channel 1 plays the first, channel 2 the second (internal).
+    /// @brief The first Pro-One, any channel (internal; the others: @ref synthOut).
     static constexpr int proOneOut = schaltwerkIn + 1;
     /// @brief The MC-202: its synth, played live (internal).
     static constexpr int mc202Out = proOneOut + 1;
@@ -51,7 +52,22 @@ public:
     static constexpr int polyOut = slicerOut + 1;     ///< the POLY page's synth: every message, any channel
     /// @brief The insert effects that take MIDI, one by one: each cell's line (FxLines.hpp), any channel.
     static constexpr int fxOut = polyOut + 1;
-    static constexpr int allDestinations = fxOut + fxlines::count;
+    /// @brief The ACID and POLY pages' synths past the first of each kind (Synths.hpp).
+    static constexpr int moreSynthsOut = fxOut + fxlines::count;
+    static constexpr int allDestinations = moreSynthsOut + synths::more;
+    /// @brief The destination of a synth that comes and goes, and which one @p destination is (kind -1: none).
+    static constexpr int synthOut(int kind, int index)
+    {
+        constexpr int first[synths::kinds] = {proOneOut, waspOut, pifOut, laikaOut, polyOut};
+        return index > 0 ? moreSynthsOut + synths::moreOf(kind, index) : first[kind];
+    }
+    static constexpr synths::Id synthOf(int destination)
+    {
+        for (int k = 0; k < synths::kinds; ++k)
+            for (int i = 0; i < synths::each; ++i)
+                if (synthOut(k, i) == destination) return {k, i};
+        return {};
+    }
     static bool isFx(int destination) { return destination >= fxOut && destination < fxOut + fxlines::count; }
     static bool isDevice(int destination) { return destination >= device0 && destination < device0 + maxDevices; }
     static const char* destinationName(int destination);   ///< @brief "OFF", "ODDY", "EVO", a device's name...

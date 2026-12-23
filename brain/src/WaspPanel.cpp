@@ -29,7 +29,7 @@ constexpr float pi = 3.14159265f;
 using W = Wasp;
 }  // namespace
 
-Parameter* WaspPanel::p(int control) const { return params.find(std::string("wasp.1.") + Wasp::spec(control).key); }
+Parameter* WaspPanel::p(int control) const { return params.find(synths::owner(synths::wasp, index) + "." + Wasp::spec(control).key); }
 
 void WaspPanel::text(float x, float y, const char* s, float size, bool centred)
 {
@@ -151,10 +151,10 @@ void WaspPanel::keyboard(float x, float y, float w, float h)
 {
     // C0 up, two octaves and a C shown (< > move them); a touch plays, a MIDI controller playing
     // the Wasp lights its keys
-    SynthCell<Wasp>& wasp = engine.wasp();
+    SynthCell<Wasp>& wasp = engine.wasp(index);
     View::LiveTarget me;
     me.kind = View::LiveTarget::instrument;
-    me.target = Seq1601::wasp;
+    me.target = Seq1601::synthTarget(synths::wasp, index);
     KeyArp& arp = KeyArp::of(me.target);
     widgets::arpKeyboard("keys", at(x, y), ImVec2(px(w), px(h)), keys, live::playing(me) ? live::heldNotes() : std::bitset<128>(), arp);
     const int pressed = arp.takes() ? -1 : keys.pointer;   // with ARP or LATCH on, the arp plays them
@@ -196,7 +196,7 @@ void WaspPanel::drawWithSequencer(ImVec2 pos, ImVec2 size)
 
 void WaspPanel::top()
 {
-    SynthCell<Wasp>& wasp = engine.wasp();
+    SynthCell<Wasp>& wasp = engine.wasp(index);
     // --- the top: the grille, the plate and its sockets, power ----------------------
     dl->AddRectFilled(at(110, 30), at(560, 170), rgb(8, 8, 8), px(6));
     for (int k = 0; k < 9; ++k) {
@@ -228,7 +228,7 @@ void WaspPanel::top()
         dl->AddCircleFilled(at(1850, dy), px(17), rgb(20, 20, 20), 24);
     }
     text(1912, 106, "LINK", 13);
-    Parameter* power = params.find("wasp.1.on");
+    Parameter* power = params.find(synths::owner(synths::wasp, index) + ".on");
     const bool on = power && power->boolValue();
     if (button("power", on ? "POWER ON" : "POWER OFF", 640, 60, 170, 60, on)) if (power) power->set(on ? 0.0f : 1.0f);
     {
@@ -339,7 +339,7 @@ void WaspPanel::drawSequencer(ImVec2 pos, ImVec2 size)
     scale = std::min(size.x / width, size.y / seqHeight);
     origin = ImVec2(pos.x + (size.x - width * scale) * 0.5f, pos.y + (size.y - seqHeight * scale) * 0.5f);
     dl = ImGui::GetWindowDrawList();
-    SynthCell<Wasp>& wasp = engine.wasp();
+    SynthCell<Wasp>& wasp = engine.wasp(index);
     ImGui::PushID("waspseq");
     const auto sw = [&](int c) { Parameter* q = p(c); return q ? q->intValue() : 0; };
 
@@ -495,7 +495,7 @@ void WaspPanel::drawSequencer(ImVec2 pos, ImVec2 size)
         if (Parameter* q = p(W::sqRun)) q->set(running ? 0.0f : 1.0f);
     if (button("reset", "RESET", 1746, 346, 100, 56, false)) wasp.sqReset();
     if (button("step", "STEP", 1856, 346, 100, 56, false)) wasp.sqAdvance();
-    Parameter* power = params.find("wasp.1.on");
+    Parameter* power = params.find(synths::owner(synths::wasp, index) + ".on");
     const bool on = power && power->boolValue();
     if (button("power", on ? "POWER ON" : "POWER OFF", 1636, 418, 150, 56, on)) if (power) power->set(on ? 0.0f : 1.0f);
     {

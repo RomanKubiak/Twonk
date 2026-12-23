@@ -139,7 +139,7 @@ bool InstrumentCell::end(float* left, float* right, unsigned int frames, std::in
     return heard;
 }
 
-ProOneCell::ProOneCell() : SynthCell("proone", "ACID pro-one")
+ProOneCell::ProOneCell(std::string slot) : SynthCell("proone", std::move(slot))
 {
     const auto factory = std::make_unique<ProOne>();   // the memory as the synth leaves the factory
     std::array<int, ProOne::memorySize> notes{};

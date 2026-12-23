@@ -14,7 +14,7 @@ source. As a cell it gained a sidechain.
 
 It describes itself as `compressor`, with four channels in (the slot's pair, then the sidechain:
 [cells.md](../cells.md), The sidechain) and a pair out. It has no panel of its own: the core makes
-one from its values, by group, with SC TRACK under the insert's type.
+one from its values, by group; the sidechain is patched on MIX > ROUTING ([routing.md](../routing.md)).
 
 ## Values
 
@@ -24,7 +24,7 @@ one from its values, by group, with SC TRACK under the insert's type.
 | RATIO | DETECTOR | 1:1 up to infinity at the top |
 | ATTACK | DETECTOR | Instant at 0, then 0.1 ms .. 100 ms |
 | RELEASE | DETECTOR | 5 ms .. 2 s |
-| SIDECHAIN | DETECTOR | INTERNAL: the detector hears the signal. EXTERNAL: it hears the track SC TRACK names (silence while that is OFF, so nothing is compressed) |
+| SIDECHAIN | DETECTOR | INTERNAL: the detector hears the signal. EXTERNAL: it hears the track patched to it on ROUTING (silence with none, so nothing is compressed) |
 | MAKEUP | OUT | 0 .. +40 dB |
 | MIX | OUT | The compressed share, for parallel compression |
 

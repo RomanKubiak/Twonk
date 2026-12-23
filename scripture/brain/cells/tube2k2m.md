@@ -4,7 +4,7 @@ The 2K2M insert type runs through this cell (see [cells.md](../cells.md)): the 2
 compressor (`../../2k2m`, rev 2: a variable-mu compressor on the Soviet 2K2M pentode, V1 a
 push-pull pair, the sidechain from its output) as a circuit simulation. Until 2026-12-14 it ran
 inside the core (`fx::Slot`); the simulation moved into the cell unchanged. It is the first cell
-that takes a **sidechain** (ABI 9): its inputs 2-3 carry the track the slot's SC TRACK names.
+that takes a **sidechain** (ABI 9): its inputs 2-3 carry the track patched to it on MIX > ROUTING ([routing.md](../routing.md)).
 
 | Part | Where |
 |---|---|
@@ -33,12 +33,11 @@ but the switches of the front.
 | SCREEN | OUTPUT STAGE | SW2: V2's screen at 75 V (CLEAN) or 47 V (CRUNCH) |
 | MIX, OUTPUT | OUT | Not on the board: the circuit against the dry track, and -24 .. +12 dB after it |
 
-## The sidechain: SC TRACK
+## The sidechain
 
 The core gives every slot whose cell takes a sidechain (`Descriptor::channelsIn` 4) one more
 value of its own, **SC TRACK**: OFF, then every mixer track by name (`<slot>.tb.sc.track`, kept
-in the session like the cell's). The mixer's insert page shows it under the effect's type, as a
-list (there are many tracks). Each block the core reads that track's signal before its fader
+in the session like the cell's). It is patched on MIX > ROUTING. Each block the core reads that track's signal before its fader
 (`fx::sidechainOf`, the mixer's tap) and copies it, mono, into the cell's inputs 2 and 3; with
 OFF they are silence. The 2K2M's detector hears it with SIDECHAIN on EXTERNAL; on INTERNAL the
 sidechain is not used.

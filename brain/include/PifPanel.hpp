@@ -20,7 +20,8 @@ class Parameters;
 /// sections of sliders between her and the keys.
 class PifPanel {
 public:
-    PifPanel(Engine& engine, Parameters& params) : engine(engine), params(params) {}
+    /// @param index which of the PIFs, and of the Laikas, from 0.
+    PifPanel(Engine& engine, Parameters& params, int index) : engine(engine), params(params), index(index) {}
     /// @brief The face of the PIF, or of the Laika (@p laika), with its keys or (@p seq) its sequencer.
     void draw(ImVec2 pos, ImVec2 size, bool laika, bool seq);
     /// @brief The font to write Cyrillic with: the current one, else one that can; nullptr: none.
@@ -31,7 +32,7 @@ public:
 private:
     /// @brief One of the two as the panel needs it: its parameters' prefix and its controls' names.
     struct Voice {
-        const char* prefix;
+        std::string prefix;   ///< "pif.1."
         std::function<const char*(int)> key;
         std::function<int(int)> positions;
         std::function<const char*(int, int)> positionName;
@@ -63,6 +64,7 @@ private:
 
     Engine& engine;
     Parameters& params;
+    int index;
     bool laika = false;
     Voice voice;
     ImVec2 origin{};

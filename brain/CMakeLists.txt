@@ -138,6 +138,8 @@ add_executable(twonk
     src/KeyTrigger.cpp
     src/KeyStrip.cpp
     src/NoteRoutes.cpp
+    src/Synths.cpp
+    src/Widgets/DeviceTabs.cpp
     src/NoteSources.cpp
     src/SeqRecord.cpp
     src/DarkTimeView.cpp

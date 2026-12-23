@@ -120,7 +120,7 @@ public:
         void store(T v, std::memory_order = std::memory_order_relaxed) { owner.control(index, static_cast<float>(v)); }
         T load(std::memory_order = std::memory_order_relaxed) const { return static_cast<T>(owner.control(index)); }
     };
-    SynthCell(const char* program, const char* slot) : InstrumentCell(program, slot, S::controlCount)
+    SynthCell(std::string program, std::string slot) : InstrumentCell(std::move(program), std::move(slot), S::controlCount)
     {
         for (int c = 0; c < S::controlCount; ++c) control(c, S::spec(c).def);
     }
@@ -151,7 +151,7 @@ protected:
 /// @brief The Pro-One's: its memory too, kept here as the cell records it.
 class ProOneCell final : public SynthCell<ProOne> {
 public:
-    ProOneCell();
+    explicit ProOneCell(std::string slot = "ACID pro-one");
     Value<float> bend{*this, cell::ctlBend};
     /// @brief The memory as it is now (see ProOne::memory).
     void memory(std::array<int, ProOne::memorySize>& notes, int& seq1, int& seq2) const;

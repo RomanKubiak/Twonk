@@ -1,15 +1,20 @@
 #pragma once
 
+#include "Synths.hpp"
 #include "View.hpp"
+#include "Widgets/DeviceTabs.hpp"
+
+#include <vector>
 
 class CellRack;
 class Parameters;
 
-/// @brief The POLY page: a polyphonic synth that is a cell, today the JD-990, its panel all over the page.
+/// @brief The POLY page: polyphonic synths that are cells, a tab each, added and removed on demand.
 ///
-/// Which synth is the parameter "poly.1.synth", picked along the top; its cell runs in a slot of
-/// its own (CellRack::polySlot) while one is. It has a mixer strip, a MIDI destination and a
-/// sequencer target, all called POLY, and a controller plays it while the page is shown.
+/// Up to synths::each at once, whichever each is (CellRack::polyNames; today the JD-990). Which is
+/// the parameter "poly.N.synth"; its cell runs in a slot of its own (CellRack::polySlot) while there
+/// is one. Each has a mixer strip, a MIDI destination and a sequencer target, and a controller plays
+/// the one shown.
 class PolyView : public View {
 public:
     PolyView(Parameters& params, CellRack& rack) : params(params), rack(rack) {}
@@ -25,6 +30,10 @@ public:
     void draw(ImVec2 pos, ImVec2 size) override;
 
 private:
+    int current() const;   ///< the one shown, the first there is when that is gone; -1 none
+
     Parameters& params;
     CellRack& rack;
+    int which = 0;
+    widgets::DeviceTabs tabs;
 };

@@ -306,10 +306,8 @@ bool App::init()
         if (NoteSource* seq = noteSources.find(NoteSource::arp1601, 1)) seq->load("row 0 " + std::to_string(Seq1601::oddy1) + " 0 36 24");
     mixerView.openEffects(options.effects);
     cellRack.setMidiService(&cellMidi);
-    for (int i = 0; i < Engine::proOneCount; ++i) cellRack.addInstrument(&engine.proOne(i));   // the synths that are cells
-    cellRack.addInstrument(&engine.wasp());
-    cellRack.addInstrument(&engine.pif());
-    cellRack.addInstrument(&engine.laika());
+    for (int k = 0; k < synths::poly; ++k)   // the synths that are cells
+        for (int i = 0; i < synths::each; ++i) cellRack.addInstrument(&engine.synth(k, i));
     cellRack.addInstrument(&engine.slicerCell());
     for (InstrumentCell* drum : engine.drumCells()) cellRack.addInstrument(drum);   // each drum voice's model
     cellRack.setPipelinedList(prefs.get(Prefs::cellsPipelined));
@@ -321,6 +319,7 @@ bool App::init()
         m->setPresets(&stripPresets);
         m->setInsertPresets(&insertPresets);
         m->setGroupNames(groupNames.data());
+        m->openRouting = [this] { menuBar.select("ROUTING"); };   // the EXTERNAL's ends are patched there
     }
     for (X0xView* d : {&x0xView, &stripDrums}) d->setGroupNames(groupNames.data());
     mixerView.expandStrip(options.stripExpand);
@@ -422,7 +421,16 @@ bool App::init()
     midiHub.refreshDevices();   // the devices' names, for the MIDI OUT parameters' lists
     registerParameters();
     // the NOTES sequencers register parameters of their own: after the tracks, whose places are counted
+    noteSources.added = [this](NoteSource& s) {   // SCHALTWERK 1's memory, kept from the last time as the hardware's is
+        if (s.kind != NoteSource::schaltwerk || s.number != 1 || schaltwerkState.empty()) return;
+        std::ifstream in(schaltwerkState);
+        std::stringstream text;
+        text << in.rdbuf();
+        if (!text.str().empty()) s.load("memory " + text.str());
+    };
     noteSources.addDefaults();
+    synths::refresh(params);
+    nameMidiDestinations();
     rec::Recorder::get().start = [this] { transport.play(); };
     if (!options.view.empty() && !menuBar.select(options.view.c_str()))
         std::fprintf(stderr, "unknown view %s\n", options.view.c_str());
@@ -431,20 +439,14 @@ bool App::init()
     x0xView.setDrumPage(options.synthPage);
     for (SynthView* v : {&rollView})   // the one holding that page takes it
         v->setPage(options.synthTab);
-    if (!schaltwerkState.empty()) {   // SCHALTWERK 1's memory, kept from the last time as the hardware's is
-        std::ifstream in(schaltwerkState);
-        std::stringstream text;
-        text << in.rdbuf();
-        if (NoteSource* sw = noteSources.find(NoteSource::schaltwerk, 1); sw && !text.str().empty()) sw->load("memory " + text.str());
-    }
     if (const char* steps = std::getenv("TWONK_DRUM_TABS"))   // kit tabs and asks, for screenshots
         x0xView.script(steps);
     pushCoreMods();   // the MOD page's settings as they start
     pushDrones();
     pushMc202();
     pushPartials();
-    pushWasp();
-    pushPif();
+    for (int k = 0; k < synths::poly; ++k)
+        for (int i = 0; i < synths::each; ++i) pushSynth(k, i);
     pushOutputs();
     pushTascam();
     tascam.start();   // finds the US-16x08 (now or when plugged in) and sends it all of this
@@ -573,7 +575,7 @@ void App::shutdown()
     bluetooth.stop();
     autosave();
     sessionStore.stop();  // finishes every queued write
-    midiHub.setInternal(MidiHub::polyOut, nullptr);
+    for (int i = 0; i < synths::each; ++i) midiHub.setInternal(MidiHub::synthOut(synths::poly, i), nullptr);
     engine.setCells(nullptr);
     for (int l = 0; l < fxlines::count; ++l) midiHub.setInternal(MidiHub::fxOut + l, nullptr);
     midiHub.setInternal(MidiHub::vacmodOut, nullptr);   // the hub outlives cellRack: no more MIDI into it
@@ -1009,6 +1011,10 @@ void App::drawFrame()
         for (int v = 0; v < DrumSynth::voiceCount; ++v)
             engine.setDrumVoiceActive(v, sequencer.isActive(Sequencer::trackOf(Sequencer::Kind::drumSynth, v)));
     }
+    if (synths::refresh(params)) {   // a synth came or went: its strip, its MIDI destination
+        updateTrackMix();
+        nameMidiDestinations();
+    }
     externals.poll();
     cellRack.poll(engine.isRunning() ? engine.sampleRate() : 0);   // a cell for each slot whose effect is one
     if (cellRack.linesVersion() != fxLinesSeen) {   // an effect that takes MIDI came or went
@@ -1070,6 +1076,7 @@ void App::drawFrame()
         synthPlayer.setPoly(v, dest && dest->intValue() != MidiHub::oddy && dest->intValue() != MidiHub::off);
     }
     synthPlayer.update(transport.tick(), transport.isPlaying(), odyssey);
+    if (!noteSources.find(NoteSource::schaltwerk, 1)) schaltwerkSaved = 0;   // another one starts from its own
     if (const NoteSource* sw = noteSources.find(NoteSource::schaltwerk, 1); sw && !schaltwerkState.empty() && SDL_GetTicks() / 1000.0 - schaltwerkSavedAt > 2.0) {
         // SCHALTWERK 1's memory, as the hardware keeps it: written a moment after a change
         schaltwerkSavedAt = SDL_GetTicks() / 1000.0;
@@ -1782,16 +1789,12 @@ void App::applyParameter(const Parameter& param)
     case ParamRole::coreMod:
     case ParamRole::droneParam:
     case ParamRole::droneMix:
-    case ParamRole::proOneParam:
-    case ParamRole::proOneMix:
+    case ParamRole::synthParam:
+    case ParamRole::synthMix:
     case ParamRole::mc202Param:
     case ParamRole::mc202Mix:
     case ParamRole::partialsParam:
     case ParamRole::partialsMix:
-    case ParamRole::waspParam:
-    case ParamRole::waspMix:
-    case ParamRole::pifParam:
-    case ParamRole::pifMix:
     case ParamRole::tascamParam:
     case ParamRole::outputRoute:
         sendToEngine(param);
@@ -1849,14 +1852,12 @@ bool App::destinationHere(int destination)
         for (const auto& s : noteSources.all())
             if (s->kind == NoteSource::schaltwerk) return true;
         return false;
-    case MidiHub::proOneOut: return shown(ChannelMixer::proOneTrack(0));
     case MidiHub::mc202Out: return shown(ChannelMixer::mc202Track());
-    case MidiHub::waspOut: return shown(ChannelMixer::waspTrack());
-    case MidiHub::pifOut: return shown(ChannelMixer::pifTrack());
-    case MidiHub::laikaOut: return shown(ChannelMixer::laikaTrack());
     case MidiHub::slicerOut: return shown(ChannelMixer::slicerTrack());
-    case MidiHub::polyOut: return shown(ChannelMixer::polyTrack());
-    default: return true;
+    default: {
+        const synths::Id synth = MidiHub::synthOf(destination);
+        return synth.kind < 0 || synths::here(synth.kind, synth.index);
+    }
     }
 }
 
@@ -1871,23 +1872,8 @@ bool App::mixerStripShown(int track)
     // as MixerView lists them: the 303s always, a rack while it is there, a CHIP slot with a chip in it
     if (ChannelMixer::isLoopTrack(track)) return engine.looper().rackActive(track - ChannelMixer::loopTrack(0));
     if (ChannelMixer::isChipTrack(track)) return engine.chips().type(track - ChannelMixer::chipTrack(0)) != chip::Type::none;
-    if (ChannelMixer::isProOneTrack(track)) {   // a Pro-One while it is on
-        const Parameter* on = params.find("proone." + std::to_string(track - ChannelMixer::proOneTrack(0) + 1) + ".on");
-        return on && on->boolValue();
-    }
-    if (ChannelMixer::isPolyTrack(track)) {   // the POLY page's synth while there is one
-        const Parameter* synth = params.find("poly.1.synth");
-        return synth && synth->intValue() > 0;
-    }
+    if (const synths::Id synth = ChannelMixer::synthOf(track); synth.kind >= 0) return synths::here(synth.kind, synth.index);
     if (ChannelMixer::isSlicerTrack(track)) return !engine.slicer().empty();   // the SLICER while it has a sample
-    if (ChannelMixer::isPifTrack(track) || ChannelMixer::isLaikaTrack(track)) {   // the PIF, the Laika while it is on
-        const Parameter* on = params.find(mixerTrackOwner(track) + ".on");
-        return on && on->boolValue();
-    }
-    if (ChannelMixer::isWaspTrack(track)) {   // the Wasp while it is on
-        const Parameter* on = params.find("wasp.1.on");
-        return on && on->boolValue();
-    }
     if (ChannelMixer::isGameTrack(track)) {   // the strip's GAME once it is played
         const Parameter* on = params.find(mixerTrackOwner(track) + ".on");
         return on && on->boolValue();
@@ -2125,11 +2111,10 @@ void App::sendToEngine(const Parameter& param)
         pushDrones();
         updateTrackMix();   // a drone switched on or off shows or hides its strip
         break;
-    case ParamRole::proOneParam:
-        pushProOnes();
-        updateTrackMix();   // switched on or off: its strip shows or hides
+    case ParamRole::synthParam:   // one of an ACID synth that comes and goes: the index says which
+        pushSynth(param.index() / synths::each, param.index() % synths::each);
         break;
-    case ParamRole::proOneMix:
+    case ParamRole::synthMix:
         updateTrackMix();
         break;
     case ParamRole::mc202Param:
@@ -2144,20 +2129,6 @@ void App::sendToEngine(const Parameter& param)
         updateTrackMix();   // switched on or off: its strip shows or hides
         break;
     case ParamRole::partialsMix:
-        updateTrackMix();
-        break;
-    case ParamRole::waspParam:
-        pushWasp();
-        updateTrackMix();   // switched on or off: its strip shows or hides
-        break;
-    case ParamRole::waspMix:
-        updateTrackMix();
-        break;
-    case ParamRole::pifParam:
-        pushPif();
-        updateTrackMix();   // switched on or off: its strip shows or hides
-        break;
-    case ParamRole::pifMix:
         updateTrackMix();
         break;
     case ParamRole::tascamParam:
@@ -2308,32 +2279,42 @@ void App::registerMixerParameters(int tracks)
             params.add("tascam.route." + std::to_string(o + 1), "Line Out " + std::to_string(o + 1), ParamKind::option, 0,
                        static_cast<float>(Tascam::routeCount - 1), 1, static_cast<float>(o + 2), ParamRole::tascamParam, 2000 + o, routes);
     }
-    for (int i = 0; i < ChannelMixer::proOneTracks; ++i) {   // the Pro-Ones: a strip each, the panel, the memory
-        mixerTracks.push_back(ChannelMixer::proOneTrack(i));
-        const std::string p = mixerTrackOwner(ChannelMixer::proOneTrack(i));
-        params.add(p + ".level", "Level", ParamKind::real, -60, 6, 0.5f, 0, ParamRole::proOneMix, i);
-        params.add(p + ".pan", "Pan", ParamKind::real, -1, 1, 0.02f, 0, ParamRole::proOneMix, i);
-        params.add(p + ".mute", "Mute", ParamKind::boolean, 0, 1, 1, 0, ParamRole::proOneMix, i);
-        params.add(p + ".solo", "Solo", ParamKind::boolean, 0, 1, 1, 0, ParamRole::proOneMix, i);
-        if (i >= Engine::proOneCount) continue;   // the kept, unused track: a strip, no synth
-        const auto role = ParamRole::proOneParam;
-        params.add(p + ".on", "Power", ParamKind::boolean, 0, 1, 1, 0, role, i);
-        for (int c = 0; c < ProOne::controlCount; ++c) {
-            const ProOne::Spec& sp = ProOne::spec(c);
+    // the ACID page's synths that come and go: a strip each, whether it is there, its power, its panel
+    const auto addSynth = [this, &mixerTracks](int kind, int index, int count, const auto& specOf) {
+        mixerTracks.push_back(ChannelMixer::synthTrack(kind, index));
+        const std::string p = synths::owner(kind, index);
+        const int which = kind * synths::each + index;
+        params.add(p + ".level", "Level", ParamKind::real, -60, 6, 0.5f, 0, ParamRole::synthMix, which);
+        params.add(p + ".pan", "Pan", ParamKind::real, -1, 1, 0.02f, 0, ParamRole::synthMix, which);
+        params.add(p + ".mute", "Mute", ParamKind::boolean, 0, 1, 1, 0, ParamRole::synthMix, which);
+        params.add(p + ".solo", "Solo", ParamKind::boolean, 0, 1, 1, 0, ParamRole::synthMix, which);
+        params.add(p + ".here", "Here", ParamKind::boolean, 0, 1, 1, 0, ParamRole::none, which);
+        params.add(p + ".on", "Power", ParamKind::boolean, 0, 1, 1, 0, ParamRole::synthParam, which);
+        for (int c = 0; c < count; ++c) {
+            const auto& sp = specOf(c);
             if (sp.positions > 0)
-                params.add(p + "." + sp.key, sp.name, ParamKind::integer, 0, static_cast<float>(sp.positions - 1), 1, sp.def, role, i);
+                params.add(p + "." + sp.key, sp.name, ParamKind::integer, 0, static_cast<float>(sp.positions - 1), 1, sp.def, ParamRole::synthParam, which);
             else
-                params.add(p + "." + sp.key, sp.name, ParamKind::real, 0, 1, 0.005f, sp.def, role, i);
+                params.add(p + "." + sp.key, sp.name, ParamKind::real, 0, 1, 0.005f, sp.def, ParamRole::synthParam, which);
         }
-        // the sequencer's 40 notes (-1 a rest) and its two banks' lengths, as the factory left them
+    };
+    for (int i = 0; i < synths::each; ++i) {
+        addSynth(synths::proOne, i, ProOne::controlCount, [](int c) -> const ProOne::Spec& { return ProOne::spec(c); });
+        addSynth(synths::wasp, i, Wasp::controlCount, [](int c) -> const Wasp::Spec& { return Wasp::spec(c); });
+        addSynth(synths::pif, i, Pif::controlCount, [](int c) -> const Pif::Spec& { return Pif::spec(c); });
+        addSynth(synths::laika, i, Laika::controlCount, [](int c) -> const Laika::Spec& { return Laika::spec(c); });
+        // the Pro-One's memory: the sequencer's 40 notes (-1 a rest) and its two banks' lengths, as the factory left them
+        const std::string p = synths::owner(synths::proOne, i);
+        const auto role = ParamRole::synthParam;
+        const int which = synths::proOne * synths::each + i;
         std::array<int, ProOne::memorySize> notes{};
         int l1 = 0, l2 = 0;
         engine.proOne(i).memory(notes, l1, l2);
-        params.add(p + ".seq1", "Seq 1 Length", ParamKind::integer, 0, ProOne::memorySize, 1, static_cast<float>(l1), role, i);
-        params.add(p + ".seq2", "Seq 2 Length", ParamKind::integer, 0, ProOne::memorySize, 1, static_cast<float>(l2), role, i);
+        params.add(p + ".seq1", "Seq 1 Length", ParamKind::integer, 0, ProOne::memorySize, 1, static_cast<float>(l1), role, which);
+        params.add(p + ".seq2", "Seq 2 Length", ParamKind::integer, 0, ProOne::memorySize, 1, static_cast<float>(l2), role, which);
         for (int k = 0; k < ProOne::memorySize; ++k)
             params.add(p + ".mem" + std::to_string(k + 1), "Seq Note " + std::to_string(k + 1), ParamKind::integer, -1, 127, 1,
-                       static_cast<float>(notes[static_cast<std::size_t>(k)]), role, i);
+                       static_cast<float>(notes[static_cast<std::size_t>(k)]), role, which);
     }
     {   // PARTIALS: a strip and its controls
         mixerTracks.push_back(ChannelMixer::partialsTrack());
@@ -2347,40 +2328,6 @@ void App::registerMixerParameters(int tracks)
             params.add(p + "." + Additive::spec(k).key, Additive::spec(k).name, ParamKind::real, 0, 1, 0.005f, Additive::spec(k).def, ParamRole::partialsParam, 0);
         params.add(p + ".source", "Levels From", ParamKind::option, 0, 1, 1, 0, ParamRole::partialsParam, 0, {"VIDEO", "THERMAL"});
     }
-    {   // the Wasp: a strip and its panel's controls
-        mixerTracks.push_back(ChannelMixer::waspTrack());
-        const std::string p = mixerTrackOwner(ChannelMixer::waspTrack());
-        params.add(p + ".level", "Level", ParamKind::real, -60, 6, 0.5f, 0, ParamRole::waspMix, 0);
-        params.add(p + ".pan", "Pan", ParamKind::real, -1, 1, 0.02f, 0, ParamRole::waspMix, 0);
-        params.add(p + ".mute", "Mute", ParamKind::boolean, 0, 1, 1, 0, ParamRole::waspMix, 0);
-        params.add(p + ".solo", "Solo", ParamKind::boolean, 0, 1, 1, 0, ParamRole::waspMix, 0);
-        params.add(p + ".on", "Power", ParamKind::boolean, 0, 1, 1, 0, ParamRole::waspParam, 0);
-        for (int c = 0; c < Wasp::controlCount; ++c) {
-            const Wasp::Spec& sp = Wasp::spec(c);
-            if (sp.positions > 0)
-                params.add(p + "." + sp.key, sp.name, ParamKind::integer, 0, static_cast<float>(sp.positions - 1), 1, sp.def, ParamRole::waspParam, 0);
-            else
-                params.add(p + "." + sp.key, sp.name, ParamKind::real, 0, 1, 0.005f, sp.def, ParamRole::waspParam, 0);
-        }
-    }
-    const auto addPif = [this, &mixerTracks](int track, int count, const auto& specOf) {   // the PIF, the Laika: the same
-        mixerTracks.push_back(track);
-        const std::string p = mixerTrackOwner(track);
-        params.add(p + ".level", "Level", ParamKind::real, -60, 6, 0.5f, 0, ParamRole::pifMix, 0);
-        params.add(p + ".pan", "Pan", ParamKind::real, -1, 1, 0.02f, 0, ParamRole::pifMix, 0);
-        params.add(p + ".mute", "Mute", ParamKind::boolean, 0, 1, 1, 0, ParamRole::pifMix, 0);
-        params.add(p + ".solo", "Solo", ParamKind::boolean, 0, 1, 1, 0, ParamRole::pifMix, 0);
-        params.add(p + ".on", "Power", ParamKind::boolean, 0, 1, 1, 0, ParamRole::pifParam, 0);
-        for (int c = 0; c < count; ++c) {
-            const auto& sp = specOf(c);
-            if (sp.positions > 0)
-                params.add(p + "." + sp.key, sp.name, ParamKind::integer, 0, static_cast<float>(sp.positions - 1), 1, sp.def, ParamRole::pifParam, 0);
-            else
-                params.add(p + "." + sp.key, sp.name, ParamKind::real, 0, 1, 0.005f, sp.def, ParamRole::pifParam, 0);
-        }
-    };
-    addPif(ChannelMixer::pifTrack(), Pif::controlCount, [](int c) -> const Pif::Spec& { return Pif::spec(c); });
-    addPif(ChannelMixer::laikaTrack(), Laika::controlCount, [](int c) -> const Laika::Spec& { return Laika::spec(c); });
     {   // the MC-202: a strip, the panel's controls, CH-2's MIDI OUT
         mixerTracks.push_back(ChannelMixer::mc202Track());
         const std::string p = mixerTrackOwner(ChannelMixer::mc202Track());
@@ -2497,16 +2444,16 @@ void App::registerMixerParameters(int tracks)
                            arcade::defaults(sound)[static_cast<std::size_t>(c)], ParamRole::none, s * arcade::controlCount + c);
         }
     }
-    {   // the POLY page's synth: which, and a strip; its values are its cell's
-        mixerTracks.push_back(ChannelMixer::polyTrack());
-        const std::string p = mixerTrackOwner(ChannelMixer::polyTrack());
+    for (int i = 0; i < synths::each; ++i) {   // the POLY page's synths: which, and a strip; the values are its cell's
+        mixerTracks.push_back(ChannelMixer::synthTrack(synths::poly, i));
+        const std::string p = mixerTrackOwner(ChannelMixer::synthTrack(synths::poly, i));
         const std::vector<std::string> synths = CellRack::polyNames();
-        Parameter& synth = params.add(p + ".synth", "Synth", ParamKind::option, 0, static_cast<float>(synths.size() - 1), 1, 0, ParamRole::droneMix, 201, synths);
-        params.add(p + ".level", "Level", ParamKind::real, -60, 6, 0.5f, 0, ParamRole::droneMix, 201);
-        params.add(p + ".pan", "Pan", ParamKind::real, -1, 1, 0.02f, 0, ParamRole::droneMix, 201);
-        params.add(p + ".mute", "Mute", ParamKind::boolean, 0, 1, 1, 0, ParamRole::droneMix, 201);
-        params.add(p + ".solo", "Solo", ParamKind::boolean, 0, 1, 1, 0, ParamRole::droneMix, 201);
-        cellRack.addPoly(p, &synth);
+        Parameter& synth = params.add(p + ".synth", "Synth", ParamKind::option, 0, static_cast<float>(synths.size() - 1), 1, 0, ParamRole::droneMix, 201 + i, synths);
+        params.add(p + ".level", "Level", ParamKind::real, -60, 6, 0.5f, 0, ParamRole::droneMix, 201 + i);
+        params.add(p + ".pan", "Pan", ParamKind::real, -1, 1, 0.02f, 0, ParamRole::droneMix, 201 + i);
+        params.add(p + ".mute", "Mute", ParamKind::boolean, 0, 1, 1, 0, ParamRole::droneMix, 201 + i);
+        params.add(p + ".solo", "Solo", ParamKind::boolean, 0, 1, 1, 0, ParamRole::droneMix, 201 + i);
+        cellRack.addPoly(i, p, &synth);
     }
     for (int g = 0; g < ChannelMixer::groupTracks; ++g) {   // the groups: a strip each, FOLD hiding their tracks' strips
         const int t = ChannelMixer::groupTrack(g);
@@ -2608,7 +2555,7 @@ void App::registerMixerParameters(int tracks)
         for (int k = 0; k < ModEngine::routeCount; ++k) {
             const std::string p = "mod.route." + std::to_string(k + 1);
             params.add(p + ".src", "Source", ParamKind::option, 0, 8, 1, 0, r, k, sources);
-            params.add(p + ".slot", "Effect", ParamKind::integer, -1, ChannelMixer::slotCount + Engine::droneCount - 1, 1, -1, r, k);   // past the slots: the drones
+            params.add(p + ".slot", "Effect", ParamKind::integer, -1, CellRack::polySlot(CellRack::polyCount) - 1, 1, -1, r, k);   // past the slots: the drones, the POLY page's synths
             params.add(p + ".param", "Value", ParamKind::integer, 0, std::max({fx::paramsPerSlot, static_cast<int>(Drone::valueCount), fx::cellParams}) - 1, 1, 0, r, k);   // a cell: its index
             params.add(p + ".depth", "Depth", ParamKind::real, -1, 1, 0.01f, 0.5f, r, k);
         }
@@ -2903,29 +2850,24 @@ void App::pushDrones()
     s.swarmRibbon.store(get(".swarm", 0.0f));
 }
 
-void App::pushProOnes()
+void App::pushProOneMemory(int i)
 {
-    for (int i = 0; i < Engine::proOneCount; ++i) {
-        ProOneCell& synth = engine.proOne(i);
-        const std::string q = "proone." + std::to_string(i + 1) + ".";
-        if (const Parameter* on = params.find(q + "on")) synth.on.store(on->boolValue(), std::memory_order_relaxed);
-        for (int c = 0; c < ProOne::controlCount; ++c)
-            if (const Parameter* v = params.find(q + ProOne::spec(c).key)) synth.set(c, v->value());
-        // the memory, where the parameters say something else than the synth has (a session
-        // loaded) - not while what it recorded is still on its way into them, or being copied
-        if (proOneSyncing || synth.memoryVersion() != proOneMemSeen[static_cast<std::size_t>(i)]) continue;
-        std::array<int, ProOne::memorySize> have{}, want{};
-        int l1 = 0, l2 = 0;
-        synth.memory(have, l1, l2);
-        const Parameter* s1 = params.find(q + "seq1");
-        const Parameter* s2 = params.find(q + "seq2");
-        int w1 = s1 ? s1->intValue() : l1, w2 = s2 ? s2->intValue() : l2;
-        for (int k = 0; k < ProOne::memorySize; ++k) {
-            const Parameter* m = params.find(q + "mem" + std::to_string(k + 1));
-            want[static_cast<std::size_t>(k)] = m ? m->intValue() : have[static_cast<std::size_t>(k)];
-        }
-        if (want != have || w1 != l1 || w2 != l2) synth.setMemory(want, w1, w2);
+    ProOneCell& synth = engine.proOne(i);
+    const std::string q = "proone." + std::to_string(i + 1) + ".";
+    // the memory, where the parameters say something else than the synth has (a session
+    // loaded) - not while what it recorded is still on its way into them, or being copied
+    if (proOneSyncing || synth.memoryVersion() != proOneMemSeen[static_cast<std::size_t>(i)]) return;
+    std::array<int, ProOne::memorySize> have{}, want{};
+    int l1 = 0, l2 = 0;
+    synth.memory(have, l1, l2);
+    const Parameter* s1 = params.find(q + "seq1");
+    const Parameter* s2 = params.find(q + "seq2");
+    int w1 = s1 ? s1->intValue() : l1, w2 = s2 ? s2->intValue() : l2;
+    for (int k = 0; k < ProOne::memorySize; ++k) {
+        const Parameter* m = params.find(q + "mem" + std::to_string(k + 1));
+        want[static_cast<std::size_t>(k)] = m ? m->intValue() : have[static_cast<std::size_t>(k)];
     }
+    if (want != have || w1 != l1 || w2 != l2) synth.setMemory(want, w1, w2);
 }
 
 void App::pushMc202()
@@ -2947,30 +2889,28 @@ void App::pushPartials()
         if (const Parameter* v = params.find(std::string("partials.1.") + Additive::spec(k).key)) a.set(k, v->value());
 }
 
-void App::pushWasp()
+void App::pushSynth(int kind, int index)
 {
-    SynthCell<Wasp>& w = engine.wasp();
-    if (const Parameter* on = params.find("wasp.1.on")) {
-        if (w.on.load() && !on->boolValue()) w.allNotesOff();
-        w.on.store(on->boolValue(), std::memory_order_relaxed);
+    const std::string q = synths::owner(kind, index) + ".";
+    InstrumentCell& cell = engine.synth(kind, index);
+    if (const Parameter* on = params.find(q + "on")) {
+        if (cell.control(cell::ctlOn) >= 0.5f && !on->boolValue()) cell.allNotesOff();
+        cell.control(cell::ctlOn, on->boolValue() ? 1.0f : 0.0f);
     }
-    for (int c = 0; c < Wasp::controlCount; ++c)
-        if (const Parameter* v = params.find(std::string("wasp.1.") + Wasp::spec(c).key)) w.set(c, v->value());
-}
-
-void App::pushPif()
-{
-    const auto push = [this](auto& synth, const std::string& prefix) {
-        if (const Parameter* on = params.find(prefix + "on")) {
-            if (synth.on.load() && !on->boolValue()) synth.allNotesOff();
-            synth.on.store(on->boolValue(), std::memory_order_relaxed);
-        }
+    const auto push = [&](auto& synth) {
         using Synth = typename std::decay_t<decltype(synth)>::Synth;
         for (int c = 0; c < Synth::controlCount; ++c)
-            if (const Parameter* v = params.find(prefix + Synth::spec(c).key)) synth.set(c, v->value());
+            if (const Parameter* v = params.find(q + Synth::spec(c).key)) synth.set(c, v->value());
     };
-    push(engine.pif(), "pif.1.");
-    push(engine.laika(), "laika.1.");
+    switch (kind) {
+    case synths::proOne:
+        push(engine.proOne(index));
+        pushProOneMemory(index);
+        break;
+    case synths::wasp: push(engine.wasp(index)); break;
+    case synths::pif: push(engine.pif(index)); break;
+    default: push(engine.laika(index)); break;
+    }
 }
 
 void App::mc202Out()
@@ -3061,7 +3001,7 @@ void App::pushOutputs()
 void App::proOneMemory()
 {
     // what a Pro-One recorded, into its parameters - so a session keeps it
-    for (int i = 0; i < Engine::proOneCount; ++i) {
+    for (int i = 0; i < synths::each; ++i) {
         ProOneCell& synth = engine.proOne(i);
         const unsigned v = synth.memoryVersion();
         if (v == proOneMemSeen[static_cast<std::size_t>(i)]) continue;
@@ -3531,7 +3471,8 @@ void App::attachSettings()
     hooks.midiClockInState = [this] { return clockInState(); };
     // VACMOD: what is sent there goes to every insert cell that takes MIDI (the VACMODs' APC:
     // notes, bend, the mod wheel), each on the channel it picks
-    midiHub.setInternal(MidiHub::polyOut, [this](const unsigned char* bytes, std::size_t count) { cellRack.polyMidi(bytes, count); });
+    for (int i = 0; i < synths::each; ++i)
+        midiHub.setInternal(MidiHub::synthOut(synths::poly, i), [this, i](const unsigned char* bytes, std::size_t count) { cellRack.polyMidi(i, bytes, count); });
     for (int l = 0; l < fxlines::count; ++l)
         midiHub.setInternal(MidiHub::fxOut + l, [this, l](const unsigned char* bytes, std::size_t count) { cellRack.midiLine(l, bytes, count); });
     midiHub.setInternal(MidiHub::vacmodOut, [this](const unsigned char* bytes, std::size_t count) { cellRack.midiIn(bytes, count); });
@@ -3559,20 +3500,20 @@ void App::attachSettings()
         if (status == 0x90) engine.drone(channel).noteEvent(bytes[1], bytes[2]);
         else if (status == 0x80) engine.drone(channel).noteEvent(bytes[1], 0);
     });
-    // PRO-ONE: channel 1 plays the first, channel 2 the second - notes, the pitch wheel, the mod wheel
-    midiHub.setInternal(MidiHub::proOneOut, [this](const unsigned char* bytes, std::size_t count) {
-        if (count < 2) return;
-        const int status = bytes[0] & 0xf0, channel = bytes[0] & 0x0f;
-        if (channel >= Engine::proOneCount) return;
-        ProOneCell& synth = engine.proOne(channel);
-        const int d1 = bytes[1], d2 = count >= 3 ? bytes[2] : 0;
-        if (status == 0x90) synth.noteOn(d1, d2);
-        else if (status == 0x80) synth.noteOff(d1);
-        else if (status == 0xe0) synth.bend.store(static_cast<float>((d2 << 7 | d1) - 8192) / 8192.0f, std::memory_order_relaxed);
-        else if (status == 0xb0 && d1 == 1) {
-            if (Parameter* w = params.find("proone." + std::to_string(channel + 1) + ".wheel")) w->set(static_cast<float>(d2) / 127.0f);
-        } else if (status == 0xb0 && (d1 == 123 || d1 == 120)) synth.allNotesOff();
-    });
+    // the synths that come and go: notes on any channel, the pitch wheel, the mod wheel where there is one
+    for (int k = 0; k < synths::poly; ++k)
+        for (int i = 0; i < synths::each; ++i)
+            midiHub.setInternal(MidiHub::synthOut(k, i), [this, k, i](const unsigned char* bytes, std::size_t count) {
+                if (count < 2) return;
+                InstrumentCell& synth = engine.synth(k, i);
+                const int status = bytes[0] & 0xf0, d1 = bytes[1], d2 = count >= 3 ? bytes[2] : 0;
+                if (status == 0x90 && d2 > 0) synth.noteOn(d1, d2);
+                else if (status == 0x80 || status == 0x90) synth.noteOff(d1);
+                else if (status == 0xe0 && k != synths::pif) synth.control(cell::ctlBend, static_cast<float>((d2 << 7 | d1) - 8192) / 8192.0f);   // the PIF has no bend
+                else if (status == 0xb0 && d1 == 1 && k == synths::proOne) {
+                    if (Parameter* w = params.find(synths::owner(k, i) + ".wheel")) w->set(static_cast<float>(d2) / 127.0f);
+                } else if (status == 0xb0 && (d1 == 123 || d1 == 120)) synth.allNotesOff();
+            });
     // MC-202: notes on any channel play its synth live
     midiHub.setInternal(MidiHub::mc202Out, [this](const unsigned char* bytes, std::size_t count) {
         if (count < 2) return;
@@ -3580,33 +3521,6 @@ void App::attachSettings()
         Mc202& m = engine.mc202();
         if (status == 0x90 && d2 > 0) m.noteOn(d1, d2);
         else if (status == 0x80 || status == 0x90) m.noteOff(d1);
-    });
-    // the Wasp: notes on any channel play it (velocity has no say: it had none), the bend bends it
-    midiHub.setInternal(MidiHub::waspOut, [this](const unsigned char* bytes, std::size_t count) {
-        if (count < 2) return;
-        const int status = bytes[0] & 0xf0, d1 = bytes[1], d2 = count >= 3 ? bytes[2] : 0;
-        SynthCell<Wasp>& w = engine.wasp();
-        if (status == 0x90 && d2 > 0) w.noteOn(d1, d2);
-        else if (status == 0x80 || status == 0x90) w.noteOff(d1);
-        else if (status == 0xe0) w.midiBend.store(static_cast<float>((d2 << 7 | d1) - 8192) / 8192.0f, std::memory_order_relaxed);
-        else if (status == 0xb0 && (d1 == 123 || d1 == 120)) w.allNotesOff();
-    });
-    // the PIF (no bend: it has none) and the Laika, the same way
-    midiHub.setInternal(MidiHub::pifOut, [this](const unsigned char* bytes, std::size_t count) {
-        if (count < 2) return;
-        const int status = bytes[0] & 0xf0, d1 = bytes[1], d2 = count >= 3 ? bytes[2] : 0;
-        if (status == 0x90 && d2 > 0) engine.pif().noteOn(d1, d2);
-        else if (status == 0x80 || status == 0x90) engine.pif().noteOff(d1);
-        else if (status == 0xb0 && (d1 == 123 || d1 == 120)) engine.pif().allNotesOff();
-    });
-    midiHub.setInternal(MidiHub::laikaOut, [this](const unsigned char* bytes, std::size_t count) {
-        if (count < 2) return;
-        const int status = bytes[0] & 0xf0, d1 = bytes[1], d2 = count >= 3 ? bytes[2] : 0;
-        SynthCell<Laika>& l = engine.laika();
-        if (status == 0x90 && d2 > 0) l.noteOn(d1, d2);
-        else if (status == 0x80 || status == 0x90) l.noteOff(d1);
-        else if (status == 0xe0) l.midiBend.store(static_cast<float>((d2 << 7 | d1) - 8192) / 8192.0f, std::memory_order_relaxed);
-        else if (status == 0xb0 && (d1 == 123 || d1 == 120)) l.allNotesOff();
     });
     midiHub.setInternal(MidiHub::slicerOut, [this](const unsigned char* bytes, std::size_t count) {   // the LOOP page's SLICER
         if (count < 2) return;
@@ -4056,13 +3970,10 @@ std::pair<int, int> hubTarget(int target)
 {
     if (target >= Seq1601::vacmod1 && target <= Seq1601::vacmod4) return {MidiHub::vacmodOut, target - Seq1601::vacmod1};
     if (target >= Seq1601::drone1 && target <= Seq1601::drone2) return {MidiHub::droneOut, target - Seq1601::drone1};
-    if (target >= Seq1601::proOne1 && target <= Seq1601::proOne2) return {MidiHub::proOneOut, 0};   // one Pro-One: an old PRO-ONE 2 plays it too
+    if (const synths::Id s = Seq1601::synthOf(target); s.kind >= 0) return {MidiHub::synthOut(s.kind, s.index), 0};
+    if (target == Seq1601::proOne2) return {MidiHub::proOneOut, 0};   // an old session's: it plays the first
     if (target == Seq1601::mc202) return {MidiHub::mc202Out, 0};
     if (target == Seq1601::partials) return {MidiHub::droneOut, Engine::droneCount + 1};
-    if (target == Seq1601::wasp) return {MidiHub::waspOut, 0};
-    if (target == Seq1601::pif) return {MidiHub::pifOut, 0};
-    if (target == Seq1601::laika) return {MidiHub::laikaOut, 0};
-    if (target == Seq1601::poly) return {MidiHub::polyOut, 0};
     if (target == Seq1601::slicer) return {MidiHub::slicerOut, 0};
     if (target >= Seq1601::fx1 && target < Seq1601::targetCount) return {MidiHub::fxOut + target - Seq1601::fx1, 0};
     return {-1, 0};
@@ -4350,10 +4261,9 @@ void App::liveFrame()
         noteSources.key(h.on, h.note, h.channel, line.tickAt(static_cast<double>(frameNow) - ago * line.rate), onScreen);
     }
     recorder.idle(rec::Recorder::now());
-    engine.proOne(0).sqMonitor(recorder.mode("proone") != rec::off);   // recorded, a key held plays the voice
-    engine.wasp().sqMonitor(recorder.mode("wasp") != rec::off);
-    engine.pif().sqMonitor(recorder.mode("pif") != rec::off);
-    engine.laika().sqMonitor(recorder.mode("laika") != rec::off);
+    for (int k = 0; k < synths::poly; ++k)   // recorded, a key held plays the voice
+        for (int i = 0; i < synths::each; ++i)
+            engine.synth(k, i).control(cell::ctlMonitor, recorder.mode(synths::owner(k, i)) != rec::off ? 1.0f : 0.0f);
 
     for (const LivePlay::Queued& q : livePlay.take()) {
         const int status = q.bytes[0] & 0xf0, note = q.bytes[1], velocity = q.bytes[2];

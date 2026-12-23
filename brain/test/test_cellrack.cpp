@@ -16,6 +16,7 @@
 #include <cstring>
 #include <fstream>
 #include <thread>
+#include <array>
 #include <vector>
 
 namespace {
@@ -336,26 +337,28 @@ int main()
         CHECK(synths.size() == 2 && synths[0] == "OFF" && CellRack::polyType(1) == fx::jd990 && CellRack::polyType(0) == fx::none && CellRack::polyType(9) == fx::none);
         Parameter& synth = params.add("poly.1.synth", "Synth", ParamKind::option, 0, 1, 1, 0, ParamRole::droneMix, 201, synths);
         CellRack rack(params);
-        rack.addPoly("poly.1", &synth);
+        rack.addPoly(0, "poly.1", &synth);
+        Parameter& other = params.add("poly.3.synth", "Synth", ParamKind::option, 0, 1, 1, 0, ParamRole::droneMix, 203, synths);
+        rack.addPoly(2, "poly.3", &other);
         std::vector<float> l(512, 0.0f), r(512, 0.0f);
         rack.poll(48000);
-        rack.polyBegin(512, {});
-        CHECK(!rack.polyEnd(l.data(), r.data(), 512, CellHost::nowNs() + 1000000));   // off: none
+        rack.polyBegin(0, 512, {});
+        CHECK(!rack.polyEnd(0, l.data(), r.data(), 512, CellHost::nowNs() + 1000000));   // off: none
         synth.set(1.0f);
         rack.poll(48000);
         CHECK(pollUntil(rack, [&] { return params.find("poly.1.jd.a.flt.cutoff") != nullptr; }));
         rack.setPipelined("jd990", false);   // too slow to be waited for: a block behind whatever is asked
         CHECK(rack.pipelined("jd990") && rack.pipelinedList().empty() && rack.status().size() == 1 && !rack.status()[0].synchronous);
-        CHECK(rack.panel("poly.1").ui != nullptr && !rack.modNames(CellRack::polySlot).empty());
+        CHECK(rack.panel("poly.1").ui != nullptr && !rack.modNames(CellRack::polySlot(0)).empty());
         const std::vector<float> lfo(512, -1.0f);
         const int level = params.find("poly.1.jd.level")->index() % cell::maxParams;
         const auto loud = [&](int blocks, float mod) {
             float peak = 0.0f;
             for (int b = 0; b < blocks; ++b) {
-                if (mod > 0.0f) rack.polyMod(level, mod, lfo.data(), 512);
-                rack.polyBegin(512, {});
+                if (mod > 0.0f) rack.polyMod(0, level, mod, lfo.data(), 512);
+                rack.polyBegin(0, 512, {});
                 std::this_thread::sleep_for(std::chrono::milliseconds(11));   // a block behind: in its own time
-                if (!rack.polyEnd(l.data(), r.data(), 512, CellHost::nowNs() + 2000000000)) continue;
+                if (!rack.polyEnd(0, l.data(), r.data(), 512, CellHost::nowNs() + 2000000000)) continue;
                 for (float v : l) peak = std::max(peak, std::fabs(v));
             }
             return peak;
@@ -364,14 +367,40 @@ int main()
         const unsigned char on[] = {0x90, 60, 110}, off[] = {0x80, 60, 0};
         rack.midiIn(on, 3);   // the inserts' destination: not for it
         const float quiet = loud(60, 0.0f);
-        rack.polyMidi(on, 3);
+        rack.polyMidi(0, on, 3);
         const float played = loud(120, 0.0f);
         loud(20, 1.0f);
         const float turned = loud(60, 1.0f);   // its LEVEL modulated all the way down
-        rack.polyMidi(off, 3);
+        rack.polyMidi(0, off, 3);
         std::printf("poly: silent %.5f, a note %.4f, its level modulated down %.4f\n", static_cast<double>(quiet), static_cast<double>(played), static_cast<double>(turned));
         CHECK(quiet < 0.001f && played > 0.01f && turned < played * 0.5f && turned > 0.0f);
+        // another one at the same time: a cell and values of its own, played by its own messages
+        other.set(1.0f);
+        rack.poll(48000);
+        CHECK(pollUntil(rack, [&] { return params.find("poly.3.jd.a.flt.cutoff") != nullptr; }));
+        CHECK(rack.status().size() == 2 && !rack.modNames(CellRack::polySlot(2)).empty() && rack.modNames(CellRack::polySlot(1)).empty());
+        const auto both = [&](int blocks) {
+            std::array<float, 2> peak{};
+            for (int b = 0; b < blocks; ++b) {
+                rack.polyBegin(0, 512, {});
+                rack.polyBegin(2, 512, {});
+                std::this_thread::sleep_for(std::chrono::milliseconds(11));
+                for (int k = 0; k < 2; ++k)
+                    if (rack.polyEnd(k * 2, l.data(), r.data(), 512, CellHost::nowNs() + 2000000000))
+                        for (float v : l) peak[static_cast<std::size_t>(k)] = std::max(peak[static_cast<std::size_t>(k)], std::fabs(v));
+            }
+            return peak;
+        };
+        both(300);   // the first one's release, the second one's start
+        rack.polyMidi(2, on, 3);
+        const auto two = both(120);
+        rack.polyMidi(2, off, 3);
+        std::printf("two: the first %.4f, the second played %.4f\n", static_cast<double>(two[0]), static_cast<double>(two[1]));
+        CHECK(two[0] < 0.01f && two[1] > 0.01f);
         synth.set(0.0f);
+        rack.poll(48000);
+        CHECK(rack.status().size() == 1);
+        other.set(0.0f);
         rack.poll(48000);
         CHECK(rack.status().empty());
     }

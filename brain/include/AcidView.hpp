@@ -3,12 +3,19 @@
 #include "Mc202Panel.hpp"
 #include "PifPanel.hpp"
 #include "ProOnePanel.hpp"
+#include "Synths.hpp"
 #include "Tb303View.hpp"
-#include "WaspPanel.hpp"
 #include "View.hpp"
+#include "WaspPanel.hpp"
+#include "Widgets/DeviceTabs.hpp"
 
-/// @brief The ACID page: the four 303s on one page, the two Pro-Ones one above the other, the
-///        MC-202, the Wasp, or the PIF and the Laika - chosen along its top.
+#include <array>
+#include <memory>
+#include <string>
+#include <vector>
+
+/// @brief The ACID page: the four 303s on one page and the MC-202, which are always there, and as many
+///        Pro-Ones, Wasps, PIFs and Laikas as were added (Synths.hpp), a tab each.
 class AcidView : public View {
 public:
     AcidView(Tb303View& tb303, Engine& engine, Parameters& params);
@@ -17,27 +24,35 @@ public:
     const char* alias() const override { return "303"; }
     TabColours tabColours() const override { return tb303.tabColours(); }
     void draw(ImVec2 pos, ImVec2 size) override;
-    /// @brief The instrument chosen along the top; of the 303s and the Pro-Ones, the one last touched.
+    /// @brief The instrument under the tab chosen; of the 303s, the one last touched.
     LiveTarget liveTarget() const override;
-    bool selectInside(const char* name) override;   ///< @brief "PRO-ONE", "MC-202", "WASP", "PIF".
-
-    enum Which { tb303s, proOnes, mc202, wasp, pif };
-    void show(Which w) { which = w; }
+    /// @brief "MC-202", "WASP 2"; a kind of which there is none is added.
+    bool selectInside(const char* name) override;
 
 private:
+    /// @brief The tab chosen: a synth that comes and goes, or one of those always there.
+    enum Fixed { tb303s = -2, mc202 = -1 };
+    struct Which {
+        int kind = tb303s;   ///< Fixed, or a synths::Kind
+        int index = 0;
+        bool operator==(const Which& o) const { return kind == o.kind && index == o.index; }
+    };
+    Which current() const;              ///< the one chosen, the 303s when it is gone
+    std::vector<Which> all() const;     ///< in the tabs' order
+    void choose(Which w) { which = w, tabs.chosen(); }
+    void drawSynth(Which w, ImVec2 at, ImVec2 room);
     /// @brief The recording row under a synth's step sequencer: takes its height off @p room.
-    template <class Cell> void recordRow(const char* owner, Cell& cell, int base, ImVec2 at, ImVec2& room);
+    template <class Cell> void recordRow(const std::string& owner, Cell& cell, ImVec2 at, ImVec2& room);
 
     Tb303View& tb303;
     Engine& engine;
     Parameters& params;
-    ProOnePanel proOne;
     Mc202Panel mc202Panel;
-    WaspPanel waspPanel;
-    PifPanel pifPanel;
-    Which which = tb303s;
-    bool proOneSeq = false;   ///< under the Pro-One its step sequencer, not its keys
-    bool waspSeq = false;     ///< likewise under the Wasp
-    bool laika = false;       ///< of the PIF and the Laika, the Laika
-    bool pifSeq[2] = {};      ///< the sequencer under the PIF, under the Laika
+    std::array<std::unique_ptr<ProOnePanel>, synths::each> proOnes;
+    std::array<std::unique_ptr<WaspPanel>, synths::each> wasps;
+    std::array<std::unique_ptr<PifPanel>, synths::each> pifs;   ///< the PIF's and the Laika's of each number
+    Which which;
+    widgets::DeviceTabs tabs;
+    std::string wanted;                 ///< a name to select at the first draw (screenshots)
+    std::array<std::array<bool, synths::each>, synths::poly> sequencer{};   ///< under a synth its step sequencer, not its keys
 };

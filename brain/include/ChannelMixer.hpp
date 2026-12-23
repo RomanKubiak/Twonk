@@ -3,6 +3,7 @@
 #include "ExternalLoop.hpp"
 #include "LevelMeter.hpp"
 #include "Sequencer.hpp"
+#include "Synths.hpp"
 
 #include <cstdint>
 #include <memory>
@@ -12,6 +13,10 @@
 ///        for a 303's (whose LEVEL, PAN and MUTE are its fader, pan and cut).
 inline std::string mixerTrackOwner(int track)
 {
+    if (track >= Sequencer::poolSize + 4 + 8 + 8 + 16 + 2 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 16 + 8 + 1 + 1) {   // the synths past the first of each kind
+        const synths::Id s = synths::moreAt(track - Sequencer::poolSize - 72 + 1);
+        return synths::owner(s.kind, s.index);
+    }
     if (track >= Sequencer::poolSize + 4 + 8 + 8 + 16 + 2 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 16 + 8 + 1)   // the POLY page's synth, after the GAME
         return "poly." + std::to_string(track - Sequencer::poolSize - 71 + 1);
     if (track >= Sequencer::poolSize + 4 + 8 + 8 + 16 + 2 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 16 + 8)   // the strip's GAME, after the groups
@@ -64,7 +69,7 @@ public:
     static constexpr int inputTracks = 16;   // the US-16x08's sixteen
     static constexpr int maxInputChannels = inputTracks;   ///< input channels carried from the capture side
     static constexpr int droneTracks = 2;   ///< The drone synths' tracks, after the inputs.
-    static constexpr int proOneTracks = 2;  ///< The Pro-One's track (the ACID page), after the drones; the second is kept, unused, so the tracks after it keep their numbers.
+    static constexpr int proOneTracks = 2;  ///< The Pro-One's track (the ACID page), after the drones; the first two (synthTrack has the rest).
     static constexpr int mc202Tracks = 1;   ///< The MC-202's track (the ACID page), after the Pro-Ones.
     static constexpr int partialsTracks = 1;   ///< PARTIALS' track (the DRONE page's additive synth), after the MC-202.
     static constexpr int waspTracks = 1;   ///< The Wasp's track (the ACID page), after PARTIALS.
@@ -76,23 +81,20 @@ public:
     ///        put in it are summed into (after their faders) in place of going to their output.
     static constexpr int groupTracks = 8;
     static constexpr int gameTracks = 1;   ///< The strip's GAME, its sound effects, after the groups.
-    static constexpr int polyTracks = 1;   ///< The POLY page's synth: the very last track.
-    static constexpr int trackCount = Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks + proOneTracks + mc202Tracks + partialsTracks + waspTracks + pifTracks + slicerTracks + mxrTracks + groupTracks + gameTracks + polyTracks;  ///< The pool, the 303s, the racks, the chips, the inputs, the drones, the Pro-Ones, the MC-202, PARTIALS, the Wasp, the PIF, the Laika, the mixer's channels, the groups, the GAME, the POLY page's synth.
+    static constexpr int polyTracks = 1;   ///< The POLY page's first synth.
+    static constexpr int moreSynthTracks = synths::moreTracks;   ///< The ACID and POLY pages' synths past the first of each kind (@ref synthTrack): the very last tracks.
+    static constexpr int trackCount = Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks + proOneTracks + mc202Tracks + partialsTracks + waspTracks + pifTracks + slicerTracks + mxrTracks + groupTracks + gameTracks + polyTracks + moreSynthTracks;  ///< The pool, the 303s, the racks, the chips, the inputs, the drones, the Pro-Ones, the MC-202, PARTIALS, the Wasp, the PIF, the Laika, the mixer's channels, the groups, the GAME, the POLY page's synth, the further synths.
     static constexpr int waspTrack() { return Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks + proOneTracks + mc202Tracks + partialsTracks; }
-    static constexpr bool isWaspTrack(int track) { return track == waspTrack(); }
     static constexpr int pifTrack() { return waspTrack() + waspTracks; }
-    static constexpr bool isPifTrack(int track) { return track == pifTrack(); }
     static constexpr int laikaTrack() { return pifTrack() + 1; }
-    static constexpr bool isLaikaTrack(int track) { return track == laikaTrack(); }
     static constexpr int slicerTrack() { return pifTrack() + pifTracks; }
     static constexpr bool isSlicerTrack(int track) { return track == slicerTrack(); }
     static constexpr int partialsTrack() { return Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks + proOneTracks + mc202Tracks; }
     static constexpr bool isPartialsTrack(int track) { return track == partialsTrack(); }
     static constexpr int mc202Track() { return Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks + proOneTracks; }
     static constexpr bool isMc202Track(int track) { return track == mc202Track(); }
-    /// @brief The mixer track of Pro-One @p index.
+    /// @brief The mixer track of Pro-One @p index (of the first two).
     static constexpr int proOneTrack(int index) { return Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + droneTracks + index; }
-    static constexpr bool isProOneTrack(int track) { return track >= proOneTrack(0) && track < proOneTrack(0) + proOneTracks; }
     /// @brief The mixer track of drone @p index.
     static constexpr int droneTrack(int index) { return Sequencer::poolSize + tb303Tracks + loopTracks + chipTracks + inputTracks + index; }
     static constexpr bool isDroneTrack(int track) { return track >= droneTrack(0) && track < droneTrack(0) + droneTracks; }
@@ -109,9 +111,22 @@ public:
     /// @brief The mixer track of the strip's GAME.
     static constexpr int gameTrack() { return groupTrack(0) + groupTracks; }
     static constexpr bool isGameTrack(int track) { return track == gameTrack(); }
-    /// @brief The mixer track of the POLY page's synth.
+    /// @brief The mixer track of the POLY page's first synth.
     static constexpr int polyTrack() { return gameTrack() + gameTracks; }
-    static constexpr bool isPolyTrack(int track) { return track == polyTrack(); }
+    /// @brief The mixer track of a synth that comes and goes (Synths.hpp), and whose track @p track is (kind -1: none's).
+    static constexpr int synthTrack(int kind, int index)
+    {
+        if (kind == synths::proOne && index < proOneTracks) return proOneTrack(index);
+        if (index > 0) return polyTrack() + polyTracks + synths::moreOf(kind, index) - 1;
+        return kind == synths::wasp ? waspTrack() : kind == synths::pif ? pifTrack() : kind == synths::laika ? laikaTrack() : polyTrack();
+    }
+    static constexpr synths::Id synthOf(int track)
+    {
+        for (int k = 0; k < synths::kinds; ++k)
+            for (int i = 0; i < synths::each; ++i)
+                if (synthTrack(k, i) == track) return {k, i};
+        return {};
+    }
     /// @brief The mixer track of the input strip starting on channel @p channel (0-based; from
     ///        @ref inputTracks up the twonk mixer's).
     static constexpr int inputTrack(int channel)

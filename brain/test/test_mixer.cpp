@@ -77,9 +77,22 @@ int main()
                                                              ChannelMixer::inputOf(ChannelMixer::inputTrack(31)) == 31 && ChannelMixer::inputOf(ChannelMixer::inputTrack(5)) == 5);
     ck("...the last tracks but the groups", ChannelMixer::inputTrack(31) == ChannelMixer::groupTrack(0) - 1 && !ChannelMixer::isInputTrack(ChannelMixer::waspTrack()));
     ck("...their parameters are \"mxr.N\"", mixerTrackOwner(ChannelMixer::inputTrack(16)) == "mxr.1" && mixerTrackOwner(ChannelMixer::groupTrack(0) - 1) == "mxr.16" && mixerTrackOwner(ChannelMixer::groupTrack(7)) == "group.8" && mixerTrackOwner(ChannelMixer::gameTrack()) == "game.1" &&
-                                                ChannelMixer::polyTrack() == ChannelMixer::gameTrack() + 1 && ChannelMixer::polyTrack() == ChannelMixer::trackCount - 1 && mixerTrackOwner(ChannelMixer::polyTrack()) == "poly.1" && ChannelMixer::trackName(ChannelMixer::polyTrack()) == "POLY" &&
+                                                ChannelMixer::polyTrack() == ChannelMixer::gameTrack() + 1 && ChannelMixer::polyTrack() == ChannelMixer::trackCount - 1 - ChannelMixer::moreSynthTracks && mixerTrackOwner(ChannelMixer::polyTrack()) == "poly.1" && ChannelMixer::trackName(ChannelMixer::polyTrack()) == "POLY" &&
                                                 mixerTrackOwner(ChannelMixer::waspTrack()) == "wasp.1" &&
                                                 mixerTrackOwner(ChannelMixer::pifTrack()) == "pif.1" && mixerTrackOwner(ChannelMixer::laikaTrack()) == "laika.1");
+    {   // the synths that come and go: every one a track of its own, the further ones the last
+        bool own = true;
+        int last = 0;
+        for (int k = 0; k < synths::kinds; ++k)
+            for (int i = 0; i < synths::each; ++i) {
+                const int t = ChannelMixer::synthTrack(k, i);
+                const synths::Id id = ChannelMixer::synthOf(t);
+                own = own && id.kind == k && id.index == i && mixerTrackOwner(t) == synths::owner(k, i);
+                last = std::max(last, t);
+            }
+        ck("each synth has a track, named after it", own && last == ChannelMixer::trackCount - 1 && ChannelMixer::synthOf(ChannelMixer::gameTrack()).kind < 0 &&
+                                                         mixerTrackOwner(ChannelMixer::proOneTrack(1)) == "proone.2" && ChannelMixer::trackName(ChannelMixer::synthTrack(synths::laika, 3)) == "LAIKA 4");
+    }
     ck("...their names \"MXR 3-4\"", ChannelMixer::inputStripName(18, true) == "MXR 3-4");
     {
         constexpr unsigned n = 64;

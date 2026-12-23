@@ -41,10 +41,8 @@ pulse longer than the period divides the pitch, the console's steps).
 
 ## MIDI: the APC played
 
-MIDI reaches the cell from the hub's **VACMOD** destination (a track's or the 1601's MIDI OUT set
-to it): `CellRack::midiIn` passes each message to every insert cell that takes its kind, and each
-VACMOD keeps what is on its CHANNEL (OFF, OMNI, 1..16). With CHANNEL off the APC runs free at
-PITCH.
+Notes reach the cell on its own line, patched on MIX > ROUTING ([routing.md](../routing.md)), on any channel.
+APC says whether it listens: PLAYED, or FREE, running at PITCH. Patching notes to it turns it to PLAYED.
 
 - **Notes** set the APC's pitch (the last one held, as the board's astable rate), and with NOTES
   on GATE open it while held and close it when none is (smoothed, no click); on HOLD it keeps

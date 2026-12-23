@@ -95,6 +95,7 @@ public:
     std::string capture() const override;
     void apply(const std::string& body) override;
 
+    std::function<void(NoteSource&)> added;   ///< one put there by @ref add, not by a session
     std::function<void(double)> setTempo;     ///< a Schaltwerk's pattern has one of its own
 
 private:

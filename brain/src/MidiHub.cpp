@@ -217,13 +217,9 @@ const char* MidiHub::destinationName(int destination)
     if (isFx(destination)) return fxlines::name(destination - fxOut);
     if (destination == droneOut) return "DRONE";
     if (destination == schaltwerkIn) return "SCHALTWERK";
-    if (destination == proOneOut) return "PRO-ONE";
     if (destination == mc202Out) return "MC-202";
-    if (destination == waspOut) return "WASP";
-    if (destination == pifOut) return "PIF";
-    if (destination == laikaOut) return "LAIKA";
+    if (const synths::Id s = synthOf(destination); s.kind >= 0) return synths::name(s.kind, s.index);
     if (destination == slicerOut) return "SLICER";
-    if (destination == polyOut) return "POLY";
     return names[std::clamp(destination, 0, destinationCount - 1)];
 }
 
@@ -257,7 +253,10 @@ std::string MidiHub::deviceKey(int slot, const char* field)
 
 std::vector<int> MidiHub::outputChoices(int current)
 {
-    std::vector<int> out = {off, oddy, evo, chip, droneOut, schaltwerkIn, proOneOut, mc202Out, waspOut, pifOut, laikaOut, slicerOut, polyOut};
+    std::vector<int> out = {off, oddy, evo, chip, droneOut, schaltwerkIn, mc202Out, slicerOut};
+    for (int k = 0; k < synths::kinds; ++k)   // the synths there are
+        for (int i = 0; i < synths::each; ++i)
+            if (synths::here(k, i)) out.push_back(synthOut(k, i));
     for (int l = 0; l < fxlines::count; ++l)   // the effects there are
         if (fxlines::used(l)) out.push_back(fxOut + l);
     for (int s = 0; s < maxDevices; ++s)

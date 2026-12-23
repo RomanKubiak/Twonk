@@ -24,7 +24,7 @@ GPL-3.0-or-later, in its own process, like OPENRIG
 | IN GAIN | -24 to +12 dB |
 | STEREO, VOLUME | ODD and EVEN on both sides to left and right; VOLUME as the module's level at full |
 | MIX | added here: the dry, held back as long as the wet is late (0.5 ms at 48 kHz, 1.7 ms at 44.1), to the sample |
-| MIDI PITCH, MIDI STRUM | notes on the slot's MIDI (the VACMOD destination) set the pitch and strum, 10 ms apart, as the plugin. Off by default: as an insert it hears onsets in the input |
+| MIDI PITCH, MIDI STRUM | notes on its line, patched on MIX > ROUTING ([routing.md](../routing.md)), set the pitch and strum, 10 ms apart, as the plugin. Off by default: as an insert it hears onsets in the input |
 | STRUM | added here: a strum on every bar, half, quarter, eighth or sixteenth while the transport runs |
 | STRIKE | added here: a strum when it goes down |
 

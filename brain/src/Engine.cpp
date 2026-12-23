@@ -117,12 +117,25 @@ struct Engine::Impl {
     std::array<Drone, Engine::droneCount> drones;                 ///< the DRONE page's grain synth
     Swarmatron swarm;                                             ///< and its SWARM synth
     // these four are cells: processes of their own, here their stand-ins (SynthCell.hpp)
-    std::array<ProOneCell, Engine::proOneCount> proOnes;              ///< the ACID page's Pro-Ones
+    /// @brief The ACID page's synths that come and go: up to synths::each of a kind, a cell each while it is on.
+    template <class C, class Make> static std::array<std::unique_ptr<C>, synths::each> bank(const char* what, Make make)
+    {
+        std::array<std::unique_ptr<C>, synths::each> all;
+        for (std::size_t i = 0; i < all.size(); ++i) all[i] = make(std::string("ACID ") + what + (i > 0 ? " " + std::to_string(i + 1) : ""));
+        return all;
+    }
+    template <class S> static std::array<std::unique_ptr<SynthCell<S>>, synths::each> bank(const char* program)
+    {
+        return bank<SynthCell<S>>(program, [program](std::string slot) { return std::make_unique<SynthCell<S>>(program, std::move(slot)); });
+    }
+    std::array<std::unique_ptr<ProOneCell>, synths::each> proOnes = bank<ProOneCell>("pro-one", [](std::string slot) { return std::make_unique<ProOneCell>(std::move(slot)); });
     Mc202 mc202;                                                  ///< and its MC-202
     Additive partials;                                            ///< the DRONE page's PARTIALS
-    SynthCell<Wasp> wasp{"wasp", "ACID wasp"};                                                    ///< the ACID page's Wasp
-    SynthCell<Pif> pif{"pif", "ACID pif"};                                                      ///< its PIF
-    SynthCell<Laika> laika{"laika", "ACID laika"};                                                  ///< and its Laika
+    std::array<std::unique_ptr<SynthCell<Wasp>>, synths::each> wasps = bank<Wasp>("wasp");
+    std::array<std::unique_ptr<SynthCell<Pif>>, synths::each> pifs = bank<Pif>("pif");
+    std::array<std::unique_ptr<SynthCell<Laika>>, synths::each> laikas = bank<Laika>("laika");
+    std::array<InstrumentCell*, synths::poly * synths::each> comers{};   ///< all of those, by kind and index
+    std::array<int, synths::poly * synths::each> comerTracks{};
     SlicerCell slicerCell;                                        ///< the LOOP page's SLICER
     Slicer slicer{slicerCell};                                    ///< ... its kit
     std::atomic<CellRack*> cells{nullptr};                        ///< runs the POLY page's synth
@@ -135,6 +148,13 @@ struct Engine::Impl {
     {
         for (auto& g : outGain) g.store(1.0f);
         outGainNow.fill(1.0f);
+        for (int k = 0; k < synths::poly; ++k)
+            for (std::size_t i = 0; i < synths::each; ++i) {
+                const std::size_t at = static_cast<std::size_t>(k) * synths::each + i;
+                comers[at] = k == synths::proOne ? static_cast<InstrumentCell*>(proOnes[i].get()) : k == synths::wasp ? static_cast<InstrumentCell*>(wasps[i].get())
+                           : k == synths::pif ? static_cast<InstrumentCell*>(pifs[i].get()) : static_cast<InstrumentCell*>(laikas[i].get());
+                comerTracks[at] = ChannelMixer::synthTrack(k, static_cast<int>(i));
+            }
     }
     std::array<std::atomic<float>, ChannelMixer::maxOutputs> outPeak{};   ///< each output's level, falling
     std::array<std::atomic<float>, ChannelMixer::maxOutputs> outGain{};   ///< each output's fader (set to 1 at start)
@@ -459,10 +479,7 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
             t.frame = timing.frame;
             t.beatsPerBar = t.beatUnit = 4;
             t.flags = ln.running ? cell::transportRunning : 0u;
-            for (ProOneCell& p : impl->proOnes) p.begin(frameCount, t);
-            impl->wasp.begin(frameCount, t);
-            impl->pif.begin(frameCount, t);
-            impl->laika.begin(frameCount, t);
+            for (InstrumentCell* synth : impl->comers) synth->begin(frameCount, t);
             impl->slicerCell.begin(frameCount, t);
             impl->drums.begin(frameCount, t);   // the drum voices, each its model's cell, the hits at their frames
             cellDeadline = timing.startNs + static_cast<std::int64_t>(frameCount / rate * CellRack::syncShare * 1e9);
@@ -472,9 +489,9 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
         for (const ModEngine::Route& r : impl->mods.route) {
             const int source = r.source.load(std::memory_order_relaxed), slot = r.slot.load(std::memory_order_relaxed);
             if (source < 0 || source >= ModEngine::sourceCount || slot < 0) continue;
-            if (slot == CellRack::polySlot) {   // the POLY page's synth
-                if (impl->blockCells)
-                    impl->blockCells->polyMod(r.param.load(std::memory_order_relaxed), r.depth.load(std::memory_order_relaxed), impl->mods.buffer(source), frameCount);
+            if (slot >= CellRack::polySlot(0)) {   // the POLY page's synths
+                if (impl->blockCells && slot < CellRack::polySlot(CellRack::polyCount))
+                    impl->blockCells->polyMod(slot - CellRack::polySlot(0), r.param.load(std::memory_order_relaxed), r.depth.load(std::memory_order_relaxed), impl->mods.buffer(source), frameCount);
                 continue;
             }
             if (slot >= ChannelMixer::slotCount) {   // past the effect slots: a drone's values
@@ -485,7 +502,7 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
             }
             impl->mixer.setSlotMod(slot, r.param.load(std::memory_order_relaxed), r.depth.load(std::memory_order_relaxed), impl->mods.buffer(source));
         }
-        if (impl->blockCells) {   // the POLY page's synth starts with its modulation; its sound is taken with the others'
+        if (impl->blockCells) {   // the POLY page's synths start with their modulation; their sound is taken with the others'
             cell::Transport t{};
             t.beat = beatNow;
             t.beatsPerFrame = impl->blockBeatsPerFrame;
@@ -493,7 +510,7 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
             t.frame = timing.frame;
             t.beatsPerBar = t.beatUnit = 4;
             t.flags = ln.running ? cell::transportRunning : 0u;
-            impl->blockCells->polyBegin(frameCount, t);
+            for (int i = 0; i < CellRack::polyCount; ++i) impl->blockCells->polyBegin(i, frameCount, t);
         }
     }
     // the drones start on their own core now, while the rest is rendered here
@@ -561,26 +578,21 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
             impl->mixer.addTrack(ChannelMixer::droneTrack(Engine::droneCount), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
         // the drum voices, each through its drum synth track
         impl->drums.end(out, n, channels, cellDeadline);
-        // the Pro-Ones, each through its own track
-        for (int i = 0; i < Engine::proOneCount; ++i)
-            if (impl->proOnes[static_cast<std::size_t>(i)].end(impl->loopLeft.data(), impl->loopRight.data(), n, cellDeadline))
-                impl->mixer.addTrack(ChannelMixer::proOneTrack(i), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
+        // the ACID page's synths that come and go, each through its own track
+        for (std::size_t k = 0; k < impl->comers.size(); ++k)
+            if (impl->comers[k]->end(impl->loopLeft.data(), impl->loopRight.data(), n, cellDeadline))
+                impl->mixer.addTrack(impl->comerTracks[k], impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
         // the MC-202 (CH-2's notes stamped with the frame they fall on)
         impl->mc202.setFrameCounter(blockStart);
         if (impl->mc202.render(impl->loopLeft.data(), impl->loopRight.data(), n))
             impl->mixer.addTrack(ChannelMixer::mc202Track(), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
         if (impl->partials.render(impl->loopLeft.data(), impl->loopRight.data(), n))   // and PARTIALS
             impl->mixer.addTrack(ChannelMixer::partialsTrack(), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
-        if (impl->wasp.end(impl->loopLeft.data(), impl->loopRight.data(), n, cellDeadline))   // and the Wasp
-            impl->mixer.addTrack(ChannelMixer::waspTrack(), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
-        if (impl->pif.end(impl->loopLeft.data(), impl->loopRight.data(), n, cellDeadline))   // the PIF
-            impl->mixer.addTrack(ChannelMixer::pifTrack(), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
-        if (impl->laika.end(impl->loopLeft.data(), impl->loopRight.data(), n, cellDeadline))   // and the Laika
-            impl->mixer.addTrack(ChannelMixer::laikaTrack(), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
         if (impl->slicerCell.end(impl->loopLeft.data(), impl->loopRight.data(), n, cellDeadline))   // the LOOP page's SLICER
             impl->mixer.addTrack(ChannelMixer::slicerTrack(), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
-        if (impl->blockCells && impl->blockCells->polyEnd(impl->loopLeft.data(), impl->loopRight.data(), n, cellDeadline))   // the POLY page's
-            impl->mixer.addTrack(ChannelMixer::polyTrack(), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
+        for (int i = 0; impl->blockCells && i < CellRack::polyCount; ++i)   // the POLY page's
+            if (impl->blockCells->polyEnd(i, impl->loopLeft.data(), impl->loopRight.data(), n, cellDeadline))
+                impl->mixer.addTrack(ChannelMixer::synthTrack(synths::poly, i), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
     }
     clock.lap(8);  // synths
     // the audio inputs: a strip per channel, or per linked pair, each through its mixer track
@@ -1187,18 +1199,19 @@ void Engine::setBusOut(int bus, int code) { impl->mixer.setBusOut(bus, code); }
 
 Mc202& Engine::mc202() { return impl->mc202; }
 Additive& Engine::partials() { return impl->partials; }
-SynthCell<Wasp>& Engine::wasp() { return impl->wasp; }
-SynthCell<Pif>& Engine::pif() { return impl->pif; }
-SynthCell<Laika>& Engine::laika() { return impl->laika; }
-static_assert(CellRack::polySlot == ChannelMixer::slotCount + Engine::droneCount, "the mod routes' slots: the drones, then the POLY page's synth");
+namespace {
+std::size_t synthIndex(int index) { return static_cast<std::size_t>(std::clamp(index, 0, synths::each - 1)); }
+}  // namespace
+SynthCell<Wasp>& Engine::wasp(int index) { return *impl->wasps[synthIndex(index)]; }
+SynthCell<Pif>& Engine::pif(int index) { return *impl->pifs[synthIndex(index)]; }
+SynthCell<Laika>& Engine::laika(int index) { return *impl->laikas[synthIndex(index)]; }
+static_assert(CellRack::polySlot(0) == ChannelMixer::slotCount + Engine::droneCount, "the mod routes' slots: the drones, then the POLY page's synths");
 void Engine::setCells(CellRack* rack) { impl->cells.store(rack, std::memory_order_release); }
 SlicerCell& Engine::slicerCell() { return impl->slicerCell; }
 Slicer& Engine::slicer() { return impl->slicer; }
 
-ProOneCell& Engine::proOne(int index)
-{
-    return impl->proOnes[static_cast<std::size_t>(std::clamp(index, 0, proOneCount - 1))];
-}
+ProOneCell& Engine::proOne(int index) { return *impl->proOnes[synthIndex(index)]; }
+InstrumentCell& Engine::synth(int kind, int index) { return *impl->comers[static_cast<std::size_t>(std::clamp(kind, 0, synths::poly - 1) * synths::each) + synthIndex(index)]; }
 
 ModEngine& Engine::mods()
 {

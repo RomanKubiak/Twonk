@@ -299,23 +299,15 @@ void MixerView::drawBody(ImVec2 pos, ImVec2 size)
     for (int d = 0; d < ChannelMixer::droneTracks; ++d)   // and the drones while they are on
         if (const Parameter* on = params.find("drone." + std::to_string(d + 1) + ".on"); on && on->boolValue())
             shown.push_back(ChannelMixer::droneTrack(d));
-    for (int d = 0; d < ChannelMixer::proOneTracks; ++d)   // and the Pro-Ones while they are on
-        if (const Parameter* on = params.find("proone." + std::to_string(d + 1) + ".on"); on && on->boolValue())
-            shown.push_back(ChannelMixer::proOneTrack(d));
     if (const Parameter* on = params.find("mc202.1.on"); on && on->boolValue())   // and the MC-202 while it is on
         shown.push_back(ChannelMixer::mc202Track());
     if (const Parameter* on = params.find("partials.1.on"); on && on->boolValue())   // and PARTIALS while it is on
         shown.push_back(ChannelMixer::partialsTrack());
-    if (const Parameter* on = params.find("wasp.1.on"); on && on->boolValue())   // and the Wasp while it is on
-        shown.push_back(ChannelMixer::waspTrack());
-    if (const Parameter* on = params.find("pif.1.on"); on && on->boolValue())   // and the PIF and the Laika while they are on
-        shown.push_back(ChannelMixer::pifTrack());
-    if (const Parameter* on = params.find("laika.1.on"); on && on->boolValue())
-        shown.push_back(ChannelMixer::laikaTrack());
+    for (int k = 0; k < synths::kinds; ++k)   // and the synths that come and go, while they are there
+        for (int i = 0; i < synths::each; ++i)
+            if (synths::here(k, i)) shown.push_back(ChannelMixer::synthTrack(k, i));
     if (!engine.slicer().empty())   // the SLICER while it has a sample
         shown.push_back(ChannelMixer::slicerTrack());
-    if (const Parameter* synth = params.find("poly.1.synth"); synth && synth->intValue() > 0)   // the POLY page's synth while there is one
-        shown.push_back(ChannelMixer::polyTrack());
     shown.push_back(ChannelMixer::gameTrack());   // and the GAME, always: it plays on the strip screen and the C2
     // the four sections: the inputs (at most four in view), every core track, the outputs (four
     // in view), then the master - each section scrolled sideways by its own bar
@@ -563,21 +555,17 @@ void MixerView::drawStrip(int track, ImVec2 pos, ImVec2 size, float dt)
     const bool isDrone = ChannelMixer::isDroneTrack(track);
     const bool isGroup = ChannelMixer::isGroupTrack(track);
     const int group = isGroup ? track - ChannelMixer::groupTrack(0) : groupOf(track);
-    const TrackPalette& palette = isGroup ? groupPalette(groupColourOf(group)) : isDrone || ChannelMixer::isProOneTrack(track) || ChannelMixer::isMc202Track(track) || ChannelMixer::isPartialsTrack(track) || ChannelMixer::isWaspTrack(track) || ChannelMixer::isPifTrack(track) || ChannelMixer::isLaikaTrack(track) || ChannelMixer::isSlicerTrack(track) || ChannelMixer::isGameTrack(track) || ChannelMixer::isPolyTrack(track) ? dronePalette() : ChannelMixer::isMxrTrack(track) ? mxrPalette() : isInput ? inputPalette() : isChip ? chipPalette() : isLoop ? loopPalette() : ChannelMixer::isTb303Track(track) ? tb303Palette() : preset ? preset->palette : sound ? sound->palette : defaults;
+    const TrackPalette& palette = isGroup ? groupPalette(groupColourOf(group)) : isDrone || ChannelMixer::synthOf(track).kind >= 0 || ChannelMixer::isMc202Track(track) || ChannelMixer::isPartialsTrack(track) || ChannelMixer::isSlicerTrack(track) || ChannelMixer::isGameTrack(track) ? dronePalette() : ChannelMixer::isMxrTrack(track) ? mxrPalette() : isInput ? inputPalette() : isChip ? chipPalette() : isLoop ? loopPalette() : ChannelMixer::isTb303Track(track) ? tb303Palette() : preset ? preset->palette : sound ? sound->palette : defaults;
     const bool isTb303 = ChannelMixer::isTb303Track(track);
     std::string name = isGroup ? groupName(group)
                      : isChip ? std::string(chip::typeName(engine.chips().type(track - ChannelMixer::chipTrack(0))))
                      : isInput ? inputName(track, engine)
                      : isDrone ? std::string(track == ChannelMixer::droneTrack(0) ? "DRONE" : "SWARM")
-                     : ChannelMixer::isProOneTrack(track) ? "PRO1-" + std::to_string(track - ChannelMixer::proOneTrack(0) + 1)
+                     : ChannelMixer::synthOf(track).kind >= 0 ? ChannelMixer::trackName(track)
                      : ChannelMixer::isMc202Track(track) ? std::string("MC-202")
                      : ChannelMixer::isPartialsTrack(track) ? std::string("PARTIALS")
-                     : ChannelMixer::isWaspTrack(track) ? std::string("WASP")
-                     : ChannelMixer::isPifTrack(track) ? std::string("PIF")
-                     : ChannelMixer::isLaikaTrack(track) ? std::string("LAIKA")
                      : ChannelMixer::isSlicerTrack(track) ? std::string("SLICER")
                      : ChannelMixer::isGameTrack(track) ? std::string("GAME")
-                     : ChannelMixer::isPolyTrack(track) ? std::string("POLY")
                      : isLoop ? "LOOP " + std::to_string(track - ChannelMixer::loopTrack(0) + 1)
                      : isTb303 ? "303-" + std::to_string(track - Sequencer::poolSize + 1) : std::to_string(track + 1);
     if (preset)
@@ -799,21 +787,17 @@ void MixerView::drawConsoleStrip(int track, ImVec2 pos, float width, float heigh
     const bool isDrone = ChannelMixer::isDroneTrack(track);
     const bool isGroup = ChannelMixer::isGroupTrack(track);
     const int group = isGroup ? track - ChannelMixer::groupTrack(0) : groupOf(track);
-    const TrackPalette& palette = isGroup ? groupPalette(groupColourOf(group)) : isDrone || ChannelMixer::isProOneTrack(track) || ChannelMixer::isMc202Track(track) || ChannelMixer::isPartialsTrack(track) || ChannelMixer::isWaspTrack(track) || ChannelMixer::isPifTrack(track) || ChannelMixer::isLaikaTrack(track) || ChannelMixer::isSlicerTrack(track) || ChannelMixer::isGameTrack(track) || ChannelMixer::isPolyTrack(track) ? dronePalette() : ChannelMixer::isMxrTrack(track) ? mxrPalette() : isInput ? inputPalette() : isChip ? chipPalette() : isLoop ? loopPalette() : ChannelMixer::isTb303Track(track) ? tb303Palette() : preset ? preset->palette : sound ? sound->palette : defaults;
+    const TrackPalette& palette = isGroup ? groupPalette(groupColourOf(group)) : isDrone || ChannelMixer::synthOf(track).kind >= 0 || ChannelMixer::isMc202Track(track) || ChannelMixer::isPartialsTrack(track) || ChannelMixer::isSlicerTrack(track) || ChannelMixer::isGameTrack(track) ? dronePalette() : ChannelMixer::isMxrTrack(track) ? mxrPalette() : isInput ? inputPalette() : isChip ? chipPalette() : isLoop ? loopPalette() : ChannelMixer::isTb303Track(track) ? tb303Palette() : preset ? preset->palette : sound ? sound->palette : defaults;
     const bool isTb303 = ChannelMixer::isTb303Track(track);
     std::string name = isGroup ? groupName(group)
                      : isChip ? std::string(chip::typeName(engine.chips().type(track - ChannelMixer::chipTrack(0))))
                      : isInput ? inputName(track, engine)
                      : isDrone ? std::string(track == ChannelMixer::droneTrack(0) ? "DRONE" : "SWARM")
-                     : ChannelMixer::isProOneTrack(track) ? "PRO1-" + std::to_string(track - ChannelMixer::proOneTrack(0) + 1)
+                     : ChannelMixer::synthOf(track).kind >= 0 ? ChannelMixer::trackName(track)
                      : ChannelMixer::isMc202Track(track) ? std::string("MC-202")
                      : ChannelMixer::isPartialsTrack(track) ? std::string("PARTIALS")
-                     : ChannelMixer::isWaspTrack(track) ? std::string("WASP")
-                     : ChannelMixer::isPifTrack(track) ? std::string("PIF")
-                     : ChannelMixer::isLaikaTrack(track) ? std::string("LAIKA")
                      : ChannelMixer::isSlicerTrack(track) ? std::string("SLICER")
                      : ChannelMixer::isGameTrack(track) ? std::string("GAME")
-                     : ChannelMixer::isPolyTrack(track) ? std::string("POLY")
                      : isLoop ? "LOOP " + std::to_string(track - ChannelMixer::loopTrack(0) + 1)
                      : isTb303 ? "303-" + std::to_string(track - Sequencer::poolSize + 1) : std::to_string(track + 1);
     if (preset)

@@ -2,8 +2,9 @@
 
 The ACID page's EDP Wasp ([Wasp.hpp](../../../brain/include/Wasp.hpp),
 [Wasp.cpp](../../../brain/src/Wasp.cpp)) in a process of its own:
-[main.cpp](../../../brain/cells/wasp/main.cpp). It is one of the [instrument cells](../cells.md#instruments-abi-10): started while the synth is on,
+[main.cpp](../../../brain/cells/wasp/main.cpp). It is one of the [instrument cells](../cells.md#instruments-abi-10): started while the synth is there and on,
 its panel, parameters, MIDI destination and mixer track the core's.
 
-- Parameters `wasp.1.*`, MIDI OUT destination WASP (any channel), mixer track WASP.
+- Up to four, added and removed on the ACID page: parameters `wasp.1.*` to `wasp.4.*`, each with a MIDI OUT
+  destination (any channel) and a mixer track, WASP, WASP 2...
 - Takes notes and the pitch wheel (a semitone each way).

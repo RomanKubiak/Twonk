@@ -9,31 +9,56 @@
 #include "Widgets.hpp"
 
 #include <algorithm>
-#include <strings.h>
 #include <cstdlib>
+#include <strings.h>
 
-AcidView::AcidView(Tb303View& t, Engine& engine, Parameters& params)
-    : tb303(t), engine(engine), params(params), proOne(engine, params, 0), mc202Panel(engine, params), waspPanel(engine, params), pifPanel(engine, params)
-{
-    if (std::getenv("TWONK_ACID_PROONE")) which = proOnes;   // open on it (screenshots)
-    if (std::getenv("TWONK_ACID_MC202")) which = mc202;
-    if (std::getenv("TWONK_ACID_WASP")) which = wasp;
-    if (std::getenv("TWONK_ACID_PIF")) which = pif;
-    if (std::getenv("TWONK_ACID_LAIKA")) { which = pif; laika = true; }
-    if (std::getenv("TWONK_PIF_SEQ")) pifSeq[0] = pifSeq[1] = true;
-    if (std::getenv("TWONK_PROONE_SEQ")) proOneSeq = true;
-    if (std::getenv("TWONK_WASP_SEQ")) waspSeq = true;
+namespace {
+constexpr const char* what[synths::poly] = {
+    "the Sequential Pro-One: one voice, its sequencer and arpeggiator",
+    "the EDP Wasp of 1978: one voice",
+    "a Soviet toy transistor organ: one note, three registers",
+    "an ARP Odyssey's sections built from the PIF's Soviet parts",
+};
 }
 
-template <class Cell> void AcidView::recordRow(const char* owner, Cell& cell, int base, ImVec2 at, ImVec2& room)
+AcidView::AcidView(Tb303View& t, Engine& engine, Parameters& params) : tb303(t), engine(engine), params(params), mc202Panel(engine, params)
+{
+    for (int i = 0; i < synths::each; ++i) {
+        const std::size_t k = static_cast<std::size_t>(i);
+        proOnes[k] = std::make_unique<ProOnePanel>(engine, params, i);
+        wasps[k] = std::make_unique<WaspPanel>(engine, params, i);
+        pifs[k] = std::make_unique<PifPanel>(engine, params, i);
+    }
+    // open on it (screenshots): the parameters are not there yet
+    if (std::getenv("TWONK_ACID_PROONE")) wanted = "PRO-ONE";
+    if (std::getenv("TWONK_ACID_MC202")) wanted = "MC-202";
+    if (std::getenv("TWONK_ACID_WASP")) wanted = "WASP";
+    if (std::getenv("TWONK_ACID_PIF")) wanted = "PIF";
+    if (std::getenv("TWONK_ACID_LAIKA")) wanted = "LAIKA";
+    if (std::getenv("TWONK_PIF_SEQ")) sequencer[synths::pif].fill(true), sequencer[synths::laika].fill(true);
+    if (std::getenv("TWONK_PROONE_SEQ")) sequencer[synths::proOne].fill(true);
+    if (std::getenv("TWONK_WASP_SEQ")) sequencer[synths::wasp].fill(true);
+}
+
+std::vector<AcidView::Which> AcidView::all() const
+{
+    std::vector<Which> out = {{tb303s, 0}, {mc202, 0}};
+    for (int k = 0; k < synths::poly; ++k)
+        for (int i = 0; i < synths::each; ++i)
+            if (synths::here(k, i)) out.push_back({k, i});
+    return out;
+}
+
+AcidView::Which AcidView::current() const { return which.kind < 0 || synths::here(which.kind, which.index) ? which : Which{}; }
+
+template <class Cell> void AcidView::recordRow(const std::string& owner, Cell& cell, ImVec2 at, ImVec2& room)
 {
     // under the step sequencer: its recording row
     using S = typename Cell::Synth;
-    const std::string prefix = std::string(owner) + ".1.";
     int second = -1;
     for (int d = 0; d < S::sqDestCount(); ++d)
         if (S::sqDestControl(d) == -3) second = d;
-    rec::StepSeqTarget target([&](int c) { return params.find(prefix + S::spec(S::sqKnobs + c).key); }, [&] { return cell.sqStepShown(); }, base, second);
+    rec::StepSeqTarget target([&](int c) { return params.find(owner + "." + S::spec(S::sqKnobs + c).key); }, [&] { return cell.sqStepShown(); }, 48, second);
     const float h = widgets::recordStripHeight(), pad = Theme::px(6.0f);
     room.y -= h + pad * 2.0f;
     widgets::recordStrip(owner, target, ImVec2(at.x + pad, at.y + room.y + pad), ImVec2(room.x - pad * 2.0f, h));
@@ -41,68 +66,106 @@ template <class Cell> void AcidView::recordRow(const char* owner, Cell& cell, in
 
 void AcidView::draw(ImVec2 pos, ImVec2 size)
 {
-    // which instruments, along the top
-    const float pad = Theme::px(4), rowH = Theme::px(26), w = std::min(Theme::px(130), (size.x - pad * 14.0f) / 9.0f);   // five, and up to four at the right
-    static constexpr const char* names[5] = {"303  x4", "PRO-ONE", "MC-202", "WASP", "PIF"};
-    for (int k = 0; k < 5; ++k) {
-        ImGui::SetCursorScreenPos(ImVec2(pos.x + pad + static_cast<float>(k) * (w + pad), pos.y + pad));
-        ImGui::PushID(9200 + k);
-        if (widgets::button("which", names[k], ImVec2(w, rowH), which == k)) which = static_cast<Which>(k);
-        ImGui::PopID();
+    if (!wanted.empty()) selectInside(std::exchange(wanted, {}).c_str());
+    const bool russian = ImGui::GetFont()->IsGlyphInFont(0x041F);
+    const std::vector<Which> list = all();
+    Which now = current();
+    std::vector<widgets::DeviceTabs::Tab> names;
+    int at = 0;
+    for (std::size_t k = 0; k < list.size(); ++k) {
+        const Which w = list[k];
+        std::string name = w.kind == tb303s ? "303  x4" : w.kind == mc202 ? "MC-202" : synths::name(w.kind, w.index);
+        if (russian && w.kind == synths::pif) name.replace(0, 3, "ПИФ");
+        if (russian && w.kind == synths::laika) name.replace(0, 5, "ЛАЙКА");
+        const int on = w.kind >= 0 ? engine.synth(w.kind, w.index).control(cell::ctlOn) >= 0.5f ? 2 : 1 : 0;   // its power
+        names.push_back({std::move(name), on});
+        if (w == now) at = static_cast<int>(k);
     }
-    const float top = rowH + pad * 2.0f;
-    const ImVec2 at(pos.x, pos.y + top);
-    ImVec2 room(size.x, size.y - top);
-    if (which == tb303s) {
-        tb303.draw(at, room);
+    const float pad = Theme::px(4), w = Theme::px(130), rowH = Theme::px(34);
+    const std::string name = now.kind >= 0 ? synths::name(now.kind, now.index) : "";
+    tabs.draw("acid", pos, size.x, names, at, now.kind >= 0 ? name.c_str() : nullptr, now.kind >= 0 && !tabs.adding ? 2.0f * (w + pad) : 0.0f);
+    if (tabs.tapped >= 0) {
+        choose(list[static_cast<std::size_t>(tabs.tapped)]);
+        now = current();
+    }
+    if (tabs.removed && now.kind >= 0) {
+        synths::remove(params, now.kind, now.index);
+        choose(list[static_cast<std::size_t>(at) + 1 < list.size() ? static_cast<std::size_t>(at) + 1 : static_cast<std::size_t>(at) - 1]);
         return;
     }
-    if (which == mc202) {
-        mc202Panel.draw(at, room);
+    const float top = widgets::DeviceTabs::height();
+    const ImVec2 from(pos.x, pos.y + top), room(size.x, size.y - top);
+    if (tabs.adding) {
+        std::vector<widgets::DeviceTabs::Kind> kinds;
+        for (int k = 0; k < synths::poly; ++k) {
+            int n = 0;
+            for (int i = 0; i < synths::each; ++i) n += synths::here(k, i) ? 1 : 0;
+            const char* const kind[synths::poly] = {"PRO-ONE", "WASP", russian ? "ПИФ" : "PIF", russian ? "ЛАЙКА" : "LAIKA"};
+            kinds.push_back({kind[k], std::string(what[k]) + (n > 0 ? "  -  " + std::to_string(n) + " here" : "") + (n == synths::each ? ", as many as there can be" : ""), n < synths::each});
+        }
+        const std::string title = "ADD A SYNTH  -  up to " + std::to_string(synths::each) + " of each";
+        if (const int k = tabs.drawAdd(from, room, title.c_str(), kinds); k >= 0)
+            if (const int i = synths::add(params, k); i >= 0) choose({k, i});
         return;
     }
-    // the Pro-One, the Wasp, the PIF and the Laika: their keyboard or their step sequencer under them - chosen at the
-    // right of the top
-    {
-        bool& seq = which == wasp ? waspSeq : which == pif ? pifSeq[laika ? 1 : 0] : proOneSeq;
+    if (now.kind == tb303s) tb303.draw(from, room);
+    else if (now.kind == mc202) mc202Panel.draw(from, room);
+    else {
+        // its keyboard or its step sequencer under it - chosen at the right of the top
+        bool& seq = sequencer[static_cast<std::size_t>(now.kind)][static_cast<std::size_t>(now.index)];
         static constexpr const char* lower[2] = {"KEYS", "SEQUENCER"};
         for (int k = 0; k < 2; ++k) {
-            ImGui::SetCursorScreenPos(ImVec2(pos.x + size.x - pad - static_cast<float>(2 - k) * (w + pad), pos.y + pad));
+            ImGui::SetCursorScreenPos(ImVec2(pos.x + size.x - static_cast<float>(2 - k) * (w + pad), pos.y + Theme::px(3.0f)));
             ImGui::PushID(9300 + k);
             if (widgets::button("lower", lower[k], ImVec2(w, rowH), seq == (k == 1))) seq = k == 1;
             ImGui::PopID();
         }
+        ImGui::PushID(name.c_str());
+        drawSynth(now, from, room);
+        ImGui::PopID();
     }
-    if (which == pif) {   // which of the two: left of those
-        const bool russian = ImGui::GetFont()->IsGlyphInFont(0x041F);
-        const char* models[2] = {russian ? "ПИФ" : "PIF", russian ? "ЛАЙКА" : "LAIKA"};
-        for (int k = 0; k < 2; ++k) {
-            ImGui::SetCursorScreenPos(ImVec2(pos.x + size.x - pad - static_cast<float>(4 - k) * (w + pad) - pad * 2.0f, pos.y + pad));
-            ImGui::PushID(9400 + k);
-            if (widgets::button("model", models[k], ImVec2(w, rowH), laika == (k == 1))) laika = k == 1;
-            ImGui::PopID();
-        }
-        if (pifSeq[laika ? 1 : 0]) laika ? recordRow("laika", engine.laika(), 48, at, room) : recordRow("pif", engine.pif(), 48, at, room);
-        pifPanel.draw(at, room, laika, pifSeq[laika ? 1 : 0]);
-        return;
+}
+
+void AcidView::drawSynth(Which w, ImVec2 at, ImVec2 room)
+{
+    const std::size_t i = static_cast<std::size_t>(w.index);
+    const bool seq = sequencer[static_cast<std::size_t>(w.kind)][i];
+    const std::string owner = synths::owner(w.kind, w.index);
+    switch (w.kind) {
+    case synths::proOne:
+        if (seq) recordRow(owner, engine.proOne(w.index), at, room);
+        seq ? proOnes[i]->drawWithSequencer(at, room) : proOnes[i]->drawWithKeys(at, room);
+        break;
+    case synths::wasp:
+        if (seq) recordRow(owner, engine.wasp(w.index), at, room);
+        seq ? wasps[i]->drawWithSequencer(at, room) : wasps[i]->draw(at, room);
+        break;
+    default:
+        if (seq) w.kind == synths::laika ? recordRow(owner, engine.laika(w.index), at, room) : recordRow(owner, engine.pif(w.index), at, room);
+        pifs[i]->draw(at, room, w.kind == synths::laika, seq);
+        break;
     }
-    if (which == wasp) {
-        if (waspSeq) recordRow("wasp", engine.wasp(), 48, at, room);
-        if (waspSeq) waspPanel.drawWithSequencer(at, room);
-        else waspPanel.draw(at, room);
-        return;
-    }
-    if (proOneSeq) recordRow("proone", engine.proOne(0), 48, at, room);
-    if (proOneSeq) proOne.drawWithSequencer(at, room);
-    else proOne.drawWithKeys(at, room);
 }
 
 bool AcidView::selectInside(const char* name)
 {
-    static constexpr const char* names[] = {"PRO-ONE", "MC-202", "WASP", "PIF"};
-    for (int k = 0; k < 4; ++k)
-        if (strcasecmp(name, names[k]) == 0) {
-            which = static_cast<Which>(proOnes + k);
+    if (strcasecmp(name, "MC-202") == 0) {
+        choose({mc202, 0});
+        return true;
+    }
+    for (const Which& w : all())
+        if (w.kind >= 0 && strcasecmp(name, synths::name(w.kind, w.index)) == 0) {
+            choose(w);
+            return true;
+        }
+    for (int k = 0; k < synths::poly; ++k)   // a kind: the first there is, else a new one
+        if (strcasecmp(name, synths::name(k, 0)) == 0) {
+            for (int i = 0; i < synths::each; ++i)
+                if (synths::here(k, i)) {
+                    choose({k, i});
+                    return true;
+                }
+            if (const int i = synths::add(params, k); i >= 0) choose({k, i});
             return true;
         }
     return false;
@@ -112,12 +175,7 @@ View::LiveTarget AcidView::liveTarget() const
 {
     LiveTarget t;
     t.kind = LiveTarget::instrument;
-    switch (which) {
-    case tb303s: t.target = Seq1601::tb1 + tb303.liveVoice(); break;
-    case proOnes: t.target = Seq1601::proOne1; break;
-    case mc202: t.target = Seq1601::mc202; break;
-    case wasp: t.target = Seq1601::wasp; break;
-    case pif: t.target = laika ? Seq1601::laika : Seq1601::pif; break;
-    }
+    const Which w = current();
+    t.target = w.kind == tb303s ? Seq1601::tb1 + tb303.liveVoice() : w.kind == mc202 ? static_cast<int>(Seq1601::mc202) : Seq1601::synthTarget(w.kind, w.index);
     return t;
 }

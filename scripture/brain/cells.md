@@ -184,6 +184,14 @@ Four of the ACID page's synths are cells too: [proone](cells/proone.md), [wasp](
 [pif](cells/pif.md) and [laika](cells/laika.md). They sit in no insert slot: each has its mixer track, its panel on
 the ACID page and its MIDI OUT destination, as it had when it ran inside the core.
 
+**They come and go.** An empty project has none of them, and none of the POLY page's: no cell runs. `+ ADD` on the
+page brings one, `REMOVE` (tapped twice) takes it away with everything it was set to, its strip's effects too.
+There can be four of each ACID synth, and four on the POLY page, whichever they are: the ceiling is `synths::each` in
+[Synths.hpp](../../brain/include/Synths.hpp), as each has a mixer track, a MIDI destination and a sequencer target of
+its own (WASP, WASP 2...). The numbers past the first of each kind come after all the older ones, which old sessions
+count on. `<owner>.here` says one is there; a session from before it has those that were switched on. The 303s and
+the MC-202 are not cells: they run in the core and their tabs stay.
+
 | Part | Where |
 |---|---|
 | The core's stand-ins: `InstrumentCell`, `SynthCell<S>`, `ProOneCell` | [brain/include/SynthCell.hpp](../../brain/include/SynthCell.hpp), [brain/src/SynthCell.cpp](../../brain/src/SynthCell.cpp) |
@@ -192,7 +200,7 @@ the ACID page and its MIDI OUT destination, as it had when it ran inside the cor
 | The test: each cell against the same synth run in the test, sample for sample | [brain/test/test_synth_cell.cpp](../../brain/test/test_synth_cell.cpp) (`make test_synth_cell`) |
 
 - **A stand-in, not a new interface.** `SynthCell<Wasp>` has the calls the `Wasp` class has
-  (`set`, `on`, `noteOn`, `sqStepShown`...), so the parameters (`wasp.1.*`), the panels, the MIDI
+  (`set`, `on`, `noteOn`, `sqStepShown`...), so the parameters (`wasp.1.*`, `wasp.2.*`), the panels, the MIDI
   and the sessions are as they were. The synth's class is unchanged; only the cell runs it. The
   core still links it, for the table of its controls (`spec`).
 - **The panel block.** A slot's cell has at most 512 values (96 until ABI 13, 192 until ABI 14); these synths have 100 to 160 with their
@@ -219,14 +227,14 @@ The LOOP page's [slicer](cells/slicer.md) (the SLICER, after INTERSECT) is an in
 as well, with its own stand-in (`SlicerCell`). It has a single extra: the sample and its slices
 reach it in the memory after `cell::Shared`, not in the panel block.
 
-The POLY page's synth, today the [jd990](cells/jd990.md), is not of this kind: it has far more values than the
-panel block and a panel of its own, so it is an ordinary slot's cell in a slot past the inserts
+The POLY page's synths, today the [jd990](cells/jd990.md), are not of this kind: they have far more values than the
+panel block and a panel of their own, so each is an ordinary slot's cell in a slot past the inserts
 (`CellRack::polySlot`), taken in two halves like these. Another one for the page: a cell as for a slot, and its
 type at the end of `polyTypes` in [CellRack.cpp](../../brain/src/CellRack.cpp).
 
 A new one: a class with the calls `InstrumentProcessor` uses, a `cells/<name>/main.cpp` like the
-Wasp's, a `twonk_cell` line, a `SynthCell` member in the engine with its `begin` and `end`, and
-`CellRack::addInstrument` in App.
+Wasp's, a `twonk_cell` line, a kind in `synths::Kind` (its numbers after the others'), a `bank` of `SynthCell`s in the
+engine, its parameters (`addSynth` in App) and its panel on the ACID page.
 
 ## Parameters, texts, meters, MIDI
 
@@ -262,10 +270,10 @@ Wasp's, a `twonk_cell` line, a `SynthCell` member in the engine with its `begin`
   `meterTake`; the cell starts again from rest.
 - **MIDI.** A ring each way (256 events, one writer and one reader). The core's
   messages reach the cell's next block in order; the cell's go back the same way. Which kinds
-  a cell takes and sends it says in its descriptor (below). What the MIDI hub sends its
-  **VACMOD** destination goes to every slot's cell that takes that kind (`CellRack::midiIn`, on
-  the hub's thread, the rings' one writer), at the start of its next block; each cell keeps the
-  channel it picks (the VACMOD's CHANNEL).
+  a cell takes and sends it says in its descriptor (below). An insert cell that takes notes is
+  on a line of its own, a MIDI destination ([routing.md](routing.md)): what comes on it goes to that cell
+  (`CellRack::midiLine`, on the hub's thread, the rings' one writer), at the start of its next block, marked
+  `MidiEvent::addressed()`: a cell that picks a channel takes it on any.
 
 ## Note sequencers (ABI 12)
 
@@ -278,8 +286,8 @@ number of each: see [sequencers.md](sequencers.md). ABI 12 gives a cell memory o
 A cell may take four channels in (`cell::setAudio(d, 4, 2, 2, 1)`): 0-1 the slot's pair, 2-3
 a **sidechain**. For such a cell `CellRack` registers one more value of the slot's own when the
 cell is first ready, `<slot>.<key>.sc.track` ("SC TRACK": OFF, then every mixer track by
-`ChannelMixer::trackName`), kept in the session and retired with the cell like its values; the
-mixer's insert page shows it under the effect's type (`CellRack::Panel::sidechain`). Each block
+`ChannelMixer::trackName`), kept in the session and retired with the cell like its values. It is
+patched on MIX > ROUTING ([routing.md](routing.md)); the insert's strip only says which track it is. Each block
 the hook reads the named track's signal (`fx::sidechainOf`: the mixer's tap of it before its
 fader, this block's, or the last one's if that track has not run yet) and passes it as
 `CellBlockOptions::sidechain`; `CellHost` copies it, mono, into `Block::in[2]` and `in[3]`, or
@@ -483,7 +491,8 @@ name opens the effect list over the mixer page, in three columns: the categories
 GLITCH, UTILITY), the category's effects (in UTILITY, EXTERNAL and the effects on the desk,
 [external.md](external.md)), and the chosen effect's presets. A tap on a preset puts the effect
 in the slot with it and closes the list; the slot then shows the preset's name under the
-effect's. DEFAULT is the effect as its cell describes it. EMPTY takes the effect out.
+effect's. DEFAULT is the effect as its cell describes it. EMPTY takes the effect out, as does
+the EMPTY button at the foot of every insert's strip in the effects view.
 
 A cell's own presets are in its `.twonk.presets` section, read from the program file the first
 time the list shows them, without starting it ([InsertPresets](../../brain/include/InsertPresets.hpp)):

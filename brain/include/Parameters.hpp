@@ -51,16 +51,12 @@ enum class ParamRole {
     coreMod,       ///< One of the MOD page's LFO, envelope or route settings ("mod.*").
     droneParam,    ///< One of a drone synth's settings ("drone.N.*").
     droneMix,      ///< A drone's strip: level, pan, mute or solo.
-    proOneParam,   ///< One of a Pro-One's controls or its sequencer memory ("proone.N.*"); its index is the instance.
-    proOneMix,     ///< A Pro-One's strip: level, pan, mute or solo.
+    synthParam,    ///< One of the controls of an ACID synth that comes and goes ("wasp.2.*", Synths.hpp), a Pro-One's memory; its index: kind * synths::each + instance.
+    synthMix,      ///< Such a synth's strip: level, pan, mute or solo.
     mc202Param,    ///< One of the MC-202's controls ("mc202.1.*").
     mc202Mix,      ///< The MC-202's strip: level, pan, mute or solo.
     partialsParam, ///< One of PARTIALS' controls ("partials.1.*").
     partialsMix,   ///< PARTIALS' strip: level, pan, mute or solo.
-    waspParam,     ///< One of the Wasp's controls ("wasp.1.*").
-    waspMix,       ///< The Wasp's strip: level, pan, mute or solo.
-    pifParam,      ///< One of the PIF's or the Laika's controls ("pif.1.*", "laika.1.*").
-    pifMix,        ///< Their strips: level, pan, mute or solo.
     tascamParam,   ///< The US-16x08's hardware: a strip's "in.N.hw.*", "tascam.*" (master, routes).
     outputRoute,   ///< Where audio leaves: "out.main", "out.phones", a strip's or bus's ".out".
     ctrlrParam,    ///< A control of a CTRLR device instance ("ctrlr.<instance>.<param>"); its index is the parameter's in the device file.

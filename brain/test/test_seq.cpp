@@ -61,6 +61,23 @@ int main()
         ck("a line is offered while an effect is on it", Seq1601::targetOffered(Seq1601::fx1 + 2) && !Seq1601::targetOffered(Seq1601::fx1 + 3) &&
                                                               Seq1601::targetName(Seq1601::fx1 + 2) == "FX 3 RESONATOR" && !Seq1601::targetOffered(Seq1601::vacmod1));
         fxlines::effects()[2].clear();
+        {   // the synths that come and go: named, offered while they are there
+            bool own = true;
+            for (int k = 0; k < synths::kinds; ++k)
+                for (int i = 0; i < synths::each; ++i) {
+                    const int t = Seq1601::synthTarget(k, i);
+                    const synths::Id id = Seq1601::synthOf(t), out = MidiHub::synthOf(MidiHub::synthOut(k, i));
+                    own = own && id.kind == k && id.index == i && out.kind == k && out.index == i && noteroutes::routeOf(t).place == MidiHub::synthOut(k, i);
+                }
+            ck("each synth has a target and a destination of its own", own && Seq1601::synthTarget(synths::wasp, 0) == Seq1601::wasp && MidiHub::synthOut(synths::poly, 0) == MidiHub::polyOut);
+            const int second = Seq1601::synthTarget(synths::wasp, 1);
+            const bool before = Seq1601::targetOffered(second);
+            synths::now().here[synths::wasp][1] = true;
+            ck("one is offered while it is there", !before && Seq1601::targetOffered(second) && !Seq1601::targetOffered(Seq1601::wasp) && Seq1601::targetName(second) == "WASP 2");
+            synths::now().polyName[2] = "JD-990";
+            ck("the POLY page's go by the synth they are", Seq1601::targetName(Seq1601::synthTarget(synths::poly, 2)) == "JD-990 3" && Seq1601::targetName(Seq1601::poly) == "POLY");
+            synths::now() = {};
+        }
         ck("the Odyssey, the Evolvers and the 303s are all there",
            names.count("ODDY V1") && names.count("EVO A") && names.count("EVO D") && names.count("303-4"));
     }

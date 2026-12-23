@@ -43,7 +43,7 @@ Printed faint: what does nothing as the switches stand.
 A sound over TRIG opens the AR, which lets the filters be heard, and the ADSR, which ENV 1 and ENV 2
 bring to the frequencies. A quiet track that stays silent needs more TRIM, a lower TRIG, or AR off. On
 MIDI channel 16 the hardware's trigger notes work too. With FM FROM, AM FROM, FROM or FOLLOWS at
-SIDECHAIN, the slot's SC TRACK is listened to.
+SIDECHAIN, the track patched to it on MIX > ROUTING ([routing.md](../routing.md)) is listened to.
 
 With RESO high the filters sound by themselves; SAFETY in OUT holds the level under CEILING.
 

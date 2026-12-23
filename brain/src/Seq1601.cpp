@@ -13,6 +13,7 @@ constexpr std::int64_t maxCatchUp = 16;      // stages a long frame may skip thr
 
 std::string Seq1601::targetName(int target)
 {
+    if (const synths::Id s = synthOf(target); s.kind >= 0) return synths::name(s.kind, s.index);
     switch (target) {
         case oddy1: case oddy2: case oddy3: return "ODDY V" + std::to_string(target - oddy1 + 1);
         case evoA: case evoB: case evoC: case evoD: return std::string("EVO ") + static_cast<char>('A' + target - evoA);
@@ -21,14 +22,9 @@ std::string Seq1601::targetName(int target)
             return "CHIP " + std::to_string(target - chip1 + 1);
         case vacmod1: case vacmod2: case vacmod3: case vacmod4: return "VACMOD " + std::to_string(target - vacmod1 + 1);
         case drone1: return "DRONE"; case drone2: return "SWARM";
-        case proOne1: return "PRO-ONE";
         case proOne2: return "PRO-ONE (OLD 2)";   // one Pro-One now: kept for old sessions, it plays the one
         case mc202: return "MC-202";
         case partials: return "PARTIALS";
-        case wasp: return "WASP";
-        case pif: return "PIF";
-        case laika: return "LAIKA";
-        case poly: return "POLY";
         case slicer: return "SLICER";
         default: return target >= fx1 && target < targetCount ? fxlines::name(target - fx1) : "OFF";
     }
@@ -36,6 +32,7 @@ std::string Seq1601::targetName(int target)
 
 bool Seq1601::targetOffered(int target)
 {
+    if (const synths::Id s = synthOf(target); s.kind >= 0) return synths::here(s.kind, s.index);
     if (target >= fx1) return fxlines::used(target - fx1);
     return target >= off && target != proOne2 && (target < vacmod1 || target > vacmod4);
 }

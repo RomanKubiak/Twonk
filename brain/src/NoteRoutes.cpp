@@ -13,15 +13,14 @@ struct Run {
 };
 constexpr Run runs[] = {
     {Seq1601::oddy1, 3, MidiHub::oddy},       {Seq1601::evoA, 4, MidiHub::evo},         {Seq1601::tb1, 4, acid303},
-    {Seq1601::chip1, 8, MidiHub::chip},       {Seq1601::drone1, 2, MidiHub::droneOut},  {Seq1601::proOne1, 1, MidiHub::proOneOut},
-    {Seq1601::mc202, 1, MidiHub::mc202Out},   {Seq1601::wasp, 1, MidiHub::waspOut},     {Seq1601::pif, 1, MidiHub::pifOut},
-    {Seq1601::laika, 1, MidiHub::laikaOut},   {Seq1601::poly, 1, MidiHub::polyOut},     {Seq1601::slicer, 1, MidiHub::slicerOut},
+    {Seq1601::chip1, 8, MidiHub::chip},       {Seq1601::drone1, 2, MidiHub::droneOut},
+    {Seq1601::mc202, 1, MidiHub::mc202Out},   {Seq1601::slicer, 1, MidiHub::slicerOut},
 };
 }  // namespace
 
 int units(int place)
 {
-    if (MidiHub::isFx(place)) return 1;
+    if (MidiHub::isFx(place) || MidiHub::synthOf(place).kind >= 0) return 1;
     if (place == samplers || place == drums) return hiveTracks;
     if (place == MidiHub::droneOut) return 3;   // the drone, the SWARM, PARTIALS
     for (const Run& r : runs)
@@ -35,6 +34,7 @@ Route routeOf(int target)
     if (target == Seq1601::proOne2) return {MidiHub::proOneOut, 0};   // one Pro-One: an old PRO-ONE 2 plays it too
     if (target >= Seq1601::vacmod1 && target <= Seq1601::vacmod4) return {MidiHub::vacmodOut, 0};
     if (target >= Seq1601::fx1 && target < Seq1601::fx1 + fxlines::count) return {MidiHub::fxOut + target - Seq1601::fx1, 0};
+    if (const synths::Id s = Seq1601::synthOf(target); s.kind >= 0) return {MidiHub::synthOut(s.kind, s.index), 0};
     for (const Run& r : runs)
         if (target >= r.first && target < r.first + r.count) return {r.place, target - r.first};
     return {};
@@ -45,6 +45,7 @@ int targetOf(const Route& at)
     if (at.unit < 0 || at.unit >= units(at.place)) return Seq1601::off;
     if (at.place == MidiHub::droneOut && at.unit == 2) return Seq1601::partials;
     if (MidiHub::isFx(at.place)) return Seq1601::fx1 + at.place - MidiHub::fxOut;
+    if (const synths::Id s = MidiHub::synthOf(at.place); s.kind >= 0) return Seq1601::synthTarget(s.kind, s.index);
     for (const Run& r : runs)
         if (r.place == at.place) return r.first + at.unit;
     return Seq1601::off;

@@ -68,6 +68,9 @@ constexpr const char* laneNames[Sequencer::kindCount] = {"sampler", "drumsynth",
 ///        after the MIDI ones). Every mixer track past the pool sat that much lower then.
 constexpr int oldPool = 48;
 constexpr int poolGrowth = Sequencer::poolSize - oldPool;
+/// @brief The tracks of a file from before there could be more than one of a synth (Synths.hpp): theirs are
+///        the very last, so no track moved for them, but the effect slots past the tracks counted that much less.
+constexpr int preSynthsTrackCount = ChannelMixer::trackCount - ChannelMixer::moreSynthTracks;
 /// @brief A file without a "mixer" record is from before the twonk mixer's tracks, the last
 ///        ones. The numbers that count past the tracks (the effect slots) were lower by them.
 ///        One that counts as many less as the PIF and the Laika is from before those, which went
@@ -75,20 +78,20 @@ constexpr int poolGrowth = Sequencer::poolSize - oldPool;
 /// Every one of those is from before the groups too, the very last tracks, and before the SLICER.
 constexpr int oldTrackCount(bool pooled, bool mixerCounted)
 {
-    return ChannelMixer::trackCount - ChannelMixer::polyTracks - ChannelMixer::gameTracks - ChannelMixer::groupTracks - ChannelMixer::pifTracks - ChannelMixer::slicerTracks -
+    return preSynthsTrackCount - ChannelMixer::polyTracks - ChannelMixer::gameTracks - ChannelMixer::groupTracks - ChannelMixer::pifTracks - ChannelMixer::slicerTracks -
            (mixerCounted ? 0 : ChannelMixer::mxrTracks) - (pooled ? poolGrowth : 0);
 }
 /// @brief The tracks of a file from after the PIF and the Laika, before the groups (and the SLICER).
-constexpr int preGroupTrackCount = ChannelMixer::trackCount - ChannelMixer::polyTracks - ChannelMixer::gameTracks - ChannelMixer::groupTracks - ChannelMixer::slicerTracks;
+constexpr int preGroupTrackCount = preSynthsTrackCount - ChannelMixer::polyTracks - ChannelMixer::gameTracks - ChannelMixer::groupTracks - ChannelMixer::slicerTracks;
 /// @brief The tracks of a file from after the groups, before the SLICER (which went in after the
 ///        Laika, ahead of the mixer's channels).
-constexpr int preSlicerTrackCount = ChannelMixer::trackCount - ChannelMixer::polyTracks - ChannelMixer::gameTracks - ChannelMixer::slicerTracks;
+constexpr int preSlicerTrackCount = preSynthsTrackCount - ChannelMixer::polyTracks - ChannelMixer::gameTracks - ChannelMixer::slicerTracks;
 /// @brief The tracks of a file from before the GAME, a track after all of those: none moved for it, but the
 ///        effect slots past the tracks (the buses', the strips') counted one track less.
-constexpr int preGameTrackCount = ChannelMixer::trackCount - ChannelMixer::polyTracks - ChannelMixer::gameTracks;
+constexpr int preGameTrackCount = preSynthsTrackCount - ChannelMixer::polyTracks - ChannelMixer::gameTracks;
 
 /// @brief ... and of one from before the POLY page's synth, the last track now: the same.
-constexpr int prePolyTrackCount = ChannelMixer::trackCount - ChannelMixer::polyTracks;
+constexpr int prePolyTrackCount = preSynthsTrackCount - ChannelMixer::polyTracks;
 
 /// @brief Mixer track @p track of the old numbering, in the new one. @p pooled: of the 48-track
 ///        pool; @p pifMissing: from before the PIF and the Laika (which went in ahead of the
@@ -604,7 +607,7 @@ void Session::apply(const std::string& body)
         growMixer(pool == oldPool, oldTrackCount(pool == oldPool, mixerCounted), true, true);
     else if (mixerTracks == preGroupTrackCount || mixerTracks == preSlicerTrackCount)   // from before the groups or the SLICER
         growMixer(false, mixerTracks, false, true);
-    else if (mixerTracks == preGameTrackCount || mixerTracks == prePolyTrackCount)   // from before the GAME, or the POLY page
+    else if (mixerTracks == preGameTrackCount || mixerTracks == prePolyTrackCount || mixerTracks == preSynthsTrackCount)   // from before the GAME, the POLY page or the further synths
         growMixer(false, mixerTracks, false, false);
     if (drumTabs)
         drumTabs->prune(sequencer);
