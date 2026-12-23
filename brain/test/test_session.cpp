@@ -3,6 +3,7 @@
 #include "ChannelMixer.hpp"
 #include "DrumTabs.hpp"
 #include "KeyArp.hpp"
+#include "ModMatrix.hpp"
 #include "ModSources.hpp"
 #include "TrackParams.hpp"
 #include "OscSender.hpp"
@@ -15,13 +16,16 @@
 #include "SynthPlayer.hpp"
 #include "Tb303Bank.hpp"
 #include "VideoControl.hpp"
+#include "XyPad.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <thread>
 #include <tuple>
 #include <vector>
 
@@ -491,6 +495,52 @@ int main()
            KeyArp::of(46).division == KeyArp().division && KeyArp::of(46).hz == 8.0f && KeyArp::of(46).scale == 0);
         session.applyEmpty();
         ck("a clean start does too", session.capture().find("\narp ") == std::string::npos);
+    }
+
+    {   // the X/Y pad: a ball left flying is no change to save, nor what it drives; a setting is
+        XyPad::registerParams(params);
+        params.add("test.driven", "Driven", ParamKind::real, 0, 1, 0.01f, 0.0f, ParamRole::none, 0);
+        params.add("test.other", "Other", ParamKind::real, 0, 1, 0.01f, 0.0f, ParamRole::none, 0);
+        XyPad pad(params);
+        ModMatrix mods;
+        session.setXyPad(&pad);
+        session.setModMatrix(&mods);
+        mods.applyRecord("param:xypad.x 1.0 param:test.driven");
+        params.find("xypad.mode")->set(XyPad::bounce);
+        params.find("xypad.friction")->set(0.0f);
+        params.find("xypad.bounce")->set(1.0f);
+        double t = 10.0;
+        const auto fly = [&](int frames) {
+            for (int i = 0; i < frames; ++i) {
+                pad.update(t += 0.01, 0, false, 120.0);
+                ModMatrix::ControlOutputs out;
+                mods.evaluate(params, {}, out);
+            }
+        };
+        for (int k = 0; k < 4; ++k) {
+            pad.finger(0, true, 0.2f + 0.05f * static_cast<float>(k), 0.5f + 0.02f * static_cast<float>(k));
+            fly(3);
+            std::this_thread::sleep_for(std::chrono::milliseconds(30));
+        }
+        pad.finger(0, false);
+        fly(5);
+        session.mark();
+        const float x = params.find("xypad.x")->value(), driven = params.find("test.driven")->value();
+        fly(37);
+        std::string body;
+        ck("a ball flying moves its point and what it drives", pad.moving() && params.find("xypad.x")->value() != x && params.find("test.driven")->value() != driven);
+        ck("... and is no change to save", !session.captureIfChanged(body));
+        params.find("test.other")->set(0.7f);
+        ck("another setting is, and the file has what is driven too", session.captureIfChanged(body) && body.find("param test.other 0.7") != std::string::npos &&
+                                                                          body.find("param test.driven ") != std::string::npos);
+        ck("... but not where the point is", body.find("param xypad.x ") == std::string::npos && body.find("param xypad.mode 2") != std::string::npos);
+        params.find("xypad.mode")->set(XyPad::hold);
+        fly(2);
+        ck("the ball stopped: what it left is saved, once", !pad.moving() && session.captureIfChanged(body) && !session.captureIfChanged(body));
+        params.find("test.driven")->set(0.33f);
+        ck("... and set by hand it is a change again", session.captureIfChanged(body));
+        session.setXyPad(nullptr);
+        session.setModMatrix(nullptr);
     }
 
     // the 303s' RANDOM page: APPLY is a switch, and writes only for changes made while it is on

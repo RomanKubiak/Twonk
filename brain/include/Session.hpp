@@ -120,6 +120,9 @@ private:
     class DrumTabs* drumTabs = nullptr; ///< The kit tabs, if the app has them (not owned).
     std::string* groupNames = nullptr;  ///< The mixer groups' names, if the app has them (not owned).
     class XyPad* xyPad = nullptr;       ///< The X/Y pad, if the app has it (not owned).
-    std::string lastCore;  ///< @ref captureCore at the last mark.
+    std::string lastCore;  ///< @ref captureCore at the last mark, @ref settled.
+    /// @brief @p core without what the X/Y pad moves by itself just now: the parameters its
+    ///        points drive through the routes. A ball left flying is no change to save.
+    std::string settled(std::string core) const;
     std::uint64_t lastVideoEdits = 0;  ///< The visualizer's edit count at the last mark.
 };

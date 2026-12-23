@@ -12,9 +12,14 @@ class Parameter;
 /// @brief The X/Y pad: a modulation source with a physics of its own, played by up to three fingers.
 
 /// @brief Each finger on the pad moves a point of its own, the first finger the first point.
-/// A point is three parameters the MOD routes read as sources: "xypad.x", "xypad.y" (0..1, y up)
-/// and "xypad.touch" (1 while a finger is on) for the first; "xypad.x2" .. "xypad.touch3" for
-/// the second and third.
+/// A point is four parameters the MOD routes read as sources: "xypad.x", "xypad.y" (0..1, y up),
+/// "xypad.touch" (1 while a finger is on) and "xypad.turn" for the first; "xypad.x2" ..
+/// "xypad.turn3" for the second and third.
+///
+/// A point is a hexagon, and TURN is how far it has turned clockwise: 0..1 a whole turn, then
+/// from 0 again. A finger that circles turns it, a turn a circle. Let go in BOUNCE it spins on, and every wall it glances off
+/// turns it as a ball's would (SPIN: how much the walls grip); SPRING turns it back upright;
+/// in HOLD and KAOSS it stays as it was left.
 ///
 /// What a point does when its finger lets go is the pad's MODE:
 ///  - HOLD: it stays where it was left (a joystick without springs).
@@ -38,6 +43,7 @@ public:
 
     struct Point {
         float x = 0.5f, y = 0.5f, touch = 0.0f;
+        float turn = 0.0f;   ///< 0..1 clockwise, 0 upright
     };
     using Frame = std::array<Point, points>;   ///< the points at one moment
     enum class Rec { idle, armed, recording };
@@ -46,7 +52,7 @@ public:
     explicit XyPad(Parameters& params);
     /// @brief Register the pad's parameters (call once, with the others).
     static void registerParams(Parameters& params);
-    /// @brief The id of point @p which's (0-based) @p axis: "x", "y" or "touch".
+    /// @brief The id of point @p which's (0-based) @p axis: "x", "y", "touch" or "turn".
     static std::string pointId(int which, const char* axis)
     {
         return std::string("xypad.") + axis + (which > 0 ? std::to_string(which + 1) : std::string());
@@ -54,17 +60,19 @@ public:
     /// @brief Whether @p id is one of the points' parameters, which the pad alone writes.
     static bool isPointParam(const std::string& id)
     {
+        if (id.rfind("xypad.", 0) != 0) return false;
         for (int p = 0; p < points; ++p)
-            for (const char* axis : {"x", "y", "touch"})
+            for (const char* axis : {"x", "y", "touch", "turn"})
                 if (id == pointId(p, axis)) return true;
         return false;
     }
     /// @brief A point's parameter as the ROUTES page names it ("PAD X1"), or "" for another.
     static std::string pointLabel(const std::string& id)
     {
+        static constexpr const char* names[4][2] = {{"x", "X"}, {"y", "Y"}, {"touch", "TOUCH"}, {"turn", "TURN"}};
         for (int p = 0; p < points; ++p)
-            for (const char* axis : {"x", "y", "touch"})
-                if (id == pointId(p, axis)) return std::string("PAD ") + (axis[0] == 't' ? "TOUCH" : axis[0] == 'x' ? "X" : "Y") + std::to_string(p + 1);
+            for (const auto& [axis, name] : names)
+                if (id == pointId(p, axis)) return std::string("PAD ") + name + std::to_string(p + 1);
         return {};
     }
 
@@ -90,12 +98,15 @@ public:
     float takePosition() const { return position; }
     const std::vector<Frame>& takePoints() const { return take; }
     /// @brief Whether a point moves by itself now (a ball flying, a spring going back, a KAOSS
-    ///        depth fading, the take playing) or under a finger: the screens keep their full
-    ///        frame rate for it.
+    ///        depth fading, the take playing) or under a finger: a screen showing the pad keeps its
+    ///        full frame rate for it, and the routes theirs.
     bool moving() const;
     /// @brief Point @p which now (as written to the parameters).
     Point point(int which = 0) const { return ball(which).now; }
     bool fingerDown(int which = 0) const { return ball(which).down; }
+    bool anyFingerDown() const { return balls[0].down || balls[1].down || balls[2].down; }
+    /// @brief How fast point @p which turns, clockwise turns a second.
+    float spin(int which = 0) const { return ball(which).spin; }
     /// @brief Whether point @p which has been played (by a finger or the take): one never played
     ///        rests in the middle and is not drawn.
     bool used(int which) const { return ball(which).used; }
@@ -115,6 +126,10 @@ private:
     struct Ball {
         Point now;                    ///< the point
         float vx = 0.0f, vy = 0.0f;   ///< its speed, pad widths a second
+        float spin = 0.0f;            ///< how fast it turns, clockwise turns a second
+        float ax = 0.0f, ay = 0.0f;   ///< where the finger's heading was last taken
+        float heading = 0.0f;         ///< which way the finger went from there, radians
+        bool headed = false;          ///< whether it has gone anywhere yet
         bool down = false;
         bool used = false;
         int source = 0;
@@ -124,10 +139,12 @@ private:
         Parameter* px = nullptr;
         Parameter* py = nullptr;
         Parameter* ptouch = nullptr;
+        Parameter* pturn = nullptr;
     };
     const Ball& ball(int which) const;
     float setting(const char* key, float fallback) const;
     void move(Ball& b, int mode, float dt);
+    static void circle(Ball& b, float dt);   ///< a finger that circles turns its point
     void write();
 
     Parameters& params;

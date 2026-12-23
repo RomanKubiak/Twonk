@@ -75,11 +75,27 @@ backlight, and the Pi 4 driving three displays at once, are still to be seen.
 
 The pad takes 70 % of the page and its settings the rest. Up to three fingers at once, each a point
 of its own and a colour: 1 pink, 2 cyan, 3 lime. On the ROUTES page they are the sources PAD X1, PAD
-Y1, PAD TOUCH1 to PAD TOUCH3 (`xypad.x`, `xypad.y`, `xypad.touch`, then `xypad.x2` .. `xypad.touch3`).
+Y1, PAD TOUCH1, PAD TURN1 to PAD TURN3 (`xypad.x`, `xypad.y`, `xypad.touch`, `xypad.turn`, then
+`xypad.x2` .. `xypad.turn3`).
 The MODE moves each point when its finger lets go; REC records all three. The C2's touch screen plays
 point 1. Test: `make run-test_xypad` in `brain/test`.
 
+Each point is a hexagon, and TURN is how far it has turned clockwise: a whole turn goes from 0 to 1
+and starts from 0 again, so a hexagon spinning steadily is a sawtooth. Its white corner shows where it
+is, R in the column the degrees.
+
+- Circle a finger and the hexagon turns, a turn a circle. Going straight does not turn it.
+- BOUNCE: let go, it spins on, and each wall it glances off turns it like a wheel rolling along that
+  wall. SPIN is how much the walls grip: 0 not at all, 100 % fully. FRICTION slows the spin with the
+  flight.
+- SPRING turns it back upright. HOLD and KAOSS leave it as it was.
+- A take (REC) keeps the turns too.
+
+With FRICTION 0 and BOUNCE 100 % a ball never stops. That is no change of the session, nor is what
+its routes move, so it makes no autosaves. While nothing is touched, only the screen showing the pad
+is redrawn for it; the pad and its routes run at the full rate either way.
+
 ## Fader caps
 
-Every mixer's faders have plastic caps by what they carry: a channel's white, an input's blue, an
-output's green, the master's red (`widgets::faderCap`, `widgets::caps`).
+Every mixer's faders have plastic caps by what they carry: a channel's white, a group's yellow,
+an input's blue, an output's green, the master's red (`widgets::faderCap`, `widgets::caps`).

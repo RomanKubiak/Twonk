@@ -8,6 +8,19 @@
 #include <cstdio>
 #include <sstream>
 
+namespace {
+constexpr float turnRadius = 0.08f;   ///< the hexagon's, for the walls: rolling a pad's width turns it about twice
+constexpr float twoPi = 6.2831853f;
+
+float wrapTurn(float t)
+{
+    t -= std::floor(t);
+    return t >= 1.0f ? 0.0f : t;
+}
+/// @brief From turn @p a to turn @p b the short way round, -0.5..0.5.
+float turnTo(float a, float b) { return b - a - std::round(b - a); }
+}  // namespace
+
 XyPad::XyPad(Parameters& params)
     : params(params)
 {
@@ -21,6 +34,7 @@ void XyPad::registerParams(Parameters& params)
         params.add(pointId(p, "x"), "Pad X" + n, ParamKind::real, 0, 1, 0.01f, 0.5f, ParamRole::none, 0);
         params.add(pointId(p, "y"), "Pad Y" + n, ParamKind::real, 0, 1, 0.01f, 0.5f, ParamRole::none, 0);
         params.add(pointId(p, "touch"), "Pad Touch" + n, ParamKind::real, 0, 1, 0.01f, 0.0f, ParamRole::none, 0);
+        params.add(pointId(p, "turn"), "Pad Turn" + n, ParamKind::real, 0, 1, 0.01f, 0.0f, ParamRole::none, 0);
     }
     // how it behaves
     params.add("xypad.mode", "Pad Mode", ParamKind::option, 0, modeCount - 1, 1, hold, ParamRole::none, 0,
@@ -29,6 +43,7 @@ void XyPad::registerParams(Parameters& params)
     params.add("xypad.gravity", "Gravity", ParamKind::real, 0, 1, 0.01f, 0.0f, ParamRole::none, 0);
     params.add("xypad.bounce", "Bounce", ParamKind::real, 0, 1, 0.01f, 0.85f, ParamRole::none, 0);
     params.add("xypad.friction", "Friction", ParamKind::real, 0, 1, 0.01f, 0.1f, ParamRole::none, 0);
+    params.add("xypad.spin", "Spin", ParamKind::real, 0, 1, 0.01f, 0.5f, ParamRole::none, 0);
     params.add("xypad.fade", "Fade", ParamKind::real, 0, 1, 0.01f, 0.3f, ParamRole::none, 0);
     params.add("xypad.hold", "Hold", ParamKind::boolean, 0, 1, 1, 0, ParamRole::none, 0);
     // the take
@@ -56,7 +71,14 @@ void XyPad::finger(int which, bool isDown, float x, float y, int from)
     if (isDown) {
         b.fx = std::clamp(x, 0.0f, 1.0f);
         b.fy = std::clamp(y, 0.0f, 1.0f);
-        if (!b.down) { b.vx = b.vy = 0.0f; b.path.clear(); b.recent.clear(); }
+        if (!b.down) {   // caught: it stops, turning too
+            b.vx = b.vy = b.spin = 0.0f;
+            b.path.clear();
+            b.recent.clear();
+            b.ax = b.fx;
+            b.ay = b.fy;
+            b.headed = false;
+        }
         b.used = true;
         b.recent.push_back({t, b.fx, b.fy});
         if (b.recent.size() > 16) b.recent.erase(b.recent.begin());
@@ -81,8 +103,8 @@ bool XyPad::moving() const
     for (const Ball& b : balls) {
         if (b.down) return true;
         if (mode == bounce && (std::fabs(b.vx) > 1e-3f || std::fabs(b.vy) > 1e-3f || b.now.y > 1e-3f) && setting("gravity", 0.0f) > 0.0f) return true;
-        if (mode == bounce && (std::fabs(b.vx) > 1e-3f || std::fabs(b.vy) > 1e-3f)) return true;
-        if (mode == spring && (std::fabs(b.now.x - 0.5f) > 1e-3f || std::fabs(b.now.y - 0.5f) > 1e-3f)) return true;
+        if (mode == bounce && (std::fabs(b.vx) > 1e-3f || std::fabs(b.vy) > 1e-3f || std::fabs(b.spin) > 1e-3f)) return true;
+        if (mode == spring && (std::fabs(b.now.x - 0.5f) > 1e-3f || std::fabs(b.now.y - 0.5f) > 1e-3f || std::fabs(turnTo(0.0f, b.now.turn)) > 1e-3f)) return true;
         if (mode == kaoss && b.now.touch > 0.0f && b.now.touch < 1.0f) return true;
     }
     return false;
@@ -110,19 +132,43 @@ void XyPad::clearTake()
     position = 0.0f;
 }
 
+void XyPad::circle(Ball& b, float dt)
+{
+    // which way the finger goes, taken every little way: what that has turned by turns the point.
+    // Straight on it does not turn; there and back again is no circle either.
+    float turned = 0.0f;
+    const float dx = b.fx - b.ax, dy = b.fy - b.ay;
+    if (dx * dx + dy * dy >= 0.015f * 0.015f) {
+        const float heading = std::atan2(dy, dx);
+        if (b.headed) {
+            const float by = turnTo(b.heading / twoPi, heading / twoPi);
+            if (std::fabs(by) < 0.3f) turned = -by;   // y is up: clockwise is the heading falling
+        }
+        b.heading = heading;
+        b.headed = true;
+        b.ax = b.fx;
+        b.ay = b.fy;
+    }
+    b.now.turn = wrapTurn(b.now.turn + turned);
+    if (dt > 0.0f) b.spin += (turned / dt - b.spin) * (1.0f - std::exp(-dt * 8.0f));   // what it is let go with
+}
+
 void XyPad::move(Ball& b, int mode, float dt)
 {
     if (b.down) {
-        b.now = {b.fx, b.fy, 1.0f};
+        b.now = {b.fx, b.fy, 1.0f, b.now.turn};
+        circle(b, dt);
         return;
     }
     Point& now = b.now;
+    if (mode != bounce) b.spin = 0.0f;   // only a ball flying spins on
     switch (mode) {
     case spring: {
         const float rate = 1.5f + 30.0f * setting("return", 0.5f);
         const float k = 1.0f - std::exp(-dt * rate);
         now.x += (0.5f - now.x) * k;
         now.y += (0.5f - now.y) * k;
+        now.turn = wrapTurn(now.turn + turnTo(now.turn, 0.0f) * k);   // upright again, the short way
         now.touch = 0.0f;
         break;
     }
@@ -132,15 +178,20 @@ void XyPad::move(Ball& b, int mode, float dt)
         const float drag = std::exp(-dt * 4.0f * setting("friction", 0.1f));
         b.vx *= drag;
         b.vy *= drag;
+        b.spin *= drag;
         now.x += b.vx * dt;
         now.y += b.vy * dt;
-        if (now.x < 0.0f) { now.x = -now.x; b.vx = -b.vx * restitution; }
-        if (now.x > 1.0f) { now.x = 2.0f - now.x; b.vx = -b.vx * restitution; }
-        if (now.y < 0.0f) { now.y = -now.y; b.vy = -b.vy * restitution; }
-        if (now.y > 1.0f) { now.y = 2.0f - now.y; b.vy = -b.vy * restitution; }
+        // a wall grips it: towards the turning of a wheel rolling along that wall at its speed
+        const float grip = setting("spin", 0.5f);
+        const auto roll = [&](float along) { b.spin += (along / (twoPi * turnRadius) - b.spin) * grip; };
+        if (now.x < 0.0f) { now.x = -now.x; b.vx = -b.vx * restitution; roll(-b.vy); }
+        if (now.x > 1.0f) { now.x = 2.0f - now.x; b.vx = -b.vx * restitution; roll(b.vy); }
+        if (now.y < 0.0f) { now.y = -now.y; b.vy = -b.vy * restitution; roll(b.vx); }
+        if (now.y > 1.0f) { now.y = 2.0f - now.y; b.vy = -b.vy * restitution; roll(-b.vx); }
+        now.turn = wrapTurn(now.turn + b.spin * dt);
         now.x = std::clamp(now.x, 0.0f, 1.0f);
         now.y = std::clamp(now.y, 0.0f, 1.0f);
-        if (std::fabs(b.vx) < 1e-3f && std::fabs(b.vy) < 1e-3f && now.y <= 1e-3f) b.vx = b.vy = 0.0f;   // come to rest
+        if (std::fabs(b.vx) < 1e-3f && std::fabs(b.vy) < 1e-3f && now.y <= 1e-3f && setting("gravity", 0.0f) > 0.0f) b.vx = b.vy = b.spin = 0.0f;   // come to rest on the floor
         now.touch = 0.0f;
         break;
     }
@@ -163,6 +214,7 @@ void XyPad::update(double seconds, std::int64_t tick, bool playing, double bpm)
         if (!b.px) b.px = params.find(pointId(p, "x"));
         if (!b.py) b.py = params.find(pointId(p, "y"));
         if (!b.ptouch) b.ptouch = params.find(pointId(p, "touch"));
+        if (!b.pturn) b.pturn = params.find(pointId(p, "turn"));
     }
     const float dt = last < 0.0 ? 0.0f : static_cast<float>(std::clamp(seconds - last, 0.0, 0.1));
     last = seconds;
@@ -226,9 +278,10 @@ void XyPad::update(double seconds, std::int64_t tick, bool playing, double bpm)
             if (b.down) continue;   // a finger overrides its point of the take while it is down
             const Point& a = take[i][static_cast<std::size_t>(p)];
             const Point& c = take[(i + 1) % take.size()][static_cast<std::size_t>(p)];
-            b.now = {a.x + (c.x - a.x) * t, a.y + (c.y - a.y) * t, a.touch + (c.touch - a.touch) * t};
+            b.now = {a.x + (c.x - a.x) * t, a.y + (c.y - a.y) * t, a.touch + (c.touch - a.touch) * t,
+                     wrapTurn(a.turn + turnTo(a.turn, c.turn) * t)};
             if (b.now.touch > 0.0f || std::fabs(b.now.x - 0.5f) > 1e-3f || std::fabs(b.now.y - 0.5f) > 1e-3f) b.used = true;
-            b.vx = b.vy = 0.0f;
+            b.vx = b.vy = b.spin = 0.0f;
         }
     }
     lastBeat = beat;
@@ -253,6 +306,7 @@ void XyPad::write()
         put(b.px, b.now.x);
         put(b.py, b.now.y);
         put(b.ptouch, b.now.touch);
+        put(b.pturn, b.now.turn);
     }
 }
 
@@ -263,8 +317,11 @@ std::string XyPad::capture() const
     char number[160];
     std::snprintf(number, sizeof number, " %.4f", takeOffset);
     out += number;
-    // a frame a field: the first point, and the others only when they were played
-    bool others = false;
+    // a frame a field: the first point, and the others only when they were played; then, when
+    // any turned, "@" and the three turns
+    bool others = false, turns = false;
+    for (const Frame& f : take)
+        for (const Point& p : f) turns = turns || p.turn > 0.0f;
     for (const Frame& f : take)
         for (int p = 1; p < points; ++p)
             others = others || f[static_cast<std::size_t>(p)].touch > 0.0f || std::fabs(f[static_cast<std::size_t>(p)].x - 0.5f) > 1e-3f ||
@@ -275,6 +332,8 @@ std::string XyPad::capture() const
         for (int p = 1; others && p < points; ++p)
             n += std::snprintf(number + n, sizeof number - static_cast<std::size_t>(n), ",%d,%d,%d", milli(f[static_cast<std::size_t>(p)].x),
                                milli(f[static_cast<std::size_t>(p)].y), milli(f[static_cast<std::size_t>(p)].touch));
+        if (turns)
+            std::snprintf(number + n, sizeof number - static_cast<std::size_t>(n), "@%d,%d,%d", milli(f[0].turn), milli(f[1].turn), milli(f[2].turn));
         out += number;
     }
     return out + "\n";
@@ -294,10 +353,12 @@ bool XyPad::apply(const std::string& line)
         int v[3 * points] = {500, 500, 0, 500, 500, 0, 500, 500, 0};
         const int got = std::sscanf(field.c_str(), "%d,%d,%d,%d,%d,%d,%d,%d,%d", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7], &v[8]);
         if (got < 3) break;
+        int turn[points] = {0, 0, 0};   // none in a session from before the points turned
+        if (const std::size_t at = field.find('@'); at != std::string::npos) std::sscanf(field.c_str() + at, "@%d,%d,%d", &turn[0], &turn[1], &turn[2]);
         Frame f;
         for (int p = 0; p < points; ++p)
             f[static_cast<std::size_t>(p)] = {std::clamp(v[3 * p], 0, 1000) / 1000.0f, std::clamp(v[3 * p + 1], 0, 1000) / 1000.0f,
-                                              std::clamp(v[3 * p + 2], 0, 1000) / 1000.0f};
+                                              std::clamp(v[3 * p + 2], 0, 1000) / 1000.0f, wrapTurn(static_cast<float>(turn[p]) / 1000.0f)};
         frames.push_back(f);
     }
     if (static_cast<int>(frames.size()) == beats * pointsPerBeat) {

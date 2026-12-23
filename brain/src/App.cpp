@@ -994,8 +994,7 @@ void App::drawFrame()
             ArcadeView::play(engine.sfx(), params, static_cast<arcade::Sound>(s.sound), s.pan, s.pitch, s.gain);
         }
     }
-    xyPad.update(std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(), transport.tick(),
-                 transport.isPlaying(), transport.tempo());   // the pad moves on (spring, ball, take) before the routes read it
+    movePad();
     pollPads();
     runModulation();
     pollControls();
@@ -2725,6 +2724,12 @@ void App::pollPads()
         for (const BtPads::Control& c : d.controls) modSources.setController(i++, c.value);
 }
 
+void App::movePad()
+{
+    xyPad.update(std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(), transport.tick(),
+                 transport.isPlaying(), transport.tempo());   // spring, ball, take
+}
+
 void App::runModulation()
 {
     if (modMatrix.routes().empty())
@@ -3842,6 +3847,7 @@ int App::run()
     if (!screenshot)
         stallwatch::start(5.0);   // a frame taking longer than this: the UI thread's stack to the log
     auto lastInput = std::chrono::steady_clock::now();
+    int padFrame = 0, drawn = 0;
     for (int frame = 0; !quit; ++frame) {
         stallwatch::beat();
         SDL_Event event;
@@ -3854,8 +3860,28 @@ int App::run()
         // Idle (no finger down, nothing touched for a second): every other display refresh is
         // enough, and halves the drawing. A touch wakes it at once.
         const auto now = std::chrono::steady_clock::now();
-        if (input || primaryFinger >= 0 || xyPad.moving())   // a pad's ball flying is not idle either
+        if (input || primaryFinger >= 0 || xyPad.anyFingerDown())
             lastInput = now;
+        // The pad moving by itself (a ball flying, a take) goes on at the full rate, and the routes
+        // it drives with it - but only the screens showing it are drawn for it, the main one's
+        // frames being half of them or fewer.
+        const bool idle = !screenshot && now - lastInput > std::chrono::seconds(1);
+        if (idle && xyPad.moving()) {
+            const int every = transport.isPlaying() ? 2 : 3;   // 16 ms each
+            if (++padFrame % every != 0) {
+                movePad();
+                runModulation();
+                if (second.page == 1) drawSecondScreen();   // its XY PAD; each draws itself every other time it is asked
+                if (strip.page == 3) drawStrip();
+                if (SDL_WaitEventTimeout(&event, 16)) {
+                    if (profiling) ++eventCounts[event.type];
+                    handleEvent(event);
+                    lastInput = std::chrono::steady_clock::now();
+                } else {
+                    continue;
+                }
+            }
+        } else
         // Stopped as well: only the meters move, and a frame every ~40 ms is plenty (the UI
         // costs a good share of a core at full rate). A touch still wakes it at once.
         if (!screenshot && !transport.isPlaying() && now - lastInput > std::chrono::seconds(1)) {
@@ -3874,7 +3900,7 @@ int App::run()
             }
         }
         drawFrame();
-        if (!screenshot) screenshotRequest(frame);
+        if (!screenshot) screenshotRequest(drawn++);   // by the frames drawn: the idle ones left out may be any
         if (screenshot && strip.window && frame + 3 == options.screenshotFrames)
             strip.shot = options.screenshotPath + ".strip.bmp";   // drawn every other frame: in time for the last
         if (screenshot && frame + 1 >= options.screenshotFrames)

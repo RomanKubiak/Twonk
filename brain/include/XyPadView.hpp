@@ -13,7 +13,8 @@ class XyPad;
 /// @brief The pad on the left, 70 % of the page (the points, the fingers' trails, the take's
 /// paths), up to three fingers at once, each its point and its colour; on the right the MODE
 /// (HOLD, SPRING, BOUNCE, KAOSS) with that mode's knobs, and the take's REC, PLAY, SYNC, BARS and
-/// CLEAR. Route "xypad.x" .. "xypad.touch3" on the ROUTES page.
+/// CLEAR. Each point is a
+/// hexagon that turns. Route "xypad.x" .. "xypad.turn3" on the ROUTES page.
 class XyPadView : public View {
 public:
     /// @brief Construct over the pad; @p source tells its fingers from the other screens' (see XyPad::finger).

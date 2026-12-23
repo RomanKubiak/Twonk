@@ -180,6 +180,8 @@ std::string Session::captureCore() const
             continue;  // indexes into the C2's catalog; the routing lines carry this by name
         if (param.id().rfind("seq1601.", 0) == 0)
             continue;  // a sequencer's outputs: what it plays now, not a setting
+        if (XyPad::isPointParam(param.id()))
+            continue;  // the X/Y pad's points: where they are now, written by the pad
         const int owner = trackOfId(param.id());
         if (owner >= 0 && !sequencer.isActive(owner))
             continue;
@@ -286,20 +288,32 @@ std::string Session::capture()
     return captureCore() + captureVideo();
 }
 
+std::string Session::settled(std::string core) const
+{
+    if (!xyPad || !mods || !xyPad->moving()) return core;
+    for (const ModMatrix::Route& r : mods->routes()) {
+        if (r.source.rfind("param:", 0) != 0 || r.destination.rfind("param:", 0) != 0 || !XyPad::isPointParam(r.source.substr(6))) continue;
+        const std::size_t at = core.find("\nparam " + r.destination.substr(6) + " ");
+        if (at != std::string::npos) core.erase(at, core.find('\n', at + 1) - at);
+    }
+    return core;
+}
+
 bool Session::captureIfChanged(std::string& body)
 {
     std::string core = captureCore();
-    if (core == lastCore && video.edits() == lastVideoEdits)
+    std::string now = settled(core);
+    if (now == lastCore && video.edits() == lastVideoEdits)
         return false;
-    lastCore = std::move(core);
+    lastCore = std::move(now);
     lastVideoEdits = video.edits();
-    body = lastCore + captureVideo();
+    body = core + captureVideo();
     return true;
 }
 
 void Session::mark()
 {
-    lastCore = captureCore();
+    lastCore = settled(captureCore());
     lastVideoEdits = video.edits();
 }
 

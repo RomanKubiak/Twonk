@@ -195,6 +195,7 @@ private:
     void pollPads();
     void registerParameters();                 ///< @brief Register the automatable parameters.
     void pollControls();                       ///< @brief Poll control sources, then apply changed params.
+    void movePad();                            ///< @brief Run the X/Y pad to now, before the routes read it.
     void runModulation();                      ///< @brief Run the MOD routes once (before the parameters are applied).
     void registerModSignals();                 ///< @brief The MOD matrix's sources that are signals, not parameters.
     void applyParameter(const Parameter& param);  ///< @brief Apply one changed parameter to the model/engine.

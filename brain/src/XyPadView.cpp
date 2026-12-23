@@ -121,8 +121,17 @@ void XyPadView::drawPad(ImVec2 pos, ImVec2 size)
             pixel(toScreen(trail[i].x, trail[i].y), block * (0.3f + 0.5f * a), g::alpha(colourOf(p), 0.6f * a));
         }
     }
-    // the points: cross-hairs, then a pixel ball whose colours split as it is played
-    const float r = Theme::px(15.0f);
+    // the points: cross-hairs, then a hexagon turned as far as it is, whose colours split as it is played
+    const float r = Theme::px(18.0f);
+    const auto corner = [](ImVec2 c, float radius, float turn, int k) {   // clockwise on the screen, 0 at the top
+        const float a = (turn + static_cast<float>(k) / 6.0f) * 6.2831853f;
+        return ImVec2(c.x + std::sin(a) * radius, c.y - std::cos(a) * radius);
+    };
+    const auto hexagon = [&](ImVec2 c, float radius, float turn, ImU32 colour) {
+        ImVec2 at[6];
+        for (int k = 0; k < 6; ++k) at[k] = corner(c, radius, turn, k);
+        draw->AddConvexPolyFilled(at, 6, colour);
+    };
     for (int p = XyPad::points - 1; p >= 0; --p) {
         if (p > 0 && !pad.used(p)) continue;
         const XyPad::Point pt = pad.point(p);
@@ -134,14 +143,16 @@ void XyPadView::drawPad(ImVec2 pos, ImVec2 size)
         const float lit = kaoss ? 0.35f + 0.65f * pt.touch : (down ? 1.0f : 0.75f);
         if (kaoss || down)
             for (int k = 3; k >= 1; --k)
-                draw->AddRectFilled(ImVec2(c.x - r * (1.0f + 0.5f * static_cast<float>(k)), c.y - r * (1.0f + 0.5f * static_cast<float>(k))),
-                                    ImVec2(c.x + r * (1.0f + 0.5f * static_cast<float>(k)), c.y + r * (1.0f + 0.5f * static_cast<float>(k))),
-                                    g::alpha(colour, 0.06f * lit));
+                hexagon(c, r * (1.0f + 0.5f * static_cast<float>(k)), pt.turn, g::alpha(colour, 0.06f * lit));
         const float split = down ? Theme::px(3.0f) : Theme::px(1.0f);
-        draw->AddRectFilled(ImVec2(c.x - r - split, c.y - r), ImVec2(c.x + r - split, c.y + r), g::alpha(IM_COL32(255, 30, 90, 255), 0.45f * lit));
-        draw->AddRectFilled(ImVec2(c.x - r + split, c.y - r), ImVec2(c.x + r + split, c.y + r), g::alpha(g::cyan, 0.45f * lit));
-        draw->AddRectFilled(ImVec2(c.x - r, c.y - r), ImVec2(c.x + r, c.y + r), g::alpha(colour, lit));
-        draw->AddRectFilled(ImVec2(c.x - r, c.y - r), ImVec2(c.x - r * 0.4f, c.y - r * 0.4f), IM_COL32(255, 255, 255, 150));   // the shine
+        hexagon(ImVec2(c.x - split, c.y), r, pt.turn, g::alpha(IM_COL32(255, 30, 90, 255), 0.45f * lit));
+        hexagon(ImVec2(c.x + split, c.y), r, pt.turn, g::alpha(g::cyan, 0.45f * lit));
+        hexagon(c, r, pt.turn, g::alpha(colour, lit));
+        // its first corner lit and a hand out of it: six sides look alike, this shows how far it has turned
+        const ImVec2 tip = corner(c, r, pt.turn, 0);
+        const auto along = [&](ImVec2 to, float t) { return ImVec2(tip.x + (to.x - tip.x) * t, tip.y + (to.y - tip.y) * t); };
+        draw->AddTriangleFilled(tip, along(corner(c, r, pt.turn, 1), 0.55f), along(corner(c, r, pt.turn, 5), 0.55f), IM_COL32(255, 255, 255, 230));
+        draw->AddLine(tip, corner(c, r * 1.6f, pt.turn, 0), g::alpha(IM_COL32_WHITE, 0.9f * lit), Theme::px(2.0f));
         char n[4];
         std::snprintf(n, sizeof n, "%d", p + 1);
         widgets::textCentered(ImVec2(c.x - r, c.y - r), ImVec2(c.x + r, c.y + r), n, Theme::px(14.0f), g::plate);
@@ -174,8 +185,9 @@ void XyPadView::draw(ImVec2 pos, ImVec2 size)
     for (int p = 0; p < XyPad::points; ++p) {   // a line a point, in its colour
         const XyPad::Point pt = pad.point(p);
         char text[64];
-        std::snprintf(text, sizeof text, "X%d %3.0f  Y%d %3.0f  T%d %3.0f", p + 1, static_cast<double>(pt.x * 100.0f), p + 1,
-                      static_cast<double>(pt.y * 100.0f), p + 1, static_cast<double>(pt.touch * 100.0f));
+        std::snprintf(text, sizeof text, "X%d %3.0f Y%d %3.0f T%d %3.0f R%d %3.0f", p + 1, static_cast<double>(pt.x * 100.0f), p + 1,
+                      static_cast<double>(pt.y * 100.0f), p + 1, static_cast<double>(pt.touch * 100.0f), p + 1,
+                      static_cast<double>(std::floor(pt.turn * 360.0f)));   // R: the turn, in degrees
         ImFont* mono = Theme::mono ? Theme::mono : ImGui::GetFont();   // the digits all one width
         d->AddText(mono, Theme::px(12.0f), ImVec2(x0, y + Theme::px(1.0f)), g::alpha(colourOf(p), pad.fingerDown(p) ? 1.0f : 0.7f), text);
         y += rowH;
@@ -202,11 +214,12 @@ void XyPadView::draw(ImVec2 pos, ImVec2 size)
     case XyPad::spring:
         settingKnob("return", "RETURN", ImVec2(x0, y), ImVec2(kw, kh));
         break;
-    case XyPad::bounce:
-        settingKnob("gravity", "GRAVITY", ImVec2(x0, y), ImVec2(kw, kh));
-        settingKnob("bounce", "BOUNCE", ImVec2(x0 + kw + gap, y), ImVec2(kw, kh));
-        settingKnob("friction", "FRICTION", ImVec2(x0 + 2.0f * (kw + gap), y), ImVec2(kw, kh));
+    case XyPad::bounce: {
+        const float k4 = (w - 3.0f * gap) / 4.0f;
+        static constexpr const char* knobs[4][2] = {{"gravity", "GRAVITY"}, {"bounce", "BOUNCE"}, {"friction", "FRICT"}, {"spin", "SPIN"}};
+        for (int k = 0; k < 4; ++k) settingKnob(knobs[k][0], knobs[k][1], ImVec2(x0 + static_cast<float>(k) * (k4 + gap), y), ImVec2(k4, kh));
         break;
+    }
     case XyPad::kaoss: {
         settingKnob("fade", "FADE", ImVec2(x0, y), ImVec2(kw, kh));
         Parameter* hold = params.find("xypad.hold");
