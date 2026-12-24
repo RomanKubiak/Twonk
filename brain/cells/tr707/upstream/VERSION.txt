@@ -2,3 +2,5 @@ lemus, https://github.com/lemus-dev/lemus
 commit e4bb29fd52
 machines/tr707/core, but for resampler.h: the coefficients between two phases are worked out once for all the
 channels, not once for each. The samples are the same to the bit. AGPL-3.0 (LICENSE); hd6303x.* are MAME's, BSD-3-Clause.
+board.*, machine.*: a rate for each address counter (setCounterRate, triggerOf), for a step's own pitch; at 1 the
+samples are the same to the bit.

@@ -38,6 +38,9 @@ public:
 	// on any channel trigger the voices directly, on the firmware's own note map (docs/firmware.md).
 	void midiIn(uint8_t byte);
 
+	// Twonk's: the trigger line a note plays (kTrig..., also its channel's counter), -1 none.
+	static int triggerOf(uint8_t note);
+
 	Board &board() { return *m_board; }
 	const Board &board() const { return *m_board; }
 	Voices &voices() { return m_voices; }

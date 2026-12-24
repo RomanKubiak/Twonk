@@ -141,6 +141,8 @@ private:
     ///        left as they are when all the groups are taken.
     void groupKit(const std::vector<int>& tracks, const std::string& name);
     bool addTabAsk = false;                ///< The pack of a new tab is being asked for.
+    std::string addTabCategory;            ///< Whose packs it shows.
+    bool addTabToTop = false;              ///< Another was chosen: its list from the top.
     int removeTabAsk = -1;                 ///< Tab whose removal is being asked about, or -1.
     bool saveAsk = false;                  ///< The current tab's pack is being named.
     std::string saveName;                  ///< The name typed for it.

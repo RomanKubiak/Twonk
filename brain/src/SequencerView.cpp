@@ -554,7 +554,8 @@ void SequencerView::drawStepMenu(ImVec2 pos, ImVec2 size)
     const float halfW = spacing * 1.5f;
     const float halfH = spacing * 0.8660254f + radius;
     // the input modulation row runs along the bottom; the flower stays above it
-    const float modH = Theme::px(32.0f);
+    const bool modRow = Sequencer::kindOf(menuTrack) != Sequencer::Kind::machine;   // a machine's sounds do not go through it
+    const float modH = modRow ? Theme::px(32.0f) : 0.0f;
     const float modY = pos.y + size.y - pad - modH;
     const ImVec2 center(std::clamp(menuAnchor.x, pos.x + halfW + pad, pos.x + size.x - halfW - pad),
                         std::max(pos.y + halfH + pad, std::min(menuAnchor.y, modY - pad - halfH)));
@@ -646,7 +647,7 @@ void SequencerView::drawStepMenu(ImVec2 pos, ImVec2 size)
                           Theme::px(11.0f), Theme::ink(Theme::labelAlpha));
 
     // input modulation of the step's sound (ring or amplitude, by the input's left or right channel)
-    {
+    if (modRow) {
         const float gap = Theme::px(5.0f);
         const float labelW = Theme::px(52.0f);
         const float depthW = Theme::px(150.0f);
@@ -698,13 +699,15 @@ float SequencerView::drawCommonRows(int index, float tx, float ty, float tw)
     ImGui::SetCursorScreenPos(ImVec2(mx, ty));
     if (widgets::button("mute", "MUTE", ImVec2(Theme::px(90.0f), rowH), mute.boolValue()))
         mute.set(mute.boolValue() ? 0.0f : 1.0f);
-    const float ox = mx + Theme::px(90.0f) + Theme::px(16.0f);
-    widgets::textLeft(ImVec2(ox, ty), ImVec2(ox + Theme::px(38.0f), ty + rowH), "OUT", font, labelColor);
-    ImGui::SetCursorScreenPos(ImVec2(ox + Theme::px(40.0f), ty));
-    int out = output.intValue();
-    if (widgets::choiceRange("output", "OUTPUT", out, static_cast<int>(output.min()),
-                             static_cast<int>(output.max()), "%d", ImVec2(Theme::px(104.0f), rowH)))
-        output.set(static_cast<float>(out));
+    if (Sequencer::kindOf(index) != Sequencer::Kind::machine) {   // whose strips are its unit's outputs
+        const float ox = mx + Theme::px(90.0f) + Theme::px(16.0f);
+        widgets::textLeft(ImVec2(ox, ty), ImVec2(ox + Theme::px(38.0f), ty + rowH), "OUT", font, labelColor);
+        ImGui::SetCursorScreenPos(ImVec2(ox + Theme::px(40.0f), ty));
+        int out = output.intValue();
+        if (widgets::choiceRange("output", "OUTPUT", out, static_cast<int>(output.min()),
+                                 static_cast<int>(output.max()), "%d", ImVec2(Theme::px(104.0f), rowH)))
+            output.set(static_cast<float>(out));
+    }
     ty += rowH + gap;
 
     // DIVISION

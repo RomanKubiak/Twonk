@@ -29,6 +29,7 @@ struct Sound {
     std::string shortName;  ///< Short name shown on the track, e.g. "BD".
     std::string group;      ///< What the picker files it under in a large pack ("MINIMAL"), or "".
     TrackPalette palette;   ///< Colours of a track playing this sound.
+    bool tab = false;       ///< One of those a kit tab starts with (when a pack marks any).
 };
 
 /// @brief One drum machine: a single SFZ file plus its sounds.
@@ -64,6 +65,9 @@ struct SoundPick {
 /// `<twonk category="KICKS" library="1">` files the pack in the picker and says it is a collection, and
 /// a `<sound group="MINIMAL">` files the sound (samples/tools/import_fl.py writes these).
 ///
+/// `<sound tab="1">` marks what a kit tab starts with, in a kit with more than a tab needs
+/// (samples/tools/import_vintage.py); without any it lays out whole.
+///
 /// A `<sound>` overrides any of the `<track>` colours for that sound. In comments, so every SFZ player
 /// ignores it. Used by the App to drive the tracks and by the UI.
 class SamplePacks {
@@ -95,8 +99,8 @@ public:
     /// @brief The categories that have machines, in the order to show them.
     std::vector<std::string> categories() const;
 
-    /// @brief The sounds of @p machine a kit tab starts with: all of a kit's; of a library, eight,
-    ///        from as many of its groups as there are.
+    /// @brief The sounds of @p machine a kit tab starts with: those marked for it, or all of a kit's;
+    ///        of a library, eight, from as many of its groups as there are.
     std::vector<int> tabSounds(int machine) const;
 
     /// @brief Whether any machine was found.

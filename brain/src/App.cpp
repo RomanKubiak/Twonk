@@ -363,6 +363,8 @@ bool App::init()
                 packsDir = (std::filesystem::path(media) / "packs").string();
             userPacks = (std::filesystem::path(media) / "drumpacks").string();
         }
+    } else if (const char* dir = std::getenv("TWONK_USER_PACKS")) {   // screenshots: the user's packs too
+        userPacks = dir;
     }
     packs.load(packsDir, userPacks);
     std::fprintf(stderr, "packs: %zu from %s%s%s\n", packs.machines().size(), packsDir.c_str(), userPacks.empty() ? "" : ", yours from ",
@@ -1366,7 +1368,8 @@ float App::triggerMachine(int track, const Track::Step& data, double stepFrames,
     const float level = static_cast<float>(params.at(trackParamIndex(track, pMachineVelocity)).intValue()) / 127.0f * data.level;
     const int velocity = std::clamp(static_cast<int>(std::lround(level * 127.0f)), 1, 127);
     for (int h = 0; h < hits; ++h)
-        cellRack.machineNote(drm::machineOfTrack(slot), sound->note, velocity, frame + static_cast<std::uint64_t>(std::llround(stepFrames * h / hits)));
+        cellRack.machineNote(drm::machineOfTrack(slot), sound->note, velocity, frame + static_cast<std::uint64_t>(std::llround(stepFrames * h / hits)),
+                             {static_cast<float>(data.pitch), data.decay, data.cutoff, data.reso});
     return level;
 }
 

@@ -212,13 +212,13 @@ void Board::trigger(uint16_t offset)
 	const uint8_t xst = uint8_t(m_triggers & 0xff);
 	for (int i = 0; i < 8; ++i)
 		if ((m_xst & (1 << i)) && !(xst & (1 << i)))
-			m_counters[size_t(i)] = 0;
+			m_counters[size_t(i)] = 0, m_counterFrac[size_t(i)] = 0;
 	m_xst = xst;
 	// The cymbals' counters reset on the trigger's rising edge (through 100 pF into their reset).
 	for (int i = 0; i < 2; ++i) {
 		const int bit = 8 + i;
 		if (!(old & (1 << bit)) && (m_triggers & (1 << bit)))
-			m_cymCounter[size_t(i)] = 0;
+			m_cymCounter[size_t(i)] = 0, m_counterFrac[size_t(8 + i)] = 0;
 	}
 }
 
@@ -602,6 +602,15 @@ void Board::runSlots(int slots)
 // variation: 25 kHz each), HH on C (25 kHz), the toms on D (12.5 kHz).
 void Board::macStep(Slot &out)
 {
+	const auto counterSteps = [this](int k) {
+		const double rate = m_counterRate[size_t(k)];
+		if (rate == 1.0)
+			return 1;
+		const double to = m_counterFrac[size_t(k)] + rate;
+		const int whole = int(to);
+		m_counterFrac[size_t(k)] = to - whole;
+		return whole;
+	};
 	const uint8_t offset = m_macOut;
 	const uint16_t data = m_counters[offset & 7];
 
@@ -615,7 +624,7 @@ void Board::macStep(Slot &out)
 	const uint8_t xck = uint8_t((b << 7) | (b << 6) | (c << 5) | (d << 4) | (d << 3) | (xck2 << 2) | (b << 1) | b);
 	for (int i = 0; i < 8; ++i)
 		if ((m_xck & (1 << i)) && !(xck & (1 << i)) && m_counters[size_t(i)] < 0x1fff)
-			++m_counters[size_t(i)];
+			m_counters[size_t(i)] = uint16_t(std::min(0x1fff, m_counters[size_t(i)] + counterSteps(i)));
 	m_xck = xck;
 
 	// the next sample
@@ -637,7 +646,7 @@ void Board::macStep(Slot &out)
 		if (m_cymCounter[size_t(i)] >= 0x8000)
 			continue; // stopped: bit 15 holds the counter and no new data is latched
 		if (m_macC && !cNow)
-			++m_cymCounter[size_t(i)];
+			m_cymCounter[size_t(i)] = uint16_t(std::min(0x8000, m_cymCounter[size_t(i)] + counterSteps(8 + i)));
 		else if (!m_macC && cNow) {
 			const auto &rom = i == 0 ? m_crash : m_ride;
 			m_cymLatch[size_t(i)] = uint8_t(rom[m_cymCounter[size_t(i)] & 0x7fff] >> 2);

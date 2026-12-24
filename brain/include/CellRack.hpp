@@ -18,6 +18,7 @@
 #include "CellHost.hpp"
 
 namespace fx { struct Timing; }
+#include "../cells/runtime/Hit.hpp"
 #include "CellUi.hpp"
 #include "ChannelMixer.hpp"
 
@@ -65,7 +66,8 @@ public:
     static constexpr int machineType(int machine) { return 1000 + machine; }   ///< @brief Its type, past every insert's (fx::).
     static constexpr int cellCount = polyCount + drm::machines;   ///< The POLY page's synths, then the drum machines.
     /// @brief A hit of a drum machine, on stream frame @p frame (0: at once). Any thread.
-    void machineNote(int machine, int note, int velocity, std::uint64_t frame);
+    ///        @p shape: its step's own pitch, decay and filter.
+    void machineNote(int machine, int note, int velocity, std::uint64_t frame, const hit::Shape& shape = {});
     /// @brief Its cell's output @p channel, after its @ref polyEnd; null: none. Audio thread.
     const float* machineOut(int machine, int channel) const;
     /// @brief The slot number of a POLY page's synth, for the mod routes: after the inserts and the drone.
@@ -271,6 +273,7 @@ private:
     struct TimedNote {
         std::uint64_t frame;
         std::uint8_t note, velocity;
+        hit::Shape shape;
     };
     struct Timed {
         std::mutex writers;

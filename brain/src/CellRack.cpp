@@ -132,14 +132,14 @@ void CellRack::polyMod(int index, int param, float depth, const float* source, u
     p.mask |= std::uint64_t{1} << param;
 }
 
-void CellRack::machineNote(int machine, int note, int velocity, std::uint64_t frame)
+void CellRack::machineNote(int machine, int note, int velocity, std::uint64_t frame, const hit::Shape& shape)
 {
     if (machine < 0 || machine >= drm::machines) return;
     Timed& t = timed[static_cast<std::size_t>(machine)];
     const std::lock_guard<std::mutex> lock(t.writers);
     const unsigned head = t.head.load(std::memory_order_relaxed);
     if (head - t.tail.load(std::memory_order_acquire) >= t.ring.size()) return;
-    t.ring[head % t.ring.size()] = {frame, static_cast<std::uint8_t>(std::clamp(note, 0, 127)), static_cast<std::uint8_t>(std::clamp(velocity, 1, 127))};
+    t.ring[head % t.ring.size()] = {frame, static_cast<std::uint8_t>(std::clamp(note, 0, 127)), static_cast<std::uint8_t>(std::clamp(velocity, 1, 127)), shape};
     t.head.store(head + 1, std::memory_order_release);
 }
 
@@ -158,7 +158,9 @@ void CellRack::sendTimed(int machine, CellHost* host, std::uint64_t from, unsign
     std::size_t done = 0;
     for (; done < t.count && t.waiting[done].frame < from + frames; ++done) {   // with no cell to take them they are let go
         const TimedNote& n = t.waiting[done];
-        if (host) host->sendMidi(0, {n.frame <= from ? 0u : static_cast<std::uint32_t>(n.frame - from), {0x90, n.note, n.velocity, 0}});
+        if (!host) continue;
+        const std::uint32_t at = n.frame <= from ? 0u : static_cast<std::uint32_t>(n.frame - from);
+        hit::write(n.shape, n.note, n.velocity, [&](std::uint8_t a, std::uint8_t b, std::uint8_t c) { host->sendMidi(0, {at, {a, b, c, 0}}); });
     }
     std::copy(t.waiting.begin() + static_cast<std::ptrdiff_t>(done), t.waiting.begin() + static_cast<std::ptrdiff_t>(t.count), t.waiting.begin());
     t.count -= done;

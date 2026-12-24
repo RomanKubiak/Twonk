@@ -25,6 +25,7 @@ int failures = 0;
 
 struct Hit {
     int frame, note, velocity;
+    hit::Shape shape{};
 };
 
 /// @brief The cell alone, in blocks of @p block.
@@ -56,7 +57,9 @@ struct Rig {
             events.clear();
             for (const Hit& h : hits)
                 if (h.frame >= at && h.frame < at + static_cast<int>(io.frames))
-                    events.push_back({static_cast<std::uint32_t>(h.frame - at), {0x90, static_cast<std::uint8_t>(h.note), static_cast<std::uint8_t>(h.velocity), 0}});
+                    hit::write(h.shape, h.note, h.velocity, [&](std::uint8_t a, std::uint8_t b, std::uint8_t c) {
+                        events.push_back({static_cast<std::uint32_t>(h.frame - at), {a, b, c, 0}});
+                    });
             io.midi = events.data();
             io.midiCount = static_cast<unsigned int>(events.size());
             for (std::size_t c = 0; c < out.size(); ++c) io.out[c] = out[c].data() + at;
@@ -158,6 +161,58 @@ void together()
         for (const float v : x) CHECK(std::isfinite(v));
 }
 
+/// @brief A step's own pitch, decay and filter: on its hit's voice, for that hit.
+void shaped()
+{
+    const auto one = [](const Sound& s, const hit::Shape& shape, bool after = false) {
+        Rig rig;
+        rig.play({{0, s.note, 100, shape}}, 3 * 48000, 250);
+        if (after) rig.play({{0, s.note, 100}}, 3 * 48000, 250);
+        return rig.out[static_cast<std::size_t>(s.channel)];
+    };
+    const auto power = [](const std::vector<float>& x, int from, int to) {
+        double e = 0.0;
+        for (int i = from; i < to; ++i) e += static_cast<double>(x[static_cast<std::size_t>(i)]) * x[static_cast<std::size_t>(i)];
+        return e;
+    };
+    // where 95 % of the energy has gone by, and how fast it moves against how loud it is (its brightness)
+    const auto length = [&](const std::vector<float>& x) {
+        const double all = power(x, 0, static_cast<int>(x.size()));
+        double e = 0.0;
+        std::size_t i = 0;
+        for (; i < x.size() && e < 0.95 * all; ++i) e += static_cast<double>(x[i]) * x[i];
+        return static_cast<double>(i);
+    };
+    const auto bright = [&](const std::vector<float>& x) {
+        double d = 0.0;
+        for (std::size_t i = 1; i < x.size(); ++i) d += static_cast<double>(x[i] - x[i - 1]) * (x[i] - x[i - 1]);
+        return std::sqrt(d / power(x, 0, static_cast<int>(x.size())));
+    };
+    for (const Sound& s : sounds) {
+        const std::vector<float> plain = one(s, {}), up = one(s, {12.0f, 0, 0, 0}), down = one(s, {-12.0f, 0, 0, 0}), tight = one(s, {0, -0.7f, 0, 0}),
+                                 more = one(s, {0, 1.0f, 0, 0}), dull = one(s, {0, 0, -0.6f, 0.3f}), thin = one(s, {0, 0, 0.9f, 0});
+        std::printf("tr707: %-11s length %5.0f ms, up %5.0f, down %5.0f, tight %5.0f, more %5.0f; brightness %.3f, up %.3f, down %.3f, dull %.3f, thin %.3f\n", s.name,
+                    length(plain) / 48, length(up) / 48, length(down) / 48, length(tight) / 48, length(more) / 48, bright(plain), bright(up), bright(down),
+                    bright(dull), bright(thin));
+        // an octave is half or twice the sample's length, where its envelope does not end it (the closed hat, the cymbals)
+        if (s.note != 42 && s.channel < 8) CHECK(length(up) < length(plain) * 0.75 && length(down) > length(plain) * 1.3);
+        CHECK(bright(down) < bright(plain) * 0.92);
+        CHECK(length(tight) < length(plain) * 0.85 && length(more) > length(plain));
+        CHECK(bright(dull) < bright(plain) && bright(thin) > bright(plain));
+        for (const auto* x : {&up, &down, &tight, &more, &dull, &thin})
+            for (const float v : *x) CHECK(std::isfinite(v) && std::fabs(v) < 4.0f);
+        // the next hit is the machine's own again
+        Rig twice;
+        twice.play({{0, s.note, 100}}, 3 * 48000, 250);
+        twice.play({{0, s.note, 100}}, 3 * 48000, 250);
+        const std::vector<float> after = one(s, {7.0f, -0.5f, -0.4f, 0.5f}, true), &own = twice.out[static_cast<std::size_t>(s.channel)];
+        // (not to the bit: the board goes round its voices, and where it is by then differs)
+        const int end = static_cast<int>(own.size());
+        CHECK(std::fabs(power(after, 0, end) / power(own, 0, end) - 1.0) < 0.05);
+        CHECK(std::fabs(length(after) / length(own) - 1.0) < 0.05 && std::fabs(bright(after) / bright(own) - 1.0) < 0.05);
+    }
+}
+
 void hosted()
 {
     CellHost host("tr707", "./tr707_test", 0);
@@ -201,6 +256,7 @@ int main()
 {
     alone();
     together();
+    shaped();
     hosted();
     std::printf(failures ? "tr707: %d FAILED\n" : "tr707: ok\n", failures);
     return failures ? 1 : 0;

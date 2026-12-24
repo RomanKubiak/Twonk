@@ -97,6 +97,9 @@ public:
 	// The MB63H114's clock against its nominal 1.6 MHz (a unit's resonator, 0.995-1.005 within
 	// its tolerance): the drums' pitch and length.
 	void setMacClockRatio(double ratio);
+	// Twonk's: the clock of one address counter (the eight voices', then crash and ride) against the
+	// rest, from its next step on: a step's own pitch. 1 is the unit's, to the bit.
+	void setCounterRate(int counter, double rate) { m_counterRate[size_t(counter)] = rate; }
 
 	std::array<uint8_t, kRamSize> &ram() { return m_ram; }
 	const std::array<uint8_t, kRamSize> &ram() const { return m_ram; }
@@ -232,6 +235,7 @@ private:
 	std::array<uint16_t, 2> m_cymCounter{0x8000, 0x8000};
 	std::array<uint8_t, 2> m_cymLatch{};
 	bool m_macC = false;
+	std::array<double, 10> m_counterRate{1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, m_counterFrac{};
 
 	// tempo oscillator (C10, R318, TM-1, VR301, IC3b, Q3) and its divide-by-two (IC4a)
 	double m_tempoPos = 0.5, m_accentPos = 0.5;

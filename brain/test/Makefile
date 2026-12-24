@@ -147,7 +147,7 @@ bbd_test: ../cells/bbd/main.cpp ../cells/bbd/BucketBrigade.cpp ../cells/bbd/Buck
 test_spring_cell: test_spring_cell.cpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp spring_test bbd_test
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -I../cells/spring -I../cells/bbd -o $@ test_spring_cell.cpp ../cells/spring/Spring.cpp ../cells/bbd/BucketBrigade.cpp ../src/CellHost.cpp -lpthread
 
-CELL_DEPS = ../cells/runtime/Cell.cpp ../cells/runtime/Cell.hpp ../cells/runtime/Sections.S ../include/cell/Abi.hpp
+CELL_DEPS = ../cells/runtime/Cell.cpp ../cells/runtime/Cell.hpp ../cells/runtime/Hit.hpp ../cells/runtime/Sections.S ../include/cell/Abi.hpp
 # the drop-tune shifter, on the bench and as its cell
 drop_test: ../cells/drop/main.cpp ../cells/drop/DropShifter.cpp ../cells/drop/DropShifter.hpp $(CELL_DEPS) sections_rack_drop.o
 	$(PROGRAM) $(CXXFLAGS) -I../include -I../cells/runtime -I../cells/drop -o $@ ../cells/drop/main.cpp ../cells/drop/DropShifter.cpp ../cells/runtime/Cell.cpp sections_rack_drop.o -lpthread

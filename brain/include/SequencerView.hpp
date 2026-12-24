@@ -133,7 +133,7 @@ private:
     /// @brief Whether @p index is one of this screen's tracks.
     bool ownsTrack(int index) const
     {
-        return index >= 0 && index < Sequencer::poolSize && (allKinds || Sequencer::kindOf(index) == kind) &&
+        return index >= 0 && index < Sequencer::trackTotal && (allKinds || Sequencer::kindOf(index) == kind) &&
                sequencer.isActive(index);
     }
     /// @brief The "add which kind of track?" choice over the view, for @ref addAsk.

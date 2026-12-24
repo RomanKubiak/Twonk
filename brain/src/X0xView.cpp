@@ -296,9 +296,10 @@ void X0xView::script(const std::string& steps)
             continue;
         if (step == "empty")
             addEmptyTab();
-        else if (step == "+")
+        else if (step[0] == '+') {   // "+", or "+KORG" at a category
             addTabAsk = true;
-        else if (step == "save") {
+            addTabCategory = step.substr(1);
+        } else if (step == "save") {
             saveAsk = true;
             saveName = tabs.current >= 0 ? lower(tabs.tabs[static_cast<std::size_t>(tabs.current)].name) : "";
         } else if (step == "remove")
@@ -312,6 +313,8 @@ void X0xView::script(const std::string& steps)
             tabs.current = std::min(std::atoi(step.c_str()), static_cast<int>(tabs.tabs.size())) - 1;
         else if (drm::ofTab(step) >= 0)
             addMachineTab(drm::ofTab(step));
+        else if (step == "edit" && !listedTracks().empty())   // the first track's own page
+            setExpanded(listedTracks().front(), true, false);
         else if (step == "panel")
             panelShown = !panelShown;
         else if (packs.findMachine(step) >= 0)
@@ -435,7 +438,7 @@ void X0xView::drawAddTab(ImVec2 pos, ImVec2 size)
     ImGui::BeginChild("addtab", size, ImGuiChildFlags_None,
                       ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoBackground);
     const float pad = Theme::px(14.0f);
-    const ImVec2 panel(std::min(size.x - 2.0f * pad, Theme::px(980.0f)), std::min(size.y - 2.0f * pad, Theme::px(600.0f)));
+    const ImVec2 panel(std::min(size.x - 2.0f * pad, Theme::px(980.0f)), std::min(size.y - 2.0f * pad, Theme::px(780.0f)));
     bool outside = false;
     const ImVec2 p0 = overlayPanel("addtaboutside", pos, size, panel, outside);
     if (outside)
@@ -444,77 +447,98 @@ void X0xView::drawAddTab(ImVec2 pos, ImVec2 size)
     widgets::textCentered(ImVec2(p0.x, p0.y + pad), ImVec2(p1.x, p0.y + pad + Theme::px(24.0f)), "ADD A DRUM TAB", Theme::px(18.0f),
                           Theme::ink(Theme::textAlpha));
     const int free = freeSamplers();
-    const std::string hint = std::to_string(free) + " SAMPLER TRACKS FREE  -  A KIT PUTS EACH OF ITS SOUNDS ON A TRACK OF ITS OWN";
+    const std::string hint = std::to_string(free) + " SAMPLER TRACKS FREE  -  A KIT PUTS ITS SOUNDS ON TRACKS OF THEIR OWN";
     widgets::textCentered(ImVec2(p0.x, p0.y + pad + Theme::px(26.0f)), ImVec2(p1.x, p0.y + pad + Theme::px(44.0f)), hint.c_str(),
                           Theme::px(11.0f), Theme::ink(Theme::labelAlpha));
 
-    // EMPTY, then every pack: three to a row, scrolled by dragging when they do not fit
+    // the categories down the left; EMPTY, the machines that are cells and the first category's packs, or
+    // the packs of another, three to a row. Both scrolled by dragging when they do not fit.
     const float buttonH = Theme::px(56.0f);
     const float bottomH = Theme::px(48.0f);
-    const ImVec2 listPos(p0.x + pad, p0.y + pad + Theme::px(54.0f));
-    const ImVec2 listSize(panel.x - 2.0f * pad, p1.y - pad - bottomH - pad - listPos.y);
-    ImGui::SetCursorScreenPos(listPos);
+    const float gap = Theme::px(8.0f);
+    const float headH = Theme::px(22.0f);
+    const float sideW = Theme::px(196.0f);
+    const float top = p0.y + pad + Theme::px(54.0f);
+    const float listH = p1.y - pad - bottomH - pad - top;
+    const auto dragged = [] {
+        if (ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) && ImGui::IsMouseDragging(ImGuiMouseButton_Left, Theme::px(14.0f)))
+            ImGui::SetScrollY(ImGui::GetScrollY() - ImGui::GetIO().MouseDelta.y);
+    };
+    const std::vector<std::string> categories = packs.categories();
+    if (std::find(categories.begin(), categories.end(), addTabCategory) == categories.end())
+        addTabCategory = categories.empty() ? std::string() : categories.front();
+    const bool first = categories.empty() || addTabCategory == categories.front();
+    ImGui::SetCursorScreenPos(ImVec2(p0.x + pad, top));
+    ImGui::BeginChild("addtabcategories", ImVec2(sideW, listH), ImGuiChildFlags_None, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoBackground);
+    for (std::size_t c = 0; c < categories.size(); ++c) {
+        ImGui::PushID(static_cast<int>(c));
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0.0f, gap));
+        const std::string name = categories[c];
+        if (widgets::button("category", name.c_str(), ImVec2(sideW, Theme::px(44.0f)), name == addTabCategory)) {
+            addTabCategory = name;
+            addTabToTop = true;
+        }
+        ImGui::PopStyleVar();
+        ImGui::PopID();
+    }
+    dragged();
+    ImGui::EndChild();
+
+    const ImVec2 listSize(panel.x - 3.0f * pad - sideW, listH);
+    ImGui::SetCursorScreenPos(ImVec2(p0.x + 2.0f * pad + sideW, top));
     ImGui::BeginChild("addtablist", listSize, ImGuiChildFlags_None, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoBackground);
+    if (addTabToTop) ImGui::SetScrollY(0.0f);
+    addTabToTop = false;
     const int columns = 3;
-    const float buttonW = (listSize.x - static_cast<float>(columns - 1) * pad) / static_cast<float>(columns);
+    const float buttonW = (listSize.x - static_cast<float>(columns - 1) * gap) / static_cast<float>(columns);
     const ImVec2 origin = ImGui::GetCursorScreenPos();
-    // under a heading for each category
     float y = origin.y;
     int column = 0;
-    const auto place = [&](int e) {
+    const auto place = [&](int id, const char* label, bool lit, bool off) {   // the next button
         if (column == columns) {
             column = 0;
-            y += buttonH + pad;
+            y += buttonH + gap;
         }
-        const ImVec2 at(origin.x + static_cast<float>(column++) * (buttonW + pad), y);
-        ImGui::SetCursorScreenPos(at);
-        ImGui::PushID(e);
-        if (e == 0) {
-            if (widgets::button("empty", "EMPTY  (CUSTOM)", ImVec2(buttonW, buttonH))) {
-                addTabAsk = false;
-                addEmptyTab();
-            }
-        } else {
-            const Machine& m = packs.machines()[static_cast<std::size_t>(e - 1)];
-            const std::string label = m.displayName + "  -  " + std::to_string(m.sounds.size());
-            if (widgets::button("kit", label.c_str(), ImVec2(buttonW, buttonH), false, free == 0)) {
-                addTabAsk = false;
-                addKitTab(e - 1);
-            }
-        }
+        ImGui::SetCursorScreenPos(ImVec2(origin.x + static_cast<float>(column++) * (buttonW + gap), y));
+        ImGui::PushID(id);
+        const bool tapped = widgets::button("kit", label, ImVec2(buttonW, buttonH), lit, off);
         ImGui::PopID();
+        return tapped;
     };
-    place(0);
-    if (drm::machines > 0) {   // the machines that are cells, once each
-        y += buttonH + pad;
-        const float headH = Theme::px(22.0f);
-        widgets::textLeft(ImVec2(origin.x, y), ImVec2(origin.x + listSize.x, y + headH), "DRUM MACHINES  -  THE UNIT ITSELF, ITS OUTPUTS ON THE MIXER", Theme::px(13.0f), Theme::ink(Theme::textAlpha));
+    const auto heading = [&](const char* text) {
+        if (column > 0) y += buttonH + gap;
+        column = 0;
+        widgets::textLeft(ImVec2(origin.x, y), ImVec2(origin.x + listSize.x, y + headH), text, Theme::px(13.0f), Theme::ink(Theme::textAlpha));
         y += headH + Theme::px(4.0f);
-        for (int m = 0; m < drm::machines; ++m) {
+    };
+    if (first) {
+        if (place(0, "EMPTY  (CUSTOM)", false, false)) {
+            addTabAsk = false;
+            addEmptyTab();
+        }
+        if (drm::machines > 0) heading("THE UNIT ITSELF, ITS OUTPUTS ON THE MIXER");
+        for (int m = 0; m < drm::machines && addTabAsk; ++m) {   // the machines that are cells, once each
             const bool there = std::any_of(tabs.tabs.begin(), tabs.tabs.end(), [&](const DrumTab& t) { return drm::ofTab(t.machine) == m; });
-            ImGui::SetCursorScreenPos(ImVec2(origin.x + static_cast<float>(m) * (buttonW + pad), y));
-            ImGui::PushID(1000 + m);
             const std::string label = std::string(drm::list[m].name) + (there ? "  -  HERE" : "  -  " + std::to_string(drm::list[m].soundCount));
-            if (widgets::button("machine", label.c_str(), ImVec2(buttonW, buttonH), false, there)) {
+            if (place(-1 - m, label.c_str(), false, there)) {
                 addTabAsk = false;
                 addMachineTab(m);
             }
-            ImGui::PopID();
         }
     }
-    for (const std::string& category : packs.categories()) {
-        y += buttonH + pad;
-        const float headH = Theme::px(22.0f);
-        widgets::textLeft(ImVec2(origin.x, y), ImVec2(origin.x + listSize.x, y + headH), category.c_str(), Theme::px(13.0f), Theme::ink(Theme::textAlpha));
-        y += headH + Theme::px(4.0f);
-        column = 0;
-        for (std::size_t i = 0; i < packs.machines().size() && addTabAsk; ++i)   // one tapped ends it
-            if (packs.machines()[i].category == category) place(static_cast<int>(i) + 1);
+    if (!categories.empty()) heading(addTabCategory.c_str());
+    for (std::size_t i = 0; i < packs.machines().size() && addTabAsk; ++i) {   // one tapped ends it
+        const Machine& m = packs.machines()[i];
+        if (m.category != addTabCategory) continue;
+        const std::string label = m.displayName + "  -  " + std::to_string(m.sounds.size());
+        if (place(static_cast<int>(i) + 1, label.c_str(), false, free == 0)) {
+            addTabAsk = false;
+            addKitTab(static_cast<int>(i));
+        }
     }
-    ImGui::SetCursorScreenPos(ImVec2(origin.x, y + buttonH + pad));
+    ImGui::SetCursorScreenPos(ImVec2(origin.x, y + buttonH + gap));
     ImGui::Dummy(ImVec2(1.0f, 1.0f));
-    if (ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) && ImGui::IsMouseDragging(ImGuiMouseButton_Left, Theme::px(14.0f)))
-        ImGui::SetScrollY(ImGui::GetScrollY() - ImGui::GetIO().MouseDelta.y);
+    dragged();
     ImGui::EndChild();
 
     ImGui::SetCursorScreenPos(ImVec2(p1.x - pad - Theme::px(160.0f), p1.y - pad - bottomH));

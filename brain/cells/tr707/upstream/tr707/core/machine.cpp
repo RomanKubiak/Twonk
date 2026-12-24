@@ -95,6 +95,11 @@ NoteMap noteMap(uint8_t note)
 constexpr int kPulseSlots = int(1.3e-3 * kSlotRate); // the firmware's trigger pulse, about 1.3 ms
 } // namespace
 
+int Machine::triggerOf(uint8_t note)
+{
+	return noteMap(note).trigger;
+}
+
 void Machine::voiceNote(uint8_t note, uint8_t velocity)
 {
 	const NoteMap m = noteMap(note);

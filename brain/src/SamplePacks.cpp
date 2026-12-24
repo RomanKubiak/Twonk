@@ -133,6 +133,8 @@ void loadStyle(Machine& machine)
                 sound.shortName = it->second;
             if (const auto it = attributes.find("group"); it != attributes.end())
                 sound.group = it->second;
+            if (const auto it = attributes.find("tab"); it != attributes.end())
+                sound.tab = it->second == "1";
             applyPalette(attributes, sound.palette);
         }
     }
@@ -478,7 +480,10 @@ std::vector<std::string> SamplePacks::categories() const
     // the ones the packs are known to have, then any other as it comes
     std::vector<std::string> out;
     const auto has = [&](const std::string& c) { return std::any_of(machineList.begin(), machineList.end(), [&](const Machine& m) { return m.category == c; }); };
-    for (const char* c : {"DRUM MACHINES", "DRUM KITS", "MY PACKS", "KICKS", "SNARES", "CLAPS + RIMS", "HATS", "CYMBALS + TOMS", "LATIN + PERCUSSION", "FX + VOICES"})
+    for (const char* c : {"DRUM MACHINES", "DRUM KITS", "MY PACKS",
+                          "ROLAND", "BOSS", "KORG", "YAMAHA", "ALESIS", "LINN + OBERHEIM", "E-MU + SEQUENTIAL", "AKAI", "SIMMONS", "KAWAI + CASIO",
+                          "ANALOG + DIGITAL", "ORGAN RHYTHMS", "MORE MACHINES",   // samples/tools/import_vintage.py
+                          "KICKS", "SNARES", "CLAPS + RIMS", "HATS", "CYMBALS + TOMS", "LATIN + PERCUSSION", "FX + VOICES"})
         if (has(c)) out.push_back(c);
     for (const Machine& m : machineList)
         if (std::find(out.begin(), out.end(), m.category) == out.end()) out.push_back(m.category);
@@ -491,6 +496,9 @@ std::vector<int> SamplePacks::tabSounds(int machine) const
     const int count = soundCount(machine);
     if (count == 0) return out;
     const Machine& m = machineList[static_cast<std::size_t>(clampMachine(machine))];
+    for (int s = 0; s < count; ++s)
+        if (m.sounds[static_cast<std::size_t>(s)].tab) out.push_back(s);
+    if (!out.empty()) return out;
     const int most = m.library ? std::min(count, 8) : count;
     std::set<std::string> groups;
     if (m.library)

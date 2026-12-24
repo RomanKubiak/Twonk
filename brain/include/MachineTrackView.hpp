@@ -6,8 +6,9 @@
 
 /// @brief The drum machines' part of the x0x screen: a track is one sound of a machine that is a cell.
 ///
-/// The step's level is how hard it hits and STUTTER repeats it; a machine has no pitch, cutoff or
-/// decay of its own per hit, so those do nothing. The sound itself is set on the machine's panel.
+/// A step has all the settings of the other tracks': its level is how hard it hits, STUTTER repeats it,
+/// and PITCH, DECAY, CUT and RESO go to the machine's cell with the hit (cells/runtime/Hit.hpp), for that
+/// one hit's voice. The sound itself is set on the machine's panel.
 class MachineTrackView : public SequencerView {
 public:
     MachineTrackView(Sequencer& sequencer, Parameters& params);

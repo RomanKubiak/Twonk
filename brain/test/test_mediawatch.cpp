@@ -121,6 +121,16 @@ int main()
         pack("user", "fl-kicks", "name=\"K\" category=\"KICKS\" library=\"1\"", 20);
         pack("user", "my-kit", "name=\"M\"", 12);
         pack("user", "odd", "name=\"O\" category=\"ODD\"", 1);
+        {   // a kit that marks what a tab starts with
+            pack("packs", "big", "name=\"BIG\"", 0);
+            std::ofstream sfz(root / "packs/big/big.sfz"), side(root / "packs/big/big.sounds");
+            sfz << "// <twonk name=\"BIG\">\n";
+            for (int n = 0; n < 40; ++n) {
+                sfz << "//   <sound note=\"" << 36 + n << "\"" << (n % 10 == 3 ? " tab=\"1\"" : "") << "/>\n";
+                side << 36 + n << "\tsound " << n << "\t1\n";
+            }
+            sfz << "// </twonk>\n";
+        }
         SamplePacks p;
         p.load((root / "packs").string(), (root / "user").string());
         ck("the categories come in their order, an unknown one last",
@@ -129,6 +139,7 @@ int main()
         ck("a sound has its group", p.machines()[static_cast<std::size_t>(kicks)].sounds[16].group == "B");
         ck("a library lays out eight, from each of its groups", p.tabSounds(kicks) == std::vector<int>{0, 1, 2, 3, 4, 5, 15, 18});
         ck("a kit lays out whole", p.tabSounds(p.findMachine("tr808")).size() == 16 && p.tabSounds(p.findMachine("my-kit")).size() == 12);
+        ck("a kit that marks some lays out those", p.tabSounds(p.findMachine("big")) == std::vector<int>{3, 13, 23, 33});
         std::filesystem::remove_all(root);
     }
     std::printf("\n%s\n", fails ? "FAILED" : "all passed");

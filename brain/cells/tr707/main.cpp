@@ -7,6 +7,9 @@
 /// unit's own note map, on its very sample. The board has one accent voltage for whatever is triggered
 /// together, so notes of different velocities on the same instant go one after another, the loudest first,
 /// a trigger pulse (1.4 ms) apart - as they would one by one out of the unit's processor.
+///
+/// A step's own settings (Hit.hpp) count for its hit: PITCH is the clock of that voice's address counter,
+/// DECAY and the filter go over its output. The unit has neither; without them it plays as it always did.
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -15,6 +18,7 @@
 
 #include "Cell.hpp"
 #include "Describe.hpp"
+#include "Hit.hpp"
 #include "tr707/core/machine.h"
 
 extern "C" const unsigned char tr707_voices[], tr707_crash[], tr707_ride[], tr707_end[];
@@ -60,7 +64,7 @@ public:
         unsigned int next = 0;
         for (int at = 0; at < n;) {
             for (; next < io.midiCount && static_cast<int>(io.midi[next].frame) <= at; ++next) take(io.midi[next]);
-            if (hold == 0) fire();
+            if (hold == 0) fire(io, at);
             int to = n;
             if (next < io.midiCount) to = std::min(to, static_cast<int>(io.midi[next].frame));
             if (hold > 0) to = std::min(to, at + hold);
@@ -74,6 +78,9 @@ public:
         const float step = (wanted - gain) / static_cast<float>(std::max(n, 1));
         for (int c = 0; c < channels; ++c) {
             float g = gain, peak = 0.0f;
+            if (hit::Voice& v = shapes[static_cast<std::size_t>(c)]; v.active())
+                for (int i = shapedTo[static_cast<std::size_t>(c)]; i < n; ++i) io.out[c][i] = v.process(io.out[c][i]);
+            shapedTo[static_cast<std::size_t>(c)] = 0;
             for (int i = 0; i < n; ++i) {
                 g += step;
                 io.out[c][i] *= g;
@@ -98,13 +105,15 @@ public:
 private:
     struct Note {
         std::uint8_t note, velocity;
+        hit::Shape shape;
     };
     void take(const cell::MidiEvent& e)
     {
-        if ((e.bytes[0] & 0xF0) == 0x90 && e.bytes[2] > 0 && waiting < notes.size()) notes[waiting++] = {e.bytes[1], e.bytes[2]};
+        hit::Shape shape;
+        if (reader.take(e, shape) && waiting < notes.size()) notes[waiting++] = {e.bytes[1], e.bytes[2], shape};
     }
     /// @brief The loudest of what waits, and all that is as loud: one pulse.
-    void fire()
+    void fire(const cell::Io& io, int at)
     {
         if (waiting == 0) return;
         int accent = 0;
@@ -116,13 +125,33 @@ private:
                 notes[kept++] = k;
                 continue;
             }
+            if (const int voice = tr707::Machine::triggerOf(k.note); voice >= 0) {
+                unit.board().setCounterRate(voice, k.shape.pitch == 0.0f ? 1.0 : std::exp2(static_cast<double>(k.shape.pitch) / 12.0));
+                begin(channelOf[static_cast<std::size_t>(voice)], k.shape, io, at);
+            }
             for (const std::uint8_t b : {std::uint8_t{0x90}, k.note, k.velocity}) unit.midiIn(b);
         }
         waiting = kept;
         hold = static_cast<int>(std::ceil(pulseSeconds * rate));
     }
 
+    /// @brief Channel @p c's new hit at frame @p at: what sounded before it is shaped up to there first.
+    void begin(int c, const hit::Shape& shape, const cell::Io& io, int at)
+    {
+        hit::Voice& v = shapes[static_cast<std::size_t>(c)];
+        int& from = shapedTo[static_cast<std::size_t>(c)];
+        if (v.active())
+            for (int i = from; i < at; ++i) io.out[c][i] = v.process(io.out[c][i]);
+        from = at;
+        v.start(shape, static_cast<float>(rate));
+    }
+
+    /// @brief The channel of each trigger line: they are wired in another order than the faders.
+    static constexpr std::array<int, channels> channelOf{0, 1, 2, 3, 4, 7, 5, 6, 8, 9};
     tr707::Machine unit;
+    hit::Reader reader;
+    std::array<hit::Voice, channels> shapes{};
+    std::array<int, channels> shapedTo{};   ///< Up to where this block's output is shaped.
     double rate = 48000.0;
     std::array<float, channels> level{}, meters{};
     std::array<Note, 32> notes{};
