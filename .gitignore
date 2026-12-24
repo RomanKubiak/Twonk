@@ -35,3 +35,6 @@ brain/samples/mini-pops-7.zip
 /food/roms/yamaha_ry30_*.bin
 # Korg's factory sounds of the M1 (rom/README.md of its cell)
 /food/M1preld.syx
+
+# Amlogic firmware of the C2's video encoder, no licence to pass on: fetched by eyes/c2/encoder/fetch-firmware.py
+/eyes/c2/encoder/*.bin
