@@ -56,6 +56,7 @@ struct Tube {
     double current = 1e-3;                       ///< the most a stage of it is made to pass (amps)
     double supply = 150.0;                       ///< the supply it is given where the circuit is made for it
     double screen = 75.0;                        ///< ... and its screen's
+    double emission = 30e-3;                     ///< the most its cathode can give, hot (amps)
     double heaterVolts = 6.3, heaterAmps = 0.3;
     double sections = 1.0;                       ///< in one bulb
     bool direct = false;                         ///< its heater is its cathode
@@ -92,6 +93,15 @@ struct Tube {
                 if (tied) return {k, kg, ks + kp, k, kg, ks + kp};
                 return {k, kg, kp, i[2], d[6], d[8]};
             }
+        }, model);
+    }
+    /// @brief What the grid itself takes when it is over the cathode.
+    double grid(double vg) const
+    {
+        return std::visit([&](const auto& t) {
+            double i = 0.0, d = 0.0;
+            if constexpr (requires { t.gc; }) ms::gridOf(vg, t.gc, i, d);
+            return i;
         }, model);
     }
     /// @brief The grid's voltage at which the cathode passes @p amps.
@@ -177,6 +187,7 @@ inline Tube parse(const std::string& text)
     t.current = get("current", 1e-3, 1e-7, 1.0);
     t.supply = get("supply", std::min(150.0, 0.75 * t.maxVolts), 5.0, 400.0);
     t.screen = get("screen", 0.5 * t.supply, 1.0, 400.0);
+    t.emission = get("emission", 30.0 * t.current, 1e-7, 100.0);
     t.heaterVolts = get("heater.volts", 6.3, 0.0, 130.0);
     t.heaterAmps = get("heater.amps", 0.3, 0.0, 20.0);
     t.sections = get("sections", 1.0, 1.0, 4.0);

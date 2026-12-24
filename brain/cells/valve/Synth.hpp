@@ -154,6 +154,54 @@ private:
     int at = 0;
 };
 
+/// @brief The mains part: a supply that follows what moves it, gives way under the load and hums, and the cathodes'
+///        warmth, which takes its time.
+class Power {
+public:
+    static constexpr double usual = 150.0, least = 20.0, most = 250.0;   ///< volts
+    void prepare(double dt_) { dt = dt_, follow = 1.0 - std::exp(-2.0 * ms::pi * 2000.0 * dt), down = 1.0 - std::exp(-dt / 0.015), up = 1.0 - std::exp(-dt / 0.18); }
+    /// @brief One sample: towards @p want volts, with @p load of all it could be asked for, 0..1.
+    double next(double want, double load, double sag, double hum)
+    {
+        if (sag > 0.0 || hum > 0.0) {
+            drawn += (load > drawn ? down : up) * (load - drawn);
+            phase += 100.0 * dt;   // a full wave of 50 Hz
+            if (phase >= 1.0) phase -= 1.0;
+            const double ripple = phase < 0.2 ? 1.0 - 5.0 * phase : 1.25 * (phase - 0.2);   // charged quickly, emptied slowly
+            want *= (1.0 - 0.8 * sag * drawn) * (1.0 - 0.35 * hum * (0.4 + 0.6 * drawn) * ripple);
+        }
+        want = std::clamp(want, least, most);
+        volts += follow * (want - volts);
+        if (std::fabs(want - volts) < 1e-3) volts = want;
+        return volts;
+    }
+    /// @brief @p seconds of the heaters at @p share of their volts: they glow by their watts, and lose them by the
+    ///        fourth power of their heat; tungsten resists more when hot.
+    void heat(double share, double seconds)
+    {
+        const double end = std::pow(share, 2.0 / 5.2);
+        if (cold) kelvin = {end, end}, cold = false;
+        const auto to = [&](double& x, double slow) {
+            for (double left = seconds; left > 0.0; left -= 0.05) x += std::min(left, 0.05) / slow * (share * share * std::pow(x, -1.2) - x * x * x * x);
+            if (std::fabs(x - end) < 1e-5) x = end;
+        };
+        to(kelvin[0], 20.0), to(kelvin[1], 1.5);
+        for (std::size_t i = 0; i < 2; ++i) {   // Richardson's law, an oxide cathode of 1.05 eV at 1050 K
+            const double e = kelvin[i] * kelvin[i] * std::exp(-11.6 * (1.0 / kelvin[i] - 1.0));
+            lost[i] = kelvin[i] >= 0.9999 ? 0.0 : std::sqrt(std::max(0.0, 1.0 / (e * e) - 1.0));
+        }
+    }
+    /// @brief One over the most amps a cathode gives, for one that gives @p emits when hot.
+    float starve(double emits, bool direct) const { return static_cast<float>(lost[direct ? 1 : 0] / emits); }
+    double volts = usual;
+    std::array<double, 2> kelvin{1.0, 1.0};   ///< of their usual heat: a cathode's, a filament's
+
+private:
+    double dt = 1e-5, follow = 1.0, down = 0.01, up = 0.001, drawn = 0.0, phase = 0.0;
+    std::array<double, 2> lost{};
+    bool cold = true;
+};
+
 class Synth {
 public:
     static constexpr int over = 2;
@@ -161,6 +209,7 @@ public:
     {
         rate = sampleRate;
         ladder.prepare(static_cast<double>(rate) * over);
+        power.prepare(1.0 / (static_cast<double>(rate) * over));
         slowly = 1.0f - std::exp(-2.0f * static_cast<float>(ms::pi) * 6.0f / (rate * over));
         blocker = 1.0f - std::exp(-2.0f * static_cast<float>(ms::pi) * 8.0f / rate);
         warm = false;
@@ -233,6 +282,8 @@ public:
         for (int i : {static_cast<int>(vFilterEnv), static_cast<int>(vFilterLfo1), static_cast<int>(vFilterLfo2), static_cast<int>(vFilterEnv2), static_cast<int>(vFilterNoise), static_cast<int>(vFilterOsc1), static_cast<int>(vFilterOsc2)})
             to[static_cast<std::size_t>(i)] = 7.0f * v[i] * std::fabs(v[i]);
         for (int i = vLevel1; i <= vLevelNoise; ++i) to[static_cast<std::size_t>(i)] = v[i] * v[i];
+        for (int i = vSupplyEnv1; i <= vSupplyOsc1; ++i) to[static_cast<std::size_t>(i)] = 200.0f * v[i] * std::fabs(v[i]);
+        to[vCurrent] = std::sqrt(std::max(v[vCurrent], 0.0f));
         if (!warm) now = to, warm = true;
         std::array<float, lateFirst> step;
         for (std::size_t i = 0; i < step.size(); ++i) step[i] = (to[i] - now[i]) / static_cast<float>(n);
@@ -247,11 +298,25 @@ public:
         const float noiseGain = std::sqrt((2.0f - dark) / dark) * 0.6f;
         const Pair &shaper = *b.shaper, &vca = *b.vca;
         const Pair* const ring = b.ring.get();
+        // whose power it is that is turned
+        const int powerTo = static_cast<int>(std::lround(v[vPowerTo]));
+        const bool toFilter = powerTo == 0 || powerTo == 1, toVca = powerTo == 0 || powerTo == 2, toOsc = powerTo == 0 || powerTo == 3;
+        power.heat(static_cast<double>(v[vHeater]), static_cast<double>(n) / static_cast<double>(rate));
+        const auto cold = [&](bool there, double emits, int s) { return there ? power.starve(emits, b.direct[static_cast<std::size_t>(s)]) : 0.0f; };
+        const float shaperCold = cold(toOsc, shaper.emits, sShaper), ringCold = ring ? cold(toOsc, ring->emits, sRing) : 0.0f, ringAmpCold = cold(toOsc, b.ringAmp.emits, sRingAmp), vcaCold = cold(toVca, vca.emits, sVca);
+        const float oscCold[2] = {cold(toOsc, b.osc[0].out.emits, sOsc1), cold(toOsc, b.osc[1].out.emits, sOsc2)};
+        Ladder::Feed feed;
+        feed.starve = cold(toFilter, b.filter->emits, sFilter), feed.backStarve = cold(toFilter, b.resonance->emits, sResonance);
+        Rail oscRail, vcaRail;
+        const double sag = static_cast<double>(v[vSag]), hum = static_cast<double>(v[vHum]);
+        const bool steady = v[vSupply] == static_cast<float>(Power::usual) && now[vSupply] == v[vSupply] && power.volts == Power::usual && sag <= 0.0 && hum <= 0.0
+                            && std::all_of(v + vSupplyEnv1, v + vSupplyOsc1 + 1, [](float x) { return x == 0.0f; })
+                            && std::all_of(now.begin() + vSupplyEnv1, now.begin() + vSupplyOsc1 + 1, [](float x) { return x == 0.0f; });
         const float shaperSwing = static_cast<float>(shaper.parts.swing), ringSwing = ring ? static_cast<float>(ring->parts.swing) : 1.0f, vcaSwing = static_cast<float>(vca.parts.swing);
         const float filterSwing = static_cast<float>(b.filter->parts.swing);
         // two pairs, their plates crossed over, the tail's current shared between them; the second a little the weaker
-        const auto pairs = [&](float x, float share) { return ring->at(x + ring->null, std::sqrt(0.5f + share)) - 0.98f * ring->at(x + ring->null, std::sqrt(0.5f - share)); };
-        const float ringGain = ring ? 0.8f / std::max(0.01f, std::fabs(pairs(0.7f * ringSwing, 0.5f))) : 1.0f;
+        const auto pairs = [&](float x, float share, float tail, const Rail& rail, float starve) { return ring->at(x + ring->null, tail * std::sqrt(0.5f + share), rail, starve) - 0.98f * ring->at(x + ring->null, tail * std::sqrt(0.5f - share), rail, starve); };
+        const float ringGain = ring ? 0.8f / std::max(0.01f, std::fabs(pairs(0.7f * ringSwing, 0.5f, 1.0f, Rail{}, 0.0f))) : 1.0f;
         const float sineIn = b.sineDrive * shaperSwing, sineLevel = 1.0f / std::max(0.05f, shaper.at(sineIn, 1.0f));
         const float vcaGain = 3.5f / static_cast<float>(std::max(1e-6, vca.gain * vca.parts.swing));
         mixer.set(b.mixer, 6.0, dt), output.set(b.output, 3.0, dt), ringOp.set(b.ringOp, 4.0, dt);
@@ -290,31 +355,44 @@ public:
             volume = std::min(volume, 1.0f);
             const double k = static_cast<double>(now[vReso]);
             const float drive = now[vDrive], vcaDrive = now[vVcaDrive];
+            // the supply: where it is wanted, and what is asked of it (the VCA and the filter as if both were as heavy)
+            const double wanted = static_cast<double>(now[vSupply] + now[vSupplyEnv1] * e1 + now[vSupplyEnv2] * e2 + now[vSupplyLfo1] * l[0] + now[vSupplyLfo2] * l[1] + now[vSupplyNoise] * noise);
+            const double shared = powerTo == 1 ? filterLoad : powerTo == 2 ? static_cast<double>(volume * volume) : 0.5 * (filterLoad + static_cast<double>(volume * volume));
+            const float oscTail = toOsc ? now[vCurrent] : 1.0f, vcaTail = volume * (toVca ? now[vCurrent] : 1.0f);
+            feed.backTail = toFilter ? now[vCurrent] : 1.0f;
 
             std::array<float, over> two;
             for (int s = 0; s < over; ++s) {
+                if (!steady) {
+                    const double volts = power.next(wanted + static_cast<double>(now[vSupplyOsc1] * wasOsc1), shared, sag, hum);
+                    const Rail rail = Rail::at(volts / Power::usual);
+                    if (toOsc) oscRail = rail;
+                    if (toFilter) feed.rail = rail;
+                    if (toVca) vcaRail = rail;
+                }
                 std::array<float, 2> wave;
                 for (int o = 0; o < 2; ++o) {
                     const std::size_t at = static_cast<std::size_t>(vWave1 + 5 * o);
                     const float saw = osc[o].next(b.osc[o], hz[static_cast<std::size_t>(o)], dt, now[vAge], random);
-                    float w = b.osc[o].gas ? saw : b.osc[o].out.at(0.9f * saw);
+                    float w = b.osc[o].gas ? saw : b.osc[o].out.at(0.9f * saw, oscRail, oscCold[o]);
                     if (now[at] > 1e-4f) {
-                        const float pulse = shaper.at((saw - 1.0f + 2.0f * now[at + 1]) * 14.0f * shaperSwing, 1.0f) * 0.9f;
+                        const float pulse = shaper.at((saw - 1.0f + 2.0f * now[at + 1]) * 14.0f * shaperSwing, oscTail, oscRail, shaperCold) * 0.9f;
                         w += now[at] * (pulse - w);
                     }
                     wave[static_cast<std::size_t>(o)] = w;
                 }
+                wasOsc1 = wave[0];
                 float mix = now[vLevel1] * wave[0] + now[vLevel2] * wave[1] + now[vLevelNoise] * noise;
                 if (now[vLevelSub] > 1e-6f) {
                     float sub = osc[0].sub(subOctaves);
-                    if (sine) sub = shaper.at(sub * sineIn, 1.0f) * sineLevel;
+                    if (sine) sub = shaper.at(sub * sineIn, oscTail, oscRail, shaperCold) * sineLevel;
                     mix += now[vLevelSub] * 1.2f * sub;
                 }
                 if (now[vLevelRing] > 1e-6f) {
                     const float hot = wave[0] * (0.2f + 1.8f * now[vRingDrive]);
-                    const float into = ironIn.next((b.cleanAmp ? ringOp.next(hot) : b.ringAmp.at(hot)) * 0.8f);
+                    const float into = ironIn.next((b.cleanAmp ? ringOp.next(hot) : b.ringAmp.at(hot, oscRail, ringAmpCold)) * 0.8f);
                     float product;
-                    if (ring) product = ringGain * pairs(into * ringSwing, 0.5f * now[vRingDepth] * std::clamp(wave[1], -1.0f, 1.0f));
+                    if (ring) product = ringGain * pairs(into * ringSwing, 0.5f * now[vRingDepth] * std::clamp(wave[1], -1.0f, 1.0f), oscTail, oscRail, ringCold);
                     else product = b.diodes->next(into, now[vRingDepth] * wave[1]);
                     mix += now[vLevelRing] * ironOut.next(product);
                 }
@@ -322,11 +400,13 @@ public:
                 mixLow += slowly * (mix - mixLow);   // the capacitor before the filter
                 mix -= mixLow;
                 const float octave = open + now[vFilterOsc1] * wave[0] + now[vFilterOsc2] * wave[1];
-                const Ladder::Out f = ladder.run(*b.filter, *b.resonance, static_cast<double>(mix * drive * filterSwing) * (1.0 + 0.3 * k), k, static_cast<double>(b.filter->current(octave)));
+                const double amps = static_cast<double>(b.filter->current(octave));
+                filterLoad += 0.02 * (amps / b.filter->parts.current - filterLoad);
+                const Ladder::Out f = ladder.run(*b.filter, *b.resonance, static_cast<double>(mix * drive * filterSwing) * (1.0 + 0.3 * k), k, amps, feed);
                 float y = static_cast<float>(steep ? f.four : f.two) / (filterSwing * (0.35f + 0.65f * drive));
                 outLow += slowly * (y - outLow);
                 y -= outLow;
-                two[static_cast<std::size_t>(s)] = output.next(vca.at(y * vcaDrive * vcaSwing + vca.null, volume) * vcaGain / (0.4f + 0.6f * vcaDrive));
+                two[static_cast<std::size_t>(s)] = output.next(vca.at(y * vcaDrive * vcaSwing + vca.null, vcaTail, vcaRail, vcaCold) * vcaGain / (0.4f + 0.6f * vcaDrive));
             }
             float y = halver.next(two[0], two[1]);
             low += blocker * (y - low);
@@ -334,6 +414,7 @@ public:
             out[i] = y;
             seen[0] = std::max(seen[0], e1), seen[1] = std::max(seen[1], e2);
             seen[4] = std::max(seen[4], volume);
+            lowest = std::min(lowest, static_cast<float>(power.volts));
             seen[2] = l[0], seen[3] = l[1];
         }
         now = to;
@@ -343,6 +424,8 @@ public:
         }
     }
     std::array<float, 5> seen{};
+    float lowest = 1000.0f;                      ///< the supply's volts since they were last looked at
+    Power power;
     std::array<float, 2> target{48.0f, 48.0f};   ///< the note each oscillator has
     int down() const { return count; }
 
@@ -387,6 +470,8 @@ private:
     Iron ironIn, ironOut;
     Halver halver;
     Random random;
+    double filterLoad = 0.0;   // the filter's current, of all it can take
+    float wasOsc1 = 0.0f;      // a sample ago: the supply that it moves feeds it
     float coloured = 0.0f, mixLow = 0.0f, outLow = 0.0f, low = 0.0f;
 };
 

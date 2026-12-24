@@ -28,6 +28,7 @@ What it bears, and how the circuit is made for it when TUBES > PARTS is MATCHED:
   current               the most a stage makes it pass
   supply                the supply it is given (else 150 V, or 3/4 of max.volts)
   screen                its screen's volts (else half the supply)
+  emission              the most its cathode can give when hot (else 30 times current); POWER > HEATERS takes it away
   heater.volts heater.amps
   sections              2 for a twin
   direct 1              its heater is its cathode

@@ -71,7 +71,7 @@ struct Rig {
         const auto there = [&] {
             for (int s = 0; s < sockets; ++s)
                 if (cell.on().wanted[static_cast<std::size_t>(s)] != static_cast<int>(values[static_cast<std::size_t>(vSocket + s)])) return false;
-            return cell.on().matched == (values[vMatched] > 0.5f);
+            return cell.on().matched == (values[vMatched] > 0.5f) && cell.on().whole;
         };
         while (!there() && std::chrono::steady_clock::now() < until) std::this_thread::sleep_for(std::chrono::milliseconds(3)), cell.idle();
         CHECK(there());
@@ -371,6 +371,91 @@ int main()
         q.set("lfo1.rate", 0.002f);
         CHECK(finite(q.note(69)) && q.text("lfo1.rate") == "500 S");
     });
+    // the power: nothing where it is as drawn, and what each of it does; between two supplies as if made for that one
+    parts.push_back([] {
+        const auto rig = [](Rig& r) {
+            r.only("osc1");
+            r.set("mix.sub", 0.6f), r.set("sub.shape", 1), r.set("cutoff", 6000), r.set("vca.drive", 0.6f);
+        };
+        Rig r;
+        rig(r), r.soldered();
+        const double usual = level(r.note(45, 0.4));
+        const auto with = [&](const std::string& id, float x) {
+            const float was = r.values[static_cast<std::size_t>(r.index(id))];
+            r.set(id, x);
+            r.play(id == "heater" ? 25.0 : 0.05);   // they cool slowly
+            const Sound s = r.note(45, 0.4);
+            CHECK(finite(s));
+            r.set(id, was);
+            r.play(id == "heater" ? 25.0 : 0.05);
+            return s;
+        };
+        const double second = at(r.note(45, 0.4), 165.0, r.rate);   // the triangle's: a sine has little of it
+        CHECK(at(with("supply", 40), 165.0, r.rate) > 3.0 * second);
+        CHECK(level(with("supply", 20)) < usual - 10.0 && level(with("current", 0.1f)) < usual - 10.0 && level(with("current", 1.5f)) > usual + 1.0);
+        CHECK(level(with("heater", 0.5f)) < usual - 1.0 && level(with("heater", 0.4f)) < usual - 20.0);
+        const Sound hum = with("hum", 1), sag = with("sag", 1);
+        CHECK(at(hum, 210.0, r.rate) > 4.0 * at(r.note(45, 0.4), 210.0, r.rate));   // 110 and 100
+        CHECK(std::fabs(level(sag) - usual) > 1.0);
+        CHECK(std::fabs(level(r.note(45, 0.4)) - usual) < 0.1);   // and all of it back
+        // the cathodes: seconds, not at once
+        r.set("heater", 0.4f), r.play(0.3);
+        CHECK(r.cell.synth.power.kelvin[0] > 0.95);
+        r.play(70.0);
+        CHECK(std::fabs(r.cell.synth.power.kelvin[0] - std::pow(0.4, 2.0 / 5.2)) < 0.01);
+        r.set("heater", 1), r.play(30.0);
+        CHECK(r.cell.synth.power.kelvin[0] > 0.999);
+        // whose it is
+        r.set("power.to", 1), r.set("current", 0.1f);
+        CHECK(std::fabs(level(r.note(45, 0.4)) - usual) < 0.5);
+        r.set("power.to", 2);
+        CHECK(level(r.note(45, 0.4)) < usual - 10.0);
+        // a plate with too much is named, and only while it has
+        r.set("current", 1), r.set("power.to", 0), r.set("supply", 250);
+        CHECK(r.text("supply") == "250 V");   // the 6AK5 bears 180
+        CHECK(r.text("warning8").rfind("OVER ITS", 0) == 0);
+        r.set("supply", 150);
+        CHECK(r.text("warning8").rfind("OVER ITS", 0) != 0);
+    });
+    parts.push_back([] {   // the volts moved by each, at audio rate too: finite, heard, no more at the end than it was
+        Rig r;
+        r.only("osc1"), r.set("lfo1.rate", 300), r.set("lfo2.rate", 4), r.set("supply", 110), r.set("reso", 0.7f), r.set("cutoff", 2000), r.soldered();
+        const Sound still = r.note(45, 0.4);
+        for (const char* id : {"s.env1", "s.env2", "s.lfo1", "s.lfo2", "s.noise", "s.osc1"}) {
+            r.set(id, 1.0f);
+            const Sound s = r.note(45, 0.4);
+            r.set(id, 0.0f);
+            double other = 0.0;
+            for (std::size_t i = 0; i < s.size(); ++i) other += std::pow(static_cast<double>(s[i] - still[i]), 2.0);
+            CHECK(finite(s) && 10.0 * std::log10(other / static_cast<double>(s.size())) > level(still) - 25.0);
+        }
+    });
+    for (const char* tube : {"6N1P", "ECC82", "NUTUBE"})
+        parts.push_back([tube] {
+            std::ifstream f(std::string("../cells/valve/tubes/") + tube + ".tube");
+            std::stringstream s;
+            s << f.rdbuf();
+            const Tube t = parse(s.str());
+            const Parts p = pairParts(t);
+            Pair all;
+            all.make(t, p);
+            double worst = 200.0;
+            for (const double share : {0.25, 0.36, 0.55, 0.8, 1.4}) {
+                Parts own = p;
+                own.supply *= share;
+                Pair exact;
+                exact.make(t, own, 0.03, false);
+                double e = 0.0, whole = 0.0;
+                for (const float y : {0.2f, 0.5f, 1.0f, 1.2f})
+                    for (float x = -1.0f; x <= 1.0f; x += 0.05f) {
+                        const float v = x * static_cast<float>(all.reach), a = all.at(v, y, Rail::at(share), 0.0f), b = exact.at(v, y);
+                        e += static_cast<double>((a - b) * (a - b)), whole += static_cast<double>(b * b);
+                    }
+                worst = std::min(worst, 10.0 * std::log10(whole / (e + 1e-30)));
+            }
+            CHECK(worst > 30.0);
+            std::printf("%s between two supplies: %.0f dB under it at worst\n", tube, worst);
+        });
     // resting, a wild value, other rates, open with no key
     parts.push_back([] {
         Rig r;

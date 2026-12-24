@@ -99,23 +99,28 @@ static void pair(const std::string& dir, const std::string& name)
     Pair q;
     q.make(tube, pairParts(tube), 0.0);
     if (!tube.triode()) return;   // its screen has a supply of its own, which device() does not draw
+    const double grid = tube.grid(1.0);
+    for (const double supply : {1.0, 0.75, 0.3, 0.16}) {   // of its usual
+    const Rail rail = Rail::at(supply);
     double e = 0.0, s = 0.0;
     for (const double share : {0.02, 0.1, 0.3, 0.6, 1.0}) {
         const std::string file = "/tmp/valve_pair" + name;
         std::ostringstream o;
         o.precision(12);
         const Parts& p = q.parts;
-        o << "pair\n" << ms::exHeader() << "VB b 0 " << p.supply << "\nVX x 0 0\nE1 g1 0 x 0 0.5\nE2 g2 0 x 0 -0.5\n" << device(tube, "1", "k", "g1", "p") << device(tube, "2", "k", "g2", "q")
-          << "R1 b p " << p.load << "\nR2 b q " << p.load << "\nIT k 0 " << 2.0 * p.current * share << "\n.nodeset v(k)=" << -q.rest << " v(p)=" << 0.9 * p.supply << " v(q)=" << 0.9 * p.supply
+        o << "pair\n" << ms::exHeader() << "VB b 0 " << p.supply * supply << "\nVX x 0 0\nE1 g1 0 x 0 0.5\nE2 g2 0 x 0 -0.5\n" << device(tube, "1", "k", "g1", "p") << device(tube, "2", "k", "g2", "q")
+          << "BG1 g1 k I=" << grid << "*max(V(g1,k),0)^1.5\nBG2 g2 k I=" << grid << "*max(V(g2,k),0)^1.5\n"
+          << "R1 b p " << p.load << "\nR2 b q " << p.load << "\nIT k 0 " << 2.0 * p.current * share << "\n.nodeset v(k)=" << -q.rest << " v(p)=" << 0.9 * p.supply * supply << " v(q)=" << 0.9 * p.supply * supply
           << "\n.options reltol=1e-6 abstol=1e-13\n.control\ndc VX " << -3.0 * p.swing << " " << 3.0 * p.swing << " " << 0.1 * p.swing << "\nset wr_singlescale\nset wr_vecnames=0\nwrdata " << file << ".out v(q)-v(p)\nquit\n.endc\n.end\n";
         const Trace ref = spice(o.str(), file);
         if (ref.t.size() < 50) std::printf("%s pair: nothing from ngspice\n", name.c_str());
         for (std::size_t i = 0; i < ref.t.size(); ++i) {
-            const double y = ref.v[i] / (2.0 * p.load * p.current), d = static_cast<double>(q.at(static_cast<float>(ref.t[i]), static_cast<float>(std::sqrt(share)))) - y;
+            const double y = ref.v[i] / (2.0 * p.load * p.current), d = static_cast<double>(q.at(static_cast<float>(ref.t[i]), static_cast<float>(std::sqrt(share)), rail, 0.0f)) - y;
             e += d * d, s += y * y;
         }
     }
-    std::printf("%s pair: difference %.1f dB under it\n", name.c_str(), 10.0 * std::log10(s / (e + 1e-30)));
+    std::printf("%s pair at %3.0f V: difference %.1f dB under it\n", name.c_str(), q.parts.supply * supply, 10.0 * std::log10(s / (e + 1e-30)));
+    }
 }
 
 int main(int argc, char** argv)

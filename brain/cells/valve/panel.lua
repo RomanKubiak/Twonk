@@ -1,11 +1,13 @@
 -- The VALVE's panel, drawn whole with the neon kit (cells/runtime/neon.lua): the sound's way from the left to the
--- right on one page, what moves it on the second, on the third the sockets with whatever is plugged into each, on the
--- last how it is played. See scripture/brain/cells/valve.md.
+-- right on one page, what moves it on the second, its supply and heaters on the third, then the sockets with whatever
+-- is plugged into each, on the last how it is played. See scripture/brain/cells/valve.md.
 
 local W, H = 1640, 744
 local BX, BY, BW, BH = 14, 154, 1612, 452      -- the open page's room
 local open, picking, heat, shot = "sound", 0, 0, 0
 local warm = { orange, red, yellow, pink }
+local hueOf = { orange, red, violet, yellow, pink }   -- the pages'
+local ember = 1   -- how hot the cathodes are
 
 ranges.cutoff = { 16, 20000, "log" }
 ranges["lfo1.rate"], ranges["lfo2.rate"] = { 0.002, 5000, "log" }, { 0.002, 5000, "log" }
@@ -42,6 +44,7 @@ local function tube(x, y, p, c, glow, letter)
         local k = row:sub(i, i)
         if k ~= " " then
           local hot = k == "-" or k == "|"
+          local glow = hot and letter ~= "G" and glow * ember or glow
           rect(x + (i - 1) * p, y + (j - 1) * p, p - 0.5, p - 0.5, { colour = hot and tint(letter == "G" and violet or orange, 0.25 + 0.75 * glow) or tint(c, k == "#" and 0.75 or 0.4), fill = true, glow = hot and 9 * glow or 0 })
         end
       end
@@ -136,6 +139,47 @@ function pages.motion()
   end
 end
 
+-- the mains part: a rail with its volts as they stand, what gives way, what moves it
+function pages.power()
+  local x, y, h = BX, BY, BH
+  local volts = meter.get("volts") * 250
+  group("SUPPLY OF THE PLATES", x, y, 560, h, red)
+  dial("supply", x + 10, y + 34, 220, 250, red)
+  local low = volts < 60 and red or volts > 180 and yellow or green
+  write(string.format("%d V", floor(volts + 0.5)), x + 246, y + 62, 300, 9, low, -1, 8)
+  write("AS IT STANDS NOW, AT ITS LOWEST", x + 246, y + 98, 300, 2, tint(white, 0.7), -1)
+  for i = 0, 22 do   -- 20 to 250 V
+    local on = volts >= 20 + i * 10
+    local c = i < 4 and red or i < 16 and green or yellow
+    rect(x + 246 + i * 13, y + 116, 10, 60, { colour = tint(c, on and 0.95 or 0.13), fill = true, glow = on and 5 or 0 })
+  end
+  rect(x + 246 + 13 * 13, y + 180, 10, 5, { colour = white, fill = true })
+  write("150: AS DRAWN", x + 246, y + 200, 300, 2, tint(white, 0.7), -1)
+  dials({ "current", "sag", "hum" }, x + 240, y + 216, 312, 130, orange)
+  choice("power.to", x + 12, y + h - 92, 536, 80, red, { "ALL", "FILTER", "VCA", "OSC+RING" }, 0, "WHOSE POWER THIS IS")
+  x = x + 568
+  group("WHAT MOVES THE SUPPLY", x, y, 520, h, violet)
+  for i, r in ipairs({ rows[3], rows[4], rows[1], rows[2], rows[5], rows[6] }) do
+    write(r[2], x + 10, y + 66 + (i - 1) * 68, 90, 3, r[3], -1)
+    bar("s." .. r[1], x + 104, y + 36 + (i - 1) * 68, 404, 60, r[3], "")
+  end
+  x = x + 528
+  group("CATHODES", x, y, BX + BW - x, h, orange)
+  dial("heater", x + 10, y + 34, 200, 220, orange)
+  tube(x + 270, y + 50, 16, orange, 1, "T")
+  write("HEAT", x + 14, y + 272, 90, 3, orange, -1)
+  local hot = max(0, min(1, (ember - 0.7) / 0.3))
+  rect(x + 104, y + 262, BX + BW - x - 118, 20, { colour = tint(orange, 0.14), fill = true })
+  rect(x + 104, y + 262, (BX + BW - x - 118) * hot, 20, { colour = tint(orange, 0.4 + 0.6 * hot), fill = true, glow = 8 * hot })
+  write("THEY TAKE SECONDS TO WARM AND TO COOL", x + 14, y + 304, BX + BW - x - 24, 2, tint(white, 0.8), -1)
+  write("UNDER 4 V THEY RUN OUT OF ELECTRONS", x + 14, y + 326, BX + BW - x - 24, 2, tint(white, 0.8), -1)
+  local over = 0
+  for s = 1, 8 do if param.text("warning" .. s):find("OVER ITS", 1, true) then over = over + 1 end end
+  box(x + 12, y + h - 92, BX + BW - x - 24, 80, over > 0 and red or green, over > 0)
+  write(over > 0 and "TOO MUCH FOR " .. over .. (over == 1 and " SOCKET" or " SOCKETS") or "NO TUBE HAS TOO MUCH", x + 20, y + h - 62, BX + BW - x - 40, 3, over > 0 and white or green, 0, over > 0 and 6 or 0)
+  write(over > 0 and "THE TUBES PAGE SAYS WHICH" or "ALL PLATES WITHIN THEIR VOLTS AND WATTS", x + 20, y + h - 32, BX + BW - x - 40, 2, tint(white, 0.8), 0)
+end
+
 -- which letters go into which socket, as Bench.hpp's fits() has it
 local takes = { "TPG", "TPG", "TP", "TPO", "TPDM", "TP", "TP", "TP", "O", "O", "X" }
 local hues = { pink, cyan, green, violet, violet, orange, red, red, yellow, yellow, violet }
@@ -203,12 +247,14 @@ function pages.play()
   keyboard(BX + 4, BY + 258, BW - 8, BH - 262)
 end
 
-local tabs = { { "sound", "SOUND" }, { "motion", "MOTION" }, { "tubes", "TUBES" }, { "play", "PLAY" } }
+local tabs = { { "sound", "SOUND" }, { "motion", "MOTION" }, { "power", "POWER" }, { "tubes", "TUBES" }, { "play", "PLAY" } }
 local notes = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" }
 function onDraw(w, h, canvas)
   if canvas ~= "" then return end
   begin(w, h, W, H)
   heat = max(min(1, meter.get("heat")), heat * 0.9)
+  ember = meter.get("glow")
+  if ember <= 0 then ember = 1 end
   sky(w, h, heat, warm)
   title("VALVE", 18, 40, 330, 10, heat)
   write("TWO NOTES THROUGH GLASS", 18, 84, 330, 2, tint(dim, 1), -1)
@@ -226,7 +272,7 @@ function onDraw(w, h, canvas)
   end
   local each = BW / #tabs
   for i, t in ipairs(tabs) do
-    local x, c = BX + (i - 1) * each, warm[i]
+    local x, c = BX + (i - 1) * each, hueOf[i]
     if tap(x, 104, each - 6, 42) then open, picking = t[1], 0 end
     box(x, 104, each - 6, 42, c, open == t[1])
     write(t[2], x + 4, 126, each - 14, 3, open == t[1] and white or c, 0, open == t[1] and 5 or 0)

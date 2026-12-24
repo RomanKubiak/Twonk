@@ -47,6 +47,39 @@ the ground: in every pair and in every follower of the filter, eight there.
 
 Transistors cannot be changed: here they only set currents.
 
+## The power: starved, overfed, sagging
+
+The page POWER turns the supply of the plates while it plays. The parts stay as they are for 150 V, so the tubes really
+run out of volts, as on a bench with a variable supply.
+
+| Value | What it does |
+|---|---|
+| SUPPLY | 20 to 250 V. Tubes made for less (a Nutube's 30 V) and the screens get their share of it, by a divider |
+| CURRENT | 5 to 150 % of the pairs' tails: pulse, sub's sine, ring modulator, resonance, VCA. The filter's current is its cutoff |
+| SAG | how far the supply gives way to the VCA and the filter: down in 15 ms, up again in 180 |
+| HUM | 100 Hz on the supply, more of it under load |
+| HEATERS | 2.5 to 6.3 V. The cathodes follow in seconds, a Nutube's filaments in a few tenths |
+| TO SUPPLY | envelopes, LFOs, noise and oscillator 1 move it by up to 200 V either way, up to 2 kHz |
+| WHOSE POWER | everything, the filter, the VCA, or the oscillators with the ring modulator |
+
+SUPPLY, CURRENT, SAG, HUM and HEATERS can be modulated by Twonk too. What to expect:
+
+- The VCA and the ring modulator change most. The 6AK5 gets louder and dirtier down to about 40 V, and goes under at 20.
+- The filter hardly minds its volts: a cathode follower on a constant current does not. Cold heaters choke it: it no
+  longer opens.
+- The 2D21 does not mind either, and the pitch stays: a transistor sets it.
+- Heaters over 4 V change little; below, peaks go flat first, then the tube dies.
+
+A plate over its volts or watts is counted on the page and named on TUBES.
+
+How: each pair, stage and follower is solved at eight supplies (20, 30, 44, 67, 100, 150, 194, 250 V, for one made for
+150) and read between two of them. A cathode's most current follows Richardson's law from a temperature that follows the
+heater's watts; `emission` in a tube's file says what it is when hot, else 30 times its `current`.
+
+To build it: a high-voltage MOSFET as a source follower after the rectifier, its gate moved by the control voltage. Give
+the first capacitor time to charge, and keep the heaters on a supply of their own. A tube run cold for long at full
+volts loses its cathode; low volts and low heat together do it little harm.
+
 ## The circuit
 
 150 V for the plates, +-15 V for the rest, 6.3 V for the heaters. Values as the panel shows them for the tubes it was
@@ -126,7 +159,7 @@ VCA), the thyratron's grid. Nobody has built it. 150 V kills: discharge the capa
 One key has both oscillators. Of two or more, the lowest has oscillator 1 and the sub, the highest oscillator 2; they
 share the filter, the VCA and the envelopes, as on an Odyssey. NOTES > ONE NOTE is the last key alone. The LFOs go from
 500 s to 5 kHz, can follow the keyboard and can be started by a key. Envelopes, LFOs and noise move pitch, filter and
-volume, the oscillators the filter. The first 59 values can be modulated by Twonk. AGE makes the pitches drift and the
+volume, the oscillators the filter. The first 64 values can be modulated by Twonk. AGE makes the pitches drift and the
 strokes come unevenly.
 
 Where it plays, its strip, its MIDI destination and how the session keeps it: as the [JD-990](jd990.md) on POLY, any
@@ -146,10 +179,21 @@ differ by a signal 69 to 70 dB under theirs, a ring of 1N4148 by 63 dB, of 1N34A
 - The oscillators are described, not solved as a circuit: the stroke's time, the tube's bend and jitter are in, the
   striking itself is not.
 - The tubes in a pair are 3 % unlike, and the trimmer takes most of it away.
-- There is no hum, no microphony, no heating up.
+- Read between two supplies, a pair of triodes differs from the same in ngspice by a signal 28 to 56 dB under its own, the
+  worst near 20 V; a pentode so low by about 23.
+- Koren's equations were fitted at usual volts. Under some 40 V they are a guess, and so is every number of a cold
+  cathode: nobody publishes those.
+- The supply does not come through by itself where one tube has a plate to itself (ring amp, triode oscillators): what
+  stands there is taken off. The filter's grid current loads the stage before it a sample late.
+- There is no microphony, and the synth starts warm.
 
 ## What it costs
 
-On the brain about 14 % of a core with two notes as it starts, 32 % with everything up and both LFOs at audio rate; next to
-nothing at rest. It runs at twice the sample rate. The filter's tubes are read from a curve a tube, moved along for the
+On the brain about 15 % of a core with two notes as it starts, 34 % with everything up and both LFOs at audio rate; next to
+nothing at rest. Another supply than 150 V, sag or hum: 23 to 24 %. Moved by oscillator 1 26 %, by noise 37 %;
+everything at once, all of the power too, 63 %. It is there in 1.7 s with the usual supply only; the others are soldered
+in the background, about 3 s more. It runs at twice the sample rate. The filter's tubes are read from a curve a tube, moved along for the
 plate's volts: solved in full it was 72 to 81 %.
+
+Do not time it on the brain at realtime priority: a program that keeps a core to itself starves the cells' heartbeats,
+and the core kills them ("no heartbeat for 2 s"). `nice`, and the thread's own CPU clock, measure the same.

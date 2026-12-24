@@ -36,7 +36,11 @@ struct Bench {
     std::shared_ptr<const Shelf::Tubes> tubes;
     std::array<int, sockets> wanted{}, used{};
     bool matched = true;
+    bool whole = true;        ///< for every supply; else only for the usual one, which is made sooner
     std::array<std::string, sockets> name, parts, warning;
+    struct Load { double volts = 0.0, watts = 0.0, mostVolts = 1.0, mostWatts = 1.0; };
+    std::array<Load, sockets> load;       ///< a plate's, at the usual supply, where that can be turned; 0 volts: it cannot
+    std::array<bool, sockets> direct{};   ///< its heater is its cathode, and as quick
     Core osc[2];
     std::shared_ptr<const Pair> shaper, ring, resonance, vca;
     float sineDrive = 1.0f;   ///< how far the sub's triangle drives the shaper
@@ -89,7 +93,7 @@ inline void fill(Bench& b, int s, const Bench* before)
     const Tube& drawn = all[static_cast<std::size_t>(osc && !t.gas() ? 1 : socketTubes[s])];
     const Tube& made = b.matched || !drawn.grids() ? t : drawn;   // whose parts are there
     const auto same = [&] {
-        return before && before->tubes == b.tubes && before->matched == b.matched && before->used[i] == b.used[i];
+        return before && before->tubes == b.tubes && before->matched == b.matched && before->whole == b.whole && before->used[i] == b.used[i];
     };
     b.name[i] = asked.name.empty() ? "NO " + std::to_string(want) : asked.name;
     Parts p;
@@ -164,10 +168,10 @@ inline void fill(Bench& b, int s, const Bench* before)
             if (s == sShaper) b.sineDrive = before->sineDrive;
         } else {
             auto n = std::make_shared<Pair>();
-            n->make(t, p);
+            n->make(t, p, 0.03, b.whole);
             if (!b.matched && &made != &t) {   // what comes after it was set for the tube that was there
                 Pair was;
-                was.make(made, p);
+                was.make(made, p, 0.03, false);
                 n->gain = was.gain;
                 if (s == sShaper) b.sineDrive = was.sineDrive();
             } else if (s == sShaper) b.sineDrive = n->sineDrive();
@@ -177,6 +181,8 @@ inline void fill(Bench& b, int s, const Bench* before)
         b.parts[i] = engineering(p.supply, "V") + " " + engineering(p.current, "A") + " " + engineering(p.load, "");
     }
     if (!t.vacuum() && !t.gas()) { b.warning[i] = refused; return; }
+    b.direct[i] = t.direct;
+    if (!t.gas()) b.load[i] = {volts, watts, t.maxVolts, t.maxWatts};
     const int heaters = t.direct ? socketFloats[s] : 0;
     b.warning[i] = !refused.empty() ? refused
                    : volts > t.maxVolts * 1.001 ? "OVER ITS " + engineering(t.maxVolts, "V")
@@ -186,11 +192,11 @@ inline void fill(Bench& b, int s, const Bench* before)
     b.bulbs += bulbs, b.heaterWatts += bulbs * t.heaterVolts * t.heaterAmps;
 }
 
-inline std::unique_ptr<Bench> build(std::shared_ptr<const Shelf::Tubes> tubes, const std::array<int, sockets>& wanted, bool matched, const Bench* before)
+inline std::unique_ptr<Bench> build(std::shared_ptr<const Shelf::Tubes> tubes, const std::array<int, sockets>& wanted, bool matched, const Bench* before, bool whole = true)
 {
     auto b = std::make_unique<Bench>();
     b->tubes = std::move(tubes);
-    b->wanted = wanted, b->matched = matched;
+    b->wanted = wanted, b->matched = matched, b->whole = whole;
     for (int s = 0; s < sockets; ++s) fill(*b, s, before);
     return b;
 }
@@ -204,7 +210,7 @@ public:
         for (int s = 0; s < sockets; ++s) wanted[static_cast<std::size_t>(s)].store(first[static_cast<std::size_t>(s)]);
         wantMatched.store(matched);
         stock = std::make_shared<const Shelf::Tubes>(shelf.all());
-        made = build(stock, first, matched, nullptr);
+        made = build(stock, first, matched, nullptr, false);   // the synth is there sooner; the thread makes the rest
         ready.store(new Bench(*made));
         pthread_attr_t attr;   // a small stack: a cell's memory is locked, and the usual 8 MB would all be kept
         pthread_attr_init(&attr);
@@ -237,7 +243,7 @@ private:
             std::array<int, sockets> now;
             for (std::size_t s = 0; s < now.size(); ++s) now[s] = wanted[s].load(std::memory_order_relaxed);
             const bool matched = wantMatched.load(std::memory_order_relaxed);
-            if (!fresh && now == made->wanted && matched == made->matched) continue;
+            if (!fresh && now == made->wanted && matched == made->matched && made->whole) continue;
             auto next = build(stock, now, matched, made.get());
             delete ready.exchange(new Bench(*next), std::memory_order_acq_rel);
             made = std::move(next);

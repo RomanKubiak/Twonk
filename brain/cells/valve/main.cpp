@@ -47,6 +47,8 @@ public:
             if (std::isfinite(values[i])) v[i] = values[i];
         for (int s = 0; s < sockets; ++s) bencher->want(s, static_cast<int>(std::lround(v[vSocket + s])));
         bencher->match(v[vMatched] > 0.5f);
+        const std::array<float, 3> now{v[vSupply], v[vCurrent], v[vPowerTo]};
+        if (now != fed) fed = now, fresh = true;   // whether a plate has too much of it
     }
     void process(const cell::Io& io) override
     {
@@ -57,6 +59,7 @@ public:
             for (unsigned int i = 0; i < io.midiCount; ++i)
                 if (mine(io.midi[i])) forward(io.midi[i]);   // the wheels and the pedal: they cost nothing
             for (std::size_t c = 0; c < 2; ++c) std::fill_n(io.out[c], n, 0.0f);
+            synth.power.heat(static_cast<double>(v[vHeater]), static_cast<double>(n) / static_cast<double>(rate));
             return;
         }
         resting = false;
@@ -100,6 +103,9 @@ public:
         m[mGate2] = synth.held() ? (synth.target[1] + 1.0f) / 128.0f : 0.0f;
         m[mEnv1] = synth.seen[0], m[mEnv2] = synth.seen[1], m[mLfo1] = 0.5f + 0.5f * synth.seen[2], m[mLfo2] = 0.5f + 0.5f * synth.seen[3], m[mHeat] = synth.seen[4];
         m[mBulbs] = static_cast<float>(bench->bulbs), m[mWatts] = static_cast<float>(bench->heaterWatts);
+        const float volts = synth.lowest < 999.0f ? synth.lowest : v[vSupply];
+        m[mVolts] = volts / static_cast<float>(Power::most), m[mGlow] = static_cast<float>(synth.power.kelvin[0]);
+        synth.lowest = 1000.0f;
         std::copy(m.begin(), m.end(), to);
         m.fill(0.0f);
         synth.seen[0] = synth.seen[1] = synth.seen[4] = 0.0f;
@@ -115,7 +121,7 @@ public:
             return;
         }
         if (index >= vWarning) {
-            const std::string& w = bench->warning[static_cast<std::size_t>(index - vWarning)];
+            const std::string w = warning(index - vWarning);
             return say("%s", w.empty() ? "-" : w.c_str());
         }
         if (index >= vParts) return say("%s", bench->parts[static_cast<std::size_t>(index - vParts)].c_str());
@@ -135,6 +141,9 @@ public:
         case vOct1: case vOct2: case vSemi1: case vSemi2: return say(std::lround(x) ? "%+ld" : "%ld", std::lround(x));
         case vFine1: case vFine2: case vTune: return say("%+.0f CENT", x);
         case vWidth1: case vWidth2: return say("%.0f%%", x * 100.0);
+        case vSupply: return say("%.0f V", x);
+        case vHeater: return say("%.1f V", x * 6.3);
+        case vSupplyEnv1: case vSupplyEnv2: case vSupplyLfo1: case vSupplyLfo2: case vSupplyNoise: case vSupplyOsc1: return x == 0.0 ? say("0") : say("%+.0f V", 200.0 * x * std::fabs(x));
         case vBendRange: return say("%.0f", x);
         case vPitchLfo1: case vPitchLfo2: case vPitchEnv1: case vPitchEnv2: case vPitchNoise: {
             const double semis = 48.0 * x * x * x;
@@ -158,6 +167,22 @@ public:
     Synth synth;
 
 private:
+    /// @brief What is wrong with a socket's part, with the supply and the current as they are turned.
+    std::string warning(int s) const
+    {
+        const auto i = static_cast<std::size_t>(s);
+        const Bench::Load& l = bench->load[i];
+        const int to = static_cast<int>(std::lround(v[vPowerTo]));
+        const bool turned = to == 0 || to == (s == sFilter || s == sResonance ? 1 : s == sVca ? 2 : 3);
+        if (l.volts > 0.0 && turned) {
+            const double share = static_cast<double>(v[vSupply]) / Power::usual, volts = l.volts * share;
+            const double watts = l.watts * share * (s == sShaper || s == sRing || s == sResonance || s == sVca ? static_cast<double>(v[vCurrent]) : 1.0);
+            if (volts > l.mostVolts * 1.001) return "OVER ITS " + engineering(l.mostVolts, "V");
+            if (watts > l.mostWatts * 1.05) return "OVER ITS " + engineering(l.mostWatts, "W");
+            if (bench->warning[i].rfind("OVER ITS", 0) == 0) return "";
+        }
+        return bench->warning[i];
+    }
     bool mine(const cell::MidiEvent& e) const
     {
         const int channel = static_cast<int>(std::lround(v[vChannel]));
@@ -197,6 +222,7 @@ private:
     std::unique_ptr<Bencher> bencher;
     std::unique_ptr<Bench> bench, next;
     std::array<float, meterCount> m{};
+    std::array<float, 3> fed{150.0f, 1.0f, 0.0f};
     float rate = 48000.0f, still = 0.0f, gain = 1.0f;
     int fade = 0, sounding = -1;
     bool resting = false, fresh = false;
