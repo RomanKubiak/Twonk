@@ -1,0 +1,309 @@
+{
+ "format": "ctrlr6",
+ "device": {
+  "id": "proone",
+  "name": "PRO-ONE"
+ },
+ "ui": {
+  "pages": [
+   {
+    "name": "VOICE",
+    "panels": [
+     {
+      "title": "OSCILLATOR A",
+      "groups": [
+       {
+        "controls": [
+         {
+          "param": "a.freq"
+         },
+         {
+          "param": "a.octave"
+         },
+         {
+          "param": "a.saw"
+         },
+         {
+          "param": "a.pulse"
+         },
+         {
+          "param": "a.pw"
+         },
+         {
+          "param": "a.sync"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "title": "OSCILLATOR B",
+      "groups": [
+       {
+        "controls": [
+         {
+          "param": "b.freq"
+         },
+         {
+          "param": "b.octave"
+         },
+         {
+          "param": "b.saw"
+         },
+         {
+          "param": "b.tri"
+         },
+         {
+          "param": "b.pulse"
+         },
+         {
+          "param": "b.pw"
+         },
+         {
+          "param": "b.lofreq"
+         },
+         {
+          "param": "b.kybd"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "title": "MIXER",
+      "groups": [
+       {
+        "controls": [
+         {
+          "param": "mix.a"
+         },
+         {
+          "param": "mix.b"
+         },
+         {
+          "param": "mix.noise"
+         },
+         {
+          "param": "ext"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "title": "GLIDE",
+      "groups": [
+       {
+        "controls": [
+         {
+          "param": "glide"
+         },
+         {
+          "param": "glide.auto"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "title": "FILTER",
+      "groups": [
+       {
+        "controls": [
+         {
+          "param": "cutoff"
+         },
+         {
+          "param": "resonance"
+         },
+         {
+          "param": "filter.env"
+         },
+         {
+          "param": "filter.kybd"
+         },
+         {
+          "param": "f.attack"
+         },
+         {
+          "param": "f.decay"
+         },
+         {
+          "param": "f.sustain"
+         },
+         {
+          "param": "f.release"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "title": "AMPLIFIER",
+      "groups": [
+       {
+        "controls": [
+         {
+          "param": "a.attack"
+         },
+         {
+          "param": "a.decay"
+         },
+         {
+          "param": "a.sustain"
+         },
+         {
+          "param": "a.release"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "title": "OUTPUT",
+      "groups": [
+       {
+        "controls": [
+         {
+          "param": "volume"
+         },
+         {
+          "widget": "meter",
+          "meter": "out",
+          "label": "OUT"
+         },
+         {
+          "widget": "meter",
+          "meter": "gate",
+          "label": "GATE"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "MODULATION",
+    "panels": [
+     {
+      "title": "FROM",
+      "groups": [
+       {
+        "controls": [
+         {
+          "param": "mod.env"
+         },
+         {
+          "param": "mod.env.route"
+         },
+         {
+          "param": "mod.oscb"
+         },
+         {
+          "param": "mod.oscb.route"
+         },
+         {
+          "param": "mod.lfo"
+         },
+         {
+          "param": "mod.lfo.route"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "title": "TO",
+      "groups": [
+       {
+        "controls": [
+         {
+          "param": "to.a.freq"
+         },
+         {
+          "param": "to.a.pw"
+         },
+         {
+          "param": "to.b.freq"
+         },
+         {
+          "param": "to.b.pw"
+         },
+         {
+          "param": "to.filter"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "title": "LFO/CLOCK",
+      "groups": [
+       {
+        "controls": [
+         {
+          "param": "lfo.freq"
+         },
+         {
+          "param": "lfo.saw"
+         },
+         {
+          "param": "lfo.tri"
+         },
+         {
+          "param": "lfo.pulse"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "title": "MODE",
+      "groups": [
+       {
+        "controls": [
+         {
+          "param": "arp"
+         },
+         {
+          "param": "retrig"
+         },
+         {
+          "param": "repeat"
+         },
+         {
+          "param": "drone"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "title": "KEYS",
+      "groups": [
+       {
+        "controls": [
+         {
+          "param": "wheel"
+         },
+         {
+          "param": "tune"
+         },
+         {
+          "param": "channel"
+         },
+         {
+          "widget": "meter",
+          "meter": "in",
+          "label": "AUDIO IN"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

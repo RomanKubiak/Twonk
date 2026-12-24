@@ -138,6 +138,9 @@ const std::array<TypeInfo, typeCount>& types()
         // the spring tank: a cell (cells/spring), its values its own
         t[spring].name = "SPRING";
         t[spring].paramCount = 0;
+        // the Pro-One's board: a cell (cells/proone), an instrument - the slot's signal is its AUDIO IN
+        t[proone].name = "PRO-ONE";
+        t[proone].paramCount = 0;
         t[ladder].params = {{
             {"MODE", optionValue(LadderFilter::lp24, LadderFilter::modeCount), LadderFilter::modeCount, ladderModes},
             {"CUTOFF", 0.75f, 0, nullptr},
@@ -157,7 +160,7 @@ void setTransport(const Timing& timing) { blockTiming = timing; }
 
 bool isCell(int type)
 {
-    return type == stardust || type == alienator || type == vacmod || type == tube2k2m || type == spring || type == bbd;
+    return type == stardust || type == alienator || type == vacmod || type == tube2k2m || type == spring || type == bbd || type == proone;
 }
 
 void setExternal(ExternalHook hook, void* context)

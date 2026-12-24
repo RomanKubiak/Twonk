@@ -1996,10 +1996,10 @@ void MixerView::drawInsertList(const std::string& owner, ImVec2 pos, ImVec2 size
     // a little room above the first box, whose title sits on its top edge
     const ImVec2 origin(ImGui::GetCursorScreenPos().x, ImGui::GetCursorScreenPos().y + Theme::px(6.0f));
     const float width = size.x - (scrolls ? scroll.width + Theme::px(6.0f) : 0.0f);
-    // an ALIENATOR's row is as tall as the list shows (up to a size its panel reads well at)
+    // an ALIENATOR's or a PRO-ONE's row is as tall as the list shows (up to a size its panel reads well at)
     const auto heightOf = [&](int i) {
         const Parameter* type = params.find(owner + ".fx" + std::to_string(i + 1) + ".type");
-        return type && type->intValue() == fx::alienator ? std::max(rowH, std::min(size.y - Theme::px(8.0f), Theme::px(400.0f))) : rowH;
+        return type && (type->intValue() == fx::alienator || type->intValue() == fx::proone) ? std::max(rowH, std::min(size.y - Theme::px(8.0f), Theme::px(400.0f))) : rowH;
     };
     float y = origin.y;
     for (int i = 0; i < shown; ++i) {

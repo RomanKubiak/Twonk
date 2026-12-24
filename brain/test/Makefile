@@ -8,7 +8,7 @@ CXXFLAGS ?= -O1 -g -std=c++17 -Wall -Wextra -Werror
 SAN       = -fsanitize=address,undefined
 INC       = -I../include -I../../eyes/video/include -I../../limbs/odyssey/include -I.
 
-test: test_blast test_rack test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip test_ctrlr test_vacmod test_transport test_mixer test_mod test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive test_schaltwerk test_2k2m test_spring test_hive test_alienator test_mididecode test_videofx test_cell test_cellui test_cellrack test_alienator_cell test_vacmod_cell test_2k2m_cell test_spring_cell test_bbd
+test: test_blast test_rack test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip test_ctrlr test_vacmod test_transport test_mixer test_mod test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive test_schaltwerk test_2k2m test_spring test_hive test_alienator test_mididecode test_videofx test_cell test_cellui test_cellrack test_alienator_cell test_vacmod_cell test_2k2m_cell test_spring_cell test_proone_board test_proone_cell test_bbd
 	./test_blast
 	./test_rack
 	./test_synth
@@ -45,6 +45,8 @@ test: test_blast test_rack test_synth test_seq test_session test_presets test_li
 	./test_vacmod_cell
 	./test_2k2m_cell
 	./test_spring_cell
+	./test_proone_board
+	./test_proone_cell
 	./test_bbd
 	./test_mididecode
 
@@ -116,6 +118,18 @@ bbd_test: ../cells/bbd/main.cpp ../cells/bbd/BucketBrigade.cpp ../cells/bbd/Buck
 
 test_spring_cell: test_spring_cell.cpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp spring_test bbd_test
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -I../cells/spring -I../cells/bbd -o $@ test_spring_cell.cpp ../cells/spring/Spring.cpp ../cells/bbd/BucketBrigade.cpp ../src/CellHost.cpp -lpthread
+
+# the Pro-One's board (cells/proone): optimised and without sanitizers, so the cost it prints is near the real one
+test_proone_board: test_proone_board.cpp ../cells/proone/ProOneBoard.cpp ../cells/proone/ProOneBoard.hpp
+	$(CXX) -O2 -g -std=c++17 -Wall -Wextra -Werror $(INC) -I../cells/proone -o $@ test_proone_board.cpp ../cells/proone/ProOneBoard.cpp
+
+# the proone cell, its panel carried in its section as the app's build carries it
+proone_test: ../cells/proone/main.cpp ../cells/proone/ProOneBoard.cpp ../cells/proone/ProOneBoard.hpp ../cells/proone/panel.json ../cells/runtime/Cell.cpp ../cells/runtime/Cell.hpp ../cells/runtime/Sections.S ../include/cell/Abi.hpp
+	$(CC) -c -o sections_p1.o -DCELL_UI_JSON='"$(abspath ../cells/proone/panel.json)"' ../cells/runtime/Sections.S
+	$(CXX) -O2 -g -std=c++17 -Wall -Wextra -Werror -I../include -I../cells/runtime -I../cells/proone -o $@ ../cells/proone/main.cpp ../cells/proone/ProOneBoard.cpp ../cells/runtime/Cell.cpp sections_p1.o -lpthread
+
+test_proone_cell: test_proone_cell.cpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp proone_test
+	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -DPANEL_JSON='"$(abspath ../cells/proone/panel.json)"' -o $@ test_proone_cell.cpp ../src/CellHost.cpp -lpthread
 
 test_cell: test_cell.cpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp stardust_lpd_test
 	$(CXX) $(CXXFLAGS) $(SAN) $(INC) -I../cells/stardust_lpd -o $@ test_cell.cpp ../src/CellHost.cpp -lpthread
@@ -233,7 +247,7 @@ test_ctrlr: test_ctrlr.cpp ../libctrlr/src/ctrlr.cpp ../libctrlr/include/ctrlr/c
 
 clean:
 	rm -rf cells
-	rm -f test_cell test_cellui test_cellrack stardust_lpd_test sections.o alienator_test sections_al.o test_alienator_cell vacmod_test sections_vm.o test_vacmod_cell tube2k2m_test sections_tb.o test_2k2m_cell spring_test sections_sp.o bbd_test sections_bb.o test_spring_cell test_bbd test_blast test_rack test_mididecode test_net test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive bench_additive test_schaltwerk test_spring test_hive test_mod test_mixer test_transport open303.a open303obj/*.o test_vacmod test_ctrlr lua.a luaobj/*.o test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip chipemu.a chipobj/*.o
+	rm -f test_proone_board proone_test sections_p1.o test_proone_cell test_cell test_cellui test_cellrack stardust_lpd_test sections.o alienator_test sections_al.o test_alienator_cell vacmod_test sections_vm.o test_vacmod_cell tube2k2m_test sections_tb.o test_2k2m_cell spring_test sections_sp.o bbd_test sections_bb.o test_spring_cell test_bbd test_blast test_rack test_mididecode test_net test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive bench_additive test_schaltwerk test_spring test_hive test_mod test_mixer test_transport open303.a open303obj/*.o test_vacmod test_ctrlr lua.a luaobj/*.o test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip chipemu.a chipobj/*.o
 
 .PHONY: test clean
 

@@ -29,7 +29,8 @@ LoopCell::LoopCell(int type, unsigned int rate) : type_(type), rate(rate)
 
 LoopCell::~LoopCell() = default;
 
-bool LoopCell::supports(int type) { return type != fx::stardust && CellRack::program(type) != nullptr; }
+// not the Stardust (its units are hardware) and not the Pro-One (an instrument: nothing plays it here)
+bool LoopCell::supports(int type) { return type != fx::stardust && type != fx::proone && CellRack::program(type) != nullptr; }
 
 float LoopCell::actual(int i) const
 {

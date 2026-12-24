@@ -25,7 +25,7 @@ constexpr int cellParams = 64;     ///< Values a cell may have (cell::maxParams)
 constexpr int paramsPerSlot = 12;  ///< Values every slot has, whatever its type uses (the DRIVE uses eight).
 
 /// @brief The effect types. Stored in sessions by number, so new ones go at the end.
-enum Type : int { none, ladder, eq, comp, drive, reverb, stardust, vacmod, bbd, tube2k2m, spring, alienator, typeCount };
+enum Type : int { none, ladder, eq, comp, drive, reverb, stardust, vacmod, bbd, tube2k2m, spring, alienator, proone, typeCount };
 
 /// @brief Whether effects of @p type run as cells (a process each, see CellRack) rather than here.
 bool isCell(int type);

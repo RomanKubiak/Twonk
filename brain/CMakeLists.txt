@@ -340,6 +340,8 @@ twonk_cell(spring SOURCES cells/spring/main.cpp cells/spring/Spring.cpp)
 target_include_directories(spring PRIVATE ${CMAKE_SOURCE_DIR}/cells/spring)
 twonk_cell(bbd SOURCES cells/bbd/main.cpp cells/bbd/BucketBrigade.cpp)
 target_include_directories(bbd PRIVATE ${CMAKE_SOURCE_DIR}/cells/bbd)
+twonk_cell(proone SOURCES cells/proone/main.cpp cells/proone/ProOneBoard.cpp UI cells/proone/panel.json)
+target_include_directories(proone PRIVATE ${CMAKE_SOURCE_DIR}/cells/proone)
 
 if(CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64")
     # The core's CPU: the Pi 4's Cortex-A72. ARMv8.0 with CRC like the A53 of the Pi 3 it was

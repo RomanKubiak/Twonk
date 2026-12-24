@@ -29,7 +29,7 @@ struct Program {
 };
 constexpr Program programs[] = {{fx::stardust, "stardust_lpd", "sd"}, {fx::alienator, "alienator", "al"}, {fx::vacmod, "vacmod", "vm"},
                                {fx::tube2k2m, "tube2k2m", "tb"},
-                               {fx::spring, "spring", "sp"}, {fx::bbd, "bbd", "bb"}};
+                               {fx::spring, "spring", "sp"}, {fx::bbd, "bbd", "bb"}, {fx::proone, "proone", "p1"}};
 
 const Program* programOf(int type)
 {
