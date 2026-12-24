@@ -358,7 +358,10 @@ int main()
                 if (mod > 0.0f) rack.polyMod(0, level, mod, lfo.data(), 512);
                 rack.polyBegin(0, 512, {});
                 std::this_thread::sleep_for(std::chrono::milliseconds(11));   // a block behind: in its own time
-                if (!rack.polyEnd(0, l.data(), r.data(), 512, CellHost::nowNs() + 2000000000)) continue;
+                if (!rack.polyEnd(0, l.data(), r.data(), 512, CellHost::nowNs() + 2000000000)) {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(40));   // a busy machine: let it catch up
+                    continue;
+                }
                 for (float v : l) peak = std::max(peak, std::fabs(v));
             }
             return peak;

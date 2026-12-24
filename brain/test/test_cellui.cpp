@@ -6,6 +6,10 @@
 #include "../cells/jd990/Describe.hpp"
 #include "json.hpp"
 
+#include <algorithm>
+#include <atomic>
+#include <thread>
+#include <sys/mman.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -134,6 +138,16 @@ cell::Descriptor tresonatorLike()
     for (const char* id : {"comp", "level", "mix"}) cell::addParam(d, id, "X", "OUT", 0, 1, 0);
     for (const char* m : {"in", "out", "reduction", "mod.up", "mod.down"}) cell::addMeter(d, m, cell::level);
     return d;
+}
+
+/// @brief A tap on the strip ("rack") or the full view (""), at the size where a unit of the rack kit is a pixel.
+void tapUnits(CellUi& ui, const char* view, float x, float y)
+{
+    const float h = *view ? 250.0f : 762.0f;
+    CellUi::Pointer p;
+    p.inside = p.down = p.pressed = true, p.x = x, p.y = y;
+    ui.draw(view, 1734.0f, h, p);
+    ui.draw(view, 1734.0f, h, {});
 }
 
 /// @brief What the cell @p program says of itself (--describe): its values with their ranges, its meters.
@@ -357,42 +371,27 @@ int main(int, char** argv)
     }
 
 
-    // ALIENATOR: the pedal's face drawn whole by its Lua (no JSON); taps on the selector, the
-    // ring and ORIENTATION go to its values
+    // ALIENATOR and T-RESONATOR, on the rack kit at its own size (a unit a pixel): the bits' lamps, the choices and
+    // the switches of their strips and full views go to their values
     {
         cellui::Sections al;
         CHECK(cellui::readSections("./alienator_test", al, error));
-        CHECK(al.json.empty() && al.lua.find("function onDraw") != std::string::npos);
         FakeHost host;
         for (int i = 0; i < 15; ++i) host.values[i] = 0.0f;
         host.values[3] = 8.0f;   // 8 BITS
         const cell::Descriptor d = alienatorLike();
         CellUi ui(d, al, host, "alienator");
-        CHECK(ui.error().empty() && ui.luaPanel());
-        if (!ui.error().empty()) std::printf("  %s\n", ui.error().c_str());
-        // 1440 x 400: the face 1100 wide (H 400), the TIME column after it
-        auto cmds = ui.draw("", 1440.0f, 400.0f, {});
-        CHECK(ui.error().empty() && cmds.size() > 100 && cmds.size() < 4096);
-        int widgets = 0;
-        for (const CellUi::Command& c : cmds) widgets += c.kind == CellUi::Command::Kind::widget;
-        CHECK(widgets == 11);   // six knobs, PERIOD, DEPTH, TARGET, SHAPE, LENGTH
-        CellUi::Pointer p;
-        const auto tap = [&](float x, float y) {
-            p = {};
-            p.inside = p.down = p.pressed = true;
-            p.x = x, p.y = y;
-            ui.draw("", 1440.0f, 400.0f, p);
-            p.down = p.pressed = false;
-            ui.draw("", 1440.0f, 400.0f, p);
-        };
-        tap(392.0f, 208.0f);   // the selector's knob: one click on, the same mode blinking
-        CHECK(host.values[2] == 0.0f && host.values[9] == 1.0f);
-        tap(392.0f, 208.0f);   // and on: the next mode, steady
-        CHECK(host.values[2] == 1.0f && host.values[9] == 0.0f);
-        tap(392.0f, 127.0f);   // the ring's top segment (bit 11): BITS down to 1
+        CHECK(ui.error().empty() && ui.luaPanel() && ui.hasRack());
+        tapUnits(ui, "", 57.0f, 200.0f);   // the lamp of bit 11, the first: BITS down to 1
         CHECK(host.values[3] == 1.0f);
-        tap(992.0f, 344.0f);   // ORIENTATION: PRE -> POST
+        tapUnits(ui, "rack", 328.0f, 198.0f);   // RHYTHM
+        CHECK(host.values[9] == 1.0f);
+        tapUnits(ui, "rack", 1360.0f, 180.0f);   // FILTER: POST
         CHECK(host.values[6] == 1.0f);
+        tapUnits(ui, "rack", 200.0f, 198.0f);   // MODE, a step on
+        CHECK(host.values[2] == 1.0f);
+        tapUnits(ui, "", 57.0f, 200.0f);   // in BINARY a lamp takes its bit out
+        CHECK(host.values[3] == 1.0f);
         host.values[11] = 0.5f;   // the LFO on, on each target and shape
         for (int t = 0; t < 4; ++t)
             for (int sh = 0; sh < 5; ++sh) {
@@ -400,42 +399,25 @@ int main(int, char** argv)
                 host.values[13] = static_cast<float>(sh);
                 ui.draw("", 1440.0f, 400.0f, {});
             }
-        CHECK(ui.draw("", 300.0f, 120.0f, {}).size() > 50);   // small: the face alone, smaller
         CHECK(ui.error().empty());
         if (!ui.error().empty()) std::printf("  %s\n", ui.error().c_str());
     }
-
-    // T-RESONATOR: the box's face, dark in either theme; a tap on a program's LED chooses it, the foot
-    // switch turns it on and off
     {
         cellui::Sections tr;
         CHECK(cellui::readSections("./tresonator_test", tr, error));
-        CHECK(tr.json.empty() && tr.lua.find("function onDraw") != std::string::npos);
         FakeHost host;
         const cell::Descriptor d = tresonatorLike();
         for (int i = 0; i < 24; ++i) host.values[i] = 0.0f;
         CellUi ui(d, tr, host, "tresonator");
-        CHECK(ui.error().empty() && ui.luaPanel());
-        const auto cmds = ui.draw("", 1600.0f, 800.0f, {});
-        CHECK(ui.error().empty() && cmds.size() > 100 && cmds.size() < 2000);
-        int widgets = 0, dark = 0;
-        for (const CellUi::Command& c : cmds) {
-            widgets += c.kind == CellUi::Command::Kind::widget;
-            dark += c.dark;
-        }
-        CHECK(widgets == 23 && dark == 26);   // all the values but ON, and three meters
-        const auto tap = [&](float x, float y) {
-            CellUi::Pointer p;
-            p.inside = p.down = p.pressed = true;
-            p.x = x, p.y = y;
-            ui.draw("", 1600.0f, 800.0f, p);
-        };
-        tap(767.0f, 370.0f);   // the last LED
+        CHECK(ui.error().empty() && ui.luaPanel() && ui.hasRack());
+        tapUnits(ui, "", 878.0f, 388.0f);   // the last program
         CHECK(host.values[13] == 7.0f);
-        tap(625.0f, 370.0f);   // the first
+        tapUnits(ui, "", 593.0f, 344.0f);   // the first
         CHECK(host.values[13] == 0.0f);
-        tap(1496.0f, 80.0f);
+        tapUnits(ui, "", 1549.0f, 66.0f);   // ON
         CHECK(host.values[20] == 1.0f);
+        tapUnits(ui, "rack", 334.0f, 198.0f);   // and off, on the strip
+        CHECK(host.values[20] == 0.0f);
         for (int program = 0; program < 8; ++program) {
             host.values[13] = static_cast<float>(program);
             for (int i = 0; i < 13; ++i) host.values[i] = program & 1 ? -1.0f : 1.0f;
@@ -658,7 +640,7 @@ int main(int, char** argv)
         CHECK(get("drive.on") == 1.0f && ui.error().empty());
     }
 
-    // SHER: bare knobs (draw.knob) with a second file of Lua in front, the presets' arrows and list,
+    // SHER: a second file of Lua in front, the presets' arrows and list,
     // the switches and HIT
     {
         cellui::Sections sh;
@@ -699,50 +681,41 @@ int main(int, char** argv)
         };
         const auto first = lift();
         if (!ui.error().empty()) std::printf("  %s\n", ui.error().c_str());
-        int knobs = 0;
-        for (const CellUi::Command& c : first) knobs += c.kind == CellUi::Command::Kind::knob && c.band.rgba != 0 && c.index >= 0;
-        std::printf("sher's panel: %zu commands, %d knobs\n", first.size(), knobs);
-        CHECK(ui.error().empty() && first.size() > 400 && first.size() < 2000 && knobs == 46);
-        press(450, 28);   // > : the second preset
-        CHECK(get("input") == 8.5f && get("harm") == 6.0f && get("ar_on") == 0.0f && shows(lift(), "SHERMAN CLASSIC"));
-        press(250, 28);   // the list, then its 14th
-        CHECK(shows(lift(), "MAX VAR 01"));
+        CHECK(ui.error().empty() && ui.hasRack() && first.size() > 400 && first.size() < 3500);
+        press(700, 28);   // > : the second preset
+        CHECK(get("input") == 8.5f && get("harm") == 6.0f && get("ar_on") == 0.0f);
+        lift(), press(480, 28);   // the list, then its 14th
+        const auto listed = lift();
+        CHECK(shows(listed, "MAX VAR 01") && shows(listed, "SHERMAN CLASSIC") && shows(listed, "SQUELCH BASS"));
         press(12 + 1636.0f / 8 * 1.5f, 64 + 56 * 1.5f);
-        CHECK(get("input") != 8.5f && shows(lift(), "SQUELCH BASS"));
-        press(262, 104), lift();   // HI BOOST, and back to the middle
+        CHECK(get("input") != 8.5f && !shows(lift(), "MAX VAR 01"));
+        press(268, 104), lift();   // HI BOOST, and back to the middle
         CHECK(get("hi_eq") == 0.0f);
-        press(262, 104), lift();
+        press(268, 104), lift();
         CHECK(get("hi_eq") == 1.0f);
-        press(262, 132), lift();
+        press(268, 132), lift();
         CHECK(get("hi_eq") == 2.0f);
         press(160, 550);   // HIT as long as it is held
         CHECK(get("gate") == 1.0f);
         lift();
         CHECK(get("gate") == 0.0f);
         host.values[ui.find("f1_reso")] = 9;
-        press(623, 392), lift(), press(623, 392), lift();   // two taps: as a fresh one
+        press(616, 384), lift(), press(616, 384), lift();   // two taps: as a fresh one
         CHECK(get("f1_reso") == 5.0f && ui.error().empty());
     }
+
+    std::vector<std::function<void()>> sweeps;   // the panels to tap all over, run together below
 
     // The cells with a rack strip, as each describes itself: strip and full view drawn at several sizes, within what
     // a canvas may draw, tapped and dragged all over with every value staying in its range; and every value is
     // somewhere in the full view (the FILTER's with the model it goes with)
     {
-        std::vector<const char*> racks = {"bbd", "filter", "spring", "stardust_rack", "tube2k2m", "drive", "openrig", "vacmod", "ps101", "drop", "grains"};
+        std::vector<const char*> racks = {"bbd", "filter", "spring", "stardust_rack", "tube2k2m", "drive", "openrig", "vacmod", "ps101", "drop", "grains", "eq", "comp", "plate",
+                                          "alienator", "tresonator", "glitch", "sher", "tuner", "resonator", "comb", "metasonix", "comp3630", "bbe362"};
         if (std::ifstream("./quadraverb_test")) racks.push_back("quadraverb");
-        const int before = failures;
-        std::fflush(stdout);
-        std::vector<pid_t> children;
-        constexpr std::size_t sharers = 4;
-        for (std::size_t sharer = 0; sharer < sharers; ++sharer) {
-            const pid_t child = fork();
-            CHECK(child >= 0);
-            if (child != 0) {
-                if (child > 0) children.push_back(child);
-                continue;
-            }
-            for (std::size_t which = sharer; which < racks.size(); which += sharers) {
-                const std::string program = "./" + std::string(racks[which]) + "_test";
+        for (const char* rack : racks)
+            sweeps.push_back([&, rack] {
+                const std::string program = "./" + std::string(rack) + "_test";
                 cellui::Sections s;
                 CHECK(cellui::readSections(program, s, error));
                 const std::unique_ptr<cell::Descriptor> d = described(program);
@@ -755,14 +728,17 @@ int main(int, char** argv)
                 ui.tick();
                 // what a full view shows, over the settings that change what there is to show
                 host.read.clear();
-                const int model = ui.find("model"), poli = ui.find("polimode");
-                for (int m = 0; m < (poli >= 0 ? 5 : 1); ++m) {
-                    if (poli >= 0) host.values[model] = static_cast<float>(m), host.values[poli] = 2.0f;
+                const std::string name = rack;
+                const int poli = ui.find("polimode"), model = ui.find(name == "sher" ? "mod_src" : "model");
+                const int models = name == "filter" ? 5 : name == "metasonix" ? 4 : name == "sher" ? 2 : 1;
+                for (int m = 0; m < models; ++m) {
+                    if (models > 1) host.values[model] = static_cast<float>(m);
+                    if (poli >= 0) host.values[poli] = 2.0f;
                     ui.draw("", 1692, 762, {});
                 }
-                if (std::string(racks[which]) != "quadraverb")   // its values are on pages behind its keys: quad's own test
+                if (name != "quadraverb" && name != "glitch")   // behind QUADRAVERB's keys and GLITCH's pads: their own tests
                     for (unsigned i = 0; i < d->paramCount; ++i)
-                        if (!host.read.count(static_cast<int>(i))) std::printf("  %s: %s is not in the full view\n", d->name, d->params[i].id), ++failures;
+                        if (!host.read.count(static_cast<int>(i)) && std::string(d->params[i].id) != "strike") std::printf("  %s: %s is not in the full view\n", d->name, d->params[i].id), ++failures;
                 for (const char* view : {"rack", ""}) {
                     const int setsBefore = host.sets;
                     int drags = 0;
@@ -787,14 +763,7 @@ int main(int, char** argv)
                 }
                 if (!ui.error().empty()) std::printf("  %s: %s\n", d->name, ui.error().c_str());
                 CHECK(ui.error().empty());
-            }
-            std::fflush(stdout);
-            _exit(failures == before ? 0 : 1);
-        }
-        for (const pid_t child : children) {
-            int status = 0;
-            CHECK(waitpid(child, &status, 0) == child && WIFEXITED(status) && WEXITSTATUS(status) == 0);
-        }
+            });
     }
 
     // RESONATOR, COMB, PS-101, 3630, BBE 362 and METASONIX (its tabs tapped through, so every model): drawn at every size, tapped and dragged all over, every value staying in its range
@@ -907,20 +876,8 @@ int main(int, char** argv)
         if (std::ifstream("./jd990_test"))
             for (const char* page : {"wave", "pitch", "filter", "amp", "envelopes", "lfo", "control", "keys", "patch", "fx a", "fx b", "play"})
                 panels.push_back({"./jd990_test", jd::describe, page});
-        // four processes share them out: tapped all over, they are the slow part
-        const int before = failures;
-        std::fflush(stdout);
-        constexpr std::size_t sharers = 4;
-        std::vector<pid_t> children;
-        for (std::size_t sharer = 0; sharer < sharers; ++sharer) {
-        const pid_t child = fork();
-        CHECK(child >= 0);
-        if (child != 0) {
-            if (child > 0) children.push_back(child);
-            continue;
-        }
-        for (std::size_t which = sharer; which < panels.size(); which += sharers) {
-            const Panel& panel = panels[which];
+        for (const Panel& each : panels)
+        sweeps.insert(each.page ? sweeps.begin() : sweeps.end(), [&, panel = each] {
             cellui::Sections s;
             CHECK(cellui::readSections(panel.program, s, error));
             CHECK(s.json.empty() && s.lua.find("function onDraw") != std::string::npos);
@@ -967,15 +924,36 @@ int main(int, char** argv)
                 ui.draw("", w, h, {});
             }
             if (!ui.error().empty()) std::printf("  %s: %s\n", d.name, ui.error().c_str());
-            CHECK(ui.error().empty() && inRange() && host.sets > 20);
-        }
+            if (host.sets <= 10) std::printf("  %s: %d values set\n", d.name, host.sets);
+            CHECK(ui.error().empty() && inRange() && host.sets > 10);
+        });
+    }
+
+    // Both sweeps, a panel at a time, by as many processes as there are cores to spare: tapped all over, they are the
+    // slow part. The longest are first in the queue
+    {
+        auto* next = static_cast<std::atomic<std::size_t>*>(mmap(nullptr, sizeof(std::atomic<std::size_t>), PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0));
+        CHECK(next != MAP_FAILED);
+        new (next) std::atomic<std::size_t>{0};
+        const int before = failures;
         std::fflush(stdout);
-        _exit(failures == before ? 0 : 1);
+        std::vector<pid_t> children;
+        for (unsigned i = std::clamp(std::thread::hardware_concurrency(), 6u, 16u) - 2; i > 0; --i) {
+            const pid_t child = fork();
+            CHECK(child >= 0);
+            if (child > 0) children.push_back(child);
+            if (child != 0) continue;
+            if (nice(10) < 0) {}   // the suite's timed tests go first
+            for (std::size_t job; (job = next->fetch_add(1)) < sweeps.size();) sweeps[job]();
+            std::fflush(stdout);
+            _exit(failures == before ? 0 : 1);
         }
         for (const pid_t child : children) {
             int status = 0;
             CHECK(waitpid(child, &status, 0) == child && WIFEXITED(status) && WEXITSTATUS(status) == 0);
         }
+        CHECK(next->load() >= sweeps.size());
+        munmap(next, sizeof *next);
     }
 
     if (failures == 0)

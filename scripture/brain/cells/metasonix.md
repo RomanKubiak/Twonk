@@ -29,7 +29,7 @@ Added for an insert:
 | The four netlists | [Boards.hpp](../../../brain/cells/metasonix/Boards.hpp), [Boards.cpp](../../../brain/cells/metasonix/Boards.cpp) |
 | The circuit solver | [Net.hpp](../../../brain/cells/metasonix/Net.hpp), [Net.cpp](../../../brain/cells/metasonix/Net.cpp) |
 | The tube models | [Tubes.hpp](../../../brain/cells/metasonix/Tubes.hpp) |
-| The panel: each model's front as a Soviet instrument plate with a glitch over it (Cyrillic in a 5×7 pixel font, the English under it), the models as push-keys, the insert's side in neon | [panel.lua](../../../brain/cells/metasonix/panel.lua) |
+| The panel: each model's front as a Soviet instrument plate with a glitch over it (Cyrillic in a 5×7 pixel font, the English under it), the models as push-keys, the insert's side in neon; its rack strip has the model and that model's knobs | [panel.lua](../../../brain/cells/metasonix/panel.lua) |
 | Presets (17) | [presets.txt](../../../brain/cells/metasonix/presets.txt) |
 | The fits against the datasheets; the check against ngspice | [brain/tools/metasonix/fit.cpp](../../../brain/tools/metasonix/fit.cpp), [check.cpp](../../../brain/tools/metasonix/check.cpp) |
 | Tests | [test_metasonix.cpp](../../../brain/test/test_metasonix.cpp) |

@@ -1,228 +1,102 @@
--- ALIENATOR's panel: the pedal's face, drawn whole (no panel.json; see docs/brain/cells.md,
--- "Panels" and docs/brain/cells/alienator.md).
---
--- The selector in the middle with the eight modes round it, each with its LED (the chosen one
--- blinks with the rhythm's gate); inside it the 12-bit word's ring, lit by the bits that toggle;
--- the pedal's six knobs on their blue shapes; the readout and ORIENTATION at the right; and a
--- TIME column: the rhythm's PERIOD with a beat light, the LFO's shape with its phase running
--- through it, DEPTH, TARGET, SHAPE and LENGTH.
+-- ALIENATOR's panel, on the rack kit (cells/runtime/rack.lua): its strip and its full view
+-- (scripture/brain/cells/alienator.md). The twelve bits of the word are lamps that light as they toggle; a tap on
+-- one sets BITS down to it (BINARY: that bit out). Beside them a wave through the chosen mode.
 
-local modeLabel = { "MAG", "BIN", "FOLD I", "FOLD II", "FOLD III", "FOLD IV", "SWAP I", "SWAP II" }
-local modeName = { "MAGNITUDE", "BINARY", "FOLD I", "FOLD II", "FOLD III", "FOLD IV", "SWAP I", "SWAP II" }
-local modeDeg = { 135, 45, 180, -150, -120, -90, -60, -30 }
-local periodName = { "1/32", "1/16", "1/8T", "1/8", "1/4", "1/2", "1 BAR", "2 BARS" }
+local MAG, BIN = 0, 1
+local shortModes = { "MAG", "BIN", "FOLD 1", "FOLD 2", "FOLD 3", "FOLD 4", "SWAP 1", "SWAP 2" }
 local periodBeats = { 0.125, 0.25, 1 / 3, 0.5, 1, 2, 4, 8 }
 local lengthBeats = { 0, 0.25, 0.5, 1, 2, 4, 8, 16 }   -- LENGTH's first: the PERIOD
-local targetKnob = { "rate", "cutoff", nil, "drive" }  -- BITS moves the ring, not a knob
-
-local blue = "#265ca8"
-local face = "#265ca814"
-local blob = "#265ca84d"
-local edge = "#265ca873"
-local red = "#e23a28"
-local function redA(a) return string.format("#e23a28%02x", math.floor(math.max(0, math.min(1, a)) * 255)) end
-
-local leds = {}                 -- the ring's segments, decaying
+local targets = { "rate", "cutoff", "bits", "drive" }
+local leds = {}
 for b = 0, 11 do leds[b] = 0 end
-local drag = nil                -- the selector's drag: { acc, moved, x, y }
-local wasDown = false
-local ownBeat = 0               -- the beat for the drawing while the transport is stopped
 
-local function dir(deg)
-  local a = deg * math.pi / 180
-  return math.cos(a), math.sin(a)
-end
-
-local function inside(px, py, x, y, w, h) return px >= x and px < x + w and py >= y and py < y + h end
-
--- the LFO's shape at phase p (0..1), -1..1, as the cell makes it (S&H drawn as steps)
-local function shapeAt(shape, p)
-  if shape == 1 then return p < 0.5 and 4 * p - 1 or 3 - 4 * p
-  elseif shape == 2 then return 2 * p - 1
-  elseif shape == 3 then return p < 0.5 and 1 or -1
-  elseif shape == 4 then
-    local steps = { 0.6, -0.3, 0.9, -0.8 }
-    return steps[math.floor(p * 4) % 4 + 1]
-  end
-  return math.sin(2 * math.pi * p)
-end
-
-local function step(state)
-  state = math.max(0, math.min(15, state))
-  param.set("mode", state // 2)
-  param.set("rhythm", state % 2)
-end
-
-function onDraw(w, h, canvas)
-  if canvas ~= "" then return end
-  local H = math.min(h, w / 3.6)
-  local W = H * 2.75
-  local fx, fy = 0, math.max(0, h - H) * 0.5
-  local function at(u, v) return fx + u * H, fy + v * H end
-  local px, py, down, pressed = draw.pointer()
-  local released = wasDown and not down
-  wasDown = down or false
-
-  local m = math.floor(param.get("mode") + 0.5)          -- 0..7
-  local blink = param.get("rhythm") >= 0.5
-  local bits = math.floor(param.get("bits") + 0.5)       -- 1..12
-  local post = param.get("filter") >= 0.5
-  local period = math.floor(param.get("period") + 0.5)   -- 0..7
-  local depth = param.get("lfo.depth")
-  local target = math.floor(param.get("lfo.target") + 0.5)
-  local shape = math.floor(param.get("lfo.shape") + 0.5)
-  local length = math.floor(param.get("lfo.length") + 0.5)
-  local lfo = meter.get("lfo")                           -- 0..1, the LFO now (0 while it is off)
-  local gateOn = not blink or meter.get("gate") > 0.5
-
-  -- the beat: the transport's while it plays; counted on here at its tempo while stopped
-  if core.running() then ownBeat = core.beat() else ownBeat = ownBeat + core.tempo() / 60 / 60 end
-
-  -- the face and the blue shapes the knobs sit on, joined to the selector
-  draw.rect(fx, fy, W, H, { colour = face, fill = true, round = H * 0.07 })
-  draw.rect(fx, fy, W, H, { colour = edge, round = H * 0.07, thick = 1.5 })
-  local cx, cy = at(0.98, 0.52)
-  local R = 0.46 * H
-  local knobs = {
-    { "cutoff", 0.25, 0.27, "CUTOFF" }, { "reso", 0.25, 0.76, "RESO" },
-    { "drive", 1.66, 0.27, "INPUT DRIVE" }, { "output", 2.0, 0.27, "OUTPUT" },
-    { "rate", 1.66, 0.76, "SAMPLE RATE" }, { "mix", 2.0, 0.76, "MIX" } }
-  for _, k in ipairs(knobs) do
-    local mx, my = at(k[2], k[3] + 0.02)
-    draw.line(cx, cy, mx, my, { colour = blob, thick = H * 0.12 })
-    draw.circle(mx, my, H * 0.15, { colour = blob, fill = true })
-    if depth > 0 and targetKnob[target + 1] == k[1] then   -- the LFO's target: a halo breathing with it
-      draw.circle(mx, my, H * (0.16 + 0.025 * lfo), { colour = redA(0.25 + 0.6 * lfo), thick = H * 0.012 })
-    end
-  end
-  draw.circle(cx, cy, R * 1.07, { colour = blob, fill = true })
-  draw.circle(cx, cy, R * 0.98, { colour = "panel", fill = true })   -- opaque over the joins, then tinted
-  draw.circle(cx, cy, R * 0.98, { colour = face, fill = true })
-  local kw, kh = 0.33 * H, 0.46 * H
-  for _, k in ipairs(knobs) do
-    local x, y = at(k[2], k[3])
-    draw.widget(k[1], x - kw * 0.5, y - kh * 0.5, kw, kh, { widget = "knob", label = k[4] })
-  end
-
-  -- the eight modes round the selector: a tap chooses one, steady; on the chosen one it
-  -- switches between steady and blinking
-  for k = 0, 7 do
-    local dx, dy = dir(modeDeg[k + 1])
-    local sel = k == m
-    draw.circle(cx + dx * R * 0.66, cy + dy * R * 0.66, H * 0.022, { colour = (sel and gateOn) and red or redA(0.18), fill = true })
-    local tx, ty = cx + dx * R * 0.83, cy + dy * R * 0.83
-    local tw, th = H * 0.24, H * 0.07
-    draw.text(modeLabel[k + 1], tx - tw * 0.5, ty - th * 0.5, { w = tw, h = th, size = H * 0.04, colour = sel and blue or "dim", align = "center" })
-    if pressed and inside(px, py, tx - tw * 0.5, ty - th * 0.8, tw, th * 1.6) then
-      if sel then param.set("rhythm", blink and 0 or 1) else param.set("mode", k); param.set("rhythm", 0) end
-    end
-  end
-
-  -- the word's ring: bit 11 at the top, clockwise to bit 0; the bits BITS keeps lit by their
-  -- toggling, a tap sets BITS down to that bit (BINARY: that bit out)
+local function beat() return core.running() and core.beat() or frame / 60 * core.tempo() / 60 end
+local function kept(b) if at("mode") == BIN then return b ~= 12 - at("bits") end return b >= 12 - at("bits") end
+local function word12(x, y, w, h)         -- bit 11 first
+  frameOf(x, y, w, h, red)
+  local each = (w - 12) / 12
   for i = 0, 11 do
-    local b = 11 - i
-    local on = meter.get("bit." .. b)
-    leds[b] = math.max(leds[b] * 0.8, on > 0.5 and 1 or 0)
-    local dx, dy = dir(-90 + 30 * i)
-    local x0, y0 = cx + dx * R * 0.34, cy + dy * R * 0.34
-    local x1, y1 = cx + dx * R * 0.54, cy + dy * R * 0.54
-    local kept
-    if m == 1 then kept = b ~= 12 - bits else kept = b >= 12 - bits end
-    local lit = kept and (0.22 + 0.78 * leds[b]) or 0.06
-    draw.line(x0, y0, x1, y1, { colour = redA(lit), thick = R * 0.08 })
-    local mx, my = (x0 + x1) * 0.5, (y0 + y1) * 0.5
-    if pressed and inside(px, py, mx - R * 0.085, my - R * 0.085, R * 0.17, R * 0.17) then param.set("bits", 12 - b) end
-  end
-  if depth > 0 and target == 2 then   -- the LFO on BITS: the ring's edge breathes with it
-    draw.circle(cx, cy, R * (0.57 + 0.04 * lfo), { colour = redA(0.2 + 0.5 * lfo), thick = H * 0.01 })
-  end
-
-  -- the knob in the middle: dragged or tapped it steps as the pedal's encoder does, each mode
-  -- steady, then blinking, then the next
-  do
-    local kr = R * 0.27
-    local dx, dy = dir(modeDeg[m + 1])
-    draw.circle(cx, cy, kr, { colour = "#1c1c20", fill = true })
-    draw.circle(cx, cy, kr * 0.5, { colour = "#f0f0ec", fill = true })
-    draw.line(cx + dx * kr * 0.5, cy + dy * kr * 0.5, cx + dx * kr * 0.95, cy + dy * kr * 0.95, { colour = "#f0f0ec", thick = 2.5 })
-    local state = m * 2 + (blink and 1 or 0)
-    if pressed and (px - cx) ^ 2 + (py - cy) ^ 2 <= kr * kr then drag = { acc = 0, moved = false, x = px, y = py } end
-    if drag and down and px then
-      drag.acc = drag.acc + (px - drag.x) - (py - drag.y)
-      drag.x, drag.y = px, py
-      local stepPx = 18
-      local moved = state
-      while drag.acc > stepPx do moved = moved + 1; drag.acc = drag.acc - stepPx; drag.moved = true end
-      while drag.acc < -stepPx do moved = moved - 1; drag.acc = drag.acc + stepPx; drag.moved = true end
-      if math.abs(drag.acc) > 4 then drag.moved = true end
-      if moved ~= state then step(moved) end
-    elseif drag and (released or not px) then
-      if not drag.moved and released then step(state + 1) end   -- a tap: one click on
-      drag = nil
-    end
-  end
-
-  -- the readout and ORIENTATION
-  do
-    local x0, x1 = fx + 2.24 * H, fx + W - H * 0.03
-    local cw = x1 - x0
-    draw.text(modeName[m + 1], x0, fy + H * 0.06, { w = cw, h = H * 0.1, size = H * 0.05, colour = blue, align = "center" })
-    local line = m == 1 and string.format("BIT %d OUT", 12 - bits) or string.format("%d BITS", bits)
-    draw.text(line, x0, fy + H * 0.16, { w = cw, h = H * 0.09, size = H * 0.045, colour = "ink", align = "center" })
-    draw.text(blink and ("RHYTHM " .. periodName[period + 1]) or "STEADY", x0, fy + H * 0.25,
-      { w = cw, h = H * 0.09, size = H * 0.04, colour = blink and red or "dim", align = "center" })
-    draw.text("ORIENTATION", x0, fy + H * 0.50, { w = cw, h = H * 0.08, size = H * 0.04, colour = "dim", align = "center" })
-    local lw, lh, ly = cw * 0.3, H * 0.04, fy + H * 0.62
-    draw.rect(x0 + cw * 0.1, ly, lw, lh, { colour = post and redA(0.15) or red, fill = true, round = lh * 0.3 })
-    draw.rect(x1 - cw * 0.1 - lw, ly, lw, lh, { colour = post and red or redA(0.15), fill = true, round = lh * 0.3 })
-    draw.text("PRE", x0, ly + lh, { w = cw * 0.5, h = H * 0.07, size = H * 0.04, colour = "dim", align = "center" })
-    draw.text("POST", x0 + cw * 0.5, ly + lh, { w = cw * 0.5, h = H * 0.07, size = H * 0.04, colour = "dim", align = "center" })
-    local bx, by, br = (x0 + x1) * 0.5, fy + H * 0.86, H * 0.075
-    draw.circle(bx, by, br, { colour = "#ece4c4", fill = true })
-    draw.circle(bx, by, br, { colour = edge, thick = 1.5 })
-    if pressed and inside(px, py, bx - br * 1.3, by - br * 1.3, br * 2.6, br * 2.6) then param.set("filter", post and 0 or 1) end
-  end
-
-  -- TIME: the rhythm's PERIOD and the LFO
-  do
-    local x0 = fx + W + H * 0.08
-    local cw = math.min(w - x0, H * 0.72)
-    if cw < H * 0.3 then return end
-    draw.rect(x0, fy, cw, H, { colour = face, fill = true, round = H * 0.05 })
-    draw.rect(x0, fy, cw, H, { colour = edge, round = H * 0.05, thick = 1.5 })
-    local pad = H * 0.03
-    local ix, iw = x0 + pad, cw - 2 * pad
-    -- PERIOD, and a light on each of its steps (on the beat; dim while stopped)
-    draw.widget("period", ix, fy + pad, iw * 0.78, H * 0.13, { widget = "list", label = "PERIOD" })
-    local pb = periodBeats[period + 1]
-    local frac = (ownBeat % pb) / pb
-    local beatLit = frac < 0.5 and (blink and 1 or 0.35) or 0.08
-    if not core.running() then beatLit = beatLit * 0.5 end
-    draw.circle(ix + iw * 0.9, fy + pad + H * 0.075, H * 0.025, { colour = redA(beatLit), fill = true })
-    -- the LFO's shape over one cycle, its phase running through it
-    local sy, sh = fy + H * 0.2, H * 0.24
-    local sw = iw * 0.55
-    draw.rect(ix, sy, sw, sh, { colour = "well", fill = true, round = 3 })
-    local lenB = length == 0 and pb or lengthBeats[length + 1]
-    local phase = (ownBeat % lenB) / lenB
-    local n = 32
-    local lx, ly
-    for s = 0, n do
-      local p = s / n
-      local x, y = ix + p * sw, sy + sh * (0.5 - 0.42 * shapeAt(shape, p))
-      if lx then draw.line(lx, ly, x, y, { colour = depth > 0 and blue or "dim", thick = 1.5 }) end
-      lx, ly = x, y
-    end
-    if depth > 0 then
-      draw.line(ix + phase * sw, sy, ix + phase * sw, sy + sh, { colour = redA(0.35) })
-      draw.circle(ix + phase * sw, sy + sh * (0.5 - 0.42 * (2 * lfo - 1)), H * 0.018, { colour = red, fill = true })
-    end
-    draw.text("LFO", ix, sy + sh, { w = sw, h = H * 0.06, size = H * 0.04, colour = "dim", align = "center" })
-    draw.widget("lfo.depth", ix + sw + pad, sy - H * 0.02, iw - sw - pad, H * 0.3, { widget = "knob", label = "DEPTH" })
-    local ly0, lh = fy + H * 0.53, H * 0.145
-    draw.widget("lfo.target", ix, ly0, iw, lh, { widget = "list", label = "TARGET" })
-    draw.widget("lfo.shape", ix, ly0 + lh, iw, lh, { widget = "list", label = "SHAPE" })
-    draw.widget("lfo.length", ix, ly0 + 2 * lh, iw, lh, { widget = "list", label = "LENGTH" })
+    local b, bx = 11 - i, x + 6 + i * each
+    if tap(bx, y, each, h) then param.set("bits", 12 - b) touched = "bits" end
+    leds[b] = max(leds[b] * 0.8, meter.get("bit." .. b) > 0.5 and 1 or 0)
+    local lit = kept(b)
+    rect(bx + 2, y + 8, each - 4, h - 34, { colour = tint(lit and red or grey, lit and 0.25 + 0.75 * leds[b] or 0.12), fill = true, glow = lit and 9 * leds[b] or 0 })
+    write(tostring(b), bx, y + h - 13, each, 2, lit and white or grey, 0)
   end
 end
+-- one cycle in and out, a sketch: quantised to the bits, folded or its halves swapped
+local function crush(v)
+  local m, steps = at("mode"), 2 ^ (at("bits") - 1)
+  if m == BIN then return floor(v * 6 + 0.5) / 6 + (floor((v + 1) * 2 ^ min(6, at("bits"))) % 2 - 0.5) * 0.35 end
+  if m >= 2 and m <= 5 then v = v * (1.4 + (m - 2) * 0.9) v = 1 - abs((v + 1) % 4 - 2) end
+  if m >= 6 then v = v + (m == 6 and 1 or 0.5) if v > 1 then v = v - 2 end end
+  return floor(v * steps + 0.5) / steps
+end
+local function wave(x, y, w, h)
+  frameOf(x, y, w, h, cyan)
+  local big, cy, a = w > 500, y + h / 2, h * 0.36
+  local hold = 1 + floor((1 - param.get("rate")) * 14)
+  draw.keep(string.format("wave%g:%d:%d:%d", w, at("mode"), at("bits"), hold), function()
+    local clean = {}
+    for i = 0, 60 do clean[#clean + 1], clean[#clean + 2] = x + 4 + (w - 8) * i / 60, cy - sin(i / 60 * 4 * math.pi) * a end
+    path(clean, tint(white, 0.35), 1.5)
+    columns(x + 4, w - 8, 3, function(t)
+      return cy - max(-1.25, min(1.25, crush(sin(floor(t * 180 / hold) * hold / 180 * 4 * math.pi)))) * a
+    end, red)
+  end)
+  write(infoOf("mode").options[at("mode") + 1], x + 10, y + 16, w - 20, big and 4 or 2.5, white, -1)
+end
+local function shapeAt(p)
+  local k = at("lfo.shape")
+  if k == 1 then return p < 0.5 and 4 * p - 1 or 3 - 4 * p elseif k == 2 then return 2 * p - 1 elseif k == 3 then return p < 0.5 and 1 or -1
+  elseif k == 4 then return ({ 0.6, -0.3, 0.9, -0.8 })[floor(p * 4) % 4 + 1] end
+  return sin(2 * math.pi * p)
+end
+local function lfo(x, y, w, h)
+  local on = param.get("lfo.depth") > 0
+  local c = on and hot or grey
+  frameOf(x, y, w, h, c)
+  local p = {}
+  for i = 0, 64 do p[#p + 1] = x + 4 + (w - 8) * i / 64 p[#p + 1] = y + h / 2 - shapeAt(i / 64) * h * 0.36 end
+  path(p, c, 3, on and 6 or 0)
+  local long = at("lfo.length") == 0 and periodBeats[at("period") + 1] or lengthBeats[at("lfo.length") + 1]
+  local t = beat() % long / long
+  rect(x + 4 + (w - 12) * t, y + 2, 4, h - 4, { colour = tint(white, on and 0.8 or 0.3), fill = true })
+  write(on and "LFO > " .. param.text("lfo.target") or "LFO OFF", x + 10, y + 16, w - 20, 2.5, white, -1)
+end
+local function gate(x, y)                 -- the rhythm's lamp
+  local lit = at("rhythm") == 0 and 0.35 or meter.get("gate") > 0.5 and 1 or 0.1
+  rect(x, y, 22, 22, { colour = tint(red, lit), fill = true, glow = 14 * lit })
+end
+
+function onRack(w, h)
+  front(w, h, red, "slash", function()
+    camo(173, 0, 0, 470, 250, "#a8283a", 1, 0.44)
+    logo("ALIENATOR", 24, 30, 390, 72, "split", red, cyan)
+    tag("TWELVE BITS, REWIRED", 26, 116, 270, 15, white)
+    picks("mode", 26, 176, 220, 44, red)
+    flip("rhythm", 268, 176, 120, 44, orange, "RHYTHM", { "STEADY", "BLINK" })
+    gate(400, 187)
+    word12(446, 32, 330, 106)
+    wave(446, 160, 330, 62)
+    row({ "drive", "rate", "bits" }, 850, 126, 104, 36, { red, red, orange })
+    row({ "cutoff", "reso" }, 1172, 126, 104, 36, cyan)
+    keys("filter", 1328, 92, 66, 60, cyan, nil, "FILTER", 1)
+    row({ "output", "mix" }, 1454, 126, 104, 36, white)
+  end)
+end
+
+local view = { name = "ALIENATOR", line = "TWELVE BITS, REWIRED", seed = 173, style = "split", c = red, c2 = cyan, lcd = "rose",
+  picture = function(x, y, w, h)
+    word12(x, y, w * 0.40, h) wave(x + w * 0.40 + 22, y, w * 0.32 - 22, h) lfo(x + w * 0.72 + 22, y, w * 0.28 - 22, h)
+    gate(x + w - 34, y + h - 34)
+  end,
+  chain = function() return shortModes[at("mode") + 1] .. " " .. (at("mode") == BIN and "BIT " .. 12 - at("bits") .. " OUT" or at("bits") .. " BITS") end,
+  groups = function()
+    local still = param.get("lfo.depth") <= 0
+    return { { { "BITS", red, { { "mode", keys = shortModes, u = 3.6, across = 4 }, { "bits" }, { "drive" }, { "rate" } } },
+        { "FILTER", cyan, { { "cutoff" }, { "reso" }, { "filter", keys = true, u = 1.5 } } }, { "OUT", white, { { "output" }, { "mix" } } } },
+      { { "RHYTHM", orange, { { "rhythm", keys = true, u = 1.7 }, { "period", keys = true, u = 3, across = 4 } } },
+        { "LFO", hot, { { "lfo.depth" }, { "lfo.target", keys = true, u = 1.7, across = 2 }, { "lfo.shape", keys = true, u = 2.4, across = 3 }, { "lfo.length", keys = true, u = 3, across = 4, idle = still } } } } }
+  end }
+function onDraw(w, h) full(w, h, view) end

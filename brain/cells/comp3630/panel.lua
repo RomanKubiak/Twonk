@@ -7,6 +7,53 @@
 -- foot, the insert's own: INPUT, MIX, the value last touched, the levels. A knob is turned by dragging;
 -- two quick taps put it back; a switch flips at a tap.
 
+-- Its rack strip, on the kits in front of this file (cells/runtime/rack.lua); the full view below has its own
+-- drawing and hides their names with its own.
+do
+  local side = "a"      -- the channel the knobs are for, while the two are not linked
+  local function lamps(x, y, w, lit, c, name, falling)
+    write(name, x, y + 10, 46, 2, white, -1)
+    local each = (w - 50) / 12
+    for i = 1, 12 do
+      local on = max(0, min(1, lit - (falling and 12 - i or i - 1)))
+      local colour = falling and red or i > 9 and red or i > 6 and yellow or c
+      rect(x + 50 + (i - 1) * each, y, each - 4, 20, { colour = tint(colour, 0.15 + 0.85 * on), fill = true, glow = 7 * on })
+    end
+  end
+  function onRack(w, h)
+    front(w, h, cyan, "pins", function()
+      camo(191, 0, 130, 420, 120, violet, 1)
+      logo("3630", 24, 40, 270, 80, "ghost", hot, cyan)
+      tag("COMPRESSOR, LIMITER, GATE", 26, 132, 270, 14, white)
+      local linked = at("link") == 1
+      if linked then side = "a" end
+      flip("link", 26, 184, 104, 42, green, "LINK", { "DUAL", "LINKED" })
+      for i, c in ipairs({ "a", "b" }) do
+        local x, lit = 146 + (i - 1) * 62, side == c or linked
+        if tap(x, 184, 56, 42) and not linked then side = c lit = true end
+        rect(x, 184, 56, 42, { colour = lit and tint(i == 1 and cyan or hot, 0.92) or "#1d1a24", fill = true, glow = lit and 7 or 0 })
+        rect(x, 184, 56, 42, { colour = lit and white or "#55505f", thick = 1.5 })
+        write(c:upper(), x, 205, 56, 3, lit and coal or white, 0)
+      end
+      frameOf(336, 40, 320, 176, cyan)
+      for i, c in ipairs({ "a", "b" }) do
+        local y = 46 + (i - 1) * 86
+        write(i == 1 and "A" or "B", 346, y + 30, 20, 3, i == 1 and cyan or hot, -1)
+        lamps(376, y + 8, 270, meter.get("gr." .. c), green, "GR", true)
+        lamps(376, y + 40, 270, meter.get("io." .. c), green, at(c .. ".meter") == 1 and "IN" or "OUT", false)
+      end
+      local function of(id) return side .. "." .. id end
+      row({ of("thresh"), of("ratio"), of("attack"), of("release"), of("output") }, 726, 128, 100, 35, { cyan, violet, green, yellow, hot }, { "THRESHOLD", "RATIO", "ATTACK", "RELEASE", "OUTPUT" })
+      row({ of("gate"), of("rate") }, 1230, 128, 96, 31, orange, { "GATE", "GATE RATE" })
+      flip(of("knee"), 1384, 56, 72, 46, yellow, "KNEE", { "SOFT", "HARD" })
+      flip(of("detector"), 1384, 150, 72, 46, green, "DETECT", { "RMS", "PEAK" })
+      flip(of("bypass"), 1470, 56, 72, 46, red, "BYPASS")
+      flip("power", 1470, 150, 72, 46, red, "POWER")
+      kn("mix", 1594, 128, 31, white)
+    end)
+  end
+end
+
 local floor, max, min, abs, sin, cos, sqrt, rad, log = math.floor, math.max, math.min, math.abs, math.sin, math.cos, math.sqrt, math.rad, math.log
 
 local night, white, dim = "#070714", "#f4f0ff", "#8a86b8"

@@ -33,7 +33,7 @@ It describes itself as `filter`, a stereo pair in and out. 1 is the left side, 2
 
 | Value | Group | What it does |
 |---|---|---|
-| GAIN | IN | -24 .. +24 dB into it, clipping softly. Over full scale all eight program LEDs light |
+| GAIN | IN | -24 .. +24 dB into it, clipping softly. Over full scale the program's key turns red |
 | INTENSITY (ENV - LFO) | LFO | Off in the middle. Right: the LFO runs freely. Left: the input's envelope opens and shuts the LFO, which starts again at its top with each attack; with a slow LFO this is the envelope alone |
 | LFO RATE | LFO | A sine, 0.15 .. 22 Hz |
 | ENV AMT 1, 2 | LFO | That modulation onto each cutoff, five octaves either way. The LEDs - and + show which way it goes now |
@@ -99,8 +99,10 @@ The constants are at the top of Resonator.cpp.
 
 ## The panel
 
-The knobs stand where the box has them, spread wider. The arrows are the ways of the sound (white) and
-of the modulation (orange), each as bright as its knob is open. A tap on a program's LED or name
-chooses it, and the big switch is ON. At the right, behind the line, is what the box does not have.
-The row fills the mixer's insert list, up to 760 design pixels, and never less than 360: on a small
-screen the list scrolls (`MixerView::drawInsertList`).
+A rack strip and a full view ([the rack strips](../cells.md#the-rack-strips)).
+
+In the full view the knobs stand where the box has them, spread wider. The arrows are the ways of the sound
+(cyan the filters', violet the delay's) and of the modulation (orange), each brighter as its knob is opened. The
+pair of lamps at each ENV AMT shows which way that filter is pushed. At the right, behind the line, is what the
+box does not have. The strip has the two filters with what crosses between them, PROGRAM, ON, and the CUTOFFs,
+FEEDBACKs, PARAs, LEVEL and MIX.

@@ -80,6 +80,9 @@ diagonal streaks flash at each step an effect plays, in its colour.
 - `<` and `>` move the pattern by a step, ROLL draws a new one, COPY puts it in the next letter and goes
   there, CLEAR empties it. There is no undo: COPY first.
 
+Its rack strip ([the rack strips](../cells.md#the-rack-strips)) has the pattern too, painted the same way, the effects' pads, SEQ, the
+pattern's letter, STEP and ROLL, and the whole's values. What each effect does is set in the full view.
+
 ## What is kept
 
 A cell has at most 96 values, so a pattern's steps are packed, four to a value: `a.1` to `d.8`, each the

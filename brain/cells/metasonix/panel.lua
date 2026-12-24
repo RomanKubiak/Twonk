@@ -17,6 +17,39 @@
 -- A knob is turned by dragging; two quick taps put it back where a fresh unit has it; a switch turns
 -- to its other setting at a tap.
 
+-- Its rack strip, on the kits in front of this file (cells/runtime/rack.lua); the full view below has its own
+-- drawing and hides their names with its own.
+do
+  local models = {
+    { "TX-1", "VACUUM TUBE AGONIZER", hot, { { "tx1level", "LEVEL" }, { "grind", "GRIND" }, { "strangle", "STRANGLE" }, { "pound", "POUND" } }, { { "suckbass", "SUCKBASS" } } },
+    { "TX-2", "BUTT PROBE", green, { { "tx2level", "LEVEL" }, { "ream", "REAM" }, { "screw", "SCREW" }, { "fist", "FIST" } }, {} },
+    { "TM-1", "WAVESHAPER", orange, { { "tm1level", "LEVEL" }, { "pulse", "PULSE" }, { "beam", "BEAM" }, { "cartune", "CARRIER" }, { "carlevel", "CAR LEVEL" } }, { { "range", "RANGE", { "HIGH", "LOW" } }, { "carrier", "CARRIER", { "INT", "SIDE" } } } },
+    { "TM-7", "SCROTUM SMASHER", yellow, { { "scrotum", "SCROTUM" }, { "mega", "MEGA" }, { "upyaass", "UP YA ASS" } }, { { "double", "DOUBLE" }, { "smash", "SMASH" } } } }
+  local function tube(x, y, c, heat)
+    rect(x - 24, y - 62, 48, 112, { colour = "#1b1622", fill = true, round = 22 * s })
+    rect(x - 24, y - 62, 48, 112, { colour = tint(white, 0.45), thick = 2, round = 22 * s })
+    rect(x - 10, y - 32, 20, 62, { colour = tint(c, 0.25 + 0.75 * heat), fill = true, glow = 24 * heat, round = 4 })
+    for i = 0, 5 do line(x - 16, y - 26 + i * 10, x + 16, y - 26 + i * 10, tint(white, 0.45), 1.5) end
+    rect(x - 27, y + 50, 54, 14, { colour = "#5d5a68", fill = true })
+  end
+  function onRack(w, h)
+    local m = models[at("model") + 1]
+    front(w, h, m[3], "slash", function()
+      camo(199, 0, 0, 440, 250, m[3], 1, 0.44)
+      logo("METASONIX", 24, 28, 370, 62, "split", hot, cyan)
+      tag(m[2], 26, 104, 300, 14, white)
+      keys("model", 26, 160, 84, 54, m[3], nil, "MODEL")
+      frameOf(436, 34, 214, 176, m[3])
+      local loud = level("out")
+      tube(492, 128, orange, 0.25 + 0.75 * max(loud, min(1, meter.get("glow"))))
+      tube(594, 128, m[3], 0.25 + 0.75 * loud)
+      for i, k in ipairs(m[4]) do kn(k[1], 728 + (i - 1) * 108, 126, 37, m[3], k[2]) end
+      for i, k in ipairs(m[5]) do flip(k[1], 1244, 58 + (i - 1) * 90, 92, 46, m[3], k[2], k[3]) end
+      row({ "input", "output", "mix" }, 1392, 126, 98, 30, white)
+    end)
+  end
+end
+
 local floor, max, min, abs, sin, cos, log, pi, rad = math.floor, math.max, math.min, math.abs, math.sin, math.cos, math.log, math.pi, math.rad
 local W, H = 1600, 640
 local s, ox, oy = 1, 0, 0

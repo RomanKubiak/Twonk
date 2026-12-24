@@ -9,7 +9,7 @@ when it fails. A cell that crashes, hangs or runs late costs a few dry blocks; i
 the core or takes it down.
 
 The cells: [stardust_lpd](cells/stardust_lpd.md), the STARDUST insert, and
-[alienator](cells/alienator.md), the ALIENATOR (a decimator with an LFO on the beat, its panel drawn whole in Lua), and
+[alienator](cells/alienator.md), the ALIENATOR (a decimator with an LFO on the beat), and
 [vacmod](cells/vacmod.md), the VACMOD (the tube ring modulator: LEFT the carrier, RIGHT or its APC
 the modulator, the APC played on MIDI), [tube2k2m](cells/tube2k2m.md), the 2K2M (the tube
 compressor, its sidechain another track), [spring](cells/spring.md), the SPRING (a spring reverb
@@ -602,7 +602,7 @@ the core draws with its own widgets, so the Lua never touches ImGui. Its changes
 through the parameters like any knob's, so they are learnt, saved and automated alike; a
 parameter's `onParam` comes at the next frame, never inside the call that changed it.
 
-[alienator](cells/alienator.md)'s panel is Lua only: the pedal's face drawn whole, its taps and drags read with `draw.pointer`.
+A panel can be Lua only, its taps and drags read with `draw.pointer`: every insert effect's is.
 An example with both a JSON and a Lua is the panel STARDUST had until 2026-12-23, kept for the tests
 ([stardust.json](../../brain/test/panels/stardust.json), [stardust.lua](../../brain/test/panels/stardust.lua)):
 its JSON lays out the sections, its Lua greys a compressor's controls and draws the gain reduction.
@@ -614,24 +614,25 @@ same size for every effect, so that three fit the page, and a full view with all
 and RACK at the foot of the slot's left part change between them; a slot starts on its strip, and moving an
 insert UP or DOWN takes its view along. The look is ART's effects of the nineties (SGX 2000, DR-X) - black
 brushed metal, torn camouflage, slanted names cut in stripes, lit displays - with GLITCH's tears. It is
-black in both themes. Those that have one: BBD, FILTER, SPRING, STARDUST, 2K2M, DRIVE, OPENRIG, VACMOD,
-PS-101, QUADRAVERB, DROP and GRAINS. The other effects keep one view, with their own heights.
+black in both themes. Every insert effect has both. GLITCH's, RESONATOR's, TUNER's, 3630's, METASONIX's, 2K2M's
+and QUADRAVERB's full views are their own drawings; the others' are laid out with the kit.
 
 To give an effect one, build it with `twonk_cell(... RACK LUA panel.lua)` and draw with
 [rack.lua](../../brain/cells/runtime/rack.lua):
 
 | Function | Does |
 |---|---|
-| `front(w, h, colour, style, inside, a, b)` | a strip, 1734 by 250 units: the plate (`style`: "pins", "foot", "slash" or "none"), what `inside` draws, the levels of meters `a` and `b` ("in", "out") |
+| `front(w, h, colour, style, inside, a, b)` | a strip, 1734 by 250 units: the plate (`style`: "pins", "foot", "slash" or "none"), what `inside` draws, the levels of meters `a` and `b` ("in", "out"; `b` false: none) |
 | `full(w, h, view)` | a full view, 1734 by 762, from a table: name, colours, a picture, and the values in rows of groups |
 | `logo`, `camo`, `tag`, `pill`, `bracket` | the name, the camouflage, a caption, a caption in a pill, a group's heading |
 | `lcd`, `segments`, `stairs`, `levels`, `frameOf` | a display of dotted characters, one of seven segments, lamps in steps, the level meters, a dark screen for a curve |
+| `columns(x, w, each, at, colour, foot)` | a curve too dense for a line, a pixel column at a time |
 | `kn`, `row`, `keys`, `flip`, `picks` | a knob, several, a choice as buttons, one button, a choice between two arrows |
 
 `test_cellui` draws both views of each of them at several sizes, taps and drags all over them, and checks
 that every value is in the full view. `TWONK_FULL=track.0.fx1` opens a slot on its full view, for a
 screenshot. On the brain three strips
-take about 10 ms a frame to draw (three EQs 7 ms); rack.lua draws all that stands still through `draw.keep`.
+take about 10 ms a frame to draw; rack.lua draws all that stands still through `draw.keep`.
 
 ### Other ways, not built
 

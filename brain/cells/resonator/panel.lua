@@ -6,6 +6,7 @@
 -- five knobs of the module as bars; then what plays it (STRIKE, STRUM on the beat, MIDI), the input and
 -- the output. A bar is dragged sideways, its whole width its whole range; two quick taps put it back.
 
+local put, hold = write, pad   -- the kit's, which is in front of this file: hidden below by this panel's own
 local floor, max, min, abs = math.floor, math.max, math.min, math.abs
 
 local night, white, dim = "#070714", "#f4f0ff", "#8a86b8"
@@ -84,6 +85,49 @@ local function infoOf(id)
   return infos[id]
 end
 local function pick(id) return floor(param.get(id) + 0.5) end
+
+-- the rack strip, on the kits in front of this file (cells/runtime/rack.lua)
+do
+  local swinging, struck, turn = 0, 0, 0
+  -- a string a voice, shaking with what comes out, struck where POSITION says
+  local function strings(x, y, w, h, c)
+    frameOf(x, y, w, h, c)
+    swinging = max(min(1, meter.get("out") * 1.6), swinging * 0.9)
+    struck = meter.get("strum") > 0.5 and 1 or struck * 0.88
+    turn = turn + 0.35 + 0.5 * param.get("frequency")
+    local voices, bright = pick("polyphony") + 1, param.get("brightness")
+    for v = 1, voices do
+      local yy, p = y + h * v / (voices + 1), {}
+      local a = h / (voices + 1) * 0.42 * min(1, swinging * (1.2 - 0.6 * param.get("damping")) + struck * 0.4)
+      for i = 0, 40 do
+        local u = i / 40
+        p[#p + 1] = x + 10 + (w - 20) * u
+        p[#p + 1] = yy + a * sin(math.pi * u) * (1 + bright * 0.6 * sin(3 * math.pi * u)) * sin(turn * (1 + v * 0.13) + v)
+      end
+      path(p, v % 2 == 0 and cyan or c, 3, 5 + 6 * swinging)
+      rect(x + 10 + (w - 20) * (0.05 + 0.9 * param.get("position")) - 4, yy - 9, 8, 18, { colour = tint(white, 0.5 + 0.5 * struck), fill = true })
+    end
+    local heard = meter.get("pitch")
+    local n = heard > 1 and floor(heard + 0.5) or 30 + floor(param.get("frequency") * 60 + 0.5)
+    put(names[n % 12] .. n // 12 - 1, x + w - 90, y + 20, 80, 4, white, 1)
+  end
+  function onRack(w, h)
+    local model, egg = max(0, min(5, pick("model"))), pick("egg") == 1
+    local c = modelColour[model]
+    front(w, h, c, "foot", function()
+      camo(227, 0, 0, 470, 226, violet, 1, 0.44)
+      logo("RESONATOR", 24, 26, 380, 66, "ghost", pink, cyan)
+      tag(egg and "STRING SYNTH: " .. effects[model] or "STRINGS, TUBES AND PLATES", 26, 104, 290, 14, white)
+      picks("model", 26, 164, 220, 44, c)
+      picks("polyphony", 262, 164, 130, 44, c, "VOICES")
+      strings(424, 34, 280, 172, c)
+      hold("strike", 730, 36, 130, 84, neon[1], "STRIKE")
+      picks("every", 730, 164, 130, 40, neon[9], "STRUM")
+      row({ "frequency", "structure", "brightness", "damping", "position" }, 928, 124, 100, 35, { c, neon[3], neon[4], neon[6], neon[8] })
+      row({ "volume", "mix" }, 1458, 124, 100, 35, white)
+    end)
+  end
+end
 
 function onDraw(w, h, canvas)
   if canvas ~= "" then return end

@@ -37,6 +37,9 @@ cents it is whole, green and still.
 - `<` `>` or a tap on its name change the tuning; `-` `+` move A4 by 1 Hz, a tap on it goes back to 440.
 - When the string has died away its last reading stays, dimmed.
 
+Its rack strip ([the rack strips](../cells.md#the-rack-strips)) has all of this but the strobe: the note, the cents, the scale, the strings, the
+tuning, A4 and MUTE.
+
 ## How it hears
 
 Left and right are added, filtered to 20 Hz to 1.8 kHz and brought down to about 12 kHz. Every 21 ms the last 120 ms

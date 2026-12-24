@@ -5,6 +5,7 @@
 -- tune. From the top: the tuning, A4 and MUTE; the note with its cents; the scale, 50 cents each way,
 -- and a strobe that runs left when flat, right when sharp; the strings, tapped to keep one.
 
+local put, kitStrip = write, strip   -- the kit's, which is in front of this file: hidden below by this panel's own
 local floor, max, min, abs = math.floor, math.max, math.min, math.abs
 
 local night, white, dim = "#070714", "#f4f0ff", "#8a86b8"
@@ -83,7 +84,7 @@ end
 local function pick(id) return floor(param.get(id) + 0.5) end
 local function nameOf(note) return names[note % 12] .. (note // 12 - 1) end
 
-local frame = 0
+local tick = 0
 local note, cents = nil, 0        -- the note aimed at, and how far off the needle stands; kept as the string dies away
 local target = nil                -- the string the note is one of
 local held, ticked = 0, {}        -- frames in tune; the strings done
@@ -92,7 +93,7 @@ local run = 0                     -- where the strobe is, in its cells
 
 -- a share, 0..1, that stays the same for the same k while the picture holds still
 local function share(k)
-  local x = math.sin(k * 12.9898 + (frame // 4 % 97) * 78.233) * 43758.5453
+  local x = math.sin(k * 12.9898 + (tick // 4 % 97) * 78.233) * 43758.5453
   return x - floor(x)
 end
 
@@ -111,25 +112,22 @@ local function aimOf(pitch, strings, only)
   return strings[which], which
 end
 
-function onDraw(w, h, canvas)
-  if canvas ~= "" then return end
-  frame = frame + 1
-  local px, py, _, pressed = draw.pointer()
-  local function over(x, y, ww, hh) return px ~= nil and px >= x and px < x + ww and py >= y and py < y + hh end
-
-  local tuning, a4 = max(0, min(#tunings, pick("tuning"))), param.get("a4")
+-- what is heard, and what it should be: once a frame, for either view
+local tuning, a4, strings, count, only, muted, hz, heard
+local function listen()
+  tuning, a4 = max(0, min(#tunings, pick("tuning"))), param.get("a4")
   if a4 < 1 then a4 = 440 end
-  local strings = tunings[tuning]
-  local count = strings and #strings or 0
-  local only = pick("string")                    -- 1 the thinnest, as guitarists count; 0 AUTO
+  strings = tunings[tuning]
+  count = strings and #strings or 0
+  only = pick("string")                    -- 1 the thinnest, as guitarists count; 0 AUTO
   if only > count then only = 0 end
-  local muted = param.get("mute") > 0.5
+  muted = param.get("mute") > 0.5
   local now = tuning .. " " .. a4
   if now ~= under then under, ticked, note, target, held = now, {}, nil, nil, 0 end
 
   -- what is heard, and what it should be
-  local hz = meter.get("freq")
-  local heard = hz > 10
+  hz = meter.get("freq")
+  heard = hz > 10
   if heard then
     local pitch = 69 + 12 * math.log(hz / a4, 2)
     local aim, which = aimOf(pitch, strings, only)
@@ -141,6 +139,73 @@ function onDraw(w, h, canvas)
   else
     held = 0
   end
+end
+
+-- the rack strip, on the kits in front of this file (cells/runtime/rack.lua)
+do
+  local a4s = {}
+  for i = 415, 466 do a4s[#a4s + 1] = i end
+  function onRack(w, h)
+    tick = tick + 1
+    listen()
+    local off = abs(cents)
+    local tuned = note ~= nil and off <= inTune
+    local c = not note and violet or tuned and good or cents < 0 and flat or sharp
+    local live = heard and 1 or 0.45
+    front(w, h, violet, "foot", function()
+      camo(211, 0, 0, 420, 226, violet, 1, 0.44)
+      logo("TUNER", 24, 26, 310, 74, "ghost", sharp, flat)
+      picks("tuning", 26, 142, 220, 40, violet)
+      kitStrip("a4", 262, 142, 160, 40, amber, a4s)
+      flip("mute", 440, 142, 80, 40, "#ff2e55", "MUTE")
+      -- the note, its cents, and what to do
+      frameOf(556, 34, 660, 176, c)
+      put(note and nameOf(note) or "-", 570, 84, 190, 15, tint(tuned and good or white, live), 0, tuned and heard and 12 or 0)
+      put(not note and "PLAY A STRING" or tuned and "IN TUNE" or cents < 0 and "TUNE UP" or "TUNE DOWN", 780, 62, 260, 4, tint(c, live), -1)
+      if note then
+        put(string.format("%+.1f", cents), 1040, 62, 164, 5, tint(c, live), 1)
+        put(string.format("%.2f HZ", hz), 1040, 98, 164, 2.5, grey, 1)
+      end
+      local far = note and max(-20, min(20, cents / 2.5)) or 0
+      for i = -20, 20 do
+        local lit = heard and (abs(i) <= 1 and tuned or i < -1 and i >= far - 0.5 or i > 1 and i <= far + 0.5)
+        local tall = i % 5 == 0 and 44 or 32
+        rect(886 + i * 15.6 - 5, 192 - tall, 11, tall, { colour = tint(abs(i) <= 1 and good or i < 0 and flat or sharp, lit and 1 or 0.18), fill = true, glow = lit and 6 or 0 })
+      end
+      if note then rect(886 + far * 15.6 - 3, 140, 6, 58, { colour = tint(white, live), fill = true }) end
+      -- the strings; CHROMATIC shows the twelve notes
+      local n = strings and count + 1 or 12
+      local across = n > 8 and 6 or 4
+      local cw, x0 = 384 / across, 1240
+      for i = 1, n do
+        local x, y = x0 + (i - 1) % across * cw, 40 + (i - 1) // across * 86
+        local s1 = i - 1
+        local number = strings and count + 1 - s1 or 0
+        local lit, colour, text = false, violet, "AUTO"
+        if not strings then lit = note ~= nil and note % 12 == s1 text = names[s1]
+        elseif i == 1 then lit = only == 0
+        else
+          lit = only == number or note ~= nil and target == s1
+          colour = (ticked[s1] or target == s1 and tuned) and good or target == s1 and note and c or violet
+          text = nameOf(strings[s1])
+        end
+        if strings and tap(x, y, cw, 78) then param.set("string", number > count and 0 or only == number and 0 or number) end
+        rect(x + 3, y, cw - 6, 78, { colour = lit and tint(colour, 0.85) or "#15121d", fill = true, glow = lit and 8 or 0 })
+        rect(x + 3, y, cw - 6, 78, { colour = tint(colour, lit and 1 or 0.6), thick = 1.5 })
+        put(text, x + 6, y + 34, cw - 12, 4, lit and night or white, 0)
+        if strings and i > 1 then put(ticked[s1] and "OK" or only == number and "ONLY" or tostring(number), x + 6, y + 64, cw - 12, 2, lit and night or grey, 0) end
+      end
+    end, "in", false)
+  end
+end
+
+function onDraw(w, h, canvas)
+  if canvas ~= "" then return end
+  tick = tick + 1
+  listen()
+  local px, py, _, pressed = draw.pointer()
+  local function over(x, y, ww, hh) return px ~= nil and px >= x and px < x + ww and py >= y and py < y + hh end
+
   local off = abs(cents)
   local tuned = note ~= nil and off <= inTune
   local locked = heard and tuned

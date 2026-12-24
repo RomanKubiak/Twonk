@@ -6,6 +6,7 @@
 -- touched); the chosen effect's bars, and the ones of the whole. A bar is dragged sideways, its whole
 -- width its whole range; two quick taps put it back where a fresh cell has it.
 
+local put = write   -- the kit's, which is in front of this file: hidden below by this panel's own
 local floor, max, min, abs = math.floor, math.max, math.min, math.abs
 local RANDOM, CUT, CODES = 14, 15, 30
 
@@ -168,6 +169,65 @@ end
 local function share(k)
   local x = math.sin(k * 12.9898 + seed * 78.233) * 43758.5453
   return x - floor(x)
+end
+
+-- the rack strip, on the kits in front of this file (cells/runtime/rack.lua): the pattern, painted as in the full
+-- view, the effects held, the whole's values
+do
+  local held = 0           -- the effect this strip holds
+  function onRack(w, h)
+    front(w, h, cyan, "none", function()
+      if not down then stroke = nil end
+      camo(223, 0, 0, 400, 130, pink, 1, 0.44)
+      logo("GLITCH", 24, 24, 300, 72, "ghost", pink, cyan)
+      local which, length, run = pick("pattern"), pick("length"), pick("run") == 1
+      flip("run", 26, 132, 96, 44, neon[4], "SEQ")
+      keys("pattern", 140, 132, 50, 44, cyan, nil, "PATTERN")
+      picks("step", 26, 198, 150, 34, cyan, "")
+      if tap(190, 198, 150, 34) then writePattern(which, randomPattern()) end
+      rect(190, 198, 150, 34, { colour = "#1d1a24", fill = true }) rect(190, 198, 150, 34, { colour = neon[3], thick = 1.5 })
+      put("ROLL", 190, 215, 150, 2.5, neon[3], 0)
+      -- the steps
+      local x0, y0, cw, ch = 372, 22, 42, 60
+      local now, playing = floor(meter.get("step") + 0.5), floor(meter.get("effect") + 0.5)
+      local function cellAt()
+        local i = max(0, min(15, floor(((px - ox) / s - x0) / cw)))
+        return i + ((py - oy) / s >= y0 + ch + 3 and 16 or 0)
+      end
+      local steps = readPattern(which)
+      if tap(x0, y0, 16 * cw, 2 * ch + 6) then
+        local i = cellAt()
+        stroke = { from = i, code = steps[i] % CUT == brush and 0 or brush, before = steps }
+      end
+      if stroke then steps = paint(stroke.before, stroke.from, cellAt(), stroke.code) writePattern(which, steps) end
+      rect(x0 - 5, y0 - 5, 16 * cw + 10, 2 * ch + 16, { colour = "#000000", fill = true, round = 4 })
+      for i = 0, 31 do
+        local x, y = x0 + i % 16 * cw, y0 + i // 16 * (ch + 6)
+        local e, a = steps[i] % CUT, (i < length and 1 or 0.35)
+        local new, on = begins(steps, i), run and now == i
+        rect(x + (new and 2 or 0), y, cw - (new and 2 or 0), ch, { colour = e == 0 and tint(i % 4 == 0 and "#2a2460" or "#16133a", a) or tint(neon[e], (on and 1 or 0.55) * a), fill = true, glow = on and 9 or 0 })
+        if e > 0 and new then draw.pixels(icons[e], ox + (x + 9) * s, oy + (y + 17) * s, max(1, floor(3.6 * s)), { colour = tint(on and night or white, a) }) end
+        if on then rect(x, y + ch - 4, cw, 4, { colour = white, fill = true }) end
+      end
+      -- the effects: the upper part chooses the one painted with, HOLD plays it while touched
+      local pw, touching = 672 / (RANDOM - 1), 0
+      for e = 1, RANDOM - 1 do
+        local x, c, lit = x0 + (e - 1) * pw, neon[e], brush == e
+        if tap(x, 162, pw, 34) then brush = e end
+        rect(x + 2, 162, pw - 4, 34, { colour = lit and tint(c, 0.9) or "#15121d", fill = true, glow = lit and 7 or 0 })
+        draw.pixels(icons[e], ox + (x + pw / 2 - 12) * s, oy + 167 * s, max(1, floor(3.4 * s)), { colour = lit and night or c })
+        local on = down and not stroke and over(x, 200, pw, 34) and (pressed or held > 0)
+        if on then touching = e end
+        rect(x + 2, 200, pw - 4, 34, { colour = tint(c, (on or playing == e) and 0.9 or 0.16), fill = true })
+        rect(x + 2, 200, pw - 4, 34, { colour = tint(c, 0.8), thick = 1.5 })
+        say("HOLD", x + 2, 209, pw - 4, 12, white)
+      end
+      if touching ~= held then held = touching param.set("hold", held) end
+      row({ "length", "amount" }, 1096, 124, 95, 33, cyan)
+      row({ "smooth", "shape" }, 1290, 124, 95, 33, violet)
+      row({ "level", "mix" }, 1484, 124, 95, 33, pink)
+    end)
+  end
 end
 
 function onDraw(w, h, canvas)

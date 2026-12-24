@@ -13,8 +13,9 @@ source. As a cell it gained a sidechain.
 | Tests | [test_inserts_cell.cpp](../../../brain/test/test_inserts_cell.cpp) (the cell against the compressor, EXTERNAL), [test_effects.cpp](../../../brain/test/test_effects.cpp) (the strip's, the key) |
 
 It describes itself as `compressor`, with four channels in (the slot's pair, then the sidechain:
-[cells.md](../cells.md), The sidechain) and a pair out. It has no panel of its own: the core makes
-one from its values, by group; the sidechain is patched on MIX > ROUTING ([routing.md](../routing.md)).
+[cells.md](../cells.md), The sidechain) and a pair out. It has a rack strip and a full view
+([panel.lua](../../../brain/cells/comp/panel.lua), [the rack strips](../cells.md#the-rack-strips)).
+Both draw its curve with the level on it, and the gain taken away over the last seconds. The sidechain is patched on MIX > ROUTING ([routing.md](../routing.md)).
 
 ## Values
 

@@ -40,6 +40,9 @@ effects); the strings, one for each voice, shaking with what comes out, the mark
 them, and the note; the five knobs as bars (dragged sideways; two quick taps for the default); PLAY with a
 big STRIKE pad, STRUM ON THE BEAT, VOICES and the MIDI switches; IN; OUT with the meters.
 
+Its rack strip ([the rack strips](../cells.md#the-rack-strips)) has the model, VOICES, the strings, STRIKE, STRUM, the five knobs, VOLUME and
+MIX; the rest is in the full view.
+
 ## Presets
 
 Thirteen, made here (the plugin has none): in `presets.txt`, offered when the effect is chosen.

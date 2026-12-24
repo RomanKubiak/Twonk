@@ -158,8 +158,8 @@ local function segments(text, x, y, h, c) draw.keep("seg" .. x .. ":" .. y .. te
   end
 end) end
 -- a black knob with a white cap line and a ring of lamps; its name over it, its value under it. Dragged up
--- or right; two quick taps give the default back
-local function kn(id, x, y, r, c, name, idle)
+-- or right; two quick taps give the default back. `room`: how wide the value may be in square letters
+local function kn(id, x, y, r, c, name, idle, room)
   seize(id, x - r * 1.35, y - r * 1.6, r * 2.7, r * 3.3)
   local mine = held(id)
   if mine then local dx, dy = dragged(); if dx then place(id, grab.value + (dx - dy) / 320) end end
@@ -186,7 +186,8 @@ local function kn(id, x, y, r, c, name, idle)
   draw.line(cx + sin(a) * r * 0.18 * s, cy - cos(a) * r * 0.18 * s, cx + sin(a) * r * 0.92 * s, cy - cos(a) * r * 0.92 * s, { colour = white, thick = max(2, r * 0.13 * s) })
   say(name or info.label, x - r * 1.7, y - r * 1.36 - 21, r * 3.4, 14, white)
   do
-    local v, room = param.text(id), max(r * (r > 44 and 3.2 or 2.9), 80)
+    local v = param.text(id)
+    room = room or max(r * (r > 44 and 3.2 or 2.9), 80)
     v = v:gsub("^NOTCH ", "")
     if #v * 12 > room * s then v = v:gsub(" ", "") end
     if #v * 12 > room * s + 10 then say(param.text(id), x - r * 1.7, y + r * 1.30 + 1, r * 3.4, 12, c) else write(v, x - room / 2 - 4, y + r * 1.30 + 9, room + 8, 2, c, 0) end
@@ -250,7 +251,7 @@ local function level(id)
 end
 local function levels(y, h, a, b)
   local x, n = RW - 90, 14
-  for i, id in ipairs({ a or "in", b or "out" }) do
+  for i, id in ipairs({ a or "in", b == nil and "out" or b or nil }) do   -- b false: nothing comes out
     local lit = floor(level(id) * n + 0.5)
     draw.keep("level" .. i .. ":" .. lit, function() for k = 0, n - 1 do
       rect(x + (i - 1) * 24, y + h - (k + 1) * h / n, 17, h / n - 3, { colour = tint(k > 11 and red or k > 9 and yellow or green, k < lit and 1 or 0.16), fill = true })
@@ -316,6 +317,17 @@ local function full(w, h, o)
       end
       x = x + (gu + 0.25) * each
     end
+  end
+end
+-- a curve too dense for a line, a pixel column at a time: at(t), 0..1 across, gives its height
+local function columns(x, w, each, at, c, foot)
+  local n, last = floor(w / each), at(0)
+  local shade, o = foot and tint(c, 0.14), { colour = c, fill = true }
+  for i = 0, n - 1 do
+    local top, low = last, last
+    for k = 1, 3 do last = at((i + k / 3) / n) top, low = min(top, last), max(low, last) end
+    if foot and foot > low then rect(x + i * each, low, each, foot - low, { colour = shade, fill = true }) end
+    rect(x + i * each, top - 1.5, each - 0.5, low - top + 3, o)
   end
 end
 local function frameOf(x, y, w, h, c) rect(x - 6, y - 6, w + 12, h + 12, { colour = "#000000", fill = true, round = 4 }) screen(x, y, w, h, c) end

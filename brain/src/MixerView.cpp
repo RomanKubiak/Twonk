@@ -2608,8 +2608,6 @@ void MixerView::drawInsertList(const std::string& owner, ImVec2 pos, ImVec2 size
 {
     const int shown = visibleInserts(owner);
     const widgets::ScrollStyle scroll;
-    // an ALIENATOR's row is as tall as the list shows (up to a size its panel reads well at); a TUNER's and a COMB's a little taller; a T-RESONATOR's, with its 24 controls, a SHER's and a
-    // GLITCH's, its pattern and pads, taller still, and the list scrolls where they do not fit
     const auto heightOf = [&](int i) {
         const Parameter* type = params.find(owner + ".fx" + std::to_string(i + 1) + ".type");
         if (type && type->intValue() == fx::none && insertPresets) return Theme::px(38.0f);   // an empty slot: a line to tap
@@ -2617,14 +2615,7 @@ void MixerView::drawInsertList(const std::string& owner, ImVec2 pos, ImVec2 size
         if (type && CellRack::hasRack(type->intValue()))
             return fullView.count(owner + ".fx" + std::to_string(i + 1)) ? std::clamp(size.y - Theme::px(52.0f), Theme::px(360.0f), Theme::px(764.0f)) : Theme::px(246.0f);
         if (type && type->intValue() == fx::external) return std::max(rowH, Theme::px(250.0f));
-        if (type && (type->intValue() == fx::glitch || type->intValue() == fx::resonator)) return std::clamp(size.y - Theme::px(8.0f), Theme::px(360.0f), Theme::px(680.0f));
-        if (type && (type->intValue() == fx::tresonator || type->intValue() == fx::sher)) return std::clamp(size.y - Theme::px(8.0f), Theme::px(360.0f), Theme::px(760.0f));
-        if (type && type->intValue() == fx::metasonix) return std::clamp(size.x * 640.0f / 1600.0f, Theme::px(320.0f), Theme::px(640.0f));   // the unit's front and the back
-        if (type && type->intValue() == fx::comp3630) return std::clamp(size.x * 660.0f / 1500.0f, Theme::px(320.0f), Theme::px(680.0f));   // both channels of its front
-        if (type && type->intValue() == fx::jd990) return std::clamp(size.y - Theme::px(8.0f), Theme::px(360.0f), Theme::px(760.0f));
-        if (type && type->intValue() == fx::bbe362) return std::clamp(size.x * 440.0f / 1500.0f, Theme::px(260.0f), Theme::px(460.0f));
-        if (type && (type->intValue() == fx::tuner || type->intValue() == fx::comb)) return std::clamp(size.y - Theme::px(8.0f), Theme::px(340.0f), Theme::px(480.0f));
-        return type && type->intValue() == fx::alienator ? std::max(rowH, std::min(size.y - Theme::px(8.0f), Theme::px(400.0f))) : rowH;
+        return rowH;
     };
     float all = Theme::px(6.0f) - gap;
     for (int i = 0; i < shown; ++i) all += heightOf(i) + gap;

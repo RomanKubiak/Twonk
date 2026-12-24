@@ -25,6 +25,6 @@ host's floats. Meters: `in`, `out`. A NaN that comes in clears the delay line, s
 
 ## The panel
 
-GLITCH's neon in square pixels: FWD and BACK, NOTE and the note FREQ is nearest to; the response as the
-plugin draws it (with the compensation and GAIN, -16 to +16 dB), its teeth lit by what comes out, a
-dashed line at FREQ; the four values as bars, FREQ's on a log scale.
+A rack strip and a full view ([the rack strips](../cells.md#the-rack-strips)) with all six values each. Both draw the response as the
+plugin does (with the compensation and GAIN, -16 to +16 dB), a dashed line at FREQ and the note it is nearest
+to. FREQ turns on a log scale.

@@ -12,8 +12,9 @@ taps a side. The paper's lengths are for 29761 Hz and are scaled to the running 
 | The tank: `plate::Plate` | [brain/cells/plate/Plate.hpp](../../../brain/cells/plate/Plate.hpp), [Plate.cpp](../../../brain/cells/plate/Plate.cpp) |
 | Tests | [test_effects.cpp](../../../brain/test/test_effects.cpp) (the tank rings and dies away, DECAY, MIX), [test_inserts_cell.cpp](../../../brain/test/test_inserts_cell.cpp) (the cell against the tank) |
 
-It describes itself as `reverb`, a stereo pair in and out, and has no panel of its own: the core
-makes one from its values, by group.
+It describes itself as `reverb`, a stereo pair in and out, and has a rack strip and a full view
+([panel.lua](../../../brain/cells/plate/panel.lua), [the rack strips](../cells.md#the-rack-strips)).
+Both draw the tail as the values shape it.
 
 ## Values
 

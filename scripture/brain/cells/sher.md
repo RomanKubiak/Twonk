@@ -18,14 +18,15 @@ differs from upstream). Nothing in `cells/sher` may be linked into the core.
 
 ## The panel
 
-All 75 values on one screen; nothing is hidden behind a page.
+A rack strip and a full view ([the rack strips](../cells.md#the-rack-strips)). The strip has the preset, DICE, HIT, both filters and
+what plays on them; the full view all 75 values, nothing behind a page:
 
 - **Top edge**: the preset with `<` and `>` (a tap on its name opens the list of 96), INIT, DICE, a
   window with filter 1's frequency and the value last touched, and the levels in and out.
 - **Face**: the knobs and switches where the hardware has them. A tap on a switch's upper or lower half
   moves it that way. With the switch at FOLLOW, the A, S and R knobs are the follower's. Two taps on a knob
   put it back as it was when fresh.
-- **Front**, what the hardware has on its back or not at all, a colour each:
+- **Foot**, what the hardware has on its back or not at all, a colour each:
 
 | Section | What |
 |---|---|
@@ -36,7 +37,7 @@ All 75 values on one screen; nothing is hidden behind a page.
 | PRE EQ | three bands in front of the filters and their curve |
 | OUT | trim, wet, width, ceiling, SOURCE, which filter goes where, SAFETY, the curve of BYP/EFF, QUALITY |
 
-Printed faint: what does nothing as the switches stand.
+Grey: what does nothing as the switches stand.
 
 ## Played
 

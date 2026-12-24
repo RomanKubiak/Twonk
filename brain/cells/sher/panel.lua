@@ -2,138 +2,55 @@
 -- SHER's panel: a Sherman-like filterbank's face, drawn whole (no panel.json; `presets` comes from
 -- presets.lua, put in front of this; see scripture/brain/cells.md, "Panels" and cells/sher.md).
 --
--- From the top: the edge with the preset and the levels; the face, its knobs where the hardware has
--- them, their pointers in its colours; the front, where the rest stands in coloured sections. A
--- knob's name turns into its value while it is turned; two quick taps put it back where a fresh cell
--- has it. A switch goes the way it is tapped, a three-way one back to the middle at a second tap.
+-- On the rack kit (cells/runtime/rack.lua): its strip, and its full view. From the top there: the edge with the
+-- preset and the levels; the face, in the hardware's order; the foot, where the rest stands in sections. Two
+-- quick taps put a knob back where a fresh cell has it. A switch goes the way it is tapped, a three-way one
+-- back to the middle at a second tap.
 
-local floor, max, min, abs = math.floor, math.max, math.min, math.abs
 local W, H = 1660, 740                -- what it is drawn in, scaled to fit
-local s, ox, oy = 1, 0, 0
-local ink, slate, steel, paper = "#2c3340", "#4b5565", "#c9cdd8", "#e6e8ee"
-local teal, yellow, orange, white, red, cyan = "#1cc4be", "#ffe21a", "#ff6a2a", "#f6f6f6", "#ff2f2a", "#35dfee"
-local function tint(hex, a) return string.format("%s%02x", hex, floor(max(0, min(1, a)) * 255 + 0.5)) end
-local function pick(id) return floor(param.get(id) + 0.5) end
-
-local px, py, down, pressed = nil, nil, false, false
-local grab = nil                      -- the knob held
-local last = { id = "", at = -100 }   -- the knob tapped last, and when
-local touched = nil                   -- the knob the window shows
-local frame = 0
 local open = false                    -- the list of presets
 local chosen = 1                      -- the preset loaded last
+local slate = "#5d5a68"
 
--- drawing in the panel's own units
-local function rect(x, y, w, h, o)
-  o.round = (o.round or 0) * s
-  o.thick = o.thick and max(1, o.thick * s)
-  o.glow = (o.glow or 0) * s
-  draw.rect(ox + x * s, oy + y * s, w * s, h * s, o)
-end
-local function line(x1, y1, x2, y2, colour, thick)
-  draw.line(ox + x1 * s, oy + y1 * s, ox + x2 * s, oy + y2 * s, { colour = colour, thick = max(1, (thick or 1.4) * s) })
-end
-local function disc(x, y, r, colour) draw.circle(ox + x * s, oy + y * s, r * s, { colour = colour, fill = true }) end
-local function ring(x, y, r, colour, thick) draw.circle(ox + x * s, oy + y * s, r * s, { colour = colour, thick = max(1, (thick or 1.4) * s) }) end
 -- text centred on x, or from it (align "left"), or up to it ("right"); y its middle
-local function text(t, x, y, size, colour, align)
-  local w, h = 300, size * 1.3
-  local x0 = align == "left" and x or align == "right" and x - w or x - w * 0.5
-  draw.text(t, ox + x0 * s, oy + (y - h * 0.5) * s, { w = w * s, h = h * s, size = size * s, colour = colour or ink, align = align or "center" })
+local function text(t, x, y, size, c, align)
+  local x0 = align == "left" and x or align == "right" and x - 300 or x - 150
+  say(t, x0, y - size * 0.65, 300, size, c, align)
 end
-local function tap(x, y, w, h)
-  return pressed and px >= ox + x * s and px < ox + (x + w) * s and py >= oy + y * s and py < oy + (y + h) * s
+local function led(x, y, c, lit) rect(x - 6, y - 6, 12, 12, { colour = tint(c, 0.2 + 0.8 * lit), fill = true, glow = 9 * lit }) end
+local function triangle(x, y, r, way, c)   -- way -1 up, 1 down
+  for i = 0, 3 do rect(x - r * (1 - i / 4), y + way * r * i / 4 - r / 8, 2 * r * (1 - i / 4), r / 4 + 0.5, { colour = c, fill = true }) end
 end
-local function led(x, y, r, colour, lit)
-  disc(x, y, r * 1.35, "#39404c")
-  if lit > 0.04 then rect(x - r, y - r, 2 * r, 2 * r, { colour = tint(colour, 0.25 + 0.75 * lit), fill = true, round = r, glow = r * 1.5 * lit })
-  else disc(x, y, r, "#d9dce2") end
-end
-local function triangle(x, y, r, way, colour)   -- way -1 up, 1 down
-  for i = 0, 9 do
-    local half = r * (1 - i / 10)
-    line(x - half, y + way * r * i / 10, x + half, y + way * r * i / 10, colour, r / 6)
-  end
-end
-
--- what is printed on a knob's band
-local ten = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "10" }
-local ratios = { "F", "1", "1.5", "2", "3", "4", "5", "6", "7", "8", "9", "16" }
-local marks = {}
-local function places(n)
-  if not marks[n] then
-    local m = {}
-    for i = 1, n do
-      local a = math.rad(135 + 270 * (i - 1) / (n - 1))
-      m[i] = { math.cos(a), math.sin(a) }
-    end
-    marks[n] = m
-  end
-  return marks[n]
-end
-
--- a knob: o = {mark, cap, numbers, name, at (where the name goes, above its middle), size, off}
-local function knob(id, x, y, r, o)
-  local reach = r * 1.55
-  if tap(x - reach, y - reach, 2 * reach, 2 * reach) then
-    if last.id == id and frame - last.at < 22 then param.set(id, param.info(id).default); last.at = -100
-    else last.id, last.at = id, frame end
-    grab, touched = id, id
-  end
-  draw.knob(id, ox + x * s, oy + y * s, r * s, { band = o.off and "#8f96a3" or slate, colour = o.mark or white, cap = o.cap })
-  if o.numbers then
-    for i, m in ipairs(places(#o.numbers)) do
-      text(o.numbers[i], x + m[1] * r * 1.31, y + m[2] * r * 1.31, r * 0.36, white)
-    end
-  end
-  if o.name then
-    local held = grab == id
-    text(held and param.text(id) or o.name, x, y - (o.at or reach + 11), o.size or 15, held and "#c2410c" or tint(ink, o.off and 0.5 or 1))
-  end
-end
-
--- a toggle switch on its nut. names = {up, middle or nil, down}, the middle one only in the window
-local function switch(id, x, y, names, size)
+-- a toggle of two or three: its names over and under it, the way it stands lit. It goes the way it is tapped, a
+-- three-way one back to the middle at a second tap
+local function lever(id, x, y, names, c)
   local count = names[3] and 3 or 2
-  local at = pick(id)
-  if tap(x - 34, y - 38, 68, 76) then
+  local v = at(id)
+  if tap(x - 44, y - 38, 88, 76) then
     local way = py < oy + y * s and 0 or count - 1
-    if count == 3 and at == way then way = 1 elseif count == 2 and at == way then way = 1 - way end
+    if count == 3 and v == way then way = 1 elseif count == 2 and v == way then way = 1 - way end
     param.set(id, way)
-    at, touched = way, id
+    v, touched = way, id
   end
-  for i = 0, 5 do
-    local a, b = math.rad(60 * i), math.rad(60 * i + 60)
-    line(x + math.cos(a) * 13, y + math.sin(a) * 13, x + math.cos(b) * 13, y + math.sin(b) * 13, "#6f7683", 3)
-  end
-  disc(x, y, 12, "#aab0bb")
-  disc(x, y, 7.5, "#3c424d")
-  local ty = y + (at == 0 and -14 or at == count - 1 and 14 or 0)
-  line(x, y, x, ty, "#8b919c", 8)
-  disc(x, ty, 6.5, "#eceef2")
-  disc(x - 1.5, ty - 1.5, 3, "#ffffff")
-  text(names[1], x, y - 30, size or 12, tint(ink, at == 0 and 1 or 0.72))
-  text(names[count], x, y + 30, size or 12, tint(ink, at == count - 1 and 1 or 0.72))
+  rect(x - 13, y - 22, 26, 44, { colour = "#000000", fill = true, round = 13 })
+  rect(x - 13, y - 22, 26, 44, { colour = slate, thick = 2, round = 13 })
+  local ty = y + (v == 0 and -11 or v == count - 1 and 11 or 0)
+  rect(x - 9, ty - 9, 18, 18, { colour = (count == 2 or v ~= 1) and c or white, fill = true, round = 5, glow = (count == 2 or v ~= 1) and 8 or 0 })
+  text(names[1], x, y - 32, 12, v == 0 and white or grey)
+  text(names[count], x, y + 32, 12, v == count - 1 and white or grey)
 end
-
 -- a key that goes on to its next choice, its name over it
-local function key(id, name, x, y, w, h, colour)
-  local info = param.info(id)
-  local at = pick(id)
-  if tap(x, y, w, h) then
-    at = (at + 1) % (floor(info.max + 0.5) + 1)
-    param.set(id, at)
-    touched = id
-  end
-  text(name, x + w * 0.5, y + 7, 11, tint(ink, 0.85))
-  local options = info.options
-  local shown = options and options[at + 1] or (at > 0 and "ON" or "OFF")
+local function key(id, name, x, y, w, h, c)
+  local info, v = infoOf(id), at(id)
+  if tap(x, y, w, h) then v = (v + 1) % (floor(info.max + 0.5) + 1) param.set(id, v) touched = id end
+  text(name, x + w / 2, y + 7, 11.5, white)
+  local shown = info.options and info.options[v + 1] or v > 0 and "ON" or "OFF"
   local lit = shown ~= "OFF"
-  local ky, kh = y + 15, h - 19
-  rect(x + 2, ky, w - 4, kh, { colour = lit and "#fbfbfc" or "#a9afbb", fill = true, round = 4 })
-  rect(x + 2, ky, w - 4, kh, { colour = "#4b5565", round = 4, thick = 1 })
-  if lit then rect(x + w * 0.28, ky + kh - 6, w * 0.44, 3, { colour = colour, fill = true }) end
-  text(shown, x + w * 0.5, ky + kh * 0.46, min(13, (w - 8) / max(3, #shown) * 1.55), lit and ink or "#5d6572")
+  local ky, kh = y + 16, h - 20
+  rect(x + 2, ky, w - 4, kh, { colour = lit and tint(c, 0.30) or "#15121d", fill = true, round = 3, glow = lit and 5 or 0 })
+  rect(x + 2, ky, w - 4, kh, { colour = tint(c, lit and 1 or 0.45), thick = 1.5, round = 3 })
+  if #shown * 12 > (w - 8) * s then text(shown, x + w / 2, ky + kh / 2, min(13, (w - 8) / max(3, #shown) * 1.5), lit and white or grey)
+  else write(shown, x + 4, ky + kh / 2, w - 8, 2, lit and white or grey, 0) end
 end
 
 -- presets
@@ -179,291 +96,215 @@ local function dice()
   if pick("safety") == 0 then param.set("safety", 2) end
 end
 
-local function plain(label, x, y, w, h)   -- a key on the top edge
+local function plain(label, x, y, w, h, c)   -- a key on the top edge
   local hit = tap(x, y, w, h)
-  rect(x, y, w, h, { colour = hit and "#ffffff" or "#d8dbe3", fill = true, round = 5 })
-  rect(x, y, w, h, { colour = slate, round = 5, thick = 1.2 })
-  text(label, x + w * 0.5, y + h * 0.5, 14, ink)
+  rect(x, y, w, h, { colour = hit and c or "#15121d", fill = true, round = 3 })
+  rect(x, y, w, h, { colour = c, thick = 1.5, round = 3 })
+  write(label, x + 2, y + h / 2, w - 4, 2.5, hit and coal or white, 0)
   return hit
 end
-
-local function level(id, name, x, y, w)
-  local v = max(meter.get(id), 1e-6)
-  local dB = 20 * math.log(v, 10)
-  local t = max(0, min(1, (dB + 48) / 54))
-  text(name, x - 8, y + 5, 11, ink, "right")
-  for i = 0, 17 do
-    local lit = i / 18 < t
-    local c = i >= 16 and "#ff3b2e" or i >= 13 and "#ffc21f" or "#35c46a"
-    rect(x + i * w / 18, y, w / 18 - 2, 10, { colour = lit and c or "#9aa1ad", fill = true })
-  end
-end
+local function check() if frame % 10 == 0 or not checked then edited, checked = changed(), true end end
+local function go(i) load_((i - 1) % #presets + 1) edited = false end
+local function hertz() local hz = meter.get("hertz") return hz <= 0 and "-" or hz >= 1000 and string.format("%.2f KHZ", hz / 1000) or string.format("%.0f HZ", hz) end
 
 local function top()
-  rect(0, 0, W, 56, { colour = "#b9beca", fill = true, round = 8 })
-  rect(0, 30, W, 26, { colour = "#c3c8d3", fill = true })
-  line(0, 56, W, 56, "#f4f5f8", 2)
-  if plain("<", 24, 9, 56, 38) then load_((chosen - 2) % #presets + 1); edited = false end
+  logo("SHER", 20, 12, 190, 40, "split", hot, cyan)
+  if plain("<", 236, 9, 50, 40, hot) then go(chosen - 1) end
   -- the window: the preset, a tap opens the list
-  if tap(86, 9, 330, 38) then open = not open end
-  rect(86, 9, 330, 38, { colour = "#141920", fill = true, round = 5 })
-  if frame % 10 == 0 or not checked then edited, checked = changed(), true end
-  text(string.format("%02d", chosen), 100, 28, 18, "#7fe9f2", "left")
-  text(presets[chosen][1] .. (edited and " *" or ""), 136, 28, 18, "#e9fbfd", "left")
-  triangle(400, open and 31 or 25, 6, open and -1 or 1, "#7fe9f2")
-  if plain(">", 422, 9, 56, 38) then load_(chosen % #presets + 1); edited = false end
-  if plain("INIT", 496, 9, 70, 38) then load_(1); edited = false end
-  if plain("DICE", 572, 9, 70, 38) then dice() end
-  -- what is being turned, and where filter 1 stands
-  rect(664, 9, 480, 38, { colour = "#141920", fill = true, round = 5 })
-  local hz = meter.get("hertz")
-  text("FILTER 1", 680, 28, 11, "#7fe9f2", "left")
-  text(hz <= 0 and "-" or hz >= 1000 and string.format("%.2f kHz", hz / 1000) or string.format("%.0f Hz", hz), 742, 28, 18, "#e9fbfd", "left")
-  if touched then
-    local name = param.info(touched).label
-    text(name, 880, 28, 11, "#7fe9f2", "left")
-    text(param.text(touched), 1130, 28, 18, "#e9fbfd", "right")
-  end
-  level("in", "IN", 1200, 14, 430)
-  level("out", "OUT", 1200, 33, 430)
+  if tap(294, 9, 372, 40) then open = not open end
+  check()
+  lcd(300, 14, 360, 30, "ice", { string.format("%02d %s%s", chosen, presets[chosen][1]:upper(), edited and " *" or "") }, 3)
+  triangle(644, open and 32 or 26, 7, open and -1 or 1, "#04243a")
+  if plain(">", 674, 9, 50, 40, hot) then go(chosen + 1) end
+  if plain("INIT", 736, 9, 76, 40, cyan) then go(1) end
+  if plain("DICE", 820, 9, 76, 40, yellow) then dice() end
+  -- where filter 1 stands, and what is being turned
+  lcd(918, 14, 180, 30, "amber", { "F1 " .. hertz() }, 2.5)
+  lcd(1124, 14, 316, 30, "amber", { touchedLine("TURN A KNOB") }, 2.5)
+  ladder("in", "IN", 1462, 10, 190, cyan)
+  ladder("out", "OUT", 1462, 33, 190, hot)
 end
 
-local function group(x1, x2, mid, y, n)   -- a filter's line, its number in a ring
-  line(x1, y, x2, y, slate, 1.5)
-  line(mid - 120, y, mid + 120, y, slate, 4)
-  disc(mid, y, 14, steel)
-  ring(mid, y, 14, slate, 3)
-  text(n, mid, y, 18, slate)
+local function group(x1, x2, mid, n, c)   -- a filter's line, its number on it
+  line(x1, 466, x2, 466, c, 2)
+  rect(mid - 18, 454, 36, 24, { colour = c, fill = true, round = 12 })
+  write(n, mid - 18, 466, 36, 3, coal, 0)
 end
-
--- the filter shapes' little pictures: a low pass, a band pass, a high pass
+-- the filter shapes' little pictures: a low pass (1), a band pass (0), a high pass (-1)
 local function slope(x, y, way)
-  if way == 0 then line(x - 8, y + 5, x, y - 5, slate, 2); line(x, y - 5, x + 8, y + 5, slate, 2); return end
-  line(x - way * 8, y - 5, x, y - 5, slate, 2); line(x, y - 5, x + way * 7, y + 5, slate, 2)
+  if way == 0 then path({ x - 8, y + 5, x, y - 5, x + 8, y + 5 }, grey, 2) return end
+  path({ x - way * 8, y - 5, x, y - 5, x + way * 7, y + 5 }, grey, 2)
 end
 
 local function face()
-  rect(0, 57, W, 421, { colour = steel, fill = true })
-  rect(0, 57, W, 60, { colour = "#d3d7e0", fill = true })
-  -- the name, and the preset's number where the hardware has its own
-  text("SHER", 128, 124, 62, slate)
-  rect(26, 160, 204, 5, { colour = slate, fill = true })
-  text("D U A L   F I L T E R B A N K", 128, 178, 12, slate)
-  ring(128, 300, 62, slate, 9)
-  text(tostring(chosen), 128, 300, 64, slate)
+  camo(233, 0, 58, 230, 420, hot, 1, 0.42)
+  rect(56, 192, 122, 100, { colour = coal, fill = true, round = 10 })
+  rect(56, 192, 122, 100, { colour = hot, thick = 3, round = 10 })
+  write(tostring(chosen), 56, 242, 122, 11, hot, 0, 6)
+  tag("DUAL FILTERBANK", 40, 312, 180, 14, white)
+  lever("hi_eq", 268, 118, { "HI BOOST", "", "HI CUT" }, cyan)
+  lever("sens_lim", 268, 212, { "SENSITRIG", "", "LIMIT" }, cyan)
+  lever("transpose", 268, 306, { "+ OCTAVE", "", "+ QUINT" }, cyan)
+  lever("track", 268, 400, { "TRACK", "", "TRACK LOW" }, yellow)
 
-  switch("hi_eq", 262, 118, { "HI BOOST", "", "HI CUT" })
-  switch("sens_lim", 294, 212, { "SENSITRIG", "", "LIMIT" })
-  switch("transpose", 262, 306, { "+ OCTAVE", "", "+ QUINT" })
-  switch("track", 294, 400, { "TRACK", "", "TRACK LOW" })
-  led(262, 400, 4.5, "#ffd21f", pick("track") ~= 1 and 1 or 0)
-
-  local follower = pick("mod_src") == 1
-  local held, gate = meter.get("adsr"), meter.get("gate")
-  -- the lines of the print
-  line(562, 86, 672, 86, tint(slate, 0.7))
-  line(708, 86, 975, 86, tint(slate, 0.7))
-  line(975, 86, 975, 98, tint(slate, 0.7))
-  line(1447, 182, 1409, 205, tint(slate, 0.55))
-  line(1447, 182, 1486, 205, tint(slate, 0.55))
-
-  local small = 26
-  knob("input", 408, 138, small, { mark = teal, numbers = ten, name = "INPUT" })
-  led(444, 84, 4.5, "#ff3b2e", meter.get("in") > 0.9 and 1 or 0)
-  knob("fm", 480, 206, small, { mark = teal, numbers = ten, name = "FM" })
-  led(536, 104, 4.5, "#ff9a1f", gate)
-  text("TRIG", 536, 84, 12, ink)
+  local follower = at("mod_src") == 1
+  local y1, r = 144, 25
+  kn("input", 392, y1, 30, cyan, "INPUT")
+  led(444, 88, red, meter.get("in") > 0.9 and 1 or 0)
+  kn("fm", 392, 264, 22, cyan, "FM")
+  -- the envelope, or the follower
+  bracket(follower and "FOLLOWER" or "ADSR", 470, 64, 390, yellow)
+  led(486, 100, orange, meter.get("gate"))
+  led(846, 100, yellow, min(1, abs(meter.get("adsr"))))
   if follower then
-    knob("fol_a", 582, 206, small, { mark = yellow, numbers = ten, name = "A" })
-    knob("adsr_d", 690, 138, small, { mark = yellow, numbers = ten, name = "D", off = true })
-    knob("fol_sens", 799, 206, small, { mark = yellow, name = "SENS." })
-    knob("fol_r", 900, 206, small, { mark = yellow, numbers = ten, name = "R" })
+    row({ "fol_a", "fol_sens", "fol_r" }, 560, 158, 104, 30, yellow, { "ATTACK", "SENS", "RELEASE" })
   else
-    knob("adsr_a", 582, 206, small, { mark = yellow, numbers = ten, name = "A" })
-    knob("adsr_d", 690, 138, small, { mark = yellow, numbers = ten, name = "D" })
-    knob("adsr_s", 799, 206, small, { mark = yellow, name = "S" })
-    knob("adsr_r", 900, 206, small, { mark = yellow, numbers = ten, name = "R" })
+    row({ "adsr_a", "adsr_d", "adsr_s", "adsr_r" }, 520, 158, 97, 30, yellow, { "A", "D", "S", "R" })
   end
-  text("-", 772, 244, 16, ink); text("+", 826, 244, 16, ink)
-  led(952, 206, 4.5, "#ffd21f", min(1, abs(held)))
-  switch("mod_src", 975, 138, { "ADSR", "FOLLOW" })
+  lever("mod_src", 550, 268, { "ADSR", "FOLLOW" }, yellow)
+  text("MODULATES THE FILTERS", 606, 268, 12, grey, "left")
+  -- the LFO
+  bracket("LFO", 900, 64, 230, violet)
+  led(1015, 100, violet, 1 - 2 * abs(meter.get("lfo") - 0.5))
+  row({ "lfo_speed", "lfo_depth" }, 956, 158, 118, 30, violet)
+  lever("ar_trig", 956, 268, { "LFO FREE", "AR TRIG" }, violet)
+  kn("am", 1074, 264, 22, cyan, "AM")
+  -- the second envelope and the way out
+  local ar = at("ar_on") == 1
+  bracket("AR", 1170, 64, 210, green)
+  led(1275, 100, green, ar and meter.get("ar") or 0)
+  row({ "ar_a", "ar_r" }, 1222, 158, 106, 30, green, { "A", "R" })
+  if not ar then text("OFF", 1275, 124, 12, grey) end
+  kn("par_ser", 1466, 150, 34, orange, "PAR <> SER")
+  kn("byp_eff", 1586, 150, 34, white, "BYP <> EFF")
+  flip("power", 1494, 246, 130, 44, green, "", { "OFF", "EFFECT ON" })
 
-  local lfo = 1 - 2 * abs(meter.get("lfo") - 0.5)
-  knob("lfo_speed", 1060, 138, small, { mark = teal, numbers = ten, name = "SPEED" })
-  led(1118, 100, 4.5, "#ff3b2e", lfo)
-  knob("lfo_depth", 1176, 138, small, { mark = teal, name = "DEPTH" })
-  text("-", 1149, 178, 16, ink); text("+", 1203, 178, 16, ink)
-  switch("ar_trig", 1030, 236, { "LFO FREE", "AR TRIG" })
-  -- two arrows in a ring: the LFO
-  rect(1096, 196, 34, 52, { colour = slate, round = 17, thick = 5 })
-  triangle(1113, 216, 7, -1, slate); triangle(1113, 228, 7, 1, slate)
-  knob("am", 1300, 138, small, { mark = teal, numbers = ten, name = "AM" })
-
-  knob("par_ser", 1447, 138, small, { mark = orange, name = "PAR < > SER" })
-  knob("byp_eff", 1566, 138, small, { mark = white, name = "BYP < > EFF" })
-  local ar = pick("ar_on") == 1
-  knob("ar_a", 1389, 252, small, { mark = teal, numbers = ten, name = "A", off = not ar })
-  knob("ar_r", 1506, 252, small, { mark = teal, numbers = ten, name = "R", off = not ar })
-  led(1447, 252, 4.5, "#ff9a1f", ar and meter.get("ar") or 0)
-  local on = pick("power") == 1
-  if tap(1576, 210, 80, 84) then param.set("power", on and 0 or 1); on = not on end
-  text("EFF ON ?", 1612, 226, 12, ink)
-  ring(1612, 256, 15, slate, 3)
-  led(1612, 256, 9, "#36e07a", on and param.get("byp_eff") > 0.05 and 1 or 0)
-
-  local y, names = 392, 70
-  for i, f in ipairs({ { "f1", 384, 506, 623, 741, 861 }, { "f2", 1098, 1216, 1334, 1450, 1569 } }) do
-    local id = f[1]
-    local locked = i == 2 and pick("harm") > 0
-    knob(id .. "_freq", f[2], y, 33, { cap = locked and "#8fb9be" or cyan, numbers = ten, name = "FREQ " .. i, at = names, size = 17 })
-    local slave = locked and pick("track") == 1
-    knob(id .. "_env", f[3], y, small, { mark = yellow, at = names, off = slave, name = "" })
-    if grab == id .. "_env" then text(param.text(id .. "_env"), f[3], y - names, 15, "#c2410c") else triangle(f[3], y - names + 8, 10, -1, slate) end
-    triangle(f[3], y + 48, 10, 1, slate)
-    text("+", f[3] + 46, y - 22, 16, ink); text("-", f[3] + 46, y + 24, 16, ink)
-    knob(id .. "_reso", f[4], y, small, { mark = orange, numbers = ten, name = "RESO " .. i, at = names, size = 17 })
-    knob(id .. "_lbh", f[5], y, small, { mark = white, name = "", at = names })
-    if grab == id .. "_lbh" then text(param.text(id .. "_lbh"), f[5], y - names, 15, "#c2410c") else slope(f[5], y - names + 6, 0) end
-    slope(f[5] - 38, y + 46, 1); slope(f[5] + 38, y + 46, -1)
-    knob(id .. "_corr", f[6], y, small, { mark = red, name = "", at = names })
-    if grab == id .. "_corr" then text(param.text(id .. "_corr"), f[6], y - names, 15, "#c2410c") end
-    text("-B", f[6] - 34, y + 47, 13, ink); text("-B+LH", f[6] + 34, y + 47, 13, ink)
+  local y = 384
+  for i, f in ipairs({ { "f1", 396, 510, 616, 722, 828, cyan }, { "f2", 1094, 1208, 1314, 1420, 1526, hot } }) do
+    local id, c = f[1], f[7]
+    local locked = i == 2 and at("harm") > 0
+    kn(id .. "_freq", f[2], y, 38, c, "FREQ " .. i)
+    kn(id .. "_env", f[3], y, r, yellow, "ENV", locked and at("track") == 1)
+    kn(id .. "_reso", f[4], y, r, orange, "RESO")
+    kn(id .. "_lbh", f[5], y, r, white, "SHAPE")
+    slope(f[5] - 42, y + 38, 1) slope(f[5], y - 74, 0) slope(f[5] + 42, y + 38, -1)
+    kn(id .. "_corr", f[6], y, r, red, "-B / +LH")
   end
-  knob("harm", 980, y, 37, { cap = cyan, numbers = ratios, name = "HARMONICS", at = 74, size = 17 })
-  group(384, 861, 623, 463, "1")
-  group(980, 1569, 1334, 463, "2")
+  kn("harm", 970, y, 38, green, "HARMONICS")
+  group(352, 872, 616, "1", cyan)
+  group(1040, 1572, 1314, "2", hot)
 end
 
--- the front's sections: title, colour, x, width
-local function section(name, colour, x, w)
-  rect(x, 486, w, 248, { colour = "#dfe2e9", fill = true, round = 6 })
-  rect(x, 486, w, 248, { colour = tint(colour, 0.14), fill = true, round = 6 })
-  rect(x, 486, w, 20, { colour = colour, fill = true, round = 6 })
-  rect(x, 498, w, 8, { colour = colour, fill = true })
-  text(name, x + w * 0.5, 496, 13, "#ffffff")
+-- the foot's sections: title, colour, x, width
+local function section(name, c, x, w)
+  rect(x, 486, w, 248, { colour = "#120f1a", fill = true, round = 4 })
+  rect(x, 486, w, 248, { colour = tint(c, 0.55), thick = 2, round = 4 })
+  rect(x, 486, w, 19, { colour = c, fill = true, round = 4 })
+  write(name, x, 496, w, 2, coal, 0)
 end
-local function row(x, w, list, mark, off)
+local function small(x, w, list, c, off)
   local pitch = w / #list
-  for i, k in ipairs(list) do
-    knob(k[1], x + pitch * (i - 0.5), 560, 18, { mark = k[3] or mark, name = k[2], size = 11.5, at = 39, off = off })
-  end
+  for i, k in ipairs(list) do kn(k[1], x + pitch * (i - 0.5), 554, 16, k[3] or c, k[2], off, pitch - 6) end
 end
-local function keys(x, w, y, list, colour)
+local function choicesOf(x, w, y, list, c)
   local pitch = w / #list
-  for i, k in ipairs(list) do key(k[1], k[2], x + pitch * (i - 1) + 3, y, pitch - 6, 66, colour) end
+  for i, k in ipairs(list) do key(k[1], k[2], x + pitch * (i - 1) + 3, y, pitch - 6, 64, c) end
 end
-
 local function eqCurve(x, y, w, h)
-  rect(x, y, w, h, { colour = "#141920", fill = true, round = 4 })
-  line(x + 4, y + h * 0.36, x + w - 4, y + h * 0.36, "#3a4452", 1)
+  screen(x, y, w, h, green)
   local lo, mid, hi = param.get("eq_low"), param.get("eq_mid"), param.get("eq_hi")
-  local fl, fh = math.log(param.get("eq_lof"), 2), math.log(param.get("eq_hif"), 2)
-  local on = pick("pre_eq") == 1
-  local bx, by
+  local fl, fh = log(param.get("eq_lof"), 2), log(param.get("eq_hif"), 2)
+  local p = {}
   for i = 0, 30 do
     local f = 4.3 + i / 30 * 10
     local a, b = 1 / (1 + math.exp((f - fl) * 2.2)), 1 / (1 + math.exp((fh - f) * 2.2))
-    local dB = lo * a + hi * b + mid * max(0, 1 - a - b)
-    local nx, ny = x + 4 + (w - 8) * i / 30, y + h * 0.36 - dB / 36 * h * 0.86
-    ny = max(y + 3, min(y + h - 3, ny))
-    if bx then line(bx, by, nx, ny, on and "#7dff9a" or "#5d6a78", 2) end
-    bx, by = nx, ny
+    p[#p + 1] = x + 4 + (w - 8) * i / 30
+    p[#p + 1] = max(y + 3, min(y + h - 3, y + h * 0.36 - (lo * a + hi * b + mid * max(0, 1 - a - b)) / 36 * h * 0.86))
   end
+  path(p, at("pre_eq") == 1 and green or grey, 2.5, at("pre_eq") == 1 and 6 or 0)
+end
+local function bar3(name, x, y, w, v, c)
+  write(name, x, y + 6, 40, 2, white, -1)
+  rect(x + 44, y, w - 44, 11, { colour = tint(c, 0.16), fill = true })
+  v = min(1, abs(v))
+  if v > 0.01 then rect(x + 44, y, (w - 44) * v, 11, { colour = c, fill = true, glow = 5 }) end
 end
 
-local function bar(name, x, y, w, v, colour)
-  text(name, x, y + 5, 11, ink, "left")
-  rect(x + 34, y, w - 34, 11, { colour = "#9aa1ad", fill = true, round = 2 })
-  v = max(-1, min(1, v))
-  if abs(v) > 0.01 then rect(x + 34, y, (w - 34) * abs(v), 11, { colour = colour, fill = true, round = 2 }) end
-end
-
-local function front()
-  rect(0, 478, W, 262, { colour = "#a7adba", fill = true, round = 8 })
-  rect(0, 478, W, 12, { colour = "#a7adba", fill = true })
-  line(0, 479, W, 479, "#f1f2f6", 2)
-
-  local c = "#b98a00"
+local function foot()
+  local c = yellow
   section("TRIGGER", c, 8, 232)
-  knob("trig", 52, 560, 18, { mark = yellow, name = "TRIG", size = 11.5, at = 39 })
-  do   -- both envelopes by hand, as long as it is held
-    local x, y, w, h = 96, 526, 136, 54
-    if tap(x, y, w, h) then param.set("gate", 1); grab = "gate" end
-    local lit = grab == "gate"
-    rect(x, y, w, h, { colour = lit and "#ffb000" or "#39404c", fill = true, round = 6, glow = lit and 6 or 0 })
-    text("HIT", x + w * 0.5, y + h * 0.5, 20, lit and ink or "#ffe9b0")
-  end
-  keys(10, 228, 594, { { "audio_adsr", "AUDIO ADSR" }, { "audio_ar", "AUDIO AR" }, { "trig_src", "FROM" } }, c)
-  keys(10, 228, 664, { { "ar_on", "AR" }, { "adsr_fast", "ADSR FAST" }, { "ar_fast", "AR FAST" } }, c)
-
-  c = "#128c8c"
-  section("MOTION", c, 248, 194)
-  row(250, 190, { { "a2spd", "A>SPEED" }, { "a2dep", "A>DEPTH" }, { "fol_focus", "FOCUS", yellow } }, teal)
-  keys(250, 190, 594, { { "lfo_sync", "LFO SYNC" }, { "fol_src", "FOLLOWS" } }, c)
-  bar("ENV", 258, 674, 174, meter.get("adsr"), "#ffc21f")
-  bar("AR", 258, 693, 174, meter.get("ar"), "#ff8a1f")
-  bar("LFO", 258, 712, 174, 1 - 2 * abs(meter.get("lfo") - 0.5), teal)
-
-  c = "#7357c4"
-  section("FM + AM", c, 450, 168)
-  row(452, 164, { { "fm_sc", "FM SC" }, { "am_sc", "AM SC" } }, teal)
-  keys(452, 164, 594, { { "fm_src", "FM FROM" }, { "am_src", "AM FROM" } }, c)
-  keys(452, 164, 664, { { "fm_src_sh", "FM WAVE" } }, c)
-
-  c = "#d4571c"
-  section("CHARACTER", c, 626, 306)
-  local custom = pick("character") == 3
-  row(628, 302, { { "noise", "NOISE" }, { "hum", "HUM" }, { "fm_bleed", "FM BLEED" }, { "asym", "ASYM" } }, orange, not custom)
-  for i, name in ipairs({ "CLEAN", "MEASURED", "AGED", "CUSTOM" }) do
-    local x, y = 632 + (i - 1) % 2 * 112, 604 + floor((i - 1) / 2) * 64
-    if tap(x, y, 108, 56) then param.set("character", i - 1) end
-    local lit = pick("character") == i - 1
-    rect(x, y, 108, 56, { colour = lit and "#fbfbfc" or "#a9afbb", fill = true, round = 4 })
-    rect(x, y, 108, 56, { colour = slate, round = 4, thick = 1 })
-    if lit then rect(x + 30, y + 46, 48, 4, { colour = c, fill = true }) end
-    text(name, x + 54, y + 26, 13, lit and ink or "#5d6572")
-  end
-  knob("lfo_bleed", 892, 672, 18, { mark = orange, name = "LFO BLEED", size = 11.5, at = 39 })
-
-  c = "#3f8f47"
-  section("PRE EQ", c, 940, 306)
-  row(942, 302, { { "eq_low", "LOW" }, { "eq_mid", "MID" }, { "eq_hi", "HIGH" }, { "eq_lof", "LO FREQ" }, { "eq_hif", "HI FREQ" } }, "#8dff9d", pick("pre_eq") == 0)
-  key("pre_eq", "EQ", 944, 594, 76, 136, c)
-  eqCurve(1026, 608, 212, 118)
-
-  c = "#b8322e"
-  section("OUT", c, 1254, 398)
-  row(1256, 394, { { "trim", "TRIM" }, { "out1_main", "1 > MAIN" }, { "wet", "WET" }, { "output", "OUTPUT" }, { "width", "WIDTH" }, { "ceiling", "CEILING" } }, white)
-  keys(1256, 394, 594, { { "source", "SOURCE" }, { "outputs", "OUTPUTS" }, { "safety", "SAFETY" } }, c)
-  keys(1256, 394, 664, { { "curve", "BYP EFF CURVE" }, { "quality", "QUALITY" } }, c)
+  kn("trig", 52, 554, 16, c, "TRIG", false, 70)
+  pad("gate", 100, 516, 130, 66, orange, "HIT")   -- both envelopes by hand, as long as it is held
+  choicesOf(10, 228, 594, { { "audio_adsr", "AUDIO ADSR" }, { "audio_ar", "AUDIO AR" }, { "trig_src", "FROM" } }, c)
+  choicesOf(10, 228, 664, { { "ar_on", "AR" }, { "adsr_fast", "ADSR FAST" }, { "ar_fast", "AR FAST" } }, c)
+  c = cyan
+  section("MOTION", c, 248, 222)
+  small(250, 218, { { "a2spd", "A>SPEED" }, { "a2dep", "A>DEPTH" }, { "fol_focus", "FOCUS", yellow } }, c)
+  choicesOf(250, 218, 594, { { "lfo_sync", "LFO SYNC" }, { "fol_src", "FOLLOWS" } }, c)
+  bar3("ENV", 260, 674, 200, meter.get("adsr"), yellow)
+  bar3("AR", 260, 693, 200, meter.get("ar"), green)
+  bar3("LFO", 260, 712, 200, 1 - 2 * abs(meter.get("lfo") - 0.5), violet)
+  c = violet
+  section("FM + AM", c, 478, 168)
+  small(480, 164, { { "fm_sc", "FM SC" }, { "am_sc", "AM SC" } }, c)
+  choicesOf(480, 164, 594, { { "fm_src", "FM FROM" }, { "am_src", "AM FROM" } }, c)
+  choicesOf(480, 164, 664, { { "fm_src_sh", "FM WAVE" } }, c)
+  c = orange
+  section("CHARACTER", c, 654, 306)
+  small(656, 302, { { "noise", "NOISE" }, { "hum", "HUM" }, { "fm_bleed", "FM BLEED" }, { "asym", "ASYM" } }, c, at("character") ~= 3)
+  keys("character", 660, 616, 102, 54, c, { "CLEAN", "MEASURED", "AGED", "CUSTOM" }, "", 2)
+  kn("lfo_bleed", 910, 662, 18, c, "LFO BLEED")
+  c = green
+  section("PRE EQ", c, 968, 306)
+  small(970, 302, { { "eq_low", "LOW" }, { "eq_mid", "MID" }, { "eq_hi", "HIGH" }, { "eq_lof", "LO FREQ" }, { "eq_hif", "HI FREQ" } }, c, at("pre_eq") == 0)
+  key("pre_eq", "EQ", 972, 594, 76, 134, c)
+  eqCurve(1054, 610, 212, 114)
+  c = hot
+  section("OUT", c, 1282, 370)
+  small(1284, 366, { { "trim", "TRIM" }, { "out1_main", "1>MAIN" }, { "wet", "WET" }, { "output", "OUTPUT" }, { "width", "WIDTH" }, { "ceiling", "CEILING" } }, white)
+  choicesOf(1284, 366, 594, { { "source", "SOURCE" }, { "outputs", "OUTPUTS" }, { "safety", "SAFETY" } }, c)
+  choicesOf(1284, 366, 664, { { "curve", "BYP EFF CURVE" }, { "quality", "QUALITY" } }, c)
 end
 
 local function list()
-  rect(0, 57, W, 683, { colour = "#20262f", fill = true, round = 8 })
   local columns, rows = 8, 12
   local tw, th = (W - 24) / columns, 672 / rows
   for i, p in ipairs(presets) do
     local x, y = 12 + floor((i - 1) / rows) * tw, 64 + (i - 1) % rows * th
-    if tap(x, y, tw, th) then load_(i); open, edited = false, false end
+    if tap(x, y, tw, th) then go(i) open = false end
     local lit = i == chosen
-    rect(x + 3, y + 3, tw - 6, th - 6, { colour = lit and cyan or "#343c48", fill = true, round = 5 })
-    text(string.format("%02d", i), x + 14, y + th * 0.5, 13, lit and "#0b3a40" or "#7fe9f2", "left")
-    text(p[1], x + 40, y + th * 0.5, 14.5, lit and "#0b2226" or "#e6e9ef", "left")
+    rect(x + 3, y + 3, tw - 6, th - 6, { colour = lit and hot or "#15121d", fill = true, round = 3, glow = lit and 8 or 0 })
+    rect(x + 3, y + 3, tw - 6, th - 6, { colour = lit and white or tint(violet, 0.6), thick = 1.5, round = 3 })
+    text(string.format("%02d", i), x + 14, y + th * 0.5, 13, lit and coal or cyan, "left")
+    text(p[1], x + 40, y + th * 0.5, 14.5, lit and coal or white, "left")
   end
 end
 
-function onDraw(w, h, canvas)
-  if canvas ~= "" then return end
-  frame = frame + 1
-  px, py, down, pressed = draw.pointer()
-  px, py = px or -1, py or -1
-  if not down then
-    if grab == "gate" then param.set("gate", 0) end
-    grab = nil
-  end
-  s = min(w / W, h / H)
-  ox, oy = (w - W * s) * 0.5, (h - H * s) * 0.5
+function onDraw(w, h)
+  begin(w, h, W, H)
+  plate(H, hot, "none")
   local was = open
   top()
-  if was then list() else face(); front() end
+  if was then list() else face() foot() end
+end
+
+function onRack(w, h)
+  front(w, h, hot, "foot", function()
+    camo(233, 0, 0, 440, 226, hot, 1, 0.44)
+    logo("SHER", 24, 26, 290, 76, "split", hot, cyan)
+    check()
+    lcd(32, 122, 330, 44, "ice", { string.format("%02d %s%s", chosen, presets[chosen][1]:upper(), edited and " *" or "") }, 3)
+    if plain("<", 25, 182, 76, 40, hot) then go(chosen - 1) end
+    if plain(">", 109, 182, 76, 40, hot) then go(chosen + 1) end
+    if plain("DICE", 193, 182, 84, 40, yellow) then dice() end
+    flip("power", 285, 182, 84, 40, green, "")
+    pad("gate", 398, 34, 116, 84, orange, "HIT")
+    led(456, 142, orange, meter.get("gate"))
+    lcd(405, 168, 102, 44, "amber", { "F1", hertz() }, 2)
+    row({ "f1_freq", "f1_reso" }, 580, 126, 98, 35, cyan)
+    kn("harm", 780, 126, 35, green)
+    row({ "f2_freq", "f2_reso" }, 880, 126, 98, 35, hot)
+    row({ "fm", "lfo_speed", "lfo_depth" }, 1082, 126, 98, 33, violet)
+    row({ "input", "output", "byp_eff" }, 1384, 126, 98, 33, white)
+  end)
 end
