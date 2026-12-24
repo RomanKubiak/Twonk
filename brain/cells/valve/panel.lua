@@ -281,11 +281,15 @@ function pages.play()
   keyboard(BX + 4, BY + 258, BW - 8, BH - 262)
 end
 
--- ---- the presets (presets.lua, in front of this)
+-- ---- the presets (presets.lua, in front of this, and the user's own), and the two sounds MORPH goes between: A, the
+-- one that is played and turned, and B, its values again under "b."
 
-local chosen, looked = nil, false   -- which one it was last set to
 local kindsOf, kindHues = { "BASS", "LEAD", "KEYS", "PAD", "MOTION", "WARP", "STARVED", "RING", "TUBES" }, { orange, pink, yellow, violet, red, cyan, blue, green, "#8c94c8" }
-local kept = { channel = true, note = true, velocity = true, hit = true, tune = true, bend = true }   -- how it is played: no preset's business
+local chosen = {}                    -- by side: the preset it was last set to, false for INIT, nil for not known
+local side = "A"                     -- whose turn it is to be set
+local own, ownNames, ownVersion = {}, {}, -1
+local shelfOpen, leaf = "factory", 0
+local naming, sure, said, saidAt = nil, -1000, "", -1000
 for _, p in ipairs(presets) do
   p.values, p.shows = {}, {}
   for show, id, v in p[5]:gmatch("(!?)([%w%.]+)=(%S+)") do
@@ -293,83 +297,211 @@ for _, p in ipairs(presets) do
     if show == "!" then p.shows[#p.shows + 1] = id end
   end
 end
-local function load(p)   -- nil: every value its default
-  for _, id in ipairs(param.list()) do
-    if not kept[id] then
-      local v = p and p.values[id] or infoOf(id).default
-      if param.get(id) ~= v then param.set(id, v) end
-    end
+local sound                          -- the ids of a sound's values: those B has too
+local function sounds()
+  if not sound then
+    sound = {}
+    for _, id in ipairs(param.list()) do if id:sub(1, 2) == "b." then sound[#sound + 1] = id:sub(3) end end
   end
-  chosen = p
+  return sound
 end
-local function apart(p)   -- how many values are not as it has them
+local function of(which, id) return which == "B" and "b." .. id or id end
+local function hasB() return param.get("morph.b") > 0.5 end
+local function valueIn(p, id)
+  local info = infoOf(id)
+  return max(info.min, min(info.max, p and p.values[id] or info.default))
+end
+local function load(p, which)   -- p nil: every value its default
+  for _, id in ipairs(sounds()) do
+    local v, to = valueIn(p, id), of(which, id)
+    if param.get(to) ~= v then param.set(to, v) end
+  end
+  if which == "B" then param.set("morph.b", 1) end
+  chosen[which] = p or false
+end
+local function same(a, b) return abs(a - b) <= 1e-4 + 1e-3 * abs(b) end
+local function apart(p, which, enough)   -- how many values are not as it has them
   local n = 0
-  for _, id in ipairs(param.list()) do
-    local v = p and p.values[id] or infoOf(id).default
-    if not kept[id] and abs(param.get(id) - v) > 1e-4 + 1e-3 * abs(v) then n = n + 1 end
+  for _, id in ipairs(sounds()) do
+    if not same(param.get(of(which, id)), valueIn(p, id)) then n = n + 1 if n >= enough then break end end
   end
   return n
 end
-local function recognise()   -- after a start: the one it is nearest to, if near at all
-  local least = apart(nil)
-  for _, p in ipairs(presets) do
-    local n = apart(p)
-    if n < least and n < 5 then least, chosen = n, p end
+local function recognise(which)   -- after a start: the one it is nearest to, if near at all
+  local least = apart(nil, which, 5)
+  if least < 5 then chosen[which] = false end
+  for _, list in ipairs({ presets, own }) do
+    for _, p in ipairs(list) do
+      if least == 0 then return end
+      local n = apart(p, which, least)
+      if n < least then least, chosen[which] = n, p end
+    end
   end
 end
-local function step(by)
-  local at = by > 0 and 0 or 1
-  for i, p in ipairs(presets) do if p == chosen then at = i end end
-  load(presets[(at - 1 + by) % #presets + 1])
+local function refresh()   -- the user's own, when they have changed (another VALVE may have saved one)
+  if mine.version() == ownVersion then return end
+  ownVersion, own, ownNames = mine.version(), {}, {}
+  for i, m in ipairs(mine.list()) do
+    local n = 0
+    for _ in pairs(m.values) do n = n + 1 end
+    own[i] = { m.name, "MINE", "YOUR OWN, WITH " .. n .. " VALUES TURNED", "AS YOU LIKE", mine = true, values = m.values, shows = { "cutoff", "reso", "drive" } }
+    ownNames[m.name] = own[i]
+  end
+  for _, which in ipairs({ "A", "B" }) do   -- the same names, in the new list
+    if chosen[which] and chosen[which].mine then chosen[which] = ownNames[chosen[which][1]] end
+  end
+end
+local function hueFor(p) for k, kind in ipairs(kindsOf) do if p and p[2] == kind then return kindHues[k] end end return p and white or green end
+local function nameFor(which)
+  if which == "B" and not hasB() then return "EMPTY" end
+  return chosen[which] and chosen[which][1] or chosen[which] == false and "INIT" or "YOUR SOUND"
+end
+-- a value as it is heard, where MORPH stands: as the cell mixes it (ValveCell::morph)
+local function heard(id)
+  local a, t = param.get(id), param.get("morph")
+  if not hasB() or t <= 0 then return a end
+  local b, info = param.get("b." .. id), infoOf(id)
+  if (id:find("^tube") or id == "parts") and param.get("morph.tubes") < 0.5 then return a end
+  if info.kind == "option" or id:find("^tube") or id:find("%.oct$") or id:find("%.semi$") then return t > 0.5 and b or a end
+  if info.min > 0 and info.max >= 100 * info.min then return a * (b / a) ^ t end
+  return a + (b - a) * t
+end
+local function keep(name)
+  local values = {}
+  for _, id in ipairs(sounds()) do
+    local v = heard(id)
+    if not same(v, infoOf(id).default) then values[id] = v end
+  end
+  if not mine.save(name, values) then said, saidAt = "IT COULD NOT BE SAVED", frame return end
+  refresh()
+  if not hasB() or param.get("morph") <= 0 then chosen.A = ownNames[name] end
+  said, saidAt, shelfOpen = name .. " IS SAVED", frame, "mine"
+end
+local function exchange()   -- A and B change places, and MORPH turns round: it sounds as before
+  for _, id in ipairs(sounds()) do
+    local a, b = param.get(id), param.get("b." .. id)
+    if a ~= b then param.set(id, b) param.set("b." .. id, a) end
+  end
+  param.set("morph", 1 - param.get("morph"))
+  chosen.A, chosen.B = chosen.B, chosen.A
+end
+
+local looked, off, offFor, offAt = false, 0, nil, -1000
+local function cell(p, x, y, w, h)
+  local c, a, b = hueFor(p), p == chosen.A, p == chosen.B and hasB()
+  if tap(x, y, w, h) then load(p, side) offAt = -1000 end
+  box(x, y, w, h, c, a)
+  if b then rect(x + 3, y + 3, w - 6, h - 6, { colour = cyan, thick = 3, glow = 5 }) end
+  write(p[1], x + 8, y + h / 2, w - 16, 2, white, 0, (a or b) and 6 or 0)
+end
+local function morphing(x, y, w, h)
+  local function slot(which, at)
+    local on = side == which
+    if tap(at, y, 250, h) then side = which offAt = -1000 end
+    box(at, y, 250, h, which == "A" and orange or cyan, on)
+    write(which, at + 12, y + 30, 40, 6, white, -1, on and 6 or 0)
+    write(on and "THE NEXT PRESET GOES HERE" or "TAP TO SET IT", at + 60, y + 24, 180, 2, on and white or tint(dim, 1), -1)
+    write(nameFor(which), at + 12, y + 64, 228, 2.5, white, -1)
+  end
+  slot("A", x)
+  slot("B", x + 1000)
+  bar("morph", x + 262, y + 4, 726, h - 8, yellow, "MORPH")
+  local stands = hasB() and meter.get("morph") or 0   -- with what the core moves it by
+  rect(x + 262 + stands * 720, y + 22, 7, h - 22, { colour = cyan, fill = true, glow = 8 })
+  if not hasB() then write("B IS EMPTY: TAP B, THEN A PRESET", x + 262, y + 54, 726, 2.5, white, 0) end
+  if button("SWAP", x + 1262, y, 110, h, violet) and hasB() then exchange() offAt = -1000 end
+  choice("morph.tubes", x + 1384, y + 4, w - 1384, h - 6, yellow, { "STAY A'S", "CHANGE" }, 0, "TUBES, HALF WAY")
 end
 
 function pages.presets()
-  if not looked then looked = true if not chosen then recognise() end end
-  local cw = BW / #kindsOf
-  for k, kind in ipairs(kindsOf) do
-    local x, c, n = BX + (k - 1) * cw, kindHues[k], 0
-    rect(x, BY, cw - 6, 26, { colour = tint(c, 0.22), fill = true })
-    write(kind, x + 4, BY + 14, cw - 14, 2.5, c, 0, 4)
-    for _, p in ipairs(presets) do
-      if p[2] == kind then
-        local y = BY + 30 + n * 50
-        if tap(x, y, cw - 6, 46) then load(p) end
-        box(x, y, cw - 6, 46, c, p == chosen)
-        write(p[1], x + 6, y + 23, cw - 18, 2, white, 0, p == chosen and 6 or 0)
-        n = n + 1
+  refresh()
+  if not looked then
+    looked = true
+    recognise("A")
+    if hasB() then recognise("B") end
+  end
+  if naming then
+    local what = typing(naming, BX, BY, BW, BH, green, ownNames)
+    if what == "save" then keep(naming.text) end
+    if what then naming = nil end
+    return
+  end
+  local cw = BW / 9
+  if shelfOpen == "factory" then
+    for k, kind in ipairs(kindsOf) do
+      local x, n = BX + (k - 1) * cw, 0
+      rect(x, BY, cw - 6, 22, { colour = tint(kindHues[k], 0.22), fill = true })
+      write(kind, x + 4, BY + 12, cw - 14, 2, kindHues[k], 0, 4)
+      for _, p in ipairs(presets) do
+        if p[2] == kind then cell(p, x, BY + 25 + n * 40, cw - 6, 37) n = n + 1 end
       end
     end
+  else
+    local pages = max(1, (#own + 44) // 45)
+    leaf = min(leaf, pages - 1)
+    rect(BX, BY, BW - 6, 22, { colour = tint(white, 0.14), fill = true })
+    write("YOUR OWN" .. (pages > 1 and ", PAGE " .. leaf + 1 .. " OF " .. pages .. ": TAP HERE FOR THE NEXT" or ""), BX + 10, BY + 12, BW - 30, 2, white, -1)
+    if pages > 1 and tap(BX, BY, BW - 6, 24) then leaf = (leaf + 1) % pages end
+    for k = 1, 45 do
+      local p = own[leaf * 45 + k]
+      if p then cell(p, BX + (k - 1) % 9 * cw, BY + 25 + (k - 1) // 9 * 40, cw - 6, 37) end
+    end
+    if #own == 0 then write("NONE YET. TURN THE SOUND AS YOU LIKE IT, THEN TAP SAVE AS", BX, BY + 120, BW, 3, tint(white, 0.8), 0) end
   end
-  local y, h = BY + 288, BH - 288
-  local c = green
-  for k, kind in ipairs(kindsOf) do if chosen and chosen[2] == kind then c = kindHues[k] end end
+
+  local y, h = BY + 230, 134
+  local p = chosen[side] or nil
+  local c = side == "B" and cyan or hueFor(p)
+  local empty = side == "B" and not hasB()
   box(BX, y, BW, h, c, false)
-  local off = apart(chosen)
-  if button("<", BX + 10, y + 10, 60, 66, c) then step(-1) end
-  if button(">", BX + 76, y + 10, 60, 66, c) then step(1) end
-  if button("INIT", BX + 10, y + 86, 126, 66, chosen and tint(c, 0.7) or c) then load(nil) end
-  write(chosen and chosen[1] or "INIT", BX + 156, y + 34, 560, 6, white, -1, 6)
-  write(chosen and chosen[3] or "EVERY VALUE AS IT CAME", BX + 156, y + 74, 560, 2.5, c, -1)
-  write(chosen and "PLAY: " .. chosen[4] or "A PRESET LEAVES CHANNEL, TUNE AND BEND ALONE", BX + 156, y + 100, 560, 2, tint(white, 0.8), -1)
+  if offFor ~= side or frame - offAt > 12 then offFor, offAt, off = side, frame, (empty or chosen[side] == nil) and 0 or apart(p, side, 1000) end
+  local list = shelfOpen == "mine" and own or presets
+  local function step(by)
+    if #list == 0 then return end
+    local at = by > 0 and 0 or 1
+    for i, q in ipairs(list) do if q == p then at = i end end
+    load(list[(at - 1 + by) % #list + 1], side)
+    offAt = -1000
+  end
+  if button("<", BX + 8, y + 8, 56, 56, c) then step(-1) end
+  if button(">", BX + 68, y + 8, 56, 56, c) then step(1) end
+  if button("INIT", BX + 128, y + 8, 104, 56, c) then load(nil, side) offAt = -1000 end
+  if button("SAVE AS", BX + 8, y + 70, 116, 56, green) then naming = { text = p and p.mine and p[1] or "" } end
+  if button(shelfOpen == "mine" and "FACTORY" or "MINE " .. #own, BX + 128, y + 70, 104, 56, white) then shelfOpen, leaf = shelfOpen == "mine" and "factory" or "mine", 0 end
+  local x = BX + 250
+  write(side .. "  " .. nameFor(side), x, y + 26, 480, 5, white, -1, 6)
+  local about = empty and "THE SOUND MORPH GOES TO" or p and p[3] or chosen[side] == false and "EVERY VALUE AS IT CAME" or "NOT ONE OF THE PRESETS"
+  write(about, x, y + 58, 480, 2.5, c, -1)
+  if frame - saidAt < 180 then write(said, x, y + 82, 480, 2, green, -1, 5)
+  else write(empty and "TAP ANY PRESET ABOVE" or p and "PLAY: " .. p[4] or "CHANNEL, TUNE AND BEND ARE LEFT ALONE", x, y + 82, 480, 2, tint(white, 0.8), -1) end
   if off > 0 then
-    write(off .. " CHANGED SINCE", BX + 156, y + 132, 300, 2, yellow, -1)
-    if button("PUT BACK", BX + 500, y + 116, 216, 36, yellow) then load(chosen) end
+    write(off .. " CHANGED SINCE", x, y + 112, 160, 2, yellow, -1)
+    if button("PUT BACK", x + 170, y + 94, 140, 34, yellow) then load(p, side) offAt = -1000 end
+  end
+  if p and p.mine then
+    local asked = frame - sure < 150
+    if button(asked and "SURE?" or "DELETE", x + 330, y + 94, 140, 34, red) then
+      if asked then mine.remove(p[1]) chosen[side] = nil sure = -1000 refresh() else sure = frame end
+    end
   end
   -- what it is there to show, to be turned here
-  local shows = chosen and chosen.shows or { "cutoff", "reso", "drive" }
-  local w = (BW - 750) / 3
-  for i, id in ipairs(shows) do
-    local x, info = BX + 736 + (i - 1) * w, infoOf(id)
-    write(info.group .. (id:find("^tube") and " " .. info.label or ""), x, y + 24, w - 14, 2, tint(c, 0.8), -1)
-    if id:find("^tube") then
-      local socket = tonumber(id:sub(5))
-      tube(x, y + 46, 9, c, 0.35 + 0.65 * heat, fitted(socket))
-      write(param.text(id), x + 104, y + 70, w - 120, 4, white, -1, 5)
-      write("TAP TO CHANGE", x + 104, y + 104, w - 120, 2, tint(c, 1), -1)
-      if tap(x, y + 36, w - 14, 116) then open, picking, shot = "tubes", socket, 0 end
-    elseif info.kind == "option" then choice(id, x, y + 44, w - 14, 70, c, info.options, 0)
-    else bar(id, x, y + 44, w - 14, 100, c) end
+  if not empty then
+    local shows = p and p.shows or { "cutoff", "reso", "drive" }
+    local w = (BW - 750) / 3
+    for i, id in ipairs(shows) do
+      local x, info, id1 = BX + 746 + (i - 1) * w, infoOf(id), of(side, id)
+      write(info.group .. (id:find("^tube") and " " .. info.label or ""), x, y + 16, w - 14, 2, tint(c, 0.8), -1)
+      if id:find("^tube") then
+        local socket = tonumber(id:sub(5))
+        tube(x, y + 30, 8.5, c, 0.35 + 0.65 * heat, kindOf(pick(id1)))
+        write(param.text(id1), x + 104, y + 58, w - 120, 4, white, -1, 5)
+        write(side == "A" and "TAP TO CHANGE" or "SWAP TO CHANGE IT", x + 104, y + 92, w - 120, 2, tint(c, 1), -1)
+        if side == "A" and tap(x, y + 24, w - 14, 104) then open, picking, shot = "tubes", socket, 0 end
+      elseif info.kind == "option" then choice(id1, x, y + 34, w - 14, 70, c, info.options, 0)
+      else bar(id1, x, y + 34, w - 14, 92, c) end
+    end
   end
+  morphing(BX, BY + 370, BW, 82)
 end
 
 local tabs = { { "presets", "PRESETS" }, { "sound", "SOUND" }, { "warp", "WARP" }, { "motion", "MOTION" }, { "power", "POWER" }, { "tubes", "TUBES" }, { "play", "PLAY" } }
@@ -382,7 +514,8 @@ function onDraw(w, h, canvas)
   if ember <= 0 then ember = 1 end
   sky(w, h, heat, warm)
   title("VALVE", 18, 40, 330, 10, heat)
-  write(chosen and chosen[1] or "TWO NOTES THROUGH GLASS", 18, 84, 330, 2, tint(chosen and orange or dim, 1), -1)
+  local on = hasB() and param.get("morph") > 0   -- the other pages show A: say that more is heard
+  write(on and string.format("%s > %s %.0f%%", nameFor("A"), nameFor("B"), param.get("morph") * 100) or chosen.A and chosen.A[1] or "TWO NOTES THROUGH GLASS", 18, 84, 330, 2, tint(on and yellow or chosen.A and orange or dim, 1), -1)
   for i, s in ipairs({ 1, 2, 5, 6, 7, 8 }) do   -- what is in it, along the top
     local x = 380 + (i - 1) * 124
     tube(x, 10, 6.4, hues[s], 0.3 + 0.7 * heat, fitted(s))

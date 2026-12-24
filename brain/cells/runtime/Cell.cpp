@@ -180,6 +180,7 @@ void serve(Shared& shm, const Descriptor& d, int index, Processor& p, int priori
         const std::uint64_t mask = b.modMask;
         if (mask) {
             modulate(p, d, values, b.mod, mask, moved);
+            p.setBase(values, static_cast<int>(d.paramCount));
             p.setParams(moved, static_cast<int>(d.paramCount));
         } else if (fresh || modded) {
             p.setParams(values, static_cast<int>(d.paramCount));

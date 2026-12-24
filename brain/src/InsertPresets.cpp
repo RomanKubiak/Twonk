@@ -93,6 +93,7 @@ void InsertPresets::load(std::string file)
     path = std::move(file);
     user.clear();
     merged.clear();
+    ++changes;
     std::ifstream in(path);
     std::string line, program, block;
     const auto flush = [&] {
@@ -145,24 +146,43 @@ const std::vector<InsertPresets::Preset>& InsertPresets::of(int type)
 bool InsertPresets::save(int type, const std::string& name, std::vector<std::pair<std::string, float>> values)
 {
     const char* program = CellRack::program(type);
-    const std::string tidy = trimmed(name);
-    if (!program || tidy.empty()) return false;
-    std::vector<Preset>& list = user[program];
-    const auto at = std::find_if(list.begin(), list.end(), [&](const Preset& p) { return lower(p.name) == lower(tidy); });
-    if (at != list.end()) at->name = tidy, at->values = std::move(values);
-    else list.push_back({tidy, std::move(values), true});
-    merged.erase(type);
-    write();
-    return true;
+    return program && keep(program, name, std::move(values));
 }
 
 void InsertPresets::remove(int type, const std::string& name)
 {
-    const char* program = CellRack::program(type);
-    if (!program) return;
+    if (const char* program = CellRack::program(type)) drop(program, name);
+}
+
+std::vector<CellUi::Host::Preset> InsertPresets::kept(const std::string& program) const
+{
+    std::vector<CellUi::Host::Preset> out;
+    if (const auto it = user.find(program); it != user.end())
+        for (const Preset& p : it->second) out.push_back({p.name, p.values});
+    std::sort(out.begin(), out.end(), [](const auto& a, const auto& b) { return lower(a.name) < lower(b.name); });
+    return out;
+}
+
+bool InsertPresets::keep(const std::string& program, const std::string& name, std::vector<std::pair<std::string, float>> values)
+{
+    const std::string tidy = trimmed(name);
+    if (program.empty() || tidy.empty()) return false;
+    std::vector<Preset>& list = user[program];
+    const auto at = std::find_if(list.begin(), list.end(), [&](const Preset& p) { return lower(p.name) == lower(tidy); });
+    if (at != list.end()) at->name = tidy, at->values = std::move(values);
+    else list.push_back({tidy, std::move(values), true});
+    merged.clear();
+    ++changes;
+    write();
+    return true;
+}
+
+void InsertPresets::drop(const std::string& program, const std::string& name)
+{
     std::vector<Preset>& list = user[program];
     list.erase(std::remove_if(list.begin(), list.end(), [&](const Preset& p) { return p.name == name; }), list.end());
-    merged.erase(type);
+    merged.clear();
+    ++changes;
     write();
 }
 

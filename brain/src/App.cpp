@@ -315,6 +315,7 @@ bool App::init()
     cellRack.setPipelinedList(prefs.get(Prefs::cellsPipelined));
     coreModView.setCells(&cellRack);
     engine.setCells(&cellRack);
+    cellRack.setPresetShelf(&insertPresets);
     for (MixerView* m : {&mixerView, &stripMixer}) {
         m->setCells(&cellRack);
         m->setExternals(&externals);

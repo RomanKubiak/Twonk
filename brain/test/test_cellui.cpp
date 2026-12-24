@@ -45,6 +45,17 @@ struct FakeHost final : CellUi::Host {
     std::map<std::string, float> core;
     int sets = 0;
     std::set<int> read;   ///< Whose values were asked for.
+    std::vector<Preset> mine;   ///< The user's presets.
+    unsigned int version = 1;
+    unsigned int presetsVersion() override { return version; }
+    std::vector<Preset> presets() override { return mine; }
+    bool savePreset(const std::string& name, std::vector<std::pair<std::string, float>> v) override
+    {
+        removePreset(name);
+        mine.push_back({name, std::move(v)});
+        return true;
+    }
+    void removePreset(const std::string& name) override { mine.erase(std::remove_if(mine.begin(), mine.end(), [&](const Preset& p) { return p.name == name; }), mine.end()), ++version; }
     float value(int index) override
     {
         read.insert(index);
@@ -950,6 +961,54 @@ int main(int, char** argv)
             if (host.sets <= 10) std::printf("  %s: %d values set\n", d.name, host.sets);
             CHECK(ui.error().empty() && inRange() && host.sets > 10);
         });
+    }
+
+    // the VALVE's presets page: one into A, one into B, the mixture saved under a typed name, A and B changed over, the saved one deleted
+    {
+        cellui::Sections sections;
+        std::string error;
+        CHECK(cellui::readSections("./valve_test", sections, error));
+        cell::Descriptor d{};
+        std::snprintf(d.name, sizeof d.name, "valve");
+        valve::describe(d);
+        FakeHost host;
+        for (unsigned i = 0; i < d.paramCount; ++i) host.values[static_cast<int>(i)] = d.params[i].def;
+        for (unsigned i = 0; i < d.paramCount; ++i)
+            if (std::strncmp(d.params[i].id, "shelf", 5) == 0) host.texts[static_cast<int>(i)] = "TPART";
+        CellUi ui(d, sections, host, "valve");
+        const auto tap = [&](float x, float y) {   // in the panel's own units: drawn at its own size
+            CellUi::Pointer p;
+            p.inside = p.down = p.pressed = true, p.x = x, p.y = y;
+            ui.draw("", 1640, 744, p);
+            ui.draw("", 1640, 744, {});
+        };
+        const auto value = [&](const char* id) { return host.values[ui.find(id)]; };
+        const auto near = [](float a, float b) { return std::fabs(a - b) < 1e-3f * std::max(1.0f, std::fabs(b)); };
+        tap(14 + 100, 125);
+        tap(100, 195);   // the first of BASS, FAT CATHODE
+        CHECK(near(value("mix.sub"), 0.7f) && near(value("cutoff"), 220) && value("morph.b") < 0.5f);
+        tap(1100, 560);   // B's turn
+        tap(650, 195);    // the first of PAD, SLOW GLOW
+        CHECK(near(value("b.cutoff"), 650) && near(value("cutoff"), 220) && value("morph.b") > 0.5f && near(value("b.mix.sub"), 0.3f));
+        host.values[ui.find("morph")] = 0.5f, host.values[ui.find("tune")] = 12.0f;
+        tap(80, 154 + 230 + 98);   // SAVE AS
+        tap(110, 154 + 10 + 71 * 3 + 30);     // A
+        tap(110, 154 + 10 + 71 * 1 + 30);     // 1
+        tap(1300, 154 + 40);                  // SAVE
+        CHECK(host.mine.size() == 1 && host.mine[0].name == "A1");
+        if (!host.mine.empty()) {
+            std::map<std::string, float> kept(host.mine[0].values.begin(), host.mine[0].values.end());
+            CHECK(near(kept["cutoff"], std::sqrt(220.0f * 650.0f)) && near(kept["mix.sub"], 0.5f) && !kept.count("tune") && !kept.count("b.cutoff") && !kept.count("morph"));
+        }
+        tap(1330, 560);   // SWAP
+        CHECK(near(value("cutoff"), 650) && near(value("b.cutoff"), 220) && near(value("morph"), 0.5f) && near(value("tune"), 12));
+        tap(100, 560), tap(100, 195);   // A's turn: the saved one, on the shelf that is open now
+        CHECK(near(value("cutoff"), std::sqrt(220.0f * 650.0f)));
+        tap(14 + 250 + 400, 154 + 230 + 110);   // DELETE, asked again
+        CHECK(host.mine.size() == 1);
+        tap(14 + 250 + 400, 154 + 230 + 110);
+        CHECK(host.mine.empty() && ui.error().empty());
+        if (!ui.error().empty()) std::printf("  %s\n", ui.error().c_str());
     }
 
     // Both sweeps, a panel at a time, by as many processes as there are cores to spare: tapped all over, they are the

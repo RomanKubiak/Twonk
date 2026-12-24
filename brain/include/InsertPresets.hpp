@@ -1,5 +1,7 @@
 #pragma once
 
+#include "CellRack.hpp"
+
 #include <functional>
 #include <map>
 #include <string>
@@ -16,7 +18,7 @@
 /// "track.1.fx1.cb.freq"). They are read from the file the first time they are asked for, without
 /// starting the cell. The user's own are kept in one file beside the preferences, in the same form under
 /// an "effect <program>" line. A value a preset does not name is its default.
-class InsertPresets {
+class InsertPresets final : public CellRack::PresetShelf {
 public:
     struct Preset {
         std::string name;
@@ -37,6 +39,12 @@ public:
     bool save(int type, const std::string& name, std::vector<std::pair<std::string, float>> values);
     void remove(int type, const std::string& name);   ///< @brief A preset of the user's.
 
+    // the same for any program, a synth of the POLY page say, which is no type: only the user's (CellRack::PresetShelf)
+    unsigned int version() const override { return changes; }
+    std::vector<CellUi::Host::Preset> kept(const std::string& program) const override;
+    bool keep(const std::string& program, const std::string& name, std::vector<std::pair<std::string, float>> values) override;
+    void drop(const std::string& program, const std::string& name) override;
+
     /// @brief Presets as a ".twonk.presets" section or the user's file has them, after an "effect" line.
     static std::vector<Preset> parse(const std::string& text);
 
@@ -49,6 +57,7 @@ private:
     void write() const;
     std::vector<Preset>& cached(int type);
 
+    unsigned int changes = 1;
     Locate where;
     std::string path;
     std::map<int, std::vector<Preset>> own;         ///< the cells' presets, by type, once read

@@ -68,6 +68,20 @@ the note and its trigger, TUNE, BEND), which stays. Below stand its name, what i
 and up to three values it is there for, to be turned on the spot. Turned values are counted, and PUT BACK returns them;
 INIT is the synth as it came. After a start the page finds the preset by the values: the nearest, if fewer than five differ.
 
+**Your own.** SAVE AS keeps the sound as it is heard (so with MORPH part of the way, the mixture) under a name typed on
+the page; MINE shows them instead of the factory's, and one of them has a DELETE, tapped twice. They are kept in
+`insert-presets.conf` beside the preferences, under `effect valve`, only the values that are not their defaults, and
+every VALVE on the POLY page has them.
+
+**MORPH.** Two sounds: A is the one that is played, and turned on every page; B is a second set of all its values
+(`b.cutoff`...), kept with the session. Tap A or B, and the next preset goes there; the values below the name
+are then that side's. MORPH goes from A to B and back, and is one of the values the core's modulation reaches (it took
+AGE's place among the first 64). Hertz and seconds go by their ratio, the others in a line; choices, octaves,
+semitones and tubes change over half way, the tubes only if TUBES, HALF WAY says CHANGE. What the core moves a value
+of A by, the mixture is moved by too. SWAP changes A and B over and turns MORPH round, so it sounds as before
+and B can be turned on the other pages. The cyan mark on the slider is where MORPH stands with its modulation. While it is not at A,
+the line under the name VALVE says both names and how far.
+
 They are in [presets.lua](../../../brain/cells/valve/presets.lua), one a line: `{ name, kind, what it shows, how to play it,
 "id=value ..." }`, with a `!` before the values it is there to show, and go into the program in front of the panel's
 Lua (`LUA_DATA`). They are matched in loudness (the level above 200 Hz, a low, middle or high key by kind), none

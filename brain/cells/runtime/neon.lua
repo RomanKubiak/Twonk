@@ -438,6 +438,32 @@ local function keyboard(x, y, w, h)
   end
 end
 
+-- a name typed on keys of its own: `it` is { text = "" }; says "save" or "cancel" when that is tapped. Over a name in
+-- `taken` (names as keys) SAVE says so
+local function typing(it, x, y, w, h, c, taken)
+  local said, kh, gap = nil, (h - 24) / 6, 8
+  local name = it.text:gsub("%s+$", "")
+  rect(x, y, w, h, { colour = "#070716", fill = true })
+  rect(x, y, w, h, { colour = c, thick = 2 })
+  local bw = 210
+  rect(x + 10, y + 10, w - 2 * bw - 36, kh - gap, { colour = tint(c, 0.2), fill = true })
+  write(it.text .. (frame % 60 < 30 and "_" or " "), x + 22, y + 10 + (kh - gap) / 2, w - 2 * bw - 60, 5, white, -1, 5)
+  local ok = name ~= ""
+  if button(taken[name] and "SAVE OVER" or "SAVE", x + w - 2 * bw - 16, y + 10, bw, kh - gap, ok and green or dim) and ok then it.text = name said = "save" end
+  if button("CANCEL", x + w - bw - 8, y + 10, bw - 2, kh - gap, red) then said = "cancel" end
+  local kw = (w - 20) / 10
+  for r, keys in ipairs({ "1234567890", "QWERTYUIOP", "ASDFGHJKL-", "ZXCVBNM.+/" }) do
+    for k = 1, 10 do
+      local key, kx, ky = keys:sub(k, k), x + 10 + (k - 1) * kw, y + 10 + r * kh
+      if button(key, kx, ky, kw - gap, kh - gap, c) and #it.text < 24 then it.text = it.text .. key end
+    end
+  end
+  local ky = y + 10 + 5 * kh
+  if button("SPACE", x + 10, ky, kw * 7 - gap, kh - gap, c) and it.text ~= "" and #it.text < 24 then it.text = it.text .. " " end
+  if button("< DEL", x + 10 + kw * 7, ky, kw * 3 - gap, kh - gap, orange) then it.text = it.text:sub(1, -2) end
+  return said
+end
+
 -- the night, the sun's grid at the foot, and streaks that burn with `heat`
 local function sky(w, h, heat, colours)
   draw.rect(0, 0, w, h, { colour = night, fill = true })

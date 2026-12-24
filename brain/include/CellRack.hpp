@@ -166,6 +166,16 @@ public:
     };
     void setMidiService(MidiService* service) { midi = service; }   ///< Not owned. Control thread.
 
+    /// @brief Where the user's presets of a program are kept, for the panels that ask (Lua's mine.*): InsertPresets.
+    struct PresetShelf {
+        virtual ~PresetShelf() = default;
+        virtual unsigned int version() const = 0;
+        virtual std::vector<CellUi::Host::Preset> kept(const std::string& program) const = 0;   ///< A to Z.
+        virtual bool keep(const std::string& program, const std::string& name, std::vector<std::pair<std::string, float>> values) = 0;
+        virtual void drop(const std::string& program, const std::string& name) = 0;
+    };
+    void setPresetShelf(PresetShelf* s) { shelf = s; }   ///< Not owned. Control thread.
+
     /// @brief A short MIDI message (status first, @p count bytes) for every running cell that
     ///        takes its kind (Descriptor::midiIn), at the start of its next block; each cell
     ///        picks its own channel. The MIDI hub's thread, only (each cell's ring has one writer).
@@ -210,6 +220,10 @@ private:
         bool running() override;
         std::string slot() override;
         void play(int note, int velocity) override;
+        unsigned int presetsVersion() override;
+        std::vector<Preset> presets() override;
+        bool savePreset(const std::string& name, std::vector<std::pair<std::string, float>> values) override;
+        void removePreset(const std::string& name) override;
         Parameter* param(int index);   ///< The core's parameter for the cell's parameter @p index.
     };
     struct Cell {
@@ -242,6 +256,7 @@ private:
     void bind(int slot, Cell& c);   ///< A cell has (re)started: register what is new, bind by id, send every value.
 
     Parameters& params;
+    PresetShelf* shelf = nullptr;
     CellCatalog cellCatalog;
     MidiService* midi = nullptr;
     std::vector<SlotInfo> slots;

@@ -2,6 +2,8 @@
 
 /// @file Describe.hpp
 /// @brief What the valve cell says it is: its values and meters (the panel's test has them too).
+#include <array>
+
 #include "Cell.hpp"
 
 namespace valve {
@@ -12,7 +14,7 @@ enum Value {
     vLevel1, vLevel2, vLevelSub, vLevelRing, vLevelNoise, vColour,
     vOct1, vSemi1, vFine1, vWave1, vWidth1,
     vOct2, vSemi2, vFine2, vWave2, vWidth2,
-    vRingDrive, vRingDepth, vGlide, vAge,
+    vRingDrive, vRingDepth, vGlide, vMorph,
     vA1, vD1, vS1, vR1, vA2, vD2, vS2, vR2,
     vRate1, vRate2,
     vPitchLfo1, vPitchLfo2, vPitchEnv1, vPitchEnv2, vPitchNoise,
@@ -23,7 +25,7 @@ enum Value {
     vSupplyEnv1, vSupplyEnv2, vSupplyLfo1, vSupplyLfo2, vSupplyNoise, vSupplyOsc1,
     vA3, vD3, vS3, vR3, vPitchEnv3, vFilterEnv3, vVolEnv3, vSupplyEnv3, vRate1Env3, vRate2Env3,
     vVelFilter, vVelVol, vBendRange, vWheel,
-    vCross1, vCross2, vFoldMove1, vFoldMove2, vFmMove1, vFmMove2,
+    vCross1, vCross2, vFoldMove1, vFoldMove2, vFmMove1, vFmMove2, vAge,
     lateFirst,
     vSubOct = lateFirst, vSubShape, vSlope, vPitchTo, vPowerTo,
     vTri1, vTri2, vWarpBy1, vWarpBy2, vEnv3By, vEnv3Every,
@@ -33,9 +35,29 @@ enum Value {
     vParts = vSocket + 11,            ///< texts: the parts around it
     vWarning = vParts + 11,           ///< texts: what is wrong with it
     vTube = vWarning + 11,            ///< 48 texts: a letter for its kind and its name
-    valueCount = vTube + 48
+    vMorphTubes = vTube + 48,         ///< whether the tubes change over too, half way
+    vBankOn,                          ///< B has a sound
+    vBank,                            ///< B: each value of a sound once more, in the order of @ref soundOf
 };
-enum MeterId { mOut, mGate1, mGate2, mEnv1, mEnv2, mLfo1, mLfo2, mHeat, mBulbs, mWatts, mVolts, mGlow, mEnv3, meterCount };
+/// @brief Whether value @p i is part of a sound (so of a preset, and of B); the others are how it is played, or only shown.
+constexpr bool ofSound(int i)
+{
+    return i < vParts && i != vMorph && i != vTune && i != vBendRange && i != vChannel && i != vNote && i != vVelocity && i != vHit;
+}
+constexpr int soundCount = [] {
+    int n = 0;
+    for (int i = 0; i < vParts; ++i) n += ofSound(i);
+    return n;
+}();
+constexpr std::array<int, soundCount> soundOf = [] {
+    std::array<int, soundCount> a{};
+    int n = 0;
+    for (int i = 0; i < vParts; ++i)
+        if (ofSound(i)) a[static_cast<std::size_t>(n++)] = i;
+    return a;
+}();
+constexpr int valueCount = vBank + soundCount;
+enum MeterId { mOut, mGate1, mGate2, mEnv1, mEnv2, mLfo1, mLfo2, mHeat, mBulbs, mWatts, mVolts, mGlow, mEnv3, mMorph, meterCount };
 
 inline void describe(cell::Descriptor& d)
 {
@@ -75,7 +97,7 @@ inline void describe(cell::Descriptor& d)
     share("ring.drive", "DRIVE", "RING", 0.4f);
     share("ring.depth", "DEPTH", "RING", 1.0f);
     addParam(d, "glide", "GLIDE", "PLAY", 0.0f, 3.0f, 0.0f);
-    share("age", "AGE", "TUBES", 0.3f);
+    share("morph", "MORPH", "A TO B", 0.0f);
     for (int e = 1; e <= 2; ++e) {
         char id[4][nameSize], group[nameSize];
         for (int i = 0; i < 4; ++i) std::snprintf(id[i], sizeof id[i], "env%d.%c", e, "adsr"[i]);
@@ -113,6 +135,7 @@ inline void describe(cell::Descriptor& d)
     share("osc1.cross", "CROSS BY OSC 2", "OSC 1", 0.0f), share("osc2.cross", "CROSS BY OSC 1", "OSC 2", 0.0f);
     both("osc1.fold.move", "FOLD MOVES", "OSC 1"), both("osc2.fold.move", "FOLD MOVES", "OSC 2");
     both("osc1.fm.move", "FM MOVES", "OSC 1"), both("osc2.fm.move", "FM MOVES", "OSC 2");
+    share("age", "AGE", "TUBES", 0.3f);
     addOption(d, "sub.oct", "OCTAVE", "SUB", {"-1", "-2"}, 0);
     addOption(d, "sub.shape", "SHAPE", "SUB", {"TRIANGLE", "SINE"}, 0);
     addOption(d, "slope", "SLOPE", "FILTER", {"12 DB", "24 DB"}, 1);
@@ -144,7 +167,16 @@ inline void describe(cell::Descriptor& d)
     for (int s = 0; s < 11; ++s) std::snprintf(id, sizeof id, "parts%d", s + 1), addParam(d, id, sockets[s], "ITS PARTS", 0.0f, 1.0f, 0.0f);
     for (int s = 0; s < 11; ++s) std::snprintf(id, sizeof id, "warning%d", s + 1), addParam(d, id, sockets[s], "WARNING", 0.0f, 1.0f, 0.0f);
     for (int s = 0; s < 48; ++s) std::snprintf(id, sizeof id, "shelf%d", s), addParam(d, id, id, "SHELF", 0.0f, 1.0f, 0.0f);
-    for (const char* m : {"out", "gate1", "gate2", "env1", "env2", "lfo1", "lfo2", "heat", "bulbs", "watts", "volts", "glow", "env3"}) addMeter(d, m, level);
+    addOption(d, "morph.tubes", "TUBES HALF WAY", "A TO B", {"STAY A'S", "CHANGE"}, 1);
+    addOption(d, "morph.b", "B IS SET", "A TO B", {}, 0, toggle);
+    for (const int i : soundOf) {
+        const ParamInfo of = d.params[i];
+        ParamInfo& p = d.params[d.paramCount++];
+        p = of;
+        std::snprintf(p.id, sizeof p.id, "b.%.28s", of.id);
+        std::snprintf(p.group, sizeof p.group, "B %.28s", of.group);
+    }
+    for (const char* m : {"out", "gate1", "gate2", "env1", "env2", "lfo1", "lfo2", "heat", "bulbs", "watts", "volts", "glow", "env3", "morph"}) addMeter(d, m, level);
 }
 
 }  // namespace valve

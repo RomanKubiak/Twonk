@@ -202,6 +202,50 @@ struct CellUiLua {
         return 1;
     }
 
+    // mine.*: the user's presets for this program
+    static int mineVersion(lua_State* L)
+    {
+        lua_pushinteger(L, static_cast<lua_Integer>(self(L).host.presetsVersion()));
+        return 1;
+    }
+    static int mineList(lua_State* L)
+    {
+        const std::vector<CellUi::Host::Preset> all = self(L).host.presets();
+        lua_createtable(L, static_cast<int>(all.size()), 0);
+        for (std::size_t i = 0; i < all.size(); ++i) {
+            lua_createtable(L, 0, 2);
+            lua_pushstring(L, all[i].name.c_str()), lua_setfield(L, -2, "name");
+            lua_createtable(L, 0, static_cast<int>(all[i].values.size()));
+            for (const auto& [id, value] : all[i].values) lua_pushnumber(L, value), lua_setfield(L, -2, id.c_str());
+            lua_setfield(L, -2, "values");
+            lua_rawseti(L, -2, static_cast<lua_Integer>(i) + 1);
+        }
+        return 1;
+    }
+    static int mineSave(lua_State* L)   // name, {id = value}
+    {
+        luaL_checktype(L, 1, LUA_TSTRING);
+        luaL_checktype(L, 2, LUA_TTABLE);
+        lua_settop(L, 2);
+        CellUi& ui = self(L);   // no Lua error can be raised from here on: the strings below are C++'s
+        std::vector<std::pair<std::string, float>> values;
+        for (lua_pushnil(L); lua_next(L, 2) != 0; lua_pop(L, 1))
+            if (lua_type(L, -2) == LUA_TSTRING && lua_type(L, -1) == LUA_TNUMBER)
+                if (const char* id = lua_tostring(L, -2); ui.find(id) >= 0) values.emplace_back(id, static_cast<float>(lua_tonumber(L, -1)));
+        std::sort(values.begin(), values.end());
+        std::string name = lua_tostring(L, 1);
+        for (char& c : name)
+            if (static_cast<unsigned char>(c) < 32) c = ' ';
+        if (name.size() > 32) name.resize(32);
+        lua_pushboolean(L, ui.host.savePreset(name, std::move(values)));
+        return 1;
+    }
+    static int mineRemove(lua_State* L)
+    {
+        self(L).host.removePreset(luaL_checkstring(L, 1));
+        return 0;
+    }
+
     // ui.*
     static int uiShow(lua_State* L)
     {
@@ -567,6 +611,7 @@ void CellUi::loadLua(const std::string& code, const std::string& name)
                  {"set", CellUiLua::uiSet}, {"page", CellUiLua::uiPage}});
     table("core", {{"get", CellUiLua::coreGet}, {"set", CellUiLua::coreSet}, {"tempo", CellUiLua::coreTempo}, {"beat", CellUiLua::coreBeat}, {"running", CellUiLua::coreRunning},
                    {"slot", CellUiLua::coreSlot}, {"play", CellUiLua::corePlay}, {"log", CellUiLua::coreLog}});
+    table("mine", {{"version", CellUiLua::mineVersion}, {"list", CellUiLua::mineList}, {"save", CellUiLua::mineSave}, {"remove", CellUiLua::mineRemove}});
     table("draw", {{"keep", CellUiLua::drawKeep}, {"rect", CellUiLua::drawRect}, {"line", CellUiLua::drawLine}, {"path", CellUiLua::drawPath}, {"circle", CellUiLua::drawCircle},
                    {"text", CellUiLua::drawText}, {"pixels", CellUiLua::drawPixels}, {"widget", CellUiLua::drawWidget}, {"knob", CellUiLua::drawKnob}, {"meter", CellUiLua::drawMeter},
                    {"button", CellUiLua::drawButton}, {"pointer", CellUiLua::drawPointer}});

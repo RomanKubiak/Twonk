@@ -50,6 +50,9 @@ public:
     virtual void reset() = 0;
     /// @brief All parameter values (the descriptor's order), whenever any of them moved.
     virtual void setParams(const float* values, int count) = 0;
+    /// @brief The values as set, just before a @ref setParams that has them moved by the core's modulation: for a
+    ///        cell that has to know how far each was moved.
+    virtual void setBase(const float* /*values*/, int /*count*/) {}
     virtual void process(const Io& io) = 0;
     /// @brief Called when a block's sound is on its way to the core: a cell that is heavy, and uneven from block to
     ///        block, can make its next block here instead of in @ref process. A block that takes long then borrows

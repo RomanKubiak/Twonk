@@ -605,6 +605,17 @@ bool CellRack::Host::running() { return rack->running; }
 std::string CellRack::Host::slot() { return cell->prefix; }
 void CellRack::Host::play(int note, int velocity) { rack->machineNote(drm::find(cell->prefix), note, velocity, 0); }   // no machine: nothing
 
+unsigned int CellRack::Host::presetsVersion() { return rack->shelf ? rack->shelf->version() : 0u; }
+std::vector<CellUi::Host::Preset> CellRack::Host::presets() { return rack->shelf ? rack->shelf->kept(cell->program) : std::vector<Preset>{}; }
+bool CellRack::Host::savePreset(const std::string& name, std::vector<std::pair<std::string, float>> values)
+{
+    return rack->shelf && rack->shelf->keep(cell->program, name, std::move(values));
+}
+void CellRack::Host::removePreset(const std::string& name)
+{
+    if (rack->shelf) rack->shelf->drop(cell->program, name);
+}
+
 std::vector<CellRack::Status> CellRack::status() const
 {
     std::vector<Status> out;

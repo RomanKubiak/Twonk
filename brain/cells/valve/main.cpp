@@ -24,6 +24,14 @@ public:
         cell::Descriptor d{};
         describe(d);
         for (int i = 0; i < valueCount; ++i) v[i] = d.params[i].def;
+        for (std::size_t k = 0; k < soundOf.size(); ++k) {
+            const cell::ParamInfo& p = d.params[soundOf[k]];
+            const int i = soundOf[k];
+            ways[k] = {p.min, p.max,
+                       p.kind == cell::option || i >= vSocket || i == vOct1 || i == vOct2 || i == vSemi1 || i == vSemi2 ? Way::jump
+                       : p.min > 0.0f && p.max >= 100.0f * p.min                                                      ? Way::ratio
+                                                                                                                      : Way::line};
+        }
         std::array<int, sockets> first;
         for (int s = 0; s < sockets; ++s) first[static_cast<std::size_t>(s)] = static_cast<int>(v[vSocket + s]);
         bencher = std::make_unique<Bencher>(first, true);
@@ -45,10 +53,18 @@ public:
     {
         for (int i = 0; i < count && i < valueCount; ++i)
             if (std::isfinite(values[i])) v[i] = values[i];
+        if (count >= valueCount) morph();
+        based = false;
         for (int s = 0; s < sockets; ++s) bencher->want(s, static_cast<int>(std::lround(v[vSocket + s])));
         bencher->match(v[vMatched] > 0.5f);
         const std::array<float, 3> now{v[vSupply], v[vCurrent], v[vPowerTo]};
         if (now != fed) fed = now, fresh = true;   // whether a plate has too much of it
+    }
+    void setBase(const float* values, int count) override
+    {
+        if (count < valueCount) return;
+        std::copy_n(values, valueCount, base.begin());
+        based = true;
     }
     void process(const cell::Io& io) override
     {
@@ -109,14 +125,17 @@ public:
         const float volts = synth.lowest < 999.0f ? synth.lowest : v[vSupply];
         m[mVolts] = volts / static_cast<float>(Power::most), m[mGlow] = static_cast<float>(synth.power.kelvin[0]);
         synth.lowest = 1000.0f;
+        m[mMorph] = v[vBankOn] > 0.5f ? v[vMorph] : 0.0f;
         std::copy(m.begin(), m.end(), to);
         m.fill(0.0f);
         synth.seen[0] = synth.seen[1] = synth.seen[4] = synth.seen[5] = 0.0f;
     }
     void paramText(int index, float value, char* to, std::size_t size) const override
     {
+        if (index >= vBank) return paramText(soundOf[static_cast<std::size_t>(index - vBank)], value, to, size);
         const double x = static_cast<double>(value);
         const auto say = [&](const char* format, auto... a) { std::snprintf(to, size, format, a...); };
+        if (index >= vMorphTubes) return cell::Processor::paramText(index, value, to, size);
         if (index >= vTube) {
             const Tube& t = (*bench->tubes)[static_cast<std::size_t>(index - vTube)];
             if (t.name.empty()) say("-");   // an empty text would be shown as a number
@@ -171,6 +190,28 @@ public:
     Synth synth;
 
 private:
+    /// @brief How a value goes from A to B: in a line, by ratios (hertz, seconds), or at once half way (a choice, a tube, a semitone).
+    struct Way {
+        float min, max;
+        enum Kind { line, ratio, jump } kind;
+    };
+    /// @brief The values between A (the panel's) and B, where MORPH stands. The core's modulation of a value of A's
+    ///        moves the mixture by as much.
+    void morph()
+    {
+        const float t = v[vBankOn] > 0.5f ? std::clamp(v[vMorph], 0.0f, 1.0f) : 0.0f;
+        past = t > (past ? 0.48f : 0.52f);   // no chatter where it changes over
+        if (t <= 0.0f) return;
+        for (std::size_t k = 0; k < soundOf.size(); ++k) {
+            const auto i = static_cast<std::size_t>(soundOf[k]);
+            const Way& w = ways[k];
+            const float b = std::clamp(v[vBank + k], w.min, w.max), a = based ? base[i] : v[i], moved = v[i] - a;
+            if ((soundOf[k] >= vSocket || soundOf[k] == vMatched) && v[vMorphTubes] < 0.5f) continue;
+            if (a == b) continue;
+            const float mixed = w.kind == Way::jump ? (past ? b : a) : t >= 1.0f ? b : w.kind == Way::ratio ? a * std::pow(b / a, t) : a + (b - a) * t;
+            v[i] = std::clamp(mixed + moved, w.min, w.max);
+        }
+    }
     /// @brief What is wrong with a socket's part, with the supply and the current as they are turned.
     std::string warning(int s) const
     {
@@ -229,7 +270,9 @@ private:
     std::array<float, 3> fed{150.0f, 1.0f, 0.0f};
     float rate = 48000.0f, still = 0.0f, gain = 1.0f;
     int fade = 0, sounding = -1;
-    bool resting = false, fresh = false;
+    bool resting = false, fresh = false, past = false, based = false;
+    std::array<Way, soundOf.size()> ways{};
+    std::array<float, valueCount> base{};
     float v[valueCount] = {};
 };
 

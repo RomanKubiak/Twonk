@@ -64,6 +64,15 @@ public:
         virtual bool running() = 0;                               ///< Whether it plays.
         virtual std::string slot() = 0;                           ///< "track.2.fx1".
         virtual void play(int /*note*/, int /*velocity*/) {}      ///< A note to the cell at once, where it takes them (a drum machine).
+        /// A preset of the user's for this cell's program: its name, and the values by id.
+        struct Preset {
+            std::string name;
+            std::vector<std::pair<std::string, float>> values;
+        };
+        virtual unsigned int presetsVersion() { return 0; }       ///< Another number when they have changed.
+        virtual std::vector<Preset> presets() { return {}; }      ///< The user's, A to Z.
+        virtual bool savePreset(const std::string& /*name*/, std::vector<std::pair<std::string, float>> /*values*/) { return false; }   ///< Kept, over one of that name.
+        virtual void removePreset(const std::string& /*name*/) {}
     };
 
     /// @brief A colour: an RGBA value, or one of the theme's.

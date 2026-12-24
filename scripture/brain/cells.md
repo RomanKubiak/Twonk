@@ -385,7 +385,7 @@ Each block the slot takes each route's mean over the block (as the channel strip
 sends it with the block (`Block::modMask`, `Block::mod`, in units of the value's range: depth
 x source; `fx::Slot::setMod` up to `fx::cellParams`). The cell adds it to the value as set,
 clamped to the range (an option: its count - 1, rounded), and hands the moved values to
-`Processor::setParams` for that block; the next block without it goes back to the set values.
+`Processor::setParams` for that block; the next block without it goes back to the set values. A cell that has to know how far each value was moved is told the set ones just before (`Processor::setBase`).
 The texts stay the set values. So a cell gets one value per block (5.3 ms at 256 frames),
 in step with the audio; audio-rate modulation (a whole buffer per value) is not there. A cell
 that needs a value smooth can glide it from block to block itself, as the BBD does its TIME
@@ -595,6 +595,8 @@ and calls:
 | `core.tempo()`, `core.slot()`, `core.log(text)` | the BPM, "track.2.fx1", a line in the journal |
 | `core.play(note, velocity)` | a drum machine's cell plays that note at once (a pad tapped); on any other cell nothing |
 | `core.beat()`, `core.running()` | the transport's beat (quarter notes) and whether it plays, for animating in time |
+| `mine.list()`, `mine.version()` | the user's presets of this program, {name, values = {id = v}}, A to Z; a number that changes when they do |
+| `mine.save(name, {id = v})`, `mine.remove(name)` | keep one, over one of that name (false: it could not be); delete one. Kept in `insert-presets.conf` for any cell, insert or synth; the kit's `typing` (neon.lua) is the keys for the name |
 | `draw.rect(x, y, w, h, o)`, `draw.line(x1, y1, x2, y2, o)`, `draw.circle(x, y, r, o)` | shapes; `o` = {colour, fill, thick, round, glow}. `glow` (not a circle's): soft light round it, that many pixels out |
 | `draw.path({x1, y1, x2, y2, ...}, o)` | a line through all the points, one thing of the list; `o` = {colour, thick, glow, base, shade}: with `base`, a height, what lies between it and the line is filled with `shade` |
 | `draw.text(text, x, y, o)` | `o` = {w, h, size, colour, align = "left" / "center" / "right"} |

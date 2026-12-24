@@ -101,6 +101,17 @@ int main()
     CHECK(again.of(fx::comb).size() == 13);
     CHECK(again.of(fx::comb).size() == 13 && again.of(fx::comb)[11].values.size() == 2 && again.of(fx::comb)[11].values[1].second == 0.25f);
     CHECK(again.of(fx::resonator).size() == 13);   // the comb's are not the resonator's
+    {   // a synth's, which is no insert type: by its program, beside the others in the file
+        const unsigned int before = again.version();
+        CHECK(again.keep("valve", " warm ", {{"cutoff", 700.0f}}) && again.keep("valve", "Air", {}) && !again.keep("valve", " ", {}) && again.version() != before);
+        InsertPresets third(locate);
+        third.load(file);
+        const auto list = third.kept("valve");
+        CHECK(list.size() == 2 && list[0].name == "Air" && list[1].name == "warm" && list[1].values.size() == 1 && third.kept("nothing").empty());
+        CHECK(third.of(fx::comb).size() == 13);
+        again.drop("valve", "Air");
+        CHECK(again.kept("valve").size() == 1);
+    }
     again.remove(fx::comb, "Apple");
     InsertPresets third(locate);
     third.load(file);

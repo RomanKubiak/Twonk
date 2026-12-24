@@ -152,6 +152,63 @@ int main()
     { Shelf first(dir); }   // writes them, before the rigs below look at once
 
     std::vector<std::function<void()>> parts;
+    // MORPH: nothing while B is empty or it stands at A; at B, B's sound; half way, hertz by their ratio
+    parts.push_back([] {
+        const std::vector<std::pair<std::string, float>> other = {{"cutoff", 3600}, {"reso", 0.6f}, {"osc1.fold", 0.4f}, {"osc2.oct", 1}, {"env1.d", 0.1f}, {"slope", 0}, {"tube6", 6}, {"parts", 0}, {"level", -6}};
+        const auto withB = [&](Rig& r, float t, bool on = true) {
+            for (const auto& [id, x] : other) r.set("b." + id, x);
+            r.set("morph.b", on), r.set("morph", t);
+        };
+        const auto note = [](Rig& r, double seconds = 0.6) { return r.play(seconds, {message(0x90, 48, 100)}); };
+        const auto apart = [](const Sound& x, const Sound& y) {
+            double most = 0.0;
+            for (std::size_t i = 0; i < x.size(); ++i) most = std::max(most, std::fabs(static_cast<double>(x[i] - y[i])));
+            return most;
+        };
+        Rig plain, atA, empty, atB, b;
+        withB(atA, 0), withB(empty, 1, false), withB(atB, 1);
+        for (const auto& [id, x] : other) b.set(id, x);
+        for (Rig* r : {&plain, &atA, &empty, &b}) r->soldered();
+        for (int k = 0; k < 4000 && !(atB.cell.on().wanted[sFilter] == 6 && !atB.cell.on().matched && atB.cell.on().whole); ++k) std::this_thread::sleep_for(std::chrono::milliseconds(3)), atB.cell.idle();
+        const Sound a = note(plain), its = note(b);
+        const double none = std::max(apart(note(atA), a), apart(note(empty), a)), all = apart(note(atB), its);
+        CHECK(none == 0.0 && all < 1e-4);
+        // the filter half way, and with the core's modulation on top: by ratio, and as far as it was moved
+        Rig half, moved, there, up;
+        for (Rig* r : {&half, &moved}) r->set("b.cutoff", 3600), r->set("morph.b", 1), r->set("morph", 0.5f);
+        there.set("cutoff", 1800), up.set("cutoff", 2500);
+        for (Rig* r : {&half, &moved, &there, &up}) r->soldered();
+        std::vector<float> now = moved.values;
+        now[vCutoff] += 700.0f;
+        moved.cell.setBase(moved.values.data(), valueCount), moved.cell.setParams(now.data(), valueCount);
+        const double middle = apart(note(half), note(there)), on = apart(note(moved), note(up));
+        // swept there and back while it plays, the tubes with it
+        const auto largest = [](const Sound& s) {
+            float d = 0.0f;
+            for (std::size_t i = 1; i < s.size(); ++i) d = std::max(d, std::fabs(s[i] - s[i - 1]));
+            return d;
+        };
+        float still = 0.0f;   // standing anywhere on the way
+        for (const float t : {0.2f, 0.4f, 0.6f, 0.8f}) {
+            Rig r;
+            withB(r, t);
+            r.play(0.3);
+            still = std::max(still, largest(note(r, 1.0)));
+        }
+        Rig sweep;
+        withB(sweep, 0);
+        note(sweep, 0.5);
+        Sound s;
+        for (int k = 0; k < 600; ++k) {
+            sweep.set("morph", 0.5f - 0.5f * static_cast<float>(std::cos(2.0 * M_PI * k / 200.0)));
+            const Sound more = sweep.play(256.0 / 48000.0);
+            s.insert(s.end(), more.begin(), more.end());
+        }
+        std::printf("morph: at A %.1g apart, at B %.1g, half way %.1g, moved too %.1g; swept, the largest step %.3f (A's %.3f, B's %.3f, between them %.3f)\n", none, all, middle, on,
+                    static_cast<double>(largest(s)), static_cast<double>(largest(a)), static_cast<double>(largest(its)), static_cast<double>(still));
+        CHECK(middle < 2e-3 && on < 2e-3);
+        CHECK(finite(s, 2) && largest(s) < 1.3f * std::max({largest(a), largest(its), still}));
+    });
     // the presets: each value one it has, within its range, none twice; each heard, and none too loud
     {
         std::ifstream file("../cells/valve/presets.lua");
@@ -639,7 +696,7 @@ int main()
             return done();
         };
         CHECK(by(20.0, [&] { return host.live(); }));
-        CHECK(host.paramIndex("cutoff") >= 0 && host.paramIndex("tube11") == vSocket + 10 && host.paramIndex("shelf47") == valueCount - 1);
+        CHECK(host.paramIndex("cutoff") >= 0 && host.paramIndex("tube11") == vSocket + 10 && host.paramIndex("shelf47") == vTube + 47 && host.paramIndex("b.cutoff") == vBank && host.paramIndex("morph") < cell::modParams);
     }
     std::filesystem::remove_all(dir);
     std::printf(failures ? "%d FAILED\n" : "test_valve: ok\n", failures.load());
