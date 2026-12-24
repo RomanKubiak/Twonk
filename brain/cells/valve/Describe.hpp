@@ -18,11 +18,15 @@ enum Value {
     vPitchLfo1, vPitchLfo2, vPitchEnv1, vPitchEnv2, vPitchNoise,
     vFilterLfo1, vFilterLfo2, vFilterEnv2, vFilterNoise, vFilterOsc1, vFilterOsc2,
     vVolLfo1, vVolLfo2, vVolEnv1, vVolEnv2, vVolNoise,
-    vVelFilter, vVelVol, vBendRange, vWheel, vTune,
+    vFold1, vFold2, vFm1, vFm2, vTune,
     vSupply, vCurrent, vSag, vHum, vHeater,   ///< these five are the last that can be modulated
     vSupplyEnv1, vSupplyEnv2, vSupplyLfo1, vSupplyLfo2, vSupplyNoise, vSupplyOsc1,
+    vA3, vD3, vS3, vR3, vPitchEnv3, vFilterEnv3, vVolEnv3, vSupplyEnv3, vRate1Env3, vRate2Env3,
+    vVelFilter, vVelVol, vBendRange, vWheel,
+    vCross1, vCross2, vFoldMove1, vFoldMove2, vFmMove1, vFmMove2,
     lateFirst,
     vSubOct = lateFirst, vSubShape, vSlope, vPitchTo, vPowerTo,
+    vTri1, vTri2, vWarpBy1, vWarpBy2, vEnv3By, vEnv3Every,
     vShape1, vShape2, vFollow1, vFollow2, vReset1, vReset2,
     vMode, vRetrig, vMatched, vChannel, vNote, vVelocity, vHit,
     vSocket,                          ///< eleven: which tube, op-amp... is in each
@@ -31,7 +35,7 @@ enum Value {
     vTube = vWarning + 11,            ///< 48 texts: a letter for its kind and its name
     valueCount = vTube + 48
 };
-enum MeterId { mOut, mGate1, mGate2, mEnv1, mEnv2, mLfo1, mLfo2, mHeat, mBulbs, mWatts, mVolts, mGlow, meterCount };
+enum MeterId { mOut, mGate1, mGate2, mEnv1, mEnv2, mLfo1, mLfo2, mHeat, mBulbs, mWatts, mVolts, mGlow, mEnv3, meterCount };
 
 inline void describe(cell::Descriptor& d)
 {
@@ -87,10 +91,8 @@ inline void describe(cell::Descriptor& d)
     both("f.lfo1", "LFO 1", "TO FILTER"), both("f.lfo2", "LFO 2", "TO FILTER"), both("f.env2", "ENV 2", "TO FILTER"), both("f.noise", "NOISE", "TO FILTER");
     both("f.osc1", "OSC 1", "TO FILTER"), both("f.osc2", "OSC 2", "TO FILTER");
     both("v.lfo1", "LFO 1", "TO VOLUME"), both("v.lfo2", "LFO 2", "TO VOLUME"), both("v.env1", "ENV 1", "TO VOLUME"), both("v.env2", "ENV 2", "TO VOLUME", 1.0f), both("v.noise", "NOISE", "TO VOLUME");
-    share("vel.filter", "TOUCH > FILTER", "PLAY", 0.2f);
-    share("vel.vol", "TOUCH > VOLUME", "PLAY", 0.5f);
-    addParam(d, "bend", "BEND RANGE", "PLAY", 0.0f, 24.0f, 2.0f);
-    share("wheel", "WHEEL > LFO 1", "PLAY", 0.3f);
+    share("osc1.fold", "FOLD", "OSC 1", 0.0f), share("osc2.fold", "FOLD", "OSC 2", 0.0f);
+    share("osc1.fm", "FM BY OSC 2", "OSC 1", 0.0f), share("osc2.fm", "FM BY OSC 1", "OSC 2", 0.0f);
     addParam(d, "tune", "TUNE", "PLAY", -100.0f, 100.0f, 0.0f);
     addParam(d, "supply", "SUPPLY", "POWER", 20.0f, 250.0f, 150.0f);
     addParam(d, "current", "CURRENT", "POWER", 0.05f, 1.5f, 1.0f);
@@ -98,11 +100,30 @@ inline void describe(cell::Descriptor& d)
     share("hum", "HUM", "POWER", 0.0f);
     addParam(d, "heater", "HEATERS", "POWER", 0.4f, 1.0f, 1.0f);
     both("s.env1", "ENV 1", "TO SUPPLY"), both("s.env2", "ENV 2", "TO SUPPLY"), both("s.lfo1", "LFO 1", "TO SUPPLY"), both("s.lfo2", "LFO 2", "TO SUPPLY"), both("s.noise", "NOISE", "TO SUPPLY"), both("s.osc1", "OSC 1", "TO SUPPLY");
+    addParam(d, "env3.a", "ATTACK", "ENV 3", 0.001f, 20.0f, 0.8f);
+    addParam(d, "env3.d", "DECAY", "ENV 3", 0.002f, 20.0f, 1.0f);
+    addParam(d, "env3.s", "SUSTAIN", "ENV 3", 0.0f, 1.0f, 0.5f);
+    addParam(d, "env3.r", "RELEASE", "ENV 3", 0.002f, 20.0f, 0.5f);
+    both("p.env3", "ENV 3", "TO PITCH"), both("f.env3", "ENV 3", "TO FILTER"), both("v.env3", "ENV 3", "TO VOLUME"), both("s.env3", "ENV 3", "TO SUPPLY");
+    both("lfo1.env3", "ENV 3 > SPEED", "LFO 1"), both("lfo2.env3", "ENV 3 > SPEED", "LFO 2");
+    share("vel.filter", "TOUCH > FILTER", "PLAY", 0.2f);
+    share("vel.vol", "TOUCH > VOLUME", "PLAY", 0.5f);
+    addParam(d, "bend", "BEND RANGE", "PLAY", 0.0f, 24.0f, 2.0f);
+    share("wheel", "WHEEL > LFO 1", "PLAY", 0.3f);
+    share("osc1.cross", "CROSS BY OSC 2", "OSC 1", 0.0f), share("osc2.cross", "CROSS BY OSC 1", "OSC 2", 0.0f);
+    both("osc1.fold.move", "FOLD MOVES", "OSC 1"), both("osc2.fold.move", "FOLD MOVES", "OSC 2");
+    both("osc1.fm.move", "FM MOVES", "OSC 1"), both("osc2.fm.move", "FM MOVES", "OSC 2");
     addOption(d, "sub.oct", "OCTAVE", "SUB", {"-1", "-2"}, 0);
     addOption(d, "sub.shape", "SHAPE", "SUB", {"TRIANGLE", "SINE"}, 0);
     addOption(d, "slope", "SLOPE", "FILTER", {"12 DB", "24 DB"}, 1);
     addOption(d, "p.to", "PITCH MOVES", "TO PITCH", {"BOTH", "OSC 1", "OSC 2"}, 0);
     addOption(d, "power.to", "WHOSE POWER", "POWER", {"ALL", "FILTER", "VCA", "OSC+RING"}, 0);
+    addOption(d, "osc1.shape", "SHAPE", "OSC 1", {"SAW", "TRIANGLE"}, 0);
+    addOption(d, "osc2.shape", "SHAPE", "OSC 2", {"SAW", "TRIANGLE"}, 0);
+    addOption(d, "osc1.by", "MOVED BY", "OSC 1", {"LFO 1", "LFO 2", "ENV 1", "ENV 2", "ENV 3"}, 4);
+    addOption(d, "osc2.by", "MOVED BY", "OSC 2", {"LFO 1", "LFO 2", "ENV 1", "ENV 2", "ENV 3"}, 4);
+    addOption(d, "env3.by", "STARTED BY", "ENV 3", {"KEY", "LFO 1", "LFO 2", "CLOCK"}, 0);
+    addOption(d, "env3.every", "CLOCK", "ENV 3", {"1/32", "1/16", "1/8", "1/4", "1/2", "1 BAR", "2 BARS", "4 BARS"}, 3);
     addOption(d, "lfo1.shape", "SHAPE", "LFO 1", {"SINE", "TRI", "SAW", "SQUARE", "S&H"}, 0);
     addOption(d, "lfo2.shape", "SHAPE", "LFO 2", {"SINE", "TRI", "SAW", "SQUARE", "S&H"}, 1);
     addOption(d, "lfo1.key", "FOLLOWS KEY", "LFO 1", {}, 0, toggle);
@@ -116,14 +137,14 @@ inline void describe(cell::Descriptor& d)
     addParam(d, "note", "NOTE", "PLAY", 0.0f, 127.0f, 48.0f);
     addParam(d, "velocity", "VELOCITY", "PLAY", 1.0f, 127.0f, 100.0f);
     addOption(d, "hit", "HIT", "PLAY", {}, 0, button);
-    static constexpr const char* sockets[] = {"OSC 1", "OSC 2", "PULSE + SUB", "RING AMP", "RING", "FILTER", "RESONANCE", "VCA", "MIXER", "OUTPUT", "RING IRON"};
+    static constexpr const char* sockets[] = {"OSC 1", "OSC 2", "PULSE SUB FOLD", "RING AMP", "RING", "FILTER", "RESONANCE", "VCA", "MIXER", "OUTPUT", "RING IRON"};
     static constexpr float first[] = {0, 0, 2, 2, 1, 1, 2, 3, 10, 10, 14};
     char id[nameSize];
     for (int s = 0; s < 11; ++s) std::snprintf(id, sizeof id, "tube%d", s + 1), addParam(d, id, sockets[s], "SOCKET", 0.0f, 47.0f, first[s]);
     for (int s = 0; s < 11; ++s) std::snprintf(id, sizeof id, "parts%d", s + 1), addParam(d, id, sockets[s], "ITS PARTS", 0.0f, 1.0f, 0.0f);
     for (int s = 0; s < 11; ++s) std::snprintf(id, sizeof id, "warning%d", s + 1), addParam(d, id, sockets[s], "WARNING", 0.0f, 1.0f, 0.0f);
     for (int s = 0; s < 48; ++s) std::snprintf(id, sizeof id, "shelf%d", s), addParam(d, id, id, "SHELF", 0.0f, 1.0f, 0.0f);
-    for (const char* m : {"out", "gate1", "gate2", "env1", "env2", "lfo1", "lfo2", "heat", "bulbs", "watts", "volts", "glow"}) addMeter(d, m, level);
+    for (const char* m : {"out", "gate1", "gate2", "env1", "env2", "lfo1", "lfo2", "heat", "bulbs", "watts", "volts", "glow", "env3"}) addMeter(d, m, level);
 }
 
 }  // namespace valve

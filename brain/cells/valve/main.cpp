@@ -64,6 +64,9 @@ public:
         }
         resting = false;
         solder(false);   // before the block: what fades in has to be the new ones' sound
+        const cell::Transport& t = io.transport;
+        synth.beat = t.beat, synth.beatsPerFrame = t.beatsPerFrame;
+        synth.bar = t.beatsPerBar > 0 && t.beatUnit > 0 ? 4.0 * t.beatsPerBar / t.beatUnit : 4.0;
         unsigned int at = 0;
         for (unsigned int e = 0; e <= io.midiCount; ++e) {
             const unsigned int to = e < io.midiCount ? std::clamp(io.midi[e].frame, at, n) : n;
@@ -101,14 +104,14 @@ public:
         if (count < meterCount) return;
         m[mGate1] = synth.held() ? (synth.target[0] + 1.0f) / 128.0f : 0.0f;
         m[mGate2] = synth.held() ? (synth.target[1] + 1.0f) / 128.0f : 0.0f;
-        m[mEnv1] = synth.seen[0], m[mEnv2] = synth.seen[1], m[mLfo1] = 0.5f + 0.5f * synth.seen[2], m[mLfo2] = 0.5f + 0.5f * synth.seen[3], m[mHeat] = synth.seen[4];
+        m[mEnv1] = synth.seen[0], m[mEnv2] = synth.seen[1], m[mLfo1] = 0.5f + 0.5f * synth.seen[2], m[mLfo2] = 0.5f + 0.5f * synth.seen[3], m[mHeat] = synth.seen[4], m[mEnv3] = synth.seen[5];
         m[mBulbs] = static_cast<float>(bench->bulbs), m[mWatts] = static_cast<float>(bench->heaterWatts);
         const float volts = synth.lowest < 999.0f ? synth.lowest : v[vSupply];
         m[mVolts] = volts / static_cast<float>(Power::most), m[mGlow] = static_cast<float>(synth.power.kelvin[0]);
         synth.lowest = 1000.0f;
         std::copy(m.begin(), m.end(), to);
         m.fill(0.0f);
-        synth.seen[0] = synth.seen[1] = synth.seen[4] = 0.0f;
+        synth.seen[0] = synth.seen[1] = synth.seen[4] = synth.seen[5] = 0.0f;
     }
     void paramText(int index, float value, char* to, std::size_t size) const override
     {
@@ -135,25 +138,26 @@ public:
         case vRate2:
             if (x < 0.1) return say("%.0f S", 1.0 / x);
             return x < 10.0 ? say("%.2f HZ", x) : x < 1000.0 ? say("%.0f HZ", x) : say("%.2f KHZ", x / 1000.0);
-        case vA1: case vD1: case vR1: case vA2: case vD2: case vR2:
+        case vA1: case vD1: case vR1: case vA2: case vD2: case vR2: case vA3: case vD3: case vR3:
         case vGlide: return x < 1.0 ? say("%.0f MS", x * 1000.0) : say("%.1f S", x);
         case vLevel: return say("%+.1f DB", x);
         case vOct1: case vOct2: case vSemi1: case vSemi2: return say(std::lround(x) ? "%+ld" : "%ld", std::lround(x));
         case vFine1: case vFine2: case vTune: return say("%+.0f CENT", x);
         case vWidth1: case vWidth2: return say("%.0f%%", x * 100.0);
+        case vRate1Env3: case vRate2Env3: return x == 0.0 ? say("0") : say("%+.1f OCT", 8.0 * x * std::fabs(x));
         case vSupply: return say("%.0f V", x);
         case vHeater: return say("%.1f V", x * 6.3);
-        case vSupplyEnv1: case vSupplyEnv2: case vSupplyLfo1: case vSupplyLfo2: case vSupplyNoise: case vSupplyOsc1: return x == 0.0 ? say("0") : say("%+.0f V", 200.0 * x * std::fabs(x));
+        case vSupplyEnv1: case vSupplyEnv2: case vSupplyEnv3: case vSupplyLfo1: case vSupplyLfo2: case vSupplyNoise: case vSupplyOsc1: return x == 0.0 ? say("0") : say("%+.0f V", 200.0 * x * std::fabs(x));
         case vBendRange: return say("%.0f", x);
-        case vPitchLfo1: case vPitchLfo2: case vPitchEnv1: case vPitchEnv2: case vPitchNoise: {
+        case vPitchLfo1: case vPitchLfo2: case vPitchEnv1: case vPitchEnv2: case vPitchEnv3: case vPitchNoise: {
             const double semis = 48.0 * x * x * x;
             return x == 0.0 ? say("0") : std::fabs(semis) < 1.0 ? say("%+.0f CENT", semis * 100.0) : say("%+.1f SEMI", semis);
         }
-        case vFilterEnv: case vFilterLfo1: case vFilterLfo2: case vFilterEnv2: case vFilterNoise: case vFilterOsc1: case vFilterOsc2: {
+        case vFilterEnv: case vFilterLfo1: case vFilterLfo2: case vFilterEnv2: case vFilterEnv3: case vFilterNoise: case vFilterOsc1: case vFilterOsc2: {
             const double octaves = 7.0 * x * std::fabs(x);
             return x == 0.0 ? say("0") : say("%+.2f OCT", octaves);
         }
-        case vVolLfo1: case vVolLfo2: case vVolEnv1: case vVolEnv2: case vVolNoise: case vKeyTrack: return x == 0.0 ? say("0") : say("%+.0f%%", x * 100.0);
+        case vVolLfo1: case vVolLfo2: case vVolEnv1: case vVolEnv2: case vVolEnv3: case vVolNoise: case vKeyTrack: return x == 0.0 ? say("0") : say("%+.0f%%", x * 100.0);
         case vChannel: return value < 0.5f ? say("ALL") : say("%.0f", x);
         case vNote: case vVelocity: return say("%.0f", x);
         default:

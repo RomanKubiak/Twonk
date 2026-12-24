@@ -886,7 +886,7 @@ int main(int, char** argv)
         if (std::ifstream("./virusc_test"))
             for (const char* page : {"osc", "mixer", "filter", "envelopes", "lfo", "matrix", "effects", "arp", "play"})
                 panels.push_back({"./virusc_test", virusc_cell::describe, page});
-        for (const char* page : {"sound", "motion", "power", "tubes", "play"}) panels.push_back({"./valve_test", valve::describe, page});
+        for (const char* page : {"sound", "warp", "motion", "power", "tubes", "play"}) panels.push_back({"./valve_test", valve::describe, page});
         for (const Panel& each : panels)
         sweeps.insert(each.page ? sweeps.begin() : sweeps.end(), [&, panel = each] {
             cellui::Sections s;

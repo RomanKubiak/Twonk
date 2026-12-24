@@ -213,6 +213,47 @@ private:
     bool whole_ = false;   // every supply's is there, not only the usual
 };
 
+/// @brief A wavefolder of five pairs: their grids stand at five steps of a divider, their plates are crossed over by
+///        turns, so what one turns up the next turns down again. In: 1 is from one pair to the next.
+class Folder {
+public:
+    void make(const Pair& q)
+    {
+        // a step: where a pair has turned over nine tenths of the way, and half as far again. Closer, they cancel
+        float turned = 0.1f;
+        const auto swing = static_cast<float>(q.parts.swing), whole = std::fabs(q.at(4.4f * swing, 1.0f));
+        while (turned < 4.0f && q.at(turned * swing + q.null, 1.0f) < 0.9f * whole) turned += 0.05f;
+        const double step = 1.5 * static_cast<double>(turned * swing);
+        for (int l = 0; l < Rail::levels; ++l) {
+            Rail rail;
+            rail.level = l;
+            for (int i = 0; i < points; ++i) {
+                const double x = reach * (2.0 * i / (points - 1) - 1.0);
+                float y = 0.0f;
+                for (int k = -2; k <= 2; ++k) y += (k & 1 ? -1.0f : 1.0f) * q.at(static_cast<float>((x - k) * step) + q.null, 1.0f, rail, 0.0f);
+                table[static_cast<std::size_t>(l)][static_cast<std::size_t>(i)] = y;
+            }
+        }
+        float most = 0.05f;   // its first turns are brought to 1
+        for (int i = points / 2; i < points / 2 + points / 4; ++i) most = std::max(most, std::fabs(table[Rail::usual][static_cast<std::size_t>(i)]));
+        for (auto& t : table) for (float& y : t) y /= most;
+    }
+    float at(float x, const Rail& rail) const
+    {
+        const float u = (std::clamp(x / static_cast<float>(reach), -1.0f, 1.0f) + 1.0f) * 0.5f * (points - 1);
+        const int i = std::min(static_cast<int>(u), points - 2);
+        const float a = u - static_cast<float>(i);
+        const auto of = [&](int l) { const float* t = &table[static_cast<std::size_t>(l)][static_cast<std::size_t>(i)]; return t[0] + a * (t[1] - t[0]); };
+        const float y = of(rail.level);
+        return rail.part > 0.0f ? y + rail.part * (of(rail.level + 1) - y) : y;
+    }
+
+private:
+    static constexpr int points = 1025;
+    static constexpr double reach = 3.5;
+    std::array<std::array<float, points>, Rail::levels> table{};
+};
+
 /// @brief One tube, its grid on a stopper, its cathode on a battery (a resistor with a large capacitor).
 class Stage {
 public:

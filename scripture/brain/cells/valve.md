@@ -1,7 +1,7 @@
 # valve: a synthesizer of vacuum tubes, on the POLY page
 
 Twonk's own instrument (see [cells.md](../cells.md)): two tube oscillators and a sub, a ring modulator, noise, a mixer,
-a tube filter and a tube VCA; two envelopes and two LFOs that are not tubes. Two notes at once. It is drawn as a circuit
+a tube filter and a tube VCA; three envelopes and two LFOs that are not tubes. Two notes at once. It is drawn as a circuit
 that can be built, and every tube, op-amp, diode and transformer in it can be changed for another while it plays.
 
 | Part | Where |
@@ -32,7 +32,7 @@ circuit was drawn for.
 | Socket | Drawn for | Takes |
 |---|---|---|
 | OSC 1, OSC 2 | 2D21, a gas tetrode | gas tubes; triodes and pentodes, in a circuit of their own |
-| PULSE + SUB | 6N2P | triodes, pentodes |
+| PULSE SUB FOLD | 6N2P | triodes, pentodes |
 | RING AMP | 6N2P | triodes, pentodes, op-amps |
 | RING | 6N1P, two pairs | triodes, pentodes; four diodes in a ring; multiplier chips |
 | RING IRON | a wire | transformers before and after the ring |
@@ -83,7 +83,8 @@ volts loses its cathode; low volts and low heat together do it little harm.
 ## The circuit
 
 150 V for the plates, +-15 V for the rest, 6.3 V for the heaters. Values as the panel shows them for the tubes it was
-drawn for. As it starts it has 15 bulbs and 43 W of heaters (6.3 V, 6.8 A).
+drawn for. As it starts it has 25 bulbs and 64 W of heaters (6.3 V, 10 A); ten of
+the bulbs are the two wavefolders.
 
 **Oscillator.** A capacitor that a transistor empties with a current that doubles by the octave (the usual pair of
 transistors with a temperature resistor), and that the tube fills in one stroke.
@@ -106,7 +107,17 @@ follower and hands the wave on from a plate with a resistor. A gas tube needs ti
 corners. The sub is the ramp of oscillator 1 turned over by flip-flops (CD4013, CD4066), one octave down or two: a
 triangle. The sine is that triangle into a pair, just as hard as bends it best; 0.1 % of third harmonic with 6N2P.
 
-**The pair**, the synth's workhorse: VCA, ring modulator, resonance, pulse.
+**Triangle and wavefolder**, one of each an oscillator. An op-amp's rectifier makes the triangle of the ramp. The folder is
+five pairs in a row: a divider sets their grids a step apart, their plates are crossed over by turns, so what the first
+turns up the second turns down again. FOLD drives the wave over up to all five. It has the tubes of PULSE SUB FOLD, and
+their supply: starved, it folds less and thinner.
+
+**The oscillators on each other**, both ways at once if wanted. FM is linear, into the converter's current: up to about
+70 % the note stays, then the current stops at a tenth and the pitch rises. CROSS is exponential, into the
+volts an octave, up to three octaves either way: wild, and the note goes with it. Each oscillator is taken before its
+folder. MOVED lets an LFO or an envelope open FOLD and FM.
+
+**The pair**, the synth's workhorse: VCA, ring modulator, resonance, pulse, folder.
 
 ```
         +150 V          +150 V
@@ -158,8 +169,11 @@ VCA), the thyratron's grid. Nobody has built it. 150 V kills: discharge the capa
 
 One key has both oscillators. Of two or more, the lowest has oscillator 1 and the sub, the highest oscillator 2; they
 share the filter, the VCA and the envelopes, as on an Odyssey. NOTES > ONE NOTE is the last key alone. The LFOs go from
-500 s to 5 kHz, can follow the keyboard and can be started by a key. Envelopes, LFOs and noise move pitch, filter and
-volume, the oscillators the filter. The first 64 values can be modulated by Twonk. AGE makes the pitches drift and the
+500 s to 5 kHz, can follow the keyboard and can be started by a key. Envelopes, LFOs and noise move pitch, filter,
+volume and supply, the oscillators the filter (and oscillator 1 the supply). ENV 3 moves the speed of either LFO as
+well, by up to eight octaves up or down. It is started by the keys, or by the first key and then again by every turn of
+an LFO or by Twonk's clock (which follows MIDI clock when Twonk does), 1/32 to 4 bars; with OPEN up, without a key too. The first 64 values can be modulated by Twonk, FOLD
+and FM among them; the touch, the wheel and the bend range no longer. AGE makes the pitches drift and the
 strokes come unevenly.
 
 Where it plays, its strip, its MIDI destination and how the session keeps it: as the [JD-990](jd990.md) on POLY, any
@@ -191,7 +205,7 @@ differ by a signal 69 to 70 dB under theirs, a ring of 1N4148 by 63 dB, of 1N34A
 
 On the brain about 15 % of a core with two notes as it starts, 34 % with everything up and both LFOs at audio rate; next to
 nothing at rest. Another supply than 150 V, sag or hum: 23 to 24 %. Moved by oscillator 1 26 %, by noise 37 %;
-everything at once, all of the power too, 63 %. It is there in 1.7 s with the usual supply only; the others are soldered
+folders, FM and CROSS on both oscillators 20 %; everything at once, all of the power too, 67 %. It is there in 1.7 s with the usual supply only; the others are soldered
 in the background, about 3 s more. It runs at twice the sample rate. The filter's tubes are read from a curve a tube, moved along for the
 plate's volts: solved in full it was 72 to 81 %.
 

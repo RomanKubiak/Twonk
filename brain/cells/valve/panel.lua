@@ -6,12 +6,12 @@ local W, H = 1640, 744
 local BX, BY, BW, BH = 14, 154, 1612, 452      -- the open page's room
 local open, picking, heat, shot = "sound", 0, 0, 0
 local warm = { orange, red, yellow, pink }
-local hueOf = { orange, red, violet, yellow, pink }   -- the pages'
+local hueOf = { orange, cyan, red, violet, yellow, pink }   -- the pages'
 local ember = 1   -- how hot the cathodes are
 
 ranges.cutoff = { 16, 20000, "log" }
 ranges["lfo1.rate"], ranges["lfo2.rate"] = { 0.002, 5000, "log" }, { 0.002, 5000, "log" }
-for e = 1, 2 do
+for e = 1, 3 do
   for _, t in ipairs({ "a", "d", "r" }) do ranges["env" .. e .. "." .. t] = { t == "a" and 0.001 or 0.002, 20, "log" } end
 end
 ranges.glide = { 0, 3, 3 }
@@ -103,7 +103,37 @@ function pages.sound()
   tube(x + 24, y + 316, 10, red, heat, fitted(8))
 end
 
-local rows = { { "lfo1", "LFO 1", cyan }, { "lfo2", "LFO 2", blue }, { "env1", "ENV 1", green }, { "env2", "ENV 2", yellow }, { "noise", "NOISE", white }, { "osc1", "OSC 1", pink }, { "osc2", "OSC 2", violet } }
+-- what bends the oscillators: each other, and a folder of tubes; the picture is a sketch of the wave
+function pages.warp()
+  local h = (BH - 6) / 2
+  for o, c in ipairs({ pink, cyan }) do
+    local x, y, id, other = BX, BY + (o - 1) * (h + 6), "osc" .. o .. ".", 3 - o
+    group("OSC " .. o, x, y, BW, h, c)
+    choice(id .. "shape", x + 12, y + 34, 400, 70, c, { "SAW", "TRIANGLE" })
+    choice(id .. "by", x + 12, y + 128, 400, 70, orange, { "LFO 1", "LFO 2", "ENV 1", "ENV 2", "ENV 3" }, 0, "WHAT MOVES FOLD AND FM")
+    dial(id .. "fold", x + 424, y + 34, 150, h - 44, c, "FOLD")
+    dial(id .. "fold.move", x + 578, y + 34, 130, h - 44, orange, "MOVED")
+    dial(id .. "fm", x + 716, y + 34, 150, h - 44, violet, "FM BY OSC " .. other)
+    dial(id .. "fm.move", x + 870, y + 34, 130, h - 44, orange, "MOVED")
+    dial(id .. "cross", x + 1008, y + 34, 170, h - 44, red, "CROSS BY OSC " .. other)
+    local sx, sy, sw, sh = x + 1192, y + 36, BW - 1206, h - 48
+    rect(sx, sy, sw, sh, { colour = tint(c, 0.08), fill = true })
+    line(sx, sy + sh / 2, sx + sw, sy + sh / 2, tint(c, 0.3), 1)
+    local fold, wave, wide, tri = param.at(id .. "fold"), param.at(id .. "wave"), param.at(id .. "width"), pick(id .. "shape") == 1
+    local points = {}
+    for i = 0, 120 do
+      local t = i / 60 % 1
+      local w = 2 * t - 1
+      if tri then w = 2 * abs(w) - 1 end
+      w = w + wave * ((t > 1 - wide and 0.9 or -0.9) - w)
+      if fold > 0 then w = w + min(1, 8 * fold) * (sin(3.14159 * w * (0.5 + 2.2 * fold)) - w) end
+      points[#points + 1], points[#points + 2] = sx + sw * i / 120, sy + sh / 2 - w * sh * 0.42
+    end
+    path(points, c, 3, 6)
+  end
+end
+
+local rows = { { "lfo1", "LFO 1", cyan }, { "lfo2", "LFO 2", blue }, { "env1", "ENV 1", green }, { "env2", "ENV 2", yellow }, { "env3", "ENV 3", orange }, { "noise", "NOISE", white }, { "osc1", "OSC 1", pink }, { "osc2", "OSC 2", violet } }
 function pages.motion()
   local x, y, h = BX, BY, BH
   group("WHAT MOVES", x, y, 720, h, blue)
@@ -111,17 +141,17 @@ function pages.motion()
     local cx = x + 90 + (k - 1) * 208
     write(t[2], cx, y + 40, 196, 3, white, 0)
     for i, r in ipairs(rows) do
-      if k == 2 or i < 6 then bar(t[1] .. r[1], cx, y + 52 + (i - 1) * 50, 196, 46, r[3], k == 1 and "" or "") end
+      if k == 2 or i < 7 then bar(t[1] .. r[1], cx, y + 52 + (i - 1) * 49, 196, 45, r[3], "") end
     end
   end
-  for i, r in ipairs(rows) do write(r[2], x + 8, y + 82 + (i - 1) * 50, 78, 2.5, r[3], -1) end
+  for i, r in ipairs(rows) do write(r[2], x + 8, y + 81 + (i - 1) * 49, 78, 2.5, r[3], -1) end
   choice("p.to", x + 90, y + h - 48, 196, 44, blue, { "BOTH", "OSC 1", "OSC 2" })
-  write("OSCILLATORS MOVE THE FILTER ONLY", x + 510, y + 330, 200, 2, tint(dim, 1), 0)
   x = x + 728
   for n, c in ipairs({ cyan, blue }) do
     local top, id = y + (n - 1) * (h / 2 + 3), "lfo" .. n
     group("LFO " .. n, x, top, 434, h / 2 - 3, c)
-    bar(id .. ".rate", x + 12, top + 34, 330, 66, c)
+    bar(id .. ".rate", x + 12, top + 34, 196, 66, c)
+    bar(id .. ".env3", x + 214, top + 34, 134, 66, orange, "ENV 3")
     local glow = meter.get(id)
     rect(x + 356, top + 46, 64, 50, { colour = tint(c, 0.12 + 0.88 * glow), fill = true, glow = 10 * glow })
     choice(id .. ".shape", x + 12, top + 106, 410, 52, c, { "SINE", "TRI", "SAW", "SQUARE", "S&H" })
@@ -129,13 +159,17 @@ function pages.motion()
     switch(id .. ".reset", "A KEY STARTS IT", x + 220, top + 166, 202, 50, c, "NO", "YES")
   end
   x = x + 442
-  for n, c in ipairs({ green, yellow }) do
-    local top, id = y + (n - 1) * (h / 2 + 3), "env" .. n .. "."
+  choice("env3.by", x, y + h - 98, BX + BW - x, 44, orange, { "KEY", "LFO 1", "LFO 2", "CLOCK" }, 0, "ENV 3 IS STARTED BY")
+  local ticks = pick("env3.by") == 3
+  choice("env3.every", x, y + h - 44, BX + BW - x, 44, ticks and orange or dim, { "1/32", "1/16", "1/8", "1/4", "1/2", "1 BAR", "2 BAR", "4 BAR" }, 0, "")
+  for n, c in ipairs({ green, yellow, orange }) do
+    local eh = (h - 120) / 3
+    local top, id = y + (n - 1) * (eh + 4), "env" .. n .. "."
     write("ENV " .. n, x + 8, top + 12, 200, 2.5, c, -1)
-    envelope({ { time = id .. "a", full = true }, { time = id .. "d", level = id .. "s" }, { time = id .. "r" } }, 2, x, top + 24, BX + BW - x, h / 2 - 27, c)
-    for k, t in ipairs({ "a", "d", "s", "r" }) do write(t:upper() .. " " .. param.text(id .. t), x + 78 + (k - 1) * 90, top + 12, 86, 2, tint(white, 0.8), 0) end
+    envelope({ { time = id .. "a", full = true }, { time = id .. "d", level = id .. "s" }, { time = id .. "r" } }, 2, x, top + 24, BX + BW - x, eh - 24, c)
+    for k, t in ipairs({ "a", "d", "s", "r" }) do write(t:upper() .. " " .. param.text(id .. t), x + 92 + (k - 1) * 86, top + 12, 84, 2, tint(white, 0.8), 0) end
     local e = meter.get("env" .. n)
-    rect(x + 4, top + 24 + (h / 2 - 27) * (1 - e), 6, (h / 2 - 27) * e, { colour = c, fill = true, glow = 6 })
+    rect(x + 4, top + 24 + (eh - 24) * (1 - e), 6, (eh - 24) * e, { colour = c, fill = true, glow = 6 })
   end
 end
 
@@ -159,9 +193,9 @@ function pages.power()
   choice("power.to", x + 12, y + h - 92, 536, 80, red, { "ALL", "FILTER", "VCA", "OSC+RING" }, 0, "WHOSE POWER THIS IS")
   x = x + 568
   group("WHAT MOVES THE SUPPLY", x, y, 520, h, violet)
-  for i, r in ipairs({ rows[3], rows[4], rows[1], rows[2], rows[5], rows[6] }) do
-    write(r[2], x + 10, y + 66 + (i - 1) * 68, 90, 3, r[3], -1)
-    bar("s." .. r[1], x + 104, y + 36 + (i - 1) * 68, 404, 60, r[3], "")
+  for i, r in ipairs({ rows[3], rows[4], rows[5], rows[1], rows[2], rows[6], rows[7] }) do
+    write(r[2], x + 10, y + 62 + (i - 1) * 59, 90, 3, r[3], -1)
+    bar("s." .. r[1], x + 104, y + 34 + (i - 1) * 59, 404, 54, r[3], "")
   end
   x = x + 528
   group("CATHODES", x, y, BX + BW - x, h, orange)
@@ -247,7 +281,7 @@ function pages.play()
   keyboard(BX + 4, BY + 258, BW - 8, BH - 262)
 end
 
-local tabs = { { "sound", "SOUND" }, { "motion", "MOTION" }, { "power", "POWER" }, { "tubes", "TUBES" }, { "play", "PLAY" } }
+local tabs = { { "sound", "SOUND" }, { "warp", "WARP" }, { "motion", "MOTION" }, { "power", "POWER" }, { "tubes", "TUBES" }, { "play", "PLAY" } }
 local notes = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" }
 function onDraw(w, h, canvas)
   if canvas ~= "" then return end
@@ -284,10 +318,10 @@ function onDraw(w, h, canvas)
   readout(BX + 430, y, 700, 114, orange, "TURN SOMETHING")
   box(BX + 1140, y, 472, 114, green, false)
   ladder("out", "OUT", BX + 1152, y + 24, 448, pink)
-  for i, e in ipairs({ { "env1", green }, { "env2", yellow }, { "heat", red } }) do
-    write(e[1]:upper(), BX + 1152 + (i - 1) * 152, y + 62, 140, 2, tint(e[2], 1), -1)
-    rect(BX + 1152 + (i - 1) * 152, y + 76, 140, 14, { colour = tint(e[2], 0.15), fill = true })
-    rect(BX + 1152 + (i - 1) * 152, y + 76, 140 * min(1, meter.get(e[1])), 14, { colour = e[2], fill = true, glow = 4 })
+  for i, e in ipairs({ { "env1", green }, { "env2", yellow }, { "env3", orange }, { "heat", red } }) do
+    write(e[1]:upper(), BX + 1152 + (i - 1) * 114, y + 62, 106, 2, tint(e[2], 1), -1)
+    rect(BX + 1152 + (i - 1) * 114, y + 76, 106, 14, { colour = tint(e[2], 0.15), fill = true })
+    rect(BX + 1152 + (i - 1) * 114, y + 76, 106 * min(1, meter.get(e[1])), 14, { colour = e[2], fill = true, glow = 4 })
   end
   scanlines(w, h)
 end

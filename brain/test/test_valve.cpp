@@ -38,7 +38,7 @@ struct Rig {
     ValveCell cell;
     cell::Descriptor d{};
     std::vector<float> values;
-    double rate;
+    double rate, beat = 0.0;
     explicit Rig(double sampleRate = 48000.0) : rate(sampleRate)
     {
         describe(d);
@@ -90,6 +90,8 @@ struct Rig {
             cell::Io io{};
             io.frames = 256;
             for (std::size_t c = 0; c < 2; ++c) io.out[c] = out[c].data();
+            io.transport.beat = beat, io.transport.beatsPerFrame = 2.0 / rate, io.transport.beatsPerBar = io.transport.beatUnit = 4;   // 120 a minute
+            beat += 256.0 * 2.0 / rate;
             io.midi = midi.data(), io.midiCount = static_cast<unsigned>(midi.size());
             cell.process(io);
             midi.clear();
@@ -357,7 +359,7 @@ int main()
             CHECK(finite(b) && most >= 1.0);
         };
         r.set("cutoff", 700), r.set("lfo1.rate", 90), r.set("lfo2.rate", 333), r.set("env1.s", 0.6f), r.set("mix.osc2", 0.5f), r.set("mix.sub", 0.4f), r.set("mix.ring", 0.4f), r.set("mix.noise", 0.2f);
-        for (const char* id : {"p.lfo1", "p.lfo2", "p.env1", "p.env2", "p.noise", "f.lfo1", "f.lfo2", "f.env1", "f.env2", "f.noise", "f.osc1", "f.osc2", "v.lfo1", "v.lfo2", "v.env1", "v.noise"}) differs(id, 0.7f);
+        for (const char* id : {"p.lfo1", "p.lfo2", "p.env1", "p.env2", "p.noise", "f.lfo1", "f.lfo2", "f.env1", "f.env2", "p.env3", "f.env3", "f.noise", "f.osc1", "f.osc2", "v.lfo1", "v.lfo2", "v.env1", "v.noise"}) differs(id, 0.7f);
         for (const char* id : {"reso", "drive", "key", "vca.drive", "mix.osc1", "colour", "osc1.wave", "ring.drive", "wheel"}) if (std::string(id) != "wheel") differs(id, 0.95f);
         for (const char* id : {"osc1.oct", "osc2.semi", "sub.oct", "sub.shape", "lfo1.shape"}) if (std::string(id) != "lfo1.shape" && std::string(id) != "sub.shape") differs(id, 1.0f);
         // an audio-rate LFO on the pitch makes sidebands its own distance away
@@ -370,6 +372,79 @@ int main()
         // and one of 500 s moves all the same
         q.set("lfo1.rate", 0.002f);
         CHECK(finite(q.note(69)) && q.text("lfo1.rate") == "500 S");
+    });
+    // the third envelope: it speeds an LFO up and slows it down, and holds a sound of its own to its end
+    parts.push_back([] {
+        Rig r;
+        r.only("osc1"), r.set("env3.a", 0.001f), r.set("env3.s", 1), r.set("lfo1.rate", 100), r.set("v.lfo1", 0.5f);
+        const auto side = [&](double hz) { return at(r.note(69, 0.6), 440.0 + hz, r.rate); };
+        CHECK(side(100.0) > 0.01);
+        r.set("lfo1.env3", 0.5f);   // two octaves
+        CHECK(r.text("lfo1.env3") == "+2.0 OCT" && side(400.0) > 0.01 && side(100.0) < 0.002);
+        r.set("lfo1.env3", -0.35355f);   // one down
+        CHECK(side(50.0) > 0.01 && side(100.0) < 0.5 * side(50.0));   // the VCA, full, bends it a little
+        r.set("lfo1.env3", 0), r.set("v.lfo1", 0), r.set("v.env2", 0), r.set("v.env3", 1), r.set("env3.r", 4);
+        r.cell.reset();
+        r.play(0.3, {message(0x90, 50, 100)}), r.play(1.5, {message(0x80, 50, 0)});
+        CHECK(level(r.play(0.2)) > -45.0 && !r.cell.rests());
+        r.set("v.env3", 0), r.set("v.env2", 1), r.set("env3.r", 20);   // not heard: not waited for
+        r.play(0.3, {message(0x90, 50, 100)}), r.play(3.0, {message(0x80, 50, 0)});
+        CHECK(r.cell.rests());
+    });
+    parts.push_back([] {   // started again by an LFO, by the clock, or only by keys
+        Rig r;
+        r.only("osc1"), r.set("env3.a", 0.001f), r.set("env3.d", 0.06f), r.set("env3.s", 0), r.set("v.env2", 0), r.set("v.env3", 1), r.set("lfo1.rate", 5);
+        const auto bursts = [&](std::vector<cell::MidiEvent> midi) {   // in two seconds
+            const Sound s = r.play(2.0, std::move(midi));
+            int n = 0;
+            bool loud = false;
+            for (std::size_t i = 0; i + 960 <= s.size(); i += 960) {
+                const double l = level(Sound(s.begin() + static_cast<long>(i), s.begin() + static_cast<long>(i) + 960));
+                if (l > -26.0 && !loud) ++n, loud = true;
+                if (l < -34.0) loud = false;
+            }
+            return n;
+        };
+        const int key = bursts({message(0x90, 57, 110)});
+        r.set("env3.by", 1);
+        const int slow = bursts({});
+        r.set("env3.by", 3), r.set("env3.every", 3);
+        const int beats = bursts({});
+        r.set("env3.every", 2);
+        const int eighths = bursts({});
+        const int none = (bursts({message(0x80, 57, 0)}), bursts({}));
+        std::printf("env 3 in two seconds: %d by the key, %d by an LFO of 5 Hz, %d by beats at 120, %d by eighths, %d with no key\n", key, slow, beats, eighths, none);
+        CHECK(key == 1 && slow >= 9 && slow <= 11 && beats >= 4 && beats <= 5 && eighths >= 7 && eighths <= 9 && none == 0);
+        r.set("open", 0.01f);   // open with no key: it is started all the same
+        r.play(0.1);
+        CHECK(bursts({}) >= 7);
+        r.set("open", 0), r.play(2.0);
+        CHECK(r.cell.rests());
+    });
+    parts.push_back([] {   // the oscillators bend each other, and the folder
+        Rig r;
+        r.only("osc1"), r.set("osc2.oct", 1);
+        const auto third = [&](const Sound& s) { return at(s, 3.0 * hertz(57), r.rate) / at(s, hertz(57), r.rate); };
+        r.set("osc1.shape", 1);
+        const Sound plain = r.note(57);
+        CHECK(std::fabs(third(plain) - 0.111) < 0.03);
+        r.set("osc1.fold", 0.5f);
+        const Sound folded = r.note(57);
+        CHECK(finite(folded) && third(folded) > 1.0 && std::fabs(cents(folded, hertz(57), r.rate)) <= 2.0);
+        r.set("osc1.fold", 0), r.set("osc1.fold.move", 0.5f), r.set("osc1.by", 3);   // ENV 2 stands at 1
+        CHECK(third(r.note(57)) > 1.0);
+        r.set("osc1.fold.move", 0), r.set("osc1.shape", 0), r.set("osc2.semi", 5);   // not in tune with it: sidebands
+        const double c = hertz(57), m = hertz(57 + 17);
+        const auto sides = [&](const Sound& s) { return std::max(at(s, m - c, r.rate), at(s, 2.0 * m - c, r.rate)); };
+        const double before = sides(r.note(57));
+        r.set("osc1.fm", 0.6f);
+        const Sound fm = r.note(57);
+        CHECK(finite(fm) && sides(fm) > 5.0 * before && at(fm, c, r.rate) > 0.01);   // linear: the note stays
+        r.set("osc1.fm", 0), r.set("osc1.cross", 0.6f);
+        const Sound cross = r.note(57);
+        CHECK(finite(cross) && level(cross) > -40.0 && at(cross, c, r.rate) < 0.7 * at(fm, c, r.rate) + 0.05);
+        r.set("osc2.cross", 1), r.set("osc2.fm", 1), r.set("osc1.cross", 1), r.set("osc1.fm", 1), r.set("osc1.fold", 1), r.set("osc2.fold", 1), r.set("mix.osc2", 1);
+        CHECK(finite(r.note(90)) && finite(r.note(30)) && level(r.note(30)) > -40.0);
     });
     // the power: nothing where it is as drawn, and what each of it does; between two supplies as if made for that one
     parts.push_back([] {
@@ -421,7 +496,7 @@ int main()
         Rig r;
         r.only("osc1"), r.set("lfo1.rate", 300), r.set("lfo2.rate", 4), r.set("supply", 110), r.set("reso", 0.7f), r.set("cutoff", 2000), r.soldered();
         const Sound still = r.note(45, 0.4);
-        for (const char* id : {"s.env1", "s.env2", "s.lfo1", "s.lfo2", "s.noise", "s.osc1"}) {
+        for (const char* id : {"s.env1", "s.env2", "s.env3", "s.lfo1", "s.lfo2", "s.noise", "s.osc1"}) {
             r.set(id, 1.0f);
             const Sound s = r.note(45, 0.4);
             r.set(id, 0.0f);

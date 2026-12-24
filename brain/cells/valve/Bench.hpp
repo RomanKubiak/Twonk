@@ -16,10 +16,10 @@
 namespace valve {
 
 enum Socket { sOsc1, sOsc2, sShaper, sRingAmp, sRing, sFilter, sResonance, sVca, sMixer, sOutput, sIron, sockets };
-constexpr const char* socketNames[sockets] = {"OSC 1", "OSC 2", "PULSE + SUB", "RING AMP", "RING", "FILTER", "RESONANCE", "VCA", "MIXER", "OUTPUT", "RING IRON"};
+constexpr const char* socketNames[sockets] = {"OSC 1", "OSC 2", "PULSE SUB FOLD", "RING AMP", "RING", "FILTER", "RESONANCE", "VCA", "MIXER", "OUTPUT", "RING IRON"};
 constexpr int socketTubes[sockets] = {0, 0, 2, 2, 1, 1, 2, 3, 10, 10, 14};   ///< what the circuit was drawn for (ownTubes)
-constexpr int socketHalves[sockets] = {1, 1, 6, 1, 4, 8, 2, 2, 0, 0, 0};  ///< tubes, or halves of twins, in each
-constexpr int socketFloats[sockets] = {0, 0, 3, 0, 2, 8, 1, 1, 0, 0, 0};  ///< cathodes that do not stand on the ground
+constexpr int socketHalves[sockets] = {1, 1, 26, 1, 4, 8, 2, 2, 0, 0, 0};  ///< tubes, or halves of twins, in each
+constexpr int socketFloats[sockets] = {0, 0, 13, 0, 2, 8, 1, 1, 0, 0, 0};  ///< cathodes that do not stand on the ground
 
 /// @brief An oscillator's core: a capacitor emptied by a transistor's current and filled in one stroke by its tube.
 struct Core {
@@ -43,6 +43,7 @@ struct Bench {
     std::array<bool, sockets> direct{};   ///< its heater is its cathode, and as quick
     Core osc[2];
     std::shared_ptr<const Pair> shaper, ring, resonance, vca;
+    std::shared_ptr<const Folder> fold;   ///< of the shaper's tubes
     float sineDrive = 1.0f;   ///< how far the sub's triangle drives the shaper
     Stage ringAmp;
     std::shared_ptr<const Followers> filter;
@@ -165,7 +166,7 @@ inline void fill(Bench& b, int s, const Bench* before)
         const auto& from = !before ? to : s == sShaper ? before->shaper : s == sRing ? before->ring : s == sResonance ? before->resonance : before->vca;
         if (same()) {
             to = from;
-            if (s == sShaper) b.sineDrive = before->sineDrive;
+            if (s == sShaper) b.sineDrive = before->sineDrive, b.fold = before->fold;
         } else {
             auto n = std::make_shared<Pair>();
             n->make(t, p, 0.03, b.whole);
@@ -176,6 +177,11 @@ inline void fill(Bench& b, int s, const Bench* before)
                 if (s == sShaper) b.sineDrive = was.sineDrive();
             } else if (s == sShaper) b.sineDrive = n->sineDrive();
             to = n;
+            if (s == sShaper) {
+                auto f = std::make_shared<Folder>();
+                f->make(*n);
+                b.fold = f;
+            }
         }
         volts = p.supply, watts = 0.9 * p.supply * to->most;
         b.parts[i] = engineering(p.supply, "V") + " " + engineering(p.current, "A") + " " + engineering(p.load, "");
