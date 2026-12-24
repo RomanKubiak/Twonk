@@ -1,0 +1,15 @@
+# 6BN6: a gated beam tube made for FM radios. It switches on and off within a volt or two and then gives no more.
+name          6BN6
+kind          beam
+mu            24.47
+xs            2.25
+w             0.3642
+ka            1.265e-5
+plate         0.6
+kvb           3
+max.volts     300
+max.watts     4
+current       1.2e-3
+supply        150
+screen        60
+heater.amps   0.3

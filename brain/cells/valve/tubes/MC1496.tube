@@ -1,0 +1,8 @@
+# MC1496: a balanced modulator for radios. Its carrier switches rather than multiplies:
+# more overtones than the AD633. The knee is that of its transistors behind a divider by 10.
+name          MC1496
+kind          multiplier
+signal        4
+carrier       0.6
+leak.signal   0.004
+leak.carrier  0.01

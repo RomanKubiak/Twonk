@@ -1,0 +1,6 @@
+# BAT41: Schottky, between the two (as on the VACMOD board). Typical figures.
+name          BAT41
+kind          diode
+is            1e-7
+n             1.02
+rs            5

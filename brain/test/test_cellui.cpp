@@ -6,6 +6,7 @@
 #include "../cells/jd990/Describe.hpp"
 #include "../cells/korgm1/Describe.hpp"
 #include "../cells/virusc/Describe.hpp"
+#include "../cells/valve/Describe.hpp"
 #include "json.hpp"
 
 #include <algorithm>
@@ -40,6 +41,7 @@ int failures = 0;
 struct FakeHost final : CellUi::Host {
     std::map<int, float> values;
     std::map<int, float> meters;
+    std::map<int, std::string> texts;   ///< Those that say more than their number.
     std::map<std::string, float> core;
     int sets = 0;
     std::set<int> read;   ///< Whose values were asked for.
@@ -53,7 +55,7 @@ struct FakeHost final : CellUi::Host {
         values[index] = v;
         ++sets;
     }
-    std::string text(int index) override { return std::to_string(values[index]); }
+    std::string text(int index) override { return texts.count(index) ? texts[index] : std::to_string(values[index]); }
     float meter(int index) override { return meters.count(index) ? meters[index] : 1.0f; }
     bool coreValue(const std::string& id, float& v) override
     {
@@ -884,6 +886,7 @@ int main(int, char** argv)
         if (std::ifstream("./virusc_test"))
             for (const char* page : {"osc", "mixer", "filter", "envelopes", "lfo", "matrix", "effects", "arp", "play"})
                 panels.push_back({"./virusc_test", virusc_cell::describe, page});
+        for (const char* page : {"sound", "motion", "tubes", "play"}) panels.push_back({"./valve_test", valve::describe, page});
         for (const Panel& each : panels)
         sweeps.insert(each.page ? sweeps.begin() : sweeps.end(), [&, panel = each] {
             cellui::Sections s;
@@ -895,8 +898,14 @@ int main(int, char** argv)
                     CHECK(at != std::string::npos);
                     if (at != std::string::npos) s.lua.replace(at, from.size(), to);
                 };
-                swap("each - 6, 42) then open = t end", "each - 6, 42) then end");
-                if (panel.program == std::string("./virusc_test")) {
+                const bool valve = panel.program == std::string("./valve_test");
+                if (valve) {
+                    swap("local open, picking, heat, shot = \"sound\"", "local open, picking, heat, shot = \"" + std::string(panel.page) + "\"");
+                    swap("open, picking = t[1], 0 end", "end");
+                    swap("open, picking, shot = \"tubes\", s, 0 end", "end");
+                } else swap("each - 6, 42) then open = t end", "each - 6, 42) then end");
+                if (valve) {
+                } else if (panel.program == std::string("./virusc_test")) {
                     swap("local open = \"osc\"", "local open = \"" + std::string(panel.page) + "\"");
                 } else {
                     swap("\"a\", \"envelopes\"", "\"a\", \"" + std::string(panel.page) + "\"");
@@ -910,6 +919,8 @@ int main(int, char** argv)
             FakeHost host;
             for (unsigned i = 0; i < d.paramCount; ++i) host.values[static_cast<int>(i)] = d.params[i].def;
             for (unsigned i = 0; i < d.meterCount; ++i) host.meters[static_cast<int>(i)] = 0.0f;
+            for (unsigned i = 0; i < d.paramCount; ++i)   // the VALVE's shelf: a part of every kind, and one that is not right
+                if (std::strncmp(d.params[i].id, "shelf", 5) == 0) host.texts[static_cast<int>(i)] = i % 9 == 8 ? "-" : std::string(1, "TPGODMX!"[i % 9]) + "PART";
             CellUi ui(d, s, host, d.name);
             CHECK(ui.error().empty() && ui.luaPanel());
             const auto inRange = [&] {

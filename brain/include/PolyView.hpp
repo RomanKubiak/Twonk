@@ -11,7 +11,7 @@ class Parameters;
 
 /// @brief The POLY page: polyphonic synths that are cells, a tab each, added and removed on demand.
 ///
-/// Up to synths::each at once, whichever each is (CellRack::polyNames; today the JD-990, the M1 and the Virus C). Which is
+/// Up to synths::each at once, whichever each is (CellRack::polyNames; today the JD-990, the M1, the Virus C and the VALVE). Which is
 /// the parameter "poly.N.synth"; its cell runs in a slot of its own (CellRack::polySlot) while there
 /// is one. Each has a mixer strip, a MIDI destination and a sequencer target, and a controller plays
 /// the one shown.

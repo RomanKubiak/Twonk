@@ -1,0 +1,15 @@
+# 6AU6 (EF94): a sharp pentode, smoother than the 6AK5. Fitted for the METASONIX cell.
+name          6AU6
+kind          pentode
+mu            42.92
+ex            1.149
+kg            182.4
+kp            228.4
+kvb           12
+share         0.29
+max.volts     300
+max.watts     3
+current       2.5e-3
+supply        150
+screen        75
+heater.amps   0.3

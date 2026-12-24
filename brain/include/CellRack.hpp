@@ -181,8 +181,8 @@ public:
     void setPipelined(const std::string& program, bool on);
     bool pipelined(const std::string& program) const { return alwaysPipelined(program) || pipelinedPrograms.count(program) != 0; }
     /// @brief A program too slow to be waited for within @ref syncShare: always a block behind (the
-    ///        JD-990: half of the brain's block on average, 85 % at its worst; the M1: 27 and 44 %; the Virus C: 55 and 90 %; the drum machines, whose hits are sent as much ahead).
-    static bool alwaysPipelined(const std::string& program) { return program == "jd990" || program == "korgm1" || program == "virusc" || drm::find(program) >= 0; }
+    ///        JD-990: half of the brain's block on average, 85 % at its worst; the M1: 27 and 44 %; the Virus C: 55 and 90 %; the VALVE: up to 30 and 50 %; the drum machines, whose hits are sent as much ahead).
+    static bool alwaysPipelined(const std::string& program) { return program == "jd990" || program == "korgm1" || program == "virusc" || program == "valve" || drm::find(program) >= 0; }
     std::string pipelinedList() const;                  ///< @brief "a,b": the programs run a block behind, for Prefs.
     void setPipelinedList(const std::string& list);     ///< @brief ... and back.
     /// @brief The values of the cell in slot @p slot, by the cell's index, as the mod matrix names

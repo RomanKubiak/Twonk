@@ -1,0 +1,7 @@
+# AD633: an analog multiplier. As clean as it gets.
+name          AD633
+kind          multiplier
+signal        11
+carrier       11
+leak.signal   0.003
+leak.carrier  0.003

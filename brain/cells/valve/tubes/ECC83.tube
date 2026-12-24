@@ -1,0 +1,13 @@
+# ECC83 / 12AX7, Norman Koren's published numbers
+name          ECC83
+kind          triode
+mu            100
+ex            1.4
+kg1           1060
+kp            600
+kvb           300
+max.volts     300
+max.watts     1.0
+current       0.6e-3
+heater.amps   0.3
+sections      2

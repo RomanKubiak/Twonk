@@ -1,0 +1,9 @@
+# LM358: the cheap one: slow, and it stumbles where its output passes zero, so quiet sounds turn gritty.
+# Typical figures for +-15 V; the crossover is an estimate.
+name          LM358
+kind          opamp
+bandwidth     700000
+slew          300000     # volts a second
+high          13.5
+low           -14.8
+crossover     1.2

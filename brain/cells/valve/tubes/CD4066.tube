@@ -1,0 +1,7 @@
+# CD4066: four CMOS switches turn the signal over in time with the carrier: a chopper, hard as nails.
+name          CD4066
+kind          multiplier
+signal        7
+carrier       0.05
+leak.signal   0.01
+leak.carrier  0.004

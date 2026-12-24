@@ -1,0 +1,155 @@
+# valve: a synthesizer of vacuum tubes, on the POLY page
+
+Twonk's own instrument (see [cells.md](../cells.md)): two tube oscillators and a sub, a ring modulator, noise, a mixer,
+a tube filter and a tube VCA; two envelopes and two LFOs that are not tubes. Two notes at once. It is drawn as a circuit
+that can be built, and every tube, op-amp, diode and transformer in it can be changed for another while it plays.
+
+| Part | Where |
+|---|---|
+| The cell: values, texts, keys, resting | [main.cpp](../../../brain/cells/valve/main.cpp), [Describe.hpp](../../../brain/cells/valve/Describe.hpp) |
+| The instrument: oscillators, envelopes, LFOs, the way of the sound | [Synth.hpp](../../../brain/cells/valve/Synth.hpp) |
+| The circuits: pair, filter, diode ring, op-amp, transformer | [Stages.hpp](../../../brain/cells/valve/Stages.hpp) |
+| The parts around a tube, worked out from it | [Design.hpp](../../../brain/cells/valve/Design.hpp) |
+| The sockets, and the thread that does the soldering | [Bench.hpp](../../../brain/cells/valve/Bench.hpp) |
+| A part's file, the folder of them | [Tube.hpp](../../../brain/cells/valve/Tube.hpp), [Shelf.hpp](../../../brain/cells/valve/Shelf.hpp), [tubes](../../../brain/cells/valve/tubes) |
+| The panel, on the neon kit | [panel.lua](../../../brain/cells/valve/panel.lua), [neon.lua](../../../brain/cells/runtime/neon.lua) |
+| Tests; the circuits against ngspice | [test_valve.cpp](../../../brain/test/test_valve.cpp), [check.cpp](../../../brain/tools/valve/check.cpp) |
+
+The triode's, pentode's and gated beam tube's equations are those of the [METASONIX](metasonix.md) cell.
+
+## Another tube, without compiling
+
+Every part is a text file in `~/twonk/tubes` on the brain (beside the folder `cells`; `TWONK_TUBES` names another). The
+cell writes its own 23 there when they are missing and looks at the folder every other second: a new file, or a changed
+one, is on the panel's TUBES page within some seconds. What a file says is in
+[README.txt](../../../brain/cells/valve/tubes/README.txt), which is written there too. A SPICE line of Koren's triode
+(`MU= EX= KG1= KP= KVB=`) can be pasted in as it is.
+
+A session keeps a part's number. The cell's own have the first 23; a new file gets the next, kept in `numbers.txt`, up to
+48 in all. A file that cannot be read is shown in red with what is wrong ("NO kg1"), and the socket keeps the part the
+circuit was drawn for.
+
+| Socket | Drawn for | Takes |
+|---|---|---|
+| OSC 1, OSC 2 | 2D21, a gas tetrode | gas tubes; triodes and pentodes, in a circuit of their own |
+| PULSE + SUB | 6N2P | triodes, pentodes |
+| RING AMP | 6N2P | triodes, pentodes, op-amps |
+| RING | 6N1P, two pairs | triodes, pentodes; four diodes in a ring; multiplier chips |
+| RING IRON | a wire | transformers before and after the ring |
+| FILTER, RESONANCE, VCA | 6N1P, 6N2P, 6AK5 | triodes, pentodes |
+| MIXER, OUTPUT | TL072 | op-amps |
+
+**MATCHED** works the parts around a tube out for that tube, by the rules of Design.hpp and to values one can buy, and
+the panel shows them. **AS DRAWN** leaves the parts of the tube in the table and only puts the other one in, as with a
+real board: it may be loud, thin or silent. The panel warns when a plate is over its volts or watts, and when a tube
+whose heater is its cathode (the Nutube) would need a floating heater supply, as it does wherever its cathode is not on
+the ground: in every pair and in every follower of the filter, eight there.
+
+Transistors cannot be changed: here they only set currents.
+
+## The circuit
+
+150 V for the plates, +-15 V for the rest, 6.3 V for the heaters. Values as the panel shows them for the tubes it was
+drawn for. As it starts it has 15 bulbs and 43 W of heaters (6.3 V, 6.8 A).
+
+**Oscillator.** A capacitor that a transistor empties with a current that doubles by the octave (the usual pair of
+transistors with a temperature resistor), and that the tube fills in one stroke.
+
+```
+ +100 V --[330R]-- A                    the thyratron strikes when its cathode has sunk far enough
+                  (2D21) g1 -- -bias    under its anode, fills C, and lets go
+                   K ---+----- buffer --> ramp
+                        |
+                       === C 4.7 nF
+                        |   \
+                       GND   transistor's current, 2x an octave (exponential converter)
+```
+
+With a vacuum tube, which does not strike, a comparator starts the stroke; the tube fills the capacitor as a cathode
+follower and hands the wave on from a plate with a resistor. A gas tube needs time to let go: over about 3.4 kHz the
+2D21 stays there, and so does the cell.
+
+**Pulse, and the sub's sine.** The ramp against WIDTH into a pair of tubes, driven far over: a square with a tube's
+corners. The sub is the ramp of oscillator 1 turned over by flip-flops (CD4013, CD4066), one octave down or two: a
+triangle. The sine is that triangle into a pair, just as hard as bends it best; 0.1 % of third harmonic with 6N2P.
+
+**The pair**, the synth's workhorse: VCA, ring modulator, resonance, pulse.
+
+```
+        +150 V          +150 V
+          |               |
+        [5.6k]          [5.6k]         6N1P: 2.5 mA each, 5.6 k
+          |---- out ------|            (6N2P 0.7 mA, 22 k)
+   in+ --(V1a)         (V1b)-- in-     the difference to an op-amp
+           \             /
+            +-----+-----+   <- trimmer: both alike
+                  |
+             transistor's current = the volume
+                  |
+                -15 V
+```
+
+Its plates' resistors are small, a tenth of the supply. With the usual large ones a triode's gain hardly minds its
+current: the VCA would not close evenly, and the ring modulator's oscillators would come through.
+
+**Ring modulator.** Two pairs with their plates crossed over. Oscillator 1, through RING AMP, goes to the grids of both;
+oscillator 2 shares a constant current between their tails. With tubes the two oscillators are about 20 dB under their
+sum, with diodes and chips 20 to 40 dB. With diodes it is four in a ring, 600 ohms before it, 2.2 k after; the
+transformers are RING IRON: with WIRE there are none, STEEL is dark and fills up in the bass, NICKEL is clean. AD633 and
+MC1496 are chips; CD4066 is switches.
+
+**Filter.** Four stages, each two cathode followers with a transistor's current under either cathode and a capacitor
+between the two. The less current, the more a cathode resists, the lower the cutoff.
+
+```
+          +150 V    +150 V
+             |         |
+   in+ ----(V2a)     (V2b)---- in-     6N1P: 10 nF, up to 2.5 mA each at 20 kHz
+             |         |
+    out+ ----+---||----+---- out-      to the grids of the next stage
+             |    C    |
+             I         I               two equal currents, 2x an octave (nearly)
+```
+
+The fourth stage goes back to the input through a pair of its own (RESONANCE), which bends before the filter does and so
+keeps the song within bounds. 12 dB takes the second stage, 24 dB the fourth. There are no photoresistors in it, as in
+many tube filters: they are too slow for an oscillator or a fast LFO to move the cutoff.
+
+**The rest**: mixer, output, envelopes, LFOs and noise by op-amps.
+
+**What has to be worked out before one builds it:** the supplies, the exponential converters, how each stage's bias gets
+to the next grid (the cell has its coupling where the panel does not show it: capacitors before the filter and the
+VCA), the thyratron's grid. Nobody has built it. 150 V kills: discharge the capacitors, and one hand in a pocket.
+
+## Playing it
+
+One key has both oscillators. Of two or more, the lowest has oscillator 1 and the sub, the highest oscillator 2; they
+share the filter, the VCA and the envelopes, as on an Odyssey. NOTES > ONE NOTE is the last key alone. The LFOs go from
+500 s to 5 kHz, can follow the keyboard and can be started by a key. Envelopes, LFOs and noise move pitch, filter and
+volume, the oscillators the filter. The first 59 values can be modulated by Twonk. AGE makes the pitches drift and the
+strokes come unevenly.
+
+Where it plays, its strip, its MIDI destination and how the session keeps it: as the [JD-990](jd990.md) on POLY, any
+number of them.
+
+## How good it is, and what is a guess
+
+[check.cpp](../../../brain/tools/valve/check.cpp) puts the same circuits into ngspice with the same tubes. The pairs
+differ by a signal 69 to 70 dB under theirs, a ring of 1N4148 by 63 dB, of 1N34A and BAT41 by 35. The filter with 6N1P by
+44 to 53 dB at the rate it runs at; its song is 652 Hz where ngspice has 659. The worst case is 6AK5 or a Nutube at
+80 Hz, 35 to 38 dB.
+
+- The tubes' numbers: 6N1P, 6AK5, 6AU6 and 6BN6 from the VACMOD and METASONIX cells; 6N2P
+  as well; ECC83, ECC82 and ECC88 are Koren's; the Nutube was fitted to its data sheet, within
+  some 15 % up to 30 V and 200 uA, a guess over that.
+- The op-amps, chips and diodes have typical values; the transformers, AGE and the jitter of a gas tube are estimates.
+- The oscillators are described, not solved as a circuit: the stroke's time, the tube's bend and jitter are in, the
+  striking itself is not.
+- The tubes in a pair are 3 % unlike, and the trimmer takes most of it away.
+- There is no hum, no microphony, no heating up.
+
+## What it costs
+
+On the brain about 14 % of a core with two notes as it starts, 32 % with everything up and both LFOs at audio rate; next to
+nothing at rest. It runs at twice the sample rate. The filter's tubes are read from a curve a tube, moved along for the
+plate's volts: solved in full it was 72 to 81 %.

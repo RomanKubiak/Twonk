@@ -1,0 +1,9 @@
+# LM1458: two 741s in one case, what Metasonix's boards have: slow, so loud edges are rounded.
+# Typical figures for +-15 V.
+name          LM1458
+kind          opamp
+bandwidth     1e+06
+slew          500000     # volts a second
+high          13
+low           -13
+crossover     0

@@ -58,11 +58,11 @@ struct Synth {
     Program program;
     const char* name;
 };
-constexpr Synth polySynths[] = {{{CellRack::synthType(0), "korgm1", "m1"}, "M1"}, {{CellRack::synthType(1), "virusc", "virus"}, "VIRUS C"}};
+constexpr Synth polySynths[] = {{{CellRack::synthType(0), "korgm1", "m1"}, "M1"}, {{CellRack::synthType(1), "virusc", "virus"}, "VIRUS C"}, {{CellRack::synthType(2), "valve", "valve"}, "VALVE"}};
 static_assert(drm::machines < CellRack::synthType(0) - machineTypes);
 
 /// @brief The synths the POLY page can have, in its list's order (kept in sessions: add at the end).
-constexpr int polyTypes[] = {fx::none, fx::jd990, CellRack::synthType(0), CellRack::synthType(1)};
+constexpr int polyTypes[] = {fx::none, fx::jd990, CellRack::synthType(0), CellRack::synthType(1), CellRack::synthType(2)};
 constexpr int polyKinds = static_cast<int>(std::size(polyTypes));
 
 const Program* programOf(int type)

@@ -1,0 +1,14 @@
+# 6N2P-EV: the Soviet twin triode with much gain, the VACMOD board's other one; fitted at 250 V, -1.5 V, 1.8 mA.
+name          6N2P
+kind          triode
+mu            97.5
+ex            1.4
+kg            600
+kp            600
+kvb           300
+max.volts     300
+max.watts     1.0
+current       0.7e-3
+supply        150
+heater.amps   0.34
+sections      2

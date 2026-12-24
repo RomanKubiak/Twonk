@@ -700,6 +700,15 @@ if(VIRUSC_ROM_OK)
     set_source_files_properties(cells/virusc/Rom.S PROPERTIES COMPILE_OPTIONS "-Wa,-I${VC}/rom" OBJECT_DEPENDS ${VC}/rom/virus_c.bin)
 endif()
 
+# VALVE: a synthesizer of vacuum tubes, its tubes and other parts read from files (cells/valve/tubes, copied beside the
+# cells when it first runs); their equations are the METASONIX cell's
+twonk_cell(valve SOURCES cells/valve/main.cpp cells/valve/Tubes.S LUA cells/valve/panel.lua LUA_LIB cells/runtime/neon.lua)
+set_target_properties(valve PROPERTIES CXX_STANDARD 20)
+target_include_directories(valve PRIVATE ${CMAKE_SOURCE_DIR}/cells/valve ${CMAKE_SOURCE_DIR}/cells/metasonix)
+file(GLOB VALVE_TUBES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/cells/valve/tubes/*)
+set_source_files_properties(cells/valve/main.cpp PROPERTIES COMPILE_OPTIONS "-O3")
+set_source_files_properties(cells/valve/Tubes.S PROPERTIES COMPILE_OPTIONS "-Wa,-I${CMAKE_SOURCE_DIR}/cells/valve/tubes" OBJECT_DEPENDS "${VALVE_TUBES}")
+
 # JD990: gearmulator's Roland JD-990 (GPL-3.0) running the instrument's own firmware, which is not in the
 # repository either: left out without it, as QUADRAVERB is. Its waves are in more ROMs: the JD-990's own three
 # (known by their MD5, as upstream knows them), or the JD-800's three, which have the first 108 of the 195

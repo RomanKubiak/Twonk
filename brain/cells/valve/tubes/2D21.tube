@@ -1,0 +1,9 @@
+# RCA 2D21 (5727, PL21, EN91): a gas tetrode, the tube of Metasonix's oscillators. Only for an oscillator.
+name          2D21
+kind          gas
+drop          8         # volts across it while it conducts
+deionise      35e-6     # seconds until it holds off its anode again (35 to 75 us in the data sheet)
+jitter        0.0015    # how much its striking voltage wanders, cycle by cycle (an estimate)
+max.volts     650
+heater.volts  6.3
+heater.amps   0.6
