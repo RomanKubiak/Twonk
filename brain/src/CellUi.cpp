@@ -272,6 +272,12 @@ struct CellUiLua {
         lua_pushboolean(L, self(L).host.running());
         return 1;
     }
+    static int corePlay(lua_State* L)
+    {
+        const lua_Number note = luaL_checknumber(L, 1), velocity = luaL_optnumber(L, 2, 100);
+        if (note >= 0 && note <= 127 && velocity >= 1 && velocity <= 127) self(L).host.play(static_cast<int>(note), static_cast<int>(velocity));
+        return 0;
+    }
     static int coreSlot(lua_State* L)
     {
         lua_pushstring(L, self(L).host.slot().c_str());
@@ -560,7 +566,7 @@ void CellUi::loadLua(const std::string& code, const std::string& name)
     table("ui", {{"show", CellUiLua::uiShow}, {"dim", CellUiLua::uiDim}, {"label", CellUiLua::uiLabel}, {"get", CellUiLua::uiGet},
                  {"set", CellUiLua::uiSet}, {"page", CellUiLua::uiPage}});
     table("core", {{"get", CellUiLua::coreGet}, {"set", CellUiLua::coreSet}, {"tempo", CellUiLua::coreTempo}, {"beat", CellUiLua::coreBeat}, {"running", CellUiLua::coreRunning},
-                   {"slot", CellUiLua::coreSlot}, {"log", CellUiLua::coreLog}});
+                   {"slot", CellUiLua::coreSlot}, {"play", CellUiLua::corePlay}, {"log", CellUiLua::coreLog}});
     table("draw", {{"keep", CellUiLua::drawKeep}, {"rect", CellUiLua::drawRect}, {"line", CellUiLua::drawLine}, {"path", CellUiLua::drawPath}, {"circle", CellUiLua::drawCircle},
                    {"text", CellUiLua::drawText}, {"pixels", CellUiLua::drawPixels}, {"widget", CellUiLua::drawWidget}, {"knob", CellUiLua::drawKnob}, {"meter", CellUiLua::drawMeter},
                    {"button", CellUiLua::drawButton}, {"pointer", CellUiLua::drawPointer}});

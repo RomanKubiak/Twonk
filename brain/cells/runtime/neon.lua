@@ -262,16 +262,18 @@ local function choices(list, x, y, w, h)
     x = x + each * #o[2] + 14
   end
 end
--- a fader standing up, dragged up and down; from the middle where `middle` says
+-- a fader standing up, dragged up and down; from the middle, or from its 0 if it has one, where `middle` says
 local function fader(id, x, y, w, h, c, name, middle)
   seize(id, x, y, w, h)
   local mine = held(id)
   if mine then local dx, dy = dragged(); if dy then place(id, grab.value - dy / (h - 60)) end end
   local t, own, n, top, tall = shareOf(id), changed(id) or not infoOf(id).follows, 14, y + 24, h - 52
-  write(name or infoOf(id).label, x, y + 9, w, 2, own and c or tint(white, 0.75), 0)
+  local info, zero = infoOf(id), 0.5
+  if not info.follows and not ranges[id] and info.min < 0 and info.max > 0 then zero = -info.min / (info.max - info.min) end
+  write(name or info.label, x, y + 9, w, 2, own and c or tint(white, 0.75), 0)
   for i = 0, n - 1 do
     local at = (i + 0.5) / n
-    local lit = middle and at >= min(0.5, t) and at <= max(0.5, t) or not middle and at <= t
+    local lit = middle and at >= min(zero, t) and at <= max(zero, t) or not middle and at <= t
     rect(x + w * 0.18, top + tall * (1 - (i + 1) / n), w * 0.64, tall / n - 3, { colour = tint(c, lit and (own and 0.95 or 0.55) or 0.12), fill = true, glow = lit and own and i % 3 == 0 and 4 or 0 })
   end
   rect(x + w * 0.10, top + tall * (1 - t) - 3, w * 0.80, 6, { colour = white, fill = true })

@@ -97,6 +97,13 @@ int main()
         const int bass = ChannelMixer::machineTrack(drm::tr707, 0), ride = ChannelMixer::machineTrack(drm::tr707, 9);
         ck("a drum machine's outputs have a strip each", mixerTrackOwner(bass) == "tr707.bass" && ChannelMixer::trackName(bass) == "707 BASS" &&
                                                             mixerTrackOwner(ride) == "tr707.ride" && ride == bass + 9 && ChannelMixer::machineOf(ride) == drm::tr707);
+        bool each = true;
+        for (int m = 0; m < drm::machines; ++m)
+            for (int o = 0; o < drm::outsOf(m); ++o) {
+                const int t = ChannelMixer::machineTrack(m, o);
+                each = each && drm::list[m].outs[o].id && ChannelMixer::machineOf(t) == m && mixerTrackOwner(t) == std::string(drm::list[m].id) + "." + drm::list[m].outs[o].id;
+            }
+        ck("...every machine's", each && ChannelMixer::trackName(ChannelMixer::machineTrack(drm::r100, 8)) == "R100 STEREO");
         ck("...after every other", bass == ChannelMixer::trackCount - ChannelMixer::machineTracks && ChannelMixer::machineOf(bass - 1) < 0 &&
                                        ChannelMixer::synthOf(bass).kind < 0 && ChannelMixer::machineOf(ChannelMixer::trackCount - 1) < 0);
     }

@@ -30,6 +30,7 @@ GPL-3.0, like the geonkick drum cell),
 [quadraverb](cells/quadraverb.md), the QUADRAVERB (the Alesis QuadraVerb Plus, its own firmware on lemus's model of the unit; AGPL-3.0, and built only when its ROM is in the source tree: [ROMS.md](../../brain/cells/ROMS.md)),
 [jd990](cells/jd990.md), the JD-990 (the Roland synthesizer, its own firmware on gearmulator's model of it, and its effects for the slot's sound; GPL-3.0, needs ROMs too),
 [tr707](cells/tr707.md), the TR-707 (a drum machine on a tab of the DRUMS page, ten channels out to ten mixer strips; lemus's model of it, AGPL-3.0, needs ROMs too),
+[hr16b](cells/hr16b.md), the HR-16:B, and [r100](cells/r100.md), the R-100 (the Alesis and the Kawai, likewise),
 [sher](cells/sher.md), the SHER (a dual filterbank after the Sherman; PolyForm Noncommercial, so not for a
 Twonk that is sold), and what were the core's own
 inserts until 2026-12-14: [filter](cells/filter.md), the FILTER (the LADDER, JUCE's ladder filter with a
@@ -580,6 +581,7 @@ and calls:
 | `ui.get(var)`, `ui.set(var, v)`, `ui.page(name or n)` | the panel's vars, its page |
 | `core.get(id)`, `core.set(id, v)` | any parameter of the core read; only the slot's own (`<slot>.*`: its cell values) set |
 | `core.tempo()`, `core.slot()`, `core.log(text)` | the BPM, "track.2.fx1", a line in the journal |
+| `core.play(note, velocity)` | a drum machine's cell plays that note at once (a pad tapped); on any other cell nothing |
 | `core.beat()`, `core.running()` | the transport's beat (quarter notes) and whether it plays, for animating in time |
 | `draw.rect(x, y, w, h, o)`, `draw.line(x1, y1, x2, y2, o)`, `draw.circle(x, y, r, o)` | shapes; `o` = {colour, fill, thick, round, glow}. `glow` (not a circle's): soft light round it, that many pixels out |
 | `draw.path({x1, y1, x2, y2, ...}, o)` | a line through all the points, one thing of the list; `o` = {colour, thick, glow, base, shade}: with `base`, a height, what lies between it and the line is filled with `shade` |

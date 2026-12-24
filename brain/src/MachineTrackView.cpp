@@ -22,6 +22,26 @@ TrackPalette tr707Palette()
     p.offAlt = IM_COL32(168, 170, 166, 255);
     return p;
 }
+/// @brief The HR-16:B's: its red on black, the pads pale.
+TrackPalette hr16bPalette()
+{
+    TrackPalette p;
+    p.on = p.header = p.accent = IM_COL32(204, 34, 62, 255);
+    p.backdrop = IM_COL32(214, 214, 224, 255);
+    p.off = IM_COL32(182, 183, 198, 255);
+    p.offAlt = IM_COL32(152, 154, 174, 255);
+    return p;
+}
+/// @brief The R-100's: the green of its lamps on its steel.
+TrackPalette r100Palette()
+{
+    TrackPalette p;
+    p.on = p.header = p.accent = IM_COL32(20, 140, 116, 255);
+    p.backdrop = IM_COL32(212, 219, 222, 255);
+    p.off = IM_COL32(180, 190, 196, 255);
+    p.offAlt = IM_COL32(150, 162, 170, 255);
+    return p;
+}
 
 }  // namespace
 
@@ -34,10 +54,10 @@ SequencerView::TrackNames MachineTrackView::trackNames(int index) const
     return sound ? TrackNames{sound->name, drm::list[drm::machineOfTrack(slot)].name} : TrackNames{"-", ""};
 }
 
-const TrackPalette& MachineTrackView::trackPalette(int /*index*/) const
+const TrackPalette& MachineTrackView::trackPalette(int index) const
 {
-    static const TrackPalette tr707 = tr707Palette();
-    return tr707;
+    static const TrackPalette palettes[drm::machines] = {tr707Palette(), hr16bPalette(), r100Palette()};
+    return palettes[std::clamp(drm::machineOfTrack(Sequencer::slotOf(index)), 0, drm::machines - 1)];
 }
 
 void MachineTrackView::drawProperties(int index, ImVec2 pos, ImVec2 size)
@@ -69,7 +89,7 @@ void MachineTrackView::drawProperties(int index, ImVec2 pos, ImVec2 size)
     y += rowH + gap;
     ImGui::SetCursorScreenPos(ImVec2(in.x, y));
     if (widgets::button("hit", "HIT", ImVec2(Theme::px(120.0f), rowH)) && audition) audition(index);
-    const std::string where = std::string("COMES OUT OF ") + machine.outs[drm::soundOf(slot)->out].name;
+    const std::string where = machine.routed ? std::string("ITS OUTPUT IS SET ON THE PANEL") : std::string("COMES OUT OF ") + machine.outs[drm::soundOf(slot)->out].name;
     widgets::textLeft(ImVec2(in.x + Theme::px(136.0f), y), ImVec2(in.z, y + rowH), where.c_str(), Theme::px(12.0f), Theme::ink(Theme::labelAlpha));
     y += rowH + gap;
 

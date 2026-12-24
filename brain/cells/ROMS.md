@@ -14,6 +14,9 @@ to do.
 | | `brain/cells/tr707/rom/tr707_ic35.bin` | 32768 | `5cc866f345906d817147ae2a61bc36d7be926511` | Roland TR-707, voices |
 | | `brain/cells/tr707/rom/tr707_ic19.bin` | 32768 | `965e23ad71e1f95d56307fa67272725dff46ba67` | Roland TR-707, crash cymbal |
 | | `brain/cells/tr707/rom/tr707_ic22.bin` | 32768 | `6c7c0f002ed66e4ccf182a4538d9bb239623ac43` | Roland TR-707, ride cymbal |
+| [hr16b](hr16b/rom/README.md) | `brain/cells/hr16b/rom/hr16b_u16.bin` | 524288 | `2f57fdd02f9b2146a551370a74cab1fa800145ab` | Alesis HR-16:B, samples |
+| | `brain/cells/hr16b/rom/hr16b_u15.bin` | 524288 | `46b32a3ab2fbad67fb4566f607f578a2e9defd63` | Alesis HR-16:B, samples |
+| [r100](r100/rom/README.md) | `brain/cells/r100/rom/r100_u24.bin` | 524288 | `5894b4cb03e17a5aa8c2b0c9b1b3d9285009a1c3` | Kawai R-100, samples |
 
 The jd990 also has wave ROMs, without which it builds but is silent: `jd990_wa.bin`, `jd990_wb.bin` and
 `jd990_wc.bin`, or in their place the JD-800's three. Their sizes and sums are in its

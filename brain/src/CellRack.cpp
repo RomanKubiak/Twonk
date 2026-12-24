@@ -590,6 +590,7 @@ double CellRack::Host::beat() { return rack->beat; }
 bool CellRack::Host::running() { return rack->running; }
 
 std::string CellRack::Host::slot() { return cell->prefix; }
+void CellRack::Host::play(int note, int velocity) { rack->machineNote(drm::find(cell->prefix), note, velocity, 0); }   // no machine: nothing
 
 std::vector<CellRack::Status> CellRack::status() const
 {

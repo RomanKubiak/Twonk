@@ -63,6 +63,7 @@ public:
         virtual double beat() = 0;                                ///< The transport's beat (quarter notes).
         virtual bool running() = 0;                               ///< Whether it plays.
         virtual std::string slot() = 0;                           ///< "track.2.fx1".
+        virtual void play(int /*note*/, int /*velocity*/) {}      ///< A note to the cell at once, where it takes them (a drum machine).
     };
 
     /// @brief A colour: an RGBA value, or one of the theme's.

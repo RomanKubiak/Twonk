@@ -208,6 +208,7 @@ private:
         double beat() override;
         bool running() override;
         std::string slot() override;
+        void play(int note, int velocity) override;
         Parameter* param(int index);   ///< The core's parameter for the cell's parameter @p index.
     };
     struct Cell {

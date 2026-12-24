@@ -65,6 +65,8 @@ struct FakeHost final : CellUi::Host {
     double beat() override { return 2.5; }
     bool running() override { return true; }
     std::string slot() override { return "track.1.fx1"; }
+    std::vector<int> played;
+    void play(int note, int velocity) override { played = {note, velocity}; }
 };
 
 /// @brief STARDUST's parameters and meters as stardust_lpd says them (the ids its panel names).
@@ -264,6 +266,8 @@ int main(int, char** argv)
                 taps = taps + 1
                 param.set("gain", 0.25)
                 core.set("track.1.fx1.send", 0.5)
+                core.play(38, 90)
+                core.play(400)   -- no such note: nothing
               end
               draw.text(tostring(taps), 0, 0)
             end
@@ -277,11 +281,12 @@ int main(int, char** argv)
         auto cmds = ui.draw("", 200, 100, p);
         CHECK(cmds.size() == 4 && cmds[0].colour.theme == CellUi::Colour::literal && cmds[0].colour.rgba == 0x102030FF);
         CHECK(cmds[1].kind == CellUi::Command::Kind::widget && cmds[1].widget == cell::slider && cmds[1].text == "LEVEL");
-        CHECK(host.sets == 0 && cmds[3].text == "0");
+        CHECK(host.sets == 0 && cmds[3].text == "0" && host.played.empty());
         p.inside = p.down = p.pressed = true;
         p.x = 120, p.y = 20;   // on PUSH
         cmds = ui.draw("", 200, 100, p);
         CHECK(host.sets == 1 && host.values[0] == 0.25f && host.core["track.1.fx1.send"] == 0.5f && cmds[3].text == "1");
+        CHECK((host.played == std::vector<int>{38, 90}));
         // another slot's value is out of reach: the hook fails, and is not called again
         ui.tap("x");
         CHECK(ui.error().find("not this slot's") != std::string::npos);

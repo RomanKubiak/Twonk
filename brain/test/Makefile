@@ -35,6 +35,18 @@ TESTS += test_tr707
 else
 $(warning test_tr707 is left out: it needs the four sample ROMs in brain/cells/tr707/rom, see brain/cells/ROMS.md)
 endif
+HR_ROMS = $(wildcard ../cells/hr16b/rom/hr16b_u16.bin ../cells/hr16b/rom/hr16b_u15.bin)
+ifeq ($(words $(HR_ROMS)),2)
+TESTS += test_hr16b
+else
+$(warning test_hr16b is left out: it needs the two sample ROMs in brain/cells/hr16b/rom, see brain/cells/ROMS.md)
+endif
+KR_ROMS = $(wildcard ../cells/r100/rom/r100_u24.bin)
+ifneq ($(KR_ROMS),)
+TESTS += test_r100
+else
+$(warning test_r100 is left out: it needs brain/cells/r100/rom/r100_u24.bin, see brain/cells/ROMS.md)
+endif
 
 # As many at once as there are cores and free gigabytes: a compiler with the sanitizers takes up to one.
 ifndef JOBS
@@ -359,6 +371,19 @@ tr707_test: $(T7_DEPS) $(T7)/panel.lua ../cells/runtime/neon.lua
 	$(PROGRAM) $(CXXFLAGS) -w -I../include $(T7_FLAGS) -o $@ $(T7)/main.cpp $(T7_SRC) ../cells/runtime/Cell.cpp rom_t7.o sections_t7.o -lpthread
 test_tr707: test_tr707.cpp ../src/CellHost.cpp ../include/CellHost.hpp tr707_test
 	$(PROGRAM) $(CXXFLAGS) -w $(INC) $(T7_FLAGS) -o $@ test_tr707.cpp $(T7_SRC) ../src/CellHost.cpp ../cells/runtime/Cell.cpp rom_t7.o sections_t7.o -lpthread
+# lemus's HR-16:B and R-100, likewise
+HR_SRC = $(wildcard ../cells/hr16b/upstream/hr16/core/*.cpp)
+KR_SRC = $(wildcard ../cells/r100/upstream/r100/core/*.cpp)
+BOARD_FLAGS = -std=c++20 -O2 -I../cells/runtime
+BOARD_DEPS = ../cells/runtime/BoardPlayer.hpp ../cells/runtime/neon.lua $(CELL_DEPS)
+hr16b_test: $(wildcard ../cells/hr16b/*.*) $(HR_SRC) $(HR_ROMS) $(BOARD_DEPS)
+r100_test: $(wildcard ../cells/r100/*.*) $(KR_SRC) $(KR_ROMS) $(BOARD_DEPS)
+hr16b_test r100_test: %_test:
+	$(CC) -c -o rom_$*.o -Wa,-I$(abspath ../cells/$*/rom) ../cells/$*/Rom.S
+	$(CC) -c -o sections_$*.o -DCELL_UI_LUA='"$(abspath ../cells/$*/panel.lua)"' -DCELL_UI_LUA_LIB='"$(abspath ../cells/runtime/neon.lua)"' ../cells/runtime/Sections.S
+	$(PROGRAM) $(CXXFLAGS) -w -I../include $(BOARD_FLAGS) -I../cells/$* -I../cells/$*/upstream -o $@ ../cells/$*/main.cpp $(wildcard ../cells/$*/upstream/*/core/*.cpp) ../cells/runtime/Cell.cpp rom_$*.o sections_$*.o -lpthread
+test_hr16b test_r100: test_%: test_%.cpp BoardRig.hpp ../include/DrumMachines.hpp ../src/CellHost.cpp ../include/CellHost.hpp %_test
+	$(PROGRAM) $(CXXFLAGS) -w $(INC) $(BOARD_FLAGS) -I../cells/$* -I../cells/$*/upstream -o $@ $< $(wildcard ../cells/$*/upstream/*/core/*.cpp) ../src/CellHost.cpp ../cells/runtime/Cell.cpp rom_$*.o sections_$*.o -lpthread
 # gearmulator's JD-990, likewise; its effects chips interpreted, and the waves of whichever ROMs are here
 JD = ../cells/jd990
 JD_SRC = $(shell find $(JD)/upstream -name '*.cpp' -not -path '*/asmjit/*' -not -name 'jit_x64_*')
@@ -521,6 +546,7 @@ clean:
 	rm -f stardust_rack_test sections_rack_*.o
 	rm -f test_jd990 jd990_test jd990.a sections_jd.o rom_jd.o
 	rm -f test_tr707 tr707_test sections_t7.o rom_t7.o
+	rm -f test_hr16b hr16b_test sections_hr16b.o rom_hr16b.o test_r100 r100_test sections_r100.o rom_r100.o
 	rm -f test_quadraverb quadraverb_test sections_qv.o rom_qv.o
 	rm -f test_lemus comp3630_test bbe362_test sections_a3.o sections_be.o
 	rm -f test_synth_cell test_drop drop_test test_grains grains_test test_tresonator tresonator_test sections_tr.o test_glitch glitch_test sections_gl.o test_openrig openrig_test sections_or.o test_sher sher_test sections_sh.o sher_dsp.o test_tuner tuner_test sections_tu.o

@@ -14,7 +14,7 @@
 /// also those still to come, so that adding one moves nothing.
 namespace drm {
 
-enum Id : int { tr707, machines };
+enum Id : int { tr707, hr16b, r100, machines };
 
 constexpr int most = 4;         ///< Machines there is room for: the TR-707, the HR-16:B, the R-100, the RY30.
 constexpr int tracksEach = 24;  ///< Sequencer tracks of each.
@@ -22,7 +22,8 @@ constexpr int trackCount = most * tracksEach;
 constexpr int firstOut[most + 1] = {0, 10, 12, 21, 24};   ///< Each one's first mixer strip among the machines', and the end.
 constexpr int outCount = firstOut[most];
 
-/// @brief One of its sounds: the note its cell plays it at, and which output it comes from.
+/// @brief One of its sounds: the note its cell plays it at, and which output it comes from (where its panel
+///        sets that, as the unit comes).
 struct Sound {
     const char* name;
     int note;
@@ -42,6 +43,7 @@ struct Machine {
     const Sound* sounds;
     int soundCount;
     const Out* outs;
+    bool routed;        ///< Its panel sets which output a sound goes to, as the unit did.
 };
 
 inline constexpr Sound tr707Sounds[] = {
@@ -51,8 +53,23 @@ inline constexpr Out tr707Outs[] = {{"bass", "BASS", 0, -1}, {"snare", "SNARE", 
                                     {"hi", "HI TOM", 4, -1}, {"rim", "RIM/COW", 5, -1}, {"clap", "CLAP", 6, -1}, {"hat", "HI-HAT", 7, -1},
                                     {"crash", "CRASH", 8, -1}, {"ride", "RIDE", 9, -1}};
 
+inline constexpr Sound hr16bSounds[] = {
+    {"KICK", 35, 0}, {"SNARE", 38, 0}, {"CLOSED", 42, 0}, {"MID HAT", 44, 0}, {"OPEN", 46, 0}, {"CLAPS", 39, 0}, {"TOM 1", 48, 0}, {"TOM 2", 45, 0},
+    {"TOM 3", 41, 0}, {"TOM 4", 63, 0}, {"RIDE", 51, 0}, {"CRASH", 49, 0}, {"PERC 1", 65, 0}, {"PERC 2", 62, 0}, {"PERC 3", 67, 0}, {"PERC 4", 68, 0}};
+inline constexpr Out hr16bOuts[] = {{"out1", "OUT 1", 0, 1}, {"out2", "OUT 2", 2, 3}};
+inline constexpr Sound r100Sounds[] = {
+    {"BD 1", 38, 0}, {"SD 1", 40, 1}, {"TOM HI", 45, 2}, {"TOM MID", 48, 3}, {"TOM LO", 52, 4}, {"HH CLOSE", 44, 5}, {"RIDE 1", 54, 6}, {"CRASH 1", 49, 7},
+    {"BD 2", 36, 0}, {"SD 2", 41, 1}, {"COWBELL", 65, 2}, {"CLAPS", 42, 3}, {"SHAKER", 60, 4}, {"HH OPEN", 46, 5}, {"RIDE 2", 56, 6}, {"CRASH 2", 51, 7},
+    {"BD 3", 37, 0}, {"SD 3", 39, 1}, {"AGOGO", 63, 2}, {"CONGA", 55, 3}, {"TAMB", 72, 4}, {"TIMBALE", 68, 5}, {"CLAVES", 84, 6}, {"CHINA", 58, 7}};
+inline constexpr Out r100Outs[] = {
+    {"out1", "OUT 1", 0, -1}, {"out2", "OUT 2", 1, -1}, {"out3", "OUT 3", 2, -1}, {"out4", "OUT 4", 3, -1},
+    {"out5", "OUT 5", 4, -1}, {"out6", "OUT 6", 5, -1}, {"out7", "OUT 7", 6, -1}, {"out8", "OUT 8", 7, -1},
+    {"stereo", "STEREO", 8, 9}};
+
 inline constexpr Machine list[machines] = {
-    {"tr707", "t7", "TR-707", "707", tr707Sounds, static_cast<int>(sizeof tr707Sounds / sizeof tr707Sounds[0]), tr707Outs},
+    {"tr707", "t7", "TR-707", "707", tr707Sounds, static_cast<int>(sizeof tr707Sounds / sizeof tr707Sounds[0]), tr707Outs, false},
+    {"hr16b", "hr", "HR-16:B", "HR16", hr16bSounds, static_cast<int>(sizeof hr16bSounds / sizeof hr16bSounds[0]), hr16bOuts, true},
+    {"r100", "kr", "R-100", "R100", r100Sounds, static_cast<int>(sizeof r100Sounds / sizeof r100Sounds[0]), r100Outs, true},
 };
 
 constexpr int outsOf(int machine) { return firstOut[machine + 1] - firstOut[machine]; }
