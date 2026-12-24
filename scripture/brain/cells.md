@@ -31,6 +31,7 @@ GPL-3.0, like the geonkick drum cell),
 [jd990](cells/jd990.md), the JD-990 (the Roland synthesizer, its own firmware on gearmulator's model of it, and its effects for the slot's sound; GPL-3.0, needs ROMs too),
 [tr707](cells/tr707.md), the TR-707 (a drum machine on a tab of the DRUMS page, ten channels out to ten mixer strips; lemus's model of it, AGPL-3.0, needs ROMs too),
 [hr16b](cells/hr16b.md), the HR-16:B, and [r100](cells/r100.md), the R-100 (the Alesis and the Kawai, likewise),
+[ry30](cells/ry30.md), the RY30 (the Yamaha, likewise; its voices are written down by its own firmware as the cell is built),
 [sher](cells/sher.md), the SHER (a dual filterbank after the Sherman; PolyForm Noncommercial, so not for a
 Twonk that is sold), and what were the core's own
 inserts until 2026-12-14: [filter](cells/filter.md), the FILTER (the LADDER, JUCE's ladder filter with a

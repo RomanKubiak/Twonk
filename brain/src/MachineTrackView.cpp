@@ -42,6 +42,16 @@ TrackPalette r100Palette()
     p.offAlt = IM_COL32(150, 162, 170, 255);
     return p;
 }
+/// @brief The RY30's: the violet of its print on its graphite.
+TrackPalette ry30Palette()
+{
+    TrackPalette p;
+    p.on = p.header = p.accent = IM_COL32(112, 78, 196, 255);
+    p.backdrop = IM_COL32(214, 212, 222, 255);
+    p.off = IM_COL32(184, 181, 196, 255);
+    p.offAlt = IM_COL32(155, 151, 171, 255);
+    return p;
+}
 
 }  // namespace
 
@@ -56,7 +66,7 @@ SequencerView::TrackNames MachineTrackView::trackNames(int index) const
 
 const TrackPalette& MachineTrackView::trackPalette(int index) const
 {
-    static const TrackPalette palettes[drm::machines] = {tr707Palette(), hr16bPalette(), r100Palette()};
+    static const TrackPalette palettes[drm::machines] = {tr707Palette(), hr16bPalette(), r100Palette(), ry30Palette()};
     return palettes[std::clamp(drm::machineOfTrack(Sequencer::slotOf(index)), 0, drm::machines - 1)];
 }
 

@@ -602,6 +602,43 @@ foreach(id hr16b r100)
     endif()
 endforeach()
 
+# RY30: lemus's Yamaha RY30 (AGPL-3.0), its tone generator alone; what the unit's firmware tells it for each voice is
+# written down here, by a program that runs the firmware on the machine that builds (cells/ry30/capture)
+set(RY ${CMAKE_SOURCE_DIR}/cells/ry30)
+set(RY30_OK ON)
+foreach(rom "prog;b7e00547c73b626ba2b775168cacc80ec2b5933b" "xj293a0;896fe53da12590f3f0bbd002f85721bc2c820f8f" "xj294b0;54610aabb4b8ad1ccc826665034e7d98671ea1ee")
+    list(POP_FRONT rom chip sum)
+    twonk_rom(one ry30 cells/ry30/rom/ry30_${chip}.bin ${sum})
+    if(NOT one)
+        set(RY30_OK OFF)
+    endif()
+endforeach()
+find_program(BUILD_CXX NAMES g++ c++ clang++ PATHS /usr/bin NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH DOC "A C++ compiler for the machine that builds")
+if(RY30_OK AND NOT BUILD_CXX)
+    message(WARNING "ry30 is left out: its voices are written down by a program for the machine that builds, and there is no compiler for that")
+    set(RY30_OK OFF)
+endif()
+if(RY30_OK)
+    set(RY_CORE ${RY}/upstream/ry30/core)
+    set(RY_ROMS ${RY}/rom/ry30_prog.bin ${RY}/rom/ry30_xj293a0.bin ${RY}/rom/ry30_xj294b0.bin)
+    set(RY_OUT ${CMAKE_BINARY_DIR}/ry30)
+    file(MAKE_DIRECTORY ${RY_OUT})
+    file(GLOB RY_HEADERS CONFIGURE_DEPENDS ${RY_CORE}/*.h)
+    set(RY_CAPTURE ${RY}/capture/capture.cpp ${RY_CORE}/machine.cpp ${RY_CORE}/board.cpp ${RY_CORE}/tg.cpp ${RY_CORE}/analog.cpp ${RY_CORE}/hd6303y.cpp)
+    add_custom_command(OUTPUT ${RY_OUT}/capture DEPENDS ${RY_CAPTURE} ${RY_HEADERS} ${RY}/Voices.hpp
+                       COMMAND ${BUILD_CXX} -std=c++20 -O2 -w -I${RY}/upstream -o ${RY_OUT}/capture ${RY_CAPTURE} VERBATIM)
+    add_custom_command(OUTPUT ${RY_OUT}/ry30_voices.bin DEPENDS ${RY_OUT}/capture ${RY_ROMS}
+                       COMMAND ${RY_OUT}/capture ${RY_ROMS} ${RY_OUT}/ry30_voices.bin VERBATIM)
+    add_custom_target(ry30_voices DEPENDS ${RY_OUT}/ry30_voices.bin)
+    set(RY_SOURCES cells/ry30/main.cpp ${RY_CORE}/tg.cpp ${RY_CORE}/analog.cpp)
+    twonk_cell(ry30 SOURCES ${RY_SOURCES} cells/ry30/Rom.S LUA cells/ry30/panel.lua LUA_LIB cells/runtime/neon.lua)
+    add_dependencies(ry30 ry30_voices)
+    set_target_properties(ry30 PROPERTIES CXX_STANDARD 20)
+    target_include_directories(ry30 PRIVATE ${RY}/upstream)
+    set_source_files_properties(cells/ry30/Rom.S PROPERTIES COMPILE_OPTIONS "-Wa,-I${RY}/rom;-Wa,-I${RY_OUT}" OBJECT_DEPENDS "${RY_ROMS};${RY_OUT}/ry30_voices.bin")
+    set_source_files_properties(${RY_SOURCES} PROPERTIES COMPILE_OPTIONS "-O3")
+endif()
+
 # JD990: gearmulator's Roland JD-990 (GPL-3.0) running the instrument's own firmware, which is not in the
 # repository either: left out without it, as QUADRAVERB is. Its waves are in more ROMs: the JD-990's own three
 # (known by their MD5, as upstream knows them), or the JD-800's three, which have the first 108 of the 195

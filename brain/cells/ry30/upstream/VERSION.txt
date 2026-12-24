@@ -1,0 +1,5 @@
+lemus, https://github.com/lemus-dev/lemus
+commit e4bb29fd52
+machines/ry30/core as it came, but for tg.*: Tg::insert, which each channel's voice goes through when it is set.
+AGPL-3.0 (LICENSE); hd6303y.* BSD-3-Clause (MAME). The cell has tg, analog and resampler.h in it; the rest is only for
+the capture at build time (../capture).

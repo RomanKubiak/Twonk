@@ -47,6 +47,12 @@ TESTS += test_r100
 else
 $(warning test_r100 is left out: it needs brain/cells/r100/rom/r100_u24.bin, see brain/cells/ROMS.md)
 endif
+RY_ROMS = $(patsubst %,../cells/ry30/rom/ry30_%.bin,prog xj293a0 xj294b0)
+ifeq ($(words $(wildcard $(RY_ROMS))),3)
+TESTS += test_ry30
+else
+$(warning test_ry30 is left out: it needs the three ROMs in brain/cells/ry30/rom, see brain/cells/ROMS.md)
+endif
 
 # As many at once as there are cores and free gigabytes: a compiler with the sanitizers takes up to one.
 ifndef JOBS
@@ -384,6 +390,23 @@ hr16b_test r100_test: %_test:
 	$(PROGRAM) $(CXXFLAGS) -w -I../include $(BOARD_FLAGS) -I../cells/$* -I../cells/$*/upstream -o $@ ../cells/$*/main.cpp $(wildcard ../cells/$*/upstream/*/core/*.cpp) ../cells/runtime/Cell.cpp rom_$*.o sections_$*.o -lpthread
 test_hr16b test_r100: test_%: test_%.cpp BoardRig.hpp ../include/DrumMachines.hpp ../src/CellHost.cpp ../include/CellHost.hpp %_test
 	$(PROGRAM) $(CXXFLAGS) -w $(INC) $(BOARD_FLAGS) -I../cells/$* -I../cells/$*/upstream -o $@ $< $(wildcard ../cells/$*/upstream/*/core/*.cpp) ../src/CellHost.cpp ../cells/runtime/Cell.cpp rom_$*.o sections_$*.o -lpthread
+# lemus's RY30: its voices written down first by its own firmware, which the test runs beside the cell
+RY = ../cells/ry30
+RY_CORE = $(RY)/upstream/ry30/core
+RY_UNIT = $(patsubst %,$(RY_CORE)/%.cpp,machine board tg analog hd6303y)
+RY_FLAGS = -std=c++20 -O2 -I../cells/runtime -I$(RY) -I$(RY)/upstream
+RY_DEPS = $(wildcard $(RY)/*.*) $(wildcard $(RY_CORE)/*) $(BOARD_DEPS)
+ry30_capture: $(RY)/capture/capture.cpp $(RY)/Voices.hpp $(wildcard $(RY_CORE)/*)
+	$(PROGRAM) -std=c++20 -O2 -w -I$(RY)/upstream -o $@ $(RY)/capture/capture.cpp $(RY_UNIT)
+ry30_voices.bin: ry30_capture $(RY_ROMS)
+	./ry30_capture $(RY_ROMS) $@
+rom_ry30.o: ry30_voices.bin $(RY)/Rom.S
+	$(CC) -c -o $@ -Wa,-I$(abspath $(RY)/rom) -Wa,-I$(CURDIR) $(RY)/Rom.S
+ry30_test: $(RY_DEPS) rom_ry30.o
+	$(CC) -c -o sections_ry30.o -DCELL_UI_LUA='"$(abspath $(RY)/panel.lua)"' -DCELL_UI_LUA_LIB='"$(abspath ../cells/runtime/neon.lua)"' ../cells/runtime/Sections.S
+	$(PROGRAM) $(CXXFLAGS) -w -I../include $(RY_FLAGS) -o $@ $(RY)/main.cpp $(RY_CORE)/tg.cpp $(RY_CORE)/analog.cpp ../cells/runtime/Cell.cpp rom_ry30.o sections_ry30.o -lpthread
+test_ry30: test_ry30.cpp BoardRig.hpp ../include/DrumMachines.hpp ../src/CellHost.cpp ../include/CellHost.hpp ry30_test
+	$(PROGRAM) $(CXXFLAGS) -w $(INC) $(RY_FLAGS) -o $@ test_ry30.cpp $(RY_UNIT) ../src/CellHost.cpp ../cells/runtime/Cell.cpp rom_ry30.o sections_ry30.o -lpthread
 # gearmulator's JD-990, likewise; its effects chips interpreted, and the waves of whichever ROMs are here
 JD = ../cells/jd990
 JD_SRC = $(shell find $(JD)/upstream -name '*.cpp' -not -path '*/asmjit/*' -not -name 'jit_x64_*')
@@ -547,6 +570,7 @@ clean:
 	rm -f test_jd990 jd990_test jd990.a sections_jd.o rom_jd.o
 	rm -f test_tr707 tr707_test sections_t7.o rom_t7.o
 	rm -f test_hr16b hr16b_test sections_hr16b.o rom_hr16b.o test_r100 r100_test sections_r100.o rom_r100.o
+	rm -f test_ry30 ry30_test sections_ry30.o rom_ry30.o ry30_capture ry30_voices.bin
 	rm -f test_quadraverb quadraverb_test sections_qv.o rom_qv.o
 	rm -f test_lemus comp3630_test bbe362_test sections_a3.o sections_be.o
 	rm -f test_synth_cell test_drop drop_test test_grains grains_test test_tresonator tresonator_test sections_tr.o test_glitch glitch_test sections_gl.o test_openrig openrig_test sections_or.o test_sher sher_test sections_sh.o sher_dsp.o test_tuner tuner_test sections_tu.o

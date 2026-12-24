@@ -105,7 +105,7 @@ int main()
             }
         ck("...every machine's", each && ChannelMixer::trackName(ChannelMixer::machineTrack(drm::r100, 8)) == "R100 STEREO");
         ck("...after every other", bass == ChannelMixer::trackCount - ChannelMixer::machineTracks && ChannelMixer::machineOf(bass - 1) < 0 &&
-                                       ChannelMixer::synthOf(bass).kind < 0 && ChannelMixer::machineOf(ChannelMixer::trackCount - 1) < 0);
+                                       ChannelMixer::synthOf(bass).kind < 0 && ChannelMixer::machineOf(ChannelMixer::trackCount - 1) == drm::ry30);
     }
     ck("...their names \"MXR 3-4\"", ChannelMixer::inputStripName(18, true) == "MXR 3-4");
     {

@@ -145,9 +145,10 @@ void everySound(int which, void (*describe)(cell::Descriptor&))
             CHECK(rig.finite());
             return rig.channel(c);
         };
-        const auto up = shaped({12.0f, 0, 0, 0}), down = shaped({-12.0f, 0, 0, 0}), tight = shaped({0, -0.7f, 0, 0}), dull = shaped({0, 0, -0.6f, 0.3f}), thin = shaped({0, 0, 0.9f, 0});
+        const auto up = shaped({12.0f, 0, 0, 0}), down = shaped({-12.0f, 0, 0, 0}), tight = shaped({0, -0.7f, 0, 0}), dull = shaped({0, 0, -0.6f, 0}), thin = shaped({0, 0, 0.9f, 0});
         const double own = length95(plain) - 1000.0;
-        std::printf("    an octave up %5.0f ms, down %5.0f, tight %5.0f\n", length95(up) / 48.0, length95(down) / 48.0, length95(tight) / 48.0);
+        std::printf("    an octave up %5.0f ms, down %5.0f, tight %5.0f; brightness %.3f, down %.3f, dull %.3f, thin %.3f\n", length95(up) / 48.0, length95(down) / 48.0, length95(tight) / 48.0,
+                    bright(plain), bright(down), bright(dull), bright(thin));
         CHECK(length95(up) < own * 0.75 && length95(down) > own * 1.3);
         CHECK(bright(down) < bright(plain) && bright(dull) < bright(plain) && bright(thin) > bright(plain));
         CHECK(length95(tight) < own);

@@ -17,6 +17,9 @@ to do.
 | [hr16b](hr16b/rom/README.md) | `brain/cells/hr16b/rom/hr16b_u16.bin` | 524288 | `2f57fdd02f9b2146a551370a74cab1fa800145ab` | Alesis HR-16:B, samples |
 | | `brain/cells/hr16b/rom/hr16b_u15.bin` | 524288 | `46b32a3ab2fbad67fb4566f607f578a2e9defd63` | Alesis HR-16:B, samples |
 | [r100](r100/rom/README.md) | `brain/cells/r100/rom/r100_u24.bin` | 524288 | `5894b4cb03e17a5aa8c2b0c9b1b3d9285009a1c3` | Kawai R-100, samples |
+| [ry30](ry30/rom/README.md) | `brain/cells/ry30/rom/ry30_prog.bin` | 131072 | `b7e00547c73b626ba2b775168cacc80ec2b5933b` | Yamaha RY30, program v1.10 (run at build time only) |
+| | `brain/cells/ry30/rom/ry30_xj293a0.bin` | 1048576 | `896fe53da12590f3f0bbd002f85721bc2c820f8f` | Yamaha RY30, waves |
+| | `brain/cells/ry30/rom/ry30_xj294b0.bin` | 1048576 | `54610aabb4b8ad1ccc826665034e7d98671ea1ee` | Yamaha RY30, waves |
 
 The jd990 also has wave ROMs, without which it builds but is silent: `jd990_wa.bin`, `jd990_wb.bin` and
 `jd990_wc.bin`, or in their place the JD-800's three. Their sizes and sums are in its

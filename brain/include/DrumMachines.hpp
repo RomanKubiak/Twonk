@@ -14,7 +14,7 @@
 /// also those still to come, so that adding one moves nothing.
 namespace drm {
 
-enum Id : int { tr707, hr16b, r100, machines };
+enum Id : int { tr707, hr16b, r100, ry30, machines };
 
 constexpr int most = 4;         ///< Machines there is room for: the TR-707, the HR-16:B, the R-100, the RY30.
 constexpr int tracksEach = 24;  ///< Sequencer tracks of each.
@@ -65,11 +65,17 @@ inline constexpr Out r100Outs[] = {
     {"out1", "OUT 1", 0, -1}, {"out2", "OUT 2", 1, -1}, {"out3", "OUT 3", 2, -1}, {"out4", "OUT 4", 3, -1},
     {"out5", "OUT 5", 4, -1}, {"out6", "OUT 6", 5, -1}, {"out7", "OUT 7", 6, -1}, {"out8", "OUT 8", 7, -1},
     {"stereo", "STEREO", 8, 9}};
+inline constexpr Sound ry30Sounds[] = {   // two banks of the unit's pads, A to L: any voice can be on any
+    {"TOM 1", 47, 0}, {"TOM 2", 45, 0}, {"TOM 3", 43, 0}, {"OPEN", 46, 0}, {"RIDE CUP", 53, 0}, {"SIDE", 37, 0}, {"KICK", 36, 0}, {"SNARE", 38, 0},
+    {"TOM 4", 41, 0}, {"CLOSED", 42, 0}, {"CRASH", 49, 0}, {"SHAKER", 82, 0}, {"HEEL", 71, 0}, {"SLAP", 72, 0}, {"CLAVE", 75, 0}, {"BNG HI", 60, 0},
+    {"BNG LO", 61, 0}, {"AGO LO", 68, 0}, {"MUTE", 62, 0}, {"CGA HI", 63, 0}, {"CGA LO", 64, 0}, {"TMB LO", 66, 0}, {"TMB HI", 65, 0}, {"AGO HI", 67, 0}};
+inline constexpr Out ry30Outs[] = {{"stereo", "STEREO", 0, 1}, {"indiv1", "INDIV 1", 2, -1}, {"indiv2", "INDIV 2", 3, -1}};
 
 inline constexpr Machine list[machines] = {
     {"tr707", "t7", "TR-707", "707", tr707Sounds, static_cast<int>(sizeof tr707Sounds / sizeof tr707Sounds[0]), tr707Outs, false},
     {"hr16b", "hr", "HR-16:B", "HR16", hr16bSounds, static_cast<int>(sizeof hr16bSounds / sizeof hr16bSounds[0]), hr16bOuts, true},
     {"r100", "kr", "R-100", "R100", r100Sounds, static_cast<int>(sizeof r100Sounds / sizeof r100Sounds[0]), r100Outs, true},
+    {"ry30", "ry", "RY30", "RY30", ry30Sounds, static_cast<int>(sizeof ry30Sounds / sizeof ry30Sounds[0]), ry30Outs, true},
 };
 
 constexpr int outsOf(int machine) { return firstOut[machine + 1] - firstOut[machine]; }
