@@ -8,10 +8,11 @@ What it does:
   - maps iTime, iResolution, iDate, iMouse and iFrame onto them;
   - texture() -> texture2D(), and a round() where the shader uses it (ES 1.00 has none);
   - wraps mainImage() in a main() writing gl_FragColor;
+  - a texture(iChannelN, ...) becomes a soft noise (the C2 has no pictures);
   - adds three knobs for the 3B's VIDEO tab: SPEED (time), BRIGHT and BEAT (a flash on any hit);
     their defaults leave the shader looking as it did.
 Then it compiles the result with glslangValidator and prints what still needs a hand: integer
-'%', loops whose bounds are not constant (ES 1.00 wants them constant), iChannel textures, ...
+'%', loops whose bounds are not constant (ES 1.00 wants them constant), ...
 A file that already has a main() is left alone.
 """
 import re
@@ -19,8 +20,8 @@ import shutil
 import subprocess
 import sys
 
-HEADER = """// Converted from Shadertoy for c2app (GLSL ES 1.00) by eyes/shaders/tools/shadertoy2c2.py.
-#ifdef GL_FRAGMENT_PRECISION_HIGH
+TITLE = "// Converted from Shadertoy for c2app (GLSL ES 1.00) by eyes/shaders/tools/shadertoy2c2.py.\n"
+HEADER = """#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
 precision mediump float;
@@ -49,6 +50,19 @@ vec3 round(vec3 x) { return floor(x + 0.5); }
 vec4 round(vec4 x) { return floor(x + 0.5); }
 """
 
+DERIVATIVES = "#extension GL_OES_standard_derivatives : enable\n"
+
+# Shadertoy's channels are pictures the C2 does not have: a soft noise, as its noise textures are
+CHANNEL = """
+float channelHash(vec2 p) { p = mod(p, 64.0); return fract(p.x * 0.6180 + p.y * 0.7549 + 0.37 * fract(p.x * p.y * 0.1327)); }
+vec4 channel(vec2 uv)
+{
+    vec2 p = mod(uv, 1.0) * 64.0, i = floor(p), f = p - i;
+    f = f * f * (3.0 - 2.0 * f);
+    return vec4(mix(mix(channelHash(i), channelHash(i + vec2(1.0, 0.0)), f.x), mix(channelHash(i + vec2(0.0, 1.0)), channelHash(i + 1.0), f.x), f.y));
+}
+"""
+
 FOOTER = """
 void main()
 {
@@ -62,9 +76,13 @@ void main()
 def convert(source):
     if re.search(r"\bvoid\s+main\s*\(", source):
         return None  # already a c2app shader
-    body = re.sub(r"\btexture\s*\(", "texture2D(", source)
+    body = re.sub(r"\btexture\s*\(\s*iChannel\d\s*,", "channel(", source)
+    body = re.sub(r"\btexture\s*\(", "texture2D(", body)
+    start = TITLE + (DERIVATIVES if re.search(r"\b(fwidth|dFdx|dFdy)\s*\(", body) else "") + HEADER
     extra = ROUND if re.search(r"\bround\s*\(", body) else ""
-    return HEADER + extra + "\n" + body.rstrip() + "\n" + FOOTER
+    if "channel(" in body:
+        extra += CHANNEL
+    return start + extra + "\n" + body.rstrip() + "\n" + FOOTER
 
 
 def check(path):
