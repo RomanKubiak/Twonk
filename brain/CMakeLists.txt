@@ -702,7 +702,7 @@ endif()
 
 # VALVE: a synthesizer of vacuum tubes, its tubes and other parts read from files (cells/valve/tubes, copied beside the
 # cells when it first runs); their equations are the METASONIX cell's
-twonk_cell(valve SOURCES cells/valve/main.cpp cells/valve/Tubes.S LUA cells/valve/panel.lua LUA_LIB cells/runtime/neon.lua)
+twonk_cell(valve SOURCES cells/valve/main.cpp cells/valve/Tubes.S LUA cells/valve/panel.lua LUA_LIB cells/runtime/neon.lua LUA_DATA cells/valve/presets.lua)
 set_target_properties(valve PROPERTIES CXX_STANDARD 20)
 target_include_directories(valve PRIVATE ${CMAKE_SOURCE_DIR}/cells/valve ${CMAKE_SOURCE_DIR}/cells/metasonix)
 file(GLOB VALVE_TUBES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/cells/valve/tubes/*)

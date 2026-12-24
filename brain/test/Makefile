@@ -469,7 +469,7 @@ VALVE_DEPS = $(wildcard $(VALVE)/*.*) $(MS)/Tubes.hpp ../cells/runtime/Asleep.hp
 tubes_valve.o: $(wildcard $(VALVE)/tubes/*) $(VALVE)/Tubes.S
 	$(CC) -c -o $@ -Wa,-I$(abspath $(VALVE)/tubes) $(VALVE)/Tubes.S
 valve_test: $(VALVE_DEPS) $(CELL_DEPS) tubes_valve.o ../cells/runtime/neon.lua
-	$(CC) -c -o sections_valve.o -DCELL_UI_LUA='"$(abspath $(VALVE)/panel.lua)"' -DCELL_UI_LUA_LIB='"$(abspath ../cells/runtime/neon.lua)"' ../cells/runtime/Sections.S
+	$(CC) -c -o sections_valve.o -DCELL_UI_LUA='"$(abspath $(VALVE)/panel.lua)"' -DCELL_UI_LUA_LIB='"$(abspath ../cells/runtime/neon.lua)"' -DCELL_UI_LUA_DATA='"$(abspath $(VALVE)/presets.lua)"' ../cells/runtime/Sections.S
 	$(PROGRAM) $(CXXFLAGS) $(VALVE_FLAGS) -I../include -o $@ $(VALVE)/main.cpp ../cells/runtime/Cell.cpp sections_valve.o tubes_valve.o -lpthread
 test_valve: test_valve.cpp ../src/CellHost.cpp ../include/CellHost.hpp valve_test
 	$(PROGRAM) $(CXXFLAGS) $(VALVE_FLAGS) $(INC) -o $@ test_valve.cpp ../src/CellHost.cpp ../cells/runtime/Cell.cpp tubes_valve.o -lpthread

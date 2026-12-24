@@ -47,6 +47,34 @@ the ground: in every pair and in every follower of the filter, eight there.
 
 Transistors cannot be changed: here they only set currents.
 
+## Presets
+
+The first page, PRESETS, has 45 of them in nine kinds, each there to show something the synth does:
+
+| Kind | What they show |
+|---|---|
+| BASS | the sub, a folded triangle, narrow pulses at 12 dB, oscillator 2 on the filter, a gliding acid line |
+| LEAD | vibrato and glide, cross modulation, FM that dies away, the resonance as the only oscillator, everything driven |
+| KEYS | short envelopes and the touch: an FM tine, a pluck, a clavinet, an organ, a mallet |
+| PAD | slow LFOs on the filter and the folders, noise, squares, tubes at their oldest |
+| MOTION | ENV 3 speeding an LFO up or running it down, started by the clock or by an LFO, sample and hold |
+| WARP | the folders, FM, cross modulation, FM into a folder |
+| STARVED | 38 V, a supply that sags, cold heaters, an LFO and an oscillator on the supply |
+| RING | the ring modulator of tubes, of diodes, with steel transformers, of a chip, and swept |
+| TUBES | Nutubes, ECC83s and an ECC82 in place of the usual ones, a duet, a drone that plays itself |
+
+A tap sets one: every value it does not name goes to its default, except how the synth is played (channel,
+the note and its trigger, TUNE, BEND), which stays. Below stand its name, what it shows, how to play it,
+and up to three values it is there for, to be turned on the spot. Turned values are counted, and PUT BACK returns them;
+INIT is the synth as it came. After a start the page finds the preset by the values: the nearest, if fewer than five differ.
+
+They are in [presets.lua](../../../brain/cells/valve/presets.lua), one a line: `{ name, kind, what it shows, how to play it,
+"id=value ..." }`, with a `!` before the values it is there to show, and go into the program in front of the panel's
+Lua (`LUA_DATA`). They are matched in loudness (the level above 200 Hz, a low, middle or high key by kind), none
+peaking much over full scale at velocity 100. `test_valve` plays each one, and fails at an id or a value the synth
+does not have, or a preset too loud or too quiet. The presets of tubes use the parts AS DRAWN: MATCHED fits
+the parts to the tube and so takes away most of what the tube changes.
+
 ## The power: starved, overfed, sagging
 
 The page POWER turns the supply of the plates while it plays. The parts stay as they are for 150 V, so the tubes really

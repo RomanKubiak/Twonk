@@ -1,4 +1,4 @@
--- The VALVE's panel, drawn whole with the neon kit (cells/runtime/neon.lua): the sound's way from the left to the
+-- The VALVE's panel, drawn whole with the neon kit (cells/runtime/neon.lua): the presets, then the sound's way from the left to the
 -- right on one page, what moves it on the second, its supply and heaters on the third, then the sockets with whatever
 -- is plugged into each, on the last how it is played. See scripture/brain/cells/valve.md.
 
@@ -6,7 +6,7 @@ local W, H = 1640, 744
 local BX, BY, BW, BH = 14, 154, 1612, 452      -- the open page's room
 local open, picking, heat, shot = "sound", 0, 0, 0
 local warm = { orange, red, yellow, pink }
-local hueOf = { orange, cyan, red, violet, yellow, pink }   -- the pages'
+local hueOf = { green, orange, cyan, red, violet, yellow, pink }   -- the pages'
 local ember = 1   -- how hot the cathodes are
 
 ranges.cutoff = { 16, 20000, "log" }
@@ -281,7 +281,98 @@ function pages.play()
   keyboard(BX + 4, BY + 258, BW - 8, BH - 262)
 end
 
-local tabs = { { "sound", "SOUND" }, { "warp", "WARP" }, { "motion", "MOTION" }, { "power", "POWER" }, { "tubes", "TUBES" }, { "play", "PLAY" } }
+-- ---- the presets (presets.lua, in front of this)
+
+local chosen, looked = nil, false   -- which one it was last set to
+local kindsOf, kindHues = { "BASS", "LEAD", "KEYS", "PAD", "MOTION", "WARP", "STARVED", "RING", "TUBES" }, { orange, pink, yellow, violet, red, cyan, blue, green, "#8c94c8" }
+local kept = { channel = true, note = true, velocity = true, hit = true, tune = true, bend = true }   -- how it is played: no preset's business
+for _, p in ipairs(presets) do
+  p.values, p.shows = {}, {}
+  for show, id, v in p[5]:gmatch("(!?)([%w%.]+)=(%S+)") do
+    p.values[id] = tonumber(v)
+    if show == "!" then p.shows[#p.shows + 1] = id end
+  end
+end
+local function load(p)   -- nil: every value its default
+  for _, id in ipairs(param.list()) do
+    if not kept[id] then
+      local v = p and p.values[id] or infoOf(id).default
+      if param.get(id) ~= v then param.set(id, v) end
+    end
+  end
+  chosen = p
+end
+local function apart(p)   -- how many values are not as it has them
+  local n = 0
+  for _, id in ipairs(param.list()) do
+    local v = p and p.values[id] or infoOf(id).default
+    if not kept[id] and abs(param.get(id) - v) > 1e-4 + 1e-3 * abs(v) then n = n + 1 end
+  end
+  return n
+end
+local function recognise()   -- after a start: the one it is nearest to, if near at all
+  local least = apart(nil)
+  for _, p in ipairs(presets) do
+    local n = apart(p)
+    if n < least and n < 5 then least, chosen = n, p end
+  end
+end
+local function step(by)
+  local at = by > 0 and 0 or 1
+  for i, p in ipairs(presets) do if p == chosen then at = i end end
+  load(presets[(at - 1 + by) % #presets + 1])
+end
+
+function pages.presets()
+  if not looked then looked = true if not chosen then recognise() end end
+  local cw = BW / #kindsOf
+  for k, kind in ipairs(kindsOf) do
+    local x, c, n = BX + (k - 1) * cw, kindHues[k], 0
+    rect(x, BY, cw - 6, 26, { colour = tint(c, 0.22), fill = true })
+    write(kind, x + 4, BY + 14, cw - 14, 2.5, c, 0, 4)
+    for _, p in ipairs(presets) do
+      if p[2] == kind then
+        local y = BY + 30 + n * 50
+        if tap(x, y, cw - 6, 46) then load(p) end
+        box(x, y, cw - 6, 46, c, p == chosen)
+        write(p[1], x + 6, y + 23, cw - 18, 2, white, 0, p == chosen and 6 or 0)
+        n = n + 1
+      end
+    end
+  end
+  local y, h = BY + 288, BH - 288
+  local c = green
+  for k, kind in ipairs(kindsOf) do if chosen and chosen[2] == kind then c = kindHues[k] end end
+  box(BX, y, BW, h, c, false)
+  local off = apart(chosen)
+  if button("<", BX + 10, y + 10, 60, 66, c) then step(-1) end
+  if button(">", BX + 76, y + 10, 60, 66, c) then step(1) end
+  if button("INIT", BX + 10, y + 86, 126, 66, chosen and tint(c, 0.7) or c) then load(nil) end
+  write(chosen and chosen[1] or "INIT", BX + 156, y + 34, 560, 6, white, -1, 6)
+  write(chosen and chosen[3] or "EVERY VALUE AS IT CAME", BX + 156, y + 74, 560, 2.5, c, -1)
+  write(chosen and "PLAY: " .. chosen[4] or "A PRESET LEAVES CHANNEL, TUNE AND BEND ALONE", BX + 156, y + 100, 560, 2, tint(white, 0.8), -1)
+  if off > 0 then
+    write(off .. " CHANGED SINCE", BX + 156, y + 132, 300, 2, yellow, -1)
+    if button("PUT BACK", BX + 500, y + 116, 216, 36, yellow) then load(chosen) end
+  end
+  -- what it is there to show, to be turned here
+  local shows = chosen and chosen.shows or { "cutoff", "reso", "drive" }
+  local w = (BW - 750) / 3
+  for i, id in ipairs(shows) do
+    local x, info = BX + 736 + (i - 1) * w, infoOf(id)
+    write(info.group .. (id:find("^tube") and " " .. info.label or ""), x, y + 24, w - 14, 2, tint(c, 0.8), -1)
+    if id:find("^tube") then
+      local socket = tonumber(id:sub(5))
+      tube(x, y + 46, 9, c, 0.35 + 0.65 * heat, fitted(socket))
+      write(param.text(id), x + 104, y + 70, w - 120, 4, white, -1, 5)
+      write("TAP TO CHANGE", x + 104, y + 104, w - 120, 2, tint(c, 1), -1)
+      if tap(x, y + 36, w - 14, 116) then open, picking, shot = "tubes", socket, 0 end
+    elseif info.kind == "option" then choice(id, x, y + 44, w - 14, 70, c, info.options, 0)
+    else bar(id, x, y + 44, w - 14, 100, c) end
+  end
+end
+
+local tabs = { { "presets", "PRESETS" }, { "sound", "SOUND" }, { "warp", "WARP" }, { "motion", "MOTION" }, { "power", "POWER" }, { "tubes", "TUBES" }, { "play", "PLAY" } }
 local notes = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" }
 function onDraw(w, h, canvas)
   if canvas ~= "" then return end
@@ -291,7 +382,7 @@ function onDraw(w, h, canvas)
   if ember <= 0 then ember = 1 end
   sky(w, h, heat, warm)
   title("VALVE", 18, 40, 330, 10, heat)
-  write("TWO NOTES THROUGH GLASS", 18, 84, 330, 2, tint(dim, 1), -1)
+  write(chosen and chosen[1] or "TWO NOTES THROUGH GLASS", 18, 84, 330, 2, tint(chosen and orange or dim, 1), -1)
   for i, s in ipairs({ 1, 2, 5, 6, 7, 8 }) do   -- what is in it, along the top
     local x = 380 + (i - 1) * 124
     tube(x, 10, 6.4, hues[s], 0.3 + 0.7 * heat, fitted(s))

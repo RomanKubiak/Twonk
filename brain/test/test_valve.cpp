@@ -7,11 +7,15 @@
 
 #include "CellHost.hpp"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <fstream>
 #include <functional>
 #include <limits>
+#include <map>
 #include <mutex>
+#include <sstream>
 #include <thread>
 
 namespace {
@@ -148,6 +152,56 @@ int main()
     { Shelf first(dir); }   // writes them, before the rigs below look at once
 
     std::vector<std::function<void()>> parts;
+    // the presets: each value one it has, within its range, none twice; each heard, and none too loud
+    {
+        std::ifstream file("../cells/valve/presets.lua");
+        cell::Descriptor d{};
+        describe(d);
+        std::vector<std::string> names;
+        for (std::string line; std::getline(file, line);) {
+            if (line.rfind("{ \"", 0) != 0) continue;
+            std::vector<std::string> q;
+            for (std::size_t a = line.find('"'); a != std::string::npos; a = line.find('"', a + 1)) {
+                const std::size_t b = line.find('"', a + 1);
+                q.push_back(line.substr(a + 1, b - a - 1));
+                a = b;
+            }
+            CHECK(q.size() == 5);
+            CHECK(std::find(names.begin(), names.end(), q[0]) == names.end());
+            names.push_back(q[0]);
+            std::map<std::string, float> values;
+            std::istringstream words(q[4]);
+            int shows = 0;
+            for (std::string w; words >> w;) {
+                if (w[0] == '!') ++shows, w.erase(0, 1);
+                const std::size_t e = w.find('=');
+                const std::string id = w.substr(0, e);
+                const float v = std::stof(w.substr(e + 1));
+                bool good = false;
+                for (std::uint32_t i = 0; i < d.paramCount; ++i)
+                    if (id == d.params[i].id) good = v >= d.params[i].min && v <= d.params[i].max && v != d.params[i].def;
+                if (!good || values.count(id)) std::printf("preset %s: %s\n", q[0].c_str(), w.c_str());
+                CHECK(good && !values.count(id));
+                values[id] = v;
+            }
+            CHECK(shows >= 1 && shows <= 3);
+            parts.push_back([name = q[0], kind = q[1], values] {
+                Rig r;
+                for (const auto& [id, v] : values) r.set(id, v);
+                r.soldered();
+                const int n = kind == "BASS" ? 36 : kind == "LEAD" ? 67 : kind == "KEYS" ? 60 : 48;
+                const Sound s = r.play(1.5, {message(0x90, n, 100)});
+                float peak = 0;
+                double loudest = -200;
+                for (float x : s) peak = std::max(peak, std::fabs(x));
+                for (long a = 0; a + 9600 <= static_cast<long>(s.size()); a += 4800) loudest = std::max(loudest, level(Sound(s.begin() + a, s.begin() + a + 9600)));
+                const bool good = finite(s, 2) && peak < 1.3f && loudest > -26 && loudest < -8;
+                if (!good) std::printf("preset %s: %.1f dB, peak %.2f\n", name.c_str(), loudest, peak);
+                CHECK(good);
+            });
+        }
+        CHECK(names.size() == 45);
+    }
     // the files: each as it says, SPICE's own line, and what is wrong named
     parts.push_back([] {
         const Tube a = parse("name X\nkind triode\n+ PARAMS: MU=100 EX=1.4 KG1=1060 KP=600 KVB=300 RGI=2000\n"), b = parse("kind triode\nmu 100\nex 1.4\nkg 530 # half\nkp 600\nkvb 300");
