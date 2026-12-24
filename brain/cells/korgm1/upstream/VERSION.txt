@@ -1,0 +1,5 @@
+lemus, https://github.com/lemus-dev/lemus
+commit e4bb29fd52
+machines/korgm1/core as it came.
+AGPL-3.0 (LICENSE); core/nec, the V30 core, BSD-3-Clause (MAME). preload.* is only for the capture at build time
+(../capture).

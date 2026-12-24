@@ -73,7 +73,7 @@ int main()
     {
         CellCatalog catalog;
         catalog.scan("cells");
-        CHECK(catalog.entries().size() == (std::ifstream("./cells/jd990") ? 19u : 18u));
+        CHECK(catalog.entries().size() == 18u + (std::ifstream("./cells/jd990") ? 1u : 0u) + (std::ifstream("./cells/korgm1") ? 1u : 0u));
         CHECK(catalog.find("spring") && catalog.find("spring")->category == "reverb");
         CHECK(catalog.find("plate") && catalog.find("plate")->category == "reverb" && catalog.find("plate")->params == 6);
         CHECK(catalog.find("filter") && catalog.find("filter")->category == "filter");
@@ -334,7 +334,7 @@ int main()
     // in two halves, its notes from polyMidi and not from the inserts' destination
     if (std::ifstream("./cells/jd990")) {
         const std::vector<std::string> synths = CellRack::polyNames();
-        CHECK(synths.size() == 2 && synths[0] == "OFF" && CellRack::polyType(1) == fx::jd990 && CellRack::polyType(0) == fx::none && CellRack::polyType(9) == fx::none);
+        CHECK(synths.size() == 3 && synths[0] == "OFF" && synths[2] == "M1" && CellRack::isCell(CellRack::polyType(2)) && !fx::isCell(CellRack::polyType(2)) && CellRack::polyType(1) == fx::jd990 && CellRack::polyType(0) == fx::none && CellRack::polyType(9) == fx::none);
         Parameter& synth = params.add("poly.1.synth", "Synth", ParamKind::option, 0, 1, 1, 0, ParamRole::droneMix, 201, synths);
         CellRack rack(params);
         rack.addPoly(0, "poly.1", &synth);

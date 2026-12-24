@@ -53,12 +53,22 @@ const Program* machineProgram(int machine)
     return machine >= 0 && machine < static_cast<int>(list.size()) ? &list[static_cast<std::size_t>(machine)] : nullptr;
 }
 
+/// @brief The synths that are the POLY page's alone, no inserts: types past the drum machines'.
+struct Synth {
+    Program program;
+    const char* name;
+};
+constexpr Synth polySynths[] = {{{CellRack::synthType(0), "korgm1", "m1"}, "M1"}};
+static_assert(drm::machines < CellRack::synthType(0) - machineTypes);
+
 /// @brief The synths the POLY page can have, in its list's order (kept in sessions: add at the end).
-constexpr int polyTypes[] = {fx::none, fx::jd990};
+constexpr int polyTypes[] = {fx::none, fx::jd990, CellRack::synthType(0)};
 constexpr int polyKinds = static_cast<int>(std::size(polyTypes));
 
 const Program* programOf(int type)
 {
+    for (const Synth& s : polySynths)
+        if (s.program.type == type) return &s.program;
     if (type >= machineTypes) return machineProgram(type - machineTypes);
     for (const Program& p : programs)
         if (p.type == type)
@@ -105,7 +115,10 @@ int CellRack::polyType(int synth) { return synth >= 0 && synth < polyKinds ? pol
 std::vector<std::string> CellRack::polyNames()
 {
     std::vector<std::string> names{"OFF"};
-    for (int k = 1; k < polyKinds; ++k) names.push_back(fx::typeInfo(polyTypes[k]).name);
+    for (int k = 1; k < polyKinds; ++k) {
+        const auto s = std::find_if(std::begin(polySynths), std::end(polySynths), [&](const Synth& x) { return x.program.type == polyTypes[k]; });
+        names.push_back(s != std::end(polySynths) ? s->name : fx::typeInfo(polyTypes[k]).name);
+    }
     return names;
 }
 

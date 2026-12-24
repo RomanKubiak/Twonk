@@ -326,7 +326,7 @@ end
 local function button(name, x, y, w, h, c) box(x, y, w, h, c, false) write(name, x, y + h / 2, w, 4, c, 0) return tap(x, y, w, h) end
 
 -- an envelope, drawn and dragged. `steps` in their order: { time = id, level = id }, either may be missing (no
--- time: where it begins; no level: down to nothing); the key is let go after step `hold`. A handle goes sideways
+-- time: where it begins; no level: down to nothing, or to the middle); the key is let go after step `hold`. A handle goes sideways
 -- for its time and up and down for its level; two quick taps give both back to the program. `ghosts`: other
 -- envelopes' steps with their colours, thin behind it; `middle`: its levels go both ways from there; `words`: the
 -- times are written under it
@@ -340,10 +340,10 @@ local function envelope(steps, hold, x, y, w, h, c, o)
     local at, to, line = x + 16, {}, {}
     for i, p in ipairs(list) do
       if p.time then
-        if #line == 0 then line[1], line[2] = at, foot end
+        if #line == 0 then line[1], line[2] = at, o.middle and foot - tall / 2 or foot end
         at = at + 3 + shareOf(p.time) * (each - 3)
       end
-      local up = foot - (p.level and shareOf(p.level) or 0) * tall
+      local up = foot - (p.level and shareOf(p.level) or o.middle and 0.5 or 0) * tall
       to[i] = { at, up }
       line[#line + 1], line[#line + 2] = at, up
       if i == hold then at = at + gap line[#line + 1], line[#line + 2] = at, up end
@@ -399,6 +399,41 @@ local function envelope(steps, hold, x, y, w, h, c, o)
       write(words, max(x + 4, min(x + w - 124, hx - 60)), max(y + 14, hy - 26), 120, 3, white, 0, 6)
     end
     if o.words and p.time then write("T" .. param.text(p.time), x + 16 + (i - (steps[1].time and 1 or 2)) * (w - 32) / n, foot + 20, (w - 32) / n, 2, tint(c, 0.9), 0) end
+  end
+end
+
+-- three octaves of keys a finger plays: of the values `note` and `hit`; the lowest is the C under `note`
+local down1, lowest = nil, 48
+local function keyboard(x, y, w, h)
+  local first = lowest
+  if not down1 then first = floor(pick("note") / 12) * 12 lowest = first end
+  local white1, n, hit = { 0, 2, 4, 5, 7, 9, 11 }, 21, nil
+  local each = w / n
+  for i = 0, n - 1 do
+    local k = first + 12 * (i // 7) + white1[i % 7 + 1]
+    if down and over(x + i * each, y, each, h) then hit = k end
+  end
+  for i = 0, n - 1 do
+    if i % 7 ~= 2 and i % 7 ~= 6 and down and over(x + (i + 0.68) * each, y, each * 0.64, h * 0.6) then hit = first + 12 * (i // 7) + white1[i % 7 + 1] + 1 end
+  end
+  if grab then hit = nil end
+  if hit and hit <= 127 and (pressed or down1) then
+    if down1 ~= hit then   -- another key: the last one up first, for a frame
+      if down1 and param.get("hit") > 0.5 then param.set("hit", 0) else param.set("note", hit) param.set("hit", 1) down1 = hit end
+    end
+  elseif down1 then param.set("hit", 0) down1 = nil end
+  for i = 0, n - 1 do
+    local k = first + 12 * (i // 7) + white1[i % 7 + 1]
+    rect(x + i * each, y, each - 4, h, { colour = tint(down1 == k and pink or white, down1 == k and 0.9 or 0.16), fill = true, glow = down1 == k and 12 or 0 })
+    rect(x + i * each, y, each - 4, h, { colour = tint(pink, 0.7), thick = 2 })
+    if i % 7 == 0 then write("C" .. k // 12 - 1, x + i * each, y + h - 16, each - 4, 2, tint(white, 0.7), 0) end
+  end
+  for i = 0, n - 1 do
+    if i % 7 ~= 2 and i % 7 ~= 6 then
+      local k = first + 12 * (i // 7) + white1[i % 7 + 1] + 1
+      rect(x + (i + 0.68) * each, y, each * 0.62, h * 0.6, { colour = down1 == k and cyan or night, fill = true, glow = down1 == k and 12 or 0 })
+      rect(x + (i + 0.68) * each, y, each * 0.62, h * 0.6, { colour = tint(cyan, 0.8), thick = 2 })
+    end
   end
 end
 

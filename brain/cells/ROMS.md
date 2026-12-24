@@ -20,6 +20,18 @@ to do.
 | [ry30](ry30/rom/README.md) | `brain/cells/ry30/rom/ry30_prog.bin` | 131072 | `b7e00547c73b626ba2b775168cacc80ec2b5933b` | Yamaha RY30, program v1.10 (run at build time only) |
 | | `brain/cells/ry30/rom/ry30_xj293a0.bin` | 1048576 | `896fe53da12590f3f0bbd002f85721bc2c820f8f` | Yamaha RY30, waves |
 | | `brain/cells/ry30/rom/ry30_xj294b0.bin` | 1048576 | `54610aabb4b8ad1ccc826665034e7d98671ea1ee` | Yamaha RY30, waves |
+| [korgm1](korgm1/rom/README.md) | `brain/cells/korgm1/rom/m1_ic32.bin` | 65536 | `2b96e054a08bf1091310d9367e35fbcf52003a80` | Korg M1, OS rev. 19, even bytes (IC32, 880319) |
+| | `brain/cells/korgm1/rom/m1_ic23.bin` | 65536 | `8df016ae172904eb94bc782a054bd783878c6f75` | Korg M1, OS rev. 19, odd bytes (IC23, 880219) |
+| | `brain/cells/korgm1/rom/m1_ic30.bin` | 65536 | `4759e8918961f080f2607d8213a789c7a81228d0` | Korg M1, tables (IC30) |
+| | `brain/cells/korgm1/rom/m1_ic36.bin` | 524288 | `964fd245e46b4adf63b9b03b0490117b6df5e272` | Korg M1, waves (IC36) |
+| | `brain/cells/korgm1/rom/m1_ic37.bin` | 524288 | `aa339c0972662d38773cdb533ceb0feb30b62eda` | Korg M1, waves (IC37) |
+| | `brain/cells/korgm1/rom/m1_ic38.bin` | 524288 | `d2ecd6e7a8fdf6b52fc083628b92233a13db8198` | Korg M1, waves (IC38) |
+| | `brain/cells/korgm1/rom/m1_ic39.bin` | 524288 | `6cbbd8421f777f3d39644474daac2b15f9636810` | Korg M1, waves (IC39) |
+| | `brain/cells/korgm1/rom/m1_ic40.bin` | 524288 | `aa5a99ac697d673cf758eae323cbaeca0bb6f243` | Korg M1, waves (IC40) |
+| | `brain/cells/korgm1/rom/m1_ic41.bin` | 524288 | `6952b5b8c2a72c3a515444f1d1841dc27fadd62a` | Korg M1, waves (IC41) |
+| | `brain/cells/korgm1/rom/m1_ic42.bin` | 524288 | `9bda08cf5bddb733f203ed2f6622f18d9635d575` | Korg M1, waves (IC42) |
+| | `brain/cells/korgm1/rom/m1_ic43.bin` | 524288 | `bf87f16fa6af1a3076c19c12901b02cbefac3fce` | Korg M1, waves (IC43) |
+| | `brain/cells/korgm1/rom/M1preld.syx` | 49791 | `e806bfdd9f4e6e29101414ef74a15172a32fd06c` | Korg M1, the factory sounds, Korg's own SysEx file |
 
 The jd990 also has wave ROMs, without which it builds but is silent: `jd990_wa.bin`, `jd990_wb.bin` and
 `jd990_wc.bin`, or in their place the JD-800's three. Their sizes and sums are in its

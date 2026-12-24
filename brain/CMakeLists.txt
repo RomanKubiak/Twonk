@@ -639,6 +639,50 @@ if(RY30_OK)
     set_source_files_properties(${RY_SOURCES} PROPERTIES COMPILE_OPTIONS "-O3")
 endif()
 
+# KORGM1: lemus's Korg M1 (AGPL-3.0) running the instrument's own OS; what its battery RAM holds with the factory sounds
+# in it is made here, by that OS, on the machine that builds (cells/korgm1/capture)
+set(M1 ${CMAKE_SOURCE_DIR}/cells/korgm1)
+set(KORGM1_OK ON)
+set(M1_ROMS)
+foreach(rom "m1_ic32.bin;2b96e054a08bf1091310d9367e35fbcf52003a80" "m1_ic23.bin;8df016ae172904eb94bc782a054bd783878c6f75" "m1_ic30.bin;4759e8918961f080f2607d8213a789c7a81228d0"
+            "m1_ic36.bin;964fd245e46b4adf63b9b03b0490117b6df5e272" "m1_ic37.bin;aa339c0972662d38773cdb533ceb0feb30b62eda" "m1_ic38.bin;d2ecd6e7a8fdf6b52fc083628b92233a13db8198"
+            "m1_ic39.bin;6cbbd8421f777f3d39644474daac2b15f9636810" "m1_ic40.bin;aa5a99ac697d673cf758eae323cbaeca0bb6f243" "m1_ic41.bin;6952b5b8c2a72c3a515444f1d1841dc27fadd62a"
+            "m1_ic42.bin;9bda08cf5bddb733f203ed2f6622f18d9635d575" "m1_ic43.bin;bf87f16fa6af1a3076c19c12901b02cbefac3fce" "M1preld.syx;e806bfdd9f4e6e29101414ef74a15172a32fd06c")
+    list(POP_FRONT rom file sum)
+    twonk_rom(one korgm1 cells/korgm1/rom/${file} ${sum})
+    list(APPEND M1_ROMS ${M1}/rom/${file})
+    if(NOT one)
+        set(KORGM1_OK OFF)
+    endif()
+endforeach()
+if(KORGM1_OK AND NOT BUILD_CXX)
+    message(WARNING "korgm1 is left out: its factory sounds are taken in by a program for the machine that builds, and there is no compiler for that")
+    set(KORGM1_OK OFF)
+endif()
+if(KORGM1_OK)
+    set(M1_CORE ${M1}/upstream/korgm1/core)
+    set(M1_OUT ${CMAKE_BINARY_DIR}/korgm1)
+    file(MAKE_DIRECTORY ${M1_OUT})
+    file(GLOB M1_HEADERS CONFIGURE_DEPENDS ${M1_CORE}/*.h ${M1_CORE}/nec/*)
+    set(M1_UNIT ${M1_CORE}/machine.cpp ${M1_CORE}/board.cpp ${M1_CORE}/tg.cpp ${M1_CORE}/vdf.cpp ${M1_CORE}/mde.cpp ${M1_CORE}/v50.cpp ${M1_CORE}/nec/nec.cpp)
+    set(M1_CAPTURE ${M1}/capture/capture.cpp ${M1_CORE}/preload.cpp ${M1_UNIT})
+    add_custom_command(OUTPUT ${M1_OUT}/capture DEPENDS ${M1_CAPTURE} ${M1_HEADERS}
+                       COMMAND ${BUILD_CXX} -std=c++20 -O2 -w -I${M1}/upstream -o ${M1_OUT}/capture ${M1_CAPTURE} VERBATIM)
+    add_custom_command(OUTPUT ${M1_OUT}/m1_ram.bin DEPENDS ${M1_OUT}/capture ${M1_ROMS}
+                       COMMAND ${M1_OUT}/capture ${M1}/rom/m1_ic32.bin ${M1}/rom/m1_ic23.bin ${M1}/rom/M1preld.syx ${M1_OUT}/m1_ram.bin VERBATIM)
+    add_custom_target(korgm1_ram DEPENDS ${M1_OUT}/m1_ram.bin)
+    add_library(korgm1_engine STATIC ${M1_UNIT})
+    set_target_properties(korgm1_engine PROPERTIES CXX_STANDARD 20)
+    target_include_directories(korgm1_engine SYSTEM PUBLIC ${M1}/upstream)
+    target_compile_options(korgm1_engine PRIVATE -O3 -w)
+    twonk_cell(korgm1 SOURCES cells/korgm1/main.cpp cells/korgm1/Rom.S LUA cells/korgm1/panel.lua LUA_LIB cells/runtime/neon.lua LUA_DATA cells/korgm1/programs.lua)
+    add_dependencies(korgm1 korgm1_ram)
+    set_target_properties(korgm1 PROPERTIES CXX_STANDARD 20)
+    target_link_libraries(korgm1 PRIVATE korgm1_engine)
+    set_source_files_properties(cells/korgm1/main.cpp PROPERTIES COMPILE_OPTIONS "-O3")
+    set_source_files_properties(cells/korgm1/Rom.S PROPERTIES COMPILE_OPTIONS "-Wa,-I${M1}/rom;-Wa,-I${M1_OUT}" OBJECT_DEPENDS "${M1_ROMS};${M1_OUT}/m1_ram.bin")
+endif()
+
 # JD990: gearmulator's Roland JD-990 (GPL-3.0) running the instrument's own firmware, which is not in the
 # repository either: left out without it, as QUADRAVERB is. Its waves are in more ROMs: the JD-990's own three
 # (known by their MD5, as upstream knows them), or the JD-800's three, which have the first 108 of the 195

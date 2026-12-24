@@ -47,6 +47,13 @@ TESTS += test_r100
 else
 $(warning test_r100 is left out: it needs brain/cells/r100/rom/r100_u24.bin, see brain/cells/ROMS.md)
 endif
+M1_ROMS = $(addprefix ../cells/korgm1/rom/,m1_ic32.bin m1_ic23.bin m1_ic30.bin $(patsubst %,m1_ic%.bin,36 37 38 39 40 41 42 43) M1preld.syx)
+M1_HERE = $(if $(filter 12,$(words $(wildcard $(M1_ROMS)))),yes)
+ifeq ($(M1_HERE),yes)
+TESTS += test_korgm1
+else
+$(warning test_korgm1 is left out: it needs the twelve files in brain/cells/korgm1/rom, see brain/cells/ROMS.md)
+endif
 RY_ROMS = $(patsubst %,../cells/ry30/rom/ry30_%.bin,prog xj293a0 xj294b0)
 ifeq ($(words $(wildcard $(RY_ROMS))),3)
 TESTS += test_ry30
@@ -64,7 +71,7 @@ export JOBS
 PROGRAM = python3 cxx.py $(JOBS) $(CXX)
 
 # These watch a cell keep up with real time, so they run last, one by one.
-ALONE = test_cell
+ALONE = test_cell test_alienator_cell
 
 # All are built, then all are run, so no test is timed against the compiler. Each one's output stays
 # together (-O), and one that fails does not stop the others (-k).
@@ -407,6 +414,28 @@ ry30_test: $(RY_DEPS) rom_ry30.o
 	$(PROGRAM) $(CXXFLAGS) -w -I../include $(RY_FLAGS) -o $@ $(RY)/main.cpp $(RY_CORE)/tg.cpp $(RY_CORE)/analog.cpp ../cells/runtime/Cell.cpp rom_ry30.o sections_ry30.o -lpthread
 test_ry30: test_ry30.cpp BoardRig.hpp ../include/DrumMachines.hpp ../src/CellHost.cpp ../include/CellHost.hpp ry30_test
 	$(PROGRAM) $(CXXFLAGS) -w $(INC) $(RY_FLAGS) -o $@ test_ry30.cpp $(RY_UNIT) ../src/CellHost.cpp ../cells/runtime/Cell.cpp rom_ry30.o sections_ry30.o -lpthread
+# lemus's Korg M1: its battery RAM filled first by its own OS taking in the factory sounds
+M1 = ../cells/korgm1
+M1_CORE = $(M1)/upstream/korgm1/core
+M1_OBJ = $(patsubst %,m1_obj/%.o,machine board tg vdf mde v50 nec/nec)
+M1_FLAGS = -std=c++20 -O2 -I../cells/runtime -I$(M1) -isystem $(M1)/upstream
+M1_DEPS = $(wildcard $(M1)/*.*) $(CELL_DEPS) m1_obj/m1.a rom_m1.o
+m1_obj/%.o: $(M1_CORE)/%.cpp $(wildcard $(M1_CORE)/* $(M1_CORE)/nec/*)
+	@mkdir -p $(@D)
+	$(CXX) -std=c++20 -O3 -w -I$(M1)/upstream -c -o $@ $<
+m1_obj/m1.a: $(M1_OBJ)
+	ar rcs $@ $^
+m1_capture: $(M1)/capture/capture.cpp $(M1_CORE)/preload.cpp m1_obj/m1.a
+	$(CXX) -std=c++20 -O2 -w -I$(M1)/upstream -o $@ $(M1)/capture/capture.cpp $(M1_CORE)/preload.cpp m1_obj/m1.a
+m1_ram.bin: m1_capture $(M1_ROMS)
+	./m1_capture $(addprefix $(M1)/rom/,m1_ic32.bin m1_ic23.bin M1preld.syx) $@
+rom_m1.o: m1_ram.bin $(M1)/Rom.S
+	$(CC) -c -o $@ -Wa,-I$(abspath $(M1)/rom) -Wa,-I$(CURDIR) $(M1)/Rom.S
+korgm1_test: $(M1_DEPS) ../cells/runtime/neon.lua
+	$(CC) -c -o sections_m1.o -DCELL_UI_LUA='"$(abspath $(M1)/panel.lua)"' -DCELL_UI_LUA_LIB='"$(abspath ../cells/runtime/neon.lua)"' -DCELL_UI_LUA_DATA='"$(abspath $(M1)/programs.lua)"' ../cells/runtime/Sections.S
+	$(PROGRAM) $(CXXFLAGS) $(M1_FLAGS) -I../include -o $@ $(M1)/main.cpp ../cells/runtime/Cell.cpp sections_m1.o rom_m1.o m1_obj/m1.a -lpthread
+test_korgm1: test_korgm1.cpp ../src/CellHost.cpp ../include/CellHost.hpp korgm1_test
+	$(PROGRAM) $(CXXFLAGS) $(M1_FLAGS) $(INC) -o $@ test_korgm1.cpp ../src/CellHost.cpp ../cells/runtime/Cell.cpp rom_m1.o m1_obj/m1.a -lpthread
 # gearmulator's JD-990, likewise; its effects chips interpreted, and the waves of whichever ROMs are here
 JD = ../cells/jd990
 JD_SRC = $(shell find $(JD)/upstream -name '*.cpp' -not -path '*/asmjit/*' -not -name 'jit_x64_*')
@@ -437,18 +466,19 @@ test_comb: test_comb.cpp ../cells/comb/upstream/CombFilterDSP.hpp ../src/CellHos
 # the panels: the sections read back, the made panel, the Lua's hooks and drawing
 CELLUI_SRC = ../src/CellUi.cpp ../libctrlr/src/ctrlr.cpp
 CELLUI_INC = -DCTRLR_STATIC -I../libctrlr/include -isystem $(CHIP_TP)/json -isystem $(CHIP_TP)/lua
-test_cellui: test_cellui.cpp $(CELLUI_SRC) ../include/CellUi.hpp ../libctrlr/include/ctrlr/ctrlr.hpp lua.a stardust_lpd_test alienator_test tresonator_test glitch_test openrig_test sher_test tuner_test resonator_test comb_test ps101_test metasonix_test tube2k2m_test comp3630_test bbe362_test bbd_test filter_test spring_test stardust_rack_test drive_test vacmod_test drop_test grains_test eq_test comp_test plate_test $(if $(QV_ROM),quadraverb_test) $(if $(JD_ROM),jd990_test)
+test_cellui: test_cellui.cpp $(CELLUI_SRC) ../include/CellUi.hpp ../libctrlr/include/ctrlr/ctrlr.hpp lua.a stardust_lpd_test alienator_test tresonator_test glitch_test openrig_test sher_test tuner_test resonator_test comb_test ps101_test metasonix_test tube2k2m_test comp3630_test bbe362_test bbd_test filter_test spring_test stardust_rack_test drive_test vacmod_test drop_test grains_test eq_test comp_test plate_test $(if $(QV_ROM),quadraverb_test) $(if $(JD_ROM),jd990_test) $(if $(M1_HERE),korgm1_test)
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) $(CELLUI_INC) -I../cells/runtime -o $@ test_cellui.cpp $(CELLUI_SRC) ../cells/runtime/Cell.cpp lua.a -lpthread
 
 # the rack finds the cell where the app would: cells/stardust_lpd (TWONK_CELLS=./cells)
 CELLRACK_SRC = ../src/CellRack.cpp ../src/SynthCell.cpp $(SYNTH_UNITS) ../src/LoopCell.cpp ../src/ChannelMixer.cpp ../src/ExternalLoop.cpp ../src/LevelMeter.cpp ../src/CellCatalog.cpp ../src/CellHost.cpp ../src/Parameters.cpp ../src/Effects.cpp ../src/Equalizer.cpp ../src/Compressor.cpp $(CELLUI_SRC)
-test_insert_presets: test_insert_presets.cpp ../src/InsertPresets.cpp ../include/InsertPresets.hpp $(CELLRACK_SRC) resonator_test comb_test sher_test spring_test bbd_test ps101_test metasonix_test comp3630_test bbe362_test $(if $(QV_ROM),quadraverb_test) $(if $(JD_ROM),jd990_test) lua.a
+test_insert_presets: test_insert_presets.cpp ../src/InsertPresets.cpp ../include/InsertPresets.hpp $(CELLRACK_SRC) resonator_test comb_test sher_test spring_test bbd_test ps101_test metasonix_test comp3630_test bbe362_test $(if $(QV_ROM),quadraverb_test) $(if $(JD_ROM),jd990_test) $(if $(M1_HERE),korgm1_test) lua.a
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) $(CELLUI_INC) -o $@ test_insert_presets.cpp ../src/InsertPresets.cpp $(CELLRACK_SRC) lua.a -lpthread
 
-test_cellrack: test_cellrack.cpp $(if $(JD_ROM),jd990_test) $(CELLRACK_SRC) ../include/CellMidi.hpp ../include/CellRack.hpp ../include/CellHost.hpp ../include/CellUi.hpp ../include/cell/Abi.hpp ../include/LoopCell.hpp stardust_lpd_test alienator_test vacmod_test tube2k2m_test spring_test bbd_test drop_test grains_test tresonator_test glitch_test openrig_test sher_test tuner_test $(INSERT_CELLS) lua.a
+test_cellrack: test_cellrack.cpp $(if $(JD_ROM),jd990_test) $(if $(M1_HERE),korgm1_test) $(CELLRACK_SRC) ../include/CellMidi.hpp ../include/CellRack.hpp ../include/CellHost.hpp ../include/CellUi.hpp ../include/cell/Abi.hpp ../include/LoopCell.hpp stardust_lpd_test alienator_test vacmod_test tube2k2m_test spring_test bbd_test drop_test grains_test tresonator_test glitch_test openrig_test sher_test tuner_test $(INSERT_CELLS) lua.a
 	mkdir -p cells && cp stardust_lpd_test cells/stardust_lpd && cp alienator_test cells/alienator && cp vacmod_test cells/vacmod && cp tube2k2m_test cells/tube2k2m && cp spring_test cells/spring && cp bbd_test cells/bbd && cp drop_test cells/drop && cp grains_test cells/grains && cp tresonator_test cells/tresonator && cp glitch_test cells/glitch && cp openrig_test cells/openrig && cp sher_test cells/sher && cp tuner_test cells/tuner \
 	    && cp filter_test cells/filter && cp eq_test cells/eq && cp comp_test cells/comp && cp drive_test cells/drive && cp plate_test cells/plate
 	$(if $(JD_ROM),cp jd990_test cells/jd990,rm -f cells/jd990)
+	$(if $(M1_HERE),cp korgm1_test cells/korgm1,rm -f cells/korgm1)
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) $(CELLUI_INC) -o $@ test_cellrack.cpp $(CELLRACK_SRC) lua.a -lpthread
 
 test_screens: test_screens.cpp ../include/Screens.hpp ../include/Backlight.hpp
@@ -570,6 +600,8 @@ clean:
 	rm -f test_jd990 jd990_test jd990.a sections_jd.o rom_jd.o
 	rm -f test_tr707 tr707_test sections_t7.o rom_t7.o
 	rm -f test_hr16b hr16b_test sections_hr16b.o rom_hr16b.o test_r100 r100_test sections_r100.o rom_r100.o
+	rm -rf m1_obj
+	rm -f test_korgm1 korgm1_test sections_m1.o rom_m1.o m1_capture m1_ram.bin
 	rm -f test_ry30 ry30_test sections_ry30.o rom_ry30.o ry30_capture ry30_voices.bin
 	rm -f test_quadraverb quadraverb_test sections_qv.o rom_qv.o
 	rm -f test_lemus comp3630_test bbe362_test sections_a3.o sections_be.o

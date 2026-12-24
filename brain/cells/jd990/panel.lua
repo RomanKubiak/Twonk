@@ -435,8 +435,7 @@ pages["fx b"] = function()
   fader("fx.balance", BX + BW - 162, BY + 10, 150, BH - 20, orange, "DRY / EFFECTS")
 end
 
--- the keys a finger plays, and what stands in for a player's hands
-local down1, lowest = nil, 48
+-- what stands in for a player's hands, and the keys a finger plays
 function pages.play()
   row({ "bend", "wheel", "touch", "velocity" }, BX + 12, BY + 8, 640, 160, red)
   strip("channel", BX + 700, BY + 40, 300, 48, blue)
@@ -445,36 +444,7 @@ function pages.play()
   write("AND SO DO THE KEYS BELOW", BX + 700, BY + 140, 880, 2, tint(dim, 1), -1)
   strip("note", BX + 1020, BY + 40, 300, 48, orange)
   write("THE KEYBOARD'S LOWEST KEY IS BY THIS NOTE", BX + 1020, BY + 26, 560, 2, tint(orange, 1), -1)
-  local x, y, w, h, first = BX + 12, BY + 184, BW - 24, BH - 196, lowest
-  if not down1 then first = floor(pick("note") / 12) * 12 lowest = first end
-  local white1, n, hit = { 0, 2, 4, 5, 7, 9, 11 }, 21, nil
-  local each = w / n
-  for i = 0, n - 1 do
-    local k = first + 12 * (i // 7) + white1[i % 7 + 1]
-    if down and over(x + i * each, y, each, h) then hit = k end
-  end
-  for i = 0, n - 1 do
-    if i % 7 ~= 2 and i % 7 ~= 6 and down and over(x + (i + 0.68) * each, y, each * 0.64, h * 0.6) then hit = first + 12 * (i // 7) + white1[i % 7 + 1] + 1 end
-  end
-  if grab then hit = nil end
-  if hit and hit <= 127 and (pressed or down1) then
-    if down1 ~= hit then   -- another key: the last one up first, for a frame
-      if down1 and param.get("hit") > 0.5 then param.set("hit", 0) else param.set("note", hit) param.set("hit", 1) down1 = hit end
-    end
-  elseif down1 then param.set("hit", 0) down1 = nil end
-  for i = 0, n - 1 do
-    local k = first + 12 * (i // 7) + white1[i % 7 + 1]
-    rect(x + i * each, y, each - 4, h, { colour = tint(down1 == k and pink or white, down1 == k and 0.9 or 0.16), fill = true, glow = down1 == k and 12 or 0 })
-    rect(x + i * each, y, each - 4, h, { colour = tint(pink, 0.7), thick = 2 })
-    if i % 7 == 0 then write("C" .. k // 12 - 1, x + i * each, y + h - 16, each - 4, 2, tint(white, 0.7), 0) end
-  end
-  for i = 0, n - 1 do
-    if i % 7 ~= 2 and i % 7 ~= 6 then
-      local k = first + 12 * (i // 7) + white1[i % 7 + 1] + 1
-      rect(x + (i + 0.68) * each, y, each * 0.62, h * 0.6, { colour = down1 == k and cyan or night, fill = true, glow = down1 == k and 12 or 0 })
-      rect(x + (i + 0.68) * each, y, each * 0.62, h * 0.6, { colour = tint(cyan, 0.8), thick = 2 })
-    end
-  end
+  keyboard(BX + 12, BY + 184, BW - 24, BH - 196)
 end
 
 -- ---- the program and its list

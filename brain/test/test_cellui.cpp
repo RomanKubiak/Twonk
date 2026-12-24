@@ -4,6 +4,7 @@
 #include "Cell.hpp"
 #include "../cells/quadraverb/Describe.hpp"
 #include "../cells/jd990/Describe.hpp"
+#include "../cells/korgm1/Describe.hpp"
 #include "json.hpp"
 
 #include <algorithm>
@@ -876,6 +877,9 @@ int main(int, char** argv)
         if (std::ifstream("./jd990_test"))
             for (const char* page : {"wave", "pitch", "filter", "amp", "envelopes", "lfo", "control", "keys", "patch", "fx a", "fx b", "play"})
                 panels.push_back({"./jd990_test", jd::describe, page});
+        if (std::ifstream("./korgm1_test"))
+            for (const char* page : {"sound", "pitch", "filter", "amp", "envelopes", "mg", "control", "effects", "play"})
+                panels.push_back({"./korgm1_test", m1::describe, page});
         for (const Panel& each : panels)
         sweeps.insert(each.page ? sweeps.begin() : sweeps.end(), [&, panel = each] {
             cellui::Sections s;
@@ -889,7 +893,7 @@ int main(int, char** argv)
                 };
                 swap("\"a\", \"envelopes\"", "\"a\", \"" + std::string(panel.page) + "\"");
                 swap("each - 6, 42) then open = t end", "each - 6, 42) then end");
-                swap("open:sub(1, 2) == \"fx\" then open = \"envelopes\" end", "open:sub(1, 2) == \"fx\" then end");
+                swap("then open = \"envelopes\" end", "then end");
             }
             cell::Descriptor d{};
             std::snprintf(d.name, sizeof d.name, "%s", panel.program + 2);
