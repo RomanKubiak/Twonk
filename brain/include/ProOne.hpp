@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "ProOneBoard.hpp"
 #include "StepSeq.hpp"
 
 /// @file ProOne.hpp
@@ -13,7 +14,8 @@
 ///        and the mods of tellun.com/proone (oscillator A's triangle, coloured noise, inverted LFO
 ///        and sample & hold, resonance as a destination, the filter envelope inverted).
 
-/// @brief One Pro-One (the ACID page has two).
+/// @brief One Pro-One (the ACID page has up to four): its panel, keys, sequencers and clock. The voice, and what each
+///        knob does to it, is the board's (ProOneBoard.hpp).
 ///
 /// As the operation manual (CM 100B, 5/81) has it:
 ///
@@ -22,10 +24,10 @@
 ///   by the keyboard.
 /// - OSC B: the same plus TRIANGLE, LO FREQ (sub-audio) and KYBD (off: it ignores the keys).
 /// - MIXER: OSC A, OSC B and NOISE into the filter.
-/// - FILTER: 24 dB/octave lowpass, self-oscillating above about 7 on RESONANCE; ENVELOPE AMOUNT
-///   and KEYBOARD AMOUNT (tracking the keys at about 7.5).
-/// - Two ADSRs, 2 ms to 6 s a stage, released from wherever the key lets go.
-/// - LFO/CLOCK 0.1 - 30 Hz, SAW, TRIANGLE and PULSE switches (summed); it clocks the arpeggiator,
+/// - FILTER: 24 dB/octave lowpass, self-oscillating from between 5 and 6 on RESONANCE; ENVELOPE AMOUNT
+///   and KEYBOARD AMOUNT (tracking the keys at about 8).
+/// - Two ADSRs, 1.4 ms to many seconds a stage, released from wherever the key lets go.
+/// - LFO/CLOCK 0.17 - 30 Hz, SAW, TRIANGLE and PULSE switches (summed); it clocks the arpeggiator,
 ///   the sequencer and REPEAT.
 /// - MODULATION: FIL ENV, OSC B and LFO, each an AMOUNT and a ROUTE (WHEEL or DIRECT); OSC A
 ///   FREQ, OSC A PW, OSC B FREQ, OSC B PW and FILTER each take the WHEEL bus (scaled by the mod
@@ -153,14 +155,15 @@ public:
     int stepShown() const { return stepLed.load(std::memory_order_relaxed); }   ///< -1, or the step playing
     float lfoShown() const { return lfoLed.load(std::memory_order_relaxed); }
 
-    /// @brief Seconds of an envelope stage for knob @p k: 2 ms .. 6 s.
-    static float stageSeconds(float k);
-    /// @brief The LFO's rate for knob @p k: 0.1 .. 30 Hz.
-    static float lfoHz(float k);
+    /// @brief The knobs of a panel set before the voice was the board (sessions until December 2026), moved to where
+    ///        it sounds the nearest to what it did: the board's knobs have the schematic's laws.
+    static void convert(std::array<float, controlCount>& values);
 
 private:
     std::array<std::atomic<float>, controlCount> controls;
     float rate = 48000.0f;
+    static void convertOne(std::array<float, controlCount>& values);
+    struct Player;
 
     // the note queue (single producer, the audio thread consumes)
     struct Event { std::uint8_t on, note, velocity; };
@@ -189,8 +192,9 @@ private:
     int lastBank = 1;            ///< the bank switch last block (1: OFF)
 
     // the clock and what it drives
-    double clockPhase = 0.0;
-    bool clockHigh = false;      ///< the clock's first half (REPEAT's and a step's gate)
+    double clockPhase = 0.0;     ///< the transport's (CLOCK on TEMPO)
+    bool clockWas = false;       ///< the LFO's square a sample ago
+    bool arpRunning = false;     ///< the arpeggiator has a key: its first one started the clock
     int arpIndex = -1, arpDir = 1, seqIndex = -1;
     int transpose = 0;           ///< the sequencer's, from C1
     int stepNote = -1;           ///< what the arpeggiator or the sequencer plays
@@ -198,25 +202,10 @@ private:
 
     // the voice
     int keyNote = 48;            ///< the pitch the keyboard asks for (MIDI note)
-    bool keyGate = false;
-    bool gateWas = false;
-    bool legato = false;         ///< the new key came while another was held (AUTO glide)
-    float glideNote = 48.0f, glideNote2 = 48.0f;   ///< and oscillator B's, with a page on its own pitch
-    double phaseA = 0.0, phaseB = 0.0, lfoPhase = 0.0;
-    float lfoSah = 0.0f;
-    struct Env {
-        enum Stage { idle, attack, decay, sustain, release } stage = idle;
-        float level = 0.0f;
-        void gate(bool on) { stage = on ? attack : (stage == idle ? idle : release); }
-        float tick(float a, float d, float s, float r);   ///< per-sample coefficients
-    } fEnv, aEnv;
-    std::array<float, 4> ladder{};
-    float ladderOut = 0.0f;
-    float dcIn = 0.0f, dcOut = 0.0f;
-    float pink[3] = {0.0f, 0.0f, 0.0f}, red = 0.0f;
-    float levelSmooth = 0.0f;
-    std::uint32_t seed = 0x2545F491u;
-    float noise();   ///< white, -1..1
+    bool keyGate = false, gateWas = false;
+    p1::Board board;
+    float fade = 0.0f;           ///< the power switch, without a click
+    static constexpr float outGain = 0.65f;   ///< as loud in the mixer as the Pro-One before it
 
     // the step sequencer, and what its pages add to the knobs this block
     StepSeq seq;

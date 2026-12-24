@@ -5,6 +5,7 @@
 #include "KeyArp.hpp"
 
 #include "Mc202.hpp"
+#include "ProOneSession.hpp"
 #include "Tb303Bank.hpp"
 #include "XyPad.hpp"
 #include "Effects.hpp"
@@ -148,6 +149,7 @@ std::string Session::captureCore() const
     std::string out = "page " + std::to_string(sequencer.page()) + "\n";
     out += "pool " + std::to_string(Sequencer::poolSize) + "\n";   // the mixer's track and slot numbers are this pool's
     out += "mixer " + std::to_string(ChannelMixer::trackCount) + "\n";   // ... and this many mixer tracks'
+    out += proOneBoardLine;   // the Pro-Ones' knobs are the board's
     // the tracks in use, in their order; nothing else is written about the others
     for (int k = 0; k < Sequencer::kindCount; ++k) {
         out += std::string("lanes ") + laneNames[k];
@@ -440,6 +442,8 @@ void Session::apply(const std::string& body)
     while (std::getline(in, line)) {
         if (line.rfind("drivemodels ", 0) == 0)
             continue;   // from when the DRIVE inserts' values were the core's
+        if (line.rfind("proone ", 0) == 0)
+            continue;   // see convertProOnes
         if (line.rfind("pool ", 0) == 0) {
             pool = std::atoi(line.c_str() + 5);
             continue;

@@ -1,5 +1,6 @@
 // The Pro-One (keys, gate, oscillators, filter, arpeggiator, sequencer) and the Tone Bender.
 #include "ProOne.hpp"
+#include "ProOneSession.hpp"
 #include "ToneBender.hpp"
 
 #include <cmath>
@@ -86,7 +87,8 @@ int main()
         static ProOne p;
         plain(p);
         p.set(ProOne::mixA, 0.0f);
-        p.set(ProOne::cutoff, 0.6f);
+        p.set(ProOne::cutoff, 0.3f);
+        p.set(ProOne::filterEnv, 0.0f);
         p.set(ProOne::resonance, 1.0f);
         p.set(ProOne::drone, 1.0f);
         const std::vector<float> x = run(p, 1.0f);
@@ -288,6 +290,57 @@ int main()
         p.set(ProOne::sqRun, 1.0f);
         run(p, 0.56f, 0.0f);
         ck("FREE: 8 Hz is the fifth step after half a second", p.sqStepShown() == 4);
+    }
+
+    // --- a session from before the voice was the board ------------------------------------------------
+    {
+        Parameters params;
+        for (int c = 0; c < ProOne::controlCount; ++c)
+            params.add(std::string("proone.1.") + ProOne::spec(c).key, "", ParamKind::real, 0, ProOne::spec(c).positions > 0 ? static_cast<float>(ProOne::spec(c).positions - 1) : 1.0f, 0.001f, ProOne::spec(c).def, ParamRole::synthParam, 0);
+        const auto put = [&](int c, float v) { params.find(std::string("proone.1.") + ProOne::spec(c).key)->set(v); };
+        const auto got = [&](int c) { return params.find(std::string("proone.1.") + ProOne::spec(c).key)->value(); };
+        put(ProOne::cutoff, 0.6f);
+        put(ProOne::bFreq, 0.5f + 5.0f / 12.0f);   // a fourth up
+        put(ProOne::bKybd, 0.0f);                 // and off the keys: C1's octave
+        put(ProOne::filterKybd, 0.75f);
+        put(ProOne::resonance, 0.9f);
+        const std::string old = "pool 64\nparam proone.1.cutoff 0.6\n";
+        ck("a session that says it is the board's is left alone", convertProOnes("pool 64\nproone board\nparam proone.1.cutoff 0.6\n", params) == 0 && got(ProOne::cutoff) == 0.6f);
+        ck("one without a Pro-One too", convertProOnes("pool 64\n", params) == 0);
+        ck("an old one is converted", convertProOnes(old, params) == 1 && got(ProOne::cutoff) != 0.6f);
+        static ProOne p;
+        p.prepare(rate);
+        p.on.store(true);
+        for (int c = 0; c < ProOne::controlCount; ++c) p.set(c, got(c));
+        p.set(ProOne::aSustain, 1.0f);
+        p.set(ProOne::mixA, 0.0f);
+        p.set(ProOne::resonance, 0.0f);
+        p.noteOn(60, 100);
+        const float b = hzOf(run(p, 1.0f));
+        std::printf("OSC B off the keys, a fourth up: %.1f Hz\n", static_cast<double>(b));
+        ck("OSC B plays what it played (174.6 Hz)", std::fabs(b - 174.6f) < 3.0f);
+        p.set(ProOne::mixB, 0.0f);
+        p.set(ProOne::filterEnv, 0.0f);
+        p.set(ProOne::resonance, got(ProOne::resonance));
+        const float sings = hzOf(run(p, 1.5f));   // 20 Hz x 2^6 at C1, an octave up
+        std::printf("the filter sings at %.0f Hz\n", static_cast<double>(sings));
+        ck("the filter is where it was (2560 Hz)", std::fabs(sings / 2560.0f - 1.0f) < 0.12f);
+    }
+    // --- the arpeggiator starts with its first key; powered off it stops ------------------------------
+    {
+        static ProOne p;
+        plain(p);
+        p.set(ProOne::lfoFreq, 0.2f);   // under a hertz
+        p.set(ProOne::arpMode, 0.0f);
+        run(p, 0.3f, 0.0f);
+        p.noteOn(50, 100);
+        run(p, 0.02f, 0.0f);
+        ck("ARPEGGIATE: the first key sounds at once", p.gateShown() && p.noteShown() == 50);
+        ck("OSC A's level is under full scale", rms(run(p, 0.1f, 0.1f)) > 0.05f);
+        p.on.store(false);
+        run(p, 0.2f, 0.0f);
+        float l[block], r[block];
+        ck("POWER off: silent, and says so", !p.render(l, r, block));
     }
 
     // --- the Tone Bender ---------------------------------------------------------------------------------
