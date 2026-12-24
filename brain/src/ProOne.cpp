@@ -8,16 +8,6 @@
 #include <vector>
 
 namespace {
-constexpr float twoPi = 6.28318530718f;
-
-/// @brief PolyBLEP: the step's correction near a discontinuity, @p t the phase, @p dt the step.
-inline float blep(float t, float dt)
-{
-    if (t < dt) { t /= dt; return t + t - t * t - 1.0f; }
-    if (t > 1.0f - dt) { t = (t - 1.0f) / dt; return t * t + t + t + 1.0f; }
-    return 0.0f;
-}
-
 inline float clamp01(float v) { return std::clamp(v, 0.0f, 1.0f); }
 
 constexpr int keyC1 = 48;   ///< the Pro-One's C1, the sequencer's no-transpose key and OSC B's note with KYBD off
@@ -27,18 +17,18 @@ namespace {
 const ProOne::Spec panelSpecs[ProOne::sqKnobs] = {
         {"menv", "FIL ENV AMOUNT", 0, 0.0f},   {"menvr", "FIL ENV ROUTE", 2, 0.0f},
         {"mosc", "OSC B AMOUNT", 0, 0.0f},     {"moscr", "OSC B ROUTE", 2, 0.0f},
-        {"mlfo", "LFO AMOUNT", 0, 0.35f},      {"mlfor", "LFO ROUTE", 2, 1.0f},
+        {"mlfo", "LFO AMOUNT", 0, 0.08f},      {"mlfor", "LFO ROUTE", 2, 1.0f},
         {"dafreq", "TO OSC A FREQ", 3, 1.0f},  {"dapw", "TO OSC A PW", 3, 1.0f},
         {"dbfreq", "TO OSC B FREQ", 3, 1.0f},  {"dbpw", "TO OSC B PW", 3, 1.0f},
         {"dfilt", "TO FILTER", 3, 1.0f},
         {"afreq", "OSC A FREQUENCY", 0, 0.5f}, {"aoct", "OSC A OCTAVE", 4, 1.0f},
         {"asaw", "OSC A SAW", 2, 1.0f},        {"apulse", "OSC A PULSE", 2, 0.0f},
-        {"apw", "OSC A PULSE WIDTH", 0, 0.5f}, {"async", "OSC A SYNC", 2, 0.0f},
-        {"bfreq", "OSC B FREQUENCY", 0, 0.51f}, {"boct", "OSC B OCTAVE", 4, 1.0f},
+        {"apw", "OSC A PULSE WIDTH", 0, 0.62f}, {"async", "OSC A SYNC", 2, 0.0f},
+        {"bfreq", "OSC B FREQUENCY", 0, 0.508f}, {"boct", "OSC B OCTAVE", 4, 1.0f},
         {"bsaw", "OSC B SAW", 2, 1.0f},        {"btri", "OSC B TRIANGLE", 2, 0.0f},
-        {"bpulse", "OSC B PULSE", 2, 0.0f},    {"bpw", "OSC B PULSE WIDTH", 0, 0.5f},
+        {"bpulse", "OSC B PULSE", 2, 0.0f},    {"bpw", "OSC B PULSE WIDTH", 0, 0.62f},
         {"blo", "OSC B LO FREQ", 2, 0.0f},     {"bkbd", "OSC B KYBD", 2, 1.0f},
-        {"lfreq", "LFO FREQUENCY", 0, 0.45f},  {"lsaw", "LFO SAW", 2, 0.0f},
+        {"lfreq", "LFO FREQUENCY", 0, 0.446f},  {"lsaw", "LFO SAW", 2, 0.0f},
         {"ltri", "LFO TRIANGLE", 2, 1.0f},     {"lpulse", "LFO PULSE", 2, 0.0f},
         {"seq", "SEQUENCER", 3, 1.0f},         {"rec", "RECORD / PLAY", 2, 0.0f},
         {"arp", "ARPEGGIATE", 3, 1.0f},        {"retrig", "RETRIG", 2, 0.0f},
@@ -46,13 +36,13 @@ const ProOne::Spec panelSpecs[ProOne::sqKnobs] = {
         {"mixa", "MIXER OSC A", 0, 0.75f},     {"mixb", "MIXER OSC B", 0, 0.6f},
         {"mixn", "MIXER NOISE", 0, 0.0f},      {"glide", "GLIDE RATE", 0, 0.0f},
         {"auto", "GLIDE AUTO", 2, 0.0f},
-        {"cutoff", "CUTOFF", 0, 0.42f},        {"res", "RESONANCE", 0, 0.2f},
-        {"fenv", "ENVELOPE AMOUNT", 0, 0.5f},  {"fkbd", "KEYBOARD AMOUNT", 0, 0.5f},
-        {"fa", "FILTER ATTACK", 0, 0.0f},      {"fd", "FILTER DECAY", 0, 0.45f},
-        {"fs", "FILTER SUSTAIN", 0, 0.3f},     {"fr", "FILTER RELEASE", 0, 0.35f},
-        {"aa", "AMP ATTACK", 0, 0.0f},         {"ad", "AMP DECAY", 0, 0.45f},
-        {"as", "AMP SUSTAIN", 0, 0.8f},        {"ar", "AMP RELEASE", 0, 0.3f},
-        {"tune", "MASTER TUNE", 0, 0.5f},      {"volume", "VOLUME", 0, 0.7f},
+        {"cutoff", "CUTOFF", 0, 0.194f},        {"res", "RESONANCE", 0, 0.12f},
+        {"fenv", "ENVELOPE AMOUNT", 0, 0.516f},  {"fkbd", "KEYBOARD AMOUNT", 0, 0.592f},
+        {"fa", "FILTER ATTACK", 0, 0.0f},      {"fd", "FILTER DECAY", 0, 0.383f},
+        {"fs", "FILTER SUSTAIN", 0, 0.3f},     {"fr", "FILTER RELEASE", 0, 0.268f},
+        {"aa", "AMP ATTACK", 0, 0.0f},         {"ad", "AMP DECAY", 0, 0.383f},
+        {"as", "AMP SUSTAIN", 0, 0.8f},        {"ar", "AMP RELEASE", 0, 0.229f},
+        {"tune", "MASTER TUNE", 0, 0.5f},      {"volume", "VOLUME", 0, 0.517f},
         {"atri", "OSC A TRI MIX", 0, 0.0f},    {"noise", "NOISE COLOUR", 3, 0.0f},
         {"lfosrc", "LFO SOURCE", 3, 0.0f},     {"dres", "TO RESONANCE", 3, 1.0f},
         {"envinv", "FIL ENV INVERT", 2, 0.0f}, {"clock", "CLOCK", 2, 0.0f},
@@ -102,7 +92,7 @@ const ProOne::Spec& ProOne::spec(int c)
             };
             const int cutoffAt = static_cast<int>(std::find(destKnobs().begin(), destKnobs().end(), static_cast<int>(cutoff)) - destKnobs().begin()) + 2;
             const float destDef[sqPages] = {1.0f, static_cast<float>(cutoffAt), 0.0f};   // PITCH, CUTOFF, OFF
-            const float amountDef[sqPages] = {1.0f, 0.75f, 0.75f};                      // +100 %, +50 %, +50 %
+            const float amountDef[sqPages] = {1.0f, 0.69f, 0.75f};                      // +100 %, +38 % (as far as half of ten octaves), +50 %
             for (int o = 0; o < StepSeq::count; ++o) {
                 std::string key, name;
                 int positions = 0;
@@ -150,8 +140,104 @@ const char* ProOne::positionName(int c, int position)
     }
 }
 
-float ProOne::stageSeconds(float k) { return 0.002f * std::pow(3000.0f, clamp01(k)); }
-float ProOne::lfoHz(float k) { return 0.1f * std::pow(300.0f, clamp01(k)); }
+// ---------------------------------------------------------------------------------------------
+// settings made before the Pro-One was the board
+// ---------------------------------------------------------------------------------------------
+
+namespace {
+/// @brief The knob where @p law (rising with it) gives @p want; an end where it cannot.
+template <typename Law> float knobFor(float want, Law law)
+{
+    float lo = 0.0f, hi = 1.0f;
+    for (int i = 0; i < 24; ++i) {
+        const float mid = 0.5f * (lo + hi);
+        (law(mid) < want ? lo : hi) = mid;
+    }
+    return 0.5f * (lo + hi);
+}
+/// @brief The volts @p k of a source swinging @p volts puts on a bus by itself.
+float busVolts(float k, float volts, bool wheel)
+{
+    const float g = 1.0f / (1.0f + k * (1.0f - k));
+    return volts * (wheel ? 1.0f + 220.0f / 43.0f : 2.0f) / (2.0f + g) * g * k;
+}
+}  // namespace
+
+void ProOne::convertOne(std::array<float, controlCount>& v)
+{
+    using p1::Board;
+    const auto at = [&](int c) -> float& { return v[static_cast<std::size_t>(c)]; };
+    const auto is = [&](int c, int position) { return std::lround(at(c)) == position; };
+    // the envelopes: 2 ms .. 6 s for the attack's rise, and 2.3 time constants of the rest
+    for (const int c : {fAttack, fDecay, fRelease, aAttack, aDecay, aRelease}) {
+        const float seconds = 0.002f * std::pow(3000.0f, clamp01(at(c)));
+        const bool attack = c == fAttack || c == aAttack, decay = c == fDecay || c == aDecay;
+        at(c) = knobFor(seconds / (attack ? 1.466f : 2.3f), [&](float k) { return decay ? Board::decaySeconds(k) : Board::attackSeconds(k); });
+    }
+    at(lfoFreq) = knobFor(0.1f * std::pow(300.0f, clamp01(at(lfoFreq))), Board::lfoHz);
+    // the oscillators: six semitones each way
+    at(aFreq) = knobFor(at(aFreq) - 0.5f + Board::aOctaves(0.5f), Board::aOctaves);
+    {
+        const bool lo = is(bLoFreq, 1);
+        // with KYBD off it plays MIDI 35 here, where it played 48
+        const float want = at(bOctave) + at(bFreq) - 0.5f - (lo ? 6.0f : 0.0f) + (is(bKybd, 0) ? 13.0f / 12.0f : 0.0f) + Board::bOctaves(0.5f, false);
+        float best = 1e9f, knob = 0.5f, octave = 1.0f;
+        for (const int up : {0, 1, -1, 2, -2, 3, -3}) {   // the nearest OCTAVE that has it in the knob's reach
+            const float o = at(bOctave) + static_cast<float>(up);
+            if (o < 0.0f || o > 3.0f) continue;
+            const float k = knobFor(want - o, [&](float x) { return Board::bOctaves(x, lo); });
+            const float off = std::fabs(o + Board::bOctaves(k, lo) - want);
+            if (off < best - 0.004f) best = off, knob = k, octave = o;
+        }
+        at(bFreq) = knob, at(bOctave) = octave;
+    }
+    const auto duty = [](float k) { return p1::pot(k, 5.0f, 100000.0f) / 5.0f; };
+    at(aPw) = knobFor(at(aPw), duty);
+    at(bPw) = knobFor(at(bPw), duty);
+    // the modulation: three octaves of pitch and five of filter for a whole source, at an audio taper
+    const auto goes = [&](int c, bool wheel) { return is(c, wheel ? 0 : 2); };
+    const auto amount = [&](int c, int route, float volts) {
+        const bool wheel = is(route, 1);
+        const float k = clamp01(at(c));
+        const float share = goes(destAFreq, wheel) || goes(destBFreq, wheel) ? 3.0f
+                          : goes(destFilter, wheel)                          ? 5.0f / 2.85f
+                          : goes(destAPw, wheel) || goes(destBPw, wheel)     ? 2.25f
+                                                                             : 3.0f;
+        if (k > 0.0f) at(c) = knobFor(k * k * share, [&](float x) { return busVolts(x, volts, wheel); });
+    };
+    amount(modEnvAmount, modEnvRoute, 5.0f);
+    amount(modOscBAmount, modOscBRoute, 2.2f);
+    amount(modLfoAmount, modLfoRoute, 2.3f);
+    // the filter: 20 Hz .. 20 kHz at the C1 key, eight octaves of envelope, the keys followed at 7.5
+    const float hz = 20.0f * std::exp2(10.0f * clamp01(at(cutoff)));
+    if (at(filterKybd) > 0.0f) at(filterKybd) = knobFor(at(filterKybd) * 1.333f, Board::keyOctavesPerVolt);
+    if (at(filterEnv) > 0.0f) at(filterEnv) = knobFor(at(filterEnv) * 8.0f / 5.0f, Board::envOctavesPerVolt);
+    at(cutoff) = knobFor(hz / std::exp2(Board::keyOctavesPerVolt(at(filterKybd)) * 13.0f / 12.0f), Board::cutoffAt);
+    if (at(resonance) > 0.0f) at(resonance) = knobFor(at(resonance) * 5.7f, Board::loopGain);
+    if (const float g = at(glideRate); g > 0.002f)   // an octave in as long as it took to come nine tenths of the way
+        at(glideRate) = knobFor(2.3f * (0.002f + g * g * 3.0f), [](float k) { return 1.0f / Board::glideVoltsPerSecond(k); });
+    if (at(volume) > 0.0f) at(volume) = clamp01((at(volume) * at(volume) * 4.846f + 0.26f) / 5.1f);
+}
+
+void ProOne::convert(std::array<float, controlCount>& v)
+{
+    std::array<float, controlCount> now = v;
+    convertOne(now);
+    // the step sequencer's pages on a knob: as far as they reached before
+    for (int pg = 0; pg < sqPages; ++pg) {
+        const int c = sqDestControl(static_cast<int>(std::lround(v[static_cast<std::size_t>(sqDest + pg)])));
+        if (c < 0) continue;
+        const std::size_t knob = static_cast<std::size_t>(c), amount = static_cast<std::size_t>(sqAmount + pg);
+        const float by = v[amount] * 2.0f - 1.0f;
+        std::array<float, controlCount> far = v;
+        far[knob] = clamp01(v[knob] + by);
+        if (std::fabs(far[knob] - v[knob]) < 0.01f) continue;
+        const float reach = far[knob] - v[knob];
+        convertOne(far);
+        now[amount] = clamp01(0.5f + 0.5f * (far[knob] - now[knob]) * by / reach);
+    }
+    v = now;
+}
 
 ProOne::ProOne()
 {
@@ -171,18 +257,8 @@ ProOne::ProOne()
 void ProOne::prepare(unsigned int sampleRate)
 {
     rate = static_cast<float>(sampleRate ? sampleRate : 48000);
-    ladder.fill(0.0f);
-    ladderOut = 0.0f;
-    fEnv = Env{};
-    aEnv = Env{};
-}
-
-float ProOne::noise()
-{
-    seed ^= seed << 13;
-    seed ^= seed >> 17;
-    seed ^= seed << 5;
-    return static_cast<float>(seed) / 2147483648.0f - 1.0f;
+    board.prepare(rate);
+    fade = 0.0f;
 }
 
 void ProOne::push(Event e)
@@ -240,30 +316,6 @@ void ProOne::record(int bank, int note)
     memVersion.fetch_add(1, std::memory_order_release);
 }
 
-float ProOne::Env::tick(float a, float d, float s, float r)
-{
-    switch (stage) {
-    case attack:   // toward a little over the top, as the CEM3310 charges, so it gets there in time
-        level += (1.25f - level) * a;
-        if (level >= 1.0f) { level = 1.0f; stage = decay; }
-        break;
-    case decay:
-        level += (s - level) * d;
-        if (std::fabs(level - s) < 1e-4f) stage = sustain;
-        break;
-    case sustain:
-        level += (s - level) * d;   // the knob moved: follow it
-        break;
-    case release:
-        level -= level * r;
-        if (level < 1e-5f) { level = 0.0f; stage = idle; }
-        break;
-    case idle:
-        break;
-    }
-    return level;
-}
-
 void ProOne::keyDown(int note)
 {
     for (int i = 0; i < heldCount; ++i)
@@ -279,15 +331,97 @@ void ProOne::keyUp(int note)
     heldCount = w;
 }
 
-bool ProOne::render(float* left, float* right, unsigned int frames)
-{
-    if (!on.load(std::memory_order_relaxed)) {
-        if (aEnv.stage == Env::idle) {
-            gateLed.store(false, std::memory_order_relaxed);
-            return false;
+/// @brief In the 8021's place: what the keys, the arpeggiator and the sequencers say, a sample at a time.
+struct ProOne::Player final : p1::Keys {
+    explicit Player(ProOne& one) : o(one) {}
+    Now tick(bool lfoHigh) override
+    {
+        Now now;
+        // --- the clock: the LFO's square, or the transport ---
+        bool step;
+        if (tempo) {
+            o.clockPhase += clockStep;
+            step = o.clockPhase >= 1.0;
+            if (step) o.clockPhase -= 1.0;
+            high = o.clockPhase < 0.5;
+        } else {
+            step = lfoHigh && !o.clockWas;
+            high = lfoHigh;
+        }
+        o.clockWas = lfoHigh;
+        if (arpOn && arpCount > 0 && !o.arpRunning) {   // the arpeggiator's first key starts the clock afresh, and sounds
+            o.arpRunning = true;
+            if (!tempo && !sqDriving) now.restart = o.clockWas = step = high = true;
+        }
+        if (step && !sqDriving) advance();   // the step sequencer playing the voice has it to itself
+        if (o.seq.sample(at++) && sqDriving) retrigger = true;
+
+        // --- the gate and the pitch ---
+        float note = static_cast<float>(o.keyNote);
+        if (sqDriving) {
+            now.gate = o.seq.gate();
+            if (sqFirst) note = sqNote;
+        } else if (arpOn || seqPlay) {
+            now.gate = o.stepGate && high;
+            if (o.stepNote >= 0) note = static_cast<float>(o.stepNote);
+        } else {
+            now.gate = repeatOn ? high : o.keyGate;
+        }
+        now.gate = (now.gate || droneOn) && powered;
+        now.trigger = now.gate && (retrigger || !o.gateWas);
+        retrigger = false;
+        o.gateWas = now.gate;
+        now.a = volts(note);
+        now.b = sqSecond ? volts(sqNote2) : now.a;
+        return now;
+    }
+    void advance()
+    {
+        if (arpOn) {
+            o.stepGate = arpCount > 0;
+            if (arpCount == 0) return;
+            if (arp == 0) o.arpIndex = (o.arpIndex + 1) % arpCount;
+            else if (arpCount == 1) o.arpIndex = 0;
+            else {
+                o.arpIndex += o.arpDir;
+                if (o.arpIndex >= arpCount) { o.arpIndex = arpCount - 2; o.arpDir = -1; }
+                if (o.arpIndex < 0) { o.arpIndex = 1; o.arpDir = 1; }
+            }
+            o.arpIndex = std::clamp(o.arpIndex, 0, arpCount - 1);
+            o.stepNote = arpNotes[o.arpIndex];
+            retrigger = true;
+        } else if (seqPlay) {
+            o.stepGate = false;
+            if (seqLen <= 0) return;
+            o.seqIndex = (o.seqIndex + 1) % seqLen;
+            const int n = o.mem[static_cast<std::size_t>(seqStart + o.seqIndex)].load(std::memory_order_relaxed);
+            o.stepGate = n != rest;
+            if (o.stepGate) { o.stepNote = std::clamp(n + o.transpose, 0, 127); retrigger = true; }
+        } else if (repeatOn && !droneOn) {
+            retrigger = true;
         }
     }
+    static float volts(float note) { return (note - static_cast<float>(p1::Micro::midiOfCode0)) / 12.0f; }
+
+    ProOne& o;
+    bool powered = false, tempo = false, arpOn = false, seqPlay = false, repeatOn = false, droneOn = false, retrigger = false;
+    bool sqDriving = false, sqFirst = false, sqSecond = false, high = false;
+    int arp = 1, arpCount = 0, seqStart = 0, seqLen = 0;
+    const int* arpNotes = nullptr;
+    double clockStep = 0.0;
+    float sqNote = 0.0f, sqNote2 = 0.0f;
+    unsigned at = 0;
+};
+
+bool ProOne::render(float* left, float* right, unsigned int frames)
+{
     const bool powered = on.load(std::memory_order_relaxed);
+    if (!powered && fade < 1e-4f) {
+        if (fade > 0.0f) board.hush();
+        fade = 0.0f;
+        gateLed.store(false, std::memory_order_relaxed);
+        return false;
+    }
     const auto sw = [this](int c) { return static_cast<int>(std::lround(get(c))); };
 
     // --- what the switches say this block --------------------------------------------------
@@ -349,7 +483,6 @@ bool ProOne::render(float* left, float* right, unsigned int frames)
         if (e.on) {
             if (sqDriving) { seq.keyShift(std::clamp(note - keyC1, -36, 36)); continue; }   // a key transposes the step sequencer
             if (seqPlay) { transpose = std::clamp(note - keyC1, -36, 36); continue; }   // a key transposes the sequence
-            legato = heldCount > 0;
             keyDown(note);
             if (seqRec) { record(bankIndex, note); ++recordedThisTake; }
             if (arpOn) continue;
@@ -386,241 +519,50 @@ bool ProOne::render(float* left, float* right, unsigned int frames)
     const int seqStart = bankIndex == 0 ? 0 : len1.load(std::memory_order_relaxed);
     const int seqLen = bankIndex == 0 ? len1.load(std::memory_order_relaxed) : len2.load(std::memory_order_relaxed);
 
-    // --- the controls (the knobs with what the step sequencer's pages add) -----------------------
+    // --- the panel (the knobs with what the step sequencer's pages add) ----------------------------
     const auto kn = [this](int c) { return clamp01(get(c) + modOff[static_cast<std::size_t>(c)]); };
-    const float lfoRate = lfoHz(kn(lfoFreq));
-    const bool tempoClock = sw(clockSync) == 1 && transportRunning.load(std::memory_order_relaxed);
-    const float clockHz = tempoClock ? transportTempo.load(std::memory_order_relaxed) / 60.0f * 4.0f : lfoRate;
-    const bool lSaw = sw(lfoSaw) == 1, lTri = sw(lfoTri) == 1, lPulse = sw(lfoPulse) == 1;
-    const int lSrc = sw(lfoSource);
-    const float aEnvA = 1.0f - std::exp(-1.6f / (stageSeconds(kn(aAttack)) * rate));
-    const float aEnvD = 1.0f - std::exp(-2.3f / (stageSeconds(kn(aDecay)) * rate));
-    const float aEnvR = 1.0f - std::exp(-2.3f / (stageSeconds(kn(aRelease)) * rate));
-    const float fEnvA = 1.0f - std::exp(-1.6f / (stageSeconds(kn(fAttack)) * rate));
-    const float fEnvD = 1.0f - std::exp(-2.3f / (stageSeconds(kn(fDecay)) * rate));
-    const float fEnvR = 1.0f - std::exp(-2.3f / (stageSeconds(kn(fRelease)) * rate));
-    const float aSus = kn(aSustain), fSus = kn(fSustain);
-    // the modulation sources' amounts (audio taper) and where each goes
-    const float amtEnv = kn(modEnvAmount) * kn(modEnvAmount), amtB = kn(modOscBAmount) * kn(modOscBAmount),
-                amtLfo = kn(modLfoAmount) * kn(modLfoAmount);
-    const bool envWheel = sw(modEnvRoute) == 1, bWheel = sw(modOscBRoute) == 1, lfoWheel = sw(modLfoRoute) == 1;
-    const float wheel = kn(modWheel);
-    const int dAF = sw(destAFreq), dAP = sw(destAPw), dBF = sw(destBFreq), dBP = sw(destBPw), dF = sw(destFilter), dR = sw(destRes);
-    const bool envInv = sw(envInvert) == 1;
-    // the oscillators
-    const float tuneSemis = (kn(masterTune) - 0.5f) * 4.0f + bend.load(std::memory_order_relaxed) * 7.0f;
-    const float aSemis = (static_cast<float>(sw(aOctave)) - 1.0f) * 12.0f + (kn(aFreq) - 0.5f) * 12.0f + tuneSemis;
-    const float bSemis = (static_cast<float>(sw(bOctave)) - 1.0f) * 12.0f + (kn(bFreq) - 0.5f) * 12.0f + tuneSemis -
-                         (sw(bLoFreq) == 1 ? 72.0f : 0.0f);
-    const bool bTracks = sw(bKybd) == 1;
-    const bool aSawOn = sw(aSaw) == 1, aPulseOn = sw(aPulse) == 1, syncOn = sw(aSync) == 1;
-    const bool bSawOn = sw(bSaw) == 1, bTriOn = sw(bTri) == 1, bPulseOn = sw(bPulse) == 1;
-    const float aPwK = kn(aPw), bPwK = kn(bPw), triMix = kn(aTriMix);
-    const int bWaves = (bSawOn ? 1 : 0) + (bTriOn ? 1 : 0) + (bPulseOn ? 1 : 0);
-    const float mA = kn(mixA), mB = kn(mixB), mN = kn(mixNoise);
-    const int colour = sw(noiseColour);
-    // the filter
-    const float cutSemis = kn(cutoff) * 120.0f;   // 20 Hz .. 20 kHz
-    const float envSemis = kn(filterEnv) * 96.0f * (envInv ? -1.0f : 1.0f);
-    const float kbdAmt = kn(filterKybd) * 1.333f;   // about 7.5 tracks the keys
-    const float resK = kn(resonance);
-    const float vol = kn(volume);
-    const float level = powered ? vol * vol : 0.0f;
-    // glide
-    const float g = kn(glideRate);
-    const float glideCoef = g > 0.002f ? std::exp(-1.0f / ((0.002f + g * g * 3.0f) * rate)) : 0.0f;
-    const bool autoGlide = sw(glideAuto) == 1;
+    p1::Panel p;
+    p.centred = p.rest = true;
+    p.modEnv = kn(modEnvAmount), p.modOscB = kn(modOscBAmount), p.modLfo = kn(modLfoAmount);
+    const auto route = [&](int c) { return sw(c) == 1 ? p1::Panel::wheel : p1::Panel::direct; };
+    p.routeEnv = route(modEnvRoute), p.routeOscB = route(modOscBRoute), p.routeLfo = route(modLfoRoute);
+    p.destAFreq = sw(destAFreq), p.destAPw = sw(destAPw), p.destBFreq = sw(destBFreq), p.destBPw = sw(destBPw);
+    p.destFilter = sw(destFilter), p.destRes = sw(destRes);
+    p.aFreq = kn(aFreq), p.aOctave = sw(aOctave), p.aSaw = sw(aSaw) == 1, p.aPulse = sw(aPulse) == 1;
+    p.aPw = kn(aPw), p.aSync = sw(aSync) == 1, p.aTri = kn(aTriMix);
+    p.bFreq = kn(bFreq), p.bOctave = sw(bOctave), p.bSaw = sw(bSaw) == 1, p.bTri = sw(bTri) == 1, p.bPulse = sw(bPulse) == 1;
+    p.bPw = kn(bPw), p.bLoFreq = sw(bLoFreq) == 1, p.bKybd = sw(bKybd) == 1;
+    p.lfoFreq = kn(lfoFreq), p.lfoSaw = sw(lfoSaw) == 1, p.lfoTri = sw(lfoTri) == 1, p.lfoPulse = sw(lfoPulse) == 1;
+    p.lfoSource = sw(lfoSource), p.noise = sw(noiseColour);
+    p.mixA = kn(mixA), p.mixB = kn(mixB), p.mixNoise = kn(mixNoise);
+    p.glide = kn(glideRate), p.glideAuto = sw(glideAuto) == 1;
+    p.cutoff = kn(cutoff), p.resonance = kn(resonance), p.filterEnv = kn(filterEnv), p.filterKybd = kn(filterKybd);
+    p.envInvert = sw(envInvert) == 1;
+    p.fAttack = kn(fAttack), p.fDecay = kn(fDecay), p.fSustain = kn(fSustain), p.fRelease = kn(fRelease);
+    p.aAttack = kn(aAttack), p.aDecay = kn(aDecay), p.aSustain = kn(aSustain), p.aRelease = kn(aRelease);
+    p.masterTune = kn(masterTune), p.volume = kn(volume);
+    p.pitchWheel = bend.load(std::memory_order_relaxed), p.modWheel = kn(modWheel);
+    board.set(p);
 
-    float bPrev = 0.0f;
+    // --- the board plays, asking Player for the keys sample by sample ---------------------------------
+    Player player(*this);
+    player.powered = powered;
+    player.tempo = sw(clockSync) == 1 && transportRunning.load(std::memory_order_relaxed);
+    player.clockStep = static_cast<double>(transportTempo.load(std::memory_order_relaxed)) / 60.0 * 4.0 / static_cast<double>(rate);
+    player.arp = arp, player.arpOn = arpOn, player.arpNotes = arpNotes.data(), player.arpCount = arpCount;
+    player.seqPlay = seqPlay, player.seqStart = seqStart, player.seqLen = seqLen;
+    player.repeatOn = repeatOn, player.droneOn = droneOn, player.retrigger = retrigger;
+    player.sqDriving = sqDriving, player.sqFirst = sqFirst, player.sqSecond = sqSecond, player.sqNote = sqNote, player.sqNote2 = sqNote2;
+    if (!arpOn || arpCount == 0) arpRunning = false;
+    board.process(nullptr, left, frames, &player);
     for (unsigned int i = 0; i < frames; ++i) {
-        // --- the LFO, and the clock ----------------------------------------------------------
-        lfoPhase += lfoRate / rate;
-        bool lfoWrap = false;
-        if (lfoPhase >= 1.0) { lfoPhase -= 1.0; lfoWrap = true; }
-        if (lfoWrap) lfoSah = noise();
-        const float lp = static_cast<float>(lfoPhase);
-        float lfo = 0.0f;
-        if (lSaw) lfo += 2.0f * lp - 1.0f;
-        if (lTri) lfo += lp < 0.5f ? 4.0f * lp - 1.0f : 3.0f - 4.0f * lp;
-        if (lPulse) lfo += lp < 0.5f ? 1.0f : -1.0f;
-        if (lSrc == 1) lfo = -lfo;
-        else if (lSrc == 2) lfo = lfoSah;
-        bool tick = false;
-        if (tempoClock) {
-            clockPhase += clockHz / rate;
-            if (clockPhase >= 1.0) { clockPhase -= 1.0; tick = true; }
-        } else {
-            clockPhase = lfoPhase;
-            tick = lfoWrap;
-        }
-        clockHigh = clockPhase < 0.5;
-        if (tick && !sqDriving) {   // the step sequencer playing the voice has it to itself
-            if (arpOn) {
-                if (arpCount > 0) {
-                    if (arp == 0) arpIndex = (arpIndex + 1) % arpCount;
-                    else if (arpCount == 1) arpIndex = 0;
-                    else {
-                        arpIndex += arpDir;
-                        if (arpIndex >= arpCount) { arpIndex = arpCount - 2; arpDir = -1; }
-                        if (arpIndex < 0) { arpIndex = arpCount > 1 ? 1 : 0; arpDir = 1; }
-                    }
-                    arpIndex = std::clamp(arpIndex, 0, arpCount - 1);
-                    stepNote = arpNotes[static_cast<std::size_t>(arpIndex)];
-                    stepGate = true;
-                    retrigger = true;
-                } else {
-                    stepGate = false;
-                }
-            } else if (seqPlay) {
-                if (seqLen > 0) {
-                    seqIndex = (seqIndex + 1) % seqLen;
-                    const int n = mem[static_cast<std::size_t>(seqStart + seqIndex)].load(std::memory_order_relaxed);
-                    stepGate = n != rest;
-                    if (stepGate) { stepNote = std::clamp(n + transpose, 0, 127); retrigger = true; }
-                } else {
-                    stepGate = false;
-                }
-            }
-            if (repeatOn && !droneOn && !arpOn && !seqPlay) retrigger = true;
-        }
-
-        // --- the step sequencer's clock: its own rate, or the transport's beat ----------------------
-        if (seq.sample(i) && sqDriving) retrigger = true;
-
-        // --- the gate ---------------------------------------------------------------------------
-        bool gate;
-        float target = static_cast<float>(keyNote);
-        if (sqDriving) {
-            gate = seq.gate();
-            if (sqFirst) target = sqNote;
-        } else if (arpOn || seqPlay) {
-            gate = stepGate && clockHigh;
-            target = static_cast<float>(stepNote >= 0 ? stepNote : keyNote);
-        } else if (repeatOn) {
-            gate = clockHigh;
-        } else {
-            gate = keyGate;
-        }
-        if (droneOn) gate = true;
-        gate = gate && powered;
-        if (retrigger && gate) { fEnv.gate(true); aEnv.gate(true); }
-        else if (gate != gateWas) { fEnv.gate(gate); aEnv.gate(gate); }
-        retrigger = false;
-        gateWas = gate;
-
-        // --- glide --------------------------------------------------------------------------------
-        const bool glideNow = !autoGlide || (legato && heldCount > 1 && !arpOn && !seqPlay && !sqDriving);
-        const float t = target;
-        glideNote = glideNow && glideCoef > 0.0f ? t + (glideNote - t) * glideCoef : t;
-        glideNote2 = !sqSecond ? glideNote : glideNow && glideCoef > 0.0f ? sqNote2 + (glideNote2 - sqNote2) * glideCoef : sqNote2;
-
-        // --- the envelopes and the modulation buses ---------------------------------------------
-        const float fe = fEnv.tick(fEnvA, fEnvD, fSus, fEnvR);
-        const float ae = aEnv.tick(aEnvA, aEnvD, aSus, aEnvR);
-        const float envSrc = envInv ? -fe : fe;
-        float direct = 0.0f, wheelBus = 0.0f;
-        (envWheel ? wheelBus : direct) += amtEnv * envSrc;
-        (bWheel ? wheelBus : direct) += amtB * bPrev;
-        (lfoWheel ? wheelBus : direct) += amtLfo * lfo;
-        wheelBus *= wheel;
-        const auto bus = [&](int d) { return d == 0 ? wheelBus : (d == 2 ? direct : 0.0f); };
-
-        // --- OSC B (first: it modulates A and syncs it) ---------------------------------------
-        const float bNote = (bTracks ? glideNote2 : static_cast<float>(keyC1)) + bSemis + bus(dBF) * 36.0f;
-        const float incB = std::min(0.45f, 440.0f * std::exp2((bNote - 69.0f) / 12.0f) / rate);
-        phaseB += incB;
-        bool wrapB = false;
-        if (phaseB >= 1.0) { phaseB -= 1.0; wrapB = true; }
-        const float tb = static_cast<float>(phaseB);
-        const float pwB = clamp01(bPwK + bus(dBP) * 0.45f);
-        float bOut = 0.0f;
-        if (bSawOn) bOut += 2.0f * tb - 1.0f - blep(tb, incB);
-        if (bTriOn) bOut += tb < 0.5f ? 4.0f * tb - 1.0f : 3.0f - 4.0f * tb;
-        if (bPulseOn) {
-            if (pwB <= 0.001f) bOut -= 1.0f;
-            else if (pwB >= 0.999f) bOut += 1.0f;
-            else {
-                float p = tb < pwB ? 1.0f : -1.0f;
-                p += blep(tb, incB);
-                float tf = tb - pwB;
-                if (tf < 0.0f) tf += 1.0f;
-                p -= blep(tf, incB);
-                bOut += p;
-            }
-        }
-        bPrev = bWaves > 0 ? bOut / static_cast<float>(bWaves) : 0.0f;
-
-        // --- OSC A ---------------------------------------------------------------------------------
-        const float aNote = glideNote + aSemis + bus(dAF) * 36.0f;
-        const float incA = std::min(0.45f, 440.0f * std::exp2((aNote - 69.0f) / 12.0f) / rate);
-        phaseA += incA;
-        if (phaseA >= 1.0) phaseA -= 1.0;
-        if (syncOn && wrapB) phaseA = static_cast<double>(tb) * static_cast<double>(incA / std::max(incB, 1e-6f));
-        const float ta = static_cast<float>(phaseA);
-        const float pwA = clamp01(aPwK + bus(dAP) * 0.45f);
-        float aOut = 0.0f;
-        if (aSawOn) {
-            const float saw = 2.0f * ta - 1.0f - blep(ta, incA);
-            const float tri = ta < 0.5f ? 4.0f * ta - 1.0f : 3.0f - 4.0f * ta;
-            aOut += saw + triMix * (tri - saw);   // the mod: the saw mixed toward a triangle
-        }
-        if (aPulseOn) {
-            if (pwA <= 0.001f) aOut -= 1.0f;
-            else if (pwA >= 0.999f) aOut += 1.0f;
-            else {
-                float p = ta < pwA ? 1.0f : -1.0f;
-                p += blep(ta, incA);
-                float tf = ta - pwA;
-                if (tf < 0.0f) tf += 1.0f;
-                p -= blep(tf, incA);
-                aOut += p;
-            }
-        }
-
-        // --- noise (white, or the mod's pink and red) -----------------------------------------
-        const float w = noise();
-        float n = w;
-        if (colour == 1) {
-            pink[0] = 0.99765f * pink[0] + w * 0.0990460f;
-            pink[1] = 0.96300f * pink[1] + w * 0.2965164f;
-            pink[2] = 0.57000f * pink[2] + w * 1.0526913f;
-            n = (pink[0] + pink[1] + pink[2] + w * 0.1848f) * 0.25f;
-        } else if (colour == 2) {
-            red = 0.995f * red + w * 0.1f;
-            n = red * 0.9f;
-        }
-
-        // --- the mixer into the CEM3320: four poles, the feedback saturated ---------------------
-        const float mix = 0.45f * (mA * aOut + mB * bOut + mN * n);
-        const float cutNote = cutSemis + envSemis * fe + kbdAmt * (glideNote - static_cast<float>(keyC1)) + bus(dF) * 60.0f;
-        const float hz = std::clamp(20.0f * std::exp2(cutNote / 12.0f), 10.0f, rate * 0.45f);
-        const float gw = std::tan(3.14159265f * hz / rate);
-        const float G = gw / (1.0f + gw);
-        const float k = std::clamp(resK + bus(dR) * 0.6f, 0.0f, 1.2f) * 5.7f;   // about 7 on the knob: it sings
-        const float x = std::tanh(mix * 1.4f);
-        float y = x - std::tanh(ladderOut * k) + 1e-9f * w;
-        for (float& z : ladder) {
-            const float v = (y - z) * G;
-            const float out = v + z;
-            z = out + v;
-            y = out;
-        }
-        ladderOut = y;
-
-        // --- the VCA, out through the coupling capacitor ---------------------------------------
-        levelSmooth += (level - levelSmooth) * 0.002f;
-        const float s = y * (1.0f + k * 0.12f) * ae * levelSmooth * 1.3f;
-        const float dc = s - dcIn + 0.9987f * dcOut;   // about 10 Hz
-        dcIn = s;
-        dcOut = dc;
-        const float o = std::tanh(dc);
-        left[i] = o;
-        right[i] = o;
+        fade += ((powered ? 1.0f : 0.0f) - fade) * 0.002f;
+        left[i] = right[i] = std::clamp(left[i] * fade * outGain, -1.0f, 1.0f);
     }
     gateLed.store(gateWas, std::memory_order_relaxed);
-    noteLed.store(static_cast<int>(std::lround(glideNote)), std::memory_order_relaxed);
+    noteLed.store(static_cast<int>(std::lround(board.noteNow())), std::memory_order_relaxed);
     stepLed.store(arpOn ? arpIndex : (seqPlay ? seqIndex : -1), std::memory_order_relaxed);
     seq.end();
-    lfoLed.store(std::fabs(static_cast<float>(lfoPhase) - 0.5f) * 2.0f, std::memory_order_relaxed);
+    lfoLed.store(std::fabs(board.lfoNow() - 0.5f) * 2.0f, std::memory_order_relaxed);
     return true;
 }

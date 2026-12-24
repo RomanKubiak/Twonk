@@ -11,7 +11,7 @@ INC       = -I../include -I../../eyes/video/include -I../../limbs/odyssey/includ
 
 TESTS = test_xypad test_clockin test_keyarp test_recorder test_keytrigger test_seqcell test_pads test_thermal test_mediawatch test_insert_presets test_external test_groove test_blast test_rack test_drumcell test_drum_cells test_synth test_seq test_session test_presets test_linkwatch test_effects \
         test_modmatrix test_looper test_chip test_ctrlr test_vacmod test_transport test_mixer test_mod \
-        test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive test_schaltwerk \
+        test_drone test_swarmatron test_proone test_proone_board test_mc202 test_wasp test_pif test_additive test_schaltwerk \
         test_2k2m test_spring test_hive test_alienator test_mididecode test_videofx test_cell test_cellui \
         test_cellrack test_alienator_cell test_vacmod_cell test_2k2m_cell test_spring_cell test_bbd \
         test_inserts_cell test_screens test_synth_cell test_drop test_grains test_tresonator test_glitch test_openrig test_sher test_tuner test_resonator test_comb test_slicer test_ps101 test_filter test_metasonix test_lemus test_arcade
@@ -235,7 +235,7 @@ test_inserts_cell: test_inserts_cell.cpp ../src/CellHost.cpp ../include/CellHost
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -I../cells/filter -I../cells/plate -o $@ test_inserts_cell.cpp $(INSERTS_UNITS) ../src/CellHost.cpp -lpthread
 
 # the ACID page's synths as cells, and the core's stand-ins for them
-SYNTH_UNITS = ../src/ProOne.cpp ../src/Wasp.cpp ../src/Pif.cpp ../src/Laika.cpp ../src/StepSeq.cpp ../src/ToneBender.cpp
+SYNTH_UNITS = ../src/ProOne.cpp ../src/ProOneBoard.cpp ../src/Wasp.cpp ../src/Pif.cpp ../src/Laika.cpp ../src/StepSeq.cpp ../src/ToneBender.cpp
 synthcells/%: ../cells/%/main.cpp ../cells/runtime/Instrument.hpp ../include/cell/Instrument.hpp $(SYNTH_UNITS) $(CELL_DEPS) sections_empty.o
 	mkdir -p synthcells
 	$(PROGRAM) $(CXXFLAGS) $(INC) -I../cells/runtime -o $@ $< $(SYNTH_UNITS) ../cells/runtime/Cell.cpp sections_empty.o -lpthread
@@ -546,8 +546,11 @@ test_pif: test_pif.cpp ../src/Pif.cpp ../src/Laika.cpp ../src/StepSeq.cpp ../inc
 test_mc202: test_mc202.cpp ../src/Mc202.cpp ../include/Mc202.hpp
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_mc202.cpp ../src/Mc202.cpp
 
-test_proone: test_proone.cpp ../src/ProOne.cpp ../src/StepSeq.cpp ../src/ToneBender.cpp ../include/ProOne.hpp ../include/StepSeq.hpp ../include/ToneBender.hpp
-	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_proone.cpp ../src/ProOne.cpp ../src/StepSeq.cpp ../src/ToneBender.cpp
+test_proone: test_proone.cpp ../src/Parameters.cpp ../include/ProOneSession.hpp ../src/ProOne.cpp ../src/ProOneBoard.cpp ../include/ProOneBoard.hpp ../src/StepSeq.cpp ../src/ToneBender.cpp ../include/ProOne.hpp ../include/StepSeq.hpp ../include/ToneBender.hpp
+	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_proone.cpp ../src/Parameters.cpp ../src/ProOne.cpp ../src/ProOneBoard.cpp ../src/StepSeq.cpp ../src/ToneBender.cpp
+
+test_proone_board: test_proone_board.cpp ../src/ProOneBoard.cpp ../include/ProOneBoard.hpp
+	$(PROGRAM) $(CXXFLAGS) -O2 $(SAN) $(INC) -o $@ test_proone_board.cpp ../src/ProOneBoard.cpp
 
 test_swarmatron: test_swarmatron.cpp ../src/Swarmatron.cpp ../include/Swarmatron.hpp
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_swarmatron.cpp ../src/Swarmatron.cpp

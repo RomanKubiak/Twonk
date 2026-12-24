@@ -3,6 +3,7 @@
 #include "CellPanelView.hpp"
 
 #include "NoteRecorder.hpp"
+#include "ProOneSession.hpp"
 
 #include "ModEngine.hpp"
 #include "Widgets/Glitch.hpp"
@@ -4253,6 +4254,7 @@ void App::SeqNotes::noteOff(int target, int note)
 void App::applySession(const std::string& body)
 {
     session.apply(body);
+    if (const int n = convertProOnes(body, params)) std::printf("session: %d Pro-One panels moved to the board's knobs\n", n);
     // a session from before the RackAttack model: its ATTACK tracks' old sound parameters are gone,
     // so each takes its preset's new values (the old presets' places hold RackAttack sounds of their kind)
     if (body.find(".synth.ra.") == std::string::npos &&
