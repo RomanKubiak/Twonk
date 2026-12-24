@@ -15,6 +15,7 @@
 #include <string>
 #include <vector>
 
+#include "Asleep.hpp"
 #include "Cell.hpp"
 #include "Controls.hpp"
 #include "Describe.hpp"
@@ -74,14 +75,16 @@ public:
     void process(const cell::Io& io) override
     {
         const unsigned int n = std::min(io.frames, static_cast<unsigned int>(cell::maxFrames));
+        wakeFor(io.midi, io.midiCount);
         busy = pump(static_cast<double>(n) / rate);
-        if (io.midiCount) wake();
         const float toGain = gainWanted();
         if (resting && !busy) {
             for (std::size_t c = 0; c < 2; ++c) std::fill_n(io.out[c], n, 0.0f);
             gain = toGain;
+            sleepOn(io.midi, io.midiCount);
             return;
         }
+        asleep.tell([&](const cell::MidiEvent& e) { forward(e); });
         unsigned int at = 0;
         for (unsigned int e = 0; e <= io.midiCount; ++e) {
             const unsigned int to = e < io.midiCount ? std::clamp(io.midi[e].frame, at, n) : n;
@@ -307,9 +310,14 @@ private:
         still = 0.0;
     }
     template <class... Byte>
-    void send(Byte... bytes)
+    void post(Byte... bytes)   // not worth waking for
     {
         (unit->midiIn(static_cast<std::uint8_t>(bytes)), ...);
+    }
+    template <class... Byte>
+    void send(Byte... bytes)
+    {
+        post(bytes...);
         wake();
     }
     void quieten()
@@ -323,10 +331,25 @@ private:
         held = 0;
         sounding = -1;
     }
+    bool mine(const cell::MidiEvent& e) const
+    {
+        const int channel = static_cast<int>(std::lround(late(lChannel)));
+        return channel == 0 || e.addressed() || (e.bytes[0] & 0x0F) == channel - 1;
+    }
+    /// @brief A key goes down among @p count events: only that ends the rest.
+    void wakeFor(const cell::MidiEvent* events, unsigned int count)
+    {
+        if (resting && std::any_of(events, events + count, [&](const cell::MidiEvent& e) { return cell::Asleep::plays(e) && mine(e); })) wake();
+    }
+    void sleepOn(const cell::MidiEvent* events, unsigned int count)
+    {
+        for (unsigned int i = 0; i < count; ++i)
+            if (mine(events[i])) asleep.keep(events[i]);
+    }
     void forward(const cell::MidiEvent& e)
     {
-        const int kind = e.bytes[0] & 0xF0, channel = static_cast<int>(std::lround(late(lChannel)));
-        if (channel > 0 && !e.addressed() && (e.bytes[0] & 0x0F) != channel - 1) return;
+        const int kind = e.bytes[0] & 0xF0;
+        if (!mine(e)) return;
         if (kind == 0x80 || kind == 0x90) {
             std::uint8_t& down = keys[e.bytes[1] & 127u];
             const bool on = kind == 0x90 && e.bytes[2] > 0;
@@ -336,11 +359,11 @@ private:
         } else if (kind == 0xB0) {
             if (e.bytes[1] == 0 || e.bytes[1] == 32) return;   // the program is the PROGRAM control's
             if (e.bytes[1] >= 120) return quieten();
-            send(kind, e.bytes[1], e.bytes[2]);
+            post(kind, e.bytes[1], e.bytes[2]);
         } else if (kind == 0xE0) {
-            send(kind, e.bytes[1], e.bytes[2]);
+            post(kind, e.bytes[1], e.bytes[2]);
         } else if (kind == 0xD0) {
-            send(kind, e.bytes[1]);
+            post(kind, e.bytes[1]);
         }
     }
     /// @brief The joystick, the touch and the button, as MIDI.
@@ -348,11 +371,14 @@ private:
     {
         const auto changedTo = [](int& was, int now) { return was == now ? false : (was = now, true); };
         const auto of = [&](int own) { return std::clamp(static_cast<int>(std::lround(v[own] * 127.0f)), 0, 127); };
-        if (changedTo(sentBend, std::clamp(static_cast<int>(std::lround((v[oBend] + 1.0f) * 8192.0f)), 0, 16383))) send(0xE0, sentBend & 127, sentBend >> 7);
-        if (changedTo(sentUp, of(oPitchMg))) send(0xB0, 1, sentUp);
-        if (changedTo(sentDown, of(oFilterMg))) send(0xB0, 2, sentDown);
-        if (changedTo(sentTouch, of(oTouch))) send(0xD0, sentTouch);
         const bool hit = late(lHit) > 0.5f;
+        if (hit && sounding < 0) wake();
+        if (!resting) {   // at rest they are kept where they are, for the next note
+            if (changedTo(sentBend, std::clamp(static_cast<int>(std::lround((v[oBend] + 1.0f) * 8192.0f)), 0, 16383))) post(0xE0, sentBend & 127, sentBend >> 7);
+            if (changedTo(sentUp, of(oPitchMg))) post(0xB0, 1, sentUp);
+            if (changedTo(sentDown, of(oFilterMg))) post(0xB0, 2, sentDown);
+            if (changedTo(sentTouch, of(oTouch))) post(0xD0, sentTouch);
+        }
         if (hit == (sounding >= 0)) return;
         if (hit) {
             sounding = std::clamp(static_cast<int>(std::lround(late(lNote))), 0, 127);
@@ -455,6 +481,7 @@ private:
         return f;
     }();
 
+    cell::Asleep asleep;
     std::unique_ptr<korgm1::Machine> unit;
     std::array<Record, programs> records{};
     Record want{};                                   ///< The program as it should be.

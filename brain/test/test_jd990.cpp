@@ -369,8 +369,10 @@ void sound()
     }
     // it rests: nothing, to the bit; and a key wakes it
     double silent = 0.0;
-    while (!rig.cell.rests() && silent < 30.0) rig.play(0.5), silent += 0.5;
+    while (!rig.cell.rests() && silent < 30.0) rig.play(0.5, {message(0xD0, 31 + static_cast<int>(silent * 2.0) % 2, 0)}), silent += 0.5;   // under a touch that is never still
     std::printf("jd990: rests %.0f s after the sound\n", silent);
+    CHECK(rig.cell.rests());
+    rig.play(0.2, {message(0xD0, 33, 0), message(0xB0, 1, 9)});
     CHECK(rig.cell.rests());
     const auto nothing = rig.play(0.2);
     CHECK(std::all_of(nothing.first.begin(), nothing.first.end(), [](float x) { return x == 0.0f; }));

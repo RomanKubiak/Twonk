@@ -329,34 +329,35 @@ local function button(name, x, y, w, h, c) box(x, y, w, h, c, false) write(name,
 -- time: where it begins; no level: down to nothing, or to the middle); the key is let go after step `hold`. A handle goes sideways
 -- for its time and up and down for its level; two quick taps give both back to the program. `ghosts`: other
 -- envelopes' steps with their colours, thin behind it; `middle`: its levels go both ways from there; `words`: the
--- times are written under it
+-- times are written under it; a step that is `full` goes all the way up; `slope`: a value that lets the held level
+-- rise or fall, its middle none (a ghost's own is its third)
 local function envelope(steps, hold, x, y, w, h, c, o)
   o = o or {}
   local n = 0
   for _, p in ipairs(steps) do if p.time then n = n + 1 end end
   local gap, foot = w * 0.09, y + h - (o.words and 34 or 14)
   local each, tall = (w - 32 - gap) / n, foot - y - 16
-  local function points(list)
+  local function points(list, slope)
     local at, to, line = x + 16, {}, {}
     for i, p in ipairs(list) do
       if p.time then
         if #line == 0 then line[1], line[2] = at, o.middle and foot - tall / 2 or foot end
         at = at + 3 + shareOf(p.time) * (each - 3)
       end
-      local up = foot - (p.level and shareOf(p.level) or o.middle and 0.5 or 0) * tall
+      local up = foot - (p.level and shareOf(p.level) or p.full and 1 or o.middle and 0.5 or 0) * tall
       to[i] = { at, up }
       line[#line + 1], line[#line + 2] = at, up
-      if i == hold then at = at + gap line[#line + 1], line[#line + 2] = at, up end
+      if i == hold then at = at + gap up = slope and max(foot - tall, min(foot, up - (shareOf(slope) - 64 / 127) * 2 * tall)) or up line[#line + 1], line[#line + 2] = at, up end
     end
     return to, line
   end
   screen(x, y, w, h, c)
   if o.middle then line(x, foot - tall / 2, x + w, foot - tall / 2, tint(c, 0.4), 1) end
   for _, g in ipairs(o.ghosts or {}) do
-    local _, l = points(g[1])
+    local _, l = points(g[1], g[3])
     path(l, tint(g[2], 0.45), 1.5)
   end
-  local to, l = points(steps)
+  local to, l = points(steps, o.slope)
   local off = to[hold][1] + gap
   for k = 0, 9 do rect(off - 1, y + 8 + k * (foot - y - 8) / 10, 2, (foot - y - 8) / 20, { colour = tint(white, 0.35), fill = true }) end
   if h > 120 then write("KEY OFF", off - 40, y + 12, 80, 2, tint(white, 0.45), 0) end

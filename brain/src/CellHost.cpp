@@ -336,7 +336,10 @@ struct CellHost::Impl {
                         gen.fetch_add(1, std::memory_order_release);
                         isLive.store(true, std::memory_order_release);
                         say("ready, pid " + std::to_string(pid));
-                    } else if (now - started > readyTimeout) {
+                    } else if (const std::uint32_t b = shm->heartbeat.load(std::memory_order_relaxed); b != beat) {
+                        beat = b;   // it is long in the making, and says so (cell::alive)
+                        lastBeat = now;
+                    } else if (now - lastBeat > readyTimeout) {
                         kill(pidfd, "not ready after 5 s");
                     }
                     continue;

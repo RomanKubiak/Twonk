@@ -32,6 +32,7 @@ to do.
 | | `brain/cells/korgm1/rom/m1_ic42.bin` | 524288 | `9bda08cf5bddb733f203ed2f6622f18d9635d575` | Korg M1, waves (IC42) |
 | | `brain/cells/korgm1/rom/m1_ic43.bin` | 524288 | `bf87f16fa6af1a3076c19c12901b02cbefac3fce` | Korg M1, waves (IC43) |
 | | `brain/cells/korgm1/rom/M1preld.syx` | 49791 | `e806bfdd9f4e6e29101414ef74a15172a32fd06c` | Korg M1, the factory sounds, Korg's own SysEx file |
+| [virusc](virusc/rom/README.md) | `brain/cells/virusc/rom/virus_c.bin` | 524288 | `4c34546889d90522a8d85300c471f18339f88f72` | Access Virus C, OS 6.6 and its 768 programs |
 
 The jd990 also has wave ROMs, without which it builds but is silent: `jd990_wa.bin`, `jd990_wb.bin` and
 `jd990_wc.bin`, or in their place the JD-800's three. Their sizes and sums are in its

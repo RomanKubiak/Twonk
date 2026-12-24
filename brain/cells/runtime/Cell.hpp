@@ -51,6 +51,10 @@ public:
     /// @brief All parameter values (the descriptor's order), whenever any of them moved.
     virtual void setParams(const float* values, int count) = 0;
     virtual void process(const Io& io) = 0;
+    /// @brief Called when a block's sound is on its way to the core: a cell that is heavy, and uneven from block to
+    ///        block, can make its next block here instead of in @ref process. A block that takes long then borrows
+    ///        from the next, for a block more of delay.
+    virtual void after() {}
     /// @brief The meters since the last call (the descriptor's order), then back to rest.
     virtual void readMeters(float* /*values*/, int /*count*/) {}
     /// @brief Parameter @p index's value as the cell shows it ("104.00 Hz"). @p out comes holding
@@ -79,6 +83,10 @@ struct Spec {
 ///        core passes them: the shared memory's fd (3) and the processing threads' SCHED_FIFO
 ///        priority.
 int run(int argc, char** argv, const Spec& spec);
+
+/// @brief A cell that takes long to make (its Processor's constructor, prepare and first setParams) says so every
+///        second or so: the core gives up on one that is not ready 5 s after it was started, or after the last of these.
+void alive();
 
 /// @brief Describe a parameter that takes any value in [@p min, @p max].
 void addParam(Descriptor& d, const char* id, const char* label, const char* group, float min, float max, float def,

@@ -331,6 +331,13 @@ void sound()
     std::printf("korgm1: rests %.1f s after the key\n", silent);
     CHECK(r.cell.rests());
     CHECK(level(r.play(0.2)) < -190.0);
+    // a keyboard whose touch is never still neither keeps it awake nor wakes it, and what it was turned to is not lost
+    r.play(0.3, {message(0x90, 60, 100)}), r.play(0.1, {message(0x80, 60, 0)});
+    double jitter = 0.0;
+    for (; !r.cell.rests() && jitter < 20.0; jitter += 0.05) r.play(0.05, {message(0xD0, 31 + static_cast<int>(jitter * 20.0) % 2, 0)});
+    CHECK(r.cell.rests());
+    r.play(0.1, {message(0xD0, 32, 0), message(0xB0, 1, 77), message(0x80, 60, 0), message(0xE0, 0, 64)});
+    CHECK(r.cell.rests());
     r.set("a.cutoff", 80.0f);   // edited while it rests
     r.play(0.3);
     CHECK(arrived(r, "resting"));

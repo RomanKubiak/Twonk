@@ -683,6 +683,23 @@ if(KORGM1_OK)
     set_source_files_properties(cells/korgm1/Rom.S PROPERTIES COMPILE_OPTIONS "-Wa,-I${M1}/rom;-Wa,-I${M1_OUT}" OBJECT_DEPENDS "${M1_ROMS};${M1_OUT}/m1_ram.bin")
 endif()
 
+# VIRUSC: lemus's Access Virus C (AGPL-3.0) on dsp56300's DSP56300 (GPL-3.0), running the instrument's own firmware
+twonk_rom(VIRUSC_ROM_OK virusc cells/virusc/rom/virus_c.bin 4c34546889d90522a8d85300c471f18339f88f72)
+if(VIRUSC_ROM_OK)
+    set(VC ${CMAKE_SOURCE_DIR}/cells/virusc)
+    set(VC_CORE ${VC}/upstream/virusc/core)
+    file(GLOB_RECURSE VC_SOURCES CONFIGURE_DEPENDS ${VC_CORE}/*.cpp)
+    add_library(virusc_engine STATIC ${VC_SOURCES})
+    set_target_properties(virusc_engine PROPERTIES CXX_STANDARD 17)
+    target_include_directories(virusc_engine SYSTEM PUBLIC ${VC}/upstream ${VC_CORE}/dsp56300 ${VC_CORE}/dsp56300/asmjit/src)
+    target_compile_definitions(virusc_engine PUBLIC ASMJIT_STATIC DSP56300_DEBUGGER=0)
+    target_compile_options(virusc_engine PRIVATE -O3 -w -fconstexpr-loop-limit=10000000 $<$<STREQUAL:${CMAKE_SYSTEM_PROCESSOR},aarch64>:-mno-outline-atomics>)
+    twonk_cell(virusc SOURCES cells/virusc/main.cpp cells/virusc/Rom.S LUA cells/virusc/panel.lua LUA_LIB cells/runtime/neon.lua LUA_DATA cells/virusc/programs.lua)
+    target_link_libraries(virusc PRIVATE virusc_engine)
+    set_source_files_properties(cells/virusc/main.cpp PROPERTIES COMPILE_OPTIONS "-O3")
+    set_source_files_properties(cells/virusc/Rom.S PROPERTIES COMPILE_OPTIONS "-Wa,-I${VC}/rom" OBJECT_DEPENDS ${VC}/rom/virus_c.bin)
+endif()
+
 # JD990: gearmulator's Roland JD-990 (GPL-3.0) running the instrument's own firmware, which is not in the
 # repository either: left out without it, as QUADRAVERB is. Its waves are in more ROMs: the JD-990's own three
 # (known by their MD5, as upstream knows them), or the JD-800's three, which have the first 108 of the 195

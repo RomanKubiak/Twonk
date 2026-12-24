@@ -30,6 +30,7 @@ GPL-3.0, like the geonkick drum cell),
 [quadraverb](cells/quadraverb.md), the QUADRAVERB (the Alesis QuadraVerb Plus, its own firmware on lemus's model of the unit; AGPL-3.0, and built only when its ROM is in the source tree: [ROMS.md](../../brain/cells/ROMS.md)),
 [jd990](cells/jd990.md), the JD-990 (the Roland synthesizer, its own firmware on gearmulator's model of it, and its effects for the slot's sound; GPL-3.0, needs ROMs too),
 [korgm1](cells/korgm1.md), the M1 (the Korg synthesizer, its own OS on lemus's model of it, for the POLY page only; AGPL-3.0, needs ROMs too),
+[virusc](cells/virusc.md), the VIRUS C (the Access synthesizer, likewise, its DSP by dsp56300's emulator; the heaviest there is: some six keys at once),
 [tr707](cells/tr707.md), the TR-707 (a drum machine on a tab of the DRUMS page, ten channels out to ten mixer strips; lemus's model of it, AGPL-3.0, needs ROMs too),
 [hr16b](cells/hr16b.md), the HR-16:B, and [r100](cells/r100.md), the R-100 (the Alesis and the Kawai, likewise),
 [ry30](cells/ry30.md), the RY30 (the Yamaha, likewise; its voices are written down by its own firmware as the cell is built),
@@ -130,13 +131,19 @@ option's index), with the cell's texts; they are the editor's, not session value
   the cell as fd 3. It outlives the process: a restarted cell finds the parameter values where
   the last one left them. Its layout is `cell::Shared` (Abi.hpp): a header, the cell's
   descriptor, and per instance the parameters, value texts, meters, two MIDI rings and the lane.
+- **Synths that rest.** One whose instrument costs as much silent as sounding stops it after a while of silence. Only a
+  key going down ends that ([Asleep.hpp](../../brain/cells/runtime/Asleep.hpp)): some keyboards send a touch that jitters
+  for ever. The last of each controller is kept, and given to the instrument before the next note.
+- **Heavy and uneven cells.** A pipelined cell may make its next block in `Processor::after()`, when the last has gone
+  out, instead of in `process()`: a block that takes long borrows from the next, for one block more of delay
+  ([virusc](cells/virusc.md)).
 - **Starting.** `posix_spawn` (vfork-style: no copy of the core's memory), the child at normal
   priority with signals reset; `pidfd_open` gives a descriptor for exactly that process. The
   pidfd turns readable when the cell exits, however it exits, and `pidfd_send_signal` cannot
   hit another process that has taken a recycled pid. The cell's program is
   `cells/<name>` next to the core's binary (`CellHost::defaultPath`).
 - **Watching.** A supervisor thread (normal priority) kills the cell when it does not say it is
-  ready within 5 s, when its heartbeat stops for 2 s (it froze), or when an instance has sent no
+  ready within 5 s (of its last `cell::alive()`, for one that takes long and says so), when its heartbeat stops for 2 s (it froze), or when an instance has sent no
   block back for 1 s while blocks went out (it is stuck in its processing). It starts it again
   after a pause: 0.5 s, doubling with each quick failure to 10 s, back to 0.5 s once a cell has
   run for 30 s. Every start, exit and kill is in the journal: `journalctl -u twonk | grep "cell "`.
@@ -231,7 +238,7 @@ The LOOP page's [slicer](cells/slicer.md) (the SLICER, after INTERSECT) is an in
 as well, with its own stand-in (`SlicerCell`). It has a single extra: the sample and its slices
 reach it in the memory after `cell::Shared`, not in the panel block.
 
-The POLY page's synths, today the [jd990](cells/jd990.md) and the [korgm1](cells/korgm1.md), are not of this kind: they have far more values than the
+The POLY page's synths, today the [jd990](cells/jd990.md), the [korgm1](cells/korgm1.md) and the [virusc](cells/virusc.md), are not of this kind: they have far more values than the
 panel block and a panel of their own, so each is an ordinary slot's cell in a slot past the inserts
 (`CellRack::polySlot`), taken in two halves like these. Another one for the page: a cell as for a slot, and its
 type at the end of `polyTypes` in [CellRack.cpp](../../brain/src/CellRack.cpp); one that is no insert as well stands

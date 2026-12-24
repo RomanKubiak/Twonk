@@ -5,6 +5,7 @@
 #include "../cells/quadraverb/Describe.hpp"
 #include "../cells/jd990/Describe.hpp"
 #include "../cells/korgm1/Describe.hpp"
+#include "../cells/virusc/Describe.hpp"
 #include "json.hpp"
 
 #include <algorithm>
@@ -880,6 +881,9 @@ int main(int, char** argv)
         if (std::ifstream("./korgm1_test"))
             for (const char* page : {"sound", "pitch", "filter", "amp", "envelopes", "mg", "control", "effects", "play"})
                 panels.push_back({"./korgm1_test", m1::describe, page});
+        if (std::ifstream("./virusc_test"))
+            for (const char* page : {"osc", "mixer", "filter", "envelopes", "lfo", "matrix", "effects", "arp", "play"})
+                panels.push_back({"./virusc_test", virusc_cell::describe, page});
         for (const Panel& each : panels)
         sweeps.insert(each.page ? sweeps.begin() : sweeps.end(), [&, panel = each] {
             cellui::Sections s;
@@ -891,9 +895,13 @@ int main(int, char** argv)
                     CHECK(at != std::string::npos);
                     if (at != std::string::npos) s.lua.replace(at, from.size(), to);
                 };
-                swap("\"a\", \"envelopes\"", "\"a\", \"" + std::string(panel.page) + "\"");
                 swap("each - 6, 42) then open = t end", "each - 6, 42) then end");
-                swap("then open = \"envelopes\" end", "then end");
+                if (panel.program == std::string("./virusc_test")) {
+                    swap("local open = \"osc\"", "local open = \"" + std::string(panel.page) + "\"");
+                } else {
+                    swap("\"a\", \"envelopes\"", "\"a\", \"" + std::string(panel.page) + "\"");
+                    swap("then open = \"envelopes\" end", "then end");
+                }
             }
             cell::Descriptor d{};
             std::snprintf(d.name, sizeof d.name, "%s", panel.program + 2);

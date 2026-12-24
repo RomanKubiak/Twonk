@@ -25,6 +25,7 @@ namespace cell {
 namespace {
 
 std::atomic<bool> leaving{false};
+Shared* starting = nullptr;   ///< The core's memory until the cell is ready (@ref alive).
 
 void copyName(char* to, std::size_t size, const char* from) { std::snprintf(to, size, "%s", from ? from : ""); }
 
@@ -215,6 +216,7 @@ void serve(Shared& shm, const Descriptor& d, int index, Processor& p, int priori
         b.doneSeq.store(r, std::memory_order_release);
         futexWake(b.doneSeq);   // a core that waits for it (synchronous)
         lane.busy.store(0, std::memory_order_release);
+        p.after();
     }
 }
 
@@ -404,6 +406,11 @@ void printDescriptor(const Descriptor& d, std::FILE* to)
     std::fprintf(to, "]}\n");
 }
 
+void alive()
+{
+    if (starting) starting->heartbeat.fetch_add(1, std::memory_order_relaxed);
+}
+
 int run(int argc, char** argv, const Spec& spec)
 {
     if (argc > 1 && std::strcmp(argv[1], "--describe") == 0) {   // the core's list of cells
@@ -437,6 +444,7 @@ int run(int argc, char** argv, const Spec& spec)
     if (mlockall(MCL_CURRENT | MCL_FUTURE) != 0)
         std::fprintf(stderr, "cell: memory not locked (%s)\n", std::strerror(errno));
 
+    starting = &shm;
     Descriptor& d = shm.desc;
     std::memset(static_cast<void*>(&d), 0, sizeof d);
     spec.describe(d);
@@ -476,16 +484,16 @@ int run(int argc, char** argv, const Spec& spec)
     }
     pthread_attr_destroy(&attr);
 
+    starting = nullptr;
     shm.ready.store(static_cast<std::uint32_t>(getpid()), std::memory_order_release);
     futexWake(shm.ready);
     std::fprintf(stderr, "cell %s: serving %u instance%s at %u Hz\n", d.name, d.instances, d.instances == 1 ? "" : "s", rate);
 
     // the heartbeat; leave when asked, or when the core is gone
     const timespec tick{0, 100 * 1000 * 1000};
-    std::uint32_t beat = 0;
     while (shm.stop.load(std::memory_order_acquire) == 0 && getppid() == static_cast<pid_t>(shm.parent)) {
         nanosleep(&tick, nullptr);
-        shm.heartbeat.store(++beat, std::memory_order_relaxed);
+        shm.heartbeat.fetch_add(1, std::memory_order_relaxed);
     }
     leaving.store(true, std::memory_order_relaxed);
     for (std::uint32_t i = 0; i < d.instances; ++i) futexWake(shm.instance[i].lane.request);

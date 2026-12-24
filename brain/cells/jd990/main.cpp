@@ -19,6 +19,7 @@
 #include <string>
 #include <vector>
 
+#include "Asleep.hpp"
 #include "Cell.hpp"
 #include "Controls.hpp"
 #include "Describe.hpp"
@@ -106,8 +107,8 @@ public:
         }
         if (unit && !on && powered) quieten();
         powered = on;
+        if (on && !through) wakeFor(io.midi, io.midiCount);
         busy = unit && pump(static_cast<double>(n) / rate);
-        if (on && !through && io.midiCount) wake();
         if (on && through && peak > quiet) wake();
         const float toGain = gainWanted(), toThru = thruWanted();
         if (!on || (resting && !busy)) {
@@ -116,9 +117,11 @@ public:
                 for (std::size_t c = 0; c < 2; ++c) out(io, c, i, dry[c][i] * thru);
             }
             gain = toGain;
+            if (on && !through) sleepOn(io.midi, io.midiCount);
             if (busy) silently(static_cast<double>(n) / rate);   // switched off, it still takes in what is set
             return;
         }
+        asleep.tell([&](const cell::MidiEvent& e) { forward(e); });
         unit->setAnalogEmulation(late(lAnalog) > 0.5f);
         const bool rest = still > restAfter && !busy;
         const float fade = rest ? -1.0f / 1024.0f : 1.0f / 32.0f;
@@ -294,7 +297,7 @@ private:
     void send(int status, int a, int b)
     {
         unit->addMidiEvent(synthLib::SMidiEvent(synthLib::MidiEventSource::Host, static_cast<std::uint8_t>(status), static_cast<std::uint8_t>(a), static_cast<std::uint8_t>(b)));
-        wake();
+        if (status < 0xA0) wake();   // a key; the wheels and the touch are not worth it
     }
     void write(int at, int count)
     {
@@ -313,10 +316,25 @@ private:
         held = 0;
         sounding = -1;
     }
+    bool mine(const cell::MidiEvent& e) const
+    {
+        const int channel = static_cast<int>(std::lround(late(lChannel)));
+        return channel == 0 || e.addressed() || (e.bytes[0] & 0x0F) == channel - 1;
+    }
+    /// @brief A key goes down among @p count events: only that ends the rest.
+    void wakeFor(const cell::MidiEvent* events, unsigned int count)
+    {
+        if (resting && std::any_of(events, events + count, [&](const cell::MidiEvent& e) { return cell::Asleep::plays(e) && mine(e); })) wake();
+    }
+    void sleepOn(const cell::MidiEvent* events, unsigned int count)
+    {
+        for (unsigned int i = 0; i < count; ++i)
+            if (mine(events[i])) asleep.keep(events[i]);
+    }
     void forward(const cell::MidiEvent& e)
     {
-        const int kind = e.bytes[0] & 0xF0, channel = static_cast<int>(std::lround(late(lChannel)));
-        if (through || !powered || (channel > 0 && !e.addressed() && (e.bytes[0] & 0x0F) != channel - 1)) return;
+        const int kind = e.bytes[0] & 0xF0;
+        if (through || !powered || !mine(e)) return;
         if (kind == 0x80 || kind == 0x90) {
             std::uint8_t& down = keys[e.bytes[1] & 127u];
             const bool on = kind == 0x90 && e.bytes[2] > 0;
@@ -335,10 +353,13 @@ private:
     void perform()
     {
         const auto changedTo = [](int& was, int now) { return was == now ? false : (was = now, true); };
-        if (changedTo(sentBend, std::clamp(static_cast<int>(std::lround((v[oBend] + 1.0f) * 8192.0f)), 0, 16383))) send(0xE0, sentBend & 127, sentBend >> 7);
-        if (changedTo(sentWheel, std::clamp(static_cast<int>(std::lround(v[oWheel] * 127.0f)), 0, 127))) send(0xB0, 1, sentWheel);
-        if (changedTo(sentTouch, std::clamp(static_cast<int>(std::lround(v[oTouch] * 127.0f)), 0, 127))) send(0xD0, sentTouch, 0);
         const bool hit = late(lHit) > 0.5f && powered && !through;
+        if (hit && sounding < 0) wake();
+        if (!resting) {   // at rest they are kept where they are, for the next note
+            if (changedTo(sentBend, std::clamp(static_cast<int>(std::lround((v[oBend] + 1.0f) * 8192.0f)), 0, 16383))) send(0xE0, sentBend & 127, sentBend >> 7);
+            if (changedTo(sentWheel, std::clamp(static_cast<int>(std::lround(v[oWheel] * 127.0f)), 0, 127))) send(0xB0, 1, sentWheel);
+            if (changedTo(sentTouch, std::clamp(static_cast<int>(std::lround(v[oTouch] * 127.0f)), 0, 127))) send(0xD0, sentTouch, 0);
+        }
         if (hit == (sounding >= 0)) return;
         if (hit) {
             sounding = std::clamp(static_cast<int>(std::lround(late(lNote))), 0, 127);
@@ -425,6 +446,7 @@ private:
     double rate = unitRate, between = 0.0, wait = 0.0, loadingFor = 0.0, still = 0.0;
     int waveSet = 0, loaded = -1, turn = 0, checks = 0, held = 0, sounding = -1;
     int sentBend = 8192, sentWheel = 0, sentTouch = 0;
+    cell::Asleep asleep;
     bool moved = true, fresh = false, loading = false, busy = false, resting = false, through = false, powered = true;
     float smooth = 0.01f, gain = 1.0f, thru = 1.0f, awake = 1.0f;
     float v[valueCount] = {};

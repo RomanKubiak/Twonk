@@ -1,0 +1,19 @@
+lemus, https://github.com/lemus-dev/lemus
+commit e4bb29fd52
+machines/virusc/core, AGPL-3.0 (LICENSE). In it core/dsp56300, the DSP56300 emulator of
+https://github.com/dsp56300/dsp56300, GPL-3.0 (core/dsp56300/LICENSE.md), with asmjit, zlib
+(core/dsp56300/asmjit/LICENSE.md). Left out: the emulator's own tests.
+
+Changed to be fast enough on a Raspberry Pi 4 (each place says "Twonk:"); sample for sample the same sound:
+core/machine.cpp            the frames of the ESAI read and written in place; the DSP's boot loop that waits for the
+                            host skipped; the DSP runs in one go up to the next thing there is to look at
+core/c515.*                 the 80C515's quiet cycles many at a time
+dsp56kBase/semaphore.h      a plain counter: one thread
+dsp56kEmu/jittrampoline.*,  a loop over compiled blocks in the generated code (RunRange), the registers saved once
+  dsp.h, jit.h
+dsp56kEmu/jitblock*,        blocks may hold words the firmware patches in its own program, and the versions of a block
+  jitconfig.h               met are kept (keepBlockVariants)
+dsp56kEmu/jitregtypes.h,    AArch64: more registers for the DSP's, two that hold where its X and Y memory are, shorter
+  jitmem.cpp, jitops*.cpp,  saturation, counters two at a time
+  jitstackhelper.cpp,
+  jitblockruntimedata.h
