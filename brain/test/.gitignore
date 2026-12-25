@@ -103,6 +103,7 @@ sections_cb.o
 test_insert_presets
 insert-presets-test.conf
 test_midihotplug
+test_liveplay
 test_midiclock
 test_rtmidi.o
 test_mediawatch
