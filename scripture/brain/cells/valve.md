@@ -210,7 +210,8 @@ VCA), the thyratron's grid. Nobody has built it. 150 V kills: discharge the capa
 ## Playing it
 
 One key has both oscillators. Of two or more, the lowest has oscillator 1 and the sub, the highest oscillator 2; they
-share the filter, the VCA and the envelopes, as on an Odyssey. NOTES > ONE NOTE is the last key alone. The LFOs go from
+share the filter, the VCA and the envelopes, as on an Odyssey. So with RING up,
+a second key changes what is multiplied. NOTES > DUO is this, as the Laika's; MONO is the last key alone. The LFOs go from
 500 s to 5 kHz, can follow the keyboard and can be started by a key. Envelopes, LFOs and noise move pitch, filter,
 volume and supply, the oscillators the filter (and oscillator 1 the supply). ENV 3 moves the speed of either LFO as
 well, by up to eight octaves up or down. It is started by the keys, or by the first key and then again by every turn of

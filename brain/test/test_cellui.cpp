@@ -85,7 +85,8 @@ struct FakeHost final : CellUi::Host {
     bool running() override { return true; }
     std::string slot() override { return "track.1.fx1"; }
     std::vector<int> played;
-    void play(int note, int velocity) override { played = {note, velocity}; }
+    std::vector<std::pair<int, int>> notes;   ///< All of them, in turn.
+    void play(int note, int velocity) override { played = {note, velocity}, notes.emplace_back(note, velocity); }
 };
 
 /// @brief STARDUST's parameters and meters as stardust_lpd says them (the ids its panel names).
@@ -877,6 +878,56 @@ int main(int, char** argv)
              }},
         };
         std::vector<Panel> panels(std::begin(fixed), std::end(fixed));
+        // the kit's keys, on the VALVE: every finger a note, let go when it lifts, when the octave is another's, and
+        // when the page is no longer drawn
+        sweeps.push_back([&] {
+            cellui::Sections s;
+            CHECK(cellui::readSections("./valve_test", s, error));
+            const std::string from = "local open, picking, heat, shot = \"sound\"", to = "local open, picking, heat, shot = \"play\"";
+            const std::size_t at = s.lua.find(from);
+            CHECK(at != std::string::npos);
+            if (at == std::string::npos) return;
+            s.lua.replace(at, from.size(), to);
+            cell::Descriptor d{};
+            std::snprintf(d.name, sizeof d.name, "valve");
+            valve::describe(d);
+            FakeHost host;
+            for (unsigned i = 0; i < d.paramCount; ++i) host.values[static_cast<int>(i)] = d.params[i].def;
+            CellUi ui(d, s, host, "valve");
+            const float w = 1620.0f, h = 740.0f;
+            using Notes = std::vector<std::pair<int, int>>;
+            const auto frame = [&](std::vector<std::pair<float, float>> on, bool pressed = false) {   // the first is the pointer
+                CellUi::Pointer p;
+                if (!on.empty() && on[0].first >= 0) p.inside = p.down = true, p.pressed = pressed, p.x = on[0].first, p.y = on[0].second;
+                for (std::size_t i = 1; i < on.size(); ++i) p.others.push_back(on[i]);
+                host.notes.clear();
+                ui.draw("", w, h, p), ui.tick();
+                return host.notes;
+            };
+            // where the first C is: the leftmost place that plays note 48
+            const float y = 590.0f;
+            std::map<int, float> where;
+            int octaves = 0;
+            for (float x = 4.0f; x < w; x += 4.0f) {
+                for (const auto& [n, v] : frame({{x, y}}, true))
+                    if (v > 0 && !where.count(n)) where[n] = x + 12.0f;
+                frame({});
+                if (host.values[valve::vNote] != 48.0f) ++octaves, host.values[valve::vNote] = 48.0f;   // < and > at the ends
+            }
+            CHECK(octaves > 10 && where.size() == 21 && where.count(48) && where.count(83) && ui.error().empty());
+            if (!ui.error().empty()) std::printf("  %s\n", ui.error().c_str());
+            const std::pair<float, float> c{where[48], y}, g{where[55], y}, a{where[57], y}, none{-1.0f, 0.0f};
+            CHECK((frame({c}, true) == Notes{{48, 100}}));
+            CHECK((frame({c, g}) == Notes{{55, 100}}));       // a second finger, the first held
+            CHECK(frame({c, g}).empty());
+            CHECK((frame({c, a}) == Notes{{57, 100}, {55, 0}}));   // slid: the next first
+            CHECK((frame({none, a}) == Notes{{48, 0}}));      // the first lifts, the other holds
+            CHECK((frame({}) == Notes{{57, 0}}));
+            CHECK((frame({c, g}, true) == Notes{{48, 100}, {55, 100}}));
+            host.notes.clear();
+            for (int i = 0; i < 10; ++i) ui.tick();           // another view
+            CHECK((host.notes == Notes{{48, 0}, {55, 0}}));
+        });
         // the QUADRAVERB in each of its configurations, when its ROM was here to build it
         if (std::ifstream("./quadraverb_test")) {
             panels.push_back({"./quadraverb_test", quad::describe});

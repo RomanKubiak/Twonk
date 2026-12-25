@@ -267,7 +267,7 @@ end
 function pages.play()
   local x, y = BX, BY
   group("KEYS", x, y, 620, 200, pink)
-  choice("mode", x + 12, y + 36, 290, 70, pink, { "TWO NOTES", "ONE NOTE" })
+  choice("mode", x + 12, y + 36, 290, 70, pink, { "DUO", "MONO" })
   choice("retrig", x + 316, y + 36, 290, 70, pink, { "EVERY KEY", "FIRST KEY" })
   write("TWO KEYS: THE LOWER HAS OSC 1 AND THE SUB, THE HIGHER OSC 2", x + 12, y + 130, 596, 2, tint(white, 0.8), -1)
   write("ONE KEY HAS BOTH. THEY SHARE THE FILTER, THE VCA AND THE ENVELOPES", x + 12, y + 156, 596, 2, tint(white, 0.8), -1)

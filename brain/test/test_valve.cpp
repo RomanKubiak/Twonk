@@ -314,12 +314,35 @@ int main()
         CHECK(r.cell.synth.target[0] == 55.0f && r.cell.synth.target[1] == 55.0f);
         r.play(0.05, {message(0xB0, 123, 0)});
         CHECK(!r.cell.synth.held());
+        // another channel chosen with a key down: its end would not be listened to
+        r.set("mode", 0), r.play(0.05, {message(0x90, 60, 100)}), r.set("channel", 4), r.play(0.05);
+        CHECK(!r.cell.synth.held());
+        r.set("channel", 0);
         // bent, and glided
         r.set("mode", 0), r.set("mix.sub", 0), r.set("mix.osc2", 0);
         r.play(0.1, {message(0x90, 69, 100)}), r.play(0.1, {message(0xE0, 127, 127)});
         CHECK(std::fabs(cents(r.play(0.6), hertz(71), r.rate)) <= 3.0);
         r.play(0.1, {message(0xE0, 0, 64)});
         CHECK(std::fabs(cents(r.play(0.6), hertz(69), r.rate)) <= 3.0);
+    });
+    parts.push_back([] {   // duo through the ring modulator: a second key is another sound, and with it up the first is back
+        Rig r;
+        r.only("ring");
+        r.set("osc1.shape", 1), r.set("osc2.shape", 1);
+        const auto near = [&](const Sound& s, double hz) { return 20.0 * std::log10(at(s, hz, r.rate) + 1e-9); };
+        const double c = hertz(60), g = hertz(67);
+        r.play(0.2, {message(0x90, 60, 100)});
+        const Sound one = r.play(0.5);
+        r.play(0.1, {message(0x90, 67, 100)});
+        const Sound two = r.play(0.5);
+        r.play(0.1, {message(0x80, 67, 0)});
+        const Sound back = r.play(0.5);
+        std::printf("duo ring, C4 then G4 too: 2 C4 %.0f > %.0f dB, G4 - C4 %.0f > %.0f dB, C4 + G4 %.0f > %.0f dB\n", near(one, 2 * c), near(two, 2 * c), near(one, g - c), near(two, g - c), near(one, g + c), near(two, g + c));
+        CHECK(near(two, g - c) > near(one, g - c) + 20.0 && near(two, g + c) > near(one, g + c) + 20.0 && near(one, 2 * c) > near(two, 2 * c) + 10.0);
+        CHECK(std::fabs(near(back, 2 * c) - near(one, 2 * c)) < 1.0 && near(back, g - c) < near(two, g - c) - 20.0);
+        r.play(0.05, {message(0x80, 60, 0)});
+        CHECK(!r.cell.synth.held() && level(r.play(3.0)) < level(one));
+        CHECK(level(r.play(0.2)) < -100.0);
     });
     parts.push_back([] {   // the sub: an octave, two, a triangle and a sine
         Rig r;

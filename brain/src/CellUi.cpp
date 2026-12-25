@@ -322,6 +322,20 @@ struct CellUiLua {
         if (note >= 0 && note <= 127 && velocity >= 1 && velocity <= 127) self(L).host.play(static_cast<int>(note), static_cast<int>(velocity));
         return 0;
     }
+    static int coreKeys(lua_State* L)
+    {
+        luaL_checktype(L, 1, LUA_TTABLE);
+        const int velocity = static_cast<int>(std::clamp(luaL_optnumber(L, 2, 100), lua_Number{1}, lua_Number{127}));
+        std::bitset<128> want;
+        for (lua_Integer i = 1, n = static_cast<lua_Integer>(lua_rawlen(L, 1)); i <= n; ++i) {
+            lua_rawgeti(L, 1, i);
+            const lua_Number note = lua_tonumber(L, -1);
+            lua_pop(L, 1);
+            if (note >= 0 && note <= 127) want.set(static_cast<std::size_t>(note));
+        }
+        self(L).hold(want, velocity);
+        return 0;
+    }
     static int coreSlot(lua_State* L)
     {
         lua_pushstring(L, self(L).host.slot().c_str());
@@ -508,6 +522,15 @@ struct CellUiLua {
         lua_pushboolean(L, p.pressed);
         return 4;
     }
+    static int drawFingers(lua_State* L)
+    {
+        const CellUi::Pointer& p = self(L).pointer;
+        lua_newtable(L);
+        lua_Integer n = 0;
+        const auto put = [&](float x, float y) { lua_pushnumber(L, x), lua_rawseti(L, -2, ++n), lua_pushnumber(L, y), lua_rawseti(L, -2, ++n); };
+        for (const auto& [x, y] : p.others) put(x, y);
+        return 1;
+    }
 };
 
 CellUi::CellUi(const cell::Descriptor& descriptor, const cellui::Sections& sections, Host& h, const std::string& name)
@@ -610,11 +633,11 @@ void CellUi::loadLua(const std::string& code, const std::string& name)
     table("ui", {{"show", CellUiLua::uiShow}, {"dim", CellUiLua::uiDim}, {"label", CellUiLua::uiLabel}, {"get", CellUiLua::uiGet},
                  {"set", CellUiLua::uiSet}, {"page", CellUiLua::uiPage}});
     table("core", {{"get", CellUiLua::coreGet}, {"set", CellUiLua::coreSet}, {"tempo", CellUiLua::coreTempo}, {"beat", CellUiLua::coreBeat}, {"running", CellUiLua::coreRunning},
-                   {"slot", CellUiLua::coreSlot}, {"play", CellUiLua::corePlay}, {"log", CellUiLua::coreLog}});
+                   {"slot", CellUiLua::coreSlot}, {"play", CellUiLua::corePlay}, {"keys", CellUiLua::coreKeys}, {"log", CellUiLua::coreLog}});
     table("mine", {{"version", CellUiLua::mineVersion}, {"list", CellUiLua::mineList}, {"save", CellUiLua::mineSave}, {"remove", CellUiLua::mineRemove}});
     table("draw", {{"keep", CellUiLua::drawKeep}, {"rect", CellUiLua::drawRect}, {"line", CellUiLua::drawLine}, {"path", CellUiLua::drawPath}, {"circle", CellUiLua::drawCircle},
                    {"text", CellUiLua::drawText}, {"pixels", CellUiLua::drawPixels}, {"widget", CellUiLua::drawWidget}, {"knob", CellUiLua::drawKnob}, {"meter", CellUiLua::drawMeter},
-                   {"button", CellUiLua::drawButton}, {"pointer", CellUiLua::drawPointer}});
+                   {"button", CellUiLua::drawButton}, {"pointer", CellUiLua::drawPointer}, {"fingers", CellUiLua::drawFingers}});
 
     // the chunk runs once, defining the hooks it has
     lua_sethook(L, tooLong, LUA_MASKCOUNT, instructionLimit);
@@ -745,10 +768,23 @@ void CellUi::changed(int index)
         paramsChanged.push_back(index);
 }
 
+void CellUi::hold(const std::bitset<128>& want, int velocity)
+{
+    sinceKeys = 0;
+    if (want == holding) return;
+    const std::bitset<128> was = holding;
+    holding = want;
+    for (int n = 0; n < 128; ++n)   // the new ones first: a finger slid to the next key keeps the gate
+        if (want.test(static_cast<std::size_t>(n)) && !was.test(static_cast<std::size_t>(n))) host.play(n, velocity);
+    for (int n = 0; n < 128; ++n)
+        if (was.test(static_cast<std::size_t>(n)) && !want.test(static_cast<std::size_t>(n))) host.play(n, 0);
+}
+
 void CellUi::tick()
 {
     if (!lua)
         return;
+    if (holding.any() && ++sinceKeys > 3) hold({}, 0);   // its keys are not drawn any more: another page, another view
     // what changed since the last frame (a hook's own changes come round at the next)
     std::vector<int> params;
     params.swap(paramsChanged);

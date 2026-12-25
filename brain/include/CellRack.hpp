@@ -76,7 +76,7 @@ public:
     static std::vector<std::string> polyNames();   ///< @brief "OFF", then the synths it can have.
     static int polyType(int synth);                ///< @brief The insert type (fx::) of one of those.
     /// @brief A short MIDI message for POLY synth @p index, at the start of its next block. Any thread.
-    void polyMidi(int index, const unsigned char* bytes, std::size_t count);
+    void polyMidi(int index, const unsigned char* bytes, std::size_t count, bool addressed = false);
     /// @name The POLY page's synths, on the audio thread, each block
     /// @{
     /// @brief Value @p param modulated by @p depth times the mean of @p source over the coming block. Before @ref polyBegin.

@@ -65,6 +65,11 @@ The internal instruments' destination numbers come after the devices' and moved 
 when the slots went from 16 to 64 (2026-12-21): a MIDI OUT to one of them in an older session has to
 be chosen again.
 
+A keyboard that is unplugged (or drops off USB by itself) with keys down never sends their ends. So the
+core sends them when the port goes: every note, held pedal and bend it left, to where each began. The same
+happens when the port is patched on ROUTING, or taken off PLAY. `test_liveplay` checks it (part of
+`make test-midi`).
+
 ## Tests
 
 `make test_clockin` checks the clock in with a simulated one. `make test-midi` in `brain/test` runs the rest against ALSA's real sequencer, with a second program as the

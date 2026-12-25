@@ -122,11 +122,12 @@ std::vector<std::string> CellRack::polyNames()
     return names;
 }
 
-void CellRack::polyMidi(int index, const unsigned char* bytes, std::size_t count)
+void CellRack::polyMidi(int index, const unsigned char* bytes, std::size_t count, bool addressed)
 {
     if (count == 0 || count > 3 || bytes[0] < 0x80 || bytes[0] >= 0xF0) return;
     cell::MidiEvent e{};
     for (std::size_t i = 0; i < count; ++i) e.bytes[i] = bytes[i];
+    e.bytes[3] = addressed ? 1 : 0;   // MidiEvent::addressed
     Poly& p = polys[static_cast<std::size_t>(index)];
     const std::lock_guard<std::mutex> lock(p.writers);
     const unsigned head = p.head.load(std::memory_order_relaxed);
@@ -603,7 +604,16 @@ double CellRack::Host::beat() { return rack->beat; }
 bool CellRack::Host::running() { return rack->running; }
 
 std::string CellRack::Host::slot() { return cell->prefix; }
-void CellRack::Host::play(int note, int velocity) { rack->machineNote(drm::find(cell->prefix), note, velocity, 0); }   // no machine: nothing
+void CellRack::Host::play(int note, int velocity)
+{
+    for (const SlotInfo& s : rack->slots) {
+        const int index = s.slot - polySlot(0);
+        if (index < 0 || index >= polyCount || s.prefix != cell->prefix) continue;
+        const unsigned char bytes[3] = {static_cast<unsigned char>(velocity > 0 ? 0x90 : 0x80), static_cast<unsigned char>(note & 127), static_cast<unsigned char>(velocity)};
+        return rack->polyMidi(index, bytes, 3, true);
+    }
+    if (velocity > 0) rack->machineNote(drm::find(cell->prefix), note, velocity, 0);   // no machine: nothing
+}
 
 unsigned int CellRack::Host::presetsVersion() { return rack->shelf ? rack->shelf->version() : 0u; }
 std::vector<CellUi::Host::Preset> CellRack::Host::presets() { return rack->shelf ? rack->shelf->kept(cell->program) : std::vector<Preset>{}; }

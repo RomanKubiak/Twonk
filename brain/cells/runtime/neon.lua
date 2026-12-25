@@ -403,36 +403,49 @@ local function envelope(steps, hold, x, y, w, h, c, o)
   end
 end
 
--- three octaves of keys a finger plays: of the values `note` and `hit`; the lowest is the C under `note`
-local down1, lowest = nil, 48
+-- three octaves of keys, every finger on them a note; the lowest is the C under the value `note`, < and > move it
+local keysHeld = false                 -- the pointer went down on the keys
 local function keyboard(x, y, w, h)
-  local first = lowest
-  if not down1 then first = floor(pick("note") / 12) * 12 lowest = first end
-  local white1, n, hit = { 0, 2, 4, 5, 7, 9, 11 }, 21, nil
+  local first = floor(pick("note") / 12) * 12
+  local function octave(text, at, by)
+    local to = first + by
+    local can = to >= 0 and to <= 96
+    if tap(at, y, 44, h) and can then param.set("note", to) end
+    rect(at, y, 44, h, { colour = tint(cyan, 0.14), fill = true })
+    rect(at, y, 44, h, { colour = tint(cyan, can and 0.8 or 0.25), thick = 2 })
+    write(text, at, y + h / 2, 44, 5, tint(white, can and 1 or 0.3), 0)
+  end
+  octave("<", x, -12) octave(">", x + w - 44, 12)
+  x, w = x + 50, w - 100
+  local white1, n, held, list = { 0, 2, 4, 5, 7, 9, 11 }, 21, {}, {}
   local each = w / n
+  local function under(fx, fy)         -- the key at a place of the canvas
+    local kx, ky = ((fx - ox) / s - x) / each, ((fy - oy) / s - y) / h
+    if kx < 0 or kx >= n or ky < 0 or ky >= 1 then return nil end
+    local i = floor(kx - 0.68)
+    if ky < 0.6 and i >= 0 and i % 7 ~= 2 and i % 7 ~= 6 and kx - 0.68 - i < 0.64 then return first + 12 * (i // 7) + white1[i % 7 + 1] + 1 end   -- a black one
+    i = floor(kx)
+    return first + 12 * (i // 7) + white1[i % 7 + 1]
+  end
+  local function hold(fx, fy)
+    local k = under(fx, fy)
+    if k and k <= 127 and not held[k] then held[k] = true list[#list + 1] = k end
+  end
+  if not down then keysHeld = false elseif pressed then keysHeld = over(x, y, w, h) end
+  if keysHeld and not grab then hold(px, py) end
+  local fingers = draw.fingers()
+  for i = 1, #fingers, 2 do hold(fingers[i], fingers[i + 1]) end
+  core.keys(list, pick("velocity"))
   for i = 0, n - 1 do
     local k = first + 12 * (i // 7) + white1[i % 7 + 1]
-    if down and over(x + i * each, y, each, h) then hit = k end
-  end
-  for i = 0, n - 1 do
-    if i % 7 ~= 2 and i % 7 ~= 6 and down and over(x + (i + 0.68) * each, y, each * 0.64, h * 0.6) then hit = first + 12 * (i // 7) + white1[i % 7 + 1] + 1 end
-  end
-  if grab then hit = nil end
-  if hit and hit <= 127 and (pressed or down1) then
-    if down1 ~= hit then   -- another key: the last one up first, for a frame
-      if down1 and param.get("hit") > 0.5 then param.set("hit", 0) else param.set("note", hit) param.set("hit", 1) down1 = hit end
-    end
-  elseif down1 then param.set("hit", 0) down1 = nil end
-  for i = 0, n - 1 do
-    local k = first + 12 * (i // 7) + white1[i % 7 + 1]
-    rect(x + i * each, y, each - 4, h, { colour = tint(down1 == k and pink or white, down1 == k and 0.9 or 0.16), fill = true, glow = down1 == k and 12 or 0 })
+    rect(x + i * each, y, each - 4, h, { colour = tint(held[k] and pink or white, held[k] and 0.9 or 0.16), fill = true, glow = held[k] and 12 or 0 })
     rect(x + i * each, y, each - 4, h, { colour = tint(pink, 0.7), thick = 2 })
     if i % 7 == 0 then write("C" .. k // 12 - 1, x + i * each, y + h - 16, each - 4, 2, tint(white, 0.7), 0) end
   end
   for i = 0, n - 1 do
     if i % 7 ~= 2 and i % 7 ~= 6 then
       local k = first + 12 * (i // 7) + white1[i % 7 + 1] + 1
-      rect(x + (i + 0.68) * each, y, each * 0.62, h * 0.6, { colour = down1 == k and cyan or night, fill = true, glow = down1 == k and 12 or 0 })
+      rect(x + (i + 0.68) * each, y, each * 0.62, h * 0.6, { colour = held[k] and cyan or night, fill = true, glow = held[k] and 12 or 0 })
       rect(x + (i + 0.68) * each, y, each * 0.62, h * 0.6, { colour = tint(cyan, 0.8), thick = 2 })
     end
   end

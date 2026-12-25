@@ -53,6 +53,10 @@ public:
     {
         for (int i = 0; i < count && i < valueCount; ++i)
             if (std::isfinite(values[i])) v[i] = values[i];
+        if (const int now = static_cast<int>(std::lround(v[vChannel])); now != channel) {   // the ends of what is held would be another's
+            if (channel >= 0) synth.allOff(v);
+            channel = now;
+        }
         if (count >= valueCount) morph();
         based = false;
         for (int s = 0; s < sockets; ++s) bencher->want(s, static_cast<int>(std::lround(v[vSocket + s])));
@@ -230,8 +234,7 @@ private:
     }
     bool mine(const cell::MidiEvent& e) const
     {
-        const int channel = static_cast<int>(std::lround(v[vChannel]));
-        return channel == 0 || e.addressed() || (e.bytes[0] & 0x0F) == channel - 1;
+        return channel <= 0 || e.addressed() || (e.bytes[0] & 0x0F) == channel - 1;
     }
     void forward(const cell::MidiEvent& e)
     {
@@ -269,7 +272,7 @@ private:
     std::array<float, meterCount> m{};
     std::array<float, 3> fed{150.0f, 1.0f, 0.0f};
     float rate = 48000.0f, still = 0.0f, gain = 1.0f;
-    int fade = 0, sounding = -1;
+    int fade = 0, sounding = -1, channel = -1;
     bool resting = false, fresh = false, past = false, based = false;
     std::array<Way, soundOf.size()> ways{};
     std::array<float, valueCount> base{};

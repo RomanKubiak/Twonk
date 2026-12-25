@@ -593,7 +593,8 @@ and calls:
 | `ui.get(var)`, `ui.set(var, v)`, `ui.page(name or n)` | the panel's vars, its page |
 | `core.get(id)`, `core.set(id, v)` | any parameter of the core read; only the slot's own (`<slot>.*`: its cell values) set |
 | `core.tempo()`, `core.slot()`, `core.log(text)` | the BPM, "track.2.fx1", a line in the journal |
-| `core.play(note, velocity)` | a drum machine's cell plays that note at once (a pad tapped); on any other cell nothing |
+| `core.play(note, velocity)` | a drum machine's cell, or a POLY synth's, plays that note at once (a pad tapped); on any other cell nothing |
+| `core.keys({note, ...}, velocity)` | for a keyboard, every frame: the notes held now. New ones are played, those left out end, and all end when the panel is not drawn any more |
 | `core.beat()`, `core.running()` | the transport's beat (quarter notes) and whether it plays, for animating in time |
 | `mine.list()`, `mine.version()` | the user's presets of this program, {name, values = {id = v}}, A to Z; a number that changes when they do |
 | `mine.save(name, {id = v})`, `mine.remove(name)` | keep one, over one of that name (false: it could not be); delete one. Kept in `insert-presets.conf` for any cell, insert or synth; the kit's `typing` (neon.lua) is the keys for the name |
@@ -607,6 +608,7 @@ and calls:
 | `draw.button(label, x, y, w, h, o)` | a button, `o` = {lit}; returns true on the frame it is tapped |
 | `draw.keep(key, fn)` | what `fn` draws, without calling it again while the key and the canvas's size are the same: for what stands still, with everything it depends on in the key. It saves the Lua's time, which was half of a rack strip's cost on the brain (400 keys a panel, then all are forgotten) |
 | `draw.pointer()` | x, y, down, pressed over the canvas, or nil; a drag that began on it is followed wherever it goes |
+| `draw.fingers()` | {x1, y1, x2, y2, ...}: where every other finger is that went down on the canvas and holds. The kit's `keyboard` (neon.lua) plays with all of them |
 
 Colours are "#rrggbb", "#rrggbbaa", the theme's "ink", "dim", "accent", "panel", "well" (a
 meter's empty track: use it, not a fixed grey or white, so a canvas reads on any theme), or "red",

@@ -1,9 +1,11 @@
 #pragma once
 
+#include <bitset>
 #include <cstdint>
 #include <map>
 #include <memory>
 #include <string>
+#include <utility>
 #include <unordered_map>
 #include <vector>
 
@@ -63,7 +65,7 @@ public:
         virtual double beat() = 0;                                ///< The transport's beat (quarter notes).
         virtual bool running() = 0;                               ///< Whether it plays.
         virtual std::string slot() = 0;                           ///< "track.2.fx1".
-        virtual void play(int /*note*/, int /*velocity*/) {}      ///< A note to the cell at once, where it takes them (a drum machine).
+        virtual void play(int /*note*/, int /*velocity*/) {}      ///< A note to the cell at once, where it takes them (a drum machine, a synth of the POLY page: there velocity 0 ends it).
         /// A preset of the user's for this cell's program: its name, and the values by id.
         struct Preset {
             std::string name;
@@ -107,6 +109,7 @@ public:
         bool inside = false;    ///< Over the canvas, or held since it went down on it.
         bool down = false;      ///< Held.
         bool pressed = false;   ///< Went down this frame.
+        std::vector<std::pair<float, float>> others;   ///< Where the other fingers are that went down on the canvas and hold.
     };
 
     /// @param descriptor the cell's, as it said when it started.
@@ -189,4 +192,7 @@ private:
     std::unordered_map<std::string, std::vector<Command>> kept;   ///< draw.keep's, by its key and the canvas drawn (@ref canvasKey).
     std::string canvasKey;
     Pointer pointer;
+    void hold(const std::bitset<128>& want, int velocity);   ///< core.keys: the new ones played, those gone ended.
+    std::bitset<128> holding;    ///< The keys core.keys holds now.
+    int sinceKeys = 0;           ///< Ticks since it was last called: the panel is not drawn any more.
 };

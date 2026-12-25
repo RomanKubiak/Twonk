@@ -153,7 +153,7 @@ inline void describe(cell::Descriptor& d)
     addOption(d, "lfo2.key", "FOLLOWS KEY", "LFO 2", {}, 0, toggle);
     addOption(d, "lfo1.reset", "KEY STARTS IT", "LFO 1", {}, 0, toggle);
     addOption(d, "lfo2.reset", "KEY STARTS IT", "LFO 2", {}, 0, toggle);
-    addOption(d, "mode", "NOTES", "PLAY", {"TWO", "ONE"}, 0);
+    addOption(d, "mode", "NOTES", "PLAY", {"DUO", "MONO"}, 0);
     addOption(d, "retrig", "ENVELOPES", "PLAY", {"EVERY KEY", "FIRST KEY"}, 0);
     addOption(d, "parts", "PARTS", "TUBES", {"AS DRAWN", "MATCHED"}, 1);
     addParam(d, "channel", "MIDI CHANNEL", "PLAY", 0.0f, 16.0f, 0.0f);

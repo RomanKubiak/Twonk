@@ -650,7 +650,7 @@ clean:
 	rm -f test_quadraverb quadraverb_test sections_qv.o rom_qv.o
 	rm -f test_lemus comp3630_test bbe362_test sections_a3.o sections_be.o
 	rm -f test_synth_cell test_drop drop_test test_grains grains_test test_tresonator tresonator_test sections_tr.o test_glitch glitch_test sections_gl.o test_openrig openrig_test sections_or.o test_sher sher_test sections_sh.o sher_dsp.o test_tuner tuner_test sections_tu.o
-	rm -f test_arcade test_clockin test_keyarp test_recorder test_keytrigger test_seqcell test_pads test_thermal test_seqinputs test_mediawatch test_midihotplug test_midiclock test_rtmidi.o test_screens test_cell test_cellui test_cellrack stardust_lpd_test sections.o alienator_test sections_al.o test_alienator_cell vacmod_test sections_vm.o test_vacmod_cell tube2k2m_test sections_tb.o test_2k2m_cell spring_test sections_sp.o bbd_test sections_bb.o test_spring_cell test_bbd test_inserts_cell $(INSERT_CELLS) sections_empty.o test_blast test_rack test_drumcell test_drum_cells drumcells/* geonkick.a geonkickobj/*.o test_mididecode test_net test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive bench_additive test_schaltwerk test_spring test_hive test_mod test_mixer test_transport open303.a open303obj/*.o test_vacmod test_ctrlr lua.a luaobj/*.o test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip chipemu.a chipobj/*.o
+	rm -f test_arcade test_clockin test_keyarp test_recorder test_keytrigger test_seqcell test_pads test_thermal test_seqinputs test_mediawatch test_midihotplug test_midiclock test_liveplay test_rtmidi.o test_screens test_cell test_cellui test_cellrack stardust_lpd_test sections.o alienator_test sections_al.o test_alienator_cell vacmod_test sections_vm.o test_vacmod_cell tube2k2m_test sections_tb.o test_2k2m_cell spring_test sections_sp.o bbd_test sections_bb.o test_spring_cell test_bbd test_inserts_cell $(INSERT_CELLS) sections_empty.o test_blast test_rack test_drumcell test_drum_cells drumcells/* geonkick.a geonkickobj/*.o test_mididecode test_net test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive bench_additive test_schaltwerk test_spring test_hive test_mod test_mixer test_transport open303.a open303obj/*.o test_vacmod test_ctrlr lua.a luaobj/*.o test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip chipemu.a chipobj/*.o
 
 .PHONY: test build clean $(addprefix run-,$(TESTS))
 
@@ -697,7 +697,10 @@ test_midihotplug test_midiclock: %: %.cpp $(MIDI_SRC) $(MIDI_HDR) test_rtmidi.o
 .PHONY: test-midi
 test_seqinputs: test_seqinputs.cpp ../src/SeqInputs.cpp ../src/MidiClockIn.cpp ../src/ClockFollower.cpp ../include/SeqInputs.hpp ../include/MidiClockIn.hpp ../include/ClockFollower.hpp
 	$(CXX) $(CXXFLAGS) $(INC) -o $@ test_seqinputs.cpp ../src/SeqInputs.cpp ../src/MidiClockIn.cpp ../src/ClockFollower.cpp -lasound -lpthread
-test-midi: test_midihotplug test_midiclock test_seqinputs
+test_liveplay: test_liveplay.cpp $(MIDI_SRC) $(MIDI_HDR) ../src/LivePlay.cpp ../src/LiveKeys.cpp ../src/SeqInputs.cpp ../src/MidiThru.cpp ../include/LivePlay.hpp ../include/MidiThru.hpp test_rtmidi.o
+	$(CXX) $(CXXFLAGS) $(INC) $(MIDI_INC) -isystem ../third_party/imgui -o $@ $< $(MIDI_SRC) ../src/LivePlay.cpp ../src/LiveKeys.cpp ../src/SeqInputs.cpp ../src/MidiThru.cpp test_rtmidi.o -lasound -lpthread
+test-midi: test_midihotplug test_midiclock test_seqinputs test_liveplay
+	./test_liveplay
 	./test_seqinputs
 	./test_midiclock
 	./test_midihotplug

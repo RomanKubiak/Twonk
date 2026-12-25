@@ -6,6 +6,8 @@
 #include <RtMidi.h>
 
 #include <algorithm>
+#include <atomic>
+#include <map>
 #include <sstream>
 
 namespace {
@@ -22,9 +24,51 @@ bool ownPort(const std::string& name)
 
 struct MidiThru::Route {
     std::string name;   ///< the port's display name
-    int destination = 0;
+    std::atomic<int> destination{0};
     std::unique_ptr<RtMidiIn> in;
     MidiHub* hub = nullptr;
+    std::mutex heldLock;                       ///< Of the two below: the input's thread and the UI's. Never held while @ref in is closed.
+    std::map<std::pair<int, int>, int> held;   ///< channel, note -> where it sounds
+    std::map<std::pair<int, int>, int> pedals; ///< channel, controller (128: the bend) -> where it is off its rest
+
+    ~Route()
+    {
+        in.reset();
+        release();
+    }
+    void message(const std::vector<unsigned char>& m)
+    {
+        const int to = destination;
+        if (m.empty() || !hub || to <= 0) return;
+        const int status = m[0] & 0xf0, channel = m[0] & 0x0f;
+        if (m.size() == 3 && m[0] < 0xf0) {
+            const std::lock_guard<std::mutex> guard(heldLock);
+            const std::pair<int, int> note{channel, m[1]};
+            if (status == 0x90 && m[2] > 0) held[note] = to;
+            else if (status == 0x80 || status == 0x90) {
+                const auto it = held.find(note);
+                const int at = it != held.end() ? it->second : to;   // an end goes where its start went
+                if (it != held.end()) held.erase(it);
+                hub->send(at, m);
+                return;
+            } else if (status == 0xe0 || (status == 0xb0 && m[1] >= 64 && m[1] <= 69)) {
+                const std::pair<int, int> what{channel, status == 0xe0 ? 128 : m[1]};
+                if (status == 0xe0 ? (m[2] != 64 || m[1] != 0) : m[2] > 0) pedals[what] = to;
+                else pedals.erase(what);
+            }
+        }
+        hub->send(to, m);
+    }
+    /// @brief The port is closed: what it held is let go, or it would sound for good.
+    void release()
+    {
+        const std::lock_guard<std::mutex> guard(heldLock);
+        for (const auto& [n, to] : held) hub->send(to, {static_cast<unsigned char>(0x80 | n.first), static_cast<unsigned char>(n.second), 0});
+        for (const auto& [c, to] : pedals)
+            if (c.second == 128) hub->send(to, {static_cast<unsigned char>(0xe0 | c.first), 0, 64});
+            else hub->send(to, {static_cast<unsigned char>(0xb0 | c.first), static_cast<unsigned char>(c.second), 0});
+        held.clear(), pedals.clear();
+    }
 };
 
 MidiThru::MidiThru(MidiHub& h, Prefs& p) : hub(h), prefs(p)
@@ -101,7 +145,7 @@ void MidiThru::portGone(const std::string& alsaName)
 {
     std::lock_guard<std::mutex> guard(lock);
     for (auto& r : routes)
-        if (r->name == MidiHub::displayName(alsaName)) r->in.reset();
+        if (r->name == MidiHub::displayName(alsaName)) r->in.reset(), r->release();
 }
 
 void MidiThru::refresh()
@@ -116,7 +160,7 @@ void MidiThru::refresh()
                 Route* route = r.get();
                 in->setCallback([](double, std::vector<unsigned char>* message, void* user) {
                     auto* rt = static_cast<Route*>(user);
-                    if (message && !message->empty() && rt->hub && rt->destination > 0) rt->hub->send(rt->destination, *message);
+                    if (message) rt->message(*message);
                 }, route);
                 in->ignoreTypes(true, true, true);   // no sysex, clock or active sensing through
                 in->openPort(i, "twonk thru in");

@@ -8,6 +8,7 @@
 #include "Widgets/PanelSwitch.hpp"
 #include "Widgets/Slider.hpp"
 #include "Widgets/Text.hpp"
+#include "Widgets/Touch.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -254,6 +255,9 @@ struct Drawer {
         pointer.inside = over || mine;
         pointer.down = pointer.inside && ImGui::IsMouseDown(0);
         pointer.pressed = over && ImGui::IsMouseClicked(0);
+        if (!ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId))
+            for (const widgets::touch::Finger* f : widgets::touch::down())   // one that a widget on the canvas has is that one's
+                if (f->owner == 0 && f->start.x >= a.x && f->start.x < b.x && f->start.y >= a.y && f->start.y < b.y) pointer.others.emplace_back(f->pos.x - a.x, f->pos.y - a.y);
         if (static const char* const taps = std::getenv("TWONK_CELL_TAPS"); taps) {   // screenshots: "0.2,0.3 0.5,0.7", taps in shares of the canvas
             const int frame = ImGui::GetFrameCount() - 60;
             float tx = 0.0f, ty = 0.0f;

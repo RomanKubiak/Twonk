@@ -27,7 +27,8 @@ class MidiHub;
 /// Messages are handled on the input's own thread, at once, for every route the hub can take
 /// (its sends are thread-safe, and the internal synths take MIDI through it). The 303s and the
 /// drum tracks are played from the control thread: those wait in a queue for @ref take, a frame
-/// at most. A note's end goes where its start went, whatever the screen shows by then.
+/// at most. A note's end goes where its start went, whatever the screen shows by then; a port that is
+/// unplugged while keys are down has them, its pedals and its bend let go.
 class LivePlay {
 public:
     /// @brief Where the notes go now.
