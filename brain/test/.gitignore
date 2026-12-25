@@ -147,6 +147,9 @@ sections_jd.o
 stardust_rack_test
 sections_rack_*.o
 test_valve
+test_pro600
+pro600_test
+sections_p6.o
 valve_test
 tubes_valve.o
 sections_valve.o

@@ -10,7 +10,7 @@ parameters, MIDI destination and mixer track the core's. It is not an insert typ
 |---|---|
 | The cell | [brain/cells/proone/main.cpp](../../../brain/cells/proone/main.cpp) |
 | The panel's values, the keys, the arpeggiator and its latch, the 40-note sequencer, the step sequencer, the clock | [ProOne.hpp](../../../brain/include/ProOne.hpp), [ProOne.cpp](../../../brain/src/ProOne.cpp) |
-| The board: `p1::Board` (the chips and what is round them), `p1::pot` | [ProOneBoard.hpp](../../../brain/include/ProOneBoard.hpp), [ProOneBoard.cpp](../../../brain/src/ProOneBoard.cpp) |
+| The board: `p1::Board` (the chips and what is round them), `p1::pot` | [ProOneBoard.hpp](../../../brain/include/ProOneBoard.hpp), [ProOneCircuit.hpp](../../../brain/include/ProOneCircuit.hpp) (its figures, shared with the [PRO-600](pro600.md)), [ProOneBoard.cpp](../../../brain/src/ProOneBoard.cpp) |
 | Sessions from before | [ProOneSession.hpp](../../../brain/include/ProOneSession.hpp), `ProOne::convert` |
 | Tests | [test_proone.cpp](../../../brain/test/test_proone.cpp), [test_proone_board.cpp](../../../brain/test/test_proone_board.cpp) (the board against the manual's figures), [test_synth_cell.cpp](../../../brain/test/test_synth_cell.cpp) |
 

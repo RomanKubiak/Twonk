@@ -168,6 +168,25 @@ private:
     int arpAt = -1;
 };
 
+/// @brief What the knobs come to, worked out once a block.
+struct Derived {
+    float aBase = 0, bBase = 0, bKybd = 0;        // octaves at the summing nodes, without the keyboard and the modulation
+    float aPw = 0, bPw = 0;                       // volts at the PW MOD pins, unmodulated
+    float aSaw = 0, aPulseLow = 0, aPulseSwing = 0;   // OSC A's summer: volts per unit
+    float bSaw = 0, bPulse = 0, bTri = 0, bOffset = 0;
+    float lSaw = 0, lPulse = 0, lTri = 0, lOffset = 0;
+    float mixA = 0, mixB = 0, mixNoise = 0;       // into the filter's first cell, as gains
+    float dirEnv = 0, dirB = 0, dirLfo = 0, whEnv = 0, whB = 0, whLfo = 0;   // the busses' gains
+    float cutBase = 0, cutKybd = 0, cutEnv = 0;   // volts at the 3320's pin 12 per unit
+    float resonance = 0, resAt = 0;               // the loop gain; 4 sings; and the current for it
+    float fa = 0, fd = 0, fr = 0, fs = 0, aa = 0, ad = 0, ar = 0, as = 0;   // envelope coefficients and sustain volts
+    float glideAmps = 0, glideVb = 0;
+    float lfoInc = 0;
+    float volume = 0;
+};
+/// @brief ... from the panel.
+Derived derived(const Panel& p, float sampleRate);
+
 /// @brief The board. Not copyable in spirit: one per cell.
 class Board {
 public:
@@ -219,23 +238,6 @@ private:
         float v = 0.0f;
         bool attacking = false;
     };
-    /// @brief What the knobs come to, worked out once a block.
-    struct Derived {
-        float aBase = 0, bBase = 0, bKybd = 0;        // octaves at the summing nodes, without the keyboard and the modulation
-        float aPw = 0, bPw = 0;                       // volts at the PW MOD pins, unmodulated
-        float aSaw = 0, aPulseLow = 0, aPulseSwing = 0;   // OSC A's summer: volts per unit
-        float bSaw = 0, bPulse = 0, bTri = 0, bOffset = 0;
-        float lSaw = 0, lPulse = 0, lTri = 0, lOffset = 0;
-        float mixA = 0, mixB = 0, mixNoise = 0;       // into the filter's first cell, as gains
-        float dirEnv = 0, dirB = 0, dirLfo = 0, whEnv = 0, whB = 0, whLfo = 0;   // the busses' gains
-        float cutBase = 0, cutKybd = 0, cutEnv = 0;   // volts at the 3320's pin 12 per unit
-        float resonance = 0, resAt = 0;               // the loop gain; 4 sings; and the current for it
-        float fa = 0, fd = 0, fr = 0, fs = 0, aa = 0, ad = 0, ar = 0, as = 0;   // envelope coefficients and sustain volts
-        float glideAmps = 0, glideVb = 0;
-        float lfoInc = 0;
-        float volume = 0;
-    };
-    void derive();
     void stepEnv(Env& e, bool gate, bool trigger, float ka, float kd, float kr, float sustain);
     float stage(float in, float& s, float g, bool odd);
 

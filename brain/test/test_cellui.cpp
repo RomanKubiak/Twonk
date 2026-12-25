@@ -6,6 +6,7 @@
 #include "../cells/jd990/Describe.hpp"
 #include "../cells/korgm1/Describe.hpp"
 #include "../cells/virusc/Describe.hpp"
+#include "../cells/pro600/Describe.hpp"
 #include "../cells/valve/Describe.hpp"
 #include "json.hpp"
 
@@ -949,6 +950,7 @@ int main(int, char** argv)
             for (const char* page : {"osc", "mixer", "filter", "envelopes", "lfo", "matrix", "effects", "arp", "play"})
                 panels.push_back({"./virusc_test", virusc_cell::describe, page});
         for (const char* page : {"presets", "sound", "warp", "motion", "power", "tubes", "play"}) panels.push_back({"./valve_test", valve::describe, page});
+        for (const char* page : {"panel", "programs", "more"}) panels.push_back({"./pro600_test", p6::describe, page});
         for (const Panel& each : panels)
         sweeps.insert(each.page ? sweeps.begin() : sweeps.end(), [&, panel = each] {
             cellui::Sections s;
@@ -960,13 +962,16 @@ int main(int, char** argv)
                     CHECK(at != std::string::npos);
                     if (at != std::string::npos) s.lua.replace(at, from.size(), to);
                 };
-                const bool valve = panel.program == std::string("./valve_test");
+                const bool valve = panel.program == std::string("./valve_test"), pro600 = panel.program == std::string("./pro600_test");
                 if (valve) {
                     swap("local open, picking, heat, shot = \"sound\"", "local open, picking, heat, shot = \"" + std::string(panel.page) + "\"");
                     swap("open, picking = t[1], 0 end", "end");
                     swap("open, picking, shot = \"tubes\", s, 0 end", "end");
+                } else if (pro600) {
+                    swap("local open = \"panel\"", "local open = \"" + std::string(panel.page) + "\"");
+                    swap("then open = t[1] end", "then end");
                 } else swap("each - 6, 42) then open = t end", "each - 6, 42) then end");
-                if (valve) {
+                if (valve || pro600) {
                 } else if (panel.program == std::string("./virusc_test")) {
                     swap("local open = \"osc\"", "local open = \"" + std::string(panel.page) + "\"");
                 } else {
