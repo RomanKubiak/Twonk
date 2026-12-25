@@ -136,6 +136,10 @@ sections_a3.o
 sections_be.o
 test_quadraverb
 quadraverb_test
+test_lex224
+lex224_test
+sections_lx.o
+rom_lx.o
 rom_qv.o
 sections_qv.o
 test_jd990

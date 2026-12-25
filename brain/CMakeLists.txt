@@ -641,6 +641,55 @@ if(RY30_OK)
     set_source_files_properties(${RY_SOURCES} PROPERTIES COMPILE_OPTIONS "-O3")
 endif()
 
+# LEX224: Lexicon's 224 and 224XL on Cineol-X's engine. That has no licence, so none of it is here: it is a git
+# submodule (cells/lex224/README.md). What it plays is made of the
+# units' ROMs by bank.sh, once, on the machine that builds, and kept beside them
+set(LEX ${CMAKE_SOURCE_DIR}/cells/lex224)
+set(LEX224_OK ON)
+set(LEX_ROMS_224)
+set(LEX_ROMS_XL)
+foreach(rom "v44_rom1;6b23629297af5863ca8b7ef456e5a087c7bc4775" "v44_rom2;15421bb724dd625aebbb9b02cab3835c1a5f819a" "v44_rom3;3bf78fb40a388ae460880bedaa57981fde6d1a81"
+            "v44_rom4;39edc38eefac7151033daec040fd50f8734d336f" "v44_rom5;bb3f20cfd5f14be7d5b7da5b472f63daa0b3d501"
+            "xl_v821_nvs1;94e0412945af672f81d92524c374a05805283a71" "xl_v821_nvs2;2ffc01e0db79bf9cfeba8ab7072ae044e19851ab" "xl_v821_nvs3;91be5ab71a8b147c69751e1bf4a4008a7a5e8943"
+            "xl_v821_nvs4;456ed0a2975d3086f8c90be83784fd25ccfa72fa" "xl_v821_nvs5;edd589c88d70795831e4ab7e81f72f4ebe3b7e02" "xl_v821_nvs6;711d9944162618688105a5f44fb8a1f1031d235d"
+            "xl_v821_nvs7;7e8db6ab5d493db82d0e315d2be44279de16ad1b" "xl_v821_nvs8;248bc9c09d10612eb0eb08aa6c24e7ceaffc9cb0" "xl_v821_sbc1;78b67ffb57abb9056f8258cd5cb5dbc0f5dfd5f2"
+            "xl_v821_sbc2;8b31b125448a261960c48f3ab9e03ae1ee76b514" "xl_v821_sbc3;4cb6f166eaff7d624aa1265e2aecc53324f0e207")
+    list(POP_FRONT rom chip sum)
+    if(chip MATCHES "^xl_")
+        set(file rom/l224${chip}.bin)
+        list(APPEND LEX_ROMS_XL ${LEX}/${file})
+    else()
+        set(file rom/l224_${chip}.bin)
+        list(APPEND LEX_ROMS_224 ${LEX}/${file})
+    endif()
+    twonk_rom(one lex224 cells/lex224/${file} ${sum})
+    if(NOT one)
+        set(LEX224_OK OFF)
+    endif()
+endforeach()
+if(LEX224_OK AND NOT EXISTS ${LEX}/upstream/deps/reflexion/emulator)
+    message(WARNING "lex224 is left out: its engine is a submodule that is not here (brain/cells/lex224/README.md)")
+    set(LEX224_OK OFF)
+endif()
+if(LEX224_OK AND NOT BUILD_CXX)
+    message(WARNING "lex224 is left out: its programs are written down by a program for the machine that builds, and there is no compiler for that")
+    set(LEX224_OK OFF)
+endif()
+if(LEX224_OK)
+    add_custom_command(OUTPUT ${LEX}/rom/lex224.bank DEPENDS ${LEX_ROMS_224} COMMAND ${LEX}/bank.sh 224 ${BUILD_CXX} VERBATIM)
+    add_custom_command(OUTPUT ${LEX}/rom/lex224xl.bank DEPENDS ${LEX_ROMS_XL} COMMAND ${LEX}/bank.sh xl ${BUILD_CXX} VERBATIM)
+    add_custom_target(lex224_banks DEPENDS ${LEX}/rom/lex224.bank ${LEX}/rom/lex224xl.bank)
+    twonk_cell(lex224 SOURCES cells/lex224/main.cpp ${LEX}/upstream/native-hall/core/hall.cpp cells/lex224/Rom.S
+               RACK LUA cells/lex224/panel.lua LUA_DATA cells/lex224/pages.lua PRESETS cells/lex224/presets.txt)
+    add_dependencies(lex224 lex224_banks)
+    set_target_properties(lex224 PROPERTIES CXX_STANDARD 20)
+    target_include_directories(lex224 SYSTEM PRIVATE ${LEX}/upstream)
+    # its arithmetic is checked against the hardware's without fused operations; upstream leaves out <cmath>
+    set_source_files_properties(cells/lex224/main.cpp ${LEX}/upstream/native-hall/core/hall.cpp PROPERTIES COMPILE_OPTIONS "-O3;-w;-ffp-contract=off;-include;cmath")
+    set_source_files_properties(cells/lex224/Rom.S PROPERTIES COMPILE_OPTIONS "-Wa,-I${LEX}/rom" COMPILE_DEFINITIONS "LEX224_BANK=\"lex224.bank\";LEX224_XL_BANK=\"lex224xl.bank\""
+                                OBJECT_DEPENDS "${LEX}/rom/lex224.bank;${LEX}/rom/lex224xl.bank")
+endif()
+
 # KORGM1: lemus's Korg M1 (AGPL-3.0) running the instrument's own OS; what its battery RAM holds with the factory sounds
 # in it is made here, by that OS, on the machine that builds (cells/korgm1/capture)
 set(M1 ${CMAKE_SOURCE_DIR}/cells/korgm1)

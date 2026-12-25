@@ -27,6 +27,7 @@ GPL-3.0, like the geonkick drum cell),
 [ps101](cells/ps101.md), the PS-101 (the Eventide Instant Phaser, from its manual and schematic, its rack face drawn in Lua),
 [metasonix](cells/metasonix.md), the METASONIX (the TX-1, TX-2, TM-1 and TM-7 tube units as circuits solved sample by sample, checked against ngspice, each front drawn after its photograph),
 [comp3630](cells/comp3630.md), the 3630, and [bbe362](cells/bbe362.md), the BBE 362 (the Alesis compressor and the Sonic Maximizer, lemus's circuits, their fronts in GLITCH's pixels; AGPL-3.0),
+[lex224](cells/lex224.md), the LEX 224 (Lexicon's 224 and 224XL reverberators, their 28 programs on Cineol-X's engine, a git submodule as it has no licence; built only when the units' ROMs are in the source tree),
 [quadraverb](cells/quadraverb.md), the QUADRAVERB (the Alesis QuadraVerb Plus, its own firmware on lemus's model of the unit; AGPL-3.0, and built only when its ROM is in the source tree: [ROMS.md](../../brain/cells/ROMS.md)),
 [jd990](cells/jd990.md), the JD-990 (the Roland synthesizer, its own firmware on gearmulator's model of it, and its effects for the slot's sound; GPL-3.0, needs ROMs too),
 [korgm1](cells/korgm1.md), the M1 (the Korg synthesizer, its own OS on lemus's model of it, for the POLY page only; AGPL-3.0, needs ROMs too),
@@ -68,7 +69,7 @@ strips would be too many.
 are registered). When a slot's effect becomes a cell effect (CellRack's table: the insert type, its program and
 the key in its values' ids, `fx::ladder` -> filter, "ld" (the key the LADDER had, so its sessions' values still land); `fx::eq` -> eq, "eq"; `fx::comp` -> comp, "cp";
 `fx::drive` -> drive, "dr"; `fx::reverb` -> plate, "pl"; `fx::stardust` -> stardust_lpd, "sd"; `fx::alienator` -> alienator, "al"; `fx::vacmod` -> vacmod, "vm"; `fx::tube2k2m` -> tube2k2m, "tb";
-`fx::spring` -> spring, "sp"; `fx::bbd` -> bbd, "bb"; `fx::drop` -> drop, "dp"; `fx::grains` -> grains, "gr"; `fx::tresonator` -> tresonator, "tr"; `fx::glitch` -> glitch, "gl"; `fx::openrig` -> openrig, "or"; `fx::sher` -> sher, "sh"; `fx::tuner` -> tuner, "tn"; `fx::resonator` -> resonator, "rs"; `fx::comb` -> comb, "cb"; `fx::ps101` -> ps101, "ps"; `fx::metasonix` -> metasonix, "ms"; `fx::comp3630` -> comp3630, "a3"; `fx::bbe362` -> bbe362, "be"; `fx::quadraverb` -> quadraverb, "qv"; `fx::jd990` -> jd990, "jd") it:
+`fx::spring` -> spring, "sp"; `fx::bbd` -> bbd, "bb"; `fx::drop` -> drop, "dp"; `fx::grains` -> grains, "gr"; `fx::tresonator` -> tresonator, "tr"; `fx::glitch` -> glitch, "gl"; `fx::openrig` -> openrig, "or"; `fx::sher` -> sher, "sh"; `fx::tuner` -> tuner, "tn"; `fx::resonator` -> resonator, "rs"; `fx::comb` -> comb, "cb"; `fx::ps101` -> ps101, "ps"; `fx::metasonix` -> metasonix, "ms"; `fx::comp3630` -> comp3630, "a3"; `fx::bbe362` -> bbe362, "be"; `fx::quadraverb` -> quadraverb, "qv"; `fx::jd990` -> jd990, "jd"; `fx::lex224` -> lex224, "lx") it:
 
 1. reads the panel sections of the cell's program file (see Panels, below);
 2. starts the cell (a `CellHost`) and puts it where the audio thread finds it: an array of

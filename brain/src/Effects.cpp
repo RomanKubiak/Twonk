@@ -62,6 +62,7 @@ const std::array<TypeInfo, typeCount>& types()
         t[bbe362].name = "BBE 362";
         t[quadraverb].name = "QUADRAVERB";
         t[jd990].name = "JD-990";
+        t[lex224].name = "LEX 224";
         return t;
     }();
     return list;

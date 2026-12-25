@@ -54,6 +54,7 @@ int InsertPresets::categoryOf(int type)
     case fx::reverb:
     case fx::spring:
     case fx::quadraverb:
+    case fx::lex224:
     case fx::jd990:
     case fx::bbd: return 4;
     case fx::resonator:

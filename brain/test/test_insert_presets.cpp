@@ -63,8 +63,8 @@ int main()
                           Expect{fx::spring, "spring", 10}, Expect{fx::bbd, "bbd", 13},
                           Expect{fx::ps101, "ps101", 13}, Expect{fx::metasonix, "metasonix", 17},
                           Expect{fx::comp3630, "comp3630", 12}, Expect{fx::bbe362, "bbe362", 9}, Expect{fx::quadraverb, "quadraverb", 97},
-                          Expect{fx::jd990, "jd990", 202}}) {
-        if ((e.type == fx::quadraverb || e.type == fx::jd990) && !std::ifstream(locate(e.program))) {
+                          Expect{fx::jd990, "jd990", 202}, Expect{fx::lex224, "lex224", 42}}) {
+        if ((e.type == fx::quadraverb || e.type == fx::jd990 || e.type == fx::lex224) && !std::ifstream(locate(e.program))) {
             std::printf("%s: not built, its ROM is not here\n", e.program);
             continue;
         }

@@ -730,6 +730,7 @@ int main(int, char** argv)
         std::vector<const char*> racks = {"bbd", "filter", "spring", "stardust_rack", "tube2k2m", "drive", "openrig", "vacmod", "ps101", "drop", "grains", "eq", "comp", "plate",
                                           "alienator", "tresonator", "glitch", "sher", "tuner", "resonator", "comb", "metasonix", "comp3630", "bbe362"};
         if (std::ifstream("./quadraverb_test")) racks.push_back("quadraverb");
+        if (std::ifstream("./lex224_test")) racks.push_back("lex224");
         for (const char* rack : racks)
             sweeps.push_back([&, rack] {
                 const std::string program = "./" + std::string(rack) + "_test";
@@ -753,7 +754,7 @@ int main(int, char** argv)
                     if (poli >= 0) host.values[poli] = 2.0f;
                     ui.draw("", 1692, 762, {});
                 }
-                if (name != "quadraverb" && name != "glitch")   // behind QUADRAVERB's keys and GLITCH's pads: their own tests
+                if (name != "quadraverb" && name != "glitch" && name != "lex224")   // behind QUADRAVERB's and LEX224's keys and GLITCH's pads: their own tests
                     for (unsigned i = 0; i < d->paramCount; ++i)
                         if (!host.read.count(static_cast<int>(i)) && std::string(d->params[i].id) != "strike") std::printf("  %s: %s is not in the full view\n", d->name, d->params[i].id), ++failures;
                 for (const char* view : {"rack", ""}) {

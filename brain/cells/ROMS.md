@@ -33,6 +33,22 @@ to do.
 | | `brain/cells/korgm1/rom/m1_ic43.bin` | 524288 | `bf87f16fa6af1a3076c19c12901b02cbefac3fce` | Korg M1, waves (IC43) |
 | | `brain/cells/korgm1/rom/M1preld.syx` | 49791 | `e806bfdd9f4e6e29101414ef74a15172a32fd06c` | Korg M1, the factory sounds, Korg's own SysEx file |
 | [virusc](virusc/rom/README.md) | `brain/cells/virusc/rom/virus_c.bin` | 524288 | `4c34546889d90522a8d85300c471f18339f88f72` | Access Virus C, OS 6.6 and its 768 programs |
+| [lex224](lex224/rom/README.md) | `brain/cells/lex224/rom/l224_v44_rom1.bin` | 2048 | `6b23629297af5863ca8b7ef456e5a087c7bc4775` | Lexicon 224 v4.4, ROM1 (run at build time only) |
+|  | `brain/cells/lex224/rom/l224_v44_rom2.bin` | 2048 | `15421bb724dd625aebbb9b02cab3835c1a5f819a` | Lexicon 224 v4.4, ROM2 (run at build time only) |
+|  | `brain/cells/lex224/rom/l224_v44_rom3.bin` | 2048 | `3bf78fb40a388ae460880bedaa57981fde6d1a81` | Lexicon 224 v4.4, ROM3 (run at build time only) |
+|  | `brain/cells/lex224/rom/l224_v44_rom4.bin` | 2048 | `39edc38eefac7151033daec040fd50f8734d336f` | Lexicon 224 v4.4, ROM4 (run at build time only) |
+|  | `brain/cells/lex224/rom/l224_v44_rom5.bin` | 2048 | `bb3f20cfd5f14be7d5b7da5b472f63daa0b3d501` | Lexicon 224 v4.4, ROM5 (run at build time only) |
+|  | `brain/cells/lex224/rom/l224xl_v821_nvs1.bin` | 4096 | `94e0412945af672f81d92524c374a05805283a71` | Lexicon 224XL v8.21, NVS1 (run at build time only) |
+|  | `brain/cells/lex224/rom/l224xl_v821_nvs2.bin` | 4096 | `2ffc01e0db79bf9cfeba8ab7072ae044e19851ab` | Lexicon 224XL v8.21, NVS2 (run at build time only) |
+|  | `brain/cells/lex224/rom/l224xl_v821_nvs3.bin` | 4096 | `91be5ab71a8b147c69751e1bf4a4008a7a5e8943` | Lexicon 224XL v8.21, NVS3 (run at build time only) |
+|  | `brain/cells/lex224/rom/l224xl_v821_nvs4.bin` | 4096 | `456ed0a2975d3086f8c90be83784fd25ccfa72fa` | Lexicon 224XL v8.21, NVS4 (run at build time only) |
+|  | `brain/cells/lex224/rom/l224xl_v821_nvs5.bin` | 4096 | `edd589c88d70795831e4ab7e81f72f4ebe3b7e02` | Lexicon 224XL v8.21, NVS5 (run at build time only) |
+|  | `brain/cells/lex224/rom/l224xl_v821_nvs6.bin` | 4096 | `711d9944162618688105a5f44fb8a1f1031d235d` | Lexicon 224XL v8.21, NVS6 (run at build time only) |
+|  | `brain/cells/lex224/rom/l224xl_v821_nvs7.bin` | 4096 | `7e8db6ab5d493db82d0e315d2be44279de16ad1b` | Lexicon 224XL v8.21, NVS7 (run at build time only) |
+|  | `brain/cells/lex224/rom/l224xl_v821_nvs8.bin` | 4096 | `248bc9c09d10612eb0eb08aa6c24e7ceaffc9cb0` | Lexicon 224XL v8.21, NVS8 (run at build time only) |
+|  | `brain/cells/lex224/rom/l224xl_v821_sbc1.bin` | 2048 | `78b67ffb57abb9056f8258cd5cb5dbc0f5dfd5f2` | Lexicon 224XL v8.21, SBC1 (run at build time only) |
+|  | `brain/cells/lex224/rom/l224xl_v821_sbc2.bin` | 2048 | `8b31b125448a261960c48f3ab9e03ae1ee76b514` | Lexicon 224XL v8.21, SBC2 (run at build time only) |
+|  | `brain/cells/lex224/rom/l224xl_v821_sbc3.bin` | 2048 | `4cb6f166eaff7d624aa1265e2aecc53324f0e207` | Lexicon 224XL v8.21, SBC3 (run at build time only) |
 
 The jd990 also has wave ROMs, without which it builds but is silent: `jd990_wa.bin`, `jd990_wb.bin` and
 `jd990_wc.bin`, or in their place the JD-800's three. Their sizes and sums are in its
