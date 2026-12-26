@@ -1,0 +1,166 @@
+/// @file main.cpp
+/// @brief modular: the 99€ page's rack - every module and every cable in one program, computed sample by sample, so
+///        that a cable costs at most one sample wherever it goes, feedback included.
+///        See scripture/brain/cells/modular.md.
+#include <memory>
+
+#include "Describe.hpp"
+
+namespace rack {
+
+class RackCell final : public cell::Processor {
+public:
+    RackCell()
+    {
+        cell::Descriptor d{};
+        describe(d);
+        for (std::uint32_t i = 0; i < d.paramCount; ++i) v[i] = d.params[i].def;
+        for (std::size_t m = 0; m < made.size(); ++m) {
+            switch (list[m].kind) {
+            case collide4: made[m] = std::make_unique<Collide4>(); break;
+            case midiCv: made[m] = std::make_unique<MidiCv>(); break;
+            case mult: made[m] = std::make_unique<Mult>(); break;
+            case audioIo: made[m] = std::make_unique<AudioIo>(); break;
+            default: made[m] = std::make_unique<CvMidi>(); break;
+            }
+        }
+        io1 = static_cast<int>(std::find_if(std::begin(list), std::end(list), [](const Place& p) { return p.kind == audioIo; }) - std::begin(list));
+    }
+    void prepare(float sampleRate) override
+    {
+        if (sampleRate > 0.0f) rate = static_cast<double>(sampleRate);
+        for (auto& m : made) m->prepare(rate);
+        apply();
+    }
+    void reset() override
+    {
+        for (auto& m : made) m->clear();
+    }
+    void setParams(const float* values, int count) override
+    {
+        bool moved = false;
+        for (int i = 0; i < count && i < layout().count; ++i)
+            if (std::isfinite(values[i]) && v[static_cast<std::size_t>(i)] != values[i]) v[static_cast<std::size_t>(i)] = values[i], moved = true;
+        if (moved) apply();
+    }
+    void process(const cell::Io& io) override
+    {
+        const int n = static_cast<int>(std::min(io.frames, static_cast<unsigned>(cell::maxFrames)));
+        for (std::size_t c = 0; c < 8; ++c) std::fill_n(io.out[c], n, 0.0f);
+        for (int k = 0; k < runs; ++k) order[static_cast<std::size_t>(k)]->begin(io);
+        unsigned e = 0;
+        for (int f = 0; f < n; ++f) {
+            for (; e < io.midiCount && io.midi[e].frame <= static_cast<std::uint32_t>(f); ++e) hear(io.midi[e]);
+            for (int k = 0; k < runs; ++k) {
+                const Wires& w = wires[static_cast<std::size_t>(k)];
+                Module& m = *order[static_cast<std::size_t>(k)];
+                for (int i = 0; i < w.count; ++i) m.in[w.to[static_cast<std::size_t>(i)]] = *w.from[static_cast<std::size_t>(i)];
+                m.sample(f);
+            }
+        }
+        for (; e < io.midiCount; ++e) hear(io.midi[e]);
+        for (int k = 0; k < runs; ++k) order[static_cast<std::size_t>(k)]->end(io);
+    }
+    void readMeters(float* to, int count) override
+    {
+        const Layout& l = layout();
+        if (count < l.meters) return;
+        for (int m = 0; m < modules; ++m) {
+            const std::size_t outs = panelOf(list[m].kind).outs.size();
+            for (std::size_t o = 0; o < outs; ++o) to[static_cast<std::size_t>(l.of[static_cast<std::size_t>(m)].meters) + o] = static_cast<float>(made[static_cast<std::size_t>(m)]->out[o]);
+        }
+        for (int c = 0; c < 2; ++c) {
+            Collide4& x = static_cast<Collide4&>(*made[static_cast<std::size_t>(c)]);
+            to[l.level + c] = static_cast<float>(x.level), to[l.over + c] = x.over ? 1.0f : 0.0f;
+            x.level = 0.0, x.over = false;
+        }
+        AudioIo& a = static_cast<AudioIo&>(*made[static_cast<std::size_t>(io1)]);
+        for (std::size_t o = 0; o < 4; ++o) to[static_cast<std::size_t>(l.outLevels) + o] = static_cast<float>(a.peak[o]), a.peak[o] = 0.0;
+    }
+    void paramText(int index, float value, char* to, std::size_t size) const override
+    {
+        const Layout& l = layout();
+        for (int m = 0; m < modules; ++m) {
+            const Panel& p = panelOf(list[m].kind);
+            const Layout::Of& of = l.of[static_cast<std::size_t>(m)];
+            if (index >= of.jacks && index < of.jacks + static_cast<int>(p.ins.size())) {
+                std::snprintf(to, size, "%s", outName(static_cast<int>(std::lround(value))).c_str());
+                return;
+            }
+            const bool knob = index >= of.knobs && index < of.knobs + static_cast<int>(p.knobs.size());
+            if (!knob && (index < of.settings || index >= of.settings + static_cast<int>(p.settings.size()))) continue;
+            const int at = index - (knob ? of.knobs : of.settings);
+            const Value& what = (knob ? p.knobs : p.settings)[static_cast<std::size_t>(at)];
+            if (list[m].kind == audioIo && knob && value <= -23.95f) std::snprintf(to, size, "OFF");
+            else if (!made[static_cast<std::size_t>(m)]->text(knob, at, value, to, size) && what.format) std::snprintf(to, size, what.format, static_cast<double>(value));
+            return;
+        }
+        std::snprintf(to, size, "%.0f", static_cast<double>(value));
+    }
+
+private:
+    struct Wires {
+        std::array<std::size_t, 16> to{};
+        std::array<const double*, 16> from{};
+        int count = 0;
+    };
+    void hear(const cell::MidiEvent& e)
+    {
+        for (int k = 0; k < runs; ++k) order[static_cast<std::size_t>(k)]->midi(e);
+    }
+    /// @brief Every value to its module; the modules there are, sources first; the cables between those.
+    void apply()
+    {
+        const Layout& l = layout();
+        std::array<bool, modules> here{};
+        std::array<std::uint32_t, modules> wanted{};
+        runs = 0;
+        for (const Kind first : {audioIo, midiCv, collide4, mult, cvMidi})   // each has its inputs from this sample, where the order allows
+            for (int m = 0; m < modules; ++m) {
+                const std::size_t i = static_cast<std::size_t>(m);
+                if (list[m].kind != first) continue;
+                here[i] = v[static_cast<std::size_t>(l.of[i].at)] > 0.5f;
+                if (!here[i]) {
+                    if (was[i]) made[i]->clear();   // taken out: silent, and as new when it comes back
+                    continue;
+                }
+                made[i]->set(v.data() + l.of[i].knobs, v.data() + l.of[i].settings);
+                order[static_cast<std::size_t>(runs)] = made[i].get(), which[static_cast<std::size_t>(runs++)] = m;
+            }
+        was = here;
+        for (int k = 0; k < runs; ++k) {
+            const int m = which[static_cast<std::size_t>(k)];
+            Module& to = *order[static_cast<std::size_t>(k)];
+            Wires& w = wires[static_cast<std::size_t>(k)];
+            w.count = 0, to.plugged = 0, to.in = {};
+            const std::size_t ins = panelOf(list[m].kind).ins.size();
+            for (std::size_t i = 0; i < ins; ++i) {
+                const int code = static_cast<int>(std::lround(v[static_cast<std::size_t>(l.of[static_cast<std::size_t>(m)].jacks) + i])) - 1;
+                if (code < 0) continue;
+                const std::size_t from = static_cast<std::size_t>(code / outsEach), o = static_cast<std::size_t>(code % outsEach);
+                if (from >= here.size() || !here[from] || o >= panelOf(list[from].kind).outs.size()) continue;
+                w.to[static_cast<std::size_t>(w.count)] = i, w.from[static_cast<std::size_t>(w.count++)] = &made[from]->out[o];
+                to.in[i] = made[from]->out[o];
+                to.plugged |= 1u << i, wanted[from] |= 1u << o;
+            }
+        }
+        for (std::size_t m = 0; m < made.size(); ++m) made[m]->wanted = wanted[m];
+    }
+
+    double rate = 48000.0;
+    std::array<float, cell::maxParams> v{};
+    std::array<std::unique_ptr<Module>, modules> made;
+    std::array<Module*, modules> order{};
+    std::array<int, modules> which{};
+    std::array<Wires, modules> wires{};
+    std::array<bool, modules> was{};
+    int runs = 0, io1 = 0;
+};
+
+}  // namespace rack
+
+namespace {
+std::unique_ptr<cell::Processor> make(int) { return std::make_unique<rack::RackCell>(); }
+}  // namespace
+
+int main(int argc, char** argv) { return cell::run(argc, argv, {rack::describe, make}); }

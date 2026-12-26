@@ -61,7 +61,7 @@ else
 $(warning test_korgm1 is left out: it needs the twelve files in brain/cells/korgm1/rom, see brain/cells/ROMS.md)
 endif
 VC_ROM = $(wildcard ../cells/virusc/rom/virus_c.bin)
-TESTS += test_valve test_pro600
+TESTS += test_valve test_pro600 test_modular
 ifneq ($(VC_ROM),)
 TESTS += test_virusc
 else
@@ -498,6 +498,14 @@ pro600_test: $(P6_DEPS) $(CELL_DEPS) ../cells/runtime/neon.lua
 	$(PROGRAM) $(CXXFLAGS) $(P6_FLAGS) -I../include -o $@ $(P6)/main.cpp ../src/ProOneBoard.cpp ../cells/runtime/Cell.cpp sections_p6.o -lpthread
 test_pro600: test_pro600.cpp ../src/CellHost.cpp ../include/CellHost.hpp pro600_test
 	$(PROGRAM) $(CXXFLAGS) $(P6_FLAGS) $(INC) -o $@ test_pro600.cpp ../src/ProOneBoard.cpp ../src/CellHost.cpp ../cells/runtime/Cell.cpp -lpthread
+# the 99€ page's rack
+RK = ../cells/modular
+RK_FLAGS = -std=c++20 -O2 -I../cells/runtime -I$(RK)
+modular_test: $(wildcard $(RK)/*.*) $(CELL_DEPS) ../cells/runtime/neon.lua
+	$(CC) -c -o sections_md.o -DCELL_UI_LUA='"$(abspath $(RK)/panel.lua)"' -DCELL_UI_LUA_LIB='"$(abspath ../cells/runtime/neon.lua)"' -DCELL_UI_LUA_DATA='"$(abspath $(RK)/patches.lua)"' ../cells/runtime/Sections.S
+	$(PROGRAM) $(CXXFLAGS) $(RK_FLAGS) -I../include -o $@ $(RK)/main.cpp ../cells/runtime/Cell.cpp sections_md.o -lpthread
+test_modular: test_modular.cpp ../src/CellHost.cpp ../include/CellHost.hpp $(wildcard $(RK)/*.*) modular_test
+	$(PROGRAM) $(CXXFLAGS) $(RK_FLAGS) $(INC) -o $@ test_modular.cpp ../src/CellHost.cpp ../cells/runtime/Cell.cpp -lpthread
 # gearmulator's JD-990, likewise; its effects chips interpreted, and the waves of whichever ROMs are here
 JD = ../cells/jd990
 JD_SRC = $(shell find $(JD)/upstream -name '*.cpp' -not -path '*/asmjit/*' -not -name 'jit_x64_*')
@@ -528,7 +536,7 @@ test_comb: test_comb.cpp ../cells/comb/upstream/CombFilterDSP.hpp ../src/CellHos
 # the panels: the sections read back, the made panel, the Lua's hooks and drawing
 CELLUI_SRC = ../src/CellUi.cpp ../libctrlr/src/ctrlr.cpp
 CELLUI_INC = -DCTRLR_STATIC -I../libctrlr/include -isystem $(CHIP_TP)/json -isystem $(CHIP_TP)/lua
-test_cellui: test_cellui.cpp valve_test pro600_test $(CELLUI_SRC) ../include/CellUi.hpp ../libctrlr/include/ctrlr/ctrlr.hpp lua.a stardust_lpd_test alienator_test tresonator_test glitch_test openrig_test sher_test tuner_test resonator_test comb_test ps101_test metasonix_test tube2k2m_test comp3630_test bbe362_test bbd_test filter_test spring_test stardust_rack_test drive_test vacmod_test drop_test grains_test eq_test comp_test plate_test $(if $(QV_ROM),quadraverb_test) $(if $(LX_BANKS),lex224_test) $(if $(JD_ROM),jd990_test) $(if $(M1_HERE),korgm1_test) $(if $(VC_ROM),virusc_test)
+test_cellui: test_cellui.cpp valve_test pro600_test modular_test $(CELLUI_SRC) ../include/CellUi.hpp ../libctrlr/include/ctrlr/ctrlr.hpp lua.a stardust_lpd_test alienator_test tresonator_test glitch_test openrig_test sher_test tuner_test resonator_test comb_test ps101_test metasonix_test tube2k2m_test comp3630_test bbe362_test bbd_test filter_test spring_test stardust_rack_test drive_test vacmod_test drop_test grains_test eq_test comp_test plate_test $(if $(QV_ROM),quadraverb_test) $(if $(LX_BANKS),lex224_test) $(if $(JD_ROM),jd990_test) $(if $(M1_HERE),korgm1_test) $(if $(VC_ROM),virusc_test)
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) $(CELLUI_INC) -I../cells/runtime -o $@ test_cellui.cpp $(CELLUI_SRC) ../cells/runtime/Cell.cpp lua.a -lpthread
 
 # the rack finds the cell where the app would: cells/stardust_lpd (TWONK_CELLS=./cells)
@@ -536,7 +544,7 @@ CELLRACK_SRC = ../src/CellRack.cpp ../src/SynthCell.cpp $(SYNTH_UNITS) ../src/Lo
 test_insert_presets: test_insert_presets.cpp ../src/InsertPresets.cpp ../include/InsertPresets.hpp $(CELLRACK_SRC) resonator_test comb_test sher_test spring_test bbd_test ps101_test metasonix_test comp3630_test bbe362_test $(if $(QV_ROM),quadraverb_test) $(if $(LX_BANKS),lex224_test) $(if $(JD_ROM),jd990_test) $(if $(M1_HERE),korgm1_test) $(if $(VC_ROM),virusc_test) lua.a
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) $(CELLUI_INC) -o $@ test_insert_presets.cpp ../src/InsertPresets.cpp $(CELLRACK_SRC) lua.a -lpthread
 
-test_cellrack: test_cellrack.cpp valve_test pro600_test $(if $(JD_ROM),jd990_test) $(if $(M1_HERE),korgm1_test) $(if $(VC_ROM),virusc_test) $(CELLRACK_SRC) ../include/CellMidi.hpp ../include/CellRack.hpp ../include/CellHost.hpp ../include/CellUi.hpp ../include/cell/Abi.hpp ../include/LoopCell.hpp stardust_lpd_test alienator_test vacmod_test tube2k2m_test spring_test bbd_test drop_test grains_test tresonator_test glitch_test openrig_test sher_test tuner_test $(INSERT_CELLS) lua.a
+test_cellrack: test_cellrack.cpp valve_test pro600_test modular_test $(if $(JD_ROM),jd990_test) $(if $(M1_HERE),korgm1_test) $(if $(VC_ROM),virusc_test) $(CELLRACK_SRC) ../include/CellMidi.hpp ../include/CellRack.hpp ../include/CellHost.hpp ../include/CellUi.hpp ../include/cell/Abi.hpp ../include/LoopCell.hpp stardust_lpd_test alienator_test vacmod_test tube2k2m_test spring_test bbd_test drop_test grains_test tresonator_test glitch_test openrig_test sher_test tuner_test $(INSERT_CELLS) lua.a
 	mkdir -p cells && cp stardust_lpd_test cells/stardust_lpd && cp alienator_test cells/alienator && cp vacmod_test cells/vacmod && cp tube2k2m_test cells/tube2k2m && cp spring_test cells/spring && cp bbd_test cells/bbd && cp drop_test cells/drop && cp grains_test cells/grains && cp tresonator_test cells/tresonator && cp glitch_test cells/glitch && cp openrig_test cells/openrig && cp sher_test cells/sher && cp tuner_test cells/tuner \
 	    && cp filter_test cells/filter && cp eq_test cells/eq && cp comp_test cells/comp && cp drive_test cells/drive && cp plate_test cells/plate
 	$(if $(JD_ROM),cp jd990_test cells/jd990,rm -f cells/jd990)
@@ -544,6 +552,7 @@ test_cellrack: test_cellrack.cpp valve_test pro600_test $(if $(JD_ROM),jd990_tes
 	$(if $(VC_ROM),cp virusc_test cells/virusc,rm -f cells/virusc)
 	cp valve_test cells/valve
 	cp pro600_test cells/pro600
+	cp modular_test cells/modular
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) $(CELLUI_INC) -o $@ test_cellrack.cpp $(CELLRACK_SRC) lua.a -lpthread
 
 test_screens: test_screens.cpp ../include/Screens.hpp ../include/Backlight.hpp
@@ -671,6 +680,7 @@ clean:
 	rm -rf m1_obj vc_obj
 	rm -f test_valve valve_test sections_valve.o tubes_valve.o
 	rm -f test_pro600 pro600_test sections_p6.o
+	rm -f test_modular modular_test sections_md.o
 	rm -f test_virusc virusc_test sections_vc.o rom_vc.o
 	rm -f test_korgm1 korgm1_test sections_m1.o rom_m1.o m1_capture m1_ram.bin
 	rm -f test_ry30 ry30_test sections_ry30.o rom_ry30.o ry30_capture ry30_voices.bin

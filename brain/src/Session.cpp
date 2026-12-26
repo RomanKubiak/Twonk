@@ -71,9 +71,11 @@ constexpr int oldPool = 48;
 constexpr int poolGrowth = Sequencer::poolSize - oldPool;
 /// @brief The tracks of a file from before there could be more than one of a synth (Synths.hpp): theirs are
 ///        the very last, so no track moved for them, but the effect slots past the tracks counted that much less.
-constexpr int preSynthsTrackCount = ChannelMixer::trackCount - ChannelMixer::machineTracks - ChannelMixer::moreSynthTracks;
+constexpr int preSynthsTrackCount = ChannelMixer::trackCount - ChannelMixer::rackTracks - ChannelMixer::machineTracks - ChannelMixer::moreSynthTracks;
 /// @brief ... and of one from before the drum machines' outputs, after all of those: the same.
-constexpr int preMachinesTrackCount = ChannelMixer::trackCount - ChannelMixer::machineTracks;
+constexpr int preMachinesTrackCount = ChannelMixer::trackCount - ChannelMixer::rackTracks - ChannelMixer::machineTracks;
+/// @brief ... and of one from before the 99€ page's outputs, the very last: the same.
+constexpr int preRackTrackCount = ChannelMixer::trackCount - ChannelMixer::rackTracks;
 /// @brief A file without a "mixer" record is from before the twonk mixer's tracks, the last
 ///        ones. The numbers that count past the tracks (the effect slots) were lower by them.
 ///        One that counts as many less as the PIF and the Laika is from before those, which went
@@ -631,7 +633,7 @@ void Session::apply(const std::string& body)
     else if (mixerTracks == preGroupTrackCount || mixerTracks == preSlicerTrackCount)   // from before the groups or the SLICER
         growMixer(false, mixerTracks, false, true);
     else if (mixerTracks == preGameTrackCount || mixerTracks == prePolyTrackCount || mixerTracks == preSynthsTrackCount ||
-             mixerTracks == preMachinesTrackCount)   // from before the GAME, the POLY page, the further synths or the drum machines
+             mixerTracks == preMachinesTrackCount || mixerTracks == preRackTrackCount)   // from before the GAME, the POLY page, the further synths, the drum machines or the 99€ page
         growMixer(false, mixerTracks, false, false);
     if (drumTabs)
         drumTabs->prune(sequencer);

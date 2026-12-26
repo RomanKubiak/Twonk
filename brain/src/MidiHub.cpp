@@ -220,6 +220,7 @@ const char* MidiHub::destinationName(int destination)
     if (destination == mc202Out) return "MC-202";
     if (const synths::Id s = synthOf(destination); s.kind >= 0) return synths::name(s.kind, s.index);
     if (destination == slicerOut) return "SLICER";
+    if (destination == rackOut) return e99::name;
     return names[std::clamp(destination, 0, destinationCount - 1)];
 }
 
@@ -257,6 +258,7 @@ std::vector<int> MidiHub::outputChoices(int current)
     for (int k = 0; k < synths::kinds; ++k)   // the synths there are
         for (int i = 0; i < synths::each; ++i)
             if (synths::here(k, i)) out.push_back(synthOut(k, i));
+    if (e99::now().here) out.push_back(rackOut);
     for (int l = 0; l < fxlines::count; ++l)   // the effects there are
         if (fxlines::used(l)) out.push_back(fxOut + l);
     for (int s = 0; s < maxDevices; ++s)

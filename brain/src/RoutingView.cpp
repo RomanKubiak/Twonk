@@ -325,6 +325,11 @@ void RoutingView::drawAudioEffects(ImVec2 pos, ImVec2 size)
     if (rack)
         for (const CellRack::Port& e : rack->ports())
             if (e.sidechain) rows.push_back({e, nullptr});
+    if (e99::now().here && e99::now().in)   // the 99€ rack's inputs: a strip into each, as into a sidechain
+        for (int i = 0; i < e99::ins; ++i) {
+            const std::string letter(1, e99::inLetter(i));
+            if (Parameter* track = p("e99.in." + letter + ".sc.track")) rows.push_back({{CellRack::polySlot(CellRack::rack99), "e99.in", fx::none, letter, track, nullptr}, nullptr});
+        }
     if (externals)
         for (const ExternalInserts::Item* item : externals->all()) rows.push_back({{0, item->prefix, fx::external, "", nullptr, nullptr}, item});
     ImDrawList* dl = ImGui::GetWindowDrawList();
@@ -362,20 +367,23 @@ void RoutingView::drawAudioEffects(ImVec2 pos, ImVec2 size)
         dl->AddRect(ImVec2(top.x, y0), ImVec2(top.x + size.x, y0 + h), edge, Theme::px(8), Theme::px(1.5f));
         const float x0 = top.x + Theme::px(34), x1 = top.x + size.x - Theme::px(34), mid = top.x + size.x * 0.52f, rowH = Theme::px(34);
         const ExternalDevices::Device* device = r.outside ? externals->deviceIn(r.port.prefix) : nullptr;
+        const bool modular = r.port.prefix == "e99.in";
+        const std::string slot = modular ? "AUDIO I/O  -  IN " + std::string(1, static_cast<char>(std::toupper(static_cast<unsigned char>(r.port.key[0])))) : slotName(r.port.prefix);
         ImGui::PushID(r.port.prefix.c_str());
-        widgets::textLeft(ImVec2(x0, y0 + Theme::px(4)), ImVec2(x1, y0 + Theme::px(24)), device ? device->name.c_str() : fx::typeInfo(r.port.type).name, Theme::px(15), text);
-        widgets::textLeft(ImVec2(mid, y0 + Theme::px(4)), ImVec2(top.x + size.x, y0 + Theme::px(24)), slotName(r.port.prefix).c_str(), Theme::px(12), label);
+        ImGui::PushID(r.port.key.c_str());
+        widgets::textLeft(ImVec2(x0, y0 + Theme::px(4)), ImVec2(x1, y0 + Theme::px(24)), device ? device->name.c_str() : modular ? e99::name : fx::typeInfo(r.port.type).name, Theme::px(15), text);
+        widgets::textLeft(ImVec2(mid, y0 + Theme::px(4)), ImVec2(top.x + size.x, y0 + Theme::px(24)), slot.c_str(), Theme::px(12), label);
         // a jack's row: its name, the choice, its jack at the side its cable comes from
         const auto ring = [](int code) { return code > 0 ? hue(code) : Theme::ink(0.5f); };
         const auto line = [&](float at, const char* name) { widgets::textLeft(ImVec2(x0, at), ImVec2(mid, at + rowH), name, Theme::px(12), label); };
         const float width = x1 - mid + Theme::px(28);
         if (!r.outside) {
             const float at = y0 + Theme::px(32);
-            line(at, "SIDECHAIN FROM");
+            line(at, modular ? "HEARS" : "SIDECHAIN FROM");
             std::vector<int> there{0};
             for (int t = 0; t < ChannelMixer::trackCount; ++t)
                 if (stripShown(t)) there.push_back(t + 1);
-            if (choice("side", (slotName(r.port.prefix) + "  ->  SIDECHAIN FROM").c_str(), *r.port.sidechain, there, ImVec2(mid, at), ImVec2(width, rowH)))
+            if (choice("side", (slot + (modular ? "  ->  HEARS" : "  ->  SIDECHAIN FROM")).c_str(), *r.port.sidechain, there, ImVec2(mid, at), ImVec2(width, rowH)))
                 tell(r.port.prefix, r.port.key, true, r.port.sidechain->intValue() > 0);
             const int track = r.port.sidechain->intValue() - 1;
             const ImVec2 j(top.x + Theme::px(16), at + rowH * 0.5f);
@@ -409,6 +417,7 @@ void RoutingView::drawAudioEffects(ImVec2 pos, ImVec2 size)
             if (const std::string other = externals->clash(*r.outside); !other.empty())
                 widgets::textLeft(ImVec2(x0, b + rowH), ImVec2(x1, y0 + h), ("SHARED WITH " + slotName(other)).c_str(), Theme::px(12), IM_COL32(232, 150, 40, 255));
         }
+        ImGui::PopID();
         ImGui::PopID();
     }
     dl->PopClipRect();
@@ -733,6 +742,7 @@ void RoutingView::drawMidi(ImVec2 pos, ImVec2 size)
     for (int t = 0; t < Sequencer::poolSize; ++t)
         if (stripShown(t)) param(ChannelMixer::trackName(t), "track." + std::to_string(t) + ".midi");
     for (int v = 0; v < ChannelMixer::tb303Tracks; ++v) param("303-" + std::to_string(v + 1), "tb303." + std::to_string(v + 1) + ".midi");
+    if (e99::now().midiOut) param(std::string(e99::name) + " CV TO MIDI", "e99.midi");
 
     // --- the destinations: what is there, and what something is patched to all the same ------------------------
     std::vector<int> dests;

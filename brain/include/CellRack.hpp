@@ -63,9 +63,22 @@ public:
     /// @brief The cell of drum machine @p machine (DrumMachines.hpp), in a slot of its own after the POLY page's; there while
     ///        @p here is on. It is index polyCount + @p machine of @ref polyBegin, @ref polyEnd and @ref polyMod. Once each, at the start.
     void addMachine(int machine, const std::string& prefix, Parameter* here) { slots.push_back({polySlot(polyCount + machine), prefix, here}); }
+    /// @brief The 99€ page's modular rack (Rack99.hpp), in the slot after those: there while @p here is on. It is index @ref rack99 of
+    ///        @ref polyBegin and @ref polyEnd. Its inputs: @p feeds, a strip each (0 none, else the mixer's track + 1). Once, at the start.
+    void addRack(const std::string& prefix, Parameter* here, const std::array<Parameter*, e99::ins>& feeds)
+    {
+        slots.push_back({polySlot(rack99), prefix, here});
+        rackInputs = feeds;
+    }
+    static constexpr int rack99 = polyCount + drm::machines;
+    static constexpr int rackType = 3000;   ///< @brief Its type, past every other's.
+    /// @brief Output channel @p channel of the rack, after its @ref polyEnd; null: none. Audio thread.
+    const float* rackOut(int channel) const { return machineOut(drm::machines, channel); }
+    /// @brief The next note the rack's CV to MIDI converter has made, its frame the audio clock's (its low 32 bits). Control thread.
+    bool rackMidi(cell::MidiEvent& e);
     static constexpr int machineType(int machine) { return 1000 + machine; }   ///< @brief Its type, past every insert's (fx::).
     static constexpr int synthType(int synth) { return 2000 + synth; }   ///< @brief The type of a synth that is the POLY page's alone.
-    static constexpr int cellCount = polyCount + drm::machines;   ///< The POLY page's synths, then the drum machines.
+    static constexpr int cellCount = polyCount + drm::machines + 1;   ///< The POLY page's synths, then the drum machines, then the modular rack.
     /// @brief A hit of a drum machine, on stream frame @p frame (0: at once). Any thread.
     ///        @p shape: its step's own pitch, decay and filter.
     void machineNote(int machine, int note, int velocity, std::uint64_t frame, const hit::Shape& shape = {});
@@ -215,6 +228,7 @@ private:
         float meter(int index) override;
         bool coreValue(const std::string& id, float& value) override;
         bool setCoreValue(const std::string& id, float value) override;
+        std::vector<std::pair<int, std::string>> choices(const std::string& id) override { return rack->coreChoices ? rack->coreChoices(id) : std::vector<std::pair<int, std::string>>{}; }
         double tempo() override;
         double beat() override;
         bool running() override;
@@ -265,6 +279,8 @@ public:
     /// @brief Cells that are someone else's, for the list (the note sequencers'): it adds theirs.
     std::function<void(std::vector<Status>&)> others;
     std::function<void()> restartOthers;
+    /// @brief What a value of the core's can be now, with names, for the panels that ask (Lua's core.choices).
+    std::function<std::vector<std::pair<int, std::string>>(const std::string& id)> coreChoices;
 private:
     std::map<int, Cell> cells;   ///< By slot. Control thread only.
     static constexpr int rackSlots = ChannelMixer::slotCount + 1 + cellCount;   ///< the POLY page's and the drum machines' the last (polySlot)
@@ -275,6 +291,8 @@ private:
     void giveLines();   ///< Every cell that takes notes on a line of its own; the names (fxlines).
     void sendTo(std::size_t slot, const cell::MidiEvent& e, std::uint32_t kind);
     std::array<std::atomic<int>, rackSlots> sidechainTrack{};   ///< Each slot's sidechain, the mixer's track; -1 none.
+    std::array<Parameter*, e99::ins> rackInputs{};
+    std::array<std::atomic<int>, e99::ins> rackFeeds{};   ///< The rack's inputs: the mixer's track + 1, 0 none.
     struct Poly {
         // its messages: any thread writes (under the lock), the audio thread reads
         std::mutex writers;

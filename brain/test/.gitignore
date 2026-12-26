@@ -169,3 +169,5 @@ virusc_test
 vc_obj/
 rom_vc.o
 sections_vc.o
+test_modular
+modular_test

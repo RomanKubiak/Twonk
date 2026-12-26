@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Rack99.hpp"
 #include "FxLines.hpp"
 #include "Few.hpp"
 #include "SynthPattern.hpp"
@@ -52,7 +53,8 @@ public:
         slicer,                                                   ///< the LOOP page's SLICER
         fx1,                                                      ///< the insert effects that take MIDI, a line each (FxLines.hpp)
         moreSynths = fx1 + fxlines::count,                        ///< the ACID and POLY pages' synths past the first of each kind (Synths.hpp)
-        targetCount = moreSynths + synths::more
+        rack1 = moreSynths + synths::more,                        ///< the 99€ page's modular rack, on its MIDI channel 1 (to 4)
+        targetCount = rack1 + e99::channels
     };
     /// @brief The target of a synth that comes and goes, and which one @p target is (kind -1: none).
     static constexpr int synthTarget(int kind, int index)

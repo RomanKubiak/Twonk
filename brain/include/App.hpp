@@ -35,6 +35,7 @@
 #include "LooperView.hpp"
 #include "ChipView.hpp"
 #include "PolyView.hpp"
+#include "Rack99View.hpp"
 #include "CoreModView.hpp"
 #include "CtrlrView.hpp"
 #include "DroneView.hpp"
@@ -400,6 +401,10 @@ private:
     void pushProOneMemory(int index);
     void pushMc202();            ///< @brief The "mc202.1.*" parameters into the engine's MC-202.
     void pushPartials();         ///< @brief The "partials.1.*" parameters into the engine's PARTIALS.
+    void followRack();           ///< @brief What the 99€ rack has now (e99::now): its strips, its MIDI; gone, all of it is as new.
+    void rackMidiOut();          ///< @brief The notes its CV to MIDI converter makes, out to their MIDI OUT.
+    std::array<int, 128 * 16> rackHeld{};   ///< How many of each are held there, by channel and note...
+    int rackDest = 0;            ///< ... at this destination.
     void mc202Out();             ///< @brief CH-2's notes (as the MC-202 played them) out to its MIDI OUT.
     void pushTascam();           ///< @brief The US-16x08's parameters into the hardware.
     void pushOutputs();          ///< @brief MAIN, HEADPHONES and each strip's and bus's output into the engine.
@@ -466,6 +471,7 @@ private:
     EvolverLink evolverLink;      ///< SysEx to and from the Evolvers (the Teensy's two, two external).
     EvolverView evolverView;      ///< The EVO screen: the Mono Evolver's panel.
     LooperView looperView;        ///< The LOOP screen: the realtime looper and its racks.
+    Rack99View rack99View;        ///< The 99€ screen: the modular rack.
     PolyView polyView;            ///< The POLY screen: polyphonic synths that are cells, the JD-990.
     ChipView chipView;            ///< The CHIP screen: the emulated sound chips.
     CtrlrView ctrlrView;          ///< The CTRLR screen: editors for outboard gear, from the ctrlr6/ device files.

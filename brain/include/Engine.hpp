@@ -183,6 +183,7 @@ public:
     SlicerCell& slicerCell();    ///< the LOOP page's SLICER, its cell (mixer track ChannelMixer::slicerTrack)
     Slicer& slicer();            ///< ... and its kit (the control thread's)
     void setCells(CellRack* rack);   ///< @brief What runs the POLY page's synth (mixer track ChannelMixer::polyTrack); null: none. Not owned.
+    void setRackOut(int out, bool on);   ///< @brief Whether output @p out of the 99€ page's rack has a strip (mixer track ChannelMixer::rackTrack). Any thread.
     SynthCell<Wasp>& wasp(int index);
     Mc202& mc202();   ///< the ACID page's MC-202 (mixer track ChannelMixer::mc202Track)
     Additive& partials();   ///< the DRONE page's additive synth (mixer track ChannelMixer::partialsTrack)

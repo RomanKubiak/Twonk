@@ -139,6 +139,7 @@ struct Engine::Impl {
     SlicerCell slicerCell;                                        ///< the LOOP page's SLICER
     Slicer slicer{slicerCell};                                    ///< ... its kit
     std::atomic<CellRack*> cells{nullptr};                        ///< runs the POLY page's synth
+    std::array<std::atomic<bool>, e99::outs> rackOuts{};           ///< the 99€ rack's outputs in use
     CellRack* blockCells = nullptr;                               ///< ... this block (the audio thread's)
     std::array<std::atomic<MasterTap*>, 2> taps{};                ///< readers of the master
     /// The master, made here and then put on the outputs (MAIN, HEADPHONES) with the direct ones.
@@ -605,6 +606,15 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
                 impl->mixer.addTrack(ChannelMixer::machineTrack(m, o), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
             }
         }
+        if (impl->blockCells && impl->blockCells->polyEnd(CellRack::rack99, impl->loopLeft.data(), impl->loopRight.data(), n, cellDeadline))
+            for (int o = 0; o < e99::outs; ++o) {   // the 99€ page's modular rack, the same
+                const float* const left = impl->blockCells->rackOut(2 * o);
+                const float* const right = impl->blockCells->rackOut(2 * o + 1);
+                if (!left || !right || !impl->rackOuts[static_cast<std::size_t>(o)].load(std::memory_order_relaxed)) continue;
+                std::copy_n(left, n, impl->loopLeft.data());
+                std::copy_n(right, n, impl->loopRight.data());
+                impl->mixer.addTrack(ChannelMixer::rackTrack(o), impl->loopLeft.data(), impl->loopRight.data(), n, out, channels);
+            }
     }
     clock.lap(8);  // synths
     // the audio inputs: a strip per channel, or per linked pair, each through its mixer track
@@ -1223,6 +1233,7 @@ SlicerCell& Engine::slicerCell() { return impl->slicerCell; }
 Slicer& Engine::slicer() { return impl->slicer; }
 
 ProOneCell& Engine::proOne(int index) { return *impl->proOnes[synthIndex(index)]; }
+void Engine::setRackOut(int out, bool on) { impl->rackOuts[static_cast<std::size_t>(std::clamp(out, 0, e99::outs - 1))].store(on, std::memory_order_relaxed); }
 InstrumentCell& Engine::synth(int kind, int index) { return *impl->comers[static_cast<std::size_t>(std::clamp(kind, 0, synths::poly - 1) * synths::each) + synthIndex(index)]; }
 
 ModEngine& Engine::mods()

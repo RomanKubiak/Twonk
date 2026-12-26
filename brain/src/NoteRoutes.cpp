@@ -15,6 +15,7 @@ constexpr Run runs[] = {
     {Seq1601::oddy1, 3, MidiHub::oddy},       {Seq1601::evoA, 4, MidiHub::evo},         {Seq1601::tb1, 4, acid303},
     {Seq1601::chip1, 8, MidiHub::chip},       {Seq1601::drone1, 2, MidiHub::droneOut},
     {Seq1601::mc202, 1, MidiHub::mc202Out},   {Seq1601::slicer, 1, MidiHub::slicerOut},
+    {Seq1601::rack1, e99::channels, MidiHub::rackOut},
 };
 }  // namespace
 

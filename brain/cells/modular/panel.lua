@@ -1,0 +1,629 @@
+-- The 99€ page, drawn whole with the neon kit (cells/runtime/neon.lua): modules side by side, cables over them. A
+-- module draws itself in its own coordinates, HP wide and MH high; the row is as high as the page allows and is
+-- pushed sideways when it is longer. See scripture/brain/cells/modular.md.
+
+local H, MH, HP, HEAD, BAR = 1000, 880, 34.8, 62, 34
+local W = 2000
+local colourOf = { audio = pink, cv = cyan, gate = yellow, trigger = orange, clock = green }
+
+-- the modules, in the order of the cell's list (Rack.hpp): an output's number is its module's place here and its own
+local list = { "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "io1", "cm1" }
+local EACH = 16
+local function px2(x) return (x - 193) * 1.94 end   -- COLLIDE 4 as measured in its manual's drawing
+local function py2(y) return (y - 323) * 1.94 end
+-- a jack: { id, name, x, y, kind }; `outs` in the cell's order
+local kinds = {
+  co = { name = "COLLIDE 4", hp = 20, colour = pink, about = "QUADRATURE SPECTRAL COMPUTER",
+    ins = { { "ping", "PING", px2(214), py2(671), "trigger" }, { "cvgain", "GAIN", px2(249), py2(671), "cv" }, { "cvcentre", "CNTR", px2(285), py2(671), "cv" }, { "cvwidth", "WIDTH", px2(320), py2(671), "cv" },
+      { "voct", "V/OCT", px2(355), py2(671), "cv" }, { "cvefm", "EFM", px2(391), py2(671), "cv" }, { "cvofm", "0FM", px2(426), py2(671), "audio" }, { "cvtc", "TC", px2(461), py2(671), "cv" },
+      { "minus", "IN-", px2(214), py2(718), "audio" }, { "plus", "IN+", px2(249), py2(718), "audio" }, { "cvres", "RES", px2(285), py2(718), "cv" },
+      { "x", "X", px2(355), py2(718), "audio" }, { "y", "Y", px2(391), py2(718), "audio" }, { "i", "I", px2(426), py2(718), "audio" }, { "q", "Q", px2(461), py2(718), "audio" } },
+    outs = { { "mon", "MON", px2(320), py2(718), "audio" }, { "oi", "I", px2(496), py2(503), "audio" }, { "oq", "Q", px2(531), py2(503), "audio" }, { "ox", "X'", px2(496), py2(575), "audio" }, { "oy", "Y'", px2(531), py2(575), "audio" },
+      { "diff", "X'-Y'", px2(496), py2(647), "audio" }, { "sum", "X'+Y'", px2(531), py2(647), "audio" }, { "mag", "MAG", px2(496), py2(718), "cv" }, { "phase", "PHASE", px2(531), py2(718), "cv" } } },
+  mc = { name = "MIDI > CV", hp = 8, colour = cyan, ins = {}, outs = {} },
+  mu = { name = "MULT", hp = 4, colour = violet, ins = { { "a", "IN A", 70, 110, "cv" }, { "b", "IN B", 70, 500, "cv" } }, outs = {} },
+  io = { name = "AUDIO I/O", hp = 10, colour = green, ins = {}, outs = {} },
+  cm = { name = "CV > MIDI", hp = 8, colour = orange, ins = {}, outs = {} },
+}
+for row, r in ipairs({ { "cv", "CV", "cv" }, { "gate", "GATE", "gate" }, { "vel", "VEL", "cv" } }) do
+  for i = 1, 4 do
+    kinds.mc.outs[#kinds.mc.outs + 1] = { r[1] .. i, r[2] .. i, 35 + (i - 1) * 69, 506 + (row - 1) * 88, r[3] }
+    kinds.cm.ins[#kinds.cm.ins + 1] = { r[1] .. i, r[2] .. i, 35 + (i - 1) * 69, 590 + (row - 1) * 92, r[3] }
+  end
+end
+for i, o in ipairs({ { "mod", "MOD", "cv" }, { "clock", "CLOCK", "clock" }, { "reset", "RESET", "trigger" }, { "run", "RUN", "gate" } }) do
+  kinds.mc.outs[#kinds.mc.outs + 1] = { o[1], o[2], 35 + (i - 1) * 69, 770, o[3] }
+end
+for i = 1, 6 do
+  local a = i < 4
+  kinds.mu.outs[i] = { (a and "a" or "b") .. (a and i or i - 3), (a and "A" or "B") .. (a and i or i - 3), 70, a and 110 + i * 92 or 500 + (i - 3) * 92, "cv" }
+end
+local ioRow = function(i) return i <= 4 and 104 + (i - 1) * 92 or 498 + (i - 5) * 92 end
+for i, l in ipairs({ "a", "b", "c", "d" }) do
+  kinds.io.outs[i] = { l, l:upper(), 312, ioRow(i), "audio" }
+  kinds.io.ins[i * 2 - 1] = { "o" .. i .. "l", "L", 232, ioRow(i + 4), "audio" }
+  kinds.io.ins[i * 2] = { "o" .. i .. "r", "R", 312, ioRow(i + 4), "audio" }
+end
+local function kindOf(id) return kinds[id:sub(1, 2)] end
+
+-- every jack by its name, every output by its number
+local jacks, outputs, codeOf = {}, {}, {}
+for m, id in ipairs(list) do
+  local k = kindOf(id)
+  for _, j in ipairs(k.ins) do jacks[id .. "." .. j[1]] = { id = id .. "." .. j[1], module = id, def = j, param = id .. "." .. j[1] .. ".from" } end
+  for o, j in ipairs(k.outs) do
+    local jack = { id = id .. "." .. j[1], module = id, def = j, out = true, code = 1 + (m - 1) * EACH + o - 1, bright = 0 }
+    jacks[jack.id], outputs[jack.code], codeOf[jack.id] = jack, jack, jack.code
+  end
+end
+local function short(id) local k, n = kindOf(id), id:sub(3) return (id == "io1" or id == "cm1") and k.name or k.name .. " " .. n end
+local function nameJack(j) return short(j.module) .. "  " .. (j.out and "" or "TO ") .. j.def[2] end
+function nameOf(id)
+  local info = infoOf(id)
+  return (info.group or "") .. "  " .. info.label
+end
+
+local scroll, cables, keysOpen = 0, 1, false
+local pull, sel, shift, poke, pan = nil, nil, nil, nil, nil   -- a plug in hand; a jack tapped; a module dragged; a field tapped; the row pushed
+local menu, sure, sureAt = nil, nil, -1000   -- what lies over the page; what wants a second tap
+local said, saidAt = "", -1000
+local placed, spots = {}, {}
+local lastX, lastY = 0, 0
+local function say(text) said, saidAt = text, frame end
+local function twice(what)
+  if sure == what and frame - sureAt < 150 then sure = nil return true end
+  sure, sureAt = what, frame
+  return false
+end
+local function asking(what) return sure == what and frame - sureAt < 150 end
+
+local function here(id) return param.get(id .. ".at") > 0.5 end
+local function from(jack) return outputs[floor(param.get(jack.param) + 0.5)] end
+local function inRow()
+  local row = {}
+  for i, id in ipairs(list) do if here(id) then row[#row + 1] = { id = id, at = param.get(id .. ".at") + i * 0.001 } end end
+  table.sort(row, function(a, b) return a.at < b.at end)
+  return row
+end
+local function plug(out, into)
+  if not into or not out then return end
+  param.set(into.param, out.code)
+  say(short(out.module) .. " " .. out.def[2] .. " > " .. short(into.module) .. " " .. into.def[2])
+end
+local function unplug(into) param.set(into.param, 0) end
+local function add(id)
+  local row = inRow()
+  for i, m in ipairs(row) do param.set(m.id .. ".at", i) end
+  param.set(id .. ".at", #row + 1)
+  scroll = -1e9   -- to where it is
+end
+local function remove(id)
+  for _, p in ipairs(param.list()) do if p:sub(1, #id + 1) == id .. "." then letGo(p) end end
+  for _, j in pairs(jacks) do
+    if not j.out then local o = from(j) if o and o.module == id then unplug(j) end end
+  end
+  sel, touched = nil, nil
+end
+
+-- patches: the factory's and the user's
+local mineList, mineVersion = {}, -1
+local naming = nil
+for _, p in ipairs(factory) do
+  p.values = {}
+  for id, v in p[3]:gmatch("([%w%.]+)=(%S+)") do
+    if v:match("^%a") then p.values[id .. ".from"] = codeOf[v] else p.values[id] = tonumber(v) end
+  end
+end
+local function refresh()
+  if mine.version() ~= mineVersion then mineVersion, mineList = mine.version(), mine.list() end
+end
+local aside = { note = true, velocity = true }
+local function load(values, name)
+  for _, id in ipairs(param.list()) do
+    if not aside[id] then
+      local info = infoOf(id)
+      local v = max(info.min, min(info.max, values[id] or info.default))
+      if param.get(id) ~= v then param.set(id, v) end
+    end
+  end
+  sel, touched, scroll = nil, nil, 0
+  say(name)
+end
+local function save(name)
+  local values = {}
+  for _, id in ipairs(param.list()) do
+    local v = param.get(id)
+    if not aside[id] and abs(v - infoOf(id).default) > 1e-6 then values[id] = v end
+  end
+  say(mine.save(name, values) and "SAVED: " .. name or "IT COULD NOT BE SAVED")
+end
+
+-- what a value of the core's can be, looked up twice a second
+local lists = {}
+local function options(id)
+  local l = lists[id]
+  if not l or frame - l.at > 30 then l = { at = frame, all = core.choices(id) } lists[id] = l end
+  return l.all
+end
+local function coreName(id)
+  local v = floor((core.get(id) or 0) + 0.5)
+  for _, o in ipairs(options(id)) do if o[1] == v then return o[2] end end
+  return v == 0 and "-" or "GONE"
+end
+
+-- ---- what the modules are made of -------------------------------------------------------------------
+local disc = "  XXXXX  \n XXXXXXX \nXXXXXXXXX\nXXXXXXXXX\nXXXXXXXXX\nXXXXXXXXX\nXXXXXXXXX\n XXXXXXX \n  XXXXX  "
+local ring = "  XXXXX  \n X     X \nX       X\nX       X\nX       X\nX       X\nX       X\n X     X \n  XXXXX  "
+local hole = " XXX \nXXXXX\nXXXXX\nXXXXX\n XXX "
+local cap = "    XXXXXXX    \n  XXXXXXXXXXX  \n XXXXXXXXXXXXX \n XXXXXXXXXXXXX \nXXXXXXXXXXXXXXX\nXXXXXXXXXXXXXXX\nXXXXXXXXXXXXXXX\nXXXXXXXXXXXXXXX\nXXXXXXXXXXXXXXX\nXXXXXXXXXXXXXXX\nXXXXXXXXXXXXXXX\n XXXXXXXXXXXXX \n XXXXXXXXXXXXX \n  XXXXXXXXXXX  \n    XXXXXXX    "
+local rim = "    XXXXXXX    \n  XX       XX  \n X           X \n X           X \nX             X\nX             X\nX             X\nX             X\nX             X\nX             X\nX             X\n X           X \n X           X \n  XX       XX  \n    XXXXXXX    "
+local function pixels(rows, n, x, y, r, colour, glow)   -- n by n of them round x, y
+  draw.pixels(rows, ox + (x - r) * s, oy + (y - r) * s, 2 * r * s / n, { colour = colour, glow = (glow or 0) * s })
+end
+-- a knob on a panel: its name over it, its value under it
+local function turn(id, x, y, r, c, name)
+  seize(id, x - r * 1.3, y - r * 1.3, r * 2.6, r * 2.6)
+  local own = held(id)
+  if own then local dx, dy = dragged() if dx then place(id, grab.value + (dx - dy) / 320) end end
+  local info, t = infoOf(id), shareOf(id)
+  local zero = info.min < 0 and -info.min / (info.max - info.min) or 0
+  pixels(cap, 15, x, y, r, "#15122e")
+  pixels(rim, 15, x, y, r, tint(c, own and 1 or 0.8), own and 5 or 0)
+  local p = r / 7
+  for i = 0, 14 do
+    local where = i / 14
+    local angle, lit = rad(-150 + 300 * where), where >= min(zero, t) - 0.036 and where <= max(zero, t) + 0.036
+    rect(x + sin(angle) * r * 1.32 - p / 2, y - cos(angle) * r * 1.32 - p / 2, p, p, { colour = tint(lit and c or dim, lit and 1 or 0.35), fill = true })
+  end
+  local angle = rad(-150 + 300 * t)
+  for i = 2, 6, 2 do rect(x + sin(angle) * i * p - p * 0.7, y - cos(angle) * i * p - p * 0.7, p * 1.4, p * 1.4, { colour = white, fill = true }) end
+  if name then
+    write(name, x - 66, y - r * 1.32 - 14, 132, 2, tint(white, 0.85), 0)
+    write(param.text(id), x - 66, y + r * 1.32 + 12, 132, 2, own and white or c, 0)
+  end
+end
+-- a value in a box: dragged, or a tap on its right half for one up, its left for one down
+local function field(id, x, y, w, h, c, name, alpha)
+  local a, mineNow = alpha or 1, held(id)
+  if tap(x, y, w, h) then
+    touched = id
+    grab = { id = id, x = px, y = py, value = shareOf(id), moved = false }
+    poke = { id = id, by = over(x, y, w / 2, h) and -1 or 1 }
+    mineNow = true
+  end
+  if mineNow then
+    local dx, dy = dragged()
+    if dx then poke = nil place(id, grab.value + (dx - dy) / 260) end
+  end
+  rect(x, y, w, h, { colour = tint("#0c0a22", 0.85), fill = true })
+  rect(x, y, w, h, { colour = tint(c, (mineNow and 1 or 0.45) * a), thick = 1.5 })
+  write(name, x + 4, y + 12, w - 8, 2, tint(c, 0.9 * a), 0)
+  write(param.text(id), x + 4, y + h - 14, w - 8, 2, tint(white, a), 0)
+end
+local function poked()   -- let go without a drag
+  if down or not poke then return end
+  local info = infoOf(poke.id)
+  local v, wrap = param.get(poke.id) + poke.by, info.kind == "option"
+  if v > info.max then v = wrap and info.min or info.max elseif v < info.min then v = wrap and info.max or info.min end
+  if info.max - info.min > 1.5 or wrap then param.set(poke.id, floor(v + 0.5)) end
+  poke = nil
+end
+-- a value of the core's, picked from a list over the page
+local function picker(id, title, x, y, w, h, c)
+  if tap(x, y, w, h) then touched = false menu = { kind = "pick", id = id, title = title, c = c } end
+  local set = (core.get(id) or 0) > 0.5
+  rect(x, y, w, h, { colour = tint(set and c or "#0c0a22", set and 0.22 or 0.85), fill = true })
+  rect(x, y, w, h, { colour = tint(c, set and 1 or 0.5), thick = 1.5 })
+  write(title, x + 4, y + 12, w - 8, 2, tint(c, 0.9), 0)
+  write(set and coreName(id) or "TAP TO PICK", x + 4, y + h - 14, w - 8, 2, tint(white, set and 1 or 0.6), 0)
+end
+local function lamp(v) return v >= 0 and red or blue, min(1, abs(v) / 5) end
+local function jackAt(j)   -- in its module's coordinates
+  local d, x, y = j.def, j.def[3], j.def[4]
+  local c = colourOf[d[5]]
+  local wanted = pull and (pull.from and not j.out or pull.into and j.out) or sel and sel.out ~= j.out
+  local blink = wanted and frame % 30 < 18
+  if j.out then rect(x - 31, y - 41, 62, 66, { colour = tint(c, 0.16), fill = true }) end   -- outputs on a plate, as on the panel
+  write(d[2], x - 33, y - 31, 66, 2, tint(white, 0.9), 0)
+  pixels(disc, 9, x, y, 19, "#1c1938")
+  pixels(ring, 9, x, y, 19, tint((blink or sel == j) and white or c, (blink or sel == j) and 1 or 0.85), (blink or sel == j) and 6 or 0)
+  local v = j.out and meter.get(j.id) or 0
+  local hue, much = lamp(v)
+  pixels(hole, 5, x, y, 9, "#04040a")
+  if much > 0.02 then pixels(hole, 5, x, y, 9, tint(hue, much), 5 * much) end
+end
+
+local bodies = {}
+function bodies.co(id, w)
+  local function k(name) return id .. "." .. name end
+  write("QUADRATURE SPECTRAL COMPUTER", 20, 54, w - 40, 2, tint(white, 0.7), 0)
+  -- the signal's way through it, from left to right
+  line(px2(231), py2(456), px2(302), py2(456), tint(pink, 0.35), 2) line(px2(373), py2(456), px2(502), py2(456), tint(cyan, 0.30), 2)
+  local level, hot = min(1, meter.get(k("level")) / 5), meter.get(k("over")) > 0.5
+  rect(px2(231) - 15, py2(384) - 9, 30, 30, { colour = hot and red or tint(white, 0.08 + 0.9 * sqrt(level)), fill = true, glow = hot and 14 or 10 * level })
+  write("LEVEL", px2(231) - 40, py2(384) - 26, 80, 2, tint(white, 0.85), 0)
+  for i, t in ipairs({ { "track", "FILTER", "FREE", "TRACK", yellow }, { "osc", "OSC", "LOW", "AUDIO", cyan }, { "tcr", "TIME", "LOW", "AUDIO", green }, { "hilbert", "X / Y", "X = Y", "90 DEG", violet } }) do
+    switch(k(t[1]), t[2], px2(231 + 71 * i) - 60, py2(384) - 28, 120, 54, t[5], t[3], t[4])
+  end
+  local r1, r2, r3 = py2(456), py2(527), py2(599)
+  turn(k("pre"), px2(231), r1, 31, pink, "PREAMP") turn(k("centre"), px2(302), r1, 31, yellow, "CENTRE") turn(k("coarse"), px2(373), r1, 31, cyan, "COARSE") turn(k("tc"), px2(443), r1, 31, green, "TIME CONST.")
+  turn(k("gain"), px2(231), r2, 31, pink, "FILTER GAIN") turn(k("width"), px2(302), r2, 31, yellow, "WIDTH") turn(k("fine"), px2(373), r2, 31, cyan, "FINE") turn(k("symm"), px2(443), r2, 31, cyan, "SYMM.")
+  turn(k("gainmod"), px2(231), r3, 31, pink, "GAIN MOD.") turn(k("res"), px2(302), r3, 31, yellow, "RESONANCE") turn(k("efm"), px2(373), r3, 31, cyan, "EXP. FM") turn(k("ofm"), px2(443), r3, 31, cyan, "0FM")
+  -- where X' and Y' point
+  local x, y, h = px2(513) - 58, py2(425), 104
+  rect(x, y, 116, h, { colour = "#05050f", fill = true })
+  line(x, y + h / 2, x + 116, y + h / 2, tint(violet, 0.35), 1) line(x + 58, y, x + 58, y + h, tint(violet, 0.35), 1)
+  local a, b = max(-1, min(1, meter.get(k("ox")) / 6)), max(-1, min(1, meter.get(k("oy")) / 6))
+  line(x + 58, y + h / 2, x + 58 + a * 54, y + h / 2 - b * 48, violet, 2, 5)
+  rect(x + 54 + a * 54, y + h / 2 - 4 - b * 48, 8, 8, { colour = white, fill = true, glow = 6 })
+  rect(x, y, 116, h, { colour = tint(violet, 0.7), thick = 1.5 })
+  write("JORANALOGUE X HAINBACH", 20, 842, w - 40, 2, tint(white, 0.55), 0)
+end
+function bodies.mc(id, w)
+  local function k(name) return id .. "." .. name end
+  local mode = pick(k("mode"))
+  local picks = mode >= 4 and 1 or 0.35
+  field(k("mode"), 8, 44, w - 16, 52, cyan, "MODE")
+  local a, b, each = 8, w / 2 + 3, w / 2 - 11
+  field(k("channel"), a, 102, each, 52, cyan, "CHANNEL") field(k("division"), b, 102, each, 52, green, "CLOCK")
+  field(k("ref"), a, 160, each, 52, cyan, "0 V IS") field(k("bend"), b, 160, each, 52, cyan, "BEND")
+  field(k("volts"), a, 218, each, 52, yellow, "GATE") field(k("retrig"), b, 218, each, 52, yellow, "RETRIG")
+  field(k("cc"), a, 276, each, 52, cyan, "MOD IS") field(k("glide"), b, 276, each, 52, cyan, "GLIDE")
+  for i = 1, 4 do field(k("n" .. i), i % 2 == 1 and a or b, i < 3 and 334 or 392, each, 52, violet, mode == 5 and "CV " .. i .. " IS" or "DRUM " .. i, picks) end
+end
+function bodies.mu(id, w)
+  for _, y in ipairs({ 110, 500 }) do line(w / 2, y + 20, w / 2, y + 276, tint(violet, 0.5), 2) end
+  local own = from(jacks[id .. ".b"])
+  line(118, 110, 118, 500, tint(violet, own and 0.12 or 0.6), 2) line(w / 2 + 19, 110, 118, 110, tint(violet, own and 0.12 or 0.6), 2) line(w / 2 + 19, 500, 118, 500, tint(violet, own and 0.12 or 0.6), 2)
+end
+function bodies.io(id, w)
+  write("FROM THE MIXER", 10, 52, 200, 2, tint(green, 0.9), -1)
+  for i, l in ipairs({ "a", "b", "c", "d" }) do
+    local y = ioRow(i)
+    picker("e99.in." .. l .. ".sc.track", "IN " .. l:upper(), 10, y - 28, 190, 54, green)
+    turn(id .. ".g" .. l, 244, y, 23, green)
+    write(param.text(id .. ".g" .. l), 206, y + 40, 76, 2, green, 0)
+  end
+  rect(8, 440, w - 16, 2, { colour = tint(green, 0.4), fill = true })
+  write("TO THE MIXER", 10, 452, 200, 2, tint(green, 0.9), -1)
+  for i = 1, 4 do
+    local y = ioRow(i + 4)
+    turn(id .. ".g" .. i, 42, y, 23, pink)
+    write(param.text(id .. ".g" .. i), 6, y + 40, 74, 2, pink, 0)
+    switch(id .. ".dc" .. i, "OUT " .. i, 82, y - 28, 104, 46, pink, "AC", "DC")
+    local t = max(0, min(1, 1 + log(max(meter.get(id .. ".p" .. i), 1e-5), 10) / 3))
+    for n = 0, 9 do rect(82 + n * 10.4, y + 24, 8, 8, { colour = tint(n > 8 and red or n > 6 and yellow or green, (n + 0.5) / 10 <= t and 1 or 0.15), fill = true }) end
+  end
+end
+function bodies.cm(id, w)
+  local function k(name) return id .. "." .. name end
+  picker("e99.midi.dest", "PLAYS", 8, 44, w - 16, 54, orange)
+  local a, b, each, control = 8, w / 2 + 3, w / 2 - 11, pick(k("mode")) == 1
+  field(k("mode"), a, 106, each, 54, orange, "SENDS") field(k("spread"), b, 106, each, 54, orange, "CHANNELS")
+  local ch = floor((core.get("e99.midi.channel") or 1) + 0.5)
+  if tap(a, 168, w - 16, 54) then touched = false core.set("e99.midi.channel", max(1, min(16, ch + (over(a, 168, w / 2, 54) and -1 or 1)))) end
+  rect(a, 168, w - 16, 54, { colour = tint("#0c0a22", 0.85), fill = true }) rect(a, 168, w - 16, 54, { colour = tint(orange, 0.5), thick = 1.5 })
+  write("FIRST CHANNEL", a, 180, w - 16, 2, tint(orange, 0.9), 0) write("-   " .. ch .. "   +", a, 206, w - 16, 2, white, 0)
+  field(k("ref"), a, 230, each, 54, orange, "0 V IS", control and 0.35 or 1) field(k("velocity"), b, 230, each, 54, orange, "VELOCITY", control and 0.35 or 1)
+  for i = 1, 4 do field(k("c" .. i), i % 2 == 1 and a or b, i < 3 and 292 or 354, each, 54, violet, "CV " .. i .. " IS", control and 1 or 0.35) end
+  write(control and "GATES ARE NOT NEEDED" or "A GATE PLAYS THE CV BESIDE IT", 8, 440, w - 16, 2, tint(white, 0.6), 0)
+end
+
+local function module(m, w)
+  local id, k = m.id, kindOf(m.id)
+  local c = k.colour
+  rect(1, 0, w - 2, MH, { colour = "#0a0918", fill = true })
+  rect(1, 0, w - 2, BAR, { colour = tint(c, 0.26), fill = true })
+  rect(1, 0, w - 2, MH, { colour = tint(c, shift and shift.id == id and 1 or 0.6), thick = 2 })
+  write((id == "io1" or id == "cm1" or id:sub(1, 2) == "mu" and w < 100) and k.name or k.name .. (id:sub(3) == "1" and not here(id:sub(1, 2) .. "2") and "" or " " .. id:sub(3)), 8, BAR / 2, w - 46, 3, white, -1)
+  local ask = asking("x" .. id)
+  if tap(w - 36, 0, 36, BAR) then touched = false if twice("x" .. id) then remove(id) return else say("ONCE MORE TO TAKE " .. short(id) .. " OUT") end end
+  if ask then rect(w - 36, 1, 34, BAR - 2, { colour = red, fill = true, glow = 8 }) end
+  write(ask and "?" or "X", w - 36, BAR / 2, 34, 3, ask and white or tint(white, 0.6), 0)
+  bodies[id:sub(1, 2)](id, w)
+  for _, j in ipairs(k.ins) do jackAt(jacks[id .. "." .. j[1]]) end
+  for _, j in ipairs(k.outs) do jackAt(jacks[id .. "." .. j[1]]) end
+end
+
+-- ---- the cables ---------------------------------------------------------------------------------------
+local function cable(x1, y1, x2, y2, c, alpha, bright, u)   -- in the page's pixels; it hangs
+  local sag, to = min(190 * u, 40 * u + 0.28 * (abs(x2 - x1) + 0.4 * abs(y2 - y1))), {}
+  for i = 0, 20 do
+    local t = i / 20
+    to[#to + 1] = x1 + (x2 - x1) * t
+    to[#to + 1] = y1 + (y2 - y1) * t + 4 * sag * t * (1 - t)
+  end
+  draw.path(to, { colour = tint("#000000", 0.55 * alpha), thick = 12 * u })
+  draw.path(to, { colour = tint(c, (0.62 + 0.38 * bright) * alpha), thick = 7 * u, glow = 12 * bright * alpha * u })
+end
+local function plugAt(x, y, c, u, alpha)
+  draw.rect(x - 9 * u, y - 9 * u, 18 * u, 18 * u, { colour = tint(c, alpha), fill = true })
+  draw.rect(x - 4 * u, y - 4 * u, 8 * u, 8 * u, { colour = night, fill = true })
+end
+local function nearest(x, y, u, wantsOut)
+  local best, to = 46 * u, nil
+  for id, p in pairs(spots) do
+    if wantsOut == nil or (jacks[id].out or false) == wantsOut then
+      local d = sqrt((p[1] - x) ^ 2 + (p[2] - y) ^ 2)
+      if d < best then best, to = d, jacks[id] end
+    end
+  end
+  return to, best
+end
+
+local function hands(u)   -- plugs taken, carried and let go; before the modules see the pointer
+  if pressed then
+    local j, d = nearest(px, py, u)
+    if j and d < 32 * u then
+      pull = { jack = j, x = px, y = py, moved = false }
+      if j.out then pull.from = j else
+        local o = from(j)
+        if o and here(o.module) then pull.from, pull.old = o, j else pull.into = j end
+      end
+      pressed = false
+      touched = nil
+    end
+  end
+  if not pull then return end
+  if down then
+    lastX, lastY = px, py
+    if abs(px - pull.x) + abs(py - pull.y) > 14 * u then pull.moved, sel = true, nil end
+    return
+  end
+  local p = pull
+  pull = nil
+  if p.moved then
+    if p.from then
+      local into = nearest(lastX, lastY, u, false)
+      if p.old and into ~= p.old then unplug(p.old) say("UNPLUGGED " .. nameJack(p.old)) end
+      if into and into ~= p.old then plug(p.from, into) end
+    else plug(nearest(lastX, lastY, u, true), p.into) end
+  elseif sel and (sel.out or false) ~= (p.jack.out or false) then
+    plug(sel.out and sel or p.jack, sel.out and p.jack or sel)
+    sel = nil
+  else sel = sel ~= p.jack and p.jack or nil end
+end
+
+-- ---- over the page ------------------------------------------------------------------------------------
+local function sheet(name, w, h, c)
+  local x, y = (W - w) / 2, (H - h) / 2
+  rect(-500, -500, W + 1000, H + 1000, { colour = "#04040cc0", fill = true })
+  rect(x, y, w, h, { colour = "#0b0920", fill = true }) rect(x, y, w, h, { colour = c, thick = 3 })
+  write(name, x + 24, y + 36, w - 260, 5, white, -1)
+  if button("CLOSE", x + w - 180, y + 12, 164, 50, red) or pressed and not over(x, y, w, h) then menu, pressed = nil, false end
+  return x + 20, y + 80, w - 40, h - 100
+end
+local menus = {}
+function menus.pick()
+  local m, all = menu, options(menu.id)
+  local rows = math.ceil(#all / 4)
+  local x, y, w = sheet(m.title, 1200, min(960, 110 + max(1, rows) * 68), m.c)
+  local v, cell = floor((core.get(m.id) or 0) + 0.5), min(68, 850 / max(1, rows))
+  for i, o in ipairs(all) do
+    local bx, by = x + (i - 1) % 4 * w / 4, y + (i - 1) // 4 * cell
+    if tap(bx, by, w / 4 - 8, cell - 8) then core.set(m.id, o[1]) menu = nil return end
+    box(bx, by, w / 4 - 8, cell - 8, m.c, o[1] == v)
+    write(o[2], bx + 8, by + cell / 2 - 4, w / 4 - 24, 3, white, 0)
+  end
+end
+local offers = { { "co", "FILTER, THROUGH-ZERO OSCILLATOR, LOCK-IN DETECTOR" }, { "mc", "NOTES IN: FOUR CV, FOUR GATES, CLOCK" }, { "mu", "ONE TO THREE, TWICE" }, { "io", "MIXER STRIPS IN AND OUT, LEVELS MATCHED" }, { "cm", "CV AND GATES OUT AS NOTES" } }
+function menus.add()
+  local x, y, w = sheet("ADD A MODULE", 1240, 100 + #offers * 100, cyan)
+  for i, o in ipairs(offers) do
+    local k, free, n = kinds[o[1]], nil, 0
+    for _, id in ipairs(list) do if id:sub(1, 2) == o[1] then n = n + 1 if not free and not here(id) then free = id end end end
+    local by = y + (i - 1) * 100
+    if tap(x, by, w, 90) then
+      if free then add(free) menu = nil return end
+      say("NO MORE OF THOSE")
+    end
+    box(x, by, w, 90, free and k.colour or dim, false)
+    write(k.name, x + 20, by + 45, 380, 5, free and white or dim, -1)
+    write(free and o[2] or n == 1 and "IT IS IN THE RACK" or "ALL " .. n .. " ARE IN THE RACK", x + 410, by + 45, w - 440, 2.5, tint(white, 0.75), 1)
+  end
+end
+function menus.patches()
+  if naming then
+    local taken = {}
+    for _, m in ipairs(mineList) do taken[m.name] = true end
+    local does = typing(naming, W / 2 - 620, 220, 1240, 560, green, taken)
+    if does == "save" then save(naming.text) naming, menu = nil, nil elseif does then naming = nil end
+    return
+  end
+  local n = #factory + #mineList
+  local rows = math.ceil(n / 2)
+  local cell = min(84, 780 / max(1, rows))
+  local x, y, w, h = sheet("PATCHES: ONE REPLACES THE WHOLE RACK", 1500, 190 + rows * cell, pink)
+  if not menu then return end
+  for i = 1, n do
+    local f, m = factory[i], mineList[i - #factory]
+    local bx, by, bw = x + (i - 1) % 2 * w / 2, y + (i - 1) // 2 * cell, w / 2 - 10
+    local c = f and pink or green
+    box(bx, by, bw, cell - 8, c, false)
+    if m then
+      local ask = asking("e" .. m.name)
+      if tap(bx + bw - 110, by, 110, cell - 8) then
+        if twice("e" .. m.name) then mine.remove(m.name) return end
+        return
+      end
+      write(ask and "SURE?" or "ERASE", bx + bw - 106, by + cell / 2 - 4, 96, 2.5, ask and red or tint(white, 0.6), 0)
+    end
+    if tap(bx, by, bw, cell - 8) then load(f and f.values or m.values, f and f[2] or m.name) menu = nil return end
+    write(f and f[1] or m.name, bx + 14, by + (f and cell * 0.30 or cell / 2 - 4), bw - (m and 140 or 28), 3, white, -1)
+    if f then write(f[2], bx + 14, by + cell * 0.66, bw - 28, 2, tint(white, 0.65), -1) end
+  end
+  if button("SAVE THIS ONE", x, y + rows * cell + 12, w / 2 - 10, 64, green) then naming = { text = "" } end
+  local ask = asking("clear")
+  if button(ask and "SURE? ALL OUT" or "CLEAR THE RACK", x + w / 2, y + rows * cell + 12, w / 2 - 10, 64, red) and twice("clear") then load({}, "EMPTY") menu = nil end
+end
+
+local function volts(v) return string.format("%+.2f V", v) end
+local function status(x, y, w, h)
+  box(x, y, w, h, violet, false)
+  local j = pull and pull.jack or sel
+  local mid = y + h / 2
+  if j then
+    local o = j.out and j or from(j)
+    local text = nameJack(j) .. (j.out and "" or o and "  < " .. short(o.module) .. " " .. o.def[2] or "  NOTHING IN IT")
+    local cut = sel and not pull and not j.out and o
+    write(text, x + 14, mid, w - 320, 3, white, -1)
+    if o then write(volts(meter.get(o.id)), x + w - 300, mid, 130, 3, yellow, 1) end
+    if cut and button("UNPLUG", x + w - 152, y + 5, 146, h - 10, red) then unplug(j) sel, pressed = nil, false end
+  elseif frame - saidAt < 240 then write(said, x + 14, mid, w - 28, 2.5, yellow, -1)
+  elseif touched then
+    write(nameOf(touched), x + 14, mid, w * 0.55, 2.5, violet, -1)
+    write(param.text(touched), x + w * 0.55, mid, w * 0.45 - 14, 4, white, 1, 5)
+  else write("PULL A CABLE FROM JACK TO JACK, OR TAP ONE AND THEN THE OTHER", x + 14, mid, w - 28, 2, tint(dim, 0.9), 0) end
+end
+
+function onDraw(w, h, canvas)
+  if canvas ~= "" then return end
+  W = H * w / h
+  begin(w, h, W, H)
+  refresh()
+  poked()
+  local S, OX, OY, press = s, ox, oy, pressed
+  if menu then pressed = false end
+  local row = inRow()
+  local heat = min(1, meter.get("io1.p1") + meter.get("io1.p2") + meter.get("io1.p3") + meter.get("io1.p4"))
+  sky(w, h, 0.5 * heat, { pink, cyan, yellow, green })
+
+  -- the row: where each module stands, and its jacks on the page
+  local foot = keysOpen and 128 or 0
+  local tall = H - HEAD - foot - 8
+  local z = tall / MH                  -- the page's units in a module's
+  local long = 0
+  for _, m in ipairs(row) do m.w = kindOf(m.id).hp * HP m.x = long long = long + m.w + 4 end
+  if scroll == -1e9 then scroll = 1e9 end
+  local most = max(0, long * z - W + 16)
+  scroll = max(0, min(most, scroll))
+  local start = most > 0 and 8 - scroll or (W - long * z) / 2
+  local u = S * z
+  spots, placed = {}, {}
+  for _, m in ipairs(row) do
+    m.left = OX + (start + m.x * z) * S
+    placed[m.id] = m
+    local k = kindOf(m.id)
+    for _, which in ipairs({ k.ins, k.outs }) do
+      for _, j in ipairs(which) do spots[m.id .. "." .. j[1]] = { m.left + j[3] * u, OY + HEAD * S + j[4] * u } end
+    end
+  end
+  if sel and not here(sel.module) then sel = nil end
+
+  local inside = pressed and py >= OY + HEAD * S and py < OY + (H - foot - 4) * S
+  local press2 = pressed
+  if inside then hands(u) elseif pull then local p = pressed pressed = false hands(u) pressed = p end
+  -- a module by its bar: to another place
+  if inside and pressed and py < OY + HEAD * S + BAR * u then
+    for _, m in ipairs(row) do
+      if px >= m.left and px < m.left + m.w * u - 36 * u then shift = { id = m.id, x = px, moved = false } pressed = false end
+    end
+  end
+  local slot = nil
+  if shift then
+    if down then lastX = px if abs(px - shift.x) > 20 * u then shift.moved = true end end
+    if shift.moved then
+      slot = 1
+      for i, m in ipairs(row) do if lastX > m.left + m.w * u / 2 then slot = i + 1 end end
+    end
+    if not down then
+      if slot then
+        local order = {}
+        for i, m in ipairs(row) do
+          if i == slot then order[#order + 1] = shift.id end
+          if m.id ~= shift.id then order[#order + 1] = m.id end
+        end
+        if slot > #row then order[#order + 1] = shift.id end
+        for i, id in ipairs(order) do param.set(id .. ".at", i) end
+      end
+      shift, slot = nil, nil
+    end
+  end
+  local before = touched
+  touched = nil
+  local rowPressed = inside and pressed
+  local headPressed = pressed
+  pressed = rowPressed
+  for _, m in ipairs(row) do
+    if m.left + m.w * u > 0 and m.left < w then
+      s, ox, oy = u, m.left, OY + HEAD * S
+      module(m, m.w)
+    end
+  end
+  s, ox, oy = S, OX, OY
+  if rowPressed and touched == nil and not grab then pan = { x = px, from = scroll } end   -- the panel itself: the row goes along
+  if touched == nil then touched = before end
+  if touched == false then touched = nil elseif rowPressed and touched then sel = nil end
+  if not down then pan = nil end
+  if pan and most > 0 then scroll = max(0, min(most, pan.from - (px - pan.x) / S)) end
+  pressed = press2 and not inside
+  if slot then
+    local at = row[slot] and row[slot].left or row[#row].left + row[#row].w * u
+    draw.rect(at - 6 * u, OY + HEAD * S, 10 * u, tall * S, { colour = white, fill = true, glow = 12 })
+  end
+
+  -- the cables over the modules
+  local alpha = ({ 0.92, 0.45, 0.14 })[cables]
+  for _, j in pairs(outputs) do
+    if spots[j.id] then j.bright = max(min(1, abs(meter.get(j.id)) / 5), j.bright * 0.86) end
+  end
+  for _, m in ipairs(row) do
+    for _, d in ipairs(kindOf(m.id).ins) do
+      local j = jacks[m.id .. "." .. d[1]]
+      local o = from(j)
+      if o and spots[o.id] and not (pull and pull.old == j and pull.moved) then
+        local a, b, c = spots[o.id], spots[j.id], colourOf[o.def[5]]
+        local own = alpha
+        if sel == j or sel == o then own = 1 elseif sel then own = alpha * 0.45 end
+        cable(a[1], a[2], b[1], b[2], c, own, o.bright, u)
+        plugAt(a[1], a[2], c, u, max(0.5, own)) plugAt(b[1], b[2], c, u, max(0.5, own))
+      end
+    end
+  end
+  if pull and pull.moved then
+    local a = spots[(pull.from or pull.into).id]
+    local c = colourOf[(pull.from or pull.into).def[5]]
+    if a then cable(a[1], a[2], lastX, lastY, c, 1, 0.8, u) plugAt(lastX, lastY, c, u * 1.3, 1) end
+  end
+  if most > 0 then   -- how much of it is seen
+    local part = (W - 16) / (long * z)
+    rect(8, H - foot - 6, W - 16, 4, { colour = tint(cyan, 0.15), fill = true })
+    rect(8 + (W - 16) * (1 - part) * scroll / most, H - foot - 6, (W - 16) * part, 4, { colour = cyan, fill = true })
+  end
+  if #row == 0 then
+    write("AN EMPTY RACK", 0, H * 0.36, W, 8, white, 0)
+    write("TAKE A PATCH TO BEGIN WITH, OR A MODULE", 0, H * 0.43, W, 3, tint(cyan, 0.9), 0)
+    pressed = press2
+    if button("PATCHES", W / 2 - 420, H * 0.5, 400, 110, pink) then menu = { kind = "patches" } press = false end
+    if button("+ MODULE", W / 2 + 20, H * 0.5, 400, 110, cyan) then menu = { kind = "add" } press = false end
+    pressed = press2 and not inside
+  end
+
+  -- the head
+  rect(-ox / s, 0, w / s, HEAD - 6, { colour = "#070714e8", fill = true })
+  title("99€", 14, HEAD / 2 - 2, 130, 7, heat)
+  local x = 160
+  local function head(name, wide, c, lit)
+    local hit = tap(x, 5, wide, 46)
+    box(x, 5, wide, 46, c, lit)
+    write(name, x + 6, 28, wide - 12, 3, lit and white or c, 0, lit and 4 or 0)
+    x = x + wide + 8
+    return hit
+  end
+  if head("+ MODULE", 176, cyan, false) then menu = { kind = "add" } press = false end
+  if head("PATCHES", 160, pink, false) then menu = { kind = "patches" } press = false end
+  if head("KEYS", 110, yellow, keysOpen) then keysOpen = not keysOpen if not keysOpen then core.keys({}, 100) end end
+  if head(({ "CABLES", "CABLES -", "CABLES --" })[cables], 176, green, cables == 1) then cables = cables % 3 + 1 end
+  local off = asking("off")
+  status(x, 5, W - x - 172, 46)
+  x = W - 164
+  if head(off and "SURE?" or "POWER OFF", 152, red, off) then
+    if twice("off") then core.set("e99.here", 0) else say("ONCE MORE: THE RACK GOES, WITH ITS PATCH") end
+  end
+  if keysOpen then keyboard(8, H - foot + 2, W - 16, foot - 8) end
+  if menu then
+    pressed = press
+    menus[menu.kind]()
+  end
+  scanlines(w, h)
+end

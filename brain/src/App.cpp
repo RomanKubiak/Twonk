@@ -154,6 +154,7 @@ App::App(Options options)
     , evolverView(params, evolverLink)
     , looperView(engine, params)
     , chipView(engine, params)
+    , rack99View(params, cellRack)
     , polyView(params, cellRack)
     , ctrlrView(params, midiHub)
     , coreModView(engine, params, transport)
@@ -170,7 +171,7 @@ App::App(Options options)
     , settingsView(engine, odyssey, prefs, controlProbe, adcCalibration)
     , transportBar(transport, sequencer, params, sessionDialog, sessionStore, odyssey)
     , positionBar(sequencer)
-    , menuBar({&x0xView, &acidView, &polyView, &notesView, &chipView, &looperView, &ctrlrView, &coreModView, &droneView, &mixGroup, &videoView, &settingsView})
+    , menuBar({&x0xView, &acidView, &polyView, &rack99View, &notesView, &chipView, &looperView, &ctrlrView, &coreModView, &droneView, &mixGroup, &videoView, &settingsView})
 {
 }
 
@@ -593,6 +594,7 @@ void App::shutdown()
     sessionStore.stop();  // finishes every queued write
     for (int i = 0; i < synths::each; ++i) midiHub.setInternal(MidiHub::synthOut(synths::poly, i), nullptr);
     engine.setCells(nullptr);
+    midiHub.setInternal(MidiHub::rackOut, nullptr);
     for (int l = 0; l < fxlines::count; ++l) midiHub.setInternal(MidiHub::fxOut + l, nullptr);
     midiHub.setInternal(MidiHub::vacmodOut, nullptr);   // the hub outlives cellRack: no more MIDI into it
     network.reset();      // the stream ended, the taps off the engine
@@ -973,6 +975,7 @@ void App::drawFrame()
     engine.mc202().transportRunning.store(transport.isPlaying(), std::memory_order_relaxed);   // the MC-202 too
     engine.mc202().transportTempo.store(static_cast<float>(transport.tempo()), std::memory_order_relaxed);
     mc202Out();
+    rackMidiOut();
     if (const unsigned links = engine.inputLinks(); links != tascamLinksSeen) {   // a pair linked or split: the hardware follows
         tascamLinksSeen = links;
         pushTascam();
@@ -1030,6 +1033,7 @@ void App::drawFrame()
         updateTrackMix();
         nameMidiDestinations();
     }
+    followRack();
     externals.poll();
     cellRack.poll(engine.isRunning() ? engine.sampleRate() : 0);   // a cell for each slot whose effect is one
     if (cellRack.linesVersion() != fxLinesSeen) {   // an effect that takes MIDI came or went
@@ -1910,6 +1914,7 @@ bool App::destinationHere(int destination)
             if (s->kind == NoteSource::schaltwerk) return true;
         return false;
     case MidiHub::mc202Out: return shown(ChannelMixer::mc202Track());
+    case MidiHub::rackOut: return e99::now().here;
     case MidiHub::slicerOut: return shown(ChannelMixer::slicerTrack());
     default: {
         const synths::Id synth = MidiHub::synthOf(destination);
@@ -1930,6 +1935,7 @@ bool App::mixerStripShown(int track)
     if (ChannelMixer::isLoopTrack(track)) return engine.looper().rackActive(track - ChannelMixer::loopTrack(0));
     if (ChannelMixer::isChipTrack(track)) return engine.chips().type(track - ChannelMixer::chipTrack(0)) != chip::Type::none;
     if (const synths::Id synth = ChannelMixer::synthOf(track); synth.kind >= 0) return synths::here(synth.kind, synth.index);
+    if (const int o = ChannelMixer::rackOutOf(track); o >= 0) return e99::now().here && e99::now().out[static_cast<std::size_t>(o)];   // the 99€ rack's outputs with a cable in
     if (const int out = track - ChannelMixer::machineTrack(0, 0); out >= 0) return drm::here(ChannelMixer::machineOf(track));   // a drum machine's outputs while it is there
     if (ChannelMixer::isSlicerTrack(track)) return !engine.slicer().empty();   // the SLICER while it has a sample
     if (ChannelMixer::isGameTrack(track)) {   // the strip's GAME once it is played
@@ -2072,6 +2078,58 @@ void App::followMachines()
         if (Parameter* q = params.find(prefix + "here"); q && q->boolValue() != here) q->set(here ? 1.0f : 0.0f);
     }
     drm::now() = now;
+}
+
+void App::followRack()
+{
+    const std::string p = std::string(e99::prefix) + ".", cell = p + e99::key + ".";
+    const auto on = [this](const std::string& id) {
+        const Parameter* q = params.find(id);
+        return q && !q->retired() && q->value() > 0.5f;
+    };
+    e99::Now next;
+    next.here = on(p + "here");
+    if (e99::now().here && !next.here)   // switched off: its values, its strips' and their effects back to where they started
+        for (int i = 0; i < params.count(); ++i)
+            if (Parameter& q = params.at(i); q.id().rfind(p, 0) == 0 && !q.retired() && q.value() != q.defaultValue()) q.set(q.defaultValue());
+    if (next.here) {
+        next.in = on(cell + "io1.at");
+        next.midiOut = on(cell + "cm1.at");
+        for (int o = 0; o < e99::outs; ++o) {
+            const std::string jack = cell + "io1.o" + std::to_string(o + 1);
+            next.out[static_cast<std::size_t>(o)] = next.in && (on(jack + "l.from") || on(jack + "r.from"));
+        }
+    }
+    if (next == e99::now()) return;
+    e99::now() = next;
+    for (int o = 0; o < e99::outs; ++o) engine.setRackOut(o, next.out[static_cast<std::size_t>(o)]);
+    updateTrackMix();
+    nameMidiDestinations();
+}
+
+void App::rackMidiOut()
+{
+    // each message at the moment its frame is heard, on the MIDI OUT its panel picks, from its channel on
+    const Parameter* dest = params.find("e99.midi.dest");
+    const Parameter* channel = params.find("e99.midi.channel");
+    const int to = dest && e99::now().here ? dest->intValue() : 0, first = channel ? std::clamp(channel->intValue(), 1, 16) - 1 : 0;
+    const auto letGo = [this] {   // what is held ends where it began
+        for (std::size_t k = 0; k < rackHeld.size(); ++k)
+            for (; rackHeld[k] > 0; --rackHeld[k])
+                if (rackDest > 0) midiHub.send(rackDest, {static_cast<unsigned char>(0x80 | (k / 128)), static_cast<unsigned char>(k % 128), 64});
+    };
+    if (to != rackDest) letGo(), rackDest = to;
+    cell::MidiEvent e{};
+    while (cellRack.rackMidi(e)) {
+        if (to <= 0) continue;
+        const std::uint64_t now = engine.framesRendered();   // the event has the frame's low half
+        const double frame = static_cast<double>(static_cast<std::int64_t>(now) + static_cast<std::int32_t>(e.frame - static_cast<std::uint32_t>(now)));
+        const unsigned status = e.bytes[0] & 0xF0u, ch = (static_cast<unsigned>(first) + (e.bytes[0] & 0x0Fu)) % 16u;
+        const std::size_t k = ch * 128u + (e.bytes[1] & 127u);
+        if (status == 0x90 && e.bytes[2] > 0) ++rackHeld[k];
+        else if (status == 0x80 || status == 0x90) rackHeld[k] = std::max(0, rackHeld[k] - 1);
+        midiHub.send(to, {static_cast<unsigned char>(status | ch), e.bytes[1], e.bytes[2]}, secondsUntilHeard(frame));
+    }
 }
 
 void App::resetTrack(int track)
@@ -2538,6 +2596,28 @@ void App::registerMixerParameters(int tracks)
         cellRack.addMachine(m, p, &params.add(p + ".here", "Here", ParamKind::boolean, 0, 1, 1, 0, ParamRole::none, m));
         for (int o = 0; o < drm::outsOf(m); ++o) {
             const int t = ChannelMixer::machineTrack(m, o);
+            mixerTracks.push_back(t);
+            const std::string q = mixerTrackOwner(t);
+            params.add(q + ".level", "Level", ParamKind::real, -60, 6, 0.5f, 0, ParamRole::droneMix, 300 + t);
+            params.add(q + ".pan", "Pan", ParamKind::real, -1, 1, 0.02f, 0, ParamRole::droneMix, 300 + t);
+            params.add(q + ".mute", "Mute", ParamKind::boolean, 0, 1, 1, 0, ParamRole::droneMix, 300 + t);
+            params.add(q + ".solo", "Solo", ParamKind::boolean, 0, 1, 1, 0, ParamRole::droneMix, 300 + t);
+        }
+    }
+    {   // the 99€ page's rack: whether it is there, the strips it hears, its notes out, and a strip for each output
+        const std::string p = e99::prefix;
+        std::vector<std::string> names{"OFF"}, dests;
+        for (int t = 0; t < ChannelMixer::trackCount; ++t) names.push_back(ChannelMixer::trackName(t));
+        for (int d = 0; d < MidiHub::allDestinations; ++d) dests.emplace_back(MidiHub::destinationName(d));
+        std::array<Parameter*, e99::ins> feeds{};
+        for (int i = 0; i < e99::ins; ++i)
+            feeds[static_cast<std::size_t>(i)] = &params.add(p + ".in." + e99::inLetter(i) + ".sc.track", std::string("99€ In ") + static_cast<char>('A' + i), ParamKind::option, 0,
+                                                             static_cast<float>(ChannelMixer::trackCount), 1, 0, ParamRole::none, i, names);
+        cellRack.addRack(p, &params.add(p + ".here", "99€ Rack", ParamKind::boolean, 0, 1, 1, 0, ParamRole::none, 0), feeds);
+        params.add(p + ".midi.dest", "99€ MIDI Out", ParamKind::option, 0, MidiHub::allDestinations - 1, 1, 0, ParamRole::none, 0, dests);
+        params.add(p + ".midi.channel", "99€ MIDI Channel", ParamKind::integer, 1, 16, 1, 1, ParamRole::none, 0);
+        for (int o = 0; o < e99::outs; ++o) {
+            const int t = ChannelMixer::rackTrack(o);
             mixerTracks.push_back(t);
             const std::string q = mixerTrackOwner(t);
             params.add(q + ".level", "Level", ParamKind::real, -60, 6, 0.5f, 0, ParamRole::droneMix, 300 + t);
@@ -3572,6 +3652,26 @@ void App::attachSettings()
         midiHub.setInternal(MidiHub::synthOut(synths::poly, i), [this, i](const unsigned char* bytes, std::size_t count) { cellRack.polyMidi(i, bytes, count); });
     for (int l = 0; l < fxlines::count; ++l)
         midiHub.setInternal(MidiHub::fxOut + l, [this, l](const unsigned char* bytes, std::size_t count) { cellRack.midiLine(l, bytes, count); });
+    midiHub.setInternal(MidiHub::rackOut, [this](const unsigned char* bytes, std::size_t count) { cellRack.polyMidi(CellRack::rack99, bytes, count); });
+    // what a value of the core's can be, for the panels that ask: the strips there are, the MIDI destinations
+    cellRack.coreChoices = [this](const std::string& id) {
+        std::vector<std::pair<int, std::string>> list;
+        const auto ends = [&id](const std::string& with) { return id.size() >= with.size() && id.compare(id.size() - with.size(), with.size(), with) == 0; };
+        if (ends(".sc.track")) {
+            list.emplace_back(0, "OFF");
+            for (int t = 0; t < ChannelMixer::trackCount; ++t)
+                if (mixerStripShown(t)) {
+                    bool stereo = false;
+                    const bool input = ChannelMixer::isInputTrack(t) && engine.inputStrip(ChannelMixer::inputOf(t), stereo);
+                    list.emplace_back(t + 1, input ? ChannelMixer::inputStripName(ChannelMixer::inputOf(t), stereo) : ChannelMixer::trackName(t));
+                }
+        } else if (ends(".midi.dest")) {
+            const Parameter* now = params.find(id);
+            for (int d : MidiHub::outputChoices(now ? now->intValue() : 0))
+                if (d != MidiHub::rackOut) list.emplace_back(d, MidiHub::destinationName(d));
+        }
+        return list;
+    };
     midiHub.setInternal(MidiHub::vacmodOut, [this](const unsigned char* bytes, std::size_t count) { cellRack.midiIn(bytes, count); });
     // SCHALTWERK: what is sent there feeds its effects (the arpeggiator, record step, transpose...)
     midiHub.setInternal(MidiHub::schaltwerkIn, [this](const unsigned char* bytes, std::size_t count) {
@@ -3936,8 +4036,10 @@ int App::run()
         Parameter* param = eq == std::string::npos ? nullptr : params.find(set.substr(0, eq));
         if (param)
             param->set(std::strtof(set.c_str() + eq + 1, nullptr));
-        else
-            std::fprintf(stderr, "--set %s: no such parameter\n", set.c_str());
+        else if (eq != std::string::npos) {   // a cell's own, perhaps, which come once it is ready
+            params.stash(set.substr(0, eq), std::strtof(set.c_str() + eq + 1, nullptr));
+            std::fprintf(stderr, "--set %s: no such parameter yet: kept for when there is\n", set.c_str());
+        }
     }
 
     const bool screenshot = !options.screenshotPath.empty();
@@ -4098,6 +4200,7 @@ std::pair<int, int> hubTarget(int target)
     if (target == Seq1601::mc202) return {MidiHub::mc202Out, 0};
     if (target == Seq1601::partials) return {MidiHub::droneOut, Engine::droneCount + 1};
     if (target == Seq1601::slicer) return {MidiHub::slicerOut, 0};
+    if (target >= Seq1601::rack1 && target < Seq1601::rack1 + e99::channels) return {MidiHub::rackOut, target - Seq1601::rack1};
     if (target >= Seq1601::fx1 && target < Seq1601::targetCount) return {MidiHub::fxOut + target - Seq1601::fx1, 0};
     return {-1, 0};
 }

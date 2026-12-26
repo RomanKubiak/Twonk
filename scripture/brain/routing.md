@@ -9,7 +9,7 @@ on a patched jack takes its cable out. Only what is loaded is listed.
 | Column | Jacks |
 |---|---|
 | Strips | every mixer strip in use, to MASTER or an output |
-| EFFECTS | an insert with a **sidechain** (COMP, 2K2M, COMP3630, SHER, PS-101, METASONIX...): the strip it listens to. An **EXTERNAL**: the output it sends to and the input it comes back on |
+| EFFECTS | an insert with a **sidechain** (COMP, 2K2M, COMP3630, SHER, PS-101, METASONIX...): the strip it listens to. An **EXTERNAL**: the output it sends to and the input it comes back on. The [99€ rack](cells/modular.md)'s **IN A to D**: the strip each hears |
 | MASTER, TASCAM, outputs | the master, the US-16x08's own routes, the line outs |
 
 Patching a strip into a sidechain also turns the effect's own switch to it (SIDECHAIN or ENV FROM to
@@ -19,11 +19,11 @@ EXTERNAL). Taking the cable out leaves the detector with silence.
 
 | Column | Jacks |
 |---|---|
-| Sources | the MIDI inputs, each lane of the NOTES devices, the roll's voices, the MIDI tracks, the 303s |
+| Sources | the MIDI inputs, each lane of the NOTES devices, the roll's voices, the MIDI tracks, the 303s, the 99€ rack's CV > MIDI |
 | EFFECTS | the inserts that take notes (VACMOD, RESONATOR, SHER, JD-990) |
-| Destinations | the instruments there are: outboard, CHIP slots in use, the synths of ACID and POLY, the enabled devices |
+| Destinations | the instruments there are: outboard, CHIP slots in use, the synths of ACID and POLY, the 99€ rack, the enabled devices |
 
-A destination with several voices (ODDY, EVO, the 303s, CHIP, DRUMS) asks which one.
+A destination with several voices (ODDY, EVO, the 303s, CHIP, DRUMS, 99€) asks which one.
 
 Each effect that takes notes has a line of its own, FX 1 to FX 16 (`<slot>.<key>.midi.line`, given by
 `CellRack::giveLines` when the effect is put in, kept by the session). The line is a MIDI destination and a

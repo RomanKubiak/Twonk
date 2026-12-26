@@ -73,7 +73,7 @@ int main()
     {
         CellCatalog catalog;
         catalog.scan("cells");
-        CHECK(catalog.entries().size() == 20u + (std::ifstream("./cells/jd990") ? 1u : 0u) + (std::ifstream("./cells/korgm1") ? 1u : 0u) + (std::ifstream("./cells/virusc") ? 1u : 0u));
+        CHECK(catalog.entries().size() == 21u + (std::ifstream("./cells/jd990") ? 1u : 0u) + (std::ifstream("./cells/korgm1") ? 1u : 0u) + (std::ifstream("./cells/virusc") ? 1u : 0u));
         CHECK(catalog.find("spring") && catalog.find("spring")->category == "reverb");
         CHECK(catalog.find("plate") && catalog.find("plate")->category == "reverb" && catalog.find("plate")->params == 6);
         CHECK(catalog.find("filter") && catalog.find("filter")->category == "filter");
@@ -406,6 +406,60 @@ int main()
         other.set(0.0f);
         rack.poll(48000);
         CHECK(rack.status().empty());
+    }
+    // the 99€ page's rack: a mixer strip into its AUDIO I/O and out of the third output, waited for; notes in become CV
+    // and gates, and notes again; it is there while its switch is on
+    {
+        static std::vector<float> strip(256, 0.25f);
+        static std::set<int> asked;
+        fx::setSidechain([](void*, int track) -> const float* { asked.insert(track); return strip.data(); }, nullptr);
+        Parameter& here = params.add("e99.here", "99", ParamKind::boolean, 0, 1, 1, 0, ParamRole::droneMix, 205);
+        std::array<Parameter*, e99::ins> feeds{};
+        for (int i = 0; i < e99::ins; ++i) feeds[static_cast<std::size_t>(i)] = &params.add(std::string("e99.in.") + e99::inLetter(i) + ".sc.track", "In", ParamKind::option, 0, 50, 1, 0, ParamRole::droneMix, 206 + i);
+        CellRack rack(params);
+        rack.addRack("e99", &here, feeds);
+        std::vector<float> l(256), r(256);
+        const auto block = [&] {
+            rack.polyBegin(CellRack::rack99, 256, {});
+            return rack.polyEnd(CellRack::rack99, l.data(), r.data(), 256, CellHost::nowNs() + 500000000);
+        };
+        rack.poll(48000);
+        CHECK(!block() && rack.status().empty());
+        here.set(1.0f), feeds[1]->set(8.0f);
+        rack.poll(48000);
+        CHECK(pollUntil(rack, [&] { return params.find("e99.md.co2.phase") == nullptr && params.find("e99.md.co2.q.from") != nullptr; }));
+        CHECK(rack.status().size() == 1 && rack.status()[0].synchronous && rack.panel("e99").ui != nullptr);
+        const auto set = [&](const char* id, float x) {
+            Parameter* p = params.find(std::string("e99.md.") + id);
+            CHECK(p != nullptr);
+            if (!p) return;
+            p->set(x);
+            rack.setParam(CellRack::polySlot(CellRack::rack99), p->index() % cell::maxParams, x);
+        };
+        const auto place = [](const char* id) {
+            static const std::array<const char*, 10> all{"co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "io1", "cm1"};
+            return static_cast<float>(1 + 16 * (std::find_if(all.begin(), all.end(), [&](const char* x) { return std::string(x) == id; }) - all.begin()));
+        };
+        set("io1.at", 1), set("io1.dc3", 1), set("io1.o3l.from", place("io1") + 1);   // IN B
+        rack.poll(48000);
+        int in = 0;
+        for (int b = 0; b < 40; ++b) in += block();
+        CHECK(in >= 38 && asked == std::set<int>{7});
+        const float* third = rack.rackOut(4);
+        CHECK(third && std::fabs(third[255] - 0.25f) < 0.001f && std::fabs(l[255]) < 1e-6f);
+        // a note in, and out of its converter
+        set("mc1.at", 2), set("cm1.at", 3), set("cm1.cv1.from", place("mc1")), set("cm1.gate1.from", place("mc1") + 4), set("cm1.vel1.from", place("mc1") + 8);
+        rack.poll(48000);
+        for (int b = 0; b < 4; ++b) block();
+        const unsigned char on[] = {0x90, 57, 99};
+        rack.polyMidi(CellRack::rack99, on, 3);
+        for (int b = 0; b < 8; ++b) block();
+        cell::MidiEvent e{};
+        CHECK(rack.rackMidi(e) && e.bytes[0] == 0x90 && e.bytes[1] == 57 && e.bytes[2] == 99 && !rack.rackMidi(e));
+        here.set(0.0f);
+        rack.poll(48000);
+        CHECK(rack.status().empty() && !block() && !rack.rackMidi(e));
+        std::puts("the 99 rack: a strip through it, a note through it");
     }
     // the 2K2M in a slot: a cell that takes a sidechain gets the slot's SC TRACK (OFF, then the
     // mixer's tracks), and the track it names reaches the cell's inputs 2-3 (fx::sidechainOf)

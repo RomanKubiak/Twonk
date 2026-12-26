@@ -14,6 +14,7 @@ constexpr std::int64_t maxCatchUp = 16;      // stages a long frame may skip thr
 std::string Seq1601::targetName(int target)
 {
     if (const synths::Id s = synthOf(target); s.kind >= 0) return synths::name(s.kind, s.index);
+    if (target >= rack1 && target < rack1 + e99::channels) return std::string(e99::name) + " " + std::to_string(target - rack1 + 1);
     switch (target) {
         case oddy1: case oddy2: case oddy3: return "ODDY V" + std::to_string(target - oddy1 + 1);
         case evoA: case evoB: case evoC: case evoD: return std::string("EVO ") + static_cast<char>('A' + target - evoA);
@@ -33,6 +34,7 @@ std::string Seq1601::targetName(int target)
 bool Seq1601::targetOffered(int target)
 {
     if (const synths::Id s = synthOf(target); s.kind >= 0) return synths::here(s.kind, s.index);
+    if (target >= rack1) return target < targetCount && e99::now().here;
     if (target >= fx1) return fxlines::used(target - fx1);
     return target >= off && target != proOne2 && (target < vacmod1 || target > vacmod4);
 }

@@ -66,8 +66,11 @@ static_assert(drm::machines < CellRack::synthType(0) - machineTypes);
 constexpr int polyTypes[] = {fx::none, fx::jd990, CellRack::synthType(0), CellRack::synthType(1), CellRack::synthType(2), CellRack::synthType(3)};
 constexpr int polyKinds = static_cast<int>(std::size(polyTypes));
 
+constexpr Program rackProgram{CellRack::rackType, e99::program, e99::key};
+
 const Program* programOf(int type)
 {
+    if (type == CellRack::rackType) return &rackProgram;
     for (const Synth& s : polySynths)
         if (s.program.type == type) return &s.program;
     if (type >= machineTypes) return machineProgram(type - machineTypes);
@@ -107,6 +110,7 @@ void CellRack::addSlot(int slot, const std::string& prefix, Parameter* type)
 int CellRack::typeOf(const SlotInfo& s)
 {
     if (s.type->retired()) return fx::none;
+    if (s.slot == polySlot(rack99)) return s.type->boolValue() ? rackType : static_cast<int>(fx::none);
     if (s.slot >= polySlot(polyCount)) return s.type->boolValue() ? machineTypes + s.slot - polySlot(polyCount) : static_cast<int>(fx::none);
     return s.slot >= polySlot(0) ? polyType(s.type->intValue()) : s.type->intValue();
 }
@@ -197,7 +201,7 @@ void CellRack::polyBegin(int index, unsigned int frames, const cell::Transport& 
     for (; tail != head; ++tail)   // with no synth to take them they are let go: not played minutes later
         if (up) host->sendMidi(0, p.notes[tail % p.notes.size()]);
     p.tail.store(tail, std::memory_order_release);
-    if (index >= polyCount)   // a block behind it plays what is heard in the next block now: its hits are on time
+    if (index >= polyCount && index < rack99)   // a block behind it plays what is heard in the next block now: its hits are on time
         sendTimed(index - polyCount, up ? host : nullptr, blockStart + (up && !host->isSynchronous() ? frames : 0), frames);
     p.host = nullptr;
     if (up) {
@@ -209,6 +213,12 @@ void CellRack::polyBegin(int index, unsigned int frames, const cell::Transport& 
         CellHost::BlockOptions options;
         options.mod = p.mods.data();
         options.modMask = p.mask;
+        std::array<const float*, cell::maxChannels> feeds{};
+        if (index == rack99) {   // the strips it hears: their last block, as none has run yet
+            for (std::size_t i = 0; i < rackFeeds.size(); ++i)
+                if (const int track = rackFeeds[i].load(std::memory_order_relaxed) - 1; track >= 0) feeds[i] = fx::sidechainOf(track);
+            options.feeds = feeds.data();
+        }
         if (host->beginBlock(0, frames, t, options)) p.host = host;
     }
     p.mask = 0;
@@ -218,6 +228,12 @@ bool CellRack::polyEnd(int index, float* left, float* right, unsigned int frames
 {
     Poly& p = polys[static_cast<std::size_t>(index)];
     return p.host && p.host->endBlock(0, left, right, frames, deadlineNs);
+}
+
+bool CellRack::rackMidi(cell::MidiEvent& e)
+{
+    CellHost* host = bySlot[static_cast<std::size_t>(polySlot(rack99))].load(std::memory_order_acquire);
+    return host && host->receiveMidi(0, e);
 }
 
 bool CellRack::isCell(int type) { return programOf(type) != nullptr; }
@@ -469,6 +485,7 @@ void CellRack::poll(unsigned int engineRate)
                                                              std::memory_order_relaxed);
     }
     giveLines();
+    for (std::size_t i = 0; i < rackFeeds.size(); ++i) rackFeeds[i].store(rackInputs[i] ? rackInputs[i]->intValue() : 0, std::memory_order_relaxed);
 
     // stopped cells: destroyed once no block can be in them, on a thread of their own (a host
     // waits up to a second and a half for its cell to leave)
@@ -609,7 +626,7 @@ void CellRack::Host::play(int note, int velocity)
 {
     for (const SlotInfo& s : rack->slots) {
         const int index = s.slot - polySlot(0);
-        if (index < 0 || index >= polyCount || s.prefix != cell->prefix) continue;
+        if (index < 0 || (index >= polyCount && index != rack99) || s.prefix != cell->prefix) continue;
         const unsigned char bytes[3] = {static_cast<unsigned char>(velocity > 0 ? 0x90 : 0x80), static_cast<unsigned char>(note & 127), static_cast<unsigned char>(velocity)};
         return rack->polyMidi(index, bytes, 3, true);
     }
@@ -706,6 +723,7 @@ std::vector<std::string> CellRack::modNames(int slot) const
         return out;
     const cell::Descriptor& d = it->second.desc;
     for (std::uint32_t i = 0; i < d.paramCount && i < static_cast<std::uint32_t>(cell::modParams); ++i) {
+        if (it->second.program == e99::program && std::string(d.params[i].id).find(".at") != std::string::npos) break;   // past the rack's knobs: places, switches, cables
         std::string name = d.params[i].id;   // the id: unique where labels repeat ("mb.thresh", "wb.thresh")
         for (char& ch : name) ch = ch == '.' ? ' ' : static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
         out.push_back(std::move(name));

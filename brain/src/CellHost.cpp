@@ -249,6 +249,8 @@ struct CellHost::Impl {
             if (options.sidechain) std::copy(options.sidechain, options.sidechain + frames, b.in[c]);
             else std::fill(b.in[c], b.in[c] + frames, 0.0f);
         }
+        for (int c = 0; options.feeds && c < cell::maxChannels; ++c)
+            if (options.feeds[c]) std::copy(options.feeds[c], options.feeds[c] + frames, b.in[c]);
         b.transport = transport;
         if (b.transport.beatsPerBar == 0) b.transport.beatsPerBar = b.transport.beatUnit = 4;
         if (std::fabs(transport.beat - pipe.nextBeat) > 1e-6 + transport.beatsPerFrame)

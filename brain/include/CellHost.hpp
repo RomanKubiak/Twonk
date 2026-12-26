@@ -17,6 +17,7 @@ struct CellBlockOptions {
     const float* mod = nullptr;   ///< cell::modParams offsets, in units of each value's range.
     std::int64_t deadlineNs = 0;  ///< Synchronous: wait until this time (CellHost::nowNs) at most.
     const float* sidechain = nullptr;   ///< The block's sidechain, mono (inputs 2 and 3, cell::Block::in); null: silence.
+    const float* const* feeds = nullptr;   ///< The block's four inputs one by one (cell::maxChannels), any of them null: silence. For a cell with no signal of its own.
 };
 
 /// @brief The core's side of one cell: a plugin in a process of its own (see cell/Abi.hpp).

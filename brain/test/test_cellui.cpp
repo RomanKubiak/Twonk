@@ -7,6 +7,7 @@
 #include "../cells/korgm1/Describe.hpp"
 #include "../cells/virusc/Describe.hpp"
 #include "../cells/pro600/Describe.hpp"
+#include "../cells/modular/Describe.hpp"
 #include "../cells/valve/Describe.hpp"
 #include "json.hpp"
 
@@ -77,10 +78,13 @@ struct FakeHost final : CellUi::Host {
     }
     bool setCoreValue(const std::string& id, float v) override
     {
-        if (id.rfind("track.1.fx1.", 0) != 0) return false;
+        if (id.rfind(own, 0) != 0) return false;
         core[id] = v;
+        if (own != "track.1.fx1.") ++sets;   // a rack's panel, whose pages set little else
         return true;
     }
+    std::string own = "track.1.fx1.";   ///< The core's values its panel may set.
+    std::vector<std::pair<int, std::string>> choices(const std::string&) override { return {{0, "OFF"}, {2, "ONE"}, {5, "TWO"}, {9, "99€ OUT 1"}}; }
     double tempo() override { return 120.0; }
     double beat() override { return 2.5; }
     bool running() override { return true; }
@@ -952,7 +956,20 @@ int main(int, char** argv)
                 panels.push_back({"./virusc_test", virusc_cell::describe, page});
         for (const char* page : {"presets", "sound", "warp", "motion", "power", "tubes", "play"}) panels.push_back({"./valve_test", valve::describe, page});
         for (const char* page : {"panel", "programs", "more"}) panels.push_back({"./pro600_test", p6::describe, page});
+        // the 99€ rack with every module in it: the cables' page, and what lies over it
+        for (const char* page : {"", "KEYS", "add", "patches", "pick"})
+            panels.push_back({"./modular_test", [page](cell::Descriptor& d) {
+                                  rack::describe(d);
+                                  int at = 0;
+                                  for (unsigned i = 0; i < d.paramCount; ++i) {
+                                      const std::string id = d.params[i].id;
+                                      if (id.size() > 3 && id.compare(id.size() - 3, 3, ".at") == 0) d.params[i].def = std::strcmp(page, "add") == 0 && at > 0 ? 0.0f : static_cast<float>(++at);
+                                      if (id.size() > 5 && id.compare(id.size() - 5, 5, ".from") == 0 && i % 2) d.params[i].def = static_cast<float>(1 + i % 9);
+                                  }
+                              }, page});
+        const char* only = std::getenv("TWONK_PANEL");   // TWONK_PANEL=modular: that one's, quickly
         for (const Panel& each : panels)
+        if (!only || std::strstr(each.program, only))
         sweeps.insert(each.page ? sweeps.begin() : sweeps.end(), [&, panel = each] {
             cellui::Sections s;
             CHECK(cellui::readSections(panel.program, s, error));
@@ -963,16 +980,20 @@ int main(int, char** argv)
                     CHECK(at != std::string::npos);
                     if (at != std::string::npos) s.lua.replace(at, from.size(), to);
                 };
-                const bool valve = panel.program == std::string("./valve_test"), pro600 = panel.program == std::string("./pro600_test");
+                const bool valve = panel.program == std::string("./valve_test"), pro600 = panel.program == std::string("./pro600_test"), rack = panel.program == std::string("./modular_test");
                 if (valve) {
                     swap("local open, picking, heat, shot = \"sound\"", "local open, picking, heat, shot = \"" + std::string(panel.page) + "\"");
                     swap("open, picking = t[1], 0 end", "end");
                     swap("open, picking, shot = \"tubes\", s, 0 end", "end");
+                } else if (rack) {
+                    const std::string page = panel.page;
+                    if (page == "KEYS") swap("keysOpen = 0, 1, false", "keysOpen = 0, 1, true");
+                    else if (!page.empty()) swap("function onDraw(w, h, canvas)", "function onDraw(w, h, canvas)\n  menu = menu or { kind = \"" + page + "\", id = \"e99.midi.dest\", title = \"PLAYS\", c = orange }");
                 } else if (pro600) {
                     swap("local open = \"panel\"", "local open = \"" + std::string(panel.page) + "\"");
                     swap("then open = t[1] end", "then end");
                 } else swap("each - 6, 42) then open = t end", "each - 6, 42) then end");
-                if (valve || pro600) {
+                if (valve || pro600 || rack) {
                 } else if (panel.program == std::string("./virusc_test")) {
                     swap("local open = \"osc\"", "local open = \"" + std::string(panel.page) + "\"");
                 } else {
@@ -985,6 +1006,7 @@ int main(int, char** argv)
             d.instances = 1;
             panel.describe(d);
             FakeHost host;
+            if (panel.program == std::string("./modular_test")) host.own = "e99.", host.core["e99.midi.dest"] = 2, host.core["e99.midi.channel"] = 1;
             for (unsigned i = 0; i < d.paramCount; ++i) host.values[static_cast<int>(i)] = d.params[i].def;
             for (unsigned i = 0; i < d.meterCount; ++i) host.meters[static_cast<int>(i)] = 0.0f;
             for (unsigned i = 0; i < d.paramCount; ++i)   // the VALVE's shelf: a part of every kind, and one that is not right
@@ -1065,6 +1087,68 @@ int main(int, char** argv)
         CHECK(host.mine.size() == 1);
         tap(14 + 250 + 400, 154 + 230 + 110);
         CHECK(host.mine.empty() && ui.error().empty());
+        if (!ui.error().empty()) std::printf("  %s\n", ui.error().c_str());
+    }
+
+    // the 99€ rack: a patch loaded, plugs moved, pulled out and put in by drag and by taps, a module moved and taken out, a patch kept
+    {
+        cellui::Sections sections;
+        std::string error;
+        CHECK(cellui::readSections("./modular_test", sections, error));
+        cell::Descriptor d{};
+        rack::describe(d);
+        FakeHost host;
+        host.own = "e99.";
+        for (unsigned i = 0; i < d.paramCount; ++i) host.values[static_cast<int>(i)] = d.params[i].def;
+        CellUi ui(d, sections, host, "modular");
+        const auto drag = [&](std::array<float, 2> from, std::array<float, 2> to) {   // in the page's own units
+            CellUi::Pointer p;
+            p.inside = p.down = p.pressed = true, p.x = from[0], p.y = from[1];
+            ui.draw("", 2000, 1000, p);
+            p.pressed = false, p.x = to[0], p.y = to[1];
+            ui.draw("", 2000, 1000, p);
+            ui.draw("", 2000, 1000, {});
+        };
+        const auto tap = [&](float x, float y) { drag({x, y}, {x, y}); };
+        const auto value = [&](const char* id) { return static_cast<int>(std::lround(host.values[ui.find(id)])); };
+        constexpr float z = 930.0f / 880.0f, start = (2000.0f - 1052.0f * z) / 2;   // AUDIO I/O, then COLLIDE 4
+        const auto io = [&](float x, float y) { return std::array<float, 2>{start + x * z, 62 + y * z}; };
+        const auto co = [&](float x, float y) { return io(352 + x, y); };
+        const std::array<float, 2> nowhere{60, 500}, mon = co(246.4f, 766.3f), mag = co(587.8f, 766.3f);
+        tap(424, 28), tap(400, 350);   // PATCHES, the first: FREQUENCY SHIFTER
+        CHECK(value("co1.hilbert") == 1 && value("io1.o1l.from") == 6 && value("io1.o1r.from") == 7 && value("co1.at") == 2);
+        drag(io(232, 498), io(232, 590));
+        CHECK(value("io1.o1l.from") == 0 && value("io1.o2l.from") == 6);
+        drag(io(232, 590), nowhere);
+        CHECK(value("io1.o2l.from") == 0);
+        drag(mag, io(232, 498)), drag(io(312, 590), mag);   // from either end; an output feeds as many as one likes
+        CHECK(value("io1.o1l.from") == 8 && value("io1.o2r.from") == 8);
+        tap(mon[0], mon[1]), tap(io(232, 682)[0], io(232, 682)[1]);
+        CHECK(value("io1.o3l.from") == 1);
+        drag(mon, mag), tap(mon[0], mon[1]), tap(mon[0], mon[1]);   // two outputs: nothing
+        CHECK(value("io1.o3l.from") == 1 && value("io1.o1l.from") == 8);
+        tap(io(232, 682)[0], io(232, 682)[1]), tap(1760, 28);   // UNPLUG, in the head
+        CHECK(value("io1.o3l.from") == 0);
+        drag(io(60, 16), {1950, 80});   // AUDIO I/O to the end of the row
+        CHECK(value("co1.at") == 1 && value("io1.at") == 2);
+        drag({1950, 80}, {1950, 90});
+        tap(424, 28);
+        const float foot = (1000.0f - 526.0f) / 2 + 80 + 4 * 84 + 40;
+        tap(500, foot);                        // SAVE THIS ONE
+        tap(450, 360), tap(1290, 270);         // "1", SAVE
+        CHECK(host.mine.size() == 1 && host.mine[0].name == "1");
+        const float gone = start + (696 - 18) * z;   // COLLIDE 4's X, first in the row now
+        tap(gone, 80);
+        CHECK(value("co1.at") == 1);
+        tap(gone, 80);
+        CHECK(value("co1.at") == 0 && value("co1.hilbert") == 0 && value("io1.o1l.from") == 0 && value("io1.o1r.from") == 0 && value("io1.at") == 2);
+        tap(424, 28), tap(400, (1000.0f - 610.0f) / 2 + 80 + 4 * 84 + 30);   // the saved one, after the factory's
+        CHECK(value("co1.hilbert") == 1 && value("io1.o1l.from") == 8 && value("co1.at") == 1);
+        tap(1910, 28);
+        CHECK(!host.core.count("e99.here"));
+        host.core["e99.here"] = 1.0f;
+        tap(1910, 28);   // POWER OFF, asked again
+        CHECK(host.core["e99.here"] == 0.0f && ui.error().empty());
         if (!ui.error().empty()) std::printf("  %s\n", ui.error().c_str());
     }
 

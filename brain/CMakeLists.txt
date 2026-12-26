@@ -264,6 +264,7 @@ add_executable(twonk
     src/ChipRack.cpp
     src/ChipView.cpp
     src/PolyView.cpp
+    src/Rack99View.cpp
     src/ChipEditors.cpp
     src/ChipEsqEditor.cpp
     src/ChipGameSfx.cpp
@@ -765,6 +766,11 @@ twonk_cell(pro600 SOURCES cells/pro600/main.cpp src/ProOneBoard.cpp LUA cells/pr
 set_target_properties(pro600 PROPERTIES CXX_STANDARD 20)
 target_include_directories(pro600 PRIVATE ${CMAKE_SOURCE_DIR}/cells/pro600)
 set_source_files_properties(cells/pro600/main.cpp PROPERTIES COMPILE_OPTIONS "-O3")
+
+# modular: the 99€ page's rack, every module and cable in one program
+twonk_cell(modular SOURCES cells/modular/main.cpp LUA cells/modular/panel.lua LUA_LIB cells/runtime/neon.lua LUA_DATA cells/modular/patches.lua)
+set_target_properties(modular PROPERTIES CXX_STANDARD 20)
+set_source_files_properties(cells/modular/main.cpp PROPERTIES COMPILE_OPTIONS "-O3")
 
 # JD990: gearmulator's Roland JD-990 (GPL-3.0) running the instrument's own firmware, which is not in the
 # repository either: left out without it, as QUADRAVERB is. Its waves are in more ROMs: the JD-990's own three

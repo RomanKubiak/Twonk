@@ -1,6 +1,7 @@
 #pragma once
 
 #include "FxLines.hpp"
+#include "Rack99.hpp"
 #include "Synths.hpp"
 
 #include <chrono>
@@ -54,7 +55,8 @@ public:
     static constexpr int fxOut = polyOut + 1;
     /// @brief The ACID and POLY pages' synths past the first of each kind (Synths.hpp).
     static constexpr int moreSynthsOut = fxOut + fxlines::count;
-    static constexpr int allDestinations = moreSynthsOut + synths::more;
+    static constexpr int rackOut = moreSynthsOut + synths::more;   ///< The 99€ page's modular rack: every message, channels 1-16.
+    static constexpr int allDestinations = rackOut + 1;
     /// @brief The destination of a synth that comes and goes, and which one @p destination is (kind -1: none).
     static constexpr int synthOut(int kind, int index)
     {

@@ -129,6 +129,7 @@ std::vector<CoreModView::Target> CoreModView::targets() const
         list.push_back({ChannelMixer::slotCount + i, "DRONE " + std::to_string(i + 1), -1 - i});
     for (int m = 0; m < drm::machines; ++m)   // and the drum machines
         if (drm::here(m)) list.push_back({CellRack::polySlot(CellRack::polyCount + m), std::string(drm::list[m].name), CellRack::machineType(m)});
+    if (e99::now().here) list.push_back({CellRack::polySlot(CellRack::rack99), std::string(e99::name) + " RACK", CellRack::rackType});   // the modular rack
     for (int i = 0; i < CellRack::polyCount; ++i)   // and the POLY page's synths
         if (const Parameter* synth = p(synths::owner(synths::poly, i) + ".synth"); synth && synth->intValue() > 0)
             list.push_back({CellRack::polySlot(i), std::string("POLY ") + synths::name(synths::poly, i), CellRack::polyType(synth->intValue())});

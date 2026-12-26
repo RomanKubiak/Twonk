@@ -126,7 +126,7 @@ void serve(Shared& shm, const Descriptor& d, int index, Processor& p, int priori
         p.readMeters(reading, static_cast<int>(d.meterCount));
         for (std::uint32_t m = 0; m < d.meterCount; ++m) {
             const float base = taken ? rest(d.meters[m]) : meters[m];
-            meters[m] = d.meters[m].kind == gain ? std::min(base, reading[m]) : std::max(base, reading[m]);
+            meters[m] = d.meters[m].kind == latest ? reading[m] : d.meters[m].kind == gain ? std::min(base, reading[m]) : std::max(base, reading[m]);
             in.meter[m].store(meters[m], std::memory_order_relaxed);
         }
     };

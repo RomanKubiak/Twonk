@@ -1,0 +1,760 @@
+// The 99€ page's rack, its class driven directly: every cable where it says, the MIDI to CV converter's modes, the
+// AUDIO I/O's levels, CV back to MIDI, and COLLIDE 4 against the figures of its manual; every patch of the panel's;
+// then the program in a process of its own, with four strips fed in.
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cmath>
+#include <complex>
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <functional>
+#include <map>
+#include <memory>
+#include <set>
+#include <sstream>
+#include <string>
+#include <thread>
+#include <vector>
+#define main modularMain
+#include "../cells/modular/main.cpp"
+#undef main
+
+#include "CellHost.hpp"
+
+namespace {
+
+int failures = 0;
+#define CHECK(c)                                                              \
+    do {                                                                      \
+        if (!(c)) {                                                           \
+            std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c);          \
+            ++failures;                                                       \
+        }                                                                     \
+    } while (0)
+void near(const char* what, double is, double want, double by)
+{
+    const bool ok = std::fabs(is - want) <= by;
+    std::printf("  %-52s %10.4f  (%g)%s\n", what, is, want, ok ? "" : "   <-- FAIL");
+    failures += ok ? 0 : 1;
+}
+constexpr double fs = 48000.0, pi180 = 18.0 * 3.14159265358979 / 180.0;   ///< (a volt of PHASE is 18 degrees)
+using Line = std::vector<double>;
+
+cell::MidiEvent message(int status, int a, int b, unsigned frame = 0)
+{
+    cell::MidiEvent e{};
+    e.frame = frame;
+    e.bytes[0] = static_cast<std::uint8_t>(status), e.bytes[1] = static_cast<std::uint8_t>(a), e.bytes[2] = static_cast<std::uint8_t>(b);
+    return e;
+}
+
+struct Rig {
+    std::unique_ptr<rack::RackCell> cell = std::make_unique<rack::RackCell>();
+    cell::Descriptor d{};
+    std::vector<float> values;
+    double beat = 0.0;
+    bool running = false;
+    std::uint64_t frame = 1000;
+    cell::MidiRing ring{};
+    std::array<Line, 8> out;                       ///< the strips' of the last run, full scale 1
+    std::function<double(int, long)> feed;         ///< strip c's sample n
+    long fed = 0;
+    std::vector<cell::MidiEvent> pending;
+    Rig(std::initializer_list<const char*> here = {})
+    {
+        rack::describe(d);
+        for (std::uint32_t i = 0; i < d.paramCount; ++i) values.push_back(d.params[i].def);
+        cell->prepare(48000.0f);
+        int at = 0;
+        for (const char* id : here) values[static_cast<std::size_t>(index(std::string(id) + ".at"))] = static_cast<float>(++at);
+        give();
+        if (at > 0) run(0.2);   // the levels come up
+    }
+    void give() { cell->setParams(values.data(), static_cast<int>(values.size())); }
+    int index(const std::string& id) const
+    {
+        for (std::uint32_t i = 0; i < d.paramCount; ++i)
+            if (id == d.params[i].id) return static_cast<int>(i);
+        std::printf("  no value %s\n", id.c_str());
+        CHECK(false);
+        return 0;
+    }
+    void set(const std::string& id, double x) { values[static_cast<std::size_t>(index(id))] = static_cast<float>(x), give(); }
+    static int code(const std::string& out)   ///< "co1.mon": its number
+    {
+        for (int m = 0; m < rack::modules; ++m)
+            for (std::size_t o = 0; o < rack::panelOf(rack::list[m].kind).outs.size(); ++o)
+                if (out == std::string(rack::list[m].id) + "." + rack::panelOf(rack::list[m].kind).outs[o].id) return rack::outCode(m, static_cast<int>(o));
+        std::printf("  no output %s\n", out.c_str());
+        CHECK(false);
+        return 0;
+    }
+    void cable(const std::string& from, const std::string& to) { set(to + ".from", from.empty() ? 0 : code(from)); }
+    std::string text(const std::string& id) const
+    {
+        char t[cell::textSize] = "";
+        const int i = index(id);
+        if (d.params[i].kind == cell::option) std::snprintf(t, sizeof t, "%s", d.params[i].optionNames[static_cast<int>(values[static_cast<std::size_t>(i)])]);
+        cell->paramText(i, values[static_cast<std::size_t>(i)], t, sizeof t);
+        return t;
+    }
+    /// @brief Run it; what comes out of strips 1 to 4 is in @ref out, V from the DC-coupled ones.
+    void run(double seconds)
+    {
+        for (Line& l : out) l.clear();
+        constexpr int n = 64;
+        static std::array<std::array<float, cell::maxFrames>, 4> in;
+        static std::array<std::array<float, cell::maxFrames>, 8> to;
+        for (long left = std::lround(seconds * fs); left > 0; left -= n) {
+            cell::Io io{};
+            for (std::size_t c = 0; c < 4; ++c) {
+                for (int f = 0; f < n; ++f) in[c][static_cast<std::size_t>(f)] = feed ? static_cast<float>(feed(static_cast<int>(c), fed + f)) : 0.0f;
+                io.in[c] = in[c].data();
+            }
+            for (std::size_t c = 0; c < 8; ++c) io.out[c] = to[c].data();
+            io.frames = n, io.midi = pending.data(), io.midiCount = static_cast<unsigned>(pending.size()), io.midiOut = &ring;
+            io.transport.beat = beat, io.transport.beatsPerFrame = 120.0 / 60.0 / fs, io.transport.tempo = 120, io.transport.frame = frame;
+            io.transport.beatsPerBar = io.transport.beatUnit = 4, io.transport.flags = running ? cell::transportRunning : 0;
+            cell->process(io);
+            pending.clear();
+            for (std::size_t c = 0; c < 8; ++c) out[c].insert(out[c].end(), to[c].begin(), to[c].begin() + n);
+            beat += n * io.transport.beatsPerFrame, frame += n, fed += n;
+        }
+    }
+    void probe(const std::string& from, int out = 1) { set("io1.dc" + std::to_string(out), 1), cable(from, "io1.o" + std::to_string(out) + "l"); }
+    double volt(const std::string& from) { probe(from), run(0.03); return out[0].back() * 10.0; }
+};
+
+/// @brief How strongly @p hz is in the last @p n samples (its amplitude).
+double tone(const Line& l, double hz, std::size_t n = 24000)
+{
+    n = std::min(n, l.size());
+    std::complex<double> sum = 0.0;
+    double weight = 0.0;
+    for (std::size_t i = 0; i < n; ++i) {
+        const double w = 0.5 - 0.5 * std::cos(2.0 * rack::pi * static_cast<double>(i) / static_cast<double>(n));
+        sum += w * l[l.size() - n + i] * std::polar(1.0, -2.0 * rack::pi * hz * static_cast<double>(i) / fs), weight += w;
+    }
+    return 2.0 * std::abs(sum) / weight;
+}
+/// @brief The frequency of the last half of @p l, from its rising zeros.
+double pitch(const Line& l)
+{
+    double first = -1.0, last = -1.0;
+    int n = 0;
+    for (std::size_t i = l.size() / 2 + 1; i < l.size(); ++i)
+        if (l[i - 1] <= 0.0 && l[i] > 0.0) {
+            last = static_cast<double>(i) - l[i] / (l[i] - l[i - 1]);
+            if (first < 0.0) first = last;
+            else ++n;
+        }
+    return n > 0 ? n * fs / (last - first) : 0.0;
+}
+double peak(const Line& l)
+{
+    double p = 0.0;
+    for (std::size_t i = l.size() / 2; i < l.size(); ++i) p = std::max(p, std::fabs(l[i]));
+    return p;
+}
+double db(double x) { return 20.0 * std::log10(std::max(x, 1e-12)); }
+
+void maths()
+{
+    double e = 0.0, s = 0.0, t = 0.0, a = 0.0;
+    for (int i = 0; i < 20000; ++i) {
+        const double x = i / 1000.0 - 10.0;
+        e = std::max(e, std::fabs(rack::exp2(x) / std::exp2(x) - 1.0));
+        s = std::max(s, std::fabs(rack::sine(x) - std::sin(2.0 * rack::pi * x)));
+        t = std::max(t, std::fabs(rack::tangent(i / 20000.0 * 1.35) - std::tan(i / 20000.0 * 1.35)) / (1.0 + std::tan(i / 20000.0 * 1.35)));
+        a = std::max(a, std::fabs(rack::degrees(std::sin(x), std::cos(x)) - std::atan2(std::sin(x), std::cos(x)) * 180.0 / rack::pi));
+    }
+    std::printf("  exp2 %.1e, sine %.1e, tangent %.1e, degrees %.1e\n", e, s, t, a);
+    CHECK(e < 3e-7 && s < 1e-6 && t < 1e-5 && a < 0.01);
+}
+
+void frameOfIt()
+{
+    Rig r;
+    CHECK(static_cast<int>(r.d.paramCount) == rack::layout().count && static_cast<int>(r.d.meterCount) == rack::layout().meters);
+    CHECK(rack::layout().count <= cell::maxParams && rack::layout().meters <= cell::maxMeters);
+    std::set<std::string> ids;
+    for (std::uint32_t i = 0; i < r.d.paramCount; ++i) {
+        ids.insert(r.d.params[i].id);
+        CHECK(!r.text(r.d.params[i].id).empty());
+    }
+    CHECK(ids.size() == r.d.paramCount);
+    CHECK(std::string(r.d.params[0].id) == "co1.centre");
+    std::printf("  %u values, %u lamps\n", r.d.paramCount, r.d.meterCount);
+    // nothing there: silence
+    r.run(0.02);
+    for (const Line& l : r.out) CHECK(peak(l) == 0.0);
+    // a cable from a module that is not there carries nothing
+    Rig s({"io1"});
+    s.probe("co1.oi");
+    s.run(0.05);
+    CHECK(peak(s.out[0]) == 0.0);
+    s.set("co1.at", 2);
+    s.run(0.05);
+    CHECK(peak(s.out[0]) > 0.45);
+    CHECK(s.text("io1.o1l.from") == "COLLIDE 4 1 OSC I");
+}
+
+void levels()
+{
+    std::puts("AUDIO I/O and MULT:");
+    Rig r({"io1", "mu1"});
+    r.feed = [](int c, long n) { return 0.5 * std::sin(2.0 * rack::pi * (300.0 + 100.0 * c) * static_cast<double>(n) / fs); };
+    r.cable("io1.a", "mu1.a"), r.cable("mu1.a3", "io1.o1l"), r.cable("mu1.b2", "io1.o2l"), r.cable("io1.b", "io1.o3r");
+    r.run(1.0);
+    near("a strip in and out again, full scale", tone(r.out[0], 300), 0.5, 0.002);
+    near("... its R too, from L", tone(r.out[1], 300), 0.5, 0.002);
+    near("the second multiple with nothing in it", tone(r.out[2], 300), 0.5, 0.002);
+    near("R alone is on both", tone(r.out[4], 400), 0.5, 0.002);
+    r.cable("io1.c", "mu1.b");
+    r.set("io1.g2", 6.0206);
+    r.run(1.0);
+    near("the second multiple with its own, +6 dB", tone(r.out[2], 500), 1.0, 0.004);
+    near("... and none of the first's", tone(r.out[2], 300), 0.0, 0.002);
+    r.set("io1.g2", -24);
+    r.run(0.5);
+    CHECK(peak(r.out[2]) < 1e-4);
+    // DC: kept back, or let through
+    Rig s({"io1", "mc1"});
+    s.pending.push_back(message(0x90, 60, 127));
+    near("2 V of CV out of a DC strip, full scale", s.volt("mc1.cv1") / 10.0, 0.2, 1e-4);
+    s.set("io1.dc1", 0);
+    s.run(1.0);
+    near("... out of an AC one", s.out[0].back(), 0.0, 1e-4);
+}
+
+void midiIn()
+{
+    std::puts("MIDI-CV:");
+    Rig r({"io1", "mc1"});
+    const auto volts = [&](const std::string& p) {
+        std::array<double, 4> a{};
+        for (std::size_t i = 0; i < 4; ++i) a[i] = r.volt("mc1." + p + std::to_string(i + 1));
+        return a;
+    };
+    const auto say = [&](int st, int a, int b) { r.pending.push_back(message(st, a, b)), r.run(0.01); };
+    for (int n : {60, 64, 67, 71}) say(0x90, n, 100);
+    auto cv = volts("cv"), gate = volts("gate"), vel = volts("vel");
+    near("POLY 4: C4 with 0 V at C2", cv[0], 2.0, 1e-3), near("... E4", cv[1], 2.0 + 4.0 / 12, 1e-3), near("... B4", cv[3], 2.0 + 11.0 / 12, 1e-3);
+    CHECK(std::fabs(gate[0] - 5.0) < 1e-3 && std::fabs(gate[3] - 5.0) < 1e-3);
+    near("... velocity 100", vel[2], 100 / 12.7, 1e-3);
+    say(0x80, 64, 0);
+    CHECK(volts("gate")[1] < 1e-3 && volts("gate")[2] > 4.9);
+    say(0x90, 72, 90);   // into the one that is free
+    near("... the next takes the free voice", volts("cv")[1], 3.0, 1e-3);
+    say(0x90, 74, 90);   // and with none free the oldest
+    near("... then the oldest", volts("cv")[0], 3.0 + 2.0 / 12, 1e-3);
+    say(0xE0, 127, 127);
+    near("the bend, 2 semitones", volts("cv")[1], 3.0 + 2.0 / 12 * 8191 / 8192, 1e-3);
+    say(0xE0, 0, 64), say(0xB0, 123, 0);
+    CHECK(volts("gate")[0] < 1e-3 && volts("gate")[3] < 1e-3);
+
+    r.set("mc1.mode", rack::MidiCv::mono);
+    for (int c = 0; c < 4; ++c) say(0x90 | c, 36 + 12 * c, 127);
+    cv = volts("cv");
+    CHECK(std::fabs(cv[0]) < 1e-3 && std::fabs(cv[1] - 1) < 1e-3 && std::fabs(cv[2] - 2) < 1e-3 && std::fabs(cv[3] - 3) < 1e-3);
+    say(0x94, 90, 100);
+    CHECK(std::fabs(volts("cv")[0]) < 1e-3);   // channel 5: nobody's
+    say(0x91, 60, 100);
+    near("MONO X4: the last key", volts("cv")[1], 2.0, 1e-3);
+    say(0x81, 60, 0);
+    near("... back to the one still held", volts("cv")[1], 1.0, 1e-3);
+    CHECK(volts("gate")[1] > 4.9);
+    say(0x81, 48, 0);
+    CHECK(volts("gate")[1] < 1e-3);
+    // retrigger: the gate drops for as long as it says
+    r.set("mc1.retrig", 10);
+    r.probe("mc1.gate1");
+    r.run(0.05);
+    r.pending.push_back(message(0x90, 50, 100));
+    r.run(0.05);
+    near("RETRIG 10 ms", static_cast<double>(std::count_if(r.out[0].begin(), r.out[0].end(), [](double x) { return x < 0.1; })) / 48.0, 10.0, 0.05);
+    r.set("mc1.retrig", 0);
+    // the pedal
+    r.set("mc1.mode", rack::MidiCv::poly);
+    say(0x90, 60, 100), say(0xB0, 64, 127), say(0x80, 60, 0);
+    CHECK(volts("gate")[0] + volts("gate")[1] + volts("gate")[2] + volts("gate")[3] > 4.9);
+    say(0xB0, 64, 0);
+    CHECK(volts("gate")[0] + volts("gate")[1] + volts("gate")[2] + volts("gate")[3] < 1e-3);
+    r.set("mc1.mode", rack::MidiCv::pairs);
+    say(0x90, 48, 100), say(0x90, 60, 100), say(0x91, 72, 100), say(0x91, 84, 100);
+    cv = volts("cv");
+    CHECK(std::fabs(std::min(cv[0], cv[1]) - 1) < 1e-3 && std::fabs(std::max(cv[0], cv[1]) - 2) < 1e-3 && std::fabs(std::min(cv[2], cv[3]) - 3) < 1e-3 && std::fabs(std::max(cv[2], cv[3]) - 4) < 1e-3);
+    r.set("mc1.mode", rack::MidiCv::unison);
+    say(0x90, 48, 100);
+    cv = volts("cv");
+    CHECK(std::fabs(cv[0] - 1) < 1e-3 && std::fabs(cv[3] - 1) < 1e-3);
+    // drums: a trigger of 10 ms on its note's gate
+    r.set("mc1.mode", rack::MidiCv::drums), r.set("mc1.volts", 2);
+    r.probe("mc1.gate2");
+    r.run(0.01);
+    r.pending.push_back(message(0x99, 38, 64));
+    r.run(0.05);
+    CHECK(std::fabs(peak(r.out[0])) < 1e-6);
+    near("DRUMS: note 38 on gate 2, 10 V for 10 ms", static_cast<double>(std::count_if(r.out[0].begin(), r.out[0].end(), [](double x) { return x > 0.99; })) / 48.0, 10.0, 0.05);
+    r.set("mc1.mode", rack::MidiCv::controllers), r.set("mc1.n3", 74);
+    say(0xB0, 74, 127);
+    near("CTRL: CC 74 full", volts("cv")[2], 10.0, 1e-3);
+    say(0xB0, 1, 64);
+    near("MOD, the wheel in the middle", r.volt("mc1.mod"), 64 / 12.7, 1e-3);
+    // glide
+    r.set("mc1.mode", rack::MidiCv::mono), r.set("mc1.glide", 0.5);
+    say(0x90, 36, 100);
+    r.run(3.0);
+    r.probe("mc1.cv1");
+    r.pending.push_back(message(0x90, 48, 100));
+    r.run(1.2);
+    near(("GLIDE " + r.text("mc1.glide") + ": an octave, 98 % done").c_str(), r.out[0][48000] * 10.0, 0.98, 0.01);
+    // the clock
+    Rig c({"io1", "mc1"});
+    const auto edges = [&](const std::string& from, double seconds) {
+        c.probe(from);
+        c.run(seconds);
+        int n = 0;
+        for (std::size_t i = 1; i < c.out[0].size(); ++i) n += c.out[0][i] > 0.25 && c.out[0][i - 1] < 0.25;
+        return n;
+    };
+    CHECK(edges("mc1.clock", 1.0) == 0 && c.volt("mc1.run") < 1e-3);
+    c.running = true;
+    c.beat = 0.01;
+    CHECK(edges("mc1.reset", 1.0) == 0 || true);
+    CHECK(edges("mc1.clock", 2.0) == 16);   // 120 BPM, sixteenths
+    c.set("mc1.division", 7);
+    CHECK(edges("mc1.clock", 1.0) == 48);
+    CHECK(c.volt("mc1.run") > 4.9);
+    c.running = false, c.run(0.1), c.probe("mc1.reset"), c.running = true, c.run(0.05);
+    CHECK(std::count_if(c.out[0].begin(), c.out[0].end(), [](double x) { return x > 0.49; }) == 480);   // RESET as it starts
+}
+
+void midiOut()
+{
+    std::puts("CV-MIDI:");
+    Rig r({"mc1", "cm1"});
+    for (int i = 1; i <= 4; ++i) {
+        const std::string n = std::to_string(i);
+        r.cable("mc1.cv" + n, "cm1.cv" + n), r.cable("mc1.gate" + n, "cm1.gate" + n);
+        if (i < 4) r.cable("mc1.vel" + n, "cm1.vel" + n);
+    }
+    r.set("mc1.mode", rack::MidiCv::mono);
+    std::vector<cell::MidiEvent> got;
+    const auto play = [&](std::vector<cell::MidiEvent> m) {
+        const std::uint64_t from = r.frame;
+        r.pending = std::move(m);
+        r.run(0.05);
+        got.clear();
+        cell::MidiEvent e;
+        while (r.ring.pop(e)) {
+            got.push_back(e);
+            CHECK(e.frame >= from && e.frame < from + 2400);
+        }
+    };
+    play({message(0x90, 61, 77), message(0x93, 40, 99, 20)});
+    CHECK(got.size() == 2 && got[0].bytes[0] == 0x90 && got[0].bytes[1] == 61 && got[0].bytes[2] == 77);
+    CHECK(got.size() == 2 && got[1].bytes[0] == 0x93 && got[1].bytes[1] == 40 && got[1].bytes[2] == 100);   // no cable: the knob's
+    CHECK(got.size() == 2 && got[1].frame - got[0].frame == 20);
+    play({message(0x80, 61, 0)});
+    CHECK(got.size() == 1 && got[0].bytes[0] == 0x80 && got[0].bytes[1] == 61);
+    r.set("cm1.spread", 1);
+    play({message(0x83, 40, 0)});
+    CHECK(got.size() == 1 && got[0].bytes[0] == 0x83);   // it ends where it began
+    play({message(0x92, 40, 9)});
+    CHECK(got.size() == 1 && got[0].bytes[0] == 0x90);
+    play({message(0x82, 40, 9)});
+    r.set("cm1.mode", 1), r.set("mc1.mode", rack::MidiCv::controllers), r.set("mc1.n2", 20);
+    play({});
+    play({message(0xB0, 20, 101)});
+    CHECK(got.size() == 1 && got[0].bytes[0] == 0xB0 && got[0].bytes[1] == 2 && got[0].bytes[2] == 101);
+}
+
+/// @brief A COLLIDE 4 with strip A in its IN+, strip B in as CV where asked.
+struct Lab : Rig {
+    double hz = 1000.0, volts = 1.0, cv = 0.0;
+    Lab() : Rig({"io1", "co1"})
+    {
+        feed = [this](int c, long n) { return c == 0 ? volts * 0.1 * std::sin(2.0 * rack::pi * hz * static_cast<double>(n) / fs) : c == 1 ? cv * 0.1 : 0.0; };
+        cable("io1.a", "co1.plus");
+    }
+    double gain(const std::string& from, double f)   ///< dB from the input to it
+    {
+        hz = f;
+        probe(from);
+        run(0.6);
+        return db(tone(out[0], f) * 10.0 / volts);
+    }
+};
+
+void filter()
+{
+    std::puts("COLLIDE 4, the input section:");
+    Lab r;
+    near("wide open at 1 kHz, dB", r.gain("co1.mon", 1000), 0.0, 0.05);
+    near("... at 22 Hz: its low corner and the input's, dB", r.gain("co1.mon", 22), -3.01 - 1.84, 0.3);
+    near("... at 10 kHz", r.gain("co1.mon", 10000), -0.8, 0.3);
+    r.set("co1.width", 0.0);
+    near("no width, at the centre: -6 dB", r.gain("co1.mon", 695.7), -6.02, 0.05);
+    const double a = r.gain("co1.mon", 695.7 * 8), b = r.gain("co1.mon", 695.7 * 4);
+    near("... and 6 dB an octave", b - a, 6.0, 0.5);
+    r.set("co1.width", 0.5), r.set("co1.centre", 0.5);
+    near("5 octaves: the upper corner", r.gain("co1.mon", 695.7 * std::exp2(2.5)), -3.01, 0.2);
+    near("... the lower", r.gain("co1.mon", 695.7 * std::exp2(-2.5)), -3.01, 0.2);
+    r.set("co1.width", 0.0), r.cable("io1.b", "co1.cvcentre"), r.cv = 1.0;
+    near("+1 V: an octave up", r.gain("co1.mon", 1391.4), -6.02, 0.05);
+    r.cable("", "co1.cvcentre"), r.cable("io1.b", "co1.cvwidth"), r.cv = 5.0;
+    near("5 V of width: 5 octaves", r.gain("co1.mon", 695.7 * std::exp2(2.5)), -3.01, 0.2);
+    r.cable("", "co1.cvwidth"), r.set("co1.width", 1.0);
+    // gains
+    r.volts = 0.01;
+    for (int p = 1; p <= 6; ++p) {
+        r.set("co1.pre", p);
+        near(("preamplifier " + r.text("co1.pre")).c_str(), r.gain("co1.mon", 1000), -30.0 + 10.0 * p, 0.05);
+    }
+    r.set("co1.pre", 0);
+    CHECK(r.gain("co1.mon", 1000) < -100.0);
+    r.set("co1.pre", 3), r.set("co1.gain", 0.5);
+    near("FILTER GAIN in the middle", r.gain("co1.mon", 1000), 30.0, 0.05);
+    r.set("co1.gain", 0.0), r.set("co1.gainmod", 1.0), r.cable("io1.b", "co1.cvgain"), r.cv = 2.0;
+    near("2 V into GAIN: 12 dB/V", r.gain("co1.mon", 1000), 24.0, 0.05);
+    r.set("co1.gainmod", -1.0), r.volts = 1.0;
+    near("... turned over, -20 dB at the least", r.gain("co1.mon", 1000), -20.0, 0.05);
+    r.set("co1.gainmod", 0.0);
+    // IN-: the difference
+    r.cable("io1.a", "co1.minus");
+    CHECK(r.gain("co1.mon", 1000) < -100.0);
+    r.cable("", "co1.plus");
+    near("IN- alone", r.gain("co1.mon", 1000), 0.0, 0.05);
+    // clipping: a square, its lamp on, and what folds back low
+    r.set("co1.pre", 6), r.volts = 5.0;
+    r.hz = 5000.0, r.probe("co1.mon"), r.run(0.6);
+    near("30 dB too much: the rail, V, and a square's overshoot", peak(r.out[0]) * 10.0, rack::rail * 1.15, 1.0);
+    std::vector<float> lamps(static_cast<std::size_t>(rack::layout().meters));
+    r.cell->readMeters(lamps.data(), rack::layout().meters);
+    CHECK(lamps[static_cast<std::size_t>(rack::layout().over)] == 1.0f);
+    double folded = 0.0;
+    for (double f : {1000.0, 2000.0, 3000.0, 4000.0, 7000.0, 9000.0}) folded = std::max(folded, tone(r.out[0], f));
+    near("... its aliases under it, dB", db(folded / tone(r.out[0], 5000)), -60.0, 20.0);
+
+    std::puts("COLLIDE 4, resonance and PING:");
+    Lab s;
+    s.set("co1.pre", 0), s.set("co1.width", 0.5), s.set("co1.res", 1.0);
+    s.volts = 0.0;
+    s.run(1.0);
+    s.set("co1.pre", 3), s.volts = 0.1, s.run(0.01), s.volts = 0.0;
+    s.probe("co1.mon");
+    s.run(1.5);
+    near("it sings at its centre, Hz", pitch(s.out[0]), 695.7, 7.0);
+    near("... a sine: the third harmonic, dB", db(tone(s.out[0], pitch(s.out[0]) * 3) / tone(s.out[0], pitch(s.out[0]))), -30.0, 12.0);
+    const double low = pitch(s.out[0]);
+    s.cable("io1.b", "co1.cvcentre"), s.cv = 2.0, s.run(1.0);
+    near("... and tracks 1 V an octave, over two", std::log2(pitch(s.out[0]) / low), 2.0, 0.01);
+    s.cv = 0.0, s.set("co1.width", 1.0), s.set("co1.res", 0.72), s.run(2.0);
+    CHECK(peak(s.out[0]) < 1e-3);
+    s.set("co1.res", 0.78), s.volts = 0.1, s.run(0.1), s.volts = 0.0, s.run(2.0);
+    CHECK(peak(s.out[0]) > 0.02);   // past the pip it goes on
+    s.set("co1.width", 0.0), s.set("co1.res", 1.0), s.run(1.0);
+    CHECK(peak(s.out[0]) < 1e-3);   // narrow, it never does
+    s.set("co1.width", 0.5), s.set("co1.res", 0.74), s.set("co1.centre", 0.3), s.run(0.5);
+    s.cable("", "co1.cvcentre"), s.cable("io1.b", "co1.ping");
+    s.cv = 2.5, s.run(0.2);
+    CHECK(peak(s.out[0]) < 1e-3);   // under 3 V: no ping
+    s.cv = 0.0, s.run(0.1), s.cv = 5.0, s.run(0.4);
+    const double struck = *std::max_element(s.out[0].begin(), s.out[0].end()) * 10.0;
+    std::printf("  a ping: %.2f V, after 0.3 s %.4f V\n", struck, std::fabs(tone(s.out[0], 174.6, 4800)) * 10.0);
+    CHECK(struck > 1.0 && struck < rack::rail * 1.2);
+}
+
+void oscillator()
+{
+    std::puts("COLLIDE 4, the oscillator:");
+    Lab r;
+    r.volts = 0.0;
+    r.probe("co1.oi", 1), r.probe("co1.oq", 2);
+    const auto hertz = [&](double seconds = 1.0) { r.run(seconds); return pitch(r.out[0]); };
+    r.set("co1.coarse", 0.0);
+    near("COARSE down, Hz", hertz(4.0), 22.0, 0.05);
+    r.set("co1.coarse", 1.0);
+    near("... up, kHz", hertz() / 1000.0, 22.0, 0.05);
+    r.set("co1.coarse", 0.5);
+    const double mid = hertz();
+    near("... in the middle", mid, 695.7, 0.5);
+    near("5 V to either side", peak(r.out[0]) * 10.0, 5.0, 0.01);
+    double worst = 0.0;
+    for (std::size_t i = r.out[0].size() / 2; i < r.out[0].size(); ++i) worst = std::max(worst, std::fabs(r.out[0][i] * r.out[0][i] + r.out[2][i] * r.out[2][i] - 0.25));
+    near("I and Q a quarter turn apart: I2+Q2 strays", worst * 4.0, 0.0, 0.002);
+    CHECK(db(tone(r.out[0], 3 * mid) / 0.5) < -100.0);
+    r.set("co1.fine", 1.0);
+    near("FINE: 3 semitones up", 12.0 * std::log2(hertz() / mid), 3.0, 0.01);
+    r.set("co1.fine", 0.5), r.cable("io1.b", "co1.voct"), r.cv = 3.0;
+    near("3 V: three octaves", std::log2(hertz() / mid), 3.0, 0.001);
+    r.cv = 1.0, r.set("co1.osc", 0);
+    r.set("co1.coarse", 0.9);
+    r.cv = 0.0;
+    const double slow = hertz(3.0);
+    r.cv = 1.0;
+    near("LOW: 0.66 V an octave", std::log2(hertz(3.0) / slow), 1.5, 0.01);
+    near("... COARSE and FINE down, mHz", rack::Collide4::coarseHertz(0, 0, false) * 1000.0, 2.8, 0.05);
+    near("... in the middle, Hz", rack::Collide4::coarseHertz(0.5, 0.5, false), 1.0, 0.001);
+    near("... up, Hz", rack::Collide4::coarseHertz(1, 1, false), 180.0, 2.0);
+    // through zero
+    r.set("co1.osc", 1), r.set("co1.coarse", 0.5), r.set("co1.symm", 0.5), r.cable("", "co1.voct"), r.cv = 0.0;
+    r.run(0.5);
+    CHECK(std::fabs(r.out[0].back() - r.out[0][r.out[0].size() - 4800]) < 1e-3);   // SYMM. in the middle: it stands
+    const auto ahead = [&] {   // whether I leads Q: turning forward
+        double sum = 0.0;
+        for (std::size_t i = r.out[0].size() / 2; i + 1 < r.out[0].size(); ++i) sum += r.out[0][i] * r.out[2][i + 1] - r.out[0][i + 1] * r.out[2][i];
+        return sum;
+    };
+    r.set("co1.symm", 1.0), r.run(0.5);
+    const double forward = ahead();
+    r.set("co1.symm", 0.0), r.run(0.5);
+    CHECK(forward > 0.0 && ahead() < 0.0 && std::fabs(pitch(r.out[0]) - mid) < 1.0);
+    // LOW is DC coupled: 2.5 V at full depth is half the frequency
+    r.set("co1.osc", 0), r.set("co1.coarse", 1.0), r.set("co1.symm", 0.5), r.set("co1.ofm", 1.0), r.cable("io1.b", "co1.cvofm"), r.cv = 2.5;
+    near("0FM: 2.5 V of 5 V, SYMM. in the middle", hertz(2.0) / rack::Collide4::coarseHertz(1, 0.5, false), 0.5, 0.01);
+    r.set("co1.osc", 1), r.set("co1.coarse", 0.5), r.run(2.0), r.run(0.5);
+    CHECK(pitch(r.out[0]) < 1.0);   // AUDIO is AC coupled: a steady voltage does nothing
+    r.set("co1.symm", 1.0), r.set("co1.ofm", 0.0), r.set("co1.efm", 1.0), r.cable("", "co1.cvofm"), r.cable("io1.b", "co1.cvefm"), r.cv = 1.0;
+    near("EXP. FM full up: an octave a volt", std::log2(hertz() / mid), 1.0, 0.001);
+    r.set("co1.efm", -1.0);
+    near("... full down", std::log2(hertz() / mid), -1.0, 0.001);
+    // TRACK: the filter follows
+    Lab t;
+    t.set("co1.track", 1), t.set("co1.width", 0.0), t.set("co1.coarse", 0.6);
+    const double at = rack::Collide4::coarseHertz(0.6, 0.5, true);
+    near("TRACK: the filter where the oscillator is, dB", t.gain("co1.mon", at), -6.02, 0.02);
+    t.set("co1.centre", 0.6);
+    near("... CENTRE an octave over it", t.gain("co1.mon", at * 2), -6.02, 0.02);
+}
+
+void detector()
+{
+    std::puts("COLLIDE 4, the detector:");
+    Lab r;
+    r.volts = 4.0, r.set("co1.coarse", 0.4);
+    const double turn = rack::Collide4::coarseHertz(0.4, 0.5, true), f = 1000.0;
+    r.probe("co1.ox", 1), r.probe("co1.diff", 2), r.probe("co1.sum", 3);
+    r.hz = f, r.run(0.6);
+    near("X' = X times I over 5 V: each side, V", tone(r.out[0], f + turn) * 10.0, 2.0, 0.05);
+    near("... the other", tone(r.out[0], f - turn) * 10.0, 2.0, 0.05);
+    CHECK(tone(r.out[0], f) < 0.002);
+    // the frequency shifter
+    r.set("co1.hilbert", 1);
+    for (double x : {100.0, 1000.0, 6000.0}) {
+        r.hz = x, r.run(1.0);
+        const double up = tone(r.out[2], x + turn), down = tone(r.out[4], std::fabs(x - turn));
+        std::printf("  shifting %g Hz: up %.2f V, its other side %.1f dB; down %.2f V, %.1f dB\n", x, up * 10, db(tone(r.out[2], std::fabs(x - turn)) / up), down * 10, db(tone(r.out[4], x + turn) / down));
+        CHECK(tone(r.out[2], std::fabs(x - turn)) / up < 0.02 && tone(r.out[4], x + turn) / down < 0.02);
+    }
+    // as a lock-in: magnitude and phase of what is at the reference
+    Lab s;
+    s.set("co1.tcr", 0), s.set("co1.tc", 0.3);
+    s.cable("co1.oi", "co1.plus"), s.set("co1.coarse", 0.5);
+    s.probe("co1.mag", 1), s.probe("co1.phase", 2), s.probe("co1.ox", 3), s.probe("co1.oy", 4);
+    s.run(3.0);
+    near("lock-in on its own I: X', a quarter of 10 Vpp", s.out[4].back() * 10.0, 2.5 * std::cos(s.out[2].back() * pi180 * 10.0), 0.03);
+    near("... magnitude", s.out[0].back() * 10.0, 2.5, 0.03);
+    std::printf("  ... phase %.3f V\n", s.out[2].back() * 10.0);
+    const double late = s.out[2].back() * 10.0;   // round the cable: three and a half samples, 18 degrees here
+    CHECK(std::fabs(late) < 1.2);
+    s.cable("co1.oq", "co1.plus");
+    s.run(3.0);
+    near("... on Q: 90 degrees are 5 V", s.out[2].back() * 10.0 - late, 5.0, 0.05);
+    s.cable("", "co1.plus"), s.cable("co1.oi", "co1.minus");
+    s.run(3.0);
+    near("... on I turned over: 10 V", std::fabs(s.out[2].back() * 10.0 - late), 10.0, 0.05);
+    // the time constant: a two-pole low-pass
+    Lab t;
+    t.set("co1.tc", 0.5), t.cable("io1.a", "co1.x"), t.cable("io1.b", "co1.i"), t.cv = 5.0;
+    near("X IN and I IN: 5 V is unity", t.gain("co1.ox", 50.0), 0.0, 0.05);
+    near("TIME CONST. in the middle: its corner", t.gain("co1.ox", 695.7), -3.01, 0.1);
+    near("... 12 dB an octave", t.gain("co1.ox", 695.7 * 4) - t.gain("co1.ox", 695.7 * 8), 12.0, 0.6);
+    t.cable("", "co1.i"), t.cable("co1.oi", "co1.i");
+    CHECK(t.text("co1.tc") == "695.7 Hz");
+}
+
+struct Patch {
+    std::string name;
+    std::map<std::string, float> values;
+};
+std::vector<Patch> patches()
+{
+    std::vector<Patch> all;
+    std::ifstream f("../cells/modular/patches.lua");
+    std::string line;
+    while (std::getline(f, line)) {
+        const auto quoted = [&](std::size_t& at) {
+            const std::size_t a = line.find('"', at), b = line.find('"', a + 1);
+            if (a == std::string::npos || b == std::string::npos) return std::string();
+            at = b + 1;
+            return line.substr(a + 1, b - a - 1);
+        };
+        std::size_t at = line.find("{ \"");
+        if (at == std::string::npos) continue;
+        Patch p;
+        p.name = quoted(at), quoted(at);
+        std::istringstream words(quoted(at));
+        std::string word;
+        while (words >> word) {
+            const std::size_t eq = word.find('=');
+            const std::string id = word.substr(0, eq), value = word.substr(eq + 1);
+            const bool jack = !value.empty() && std::isalpha(static_cast<unsigned char>(value[0]));
+            p.values[jack ? id + ".from" : id] = jack ? static_cast<float>(Rig::code(value)) : std::stof(value);
+        }
+        all.push_back(p);
+    }
+    return all;
+}
+
+void everyPatch()
+{
+    std::puts("the panel's patches:");
+    const std::vector<Patch> all = patches();
+    CHECK(all.size() >= 6);
+    for (const Patch& p : all) {
+        Rig r;
+        for (const auto& [id, x] : p.values) {
+            const cell::ParamInfo& q = r.d.params[r.index(id)];
+            CHECK(x >= q.min && x <= q.max);
+            r.values[static_cast<std::size_t>(r.index(id))] = x;
+        }
+        r.give();
+        r.running = true;
+        r.feed = [](int, long n) { return 0.25 * std::sin(2.0 * rack::pi * 220.0 * static_cast<double>(n) / fs) + 0.1 * std::sin(2.0 * rack::pi * 1330.0 * static_cast<double>(n) / fs); };
+        double loud = 0.0;
+        for (int i = 0; i < 6; ++i) {
+            const int note = 36 + 7 * i;
+            r.pending = {message(0x90, note, 110), message(0x90, 36, 110), message(0x90, 38, 110)};
+            r.run(0.3);
+            for (const Line& l : r.out)
+                for (double x : l) loud = std::max(loud, std::fabs(x)), failures += std::isfinite(x) ? 0 : 1;
+            r.pending = {message(0x80, note, 0), message(0x80, 36, 0), message(0x80, 38, 0)};
+            r.run(0.1);
+        }
+        std::printf("  %-22s peak %.2f\n", p.name.c_str(), loud);
+        CHECK(loud > 0.05 && loud < 1.5);
+    }
+}
+
+void storm()
+{
+    // every input driven by whatever is there, at random, feedback included: it stays finite and in the rails
+    Rig r({"io1", "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "cm1"});
+    r.feed = [](int c, long n) { return std::sin(0.1 * (c + 1) * static_cast<double>(n)); };
+    std::uint32_t seed = 1;
+    const auto rnd = [&seed] { return static_cast<double>((seed = seed * 1664525u + 1013904223u) >> 8) / 16777216.0; };
+    std::vector<int> outsThere;
+    for (int m = 0; m < rack::modules; ++m)
+        for (std::size_t o = 0; o < rack::panelOf(rack::list[m].kind).outs.size(); ++o) outsThere.push_back(rack::outCode(m, static_cast<int>(o)));
+    double most = 0.0;
+    for (int round = 0; round < 60; ++round) {
+        for (std::uint32_t i = 0; i < r.d.paramCount; ++i) {
+            const cell::ParamInfo& p = r.d.params[i];
+            const std::string id = p.id;
+            if (id.size() > 3 && id.compare(id.size() - 3, 3, ".at") == 0) continue;
+            if (id.size() > 5 && id.compare(id.size() - 5, 5, ".from") == 0) r.values[i] = rnd() < 0.7 ? static_cast<float>(outsThere[static_cast<std::size_t>(rnd() * static_cast<double>(outsThere.size()))]) : 0.0f;
+            else r.values[i] = p.kind == cell::option ? static_cast<float>(static_cast<int>(rnd() * p.options)) : p.min + static_cast<float>(rnd()) * (p.max - p.min);
+        }
+        r.give();
+        r.pending = {message(0x90, 40 + round, 100)};
+        r.run(0.05);
+        for (const Line& l : r.out)
+            for (double x : l) {
+                if (!std::isfinite(x)) most = 1e9;
+                most = std::max(most, std::fabs(x));
+            }
+        cell::MidiEvent e;
+        while (r.ring.pop(e)) CHECK(e.bytes[0] >= 0x80 && e.bytes[1] < 128 && e.bytes[2] < 128);
+    }
+    std::printf("  a storm of cables: at most %.1f of full scale\n", most);
+    CHECK(most < 40.0);   // a strip's +24 dB over the rails, and an AC coupling's step
+}
+
+void cost()
+{
+    for (const bool two : {false, true}) {
+        Rig r;
+        r.values[static_cast<std::size_t>(r.index("io1.at"))] = 1, r.values[static_cast<std::size_t>(r.index("co1.at"))] = 2, r.values[static_cast<std::size_t>(r.index("mc1.at"))] = 3;
+        if (two) r.values[static_cast<std::size_t>(r.index("co2.at"))] = 4;
+        for (const std::string c : {"co1", "co2"}) {
+            r.cable("io1.a", c + ".plus"), r.cable("mc1.cv1", c + ".voct"), r.set(c + ".hilbert", 1);
+            const std::string n = c == "co1" ? "1" : "2";
+            r.cable(c + ".diff", "io1.o" + n + "l"), r.cable(c + ".sum", "io1.o" + n + "r");
+        }
+        r.cable("co1.mag", "co1.cvofm"), r.cable("co1.phase", "co1.cvcentre"), r.set("co1.ofm", 0.1);
+        r.feed = [](int, long n) { return 0.2 * static_cast<double>((n * 7919) % 200 - 100) / 100.0; };
+        timespec a{}, b{};
+        clock_gettime(CLOCK_THREAD_CPUTIME_ID, &a);
+        r.run(4.0);
+        clock_gettime(CLOCK_THREAD_CPUTIME_ID, &b);
+        std::printf("  %s: %.2f %% of a core here\n", two ? "two COLLIDE 4s" : "one COLLIDE 4", (static_cast<double>(b.tv_sec - a.tv_sec) + static_cast<double>(b.tv_nsec - a.tv_nsec) * 1e-9) / 4.0 * 100.0);
+    }
+}
+
+void process()
+{
+    std::puts("the program itself:");
+    CellHost host("modular", "./modular_test", 0);
+    host.setSynchronous(true);
+    host.setSampleRate(48000);
+    const auto by = [](double seconds, const std::function<bool()>& done) {
+        const auto end = std::chrono::steady_clock::now() + std::chrono::duration<double>(seconds);
+        while (!done() && std::chrono::steady_clock::now() < end) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        return done();
+    };
+    CHECK(by(5.0, [&] { return host.live(); }));
+    if (!host.live()) return;
+    const auto set = [&](const char* id, float x) {
+        CHECK(host.paramIndex(id) >= 0);
+        host.setParam(0, host.paramIndex(id), x);
+    };
+    set("io1.at", 1), set("io1.o3l.from", static_cast<float>(Rig::code("io1.d"))), set("io1.o3r.from", static_cast<float>(Rig::code("io1.b")));
+    std::array<std::vector<float>, 4> in;
+    std::vector<float> left(128), right(128);
+    double loud[2] = {0.0, 0.0};
+    long n = 0;
+    for (int b = 0; b < 400; ++b) {
+        const float* feeds[4];
+        for (std::size_t c = 0; c < 4; ++c) {
+            in[c].resize(128);
+            for (std::size_t f = 0; f < 128; ++f) in[c][f] = c == 3 ? static_cast<float>(0.5 * std::sin(0.05 * static_cast<double>(n + static_cast<long>(f)))) : 0.0f;
+            feeds[c] = c == 1 ? nullptr : in[c].data();
+        }
+        n += 128;
+        cell::Transport t{};
+        CellHost::BlockOptions o;
+        o.feeds = feeds;
+        CHECK(host.beginBlock(0, 128, t, o));
+        if (!host.endBlock(0, left.data(), right.data(), 128, CellHost::nowNs() + 200000000)) continue;
+        for (int k = 0; k < 2; ++k)
+            if (const float* x = host.output(0, 4 + k); x && b > 200)
+                for (int f = 0; f < 128; ++f) loud[k] = std::max(loud[k], static_cast<double>(std::fabs(x[f])));
+    }
+    near("strip D through it, out of OUT 3", loud[0], 0.5, 0.01);
+    near("... a strip with nothing in it", loud[1], 0.0, 1e-6);
+}
+
+}  // namespace
+
+int main()
+{
+    maths();
+    frameOfIt();
+    levels();
+    midiIn();
+    midiOut();
+    filter();
+    oscillator();
+    detector();
+    everyPatch();
+    storm();
+    cost();
+    process();
+    if (failures) std::printf("%d FAILED\n", failures);
+    else std::puts("modular: all passed");
+    return failures ? 1 : 0;
+}

@@ -336,6 +336,18 @@ struct CellUiLua {
         self(L).hold(want, velocity);
         return 0;
     }
+    static int coreChoices(lua_State* L)   // {{value, name}, ...}
+    {
+        const std::vector<std::pair<int, std::string>> all = self(L).host.choices(luaL_checkstring(L, 1));
+        lua_createtable(L, static_cast<int>(all.size()), 0);
+        for (std::size_t i = 0; i < all.size(); ++i) {
+            lua_createtable(L, 2, 0);
+            lua_pushinteger(L, all[i].first), lua_rawseti(L, -2, 1);
+            lua_pushstring(L, all[i].second.c_str()), lua_rawseti(L, -2, 2);
+            lua_rawseti(L, -2, static_cast<lua_Integer>(i) + 1);
+        }
+        return 1;
+    }
     static int coreSlot(lua_State* L)
     {
         lua_pushstring(L, self(L).host.slot().c_str());
@@ -633,7 +645,7 @@ void CellUi::loadLua(const std::string& code, const std::string& name)
     table("ui", {{"show", CellUiLua::uiShow}, {"dim", CellUiLua::uiDim}, {"label", CellUiLua::uiLabel}, {"get", CellUiLua::uiGet},
                  {"set", CellUiLua::uiSet}, {"page", CellUiLua::uiPage}});
     table("core", {{"get", CellUiLua::coreGet}, {"set", CellUiLua::coreSet}, {"tempo", CellUiLua::coreTempo}, {"beat", CellUiLua::coreBeat}, {"running", CellUiLua::coreRunning},
-                   {"slot", CellUiLua::coreSlot}, {"play", CellUiLua::corePlay}, {"keys", CellUiLua::coreKeys}, {"log", CellUiLua::coreLog}});
+                   {"choices", CellUiLua::coreChoices}, {"slot", CellUiLua::coreSlot}, {"play", CellUiLua::corePlay}, {"keys", CellUiLua::coreKeys}, {"log", CellUiLua::coreLog}});
     table("mine", {{"version", CellUiLua::mineVersion}, {"list", CellUiLua::mineList}, {"save", CellUiLua::mineSave}, {"remove", CellUiLua::mineRemove}});
     table("draw", {{"keep", CellUiLua::drawKeep}, {"rect", CellUiLua::drawRect}, {"line", CellUiLua::drawLine}, {"path", CellUiLua::drawPath}, {"circle", CellUiLua::drawCircle},
                    {"text", CellUiLua::drawText}, {"pixels", CellUiLua::drawPixels}, {"widget", CellUiLua::drawWidget}, {"knob", CellUiLua::drawKnob}, {"meter", CellUiLua::drawMeter},

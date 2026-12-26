@@ -61,6 +61,8 @@ public:
         virtual float meter(int index) = 0;                       ///< The latest reading of meter @p index.
         virtual bool coreValue(const std::string& id, float& value) = 0;   ///< Any parameter of the core.
         virtual bool setCoreValue(const std::string& id, float value) = 0; ///< One of the slot's own (Host says).
+        /// What the core's value @p id can be now, each with its name: the strips there are, the MIDI destinations.
+        virtual std::vector<std::pair<int, std::string>> choices(const std::string& /*id*/) { return {}; }
         virtual double tempo() = 0;                               ///< BPM.
         virtual double beat() = 0;                                ///< The transport's beat (quarter notes).
         virtual bool running() = 0;                               ///< Whether it plays.
