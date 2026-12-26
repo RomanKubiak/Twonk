@@ -58,6 +58,7 @@ struct Rig {
     bool running = false;
     std::uint64_t frame = 1000;
     cell::MidiRing ring{};
+    std::array<cell::Trace, cell::maxTraces> traces{};
     std::array<Line, 8> out;                       ///< the strips' of the last run, full scale 1
     std::function<double(int, long)> feed;         ///< strip c's sample n
     long fed = 0;
@@ -114,7 +115,7 @@ struct Rig {
                 io.in[c] = in[c].data();
             }
             for (std::size_t c = 0; c < 8; ++c) io.out[c] = to[c].data();
-            io.frames = n, io.midi = pending.data(), io.midiCount = static_cast<unsigned>(pending.size()), io.midiOut = &ring;
+            io.frames = n, io.midi = pending.data(), io.midiCount = static_cast<unsigned>(pending.size()), io.midiOut = &ring, io.traces = traces.data();
             io.transport.beat = beat, io.transport.beatsPerFrame = 120.0 / 60.0 / fs, io.transport.tempo = 120, io.transport.frame = frame;
             io.transport.beatsPerBar = io.transport.beatUnit = 4, io.transport.flags = running ? cell::transportRunning : 0;
             cell->process(io);
@@ -835,13 +836,121 @@ void vcaAndMixer()
     CHECK(r.text("mx1.master") == "+12.0 dB" && r.text("mx1.l1") == "+0.0 dB");
 }
 
+void filtersAre()
+{
+    std::puts("FILTERS:");
+    Rig r({"io1", "fl1"});
+    double hz = 0.0, volts = 0.5;
+    r.feed = [&](int, long n) { return volts * 0.1 * std::sin(2 * rack::pi * hz * static_cast<double>(n) / fs); };
+    r.cable("io1.a", "fl1.in"), r.set("fl1.cutoff", std::log2(1000.0 / 16) / 10);
+    const auto gain = [&](const char* out, double at) {
+        hz = at, r.probe(out), r.run(0.6);
+        return 20 * std::log10(tone(r.out[0], at) / (volts * 0.1) + 1e-9);
+    };
+    // what the equations say at the cutoff, s = j, with half of the resonance
+    using C = std::complex<double>;
+    const C s(0, 1), l = 1.0 / (1.0 + s);
+    const auto dB = [](C h) { return 20 * std::log10(std::abs(h)); };
+    const auto diode = [](C z, double k) {
+        const C y3 = 2.0 * (1.0 + z), y2 = 2.0 * (1.0 + z) * y3 - 1.0, y1 = 2.0 * (1.0 + z) * y2 - y3;
+        return 1.0 / ((1.0 + z) * y1 - y2 + k);
+    };
+    const double norm = std::pow(std::log10(1000.0 / 20) / 3, 10);
+    const C half = l * l * (2.0 * l - 1.0);
+    struct Is {
+        const char* name;
+        double low, high, open, sung;   // 60 Hz and 8 kHz without resonance; the cutoff without and with half of it
+    };
+    const Is all[] = {
+        {"MOOG LADDER", 0, -72, dB(l * l * l * l), dB(l * l * l * l / (1.0 + 1.99 * l * l * l * l))},
+        {"MOOG HALF LADDER", 0, -36, dB(half), dB(half / (1.0 + 0.995 * half))},
+        {"DIODE LADDER", 1.4, -90, dB(1.5 * diode(s, 0)), dB(1.5 * diode(s, (17 - 9.7 * norm) * 0.4975))},
+        {"KORG 35 LOW-PASS", 0, -36, dB(1.0 / (s * s + 2.0 * s + 1.0)), dB(1.0 / (s * s + 1.01 * s + 1.0))},
+        {"KORG 35 HIGH-PASS", -24.4, 0, dB((s * s + s) / (s * s + 2.0 * s + 1.0)), dB((s * s + s) / (s * s + 1.01 * s + 1.0))},
+        {"OBERHEIM", 0, -36, dB(1.0 / (2.0 * s)), dB(0.5 * std::sqrt(20.0) / s)},
+    };
+    for (int m = 0; m < 6; ++m) {
+        const Is& is = all[m];
+        r.set("fl1.model", m), r.set("fl1.res", 0);
+        CHECK(r.text("fl1.model") == is.name);
+        volts = m == 2 ? 0.1 : 0.5;   // (the diode ladder clips early)
+        std::printf("  %s\n", is.name);
+        near("60 Hz, dB", gain("fl1.out", 60), is.low, 1.6);
+        near("8 kHz", gain("fl1.out", 8000), is.high, 6);
+        near("1 kHz, where it stands", gain("fl1.out", 1000), is.open, 0.3);
+        r.set("fl1.res", 0.5);
+        near("... half of RESONANCE", gain("fl1.out", 1000), is.sung, 0.4);
+        // all of it, driven hard and swept: it rings, and stays in the rails
+        r.set("fl1.res", 1), r.set("fl1.drive", 1), r.set("fl1.fm1", 1), r.cable("io1.b", "fl1.fm1in"), volts = 5, hz = 97;
+        r.run(2.0);
+        double most = 0.0;
+        for (double x : r.out[0]) most = std::max(most, std::fabs(x) * 10), failures += std::isfinite(x) ? 0 : 1;
+        near("driven and swept: the most, V", most, m == 2 ? 1.5 : 8, m == 2 ? 1 : 4.7);   // (with resonance the diode ladder's passband goes: 1 / (1 + k))
+        r.set("fl1.drive", 0), r.set("fl1.fm1", 0), r.cable("", "fl1.fm1in");
+    }
+    volts = 0.5, r.set("fl1.res", 0.5);
+    r.run(0.3);
+    near("the Oberheim's BP at the cutoff, dB", gain("fl1.bp", 1000), dB(0.5 * std::sqrt(20.0)), 0.4);
+    near("... NOTCH", gain("fl1.notch", 1000), -60, 28);
+    near("... HP at 60 Hz", gain("fl1.hp", 60), -49, 1);
+    r.set("fl1.cutoff", std::log2(200.0 / 16) / 10), r.set("fl1.res", 1), volts = 0.5;
+    near("... all of RESONANCE at 200 Hz, dB", gain("fl1.out", 200), 20, 6);
+}
+
+void scopeIs()
+{
+    std::puts("SCOPE:");
+    Rig r({"io1", "sc1", "vo1"});
+    r.set("vo1.range", 5);   // 261.6 Hz
+    r.cable("vo1.sine", "sc1.in1"), r.cable("io1.a", "sc1.in2");
+    r.feed = [](int, long n) { return n % 4800 == 0 ? 0.5 : 0.1; };
+    const auto look = [&](int c) {
+        std::vector<float> p(cell::tracePoints);
+        const int n = r.traces[static_cast<std::size_t>(c)].read(p.data(), cell::tracePoints);
+        CHECK(n == cell::tracePoints);
+        return p;
+    };
+    const auto range = [](const std::vector<float>& p) { return std::pair<double, double>(*std::min_element(p.begin(), p.end()), *std::max_element(p.begin(), p.end())); };
+    r.set("sc1.time", 1), r.run(1.0);   // 0.2 ms: 96 samples a screen
+    std::vector<float> a = look(0);
+    near("2 ms of a sine, between the samples: its start, V", a[0], 0, 0.02);
+    double worst = 0.0;
+    for (int c = 0; c < 256; ++c) worst = std::max(worst, std::fabs(static_cast<double>(a[static_cast<std::size_t>(2 * c)]) - 5 * std::sin(2 * rack::pi * 261.6256 * c / 256 * 0.002)));
+    near("... furthest from where it should be", worst, 0, 0.03);
+    r.run(0.4137);
+    const std::vector<float> b = look(0);
+    worst = 0.0;
+    for (std::size_t i = 0; i < a.size(); ++i) worst = std::max(worst, static_cast<double>(std::fabs(a[i] - b[i])));
+    near("... it stands still", worst, 0, 0.03);
+    r.set("sc1.time", 8), r.run(2.0);   // 50 ms: a band
+    const auto [low, high] = range(look(0));
+    near("half a second: down to", low, -5, 0.02), near("... up to", high, 5, 0.02);
+    near("a spike of one sample is not lost", range(look(1)).second, 5, 0.01);
+    r.set("sc1.source", 0), r.set("sc1.slope", 1), r.set("sc1.level", 2.5), r.set("sc1.time", 1), r.run(1.0);
+    a = look(0);
+    near("falling through 2.5 V", a[0], 2.5, 0.03);
+    CHECK(a[4] < a[0]);
+    cell::Descriptor d{};
+    rack::describe(d);
+    std::vector<float> meters(d.meterCount);
+    r.cell->readMeters(meters.data(), static_cast<int>(meters.size()));
+    near("its frequency, Hz", static_cast<double>(meters[static_cast<std::size_t>(rack::layout().hertz)]), 261.6256, 0.05);
+    r.set("sc1.hold", 1), r.set("vo1.range", 2), r.run(0.5);
+    CHECK(look(0) == a);
+    r.set("sc1.hold", 0), r.set("sc1.level", 9), r.run(1.5);   // nothing gets there: it sweeps all the same
+    CHECK(look(0) != a);
+    CHECK(r.text("sc1.time") == "0.2 ms" && r.text("sc1.volts1") == "2 V" && r.text("sc1.source") == "CH 1" && r.text("sc1.view") == "TIME");
+    std::printf("  %u values of %d, %u meters of %d\n", d.paramCount, cell::maxParams, d.meterCount, cell::maxMeters);
+    CHECK(d.paramCount < static_cast<unsigned>(cell::maxParams) && d.meterCount < static_cast<unsigned>(cell::maxMeters));
+}
+
 /// @brief A file of the user's in place of a built-in one, while it runs. With no faust here it says so.
 void ownFile()
 {
     std::puts("a file of one's own:");
     char dir[] = "/tmp/twonk-test-faust-XXXXXX";
     CHECK(mkdtemp(dir) != nullptr);
-    setenv("TWONK_FAUST", dir, 1);
+    setenv("TWONK_FAUST", dir, 1), setenv("TWONK_FAUST_KIT", std::filesystem::absolute("../cells/modular/faust").c_str(), 1);
     const std::string file = std::string(dir) + "/vca.dsp";
     {
         Rig r({"io1", "va1", "va2"});
@@ -877,6 +986,14 @@ void ownFile()
             wait([](const std::string& t) { return t == "FAUST: YOURS"; });
             near("one that makes no number", r.volt("va2.out"), 0, 1e-6);
             std::filesystem::remove(file);
+            // one of FILTERS' models, a file that brings in others from those that come with the rack
+            std::ofstream(std::string(dir) + "/moogladder.dsp") << "import(\"filters.lib\");\nf = library(\"faustfilters/moogladder.dsp\");\nprocess(a, b, c, d, e) = f.moogLadder(hertz(b, c, d), 1, a)*0 + 3 <: _, _, _, _;\n";
+            const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(40);
+            while (r.text("faust.moog24") != "FAUST: YOURS" && std::chrono::steady_clock::now() < end) std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            r.values[static_cast<std::size_t>(r.index("fl1.at"))] = 9, r.give();
+            near("a model of FILTERS, of one's own", r.volt("fl1.out"), 3, 0.001);
+            r.set("fl1.model", 1);
+            near("... the next model is built in", r.volt("fl1.out"), 0, 0.01);
             wait([](const std::string& t) { return t == "FAUST"; });
             near("the file gone: built in again", r.volt("va2.out"), 4, 0.01);
         }
@@ -918,7 +1035,7 @@ void everyPatch()
 void storm()
 {
     // every input driven by whatever is there, at random, feedback included: it stays finite and in the rails
-    Rig r({"io1", "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "cm1", "bx1", "bx2", "vf1", "vo1", "lf1", "va1", "ad1", "mx1", "vo2", "vo3", "vf2", "ad2", "ad3", "lf2", "va2", "va3", "mx2"});
+    Rig r({"io1", "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "cm1", "bx1", "bx2", "vf1", "vo1", "lf1", "va1", "ad1", "mx1", "vo2", "vo3", "vf2", "ad2", "ad3", "lf2", "va2", "va3", "mx2", "fl1", "fl2", "sc1", "sc2"});
     r.feed = [](int c, long n) { return std::sin(0.1 * (c + 1) * static_cast<double>(n)); };
     std::uint32_t seed = 1;
     const auto rnd = [&seed] { return static_cast<double>((seed = seed * 1664525u + 1013904223u) >> 8) / 16777216.0; };
@@ -1004,6 +1121,7 @@ void process()
         host.setParam(0, host.paramIndex(id), x);
     };
     set("io1.at", 1), set("io1.o3l.from", static_cast<float>(Rig::code("io1.d"))), set("io1.o3r.from", static_cast<float>(Rig::code("io1.b")));
+    set("sc1.at", 2), set("sc1.in1.from", static_cast<float>(Rig::code("io1.d")));
     std::array<std::vector<float>, 4> in;
     std::vector<float> left(128), right(128);
     double loud[2] = {0.0, 0.0};
@@ -1027,6 +1145,11 @@ void process()
     }
     near("strip D through it, out of OUT 3", loud[0], 0.5, 0.01);
     near("... a strip with nothing in it", loud[1], 0.0, 1e-6);
+    // SCOPE: the sweeps come through the shared memory
+    std::vector<float> seen(cell::tracePoints);
+    CHECK(host.trace(0, 0, seen.data(), cell::tracePoints) == cell::tracePoints);
+    CHECK(host.trace(0, cell::maxTraces, seen.data(), cell::tracePoints) == 0 && host.trace(1, 0, seen.data(), cell::tracePoints) == 0);
+    near("... seen on the SCOPE, V", static_cast<double>(*std::max_element(seen.begin(), seen.end())), 5.0, 0.05);
 }
 
 }  // namespace
@@ -1047,11 +1170,14 @@ int main()
     adsrIs();
     lfoIs();
     vcaAndMixer();
+    filtersAre();
+    scopeIs();
     ownFile();
     everyPatch();
     storm();
     cost();
     costOf("MONO SYNTH");
+    costOf("SCREAMING 35");
     process();
     if (failures) std::printf("%d FAILED\n", failures);
     else std::puts("modular: all passed");

@@ -28,6 +28,7 @@ struct Io {
     const DeviceList* devices; ///< The core's list (Descriptor::wantsDevices): read with copyDevices
     const std::atomic<float>* controls;   ///< An instrument's controls (cell::Panel), as of this block
     std::atomic<float>* states;           ///< ... and what it shows: written here
+    Trace* traces = nullptr;              ///< maxTraces waveforms for the panel (trace.get): written here
     void* extra;                          ///< the memory after cell::Shared (Shared::extraBytes of it), null without any
 };
 

@@ -22,15 +22,17 @@ public:
             case mult: made[m] = std::make_unique<Mult>(); break;
             case bxr: made[m] = std::make_unique<Bxr>(); break;
             case audioIo: made[m] = std::make_unique<AudioIo>(); break;
+            case scope: made[m] = std::make_unique<Scope>(); break;
             case cvMidi: made[m] = std::make_unique<CvMidi>(); break;
             default: {
-                auto f = std::make_unique<FaustModule>(faustOf(list[m].kind));
+                auto f = std::make_unique<FaustModule>(list[m].kind);
                 blocks.push_back(f.get()), made[m] = std::move(f);
                 break;
             }
             }
         }
         bx1 = static_cast<int>(std::find_if(std::begin(list), std::end(list), [](const Place& p) { return p.kind == bxr; }) - std::begin(list));
+        sc1 = static_cast<int>(std::find_if(std::begin(list), std::end(list), [](const Place& p) { return p.kind == scope; }) - std::begin(list));
         io1 = static_cast<int>(std::find_if(std::begin(list), std::end(list), [](const Place& p) { return p.kind == audioIo; }) - std::begin(list));
     }
     void prepare(float sampleRate) override
@@ -68,6 +70,8 @@ public:
         }
         for (; e < io.midiCount; ++e) hear(io.midi[e]);
         for (int k = 0; k < runs; ++k) order[static_cast<std::size_t>(k)]->end(io);
+        if (io.traces)
+            for (std::size_t s = 0; s < 2; ++s) scopeOf(s).show(io.traces + 2 * s);
     }
     void readMeters(float* to, int count) override
     {
@@ -86,6 +90,7 @@ public:
             Bxr& x = static_cast<Bxr&>(*made[static_cast<std::size_t>(bx1) + b]);
             for (std::size_t g = 0; g < 2; ++g) to[static_cast<std::size_t>(l.flashes) + 2 * b + g] = static_cast<float>(x.flash[g] / Bxr::full), x.flash[g] = 0.0;
         }
+        for (std::size_t s = 0; s < 4; ++s) to[static_cast<std::size_t>(l.hertz) + s] = static_cast<float>(scopeOf(s / 2).hertz(s % 2));
         AudioIo& a = static_cast<AudioIo&>(*made[static_cast<std::size_t>(io1)]);
         for (std::size_t o = 0; o < 4; ++o) to[static_cast<std::size_t>(l.outLevels) + o] = static_cast<float>(a.peak[o]), a.peak[o] = 0.0;
     }
@@ -108,11 +113,12 @@ public:
             else if (!made[static_cast<std::size_t>(m)]->text(knob, at, value, to, size) && what.format) std::snprintf(to, size, what.format, static_cast<double>(value));
             return;
         }
-        if (shop && index >= l.faust && index < l.faust + faustKinds) return shop->text(index - l.faust, value > 0.5f, to, size);
+        if (shop && index >= l.faust && index < l.faust + faustCount) return shop->text(index - l.faust, value > 0.5f, to, size);
         std::snprintf(to, size, "%.0f", static_cast<double>(value));
     }
 
 private:
+    Scope& scopeOf(std::size_t n) { return static_cast<Scope&>(*made[static_cast<std::size_t>(sc1) + n]); }
     struct Wires {
         std::array<std::size_t, 16> to{};
         std::array<const double*, 16> from{};
@@ -128,9 +134,10 @@ private:
         const Layout& l = layout();
         std::array<bool, modules> here{};
         std::array<std::uint32_t, modules> wanted{};
-        for (FaustModule* f : blocks) f->useYours.store(v[static_cast<std::size_t>(l.faust + f->which)] > 0.5f, std::memory_order_relaxed);
+        for (int p = 0; p < faustCount; ++p)
+            for (FaustModule* f : blocks) f->want(p, v[static_cast<std::size_t>(l.faust + p)] > 0.5f);
         runs = 0;
-        for (const Kind first : {audioIo, midiCv, lfo, adsr, vco, mixer, vcf, vca, collide4, bxr, mult, cvMidi})   // each has its inputs from this sample, where the order allows
+        for (const Kind first : {audioIo, midiCv, lfo, adsr, vco, mixer, vcf, filters, vca, collide4, bxr, mult, cvMidi, scope})   // each has its inputs from this sample, where the order allows
             for (int m = 0; m < modules; ++m) {
                 const std::size_t i = static_cast<std::size_t>(m);
                 if (list[m].kind != first) continue;
@@ -171,7 +178,7 @@ private:
     std::array<int, modules> which{};
     std::array<Wires, modules> wires{};
     std::array<bool, modules> was{};
-    int runs = 0, io1 = 0, bx1 = 0;
+    int runs = 0, io1 = 0, bx1 = 0, sc1 = 0;
 };
 
 }  // namespace rack

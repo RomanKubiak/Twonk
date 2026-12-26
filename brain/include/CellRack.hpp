@@ -226,6 +226,7 @@ private:
         std::string text(int index) override;
         float stands(int index) override;
         float meter(int index) override;
+        int trace(int index, float* out, int capacity) override;
         bool coreValue(const std::string& id, float& value) override;
         bool setCoreValue(const std::string& id, float value) override;
         std::vector<std::pair<int, std::string>> choices(const std::string& id) override { return rack->coreChoices ? rack->coreChoices(id) : std::vector<std::pair<int, std::string>>{}; }

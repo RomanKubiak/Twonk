@@ -11,7 +11,9 @@ into it, its outputs are mixer strips, notes come in as CV and gates and go out 
 | COLLIDE 4 | [Collide4.hpp](../../../brain/cells/modular/Collide4.hpp) |
 | BXR | [Bxr.hpp](../../../brain/cells/modular/Bxr.hpp) |
 | MIDI > CV | [MidiCv.hpp](../../../brain/cells/modular/MidiCv.hpp) |
-| VCO, VCF, ADSR, LFO, VCA, MIXER: written in Faust, and the C++ made of it | [faust/](../../../brain/cells/modular/faust) |
+| VCO, VCF, ADSR, LFO, VCA, MIXER, FILTERS: written in Faust, and the C++ made of it | [faust/](../../../brain/cells/modular/faust) |
+| SCOPE | [Scope.hpp](../../../brain/cells/modular/Scope.hpp) |
+| FILTERS' models as they were published | [faustfilters/](../../../brain/cells/modular/faust/faustfilters) |
 | How a Faust program becomes a module, and a file of your own takes its place | [Faust.hpp](../../../brain/cells/modular/Faust.hpp) |
 | MULT, AUDIO I/O, CV > MIDI | [Utility.hpp](../../../brain/cells/modular/Utility.hpp) |
 | Filters, sine, clipping, doubling the rate, the 90 degree network | [Dsp.hpp](../../../brain/cells/modular/Dsp.hpp) |
@@ -41,6 +43,7 @@ into it, its outputs are mixer strips, notes come in as CV and gates and go out 
 
 There are two COLLIDE 4, two BXR, two MIDI > CV, four MULT, one AUDIO I/O and one CV > MIDI to take from; and for a
 subtractive synth three VCO, two VCF, three ADSR, two LFO, three VCA and two MIXER.
+Two FILTERS have other models of filters, and two SCOPE show what is in a cable.
 
 **AUDIO I/O**, where the levels are matched. Full scale in the mixer (0 dBFS) is 10 V, so a module's usual ±5 V is
 -6 dBFS. IN A to D each hear a mixer strip (picked here or in MIX > ROUTING; mono, one audio block late). OUT 1 to 4 are
@@ -130,6 +133,27 @@ them. Notes come from a MIDI > CV on UNISON: its CV 1 to V/OCT, its GATE 1 to th
 The oscillator's jumps and corners are smoothed (polyBLEP), those of a sync too: a saw at 3.5 kHz has what folds back 75 dB
 down, a synced one at 440 Hz some 38 dB.
 
+### FILTERS
+
+Six models by Eric Tarr and Dario Sanfilippo, from [faustfilters](https://github.com/SpotlightKid/faustfilters). MODEL picks
+one; only that one runs. The jacks and knobs are the VCF's.
+
+| MODEL | | File |
+|---|---|---|
+| MOOG LADDER | low-pass, 24 dB | `moogladder.dsp` |
+| MOOG HALF LADDER | low-pass, 12 dB, with an all-pass in its loop | `mooghalfladder.dsp` |
+| DIODE LADDER | low-pass, 24 dB, its poles lean on each other: at the cutoff it is already well down | `diodeladder.dsp` |
+| KORG 35 LOW-PASS, HIGH-PASS | those of the MS-10 and MS-20: 12 dB down above the cutoff, 6 dB down below it | `korg35lpf.dsp`, `korg35hpf.dsp` |
+| OBERHEIM | state-variable, 12 dB: OUT is the low-pass, BP, HP and NOTCH are its other outputs (silent with the others) | `oberheim.dsp` |
+
+- The equations are as published. The Moogs and Korgs are linear: what bends in them is ours, before the filter (DRIVE, up to
+  24 dB) and after it (the supply, 12 V). For the same reason none sings by itself: RESONANCE stops just before, where they
+  ring for long. The VCF does sing.
+- The diode ladder has a clipper at its input that is 40 dB up. Here a 5 V wave just reaches it, and DRIVE turns it all up.
+  With resonance it loses its lows, and gets quiet: up to 25 dB. Turn the VCA or the mixer up.
+- The Oberheim bends inside its loop, a little at every sample, and a loud signal so eats its resonance, at a low cutoff the
+  most. It is fed 12 dB lower than it could be, and DRIVE brings that back.
+
 ### A file of your own
 
 Faust's logo at a module's top right says that it is a Faust program, and one that can be changed while it plays. It is dim
@@ -139,7 +163,7 @@ Put a file with the same name in the folder
 `faust` beside `cells` (on the brain `~/twonk/faust`), and it is compiled and put in while the rack plays:
 
     mkdir -p ~/twonk/faust
-    cp ~/twonk/cells/faust/vcf.dsp ~/twonk/faust/     # vco, vcf, adsr, lfo, vca, mixer
+    cp ~/twonk/cells/faust/vcf.dsp ~/twonk/faust/     # vco, vcf, adsr, lfo, vca, mixer, or a model of FILTERS
     nano ~/twonk/faust/vcf.dsp                         # each time it is saved, the rack takes it
 
 - The foot then says COMPILING..., and FAUST: YOURS, for every module of that kind. Tap it to compare with the one built in.
@@ -147,11 +171,26 @@ Put a file with the same name in the folder
   what was there plays on. Take the file away, and the one built in is back.
 - Inputs and outputs are the module's jacks in their order, in volts; they have to be as many. A slider with the id of a knob
   gets its value (the ids are in `faustPanel`, Faust.hpp). The jacks and knobs themselves cannot be changed this way.
+- It can import what is in `~/twonk/cells/faust`, as the models of FILTERS do with `filters.lib`.
 - It wants the programs `faust` and `g++` on the brain (`apt install faust g++`). They run at the lowest priority, apart from
   the rack. Without them the modules built in play all the same.
 - Outputs stop at ±12 V, and a program that gives no number is started afresh.
 
 After a change to a `.dsp` in the repository run `brain/cells/modular/faust/generate.sh`, and commit the header it makes too.
+
+## SCOPE
+
+Two channels on a screen of ten divisions by eight, 0.1 ms to 1 s and 0.1 to 10 V a division. Under it each channel's height
+(what is on the screen) and its frequency.
+
+- **TRIGGER**: the sweep starts as CH 1, CH 2 or EXT goes through LEVEL, RISING or FALLING; the mark at the left is the level.
+  If nothing does for a while it sweeps all the same. FREE does not wait.
+- What is faster than the screen shows as a band from the least to the most: no spike is lost. Quicker than the samples it is
+  a line between them.
+- **VIEW** X-Y draws CH 2 over CH 1. **SWEEP** HOLD keeps what is there. A slow sweep is drawn as it goes.
+- An output feeds as many inputs as wanted, so patching the scope in changes nothing. It costs next to nothing.
+
+The cell keeps the sweeps (`cell::Trace`, ABI 18), the panel reads them with `trace.get`.
 
 ## Another module
 

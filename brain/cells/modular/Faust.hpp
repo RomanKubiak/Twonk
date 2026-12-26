@@ -23,7 +23,7 @@
 #include "Rack.hpp"
 
 /// @file Faust.hpp
-/// @brief The rack's modules written in Faust: the subtractive synth's VCO, VCF, ADSR, LFO, VCA and MIXER.
+/// @brief The rack's modules written in Faust: the subtractive synth's VCO, VCF, ADSR, LFO, VCA and MIXER, and FILTERS.
 ///
 /// Each is a file, faust/<name>.dsp, and the C++ Faust makes of it (faust/generate.sh), which is built in here. A file
 /// of the same name in the folder of the user's own (@ref Workshop::folder) takes its place while the rack plays: it is
@@ -69,8 +69,14 @@ struct dsp {
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-parameter"
 #include "faust/adsr.hpp"
+#include "faust/diodeladder.hpp"
+#include "faust/korg35hpf.hpp"
+#include "faust/korg35lpf.hpp"
 #include "faust/lfo.hpp"
 #include "faust/mixer.hpp"
+#include "faust/mooghalfladder.hpp"
+#include "faust/moogladder.hpp"
+#include "faust/oberheim.hpp"
 #include "faust/vca.hpp"
 #include "faust/vcf.hpp"
 #include "faust/vco.hpp"
@@ -78,19 +84,30 @@ struct dsp {
 
 namespace rack {
 
-constexpr int faustKinds = 6;
-inline constexpr Kind faustKind[faustKinds] = {vco, vcf, adsr, lfo, vca, mixer};
-inline constexpr const char* faustName[faustKinds] = {"vco", "vcf", "adsr", "lfo", "vca", "mixer"};
-constexpr int faustOf(Kind k)
+/// @brief A Faust program: the kind of module it plays in, its file's name, and its value ("faust.<id>": the user's or not).
+struct FaustProgram {
+    Kind kind;
+    const char* name;
+    const char* id;
+};
+/// FILTERS has six, one for each of its models, in MODEL's order; the other kinds have one.
+inline constexpr FaustProgram faustPrograms[] = {
+    {vco, "vco", "vo"},                 {vcf, "vcf", "vf"},                         {adsr, "adsr", "ad"},
+    {lfo, "lfo", "lf"},                 {vca, "vca", "va"},                         {mixer, "mixer", "mx"},
+    {filters, "moogladder", "moog24"},  {filters, "mooghalfladder", "moog12"},      {filters, "diodeladder", "diode"},
+    {filters, "korg35lpf", "korglp"},   {filters, "korg35hpf", "korghp"},           {filters, "oberheim", "oberheim"},
+};
+static_assert(std::size(faustPrograms) == faustCount);
+constexpr int faustFirst(Kind k)   ///< The first program of a kind.
 {
-    for (int i = 0; i < faustKinds; ++i)
-        if (faustKind[i] == k) return i;
+    for (int i = 0; i < faustCount; ++i)
+        if (faustPrograms[i].kind == k) return i;
     return -1;
 }
 
-inline Panel faustPanel(int which)
+inline Panel faustPanel(Kind kind)
 {
-    switch (faustKind[which]) {
+    switch (kind) {
     case vco:
         return {"vo",
                 {{"tune", "TUNE", -12, 12, 0, {}, "%+.2f ST"}, {"fine", "FINE", -100, 100, 0, {}, "%+.1f CT"}, {"pw", "WIDTH", 0, 1, 0.5f}, {"pwm", "PWM", 0, 1, 0.5f}, {"fm", "FM", 0, 1, 0}},
@@ -121,6 +138,12 @@ inline Panel faustPanel(int which)
                 {{"resp", "CURVE", 0, 1, 0, {"LINEAR", "EXP"}}},
                 {{"in", "IN"}, {"cv", "CV"}, {"vel", "VEL"}},
                 {{"out", "OUT"}}};
+    case filters:
+        return {"fl",
+                {{"cutoff", "CUTOFF", 0, 1, 0.7f}, {"res", "RESONANCE", 0, 1, 0}, {"fm1", "FM 1", -1, 1, 0, {}, "%+.2f"}, {"fm2", "FM 2", -1, 1, 0, {}, "%+.2f"}, {"drive", "DRIVE", 0, 1, 0}},
+                {{"model", "MODEL", 0, 5, 0, {"MOOG LADDER", "MOOG HALF LADDER", "DIODE LADDER", "KORG 35 LOW-PASS", "KORG 35 HIGH-PASS", "OBERHEIM"}}},
+                {{"in", "IN"}, {"voct", "V/OCT"}, {"fm1in", "FM 1"}, {"fm2in", "FM 2"}, {"resin", "RES"}},
+                {{"out", "OUT"}, {"bp", "BP"}, {"hp", "HP"}, {"notch", "NOTCH"}}};
     default:
         return {"mx",
                 {{"l1", "1", 0, 1, 0.7f}, {"l2", "2", 0, 1, 0.7f}, {"l3", "3", 0, 1, 0.7f}, {"l4", "4", 0, 1, 0.7f}, {"master", "LEVEL", 0, 1, 0.5f}},
@@ -160,55 +183,62 @@ struct Engine {
         program->control();
     }
 };
-inline std::unique_ptr<dsp> builtIn(int which)
+inline std::unique_ptr<dsp> builtIn(int program)
 {
-    switch (faustKind[which]) {
-    case vco: return std::make_unique<Faust_vco>();
-    case vcf: return std::make_unique<Faust_vcf>();
-    case adsr: return std::make_unique<Faust_adsr>();
-    case lfo: return std::make_unique<Faust_lfo>();
-    case vca: return std::make_unique<Faust_vca>();
-    default: return std::make_unique<Faust_mixer>();
-    }
+    static constexpr dsp* (*make[])() = {
+        []() -> dsp* { return new Faust_vco; },        []() -> dsp* { return new Faust_vcf; },            []() -> dsp* { return new Faust_adsr; },
+        []() -> dsp* { return new Faust_lfo; },        []() -> dsp* { return new Faust_vca; },            []() -> dsp* { return new Faust_mixer; },
+        []() -> dsp* { return new Faust_moogladder; }, []() -> dsp* { return new Faust_mooghalfladder; }, []() -> dsp* { return new Faust_diodeladder; },
+        []() -> dsp* { return new Faust_korg35lpf; },  []() -> dsp* { return new Faust_korg35hpf; },      []() -> dsp* { return new Faust_oberheim; },
+    };
+    static_assert(std::size(make) == faustCount);
+    return std::unique_ptr<dsp>(make[program]());
 }
 
-/// @brief A module that runs a Faust program: volts in, volts out, a control for each knob.
+/// @brief A module that runs a Faust program: volts in, volts out, a control for each knob. FILTERS has several, of
+///        which the one its MODEL says runs.
 class FaustModule final : public Module {
 public:
     static constexpr double most = 12.0;   ///< The supply: no output goes past it.
-    explicit FaustModule(int which) : which(which), panel(faustPanel(which)) {}
-    ~FaustModule() override { delete next.load(), delete old.load(); }
+    explicit FaustModule(Kind k) : kind(k), first(faustFirst(k)), panel(faustPanel(k))
+    {
+        for (int i = first; i < faustCount && faustPrograms[i].kind == k; ++i) slots.push_back(std::make_unique<Slot>());
+    }
     void prepare(double r) override
     {
         rate.store(static_cast<int>(std::lround(r)));
-        own = std::make_unique<Engine>(builtIn(which), panel, rate.load());
-        if (yours) yours->program->init(rate.load());
+        for (std::size_t i = 0; i < slots.size(); ++i) {
+            slots[i]->own = std::make_unique<Engine>(builtIn(first + static_cast<int>(i)), panel, rate.load());
+            if (slots[i]->yours) slots[i]->yours->program->init(rate.load());
+        }
         steer();
     }
     void clear() override
     {
         out = {};
-        if (own) own->program->instanceClear();
-        if (yours) yours->program->instanceClear();
+        for (auto& s : slots) s->clear();
     }
     void set(const float* k, const float* s) override
     {
         std::copy_n(k, panel.knobs.size(), knobs.begin()), std::copy_n(s, panel.settings.size(), settings.begin());
+        const std::size_t m = kind == filters ? static_cast<std::size_t>(std::clamp(static_cast<int>(std::lround(settings[0])), 0, static_cast<int>(slots.size()) - 1)) : 0;
+        if (m != model) model = m, slots[m]->clear();   // it starts from silence, not from when it last ran
         steer();
     }
     void begin(const cell::Io&) override
     {
         // a new one, once the last has been fetched to be thrown away
-        if (!old.load(std::memory_order_acquire))
-            if (Engine* e = next.exchange(nullptr, std::memory_order_acq_rel)) old.store(yours.release(), std::memory_order_release), yours.reset(e), steer();
-        now = useYours.load(std::memory_order_relaxed) && yours ? yours.get() : own.get();
+        Slot& s = *slots[model];
+        if (!s.old.load(std::memory_order_acquire))
+            if (Engine* e = s.next.exchange(nullptr, std::memory_order_acq_rel)) s.old.store(s.yours.release(), std::memory_order_release), s.yours.reset(e), steer();
+        choose();
     }
     void sample(int) override
     {
         std::array<float, 16> i{};
         std::array<float, outsEach> o{};
         for (std::size_t k = 0; k < panel.ins.size(); ++k) i[k] = static_cast<float>(in[k]);
-        if (faustKind[which] == vca && !has(2)) i[2] = 10.0f;   // VEL with nothing in it: all of the CV
+        if (kind == vca && !has(2)) i[2] = 10.0f;   // VEL with nothing in it: all of the CV
         now->program->frame(i.data(), o.data());
         bool sound = true;
         for (std::size_t k = 0; k < panel.outs.size(); ++k) sound = sound && std::isfinite(o[k]), out[k] = std::clamp(static_cast<double>(o[k]), -most, most);
@@ -224,39 +254,60 @@ public:
             else std::snprintf(to, size, "%+.1f dB", 20.0 * std::log10(gain));
         };
         if (k.format) return false;
-        if (faustKind[which] == adsr && i != 2) {
+        if (kind == adsr && i != 2) {
             const double ms = std::pow(10.0, 4.0 * x);
             std::snprintf(to, size, ms < 10.0 ? "%.1f ms" : ms < 1000.0 ? "%.0f ms" : "%.2f s", ms < 1000.0 ? ms : ms * 0.001);
-        } else if (faustKind[which] == vcf && i == 0) {
+        } else if ((kind == vcf || kind == filters) && i == 0) {
             const double hz = 16.0 * std::exp2(10.0 * x);
             std::snprintf(to, size, hz < 1000.0 ? "%.0f Hz" : "%.2f kHz", hz < 1000.0 ? hz : hz * 0.001);
-        } else if (faustKind[which] == lfo && i == 0) {
+        } else if (kind == lfo && i == 0) {
             const double hz = 0.02 * std::pow(1000.0, x) * (settings[0] > 0.5f ? 50.0 : 1.0);
             std::snprintf(to, size, hz < 10.0 ? "%.2f Hz" : "%.0f Hz", hz);
-        } else if (faustKind[which] == mixer) level(i == 4 ? 4.0 * x * x : x * x);
+        } else if (kind == mixer) level(i == 4 ? 4.0 * x * x : x * x);
         else std::snprintf(to, size, "%.0f %%", 100.0 * x);
         return true;
     }
+    bool plays(int program) const { return faustPrograms[program].kind == kind; }
     /// @brief From the workshop's thread: play @p e from the next block on; clear away what it has replaced.
-    void offer(std::unique_ptr<Engine> e) { delete next.exchange(e.release(), std::memory_order_acq_rel); }
-    void sweep() { delete old.exchange(nullptr, std::memory_order_acq_rel); }
+    void offer(int program, std::unique_ptr<Engine> e) { delete slots[static_cast<std::size_t>(program - first)]->next.exchange(e.release(), std::memory_order_acq_rel); }
+    void sweep()
+    {
+        for (auto& s : slots) delete s->old.exchange(nullptr, std::memory_order_acq_rel);
+    }
+    /// @brief Whether the user's version of @p program is wanted, where there is one.
+    void want(int program, bool yes)
+    {
+        if (plays(program)) slots[static_cast<std::size_t>(program - first)]->useYours = yes;
+    }
 
-    const int which;
+    const Kind kind;
+    const int first;
     const Panel panel;
     std::atomic<int> rate{48000};
-    std::atomic<bool> useYours{true};
 
 private:
+    struct Slot {
+        std::unique_ptr<Engine> own, yours;
+        std::atomic<Engine*> next{nullptr}, old{nullptr};
+        bool useYours = true;
+        ~Slot() { delete next.load(), delete old.load(); }
+        void clear()
+        {
+            for (Engine* e : {own.get(), yours.get()})
+                if (e) e->program->instanceClear();
+        }
+    };
+    void choose() { now = slots[model]->useYours && slots[model]->yours ? slots[model]->yours.get() : slots[model]->own.get(); }
     void steer()
     {
-        for (Engine* e : {own.get(), yours.get()})
+        for (Engine* e : {slots[model]->own.get(), slots[model]->yours.get()})
             if (e) e->set(knobs.data(), panel.knobs.size(), settings.data(), panel.settings.size());
-        now = useYours.load(std::memory_order_relaxed) && yours ? yours.get() : own.get();
+        choose();
     }
     std::array<float, 8> knobs{}, settings{};
-    std::unique_ptr<Engine> own, yours;
+    std::vector<std::unique_ptr<Slot>> slots;
+    std::size_t model = 0;
     Engine* now = nullptr;
-    std::atomic<Engine*> next{nullptr}, old{nullptr};
 };
 
 /// @brief Watches the user's folder, and compiles what is in it on a thread of its own, in programs of their own.
@@ -289,6 +340,14 @@ public:
         const std::filesystem::path self = std::filesystem::read_symlink("/proc/self/exe", ec);
         return ec ? "faust" : (self.parent_path().parent_path() / "faust").string();
     }
+    /// @brief The files that come with the rack, for those of the user's that import from them: beside the cells.
+    static std::string kit()
+    {
+        if (const char* dir = std::getenv("TWONK_FAUST_KIT"); dir && *dir) return dir;
+        std::error_code ec;
+        const std::filesystem::path self = std::filesystem::read_symlink("/proc/self/exe", ec);
+        return ec ? "cells/faust" : (self.parent_path() / "faust").string();
+    }
     int state(int which) const { return states[static_cast<std::size_t>(which)].load(std::memory_order_acquire); }
     /// @brief What to show of it. The words are written before the state, and not again while it is @ref failed.
     void text(int which, bool wanted, char* to, std::size_t size) const
@@ -303,11 +362,11 @@ private:
     void work()
     {
         setpriority(PRIO_PROCESS, static_cast<id_t>(gettid()), 19);   // and so what it starts
-        std::array<std::filesystem::file_time_type, faustKinds> seen{};
+        std::array<std::filesystem::file_time_type, faustCount> seen{};
         while (!stop.load()) {
-            for (int k = 0; k < faustKinds && !stop.load(); ++k) {
+            for (int k = 0; k < faustCount && !stop.load(); ++k) {
                 const std::size_t i = static_cast<std::size_t>(k);
-                const std::string file = folder() + "/" + faustName[k] + ".dsp";
+                const std::string file = folder() + "/" + faustPrograms[k].name + ".dsp";
                 std::error_code ec;
                 const auto when = std::filesystem::last_write_time(file, ec);
                 if (ec) {
@@ -325,15 +384,15 @@ private:
     void give(int k, dsp* (*make)())
     {
         for (FaustModule* m : modules) {
-            if (m->which != k) continue;
-            m->offer(std::make_unique<Engine>(make ? std::unique_ptr<dsp>(make()) : builtIn(k), m->panel, m->rate.load()));
+            if (!m->plays(k)) continue;
+            m->offer(k, std::make_unique<Engine>(make ? std::unique_ptr<dsp>(make()) : builtIn(k), m->panel, m->rate.load()));
         }
     }
     void fail(int k, const std::string& why, const std::string& log)
     {
         std::array<char, cell::textSize>& w = words[static_cast<std::size_t>(k)];
         std::snprintf(w.data(), w.size(), "%s", why.c_str());
-        std::fprintf(stderr, "cell 99E: %s.dsp: %s\n%s", faustName[k], why.c_str(), log.c_str());
+        std::fprintf(stderr, "cell 99E: %s.dsp: %s\n%s", faustPrograms[k].name, why.c_str(), log.c_str());
         show(k, failed);
     }
     void make(int k, const std::string& file)
@@ -347,7 +406,7 @@ private:
         } gone{dir};
         const std::string at = dir, log = at + "/log", code = at + "/yours.hpp", unit = at + "/unit.cpp", lib = at + "/yours.so";
         const char* faust = std::getenv("TWONK_FAUST_PROGRAM");
-        int r = start({faust && *faust ? faust : "faust", "-lang", "cpp", "-single", "-os", "-ec", "-cn", "Yours", file, "-o", code}, log);
+        int r = start({faust && *faust ? faust : "faust", "-lang", "cpp", "-single", "-os", "-ec", "-cn", "Yours", "-I", kit(), file, "-o", code}, log);
         if (r == 127) return fail(k, "FAUST IS NOT INSTALLED", "");
         if (r != 0) return stop.load() ? void() : fail(k, reason(read(log)), read(log));
         std::ofstream(unit) << faustPrelude << "\n#include \"" << code << "\"\nextern \"C\" dsp* twonkMake() { return new Yours; }\n";
@@ -362,7 +421,7 @@ private:
         void* h = dlopen(lib.c_str(), RTLD_NOW | RTLD_LOCAL);   // it stays: what it made may still play
         dsp* (*maker)() = h ? reinterpret_cast<dsp* (*)()>(dlsym(h, "twonkMake")) : nullptr;
         if (!maker) return fail(k, "IT DOES NOT LOAD", std::string(dlerror()) + "\n");
-        const Panel p = faustPanel(k);
+        const Panel p = faustPanel(faustPrograms[k].kind);
         const std::unique_ptr<dsp> one(maker());
         if (one->getNumInputs() != static_cast<int>(p.ins.size()) || one->getNumOutputs() != static_cast<int>(p.outs.size())) return fail(k, "NEEDS " + std::to_string(p.ins.size()) + " IN, " + std::to_string(p.outs.size()) + " OUT", "");
         give(k, maker);
@@ -416,8 +475,8 @@ private:
     }
 
     std::vector<FaustModule*> modules;
-    std::array<std::atomic<int>, faustKinds> states{};
-    std::array<std::array<char, cell::textSize>, faustKinds> words{};
+    std::array<std::atomic<int>, faustCount> states{};
+    std::array<std::array<char, cell::textSize>, faustCount> words{};
     std::atomic<bool> stop{false}, news{false};
     std::mutex lock;
     std::condition_variable wake;

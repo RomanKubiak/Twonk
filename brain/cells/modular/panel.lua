@@ -9,7 +9,7 @@ local colourOf = { audio = pink, cv = cyan, gate = yellow, trigger = orange, clo
 
 -- the modules, in the order of the cell's list (Rack.hpp): an output's number is its module's place here and its own
 local list = { "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "io1", "cm1", "bx1", "bx2",
-  "vf1", "vo1", "lf1", "va1", "ad1", "mx1", "vo2", "vo3", "vf2", "ad2", "ad3", "lf2", "va2", "va3", "mx2" }
+  "vf1", "vo1", "lf1", "va1", "ad1", "mx1", "vo2", "vo3", "vf2", "ad2", "ad3", "lf2", "va2", "va3", "mx2", "fl1", "fl2", "sc1", "sc2" }
 local EACH = 16
 local function px2(x) return (x - 193) * 1.94 end   -- COLLIDE 4 as measured in its manual's drawing
 local function py2(y) return (y - 323) * 1.94 end
@@ -66,6 +66,9 @@ kinds.vo = faust("VCO", 10, cyan, { { "voct", "V/OCT", "cv" }, { "fmin", "FM", "
   { { "saw", "SAW", "audio" }, { "pulse", "PULSE", "audio" }, { "tri", "TRI", "audio" }, { "sine", "SINE", "audio" }, { "sub", "SUB", "audio" } })
 kinds.vf = faust("VCF", 10, yellow, { { "in", "IN", "audio" }, { "voct", "V/OCT", "cv" }, { "fm1in", "FM 1", "cv" }, { "fm2in", "FM 2", "cv" }, { "resin", "RES", "cv" } },
   { { "lp24", "LP 24", "audio" }, { "lp12", "LP 12", "audio" }, { "bp", "BP", "audio" }, { "hp", "HP", "audio" } })
+kinds.fl = faust("FILTERS", 10, blue, { { "in", "IN", "audio" }, { "voct", "V/OCT", "cv" }, { "fm1in", "FM 1", "cv" }, { "fm2in", "FM 2", "cv" }, { "resin", "RES", "cv" } },
+  { { "out", "OUT", "audio" }, { "bp", "BP", "audio" }, { "hp", "HP", "audio" }, { "notch", "NOTCH", "audio" } })
+kinds.sc = { name = "SCOPE", hp = 22, colour = cyan, ins = lineOf(22 * HP * 0.36, 780, { { "in1", "CH 1", "audio" }, { "in2", "CH 2", "audio" }, { "ext", "EXT", "trigger" } }), outs = {} }
 kinds.ad = faust("ADSR", 8, green, { { "gate", "GATE", "gate" }, { "retrig", "RETRIG", "trigger" } }, { { "env", "ENV", "cv" }, { "inv", "-ENV", "cv" } })
 kinds.lf = faust("LFO", 8, violet, { { "ratein", "RATE", "cv" }, { "reset", "RESET", "trigger" } }, {})
 for i, o in ipairs({ { "sine", "SINE", "cv" }, { "tri", "TRI", "cv" }, { "saw", "SAW", "cv" }, { "square", "SQUARE", "gate" }, { "sh", "S&H", "cv" }, { "noise", "NOISE", "audio" } }) do
@@ -201,7 +204,8 @@ end
 local function refresh()
   if mine.version() ~= mineVersion then mineVersion, mineList = mine.version(), mine.list() end
 end
-local aside = { note = true, velocity = true, ["faust.vo"] = true, ["faust.vf"] = true, ["faust.ad"] = true, ["faust.lf"] = true, ["faust.va"] = true, ["faust.mx"] = true }
+local aside = { note = true, velocity = true }
+for _, id in ipairs(param.list()) do if id:sub(1, 6) == "faust." then aside[id] = true end end
 local function load(values, name)
   for _, id in ipairs(param.list()) do
     if not aside[id] then
@@ -441,8 +445,10 @@ local function window(x, y, w, h, c, f)   -- f(0 to 1) is -1 to 1
   draw.path(to, { colour = c, thick = 2 * s, glow = 3 * s })
   rect(x, y, w, h, { colour = tint(c, 0.6), thick = 1.5 })
 end
+local models = { "moog24", "moog12", "diode", "korglp", "korghp", "oberheim" }   -- of FILTERS, each a program of its own
+local function program(id) return "faust." .. (id:sub(1, 2) == "fl" and models[pick(id .. ".model") + 1] or id:sub(1, 2)) end
 local function whose(id, w)   -- whose program plays: the one built in, or a file of the user's
-  local v, c = "faust." .. id:sub(1, 2), kindOf(id).colour
+  local v, c = program(id), kindOf(id).colour
   local said = param.text(v)
   local yours = said ~= "FAUST"
   if yours and tap(8, 822, w - 16, 50) then touched = false param.set(v, param.get(v) > 0.5 and 0 or 1) end
@@ -475,6 +481,108 @@ function bodies.vf(id, w)
     return (20 * log(max(1e-6, (1 + 0.3 * fb) / max(1e-3, sqrt(re * re + im * im))), 10) + 12) / 36
   end)
   whose(id, w)
+end
+-- what each model of FILTERS lets through at f times its cutoff, r its resonance: the linear part of its equations
+local function over1(re, im) local d = re * re + im * im return re / d, -im / d end
+local function times(a, b, c, d) return a * c - b * d, a * d + b * c end
+local responses = {
+  function(f, r) local a, b = 1 - f * f, 2 * f a, b = a * a - b * b + 3.98 * r, 2 * a * b return over1(a, b) end,
+  function(f, r)   -- two poles and an all-pass, all in the loop
+    local a, b = times(1 - f * f, 2 * f, 1, f)
+    local re, im = over1(times(a, b, over1(1, -f)))
+    local x, y = over1(1 + 1.99 * r * re, 1.99 * r * im)
+    return times(re, im, x, y)
+  end,
+  function(f, r, hz)   -- each pole leans on the next
+    local y3, i3 = 2, 2 * f
+    local a, b = times(2, 2 * f, y3, i3) local y2, i2 = a - 1, b
+    a, b = times(2, 2 * f, y2, i2) local y1, i1 = a - y3, b - i3
+    a, b = times(1, f, y1, i1)
+    return over1(a - y2 + (17 - 9.7 * (log(max(20, hz) / 20, 10) / 3) ^ 10) * 0.995 * r, b - i2)
+  end,
+  function(f, r) return over1(1 - f * f, (2 - 1.98 * r) * f) end,
+  function(f, r) return times(-f * f, f, over1(1 - f * f, (2 - 1.98 * r) * f)) end,
+  function(f, r) return over1(1 - f * f, f / (0.5 * 20 ^ r)) end,
+}
+function bodies.fl(id, w)
+  local function k(name) return id .. "." .. name end
+  field(k("model"), 8, 62, w - 16, 50, blue, "MODEL")
+  turn(k("cutoff"), w * 0.32, 200, 42, yellow, "CUTOFF") turn(k("res"), w * 0.77, 200, 33, yellow, "RESONANCE")
+  turn(k("fm1"), w / 6, 352, 29, green, "FM 1") turn(k("fm2"), w / 2, 352, 29, green, "FM 2") turn(k("drive"), w * 5 / 6, 352, 29, red, "DRIVE")
+  local model, cut, r = responses[pick(k("model")) + 1], 10 * param.get(k("cutoff")), param.get(k("res"))
+  window(14, 440, w - 28, 116, blue, function(t)   -- 16 Hz to 16 kHz, +24 to -48 dB
+    local re, im = model(2 ^ (10 * t - cut), r, 16 * 2 ^ cut)
+    return (10 * log(max(1e-9, re * re + im * im), 10) + 12) / 36
+  end)
+  if pick(k("model")) ~= 5 then rect(w / 4 + 6, 696, w * 0.75 - 14, 106, { colour = "#0a0918c0", fill = true }) end   -- the Oberheim's only
+  whose(id, w)
+end
+-- SCOPE: the sweeps are the cell's (Scope.hpp), a least and a most for each column
+local divisions, sweeps = { 0.1, 0.2, 0.5, 1, 2, 5, 10 }, {}
+function bodies.sc(id, w)
+  local function k(name) return id .. "." .. name end
+  local x, y, dw, dh = 16, 48, (w - 32) / 10, 53
+  local sw, sh, colours = dw * 10, dh * 8, { yellow, cyan }
+  rect(x, y, sw, sh, { colour = "#04060c", fill = true })
+  for i = 1, 9 do rect(x + i * dw - 0.5, y, 1, sh, { colour = tint(cyan, i == 5 and 0.4 or 0.14), fill = true }) end
+  for i = 1, 7 do rect(x, y + i * dh - 0.5, sw, 1, { colour = tint(cyan, i == 4 and 0.4 or 0.14), fill = true }) end
+  local first = id == "sc1" and 0 or 2
+  local on, screen, per, place = {}, {}, {}, {}
+  for c = 1, 2 do
+    on[c] = from(jacks[k("in" .. c)]) ~= nil
+    sweeps[first + c] = trace.get(first + c, sweeps[first + c])
+    screen[c], per[c], place[c] = sweeps[first + c], divisions[pick(k("volts" .. c)) + 1], param.get(k("pos" .. c))
+  end
+  local function up(c, v) return oy + (y + max(0, min(sh, (4 - place[c] - v / per[c]) * dh))) * s end
+  local across = pick(k("view")) == 1
+  if across then   -- one against the other
+    local a, b = screen[1], screen[2]
+    if a and b and on[1] and on[2] then
+      local to = {}
+      for i = 1, #a - 1, 2 do
+        to[i] = ox + (x + max(0, min(sw, (5 + place[1] + (a[i] + a[i + 1]) / 2 / per[1]) * dw))) * s
+        to[i + 1] = up(2, (b[i] + b[i + 1]) / 2)
+      end
+      draw.path(to, { colour = green, thick = 2 * s, glow = 5 * s })
+    elseif not on[1] or not on[2] then write("X-Y WANTS A CABLE IN BOTH", x, y + sh / 2 - 30, sw, 3, tint(white, 0.5), 0) end
+  else
+    for c = 2, 1, -1 do
+      local a = on[c] and screen[c]
+      if a then
+        local to, n, half = {}, 0, #a // 2
+        for i = 0, half - 1 do   -- down the column, or up it, whichever is nearer to where the line is
+          local low, high, px = a[2 * i + 1], a[2 * i + 2], ox + (x + sw * i / (half - 1)) * s
+          local rising = i == 0 or a[2 * i - 1] + a[2 * i] < low + high
+          to[n + 1], to[n + 2], n = px, up(c, rising and low or high), n + 2
+          if high > low then to[n + 1], to[n + 2], n = px, up(c, rising and high or low), n + 2 end
+        end
+        draw.path(to, { colour = colours[c], thick = 2 * s, glow = 5 * s })
+      end
+    end
+    local source = pick(k("source"))   -- where it triggers
+    if source < 2 and on[source + 1] then
+      local ly = (up(source + 1, param.get(k("level"))) - oy) / s
+      for i = 0, 3 do rect(x + i * 3, ly - 8 + i * 2, 3, 16 - i * 4, { colour = colours[source + 1], fill = true }) end
+    end
+    for c = 1, 2 do if on[c] then rect(x + sw - 10, (up(c, 0) - oy) / s - 1.5, 10, 3, { colour = colours[c], fill = true }) end end   -- its 0 V
+  end
+  if not across and not on[1] and not on[2] then write("NO SIGNAL", x, y + sh / 2 - 30, sw, 5, tint(white, 0.35), 0) end
+  rect(x, y, sw, sh, { colour = tint(cyan, 0.6), thick = 1.5 })
+  for c = 1, 2 do   -- what is on the screen, in figures
+    local text = "CH " .. c .. "  -"
+    if on[c] and screen[c] then
+      local least, most = math.huge, -math.huge
+      for _, v in ipairs(screen[c]) do if v < least then least = v end if v > most then most = v end end
+      local hz = meter.get(k("hz" .. c))
+      text = string.format("CH %d  %.2f VPP  %s", c, most - least, hz <= 0 and "" or hz < 1000 and string.format(hz < 10 and "%.2f HZ" or "%.1f HZ", hz) or string.format("%.3f KHZ", hz / 1000))
+    end
+    write(text, x + (c - 1) * sw / 2, y + sh + 18, sw / 2 - 8, 2.5, on[c] and colours[c] or tint(white, 0.35), -1)
+  end
+  local fw, fy = (w - 16) / 4, 506
+  field(k("time"), 8, fy, fw - 6, 52, white, "TIME / DIV") field(k("volts1"), 8 + fw, fy, fw - 6, 52, yellow, "CH 1 / DIV")
+  field(k("volts2"), 8 + 2 * fw, fy, fw - 6, 52, cyan, "CH 2 / DIV") field(k("hold"), 8 + 3 * fw, fy, fw - 6, 52, pick(k("hold")) == 1 and red or green, "SWEEP")
+  field(k("source"), 8, fy + 58, fw - 6, 52, orange, "TRIGGER") field(k("slope"), 8 + fw, fy + 58, fw - 6, 52, orange, "SLOPE") field(k("view"), 8 + 2 * fw, fy + 58, fw - 6, 52, white, "VIEW")
+  turn(k("pos1"), w * 0.47, 752, 34, yellow, "POSITION 1") turn(k("pos2"), w * 0.67, 752, 34, cyan, "POSITION 2") turn(k("level"), w * 0.87, 752, 34, orange, "LEVEL")
 end
 function bodies.ad(id, w)
   local function k(name) return id .. "." .. name end
@@ -534,7 +642,7 @@ local faustLogo = table.concat({
   "XXX        XXX     XXX      XXXXXXXX      XXXXXXXX         XXX    ",
   "XXX         XX     XX        XXXXX          XXXXX           XX    " }, "\n")
 local function logo(id, w)
-  local said, c, glow = param.text("faust." .. id:sub(1, 2)), tint(white, 0.6), 0
+  local said, c, glow = param.text(program(id)), tint(white, 0.6), 0
   if said == "COMPILING..." then c = frame % 30 < 15 and yellow or tint(yellow, 0.3)
   elseif said == "FAUST: YOURS" then c, glow = white, 5
   elseif said ~= "FAUST" and said ~= "FAUST: BUILT IN" and said ~= "" then c, glow = red, 5 end
@@ -684,7 +792,8 @@ function menus.pick()
   end
 end
 local offers = { { "co", "FILTER, THROUGH-ZERO OSCILLATOR, LOCK-IN DETECTOR" }, { "bx", "BOXCAR AVERAGER: ARITHMETIC ON TWO SIGNALS" }, { "mc", "NOTES IN: FOUR CV, FOUR GATES, CLOCK" }, { "mu", "ONE TO THREE, TWICE" }, { "io", "MIXER STRIPS IN AND OUT, LEVELS MATCHED" }, { "cm", "CV AND GATES OUT AS NOTES" },
-  { "vo", "OSCILLATOR: FIVE WAVES, SYNC, FM, PWM" }, { "vf", "FILTER: FOUR POLES, RESONANCE, DRIVE" }, { "ad", "ENVELOPE FROM A GATE" }, { "lf", "SLOW WAVES, SAMPLE AND HOLD, NOISE" }, { "va", "A CV OPENS IT" }, { "mx", "FOUR INTO ONE, AUDIO OR CV" } }
+  { "vo", "OSCILLATOR: FIVE WAVES, SYNC, FM, PWM" }, { "vf", "FILTER: FOUR POLES, RESONANCE, DRIVE" }, { "ad", "ENVELOPE FROM A GATE" }, { "lf", "SLOW WAVES, SAMPLE AND HOLD, NOISE" }, { "va", "A CV OPENS IT" }, { "mx", "FOUR INTO ONE, AUDIO OR CV" }, { "fl", "SIX MODELS: MOOG, DIODE, KORG 35, OBERHEIM" } }
+table.insert(offers, 7, { "sc", "TWO CHANNELS TO LOOK AT ANY CABLE WITH" })
 function menus.add()
   local x, y, w = sheet("ADD A MODULE", 1700, 100 + math.ceil(#offers / 2) * 110, cyan)
   local half = math.ceil(#offers / 2)

@@ -203,6 +203,22 @@ struct CellUiLua {
         return 1;
     }
 
+    static int traceGet(lua_State* L)   // n from 1, the table it had last time: filled again and returned; nil for none yet
+    {
+        const lua_Integer which = luaL_checkinteger(L, 1);
+        float points[cell::tracePoints];
+        const int n = self(L).host.trace(static_cast<int>(std::clamp<lua_Integer>(which, 0, 1000)) - 1, points, cell::tracePoints);
+        if (n < 0) {
+            lua_settop(L, 2);
+            return 1;   // it is being written: what was there
+        }
+        if (n == 0) return 0;
+        if (lua_istable(L, 2)) lua_settop(L, 2);
+        else lua_createtable(L, n, 0);
+        for (int i = 0; i < n; ++i) lua_pushnumber(L, points[i]), lua_rawseti(L, -2, i + 1);
+        return 1;
+    }
+
     // mine.*: the user's presets for this program
     static int mineVersion(lua_State* L)
     {
@@ -643,6 +659,7 @@ void CellUi::loadLua(const std::string& code, const std::string& name)
     table("param", {{"get", CellUiLua::paramGet}, {"set", CellUiLua::paramSet}, {"text", CellUiLua::paramText}, {"at", CellUiLua::paramAt},
                     {"list", CellUiLua::paramList}, {"info", CellUiLua::paramInfo}});
     table("meter", {{"get", CellUiLua::meterGet}});
+    table("trace", {{"get", CellUiLua::traceGet}});
     table("ui", {{"show", CellUiLua::uiShow}, {"dim", CellUiLua::uiDim}, {"label", CellUiLua::uiLabel}, {"get", CellUiLua::uiGet},
                  {"set", CellUiLua::uiSet}, {"page", CellUiLua::uiPage}});
     table("core", {{"get", CellUiLua::coreGet}, {"set", CellUiLua::coreSet}, {"tempo", CellUiLua::coreTempo}, {"beat", CellUiLua::coreBeat}, {"running", CellUiLua::coreRunning},

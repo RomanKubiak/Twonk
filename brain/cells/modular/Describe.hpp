@@ -7,6 +7,7 @@
 #include "Faust.hpp"
 #include "MidiCv.hpp"
 #include "Rack.hpp"
+#include "Scope.hpp"
 #include "Utility.hpp"
 
 namespace rack {
@@ -14,7 +15,7 @@ namespace rack {
 inline const Panel& panelOf(Kind kind)
 {
     static const std::array<Panel, kinds> all{collidePanel(), midiCvPanel(), multPanel(), audioIoPanel(), cvMidiPanel(), bxrPanel(),
-                                              faustPanel(0), faustPanel(1), faustPanel(2), faustPanel(3), faustPanel(4), faustPanel(5)};   // in Kind's order
+                                              faustPanel(vco), faustPanel(vcf), faustPanel(adsr), faustPanel(lfo), faustPanel(vca), faustPanel(mixer), faustPanel(filters), scopePanel()};   // in Kind's order
     return all[static_cast<std::size_t>(kind)];
 }
 inline const Layout& layout()
@@ -58,8 +59,9 @@ inline void describe(cell::Descriptor& d)
     }
     cell::addParam(d, "note", "KEYS FROM", "RACK", 0, 96, 48);
     cell::addParam(d, "velocity", "VELOCITY", "RACK", 1, 127, 100);
-    for (int k = 0; k < faustKinds; ++k) cell::addParam(d, (std::string("faust.") + faustPanel(k).id).c_str(), "YOUR FILE", "FAUST", 0, 1, 1);   // 0: the built-in one plays all the same
+    for (const FaustProgram& f : faustPrograms) cell::addParam(d, (std::string("faust.") + f.id).c_str(), "YOUR FILE", "FAUST", 0, 1, 1);   // 0: the built-in one plays all the same
     for (const char* id : {"co1.level", "co2.level", "co1.over", "co2.over", "io1.p1", "io1.p2", "io1.p3", "io1.p4", "bx1.l1", "bx1.l2", "bx2.l1", "bx2.l2"}) cell::addMeter(d, id, cell::level);
+    for (const char* id : {"sc1.hz1", "sc1.hz2", "sc2.hz1", "sc2.hz2"}) cell::addMeter(d, id, cell::latest);
 }
 
 }  // namespace rack

@@ -18,7 +18,8 @@
 /// kept in sessions: add at the end.
 namespace rack {
 
-enum Kind : int { collide4, midiCv, mult, audioIo, cvMidi, bxr, vco, vcf, adsr, lfo, vca, mixer, kinds };
+enum Kind : int { collide4, midiCv, mult, audioIo, cvMidi, bxr, vco, vcf, adsr, lfo, vca, mixer, filters, scope, kinds };
+constexpr int faustCount = 12;   ///< The programs there are in Faust (Faust.hpp).
 
 constexpr int outsEach = 16;   ///< The room for outputs a module has in the cables' numbers.
 
@@ -36,6 +37,7 @@ inline constexpr Place list[] = {
     {adsr, "ad1", "ADSR 1"},          {mixer, "mx1", "MIXER 1"},        {vco, "vo2", "VCO 2"},        {vco, "vo3", "VCO 3"},
     {vcf, "vf2", "VCF 2"},            {adsr, "ad2", "ADSR 2"},          {adsr, "ad3", "ADSR 3"},      {lfo, "lf2", "LFO 2"},
     {vca, "va2", "VCA 2"},            {vca, "va3", "VCA 3"},            {mixer, "mx2", "MIXER 2"},
+    {filters, "fl1", "FILTERS 1"},    {filters, "fl2", "FILTERS 2"},    {scope, "sc1", "SCOPE 1"},    {scope, "sc2", "SCOPE 2"},
 };
 constexpr int modules = static_cast<int>(std::size(list));
 constexpr int codes = 1 + modules * outsEach;   ///< Output numbers, 0 for no cable.
@@ -100,8 +102,8 @@ struct Layout {
         int knobs, at, settings, jacks, meters;
     };
     std::array<Of, modules> of{};
-    int note = 0, velocity = 0, faust = 0, count = 0;   ///< (faust: a value for each Faust kind)
-    int level = 0, over = 0, outLevels = 0, flashes = 0, meters = 0;   ///< COLLIDE 4's lamps, two each; the AUDIO I/O's outputs; the BXRs' geiger lamps, two each; the end.
+    int note = 0, velocity = 0, faust = 0, count = 0;   ///< (faust: a value for each Faust program)
+    int level = 0, over = 0, outLevels = 0, flashes = 0, hertz = 0, meters = 0;   ///< COLLIDE 4's lamps, two each; the AUDIO I/O's outputs; the BXRs' geiger lamps, two each; the SCOPEs' frequencies, two each; the end.
     Layout()
     {
         for (int m = 0; m < modules; ++m) {
@@ -116,11 +118,12 @@ struct Layout {
             o.jacks = count, count += static_cast<int>(p.ins.size());
             o.meters = meters, meters += static_cast<int>(p.outs.size());
         }
-        note = count++, velocity = count++, faust = count, count += 6;
+        note = count++, velocity = count++, faust = count, count += faustCount;
         level = meters, meters += 2;
         over = meters, meters += 2;
         outLevels = meters, meters += 4;
         flashes = meters, meters += 4;
+        hertz = meters, meters += 4;
     }
 };
 const Layout& layout();

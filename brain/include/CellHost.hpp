@@ -81,6 +81,8 @@ public:
     /// @brief The meters of @p instance since the last call, then put back to rest. One thread
     ///        only (it is the one writer of the take count). Returns how many were written.
     int takeMeters(int instance, float* out, int capacity);
+    /// @brief Waveform @p index of @p instance into @p out: how many points, 0 for none, -1 while it is being written.
+    int trace(int instance, int index, float* out, int capacity) const;
     /// @brief A MIDI message to @p instance, for its next block. One producer thread only.
     bool sendMidi(int instance, const cell::MidiEvent& event);
     /// @brief A MIDI message from @p instance. One consumer thread only.

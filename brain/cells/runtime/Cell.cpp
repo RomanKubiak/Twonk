@@ -207,6 +207,7 @@ void serve(Shared& shm, const Descriptor& d, int index, Processor& p, int priori
         io.controls = shm.panel.control;
         io.states = shm.panel.state;
         io.extra = shm.extraBytes ? static_cast<void*>(&shm + 1) : nullptr;
+        io.traces = in.trace;
         p.process(io);
         lastBlock = std::chrono::steady_clock::now();
         if (p.changed())

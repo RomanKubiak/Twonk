@@ -592,6 +592,7 @@ and calls:
 | `param.at(id)` | where a value stands: as set, or for one that follows the cell's program and is let go (its minimum), what the program has |
 | `param.list()`, `param.info(id)` | the ids; {label, group, kind, widget, min, max, default, follows, options} |
 | `meter.get(id)` | the latest reading |
+| `trace.get(n, t)` | (ABI 18) waveform `n` (1 to 4) of the cell's, up to 512 numbers it writes with `io.traces[n - 1].write(points, count)`; nil before the first. `t`, optional, is the table it gave last time, filled again and returned |
 | `ui.show(id, on)`, `ui.dim(id, on)`, `ui.label(id, text)` | a control (by parameter id), panel (by title) or element (by id) hidden, greyed, renamed |
 | `ui.get(var)`, `ui.set(var, v)`, `ui.page(name or n)` | the panel's vars, its page |
 | `core.get(id)`, `core.set(id, v)` | any parameter of the core read; only the slot's own (`<slot>.*`: its cell values) set |

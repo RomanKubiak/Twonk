@@ -596,6 +596,8 @@ float CellRack::Host::meter(int index)
     return index >= 0 && index < static_cast<int>(cell->meters.size()) ? cell->meters[static_cast<std::size_t>(index)] : 0.0f;
 }
 
+int CellRack::Host::trace(int index, float* out, int capacity) { return cell->host ? cell->host->trace(0, index, out, capacity) : 0; }
+
 bool CellRack::Host::coreValue(const std::string& id, float& value)
 {
     const Parameter* p = rack->params.find(id);

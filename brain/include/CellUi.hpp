@@ -59,6 +59,8 @@ public:
         virtual std::string text(int index) = 0;                  ///< ... as the cell writes it.
         virtual float stands(int index) { return value(index); }  ///< ... where it stands (cell::Instance::stands).
         virtual float meter(int index) = 0;                       ///< The latest reading of meter @p index.
+        /// Waveform @p index into @p out: how many points, 0 for none, -1 while it is being written (cell::Trace).
+        virtual int trace(int /*index*/, float* /*out*/, int /*capacity*/) { return 0; }
         virtual bool coreValue(const std::string& id, float& value) = 0;   ///< Any parameter of the core.
         virtual bool setCoreValue(const std::string& id, float value) = 0; ///< One of the slot's own (Host says).
         /// What the core's value @p id can be now, each with its name: the strips there are, the MIDI destinations.

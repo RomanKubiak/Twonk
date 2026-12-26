@@ -67,7 +67,7 @@
 namespace cell {
 
 constexpr std::uint32_t magic = 0x4C4C4543;   ///< "CELL"
-constexpr std::uint32_t abiVersion = 17;      ///< Bumped when this layout changes.
+constexpr std::uint32_t abiVersion = 18;      ///< Bumped when this layout changes.
 
 constexpr std::size_t cacheLine = 64;   ///< Cortex-A72, A76 and A55 alike.
 
@@ -80,6 +80,8 @@ constexpr int maxChannels = 4;      ///< In: the slot's pair (0-1), and a sidech
 constexpr int maxChannelsOut = 12;  ///< Out: the slot's pair (0-1), and (ABI 15) a drum machine's single outputs.
 constexpr int maxFrames = 2048;   ///< The longest block a slot carries; longer blocks pass dry.
 constexpr int pipelineDepth = 3;  ///< Slots per lane: the one the cell may still be on, the one the core reads, the one it writes.
+constexpr int maxTraces = 4;       ///< (ABI 18) Waveforms a cell can show its panel (@ref Trace).
+constexpr int tracePoints = 512;   ///< Numbers in one.
 constexpr int maxOptions = 8;
 constexpr int midiSlots = 256;    ///< A power of two.
 constexpr int textSize = 24;
@@ -235,6 +237,37 @@ struct Lane {
 };
 constexpr std::uint32_t laneReset = 1;   ///< Clear the instance's state (delay lines, envelopes) before this block.
 
+/// @brief (ABI 18) A row of numbers for the panel to draw: a scope's sweep. One writer, the cell; a reader that finds it
+///        being written keeps what it had.
+struct Trace {
+    alignas(cacheLine) std::atomic<std::uint32_t> seq;   ///< Odd while it is written; 0: nothing yet.
+    std::atomic<std::uint32_t> count;
+    std::atomic<float> points[tracePoints];
+
+    void write(const float* from, int n)
+    {
+        const std::uint32_t s = seq.load(std::memory_order_relaxed);
+        seq.store(s + 1, std::memory_order_relaxed);
+        std::atomic_thread_fence(std::memory_order_release);
+        for (int i = 0; i < n && i < tracePoints; ++i) points[i].store(from[i], std::memory_order_relaxed);
+        count.store(static_cast<std::uint32_t>(n < tracePoints ? n : tracePoints), std::memory_order_relaxed);
+        seq.store(s + 2, std::memory_order_release);
+    }
+    /// @brief The latest into @p to: how many, 0 when there is none, -1 while it is written.
+    int read(float* to, int capacity) const
+    {
+        const std::uint32_t s = seq.load(std::memory_order_acquire);
+        if (s == 0) return 0;
+        if (s & 1u) return -1;
+        int n = static_cast<int>(count.load(std::memory_order_relaxed));
+        n = n < 0 ? 0 : n < capacity ? n : capacity;
+        n = n < tracePoints ? n : tracePoints;
+        for (int i = 0; i < n; ++i) to[i] = points[i].load(std::memory_order_relaxed);
+        std::atomic_thread_fence(std::memory_order_acquire);
+        return seq.load(std::memory_order_relaxed) == s ? n : -1;
+    }
+};
+
 struct Instance {
     // written by the core
     alignas(cacheLine) std::atomic<std::uint32_t> paramGen;
@@ -246,6 +279,7 @@ struct Instance {
     char text[maxParams][textSize];
     std::atomic<float> stands[maxParams];   ///< (ABI 13) Where each value stands: as set, or what the program has for one that follows it.
     alignas(cacheLine) std::atomic<float> meter[maxMeters];
+    Trace trace[maxTraces];
     MidiRing midiIn;    ///< Core to cell, taken before the next block.
     MidiRing midiOut;   ///< Cell to core.
     Lane lane;
