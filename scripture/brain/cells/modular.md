@@ -11,6 +11,8 @@ into it, its outputs are mixer strips, notes come in as CV and gates and go out 
 | COLLIDE 4 | [Collide4.hpp](../../../brain/cells/modular/Collide4.hpp) |
 | BXR | [Bxr.hpp](../../../brain/cells/modular/Bxr.hpp) |
 | MIDI > CV | [MidiCv.hpp](../../../brain/cells/modular/MidiCv.hpp) |
+| VCO, VCF, ADSR, LFO, VCA, MIXER: written in Faust, and the C++ made of it | [faust/](../../../brain/cells/modular/faust) |
+| How a Faust program becomes a module, and a file of your own takes its place | [Faust.hpp](../../../brain/cells/modular/Faust.hpp) |
 | MULT, AUDIO I/O, CV > MIDI | [Utility.hpp](../../../brain/cells/modular/Utility.hpp) |
 | Filters, sine, clipping, doubling the rate, the 90 degree network | [Dsp.hpp](../../../brain/cells/modular/Dsp.hpp) |
 | The page; the factory's patches | [panel.lua](../../../brain/cells/modular/panel.lua), [patches.lua](../../../brain/cells/modular/patches.lua) |
@@ -37,7 +39,8 @@ into it, its outputs are mixer strips, notes come in as CV and gates and go out 
 
 ## The modules
 
-There are two COLLIDE 4, two BXR, two MIDI > CV, four MULT, one AUDIO I/O and one CV > MIDI to take from.
+There are two COLLIDE 4, two BXR, two MIDI > CV, four MULT, one AUDIO I/O and one CV > MIDI to take from; and for a
+subtractive synth three VCO, two VCF, three ADSR, two LFO, three VCA and two MIXER.
 
 **AUDIO I/O**, where the levels are matched. Full scale in the mixer (0 dBFS) is 10 V, so a module's usual ±5 V is
 -6 dBFS. IN A to D each hear a mixer strip (picked here or in MIX > ROUTING; mono, one audio block late). OUT 1 to 4 are
@@ -110,6 +113,46 @@ from the real one:
 - IN 2 LVL and OSC PITCH share a knob, as on the panel, but each keeps its own setting.
 - As LFO, two gates in a row at PITCH are taken for a clock: the knob is then /16 to X16. Otherwise PITCH is 1 V/octave.
 
+## The subtractive synth
+
+Six modules written in [Faust](https://faust.grame.fr). The patches MONO SYNTH, ACID BOX, SYNC LEAD and BUBBLES are made of
+them. Notes come from a MIDI > CV on UNISON: its CV 1 to V/OCT, its GATE 1 to the ADSRs.
+
+| | In | Out | |
+|---|---|---|---|
+| **VCO** | V/OCT, FM, PWM, SYNC | SAW, PULSE, TRI, SINE, SUB (a square an octave down), ±5 V | 0 V at 8' is C2, as MIDI > CV has it. RANGE LOW is seven octaves down. FM is by octaves, or LINEAR down to standing still. SYNC is hard, on a rise past 1 V |
+| **VCF** | IN, V/OCT, FM 1, FM 2, RES | LP 24, LP 12, BP, HP (24) | A four-pole ladder, 16 Hz to 16 kHz; it sings from four fifths of RESONANCE on, in tune with V/OCT. FM 1 and FM 2: up to an octave a volt, either way. RES: 10 V is the whole knob |
+| **ADSR** | GATE, RETRIG | ENV 0 to 10 V, -ENV | 1 ms to 10 s. It starts from where it stands. RETRIG wants the gate up |
+| **LFO** | RATE (1 V/octave), RESET | SINE, TRI, SAW, SQUARE, S&H, ±5 V, NOISE | 0.02 to 20 Hz, FAST 1 to 1000 Hz. WARP moves the top of TRI and SINE, and is the width of SQUARE. S&H takes a new value each round. NOISE is white and does not follow the rate |
+| **VCA** | IN, CV, VEL | OUT | CV times VEL opens it, 10 V each is all the way; VEL counts as 10 V while nothing is in it. GAIN opens it without. EXP: the cube |
+| **MIXER** | IN 1 to 4 | OUT, -OUT | For audio or CV. Clean up to 6 V, rounded off towards 10 V |
+
+The oscillator's jumps and corners are smoothed (polyBLEP), those of a sync too: a saw at 3.5 kHz has what folds back 75 dB
+down, a synced one at 440 Hz some 38 dB.
+
+### A file of your own
+
+Faust's logo at a module's top right says that it is a Faust program, and one that can be changed while it plays. It is dim
+while the one built in plays, lit for yours, blinks while that is compiled, and is red if it has a mistake.
+
+Put a file with the same name in the folder
+`faust` beside `cells` (on the brain `~/twonk/faust`), and it is compiled and put in while the rack plays:
+
+    mkdir -p ~/twonk/faust
+    cp ~/twonk/cells/faust/vcf.dsp ~/twonk/faust/     # vco, vcf, adsr, lfo, vca, mixer
+    nano ~/twonk/faust/vcf.dsp                         # each time it is saved, the rack takes it
+
+- The foot then says COMPILING..., and FAUST: YOURS, for every module of that kind. Tap it to compare with the one built in.
+- If there is a mistake in it the foot says where (LINE 14: SYNTAX ERROR), the whole message is in `journalctl -u twonk`, and
+  what was there plays on. Take the file away, and the one built in is back.
+- Inputs and outputs are the module's jacks in their order, in volts; they have to be as many. A slider with the id of a knob
+  gets its value (the ids are in `faustPanel`, Faust.hpp). The jacks and knobs themselves cannot be changed this way.
+- It wants the programs `faust` and `g++` on the brain (`apt install faust g++`). They run at the lowest priority, apart from
+  the rack. Without them the modules built in play all the same.
+- Outputs stop at ±12 V, and a program that gives no number is started afresh.
+
+After a change to a `.dsp` in the repository run `brain/cells/modular/faust/generate.sh`, and commit the header it makes too.
+
 ## Another module
 
 1. A class after `rack::Module` (Rack.hpp) and its `Panel`: knobs, settings, inputs, outputs, with their ids.
@@ -117,8 +160,8 @@ from the real one:
    (16 to a module, in the list's order), so nothing there may move.
 3. A `case` in `RackCell`, `panelOf` in Describe.hpp, and in panel.lua its jacks (in the same order) and its body.
 4. Its `.at` is its place: 25 x (row - 1) + its number in the row, from 1; 0 is not there.
-5. Look at the limits: 512 values and 128 meters a cell; the core can modulate the first 64 values, which are the
-   modules' knobs.
+5. Look at the limits: 512 values and 192 meters a cell; the core can modulate the first 64 values, which are the
+   modules' knobs in the order of `list`: up to the first ADSR's DECAY.
 
 ## What it costs
 

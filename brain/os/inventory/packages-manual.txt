@@ -36,6 +36,7 @@ ed
 ethtool
 fbset
 fdisk
+faust
 ffmpeg
 file
 findutils

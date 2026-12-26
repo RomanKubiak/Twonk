@@ -771,6 +771,11 @@ set_source_files_properties(cells/pro600/main.cpp PROPERTIES COMPILE_OPTIONS "-O
 twonk_cell(modular SOURCES cells/modular/main.cpp LUA cells/modular/panel.lua LUA_LIB cells/runtime/neon.lua LUA_DATA cells/modular/patches.lua)
 set_target_properties(modular PROPERTIES CXX_STANDARD 20)
 set_source_files_properties(cells/modular/main.cpp PROPERTIES COMPILE_OPTIONS "-O3")
+target_link_libraries(modular PRIVATE ${CMAKE_DL_LIBS})
+# its Faust modules' sources, to copy from for a version of one's own (scripture/brain/cells/modular.md)
+file(GLOB RACK_FAUST CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/cells/modular/faust/*.dsp)
+add_custom_command(TARGET modular POST_BUILD COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/cells/faust
+                   COMMAND ${CMAKE_COMMAND} -E copy_if_different ${RACK_FAUST} ${CMAKE_BINARY_DIR}/cells/faust)
 
 # JD990: gearmulator's Roland JD-990 (GPL-3.0) running the instrument's own firmware, which is not in the
 # repository either: left out without it, as QUADRAVERB is. Its waves are in more ROMs: the JD-990's own three

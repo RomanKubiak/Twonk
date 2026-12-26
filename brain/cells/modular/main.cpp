@@ -22,7 +22,12 @@ public:
             case mult: made[m] = std::make_unique<Mult>(); break;
             case bxr: made[m] = std::make_unique<Bxr>(); break;
             case audioIo: made[m] = std::make_unique<AudioIo>(); break;
-            default: made[m] = std::make_unique<CvMidi>(); break;
+            case cvMidi: made[m] = std::make_unique<CvMidi>(); break;
+            default: {
+                auto f = std::make_unique<FaustModule>(faustOf(list[m].kind));
+                blocks.push_back(f.get()), made[m] = std::move(f);
+                break;
+            }
             }
         }
         bx1 = static_cast<int>(std::find_if(std::begin(list), std::end(list), [](const Place& p) { return p.kind == bxr; }) - std::begin(list));
@@ -33,6 +38,7 @@ public:
         if (sampleRate > 0.0f) rate = static_cast<double>(sampleRate);
         for (auto& m : made) m->prepare(rate);
         apply();
+        if (!shop) shop = std::make_unique<Workshop>(blocks);
     }
     void reset() override
     {
@@ -83,6 +89,7 @@ public:
         AudioIo& a = static_cast<AudioIo&>(*made[static_cast<std::size_t>(io1)]);
         for (std::size_t o = 0; o < 4; ++o) to[static_cast<std::size_t>(l.outLevels) + o] = static_cast<float>(a.peak[o]), a.peak[o] = 0.0;
     }
+    bool changed() override { return shop && shop->changed(); }
     void paramText(int index, float value, char* to, std::size_t size) const override
     {
         const Layout& l = layout();
@@ -101,6 +108,7 @@ public:
             else if (!made[static_cast<std::size_t>(m)]->text(knob, at, value, to, size) && what.format) std::snprintf(to, size, what.format, static_cast<double>(value));
             return;
         }
+        if (shop && index >= l.faust && index < l.faust + faustKinds) return shop->text(index - l.faust, value > 0.5f, to, size);
         std::snprintf(to, size, "%.0f", static_cast<double>(value));
     }
 
@@ -120,8 +128,9 @@ private:
         const Layout& l = layout();
         std::array<bool, modules> here{};
         std::array<std::uint32_t, modules> wanted{};
+        for (FaustModule* f : blocks) f->useYours.store(v[static_cast<std::size_t>(l.faust + f->which)] > 0.5f, std::memory_order_relaxed);
         runs = 0;
-        for (const Kind first : {audioIo, midiCv, collide4, bxr, mult, cvMidi})   // each has its inputs from this sample, where the order allows
+        for (const Kind first : {audioIo, midiCv, lfo, adsr, vco, mixer, vcf, vca, collide4, bxr, mult, cvMidi})   // each has its inputs from this sample, where the order allows
             for (int m = 0; m < modules; ++m) {
                 const std::size_t i = static_cast<std::size_t>(m);
                 if (list[m].kind != first) continue;
@@ -156,6 +165,8 @@ private:
     double rate = 48000.0;
     std::array<float, cell::maxParams> v{};
     std::array<std::unique_ptr<Module>, modules> made;
+    std::vector<FaustModule*> blocks;
+    std::unique_ptr<Workshop> shop;   ///< (after the modules: it is gone before them)
     std::array<Module*, modules> order{};
     std::array<int, modules> which{};
     std::array<Wires, modules> wires{};

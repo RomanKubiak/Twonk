@@ -501,11 +501,11 @@ test_pro600: test_pro600.cpp ../src/CellHost.cpp ../include/CellHost.hpp pro600_
 # the 99€ page's rack
 RK = ../cells/modular
 RK_FLAGS = -std=c++20 -O2 -I../cells/runtime -I$(RK)
-modular_test: $(wildcard $(RK)/*.*) $(CELL_DEPS) ../cells/runtime/neon.lua
+modular_test: $(wildcard $(RK)/*.* $(RK)/faust/*.*) $(CELL_DEPS) ../cells/runtime/neon.lua
 	$(CC) -c -o sections_md.o -DCELL_UI_LUA='"$(abspath $(RK)/panel.lua)"' -DCELL_UI_LUA_LIB='"$(abspath ../cells/runtime/neon.lua)"' -DCELL_UI_LUA_DATA='"$(abspath $(RK)/patches.lua)"' ../cells/runtime/Sections.S
-	$(PROGRAM) $(CXXFLAGS) $(RK_FLAGS) -I../include -o $@ $(RK)/main.cpp ../cells/runtime/Cell.cpp sections_md.o -lpthread
-test_modular: test_modular.cpp ../src/CellHost.cpp ../include/CellHost.hpp $(wildcard $(RK)/*.*) modular_test
-	$(PROGRAM) $(CXXFLAGS) $(RK_FLAGS) $(INC) -o $@ test_modular.cpp ../src/CellHost.cpp ../cells/runtime/Cell.cpp -lpthread
+	$(PROGRAM) $(CXXFLAGS) $(RK_FLAGS) -I../include -o $@ $(RK)/main.cpp ../cells/runtime/Cell.cpp sections_md.o -lpthread -ldl
+test_modular: test_modular.cpp ../src/CellHost.cpp ../include/CellHost.hpp $(wildcard $(RK)/*.* $(RK)/faust/*.*) modular_test
+	$(PROGRAM) $(CXXFLAGS) $(RK_FLAGS) $(INC) -o $@ test_modular.cpp ../src/CellHost.cpp ../cells/runtime/Cell.cpp -lpthread -ldl
 # gearmulator's JD-990, likewise; its effects chips interpreted, and the waves of whichever ROMs are here
 JD = ../cells/jd990
 JD_SRC = $(shell find $(JD)/upstream -name '*.cpp' -not -path '*/asmjit/*' -not -name 'jit_x64_*')

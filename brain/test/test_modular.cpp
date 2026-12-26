@@ -693,6 +693,198 @@ std::vector<Patch> patches()
     return all;
 }
 
+/// @brief The frequency of what rises through the middle, over the last @p seconds of @p l.
+double pitchOf(const Line& l, double seconds)
+{
+    const std::size_t from = l.size() - static_cast<std::size_t>(seconds * fs);
+    double middle = 0.0, first = -1.0, last = 0.0;
+    for (std::size_t i = from; i < l.size(); ++i) middle += l[i] / static_cast<double>(l.size() - from);
+    int n = -1;
+    for (std::size_t i = from + 1; i < l.size(); ++i)
+        if (l[i - 1] < middle && l[i] >= middle) {
+            last = static_cast<double>(i) - (l[i] - middle) / (l[i] - l[i - 1]), ++n;
+            if (first < 0) first = last;
+        }
+    return n > 0 ? n * fs / (last - first) : 0.0;
+}
+double cents(double a, double b) { return a > 0 ? 1200.0 * std::log2(a / b) : 1e9; }
+
+void vcoIs()
+{
+    std::puts("VCO:");
+    Rig r({"io1", "vo1", "vo2", "mc1"});
+    const double c2 = 65.40639;
+    r.probe("vo1.sine"), r.run(1.0);
+    near("0 V at 8' is C2, cents off", cents(pitchOf(r.out[0], 0.8), c2), 0, 0.5);
+    near("its level, V", tone(r.out[0], c2, 36000) * 10, 5, 0.05);
+    near("its third harmonic, dB", 20 * std::log10(tone(r.out[0], 3 * c2, 36000) / tone(r.out[0], c2, 36000) + 1e-9), -90, 25);
+    r.set("vo1.range", 5), r.set("vo1.tune", 7), r.run(1.0);
+    near("2' and seven semitones up, cents off", cents(pitchOf(r.out[0], 0.8), c2 * 4 * std::exp2(7 / 12.0)), 0, 0.5);
+    r.set("vo1.range", 3), r.set("vo1.tune", 0), r.cable("mc1.cv1", "vo1.voct");
+    r.pending = {message(0x90, 69, 100)}, r.run(1.0);
+    near("the note A4, Hz", pitchOf(r.out[0], 0.8), 440, 0.15);
+    r.probe("vo1.sub"), r.run(1.0);
+    near("... the sub, Hz", pitchOf(r.out[0], 0.8), 220, 0.1);
+    // what a naive saw at 3520 Hz folds back: 48000 - 13 x 3520 = 2240 Hz
+    r.probe("vo1.saw"), r.set("vo1.range", 5), r.set("vo1.tune", 12), r.run(1.0);
+    near("a saw at 3520 Hz: its fundamental, V", tone(r.out[0], 3520) * 10, 5 * 2 / rack::pi, 0.25);
+    near("... folded back at 2240 Hz, dB under it", 20 * std::log10(tone(r.out[0], 2240) / tone(r.out[0], 3520)), -60, 22);
+    // sync: whatever it is tuned to, it repeats with the other
+    r.set("vo1.range", 3), r.set("vo1.tune", 4.3), r.cable("mc1.cv1", "vo2.voct"), r.cable("vo2.pulse", "vo1.sync");
+    r.run(1.0);
+    const Line& l = r.out[0];
+    double off = 0.0, all = 0.0;
+    for (int k = 1; k < 20; ++k) all += tone(l, 440.0 * k), off += tone(l, 440.0 * k + 40.0);   // (48000 is 109 x 440 + 40: what is folded back is there)
+    std::printf("  synced: folded back, %.1f dB under the harmonics\n", 20 * std::log10(off / all));
+    CHECK(all > 0.3 && off < 0.02 * all);
+    // pulse width, and linear FM through nothing worse than standing still
+    r.cable("", "vo1.sync"), r.set("vo1.tune", 0), r.probe("vo1.pulse"), r.set("vo1.pw", 0.25), r.run(1.0);
+    double high = 0.0;
+    for (std::size_t i = 0; i < 24000; ++i) high += r.out[0][r.out[0].size() - 24000 + i] > 0 ? 1.0 / 24000 : 0.0;
+    near("a pulse of a quarter", high, 0.25, 0.01);
+}
+
+void vcfIs()
+{
+    std::puts("VCF:");
+    Rig r({"io1", "vf1"});
+    double hz = 0.0;
+    r.feed = [&hz](int, long n) { return 0.05 * std::sin(2 * rack::pi * hz * static_cast<double>(n) / fs); };   // half a volt
+    r.cable("io1.a", "vf1.in"), r.set("vf1.cutoff", std::log2(1000.0 / 16) / 10);
+    const auto gain = [&](const char* out, double at) {
+        hz = at, r.probe(out), r.run(0.7);
+        return 20 * std::log10(tone(r.out[0], at) / 0.05);
+    };
+    CHECK(r.text("vf1.cutoff") == "1.00 kHz" || r.text("vf1.cutoff") == "1000 Hz");
+    near("LP 24 far below, dB", gain("vf1.lp24", 60), 0, 0.3);
+    near("... at 1 kHz, where it stands", gain("vf1.lp24", 1000), -12.04, 0.3);
+    near("... from 3 to 6 kHz", gain("vf1.lp24", 6000) - gain("vf1.lp24", 3000), -23, 2);
+    near("LP 12 at 1 kHz", gain("vf1.lp12", 1000), -6.02, 0.3);
+    near("BP at 1 kHz", gain("vf1.bp", 1000), 0, 0.3);
+    near("BP at 100 Hz", gain("vf1.bp", 100), -14, 1);
+    near("HP at 125 Hz", gain("vf1.hp", 125), -72.4, 2);
+    near("HP at 10 kHz", gain("vf1.hp", 10000), 0, 0.4);
+    r.feed = nullptr, r.set("vf1.res", 1), r.probe("vf1.lp24"), r.run(1.5);
+    near("full resonance sings where it stands, cents off", cents(pitchOf(r.out[0], 0.5), 1000), 0, 25);
+    const double loud = tone(r.out[0], pitchOf(r.out[0], 0.5)) * 10;
+    near("... V", loud, 3, 0.7);
+}
+
+void adsrIs()
+{
+    std::puts("ADSR:");
+    Rig r({"io1", "mc1", "ad1"});
+    r.set("mc1.mode", 3);
+    r.cable("mc1.gate1", "ad1.gate"), r.probe("ad1.env");
+    r.set("ad1.a", 0.5), r.set("ad1.d", 0.5), r.set("ad1.s", 0.5), r.set("ad1.r", 0.5);   // 100 ms each
+    CHECK(r.text("ad1.a") == "100 ms");
+    near("at rest", r.volt("ad1.env"), 0, 1e-3);
+    r.pending = {message(0x90, 60, 100)}, r.run(1.0);
+    const auto at = [&](double t) { return r.out[0][static_cast<std::size_t>(t * fs)] * 10; };
+    const std::size_t top = static_cast<std::size_t>(std::max_element(r.out[0].begin(), r.out[0].end()) - r.out[0].begin());
+    near("the top, V", at(static_cast<double>(top) / fs), 10, 0.02), near("... after, s", static_cast<double>(top) / fs, 0.1, 0.002);
+    near("100 ms of decay, V", at(0.2), 5.25, 0.05), near("sustained", at(0.95), 5, 0.01);
+    near("the other way up", r.volt("ad1.inv"), -5, 0.01);
+    r.probe("ad1.env"), r.pending = {message(0x80, 60, 0)}, r.run(1.0);
+    near("100 ms after it is let go", at(0.1), 0.25, 0.02), near("and gone", at(0.95), 0, 1e-3);
+    r.cable("mc1.clock", "ad1.retrig"), r.running = true, r.pending = {message(0x90, 60, 100)}, r.run(3.0);
+    near("retriggered by the clock: up again", *std::max_element(r.out[0].end() - 48000, r.out[0].end()) * 10, 10, 0.05);
+}
+
+void lfoIs()
+{
+    std::puts("LFO:");
+    Rig r({"io1", "lf1"});
+    r.set("lf1.rate", std::log10(5.0 / 0.02) / 3), r.probe("lf1.sine"), r.run(3.0);
+    near("5 Hz", pitchOf(r.out[0], 2.5), 5, 0.01);
+    CHECK(r.text("lf1.rate") == "5.00 Hz");
+    near("up to, V", *std::max_element(r.out[0].begin(), r.out[0].end()) * 10, 5, 0.02);
+    r.set("lf1.range", 1), r.run(1.0);
+    near("FAST: 250 Hz", pitchOf(r.out[0], 0.8), 250, 0.3);
+    CHECK(r.text("lf1.rate") == "250 Hz");
+    r.set("lf1.range", 0), r.probe("lf1.sh"), r.run(2.0);
+    int steps = 0;
+    for (std::size_t i = 1; i < r.out[0].size(); ++i) steps += std::fabs(r.out[0][i] - r.out[0][i - 1]) > 1e-6;
+    near("S&H: steps in two seconds", steps, 10, 1);
+    r.probe("lf1.noise"), r.run(1.0);
+    double sum = 0.0, power = 0.0;
+    for (double x : r.out[0]) sum += x * 10, power += x * x * 100;
+    near("noise: V rms", std::sqrt(power / static_cast<double>(r.out[0].size())), 5 / std::sqrt(3.0), 0.05), near("... in the middle", sum / static_cast<double>(r.out[0].size()), 0, 0.05);
+}
+
+void vcaAndMixer()
+{
+    std::puts("VCA, MIXER:");
+    Rig r({"io1", "va1", "mx1"});
+    r.feed = [](int c, long) { return c == 0 ? 0.4 : c == 1 ? 0.5 : 0.8; };   // 4 V, 5 V, 8 V
+    r.cable("io1.a", "va1.in");
+    near("shut", r.volt("va1.out"), 0, 1e-4);
+    r.cable("io1.b", "va1.cv");
+    near("5 V of CV: half", r.volt("va1.out"), 2, 0.01);
+    r.cable("io1.c", "va1.vel");
+    near("... and 8 V of VEL: 0.4", r.volt("va1.out"), 1.6, 0.01);
+    r.set("va1.resp", 1);
+    near("... EXP: its cube", r.volt("va1.out"), 4 * 0.064, 0.005);
+    r.cable("", "va1.cv"), r.set("va1.gain", 1), r.set("va1.resp", 0);
+    near("GAIN full up", r.volt("va1.out"), 4, 0.01);
+    r.cable("io1.a", "mx1.in1"), r.cable("io1.b", "mx1.in4"), r.set("mx1.l1", 1), r.set("mx1.l4", 0.5);
+    near("4 V + a quarter of 5 V", r.volt("mx1.out"), 5.25, 0.01);
+    near("upside down", r.volt("mx1.inv"), -5.25, 0.01);
+    r.set("mx1.master", 1);
+    near("four times that: rounded off", r.volt("mx1.out"), 10, 0.3);
+    CHECK(r.text("mx1.master") == "+12.0 dB" && r.text("mx1.l1") == "+0.0 dB");
+}
+
+/// @brief A file of the user's in place of a built-in one, while it runs. With no faust here it says so.
+void ownFile()
+{
+    std::puts("a file of one's own:");
+    char dir[] = "/tmp/twonk-test-faust-XXXXXX";
+    CHECK(mkdtemp(dir) != nullptr);
+    setenv("TWONK_FAUST", dir, 1);
+    const std::string file = std::string(dir) + "/vca.dsp";
+    {
+        Rig r({"io1", "va1", "va2"});
+        r.feed = [](int, long) { return 0.4; };
+        r.cable("io1.a", "va1.in"), r.cable("va1.out", "va2.in"), r.set("va1.gain", 1), r.set("va2.gain", 1);
+        near("the built-in ones", r.volt("va2.out"), 4, 0.01);
+        CHECK(r.text("faust.va") == "FAUST");
+        const auto wait = [&](const std::function<bool(const std::string&)>& done) {
+            const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(40);
+            while (!done(r.text("faust.va")) && std::chrono::steady_clock::now() < end) std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            return r.text("faust.va");
+        };
+        const auto settled = [](const std::string& s) { return s != "FAUST" && s != "COMPILING..."; };
+        std::ofstream(file) << "gain = hslider(\"gain\", 0, 0, 1, 0.001);\nprocess(in, cv, vel) = in*gain*0.5;\n";
+        std::string s = wait(settled);
+        if (s == "FAUST IS NOT INSTALLED") std::puts("  NOT TESTED: there is no program faust here (TWONK_FAUST_PROGRAM)");
+        else {
+            CHECK(s == "FAUST: YOURS");
+            near("both halve now", r.volt("va2.out"), 1, 0.001);
+            r.set("faust.va", 0);
+            near("switched off: the built-in ones", r.volt("va2.out"), 4, 0.01);
+            CHECK(r.text("faust.va") == "FAUST: BUILT IN");
+            r.set("faust.va", 1);
+            std::ofstream(file) << "process(in, cv, vel) = in*gain\n+;\n";
+            s = wait([](const std::string& t) { return t.rfind("LINE", 0) == 0; });
+            std::printf("  a mistake in it: %s\n", s.c_str());
+            CHECK(s.rfind("LINE ", 0) == 0);
+            near("... the last good one plays on", r.volt("va2.out"), 1, 0.001);
+            std::ofstream(file) << "process = _;\n";
+            s = wait([](const std::string& t) { return t.rfind("NEEDS", 0) == 0; });
+            CHECK(s == "NEEDS 3 IN, 1 OUT");
+            std::ofstream(file) << "process(in, cv, vel) = in/(vel - 10);\n";   // no number: silence, and nothing breaks
+            wait([](const std::string& t) { return t == "FAUST: YOURS"; });
+            near("one that makes no number", r.volt("va2.out"), 0, 1e-6);
+            std::filesystem::remove(file);
+            wait([](const std::string& t) { return t == "FAUST"; });
+            near("the file gone: built in again", r.volt("va2.out"), 4, 0.01);
+        }
+    }
+    unsetenv("TWONK_FAUST");
+    std::filesystem::remove_all(dir);
+}
+
 void everyPatch()
 {
     std::puts("the panel's patches:");
@@ -726,7 +918,7 @@ void everyPatch()
 void storm()
 {
     // every input driven by whatever is there, at random, feedback included: it stays finite and in the rails
-    Rig r({"io1", "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "cm1", "bx1", "bx2"});
+    Rig r({"io1", "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "cm1", "bx1", "bx2", "vf1", "vo1", "lf1", "va1", "ad1", "mx1", "vo2", "vo3", "vf2", "ad2", "ad3", "lf2", "va2", "va3", "mx2"});
     r.feed = [](int c, long n) { return std::sin(0.1 * (c + 1) * static_cast<double>(n)); };
     std::uint32_t seed = 1;
     const auto rnd = [&seed] { return static_cast<double>((seed = seed * 1664525u + 1013904223u) >> 8) / 16777216.0; };
@@ -775,6 +967,22 @@ void cost()
         r.run(4.0);
         clock_gettime(CLOCK_THREAD_CPUTIME_ID, &b);
         std::printf("  %s: %.2f %% of a core here\n", two ? "two COLLIDE 4s" : "one COLLIDE 4", (static_cast<double>(b.tv_sec - a.tv_sec) + static_cast<double>(b.tv_nsec - a.tv_nsec) * 1e-9) / 4.0 * 100.0);
+    }
+}
+
+/// @brief What a patch of the factory's costs.
+void costOf(const char* name)
+{
+    for (const Patch& p : patches()) {
+        if (p.name != name) continue;
+        Rig r;
+        for (const auto& [id, x] : p.values) r.values[static_cast<std::size_t>(r.index(id))] = x;
+        r.give(), r.pending = {message(0x90, 48, 100)};
+        timespec a{}, b{};
+        clock_gettime(CLOCK_THREAD_CPUTIME_ID, &a);
+        r.run(4.0);
+        clock_gettime(CLOCK_THREAD_CPUTIME_ID, &b);
+        std::printf("  %s: %.2f %% of a core here\n", name, (static_cast<double>(b.tv_sec - a.tv_sec) + static_cast<double>(b.tv_nsec - a.tv_nsec) * 1e-9) / 4.0 * 100.0);
     }
 }
 
@@ -834,9 +1042,16 @@ int main()
     oscillator();
     detector();
     boxcar();
+    vcoIs();
+    vcfIs();
+    adsrIs();
+    lfoIs();
+    vcaAndMixer();
+    ownFile();
     everyPatch();
     storm();
     cost();
+    costOf("MONO SYNTH");
     process();
     if (failures) std::printf("%d FAILED\n", failures);
     else std::puts("modular: all passed");

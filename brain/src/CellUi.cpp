@@ -75,6 +75,7 @@ bool readSections(const std::string& path, Sections& out, std::string& error)
 
 namespace {
 
+constexpr std::size_t drawLimit = 12288;       ///< Things on a canvas in one frame: a rack full of modules is some thousands.
 constexpr int instructionLimit = 2000000;   ///< What one call of a script may run (as libctrlr's).
 constexpr const char* selfKey = "twonk.cellui";
 
@@ -388,7 +389,7 @@ struct CellUiLua {
     static CellUi::Command& add(lua_State* L, CellUi::Command::Kind kind, int options)
     {
         CellUi& ui = self(L);
-        if (ui.commands.size() >= 4096) luaL_error(L, "too much drawn (4096 things)");
+        if (ui.commands.size() >= drawLimit) luaL_error(L, "too much drawn (12288 things)");
         ui.commands.emplace_back();
         CellUi::Command& c = ui.commands.back();
         c.kind = kind;
@@ -409,7 +410,7 @@ struct CellUiLua {
         lua_concat(L, 2);   // the key stays Lua's: an error must not pass over a std::string
         const std::size_t from = ui.commands.size();
         if (const std::vector<CellUi::Command>* known = ui.keptAs(lua_tostring(L, 3))) {
-            if (from + known->size() > 4096) luaL_error(L, "too much drawn (4096 things)");
+            if (from + known->size() > drawLimit) luaL_error(L, "too much drawn (12288 things)");
             ui.commands.insert(ui.commands.end(), known->begin(), known->end());
             return 0;
         }

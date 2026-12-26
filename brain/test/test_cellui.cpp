@@ -342,7 +342,7 @@ int main(int, char** argv)
             function onDraw(w, h)
               draw.keep("a" .. param.get("gain"), still)
               draw.text(tostring(calls), 0, 0)
-              if w == 77 then draw.keep("many", function() for i = 1, 3000 do draw.rect(0, 0, 1, 1) end end) draw.keep("many", still) end
+              if w == 77 then draw.keep("many", function() for i = 1, 9000 do draw.rect(0, 0, 1, 1) end end) draw.keep("many", still) end
             end
         )";
         FakeHost host;
@@ -1116,7 +1116,7 @@ int main(int, char** argv)
         const auto io = [&](float x, float y) { return std::array<float, 2>{start + x * z, 62 + y * z}; };
         const auto co = [&](float x, float y) { return io(352 + x, y); };
         const std::array<float, 2> nowhere{60, 500}, mon = co(246.4f, 766.3f), mag = co(587.8f, 766.3f);
-        constexpr float sheet = (1000.0f - 190 - 6 * 84) / 2 + 80;   // eleven of the factory's: six rows
+        constexpr float sheet = (1000.0f - 190 - 8 * 84) / 2 + 80;   // fifteen of the factory's: eight rows
         tap(424, 28), tap(400, sheet + 30);   // PATCHES, the first: FREQUENCY SHIFTER
         CHECK(value("co1.hilbert") == 1 && value("io1.o1l.from") == 6 && value("io1.o1r.from") == 7 && value("co1.at") == 2);
         drag(io(232, 498), io(232, 590));
@@ -1140,7 +1140,7 @@ int main(int, char** argv)
         drag(io(60, 16), {1950, 80});   // AUDIO I/O to the end of the row
         CHECK(value("co1.at") == 1 && value("io1.at") == 2);
         tap(424, 28);
-        const float foot = sheet + 6 * 84 + 40;
+        const float foot = sheet + 8 * 84 + 40;
         tap(500, foot);                        // SAVE THIS ONE
         tap(450, 360), tap(1290, 270);         // "1", SAVE
         CHECK(host.mine.size() == 1 && host.mine[0].name == "1");
@@ -1149,7 +1149,7 @@ int main(int, char** argv)
         CHECK(value("co1.at") == 1);
         tap(gone, 80);
         CHECK(value("co1.at") == 0 && value("co1.hilbert") == 0 && value("io1.o1l.from") == 0 && value("io1.o1r.from") == 0 && value("io1.at") == 2);
-        tap(424, 28), tap(1100, sheet + 5 * 84 + 30);   // the saved one, after the factory's
+        tap(424, 28), tap(1100, sheet + 7 * 84 + 30);   // the saved one, after the factory's
         CHECK(value("co1.hilbert") == 1 && value("io1.o1l.from") == 8 && value("co1.at") == 1);
         // larger, the page is pushed both ways by its bars: MON's plug found again where it went
         tap(900, 28), tap(900, 28);
@@ -1181,6 +1181,13 @@ int main(int, char** argv)
             CHECK(value("co1.at") == 1 && value("io1.at") == 26);
             drag({narrow + 60 * half, 62 + 910 * half}, {narrow + 100 * half, 62 + 400 * half});
             CHECK(value("io1.at") == 1 && value("co1.at") == 2);
+        }
+        {   // every module there is, two rows of them in sight: not too much for a frame
+            const std::map<int, float> was = host.values;
+            for (int m = 0; m < rack::modules; ++m) host.values[ui.find(std::string(rack::list[m].id) + ".at")] = static_cast<float>(1 + 25 * (m / 14) + m % 14);
+            ui.draw("", 2000, 1000, {});
+            CHECK(ui.error().empty());
+            host.values = was;
         }
         tap(900, 28);                     // 1X again
         tap(1910, 28);

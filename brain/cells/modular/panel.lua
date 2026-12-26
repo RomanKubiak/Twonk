@@ -4,10 +4,12 @@
 
 local H, MH, HP, HEAD, BAR = 1000, 880, 34.8, 62, 34
 local W = 2000
+local pi, exp = math.pi, math.exp
 local colourOf = { audio = pink, cv = cyan, gate = yellow, trigger = orange, clock = green }
 
 -- the modules, in the order of the cell's list (Rack.hpp): an output's number is its module's place here and its own
-local list = { "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "io1", "cm1", "bx1", "bx2" }
+local list = { "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "io1", "cm1", "bx1", "bx2",
+  "vf1", "vo1", "lf1", "va1", "ad1", "mx1", "vo2", "vo3", "vf2", "ad2", "ad3", "lf2", "va2", "va3", "mx2" }
 local EACH = 16
 local function px2(x) return (x - 193) * 1.94 end   -- COLLIDE 4 as measured in its manual's drawing
 local function py2(y) return (y - 323) * 1.94 end
@@ -52,6 +54,26 @@ kinds.bx = { name = "BXR", hp = 14, colour = yellow,
     { "cvarg", "ARG", px3(655), py3(1375), "cv" }, { "cvfunc", "FUNC", px3(808), py3(1375), "cv" }, { "cvdist", "DIST", px3(963), py3(1375), "cv" },
     { "in1", "IN 1", px3(655), py3(1585), "audio" }, { "in2", "IN 2", px3(963), py3(1585), "audio" } },
   outs = { { "g1", "1", px3(1117), py3(1375), "trigger" }, { "g2", "2", px3(1270), py3(1375), "trigger" }, { "osc", "OSC", px3(1117), py3(1585), "audio" }, { "out", "OUT", px3(1270), py3(1585), "audio" } } }
+-- the Faust modules (cells/modular/faust): inputs on one line, outputs under them
+local function lineOf(w, y, all)
+  for i, j in ipairs(all) do all[i] = { j[1], j[2], w * (i - 0.5) / #all, y, j[3] } end
+  return all
+end
+local function faust(name, hp, colour, ins, outs)
+  return { name = name, hp = hp, colour = colour, written = "faust", ins = lineOf(hp * HP, 634, ins), outs = lineOf(hp * HP, 760, outs) }
+end
+kinds.vo = faust("VCO", 10, cyan, { { "voct", "V/OCT", "cv" }, { "fmin", "FM", "cv" }, { "pwmin", "PWM", "cv" }, { "sync", "SYNC", "audio" } },
+  { { "saw", "SAW", "audio" }, { "pulse", "PULSE", "audio" }, { "tri", "TRI", "audio" }, { "sine", "SINE", "audio" }, { "sub", "SUB", "audio" } })
+kinds.vf = faust("VCF", 10, yellow, { { "in", "IN", "audio" }, { "voct", "V/OCT", "cv" }, { "fm1in", "FM 1", "cv" }, { "fm2in", "FM 2", "cv" }, { "resin", "RES", "cv" } },
+  { { "lp24", "LP 24", "audio" }, { "lp12", "LP 12", "audio" }, { "bp", "BP", "audio" }, { "hp", "HP", "audio" } })
+kinds.ad = faust("ADSR", 8, green, { { "gate", "GATE", "gate" }, { "retrig", "RETRIG", "trigger" } }, { { "env", "ENV", "cv" }, { "inv", "-ENV", "cv" } })
+kinds.lf = faust("LFO", 8, violet, { { "ratein", "RATE", "cv" }, { "reset", "RESET", "trigger" } }, {})
+for i, o in ipairs({ { "sine", "SINE", "cv" }, { "tri", "TRI", "cv" }, { "saw", "SAW", "cv" }, { "square", "SQUARE", "gate" }, { "sh", "S&H", "cv" }, { "noise", "NOISE", "audio" } }) do
+  kinds.lf.outs[i] = { o[1], o[2], 8 * HP * ((i - 1) % 3 + 0.5) / 3, i < 4 and 682 or 772, o[3] }
+end
+for _, j in ipairs(kinds.lf.ins) do j[4] = 590 end
+kinds.va = faust("VCA", 8, pink, { { "in", "IN", "audio" }, { "cv", "CV", "cv" }, { "vel", "VEL", "cv" } }, { { "out", "OUT", "audio" } })
+kinds.mx = faust("MIXER", 8, orange, { { "in1", "IN 1", "audio" }, { "in2", "IN 2", "audio" }, { "in3", "IN 3", "audio" }, { "in4", "IN 4", "audio" } }, { { "out", "OUT", "audio" }, { "inv", "-OUT", "audio" } })
 local function kindOf(id) return kinds[id:sub(1, 2)] end
 
 -- every jack by its name, every output by its number
@@ -179,7 +201,7 @@ end
 local function refresh()
   if mine.version() ~= mineVersion then mineVersion, mineList = mine.version(), mine.list() end
 end
-local aside = { note = true, velocity = true }
+local aside = { note = true, velocity = true, ["faust.vo"] = true, ["faust.vf"] = true, ["faust.ad"] = true, ["faust.lf"] = true, ["faust.va"] = true, ["faust.mx"] = true }
 local function load(values, name)
   for _, id in ipairs(param.list()) do
     if not aside[id] then
@@ -407,6 +429,118 @@ function bodies.bx(id, w)
   write("AI SYNTHESIS  AI250", 20, 842, w - 40, 2, tint(white, 0.55), 0)
 end
 
+-- the subtractive synth's: what each does is drawn in a window between its knobs and its jacks
+local function window(x, y, w, h, c, f)   -- f(0 to 1) is -1 to 1
+  rect(x, y, w, h, { colour = "#05050f", fill = true })
+  line(x, y + h / 2, x + w, y + h / 2, tint(c, 0.25), 1)
+  local to = {}
+  for i = 0, 72 do
+    to[2 * i + 1] = ox + (x + 4 + (w - 8) * i / 72) * s
+    to[2 * i + 2] = oy + (y + h / 2 - max(-1, min(1, f(i / 72))) * (h / 2 - 8)) * s
+  end
+  draw.path(to, { colour = c, thick = 2 * s, glow = 3 * s })
+  rect(x, y, w, h, { colour = tint(c, 0.6), thick = 1.5 })
+end
+local function whose(id, w)   -- whose program plays: the one built in, or a file of the user's
+  local v, c = "faust." .. id:sub(1, 2), kindOf(id).colour
+  local said = param.text(v)
+  local yours = said ~= "FAUST"
+  if yours and tap(8, 822, w - 16, 50) then touched = false param.set(v, param.get(v) > 0.5 and 0 or 1) end
+  if yours then rect(8, 826, w - 16, 42, { colour = tint(c, 0.5), thick = 1.5 }) end
+  if yours then write(said, 12, 847, w - 24, 2, white, 0) end
+end
+function bodies.vo(id, w)
+  local function k(name) return id .. "." .. name end
+  field(k("range"), 8, 62, w / 2 - 11, 50, cyan, "RANGE") field(k("fmmode"), w / 2 + 3, 62, w / 2 - 11, 50, cyan, "FM IS")
+  turn(k("tune"), w * 0.32, 200, 42, cyan, "TUNE") turn(k("fine"), w * 0.77, 200, 31, cyan, "FINE")
+  turn(k("pw"), w / 6, 352, 29, violet, "WIDTH") turn(k("pwm"), w / 2, 352, 29, violet, "PWM") turn(k("fm"), w * 5 / 6, 352, 29, pink, "FM")
+  local pw = param.get(k("pw"))
+  window(14, 440, w - 28, 116, cyan, function(t)
+    local n = min(3, floor(t * 4)) local x = t * 4 - n
+    if n == 0 then return (2 * x - 1) * 0.9 elseif n == 1 then return x < max(0.02, min(0.98, pw)) and 0.9 or -0.9 elseif n == 2 then return (1 - 4 * abs(x - 0.5)) * 0.9 end
+    return -cos(2 * pi * x) * 0.9
+  end)
+  whose(id, w)
+end
+function bodies.vf(id, w)
+  local function k(name) return id .. "." .. name end
+  turn(k("cutoff"), w * 0.32, 142, 46, yellow, "CUTOFF") turn(k("res"), w * 0.77, 142, 34, yellow, "RESONANCE")
+  turn(k("fm1"), w / 6, 312, 29, green, "FM 1") turn(k("fm2"), w / 2, 312, 29, green, "FM 2") turn(k("drive"), w * 5 / 6, 312, 29, red, "DRIVE")
+  local cut, fb = 10 * param.get(k("cutoff")), 5 * param.get(k("res"))
+  window(14, 412, w - 28, 144, yellow, function(t)   -- LP 24, 16 Hz to 16 kHz, +24 to -48 dB
+    local f = 2 ^ (10 * t - cut)
+    -- (1 + jf)^4 + k
+    local a, b = 1 - f * f, 2 * f
+    local re, im = a * a - b * b + fb, 2 * a * b
+    return (20 * log(max(1e-6, (1 + 0.3 * fb) / max(1e-3, sqrt(re * re + im * im))), 10) + 12) / 36
+  end)
+  whose(id, w)
+end
+function bodies.ad(id, w)
+  local function k(name) return id .. "." .. name end
+  turn(k("a"), w * 0.27, 138, 34, green, "ATTACK") turn(k("d"), w * 0.73, 138, 34, green, "DECAY")
+  turn(k("s"), w * 0.27, 302, 34, green, "SUSTAIN") turn(k("r"), w * 0.73, 302, 34, green, "RELEASE")
+  local a, d, s, r = 0.02 + 0.26 * param.get(k("a")), 0.02 + 0.26 * param.get(k("d")), param.get(k("s")), 0.02 + 0.26 * param.get(k("r"))
+  window(14, 412, w - 28, 144, green, function(t)
+    local e
+    if t < a then e = 1.3 * (1 - exp(-1.466 * t / a)) elseif t < 0.66 then e = s + (1 - s) * exp(-3 * (t - a) / d) else e = s * exp(-3 * (t - 0.66) / r) end
+    return 2 * e - 1
+  end)
+  local e = max(0, min(1, meter.get(k("env")) / 10))
+  rect(16, 554 - 140 * e, 7, 140 * e, { colour = white, fill = true, glow = 6 * e })
+  whose(id, w)
+end
+function bodies.lf(id, w)
+  local function k(name) return id .. "." .. name end
+  field(k("range"), 8, 62, w - 16, 50, violet, "RANGE")
+  turn(k("rate"), w * 0.3, 200, 40, violet, "RATE") turn(k("warp"), w * 0.75, 200, 31, violet, "WARP")
+  local top = 0.02 + 0.96 * param.get(k("warp"))
+  local function tri(x) return x < top and 2 * x / top - 1 or 1 - 2 * (x - top) / (1 - top) end
+  window(14, 300, w - 28, 90, violet, function(t) return sin(pi / 2 * tri(2 * t % 1)) * 0.9 end)
+  window(14, 400, w - 28, 90, violet, function(t) return t < 0.5 and tri(2 * t) * 0.9 or 2 * t - 1 < top and 0.9 or -0.9 end)
+  local v = max(-1, min(1, meter.get(k("sine")) / 5))
+  rect(w / 2 - 5 + v * (w / 2 - 24), 504, 10, 10, { colour = white, fill = true, glow = 8 })
+  whose(id, w)
+end
+function bodies.va(id, w)
+  local function k(name) return id .. "." .. name end
+  field(k("resp"), 8, 62, w - 16, 50, pink, "CURVE")
+  turn(k("gain"), w / 2, 200, 40, pink, "GAIN") turn(k("amount"), w / 2, 352, 34, green, "CV")
+  local curved = pick(k("resp")) == 1
+  window(14, 440, w - 28, 116, pink, function(t) return 2 * (curved and t * t * t or t) - 1 end)
+  whose(id, w)
+end
+function bodies.mx(id, w)
+  local function k(name) return id .. "." .. name end
+  for i = 1, 4 do turn(k("l" .. i), w * (i % 2 == 1 and 0.27 or 0.73), i < 3 and 138 or 296, 33, orange, tostring(i)) end
+  turn(k("master"), w / 2, 466, 42, pink, "LEVEL")
+  whose(id, w)
+end
+
+-- a module written in Faust, which can be another program while it plays, has Faust's name at its top right (their logo, in
+-- pixels). Dim: the program built in; lit: the user's; it blinks while that is compiled, and is red if it cannot be
+local faustLogo = table.concat({
+  "XXXXXXXX       XXX         XX     XXX       XXXXXX      XXXXXXXXXX",
+  "XXXXXXXX       XXXX        XXX    XXX      XXXXXXXX    XXXXXXXXXXX",
+  "XXXXXXXX      XXXXX        XXX    XXX      XXX XXX      XXXXXXXXXX",
+  "XXX           XXXXX        XXX    XXX     XXX              XXX    ",
+  "XXX          XXX XXX       XXX    XXX     XXXX             XXX    ",
+  "XXXXXX       XXX XXX       XXX    XXX      XXXXXX          XXX    ",
+  "XXXXXXX      XX  XXX       XXX    XXX       XXXXXX         XXX    ",
+  "XXXXXXX     XXX   XXX      XXX    XXX         XXXXX        XXX    ",
+  "XXX                        XXX    XXX           XXX        XXX    ",
+  "XXX                        XXX    XXX      X    XXX        XXX    ",
+  "XXX        XXX     XXX     XXXXXXXXX      XXXXXXXXX        XXX    ",
+  "XXX        XXX     XXX      XXXXXXXX      XXXXXXXX         XXX    ",
+  "XXX         XX     XX        XXXXX          XXXXX           XX    " }, "\n")
+local function logo(id, w)
+  local said, c, glow = param.text("faust." .. id:sub(1, 2)), tint(white, 0.6), 0
+  if said == "COMPILING..." then c = frame % 30 < 15 and yellow or tint(yellow, 0.3)
+  elseif said == "FAUST: YOURS" then c, glow = white, 5
+  elseif said ~= "FAUST" and said ~= "FAUST: BUILT IN" and said ~= "" then c, glow = red, 5 end
+  draw.pixels(faustLogo, ox + (w - 10 - 66 * 1.3) * s, oy + 39 * s, 1.3 * s, { colour = c, glow = glow * s })
+end
+
 local function module(m, w)
   local id, k = m.id, kindOf(m.id)
   local c = k.colour
@@ -426,6 +560,7 @@ local function module(m, w)
   if ask then rect(w - 36, 1, 34, BAR - 2, { colour = red, fill = true, glow = 8 }) end
   write(ask and "?" or "X", w - 36, BAR / 2, 34, 3, ask and white or tint(white, 0.6), 0)
   bodies[id:sub(1, 2)](id, w)
+  if k.written then logo(id, w) end
   for _, j in ipairs(k.ins) do jackAt(jacks[id .. "." .. j[1]]) end
   for _, j in ipairs(k.outs) do jackAt(jacks[id .. "." .. j[1]]) end
 end
@@ -548,20 +683,22 @@ function menus.pick()
     end
   end
 end
-local offers = { { "co", "FILTER, THROUGH-ZERO OSCILLATOR, LOCK-IN DETECTOR" }, { "bx", "BOXCAR AVERAGER: ARITHMETIC ON TWO SIGNALS" }, { "mc", "NOTES IN: FOUR CV, FOUR GATES, CLOCK" }, { "mu", "ONE TO THREE, TWICE" }, { "io", "MIXER STRIPS IN AND OUT, LEVELS MATCHED" }, { "cm", "CV AND GATES OUT AS NOTES" } }
+local offers = { { "co", "FILTER, THROUGH-ZERO OSCILLATOR, LOCK-IN DETECTOR" }, { "bx", "BOXCAR AVERAGER: ARITHMETIC ON TWO SIGNALS" }, { "mc", "NOTES IN: FOUR CV, FOUR GATES, CLOCK" }, { "mu", "ONE TO THREE, TWICE" }, { "io", "MIXER STRIPS IN AND OUT, LEVELS MATCHED" }, { "cm", "CV AND GATES OUT AS NOTES" },
+  { "vo", "OSCILLATOR: FIVE WAVES, SYNC, FM, PWM" }, { "vf", "FILTER: FOUR POLES, RESONANCE, DRIVE" }, { "ad", "ENVELOPE FROM A GATE" }, { "lf", "SLOW WAVES, SAMPLE AND HOLD, NOISE" }, { "va", "A CV OPENS IT" }, { "mx", "FOUR INTO ONE, AUDIO OR CV" } }
 function menus.add()
-  local x, y, w = sheet("ADD A MODULE", 1240, 100 + #offers * 100, cyan)
+  local x, y, w = sheet("ADD A MODULE", 1700, 100 + math.ceil(#offers / 2) * 110, cyan)
+  local half = math.ceil(#offers / 2)
   for i, o in ipairs(offers) do
     local k, free, n = kinds[o[1]], nil, 0
     for _, id in ipairs(list) do if id:sub(1, 2) == o[1] then n = n + 1 if not free and not here(id) then free = id end end end
-    local by = y + (i - 1) * 100
-    if tap(x, by, w, 90) then
+    local bx, by, bw = x + (i > half and w / 2 or 0), y + (i - 1) % half * 110, w / 2 - 10
+    if tap(bx, by, bw, 100) then
       if free then add(free) menu = nil return end
       say("NO MORE OF THOSE")
     end
-    box(x, by, w, 90, free and k.colour or dim, false)
-    write(k.name, x + 20, by + 45, 380, 5, free and white or dim, -1)
-    write(free and o[2] or n == 1 and "IT IS IN THE RACK" or "ALL " .. n .. " ARE IN THE RACK", x + 410, by + 45, w - 440, 2.5, tint(white, 0.75), 1)
+    box(bx, by, bw, 100, free and k.colour or dim, false)
+    write(k.name, bx + 20, by + 34, bw - 40, 5, free and white or dim, -1)
+    write(free and o[2] or n == 1 and "IT IS IN THE RACK" or "ALL " .. n .. " ARE IN THE RACK", bx + 20, by + 76, bw - 40, 2.5, tint(white, 0.75), -1)
   end
 end
 function menus.patches()

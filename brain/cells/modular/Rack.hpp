@@ -18,7 +18,7 @@
 /// kept in sessions: add at the end.
 namespace rack {
 
-enum Kind : int { collide4, midiCv, mult, audioIo, cvMidi, bxr, kinds };
+enum Kind : int { collide4, midiCv, mult, audioIo, cvMidi, bxr, vco, vcf, adsr, lfo, vca, mixer, kinds };
 
 constexpr int outsEach = 16;   ///< The room for outputs a module has in the cables' numbers.
 
@@ -31,6 +31,11 @@ inline constexpr Place list[] = {
     {collide4, "co1", "COLLIDE 4 1"}, {collide4, "co2", "COLLIDE 4 2"}, {midiCv, "mc1", "MIDI-CV 1"}, {midiCv, "mc2", "MIDI-CV 2"},
     {mult, "mu1", "MULT 1"},          {mult, "mu2", "MULT 2"},          {mult, "mu3", "MULT 3"},      {mult, "mu4", "MULT 4"},
     {audioIo, "io1", "AUDIO I/O"},    {cvMidi, "cm1", "CV-MIDI"},        {bxr, "bx1", "BXR 1"},            {bxr, "bx2", "BXR 2"},
+    // the Faust modules; the first of each before the rest, as the core can modulate the first 64 knobs only
+    {vcf, "vf1", "VCF 1"},            {vco, "vo1", "VCO 1"},            {lfo, "lf1", "LFO 1"},        {vca, "va1", "VCA 1"},
+    {adsr, "ad1", "ADSR 1"},          {mixer, "mx1", "MIXER 1"},        {vco, "vo2", "VCO 2"},        {vco, "vo3", "VCO 3"},
+    {vcf, "vf2", "VCF 2"},            {adsr, "ad2", "ADSR 2"},          {adsr, "ad3", "ADSR 3"},      {lfo, "lf2", "LFO 2"},
+    {vca, "va2", "VCA 2"},            {vca, "va3", "VCA 3"},            {mixer, "mx2", "MIXER 2"},
 };
 constexpr int modules = static_cast<int>(std::size(list));
 constexpr int codes = 1 + modules * outsEach;   ///< Output numbers, 0 for no cable.
@@ -95,7 +100,7 @@ struct Layout {
         int knobs, at, settings, jacks, meters;
     };
     std::array<Of, modules> of{};
-    int note = 0, velocity = 0, count = 0;
+    int note = 0, velocity = 0, faust = 0, count = 0;   ///< (faust: a value for each Faust kind)
     int level = 0, over = 0, outLevels = 0, flashes = 0, meters = 0;   ///< COLLIDE 4's lamps, two each; the AUDIO I/O's outputs; the BXRs' geiger lamps, two each; the end.
     Layout()
     {
@@ -111,7 +116,7 @@ struct Layout {
             o.jacks = count, count += static_cast<int>(p.ins.size());
             o.meters = meters, meters += static_cast<int>(p.outs.size());
         }
-        note = count++, velocity = count++;
+        note = count++, velocity = count++, faust = count, count += 6;
         level = meters, meters += 2;
         over = meters, meters += 2;
         outLevels = meters, meters += 4;
