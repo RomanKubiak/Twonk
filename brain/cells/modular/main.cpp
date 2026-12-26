@@ -20,10 +20,12 @@ public:
             case collide4: made[m] = std::make_unique<Collide4>(); break;
             case midiCv: made[m] = std::make_unique<MidiCv>(); break;
             case mult: made[m] = std::make_unique<Mult>(); break;
+            case bxr: made[m] = std::make_unique<Bxr>(); break;
             case audioIo: made[m] = std::make_unique<AudioIo>(); break;
             default: made[m] = std::make_unique<CvMidi>(); break;
             }
         }
+        bx1 = static_cast<int>(std::find_if(std::begin(list), std::end(list), [](const Place& p) { return p.kind == bxr; }) - std::begin(list));
         io1 = static_cast<int>(std::find_if(std::begin(list), std::end(list), [](const Place& p) { return p.kind == audioIo; }) - std::begin(list));
     }
     void prepare(float sampleRate) override
@@ -74,6 +76,10 @@ public:
             to[l.level + c] = static_cast<float>(x.level), to[l.over + c] = x.over ? 1.0f : 0.0f;
             x.level = 0.0, x.over = false;
         }
+        for (std::size_t b = 0; b < 2; ++b) {
+            Bxr& x = static_cast<Bxr&>(*made[static_cast<std::size_t>(bx1) + b]);
+            for (std::size_t g = 0; g < 2; ++g) to[static_cast<std::size_t>(l.flashes) + 2 * b + g] = static_cast<float>(x.flash[g] / Bxr::full), x.flash[g] = 0.0;
+        }
         AudioIo& a = static_cast<AudioIo&>(*made[static_cast<std::size_t>(io1)]);
         for (std::size_t o = 0; o < 4; ++o) to[static_cast<std::size_t>(l.outLevels) + o] = static_cast<float>(a.peak[o]), a.peak[o] = 0.0;
     }
@@ -115,7 +121,7 @@ private:
         std::array<bool, modules> here{};
         std::array<std::uint32_t, modules> wanted{};
         runs = 0;
-        for (const Kind first : {audioIo, midiCv, collide4, mult, cvMidi})   // each has its inputs from this sample, where the order allows
+        for (const Kind first : {audioIo, midiCv, collide4, bxr, mult, cvMidi})   // each has its inputs from this sample, where the order allows
             for (int m = 0; m < modules; ++m) {
                 const std::size_t i = static_cast<std::size_t>(m);
                 if (list[m].kind != first) continue;
@@ -154,7 +160,7 @@ private:
     std::array<int, modules> which{};
     std::array<Wires, modules> wires{};
     std::array<bool, modules> was{};
-    int runs = 0, io1 = 0;
+    int runs = 0, io1 = 0, bx1 = 0;
 };
 
 }  // namespace rack

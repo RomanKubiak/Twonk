@@ -9,6 +9,7 @@ into it, its outputs are mixer strips, notes come in as CV and gates and go out 
 | The program: runs the modules, sample by sample, with the cables between them | [main.cpp](../../../brain/cells/modular/main.cpp) |
 | The modules there are, how values and lamps are laid out, a module's base class | [Rack.hpp](../../../brain/cells/modular/Rack.hpp), [Describe.hpp](../../../brain/cells/modular/Describe.hpp) |
 | COLLIDE 4 | [Collide4.hpp](../../../brain/cells/modular/Collide4.hpp) |
+| BXR | [Bxr.hpp](../../../brain/cells/modular/Bxr.hpp) |
 | MIDI > CV | [MidiCv.hpp](../../../brain/cells/modular/MidiCv.hpp) |
 | MULT, AUDIO I/O, CV > MIDI | [Utility.hpp](../../../brain/cells/modular/Utility.hpp) |
 | Filters, sine, clipping, doubling the rate, the 90 degree network | [Dsp.hpp](../../../brain/cells/modular/Dsp.hpp) |
@@ -36,7 +37,7 @@ into it, its outputs are mixer strips, notes come in as CV and gates and go out 
 
 ## The modules
 
-There are two COLLIDE 4, two MIDI > CV, four MULT, one AUDIO I/O and one CV > MIDI to take from.
+There are two COLLIDE 4, two BXR, two MIDI > CV, four MULT, one AUDIO I/O and one CV > MIDI to take from.
 
 **AUDIO I/O**, where the levels are matched. Full scale in the mixer (0 dBFS) is 10 V, so a module's usual ±5 V is
 -6 dBFS. IN A to D each hear a mixer strip (picked here or in MIX > ROUTING; mono, one audio block late). OUT 1 to 4 are
@@ -85,6 +86,29 @@ What the manual leaves open, and how it is here:
 
 A cable costs up to a sample, and a module's two changes of rate some more: a signal that goes out and in again is about
 75 µs late. This shows only as PHASE: with OSC I patched into IN+ it reads 18° at 700 Hz, not 0°.
+
+## BXR
+
+AI Synthesis's [AI250](https://aisynthesis.com/product/ai250-eurorack-bxr/), after the boxcar averagers of nuclear
+laboratories: arithmetic on two signals. ARGUMENT combines A and B in one of nine ways, FUNCTION takes one of six of the
+result, then DISTORTION, then DRY/WET against IN 1. A is IN 1, B is IN 2 or the module's own oscillator, SWAP changes them
+over. The layout is the module's; tap a name round the two large knobs to go straight to it.
+
+Its sound is made by a program whose source is not published. What is here follows
+[its manual](https://docs.google.com/document/d/1kblNG3MpbBHaIrD37mtSRx6P6FGnrLO0sfO6wuWgwew/edit) for the arguments, the
+functions, the shapes, the clocked LFO (firmware 1.3) and what each control does. The rest is our choice, and may differ
+from the real one:
+
+- The arithmetic is in volts: 3 V times 2 V over 10 is 0.6 V. Inputs, OUT and OSC stop at ±5 V; in between nothing does.
+- 5 V into a CV input is a knob's whole way.
+- -DX/DT is the difference between samples as at 48 kHz, so it is quiet for low notes; -DX/DT /100 needs the distortion.
+- The oscillator goes from 16 Hz to 8.4 kHz by its knob, as LFO from 0.02 to 41 Hz. The product page speaks of 11 shapes,
+  the manual lists 10; those ten are here.
+- DISTORTION: a lopsided valve curve up to the middle, then a wave folder.
+- GEIGER 1 fires the likelier the larger A times B is, GEIGER 2 the faster the ARGUMENT jumps: 5 V for 2 ms, by chance,
+  at most some 140 a second.
+- IN 2 LVL and OSC PITCH share a knob, as on the panel, but each keeps its own setting.
+- As LFO, two gates in a row at PITCH are taken for a clock: the knob is then /16 to X16. Otherwise PITCH is 1 V/octave.
 
 ## Another module
 

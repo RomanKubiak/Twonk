@@ -2,6 +2,7 @@
 
 /// @file Describe.hpp
 /// @brief What the modular cell says it is: every module's values, places, cables and lamps (the panel's test has them too).
+#include "Bxr.hpp"
 #include "Collide4.hpp"
 #include "MidiCv.hpp"
 #include "Rack.hpp"
@@ -11,7 +12,7 @@ namespace rack {
 
 inline const Panel& panelOf(Kind kind)
 {
-    static const std::array<Panel, kinds> all{collidePanel(), midiCvPanel(), multPanel(), audioIoPanel(), cvMidiPanel()};
+    static const std::array<Panel, kinds> all{collidePanel(), midiCvPanel(), multPanel(), audioIoPanel(), cvMidiPanel(), bxrPanel()};
     return all[static_cast<std::size_t>(kind)];
 }
 inline const Layout& layout()
@@ -55,7 +56,7 @@ inline void describe(cell::Descriptor& d)
     }
     cell::addParam(d, "note", "KEYS FROM", "RACK", 0, 96, 48);
     cell::addParam(d, "velocity", "VELOCITY", "RACK", 1, 127, 100);
-    for (const char* id : {"co1.level", "co2.level", "co1.over", "co2.over", "io1.p1", "io1.p2", "io1.p3", "io1.p4"}) cell::addMeter(d, id, cell::level);
+    for (const char* id : {"co1.level", "co2.level", "co1.over", "co2.over", "io1.p1", "io1.p2", "io1.p3", "io1.p4", "bx1.l1", "bx1.l2", "bx2.l1", "bx2.l2"}) cell::addMeter(d, id, cell::level);
 }
 
 }  // namespace rack

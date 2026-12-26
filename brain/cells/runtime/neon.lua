@@ -33,6 +33,7 @@ local font = {
   [">"] = "0804020408", ["#"] = "0A1F0A1F0A", [":"] = "0004000400",
   ["("] = "0408080804", [")"] = "0402020204", ["="] = "000E000E00", ["'"] = "0404000000", ["!"] = "0404040004", ["&"] = "0C120C150E", ["~"] = "0008150200",
   ["*"] = "150E1F0E15", ["_"] = "000000001F", ["?"] = "0E11060004", [","] = "0000000408",
+  ["|"] = "0404040404", ["\2"] = "070414140C", ["\3"] = "0C020C100E",   -- the root, the small two
   ["\1"] = "071E081E07",               -- the euro sign: word() has it as one character
 }
 
@@ -42,7 +43,7 @@ local function word(text)
   local w = words[text]
   if w then return w[1], w[2] end
   local rows = { {}, {}, {}, {}, {} }
-  local upper = text:gsub("€", "\1"):upper()
+  local upper = text:gsub("€", "\1"):gsub("√", "\2"):gsub("²", "\3"):upper()
   for i = 1, #upper do
     local glyph = font[upper:sub(i, i)]
     for r = 1, 5 do

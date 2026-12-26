@@ -577,6 +577,89 @@ void detector()
     CHECK(t.text("co1.tc") == "695.7 Hz");
 }
 
+void boxcar()
+{
+    std::puts("BXR:");
+    Rig r({"io1", "bx1"});
+    double a = 3.0, b = -2.0;
+    r.feed = [&](int c, long) { return c == 0 ? a * 0.1 : c == 1 ? b * 0.1 : 0.0; };
+    r.set("bx1.src", 0), r.cable("io1.a", "bx1.in1"), r.cable("io1.b", "bx1.in2");
+    r.probe("bx1.out");
+    const auto now = [&] { r.run(0.02); return r.out[0].back() * 10.0; };
+    const double args[9] = {3, -2, 1, 5, -5, -0.6, std::sqrt(13.0), 1.5, 5 /* 15: over its range */};
+    for (int i = 0; i < 9; ++i) {
+        r.set("bx1.arg", (i + 0.5) / 9);
+        near(("ARGUMENT " + r.text("bx1.arg")).c_str(), now(), args[i], 0.002);
+    }
+    r.set("bx1.arg", 0);
+    const double funcs[4] = {std::log(3.0), std::sqrt(3.0), 3, 5 /* 9 */};
+    for (int i = 0; i < 4; ++i) {
+        r.set("bx1.func", (i + 0.5) / 6);
+        near(("FUNCTION " + r.text("bx1.func")).c_str(), now(), funcs[i], 0.002);
+    }
+    r.set("bx1.func", 0.4167), r.set("bx1.swap", 1);
+    near("SWAP: A is IN 2", now(), -2, 0.002);
+    r.set("bx1.swap", 0), r.set("bx1.lvl1", 0.5);
+    near("IN 1 LVL in the middle", now(), 1.5, 0.002);
+    r.set("bx1.lvl1", 1), r.set("bx1.arg", 0.17), r.set("bx1.blend", 0.25);
+    near("DRY/WET: a quarter of B, the rest IN 1", now(), 3 * 0.75 - 2 * 0.25, 0.002);
+    r.cable("io1.c", "bx1.cvarg");
+    r.feed = [&](int c, long) { return c == 0 ? a * 0.1 : c == 1 ? b * 0.1 : c == 2 ? 0.25 : 0.0; };   // 2.5 V: half of it
+    r.set("bx1.blend", 1), r.set("bx1.arg", 0.06);
+    near("ARG at A and 2.5 V: B-A or A*B/10's place", now(), -0.6, 0.002);
+    // the difference: a ramp of its oscillator
+    Rig o({"io1", "bx1"});
+    o.set("bx1.arg", 0.17), o.probe("bx1.osc", 2), o.probe("bx1.out", 1);
+    const auto hz = [&] { o.run(1.0); return pitch(o.out[2]); };
+    o.set("bx1.pitch", 0);
+    near("OSC PITCH down, Hz", hz(), 16.35, 0.05);
+    o.set("bx1.pitch", 5.0 / 9);
+    near("... five octaves up", hz(), 16.3516 * 32, 0.5);
+    near("... 5 V to either side", peak(o.out[2]) * 10.0, 5.0, 0.01);
+    o.set("bx1.func", 5.5 / 6), o.run(0.5);
+    near("-DX/DT of its sine, V a sample", peak(o.out[0]) * 10.0, 5.0 * 2 * rack::pi * 16.3516 * 32 / fs, 0.005);
+    o.set("bx1.func", 0.4167);
+    for (int i = 0; i < 10; ++i) {
+        o.set("bx1.shape", (i + 0.5) / 10), o.run(0.5);
+        const double high = *std::max_element(o.out[2].begin() + 4800, o.out[2].end()) * 10, low = *std::min_element(o.out[2].begin() + 4800, o.out[2].end()) * 10;
+        std::printf("  %-12s %6.2f .. %5.2f V\n", o.text("bx1.shape").c_str(), low, high);
+        CHECK(high < 5.8 && low > -5.8 && high - low > (i == 5 || i == 6 ? 4.9 : 9.0));
+    }
+    o.cable("mc1.cv1", "bx1.cvpitch"), o.set("mc1.at", 3), o.set("bx1.shape", 0);
+    o.pending.push_back(message(0x90, 48, 100));
+    near("1 V: an octave", hz(), 16.3516 * 64, 1.0);
+    // distortion: nothing at 0, never past its range, both halves of the knob something else
+    for (double x = -8; x <= 8; x += 0.01) {
+        CHECK(rack::Bxr::distort(x, 0) == x);
+        for (double d = 0.0; d <= 1.0; d += 0.05) CHECK(std::fabs(rack::Bxr::distort(x, d)) <= std::max(1.4, std::fabs(x)));
+    }
+    o.set("bx1.dist", 0.4), o.run(0.5);
+    const double f = pitch(o.out[2]), second = tone(o.out[0], 2 * f) / tone(o.out[0], f);
+    near("DISTORTION at 0.4: a valve's even harmonics, dB", db(second), -24, 12);
+    // LFO: a clock in PITCH is kept to
+    Rig c({"io1", "bx1", "mc1"});
+    c.running = true, c.beat = 0.0;
+    c.set("bx1.rate", 0), c.set("bx1.shape", 0.25), c.cable("mc1.clock", "bx1.cvpitch"), c.probe("bx1.osc");
+    for (const auto& [knob, want] : std::vector<std::pair<int, double>>{{6, 8.0}, {7, 16.0}, {9, 32.0}, {5, 4.0}, {3, 2.0}}) {
+        c.set("bx1.pitch", (knob + 0.5) / 13), c.run(1.5), c.run(2.0);
+        int n = 0;
+        for (std::size_t i = 1; i < c.out[0].size(); ++i) if (c.out[0][i] < c.out[0][i - 1] - 0.3) ++n, i += 20;   // a corner taken off falls in two steps
+        near(("eight clocks a second, " + c.text("bx1.pitch")).c_str(), n / 2.0, want, 0.5);
+    }
+    // the geiger gates: nothing without a collision, more of them the harder it is
+    Rig g({"io1", "bx1"});
+    double loud = 0.0;
+    g.feed = [&](int, long n) { return loud * 0.5 * std::sin(0.02 * static_cast<double>(n)); };
+    g.cable("io1.a", "bx1.in1"), g.probe("bx1.g1");
+    int counts[3];
+    for (int i = 0; i < 3; ++i) {
+        loud = i * 0.5, g.run(4.0), counts[i] = 0;
+        for (std::size_t k = 1; k < g.out[0].size(); ++k) counts[i] += g.out[0][k] > 0.25 && g.out[0][k - 1] < 0.25;
+    }
+    std::printf("  geiger gates in 4 s: %d, %d, %d\n", counts[0], counts[1], counts[2]);
+    CHECK(counts[0] == 0 && counts[1] > 5 && counts[2] > 2 * counts[1]);
+}
+
 struct Patch {
     std::string name;
     std::map<std::string, float> values;
@@ -643,7 +726,7 @@ void everyPatch()
 void storm()
 {
     // every input driven by whatever is there, at random, feedback included: it stays finite and in the rails
-    Rig r({"io1", "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "cm1"});
+    Rig r({"io1", "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "cm1", "bx1", "bx2"});
     r.feed = [](int c, long n) { return std::sin(0.1 * (c + 1) * static_cast<double>(n)); };
     std::uint32_t seed = 1;
     const auto rnd = [&seed] { return static_cast<double>((seed = seed * 1664525u + 1013904223u) >> 8) / 16777216.0; };
@@ -750,6 +833,7 @@ int main()
     filter();
     oscillator();
     detector();
+    boxcar();
     everyPatch();
     storm();
     cost();

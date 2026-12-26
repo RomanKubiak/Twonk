@@ -7,7 +7,7 @@ local W = 2000
 local colourOf = { audio = pink, cv = cyan, gate = yellow, trigger = orange, clock = green }
 
 -- the modules, in the order of the cell's list (Rack.hpp): an output's number is its module's place here and its own
-local list = { "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "io1", "cm1" }
+local list = { "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "io1", "cm1", "bx1", "bx2" }
 local EACH = 16
 local function px2(x) return (x - 193) * 1.94 end   -- COLLIDE 4 as measured in its manual's drawing
 local function py2(y) return (y - 323) * 1.94 end
@@ -44,6 +44,14 @@ for i, l in ipairs({ "a", "b", "c", "d" }) do
   kinds.io.ins[i * 2 - 1] = { "o" .. i .. "l", "L", 232, ioRow(i + 4), "audio" }
   kinds.io.ins[i * 2] = { "o" .. i .. "r", "R", 312, ioRow(i + 4), "audio" }
 end
+-- BXR, as measured on its maker's photograph of the panel
+local function px3(x) return (x - 507) * 0.536 end
+local function py3(y) return (y - 143) * 0.539 end
+kinds.bx = { name = "BXR", hp = 14, colour = yellow,
+  ins = { { "cvpitch", "PITCH", px3(807), py3(1165), "cv" }, { "cvshape", "SHAPE", px3(962), py3(1165), "cv" }, { "cvblend", "BLEND", px3(1115), py3(1165), "cv" },
+    { "cvarg", "ARG", px3(655), py3(1375), "cv" }, { "cvfunc", "FUNC", px3(808), py3(1375), "cv" }, { "cvdist", "DIST", px3(963), py3(1375), "cv" },
+    { "in1", "IN 1", px3(655), py3(1585), "audio" }, { "in2", "IN 2", px3(963), py3(1585), "audio" } },
+  outs = { { "g1", "1", px3(1117), py3(1375), "trigger" }, { "g2", "2", px3(1270), py3(1375), "trigger" }, { "osc", "OSC", px3(1117), py3(1585), "audio" }, { "out", "OUT", px3(1270), py3(1585), "audio" } } }
 local function kindOf(id) return kinds[id:sub(1, 2)] end
 
 -- every jack by its name, every output by its number
@@ -363,6 +371,42 @@ function bodies.cm(id, w)
   write(control and "GATES ARE NOT NEEDED" or "A GATE PLAYS THE CV BESIDE IT", 8, 440, w - 16, 2, tint(white, 0.6), 0)
 end
 
+-- a selector: its names round it, the one it stands on lit; tapped, or turned
+local function selector(id, x, y, names, title)
+  local n = #names
+  local at = min(n, floor(shareOf(id) * n) + 1)
+  write(title, x - 70, 48, 140, 2.5, white, 0)
+  for i, t in ipairs(names) do
+    local tx, ty = x + t[2], y + t[3]
+    if tap(tx - 32, ty - 11, 64, 22) then param.set(id, (i - 0.5) / n) touched = id at = i end
+    write(t[1], tx - 46, ty, 92, 2, i == at and yellow or tint(white, 0.65), 0, i == at and 5 or 0)
+  end
+  turn(id, x, y, 40, yellow)
+end
+local arguments = { { "A", -40, 78 }, { "B", -76, 42 }, { "A+B", -88, -6 }, { "A-B", -66, -56 }, { "B-A", 0, -76 }, { "A*B/10", 70, -60 }, { "√(A²+B²)", 99, -16 }, { "A/|B|", 88, 40 }, { "10A/|B|", 54, 78 } }
+local functions = { { "LN(|X|)", -48, 78 }, { "√|X|", -80, 6 }, { "X", -50, -64 }, { "X²", 50, -64 }, { "/100", 88, 6 }, { "-DX/DT", 54, 78 } }
+function bodies.bx(id, w)
+  local function k(name) return id .. "." .. name end
+  selector(k("arg"), px3(735), py3(430), arguments, "ARGUMENT")
+  selector(k("func"), px3(1190), py3(430), functions, "FUNCTION")
+  write("-DX/DT", px3(1190) + 82 - 34, py3(430) - 10, 68, 2, min(6, floor(shareOf(k("func")) * 6) + 1) == 5 and yellow or tint(white, 0.65), 0)
+  local own = pick(k("src")) == 1
+  local l, m, r = px3(625), px3(962), px3(1297)
+  turn(k("lvl1"), l, py3(735), 29, pink, "IN 1 LVL") turn(k("shape"), m, py3(735), 29, cyan, "OSC SHAPE") turn(k("dist"), r, py3(735), 29, red, "DISTORTION")
+  if own then turn(k("pitch"), l, py3(1050), 29, cyan, "OSC PITCH") else turn(k("lvl2"), l, py3(1050), 29, pink, "IN 2 LVL") end
+  turn(k("blend"), r, py3(1050), 29, green, "DRY / WET")
+  switch(k("src"), "B IS", px3(807) - 34, 428, 78, 52, cyan, "IN 2", "OSC")
+  switch(k("rate"), "OSC", px3(1115) - 46, 428, 78, 52, cyan, "LFO", "AUDIO")
+  switch(k("swap"), "SWAP", px3(808) - 39, py3(1585) - 28, 78, 54, violet, "1 IS A", "1 IS B")
+  line(px3(655) + 20, py3(1585), px3(808) - 39, py3(1585), tint(violet, 0.6), 2) line(px3(808) + 39, py3(1585), px3(963) - 20, py3(1585), tint(violet, 0.6), 2)
+  write("GEIGER GATES", px3(1117) - 34, py3(1375) - 58, 150, 2, tint(orange, 0.9), 0)
+  for i = 1, 2 do   -- their lamps
+    local hot = meter.get(k("l" .. i)) > 0.5
+    rect(px3(1117 + 153 * (i - 1)) + 18, py3(1375) - 37, 11, 11, { colour = tint(red, hot and 1 or 0.18), fill = true, glow = hot and 12 or 0 })
+  end
+  write("AI SYNTHESIS  AI250", 20, 842, w - 40, 2, tint(white, 0.55), 0)
+end
+
 local function module(m, w)
   local id, k = m.id, kindOf(m.id)
   local c = k.colour
@@ -504,7 +548,7 @@ function menus.pick()
     end
   end
 end
-local offers = { { "co", "FILTER, THROUGH-ZERO OSCILLATOR, LOCK-IN DETECTOR" }, { "mc", "NOTES IN: FOUR CV, FOUR GATES, CLOCK" }, { "mu", "ONE TO THREE, TWICE" }, { "io", "MIXER STRIPS IN AND OUT, LEVELS MATCHED" }, { "cm", "CV AND GATES OUT AS NOTES" } }
+local offers = { { "co", "FILTER, THROUGH-ZERO OSCILLATOR, LOCK-IN DETECTOR" }, { "bx", "BOXCAR AVERAGER: ARITHMETIC ON TWO SIGNALS" }, { "mc", "NOTES IN: FOUR CV, FOUR GATES, CLOCK" }, { "mu", "ONE TO THREE, TWICE" }, { "io", "MIXER STRIPS IN AND OUT, LEVELS MATCHED" }, { "cm", "CV AND GATES OUT AS NOTES" } }
 function menus.add()
   local x, y, w = sheet("ADD A MODULE", 1240, 100 + #offers * 100, cyan)
   for i, o in ipairs(offers) do

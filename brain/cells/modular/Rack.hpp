@@ -18,7 +18,7 @@
 /// kept in sessions: add at the end.
 namespace rack {
 
-enum Kind : int { collide4, midiCv, mult, audioIo, cvMidi, kinds };
+enum Kind : int { collide4, midiCv, mult, audioIo, cvMidi, bxr, kinds };
 
 constexpr int outsEach = 16;   ///< The room for outputs a module has in the cables' numbers.
 
@@ -30,7 +30,7 @@ struct Place {
 inline constexpr Place list[] = {
     {collide4, "co1", "COLLIDE 4 1"}, {collide4, "co2", "COLLIDE 4 2"}, {midiCv, "mc1", "MIDI-CV 1"}, {midiCv, "mc2", "MIDI-CV 2"},
     {mult, "mu1", "MULT 1"},          {mult, "mu2", "MULT 2"},          {mult, "mu3", "MULT 3"},      {mult, "mu4", "MULT 4"},
-    {audioIo, "io1", "AUDIO I/O"},    {cvMidi, "cm1", "CV-MIDI"},
+    {audioIo, "io1", "AUDIO I/O"},    {cvMidi, "cm1", "CV-MIDI"},        {bxr, "bx1", "BXR 1"},            {bxr, "bx2", "BXR 2"},
 };
 constexpr int modules = static_cast<int>(std::size(list));
 constexpr int codes = 1 + modules * outsEach;   ///< Output numbers, 0 for no cable.
@@ -96,7 +96,7 @@ struct Layout {
     };
     std::array<Of, modules> of{};
     int note = 0, velocity = 0, count = 0;
-    int level = 0, over = 0, outLevels = 0, meters = 0;   ///< COLLIDE 4's lamps, two each; the AUDIO I/O's outputs; the end.
+    int level = 0, over = 0, outLevels = 0, flashes = 0, meters = 0;   ///< COLLIDE 4's lamps, two each; the AUDIO I/O's outputs; the BXRs' geiger lamps, two each; the end.
     Layout()
     {
         for (int m = 0; m < modules; ++m) {
@@ -115,6 +115,7 @@ struct Layout {
         level = meters, meters += 2;
         over = meters, meters += 2;
         outLevels = meters, meters += 4;
+        flashes = meters, meters += 4;
     }
 };
 const Layout& layout();
