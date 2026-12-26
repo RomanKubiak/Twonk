@@ -4,6 +4,7 @@
 /// @brief What the modular cell says it is: every module's values, places, cables and lamps (the panel's test has them too).
 #include "Bxr.hpp"
 #include "Collide4.hpp"
+#include "Decay.hpp"
 #include "Faust.hpp"
 #include "MidiCv.hpp"
 #include "Rack.hpp"
@@ -15,7 +16,7 @@ namespace rack {
 inline const Panel& panelOf(Kind kind)
 {
     static const std::array<Panel, kinds> all{collidePanel(), midiCvPanel(), multPanel(), audioIoPanel(), cvMidiPanel(), bxrPanel(),
-                                              faustPanel(vco), faustPanel(vcf), faustPanel(adsr), faustPanel(lfo), faustPanel(vca), faustPanel(mixer), faustPanel(filters), scopePanel()};   // in Kind's order
+                                              faustPanel(vco), faustPanel(vcf), faustPanel(adsr), faustPanel(lfo), faustPanel(vca), faustPanel(mixer), faustPanel(filters), scopePanel(), decayPanel()};   // in Kind's order
     return all[static_cast<std::size_t>(kind)];
 }
 inline const Layout& layout()
@@ -61,7 +62,7 @@ inline void describe(cell::Descriptor& d)
     cell::addParam(d, "velocity", "VELOCITY", "RACK", 1, 127, 100);
     for (const FaustProgram& f : faustPrograms) cell::addParam(d, (std::string("faust.") + f.id).c_str(), "YOUR FILE", "FAUST", 0, 1, 1);   // 0: the built-in one plays all the same
     for (const char* id : {"co1.level", "co2.level", "co1.over", "co2.over", "io1.p1", "io1.p2", "io1.p3", "io1.p4", "bx1.l1", "bx1.l2", "bx2.l1", "bx2.l2"}) cell::addMeter(d, id, cell::level);
-    for (const char* id : {"sc1.hz1", "sc1.hz2", "sc2.hz1", "sc2.hz2"}) cell::addMeter(d, id, cell::latest);
+    for (const char* id : {"sc1.hz1", "sc1.hz2", "sc2.hz1", "sc2.hz2", "dc1.count", "dc1.each", "dc2.count", "dc2.each"}) cell::addMeter(d, id, cell::latest);
 }
 
 }  // namespace rack

@@ -9,7 +9,7 @@ local colourOf = { audio = pink, cv = cyan, gate = yellow, trigger = orange, clo
 
 -- the modules, in the order of the cell's list (Rack.hpp): an output's number is its module's place here and its own
 local list = { "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "io1", "cm1", "bx1", "bx2",
-  "vf1", "vo1", "lf1", "va1", "ad1", "mx1", "vo2", "vo3", "vf2", "ad2", "ad3", "lf2", "va2", "va3", "mx2", "fl1", "fl2", "sc1", "sc2" }
+  "vf1", "vo1", "lf1", "va1", "ad1", "mx1", "vo2", "vo3", "vf2", "ad2", "ad3", "lf2", "va2", "va3", "mx2", "fl1", "fl2", "sc1", "sc2", "dc1", "dc2" }
 local EACH = 16
 local function px2(x) return (x - 193) * 1.94 end   -- COLLIDE 4 as measured in its manual's drawing
 local function py2(y) return (y - 323) * 1.94 end
@@ -69,6 +69,13 @@ kinds.vf = faust("VCF", 10, yellow, { { "in", "IN", "audio" }, { "voct", "V/OCT"
 kinds.fl = faust("FILTERS", 10, blue, { { "in", "IN", "audio" }, { "voct", "V/OCT", "cv" }, { "fm1in", "FM 1", "cv" }, { "fm2in", "FM 2", "cv" }, { "resin", "RES", "cv" } },
   { { "out", "OUT", "audio" }, { "bp", "BP", "audio" }, { "hp", "HP", "audio" }, { "notch", "NOTCH", "audio" } })
 kinds.sc = { name = "SCOPE", hp = 22, colour = cyan, ins = lineOf(22 * HP * 0.36, 780, { { "in1", "CH 1", "audio" }, { "in2", "CH 2", "audio" }, { "ext", "EXT", "trigger" } }), outs = {} }
+kinds.dc = { name = "DECAY", hp = 14, colour = green, ins = lineOf(14 * HP, 652, { { "closer", "CLOSER", "cv" }, { "refill", "REFILL", "trigger" }, { "clicks", "CLICKS", "audio" } }), outs = {} }
+for i, o in ipairs({ { "click", "CLICK", "trigger" }, { "cv", "CV", "cv" }, { "p1", "LSM", "gate" }, { "p2", "LMS", "gate" }, { "p3", "MLS", "gate" }, { "p4", "MSL", "gate" }, { "p5", "SLM", "gate" }, { "p6", "SML", "gate" },
+  { "d1", "1ST", "trigger" }, { "d2", "2ND", "trigger" }, { "d3", "3RD", "trigger" }, { "left", "LEFT", "cv" } }) do
+  local six = i > 2 and i < 9   -- the patterns below, the rest above
+  local n = six and i - 2 or i > 8 and i - 6 or i
+  kinds.dc.outs[i] = { o[1], o[2], 14 * HP * (n - 0.5) / 6, six and 816 or 734, o[3] }
+end
 kinds.ad = faust("ADSR", 8, green, { { "gate", "GATE", "gate" }, { "retrig", "RETRIG", "trigger" } }, { { "env", "ENV", "cv" }, { "inv", "-ENV", "cv" } })
 kinds.lf = faust("LFO", 8, violet, { { "ratein", "RATE", "cv" }, { "reset", "RESET", "trigger" } }, {})
 for i, o in ipairs({ { "sine", "SINE", "cv" }, { "tri", "TRI", "cv" }, { "saw", "SAW", "cv" }, { "square", "SQUARE", "gate" }, { "sh", "S&H", "cv" }, { "noise", "NOISE", "audio" } }) do
@@ -482,6 +489,7 @@ function bodies.vf(id, w)
   end)
   whose(id, w)
 end
+do   -- (a block each: a Lua file has room for 200 locals)
 -- what each model of FILTERS lets through at f times its cutoff, r its resonance: the linear part of its equations
 local function over1(re, im) local d = re * re + im * im return re / d, -im / d end
 local function times(a, b, c, d) return a * c - b * d, a * d + b * c end
@@ -517,6 +525,8 @@ function bodies.fl(id, w)
   if pick(k("model")) ~= 5 then rect(w / 4 + 6, 696, w * 0.75 - 14, 106, { colour = "#0a0918c0", fill = true }) end   -- the Oberheim's only
   whose(id, w)
 end
+end
+do
 -- SCOPE: the sweeps are the cell's (Scope.hpp), a least and a most for each column
 local divisions, sweeps = { 0.1, 0.2, 0.5, 1, 2, 5, 10 }, {}
 function bodies.sc(id, w)
@@ -583,6 +593,64 @@ function bodies.sc(id, w)
   field(k("volts2"), 8 + 2 * fw, fy, fw - 6, 52, cyan, "CH 2 / DIV") field(k("hold"), 8 + 3 * fw, fy, fw - 6, 52, pick(k("hold")) == 1 and red or green, "SWEEP")
   field(k("source"), 8, fy + 58, fw - 6, 52, orange, "TRIGGER") field(k("slope"), 8 + fw, fy + 58, fw - 6, 52, orange, "SLOPE") field(k("view"), 8 + 2 * fw, fy + 58, fw - 6, 52, white, "VIEW")
   turn(k("pos1"), w * 0.47, 752, 34, yellow, "POSITION 1") turn(k("pos2"), w * 0.67, 752, 34, cyan, "POSITION 2") turn(k("level"), w * 0.87, 752, 34, orange, "LEVEL")
+end
+end
+do
+-- DECAY: the jar and the tube, the clicks as they come, and the CV they make
+local halfLives, names = { false, 153.1, 6586, 21624, 55.6, 1624 }, { "NOTHING HERE FADES", "", "", "", "RN-220 > PO-216 > PB-212", "PB-214 > BI-214 > PO-214" }
+local seenOf = {}
+local function span(t) return t < 1 and string.format("%.0f MS", t * 1000) or t < 120 and string.format("%.1f S", t) or t < 7200 and string.format("%.1f MIN", t / 60) or string.format("%.1f H", t / 3600) end
+function bodies.dc(id, w)
+  local function k(name) return id .. "." .. name end
+  local of = seenOf[id] or { last = meter.get(k("count")), at = 0, ticks = {}, cv = {}, flash = 0 }
+  seenOf[id] = of
+  local source = pick(k("source")) + 1
+  field(k("source"), 8, 48, w * 0.64 - 12, 50, green, "SOURCE")
+  if tap(w * 0.64, 48, w * 0.36 - 8, 50) then touched = false param.set(k("fill"), 1 - pick(k("fill"))) end
+  rect(w * 0.64, 48, w * 0.36 - 8, 50, { colour = tint(orange, source > 1 and 0.8 or 0.25), thick = 1.5 })
+  write("REFILL", w * 0.64, 74, w * 0.36 - 8, 3, source > 1 and white or tint(white, 0.3), 0)
+  -- the scene
+  local x, y, sw, sh = 12, 108, w - 24, 104
+  rect(x, y, sw, sh, { colour = "#05050f", fill = true })
+  local count = meter.get(k("count"))
+  local new = (count - of.last) % 65536
+  if new > 30000 then new = 0 end
+  of.last = count
+  of.flash = new > 0 and 1 or of.flash * 0.8
+  local nearer = from(jacks[k("closer")])
+  local away = max(0, min(1, param.get(k("dist")) - (nearer and meter.get(nearer.id) * 0.1 or 0)))
+  local jx, left = x + 92 + (sw - 320) * away, meter.get(k("left")) / 10
+  rect(x + 14, y + 38, 58, 26, { colour = tint(cyan, 0.9), thick = 2, glow = 3 + 14 * of.flash }) line(x + 22, y + 51, x + 64, y + 51, tint(white, 0.35 + 0.65 * of.flash), 3)
+  if of.flash > 0.25 then line(x + 76, y + 51, jx - 4, y + 34 + (count * 7) % 34, tint(yellow, of.flash), 2) end
+  for i = 0, 11 do   -- the lumps in it, as bright as there is left
+    rect(jx + 6 + (i * 13 + i // 4 * 5) % 44, y + 74 - i // 4 * 14, 13, 11, { colour = tint(green, 0.15 + 0.85 * left), fill = true, glow = 8 * left * (i == count % 12 and of.flash or 0.2) })
+  end
+  rect(jx, y + 24, 64, 66, { colour = tint(white, 0.8), thick = 2 }) rect(jx + 6, y + 14, 52, 9, { colour = tint(white, 0.6), fill = true })
+  rect(x, y, sw, sh, { colour = tint(green, 0.6), thick = 1.5 })
+  local each = meter.get(k("each"))
+  write(string.format(each < 9.95 and "%.1f CLICKS/S" or "%.0f CLICKS/S", each), x + sw - 156, y + 14, 150, 2, tint(white, 0.8), 1)
+  -- the last few seconds
+  local ty, th, most = 220, 74, 110
+  of.at = of.at % most + 1
+  of.ticks[of.at], of.cv[of.at] = new, meter.get(k("cv"))
+  rect(x, ty, sw, th, { colour = "#05050f", fill = true })
+  local to, n = {}, 0
+  for i = 1, #of.ticks do
+    local at = (of.at - #of.ticks + i - 1) % most + 1
+    local px = x + 4 + (sw - 8) * (most - #of.ticks + i - 1) / (most - 1)
+    if of.ticks[at] > 0 then local high = min(th - 26, 14 + 6 * of.ticks[at]) rect(px - 1, ty + th - 4 - high, 2.5, high, { colour = yellow, fill = true }) end
+    to[n + 1], to[n + 2], n = ox + px * s, oy + (ty + 6 + (10 - of.cv[at]) / 15 * (th - 12)) * s, n + 2
+  end
+  if n > 2 then draw.path(to, { colour = blue, thick = 2 * s, glow = 3 * s }) end
+  rect(x, ty, sw, th, { colour = tint(green, 0.6), thick = 1.5 })
+  local half = halfLives[source]
+  write(half and "HALF-LIFE " .. span(half / 10 ^ (4 * param.get(k("speed")) - 1)) or names[1], x, ty + th + 12, sw / 2, 2, tint(green, 0.9), -1)
+  if half then write(names[source], x + sw / 2, ty + th + 12, sw / 2, 2, tint(white, 0.6), 1) end
+  turn(k("amount"), w / 6, 369, 27, green, "SAMPLE") turn(k("dist"), w / 2, 369, 27, green, "DISTANCE") turn(k("speed"), w * 5 / 6, 369, 27, orange, "TIME")
+  turn(k("range"), w / 6, 485, 27, blue, "RANGE") turn(k("offset"), w / 2, 485, 27, blue, "OFFSET") turn(k("glide"), w * 5 / 6, 485, 27, blue, "GLIDE")
+  local fw = (w - 16) / 3
+  field(k("room"), 8, 552, fw - 6, 46, white, "BACKGROUND") field(k("hold"), 8 + fw, 552, fw - 6, 46, yellow, "PATTERNS") field(k("auto"), 8 + 2 * fw, 552, fw - 6, 46, orange, "WHEN SPENT")
+end
 end
 function bodies.ad(id, w)
   local function k(name) return id .. "." .. name end
@@ -793,21 +861,22 @@ function menus.pick()
 end
 local offers = { { "co", "FILTER, THROUGH-ZERO OSCILLATOR, LOCK-IN DETECTOR" }, { "bx", "BOXCAR AVERAGER: ARITHMETIC ON TWO SIGNALS" }, { "mc", "NOTES IN: FOUR CV, FOUR GATES, CLOCK" }, { "mu", "ONE TO THREE, TWICE" }, { "io", "MIXER STRIPS IN AND OUT, LEVELS MATCHED" }, { "cm", "CV AND GATES OUT AS NOTES" },
   { "vo", "OSCILLATOR: FIVE WAVES, SYNC, FM, PWM" }, { "vf", "FILTER: FOUR POLES, RESONANCE, DRIVE" }, { "ad", "ENVELOPE FROM A GATE" }, { "lf", "SLOW WAVES, SAMPLE AND HOLD, NOISE" }, { "va", "A CV OPENS IT" }, { "mx", "FOUR INTO ONE, AUDIO OR CV" }, { "fl", "SIX MODELS: MOOG, DIODE, KORG 35, OBERHEIM" } }
+table.insert(offers, 7, { "dc", "A GEIGER TUBE: CHANCE FROM RADIOACTIVE DECAY" })
 table.insert(offers, 7, { "sc", "TWO CHANNELS TO LOOK AT ANY CABLE WITH" })
 function menus.add()
-  local x, y, w = sheet("ADD A MODULE", 1700, 100 + math.ceil(#offers / 2) * 110, cyan)
+  local x, y, w = sheet("ADD A MODULE", 1700, 100 + math.ceil(#offers / 2) * 98, cyan)
   local half = math.ceil(#offers / 2)
   for i, o in ipairs(offers) do
     local k, free, n = kinds[o[1]], nil, 0
     for _, id in ipairs(list) do if id:sub(1, 2) == o[1] then n = n + 1 if not free and not here(id) then free = id end end end
-    local bx, by, bw = x + (i > half and w / 2 or 0), y + (i - 1) % half * 110, w / 2 - 10
-    if tap(bx, by, bw, 100) then
+    local bx, by, bw = x + (i > half and w / 2 or 0), y + (i - 1) % half * 98, w / 2 - 10
+    if tap(bx, by, bw, 90) then
       if free then add(free) menu = nil return end
       say("NO MORE OF THOSE")
     end
-    box(bx, by, bw, 100, free and k.colour or dim, false)
-    write(k.name, bx + 20, by + 34, bw - 40, 5, free and white or dim, -1)
-    write(free and o[2] or n == 1 and "IT IS IN THE RACK" or "ALL " .. n .. " ARE IN THE RACK", bx + 20, by + 76, bw - 40, 2.5, tint(white, 0.75), -1)
+    box(bx, by, bw, 90, free and k.colour or dim, false)
+    write(k.name, bx + 20, by + 30, bw - 40, 5, free and white or dim, -1)
+    write(free and o[2] or n == 1 and "IT IS IN THE RACK" or "ALL " .. n .. " ARE IN THE RACK", bx + 20, by + 69, bw - 40, 2.5, tint(white, 0.75), -1)
   end
 end
 function menus.patches()
@@ -1006,7 +1075,7 @@ function onDraw(w, h, canvas)
     rise = scrollbar("down", W - RAIL - 4, HEAD, RAIL, tall, rise, deep, tall / (high * z), cyan)
   end
   if most > 0 then scroll = scrollbar("along", 8, HEAD + tall + 6, wide - 16, RAIL, scroll, most, (wide - 16) / (long * z), cyan) end
-  if menu then rail = nil end
+  if menu and rail and (rail.id == "down" or rail.id == "along") then rail = nil end
   if #flat == 0 then
     write("AN EMPTY RACK", 0, H * 0.36, W, 8, white, 0)
     write("TAKE A PATCH TO BEGIN WITH, OR A MODULE", 0, H * 0.43, W, 3, tint(cyan, 0.9), 0)

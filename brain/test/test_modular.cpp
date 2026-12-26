@@ -944,6 +944,113 @@ void scopeIs()
     CHECK(d.paramCount < static_cast<unsigned>(cell::maxParams) && d.meterCount < static_cast<unsigned>(cell::maxMeters));
 }
 
+void decayIs()
+{
+    std::puts("DECAY:");
+    // chance is tested by how unlikely it is to be this far off: five times its spread
+    std::vector<float> knobs, settings;
+    const rack::Panel p = rack::decayPanel();
+    for (const rack::Value& v : p.knobs) knobs.push_back(v.def);
+    for (const rack::Value& v : p.settings) settings.push_back(v.def);
+    using D = rack::Decay;
+    const auto fresh = [&] {
+        auto d = std::make_unique<D>();
+        d->prepare(fs), d->set(knobs.data(), settings.data());
+        return d;
+    };
+    struct Edge {
+        bool was = false;
+        bool rises(double v) { const bool now = v > 4.0, up = now && !was; return was = now, up; }
+    };
+    const auto many = [](const char* what, double n, double want) { near(what, n, want, 5.0 * std::sqrt(want) + 1.0); };
+    {
+        knobs[D::amount] = 0.6f, settings[D::background] = 0;   // the ore, 100 a second
+        auto d = fresh();
+        Edge click, pat[6];
+        std::vector<double> waits, cvs;
+        double since = 0.0;
+        long n[6] = {};
+        for (long f = 0; f < 200 * 48000; ++f) {
+            d->sample(0), since += 1.0;
+            if (click.rises(d->out[D::oClick])) waits.push_back(since / fs), since = 0.0, cvs.push_back(d->out[D::oCv]);
+            for (int k = 0; k < 6; ++k) n[k] += pat[k].rises(d->out[static_cast<std::size_t>(D::oPattern + k)]);
+        }
+        const double all = static_cast<double>(waits.size());
+        many("ore, 100 a second for 200 s: clicks", all, 20000 * (1 - 0.01));   // (the tube is dead 1 % of the time)
+        double mean = 0.0, square = 0.0, longer = 0.0;
+        for (double w : waits) mean += w / all, square += w * w / all, longer += w > 0.02;
+        near("... their waits' spread over their mean", std::sqrt(square - mean * mean) / mean, 1.0, 0.04);
+        many("... waits of over 20 ms: 1 in e^2", longer, all * std::exp(-0.02 / mean));
+        double tenth[10] = {}, off = 0.0;
+        for (double v : cvs) tenth[std::clamp(static_cast<int>(v * 2.0), 0, 9)] += 1.0;
+        for (double x : tenth) off = std::max(off, std::fabs(x / all * 10 - 1));
+        near("the CV: a tenth of it for each tenth of the range, off by", off, 0.0, 0.12);
+        double least = 1e9, most = 0.0;
+        for (long x : n) least = std::min(least, static_cast<double>(x)), most = std::max(most, static_cast<double>(x));
+        near("the six patterns: the rarest", least / all * 6, 1.0, 0.1), near("... the commonest", most / all * 6, 1.0, 0.1);
+        near("... its rate as it says", d->each, 100, 40);
+    }
+    {
+        knobs[D::amount] = 0.8f, knobs[D::speed] = 0.75f, settings[D::source] = 1;   // 1000 a second, 1.531 s
+        auto d = fresh();
+        for (long f = 0; f < std::lround(1.531 * fs); ++f) d->sample(0);
+        const double n0 = 1000 * 1.531 / std::log(2.0);
+        near("barium after its half-life, LEFT, V", d->out[D::oLeft], 5.0, 5.0 * 5.0 / std::sqrt(n0));
+        for (long f = 0; f < 30 * 48000; ++f) d->sample(0);
+        near("... after twenty of them", d->out[D::oLeft], 0.0, 0.05);
+        d->in[D::iRefill] = 5.0, d->sample(0);
+        near("... REFILL", d->out[D::oLeft], 10.0, 0.05);
+        settings[D::automatic] = 1, d->set(knobs.data(), settings.data());
+        double most = 0.0;
+        for (long f = 0; f < 15 * 48000; ++f) {
+            d->sample(0);
+            if (f > 5 * 48000) most = std::max(most, d->out[D::oLeft]);
+        }
+        near("... by itself, when spent", most, 10.0, 0.05);
+        settings[D::automatic] = 0;
+    }
+    {
+        knobs[D::amount] = 0.4f, knobs[D::speed] = 0.25f, settings[D::source] = 4;   // thoron, 10 a second, as it is
+        auto d = fresh();
+        Edge a, b;
+        double first = 0, second = 0;
+        for (long f = 0; f < 55.6 * fs; ++f) d->sample(0), first += a.rises(d->out[D::oFirst]), second += b.rises(d->out[D::oFirst + 1]);
+        const double half = 0.5 * 10 * 55.6 / std::log(2.0);
+        many("thoron: radon-220 in a half-life", first, half);
+        near("... each is answered by a polonium-216", second / first, 1.0, 0.05);
+    }
+    {
+        knobs[D::amount] = 0.8f, settings[D::source] = 5;   // radon's daughters, 1000 a second
+        auto d = fresh();
+        Edge b, c;
+        double second = 0, third = 0;
+        for (long f = 0; f < 90 * 48000; ++f) d->sample(0), second += b.rises(d->out[D::oFirst + 1]), third += c.rises(d->out[D::oFirst + 2]);
+        const double bi = std::log(2.0) / 1194, pb = std::log(2.0) / 1624;   // Bateman's: what of the bismuth decays by then, t^2 / 2 near enough
+        many("radon's daughters: bismuth-214 in 90 s", second, 1000 * bi * 90 * 90 / 2 * (1 - (bi + pb) * 90 / 3) * 0.93);
+        near("... its polonium-214, 164 us later: past the dead time", third / second, std::exp(-0.6931 * 1e-4 / 1.64e-4), 0.08);
+    }
+    {
+        knobs[D::amount] = 0.7f, settings[D::source] = 0, knobs[D::distance] = std::sqrt(2.0f / 30.0f);   // 2 cm away: 1 - 1 / sqrt 2
+        auto d = fresh();
+        for (long f = 0; f < 60 * 48000; ++f) d->sample(0);
+        many("2 cm away, 316 a second for a minute", d->clicks, 60 * 316.2 * 0.2929 * (1 - 0.0093));
+        d->plugged = 1u << D::iClicks;
+        for (int f = 0; f < 480; ++f) d->sample(0);   // (not on the heels of one of the source's)
+        const unsigned was = d->clicks;
+        for (long f = 0; f < 48000; ++f) d->in[D::iClicks] = f % 4800 < 100 ? 5.0 : 0.0, d->sample(0);
+        near("CLICKS: ten a second from outside", d->clicks - was, 10, 0);
+        near("... all waits the same: the CV in the middle, V", d->out[D::oCv], 2.5, 0.001);
+        knobs[D::amount] = 0, knobs[D::distance] = 1, settings[D::background] = 1;
+        auto q = fresh();
+        for (long f = 0; f < 300 * 48000; ++f) q->sample(0);
+        many("the background, five minutes", q->clicks, 90);
+        knobs[D::amount] = 1, knobs[D::distance] = 0;   // ten thousand a second: it saturates, r / (1 + r dead)
+        auto s = fresh();
+        for (long f = 0; f < 10 * 48000; ++f) s->sample(0);
+        many("10000 a second: clicks in ten seconds", s->clicks, 50000);
+    }
+}
+
 /// @brief A file of the user's in place of a built-in one, while it runs. With no faust here it says so.
 void ownFile()
 {
@@ -1035,7 +1142,7 @@ void everyPatch()
 void storm()
 {
     // every input driven by whatever is there, at random, feedback included: it stays finite and in the rails
-    Rig r({"io1", "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "cm1", "bx1", "bx2", "vf1", "vo1", "lf1", "va1", "ad1", "mx1", "vo2", "vo3", "vf2", "ad2", "ad3", "lf2", "va2", "va3", "mx2", "fl1", "fl2", "sc1", "sc2"});
+    Rig r({"io1", "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "cm1", "bx1", "bx2", "vf1", "vo1", "lf1", "va1", "ad1", "mx1", "vo2", "vo3", "vf2", "ad2", "ad3", "lf2", "va2", "va3", "mx2", "fl1", "fl2", "sc1", "sc2", "dc1", "dc2"});
     r.feed = [](int c, long n) { return std::sin(0.1 * (c + 1) * static_cast<double>(n)); };
     std::uint32_t seed = 1;
     const auto rnd = [&seed] { return static_cast<double>((seed = seed * 1664525u + 1013904223u) >> 8) / 16777216.0; };
@@ -1172,12 +1279,14 @@ int main()
     vcaAndMixer();
     filtersAre();
     scopeIs();
+    decayIs();
     ownFile();
     everyPatch();
     storm();
     cost();
     costOf("MONO SYNTH");
     costOf("SCREAMING 35");
+    costOf("JAR OF ORE");
     process();
     if (failures) std::printf("%d FAILED\n", failures);
     else std::puts("modular: all passed");

@@ -12,6 +12,7 @@ into it, its outputs are mixer strips, notes come in as CV and gates and go out 
 | BXR | [Bxr.hpp](../../../brain/cells/modular/Bxr.hpp) |
 | MIDI > CV | [MidiCv.hpp](../../../brain/cells/modular/MidiCv.hpp) |
 | VCO, VCF, ADSR, LFO, VCA, MIXER, FILTERS: written in Faust, and the C++ made of it | [faust/](../../../brain/cells/modular/faust) |
+| DECAY | [Decay.hpp](../../../brain/cells/modular/Decay.hpp) |
 | SCOPE | [Scope.hpp](../../../brain/cells/modular/Scope.hpp) |
 | FILTERS' models as they were published | [faustfilters/](../../../brain/cells/modular/faust/faustfilters) |
 | How a Faust program becomes a module, and a file of your own takes its place | [Faust.hpp](../../../brain/cells/modular/Faust.hpp) |
@@ -43,7 +44,8 @@ into it, its outputs are mixer strips, notes come in as CV and gates and go out 
 
 There are two COLLIDE 4, two BXR, two MIDI > CV, four MULT, one AUDIO I/O and one CV > MIDI to take from; and for a
 subtractive synth three VCO, two VCF, three ADSR, two LFO, three VCA and two MIXER.
-Two FILTERS have other models of filters, and two SCOPE show what is in a cable.
+Two FILTERS have other models of filters, two SCOPE show what is in a cable, and two
+DECAY give chance as a Geiger tube does.
 
 **AUDIO I/O**, where the levels are matched. Full scale in the mixer (0 dBFS) is 10 V, so a module's usual ±5 V is
 -6 dBFS. IN A to D each hear a mixer strip (picked here or in MIX > ROUTING; mono, one audio block late). OUT 1 to 4 are
@@ -177,6 +179,40 @@ Put a file with the same name in the folder
 - Outputs stop at ±12 V, and a program that gives no number is started afresh.
 
 After a change to a `.dsp` in the repository run `brain/cells/modular/faust/generate.sh`, and commit the header it makes too.
+
+## DECAY
+
+A radioactive source before a Geiger tube: clicks by chance, a CV and six patterns out of the waits between them. The idea is
+Nervous Squirrel's [Ore-Some Volts](https://www.nervoussquirrel.com/ore-some_volts.html), which has a real jar of uranium ore.
+Its page tells how the CV is made and one of the six patterns; the other five, the sources that fade, the chains and all
+inputs are ours.
+
+**The model.** A nucleus does not age: n of them with a half-life T decay n ln2 / T times a second. So the wait for the next
+is -ln(chance) over that rate, and the module goes from decay to decay, counting what is left. The chances are the kernel's
+(`getrandom`), which on the brain stirs in the noise generator in the Pi's own chip.
+
+| SOURCE | Half-life | |
+|---|---|---|
+| URANIUM ORE | billions of years | never fades |
+| BARIUM-137M, FLUORINE-18, TECHNETIUM-99M | 2.55 min, 110 min, 6 h | fade |
+| THORON CHAIN | 55.6 s, 0.145 s, 10.6 h | radon-220 > polonium-216 > lead-212: nearly every click of 1ST has one of 2ND soon after |
+| RADON CHAIN | 27 min, 19.9 min, 164 us | lead-214 > bismuth-214 > polonium-214: 2ND comes up slowly; 3RD is so close after it that the tube misses a third |
+
+- **SAMPLE**: a fresh one's decays a second, 0.1 to 10000. **DISTANCE**: contact to 30 cm; the tube sees the share a disc of
+  2 cm would. **TIME** makes the half-lives 0.1 to 1000 times as fast: barium at X 1000 is a burst of 0.15 s.
+- **REFILL** (the button, the jack, or by itself when a hundredth is left: WHEN SPENT) puts in a fresh sample. So does turning
+  SAMPLE, TIME or SOURCE.
+- **BACKGROUND**: the room's own 0.3 clicks a second. After each click the tube is blind for 0.1 ms, so it never gives more
+  than 10000 a second; at that it is noise.
+- **CV**: where the middle one of the last three clicks is between the other two, times RANGE, plus OFFSET, through GLIDE. Every
+  voltage of the range is as likely as any other, however fast it clicks. Two in a row share a wait: high is often followed
+  by low.
+- **LSM to SML**: which of the last three waits was the longest, middle and shortest. LSM is a long pause, then a short one,
+  then one between. Each comes a sixth of the time. TRIGGERS of 20 ms, or GATES: the last one stays up, so one always is.
+- **CLICK** (2 ms), **1ST, 2ND, 3RD** (which of a chain's it was), **LEFT** (10 V fresh, 5 V after a half-life). Pulses are 8 V.
+- **CLOSER**: 10 V bring it from 30 cm to contact.
+- **CLICKS**: with a cable here the source is off and these are the clicks, over 1 V. A real Geiger counter with an audio output,
+  through a mixer strip and AUDIO I/O, makes the CV and the patterns of real decays.
 
 ## SCOPE
 

@@ -23,6 +23,7 @@ public:
             case bxr: made[m] = std::make_unique<Bxr>(); break;
             case audioIo: made[m] = std::make_unique<AudioIo>(); break;
             case scope: made[m] = std::make_unique<Scope>(); break;
+            case decay: made[m] = std::make_unique<Decay>(); break;
             case cvMidi: made[m] = std::make_unique<CvMidi>(); break;
             default: {
                 auto f = std::make_unique<FaustModule>(list[m].kind);
@@ -33,6 +34,7 @@ public:
         }
         bx1 = static_cast<int>(std::find_if(std::begin(list), std::end(list), [](const Place& p) { return p.kind == bxr; }) - std::begin(list));
         sc1 = static_cast<int>(std::find_if(std::begin(list), std::end(list), [](const Place& p) { return p.kind == scope; }) - std::begin(list));
+        dc1 = static_cast<int>(std::find_if(std::begin(list), std::end(list), [](const Place& p) { return p.kind == decay; }) - std::begin(list));
         io1 = static_cast<int>(std::find_if(std::begin(list), std::end(list), [](const Place& p) { return p.kind == audioIo; }) - std::begin(list));
     }
     void prepare(float sampleRate) override
@@ -91,6 +93,10 @@ public:
             for (std::size_t g = 0; g < 2; ++g) to[static_cast<std::size_t>(l.flashes) + 2 * b + g] = static_cast<float>(x.flash[g] / Bxr::full), x.flash[g] = 0.0;
         }
         for (std::size_t s = 0; s < 4; ++s) to[static_cast<std::size_t>(l.hertz) + s] = static_cast<float>(scopeOf(s / 2).hertz(s % 2));
+        for (std::size_t n = 0; n < 2; ++n) {
+            const Decay& x = static_cast<const Decay&>(*made[static_cast<std::size_t>(dc1) + n]);
+            to[static_cast<std::size_t>(l.counts) + 2 * n] = static_cast<float>(x.clicks % 65536), to[static_cast<std::size_t>(l.counts) + 2 * n + 1] = static_cast<float>(x.each);
+        }
         AudioIo& a = static_cast<AudioIo&>(*made[static_cast<std::size_t>(io1)]);
         for (std::size_t o = 0; o < 4; ++o) to[static_cast<std::size_t>(l.outLevels) + o] = static_cast<float>(a.peak[o]), a.peak[o] = 0.0;
     }
@@ -137,7 +143,7 @@ private:
         for (int p = 0; p < faustCount; ++p)
             for (FaustModule* f : blocks) f->want(p, v[static_cast<std::size_t>(l.faust + p)] > 0.5f);
         runs = 0;
-        for (const Kind first : {audioIo, midiCv, lfo, adsr, vco, mixer, vcf, filters, vca, collide4, bxr, mult, cvMidi, scope})   // each has its inputs from this sample, where the order allows
+        for (const Kind first : {audioIo, midiCv, decay, lfo, adsr, vco, mixer, vcf, filters, vca, collide4, bxr, mult, cvMidi, scope})   // each has its inputs from this sample, where the order allows
             for (int m = 0; m < modules; ++m) {
                 const std::size_t i = static_cast<std::size_t>(m);
                 if (list[m].kind != first) continue;
@@ -178,7 +184,7 @@ private:
     std::array<int, modules> which{};
     std::array<Wires, modules> wires{};
     std::array<bool, modules> was{};
-    int runs = 0, io1 = 0, bx1 = 0, sc1 = 0;
+    int runs = 0, io1 = 0, bx1 = 0, sc1 = 0, dc1 = 0;
 };
 
 }  // namespace rack
