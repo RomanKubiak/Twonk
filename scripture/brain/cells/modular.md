@@ -19,8 +19,11 @@ into it, its outputs are mixer strips, notes come in as CV and gates and go out 
 ## Using it
 
 - An empty project has no rack. SWITCH THE RACK ON starts it; POWER OFF (two taps) takes it away with its patch.
-- **+ MODULE** adds one. Drag a module by its bar to move it, tap its X twice to take it out. A row longer than the
-  page is pushed sideways by dragging an empty part of a panel.
+- **+ MODULE** adds one, at the end of the last row, or in a new row when that is full. There are up to four rows. Drag a
+  module by its bar to any place in any row, or below the last one for a new row: a white line shows where it goes. `<` and
+  `>` on the bar move it one place, and from the end of a row into the next. Tap its X twice to take it out.
+- **Scrolling**: the bars at the right and at the foot, or drag an empty part of a panel. A cable or a module dragged to the
+  edge takes the page along. **ZOOM** goes 1X (a row fills the page), 1.5X, 2X, 0.5X (two rows in sight).
 - **Cables**: drag from jack to jack, from either end; or tap one jack, then the other. Pulling a patched input takes its
   plug along: let it go on another input, or nowhere to unplug it. Tapping a patched input offers UNPLUG at the top. An
   input takes one cable; an output feeds as many as wanted.
@@ -89,7 +92,8 @@ A cable costs up to a sample, and a module's two changes of rate some more: a si
 2. Its kind and its places at the **end** of `kinds` and `list` in Rack.hpp: a session keeps a cable as its output's number
    (16 to a module, in the list's order), so nothing there may move.
 3. A `case` in `RackCell`, `panelOf` in Describe.hpp, and in panel.lua its jacks (in the same order) and its body.
-4. Look at the limits: 512 values and 128 meters a cell; the core can modulate the first 64 values, which are the
+4. Its `.at` is its place: 25 x (row - 1) + its number in the row, from 1; 0 is not there.
+5. Look at the limits: 512 values and 128 meters a cell; the core can modulate the first 64 values, which are the
    modules' knobs.
 
 ## What it costs

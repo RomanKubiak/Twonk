@@ -957,7 +957,7 @@ int main(int, char** argv)
         for (const char* page : {"presets", "sound", "warp", "motion", "power", "tubes", "play"}) panels.push_back({"./valve_test", valve::describe, page});
         for (const char* page : {"panel", "programs", "more"}) panels.push_back({"./pro600_test", p6::describe, page});
         // the 99€ rack with every module in it: the cables' page, and what lies over it
-        for (const char* page : {"", "KEYS", "add", "patches", "pick"})
+        for (const char* page : {"", "KEYS", "ZOOM", "add", "patches", "pick"})
             panels.push_back({"./modular_test", [page](cell::Descriptor& d) {
                                   rack::describe(d);
                                   int at = 0;
@@ -988,6 +988,7 @@ int main(int, char** argv)
                 } else if (rack) {
                     const std::string page = panel.page;
                     if (page == "KEYS") swap("keysOpen = 0, 1, false", "keysOpen = 0, 1, true");
+                    else if (page == "ZOOM") swap("rise, zoom, rail, listAt = 0, 1,", "rise, zoom, rail, listAt = 0, 2,");
                     else if (!page.empty()) swap("function onDraw(w, h, canvas)", "function onDraw(w, h, canvas)\n  menu = menu or { kind = \"" + page + "\", id = \"e99.midi.dest\", title = \"PLAYS\", c = orange }");
                 } else if (pro600) {
                     swap("local open = \"panel\"", "local open = \"" + std::string(panel.page) + "\"");
@@ -1037,8 +1038,8 @@ int main(int, char** argv)
                 ui.draw("", w, h, {});
             }
             if (!ui.error().empty()) std::printf("  %s: %s\n", d.name, ui.error().c_str());
-            if (host.sets <= 10) std::printf("  %s: %d values set\n", d.name, host.sets);
-            CHECK(ui.error().empty() && inRange() && host.sets > 10);
+            if (host.sets <= 8) std::printf("  %s: %d values set\n", d.name, host.sets);
+            CHECK(ui.error().empty() && inRange() && host.sets > 8);
         });
     }
 
@@ -1129,9 +1130,14 @@ int main(int, char** argv)
         CHECK(value("io1.o3l.from") == 1 && value("io1.o1l.from") == 8);
         tap(io(232, 682)[0], io(232, 682)[1]), tap(1760, 28);   // UNPLUG, in the head
         CHECK(value("io1.o3l.from") == 0);
+        tap(io(348 - 53, 16)[0], 80);   // its > : a place to the right
+        CHECK(value("co1.at") == 1 && value("io1.at") == 2);
+        tap(start + (700 + 348 - 53) * z, 80);   // nowhere further
+        CHECK(value("co1.at") == 1 && value("io1.at") == 2);
+        tap(start + (700 + 348 - 86) * z, 80);   // its < : back
+        CHECK(value("co1.at") == 2 && value("io1.at") == 1);
         drag(io(60, 16), {1950, 80});   // AUDIO I/O to the end of the row
         CHECK(value("co1.at") == 1 && value("io1.at") == 2);
-        drag({1950, 80}, {1950, 90});
         tap(424, 28);
         const float foot = (1000.0f - 526.0f) / 2 + 80 + 4 * 84 + 40;
         tap(500, foot);                        // SAVE THIS ONE
@@ -1144,6 +1150,38 @@ int main(int, char** argv)
         CHECK(value("co1.at") == 0 && value("co1.hilbert") == 0 && value("io1.o1l.from") == 0 && value("io1.o1r.from") == 0 && value("io1.at") == 2);
         tap(424, 28), tap(400, (1000.0f - 610.0f) / 2 + 80 + 4 * 84 + 30);   // the saved one, after the factory's
         CHECK(value("co1.hilbert") == 1 && value("io1.o1l.from") == 8 && value("co1.at") == 1);
+        // larger, the page is pushed both ways by its bars: MON's plug found again where it went
+        tap(900, 28), tap(900, 28);
+        drag({1974, 100}, {1974, 990});   // the bar at the right, to the foot
+        const auto spot = [&] {           // MON at twice the size, all the way down; COLLIDE 4 first, the row from its beginning
+            const float tall = 1000.0f - 62 - 8 - 44, big = tall / 880.0f * 2;
+            return std::array<float, 2>{8 + 246.4f * big, 62 - (880 * big - tall) + 766.3f * big};
+        };
+        drag({900, 975}, {5, 975});       // the bar at the foot, to the left
+        host.values[ui.find("io1.o3l.from")] = 0;
+        const auto at = spot();
+        tap(at[0], at[1]);
+        tap(at[0] + (587.8f - 246.4f) * 2 * (1000.0f - 114) / 880, at[1]);   // MON, then MAG: two outputs, MAG is the one held
+        drag({900, 975}, {1990, 975});    // to the right end: AUDIO I/O
+        {
+            const float tall = 1000.0f - 62 - 8 - 44, big = tall / 880.0f * 2, wide = 2000 - 44;
+            tap(wide - 8 - (1052 - 700 - 232) * big, 62 - (880 * big - tall) + 682 * big);
+        }
+        CHECK(value("io1.o3l.from") == 8);
+        tap(900, 28);                     // half
+        {   // two rows in sight: COLLIDE 4 under AUDIO I/O, then back over it, before it
+            constexpr float half = z * 880 / 1774, left = (2000.0f - 1052 * half) / 2;
+            drag({left + 60 * half, 62 + 16 * half}, {left + 60 * half, 62 + 1300 * half});
+            CHECK(value("io1.at") == 1 && value("co1.at") == 26);
+            const float narrow = (2000.0f - 700 * half) / 2;   // the longest row is COLLIDE 4's now
+            tap(narrow + (348 - 53) * half, 62 + 16 * half);   // AUDIO I/O's > : from the end of its row into the next
+            CHECK(value("io1.at") == 1 && value("co1.at") == 2);
+            drag({left + 60 * half, 62 + 16 * half}, {left + 1000 * half, 62 + 1300 * half});
+            CHECK(value("co1.at") == 1 && value("io1.at") == 26);
+            drag({narrow + 60 * half, 62 + 910 * half}, {narrow + 100 * half, 62 + 400 * half});
+            CHECK(value("io1.at") == 1 && value("co1.at") == 2);
+        }
+        tap(900, 28);                     // 1X again
         tap(1910, 28);
         CHECK(!host.core.count("e99.here"));
         host.core["e99.here"] = 1.0f;

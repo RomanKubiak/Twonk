@@ -1,6 +1,6 @@
 -- The 99€ page, drawn whole with the neon kit (cells/runtime/neon.lua): modules side by side, cables over them. A
--- module draws itself in its own coordinates, HP wide and MH high; the row is as high as the page allows and is
--- pushed sideways when it is longer. See scripture/brain/cells/modular.md.
+-- module draws itself in its own coordinates, HP wide and MH high. Up to four rows of them; one is as high as the page
+-- (ZOOM 1X), the rest is reached by the bars, or by pushing an empty part of a panel. See scripture/brain/cells/modular.md.
 
 local H, MH, HP, HEAD, BAR = 1000, 880, 34.8, 62, 34
 local W = 2000
@@ -64,6 +64,8 @@ function nameOf(id)
 end
 
 local scroll, cables, keysOpen = 0, 1, false
+local rise, zoom, rail, listAt = 0, 1, nil, 0   -- how far down; how large; the scroll bar held; how far down a list is
+local RAIL = 40                        -- a scroll bar's width: for a finger
 local pull, sel, shift, poke, pan = nil, nil, nil, nil, nil   -- a plug in hand; a jack tapped; a module dragged; a field tapped; the row pushed
 local menu, sure, sureAt = nil, nil, -1000   -- what lies over the page; what wants a second tap
 local said, saidAt = "", -1000
@@ -79,11 +81,61 @@ local function asking(what) return sure == what and frame - sureAt < 150 end
 
 local function here(id) return param.get(id .. ".at") > 0.5 end
 local function from(jack) return outputs[floor(param.get(jack.param) + 0.5)] end
-local function inRow()
-  local row = {}
-  for i, id in ipairs(list) do if here(id) then row[#row + 1] = { id = id, at = param.get(id .. ".at") + i * 0.001 } end end
-  table.sort(row, function(a, b) return a.at < b.at end)
-  return row
+-- the rows: a module's place is 25 * (its row - 1) + its number in the row, from 1
+local ROWS, EACHROW, GAP = 4, 25, 14
+local HALF = MH / (2 * MH + GAP)       -- the zoom that has two rows in sight
+local rows, seek = {}, nil             -- rows of { id, w, x, y, r, i }; a module to bring into sight
+local function look()                  -- as the values have them, rows with nothing in them left out
+  local by = {}
+  for i, id in ipairs(list) do
+    local at = param.get(id .. ".at")
+    if at > 0.5 then
+      local r = max(1, min(ROWS, floor((at - 1) / EACHROW) + 1))
+      by[r] = by[r] or {}
+      table.insert(by[r], { id = id, at = at + i * 0.001, w = kindOf(id).hp * HP })
+    end
+  end
+  rows = {}
+  for r = 1, ROWS do
+    if by[r] then
+      table.sort(by[r], function(a, b) return a.at < b.at end)
+      rows[#rows + 1] = by[r]
+      local x = 0
+      for i, m in ipairs(by[r]) do m.r, m.i, m.x, m.y = #rows, i, x, (#rows - 1) * (MH + GAP) x = x + m.w + 4 end
+      by[r].long = x
+    end
+  end
+end
+local function arrange()               -- the rows as they are now, into the values
+  local r = 0
+  for _, row in ipairs(rows) do
+    if #row > 0 then
+      for i, m in ipairs(row) do
+        local at = r * EACHROW + i
+        if param.get(m.id .. ".at") ~= at then param.set(m.id .. ".at", at) end
+      end
+      r = r + 1
+    end
+  end
+end
+local function find(id) for _, row in ipairs(rows) do for i, m in ipairs(row) do if m.id == id then return row, i, m end end end end
+local function put(id, r, i)           -- module `id` before what is the i-th of row r now, or in a new row after the last
+  local row, was, m = find(id)
+  if not row then return end
+  if rows[r] == row and was < i then i = i - 1 end
+  table.remove(row, was)
+  if not rows[r] then rows[r] = {} end
+  table.insert(rows[r], max(1, min(#rows[r] + 1, i)), m)
+  arrange()
+  seek = id
+end
+local function step(id, by)            -- one to the left or right, and from the end of a row into the next
+  local row, i, m = find(id)
+  if not row then return end
+  local r = m.r
+  if i + by >= 1 and i + by <= #row then put(id, r, by > 0 and i + 2 or i - 1)
+  elseif by < 0 and rows[r - 1] then put(id, r - 1, #rows[r - 1] + 1)
+  elseif by > 0 and rows[r + 1] then put(id, r + 1, 1) end
 end
 local function plug(out, into)
   if not into or not out then return end
@@ -91,11 +143,13 @@ local function plug(out, into)
   say(short(out.module) .. " " .. out.def[2] .. " > " .. short(into.module) .. " " .. into.def[2])
 end
 local function unplug(into) param.set(into.param, 0) end
-local function add(id)
-  local row = inRow()
-  for i, m in ipairs(row) do param.set(m.id .. ".at", i) end
-  param.set(id .. ".at", #row + 1)
-  scroll = -1e9   -- to where it is
+local function add(id)                -- at the end of the last row, or in a new one when that is full
+  local last, m = rows[#rows], { id = id, w = kindOf(id).hp * HP }
+  if last and #rows < ROWS and (last.long + m.w) * (H - HEAD - 8) / MH > W - 16 then last = nil end
+  if not last then last = {} rows[#rows + 1] = last end
+  last[#last + 1] = m
+  arrange()
+  seek = id
 end
 local function remove(id)
   for _, p in ipairs(param.list()) do if p:sub(1, #id + 1) == id .. "." then letGo(p) end end
@@ -126,7 +180,7 @@ local function load(values, name)
       if param.get(id) ~= v then param.set(id, v) end
     end
   end
-  sel, touched, scroll = nil, nil, 0
+  sel, touched, scroll, rise = nil, nil, 0, 0
   say(name)
 end
 local function save(name)
@@ -210,7 +264,7 @@ local function poked()   -- let go without a drag
 end
 -- a value of the core's, picked from a list over the page
 local function picker(id, title, x, y, w, h, c)
-  if tap(x, y, w, h) then touched = false menu = { kind = "pick", id = id, title = title, c = c } end
+  if tap(x, y, w, h) then touched = false listAt = 0 menu = { kind = "pick", id = id, title = title, c = c } end
   local set = (core.get(id) or 0) > 0.5
   rect(x, y, w, h, { colour = tint(set and c or "#0c0a22", set and 0.22 or 0.85), fill = true })
   rect(x, y, w, h, { colour = tint(c, set and 1 or 0.5), thick = 1.5 })
@@ -315,7 +369,14 @@ local function module(m, w)
   rect(1, 0, w - 2, MH, { colour = "#0a0918", fill = true })
   rect(1, 0, w - 2, BAR, { colour = tint(c, 0.26), fill = true })
   rect(1, 0, w - 2, MH, { colour = tint(c, shift and shift.id == id and 1 or 0.6), thick = 2 })
-  write((id == "io1" or id == "cm1" or id:sub(1, 2) == "mu" and w < 100) and k.name or k.name .. (id:sub(3) == "1" and not here(id:sub(1, 2) .. "2") and "" or " " .. id:sub(3)), 8, BAR / 2, w - 46, 3, white, -1)
+  write((id == "io1" or id == "cm1" or id:sub(1, 2) == "mu" and w < 100) and k.name or k.name .. (id:sub(3) == "1" and not here(id:sub(1, 2) .. "2") and "" or " " .. id:sub(3)), 8, BAR / 2, w - (w > 200 and 112 or 46), 3, white, -1)
+  if w > 200 then   -- a place to the left, to the right
+    for way = -1, 1, 2 do
+      local x = way < 0 and w - 102 or w - 69
+      if tap(x, 0, 32, BAR) then touched = false step(id, way) end
+      write(way < 0 and "<" or ">", x, BAR / 2, 32, 3, tint(white, 0.8), 0)
+    end
+  end
   local ask = asking("x" .. id)
   if tap(w - 36, 0, 36, BAR) then touched = false if twice("x" .. id) then remove(id) return else say("ONCE MORE TO TAKE " .. short(id) .. " OUT") end end
   if ask then rect(w - 36, 1, 34, BAR - 2, { colour = red, fill = true, glow = 8 }) end
@@ -384,6 +445,29 @@ local function hands(u)   -- plugs taken, carried and let go; before the modules
   else sel = sel ~= p.jack and p.jack or nil end
 end
 
+-- a scroll bar: `at` of `most` out of sight, `part` of the whole seen; dragged by its handle, a tap beside it goes there
+local function scrollbar(id, x, y, w, h, at, most, part, c)
+  local flat = w > h
+  local long = flat and w or h
+  local size = max(90, long * part)
+  local room, p = long - size, flat and (px - ox) / s - x or (py - oy) / s - y
+  local start = room * at / most
+  if tap(x, y, w, h) then
+    rail = { id = id, off = p >= start and p <= start + size and p - start or size / 2 }
+    pressed = false
+  end
+  if not down then rail = nil end
+  local own = rail and rail.id == id
+  if own then at = max(0, min(most, (p - rail.off) / room * most)) start = room * at / most end
+  rect(x, y, w, h, { colour = "#070714", fill = true }) rect(x, y, w, h, { colour = tint(c, 0.35), thick = 1.5 })
+  local bx, by, bw, bh = x + (flat and start or 5), y + (flat and 5 or start), flat and size or w - 10, flat and h - 10 or size
+  rect(bx, by, bw, bh, { colour = tint(c, own and 0.9 or 0.45), fill = true, glow = own and 6 or 0 })
+  for i = -1, 1 do   -- its grip
+    if flat then rect(bx + bw / 2 + i * 12 - 2, by + 6, 4, bh - 12, { colour = night, fill = true }) else rect(bx + 6, by + bh / 2 + i * 12 - 2, bw - 12, 4, { colour = night, fill = true }) end
+  end
+  return at
+end
+
 -- ---- over the page ------------------------------------------------------------------------------------
 local function sheet(name, w, h, c)
   local x, y = (W - w) / 2, (H - h) / 2
@@ -393,17 +477,31 @@ local function sheet(name, w, h, c)
   if button("CLOSE", x + w - 180, y + 12, 164, 50, red) or pressed and not over(x, y, w, h) then menu, pressed = nil, false end
   return x + 20, y + 80, w - 40, h - 100
 end
+local listed
 local menus = {}
+-- a list's scroll bar when it has more rows than fit; the width left for the list
+function listed(id, x, y, w, rows, fit, cell, c)
+  local most = rows - fit
+  if most <= 0 then listAt = 0 return w end
+  listAt = floor(scrollbar(id, x + w - RAIL, y, RAIL, fit * cell - 8, min(listAt, most), most, fit / rows, c) + 0.5)
+  return w - RAIL - 10
+end
 function menus.pick()
   local m, all = menu, options(menu.id)
-  local rows = math.ceil(#all / 4)
-  local x, y, w = sheet(m.title, 1200, min(960, 110 + max(1, rows) * 68), m.c)
-  local v, cell = floor((core.get(m.id) or 0) + 0.5), min(68, 850 / max(1, rows))
+  local rows, cell, fit = math.ceil(#all / 4), 68, 12
+  local x, y, w = sheet(m.title, 1200, 110 + max(1, min(fit, rows)) * cell, m.c)
+  if not menu then return end
+  local v = floor((core.get(m.id) or 0) + 0.5)
+  w = listed("pick", x, y, w, rows, fit, cell, m.c)
   for i, o in ipairs(all) do
-    local bx, by = x + (i - 1) % 4 * w / 4, y + (i - 1) // 4 * cell
-    if tap(bx, by, w / 4 - 8, cell - 8) then core.set(m.id, o[1]) menu = nil return end
-    box(bx, by, w / 4 - 8, cell - 8, m.c, o[1] == v)
-    write(o[2], bx + 8, by + cell / 2 - 4, w / 4 - 24, 3, white, 0)
+    local row = (i - 1) // 4 - listAt
+    local bx, by = x + (i - 1) % 4 * w / 4, y + row * cell
+    if row < 0 or row >= fit then
+    elseif tap(bx, by, w / 4 - 8, cell - 8) then core.set(m.id, o[1]) menu = nil return
+    else
+      box(bx, by, w / 4 - 8, cell - 8, m.c, o[1] == v)
+      write(o[2], bx + 8, by + cell / 2 - 4, w / 4 - 24, 3, white, 0)
+    end
   end
 end
 local offers = { { "co", "FILTER, THROUGH-ZERO OSCILLATOR, LOCK-IN DETECTOR" }, { "mc", "NOTES IN: FOUR CV, FOUR GATES, CLOCK" }, { "mu", "ONE TO THREE, TWICE" }, { "io", "MIXER STRIPS IN AND OUT, LEVELS MATCHED" }, { "cm", "CV AND GATES OUT AS NOTES" } }
@@ -432,12 +530,14 @@ function menus.patches()
   end
   local n = #factory + #mineList
   local rows = math.ceil(n / 2)
-  local cell = min(84, 780 / max(1, rows))
-  local x, y, w, h = sheet("PATCHES: ONE REPLACES THE WHOLE RACK", 1500, 190 + rows * cell, pink)
+  local cell, fit = 84, 9
+  local seen = min(rows, fit)
+  local x, y, all = sheet("PATCHES: ONE REPLACES THE WHOLE RACK", 1500, 190 + seen * cell, pink)
   if not menu then return end
-  for i = 1, n do
+  local w = listed("patches", x, y, all, rows, fit, cell, pink)
+  for i = 1 + listAt * 2, min(n, (listAt + fit) * 2) do
     local f, m = factory[i], mineList[i - #factory]
-    local bx, by, bw = x + (i - 1) % 2 * w / 2, y + (i - 1) // 2 * cell, w / 2 - 10
+    local bx, by, bw = x + (i - 1) % 2 * w / 2, y + ((i - 1) // 2 - listAt) * cell, w / 2 - 10
     local c = f and pink or green
     box(bx, by, bw, cell - 8, c, false)
     if m then
@@ -452,9 +552,10 @@ function menus.patches()
     write(f and f[1] or m.name, bx + 14, by + (f and cell * 0.30 or cell / 2 - 4), bw - (m and 140 or 28), 3, white, -1)
     if f then write(f[2], bx + 14, by + cell * 0.66, bw - 28, 2, tint(white, 0.65), -1) end
   end
-  if button("SAVE THIS ONE", x, y + rows * cell + 12, w / 2 - 10, 64, green) then naming = { text = "" } end
+  w = all
+  if button("SAVE THIS ONE", x, y + seen * cell + 12, w / 2 - 10, 64, green) then naming = { text = "" } end
   local ask = asking("clear")
-  if button(ask and "SURE? ALL OUT" or "CLEAR THE RACK", x + w / 2, y + rows * cell + 12, w / 2 - 10, 64, red) and twice("clear") then load({}, "EMPTY") menu = nil end
+  if button(ask and "SURE? ALL OUT" or "CLEAR THE RACK", x + w / 2, y + seen * cell + 12, w / 2 - 10, 64, red) and twice("clear") then load({}, "EMPTY") menu = nil end
 end
 
 local function volts(v) return string.format("%+.2f V", v) end
@@ -473,7 +574,7 @@ local function status(x, y, w, h)
   elseif touched then
     write(nameOf(touched), x + 14, mid, w * 0.55, 2.5, violet, -1)
     write(param.text(touched), x + w * 0.55, mid, w * 0.45 - 14, 4, white, 1, 5)
-  else write("PULL A CABLE FROM JACK TO JACK, OR TAP ONE AND THEN THE OTHER", x + 14, mid, w - 28, 2, tint(dim, 0.9), 0) end
+  else write("PULL A CABLE FROM JACK TO JACK, OR TAP BOTH", x + 14, mid, w - 28, 2, tint(dim, 0.9), 0) end
 end
 
 function onDraw(w, h, canvas)
@@ -484,58 +585,69 @@ function onDraw(w, h, canvas)
   poked()
   local S, OX, OY, press = s, ox, oy, pressed
   if menu then pressed = false end
-  local row = inRow()
+  look()
   local heat = min(1, meter.get("io1.p1") + meter.get("io1.p2") + meter.get("io1.p3") + meter.get("io1.p4"))
   sky(w, h, 0.5 * heat, { pink, cyan, yellow, green })
 
-  -- the row: where each module stands, and its jacks on the page
-  local foot = keysOpen and 128 or 0
-  local tall = H - HEAD - foot - 8
-  local z = tall / MH                  -- the page's units in a module's
-  local long = 0
-  for _, m in ipairs(row) do m.w = kindOf(m.id).hp * HP m.x = long long = long + m.w + 4 end
-  if scroll == -1e9 then scroll = 1e9 end
-  local most = max(0, long * z - W + 16)
-  scroll = max(0, min(most, scroll))
-  local start = most > 0 and 8 - scroll or (W - long * z) / 2
+  -- where each module stands, and its jacks on the page
+  local foot, carried = keysOpen and 128 or 0, shift and shift.moved
+  local flat, long = {}, 0             -- all the modules; the longest row
+  for _, row in ipairs(rows) do
+    long = max(long, row.long)
+    for _, m in ipairs(row) do flat[#flat + 1] = m end
+  end
+  local count = #rows + (carried and #rows < ROWS and 1 or 0)   -- a module in hand: a new row to put it in
+  local high = max(1, count) * (MH + GAP) - GAP
+  local tall, wide = H - HEAD - foot - 8, W   -- the room for it, less the bars it needs
+  if high * zoom > MH + 1 then wide = wide - RAIL - 4 end
+  local z = tall / MH * zoom           -- the page's units in a module's
+  if long * z > wide - 16 then tall = tall - RAIL - 4 z = tall / MH * zoom end
+  local most, deep = max(0, long * z - wide + 16), high * z - tall > 1 and high * z - tall or 0
+  if seek then
+    local _, _, m = find(seek)
+    if m then   -- no further than it takes to see it whole
+      scroll = max(min(scroll, m.x * z), (m.x + m.w) * z - wide + 16)
+      rise = max(min(rise, m.y * z), (m.y + MH) * z - tall)
+    end
+    seek = nil
+  end
+  scroll, rise = max(0, min(most, scroll)), max(0, min(deep, rise))
+  local start = most > 0 and 8 - scroll or (wide - long * z) / 2
+  local top = OY + (HEAD - rise) * S   -- the first row's upper edge, in pixels
   local u = S * z
   spots, placed = {}, {}
-  for _, m in ipairs(row) do
-    m.left = OX + (start + m.x * z) * S
+  for _, m in ipairs(flat) do
+    m.left, m.top = OX + (start + m.x * z) * S, top + m.y * u
     placed[m.id] = m
     local k = kindOf(m.id)
     for _, which in ipairs({ k.ins, k.outs }) do
-      for _, j in ipairs(which) do spots[m.id .. "." .. j[1]] = { m.left + j[3] * u, OY + HEAD * S + j[4] * u } end
+      for _, j in ipairs(which) do spots[m.id .. "." .. j[1]] = { m.left + j[3] * u, m.top + j[4] * u } end
     end
   end
   if sel and not here(sel.module) then sel = nil end
 
-  local inside = pressed and py >= OY + HEAD * S and py < OY + (H - foot - 4) * S
+  local inside = pressed and py >= OY + HEAD * S and py < OY + (HEAD + tall + 2) * S and px < OX + wide * S
   local press2 = pressed
   if inside then hands(u) elseif pull then local p = pressed pressed = false hands(u) pressed = p end
-  -- a module by its bar: to another place
-  if inside and pressed and py < OY + HEAD * S + BAR * u then
-    for _, m in ipairs(row) do
-      if px >= m.left and px < m.left + m.w * u - 36 * u then shift = { id = m.id, x = px, moved = false } pressed = false end
+  -- a module by its bar: to another place, in any row
+  if inside and pressed then
+    for _, m in ipairs(flat) do
+      if px >= m.left and px < m.left + (m.w - (m.w > 200 and 104 or 36)) * u and py >= m.top and py < m.top + BAR * u then
+        shift = { id = m.id, x = px, y = py, dx = px - m.left, dy = py - m.top, moved = false }
+        pressed = false
+      end
     end
   end
-  local slot = nil
+  local slot, slotRow = nil, nil
   if shift then
-    if down then lastX = px if abs(px - shift.x) > 20 * u then shift.moved = true end end
+    if down then lastX, lastY = px, py if abs(px - shift.x) + abs(py - shift.y) > 20 * S then shift.moved = true end end
     if shift.moved then
+      slotRow = max(1, min(count, floor((lastY - top) / ((MH + GAP) * u)) + 1))
       slot = 1
-      for i, m in ipairs(row) do if lastX > m.left + m.w * u / 2 then slot = i + 1 end end
+      for i, m in ipairs(rows[slotRow] or {}) do if lastX > m.left + m.w * u / 2 then slot = i + 1 end end
     end
     if not down then
-      if slot then
-        local order = {}
-        for i, m in ipairs(row) do
-          if i == slot then order[#order + 1] = shift.id end
-          if m.id ~= shift.id then order[#order + 1] = m.id end
-        end
-        if slot > #row then order[#order + 1] = shift.id end
-        for i, id in ipairs(order) do param.set(id .. ".at", i) end
-      end
+      if slot then put(shift.id, slotRow, slot) end
       shift, slot = nil, nil
     end
   end
@@ -544,22 +656,34 @@ function onDraw(w, h, canvas)
   local rowPressed = inside and pressed
   local headPressed = pressed
   pressed = rowPressed
-  for _, m in ipairs(row) do
-    if m.left + m.w * u > 0 and m.left < w then
-      s, ox, oy = u, m.left, OY + HEAD * S
+  for _, m in ipairs(flat) do
+    if m.left + m.w * u > 0 and m.left < w and m.top + MH * u > OY + HEAD * S and m.top < OY + (HEAD + tall) * S then
+      s, ox, oy = u, m.left, m.top
       module(m, m.w)
     end
   end
   s, ox, oy = S, OX, OY
-  if rowPressed and touched == nil and not grab then pan = { x = px, from = scroll } end   -- the panel itself: the row goes along
+  if rowPressed and touched == nil and not grab then pan = { x = px, y = py, from = scroll, up = rise } end   -- the panel itself: the row goes along
   if touched == nil then touched = before end
   if touched == false then touched = nil elseif rowPressed and touched then sel = nil end
   if not down then pan = nil end
-  if pan and most > 0 then scroll = max(0, min(most, pan.from - (px - pan.x) / S)) end
+  if pan then scroll, rise = max(0, min(most, pan.from - (px - pan.x) / S)), max(0, min(deep, pan.up - (py - pan.y) / S)) end
+  if down and (pull and pull.moved or shift and shift.moved) then   -- a plug or a module at the edge: the page comes along
+    local ex, ey = (px - OX) / S, (py - OY) / S
+    if ex < 70 then scroll = scroll - 16 elseif ex > wide - 70 then scroll = scroll + 16 end
+    if ey < HEAD + (shift and 25 or 60) then rise = rise - 16 elseif ey > HEAD + tall - 60 then rise = rise + 16 end
+  end
   pressed = press2 and not inside
-  if slot then
-    local at = row[slot] and row[slot].left or row[#row].left + row[#row].w * u
-    draw.rect(at - 6 * u, OY + HEAD * S, 10 * u, tall * S, { colour = white, fill = true, glow = 12 })
+  if slot then   -- where it would go, and the module itself, in hand
+    local row, y = rows[slotRow] or {}, top + (slotRow - 1) * (MH + GAP) * u
+    local at = row[slot] and row[slot].left or row[#row] and row[#row].left + row[#row].w * u or OX + start * S
+    local m, c = placed[shift.id], kindOf(shift.id).colour
+    draw.rect(at - 6 * u, y, 12 * u, MH * u, { colour = white, fill = true, glow = 12 })
+    if m then
+      local x1, y1 = lastX - shift.dx, lastY - shift.dy
+      draw.rect(x1, y1, m.w * u, MH * u, { colour = tint(c, 0.22), fill = true })
+      draw.rect(x1, y1, m.w * u, MH * u, { colour = c, thick = 3 })
+    end
   end
 
   -- the cables over the modules
@@ -567,7 +691,7 @@ function onDraw(w, h, canvas)
   for _, j in pairs(outputs) do
     if spots[j.id] then j.bright = max(min(1, abs(meter.get(j.id)) / 5), j.bright * 0.86) end
   end
-  for _, m in ipairs(row) do
+  for _, m in ipairs(flat) do
     for _, d in ipairs(kindOf(m.id).ins) do
       local j = jacks[m.id .. "." .. d[1]]
       local o = from(j)
@@ -585,17 +709,20 @@ function onDraw(w, h, canvas)
     local c = colourOf[(pull.from or pull.into).def[5]]
     if a then cable(a[1], a[2], lastX, lastY, c, 1, 0.8, u) plugAt(lastX, lastY, c, u * 1.3, 1) end
   end
-  if most > 0 then   -- how much of it is seen
-    local part = (W - 16) / (long * z)
-    rect(8, H - foot - 6, W - 16, 4, { colour = tint(cyan, 0.15), fill = true })
-    rect(8 + (W - 16) * (1 - part) * scroll / most, H - foot - 6, (W - 16) * part, 4, { colour = cyan, fill = true })
+  pressed = press2 and not inside
+  if keysOpen or most > 0 then rect(-ox / s, HEAD + tall + 4, w / s, H, { colour = "#070714", fill = true }) end
+  if deep > 0 then
+    rect(wide, HEAD - 6, W, tall + 14, { colour = "#070714", fill = true })
+    rise = scrollbar("down", W - RAIL - 4, HEAD, RAIL, tall, rise, deep, tall / (high * z), cyan)
   end
-  if #row == 0 then
+  if most > 0 then scroll = scrollbar("along", 8, HEAD + tall + 6, wide - 16, RAIL, scroll, most, (wide - 16) / (long * z), cyan) end
+  if menu then rail = nil end
+  if #flat == 0 then
     write("AN EMPTY RACK", 0, H * 0.36, W, 8, white, 0)
     write("TAKE A PATCH TO BEGIN WITH, OR A MODULE", 0, H * 0.43, W, 3, tint(cyan, 0.9), 0)
     pressed = press2
-    if button("PATCHES", W / 2 - 420, H * 0.5, 400, 110, pink) then menu = { kind = "patches" } press = false end
-    if button("+ MODULE", W / 2 + 20, H * 0.5, 400, 110, cyan) then menu = { kind = "add" } press = false end
+    if button("PATCHES", W / 2 - 420, H * 0.5, 400, 110, pink) then listAt = 0 menu = { kind = "patches" } press = false end
+    if button("+ MODULE", W / 2 + 20, H * 0.5, 400, 110, cyan) then listAt = 0 menu = { kind = "add" } press = false end
     pressed = press2 and not inside
   end
 
@@ -610,10 +737,15 @@ function onDraw(w, h, canvas)
     x = x + wide + 8
     return hit
   end
-  if head("+ MODULE", 176, cyan, false) then menu = { kind = "add" } press = false end
-  if head("PATCHES", 160, pink, false) then menu = { kind = "patches" } press = false end
+  if head("+ MODULE", 176, cyan, false) then listAt = 0 menu = { kind = "add" } press = false end
+  if head("PATCHES", 160, pink, false) then listAt = 0 menu = { kind = "patches" } press = false end
   if head("KEYS", 110, yellow, keysOpen) then keysOpen = not keysOpen if not keysOpen then core.keys({}, 100) end end
   if head(({ "CABLES", "CABLES -", "CABLES --" })[cables], 176, green, cables == 1) then cables = cables % 3 + 1 end
+  if head(({ [HALF] = "ZOOM 0.5X", [1] = "ZOOM 1X", [1.5] = "ZOOM 1.5X", [2] = "ZOOM 2X" })[zoom], 170, yellow, zoom ~= 1) then
+    local to = zoom == 1 and 1.5 or zoom == 1.5 and 2 or zoom == 2 and HALF or 1
+    scroll, rise = (scroll + wide / 2) * to / zoom - wide / 2, (rise + tall / 2) * to / zoom - tall / 2   -- the middle stays there
+    zoom = to
+  end
   local off = asking("off")
   status(x, 5, W - x - 172, 46)
   x = W - 164
