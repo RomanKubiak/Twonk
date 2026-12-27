@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """When does each Evolver trigger? The real one and the Teensy, the same keys and the same clock, blip by blip.
 
-    evo_trigger.py run HOST PART OUT     PART: modes0, modes1, modes2, keys, gates (each about a minute); ALONE=1: the Teensy only
+    evo_trigger.py run HOST PART OUT     PART: modes0, modes1, modes2, starts, details, keys, gates (each about a minute); ALONE=1: the Teensy only
     evo_trigger.py analyse OUT
 
 A short decaying sound, so that every trigger is one blip, and Seq 1 on the pitch, so that each says which step it
@@ -43,8 +43,8 @@ class Play(Schedule):
         for port in (TEENSY, EVO):
             self.events.append((round(self.anchor + ms), port, list(msg)))
 
-    def case(self, name, ms, start=None, stop=None, keys=()):
-        """keys: (note, down, up); start, stop: the sequencer's; ms: the case's length."""
+    def case(self, name, ms, start=None, stop=None, keys=(), also=(), clear=True):
+        """keys: (note, down, up); start, stop: the sequencer's; also: (ms, message bytes); clear: all notes off at the end; ms: the case's length."""
         self.anchor = round(self.anchor)
         if start is not None:   # the clock runs a little before, so that the units are on it
             for k in range(int((ms - start + 150) / TICK)):
@@ -54,7 +54,11 @@ class Play(Schedule):
             self.at(stop - TICK / 2, 0xFC)
         for note, down, up in keys:
             self.at(down, 0x90, note, 100), self.at(up, 0x80, note, 0)
-        self.at(ms - 1, 0xFC), self.at(ms, 0xB0, 123, 0)
+        for t, *msg in also:
+            self.at(t, *msg)
+        self.at(ms - 1, 0xFC)
+        if clear:
+            self.at(ms, 0xB0, 123, 0)
         self.segments.append({"test": name, "label": name, "value": 0, "on": self.anchor, "off": self.anchor + ms, "end": self.anchor + ms,
                               "ports": [TEENSY, EVO], "metric": None})
         self.t = self.anchor + ms + 350
@@ -67,6 +71,54 @@ def modes(s, which):
         s.case(f"{MODES[m]}: a key, stopped", 900, keys=[(48, 100, 500)])
         s.case(f"{MODES[m]}: started, no key", 2300, start=200)
         s.case(f"{MODES[m]}: keys while it runs", 5600, start=200, keys=[(48, 830, 2080), (55, 1580, 3060), (48, 3830, 5000)], stop=4700)
+
+
+def starts(s):
+    """What a start, a stop and all notes off do to the key and to the step."""
+    s.program(**{"Trigger Select": 1})
+    s.case("a key, no notes off", 700, keys=[(60, 100, 300)], clear=False)
+    s.case("then start, two keys apart", 3200, start=200, keys=[(55, 830, 1000), (48, 1830, 2000)], clear=False)
+    s.case("start again, no key", 1300, start=200, clear=False)
+    s.case("start again, a key", 1900, start=200, keys=[(60, 830, 1000)], clear=False)
+    s.case("a key held over the start, another", 2600, start=600, keys=[(48, 100, 2300), (55, 1230, 1500)], clear=True)
+    s.case("notes off while it runs, then a key", 3400, start=200, keys=[(48, 830, 1000), (55, 2330, 2500)], also=[(1580, 0xB0, 123, 0)], clear=False)
+    s.case("continue, a key", 1900, keys=[(60, 830, 1000)], clear=True,
+           also=[(190, 0xFB)] + [(50 + k * TICK, 0xF8) for k in range(86)])
+    s.program(**{"Trigger Select": 1, "Key Off / Transpose": 37, "Osc 1 Frequency": 0, "Osc 2 Frequency": 0})
+    s.case("Transpose 0: start, a key", 1900, start=200, keys=[(60, 830, 1000)])
+    s.program(**{"Trigger Select": 1, "Key Off / Transpose": 13, "Osc 1 Frequency": 48, "Osc 2 Frequency": 48})
+    s.case("Transpose -24, Osc 48: start, a key", 1900, start=200, keys=[(60, 830, 1000)])
+    s.program(**{"Trigger Select": 4})
+    s.case("Combo: the clock runs, no start, a key", 1900, keys=[(48, 500, 1500)], also=[(50 + k * TICK, 0xF8) for k in range(86)])
+    s.case("Combo: a key held over the start", 2300, start=600, keys=[(48, 100, 1500), (55, 1830, 2100)])
+
+
+HOLD = {"VCA Env Sustain": 100, "VCA Env Release": 0, "VCA Env Decay": 0}   # the level is the gate
+
+
+def details(s):
+    """Key Step key by key, Once after its pass, what a key's release and a stop do to a step's gate, low keys."""
+    row = [(48, 100 + 250 * k, 200 + 250 * k) for k in range(11)]
+    s.program(**{"Trigger Select": 13})
+    s.case("Key Step: eleven keys, stopped", 2900, keys=row)
+    s.case("Key Step: eleven keys, started", 3100, start=50, keys=[(n, a + 200, b + 200) for n, a, b in row])
+    s.case("Key Step: over one another, stopped", 1500, keys=[(48, 100, 600), (55, 400, 900), (60, 700, 1200)])
+    s.program(**{"Trigger Select": 13, **HOLD})
+    s.case("gate, Key Step: long keys, stopped", 1900, keys=[(48, 100, 800), (48, 1000, 1700)])
+    s.program(**{"Trigger Select": 1, **HOLD})
+    s.case("gate, Seq: a key up within a step, a stop too", 2000, start=200, keys=[(48, 600, 1000)], stop=1500)
+    s.program(**{"Trigger Select": 4, **HOLD})
+    s.case("gate, Combo: a key up within a step", 2200, start=200, keys=[(48, 600, 1160), (55, 1420, 1950)])
+    s.program(**{"Trigger Select": 5, **HOLD})
+    s.case("gate, Combo Rst: a key up within a step", 2200, start=200, keys=[(48, 600, 1160), (55, 1420, 1950)])
+    s.program(**{"Trigger Select": 0, **HOLD})
+    s.case("gate, All: a key down in a gap, a stop under it", 2700, start=200, keys=[(48, 600, 700), (48, 1080, 2400)], stop=1700)
+    s.program(**{"Trigger Select": 10, "Program Clock Divide": 6})
+    s.case("Seq Once: keys during and after the pass", 4200, start=100, keys=[(48, 630, 700), (55, 1030, 1100), (55, 2230, 2300), (48, 2630, 3900)])
+    s.program(**{"Trigger Select": 1})
+    s.case("a key held over the start, up, another", 2600, start=400, keys=[(48, 100, 900), (55, 1330, 1500)])
+    s.program(**{"Trigger Select": 2, "Osc 1 Frequency": 48, "Osc 2 Frequency": 48})
+    s.case("Transpose -36, Osc 48: keys 24, 35, 38, 48", 1700, keys=[(24, 100, 300), (35, 500, 700), (38, 900, 1100), (48, 1300, 1500)])
 
 
 def keys(s):
@@ -86,7 +138,7 @@ def gates(s):
 
 
 PARTS = {"modes0": lambda s: modes(s, range(0, 5)), "modes1": lambda s: modes(s, range(5, 10)), "modes2": lambda s: modes(s, range(10, 14)),
-         "keys": keys, "gates": gates}
+         "starts": starts, "details": details, "keys": keys, "gates": gates}
 
 
 def run(host, part, out):
@@ -110,6 +162,7 @@ def blips(x, fs=RATE):
     y = x[:n * 48].reshape(n, 48)
     e = np.sqrt(np.convolve((y * y).mean(axis=1), np.ones(4) / 4, "same"))
     noise = max(np.percentile(e, 5), 1e-5)
+    e = np.lib.stride_tricks.sliding_window_view(np.pad(e, (15, 0)), 16).max(axis=1)   # the most of 16 ms: a low note has no ripple
     # the rise over 6 ms, against what was there
     rise = np.zeros(n)
     rise[3:-6] = e[9:] / (e[:-9] + 2.5 * noise)

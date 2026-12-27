@@ -152,6 +152,7 @@ private:
     Voice voices[voiceCount];
     PolyChain chain;
     Sequencer seq;
+    bool noKey = false;                ///< all notes off came and no key since: the steps have no note
     std::uint8_t lastVelocity = 100;   ///< the last key's, for the steps it does not play
     /// Key Mode (71): 0 low note first, 1 the same retriggering, 2 / 3 high, 4 / 5 the last played
     /// (the default) - which held key a mono voice plays, and whether a change restarts its envelopes.

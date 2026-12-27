@@ -69,6 +69,8 @@ public:
     /// @brief Take a key's note and velocity without triggering anything: the sequencer's
     ///        steps will (Trigger Select Seq, Combo, the once and key-step modes).
     void setNote(std::uint8_t note, std::uint8_t velocity);
+    /// @brief No key to play: the oscillators' own frequencies alone, until the next note.
+    void setKeyless(bool on) { keyless = on; }
 
     /// @brief Release the note, if it is the one sounding.
     /// @param note MIDI note number.
@@ -188,6 +190,7 @@ private:
 
     std::uint8_t heldNote = 60;
     float velocity = 1.0f;
+    bool keyless = false;       ///< see setKeyless()
     bool sounding = false;
     float tailPeak = 0.0f;      ///< the loudest echo this block
     float glideSemis[oscCount] = {};   ///< each oscillator's slide still to cover, semitones

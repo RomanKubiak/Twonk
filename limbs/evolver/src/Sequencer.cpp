@@ -26,8 +26,8 @@ void Sequencer::setStep(int index, std::uint8_t value) {
     if (index >= 0 && index < rows * steps) data[index] = value;
 }
 
-void Sequencer::midiStart() { startSeen = startSeen + 1; }
-void Sequencer::midiContinue() { continueSeen = continueSeen + 1; }
+void Sequencer::midiStart() { startedKeyless = keysHeld == 0; startSeen = startSeen + 1; }
+void Sequencer::midiContinue() { startedKeyless = keysHeld == 0; continueSeen = continueSeen + 1; }
 void Sequencer::midiStop() { stopSeen = stopSeen + 1; }
 void Sequencer::midiClock() { clockSeen = clockSeen + 1; }
 
@@ -44,6 +44,7 @@ bool Sequencer::keysTrigger() const {
         case Trigger::midiReset:
         case Trigger::extEnv:
         case Trigger::extEnvReset:
+        case Trigger::keyStep:
             return true;
         default:
             return false;   // the steps trigger; the key only says which note
@@ -63,18 +64,8 @@ int Sequencer::ticksPerStep() const {
     }
 }
 
-bool Sequencer::clockDriven() const {
-    switch (trigger) {
-        case Trigger::combo:
-        case Trigger::comboReset:
-        case Trigger::seqOnce:
-        case Trigger::seqOnceReset:
-        case Trigger::extOnce:
-        case Trigger::keyStep:
-            return false;
-        default:
-            return true;
-    }
+bool Sequencer::isOnce() const {
+    return trigger == Trigger::seqOnce || trigger == Trigger::seqOnceReset || trigger == Trigger::extOnce;
 }
 
 bool Sequencer::stepsTrigger() const {
@@ -90,11 +81,9 @@ bool Sequencer::stepsTrigger() const {
         case Trigger::seqOnce:
         case Trigger::seqOnceReset:
         case Trigger::extOnce:
-            return once;
-        case Trigger::keyStep:
-            return true;
+            return isRunning && once;
         default:
-            return false;   // midi, midiReset, extEnv: the steps only modulate
+            return false;   // midi, midiReset, extEnv, keyStep: the steps only modulate
     }
 }
 
@@ -102,6 +91,13 @@ void Sequencer::restart() {
     for (int& p : pos) p = 0;
     tick = 0;
     swingLong = true;
+    starting = isRunning && trigger != Trigger::keyStep;   // the first step begins on the next tick of the clock
+    holdValues();
+}
+
+void Sequencer::holdValues() {
+    for (int r = 0; r < rows; r++)
+        if (at(r, pos[r]) <= 100) lastValue[r] = at(r, pos[r]);
 }
 
 void Sequencer::moveOn() {
@@ -110,6 +106,7 @@ void Sequencer::moveOn() {
         if (p >= steps || at(r, p) == reset) p = 0;
         pos[r] = p;
     }
+    holdValues();
 }
 
 void Sequencer::startStep(Events& e) {
@@ -117,63 +114,59 @@ void Sequencer::startStep(Events& e) {
     if (!stepsTrigger() || at(0, pos[0]) == rest || at(0, pos[0]) == reset) return;
     e.gateOn = true;
     gateOpen = true;
-    gateTicks = ticksPerStep() / 2 > 0 ? ticksPerStep() / 2 : 1;
+    gateTicks = divideTicks[divide] / 2 > 0 ? divideTicks[divide] / 2 : 1;   // the swung steps' gates are alike
 }
 
 Sequencer::Events Sequencer::advance(int frames, float fs) {
     Events e;
     // --- what the loop sent since the last block --------------------------------------
+    // Everything below is as the unit does it (tools/compare/evo_trigger.py, 2026-12-27).
     if (stopSeen != stopTaken) {
         stopTaken = stopSeen;
-        if (clockDriven()) isRunning = false;
+        isRunning = starting = false;
         if (gateOpen) { gateOpen = false; e.gateOff = true; }
     }
-    if (startSeen != startTaken) {
+    if (startSeen != startTaken) {   // every mode runs by Start alone; a key never starts it
         startTaken = startSeen;
+        isRunning = true;
+        firstKey = startedKeyless;
         restart();
-        if (clockDriven()) {
-            isRunning = true;
-            startStep(e);
-        }
     }
     if (continueSeen != continueTaken) {
         continueTaken = continueSeen;
-        if (clockDriven()) isRunning = true;
+        isRunning = true;
+        firstKey = startedKeyless;
     }
     while (keyDownSeen != keyDownTaken) {
         keyDownTaken++;
+        const bool first = firstKey;   // the first key after a start begins the rows again, in every mode
+        firstKey = false;
         switch (trigger) {
             case Trigger::midiReset:
             case Trigger::extEnvReset:
-                restart();
-                break;
-            case Trigger::combo:
-                if (!isRunning) { isRunning = true; startStep(e); }
-                break;
             case Trigger::comboReset:
                 restart();
-                isRunning = true;
-                startStep(e);
                 break;
             case Trigger::seqOnce:
             case Trigger::seqOnceReset:
             case Trigger::extOnce:
-                restart();
-                isRunning = true;
+                if (first || !once || trigger == Trigger::seqOnceReset) restart();   // a key during the pass only gives the note
                 once = true;
-                startStep(e);
+                wrapped = false;
                 break;
             case Trigger::keyStep:
-                moveOn();
-                startStep(e);
+                if (first) restart();
+                else if (isRunning) moveOn();
+                e.stepped = isRunning;
                 break;
             default:
+                if (first) restart();
                 break;
         }
     }
-    if ((trigger == Trigger::combo || trigger == Trigger::comboReset) && keysHeld == 0 && isRunning) {
-        isRunning = false;
-        if (gateOpen) { gateOpen = false; e.gateOff = true; }
+    if ((trigger == Trigger::combo || trigger == Trigger::comboReset) && keysHeld == 0 && gateOpen) {
+        gateOpen = false;   // the rows run on, unheard
+        e.gateOff = true;
     }
 
     // --- the clock: MIDI clock while it comes, the program's tempo otherwise -----------
@@ -196,17 +189,18 @@ Sequencer::Events Sequencer::advance(int frames, float fs) {
     for (int t = 0; t < ticks; t++) {
         if (gateOpen && --gateTicks <= 0) { gateOpen = false; e.gateOff = true; }
         if (!isRunning || trigger == Trigger::keyStep) continue;   // key step: keys move it, not the clock
+        if (starting) { starting = false; startStep(e); continue; }
+        if (isOnce() && !once) continue;   // the pass is through: waits for a key
         if (++tick < ticksPerStep()) continue;
         tick = 0;
         swingLong = !swingLong;
-        const int before = pos[0];
-        moveOn();
-        if (once && pos[0] == 0 && before != 0) {   // the pass is through
-            once = false;
-            isRunning = false;
-            e.stepped = true;
+        if (isOnce() && wrapped) {   // the pass ends after step 1 has sounded again
+            once = wrapped = false;
             continue;
         }
+        const int before = pos[0];
+        moveOn();
+        if (pos[0] == 0 && before != 0) wrapped = true;
         startStep(e);
     }
     return e;
@@ -220,7 +214,7 @@ float Sequencer::value(int row) const {
 int Sequencer::raw(int row) const {
     if (row < 0 || row >= rows) return 0;
     const std::uint8_t v = at(row, pos[row]);
-    return v > 100 ? 0 : v;
+    return v > 100 ? lastValue[row] : v;   // a rest keeps the value before it
 }
 
 }  // namespace evolver

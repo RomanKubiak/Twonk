@@ -12,25 +12,29 @@ enum class Trigger : std::uint8_t {
     seq,            ///< only the steps do; a key sets the pitch
     midi,           ///< only the keys do; the steps only modulate
     midiReset,      ///< as midi, and a key starts the rows over
-    combo,          ///< the steps trigger while a key is held, the sequencer runs only then
+    combo,          ///< the steps trigger while a key is held; the rows run on without one
     comboReset,     ///< as combo, and a key starts the rows over
     extEnv,         ///< the external input triggers (not modelled: as midi)
     extEnvReset,    ///< (as midiReset)
     extSeq,         ///< the external input runs the sequencer (not modelled: as seq)
     extSeqReset,    ///< (as seq, with a reset on start)
-    seqOnce,        ///< a key runs the rows once through, the steps triggering
-    seqOnceReset,   ///< the same
+    seqOnce,        ///< a key runs the rows once through, to step 1 again; the steps trigger
+    seqOnceReset,   ///< the same, and a key during the pass starts it over
     extOnce,        ///< (as seqOnce)
-    keyStep,        ///< each key moves the rows one step on and triggers
+    keyStep,        ///< each key triggers, and while it runs moves the rows one step on
 };
 
 /// @brief One instance's sequencer.
+///
+/// It runs from MIDI Start (or Continue) to Stop in every mode; a key alone never starts it. A start
+/// takes hold on the next clock tick, and so does a key that starts the rows over: in the Rst
+/// modes every key does, in the others the first one after a start with no key held.
 ///
 /// The clock is 24 ticks a quarter note, from MIDI clock while it arrives and from the
 /// program's tempo otherwise; a step is the program's Clock Divide in ticks (the swing values
 /// alternate a long and a short step). Each row runs on its own: a step value of 101 (RST)
 /// sends that row back to its first step, so the rows can have different lengths; 102 (OFF)
-/// on row 1 is a rest - no trigger. Values 0 - 100 are the step's value.
+/// on row 1 is a rest - no trigger, the value before it stays. Values 0 - 100 are the step's value.
 class Sequencer {
 public:
     static constexpr int rows = 4;
@@ -90,15 +94,20 @@ private:
     std::uint8_t at(int row, int step) const { return data[row * steps + step]; }
 
     void startStep(Events& e);      ///< the current step begins: trigger it if it should
-    bool clockDriven() const;       ///< MIDI Start runs it (not a key)
+    bool isOnce() const;            ///< a mode that plays one pass a key
+    void holdValues();              ///< note the rows' values, for the rests to come
 
     std::uint8_t data[rows * steps] = {};
     int pos[rows] = {};
     Trigger trigger = Trigger::all;
     int tempo = 120;
     int divide = 6;                 ///< 16n
-    bool isRunning = false;         ///< MIDI Start or a key (combo, once)
-    bool once = false;              ///< a once mode's pass is under way
+    std::uint8_t lastValue[rows] = {};   ///< each row's last value that was not a rest or a reset
+    bool isRunning = false;         ///< between MIDI Start and Stop
+    bool starting = false;          ///< the first step begins on the next tick
+    bool firstKey = false;          ///< started with no key held, and none came since
+    bool once = false;              ///< a once mode's pass is asked for or under way
+    bool wrapped = false;           ///< ...and has come round to step 1
     int tick = 0;                   ///< ticks into the current step
     int gateTicks = 0;              ///< ticks left on the triggered step's gate
     bool gateOpen = false;
@@ -110,6 +119,7 @@ private:
     // each counter has one writer (the loop counts, advance() takes), so nothing is lost
     // when the interrupt lands between a read and a write.
     volatile std::uint32_t clockSeen = 0, startSeen = 0, stopSeen = 0, continueSeen = 0, keyDownSeen = 0;
+    volatile bool startedKeyless = false;   ///< no key was held at the last start
     volatile int keysHeld = 0;      ///< written by the loop only
     std::uint32_t clockTaken = 0, startTaken = 0, stopTaken = 0, continueTaken = 0, keyDownTaken = 0;
 };

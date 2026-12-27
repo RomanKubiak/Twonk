@@ -252,10 +252,11 @@ void applyProgramParam(Patch& p, int number, int value) {
         case 56: case 57: case 58: case 59: {   // Seq 1 - 4 Destination
             FixedRoute& r = p.seqRoute[number - 56];
             r.destination = destination(v);   // 69 - 75 (tempo, MIDI out) are not modelled: none
-            // on an oscillator's frequency a step is a semitone, as on the hardware (the matrix
-            // reads pitch in units of 49.1 semitones, and a step's value comes in as v / 100)
+            // on an oscillator's frequency a step is half a semitone, as on the hardware (steps 6
+            // apart are 3 semitones apart, tools/compare/evo_trigger.py); the matrix reads pitch
+            // in units of 49.1 semitones, and a step's value comes in as v / 100
             const bool pitch = r.destination >= ModDest::osc1Freq && r.destination <= ModDest::oscAllFreq;
-            r.amount = pitch ? 100.0f / 49.1f : 1.0f;   // a step a semitone (the voice reads pitch as 49.1 a unit)
+            r.amount = pitch ? 50.0f / 49.1f : 1.0f;
             break;
         }
         case 60: p.noiseLevel = unit(v, 100); break;

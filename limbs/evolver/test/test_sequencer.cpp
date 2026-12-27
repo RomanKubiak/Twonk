@@ -106,30 +106,110 @@ int main()
         ck("Combo, a key held: the steps trigger", held.gateOns >= 7);
         s.keyUp();
         run(s, 0.05);
-        ck("Combo, the key up: it stops", run(s, 1.0).gateOns == 0 && !s.running());
+        const int at = s.position(0);
+        ck("Combo, the key up: silent, but the rows run on", run(s, 0.5).gateOns == 0 && s.running() && s.position(0) != at);
+    }
+    {   // a key never starts the sequencer (measured: Combo, Combo Rst, Once, Key Step alike)
+        int ons = 0;
+        for (int mode = 0; mode <= 13; mode++) {
+            Sequencer s;
+            s.setTrigger(mode);
+            for (int i = 0; i < 16; i++) s.setStep(i, 30);
+            s.keyDown();
+            ons += run(s, 0.5).gateOns + s.running();
+        }
+        ck("stopped: no mode's steps start with a key", ons == 0);
+    }
+    {   // the first key after a start begins the rows again; the next, or one after a held key, does not
+        const auto posAfterKey = [](bool heldOverStart, int keysBefore) {
+            Sequencer s;
+            s.setDivide(2);   // eighths: 250 ms
+            for (int i = 0; i < 16; i++) s.setStep(i, i);
+            if (heldOverStart) s.keyDown();
+            s.midiStart();
+            run(s, 0.9);
+            if (heldOverStart) s.keyUp();
+            for (int k = 0; k < keysBefore; k++) s.keyDown(), run(s, 0.8), s.keyUp();
+            s.keyDown();
+            run(s, 0.05);
+            return s.position(0);
+        };
+        ck("first key after Start: step 1", posAfterKey(false, 0) == 0);
+        ck("the second key: the rows run on", posAfterKey(false, 1) == 3);
+        ck("a key held over Start: the next one does not begin again", posAfterKey(true, 0) == 3);
+    }
+    {   // Start and the clock: step 1 on the first tick, step 2 a whole step later
+        Sequencer s;
+        s.setDivide(6);
+        for (int i = 0; i < 16; i++) s.setStep(i, i);
+        s.midiStart();
+        ck("Start alone does not trigger yet", !s.advance(audioBlock, 48000.0f).gateOn);
+        int first = -1, second = -1;
+        for (int k = 0; k < 12; k++) {
+            s.midiClock();
+            if (s.advance(audioBlock, 48000.0f).gateOn) (first < 0 ? first : second) = k;
+        }
+        ck("step 1 on the first tick, step 2 six later", first == 0 && second == 6);
+    }
+    {   // a swung pair's gates are the same length
+        Sequencer s;
+        s.setDivide(4);
+        for (int i = 0; i < 16; i++) s.setStep(i, i);
+        s.midiStart();
+        int open = -1, lengths[2] = {0, 0}, n = 0;
+        for (int k = 0; k < 24 && n < 2; k++) {
+            s.midiClock();
+            const Sequencer::Events e = s.advance(audioBlock, 48000.0f);
+            if (e.gateOff && open >= 0) lengths[n++] = k - open, open = -1;
+            if (e.gateOn) open = k;
+        }
+        ck("8s: both gates six ticks", lengths[0] == 6 && lengths[1] == 6);
+    }
+    {   // a rest keeps the value before it
+        Sequencer s;
+        s.setDivide(6);
+        s.setStep(0, 40);
+        s.setStep(1, Sequencer::rest);
+        s.midiStart();
+        run(s, 0.2);
+        ck("a rest: the last value stays", s.position(0) == 1 && s.raw(0) == 40);
     }
     {
         Sequencer s;
         s.setTrigger(static_cast<int>(Trigger::seqOnce));
         for (int i = 0; i < 16; i++) s.setStep(i, 40);
         s.setStep(4, Sequencer::reset);   // row 1: four steps
+        s.midiStart();
+        ck("Seq 1x, started: silent without a key", run(s, 1.0).gateOns == 0);
         s.keyDown();
         Run r = run(s, 2.0);
-        ck("Seq 1x: one pass of four steps, then it stops", r.gateOns == 4 && !s.running());
+        ck("Seq 1x: a pass of four steps and step 1 again", r.gateOns == 5 && s.position(0) == 0);
+        s.keyUp();
+        s.keyDown();
+        run(s, 0.3);
+        s.keyDown();   // during the pass: it goes on
+        ck("Seq 1x: a key during the pass does not begin again", run(s, 2.0).gateOns == 2);
     }
     {
         Sequencer s;
         s.setTrigger(static_cast<int>(Trigger::keyStep));
         for (int i = 0; i < 16; i++) s.setStep(i, static_cast<std::uint8_t>(i));
         int ons = 0;
-        for (int k = 0; k < 3; k++) {
-            s.keyDown();
-            ons += s.advance(audioBlock, 48000.0f).gateOn;
-            s.keyUp();
-        }
-        ck("Key 1x: three keys, three steps on, three triggers", ons == 3 && s.position(0) == 3);
+        const auto keys = [&](int count) {
+            for (int k = 0; k < count; k++) {
+                ons += s.keyDown();
+                s.advance(audioBlock, 48000.0f);
+                s.keyUp();
+            }
+        };
+        keys(3);
+        ck("Key 1x, stopped: the keys trigger, the rows stay", ons == 3 && s.position(0) == 0);
+        s.midiStart();
+        s.advance(audioBlock, 48000.0f);
+        keys(4);
+        ck("Key 1x, started: step 1, then a step a key", ons == 7 && s.position(0) == 3);
     }
-    // --- through the engine: a row on OscAll Freq moves the pitch a semitone a step --------
+    // --- through the engine: a row on OscAll Freq moves the pitch half a semitone a step --------
     {
         Engine engine;
         engine.init(48000.0f);
@@ -138,7 +218,7 @@ int main()
         engine.setProgramParam(66, 120);
         engine.setProgramParam(67, 6);
         engine.setProgramParam(16, 164);   // the filter open: the steps are heard whatever their pitch
-        for (int i = 0; i < 16; i++) engine.setSequenceStep(i, i % 2 ? 12 : 0);   // an octave up on every other step
+        for (int i = 0; i < 16; i++) engine.setSequenceStep(i, i % 2 ? 24 : 0);   // an octave up on every other step
         std::vector<float> l(audioBlock), r(audioBlock);
         float peakStopped = 0.0f;
         for (int b = 0; b < 200; b++) {

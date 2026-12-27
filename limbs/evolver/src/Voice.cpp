@@ -97,6 +97,7 @@ void Voice::slideFrom(float oldHz, float newHz, bool legato) {
 }
 
 void Voice::noteOn(std::uint8_t note, std::uint8_t vel) {
+    keyless = false;
     heldNote = note;
     velocity = static_cast<float>(vel) / 127.0f;
     const float oldHz = sounding ? baseHz : 0.0f;
@@ -118,6 +119,7 @@ void Voice::noteOn(std::uint8_t note, std::uint8_t vel) {
 }
 
 void Voice::setNote(std::uint8_t note, std::uint8_t vel) {
+    keyless = false;
     heldNote = note;
     velocity = static_cast<float>(vel) / 127.0f;
     const float oldHz = baseHz;
@@ -296,7 +298,7 @@ Voice::Controls Voice::updateControls(int frames) {
     const int transpose = patchData.keyTranspose;
     const float bend = sources.at(ModSource::pitchBend);   // -1 .. +1, the wheel's range in semitones
     // (Master Transpose moves the key too; Key Off's fixed note it leaves where it is)
-    const float keyHz = transpose == 0 ? noteToHz(0.0f) : baseHz * std::exp2((static_cast<float>(transpose - 37) + transposeSemis) / 12.0f);
+    const float keyHz = transpose == 0 || keyless ? noteToHz(0.0f) : baseHz * std::exp2((static_cast<float>(transpose - 37) + transposeSemis) / 12.0f);
     for (int i = 0; i < oscCount; i++) {
         const OscPatch& p = patchData.osc[i];
         const auto freqDest = static_cast<ModDest>(static_cast<int>(ModDest::osc1Freq) + i);

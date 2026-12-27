@@ -359,13 +359,33 @@ pitch says which step it was, and the two lists are paired. `ALONE=1` runs it wi
 Wiring since 2026-12-27, all on the core: the Tascam's inputs 1 / 2 are the Evolver's L / R, 9 / 10 the Teensy's **instance B**
 (port "Evolver 2"), the Tascam's headphones go to the Evolver's input, its MIDI is on the ESI RoMIO. `evo_state.py` stores both
 edit buffers and the Evolver's main parameters before a run and puts them back.
+The Evolver answers on the RoMIO's **second** output. Keep its level under the Tascam's clipping (gain at 10 %): clipped low notes
+read as extra triggers.
+
+What the unit does (measured 2026-12-27, all of it in `Sequencer.cpp` / `Engine.cpp` now, the two lists agreeing to a few ms):
+
+- The sequencer runs from MIDI Start or Continue to Stop in **every** mode; a key alone never starts it. Start takes hold on the
+  next clock tick.
+- The first key after a start with no key held begins the rows again; later keys do not. In Combo Rst, MIDI Rst and Seq Once Rst every key does.
+- Combo: the rows run on unheard while no key is down. A key's release closes the step's gate at once.
+- Seq Once: silent after Start until a key; one pass and step 1 once more, then it waits. A key during the pass only gives the note.
+- Key Step: stopped, the keys play plainly; started, each key is one step on. A rest does trigger there, with the value before it.
+- All: keys and steps share one gate, so a step's end silences a key still held.
+- A step's gate is half the Clock Divide; both steps of a swung pair have the same gate.
+- On an oscillator's frequency a step is **half** a semitone.
+- After all notes off (CC 123) the steps play the oscillators' own frequency, as with Key Off.
+- Key Mode Last Retrig does not retrigger on falling back to an older key; Low Retrig and High Retrig do.
+
+Still different: Trigger Select 6 - 9 and 12 (below; no factory program uses them), and Key Step with keys over one another while
+it runs (after such a pair the unit was a step further on, and much quieter).
 
 ## What is not done
 
 As of 2026-12-05:
 
 - **The external-input triggers.** Trigger Select's Ext Env, Ext Seq and Ext
-  Once behave as their MIDI and Seq counterparts, and External Input Mode 3
+  Once behave as their MIDI and Seq counterparts (the unit itself stays silent in them without an input signal, but
+  for one trigger at a start in Ext Once), and External Input Mode 3
   (left audio, right control) as stereo. The manual here (2002) stops at
   Trigger Select 0 - 5 and Input Mode 0 - 2, so how the later OS triggers from
   the input - its threshold, which side - wants the later manual or a
