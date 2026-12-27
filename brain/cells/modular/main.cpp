@@ -143,7 +143,7 @@ private:
         for (int p = 0; p < faustCount; ++p)
             for (FaustModule* f : blocks) f->want(p, v[static_cast<std::size_t>(l.faust + p)] > 0.5f);
         runs = 0;
-        for (const Kind first : {audioIo, midiCv, decay, lfo, adsr, vco, mixer, vcf, filters, vca, collide4, bxr, mult, cvMidi, scope})   // each has its inputs from this sample, where the order allows
+        for (const Kind first : {audioIo, midiCv, decay, lfo, adsr, vco, mixer, vcf, filters, vca, bbd, collide4, bxr, mult, cvMidi, scope})   // each has its inputs from this sample, where the order allows
             for (int m = 0; m < modules; ++m) {
                 const std::size_t i = static_cast<std::size_t>(m);
                 if (list[m].kind != first) continue;

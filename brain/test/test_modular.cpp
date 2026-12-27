@@ -897,6 +897,148 @@ void filtersAre()
     near("... all of RESONANCE at 200 Hz, dB", gain("fl1.out", 200), 20, 6);
 }
 
+/// @brief The bucket brigade against its manual's table, and what the A-188-1 is wanted for.
+void bbdIs()
+{
+    std::puts("BBD:");
+    const auto top = [](const Line& l) {   // where it is highest, between samples too
+        const std::size_t i = static_cast<std::size_t>(std::max_element(l.begin() + 1, l.end() - 1) - l.begin());
+        const double a = l[i - 1], b = l[i], c = l[i + 1], bend = a - 2 * b + c;
+        return static_cast<double>(i) + (bend < 0 ? 0.5 * (a - c) / bend : 0.0);
+    };
+    const auto wave = [](double hz, double volts) { return [hz, volts](int, long n) { return volts * 0.1 * std::sin(2 * rack::pi * hz * static_cast<double>(n) / fs); }; };
+    {
+        // a hump of 2 ms: how long it takes. (The CV jack says what the clock does: 9 V is the fastest)
+        std::puts("  a hump through it, against stages / clock:");
+        for (int chip = 0; chip < 6; ++chip) {
+            Rig r({"io1", "bd1"});
+            r.cable("io1.a", "bd1.in1"), r.set("bd1.stages", chip), r.set("bd1.level", 0.5);
+            r.probe("bd1.bbd", 1), r.set("bd1.mix", 0), r.probe("bd1.out", 2);
+            for (const double knob : {1.0, 0.6}) {
+                r.set("bd1.delay", knob), r.feed = nullptr, r.run(0.7);
+                const long from = r.fed;
+                r.feed = [from](int, long n) { const double t = static_cast<double>(n - from - 240) / 48.0; return std::fabs(t) < 1 ? 0.2 * (0.5 + 0.5 * std::cos(rack::pi * t)) : 0.0; };
+                r.run(0.7);
+                const double ms = (top(r.out[0]) + 1 - top(r.out[2])) / 48.0;   // (what comes out is a sample ahead: the feedback's)
+                const double clock = (chip > 3 ? 250.0 : 450.0) * std::exp2(9 * knob - 9), want = 128 * (1 << chip) / clock;
+                char what[64];
+                std::snprintf(what, sizeof what, "%d stages at %.1f kHz, ms (%s)", 128 << chip, clock, r.text("bd1.delay").c_str());
+                near(what, ms, want, 0.02 + 0.3 / clock + 0.002 * want);
+            }
+        }
+    }
+    {
+        Rig r({"io1", "bd1", "vo1"});   // the two CVs
+        r.set("bd1.delay", 0.5), r.feed = [](int c, long) { return c == 1 ? 0.2 : 0.0; };   // 2 V in B
+        near("DELAY CLOCK in the middle, V", r.volt("bd1.cv"), 4.5, 0.001);
+        r.cable("io1.b", "bd1.cv1");
+        near("... 2 V in CV 1", r.volt("bd1.cv"), 6.5, 0.001);
+        r.set("bd1.pol1", 0), r.run(0.1);
+        near("... turned round", r.volt("bd1.cv"), 2.5, 0.001);
+        r.set("bd1.pol1", 1), r.run(0.1);
+        near("... off", r.volt("bd1.cv"), 4.5, 0.001);
+        r.cable("io1.b", "bd1.cv2in"), r.set("bd1.cv2", 0.5), r.run(0.1);
+        near("... and in CV 2, half open", r.volt("bd1.cv"), 5.5, 0.001);
+        // the clock on its jack, true and as built (9 V down from the fastest the real one is far below 1 V/octave)
+        r.set("bd1.cv2", 0), r.probe("bd1.clk"), r.run(1.0);
+        near("CLK at 4.5 V, Hz", pitchOf(r.out[0], 0.9), 450000 * std::exp2(-4.5), 1000);
+        r.set("bd1.track", 1), r.set("bd1.delay", 2 / 9.0), r.run(1.0);
+        near("... as built, 7 V under the fastest", pitchOf(r.out[0], 0.9), 450000 * std::exp2(-7 * (0.753 + 0.0533 * 7)), 10);
+    }
+    {
+        Rig r({"io1", "bd1"});   // a comb: 512 stages at 256 kHz are 2 ms
+        r.cable("io1.a", "bd1.in1"), r.set("bd1.stages", 2), r.set("bd1.delay", 1 + std::log2(256.0 / 450) / 9), r.set("bd1.level", 1), r.probe("bd1.out");
+        const auto gain = [&](double hz) { r.feed = wave(hz, 0.5), r.run(0.7); return 20 * std::log10(tone(r.out[0], hz) / 0.05 + 1e-9); };
+        near("MIX +: 500 Hz, dB", gain(500), 0, 0.2), near("... 250 Hz", gain(250), -45, 20), near("... 1750 Hz", gain(1750), -40, 20);
+        near("... 5000 Hz", gain(5000), 0, 0.5);
+        r.set("bd1.polmix", 0);
+        near("MIX -: 250 Hz", gain(250), 0, 0.2), near("... 500 Hz", gain(500), -45, 20);
+        r.set("bd1.polmix", 1);
+        near("MIX off: the half of what went in", gain(500), -6.02, 0.05);
+        r.set("bd1.polmix", 2), r.set("bd1.mix", 1), r.set("bd1.fb", 0.6 / 1.15);
+        near("FEEDBACK 0.6: 500 Hz", gain(500), 7.96, 0.5), near("... 250 Hz", gain(250), -4.08, 0.3);
+        r.set("bd1.polfb", 0);
+        near("FEEDBACK -: 250 Hz", gain(250), 7.96, 0.5);
+        r.set("bd1.polfb", 1), r.probe("bd1.bbd");
+        near("... off: nothing at BBD either", gain(500), -180, 80);
+        r.set("bd1.polfb", 2), r.set("bd1.fb", 0);
+        const auto third = [&](double volts) { r.feed = wave(500, volts), r.run(0.7); return 100 * tone(r.out[0], 1500) / tone(r.out[0], 500); };
+        const double soft = third(1), hot = third(3.75), over = third(7);
+        std::printf("  third harmonic at 1, 3.75, 7 V: %.3f, %.2f, %.1f %%\n", soft, hot, over);
+        CHECK(soft < 0.3 && hot > 0.5 && hot < 6 && over > 6);
+    }
+    {
+        // plucked: a click, and it rings at the pitch of the note, as PLUCKED STRING has it
+        Rig r({"io1", "bd1", "mc1"});
+        r.set("mc1.mode", 3), r.cable("mc1.cv1", "bd1.cv1"), r.cable("io1.a", "bd1.in1"), r.set("bd1.stages", 2), r.set("bd1.delay", 0.58357);
+        r.set("bd1.fb", 0.868), r.set("bd1.level", 1), r.set("bd1.mix", 1), r.probe("bd1.bbd");
+        for (const int note : {36, 48, 60, 72, 78}) {
+            r.feed = nullptr, r.pending = {message(0x90, note, 100)}, r.set("bd1.fb", 0), r.run(0.2), r.set("bd1.fb", 0.868), r.run(0.05);
+            const long from = r.fed;
+            const double hz = 440 * std::exp2((note - 69) / 12.0);
+            r.feed = [from, hz](int, long n) { const double t = static_cast<double>(n - from) * hz / fs; return t < 1 ? 0.4 * std::sin(2 * rack::pi * t) : 0.0; };
+            r.run(0.8);
+            char what[64];
+            std::snprintf(what, sizeof what, "plucked, note %d (%.1f Hz): cents off", note, hz);
+            // what its fundamental turns by in a quarter of a second
+            const Line then(r.out[0].end() - 24000, r.out[0].end() - 12000);
+            const auto angle = [hz](const Line& l) {
+                std::complex<double> sum = 0.0;
+                for (std::size_t i = 0; i < l.size(); ++i) sum += l[i] * (0.5 - 0.5 * std::cos(2.0 * rack::pi * static_cast<double>(i) / static_cast<double>(l.size()))) * std::polar(1.0, -2.0 * rack::pi * hz * static_cast<double>(i) / fs);
+                return sum;
+            };
+            const Line now(r.out[0].end() - 12000, r.out[0].end());
+            const double turned = std::arg(angle(now) * std::conj(angle(then) * std::polar(1.0, 2.0 * rack::pi * hz * 0.25)));
+            // (its coupling capacitor pulls the lowest notes up a little)
+            near(what, cents(hz + turned / (2 * rack::pi * 0.25), hz), 0, note < 40 ? 8 : 3);
+            CHECK(std::abs(angle(now)) > 3.0);   // (it still rings)
+            r.pending = {message(0x80, note, 0)};
+        }
+        r.feed = nullptr, r.set("bd1.fb", 1), r.run(6.0);
+        double most = 0.0;
+        for (double x : r.out[0]) most = std::max(most, std::fabs(x) * 10);
+        near("FEEDBACK full up: it sings by itself, V", most, 4, 1.6);
+        r.set("bd1.fb", 0.5), r.run(1.0);
+        near("... and stops", *std::max_element(r.out[0].end() - 4800, r.out[0].end()) * 10, 0, 0.02);
+    }
+    {
+        // a slow clock: 1024 stages at 12 kHz, so 6 kHz of rounds
+        Rig r({"io1", "bd1", "bd2"});
+        r.cable("io1.a", "bd1.in1"), r.set("bd1.delay", 1 + std::log2(12.0 / 450) / 9), r.set("bd1.level", 1), r.probe("bd1.bbd");
+        r.run(1.0);
+        const double whine = 20 * std::log10(tone(r.out[0], 6000) * 10 / 5);
+        near("the clock at 6 kHz, dB under 5 V", whine, -60, 6);
+        r.feed = wave(5000, 2), r.run(1.0);
+        near("5 kHz in: 1 kHz comes out, V", tone(r.out[0], 1000) * 10, 1.75, 0.25);
+        r.feed = wave(300, 2), r.run(1.0);
+        near("300 Hz, V", tone(r.out[0], 300) * 10, 1.85, 0.1);
+        const auto lost = [&](double kHz) { r.set("bd1.delay", 1 + std::log2(kHz / 450) / 9), r.feed = wave(20, 2), r.run(3.0); return tone(r.out[0], 20) * 5; };
+        near("1024 stages at 2 kHz, half a second: what is left", lost(2), std::exp(-0.512), 0.03);
+        // one clock for two: the second goes with the first
+        r.set("bd1.delay", 1 + std::log2(12.0 / 450) / 9), r.cable("io1.a", "bd2.in1"), r.set("bd2.level", 1), r.set("bd2.delay", 1);
+        r.cable("bd1.clk", "bd2.clkin"), r.probe("bd2.bbd", 2), r.feed = wave(300, 2), r.run(1.0);
+        near("CLK into another's CLK IN: 300 Hz, V", tone(r.out[2], 300) * 10, tone(r.out[0], 300) * 10, 0.08);
+        r.probe("bd2.bbd"), r.feed = nullptr, r.run(0.5);
+        const long from = r.fed;
+        r.feed = [from](int, long n) { const double t = static_cast<double>(n - from - 480) / 480.0; return std::fabs(t) < 1 ? 0.2 * (0.5 + 0.5 * std::cos(rack::pi * t)) : 0.0; };
+        r.run(0.3);
+        near("... its delay, ms", (top(r.out[0]) - 480) / 48.0, 1024 / 12.0, 1.0);
+        // out of the loop and in again: a VCA's place
+        r.cable("bd2.bbd", "bd1.fbin"), r.set("bd2.polfb", 1), r.set("bd1.fb", 1), r.feed = nullptr, r.run(3.0);
+        double most = 0.0;
+        for (std::size_t i = r.out[0].size() - 9600; i < r.out[0].size(); ++i) most = std::max(most, std::fabs(r.out[0][i]) * 10);
+        near("FB IN with silence in it: it does not sing", most, 0, 0.1);
+    }
+    {
+        // taken out and put back, its buckets are empty
+        Rig r({"io1", "bd1"});
+        r.cable("io1.a", "bd1.in1"), r.set("bd1.delay", 0.4), r.probe("bd1.bbd"), r.feed = wave(300, 4), r.run(0.5);
+        CHECK(tone(r.out[0], 300) > 0.05);
+        r.feed = nullptr, r.set("bd1.at", 0), r.run(0.1), r.set("bd1.at", 2), r.run(0.5);
+        near("taken out and put back: V", *std::max_element(r.out[0].begin(), r.out[0].end()) * 10, 0, 0.03);
+    }
+}
+
 void scopeIs()
 {
     std::puts("SCOPE:");
@@ -1142,7 +1284,7 @@ void everyPatch()
 void storm()
 {
     // every input driven by whatever is there, at random, feedback included: it stays finite and in the rails
-    Rig r({"io1", "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "cm1", "bx1", "bx2", "vf1", "vo1", "lf1", "va1", "ad1", "mx1", "vo2", "vo3", "vf2", "ad2", "ad3", "lf2", "va2", "va3", "mx2", "fl1", "fl2", "sc1", "sc2", "dc1", "dc2"});
+    Rig r({"io1", "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "cm1", "bx1", "bx2", "vf1", "vo1", "lf1", "va1", "ad1", "mx1", "vo2", "vo3", "vf2", "ad2", "ad3", "lf2", "va2", "va3", "mx2", "fl1", "fl2", "sc1", "sc2", "dc1", "dc2", "bd1", "bd2"});
     r.feed = [](int c, long n) { return std::sin(0.1 * (c + 1) * static_cast<double>(n)); };
     std::uint32_t seed = 1;
     const auto rnd = [&seed] { return static_cast<double>((seed = seed * 1664525u + 1013904223u) >> 8) / 16777216.0; };
@@ -1278,6 +1420,7 @@ int main()
     lfoIs();
     vcaAndMixer();
     filtersAre();
+    bbdIs();
     scopeIs();
     decayIs();
     ownFile();
@@ -1287,6 +1430,8 @@ int main()
     costOf("MONO SYNTH");
     costOf("SCREAMING 35");
     costOf("JAR OF ORE");
+    costOf("PLUCKED STRING");
+    costOf("BBD FLANGER");
     process();
     if (failures) std::printf("%d FAILED\n", failures);
     else std::puts("modular: all passed");

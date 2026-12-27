@@ -1127,7 +1127,7 @@ int main(int, char** argv)
         const auto io = [&](float x, float y) { return std::array<float, 2>{start + x * z, 62 + y * z}; };
         const auto co = [&](float x, float y) { return io(352 + x, y); };
         const std::array<float, 2> nowhere{60, 500}, mon = co(246.4f, 766.3f), mag = co(587.8f, 766.3f);
-        constexpr float sheet = (1000.0f - 190 - 9 * 84) / 2 + 80;   // eighteen of the factory's: nine rows
+        constexpr float sheet = (1000.0f - 190 - 9 * 84) / 2 + 80;   // twenty-one of the factory's: eleven rows, nine in sight
         tap(424, 28), tap(400, sheet + 30);   // PATCHES, the first: FREQUENCY SHIFTER
         CHECK(value("co1.hilbert") == 1 && value("io1.o1l.from") == 6 && value("io1.o1r.from") == 7 && value("co1.at") == 2);
         drag(io(232, 498), io(232, 590));
@@ -1160,8 +1160,8 @@ int main(int, char** argv)
         CHECK(value("co1.at") == 1);
         tap(gone, 80);
         CHECK(value("co1.at") == 0 && value("co1.hilbert") == 0 && value("io1.o1l.from") == 0 && value("io1.o1r.from") == 0 && value("io1.at") == 2);
-        tap(424, 28), drag({1710, sheet + 40}, {1710, sheet + 9 * 84 - 20});   // the saved one, after the factory's: a row further down
-        tap(400, sheet + 8 * 84 + 30);
+        tap(424, 28), drag({1710, sheet + 40}, {1710, sheet + 9 * 84 - 20});   // the saved one, after the factory's: in the last row, at the right
+        tap(1300, sheet + 8 * 84 + 30);
         CHECK(value("co1.hilbert") == 1 && value("io1.o1l.from") == 8 && value("co1.at") == 1);
         // larger, the page is pushed both ways by its bars: MON's plug found again where it went
         tap(900, 28), tap(900, 28);

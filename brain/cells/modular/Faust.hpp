@@ -23,7 +23,7 @@
 #include "Rack.hpp"
 
 /// @file Faust.hpp
-/// @brief The rack's modules written in Faust: the subtractive synth's VCO, VCF, ADSR, LFO, VCA and MIXER, and FILTERS.
+/// @brief The rack's modules written in Faust: the subtractive synth's VCO, VCF, ADSR, LFO, VCA and MIXER, FILTERS and BBD.
 ///
 /// Each is a file, faust/<name>.dsp, and the C++ Faust makes of it (faust/generate.sh), which is built in here. A file
 /// of the same name in the folder of the user's own (@ref Workshop::folder) takes its place while the rack plays: it is
@@ -69,6 +69,7 @@ struct dsp {
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-parameter"
 #include "faust/adsr.hpp"
+#include "faust/bbd.hpp"
 #include "faust/diodeladder.hpp"
 #include "faust/korg35hpf.hpp"
 #include "faust/korg35lpf.hpp"
@@ -96,6 +97,7 @@ inline constexpr FaustProgram faustPrograms[] = {
     {lfo, "lfo", "lf"},                 {vca, "vca", "va"},                         {mixer, "mixer", "mx"},
     {filters, "moogladder", "moog24"},  {filters, "mooghalfladder", "moog12"},      {filters, "diodeladder", "diode"},
     {filters, "korg35lpf", "korglp"},   {filters, "korg35hpf", "korghp"},           {filters, "oberheim", "oberheim"},
+    {bbd, "bbd", "bd"},
 };
 static_assert(std::size(faustPrograms) == faustCount);
 constexpr int faustFirst(Kind k)   ///< The first program of a kind.
@@ -144,6 +146,17 @@ inline Panel faustPanel(Kind kind)
                 {{"model", "MODEL", 0, 5, 0, {"MOOG LADDER", "MOOG HALF LADDER", "DIODE LADDER", "KORG 35 LOW-PASS", "KORG 35 HIGH-PASS", "OBERHEIM"}}},
                 {{"in", "IN"}, {"voct", "V/OCT"}, {"fm1in", "FM 1"}, {"fm2in", "FM 2"}, {"resin", "RES"}},
                 {{"out", "OUT"}, {"bp", "BP"}, {"hp", "HP"}, {"notch", "NOTCH"}}};
+    case bbd:
+        return {"bd",
+                {{"delay", "DELAY CLOCK", 0, 1, 0.7f}, {"cv2", "CV 2", 0, 1, 0}, {"level", "LEVEL", 0, 1, 0.75f}, {"fb", "FEEDBACK", 0, 1, 0}, {"mix", "MIX", 0, 1, 0.5f}},
+                {{"stages", "STAGES", 0, 5, 3, {"128", "256", "512", "1024", "2048", "4096"}},
+                 {"pol1", "CV 1 IS", 0, 2, 2, {"-", "OFF", "+"}},
+                 {"pol2", "CV 2 IS", 0, 2, 2, {"-", "OFF", "+"}},
+                 {"polfb", "FEEDBACK IS", 0, 2, 2, {"-", "OFF", "+"}},
+                 {"polmix", "MIX IS", 0, 2, 2, {"-", "OFF", "+"}},
+                 {"track", "CLOCK", 0, 1, 0, {"1 V/OCT", "AS BUILT"}}},
+                {{"cv1", "CV 1"}, {"cv2in", "CV 2"}, {"in1", "IN"}, {"in2", "IN"}, {"clkin", "CLK IN"}, {"fbin", "FB IN"}},
+                {{"clk", "CLK"}, {"cv", "CV"}, {"bbd", "BBD"}, {"out", "MIX"}}};
     default:
         return {"mx",
                 {{"l1", "1", 0, 1, 0.7f}, {"l2", "2", 0, 1, 0.7f}, {"l3", "3", 0, 1, 0.7f}, {"l4", "4", 0, 1, 0.7f}, {"master", "LEVEL", 0, 1, 0.5f}},
@@ -190,6 +203,7 @@ inline std::unique_ptr<dsp> builtIn(int program)
         []() -> dsp* { return new Faust_lfo; },        []() -> dsp* { return new Faust_vca; },            []() -> dsp* { return new Faust_mixer; },
         []() -> dsp* { return new Faust_moogladder; }, []() -> dsp* { return new Faust_mooghalfladder; }, []() -> dsp* { return new Faust_diodeladder; },
         []() -> dsp* { return new Faust_korg35lpf; },  []() -> dsp* { return new Faust_korg35hpf; },      []() -> dsp* { return new Faust_oberheim; },
+        []() -> dsp* { return new Faust_bbd; },
     };
     static_assert(std::size(make) == faustCount);
     return std::unique_ptr<dsp>(make[program]());
@@ -239,6 +253,9 @@ public:
         std::array<float, outsEach> o{};
         for (std::size_t k = 0; k < panel.ins.size(); ++k) i[k] = static_cast<float>(in[k]);
         if (kind == vca && !has(2)) i[2] = 10.0f;   // VEL with nothing in it: all of the CV
+        if (kind == bbd)
+            for (const int k : {4, 5})
+                if (!has(k)) i[static_cast<std::size_t>(k)] = -100.0f;   // CLK IN and FB IN with nothing in them: its own clock, its own BBD OUT
         now->program->frame(i.data(), o.data());
         bool sound = true;
         for (std::size_t k = 0; k < panel.outs.size(); ++k) sound = sound && std::isfinite(o[k]), out[k] = std::clamp(static_cast<double>(o[k]), -most, most);
@@ -263,6 +280,10 @@ public:
         } else if (kind == lfo && i == 0) {
             const double hz = 0.02 * std::pow(1000.0, x) * (settings[0] > 0.5f ? 50.0 : 1.0);
             std::snprintf(to, size, hz < 10.0 ? "%.2f Hz" : "%.0f Hz", hz);
+        } else if (kind == bbd && i == 0) {   // the time without CV
+            const double under = 9.0 - 9.0 * x, chip = static_cast<double>(settings[0]);
+            const double s = 128.0 * std::exp2(chip) / ((chip > 3.5 ? 250000.0 : 450000.0) * std::exp2(settings[5] > 0.5f ? -under * (0.753 + 0.0533 * under) : -under));
+            std::snprintf(to, size, s < 0.01 ? "%.2f ms" : s < 0.1 ? "%.1f ms" : s < 1.0 ? "%.0f ms" : "%.2f s", s < 1.0 ? s * 1000.0 : s);
         } else if (kind == mixer) level(i == 4 ? 4.0 * x * x : x * x);
         else std::snprintf(to, size, "%.0f %%", 100.0 * x);
         return true;

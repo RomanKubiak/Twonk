@@ -11,7 +11,7 @@ into it, its outputs are mixer strips, notes come in as CV and gates and go out 
 | COLLIDE 4 | [Collide4.hpp](../../../brain/cells/modular/Collide4.hpp) |
 | BXR | [Bxr.hpp](../../../brain/cells/modular/Bxr.hpp) |
 | MIDI > CV | [MidiCv.hpp](../../../brain/cells/modular/MidiCv.hpp) |
-| VCO, VCF, ADSR, LFO, VCA, MIXER, FILTERS: written in Faust, and the C++ made of it | [faust/](../../../brain/cells/modular/faust) |
+| VCO, VCF, ADSR, LFO, VCA, MIXER, FILTERS, BBD: written in Faust, and the C++ made of it | [faust/](../../../brain/cells/modular/faust) |
 | DECAY | [Decay.hpp](../../../brain/cells/modular/Decay.hpp) |
 | SCOPE | [Scope.hpp](../../../brain/cells/modular/Scope.hpp) |
 | FILTERS' models as they were published | [faustfilters/](../../../brain/cells/modular/faust/faustfilters) |
@@ -156,6 +156,36 @@ one; only that one runs. The jacks and knobs are the VCF's.
 - The Oberheim bends inside its loop, a little at every sample, and a loud signal so eats its resonance, at a low cutoff the
   most. It is fed 12 dB lower than it could be, and DRIVE brings that back.
 
+### BBD
+
+A bucket-brigade delay after Doepfer's [A-188-1](https://doepfer.de/A1881.htm): flanger, echo, plucked strings, dirt. From
+[its manual](https://doepfer.de/a100_man/A1881_man.pdf) are the controls, the scheme, the table of delays and the curve of
+its clock; the program is ours. As with the real one nothing filters what goes in or comes out. Patches: PLUCKED STRING, BBD
+FLANGER, DIRTY ECHO.
+
+| | |
+|---|---|
+| **STAGES** | 128 to 4096: the chip. The delay is stages / clock |
+| **DELAY CLOCK** | nine octaves up to 450 kHz (250 kHz for 2048 and 4096 stages). To the right the clock is faster, the delay shorter: 1024 stages go from 2.3 ms to 1.2 s |
+| **CV 1**, **CV 2** | 1 V/octave of clock; CV 2 has a knob. Each has a switch: -, OFF, + |
+| **CLOCK** | 1 V/OCT is true, for playing notes. AS BUILT is the real one's curve: 9 V down it is slower by another 2 octaves |
+| **LEVEL** | of both INs together. A 5 V wave starts to bend at three quarters |
+| **FEEDBACK** | sings by itself near the end of the knob. Its switch turns BBD over or off too, as on the real one |
+| **MIX** | what went in, to the BBD; its switch: +, OFF, -. In the middle it is a comb |
+| **CLK IN** | another clock, each rise past 1 V. Here a cable carries no more than 24 kHz |
+| **FB IN** | the feedback's way in; BBD goes there while nothing is in it. For a VCA, a filter or another BBD in the loop |
+| **CLK** | the clock, 0 and 5 V, up to 21 kHz; faster than that it is silent |
+| **CV** | DELAY CLOCK, CV 1 and CV 2 added up, 0 to 9 V and beyond: for a filter that follows the clock (DIRTY ECHO), or for a second BBD: into its CV 1, with its DELAY CLOCK at 0, both run alike at any speed |
+
+- The large number is the delay as it is now, CV and all; under it the clock. IT WHINES: below 40 kHz the BBD's own clock, half
+  of it, can be heard, 60 dB down.
+- **A plucked string**: a burst of noise in, much FEEDBACK, a note's CV in CV 1. With 512 stages and DELAY CLOCK at 15.3 ms
+  (the knob as the patch has it) 0 V is C2. It is in tune within 3 cents from C3 up, C2 is 5 cents high. FEEDBACK is how long it rings.
+- **A slow clock** is a low sample rate: 1024 stages at 12 kHz turn 5 kHz into 1 kHz. The buckets leak, a third is left after
+  a second, and they hiss more the slower they go.
+- Inside, the clock is a phase, with up to eight rounds to a sample, each put into the buckets where it falls between samples.
+  Delays are those of the manual's table within 0.1 ms.
+
 ### A file of your own
 
 Faust's logo at a module's top right says that it is a Faust program, and one that can be changed while it plays. It is dim
@@ -165,14 +195,14 @@ Put a file with the same name in the folder
 `faust` beside `cells` (on the brain `~/twonk/faust`), and it is compiled and put in while the rack plays:
 
     mkdir -p ~/twonk/faust
-    cp ~/twonk/cells/faust/vcf.dsp ~/twonk/faust/     # vco, vcf, adsr, lfo, vca, mixer, or a model of FILTERS
+    cp ~/twonk/cells/faust/vcf.dsp ~/twonk/faust/     # vco, vcf, adsr, lfo, vca, mixer, bbd, or a model of FILTERS
     nano ~/twonk/faust/vcf.dsp                         # each time it is saved, the rack takes it
 
 - The foot then says COMPILING..., and FAUST: YOURS, for every module of that kind. Tap it to compare with the one built in.
 - If there is a mistake in it the foot says where (LINE 14: SYNTAX ERROR), the whole message is in `journalctl -u twonk`, and
   what was there plays on. Take the file away, and the one built in is back.
 - Inputs and outputs are the module's jacks in their order, in volts; they have to be as many. A slider with the id of a knob
-  gets its value (the ids are in `faustPanel`, Faust.hpp). The jacks and knobs themselves cannot be changed this way.
+  gets its value (the ids are in `faustPanel`, Faust.hpp). CLK IN and FB IN of BBD have -100 V while nothing is in them. The jacks and knobs themselves cannot be changed this way.
 - It can import what is in `~/twonk/cells/faust`, as the models of FILTERS do with `filters.lib`.
 - It wants the programs `faust` and `g++` on the brain (`apt install faust g++`). They run at the lowest priority, apart from
   the rack. Without them the modules built in play all the same.
@@ -235,7 +265,7 @@ The cell keeps the sweeps (`cell::Trace`, ABI 18), the panel reads them with `tr
    (16 to a module, in the list's order), so nothing there may move.
 3. A `case` in `RackCell`, `panelOf` in Describe.hpp, and in panel.lua its jacks (in the same order) and its body.
 4. Its `.at` is its place: 25 x (row - 1) + its number in the row, from 1; 0 is not there.
-5. Look at the limits: 512 values and 192 meters a cell; the core can modulate the first 64 values, which are the
+5. Look at the limits: 512 values and 256 meters a cell; the core can modulate the first 64 values, which are the
    modules' knobs in the order of `list`: up to the first ADSR's DECAY.
 
 ## What it costs

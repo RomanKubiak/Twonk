@@ -9,7 +9,7 @@ local colourOf = { audio = pink, cv = cyan, gate = yellow, trigger = orange, clo
 
 -- the modules, in the order of the cell's list (Rack.hpp): an output's number is its module's place here and its own
 local list = { "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "io1", "cm1", "bx1", "bx2",
-  "vf1", "vo1", "lf1", "va1", "ad1", "mx1", "vo2", "vo3", "vf2", "ad2", "ad3", "lf2", "va2", "va3", "mx2", "fl1", "fl2", "sc1", "sc2", "dc1", "dc2" }
+  "vf1", "vo1", "lf1", "va1", "ad1", "mx1", "vo2", "vo3", "vf2", "ad2", "ad3", "lf2", "va2", "va3", "mx2", "fl1", "fl2", "sc1", "sc2", "dc1", "dc2", "bd1", "bd2" }
 local EACH = 16
 local function px2(x) return (x - 193) * 1.94 end   -- COLLIDE 4 as measured in its manual's drawing
 local function py2(y) return (y - 323) * 1.94 end
@@ -84,6 +84,8 @@ end
 for _, j in ipairs(kinds.lf.ins) do j[4] = 590 end
 kinds.va = faust("VCA", 8, pink, { { "in", "IN", "audio" }, { "cv", "CV", "cv" }, { "vel", "VEL", "cv" } }, { { "out", "OUT", "audio" } })
 kinds.mx = faust("MIXER", 8, orange, { { "in1", "IN 1", "audio" }, { "in2", "IN 2", "audio" }, { "in3", "IN 3", "audio" }, { "in4", "IN 4", "audio" } }, { { "out", "OUT", "audio" }, { "inv", "-OUT", "audio" } })
+kinds.bd = faust("BBD", 14, blue, { { "cv1", "CV 1", "cv" }, { "cv2in", "CV 2", "cv" }, { "in1", "IN", "audio" }, { "in2", "IN", "audio" }, { "clkin", "CLK IN", "clock" }, { "fbin", "FB IN", "audio" } },
+  { { "clk", "CLK", "clock" }, { "cv", "CV", "cv" }, { "bbd", "BBD", "audio" }, { "out", "MIX", "audio" } })
 local function kindOf(id) return kinds[id:sub(1, 2)] end
 
 -- every jack by its name, every output by its number
@@ -693,6 +695,58 @@ function bodies.mx(id, w)
   whose(id, w)
 end
 
+do
+-- BBD: a switch of three, and its buckets, handed on as fast as an eye can still follow
+local function three(id, name, x, y, w, c)
+  local at = pick(id)
+  write(name, x, y - 12, w, 2, tint(c, 0.95), 0)
+  for i = 0, 2 do
+    local bx = x + i * w / 3
+    if tap(bx, y - 4, w / 3, 52) then param.set(id, i) touched = id at = i end
+    rect(bx, y, w / 3 - 3, 44, { colour = i == at and tint(c, 0.32) or tint("#0c0a22", 0.85), fill = true, glow = i == at and i ~= 1 and 8 or 0 })
+    rect(bx, y, w / 3 - 3, 44, { colour = tint(c, i == at and 1 or 0.4), thick = 1.5 })
+    write(({ "-", "OFF", "+" })[i + 1], bx, y + 22, w / 3 - 3, i == 1 and 2 or 3, tint(white, i == at and 1 or 0.5), 0)
+  end
+end
+local rows = {}   -- a module's buckets as drawn: what is in them, -1 to 1
+function bodies.bd(id, w)
+  local function k(name) return id .. "." .. name end
+  field(k("stages"), 8, 62, w / 2 - 11, 50, blue, "STAGES") field(k("track"), w / 2 + 3, 62, w / 2 - 11, 50, blue, "CLOCK")
+  turn(k("delay"), w * 0.2, 196, 46, blue, "DELAY CLOCK") turn(k("cv2"), w * 0.53, 196, 32, cyan, "CV 2") turn(k("level"), w * 0.83, 196, 32, pink, "LEVEL")
+  turn(k("fb"), w * 0.53, 326, 32, orange, "FEEDBACK") turn(k("mix"), w * 0.83, 326, 32, green, "MIX")
+  -- the clock and the time as they are now, CV and all: the CV jack has the sum
+  local chip, outside, volts = pick(k("stages")), from(jacks[k("clkin")]) ~= nil, meter.get(k("cv"))
+  if volts == 0 then volts = 9 * param.get(k("delay")) end
+  local under = max(0, min(11, 9 - volts))
+  local hz = (chip > 3 and 250000 or 450000) * 2 ^ -(pick(k("track")) == 1 and under * (0.753 + 0.0533 * under) or under)
+  local ms = 128000 * 2 ^ chip / hz
+  local tx, tw = 12, w * 0.38
+  write(outside and "CLOCK FROM" or ms < 100 and ("%.1f MS"):format(ms) or ms < 1000 and ("%.0f MS"):format(ms) or ("%.1f S"):format(ms / 1000), tx, 310, tw, 3, white, 0, 4)
+  write(outside and "CLK IN" or hz < 10000 and ("%.2f KHZ"):format(hz / 1000) or ("%.0f KHZ"):format(hz / 1000), tx, 338, tw, outside and 3 or 2.5, tint(blue, 1), 0)
+  if not outside and hz < 40000 then write("IT WHINES", tx, 362, tw, 2, tint(orange, 0.9), 0) end
+  local q = (w - 16) / 4
+  three(k("pol1"), "CV 1", 10, 418, q - 8, cyan) three(k("pol2"), "CV 2", 10 + q, 418, q - 8, cyan)
+  three(k("polfb"), "FEEDBACK", 10 + 2 * q, 418, q - 8, orange) three(k("polmix"), "MIX", 10 + 3 * q, 418, q - 8, green)
+  -- the brigade
+  local n = 7 + chip
+  local r = rows[id] or { on = 0 }
+  rows[id] = r
+  r.on = r.on + max(0.03, min(0.5, log(hz / 200, 10) / 7))
+  if r.on >= 1 then r.on = r.on - 1 table.insert(r, 1, max(-1, min(1, meter.get(k("out")) / 5))) r[17] = nil end
+  local x, y, bw, bh = 12, 486, (w - 24) / n, 84
+  for i = 1, n do
+    local bx, v = x + (i - 1) * bw, r[i] or 0
+    local high = (bh - 10) * (0.5 + 0.5 * v)
+    local c = tint(v < 0 and violet or cyan, 0.35 + 0.65 * abs(v))
+    rect(bx + 5, y + bh - 3 - high, bw - 10, high, { colour = c, fill = true, glow = 7 * abs(v) })
+    rect(bx + 1, y, 3, bh, { colour = tint(blue, 0.8), fill = true }) rect(bx + bw - 4, y, 3, bh, { colour = tint(blue, 0.8), fill = true })
+    rect(bx + 1, y + bh, bw - 2, 3, { colour = tint(blue, 0.8), fill = true })
+    if i < n then rect(bx + bw - 4 + min(1, r.on) * 6, y - 7, 4, 4, { colour = tint(white, 0.7), fill = true }) end
+  end
+  whose(id, w)
+end
+end
+
 -- a module written in Faust, which can be another program while it plays, has Faust's name at its top right (their logo, in
 -- pixels). Dim: the program built in; lit: the user's; it blinks while that is compiled, and is red if it cannot be
 local faustLogo = table.concat({
@@ -862,6 +916,7 @@ end
 local offers = { { "co", "FILTER, THROUGH-ZERO OSCILLATOR, LOCK-IN DETECTOR" }, { "bx", "BOXCAR AVERAGER: ARITHMETIC ON TWO SIGNALS" }, { "mc", "NOTES IN: FOUR CV, FOUR GATES, CLOCK" }, { "mu", "ONE TO THREE, TWICE" }, { "io", "MIXER STRIPS IN AND OUT, LEVELS MATCHED" }, { "cm", "CV AND GATES OUT AS NOTES" },
   { "vo", "OSCILLATOR: FIVE WAVES, SYNC, FM, PWM" }, { "vf", "FILTER: FOUR POLES, RESONANCE, DRIVE" }, { "ad", "ENVELOPE FROM A GATE" }, { "lf", "SLOW WAVES, SAMPLE AND HOLD, NOISE" }, { "va", "A CV OPENS IT" }, { "mx", "FOUR INTO ONE, AUDIO OR CV" }, { "fl", "SIX MODELS: MOOG, DIODE, KORG 35, OBERHEIM" } }
 table.insert(offers, 7, { "dc", "A GEIGER TUBE: CHANCE FROM RADIOACTIVE DECAY" })
+offers[#offers + 1] = { "bd", "BUCKET BRIGADE: FLANGER, ECHO, PLUCKED STRINGS" }
 table.insert(offers, 7, { "sc", "TWO CHANNELS TO LOOK AT ANY CABLE WITH" })
 function menus.add()
   local x, y, w = sheet("ADD A MODULE", 1700, 100 + math.ceil(#offers / 2) * 98, cyan)

@@ -18,8 +18,8 @@
 /// kept in sessions: add at the end.
 namespace rack {
 
-enum Kind : int { collide4, midiCv, mult, audioIo, cvMidi, bxr, vco, vcf, adsr, lfo, vca, mixer, filters, scope, decay, kinds };
-constexpr int faustCount = 12;   ///< The programs there are in Faust (Faust.hpp).
+enum Kind : int { collide4, midiCv, mult, audioIo, cvMidi, bxr, vco, vcf, adsr, lfo, vca, mixer, filters, scope, decay, bbd, kinds };
+constexpr int faustCount = 13;   ///< The programs there are in Faust (Faust.hpp).
 
 constexpr int outsEach = 16;   ///< The room for outputs a module has in the cables' numbers.
 
@@ -38,7 +38,7 @@ inline constexpr Place list[] = {
     {vcf, "vf2", "VCF 2"},            {adsr, "ad2", "ADSR 2"},          {adsr, "ad3", "ADSR 3"},      {lfo, "lf2", "LFO 2"},
     {vca, "va2", "VCA 2"},            {vca, "va3", "VCA 3"},            {mixer, "mx2", "MIXER 2"},
     {filters, "fl1", "FILTERS 1"},    {filters, "fl2", "FILTERS 2"},    {scope, "sc1", "SCOPE 1"},    {scope, "sc2", "SCOPE 2"},
-    {decay, "dc1", "DECAY 1"},        {decay, "dc2", "DECAY 2"},
+    {decay, "dc1", "DECAY 1"},        {decay, "dc2", "DECAY 2"},        {bbd, "bd1", "BBD 1"},            {bbd, "bd2", "BBD 2"},
 };
 constexpr int modules = static_cast<int>(std::size(list));
 constexpr int codes = 1 + modules * outsEach;   ///< Output numbers, 0 for no cable.
