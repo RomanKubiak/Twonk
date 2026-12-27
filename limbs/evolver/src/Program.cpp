@@ -20,23 +20,6 @@ ModSource source(int v) {
     return v >= 0 && v < static_cast<int>(ModSource::count) ? static_cast<ModSource>(v) : ModSource::none;
 }
 
-/// @brief Delay tap time in seconds: 0 - 150 free over a second; the synced values
-///        (151 - 166) as a fraction of a second until the sequencer clock reaches here.
-float delaySeconds(int v) {
-    if (v > 150) return static_cast<float>(v - 150) / 16.0f;
-    // the manual: steps 22 - 94 are tuned semitones, a period of C7 (2093 Hz) down to C1 (32.7 Hz);
-    // under 22 the times below that; above 94 as the unit measures (tools/compare, 2026-11-27):
-    // about 40 ms at 102, then some 20.7 ms a step to 985 ms at 150
-    if (v <= 22) return static_cast<float>(v) / 22.0f / 2093.0f;
-    if (v <= 94) return 1.0f / (440.0f * std::exp2((static_cast<float>(118 - v) - 69.0f) / 12.0f));
-    static constexpr float at[10] = {94, 102, 108, 114, 120, 126, 132, 138, 144, 150};
-    static constexpr float ms[10] = {30.6f, 40, 105, 235, 355, 490, 610, 730, 860, 985};
-    int i = 0;
-    while (i < 8 && static_cast<float>(v) > at[i + 1]) i++;
-    const float t = (static_cast<float>(v) - at[i]) / (at[i + 1] - at[i]);
-    return 0.001f * (ms[i] + (ms[i + 1] - ms[i]) * t);
-}
-
 void oscillator(Patch& p, int osc, int field, int v) {
     OscPatch& o = p.osc[osc];
     switch (field) {
@@ -79,16 +62,15 @@ float envelopeStage(const float* ms, float value) {
 ///        The unit's FM is exponential - a pitch modulation at audio rate: its carrier climbs as
 ///        the amount rises (1048 Hz to 1083 / 1195 / 1693 / 2759 at 5 / 10 / 20 / 30 with a sine
 ///        modulator, the sidebands about the moved carrier), which is f x I0(0.073 x amount), the
-///        mean of f x exp(0.073 x amount x sin): 0.1053 octaves a step (tools/compare fm43, run 26).
-///        Above 30 the swing runs past Nyquist and the unit's spectrum folds down, as here.
+///        mean of f x exp(0.073 x amount x sin): 0.1061 octaves a step (tools/compare fm43, run 26;
+///        to the fourth figure by where the lines fall at amount 50: evo_sound.py parts4, 2026-12-27).
+///        Past note 128 the pitch starts again from the bottom: Voice::renderDigital.
 float fmDepth(int v) {
-    return 0.1053f * static_cast<float>(v);
+    return 0.10611f * static_cast<float>(v);
 }
 
 void ring(OscPatch& o, int v) {
-    o.ringStep = static_cast<float>(v < 0 ? 0 : (v > 100 ? 100 : v));
-    o.ringAmount = ringProduct(o.ringStep);
-    o.ringCarrier = ringCarrier(o.ringStep);
+    o.ringAmount = unit(v, 100);
 }
 
 /// @brief An oscillator's Glide: 0 - 100 the time, 101 - 199 the same fingered (legato only),
@@ -111,7 +93,7 @@ void envelope(EnvPatch& e, int stage, int v) {
     switch (stage) {
         case 0: e.attack = envelopeAttack(s); e.attackStep = s; break;
         case 1: e.decay = envelopeDecay(s); e.decayStep = s; break;
-        case 2: e.sustain = unit(v, 100); break;
+        case 2: e.sustain = bentAmount(unit(v, 100)); break;
         default: e.release = envelopeRelease(s); e.releaseStep = s; break;
     }
 }
@@ -127,6 +109,12 @@ void syncLfo(LfoPatch& l, int tempo, int divide) {
     l.rateHz = l.cyclesPerStep / stepSeconds;
 }
 
+void delayTime(DelayTap& t, int v) {
+    t.step = static_cast<float>(v > 150 ? 150 : v);
+    t.syncSetting = v > 150 ? v : 0;   // its time comes with the tempo (syncDelay)
+    t.timeSeconds = delaySeconds(t.step);
+}
+
 /// @brief A synced delay tap's time from the program's tempo and clock divide, in its steps as
 ///        the unit measures them (tools/compare delay_sync, run 80, tempo 120 in sixteenths): 156 -
 ///        160 two, one, a half, a quarter, an eighth of a step and 151 - 155 four (the longest the
@@ -140,6 +128,9 @@ void syncDelay(DelayTap& t, int tempo, int divide) {
     const float stepSeconds = 1.1f * ticks[divide < 0 ? 0 : (divide > 12 ? 12 : divide)] * 60.0f / (24.0f * static_cast<float>(tempo));
     const int i = (t.syncSetting > 166 ? 166 : t.syncSetting) - 151;
     t.timeSeconds = std::fmin(steps[i] * stepSeconds, 1.0f);
+    // the setting that stands for that time, which is what a modulation moves
+    t.step = 0.0f;
+    while (t.step < 150.0f && delaySeconds(t.step) < t.timeSeconds) t.step += 0.25f;
 }
 
 void lfo(LfoPatch& l, int field, int v) {
@@ -165,22 +156,25 @@ void lfo(LfoPatch& l, int field, int v) {
 
 }  // namespace
 
-float ringProduct(float steps) {
-    // Ring Mod 0 - 100 as the unit measures it (tools/compare ring43, run 45: two sines, the
-    // sidebands against the carrier): the product comes in 2.25 times faster than the plain
-    // proportion up to 50 and levels off (-19 / -11 / -5.5 / -4 / -3.5 dB at 10 / 25 / 50 / 75 / 100)
-    static constexpr float at[6] = {0, 10, 25, 50, 75, 100};
-    static constexpr float k[6] = {0.0f, 0.2f, 0.5f, 0.94f, 1.12f, 1.19f};   // run 46: the fit read 1 dB strong, x 0.89
-    const float a = steps < 0.0f ? 0.0f : (steps > 100.0f ? 100.0f : steps);
-    int i = 0;
-    while (i < 4 && a > at[i + 1]) i++;
-    return k[i] + (k[i + 1] - k[i]) * (a - at[i]) / (at[i + 1] - at[i]);
+float delaySeconds(float step) {
+    // the manual: steps 22 - 94 are tuned semitones, a period of C7 (2093 Hz) down to C1 (32.7 Hz);
+    // under 22 the times below that; above 94 in whole samples of its 48 kHz, as noise through a tap
+    // gives them (tools/compare evo_sound.py parts8, 2026-12-27), and from 110 up 1000 samples a step
+    static constexpr float samples[17] = {1467, 1550, 1650, 1750, 1850, 2000, 2200, 2500, 2900, 3400, 3900, 4600, 5200, 5900, 6600, 7200, 8000};
+    if (step <= 0.0f) return 0.0f;
+    if (step <= 22.0f) return step / 22.0f / 2093.0f;
+    if (step <= 94.0f) return 1.0f / (440.0f * std::exp2((118.0f - step - 69.0f) / 12.0f));
+    if (step >= 150.0f) return 1.0f;
+    if (step >= 110.0f) return (8000.0f + 1000.0f * (step - 110.0f)) / 48000.0f;
+    const int i = static_cast<int>(step) - 94;
+    return (samples[i] + (samples[i + 1] - samples[i]) * (step - 94.0f - static_cast<float>(i))) / 48000.0f;
 }
 
-float ringCarrier(float steps) {
-    // the oscillator itself drops 0.08 x amount under ring modulation (its level rises 1.8 dB at 100)
-    const float a = steps < 0.0f ? 0.0f : (steps > 100.0f ? 100.0f : steps);
-    return 1.0f - 0.08f * a / 100.0f;
+float bentAmount(float unitAmount) {
+    // 0 - 72 rise 0.775 a hundred, 72 - 100 twice as fast: every sustain, Filter Key Amount and VCA
+    // Velocity alike (evo_sound.py parts7, the singing filter's pitch and the amplifier's level)
+    const float a = unitAmount < 0.0f ? 0.0f : (unitAmount > 1.0f ? 1.0f : unitAmount);
+    return a <= 0.72f ? 0.775f * a : 0.558f + 1.5786f * (a - 0.72f);
 }
 
 float lfoAmount(float steps) {
@@ -190,9 +184,9 @@ float lfoAmount(float steps) {
     return (a < 20.0f ? a * a / 20.0f : a) / 100.0f;
 }
 
-float envelopeAttack(float step) { return envelopeStage(attackMs, step) / 0.8f; }      // ramp: 10 - 90 % is 0.8 of it
-float envelopeDecay(float step) { return envelopeStage(decayMs, step) / 2.3026f; }     // time constant: -20 dB is 2.3 of them
-float envelopeRelease(float step) { return envelopeStage(releaseMs, step) / 2.3026f; }
+float envelopeAttack(float step) { return envelopeStage(attackMs, step) / 0.74f; }     // ramp: the amplifier's 10 - 90 % is 0.74 of it
+float envelopeDecay(float step) { return envelopeStage(decayMs, step) / 1.77f; }     // time constant: the amplifier is 20 dB down when the envelope is 15.4, 1.77 of them
+float envelopeRelease(float step) { return envelopeStage(releaseMs, step) / 1.77f; }
 
 float envelopeSeconds(int value) {
     return 0.001f * std::pow(10000.0f, static_cast<float>(value) / 110.0f);
@@ -234,9 +228,9 @@ void applyProgramParam(Patch& p, int number, int value) {
         case 32: p.feedback.semitone = static_cast<float>(v); break;
         case 33: p.feedback.amount = unit(v, 100); break;
         case 34: p.feedback.grunge = v != 0; break;
-        case 35: p.delay.tap[0].timeSeconds = delaySeconds(v); p.delay.tap[0].syncSetting = v > 150 ? v : 0; break;
+        case 35: delayTime(p.delay.tap[0], v); break;
         case 36: p.delay.tap[0].level = unit(v, 100); break;
-        case 37: p.delay.feedbackToDelay = unit(v, 100); break;
+        case 37: p.delay.feedbackToDelay = unit(v, 100) * 0.985f; break;   // at 100 it still dies, 1 dB in 7 trips (parts5)
         // Feedback 2 returns to the filter at under half the level Feedback 1 writes back: with the
         // amplifier held open and one tap at 100, the unit's loop only just sustains at Feedback 1
         // 57 + Feedback 2 100 and not at all with Feedback 1 0 (tools/compare fb_open, run 29) -
@@ -286,9 +280,9 @@ void applyProgramParam(Patch& p, int number, int value) {
             break;
         }
         case 89: p.vcaEnv.velocity = unit(v, 100); break;
-        case 99: p.delay.tap[1].timeSeconds = delaySeconds(v); p.delay.tap[1].syncSetting = v > 150 ? v : 0; break;
+        case 99: delayTime(p.delay.tap[1], v); break;
         case 100: p.delay.tap[1].level = unit(v, 100); break;
-        case 101: p.delay.tap[2].timeSeconds = delaySeconds(v); p.delay.tap[2].syncSetting = v > 150 ? v : 0; break;
+        case 101: delayTime(p.delay.tap[2], v); break;
         case 102: p.delay.tap[2].level = unit(v, 100); break;
         case 103:   // 0 - 99 after the amplifier, 100 - 199 on the input
             p.distortionPlace = v >= 100 ? DistortionPlace::beforeFilter : DistortionPlace::afterAmplifier;

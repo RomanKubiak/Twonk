@@ -160,8 +160,7 @@ private:
     DigitalOsc digital[2];      ///< oscillators 3 and 4
     float lastDigital[2] = {};  ///< for cross FM and ring modulation
     float fmExtra[2] = {};      ///< FM 4->3 / 3->4 added by the matrix this block, octaves
-    float ringK[2] = {};        ///< ring product coefficient this block, osc 3 / 4
-    float ringC[2] = {1.0f, 1.0f};   ///< what is left of osc 3 / 4 under ring modulation
+    float ringK[2] = {};        ///< how far the other digital oscillator moves the level of osc 3 / 4 this block
     float lfoFreqMod[4] = {};   ///< the matrix's LFO frequency destinations, last block
     float distortionSet = -1.0f;   ///< the amount the distortion was last set to (-1: not yet)
     float lfoAmountMod[4] = {}; ///< the matrix's LFO amount destinations, last block

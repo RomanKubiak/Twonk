@@ -34,13 +34,16 @@ void DelayLines::init(float* buffer, std::size_t frames, float fsHz) {
     for (std::size_t i = 0; i < length; i++) line[i] = 0.0f;
 }
 
-void DelayLines::setTap(int tap, float seconds, float level) {
+void DelayLines::setTap(int tap, float seconds, float level, bool moving) {
     if (tap < 0 || tap >= delayTapCount) return;
     const float longest = length > 2 ? static_cast<float>(length - 2) : 1.0f;
     float samples = seconds * fs;
     if (samples < 1.0f) samples = 1.0f;
     if (samples > longest) samples = longest;
-    tapSamples[tap] = samples;
+    // whole samples, as the unit reads them: its loop loses the same 0.13 dB a trip at 1 kHz and at 8
+    // (evo_sound.py parts5), where a tap between two samples dulled every one of ours
+    // - but one that a modulation moves glides between them, as the unit's does
+    tapSamples[tap] = moving ? samples : std::floor(samples + 0.05f);
     tapLevel[tap] = level < 0.0f ? 0.0f : (level > 1.0f ? 1.0f : level);
 }
 

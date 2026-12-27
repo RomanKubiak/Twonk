@@ -26,14 +26,14 @@ on 2026-12-05; see *What is not done* for the rest.
 | Factory programs | the 4 x 128 set built in (`FactoryPrograms.cpp`) |
 | Program memory | 4 x 128 on the board's flash over the factory set; Program Data stored, Request Program answered |
 | Analog oscillators 1 and 2 | band-limited saw/triangle/pulse, hard sync 2 -> 1; level law and pulse widths measured |
-| Digital oscillators 3 and 4 | the 128 waveshapes dumped from the unit; exponential FM and ring mod measured |
+| Digital oscillators 3 and 4 | the 128 waveshapes dumped from the unit; exponential FM and ring mod measured, to 0.1 dB up to FM 30 |
 | Lowpass, 12 and 24 dB, per channel | an OTA cascade (not a Curtis model); cutoff, key tracking, envelope amount measured |
 | Highpass | four-pole, placeable on the output or the input; corners fitted to the unit |
 | Envelopes | delay-ADSR, linear or exponential; stage times measured (100 - 110 extrapolated) |
 | LFOs | rate curve, amount curve, key sync, tempo sync measured |
 | Modulation matrix | 25 sources, the whole destination table 0 - 68, 4 slots plus the built-ins |
-| Tuned feedback loop, with grunge | runs; return level measured |
-| Delay, three taps | free and synced times measured, both feedback paths |
+| Tuned feedback loop, with grunge | tuning, band and return level measured |
+| Delay, three taps | times measured to the sample, their modulation too; both feedback paths |
 | Distortion, before or after | drive curve measured (above 20 extrapolated) |
 | Output and input hack | bit truncation, 16-bit word down to 2 bits at 14 (inferred) |
 | Stereo external input | routing, level, hack, peak and follower |
@@ -379,9 +379,39 @@ What the unit does (measured 2026-12-27, all of it in `Sequencer.cpp` / `Engine.
 Still different: Trigger Select 6 - 9 and 12 (below; no factory program uses them), and Key Step with keys over one another while
 it runs (after such a pair the unit was a step further on, and much quieter).
 
+### How it sounds against it
+
+`tools/compare/evo_sound.py run HOST PART OUT` plays both units together and records them: `held0` - `held3` and `seq0`, `seq1` are
+88 factory programs, `parts0` - `parts9` one setting at a time from a plain program, `why0`, `why1` the farthest programs with one
+section off at a time. `analyse OUT...` prints one table; `model OUT...` plays the same runs through the source as it stands, on
+this computer (`evo_model.cpp`), against the recorded unit - so a change can be judged without flashing. Every program is played
+twice, which says how far the unit is from itself.
+
+What the unit does (measured 2026-12-27, all of it in the source now):
+
+- **Ring modulation moves the oscillator's level**: level + amount x the other wave, kept within 0 - 1. At level 100 only the other
+  wave's lower half is heard. The digital levels are plain multiplications.
+- **FM** is 0.1061 octaves a step, taken from the other wave before the converter's smoothing. Pitch is a note number of 0 - 127:
+  swung past note 128 it starts again from the bottom, which is the sound of FM above 30 or so.
+- **1.77 semitones a step** is the filter's one scale: Env Amount, Filter Velocity, Key Amount and L/R Split. Split opens the left
+  and closes the right by that much each. The cutoff has no floor within hearing.
+- **Every sustain, Filter Key Amount and VCA Velocity** are bent: 0.775 a step up to 72, twice as steep from there to 100.
+- **Key Off takes the filter off the keyboard too**, not only the oscillators; Transpose does not move the key tracking.
+- **The amplifier** is a little under its control in the middle (50 is -7.1 dB) and shuts faster than it below 10.
+- **Modulated envelope times** run backwards: up is shorter, 50 steps for the attack and 100 for decay and release.
+- **Delay times** are whole samples, and from setting 110 up 1000 of them a step. A modulation moves the *setting*, backwards, 50 steps
+  at full; the taps do not dull what goes round (0.13 dB a trip at Feedback 1 100, at 1 kHz and at 8 alike).
+- **Distortion** from 2 up has a two-pole lowpass at 5.9 kHz behind it.
+- **The tuned loop** passes the whole band, does not invert, and is 68 us short of its note.
+- A modulation of the **resonance** reaches 72 steps at full; the filter sings from 88.
+- The first note after a whole edit buffer is loaded starts with the analog oscillators standing still for 16 ms. Stored programs do
+  not do it, so it is left out.
+
+Still apart: which note a howling loop settles on, FM above 40 on high notes in its fine lines, and programs with the external input up.
+
 ## What is not done
 
-As of 2026-12-05:
+As of 2026-12-27:
 
 - **The external-input triggers.** Trigger Select's Ext Env, Ext Seq and Ext
   Once behave as their MIDI and Seq counterparts (the unit itself stays silent in them without an input signal, but
@@ -395,9 +425,9 @@ As of 2026-12-05:
   check of their numbering against the unit's own Main Parameter dump (`0x0E`),
   and a request for that dump is not answered here.
 - **The scalings that are a reading, not a measurement**: the destinations 50
-  and 52 - 68 (envelope times a unit for about 100 steps, Filter 1 / 2 as the
-  both-sides ones, Distortion a unit for its 99 steps), Amp and Env 3 Velocity
-  (added to their envelopes' amounts as Filter Velocity is), the Tempo row (a
+  and 64 - 68 (Filter 1 / 2 as the both-sides ones, Distortion a unit for its
+  99 steps), Env 3 Velocity
+  (added to its envelope's amount as Filter Velocity is), the Tempo row (a
   beat a minute a step) and the MIDI rows (0 - 100 to 0 - 127). Each is a
   `../../limbs/evolver/tools/compare` run away from being measured.
 - The **hack** is inferred rather than documented. The range is the argument:
@@ -408,12 +438,6 @@ As of 2026-12-05:
   does, which leaves the error one-sided. Worth an A/B against the hardware.
 - The **filter is not a PA397 model**, only a believable OTA cascade of the
   right topology, fitted where it was measured. See above for what it would take.
-- The **converter latency** in the feedback loop is not modelled. The loop
-  crosses a DAC and an ADC once per trip on the hardware; their band limiting
-  is in, their delay is not, because guessing it would be worse than leaving it
-  out. A loop tuned to 100 Hz is 10 ms long, so even twenty samples of
-  converter delay pulls it most of a semitone - and a wrong guess would show up
-  as a tuning error blamed on the oscillators. It wants measuring.
 - **The poly chain rule** (`PolyChain::assign`, which notes a unit in a chain
   takes) is self-consistent but unchecked against two hardware units chained.
 - The **PPG tables** are placeholders; no program reaches PPG mode, so nothing

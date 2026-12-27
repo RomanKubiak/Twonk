@@ -31,10 +31,10 @@ float envelopeRelease(float step);
 /// @brief Free-running LFO rate in Hz for a raw 0 - 150 value.
 float lfoHertz(int value);
 
-/// @brief The ring modulator's product coefficient for 0 - 100 steps of Ring Mod.
-float ringProduct(float steps);
-/// @brief What is left of the oscillator under 0 - 100 steps of Ring Mod.
-float ringCarrier(float steps);
+/// @brief A 0..1 amount on the scale the unit gives every sustain, Filter Key Amount and VCA Velocity.
+float bentAmount(float unitAmount);
+/// @brief A delay tap's time in seconds for its setting, 0 - 150.
+float delaySeconds(float step);
 /// @brief An LFO's route amount (0..1) for 0 - 100 steps of its Amount.
 float lfoAmount(float steps);
 

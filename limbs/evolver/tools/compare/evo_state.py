@@ -83,7 +83,7 @@ def save():
 
 def restore():
     state = json.load(open("state.json"))
-    for n in (3, 7):
+    for n in (2, 3, 7):   # Master Volume (evo_sound.py turns it down), Master Transpose, MIDI Clock
         v = state["main"][n]
         send(state["evo"], HEAD + [0x09, n, v & 15, v >> 4, 0xF7])
     send(state["teensy"], [0xB0, 102, 127])   # the poly link

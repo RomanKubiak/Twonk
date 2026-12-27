@@ -63,6 +63,7 @@ private:
     float bandCoeff = 1.0f;     ///< the converters' band limit; 1 is no limit
     float banded = 0.0f;        ///< its state
     float dcCoeff = 0.0f;       ///< the loop's DC block (AC coupling in the analog path)
+    float rumble = 0.0f;        ///< the slow part of the loop's own noise
     float dcState = 0.0f;       ///< its state
     unsigned noise = 12345u;    ///< the loop's own noise floor
 };

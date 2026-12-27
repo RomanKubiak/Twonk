@@ -65,9 +65,7 @@ struct OscPatch {
     std::uint8_t table = 0;     ///< PPG modes: which wavetable
     float wavePosition = 0.0f;  ///< PPG modes: 0..1 across that table's waves
     float fmAmount = 0.0f;      ///< octaves the other digital oscillator's full swing moves this one
-    float ringAmount = 0.0f;    ///< the product of the other digital oscillator added, x this
-    float ringCarrier = 1.0f;   ///< what is left of the oscillator itself under ring modulation
-    float ringStep = 0.0f;      ///< Ring Mod as set, 0 - 100 (the matrix adds steps to it)
+    float ringAmount = 0.0f;    ///< Ring Mod, 0..1: how far the other digital oscillator moves this one's level
 };
 
 /// @brief A delay-decay envelope with the four familiar stages.
@@ -122,6 +120,7 @@ struct FeedbackPatch {
 /// @brief One tap of the delay.
 struct DelayTap {
     float timeSeconds = 0.2f;
+    float step = 90.0f;         ///< the setting the time stands for, 0 - 150: what a modulation moves
     int syncSetting = 0;        ///< Time 151 - 166 (synced to the program's steps), else 0
     float level = 0.0f;         ///< 0..1
 };
