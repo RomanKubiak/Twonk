@@ -1,0 +1,14 @@
+Dexed, https://github.com/asb2m10/dexed
+commit 7e7478ae59cecb4eef6d6330f9cecf6305b73e76
+
+source/msfa      the sound engine: Google's music-synthesizer-for-android as Dexed has it, Apache-2.0 (each file says so)
+source/engine    MARK I and OPL, the two other ways to work out an operator, GPL-3.0
+source/PluginFx  the low pass, after Obxd's, GPL-3.0 (LICENSE)
+../voices/builtin.bin   assets/builtin_pgm.zip: its 33 cartridges' 1056 voices one after the other, 128 bytes each. The
+                 compilation is Jean-Marc Desprez's (SynprezFM); none of it is a file of Yamaha's
+
+Left out: the plugin itself (JUCE), and msfa/tuning.cc, the microtuning. What they ask for is in ../shims.
+
+Changed (the place says "Twonk:"):
+source/msfa/env.cc   Env::update keeps the envelope where it is in its course, so that a value can be turned or modulated
+                     while a note sounds; upstream's begins again at the third step, whichever it was in

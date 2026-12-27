@@ -7,6 +7,7 @@
 #include "../cells/korgm1/Describe.hpp"
 #include "../cells/virusc/Describe.hpp"
 #include "../cells/pro600/Describe.hpp"
+#include "../cells/dexed/Describe.hpp"
 #include "../cells/modular/Describe.hpp"
 #include "../cells/valve/Describe.hpp"
 #include "json.hpp"
@@ -961,6 +962,7 @@ int main(int, char** argv)
                 panels.push_back({"./virusc_test", virusc_cell::describe, page});
         for (const char* page : {"presets", "sound", "warp", "motion", "power", "tubes", "play"}) panels.push_back({"./valve_test", valve::describe, page});
         for (const char* page : {"panel", "programs", "more"}) panels.push_back({"./pro600_test", p6::describe, page});
+        for (const char* page : {"play", "operators", "lfo", "voices", "setup"}) panels.push_back({"./dexed_test", dx::describe, page});
         // the 99€ rack with every module in it: the cables' page, and what lies over it
         for (const char* page : {"", "KEYS", "ZOOM", "add", "patches", "pick"})
             panels.push_back({"./modular_test", [page](cell::Descriptor& d) {
@@ -985,7 +987,7 @@ int main(int, char** argv)
                     CHECK(at != std::string::npos);
                     if (at != std::string::npos) s.lua.replace(at, from.size(), to);
                 };
-                const bool valve = panel.program == std::string("./valve_test"), pro600 = panel.program == std::string("./pro600_test"), rack = panel.program == std::string("./modular_test");
+                const bool valve = panel.program == std::string("./valve_test"), pro600 = panel.program == std::string("./pro600_test"), dexed = panel.program == std::string("./dexed_test"), rack = panel.program == std::string("./modular_test");
                 if (valve) {
                     swap("local open, picking, heat, shot = \"sound\"", "local open, picking, heat, shot = \"" + std::string(panel.page) + "\"");
                     swap("open, picking = t[1], 0 end", "end");
@@ -995,11 +997,15 @@ int main(int, char** argv)
                     if (page == "KEYS") swap("keysOpen = 0, 1, false", "keysOpen = 0, 1, true");
                     else if (page == "ZOOM") swap("rise, zoom, rail, listAt = 0, 1,", "rise, zoom, rail, listAt = 0, 2,");
                     else if (!page.empty()) swap("function onDraw(w, h, canvas)", "function onDraw(w, h, canvas)\n  menu = menu or { kind = \"" + page + "\", id = \"e99.midi.dest\", title = \"PLAYS\", c = orange }");
+                } else if (dexed) {
+                    swap("local open = \"play\"", "local open = \"" + std::string(panel.page) + "\"");
+                    swap("then open = t[1] end", "then end");
+                    swap("op, open = tapped, \"operators\" end", "op = tapped end");
                 } else if (pro600) {
                     swap("local open = \"panel\"", "local open = \"" + std::string(panel.page) + "\"");
                     swap("then open = t[1] end", "then end");
                 } else swap("each - 6, 42) then open = t end", "each - 6, 42) then end");
-                if (valve || pro600 || rack) {
+                if (valve || pro600 || dexed || rack) {
                 } else if (panel.program == std::string("./virusc_test")) {
                     swap("local open = \"osc\"", "local open = \"" + std::string(panel.page) + "\"");
                 } else {

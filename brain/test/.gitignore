@@ -154,6 +154,10 @@ test_valve
 test_pro600
 pro600_test
 sections_p6.o
+test_dexed
+dexed_test
+sections_dx.o
+dx_obj/
 valve_test
 tubes_valve.o
 sections_valve.o

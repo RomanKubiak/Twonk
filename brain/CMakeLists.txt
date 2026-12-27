@@ -767,6 +767,18 @@ set_target_properties(pro600 PROPERTIES CXX_STANDARD 20)
 target_include_directories(pro600 PRIVATE ${CMAKE_SOURCE_DIR}/cells/pro600)
 set_source_files_properties(cells/pro600/main.cpp PROPERTIES COMPILE_OPTIONS "-O3")
 
+# DEXED: a DX7, on Dexed's engine (GPL-3.0; cells/dexed/upstream/VERSION.txt)
+file(GLOB DEXED_SOURCES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/cells/dexed/upstream/source/*.cpp ${CMAKE_SOURCE_DIR}/cells/dexed/upstream/source/*/*.cpp ${CMAKE_SOURCE_DIR}/cells/dexed/upstream/source/*/*.cc)
+add_library(dexed_engine STATIC ${DEXED_SOURCES})
+set_target_properties(dexed_engine PROPERTIES CXX_STANDARD 20)
+target_include_directories(dexed_engine SYSTEM PUBLIC ${CMAKE_SOURCE_DIR}/cells/dexed/upstream/source ${CMAKE_SOURCE_DIR}/cells/dexed/shims/include)
+target_compile_options(dexed_engine PRIVATE -O3 -w)
+twonk_cell(dexed SOURCES cells/dexed/main.cpp cells/dexed/Voices.S LUA cells/dexed/panel.lua LUA_LIB cells/runtime/neon.lua LUA_DATA cells/dexed/algorithms.lua)
+set_target_properties(dexed PROPERTIES CXX_STANDARD 20)
+target_link_libraries(dexed PRIVATE dexed_engine)
+set_source_files_properties(cells/dexed/main.cpp PROPERTIES COMPILE_OPTIONS "-O3")
+set_source_files_properties(cells/dexed/Voices.S PROPERTIES COMPILE_OPTIONS "-Wa,-I${CMAKE_SOURCE_DIR}/cells/dexed/voices" OBJECT_DEPENDS ${CMAKE_SOURCE_DIR}/cells/dexed/voices/builtin.bin)
+
 # modular: the 99€ page's rack, every module and cable in one program
 twonk_cell(modular SOURCES cells/modular/main.cpp LUA cells/modular/panel.lua LUA_LIB cells/runtime/neon.lua LUA_DATA cells/modular/patches.lua)
 set_target_properties(modular PROPERTIES CXX_STANDARD 20)
