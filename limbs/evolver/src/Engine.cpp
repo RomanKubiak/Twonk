@@ -263,6 +263,7 @@ void Engine::noteOn(std::uint8_t note, std::uint8_t velocity) {
                 for (int k = i; k + 1 < heldCount; ++k) held[static_cast<std::size_t>(k)] = held[static_cast<std::size_t>(k + 1)],
                                                          heldVelocity[static_cast<std::size_t>(k)] = heldVelocity[static_cast<std::size_t>(k + 1)];
                 --heldCount;
+                seq.keyUp();   // the same key counts once
                 break;
             }
         if (heldCount < static_cast<int>(held.size())) {
@@ -284,11 +285,12 @@ void Engine::noteOn(std::uint8_t note, std::uint8_t velocity) {
 }
 
 void Engine::noteOff(std::uint8_t note) {
-    const int at = chain.release(note);
-    if (at < 0 || at >= voiceCount) return;
-    if (voiceCount == 1) {
+    int at = chain.release(note);
+    if (voiceCount == 1) {   // the chain knows only the last of the keys on a voice; the list knows them all
         int i = 0;
         while (i < heldCount && held[static_cast<std::size_t>(i)] != note) ++i;
+        if (i < heldCount) at = 0;
+        if (at != 0) return;
         if (i < heldCount) {
             for (int k = i; k + 1 < heldCount; ++k) held[static_cast<std::size_t>(k)] = held[static_cast<std::size_t>(k + 1)],
                                                      heldVelocity[static_cast<std::size_t>(k)] = heldVelocity[static_cast<std::size_t>(k + 1)];
@@ -305,6 +307,7 @@ void Engine::noteOff(std::uint8_t note) {
             return;
         }
     }
+    if (at < 0 || at >= voiceCount) return;
     seq.keyUp();
     if (seq.keysTrigger()) voices[at].noteOff(note);   // otherwise the step's gate ends it
 }

@@ -19,6 +19,31 @@ static void ck(const char* what, bool ok)
 
 int main()
 {
+    // --- keys over one another, let go in either order: none may be left behind ------------------
+    if (voiceCount == 1) {
+        for (int order = 0; order < 3; ++order) {
+            static Engine engines[3];
+            static float loop[3][2][1600], delay[3][4800];
+            Engine& e = engines[order];
+            e.init(48000.0f);
+            e.setVoiceMemory(0, loop[order][0], loop[order][1], 1600, delay[order], 4800);
+            e.setProgramParam(54, 4);   // Combo: the sequencer runs while a key is down
+            const auto step = [&e] {
+                float l[audioBlock], r[audioBlock];
+                for (int b = 0; b < 4; ++b) e.renderBlock(l, r);
+            };
+            e.noteOn(48, 100), step();
+            e.noteOn(order == 2 ? 48 : 55, 100), step();   // (the third: one key twice)
+            ck("two keys down: it runs", e.sequencer().running());
+            e.noteOff(order == 1 ? 55 : 48), step();
+            if (order < 2) {
+                ck("one of the two up: still held", e.sequencer().held() == 1 && e.sequencer().running());
+                e.noteOff(order == 1 ? 48 : 55), step();
+            }
+            ck("both up: nothing held, it stops", e.sequencer().held() == 0 && !e.sequencer().running());
+        }
+    }
+
     // --- Key Mode: which held key a mono voice plays --------------------------------------------
     {
         static Engine e;

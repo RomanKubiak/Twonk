@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Compare the real Evolver with the Teensy's instance A by recording both on the core.
+"""Compare the real Evolver with the Teensy by recording both on the core.
 
     evo_compare.py run HOST [--tests a,b,...] [--out DIR]    play the tests, record, analyse
     evo_compare.py analyse DIR                                analyse a recording again
 
-Wiring (2026-11-27): the core's USB audio input 1 = Teensy instance A (one output of its
-shield), input 2 = the Evolver's LEFT output. MIDI: the Teensy on "Teensy MIDIx4 MIDI 1",
-the Evolver on the ESI RoMIO's MIDI 2 (its MIDI IN); both on channel 1. The app holds the
-audio input and the MIDI ports, so the twonk service is stopped for the run and started
-again after.
+Wiring (2026-12-27), all of it on the core: the Tascam US-16x08's inputs 1 / 2 = the Evolver's L / R,
+9 / 10 = the Teensy's instance B; the Tascam's headphones go to the Evolver's input. MIDI: the
+Teensy on its "Evolver 2" port, the Evolver on the ESI RoMIO (evo_state.py finds which of its two);
+both on channel 1. The app holds all of these, so the twonk service is stopped for the run and
+started again after, and what both units had in their edit buffers is put back.
 
 Both units get the same base program (an edit-buffer dump, from the parameter defaults in
 include/ProgramSpec.hpp with one saw on each voice path and everything else off), then the
@@ -96,7 +96,6 @@ def param(name, value):
 # ---------------------------------------------------------------- the tests
 TEENSY, EVO = 0, 1
 NOTE, VEL = 48, 100
-RESTORE = {EVO: (3, 15), TEENSY: (0, 0)}   # (bank 0-3, program 0-127) to leave each unit on
 
 class Schedule:
     def __init__(self):
@@ -1006,47 +1005,33 @@ DEFAULT_TESTS = ["channels", "init", "pitch", "transpose", "envamt", "keyamt", "
                  "vca_attack", "vca_decay", "vca_release", "lfo_level", "lfo_sync", "lfo_sync_pitch", "lfo_vca", "lfo_vca_shape", "lfo_hz", "delay_time", "delay_sync", "delay_level", "delay_fb1", "delay_fb2", "shapes", "lfo_depth", "lfo_cutoff", "modwheel", "pitchbend", "pressure", "velocity", "highpass", "highpass_mod", "highpass_lfo", "highpass_lfo_depth", "cutoff_mod", "env3_dests", "env3_dests2", "env3_dests3", "env_rate", "filter_vel", "filter_vel2", "filter_drive", "pulse_dc", "dist_low", "glide", "fm43", "ring43", "sync21", "noise", "env3", "seq_stopped", "seq_step2", "fb_open", "fb_key", "fb_low", "fb_vol", "vary_b1p4", "vary_b2p9", "vary_b2p11", "vary_b2p15", "vary_b2p9b", "vary_b1p3", "vary_b1p8", "digital", "factory", "keyboard"]
 
 # ---------------------------------------------------------------- running it
+# On the core (REMOTE): the ports by name, the app stopped while it holds them, what both units are playing kept
+# and put back, the Tascam's sixteen inputs recorded and four of them kept.
 REMOTE = r'''
 set -u
 cd /tmp/evocmp
 gcc -O2 -Wall -o evo_play evo_play.c -lasound || exit 1
-TEENSY=$(amidi -l | awk '/Teensy MIDIx4 MIDI 1/{print $2; exit}')
-EVO=$(amidi -l | awk '/ROMIO MIDI 2/{print $2; exit}')
-[ -n "$TEENSY" ] && [ -n "$EVO" ] || { echo "ports: teensy=$TEENSY evolver=$EVO"; amidi -l; exit 1; }
 was=0
 systemctl is-active -q twonk && was=1 && sudo systemctl stop twonk && sleep 1.5
-# the Evolver's main (global) parameters, kept to put back: Master Transpose shifts every note
-python3 -I - "$EVO" > main.txt <<"PY"
-import os, select, subprocess, sys, time
-port = sys.argv[1]
-card = port.split(":")[1].split(",")[0]
-fd = os.open(f"/dev/snd/midiC{card}D0", os.O_RDONLY | os.O_NONBLOCK)
-subprocess.run(["amidi", "-p", port, "-S", "F0 01 20 01 0E F7"])
-buf, end = bytearray(), time.monotonic() + 1.5
-while time.monotonic() < end:
-    if select.select([fd], [], [], 0.05)[0]:
-        try: buf += os.read(fd, 4096)
-        except BlockingIOError: pass
-i = buf.find(b"\xf0\x01\x20\x01\x0f")
-if i >= 0:
-    nib = list(buf[i + 5:buf.find(b"\xf7", i)])
-    print(" ".join(str(nib[2 * k] | (nib[2 * k + 1] << 4)) for k in range(len(nib) // 2)))
-PY
-MAIN=$(cat main.txt)
-echo "evolver main parameters: $MAIN"
-TRANSPOSE=$(echo "$MAIN" | awk '{print $4}')
-put_main() { amidi -p "$EVO" -S "F0 01 20 01 09 $(printf '%02X %02X %02X' $1 $(($2 & 15)) $(($2 >> 4))) F7"; }
-[ -n "$TRANSPOSE" ] && [ "$TRANSPOSE" != 36 ] && put_main 3 36 && echo "master transpose $TRANSPOSE -> 36 for the run"
-trap '[ -n "$TRANSPOSE" ] && put_main 3 $TRANSPOSE; [ $was = 1 ] && sudo systemctl start twonk' EXIT
-arecord -q -D hw:CODEC -c 2 -r 48000 -f S16_LE -d DURATION rec.wav &
+ALONE=ALONE_ python3 -I evo_state.py save || { [ $was = 1 ] && sudo systemctl start twonk; exit 1; }
+trap 'python3 -I evo_state.py restore; [ $was = 1 ] && sudo systemctl start twonk' EXIT
+. ./ports
+for try in 1 2 3 4 5 6 7 8; do   # the app may still be letting go of it
+    arecord -q -D hw:US16x08 -c 16 -r 48000 -f S16_LE -t raw -d 1 /dev/null 2>/dev/null && break
+    [ $try = 8 ] && { echo "the Tascam is busy"; exit 1; }
+    sleep 1
+done
+arecord -q -D hw:US16x08 -c 16 -r 48000 -f S16_LE -t raw -d DURATION all.raw &
 REC=$!
 sleep 0.3
 ./evo_play schedule.txt "$TEENSY" "$EVO"
 wait $REC
+python3 -I evo_state.py wav all.raw rec.wav
 echo "recorded $(stat -c %s rec.wav) bytes; teensy $TEENSY evolver $EVO"
+rm -f all.raw
 '''
 
-def run(host, names, out):
+def run(host, names, out, after=None):
     s = Schedule()
     s.one(TEENSY, [0xB0, 102, 0], 0)   # the poly link off: the unit is one mono voice, so instance A plays every note
     s.both([0xB0, 123, 0], 0)   # all notes off: nothing left sounding from before
@@ -1054,11 +1039,8 @@ def run(host, names, out):
     for n in names:
         TESTS[n](s)
         s.t += 500
-    s.one(TEENSY, [0xB0, 102, 127], 0)   # the poly link back on
-    for port, (bank, prog) in RESTORE.items():   # back where they were
-        s.one(port, [0xB0, 32, bank], 0)
-        s.one(port, [0xC0, prog], 0)
-    s.t += 300
+    s.both([0xFC], 0)
+    s.both([0xB0, 123, 0], 300)
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(out, "schedule.txt"), "w") as f:
         for t, port, msg in sorted(s.events, key=lambda e: (e[0], e[1])):
@@ -1069,21 +1051,22 @@ def run(host, names, out):
               open(os.path.join(out, "plan.json"), "w"), indent=1)
     print(f"{len(s.events)} messages, {len(s.segments)} notes, {duration} s")
     subprocess.run(["ssh", host, "mkdir -p /tmp/evocmp"], check=True)
-    subprocess.run(["scp", "-q", os.path.join(HERE, "evo_play.c"), os.path.join(out, "schedule.txt"),
+    subprocess.run(["scp", "-q", os.path.join(HERE, "evo_play.c"), os.path.join(HERE, "evo_state.py"), os.path.join(out, "schedule.txt"),
                     f"{host}:/tmp/evocmp/"], check=True)
-    r = subprocess.run(["ssh", host, "bash -s"], input=REMOTE.replace("DURATION", str(duration)), text=True)
+    r = subprocess.run(["ssh", host, "bash -s"], input=REMOTE.replace("DURATION", str(duration)).replace("ALONE_", os.environ.get("ALONE", "")), text=True)
     if r.returncode:
         sys.exit("the run failed")
     subprocess.run(["scp", "-q", f"{host}:/tmp/evocmp/rec.wav", os.path.join(out, "rec.wav")], check=True)
-    analyse(out)
+    (after or analyse)(out)
 
 # ---------------------------------------------------------------- measuring
 def read_wav(path):
+    """Teensy left, Evolver left (a recording since 2026-12-27 has both rights after them)."""
     w = wave.open(path)
-    assert w.getnchannels() == 2 and w.getsampwidth() == 2, "2-channel 16-bit"
-    raw = w.readframes(w.getnframes())
+    assert w.getnchannels() in (2, 4) and w.getsampwidth() == 2, "2 or 4 channels of 16 bits"
+    n, raw = w.getnchannels(), w.readframes(w.getnframes())
     v = struct.unpack("<%dh" % (len(raw) // 2), raw)
-    return [x / 32768.0 for x in v[0::2]], [x / 32768.0 for x in v[1::2]]
+    return [x / 32768.0 for x in v[0::n]], [x / 32768.0 for x in v[1::n]]
 
 def fft(x):
     n = len(x)

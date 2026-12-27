@@ -349,6 +349,17 @@ reaches it; the codec driver is still the stock library's and reads the
 compile-time define, so both are set and `AudioAdapter` asserts they agree. Tests are under `test/` and run under
 address and undefined-behaviour sanitisers.
 
+## Comparing it with the real one
+
+`tools/compare/evo_compare.py` plays both units the same programs and compares how they sound;
+`tools/compare/evo_trigger.py` compares **when they trigger**: every Trigger Select with a key alone, the sequencer alone and
+overlapping keys while it runs, every Key Mode, and how long a step's gate is. Each trigger is one blip, Seq 1 on the
+pitch says which step it was, and the two lists are paired. `ALONE=1` runs it with the Teensy only.
+
+Wiring since 2026-12-27, all on the core: the Tascam's inputs 1 / 2 are the Evolver's L / R, 9 / 10 the Teensy's **instance B**
+(port "Evolver 2"), the Tascam's headphones go to the Evolver's input, its MIDI is on the ESI RoMIO. `evo_state.py` stores both
+edit buffers and the Evolver's main parameters before a run and puts them back.
+
 ## What is not done
 
 As of 2026-12-05:
