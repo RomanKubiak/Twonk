@@ -17,7 +17,32 @@ invented here.
 The whole instrument plays: every program parameter and sequencer step is
 decoded, the 512 factory programs are built in, and most curves are fitted to
 the unit on the bench (`../../limbs/evolver/tools/compare`, the *measured* rows below). As checked
-on 2026-12-05; see *What is not done* for the rest.
+on 2026-12-27; see *What is not done* for the rest.
+
+### Where the work stands (2026-12-27)
+
+On the bench's Teensy 4.0 (USB serial 21269740, on the brain) runs commit `cb59fcd6`. The real Evolver stands beside it, wired as
+under *Comparing it with the real one*; all 512 stored programs of the two were read out and are the same.
+
+| what | state |
+|---|---|
+| Triggering | done: 85 cases against the unit; what differs is Ext Env / Ext Seq / Ext Once and Key Step with overlapping keys. After the sound work `modes0` and `details` were run again, 0 of 26 differ; the other five parts were not |
+| Sound | done for now: 88 factory programs recorded on both, median spectrum difference 3.5 dB (5.2 before; the unit against itself 1.8), envelope 3.3 (2.2), level spread 4.4 dB (7.3) |
+| Host tests | all seven pass (`test/`: sequencer, features, voice, mod, sysex, polychain, destinations) |
+| External input | **next**; nothing measured yet |
+
+To go on:
+
+1. Wire the Tascam's headphones to the Teensy's audio input too (they already feed the Evolver's).
+2. Send pulses from the Tascam's playback and measure Trigger Select 6 - 9 and 12 on the unit: the threshold, which side counts,
+   how the steps move, and the one trigger Ext Once gives at a start. Then write them into `Sequencer.cpp` / `Engine.cpp`, where
+   they are their MIDI and Seq counterparts for now.
+3. Compare the programs with Ext In Volume up (4/54 is one), which cannot be judged without an input.
+4. If the sound is taken up again, the farthest programs without an input are 4/12, 4/102, 3/6, 3/66, 4/34 and 3/108
+   (`evo_sound.py model` on a recorded run says within a minute whether a change helps, without flashing).
+
+Flash with `EVOLVER_SERIAL=21269740 ./build.sh upload-on atom@<brain> teensy40`; another Teensy hangs on the same computer, and the
+loader's first try often fails and its second works.
 
 | part | state |
 |---|---|
