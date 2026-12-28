@@ -59,7 +59,7 @@ std::vector<float> hit(int machine, const float (&knob)[8], int samples) {
     return out;
 }
 
-/// All thirteen TRX and eight EFM drums: the levels of the recordings, and every corner of the knobs.
+/// The three GND, thirteen TRX and eight EFM machines: the levels of the recordings, and every corner of the knobs.
 void every() {
     struct Expected {
         int machine;
@@ -79,6 +79,11 @@ void every() {
         {26, {64, 64, 0, 0, 64, 0, 0, 0}, 0.117f, 0.20f}, // CL: the loudness is right, the click's peak is not quite
         {27, {64, 64, 0, 64, 0, 0, 0, 0}, 0.526f, 0.05f}, // XC
         {28, {64, 64, 0, 0, 0, 0, 0, 0}, 0.232f, 0.10f}, // B2
+        {1, {64, 64, 0, 0, 0, 0, 0, 0}, 0.128f, 0.05f}, // GND SN
+        {1, {64, 100, 64, 64, 0, 0, 0, 0}, 0.107f, 0.25f},
+        {2, {127, 0, 0, 0, 0, 0, 0, 0}, 0.508f, 0.10f}, // GND NS
+        {3, {32, 127, 32, 32, 0, 0, 0, 0}, 0.507f, 0.03f}, // GND IM
+        {3, {127, 64, 0, 0, 0, 0, 0, 0}, 0.129f, 0.05f},
         // EFM: the bare tone, then half modulated and long
         {32, {64, 64, 0, 0, 0, 0, 0, 0}, 0.356f, 0.03f}, // BD
         {32, {64, 110, 0, 0, 64, 64, 127, 0}, 0.437f, 0.05f},
@@ -104,10 +109,10 @@ void every() {
             ++failures;
         }
     }
-    CHECK(!machina::makeDrum(15) && !machina::makeDrum(29) && !machina::makeDrum(31) && !machina::makeDrum(40));
+    CHECK(!machina::makeDrum(0) && !machina::makeDrum(4) && !machina::makeDrum(15) && !machina::makeDrum(29) && !machina::makeDrum(31) && !machina::makeDrum(40));
 
-    for (int machine = 16; machine <= 39; ++machine) {
-        if (machine > 28 && machine < 32)
+    for (int machine = 1; machine <= 39; ++machine) {
+        if (!machina::makeDrum(machine))
             continue;
         const auto drum = machina::makeDrum(machine);
         CHECK(!drum->sounding() && drum->next() == 0.0f);
@@ -126,7 +131,8 @@ void every() {
                 top = std::max(top, std::fabs(x));
             }
             // EFM XT with RAMP at 0 and RDEC at 127 barely leaves standstill in this time: as silent in the recordings.
-            const bool still = machine == 34 && knob[2] == 0.0f && knob[3] == 127.0f;
+            // GND SN at DEC 0 is a tick of three samples, GND IM with a time or a value at 0 nothing at all.
+            const bool still = (machine == 34 && knob[2] == 0.0f && knob[3] == 127.0f) || machine == 1 || machine == 3;
             if (!finite || top > 1.6f || (top < 0.001f && !still)) {
                 std::printf("FAIL machine %d corner %d: peak %f\n", machine, corner, double(top));
                 ++failures;

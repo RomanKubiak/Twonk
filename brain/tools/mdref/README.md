@@ -124,6 +124,16 @@ itself when it starts a hair elsewhere. How they are made:
 
 Weakest: BD with MFB above 40 (2.0 to 3.7), SD and XT at high MOD (about 3.5), the cymbal of kit 12 (3.3).
 
+**The GND machines** (2026-12-28; `Gnd.hpp`), as near as it gets. On the factory kits' 17 settings: SN 0.03 to 0.5 dB, IM
+0.4 and 0.8, NS 1.9 to 3.0, where two noises differ by 2.3 on their own. (Very short SN and very quiet IM settings read
+several dB, all of it in what is left below the last audible part; the samples of the hit itself agree to 5 %.)
+
+- **SN**: PTCH an octave every 16 steps from 43.07 Hz; RAMP adds the sample rate times (RAMP/128) squared, which folds
+  back from 96 on and nearly stands still at 127; RDEC is 32 times the time DEC has at the same value;
+- **NS**: white noise, DEC as in SN: 12 samples at 16, 1381 at 64, 17 s at 127;
+- **IM**: two levels one after the other, both upwards: UP and DOWN samples long up to 64, from there 64 + (knob - 64)
+  squared; UVAL and DVAL count squared.
+
 `Curves.hpp` holds figures measured in a loop: render, compare 21 bands with the recording, correct, again. Setting up a
 hit of the clap, hats or cymbal takes about 0.1 ms on this PC, longer on the brain: a cell should do that when a knob
 moves, not in the audio thread at each hit.
