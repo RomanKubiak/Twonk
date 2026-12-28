@@ -1,0 +1,44 @@
+; PITCH SHIFTER, for the FV-1 of the 99 rack: an octave down to an octave up, by semitones
+; POT0 = shift
+; POT1 = feedback
+; POT2 = damping
+D     MEM 4096
+TEMP  MEM 1
+Y     EQU REG0
+KD    EQU REG1
+P     EQU REG2
+
+SKP RUN, going
+WLDR RMP0, 0, 4096
+going:
+; 24 steps of the pot are 24 of 32: the five bits under the sign, rounded
+RDAX POT0, 0.75
+SOF 1.0, 0.015625
+AND %01111100_00000000_00000000
+; ratio / 2 = 2 ^ (-2 .. 0), and the ramp's rate is (ratio - 1) / 2
+SOF 0.16666667, -0.125
+EXP 1.0, -0.5
+WRAX RMP0_RATE, 0.0
+RDAX POT2, -0.92
+SOF 1.0, 0.998
+WRAX KD, 0.0
+
+RDAX Y, 0.95
+MULX POT1
+RDAX ADCL, 0.5
+RDAX ADCR, 0.5
+WRA D, 0.0
+CHO RDA, RMP0, REG|COMPC, D
+CHO RDA, RMP0, 0, D+1
+WRA TEMP, 0.0
+CHO RDA, RMP0, RPTR2|COMPC, D
+CHO RDA, RMP0, RPTR2, D+1
+CHO SOF, RMP0, NA|COMPC, 0
+CHO RDA, RMP0, NA, TEMP
+RDAX P, -1.0
+MULX KD
+RDAX P, 1.0
+WRAX P, 1.0
+WRAX Y, 1.0
+WRAX DACL, 1.0
+WRAX DACR, 0.0

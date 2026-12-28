@@ -23,6 +23,7 @@ public:
             case bxr: made[m] = std::make_unique<Bxr>(); break;
             case audioIo: made[m] = std::make_unique<AudioIo>(); break;
             case scope: made[m] = std::make_unique<Scope>(); break;
+            case spinFv1: made[m] = std::make_unique<Spin>(chips); break;
             case decay: made[m] = std::make_unique<Decay>(); break;
             case cvMidi: made[m] = std::make_unique<CvMidi>(); break;
             default: {
@@ -100,7 +101,7 @@ public:
         AudioIo& a = static_cast<AudioIo&>(*made[static_cast<std::size_t>(io1)]);
         for (std::size_t o = 0; o < 4; ++o) to[static_cast<std::size_t>(l.outLevels) + o] = static_cast<float>(a.peak[o]), a.peak[o] = 0.0;
     }
-    bool changed() override { return shop && shop->changed(); }
+    bool changed() override { return static_cast<int>(shop && shop->changed()) + static_cast<int>(chips.changed()) > 0; }   // (both are asked)
     void paramText(int index, float value, char* to, std::size_t size) const override
     {
         const Layout& l = layout();
@@ -120,6 +121,12 @@ public:
             return;
         }
         if (shop && index >= l.faust && index < l.faust + faustCount) return shop->text(index - l.faust, value > 0.5f, to, size);
+        if (index > l.page && index <= l.page + 8) {
+            const int page = static_cast<int>(std::lround(v[static_cast<std::size_t>(l.page)]));
+            const auto name = chips.tell(page * 8 + index - l.page - 1).name;
+            std::snprintf(to, size, "%s", name[0] ? name.data() : "-");
+            return;
+        }
         std::snprintf(to, size, "%.0f", static_cast<double>(value));
     }
 
@@ -143,7 +150,7 @@ private:
         for (int p = 0; p < faustCount; ++p)
             for (FaustModule* f : blocks) f->want(p, v[static_cast<std::size_t>(l.faust + p)] > 0.5f);
         runs = 0;
-        for (const Kind first : {audioIo, midiCv, decay, lfo, adsr, vco, mixer, vcf, filters, vca, bbd, collide4, bxr, mult, cvMidi, scope})   // each has its inputs from this sample, where the order allows
+        for (const Kind first : {audioIo, midiCv, decay, lfo, adsr, vco, mixer, vcf, filters, vca, bbd, spinFv1, collide4, bxr, mult, cvMidi, scope})   // each has its inputs from this sample, where the order allows
             for (int m = 0; m < modules; ++m) {
                 const std::size_t i = static_cast<std::size_t>(m);
                 if (list[m].kind != first) continue;
@@ -177,6 +184,7 @@ private:
 
     double rate = 48000.0;
     std::array<float, cell::maxParams> v{};
+    spin::Shelf chips;                ///< The FV-1's programs (before the modules: they use it).
     std::array<std::unique_ptr<Module>, modules> made;
     std::vector<FaustModule*> blocks;
     std::unique_ptr<Workshop> shop;   ///< (after the modules: it is gone before them)

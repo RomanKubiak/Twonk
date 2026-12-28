@@ -18,7 +18,7 @@
 /// kept in sessions: add at the end.
 namespace rack {
 
-enum Kind : int { collide4, midiCv, mult, audioIo, cvMidi, bxr, vco, vcf, adsr, lfo, vca, mixer, filters, scope, decay, bbd, kinds };
+enum Kind : int { collide4, midiCv, mult, audioIo, cvMidi, bxr, vco, vcf, adsr, lfo, vca, mixer, filters, scope, decay, bbd, spinFv1, kinds };
 constexpr int faustCount = 13;   ///< The programs there are in Faust (Faust.hpp).
 
 constexpr int outsEach = 16;   ///< The room for outputs a module has in the cables' numbers.
@@ -39,6 +39,7 @@ inline constexpr Place list[] = {
     {vca, "va2", "VCA 2"},            {vca, "va3", "VCA 3"},            {mixer, "mx2", "MIXER 2"},
     {filters, "fl1", "FILTERS 1"},    {filters, "fl2", "FILTERS 2"},    {scope, "sc1", "SCOPE 1"},    {scope, "sc2", "SCOPE 2"},
     {decay, "dc1", "DECAY 1"},        {decay, "dc2", "DECAY 2"},        {bbd, "bd1", "BBD 1"},            {bbd, "bd2", "BBD 2"},
+    {spinFv1, "fv1", "FV-1 1"},       {spinFv1, "fv2", "FV-1 2"},
 };
 constexpr int modules = static_cast<int>(std::size(list));
 constexpr int codes = 1 + modules * outsEach;   ///< Output numbers, 0 for no cable.
@@ -103,7 +104,7 @@ struct Layout {
         int knobs, at, settings, jacks, meters;
     };
     std::array<Of, modules> of{};
-    int note = 0, velocity = 0, faust = 0, count = 0;   ///< (faust: a value for each Faust program)
+    int note = 0, velocity = 0, faust = 0, page = 0, count = 0;   ///< (faust: a value for each Faust program; page: which of the FV-1's programs the eight after it name)
     int level = 0, over = 0, outLevels = 0, flashes = 0, hertz = 0, counts = 0, meters = 0;   ///< COLLIDE 4's lamps, two each; the AUDIO I/O's outputs; the BXRs' geiger lamps, two each; the SCOPEs' frequencies, two each; the DECAYs' clicks, all and a second; the end.
     Layout()
     {
@@ -119,7 +120,7 @@ struct Layout {
             o.jacks = count, count += static_cast<int>(p.ins.size());
             o.meters = meters, meters += static_cast<int>(p.outs.size());
         }
-        note = count++, velocity = count++, faust = count, count += faustCount;
+        note = count++, velocity = count++, faust = count, count += faustCount, page = count, count += 9;
         level = meters, meters += 2;
         over = meters, meters += 2;
         outLevels = meters, meters += 4;

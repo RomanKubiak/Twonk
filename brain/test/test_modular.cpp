@@ -1003,7 +1003,7 @@ void bbdIs()
     }
     {
         // a slow clock: 1024 stages at 12 kHz, so 6 kHz of rounds
-        Rig r({"io1", "bd1", "bd2"});
+        Rig r({"io1", "bd1", "bd2", "fv1", "fv2"});
         r.cable("io1.a", "bd1.in1"), r.set("bd1.delay", 1 + std::log2(12.0 / 450) / 9), r.set("bd1.level", 1), r.probe("bd1.bbd");
         r.run(1.0);
         const double whine = 20 * std::log10(tone(r.out[0], 6000) * 10 / 5);
@@ -1037,6 +1037,192 @@ void bbdIs()
         r.feed = nullptr, r.set("bd1.at", 0), r.run(0.1), r.set("bd1.at", 2), r.run(0.5);
         near("taken out and put back: V", *std::max_element(r.out[0].begin(), r.out[0].end()) * 10, 0, 0.03);
     }
+}
+
+/// @brief The Spin FV-1: its converters, the programs built in, and the user's.
+void fv1Is()
+{
+    std::puts("FV-1:");
+    char dir[] = "/tmp/twonk-test-fv1-XXXXXX";
+    CHECK(mkdtemp(dir) != nullptr);
+    setenv("TWONK_FV1", dir, 1);
+    const std::string at = std::string(dir) + "/";
+    const std::string through = "; POT0 = left level, in all\n;pot 1: right\nrdax adcl,1\nmulx pot0\nwrax dacl,0\nrdax adcr,1\nmulx pot1\nwrax dacr,0\n";
+    std::ofstream(at + "a_wire.spn") << through;
+    Rig r({"io1", "fv1"});
+    const auto by = [](double seconds, const std::function<bool()>& done) {
+        const auto end = std::chrono::steady_clock::now() + std::chrono::duration<double>(seconds);
+        while (!done() && std::chrono::steady_clock::now() < end) std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        return done();
+    };
+    const auto wave = [](double hz, double volts) { return [hz, volts](int, long n) { return volts * 0.1 * std::sin(2 * rack::pi * hz * static_cast<double>(n) / fs); }; };
+    const auto dB = [](double x) { return 20 * std::log10(x + 1e-9); };
+    r.cable("io1.a", "fv1.in1"), r.probe("fv1.out1"), r.cable("fv1.out2", "io1.o1r"), r.set("fv1.mix", 1);
+    {
+        // a program of one's own, that does nothing: what the converters leave
+        r.set("fv1.prog", spin::firstOwn);
+        CHECK(by(10, [&] { return r.text("fv1.prog") == "A WIRE"; }));
+        CHECK(r.text("fv1.bypass") == "RUNS");
+        r.set("fv1.p1", 1), r.set("fv1.p2", 0.5);
+        std::printf("  its pots: \"%s\", \"%s\", \"%s\"\n", r.text("fv1.p1").c_str(), r.text("fv1.p2").c_str(), r.text("fv1.p3").c_str());
+        CHECK(r.text("fv1.p1") == "100 % LEFT LEVEL" && r.text("fv1.p2") == "50 % RIGHT" && r.text("fv1.p3") == "30 % POT 2");
+        const auto gain = [&](double hz) { r.feed = wave(hz, 4), r.run(0.7); return dB(tone(r.out[0], hz) / 0.4); };
+        near("through it and back: 100 Hz, dB", gain(100), 0, 0.1), near("... 1 kHz", gain(1000), 0, 0.1), near("... 10 kHz", gain(10000), 0, 0.3);
+        near("... the other side, half", dB(tone(r.out[1], 10000) / 0.4), -6.02, 0.3);
+        near("... 21 kHz: more than it has", std::max(gain(21000), -90.0), -90, 30);
+        double other = 0.0;
+        for (double hz : {32768.0 - 21000, 32768.0 - 10000, 48000 - 32768.0 + 1000}) other = std::max(other, tone(r.out[0], hz));
+        near("... and nothing folds back, dB", dB(other / 0.4), -90, 30);
+        r.feed = wave(500, 4), r.set("fv1.clock", -24), r.run(0.7);
+        near("CLOCK 8.2 kHz: 500 Hz", dB(tone(r.out[0], 500) / 0.4), 0, 0.2);
+        near("... what is above its half, 32768 / 4 - 500", dB(tone(r.out[0], 7692) / 0.4), -90, 30);
+        CHECK(r.text("fv1.clock") == "8.2 kHz");
+        r.feed = wave(1000, 4), r.set("fv1.clock", 12), r.run(0.7);
+        near("CLOCK 65.5 kHz: 1 kHz", dB(tone(r.out[0], 1000) / 0.4), 0, 0.2);
+        r.set("fv1.clock", 0), r.set("fv1.mix", 0), r.run(0.5);
+        near("MIX at nothing: as it came", tone(r.out[0], 1000), 0.4, 0.001);
+        r.set("fv1.mix", 1), r.set("fv1.bypass", 1), r.set("fv1.p1", 0), r.run(0.5);
+        near("BYPASS", tone(r.out[0], 1000), 0.4, 0.001);
+        r.set("fv1.bypass", 0), r.run(0.5);
+        near("POT0 at nothing", tone(r.out[0], 1000), 0, 0.001);
+        r.feed = [](int c, long n) { return c == 1 ? 0.25 : 0.4 * std::sin(2 * rack::pi * 1000 * static_cast<double>(n) / fs); };
+        r.cable("io1.b", "fv1.cv1"), r.run(0.7);
+        near("... 2.5 V in CV 1: half", tone(r.out[0], 1000), 0.2, 0.002);
+        r.set("fv1.a1", 0.5), r.run(0.7);
+        near("... AMOUNT halved", tone(r.out[0], 1000), 0.1, 0.002);
+        r.cable("", "fv1.cv1"), r.set("fv1.a1", 1);
+    }
+    {
+        // mistakes, and what else a file can be. The numbers stay
+        std::ofstream(at + "b broken.spn") << "rdax adcl,1\nwibble 3\n";
+        const auto made = fv1::spinasm::compile(spin::spinReals(through));
+        std::string bank;
+        for (int i = 0; i < 3; ++i) bank.append(reinterpret_cast<const char*>(made.image.data()), 512);
+        std::ofstream(at + "c.bin", std::ios::binary) << bank;
+        {
+            std::ofstream hex(at + "d.hex");
+            for (int a = 0; a < 512; a += 16) {
+                char h[8];
+                int sum = 16 + (a >> 8) + (a & 255);
+                std::snprintf(h, sizeof h, "%04X", static_cast<unsigned>(a)), hex << ":10" << h << "00";
+                for (int i = 0; i < 16; ++i) std::snprintf(h, sizeof h, "%02X", made.image[static_cast<std::size_t>(a + i)]), hex << h, sum += made.image[static_cast<std::size_t>(a + i)];
+                std::snprintf(h, sizeof h, "%02X", static_cast<unsigned>(-sum & 255)), hex << h << "\r\n";
+            }
+            hex << ":00000001FF\r\n";
+        }
+        std::ofstream(at + "e.bin") << "short";
+        const auto numberOf = [&](const std::string& name) {
+            for (int n = spin::firstOwn; n < spin::firstOwn + 12; ++n)
+                if (r.set("fv1.prog", n), r.text("fv1.prog") == name) return n;
+            return -1;
+        };
+        CHECK(by(10, [&] { return numberOf("E") > 0 && numberOf("C 3") > 0 && numberOf("D") > 0; }));
+        numberOf("B BROKEN");
+        std::printf("  a mistake in one: %s\n", r.text("fv1.bypass").c_str());
+        CHECK(r.text("fv1.bypass").rfind("LINE 2", 0) == 0);
+        r.set("fv1.p1", 1), r.feed = wave(1000, 4), r.run(0.5);
+        near("... it is silent", *std::max_element(r.out[0].end() - 4800, r.out[0].end()), 0, 1e-6);
+        numberOf("E");
+        CHECK(r.text("fv1.bypass") == "NOT 512 BYTES EACH");
+        for (const char* name : {"C 2", "D"}) {
+            CHECK(numberOf(name) > 0);
+            r.run(0.7), near(name, tone(r.out[0], 1000), 0.4, 0.004);
+        }
+        const int d = numberOf("D");
+        // its names on the panel's page
+        r.set("fv.page", spin::firstOwn / 8);
+        CHECK(r.text("fv.n1") == "A WIRE");
+        std::filesystem::remove(at + "a_wire.spn");
+        CHECK(by(10, [&] { return r.text("fv.n1") == "-"; }) && numberOf("D") == d);
+        numberOf("B BROKEN"), std::ofstream(at + "b broken.spn") << through;
+        CHECK(by(10, [&] { return r.text("fv1.bypass") == "RUNS"; }));
+        r.run(0.7), near("mended while it plays", tone(r.out[0], 1000), 0.4, 0.004);
+    }
+    {
+        // the empty instructions left out: nothing else is
+        double off = 0.0;
+        for (int p = 0; p < spin::builtIns; ++p) {
+            fv1_engine *a = fv1_create(nullptr), *b = fv1_create(nullptr);
+            spin::Image whole, cut;
+            std::copy_n(spin::builtInPrograms[p].image, spin::words, whole.begin()), cut = whole;
+            CHECK(spin::trim(cut) < 128 && fv1_load_words(a, whole.data(), 128) == FV1_OK && fv1_load_words(b, cut.data(), 128) == FV1_OK);
+            fv1_set_pots(a, 0.6f, 0.7f, 0.4f), fv1_set_pots(b, 0.6f, 0.7f, 0.4f);
+            for (int i = 0; i < 20000; ++i) {
+                const float x = 0.5f * static_cast<float>(std::sin(i * i * 1e-5));
+                float al, ar, bl, br;
+                fv1_process_sample(a, x, -x, &al, &ar), fv1_process_sample(b, x, -x, &bl, &br);
+                off += std::fabs(static_cast<double>(al - bl)) + std::fabs(static_cast<double>(ar - br));
+            }
+            fv1_destroy(a), fv1_destroy(b);
+        }
+        near("all programs, the empty rest skipped: the difference", off, 0, 0);
+    }
+    const auto use = [&](int p, double a, double b, double c) { r.feed = nullptr, r.set("fv1.prog", p), r.set("fv1.p1", a), r.set("fv1.p2", b), r.set("fv1.p3", c), r.run(1.0); };
+    {
+        std::puts("  the programs, a 330 Hz saw of 3 V for a second, then two of nothing:");
+        for (int p = 0; p < spin::builtIns; ++p) {
+            use(p, 0.5, 0.5, 0.5);
+            r.feed = [](int c, long n) { return c == 0 ? 0.6 * std::fmod(static_cast<double>(n) * 330 / fs, 1.0) - 0.3 : 0.0; }, r.run(1.0);
+            double power = 0.0, most = 0.0, tail = 0.0;
+            for (double x : r.out[0]) power += x * x, most = std::max(most, std::fabs(x)), failures += std::isfinite(x) ? 0 : 1;
+            r.feed = nullptr, r.run(2.0);
+            for (std::size_t i = r.out[0].size() - 4800; i < r.out[0].size(); ++i) tail = std::max(tail, std::fabs(r.out[0][i]));
+            std::printf("    %-22s %5.2f V rms, %5.2f V at most, %6.1f dB after\n", r.text("fv1.prog").c_str(), 10 * std::sqrt(power / 48000), 10 * most, dB(tail));
+            CHECK(power / 48000 > 1e-4 && most <= 0.81);
+        }
+    }
+    {
+        // the echo: a click, when it comes back
+        const auto back = [&] {
+            const long from = r.fed;
+            r.feed = [from](int c, long n) { return c == 0 && n - from < 24 ? 0.5 : 0.0; };
+            r.run(0.9);
+            return static_cast<double>(std::max_element(r.out[0].begin(), r.out[0].end()) - r.out[0].begin()) / 48;
+        };
+        use(1, 0.5, 0, 0), r.run(1.0);
+        near("ECHO, half of TIME: ms", back(), (0.48 * 0.5 + 0.0029) * 1000, 3);
+        r.set("fv1.clock", -12), r.run(1.0);
+        near("... at half the CLOCK", back(), (0.48 * 0.5 + 0.0029) * 2000, 4);
+        r.set("fv1.clock", 0);
+        const auto shifted = [&](double knob) { use(3, knob, 0, 0), r.feed = wave(400, 3), r.run(1.5); };
+        for (const auto& [knob, semitones] : {std::pair{1.0, 12}, {0.5 + 7 / 24.0, 7}, {0.5, 0}, {0.0, -12}}) {
+            shifted(knob);
+            const double want = 400 * std::exp2(semitones / 12.0);
+            double best = 0.0, where = 0.0;   // (its two heads fade over each other: the strongest near it)
+            for (double hz = want * 0.96; hz < want * 1.04; hz += 0.5)
+                if (const double t = tone(r.out[0], hz, 48000); t > best) best = t, where = hz;
+            char what[64];
+            std::snprintf(what, sizeof what, "PITCH SHIFTER %+d: Hz", semitones);
+            near(what, where, want, 0.02 * want);
+            CHECK(best > 0.1);
+        }
+        const auto eq = [&](double hz) { r.feed = wave(hz, 0.5), r.run(0.7); return dB(tone(r.out[0], hz) / 0.05); };
+        use(5, 0.5, 0.5, 0.5);
+        near("EQUALIZER in the middle: 60 Hz, dB", eq(60), 0, 0.3), near("... 800 Hz", eq(800), 0, 0.3), near("... 8 kHz", eq(8000), 0, 0.3);
+        use(5, 1, 0.5, 0);
+        near("... LOW up: 40 Hz", eq(40), 12, 1), near("... HIGH out: 12 kHz", eq(12000), -9, 4);
+        use(4, 0, 1, 0), r.feed = wave(200, 1), r.run(0.5);
+        const double clean = tone(r.out[0], 600) / tone(r.out[0], 200);
+        r.set("fv1.p1", 1), r.run(0.5);
+        const double rough = tone(r.out[0], 600) / tone(r.out[0], 200);
+        std::printf("  DISTORTION: third harmonic %.1f %%, all of DRIVE %.1f %%\n", 100 * clean, 100 * rough);
+        CHECK(clean < 0.02 && rough > 0.2);
+    }
+    {
+        // nothing breaks when all of it moves
+        r.cable("io1.b", "fv1.cv4"), r.cable("io1.c", "fv1.cv1"), r.cable("io1.d", "fv1.cv2");
+        double most = 0.0;
+        for (int p = 0; p < spin::builtIns; ++p) {
+            r.set("fv1.prog", p);
+            r.feed = [](int c, long n) { return std::sin(static_cast<double>(n) * (0.011 + 0.0007 * c)) * (c == 1 ? 1.0 : 0.9); };
+            r.run(0.3);
+            for (double x : r.out[0]) most = std::max(most, std::fabs(x) * 10), failures += std::isfinite(x) ? 0 : 1;
+        }
+        CHECK(most <= 9.6);   // (its full scale, and what a filter's edge adds)
+        std::printf("  swept and switched: %.2f V at most\n", most);
+    }
+    std::filesystem::remove_all(dir);
+    // (TWONK_FV1 stays: the rest is not to look anywhere else)
 }
 
 void scopeIs()
@@ -1284,7 +1470,7 @@ void everyPatch()
 void storm()
 {
     // every input driven by whatever is there, at random, feedback included: it stays finite and in the rails
-    Rig r({"io1", "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "cm1", "bx1", "bx2", "vf1", "vo1", "lf1", "va1", "ad1", "mx1", "vo2", "vo3", "vf2", "ad2", "ad3", "lf2", "va2", "va3", "mx2", "fl1", "fl2", "sc1", "sc2", "dc1", "dc2", "bd1", "bd2"});
+    Rig r({"io1", "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "cm1", "bx1", "bx2", "vf1", "vo1", "lf1", "va1", "ad1", "mx1", "vo2", "vo3", "vf2", "ad2", "ad3", "lf2", "va2", "va3", "mx2", "fl1", "fl2", "sc1", "sc2", "dc1", "dc2", "bd1", "bd2", "fv1", "fv2"});
     r.feed = [](int c, long n) { return std::sin(0.1 * (c + 1) * static_cast<double>(n)); };
     std::uint32_t seed = 1;
     const auto rnd = [&seed] { return static_cast<double>((seed = seed * 1664525u + 1013904223u) >> 8) / 16777216.0; };
@@ -1421,6 +1607,7 @@ int main()
     vcaAndMixer();
     filtersAre();
     bbdIs();
+    fv1Is();
     scopeIs();
     decayIs();
     ownFile();
@@ -1432,6 +1619,7 @@ int main()
     costOf("JAR OF ORE");
     costOf("PLUCKED STRING");
     costOf("BBD FLANGER");
+    costOf("SHIMMER");
     process();
     if (failures) std::printf("%d FAILED\n", failures);
     else std::puts("modular: all passed");

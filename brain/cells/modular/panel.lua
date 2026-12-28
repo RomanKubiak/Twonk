@@ -9,7 +9,7 @@ local colourOf = { audio = pink, cv = cyan, gate = yellow, trigger = orange, clo
 
 -- the modules, in the order of the cell's list (Rack.hpp): an output's number is its module's place here and its own
 local list = { "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "io1", "cm1", "bx1", "bx2",
-  "vf1", "vo1", "lf1", "va1", "ad1", "mx1", "vo2", "vo3", "vf2", "ad2", "ad3", "lf2", "va2", "va3", "mx2", "fl1", "fl2", "sc1", "sc2", "dc1", "dc2", "bd1", "bd2" }
+  "vf1", "vo1", "lf1", "va1", "ad1", "mx1", "vo2", "vo3", "vf2", "ad2", "ad3", "lf2", "va2", "va3", "mx2", "fl1", "fl2", "sc1", "sc2", "dc1", "dc2", "bd1", "bd2", "fv1", "fv2" }
 local EACH = 16
 local function px2(x) return (x - 193) * 1.94 end   -- COLLIDE 4 as measured in its manual's drawing
 local function py2(y) return (y - 323) * 1.94 end
@@ -86,6 +86,12 @@ kinds.va = faust("VCA", 8, pink, { { "in", "IN", "audio" }, { "cv", "CV", "cv" }
 kinds.mx = faust("MIXER", 8, orange, { { "in1", "IN 1", "audio" }, { "in2", "IN 2", "audio" }, { "in3", "IN 3", "audio" }, { "in4", "IN 4", "audio" } }, { { "out", "OUT", "audio" }, { "inv", "-OUT", "audio" } })
 kinds.bd = faust("BBD", 14, blue, { { "cv1", "CV 1", "cv" }, { "cv2in", "CV 2", "cv" }, { "in1", "IN", "audio" }, { "in2", "IN", "audio" }, { "clkin", "CLK IN", "clock" }, { "fbin", "FB IN", "audio" } },
   { { "clk", "CLK", "clock" }, { "cv", "CV", "cv" }, { "bbd", "BBD", "audio" }, { "out", "MIX", "audio" } })
+kinds.fv = { name = "FV-1", hp = 14, colour = green, ins = {}, outs = {} }
+for i = 1, 4 do kinds.fv.ins[i] = { "cv" .. i, "CV " .. i, 14 * HP * (i - 0.5) / 4, 604, "cv" } end
+for i = 1, 2 do
+  kinds.fv.ins[4 + i] = { "in" .. i, "IN " .. i, 14 * HP * (i - 0.5) / 4, 790, "audio" }
+  kinds.fv.outs[i] = { "out" .. i, "OUT " .. i, 14 * HP * (i + 1.5) / 4, 790, "audio" }
+end
 local function kindOf(id) return kinds[id:sub(1, 2)] end
 
 -- every jack by its name, every output by its number
@@ -747,6 +753,51 @@ function bodies.bd(id, w)
 end
 end
 
+local BUILT, OWN = 16, 40   -- the FV-1's programs: as many are built in, there the user's begin (fv1/Programs.hpp)
+local function key(name, x, y, w, h, c, lit) box(x, y, w, h, c, lit) write(name, x, y + h / 2, w, 3, white, 0) return tap(x, y, w, h) end
+do
+-- FV-1: laid out as Doepfer's A-187-1, a display over four columns
+local names = { "p1", "p2", "p3", "clock" }
+function bodies.fv(id, w)
+  local function k(name) return id .. "." .. name end
+  local at, name, wrong = pick(k("prog")), param.text(k("prog")), param.text(k("bypass"))
+  local off, col = pick(k("bypass")) == 1, w / 4
+  -- the display
+  rect(10, 46, w - 20, 124, { colour = "#04140a", fill = true })
+  rect(10, 46, w - 20, 124, { colour = tint(green, 0.7), thick = 2 })
+  if tap(10, 46, w - 20, 124) then touched = false param.set("fv.page", at // 8) menu = { kind = "effects", id = k("prog") } end
+  write(off and frame % 90 < 45 and "BYPASS" or name, 20, 70, w - 40, 3, green, 0, 5)
+  if wrong ~= "RUNS" then write(wrong, 20, 122, w - 40, 2, orange, 0, 4)
+  else
+    for i, n in ipairs(names) do
+      local said = i < 4 and param.text(k(n)):match("%% (.*)") or "CLOCK"
+      local cv = from(jacks[k("cv" .. i)])
+      local t = i < 4 and shareOf(k(n)) + (cv and param.get(k("a" .. i)) * meter.get(cv.id) / 5 or 0) or (param.get(k(n)) / 12 + (cv and param.get(k("a4")) * meter.get(cv.id) or 0) + 2) / 3
+      local first, second = said:match("^(%S+) (.+)$")
+      local x = (i - 1) * col
+      write(first or said, x, second and 100 or 107, col, 2, tint(green, 0.95), 0)
+      if second then write(second, x, 116, col, 2, tint(green, 0.95), 0) end
+      for c = 0, 9 do rect(x + col / 2 - 45 + c * 9, 132, 7, 24, { colour = tint(green, (c + 0.5) / 10 <= t and 0.95 or 0.15), fill = true }) end
+    end
+  end
+  -- the buttons
+  local third = (w - 20) / 3
+  if key("< EFFECT", 10, 180, third - 6, 48, cyan) then touched = false param.set(k("prog"), at == 0 and BUILT - 1 or at == OWN and BUILT - 1 or at - 1) end
+  if key("BYPASS", 13 + third, 180, third - 6, 48, orange, off) then touched = false param.set(k("bypass"), off and 0 or 1) end
+  if key("EFFECT >", 16 + 2 * third, 180, third - 6, 48, cyan) then touched = false param.set(k("prog"), name == "NOT HERE" and 0 or at == BUILT - 1 and OWN or at + 1) end
+  -- by hand, and how much of the CV
+  for i, n in ipairs(names) do
+    local x, c = (i - 0.5) * col, i < 4 and green or blue
+    turn(k(n), x, 298, 35, c)
+    write(i < 4 and param.text(k(n)):match("^(%d+ %%)") or param.text(k(n)), x - col / 2, 356, col, 2, c, 0)
+    turn(k("a" .. i), x, 452, 27, cyan, "AMOUNT")
+    line(x, 516, x, 566, tint(cyan, 0.4), 2)
+  end
+  turn(k("mix"), w / 2, 692, 24, pink, "MIX")
+  write("SPIN FV-1", 14, 700, 130, 2, tint(white, 0.5), -1) write("DRY < > WET", w - 144, 700, 130, 2, tint(white, 0.5), 1)
+end
+end
+
 -- a module written in Faust, which can be another program while it plays, has Faust's name at its top right (their logo, in
 -- pixels). Dim: the program built in; lit: the user's; it blinks while that is compiled, and is red if it cannot be
 local faustLogo = table.concat({
@@ -916,8 +967,35 @@ end
 local offers = { { "co", "FILTER, THROUGH-ZERO OSCILLATOR, LOCK-IN DETECTOR" }, { "bx", "BOXCAR AVERAGER: ARITHMETIC ON TWO SIGNALS" }, { "mc", "NOTES IN: FOUR CV, FOUR GATES, CLOCK" }, { "mu", "ONE TO THREE, TWICE" }, { "io", "MIXER STRIPS IN AND OUT, LEVELS MATCHED" }, { "cm", "CV AND GATES OUT AS NOTES" },
   { "vo", "OSCILLATOR: FIVE WAVES, SYNC, FM, PWM" }, { "vf", "FILTER: FOUR POLES, RESONANCE, DRIVE" }, { "ad", "ENVELOPE FROM A GATE" }, { "lf", "SLOW WAVES, SAMPLE AND HOLD, NOISE" }, { "va", "A CV OPENS IT" }, { "mx", "FOUR INTO ONE, AUDIO OR CV" }, { "fl", "SIX MODELS: MOOG, DIODE, KORG 35, OBERHEIM" } }
 table.insert(offers, 7, { "dc", "A GEIGER TUBE: CHANCE FROM RADIOACTIVE DECAY" })
+table.insert(offers, 7, { "fv", "REVERB CHIP OF MANY PEDALS: 16 EFFECTS, AND YOUR OWN" })
 offers[#offers + 1] = { "bd", "BUCKET BRIGADE: FLANGER, ECHO, PLUCKED STRINGS" }
 table.insert(offers, 7, { "sc", "TWO CHANNELS TO LOOK AT ANY CABLE WITH" })
+-- the FV-1's programs, eight to a page: the cell writes the names of the page that is asked for
+function menus.effects()
+  local id, page = menu.id, pick("fv.page")
+  local x, y, w = sheet("EFFECT", 1300, 610, green)
+  if not menu then return end
+  local own = page >= OWN / 8
+  if key("BUILT IN", x, y, w / 2 - 10, 60, green, not own) then param.set("fv.page", 0) return end
+  if key("YOUR OWN", x + w / 2, y, w / 2 - 10, 60, cyan, own) then param.set("fv.page", OWN // 8) return end
+  local any = false
+  for i = 1, 8 do
+    local name = param.text("fv.n" .. i)
+    local bx, by = x + (i - 1) % 2 * w / 2, y + 76 + (i - 1) // 2 * 84
+    if name ~= "-" then
+      any = true
+      box(bx, by, w / 2 - 10, 76, own and cyan or green, pick(id) == page * 8 + i - 1)
+      write(name, bx + 14, by + 38, w / 2 - 38, 3, white, -1)
+      if tap(bx, by, w / 2 - 10, 76) then param.set(id, page * 8 + i - 1) menu = nil return end
+    end
+  end
+  if not any then
+    write(own and page == OWN // 8 and "PUT .SPN, .BIN OR .HEX FILES INTO TWONK/FV1" or "NO MORE", x, y + 220, w - 10, 3, tint(white, 0.6), 0)
+  end
+  local low, high = own and OWN // 8 or 0, own and 19 or (BUILT - 1) // 8
+  if page > low and key("< BACK", x, y + 420, w / 2 - 10, 60, green) then param.set("fv.page", page - 1) end
+  if page < high and any and key("MORE >", x + w / 2, y + 420, w / 2 - 10, 60, green) then param.set("fv.page", page + 1) end
+end
 function menus.add()
   local x, y, w = sheet("ADD A MODULE", 1700, 100 + math.ceil(#offers / 2) * 98, cyan)
   local half = math.ceil(#offers / 2)
@@ -1078,6 +1156,7 @@ function onDraw(w, h, canvas)
   end
   s, ox, oy = S, OX, OY
   if rowPressed and touched == nil and not grab then pan = { x = px, y = py, from = scroll, up = rise } end   -- the panel itself: the row goes along
+  if rowPressed and menu then press = false end   -- a module opened it with this tap: it is not one in the menu too
   if touched == nil then touched = before end
   if touched == false then touched = nil elseif rowPressed and touched then sel = nil end
   if not down then pan = nil end

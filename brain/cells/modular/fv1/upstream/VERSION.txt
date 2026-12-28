@@ -1,0 +1,5 @@
+The Spin FV-1 emulator's core and its SpinASM compiler, by Roth Amplification Ltd, unchanged:
+https://github.com/Roth-Amplification-Ltd/Spin-FV-1-Emulator
+commit 4319ab42af0c9cb3a8d5c3881d60d60041982d30, 2026-09-20
+src/core/engine.cpp, src/spinasm/spinasm.cpp, include/fv1/fv1.h, include/fv1/spinasm.hpp, LICENSE
+Mozilla Public License 2.0 (LICENSE). Its eight example programs, under the same licence, are ../programs/08 to 15.

@@ -513,12 +513,15 @@ test_dexed: test_dexed.cpp ../src/CellHost.cpp ../include/CellHost.hpp dexed_tes
 	$(PROGRAM) $(CXXFLAGS) $(DX_FLAGS) $(INC) -o $@ test_dexed.cpp ../src/CellHost.cpp ../cells/runtime/Cell.cpp dx_obj/voices.o dx_obj/engine.a -lpthread
 # the 99€ page's rack
 RK = ../cells/modular
-RK_FLAGS = -std=c++20 -O2 -I../cells/runtime -I$(RK)
-modular_test: $(wildcard $(RK)/*.* $(RK)/faust/*.*) $(CELL_DEPS) ../cells/runtime/neon.lua
+RK_FLAGS = -std=c++20 -O2 -I../cells/runtime -I$(RK) -isystem $(RK)/fv1/upstream
+RK_FV1 = fv1_engine.o fv1_spinasm.o   # its Spin FV-1, as it came
+fv1_%.o: $(RK)/fv1/upstream/%.cpp $(wildcard $(RK)/fv1/upstream/fv1/*)
+	$(CXX) -std=c++20 -O2 -w -I$(RK)/fv1/upstream -c -o $@ $<
+modular_test: $(wildcard $(RK)/*.* $(RK)/faust/*.* $(RK)/fv1/*.*) $(RK_FV1) $(CELL_DEPS) ../cells/runtime/neon.lua
 	$(CC) -c -o sections_md.o -DCELL_UI_LUA='"$(abspath $(RK)/panel.lua)"' -DCELL_UI_LUA_LIB='"$(abspath ../cells/runtime/neon.lua)"' -DCELL_UI_LUA_DATA='"$(abspath $(RK)/patches.lua)"' ../cells/runtime/Sections.S
-	$(PROGRAM) $(CXXFLAGS) $(RK_FLAGS) -I../include -o $@ $(RK)/main.cpp ../cells/runtime/Cell.cpp sections_md.o -lpthread -ldl
-test_modular: test_modular.cpp ../src/CellHost.cpp ../include/CellHost.hpp $(wildcard $(RK)/*.* $(RK)/faust/*.*) modular_test
-	$(PROGRAM) $(CXXFLAGS) $(RK_FLAGS) $(INC) -o $@ test_modular.cpp ../src/CellHost.cpp ../cells/runtime/Cell.cpp -lpthread -ldl
+	$(PROGRAM) $(CXXFLAGS) $(RK_FLAGS) -I../include -o $@ $(RK)/main.cpp ../cells/runtime/Cell.cpp sections_md.o $(RK_FV1) -lpthread -ldl
+test_modular: test_modular.cpp ../src/CellHost.cpp ../include/CellHost.hpp $(wildcard $(RK)/*.* $(RK)/faust/*.* $(RK)/fv1/*.*) modular_test
+	$(PROGRAM) $(CXXFLAGS) $(RK_FLAGS) $(INC) -o $@ test_modular.cpp ../src/CellHost.cpp ../cells/runtime/Cell.cpp $(RK_FV1) -lpthread -ldl
 # gearmulator's JD-990, likewise; its effects chips interpreted, and the waves of whichever ROMs are here
 JD = ../cells/jd990
 JD_SRC = $(shell find $(JD)/upstream -name '*.cpp' -not -path '*/asmjit/*' -not -name 'jit_x64_*')
@@ -550,7 +553,7 @@ test_comb: test_comb.cpp ../cells/comb/upstream/CombFilterDSP.hpp ../src/CellHos
 CELLUI_SRC = ../src/CellUi.cpp ../libctrlr/src/ctrlr.cpp
 CELLUI_INC = -DCTRLR_STATIC -I../libctrlr/include -isystem $(CHIP_TP)/json -isystem $(CHIP_TP)/lua
 test_cellui: test_cellui.cpp valve_test pro600_test dexed_test modular_test $(CELLUI_SRC) ../include/CellUi.hpp ../libctrlr/include/ctrlr/ctrlr.hpp lua.a stardust_lpd_test alienator_test tresonator_test glitch_test openrig_test sher_test tuner_test resonator_test comb_test ps101_test metasonix_test tube2k2m_test comp3630_test bbe362_test bbd_test filter_test spring_test stardust_rack_test drive_test vacmod_test drop_test grains_test eq_test comp_test plate_test $(if $(QV_ROM),quadraverb_test) $(if $(LX_BANKS),lex224_test) $(if $(JD_ROM),jd990_test) $(if $(M1_HERE),korgm1_test) $(if $(VC_ROM),virusc_test)
-	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) $(CELLUI_INC) -I../cells/runtime -o $@ test_cellui.cpp $(CELLUI_SRC) ../cells/runtime/Cell.cpp lua.a -lpthread
+	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) $(CELLUI_INC) -I../cells/runtime -isystem ../cells/modular/fv1/upstream -o $@ test_cellui.cpp $(CELLUI_SRC) ../cells/runtime/Cell.cpp lua.a -lpthread
 
 # the rack finds the cell where the app would: cells/stardust_lpd (TWONK_CELLS=./cells)
 CELLRACK_SRC = ../src/CellRack.cpp ../src/SynthCell.cpp $(SYNTH_UNITS) ../src/LoopCell.cpp ../src/ChannelMixer.cpp ../src/ExternalLoop.cpp ../src/LevelMeter.cpp ../src/CellCatalog.cpp ../src/CellHost.cpp ../src/Parameters.cpp ../src/Effects.cpp ../src/Equalizer.cpp ../src/Compressor.cpp $(CELLUI_SRC)

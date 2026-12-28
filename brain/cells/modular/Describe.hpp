@@ -9,6 +9,7 @@
 #include "MidiCv.hpp"
 #include "Rack.hpp"
 #include "Scope.hpp"
+#include "Spin.hpp"
 #include "Utility.hpp"
 
 namespace rack {
@@ -16,7 +17,7 @@ namespace rack {
 inline const Panel& panelOf(Kind kind)
 {
     static const std::array<Panel, kinds> all{collidePanel(), midiCvPanel(), multPanel(), audioIoPanel(), cvMidiPanel(), bxrPanel(),
-                                              faustPanel(vco), faustPanel(vcf), faustPanel(adsr), faustPanel(lfo), faustPanel(vca), faustPanel(mixer), faustPanel(filters), scopePanel(), decayPanel(), faustPanel(bbd)};   // in Kind's order
+                                              faustPanel(vco), faustPanel(vcf), faustPanel(adsr), faustPanel(lfo), faustPanel(vca), faustPanel(mixer), faustPanel(filters), scopePanel(), decayPanel(), faustPanel(bbd), spinPanel()};   // in Kind's order
     return all[static_cast<std::size_t>(kind)];
 }
 inline const Layout& layout()
@@ -61,6 +62,8 @@ inline void describe(cell::Descriptor& d)
     cell::addParam(d, "note", "KEYS FROM", "RACK", 0, 96, 48);
     cell::addParam(d, "velocity", "VELOCITY", "RACK", 1, 127, 100);
     for (const FaustProgram& f : faustPrograms) cell::addParam(d, (std::string("faust.") + f.id).c_str(), "YOUR FILE", "FAUST", 0, 1, 1);   // 0: the built-in one plays all the same
+    cell::addParam(d, "fv.page", "PAGE", "FV-1", 0, spin::places / 8 - 1, 0);
+    for (int i = 1; i <= 8; ++i) cell::addParam(d, ("fv.n" + std::to_string(i)).c_str(), "NAME", "FV-1", 0, 1, 0);   // their texts are the names on that page
     for (const char* id : {"co1.level", "co2.level", "co1.over", "co2.over", "io1.p1", "io1.p2", "io1.p3", "io1.p4", "bx1.l1", "bx1.l2", "bx2.l1", "bx2.l2"}) cell::addMeter(d, id, cell::level);
     for (const char* id : {"sc1.hz1", "sc1.hz2", "sc2.hz1", "sc2.hz2", "dc1.count", "dc1.each", "dc2.count", "dc2.each"}) cell::addMeter(d, id, cell::latest);
 }

@@ -12,6 +12,7 @@ into it, its outputs are mixer strips, notes come in as CV and gates and go out 
 | BXR | [Bxr.hpp](../../../brain/cells/modular/Bxr.hpp) |
 | MIDI > CV | [MidiCv.hpp](../../../brain/cells/modular/MidiCv.hpp) |
 | VCO, VCF, ADSR, LFO, VCA, MIXER, FILTERS, BBD: written in Faust, and the C++ made of it | [faust/](../../../brain/cells/modular/faust) |
+| FV-1 | [Spin.hpp](../../../brain/cells/modular/Spin.hpp); its programs [fv1/programs/](../../../brain/cells/modular/fv1/programs), how they are read [Programs.hpp](../../../brain/cells/modular/fv1/Programs.hpp), the chip's emulator [fv1/upstream/](../../../brain/cells/modular/fv1/upstream) |
 | DECAY | [Decay.hpp](../../../brain/cells/modular/Decay.hpp) |
 | SCOPE | [Scope.hpp](../../../brain/cells/modular/Scope.hpp) |
 | FILTERS' models as they were published | [faustfilters/](../../../brain/cells/modular/faust/faustfilters) |
@@ -44,7 +45,7 @@ into it, its outputs are mixer strips, notes come in as CV and gates and go out 
 
 There are two COLLIDE 4, two BXR, two MIDI > CV, four MULT, one AUDIO I/O and one CV > MIDI to take from; and for a
 subtractive synth three VCO, two VCF, three ADSR, two LFO, three VCA and two MIXER.
-Two FILTERS have other models of filters, two SCOPE show what is in a cable, and two
+Two FV-1 are effects: reverbs, echoes, a pitch shifter and more. Two FILTERS have other models of filters, two SCOPE show what is in a cable, and two
 DECAY give chance as a Geiger tube does.
 
 **AUDIO I/O**, where the levels are matched. Full scale in the mixer (0 dBFS) is 10 V, so a module's usual ±5 V is
@@ -210,6 +211,48 @@ Put a file with the same name in the folder
 
 After a change to a `.dsp` in the repository run `brain/cells/modular/faust/generate.sh`, and commit the header it makes too.
 
+## FV-1
+
+Digital effects, with the controls of Doepfer's [A-187-1](https://doepfer.de/a1871.htm): a display, a button up and one down,
+bypass, four parameters each with a knob, a CV and its amount, stereo in and out. The effects are not Doepfer's. That module
+has a signal processor of its own whose program is not published, so in its place there is Spin's FV-1, the reverb chip of
+many pedals, in [an emulator](https://github.com/Roth-Amplification-Ltd/Spin-FV-1-Emulator) that runs the chip's real
+programs. Patches: STRING IN A HALL, SHIMMER.
+
+| | |
+|---|---|
+| **The display** | the program, and what its three pots and the clock are now, CV and all. Tap it for the list |
+| **< EFFECT**, **EFFECT >** | the next one, through the built in ones and then your own |
+| **BYPASS** | what goes in comes out |
+| **The first three** | the chip's three pots. Each program says what they do |
+| **CLOCK** | the chip's crystal: 32.8 kHz as it is usually, 8.2 to 65.5 kHz. A slower one makes every delay and room longer, and duller: nothing above half of it gets through |
+| **AMOUNT**, **CV 1** to **4** | all the way up, 5 V are a knob's whole way; for CLOCK 1 V is an octave |
+| **MIX** | what went in, to the effect |
+| **IN 2** | the same as IN 1 while nothing is in it |
+
+A signal of 8 V is the chip's full scale; above that it clips, as the chip does.
+
+| Built in | |
+|---|---|
+| Ours | REVERB, ECHO, FLANGER, PITCH SHIFTER, DISTORTION, EQUALIZER, CHORUS AND DELAY, DELAY AND REVERB |
+| The emulator's examples | 55 GALLON SAINT, LAST KNOWN COPY, GHOST SPRING, GRAVITY CLERK, COLD CASE, MUNICIPAL LUNG, REVERSE WITNESS, DATA FELON |
+
+**Your own**: programs written for the FV-1 go into the folder `fv1` beside `cells` (on the brain `~/twonk/fv1`), and are
+under YOUR OWN in the list two seconds later, and read again each time they are saved.
+
+- `.spn` is SpinASM's text, `.bin` 512 bytes a program (a file of 4096 is a whole bank of eight), `.hex` the same as Intel HEX.
+- A remark `; POT0 = decay` in a `.spn` names its pot (POT0 to POT2). Without one the display says POT 0.
+- With a mistake in it a program is silent, and the display says where: LINE 12: ...
+- Each file keeps its number, by which a session knows it, in `numbers.txt` there. Leave that be.
+
+What to know:
+
+- Nothing here was held against a real FV-1. The delays, the pitches and the levels of our programs were measured, and are right.
+- The chip runs 128 instructions for each sample, used or not. Here the unused ones at a program's end are skipped: the sound is
+  the same to the bit, and it costs that much less.
+- `upstream` is unchanged, under the Mozilla Public License 2.0, and so are its eight examples. VERSION.txt says which version.
+- After a change to a built in program run `brain/cells/modular/fv1/generate.sh`, and commit `programs.inc` too.
+
 ## DECAY
 
 A radioactive source before a Geiger tube: clicks by chance, a CV and six patterns out of the waits between them. The idea is
@@ -265,12 +308,12 @@ The cell keeps the sweeps (`cell::Trace`, ABI 18), the panel reads them with `tr
    (16 to a module, in the list's order), so nothing there may move.
 3. A `case` in `RackCell`, `panelOf` in Describe.hpp, and in panel.lua its jacks (in the same order) and its body.
 4. Its `.at` is its place: 25 x (row - 1) + its number in the row, from 1; 0 is not there.
-5. Look at the limits: 512 values and 256 meters a cell; the core can modulate the first 64 values, which are the
+5. Look at the limits: 512 values (496 are taken) and 256 meters (198) a cell; the core can modulate the first 64 values, which are the
    modules' knobs in the order of `list`: up to the first ADSR's DECAY.
 
 ## What it costs
 
 On the brain (Pi 4 at 2.1 GHz), with AUDIO I/O and MIDI > CV in the rack: 6.4 % of a core with one COLLIDE 4 patched as a
 frequency shifter with MAG and PHASE in use, 10 % with two. Modules that are not in the rack cost nothing, nor do outputs
-nobody listens to. The core waits for the cell within its block, so the rack's strips are not late. `test_modular` prints
+nobody listens to. An FV-1 is 3.4 to 5.6 % by its program, up to 9.4 % with CLOCK at its fastest. The core waits for the cell within its block, so the rack's strips are not late. `test_modular` prints
 the cost where it runs.

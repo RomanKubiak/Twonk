@@ -1127,7 +1127,7 @@ int main(int, char** argv)
         const auto io = [&](float x, float y) { return std::array<float, 2>{start + x * z, 62 + y * z}; };
         const auto co = [&](float x, float y) { return io(352 + x, y); };
         const std::array<float, 2> nowhere{60, 500}, mon = co(246.4f, 766.3f), mag = co(587.8f, 766.3f);
-        constexpr float sheet = (1000.0f - 190 - 9 * 84) / 2 + 80;   // twenty-one of the factory's: eleven rows, nine in sight
+        constexpr float sheet = (1000.0f - 190 - 9 * 84) / 2 + 80;   // twenty-three of the factory's: twelve rows, nine in sight
         tap(424, 28), tap(400, sheet + 30);   // PATCHES, the first: FREQUENCY SHIFTER
         CHECK(value("co1.hilbert") == 1 && value("io1.o1l.from") == 6 && value("io1.o1r.from") == 7 && value("co1.at") == 2);
         drag(io(232, 498), io(232, 590));

@@ -780,9 +780,10 @@ set_source_files_properties(cells/dexed/main.cpp PROPERTIES COMPILE_OPTIONS "-O3
 set_source_files_properties(cells/dexed/Voices.S PROPERTIES COMPILE_OPTIONS "-Wa,-I${CMAKE_SOURCE_DIR}/cells/dexed/voices" OBJECT_DEPENDS ${CMAKE_SOURCE_DIR}/cells/dexed/voices/builtin.bin)
 
 # modular: the 99€ page's rack, every module and cable in one program
-twonk_cell(modular SOURCES cells/modular/main.cpp LUA cells/modular/panel.lua LUA_LIB cells/runtime/neon.lua LUA_DATA cells/modular/patches.lua)
+twonk_cell(modular SOURCES cells/modular/main.cpp cells/modular/fv1/upstream/engine.cpp cells/modular/fv1/upstream/spinasm.cpp LUA cells/modular/panel.lua LUA_LIB cells/runtime/neon.lua LUA_DATA cells/modular/patches.lua)
 set_target_properties(modular PROPERTIES CXX_STANDARD 20)
-set_source_files_properties(cells/modular/main.cpp PROPERTIES COMPILE_OPTIONS "-O3")
+set_source_files_properties(cells/modular/main.cpp cells/modular/fv1/upstream/engine.cpp PROPERTIES COMPILE_OPTIONS "-O3")
+target_include_directories(modular SYSTEM PRIVATE cells/modular/fv1/upstream)
 target_link_libraries(modular PRIVATE ${CMAKE_DL_LIBS})
 # its Faust modules' sources, to copy from for a version of one's own (scripture/brain/cells/modular.md)
 file(GLOB RACK_FAUST CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/cells/modular/faust/*.dsp ${CMAKE_SOURCE_DIR}/cells/modular/faust/*.lib)

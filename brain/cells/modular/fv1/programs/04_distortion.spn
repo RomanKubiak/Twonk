@@ -1,0 +1,55 @@
+; DISTORTION, for the FV-1 of the 99 rack: up to 36 dB, then a filter, 80 Hz to 5 kHz
+; POT0 = drive
+; POT1 = cutoff
+; POT2 = resonance
+X     EQU REG0
+S     EQU REG1
+F     EQU REG2
+Q     EQU REG3
+LP    EQU REG4
+BP    EQU REG5
+
+RDAX ADCL, 0.5
+RDAX ADCR, 0.5
+WRAX X, 1.0
+MULX POT0
+MULX POT0
+SOF -2.0, 0.0
+SOF -2.0, 0.0
+SOF -2.0, 0.0
+SOF -2.0, 0.0
+SOF -2.0, 0.0
+SOF -2.0, 0.0
+RDAX X, 1.0
+; 1.5 x - 0.5 x^3
+WRAX S, 1.0
+MULX S
+SOF -0.5, 0.0
+SOF 1.0, 0.75
+MULX S
+RDAX S, 0.75
+WRAX S, 0.0
+
+RDAX POT1, 0.375
+SOF 1.0, -0.375
+EXP 1.0, 0.0
+WRAX F, 0.0
+RDAX POT2, -0.95
+SOF 1.0, 0.998
+WRAX Q, 0.0
+; state variable: low += f band, band += f (in - low - q band)
+RDAX BP, 1.0
+MULX F
+RDAX LP, 1.0
+WRAX LP, 0.0
+RDAX BP, 1.0
+MULX Q
+RDAX LP, 1.0
+RDAX S, -0.4
+MULX F
+SOF -1.0, 0.0
+RDAX BP, 1.0
+WRAX BP, 0.0
+RDAX LP, 1.6
+WRAX DACL, 1.0
+WRAX DACR, 0.0
