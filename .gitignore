@@ -37,6 +37,7 @@ brain/samples/mini-pops-7.zip
 /food/roms/Elektron_SPS1*
 /food/roms/md-*.patch.zip
 /food/roms/elektron_*.bin
+/food/roms/MD_presets*
 # Korg's factory sounds of the M1 (rom/README.md of its cell)
 /food/M1preld.syx
 

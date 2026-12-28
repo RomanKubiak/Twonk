@@ -65,6 +65,11 @@ is noise, two hits already differ, and no model can come closer than that:
 | MA maracas | 2.51 | 3.80 | 1.8 to 4.7 (ours) |
 | CP clap | 3.04 | 3.20 | 2.2 to 2.4 (the machine) |
 
+**On the factory kits** (`mdkit.py` reads kits out of a sysex dump; needs `food/roms/MD_presets_1_50.syx_.zip`, never in
+git; 16 of its 64 kits are filled): the 46 different TRX settings in them, which nothing was tuned on, came out at 1.37 dB
+on average, median 1.19. They showed one fault, since corrected (the tops DTYP lets sag on the toms do not stop at zero
+but run through to the other side), after which it is 1.30.
+
 Worst single settings: DAMP on the cowbell (up to 4.9), claves at PTCH 127 (3.4), noise on B2 (3.8), X10 of the maracas
 (6.4). What was found:
 

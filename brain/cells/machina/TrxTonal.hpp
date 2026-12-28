@@ -124,9 +124,9 @@ public:
             clipping_ = false;
             return x;
         }
-        held_ = clipping_ ? std::max(held_ - sag_, 0.0f) : ceiling_;
+        held_ = clipping_ ? held_ - sag_ : ceiling_; // it sags through zero and out on the other side
         clipping_ = true;
-        return std::copysign(held_, x);
+        return x < 0.0f ? -held_ : held_;
     }
 
     bool sounding() const { return n_ >= 0; }
