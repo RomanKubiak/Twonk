@@ -12,6 +12,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <numeric>
 #include <set>
 #include <sstream>
 #include <string>
@@ -125,6 +126,14 @@ struct Rig {
         }
     }
     void probe(const std::string& from, int out = 1) { set("io1.dc" + std::to_string(out), 1), cable(from, "io1.o" + std::to_string(out) + "l"); }
+    double lamp(const std::string& id)   ///< The module's first.
+    {
+        std::vector<float> m(d.meterCount);
+        cell->readMeters(m.data(), static_cast<int>(m.size()));
+        for (int i = 0; i < rack::modules; ++i)
+            if (id == rack::list[i].id) return static_cast<double>(m[static_cast<std::size_t>(rack::layout().of[static_cast<std::size_t>(i)].lamps)]);
+        return -1;
+    }
     double volt(const std::string& from) { probe(from), run(0.03); return out[0].back() * 10.0; }
 };
 
@@ -203,6 +212,7 @@ void frameOfIt()
 }
 
 /// @brief The panel's list of modules is the cell's, in its order: a cable's number says only which module, counted.
+
 void sameList()
 {
     std::ifstream f("../cells/modular/panel.lua");
@@ -1294,19 +1304,23 @@ void scopeIs()
 void babyIs()
 {
     std::puts("BABY 10:");
-    Rig r({"ba1"});
-    for (int i = 0; i < 4; ++i) r.set("ba1.step" + std::to_string(i + 1), i == 0 ? 0.0 : i == 1 ? 0.25 : i == 2 ? 0.5 : 1.0);
-    r.cable("ba1.cv", "io1.o1l");
-    r.cable("ba1.gate", "io1.o2l");
-    r.cable("ba1.trig", "io1.o3l");
-    r.cable("ba1.eoc", "io1.o4l");
-    r.run(0.02);
-    for (int i = 0; i < 4; ++i) {
-        r.set("ba1.clock", 0.5);
-        r.cable("io1.a", "ba1.reset");
-    }
-    r.set("ba1.clock", 0.5);
-    r.run(0.03);
+    Rig r({"io1", "ba1"});
+    const std::array<double, 4> knobs{0.0, 0.25, 0.75, 1.0};
+    for (std::size_t i = 0; i < 4; ++i) r.set("ba1.step" + std::to_string(i + 1), knobs[i]);
+    r.feed = [](int c, long n) { return c == 0 ? (n % 2400 < 480 ? 0.5 : 0.0) : n >= 32400 && n < 32600 ? 0.5 : 0.0; };   // A: 20 clocks a second; B: a reset
+    r.cable("io1.a", "ba1.clock"), r.cable("io1.b", "ba1.reset");
+    for (const auto& [from, to] : {std::pair{"ba1.cv", 1}, {"ba1.gate", 2}, {"ba1.trig", 3}, {"ba1.eoc", 4}}) r.probe(from, to);
+    r.fed = 0, r.run(1.0);
+    const auto cv = [&](int step) { return 10.0 * r.out[0][static_cast<std::size_t>(2400 * step + 1200)]; };
+    near("the first clock plays the first step, V", cv(0), -5, 0.02);
+    near("... then the second", cv(1), -2.5, 0.02), near("... the third", cv(2), 2.5, 0.02), near("... the fourth", cv(3), 5, 0.02), near("... and the first again after ten", cv(10), -5, 0.02);
+    near("a reset between two clocks: the first at once", 10.0 * r.out[0][33000], -5, 0.02), near("... the second at the next clock", cv(14), -2.5, 0.02);
+    const auto rises = [&](std::size_t strip) { int n = 0; for (std::size_t i = 1; i < r.out[strip].size(); ++i) n += r.out[strip][i] > 0.25 && r.out[strip][i - 1] <= 0.25; return n; };
+    std::printf("  gates %d, triggers %d, ends %d\n", rises(2), rises(4), rises(6));
+    CHECK(rises(2) >= 19 && rises(4) >= 19 && rises(6) == 1);
+    r.cable("", "ba1.clock"), r.run(1.0);
+    CHECK(rises(2) >= 2);   // its own clock, 2.2 Hz
+    CHECK(r.lamp("ba1") >= 1 && r.lamp("ba1") <= 10);
 }
 
 void decayIs()
@@ -1507,7 +1521,7 @@ void everyPatch()
 void storm()
 {
     // every input driven by whatever is there, at random, feedback included: it stays finite and in the rails
-    Rig r({"io1", "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "cm1", "bx1", "bx2", "vf1", "vo1", "lf1", "va1", "ad1", "mx1", "vo2", "vo3", "vf2", "ad2", "ad3", "lf2", "va2", "va3", "mx2", "fl1", "fl2", "sc1", "sc2", "dc1", "dc2", "bd1", "bd2", "fv1", "fv2"});
+    Rig r({"io1", "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "cm1", "bx1", "bx2", "vf1", "vo1", "lf1", "va1", "ad1", "mx1", "vo2", "vo3", "vf2", "ad2", "ad3", "lf2", "va2", "va3", "mx2", "fl1", "fl2", "sc1", "sc2", "dc1", "dc2", "bd1", "bd2", "fv1", "fv2", "ba1"});
     r.feed = [](int c, long n) { return std::sin(0.1 * (c + 1) * static_cast<double>(n)); };
     std::uint32_t seed = 1;
     const auto rnd = [&seed] { return static_cast<double>((seed = seed * 1664525u + 1013904223u) >> 8) / 16777216.0; };
@@ -1626,40 +1640,44 @@ void process()
 
 }  // namespace
 
-int main()
+/// @brief All of it, or a part: "2 4" is the second of four, to run them side by side.
+int main(int argc, char** argv)
 {
-    maths();
-    frameOfIt();
-    sameList();
-    levels();
-    midiIn();
-    midiOut();
-    filter();
-    oscillator();
-    detector();
-    boxcar();
-    vcoIs();
-    vcfIs();
-    adsrIs();
-    lfoIs();
-    vcaAndMixer();
-    filtersAre();
-    bbdIs();
-    fv1Is();
-    scopeIs();
-    babyIs();
-    decayIs();
-    ownFile();
-    everyPatch();
-    storm();
-    cost();
-    costOf("MONO SYNTH");
-    costOf("SCREAMING 35");
-    costOf("JAR OF ORE");
-    costOf("PLUCKED STRING");
-    costOf("BBD FLANGER");
-    costOf("SHIMMER");
-    process();
+    const std::vector<void (*)()> all{
+        [] { maths(); },
+        [] { frameOfIt(); },
+        [] { sameList(); },
+        [] { levels(); },
+        [] { midiIn(); },
+        [] { midiOut(); },
+        [] { filter(); },
+        [] { oscillator(); },
+        [] { detector(); },
+        [] { boxcar(); },
+        [] { vcoIs(); },
+        [] { vcfIs(); },
+        [] { adsrIs(); },
+        [] { lfoIs(); },
+        [] { vcaAndMixer(); },
+        [] { filtersAre(); },
+        [] { bbdIs(); },
+        [] { fv1Is(); },
+        [] { scopeIs(); },
+        [] { babyIs(); },
+        [] { decayIs(); },
+        [] { ownFile(); },
+        [] { everyPatch(); },
+        [] { storm(); },
+        [] { cost(); },
+        [] { costOf("MONO SYNTH"); },
+        [] { costOf("SCREAMING 35"); },
+        [] { costOf("JAR OF ORE"); },
+        [] { costOf("PLUCKED STRING"); },
+        [] { costOf("BBD FLANGER"); },
+        [] { costOf("SHIMMER"); },
+        [] { process(); }};
+    const std::size_t parts = argc > 2 ? static_cast<std::size_t>(std::max(1, std::atoi(argv[2]))) : 1, mine = argc > 2 ? static_cast<std::size_t>(std::atoi(argv[1])) - 1 : 0;
+    for (std::size_t i = mine; i < all.size(); i += parts) all[i]();
     if (failures) std::printf("%d FAILED\n", failures);
     else std::puts("modular: all passed");
     return failures ? 1 : 0;

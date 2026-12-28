@@ -34,6 +34,13 @@ public:
             }
             }
         }
+        owner.fill(-1);
+        for (int m = 0; m < modules; ++m) {
+            const Panel& p = panelOf(list[m].kind);
+            const Layout::Of& of = layout().of[static_cast<std::size_t>(m)];
+            std::fill_n(owner.begin() + of.knobs, p.knobs.size(), m);
+            std::fill_n(owner.begin() + of.at, 1 + p.settings.size() + p.ins.size(), m);
+        }
         bx1 = static_cast<int>(std::find_if(std::begin(list), std::end(list), [](const Place& p) { return p.kind == bxr; }) - std::begin(list));
         sc1 = static_cast<int>(std::find_if(std::begin(list), std::end(list), [](const Place& p) { return p.kind == scope; }) - std::begin(list));
         dc1 = static_cast<int>(std::find_if(std::begin(list), std::end(list), [](const Place& p) { return p.kind == decay; }) - std::begin(list));
@@ -99,6 +106,8 @@ public:
             const Decay& x = static_cast<const Decay&>(*made[static_cast<std::size_t>(dc1) + n]);
             to[static_cast<std::size_t>(l.counts) + 2 * n] = static_cast<float>(x.clicks % 65536), to[static_cast<std::size_t>(l.counts) + 2 * n + 1] = static_cast<float>(x.each);
         }
+        for (std::size_t m = 0; m < made.size(); ++m)
+            for (std::size_t i = 0; i < panelOf(list[m].kind).lamps.size(); ++i) to[static_cast<std::size_t>(l.of[m].lamps) + i] = static_cast<float>(made[m]->lamp[i]);
         AudioIo& a = static_cast<AudioIo&>(*made[static_cast<std::size_t>(io1)]);
         for (std::size_t o = 0; o < 4; ++o) to[static_cast<std::size_t>(l.outLevels) + o] = static_cast<float>(a.peak[o]), a.peak[o] = 0.0;
     }
@@ -106,7 +115,9 @@ public:
     void paramText(int index, float value, char* to, std::size_t size) const override
     {
         const Layout& l = layout();
-        for (int m = 0; m < modules; ++m) {
+        const int whose = index >= 0 && index < l.count ? owner[static_cast<std::size_t>(index)] : -1;
+        if (whose >= 0) {
+            const int m = whose;
             const Panel& p = panelOf(list[m].kind);
             const Layout::Of& of = l.of[static_cast<std::size_t>(m)];
             if (index >= of.jacks && index < of.jacks + static_cast<int>(p.ins.size())) {
@@ -114,7 +125,10 @@ public:
                 return;
             }
             const bool knob = index >= of.knobs && index < of.knobs + static_cast<int>(p.knobs.size());
-            if (!knob && (index < of.settings || index >= of.settings + static_cast<int>(p.settings.size()))) continue;
+            if (!knob && (index < of.settings || index >= of.settings + static_cast<int>(p.settings.size()))) {   // its place
+                std::snprintf(to, size, "%.0f", static_cast<double>(value));
+                return;
+            }
             const int at = index - (knob ? of.knobs : of.settings);
             const Value& what = (knob ? p.knobs : p.settings)[static_cast<std::size_t>(at)];
             if (list[m].kind == audioIo && knob && value <= -23.95f) std::snprintf(to, size, "OFF");
@@ -151,7 +165,7 @@ private:
         for (int p = 0; p < faustCount; ++p)
             for (FaustModule* f : blocks) f->want(p, v[static_cast<std::size_t>(l.faust + p)] > 0.5f);
         runs = 0;
-        for (const Kind first : {audioIo, midiCv, decay, lfo, adsr, vco, mixer, vcf, filters, vca, bbd, spinFv1, collide4, bxr, mult, cvMidi, scope})   // each has its inputs from this sample, where the order allows
+        for (const Kind first : {audioIo, midiCv, decay, lfo, baby, adsr, vco, mixer, vcf, filters, vca, bbd, spinFv1, collide4, bxr, mult, cvMidi, scope})   // each has its inputs from this sample, where the order allows
             for (int m = 0; m < modules; ++m) {
                 const std::size_t i = static_cast<std::size_t>(m);
                 if (list[m].kind != first) continue;
@@ -185,6 +199,7 @@ private:
 
     double rate = 48000.0;
     std::array<float, cell::maxParams> v{};
+    std::array<int, cell::maxParams> owner{};   ///< Each value's module, -1 for the rack's own.
     spin::Shelf chips;                ///< The FV-1's programs (before the modules: they use it).
     std::array<std::unique_ptr<Module>, modules> made;
     std::vector<FaustModule*> blocks;

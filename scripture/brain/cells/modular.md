@@ -214,7 +214,8 @@ After a change to a `.dsp` in the repository run `brain/cells/modular/faust/gene
 ## BABY 10
 
 A compact ten-step sequencer, CLOCK and RESET in, and CV, GATE, TRIG and EOC out. CLOCK advances the sequence:
-without a cable it uses the internal CLOCK knob; with a cable a rise past 2 V advances it. It runs 10 steps forward.
+without a cable it runs by itself at the CLOCK knob's speed (0.25 to 20 Hz); with a cable a rise past 2 V advances it. It runs 10 steps forward,
+the one playing lit. The first clock plays step 1, and so does a RESET at once; EOC is a trigger as step 10 begins.
 The ten step voltages are bipolar over ±5 V, and the gate is 5 ms high.
 
 ## FV-1

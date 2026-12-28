@@ -8,8 +8,8 @@ local pi, exp = math.pi, math.exp
 local colourOf = { audio = pink, cv = cyan, gate = yellow, trigger = orange, clock = green }
 
 -- the modules, in the order of the cell's list (Rack.hpp): an output's number is its module's place here and its own
-local list = { "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "io1", "cm1", "bx1", "bx2", "ba1",
-  "vf1", "vo1", "lf1", "va1", "ad1", "mx1", "vo2", "vo3", "vf2", "ad2", "ad3", "lf2", "va2", "va3", "mx2", "fl1", "fl2", "sc1", "sc2", "dc1", "dc2", "bd1", "bd2", "fv1", "fv2" }
+local list = { "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "io1", "cm1", "bx1", "bx2",
+  "vf1", "vo1", "lf1", "va1", "ad1", "mx1", "vo2", "vo3", "vf2", "ad2", "ad3", "lf2", "va2", "va3", "mx2", "fl1", "fl2", "sc1", "sc2", "dc1", "dc2", "bd1", "bd2", "fv1", "fv2", "ba1" }
 local EACH = 16
 local function px2(x) return (x - 193) * 1.94 end   -- COLLIDE 4 as measured in its manual's drawing
 local function py2(y) return (y - 323) * 1.94 end
@@ -407,15 +407,15 @@ function bodies.ba(id, w)
   turn(k("clock"), w * 0.5, 126, 29, cyan, "CLOCK")
 
   write("STEPS", 8, 212, w - 16, 2, tint(green, 0.9), 0)
-  local stepW = (w - 16) / 5
+  local stepW, playing = (w - 16) / 5, floor(meter.get(k("step")) + 0.5)
   for i = 1, 10 do
     local column, row = (i - 1) % 5, (i - 1) // 5
     local x, y = 8 + column * stepW, 240 + row * 164
-  local si = k("step" .. i)
-    rect(x + 3, y - 8, stepW - 10, 130, { colour = tint(green, 0.12), fill = true })
-    turn(si, x + stepW * 0.5 - 2, y + 48, 24, green, tostring(i))
+    rect(x + 3, y - 8, stepW - 10, 130, { colour = tint(green, i == playing and 0.4 or 0.12), fill = true })
+    if i == playing then rect(x + 3, y - 8, stepW - 10, 130, { colour = green, thick = 2, glow = 8 }) end
+    turn(k("step" .. i), x + stepW * 0.5 - 2, y + 48, 24, green, tostring(i))
   end
-  write("CLOCK IN: no cable is internal", 8, 548, w - 16, 2, tint(white, 0.55), 0)
+  write("OWN CLOCK WITHOUT A CABLE", 8, 556, w - 16, 2, tint(white, 0.55), 0)
 end
 function bodies.cm(id, w)
   local function k(name) return id .. "." .. name end
