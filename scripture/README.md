@@ -21,6 +21,7 @@ reference to [api/](api/) (not kept in git).
 - [brain/mixer.md](brain/mixer.md)
 - [brain/mixer/usbaudio.md](brain/mixer/usbaudio.md)
 - [brain/os.md](brain/os.md)
+- [brain/share.md](brain/share.md)
 - [brain/samples/osdk.md](brain/samples/osdk.md)
 - [brain/samples/vintage.md](brain/samples/vintage.md) — drum packs of 232 vintage machines from a sample collection
 - [brain/samples/flstudio.md](brain/samples/flstudio.md) — drum packs from an FL Studio installation, and the pickers that file them

@@ -11,6 +11,7 @@
 #   ./build.sh deploy-blemidi HOST    install the BLE MIDI peripheral bridge on the Pi
 #   ./build.sh install-mixer-console HOST   the mixer's serial console to the journal (crash reports)
 #   ./build.sh install-media HOST  mount the media drive again whenever it comes back (USB)
+#   ./build.sh install-share HOST  the files on the network: \\HOST\twonk (scripture/brain/share.md)
 #   ./build.sh strip-on HOST       the 8.8" DSI strip: its driver from the next boot (connect the panel
 #                                  first: without it the brain boots with no picture on any screen)
 #   ./build.sh strip-off HOST      ... and off again
@@ -150,6 +151,13 @@ REMOTE
             && sudo install -m 644 /tmp/91-twonk-media.rules /etc/udev/rules.d/ && sudo systemctl daemon-reload && sudo udevadm control --reload \
             && sudo systemctl start twonk-media && findmnt /media/ssd'
         ;;
+    install-share)
+        host=${2:?usage: $0 install-share user@host}
+        ssh "$host" 'mkdir -p /tmp/twonk-share'
+        scp os/etc/samba/smb.conf os/etc/systemd/system/smbd.service.d/twonk.conf os/srv/twonk/README.txt os/usr/local/sbin/twonk-share "$host":/tmp/twonk-share/
+        ssh "$host" 'cd /tmp/twonk-share && sudo install -D -m 644 smb.conf /etc/samba/smb.conf && sudo install -D -m 644 twonk.conf /etc/systemd/system/smbd.service.d/twonk.conf \
+            && sudo install -D -m 644 README.txt /srv/twonk/README.txt && sudo install -m 755 twonk-share /usr/local/sbin/ && sudo twonk-share'
+        ;;
     deploy-blemidi)
         host=${2:?usage: $0 deploy-blemidi user@host}
         ssh "$host" 'mkdir -p /tmp/twonk-blemidi'
@@ -157,5 +165,5 @@ REMOTE
             tools/ble-midi/install.sh "$host":/tmp/twonk-blemidi/
         ssh "$host" 'chmod +x /tmp/twonk-blemidi/install.sh && /tmp/twonk-blemidi/install.sh'
         ;;
-    *) sed -n '2,18p' "$0"; exit 1 ;;
+    *) sed -n '2,19p' "$0"; exit 1 ;;
 esac

@@ -94,6 +94,14 @@ put usr/local/sbin/twonk-media /usr/local/sbin/twonk-media
 run chmod 755 /usr/local/sbin/twonk-media
 run udevadm control --reload
 
+echo "== the files on the network (SMB): \\\\$(hostname)\\twonk"
+put etc/samba/smb.conf /etc/samba/smb.conf
+put etc/systemd/system/smbd.service.d/twonk.conf /etc/systemd/system/smbd.service.d/twonk.conf
+put srv/twonk/README.txt /srv/twonk/README.txt
+put usr/local/sbin/twonk-share /usr/local/sbin/twonk-share
+run chmod 755 /usr/local/sbin/twonk-share
+run /usr/local/sbin/twonk-share "$USER_NAME"
+
 echo "== services"
 put etc/systemd/system/twonk.service /etc/systemd/system/twonk.service
 put etc/systemd/system/twonk.service.d/wait-hdmi.conf /etc/systemd/system/twonk.service.d/wait-hdmi.conf
@@ -120,6 +128,7 @@ cat <<EOF
 == by hand
 - userdata/home/atom/.local/share/twonk (next to this script)
   -> $HOME_DIR/.local/share/twonk (sessions, settings)
+- the share's password: sudo smbpasswd -a twonk
 - SSH host keys, to keep the same host identity: secrets/etc/ssh/ssh_host_* -> /etc/ssh/
 - the app: brain/build.sh deploy $USER_NAME@<this host>, then brain/build.sh install-service
 - the XIAO MIDI Synthesizer's bridge (ALSA port "XIAO Synth"): limbs/xiaosynth/build.sh bridge-on $USER_NAME@<this host>
