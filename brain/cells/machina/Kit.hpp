@@ -129,6 +129,12 @@ inline float gainAt(const Curve &c, float hz) {
 class CurveFilter {
 public:
     void set(const Curve &curve) {
+        past_.fill(0.0f);
+        at_ = 0;
+        if (made_ && curve == curve_) // working it out is long: only when it has changed
+            return;
+        made_ = true;
+        curve_ = curve;
         std::array<float, kSize / 2 + 1> level;
         for (int k = 0; k <= kSize / 2; ++k)
             level[size_t(k)] = std::log(std::max(gainAt(curve, std::max(float(k), 0.4f) * kRate / float(kSize)), 1e-6f));
@@ -157,8 +163,6 @@ public:
             const float fade = n < kTaps * 3 / 4 ? 1.0f : 0.5f + 0.5f * std::cos(3.14159265f * float(n - kTaps * 3 / 4) / float(kTaps / 4));
             tap_[size_t(n)] = sum / float(kSize) * fade;
         }
-        past_.fill(0.0f);
-        at_ = 0;
     }
     float operator()(float x) {
         at_ = (at_ + kTaps - 1) % kTaps;
@@ -180,6 +184,8 @@ private:
         }();
         return table[size_t(turn & (kSize - 1))];
     }
+    bool made_ = false;
+    Curve curve_{};
     std::array<float, kTaps> tap_{};
     std::array<float, 2 * kTaps> past_{};
     int at_ = 0;
@@ -203,6 +209,8 @@ public:
         }
         turn_[kSize] = turn_[0];
     }
+    /// Again from another place, the wave as it is.
+    void restart(float phase) { phase_ = phase; }
     float operator()(float bend = 0.0f) {
         const float at = phase_ * float(kSize);
         const int i = int(at);

@@ -608,6 +608,12 @@ foreach(id hr16b r100)
     endif()
 endforeach()
 
+# MACHINA: our own drum models, tuned against the Machinedrum (tools/mdref); the resampler is lemus's (AGPL-3.0)
+twonk_cell(machina SOURCES cells/machina/main.cpp LUA cells/machina/panel.lua LUA_LIB cells/runtime/neon.lua)
+set_target_properties(machina PROPERTIES CXX_STANDARD 20)
+target_include_directories(machina PRIVATE cells/r100/upstream)
+set_source_files_properties(cells/machina/main.cpp PROPERTIES COMPILE_OPTIONS "-O3")
+
 # RY30: lemus's Yamaha RY30 (AGPL-3.0), its tone generator alone; what the unit's firmware tells it for each voice is
 # written down here, by a program that runs the firmware on the machine that builds (cells/ry30/capture)
 set(RY ${CMAKE_SOURCE_DIR}/cells/ry30)

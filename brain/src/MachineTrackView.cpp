@@ -52,6 +52,16 @@ TrackPalette ry30Palette()
     p.offAlt = IM_COL32(155, 151, 171, 255);
     return p;
 }
+/// @brief MACHINA's: the neon cyan of its panel, on the night's blue greys.
+TrackPalette machinaPalette()
+{
+    TrackPalette p;
+    p.on = p.header = p.accent = IM_COL32(16, 142, 176, 255);
+    p.backdrop = IM_COL32(210, 214, 226, 255);
+    p.off = IM_COL32(178, 184, 202, 255);
+    p.offAlt = IM_COL32(148, 155, 178, 255);
+    return p;
+}
 
 }  // namespace
 
@@ -66,7 +76,7 @@ SequencerView::TrackNames MachineTrackView::trackNames(int index) const
 
 const TrackPalette& MachineTrackView::trackPalette(int index) const
 {
-    static const TrackPalette palettes[drm::machines] = {tr707Palette(), hr16bPalette(), r100Palette(), ry30Palette()};
+    static const TrackPalette palettes[drm::machines] = {tr707Palette(), hr16bPalette(), r100Palette(), ry30Palette(), machinaPalette()};
     return palettes[std::clamp(drm::machineOfTrack(Sequencer::slotOf(index)), 0, drm::machines - 1)];
 }
 

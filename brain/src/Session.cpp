@@ -71,11 +71,13 @@ constexpr int oldPool = 48;
 constexpr int poolGrowth = Sequencer::poolSize - oldPool;
 /// @brief The tracks of a file from before there could be more than one of a synth (Synths.hpp): theirs are
 ///        the very last, so no track moved for them, but the effect slots past the tracks counted that much less.
-constexpr int preSynthsTrackCount = ChannelMixer::trackCount - ChannelMixer::rackTracks - ChannelMixer::machineTracks - ChannelMixer::moreSynthTracks;
+constexpr int preSynthsTrackCount = ChannelMixer::firstMachineTrack() - ChannelMixer::moreSynthTracks;
 /// @brief ... and of one from before the drum machines' outputs, after all of those: the same.
-constexpr int preMachinesTrackCount = ChannelMixer::trackCount - ChannelMixer::rackTracks - ChannelMixer::machineTracks;
-/// @brief ... and of one from before the 99€ page's outputs, the very last: the same.
-constexpr int preRackTrackCount = ChannelMixer::trackCount - ChannelMixer::rackTracks;
+constexpr int preMachinesTrackCount = ChannelMixer::firstMachineTrack();
+/// @brief ... and of one from before the 99€ page's outputs, after those: the same.
+constexpr int preRackTrackCount = ChannelMixer::rackTrack(0);
+/// @brief ... and of one from before MACHINA's, the very last: the same, and the rack's own slot came one earlier.
+constexpr int preMachinaTrackCount = ChannelMixer::trackCount - ChannelMixer::lateMachineTracks;
 /// @brief A file without a "mixer" record is from before the twonk mixer's tracks, the last
 ///        ones. The numbers that count past the tracks (the effect slots) were lower by them.
 ///        One that counts as many less as the PIF and the Laika is from before those, which went
@@ -119,8 +121,10 @@ int grownSlot(int slot, bool pooled, int oldMixerTracks, bool pifMissing, bool s
     const int oldSlotCount = oldStripBase + (buses + 1 + oldMixerTracks) * 2;
     if (slot < 0)
         return slot;
-    if (slot >= oldSlotCount)   // a drone's
-        return slot - oldSlotCount + ChannelMixer::slotCount;
+    if (slot >= oldSlotCount) {   // a drone's, a POLY synth's, a drum machine's, the 99€ rack's: that one is after the machines (CellRack::rack99), now one more
+        const int moved = slot - oldSlotCount + ChannelMixer::slotCount;
+        return moved >= ChannelMixer::slotCount + 1 + synths::each + drm::machina ? moved + 1 : moved;
+    }
     if (slot >= oldStripBase) {   // a strip: the buses', the master's, then each track's
         int owner = (slot - oldStripBase) / 2;
         const int stage = (slot - oldStripBase) % 2;
@@ -633,7 +637,7 @@ void Session::apply(const std::string& body)
     else if (mixerTracks == preGroupTrackCount || mixerTracks == preSlicerTrackCount)   // from before the groups or the SLICER
         growMixer(false, mixerTracks, false, true);
     else if (mixerTracks == preGameTrackCount || mixerTracks == prePolyTrackCount || mixerTracks == preSynthsTrackCount ||
-             mixerTracks == preMachinesTrackCount || mixerTracks == preRackTrackCount)   // from before the GAME, the POLY page, the further synths, the drum machines or the 99€ page
+             mixerTracks == preMachinesTrackCount || mixerTracks == preRackTrackCount || mixerTracks == preMachinaTrackCount)   // from before the GAME, the POLY page, the further synths, the drum machines, the 99€ page or MACHINA
         growMixer(false, mixerTracks, false, false);
     if (drumTabs)
         drumTabs->prune(sequencer);

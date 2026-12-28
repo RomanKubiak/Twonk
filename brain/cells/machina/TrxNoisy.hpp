@@ -91,6 +91,14 @@ private:
 class Metal {
 public:
     void build(const Curve &curve, const std::array<float, 6> &mix = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f}) {
+        if (made_ && curve == curve_ && mix == mix_) { // the waves take long to add up: only when they have changed
+            for (Wave &w : wave_)
+                w.restart(phase_());
+            return;
+        }
+        made_ = true;
+        curve_ = curve;
+        mix_ = mix;
         static constexpr float kHz[] = {386.87f, 432.3f, 512.8f, 551.25f, 760.4f, 848.0f};
         for (int i = 0; i < 6; ++i)
             wave_[i].build(kHz[i], phase_(), [&](int k) {
@@ -108,6 +116,9 @@ public:
     }
 
 private:
+    bool made_ = false;
+    Curve curve_{};
+    std::array<float, 6> mix_{};
     Wave wave_[6];
     Dice dice_{19};
     float phase_() { return 0.5f + 0.4999f * dice_(); }
