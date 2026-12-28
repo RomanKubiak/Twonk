@@ -103,7 +103,7 @@ struct FakeHost final : CellUi::Host {
 /// @brief STARDUST's parameters and meters as stardust_lpd says them (the ids its panel names).
 cell::Descriptor stardustLike()
 {
-    cell::Descriptor d{};
+    const auto dRoom = std::make_unique<cell::Descriptor>(); cell::Descriptor& d = *dRoom;
     std::snprintf(d.name, sizeof d.name, "stardust_lpd");
     d.instances = 1;
     const char* groups[][7] = {{"BASS ENHANCER", "bass.phase", "bass.freq", "bass.q", "bass.gain", nullptr},
@@ -126,7 +126,7 @@ cell::Descriptor stardustLike()
 /// @brief ALIENATOR's parameters and meters as the alienator cell says them (its panel.lua names them).
 cell::Descriptor alienatorLike()
 {
-    cell::Descriptor d{};
+    const auto dRoom = std::make_unique<cell::Descriptor>(); cell::Descriptor& d = *dRoom;
     std::snprintf(d.name, sizeof d.name, "alienator");
     d.instances = 1;
     // 0 drive, 1 rate, 2 mode, 3 bits, 4 cutoff, 5 reso, 6 filter, 7 output, 8 mix, 9 rhythm, 10 period,
@@ -154,7 +154,7 @@ cell::Descriptor alienatorLike()
 /// @brief T-RESONATOR's parameters and meters as its cell says them (its panel.lua names them).
 cell::Descriptor tresonatorLike()
 {
-    cell::Descriptor d{};
+    const auto dRoom = std::make_unique<cell::Descriptor>(); cell::Descriptor& d = *dRoom;
     std::snprintf(d.name, sizeof d.name, "tresonator");
     d.instances = 1;
     for (const char* id : {"gain", "intensity", "lfo.rate", "env.1", "env.2", "cutoff.1", "cutoff.2", "feedback.1", "feedback.2", "mix.21", "mix.12", "fm.21", "fm.12"})
@@ -270,7 +270,7 @@ int main(int, char** argv)
 
     // neither section: the panel the core makes, a box per group by widget type, and the meters
     {
-        cell::Descriptor d{};
+        const auto dRoom = std::make_unique<cell::Descriptor>(); cell::Descriptor& d = *dRoom;
         std::snprintf(d.name, sizeof d.name, "plain");
         cell::addParam(d, "drive", "DRIVE", "TONE", 0, 10, 2);
         cell::addParam(d, "mix", "MIX", "TONE", 0, 1, 1, cell::slider);
@@ -293,7 +293,7 @@ int main(int, char** argv)
 
     // Lua alone: it draws the whole panel, reaches the values and the slot, and a failing hook stops
     {
-        cell::Descriptor d{};
+        const auto dRoom = std::make_unique<cell::Descriptor>(); cell::Descriptor& d = *dRoom;
         std::snprintf(d.name, sizeof d.name, "luaonly");
         cell::addParam(d, "gain", "GAIN", "", 0, 1, 0.5f);
         cellui::Sections s;
@@ -339,7 +339,7 @@ int main(int, char** argv)
     }
     // draw.keep: what a function draws is drawn again without calling it, while the key and the size are the same
     {
-        cell::Descriptor d{};
+        const auto dRoom = std::make_unique<cell::Descriptor>(); cell::Descriptor& d = *dRoom;
         cell::addParam(d, "gain", "GAIN", "", 0, 1, 0.5f);
         cellui::Sections s;
         s.lua = R"(
@@ -372,7 +372,7 @@ int main(int, char** argv)
         CHECK(ui.error().find("too much drawn") != std::string::npos);
     }
     {
-        cell::Descriptor d{};
+        const auto dRoom = std::make_unique<cell::Descriptor>(); cell::Descriptor& d = *dRoom;
         cell::addParam(d, "gain", "GAIN", "", 0, 1, 0.5f);
         cellui::Sections s;
         s.lua = "function onTick() while true do end end";
@@ -385,7 +385,7 @@ int main(int, char** argv)
 
     // a JSON that names what the cell has not: the made panel, and why
     {
-        cell::Descriptor d{};
+        const auto dRoom = std::make_unique<cell::Descriptor>(); cell::Descriptor& d = *dRoom;
         cell::addParam(d, "gain", "GAIN", "G", 0, 1, 0.5f);
         cellui::Sections s;
         s.json = R"({"format": "ctrlr6", "ui": {"pages": [{"name": "P", "panels": [{"title": "T", "groups": [{"controls": [{"param": "nope"}]}]}]}]}})";
@@ -461,7 +461,7 @@ int main(int, char** argv)
         CHECK(cellui::readSections("./glitch_test", gl, error));
         CHECK(gl.json.empty() && gl.lua.find("function onDraw") != std::string::npos);
         FakeHost host;
-        cell::Descriptor d{};
+        const auto dRoom = std::make_unique<cell::Descriptor>(); cell::Descriptor& d = *dRoom;
         std::snprintf(d.name, sizeof d.name, "glitch");
         d.instances = 1;
         const auto real = [&](const std::string& id, float min, float max, float def) { cell::addParam(d, id.c_str(), id.c_str(), "X", min, max, def); };
@@ -554,7 +554,7 @@ int main(int, char** argv)
         CHECK(cellui::readSections("./tuner_test", tu, error));
         CHECK(tu.json.empty() && tu.lua.find("function onDraw") != std::string::npos);
         FakeHost host;
-        cell::Descriptor d{};
+        const auto dRoom = std::make_unique<cell::Descriptor>(); cell::Descriptor& d = *dRoom;
         std::snprintf(d.name, sizeof d.name, "tuner");
         d.instances = 1;
         cell::addParam(d, "tuning", "TUNING", "TUNER", 0, 12, 1);
@@ -622,7 +622,7 @@ int main(int, char** argv)
         CHECK(cellui::readSections("./openrig_test", orig, error));
         CHECK(orig.json.empty() && orig.lua.find("function onDraw") != std::string::npos);
         FakeHost host;
-        cell::Descriptor d{};
+        const auto dRoom = std::make_unique<cell::Descriptor>(); cell::Descriptor& d = *dRoom;
         std::snprintf(d.name, sizeof d.name, "openrig");
         d.instances = 1;
         const auto real = [&](const char* id, float min, float max, float def) { cell::addParam(d, id, id, "X", min, max, def); };
@@ -674,7 +674,7 @@ int main(int, char** argv)
         CHECK(cellui::readSections("./sher_test", sh, error));
         CHECK(sh.json.empty() && sh.lua.find("local presets = {") < sh.lua.find("function onDraw"));
         FakeHost host;
-        cell::Descriptor d{};
+        const auto dRoom = std::make_unique<cell::Descriptor>(); cell::Descriptor& d = *dRoom;
         std::snprintf(d.name, sizeof d.name, "sher");
         d.instances = 1;
         const auto real = [&](const char* id, float min, float max, float def) { cell::addParam(d, id, id, "X", min, max, def); };
@@ -900,7 +900,7 @@ int main(int, char** argv)
             CHECK(at != std::string::npos);
             if (at == std::string::npos) return;
             s.lua.replace(at, from.size(), to);
-            cell::Descriptor d{};
+            const auto dRoom = std::make_unique<cell::Descriptor>(); cell::Descriptor& d = *dRoom;
             std::snprintf(d.name, sizeof d.name, "valve");
             valve::describe(d);
             FakeHost host;
@@ -1013,7 +1013,7 @@ int main(int, char** argv)
                     swap("then open = \"envelopes\" end", "then end");
                 }
             }
-            cell::Descriptor d{};
+            const auto dRoom = std::make_unique<cell::Descriptor>(); cell::Descriptor& d = *dRoom;
             std::snprintf(d.name, sizeof d.name, "%s", panel.program + 2);
             d.instances = 1;
             panel.describe(d);
@@ -1059,7 +1059,7 @@ int main(int, char** argv)
         cellui::Sections sections;
         std::string error;
         CHECK(cellui::readSections("./valve_test", sections, error));
-        cell::Descriptor d{};
+        const auto dRoom = std::make_unique<cell::Descriptor>(); cell::Descriptor& d = *dRoom;
         std::snprintf(d.name, sizeof d.name, "valve");
         valve::describe(d);
         FakeHost host;
@@ -1107,7 +1107,7 @@ int main(int, char** argv)
         cellui::Sections sections;
         std::string error;
         CHECK(cellui::readSections("./modular_test", sections, error));
-        cell::Descriptor d{};
+        const auto dRoom = std::make_unique<cell::Descriptor>(); cell::Descriptor& d = *dRoom;
         rack::describe(d);
         FakeHost host;
         host.own = "e99.";
@@ -1127,7 +1127,7 @@ int main(int, char** argv)
         const auto io = [&](float x, float y) { return std::array<float, 2>{start + x * z, 62 + y * z}; };
         const auto co = [&](float x, float y) { return io(352 + x, y); };
         const std::array<float, 2> nowhere{60, 500}, mon = co(246.4f, 766.3f), mag = co(587.8f, 766.3f);
-        constexpr float sheet = (1000.0f - 190 - 9 * 84) / 2 + 80;   // twenty-three of the factory's: twelve rows, nine in sight
+        constexpr float sheet = (1000.0f - 190 - 9 * 84) / 2 + 80;   // twenty-seven patches of the factory's: fourteen rows, nine in sight
         tap(424, 28), tap(400, sheet + 30);   // PATCHES, the first: FREQUENCY SHIFTER
         CHECK(value("co1.hilbert") == 1 && value("io1.o1l.from") == 6 && value("io1.o1r.from") == 7 && value("co1.at") == 2);
         drag(io(232, 498), io(232, 590));

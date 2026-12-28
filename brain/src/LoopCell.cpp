@@ -47,7 +47,8 @@ bool LoopCell::ready()
     const unsigned int g = host->generation();
     if (g == boundGeneration)
         return true;
-    cell::Descriptor d;
+    const auto room = std::make_unique<cell::Descriptor>();   // large for a thread's stack
+    cell::Descriptor& d = *room;
     if (!host->descriptor(d))
         return false;
     if (values.empty() || d.paramCount != desc.paramCount) {   // the first time: every value at its default

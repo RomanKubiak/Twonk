@@ -409,7 +409,7 @@ letter it is a cable: input = output. `at` is the place in the row.
 ```
 
 `test_modular` plays each of them, and wants it to be heard and not too loud. The PATCHES list in `test_cellui.cpp` is tapped at
-fixed places: after adding one, look at the comment "twenty-three patches" there if that test fails.
+fixed places: after adding one, look at the comment "twenty-seven patches" there if that test fails.
 
 ## Testing
 
@@ -510,8 +510,8 @@ its knobs, what it costs.
 
 | What | Limit | Taken (2026-12-28) |
 |---|---|---|
-| Values in the rack | 512 | 496 |
-| Outputs and other meters | 256 | 198 |
+| Values in the rack | 1024 | 676 |
+| Outputs and other meters | 512 | 309 |
 | Inputs, outputs of one module | 16 each | |
 | Names of one setting | 8 | |
 | Letters of an id with its module, of a value's text | 23 | |
@@ -541,7 +541,7 @@ by cables, inside the rack.
 | `NEEDS 3 IN, 1 OUT` at a module's foot (route A) | `process` has another number of inputs or outputs |
 | Knobs crackle | the value jumps: smooth it (`smooth` in Faust, `now += (want - now) * 0.002` in C++) |
 | Loud noise or silence after a while | a number that is not finite, or a feedback that grows: clamp it. The outputs of Faust modules are checked for this, those of native ones are not |
-| `cell ...: built for abi 18, the core is 19: rebuild it` in the journal | only some of the cells were deployed after a change of the ABI |
+| `cell ...: built for abi 19, the core is 20: rebuild it` in the journal | only some of the cells were deployed after a change of the ABI |
 | Old projects have wrong cables | something was inserted into `list` or an output list instead of added at the end |
 
 ## Modules to learn from

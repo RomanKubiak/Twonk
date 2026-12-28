@@ -18,7 +18,7 @@
 /// kept in sessions: add at the end.
 namespace rack {
 
-enum Kind : int { collide4, midiCv, mult, audioIo, cvMidi, bxr, vco, vcf, adsr, lfo, vca, mixer, filters, scope, decay, bbd, spinFv1, baby, kinds };
+enum Kind : int { collide4, midiCv, mult, audioIo, cvMidi, bxr, vco, vcf, adsr, lfo, vca, mixer, filters, scope, decay, bbd, spinFv1, baby, envelator, borg, mixolator, woggle, kinds };
 constexpr int faustCount = 13;   ///< The programs there are in Faust (Faust.hpp).
 
 constexpr int outsEach = 16;   ///< The room for outputs a module has in the cables' numbers.
@@ -41,6 +41,9 @@ inline constexpr Place list[] = {
     {decay, "dc1", "DECAY 1"},        {decay, "dc2", "DECAY 2"},        {bbd, "bd1", "BBD 1"},            {bbd, "bd2", "BBD 2"},
     {spinFv1, "fv1", "FV-1 1"},       {spinFv1, "fv2", "FV-1 2"},
     {baby, "ba1", "BABY 10"},
+    // after the Wiard 300 series
+    {envelator, "en1", "ENVELATOR 1"}, {borg, "bo1", "BORG FILTERS 1"}, {mixolator, "mi1", "MIXOLATOR 1"}, {woggle, "wo1", "WOGGLE BUG 1"},
+    {envelator, "en2", "ENVELATOR 2"}, {borg, "bo2", "BORG FILTERS 2"}, {mixolator, "mi2", "MIXOLATOR 2"}, {woggle, "wo2", "WOGGLE BUG 2"},
 };
 constexpr int modules = static_cast<int>(std::size(list));
 constexpr int codes = 1 + modules * outsEach;   ///< Output numbers, 0 for no cable.

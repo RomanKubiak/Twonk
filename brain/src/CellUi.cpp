@@ -455,10 +455,11 @@ struct CellUiLua {
         const lua_Integer count = std::min<lua_Integer>(static_cast<lua_Integer>(lua_rawlen(L, 1)), 2048);
         CellUi::Command& c = add(L, CellUi::Command::Kind::path, 2);
         c.points.reserve(static_cast<std::size_t>(count));
+        const float scale = number(L, 2, "scale", 1.0f), from[2] = {number(L, 2, "x", 0.0f), number(L, 2, "y", 0.0f)};   // where the points' 0, 0 is, and how large they are
         for (lua_Integer i = 1; i + 1 <= count; i += 2)
             for (lua_Integer k = 0; k < 2; ++k) {
                 lua_rawgeti(L, 1, i + k);
-                c.points.push_back(static_cast<float>(lua_tonumber(L, -1)));
+                c.points.push_back(from[k] + scale * static_cast<float>(lua_tonumber(L, -1)));
                 lua_pop(L, 1);
             }
         c.base = number(L, 2, "base", -1.0f);

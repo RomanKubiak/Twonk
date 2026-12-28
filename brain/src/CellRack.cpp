@@ -392,7 +392,8 @@ void CellRack::detach(int slot)
 
 void CellRack::bind(int slot, Cell& c)
 {
-    cell::Descriptor d;
+    const auto room = std::make_unique<cell::Descriptor>();   // large for a thread's stack
+    cell::Descriptor& d = *room;
     if (!c.host->descriptor(d))
         return;
     // what the cell has that is not registered yet (all of it, the first time)

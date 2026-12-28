@@ -196,7 +196,8 @@ struct CellHost::Impl {
     /// @brief Take the cell's descriptor, checked: false if it makes no sense.
     bool takeDescriptor()
     {
-        cell::Descriptor d;
+        const auto room = std::make_unique<cell::Descriptor>();   // large for a thread's stack
+        cell::Descriptor& d = *room;
         std::memcpy(&d, &shm->desc, sizeof d);
         if (d.instances < 1 || d.instances > static_cast<std::uint32_t>(cell::maxInstances) || d.paramCount > static_cast<std::uint32_t>(cell::maxParams) ||
             d.meterCount > static_cast<std::uint32_t>(cell::maxMeters) || d.channelsIn > static_cast<std::uint32_t>(cell::maxChannels) ||

@@ -22,6 +22,10 @@ public:
             case mult: made[m] = std::make_unique<Mult>(); break;
             case bxr: made[m] = std::make_unique<Bxr>(); break;
             case baby: made[m] = std::make_unique<Baby>(); break;
+            case envelator: made[m] = std::make_unique<Envelator>(); break;
+            case borg: made[m] = std::make_unique<Borg>(); break;
+            case mixolator: made[m] = std::make_unique<Mixolator>(); break;
+            case woggle: made[m] = std::make_unique<Woggle>(); break;
             case audioIo: made[m] = std::make_unique<AudioIo>(); break;
             case scope: made[m] = std::make_unique<Scope>(); break;
             case spinFv1: made[m] = std::make_unique<Spin>(chips); break;
@@ -165,7 +169,7 @@ private:
         for (int p = 0; p < faustCount; ++p)
             for (FaustModule* f : blocks) f->want(p, v[static_cast<std::size_t>(l.faust + p)] > 0.5f);
         runs = 0;
-        for (const Kind first : {audioIo, midiCv, decay, lfo, baby, adsr, vco, mixer, vcf, filters, vca, bbd, spinFv1, collide4, bxr, mult, cvMidi, scope})   // each has its inputs from this sample, where the order allows
+        for (const Kind first : {audioIo, midiCv, decay, woggle, lfo, baby, envelator, adsr, vco, mixer, borg, vcf, filters, mixolator, vca, bbd, spinFv1, collide4, bxr, mult, cvMidi, scope})   // each has its inputs from this sample, where the order allows
             for (int m = 0; m < modules; ++m) {
                 const std::size_t i = static_cast<std::size_t>(m);
                 if (list[m].kind != first) continue;

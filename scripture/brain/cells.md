@@ -219,7 +219,7 @@ the MC-202 are not cells: they run in the core and their tabs stay.
   (`set`, `on`, `noteOn`, `sqStepShown`...), so the parameters (`wasp.1.*`, `wasp.2.*`), the panels, the MIDI
   and the sessions are as they were. The synth's class is unchanged; only the cell runs it. The
   core still links it, for the table of its controls (`spec`).
-- **The panel block.** A slot's cell has at most 512 values (96 until ABI 13, 192 until ABI 14); these synths have 100 to 160 with their
+- **The panel block.** A slot's cell has at most 1024 values (96 until ABI 13, 192 until ABI 14, 512 until ABI 20); these synths have 100 to 160 with their
   step sequencers. `cell::Panel` carries 256 controls to the cell and 64 states back (the gate, the
   sequencer's step, the LFO's light, the Pro-One's memory). The core's audio thread writes every
   control before each block, so nothing is queued and a restarted cell has them all with its first
@@ -256,7 +256,7 @@ engine, its parameters (`addSynth` in App) and its panel on the ACID page.
 
 ## Parameters, texts, meters, MIDI
 
-- **How many.** Up to 512 (`cell::maxParams`, ABI 14; 192 in ABI 13, 96 before). The core can modulate the first 64 only
+- **How many.** Up to 1024 (`cell::maxParams`, ABI 20; 512 from ABI 14, 192 in ABI 13, 96 before). The core can modulate the first 64 only
   (`cell::modParams`: a block carries one 64-bit mask), and only those are offered as targets, so what
   makes no sense to modulate goes last.
 - **Parameters.** The core writes a value, marks it in `paramSet`, then stores the generation;
@@ -607,7 +607,7 @@ and calls:
 | `mine.list()`, `mine.version()` | the user's presets of this program, {name, values = {id = v}}, A to Z; a number that changes when they do |
 | `mine.save(name, {id = v})`, `mine.remove(name)` | keep one, over one of that name (false: it could not be); delete one. Kept in `insert-presets.conf` for any cell, insert or synth; the kit's `typing` (neon.lua) is the keys for the name |
 | `draw.rect(x, y, w, h, o)`, `draw.line(x1, y1, x2, y2, o)`, `draw.circle(x, y, r, o)` | shapes; `o` = {colour, fill, thick, round, glow}. `glow` (not a circle's): soft light round it, that many pixels out |
-| `draw.path({x1, y1, x2, y2, ...}, o)` | a line through all the points, one thing of the list; `o` = {colour, thick, glow, base, shade}: with `base`, a height, what lies between it and the line is filled with `shade` |
+| `draw.path({x1, y1, x2, y2, ...}, o)` | a line through all the points, one thing of the list; `o` = {colour, thick, glow, x, y, scale, base, shade}: `x`, `y` and `scale` move and size a list that never changes, which is much quicker than a new one a frame; with `base`, a height, what lies between it and the line is filled with `shade` |
 | `draw.text(text, x, y, o)` | `o` = {w, h, size, colour, align = "left" / "center" / "right"} |
 | `draw.pixels(rows, x, y, size, o)` | a bitmap, each of its pixels `size` wide: rows with a newline between, a space an empty pixel, anything else a lit one; `o` = {colour, glow}. One thing of the list, however big |
 | `draw.widget(id, x, y, w, h, o)` | a parameter's control there, `o` = {widget, label, dark}; it works as on any panel. `dark`: light print and a black knob, for a panel that is dark in either theme |

@@ -67,15 +67,15 @@
 namespace cell {
 
 constexpr std::uint32_t magic = 0x4C4C4543;   ///< "CELL"
-constexpr std::uint32_t abiVersion = 19;      ///< Bumped when this layout changes.
+constexpr std::uint32_t abiVersion = 20;      ///< Bumped when this layout changes.
 
 constexpr std::size_t cacheLine = 64;   ///< Cortex-A72, A76 and A55 alike.
 
 constexpr int maxInstances = 1;   ///< One effect per process; the core starts as many processes as slots use cells.
-constexpr int maxParams = 512;
+constexpr int maxParams = 1024;   ///< (ABI 20: 1024, was 512: the modular rack's knobs, jacks and places.)
 constexpr int modParams = 64;     ///< How many of them, the first, the core can modulate (Block::modMask).
 constexpr int setWords = (maxParams + 63) / 64;   ///< Words of @c paramSet.
-constexpr int maxMeters = 256;   ///< (ABI 19: 256, was 192, before ABI 17 128. The modular rack has one for each output jack.)
+constexpr int maxMeters = 512;   ///< (ABI 20: 512, ABI 19 256, before 192, before ABI 17 128. The modular rack has one for each output jack.)
 constexpr int maxChannels = 4;      ///< In: the slot's pair (0-1), and a sidechain pair (2-3) for a cell that asks for one.
 constexpr int maxChannelsOut = 12;  ///< Out: the slot's pair (0-1), and (ABI 15) a drum machine's single outputs.
 constexpr int maxFrames = 2048;   ///< The longest block a slot carries; longer blocks pass dry.

@@ -42,7 +42,8 @@ void InstrumentCell::poll(unsigned int rate)
     }
     if (host && rate > 0) host->setSampleRate(rate);
     if (host && !live.load(std::memory_order_relaxed) && host->live()) {
-        cell::Descriptor d;
+        const auto room = std::make_unique<cell::Descriptor>();   // large for a thread's stack
+        cell::Descriptor& d = *room;
         if (host->descriptor(d) && static_cast<int>(d.controls) == controlCount) {
             live.store(host.get(), std::memory_order_release);
         } else {

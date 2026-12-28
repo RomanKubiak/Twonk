@@ -12,6 +12,7 @@
 #include "Scope.hpp"
 #include "Spin.hpp"
 #include "Utility.hpp"
+#include "Wiard.hpp"
 
 namespace rack {
 
@@ -19,7 +20,7 @@ inline const Panel& panelOf(Kind kind)
 {
     static const std::array<Panel, kinds> all{collidePanel(), midiCvPanel(), multPanel(), audioIoPanel(), cvMidiPanel(), bxrPanel(),
                                               faustPanel(vco), faustPanel(vcf), faustPanel(adsr), faustPanel(lfo), faustPanel(vca), faustPanel(mixer), faustPanel(filters), scopePanel(), decayPanel(), faustPanel(bbd), spinPanel(),
-                                              babyPanel()};   // in Kind's order
+                                              babyPanel(), envelatorPanel(), borgPanel(), mixolatorPanel(), wogglePanel()};   // in Kind's order
     return all[static_cast<std::size_t>(kind)];
 }
 inline const Layout& layout()
