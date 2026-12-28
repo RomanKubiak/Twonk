@@ -33,6 +33,10 @@ brain/samples/mini-pops-7.zip
 /food/roms/EPROM Pack 90s vintage synths.zip
 /food/roms/Roland JD990 ROM Pack*
 /food/roms/yamaha_ry30_*.bin
+# Machinedrum OS update (Elektron, not redistributable) and the custom firmware recipe over it
+/food/roms/Elektron_SPS1*
+/food/roms/md-*.patch.zip
+/food/roms/elektron_*.bin
 # Korg's factory sounds of the M1 (rom/README.md of its cell)
 /food/M1preld.syx
 
