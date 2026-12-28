@@ -1,6 +1,6 @@
 // The Machinedrum-tuned drum models (cells/machina), without the machine: the figures below were read off its
 // recordings (tools/mdref, where compare.py measures the whole sound against it).
-#include "TrxBass.hpp"
+#include "Trx.hpp"
 
 #include <cstdio>
 #include <vector>
@@ -48,6 +48,78 @@ float pitch(const std::vector<float> &x) {
     return count ? machina::kRate * float(count) / float(last - first) : 0.0f;
 }
 
+/// One hit of a TRX machine through the output path.
+std::vector<float> hit(int machine, const float (&knob)[8], int samples) {
+    const auto one = machina::makeTrx(machine);
+    machina::OutPath path;
+    std::vector<float> out(static_cast<size_t>(samples));
+    one->hit(knob);
+    for (float &x : out)
+        x = path(one->next());
+    return out;
+}
+
+/// All thirteen TRX drums: the levels of the recordings, and every corner of the knobs.
+void every() {
+    struct Expected {
+        int machine;
+        float knob[8];
+        float peak, slack; ///< of the recording, and the part of it ours may be off (the noisy ones differ hit by hit)
+    };
+    const Expected drums[] = {
+        {17, {64, 64, 0, 64, 0, 64, 64, 0}, 0.324f, 0.05f}, // SD
+        {18, {64, 64, 0, 64, 0, 0, 0, 0}, 0.541f, 0.05f}, // XT
+        {19, {64, 64, 0, 64, 64, 0, 64, 64}, 0.089f, 0.50f}, // CP
+        {20, {64, 64, 0, 0, 0, 0, 0, 0}, 0.140f, 0.35f}, // RS: its sine runs on between hits, so the peak moves
+        {21, {64, 64, 0, 0, 64, 0, 0, 0}, 0.161f, 0.35f}, // CB
+        {22, {64, 64, 0, 127, 0, 0, 0, 0}, 0.067f, 0.25f}, // CH
+        {23, {64, 64, 0, 127, 0, 0, 0, 0}, 0.067f, 0.25f}, // OH
+        {24, {64, 64, 64, 64, 64, 64, 0, 0}, 0.078f, 0.35f}, // CY
+        {25, {0, 64, 64, 64, 0, 0, 64, 0}, 0.045f, 0.50f}, // MA
+        {26, {64, 64, 0, 0, 64, 0, 0, 0}, 0.117f, 0.20f}, // CL: the loudness is right, the click's peak is not quite
+        {27, {64, 64, 0, 64, 0, 0, 0, 0}, 0.526f, 0.05f}, // XC
+        {28, {64, 64, 0, 0, 0, 0, 0, 0}, 0.232f, 0.10f}, // B2
+    };
+    for (const Expected &d : drums) {
+        const float ours = peak(hit(d.machine, d.knob, 20000));
+        if (std::fabs(ours - d.peak) > d.slack * d.peak) {
+            std::printf("FAIL machine %d: peak %.3f, recorded %.3f\n", d.machine, double(ours), double(d.peak));
+            ++failures;
+        }
+    }
+    CHECK(!machina::makeTrx(15) && !machina::makeTrx(29));
+
+    for (int machine = 16; machine <= 28; ++machine) {
+        const auto drum = machina::makeTrx(machine);
+        CHECK(!drum->sounding() && drum->next() == 0.0f);
+        for (int corner = 0; corner < 256; ++corner) {
+            float knob[8];
+            for (int k = 0; k < 8; ++k)
+                knob[k] = corner >> k & 1 ? 127.0f : 0.0f;
+            drum->hit(knob);
+            CHECK(drum->sounding());
+            machina::OutPath path;
+            float top = 0.0f;
+            bool finite = true;
+            for (int n = 0; n < 6000; ++n) {
+                const float x = path(drum->next());
+                finite = finite && std::isfinite(x);
+                top = std::max(top, std::fabs(x));
+            }
+            if (!finite || top > 1.6f || top < 0.001f) {
+                std::printf("FAIL machine %d corner %d: peak %f\n", machine, corner, double(top));
+                ++failures;
+            }
+        }
+        const float brief[8] = {};
+        drum->hit(brief);
+        int n = 0;
+        while (drum->sounding() && ++n < 60 * 44100)
+            drum->next();
+        CHECK(!drum->sounding());
+    }
+}
+
 } // namespace
 
 int main() {
@@ -88,6 +160,8 @@ int main() {
         }
         CHECK(finite && top > 0.2f && top < 1.2f && !drum.sounding());
     }
+
+    every();
 
     std::printf(failures ? "machina: %d FAILED\n" : "machina: all passed\n", failures);
     return failures != 0;

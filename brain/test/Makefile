@@ -784,5 +784,5 @@ test_recorder: test_recorder.cpp ../src/NoteRecorder.cpp ../src/StepSeq.cpp ../s
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_recorder.cpp ../src/NoteRecorder.cpp ../src/StepSeq.cpp ../src/SynthPattern.cpp ../src/Parameters.cpp
 
 # the drums tuned by a Machinedrum
-test_machina: test_machina.cpp ../cells/machina/TrxBass.hpp
+test_machina: test_machina.cpp $(wildcard ../cells/machina/*.hpp)
 	$(PROGRAM) -O2 -g -std=c++20 -Wall -Wextra -Werror $(SAN) $(INC) -I../cells/machina -o $@ test_machina.cpp

@@ -47,5 +47,40 @@ from its first because the noise differs. How it is made:
 - NOIS after the first clipper: loudness in the lower half of the knob, length in the upper;
 - CLIP two clippers, before and after the decay, both coming down with the knob.
 
+**The other TRX drums** (2026-12-28; `Trx.hpp` picks one by its machine number, `TrxTonal.hpp`, `TrxNoisy.hpp`, and the
+measured response curves in `Curves.hpp`). Mean difference in the bands, for single knobs and pairs, and for 20 random
+settings of all knobs each. The random settings were looked at while tuning, so they are not a blind test. Where a drum
+is noise, two hits already differ, and no model can come closer than that:
+
+| Drum | Knobs and pairs, dB | Random, dB | Two hits differ by, dB |
+|---|---|---|---|
+| XT, XC toms and congas | 0.15, 0.11 | 0.32, 0.28 | 0 |
+| SD snare | 0.20 | 0.90 | up to 0.8 |
+| B2 second bass | 0.82 | 1.48 | 0.15 |
+| CL claves | 1.09 | 1.30 | 0 |
+| CH, OH hats | 1.29, 1.42 | 1.32, 1.77 | 1.0 (our model against itself) |
+| CB cowbell | 1.67 | 2.62 | up to 0.4 |
+| RS rimshot | 1.71 | 1.98 | 0.1 (ours) |
+| CY cymbal | 1.84 | 2.32 | 0.7 (ours) |
+| MA maracas | 2.51 | 3.80 | 1.8 to 4.7 (ours) |
+| CP clap | 3.04 | 3.20 | 2.2 to 2.4 (the machine) |
+
+Worst single settings: DAMP on the cowbell (up to 4.9), claves at PTCH 127 (3.4), noise on B2 (3.8), X10 of the maracas
+(6.4). What was found:
+
+- **SD**: two sines from phase 0, a drive that falls with the hit, clip; SNAP above 64 adds a band near 1.45 kHz.
+- **CP**: four bursts of noise that add up. Loud ones overflow inside the machine and wrap around, which is the crunch at
+  high RICH or short RATE (`kClapWrap`); ROOM is a separate tuned noise that starts with the first burst.
+- **RS**: one fixed click over a sine that never stops between hits.
+- **CB**: two waves through a resonance that starts from rest and rings itself (1365 Hz, lower with ENH); BUMP turns the
+  two waves against each other.
+- **CH, OH, CY**: six oscillators, 386.87, 432.3, 512.8, 551.25, 760.4 and 848 Hz, square but the lowest, which also has
+  even harmonics. RICH of the cymbal is only their mix, and passes through zero for some of them.
+- **MA**: single grains through a filter; the rattle builds up over about 8000 samples.
+
+`Curves.hpp` holds figures measured in a loop: render, compare 21 bands with the recording, correct, again. Setting up a
+hit of the clap, hats or cymbal takes about 0.1 ms on this PC, longer on the brain: a cell should do that when a knob
+moves, not in the audio thread at each hit.
+
 Cost of the whole emulation on the Pi 4: 165 % of a core idle, 215 % with a pattern, up to 322 %; the mixer DSP alone
 115 %. That is why it is a reference here and not a cell.

@@ -1,49 +1,8 @@
 #pragma once
 
-#include <algorithm>
-#include <cmath>
-#include <cstdint>
-#include <cstddef>
+#include "Kit.hpp"
 
-/// @brief Drum models measured against a Machinedrum's own sound (tools/mdref records it, compare.py measures).
-///        Every number here is read off recordings: shapes and laws of the knobs, no code or samples of the machine.
 namespace machina {
-
-constexpr float kRate = 44100.0f; ///< the rate all the laws below were measured at
-
-/// @brief A curve given by its corners, straight between them.
-struct Corner {
-    int at;
-    float value;
-};
-
-template <size_t N>
-inline float along(const Corner (&k)[N], float n) {
-    size_t i = 1;
-    while (i < N - 1 && float(k[i].at) < n)
-        ++i;
-    const Corner &a = k[i - 1], &b = k[i];
-    return n >= float(b.at) ? b.value : a.value + (b.value - a.value) * (n - float(a.at)) / float(b.at - a.at);
-}
-
-/// @brief What every drum passes on its way out: a two-pole and a one-pole low cut and a slight roll-off on top.
-class OutPath {
-public:
-    float operator()(float x) {
-        const double y = kB[0] * x + s_[0];
-        s_[0] = kB[1] * x - kA[1] * y + s_[1];
-        s_[1] = kB[2] * x - kA[2] * y + s_[2];
-        s_[2] = kB[3] * x - kA[3] * y + s_[3];
-        s_[3] = kB[4] * x - kA[4] * y;
-        return float(y);
-    }
-    void clear() { std::fill(s_, s_ + 4, 0.0); }
-
-private:
-    static constexpr double kB[5] = {1.68594195408, -5.99055344091, 7.85539189552, -4.48289102761, 0.932110618866};
-    static constexpr double kA[5] = {1, -3.23894029207, 3.71989980008, -1.7229743862, 0.24201488118};
-    double s_[4] = {};
-};
 
 /// @brief The TRX bass drum: a fixed attack of 287 samples, then a sine that starts at zero.
 class TrxBass {
