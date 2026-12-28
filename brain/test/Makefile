@@ -14,7 +14,7 @@ TESTS = test_xypad test_clockin test_keyarp test_recorder test_keytrigger test_s
         test_drone test_swarmatron test_proone test_proone_board test_mc202 test_wasp test_pif test_additive test_schaltwerk \
         test_2k2m test_spring test_hive test_alienator test_mididecode test_videofx test_cell test_cellui \
         test_cellrack test_alienator_cell test_vacmod_cell test_2k2m_cell test_spring_cell test_bbd \
-        test_inserts_cell test_screens test_synth_cell test_drop test_grains test_tresonator test_glitch test_openrig test_sher test_tuner test_resonator test_comb test_slicer test_ps101 test_filter test_metasonix test_lemus test_arcade
+        test_inserts_cell test_screens test_synth_cell test_drop test_grains test_tresonator test_glitch test_openrig test_sher test_tuner test_resonator test_comb test_slicer test_ps101 test_filter test_metasonix test_lemus test_arcade test_machina
 
 # These need a ROM that is not in the repository (cells/ROMS.md): left out without it.
 LX_BANKS = $(and $(wildcard ../cells/lex224/upstream/native-hall/desktop/runtime.hpp),$(wildcard ../cells/lex224/rom/lex224.bank),$(wildcard ../cells/lex224/rom/lex224xl.bank))
@@ -705,7 +705,7 @@ clean:
 	rm -f test_quadraverb quadraverb_test sections_qv.o rom_qv.o
 	rm -f test_lex224 lex224_test sections_lx.o rom_lx.o
 	rm -f test_lemus comp3630_test bbe362_test sections_a3.o sections_be.o
-	rm -f test_synth_cell test_drop drop_test test_grains grains_test test_tresonator tresonator_test sections_tr.o test_glitch glitch_test sections_gl.o test_openrig openrig_test sections_or.o test_sher sher_test sections_sh.o sher_dsp.o test_tuner tuner_test sections_tu.o
+	rm -f test_machina test_synth_cell test_drop drop_test test_grains grains_test test_tresonator tresonator_test sections_tr.o test_glitch glitch_test sections_gl.o test_openrig openrig_test sections_or.o test_sher sher_test sections_sh.o sher_dsp.o test_tuner tuner_test sections_tu.o
 	rm -f test_arcade test_clockin test_keyarp test_recorder test_keytrigger test_seqcell test_pads test_headphones test_thermal test_seqinputs test_mediawatch test_midihotplug test_midiclock test_liveplay test_rtmidi.o test_screens test_cell test_cellui test_cellrack stardust_lpd_test sections.o alienator_test sections_al.o test_alienator_cell vacmod_test sections_vm.o test_vacmod_cell tube2k2m_test sections_tb.o test_2k2m_cell spring_test sections_sp.o bbd_test sections_bb.o test_spring_cell test_bbd test_inserts_cell $(INSERT_CELLS) sections_empty.o test_blast test_rack test_drumcell test_drum_cells drumcells/* geonkick.a geonkickobj/*.o test_mididecode test_net test_drone test_swarmatron test_proone test_mc202 test_wasp test_pif test_additive bench_additive test_schaltwerk test_spring test_hive test_mod test_mixer test_transport open303.a open303obj/*.o test_vacmod test_ctrlr lua.a luaobj/*.o test_synth test_seq test_session test_presets test_linkwatch test_effects test_modmatrix test_looper test_chip chipemu.a chipobj/*.o
 
 .PHONY: test build clean $(addprefix run-,$(TESTS))
@@ -782,3 +782,7 @@ test_alienator: test_alienator.cpp ../cells/alienator/Alienator.cpp ../cells/ali
 # notes recorded into the sequencers from a MIDI controller
 test_recorder: test_recorder.cpp ../src/NoteRecorder.cpp ../src/StepSeq.cpp ../src/SynthPattern.cpp ../src/Parameters.cpp ../include/NoteRecorder.hpp ../include/StepSeq.hpp
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_recorder.cpp ../src/NoteRecorder.cpp ../src/StepSeq.cpp ../src/SynthPattern.cpp ../src/Parameters.cpp
+
+# the drums tuned by a Machinedrum
+test_machina: test_machina.cpp ../cells/machina/TrxBass.hpp
+	$(PROGRAM) -O2 -g -std=c++20 -Wall -Wextra -Werror $(SAN) $(INC) -I../cells/machina -o $@ test_machina.cpp
