@@ -1,8 +1,12 @@
 // The Machinedrum-tuned drum models (cells/machina), without the machine: the figures below were read off its
 // recordings (tools/mdref, where compare.py measures the whole sound against it).
 #include "Machina.hpp"
+#include "TrackEffects.hpp"
 
+#include <algorithm>
 #include <cstdio>
+#include <initializer_list>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -147,6 +151,103 @@ void every() {
     }
 }
 
+using machina::Track;
+
+/// A sine at `frequency` through a track with one knob or two turned; its loudest point after settling.
+float through(float frequency, float level, std::initializer_list<std::pair<Track::Knob, float>> turned) {
+    float knob[Track::KnobCount];
+    std::copy(std::begin(Track::kPlain), std::end(Track::kPlain), knob);
+    for (const auto &[which, value] : turned)
+        knob[which] = value;
+    Track track;
+    track.set(knob);
+    track.hit();
+    std::vector<float> out(16000);
+    for (size_t i = 0; i < out.size(); ++i)
+        out[i] = track(level * std::sin(machina::kTau * frequency * float(i) / machina::kRate));
+    return peak(out, 8000);
+}
+
+float decibel(float a, float b) { return 20.0f * std::log10(a / b); }
+
+/// The track effects against the laws measured on the machine.
+void effects() {
+    // As they come: the output path.
+    for (float f : {60.0f, 700.0f, 5000.0f, 15000.0f}) {
+        machina::OutPath path;
+        std::vector<float> out(16000);
+        for (size_t i = 0; i < out.size(); ++i)
+            out[i] = path(0.1f * std::sin(machina::kTau * f * float(i) / machina::kRate));
+        const float off = decibel(through(f, 0.1f, {}), peak(out, 8000));
+        std::printf("plain track at %g Hz: %+.2f dB\n", double(f), double(off));
+        CHECK(std::fabs(off) < 0.25f);
+    }
+    const float flat = through(632.0f, 0.02f, {});
+    // EQ: 15 dB either way at its centre, nothing two octaves and more away.
+    CHECK(std::fabs(decibel(through(632.0f, 0.02f, {{Track::EqGain, 127}}), flat) - 14.8f) < 0.4f);
+    CHECK(std::fabs(decibel(through(632.0f, 0.02f, {{Track::EqGain, 0}}), flat) + 15.0f) < 0.4f);
+    CHECK(std::fabs(decibel(through(632.0f, 0.02f, {{Track::EqGain, 127}, {Track::EqFrequency, 110}}), flat)) < 0.5f);
+    // Filter: 12 dB down at a corner without Q, 24 dB an octave beyond it, 18 dB up with all of Q.
+    const float at = through(316.0f, 0.02f, {});
+    CHECK(std::fabs(decibel(through(316.0f, 0.02f, {{Track::Width, 64}}), at) + 12.0f) < 0.5f);
+    CHECK(std::fabs(decibel(through(316.0f, 0.02f, {{Track::Base, 64}}), at) + 12.0f) < 0.5f);
+    CHECK(std::fabs(decibel(through(316.0f, 0.02f, {{Track::Width, 64}, {Track::Q, 127}}), at) - 18.4f) < 0.7f);
+    CHECK(through(316.0f, 0.02f, {{Track::Width, 0}}) == 0.0f);
+    // Distortion: untouched up to the middle at this level, a ceiling at the top.
+    CHECK(std::fabs(decibel(through(632.0f, 0.1f, {{Track::Distortion, 64}}), through(632.0f, 0.1f, {}))) < 0.1f);
+    CHECK(std::fabs(decibel(through(632.0f, 0.01f, {{Track::Distortion, 127}}), through(632.0f, 0.01f, {})) - 11.9f) < 0.3f);
+    CHECK(std::fabs(through(632.0f, 0.5f, {{Track::Distortion, 127}}) - 0.13f) < 0.01f);
+    // Volume goes by the square.
+    CHECK(std::fabs(decibel(through(632.0f, 0.1f, {{Track::Volume, 64}}), through(632.0f, 0.1f, {})) + 11.9f) < 0.1f);
+    CHECK(through(632.0f, 0.1f, {{Track::Volume, 0}}) == 0.0f);
+
+    // Hold: 24.75 samples at the top, 11 in the middle.
+    for (const auto &[knob, length] : {std::pair{127.0f, 24.75f}, {64.0f, 11.0f}, {32.0f, 5.5f}, {0.0f, 1.0f}}) {
+        machina::track::Hold hold;
+        hold.set(knob);
+        int steps = 0;
+        float last = -1.0f;
+        for (int i = 0; i < 9900; ++i) {
+            const float x = hold(float(i));
+            steps += x != last;
+            last = x;
+        }
+        CHECK(std::abs(steps - int(9900.0f / length)) <= 1);
+    }
+
+    // Every corner, and knobs thrown about under a loud sound: bounded.
+    for (int corner = 0; corner < 1 << Track::KnobCount; ++corner) {
+        float knob[Track::KnobCount];
+        for (int k = 0; k < Track::KnobCount; ++k)
+            knob[k] = corner >> k & 1 ? 127.0f : 0.0f;
+        Track track;
+        track.set(knob);
+        track.hit();
+        float top = 0.0f;
+        for (int i = 0; i < 1500; ++i)
+            top = std::max(top, std::fabs(track(i / 50 % 2 ? 0.5f : -0.5f)));
+        CHECK(std::isfinite(top) && top < 4.5f);
+    }
+    machina::Dice dice(7);
+    Track track;
+    float top = 0.0f;
+    for (int i = 0; i < 200000; ++i) {
+        if (i % 64 == 0) {
+            float knob[Track::KnobCount];
+            for (float &k : knob)
+                k = std::round(63.5f + 63.5f * dice());
+            track.set(knob);
+        }
+        const float x = track(0.5f * dice());
+        top = std::isfinite(x) ? std::max(top, std::fabs(x)) : 1.0e9f;
+    }
+    std::printf("knobs thrown about: up to %.1f\n", double(top));
+    CHECK(top < 4.5f);
+    track.clear();
+    track.set(Track::kPlain);
+    CHECK(track(0.0f) == 0.0f);
+}
+
 } // namespace
 
 int main() {
@@ -189,6 +290,7 @@ int main() {
     }
 
     every();
+    effects();
 
     std::printf(failures ? "machina: %d FAILED\n" : "machina: all passed\n", failures);
     return failures != 0;

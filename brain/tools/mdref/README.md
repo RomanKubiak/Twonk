@@ -45,7 +45,7 @@ without, their figures stayed the same within 0.15 dB.
 average, where a second hit of the real one is 0.16 dB
 from its first because the noise differs. How it is made:
 
-- every drum leaves through the same low cuts (9 Hz two poles, 16 Hz one pole) and a slight roll-off (`OutPath`);
+- every drum leaves through the same low cuts and a slight roll-off (`OutPath`; what they are: see the track effects);
 - 287 samples of attack that only STRT and NOIS change, clipped at 0.52 of full scale, then a sine from phase 0;
 - PTCH two octaves, 30.5 to 122 Hz; DEC and RDEC exponential times; RAMP a bend by the knob's cube, up to 680 Hz;
 - HARM a clipped triangle an octave below, which takes the whole bend and not half of it, summed before the clipper;
@@ -133,6 +133,25 @@ several dB, all of it in what is left below the last audible part; the samples o
 - **NS**: white noise, DEC as in SN: 12 samples at 16, 1381 at 64, 17 s at 127;
 - **IM**: two levels one after the other, both upwards: UP and DOWN samples long up to 64, from there 64 + (knob - 64)
   squared; UVAL and DVAL count squared.
+
+**The track effects** (2026-12-28; `TrackEffects.hpp`, parameters 8 to 17 of a job line; `render` applies them). Our EFM
+BD at 16 settings with every effect at random, plus a sine through every pair of effects: 0.39 dB on average against the
+machine. The 139 different TRX, EFM and GND tracks of the factory kits with their own effect settings (LFO, sends and pan
+off): 1.60 dB, median 1.4, nearly what the bare drums have. In the order the signal takes, found with those pairs:
+
+- **AM** (AMD, AMF): ring modulation, x (1 - d + d sin), d = AMD/128, AMF 21.53 Hz a step; starts at its lowest point at
+  every hit;
+- **EQ** (EQF, EQG): one peak, 632 Hz in the middle, e^0.05408 a step, 15 dB either way; its analogue poles and zeros
+  mapped by e^(sT), and wider when it cuts than when it lifts;
+- **filter** (FLTF, FLTW, FLTQ): two equal pole pairs cut below BASE and two above BASE + WIDTH, 318 Hz at 64 and
+  e^0.0648 a step, up to the sum 128; Q 0.5 to 2.9 for each pair, on both sides. It is never out: at BASE 0 it cuts at
+  5 Hz, at 127 it rounds the top. That is most of what `OutPath` was fitted to, and why the drums carry a rounding of their
+  own, which `Track` takes off again. Its output is cut at twice full scale;
+- **SRR**: a plain hold of 1 + floor(k + k k/256)/8 samples, 24.75 at the top, which runs on from hit to hit;
+- **DIST**: a hard clip at 0.261 for 64, e^-0.03264 a step; from 85 on what is left is lifted to 0.132;
+- **VOL**: by the square. Two more cuts at 5 and 9 Hz come after all this.
+
+Not looked at yet: pan, sends, LFO. EQF above 112 is only roughly right, and its narrow end was measured in few places.
 
 `Curves.hpp` holds figures measured in a loop: render, compare 21 bands with the recording, correct, again. Setting up a
 hit of the clap, hats or cymbal takes about 0.1 ms on this PC, longer on the brain: a cell should do that when a knob
