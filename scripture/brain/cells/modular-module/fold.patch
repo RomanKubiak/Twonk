@@ -1,0 +1,276 @@
+diff --git a/brain/cells/modular/Describe.hpp b/brain/cells/modular/Describe.hpp
+--- a/brain/cells/modular/Describe.hpp
++++ b/brain/cells/modular/Describe.hpp
+@@ -19,3 +19,3 @@
+     static const std::array<Panel, kinds> all{collidePanel(), midiCvPanel(), multPanel(), audioIoPanel(), cvMidiPanel(), bxrPanel(),
+-                                              faustPanel(vco), faustPanel(vcf), faustPanel(adsr), faustPanel(lfo), faustPanel(vca), faustPanel(mixer), faustPanel(filters), scopePanel(), decayPanel(), faustPanel(bbd), spinPanel()};   // in Kind's order
++                                              faustPanel(vco), faustPanel(vcf), faustPanel(adsr), faustPanel(lfo), faustPanel(vca), faustPanel(mixer), faustPanel(filters), scopePanel(), decayPanel(), faustPanel(bbd), spinPanel(), faustPanel(foldKind)};   // in Kind's order
+     return all[static_cast<std::size_t>(kind)];
+diff --git a/brain/cells/modular/Faust.hpp b/brain/cells/modular/Faust.hpp
+--- a/brain/cells/modular/Faust.hpp
++++ b/brain/cells/modular/Faust.hpp
+@@ -73,2 +73,3 @@
+ #include "faust/diodeladder.hpp"
++#include "faust/fold.hpp"
+ #include "faust/korg35hpf.hpp"
+@@ -100,2 +101,3 @@
+     {bbd, "bbd", "bd"},
++    {foldKind, "fold", "fo"},
+ };
+@@ -159,2 +161,8 @@
+                 {{"clk", "CLK"}, {"cv", "CV"}, {"bbd", "BBD"}, {"out", "MIX"}}};
++    case foldKind:
++        return {"fo",
++                {{"fold", "FOLD", 0, 1, 0.3f}, {"bias", "BIAS", -1, 1, 0, {}, "%+.2f"}},
++                {},
++                {{"in", "IN"}, {"cv", "CV"}},
++                {{"out", "OUT"}}};
+     default:
+@@ -206,2 +214,3 @@
+         []() -> dsp* { return new Faust_bbd; },
++        []() -> dsp* { return new Faust_fold; },
+     };
+diff --git a/brain/cells/modular/Rack.hpp b/brain/cells/modular/Rack.hpp
+--- a/brain/cells/modular/Rack.hpp
++++ b/brain/cells/modular/Rack.hpp
+@@ -20,4 +20,4 @@
+ 
+-enum Kind : int { collide4, midiCv, mult, audioIo, cvMidi, bxr, vco, vcf, adsr, lfo, vca, mixer, filters, scope, decay, bbd, spinFv1, kinds };
+-constexpr int faustCount = 13;   ///< The programs there are in Faust (Faust.hpp).
++enum Kind : int { collide4, midiCv, mult, audioIo, cvMidi, bxr, vco, vcf, adsr, lfo, vca, mixer, filters, scope, decay, bbd, spinFv1, foldKind, kinds };
++constexpr int faustCount = 14;   ///< The programs there are in Faust (Faust.hpp).
+ 
+@@ -42,2 +42,3 @@
+     {spinFv1, "fv1", "FV-1 1"},       {spinFv1, "fv2", "FV-1 2"},
++    {foldKind, "fo1", "FOLD 1"},
+ };
+diff --git a/brain/cells/modular/main.cpp b/brain/cells/modular/main.cpp
+--- a/brain/cells/modular/main.cpp
++++ b/brain/cells/modular/main.cpp
+@@ -152,3 +152,3 @@
+         runs = 0;
+-        for (const Kind first : {audioIo, midiCv, decay, lfo, adsr, vco, mixer, vcf, filters, vca, bbd, spinFv1, collide4, bxr, mult, cvMidi, scope})   // each has its inputs from this sample, where the order allows
++        for (const Kind first : {audioIo, midiCv, decay, lfo, adsr, vco, foldKind, mixer, vcf, filters, vca, bbd, spinFv1, collide4, bxr, mult, cvMidi, scope})   // each has its inputs from this sample, where the order allows
+             for (int m = 0; m < modules; ++m) {
+diff --git a/brain/cells/modular/panel.lua b/brain/cells/modular/panel.lua
+--- a/brain/cells/modular/panel.lua
++++ b/brain/cells/modular/panel.lua
+@@ -11,3 +11,3 @@
+ local list = { "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "io1", "cm1", "bx1", "bx2",
+-  "vf1", "vo1", "lf1", "va1", "ad1", "mx1", "vo2", "vo3", "vf2", "ad2", "ad3", "lf2", "va2", "va3", "mx2", "fl1", "fl2", "sc1", "sc2", "dc1", "dc2", "bd1", "bd2", "fv1", "fv2" }
++  "vf1", "vo1", "lf1", "va1", "ad1", "mx1", "vo2", "vo3", "vf2", "ad2", "ad3", "lf2", "va2", "va3", "mx2", "fl1", "fl2", "sc1", "sc2", "dc1", "dc2", "bd1", "bd2", "fv1", "fv2", "fo1" }
+ local EACH = 16
+@@ -94,2 +94,3 @@
+ end
++kinds.fo = faust("FOLD", 8, red, { { "in", "IN", "audio" }, { "cv", "CV", "cv" } }, { { "out", "OUT", "audio" } })
+ local function kindOf(id) return kinds[id:sub(1, 2)] end
+@@ -801,2 +802,10 @@
+ 
++function bodies.fo(id, w)
++  local function k(name) return id .. "." .. name end
++  turn(k("fold"), w / 2, 170, 50, red, "FOLD") turn(k("bias"), w / 2, 330, 32, violet, "BIAS")
++  local gain, bias = 1 + 7 * param.get(k("fold")), param.get(k("bias"))
++  window(14, 420, w - 28, 140, red, function(t) return 0.95 * sin(pi / 2 * (gain * sin(2 * pi * t) + bias)) end)
++  whose(id, w)   -- the foot: whose program plays
++end
++
+ -- a module written in Faust, which can be another program while it plays, has Faust's name at its top right (their logo, in
+@@ -972,2 +981,3 @@
+ offers[#offers + 1] = { "bd", "BUCKET BRIGADE: FLANGER, ECHO, PLUCKED STRINGS" }
++offers[#offers + 1] = { "fo", "WAVEFOLDER" }
+ table.insert(offers, 7, { "sc", "TWO CHANNELS TO LOOK AT ANY CABLE WITH" })
+diff --git a/brain/test/test_modular.cpp b/brain/test/test_modular.cpp
+--- a/brain/test/test_modular.cpp
++++ b/brain/test/test_modular.cpp
+@@ -1246,2 +1246,16 @@
+ 
++void foldIs()
++{
++    std::puts("FOLD:");
++    Rig r({"io1", "fo1"});
++    r.feed = [](int, long n) { return 0.1 * std::sin(2.0 * rack::pi * 200.0 * static_cast<double>(n) / fs); };   // 1 V
++    r.cable("io1.a", "fo1.in"), r.set("fo1.fold", 0), r.probe("fo1.out"), r.run(1.0);
++    near("not folded: 1 V in, V", tone(r.out[0], 200) * 10, 1.56, 0.03);
++    r.set("fo1.fold", 1), r.run(1.0);
++    const double third = tone(r.out[0], 600) / tone(r.out[0], 200);
++    std::printf("  folded: the third harmonic is %.2f of the first\n", third);
++    CHECK(third > 0.2 && peak(r.out[0]) < 0.51);
++    CHECK(r.text("faust.fo") == "FAUST");
++}
++
+ void scopeIs()
+@@ -1491,3 +1505,3 @@
+     // every input driven by whatever is there, at random, feedback included: it stays finite and in the rails
+-    Rig r({"io1", "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "cm1", "bx1", "bx2", "vf1", "vo1", "lf1", "va1", "ad1", "mx1", "vo2", "vo3", "vf2", "ad2", "ad3", "lf2", "va2", "va3", "mx2", "fl1", "fl2", "sc1", "sc2", "dc1", "dc2", "bd1", "bd2", "fv1", "fv2"});
++    Rig r({"io1", "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "cm1", "bx1", "bx2", "vf1", "vo1", "lf1", "va1", "ad1", "mx1", "vo2", "vo3", "vf2", "ad2", "ad3", "lf2", "va2", "va3", "mx2", "fl1", "fl2", "sc1", "sc2", "dc1", "dc2", "bd1", "bd2", "fv1", "fv2", "fo1"});
+     r.feed = [](int c, long n) { return std::sin(0.1 * (c + 1) * static_cast<double>(n)); };
+@@ -1630,2 +1644,3 @@
+     fv1Is();
++    foldIs();
+     scopeIs();
+diff --git a/brain/cells/modular/faust/fold.dsp b/brain/cells/modular/faust/fold.dsp
+new file mode 100644
+--- /dev/null
++++ b/brain/cells/modular/faust/fold.dsp
+@@ -0,0 +1,13 @@
++// FOLD of the 99€ rack. In: IN, CV (10 V: FOLD's whole way). Out: OUT.
++declare name "fold";
++
++sr = min(192000.0, max(1.0, fconstant(int fSamplingFreq, <math.h>)));
++smooth(x) = step ~ _ with { step(y) = y + (x - y) * (1 - exp(0.0 - 250.0/sr)); };
++
++fold = hslider("fold", 0.3, 0, 1, 0.001);
++bias = smooth(hslider("bias", 0, -1, 1, 0.001));
++
++process(in, cv) = 5*(folded(0.2*in*gain + bias) - folded(bias)) with {   // (what BIAS adds while it is silent is taken off)
++  gain = smooth(1 + 7*min(1, max(0, fold + 0.1*cv)));
++  folded(x) = sin(1.5707963*x);
++};
+diff --git a/brain/cells/modular/faust/fold.hpp b/brain/cells/modular/faust/fold.hpp
+new file mode 100644
+--- /dev/null
++++ b/brain/cells/modular/faust/fold.hpp
+@@ -0,0 +1,143 @@
++/* ------------------------------------------------------------
++name: "fold"
++Code generated with Faust 2.88.0 (https://faust.grame.fr)
++Compilation options: -lang cpp -fpga-mem-th 4 -os -ec -ct 1 -cn Faust_fold -es 1 -mcd 16 -mdd 1024 -mdy 33 -single -ftz 0
++------------------------------------------------------------ */
++
++#ifndef  __Faust_fold_H__
++#define  __Faust_fold_H__
++
++#ifndef FAUSTFLOAT
++#define FAUSTFLOAT float
++#endif 
++
++#include <algorithm>
++#include <cmath>
++#include <cstdint>
++#include <math.h>
++#ifndef FAUST_INT_WRAP
++#define FAUST_INT_WRAP
++inline int faust_wrap_add(int a, int b) { return int((unsigned int)a + (unsigned int)b); }
++inline int faust_wrap_sub(int a, int b) { return int((unsigned int)a - (unsigned int)b); }
++inline int faust_wrap_mul(int a, int b) { return int((unsigned int)a * (unsigned int)b); }
++#endif
++
++
++#ifndef FAUSTCLASS 
++#define FAUSTCLASS Faust_fold
++#endif
++
++#ifdef __APPLE__ 
++#define exp10f __exp10f
++#define exp10 __exp10
++#endif
++
++#if defined(_WIN32)
++#define RESTRICT __restrict
++#else
++#define RESTRICT __restrict__
++#endif
++
++
++class Faust_fold : public dsp {
++	
++ private:
++	
++	FAUSTFLOAT fHslider0;
++	float fSlow0;
++	int fSampleRate;
++	float fConst0;
++	float fRec0[2];
++	FAUSTFLOAT fHslider1;
++	float fSlow1;
++	float fRec1[2];
++	
++ public:
++	Faust_fold() {
++	}
++	
++	Faust_fold(const Faust_fold&) = default;
++	
++	virtual ~Faust_fold() = default;
++	
++	Faust_fold& operator=(const Faust_fold&) = default;
++	
++	void metadata(Meta* m) { 
++		m->declare("compile_options", "-lang cpp -fpga-mem-th 4 -os -ec -ct 1 -cn Faust_fold -es 1 -mcd 16 -mdd 1024 -mdy 33 -single -ftz 0");
++		m->declare("filename", "fold.dsp");
++		m->declare("name", "fold");
++	}
++
++	virtual int getNumInputs() {
++		return 2;
++	}
++	virtual int getNumOutputs() {
++		return 1;
++	}
++	
++	static void classInit(int sample_rate) {
++	}
++	
++	virtual void instanceConstants(int sample_rate) {
++		fSampleRate = sample_rate;
++		fConst0 = 1.0f - std::exp(-(2.5e+02f / std::min<float>(1.92e+05f, std::max<float>(1.0f, static_cast<float>(fSampleRate)))));
++	}
++	
++	virtual void instanceResetUserInterface() {
++		fHslider0 = static_cast<FAUSTFLOAT>(0.0f);
++		fHslider1 = static_cast<FAUSTFLOAT>(0.3f);
++	}
++	
++	virtual void instanceClear() {
++		for (int l0 = 0; l0 < 2; l0 = faust_wrap_add(l0, 1)) {
++			fRec0[l0] = 0.0f;
++		}
++		for (int l1 = 0; l1 < 2; l1 = faust_wrap_add(l1, 1)) {
++			fRec1[l1] = 0.0f;
++		}
++	}
++	
++	virtual void init(int sample_rate) {
++		classInit(sample_rate);
++		instanceInit(sample_rate);
++	}
++	
++	virtual void instanceInit(int sample_rate) {
++		instanceConstants(sample_rate);
++		instanceResetUserInterface();
++		instanceClear();
++	}
++	
++	virtual Faust_fold* clone() {
++		return new Faust_fold(*this);
++	}
++	
++	virtual int getSampleRate() {
++		return fSampleRate;
++	}
++	
++	virtual void buildUserInterface(UI* ui_interface) {
++		ui_interface->openVerticalBox("fold");
++		ui_interface->addHorizontalSlider("bias", &fHslider0, FAUSTFLOAT(0.0f), FAUSTFLOAT(-1.0f), FAUSTFLOAT(1.0f), FAUSTFLOAT(0.001f));
++		ui_interface->addHorizontalSlider("fold", &fHslider1, FAUSTFLOAT(0.3f), FAUSTFLOAT(0.0f), FAUSTFLOAT(1.0f), FAUSTFLOAT(0.001f));
++		ui_interface->closeBox();
++	}
++	
++	void control() {
++		fSlow0 = static_cast<float>(fHslider0);
++		fSlow1 = static_cast<float>(fHslider1);
++	}
++	
++	virtual void frame(FAUSTFLOAT* RESTRICT inputs, FAUSTFLOAT* RESTRICT outputs) {
++		fRec0[0] = fRec0[1] + fConst0 * (fSlow0 - fRec0[1]);
++		fRec1[0] = fRec1[1] + fConst0 * (7.0f * std::min<float>(1.0f, std::max<float>(0.0f, fSlow1 + 0.1f * static_cast<float>(inputs[1]))) + 1.0f - fRec1[1]);
++		outputs[0] = static_cast<FAUSTFLOAT>(5.0f * (std::sin(1.5707963f * (0.2f * static_cast<float>(inputs[0]) * fRec1[0] + fRec0[0])) - std::sin(1.5707963f * fRec0[0])));
++		fRec0[1] = fRec0[0];
++		fRec1[1] = fRec1[0];
++	}
++	
++	virtual void compute(int count, FAUSTFLOAT** RESTRICT inputs, FAUSTFLOAT** RESTRICT outputs) {}
++
++};
++
++#endif

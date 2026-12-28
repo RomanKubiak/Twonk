@@ -28,6 +28,8 @@ reference to [api/](api/) (not kept in git).
 - [brain/screens.md](brain/screens.md) — the main screen, the small panel and the 8.8" DSI strip
 - [brain/sd.md](brain/sd.md)
 - [brain/cells.md](brain/cells.md) — plugins as processes of their own (memfd, futex, pidfd)
+- [brain/cells/modular.md](brain/cells/modular.md) — the 99€ page's modular rack
+- [brain/cells/modular-module.md](brain/cells/modular-module.md) — writing a module for it, in C++ or in Faust and Lua: a guide with examples, testing and deploying
 - [brain/test.md](brain/test.md) — the host tests, built and run in parallel
 - [brain/tb303.md](brain/tb303.md) — the 303s' patterns and their RANDOM page
 - [brain/cells/stardust_lpd.md](brain/cells/stardust_lpd.md) — the STARDUST insert

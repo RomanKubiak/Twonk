@@ -202,6 +202,25 @@ void frameOfIt()
     CHECK(s.text("io1.o1l.from") == "COLLIDE 4 1 OSC I");
 }
 
+/// @brief The panel's list of modules is the cell's, in its order: a cable's number says only which module, counted.
+void sameList()
+{
+    std::ifstream f("../cells/modular/panel.lua");
+    std::stringstream all;
+    all << f.rdbuf();
+    const std::string s = all.str();
+    const std::size_t from = s.find("local list = {"), to = s.find('}', from);
+    CHECK(from != std::string::npos && to != std::string::npos);
+    std::vector<std::string> ids;
+    for (std::size_t a = s.find('"', from); a < to; a = s.find('"', a)) {
+        const std::size_t b = s.find('"', a + 1);
+        ids.push_back(s.substr(a + 1, b - a - 1)), a = b + 1;
+    }
+    CHECK(ids.size() == static_cast<std::size_t>(rack::modules));
+    for (std::size_t m = 0; m < ids.size() && m < static_cast<std::size_t>(rack::modules); ++m)
+        if (ids[m] != rack::list[m].id) std::printf("  module %zu: %s in Rack.hpp, %s in panel.lua\n", m, rack::list[m].id, ids[m].c_str()), ++failures;
+}
+
 void levels()
 {
     std::puts("AUDIO I/O and MULT:");
@@ -1593,6 +1612,7 @@ int main()
 {
     maths();
     frameOfIt();
+    sameList();
     levels();
     midiIn();
     midiOut();

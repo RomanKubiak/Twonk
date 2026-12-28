@@ -303,13 +303,14 @@ The cell keeps the sweeps (`cell::Trace`, ABI 18), the panel reads them with `tr
 
 ## Another module
 
-1. A class after `rack::Module` (Rack.hpp) and its `Panel`: knobs, settings, inputs, outputs, with their ids.
-2. Its kind and its places at the **end** of `kinds` and `list` in Rack.hpp: a session keeps a cable as its output's number
-   (16 to a module, in the list's order), so nothing there may move.
-3. A `case` in `RackCell`, `panelOf` in Describe.hpp, and in panel.lua its jacks (in the same order) and its body.
-4. Its `.at` is its place: 25 x (row - 1) + its number in the row, from 1; 0 is not there.
-5. Look at the limits: 512 values (496 are taken) and 256 meters (198) a cell; the core can modulate the first 64 values, which are the
-   modules' knobs in the order of `list`: up to the first ADSR's DECAY.
+[modular-module.md](modular-module.md) is the guide: in C++ or in Faust, its panel in Lua, tests, onto the brain, with a complete
+example of each.
+
+- What there is stays where it is in `kinds` and `list` (Rack.hpp), new ones go to the end: a session keeps a cable as its
+  output's number (16 to a module, in the list's order).
+- A module's `.at` is its place: 25 x (row - 1) + its number in the row, from 1; 0 is not there.
+- The limits: 512 values (496 are taken) and 256 meters (198) a cell; the core can modulate the first 64 values, which are the
+  modules' knobs in the order of `list`: up to the first ADSR's DECAY.
 
 ## What it costs
 

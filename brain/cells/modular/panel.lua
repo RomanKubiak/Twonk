@@ -98,13 +98,14 @@ local function kindOf(id) return kinds[id:sub(1, 2)] end
 local jacks, outputs, codeOf = {}, {}, {}
 for m, id in ipairs(list) do
   local k = kindOf(id)
+  k.places = (k.places or 0) + 1
   for _, j in ipairs(k.ins) do jacks[id .. "." .. j[1]] = { id = id .. "." .. j[1], module = id, def = j, param = id .. "." .. j[1] .. ".from" } end
   for o, j in ipairs(k.outs) do
     local jack = { id = id .. "." .. j[1], module = id, def = j, out = true, code = 1 + (m - 1) * EACH + o - 1, bright = 0 }
     jacks[jack.id], outputs[jack.code], codeOf[jack.id] = jack, jack, jack.code
   end
 end
-local function short(id) local k, n = kindOf(id), id:sub(3) return (id == "io1" or id == "cm1") and k.name or k.name .. " " .. n end
+local function short(id) local k, n = kindOf(id), id:sub(3) return k.places == 1 and k.name or k.name .. " " .. n end
 local function nameJack(j) return short(j.module) .. "  " .. (j.out and "" or "TO ") .. j.def[2] end
 function nameOf(id)
   local info = infoOf(id)
@@ -828,7 +829,7 @@ local function module(m, w)
   rect(1, 0, w - 2, MH, { colour = "#0a0918", fill = true })
   rect(1, 0, w - 2, BAR, { colour = tint(c, 0.26), fill = true })
   rect(1, 0, w - 2, MH, { colour = tint(c, shift and shift.id == id and 1 or 0.6), thick = 2 })
-  write((id == "io1" or id == "cm1" or id:sub(1, 2) == "mu" and w < 100) and k.name or k.name .. (id:sub(3) == "1" and not here(id:sub(1, 2) .. "2") and "" or " " .. id:sub(3)), 8, BAR / 2, w - (w > 200 and 112 or 46), 3, white, -1)
+  write((k.places == 1 or id:sub(1, 2) == "mu" and w < 100) and k.name or k.name .. (id:sub(3) == "1" and not here(id:sub(1, 2) .. "2") and "" or " " .. id:sub(3)), 8, BAR / 2, w - (w > 200 and 112 or 46), 3, white, -1)
   if w > 200 then   -- a place to the left, to the right
     for way = -1, 1, 2 do
       local x = way < 0 and w - 102 or w - 69
@@ -997,19 +998,20 @@ function menus.effects()
   if page < high and any and key("MORE >", x + w / 2, y + 420, w / 2 - 10, 60, green) then param.set("fv.page", page + 1) end
 end
 function menus.add()
-  local x, y, w = sheet("ADD A MODULE", 1700, 100 + math.ceil(#offers / 2) * 98, cyan)
   local half = math.ceil(#offers / 2)
+  local cell = min(98, (H - 110) / half)   -- as many as there are fit the page
+  local x, y, w = sheet("ADD A MODULE", 1700, 100 + half * cell, cyan)
   for i, o in ipairs(offers) do
     local k, free, n = kinds[o[1]], nil, 0
     for _, id in ipairs(list) do if id:sub(1, 2) == o[1] then n = n + 1 if not free and not here(id) then free = id end end end
-    local bx, by, bw = x + (i > half and w / 2 or 0), y + (i - 1) % half * 98, w / 2 - 10
-    if tap(bx, by, bw, 90) then
+    local bx, by, bw = x + (i > half and w / 2 or 0), y + (i - 1) % half * cell, w / 2 - 10
+    if tap(bx, by, bw, cell - 8) then
       if free then add(free) menu = nil return end
       say("NO MORE OF THOSE")
     end
-    box(bx, by, bw, 90, free and k.colour or dim, false)
-    write(k.name, bx + 20, by + 30, bw - 40, 5, free and white or dim, -1)
-    write(free and o[2] or n == 1 and "IT IS IN THE RACK" or "ALL " .. n .. " ARE IN THE RACK", bx + 20, by + 69, bw - 40, 2.5, tint(white, 0.75), -1)
+    box(bx, by, bw, cell - 8, free and k.colour or dim, false)
+    write(k.name, bx + 20, by + cell * 0.31, bw - 40, 5, free and white or dim, -1)
+    write(free and o[2] or n == 1 and "IT IS IN THE RACK" or "ALL " .. n .. " ARE IN THE RACK", bx + 20, by + cell * 0.7, bw - 40, 2.5, tint(white, 0.75), -1)
   end
 end
 function menus.patches()

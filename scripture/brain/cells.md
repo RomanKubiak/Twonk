@@ -442,6 +442,8 @@ The devices are closed when the cell stops or its slot's effect changes.
 
 ## Writing a cell
 
+(A module for the 99€ rack is not a cell of its own: [cells/modular-module.md](cells/modular-module.md).)
+
 ```cpp
 #include "Cell.hpp"
 
