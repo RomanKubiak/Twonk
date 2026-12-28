@@ -1,3 +1,4 @@
+#include "GlDraw.hpp"
 #include "CellPanelView.hpp"
 
 #include "Theme.hpp"
@@ -15,6 +16,7 @@
 #include <cfloat>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <optional>
 #include <string>
 
@@ -80,6 +82,22 @@ void pixels(ImDrawList* dl, const std::string& rows, ImVec2 at, float size, ImU3
         if (lo.x < hi.x) glowRound(dl, lo, hi, col, size, glow);
     }
     runs([&](ImVec2 a, ImVec2 b) { dl->AddRectFilled(a, b, col); });
+}
+
+/// @brief A picture, a rectangle for each run of dots of one colour (in draw.keep that is made once).
+void image(ImDrawList* dl, const Picture& p, ImVec2 at, float size)
+{
+    for (int y = 0; y < p.h; ++y) {
+        const std::uint32_t* row = &p.dots[static_cast<std::size_t>(y) * static_cast<std::size_t>(p.w)];
+        for (int x = 0; x < p.w;) {
+            const std::uint32_t v = row[x];
+            int end = x + 1;
+            while (end < p.w && row[end] == v) ++end;
+            if ((v & 0xFF) != 0)
+                dl->AddRectFilled(ImVec2(at.x + static_cast<float>(x) * size, at.y + static_cast<float>(y) * size), ImVec2(at.x + static_cast<float>(end) * size, at.y + static_cast<float>(y + 1) * size), IM_COL32(v >> 24, v >> 16 & 255, v >> 8 & 255, v & 255));
+            x = end;
+        }
+    }
 }
 
 /// @brief Grey out what is drawn in a rectangle (ui.dim): the background over it, half through.
@@ -278,12 +296,55 @@ struct Drawer {
         dl->PushClipRect(a, b, true);
         ImGui::PushID(id.c_str());
         int n = 0;
+        things(list, a, n, dl);
+        ImGui::PopID();
+        dl->PopClipRect();
+        spare.push_back(std::move(list));
+    }
+
+    /// @brief The triangles of what draw.keep has: made once, and drawn anywhere while the colours and the font's
+    ///        picture are the same.
+    struct Made {
+        ImU32 ink = 0, accent = 0;
+        int atlas = -1;
+        std::unique_ptr<gldraw::Still> shape;
+    };
+    static bool plainShapes(const std::vector<CellUi::Command>& list)
+    {
+        using Kind = CellUi::Command::Kind;
+        return std::all_of(list.begin(), list.end(), [](const CellUi::Command& c) {
+            return c.kind == Kind::rect || c.kind == Kind::line || c.kind == Kind::circle || c.kind == Kind::pixels || c.kind == Kind::path || c.kind == Kind::image;
+        });
+    }
+    void still(CellUi::Kept& k, ImVec2 a, int& n)
+    {
+        if (!plainShapes(k.list)) return things(k.list, a, n, ImGui::GetWindowDrawList());
+        const int atlas = ImGui::GetIO().Fonts->TexData ? ImGui::GetIO().Fonts->TexData->UniqueID : 0;
+        Made* m = static_cast<Made*>(k.made.get());
+        if (!m || m->atlas != atlas || m->ink != Theme::ink(1.0f) || m->accent != Theme::accent(1.0f)) {
+            ImDrawList own(ImGui::GetDrawListSharedData());
+            own._ResetForNewFrame();
+            own.PushTexture(ImGui::GetIO().Fonts->TexRef);
+            own.PushClipRect(ImVec2(-1e5f, -1e5f), ImVec2(1e5f, 1e5f));
+            own.Flags = ImGui::GetWindowDrawList()->Flags;
+            things(k.list, ImVec2(0.0f, 0.0f), n, &own);
+            const auto made = std::make_shared<Made>();
+            made->ink = Theme::ink(1.0f), made->accent = Theme::accent(1.0f), made->atlas = atlas, made->shape = std::make_unique<gldraw::Still>(own);
+            k.made = made, m = made.get();
+        }
+        m->shape->draw(ImGui::GetWindowDrawList(), a);
+    }
+
+    /// @brief What a script drew, on a canvas from @p a on; @p n: how many before, for the widgets' names.
+    void things(const std::vector<CellUi::Command>& list, ImVec2 a, int& n, ImDrawList* dl)
+    {
         for (const CellUi::Command& c : list) {
             const ImU32 col = colourOf(c.colour);
             std::optional<Theme::PaletteScope> dark;
             if (c.dark) dark.emplace(ImVec4(0.94f, 0.94f, 0.92f, 1.0f), ImVec4(0.05f, 0.05f, 0.055f, 1.0f));
             const ImVec2 p0(a.x + c.x, a.y + c.y), p1(a.x + c.x + c.w, a.y + c.y + c.h);
             switch (c.kind) {
+            case CellUi::Command::Kind::kept: still(*c.kept, a, n); break;
             case CellUi::Command::Kind::rect:
                 if (c.glow > 0.0f) glowRound(dl, p0, p1, col, c.round, c.glow);
                 if (c.fill) dl->AddRectFilled(p0, p1, col, c.round);
@@ -296,6 +357,7 @@ struct Drawer {
                 }
                 dl->AddLine(p0, ImVec2(a.x + c.w, a.y + c.h), col, c.thick);
                 break;
+            case CellUi::Command::Kind::image: image(dl, *c.picture, p0, c.size); break;
             case CellUi::Command::Kind::pixels: pixels(dl, c.text, p0, c.size, col, c.glow); break;
             case CellUi::Command::Kind::path: {
                 static std::vector<ImVec2> way;
@@ -361,9 +423,6 @@ struct Drawer {
             }
             ++n;
         }
-        ImGui::PopID();
-        dl->PopClipRect();
-        spare.push_back(std::move(list));
     }
 
     /// @brief A plain page: its panels in rows of boxes, the rows chosen so the knobs come out biggest.

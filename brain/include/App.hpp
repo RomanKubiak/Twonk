@@ -348,6 +348,7 @@ private:
     bool cellsScanned = false;              ///< The cell catalog asked once (the first frame).
     std::uint64_t drumLayoutSeen = ~std::uint64_t{0};   ///< The lanes the drum voices' cells were last set from.
     std::vector<std::unique_ptr<ControlSource>> controls;  ///< External automation (MIDI, I2C-HUI, ...).
+    std::uint64_t appliedChanges = ~std::uint64_t{0};   ///< Parameter::changes() when they were last looked through.
     std::vector<std::uint64_t> appliedGen;  ///< Last-applied generation per parameter.
     int modSourcesFrom = 0;
     std::string ctrlrDevices, ctrlrState;   ///< The CTRLR page's device folder and state file, found at start-up.                 ///< The parameters from here on are not yet mod sources (added at run time).

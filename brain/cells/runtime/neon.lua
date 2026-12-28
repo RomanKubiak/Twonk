@@ -81,7 +81,7 @@ local function infoOf(id)
 end
 local function pick(id) return floor(param.get(id) + 0.5) end
 -- where a value stands, its own range, and whether the user has it rather than the program
-local ranges = {}                      -- id -> { low, high, curve }: set by the panel; curve > 1 opens up the low end, "log" for hertz
+local ranges = {}                      -- id -> { low, high, curve, true for one that follows and is no whole number }: set by the panel; curve > 1 opens up the low end, "log" for hertz
 local function rangeOf(id)
   local info, r = infoOf(id), ranges[id]
   local low = info.follows and info.min + 1 or info.min
@@ -100,7 +100,7 @@ local function place(id, t)            -- set to 0..1 of its range
   local low, high, curve = rangeOf(id)
   t = max(0, min(1, t))
   local v = curve == "log" and low * (high / low) ^ t or low + (high - low) * t ^ curve
-  if info.follows or info.kind == "option" then v = floor(v + 0.5) end
+  if info.follows and not (ranges[id] and ranges[id][4]) or info.kind == "option" then v = floor(v + 0.5) end
   if v ~= param.get(id) then param.set(id, v) end
 end
 local function letGo(id) param.set(id, infoOf(id).default) end

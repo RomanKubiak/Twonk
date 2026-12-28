@@ -18,7 +18,7 @@
 /// kept in sessions: add at the end.
 namespace rack {
 
-enum Kind : int { collide4, midiCv, mult, audioIo, cvMidi, bxr, vco, vcf, adsr, lfo, vca, mixer, filters, scope, decay, bbd, spinFv1, baby, envelator, borg, mixolator, woggle, kinds };
+enum Kind : int { collide4, midiCv, mult, audioIo, cvMidi, bxr, vco, vcf, adsr, lfo, vca, mixer, filters, scope, decay, bbd, spinFv1, baby, envelator, borg, mixolator, woggle, own, kinds };
 constexpr int faustCount = 13;   ///< The programs there are in Faust (Faust.hpp).
 
 constexpr int outsEach = 16;   ///< The room for outputs a module has in the cables' numbers.
@@ -44,6 +44,9 @@ inline constexpr Place list[] = {
     // after the Wiard 300 series
     {envelator, "en1", "ENVELATOR 1"}, {borg, "bo1", "BORG FILTERS 1"}, {mixolator, "mi1", "MIXOLATOR 1"}, {woggle, "wo1", "WOGGLE BUG 1"},
     {envelator, "en2", "ENVELATOR 2"}, {borg, "bo2", "BORG FILTERS 2"}, {mixolator, "mi2", "MIXOLATOR 2"}, {woggle, "wo2", "WOGGLE BUG 2"},
+    // folders of the user's (Own.hpp)
+    {own, "ow1", "MODULE 1"}, {own, "ow2", "MODULE 2"}, {own, "ow3", "MODULE 3"}, {own, "ow4", "MODULE 4"},
+    {own, "ow5", "MODULE 5"}, {own, "ow6", "MODULE 6"}, {own, "ow7", "MODULE 7"}, {own, "ow8", "MODULE 8"},
 };
 constexpr int modules = static_cast<int>(std::size(list));
 constexpr int codes = 1 + modules * outsEach;   ///< Output numbers, 0 for no cable.
@@ -75,7 +78,7 @@ struct Panel {
     std::vector<Value> knobs;      ///< Those the MOD page can move: they come first in the cell.
     std::vector<Value> settings;
     std::vector<Jack> ins, outs;
-    std::vector<const char*> lamps{};   ///< At most two, Module::lamp: what no output shows.
+    std::vector<const char*> lamps{};   ///< At most four, Module::lamp: what no output shows.
 };
 const Panel& panelOf(Kind kind);
 
@@ -98,7 +101,7 @@ public:
 
     std::array<double, 16> in{};
     std::array<double, outsEach> out{};
-    std::array<double, 2> lamp{};
+    std::array<double, 4> lamp{};
     std::uint32_t plugged = 0;   ///< Bit i: input i has a cable; without one it has what the module gives it itself.
     std::uint32_t wanted = 0;    ///< Bit i: output i goes somewhere.
     bool has(int input) const { return (plugged >> input & 1u) != 0; }

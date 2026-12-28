@@ -12,6 +12,7 @@ extern "C" {
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 
 /// @file CellUi.cpp
@@ -405,7 +406,7 @@ struct CellUiLua {
     static CellUi::Command& add(lua_State* L, CellUi::Command::Kind kind, int options)
     {
         CellUi& ui = self(L);
-        if (ui.commands.size() >= drawLimit) luaL_error(L, "too much drawn (12288 things)");
+        if (++ui.things > drawLimit) luaL_error(L, "too much drawn (12288 things)");
         ui.commands.emplace_back();
         CellUi::Command& c = ui.commands.back();
         c.kind = kind;
@@ -424,16 +425,27 @@ struct CellUiLua {
         lua_pushvalue(L, 1);
         lua_pushstring(L, ui.canvasKey.c_str());
         lua_concat(L, 2);   // the key stays Lua's: an error must not pass over a std::string
-        const std::size_t from = ui.commands.size();
-        if (const std::vector<CellUi::Command>* known = ui.keptAs(lua_tostring(L, 3))) {
-            if (from + known->size() > drawLimit) luaL_error(L, "too much drawn (12288 things)");
-            ui.commands.insert(ui.commands.end(), known->begin(), known->end());
+        const auto show = [&](const std::shared_ptr<CellUi::Kept>& k) {
+            ui.commands.emplace_back();
+            ui.commands.back().kind = CellUi::Command::Kind::kept, ui.commands.back().kept = k;
+        };
+        if (const auto known = ui.kept.find(lua_tostring(L, 3)); known != ui.kept.end()) {
+            if (ui.things + known->second->things > drawLimit) luaL_error(L, "too much drawn (12288 things)");
+            ui.things += known->second->things;
+            show(known->second);
             return 0;
         }
+        const std::size_t from = ui.commands.size(), before = ui.things;
         lua_pushvalue(L, 2);
         lua_call(L, 0, 0);
+        const auto fresh = std::make_shared<CellUi::Kept>();
+        const auto first = ui.commands.begin() + static_cast<std::ptrdiff_t>(from);
+        fresh->list.assign(std::make_move_iterator(first), std::make_move_iterator(ui.commands.end()));
+        fresh->things = ui.things - before;
+        ui.commands.erase(first, ui.commands.end());
         if (ui.kept.size() >= 400) ui.kept.clear();   // keys that change all the time: begun again
-        ui.kept[lua_tostring(L, 3)].assign(ui.commands.begin() + static_cast<std::ptrdiff_t>(from), ui.commands.end());
+        ui.kept[lua_tostring(L, 3)] = fresh;
+        show(fresh);
         return 0;
     }
     static int drawRect(lua_State* L)
@@ -563,9 +575,160 @@ struct CellUiLua {
     }
 };
 
+/// @brief folder.*: a panel that is in parts, each in a folder of its own that the user can write (the 99E's modules).
+///        What it reads is below `<the cells>/<the cell's name>` and nowhere else.
+struct CellUiFolder {
+    static constexpr std::size_t most = 1u << 20;     ///< The largest file read.
+    static constexpr int share = 300000;              ///< What one call of folder.guard may run.
+    static CellUi& self(lua_State* L) { return CellUiLua::self(L); }
+    static bool good(const std::string& name) { return !name.empty() && name.size() < 100 && name[0] != '/' && name.find("..") == std::string::npos && name.find('\\') == std::string::npos; }
+    static std::string root(CellUi& ui)
+    {
+        if (const char* dir = std::getenv("TWONK_MODULES"); dir && *dir) return dir;
+        const std::string cells = ui.host.folder();
+        return cells.empty() ? std::string() : cells + "/" + ui.desc.name;
+    }
+    static std::string made(CellUi& ui)
+    {
+        if (const char* dir = std::getenv("TWONK_MODULES_BUILT"); dir && *dir) return dir;
+        const std::string cells = ui.host.folder();
+        return cells.empty() ? std::string() : cells + "/../modules.built";
+    }
+    /// @brief Folder @p name: the user's, or the one that comes with the cell. "" for none.
+    static std::string dir(CellUi& ui, const std::string& name)
+    {
+        const std::string at = root(ui);
+        std::error_code ec;
+        if (at.empty() || !good(name)) return "";
+        for (const std::string& d : {at + "/" + name, at + "-examples/" + name})
+            if (std::filesystem::is_regular_file(d + "/processor.dsp", ec)) return d;
+        return "";
+    }
+    static long long stampOf(const std::string& file)
+    {
+        std::error_code ec;
+        const auto when = std::filesystem::last_write_time(file, ec);
+        return ec ? 0 : static_cast<long long>(when.time_since_epoch().count());
+    }
+    static bool read(const std::string& file, std::string& to)
+    {
+        std::error_code ec;
+        const auto size = std::filesystem::file_size(file, ec);
+        if (ec || size > most) return false;
+        std::ifstream f(file, std::ios::binary);
+        to.assign(std::istreambuf_iterator<char>(f), {});
+        return !f.bad();
+    }
+    /// @brief The path of file @p at of the folder named by the argument before it, "" where there is none.
+    static std::string fileAt(lua_State* L, int at)
+    {
+        const std::string file = luaL_checkstring(L, at), d = dir(self(L), luaL_checkstring(L, at - 1));
+        return d.empty() || !good(file) ? "" : d + "/" + file;
+    }
+    /// @brief Run the function below its @p args arguments, a while at most: what pcall leaves.
+    static int guarded(lua_State* L, int args)
+    {
+        lua_sethook(L, tooLong, LUA_MASKCOUNT, share);
+        const int r = lua_pcall(L, args, 1, 0);
+        lua_sethook(L, tooLong, LUA_MASKCOUNT, instructionLimit);
+        return r;
+    }
+    static int answer(lua_State* L, int r)   // the value; or nil and what is wrong
+    {
+        if (r == LUA_OK) return 1;
+        lua_pushnil(L), lua_insert(L, -2);
+        return 2;
+    }
+    static int stamp(lua_State* L)   // name: another number when its panel, or what the cell has made of it, has changed
+    {
+        CellUi& ui = self(L);
+        const std::string name = luaL_checkstring(L, 1), d = dir(ui, name);
+        lua_pushinteger(L, static_cast<lua_Integer>(static_cast<std::uint64_t>(good(name) ? stampOf(made(ui) + "/" + name + ".lua") : 0) * 31u + static_cast<std::uint64_t>(d.empty() ? 0 : stampOf(d + "/panel.lua"))));
+        return 1;
+    }
+    static int load(lua_State* L, const std::string& code, const char* name)   // the chunk, its globals the table on the top
+    {
+        const int env = lua_gettop(L);
+        if (luaL_loadbufferx(L, code.data(), code.size(), name, "t") != LUA_OK) return answer(L, LUA_ERRSYNTAX);
+        lua_pushvalue(L, env);
+        lua_setupvalue(L, -2, 1);
+        return answer(L, guarded(L, 0));
+    }
+    static int table(lua_State* L)   // name: the table the cell has written for it
+    {
+        CellUi& ui = self(L);
+        const std::string name = luaL_checkstring(L, 1);
+        std::string code;
+        if (!good(name) || !read(made(ui) + "/" + name + ".lua", code)) return 0;
+        lua_newtable(L);
+        return load(L, code, "=table");
+    }
+    static int run(lua_State* L)   // name, file, globals: what the script gives back, or nil and what is wrong
+    {
+        luaL_checktype(L, 3, LUA_TTABLE);
+        lua_settop(L, 3);
+        std::string code;
+        if (const std::string f = fileAt(L, 2); f.empty() || !read(f, code)) return 0;
+        lua_pushfstring(L, "=%s", lua_tostring(L, 2));
+        lua_insert(L, 3);
+        return load(L, code, lua_tostring(L, 3));
+    }
+    static int text(lua_State* L)   // name, file: its bytes, or nil
+    {
+        std::string s;
+        if (const std::string f = fileAt(L, 2); f.empty() || !read(f, s)) return 0;
+        lua_pushlstring(L, s.data(), s.size());
+        return 1;
+    }
+    static int guard(lua_State* L)   // f, ...: its value, or nil and what is wrong
+    {
+        luaL_checkany(L, 1);
+        return answer(L, guarded(L, lua_gettop(L) - 1));
+    }
+    static int image(lua_State* L)   // name, file, x, y, how large a dot is: its width and height, or nil and what is wrong
+    {
+        CellUi& ui = self(L);
+        const float x = CellUiLua::n(L, 3), y = CellUiLua::n(L, 4), size = CellUiLua::n(L, 5);
+        const char* wrong = nullptr;
+        std::shared_ptr<const Picture> p;
+        {   // (an error of Lua's must not pass over what is in here)
+            const std::string f = fileAt(L, 2);
+            if (f.empty()) wrong = "no such file";
+            else {
+                if (ui.pictures.size() > 100) ui.pictures.clear();
+                CellUi::Seen& s = ui.pictures[f];
+                if (const long long now = stampOf(f); now != s.stamp) {
+                    std::string bytes, why = "no such file";
+                    s.stamp = now, s.picture = nullptr;
+                    if (read(f, bytes)) {
+                        Picture got = readPng(bytes, why);
+                        if (got.w > 0) s.picture = std::make_shared<const Picture>(std::move(got));
+                    }
+                    if (!s.picture) std::fprintf(stderr, "cell panel %s: %s: %s\n", ui.desc.name, f.c_str(), why.c_str());
+                }
+                p = s.picture;
+                if (!p) wrong = "a PNG of 8 bits, at most 512 by 512, is needed";
+            }
+        }
+        if (wrong) {
+            lua_pushnil(L), lua_pushstring(L, wrong);
+            return 2;
+        }
+        if (ui.things >= drawLimit) p.reset(), luaL_error(L, "too much drawn (12288 things)");
+        ++ui.things;
+        ui.commands.emplace_back();
+        CellUi::Command& c = ui.commands.back();
+        c.kind = CellUi::Command::Kind::image, c.x = x, c.y = y, c.size = size, c.picture = p;
+        lua_pushinteger(L, p->w), lua_pushinteger(L, p->h);
+        return 2;
+    }
+};
+
 CellUi::CellUi(const cell::Descriptor& descriptor, const cellui::Sections& sections, Host& h, const std::string& name)
-    : desc(descriptor), host(h)
+    : own(std::make_unique<const cell::Descriptor>(descriptor)), desc(*own), host(h)
 {
+    for (std::uint32_t i = 0; i < desc.paramCount; ++i) params.emplace(desc.params[i].id, static_cast<int>(i));
+    for (std::uint32_t i = 0; i < desc.meterCount; ++i) meters.emplace(desc.meters[i].id, static_cast<int>(i));
     if (!sections.json.empty()) {
         std::vector<ctrlr::Param> given;
         for (std::uint32_t i = 0; i < desc.paramCount; ++i) {
@@ -668,7 +831,9 @@ void CellUi::loadLua(const std::string& code, const std::string& name)
     table("mine", {{"version", CellUiLua::mineVersion}, {"list", CellUiLua::mineList}, {"save", CellUiLua::mineSave}, {"remove", CellUiLua::mineRemove}});
     table("draw", {{"keep", CellUiLua::drawKeep}, {"rect", CellUiLua::drawRect}, {"line", CellUiLua::drawLine}, {"path", CellUiLua::drawPath}, {"circle", CellUiLua::drawCircle},
                    {"text", CellUiLua::drawText}, {"pixels", CellUiLua::drawPixels}, {"widget", CellUiLua::drawWidget}, {"knob", CellUiLua::drawKnob}, {"meter", CellUiLua::drawMeter},
-                   {"button", CellUiLua::drawButton}, {"pointer", CellUiLua::drawPointer}, {"fingers", CellUiLua::drawFingers}});
+                   {"button", CellUiLua::drawButton}, {"image", CellUiFolder::image}, {"pointer", CellUiLua::drawPointer}, {"fingers", CellUiLua::drawFingers}});
+
+    table("folder", {{"stamp", CellUiFolder::stamp}, {"table", CellUiFolder::table}, {"run", CellUiFolder::run}, {"text", CellUiFolder::text}, {"guard", CellUiFolder::guard}});
 
     // the chunk runs once, defining the hooks it has
     lua_sethook(L, tooLong, LUA_MASKCOUNT, instructionLimit);
@@ -726,18 +891,14 @@ bool CellUi::luaPanel() const { return !layout && onDraw >= 0; }
 
 int CellUi::find(const std::string& id) const
 {
-    for (std::uint32_t i = 0; i < desc.paramCount; ++i)
-        if (id == desc.params[i].id)
-            return static_cast<int>(i);
-    return -1;
+    const auto it = params.find(id);
+    return it == params.end() ? -1 : it->second;
 }
 
 int CellUi::findMeter(const std::string& id) const
 {
-    for (std::uint32_t m = 0; m < desc.meterCount; ++m)
-        if (id == desc.meters[m].id)
-            return static_cast<int>(m);
-    return -1;
+    const auto it = meters.find(id);
+    return it == meters.end() ? -1 : it->second;
 }
 
 int CellUi::widgetOf(int index, const std::string& asked) const
@@ -865,40 +1026,38 @@ int CellUi::lit(const std::string& id)
     return on;
 }
 
-const std::vector<CellUi::Command>* CellUi::keptAs(const char* key) const
+namespace {
+void spread(const std::vector<CellUi::Command>& from, std::vector<CellUi::Command>& to)
 {
-    const auto it = kept.find(key);
-    return it == kept.end() ? nullptr : &it->second;
+    for (const CellUi::Command& c : from)
+        if (c.kind == CellUi::Command::Kind::kept) spread(c.kept->list, to);
+        else to.push_back(c);
+}
+}  // namespace
+
+const std::vector<CellUi::Command>& CellUi::draw(const std::string& canvas, float w, float h, const Pointer& p)
+{
+    std::vector<Command> list;
+    draw(canvas, w, h, p, list);
+    flat.clear();
+    spread(list, flat);
+    return flat;
 }
 
 void CellUi::draw(const std::string& canvas, float w, float h, const Pointer& p, std::vector<Command>& into)
 {
-    draw(canvas, w, h, p);
-    commands.swap(into);
-}
-
-const std::vector<CellUi::Command>& CellUi::draw(const std::string& canvas, float w, float h, const Pointer& p)
-{
-    commands.clear();
-    if (!lua)
-        return commands;
-    pointer = p;
-    canvasKey = "\n" + canvas + ":" + std::to_string(w) + "x" + std::to_string(h);
-    if (canvas == "rack" && onRack >= 0) {
-        lua_rawgeti(lua, LUA_REGISTRYINDEX, onRack);
-        lua_pushnumber(lua, w);
-        lua_pushnumber(lua, h);
-        if (call(onRack, "onRack", 2))
-            lua_pop(lua, 1);
-        return commands;
+    commands.clear(), things = 0;
+    if (lua) {
+        pointer = p;
+        canvasKey = "\n" + canvas + ":" + std::to_string(w) + "x" + std::to_string(h);
+        const bool rack = canvas == "rack" && onRack >= 0;
+        int& ref = rack ? onRack : onDraw;
+        if (ref >= 0) {
+            lua_rawgeti(lua, LUA_REGISTRYINDEX, ref);
+            lua_pushnumber(lua, w), lua_pushnumber(lua, h);
+            if (!rack) lua_pushstring(lua, canvas.c_str());
+            if (call(ref, rack ? "onRack" : "onDraw", rack ? 2 : 3)) lua_pop(lua, 1);
+        }
     }
-    if (onDraw < 0)
-        return commands;
-    lua_rawgeti(lua, LUA_REGISTRYINDEX, onDraw);
-    lua_pushnumber(lua, w);
-    lua_pushnumber(lua, h);
-    lua_pushstring(lua, canvas.c_str());
-    if (call(onDraw, "onDraw", 3))
-        lua_pop(lua, 1);
-    return commands;
+    commands.swap(into);
 }

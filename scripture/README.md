@@ -23,6 +23,7 @@ reference to [api/](api/) (not kept in git).
 - [brain/mixer/usbaudio.md](brain/mixer/usbaudio.md)
 - [brain/os.md](brain/os.md)
 - [brain/share.md](brain/share.md)
+- [brain/ui-speed.md](brain/ui-speed.md) — what the interface costs, and how to measure it
 - [brain/samples/osdk.md](brain/samples/osdk.md)
 - [brain/samples/vintage.md](brain/samples/vintage.md) — drum packs of 232 vintage machines from a sample collection
 - [brain/samples/flstudio.md](brain/samples/flstudio.md) — drum packs from an FL Studio installation, and the pickers that file them
@@ -30,6 +31,7 @@ reference to [api/](api/) (not kept in git).
 - [brain/sd.md](brain/sd.md)
 - [brain/cells.md](brain/cells.md) — plugins as processes of their own (memfd, futex, pidfd)
 - [brain/cells/modular.md](brain/cells/modular.md) — the 99€ page's modular rack
+- [brain/cells/modular-folder.md](brain/cells/modular-folder.md) — your own module for it: a folder with a Faust program and a panel in Lua, which the brain compiles
 - [brain/cells/modular-module.md](brain/cells/modular-module.md) — writing a module for it, in C++ or in Faust and Lua: a guide with examples, testing and deploying
 - [brain/test.md](brain/test.md) — the host tests, built and run in parallel
 - [brain/tb303.md](brain/tb303.md) — the 303s' patterns and their RANDOM page

@@ -43,12 +43,16 @@ public:
         g = tangent(pi * 5.0 / rate);
     }
     void begin(const cell::Io& io) override { bus = &io; }
-    void sample(int f) override
+    void sample(int f) override { come(f), leave(f); }
+    void come(int f)
     {
         for (std::size_t i = 0; i < 4; ++i) {
             now[i] += (gain[i] - now[i]) * 0.002;   // a knob turned does not click
             out[i] = std::clamp(static_cast<double>(bus->in[i][f]) * volts * now[i], -rail, rail);
         }
+    }
+    void leave(int f)
+    {
         for (std::size_t o = 0; o < 4; ++o) {
             now[4 + o] += (gain[4 + o] - now[4 + o]) * 0.002;
             const double l = in[2 * o], r = has(static_cast<int>(2 * o + 1)) ? in[2 * o + 1] : l;

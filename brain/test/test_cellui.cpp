@@ -22,6 +22,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <functional>
 #include <map>
@@ -364,10 +365,10 @@ int main(int, char** argv)
             CHECK(got == want);
         }
         std::vector<CellUi::Command> list;
-        ui.draw("", 200, 100, {}, list);
-        CHECK(list.size() == 3);
-        ui.draw("", 200, 100, {}, list);
-        CHECK(list.size() == 3);
+        for (int i = 0; i < 2; ++i) {   // kept as one thing, with what is in it
+            ui.draw("", 200, 100, {}, list);
+            CHECK(list.size() == 2 && list[0].kept && list[0].kept->list.size() == 2 && list[1].text == "3");
+        }
         ui.draw("", 77, 100, {});   // more than a canvas may draw, the second time from what was kept
         CHECK(ui.error().find("too much drawn") != std::string::npos);
     }
@@ -1100,6 +1101,95 @@ int main(int, char** argv)
         tap(14 + 250 + 400, 154 + 230 + 110);
         CHECK(host.mine.empty() && ui.error().empty());
         if (!ui.error().empty()) std::printf("  %s\n", ui.error().c_str());
+    }
+
+    // the 99€ rack's modules that are folders: with a face, without, with one that does wrong
+    {
+        namespace fs = std::filesystem;
+        char made[] = "/tmp/twonk-test-folders-XXXXXX";
+        CHECK(mkdtemp(made) != nullptr);
+        const std::string root = made;
+        fs::create_directories(root + "/99E"), fs::create_directories(root + "/built");
+        fs::copy("../cells/modular/examples", root + "/99E-examples", fs::copy_options::recursive);
+        setenv("TWONK_MODULES", (root + "/99E").c_str(), 1), setenv("TWONK_MODULES_BUILT", (root + "/built").c_str(), 1);
+        const auto put = [&](const std::string& file, const std::string& text) { fs::create_directories(fs::path(root + "/" + file).parent_path()), std::ofstream(root + "/" + file) << text; };
+        const auto knob = [](const std::string& id, const std::string& rest = "kind = \"k\", unit = \"\", min = 0, max = 16, init = 5, step = 1, log = false, menu = {}") { return "{ id = \"" + id + "\", " + rest + " },"; };
+        put("built/.list.lua", "return { { \"euclid\", 1 }, { \"fold\", 2 }, { \"strikes\", 3 }, { \"bad\", 4 } }");
+        put("built/euclid.lua", "return { name = \"EUCLID\", knobs = {" + knob("STEPS") + knob("HITS") + knob("ROTATE") + "}, meters = {" + knob("step") + "}, ins = { { \"clock\", \"clock\" }, { \"reset\", \"\" }, { \"hits\", \"cv\" } }, outs = { { \"gate\", \"gate\" }, { \"off\", \"\" }, { \"accent\", \"\" } } }");
+        put("built/fold.lua", "return { name = \"\", knobs = {" + knob("FOLD") + knob("HZ", "kind = \"k\", unit = \"Hz\", min = 20, max = 20000, init = 500, step = 0, log = true, menu = {}") + knob("SHAPE", "kind = \"k\", unit = \"\", min = 0, max = 1, init = 0, step = 1, log = false, menu = { \"SINE\", \"TRIANGLE\" }") + knob("ON", "kind = \"c\", unit = \"\", min = 0, max = 1, init = 0, step = 1, log = false, menu = {}") + "}, meters = {" + knob("OUT") + "}, ins = { { \"in\", \"\" } }, outs = { { \"out\", \"\" }, { \"octave\", \"\" } } }");
+        put("built/strikes.lua", "return { name = \"STRIKES\", knobs = {" + knob("SOUND", "kind = \"k\", unit = \"\", min = 0, max = 2, init = 0, step = 1, log = false, menu = { \"LOW\", \"WOOD\", \"METAL\" }") + knob("TUNE") + knob("DECAY") + knob("LEVEL") + knob("HIT", "kind = \"b\", unit = \"\", min = 0, max = 1, init = 0, step = 1, log = false, menu = {}") + "}, meters = {" + knob("env") + "}, ins = { { \"trig\", \"\" }, { \"voct\", \"\" }, { \"pick\", \"\" } }, outs = { { \"left\", \"\" }, { \"right\", \"\" } } }");
+        put("built/bad.lua", "return { name = \"\", knobs = {" + knob("A") + "}, meters = {}, ins = {}, outs = { { \"out\", \"\" } } }");
+        put("99E/bad/processor.dsp", "process = 0;");
+        cellui::Sections sections;
+        std::string error;
+        CHECK(cellui::readSections("./modular_test", sections, error));
+        const auto dRoom = std::make_unique<cell::Descriptor>(); cell::Descriptor& d = *dRoom;
+        rack::describe(d);
+        const auto show = [&](std::vector<std::pair<const char*, int>> modules, int frames, const std::function<void(CellUi&, FakeHost&)>& then) {
+            FakeHost host;
+            host.own = "e99.";
+            for (unsigned i = 0; i < d.paramCount; ++i) host.values[static_cast<int>(i)] = d.params[i].def, host.texts[static_cast<int>(i)] = "0";
+            CellUi ui(d, sections, host, "modular");
+            int n = 0;
+            for (const auto& [name, number] : modules) {
+                const std::string id = "ow" + std::to_string(++n);
+                host.values[ui.find(id + ".at")] = static_cast<float>(n), host.values[ui.find(id + ".prog")] = static_cast<float>(number);
+                host.texts[ui.find(id + ".prog")] = name, host.texts[ui.find(id + ".run")] = "PLAYS";
+            }
+            for (int f = 0; f < frames; ++f) ui.draw("", 2000, 1000, {});
+            if (!ui.error().empty()) std::printf("  %s\n", ui.error().c_str());
+            CHECK(ui.error().empty());
+            then(ui, host);
+        };
+        const auto count = [](CellUi& ui, CellUi::Command::Kind kind) {
+            int n = 0;
+            for (const CellUi::Command& c : ui.draw("", 2000, 1000, {})) n += c.kind == kind;
+            return n;
+        };
+        const std::size_t all = 3;
+        show({{"euclid", 1}, {"fold", 2}, {"strikes", 3}}, 3, [&](CellUi& ui, FakeHost& host) {
+            CHECK(count(ui, CellUi::Command::Kind::image) == 1);   // the drum, out of its folder
+            CHECK(count(ui, CellUi::Command::Kind::pixels) > 60);
+            // tapped all over: values move, within their ranges, and nothing goes wrong
+            for (float y = 100; y < 960; y += 23)
+                for (float x = 500; x < 1500; x += 31) {
+                    CellUi::Pointer p;
+                    p.inside = p.down = p.pressed = true, p.x = x, p.y = y;
+                    ui.draw("", 2000, 1000, p), p.pressed = false, p.x += 15;
+                    ui.draw("", 2000, 1000, p), ui.draw("", 2000, 1000, {});
+                }
+            CHECK(ui.error().empty() && host.sets > 100);
+            std::set<int> moved;
+            for (std::size_t m = 1; m <= all; ++m)
+                for (int k = 1; k <= 16; ++k)
+                    if (const int i = ui.find("ow" + std::to_string(m) + ".k" + std::to_string(k)); host.values[i] >= 0.0f) moved.insert(host.values[i] <= 1.0f ? i : -1);
+            CHECK(moved.size() >= 10 && !moved.count(-1));
+        });
+        // a face that is wrong is its own trouble: the rack goes on
+        for (const char* face : {"return { draw = function() nothing.here() end }", "return { draw = function() while true do end end }", "return { draw = function(", "return 5", "while true do end", "return { draw = function() knob(\"B\", 1, 1) end }",
+                                 "return { face = function() image(\"none.png\", 0, 0) string.rep = nil math.floor = nil end, hp = \"x\", ins = 3, colour = {}, draw = function() read(\"../../etc/passwd\") rect(1, 1, 5, 5) end }"}) {
+            put("99E/bad/panel.lua", face);
+            show({{"bad", 4}, {"euclid", 1}}, 5, [&](CellUi& ui, FakeHost&) { CHECK(count(ui, CellUi::Command::Kind::pixels) > 20); });
+        }
+        put("99E/bad/panel.lua", "assert = nil\nif load or require or io or os or param or folder or core or pcall or setmetatable or _G then error(\"out\") end\nreturn { draw = function(w, h) rect(0, 0, 77, 77, {}) end }");
+        show({{"bad", 4}}, 3, [&](CellUi& ui, FakeHost&) {
+            int n = 0;
+            for (const CellUi::Command& c : ui.draw("", 2000, 1000, {})) n += c.kind == CellUi::Command::Kind::rect && std::fabs(c.w - 77.0f * 930.0f / 880.0f) < 0.1f;
+            CHECK(n == 1);   // it ran, and none of those was there
+        });
+        // taken from the list: into the first free slot, at the row's end
+        {
+            const std::string at = "function onDraw(w, h, canvas)";
+            sections.lua.replace(sections.lua.find(at), at.size(), at + "\n  if not opened then opened, menu = true, { kind = \"folders\" } end");
+            show({{"euclid", 1}}, 1, [&](CellUi& ui, FakeHost& host) {
+                CellUi::Pointer p;
+                p.inside = p.down = p.pressed = true, p.x = 300 + 2 * 480, p.y = 430;
+                ui.draw("", 2000, 1000, p), ui.draw("", 2000, 1000, {});
+                CHECK(host.values[ui.find("ow2.prog")] == 3.0f && host.values[ui.find("ow2.at")] == 2.0f && ui.error().empty());
+            });
+        }
+        fs::remove_all(root);
+        unsetenv("TWONK_MODULES"), unsetenv("TWONK_MODULES_BUILT");
     }
 
     // the 99€ rack: a patch loaded, plugs moved, pulled out and put in by drag and by taps, a module moved and taken out, a patch kept

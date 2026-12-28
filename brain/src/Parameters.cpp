@@ -49,6 +49,7 @@ void Parameter::set(float v)
         next = std::round(next);
     currentValue.store(next, std::memory_order_relaxed);
     changeGeneration.fetch_add(1, std::memory_order_release);
+    anyChange.fetch_add(1, std::memory_order_release);
 }
 
 void Parameter::nudge(int steps)

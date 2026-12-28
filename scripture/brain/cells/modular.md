@@ -6,7 +6,9 @@ into it, its outputs are mixer strips, notes come in as CV and gates and go out 
 
 | Part | Where |
 |---|---|
-| The program: runs the modules, sample by sample, with the cables between them | [main.cpp](../../../brain/cells/modular/main.cpp) |
+| The program: the modules and the cables between them | [main.cpp](../../../brain/cells/modular/main.cpp) |
+| In which order they are computed, and how many samples at a time | [Run.hpp](../../../brain/cells/modular/Run.hpp) |
+| Modules that are folders | [Own.hpp](../../../brain/cells/modular/Own.hpp), [examples/](../../../brain/cells/modular/examples) |
 | The modules there are, how values and lamps are laid out, a module's base class | [Rack.hpp](../../../brain/cells/modular/Rack.hpp), [Describe.hpp](../../../brain/cells/modular/Describe.hpp) |
 | COLLIDE 4 | [Collide4.hpp](../../../brain/cells/modular/Collide4.hpp) |
 | BXR | [Bxr.hpp](../../../brain/cells/modular/Bxr.hpp) |
@@ -366,18 +368,28 @@ The cell keeps the sweeps (`cell::Trace`, ABI 18), the panel reads them with `tr
 
 ## Another module
 
+**[A folder](modular-folder.md)** on the brain with a Faust program and, if you like, a panel in Lua is a module: the brain compiles it itself.
+To build one into the rack:
 [modular-module.md](modular-module.md) is the guide: in C++ or in Faust, its panel in Lua, tests, onto the brain, with a complete
 example of each.
 
 - What there is stays where it is in `kinds` and `list` (Rack.hpp), new ones go to the end: a session keeps a cable as its
   output's number (16 to a module, in the list's order).
 - A module's `.at` is its place: 25 x (row - 1) + its number in the row, from 1; 0 is not there.
-- The limits: 512 values (496 are taken) and 256 meters (198) a cell; the core can modulate the first 64 values, which are the
+- The limits: 1536 values (892 are taken) and 640 meters (405) a cell; the core can modulate the first 64 values, which are the
   modules' knobs in the order of `list`: up to the first ADSR's DECAY.
 
 ## What it costs
 
 On the brain (Pi 4 at 2.1 GHz), with AUDIO I/O and MIDI > CV in the rack: 6.4 % of a core with one COLLIDE 4 patched as a
-frequency shifter with MAG and PHASE in use, 10 % with two. Modules that are not in the rack cost nothing, nor do outputs
+frequency shifter with MAG and PHASE in use, 10 % with two. All 46 modules that are built in, each heard, are 48 %. Modules that are not in the rack cost nothing, nor do outputs
 nobody listens to. An FV-1 is 3.4 to 5.6 % by its program, up to 9.4 % with CLOCK at its fastest. An ENVELATOR is 2.7 %, a BORG FILTERS 6.3, a MIXOLATOR 2.6 and a WOGGLE BUG 4.0, AUDIO I/O with it. The core waits for the cell within its block, so the rack's strips are not late. `test_modular` prints
 the cost where it runs.
+
+**How it is computed** (Run.hpp). The cables give the order: a module comes after those it hears, whatever their places are. It is computed
+32 samples at a time, so that the processor stays with one module's code and memory. Modules in a ring of cables (feedback) take turns
+every sample instead, and the ring is one sample late in one place. A cable costs no time anywhere else.
+
+**Not a process or a thread for each module.** A process each would make every cable a block late, and feedback patches need one sample.
+Threads would work for branches that do not hear each other, but there is too little to share out: a patch of the factory's is 4 to 12 %
+of a core, a module mostly 1 to 6, and all of them at once 48. It was not built, and would be worth it for racks that come near a whole core. The rack as a whole is a process of its own, on whatever core is free.

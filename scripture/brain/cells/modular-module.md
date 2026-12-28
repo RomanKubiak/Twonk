@@ -5,6 +5,9 @@ read "What you need to know", pick a route, follow its example step by step, the
 What the rack is and how it is played: [modular.md](modular.md). A plugin outside the rack (an insert effect, a synth) is a
 cell of its own: [cells.md](../cells.md), "Writing a cell".
 
+**The quickest way is not here**: a folder on the brain with a Faust program and a Lua panel is a module, without any build.
+[modular-folder.md](modular-folder.md). What follows is for a module that is built into the rack.
+
 | Route | You write | Build needed | You get | Example |
 |---|---|---|---|---|
 | **A. Your own Faust file** | one `.dsp` file | no | another sound inside a module that exists, with its knobs and jacks | [TREMOLO](#route-a-a-faust-file-of-your-own) |
@@ -27,7 +30,7 @@ If a patch no longer applies because the rack has moved on, do the same steps by
 ## What you need to know
 
 1. **One program runs the whole rack.** All modules are in the cell `modular`
-   ([brain/cells/modular/](../../../brain/cells/modular)), a process of its own. It computes sample by sample, at 48 kHz.
+   ([brain/cells/modular/](../../../brain/cells/modular)), a process of its own, at 48 kHz. A module is asked for one sample at a time.
 2. **Everything is in volts.** Audio is ±5 V, CV 0 to 10 V, pitch 1 V per octave with 0 V = C2, a gate 5 V. Read a gate as
    high above 1 V. Keep outputs within ±12 V. In the mixer 10 V is full scale (0 dBFS).
 3. **A module is four lists**: knobs, settings, inputs, outputs. Together they are its `Panel` (C++). A knob is a number that
@@ -195,14 +198,14 @@ order of `Kind`.
 
 ```cpp
             // in RackCell(), with the others
-            case slew: made[m] = std::make_unique<Slew>(); break;
+            case slew: put<Slew>(m); break;
 
-        // in apply(): add it to the order the modules run in
-        for (const Kind first : {audioIo, midiCv, decay, lfo, adsr, slew, vco, ..., scope})
+        // further down in RackCell(): add it to the order
+        constexpr std::array ranks{audioIo, midiCv, decay, lfo, adsr, slew, vco, ..., scope};
 ```
 
-A module that runs after its source hears it in the same sample, otherwise one sample later. So sources come first: SLEW
-stands after LFO and ADSR, before the VCO it will bend. A kind that is missing from this order never runs at all.
+The cables decide the order. This one counts only in a ring of cables (feedback), where one has to begin: sources first, so SLEW
+stands after LFO and ADSR, before the VCO it will bend. A kind that is missing here does not compile.
 
 **5. The page**: `cells/modular/panel.lua`, in four places.
 
@@ -323,7 +326,7 @@ The order of b) and d) has to be the same. The third entry in b) must be the mod
 `faust.fo`. A Faust module has at most 8 knobs and 8 settings. Without a format a knob is shown as a percentage;
 other words go into `FaustModule::text`.
 
-**5. Describe.hpp and main.cpp.** In `panelOf` add `faustPanel(foldKind)` at the end. In `apply()` add `foldKind` to the order,
+**5. Describe.hpp and main.cpp.** In `panelOf` add `faustPanel(foldKind)` at the end. Add `foldKind` to `ranks`,
 after `vco`. It needs no `case`: everything without one is made as a Faust module.
 
 **6. The page**: `cells/modular/panel.lua`, the same four places. `faust(...)` sets the jacks out and puts Faust's logo at the top
@@ -510,8 +513,8 @@ its knobs, what it costs.
 
 | What | Limit | Taken (2026-12-28) |
 |---|---|---|
-| Values in the rack | 1024 | 676 |
-| Outputs and other meters | 512 | 309 |
+| Values in the rack | 1536 | 892 |
+| Outputs and other meters | 640 | 405 |
 | Inputs, outputs of one module | 16 each | |
 | Names of one setting | 8 | |
 | Letters of an id with its module, of a value's text | 23 | |
@@ -533,7 +536,7 @@ by cables, inside the rack.
 | What you see | Why |
 |---|---|
 | `module 37: sl1 in Rack.hpp, ... in panel.lua` in the test | the two lists differ in order or number |
-| The module is there, but silent, and its knobs do nothing | its kind is missing from the order in `apply()`, main.cpp |
+| `a kind the order does not have would never run` | it is missing from `ranks`, main.cpp |
 | A cable comes out of the wrong jack | `outs` in panel.lua and in the C++ `Panel` have different orders |
 | The whole page is gone, an error under it: `no parameter sl1.xx` | an id in panel.lua that the `Panel` does not have |
 | `static assertion failed` at `faustCount` | faustCount, faustPrograms and builtIn() don't have the same number of entries |
@@ -541,7 +544,7 @@ by cables, inside the rack.
 | `NEEDS 3 IN, 1 OUT` at a module's foot (route A) | `process` has another number of inputs or outputs |
 | Knobs crackle | the value jumps: smooth it (`smooth` in Faust, `now += (want - now) * 0.002` in C++) |
 | Loud noise or silence after a while | a number that is not finite, or a feedback that grows: clamp it. The outputs of Faust modules are checked for this, those of native ones are not |
-| `cell ...: built for abi 19, the core is 20: rebuild it` in the journal | only some of the cells were deployed after a change of the ABI |
+| `cell ...: built for abi 20, the core is 21: rebuild it` in the journal | only some of the cells were deployed after a change of the ABI |
 | Old projects have wrong cables | something was inserted into `list` or an output list instead of added at the end |
 
 ## Modules to learn from
@@ -565,7 +568,7 @@ For an agent, or for the second time. Nothing in `list`, `Kind` or any `outs` ma
 - [ ] B: `<Name>.hpp` with the class and its `Panel`. C: `faust/<name>.dsp`, `generate.sh`, and Faust.hpp in four places
 - [ ] Rack.hpp: `Kind`, `list`; C: `faustCount`
 - [ ] Describe.hpp: `panelOf`; B: the `#include`
-- [ ] main.cpp: the order in `apply()`; B: the `case`
+- [ ] main.cpp: `ranks`; B: the `case`
 - [ ] panel.lua: `list`, `kinds.xx`, `bodies.xx`, `offers`
 - [ ] test_modular.cpp: a function, its call, `storm()`
 - [ ] `make run-test_modular`; the panel's test; a picture looked at

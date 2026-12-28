@@ -231,6 +231,7 @@ private:
         bool setCoreValue(const std::string& id, float value) override;
         std::vector<std::pair<int, std::string>> choices(const std::string& id) override { return rack->coreChoices ? rack->coreChoices(id) : std::vector<std::pair<int, std::string>>{}; }
         double tempo() override;
+        std::string folder() override;
         double beat() override;
         bool running() override;
         std::string slot() override;
@@ -253,6 +254,8 @@ private:
         std::vector<float> values;     ///< ... their values.
         std::vector<int> bound;        ///< Our index -> the cell's, -1 unbound.
         unsigned int boundGeneration = 0;
+        std::vector<Parameter*> own;   ///< The core's parameter for each of the cell's, as of @ref ownVersion of the list of parameters.
+        std::uint64_t ownVersion = ~std::uint64_t{0};
         std::vector<float> meters;     ///< The latest readings, by the cell's index.
         Parameter* sidechain = nullptr;   ///< "<prefix>.<key>.sc.track", for a cell that takes a sidechain.
         Parameter* line = nullptr;        ///< "<prefix>.<key>.midi.line", for one that takes notes.

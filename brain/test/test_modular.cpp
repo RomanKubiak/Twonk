@@ -1762,6 +1762,148 @@ void costOf(const char* name)
     }
 }
 
+/// @brief Modules that are folders (Own.hpp).
+void folders()
+{
+    std::puts("modules that are folders:");
+    namespace fs = std::filesystem;
+    char dir[] = "/tmp/twonk-test-own-XXXXXX";
+    CHECK(mkdtemp(dir) != nullptr);
+    const std::string root = dir, mine = root + "/99E", built = root + "/built";
+    fs::create_directories(mine);
+    fs::copy("../cells/modular/examples", mine + "-examples", fs::copy_options::recursive);
+    setenv("TWONK_MODULES", mine.c_str(), 1), setenv("TWONK_MODULES_BUILT", built.c_str(), 1);
+    const auto until = [](Rig& r, const std::string& id, const std::function<bool(const std::string&)>& done) {
+        const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(60);
+        while (!done(r.text(id)) && std::chrono::steady_clock::now() < end) r.run(0.002), std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        r.run(0.01);
+        return r.text(id);
+    };
+    const auto settled = [](const std::string& s) { return s != "-" && s != "COMPILING..."; };
+    const auto number = [&](const std::string& name) {
+        const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+        while (std::chrono::steady_clock::now() < end) {
+            std::ifstream f(built + "/numbers.txt");
+            int n;
+            for (std::string s; f >> n && std::getline(f >> std::ws, s);)
+                if (s == name) return n;
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        }
+        return 0;
+    };
+    const auto write = [&](const std::string& name, const std::string& code) { fs::create_directories(mine + "/" + name), std::ofstream(mine + "/" + name + "/processor.dsp") << code; };
+    write("gain", "declare ins \"in:audio, by=10\";\nimport(\"stdfaust.lib\");\ng = hslider(\"[0]GAIN\", 0.5, 0, 2, 0.01);\nf = hslider(\"[1]TONE[unit:Hz][scale:log]\", 1000, 10, 100000, 1);\nm = nentry(\"[2]KIND[style:menu{'one':1;'three':3}]\", 1, 1, 3, 1);\nprocess(x, by) = x*g*m*by/10 : hbargraph(\"level\", -12, 12), f/10000;\n");
+    bool there = true;
+    {
+        Rig r({"io1", "ow1", "ow2", "ow3", "ow4"});
+        const int gain = number("gain"), euclid = number("euclid"), strikes = number("strikes"), fold = number("fold");
+        CHECK(gain > 0 && euclid > 0 && strikes > 0 && fold > 0);
+        r.feed = [](int, long) { return 0.4; };
+        r.set("ow1.prog", gain), r.cable("io1.a", "ow1.i1");
+        const std::string s = until(r, "ow1.run", settled);
+        if (s == "FAUST IS NOT INSTALLED") std::puts("  NOT TESTED: there is no program faust here (TWONK_FAUST_PROGRAM)"), there = false;
+        else {
+            CHECK(s == "PLAYS" && r.text("ow1.prog") == "gain");
+            near("as the program has it: half", r.volt("ow1.o1"), 2, 1e-4);
+            CHECK(r.text("ow1.k1") == "0.50" && r.text("ow1.k2") == "1.00 kHz" && r.text("ow1.k3") == "ONE" && r.text("ow1.k9") == "-");
+            near("where its knob stands", static_cast<double>(r.cell->stands(r.index("ow1.k1"), -1)), 0.25, 1e-6);
+            r.set("ow1.k1", 1), r.set("ow1.k3", 1), r.set("ow1.k2", 0.75);
+            near("turned up, KIND 3", r.volt("ow1.o1"), 12, 1e-3);
+            near("a logarithmic one", r.volt("ow1.o2"), 1, 1e-3);
+            CHECK(r.text("ow1.k2") == "10.00 kHz" && r.text("ow1.k3") == "THREE");
+            r.set("ow1.k1", 0.25), r.cable("io1.b", "ow1.i2");
+            r.feed = [](int c, long) { return c == 0 ? 0.1 : c == 1 ? 0.5 : 0.0; };
+            near("its second input, which has 10 V alone", r.volt("ow1.o1"), 0.75, 1e-3);
+            std::vector<float> m(static_cast<std::size_t>(rack::layout().meters));
+            r.cell->readMeters(m.data(), static_cast<int>(m.size()));
+            near("its meter", static_cast<double>(m[static_cast<std::size_t>(rack::layout().of[static_cast<std::size_t>(Rig::code("ow1.o1") - 1) / rack::outsEach].lamps)]), 0.75, 1e-3);
+            // changed while it plays; broken; and well again
+            write("gain", "process(x, by) = x*3, 0;\n");
+            until(r, "ow1.k1", [](const std::string& t) { return t == "-"; });
+            near("another program: at once", r.volt("ow1.o1"), 3, 1e-3);
+            write("gain", "process(x, by) = x*,;\n");
+            CHECK(until(r, "ow1.run", [](const std::string& t) { return t.rfind("LINE 1", 0) == 0; }).rfind("LINE 1", 0) == 0);
+            near("a mistake: the last one plays on", r.volt("ow1.o1"), 3, 1e-3);
+            CHECK(fs::exists(mine + "/gain/compiler.log"));
+            write("gain", "process = par(i, 9, _);\n");
+            CHECK(until(r, "ow1.run", [](const std::string& t) { return t.rfind("AT MOST", 0) == 0; }) == "AT MOST 8 IN, 8 OUT");
+            write("gain", "import(\"part.lib\");\nprocess(x, by) = twice(x), 1/(by - by');\n"), std::ofstream(mine + "/gain/part.lib") << "twice(x) = 2*x;\n";
+            until(r, "ow1.run", [](const std::string& t) { return t == "PLAYS"; });
+            CHECK(!fs::exists(mine + "/gain/compiler.log"));
+            near("what makes no number is silence", r.volt("ow1.o1"), 0, 1e-6);
+            // the examples
+            r.set("ow2.prog", euclid), r.set("ow3.prog", strikes), r.set("ow4.prog", fold);
+            for (const char* id : {"ow2.run", "ow3.run", "ow4.run"}) CHECK(until(r, id, settled) == "PLAYS");
+            r.feed = [](int c, long n) { return c == 0 ? (n % 480 < 240 ? 0.5 : 0.0) : c == 1 ? 0.5 * std::sin(6.2831853 * 100.0 * static_cast<double>(n) / 48000.0) : 0.0; };
+            r.cable("io1.a", "ow2.i1"), r.probe("ow2.o1", 1), r.run(1.6);
+            int hits = 0;
+            for (std::size_t i = 1; i < r.out[0].size(); ++i) hits += r.out[0][i] > 0.5 && r.out[0][i - 1] <= 0.5;
+            CHECK(hits >= 49 && hits <= 51);   // five of sixteen, ten rounds
+            r.cable("ow2.o3", "ow3.i1"), r.probe("ow3.o1", 1), r.run(1.0);
+            double loud = 0;
+            for (const double x : r.out[0]) loud = std::max(loud, std::fabs(10.0 * x));
+            std::printf("  STRIKES: %.2f V at most\n", loud);
+            CHECK(loud > 2.0 && loud < 6.0);
+            r.cable("io1.b", "ow4.i1"), r.probe("ow4.o1", 1), r.run(0.5);
+            loud = 0;
+            for (const double x : r.out[0]) loud = std::max(loud, std::fabs(10.0 * x));
+            CHECK(loud > 3.0 && loud < 5.6);
+        }
+    }
+    if (there) {
+        const auto begin = std::chrono::steady_clock::now();
+        Rig r({"io1", "ow1"});
+        r.set("ow1.prog", number("strikes"));
+        CHECK(until(r, "ow1.run", settled) == "PLAYS");
+        const double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - begin).count();
+        std::printf("  the next start has it after %.2f s\n", s);
+        CHECK(s < 1.5);
+    }
+    if (there) {   // one that takes the rack down is not begun again, until it has changed
+        write("bad", "boom = ffunction(float boom(float), \"boom.h\", \"\");\nprocess = boom;\n"), std::ofstream(mine + "/bad/boom.h") << "static float boom(float x) { return x > 1 ? *(volatile float*)8 : x; }\n";
+        std::fflush(stdout);
+        const pid_t child = fork();
+        if (child == 0) {
+            Rig r({"io1", "ow1"});
+            r.set("ow1.prog", number("bad"));
+            if (until(r, "ow1.run", settled) != "PLAYS") _exit(1);
+            r.run(0.05), r.feed = [](int, long) { return 0.5; }, r.cable("io1.a", "ow1.i1"), r.run(0.1);
+            _exit(2);
+        }
+        int status = 0;
+        CHECK(waitpid(child, &status, 0) == child && WIFSIGNALED(status) && WTERMSIG(status) == SIGSEGV);
+        Rig r({"io1", "ow1"});
+        r.set("ow1.prog", number("bad"));
+        CHECK(until(r, "ow1.run", settled) == "IT TOOK THE RACK DOWN");
+        std::ofstream(mine + "/bad/boom.h") << "static float boom(float x) { return 2 * x; }\n";
+        CHECK(until(r, "ow1.run", [](const std::string& t) { return t == "PLAYS"; }) == "PLAYS");
+    }
+    fs::remove_all(root);
+    unsetenv("TWONK_MODULES"), unsetenv("TWONK_MODULES_BUILT");
+}
+
+/// @brief A rack with everything in it: five voices' worth of modules, each heard.
+void fullCost()
+{
+    Rig r;
+    float at = 0;
+    for (const rack::Place& p : rack::list) r.values[static_cast<std::size_t>(r.index(std::string(p.id) + ".at"))] = ++at;
+    r.give();
+    int last = -1;
+    for (int m = 0; m < rack::modules; ++m) {   // a chain: the first output into the next one's first input
+        const rack::Panel& p = rack::panelOf(rack::list[m].kind);
+        if (rack::list[m].kind == rack::audioIo) continue;
+        if (!p.ins.empty() && last >= 0) r.values[static_cast<std::size_t>(r.index(std::string(rack::list[m].id) + "." + p.ins[0].id + ".from"))] = static_cast<float>(rack::outCode(last, 0));
+        if (!p.outs.empty()) last = m;
+    }
+    r.give(), r.cable("ba1.cv", "io1.o1l");
+    timespec a{}, b{};
+    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &a);
+    r.run(3.0);
+    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &b);
+    std::printf("  all %d modules: %.2f %% of a core here\n", rack::modules, (static_cast<double>(b.tv_sec - a.tv_sec) + static_cast<double>(b.tv_nsec - a.tv_nsec) * 1e-9) / 3.0 * 100.0);
+}
+
 void process()
 {
     std::puts("the program itself:");
@@ -1844,6 +1986,7 @@ int main(int argc, char** argv)
         [] { wiardCost(); },
         [] { decayIs(); },
         [] { ownFile(); },
+        [] { folders(); },
         [] { everyPatch(); },
         [] { storm(); },
         [] { cost(); },
@@ -1853,6 +1996,7 @@ int main(int argc, char** argv)
         [] { costOf("PLUCKED STRING"); },
         [] { costOf("BBD FLANGER"); },
         [] { costOf("SHIMMER"); },
+        [] { fullCost(); },
         [] { process(); }};
     const std::size_t parts = argc > 2 ? static_cast<std::size_t>(std::max(1, std::atoi(argv[2]))) : 1, mine = argc > 2 ? static_cast<std::size_t>(std::atoi(argv[1])) - 1 : 0;
     for (std::size_t i = mine; i < all.size(); i += parts) all[i]();

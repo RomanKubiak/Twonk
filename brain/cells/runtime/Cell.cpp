@@ -1,6 +1,7 @@
 #include "Cell.hpp"
 
 #include <algorithm>
+#include <bitset>
 #include <cerrno>
 #include <chrono>
 #include <cmath>
@@ -44,12 +45,21 @@ void prefaultStack()
     for (std::size_t i = 0; i < sizeof stack; i += 4096) stack[i] = 0;
 }
 
-void writeTexts(Instance& in, const Processor& p, const Descriptor& d, const float* values)
+/// @brief The values' words. @p told: the values they were last written for, to write only what has moved since;
+///        null for all of them. Hundreds of words take longer than some cells' sound.
+void writeTexts(Instance& in, const Processor& p, const Descriptor& d, const float* values, const float* told = nullptr)
 {
+    std::bitset<maxParams> moved;
+    if (told) {
+        for (std::uint32_t i = 0; i < d.paramCount; ++i)
+            if (told[i] != values[i]) moved[static_cast<std::size_t>(std::clamp(p.wordsWith(static_cast<int>(i)), 0, maxParams - 1))] = true;
+        if (moved.none()) return;
+    }
     const std::uint32_t s = in.textSeq.load(std::memory_order_relaxed);
     in.textSeq.store(s + 1, std::memory_order_relaxed);
     std::atomic_thread_fence(std::memory_order_release);
     for (std::uint32_t i = 0; i < d.paramCount; ++i) {
+        if (told && !moved[static_cast<std::size_t>(std::clamp(p.wordsWith(static_cast<int>(i)), 0, maxParams - 1))]) continue;
         char t[textSize] = {};
         const ParamInfo& info = d.params[i];   // the default text: an option's name, a value's number
         if (info.kind == option && info.options > 0) {
@@ -111,6 +121,11 @@ void serve(Shared& shm, const Descriptor& d, int index, Processor& p, int priori
     float values[maxParams];
     std::uint32_t seen = 0;
     loadParams(in, d, values, seen);
+    p.setParams(values, static_cast<int>(d.paramCount));   // what has come since it was made
+    writeTexts(in, p, d, values);
+    float told[maxParams];   // the values the words are of
+    std::copy_n(values, d.paramCount, told);
+    const auto writeMoved = [&] { writeTexts(in, p, d, values, told), std::copy_n(values, d.paramCount, told); };
     float meters[maxMeters], reading[maxMeters];
     for (std::uint32_t m = 0; m < d.meterCount; ++m) {
         meters[m] = rest(d.meters[m]);
@@ -145,7 +160,7 @@ void serve(Shared& shm, const Descriptor& d, int index, Processor& p, int priori
             if (in.paramGen.load(std::memory_order_acquire) != seen) {
                 loadParams(in, d, values, seen);
                 p.setParams(values, static_cast<int>(d.paramCount));
-                writeTexts(in, p, d, values);
+                writeMoved();
                 continue;
             }
             // a cell's own work goes on without blocks, but never in between two of them
@@ -187,7 +202,7 @@ void serve(Shared& shm, const Descriptor& d, int index, Processor& p, int priori
         }
         modded = mask != 0;
         if (fresh)
-            writeTexts(in, p, d, values);   // the set values' texts, not the moved ones
+            writeMoved();   // the set values' texts, not the moved ones
         unsigned int midiCount = 0;
         while (midiCount < static_cast<unsigned int>(midiSlots) && in.midiIn.pop(midi[midiCount])) ++midiCount;
         if (b.flags & laneReset)

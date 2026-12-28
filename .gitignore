@@ -38,3 +38,6 @@ brain/samples/mini-pops-7.zip
 
 # Amlogic firmware of the C2's video encoder, no licence to pass on: fetched by eyes/c2/encoder/fetch-firmware.py
 /eyes/c2/encoder/*.bin
+# what the rack builds of folder modules when it runs here
+/brain/modules.built/
+/brain/test/modules.built/

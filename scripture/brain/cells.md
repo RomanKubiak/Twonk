@@ -219,7 +219,7 @@ the MC-202 are not cells: they run in the core and their tabs stay.
   (`set`, `on`, `noteOn`, `sqStepShown`...), so the parameters (`wasp.1.*`, `wasp.2.*`), the panels, the MIDI
   and the sessions are as they were. The synth's class is unchanged; only the cell runs it. The
   core still links it, for the table of its controls (`spec`).
-- **The panel block.** A slot's cell has at most 1024 values (96 until ABI 13, 192 until ABI 14, 512 until ABI 20); these synths have 100 to 160 with their
+- **The panel block.** A slot's cell has at most 1536 values (96 until ABI 13, 192 until ABI 14, 512 until ABI 20, 1024 until ABI 21); these synths have 100 to 160 with their
   step sequencers. `cell::Panel` carries 256 controls to the cell and 64 states back (the gate, the
   sequencer's step, the LFO's light, the Pro-One's memory). The core's audio thread writes every
   control before each block, so nothing is queued and a restarted cell has them all with its first
@@ -256,7 +256,7 @@ engine, its parameters (`addSynth` in App) and its panel on the ACID page.
 
 ## Parameters, texts, meters, MIDI
 
-- **How many.** Up to 1024 (`cell::maxParams`, ABI 20; 512 from ABI 14, 192 in ABI 13, 96 before). The core can modulate the first 64 only
+- **How many.** Up to 1536 (`cell::maxParams`, ABI 21; 1024 in ABI 20, 512 from ABI 14, 192 in ABI 13, 96 before). The core can modulate the first 64 only
   (`cell::modParams`: a block carries one 64-bit mask), and only those are offered as targets, so what
   makes no sense to modulate goes last.
 - **Parameters.** The core writes a value, marks it in `paramSet`, then stores the generation;
@@ -615,6 +615,9 @@ and calls:
 | `draw.meter(id, x, y, w, h, o)` | a meter, `o` = {label, dark} (no label given: its id; "" for none) |
 | `draw.button(label, x, y, w, h, o)` | a button, `o` = {lit}; returns true on the frame it is tapped |
 | `draw.keep(key, fn)` | what `fn` draws, without calling it again while the key and the canvas's size are the same: for what stands still, with everything it depends on in the key. It saves the Lua's time, which was half of a rack strip's cost on the brain (400 keys a panel, then all are forgotten) |
+| `draw.image(folder, file, x, y, dot)` | a PNG out of one of the panel's folders, each dot `dot` large; in `draw.keep`, as every run of dots is a rectangle |
+| `folder.stamp(f)`, `folder.table(f)`, `folder.text(f, file)` | for a panel in parts that the user writes (the 99€ rack's [modules](cells/modular-folder.md)): a number that changes with folder `f`'s panel.lua, the table the cell has written about it, a file of it |
+| `folder.run(f, file, globals)`, `folder.guard(fn, ...)` | run a script of the folder, seeing only `globals`; call a function of it, 300,000 steps at most. Both give its value, or nil and what is wrong |
 | `draw.pointer()` | x, y, down, pressed over the canvas, or nil; a drag that began on it is followed wherever it goes |
 | `draw.fingers()` | {x1, y1, x2, y2, ...}: where every other finger is that went down on the canvas and holds. The kit's `keyboard` (neon.lua) plays with all of them |
 

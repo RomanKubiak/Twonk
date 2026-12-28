@@ -550,7 +550,7 @@ test_comb: test_comb.cpp ../cells/comb/upstream/CombFilterDSP.hpp ../src/CellHos
 	$(PROGRAM) $(CXXFLAGS) -O2 $(SAN) $(INC) -I../cells/comb/upstream -o $@ test_comb.cpp ../src/CellHost.cpp -lpthread
 
 # the panels: the sections read back, the made panel, the Lua's hooks and drawing
-CELLUI_SRC = ../src/CellUi.cpp ../libctrlr/src/ctrlr.cpp
+CELLUI_SRC = ../src/CellUi.cpp ../src/Png.cpp ../libctrlr/src/ctrlr.cpp
 CELLUI_INC = -DCTRLR_STATIC -I../libctrlr/include -isystem $(CHIP_TP)/json -isystem $(CHIP_TP)/lua
 test_cellui: test_cellui.cpp valve_test pro600_test dexed_test modular_test $(CELLUI_SRC) ../include/CellUi.hpp ../libctrlr/include/ctrlr/ctrlr.hpp lua.a stardust_lpd_test alienator_test tresonator_test glitch_test openrig_test sher_test tuner_test resonator_test comb_test ps101_test metasonix_test tube2k2m_test comp3630_test bbe362_test bbd_test filter_test spring_test stardust_rack_test drive_test vacmod_test drop_test grains_test eq_test comp_test plate_test $(if $(QV_ROM),quadraverb_test) $(if $(LX_BANKS),lex224_test) $(if $(JD_ROM),jd990_test) $(if $(M1_HERE),korgm1_test) $(if $(VC_ROM),virusc_test)
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) $(CELLUI_INC) -I../cells/runtime -isystem ../cells/modular/fv1/upstream -o $@ test_cellui.cpp $(CELLUI_SRC) ../cells/runtime/Cell.cpp lua.a -lpthread

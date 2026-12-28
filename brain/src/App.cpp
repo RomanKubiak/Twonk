@@ -1,3 +1,4 @@
+#include "GlDraw.hpp"
 #include "App.hpp"
 
 #include "CellPanelView.hpp"
@@ -614,8 +615,7 @@ void App::shutdown()
         ImGui::DestroyContext();
         imguiReady = false;
     }
-    if (renderer)
-        SDL_DestroyRenderer(renderer);
+    if (renderer) gldraw::forget(renderer), SDL_DestroyRenderer(renderer);
     if (window)
         SDL_DestroyWindow(window);
     renderer = nullptr;
@@ -757,8 +757,7 @@ void App::closeScreen(SecondScreen& screen)
         ImGui::DestroyContext(screen.context);
         ImGui::SetCurrentContext(mainContext);
     }
-    if (screen.renderer)
-        SDL_DestroyRenderer(screen.renderer);
+    if (screen.renderer) gldraw::forget(screen.renderer), SDL_DestroyRenderer(screen.renderer);
     if (screen.window)
         SDL_DestroyWindow(screen.window);
     screen = SecondScreen{};
@@ -814,7 +813,7 @@ void App::endScreen(SecondScreen& screen)
     SDL_SetRenderDrawColor(screen.renderer, static_cast<Uint8>(clear.x * 255.0f), static_cast<Uint8>(clear.y * 255.0f),
                            static_cast<Uint8>(clear.z * 255.0f), 255);
     SDL_RenderClear(screen.renderer);
-    ImGui_ImplSDLRenderer2_RenderDrawData(data, screen.renderer);
+    gldraw::render(data, screen.renderer);
     if (!screen.shot.empty()) {
         saveScreenshotTo(screen.shot, screen.renderer);
         screen.shot.clear();
@@ -1172,7 +1171,7 @@ void App::drawFrame()
                            static_cast<Uint8>(clear.z * 255.0f), 255);
     SDL_RenderClear(renderer);
     const auto submitStart = std::chrono::steady_clock::now();
-    ImGui_ImplSDLRenderer2_RenderDrawData(ImGui::GetDrawData(), renderer);
+    gldraw::render(ImGui::GetDrawData(), renderer);
     submitNanos += std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - submitStart).count();
     vertices += ImGui::GetDrawData()->TotalVtxCount;
     if (shotNow) {   // a screenshot asked for: the main screen, before the second one is drawn
@@ -1761,7 +1760,11 @@ void App::pollControls()
         modSources.addParams(params, modSourcesFrom);
         modSourcesFrom = params.count();
     }
-    // Apply whatever changed since last frame, whoever changed it (UI, MIDI, I2C-HUI).
+    // Apply whatever changed since last frame, whoever changed it (UI, MIDI, I2C-HUI). There are thousands: looked
+    // through only when one has been set.
+    const std::uint64_t now = Parameter::changes();
+    if (now == appliedChanges) return;
+    appliedChanges = now;
     for (int i = 0; i < params.count(); ++i) {
         Parameter& param = params.at(i);
         const std::uint64_t gen = param.generation();

@@ -68,6 +68,9 @@ public:
     ///        (@ref addFollowing) and is at its minimum - then what the program has. Modulation
     ///        starts from it, and the panel's param.at() reads it.
     virtual float stands(int /*index*/, float value) const { return value; }
+    /// @brief Which values' words hang together, 0 to maxParams - 1: when one moves, the words and @ref stands of all
+    ///        with its number are written again. As it is: all of the cell's.
+    virtual int wordsWith(int /*index*/) const { return 0; }
     /// @brief True once after the texts and @ref stands have changed with no value moved (a
     ///        program has loaded): the runtime then writes them again. Asked after every block.
     virtual bool changed() { return false; }

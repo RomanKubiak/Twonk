@@ -10,7 +10,7 @@ local colourOf = { audio = pink, cv = cyan, gate = yellow, trigger = orange, clo
 -- the modules, in the order of the cell's list (Rack.hpp): an output's number is its module's place here and its own
 local list = { "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "io1", "cm1", "bx1", "bx2",
   "vf1", "vo1", "lf1", "va1", "ad1", "mx1", "vo2", "vo3", "vf2", "ad2", "ad3", "lf2", "va2", "va3", "mx2", "fl1", "fl2", "sc1", "sc2", "dc1", "dc2", "bd1", "bd2", "fv1", "fv2", "ba1",
-  "en1", "bo1", "mi1", "wo1", "en2", "bo2", "mi2", "wo2" }
+  "en1", "bo1", "mi1", "wo1", "en2", "bo2", "mi2", "wo2", "ow1", "ow2", "ow3", "ow4", "ow5", "ow6", "ow7", "ow8" }
 local EACH = 16
 local function px2(x) return (x - 193) * 1.94 end   -- COLLIDE 4 as measured in its manual's drawing
 local function py2(y) return (y - 323) * 1.94 end
@@ -96,7 +96,13 @@ for i = 1, 2 do
   kinds.fv.ins[4 + i] = { "in" .. i, "IN " .. i, 14 * HP * (i - 0.5) / 4, 790, "audio" }
   kinds.fv.outs[i] = { "out" .. i, "OUT " .. i, 14 * HP * (i + 1.5) / 4, 790, "audio" }
 end
-local function kindOf(id) return kinds[id:sub(1, 2)] end
+kinds.ow = { name = "FROM A FOLDER", hp = 10, colour = white, ins = {}, outs = {} }
+own = {}                               -- the modules that are folders (Own.hpp): each slot a kind of its own, filled in further down
+for n = 1, 8 do
+  own["ow" .. n] = { name = "MODULE", hp = 10, colour = cyan, written = "own", ins = {}, outs = {} }
+  for i = 1, 8 do own["ow" .. n].ins[i], own["ow" .. n].outs[i] = { "i" .. i, "IN " .. i, 0, 0, "audio" }, { "o" .. i, "OUT " .. i, 0, 0, "audio" } end
+end
+local function kindOf(id) return own[id] or kinds[id:sub(1, 2)] end
 
 -- after the Wiard 300 series: blue, and with a face of their own (further down)
 do
@@ -155,6 +161,9 @@ end
 local function short(id) local k, n = kindOf(id), id:sub(3) return k.places == 1 and k.name or k.name .. " " .. n end
 local function nameJack(j) return short(j.module) .. "  " .. (j.out and "" or "TO ") .. j.def[2] end
 function nameOf(id)
+  local slot, n = id:match("^(ow%d)%.k(%d+)$")
+  local mine = slot and own[slot].info and own[slot].info.knobs[tonumber(n)]
+  if mine then return own[slot].name .. "  " .. mine.id end
   local info = infoOf(id)
   return (info.group or "") .. "  " .. info.label
 end
@@ -312,12 +321,12 @@ local function pixels(rows, n, x, y, r, colour, glow)   -- n by n of them round 
   draw.pixels(rows, ox + (x - r) * s, oy + (y - r) * s, 2 * r * s / n, { colour = colour, glow = (glow or 0) * s })
 end
 -- a knob on a panel: its name over it, its value under it
-local function turn(id, x, y, r, c, name)
+local function turn(id, x, y, r, c, name, middle)
   seize(id, x - r * 1.3, y - r * 1.3, r * 2.6, r * 2.6)
   local own = held(id)
   if own then local dx, dy = dragged() if dx then place(id, grab.value + (dx - dy) / 320) end end
   local info, t = infoOf(id), shareOf(id)
-  local zero = info.min < 0 and -info.min / (info.max - info.min) or 0
+  local zero = middle or not ranges[id] and info.min < 0 and -info.min / (info.max - info.min) or 0
   pixels(cap, 15, x, y, r, "#15122e")
   pixels(rim, 15, x, y, r, tint(c, own and 1 or 0.8), own and 5 or 0)
   local p = r / 7
@@ -880,7 +889,8 @@ local faustLogo = table.concat({
   "XXX        XXX     XXX      XXXXXXXX      XXXXXXXX         XXX    ",
   "XXX         XX     XX        XXXXX          XXXXX           XX    " }, "\n")
 local function logo(id, w)
-  local said, c, glow = param.text(program(id)), tint(white, 0.6), 0
+  local said, c, glow = param.text(own[id] and id .. ".run" or program(id)), tint(white, 0.6), 0
+  if own[id] then said = said == "PLAYS" and "FAUST: YOURS" or said == "-" and "" or said end
   if said == "COMPILING..." then c = frame % 30 < 15 and yellow or tint(yellow, 0.3)
   elseif said == "FAUST: YOURS" then c, glow = white, 5
   elseif said ~= "FAUST" and said ~= "FAUST: BUILT IN" and said ~= "" then c, glow = red, 5 end
@@ -1225,6 +1235,189 @@ local wiardJack;
   end
 end)()
 
+-- ---- modules that are folders: a processor.dsp, and perhaps a panel.lua (scripture/brain/cells/modular-folder.md) -----
+;(function()
+  for id, k in pairs(own) do
+    k.id, k.places, k.jacks, k.at = id, 1, { ins = k.ins, outs = k.outs }, {}
+    k.ins, k.outs = {}, {}
+    for i = 1, 16 do ranges[id .. ".k" .. i] = { 0, 1, 1, true } end
+  end
+  local function kindOfJack(name, said)
+    if colourOf[said] then return said end
+    for _, g in ipairs({ { "clock", "clock" }, { "clk", "clock" }, { "gate", "gate" }, { "trig", "trigger" }, { "reset", "trigger" }, { "cv", "cv" }, { "voct", "cv" }, { "env", "cv" }, { "mod", "cv" } }) do
+      if name:lower():find(g[1], 1, true) then return g[2] end
+    end
+    return "audio"
+  end
+  local function copied(t) local c = {} for n, v in pairs(t) do c[n] = v end return c end
+  local function hue(c, otherwise)
+    if type(c) ~= "string" then return otherwise end
+    return ({ pink = pink, cyan = cyan, blue = blue, violet = violet, red = red, orange = orange, yellow = yellow, green = green, white = white, dim = dim })[c] or c:match("^#%x%x%x%x%x%x$") or otherwise
+  end
+  local function finite(v, low, high, otherwise) v = tonumber(v) return v and v == v and max(low, min(high, v)) or otherwise end
+
+  -- what a panel.lua can use: its own copies, so that nothing it does to them reaches the rack
+  local function world(k)
+    local id = k.id
+    local function param_(name) return k.at[name] and k.at[name] or error("no knob, button or switch \"" .. tostring(name) .. "\" in processor.dsp", 3) end
+    local function about(name) return k.info.knobs[param_(name)] end
+    local e = { math = copied(math), string = copied(string), table = copied(table), ipairs = ipairs, pairs = pairs, next = next, select = select, tonumber = tonumber, tostring = tostring, type = type, error = error,
+      pink = pink, cyan = cyan, blue = blue, violet = violet, red = red, orange = orange, yellow = yellow, green = green, white = white, dim = dim, night = night,
+      H = MH, HP = HP, tint = tint, rect = function(x, y, w, h, o) rect(x, y, w, h, copied(o or {})) end, line = line, write = write, path = path, tap = tap, over = over, box = box, name = k.folder, slot = tonumber(id:sub(3)) }
+    function e.circle(x, y, r, o) local c = copied(o or {}) c.thick, c.glow = max(1, (c.thick or 1) * s), (c.glow or 0) * s draw.circle(ox + x * s, oy + y * s, r * s, c) end
+    function e.pixels(rows, x, y, dot, colour, glow) draw.pixels(rows, ox + x * s, oy + y * s, dot * s, { colour = colour, glow = (glow or 0) * s }) end
+    function e.image(file, x, y, dot) return draw.image(k.folder, file, ox + x * s, oy + y * s, (dot or 1) * s) end
+    function e.read(file) return folder.text(k.folder, file) end
+    function e.pointer() return (px - ox) / s, (py - oy) / s, down end
+    function e.frame() return frame end
+    function e.share(name)   -- 0 to 1 of its range
+      local t, c = param.at(id .. ".k" .. param_(name)), about(name)
+      if t >= 0 then return t end   -- (not known yet: where the program begins)
+      if #c.menu > 0 or c.max == c.min then return 0 end
+      return c.log and log(c.init / c.min) / log(c.max / c.min) or (c.init - c.min) / (c.max - c.min)
+    end
+    function e.value(name)                                                          -- as the program has it
+      local c, t = about(name), e.share(name)
+      if #c.menu > 0 then return min(#c.menu - 1, floor(t * #c.menu)) end
+      local v = c.log and c.min * (c.max / c.min) ^ t or c.min + (c.max - c.min) * t
+      if c.step > 0 and (not c.log or c.step >= 1) then v = c.min + floor((v - c.min) / c.step + 0.5) * c.step end
+      return v
+    end
+    function e.set(name, t) param.set(id .. ".k" .. param_(name), max(0, min(1, t))) end
+    function e.text(name) return param.text(id .. ".k" .. param_(name)) end
+    function e.meter(name)
+      for i, g in ipairs(k.info.meters) do if g.id == name then return meter.get(id .. ".g" .. i) end end
+      error("no bargraph \"" .. tostring(name) .. "\" in processor.dsp", 2)
+    end
+    function e.volts(name)   -- what is on a jack now
+      for i, j in ipairs(k.info.outs) do if j[1] == name then return meter.get(id .. ".o" .. i) end end
+      for i, j in ipairs(k.info.ins) do if j[1] == name then local o = from(jacks[id .. ".i" .. i]) return o and meter.get(o.id) or 0 end end
+      error("no jack \"" .. tostring(name) .. "\" in processor.dsp", 2)
+    end
+    function e.plugged(name)
+      for i, j in ipairs(k.info.ins) do if j[1] == name then return from(jacks[id .. ".i" .. i]) ~= nil end end
+      return false
+    end
+    function e.knob(name, x, y, r, colour, label)
+      local c = about(name)
+      turn(id .. ".k" .. param_(name), x, y, r or 34, hue(colour, k.colour), label == nil and c.id or label, c.min < 0 and c.max > 0 and -c.min / (c.max - c.min) or nil)
+    end
+    function e.switch(name, x, y, w, h, colour, label)   -- a tap: the next of a menu, on or off
+      local c, kid = about(name), id .. ".k" .. param_(name)
+      local n, col = max(2, #c.menu), hue(colour, k.colour)
+      local now = min(n - 1, floor(param.at(kid) * n))
+      if tap(x, y, w, h) then touched = kid now = (now + 1) % n param.set(kid, #c.menu > 0 and (now + 0.5) / n or now) end
+      box(x, y, w, h, col, #c.menu == 0 and now == 1)
+      if #c.menu > 0 then write(label or c.id, x + 4, y + h * 0.28, w - 8, 2, tint(col, 0.9), 0) write(param.text(kid), x + 4, y + h * 0.68, w - 8, 2.5, white, 0)
+      else write(label or c.id, x + 4, y + h / 2, w - 8, 2.5, white, 0) end
+    end
+    function e.button(name, x, y, w, h, colour, label)   -- on while it is held
+      local kid = id .. ".k" .. param_(name)
+      if tap(x, y, w, h) then touched = kid grab = { id = kid, x = px, y = py, value = 0, moved = false } param.set(kid, 1)
+      elseif param.get(kid) > 0.5 and not held(kid) then param.set(kid, 0) end
+      box(x, y, w, h, hue(colour, k.colour), param.get(kid) > 0.5)
+      write(label or about(name).id, x + 4, y + h / 2, w - 8, 2.5, white, 0)
+    end
+    return e
+  end
+
+  -- without a panel.lua, or without places in it: as many columns as are needed, the jacks in rows below
+  local function layout(k)
+    local info, face = k.info, k.face or {}
+    local n = #info.knobs
+    local cols = n <= 1 and 1 or n <= 6 and 2 or n <= 12 and 3 or 4
+    k.hp = finite(face.hp, 4, 60, max(math.ceil(cols * 118 / HP), min(8, math.ceil(max(#info.ins, #info.outs) * 76 / HP)), 5))
+    local w = k.hp * HP
+    local each = max(1, floor(w / 76))
+    local y = MH - 64
+    for _, which in ipairs({ "outs", "ins" }) do
+      local all, places = info[which], type(face[which]) == "table" and face[which] or {}
+      local rows = math.ceil(#all / each)
+      k[which] = {}
+      for i, j in ipairs(all) do
+        local row = (i - 1) // each
+        local many = min(each, #all - row * each)
+        local d, p = k.jacks[which][i], type(places[j[1]]) == "table" and places[j[1]] or {}
+        d[2] = tostring(p.label or j[1]):upper():gsub("_", " ")
+        d[3], d[4] = finite(p[1], 0, w, w * ((i - 1) % each + 0.5) / many), finite(p[2], BAR, MH, y - (rows - 1 - row) * 88)
+        d[5] = kindOfJack(j[1], p.kind or j[2])
+        k[which][i] = d
+      end
+      if rows > 0 then y = y - rows * 88 - 6 end
+    end
+    k.cols, k.floor = cols, y - 40
+  end
+
+  local function rebuild(k)
+    k.info, k.face, k.wrong, k.at = folder.table(k.folder), nil, nil, {}
+    k.name, k.colour, k.ins, k.outs = k.folder:upper(), cyan, {}, {}
+    if not k.info then return end
+    for i, c in ipairs(k.info.knobs) do k.at[c.id] = i end
+    k.world = world(k)
+    k.world.W = 0
+    local face, wrong = folder.run(k.folder, "panel.lua", k.world)
+    if wrong then k.wrong = wrong elseif type(face) == "table" then k.face = face elseif face ~= nil then k.wrong = "PANEL.LUA GIVES NO TABLE BACK" end
+    face = k.face or {}
+    k.name = tostring(face.name or k.info.name ~= "" and k.info.name or k.folder):upper():gsub("_", " "):sub(1, 24)
+    k.colour = hue(face.colour, cyan)
+    layout(k)
+    k.world.W = k.hp * HP
+  end
+  function freshen()
+    for id, k in pairs(own) do
+      if here(id) then
+        local name = param.text(id .. ".prog")
+        if name ~= k.folder or not k.stamp or frame - k.seen > 30 then
+          k.seen = frame
+          local stamp = folder.stamp(name)
+          if name ~= k.folder or stamp ~= k.stamp then k.folder, k.stamp = name, stamp rebuild(k) end
+        end
+      end
+    end
+  end
+
+  local function plain(k, id, w)
+    local info = k.info
+    local n, top, cols = #info.knobs, BAR + 40, k.cols
+    if #info.meters > 0 then
+      for i, g in ipairs(info.meters) do
+        local y, v = k.floor - (#info.meters - i) * 34 + 6, meter.get(id .. ".g" .. i)
+        write(g.id, 12, y - 12, w - 24, 2, tint(white, 0.8), -1)
+        rect(12, y - 4, w - 24, 10, { colour = tint(k.colour, 0.15), fill = true })
+        rect(12, y - 4, (w - 24) * max(0, min(1, (v - g.min) / max(1e-9, g.max - g.min))), 10, { colour = k.colour, fill = true })
+      end
+    end
+    local rows, floor_ = math.ceil(n / cols), k.floor - #info.meters * 34
+    local cell = min(170, (floor_ - top) / max(1, rows))
+    for i, c in ipairs(info.knobs) do
+      local x, y = w * ((i - 1) % cols + 0.5) / cols, top + cell * ((i - 1) // cols + 0.5)
+      if c.kind == "b" then k.world.button(c.id, x - 48, y - 24, 96, 48)
+      elseif c.kind == "c" or #c.menu > 0 then k.world.switch(c.id, x - 52, y - 28, 104, 56)
+      else k.world.knob(c.id, x, y, min(34, cell * 0.24)) end
+    end
+  end
+  function bodies.ow(id, w)
+    local k, state = own[id], param.text(id .. ".run")
+    if k.info and k.face and k.face.face and not k.wrong then
+      draw.keep(string.format("own%s %s %d %.1f %.1f %.4f", id, k.folder, k.stamp, ox, oy, s), function() local _, wrong = folder.guard(k.face.face, w, MH) if wrong then k.wrong = wrong end end)
+    end
+    if k.info then
+      if k.face and k.face.draw and not k.wrong then
+        local _, wrong = folder.guard(k.face.draw, w, MH)
+        if wrong then k.wrong = wrong core.log(k.folder .. ": " .. wrong) end
+      else plain(k, id, w) end
+    end
+    if k.wrong then write(k.wrong, 10, MH - 30, w - 20, 2, frame % 60 < 40 and red or orange, 0) end
+    if pick(id .. ".prog") == 0 then
+      if tap(0, BAR, w, MH - BAR) then touched = false listAt = 0 menu = { kind = "folders", id = id } end
+      write("TAP TO CHOOSE A MODULE", 10, MH / 2, w - 20, 3, cyan, 0)
+    elseif state ~= "PLAYS" then
+      write(state == "-" and "STARTING" or state, 10, k.info and MH - 14 or MH / 2, w - 20, k.info and 2 or 3, state == "COMPILING..." and yellow or red, 0)
+      if not k.info then write(k.folder or "", 10, MH / 2 - 40, w - 20, 3, white, 0) end
+    end
+  end
+end)()
+
 local function module(m, w)
   local id, k = m.id, kindOf(m.id)
   local c = k.colour
@@ -1375,6 +1568,7 @@ table.insert(offers, 7, { "fv", "REVERB CHIP OF MANY PEDALS: 16 EFFECTS, AND YOU
 for _, o in ipairs({ { "en", "WIARD 331: TWO ENVELOPES THAT CAN CYCLE, AN ADSR OF BOTH" }, { "bo", "WIARD 352: TWO VACTROL FILTERS, VCA TO SCREAM, TWO LFOS" },
   { "mi", "WIARD 361: MIX, PAN, FADE, RING MODULATE, TWICE" }, { "wo", "WIARD 371: STEPPED, SMOOTH AND WOGGLED CHANCE" } }) do offers[#offers + 1] = o end
 offers[#offers + 1] = { "bd", "BUCKET BRIGADE: FLANGER, ECHO, PLUCKED STRINGS" }
+offers[#offers + 1] = { "ow", "YOUR OWN: A FOLDER WITH A PROGRAM AND A PANEL" }
 table.insert(offers, 7, { "sc", "TWO CHANNELS TO LOOK AT ANY CABLE WITH" })
 -- the FV-1's programs, eight to a page: the cell writes the names of the page that is asked for
 function menus.effects()
@@ -1411,6 +1605,7 @@ function menus.add()
     for _, id in ipairs(list) do if id:sub(1, 2) == o[1] then n = n + 1 if not free and not here(id) then free = id end end end
     local bx, by, bw = x + (i > half and w / 2 or 0), y + (i - 1) % half * cell, w / 2 - 10
     if tap(bx, by, bw, cell - 8) then
+      if o[1] == "ow" then listAt = 0 menu = { kind = "folders" } return end
       if free then add(free) menu = nil return end
       say("NO MORE OF THOSE")
     end
@@ -1418,6 +1613,30 @@ function menus.add()
     write(k.name, bx + 20, by + cell * 0.31, bw - 40, 5, free and white or dim, -1)
     write(free and o[2] or n == 1 and "IT IS IN THE RACK" or "ALL " .. n .. " ARE IN THE RACK", bx + 20, by + cell * 0.7, bw - 40, 2.5, tint(white, 0.75), -1)
   end
+end
+function menus.folders()   -- the modules that are folders: the examples and the user's
+  local all, m = folder.table(".list") or {}, menu
+  local rows, cell, fit = math.ceil(#all / 3), 76, 9
+  local x, y, w = sheet("MODULES FROM FOLDERS", 1500, 190 + max(1, min(fit, rows)) * cell, cyan)
+  if not menu then return end
+  local free, n = nil, max(1, min(fit, rows))
+  for _, id in ipairs(list) do if own[id] and not free and not here(id) then free = id end end
+  local wide = listed("folders", x, y, w, rows, fit, cell, cyan)
+  for i, o in ipairs(all) do
+    local row = (i - 1) // 3 - listAt
+    local bx, by, bw = x + (i - 1) % 3 * wide / 3, y + row * cell, wide / 3 - 10
+    if row >= 0 and row < fit then
+      if tap(bx, by, bw, cell - 8) then
+        if m.id then param.set(m.id .. ".prog", o[2]) menu = nil return end
+        if free then param.set(free .. ".prog", o[2]) add(free) menu = nil return end
+        say("ALL 8 ARE IN THE RACK")
+      end
+      box(bx, by, bw, cell - 8, (free or m.id) and cyan or dim, false)
+      write(o[1], bx + 14, by + cell / 2 - 4, bw - 28, 4, free and white or dim, -1)
+    end
+  end
+  if #all == 0 then write("NONE YET", x, y + cell / 2, w, 4, tint(white, 0.7), 0) end
+  write("A NEW ONE: A FOLDER WITH A PROCESSOR.DSP IN THE SHARE'S CELLS/99E", x, y + n * cell + 34, w, 3, tint(cyan, 0.9), 0)
 end
 function menus.patches()
   if naming then
@@ -1484,6 +1703,7 @@ function onDraw(w, h, canvas)
   poked()
   local S, OX, OY, press = s, ox, oy, pressed
   if menu then pressed = false end
+  freshen()
   look()
   local heat = min(1, meter.get("io1.p1") + meter.get("io1.p2") + meter.get("io1.p3") + meter.get("io1.p4"))
   sky(w, h, 0.5 * heat, { pink, cyan, yellow, green })

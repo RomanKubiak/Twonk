@@ -8,6 +8,7 @@
 #include "Decay.hpp"
 #include "Faust.hpp"
 #include "MidiCv.hpp"
+#include "Own.hpp"
 #include "Rack.hpp"
 #include "Scope.hpp"
 #include "Spin.hpp"
@@ -20,7 +21,7 @@ inline const Panel& panelOf(Kind kind)
 {
     static const std::array<Panel, kinds> all{collidePanel(), midiCvPanel(), multPanel(), audioIoPanel(), cvMidiPanel(), bxrPanel(),
                                               faustPanel(vco), faustPanel(vcf), faustPanel(adsr), faustPanel(lfo), faustPanel(vca), faustPanel(mixer), faustPanel(filters), scopePanel(), decayPanel(), faustPanel(bbd), spinPanel(),
-                                              babyPanel(), envelatorPanel(), borgPanel(), mixolatorPanel(), wogglePanel()};   // in Kind's order
+                                              babyPanel(), envelatorPanel(), borgPanel(), mixolatorPanel(), wogglePanel(), ownPanel()};   // in Kind's order
     return all[static_cast<std::size_t>(kind)];
 }
 inline const Layout& layout()
@@ -58,7 +59,10 @@ inline void describe(cell::Descriptor& d)
     for (const Place& place : list) {
         const Panel& p = panelOf(place.kind);
         cell::addParam(d, (std::string(place.id) + ".at").c_str(), "PLACE", place.name, 0, 100, 0);
-        for (const Value& v : p.settings) add(place, v);
+        for (const Value& v : p.settings) {
+            add(place, v);
+            if (place.kind == own && v.id[0] == 'k') d.params[d.paramCount - 1].follows = 1;   // -1: as the folder's program has it
+        }
         for (const Jack& j : p.ins) cell::addParam(d, (std::string(place.id) + "." + j.id + ".from").c_str(), j.label, place.name, 0, static_cast<float>(codes - 1), 0);
         for (const Jack& j : p.outs) cell::addMeter(d, (std::string(place.id) + "." + j.id).c_str(), cell::latest);
     }

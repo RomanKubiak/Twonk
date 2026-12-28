@@ -331,6 +331,34 @@ private:
     Engine* now = nullptr;
 };
 
+/// @brief Run a program to its end, what it says into @p log: what it returns, 127 when there is none of that name.
+inline int runProgram(const std::vector<std::string>& words, const std::string& log, const std::atomic<bool>& stop)
+{
+    std::vector<char*> args;
+    for (const std::string& w : words) args.push_back(const_cast<char*>(w.c_str()));
+    args.push_back(nullptr);
+    posix_spawn_file_actions_t files;
+    posix_spawn_file_actions_init(&files);
+    posix_spawn_file_actions_addopen(&files, 1, log.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    posix_spawn_file_actions_adddup2(&files, 1, 2);
+    posix_spawn_file_actions_addclosefrom_np(&files, 3);
+    pid_t child = 0;
+    const int err = posix_spawnp(&child, args[0], &files, nullptr, args.data(), environ);
+    posix_spawn_file_actions_destroy(&files);
+    if (err != 0) return 127;
+    int status = 0;
+    for (int waited = 0;; ++waited) {
+        const pid_t p = waitpid(child, &status, WNOHANG);
+        if (p == child) break;
+        if (p < 0 || stop.load() || waited > 9000) {   // a minute and a half
+            kill(child, SIGKILL), waitpid(child, &status, 0);
+            return -1;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+}
+
 /// @brief Watches the user's folder, and compiles what is in it on a thread of its own, in programs of their own.
 class Workshop {
 public:
@@ -378,6 +406,18 @@ public:
     }
     /// @brief Once after anything has changed.
     bool changed() { return news.exchange(false, std::memory_order_acq_rel); }
+    /// @brief "vca.dsp:14 : ERROR : syntax error, ..." as "LINE 14: SYNTAX ERROR".
+    static std::string reason(const std::string& log)
+    {
+        std::string s = "FAUST DOES NOT TAKE IT";
+        const std::size_t e = log.find("ERROR : ");
+        if (e == std::string::npos) return s;
+        const std::size_t c = log.rfind(".dsp:", e);
+        const int line = c == std::string::npos ? 0 : std::atoi(log.c_str() + c + 5);
+        s = (line > 0 ? "LINE " + std::to_string(line) + ": " : "") + log.substr(e + 8, log.find_first_of(",\n", e + 8) - e - 8);
+        for (char& x : s) x = static_cast<char>(std::toupper(static_cast<unsigned char>(x)));
+        return s;
+    }
 
 private:
     void work()
@@ -427,7 +467,7 @@ private:
         } gone{dir};
         const std::string at = dir, log = at + "/log", code = at + "/yours.hpp", unit = at + "/unit.cpp", lib = at + "/yours.so";
         const char* faust = std::getenv("TWONK_FAUST_PROGRAM");
-        int r = start({faust && *faust ? faust : "faust", "-lang", "cpp", "-single", "-os", "-ec", "-cn", "Yours", "-I", kit(), file, "-o", code}, log);
+        int r = runProgram({faust && *faust ? faust : "faust", "-lang", "cpp", "-single", "-os", "-ec", "-cn", "Yours", "-I", kit(), file, "-o", code}, log, stop);
         if (r == 127) return fail(k, "FAUST IS NOT INSTALLED", "");
         if (r != 0) return stop.load() ? void() : fail(k, reason(read(log)), read(log));
         std::ofstream(unit) << faustPrelude << "\n#include \"" << code << "\"\nextern \"C\" dsp* twonkMake() { return new Yours; }\n";
@@ -436,7 +476,7 @@ private:
 #else
         const char* cpu = "-march=native";
 #endif
-        r = start({"g++", "-std=c++20", "-O3", cpu, "-w", "-shared", "-fPIC", "-o", lib, unit}, log);
+        r = runProgram({"g++", "-std=c++20", "-O3", cpu, "-w", "-shared", "-fPIC", "-o", lib, unit}, log, stop);
         if (r == 127) return fail(k, "G++ IS NOT INSTALLED", "");
         if (r != 0) return stop.load() ? void() : fail(k, "G++ DOES NOT TAKE IT", read(log));
         void* h = dlopen(lib.c_str(), RTLD_NOW | RTLD_LOCAL);   // it stays: what it made may still play
@@ -454,45 +494,6 @@ private:
         std::stringstream s;
         s << f.rdbuf();
         return s.str();
-    }
-    /// @brief "vca.dsp:14 : ERROR : syntax error, ..." as "LINE 14: SYNTAX ERROR".
-    static std::string reason(const std::string& log)
-    {
-        std::string s = "FAUST DOES NOT TAKE IT";
-        const std::size_t e = log.find("ERROR : ");
-        if (e == std::string::npos) return s;
-        const std::size_t c = log.rfind(".dsp:", e);
-        const int line = c == std::string::npos ? 0 : std::atoi(log.c_str() + c + 5);
-        s = (line > 0 ? "LINE " + std::to_string(line) + ": " : "") + log.substr(e + 8, log.find_first_of(",\n", e + 8) - e - 8);
-        for (char& x : s) x = static_cast<char>(std::toupper(static_cast<unsigned char>(x)));
-        return s;
-    }
-    /// @brief Run a program to its end, what it says into @p log: what it returns, 127 when there is none of that name.
-    int start(const std::vector<std::string>& words, const std::string& log)
-    {
-        std::vector<char*> args;
-        for (const std::string& w : words) args.push_back(const_cast<char*>(w.c_str()));
-        args.push_back(nullptr);
-        posix_spawn_file_actions_t files;
-        posix_spawn_file_actions_init(&files);
-        posix_spawn_file_actions_addopen(&files, 1, log.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0600);
-        posix_spawn_file_actions_adddup2(&files, 1, 2);
-        posix_spawn_file_actions_addclosefrom_np(&files, 3);
-        pid_t child = 0;
-        const int err = posix_spawnp(&child, args[0], &files, nullptr, args.data(), environ);
-        posix_spawn_file_actions_destroy(&files);
-        if (err != 0) return 127;
-        int status = 0;
-        for (int waited = 0;; ++waited) {
-            const pid_t p = waitpid(child, &status, WNOHANG);
-            if (p == child) break;
-            if (p < 0 || stop.load() || waited > 6000) {   // a minute
-                kill(child, SIGKILL), waitpid(child, &status, 0);
-                return -1;
-            }
-            std::this_thread::sleep_for(std::chrono::milliseconds(10));
-        }
-        return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
     }
 
     std::vector<FaustModule*> modules;

@@ -114,6 +114,8 @@ public:
 
     /// @brief Monotonic counter bumped on every @ref set; the applier compares it to its last-seen.
     std::uint64_t generation() const { return changeGeneration.load(std::memory_order_acquire); }
+    /// @brief The same over all parameters there are: while it stands still nobody has set any.
+    static std::uint64_t changes() { return anyChange.load(std::memory_order_acquire); }
 
 private:
     friend class Parameters;
@@ -131,6 +133,7 @@ private:
     bool isRetired = false;
     std::atomic<float> currentValue;
     std::atomic<std::uint64_t> changeGeneration{0};
+    inline static std::atomic<std::uint64_t> anyChange{0};
 };
 
 /// @brief A folder of parameters: the ones in it (by index) and the folders under it.

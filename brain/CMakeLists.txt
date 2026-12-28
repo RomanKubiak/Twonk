@@ -90,6 +90,8 @@ target_link_libraries(liquidsfz PUBLIC PkgConfig::SNDFILE Threads::Threads)
 
 add_executable(twonk
     src/App.cpp
+    src/GlDraw.cpp
+    src/Png.cpp
     src/Clock.cpp
     src/Engine.cpp
     src/Main.cpp
@@ -791,6 +793,9 @@ file(GLOB RACK_FAUST CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/cells/modular/faust/*
 add_custom_command(TARGET modular POST_BUILD COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/cells/faust
                    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${RACK_FAUST} ${CMAKE_BINARY_DIR}/cells/faust
                    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/cells/modular/faust/faustfilters ${CMAKE_BINARY_DIR}/cells/faust/faustfilters)
+# the modules that are folders (Own.hpp): examples; the user's own are in cells/99E, which is never written here
+add_custom_command(TARGET modular POST_BUILD
+                   COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/cells/modular/examples ${CMAKE_BINARY_DIR}/cells/99E-examples)
 
 # JD990: gearmulator's Roland JD-990 (GPL-3.0) running the instrument's own firmware, which is not in the
 # repository either: left out without it, as QUADRAVERB is. Its waves are in more ROMs: the JD-990's own three

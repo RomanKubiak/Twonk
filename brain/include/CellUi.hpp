@@ -9,6 +9,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "Png.hpp"
 #include "cell/Abi.hpp"
 #include "ctrlr/ctrlr.hpp"
 
@@ -75,6 +76,7 @@ public:
             std::string name;
             std::vector<std::pair<std::string, float>> values;
         };
+        virtual std::string folder() { return {}; }               ///< The folder the cell's program is in, for the ones whose panel is in parts (the script's folder.*).
         virtual unsigned int presetsVersion() { return 0; }       ///< Another number when they have changed.
         virtual std::vector<Preset> presets() { return {}; }      ///< The user's, A to Z.
         virtual bool savePreset(const std::string& /*name*/, std::vector<std::pair<std::string, float>> /*values*/) { return false; }   ///< Kept, over one of that name.
@@ -89,8 +91,9 @@ public:
     };
 
     /// @brief One thing a script drew, in its canvas's pixels from the top left.
+    struct Kept;
     struct Command {
-        enum class Kind { rect, line, circle, text, widget, meter, button, pixels, knob, path };
+        enum class Kind { rect, line, circle, text, widget, meter, button, pixels, knob, path, kept, image };
         Kind kind = Kind::rect;
         float x = 0, y = 0, w = 0, h = 0;   ///< A line: from (x, y) to (w, h); a circle: centre (x, y), radius w.
         float thick = 1.0f, round = 0.0f, size = 0.0f;
@@ -105,6 +108,14 @@ public:
         int index = -1;     ///< A widget's parameter, a meter's meter.
         int widget = -1;    ///< A widget drawn as this cell::Widget, -1 as its parameter says.
         int align = 0;      ///< Text: 0 left, 1 centre, 2 right.
+        std::shared_ptr<const Picture> picture;   ///< An image's: its dots are @c size large.
+        std::shared_ptr<Kept> kept;   ///< Kind kept: what draw.keep has, to be drawn here.
+    };
+    /// @brief What a function given to draw.keep drew. It does not change; who draws it may keep its triangles with it.
+    struct Kept {
+        std::vector<Command> list;
+        std::size_t things = 0;      ///< With what is kept inside it.
+        std::shared_ptr<void> made;  ///< The view's own.
     };
 
     /// @brief The finger or pointer over a canvas, in its pixels.
@@ -168,18 +179,21 @@ public:
     ///        where there is one), @p w x @p h pixels, with the pointer @p pointer. @return what it drew.
     const std::vector<Command>& draw(const std::string& canvas, float w, float h, const Pointer& pointer);
     /// @brief The same with the list put in @p into, whose room the next one is made in: for a caller that keeps
-    ///        one a canvas and draws every frame, without a copy.
+    ///        one a canvas and draws every frame, without a copy. What draw.keep has is in it as one thing (Kind::kept);
+    ///        the list the other one returns has those things themselves.
     void draw(const std::string& canvas, float w, float h, const Pointer& pointer, std::vector<Command>& into);
 
 private:
     friend struct CellUiLua;
+    friend struct CellUiFolder;
     void makePage();
     void loadLua(const std::string& code, const std::string& name);
     bool call(int& ref, const char* what, int args);   ///< The function and its args are pushed.
     void fail(const std::string& message);
-    const std::vector<Command>* keptAs(const char* key) const;   ///< What draw.keep has under @p key, null for nothing.
 
-    cell::Descriptor desc;
+    const std::unique_ptr<const cell::Descriptor> own;   ///< (half a megabyte: not on anybody's stack)
+    const cell::Descriptor& desc;
+    std::unordered_map<std::string, int> params, meters;   ///< Where each is, by its id.
     Host& host;
     std::unique_ptr<ctrlr::Device> layout;   ///< The JSON's.
     std::vector<ctrlr::Page> made;           ///< Without JSON: one page from the parameters.
@@ -193,8 +207,15 @@ private:
     std::vector<std::string> varsChanged;
     int current = 0;
     std::vector<Command> commands;   ///< What the call of draw that is running drew.
-    std::unordered_map<std::string, std::vector<Command>> kept;   ///< draw.keep's, by its key and the canvas drawn (@ref canvasKey).
+    std::size_t things = 0;          ///< ... how many, with those in what is kept.
+    std::vector<Command> flat;
+    std::unordered_map<std::string, std::shared_ptr<Kept>> kept;   ///< draw.keep's, by its key and the canvas drawn (@ref canvasKey).
     std::string canvasKey;
+    struct Seen {
+        long long stamp = -1;
+        std::shared_ptr<const Picture> picture;
+    };
+    std::unordered_map<std::string, Seen> pictures;   ///< draw.image's, by file.
     Pointer pointer;
     void hold(const std::bitset<128>& want, int velocity);   ///< core.keys: the new ones played, those gone ended.
     std::bitset<128> holding;    ///< The keys core.keys holds now.

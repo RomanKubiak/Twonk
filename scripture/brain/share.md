@@ -6,6 +6,7 @@ One SMB (CIFS) share, `twonk`, for putting files into the brain and taking them 
 |---|---|---|---|
 | `DX7` | cartridges for DEXED, `.syx` | `~/twonk/cartridges` | in a few seconds |
 | `FV-1` | programs for the 99€ rack's [FV-1](cells/modular.md), `.spn`, `.bin`, `.hex` | `~/twonk/fv1` | in a few seconds, also when saved again |
+| `CELLS` | the instruments' and effects' programs, and in `99E` your own modules for the 99€ rack, [a folder each](cells/modular-folder.md) | `~/twonk/cells` | in a second, also when saved again |
 | `LOOPS` | `.wav` for the LOOPER's and the SLICER's lists, here or one folder down; `racks/`, the looper's saved racks | `/media/ssd/twonk/loops` | in a few seconds |
 | `SLICER` | the slicer's kit as it is now: `sample.wav`, `kit.json` | `/media/ssd/twonk/slicer` | only as the app starts; it writes them after every change |
 
@@ -35,6 +36,8 @@ which makes the folder. The password is on the brain only, not in this repositor
 - `/srv/twonk` holds links to where the app keeps things, so nothing was moved. It takes no files itself.
 - SMB 3 on port 445 only; no guests, no NetBIOS.
 - `numbers.txt` in DX7 and FV-1 says which number each file has, by which sessions know it. The share does not show it.
+- CELLS is the whole folder of the cells: leave alone what is not in `99E`, an update writes it again. Whoever has the share's password can run
+  programs on the brain through it: that is what a module is.
 - LOOPS and SLICER are on the USB drive: they are empty or missing while it is away, and what the app saves then goes to its data
   folder ([os.md](os.md)).
 - Copying comes after everything else for the processor and the disk

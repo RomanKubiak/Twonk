@@ -439,6 +439,7 @@ void CellRack::bind(int slot, Cell& c)
 
     // bind by id, and give it every value
     c.bound.assign(c.ids.size(), -1);
+    c.ownVersion = ~std::uint64_t{0};
     for (std::size_t i = 0; i < c.ids.size(); ++i) {
         const int b = c.host->paramIndex(c.ids[i]);
         c.bound[i] = b;
@@ -546,11 +547,14 @@ CellRack::Panel CellRack::panel(const std::string& prefix)
 
 Parameter* CellRack::Host::param(int index)
 {
-    // the cell's index -> ours
-    for (std::size_t i = 0; i < cell->bound.size(); ++i)
-        if (cell->bound[i] == index)
-            return rack->params.find(cell->paramId(static_cast<int>(i)));
-    return nullptr;
+    // the cell's index -> ours: a panel asks for hundreds a frame, so they are looked up once
+    if (const std::uint64_t now = rack->params.layoutVersion(); cell->ownVersion != now) {
+        cell->ownVersion = now;
+        cell->own.assign(static_cast<std::size_t>(cell::maxParams), nullptr);
+        for (std::size_t i = 0; i < cell->bound.size(); ++i)
+            if (cell->bound[i] >= 0) cell->own[static_cast<std::size_t>(cell->bound[i])] = rack->params.find(cell->paramId(static_cast<int>(i)));
+    }
+    return index >= 0 && index < static_cast<int>(cell->own.size()) ? cell->own[static_cast<std::size_t>(index)] : nullptr;
 }
 
 float CellRack::Host::value(int index)
@@ -598,6 +602,12 @@ float CellRack::Host::meter(int index)
 }
 
 int CellRack::Host::trace(int index, float* out, int capacity) { return cell->host ? cell->host->trace(0, index, out, capacity) : 0; }
+
+std::string CellRack::Host::folder()
+{
+    const auto end = cell->path.rfind('/');
+    return end == std::string::npos ? "." : cell->path.substr(0, end);
+}
 
 bool CellRack::Host::coreValue(const std::string& id, float& value)
 {
