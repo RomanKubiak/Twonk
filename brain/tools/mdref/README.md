@@ -27,8 +27,13 @@ than real time; run several at once.
 | 80-85 | INP GA GB FA FB EA EB (the audio inputs) |
 
 Also on a job line: `w=<seconds>` of silence before the recorded hit (give it 8 to 14 when DEC is above 100: a hit before
-it is played and thrown away, because the first one after loading a machine still carries the machine before), and
-`in=<mono .f32>` played into both inputs, for the INP machines.
+it is played and thrown away, because the first one after loading a machine still carries the machine before),
+`in=<mono .f32>` played into both inputs, for the INP machines, and `s=<hex id>:<parameter>:<value>`, a setting of the
+master effects (5d delay, 5e reverb, 5f EQ, 60 dynamix).
+
+mdref turns the master compressor off when it starts (dynamix, MIX at 127). The machine has it on by default, and it hears
+the highs most: bright sounds lost up to 10 dB. The TRX drums were tuned on recordings made with it; compared again
+without, their figures stayed the same within 0.15 dB.
 
 ## Our own models against it
 
@@ -82,6 +87,42 @@ Worst single settings: DAMP on the cowbell (up to 4.9), claves at PTCH 127 (3.4)
 - **CH, OH, CY**: six oscillators, 386.87, 432.3, 512.8, 551.25, 760.4 and 848 Hz, square but the lowest, which also has
   even harmonics. RICH of the cymbal is only their mix, and passes through zero for some of them.
 - **MA**: single grains through a filter; the rattle builds up over about 8000 samples.
+
+**The EFM drums** (2026-12-28; `Efm.hpp`, `makeDrum` in `Machina.hpp` picks any drum by its machine number). Bands, for
+single knobs, for 20 random settings of all knobs, and for the 77 different EFM settings of the factory kits. Nothing was
+tuned on the kits but one thing: their first run, at 1.52 on average, showed the clap to be off (3.89), which led to its
+modulator's pitch.
+
+| Drum | Single knobs, dB | Random, dB | Factory kits, dB |
+|---|---|---|---|
+| BD | 0.73 | 1.43 | 0.53 (12) |
+| SD | 2.00 | 1.57 | 1.60 (13) |
+| XT | 1.79 | 2.19 | 1.17 (15) |
+| CP | 2.04 | 1.52 | 2.15 (11) |
+| RS | 1.25 | 2.05 | 1.55 (3) |
+| CB | 0.67 | 0.92 | 0.75 (4) |
+| HH | 1.14 | 1.26 | 0.91 (15) |
+| CY | 1.68 | 1.34 | 1.92 (4) |
+
+All 77 together: mean 1.26, median 1.17. Without modulation most knobs are within 0.1 dB, and the plain FM of BD, CB and HH
+within 0.8. SD, XT and CP are noise as soon as MOD is up, and there 2.1 to 2.4 dB is what our own model differs by from
+itself when it starts a hair elsewhere. How they are made:
+
+- sines at 0.327 of full scale; DEC the same exponential time for all, 2851 samples at 64;
+- the modulator's pitch is MFRQ/16 of the carrier's and follows it through the bend; it pushes the carrier's pitch by
+  MOD/16 of that pitch (CB half, CP with its modulator at MFRQ/64);
+- **SD, XT, CP**: the modulator pushes its own phase by exactly 6 radians, which makes it chaotic: their "noise" is this,
+  the same at every hit. MFB of BD turns the same knob from 0 to 2 pi, FB of HH on the carrier, FB of CB and CY 0 to 2.5;
+- RAMP: the pitch starts at RAMP/16 of where it ends, so at 0 it rises from standstill, in about 100 samples at RDEC 0;
+- HPF: one pole whose coefficient is 1 - HPF/256; CY has a second, lower one; HH is cut at a fixed 6 kHz or so;
+- CLIC of XT is the phase its sine starts at, a quarter turn at 127;
+- CLPS/8 claps, each cut short by the next, CDEC sets both their time and their distance; the tone runs through;
+- SNAP takes up to 82 % of CB's level away within some 250 samples;
+- RS shakes the pitch of its two sines with white noise, the snare's rounded off; TREM of HH swings the level, 1 to 59 Hz;
+- **CY**: four sines at 1, 1.41, 1.8 and 2.7, with their phase swung, not their pitch, at MFRQ/16 + 1/2, and never quite
+  still even with MOD at 0.
+
+Weakest: BD with MFB above 40 (2.0 to 3.7), SD and XT at high MOD (about 3.5), the cymbal of kit 12 (3.3).
 
 `Curves.hpp` holds figures measured in a loop: render, compare 21 bands with the recording, correct, again. Setting up a
 hit of the clap, hats or cymbal takes about 0.1 ms on this PC, longer on the brain: a cell should do that when a knob

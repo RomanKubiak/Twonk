@@ -1,5 +1,5 @@
 // Our drums at the knobs of mdref's job lines, for compare.py. usage: render outdir < jobs; writes <name>.f32 (mono).
-#include "Trx.hpp"
+#include "Machina.hpp"
 
 #include <cstdio>
 #include <fstream>
@@ -21,7 +21,7 @@ int main(int count, char **arg) {
         while (words >> word)
             if (std::sscanf(word.c_str(), "p%d=%d", &index, &value) == 2 && index < 8)
                 knob[index] = float(value);
-        const auto drum = machina::makeTrx(machine);
+        const auto drum = machina::makeDrum(machine);
         if (!drum) {
             std::cerr << name << ": no model of machine " << machine << " yet\n";
             continue;

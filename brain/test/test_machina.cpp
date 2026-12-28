@@ -1,6 +1,6 @@
 // The Machinedrum-tuned drum models (cells/machina), without the machine: the figures below were read off its
 // recordings (tools/mdref, where compare.py measures the whole sound against it).
-#include "Trx.hpp"
+#include "Machina.hpp"
 
 #include <cstdio>
 #include <vector>
@@ -48,9 +48,9 @@ float pitch(const std::vector<float> &x) {
     return count ? machina::kRate * float(count) / float(last - first) : 0.0f;
 }
 
-/// One hit of a TRX machine through the output path.
+/// One hit of a machine through the output path.
 std::vector<float> hit(int machine, const float (&knob)[8], int samples) {
-    const auto one = machina::makeTrx(machine);
+    const auto one = machina::makeDrum(machine);
     machina::OutPath path;
     std::vector<float> out(static_cast<size_t>(samples));
     one->hit(knob);
@@ -59,7 +59,7 @@ std::vector<float> hit(int machine, const float (&knob)[8], int samples) {
     return out;
 }
 
-/// All thirteen TRX drums: the levels of the recordings, and every corner of the knobs.
+/// All thirteen TRX and eight EFM drums: the levels of the recordings, and every corner of the knobs.
 void every() {
     struct Expected {
         int machine;
@@ -79,6 +79,23 @@ void every() {
         {26, {64, 64, 0, 0, 64, 0, 0, 0}, 0.117f, 0.20f}, // CL: the loudness is right, the click's peak is not quite
         {27, {64, 64, 0, 64, 0, 0, 0, 0}, 0.526f, 0.05f}, // XC
         {28, {64, 64, 0, 0, 0, 0, 0, 0}, 0.232f, 0.10f}, // B2
+        // EFM: the bare tone, then half modulated and long
+        {32, {64, 64, 0, 0, 0, 0, 0, 0}, 0.356f, 0.03f}, // BD
+        {32, {64, 110, 0, 0, 64, 64, 127, 0}, 0.437f, 0.05f},
+        {33, {64, 64, 0, 0, 0, 0, 0, 0}, 0.342f, 0.03f}, // SD
+        {33, {64, 110, 0, 0, 64, 64, 127, 0}, 0.429f, 0.10f},
+        {34, {64, 64, 0, 0, 0, 0, 0, 0}, 0.131f, 0.03f}, // XT
+        {34, {64, 110, 0, 0, 64, 64, 127, 0}, 0.285f, 0.10f},
+        {35, {64, 64, 0, 0, 0, 0, 0, 0}, 0.341f, 0.05f}, // CP
+        {35, {64, 110, 0, 0, 64, 64, 127, 0}, 0.407f, 0.10f},
+        {36, {64, 64, 0, 0, 0, 0, 0, 0}, 0.329f, 0.03f}, // RS
+        {36, {64, 110, 64, 0, 0, 0, 0, 0}, 0.342f, 0.10f},
+        {37, {64, 64, 0, 0, 0, 0, 0, 0}, 0.330f, 0.03f}, // CB
+        {37, {64, 110, 0, 0, 64, 64, 127, 0}, 0.373f, 0.05f},
+        {38, {64, 64, 0, 0, 0, 0, 0, 0}, 0.028f, 0.15f}, // HH
+        {38, {64, 110, 0, 0, 64, 64, 127, 0}, 0.129f, 0.20f},
+        {39, {64, 64, 0, 0, 0, 0, 0, 0}, 0.253f, 0.05f}, // CY
+        {39, {64, 110, 0, 0, 64, 64, 127, 0}, 0.260f, 0.10f},
     };
     for (const Expected &d : drums) {
         const float ours = peak(hit(d.machine, d.knob, 20000));
@@ -87,10 +104,12 @@ void every() {
             ++failures;
         }
     }
-    CHECK(!machina::makeTrx(15) && !machina::makeTrx(29));
+    CHECK(!machina::makeDrum(15) && !machina::makeDrum(29) && !machina::makeDrum(31) && !machina::makeDrum(40));
 
-    for (int machine = 16; machine <= 28; ++machine) {
-        const auto drum = machina::makeTrx(machine);
+    for (int machine = 16; machine <= 39; ++machine) {
+        if (machine > 28 && machine < 32)
+            continue;
+        const auto drum = machina::makeDrum(machine);
         CHECK(!drum->sounding() && drum->next() == 0.0f);
         for (int corner = 0; corner < 256; ++corner) {
             float knob[8];
@@ -106,7 +125,9 @@ void every() {
                 finite = finite && std::isfinite(x);
                 top = std::max(top, std::fabs(x));
             }
-            if (!finite || top > 1.6f || top < 0.001f) {
+            // EFM XT with RAMP at 0 and RDEC at 127 barely leaves standstill in this time: as silent in the recordings.
+            const bool still = machine == 34 && knob[2] == 0.0f && knob[3] == 127.0f;
+            if (!finite || top > 1.6f || (top < 0.001f && !still)) {
                 std::printf("FAIL machine %d corner %d: peak %f\n", machine, corner, double(top));
                 ++failures;
             }
