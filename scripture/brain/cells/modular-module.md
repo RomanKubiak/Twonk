@@ -412,7 +412,7 @@ letter it is a cable: input = output. `at` is the place in the row.
 ```
 
 `test_modular` plays each of them, and wants it to be heard and not too loud. The PATCHES list in `test_cellui.cpp` is tapped at
-fixed places: after adding one, look at the comment "twenty-seven patches" there if that test fails.
+fixed places: after adding one, look at the comment "thirty patches" there if that test fails.
 
 ## Testing
 
@@ -513,8 +513,8 @@ its knobs, what it costs.
 
 | What | Limit | Taken (2026-12-28) |
 |---|---|---|
-| Values in the rack | 1536 | 892 |
-| Outputs and other meters | 640 | 405 |
+| Values in the rack | 1536 | 1096 |
+| Outputs and other meters | 640 | 523 |
 | Inputs, outputs of one module | 16 each | |
 | Names of one setting | 8 | |
 | Letters of an id with its module, of a value's text | 23 | |

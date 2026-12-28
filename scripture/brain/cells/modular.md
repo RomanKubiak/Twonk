@@ -17,6 +17,8 @@ into it, its outputs are mixer strips, notes come in as CV and gates and go out 
 | FV-1 | [Spin.hpp](../../../brain/cells/modular/Spin.hpp); its programs [fv1/programs/](../../../brain/cells/modular/fv1/programs), how they are read [Programs.hpp](../../../brain/cells/modular/fv1/Programs.hpp), the chip's emulator [fv1/upstream/](../../../brain/cells/modular/fv1/upstream) |
 | BABY 10 | [Baby.hpp](../../../brain/cells/modular/Baby.hpp) |
 | ENVELATOR, BORG FILTERS, MIXOLATOR, WOGGLE BUG | [Wiard.hpp](../../../brain/cells/modular/Wiard.hpp) |
+| SEQUANTIZER, JAG | [WiardControl.hpp](../../../brain/cells/modular/WiardControl.hpp) |
+| CLASSIC VCO, WAVEFORM CITY, OMNI FILTER | [WiardVoice.hpp](../../../brain/cells/modular/WiardVoice.hpp) |
 | DECAY | [Decay.hpp](../../../brain/cells/modular/Decay.hpp) |
 | SCOPE | [Scope.hpp](../../../brain/cells/modular/Scope.hpp) |
 | FILTERS' models as they were published | [faustfilters/](../../../brain/cells/modular/faust/faustfilters) |
@@ -50,7 +52,7 @@ into it, its outputs are mixer strips, notes come in as CV and gates and go out 
 There are two COLLIDE 4, two BXR, one BABY 10, two MIDI > CV, four MULT, one AUDIO I/O and one CV > MIDI to take from;
 and for a subtractive synth three VCO, two VCF, three ADSR, two LFO, three VCA and two MIXER.
 Two FV-1 are effects: reverbs, echoes, a pitch shifter and more. Two FILTERS have other models of filters, two SCOPE show what is in a cable, and two
-DECAY give chance as a Geiger tube does. Of each of the four blue modules after the Wiard 300 series there are two.
+DECAY give chance as a Geiger tube does. Of each of the nine blue modules after the Wiard 300 series there are two.
 
 **AUDIO I/O**, where the levels are matched. Full scale in the mixer (0 dBFS) is 10 V, so a module's usual ±5 V is
 -6 dBFS. IN A to D each hear a mixer strip (picked here or in MIX > ROUTING; mono, one audio block late). OUT 1 to 4 are
@@ -224,11 +226,14 @@ The ten step voltages are bipolar over ±5 V, and the gate is 5 ms high.
 
 ## The Wiard 300 series
 
-Four modules after Grant Richter's [Wiard 300 series](https://www.wiard.com/modular/300series/): controls, jacks, what is
+Nine modules after Grant Richter's [Wiard 300 series](https://www.wiard.com/modular/300series/): controls, jacks, what is
 connected inside and the voltages are those of the manuals. The circuits are not published, so what is inside is our own
 reading of what the manuals say they do; none was compared with the hardware. They keep the originals' blue panel, white
 print, serpent, knots and birds, with a bad signal's colour fringes over it. The birds' eyes follow the two halves' level.
-There are two of each. Patches: TEN STEPS, VACTROL BONGOS, THE BORG SCREAM, A BUG IN THE ROOM.
+There are two of each. Patches: TEN STEPS, VACTROL BONGOS, THE BORG SCREAM, A BUG IN THE ROOM, SUBURBAN LINE, ROUND THE
+CLOCK, CHANCE IN TUNE.
+
+![SUBURBAN LINE: a JAG clocks a SEQUANTIZER, which plays a WAVEFORM CITY through an OMNI FILTER](wiard.png)
 
 **ENVELATOR** (GR-331): two generators of a straight rise and a straight fall, 0 to 10 V.
 
@@ -273,8 +278,84 @@ an LFO for each.
 | **OUT** | S.TONE and W.TONE, one or the other but not both (XOR): burbles while the loop hunts. Its light B is dark when it has caught up |
 | **CHILD 3**, **4** | the same of the two halves' smooth tones, and of their woggled ones |
 
+**SEQUANTIZER** (GR-321): eight steps with a quantizer, a slide and a transposition.
+
+| | |
+|---|---|
+| **1** to **8** | each step's voltage: 0 to 10 V at **10V**, and at **QUANT** the nearest of 16 semitones (0 to 15) |
+| **SELECT**, **SEL** | without a clock, which step it stands on. With one, the order: 12345678, 21436587, 34127856, 43218765, 56781234, 65872143, 78563412 or 87654321. The jack goes through all of them in 10 V |
+| **STEP**, **RST**, **RESET** | a clock takes it one on; back to the first step of the order, for as long as it is high |
+| **GATE 1** to **8** | 10 V while it is on that step. In the hardware several can be joined in the multiple; here an input takes one cable, so use a MIXER |
+| **SLIDE**, **SLD** | how slowly QUANT gets there, 2 ms to 1 s. With a cable in SLD, only while that is high: a step's own gate makes that step slide |
+| **OCT+**, **OCT-**, **TRANS** | an octave up or down while they are high; any voltage added after the quantizer |
+
+Its gates switch at 2 V.
+
+**JAG** (311C, one side of it): a joystick, and what is between eight points round a circle.
+
+| | |
+|---|---|
+| **The stick** | goes where it is dragged and stays there; tapped twice it is in the middle again. **X**, **Y**: its voltages, ±5 V or 0 to 10 V |
+| **JAG X**, **JAG Y** | where on the circle, in the same voltages; the stick while nothing is in them |
+| **1** to **8** | 10 V at that point, 7 V at its neighbours, nothing from a quarter of the circle away; 1 is at the foot and they go clockwise |
+| **DOME**, **EDGE** | 10 V in the middle; 10 V at the edge |
+| **LFO FREQ**, **SINE**, **COSINE** | 250 s to 66 Hz, ±6 V. Both into the JAG walk round the circle: change them over for the other way round, take two JAGs' for a Lissajous figure |
+| **GATE** | the jack, or the LFO's cosine while nothing is in it, and the button. MOM: the button. LATCH: a press turns it on, the next one off. REP: the input while the button is down |
+| **AND / OR** | the jumper at the back. At OR, REP lets the input through always and the button holds it on, and LATCH turns the input on and off |
+
+**CLASSIC VCO** (GR-341): an oscillator with its envelope and VCA.
+
+| | |
+|---|---|
+| **COARSE**, **FINE**, **LOW / HIGH** | ten octaves round middle C, or 0.1 to 20 Hz. At 30 %, where it begins, 0 V is C2 as everywhere in the rack |
+| **1V/OCT**, **FC**, **FC1** | an octave a volt; FC1 as much of it as its knob says. **LIN**: linear, AC coupled |
+| **SYNCH** | how much of a turn before its end listens to the other oscillator: soft low down, hard all the way up |
+| **PULSE**, **PWM** | 10 to 90 %. AR ENV moves it while nothing is in PWM |
+| **SINE**, **TRI**, **SAW**, **PULSE** | ±4 V |
+| **RAND** | one of 64 voltages from 0 to 8 V, a new one with each pulse: noise when it is HIGH, chance in time when it is LOW |
+| **ATTACK**, **RELEASE**, **AR ENV** | follow the GATE's voltage up and down: an envelope from a gate, an envelope follower from a sound |
+| **VCA1**, **VCA2**, **VCA ENV**, **VOL** | PULSE and AR ENV while nothing is in them, so that a gate alone makes a note. VOL is how far it is open anyway |
+
+**WAVEFORM CITY** (GR-342): the same oscillator, and 256 curves of 256 points in 16 banks. Its saw reads one out as a wave, or
+WS IN sends any signal of ±5 V through it.
+
+| | |
+|---|---|
+| **BANK**, **WAVE** | which one; the lamps show both in binary |
+| **WAVE ENV**, **WAV ENV** | how far the jack, or AR ENV while nothing is in it, goes on from WAVE: all the way up 10 V are 16 waves |
+| **10V / ±5V** | what WS OUT goes over |
+
+| Bank | From wave 0 to 15 |
+|---|---|
+| 0 | sine, triangle, square, saw, the saw an octave up |
+| 1 | single ones to step through, noise at the end |
+| 2, 3, 4 | a sine into a square, into itself rectified, into a saw |
+| 5 | the rectified sine into a square |
+| 6, 7 | a double pulse getting narrower; 1 to 16 pulses in a turn |
+| 8, 9, 10 | vowels and breath; strings; a piano getting duller |
+| 11, 12, 13 | up to five harmonics added; one after the other; a resonant filter opening |
+| 14 | the harmonics 1 to 16 |
+| 15 | quantizers for WS IN, at 10V: ±5 V come out as five octaves of notes. Chromatic, major, harmonic and natural minor, Dorian, Phrygian, Lydian, minor, whole tones, the black keys, five chords, octaves |
+
+The banks follow the list of the second EPROM. The original's data is not in it: the curves are computed when the rack starts, and speech,
+strings and piano, which were recorded, are imitated with sines. They have 8 bits as there, except the quantizers.
+
+**OMNI FILTER**: 24 dB an octave, and what kind of filter it is follows a voltage.
+
+| | |
+|---|---|
+| **MODE** | low-pass 24 dB, band-pass 12, high-pass 24, all-pass, and all between. 10 V at the jack go through them all |
+| **1-2 MIX**, **3-4 MIX** | the level of two inputs each |
+| **COARSE**, **FINE**, **1V/OCT**, **F CONT 1**, **2**, **LINEAR** | the cutoff, 20 Hz to 20 kHz. F CONT 2 turns its voltage round left of the middle |
+| **Q**, **Q MOD** | resonance; from about 85 % it sings by itself |
+| **12 DB** | the milder slope of the same: low-pass, low-pass, high-pass, half the all-pass |
+| **OFF / MIX** | adds what went in to the all-pass: a phaser, and OUT 2 has its notches elsewhere. In the other modes OUT 2 is OUT upside down |
+| **+ / -** | turns round what goes into the filter, so that the phaser's notches and peaks change places |
+
+There was no photograph of this one's panel, so where its jacks are is ours.
+
 The titles are set in [Uncial Antiqua](https://fonts.google.com/specimen/Uncial+Antiqua) (Open Font License), kept as pixels
-in panel.lua. Not made: the Classic VCO, Sequantizer, JAG, Omni Filter and Waveform City.
+in panel.lua.
 
 ## FV-1
 
@@ -376,14 +457,15 @@ example of each.
 - What there is stays where it is in `kinds` and `list` (Rack.hpp), new ones go to the end: a session keeps a cable as its
   output's number (16 to a module, in the list's order).
 - A module's `.at` is its place: 25 x (row - 1) + its number in the row, from 1; 0 is not there.
-- The limits: 1536 values (892 are taken) and 640 meters (405) a cell; the core can modulate the first 64 values, which are the
+- The limits: 1536 values (1096 are taken) and 640 meters (523) a cell; the core can modulate the first 64 values, which are the
   modules' knobs in the order of `list`: up to the first ADSR's DECAY.
 
 ## What it costs
 
 On the brain (Pi 4 at 2.1 GHz), with AUDIO I/O and MIDI > CV in the rack: 6.4 % of a core with one COLLIDE 4 patched as a
-frequency shifter with MAG and PHASE in use, 10 % with two. All 46 modules that are built in, each heard, are 48 %. Modules that are not in the rack cost nothing, nor do outputs
-nobody listens to. An FV-1 is 3.4 to 5.6 % by its program, up to 9.4 % with CLOCK at its fastest. An ENVELATOR is 2.7 %, a BORG FILTERS 6.3, a MIXOLATOR 2.6 and a WOGGLE BUG 4.0, AUDIO I/O with it. The core waits for the cell within its block, so the rack's strips are not late. `test_modular` prints
+frequency shifter with MAG and PHASE in use, 10 % with two. All 64 there are, each heard, are 61 %. Modules that are not in the rack cost nothing, nor do outputs
+nobody listens to. An FV-1 is 3.4 to 5.6 % by its program, up to 9.4 % with CLOCK at its fastest. An ENVELATOR is 2.7 %, a BORG FILTERS 6.3, a MIXOLATOR 2.6, a WOGGLE BUG 4.0,
+a SEQUANTIZER 2.4, a JAG 2.6, a CLASSIC VCO or a WAVEFORM CITY 2.9 and an OMNI FILTER 4.6, AUDIO I/O with it. The core waits for the cell within its block, so the rack's strips are not late. `test_modular` prints
 the cost where it runs.
 
 **How it is computed** (Run.hpp). The cables give the order: a module comes after those it hears, whatever their places are. It is computed
@@ -392,4 +474,4 @@ every sample instead, and the ring is one sample late in one place. A cable cost
 
 **Not a process or a thread for each module.** A process each would make every cable a block late, and feedback patches need one sample.
 Threads would work for branches that do not hear each other, but there is too little to share out: a patch of the factory's is 4 to 12 %
-of a core, a module mostly 1 to 6, and all of them at once 48. It was not built, and would be worth it for racks that come near a whole core. The rack as a whole is a process of its own, on whatever core is free.
+of a core, a module mostly 1 to 6, and all of them at once 61. It was not built, and would be worth it for racks that come near a whole core. The rack as a whole is a process of its own, on whatever core is free.

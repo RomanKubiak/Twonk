@@ -18,7 +18,7 @@
 /// kept in sessions: add at the end.
 namespace rack {
 
-enum Kind : int { collide4, midiCv, mult, audioIo, cvMidi, bxr, vco, vcf, adsr, lfo, vca, mixer, filters, scope, decay, bbd, spinFv1, baby, envelator, borg, mixolator, woggle, own, kinds };
+enum Kind : int { collide4, midiCv, mult, audioIo, cvMidi, bxr, vco, vcf, adsr, lfo, vca, mixer, filters, scope, decay, bbd, spinFv1, baby, envelator, borg, mixolator, woggle, own, sequantizer, jag, classic, city, omni, kinds };
 constexpr int faustCount = 13;   ///< The programs there are in Faust (Faust.hpp).
 
 constexpr int outsEach = 16;   ///< The room for outputs a module has in the cables' numbers.
@@ -47,6 +47,9 @@ inline constexpr Place list[] = {
     // folders of the user's (Own.hpp)
     {own, "ow1", "MODULE 1"}, {own, "ow2", "MODULE 2"}, {own, "ow3", "MODULE 3"}, {own, "ow4", "MODULE 4"},
     {own, "ow5", "MODULE 5"}, {own, "ow6", "MODULE 6"}, {own, "ow7", "MODULE 7"}, {own, "ow8", "MODULE 8"},
+    // the rest of the Wiard 300 series
+    {sequantizer, "sq1", "SEQUANTIZER 1"}, {jag, "jg1", "JAG 1"}, {classic, "cl1", "CLASSIC VCO 1"}, {city, "wc1", "WAVEFORM CITY 1"}, {omni, "om1", "OMNI FILTER 1"},
+    {sequantizer, "sq2", "SEQUANTIZER 2"}, {jag, "jg2", "JAG 2"}, {classic, "cl2", "CLASSIC VCO 2"}, {city, "wc2", "WAVEFORM CITY 2"}, {omni, "om2", "OMNI FILTER 2"},
 };
 constexpr int modules = static_cast<int>(std::size(list));
 constexpr int codes = 1 + modules * outsEach;   ///< Output numbers, 0 for no cable.

@@ -27,6 +27,11 @@ public:
             case borg: put<Borg>(m); break;
             case mixolator: put<Mixolator>(m); break;
             case woggle: put<Woggle>(m); break;
+            case sequantizer: put<Sequantizer>(m); break;
+            case jag: put<Jag>(m); break;
+            case classic: put<ClassicVco>(m); break;
+            case city: put<WaveformCity>(m); break;
+            case omni: put<OmniFilter>(m); break;
             case audioIo: put<AudioIo>(m); break;
             case scope: put<Scope>(m); break;
             case spinFv1: put<Spin>(m, chips); break;
@@ -37,7 +42,7 @@ public:
             }
         }
         // each has its inputs from this sample; in a ring of cables, and where they are free, they go in this order
-        constexpr std::array ranks{audioIo, midiCv, decay, woggle, lfo, baby, envelator, adsr, vco, mixer, borg, vcf, filters, mixolator, vca, bbd, spinFv1, collide4, bxr, own, mult, cvMidi, scope};
+        constexpr std::array ranks{audioIo, midiCv, decay, woggle, lfo, jag, baby, sequantizer, envelator, adsr, vco, classic, city, mixer, borg, vcf, filters, omni, mixolator, vca, bbd, spinFv1, collide4, bxr, own, mult, cvMidi, scope};
         static_assert(ranks.size() == static_cast<std::size_t>(kinds), "a kind the order does not have would never run");
         std::size_t at = 0;
         for (const Kind k : ranks)

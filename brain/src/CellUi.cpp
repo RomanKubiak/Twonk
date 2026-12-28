@@ -76,7 +76,7 @@ bool readSections(const std::string& path, Sections& out, std::string& error)
 
 namespace {
 
-constexpr std::size_t drawLimit = 12288;       ///< Things on a canvas in one frame: a rack full of modules is some thousands.
+constexpr std::size_t drawLimit = 16384;       ///< Things on a canvas in one frame: a rack full of modules is some thousands.
 constexpr int instructionLimit = 2000000;   ///< What one call of a script may run (as libctrlr's).
 constexpr const char* selfKey = "twonk.cellui";
 
@@ -406,7 +406,7 @@ struct CellUiLua {
     static CellUi::Command& add(lua_State* L, CellUi::Command::Kind kind, int options)
     {
         CellUi& ui = self(L);
-        if (++ui.things > drawLimit) luaL_error(L, "too much drawn (12288 things)");
+        if (++ui.things > drawLimit) luaL_error(L, "too much drawn (16384 things)");
         ui.commands.emplace_back();
         CellUi::Command& c = ui.commands.back();
         c.kind = kind;
@@ -430,7 +430,7 @@ struct CellUiLua {
             ui.commands.back().kind = CellUi::Command::Kind::kept, ui.commands.back().kept = k;
         };
         if (const auto known = ui.kept.find(lua_tostring(L, 3)); known != ui.kept.end()) {
-            if (ui.things + known->second->things > drawLimit) luaL_error(L, "too much drawn (12288 things)");
+            if (ui.things + known->second->things > drawLimit) luaL_error(L, "too much drawn (16384 things)");
             ui.things += known->second->things;
             show(known->second);
             return 0;
@@ -714,7 +714,7 @@ struct CellUiFolder {
             lua_pushnil(L), lua_pushstring(L, wrong);
             return 2;
         }
-        if (ui.things >= drawLimit) p.reset(), luaL_error(L, "too much drawn (12288 things)");
+        if (ui.things >= drawLimit) p.reset(), luaL_error(L, "too much drawn (16384 things)");
         ++ui.things;
         ui.commands.emplace_back();
         CellUi::Command& c = ui.commands.back();

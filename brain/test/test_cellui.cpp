@@ -1217,7 +1217,7 @@ int main(int, char** argv)
         const auto io = [&](float x, float y) { return std::array<float, 2>{start + x * z, 62 + y * z}; };
         const auto co = [&](float x, float y) { return io(352 + x, y); };
         const std::array<float, 2> nowhere{60, 500}, mon = co(246.4f, 766.3f), mag = co(587.8f, 766.3f);
-        constexpr float sheet = (1000.0f - 190 - 9 * 84) / 2 + 80;   // twenty-seven patches of the factory's: fourteen rows, nine in sight
+        constexpr float sheet = (1000.0f - 190 - 9 * 84) / 2 + 80;   // thirty patches of the factory's: fifteen rows, nine in sight
         tap(424, 28), tap(400, sheet + 30);   // PATCHES, the first: FREQUENCY SHIFTER
         CHECK(value("co1.hilbert") == 1 && value("io1.o1l.from") == 6 && value("io1.o1r.from") == 7 && value("co1.at") == 2);
         drag(io(232, 498), io(232, 590));
@@ -1250,8 +1250,8 @@ int main(int, char** argv)
         CHECK(value("co1.at") == 1);
         tap(gone, 80);
         CHECK(value("co1.at") == 0 && value("co1.hilbert") == 0 && value("io1.o1l.from") == 0 && value("io1.o1r.from") == 0 && value("io1.at") == 2);
-        tap(424, 28), drag({1710, sheet + 40}, {1710, sheet + 9 * 84 - 20});   // the saved one, after the factory's: in the last row, at the right
-        tap(1300, sheet + 8 * 84 + 30);
+        tap(424, 28), drag({1710, sheet + 40}, {1710, sheet + 9 * 84 - 20});   // the saved one, after the factory's: in the last row, at the left
+        tap(400, sheet + 8 * 84 + 30);
         CHECK(value("co1.hilbert") == 1 && value("io1.o1l.from") == 8 && value("co1.at") == 1);
         // larger, the page is pushed both ways by its bars: MON's plug found again where it went
         tap(900, 28), tap(900, 28);
@@ -1292,6 +1292,26 @@ int main(int, char** argv)
             host.values = was;
         }
         tap(900, 28);                     // 1X again
+        {   // a JAG alone: its stick goes where the finger does and stays, two taps bring it back; its button is on while held
+            const std::map<int, float> was = host.values;
+            for (int m = 0; m < rack::modules; ++m) host.values[ui.find(std::string(rack::list[m].id) + ".at")] = rack::list[m].id == std::string("jg1") ? 1.0f : 0.0f;
+            ui.draw("", 2000, 1000, {}), ui.draw("", 2000, 1000, {});
+            const auto jag = [&](float x, float y) { return std::array<float, 2>{(2000.0f - 417.0f * z) / 2 + x * z, 62 + y * z}; };
+            const auto stick = [&](const char* id) { return host.values[ui.find(id)]; };
+            drag(jag(208, 440), jag(230, 380));
+            CHECK(std::fabs(stick("jg1.x") - 0.5f) < 0.07f && stick("jg1.y") == 1.0f);
+            for (int i = 0; i < 30; ++i) ui.draw("", 2000, 1000, {});
+            const auto at = jag(208, 440);
+            tap(at[0], at[1]), tap(at[0], at[1]);
+            CHECK(stick("jg1.x") == 0.0f && stick("jg1.y") == 0.0f);
+            CellUi::Pointer p;
+            p.inside = p.down = p.pressed = true, p.x = jag(357, 190)[0], p.y = jag(357, 190)[1];
+            ui.draw("", 2000, 1000, p), p.pressed = false, ui.draw("", 2000, 1000, p);
+            CHECK(stick("jg1.button") == 1.0f);
+            ui.draw("", 2000, 1000, {});
+            CHECK(stick("jg1.button") == 0.0f && ui.error().empty());
+            host.values = was;
+        }
         tap(1910, 28);
         CHECK(!host.core.count("e99.here"));
         host.core["e99.here"] = 1.0f;

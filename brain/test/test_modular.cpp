@@ -134,6 +134,16 @@ struct Rig {
             if (id == rack::list[i].id) return static_cast<double>(m[static_cast<std::size_t>(rack::layout().of[static_cast<std::size_t>(i)].lamps)]);
         return -1;
     }
+    double meter(const std::string& id)
+    {
+        std::vector<float> m(d.meterCount);
+        cell->readMeters(m.data(), static_cast<int>(m.size()));
+        for (std::uint32_t i = 0; i < d.meterCount; ++i)
+            if (id == d.meters[i].id) return static_cast<double>(m[i]);
+        std::printf("  no meter %s\n", id.c_str());
+        CHECK(false);
+        return 0;
+    }
     double volt(const std::string& from) { probe(from), run(0.03); return out[0].back() * 10.0; }
 };
 
@@ -1474,14 +1484,227 @@ void woggleIs()
     CHECK(peak(r.out[0]) > 0.99 && mean(r.out[0]) > 0.2 && mean(r.out[0]) < 0.8 && mean(r.out[2]) > 0.2 && mean(r.out[2]) < 0.8);
 }
 
+void sequantizerIs()
+{
+    std::puts("SEQUANTIZER:");
+    Rig r({"io1", "sq1"});
+    double sel = 0.0;
+    bool stopped = false;
+    r.feed = [&](int c, long n) { return c == 0 ? (!stopped && n % 2400 < 1200 ? 0.5 : 0.0) : c == 1 ? sel : 0.0; };   // 20 steps a second
+    for (int i = 0; i < 8; ++i) r.set("sq1.s" + std::to_string(i + 1), i / 7.0);
+    CHECK(r.text("sq1.s2") == "+2 1.4 V" && r.text("sq1.select") == "1 FIRST" && r.text("sq1.slide") == "OFF");
+    const auto order = [&](const char* what, const std::string& want) {   // the first step is there without a clock
+        r.cable("", "sq1.step"), r.set("sq1.reset", 1), r.run(0.05), r.set("sq1.reset", 0);
+        r.probe("sq1.raw"), r.cable("io1.a", "sq1.step"), r.fed = 0, r.run(0.4);
+        std::string got;
+        for (int i = 0; i < 8; ++i) got += static_cast<char>('1' + std::lround(7.0 * r.out[0][static_cast<std::size_t>(2400 * i + 1800)]));
+        std::printf("  %s %s\n", what, got.c_str());
+        CHECK(got == want);
+    };
+    order("SELECT at 1, from the first clock on:", "23456781");
+    r.set("sq1.select", 1.0 / 7), order("... at 2:", "14365872");
+    r.set("sq1.select", 1), order("... at 8:", "76543218");
+    r.set("sq1.select", 0), r.cable("io1.b", "sq1.sel"), sel = 0.5, order("... by 5 V, at 5:", "67812345");
+    stopped = true, r.cable("", "sq1.step"), r.set("sq1.reset", 1), r.run(0.05), r.set("sq1.reset", 0);
+    std::string stages;
+    for (int i = 0; i < 8; ++i) {
+        sel = (i + 0.01) * 0.125, r.run(0.05);
+        for (int g = 1; g <= 8; ++g) if (r.volt("sq1.g" + std::to_string(g)) > 5) stages += std::to_string(g);
+    }
+    std::printf("  without a clock SELECT is the step: %s\n", stages.c_str());
+    CHECK(stages == "12345678");
+    sel = 0, r.cable("", "sq1.sel"), r.set("sq1.select", 1);
+    near("the last step: 15 semitones, V", r.volt("sq1.quant"), 1.25, 1e-3);
+    r.set("sq1.s8", 0.52), near("... in between, the nearest", r.volt("sq1.quant"), 8.0 / 12, 1e-3), near("... and as it is", r.volt("sq1.raw"), 5.2, 1e-3);
+    r.feed = [](int c, long) { return c == 0 ? 0.3 : c == 1 ? 0.2001 : 0.0; };
+    r.cable("io1.a", "sq1.up"), near("OCT+", r.volt("sq1.quant"), 20.0 / 12, 1e-3);
+    r.cable("io1.a", "sq1.down"), near("... and OCT-", r.volt("sq1.quant"), 8.0 / 12, 1e-3);
+    r.cable("io1.b", "sq1.trans"), near("TRANS", r.volt("sq1.quant"), 2.001 + 8.0 / 12, 1e-3);
+    r.cable("", "sq1.up"), r.cable("", "sq1.down"), r.cable("", "sq1.trans"), r.set("sq1.slide", 0.6), r.run(1.0);
+    const double tau = 0.002 * std::pow(2.0, 5.4);
+    r.probe("sq1.quant"), r.run(0.1), r.set("sq1.s8", 0), r.run(0.5);
+    near("SLIDE: after its time a third is left, V", 10.0 * r.out[0][static_cast<std::size_t>(tau * fs)], 8.0 / 12 * std::exp(-1.0), 0.01);
+    r.set("sq1.s8", 0.52), r.cable("io1.c", "sq1.sld"), r.run(0.01);
+    near("... and none while SLD is low", 10.0 * r.out[0].back(), 8.0 / 12, 1e-3);
+}
+
+void jagIs()
+{
+    std::puts("JAG:");
+    Rig r({"io1", "jg1"});
+    r.set("jg1.freq", std::log2(10.0 / 0.004) / 14.0);
+    CHECK(r.text("jg1.freq") == "10.0 Hz" && r.text("jg1.mode") == "MOMENT" && r.text("jg1.x") == "+0.0 V");
+    r.probe("jg1.sine", 1), r.probe("jg1.cosine", 2), r.run(1.0);
+    near("the LFO, Hz", pitch(r.out[0]), 10, 0.05), near("... V", 10 * peak(r.out[0]), 6, 0.01);
+    double round = 0.0;
+    for (std::size_t i = 0; i < r.out[0].size(); ++i) round = std::max(round, std::fabs(std::hypot(r.out[0][i], r.out[2][i]) - 0.6));
+    near("... sine and cosine make a circle, off by", round, 0, 1e-4);
+    // --- the points: the stick towards each has all of it there, half-ish next to it, nothing across ---
+    const auto at = [&](double x, double y) {
+        r.set("jg1.x", x), r.set("jg1.y", y), r.run(0.1);
+        std::array<double, 10> v{};
+        for (int i = 0; i < 8; ++i) v[static_cast<std::size_t>(i)] = r.volt("jg1.j" + std::to_string(i + 1));
+        v[8] = r.volt("jg1.dome"), v[9] = r.volt("jg1.edge");
+        return v;
+    };
+    const double h = std::sqrt(0.5);
+    const std::array<std::array<double, 2>, 8> where{{{0, -1}, {-h, -h}, {-1, 0}, {-h, h}, {0, 1}, {h, h}, {1, 0}, {h, -h}}};
+    for (std::size_t i = 0; i < 8; ++i) {
+        const auto v = at(where[i][0], where[i][1]);
+        CHECK(std::fabs(v[i] - 10) < 0.01 && std::fabs(v[(i + 1) % 8] - 10 * h) < 0.01 && std::fabs(v[(i + 7) % 8] - 10 * h) < 0.01 && v[(i + 4) % 8] < 0.01 && v[(i + 2) % 8] < 0.01 && v[8] < 0.01);
+    }
+    auto v = at(0, 0);
+    near("in the middle: DOME", v[8], 10, 0.01), near("... EDGE", v[9], 0, 0.01), near("... and the points", *std::max_element(v.begin(), v.begin() + 8), 0, 0.01);
+    r.set("jg1.polar", 1);
+    near("0-10V: X in the middle", r.volt("jg1.xo"), 5, 0.01), near("... the points stay where they are", r.volt("jg1.dome"), 10, 0.01);
+    r.set("jg1.polar", 0), r.cable("jg1.cosine", "jg1.jx"), r.cable("jg1.sine", "jg1.jy"), r.probe("jg1.j7", 1), r.probe("jg1.j5", 2), r.run(1.0);
+    near("the LFO walks round it: 7 as often", pitch(r.out[0]), 10, 0.1);
+    std::size_t first = 0, second = 0;
+    for (std::size_t i = 4800; i < 9600; ++i) { if (r.out[0][i] >= 0.9999 && !first) first = i; }
+    for (std::size_t i = first; i < first + 4800; ++i) if (r.out[2][i] >= 0.9999 && !second) second = i;
+    near("... 5 a quarter of a turn after 7, ms", static_cast<double>(second - first) / 48.0, 25, 1);
+    // --- the gate ---
+    r.feed = [](int, long n) { return n % 4800 < 2400 ? 0.3 : 0.0; };
+    r.cable("io1.a", "jg1.gatein"), r.probe("jg1.gate");
+    const auto open = [&] { r.run(0.5); return mean(r.out[0]); };
+    const auto press = [&](double b) { r.set("jg1.button", b), r.run(0.05); };
+    r.set("jg1.mode", 1), press(0);
+    CHECK(open() == 0.0);
+    press(1), near("MOMENT: while it is pressed", open(), 1, 1e-3);
+    r.set("jg1.mode", 0), near("REPEAT: the input, while it is pressed", open(), 0.5, 0.02);
+    press(0); CHECK(open() == 0.0);
+    r.set("jg1.set", 1), near("... the other jumper: the input always", open(), 0.5, 0.02);
+    press(1), near("... and on while it is pressed", open(), 1, 1e-3);
+    press(0), r.set("jg1.mode", 2); CHECK(open() == 0.0);
+    press(1), press(0), near("LATCH there: the input, from one press", open(), 0.5, 0.02);
+    r.set("jg1.set", 0), near("... and without the jumper all on", open(), 1, 1e-3);
+    press(1), press(0), near("... to the next", open(), 0, 1e-6);
+}
+
+void classicIs()
+{
+    std::puts("CLASSIC VCO:");
+    Rig r({"io1", "cl1"});
+    CHECK(r.text("cl1.coarse") == "65.4 Hz" && r.text("cl1.pulse") == "50%" && r.text("cl1.fine") == "+0.0 ST");
+    for (const char* wave : {"cl1.sine", "cl1.tri", "cl1.saw", "cl1.pul"}) {
+        r.probe(wave), r.run(1.0);
+        near(wave, pitch(r.out[0]), 65.4064, 0.05), near("... V", 10 * peak(r.out[0]), 4, 0.05);
+    }
+    r.feed = [](int c, long n) { return c == 0 ? 0.3 : c == 1 ? 0.5 * std::sin(2.0 * rack::pi * 100.0 * static_cast<double>(n) / fs) : c == 2 ? (n % 4800 < 2400 ? 1.0 : 0.0) : 0.0; };
+    r.probe("cl1.saw"), r.cable("io1.a", "cl1.oct"), r.run(1.0), near("three volts, three octaves", pitch(r.out[0]), 523.251, 0.3);
+    r.cable("", "cl1.oct"), r.cable("io1.a", "cl1.ifc1"), r.set("cl1.fc1", 0.5), r.run(1.0), near("... half of them by FC1", pitch(r.out[0]), 65.4064 * std::pow(2, 1.5), 0.2);
+    r.cable("", "cl1.ifc1"), r.set("cl1.coarse", 0.5 + std::log2(3777.0 / 261.6255653) / 10.0);
+    for (const auto& [wave, most] : {std::pair{"cl1.tri", -75.0}, {"cl1.saw", -30.0}, {"cl1.pul", -30.0}}) {   // 13 * 3777 comes back as 1101 Hz
+        r.probe(wave), r.run(1.0);
+        const double back = 20.0 * std::log10(tone(r.out[0], 1101) / tone(r.out[0], 3777));
+        std::printf("  %s at 3.8 kHz: its 13th harmonic, mirrored, %.0f dB\n", wave, back);
+        CHECK(back < most);
+    }
+    // --- sync: the ramp's pitch is the other's, and its first formant where COARSE has it; soft, only near its end ---
+    r.set("cl1.coarse", 0.5 + std::log2(270.0 / 261.6255653) / 10.0), r.cable("io1.b", "cl1.isync"), r.probe("cl1.saw"), r.set("cl1.synch", 1), r.run(1.0);
+    const double by100 = tone(r.out[0], 100), own = tone(r.out[0], 270);
+    std::printf("  hard sync at 270 to 100 Hz: %.3f at 100, %.4f at 270\n", by100, own);
+    CHECK(by100 > 0.02 && own < 0.002 && peak(r.out[0]) < 0.42);
+    r.set("cl1.coarse", 0.5 + std::log2(197.0 / 261.6255653) / 10.0), r.set("cl1.synch", 0.1), r.run(1.0);
+    const double soft = tone(r.out[0], 200);
+    r.set("cl1.synch", 0), r.run(1.0);
+    std::printf("  soft sync draws 197 Hz to the second harmonic: %.3f at 200, without it %.4f\n", soft, tone(r.out[0], 200));
+    CHECK(soft > 0.2 && tone(r.out[0], 200) < 0.06);
+    r.cable("", "cl1.isync");
+    // --- the pulse and the chance on its edges ---
+    r.set("cl1.range", 0), r.set("cl1.coarse", 1), r.set("cl1.pulse", 0.25), r.probe("cl1.pul", 1), r.probe("cl1.rand", 2), r.run(10.0);
+    near("LOW, all the way up, a pulse of 30 %: V on average", 10 * mean(r.out[0]), 4 * (2 * 0.3 - 1), 0.03);
+    std::set<int> values;
+    for (std::size_t i = 480; i < r.out[2].size(); i += 100) values.insert(static_cast<int>(std::lround(r.out[2][i] * 10 * 63 / 8)));
+    std::printf("  RAND: %d different voltages in 200 turns, from %d to %d of 63\n", static_cast<int>(values.size()), *values.begin(), *values.rbegin());
+    CHECK(values.size() > 50 && *values.begin() >= 0 && *values.rbegin() <= 63);
+    // --- the envelope opens the VCA for the pulse, with nothing plugged in but a gate ---
+    r.set("cl1.range", 1), r.set("cl1.coarse", 0.5), r.set("cl1.pulse", 0.5), r.probe("cl1.out"), r.probe("cl1.ar", 2), r.set("cl1.attack", 0), r.set("cl1.release", 0.3);
+    r.run(0.3); CHECK(peak(r.out[0]) < 1e-6);
+    r.cable("io1.c", "cl1.gate"), r.fed = 0, r.run(0.4);
+    near("a gate: the pulse, V", 10 * std::fabs(r.out[0][2000]), 4, 0.1), near("... gone after it", 10 * std::fabs(r.out[0][4700]), 0, 0.12), near("AR ENV", 10 * r.out[2][2000], 10, 0.01);
+    near("... a third of it after its time", 10 * r.out[2][2400 + static_cast<std::size_t>(0.0005 * std::pow(2.0, 4.2) * fs)], 10 * std::exp(-1.0), 0.2);
+    r.set("cl1.vol", 1), r.cable("", "cl1.gate"), r.run(0.5), near("VOL all the way: always there", 10 * peak(r.out[0]), 4, 0.3);
+    CHECK(r.lamp("cl1") > 3.5);
+}
+
+void cityIs()
+{
+    std::puts("WAVEFORM CITY:");
+    Rig r({"io1", "wc1"});
+    r.probe("wc1.ws"), r.run(1.0);
+    CHECK(r.text("wc1.bank") == "0 BASIC" && r.text("wc1.wave") == "0" && r.text("wc1.coarse") == "65.4 Hz");
+    near("bank 0, wave 0: a sine, V", 10 * tone(r.out[0], 65.4064), 5, 0.02);
+    const auto curve = [&](int bank, int wave) { r.set("wc1.bank", bank / 15.0), r.set("wc1.wave", wave / 15.0), r.run(0.5); };
+    const auto harmonic = [&](int h) { return 10 * tone(r.out[0], 65.4064 * h); };
+    for (int n : {1, 8, 16}) curve(14, n - 1), near("bank 14: a harmonic each", harmonic(n), 5, 0.1);
+    curve(2, 15), near("bank 2 ends as a square, its third", harmonic(3), 20 / rack::pi / 3, 0.05), near("... no second", harmonic(2), 0, 0.02);
+    curve(4, 15), near("bank 4 as a sawtooth, its second", harmonic(2), 5 / rack::pi, 0.05);
+    double quietest = 9, loudest = 0;
+    for (int b = 0; b < 15; ++b)
+        for (int w = 0; w < 16; ++w) {
+            r.set("wc1.bank", b / 15.0), r.set("wc1.wave", w / 15.0), r.run(0.05);
+            const auto [lo, hi] = std::minmax_element(r.out[0].begin() + 480, r.out[0].end());
+            quietest = std::min(quietest, 10 * (*hi - *lo)), loudest = std::max(loudest, 10 * std::max(*hi, -*lo));
+        }
+    std::printf("  240 waves: the smallest %.1f V from top to bottom, the largest up to %.2f\n", quietest, loudest);
+    CHECK(quietest > 4 && loudest < 5.1);
+    curve(2, 15), r.set("wc1.coarse", 0.5 + std::log2(3777.0 / 261.6255653) / 10.0), r.run(1.0);
+    const double back = 20.0 * std::log10(tone(r.out[0], 1101) / tone(r.out[0], 3777));
+    std::printf("  a square at 3.8 kHz: its 13th harmonic, mirrored, %.0f dB\n", back);
+    CHECK(back < -30);
+    r.set("wc1.swing", 0), curve(0, 0), near("10V: around 5", 10 * *std::min_element(r.out[0].begin(), r.out[0].end()), 0, 0.1);
+    // --- the quantizer, and the envelope through the waves ---
+    double volts = 0.0;
+    r.feed = [&](int, long) { return 0.1 * volts; };
+    r.cable("io1.a", "wc1.wsin"), curve(15, 0);
+    volts = -5 + 2 * (7.5 / 12), near("bank 15: 7.5 semitones up: the seventh, V", r.volt("wc1.ws"), 7.0 / 12, 1e-3);
+    curve(15, 9), volts = -5 + 2 * (24.5 / 12), near("... on black keys only", r.volt("wc1.ws"), 22.0 / 12, 1e-3);
+    r.cable("", "wc1.wsin"), curve(14, 0), r.set("wc1.wenv", 1), r.set("wc1.attack", 0), r.set("wc1.release", 0), r.cable("io1.a", "wc1.gate"), volts = 0, r.run(0.2);
+    CHECK(r.meter("wc1.w") == 0);
+    volts = 5, r.run(0.2), near("the envelope sweeps: 5 V, half of the waves", r.meter("wc1.w"), 8, 0.1);
+    volts = 10, r.run(0.2), near("... 10 V, all", r.meter("wc1.w"), 15, 0.1);
+}
+
+void omniIs()
+{
+    std::puts("OMNI FILTER:");
+    Rig r({"io1", "om1"});
+    double hz = 1000.0, volts = 1.0, cv = 0.0;
+    r.feed = [&](int c, long n) { return c == 0 ? 0.1 * volts * std::sin(2.0 * rack::pi * hz * static_cast<double>(n) / fs) : cv; };
+    r.cable("io1.a", "om1.in1"), r.set("om1.m12", 1), r.set("om1.q", 0), r.set("om1.coarse", std::log2(50.0) / 10.0);
+    std::printf("  %s %s %s\n", r.text("om1.coarse").c_str(), r.text("om1.mode").c_str(), r.text("om1.f2").c_str());
+    CHECK(r.text("om1.coarse") == "1.00 kHz" && r.text("om1.mode") == "LP" && r.text("om1.f2") == "+0%");
+    const auto level = [&](double f, const char* out = "om1.out") { r.probe(out), hz = f, r.run(1.0); return 20.0 * std::log10(std::max(1e-9, tone(r.out[0], f) / (0.1 * volts))); };
+    near("LP at 50 Hz, dB", level(50), 0, 0.1), near("... at its corner, four times 3", level(1000), -12, 0.15), near("... from 4 kHz to 8", level(8000) - level(4000), -23.8, 1.0);
+    near("12 DB there", level(8000, "om1.db12") - level(4000, "om1.db12"), -12, 0.6);
+    r.set("om1.mode", 1.0 / 3); CHECK(r.text("om1.mode") == "BP");
+    near("BP at its middle", level(1000), 0, 0.15), near("... from 100 Hz to 200", level(200) - level(100), 11.7, 0.5);
+    r.set("om1.mode", 2.0 / 3), near("HP from 100 Hz to 200", level(200) - level(100), 23.6, 0.5), near("... at 8 kHz", level(8000), 0, 0.4);
+    r.set("om1.mode", 1), near("AP at 300 Hz", level(300), 0, 0.1), near("... at 1 kHz", level(1000), 0, 0.1), near("... at 4 kHz", level(4000), 0, 0.2);
+    r.set("om1.mixin", 1), near("... mixed in, where OUT has all", level(1000), 0, 0.1);
+    const double notch = level(1000 * std::tan(rack::pi / 8)), other = level(1000, "om1.out2");
+    std::printf("  ... its notch %.0f dB, OUT 2's elsewhere %.0f\n", notch, other);
+    CHECK(notch < -40 && other < -40);
+    // MODE by a voltage
+    r.set("om1.mode", 0), r.set("om1.mixin", 0), r.cable("io1.b", "om1.imode"), cv = 2.0 / 3, near("MODE by 6.7 V: HP at 8 kHz", level(8000), 0, 0.4);
+    r.cable("", "om1.imode"), r.set("om1.q", 1), volts = 0.001, r.run(3.0), r.probe("om1.out"), r.run(1.0);
+    std::printf("  Q all the way: it sings by itself, %.1f V, %.0f Hz\n", 10 * peak(r.out[0]), pitch(r.out[0]));
+    CHECK(10 * peak(r.out[0]) > 2 && std::fabs(pitch(r.out[0]) - 1000) < 30);
+    cv = 0.1, r.cable("io1.b", "om1.oct"), r.run(1.0), near("... an octave a volt", pitch(r.out[0]) / 1000.0, 2, 0.06);
+    r.cable("", "om1.oct"), r.cable("io1.b", "om1.fc2"), r.set("om1.f2", -1), r.run(1.0), near("... down by FC 2 turned the other way", pitch(r.out[0]) / 1000.0, 0.5, 0.02);
+    r.cable("", "om1.fc2"), r.set("om1.q", 0), r.cable("io1.b", "om1.iqm"), r.set("om1.qm", 1), cv = 1, volts = 0.01, r.run(1.0);
+    CHECK(10 * peak(r.out[0]) > 2);   // Q MOD
+}
+
 /// @brief What each of the Wiards costs, at work.
 void wiardCost()
 {
-    for (const char* id : {"en1", "bo1", "mi1", "wo1"}) {
+    for (const char* id : {"en1", "bo1", "mi1", "wo1", "sq1", "jg1", "cl1", "wc1", "om1"}) {
         Rig r({"io1", id});
         const std::string n = id;
         for (const char* p : {"en1.mode1", "en1.mode2"}) r.set(p, 2);
-        r.cable("io1.a", n == "en1" ? "en1.amod1" : n == "bo1" ? "bo1.in1" : n == "mi1" ? "mi1.ix11" : "wo1.dist1"), r.cable("io1.b", n == "bo1" ? "bo1.mod1" : n == "mi1" ? "mi1.iz1" : "en1.dmod2");
+        r.cable("io1.a", n == "en1" ? "en1.amod1" : n == "bo1" ? "bo1.in1" : n == "mi1" ? "mi1.ix11" : n == "wo1" ? "wo1.dist1" : n == "sq1" ? "sq1.step" : n == "jg1" ? "jg1.gatein" : n == "om1" ? "om1.in1" : n + ".isync"), r.cable("io1.b", n == "bo1" ? "bo1.mod1" : n == "mi1" ? "mi1.iz1" : "en1.dmod2");
         r.feed = [](int, long k) { return 0.2 * std::sin(0.03 * static_cast<double>(k)); };
         timespec a{}, b{};
         clock_gettime(CLOCK_THREAD_CPUTIME_ID, &a), r.run(4.0), clock_gettime(CLOCK_THREAD_CPUTIME_ID, &b);
@@ -1694,7 +1917,7 @@ void everyPatch()
 void storm()
 {
     // every input driven by whatever is there, at random, feedback included: it stays finite and in the rails
-    Rig r({"io1", "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "cm1", "bx1", "bx2", "vf1", "vo1", "lf1", "va1", "ad1", "mx1", "vo2", "vo3", "vf2", "ad2", "ad3", "lf2", "va2", "va3", "mx2", "fl1", "fl2", "sc1", "sc2", "dc1", "dc2", "bd1", "bd2", "fv1", "fv2", "ba1", "en1", "bo1", "mi1", "wo1", "en2", "bo2", "mi2", "wo2"});
+    Rig r({"io1", "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "cm1", "bx1", "bx2", "vf1", "vo1", "lf1", "va1", "ad1", "mx1", "vo2", "vo3", "vf2", "ad2", "ad3", "lf2", "va2", "va3", "mx2", "fl1", "fl2", "sc1", "sc2", "dc1", "dc2", "bd1", "bd2", "fv1", "fv2", "ba1", "en1", "bo1", "mi1", "wo1", "en2", "bo2", "mi2", "wo2", "sq1", "jg1", "cl1", "wc1", "om1", "sq2", "jg2", "cl2", "wc2", "om2"});
     r.feed = [](int c, long n) { return std::sin(0.1 * (c + 1) * static_cast<double>(n)); };
     std::uint32_t seed = 1;
     const auto rnd = [&seed] { return static_cast<double>((seed = seed * 1664525u + 1013904223u) >> 8) / 16777216.0; };
@@ -1983,6 +2206,11 @@ int main(int argc, char** argv)
         [] { borgIs(); },
         [] { mixolatorIs(); },
         [] { woggleIs(); },
+        [] { sequantizerIs(); },
+        [] { jagIs(); },
+        [] { classicIs(); },
+        [] { cityIs(); },
+        [] { omniIs(); },
         [] { wiardCost(); },
         [] { decayIs(); },
         [] { ownFile(); },

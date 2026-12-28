@@ -1,23 +1,23 @@
 diff --git a/brain/cells/modular/Describe.hpp b/brain/cells/modular/Describe.hpp
 --- a/brain/cells/modular/Describe.hpp
 +++ b/brain/cells/modular/Describe.hpp
-@@ -19,3 +19,3 @@
-     static const std::array<Panel, kinds> all{collidePanel(), midiCvPanel(), multPanel(), audioIoPanel(), cvMidiPanel(), bxrPanel(),
--                                              faustPanel(vco), faustPanel(vcf), faustPanel(adsr), faustPanel(lfo), faustPanel(vca), faustPanel(mixer), faustPanel(filters), scopePanel(), decayPanel(), faustPanel(bbd), spinPanel()};   // in Kind's order
-+                                              faustPanel(vco), faustPanel(vcf), faustPanel(adsr), faustPanel(lfo), faustPanel(vca), faustPanel(mixer), faustPanel(filters), scopePanel(), decayPanel(), faustPanel(bbd), spinPanel(), faustPanel(foldKind)};   // in Kind's order
+@@ -25,3 +25,3 @@ inline const Panel& panelOf(Kind kind)
+                                               babyPanel(), envelatorPanel(), borgPanel(), mixolatorPanel(), wogglePanel(), ownPanel(),
+-                                              sequantizerPanel(), jagPanel(), classicPanel(), cityPanel(), omniPanel()};   // in Kind's order
++                                              sequantizerPanel(), jagPanel(), classicPanel(), cityPanel(), omniPanel(), faustPanel(foldKind)};   // in Kind's order
      return all[static_cast<std::size_t>(kind)];
 diff --git a/brain/cells/modular/Faust.hpp b/brain/cells/modular/Faust.hpp
 --- a/brain/cells/modular/Faust.hpp
 +++ b/brain/cells/modular/Faust.hpp
-@@ -73,2 +73,3 @@
+@@ -73,2 +73,3 @@ struct dsp {
  #include "faust/diodeladder.hpp"
 +#include "faust/fold.hpp"
  #include "faust/korg35hpf.hpp"
-@@ -100,2 +101,3 @@
+@@ -100,2 +101,3 @@ inline constexpr FaustProgram faustPrograms[] = {
      {bbd, "bbd", "bd"},
 +    {foldKind, "fold", "fo"},
  };
-@@ -159,2 +161,8 @@
+@@ -159,2 +161,8 @@ inline Panel faustPanel(Kind kind)
                  {{"clk", "CLK"}, {"cv", "CV"}, {"bbd", "BBD"}, {"out", "MIX"}}};
 +    case foldKind:
 +        return {"fo",
@@ -26,88 +26,24 @@ diff --git a/brain/cells/modular/Faust.hpp b/brain/cells/modular/Faust.hpp
 +                {{"in", "IN"}, {"cv", "CV"}},
 +                {{"out", "OUT"}}};
      default:
-@@ -206,2 +214,3 @@
+@@ -206,2 +214,3 @@ inline std::unique_ptr<dsp> builtIn(int program)
          []() -> dsp* { return new Faust_bbd; },
 +        []() -> dsp* { return new Faust_fold; },
      };
 diff --git a/brain/cells/modular/Rack.hpp b/brain/cells/modular/Rack.hpp
 --- a/brain/cells/modular/Rack.hpp
 +++ b/brain/cells/modular/Rack.hpp
-@@ -20,4 +20,4 @@
+@@ -20,4 +20,4 @@ namespace rack {
  
--enum Kind : int { collide4, midiCv, mult, audioIo, cvMidi, bxr, vco, vcf, adsr, lfo, vca, mixer, filters, scope, decay, bbd, spinFv1, kinds };
+-enum Kind : int { collide4, midiCv, mult, audioIo, cvMidi, bxr, vco, vcf, adsr, lfo, vca, mixer, filters, scope, decay, bbd, spinFv1, baby, envelator, borg, mixolator, woggle, own, sequantizer, jag, classic, city, omni, kinds };
 -constexpr int faustCount = 13;   ///< The programs there are in Faust (Faust.hpp).
-+enum Kind : int { collide4, midiCv, mult, audioIo, cvMidi, bxr, vco, vcf, adsr, lfo, vca, mixer, filters, scope, decay, bbd, spinFv1, foldKind, kinds };
++enum Kind : int { collide4, midiCv, mult, audioIo, cvMidi, bxr, vco, vcf, adsr, lfo, vca, mixer, filters, scope, decay, bbd, spinFv1, baby, envelator, borg, mixolator, woggle, own, sequantizer, jag, classic, city, omni, foldKind, kinds };
 +constexpr int faustCount = 14;   ///< The programs there are in Faust (Faust.hpp).
  
-@@ -42,2 +42,3 @@
-     {spinFv1, "fv1", "FV-1 1"},       {spinFv1, "fv2", "FV-1 2"},
+@@ -52,2 +52,3 @@ inline constexpr Place list[] = {
+     {sequantizer, "sq2", "SEQUANTIZER 2"}, {jag, "jg2", "JAG 2"}, {classic, "cl2", "CLASSIC VCO 2"}, {city, "wc2", "WAVEFORM CITY 2"}, {omni, "om2", "OMNI FILTER 2"},
 +    {foldKind, "fo1", "FOLD 1"},
  };
-diff --git a/brain/cells/modular/main.cpp b/brain/cells/modular/main.cpp
---- a/brain/cells/modular/main.cpp
-+++ b/brain/cells/modular/main.cpp
-@@ -152,3 +152,3 @@
-         runs = 0;
--        for (const Kind first : {audioIo, midiCv, decay, lfo, adsr, vco, mixer, vcf, filters, vca, bbd, spinFv1, collide4, bxr, mult, cvMidi, scope})   // each has its inputs from this sample, where the order allows
-+        for (const Kind first : {audioIo, midiCv, decay, lfo, adsr, vco, foldKind, mixer, vcf, filters, vca, bbd, spinFv1, collide4, bxr, mult, cvMidi, scope})   // each has its inputs from this sample, where the order allows
-             for (int m = 0; m < modules; ++m) {
-diff --git a/brain/cells/modular/panel.lua b/brain/cells/modular/panel.lua
---- a/brain/cells/modular/panel.lua
-+++ b/brain/cells/modular/panel.lua
-@@ -11,3 +11,3 @@
- local list = { "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "io1", "cm1", "bx1", "bx2",
--  "vf1", "vo1", "lf1", "va1", "ad1", "mx1", "vo2", "vo3", "vf2", "ad2", "ad3", "lf2", "va2", "va3", "mx2", "fl1", "fl2", "sc1", "sc2", "dc1", "dc2", "bd1", "bd2", "fv1", "fv2" }
-+  "vf1", "vo1", "lf1", "va1", "ad1", "mx1", "vo2", "vo3", "vf2", "ad2", "ad3", "lf2", "va2", "va3", "mx2", "fl1", "fl2", "sc1", "sc2", "dc1", "dc2", "bd1", "bd2", "fv1", "fv2", "fo1" }
- local EACH = 16
-@@ -94,2 +94,3 @@
- end
-+kinds.fo = faust("FOLD", 8, red, { { "in", "IN", "audio" }, { "cv", "CV", "cv" } }, { { "out", "OUT", "audio" } })
- local function kindOf(id) return kinds[id:sub(1, 2)] end
-@@ -801,2 +802,10 @@
- 
-+function bodies.fo(id, w)
-+  local function k(name) return id .. "." .. name end
-+  turn(k("fold"), w / 2, 170, 50, red, "FOLD") turn(k("bias"), w / 2, 330, 32, violet, "BIAS")
-+  local gain, bias = 1 + 7 * param.get(k("fold")), param.get(k("bias"))
-+  window(14, 420, w - 28, 140, red, function(t) return 0.95 * sin(pi / 2 * (gain * sin(2 * pi * t) + bias)) end)
-+  whose(id, w)   -- the foot: whose program plays
-+end
-+
- -- a module written in Faust, which can be another program while it plays, has Faust's name at its top right (their logo, in
-@@ -972,2 +981,3 @@
- offers[#offers + 1] = { "bd", "BUCKET BRIGADE: FLANGER, ECHO, PLUCKED STRINGS" }
-+offers[#offers + 1] = { "fo", "WAVEFOLDER" }
- table.insert(offers, 7, { "sc", "TWO CHANNELS TO LOOK AT ANY CABLE WITH" })
-diff --git a/brain/test/test_modular.cpp b/brain/test/test_modular.cpp
---- a/brain/test/test_modular.cpp
-+++ b/brain/test/test_modular.cpp
-@@ -1246,2 +1246,16 @@
- 
-+void foldIs()
-+{
-+    std::puts("FOLD:");
-+    Rig r({"io1", "fo1"});
-+    r.feed = [](int, long n) { return 0.1 * std::sin(2.0 * rack::pi * 200.0 * static_cast<double>(n) / fs); };   // 1 V
-+    r.cable("io1.a", "fo1.in"), r.set("fo1.fold", 0), r.probe("fo1.out"), r.run(1.0);
-+    near("not folded: 1 V in, V", tone(r.out[0], 200) * 10, 1.56, 0.03);
-+    r.set("fo1.fold", 1), r.run(1.0);
-+    const double third = tone(r.out[0], 600) / tone(r.out[0], 200);
-+    std::printf("  folded: the third harmonic is %.2f of the first\n", third);
-+    CHECK(third > 0.2 && peak(r.out[0]) < 0.51);
-+    CHECK(r.text("faust.fo") == "FAUST");
-+}
-+
- void scopeIs()
-@@ -1491,3 +1505,3 @@
-     // every input driven by whatever is there, at random, feedback included: it stays finite and in the rails
--    Rig r({"io1", "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "cm1", "bx1", "bx2", "vf1", "vo1", "lf1", "va1", "ad1", "mx1", "vo2", "vo3", "vf2", "ad2", "ad3", "lf2", "va2", "va3", "mx2", "fl1", "fl2", "sc1", "sc2", "dc1", "dc2", "bd1", "bd2", "fv1", "fv2"});
-+    Rig r({"io1", "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "cm1", "bx1", "bx2", "vf1", "vo1", "lf1", "va1", "ad1", "mx1", "vo2", "vo3", "vf2", "ad2", "ad3", "lf2", "va2", "va3", "mx2", "fl1", "fl2", "sc1", "sc2", "dc1", "dc2", "bd1", "bd2", "fv1", "fv2", "fo1"});
-     r.feed = [](int c, long n) { return std::sin(0.1 * (c + 1) * static_cast<double>(n)); };
-@@ -1630,2 +1644,3 @@
-     fv1Is();
-+    foldIs();
-     scopeIs();
 diff --git a/brain/cells/modular/faust/fold.dsp b/brain/cells/modular/faust/fold.dsp
 new file mode 100644
 --- /dev/null
@@ -274,3 +210,67 @@ new file mode 100644
 +};
 +
 +#endif
+diff --git a/brain/cells/modular/main.cpp b/brain/cells/modular/main.cpp
+--- a/brain/cells/modular/main.cpp
++++ b/brain/cells/modular/main.cpp
+@@ -44,3 +44,3 @@ public:
+         // each has its inputs from this sample; in a ring of cables, and where they are free, they go in this order
+-        constexpr std::array ranks{audioIo, midiCv, decay, woggle, lfo, jag, baby, sequantizer, envelator, adsr, vco, classic, city, mixer, borg, vcf, filters, omni, mixolator, vca, bbd, spinFv1, collide4, bxr, own, mult, cvMidi, scope};
++        constexpr std::array ranks{audioIo, midiCv, decay, woggle, lfo, jag, baby, sequantizer, envelator, adsr, vco, foldKind, classic, city, mixer, borg, vcf, filters, omni, mixolator, vca, bbd, spinFv1, collide4, bxr, own, mult, cvMidi, scope};
+         static_assert(ranks.size() == static_cast<std::size_t>(kinds), "a kind the order does not have would never run");
+diff --git a/brain/cells/modular/panel.lua b/brain/cells/modular/panel.lua
+--- a/brain/cells/modular/panel.lua
++++ b/brain/cells/modular/panel.lua
+@@ -13,3 +13,3 @@ local list = { "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "io1", "c
+   "en1", "bo1", "mi1", "wo1", "en2", "bo2", "mi2", "wo2", "ow1", "ow2", "ow3", "ow4", "ow5", "ow6", "ow7", "ow8",
+-  "sq1", "jg1", "cl1", "wc1", "om1", "sq2", "jg2", "cl2", "wc2", "om2" }
++  "sq1", "jg1", "cl1", "wc1", "om1", "sq2", "jg2", "cl2", "wc2", "om2", "fo1" }
+ local EACH = 16
+@@ -105,2 +105,3 @@ for n = 1, 8 do
+ end
++kinds.fo = faust("FOLD", 8, red, { { "in", "IN", "audio" }, { "cv", "CV", "cv" } }, { { "out", "OUT", "audio" } })
+ local function kindOf(id) return own[id] or kinds[id:sub(1, 2)] end
+@@ -909,2 +910,10 @@ end
+ 
++function bodies.fo(id, w)
++  local function k(name) return id .. "." .. name end
++  turn(k("fold"), w / 2, 170, 50, red, "FOLD") turn(k("bias"), w / 2, 330, 32, violet, "BIAS")
++  local gain, bias = 1 + 7 * param.get(k("fold")), param.get(k("bias"))
++  window(14, 420, w - 28, 140, red, function(t) return 0.95 * sin(pi / 2 * (gain * sin(2 * pi * t) + bias)) end)
++  whose(id, w)   -- the foot: whose program plays
++end
++
+ -- a module written in Faust, which can be another program while it plays, has Faust's name at its top right (their logo, in
+@@ -1796,2 +1805,3 @@ for _, o in ipairs({ { "en", "WIARD 331: TWO ENVELOPES THAT CAN CYCLE, AN ADSR O
+ offers[#offers + 1] = { "bd", "BUCKET BRIGADE: FLANGER, ECHO, PLUCKED STRINGS" }
++offers[#offers + 1] = { "fo", "WAVEFOLDER" }
+ offers[#offers + 1] = { "ow", "YOUR OWN: A FOLDER WITH A PROGRAM AND A PANEL" }
+diff --git a/brain/test/test_modular.cpp b/brain/test/test_modular.cpp
+--- a/brain/test/test_modular.cpp
++++ b/brain/test/test_modular.cpp
+@@ -1267,2 +1267,16 @@ void fv1Is()
+ 
++void foldIs()
++{
++    std::puts("FOLD:");
++    Rig r({"io1", "fo1"});
++    r.feed = [](int, long n) { return 0.1 * std::sin(2.0 * rack::pi * 200.0 * static_cast<double>(n) / fs); };   // 1 V
++    r.cable("io1.a", "fo1.in"), r.set("fo1.fold", 0), r.probe("fo1.out"), r.run(1.0);
++    near("not folded: 1 V in, V", tone(r.out[0], 200) * 10, 1.56, 0.03);
++    r.set("fo1.fold", 1), r.run(1.0);
++    const double third = tone(r.out[0], 600) / tone(r.out[0], 200);
++    std::printf("  folded: the third harmonic is %.2f of the first\n", third);
++    CHECK(third > 0.2 && peak(r.out[0]) < 0.51);
++    CHECK(r.text("faust.fo") == "FAUST");
++}
++
+ void scopeIs()
+@@ -1919,3 +1933,3 @@ void storm()
+     // every input driven by whatever is there, at random, feedback included: it stays finite and in the rails
+-    Rig r({"io1", "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "cm1", "bx1", "bx2", "vf1", "vo1", "lf1", "va1", "ad1", "mx1", "vo2", "vo3", "vf2", "ad2", "ad3", "lf2", "va2", "va3", "mx2", "fl1", "fl2", "sc1", "sc2", "dc1", "dc2", "bd1", "bd2", "fv1", "fv2", "ba1", "en1", "bo1", "mi1", "wo1", "en2", "bo2", "mi2", "wo2", "sq1", "jg1", "cl1", "wc1", "om1", "sq2", "jg2", "cl2", "wc2", "om2"});
++    Rig r({"io1", "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "cm1", "bx1", "bx2", "vf1", "vo1", "lf1", "va1", "ad1", "mx1", "vo2", "vo3", "vf2", "ad2", "ad3", "lf2", "va2", "va3", "mx2", "fl1", "fl2", "sc1", "sc2", "dc1", "dc2", "bd1", "bd2", "fv1", "fv2", "ba1", "en1", "bo1", "mi1", "wo1", "en2", "bo2", "mi2", "wo2", "sq1", "jg1", "cl1", "wc1", "om1", "sq2", "jg2", "cl2", "wc2", "om2", "fo1"});
+     r.feed = [](int c, long n) { return std::sin(0.1 * (c + 1) * static_cast<double>(n)); };
+@@ -2202,2 +2216,3 @@ int main(int argc, char** argv)
+         [] { fv1Is(); },
++        [] { foldIs(); },
+         [] { scopeIs(); },

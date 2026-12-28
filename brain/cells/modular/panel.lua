@@ -10,7 +10,8 @@ local colourOf = { audio = pink, cv = cyan, gate = yellow, trigger = orange, clo
 -- the modules, in the order of the cell's list (Rack.hpp): an output's number is its module's place here and its own
 local list = { "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "io1", "cm1", "bx1", "bx2",
   "vf1", "vo1", "lf1", "va1", "ad1", "mx1", "vo2", "vo3", "vf2", "ad2", "ad3", "lf2", "va2", "va3", "mx2", "fl1", "fl2", "sc1", "sc2", "dc1", "dc2", "bd1", "bd2", "fv1", "fv2", "ba1",
-  "en1", "bo1", "mi1", "wo1", "en2", "bo2", "mi2", "wo2", "ow1", "ow2", "ow3", "ow4", "ow5", "ow6", "ow7", "ow8" }
+  "en1", "bo1", "mi1", "wo1", "en2", "bo2", "mi2", "wo2", "ow1", "ow2", "ow3", "ow4", "ow5", "ow6", "ow7", "ow8",
+  "sq1", "jg1", "cl1", "wc1", "om1", "sq2", "jg2", "cl2", "wc2", "om2" }
 local EACH = 16
 local function px2(x) return (x - 193) * 1.94 end   -- COLLIDE 4 as measured in its manual's drawing
 local function py2(y) return (y - 323) * 1.94 end
@@ -118,7 +119,7 @@ do
     for id in outs:gmatch("%S+") do k.outs[#k.outs + 1] = at[id] end
     return k
   end
-  local k, at = wiard("ENVELATOR", "331", 556, 62, {
+  local k, at = wiard("ENVELATOR", "GR-331", 556, 62, {
     { { "i", "amod1", "AMOD", "cv" }, { "o", "pos1", "OUT+", "cv", 31 }, { "i", "amod2", "AMOD", "cv" }, { "o", "pos2", "OUT+", "cv", 31 } },
     { { "i", "dmod1", "DMOD", "cv" }, false, { "i", "dmod2", "DMOD", "cv" } },
     { { "o", "sqr1", "SQR", "gate" }, { "o", "neg1", "OUT-", "cv" }, { "o", "sqr2", "SQR", "gate" }, { "o", "neg2", "OUT-", "cv" } },
@@ -131,10 +132,10 @@ do
     all[#all + 1] = { { "i", "mult", "IN", "cv" }, { "o", "mu1", "OUT", "cv" }, { "o", "mu2", "OUT", "cv" }, { "o", "mu3", "OUT", "cv" }, joined = true }
     return all
   end
-  k, at = wiard("BORG FILTERS", "352", 556, 62, both({ { { "i", "fc", "FC", "cv" }, { "o", "tri", "TRI", "audio" } }, { { "i", "key", "KEY", "cv" }, { "o", "saw", "SAW", "audio" } },
+  k, at = wiard("BORG FILTERS", "GR-352", 556, 62, both({ { { "i", "fc", "FC", "cv" }, { "o", "tri", "TRI", "audio" } }, { { "i", "key", "KEY", "cv" }, { "o", "saw", "SAW", "audio" } },
     { { "i", "mod", "MOD", "cv" }, { "o", "sqr", "SQR", "audio" } }, { { "i", "in", "IN", "audio" }, { "o", "out", "OUT", "audio" } } }))
   kinds.bo = take(k, at, "fc1 key1 mod1 in1 fc2 key2 mod2 in2 mult", "tri1 saw1 sqr1 out1 tri2 saw2 sqr2 out2 mu1 mu2 mu3")
-  k, at = wiard("MIXOLATOR", "361", 556, 62, both({ { { "i", "ix1", "X1", "audio" }, { "o", "xp", "X+", "audio" } }, { { "i", "ix2", "X2", "audio" }, { "o", "xn", "X-", "audio" } },
+  k, at = wiard("MIXOLATOR", "GR-361", 556, 62, both({ { { "i", "ix1", "X1", "audio" }, { "o", "xp", "X+", "audio" } }, { { "i", "ix2", "X2", "audio" }, { "o", "xn", "X-", "audio" } },
     { { "i", "iy", "Y", "audio" }, { "o", "yp", "Y+", "audio" } }, { { "i", "iz", "ZMOD", "cv" }, { "o", "yn", "Y-", "audio" } } }))
   kinds.mi = take(k, at, "ix11 ix21 iy1 iz1 ix12 ix22 iy2 iz2 mult", "xp1 xn1 yp1 yn1 xp2 xn2 yp2 yn2 mu1 mu2 mu3")
   local all = {}
@@ -144,8 +145,40 @@ do
     for n = 1, 2 do for c = 1, 2 do all[i][2 * n - 2 + c] = { r[c][1], r[c][2] .. n, r[c][3], r[c][4] } end end
   end
   all[6] = { false, { "o", "ch3", "CHILD 3", "audio" }, { "o", "ch4", "CHILD 4", "audio" } }
-  k, at = wiard("WOGGLE BUG", "371", 506, 60, all)
+  k, at = wiard("WOGGLE BUG", "GR-371", 506, 60, all)
   kinds.wo = take(k, at, "rate1 clock1 rate2 clock2 dist1 dist2", "out1 lfo1 step1 smcv1 smt1 wocv1 wot1 out2 lfo2 step2 smcv2 smt2 wocv2 wot2 ch3 ch4")
+  local multiple = { { "i", "mult", "IN", "cv" }, { "o", "mu1", "OUT", "cv" }, { "o", "mu2", "OUT", "cv" }, { "o", "mu3", "OUT", "cv" }, joined = true }
+  k, at = wiard("SEQUANTIZER", "GR-321", 506, 60, { { false, false, false, { "o", "raw", "10V", "cv" } },
+    { { "i", "step", "STEP", "clock" }, { "o", "g1", "GATE1", "gate" }, { "o", "g5", "GATE5", "gate" }, { "o", "quant", "QUANT", "cv" } },
+    { { "i", "rst", "RST", "trigger" }, { "o", "g2", "GATE2", "gate" }, { "o", "g6", "GATE6", "gate" }, { "i", "up", "OCT+", "gate" } },
+    { { "i", "sld", "SLD", "gate" }, { "o", "g3", "GATE3", "gate" }, { "o", "g7", "GATE7", "gate" }, { "i", "down", "OCT-", "gate" } },
+    { { "i", "sel", "SEL", "cv" }, { "o", "g4", "GATE4", "gate" }, { "o", "g8", "GATE8", "gate" }, { "i", "trans", "TRANS", "cv" } }, multiple })
+  kinds.sq = take(k, at, "step rst sld sel up down trans mult", "raw quant g1 g2 g3 g4 g5 g6 g7 g8 mu1 mu2 mu3")
+  k, at = wiard("JAG", "311C", 556, 62, {
+    { { "i", "gatein", "GATE", "gate" }, { "o", "gate", "GATE", "gate" }, { "o", "sine", "SINE", "cv" }, { "o", "cosine", "COSINE", "cv" } },
+    { { "o", "xo", "X", "cv" }, { "i", "jx", "JAG X", "cv" }, { "o", "yo", "Y", "cv" }, { "i", "jy", "JAG Y", "cv" } },
+    { { "o", "j1", "1", "cv" }, { "o", "j2", "2", "cv" }, { "o", "j3", "3", "cv" }, { "o", "j4", "4", "cv" } },
+    { { "o", "j5", "5", "cv" }, { "o", "j6", "6", "cv" }, { "o", "j7", "7", "cv" }, { "o", "j8", "8", "cv" } },
+    { false, { "o", "dome", "DOME", "cv" }, { "o", "edge", "EDGE", "cv" } } })
+  kinds.jg = take(k, at, "gatein jx jy", "gate sine cosine xo yo j1 j2 j3 j4 j5 j6 j7 j8 dome edge")
+  k, at = wiard("CLASSIC VCO", "GR-341", 506, 60, { { false, false, false, { "o", "rand", "RAND", "cv" } },
+    { { "i", "oct", "1V/OCT", "cv" }, { "o", "sine", "SINE", "audio" }, { "o", "pul", "PULSE", "audio" }, { "i", "vca1", "VCA1", "audio" } },
+    { { "i", "fc", "FC", "cv" }, { "o", "tri", "TRI", "audio" }, { "i", "ipwm", "PWM", "cv" }, { "i", "vca2", "VCA2", "audio" } },
+    { { "i", "ifc1", "FC1", "cv" }, { "o", "saw", "SAW", "audio" }, { "o", "ar", "AR ENV", "cv" }, { "i", "vcaenv", "VCA ENV", "cv" } },
+    { { "i", "ilin", "LIN", "audio" }, { "i", "isync", "SYNCH", "audio" }, { "i", "gate", "GATE", "gate" }, { "o", "out", "VCA OUT", "audio" } }, multiple })
+  kinds.cl = take(k, at, "oct fc ifc1 ilin isync ipwm gate vca1 vca2 vcaenv mult", "sine tri saw pul rand ar out mu1 mu2 mu3")
+  k, at = wiard("WAVEFORM CITY", "GR-342", 556, 62, {
+    { { "i", "oct", "1V/OCT", "cv" }, { "o", "sine", "SINE", "audio" }, { "i", "wsin", "WS IN", "audio" }, { "o", "ws", "WS OUT", "audio" } },
+    { { "i", "fc", "FC", "cv" }, { "o", "tri", "TRI", "audio" }, { "i", "wavenv", "WAV ENV", "cv" }, { "i", "vca", "VCA", "audio" } },
+    { { "i", "ifc1", "FC1", "cv" }, { "o", "saw", "SAW", "audio" }, { "o", "ar", "AR ENV", "cv" }, { "i", "vcaenv", "VCA ENV", "cv" } },
+    { { "i", "ilin", "LIN", "audio" }, { "i", "isync", "SYNCH", "audio" }, { "i", "gate", "GATE", "gate" }, { "o", "out", "VCA OUT", "audio" } }, multiple })
+  kinds.wc = take(k, at, "oct fc ifc1 ilin isync wsin wavenv vca vcaenv gate mult", "sine tri saw ws ar out mu1 mu2 mu3")
+  k, at = wiard("OMNI FILTER", "GR-351", 556, 62, {
+    { { "i", "in1", "IN 1", "audio" }, { "i", "oct", "1V/OCT", "cv" }, { "i", "iqm", "Q MOD", "cv" }, { "i", "imode", "MODE", "cv" } },
+    { { "i", "in2", "IN 2", "audio" }, { "i", "fc1", "FC 1", "cv" }, false, { "o", "out", "OUT", "audio" } },
+    { { "i", "in3", "IN 3", "audio" }, { "i", "fc2", "FC 2", "cv" }, false, { "o", "out2", "OUT 2", "audio" } },
+    { { "i", "in4", "IN 4", "audio" }, { "i", "ilin", "LINEAR", "audio" }, false, { "o", "db12", "12 DB", "audio" } }, multiple })
+  kinds.om = take(k, at, "in1 in2 in3 in4 oct fc1 fc2 ilin iqm imode mult", "out out2 db12 mu1 mu2 mu3")
 end
 -- every jack by its name, every output by its number
 local jacks, outputs, codeOf = {}, {}, {}
@@ -227,6 +260,7 @@ local function find(id) for _, row in ipairs(rows) do for i, m in ipairs(row) do
 local function put(id, r, i)           -- module `id` before what is the i-th of row r now, or in a new row after the last
   local row, was, m = find(id)
   if not row then return end
+  if rows[r] and rows[r] ~= row and #rows[r] >= EACHROW then say("NO MORE THAN " .. EACHROW .. " IN A ROW") return end
   if rows[r] == row and was < i then i = i - 1 end
   table.remove(row, was)
   if not rows[r] then rows[r] = {} end
@@ -252,6 +286,7 @@ local function add(id)                -- at the end of the last row, or in a new
   local last, m = rows[#rows], { id = id, w = kindOf(id).hp * HP }
   if last and #rows < ROWS and (last.long + m.w) * (H - HEAD - 8) / MH > W - 16 then last = nil end
   if not last then last = {} rows[#rows + 1] = last end
+  if #last >= EACHROW then for _, row in ipairs(rows) do if #row < EACHROW then last = row break end end end
   last[#last + 1] = m
   arrange()
   seek = id
@@ -979,8 +1014,102 @@ local wiardJack;
       "                                  XXX    XXX XXX    XXX                                                      XXX    XXX",
       "                                  XXX    XXX XXX    XXX                                                      XXX    XXX",
       "                                   XXX   XX   XXX   XX                                                        XXX   XX",
-      "                                     XXXXX      XXXXX                                                           XXXXX" }, "\n") }
-  local wide = { en = 162, bo = 126, mi = 165, wo = 119 }
+      "                                     XXXXX      XXXXX                                                           XXXXX" }, "\n"),
+    sq = table.concat({
+      "      XXX                                                                                    XX",
+      "  XXX   XX                                                                                   XXX",
+      " XX                                                                                          XX",
+      "XXX                                                                             X",
+      "XXX            XXX XXX        XXXXXXX  XXXX   XXXXX   XXX XX  X   XXXX    XXXX  XXXXXXXXXXX XXXX  XXXXXXXXX   XXX XXX    XXXXXXXX",
+      "XXXX          XX    XXX     XXX  XXX   XXX     XXX   XXX   XXXX    XXX    XXX     XX     X   XXX  X    XXX   XX    XXX    XXX   XXX",
+      "XXXXXXXXX    XXX     XX    XXX   XXX   XXX     XXX  XXX     XXX    XXX    XXX    XXX         XXX       XXX  XXX     XX    XXX   XXX",
+      " XXXXXXXXXX  XXX    XXXX  XXX    XXX   XXX     XXX  XXX     XXX    XXX    XXX   XXX          XXX      XXX   XXX    XXXX   XXX   XXX",
+      "     XXXXXX  XXX          XXX    XXX   XXX     XXX  XXX     XX     XXX    XXX   XXX          XXX     XXX    XXX           XXX   XXX",
+      "        XXXX XXX          XXX    XXX   XXX     XXX  XXX     XX     XXXX   XXX   XXX          XXX    XXX     XXX           XXX  XX",
+      "         XXX XXX          XXX    XXX   XXX     XXX  XXX     XX     XXXX   XXX   XXX          XXX    XXX     XXX           XXXXXX",
+      "X       XXX  XXX     X    XXX    XXX    XX     XXX  XXX    XXX     XXX X  XXX    XX     X    XXX   XXX      XXX     X     XXX XXX",
+      "XX      XXX   XXX   XXX    XX    XXX    XXX   XXXX   XXX   XXXX    XXX  XXXXX    XXX   XXX   XXX  XXX     X  XXX   XXX    XXX  XXX",
+      "XXXX  XXX      XXX XXX      XX  XXXX     XXXXX XXXX   XXXXX  XX   XXXX   XXXXX    XXX XXX   XXXX  XXXXXXXXX   XXX XXX    XXXX   XXX",
+      "                                 XXX",
+      "                                 XXX",
+      "                                 XXX",
+      "                                 XXXX" }, "\n"),
+    jg = table.concat({
+      "                                                          XX                                    X                       XX",
+      "  XXXX                                                    XXX             XXX                   XXX                     XXX",
+      "  XXX                                                     XX               XXX                   XXX                    XX",
+      "  XXX                                        X                             XXX                   XXX",
+      "  XXX     XXX XXX    XXXX   XXXX    XXXXXX   XXXXXXXXXXX XXXX     XXXXXX   XXXXXXXX               XXX      XXXX    XX  XXXX     XXXXXX",
+      "  XXX    XXX    XX   XXX    XXX   XXX    X     XX     X   XXX    XX    X   XXX    XX             XXXX       XXXX  X     XXX   XXX    X",
+      "  XXX   XXX     XXX  XXX    XXX   XXX         XXX         XXX   XXX        XXX    XXX           XXXXXX       XXX  X     XXX   XXX",
+      "  XXX   XXX     XXX  XXX    XXX   XXX        XXX          XXX  XXX         XXX    XXX           XX XXX        XXXX      XXX   XXX",
+      "  XXX   XXX     XXX  XXX    XXX   XXXXXXX    XXX          XXX  XXX         XXX   XXX           XX  XXXX       XXX       XXX   XXXXXXX",
+      "  XXX   XXX     XXX  XXX    XXX     XXXXXXX  XXX          XXX  XXX         XXX  XXX            XX   XXX        XXX      XXX     XXXXXXX",
+      "  XXX   XXX     XXX  XXX    XXX         XXX  XXX          XXX  XXX         XXXXXXX            XXXXX XXXX       XXXX     XXX         XXX",
+      "  XXX   XXX     XXX   XX    XXX         XXX   XX     X    XXX  XXX         XXX XXX            XXX    XXX      X XXX     XXX         XXX",
+      "  XXX    XX    XXX    XXX  XXXX   X     XX    XXX   XXX   XXX   XXX        XXX  XXX          XX      XXXX    X   XXX    XXX   X     XX",
+      "  XXX     XXX XXX      XXXXXXXX   XXXXXXX      XXX XXX   XXXX    XXXX XX  XXXX   XXXX      XXX        XXXXXXXX    XXXX XXXX   XXXXXXX",
+      "  XX                        XXX",
+      "  XX                        XX",
+      " XX                   X    XX",
+      " X                    XXXXX",
+      "X" }, "\n"),
+    cl = table.concat({
+      "              XXX",
+      "               XX                                       XX                                                      XX",
+      "    XXX  XXX   XX                                       XXX                  XXXX       XXX     XXX  XXX     XXX  XXX",
+      "   XX      X   XX                                       XX                    XXX       XX     XX      X    XXX     XX",
+      "  XX           XX                                                             XXX       XX    XX           XXX      XXX",
+      " XXX           XX     XXX XX  X    XXXXXX     XXXXXX   XXXX     XXXXXX        XXX       XX   XXX           XXX       XXX",
+      "XXXX           XX    XXX   XXXX  XXX    X   XXX    X    XXX    XX    X        XXXX      X   XXXX          XXX        XXX",
+      "XXX            XX   XXX     XXX  XXX        XXX         XXX   XXX              XXX     XX   XXX           XXX        XXX",
+      "XXX            XX   XXX     XXX  XXX        XXX         XXX  XXX               XXX     X    XXX           XXX        XXX",
+      "XXX            XX   XXX     XX   XXXXXXX    XXXXXXX     XXX  XXX               XXXX   XX    XXX           XXX        XXX",
+      "XXX            XX   XXX     XX     XXXXXXX    XXXXXXX   XXX  XXX                XXX   X     XXX           XXX        XXX",
+      "XXXX           XX   XXX     XX         XXX        XXX   XXX  XXX                XXXX  X     XXXX           XXX       XXX",
+      " XXX           XX   XXX    XXX         XXX        XXX   XXX  XXX                 XXX X       XXX           XXX      XXX",
+      "  XXX      X   XX    XXX   XXXX  X     XX   X     XX    XXX   XXX                XXXXX        XXX      X    XXX     XX",
+      "   XXXXX XX   XXXX    XXXXX  XX  XXXXXXX    XXXXXXX    XXXX    XXXX XX            XXX          XXXXX XX      XXXX XXX" }, "\n"),
+    wc = table.concat({
+      "                                                                                                                                    XX",
+      "XXXX    XXXX     XXX                                                                                                     XXX  XXX   XXX",
+      " XXX     XXX     XX                                                                                                     XX      X   XX",
+      " XXX     XXX     XX                                                                                                    XX                X",
+      " XXX     XXX     XX    XXX XX  XXXXXXX    XXX   XXX XXX   XXXXXXXXX   XXX XXX    XXXXXXXX     XXXXXXXX  XXXXX         XXX          XXXX  XXXXXXXXXXX XXXX   XXXX",
+      " XXX     XXX     X    XXX   XXXX  XXX      X   XX    XXX   XX        XXX    XX    XXX   XXX    XXX  XXXXX  XX        XXXX           XXX    XX     X  XXX    XXX",
+      "  XXX   XXXXX   XX   XXX     XXX   XXX    XX  XXX     XX   XX       XXX     XXX   XXX   XXX    XXX   XXX   XXX       XXX            XXX   XXX        XXX    XXX",
+      "  XXX   XXXXX   XX   XXX     XXX   XXX    XX  XXX    XXXX  XX       XXX     XXX   XXX   XXX    XXX   XXX   XXX       XXX            XXX  XXX         XXX    XXX",
+      "  XXX   X XXX   X    XXX     XX    XXX    X   XXX          XX       XXX     XXX   XXX   XXX    XXX   XXX   XXX       XXX            XXX  XXX         XXX    XXX",
+      "   XXX  X XXXX XX    XXX     XX     XXX  XX   XXX          XXXXXX   XXX     XXX   XXX  XX      XXX   XXX   XXX       XXX            XXX  XXX         XXX    XXX",
+      "   XXX X   XXX X     XXX     XX     XXX  X    XXX          XXX  XX  XXX     XXX   XXXXXX       XXX   XXX   XXX       XXXX           XXX  XXX         XXX    XXX",
+      "   XXX X   XXX X     XXX    XXX     XXX  X    XXX     X    XX       XXX     XXX   XXX XXX      XXX   XXX   XXX        XXX           XXX   XX     X    XX    XXX",
+      "    XXXX   XXXX       XXX   XXXX     XXXX      XXX   XXX   XX        XX    XXX    XXX  XXX     XXX   XXX   XXX         XXX      X   XXX   XXX   XXX   XXX  XXXX",
+      "    XXX     XXX        XXXXX  XX     XXXX       XXX XXX    XX         XXX XXX    XXXX   XXX   XXXX  XXXXX XXXXX         XXXXX XX   XXXX    XXX XXX     XXXXXXXX",
+      "                                                           XX                                                                                               XXX",
+      "                                                           XX                                                                                               XX",
+      "                                                           XXX                                                                                        X    XX",
+      "                                                          XXXX                                                                                        XXXXX" }, "\n"),
+    om = table.concat({
+      "                                                                               XXX",
+      "      XX                                          XX                      XX    XX",
+      "   XXX  XXX                                       XXX        XXX     XX   XXX   XX",
+      "  XXX     XX                                      XX         XXX      X   XX    XX",
+      " XXX      XXX                                                XXX                XX   X",
+      " XXX       XXX  XXXXXXXX  XXXXX    XXXX    XXXX  XXXX        XXX         XXXX   XX   XXXXXXXXXXX   XXX XXX   XXXXXXXX",
+      "XXX        XXX   XXX  XXXXX  XX     XXX    XXX    XXX        XXX          XXX   XX     XX     X   XX    XXX   XXX   XXX",
+      "XXX        XXX   XXX   XXX   XXX    XXX    XXX    XXX        XXX          XXX   XX    XXX        XXX     XX   XXX   XXX",
+      "XXX        XXX   XXX   XXX   XXX    XXX    XXX    XXX        XXX          XXX   XX   XXX         XXX    XXXX  XXX   XXX",
+      "XXX        XXX   XXX   XXX   XXX    XXX    XXX    XXX        XXXXXXXXX    XXX   XX   XXX         XXX          XXX   XXX",
+      "XXX        XXX   XXX   XXX   XXX    XXXX   XXX    XXX        XXX     X    XXX   XX   XXX         XXX          XXX  XX",
+      " XXX       XXX   XXX   XXX   XXX    XXXX   XXX    XXX        XXX          XXX   XX   XXX         XXX          XXXXXX",
+      " XXX      XXX    XXX   XXX   XXX    XXX X  XXX    XXX        XXX          XXX   XX    XX     X   XXX     X    XXX XXX",
+      "  XXX     XX     XXX   XXX   XXX    XXX  XXXXX    XXX        XXX          XXX   XX    XXX   XXX   XXX   XXX   XXX  XXX",
+      "   XXXX XXX     XXXX  XXXXX XXXXX  XXXX   XXXXX  XXXX        XXX         XXXX  XXXX    XXX XXX     XXX XXX   XXXX   XXX",
+      "                                                             XXX",
+      "                                                             XXX",
+      "                                                             XX",
+      "                                                             X" }, "\n") }
+  local wide = { en = 162, bo = 126, mi = 165, wo = 119, sq = 131, jg = 135, cl = 120, wc = 160, om = 119 }
   local company = table.concat({
       " XX  XX                             XX                       XX                               XX  XX",
       "XX                                  XX                                                       XX    X",
@@ -1029,7 +1158,7 @@ local wiardJack;
   end
   fluted = table.concat(fluted, "\n")
   -- the line work, in the module's own coordinates: lists of points
-  local art = {}
+  local art, walk = {}, nil   -- (walk: the JAG's)
   -- the metal's grain and the scan lines, to and fro in one stroke each
   local brushed, scanned = { {}, {} }, {}
   for i = 0, 63 do
@@ -1061,6 +1190,16 @@ local wiardJack;
     add({ m + side * 100, 40, m + side * 122, 44, m + side * 112, 51, m + side * 122, 60, m + side * 96, 58 })
   end
   for g = 0, 1 do add(curve(24, function(t) return 108 + 201 * t, 40 + 18 * g + 2.5 * sin(TAU * t) end)) end
+  walk = { table.unpack(art) }
+  local serpent = art
+  art = walk
+  for g = 0, 1 do   -- the knot that has the JAG's lamps: a ring of eight corners, and two bands woven through it
+    add(curve(8, function(t) return 208 + (96 - 9 * g) * sin(TAU * (t + 1 / 16)), 226 - (96 - 9 * g) * cos(TAU * (t + 1 / 16)) end))
+    local r = 52 - 6 * g
+    add(curve(96, function(t) local a = TAU * t return 208 + r * (0.62 * sin(a) + 0.38 * sin(3 * a)), 226 - r * (0.62 * cos(a) - 0.38 * cos(3 * a)) end))
+    add(curve(96, function(t) local a = TAU * t local x, y = 0.62 * sin(a) + 0.38 * sin(3 * a), 0.62 * cos(a) - 0.38 * cos(3 * a) return 208 + r * (x - y) * 0.7071, 226 - r * (x + y) * 0.7071 end))
+  end
+  art = serpent
   local knots = { 182, 262, 342 }
   for i, y in ipairs(knots) do
     add(curve(36, function(t) return 208 + 33 * sin(TAU * t), y + 33 * cos(TAU * t) end))
@@ -1080,6 +1219,12 @@ local wiardJack;
     add(at(curve(30, function(t) local a, r = TAU * 1.6 * t, 17 - 13 * t return -16 - r * cos(a), 40 + r * sin(a) end)))
     add(at(curve(14, function(t) local a = TAU * t return 9 * sin(a), 9 * cos(a) end)))
   end
+  art = walk   -- one bird, large, looking at the stick
+  local function big(p) local q = {} for i = 1, #p, 2 do q[i], q[i + 1] = 66 + 1.35 * p[i], 424 + 1.35 * p[i + 1] end return q end
+  add(big(bird)) add(big({ 16, 1, 27, 2 }))
+  add(big(curve(30, function(t) local a, r = TAU * 1.6 * t, 17 - 13 * t return -16 - r * cos(a), 40 + r * sin(a) end)))
+  add(big(curve(14, function(t) local a = TAU * t return 9 * sin(a), 9 * cos(a) end)))
+  art = serpent
   function frets(top)   -- the key pattern down both sides, in one stroke each
     local all = {}
     for side = -1, 1, 2 do
@@ -1102,6 +1247,9 @@ local wiardJack;
     draw.pixels(rows, ox + (x + 2) * s, oy + (y + 1) * s, dot * s, { colour = tint(cyan, 0.75) })
     draw.pixels(rows, ox + x * s, oy + y * s, dot * s, { colour = ink, glow = (glow or 0) * s })
   end
+  local links = {   -- what is connected inside, where a plug does not take its place
+    cl = { { 263, 566, 316, 566 }, { 263, 626, 290, 626, 290, 686, 316, 686 }, { 263, 686, 290, 686 } },
+    wc = { { 168, 680, 195, 680, 195, 556, 223, 556 }, { 263, 618, 290, 618, 290, 680, 316, 680 }, { 263, 680, 290, 680 } } }
   local function face(kind, k)   -- all that stands still
     rect(3, BAR, W3 - 6, MH - BAR - 2, { colour = "#0a4fb4", fill = true })
     trace(brushed[1], 0, 0, tint("#4fb0ff", 0.07), 2) trace(brushed[2], 0, 0, tint("#041a55", 0.28), 1.6)
@@ -1110,10 +1258,11 @@ local wiardJack;
     for pass = 1, 3 do
       local c = pass == 1 and tint(pink, 0.45) or pass == 2 and tint(cyan, 0.55) or tint(ink, 0.85)
       local dx, dy, thick, glow = pass == 1 and -1.8 or pass == 2 and 1.8 or 0, pass == 2 and 0.8 or 0, pass == 3 and 1.3 or 1.4, pass == 2 and 3 or 0
-      for _, p in ipairs(art) do trace(p, dx, dy, c, thick, glow) end
+      for _, p in ipairs(kind == "jg" and walk or art) do trace(p, dx, dy, c, thick, glow) end
       for _, p in ipairs(fretted[k.top]) do trace(p, dx, dy, c, thick, glow) end
     end
-    write("MODEL GR-" .. k.wiard, 108, 50, 201, 2, ink, 0)
+    for _, p in ipairs(links[kind] or {}) do trace(p, 0, 0, tint(ink, 0.8), 2) end
+    write("MODEL " .. k.wiard, 108, 50, 201, 2, ink, 0)
     printed(titles[kind], (W3 - wide[kind] * 1.25) / 2, 65, 1.25)
     printed(name300, (W3 - NAME * 1.45) / 2, 829, 1.45)
     draw.pixels(company, ox + (W3 - COMPANY * 1.2) / 2 * s, oy + 861 * s, 1.2 * s, { colour = tint(ink, 0.85) })
@@ -1172,7 +1321,7 @@ local wiardJack;
     local kind, k = id:sub(1, 2), kindOf(id)
     draw.keep(string.format("wiard%s %.1f %.1f %.3f", kind, ox, oy, s), function() face(kind, k) end)
     torn(id, #id + id:byte(1) + id:byte(3) * 31)
-    eyes(l, r)
+    if l then eyes(l, r) end
   end
   local function knobs(id, left, right)
     for i, n in ipairs(left) do wknob(id .. "." .. n[1], LEFT, 184 + (i - 1) * 67, n[2]) end
@@ -1213,6 +1362,81 @@ local wiardJack;
       led(4 * n - 1, "SM", red, meter.get(id .. ".smcv" .. n) / 8) led(4 * n, "B", red, meter.get(id .. ".l" .. n) * 1.8)
     end
     knobs(id, { { "r1", "LFO RATE" }, { "s1", "SMOOTH" }, { "w1", "WOGGLE" }, { "t1", "TIME" }, { "c1", "CLUSTER" } }, { { "r2", "LFO RATE" }, { "s2", "SMOOTH" }, { "w2", "WOGGLE" }, { "t2", "TIME" }, { "c2", "CLUSTER" } })
+  end
+  local function pushed(id, x, y, r, name)   -- on while it is held
+    if tap(x - r - 6, y - r - 6, 2 * r + 12, 2 * r + 12) then touched = id grab = { id = id, x = px, y = py, value = 0, moved = false } param.set(id, 1)
+    elseif param.get(id) > 0.5 and not held(id) then param.set(id, 0) end
+    local on = param.get(id) > 0.5
+    pixels(disc, 9, x, y, r, "#a9b4cb") pixels(disc, 9, x, y, r * 0.78, "#0b0b12") pixels(disc, 9, x, y, r * (on and 0.5 or 0.58), on and "#8f9bb5" or "#dfe7f5")
+    write(name, x - 50, y - r - 11, 100, 2, ink, 0)
+  end
+  function bodies.sq(id, w)
+    local now = 1
+    for i = 1, 8 do if meter.get(id .. ".g" .. i) > 5 then now = i end end
+    common(id, w, now < 5 and 1 or 0.1, now > 4 and 1 or 0.1)
+    for i = 1, 8 do led(i, tostring(i), red, i == now and 1 or 0) end
+    knobs(id, { { "s1", "1" }, { "s2", "2" }, { "s3", "3" }, { "s4", "4" }, { "select", "SELECT" } }, { { "s5", "5" }, { "s6", "6" }, { "s7", "7" }, { "s8", "8" }, { "slide", "SLIDE" } })
+    pushed(id .. ".reset", LEFT, 510, 15, "RESET")
+  end
+  local points = { blue, "#20d8c0", green, "#a070ff", red, "#ff70c0", white, orange }
+  function bodies.jg(id, w)
+    common(id, w)
+    local cx, cy = 208, 226
+    for i = 1, 8 do   -- 1 at the bottom, and on clockwise
+      local a, much = rad(180 + 45 * (i - 1)), min(1, meter.get(id .. ".j" .. i) / 10)
+      local x, y = cx + 91 * sin(a), cy - 91 * cos(a)
+      pixels(disc, 9, x, y, 11, "#061a4a")
+      if much > 0.02 then pixels(disc, 9, x, y, 9, tint(points[i], much), 9 * much) end
+      write(tostring(i), cx + 69 * sin(a) - 10, cy - 69 * cos(a), 20, 2.5, ink, 0)
+    end
+    local much = min(1, meter.get(id .. ".dome") / 10)
+    pixels(disc, 9, cx, cy, 11, "#061a4a")
+    if much > 0.02 then pixels(disc, 9, cx, cy, 9, tint(yellow, much), 9 * much) end
+    wknob(id .. ".freq", 60, 190, "LFO FREQ")
+    pushed(id .. ".button", 357, 190, 27, "GATE")
+    if meter.get(id .. ".gate") > 5 then pixels(ring, 9, 357, 190, 24, cyan, 8) end
+    toggle(id .. ".mode", LEFT, 356, { "REP", "MOM", "LATCH" }) toggle(id .. ".polar", RIGHT, 356, { "+/-5V", "0-10V" })
+    toggle(id .. ".set", 348, 470, { "AND", "OR" })
+    rect(66 - 4.5, 424 - 4.5, 9, 9, { colour = cyan, fill = true, glow = 9 })
+    -- the stick: it stays where it is left, two taps bring it back
+    local kx, ky, x, y, r = id .. ".x", id .. ".y", 208, 440, 66
+    if seize(kx, x - r, y - r, 2 * r, 2 * r) and last.at == -100 then letGo(ky) end
+    if held(kx) and dragged() then
+      local function to(v) return max(-1, min(1, v)) end
+      param.set(kx, to(((px - ox) / s - x) / 44)) param.set(ky, to((y - (py - oy) / s) / 44))
+    end
+    local a, b, own = param.at(kx), param.at(ky), held(kx)
+    pixels(cap, 15, x, y, 62, "#0b0b12") pixels(rim, 15, x, y, 62, tint(own and pink or cyan, 0.7), own and 6 or 2)
+    line(x, y, x + 44 * a, y - 44 * b, "#8f9bb5", 13)
+    pixels(disc, 9, x + 44 * a, y - 44 * b, 17, "#dfe7f5", own and 6 or 0) pixels(disc, 9, x + 44 * a, y - 44 * b, 10, white)
+    write(own and param.text(kx) .. " " .. param.text(ky) or "X  Y", x - 70, y - 75, 140, 2, own and yellow or ink, 0)
+  end
+  local function loud(id)   -- the four lamps of a level, 0 dB a volt
+    local db = 20 * log(max(meter.get(id .. ".l1"), 1e-4), 10)
+    for i, t in ipairs({ "-10", "0", "+10", "+20" }) do led(4 + i, t, i < 3 and green or i == 3 and orange or red, (db - (10 * i - 20)) / 3 + 0.5) end
+  end
+  function bodies.cl(id, w)
+    common(id, w, meter.get(id .. ".ar") / 10, meter.get(id .. ".l1") / 4)
+    for i, o in ipairs({ "sine", "tri", "pul" }) do led(i, ({ "SN", "TR", "PU" })[i], sign(meter.get(id .. "." .. o))) end
+    led(4, "G", yellow, meter.get(id .. ".ar") / 10) loud(id)
+    knobs(id, { { "coarse", "COARSE" }, { "fc1", "FC1" }, { "pulse", "PULSE" }, { "pwm", "PWM" }, { "attack", "ATTACK" } }, { { "fine", "FINE" }, { "synch", "SYNCH" }, { "lin", "LIN" }, { "vol", "VOL" }, { "release", "RELEASE" } })
+    toggle(id .. ".range", LEFT, 502, { "LOW", "HIGH" })
+  end
+  function bodies.wc(id, w)
+    common(id, w, meter.get(id .. ".ar") / 10, meter.get(id .. ".l1") / 5)
+    local wave, bank = floor(meter.get(id .. ".w") + 0.5), floor(meter.get(id .. ".b") + 0.5)
+    for i = 0, 3 do led(1 + i, tostring(8 >> i), green, wave >> 3 - i & 1) led(5 + i, tostring(8 >> i), red, bank >> 3 - i & 1) end
+    write("WAVE", 14, 107, 54, 2, ink, 0) write("BANK", 349, 107, 54, 2, ink, 0)
+    knobs(id, { { "coarse", "COARSE" }, { "fc1", "FC1" }, { "wave", "WAVE" }, { "wenv", "WAVE ENV" }, { "attack", "ATTACK" } }, { { "fine", "FINE" }, { "synch", "SYNCH" }, { "bank", "BANK" }, { "vol", "VOL" }, { "release", "RELEASE" } })
+    toggle(id .. ".range", LEFT, 502, { "LOW", "HIGH" }) toggle(id .. ".swing", RIGHT, 502, { "10V", "+/-5V" })
+  end
+  function bodies.om(id, w)
+    local level, m = meter.get(id .. ".l1"), meter.get(id .. ".m")
+    common(id, w, level / 5, level / 5)
+    for i, t in ipairs({ "LP", "BP", "HP", "AP" }) do led(i, t, yellow, max(0, 1 - abs(m - i + 1))) end
+    loud(id)
+    knobs(id, { { "coarse", "COARSE" }, { "m12", "1-2 MIX" }, { "m34", "3-4 MIX" }, { "f1", "F CONT 1" }, { "mode", "MODE" } }, { { "fine", "FINE" }, { "q", "Q" }, { "qm", "Q MOD" }, { "lin", "LINEAR" }, { "f2", "F CONT 2" } })
+    toggle(id .. ".phase", LEFT, 502, { "+", "-" }) toggle(id .. ".mixin", RIGHT, 502, { "OFF", "MIX" })
   end
   function wiardJack(j)   -- a nut, and a triangle beside it: full into it, hollow out of it
     local d, x, y = j.def, j.def[3], j.def[4]
@@ -1566,7 +1790,9 @@ local offers = { { "co", "FILTER, THROUGH-ZERO OSCILLATOR, LOCK-IN DETECTOR" }, 
 table.insert(offers, 7, { "dc", "A GEIGER TUBE: CHANCE FROM RADIOACTIVE DECAY" })
 table.insert(offers, 7, { "fv", "REVERB CHIP OF MANY PEDALS: 16 EFFECTS, AND YOUR OWN" })
 for _, o in ipairs({ { "en", "WIARD 331: TWO ENVELOPES THAT CAN CYCLE, AN ADSR OF BOTH" }, { "bo", "WIARD 352: TWO VACTROL FILTERS, VCA TO SCREAM, TWO LFOS" },
-  { "mi", "WIARD 361: MIX, PAN, FADE, RING MODULATE, TWICE" }, { "wo", "WIARD 371: STEPPED, SMOOTH AND WOGGLED CHANCE" } }) do offers[#offers + 1] = o end
+  { "mi", "WIARD 361: MIX, PAN, FADE, RING MODULATE, TWICE" }, { "wo", "WIARD 371: STEPPED, SMOOTH AND WOGGLED CHANCE" },
+  { "sq", "WIARD 321: EIGHT STEPS, QUANTIZER, SLIDE, OTHER ORDERS" }, { "jg", "WIARD 311C: JOYSTICK ROUND EIGHT POINTS, LFO, GATE" }, { "cl", "WIARD 341: OSCILLATOR WITH ITS ENVELOPE AND VCA" },
+  { "wc", "WIARD 342: 256 CURVES TO SWEEP AND SHAPE WITH" }, { "om", "WIARD 351: LOW, BAND, HIGH, ALL-PASS BY A VOLTAGE" } }) do offers[#offers + 1] = o end
 offers[#offers + 1] = { "bd", "BUCKET BRIGADE: FLANGER, ECHO, PLUCKED STRINGS" }
 offers[#offers + 1] = { "ow", "YOUR OWN: A FOLDER WITH A PROGRAM AND A PANEL" }
 table.insert(offers, 7, { "sc", "TWO CHANNELS TO LOOK AT ANY CABLE WITH" })

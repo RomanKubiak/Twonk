@@ -623,7 +623,7 @@ and calls:
 
 Colours are "#rrggbb", "#rrggbbaa", the theme's "ink", "dim", "accent", "panel", "well" (a
 meter's empty track: use it, not a fixed grey or white, so a canvas reads on any theme), or "red",
-"green", "amber", "blue". Drawing goes into a list (at most 12288 things a canvas a frame) that
+"green", "amber", "blue". Drawing goes into a list (at most 16384 things a canvas a frame) that
 the core draws with its own widgets, so the Lua never touches ImGui. Its changes to values go
 through the parameters like any knob's, so they are learnt, saved and automated alike; a
 parameter's `onParam` comes at the next frame, never inside the call that changed it.
