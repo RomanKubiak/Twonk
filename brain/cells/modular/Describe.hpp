@@ -3,6 +3,7 @@
 /// @file Describe.hpp
 /// @brief What the modular cell says it is: every module's values, places, cables and lamps (the panel's test has them too).
 #include "Bxr.hpp"
+#include "Baby.hpp"
 #include "Collide4.hpp"
 #include "Decay.hpp"
 #include "Faust.hpp"
@@ -16,7 +17,7 @@ namespace rack {
 
 inline const Panel& panelOf(Kind kind)
 {
-    static const std::array<Panel, kinds> all{collidePanel(), midiCvPanel(), multPanel(), audioIoPanel(), cvMidiPanel(), bxrPanel(),
+    static const std::array<Panel, kinds> all{collidePanel(), midiCvPanel(), multPanel(), audioIoPanel(), cvMidiPanel(), bxrPanel(), babyPanel(),
                                               faustPanel(vco), faustPanel(vcf), faustPanel(adsr), faustPanel(lfo), faustPanel(vca), faustPanel(mixer), faustPanel(filters), scopePanel(), decayPanel(), faustPanel(bbd), spinPanel()};   // in Kind's order
     return all[static_cast<std::size_t>(kind)];
 }

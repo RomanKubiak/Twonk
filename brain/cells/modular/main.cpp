@@ -21,6 +21,7 @@ public:
             case midiCv: made[m] = std::make_unique<MidiCv>(); break;
             case mult: made[m] = std::make_unique<Mult>(); break;
             case bxr: made[m] = std::make_unique<Bxr>(); break;
+            case baby: made[m] = std::make_unique<Baby>(); break;
             case audioIo: made[m] = std::make_unique<AudioIo>(); break;
             case scope: made[m] = std::make_unique<Scope>(); break;
             case spinFv1: made[m] = std::make_unique<Spin>(chips); break;

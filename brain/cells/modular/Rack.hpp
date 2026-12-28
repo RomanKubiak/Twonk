@@ -18,7 +18,7 @@
 /// kept in sessions: add at the end.
 namespace rack {
 
-enum Kind : int { collide4, midiCv, mult, audioIo, cvMidi, bxr, vco, vcf, adsr, lfo, vca, mixer, filters, scope, decay, bbd, spinFv1, kinds };
+enum Kind : int { collide4, midiCv, mult, audioIo, cvMidi, bxr, baby, vco, vcf, adsr, lfo, vca, mixer, filters, scope, decay, bbd, spinFv1, kinds };
 constexpr int faustCount = 13;   ///< The programs there are in Faust (Faust.hpp).
 
 constexpr int outsEach = 16;   ///< The room for outputs a module has in the cables' numbers.
@@ -32,6 +32,7 @@ inline constexpr Place list[] = {
     {collide4, "co1", "COLLIDE 4 1"}, {collide4, "co2", "COLLIDE 4 2"}, {midiCv, "mc1", "MIDI-CV 1"}, {midiCv, "mc2", "MIDI-CV 2"},
     {mult, "mu1", "MULT 1"},          {mult, "mu2", "MULT 2"},          {mult, "mu3", "MULT 3"},      {mult, "mu4", "MULT 4"},
     {audioIo, "io1", "AUDIO I/O"},    {cvMidi, "cm1", "CV-MIDI"},        {bxr, "bx1", "BXR 1"},            {bxr, "bx2", "BXR 2"},
+    {baby, "ba1", "BABY 10"},
     // the Faust modules; the first of each before the rest, as the core can modulate the first 64 knobs only
     {vcf, "vf1", "VCF 1"},            {vco, "vo1", "VCO 1"},            {lfo, "lf1", "LFO 1"},        {vca, "va1", "VCA 1"},
     {adsr, "ad1", "ADSR 1"},          {mixer, "mx1", "MIXER 1"},        {vco, "vo2", "VCO 2"},        {vco, "vo3", "VCO 3"},

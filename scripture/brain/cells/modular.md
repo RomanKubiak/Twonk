@@ -43,8 +43,8 @@ into it, its outputs are mixer strips, notes come in as CV and gates and go out 
 
 ## The modules
 
-There are two COLLIDE 4, two BXR, two MIDI > CV, four MULT, one AUDIO I/O and one CV > MIDI to take from; and for a
-subtractive synth three VCO, two VCF, three ADSR, two LFO, three VCA and two MIXER.
+There are two COLLIDE 4, two BXR, one BABY 10, two MIDI > CV, four MULT, one AUDIO I/O and one CV > MIDI to take from;
+and for a subtractive synth three VCO, two VCF, three ADSR, two LFO, three VCA and two MIXER.
 Two FV-1 are effects: reverbs, echoes, a pitch shifter and more. Two FILTERS have other models of filters, two SCOPE show what is in a cable, and two
 DECAY give chance as a Geiger tube does.
 
@@ -210,6 +210,12 @@ Put a file with the same name in the folder
 - Outputs stop at ±12 V, and a program that gives no number is started afresh.
 
 After a change to a `.dsp` in the repository run `brain/cells/modular/faust/generate.sh`, and commit the header it makes too.
+
+## BABY 10
+
+A compact ten-step sequencer, CLOCK and RESET in, and CV, GATE, TRIG and EOC out. CLOCK advances the sequence:
+without a cable it uses the internal CLOCK knob; with a cable a rise past 2 V advances it. It runs 10 steps forward.
+The ten step voltages are bipolar over ±5 V, and the gate is 5 ms high.
 
 ## FV-1
 

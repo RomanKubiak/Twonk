@@ -1291,6 +1291,24 @@ void scopeIs()
     CHECK(d.paramCount < static_cast<unsigned>(cell::maxParams) && d.meterCount < static_cast<unsigned>(cell::maxMeters));
 }
 
+void babyIs()
+{
+    std::puts("BABY 10:");
+    Rig r({"ba1"});
+    for (int i = 0; i < 4; ++i) r.set("ba1.step" + std::to_string(i + 1), i == 0 ? 0.0 : i == 1 ? 0.25 : i == 2 ? 0.5 : 1.0);
+    r.cable("ba1.cv", "io1.o1l");
+    r.cable("ba1.gate", "io1.o2l");
+    r.cable("ba1.trig", "io1.o3l");
+    r.cable("ba1.eoc", "io1.o4l");
+    r.run(0.02);
+    for (int i = 0; i < 4; ++i) {
+        r.set("ba1.clock", 0.5);
+        r.cable("io1.a", "ba1.reset");
+    }
+    r.set("ba1.clock", 0.5);
+    r.run(0.03);
+}
+
 void decayIs()
 {
     std::puts("DECAY:");
@@ -1629,6 +1647,7 @@ int main()
     bbdIs();
     fv1Is();
     scopeIs();
+    babyIs();
     decayIs();
     ownFile();
     everyPatch();

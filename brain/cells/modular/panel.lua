@@ -8,7 +8,7 @@ local pi, exp = math.pi, math.exp
 local colourOf = { audio = pink, cv = cyan, gate = yellow, trigger = orange, clock = green }
 
 -- the modules, in the order of the cell's list (Rack.hpp): an output's number is its module's place here and its own
-local list = { "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "io1", "cm1", "bx1", "bx2",
+local list = { "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "io1", "cm1", "bx1", "bx2", "ba1",
   "vf1", "vo1", "lf1", "va1", "ad1", "mx1", "vo2", "vo3", "vf2", "ad2", "ad3", "lf2", "va2", "va3", "mx2", "fl1", "fl2", "sc1", "sc2", "dc1", "dc2", "bd1", "bd2", "fv1", "fv2" }
 local EACH = 16
 local function px2(x) return (x - 193) * 1.94 end   -- COLLIDE 4 as measured in its manual's drawing
@@ -26,6 +26,9 @@ local kinds = {
   mu = { name = "MULT", hp = 4, colour = violet, ins = { { "a", "IN A", 70, 110, "cv" }, { "b", "IN B", 70, 500, "cv" } }, outs = {} },
   io = { name = "AUDIO I/O", hp = 10, colour = green, ins = {}, outs = {} },
   cm = { name = "CV > MIDI", hp = 8, colour = orange, ins = {}, outs = {} },
+  ba = { name = "BABY 10", hp = 14, colour = green,
+    ins = { { "clock", "CLOCK", 14 * HP * 0.25, 652, "clock" }, { "reset", "RESET", 14 * HP * 0.75, 652, "trigger" } },
+    outs = { { "cv", "CV", 14 * HP * 0.2, 758, "cv" }, { "gate", "GATE", 14 * HP * 0.45, 758, "gate" }, { "trig", "TRIG", 14 * HP * 0.68, 758, "trigger" }, { "eoc", "EOC", 14 * HP * 0.88, 758, "trigger" } } },
 }
 for row, r in ipairs({ { "cv", "CV", "cv" }, { "gate", "GATE", "gate" }, { "vel", "VEL", "cv" } }) do
   for i = 1, 4 do
@@ -398,6 +401,21 @@ function bodies.io(id, w)
     local t = max(0, min(1, 1 + log(max(meter.get(id .. ".p" .. i), 1e-5), 10) / 3))
     for n = 0, 9 do rect(82 + n * 10.4, y + 24, 8, 8, { colour = tint(n > 8 and red or n > 6 and yellow or green, (n + 0.5) / 10 <= t and 1 or 0.15), fill = true }) end
   end
+end
+function bodies.ba(id, w)
+  local function k(name) return id .. "." .. name end
+  turn(k("clock"), w * 0.5, 126, 29, cyan, "CLOCK")
+
+  write("STEPS", 8, 212, w - 16, 2, tint(green, 0.9), 0)
+  local stepW = (w - 16) / 5
+  for i = 1, 10 do
+    local column, row = (i - 1) % 5, (i - 1) // 5
+    local x, y = 8 + column * stepW, 240 + row * 164
+  local si = k("step" .. i)
+    rect(x + 3, y - 8, stepW - 10, 130, { colour = tint(green, 0.12), fill = true })
+    turn(si, x + stepW * 0.5 - 2, y + 48, 24, green, tostring(i))
+  end
+  write("CLOCK IN: no cable is internal", 8, 548, w - 16, 2, tint(white, 0.55), 0)
 end
 function bodies.cm(id, w)
   local function k(name) return id .. "." .. name end
@@ -966,6 +984,7 @@ function menus.pick()
   end
 end
 local offers = { { "co", "FILTER, THROUGH-ZERO OSCILLATOR, LOCK-IN DETECTOR" }, { "bx", "BOXCAR AVERAGER: ARITHMETIC ON TWO SIGNALS" }, { "mc", "NOTES IN: FOUR CV, FOUR GATES, CLOCK" }, { "mu", "ONE TO THREE, TWICE" }, { "io", "MIXER STRIPS IN AND OUT, LEVELS MATCHED" }, { "cm", "CV AND GATES OUT AS NOTES" },
+  { "ba", "TEN STEPS: CLOCK, RESET, CV, GATE, TRIGGER AND EOC" },
   { "vo", "OSCILLATOR: FIVE WAVES, SYNC, FM, PWM" }, { "vf", "FILTER: FOUR POLES, RESONANCE, DRIVE" }, { "ad", "ENVELOPE FROM A GATE" }, { "lf", "SLOW WAVES, SAMPLE AND HOLD, NOISE" }, { "va", "A CV OPENS IT" }, { "mx", "FOUR INTO ONE, AUDIO OR CV" }, { "fl", "SIX MODELS: MOOG, DIODE, KORG 35, OBERHEIM" } }
 table.insert(offers, 7, { "dc", "A GEIGER TUBE: CHANCE FROM RADIOACTIVE DECAY" })
 table.insert(offers, 7, { "fv", "REVERB CHIP OF MANY PEDALS: 16 EFFECTS, AND YOUR OWN" })
