@@ -1,5 +1,7 @@
 #include "SettingsView.hpp"
 
+#include "Bluetooth.hpp"
+#include "BtHeadphones.hpp"
 #include "CellRack.hpp"
 #include "Widgets/Keyboard.hpp"
 
@@ -368,6 +370,36 @@ void SettingsView::drawAudio(ImVec2 pos, float width)
                       engine.outputLatencySeconds() * 1000.0, engine.outputLatencySeconds() * 2000.0);
         note(at, width, lat);
         note(at, width, "Smaller buffers cost more CPU; 96 kHz about twice the CPU of 48 kHz.");
+    }
+
+    // the master in Bluetooth headphones too, beside OUTPUT
+    if (bluetooth && headphones) {
+        bluetooth->want();
+        const BtHeadphones::Status s = headphones->status();
+        std::vector<std::string> names{"NONE"}, addresses{""};
+        int pick = 0;
+        for (const Bluetooth::Device& d : bluetooth->state().devices) {
+            if (!d.headphones || !d.paired) continue;
+            if (d.address == s.address) pick = static_cast<int>(names.size());
+            names.push_back((d.name.empty() ? d.address : d.name) + (d.connected ? "  (connected)" : ""));
+            addresses.push_back(d.address);
+        }
+        if (pick == 0 && !s.address.empty()) {   // chosen, and Bluetooth has not answered yet
+            pick = static_cast<int>(names.size());
+            names.push_back(s.name.empty() ? s.address : s.name);
+            addresses.push_back(s.address);
+        }
+        at.y += Theme::px(10.0f);
+        const float pairW = Theme::px(150.0f), rowTop = at.y;
+        if (row(at, width - pairW - Theme::px(6.0f), "BLUETOOTH", "BLUETOOTH HEADPHONES", pick, names))
+            headphones->choose(addresses[static_cast<std::size_t>(pick)], pick ? names[static_cast<std::size_t>(pick)].substr(0, names[static_cast<std::size_t>(pick)].find("  (connected)")) : "");
+        ImGui::SetCursorScreenPos(ImVec2(pos.x + width - pairW, rowTop));
+        if (widgets::button("btpair", "PAIR NEW", ImVec2(pairW, Theme::px(34.0f)))) {
+            tab = Tab::control;
+            controlPage = 2;
+        }
+        if (!s.address.empty()) at.y = controllers.drawHeadphones(at, width, Theme::px(150.0f));
+        note(at, width, "The master, besides OUTPUT. Bluetooth is late by a fifth of a second or so: for listening, not for playing.");
     }
 
     // the input channels in pairs, as cards: what each pair is on the interface, STEREO (one

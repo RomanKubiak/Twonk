@@ -479,6 +479,9 @@ bool App::init()
     qwiic.start();
     pads.start();
     settingsView.setControllers(&bluetooth, &pads);
+    settingsView.setHeadphones(&headphones);
+    bluetooth.onHeadphones = [this](const Bluetooth::Device& d) { headphones.choose(d.address, d.name, false); };
+    if (std::getenv("TWONK_PAD_DEMO")) headphones.demo();
     droneView.setThermal(&qwiic, [this](int way) { prefs.set(Prefs::thermalWay, std::to_string(way)); });
     transportBar.setDevices(&devices);
     routingView.setMixer(&mixerView);
@@ -517,6 +520,8 @@ bool App::init()
             const int period = std::atoi(prefs.get("audio.period", "0").c_str());
             engine.setStreamFormat(static_cast<unsigned>(rate > 0 ? rate : 48000), static_cast<unsigned>(std::max(0, period)));
         }
+        headphones.setLevel(std::clamp(static_cast<float>(std::atof(prefs.get(Prefs::headphonesLevel, "0.5").c_str())), 0.0f, 1.0f));
+        headphones.choose(prefs.get(Prefs::headphones), prefs.get(Prefs::headphonesName));
         if (engine.start())
             loadAllTracks();
         else
@@ -589,6 +594,7 @@ void App::shutdown()
 
     qwiic.stop();   // the small display goes dark
     pads.stop();
+    headphones.stop();
     bluetooth.stop();
     autosave();
     sessionStore.stop();  // finishes every queued write
@@ -852,6 +858,19 @@ void App::drawSecondScreen()
     endScreen(second);
 }
 
+void App::saveHeadphones()
+{
+    const BtHeadphones::Status s = headphones.status();
+    char level[16];
+    std::snprintf(level, sizeof level, "%.2f", static_cast<double>(headphones.levelNow()));
+    const std::string now = s.address + "|" + s.name + "|" + level;
+    if (now == headphonesSaved) return;
+    headphonesSaved = now;
+    prefs.set(Prefs::headphones, s.address);
+    prefs.set(Prefs::headphonesName, s.name);
+    prefs.set(Prefs::headphonesLevel, level);
+}
+
 void App::drawStrip()
 {
     // every other frame, the ones the small panel leaves out
@@ -1051,6 +1070,7 @@ void App::drawFrame()
     midiHub.follow(transport.isPlaying(), evoWasPaused, transport.tempo(), line.anchorTick, anchorTime);
     if (++clockSkipAge > 60) {   // once a second: the ports the Evolver link clocks itself, and the free clock
         clockSkipAge = 0;
+        saveHeadphones();
         std::vector<std::string> skip;
         for (int u = 0; u < EvolverLink::unitCount; ++u)
             if (evolverLink.isSynced(u) && !evolverLink.outPort(u).empty()) skip.push_back(evolverLink.outPort(u));

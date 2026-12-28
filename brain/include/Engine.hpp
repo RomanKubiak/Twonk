@@ -305,7 +305,8 @@ public:
     std::chrono::steady_clock::time_point heardAt(double frame) const;
     /// @brief The other way: the frame heard at @p when (fractional; network sync).
     double frameHeardAt(std::chrono::steady_clock::time_point when) const;
-    /// @brief A reader of the stereo master (slot 0 the loop recorder, 1 the streamer), or
+    /// @brief A reader of the stereo master (slot 0 the loop recorder, 1 the streamer, 2 the
+    ///        Bluetooth headphones), or
     ///        nullptr. Any thread; the tap must outlive its time here.
     void setMasterTap(int slot, class MasterTap* tap);
     /// @brief Events that reached the audio thread after their frame had been rendered (played

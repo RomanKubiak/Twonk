@@ -7,7 +7,7 @@ Game pads, joysticks and small VR remotes as sources on the MOD page and in the 
 CONFIG > CONTROL > BLUETOOTH: put the controller in pairing mode, SCAN, PAIR. It is trusted from then
 on, so it connects by itself when it is switched on. The list shows what looks like a controller;
 SHOW ALL DEVICES has the rest with a name (some remotes do not say what they are). A search stops
-after a minute, or when the page is left. FORGET is tapped twice.
+after a minute, or when the page is left. FORGET is tapped twice. Headphones are paired here too: [headphones.md](headphones.md).
 
 `Bluetooth` talks to BlueZ over D-Bus (libdbus) on its own thread. Its pairing agent answers only for
 the device being paired from here; BLE MIDI and its agent are the `twonk-blemidi` service's.

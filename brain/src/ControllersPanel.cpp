@@ -1,6 +1,7 @@
 #include "ControllersPanel.hpp"
 
 #include "Bluetooth.hpp"
+#include "BtHeadphones.hpp"
 #include "Theme.hpp"
 #include "Widgets.hpp"
 
@@ -14,7 +15,33 @@ void ControllersPanel::draw(ImVec2 pos, ImVec2 size)
     const float gap = Theme::px(16.0f);
     const float left = std::min(size.x * 0.5f, Theme::px(860.0f));
     drawFound(pos, ImVec2(left, size.y));
-    drawPads(ImVec2(pos.x + left + gap, pos.y), ImVec2(size.x - left - gap, size.y));
+    float y = pos.y;
+    const float right = pos.x + left + gap, width = size.x - left - gap;
+    if (headphones && headphones->status().phase != BtHeadphones::Phase::off) y = drawHeadphones(ImVec2(right, y), width, 0.0f) + Theme::px(14.0f);
+    drawPads(ImVec2(right, y), ImVec2(width, pos.y + size.y - y));
+}
+
+float ControllersPanel::drawHeadphones(ImVec2 at, float width, float labelW)
+{
+    const BtHeadphones::Status s = headphones->status();
+    const float small = Theme::px(12.0f), rowH = Theme::px(34.0f), x = at.x + labelW, valueW = Theme::px(60.0f);
+    char line[200];
+    const char* name = s.name.empty() ? s.address.c_str() : s.name.c_str();
+    if (s.phase == BtHeadphones::Phase::playing)
+        std::snprintf(line, sizeof line, "%s: PLAYING THE MASTER   %u Hz   ABOUT %.0f ms LATE   %u GAPS", name, s.rate, static_cast<double>(s.delayMs), s.gaps);
+    else if (!s.error.empty()) std::snprintf(line, sizeof line, "%s: CONNECTED, BUT NO SOUND: %s", name, s.error.c_str());
+    else std::snprintf(line, sizeof line, "%s: NOT CONNECTED. Switch them on; they play as soon as they are.", name);
+    widgets::textLeft(ImVec2(x + Theme::px(6.0f), at.y), ImVec2(at.x + width, at.y + Theme::px(22.0f)), line, small,
+                      s.error.empty() ? Theme::ink(Theme::textAlpha) : Theme::accent(Theme::enabledAlpha));
+    at.y += Theme::px(24.0f);
+    const float nameW = labelW > 0.0f ? 0.0f : Theme::px(60.0f);
+    widgets::textLeft(ImVec2(labelW > 0.0f ? at.x : x + Theme::px(6.0f), at.y), ImVec2(x + nameW + labelW, at.y + rowH), "LEVEL", Theme::px(13.0f), Theme::ink(Theme::labelAlpha));
+    float level = headphones->levelNow();
+    ImGui::SetCursorScreenPos(ImVec2(x + nameW, at.y));
+    if (widgets::slider("btlevel", ImVec2(width - labelW - nameW - valueW, rowH), &level)) headphones->setLevel(level);
+    std::snprintf(line, sizeof line, "%.0f %%", static_cast<double>(level) * 100.0);
+    widgets::textLeft(ImVec2(at.x + width - valueW + Theme::px(8.0f), at.y), ImVec2(at.x + width, at.y + rowH), line, small, Theme::ink(Theme::textAlpha));
+    return at.y + rowH + Theme::px(4.0f);
 }
 
 void ControllersPanel::drawFound(ImVec2 pos, ImVec2 size)
@@ -31,7 +58,7 @@ void ControllersPanel::drawFound(ImVec2 pos, ImVec2 size)
                       s.failed ? Theme::accent(Theme::enabledAlpha) : Theme::ink(Theme::textAlpha));
     y += rowH + gap;
     widgets::textLeft(ImVec2(pos.x, y), ImVec2(pos.x + size.x, y + Theme::px(22.0f)),
-                      "Put the controller in pairing mode (often: hold its SHARE or HOME button till it blinks), then SCAN and PAIR.",
+                      "Controller or headphones: hold the button that pairs them till they blink, then SCAN and PAIR.",
                       small, Theme::ink(Theme::labelAlpha));
     y += Theme::px(22.0f) + gap;
 
@@ -43,7 +70,7 @@ void ControllersPanel::drawFound(ImVec2 pos, ImVec2 size)
     float at = origin.y;
     int hidden = 0, shown = 0;
     for (const Bluetooth::Device& d : s.devices) {
-        if (!all && !d.controller) { ++hidden; continue; }
+        if (!all && !d.controller && !d.headphones) { ++hidden; continue; }
         if (all && d.name.empty() && !d.paired) { ++hidden; continue; }   // a street full of nameless beacons
         ++shown;
         ImGui::PushID(d.address.c_str());
@@ -53,8 +80,9 @@ void ControllersPanel::drawFound(ImVec2 pos, ImVec2 size)
         widgets::textLeft(ImVec2(a.x + Theme::px(12.0f), a.y + Theme::px(5.0f)), ImVec2(a.x + textW, a.y + Theme::px(27.0f)),
                           d.name.empty() ? "(no name)" : d.name.c_str(), text, Theme::ink(Theme::textAlpha));
         char line[96];
-        if (d.rssi && !d.connected) std::snprintf(line, sizeof line, "%s   %s   %d dBm", d.address.c_str(), d.paired ? "paired" : "new", d.rssi);
-        else std::snprintf(line, sizeof line, "%s   %s", d.address.c_str(), d.connected ? "connected" : d.paired ? "paired" : "new");
+        const char* kind = d.headphones ? "headphones   " : "";
+        if (d.rssi && !d.connected) std::snprintf(line, sizeof line, "%s%s   %s   %d dBm", kind, d.address.c_str(), d.paired ? "paired" : "new", d.rssi);
+        else std::snprintf(line, sizeof line, "%s%s   %s", kind, d.address.c_str(), d.connected ? "connected" : d.paired ? "paired" : "new");
         widgets::textLeft(ImVec2(a.x + Theme::px(12.0f), a.y + Theme::px(27.0f)), ImVec2(a.x + textW, a.y + Theme::px(47.0f)), line, small, Theme::ink(Theme::labelAlpha));
         const bool busy = !s.busy.empty();
         const ImVec2 bs(buttonW, cardH - 2.0f * gap);
@@ -65,12 +93,15 @@ void ControllersPanel::drawFound(ImVec2 pos, ImVec2 size)
             if (widgets::button("pair", "PAIR", bs, false, busy)) bluetooth->pair(d.address);
         } else {
             if (widgets::button("link", d.connected ? "DISCONNECT" : "CONNECT", bs, d.connected, busy)) {
+                const bool mine = headphones && headphones->status().address == d.address;
+                if (d.connected && mine) headphones->leave();   // or they are fetched back
                 if (d.connected) bluetooth->disconnect(d.address);
                 else bluetooth->connect(d.address);
             }
             ImGui::SetCursorScreenPos(ImVec2(b.x - 2.0f * (gap + buttonW), a.y + gap));
             const bool sure = forgetting == d.address;
             if (widgets::button("forget", sure ? "FORGET?" : "FORGET", bs, sure, busy)) {   // twice
+                if (sure && headphones && headphones->status().address == d.address) headphones->choose({}, {});
                 if (sure) bluetooth->forget(d.address);
                 forgetting = sure ? std::string() : d.address;
             }
@@ -81,7 +112,7 @@ void ControllersPanel::drawFound(ImVec2 pos, ImVec2 size)
     if (shown == 0 || hidden > 0) {
         char line[96];
         if (hidden > 0) std::snprintf(line, sizeof line, "%d other device%s not shown%s", hidden, hidden == 1 ? "" : "s", all ? " (without a name)" : "");
-        else std::snprintf(line, sizeof line, "%s", s.scanning ? "Nothing yet" : "No controllers known: SCAN looks for them");
+        else std::snprintf(line, sizeof line, "%s", s.scanning ? "Nothing yet" : "Nothing known: SCAN looks for controllers and headphones");
         widgets::textLeft(ImVec2(origin.x, at), ImVec2(origin.x + width, at + Theme::px(26.0f)), line, small, Theme::ink(Theme::labelAlpha));
         at += Theme::px(26.0f);
     }

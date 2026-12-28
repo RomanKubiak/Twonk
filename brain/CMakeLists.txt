@@ -189,6 +189,7 @@ add_executable(twonk
     src/PadNode.cpp
     src/BtPads.cpp
     src/Bluetooth.cpp
+    src/BtHeadphones.cpp
     src/ControllersPanel.cpp
     src/ThermalPicture.cpp
     src/AdcCalibration.cpp

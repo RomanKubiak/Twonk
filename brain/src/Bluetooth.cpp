@@ -229,6 +229,7 @@ struct Bluetooth::Impl {
         Device d;
         d.path = path;
         std::string icon;
+        bool sink = false;
         unsigned cls = 0, appearance = 0;
         each(props, [&](const std::string& name, DBusMessageIter& v, int type) {
             const auto text = [&] { const char* s = ""; dbus_message_iter_get_basic(&v, &s); return std::string(s); };
@@ -238,6 +239,14 @@ struct Bluetooth::Impl {
             if (type == DBUS_TYPE_UINT32 && name == "Class") { dbus_uint32_t u = 0; dbus_message_iter_get_basic(&v, &u); cls = u; }
             if (type == DBUS_TYPE_UINT16 && name == "Appearance") { dbus_uint16_t u = 0; dbus_message_iter_get_basic(&v, &u); appearance = u; }
             if (type == DBUS_TYPE_INT16 && name == "RSSI") { dbus_int16_t n = 0; dbus_message_iter_get_basic(&v, &n); d.rssi = n; }
+            if (type == DBUS_TYPE_ARRAY && name == "UUIDs") {
+                DBusMessageIter u;
+                for (dbus_message_iter_recurse(&v, &u); dbus_message_iter_get_arg_type(&u) == DBUS_TYPE_STRING; dbus_message_iter_next(&u)) {
+                    const char* s = "";
+                    dbus_message_iter_get_basic(&u, &s);
+                    sink = sink || !std::strncmp(s, "0000110b-", 9);
+                }
+            }
             if (type == DBUS_TYPE_BOOLEAN) {
                 dbus_bool_t b = FALSE;
                 dbus_message_iter_get_basic(&v, &b);
@@ -245,7 +254,8 @@ struct Bluetooth::Impl {
                 if (name == "Connected") d.connected = b;
             }
         });
-        d.controller = looksLikeController(icon, cls, appearance, d.name);
+        d.headphones = looksLikeHeadphones(icon, cls, sink);
+        d.controller = !d.headphones && looksLikeController(icon, cls, appearance, d.name);
         return d;
     }
 };
@@ -259,6 +269,14 @@ bool Bluetooth::looksLikeController(const std::string& icon, unsigned cls, unsig
     for (const char* part : {"CONTROLLER", "GAMEPAD", "JOY-CON", "JOYSTICK", "JOYPAD", "8BITDO", "VR BOX", "VR-", "REMOTE", "NINTENDO", "XBOX", "SHINECON", "MOCUTE", "GAMESIR"})
         if (n.find(part) != std::string::npos) return true;
     return false;
+}
+
+bool Bluetooth::looksLikeHeadphones(const std::string& icon, unsigned cls, bool sink)
+{
+    if (sink || icon == "audio-headphones" || icon == "audio-headset") return true;
+    if ((cls >> 8 & 0x1f) != 4) return false;   // audio and video: of these what is heard
+    const unsigned minor = cls >> 2 & 0x3f;     // headset, hands-free, loudspeaker, headphones, portable, hi-fi
+    return minor == 1 || minor == 2 || (minor >= 5 && minor <= 7) || minor == 10;
 }
 
 std::string Bluetooth::explain(const std::string& error, const std::string& text)
@@ -288,16 +306,22 @@ void Bluetooth::want()
     std::lock_guard<std::mutex> g(lock);
     if (Clock::now() + std::chrono::milliseconds(1500) > wantedUntil) wake.notify_all();
     wantedUntil = Clock::now() + std::chrono::seconds(2);
-    if (thread.joinable() || stopping.load()) return;
     if (std::getenv("TWONK_PAD_DEMO")) {   // for the screenshots
         now.ready = now.scanning = true;
-        now.message = "Looking for controllers";
+        now.message = "Looking for devices";
         now.devices = {{"/a", "00:11:22:33:44:55", "Wireless Controller", 0, true, true, true},
                        {"/b", "98:B6:E9:00:11:22", "Joy-Con (R)", 0, true, false, true},
                        {"/c", "E4:17:D8:AA:BB:CC", "8BitDo Zero 2 gamepad", -58, false, false, true},
-                       {"/d", "5C:F3:70:12:34:56", "Living room TV", -81, false, false, false}};
+                       {"/d", "5C:F3:70:12:34:56", "Living room TV", -81, false, false, false},
+                       {"/e", "38:18:4C:00:11:22", "Studio headphones", 0, true, true, false, true}};
         return;
     }
+    start();
+}
+
+void Bluetooth::start()
+{
+    if (thread.joinable() || stopping.load()) return;
     thread = std::thread([this] { run(); });
     pthread_setname_np(thread.native_handle(), "bluetooth");
 }
@@ -314,6 +338,7 @@ void Bluetooth::ask(Do what, const std::string& address)
     if (!address.empty() && !now.busy.empty()) return;   // one at a time
     if (!address.empty()) now.busy = address;
     asked.push_back({what, address});
+    start();
     wake.notify_all();
 }
 
@@ -367,7 +392,7 @@ void Bluetooth::run()
                 if (!e) e = io.simple(io.adapter, "org.bluez.Adapter1", "StartDiscovery");
                 scanning = !e || e.name == "org.bluez.Error.InProgress";
                 scanUntil = Clock::now() + scanFor;
-                say(scanning ? "Looking for controllers" : "Cannot look for controllers: " + explain(e.name, e.text), !scanning);
+                say(scanning ? "Looking for devices" : "Cannot look for devices: " + explain(e.name, e.text), !scanning);
             } else if (job.first == Do::scanOff) {
                 stopScan();
                 say("", false);
@@ -384,6 +409,7 @@ void Bluetooth::run()
                     say("Connecting " + name, false);
                     e = io.simple(d.path, "org.bluez.Device1", "Connect", 30000);
                     say(e ? name + " is paired but did not connect: " + explain(e.name, e.text) : name + " is paired and connected", static_cast<bool>(e));
+                    if (d.headphones && onHeadphones) onHeadphones(d);
                 } else {
                     say(name + ": " + explain(e.name, e.text), true);
                 }
@@ -393,6 +419,7 @@ void Bluetooth::run()
                 stopScan();
                 e = io.simple(d.path, "org.bluez.Device1", "Connect", 30000);
                 say(e ? name + ": " + explain(e.name, e.text) : name + " is connected", static_cast<bool>(e));
+                if (!e && d.headphones && onHeadphones) onHeadphones(d);
             } else if (job.first == Do::disconnect) {
                 e = io.simple(d.path, "org.bluez.Device1", "Disconnect");
                 say(e ? name + ": " + explain(e.name, e.text) : name + " is disconnected", static_cast<bool>(e));

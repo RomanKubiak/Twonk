@@ -4,6 +4,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <deque>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -16,7 +17,8 @@
 /// @brief BlueZ over D-Bus, on a thread of its own: everything here returns at once and the state
 ///        shows what became of it.
 ///
-/// It is only for the controllers (@ref BtPads reads them once connected). BLE MIDI is the
+/// It is for the controllers (@ref BtPads reads them once connected) and for headphones
+/// (@ref BtHeadphones plays to them). BLE MIDI is the
 /// twonk-blemidi service's, which this leaves alone: the agent here answers only for the device
 /// being paired from here.
 class Bluetooth {
@@ -28,6 +30,7 @@ public:
         int rssi = 0;          ///< dBm while it is being heard, else 0
         bool paired = false, connected = false;
         bool controller = false;   ///< says it is a game controller, or reads like one
+        bool headphones = false;   ///< plays sound: headphones, a headset, a loudspeaker
     };
     struct State {
         bool ready = false;        ///< there is a Bluetooth adapter and BlueZ answers
@@ -43,6 +46,10 @@ public:
     void want();
     State state() const;
 
+    /// @brief Called on the thread here with headphones just paired or connected from here. Set it
+    ///        before anything else is asked.
+    std::function<void(const Device&)> onHeadphones;
+
     void scan(bool on);                         ///< @brief Look for devices, for up to a minute.
     void pair(const std::string& address);      ///< @brief Pair, trust (it may reconnect by itself) and connect.
     void connect(const std::string& address);
@@ -54,12 +61,15 @@ public:
     static std::string explain(const std::string& error, const std::string& text);
     /// @brief Whether a device is a controller, by what it says of itself.
     static bool looksLikeController(const std::string& icon, unsigned deviceClass, unsigned appearance, const std::string& name);
+    /// @brief Whether a device plays sound, by what it says of itself; @p sink: it lists the A2DP sink service.
+    static bool looksLikeHeadphones(const std::string& icon, unsigned deviceClass, bool sink);
 
 private:
     struct Impl;
     enum class Do { scanOn, scanOff, pair, connect, disconnect, forget };
     void ask(Do what, const std::string& address = std::string());
     void run();
+    void start();   ///< the thread, if it is not running; the lock held
 
     std::thread thread;
     mutable std::mutex lock;

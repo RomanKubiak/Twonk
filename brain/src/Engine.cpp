@@ -141,7 +141,7 @@ struct Engine::Impl {
     std::atomic<CellRack*> cells{nullptr};                        ///< runs the POLY page's synth
     std::array<std::atomic<bool>, e99::outs> rackOuts{};           ///< the 99€ rack's outputs in use
     CellRack* blockCells = nullptr;                               ///< ... this block (the audio thread's)
-    std::array<std::atomic<MasterTap*>, 2> taps{};                ///< readers of the master
+    std::array<std::atomic<MasterTap*>, 3> taps{};                ///< readers of the master
     /// The master, made here and then put on the outputs (MAIN, HEADPHONES) with the direct ones.
     std::vector<float> mainMix = std::vector<float>(65536 * 2, 0.0f);
     std::atomic<int> mainPair{0}, phonesPair{0};
@@ -653,7 +653,7 @@ void Engine::Impl::callback(ma_device* device, void* output, const void* input, 
                              out, frameCount, channels);
     }
     impl->looper.endBlock(frameCount, blockStart);
-    for (auto& t : impl->taps)   // the loop recorder, the streamer
+    for (auto& t : impl->taps)   // the loop recorder, the streamer, the Bluetooth headphones
         if (MasterTap* tap = t.load(std::memory_order_acquire)) tap->push(out, frameCount, static_cast<std::int64_t>(blockStart), device->sampleRate);
     clock.lap(11);  // master
     impl->analysis.process(out, frameCount, channels);  // levels for the visualizer

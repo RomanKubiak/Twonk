@@ -32,7 +32,7 @@ echo "== packages the instrument needs"
 PKGS="i2c-tools gpiod python3-libgpiod python3-spidev python3-smbus2 python3-rtmidi python3-dbus
       bluez pi-bluetooth picotool teensy-loader-cli uhubctl rsync sox libasound2-dev ifupdown
       libsdl2-2.0-0 libegl1 libegl-mesa0 libgbm1 libgles2 libgl1-mesa-dri mesa-libgallium systemd-coredump
-      g++ faust"
+      g++ faust bluez-alsa-utils libasound2-plugin-bluez"
 # (g++ and faust: for Faust modules of one's own in the 99€ rack)
 # (a Lite image has no Mesa: SDL then fails with "EGL not initialized" - it loads EGL at run time,
 #  so ldd on the app does not show it)
@@ -111,6 +111,8 @@ if [ -d "$HERE/opt/twonk-blemidi" ]; then
     run mkdir -p /opt/twonk-blemidi
     run cp -a "$HERE/opt/twonk-blemidi/." /opt/twonk-blemidi/
 fi
+put etc/systemd/system/bluealsa.service.d/twonk.conf /etc/systemd/system/bluealsa.service.d/twonk.conf   # Bluetooth headphones
+run systemctl disable --now bluealsa-aplay.service   # it would play phones through the sound card
 run systemctl daemon-reload
 run systemctl enable twonk.service twonk-blemidi.service
 

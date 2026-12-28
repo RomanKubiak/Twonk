@@ -17,6 +17,7 @@
 #include "DeviceStatus.hpp"
 #include "QwiicDevices.hpp"
 #include "Bluetooth.hpp"
+#include "BtHeadphones.hpp"
 #include "BtPads.hpp"
 #include "Engine.hpp"
 #include "MenuBar.hpp"
@@ -413,7 +414,10 @@ private:
     std::int64_t schedulingStart = 0; ///< the tick the scheduler (re)started on
     int clockSkipAge = 1000;          ///< frames since the clock's skipped ports were looked at
     BtPads pads;                      ///< the game controllers connected over Bluetooth
-    Bluetooth bluetooth;              ///< pairing them
+    Bluetooth bluetooth;              ///< pairing them, and headphones
+    BtHeadphones headphones{[this](MasterTap* tap) { engine.setMasterTap(2, tap); }, [this](const std::string& a) { bluetooth.connect(a); }};
+    std::string headphonesSaved;      ///< who they were and how loud, as the preferences have it
+    void saveHeadphones();            ///< @brief The headphones chosen, kept for the next start.
     std::vector<BtPads::Device> padsNow;
     std::uint64_t padsVersion = 0;
     QwiicDevices qwiic;               ///< the thermal camera and the small display on I2C

@@ -34,6 +34,9 @@ public:
     static constexpr const char* sessionsDir = "sessions.dir";   ///< the media folder (sessions, loops, packs); "" = the app's data folder
     static constexpr const char* pluginsDir = "plugins.dir";     ///< plugins (not used yet)
     static constexpr const char* adcRange = "ads.range";       ///< ADS1115 full scale in volts; "" = the driver's 2.048
+    static constexpr const char* headphones = "bt.headphones";             ///< the Bluetooth headphones played to, their address; "" = none
+    static constexpr const char* headphonesName = "bt.headphones.name";    ///< what they call themselves
+    static constexpr const char* headphonesLevel = "bt.headphones.level";  ///< 0..1; "" = 0.5
     static constexpr const char* theme = "ui.theme";             ///< "light" or "dark"
     static constexpr const char* font = "ui.font";               ///< font file name in fonts/; "" = the default
     static constexpr const char* cellsPipelined = "cells.pipelined";   ///< "a,b": cell programs run a block behind (the rest are waited for)
