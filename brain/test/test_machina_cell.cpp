@@ -16,6 +16,26 @@ double cpuSeconds()
     return static_cast<double>(t.tv_sec) + 1e-9 * static_cast<double>(t.tv_nsec);
 }
 
+/// How often it changes sides in its second tenth of a second: its pitch, past the bend and the click.
+int crossings(const std::vector<float>& x)
+{
+    int n = 0;
+    for (std::size_t i = 4800; i < 9600; ++i) n += (x[i] > 0.0f) != (x[i - 1] > 0.0f);
+    return n;
+}
+
+/// A sine of 1 kHz as a board's sound.
+struct Tone {
+    static constexpr int outputs = 1, steps = 1;
+    int at = 0;
+    static double rate() { return 44100.0; }
+    bool hit(int, int, const hit::Shape&) { return true; }
+    void frame(float to[1][1]) { to[0][0] = static_cast<float>(std::sin(6.283185307179586 * 1000.0 * at++ / 44100.0)); }
+    static bool busy() { return true; }
+    static bool settled() { return true; }
+    void rest() { at = 0; }
+};
+
 }  // namespace
 
 int main()
@@ -51,6 +71,26 @@ int main()
         CHECK(std::max(rig.peak(0), rig.peak(1)) < 0.6f * loud);
     }
 
+    // to the core's rate and nothing else: a sine through the player is that sine, up in rate as well as down
+    for (const double host : {44100.0, 48000.0, 96000.0}) {
+        board::Player<Tone, r100::Resampler> player;
+        player.prepare(host);
+        std::vector<float> out(static_cast<std::size_t>(host));
+        const cell::MidiEvent on{0, {0x90, 60, 100, 0}};
+        for (std::size_t i = 0; i + 100 <= out.size(); i += 100) {
+            cell::Io io{};
+            io.frames = 100;
+            io.midi = &on;
+            io.midiCount = i == 0;
+            io.out[0] = out.data() + i;
+            player.process(io, [](int, int) {});
+        }
+        float off = 0.0f;
+        for (std::size_t i = 200; i + 100 < out.size(); ++i) off = std::max(off, std::fabs(out[i] - static_cast<float>(std::sin(6.283185307179586 * 1000.0 * static_cast<double>(i) / host))));
+        std::printf("machina: 1 kHz at %.0f Hz is off by %.1f dB\n", host, 20.0 * std::log10(static_cast<double>(off) + 1e-9));
+        CHECK(off < 1e-3f);
+    }
+
     // values: the volume, the pan, the outputs, a track that is off, a step's own settings
     Rig<Cell> rig(describe);
     const auto one = [&](const hit::Shape& shape = {}) {
@@ -62,7 +102,7 @@ int main()
     const std::vector<float> plain = rig.channel(0);
     CHECK(std::fabs(rig.peak(1) / loud - 1.0f) < 0.001f);
     one({-12.0f, 0, 0, 0});
-    CHECK(bright(rig.channel(0)) < bright(plain));
+    CHECK(crossings(rig.channel(0)) < 0.7 * crossings(plain));
     one({0, -0.7f, 0, 0});
     CHECK(length95(rig.channel(0)) < length95(plain));
     one({0, 0, 0.8f, 0});

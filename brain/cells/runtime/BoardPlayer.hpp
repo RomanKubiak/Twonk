@@ -13,7 +13,8 @@
 
 namespace board {
 
-/// @brief @p Unit is the board, @p Resampler brings its steps to the core's rate. A Unit has:
+/// @brief @p Unit is the board, @p Resampler brings its steps to the core's rate: down only, unless it has a pull()
+///        that gives the frames due without another step. A Unit has:
 ///   outputs, steps              its outputs, and how many steps of them a frame has
 ///   rate()                      steps a second
 ///   hit(note, velocity, shape)  a hit, @return whether the note is one of its
@@ -57,7 +58,9 @@ public:
                 for (int o = 0; o < Unit::outputs; ++o) io.out[o][i] = 0.0f;
                 continue;
             }
-            for (bool due = false; !due;) {
+            bool due = false;
+            if constexpr (requires { resampler.pull(frame.data(), want.data()); }) due = resampler.pull(frame.data(), want.data());
+            while (!due) {
                 if (read >= Unit::steps) {
                     unit.frame(made);
                     read = 0;

@@ -22,7 +22,8 @@ public:
 		m_channels = channels;
 		m_step = inRate / outRate;
 		const double pass = std::min(20000.0, 0.45 * outRate);
-		const double stop = std::max(pass + 1000.0, outRate - pass); // its alias lands on `pass`
+		// its alias lands on `pass`; Twonk: going up in rate it is the input's images that must go
+		const double stop = std::max(pass + 1000.0, std::min(inRate, outRate) - pass);
 		const double fc = 0.5 * (pass + stop) / inRate;              // cycles per input sample
 		const double width = (stop - pass) / inRate;
 		constexpr double kAtten = 96.0;
@@ -116,6 +117,13 @@ public:
 			m_count -= int64_t(1) << 39;
 			m_pos -= double(int64_t(1) << 39);
 		}
+		return pull(out, want);
+	}
+
+	// Twonk: the output frame that is due without another input, if one is. Going up in rate some inputs give two:
+	// ask before each push.
+	bool pull(float *out, const bool *want = nullptr)
+	{
 		// output instant t = m_pos (in input samples): taps on inputs floor(t) - half + 1 ..
 		// floor(t) + half, so it is due once the newest input reaches floor(t) + half
 		const int64_t i = int64_t(std::floor(m_pos));
