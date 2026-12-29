@@ -13,7 +13,7 @@
 /// @file Slicer.hpp
 /// @brief The LOOP page's SLICER: a sample (a grabbed loop, a WAV) cut into slices played from the
 ///        keys, after INTERSECT. The core keeps and edits the kit; the cell plays it
-///        (cell/Slicer.hpp, cells/slicer).
+///        (cell/Slicer.hpp, src/LOOP/SLICER).
 
 /// @brief The SLICER's cell, from the core: an instrument with the kit in its shared memory.
 class SlicerCell final : public InstrumentCell {

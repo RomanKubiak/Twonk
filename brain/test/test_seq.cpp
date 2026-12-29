@@ -1,7 +1,7 @@
 // The 1601: the notes its outputs play on the engines, gated by their buses, and the
 // voltages and gates it offers the MOD matrix.
 #include "NOTES/NoteRoutes.hpp"
-#include "NOTES/Seq1601.hpp"
+#include "NOTES/SEQ1601/Seq1601.hpp"
 
 #include <algorithm>
 #include <cstdio>

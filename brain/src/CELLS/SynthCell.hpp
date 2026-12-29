@@ -1,11 +1,11 @@
 #pragma once
 
 #include "CellHost.hpp"
-#include "ACID/Laika.hpp"
-#include "ACID/Lama.hpp"
-#include "ACID/Pif.hpp"
-#include "ACID/ProOne.hpp"
-#include "ACID/Wasp.hpp"
+#include "ACID/LAIKA/Laika.hpp"
+#include "ACID/LAMA/Lama.hpp"
+#include "ACID/PIF/Pif.hpp"
+#include "ACID/PROONE/ProOne.hpp"
+#include "ACID/WASP/Wasp.hpp"
 #include "cell/Instrument.hpp"
 
 #include <array>

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "HiveView.hpp"
-#include "Seq1601.hpp"
+#include "HIVE/HiveView.hpp"
+#include "SEQ1601/Seq1601.hpp"
 #include "UI/Widgets.hpp"
 
 #include <algorithm>

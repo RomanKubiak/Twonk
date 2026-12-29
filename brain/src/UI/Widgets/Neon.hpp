@@ -6,7 +6,7 @@
 
 /// @file Neon.hpp
 /// @brief The neon panels' look for what the core draws itself: the night, the glow and the five by five letters of
-///        cells/runtime/neon.lua, for the ACID LAMA and the POLY page's sequencer.
+///        src/CELLS/runtime/neon.lua, for the ACID LAMA and the POLY page's sequencer.
 
 namespace widgets {
 

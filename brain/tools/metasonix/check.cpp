@@ -1,10 +1,10 @@
-// check.cpp: runs the Metasonix cell's four boards (cells/metasonix/Boards.cpp) beside ngspice on the
+// check.cpp: runs the Metasonix cell's four boards (src/MIXER/METASONIX/Boards.cpp) beside ngspice on the
 // same netlists (Net::spice writes them, the tubes as B-sources from the same templates):
 //  - the DC operating point, node by node;
 //  - a sine through each, the outputs' harmonics and how far the two waveforms differ;
 //  - how long the cell's solver takes per second of audio.
 //
-//   g++ -O2 -std=c++20 -I../../cells/metasonix -o /tmp/mscheck check.cpp ../../cells/metasonix/Net.cpp ../../cells/metasonix/Boards.cpp
+//   g++ -O2 -std=c++20 -I../../src/MIXER/METASONIX -o /tmp/mscheck check.cpp ../../src/MIXER/METASONIX/Net.cpp ../../src/MIXER/METASONIX/Boards.cpp
 //   /tmp/mscheck [board] [volts] [hz]
 // Decks and ngspice's output go to /tmp/mscheck.d.
 #include <chrono>

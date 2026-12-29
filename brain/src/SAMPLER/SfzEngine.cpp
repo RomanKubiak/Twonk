@@ -1,6 +1,6 @@
 #include "SfzEngine.hpp"
 
-#include "MIX/ChannelMixer.hpp"
+#include "MIXER/ChannelMixer.hpp"
 #include "DRUMS/Sequencer.hpp"
 #include "CORE/SpscQueue.hpp"
 

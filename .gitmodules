@@ -14,5 +14,5 @@
 	path = limbs/prophet/upstream
 	url = https://github.com/Michi71/PicoVintageSynthCollection.git
 [submodule "brain/cells/lex224/upstream"]
-	path = brain/cells/lex224/upstream
+	path = brain/src/MIXER/LEX224/upstream
 	url = https://github.com/temaniak/cineolX.git

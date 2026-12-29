@@ -1,7 +1,7 @@
 #pragma once
 
 #include "MIDI/MidiHub.hpp"
-#include "Seq1601.hpp"
+#include "SEQ1601/Seq1601.hpp"
 
 #include <string>
 

@@ -1,5 +1,5 @@
 /// @file test_sher.cpp
-/// @brief The SHER cell (cells/sher): each of upstream's presets, as presets.lua has it, through the
+/// @brief The SHER cell (src/MIXER/SHER): each of upstream's presets, as presets.lua has it, through the
 ///        cell's unit and through upstream's engine with upstream's own values; the sidechain,
 ///        STEREO, the idling, and the program over the IPC.
 #include <array>
@@ -11,7 +11,7 @@
 #include <thread>
 
 #define main sherCellMain   // the unit, in this program
-#include "../cells/sher/main.cpp"
+#include "MIXER/SHER/main.cpp"
 #undef main
 
 #include "CELLS/CellHost.hpp"
@@ -52,7 +52,7 @@ Settings defaults()
 std::vector<std::pair<std::string, Settings>> presets()
 {
     std::vector<std::pair<std::string, Settings>> out;
-    std::ifstream f("../cells/sher/presets.lua");
+    std::ifstream f("../src/MIXER/SHER/presets.lua");
     for (std::string line; std::getline(f, line);) {
         if (line.rfind("  { \"", 0) != 0) continue;
         const std::size_t end = line.find('"', 5);

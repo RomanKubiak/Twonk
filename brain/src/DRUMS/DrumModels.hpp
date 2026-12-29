@@ -1,14 +1,14 @@
 #pragma once
 
-#include "BlastDrum.hpp"
+#include "BLAST/BlastDrum.hpp"
 #include "DrumSynth.hpp"
-#include "RackDrum.hpp"
+#include "RACKATTACK/RackDrum.hpp"
 
 #include <cmath>
 
 /// @file DrumModels.hpp
 /// @brief From a drum voice's parameters to what each model plays: one copy, for the core
-///        (DrumSynth) and the drum cells (cells/rackattack, cells/blast) alike.
+///        (DrumSynth) and the drum cells (src/DRUMS/RACKATTACK, src/DRUMS/BLAST) alike.
 ///
 /// @p param is anything that gives a parameter's stored value by its @ref DrumSynth::Param index:
 /// the core reads its voice's atomics, a cell its controls. The curves are the core's own

@@ -1,6 +1,6 @@
 #include "DrumSynth.hpp"
 
-#include "MIX/ChannelMixer.hpp"
+#include "MIXER/ChannelMixer.hpp"
 #include "Sequencer.hpp"
 #include "CELLS/SynthCell.hpp"
 #include "cell/Drum.hpp"
@@ -12,9 +12,9 @@
 #include <string>
 
 /// @file DrumSynth.cpp
-/// @brief Drum voices, each made by its model's cell: ATTACK (cells/rackattack, RackDrum.cpp),
-///        BLAST (cells/blast, BlastDrum.cpp), GEONKICK (cells/geonkick) or WEIRDDRUMS
-///        (cells/weirddrums). What a parameter means is in DrumParams.cpp, what ATTACK and BLAST
+/// @brief Drum voices, each made by its model's cell: ATTACK (src/DRUMS/RACKATTACK, RackDrum.cpp),
+///        BLAST (src/DRUMS/BLAST, BlastDrum.cpp), GEONKICK (src/DRUMS/GEONKICK) or WEIRDDRUMS
+///        (src/DRUMS/WEIRDDRUMS). What a parameter means is in DrumParams.cpp, what ATTACK and BLAST
 ///        make of them in DrumModels.hpp.
 
 namespace {

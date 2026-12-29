@@ -4,7 +4,7 @@
 #include "POLY/PolySeq.hpp"
 #include "NOTES/NoteRecorder.hpp"
 #include "CORE/Parameters.hpp"
-#include "NOTES/Seq1601.hpp"
+#include "NOTES/SEQ1601/Seq1601.hpp"
 
 /// @file Synths.cpp
 /// @brief The synths that come and go: see Synths.hpp.

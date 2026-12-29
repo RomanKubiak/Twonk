@@ -1,6 +1,6 @@
-// The bucket brigade on the bench (cells/bbd/BucketBrigade.hpp): an impulse comes out after stages /
+// The bucket brigade on the bench (src/MIXER/BBD/BucketBrigade.hpp): an impulse comes out after stages /
 // clock, and a long time on few stages loses the highs the clock falls below.
-#include "BucketBrigade.hpp"
+#include "MIXER/BBD/BucketBrigade.hpp"
 
 #include <algorithm>
 #include <cmath>

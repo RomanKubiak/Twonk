@@ -1,4 +1,4 @@
-// The Pro-One's board (cells/proone/ProOneBoard.hpp) against what the Technical Manual says a
+// The Pro-One's board (src/ACID/PROONE/ProOneBoard.hpp) against what the Technical Manual says a
 // working one does: the tuning of para. 5-2, the functional tests of section 1 (the knob
 // positions it names come out of the schematic's resistors, not out of a table), the 8021's
 // modes, and what the simulation costs. Optimised and without sanitizers, so the cost is near
@@ -9,7 +9,7 @@
 #include <cstdio>
 #include <vector>
 
-#include "ACID/ProOneBoard.hpp"
+#include "ACID/PROONE/ProOneBoard.hpp"
 
 namespace {
 

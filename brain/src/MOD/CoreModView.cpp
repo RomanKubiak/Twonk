@@ -2,8 +2,8 @@
 
 #include "CELLS/CellRack.hpp"
 
-#include "MIX/ChannelMixer.hpp"
-#include "AUDIO/Effects.hpp"
+#include "MIXER/ChannelMixer.hpp"
+#include "MIXER/Effects.hpp"
 #include "AUDIO/Engine.hpp"
 #include "ModEngine.hpp"
 #include "CORE/Parameters.hpp"

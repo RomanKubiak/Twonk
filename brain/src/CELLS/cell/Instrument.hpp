@@ -4,7 +4,7 @@
 
 /// @file cell/Instrument.hpp
 /// @brief Where an instrument cell's controls and states sit in the panel block (cell::Panel), the core's side
-///        (SynthCell) and the cell's (cells/runtime/Instrument.hpp) both go by this.
+///        (SynthCell) and the cell's (src/CELLS/runtime/Instrument.hpp) both go by this.
 
 namespace cell {
 

@@ -1,7 +1,7 @@
 #include "LoopCell.hpp"
 
 #include "CELLS/CellRack.hpp"
-#include "AUDIO/Effects.hpp"
+#include "MIXER/Effects.hpp"
 #include "CORE/Realtime.hpp"
 
 #include <algorithm>

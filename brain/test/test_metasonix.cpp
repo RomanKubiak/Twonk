@@ -1,10 +1,10 @@
-// METASONIX (cells/metasonix). The tubes: their tabulated fast path gives the currents and slopes the
+// METASONIX (src/MIXER/METASONIX). The tubes: their tabulated fast path gives the currents and slopes the
 // templates do. The cell, run through CellHost: each MODEL makes a level near the track's (its makeup),
 // every knob of it moves the sound and none of it leaves it unstable; the model changes without a NaN;
 // the CV jack (a knob's volts, the sidechain) and the TM-1's sidechain carrier work; a NaN in comes
 // back; every preset stays sane. The cost of each model is printed.
 #include "CELLS/CellHost.hpp"
-#include "Tubes.hpp"
+#include "MIXER/METASONIX/Tubes.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -276,7 +276,7 @@ int main()
     CHECK(finite && rms(l, 15 * frames) > 0.01);
 
     // the presets: every value one the cell has, noise through each, finite and under +12 dB
-    std::ifstream in("../cells/metasonix/presets.txt");
+    std::ifstream in("../src/MIXER/METASONIX/presets.txt");
     std::vector<std::pair<std::string, std::map<std::string, float>>> presets;
     for (std::string line; std::getline(in, line);) {
         if (line.empty() || line[0] == '#') continue;

@@ -4,7 +4,7 @@
 #include "CELLS/CellMidi.hpp"
 #include "CELLS/CellRack.hpp"
 #include "LOOP/LoopCell.hpp"
-#include "AUDIO/Effects.hpp"
+#include "MIXER/Effects.hpp"
 #include "CORE/Parameters.hpp"
 
 #include <algorithm>

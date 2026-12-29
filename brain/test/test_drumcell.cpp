@@ -1,7 +1,7 @@
 // A drum hit from the core to a drum cell: its fields survive the trip over the MIDI ring
 // (cell/Drum.hpp), a plain MIDI note still plays, and the drum cell runtime strikes each hit on its
-// own frame and lets it go when its gate runs out, across blocks too (cells/runtime/Drum.hpp).
-#include "Drum.hpp"
+// own frame and lets it go when its gate runs out, across blocks too (src/CELLS/runtime/Drum.hpp).
+#include "runtime/Drum.hpp"
 
 #include <cmath>
 #include <cstdio>

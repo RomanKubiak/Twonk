@@ -1,7 +1,7 @@
 // The LEX224: the cell against Cineol-X's engines run alone (the same to the bit, every program), its faders
 // and their texts, programs changed with and without spillover, SPACE, and the rest after the sound.
 #define main lex224Main
-#include "../cells/lex224/main.cpp"
+#include "MIXER/LEX224/main.cpp"
 #undef main
 
 #include <chrono>
@@ -180,7 +180,7 @@ int main()
     }
     // every fader changes what is heard in some program; every one of them is on a page (pages.lua)
     {
-        std::ifstream f("../cells/lex224/pages.lua");
+        std::ifstream f("../src/MIXER/LEX224/pages.lua");
         const std::string pages((std::istreambuf_iterator<char>(f)), {});
         for (const Fader& x : faders)
             if (pages.find("\"" + std::string(x.id) + "\"") == std::string::npos) std::printf("  %s is on no page\n", x.id), ++failures;

@@ -1,7 +1,7 @@
 // The 2K2M compressor on the bench: the circuit as the netlist has it, and with the changes the
 // bench argues for, measured side by side - gain, the static curve, attack and release, thump,
 // harmonics, and how far the control voltage overshoots.
-#include "Tube2k2m.hpp"
+#include "MIXER/TUBE2K2M/Tube2k2m.hpp"
 
 #include <algorithm>
 #include <chrono>

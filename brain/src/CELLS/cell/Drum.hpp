@@ -7,7 +7,7 @@
 #include <cstdint>
 
 /// @file cell/Drum.hpp
-/// @brief A drum hit, from the core to a drum cell (cells/runtime/Drum.hpp), over the MIDI ring.
+/// @brief A drum hit, from the core to a drum cell (src/CELLS/runtime/Drum.hpp), over the MIDI ring.
 ///
 /// A step of a DRUMSYNTH track plays more than a note: a level, a pitch, offsets of the cutoff, the
 /// resonance and the decays, and how long the sustain holds. Each of those goes as a control change

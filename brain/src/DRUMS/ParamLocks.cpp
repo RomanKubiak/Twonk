@@ -1,6 +1,6 @@
 #include "ParamLocks.hpp"
 
-#include "../cells/machina/Models.hpp"
+#include "MACHINA/Models.hpp"
 #include "CELLS/CellRack.hpp"
 #include "DrumSynth.hpp"
 #include "AUDIO/Engine.hpp"

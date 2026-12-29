@@ -37,10 +37,10 @@ without, their figures stayed the same within 0.15 dB.
 
 ## Our own models against it
 
-    g++ -O2 -std=c++20 -I../../cells/machina render.cpp -o ~/.cache/twonk-mdref/render
+    g++ -O2 -std=c++20 -I../../src/DRUMS/MACHINA render.cpp -o ~/.cache/twonk-mdref/render
     ~/.cache/twonk-mdref/render ours < jobs; python3 compare.py ref ours <name>...
 
-**TRX BD** (`cells/machina/TrxBass.hpp`, 2026-12-28): each knob alone 0.02 to 0.12 dB in the bands (0.6 with NOIS at 127);
+**TRX BD** (`src/DRUMS/MACHINA/TrxBass.hpp`, 2026-12-28): each knob alone 0.02 to 0.12 dB in the bands (0.6 with NOIS at 127);
 36 random settings of all eight knobs (no number was fitted to them, but they showed which stage to look at) 0.38 dB on
 average, where a second hit of the real one is 0.16 dB
 from its first because the noise differs. How it is made:

@@ -1,7 +1,7 @@
 // The Wasp: its filter against the manual's data (12 dB an octave LO and HI, 6 dB BAND, Q from
 // flat to the verge of oscillation, the overload limiter, the inverters' uneven clipping), and the
 // voice (footage, osc 2's PITCH, GLIDE, the REPEATs, the control envelope's DELAY, power).
-#include "ACID/Wasp.hpp"
+#include "ACID/WASP/Wasp.hpp"
 
 #include <chrono>
 #include <cmath>

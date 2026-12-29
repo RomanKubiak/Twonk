@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Rack99.hpp"
-#include "NOTES/Seq1601.hpp"
+#include "NOTES/SEQ1601/Seq1601.hpp"
 #include "UI/View.hpp"
 
 class CellRack;
@@ -13,7 +13,7 @@ class Parameters;
 /// @brief The 99€ page: a modular rack - modules side by side, patched with cables that carry audio, CV, gates,
 ///        triggers and clock.
 ///
-/// The rack is one cell (cells/modular), so a cable is heard sample by sample, whichever modules it joins; the whole
+/// The rack is one cell (src/99E/MODULAR), so a cable is heard sample by sample, whichever modules it joins; the whole
 /// page is its panel. It is switched on and off here: off, the project has none, and everything it was set to is let
 /// go (App::followRack). See Rack99.hpp for what it exchanges with the rest.
 class Rack99View : public View {

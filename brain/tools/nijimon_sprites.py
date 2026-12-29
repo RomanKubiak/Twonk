@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The BELL panel's pictures: Nijimon Bell's own SVGs (cells/nijimonbell/upstream/assets: the car, the
-city, the unicorn; see its README for where they come from) as 8-bit sprites -> src/DRUMS/NijimonSprites.inc.
+"""The BELL panel's pictures: Nijimon Bell's own SVGs (src/DRUMS/NIJIMONBELL/upstream/assets: the car, the
+city, the unicorn; see its README for where they come from) as 8-bit sprites -> src/DRUMS/NIJIMONBELL/NijimonSprites.inc.
 
 Each SVG is drawn by rsvg-convert at a small size (the sprite's pixels are the panel's "8-bit" blocks),
 its see-through pixels dropped, its colours cut to a palette of at most 16, and each row written as runs
@@ -53,7 +53,7 @@ def sprite(name, svg, width):
 
 
 with open(here + "/src/NijimonSprites.inc", "w") as f:
-    f.write("// Made by tools/nijimon_sprites.py from cells/nijimonbell/upstream/assets/*.svg (Nijimon Bell, MIT;\n"
+    f.write("// Made by tools/nijimon_sprites.py from src/DRUMS/NIJIMONBELL/upstream/assets/*.svg (Nijimon Bell, MIT;\n"
             "// the pictures' own sources are in its README); do not edit. Runs: y, x, length, colour.\n")
     for name, svg, width in sprites:
         w, h, colours, runs = sprite(name, svg, width)

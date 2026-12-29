@@ -1,7 +1,7 @@
 #include "App.hpp"
 
 #include "DRUMS/DrumMachines.hpp"
-#include "AUDIO/Effects.hpp"
+#include "MIXER/Effects.hpp"
 #include "InUse.hpp"
 #include "ParamPath.hpp"
 #include "99E/Rack99.hpp"

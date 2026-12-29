@@ -19,7 +19,7 @@
 #include <thread>
 #include <vector>
 #define main modularMain
-#include "../cells/modular/main.cpp"
+#include "99E/MODULAR/main.cpp"
 #undef main
 
 #include "CELLS/CellHost.hpp"
@@ -226,7 +226,7 @@ double mean(const Line& l) { return std::accumulate(l.begin(), l.end(), 0.0) / s
 
 void sameList()
 {
-    std::ifstream f("../cells/modular/panel.lua");
+    std::ifstream f("../src/99E/MODULAR/panel.lua");
     std::stringstream all;
     all << f.rdbuf();
     const std::string s = all.str();
@@ -708,7 +708,7 @@ struct Patch {
 std::vector<Patch> patches()
 {
     std::vector<Patch> all;
-    std::ifstream f("../cells/modular/patches.lua");
+    std::ifstream f("../src/99E/MODULAR/patches.lua");
     std::string line;
     while (std::getline(f, line)) {
         const auto quoted = [&](std::size_t& at) {
@@ -1832,7 +1832,7 @@ void ownFile()
     std::puts("a file of one's own:");
     char dir[] = "/tmp/twonk-test-faust-XXXXXX";
     CHECK(mkdtemp(dir) != nullptr);
-    setenv("TWONK_FAUST", dir, 1), setenv("TWONK_FAUST_KIT", std::filesystem::absolute("../cells/modular/faust").c_str(), 1);
+    setenv("TWONK_FAUST", dir, 1), setenv("TWONK_FAUST_KIT", std::filesystem::absolute("../src/99E/MODULAR/faust").c_str(), 1);
     const std::string file = std::string(dir) + "/vca.dsp";
     {
         Rig r({"io1", "va1", "va2"});
@@ -1994,7 +1994,7 @@ void folders()
     CHECK(mkdtemp(dir) != nullptr);
     const std::string root = dir, mine = root + "/99E", built = root + "/built";
     fs::create_directories(mine);
-    fs::copy("../cells/modular/examples", mine + "-examples", fs::copy_options::recursive);
+    fs::copy("../src/99E/MODULAR/examples", mine + "-examples", fs::copy_options::recursive);
     setenv("TWONK_MODULES", mine.c_str(), 1), setenv("TWONK_MODULES_BUILT", built.c_str(), 1);
     const auto until = [](Rig& r, const std::string& id, const std::function<bool(const std::string&)>& done) {
         const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(60);

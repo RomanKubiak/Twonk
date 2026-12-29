@@ -13,7 +13,7 @@
 ///
 /// It goes over the MIDI ring, so that it keeps its place among the notes: three events whose status bytes
 /// are none of MIDI's (below 0x80), the value and the length in the later two's frame fields. The runtime
-/// (cells/runtime/Cell.cpp) takes them out before the cell sees its messages, and cuts the block where a
+/// (src/CELLS/runtime/Cell.cpp) takes them out before the cell sees its messages, and cuts the block where a
 /// value changes: every cell that takes notes can be locked, and none has to know.
 
 namespace cell {

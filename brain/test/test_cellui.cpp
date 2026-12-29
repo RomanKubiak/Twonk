@@ -1,15 +1,15 @@
 // CellUi: a cell's panel sections read back from its program, the panel the core makes from
 // the parameters' widget types, and the Lua's hooks and drawing.
 #include "CELLS/CellUi.hpp"
-#include "Cell.hpp"
-#include "../cells/quadraverb/Describe.hpp"
-#include "../cells/jd990/Describe.hpp"
-#include "../cells/korgm1/Describe.hpp"
-#include "../cells/virusc/Describe.hpp"
-#include "../cells/pro600/Describe.hpp"
-#include "../cells/dexed/Describe.hpp"
-#include "../cells/modular/Describe.hpp"
-#include "../cells/valve/Describe.hpp"
+#include "runtime/Cell.hpp"
+#include "MIXER/QUADRAVERB/Describe.hpp"
+#include "POLY/JD990/Describe.hpp"
+#include "POLY/KORGM1/Describe.hpp"
+#include "POLY/VIRUSC/Describe.hpp"
+#include "POLY/PRO600/Describe.hpp"
+#include "POLY/DEXED/Describe.hpp"
+#include "99E/MODULAR/Describe.hpp"
+#include "POLY/VALVE/Describe.hpp"
 #include "json.hpp"
 
 #include <algorithm>
@@ -1113,7 +1113,7 @@ int main(int, char** argv)
         CHECK(mkdtemp(made) != nullptr);
         const std::string root = made;
         fs::create_directories(root + "/99E"), fs::create_directories(root + "/built");
-        fs::copy("../cells/modular/examples", root + "/99E-examples", fs::copy_options::recursive);
+        fs::copy("../src/99E/MODULAR/examples", root + "/99E-examples", fs::copy_options::recursive);
         setenv("TWONK_MODULES", (root + "/99E").c_str(), 1), setenv("TWONK_MODULES_BUILT", (root + "/built").c_str(), 1);
         const auto put = [&](const std::string& file, const std::string& text) { fs::create_directories(fs::path(root + "/" + file).parent_path()), std::ofstream(root + "/" + file) << text; };
         const auto knob = [](const std::string& id, const std::string& rest = "kind = \"k\", unit = \"\", min = 0, max = 16, init = 5, step = 1, log = false, menu = {}") { return "{ id = \"" + id + "\", " + rest + " },"; };

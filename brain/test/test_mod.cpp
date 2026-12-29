@@ -1,6 +1,6 @@
 // The core's LFOs and envelopes: synced times land on the beat, stages last what they say and
 // travel the way their curves say, and a route moves an effect's value.
-#include "AUDIO/Effects.hpp"
+#include "MIXER/Effects.hpp"
 #include "MOD/ModEngine.hpp"
 
 #include <cmath>

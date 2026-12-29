@@ -1,7 +1,7 @@
 // MACHINA as a cell: its sixteen tracks, their drums, effects, pan and outputs, and rest. How the drums sound is
 // test_machina's and tools/mdref's.
 #define main machinaMain
-#include "../cells/machina/main.cpp"
+#include "DRUMS/MACHINA/main.cpp"
 #undef main
 #include "BoardRig.hpp"
 

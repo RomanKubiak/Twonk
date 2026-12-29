@@ -2,8 +2,8 @@
 // core (an insert slot never does: without a cell its signal passes), the compressor's sidechain
 // key, and the plate (the REVERB cell's tank) ringing and dying away rather than running off.
 
-#include "AUDIO/Effects.hpp"
-#include "Plate.hpp"
+#include "MIXER/Effects.hpp"
+#include "MIXER/PLATE/Plate.hpp"
 
 #include <cmath>
 #include <cstdio>

@@ -1,11 +1,11 @@
 // The NOTES page's sequencers played from a keyboard (KeyTrigger.hpp): when a key starts one, what
 // it has missed, how it stops, transposes and is let go of; and each written by the recorder
 // (SeqRecord.hpp).
-#include "NOTES/DarkTime.hpp"
-#include "NOTES/HivePlayer.hpp"
+#include "NOTES/DARKTIME/DarkTime.hpp"
+#include "NOTES/HIVE/HivePlayer.hpp"
 #include "NOTES/KeyTrigger.hpp"
 #include "CORE/Parameters.hpp"
-#include "NOTES/Schaltwerk.hpp"
+#include "NOTES/SCHALTWERK/Schaltwerk.hpp"
 #include "NOTES/SeqRecord.hpp"
 
 #include <algorithm>

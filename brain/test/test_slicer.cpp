@@ -1,5 +1,5 @@
 // The LOOP page's SLICER: the kit's edits (chops, cuts, joins, locks, files) and the real cell
-// (cells/slicer) playing it through the core's stand-in - the right frames of the right slice, a
+// (src/LOOP/SLICER) playing it through the core's stand-in - the right frames of the right slice, a
 // slice's own settings, one-shot and released keys, a new sample swapped in while it runs.
 #include "LOOP/Slicer.hpp"
 

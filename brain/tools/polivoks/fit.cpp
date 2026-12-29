@@ -1,4 +1,4 @@
-// fit: the FILTER cell's POLIVOKS (cells/filter/Polivoks.hpp) against ngspice runs of the Polivoks
+// fit: the FILTER cell's POLIVOKS (src/MIXER/FILTER/Polivoks.hpp) against ngspice runs of the Polivoks
 // filter's circuit (core.cir). For each case it writes a deck, runs ngspice in batch, reads its LP and
 // BP back at 96 kHz (the rate the cell runs the model at) and runs the model on the same input:
 //
@@ -8,7 +8,7 @@
 //
 // `fit` alone prints the comparison at the model's figures; `fit --sweep` tries the input pair's
 // span (Circuit::linear) over a range and prints the error of each. Needs ngspice; run from here:
-//   g++ -O2 -std=c++20 -I../../cells/filter -o /tmp/pvfit fit.cpp && /tmp/pvfit
+//   g++ -O2 -std=c++20 -I../../src/MIXER/FILTER -o /tmp/pvfit fit.cpp && /tmp/pvfit
 #include "Polivoks.hpp"
 
 #include <chrono>

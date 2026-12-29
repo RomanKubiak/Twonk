@@ -1,9 +1,9 @@
 // The QuadraVerb Plus insert, with the firmware in it (built only when the ROM is there:
-// cells/quadraverb/rom/README.md). The cell's class is driven directly: every control in every
+// src/MIXER/QUADRAVERB/rom/README.md). The cell's class is driven directly: every control in every
 // configuration and type, set and read back from the firmware's own memory and off its display; programs
 // and what follows them; then the sound - MIX, DRY, POWER, resting, the sampler, a NaN.
 #define main quadraverbMain
-#include "../cells/quadraverb/main.cpp"
+#include "MIXER/QUADRAVERB/main.cpp"
 #undef main
 
 #include "CELLS/CellHost.hpp"
@@ -401,7 +401,7 @@ void sound()
 void presetFile()
 {
     Rig rig;
-    std::ifstream in("../cells/quadraverb/presets.txt");
+    std::ifstream in("../src/MIXER/QUADRAVERB/presets.txt");
     int count = 0;
     std::string name;
     for (std::string l; std::getline(in, l);) {

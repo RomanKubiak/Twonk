@@ -1,8 +1,8 @@
-// The RY30's tone generator as a cell (built only when its ROMs are there: cells/ry30/rom/README.md): every preset
+// The RY30's tone generator as a cell (built only when its ROMs are there: src/DRUMS/RY30/rom/README.md): every preset
 // voice against the unit itself, its own firmware running on lemus's board; what cuts what; every pad through the
 // cell; its values; then the built cell through the host.
 #define main ry30Main
-#include "../cells/ry30/main.cpp"
+#include "DRUMS/RY30/main.cpp"
 #undef main
 
 #include "ry30/core/machine.h"
@@ -16,7 +16,7 @@ namespace {
 
 std::vector<std::uint8_t> load(const std::string& name)
 {
-    std::ifstream f("../cells/ry30/rom/ry30_" + name + ".bin", std::ios::binary);
+    std::ifstream f("../src/DRUMS/RY30/rom/ry30_" + name + ".bin", std::ios::binary);
     return {std::istreambuf_iterator<char>(f), {}};
 }
 

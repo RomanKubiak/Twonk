@@ -139,7 +139,7 @@ DrumPreset acousticDrum(const char* name, const char* shortName, std::uint32_t c
     return preset;
 }
 
-/// @brief GEONKICK control @p c (cells/geonkick's number) as a row.
+/// @brief GEONKICK control @p c (src/DRUMS/GEONKICK's number) as a row.
 constexpr int gk(int c) { return S::gkFirst + c; }
 
 // BLAST: one instrument of the OPL3 rhythm section each
@@ -154,7 +154,7 @@ constexpr std::uint32_t colorKick = 0xD9381Eu, colorSnare = 0x2563C9u, colorClap
 const std::vector<DrumPreset>& table()
 {
     static const std::vector<DrumPreset> presets{
-#include "RackBasic.inc"  // the first presets: RackAttack sounds where the old ATTACK presets were
+#include "RACKATTACK/RackBasic.inc"  // the first presets: RackAttack sounds where the old ATTACK presets were
         make("BLAST KICK", "BK", colorKick, {
             {S::model, blast}, {S::bbInstrument, bd}, {S::bbTune, 150.0f}, {S::bbFall, 0.71f}, {S::bbDecay, 8.0f},
             {S::bbModLevel, 34.0f}, {S::bbModDecay, 6.0f}, {S::bbModFall, 0.55f}, {S::bbFeedback, 3.0f}}),
@@ -185,9 +185,9 @@ const std::vector<DrumPreset>& table()
         make("BLAST FROZEN CYMBAL", "BF", colorBell, {
             {S::model, blast}, {S::bbInstrument, cym}, {S::bbWave, oplSine}, {S::bbTune, 900.0f}, {S::bbMult, 3.0f},
             {S::bbDecay, 12.0f}, {S::bbModTune, 333.0f}, {S::bbModFall, 0.63f}, {S::bbFreeze, 0.06f}}),
-#include "BlastKits.inc"  // the Blast Beats factory kits, one preset per voice
-#include "RackKits.inc"   // the RackAttack factory programs, one preset per sound
-#include "GeonkickKits.inc"   // geonkick's factory preset packs, one preset per instrument
+#include "BLAST/BlastKits.inc"  // the Blast Beats factory kits, one preset per voice
+#include "RACKATTACK/RackKits.inc"   // the RackAttack factory programs, one preset per sound
+#include "GEONKICK/GeonkickKits.inc"   // geonkick's factory preset packs, one preset per instrument
         // BELL: Nijimon Bell's own five (its State.h), and a few tunings of them
         bell("MIDNIGHT FART", "MF", 0.32f, 0.24f, 0.34f, 0.38f, 0.76f),
         bell("CARPET SALE", "CS", 0.42f, 0.42f, 0.69f, 0.42f, 0.69f),

@@ -18,10 +18,10 @@
 #include "CellHost.hpp"
 
 namespace fx { struct Timing; }
-#include "../cells/runtime/Hit.hpp"
+#include "runtime/Hit.hpp"
 #include "DRUMS/ParamLock.hpp"
 #include "CellUi.hpp"
-#include "MIX/ChannelMixer.hpp"
+#include "MIXER/ChannelMixer.hpp"
 
 class InstrumentCell;
 class Parameter;

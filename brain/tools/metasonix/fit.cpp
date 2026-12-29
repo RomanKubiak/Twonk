@@ -1,7 +1,7 @@
-// fit.cpp: fits the Metasonix cell's tube models (cells/metasonix/Tubes.hpp) to their data sheets'
+// fit.cpp: fits the Metasonix cell's tube models (src/MIXER/METASONIX/Tubes.hpp) to their data sheets'
 // points, and prints them as the header's constants, with how far each point lands.
 //
-//   g++ -O2 -std=c++20 -I../../cells/metasonix -o /tmp/msfit fit.cpp && /tmp/msfit
+//   g++ -O2 -std=c++20 -I../../src/MIXER/METASONIX -o /tmp/msfit fit.cpp && /tmp/msfit
 //
 // The points (scripture/brain/cells/metasonix.md has their sources): typical operating conditions,
 // cut-off points, transconductances, and points read off the transfer curves (about 10 %).

@@ -4,7 +4,7 @@
 #include "UI/Widgets/Keyboard.hpp"
 #include "NOTES/KeyArp.hpp"
 
-#include "NOTES/Seq1601.hpp"
+#include "NOTES/SEQ1601/Seq1601.hpp"
 
 #include "AUDIO/Engine.hpp"
 #include "CORE/Parameters.hpp"

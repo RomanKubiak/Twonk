@@ -1,5 +1,5 @@
 // Every 480th sample (from 479) of openrig-fx v0.4.0's reference renders, plugins/*/tests/golden/*.wav
-// (GPL-3.0-or-later, see cells/openrig/README.md): 48 kHz, two seconds, a preset each.
+// (GPL-3.0-or-later, see src/MIXER/OPENRIG/README.md): 48 kHz, two seconds, a preset each.
 {"greendrive/clean-push", {{
     -1.23756956e-02f, -6.29218817e-02f, -9.16806087e-02f, -1.27483696e-01f, 2.21937429e-02f, -2.24781204e-02f, -8.26556906e-02f, 2.30129566e-02f,
     -5.93959391e-02f, 1.33201346e-01f, -5.47485799e-02f, 1.82950459e-02f, 1.81578863e-02f, -5.06818108e-02f, -8.28807056e-03f, -5.28579503e-02f,

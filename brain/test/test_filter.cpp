@@ -1,11 +1,11 @@
-// The FILTER cell (cells/filter): its POLIVOKS against what ngspice made of the circuit (the figures
+// The FILTER cell (src/MIXER/FILTER): its POLIVOKS against what ngspice made of the circuit (the figures
 // below come from brain/tools/polivoks/fit.cpp's runs of core.cir), then the real cell through
 // CellHost: every model passes low tones and stops high ones (the SVF's HP the other way), the
 // POLIVOKS screams with its pot at the foot, the TB-303 is the 303s' own filter, nothing blows up driven hard with the loop fed back,
 // and a mono block gives two equal channels.
-#include "Acid.hpp"
+#include "MIXER/FILTER/Acid.hpp"
 #include "CELLS/CellHost.hpp"
-#include "Polivoks.hpp"
+#include "MIXER/FILTER/Polivoks.hpp"
 
 #include <algorithm>
 #include <chrono>

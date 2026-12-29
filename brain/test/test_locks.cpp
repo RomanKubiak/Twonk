@@ -1,7 +1,7 @@
 // Parameter locks from the core to a cell and back out: a value holds from its sample to its last, whatever the
 // blocks are, over the one that is set, and is back by itself; notes keep their frames. The cell is this program
 // again: its output is its values.
-#include "Cell.hpp"
+#include "runtime/Cell.hpp"
 #include "SAMPLER/CcLocks.hpp"
 #include "CELLS/CellHost.hpp"
 #include "DRUMS/ParamLock.hpp"

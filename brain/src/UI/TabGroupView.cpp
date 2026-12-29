@@ -1,6 +1,6 @@
 #include "TabGroupView.hpp"
 
-#include "MIX/MixerView.hpp"
+#include "MIXER/MixerView.hpp"
 #include "Theme.hpp"
 #include "Widgets.hpp"
 

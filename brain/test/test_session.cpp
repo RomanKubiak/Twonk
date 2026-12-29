@@ -1,6 +1,6 @@
 // The synth records in a session file: a roll and its patches must come back
 // exactly as they went in, and an old file without them must still load.
-#include "MIX/ChannelMixer.hpp"
+#include "MIXER/ChannelMixer.hpp"
 #include "DRUMS/DrumTabs.hpp"
 #include "NOTES/KeyArp.hpp"
 #include "MOD/ModMatrix.hpp"
@@ -12,10 +12,10 @@
 #include "DRUMS/Sequencer.hpp"
 #include "POLY/PolySeq.hpp"
 #include "SESSION/Session.hpp"
-#include "NOTES/Seq1601.hpp"
+#include "NOTES/SEQ1601/Seq1601.hpp"
 #include "CTRLR/SynthPatches.hpp"
 #include "ROLL/SynthPlayer.hpp"
-#include "ACID/Tb303Bank.hpp"
+#include "ACID/TB303/Tb303Bank.hpp"
 #include "VJ/VideoControl.hpp"
 #include "MOD/XyPad.hpp"
 

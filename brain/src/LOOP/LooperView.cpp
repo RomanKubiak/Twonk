@@ -1,10 +1,10 @@
 #include "LooperView.hpp"
 
-#include "NOTES/Seq1601.hpp"
+#include "NOTES/SEQ1601/Seq1601.hpp"
 
-#include "MIX/ChannelMixer.hpp"
+#include "MIXER/ChannelMixer.hpp"
 #include "CHIP/Chip.hpp"
-#include "AUDIO/Effects.hpp"
+#include "MIXER/Effects.hpp"
 #include "DRONE/Drone.hpp"
 #include "AUDIO/Engine.hpp"
 #include "LoopCell.hpp"

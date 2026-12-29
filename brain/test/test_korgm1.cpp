@@ -1,9 +1,9 @@
-// The Korg M1, with its OS and waves in it (built only when the ROMs are there: cells/korgm1/rom/README.md). The
+// The Korg M1, with its OS and waves in it (built only when the ROMs are there: src/POLY/KORGM1/rom/README.md). The
 // cell's class is driven directly: every value of the program set, to its ends and to random ones, and read back from
 // the OS's own memory; programs and what follows them; then the sound - every program, in tune, by channel, edited
 // under a held note, resting, another rate, a NaN.
 #define main korgm1Main
-#include "../cells/korgm1/main.cpp"
+#include "POLY/KORGM1/main.cpp"
 #undef main
 
 #include "CELLS/CellHost.hpp"

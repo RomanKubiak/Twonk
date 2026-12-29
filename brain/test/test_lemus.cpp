@@ -1,4 +1,4 @@
-// The 3630 and BBE 362 inserts: lemus's circuits (cells/comp3630/upstream, cells/bbe362/upstream) run
+// The 3630 and BBE 362 inserts: lemus's circuits (src/MIXER/COMP3630/upstream, src/MIXER/BBE362/upstream) run
 // alone against their cells, the same to the bit; then what the cells add - the sidechain, STEREO LINK,
 // MIX, POWER passing the dry sound, resting on silence - the texts, the presets, a NaN.
 #include "CELLS/CellHost.hpp"
@@ -247,7 +247,7 @@ void comp3630()
         for (const auto& [id, v] : std::vector<std::pair<const char*, float>>{{"thresh", 0.6f}, {"ratio", 0.5f}, {"attack", 0.4f}, {"release", 0.4f}, {"output", 0.5f}, {"gate", 0}, {"rate", 0.5f}, {"detector", 0}, {"knee", 0}, {"meter", 0}, {"bypass", 0}})
             fresh.emplace_back(std::string(side) + id, v);
     for (const auto& [id, v] : std::vector<std::pair<const char*, float>>{{"link", 1}, {"sidechain", 0}, {"level", 0}, {"power", 1}, {"input", 0}, {"mix", 1}}) fresh.emplace_back(id, v);
-    presets(rig, "../cells/comp3630/presets.txt", 12, fresh);
+    presets(rig, "../src/MIXER/COMP3630/presets.txt", 12, fresh);
     CHECK(rig.host.lateBlocks() == 0);
 }
 
@@ -321,7 +321,7 @@ void bbe()
         CHECK(finite(l) && finite(r) && level(l) > -30.0);
     }
     CHECK(rig.text("lo") == "5.0" && rig.text("input") == "+0.0 dB" && rig.text("function") == "IN");
-    presets(rig, "../cells/bbe362/presets.txt", 9, {{"lo", 0.5f}, {"process", 0.5f}, {"function", 1}, {"power", 1}, {"input", 0}, {"output", 0}});
+    presets(rig, "../src/MIXER/BBE362/presets.txt", 9, {{"lo", 0.5f}, {"process", 0.5f}, {"function", 1}, {"power", 1}, {"input", 0}, {"output", 0}});
     CHECK(rig.host.lateBlocks() == 0);
 }
 

@@ -1,13 +1,13 @@
 #pragma once
 
-#include "LamaPanel.hpp"
-#include "Mc202Panel.hpp"
-#include "PifPanel.hpp"
-#include "ProOnePanel.hpp"
+#include "LAMA/LamaPanel.hpp"
+#include "MC202/Mc202Panel.hpp"
+#include "PIF/PifPanel.hpp"
+#include "PROONE/ProOnePanel.hpp"
 #include "CELLS/Synths.hpp"
-#include "Tb303View.hpp"
+#include "TB303/Tb303View.hpp"
 #include "UI/View.hpp"
-#include "WaspPanel.hpp"
+#include "WASP/WaspPanel.hpp"
 #include "UI/Widgets/DeviceTabs.hpp"
 
 #include <array>

@@ -1,7 +1,7 @@
-// The R-100's sound board as a cell (built only when its ROM is there: cells/r100/rom/README.md): its voices
+// The R-100's sound board as a cell (built only when its ROM is there: src/DRUMS/R100/rom/README.md): its voices
 // against lemus's chip, to the bit; every sound through the cell; its values; then the built cell through the host.
 #define main r100Main
-#include "../cells/r100/main.cpp"
+#include "DRUMS/R100/main.cpp"
 #undef main
 
 #include "BoardRig.hpp"

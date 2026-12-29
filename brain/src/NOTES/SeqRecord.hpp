@@ -1,9 +1,9 @@
 #pragma once
 
-#include "DarkTime.hpp"
+#include "DARKTIME/DarkTime.hpp"
 #include "NoteRecorder.hpp"
-#include "Schaltwerk.hpp"
-#include "Seq1601.hpp"
+#include "SCHALTWERK/Schaltwerk.hpp"
+#include "SEQ1601/Seq1601.hpp"
 
 /// @file SeqRecord.hpp
 /// @brief The note sequencers as the recorder writes them (NoteRecorder.hpp).

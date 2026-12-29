@@ -1,14 +1,14 @@
-// The DRUMSYNTH models as cells (cells/rackattack, blast, geonkick, weirddrums) through the core's
+// The DRUMSYNTH models as cells (src/DRUMS/RACKATTACK, blast, geonkick, weirddrums) through the core's
 // DrumSynth: ATTACK and BLAST sample for sample what the core made of them when it played them
 // itself, every model silent before its hit's frame and sounding from it, a model's cell only up
 // while its voice is in use, and a model switched away from ringing out in its cell.
-#include "AcousticDrum.hpp"
-#include "DRUMS/BlastDrum.hpp"
+#include "DRUMS/ACOUSTICDRUM/AcousticDrum.hpp"
+#include "DRUMS/BLAST/BlastDrum.hpp"
 #include "DRUMS/DrumModels.hpp"
 #include "DRUMS/DrumPresets.hpp"
 #include "DRUMS/DrumSynth.hpp"
 #include "dsp/CowbellEngine.h"
-#include "DRUMS/RackDrum.hpp"
+#include "DRUMS/RACKATTACK/RackDrum.hpp"
 #include "CELLS/SynthCell.hpp"
 
 #include <algorithm>

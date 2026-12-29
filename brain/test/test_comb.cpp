@@ -1,4 +1,4 @@
-// The COMB insert: NULL JSFX's engine (cells/comb/upstream) run alone against its cell, for each of
+// The COMB insert: NULL JSFX's engine (src/MIXER/COMB/upstream) run alone against its cell, for each of
 // the eleven factory presets (presets.txt) - the same to the bit - then MIX, NOTE, the texts, and a NaN.
 #include "CELLS/CellHost.hpp"
 #include "CombFilterDSP.hpp"
@@ -105,7 +105,7 @@ int main()
     };
 
     // each preset as the plugin plays it: the engine alone, then the cell, fresh each time
-    const std::vector<Preset> presets = readPresets("../cells/comb/presets.txt");
+    const std::vector<Preset> presets = readPresets("../src/MIXER/COMB/presets.txt");
     CHECK(presets.size() == 11 && presets[5].name == "Karplus Pluck A2");
     for (const Preset& preset : presets) {
         const float f = preset.values.at("freq"), fb = preset.values.at("feedback"), g = preset.values.at("gain");

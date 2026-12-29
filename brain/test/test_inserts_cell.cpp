@@ -2,12 +2,12 @@
 // (--describe), the cell sample for sample the unit it wraps run here at its defaults, the
 // compressor ducked by its sidechain (EXTERNAL), and every drive model bounded and not a bypass.
 #include "CELLS/CellHost.hpp"
-#include "AUDIO/Compressor.hpp"
+#include "MIXER/COMP/Compressor.hpp"
 #include "Drive.hpp"
-#include "AUDIO/Equalizer.hpp"
-#include "LadderFilter.hpp"
-#include "Plate.hpp"
-#include "AUDIO/ToneBender.hpp"
+#include "MIXER/EQ/Equalizer.hpp"
+#include "MIXER/FILTER/LadderFilter.hpp"
+#include "MIXER/PLATE/Plate.hpp"
+#include "MIXER/DRIVE/ToneBender.hpp"
 
 #include <algorithm>
 #include <chrono>

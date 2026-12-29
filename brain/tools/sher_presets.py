@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The SHER cell's presets: cells/sher/upstream/sher_presets.h (with sher_keys.h) -> cells/sher/presets.lua.
+"""The SHER cell's presets: src/MIXER/SHER/upstream/sher_presets.h (with sher_keys.h) -> src/MIXER/SHER/presets.lua.
 
 Upstream keeps 84 values a preset, its switches numbered from the top of the drawn switch. The cell has
 its values under the same names, with ON as 1, the two inputs and outputs of a stereo track as one
@@ -8,7 +8,7 @@ choice (source), and without those that do nothing. What a preset leaves at its 
 import os
 import re
 
-here = os.path.dirname(os.path.abspath(__file__)) + "/../cells/sher/"
+here = os.path.dirname(os.path.abspath(__file__)) + "/../src/MIXER/SHER/"
 keys = open(here + "upstream/sher_keys.h").read()
 bank = open(here + "upstream/sher_presets.h").read()
 

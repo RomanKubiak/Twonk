@@ -3,7 +3,7 @@
 // its descriptor, texts and meters; a cell killed, then one frozen, each started again with its
 // values; dry blocks while it is down.
 #include "CELLS/CellHost.hpp"
-#include "StardustCore.h"
+#include "MIXER/STARDUST_LPD/StardustCore.h"
 
 #include <algorithm>
 #include <chrono>

@@ -1,8 +1,8 @@
-// The TR-707's sound board as a cell (built only when its ROMs are there: cells/tr707/rom/README.md): every
+// The TR-707's sound board as a cell (built only when its ROMs are there: src/DRUMS/TR707/rom/README.md): every
 // sound on its own output and nowhere else, on its frame; the velocities; notes on one instant; then the
 // built cell through the host, whose ten outputs come out whole.
 #define main tr707Main
-#include "../cells/tr707/main.cpp"
+#include "DRUMS/TR707/main.cpp"
 #undef main
 
 #include "CELLS/CellHost.hpp"

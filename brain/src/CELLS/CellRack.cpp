@@ -1,6 +1,6 @@
 #include "CellRack.hpp"
 
-#include "AUDIO/Effects.hpp"
+#include "MIXER/Effects.hpp"
 #include "CORE/Parameters.hpp"
 #include "CORE/Realtime.hpp"
 #include "SynthCell.hpp"

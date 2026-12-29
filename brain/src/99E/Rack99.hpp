@@ -3,7 +3,7 @@
 #include <array>
 
 /// @file Rack99.hpp
-/// @brief The 99€ page's modular rack as the core sees it: one cell (cells/modular) with four stereo outputs that are
+/// @brief The 99€ page's modular rack as the core sees it: one cell (src/99E/MODULAR) with four stereo outputs that are
 ///        mixer strips, four inputs that any strip can be sent to, notes in on four channels and notes out.
 ///
 /// Its modules, knobs and cables are the cell's values ("e99.md.<module>.<value>"), so the session keeps a patch as

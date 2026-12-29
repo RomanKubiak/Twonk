@@ -3,7 +3,7 @@
 // reduction meter: a loud sidechain pulls a quiet track down, the same track with the sidechain
 // silent passes, and the meter says so.
 #include "CELLS/CellHost.hpp"
-#include "Tube2k2m.hpp"
+#include "MIXER/TUBE2K2M/Tube2k2m.hpp"
 
 #include <algorithm>
 #include <chrono>

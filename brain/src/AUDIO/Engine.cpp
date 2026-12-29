@@ -6,13 +6,13 @@
 #include "MasterTap.hpp"
 #include "CORE/Realtime.hpp"
 
-#include "MIX/ChannelMixer.hpp"
-#include "Effects.hpp"
+#include "MIXER/ChannelMixer.hpp"
+#include "MIXER/Effects.hpp"
 #include "MIDI/MidiNames.hpp"
-#include "MIX/MixerLink.hpp"
+#include "MIXER/MixerLink.hpp"
 #include "DRUMS/DrumSynth.hpp"
 #include "DRUMS/Sequencer.hpp"
-#include "ACID/Tb303.hpp"
+#include "ACID/TB303/Tb303.hpp"
 
 static_assert(Engine::tb303Count == ChannelMixer::tb303Tracks, "each 303 has its mixer track");
 #include "SAMPLER/SfzEngine.hpp"

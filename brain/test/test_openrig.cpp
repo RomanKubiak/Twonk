@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /// @file test_openrig.cpp
-/// @brief The OPENRIG's pedals (cells/openrig): against openrig-fx's own reference renders, under
+/// @brief The OPENRIG's pedals (src/MIXER/OPENRIG): against openrig-fx's own reference renders, under
 ///        settings thrown at random, and the cell against the pedals.
 #include <array>
 #include <chrono>
@@ -12,7 +12,7 @@
 #include <vector>
 
 #include "CELLS/CellHost.hpp"
-#include "Pedals.hpp"
+#include "MIXER/OPENRIG/Pedals.hpp"
 
 static int failures = 0;
 #define CHECK(c)                                                          \

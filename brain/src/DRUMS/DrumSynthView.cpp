@@ -1,9 +1,9 @@
 #include "DrumSynthView.hpp"
 
-#include "BlastDrum.hpp"
+#include "BLAST/BlastDrum.hpp"
 #include "DrumPresets.hpp"
 #include "CORE/Parameters.hpp"
-#include "RackDrum.hpp"
+#include "RACKATTACK/RackDrum.hpp"
 #include "UI/Theme.hpp"
 #include "TrackParams.hpp"
 #include "UI/Widgets.hpp"

@@ -1,7 +1,7 @@
 // The Pro-One (keys, gate, oscillators, filter, arpeggiator, sequencer) and the Tone Bender.
-#include "ACID/ProOne.hpp"
-#include "ACID/ProOneSession.hpp"
-#include "AUDIO/ToneBender.hpp"
+#include "ACID/PROONE/ProOne.hpp"
+#include "ACID/PROONE/ProOneSession.hpp"
+#include "MIXER/DRIVE/ToneBender.hpp"
 
 #include <cmath>
 #include <cstdio>

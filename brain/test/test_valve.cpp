@@ -2,7 +2,7 @@
 // while it plays, the notes in tune through every oscillator tube, two notes at once, the sub, the filter's cutoff
 // and song, the ring modulators, what moves what, resting; then the program in a process of its own.
 #define main valveMain
-#include "../cells/valve/main.cpp"
+#include "POLY/VALVE/main.cpp"
 #undef main
 
 #include "CELLS/CellHost.hpp"
@@ -211,7 +211,7 @@ int main()
     });
     // the presets: each value one it has, within its range, none twice; each heard, and none too loud
     {
-        std::ifstream file("../cells/valve/presets.lua");
+        std::ifstream file("../src/POLY/VALVE/presets.lua");
         cell::Descriptor d{};
         describe(d);
         std::vector<std::string> names;
@@ -268,7 +268,7 @@ int main()
         CHECK(parse("kind triode\nmu 10").error == "NO kg1" && parse("kind lamp").error == "KIND?" && parse("").error != "");
         CHECK(parse("kind triode\nmu x\nex 1.4\nkg 1000\nkp 100\nkvb 1").error == "BAD mu" && parse("kind pentode\nmu 1e99").error != "");
         // the Nutube by its data sheet: 32 uA at 2 V and 12 V, 14.5 times
-        std::ifstream f("../cells/valve/tubes/NUTUBE.tube");
+        std::ifstream f("../src/POLY/VALVE/tubes/NUTUBE.tube");
         std::stringstream s;
         s << f.rdbuf();
         const Tube n = parse(s.str());
@@ -641,7 +641,7 @@ int main()
     });
     for (const char* tube : {"6N1P", "ECC82", "NUTUBE"})
         parts.push_back([tube] {
-            std::ifstream f(std::string("../cells/valve/tubes/") + tube + ".tube");
+            std::ifstream f(std::string("../src/POLY/VALVE/tubes/") + tube + ".tube");
             std::stringstream s;
             s << f.rdbuf();
             const Tube t = parse(s.str());

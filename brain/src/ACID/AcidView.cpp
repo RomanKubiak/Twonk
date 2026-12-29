@@ -4,7 +4,7 @@
 #include "NOTES/NoteRecorder.hpp"
 #include "CORE/Parameters.hpp"
 #include "NOTES/RecordStrip.hpp"
-#include "NOTES/Seq1601.hpp"
+#include "NOTES/SEQ1601/Seq1601.hpp"
 #include "UI/Theme.hpp"
 #include "UI/Widgets.hpp"
 

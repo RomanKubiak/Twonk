@@ -1,9 +1,9 @@
-// The Access Virus C, with its firmware in it (built only when the ROM is there: cells/virusc/rom/README.md). The
+// The Access Virus C, with its firmware in it (built only when the ROM is there: src/POLY/VIRUSC/rom/README.md). The
 // cell's class is driven directly: every value of the program set, to its ends and to random ones, and read back from
 // the firmware's own memory; then the sound - every program, in tune, by channel, no more keys than asked for, in time
 // with Twonk, edited under a held note, resting, another rate, a NaN.
 #define main virusMain
-#include "../cells/virusc/main.cpp"
+#include "POLY/VIRUSC/main.cpp"
 #undef main
 
 #include "CELLS/CellHost.hpp"
@@ -222,7 +222,7 @@ void programsOf(int part, int parts)
 /// @brief The lists the panel opens are the cell's.
 void lists()
 {
-    std::ifstream f("../cells/virusc/programs.lua");
+    std::ifstream f("../src/POLY/VIRUSC/programs.lua");
     const std::string lua((std::istreambuf_iterator<char>(f)), {});
     const auto same = [&](const std::string& name, const char* const* names, std::size_t count) {
         std::size_t at = lua.find("\n  " + name + " = {");

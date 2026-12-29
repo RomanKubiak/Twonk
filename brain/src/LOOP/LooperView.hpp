@@ -4,7 +4,7 @@
 
 #include "Looper.hpp"
 #include "CORE/Parameters.hpp"
-#include "AUDIO/Effects.hpp"
+#include "MIXER/Effects.hpp"
 #include "SlicerView.hpp"
 #include "UI/View.hpp"
 

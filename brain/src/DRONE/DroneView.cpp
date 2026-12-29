@@ -1,6 +1,6 @@
 #include "DroneView.hpp"
 
-#include "NOTES/Seq1601.hpp"
+#include "NOTES/SEQ1601/Seq1601.hpp"
 
 #include "Drone.hpp"
 #include "AUDIO/Engine.hpp"

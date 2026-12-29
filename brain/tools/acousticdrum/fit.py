@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fit the ACOUSTIC drum model (cells/acousticdrum) to recordings of a real kit.
+"""Fit the ACOUSTIC drum model (src/DRUMS/ACOUSTICDRUM) to recordings of a real kit.
 
 Reads the Open Source Drum Kit (Real Music Media, public domain; brain/samples/kits/osdk, fetched by
 samples/tools/build_packs.py) and writes src/CELLS/cell/AcousticDrums.inc: for each drum its modes

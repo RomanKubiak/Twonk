@@ -1,6 +1,6 @@
 // The MC-202: its MicroComposer's timing (48 to a quarter, gate times, ties, CYCLE), CH-2's
 // notes out, the session lines, and the synth (pitch, range, sub, filter, accent).
-#include "ACID/Mc202.hpp"
+#include "ACID/MC202/Mc202.hpp"
 
 #include <cmath>
 #include <cstdio>

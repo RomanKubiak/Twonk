@@ -1,8 +1,8 @@
-// The HR-16:B's sound board as a cell (built only when its ROMs are there: cells/hr16b/rom/README.md): what it
+// The HR-16:B's sound board as a cell (built only when its ROMs are there: src/DRUMS/HR16B/rom/README.md): what it
 // tells its voices against what the unit's own firmware sent the chip, and the voices against lemus's chip, to
 // the bit; every pad through the cell; its values; then the built cell through the host.
 #define main hr16bMain
-#include "../cells/hr16b/main.cpp"
+#include "DRUMS/HR16B/main.cpp"
 #undef main
 
 #include "hr16/core/dm3ag.h"

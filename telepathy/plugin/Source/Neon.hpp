@@ -7,7 +7,7 @@
 /// @file Neon.hpp
 /// @brief The GLITCH cell's look, in a plugin: neon on a night sky, everything in square pixels.
 ///
-/// The colours and the five-by-five letters are the ones in `brain/cells/glitch/panel.lua`, so the
+/// The colours and the five-by-five letters are the ones in `brain/src/MIXER/GLITCH/panel.lua`, so the
 /// plugin and the cell are plainly the same instrument. Nothing here uses a system font: text is
 /// drawn as pixels, which is what makes it look the way it does at any size.
 namespace neon {

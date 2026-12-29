@@ -17,7 +17,7 @@
 #include <thread>
 #include <vector>
 #define main dexedMain
-#include "../cells/dexed/main.cpp"
+#include "POLY/DEXED/main.cpp"
 #undef main
 
 #include "CELLS/CellHost.hpp"
@@ -389,7 +389,7 @@ void turned()
 
 void algorithms()   // the panel's table, read back as text, against the engine's flags
 {
-    std::ifstream f("../cells/dexed/algorithms.lua");
+    std::ifstream f("../src/POLY/DEXED/algorithms.lua");
     std::string line;
     int k = 0;
     while (std::getline(f, line)) {

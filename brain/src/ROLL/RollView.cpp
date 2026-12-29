@@ -10,7 +10,7 @@
 #include "NOTES/RecordStrip.hpp"
 #include "RollNotes.hpp"
 #include "SAMPLER/SamplePacks.hpp"
-#include "NOTES/Seq1601.hpp"
+#include "NOTES/SEQ1601/Seq1601.hpp"
 #include "LOOP/Slicer.hpp"
 #include "UI/Theme.hpp"
 #include "UI/Widgets/Touch.hpp"

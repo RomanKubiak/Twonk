@@ -1,15 +1,15 @@
 #include "Session.hpp"
 
-#include "MIX/ChannelMixer.hpp"
+#include "MIXER/ChannelMixer.hpp"
 #include "DRUMS/DrumTabs.hpp"
 #include "NOTES/KeyArp.hpp"
 #include "POLY/PolySeq.hpp"
 
-#include "ACID/Mc202.hpp"
-#include "ACID/ProOneSession.hpp"
-#include "ACID/Tb303Bank.hpp"
+#include "ACID/MC202/Mc202.hpp"
+#include "ACID/PROONE/ProOneSession.hpp"
+#include "ACID/TB303/Tb303Bank.hpp"
 #include "MOD/XyPad.hpp"
-#include "AUDIO/Effects.hpp"
+#include "MIXER/Effects.hpp"
 
 #include "CORE/Parameters.hpp"
 #include "SAMPLER/SamplePacks.hpp"

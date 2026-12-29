@@ -34,11 +34,11 @@ namespace cell { struct Transport; }
 class DrumSynth {
 public:
     static constexpr int voiceCount = 16; ///< One voice per drum synth track.
-    static constexpr int geonkickControls = 172;   ///< GEONKICK's controls (cells/geonkick, Geonkick::controlCount)
-    static constexpr int weirdDrumsControls = 16;  ///< WEIRDDRUMS' (cells/weirddrums, WeirdDrums::controlCount)
-    static constexpr int bellControls = 6;         ///< BELL's (cells/nijimonbell, NijimonBell::controlCount)
-    static constexpr int meshControls = 21;        ///< MESH's (cells/meshdrum, MeshDrum::controlCount)
-    static constexpr int acousticControls = 17;    ///< ACOUSTIC's (cells/acousticdrum, AcousticDrum::controlCount)
+    static constexpr int geonkickControls = 172;   ///< GEONKICK's controls (src/DRUMS/GEONKICK, Geonkick::controlCount)
+    static constexpr int weirdDrumsControls = 16;  ///< WEIRDDRUMS' (src/DRUMS/WEIRDDRUMS, WeirdDrums::controlCount)
+    static constexpr int bellControls = 6;         ///< BELL's (src/DRUMS/NIJIMONBELL, NijimonBell::controlCount)
+    static constexpr int meshControls = 21;        ///< MESH's (src/DRUMS/MESHDRUM, MeshDrum::controlCount)
+    static constexpr int acousticControls = 17;    ///< ACOUSTIC's (src/DRUMS/ACOUSTICDRUM, AcousticDrum::controlCount)
 
     /// @brief The sound parameters of a voice.
     enum Param : int {

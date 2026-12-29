@@ -1,6 +1,6 @@
 // The Schaltwerk: steps in the track's time with its gate, the run modes, patterns changing with
 // the master track, links, songs, the panel's menus and display, the arpeggiator, the memory.
-#include "NOTES/Schaltwerk.hpp"
+#include "NOTES/SCHALTWERK/Schaltwerk.hpp"
 
 #include <cstdio>
 #include <string>
@@ -199,10 +199,15 @@ int main()
         a.pressPattern(9);
         a.pressLink(0);
         Schaltwerk b;
+        const unsigned before = b.revision();
         ck("its memory loads", b.load(a.save()));
+        ck("and is known to be another", b.revision() != before);
         ck("the patterns back", b.stored(9).track[3].note == 77);
         ck("the songs back", b.song(2).steps.size() == 1 && b.song(2).steps[0].repeat == 3);
         ck("the links back", b.linkLit(0));
+        const unsigned loaded = b.revision();
+        b.pressTempo(), b.pressTempo();   // MASTER TEMPO off
+        ck("MASTER TEMPO is a change to save", !b.masterTempo() && b.revision() != loaded);
     }
 
     std::printf(fails ? "\n%d FAILED\n" : "\nall passed\n", fails);

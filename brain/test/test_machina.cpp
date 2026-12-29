@@ -1,7 +1,7 @@
-// The Machinedrum-tuned drum models (cells/machina), without the machine: the figures below were read off its
+// The Machinedrum-tuned drum models (src/DRUMS/MACHINA), without the machine: the figures below were read off its
 // recordings (tools/mdref, where compare.py measures the whole sound against it).
-#include "Machina.hpp"
-#include "TrackEffects.hpp"
+#include "DRUMS/MACHINA/Machina.hpp"
+#include "DRUMS/MACHINA/TrackEffects.hpp"
 
 #include <algorithm>
 #include <cstdio>

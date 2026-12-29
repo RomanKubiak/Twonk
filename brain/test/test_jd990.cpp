@@ -1,9 +1,9 @@
-// The JD-990, with its firmware in it (built only when the ROM is there: cells/jd990/rom/README.md). The
+// The JD-990, with its firmware in it (built only when the ROM is there: src/POLY/JD990/rom/README.md). The
 // cell's class is driven directly: every value of the patch set, to random ones and to its ends, and read
 // back from the firmware's own memory; programs and what follows them; then the sound - in tune, by channel,
 // its effects on what comes in, resting, another rate, a NaN. What needs waves is left out without them.
 #define main jd990Main
-#include "../cells/jd990/main.cpp"
+#include "POLY/JD990/main.cpp"
 #undef main
 
 #include "CELLS/CellHost.hpp"
@@ -425,7 +425,7 @@ void presetFile()
 {
     cell::Descriptor d{};
     describe(d);
-    std::ifstream in("../cells/jd990/presets.txt");
+    std::ifstream in("../src/POLY/JD990/presets.txt");
     int count = 0;
     for (std::string l; std::getline(in, l);) {
         if (l.empty() || l[0] == '#') continue;

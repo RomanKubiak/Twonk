@@ -1,7 +1,7 @@
 #pragma once
 
 /// @file cell/AcousticDrums.hpp
-/// @brief The drums of the ACOUSTIC model (cells/acousticdrum), as measured on a real kit: shared by
+/// @brief The drums of the ACOUSTIC model (src/DRUMS/ACOUSTICDRUM), as measured on a real kit: shared by
 ///        the cell, which plays them, and the core, which names and draws them.
 
 namespace acoustic {

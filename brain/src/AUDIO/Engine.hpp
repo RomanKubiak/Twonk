@@ -1,16 +1,16 @@
 #pragma once
 
 #include "GAME/ArcadeSynth.hpp"
-#include "MIX/ExternalLoop.hpp"
+#include "MIXER/ExternalLoop.hpp"
 #include "LOOP/Looper.hpp"
 #include "DRONE/Drone.hpp"
 #include "DRONE/Additive.hpp"
-#include "ACID/Mc202.hpp"
+#include "ACID/MC202/Mc202.hpp"
 #include "CELLS/SynthCell.hpp"
 #include "LOOP/Slicer.hpp"
 #include "DRONE/Swarmatron.hpp"
 #include "MOD/ModEngine.hpp"
-#include "ACID/Tb303.hpp"
+#include "ACID/TB303/Tb303.hpp"
 #include "CHIP/ChipRack.hpp"
 
 #include "DRUMS/DrumSynth.hpp"

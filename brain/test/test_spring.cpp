@@ -1,6 +1,6 @@
 // The spring tank on the bench: its tail against DECAY, the first return against LENGTH,
 // stability at the extremes, and what it costs at each rate divider.
-#include "Spring.hpp"
+#include "MIXER/SPRING/Spring.hpp"
 
 #include <chrono>
 #include <cmath>

@@ -25,7 +25,7 @@ constexpr int glyphWide = 5, glyphHigh = 5, glyphGap = 1;
 /// @brief The five rows of @p c, each a bitmask of five pixels; nothing for a letter there is none of.
 const std::uint8_t* glyph(juce::juce_wchar c)
 {
-    // the font of brain/cells/glitch/panel.lua, a row to a byte
+    // the font of brain/src/MIXER/GLITCH/panel.lua, a row to a byte
     static const std::array<std::uint8_t, 5> letters[] = {
         {0x0E, 0x11, 0x1F, 0x11, 0x11}, {0x1E, 0x11, 0x1E, 0x11, 0x1E}, {0x0F, 0x10, 0x10, 0x10, 0x0F},
         {0x1E, 0x11, 0x11, 0x11, 0x1E}, {0x1F, 0x10, 0x1E, 0x10, 0x1F}, {0x1F, 0x10, 0x1E, 0x10, 0x10},

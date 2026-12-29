@@ -3,8 +3,8 @@
 // kept, replaced, deleted and read back; every insert type is filed in a category.
 #include "CELLS/CellHost.hpp"
 #include "CELLS/CellRack.hpp"
-#include "AUDIO/Effects.hpp"
-#include "CELLS/InsertPresets.hpp"
+#include "MIXER/Effects.hpp"
+#include "MIXER/InsertPresets.hpp"
 
 #include <chrono>
 #include <cstdio>

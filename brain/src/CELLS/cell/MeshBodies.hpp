@@ -6,7 +6,7 @@
 
 /// @file cell/MeshBodies.hpp
 /// @brief The MESH drum model's bodies: the frequencies of their first modes over the lowest, as
-///        the physics of each shape has them. The cell (cells/meshdrum) rings them; the panel
+///        the physics of each shape has them. The cell (src/DRUMS/MESHDRUM) rings them; the panel
 ///        draws them.
 
 namespace mesh {

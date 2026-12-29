@@ -328,7 +328,7 @@ int main()
     }
     // every preset: values it has, in their range; heard, and never too loud
     {
-        std::ifstream in("../cells/delay/presets.txt");
+        std::ifstream in("../src/MIXER/DELAY/presets.txt");
         std::string name;
         std::map<std::string, float> values;
         int count = 0;

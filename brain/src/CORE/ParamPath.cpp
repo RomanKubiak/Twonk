@@ -1,6 +1,6 @@
 #include "ParamPath.hpp"
 
-#include "MIX/ChannelMixer.hpp"
+#include "MIXER/ChannelMixer.hpp"
 #include "Parameters.hpp"
 
 #include <algorithm>

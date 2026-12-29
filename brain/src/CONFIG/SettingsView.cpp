@@ -5,9 +5,9 @@
 #include "CELLS/CellRack.hpp"
 #include "UI/Widgets/Keyboard.hpp"
 
-#include "MIX/Tascam.hpp"
+#include "MIXER/Tascam.hpp"
 
-#include "MIX/ChannelMixer.hpp"
+#include "MIXER/ChannelMixer.hpp"
 #include "CTRLR/EvolverLink.hpp"
 #include "MIDI/LivePlay.hpp"
 

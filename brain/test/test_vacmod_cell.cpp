@@ -3,7 +3,7 @@
 // playing the APC: a note opens it at its pitch, the bend moves it, the mod wheel widens the
 // pulse, the note's end closes it, and a note on another channel does nothing.
 #include "CELLS/CellHost.hpp"
-#include "VacMod.hpp"
+#include "MIXER/VACMOD/VacMod.hpp"
 
 #include <algorithm>
 #include <chrono>

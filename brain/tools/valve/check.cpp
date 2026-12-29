@@ -1,6 +1,6 @@
-// check.cpp: the valve cell's circuits (cells/valve/Stages.hpp) against ngspice, with the same tubes in both.
+// check.cpp: the valve cell's circuits (src/POLY/VALVE/Stages.hpp) against ngspice, with the same tubes in both.
 //
-//   g++ -O2 -std=c++20 -pthread -I../../cells/valve -I../../cells/metasonix -o /tmp/vcheck check.cpp && /tmp/vcheck ../../cells/valve/tubes 6N1P 6N2P
+//   g++ -O2 -std=c++20 -pthread -I../../src -I../../src/POLY/VALVE -o /tmp/vcheck check.cpp && /tmp/vcheck ../../src/POLY/VALVE/tubes 6N1P 6N2P
 //
 // The filter: a saw of 110 Hz into it, at several cutoffs and resonances, its fourth stage's volts compared; and
 // what it lets through, against ngspice's own .ac. The resonance's pair is a circuit of its own in the deck.

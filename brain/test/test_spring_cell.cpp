@@ -1,9 +1,9 @@
 // The spring and bbd cells: each one's scan (--describe), the cell sample for sample the unit
 // it wraps (Spring.hpp, BucketBrigade.hpp) run here at its defaults, SHAKE knocking the tank from
 // silence, and the BBD's TIME gliding when it is moved (no step, as a turned clock does).
-#include "BucketBrigade.hpp"
+#include "MIXER/BBD/BucketBrigade.hpp"
 #include "CELLS/CellHost.hpp"
-#include "Spring.hpp"
+#include "MIXER/SPRING/Spring.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -213,7 +213,7 @@ int main()
             CHECK(finite && peak < 4.0f);
         };
         const std::vector<std::string> springIds = {"length", "decay", "damp", "shape", "scatter", "chaos", "tone", "width", "drive", "predelay", "mix", "shake"};
-        const auto springs = read("../cells/spring/presets.txt", springIds);
+        const auto springs = read("../src/MIXER/SPRING/presets.txt", springIds);
         CHECK(springs.size() == 10);
         for (const auto& [name, v] : springs) {
             std::vector<float> values(v);
@@ -226,7 +226,7 @@ int main()
             stable(tank, values, name.c_str());
         }
         const std::vector<std::string> bbdIds = {"time", "stages", "rate", "depth", "feedback", "mix", "spread", "tone", "age", "drive"};
-        const auto bbds = read("../cells/bbd/presets.txt", bbdIds);
+        const auto bbds = read("../src/MIXER/BBD/presets.txt", bbdIds);
         CHECK(bbds.size() == 13);
         for (const auto& [name, values] : bbds) {
             CHECK(std::none_of(values.begin(), values.end(), [](float x) { return x < 0.0f; }));   // every value named

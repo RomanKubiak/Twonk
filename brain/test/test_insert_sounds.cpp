@@ -29,7 +29,9 @@ struct Preset { std::string name; std::vector<std::pair<std::string, float>> val
 std::vector<Preset> presetsOf(const std::string& cell)
 {
     std::vector<Preset> out;
-    std::ifstream in("../cells/" + cell + "/presets.txt");
+    std::string folder = cell;
+    for (char& c : folder) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    std::ifstream in("../src/MIXER/" + folder + "/presets.txt");
     for (std::string line; std::getline(in, line);) {
         if (line.empty() || line[0] == '#') continue;
         if (line.rfind("preset ", 0) == 0) {

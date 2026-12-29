@@ -19,11 +19,11 @@
 #include <thread>
 #include <vector>
 #define private public   // the voices' phases and drift, to begin as the board does
-#include "ACID/ProOneBoard.hpp"
-#include "../cells/pro600/Voices.hpp"
+#include "ACID/PROONE/ProOneBoard.hpp"
+#include "POLY/PRO600/Voices.hpp"
 #undef private
 #define main pro600Main
-#include "../cells/pro600/main.cpp"
+#include "POLY/PRO600/main.cpp"
 #undef main
 
 #include "CELLS/CellHost.hpp"
@@ -193,7 +193,7 @@ struct Program {
 std::vector<Program> programs()
 {
     std::vector<Program> all;
-    std::ifstream f("../cells/pro600/presets.lua");
+    std::ifstream f("../src/POLY/PRO600/presets.lua");
     for (std::string l; std::getline(f, l);) {
         if (l.rfind("{ \"", 0) != 0) continue;
         const std::size_t a = l.find('"', 3), b = l.find('"', a + 1), c = l.find('"', b + 1);

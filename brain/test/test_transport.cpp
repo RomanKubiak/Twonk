@@ -4,7 +4,7 @@
 // from the same line, frame = line.frameAt(tick), and the engine plays each on its frame.)
 #include "TRANSPORT/Clock.hpp"
 #include "LOOP/Looper.hpp"
-#include "ACID/Tb303.hpp"
+#include "ACID/TB303/Tb303.hpp"
 #include "TRANSPORT/Transport.hpp"
 #include "TRANSPORT/TransportLine.hpp"
 

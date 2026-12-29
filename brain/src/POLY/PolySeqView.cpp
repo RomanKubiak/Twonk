@@ -3,7 +3,7 @@
 #include "CELLS/CellRack.hpp"
 #include "NOTES/KeyArp.hpp"
 #include "NOTES/RecordStrip.hpp"
-#include "NOTES/Seq1601.hpp"
+#include "NOTES/SEQ1601/Seq1601.hpp"
 #include "CELLS/Synths.hpp"
 #include "UI/Theme.hpp"
 #include "UI/View.hpp"

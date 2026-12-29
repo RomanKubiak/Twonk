@@ -1,5 +1,5 @@
 #pragma once
-// What the tests of the drum machines whose cells are on cells/runtime/BoardPlayer.hpp share: the cell alone in
+// What the tests of the drum machines whose cells are on src/CELLS/runtime/BoardPlayer.hpp share: the cell alone in
 // blocks of any length, what every such machine must do, and the built cell through the host.
 #include "CELLS/CellHost.hpp"
 #include "DRUMS/DrumMachines.hpp"

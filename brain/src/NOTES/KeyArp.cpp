@@ -1,5 +1,5 @@
 #include "KeyArp.hpp"
-#include "Seq1601.hpp"
+#include "SEQ1601/Seq1601.hpp"
 
 #include <algorithm>
 #include <array>

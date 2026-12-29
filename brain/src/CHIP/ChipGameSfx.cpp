@@ -48,7 +48,7 @@ void ChipView::drawGameSfx(ImVec2 pos, ImVec2 size)
     const float headH = Theme::px(48.0f), bw = Theme::px(120.0f);
     g::text(ImVec2(x0, y), ImVec2(x0 + Theme::px(260.0f), y + headH), "GAME SFX", Theme::px(30.0f), g::pink, 1.5f);
     widgets::textLeft(ImVec2(x0 + Theme::px(270.0f), y), ImVec2(x1 - 2.0f * (bw + gap), y + headH * 0.5f),
-                      "NEON SIEGE, on the strip's GAME page", Theme::px(14.0f), g::cyan);
+                      "NEON SIEGE, the game on the eyes' screen (VJ, shader NEON SIEGE)", Theme::px(14.0f), g::cyan);
     widgets::textLeft(ImVec2(x0 + Theme::px(270.0f), y + headH * 0.5f), ImVec2(x1 - 2.0f * (bw + gap), y + headH),
                       "its sounds on the mixer's GAME strip - the LOOP page records them", Theme::px(12.0f), g::alpha(g::cyan, 0.6f));
     ImGui::SetCursorScreenPos(ImVec2(x1 - 2.0f * bw - gap, y));

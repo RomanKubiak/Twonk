@@ -1,7 +1,7 @@
 #include "DrumSynth.hpp"
 #include "cell/AcousticDrums.hpp"
 
-#include "RackDrum.hpp"
+#include "RACKATTACK/RackDrum.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -13,7 +13,7 @@
 /// @file DrumParams.cpp
 /// @brief What the drum models' parameters are: their ranges, defaults, curves and texts.
 ///
-/// Apart from DrumSynth.cpp so that the drum cells (cells/blast, cells/rackattack) map a value
+/// Apart from DrumSynth.cpp so that the drum cells (src/DRUMS/BLAST, src/DRUMS/RACKATTACK) map a value
 /// through exactly the curves the core does. Two copies of this would drift, and a BLAST sound
 /// that came out differently from a cell than from the core would be a bug nobody could hear the
 /// cause of. Nothing here holds state: it is the description, not the voices.
@@ -53,10 +53,10 @@ const std::vector<std::string> gkDistortions{"HARD", "TANH", "ATAN", "EXP", "POL
 const std::vector<std::string> gkPlayback{"FULL", "NOTE OFF", "CUT"};
 const std::vector<std::string> wdWaves{"SINE", "SAW", "SQR"};
 const std::vector<std::string> wdFilters{"LP", "BP", "HP"};
-// MESH's (cells/meshdrum, cell/MeshBodies.hpp)
+// MESH's (src/DRUMS/MESHDRUM, cell/MeshBodies.hpp)
 const std::vector<std::string> pmExciters{"STICK", "MALLET", "HAND", "BRUSH", "BOW"};
 const std::vector<std::string> pmBodies{"MEMBRANE", "TOM", "BAR", "MARIMBA", "PLATE", "BELL", "BOWL", "BLOCK"};
-// ACOUSTIC's drums (cells/acousticdrum), by their names
+// ACOUSTIC's drums (src/DRUMS/ACOUSTICDRUM), by their names
 const std::vector<std::string> acDrums = [] {
     std::vector<std::string> names;
     for (const acoustic::Drum& d : acoustic::drums) names.emplace_back(d.name);
@@ -133,7 +133,7 @@ Info secs(const char* id, const char* label, float seconds, float high)
     return curved(id, label, std::cbrt(seconds / high), Curve::seconds, 0.0f, high);
 }
 
-/// @brief GEONKICK's rows, in cells/geonkick's order: sixteen global places, four for each of the
+/// @brief GEONKICK's rows, in src/DRUMS/GEONKICK's order: sixteen global places, four for each of the
 ///        three layers, sixteen for each of the nine oscillators. The places a run does not use are
 ///        rows too, so that a control's number in the cell is its row here less @ref DrumSynth::gkFirst.
 void geonkickRows(std::vector<Info>& t)
@@ -156,7 +156,7 @@ void geonkickRows(std::vector<Info>& t)
         plainReal("gk.hum.vel", "HUM VEL", 0.0f),
         plainReal("gk.hum.time", "HUM TIME", 0.0f),
         choice("gk.dist.type", "TYPE", gkDistortions, 1.0f),
-        whole("gk.preset", "PRESET", 1023.0f, 0.0f),   // the preset whose envelopes the cell loads (cells/geonkick/Shapes.inc)
+        whole("gk.preset", "PRESET", 1023.0f, 0.0f),   // the preset whose envelopes the cell loads (src/DRUMS/GEONKICK/Shapes.inc)
     };
     for (const Info& g : globals) t.push_back(g);
     // one layer and one oscillator sound to begin with, so a track that has just picked GEONKICK is not silent
@@ -188,7 +188,7 @@ void geonkickRows(std::vector<Info>& t)
     }
 }
 
-/// @brief WEIRDDRUMS' rows, in cells/weirddrums' order; the defaults are a kick (a 60 Hz sine
+/// @brief WEIRDDRUMS' rows, in src/DRUMS/WEIRDDRUMS' order; the defaults are a kick (a 60 Hz sine
 ///        swept down, a touch of noise, a little drive), so a track that picks it is not silent.
 void weirdDrumsRows(std::vector<Info>& t)
 {

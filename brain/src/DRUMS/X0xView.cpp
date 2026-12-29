@@ -1,6 +1,6 @@
 #include "X0xView.hpp"
 
-#include "MIX/ChannelMixer.hpp"
+#include "MIXER/ChannelMixer.hpp"
 
 #include "ParamLocks.hpp"
 #include "CORE/Parameters.hpp"

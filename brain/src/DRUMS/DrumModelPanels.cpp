@@ -31,15 +31,15 @@ const ImU32 humanColour = IM_COL32(160, 112, 224, 255);
 const ImU32 layerColour = IM_COL32(222, 196, 56, 255);
 const ImU32 oscColours[3] = {IM_COL32(74, 140, 240, 255), IM_COL32(60, 200, 140, 255), IM_COL32(224, 96, 176, 255)};
 
-// GEONKICK, by its place in cells/geonkick's order (Geonkick::Layout)
+// GEONKICK, by its place in src/DRUMS/GEONKICK's order (Geonkick::Layout)
 constexpr int gk(int c) { return S::gkFirst + c; }
 constexpr int gkLayer(int layer, int k) { return gk(16 + layer * 4 + k); }
 constexpr int gkOsc(int osc, int k) { return gk(28 + osc * 16 + k); }
 
-// WEIRDDRUMS, by its place in cells/weirddrums' order (WeirdDrums::Control)
+// WEIRDDRUMS, by its place in src/DRUMS/WEIRDDRUMS' order (WeirdDrums::Control)
 constexpr int wd(int c) { return S::wdFirst + c; }
 constexpr int pm(int c) { return S::pmFirst + c; }
-constexpr int ac(int c) { return S::acFirst + c; }   // cells/acousticdrum's order (AcousticDrum::Control)
+constexpr int ac(int c) { return S::acFirst + c; }   // src/DRUMS/ACOUSTICDRUM's order (AcousticDrum::Control)
 
 template <std::size_t n>
 constexpr int countOf(const int (&)[n]) { return static_cast<int>(n); }

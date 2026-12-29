@@ -3,7 +3,7 @@
 #include "DRUMS/DrumModels.hpp"
 #include "DRUMS/DrumPresets.hpp"
 #include "DRUMS/DrumSynth.hpp"
-#include "DRUMS/RackDrum.hpp"
+#include "DRUMS/RACKATTACK/RackDrum.hpp"
 
 #include <algorithm>
 #include <cmath>
