@@ -5,10 +5,10 @@ copy of the sound one period of FREQ late, added once or fed back, so it peaks a
 
 | Part | Where |
 |---|---|
-| The cell: the values as the plugin rebuilds them, MIX, NOTE | [brain/cells/comb/main.cpp](../../../brain/cells/comb/main.cpp) |
-| The engine, unchanged | [brain/cells/comb/upstream/CombFilterDSP.hpp](../../../brain/cells/comb/upstream/CombFilterDSP.hpp) ([VERSION.txt](../../../brain/cells/comb/upstream/VERSION.txt)) |
-| The panel | [brain/cells/comb/panel.lua](../../../brain/cells/comb/panel.lua) |
-| Its presets: upstream's eleven | [brain/cells/comb/presets.txt](../../../brain/cells/comb/presets.txt) |
+| The cell: the values as the plugin rebuilds them, MIX, NOTE | [brain/src/MIXER/COMB/main.cpp](../../../brain/src/MIXER/COMB/main.cpp) |
+| The engine, unchanged | [brain/src/MIXER/COMB/upstream/CombFilterDSP.hpp](../../../brain/src/MIXER/COMB/upstream/CombFilterDSP.hpp) ([VERSION.txt](../../../brain/src/MIXER/COMB/upstream/VERSION.txt)) |
+| The panel | [brain/src/MIXER/COMB/panel.lua](../../../brain/src/MIXER/COMB/panel.lua) |
+| Its presets: upstream's eleven | [brain/src/MIXER/COMB/presets.txt](../../../brain/src/MIXER/COMB/presets.txt) |
 | Tests | [test_comb.cpp](../../../brain/test/test_comb.cpp): every preset through the cell, bit for bit as the engine alone; the panel in [test_cellui.cpp](../../../brain/test/test_cellui.cpp) |
 
 | Value | Does |

@@ -6,7 +6,7 @@ Doepfer Schaltwerks, HIVEs and Doepfer Dark Times. `+ ADD` puts another on the p
 the roll: the others are cells, and none runs until it is added. What is on the page, and what each holds, is saved with the session.
 
 Each is numbered (`HIVE 2`), and its parameters with it (`hive.2.…`, `darktime.2.…`,
-`seq1601.2.a`), so the MOD matrix and MIDI learn reach every one.
+`seq1601.2.a`), so the MOD matrix reaches every one.
 
 ## KEYS: played from a MIDI keyboard
 
@@ -33,7 +33,7 @@ its notes.
 
 ## Each is a cell
 
-A sequencer is a process of its own ([cells](cells.md)): `cells/seq1601`, `schaltwerk`, `hive`,
+A sequencer is a process of its own ([cells](cells.md)): `seq1601`, `schaltwerk`, `hive`,
 `darktime`. CONFIG's list of cells shows them, and restarts them.
 
 - The core has each sequencer as one block of plain memory (`Keyed<T>`, `KeyTrigger.hpp`): what the

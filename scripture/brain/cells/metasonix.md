@@ -25,12 +25,12 @@ Added for an insert:
 
 | Part | Where |
 |---|---|
-| The cell: the values, the 2× oversampling (a 31-tap half-band each way), knob glide, the model change (a 15 ms fade, the new board's operating point), an 8 Hz DC blocker, the output stage (1.5·tanh(x/1.5): a howling TX-2 makes tens of volts) | [brain/cells/metasonix/main.cpp](../../../brain/cells/metasonix/main.cpp) |
-| The four netlists | [Boards.hpp](../../../brain/cells/metasonix/Boards.hpp), [Boards.cpp](../../../brain/cells/metasonix/Boards.cpp) |
-| The circuit solver | [Net.hpp](../../../brain/cells/metasonix/Net.hpp), [Net.cpp](../../../brain/cells/metasonix/Net.cpp) |
-| The tube models | [Tubes.hpp](../../../brain/cells/metasonix/Tubes.hpp) |
-| The panel: each model's front as a Soviet instrument plate with a glitch over it (Cyrillic in a 5×7 pixel font, the English under it), the models as push-keys, the insert's side in neon; its rack strip has the model and that model's knobs | [panel.lua](../../../brain/cells/metasonix/panel.lua) |
-| Presets (17) | [presets.txt](../../../brain/cells/metasonix/presets.txt) |
+| The cell: the values, the 2× oversampling (a 31-tap half-band each way), knob glide, the model change (a 15 ms fade, the new board's operating point), an 8 Hz DC blocker, the output stage (1.5·tanh(x/1.5): a howling TX-2 makes tens of volts) | [brain/src/MIXER/METASONIX/main.cpp](../../../brain/src/MIXER/METASONIX/main.cpp) |
+| The four netlists | [Boards.hpp](../../../brain/src/MIXER/METASONIX/Boards.hpp), [Boards.cpp](../../../brain/src/MIXER/METASONIX/Boards.cpp) |
+| The circuit solver | [Net.hpp](../../../brain/src/MIXER/METASONIX/Net.hpp), [Net.cpp](../../../brain/src/MIXER/METASONIX/Net.cpp) |
+| The tube models | [Tubes.hpp](../../../brain/src/MIXER/METASONIX/Tubes.hpp) |
+| The panel: each model's front as a Soviet instrument plate with a glitch over it (Cyrillic in a 5×7 pixel font, the English under it), the models as push-keys, the insert's side in neon; its rack strip has the model and that model's knobs | [panel.lua](../../../brain/src/MIXER/METASONIX/panel.lua) |
+| Presets (17) | [presets.txt](../../../brain/src/MIXER/METASONIX/presets.txt) |
 | The fits against the datasheets; the check against ngspice | [brain/tools/metasonix/fit.cpp](../../../brain/tools/metasonix/fit.cpp), [check.cpp](../../../brain/tools/metasonix/check.cpp) |
 | Tests | [test_metasonix.cpp](../../../brain/test/test_metasonix.cpp) |
 

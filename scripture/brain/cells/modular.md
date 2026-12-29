@@ -6,26 +6,26 @@ into it, its outputs are mixer strips, notes come in as CV and gates and go out 
 
 | Part | Where |
 |---|---|
-| The program: the modules and the cables between them | [main.cpp](../../../brain/cells/modular/main.cpp) |
-| In which order they are computed, and how many samples at a time | [Run.hpp](../../../brain/cells/modular/Run.hpp) |
-| Modules that are folders | [Own.hpp](../../../brain/cells/modular/Own.hpp), [examples/](../../../brain/cells/modular/examples) |
-| The modules there are, how values and lamps are laid out, a module's base class | [Rack.hpp](../../../brain/cells/modular/Rack.hpp), [Describe.hpp](../../../brain/cells/modular/Describe.hpp) |
-| COLLIDE 4 | [Collide4.hpp](../../../brain/cells/modular/Collide4.hpp) |
-| BXR | [Bxr.hpp](../../../brain/cells/modular/Bxr.hpp) |
-| MIDI > CV | [MidiCv.hpp](../../../brain/cells/modular/MidiCv.hpp) |
-| VCO, VCF, ADSR, LFO, VCA, MIXER, FILTERS, BBD: written in Faust, and the C++ made of it | [faust/](../../../brain/cells/modular/faust) |
-| FV-1 | [Spin.hpp](../../../brain/cells/modular/Spin.hpp); its programs [fv1/programs/](../../../brain/cells/modular/fv1/programs), how they are read [Programs.hpp](../../../brain/cells/modular/fv1/Programs.hpp), the chip's emulator [fv1/upstream/](../../../brain/cells/modular/fv1/upstream) |
-| BABY 10 | [Baby.hpp](../../../brain/cells/modular/Baby.hpp) |
-| ENVELATOR, BORG FILTERS, MIXOLATOR, WOGGLE BUG | [Wiard.hpp](../../../brain/cells/modular/Wiard.hpp) |
-| SEQUANTIZER, JAG | [WiardControl.hpp](../../../brain/cells/modular/WiardControl.hpp) |
-| CLASSIC VCO, WAVEFORM CITY, OMNI FILTER | [WiardVoice.hpp](../../../brain/cells/modular/WiardVoice.hpp) |
-| DECAY | [Decay.hpp](../../../brain/cells/modular/Decay.hpp) |
-| SCOPE | [Scope.hpp](../../../brain/cells/modular/Scope.hpp) |
-| FILTERS' models as they were published | [faustfilters/](../../../brain/cells/modular/faust/faustfilters) |
-| How a Faust program becomes a module, and a file of your own takes its place | [Faust.hpp](../../../brain/cells/modular/Faust.hpp) |
-| MULT, AUDIO I/O, CV > MIDI | [Utility.hpp](../../../brain/cells/modular/Utility.hpp) |
-| Filters, sine, clipping, doubling the rate, the 90 degree network | [Dsp.hpp](../../../brain/cells/modular/Dsp.hpp) |
-| The page; the factory's patches | [panel.lua](../../../brain/cells/modular/panel.lua), [patches.lua](../../../brain/cells/modular/patches.lua) |
+| The program: the modules and the cables between them | [main.cpp](../../../brain/src/99E/MODULAR/main.cpp) |
+| In which order they are computed, and how many samples at a time | [Run.hpp](../../../brain/src/99E/MODULAR/Run.hpp) |
+| Modules that are folders | [Own.hpp](../../../brain/src/99E/MODULAR/Own.hpp), [examples/](../../../brain/src/99E/MODULAR/examples) |
+| The modules there are, how values and lamps are laid out, a module's base class | [Rack.hpp](../../../brain/src/99E/MODULAR/Rack.hpp), [Describe.hpp](../../../brain/src/99E/MODULAR/Describe.hpp) |
+| COLLIDE 4 | [Collide4.hpp](../../../brain/src/99E/MODULAR/Collide4.hpp) |
+| BXR | [Bxr.hpp](../../../brain/src/99E/MODULAR/Bxr.hpp) |
+| MIDI > CV | [MidiCv.hpp](../../../brain/src/99E/MODULAR/MidiCv.hpp) |
+| VCO, VCF, ADSR, LFO, VCA, MIXER, FILTERS, BBD: written in Faust, and the C++ made of it | [faust/](../../../brain/src/99E/MODULAR/faust) |
+| FV-1 | [Spin.hpp](../../../brain/src/99E/MODULAR/Spin.hpp); its programs [fv1/programs/](../../../brain/src/99E/MODULAR/fv1/programs), how they are read [Programs.hpp](../../../brain/src/99E/MODULAR/fv1/Programs.hpp), the chip's emulator [fv1/upstream/](../../../brain/src/99E/MODULAR/fv1/upstream) |
+| BABY 10 | [Baby.hpp](../../../brain/src/99E/MODULAR/Baby.hpp) |
+| ENVELATOR, BORG FILTERS, MIXOLATOR, WOGGLE BUG | [Wiard.hpp](../../../brain/src/99E/MODULAR/Wiard.hpp) |
+| SEQUANTIZER, JAG | [WiardControl.hpp](../../../brain/src/99E/MODULAR/WiardControl.hpp) |
+| CLASSIC VCO, WAVEFORM CITY, OMNI FILTER | [WiardVoice.hpp](../../../brain/src/99E/MODULAR/WiardVoice.hpp) |
+| DECAY | [Decay.hpp](../../../brain/src/99E/MODULAR/Decay.hpp) |
+| SCOPE | [Scope.hpp](../../../brain/src/99E/MODULAR/Scope.hpp) |
+| FILTERS' models as they were published | [faustfilters/](../../../brain/src/99E/MODULAR/faust/faustfilters) |
+| How a Faust program becomes a module, and a file of your own takes its place | [Faust.hpp](../../../brain/src/99E/MODULAR/Faust.hpp) |
+| MULT, AUDIO I/O, CV > MIDI | [Utility.hpp](../../../brain/src/99E/MODULAR/Utility.hpp) |
+| Filters, sine, clipping, doubling the rate, the 90 degree network | [Dsp.hpp](../../../brain/src/99E/MODULAR/Dsp.hpp) |
+| The page; the factory's patches | [panel.lua](../../../brain/src/99E/MODULAR/panel.lua), [patches.lua](../../../brain/src/99E/MODULAR/patches.lua) |
 | The core's side: the tab, the strips, the values outside the cell | [Rack99.hpp](../../../brain/src/99E/Rack99.hpp), [Rack99View.cpp](../../../brain/src/99E/Rack99View.cpp), `App::followRack`, `App::rackMidiOut`, `CellRack::addRack` |
 | Tests | [test_modular.cpp](../../../brain/test/test_modular.cpp); the page's in [test_cellui.cpp](../../../brain/test/test_cellui.cpp), the core's side in [test_cellrack.cpp](../../../brain/test/test_cellrack.cpp) |
 
@@ -215,7 +215,7 @@ Put a file with the same name in the folder
   the rack. Without them the modules built in play all the same.
 - Outputs stop at ±12 V, and a program that gives no number is started afresh.
 
-After a change to a `.dsp` in the repository run `brain/cells/modular/faust/generate.sh`, and commit the header it makes too.
+After a change to a `.dsp` in the repository run `brain/src/99E/MODULAR/faust/generate.sh`, and commit the header it makes too.
 
 ## BABY 10
 
@@ -397,7 +397,7 @@ What to know:
 - The chip runs 128 instructions for each sample, used or not. Here the unused ones at a program's end are skipped: the sound is
   the same to the bit, and it costs that much less.
 - `upstream` is unchanged, under the Mozilla Public License 2.0, and so are its eight examples. VERSION.txt says which version.
-- After a change to a built in program run `brain/cells/modular/fv1/generate.sh`, and commit `programs.inc` too.
+- After a change to a built in program run `brain/src/99E/MODULAR/fv1/generate.sh`, and commit `programs.inc` too.
 
 ## DECAY
 

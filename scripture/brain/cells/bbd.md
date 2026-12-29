@@ -8,12 +8,12 @@ core (`fx::Slot`); the chip moved into the cell unchanged.
 
 | Part | Where |
 |---|---|
-| The cell: values, TIME's glide, texts, meters | [brain/cells/bbd/main.cpp](../../../brain/cells/bbd/main.cpp) |
-| The chip: `bbd::Unit` | [brain/cells/bbd/BucketBrigade.hpp](../../../brain/cells/bbd/BucketBrigade.hpp), [BucketBrigade.cpp](../../../brain/cells/bbd/BucketBrigade.cpp) (not `Bbd.hpp`: the odyssey limb has one of that name on the include path) |
+| The cell: values, TIME's glide, texts, meters | [brain/src/MIXER/BBD/main.cpp](../../../brain/src/MIXER/BBD/main.cpp) |
+| The chip: `bbd::Unit` | [brain/src/MIXER/BBD/BucketBrigade.hpp](../../../brain/src/MIXER/BBD/BucketBrigade.hpp), [BucketBrigade.cpp](../../../brain/src/MIXER/BBD/BucketBrigade.cpp) (not `Bbd.hpp`: the odyssey limb has one of that name on the include path) |
 | Tests | [test_bbd.cpp](../../../brain/test/test_bbd.cpp) (the chip on the bench: the delay, the highs against the clock, TIME swept), [test_spring_cell.cpp](../../../brain/test/test_spring_cell.cpp) (the cell against the chip, TIME's glide) |
 
 It describes itself as `delay`, a stereo pair in and out, and has a rack strip and a full view
-([panel.lua](../../../brain/cells/bbd/panel.lua), [the rack strips](../cells.md#the-rack-strips)).
+([panel.lua](../../../brain/src/MIXER/BBD/panel.lua), [the rack strips](../cells.md#the-rack-strips)).
 Both draw the buckets, a charge in each and its colour the clock's phase it moves on.
 
 ## Values
@@ -38,7 +38,7 @@ audio rate; as a cell it moves it at block rate, glided: modulation far above th
 
 ## Presets
 
-[presets.txt](../../../brain/cells/bbd/presets.txt) is embedded in the cell. It lists:
+[presets.txt](../../../brain/src/MIXER/BBD/presets.txt) is embedded in the cell. It lists:
 - choruses: JUNO-106 CHORUS I, II and I+II, DIMENSION WIDE, COMPACT CHORUS, LUSH ENSEMBLE;
 - flangers: CLASSIC, NEGATIVE, JET and STEREO;
 - VIBRATO (all wet);

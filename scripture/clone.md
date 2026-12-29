@@ -18,7 +18,7 @@ private: never add them. Copy them from a working tree that has them.
 
 | Path | What | Without it |
 |---|---|---|
-| `brain/cells/*/rom/` | ROMs ([ROMS.md](../brain/cells/ROMS.md)) | the cell is not built |
+| `brain/src/*/*/rom/` | ROMs ([ROMS.md](../brain/ROMS.md)) | the cell is not built |
 | `brain/samples/*.zip`, those in [.gitignore](../.gitignore) | commercial sample packs | the pack is not made |
 | `brain/samples/kits/`, `brain/samples/packs/` | fetched kits and the packs made of them | `brain/samples/tools/build_packs.py` makes them |
 | `brain/sd/images/` | SD card images | [sd.md](brain/sd.md) makes one |
@@ -28,5 +28,9 @@ private: never add them. Copy them from a working tree that has them.
 | `limbs/prophet/roms/` | the Prophet VS's ROMs and patches | |
 | `food/roms/`, manuals in `food/` | inputs to look things up in | |
 | `limbs/evolver/compare/*/rec.wav` | recordings of the Evolver | |
+
+A tree from before 2026-12-29 has the cells in `brain/cells/`: after the pull, only what git ignores is left there, the
+ROMs. Move each `brain/cells/<name>/rom/` into the cell's new folder, `brain/src/<UNIT>/<NAME>/rom/`; until then the
+build leaves those cells out. The LEX 224's submodule moved too: `git submodule sync && git submodule update --init`.
 
 `git ls-files -o --directory` in the old tree lists what it has beyond git.

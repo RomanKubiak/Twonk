@@ -7,17 +7,17 @@ backwards, scattered, or frozen.
 It is after [Boris](https://github.com/glesdora/boris-granular-station) (commit 4b2367e, 2025-08-29), a
 plugin exported from RNBO: its density law, the dice each grain throws, its envelopes, the freeze and
 the note grid, written anew without the RNBO runtime. Boris is under the **GPL v3**, and so is this cell
-([Granulator.hpp](../../../brain/cells/grains/Granulator.hpp), Granulator.cpp, main.cpp), a program of its
+([Granulator.hpp](../../../brain/src/MIXER/GRAINS/Granulator.hpp), Granulator.cpp, main.cpp), a program of its
 own.
 
 | Part | Where |
 |---|---|
-| The cell: values, texts, meters | [brain/cells/grains/main.cpp](../../../brain/cells/grains/main.cpp) |
-| The granulator: `grains::Granulator` | [brain/cells/grains/Granulator.hpp](../../../brain/cells/grains/Granulator.hpp), [Granulator.cpp](../../../brain/cells/grains/Granulator.cpp) |
+| The cell: values, texts, meters | [brain/src/MIXER/GRAINS/main.cpp](../../../brain/src/MIXER/GRAINS/main.cpp) |
+| The granulator: `grains::Granulator` | [brain/src/MIXER/GRAINS/Granulator.hpp](../../../brain/src/MIXER/GRAINS/Granulator.hpp), [Granulator.cpp](../../../brain/src/MIXER/GRAINS/Granulator.cpp) |
 | Tests | [test_grains.cpp](../../../brain/test/test_grains.cpp) (the envelopes, pitch and direction, POSITION, FREEZE, the clock and the grid, the limiter, the cell against the granulator) |
 
 It describes itself as `granular`, a stereo pair in and out, and has a rack strip and a full view
-([panel.lua](../../../brain/cells/grains/panel.lua), [the rack strips](../cells.md#the-rack-strips)).
+([panel.lua](../../../brain/src/MIXER/GRAINS/panel.lua), [the rack strips](../cells.md#the-rack-strips)).
 The strip has nine of its values and FREEZE, SYNC and MUTE, the full view all 22; DENSITY is grey while
 SYNC is on, where it does nothing.
 
@@ -48,7 +48,7 @@ Boris's name for each is in brackets.
 | LEVEL (wet) | OUT | The grains, after their limiter |
 | MIX | OUT | Their share; **50 %** |
 
-All can be learnt and modulated like any cell's values; POSITION under a slow LFO scans the past.
+All can be modulated like any cell's values; POSITION under a slow LFO scans the past.
 
 ## How it works
 

@@ -30,7 +30,7 @@ If a patch no longer applies because the rack has moved on, do the same steps by
 ## What you need to know
 
 1. **One program runs the whole rack.** All modules are in the cell `modular`
-   ([brain/cells/modular/](../../../brain/cells/modular)), a process of its own, at 48 kHz. A module is asked for one sample at a time.
+   ([brain/src/99E/MODULAR/](../../../brain/src/99E/MODULAR)), a process of its own, at 48 kHz. A module is asked for one sample at a time.
 2. **Everything is in volts.** Audio is ±5 V, CV 0 to 10 V, pitch 1 V per octave with 0 V = C2, a gate 5 V. Read a gate as
    high above 1 V. Keep outputs within ±12 V. In the mixer 10 V is full scale (0 dBFS).
 3. **A module is four lists**: knobs, settings, inputs, outputs. Together they are its `Panel` (C++). A knob is a number that
@@ -51,15 +51,15 @@ All paths are under `brain/`.
 
 | File | What is in it | B | C |
 |---|---|---|---|
-| `cells/modular/Rack.hpp` | `Kind`, the kinds there are; `list`, the modules there are; the base class `Module` | edit | edit |
-| `cells/modular/<Name>.hpp` | a native module and its `Panel` | **new** | |
-| `cells/modular/faust/<name>.dsp` | a Faust program | | **new** |
-| `cells/modular/faust/<name>.hpp` | the C++ made from it by `faust/generate.sh`; never edit it | | **made** |
-| `cells/modular/Faust.hpp` | the Faust modules' panels and programs | | edit |
-| `cells/modular/Describe.hpp` | `panelOf`: which `Panel` a kind has | edit | edit |
-| `cells/modular/main.cpp` | makes the modules, and the order they run in | edit | edit |
-| `cells/modular/panel.lua` | jacks on the page, how the module looks, the ADD list | edit | edit |
-| `cells/modular/patches.lua` | the factory's patches | if you like | if you like |
+| `src/99E/MODULAR/Rack.hpp` | `Kind`, the kinds there are; `list`, the modules there are; the base class `Module` | edit | edit |
+| `src/99E/MODULAR/<Name>.hpp` | a native module and its `Panel` | **new** | |
+| `src/99E/MODULAR/faust/<name>.dsp` | a Faust program | | **new** |
+| `src/99E/MODULAR/faust/<name>.hpp` | the C++ made from it by `faust/generate.sh`; never edit it | | **made** |
+| `src/99E/MODULAR/Faust.hpp` | the Faust modules' panels and programs | | edit |
+| `src/99E/MODULAR/Describe.hpp` | `panelOf`: which `Panel` a kind has | edit | edit |
+| `src/99E/MODULAR/main.cpp` | makes the modules, and the order they run in | edit | edit |
+| `src/99E/MODULAR/panel.lua` | jacks on the page, how the module looks, the ADD list | edit | edit |
+| `src/99E/MODULAR/patches.lua` | the factory's patches | if you like | if you like |
 | `test/test_modular.cpp` | the tests | edit | edit |
 
 Neither CMakeLists.txt nor the Makefile needs a change: they take in every header here.
@@ -72,7 +72,7 @@ No build, no repository: the brain compiles the file itself while the rack plays
 The file takes the place of a program that exists: `vco`, `vcf`, `adsr`, `lfo`, `vca`, `mixer`, `bbd`, or one of the models
 of FILTERS (`moogladder`, `mooghalfladder`, `diodeladder`, `korg35lpf`, `korg35hpf`, `oberheim`). It must have **as many inputs
 and outputs** as that one, in the order of the module's jacks, and its sliders are named after **the ids of the module's
-knobs and settings**. All of these are in `faustPanel()` in [Faust.hpp](../../../brain/cells/modular/Faust.hpp).
+knobs and settings**. All of these are in `faustPanel()` in [Faust.hpp](../../../brain/src/99E/MODULAR/Faust.hpp).
 
 [tremolo.dsp](modular-module/tremolo.dsp), which turns the VCA into a tremolo:
 
@@ -102,7 +102,7 @@ again. Delete it, and the built in program is back.
 SLEW's output follows its input, but no faster than RISE and FALL let it: glide for a pitch, soft edges for a gate. It has
 two knobs, a setting, two inputs and an output.
 
-**1. The module**: `cells/modular/Slew.hpp`, a new file.
+**1. The module**: `src/99E/MODULAR/Slew.hpp`, a new file.
 
 ```cpp
 #pragma once
@@ -170,10 +170,10 @@ What to notice:
 - `in[]` holds this sample's volts, 0 for an input without a cable. `has(iCv)` says whether it has one.
 - `out[]` is what goes into the cables. It must always be a finite number.
 - `text()` writes a value for the panel. Return false for the default, or put a format such as `"%.1f ms"` last in the `Value`.
-- [Dsp.hpp](../../../brain/cells/modular/Dsp.hpp) has fast `exp2`, `sine`, `tangent`, filters (`Pole`, `TwoPole`), `Clip` and
+- [Dsp.hpp](../../../brain/src/99E/MODULAR/Dsp.hpp) has fast `exp2`, `sine`, `tangent`, filters (`Pole`, `TwoPole`), `Clip` and
   doubling the sample rate.
 
-**2. Its kind and its place**: `cells/modular/Rack.hpp`. The kind goes before `kinds`, the module at the end of `list`.
+**2. Its kind and its place**: `src/99E/MODULAR/Rack.hpp`. The kind goes before `kinds`, the module at the end of `list`.
 
 ```cpp
 enum Kind : int { collide4, ..., spinFv1, slew, kinds };
@@ -185,7 +185,7 @@ inline constexpr Place list[] = {
 };
 ```
 
-**3. Its panel's lists**: `cells/modular/Describe.hpp`. Include the header, and add to the array in `panelOf`, at the end, in the
+**3. Its panel's lists**: `src/99E/MODULAR/Describe.hpp`. Include the header, and add to the array in `panelOf`, at the end, in the
 order of `Kind`.
 
 ```cpp
@@ -194,7 +194,7 @@ order of `Kind`.
     static const std::array<Panel, kinds> all{collidePanel(), ..., spinPanel(), slewPanel()};   // in Kind's order
 ```
 
-**4. Make it, and when it runs**: `cells/modular/main.cpp`.
+**4. Make it, and when it runs**: `src/99E/MODULAR/main.cpp`.
 
 ```cpp
             // in RackCell(), with the others
@@ -207,7 +207,7 @@ order of `Kind`.
 The cables decide the order. This one counts only in a ring of cables (feedback), where one has to begin: sources first, so SLEW
 stands after LFO and ADSR, before the VCO it will bend. A kind that is missing here does not compile.
 
-**5. The page**: `cells/modular/panel.lua`, in four places.
+**5. The page**: `src/99E/MODULAR/panel.lua`, in four places.
 
 ```lua
 -- a) `local list`: the id at the end, as in Rack.hpp
@@ -260,7 +260,7 @@ Then [test](#testing) and [deploy](#deploying-to-the-brain).
 FOLD is a wavefolder: the louder the input, the more often the wave turns back on itself. Only what differs from route B
 is explained again.
 
-**1. The program**: `cells/modular/faust/fold.dsp`, a new file.
+**1. The program**: `src/99E/MODULAR/faust/fold.dsp`, a new file.
 
 ```faust
 // FOLD of the 99€ rack. In: IN, CV (10 V: FOLD's whole way). Out: OUT.
@@ -291,9 +291,9 @@ The rules for a program:
 unchanged; if `git diff` shows them, your `faust` is another version, and you can put them back with `git checkout`. (Ours
 is 2.79.3, `sudo apt install faust`. Another one: `FAUST=/path/to/faust ./generate.sh`.)
 
-    cd brain/cells/modular/faust && ./generate.sh
+    cd brain/src/99E/MODULAR/faust && ./generate.sh
 
-**3. Its kind and its place**: `cells/modular/Rack.hpp`. As in route B, and **the number of Faust programs goes up by one**.
+**3. Its kind and its place**: `src/99E/MODULAR/Rack.hpp`. As in route B, and **the number of Faust programs goes up by one**.
 The kind is `foldKind`, as plain `fold` would be easy to mistake for something else.
 
 ```cpp
@@ -303,7 +303,7 @@ constexpr int faustCount = 14;   ///< The programs there are in Faust (Faust.hpp
     {foldKind, "fo1", "FOLD 1"},     // at the end of list
 ```
 
-**4. Its panel and its program**: `cells/modular/Faust.hpp`, four additions.
+**4. Its panel and its program**: `src/99E/MODULAR/Faust.hpp`, four additions.
 
 ```cpp
 #include "faust/fold.hpp"                       // a) with the other programs
@@ -329,7 +329,7 @@ other words go into `FaustModule::text`.
 **5. Describe.hpp and main.cpp.** In `panelOf` add `faustPanel(foldKind)` at the end. Add `foldKind` to `ranks`,
 after `vco`. It needs no `case`: everything without one is made as a Faust module.
 
-**6. The page**: `cells/modular/panel.lua`, the same four places. `faust(...)` sets the jacks out and puts Faust's logo at the top
+**6. The page**: `src/99E/MODULAR/panel.lua`, the same four places. `faust(...)` sets the jacks out and puts Faust's logo at the top
 right, which every Faust module has.
 
 ```lua
@@ -400,11 +400,11 @@ the Faust logo are drawn for you.
 - `faust()` puts the inputs at height 634 and the outputs at 760. Do the same, and keep the body above 580.
 - Make things large enough for a finger: 50 units high at least. Letters are capitals.
 - A Lua file has room for 200 local names. Wrap helpers for one module in `do ... end`, as the FV-1's are.
-- All there is to draw with: [cells.md](../cells.md), "Panels", and the kit, [neon.lua](../../../brain/cells/runtime/neon.lua).
+- All there is to draw with: [cells.md](../cells.md), "Panels", and the kit, [neon.lua](../../../brain/src/CELLS/runtime/neon.lua).
 
 ## A factory patch
 
-One line in `cells/modular/patches.lua`: a name, a hint, and the values that are not at their default. Where the value begins with a
+One line in `src/99E/MODULAR/patches.lua`: a name, a hint, and the values that are not at their default. Where the value begins with a
 letter it is a cable: input = output. `at` is the place in the row.
 
 ```lua
@@ -478,7 +478,7 @@ as it is and comes back.
     rsync -a build/aarch64/cells/modular build/aarch64/cells/faust atom@192.168.41.184:twonk/cells/
     ssh atom@192.168.41.184 sudo systemctl restart twonk
 
-If you have changed anything outside `cells/modular/`, and **always when `Abi.hpp` has changed**, copy everything instead. A cell
+If you have changed anything outside `src/99E/MODULAR/`, and **always when `Abi.hpp` has changed**, copy everything instead. A cell
 built for another ABI is not started.
 
     rsync -a build/aarch64/twonk build/aarch64/fonts build/aarch64/cells atom@192.168.41.184:twonk/
@@ -551,14 +551,14 @@ by cables, inside the rack.
 
 | For | Look at |
 |---|---|
-| The simplest one | `Mult` in [Utility.hpp](../../../brain/cells/modular/Utility.hpp) |
-| MIDI in, clock and transport | [MidiCv.hpp](../../../brain/cells/modular/MidiCv.hpp) |
-| MIDI out, audio from and to the mixer | `CvMidi`, `AudioIo` in [Utility.hpp](../../../brain/cells/modular/Utility.hpp) |
-| Oscillators and filters without aliasing | [Collide4.hpp](../../../brain/cells/modular/Collide4.hpp) |
-| Meters besides the outputs | [Decay.hpp](../../../brain/cells/modular/Decay.hpp), with `counts` in Rack.hpp, Describe.hpp and `readMeters()` |
-| Drawing a waveform from the cell | [Scope.hpp](../../../brain/cells/modular/Scope.hpp) |
-| Files, and a thread for slow work | [Spin.hpp](../../../brain/cells/modular/Spin.hpp), [fv1/Programs.hpp](../../../brain/cells/modular/fv1/Programs.hpp) |
-| Faust with a delay line and feedback | [bbd.dsp](../../../brain/cells/modular/faust/bbd.dsp) |
+| The simplest one | `Mult` in [Utility.hpp](../../../brain/src/99E/MODULAR/Utility.hpp) |
+| MIDI in, clock and transport | [MidiCv.hpp](../../../brain/src/99E/MODULAR/MidiCv.hpp) |
+| MIDI out, audio from and to the mixer | `CvMidi`, `AudioIo` in [Utility.hpp](../../../brain/src/99E/MODULAR/Utility.hpp) |
+| Oscillators and filters without aliasing | [Collide4.hpp](../../../brain/src/99E/MODULAR/Collide4.hpp) |
+| Meters besides the outputs | [Decay.hpp](../../../brain/src/99E/MODULAR/Decay.hpp), with `counts` in Rack.hpp, Describe.hpp and `readMeters()` |
+| Drawing a waveform from the cell | [Scope.hpp](../../../brain/src/99E/MODULAR/Scope.hpp) |
+| Files, and a thread for slow work | [Spin.hpp](../../../brain/src/99E/MODULAR/Spin.hpp), [fv1/Programs.hpp](../../../brain/src/99E/MODULAR/fv1/Programs.hpp) |
+| Faust with a delay line and feedback | [bbd.dsp](../../../brain/src/99E/MODULAR/faust/bbd.dsp) |
 
 ## The short list
 

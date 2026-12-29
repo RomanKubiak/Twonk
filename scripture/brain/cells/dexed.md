@@ -6,13 +6,13 @@ Apache-2.0. It needs no ROM: the 1056 voices it has come with Dexed.
 
 | Part | Where |
 |---|---|
-| The cell: values, texts, MIDI, resting | [main.cpp](../../../brain/cells/dexed/main.cpp), [Describe.hpp](../../../brain/cells/dexed/Describe.hpp) |
-| Sixteen notes, MONO, UNISON, the way out | [Synth.hpp](../../../brain/cells/dexed/Synth.hpp) |
-| A voice's 145 values, packed and unpacked | [Voice.hpp](../../../brain/cells/dexed/Voice.hpp) |
-| The user's cartridges | [Cards.hpp](../../../brain/cells/dexed/Cards.hpp) |
-| Dexed's files, and the one change to them | [upstream/VERSION.txt](../../../brain/cells/dexed/upstream/VERSION.txt) |
-| What stands in for JUCE and its libraries | [shims](../../../brain/cells/dexed/shims) |
-| The panel; the algorithms' routes | [panel.lua](../../../brain/cells/dexed/panel.lua), [algorithms.lua](../../../brain/cells/dexed/algorithms.lua) |
+| The cell: values, texts, MIDI, resting | [main.cpp](../../../brain/src/POLY/DEXED/main.cpp), [Describe.hpp](../../../brain/src/POLY/DEXED/Describe.hpp) |
+| Sixteen notes, MONO, UNISON, the way out | [Synth.hpp](../../../brain/src/POLY/DEXED/Synth.hpp) |
+| A voice's 145 values, packed and unpacked | [Voice.hpp](../../../brain/src/POLY/DEXED/Voice.hpp) |
+| The user's cartridges | [Cards.hpp](../../../brain/src/POLY/DEXED/Cards.hpp) |
+| Dexed's files, and the one change to them | [upstream/VERSION.txt](../../../brain/src/POLY/DEXED/upstream/VERSION.txt) |
+| What stands in for JUCE and its libraries | [shims](../../../brain/src/POLY/DEXED/shims) |
+| The panel; the algorithms' routes | [panel.lua](../../../brain/src/POLY/DEXED/panel.lua), [algorithms.lua](../../../brain/src/POLY/DEXED/algorithms.lua) |
 | Tests | [test_dexed.cpp](../../../brain/test/test_dexed.cpp) |
 
 ## The sound

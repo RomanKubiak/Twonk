@@ -10,10 +10,10 @@ listed below, under "What is a guess".
 
 | Part | Where |
 |---|---|
-| The cell: values, texts, meters | [brain/cells/tresonator/main.cpp](../../../brain/cells/tresonator/main.cpp) |
-| The network: `tres::Resonator`, `tres::Ladder`, `tres::Line` | [brain/cells/tresonator/Resonator.hpp](../../../brain/cells/tresonator/Resonator.hpp), [Resonator.cpp](../../../brain/cells/tresonator/Resonator.cpp) |
-| The panel | [brain/cells/tresonator/panel.lua](../../../brain/cells/tresonator/panel.lua) |
-| The output limiter: `cell::Limiter`, for any cell | [brain/cells/runtime/Limiter.hpp](../../../brain/cells/runtime/Limiter.hpp) |
+| The cell: values, texts, meters | [brain/src/MIXER/TRESONATOR/main.cpp](../../../brain/src/MIXER/TRESONATOR/main.cpp) |
+| The network: `tres::Resonator`, `tres::Ladder`, `tres::Line` | [brain/src/MIXER/TRESONATOR/Resonator.hpp](../../../brain/src/MIXER/TRESONATOR/Resonator.hpp), [Resonator.cpp](../../../brain/src/MIXER/TRESONATOR/Resonator.cpp) |
+| The panel | [brain/src/MIXER/TRESONATOR/panel.lua](../../../brain/src/MIXER/TRESONATOR/panel.lua) |
+| The output limiter: `cell::Limiter`, for any cell | [brain/src/CELLS/runtime/Limiter.hpp](../../../brain/src/CELLS/runtime/Limiter.hpp) |
 | Tests | [test_tresonator.cpp](../../../brain/test/test_tresonator.cpp) (the filters' slope and whistle, the bass, the matrix, each delay's time, the reverbs, the modulation, the bypass, the limiter, the cell against the network), the panel in [test_cellui.cpp](../../../brain/test/test_cellui.cpp) |
 
 It describes itself as `filter`, a stereo pair in and out. 1 is the left side, 2 the right.

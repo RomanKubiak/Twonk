@@ -1,9 +1,9 @@
 # lama: the ACID LAMA
 
 A singing monk on the ACID page: one voice that sings vowels, played on the keys or with a finger on his pad, and put
-through what the rest of the page is for. [Lama.hpp](../../../brain/src/ACID/Lama.hpp),
-[Lama.cpp](../../../brain/src/ACID/Lama.cpp), his face [LamaPanel.cpp](../../../brain/src/ACID/LamaPanel.cpp), the process
-[main.cpp](../../../brain/cells/lama/main.cpp). It is one of the
+through what the rest of the page is for. [Lama.hpp](../../../brain/src/ACID/LAMA/Lama.hpp),
+[Lama.cpp](../../../brain/src/ACID/LAMA/Lama.cpp), his face [LamaPanel.cpp](../../../brain/src/ACID/LAMA/LamaPanel.cpp), the process
+[main.cpp](../../../brain/src/ACID/LAMA/main.cpp). It is one of the
 [instrument cells](../cells.md#instruments-abi-10): up to four, `lama.1.*` to `lama.4.*`, each with a mixer track (ACID
 LAMA, ACID LAMA 2...) and a MIDI OUT destination.
 

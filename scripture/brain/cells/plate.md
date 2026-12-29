@@ -8,12 +8,12 @@ taps a side. The paper's lengths are for 29761 Hz and are scaled to the running 
 
 | Part | Where |
 |---|---|
-| The cell: values, texts, meters | [brain/cells/plate/main.cpp](../../../brain/cells/plate/main.cpp) |
-| The tank: `plate::Plate` | [brain/cells/plate/Plate.hpp](../../../brain/cells/plate/Plate.hpp), [Plate.cpp](../../../brain/cells/plate/Plate.cpp) |
+| The cell: values, texts, meters | [brain/src/MIXER/PLATE/main.cpp](../../../brain/src/MIXER/PLATE/main.cpp) |
+| The tank: `plate::Plate` | [brain/src/MIXER/PLATE/Plate.hpp](../../../brain/src/MIXER/PLATE/Plate.hpp), [Plate.cpp](../../../brain/src/MIXER/PLATE/Plate.cpp) |
 | Tests | [test_effects.cpp](../../../brain/test/test_effects.cpp) (the tank rings and dies away, DECAY, MIX), [test_inserts_cell.cpp](../../../brain/test/test_inserts_cell.cpp) (the cell against the tank) |
 
 It describes itself as `reverb`, a stereo pair in and out, and has a rack strip and a full view
-([panel.lua](../../../brain/cells/plate/panel.lua), [the rack strips](../cells.md#the-rack-strips)).
+([panel.lua](../../../brain/src/MIXER/PLATE/panel.lua), [the rack strips](../cells.md#the-rack-strips)).
 Both draw the tail as the values shape it.
 
 ## Values

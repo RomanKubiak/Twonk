@@ -5,15 +5,15 @@ FM and AM (see [cells.md](../cells.md)): [SHER](https://github.com/sunskiefer/SH
 the MPC, its engine unchanged.
 
 **PolyForm Noncommercial 1.0.0**: not an open source licence. The cell must not be part of a Twonk that
-is sold ([README](../../../brain/cells/sher/README.md), which also says how to leave it out and what
-differs from upstream). Nothing in `cells/sher` may be linked into the core.
+is sold ([README](../../../brain/src/MIXER/SHER/README.md), which also says how to leave it out and what
+differs from upstream). Nothing in `src/MIXER/SHER` may be linked into the core.
 
 | Part | Where |
 |---|---|
-| The cell: values, texts, meters, sidechain, stereo, HIT | [brain/cells/sher/main.cpp](../../../brain/cells/sher/main.cpp) |
-| The engine | `brain/cells/sher/upstream/` |
-| The panel | [brain/cells/sher/panel.lua](../../../brain/cells/sher/panel.lua) |
-| The 96 presets | [brain/cells/sher/presets.lua](../../../brain/cells/sher/presets.lua), made by [brain/tools/sher_presets.py](../../../brain/tools/sher_presets.py) |
+| The cell: values, texts, meters, sidechain, stereo, HIT | [brain/src/MIXER/SHER/main.cpp](../../../brain/src/MIXER/SHER/main.cpp) |
+| The engine | `brain/src/MIXER/SHER/upstream/` |
+| The panel | [brain/src/MIXER/SHER/panel.lua](../../../brain/src/MIXER/SHER/panel.lua) |
+| The 96 presets | [brain/src/MIXER/SHER/presets.lua](../../../brain/src/MIXER/SHER/presets.lua), made by [brain/tools/sher_presets.py](../../../brain/tools/sher_presets.py) |
 | Tests | [test_sher.cpp](../../../brain/test/test_sher.cpp), the panel in [test_cellui.cpp](../../../brain/test/test_cellui.cpp) |
 
 ## The panel

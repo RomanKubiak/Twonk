@@ -8,10 +8,10 @@ parameters, MIDI destination and mixer track the core's. It is not an insert typ
 
 | Part | Where |
 |---|---|
-| The cell | [brain/cells/proone/main.cpp](../../../brain/cells/proone/main.cpp) |
-| The panel's values, the keys, the arpeggiator and its latch, the 40-note sequencer, the step sequencer, the clock | [ProOne.hpp](../../../brain/src/ACID/ProOne.hpp), [ProOne.cpp](../../../brain/src/ACID/ProOne.cpp) |
-| The board: `p1::Board` (the chips and what is round them), `p1::pot` | [ProOneBoard.hpp](../../../brain/src/ACID/ProOneBoard.hpp), [ProOneCircuit.hpp](../../../brain/src/ACID/ProOneCircuit.hpp) (its figures, shared with the [PRO-600](pro600.md)), [ProOneBoard.cpp](../../../brain/src/ACID/ProOneBoard.cpp) |
-| Sessions from before | [ProOneSession.hpp](../../../brain/src/ACID/ProOneSession.hpp), `ProOne::convert` |
+| The cell | [brain/src/ACID/PROONE/main.cpp](../../../brain/src/ACID/PROONE/main.cpp) |
+| The panel's values, the keys, the arpeggiator and its latch, the 40-note sequencer, the step sequencer, the clock | [ProOne.hpp](../../../brain/src/ACID/PROONE/ProOne.hpp), [ProOne.cpp](../../../brain/src/ACID/PROONE/ProOne.cpp) |
+| The board: `p1::Board` (the chips and what is round them), `p1::pot` | [ProOneBoard.hpp](../../../brain/src/ACID/PROONE/ProOneBoard.hpp), [ProOneCircuit.hpp](../../../brain/src/ACID/PROONE/ProOneCircuit.hpp) (its figures, shared with the [PRO-600](pro600.md)), [ProOneBoard.cpp](../../../brain/src/ACID/PROONE/ProOneBoard.cpp) |
+| Sessions from before | [ProOneSession.hpp](../../../brain/src/ACID/PROONE/ProOneSession.hpp), `ProOne::convert` |
 | Tests | [test_proone.cpp](../../../brain/test/test_proone.cpp), [test_proone_board.cpp](../../../brain/test/test_proone_board.cpp) (the board against the manual's figures), [test_synth_cell.cpp](../../../brain/test/test_synth_cell.cpp) |
 
 - Up to four, added and removed on the ACID page: parameters `proone.1.*` to `proone.4.*`, each with a MIDI OUT
@@ -67,7 +67,7 @@ a core while it plays, 1 % at rest, a 128-frame block in 0.3 ms of its 2.7.
 ## Not from the schematic
 
 The manual gives no figure for these, or the part is a trim; they are constants at the top of
-brain/src/ACID/ProOneBoard.cpp:
+brain/src/ACID/PROONE/ProOneBoard.cpp:
 
 - the absolute tuning (the OFFSET trims, taken as set per 5-2) and perfect SCALE and HI TRIM;
 - the noise transistor's level, the wheels' travel;

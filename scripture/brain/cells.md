@@ -30,7 +30,7 @@ GPL-3.0, like the geonkick drum cell),
 [metasonix](cells/metasonix.md), the METASONIX (the TX-1, TX-2, TM-1 and TM-7 tube units as circuits solved sample by sample, checked against ngspice, each front drawn after its photograph),
 [comp3630](cells/comp3630.md), the 3630, and [bbe362](cells/bbe362.md), the BBE 362 (the Alesis compressor and the Sonic Maximizer, lemus's circuits, their fronts in GLITCH's pixels; AGPL-3.0),
 [lex224](cells/lex224.md), the LEX 224 (Lexicon's 224 and 224XL reverberators, their 28 programs on Cineol-X's engine, a git submodule as it has no licence; built only when the units' ROMs are in the source tree),
-[quadraverb](cells/quadraverb.md), the QUADRAVERB (the Alesis QuadraVerb Plus, its own firmware on lemus's model of the unit; AGPL-3.0, and built only when its ROM is in the source tree: [ROMS.md](../../brain/cells/ROMS.md)),
+[quadraverb](cells/quadraverb.md), the QUADRAVERB (the Alesis QuadraVerb Plus, its own firmware on lemus's model of the unit; AGPL-3.0, and built only when its ROM is in the source tree: [ROMS.md](../../brain/ROMS.md)),
 [jd990](cells/jd990.md), the JD-990 (the Roland synthesizer, its own firmware on gearmulator's model of it, and its effects for the slot's sound; GPL-3.0, needs ROMs too),
 [korgm1](cells/korgm1.md), the M1 (the Korg synthesizer, its own OS on lemus's model of it, for the POLY page only; AGPL-3.0, needs ROMs too),
 [virusc](cells/virusc.md), the VIRUS C (the Access synthesizer, likewise, its DSP by dsp56300's emulator; the heaviest there is: some six keys at once),
@@ -51,8 +51,8 @@ track), [drive](cells/drive.md), the DRIVE (the odyssey board's models and the T
 [plate](cells/plate.md), the REVERB (Dattorro's plate). Every insert effect is a cell now but
 [EXTERNAL](external.md), which goes out to an effect on the desk; only the
 channel strips' EQ and compressor still run inside the core (`fx::Slot::setStrip`): they are the
-same sources as the EQ and COMP cells ([Equalizer.hpp](../../brain/src/AUDIO/Equalizer.hpp),
-[Compressor.hpp](../../brain/src/AUDIO/Compressor.hpp)), and a process for each of the hundreds of
+same sources as the EQ and COMP cells ([Equalizer.hpp](../../brain/src/MIXER/EQ/Equalizer.hpp),
+[Compressor.hpp](../../brain/src/MIXER/COMP/Compressor.hpp)), and a process for each of the hundreds of
 strips would be too many.
 
 | Part | Where |
@@ -60,7 +60,7 @@ strips would be too many.
 | The shared layout and the futex calls, used by both sides | [brain/src/CELLS/cell/Abi.hpp](../../brain/src/CELLS/cell/Abi.hpp) |
 | The core's side of one cell: start, watch, restart, the audio pipeline | [brain/src/CELLS/CellHost.hpp](../../brain/src/CELLS/CellHost.hpp), [brain/src/CELLS/CellHost.cpp](../../brain/src/CELLS/CellHost.cpp) |
 | The cells of the insert slots: one per slot, its values as the slot's parameters | [brain/src/CELLS/CellRack.hpp](../../brain/src/CELLS/CellRack.hpp), [brain/src/CELLS/CellRack.cpp](../../brain/src/CELLS/CellRack.cpp) |
-| The runtime every cell links (`cell::run`), and its panel sections | [brain/cells/runtime/](../../brain/cells/runtime/) |
+| The runtime every cell links (`cell::run`), and its panel sections | [brain/src/CELLS/runtime/](../../brain/src/CELLS/runtime/) |
 | A cell's panel: its sections read, its JSON and Lua, the made panel | [brain/src/CELLS/CellUi.hpp](../../brain/src/CELLS/CellUi.hpp), [brain/src/CELLS/CellUi.cpp](../../brain/src/CELLS/CellUi.cpp) |
 | ... drawn on the mixer page | [brain/src/CELLS/CellPanelView.hpp](../../brain/src/CELLS/CellPanelView.hpp), [brain/src/CELLS/CellPanelView.cpp](../../brain/src/CELLS/CellPanelView.cpp) |
 | The cells | `brain/cells/<name>/`, built to `build/aarch64/cells/<name>`, deployed to `~/twonk/cells/<name>` |
@@ -140,7 +140,7 @@ option's index), with the cell's texts; they are the editor's, not session value
   the last one left them. Its layout is `cell::Shared` (Abi.hpp): a header, the cell's
   descriptor, and per instance the parameters, value texts, meters, two MIDI rings and the lane.
 - **Synths that rest.** One whose instrument costs as much silent as sounding stops it after a while of silence. Only a
-  key going down ends that ([Asleep.hpp](../../brain/cells/runtime/Asleep.hpp)): some keyboards send a touch that jitters
+  key going down ends that ([Asleep.hpp](../../brain/src/CELLS/runtime/Asleep.hpp)): some keyboards send a touch that jitters
   for ever. The last of each controller is kept, and given to the instrument before the next note.
 - **Heavy and uneven cells.** A pipelined cell may make its next block in `Processor::after()`, when the last has gone
   out, instead of in `process()`: a block that takes long borrows from the next, for one block more of delay
@@ -214,7 +214,7 @@ the MC-202 are not cells: they run in the core and their tabs stay.
 | Part | Where |
 |---|---|
 | The core's stand-ins: `InstrumentCell`, `SynthCell<S>`, `ProOneCell` | [brain/src/CELLS/SynthCell.hpp](../../brain/src/CELLS/SynthCell.hpp), [brain/src/CELLS/SynthCell.cpp](../../brain/src/CELLS/SynthCell.cpp) |
-| The cell's side: a synth class run from the panel block | [brain/cells/runtime/Instrument.hpp](../../brain/cells/runtime/Instrument.hpp) |
+| The cell's side: a synth class run from the panel block | [brain/src/CELLS/runtime/Instrument.hpp](../../brain/src/CELLS/runtime/Instrument.hpp) |
 | Which control and state is which, for both | [brain/src/CELLS/cell/Instrument.hpp](../../brain/src/CELLS/cell/Instrument.hpp) |
 | The test: each cell against the same synth run in the test, sample for sample | [brain/test/test_synth_cell.cpp](../../brain/test/test_synth_cell.cpp) (`make test_synth_cell`) |
 
@@ -493,10 +493,10 @@ cell's program file carries in two ELF sections of its own:
 | Section | What | From |
 |---|---|---|
 | `.twonk.ui` | A panel in the ctrlr6 JSON format ([ctrlr6.md](ctrlr6.md)), read by libctrlr's `loadPanel` | `twonk_cell(... UI panel.json)` |
-| `.twonk.lua` | Lua: the panel's mechanics, and drawing. `LUA_DATA`: a second file put in front of it in the same chunk, for tables that are generated (the SHER's presets). `LUA_LIB`: one before both, drawing shared by panels: [neon.lua](../../brain/cells/runtime/neon.lua), GLITCH's look as functions (dials, faders, choices, curves, five by five letters; `envelope`, a time and level envelope dragged by its corners with others behind it; `screen`, `strip`, `button`). `RACK`: neon.lua and after it [rack.lua](../../brain/cells/runtime/rack.lua), for a panel with a rack strip (below) | `twonk_cell(... LUA panel.lua [LUA_LIB kit.lua] [LUA_DATA data.lua])`. For a screenshot of a page behind taps, `TWONK_CELL_TAPS="0.2,0.3 0.5,0.7"` taps the canvas there, in shares of it |
+| `.twonk.lua` | Lua: the panel's mechanics, and drawing. `LUA_DATA`: a second file put in front of it in the same chunk, for tables that are generated (the SHER's presets). `LUA_LIB`: one before both, drawing shared by panels: [neon.lua](../../brain/src/CELLS/runtime/neon.lua), GLITCH's look as functions (dials, faders, choices, curves, five by five letters; `envelope`, a time and level envelope dragged by its corners with others behind it; `screen`, `strip`, `button`). `RACK`: neon.lua and after it [rack.lua](../../brain/src/CELLS/runtime/rack.lua), for a panel with a rack strip (below) | `twonk_cell(... LUA panel.lua [LUA_LIB kit.lua] [LUA_DATA data.lua])`. For a screenshot of a page behind taps, `TWONK_CELL_TAPS="0.2,0.3 0.5,0.7"` taps the canvas there, in shares of it |
 | `.twonk.presets` | The effect's presets, for the effect list (below) | `twonk_cell(... PRESETS presets.txt)` |
 
-They are put in by the assembler (`.incbin` in [Sections.S](../../brain/cells/runtime/Sections.S),
+They are put in by the assembler (`.incbin` in [Sections.S](../../brain/src/CELLS/runtime/Sections.S),
 not loaded: the cell never maps them) and read by the core from the file before the cell
 starts (`cellui::readSections`), so nothing crosses the IPC for them and the panel is what the
 binary was built with. `objdump -s -j .twonk.ui <cell>` shows one.
@@ -523,7 +523,7 @@ effect's. DEFAULT is the effect as its cell describes it. EMPTY takes the effect
 the EMPTY button at the foot of every insert's strip in the effects view.
 
 A cell's own presets are in its `.twonk.presets` section, read from the program file the first
-time the list shows them, without starting it ([InsertPresets](../../brain/src/CELLS/InsertPresets.hpp)):
+time the list shows them, without starting it ([InsertPresets](../../brain/src/MIXER/InsertPresets.hpp)):
 
 ```
 # a note
@@ -666,7 +666,7 @@ black in both themes. Every insert effect has both. GLITCH's, RESONATOR's, TUNER
 and QUADRAVERB's full views are their own drawings; the others' are laid out with the kit.
 
 To give an effect one, build it with `twonk_cell(... RACK LUA panel.lua)` and draw with
-[rack.lua](../../brain/cells/runtime/rack.lua):
+[rack.lua](../../brain/src/CELLS/runtime/rack.lua):
 
 | Function | Does |
 |---|---|

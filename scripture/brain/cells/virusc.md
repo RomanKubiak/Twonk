@@ -5,15 +5,15 @@ lemus's model of its two processors (AGPL-3.0; the DSP by dsp56300's emulator, G
 181 values of a program, its effects, its arpeggiator in Twonk's time. It is not an insert, and its inputs are not
 connected: the values that are about them are left out.
 
-**It needs a ROM**, which is not in the repository: [rom/README.md](../../../brain/cells/virusc/rom/README.md).
+**It needs a ROM**, which is not in the repository: [rom/README.md](../../../brain/src/POLY/VIRUSC/rom/README.md).
 
 | Part | Where |
 |---|---|
-| The cell: keeping the firmware's program as the values are, keys, clock, resting | [main.cpp](../../../brain/cells/virusc/main.cpp) |
-| What it says it is | [Describe.hpp](../../../brain/cells/virusc/Describe.hpp) |
-| A program's values: place in its 256 bytes, limits, texts | [Controls.hpp](../../../brain/cells/virusc/Controls.hpp) |
-| The instrument, and what was changed in it | [upstream](../../../brain/cells/virusc/upstream/VERSION.txt) |
-| The panel, on the neon kit; the lists it shows | [panel.lua](../../../brain/cells/virusc/panel.lua), [neon.lua](../../../brain/cells/runtime/neon.lua), [programs.lua](../../../brain/cells/virusc/programs.lua) |
+| The cell: keeping the firmware's program as the values are, keys, clock, resting | [main.cpp](../../../brain/src/POLY/VIRUSC/main.cpp) |
+| What it says it is | [Describe.hpp](../../../brain/src/POLY/VIRUSC/Describe.hpp) |
+| A program's values: place in its 256 bytes, limits, texts | [Controls.hpp](../../../brain/src/POLY/VIRUSC/Controls.hpp) |
+| The instrument, and what was changed in it | [upstream](../../../brain/src/POLY/VIRUSC/upstream/VERSION.txt) |
+| The panel, on the neon kit; the lists it shows | [panel.lua](../../../brain/src/POLY/VIRUSC/panel.lua), [neon.lua](../../../brain/src/CELLS/runtime/neon.lua), [programs.lua](../../../brain/src/POLY/VIRUSC/programs.lua) |
 | Tests | [test_virusc.cpp](../../../brain/test/test_virusc.cpp), the panel in [test_cellui.cpp](../../../brain/test/test_cellui.cpp) |
 
 Where it plays, its strip, its MIDI destination and how the session keeps it: as the [JD-990](jd990.md) on POLY. It
@@ -58,7 +58,7 @@ values, and those are the panel's.
 It is the heaviest cell there is. A core's share on the brain, chords of six keys through 21 programs: 66 % on average,
 84 % the heaviest program; four keys 63 %, eight 70 %; about 25 % with no key down; under 1 % at rest. Out of the box
 lemus's core took half as much again; what was done about it is in
-[VERSION.txt](../../../brain/cells/virusc/upstream/VERSION.txt), and the sound is the same sample for sample.
+[VERSION.txt](../../../brain/src/POLY/VIRUSC/upstream/VERSION.txt), and the sound is the same sample for sample.
 
 - **Its blocks are uneven**, up to nearly twice the average. So a block is made after the one before has gone out
   (`cell::Processor::after`), and a long one borrows from the next: one block more of delay, 11.6 ms.

@@ -5,14 +5,14 @@ Three distortion pedals on one board, GREEN into DRIVE into BLACK (see [cells.md
 [openrig-fx](https://github.com/Siryu6/openrig-fx) v0.4.0, ported from Rust to C++.
 
 **GPL-3.0-or-later**, as upstream: the licence covers this cell's program and stops there. Nothing in
-`cells/openrig` may be linked into the core ([README](../../../brain/cells/openrig/README.md)).
+`src/MIXER/OPENRIG` may be linked into the core ([README](../../../brain/src/MIXER/OPENRIG/README.md)).
 
 | Part | Where |
 |---|---|
-| The board: values, texts, meters, footswitches, INPUT and MIX | [brain/cells/openrig/main.cpp](../../../brain/cells/openrig/main.cpp) |
-| The pedals: `orx::GreenDrive`, `orx::Drive`, `orx::BlackDist` | [brain/cells/openrig/Pedals.hpp](../../../brain/cells/openrig/Pedals.hpp), [Pedals.cpp](../../../brain/cells/openrig/Pedals.cpp) |
-| What they are made of: oversampling, ADAA, diodes, capacitors, smoothing | [brain/cells/openrig/Dsp.hpp](../../../brain/cells/openrig/Dsp.hpp), [Dsp.cpp](../../../brain/cells/openrig/Dsp.cpp) |
-| The panel, and OpenRig's presets | [brain/cells/openrig/panel.lua](../../../brain/cells/openrig/panel.lua) |
+| The board: values, texts, meters, footswitches, INPUT and MIX | [brain/src/MIXER/OPENRIG/main.cpp](../../../brain/src/MIXER/OPENRIG/main.cpp) |
+| The pedals: `orx::GreenDrive`, `orx::Drive`, `orx::BlackDist` | [brain/src/MIXER/OPENRIG/Pedals.hpp](../../../brain/src/MIXER/OPENRIG/Pedals.hpp), [Pedals.cpp](../../../brain/src/MIXER/OPENRIG/Pedals.cpp) |
+| What they are made of: oversampling, ADAA, diodes, capacitors, smoothing | [brain/src/MIXER/OPENRIG/Dsp.hpp](../../../brain/src/MIXER/OPENRIG/Dsp.hpp), [Dsp.cpp](../../../brain/src/MIXER/OPENRIG/Dsp.cpp) |
+| The panel, and OpenRig's presets | [brain/src/MIXER/OPENRIG/panel.lua](../../../brain/src/MIXER/OPENRIG/panel.lua) |
 | Tests | [test_openrig.cpp](../../../brain/test/test_openrig.cpp) (upstream's 17 reference renders, settings at random, the cell against the pedals), the panel in [test_cellui.cpp](../../../brain/test/test_cellui.cpp) |
 
 ## The pedals

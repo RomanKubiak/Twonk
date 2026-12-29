@@ -6,10 +6,10 @@ path, the gadget and `limbs/stardust/` were removed on 2026-12-13.
 
 | Part | Where |
 |---|---|
-| The cell | [brain/cells/stardust_lpd/main.cpp](../../../brain/cells/stardust_lpd/main.cpp) |
-| The sound: `stardust::Core`, unchanged | [brain/cells/stardust_lpd/StardustCore.h](../../../brain/cells/stardust_lpd/StardustCore.h), [LICENSE](../../../brain/cells/stardust_lpd/LICENSE) |
+| The cell | [brain/src/MIXER/STARDUST_LPD/main.cpp](../../../brain/src/MIXER/STARDUST_LPD/main.cpp) |
+| The sound: `stardust::Core`, unchanged | [brain/src/MIXER/STARDUST_LPD/StardustCore.h](../../../brain/src/MIXER/STARDUST_LPD/StardustCore.h), [LICENSE](../../../brain/src/MIXER/STARDUST_LPD/LICENSE) |
 | The core's side: a cell per STARDUST slot | [brain/src/CELLS/CellRack.hpp](../../../brain/src/CELLS/CellRack.hpp), [brain/src/CELLS/CellRack.cpp](../../../brain/src/CELLS/CellRack.cpp) |
-| Its panel, carried in the program ([Panels](../cells.md#panels)) | [panel.lua](../../../brain/cells/stardust_lpd/panel.lua) |
+| Its panel, carried in the program ([Panels](../cells.md#panels)) | [panel.lua](../../../brain/src/MIXER/STARDUST_LPD/panel.lua) |
 
 ## The emulation
 

@@ -4,8 +4,9 @@ This file records the local C++ naming and layout conventions so future users or
 
 ## File Layout
 
-- Public project headers live in `include/`.
-- Implementations live in `src/`.
+- `brain/`: everything in `brain/src/<UNIT>/`, a `.hpp` and its `.cpp` side by side, a folder for each page or
+  service of the application, and in it one for each synth, machine and effect, its name in capitals ([the folders](../brain/src/README.md)).
+- The firmware in `limbs/`: public headers in `include/`, implementations in `src/`.
 - Project-owned filenames start with a capital letter, for example `Wifi.hpp`, `Wifi.cpp`, `Led.hpp`, and `Main.cpp`.
 - External contract filenames may keep required spelling. `lwipopts.h` must stay lowercase because lwIP includes that exact filename.
 
@@ -40,5 +41,7 @@ This file records the local C++ naming and layout conventions so future users or
   - Member variables that are kept get a trailing `///< ` comment.
 - Keep briefs to one sentence; let the naming carry the rest (see the sparse-comments rule above).
 - Private helpers are documented when their behavior is non-obvious; trivial ones need not be.
-- The generator config lives in `../brain/Doxyfile` (`cd core && doxygen` -> `build/doxygen/html`); it
-  has `HAVE_DOT` on for the graphs and excludes `third_party/`.
+- The generator's settings are in `Doxyfile` at the root (`doxygen` there writes `scripture/api/html`), with
+  `HAVE_DOT` for the graphs and without `third_party/` and `upstream/`.
+- [manual/](manual/) and [developer/](developer/) change with the code they describe, pictures too; `scripture/tools/wiki.py`
+  makes the wiki from them ([developer/wiki.md](developer/wiki.md)).

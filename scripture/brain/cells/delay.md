@@ -8,10 +8,10 @@ of its code is used.
 
 | Part | Where |
 |---|---|
-| The engine: the line, the taps, the loop, the LFO, FREEZE | [brain/cells/delay/Delay.hpp](../../../brain/cells/delay/Delay.hpp) |
-| The cell: its values, their words, the picture's data | [brain/cells/delay/main.cpp](../../../brain/cells/delay/main.cpp) |
-| The panel: its rack strip and its full view | [brain/cells/delay/panel.lua](../../../brain/cells/delay/panel.lua) |
-| 41 presets, for the effect list and the selector: the usual delays, then ones whose times and filters move | [brain/cells/delay/presets.txt](../../../brain/cells/delay/presets.txt) |
+| The engine: the line, the taps, the loop, the LFO, FREEZE | [brain/src/MIXER/DELAY/Delay.hpp](../../../brain/src/MIXER/DELAY/Delay.hpp) |
+| The cell: its values, their words, the picture's data | [brain/src/MIXER/DELAY/main.cpp](../../../brain/src/MIXER/DELAY/main.cpp) |
+| The panel: its rack strip and its full view | [brain/src/MIXER/DELAY/panel.lua](../../../brain/src/MIXER/DELAY/panel.lua) |
+| 41 presets, for the effect list and the selector: the usual delays, then ones whose times and filters move | [brain/src/MIXER/DELAY/presets.txt](../../../brain/src/MIXER/DELAY/presets.txt) |
 | The test: the real cell through CellHost | [brain/test/test_delay.cpp](../../../brain/test/test_delay.cpp) (`make run-test_delay`) |
 
 In the effect list it is with the reverbs and the BBD.
@@ -84,6 +84,6 @@ Any insert can ask for it. The mod matrix reaches all 58 values as well, as it d
 - A tap that stands still is read on whole samples, so a repeat is as bright as the sound that went in. Only a moving
   one is read between samples (a cubic).
 - A bus or a group with a DELAY on it runs on for 45 s after it falls silent, not 2 s: a repeat may still be on its
-  way (`restAfter` in [ChannelMixer.cpp](../../../brain/src/MIX/ChannelMixer.cpp)).
+  way (`restAfter` in [ChannelMixer.cpp](../../../brain/src/MIXER/ChannelMixer.cpp)).
 - The line takes 17 MB of memory at 48 kHz.
 - On the brain (Cortex-A72) one tap takes 1.4 % of a core, four with everything moving 3.6 % (measured 2026-12-29).

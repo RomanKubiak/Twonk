@@ -1,0 +1,437 @@
+#!/usr/bin/env python3
+"""Makes the GitHub wiki of Twonk: the manual, the developer guide, every .md of the repository and the
+source reference that Doxygen reads out of the code, as flat Markdown pages with a sidebar.
+
+    scripture/tools/wiki.py [--out build/wiki] [--no-code] [--check]
+
+--out      where the pages go (default build/wiki, made anew each time)
+--no-code  without the source reference (no Doxygen)
+--check    exit 1 when a link or a picture leads nowhere
+
+It writes files and nothing else: scripture/developer/wiki.md says how they get to GitHub.
+"""
+import argparse, collections, glob, html, os, re, shutil, subprocess, sys, tempfile
+import xml.etree.ElementTree as ET
+
+ROOT = os.path.realpath(os.path.join(os.path.dirname(__file__), '..', '..'))
+BLOB = 'https://github.com/RomanKubiak/Twonk/blob/main/'
+TREE = 'https://github.com/RomanKubiak/Twonk/tree/main/'
+SKIP = ('/upstream/', '/third_party/', 'food/', 'eyes/c2/buildroot/', '/.pio/')
+LIMIT = 400_000   # GitHub stops rendering somewhat above this many bytes
+
+# The order of the sidebar: section, prefix of its pages' names, the folder (or pattern) of its files.
+SECTIONS = [
+    ('User manual', 'Manual', r'scripture/manual/([^/]+)\.md'),
+    ('Developer guide', 'Developer', r'scripture/developer/([^/]+)\.md'),
+    ('Cells', 'Cell', r'scripture/brain/cells/([^/]+)\.md'),
+    ('Brain', 'Brain', r'scripture/brain/(?:mixer/|samples/|tools/)?([^/]+)\.md'),
+    ('Limbs', 'Limb', r'scripture/limbs/(?:[^/]+/)?([^/]+)\.md'),
+    ('Eyes', 'Eyes', r'scripture/eyes/([^/]+)\.md'),
+    ('Body', 'Body', r'scripture/body/(?:[^/]+/)?([^/]+)\.md'),
+    ('Project', 'Project', r'scripture/([^/]+)\.md'),
+    ('Notes beside the code', 'Note', r'(.+)\.md'),
+]
+
+problems = []
+
+
+def git_files():
+    out = subprocess.run(['git', '-C', ROOT, 'ls-files', '--cached', '--others', '--exclude-standard'], capture_output=True, text=True, check=True).stdout
+    return [f for f in out.split('\n') if f and not any(s in '/' + f if s[0] == '/' else f.startswith(s) for s in SKIP) and os.path.exists(os.path.join(ROOT, f))]
+
+
+def read(path):
+    with open(os.path.join(ROOT, path), encoding='utf-8') as f:
+        return f.read()
+
+
+def slug(text):
+    return re.sub(r'-+', '-', re.sub(r'[^\w€+.-]+', '-', text)).strip('-')
+
+
+def title_of(text, path):
+    m = re.search(r'^#\s+(.+?)\s*#*$', text, re.M)
+    return re.sub(r'[`*]|\[([^\]]+)\]\([^)]*\)', lambda x: x.group(1) or '', m.group(1)) if m else os.path.basename(path)
+
+
+class Page:
+    def __init__(self, name, title, section, source, text):
+        self.name, self.title, self.section, self.source, self.text = name, title, section, source, text
+
+
+def collect(files):
+    """The .md files as pages, each in the first section whose pattern takes it."""
+    pages, by_source, names = [], {}, set()
+    for f in files:
+        if not f.endswith('.md') or f in ('README.md', 'scripture/README.md'):
+            continue
+        for section, prefix, pattern in SECTIONS:
+            m = re.fullmatch(pattern, f)
+            if m:
+                break
+        stem = 'start' if f == 'scripture/manual/README.md' else 'start' if f == 'scripture/developer/README.md' else m.group(1)
+        stem = re.sub(r'/README$', '', stem)
+        name = slug(f'{prefix}-{stem.replace("/", "-")}')
+        if name.lower() in names:
+            name = slug(f'{prefix}-' + f[:-3].replace('scripture/', '').replace('/', '-'))
+        names.add(name.lower())
+        text = read(f)
+        p = Page(name, title_of(text, f), section, f, text)
+        pages.append(p)
+        by_source[f] = p
+    return pages, by_source
+
+
+class Pictures:
+    """The pictures the pages use, copied beside them under names of their own."""
+
+    def __init__(self, out):
+        self.dir, self.names = os.path.join(out, 'images'), {}
+        os.makedirs(self.dir)
+
+    def use(self, path):
+        if path not in self.names:
+            name = re.sub(r'^scripture/(manual/images/|)', '', path).replace('/', '-')
+            shutil.copy(os.path.join(ROOT, path), os.path.join(self.dir, name))
+            self.names[path] = name
+        return 'images/' + self.names[path]
+
+
+def shots():
+    """scripture/tools/shots.txt: folder -> [(picture, caption)]."""
+    where = collections.defaultdict(list)
+    for line in read('scripture/tools/shots.txt').split('\n'):
+        if not line or line[0] == '#':
+            continue
+        name, caption, places = line.split('|')[:3]
+        picture = f'scripture/manual/images/{name}.png'
+        if not os.path.exists(os.path.join(ROOT, picture)):
+            continue   # its cell needs a ROM that is not here
+        for place in places.split():
+            where[place].append((picture, caption))
+    return where
+
+
+def relink(page, by_source, pictures):
+    """The page's text with its links leading to the wiki's pages, to pictures beside them, or to the repository."""
+    base = os.path.dirname(page.source)
+
+    def target(link, image):
+        if re.match(r'[a-z]+:|#', link):
+            return link
+        path, _, anchor = link.partition('#')
+        path = os.path.normpath(os.path.join(base, path.replace('%20', ' ')))
+        full = os.path.join(ROOT, path)
+        if path in by_source:
+            return by_source[path].name + ('#' + anchor if anchor else '')
+        if path == 'README.md' or path == 'scripture/README.md':
+            return 'Home'
+        if path == 'scripture/api':
+            return 'Code'
+        if not os.path.exists(full):
+            problems.append(f'{page.source}: {link} leads nowhere')
+            return link
+        if image or path.endswith(('.png', '.jpg', '.svg', '.webp', '.gif')):
+            return pictures.use(path)
+        return (TREE if os.path.isdir(full) else BLOB) + path.replace(' ', '%20') + ('#' + anchor if anchor else '')
+
+    out, code = [], False
+    for line in page.text.split('\n'):
+        if re.match(r'\s*(```|~~~)', line):
+            code = not code
+        elif not code:
+            parts = re.split(r'(`[^`]*`(?!\]))', line)   # not inside `code`, unless the code is a link's text
+            for i, part in enumerate(parts):
+                if i % 2 == 0:
+                    parts[i] = re.sub(r'(\]\()(<[^>]+>|[^)\s]+)(\s+"[^"]*")?\)', lambda m: m.group(1) + target(m.group(2).strip('<>'), False) + (m.group(3) or '') + ')', part)
+                    parts[i] = re.sub(r'(<img[^>]*src=")([^"]+)(")', lambda m: m.group(1) + target(m.group(2), True) + m.group(3), parts[i])
+            line = ''.join(parts)
+        out.append(line)
+    return '\n'.join(out)
+
+
+# ---- the source reference -------------------------------------------------------------------------
+
+class Code:
+    """What Doxygen knows of the sources, a page for each folder."""
+
+    def __init__(self):
+        self.files = {}                                  # path -> (brief, detail)
+        self.things = collections.defaultdict(list)      # path -> [(line, kind, name, anchor, element)]
+        self.where = {}                                  # refid -> (page, anchor)
+
+    @staticmethod
+    def folder(path):
+        """The folder whose page a file is on."""
+        parts = path.split('/')
+        if path.startswith('brain/src/') and len(parts) > 4 and parts[3].isupper():   # an effect's, a synth's, a machine's own
+            return '/'.join(parts[:4])
+        for depth, start in ((3, 'brain/src/'), (2, 'brain/'), (2, 'limbs/'), (2, 'eyes/')):
+            if path.startswith(start):
+                return '/'.join(parts[:depth]) if len(parts) > depth else os.path.dirname(path)
+        return os.path.dirname(path)
+
+    @staticmethod
+    def page_name(folder):
+        return slug('Code-' + folder.replace('brain/src/', '').replace('/', '-'))
+
+    def load(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            conf = read('Doxyfile') + f'\nOUTPUT_DIRECTORY={tmp}\nGENERATE_HTML=NO\nGENERATE_XML=YES\nXML_PROGRAMLISTING=NO\nHAVE_DOT=NO\n' \
+                'EXTRACT_ALL=YES\nEXTRACT_PRIVATE=NO\nEXTRACT_STATIC=NO\nEXTRACT_ANON_NSPACES=NO\nWARN_IF_INCOMPLETE_DOC=NO\nWARNINGS=NO\nWARN_LOGFILE=/dev/null\n'
+            conf = re.sub(r'^USE_MDFILE_AS_MAINPAGE.*$', '', conf, flags=re.M).replace('*.dox *.md', '*.dox')
+            conf = re.sub(r'^INPUT( *)= README.md scripture', r'INPUT\1=', conf, flags=re.M)
+            subprocess.run(['doxygen', '-'], input=conf, text=True, cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
+            for f in sorted(os.listdir(tmp + '/xml')):
+                if f.endswith('.xml') and f != 'index.xml':
+                    self.take(ET.parse(f'{tmp}/xml/{f}').getroot().find('compounddef'))
+
+    def place(self, element):
+        loc = element.find('location')
+        path = os.path.relpath(os.path.join(ROOT, loc.get('file', '')), ROOT) if loc is not None else ''
+        return path, int(loc.get('line') or 0) if loc is not None else 0
+
+    def take(self, c):
+        if c is None:
+            return
+        kind, name = c.get('kind'), c.findtext('compoundname')
+        if kind == 'file':
+            self.files[self.place(c)[0]] = c
+        if kind in ('class', 'struct', 'union') and not re.search(r'(^|::)@|anonymous', name):
+            path, line = self.place(c)
+            self.add(path, line, kind, name, c.get('id'), c)
+        if kind in ('namespace', 'file') and '@' not in name:
+            for m in c.iter('memberdef'):
+                path, line = self.place(m)
+                if m.get('kind') in ('function', 'enum') and m.findtext('name') and not (kind == 'file' and m.get('id') in self.where):
+                    self.add(path, line, m.get('kind'), (name + '::' if kind == 'namespace' else '') + m.findtext('name'), m.get('id'), m)
+
+    def add(self, path, line, kind, name, ref, element):
+        if ref in self.where or path.startswith('..'):
+            return
+        anchor = re.sub(r'[^\w-]', '', f'{kind} {name}'.lower().replace(' ', '-'))
+        self.where[ref] = (self.page_name(self.folder(path)), anchor)
+        self.things[path].append((line, kind, name, anchor, element))
+
+    # -- Doxygen's XML as Markdown
+    def md(self, e):
+        if e is None:
+            return ''
+        out = [esc(e.text or '')]
+        for c in e:
+            t = c.tag
+            if t == 'para':
+                out.append('\n\n' + self.md(c).strip() + '\n\n')
+            elif t == 'ref':
+                page = self.where.get(c.get('refid')) or self.where.get((c.get('refid') or '').rsplit('_1', 1)[0])
+                out.append(f'[{self.md(c)}]({page[0]}#{page[1]})' if page else f'`{plain(c)}`')
+            elif t == 'computeroutput':
+                out.append(f'`{plain(c)}`')
+            elif t in ('emphasis', 'bold'):
+                mark = '*' if t == 'emphasis' else '**'
+                out.append(mark + self.md(c).strip() + mark)
+            elif t in ('itemizedlist', 'orderedlist'):
+                items = [' '.join(self.md(i).split()) for i in c.findall('listitem')]
+                out.append('\n\n' + '\n'.join(('- ' if t == 'itemizedlist' else '1. ') + i for i in items) + '\n\n')
+            elif t == 'parameterlist':
+                rows = [f'- `{plain(i.find("parameternamelist")).strip()}`: {" ".join(self.md(i.find("parameterdescription")).split())}' for i in c.findall('parameteritem')]
+                out.append('\n\n' + '\n'.join(rows) + '\n\n')
+            elif t == 'simplesect':
+                word = {'return': 'Returns', 'note': 'Note:', 'warning': 'Warning:', 'see': 'See'}.get(c.get('kind'), '')
+                out.append('\n\n' + word + ' ' + ' '.join(self.md(c).split()) + '\n\n')
+            elif t in ('programlisting', 'verbatim', 'preformatted'):
+                lines = [plain(x) for x in c.findall('codeline')] if t == 'programlisting' else [plain(c).strip('\n')]
+                out.append('\n\n```\n' + '\n'.join(lines) + '\n```\n\n')
+            elif t == 'table':
+                rows = [[' '.join(self.md(x).split()) for x in r.findall('entry')] for r in c.findall('row')]
+                if rows:
+                    out.append('\n\n' + '\n'.join('| ' + ' | '.join(r) + ' |' + ('\n|' + '---|' * len(r) if i == 0 else '') for i, r in enumerate(rows)) + '\n\n')
+            elif t == 'ulink':
+                out.append(f'[{self.md(c)}]({c.get("url")})')
+            elif t == 'linebreak':
+                out.append('\n')
+            elif t == 'sp':
+                out.append(' ')
+            else:
+                out.append(self.md(c) or {'ndash': '–', 'mdash': '—', 'nonbreakablespace': ' '}.get(t, ''))
+            out.append(esc(c.tail or ''))
+        return ''.join(out)
+
+    def words(self, e):
+        """Brief and detail in one cell of a table."""
+        return ' '.join((self.md(e.find('briefdescription')) + ' ' + self.md(e.find('detaileddescription')) + ' ' + self.md(e.find('inbodydescription'))).split()).replace('|', '\\|')
+
+    def describe(self, e):
+        text = self.md(e.find('briefdescription')).strip() + '\n\n' + self.md(e.find('detaileddescription')).strip()
+        return re.sub(r'\n{3,}', '\n\n', text).strip()
+
+    def compound(self, e):
+        """A class or struct: what it is, then its public members."""
+        out = [self.describe(e)]
+        bases = [plain(b) for b in e.findall('basecompoundref')]
+        if bases:
+            out.append('Is a ' + ', '.join(f'`{b}`' for b in bases) + '.')
+        rows = []
+        for s in e.findall('sectiondef'):
+            if not s.get('kind', '').startswith(('public', 'user-defined')):
+                continue
+            for m in s.findall('memberdef'):
+                if m.get('prot') != 'public' or '@' in (m.findtext('name') or '@'):
+                    continue
+                kind, text = m.get('kind'), self.words(m)
+                if kind == 'function':
+                    sig = signature(m)
+                    if not text and re.search(r'^~|= ?(delete|default)$', m.findtext('name') + (m.findtext('argsstring') or '')):
+                        continue
+                elif kind == 'enum':
+                    sig = 'enum ' + m.findtext('name')
+                    text = (text + ' ' + enum_values(self, m)).strip()
+                else:
+                    sig = f'{plain(m.find("type"))} {m.findtext("name")}'.strip()
+                rows.append(f'| `{sig.replace("|", chr(92) + "|")}` | {text} |')
+        if rows:
+            out.append('| Member | |\n|---|---|\n' + '\n'.join(rows))
+        return '\n\n'.join(x for x in out if x)
+
+    def pages(self, where, by_source, pictures):
+        folders = collections.defaultdict(list)
+        for path in sorted(set(self.files) | set(self.things)):
+            if os.path.exists(os.path.join(ROOT, path)) and path.endswith(('.hpp', '.h', '.cpp', '.c', '.inc')):
+                folders[self.folder(path)].append(path)
+        made = []
+        for folder, paths in sorted(folders.items()):
+            name = self.page_name(folder)
+            out = [f'# {folder}', '']
+            readme = re.search(rf'^\| \[{re.escape(folder.split("/")[-1])}\]\([^)]*\) \| (.*) \|$', read('brain/src/README.md'), re.M) if folder.startswith('brain/src/') else None
+            if readme:
+                out += [re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', readme.group(1)) + '.', '']
+            doc = by_source.get(f'scripture/brain/cells/{folder.split("/")[-1].lower()}.md')
+            if doc:
+                out += [f'What it is and how it works: [{doc.title}]({doc.name}).', '']
+            for picture, caption in where.get(folder, []):
+                out += [f'![{caption}]({pictures.use(picture)})', f'*{caption}*', '']
+            out += ['| File | |', '|---|---|']
+            for p in paths:
+                c = self.files.get(p)
+                out.append(f'| [{os.path.relpath(p, folder)}]({BLOB}{p}) | {self.words(c) if c is not None else ""} |')
+            out.append('')
+            for p in paths:
+                things = sorted(self.things.get(p, []), key=lambda t: t[0])
+                if not things or p.endswith('.inc'):   # tables: Doxygen takes their rows for functions
+                    continue
+                out += [f'## {os.path.relpath(p, folder)}', '']
+                for line, kind, title, _, e in things:
+                    out += [f'### {kind} {title}', '']
+                    if kind == 'function':
+                        out += [f'`{signature(e)}`', '', self.describe(e)]
+                    elif kind == 'enum':
+                        out += [self.describe(e), '', enum_values(self, e)]
+                    else:
+                        out += [self.compound(e)]
+                    out += ['', f'[Line {line}]({BLOB}{p}#L{line})', '']
+            text = re.sub(r'\n{3,}', '\n\n', '\n'.join(out))
+            made.append(Page(name, folder, 'Source', folder, text))
+            if len(text.encode()) > LIMIT:
+                problems.append(f'{name}: {len(text.encode()) // 1000} kB, more than GitHub renders')
+        return made
+
+
+def esc(text):
+    return re.sub(r'([<>*_\[\]])', lambda m: {'<': '&lt;', '>': '&gt;'}.get(m.group(1), '\\' + m.group(1)), text)
+
+
+def plain(e):
+    return "".join(e.itertext()) if e is not None else ""
+
+
+def signature(m):
+    return ' '.join(f'{plain(m.find("type"))} {m.findtext("name")}{m.findtext("argsstring") or ""}'.split())
+
+
+def enum_values(code, m):
+    values = [(v.findtext('name'), code.words(v)) for v in m.findall('enumvalue')]
+    return ', '.join(f'`{n}`' + (f' ({w.rstrip(".")})' if w else '') for n, w in values)
+
+
+# ---- the frame around the pages --------------------------------------------------------------------
+
+def order(pages):
+    """Pages of the manual and the guide in the order their first page lists them, the others by title."""
+    start = next((p for p in pages if p.name.endswith('-start')), None)
+    listed = re.findall(r'\]\(([\w-]+)\)', start.text) if start else []
+    rank = {n: i for i, n in reversed(list(enumerate(listed, 1)))}
+    return sorted(pages, key=lambda p: (0 if p is start else rank.get(p.name, 999), p.title.lower()))
+
+
+def sidebar(groups):
+    out = ['**[Home](Home)**', '']
+    for section, pages in groups:
+        opened = ' open' if section in ('User manual', 'Developer guide') else ''
+        out += [f'<details{opened}><summary><b>{section}</b></summary>', '']
+        out += [f'- [{p.title}]({p.name})' for p in pages] + ['', '</details>', '']
+    return '\n'.join(out)
+
+
+def home(groups, by_source):
+    first = read('README.md').split('\n| Folder')[0].strip()
+    out = [first, '']
+    for section, pages in groups:
+        out += [f'## {section}', '']
+        if len(pages) > 24:
+            out += [', '.join(f'[{p.title}]({p.name})' for p in pages), '']
+        else:
+            out += [f'- [{p.title}]({p.name})' for p in pages] + ['']
+    return '\n'.join(out)
+
+
+def main():
+    a = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
+    a.add_argument('--out', default=os.path.join(ROOT, 'build', 'wiki'))
+    a.add_argument('--no-code', action='store_true')
+    a.add_argument('--check', action='store_true')
+    o = a.parse_args()
+    if os.path.isdir(o.out):
+        if os.listdir(o.out) and not os.path.exists(os.path.join(o.out, '_Sidebar.md')):
+            sys.exit(f'{o.out} holds something that is not a wiki: not touched')
+        for f in os.listdir(o.out):   # a clone's .git stays
+            if f != '.git':
+                p = os.path.join(o.out, f)
+                shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
+    os.makedirs(o.out, exist_ok=True)
+    pages, by_source = collect(git_files())
+    pictures, where = Pictures(o.out), shots()
+    for p in pages:
+        p.text = relink(p, by_source, pictures)
+        cell = re.fullmatch(r'scripture/brain/cells/([\w]+)\.md', p.source)
+        if cell:   # its panel under the title, and the way to its code
+            source = next(iter(glob.glob(os.path.join(ROOT, 'brain/src/*', cell.group(1).upper()))), '').replace(ROOT + '/', '')
+            shown = ''.join(f'\n![{c}]({pictures.use(i)})\n' for i, c in where.get(source, [])[:1])
+            code = '' if o.no_code or not source else f'\nIts code: [{source}]({Code.page_name(source)}).\n'
+            p.text = re.sub(r'^(# .*\n)', lambda m: m.group(1) + shown + code, p.text, count=1, flags=re.M)
+    if not o.no_code:
+        code = Code()
+        code.load()
+        pages += code.pages(where, by_source, pictures)
+    names = collections.Counter(p.name.lower() for p in pages)
+    problems.extend(f'two pages are called {n}' for n, c in names.items() if c > 1)
+    groups = [(s, order([p for p in pages if p.section == s])) for s in [x[0] for x in SECTIONS] + ['Source']]
+    groups = [(s, g) for s, g in groups if g]
+    known = {p.name for p in pages} | {'Home'}
+    for p in pages:
+        for link in re.findall(r'\]\(([\w€+.-]+)(?:#[^)]*)?\)', p.text if p.section == 'Source' else ''):
+            if link not in known:
+                problems.append(f'{p.name}: no page {link}')
+        with open(os.path.join(o.out, p.name + '.md'), 'w', encoding='utf-8') as f:
+            f.write(p.text)
+    for name, text in (('Home', home(groups, by_source)), ('_Sidebar', sidebar(groups)), ('_Footer', 'Made by `scripture/tools/wiki.py` from the repository: change the files there, not these pages.')):
+        with open(os.path.join(o.out, name + '.md'), 'w', encoding='utf-8') as f:
+            f.write(text + '\n')
+    size = sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(o.out) for f in fs if '.git' not in d)
+    print(f'{len(pages) + 1} pages, {len(pictures.names)} pictures, {size / 1e6:.1f} MB in {o.out}')
+    for p in sorted(set(problems)):
+        print('  ' + p, file=sys.stderr)
+    sys.exit(1 if o.check and problems else 0)
+
+
+if __name__ == '__main__':
+    main()

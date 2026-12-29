@@ -35,6 +35,6 @@ Presets leave out where an insert's sidechain and notes come from: that belongs 
 
 ## Code
 
-[RoutingView](../../brain/src/MIX/RoutingView.hpp) draws and patches; `CellRack::ports` lists the effects;
+[RoutingView](../../brain/src/MIXER/RoutingView.hpp) draws and patches; `CellRack::ports` lists the effects;
 [NoteRoutes](../../brain/src/NOTES/NoteRoutes.hpp) turns a sequencer's target into a jack and a voice;
 [Synths](../../brain/src/CELLS/Synths.hpp) says which synths are there.

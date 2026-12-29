@@ -13,5 +13,7 @@ and the boards and panels it is built from.
 | [food/](food/) | Inputs the code is generated from or loads: the machines' ROMs, SysEx banks, kit archives |
 | [scripture/](scripture/) | All documentation: [scripture/README.md](scripture/README.md) is the index |
 
+How to play it: [the user manual](scripture/manual/README.md). How to work on it: [the developer guide](scripture/developer/README.md).
+
 How to clone it, and what is not in git: [scripture/clone.md](scripture/clone.md). How each part builds:
 [scripture/codebases.md](scripture/codebases.md).

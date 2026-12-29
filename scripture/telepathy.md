@@ -173,7 +173,7 @@ is one implementation of it and not two.
   decoded and resampled on the message thread and handed over through a queue; whatever they displace
   goes back the same way to be deleted. The session's own thread is inside `telepathy::Client` and
   never touches the audio thread.
-- **The look** is the GLITCH cell's, ported from `brain/cells/glitch/panel.lua`: the same palette,
+- **The look** is the GLITCH cell's, ported from `brain/src/MIXER/GLITCH/panel.lua`: the same palette,
   the same five-by-five pixel letters, the night sky and its horizon, glass boxes with neon edges.
   No system font is used for anything but the four text fields.
 - **The password is saved, sealed to this machine.** It goes in the host's project file (and the

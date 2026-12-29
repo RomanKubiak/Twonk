@@ -114,7 +114,7 @@ A mistake in it is shown on the module and leaves the others alone. One call may
 
 ## How it works
 
-[Own.hpp](../../../brain/cells/modular/Own.hpp): a thread of the rack's looks into the folders twice a second (`Depot`), compiles what is in the rack with
+[Own.hpp](../../../brain/src/99E/MODULAR/Own.hpp): a thread of the rack's looks into the folders twice a second (`Depot`), compiles what is in the rack with
 `faust -os` and `g++ -O3` in programs of their own, last in line for the processor, and loads the result; the audio's thread takes it between two blocks.
-For the panel it writes a Lua table of the knobs and jacks. The panel's part is `own` in [panel.lua](../../../brain/cells/modular/panel.lua), on `folder.*`
+For the panel it writes a Lua table of the knobs and jacks. The panel's part is `own` in [panel.lua](../../../brain/src/99E/MODULAR/panel.lua), on `folder.*`
 ([cells.md](../cells.md)), which reads below the modules' folder and nowhere else. Tests: `folders()` in test_modular.cpp, "modules that are folders" in test_cellui.cpp.

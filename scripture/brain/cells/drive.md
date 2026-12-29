@@ -8,13 +8,13 @@ into the cell unchanged.
 
 | Part | Where |
 |---|---|
-| The cell: values, texts, meters | [brain/cells/drive/main.cpp](../../../brain/cells/drive/main.cpp) |
+| The cell: values, texts, meters | [brain/src/MIXER/DRIVE/main.cpp](../../../brain/src/MIXER/DRIVE/main.cpp) |
 | The board's models: `odyssey::Drive` | [limbs/odyssey/include/Drive.hpp](../../../limbs/odyssey/include/Drive.hpp), [limbs/odyssey/src/Drive.cpp](../../../limbs/odyssey/src/Drive.cpp) |
-| The Tone Bender, its gate and cuts: `ToneBender` | [brain/src/AUDIO/ToneBender.hpp](../../../brain/src/AUDIO/ToneBender.hpp), [brain/src/AUDIO/ToneBender.cpp](../../../brain/src/AUDIO/ToneBender.cpp) |
+| The Tone Bender, its gate and cuts: `ToneBender` | [brain/src/MIXER/DRIVE/ToneBender.hpp](../../../brain/src/MIXER/DRIVE/ToneBender.hpp), [brain/src/MIXER/DRIVE/ToneBender.cpp](../../../brain/src/MIXER/DRIVE/ToneBender.cpp) |
 | Tests | [test_inserts_cell.cpp](../../../brain/test/test_inserts_cell.cpp) (the cell against the board's RAT, every model bounded and not a bypass) |
 
 It describes itself as `distortion`, a stereo pair in and out, and has a rack strip and a full view
-([panel.lua](../../../brain/cells/drive/panel.lua), [the rack strips](../cells.md#the-rack-strips)).
+([panel.lua](../../../brain/src/MIXER/DRIVE/panel.lua), [the rack strips](../cells.md#the-rack-strips)).
 Both draw what the chosen model does to a sine.
 
 ## Values

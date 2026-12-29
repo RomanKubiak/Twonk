@@ -7,10 +7,10 @@ only makes up for what the string has lost, in phase with it. When the string is
 
 | Part | Where |
 |---|---|
-| The engine | [brain/cells/endless/Endless.hpp](../../../brain/cells/endless/Endless.hpp) |
-| The cell | [brain/cells/endless/main.cpp](../../../brain/cells/endless/main.cpp) |
-| The panel: rack strip and full view | [brain/cells/endless/panel.lua](../../../brain/cells/endless/panel.lua) |
-| 20 presets | [brain/cells/endless/presets.txt](../../../brain/cells/endless/presets.txt) |
+| The engine | [brain/src/MIXER/ENDLESS/Endless.hpp](../../../brain/src/MIXER/ENDLESS/Endless.hpp) |
+| The cell | [brain/src/MIXER/ENDLESS/main.cpp](../../../brain/src/MIXER/ENDLESS/main.cpp) |
+| The panel: rack strip and full view | [brain/src/MIXER/ENDLESS/panel.lua](../../../brain/src/MIXER/ENDLESS/panel.lua) |
+| 20 presets | [brain/src/MIXER/ENDLESS/presets.txt](../../../brain/src/MIXER/ENDLESS/presets.txt) |
 | The test | [brain/test/test_endless.cpp](../../../brain/test/test_endless.cpp) (`make run-test_endless`) |
 
 ```

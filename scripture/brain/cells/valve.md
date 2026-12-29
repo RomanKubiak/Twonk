@@ -6,13 +6,13 @@ that can be built, and every tube, op-amp, diode and transformer in it can be ch
 
 | Part | Where |
 |---|---|
-| The cell: values, texts, keys, resting | [main.cpp](../../../brain/cells/valve/main.cpp), [Describe.hpp](../../../brain/cells/valve/Describe.hpp) |
-| The instrument: oscillators, envelopes, LFOs, the way of the sound | [Synth.hpp](../../../brain/cells/valve/Synth.hpp) |
-| The circuits: pair, filter, diode ring, op-amp, transformer | [Stages.hpp](../../../brain/cells/valve/Stages.hpp) |
-| The parts around a tube, worked out from it | [Design.hpp](../../../brain/cells/valve/Design.hpp) |
-| The sockets, and the thread that does the soldering | [Bench.hpp](../../../brain/cells/valve/Bench.hpp) |
-| A part's file, the folder of them | [Tube.hpp](../../../brain/cells/valve/Tube.hpp), [Shelf.hpp](../../../brain/cells/valve/Shelf.hpp), [tubes](../../../brain/cells/valve/tubes) |
-| The panel, on the neon kit | [panel.lua](../../../brain/cells/valve/panel.lua), [neon.lua](../../../brain/cells/runtime/neon.lua) |
+| The cell: values, texts, keys, resting | [main.cpp](../../../brain/src/POLY/VALVE/main.cpp), [Describe.hpp](../../../brain/src/POLY/VALVE/Describe.hpp) |
+| The instrument: oscillators, envelopes, LFOs, the way of the sound | [Synth.hpp](../../../brain/src/POLY/VALVE/Synth.hpp) |
+| The circuits: pair, filter, diode ring, op-amp, transformer | [Stages.hpp](../../../brain/src/POLY/VALVE/Stages.hpp) |
+| The parts around a tube, worked out from it | [Design.hpp](../../../brain/src/POLY/VALVE/Design.hpp) |
+| The sockets, and the thread that does the soldering | [Bench.hpp](../../../brain/src/POLY/VALVE/Bench.hpp) |
+| A part's file, the folder of them | [Tube.hpp](../../../brain/src/POLY/VALVE/Tube.hpp), [Shelf.hpp](../../../brain/src/POLY/VALVE/Shelf.hpp), [tubes](../../../brain/src/POLY/VALVE/tubes) |
+| The panel, on the neon kit | [panel.lua](../../../brain/src/POLY/VALVE/panel.lua), [neon.lua](../../../brain/src/CELLS/runtime/neon.lua) |
 | Tests; the circuits against ngspice | [test_valve.cpp](../../../brain/test/test_valve.cpp), [check.cpp](../../../brain/tools/valve/check.cpp) |
 
 The triode's, pentode's and gated beam tube's equations are those of the [METASONIX](metasonix.md) cell.
@@ -22,7 +22,7 @@ The triode's, pentode's and gated beam tube's equations are those of the [METASO
 Every part is a text file in `~/twonk/tubes` on the brain (beside the folder `cells`; `TWONK_TUBES` names another). The
 cell writes its own 23 there when they are missing and looks at the folder every other second: a new file, or a changed
 one, is on the panel's TUBES page within some seconds. What a file says is in
-[README.txt](../../../brain/cells/valve/tubes/README.txt), which is written there too. A SPICE line of Koren's triode
+[README.txt](../../../brain/src/POLY/VALVE/tubes/README.txt), which is written there too. A SPICE line of Koren's triode
 (`MU= EX= KG1= KP= KVB=`) can be pasted in as it is.
 
 A session keeps a part's number. The cell's own have the first 23; a new file gets the next, kept in `numbers.txt`, up to
@@ -82,7 +82,7 @@ of A by, the mixture is moved by too. SWAP changes A and B over and turns MORPH 
 and B can be turned on the other pages. The cyan mark on the slider is where MORPH stands with its modulation. While it is not at A,
 the line under the name VALVE says both names and how far.
 
-They are in [presets.lua](../../../brain/cells/valve/presets.lua), one a line: `{ name, kind, what it shows, how to play it,
+They are in [presets.lua](../../../brain/src/POLY/VALVE/presets.lua), one a line: `{ name, kind, what it shows, how to play it,
 "id=value ..." }`, with a `!` before the values it is there to show, and go into the program in front of the panel's
 Lua (`LUA_DATA`). They are matched in loudness (the level above 200 Hz, a low, middle or high key by kind), none
 peaking much over full scale at velocity 100. `test_valve` plays each one, and fails at an id or a value the synth

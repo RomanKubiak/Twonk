@@ -1,14 +1,14 @@
-diff --git a/brain/cells/modular/Describe.hpp b/brain/cells/modular/Describe.hpp
---- a/brain/cells/modular/Describe.hpp
-+++ b/brain/cells/modular/Describe.hpp
+diff --git a/brain/src/99E/MODULAR/Describe.hpp b/brain/src/99E/MODULAR/Describe.hpp
+--- a/brain/src/99E/MODULAR/Describe.hpp
++++ b/brain/src/99E/MODULAR/Describe.hpp
 @@ -25,3 +25,3 @@ inline const Panel& panelOf(Kind kind)
                                                babyPanel(), envelatorPanel(), borgPanel(), mixolatorPanel(), wogglePanel(), ownPanel(),
 -                                              sequantizerPanel(), jagPanel(), classicPanel(), cityPanel(), omniPanel()};   // in Kind's order
 +                                              sequantizerPanel(), jagPanel(), classicPanel(), cityPanel(), omniPanel(), faustPanel(foldKind)};   // in Kind's order
      return all[static_cast<std::size_t>(kind)];
-diff --git a/brain/cells/modular/Faust.hpp b/brain/cells/modular/Faust.hpp
---- a/brain/cells/modular/Faust.hpp
-+++ b/brain/cells/modular/Faust.hpp
+diff --git a/brain/src/99E/MODULAR/Faust.hpp b/brain/src/99E/MODULAR/Faust.hpp
+--- a/brain/src/99E/MODULAR/Faust.hpp
++++ b/brain/src/99E/MODULAR/Faust.hpp
 @@ -73,2 +73,3 @@ struct dsp {
  #include "faust/diodeladder.hpp"
 +#include "faust/fold.hpp"
@@ -30,9 +30,9 @@ diff --git a/brain/cells/modular/Faust.hpp b/brain/cells/modular/Faust.hpp
          []() -> dsp* { return new Faust_bbd; },
 +        []() -> dsp* { return new Faust_fold; },
      };
-diff --git a/brain/cells/modular/Rack.hpp b/brain/cells/modular/Rack.hpp
---- a/brain/cells/modular/Rack.hpp
-+++ b/brain/cells/modular/Rack.hpp
+diff --git a/brain/src/99E/MODULAR/Rack.hpp b/brain/src/99E/MODULAR/Rack.hpp
+--- a/brain/src/99E/MODULAR/Rack.hpp
++++ b/brain/src/99E/MODULAR/Rack.hpp
 @@ -20,4 +20,4 @@ namespace rack {
  
 -enum Kind : int { collide4, midiCv, mult, audioIo, cvMidi, bxr, vco, vcf, adsr, lfo, vca, mixer, filters, scope, decay, bbd, spinFv1, baby, envelator, borg, mixolator, woggle, own, sequantizer, jag, classic, city, omni, kinds };
@@ -44,10 +44,10 @@ diff --git a/brain/cells/modular/Rack.hpp b/brain/cells/modular/Rack.hpp
      {sequantizer, "sq2", "SEQUANTIZER 2"}, {jag, "jg2", "JAG 2"}, {classic, "cl2", "CLASSIC VCO 2"}, {city, "wc2", "WAVEFORM CITY 2"}, {omni, "om2", "OMNI FILTER 2"},
 +    {foldKind, "fo1", "FOLD 1"},
  };
-diff --git a/brain/cells/modular/faust/fold.dsp b/brain/cells/modular/faust/fold.dsp
+diff --git a/brain/src/99E/MODULAR/faust/fold.dsp b/brain/src/99E/MODULAR/faust/fold.dsp
 new file mode 100644
 --- /dev/null
-+++ b/brain/cells/modular/faust/fold.dsp
++++ b/brain/src/99E/MODULAR/faust/fold.dsp
 @@ -0,0 +1,13 @@
 +// FOLD of the 99€ rack. In: IN, CV (10 V: FOLD's whole way). Out: OUT.
 +declare name "fold";
@@ -62,10 +62,10 @@ new file mode 100644
 +  gain = smooth(1 + 7*min(1, max(0, fold + 0.1*cv)));
 +  folded(x) = sin(1.5707963*x);
 +};
-diff --git a/brain/cells/modular/faust/fold.hpp b/brain/cells/modular/faust/fold.hpp
+diff --git a/brain/src/99E/MODULAR/faust/fold.hpp b/brain/src/99E/MODULAR/faust/fold.hpp
 new file mode 100644
 --- /dev/null
-+++ b/brain/cells/modular/faust/fold.hpp
++++ b/brain/src/99E/MODULAR/faust/fold.hpp
 @@ -0,0 +1,143 @@
 +/* ------------------------------------------------------------
 +name: "fold"
@@ -210,17 +210,17 @@ new file mode 100644
 +};
 +
 +#endif
-diff --git a/brain/cells/modular/main.cpp b/brain/cells/modular/main.cpp
---- a/brain/cells/modular/main.cpp
-+++ b/brain/cells/modular/main.cpp
+diff --git a/brain/src/99E/MODULAR/main.cpp b/brain/src/99E/MODULAR/main.cpp
+--- a/brain/src/99E/MODULAR/main.cpp
++++ b/brain/src/99E/MODULAR/main.cpp
 @@ -44,3 +44,3 @@ public:
          // each has its inputs from this sample; in a ring of cables, and where they are free, they go in this order
 -        constexpr std::array ranks{audioIo, midiCv, decay, woggle, lfo, jag, baby, sequantizer, envelator, adsr, vco, classic, city, mixer, borg, vcf, filters, omni, mixolator, vca, bbd, spinFv1, collide4, bxr, own, mult, cvMidi, scope};
 +        constexpr std::array ranks{audioIo, midiCv, decay, woggle, lfo, jag, baby, sequantizer, envelator, adsr, vco, foldKind, classic, city, mixer, borg, vcf, filters, omni, mixolator, vca, bbd, spinFv1, collide4, bxr, own, mult, cvMidi, scope};
          static_assert(ranks.size() == static_cast<std::size_t>(kinds), "a kind the order does not have would never run");
-diff --git a/brain/cells/modular/panel.lua b/brain/cells/modular/panel.lua
---- a/brain/cells/modular/panel.lua
-+++ b/brain/cells/modular/panel.lua
+diff --git a/brain/src/99E/MODULAR/panel.lua b/brain/src/99E/MODULAR/panel.lua
+--- a/brain/src/99E/MODULAR/panel.lua
++++ b/brain/src/99E/MODULAR/panel.lua
 @@ -13,3 +13,3 @@ local list = { "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "io1", "c
    "en1", "bo1", "mi1", "wo1", "en2", "bo2", "mi2", "wo2", "ow1", "ow2", "ow3", "ow4", "ow5", "ow6", "ow7", "ow8",
 -  "sq1", "jg1", "cl1", "wc1", "om1", "sq2", "jg2", "cl2", "wc2", "om2" }

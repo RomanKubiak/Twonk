@@ -4,15 +4,15 @@ The Alesis HR-16:B's sound board, run from its own sample ROMs on lemus's model 
 then HR-16:B under DRUM MACHINES, puts it on a tab of its own: sixteen tracks, one for each pad, and two stereo
 strips on the mixer, OUT 1 and OUT 2.
 
-**It needs ROMs, which are not in the repository**: [rom/README.md](../../../brain/cells/hr16b/rom/README.md).
+**It needs ROMs, which are not in the repository**: [rom/README.md](../../../brain/src/DRUMS/HR16B/rom/README.md).
 
 | Part | Where |
 |---|---|
-| The cell: hits to the voices, the voices, the levels, the meters | [main.cpp](../../../brain/cells/hr16b/main.cpp) |
-| What it says it is; the sounds | [Describe.hpp](../../../brain/cells/hr16b/Describe.hpp) |
-| A board's own rate to the core's, hits on their sample, rest | [BoardPlayer.hpp](../../../brain/cells/runtime/BoardPlayer.hpp) |
-| The unit's chip, DAC and filters | [upstream](../../../brain/cells/hr16b/upstream/VERSION.txt) |
-| The panel, on the neon kit | [panel.lua](../../../brain/cells/hr16b/panel.lua), [neon.lua](../../../brain/cells/runtime/neon.lua) |
+| The cell: hits to the voices, the voices, the levels, the meters | [main.cpp](../../../brain/src/DRUMS/HR16B/main.cpp) |
+| What it says it is; the sounds | [Describe.hpp](../../../brain/src/DRUMS/HR16B/Describe.hpp) |
+| A board's own rate to the core's, hits on their sample, rest | [BoardPlayer.hpp](../../../brain/src/CELLS/runtime/BoardPlayer.hpp) |
+| The unit's chip, DAC and filters | [upstream](../../../brain/src/DRUMS/HR16B/upstream/VERSION.txt) |
+| The panel, on the neon kit | [panel.lua](../../../brain/src/DRUMS/HR16B/panel.lua), [neon.lua](../../../brain/src/CELLS/runtime/neon.lua) |
 | Every drum machine's sounds, notes and outputs | [DrumMachines.hpp](../../../brain/src/DRUMS/DrumMachines.hpp) |
 | Tests | [test_hr16b.cpp](../../../brain/test/test_hr16b.cpp), [BoardRig.hpp](../../../brain/test/BoardRig.hpp); its tracks and strips in [test_session.cpp](../../../brain/test/test_session.cpp) and [test_mixer.cpp](../../../brain/test/test_mixer.cpp) |
 

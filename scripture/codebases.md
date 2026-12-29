@@ -82,7 +82,7 @@ pio device monitor           # USB serial debug (115200)
 ```
 
 - Config is [limbs/teensy/platformio.ini](../limbs/teensy/platformio.ini) (`env:teensy40`, `framework = arduino`). The Teensy Audio and SD libraries ship with the teensy platform.
-- The audio graph is sketched in [limbs/teensy/src/audio.cpp](../limbs/teensy/src/audio.cpp), editable in the [Audio System Design Tool](https://www.pjrc.com/teensy/gui/).
+- The audio graph is not in the tree; one can be drawn in the [Audio System Design Tool](https://www.pjrc.com/teensy/gui/).
 - Drum kits are the `.zip` archives in [brain/samples/](../brain/samples/); lay the WAVs onto the Audio Shield microSD card.
 
 ## USB names

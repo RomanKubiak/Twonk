@@ -7,12 +7,12 @@ springs), each a delay loop through a chain of allpasses that gives every hit it
 
 | Part | Where |
 |---|---|
-| The cell: values, texts, meters | [brain/cells/spring/main.cpp](../../../brain/cells/spring/main.cpp) |
-| The tank: `spring::Tank` | [brain/cells/spring/Spring.hpp](../../../brain/cells/spring/Spring.hpp), [Spring.cpp](../../../brain/cells/spring/Spring.cpp) |
+| The cell: values, texts, meters | [brain/src/MIXER/SPRING/main.cpp](../../../brain/src/MIXER/SPRING/main.cpp) |
+| The tank: `spring::Tank` | [brain/src/MIXER/SPRING/Spring.hpp](../../../brain/src/MIXER/SPRING/Spring.hpp), [Spring.cpp](../../../brain/src/MIXER/SPRING/Spring.cpp) |
 | Tests | [test_spring.cpp](../../../brain/test/test_spring.cpp) (the tank on the bench: decay, length, stability, cost), [test_spring_cell.cpp](../../../brain/test/test_spring_cell.cpp) (the cell against the tank, SHAKE) |
 
 It describes itself as `reverb`, a stereo pair in and out, and has a rack strip and a full view
-([panel.lua](../../../brain/cells/spring/panel.lua), [the rack strips](../cells.md#the-rack-strips)).
+([panel.lua](../../../brain/src/MIXER/SPRING/panel.lua), [the rack strips](../cells.md#the-rack-strips)).
 Both draw the three springs and have KNOCK.
 
 ## Values
@@ -30,7 +30,7 @@ Both draw the three springs and have KNOCK.
 
 ## Presets
 
-[presets.txt](../../../brain/cells/spring/presets.txt) is embedded in the cell. It lists:
+[presets.txt](../../../brain/src/MIXER/SPRING/presets.txt) is embedded in the cell. It lists:
 - tanks long and short: LONG TANK 3-SPRING, AMP COMBO, SMALL BOX, LONG STUDIO TANK;
 - driven ones: SURF DRIP, DUB SPRING, KICK THE TANK (press SHAKE with it);
 - a few that are no tank at all: DARK WASH, CHIRPLESS ROOM, REVERSE CHIRP.

@@ -7,12 +7,12 @@ and costing nothing, while it is flat or out of the way. Until 2026-12-14 it ran
 
 | Part | Where |
 |---|---|
-| The cell: values, texts, meters | [brain/cells/eq/main.cpp](../../../brain/cells/eq/main.cpp) |
-| The EQ: `fx::Equalizer`, shared with the channel strip | [brain/src/AUDIO/Equalizer.hpp](../../../brain/src/AUDIO/Equalizer.hpp), [brain/src/AUDIO/Equalizer.cpp](../../../brain/src/AUDIO/Equalizer.cpp) |
+| The cell: values, texts, meters | [brain/src/MIXER/EQ/main.cpp](../../../brain/src/MIXER/EQ/main.cpp) |
+| The EQ: `fx::Equalizer`, shared with the channel strip | [brain/src/MIXER/EQ/Equalizer.hpp](../../../brain/src/MIXER/EQ/Equalizer.hpp), [brain/src/MIXER/EQ/Equalizer.cpp](../../../brain/src/MIXER/EQ/Equalizer.cpp) |
 | Tests | [test_inserts_cell.cpp](../../../brain/test/test_inserts_cell.cpp) (the cell against the EQ), [test_effects.cpp](../../../brain/test/test_effects.cpp) (the strip's) |
 
 It describes itself as `eq`, a stereo pair in and out, and has a rack strip and a full view
-([panel.lua](../../../brain/cells/eq/panel.lua), [the rack strips](../cells.md#the-rack-strips)).
+([panel.lua](../../../brain/src/MIXER/EQ/panel.lua), [the rack strips](../cells.md#the-rack-strips)).
 Both draw what its filters do, 20 Hz to 20 kHz, a mark at each band.
 
 ## Values

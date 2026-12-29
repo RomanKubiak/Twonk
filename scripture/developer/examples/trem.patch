@@ -1,0 +1,263 @@
+diff --git a/brain/CMakeLists.txt b/brain/CMakeLists.txt
+index b7e55a2..ae38939 100644
+--- a/brain/CMakeLists.txt
++++ b/brain/CMakeLists.txt
+@@ -561,6 +561,7 @@ twonk_cell(comb SOURCES src/MIXER/COMB/main.cpp RACK LUA src/MIXER/COMB/panel.lu
+ twonk_cell(delay SOURCES src/MIXER/DELAY/main.cpp RACK LUA src/MIXER/DELAY/panel.lua PRESETS src/MIXER/DELAY/presets.txt)
+ # RIOT: a compressor for drums, with its own dirt; ENDLESS: a sustainer that holds a note's partials
+ twonk_cell(riot SOURCES src/MIXER/RIOT/main.cpp RACK LUA src/MIXER/RIOT/panel.lua PRESETS src/MIXER/RIOT/presets.txt)
++twonk_cell(trem SOURCES src/MIXER/TREM/main.cpp RACK LUA src/MIXER/TREM/panel.lua PRESETS src/MIXER/TREM/presets.txt)
+ twonk_cell(endless SOURCES src/MIXER/ENDLESS/main.cpp RACK LUA src/MIXER/ENDLESS/panel.lua PRESETS src/MIXER/ENDLESS/presets.txt)
+ # PS-101: the Eventide Instant Phaser, from its manual and schematic; its rack face in Lua
+ twonk_cell(ps101 SOURCES src/MIXER/PS101/main.cpp RACK LUA src/MIXER/PS101/panel.lua PRESETS src/MIXER/PS101/presets.txt)
+diff --git a/brain/src/CELLS/CellRack.cpp b/brain/src/CELLS/CellRack.cpp
+index a66f5c1..f336af8 100644
+--- a/brain/src/CELLS/CellRack.cpp
++++ b/brain/src/CELLS/CellRack.cpp
+@@ -39,7 +39,7 @@ constexpr Program programs[] = {{fx::ladder, "filter", "ld"},       {fx::eq, "eq
+                                {fx::ps101, "ps101", "ps"},
+                                {fx::metasonix, "metasonix", "ms"},
+                                {fx::comp3630, "comp3630", "a3"}, {fx::bbe362, "bbe362", "be"}, {fx::quadraverb, "quadraverb", "qv"}, {fx::jd990, "jd990", "jd"},
+-                               {fx::lex224, "lex224", "lx"}, {fx::delay, "delay", "dd"}, {fx::riot, "riot", "ri"}, {fx::endless, "endless", "en"}};
++                               {fx::lex224, "lex224", "lx"}, {fx::delay, "delay", "dd"}, {fx::riot, "riot", "ri"}, {fx::endless, "endless", "en"}, {fx::trem, "trem", "tm"}};
+ 
+ /// @brief The drum machines, as types past every insert's.
+ constexpr int machineTypes = CellRack::machineType(0);
+diff --git a/brain/src/MIXER/Effects.cpp b/brain/src/MIXER/Effects.cpp
+index a06edd6..4e7d44e 100644
+--- a/brain/src/MIXER/Effects.cpp
++++ b/brain/src/MIXER/Effects.cpp
+@@ -66,6 +66,7 @@ const std::array<TypeInfo, typeCount>& types()
+         t[delay].name = "DELAY";
+         t[riot].name = "RIOT";
+         t[endless].name = "ENDLESS";
++        t[trem].name = "TREM";
+         return t;
+     }();
+     return list;
+diff --git a/brain/src/MIXER/Effects.hpp b/brain/src/MIXER/Effects.hpp
+index 3ad406f..bcec44f 100644
+--- a/brain/src/MIXER/Effects.hpp
++++ b/brain/src/MIXER/Effects.hpp
+@@ -24,7 +24,7 @@ constexpr int cellParams = 64;     ///< Values of a cell the mod matrix reaches,
+ constexpr int paramsPerSlot = 6;   ///< Values a channel strip stage has (the EQ's and the compressor's six).
+ 
+ /// @brief The effect types. Stored in sessions by number, so new ones go at the end.
+-enum Type : int { none, ladder, eq, comp, drive, reverb, stardust, vacmod, bbd, tube2k2m, spring, alienator, drop, grains, tresonator, glitch, openrig, sher, external, tuner, resonator, comb, ps101, metasonix, comp3630, bbe362, quadraverb, jd990, lex224, delay, riot, endless, typeCount };
++enum Type : int { none, ladder, eq, comp, drive, reverb, stardust, vacmod, bbd, tube2k2m, spring, alienator, drop, grains, tresonator, glitch, openrig, sher, external, tuner, resonator, comb, ps101, metasonix, comp3630, bbe362, quadraverb, jd990, lex224, delay, riot, endless, trem, typeCount };
+ 
+ /// @brief Whether @p type, as an insert, runs as a cell (every type but none and external does).
+ bool isCell(int type);
+diff --git a/brain/src/MIXER/InsertPresets.cpp b/brain/src/MIXER/InsertPresets.cpp
+index 94c28da..b482764 100644
+--- a/brain/src/MIXER/InsertPresets.cpp
++++ b/brain/src/MIXER/InsertPresets.cpp
+@@ -55,6 +55,7 @@ int InsertPresets::categoryOf(int type)
+     case fx::openrig:
+     case fx::metasonix: return 2;
+     case fx::vacmod:
++    case fx::trem:
+     case fx::ps101: return 3;
+     case fx::reverb:
+     case fx::spring:
+diff --git a/brain/src/MIXER/TREM/main.cpp b/brain/src/MIXER/TREM/main.cpp
+new file mode 100644
+index 0000000..c8e7a0f
+--- /dev/null
++++ b/brain/src/MIXER/TREM/main.cpp
+@@ -0,0 +1,89 @@
++/// @file main.cpp
++/// @brief trem: a tremolo in time with the transport. The developer guide's example of an insert (scripture/developer/insert.md).
++#include <algorithm>
++#include <array>
++#include <cmath>
++#include <cstdio>
++#include <memory>
++
++#include "runtime/Cell.hpp"
++
++namespace {
++
++enum ParamId { pRate, pDepth, pShape, pWidth, paramCount };
++enum MeterId { mIn, mOut, meterCount };
++
++constexpr std::array<double, 5> beats{4.0, 2.0, 1.0, 0.5, 0.25};   ///< RATE's names, in quarter notes
++
++/// @brief What the core is told: the values, their boxes on the panel, the audio, the meters.
++void describe(cell::Descriptor& d)
++{
++    std::snprintf(d.name, sizeof d.name, "trem");
++    d.instances = 1;
++    cell::setCategory(d, "modulation");
++    cell::setAudio(d, 2, 2, 1, 1);
++    cell::addOption(d, "rate", "RATE", "TIME", {"1/1", "1/2", "1/4", "1/8", "1/16"}, 3);
++    cell::addParam(d, "depth", "DEPTH", "SHAPE", 0.0f, 1.0f, 0.7f);
++    cell::addParam(d, "shape", "SHAPE", "SHAPE", 0.0f, 1.0f, 0.0f);
++    cell::addParam(d, "width", "WIDTH", "SHAPE", 0.0f, 1.0f, 0.0f);
++    cell::addMeter(d, "in", cell::level);   // the two every panel shows
++    cell::addMeter(d, "out", cell::level);
++}
++
++/// @brief The effect. Only prepare() may allocate; the rest runs on the realtime thread.
++class Tremolo final : public cell::Processor {
++public:
++    void prepare(float sampleRate) override
++    {
++        glide = 1.0f - std::exp(-1.0f / (0.002f * sampleRate));   // 2 ms: a square edge that does not click
++        reset();
++    }
++    void reset() override { now = {1.0f, 1.0f}, peak = {}; }
++    void setParams(const float* values, int count) override { std::copy(values, values + std::min<int>(count, paramCount), v.begin()); }
++
++    void process(const cell::Io& io) override
++    {
++        const double cycle = beats[static_cast<std::size_t>(std::clamp(std::lround(v[pRate]), 0l, 4l))];
++        for (unsigned i = 0; i < io.frames; ++i) {
++            const double phase = (io.transport.beat + io.transport.beatsPerFrame * i) / cycle;
++            for (std::size_t c = 0; c < 2; ++c) {
++                const float to = gainAt(phase + (c == 1 ? 0.5 * static_cast<double>(v[pWidth]) : 0.0));
++                now[c] += glide * (to - now[c]);
++                const float in = io.in[c][i];
++                io.out[c][i] = in * now[c];
++                peak[mIn] = std::max(peak[mIn], std::fabs(in)), peak[mOut] = std::max(peak[mOut], std::fabs(io.out[c][i]));
++            }
++        }
++    }
++    void readMeters(float* m, int count) override
++    {
++        if (count < meterCount) return;
++        std::copy(peak.begin(), peak.end(), m);   // the loudest since it was last asked
++        peak = {};
++    }
++    void paramText(int index, float value, char* out, std::size_t size) const override
++    {
++        if (index == pRate) return;   // an option: its name is in out already
++        std::snprintf(out, size, "%.0f%%", static_cast<double>(value) * 100.0);
++    }
++
++private:
++    /// @brief The gain at @p phase, in cycles: loudest on the beat; SHAPE goes from a sine to a square.
++    float gainAt(double phase) const
++    {
++        const double wave = std::cos(6.283185307179586 * phase), drive = 1.0 + 30.0 * static_cast<double>(v[pShape]);
++        const double up = 0.5 + 0.5 * std::tanh(wave * drive) / std::tanh(drive);
++        return static_cast<float>(1.0 - static_cast<double>(v[pDepth]) * (1.0 - up));
++    }
++
++    std::array<float, paramCount> v{3.0f, 0.7f, 0.0f, 0.0f};
++    std::array<float, 2> now{1.0f, 1.0f};
++    std::array<float, meterCount> peak{};
++    float glide = 0.01f;
++};
++
++std::unique_ptr<cell::Processor> make(int) { return std::make_unique<Tremolo>(); }
++
++}  // namespace
++
++int main(int argc, char** argv) { return cell::run(argc, argv, {describe, make}); }
+diff --git a/brain/src/MIXER/TREM/panel.lua b/brain/src/MIXER/TREM/panel.lua
+new file mode 100644
+index 0000000..cfeae1a
+--- /dev/null
++++ b/brain/src/MIXER/TREM/panel.lua
+@@ -0,0 +1,28 @@
++-- TREM's panel, on the rack kit (src/CELLS/runtime/rack.lua): its strip (onRack) and its full view (onDraw).
++
++-- the gain over two cycles, and where the transport is in them
++local cycles = { [0] = 4, 2, 1, 0.5, 0.25 }
++local function tanh(x) return 1 - 2 / (math.exp(2 * x) + 1) end
++local function wave(x, y, w, h)
++  frameOf(x, y, w, h, green)
++  local depth, drive = param.get("depth"), 1 + 30 * param.get("shape")
++  local function gain(p) return 1 - depth * (0.5 - 0.5 * tanh(cos(2 * math.pi * p) * drive) / tanh(drive)) end
++  columns(x + 4, w - 8, w > 800 and 4 or 3, function(t) return y + h * (0.95 - 0.88 * gain(t * 2)) end, green, y + h - 4)
++  local p = core.beat() / cycles[at("rate")] % 2 / 2
++  rect(x + 4 + p * (w - 8), y + 4, 3, h - 8, { colour = white, fill = true, glow = 6 })
++end
++
++function onRack(w, h)
++  front(w, h, green, "foot", function()
++    camo(211, 0, 0, 400, 250, violet, 1, 0.44)
++    logo("TREM", 24, 34, 290, 88, "split", green)
++    tag("LOUD AND SOFT, IN TIME", 26, 138, 290, 15, white)
++    wave(372, 34, 560, 180)
++    row({ "rate", "depth", "shape", "width" }, 1040, 126, 150, 42, { yellow, green, green, cyan })
++  end)
++end
++
++local view = { name = "TREM", line = "LOUD AND SOFT, IN TIME", seed = 211, style = "split", c = green, cam = violet, lcd = "green", picture = wave,
++  chain = function() return param.text("rate") end,
++  groups = { { { "TIME", yellow, { { "rate" } } }, { "SHAPE", green, { { "depth" }, { "shape" }, { "width" } } } } } }
++function onDraw(w, h) full(w, h, view) end
+diff --git a/brain/src/MIXER/TREM/presets.txt b/brain/src/MIXER/TREM/presets.txt
+new file mode 100644
+index 0000000..a0da2f0
+--- /dev/null
++++ b/brain/src/MIXER/TREM/presets.txt
+@@ -0,0 +1,12 @@
++# TREM's own presets. "preset NAME", then "id value"; a value not named is its default.
++preset Slow Amp
++rate 2
++depth 0.5
++preset Chopper
++rate 4
++depth 1
++shape 1
++preset Side To Side
++rate 3
++depth 0.9
++width 1
+diff --git a/brain/test/Makefile b/brain/test/Makefile
+index 298abaa..9cbc702 100644
+--- a/brain/test/Makefile
++++ b/brain/test/Makefile
+@@ -18,7 +18,7 @@ TESTS = test_locks test_xypad test_clockin test_keyarp test_recorder test_keytri
+         test_drone test_swarmatron test_proone test_proone_board test_mc202 test_wasp test_pif test_lama test_polyseq test_additive test_schaltwerk \
+         test_2k2m test_spring test_hive test_alienator test_mididecode test_videofx test_cell test_cellui \
+         test_cellrack test_alienator_cell test_vacmod_cell test_2k2m_cell test_spring_cell test_bbd \
+-        test_inserts_cell test_screens test_synth_cell test_roll test_drop test_grains test_tresonator test_glitch test_openrig test_sher test_tuner test_resonator test_comb test_delay test_riot test_endless test_insert_sounds test_slicer test_ps101 test_filter test_metasonix test_lemus test_arcade test_machina test_machina_cell
++        test_inserts_cell test_screens test_synth_cell test_roll test_drop test_grains test_tresonator test_glitch test_openrig test_sher test_tuner test_resonator test_comb test_delay test_riot test_trem test_endless test_insert_sounds test_slicer test_ps101 test_filter test_metasonix test_lemus test_arcade test_machina test_machina_cell
+ 
+ # These need a ROM that is not in the repository (ROMS.md): left out without it.
+ LX_BANKS = $(and $(wildcard ../src/MIXER/LEX224/upstream/native-hall/desktop/runtime.hpp),$(wildcard ../src/MIXER/LEX224/rom/lex224.bank),$(wildcard ../src/MIXER/LEX224/rom/lex224xl.bank))
+@@ -374,6 +374,10 @@ delay_test: ../src/MIXER/DELAY/main.cpp ../src/MIXER/DELAY/Delay.hpp ../src/MIXE
+ test_delay: test_delay.cpp ../src/CELLS/CellHost.cpp ../src/CELLS/CellHost.hpp ../src/CELLS/cell/Abi.hpp delay_test
+ 	$(PROGRAM) $(CXXFLAGS) -O2 $(SAN) $(INC) -o $@ test_delay.cpp ../src/CELLS/CellHost.cpp -lpthread
+ # RIOT and ENDLESS: the drum compressor and the sustainer, through their cells
++trem_test: ../src/MIXER/TREM/main.cpp ../src/MIXER/TREM/presets.txt $(CELL_DEPS) sections_rack_trem.o
++	$(PROGRAM) $(CXXFLAGS) -O2 -I../src -I../src/CELLS -o $@ ../src/MIXER/TREM/main.cpp ../src/CELLS/runtime/Cell.cpp sections_rack_trem.o -lpthread
++test_trem: test_trem.cpp CellRig.hpp ../src/CELLS/CellHost.cpp ../src/CELLS/CellHost.hpp ../src/CELLS/cell/Abi.hpp trem_test
++	$(PROGRAM) $(CXXFLAGS) -O2 $(SAN) $(INC) -o $@ test_trem.cpp ../src/CELLS/CellHost.cpp -lpthread
+ riot_test: ../src/MIXER/RIOT/main.cpp ../src/MIXER/RIOT/Riot.hpp ../src/CELLS/cell/Halfband.hpp ../src/MIXER/RIOT/presets.txt $(CELL_DEPS) sections_rack_riot.o
+ 	$(PROGRAM) $(CXXFLAGS) -O2 -I../src -I../src/CELLS -I../src/CELLS/runtime -o $@ ../src/MIXER/RIOT/main.cpp ../src/CELLS/runtime/Cell.cpp sections_rack_riot.o -lpthread
+ endless_test: ../src/MIXER/ENDLESS/main.cpp ../src/MIXER/ENDLESS/Endless.hpp ../src/CELLS/cell/Halfband.hpp ../src/MIXER/ENDLESS/presets.txt $(CELL_DEPS) sections_rack_endless.o
+diff --git a/brain/test/test_trem.cpp b/brain/test/test_trem.cpp
+new file mode 100644
+index 0000000..4dc0d80
+--- /dev/null
++++ b/brain/test/test_trem.cpp
+@@ -0,0 +1,24 @@
++// The TREM insert through CellHost: loud on the beat, quiet between, DEPTH 0 leaves the sound alone.
++#include "CellRig.hpp"
++
++using namespace rig;
++
++int main()
++{
++    Rig r("trem");
++    const auto played = [&](double depth) {   // 1 s of a constant, a cycle every beat: at 120 BPM 0.5 s
++        r.fresh();
++        r.set("rate", 2), r.set("depth", depth);
++        Sound s(1.0);
++        std::fill(s.l.begin(), s.l.end(), 0.5f), std::fill(s.r.begin(), s.r.end(), 0.5f);
++        r.run(s);
++        return s;
++    };
++    const Sound full = played(1.0), none = played(0.0);
++    const double loud = level(full.l, 0.49, 0.51), quiet = level(full.l, 0.74, 0.76);
++    std::printf("on the beat %.3f, between %.3f\n", loud, quiet);
++    CHECK(loud > 0.48 && quiet < 0.03);
++    CHECK(std::fabs(level(none.l, 0.3, 0.9) - 0.5) < 0.001);
++    std::printf("%s\n", failures ? "FAILED" : "ok");
++    return failures ? 1 : 0;
++}

@@ -7,12 +7,12 @@ front, no FFT.
 
 | Part | Where |
 |---|---|
-| The cell: values, texts, meters | [brain/cells/drop/main.cpp](../../../brain/cells/drop/main.cpp) |
-| The shifter: `drop::Shifter` | [brain/cells/drop/DropShifter.hpp](../../../brain/cells/drop/DropShifter.hpp), [DropShifter.cpp](../../../brain/cells/drop/DropShifter.cpp) |
+| The cell: values, texts, meters | [brain/src/MIXER/DROP/main.cpp](../../../brain/src/MIXER/DROP/main.cpp) |
+| The shifter: `drop::Shifter` | [brain/src/MIXER/DROP/DropShifter.hpp](../../../brain/src/MIXER/DROP/DropShifter.hpp), [DropShifter.cpp](../../../brain/src/MIXER/DROP/DropShifter.cpp) |
 | Tests | [test_drop.cpp](../../../brain/test/test_drop.cpp) (the pitch, the splices, the switch and the glide, the crush, the cell against the shifter) |
 
 It describes itself as `pitch`, a stereo pair in and out, and has a rack strip and a full view
-([panel.lua](../../../brain/cells/drop/panel.lua), [the rack strips](../cells.md#the-rack-strips)).
+([panel.lua](../../../brain/src/MIXER/DROP/panel.lua), [the rack strips](../cells.md#the-rack-strips)).
 The strip shows the semitones on a display; STEP and SPLICE are in the full view only.
 
 ## Values
@@ -31,7 +31,7 @@ The strip shows the semitones on a display; STEP and SPLICE are in the full view
 | TONE | OUT | A low-pass on the shifted sound, 400 Hz .. 16 kHz |
 | MIX | OUT | The shifted share: 50 % with SHIFT at -12 is the pedal's OCT + DRY |
 
-DROP, SHIFT and GLIDE can be learnt and modulated like any cell's values, so a pad or a MIDI pedal
+DROP, SHIFT and GLIDE can be modulated like any cell's values, so a pad or a MIDI pedal
 can be the footswitch.
 
 ## How it works

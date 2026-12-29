@@ -5,10 +5,10 @@ one big needle, a squeeze that adds dirt and warmth, pumping. Remade for drums; 
 
 | Part | Where |
 |---|---|
-| The engine | [brain/cells/riot/Riot.hpp](../../../brain/cells/riot/Riot.hpp) |
-| The cell: values, words, the picture's data | [brain/cells/riot/main.cpp](../../../brain/cells/riot/main.cpp) |
-| The panel: rack strip and full view | [brain/cells/riot/panel.lua](../../../brain/cells/riot/panel.lua) |
-| 26 presets | [brain/cells/riot/presets.txt](../../../brain/cells/riot/presets.txt) |
+| The engine | [brain/src/MIXER/RIOT/Riot.hpp](../../../brain/src/MIXER/RIOT/Riot.hpp) |
+| The cell: values, words, the picture's data | [brain/src/MIXER/RIOT/main.cpp](../../../brain/src/MIXER/RIOT/main.cpp) |
+| The panel: rack strip and full view | [brain/src/MIXER/RIOT/panel.lua](../../../brain/src/MIXER/RIOT/panel.lua) |
+| 26 presets | [brain/src/MIXER/RIOT/presets.txt](../../../brain/src/MIXER/RIOT/presets.txt) |
 | The test | [brain/test/test_riot.cpp](../../../brain/test/test_riot.cpp) (`make run-test_riot`) |
 
 ```

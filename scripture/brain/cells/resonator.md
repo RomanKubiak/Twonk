@@ -3,14 +3,14 @@
 Mutable Instruments Rings in any insert slot (see [cells.md](../cells.md)), as Little Fish Audio's
 Resonator plugin plays it: what comes in rings the strings or the modes, or its own exciter plays them.
 GPL-3.0-or-later, in its own process, like OPENRIG
-([README](../../../brain/cells/resonator/README.md)).
+([README](../../../brain/src/MIXER/RESONATOR/README.md)).
 
 | Part | Where |
 |---|---|
-| The cell: Rings run in its 24-frame blocks at 48 kHz, the controls, MIX, STRUM, STRIKE | [brain/cells/resonator/main.cpp](../../../brain/cells/resonator/main.cpp) |
-| Rings, stmlib and the plugin's resampler, unchanged | [brain/cells/resonator/upstream/](../../../brain/cells/resonator/upstream/) |
-| The panel | [brain/cells/resonator/panel.lua](../../../brain/cells/resonator/panel.lua) |
-| Its presets | [brain/cells/resonator/presets.txt](../../../brain/cells/resonator/presets.txt) |
+| The cell: Rings run in its 24-frame blocks at 48 kHz, the controls, MIX, STRUM, STRIKE | [brain/src/MIXER/RESONATOR/main.cpp](../../../brain/src/MIXER/RESONATOR/main.cpp) |
+| Rings, stmlib and the plugin's resampler, unchanged | [brain/src/MIXER/RESONATOR/upstream/](../../../brain/src/MIXER/RESONATOR/upstream/) |
+| The panel | [brain/src/MIXER/RESONATOR/panel.lua](../../../brain/src/MIXER/RESONATOR/panel.lua) |
+| Its presets | [brain/src/MIXER/RESONATOR/presets.txt](../../../brain/src/MIXER/RESONATOR/presets.txt) |
 | Tests | [test_resonator.cpp](../../../brain/test/test_resonator.cpp), the panel in [test_cellui.cpp](../../../brain/test/test_cellui.cpp) |
 
 | Value | Does |

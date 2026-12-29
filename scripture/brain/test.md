@@ -4,7 +4,7 @@ Tests of the parts that need no window and no audio device, built and run on the
 
 | Command, in brain/test | Does |
 |---|---|
-| `make` | builds all 45 tests, then runs them; fails if any does |
+| `make` | builds all the tests (96 at 2026-12-29), then runs them; fails if any does |
 | `make build` | only builds them |
 | `make run-test_looper` | builds and runs one |
 | `make JOBS=4` | four at a time; without it, as many as there are cores and free gigabytes |

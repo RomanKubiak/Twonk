@@ -8,13 +8,13 @@ source. As a cell it gained a sidechain.
 
 | Part | Where |
 |---|---|
-| The cell: values, texts, meters, the sidechain | [brain/cells/comp/main.cpp](../../../brain/cells/comp/main.cpp) |
-| The compressor: `fx::Compressor`, shared with the channel strip | [brain/src/AUDIO/Compressor.hpp](../../../brain/src/AUDIO/Compressor.hpp), [brain/src/AUDIO/Compressor.cpp](../../../brain/src/AUDIO/Compressor.cpp) |
+| The cell: values, texts, meters, the sidechain | [brain/src/MIXER/COMP/main.cpp](../../../brain/src/MIXER/COMP/main.cpp) |
+| The compressor: `fx::Compressor`, shared with the channel strip | [brain/src/MIXER/COMP/Compressor.hpp](../../../brain/src/MIXER/COMP/Compressor.hpp), [brain/src/MIXER/COMP/Compressor.cpp](../../../brain/src/MIXER/COMP/Compressor.cpp) |
 | Tests | [test_inserts_cell.cpp](../../../brain/test/test_inserts_cell.cpp) (the cell against the compressor, EXTERNAL), [test_effects.cpp](../../../brain/test/test_effects.cpp) (the strip's, the key) |
 
 It describes itself as `compressor`, with four channels in (the slot's pair, then the sidechain:
 [cells.md](../cells.md), The sidechain) and a pair out. It has a rack strip and a full view
-([panel.lua](../../../brain/cells/comp/panel.lua), [the rack strips](../cells.md#the-rack-strips)).
+([panel.lua](../../../brain/src/MIXER/COMP/panel.lua), [the rack strips](../cells.md#the-rack-strips)).
 Both draw its curve with the level on it, and the gain taken away over the last seconds. The sidechain is patched on MIX > ROUTING ([routing.md](../routing.md)).
 
 ## Values

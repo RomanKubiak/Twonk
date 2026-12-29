@@ -7,9 +7,9 @@ into the cell unchanged, and the face became the cell's Lua.
 
 | Part | Where |
 |---|---|
-| The cell: values, LFO, meters | [brain/cells/alienator/main.cpp](../../../brain/cells/alienator/main.cpp) |
-| The sound: `alien::Unit` | [brain/cells/alienator/Alienator.hpp](../../../brain/cells/alienator/Alienator.hpp), [Alienator.cpp](../../../brain/cells/alienator/Alienator.cpp) |
-| Its panel, the pedal's face drawn whole ([Panels](../cells.md#panels)) | [brain/cells/alienator/panel.lua](../../../brain/cells/alienator/panel.lua) |
+| The cell: values, LFO, meters | [brain/src/MIXER/ALIENATOR/main.cpp](../../../brain/src/MIXER/ALIENATOR/main.cpp) |
+| The sound: `alien::Unit` | [brain/src/MIXER/ALIENATOR/Alienator.hpp](../../../brain/src/MIXER/ALIENATOR/Alienator.hpp), [Alienator.cpp](../../../brain/src/MIXER/ALIENATOR/Alienator.cpp) |
+| Its panel, the pedal's face drawn whole ([Panels](../cells.md#panels)) | [brain/src/MIXER/ALIENATOR/panel.lua](../../../brain/src/MIXER/ALIENATOR/panel.lua) |
 | Tests | [test_alienator.cpp](../../../brain/test/test_alienator.cpp) (the DSP), [test_alienator_cell.cpp](../../../brain/test/test_alienator_cell.cpp) (the cell, against the DSP on the same beat), the ALIENATOR block of [test_cellui.cpp](../../../brain/test/test_cellui.cpp) (the panel's taps) |
 
 It describes itself as `distortion`, a stereo pair in and out, no MIDI (`alienator --describe`).

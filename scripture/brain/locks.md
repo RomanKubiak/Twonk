@@ -50,7 +50,7 @@ it is chosen again. MIDI tracks have none, and the mixer's faders and pans are n
 own length, so none can be left hanging when the transport stops.
 
 For a cell a lock is three events on the ring that takes its notes, with status bytes that are none of MIDI's.
-The runtime (`cells/runtime/Cell.cpp`) takes them out, cuts the block where a value changes and calls `setParams`
+The runtime (`src/CELLS/runtime/Cell.cpp`) takes them out, cuts the block where a value changes and calls `setParams`
 and `process` for each piece: a cell needs nothing for it but the current runtime. At most 60 begin in one block
 per machine; more than that start a block later, so that the notes always fit.
 

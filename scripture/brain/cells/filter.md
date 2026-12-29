@@ -17,12 +17,12 @@ cells, it is a separate program the core runs, and its sources stay with it.
 
 | Part | Where |
 |---|---|
-| The cell: the values, the models, the oversampling, the loop | [brain/cells/filter/main.cpp](../../../brain/cells/filter/main.cpp) |
-| LADDER | [LadderFilter.hpp](../../../brain/cells/filter/LadderFilter.hpp), [LadderFilter.cpp](../../../brain/cells/filter/LadderFilter.cpp) |
-| POLIVOKS | [Polivoks.hpp](../../../brain/cells/filter/Polivoks.hpp) |
-| SALLEN-KEY, SVF, the half-band filters, the DC filter | [VaFilter.hpp](../../../brain/cells/filter/VaFilter.hpp), [VaFilter.cpp](../../../brain/cells/filter/VaFilter.cpp) |
-| TB-303 | [Acid.hpp](../../../brain/cells/filter/Acid.hpp), over [third_party/open303](../../../brain/third_party/open303) |
-| The panel: its rack strip and its full view | [panel.lua](../../../brain/cells/filter/panel.lua) |
+| The cell: the values, the models, the oversampling, the loop | [brain/src/MIXER/FILTER/main.cpp](../../../brain/src/MIXER/FILTER/main.cpp) |
+| LADDER | [LadderFilter.hpp](../../../brain/src/MIXER/FILTER/LadderFilter.hpp), [LadderFilter.cpp](../../../brain/src/MIXER/FILTER/LadderFilter.cpp) |
+| POLIVOKS | [Polivoks.hpp](../../../brain/src/MIXER/FILTER/Polivoks.hpp) |
+| SALLEN-KEY, SVF, the half-band filters, the DC filter | [VaFilter.hpp](../../../brain/src/MIXER/FILTER/VaFilter.hpp), [VaFilter.cpp](../../../brain/src/MIXER/FILTER/VaFilter.cpp) |
+| TB-303 | [Acid.hpp](../../../brain/src/MIXER/FILTER/Acid.hpp), over [third_party/open303](../../../brain/third_party/open303) |
+| The panel: its rack strip and its full view | [panel.lua](../../../brain/src/MIXER/FILTER/panel.lua) |
 | The POLIVOKS' circuit, and the fit against it | [brain/tools/polivoks/core.cir](../../../brain/tools/polivoks/core.cir), [fit.cpp](../../../brain/tools/polivoks/fit.cpp) |
 | Tests | [test_filter.cpp](../../../brain/test/test_filter.cpp) (the models, the POLIVOKS against the circuit), [test_inserts_cell.cpp](../../../brain/test/test_inserts_cell.cpp) (the LADDER against its filter) |
 
@@ -133,7 +133,7 @@ is louder than what goes in, as on the instrument; turn MIX or the strip down fo
 
 To run the fit again (on 192.168.41.1, where ngspice is):
 
-    cd brain/tools/polivoks && g++ -O2 -std=c++20 -I../../cells/filter -o /tmp/pvfit fit.cpp && /tmp/pvfit
+    cd brain/tools/polivoks && g++ -O2 -std=c++20 -I../../src/MIXER/FILTER -o /tmp/pvfit fit.cpp && /tmp/pvfit
     /tmp/pvfit --sweep    # the pair's span against the error
 
 ## SALLEN-KEY and SVF: va-filter
@@ -161,7 +161,7 @@ They cost more when driven hard. A mono signal halves it.
 
 ## TB-303: Open303's
 
-`rosic::TeeBeeFilter`, the class the brain's 303s play ([Tb303.cpp](../../../brain/src/ACID/Tb303.cpp)),
+`rosic::TeeBeeFilter`, the class the brain's 303s play ([Tb303.cpp](../../../brain/src/ACID/TB303/Tb303.cpp)),
 from the same submodule and run as Open303 runs it: its `TB_303` mode (four coupled stages, after
 the diode ladder), the 150 Hz high pass in the resonance's path, four times the sample rate.
 

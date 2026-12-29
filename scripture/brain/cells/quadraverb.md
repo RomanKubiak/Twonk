@@ -4,18 +4,18 @@ The Alesis QuadraVerb Plus in any insert slot (see [cells.md](../cells.md)): the
 (v2.03) run on lemus's model of its processor, effects chip and analog stages (AGPL-3.0). All of its eight
 configurations, ninety programs, eight taps, eight MIDI modulators and its sampler.
 
-**It needs the unit's ROM**, which is not in the repository: `brain/cells/quadraverb/rom/qvv203.bin`
+**It needs the unit's ROM**, which is not in the repository: `brain/src/MIXER/QUADRAVERB/rom/qvv203.bin`
 (65536 bytes, SHA-1 `5f97c5cb6b209643bed6ec4046662c87c317a9ee`). Without it the cell is not built and the
-slot plays dry. See [ROMS.md](../../../brain/cells/ROMS.md).
+slot plays dry. See [ROMS.md](../../../brain/ROMS.md).
 
 | Part | Where |
 |---|---|
-| The cell: keeping the firmware as the values are, MIX, resting | [main.cpp](../../../brain/cells/quadraverb/main.cpp) |
-| What it says it is | [Describe.hpp](../../../brain/cells/quadraverb/Describe.hpp) |
-| The unit's 143 controls: place in memory, page in each configuration, limits, texts | [Controls.hpp](../../../brain/cells/quadraverb/Controls.hpp) |
-| The unit | [upstream](../../../brain/cells/quadraverb/upstream/VERSION.txt) |
-| The panel, on the neon kit | [panel.lua](../../../brain/cells/quadraverb/panel.lua), [neon.lua](../../../brain/cells/runtime/neon.lua) |
-| 97 presets: the 90 programs and seven of ours | [presets.txt](../../../brain/cells/quadraverb/presets.txt) |
+| The cell: keeping the firmware as the values are, MIX, resting | [main.cpp](../../../brain/src/MIXER/QUADRAVERB/main.cpp) |
+| What it says it is | [Describe.hpp](../../../brain/src/MIXER/QUADRAVERB/Describe.hpp) |
+| The unit's 143 controls: place in memory, page in each configuration, limits, texts | [Controls.hpp](../../../brain/src/MIXER/QUADRAVERB/Controls.hpp) |
+| The unit | [upstream](../../../brain/src/MIXER/QUADRAVERB/upstream/VERSION.txt) |
+| The panel, on the neon kit | [panel.lua](../../../brain/src/MIXER/QUADRAVERB/panel.lua), [neon.lua](../../../brain/src/CELLS/runtime/neon.lua) |
+| 97 presets: the 90 programs and seven of ours | [presets.txt](../../../brain/src/MIXER/QUADRAVERB/presets.txt) |
 | Tests | [test_quadraverb.cpp](../../../brain/test/test_quadraverb.cpp), the panel in [test_cellui.cpp](../../../brain/test/test_cellui.cpp) |
 
 ## The values

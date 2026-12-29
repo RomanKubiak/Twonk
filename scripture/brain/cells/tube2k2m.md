@@ -8,13 +8,13 @@ that takes a **sidechain** (ABI 9): its inputs 2-3 carry the track patched to it
 
 | Part | Where |
 |---|---|
-| The cell: values, texts, meters | [brain/cells/tube2k2m/main.cpp](../../../brain/cells/tube2k2m/main.cpp) |
-| The circuit: `k2m::Unit`, `k2m::Circuit` (rev 1, rev 2) | [brain/cells/tube2k2m/Tube2k2m.hpp](../../../brain/cells/tube2k2m/Tube2k2m.hpp), [Tube2k2m.cpp](../../../brain/cells/tube2k2m/Tube2k2m.cpp) |
+| The cell: values, texts, meters | [brain/src/MIXER/TUBE2K2M/main.cpp](../../../brain/src/MIXER/TUBE2K2M/main.cpp) |
+| The circuit: `k2m::Unit`, `k2m::Circuit` (rev 1, rev 2) | [brain/src/MIXER/TUBE2K2M/Tube2k2m.hpp](../../../brain/src/MIXER/TUBE2K2M/Tube2k2m.hpp), [Tube2k2m.cpp](../../../brain/src/MIXER/TUBE2K2M/Tube2k2m.cpp) |
 | Tests | [test_2k2m.cpp](../../../brain/test/test_2k2m.cpp) (the circuit on the bench), [test_2k2m_cell.cpp](../../../brain/test/test_2k2m_cell.cpp) (the cell against the circuit, INTERNAL and EXTERNAL), the 2K2M block of [test_cellrack.cpp](../../../brain/test/test_cellrack.cpp) (SC TRACK through a slot) |
 
 It describes itself as `compressor`, four channels in (two pairs: the slot's, the sidechain's)
 and two out. It has a rack strip and a full view
-([panel.lua](../../../brain/cells/tube2k2m/panel.lua), [the rack strips](../cells.md#the-rack-strips)).
+([panel.lua](../../../brain/src/MIXER/TUBE2K2M/panel.lua), [the rack strips](../cells.md#the-rack-strips)).
 The full view is the unit's own front in neon; the strip has its meter, its five tubes and every value
 but the switches of the front.
 

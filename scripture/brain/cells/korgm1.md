@@ -5,17 +5,17 @@ of its processor, tone generator, filters and effects (AGPL-3.0). Its 100 factor
 program, its two effects. It is not an insert: the M1 has no input.
 
 **It needs ROMs**, which are not in the repository, and Korg's file of the factory sounds. Which files, and where:
-[rom/README.md](../../../brain/cells/korgm1/rom/README.md).
+[rom/README.md](../../../brain/src/POLY/KORGM1/rom/README.md).
 
 | Part | Where |
 |---|---|
-| The cell: keeping the OS's program as the values are, notes, resting | [main.cpp](../../../brain/cells/korgm1/main.cpp) |
-| What it says it is | [Describe.hpp](../../../brain/cells/korgm1/Describe.hpp) |
-| A program's values: place in its 143 bytes, the edit page they are on, limits, texts | [Controls.hpp](../../../brain/cells/korgm1/Controls.hpp) |
-| The names of its sounds, and what each effect's values are | [Tables.hpp](../../../brain/cells/korgm1/Tables.hpp) |
-| The factory sounds taken in by the OS, when it is built | [capture.cpp](../../../brain/cells/korgm1/capture/capture.cpp) |
-| The instrument | [upstream](../../../brain/cells/korgm1/upstream/VERSION.txt) |
-| The panel, on the neon kit; the lists it shows | [panel.lua](../../../brain/cells/korgm1/panel.lua), [neon.lua](../../../brain/cells/runtime/neon.lua), [programs.lua](../../../brain/cells/korgm1/programs.lua) |
+| The cell: keeping the OS's program as the values are, notes, resting | [main.cpp](../../../brain/src/POLY/KORGM1/main.cpp) |
+| What it says it is | [Describe.hpp](../../../brain/src/POLY/KORGM1/Describe.hpp) |
+| A program's values: place in its 143 bytes, the edit page they are on, limits, texts | [Controls.hpp](../../../brain/src/POLY/KORGM1/Controls.hpp) |
+| The names of its sounds, and what each effect's values are | [Tables.hpp](../../../brain/src/POLY/KORGM1/Tables.hpp) |
+| The factory sounds taken in by the OS, when it is built | [capture.cpp](../../../brain/src/POLY/KORGM1/capture/capture.cpp) |
+| The instrument | [upstream](../../../brain/src/POLY/KORGM1/upstream/VERSION.txt) |
+| The panel, on the neon kit; the lists it shows | [panel.lua](../../../brain/src/POLY/KORGM1/panel.lua), [neon.lua](../../../brain/src/CELLS/runtime/neon.lua), [programs.lua](../../../brain/src/POLY/KORGM1/programs.lua) |
 | Tests | [test_korgm1.cpp](../../../brain/test/test_korgm1.cpp), the panel in [test_cellui.cpp](../../../brain/test/test_cellui.cpp) |
 
 Where it plays, its strip, its MIDI destination and how the session keeps it: as the [JD-990](jd990.md) on POLY, any

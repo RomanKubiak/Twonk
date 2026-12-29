@@ -5,9 +5,9 @@ untouched, to the bit and without delay, and the panel shows the string's note a
 
 | Part | Where |
 |---|---|
-| The cell: values, texts, meters, MUTE | [brain/cells/tuner/main.cpp](../../../brain/cells/tuner/main.cpp) |
-| The pitch: `tuner::Detector` | [brain/cells/tuner/Detector.hpp](../../../brain/cells/tuner/Detector.hpp), [Detector.cpp](../../../brain/cells/tuner/Detector.cpp) |
-| The panel, and the tunings' notes | [brain/cells/tuner/panel.lua](../../../brain/cells/tuner/panel.lua) |
+| The cell: values, texts, meters, MUTE | [brain/src/MIXER/TUNER/main.cpp](../../../brain/src/MIXER/TUNER/main.cpp) |
+| The pitch: `tuner::Detector` | [brain/src/MIXER/TUNER/Detector.hpp](../../../brain/src/MIXER/TUNER/Detector.hpp), [Detector.cpp](../../../brain/src/MIXER/TUNER/Detector.cpp) |
+| The panel, and the tunings' notes | [brain/src/MIXER/TUNER/panel.lua](../../../brain/src/MIXER/TUNER/panel.lua) |
 | Tests | [test_tuner.cpp](../../../brain/test/test_tuner.cpp) (the detector, the cell), the panel in [test_cellui.cpp](../../../brain/test/test_cellui.cpp) |
 
 | Value | Does |

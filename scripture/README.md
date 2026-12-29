@@ -4,6 +4,12 @@ Everything written about the project lives here, in folders that mirror the repo
 Generated documentation goes here too: `doxygen` in the repository root writes the C++ API
 reference to [api/](api/) (not kept in git).
 
+## To play it, to work on it
+
+- [manual/](manual/README.md) — the user manual, page by page, with pictures
+- [developer/](developer/README.md) — the developer guide: a page, an insert, a module, a firmware, step by step
+- The wiki has both, all of the below and the code's reference: [developer/wiki.md](developer/wiki.md) makes it
+
 ## General
 
 - [STYLE_STATE.md](STYLE_STATE.md)
