@@ -4,6 +4,7 @@
 #   ./build.sh debug               cross build, Debug
 #   ./build.sh host                native x86_64 build    -> build/host/twonk (run on the desktop)
 #   ./build.sh screenshot [ARGS]   host build, render headless -> build/screenshot.png
+#   ./build.sh try-arm [ARGS]      run the cross build here, under qemu, headless -> build/arm.png; before a deploy
 #   ./build.sh deploy HOST [run]   copy to HOST:~/twonk (and run it fullscreen on KMS/DRM)
 #   ./build.sh gdbserver HOST [port]  debug build -> deploy -> run under gdbserver (default :2345)
 #                                     for the VS Code "Debug core on Pi" launch config
@@ -61,11 +62,22 @@ case "${1:-release}" in
         host
         # dummy video driver + software renderer: no display needed
         # TWONK_IDCHECK=1 ./build.sh screenshot ...: ImGui ID conflicts reported on stderr
-        run -e SDL_VIDEODRIVER=dummy -e SDL_RENDER_DRIVER=software ${TWONK_IDCHECK:+-e TWONK_IDCHECK=1} ${TWONK_CHIP_SLOT:+-e TWONK_CHIP_SLOT=$TWONK_CHIP_SLOT} ${TWONK_ESQ_VIEW:+-e TWONK_ESQ_VIEW=$TWONK_ESQ_VIEW} ${TWONK_CTRLR_DEVICE:+-e TWONK_CTRLR_DEVICE=$TWONK_CTRLR_DEVICE} ${TWONK_CTRLR_PAGE:+-e TWONK_CTRLR_PAGE=$TWONK_CTRLR_PAGE} ${TWONK_CTRLR_TREE:+-e TWONK_CTRLR_TREE=1} ${TWONK_CTRLR_VARS:+-e TWONK_CTRLR_VARS=$TWONK_CTRLR_VARS} ${TWONK_LOOP_CASSETTE:+-e TWONK_LOOP_CASSETTE=1} ${TWONK_SLICER_DEMO:+-e TWONK_SLICER_DEMO=1} ${TWONK_CTRLR_LOOK:+-e TWONK_CTRLR_LOOK=$TWONK_CTRLR_LOOK} ${TWONK_DRONE_SWARM:+-e TWONK_DRONE_SWARM=1} ${TWONK_SCHALTWERK_MENU:+-e TWONK_SCHALTWERK_MENU=$TWONK_SCHALTWERK_MENU} ${TWONK_ACID_PROONE:+-e TWONK_ACID_PROONE=1} ${TWONK_ACID_MC202:+-e TWONK_ACID_MC202=1} ${TWONK_ACID_WASP:+-e TWONK_ACID_WASP=1} ${TWONK_ACID_PIF:+-e TWONK_ACID_PIF=1} ${TWONK_ACID_LAIKA:+-e TWONK_ACID_LAIKA=1} ${TWONK_ACID_LAMA:+-e TWONK_ACID_LAMA=1} ${TWONK_LAMA_SEQ:+-e TWONK_LAMA_SEQ=1} ${TWONK_LAMA_DEMO:+-e TWONK_LAMA_DEMO=$TWONK_LAMA_DEMO} ${TWONK_ROLL_DEMO:+-e TWONK_ROLL_DEMO=$TWONK_ROLL_DEMO} ${TWONK_POLY_LOWER:+-e TWONK_POLY_LOWER=$TWONK_POLY_LOWER} ${TWONK_PIF_SEQ:+-e TWONK_PIF_SEQ=1} ${TWONK_PROONE_SEQ:+-e TWONK_PROONE_SEQ=1} ${TWONK_WASP_SEQ:+-e TWONK_WASP_SEQ=1} ${TWONK_KEYS_DEMO:+-e TWONK_KEYS_DEMO=1} ${TWONK_DRONE_PARTIALS:+-e TWONK_DRONE_PARTIALS=1} ${TWONK_PARTIALS_DEMO:+-e TWONK_PARTIALS_DEMO=1} ${TWONK_THERMAL_DEMO:+-e TWONK_THERMAL_DEMO=1} ${TWONK_PAD_DEMO:+-e TWONK_PAD_DEMO=1} ${TWONK_ROUTING_MIDI:+-e TWONK_ROUTING_MIDI=1} ${TWONK_ROUTING_MONITOR:+-e TWONK_ROUTING_MONITOR=1} ${TWONK_DRUM_TABS:+-e TWONK_DRUM_TABS=$TWONK_DRUM_TABS} ${TWONK_DRAG:+-e "TWONK_DRAG=$TWONK_DRAG"} ${TWONK_KEY_NAMES:+-e TWONK_KEY_NAMES=1} ${TWONK_STRIP:+-e TWONK_STRIP=$TWONK_STRIP} ${TWONK_GAME_DEMO:+-e TWONK_GAME_DEMO=1} ${TWONK_DRUM_MODELS:+-e TWONK_DRUM_MODELS=1} "$IMAGE" \
+        run -e SDL_VIDEODRIVER=dummy -e SDL_RENDER_DRIVER=software ${TWONK_IDCHECK:+-e TWONK_IDCHECK=1} ${TWONK_CHIP_SLOT:+-e TWONK_CHIP_SLOT=$TWONK_CHIP_SLOT} ${TWONK_ESQ_VIEW:+-e TWONK_ESQ_VIEW=$TWONK_ESQ_VIEW} ${TWONK_CTRLR_DEVICE:+-e TWONK_CTRLR_DEVICE=$TWONK_CTRLR_DEVICE} ${TWONK_CTRLR_PAGE:+-e TWONK_CTRLR_PAGE=$TWONK_CTRLR_PAGE} ${TWONK_CTRLR_TREE:+-e TWONK_CTRLR_TREE=1} ${TWONK_PATHS:+-e TWONK_PATHS=1} ${TWONK_CTRLR_VARS:+-e TWONK_CTRLR_VARS=$TWONK_CTRLR_VARS} ${TWONK_LOOP_CASSETTE:+-e TWONK_LOOP_CASSETTE=1} ${TWONK_SLICER_DEMO:+-e TWONK_SLICER_DEMO=1} ${TWONK_CTRLR_LOOK:+-e TWONK_CTRLR_LOOK=$TWONK_CTRLR_LOOK} ${TWONK_DRONE_SWARM:+-e TWONK_DRONE_SWARM=1} ${TWONK_SCHALTWERK_MENU:+-e TWONK_SCHALTWERK_MENU=$TWONK_SCHALTWERK_MENU} ${TWONK_ACID_PROONE:+-e TWONK_ACID_PROONE=1} ${TWONK_ACID_MC202:+-e TWONK_ACID_MC202=1} ${TWONK_ACID_WASP:+-e TWONK_ACID_WASP=1} ${TWONK_ACID_PIF:+-e TWONK_ACID_PIF=1} ${TWONK_ACID_LAIKA:+-e TWONK_ACID_LAIKA=1} ${TWONK_ACID_LAMA:+-e TWONK_ACID_LAMA=1} ${TWONK_LAMA_SEQ:+-e TWONK_LAMA_SEQ=1} ${TWONK_LAMA_DEMO:+-e TWONK_LAMA_DEMO=$TWONK_LAMA_DEMO} ${TWONK_ROLL_DEMO:+-e TWONK_ROLL_DEMO=$TWONK_ROLL_DEMO} ${TWONK_POLY_LOWER:+-e TWONK_POLY_LOWER=$TWONK_POLY_LOWER} ${TWONK_PIF_SEQ:+-e TWONK_PIF_SEQ=1} ${TWONK_PROONE_SEQ:+-e TWONK_PROONE_SEQ=1} ${TWONK_WASP_SEQ:+-e TWONK_WASP_SEQ=1} ${TWONK_KEYS_DEMO:+-e TWONK_KEYS_DEMO=1} ${TWONK_DRONE_PARTIALS:+-e TWONK_DRONE_PARTIALS=1} ${TWONK_PARTIALS_DEMO:+-e TWONK_PARTIALS_DEMO=1} ${TWONK_THERMAL_DEMO:+-e TWONK_THERMAL_DEMO=1} ${TWONK_PAD_DEMO:+-e TWONK_PAD_DEMO=1} ${TWONK_ROUTING_MIDI:+-e TWONK_ROUTING_MIDI=1} ${TWONK_ROUTING_MONITOR:+-e TWONK_ROUTING_MONITOR=1} ${TWONK_DRUM_TABS:+-e TWONK_DRUM_TABS=$TWONK_DRUM_TABS} ${TWONK_DRAG:+-e "TWONK_DRAG=$TWONK_DRAG"} ${TWONK_KEY_NAMES:+-e TWONK_KEY_NAMES=1} ${TWONK_STRIP:+-e TWONK_STRIP=$TWONK_STRIP} ${TWONK_GAME_DEMO:+-e TWONK_GAME_DEMO=1} ${TWONK_DRUM_MODELS:+-e TWONK_DRUM_MODELS=1} "$IMAGE" \
             build/host/twonk --screenshot build/screenshot.bmp "$@"
         if command -v convert >/dev/null; then
             convert build/screenshot.bmp build/screenshot.png && echo "build/screenshot.png"
         fi
+        ;;
+    try-arm)
+        shift
+        [ -f build/aarch64/twonk ] || cross Release
+        # needs qemu-user with binfmt on this machine (Debian: qemu-user-binfmt); the image has the arm64 libraries
+        rm -f build/arm.bmp
+        run -e SDL_VIDEODRIVER=dummy -e SDL_RENDER_DRIVER=software "$IMAGE" \
+            build/aarch64/twonk --screenshot build/arm.bmp "$@" 2>&1 | grep -vE 'ALSA lib|MidiInAlsa|^$' || true
+        [ -s build/arm.bmp ] || { echo "the ARM build did not get as far as a picture" >&2; exit 1; }
+        if command -v convert >/dev/null; then convert build/arm.bmp build/arm.png; fi
+        echo "the ARM build runs: build/arm.png"
         ;;
     deploy)
         host=${2:?usage: $0 deploy user@host [run]}

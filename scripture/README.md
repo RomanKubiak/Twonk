@@ -20,6 +20,7 @@ reference to [api/](api/) (not kept in git).
 - [brain/qwiic.md](brain/qwiic.md) — the thermal camera (PARTIALS' levels) and the small I2C display
 - [brain/routing.md](brain/routing.md) — ROUTING: sidechains, sends and notes patched to the effects, strips to the outputs
 - [brain/midi.md](brain/midi.md) — MIDI devices plugged in and out, and the clock out
+- [brain/modulation.md](brain/modulation.md) — modulation routes, the browser that picks a parameter by its path, and what it lists
 - [brain/mixer.md](brain/mixer.md)
 - [brain/mixer/usbaudio.md](brain/mixer/usbaudio.md)
 - [brain/os.md](brain/os.md)

@@ -1,6 +1,5 @@
 #include "ModView.hpp"
 
-#include "Parameters.hpp"
 #include "Theme.hpp"
 #include "Widgets.hpp"
 
@@ -8,31 +7,14 @@
 #include <cmath>
 #include <cstdio>
 
-ModView::ModView(ModMatrix& matrix, Parameters& params)
-    : matrix(matrix)
-    , params(params)
-{
-}
-
-void ModView::refreshLists()
-{
-    if (params.count() == listedParams && ModMatrix::signalsSet() == listedSignals) return;
-    listedSignals = ModMatrix::signalsSet();   // (a controller came or went)
-    sources = ModMatrix::sources(params);
-    targets = ModMatrix::destinations(params);
-    listedParams = params.count();
-}
-
-int ModView::indexOf(const std::vector<ModMatrix::Endpoint>& list, const std::string& key)
-{
-    for (std::size_t i = 0; i < list.size(); ++i)
-        if (list[i].key == key) return static_cast<int>(i);
-    return key.empty() ? 0 : -1;
-}
+ModView::ModView(ModMatrix& matrix) : matrix(matrix) {}
 
 void ModView::draw(ImVec2 pos, ImVec2 size)
 {
-    refreshLists();
+    const double now = ImGui::GetTime();
+    if (now - drawnAt > 0.5) openedAt = now;
+    drawnAt = now;
+    if (look && now - openedAt < 3.0) look();   // which controls are connected, for the lists
     const float pad = Theme::px(6.0f);
     const float gap = Theme::px(6.0f);
     const float headH = Theme::px(30.0f);
@@ -61,7 +43,7 @@ void ModView::draw(ImVec2 pos, ImVec2 size)
     ImGui::SetCursorScreenPos(listPos);
     ImGui::BeginChild("routes", listSize, ImGuiChildFlags_None, ImGuiWindowFlags_NoBackground);
     const ImVec2 origin = ImGui::GetCursorScreenPos();
-    const float rowH = Theme::px(40.0f);
+    const float rowH = Theme::px(44.0f);
     const float width = listSize.x - scroll.width - gap;
     const float delW = Theme::px(40.0f);
     const float amountW = Theme::px(150.0f);
@@ -77,17 +59,9 @@ void ModView::draw(ImVec2 pos, ImVec2 size)
         char title[48];
 
         std::snprintf(title, sizeof title, "MOD %zu  ->  SOURCE", r + 1);
-        int src = indexOf(sources, route.source);
-        if (src < 0) {   // a session's route from a parameter no longer offered: it still runs, and shows
-            sources.push_back({route.source, route.source.substr(route.source.find(':') + 1) + (route.source.rfind("sig:pad.", 0) == 0 ? " (NOT CONNECTED)" : "")});
-            src = static_cast<int>(sources.size()) - 1;
-        }
         ImGui::SetCursorScreenPos(ImVec2(x, y));
-        if (widgets::choice("src", title, src, static_cast<int>(sources.size()),
-                            [this](int i) { return sources[static_cast<std::size_t>(i)].label; }, ImVec2(endW, rowH))) {
-            route.source = sources[static_cast<std::size_t>(src)].key;
+        if (widgets::pathChoice("src", title, route.source, path(route.source), sources, ImVec2(endW, rowH), meter))
             route.lastSource = -1.0f;   // a new source writes at once
-        }
         x += endW + gap;
 
         // the amount, with the route's live output under it
@@ -111,13 +85,9 @@ void ModView::draw(ImVec2 pos, ImVec2 size)
         x += valueW + gap;
 
         std::snprintf(title, sizeof title, "MOD %zu  ->  DESTINATION", r + 1);
-        int dst = std::max(0, indexOf(targets, route.destination));
         ImGui::SetCursorScreenPos(ImVec2(x, y));
-        if (widgets::choice("dst", title, dst, static_cast<int>(targets.size()),
-                            [this](int i) { return targets[static_cast<std::size_t>(i)].label; }, ImVec2(endW, rowH))) {
-            route.destination = targets[static_cast<std::size_t>(dst)].key;
+        if (widgets::pathChoice("dst", title, route.destination, path(route.destination), targets, ImVec2(endW, rowH)))
             route.lastSource = -1.0f;
-        }
         x += endW + gap;
 
         ImGui::SetCursorScreenPos(ImVec2(x, y));
@@ -129,7 +99,7 @@ void ModView::draw(ImVec2 pos, ImVec2 size)
     ImGui::SetCursorScreenPos(ImVec2(origin.x, y));
     ImGui::Dummy(ImVec2(width, gap));
     if (ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) &&
-        ImGui::IsMouseDragging(ImGuiMouseButton_Left, Theme::px(14.0f)))
+        !widgets::pathsOpen() && ImGui::IsMouseDragging(ImGuiMouseButton_Left, Theme::px(14.0f)))
         ImGui::SetScrollY(ImGui::GetScrollY() - ImGui::GetIO().MouseDelta.y);
     ImGui::EndChild();
     if (removeAt >= 0)

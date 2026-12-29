@@ -432,6 +432,13 @@ Parameter& VideoControl::amount(int slot, int route)
                         [static_cast<std::size_t>(std::clamp(route, 0, maxRoutes - 1))];
 }
 
+int VideoControl::slotOf(const std::string& id) const
+{
+    for (int s = 0; s < slotCount; ++s)
+        if (slotUsed(s) && baseParams[static_cast<std::size_t>(s)] && baseParams[static_cast<std::size_t>(s)]->id() == id) return s;
+    return -1;
+}
+
 int VideoControl::routeCount(int slot) const
 {
     return slotUsed(slot) ? static_cast<int>(routes[static_cast<std::size_t>(slot)].size()) : 0;

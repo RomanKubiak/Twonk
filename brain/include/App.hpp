@@ -31,7 +31,9 @@
 #include "TabGroupView.hpp"
 #include "MxrControl.hpp"
 #include "MxrView.hpp"
+#include "InUse.hpp"
 #include "ModSources.hpp"
+#include "ParamPath.hpp"
 #include "OscSender.hpp"
 #include "Parameters.hpp"
 #include "SamplePacks.hpp"
@@ -452,6 +454,23 @@ private:
     std::array<DroneWanted, Engine::droneCount> droneWanted;   ///< @brief The MOD page's "mod.*" parameters into the engine's LFOs, envelopes and routes.
     /// @brief Whether MIDI destination @p destination (MidiHub) is there now, for the ROUTING page.
     bool destinationHere(int destination);
+    /// @name The pickers of values and signals: only of what the session has, by their paths (AppPaths.cpp)
+    /// @{
+    InUse inUse();
+    bool placeInUse(const std::string& place, const InUse& self);
+    bool offered(const InUse& use, const Parameter& p);       ///< @brief Of something in use, and more than bookkeeping.
+    bool sourceInUse(const InUse& use, int source);
+    bool controlHere(const std::string& key) const;           ///< @brief Whether that hardware control is connected.
+    const parampath::Names& pathNames();
+    parampath::Path sourcePath(const ModSource& source);
+    parampath::Path routePath(const std::string& key);        ///< @brief A ModMatrix key's, in use or not.
+    widgets::PathEntries routeSources();
+    widgets::PathEntries routeTargets();
+    widgets::PathEntries pictureSources();                    ///< @brief For the VJ page: the parameters too.
+    widgets::PathEntries noteEvents();                        ///< @brief What a note of the roll can hold.
+    void printPaths();                                        ///< @brief All of the lists, for TWONK_PATHS=1 (a look, a test).
+    parampath::Names names;
+    /// @}
     bool mixerStripShown(int track);       ///< @brief Whether a 303 / rack / CHIP track has a strip on the mixer now.
     std::uint64_t mixerStripsShown();      ///< @brief Which strips and tracks are there, as one number to compare.
     std::uint64_t lastStripsShown = 0;     ///< ... as it was last frame

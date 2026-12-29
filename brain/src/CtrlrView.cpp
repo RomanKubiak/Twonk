@@ -137,6 +137,13 @@ void CtrlrView::setup(const std::string& devicesDir, const std::string& path)
     }
 }
 
+int CtrlrView::destinationOf(const std::string& key) const
+{
+    for (const Instance& in : instances)
+        if (in.key == key) return in.destination;
+    return MidiHub::off;
+}
+
 bool CtrlrView::canAdd(int device) const
 {
     // a device file can cap its instances (the ODDY board has two voices, so two)

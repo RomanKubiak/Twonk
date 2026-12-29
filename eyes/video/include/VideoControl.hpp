@@ -163,6 +163,7 @@ public:
 
     Parameter& base(int slot);                ///< @brief The slot's base value parameter (normalized).
     Parameter& amount(int slot, int route);   ///< @brief A route's amount parameter, in [-1, 1].
+    int slotOf(const std::string& id) const;  ///< @brief The slot whose base value is parameter @p id, or -1.
     int routeCount(int slot) const;           ///< @brief Number of routes on a slot.
     /// @brief Source index (into @ref ModSources) of a route, or -1 if its source no longer exists.
     int routeSource(int slot, int route) const;

@@ -45,7 +45,8 @@ choose what it shows; `+ EVENT` adds one.
 
 ## Events on a note
 
-Hold a note, `+ LINK AN EVENT`: any parameter of what is loaded, the pitch bend, the pressure or a
+Hold a note, `+ LINK AN EVENT`: any parameter of what is loaded, found by its path
+([modulation.md](modulation.md)), the pitch bend, the pressure or a
 controller number. It is set where the note starts. At the note's end a parameter goes back, unless a
 hand has turned it meanwhile, and so do the bend and the pressure; a controller keeps its value.
 A session saves the parameter's own value, not the note's.

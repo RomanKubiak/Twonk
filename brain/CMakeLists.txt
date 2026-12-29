@@ -198,6 +198,9 @@ add_executable(twonk
     src/ThermalPicture.cpp
     src/AdcCalibration.cpp
     src/ModMatrix.cpp
+    src/InUse.cpp
+    src/ParamPath.cpp
+    src/AppPaths.cpp
     src/ModView.cpp
     src/XyPad.cpp
     src/XyPadView.cpp
@@ -253,6 +256,7 @@ add_executable(twonk
     src/Widgets/Button.cpp
     src/Widgets/IconButton.cpp
     src/Widgets/Overlay.cpp
+    src/Widgets/PathPicker.cpp
     src/Widgets/HexStep.cpp
     src/Widgets/HexOptions.cpp
     src/Widgets/Stepper.cpp

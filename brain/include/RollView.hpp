@@ -4,6 +4,7 @@
 #include "SynthPlayer.hpp"
 #include "Transport.hpp"
 #include "View.hpp"
+#include "Widgets/PathPicker.hpp"
 #include "Widgets/Neon.hpp"
 
 #include <array>
@@ -42,8 +43,9 @@ public:
     void setZoom(int steps, int rows);   ///< @brief Steps across, rows of pitch.
     /// @brief Plays a key of the voice's instrument, from the screen.
     std::function<void(int voice, int note, int velocity, bool down)> play;
-    /// @brief Whether a parameter is of something loaded: the only ones offered as events.
-    std::function<bool(const Parameter&)> offered;
+    /// @brief The values a note can hold, by their paths: of what the session has.
+    std::function<widgets::PathEntries()> events;
+    std::function<std::vector<std::string>(const Parameter&)> where;   ///< @brief One's path.
     void demo(const std::string& what);   ///< @brief Notes and a panel open, for screenshots.
 
 private:

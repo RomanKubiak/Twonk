@@ -164,12 +164,12 @@ App::App(Options options)
     , droneView(engine, params)
     , mixerView(engine, sequencer, params, packs)
     , videoView(video, modSources, grabber)
-    , modView(modMatrix, params)
+    , modView(modMatrix)
     , xyPad(params)
     , xyPadView(xyPad, params)
     , stripMixer(engine, sequencer, params, packs)
     , stripDrums(sequencer, params, packs, drumTabs)
-    , stripRoutes(modMatrix, params)
+    , stripRoutes(modMatrix)
     , stripPad(xyPad, params, 2)
     , settingsView(engine, odyssey, prefs, controlProbe, adcCalibration)
     , transportBar(transport, sequencer, params, sessionDialog, sessionStore, odyssey)
@@ -289,10 +289,18 @@ bool App::init()
         if (down) rollNotes.on(voice, note, velocity, 0);
         else rollNotes.off(voice, note, 0);
     };
-    rollView.offered = [this](const Parameter& p) {   // a track that is not there has nothing to turn
-        if (p.id().rfind("track.", 0) == 0) return sequencer.isActive(std::atoi(p.id().c_str() + 6));
-        return p.id().rfind("video.", 0) != 0 && p.id().rfind("synth.v", 0) != 0;
-    };
+    // the pickers of values and signals: what the session has, by its path (AppPaths.cpp)
+    rollView.events = [this] { return noteEvents(); };
+    rollView.where = [this](const Parameter& p) { return parampath::of(p, pathNames()); };
+    for (ModView* view : {&modView, &stripRoutes}) {
+        view->sources = [this] { return routeSources(); };
+        view->targets = [this] { return routeTargets(); };
+        view->path = [this](const std::string& key) { return routePath(key); };
+        view->meter = [](const std::string& key) { return key.rfind("sig:", 0) == 0 ? ModMatrix::readSignal(key) : 0.0f; };
+        view->look = [this] { controlProbe.want(true); };
+    }
+    videoView.sourceList = [this] { return pictureSources(); };
+    videoView.sourcePath = [this](int source) { return parampath::text(sourcePath(modSources.at(source))); };
     session.setStanding([this](const std::string& id) { return rollNotes.links.standing(id); });
     cellRack.others = [this](std::vector<CellRack::Status>& out) {   // the sequencers, in CONFIG's list of cells
         for (const auto& source : noteSources.all()) {
@@ -2363,6 +2371,7 @@ void App::sendToEngine(const Parameter& param)
             if (Parameter* knob = params.find("chip." + std::to_string(index + 1) + ".p" + std::to_string(k))) {
                 if (k < static_cast<int>(specs.size())) knob->setRange(static_cast<float>(specs[static_cast<std::size_t>(k)].min),
                                                                        static_cast<float>(specs[static_cast<std::size_t>(k)].max));
+                knob->setSection(k < static_cast<int>(specs.size()) ? specs[static_cast<std::size_t>(k)].group : "");
                 engine.chips().setParam(index, k, knob->intValue());
             }
         break;
@@ -2539,6 +2548,15 @@ void App::registerMixerParameters(int tracks)
         for (int k = 0; k < Additive::knobCount; ++k)
             params.add(p + "." + Additive::spec(k).key, Additive::spec(k).name, ParamKind::real, 0, 1, 0.005f, Additive::spec(k).def, ParamRole::partialsParam, 0);
         params.add(p + ".source", "Levels From", ParamKind::option, 0, 1, 1, 0, ParamRole::partialsParam, 0, {"VIDEO", "THERMAL"});
+    }
+    {   // the SLICER's strip
+        const int t = ChannelMixer::slicerTrack();
+        mixerTracks.push_back(t);
+        const std::string p = mixerTrackOwner(t);
+        params.add(p + ".level", "Level", ParamKind::real, -60, 6, 0.5f, 0, ParamRole::droneMix, 400);
+        params.add(p + ".pan", "Pan", ParamKind::real, -1, 1, 0.02f, 0, ParamRole::droneMix, 400);
+        params.add(p + ".mute", "Mute", ParamKind::boolean, 0, 1, 1, 0, ParamRole::droneMix, 400);
+        params.add(p + ".solo", "Solo", ParamKind::boolean, 0, 1, 1, 0, ParamRole::droneMix, 400);
     }
     {   // the MC-202: a strip, the panel's controls, CH-2's MIDI OUT
         mixerTracks.push_back(ChannelMixer::mc202Track());
@@ -4179,6 +4197,7 @@ int App::run()
         if (!screenshot) screenshotRequest(drawn++);   // by the frames drawn: the idle ones left out may be any
         if (screenshot && strip.window && frame + 3 == options.screenshotFrames)
             strip.shot = options.screenshotPath + ".strip.bmp";   // drawn every other frame: in time for the last
+        if (screenshot && frame + 1 >= options.screenshotFrames && std::getenv("TWONK_PATHS")) printPaths();
         if (screenshot && frame + 1 >= options.screenshotFrames)
             return saveScreenshot() ? 0 : 1;
         // before the others are drawn: SDL shows a window only while it is the one last drawn to,

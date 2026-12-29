@@ -89,6 +89,9 @@ public:
     ///        the one its id implies (see Parameters::groupOf).
     const std::string& group() const { return paramGroup; }
     void setGroup(std::string path) { paramGroup = std::move(path); }   ///< @brief Control thread.
+    /// @brief The box of its cell's panel it sits in ("FILTER"), or "": a level of its path (ParamPath.hpp).
+    const std::string& section() const { return paramSection; }
+    void setSection(std::string name) { paramSection = std::move(name); }   ///< @brief Control thread.
     /// @brief Taken out of the registry (its owner went away): not found by id, not listed, not
     ///        saved. The object stays, so pointers to it and every index stay good.
     bool retired() const { return isRetired; }
@@ -130,6 +133,7 @@ private:
     int paramIndex;
     std::vector<std::string> paramOptions;
     std::string paramGroup;
+    std::string paramSection;      ///< See @ref section.
     bool isRetired = false;
     std::atomic<float> currentValue;
     std::atomic<std::uint64_t> changeGeneration{0};

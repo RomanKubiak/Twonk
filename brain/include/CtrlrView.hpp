@@ -76,6 +76,8 @@ public:
     ///        none: for bringing an old session's patches across. @return its parameters'
     ///        prefix ("ctrlr.oddy_1."), or "" when there is no such device file.
     std::string instanceFor(const std::string& deviceId, int channel);
+    /// @brief Where instance @p key ("evolver_2") sends: MidiHub's, off for one that is not there.
+    int destinationOf(const std::string& key) const;
     /// @brief Clock wanted on @p destination by any instance (CONFIG adds the devices' own).
     bool wantsClock(int destination) const;
     /// @brief Set every parameter of the instance of @p deviceId on @p channel (made if there is

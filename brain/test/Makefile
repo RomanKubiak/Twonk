@@ -10,7 +10,7 @@ SAN       = -fsanitize=address,undefined
 INC       = -I../include -I../../eyes/video/include -I../../limbs/odyssey/include -I.
 
 TESTS = test_locks test_xypad test_clockin test_keyarp test_recorder test_keytrigger test_seqcell test_pads test_headphones test_thermal test_mediawatch test_insert_presets test_external test_groove test_blast test_rack test_drumcell test_drum_cells test_synth test_seq test_session test_presets test_linkwatch test_effects \
-        test_modmatrix test_looper test_chip test_ctrlr test_vacmod test_transport test_mixer test_mod \
+        test_modmatrix test_paths test_looper test_chip test_ctrlr test_vacmod test_transport test_mixer test_mod \
         test_drone test_swarmatron test_proone test_proone_board test_mc202 test_wasp test_pif test_lama test_polyseq test_additive test_schaltwerk \
         test_2k2m test_spring test_hive test_alienator test_mididecode test_videofx test_cell test_cellui \
         test_cellrack test_alienator_cell test_vacmod_cell test_2k2m_cell test_spring_cell test_bbd \
@@ -675,6 +675,8 @@ test_transport: test_transport.cpp ../src/Clock.cpp ../src/Transport.cpp ../src/
 # The vacmod board's simulation: optimised and without sanitizers, so the cost it prints is near the real one.
 test_vacmod: test_vacmod.cpp ../cells/vacmod/VacMod.cpp ../cells/vacmod/VacMod.hpp
 	$(PROGRAM) -O2 -g -std=c++17 -Wall -Wextra -Werror $(INC) -I../cells/vacmod -o $@ test_vacmod.cpp ../cells/vacmod/VacMod.cpp
+test_paths: test_paths.cpp ../src/InUse.cpp ../src/ParamPath.cpp ../src/Parameters.cpp ../include/InUse.hpp ../include/ParamPath.hpp
+	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_paths.cpp ../src/InUse.cpp ../src/ParamPath.cpp ../src/Parameters.cpp
 test_modmatrix: test_modmatrix.cpp ../src/ModMatrix.cpp ../src/Parameters.cpp ../src/AdcCalibration.cpp ../src/Prefs.cpp ../include/ModMatrix.hpp
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -o $@ test_modmatrix.cpp ../src/ModMatrix.cpp ../src/Parameters.cpp ../src/AdcCalibration.cpp ../src/Prefs.cpp
 

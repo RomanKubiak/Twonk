@@ -1,8 +1,11 @@
 #pragma once
 
 #include "View.hpp"
+#include "Widgets/PathPicker.hpp"
 
 #include <cstdint>
+#include <functional>
+#include <string>
 #include <vector>
 
 class ModSources;
@@ -16,7 +19,7 @@ struct SDL_Texture;
 /// The overview shows the shader selector and one slider per shader parameter (its base value),
 /// with an accent marker for the live, modulated value. Tapping a parameter's MOD button opens its
 /// route editor: any number of sources (up to @ref VideoControl::maxRoutes), each with a signed
-/// amount, picked from the grouped @ref ModSources list (clock, sequencer, audio, parameters).
+/// amount, picked by their paths among what the session has (@ref sourceList).
 class VideoView : public View {
 public:
     /// @brief Construct over the visualizer control and the source catalog (not owned).
@@ -26,6 +29,8 @@ public:
     void setRenderer(SDL_Renderer* r) { renderer = r; }
     /// @brief When it was last drawn (ImGui time): the grabber runs only while it is looked at.
     double lastDrawn() const { return drawnAt; }
+    std::function<widgets::PathEntries()> sourceList;           ///< @brief The sources there are, by ModSource key. Set by the app.
+    std::function<std::string(int source)> sourcePath;          ///< @brief One's path as text, in use or not.
 
     const char* name() const override { return "VJ"; }
     TabColours tabColours() const override { return {{IM_COL32(206, 58, 150, 255), IM_COL32(118, 70, 206, 255)}, 2}; }
@@ -46,7 +51,7 @@ private:
     void drawEffects(ImVec2 pos, ImVec2 size);
     void drawEditor(int slot, ImVec2 pos, ImVec2 size);  ///< @brief One parameter's routes.
     void drawShaderPicker(ImVec2 pos, ImVec2 size);      ///< @brief Full-view shader list.
-    void drawSourcePicker(int slot, ImVec2 pos, ImVec2 size);  ///< @brief Grouped source list.
+    void pickSource(int slot, int route);                ///< @brief Open the browser for a route's source; route -1: a new one's.
     /// @brief A slot's base-value slider with an accent marker at the live, modulated value.
     void baseSlider(const char* id, int slot, ImVec2 pos, ImVec2 size);
     /// @brief The grabber's picture and what it measures - to see the C2's output, or why not.
@@ -56,9 +61,6 @@ private:
     ModSources& sources;        ///< Source catalog (not owned).
     int editingSlot = -1;       ///< Parameter whose routes are open, or -1 for the overview.
     bool shaderPickerOpen = false;  ///< The shader list overlay is showing.
-    bool sourcePickerOpen = false;  ///< The source list overlay is showing.
-    int pickerRoute = -1;       ///< Route the source picker edits, or -1 to add a new one.
-    int pickerGroup = 0;        ///< Group shown in the source picker.
     int shownShader = -1;       ///< Shader the view last showed (to close the editor on a switch).
     VideoCapture& grabber;      ///< The analog video grabber (not owned).
     SDL_Renderer* renderer = nullptr;

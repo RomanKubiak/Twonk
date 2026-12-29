@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+class Parameter;
 class Parameters;
 
 /// @file ModMatrix.hpp
@@ -76,10 +77,17 @@ public:
     ///        audio and sequencer signals - and how a route reads one (its key; 0..1, or
     ///        negative when it is not there). Keys start "sig:".
     static void setSignals(std::vector<Endpoint> sources, std::function<float(const std::string&)> reader);
+    static float readSignal(const std::string& key);   ///< @brief What signal @p key gives now, 0..1; negative when it is not there.
     /// @brief How often @ref setSignals was called: the list may have changed when this has.
     static int signalsSet();
     /// @brief Everything a route can drive: the controls' outputs first, then every parameter.
     static std::vector<Endpoint> destinations(const Parameters& params);
+
+    /// @brief Whether a route can drive @p param: any but the outputs of the sequencers and the pad.
+    static bool isTargetParam(const Parameter& param);
+    /// @brief The hardware controls a route can read, and the outputs it can drive, whether connected or not.
+    static const std::vector<Endpoint>& controlSources();
+    static const std::vector<Endpoint>& controlDestinations();
 
     /// @brief Destinations that are not parameters - the Odyssey board's, which live in its
     ///        patches - and how a route writes one (its key, a value 0..1). Keys start "oddy:".

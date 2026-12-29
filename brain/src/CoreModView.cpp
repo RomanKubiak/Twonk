@@ -54,7 +54,10 @@ std::string ownerName(const std::string& owner)
     if (kind == "bus") return "BUS " + std::string(1, static_cast<char>(std::toupper(static_cast<unsigned char>(n[0]))));
     if (kind == "drone") return "DRONE " + n;
     if (kind == "input") return "INPUT";
-    return "MASTER";
+    if (kind == "master") return "MASTER";
+    for (int t = 0; t < ChannelMixer::trackCount; ++t)   // a synth's, a drum machine's output, a group
+        if (mixerTrackOwner(t) == owner) return ChannelMixer::trackName(t);
+    return owner;
 }
 
 /// @brief The shape of an LFO over one cycle, for drawing (the random ones as a fixed pattern).

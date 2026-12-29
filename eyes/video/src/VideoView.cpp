@@ -187,7 +187,6 @@ void VideoView::drawPreview(ImVec2 pos, ImVec2 size)
 void VideoView::editSlot(int slot)
 {
     editingSlot = slot;
-    sourcePickerOpen = false;
 }
 
 void VideoView::draw(ImVec2 pos, ImVec2 size)
@@ -222,8 +221,6 @@ void VideoView::draw(ImVec2 pos, ImVec2 size)
 
     if (shaderPickerOpen)
         drawShaderPicker(pos, size);
-    else if (sourcePickerOpen && slot >= 0)
-        drawSourcePicker(slot, pos, size);
 }
 
 void VideoView::drawCameraChoice(ImVec2 pos, ImVec2 size)
@@ -534,7 +531,7 @@ void VideoView::drawEditor(int slot, ImVec2 pos, ImVec2 size)
     widgets::textLeft(ImVec2(left, y), ImVec2(left + width, y + Theme::px(20.0f)), text, Theme::px(12.0f), labelColor);
     y += Theme::px(22.0f);
 
-    const float sourceW = Theme::px(230.0f);
+    const float sourceW = std::min(Theme::px(380.0f), width * 0.45f);
     const float meterW = Theme::px(44.0f);
     const float amountTextW = Theme::px(56.0f);
     const float removeW = rowH;
@@ -542,14 +539,10 @@ void VideoView::drawEditor(int slot, ImVec2 pos, ImVec2 size)
     for (int r = 0; r < routes; ++r) {
         ImGui::PushID(r);
         const int source = video.routeSource(slot, r);
-        const std::string label = sourceName(sources, source, video.routeKey(slot, r));
+        const std::string label = source >= 0 && sourcePath ? sourcePath(source) : sourceName(sources, source, video.routeKey(slot, r));
         ImGui::SetCursorScreenPos(ImVec2(left, y));
         if (widgets::button("src", label.c_str(), ImVec2(sourceW, rowH))) {
-            sourcePickerOpen = true;
-            pickerRoute = r;
-            const std::vector<std::string>& groups = sources.groups();
-            const auto g = source >= 0 ? std::find(groups.begin(), groups.end(), sources.at(source).group) : groups.end();
-            pickerGroup = g != groups.end() ? static_cast<int>(g - groups.begin()) : 0;
+            pickSource(slot, r);
         }
         float x = left + sourceW + gap;
         meter(ImVec2(x, y + rowH * 0.38f), ImVec2(x + meterW, y + rowH * 0.62f), sources.value(source));
@@ -575,8 +568,7 @@ void VideoView::drawEditor(int slot, ImVec2 pos, ImVec2 size)
 
     ImGui::SetCursorScreenPos(ImVec2(left, y));
     if (widgets::button("add", "+ ADD SOURCE", ImVec2(sourceW, rowH), false, routes >= VideoControl::maxRoutes)) {
-        sourcePickerOpen = true;
-        pickerRoute = -1;
+        pickSource(slot, -1);
     }
     y += rowH + gap;
 
@@ -622,77 +614,13 @@ void VideoView::drawShaderPicker(ImVec2 pos, ImVec2 size)
     ImGui::EndChild();  // overlay
 }
 
-void VideoView::drawSourcePicker(int slot, ImVec2 pos, ImVec2 size)
+void VideoView::pickSource(int slot, int route)
 {
-    const ImVec4 in = widgets::beginOverlay("sourcepicker", pos, size, "SOURCE", sourcePickerOpen);
-    const std::vector<std::string>& groups = sources.groups();
-    pickerGroup = std::clamp(pickerGroup, 0, std::max(0, static_cast<int>(groups.size()) - 1));
-    const int selected = video.routeSource(slot, pickerRoute);
-    const float gap = Theme::px(6.0f);
-
-    // left: the groups
-    const float groupW = Theme::px(150.0f);
-    {
-        ImGui::SetCursorScreenPos(ImVec2(in.x, in.y));
-        ImGui::BeginChild("groups", ImVec2(groupW, in.w - in.y), ImGuiChildFlags_None,
-                          ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar);
-        const ImVec2 origin = ImGui::GetCursorScreenPos();
-        const float cellH = Theme::px(36.0f);
-        for (std::size_t g = 0; g < groups.size(); ++g) {
-            ImGui::SetCursorScreenPos(ImVec2(origin.x, origin.y + static_cast<float>(g) * (cellH + gap)));
-            ImGui::PushID(static_cast<int>(g));
-            if (widgets::button("group", groups[g].c_str(), ImVec2(groupW - Theme::px(4.0f), cellH),
-                                static_cast<int>(g) == pickerGroup))
-                pickerGroup = static_cast<int>(g);
-            ImGui::PopID();
-        }
-        ImGui::SetCursorScreenPos(ImVec2(origin.x, origin.y + static_cast<float>(groups.size()) * (cellH + gap)));
-        ImGui::Dummy(ImVec2(groupW, gap));
-        // touch: drag the group column to scroll it
-        if (ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) &&
-            ImGui::IsMouseDragging(ImGuiMouseButton_Left, Theme::px(14.0f)))
-            ImGui::SetScrollY(ImGui::GetScrollY() - ImGui::GetIO().MouseDelta.y);
-        ImGui::EndChild();
-    }
-
-    // right: the group's sources, each with a live meter
-    {
-        ScrollStyle scroll;
-        const ImVec2 listMin(in.x + groupW + Theme::px(10.0f), in.y);
-        const ImVec2 listSize(in.z - listMin.x, in.w - in.y);
-        ImGui::SetCursorScreenPos(listMin);
-        ImGui::BeginChild("sources", listSize, ImGuiChildFlags_None,
-                          ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_AlwaysVerticalScrollbar);
-        const ImVec2 origin = ImGui::GetCursorScreenPos();
-        const int cols = 2;
-        const float cellW = (listSize.x - scroll.width - static_cast<float>(cols - 1) * gap) / static_cast<float>(cols);
-        const float cellH = Theme::px(42.0f);
-        const std::string& group = groups.empty() ? std::string() : groups[static_cast<std::size_t>(pickerGroup)];
-        int n = 0;
-        for (int i = 0; i < sources.count(); ++i) {
-            if (sources.at(i).group != group || !sources.listed(i))
-                continue;
-            const ImVec2 cell(origin.x + static_cast<float>(n % cols) * (cellW + gap),
-                              origin.y + static_cast<float>(n / cols) * (cellH + gap));
-            ImGui::SetCursorScreenPos(cell);
-            ImGui::PushID(i);
-            if (widgets::button("source", sources.at(i).label.c_str(), ImVec2(cellW, cellH), i == selected)) {
-                if (pickerRoute < 0)
-                    video.addRoute(slot, i);
-                else
-                    video.setRouteSource(slot, pickerRoute, i);
-                sourcePickerOpen = false;
-            }
-            const float inset = Theme::px(8.0f);
-            meter(ImVec2(cell.x + inset, cell.y + cellH - Theme::px(7.0f)),
-                  ImVec2(cell.x + cellW - inset, cell.y + cellH - Theme::px(4.0f)), sources.value(i));
-            ImGui::PopID();
-            ++n;
-        }
-        const int rows = (n + cols - 1) / cols;
-        ImGui::SetCursorScreenPos(ImVec2(origin.x, origin.y + static_cast<float>(rows) * (cellH + gap)));
-        ImGui::Dummy(ImVec2(listSize.x, gap));
-        ImGui::EndChild();
-    }
-    ImGui::EndChild();  // overlay
+    if (!sourceList) return;
+    const int now = video.routeSource(slot, route);
+    widgets::openPaths("SOURCE", sourceList(), now >= 0 ? sources.at(now).key : std::string(), [this, slot, route](const std::string& key) {
+        const int source = sources.find(key);
+        if (route < 0) video.addRoute(slot, source);
+        else video.setRouteSource(slot, route, source);
+    }, [this](const std::string& key) { return sources.value(sources.find(key)); });
 }

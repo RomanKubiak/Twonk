@@ -472,6 +472,7 @@ void CellRack::bind(int slot, Cell& c)
             p = &params.add(c.paramId(ours), label, ParamKind::real, pi.min, pi.max, (pi.max - pi.min) / 200.0f, pi.def,
                             ParamRole::cellParam, index);
         }
+        p->setSection(group);
         c.values.push_back(p->value());   // a session's (from the stash), or the default
     }
     c.desc = d;

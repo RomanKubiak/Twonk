@@ -122,6 +122,15 @@ TrackPalette dronePalette()
     return p;
 }
 
+/// @brief The GAME's strip: hot pink, which nothing else on the mixer has.
+TrackPalette gamePalette()
+{
+    TrackPalette p;
+    p.header = p.on = widgets::caps::game;
+    p.headerText = IM_COL32(250, 250, 250, 255);
+    return p;
+}
+
 /// @brief A CHIP slot's strip: the purple of an old sound card.
 TrackPalette chipPalette()
 {
@@ -561,7 +570,7 @@ void MixerView::drawStrip(int track, ImVec2 pos, ImVec2 size, float dt)
     const bool isDrone = ChannelMixer::isDroneTrack(track);
     const bool isGroup = ChannelMixer::isGroupTrack(track);
     const int group = isGroup ? track - ChannelMixer::groupTrack(0) : groupOf(track);
-    const TrackPalette& palette = isGroup ? groupPalette(groupColourOf(group)) : isDrone || ChannelMixer::synthOf(track).kind >= 0 || ChannelMixer::machineOf(track) >= 0 || ChannelMixer::rackOutOf(track) >= 0 || ChannelMixer::isMc202Track(track) || ChannelMixer::isPartialsTrack(track) || ChannelMixer::isSlicerTrack(track) || ChannelMixer::isGameTrack(track) ? dronePalette() : ChannelMixer::isMxrTrack(track) ? mxrPalette() : isInput ? inputPalette() : isChip ? chipPalette() : isLoop ? loopPalette() : ChannelMixer::isTb303Track(track) ? tb303Palette() : preset ? preset->palette : sound ? sound->palette : defaults;
+    const TrackPalette& palette = isGroup ? groupPalette(groupColourOf(group)) : ChannelMixer::isGameTrack(track) ? gamePalette() : isDrone || ChannelMixer::synthOf(track).kind >= 0 || ChannelMixer::machineOf(track) >= 0 || ChannelMixer::rackOutOf(track) >= 0 || ChannelMixer::isMc202Track(track) || ChannelMixer::isPartialsTrack(track) || ChannelMixer::isSlicerTrack(track) ? dronePalette() : ChannelMixer::isMxrTrack(track) ? mxrPalette() : isInput ? inputPalette() : isChip ? chipPalette() : isLoop ? loopPalette() : ChannelMixer::isTb303Track(track) ? tb303Palette() : preset ? preset->palette : sound ? sound->palette : defaults;
     const bool isTb303 = ChannelMixer::isTb303Track(track);
     std::string name = isGroup ? groupName(group)
                      : isChip ? std::string(chip::typeName(engine.chips().type(track - ChannelMixer::chipTrack(0))))
@@ -628,7 +637,7 @@ void MixerView::drawStrip(int track, ImVec2 pos, ImVec2 size, float dt)
     look.meter = &meter;
     look.mark = (0.0f - floorDb) / (trackTopDb - floorDb);
     look.thumb = true;
-    look.cap = isGroup ? widgets::caps::group : isInput ? widgets::caps::input : widgets::caps::channel;
+    look.cap = isGroup ? widgets::caps::group : ChannelMixer::isGameTrack(track) ? widgets::caps::game : isInput ? widgets::caps::input : widgets::caps::channel;
     ImGui::SetCursorScreenPos(ImVec2(innerX + Theme::px(2.0f), y));
     float value = strip.level->normalized();
     if (widgets::fader("fader", ImVec2(faderW - Theme::px(2.0f), bottom - y), &value, look)) {
@@ -793,7 +802,7 @@ void MixerView::drawConsoleStrip(int track, ImVec2 pos, float width, float heigh
     const bool isDrone = ChannelMixer::isDroneTrack(track);
     const bool isGroup = ChannelMixer::isGroupTrack(track);
     const int group = isGroup ? track - ChannelMixer::groupTrack(0) : groupOf(track);
-    const TrackPalette& palette = isGroup ? groupPalette(groupColourOf(group)) : isDrone || ChannelMixer::synthOf(track).kind >= 0 || ChannelMixer::machineOf(track) >= 0 || ChannelMixer::rackOutOf(track) >= 0 || ChannelMixer::isMc202Track(track) || ChannelMixer::isPartialsTrack(track) || ChannelMixer::isSlicerTrack(track) || ChannelMixer::isGameTrack(track) ? dronePalette() : ChannelMixer::isMxrTrack(track) ? mxrPalette() : isInput ? inputPalette() : isChip ? chipPalette() : isLoop ? loopPalette() : ChannelMixer::isTb303Track(track) ? tb303Palette() : preset ? preset->palette : sound ? sound->palette : defaults;
+    const TrackPalette& palette = isGroup ? groupPalette(groupColourOf(group)) : ChannelMixer::isGameTrack(track) ? gamePalette() : isDrone || ChannelMixer::synthOf(track).kind >= 0 || ChannelMixer::machineOf(track) >= 0 || ChannelMixer::rackOutOf(track) >= 0 || ChannelMixer::isMc202Track(track) || ChannelMixer::isPartialsTrack(track) || ChannelMixer::isSlicerTrack(track) ? dronePalette() : ChannelMixer::isMxrTrack(track) ? mxrPalette() : isInput ? inputPalette() : isChip ? chipPalette() : isLoop ? loopPalette() : ChannelMixer::isTb303Track(track) ? tb303Palette() : preset ? preset->palette : sound ? sound->palette : defaults;
     const bool isTb303 = ChannelMixer::isTb303Track(track);
     std::string name = isGroup ? groupName(group)
                      : isChip ? std::string(chip::typeName(engine.chips().type(track - ChannelMixer::chipTrack(0))))
@@ -939,7 +948,7 @@ void MixerView::drawConsoleStrip(int track, ImVec2 pos, float width, float heigh
     widgets::textCentered(ImVec2(x, y), ImVec2(x + w, y + Theme::px(14.0f)), text, Theme::px(11.0f), Theme::ink(Theme::textAlpha));
     y += Theme::px(16.0f);
     consoleFader(strip.level, engine.trackLevels(track), true, trackHolds[static_cast<std::size_t>(track)], x, y, w, end.y - pad, dt, false,
-                 isGroup ? widgets::caps::group : ChannelMixer::isInputTrack(track) ? widgets::caps::input : widgets::caps::channel);
+                 isGroup ? widgets::caps::group : ChannelMixer::isGameTrack(track) ? widgets::caps::game : ChannelMixer::isInputTrack(track) ? widgets::caps::input : widgets::caps::channel);
     ImGui::PopID();
 }
 

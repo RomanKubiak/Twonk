@@ -4,6 +4,7 @@
 #include "Widgets/Button.hpp"
 #include "Widgets/Common.hpp"
 #include "Widgets/Overlay.hpp"
+#include "Widgets/PathPicker.hpp"
 #include "Widgets/Text.hpp"
 
 #include <algorithm>
@@ -254,6 +255,7 @@ bool choiceRange(const char* id, const char* title, int& value, int lowest, int 
 
 void drawChoicePicker(ImVec2 pos, ImVec2 size)
 {
+    drawPathPicker(pos, size);
     if (picker.owner == 0 || picker.context != ImGui::GetCurrentContext())
         return;
     bool open = true;

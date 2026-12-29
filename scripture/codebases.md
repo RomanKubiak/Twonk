@@ -21,6 +21,7 @@ The `podman`-based codebases (`brain/`, `limbs/odyssey/`, `limbs/prophet/`) need
 brain/build.sh                          # cross build -> build/aarch64/twonk (+ fonts/, cells/)
 brain/build.sh host                     # native build to run on the desktop
 brain/build.sh screenshot --play        # headless render -> brain/build/screenshot.png
+brain/build.sh try-arm                 # the cross build run here under qemu (qemu-user-binfmt), before a deploy
 brain/build.sh deploy atom@twonk run   # copy to ~/twonk on the core, run fullscreen on KMS/DRM
 brain/build.sh install-service atom@twonk   # start the app at boot (twonk.service)
 ```

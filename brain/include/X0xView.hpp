@@ -68,6 +68,7 @@ public:
     void setSavePack(SavePack save) { savePack = std::move(save); }
     /// @brief The mixer groups' names (the App's, in the session): a kit's group is named after it.
     void setGroupNames(std::string* names) { groupNames = names; }
+    TrackNames trackNames(int index) const override { return kindView(index).trackNames(index); }
 
     /// @brief Make a kit tab from machine @p machine: each of its sounds on a free sampler track,
     ///        as many as there are free, and those tracks in a mixer group of their own (the
@@ -86,7 +87,6 @@ public:
     void script(const std::string& steps);
 
 protected:
-    TrackNames trackNames(int index) const override { return kindView(index).trackNames(index); }
     const TrackPalette& trackPalette(int index) const override { return kindView(index).trackPalette(index); }
     void drawProperties(int index, ImVec2 pos, ImVec2 size) override;
     const char* pickerTitle() const override { return pickerHost ? pickerHost->pickerTitle() : ""; }

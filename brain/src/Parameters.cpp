@@ -100,6 +100,7 @@ Parameter& Parameters::addNew(std::string id, std::string label, ParamKind kind,
             old.isRetired = false;
             old.paramDefault = value;
             old.paramGroup.clear();
+            old.paramSection.clear();
             old.set(value);
             byId[id] = at;
             return old;

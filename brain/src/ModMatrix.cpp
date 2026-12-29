@@ -14,29 +14,6 @@ namespace {
 constexpr const char* paramPrefix = "param:";
 constexpr const char* controlPrefix = "ctl:";
 
-/// The controls a route can read, with their labels.
-const std::vector<ModMatrix::Endpoint>& controlSources()
-{
-    static const std::vector<ModMatrix::Endpoint> list = {
-        {"ctl:neoslider", "NEOSLIDER"},
-        {"ctl:joy.a1", "JOYSTICK A1"}, {"ctl:joy.a2", "JOYSTICK A2"}, {"ctl:joy.a3", "JOYSTICK A3"},
-        {"ctl:ads.a0", "ADS1115 A0"},
-        {"ctl:hat.ad0", "AD/DA AD0"}, {"ctl:hat.ad1", "AD/DA AD1"}, {"ctl:hat.ad2", "AD/DA AD2"}, {"ctl:hat.ad3", "AD/DA AD3"},
-        {"ctl:hat.ad4", "AD/DA AD4"}, {"ctl:hat.ad5", "AD/DA AD5"}, {"ctl:hat.ad6", "AD/DA AD6"}, {"ctl:hat.ad7", "AD/DA AD7"},
-    };
-    return list;
-}
-
-/// The hardware outputs a route can drive.
-const std::vector<ModMatrix::Endpoint>& controlDestinations()
-{
-    static const std::vector<ModMatrix::Endpoint> list = {
-        {"ctl:neo.led.r", "NEOSLIDER LED RED"}, {"ctl:neo.led.g", "NEOSLIDER LED GREEN"}, {"ctl:neo.led.b", "NEOSLIDER LED BLUE"},
-        {"ctl:dac.a", "AD/DA DAC A"}, {"ctl:dac.b", "AD/DA DAC B"},
-    };
-    return list;
-}
-
 bool isControl(const std::string& key) { return key.rfind(controlPrefix, 0) == 0; }
 
 /// Whether parameter @p id belongs to the effects: an insert slot ("track.3.fx2.p1"), a
@@ -100,6 +77,27 @@ void writeControl(const std::string& key, float value, ModMatrix::ControlOutputs
 
 }  // namespace
 
+const std::vector<ModMatrix::Endpoint>& ModMatrix::controlSources()
+{
+    static const std::vector<ModMatrix::Endpoint> list = {
+        {"ctl:neoslider", "NEOSLIDER"},
+        {"ctl:joy.a1", "JOYSTICK A1"}, {"ctl:joy.a2", "JOYSTICK A2"}, {"ctl:joy.a3", "JOYSTICK A3"},
+        {"ctl:ads.a0", "ADS1115 A0"},
+        {"ctl:hat.ad0", "AD/DA AD0"}, {"ctl:hat.ad1", "AD/DA AD1"}, {"ctl:hat.ad2", "AD/DA AD2"}, {"ctl:hat.ad3", "AD/DA AD3"},
+        {"ctl:hat.ad4", "AD/DA AD4"}, {"ctl:hat.ad5", "AD/DA AD5"}, {"ctl:hat.ad6", "AD/DA AD6"}, {"ctl:hat.ad7", "AD/DA AD7"},
+    };
+    return list;
+}
+
+const std::vector<ModMatrix::Endpoint>& ModMatrix::controlDestinations()
+{
+    static const std::vector<ModMatrix::Endpoint> list = {
+        {"ctl:neo.led.r", "NEOSLIDER LED RED"}, {"ctl:neo.led.g", "NEOSLIDER LED GREEN"}, {"ctl:neo.led.b", "NEOSLIDER LED BLUE"},
+        {"ctl:dac.a", "AD/DA DAC A"}, {"ctl:dac.b", "AD/DA DAC B"},
+    };
+    return list;
+}
+
 bool ModMatrix::add()
 {
     if (static_cast<int>(list.size()) >= maxRoutes) return false;
@@ -151,6 +149,8 @@ void ModMatrix::setSignals(std::vector<Endpoint> sources, std::function<float(co
     ++signalSets;
 }
 
+float ModMatrix::readSignal(const std::string& key) { return signalReader ? signalReader(key) : -1.0f; }
+
 int ModMatrix::signalsSet() { return signalSets; }
 
 std::vector<ModMatrix::Endpoint> ModMatrix::destinations(const Parameters& params)
@@ -159,12 +159,15 @@ std::vector<ModMatrix::Endpoint> ModMatrix::destinations(const Parameters& param
     out.insert(out.end(), controlDestinations().begin(), controlDestinations().end());
     out.insert(out.end(), externalList.begin(), externalList.end());   // the board's, by voice
     for (int i = 0; i < params.count(); ++i) {
-        const std::string& id = params.at(i).id();
-        if (params.at(i).retired() || id.rfind("seq1601.", 0) == 0 || XyPad::isPointParam(id))
-            continue;   // a sequencer's outputs (and the pad's point) are sources, written by them alone
-        out.push_back({paramPrefix + id, id});
+        if (isTargetParam(params.at(i))) out.push_back({paramPrefix + params.at(i).id(), params.at(i).id()});
     }
     return out;
+}
+
+bool ModMatrix::isTargetParam(const Parameter& param)
+{
+    // a sequencer's outputs (and the pad's point) are sources, written by them alone
+    return !param.retired() && param.id().rfind("seq1601.", 0) != 0 && !XyPad::isPointParam(param.id());
 }
 
 void ModMatrix::setExternal(std::vector<Endpoint> destinations, std::function<void(const std::string&, float)> writer)

@@ -258,7 +258,9 @@ std::string RollView::laneName(const std::string& target) const
     if (target == "midi:pressure") return "PRESSURE";
     if (target.rfind("midi:cc", 0) == 0) return "CC " + target.substr(7);
     const Parameter* p = params.find(target);
-    return p ? upper(p->label()) : "? " + upper(target);
+    if (!p) return "? " + upper(target);
+    const std::vector<std::string> path = where ? where(*p) : std::vector<std::string>{};   // "FX1 GLITCH MIX": what it is of, and its name
+    return path.size() < 2 ? upper(p->label()) : (path[path.size() - 2] == "CHANNEL" && path.size() > 2 ? path[path.size() - 3] : path[path.size() - 2]) + " " + path.back();
 }
 
 std::string RollView::valueText(const std::string& target, float v) const
@@ -292,41 +294,32 @@ std::string RollView::soundName(const Linked& s) const
 
 void RollView::pickEvent()
 {
-    groups.clear();
-    Group common{"MIDI", {{"midi:bend", "PITCH BEND"}, {"midi:pressure", "PRESSURE"}, {"midi:cc1", "CC 1 MOD WHEEL"}, {"midi:cc2", "CC 2 BREATH"}, {"midi:cc5", "CC 5 GLIDE TIME"},
-                          {"midi:cc7", "CC 7 VOLUME"}, {"midi:cc10", "CC 10 PAN"}, {"midi:cc11", "CC 11 EXPRESSION"}, {"midi:cc64", "CC 64 SUSTAIN"}, {"midi:cc65", "CC 65 GLIDE"},
-                          {"midi:cc71", "CC 71 RESONANCE"}, {"midi:cc72", "CC 72 RELEASE"}, {"midi:cc73", "CC 73 ATTACK"}, {"midi:cc74", "CC 74 CUTOFF"}, {"midi:cc75", "CC 75 DECAY"},
-                          {"midi:cc91", "CC 91 REVERB"}, {"midi:cc93", "CC 93 CHORUS"}}};
-    Group every{"MIDI CC", {}};
-    for (int c = 0; c < 120; ++c) every.items.push_back({"midi:cc" + std::to_string(c), "CC " + std::to_string(c)});
-    groups = {std::move(common), std::move(every)};
-    const std::function<void(const ParamFolder&, const std::string&)> add = [&](const ParamFolder& f, const std::string& path) {
-        Group g{upper(path), {}};
-        for (const int i : f.params) {
-            const Parameter& p = params.at(i);
-            if (p.retired() || (offered && !offered(p))) continue;
-            g.items.push_back({p.id(), upper(p.label())});
+    widgets::PathEntries all;
+    static constexpr std::pair<const char*, const char*> common[] = {
+        {"midi:bend", "PITCH BEND"}, {"midi:pressure", "PRESSURE"}, {"midi:cc1", "CC 1 MOD WHEEL"}, {"midi:cc2", "CC 2 BREATH"}, {"midi:cc5", "CC 5 GLIDE TIME"},
+        {"midi:cc7", "CC 7 VOLUME"}, {"midi:cc10", "CC 10 PAN"}, {"midi:cc11", "CC 11 EXPRESSION"}, {"midi:cc64", "CC 64 SUSTAIN"}, {"midi:cc65", "CC 65 GLIDE"},
+        {"midi:cc71", "CC 71 RESONANCE"}, {"midi:cc72", "CC 72 RELEASE"}, {"midi:cc73", "CC 73 ATTACK"}, {"midi:cc74", "CC 74 CUTOFF"}, {"midi:cc75", "CC 75 DECAY"},
+        {"midi:cc91", "CC 91 REVERB"}, {"midi:cc93", "CC 93 CHORUS"}};
+    for (const auto& [key, name] : common) all.push_back({key, {"MIDI", "COMMON", name}});
+    for (int c = 0; c < 120; ++c) all.push_back({"midi:cc" + std::to_string(c), {"MIDI", "ALL CONTROLLERS", "CC " + std::to_string(c)}});
+    if (events) {
+        widgets::PathEntries values = events();
+        if (const synths::Id synth = MidiHub::synthOf(notes.destination(voice)); synth.kind >= 0) {   // the synth it plays, first
+            const std::string own = synths::owner(synth.kind, synth.index) + ".";
+            std::stable_partition(values.begin(), values.end(), [&](const widgets::PathEntry& e) { return e.key.rfind(own, 0) == 0; });
         }
-        if (!g.items.empty()) groups.push_back(std::move(g));
-        for (const ParamFolder& in : f.folders) add(in, path.empty() ? in.name : path + "/" + in.name);
-    };
-    add(params.tree(), "");
-    if (const synths::Id synth = MidiHub::synthOf(notes.destination(voice)); synth.kind >= 0) {   // the synth it plays, first
-        const std::string own = synths::owner(synth.kind, synth.index) + ".";
-        std::stable_partition(groups.begin() + 2, groups.end(), [&](const Group& g) { return g.items.front().id.rfind(own, 0) == 0; });
+        all.insert(all.end(), values.begin(), values.end());
     }
-    pickTitle = "HOLD WHAT WHILE THE NOTE SOUNDS?";
-    pickGroup = groupPage = itemPage = 0;
-    picked = [this](const Item& item, const Group&) {
+    widgets::openPaths("HOLD WHAT WHILE THE NOTE SOUNDS?", std::move(all), laneTarget, [this](const std::string& id) {
         if (!selection.empty()) {
-            const Parameter* p = params.find(item.id);
-            const float from = p ? p->normalized() : item.id == "midi:bend" ? 0.5f : 1.0f;
-            change([&](Note& n) { if (!n.event(item.id)) n.setEvent(item.id, from); });
+            const Parameter* p = params.find(id);
+            const float from = p ? p->normalized() : id == "midi:bend" ? 0.5f : 1.0f;
+            change([&](Note& n) { if (!n.event(id)) n.setEvent(id, from); });
         }
-        if (std::find(laneAdded.begin(), laneAdded.end(), item.id) == laneAdded.end()) laneAdded.push_back(item.id);
-        laneTarget = item.id;
+        if (std::find(laneAdded.begin(), laneAdded.end(), id) == laneAdded.end()) laneAdded.push_back(id);
+        laneTarget = id;
         showLane = true;
-    };
+    });
 }
 
 void RollView::pickOutput()
