@@ -1,0 +1,148 @@
+# BBD's presets: choruses, flangers, a vibrato and two echoes, as the insert's preset list shows them.
+# "preset NAME", then "id value" (each 0..1 as the knob is, STAGES the option's index: 0 = 256 ... 4 = 4096).
+# The Juno-106 ones: its MN3009 (256 stages), a triangle LFO at 0.513 Hz (I) or 0.863 Hz (II) sweeping
+# 1.66 .. 5.35 ms, the right side's LFO opposite the left's (SPREAD full), wet and dry even, no feedback;
+# I+II the fast shallow 9.75 Hz one. The values are worked out through BucketBrigade.cpp's mappings.
+preset Juno-106 Chorus I
+stages 0
+time 0.2562
+rate 0.4697
+depth 0.5849
+feedback 0.5000
+mix 0.5000
+spread 1.0000
+tone 0.8239
+age 0.1200
+drive 0.2500
+preset Juno-106 Chorus II
+stages 0
+time 0.2562
+rate 0.5450
+depth 0.5849
+feedback 0.5000
+mix 0.5000
+spread 1.0000
+tone 0.8239
+age 0.1200
+drive 0.2500
+preset Juno-106 Chorus I+II
+stages 0
+time 0.2518
+rate 0.8960
+depth 0.0557
+feedback 0.5000
+mix 0.5000
+spread 1.0000
+tone 0.8239
+age 0.1200
+drive 0.2500
+preset Dimension Wide
+stages 0
+time 0.3003
+rate 0.3471
+depth 0.1800
+feedback 0.5000
+mix 0.4500
+spread 1.0000
+tone 0.9379
+age 0.0500
+drive 0.1500
+preset Compact Chorus
+stages 2
+time 0.3648
+rate 0.5663
+depth 0.3500
+feedback 0.5000
+mix 0.5000
+spread 0.0000
+tone 0.6021
+age 0.3000
+drive 0.3500
+preset Lush Ensemble
+stages 1
+time 0.3993
+rate 0.5511
+depth 0.5000
+feedback 0.5526
+mix 0.5000
+spread 0.6600
+tone 0.6990
+age 0.1500
+drive 0.2500
+preset Classic Flanger
+stages 0
+time 0.2117
+rate 0.2917
+depth 0.9000
+feedback 0.8684
+mix 0.5000
+spread 0.0000
+tone 0.8653
+age 0.1500
+drive 0.3000
+preset Negative Flanger
+stages 0
+time 0.2117
+rate 0.3333
+depth 0.9000
+feedback 0.1316
+mix 0.5000
+spread 0.0000
+tone 0.8653
+age 0.1500
+drive 0.3000
+preset Jet Flanger
+stages 0
+time 0.2117
+rate 0.1814
+depth 0.9500
+feedback 0.9474
+mix 0.5000
+spread 0.0000
+tone 0.9031
+age 0.2000
+drive 0.4000
+preset Stereo Flanger
+stages 0
+time 0.2117
+rate 0.2594
+depth 0.9000
+feedback 0.8947
+mix 0.5000
+spread 0.5000
+tone 0.8653
+age 0.1500
+drive 0.3000
+preset Vibrato
+stages 0
+time 0.2800
+rate 0.7993
+depth 0.4000
+feedback 0.5000
+mix 1.0000
+spread 0.0000
+tone 0.7782
+age 0.1500
+drive 0.2500
+preset Slapback
+stages 4
+time 0.7096
+rate 0.3920
+depth 0.0300
+feedback 0.6211
+mix 0.3500
+spread 0.2000
+tone 0.3554
+age 0.4000
+drive 0.4000
+preset Dark Echo
+stages 4
+time 0.8416
+rate 0.4337
+depth 0.0500
+feedback 0.7895
+mix 0.4000
+spread 0.2000
+tone 0.2553
+age 0.6000
+drive 0.5000

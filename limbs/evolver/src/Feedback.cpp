@@ -9,11 +9,13 @@ namespace {
 /// The lowest note the frequency control reaches, as a MIDI note number.
 constexpr float lowestNote = 24.0f;      ///< C1: step s sings at note 24 + s (measured: 36 is C4)
 
-/// Loop gain per unit of amount: the unit's loop is at -56 dB at amount 52 and singing at 56
-/// (frequency 24 and 12, any Voice Volume: tools/compare fb_vol, run 31), and the loop's lowpass
-/// and DC block take 0.944 of the fundamental on each trip; 0.49 puts the model's growth there
-/// (0.52 sang only from 60, and not at all within a note at frequency 12 or 0).
-constexpr float gainPerAmount = 1.0f / (0.49f * 0.944f);
+/// Loop gain per unit of amount: the unit's loop dies away at amount 50 and sings at 56.
+constexpr float gainPerAmount = 1.0f / 0.53f;
+constexpr float shortBy = 4.4f;              ///< samples: 68 us, and what the way round adds here
+constexpr float loopLowpassHz = 14000.0f;    ///< the top of the comb: +9 dB at 7.3 kHz, +5 at 14.7
+constexpr float dcBlockHz = 3.0f;
+constexpr float rumbleLevel = 0.2f * 4.66e-10f;   ///< the slow part of the analog path's noise, under 40 Hz: from it
+constexpr float rumbleCoeff = 0.005f;             ///< the loop grows at its lowest note, as the unit's mostly does
 /// Where the loop clips: the unit's oscillation is a square, odd harmonics, 18.5 dB above an
 /// open saw at osc level 50, and barely louder at amount 100 than at 60 (1 dB).
 constexpr float ceiling = 1.8f;
@@ -58,6 +60,7 @@ void Feedback::init(float* buffer, int frames, float fsHz) {
     write = 0;
     banded = 0.0f;
     dcState = 0.0f;
+    rumble = 0.0f;
     if (line == nullptr || length <= 0) { length = 0; return; }
     for (int i = 0; i < length; i++) line[i] = 0.0f;
 }
@@ -70,24 +73,18 @@ void Feedback::setBandLimit(float cutoffHz) {
 }
 
 void Feedback::set(float semitone, float amount, bool grunge) {
-    // a full period, not inverted: below the point where it sings the unit's loop lifts a saw's
-    // harmonics (+2.6 dB at amount 20, +5.3 at 40 - an inverting loop would cut the even ones),
-    // and once it sings the clip makes it a square, odd harmonics only. The loop's lowpass (three
-    // times the pitch) lags the fundamental atan(1/3) = 0.0512 of a period and its DC block (0.1
-    // times) leads it atan(0.1) = 0.0159: the delay is a period less the difference.
+    // a full period, not inverted, and the whole range of it round the loop: under a saw it is a comb
+    // (partials lifted 9 dB and cut 4 where they fall on and between the loop's own at frequency 7,
+    // amount 40), 68 us short of the pitch the step names, which is where the unit sings (132 Hz for
+    // 130.8) and where the comb's teeth stand (evo_sound.py parts1, 2026-12-27)
     const float hz = noteToHz(lowestNote + semitone);
-    float samples = fs / hz * (1.0f + 0.0159f - 0.0512f);
-    dcCoeff = 1.0f - std::exp(-6.2831853f * hz * 0.1f / fs);
-    if (samples < 2.0f) samples = 2.0f;
-    if (length > 2 && samples > static_cast<float>(length - 2))
-        samples = static_cast<float>(length - 2);
+    float samples = fs / hz - shortBy;
+    dcCoeff = 1.0f - std::exp(-6.2831853f * dcBlockHz / fs);
+    if (samples < 4.0f) samples = 4.0f;
+    if (length > 4 && samples > static_cast<float>(length - 4))
+        samples = static_cast<float>(length - 4);
     delaySamples = samples;
-    // the loop's lowpass follows its pitch (three times it): the fundamental gains 1.2 dB a trip
-    // on its octave, so it wins, and the clip squares it again - every setting sings one clean
-    // square at its pitch, as the unit's loop does
-    // (five times sharpens the squares edges toward the units, but at amount 100 frequencies 24
-    // and 36 then sing an octave up: tools/compare run 32, model_probe)
-    setBandLimit(hz * 3.0f < 100.0f ? 100.0f : hz * 3.0f);
+    setBandLimit(loopLowpassHz);
     gain = amount;
     nasty = grunge;
 }
@@ -98,8 +95,10 @@ float Feedback::process(float fromFilter) {
     const float readAt = static_cast<float>(write) + static_cast<float>(length) - delaySamples;
     const int index = static_cast<int>(readAt) % length;
     const float frac = readAt - std::floor(readAt);
-    const int next = index + 1 >= length ? 0 : index + 1;
-    const float delayed = line[index] + frac * (line[next] - line[index]);
+    const auto at = [&](int i) { return line[i >= length ? i - length : (i < 0 ? i + length : i)]; };
+    // four points (Catmull-Rom): two would dull the top of the comb by up to 5 dB a trip
+    const float p0 = at(index - 1), p1 = line[index], p2 = at(index + 1), p3 = at(index + 2);
+    const float delayed = p1 + 0.5f * frac * (p2 - p0 + frac * (2.0f * p0 - 5.0f * p1 + 4.0f * p2 - p3 + frac * (3.0f * (p1 - p2) + p3 - p0)));
 
     // What goes round the loop has been through a reconstruction filter and an
     // anti-alias filter by the time it comes back.
@@ -109,7 +108,8 @@ float Feedback::process(float fromFilter) {
     // a long loop (C1 is 32 ms a trip) sings within a note as the unit's does
     noise = noise * 1664525u + 1013904223u;
     const float hiss = static_cast<float>(static_cast<int>(noise)) * 1.5e-13f;
-    line[write] = banded - dcState + hiss;
+    rumble += rumbleCoeff * (static_cast<float>(static_cast<int>(noise)) * rumbleLevel - rumble);
+    line[write] = banded - dcState + hiss + rumble;
     write = write + 1 >= length ? 0 : write + 1;
 
     const float driven = delayed * gain * gainPerAmount;

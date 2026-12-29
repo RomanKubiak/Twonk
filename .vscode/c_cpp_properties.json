@@ -4,11 +4,15 @@
         {
             "name": "twonk core",
             "includePath": [
-                "/home/atom/Documents/DipTrace/Projects/Twonk/core/include",
-                "/home/atom/Documents/DipTrace/Projects/Twonk/core/third_party/imgui",
-                "/home/atom/Documents/DipTrace/Projects/Twonk/core/third_party/imgui/backends",
-                "/home/atom/Documents/DipTrace/Projects/Twonk/core/third_party/miniaudio",
-                "/home/atom/Documents/DipTrace/Projects/Twonk/core/third_party/rtmidi",
+                "${workspaceFolder}/brain/src",
+                "${workspaceFolder}/brain/src/CELLS",
+                "${workspaceFolder}/limbs/odyssey/include",
+                "${workspaceFolder}/limbs/evolver/include",
+                "${workspaceFolder}/brain/mixer/include",
+                "${workspaceFolder}/brain/third_party/imgui",
+                "${workspaceFolder}/brain/third_party/imgui/backends",
+                "${workspaceFolder}/brain/third_party/miniaudio",
+                "${workspaceFolder}/brain/third_party/rtmidi",
                 "/usr/include/SDL2"
             ],
             "defines": [
@@ -21,10 +25,7 @@
             "cppStandard": "c++17",
             "intelliSenseMode": "linux-gcc-x64",
             "compilerPath": "/usr/bin/clang",
-            "_comment": "For full SDL2 IntelliSense install libsdl2-dev on the desktop (the build itself uses the podman image, not these headers).",
-            "compileCommands": [
-                "${workspaceFolder}/zero2w/build/os/build/libdrm-2.4.131/buildroot-build/compile_commands.json"
-            ]
+            "_comment": "For full SDL2 IntelliSense install libsdl2-dev on the desktop (the build itself uses the podman image, not these headers)."
         }
     ]
 }

@@ -1,0 +1,77 @@
+/// @file Units.dox
+/// @brief What each folder of brain/src is for; the table of README.md, for Doxygen.
+
+/// @dir CORE
+/// @brief The application: App, in one file for each of its concerns (AppParameters.cpp, AppNotes.cpp...), the parameter registry, what is in use and by which path, small containers, realtime helpers
+
+/// @dir AUDIO
+/// @brief The audio engine and what works on samples: meters, resampling, headphones
+
+/// @dir TRANSPORT
+/// @brief The clock, the transport line everything reads its time from, the bar at the top
+
+/// @dir MIDI
+/// @brief Ports, their coming and going, clock in and out, thru, monitor, controllers played live
+
+/// @dir CONTROL
+/// @brief Hardware controls: GPIO and I2C, Bluetooth pads, Qwiic devices, incoming control changes
+
+/// @dir NETWORK
+/// @brief Network settings, the jam session client
+
+/// @dir SESSION
+/// @brief Sessions saved and loaded, preferences
+
+/// @dir UI
+/// @brief The view interface, theme, screens, menu; UI/Widgets has every control that is drawn
+
+/// @dir CELLS
+/// @brief Cells, the plugins that are processes: host, catalog, rack, panels. CELLS/cell is what a cell and the core agree on, CELLS/runtime what each cell is linked with and the two kits its panel is drawn with
+
+/// @dir DRUMS
+/// @brief DRUMS: the step sequencer, tracks, locks, groove, drum synths; a folder for each drum model and machine
+
+/// @dir SAMPLER
+/// @brief Sample packs and their player
+
+/// @dir ACID
+/// @brief ACID: the page and its parts; a folder each for the TB-303, MC-202, Pro-One, Wasp, PIF, Laika, Lama
+
+/// @dir POLY
+/// @brief POLY: the page and its sequencer; a folder each for the M1, Virus C, VALVE, PRO-600, DEXED, JD-990
+
+/// @dir 99E
+/// @brief 99€: the page of the modular rack; the rack and its modules are in 99E/MODULAR
+
+/// @dir NOTES
+/// @brief NOTES: the arpeggiator, the note recorder, where notes go; a folder each for the 1601, Schaltwerk, HIVE, Dark Time
+
+/// @dir ROLL
+/// @brief The piano roll, its patterns and tools
+
+/// @dir CHIP
+/// @brief CHIP: sound chips and their editors
+
+/// @dir LOOP
+/// @brief LOOP: looper, loop files, recorder; the slicer in LOOP/SLICER
+
+/// @dir CTRLR
+/// @brief CTRLR: editors of the instruments outside, the Evolver's and the odyssey's links
+
+/// @dir MOD
+/// @brief MOD: LFOs, envelopes, routes, the XY pad
+
+/// @dir DRONE
+/// @brief DRONE: drones, SWARM, PARTIALS
+
+/// @dir MIXER
+/// @brief MIX: channel strips, routing, the hardware mixer, the Tascam, external effects; the list of the insert effects (Effects.hpp), their presets, and a folder for each
+
+/// @dir VJ
+/// @brief VJ: control of the picture on the C2, camera, video encoding
+
+/// @dir CONFIG
+/// @brief CONFIG: settings, the state of the devices
+
+/// @dir GAME
+/// @brief NEON SIEGE, the game in the CHIP page

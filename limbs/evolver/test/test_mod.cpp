@@ -84,19 +84,20 @@ int main()
         loop.set(24.0f, 0.95f, false);      // 24 semitones above C1, so C3 (the unit sings 132 Hz there)
 
         float value = 1.0f;     // one impulse to set it going
-        int crossings = 0;
-        float previous = 0.0f;
-        const int run = 44100;
-        for (int i = 0; i < run; i++) {
-            const float out = loop.process(value);
-            value = out;
-            if (i > 4410) {     // let it settle
-                if ((previous <= 0.0f && out > 0.0f)) crossings++;
-                previous = out;
-            }
+        std::vector<float> sung;
+        for (int i = 0; i < 44100; i++) {
+            value = loop.process(value);
+            if (i > 22050) sung.push_back(value);
         }
-        const float measured = static_cast<float>(crossings) /
-                               (static_cast<float>(run - 4410) / 44100.0f);
+        // its period: the loop passes the whole band, so it sings with all its harmonics
+        int period = 0;
+        double best = -1e9;
+        for (int lag = 100; lag < 600; lag++) {
+            double sum = 0.0;
+            for (std::size_t i = 0; i < 8000; i++) sum += static_cast<double>(sung[i]) * sung[i + static_cast<std::size_t>(lag)];
+            if (sum > best * 1.001) best = sum, period = lag;
+        }
+        const float measured = 44100.0f / static_cast<float>(period);
         const float wanted = 440.0f * std::exp2((24.0f + 24.0f - 69.0f) / 12.0f);   // step s: note 24 + s
         std::printf("loop set to %.1f Hz, measured %.1f Hz\n", wanted, measured);
         ck("the loop oscillates near the pitch it was tuned to",
@@ -149,16 +150,18 @@ int main()
     {
         Distortion dirt;
         dirt.set(0.0f);
-        ck("zero distortion passes the signal through", dirt.process(0.42f) == 0.42f);
+        ck("zero distortion passes the signal through", dirt.process(0.42f, 0) == 0.42f);
 
         dirt.set(0.8f);
-        const float quiet = dirt.process(0.05f);
-        const float loud = dirt.process(0.9f);
+        const float quiet = dirt.process(0.05f, 0);
+        const float loud = dirt.process(0.9f, 0);
         std::printf("distortion: 0.05 -> %.3f, 0.90 -> %.3f\n", quiet, loud);
         ck("a loud input is compressed against a quiet one",
            loud / 0.9f < quiet / 0.05f);
-        ck("and stays bounded", std::fabs(dirt.process(40.0f)) < 2.0f);
-        ck("and keeps its sign", dirt.process(-0.5f) < 0.0f);
+        ck("and stays bounded", std::fabs(dirt.process(40.0f, 0)) < 2.0f);
+        float low = 0.0f;
+        for (int i = 0; i < 48; i++) low = dirt.process(-0.5f, 0);   // the lowpass behind it settles
+        ck("and keeps its sign", low < 0.0f);
     }
 
     // ---- the hack is a quantiser -------------------------------------------

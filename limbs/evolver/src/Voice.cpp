@@ -30,6 +30,23 @@ float oscLevelGain(float level) {
     return std::exp2(d * 0.16609640f);   // 10^(d/20)
 }
 
+/// @brief The amplifier's gain for its control, 0..1: the unit's is a little under the plain
+///        proportion (Env 2 Amount 25 / 50 / 75 at -14.9 / -7.1 / -2.8 dB, sustain 10 at -30.6, and a
+///        decay's last 20 dB twice as fast as its first:
+///        evo_sound.py parts7, 2026-12-27).
+float amplifierGain(float control) {
+    static constexpr float at[12] = {0, 0.03f, 0.0535f, 0.0775f, 0.194f, 0.25f, 0.3875f, 0.5f, 0.605f, 0.75f, 0.842f, 1.0f};
+    static constexpr float gain[12] = {0, 0.0012f, 0.008f, 0.0295f, 0.129f, 0.180f, 0.320f, 0.4416f, 0.562f, 0.724f, 0.832f, 1.0f};
+    if (control <= 0.0f) return 0.0f;
+    if (control >= 1.0f) return 1.0f;
+    int i = 0;
+    while (i < 10 && control > at[i + 1]) i++;
+    return gain[i] + (gain[i + 1] - gain[i]) * (control - at[i]) / (at[i + 1] - at[i]);
+}
+
+/// What the digital oscillators' converter at full scale is at the filter, in an analog oscillator's.
+constexpr float digitalToFilter = 1.858f;
+
 /// How far a modulation of 1.0 moves an oscillator's pitch: the unit's mod slots, mod wheel and
 /// pressure move it 0.496 semitones a step, 49.1 for the full 99 (measured, tools/compare).
 constexpr float pitchModSemitones = 49.1f;
@@ -97,6 +114,7 @@ void Voice::slideFrom(float oldHz, float newHz, bool legato) {
 }
 
 void Voice::noteOn(std::uint8_t note, std::uint8_t vel) {
+    keyless = false;
     heldNote = note;
     velocity = static_cast<float>(vel) / 127.0f;
     const float oldHz = sounding ? baseHz : 0.0f;
@@ -118,6 +136,7 @@ void Voice::noteOn(std::uint8_t note, std::uint8_t vel) {
 }
 
 void Voice::setNote(std::uint8_t note, std::uint8_t vel) {
+    keyless = false;
     heldNote = note;
     velocity = static_cast<float>(vel) / 127.0f;
     const float oldHz = baseHz;
@@ -168,10 +187,13 @@ float Voice::renderDigital(int which, float increment) {
     // is what lets both modulate each other at once without either going first.
     const float other = lastDigital[slot == 0 ? 1 : 0];
     // exponential FM (see fmDepth): the other oscillator moves this one's pitch by fmAmount octaves
-    // at its full swing; a step past a whole turn folds, as the unit's digital oscillators do
+    // at its full swing. The unit counts pitch in notes of 0 - 127: swung past note 128 (13.29 kHz)
+    // it starts again from the bottom, so the wave all but stops there and FM over 30 or so breaks
+    // up as the unit's does (evo_sound.py parts2, parts4: stopping it anywhere else fits far worse)
     const float fm = p.fmAmount + fmExtra[slot];
     float modulated = fm > 0.0f ? increment * std::exp2(other * fm) : increment;
-    if (modulated >= 1.0f) modulated -= std::floor(modulated);
+    if (fm > 0.0f)
+        for (const float top = 13289.75f / fs; modulated >= top;) modulated *= 1.0f / 1625.5f;   // 128 semitones down
 
     float value = 0.0f;
     switch (p.mode) {
@@ -196,9 +218,6 @@ float Voice::renderDigital(int which, float increment) {
         }
     }
 
-    // ring modulation adds the product to the oscillator rather than fading to it: on the unit the
-    // level rises 1.8 dB at 100 with two sines (exactly the product added) and the fundamental stays
-    if (ringK[slot] > 0.0f) value *= ringC[slot] * (1.0f + other * ringK[slot]);
     return value;
 }
 
@@ -206,9 +225,9 @@ EnvPatch Voice::modulatedEnvelope(const EnvPatch& e, int which) const {
     const auto at = [&](ModDest first) { return matrix.at(static_cast<ModDest>(static_cast<int>(first) + which)); };
     const float a = at(ModDest::env1Attack), d = at(ModDest::env1Decay), r = at(ModDest::env1Release);
     EnvPatch m = e;
-    if (a != 0.0f && e.attackStep >= 0.0f) m.attack = envelopeAttack(e.attackStep + a * 100.0f);
-    if (d != 0.0f && e.decayStep >= 0.0f) m.decay = envelopeDecay(e.decayStep + d * 100.0f);
-    if (r != 0.0f && e.releaseStep >= 0.0f) m.release = envelopeRelease(e.releaseStep + r * 100.0f);
+    if (a != 0.0f && e.attackStep >= 0.0f) m.attack = envelopeAttack(e.attackStep - a * 50.0f);
+    if (d != 0.0f && e.decayStep >= 0.0f) m.decay = envelopeDecay(e.decayStep - d * 100.0f);
+    if (r != 0.0f && e.releaseStep >= 0.0f) m.release = envelopeRelease(e.releaseStep - r * 100.0f);
     return m;
 }
 
@@ -233,9 +252,9 @@ Voice::Controls Voice::updateControls(int frames) {
         sources.set(static_cast<ModSource>(static_cast<int>(ModSource::lfo1) + i), lfo[i].advance(frames));
     }
 
-    // the envelopes' attack, decay and release destinations (52 - 63) add to their stages' steps,
-    // a unit some 100 of them, as the LFO destinations do (not measured on the unit); last block's
-    // matrix, as the LFOs read it
+    // the envelopes' attack, decay and release destinations (52 - 63) make their stages quicker: a
+    // unit takes 50 steps off the attack and 100 off the decay and the release (velocity at -50 to
+    // +80 on the amplifier's: evo_sound.py parts2, 2026-12-27); last block's matrix, as the LFOs read it
     filterEnv.configure(modulatedEnvelope(patchData.filterEnv, 0));
     vcaEnv.configure(modulatedEnvelope(patchData.vcaEnv, 1));
     env3.configure(modulatedEnvelope(patchData.env3, 2));
@@ -275,10 +294,12 @@ Voice::Controls Voice::updateControls(int frames) {
         // triangle at amount 100 swings the pitch 21.6 semitones each way where full scale gives 43
         // (lfo_depth, run 59: 0.51), the cutoff 0.47 of Env 3's semitone a step (lfo_cutoff against
         // cutoff_mod), a reverse saw's top sits the highpass where Env 3 at the same amount does
-        // (highpass_lfo_depth, run 71: 0.5)
+        // (highpass_lfo_depth, run 71: 0.5), a square at 40 / 100 takes a delay's time 20 / 50 steps
+        // where Env 3 at 50 takes 25 (evo_sound.py parts8)
         FixedRoute route = patchData.lfo[i].route;
         if (lfoAmountMod[i] != 0.0f) route.amount = lfoAmount(patchData.lfo[i].amountStep + lfoAmountMod[i] * 100.0f);
-        route.amount *= route.destination >= ModDest::osc1Freq && route.destination <= ModDest::oscAllFreq ? 0.51f : 0.49f;
+        const bool delayTime = route.destination >= ModDest::delay1Time && route.destination <= ModDest::delayAllTime;
+        route.amount *= delayTime ? 0.505f : route.destination >= ModDest::osc1Freq && route.destination <= ModDest::oscAllFreq ? 0.51f : 0.49f;
         matrix.apply(route, static_cast<ModSource>(static_cast<int>(ModSource::lfo1) + i), sources);
     }
     matrix.apply(env3Route, ModSource::env3, sources);
@@ -296,7 +317,7 @@ Voice::Controls Voice::updateControls(int frames) {
     const int transpose = patchData.keyTranspose;
     const float bend = sources.at(ModSource::pitchBend);   // -1 .. +1, the wheel's range in semitones
     // (Master Transpose moves the key too; Key Off's fixed note it leaves where it is)
-    const float keyHz = transpose == 0 ? noteToHz(0.0f) : baseHz * std::exp2((static_cast<float>(transpose - 37) + transposeSemis) / 12.0f);
+    const float keyHz = transpose == 0 || keyless ? noteToHz(0.0f) : baseHz * std::exp2((static_cast<float>(transpose - 37) + transposeSemis) / 12.0f);
     for (int i = 0; i < oscCount; i++) {
         const OscPatch& p = patchData.osc[i];
         const auto freqDest = static_cast<ModDest>(static_cast<int>(ModDest::osc1Freq) + i);
@@ -312,10 +333,11 @@ Voice::Controls Voice::updateControls(int frames) {
         // the unit's oscillators go no higher than about 12.5 kHz: a modulation that would push
         // them past it leaves them there (mod wheel at 80 and at 99 both land on 12.3 - 12.5 kHz)
         c.increment[i] = std::fmin(oscKeyHz * std::exp2(semis / 12.0f), 12500.0f) / fs;
-        c.level[i] = oscLevelGain(p.level + matrix.at(levelDest));
-        // the digital oscillators reach the filter 8 dB hotter than the analog ones at the same
-        // level (measured: a sine at 50 is 10 dB over a saw at 50 on the unit, 2 dB in the model)
-        if (i >= 2) c.level[i] *= 2.5f;
+        const float level = p.level + matrix.at(levelDest);
+        // the analog oscillators' level goes through their amplifiers' curve; the digital ones' is a
+        // plain multiplication (-12 / -6 / -2.5 dB at 25 / 50 / 75), ahead of their converter
+        // (measured: tools/compare evo_sound.py parts0, 2026-12-27)
+        c.level[i] = i < 2 ? oscLevelGain(level) : std::fmax(0.0f, std::fmin(1.0f, level));
     }
     for (int i = 0; i < 2; i++) {
         const auto widthDest = static_cast<ModDest>(static_cast<int>(ModDest::osc1Width) + i);
@@ -330,43 +352,46 @@ Voice::Controls Voice::updateControls(int frames) {
     }
 
     // measured on the hardware (tools/compare, 2026-11-27), its filter singing as a probe:
-    // key tracking counts from note 0 at 1.385 semitones a note at amount 100 (25: +16.6 at C3,
-    // +24.9 at C5), and each step of Filter Env Amount moves the cutoff 1.78 semitones
+    // key tracking counts from note 0, 1.77 semitones a note at amount 100 on the bent scale of
+    // bentAmount (25: +16.6 at C3, +24.9 at C5; 65 / 80 / 100: +43 / +58 / +85 at C3), and each step of Filter Env Amount moves the cutoff 1.78 semitones
     // (+19.5 per 11 steps), so the full +-99 spans 176 - the whole filter and more
-    const float keyTrack = (static_cast<float>(heldNote) + transposeSemis) * patchData.filter.keyAmount * 1.385f;
+    // With the oscillators off the keys (Key Off) the filter is off them too: programs 1/6 and 4/2
+    // stay as dark on the unit as their cutoff says (evo_sound.py why0, why1)
+    const float trackedNote = transpose == 0 ? 0.0f : static_cast<float>(heldNote) + transposeSemis;
+    const float keyTrack = trackedNote * bentAmount(patchData.filter.keyAmount) * 1.771f;
     // the Env 1 (filter envelope) amount destination adds to the parameter, a unit for 99 steps:
     // Env 3 held at +10 / +25 lifts the unit's singing filter 17.8 / 45.6 semitones more with its
     // envelope at full (env3_dests2, run 76)
     const float envSemitones = envFilter * (patchData.filter.envAmount + matrix.at(ModDest::env1Amount)) * 176.0f;
     // FM by modulation: a unit is some 80 steps of the FM amount (Env 3 held at +10 / +25 moves the
     // carrier as FM 8 / 20 do: env3_dests2, run 76), in the octaves fmDepth reckons
-    fmExtra[0] = matrix.at(ModDest::fm4to3) * 80.0f * 0.1053f;
-    fmExtra[1] = matrix.at(ModDest::fm3to4) * 80.0f * 0.1053f;
+    fmExtra[0] = matrix.at(ModDest::fm4to3) * 80.0f * 0.10611f;
+    fmExtra[1] = matrix.at(ModDest::fm3to4) * 80.0f * 0.10611f;
     // ... and Ring Mod by modulation the same some 80 steps a unit (Env 3 held at +25 / +50 rings
     // as 20 / 40 do: env3_dests3, run 77)
     for (int k = 0; k < 2; k++) {
         const float m = matrix.at(k == 0 ? ModDest::ring4to3 : ModDest::ring3to4);
-        const float steps = patchData.osc[2 + k].ringStep + m * 80.0f;
-        ringK[k] = ringProduct(steps);
-        ringC[k] = ringCarrier(steps);
+        ringK[k] = std::fmax(0.0f, std::fmin(1.0f, patchData.osc[2 + k].ringAmount + m * 0.8f));
     }
     const float cutoffMod = matrix.at(ModDest::lowpassFreq);
     const float split = patchData.filter.split + matrix.at(ModDest::filterSplit);
     // Filter Velocity adds to the filter envelope's amount with the note's velocity, so it follows
-    // the envelope: with the envelope held at full, Filter Velocity 100 lifts the cutoff about 15
-    // semitones at velocity 16 and opens it from 32 up (measured) - 120 at full velocity
-    const float velocitySemitones = envFilter * velocity * patchData.filterEnv.velocity * 120.0f;
+    // the envelope, in the same 1.77 semitones a step: at velocity 100 it lifts the singing filter
+    // 20.6 / 41.3 / 62.2 / 84.2 semitones at 15 / 30 / 45 / 60 (evo_sound.py parts7)
+    const float velocitySemitones = envFilter * velocity * patchData.filterEnv.velocity * 176.0f;
     const float centre = patchData.filter.semitone + keyTrack + envSemitones + velocitySemitones
                        + cutoffMod * 100.0f;   // a semitone a step of modulation: Env 3 held on the
                                                // filter +5 / +10 / +20 / +40 moves it +4.9 / +9.9 /
                                                // +19.9 / +40.1 on the unit (cutoff_mod, run 72)
     // the hardware's cutoff steps are note numbers twelve below their value: its filter sings at
     // 208 Hz at 68, 418 at 80, 834 at 92 ... (measured on one, tools/compare 2026-11-27)
-    // ... and it goes no lower than about 29 Hz: it sings 30 - 36 Hz at 20 and at 32 alike
+    // ... Filter L/R Split opens the left and closes the right by 1.77 semitones a step each (the two
+    // sing 8.8 / 17.6 / 35.4 / 53.5 above and 8.8 / 17.5 / 34.7 below at 5 / 10 / 20 / 30), and the
+    // cutoff goes on down past hearing: at 0 the filter is shut (evo_sound.py parts6, parts7)
     // Filter 1 / Filter 2 Frequency (64, 65): the left or the right lowpass alone, a semitone a
     // step as the both-sides destination (by the same reading; not measured apart)
-    c.cutoffLeft = std::fmax(29.0f, semitoneToHz(centre + matrix.at(ModDest::filter1Freq) * 100.0f - 12.0f - split * 12.0f));
-    c.cutoffRight = std::fmax(29.0f, semitoneToHz(centre + matrix.at(ModDest::filter2Freq) * 100.0f - 12.0f + split * 12.0f));
+    c.cutoffLeft = std::fmax(8.0f, semitoneToHz(centre + matrix.at(ModDest::filter1Freq) * 100.0f - 12.0f + split * 177.0f));
+    c.cutoffRight = std::fmax(8.0f, semitoneToHz(centre + matrix.at(ModDest::filter2Freq) * 100.0f - 12.0f - split * 177.0f));
 
     // modulation moves the highpass 50 semitones a unit at first (the corner on a 131 Hz saw's
     // harmonics with Env 3 held +1 - +20 from steps 1 and 20, hp_fit.cpp, runs 86 - 87) and 70
@@ -376,20 +401,20 @@ Voice::Controls Voice::updateControls(int frames) {
     // (100 Hz / corner)^6.25, as a digital filter's coarse coefficients would; still, Q 0.85.
     const float highpassMod = matrix.at(ModDest::highpass);
     const float highpass = patchData.filter.highpassSemitone + highpassMod * 50.0f + highpassMod * std::fabs(highpassMod) * 20.0f;
-    c.highpassHz = patchData.filter.highpassSemitone <= 0.0f ? 0.0f : semitoneToHz(highpass);
+    c.highpassHz = patchData.filter.highpassSemitone <= 0.0f ? 0.0f : std::fmin(semitoneToHz(highpass), 10000.0f);   // no higher: steps 90 and 99 sound alike
     c.highpassQ = 0.85f;
     if (c.highpassHz > 0.0f && std::fabs(highpassMod) > 1e-4f) {
         const float q = 0.925f + 0.2f * std::pow(100.0f / std::fmax(c.highpassHz, 20.0f), 6.25f);
         c.highpassQ = q > 2.0f ? 2.0f : q;
     }
 
-    // a unit of modulation is 0.6 of the resonance's range: Env 3 held at +50 from 40 does not set
-    // the unit's filter singing and lifts it as 70 would (env3_dests, run 74)
+    // a unit of modulation is 0.72 of the resonance's range: the filter sings from 88 up, and Env 3
+    // takes it there from 50 at +55 and from 30 at +80 (evo_sound.py parts9)
     // ... Filter 1 / Filter 2 Resonance (66, 67) the same on one side
-    const float resonance = patchData.filter.resonance + matrix.at(ModDest::resonance) * 0.6f;
+    const float resonance = patchData.filter.resonance + matrix.at(ModDest::resonance) * 0.72f;
     const auto clampUnit = [](float v) { return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v); };
-    c.resonanceLeft = clampUnit(resonance + matrix.at(ModDest::filter1Res) * 0.6f);
-    c.resonanceRight = clampUnit(resonance + matrix.at(ModDest::filter2Res) * 0.6f);
+    c.resonanceLeft = clampUnit(resonance + matrix.at(ModDest::filter1Res) * 0.72f);
+    c.resonanceRight = clampUnit(resonance + matrix.at(ModDest::filter2Res) * 0.72f);
 
     // Distortion (68): a unit for its 99 steps, added to the amount (not measured on the unit)
     c.distortion = clampUnit(patchData.distortion + matrix.at(ModDest::distortion));
@@ -408,8 +433,8 @@ Voice::Controls Voice::updateControls(int frames) {
     // Velocity does to Env 1's - by the same reading; not measured on the unit's amplifier)
     const float vca = patchData.vcaBase + (vcaMod > 0.0f ? 0.80f * std::pow(vcaMod, 1.33f) : 0.0f)
                     + envAmp * (patchData.vcaLevel + matrix.at(ModDest::env2Amount)   // Env 2 amount, as Env 1's
-                                + velocity * patchData.vcaEnv.velocity);
-    c.vca = vca < 0.0f ? 0.0f : (vca > 1.0f ? 1.0f : vca);
+                                + velocity * bentAmount(patchData.vcaEnv.velocity));
+    c.vca = amplifierGain(vca);
 
     // Output Pan: each channel placed between the outputs with a linear law (mono is -6 dB a
     // side), the left channel this far to the right for St1 .. rs1 and the right channel the
@@ -472,8 +497,11 @@ void Voice::renderBlock(float* left, float* right, const float* externalLeft,
             const auto timeDest = static_cast<ModDest>(static_cast<int>(ModDest::delay1Time) + t);
             const auto levelDest = static_cast<ModDest>(static_cast<int>(ModDest::delay1Amount) + t);
             const DelayTap& tap = patchData.delay.tap[t];
-            delay.setTap(t, tap.timeSeconds * (1.0f + matrix.at(timeDest)),
-                         tap.level + matrix.at(levelDest));
+            // a modulation moves the time's setting, and the wrong way round: the full 99 takes 50 steps
+            // off it (Env 3 at -50 / +50 turns Time 80 into 105 / 55, a square LFO at 100 into 30)
+            const float moved = matrix.at(timeDest);
+            delay.setTap(t, moved == 0.0f ? tap.timeSeconds : delaySeconds(tap.step - moved * 49.5f),
+                         tap.level + matrix.at(levelDest), moved != 0.0f);
         }
         delay.setFeedback(patchData.delay.feedbackToDelay + matrix.at(ModDest::delayFeedback1),
                           patchData.delay.feedbackToFilter + matrix.at(ModDest::delayFeedback2));
@@ -498,12 +526,20 @@ void Voice::renderBlock(float* left, float* right, const float* externalLeft,
             // the digital oscillators reach the analog section through the unit's DAC and its
             // smoothing: the same waveshapes measure 10 - 19 % darker there (spectral centroid) than
             // straight from the table, so a gentle lowpass (one pole, 13 kHz: 10 kHz overshot to 5 % dark)
-            smooth3 += digitalSmoothing * (renderDigital(2, c.increment[2]) - smooth3);
-            smooth4 += digitalSmoothing * (renderDigital(3, c.increment[3]) - smooth4);
-            const float d3 = smooth3;
-            const float d4 = smooth4;
-            lastDigital[0] = d3;
-            lastDigital[1] = d4;
+            const float raw3 = renderDigital(2, c.increment[2]);
+            const float raw4 = renderDigital(3, c.increment[3]);
+            // Ring modulation moves the oscillator's level by the other one's wave, and that level
+            // stays within 0 - 1 as any level does: at level 100 only the other wave's lower half
+            // is heard (sidebands of its even harmonics and no more), and at 50 the product levels
+            // off past an amount of 50 (evo_sound.py parts4, both within a dB)
+            const auto level = [](float v) { return v > 1.0f ? 1.0f : (v < 0.0f ? 0.0f : v); };
+            smooth3 += digitalSmoothing * (raw3 * level(c.level[2] + ringK[0] * raw4) - smooth3);
+            smooth4 += digitalSmoothing * (raw4 * level(c.level[3] + ringK[1] * raw3) - smooth4);
+            const float d3 = smooth3 * digitalToFilter;
+            const float d4 = smooth4 * digitalToFilter;
+            // FM and ring modulation take each other's digits, not the converter's output
+            lastDigital[0] = raw3;
+            lastDigital[1] = raw4;
 
             // the noise reaches the filter 5.5 dB hotter than the model had it and through the same DAC
             // smoothing as the digital oscillators (measured: level and centroid)
@@ -514,11 +550,11 @@ void Voice::renderBlock(float* left, float* right, const float* externalLeft,
             const bool inputDistortion = patchData.distortionPlace == DistortionPlace::beforeFilter;
             // ... and so does the highpass at i00 - i99
             const bool inputHighpass = patchData.filter.highpassPlace == DistortionPlace::beforeFilter;
-            float inL = inputDistortion ? distortion.process(inLeft) : inLeft;
-            float inR = inputDistortion ? distortion.process(inRight) : inRight;
+            float inL = inputDistortion ? distortion.process(inLeft, 0) : inLeft;
+            float inR = inputDistortion ? distortion.process(inRight, 1) : inRight;
             if (inputHighpass) inL = highpassLeft.process(inL), inR = highpassRight.process(inR);
-            float sumLeft = a1 * c.level[0] + d3 * c.level[2] + hiss + inL;
-            float sumRight = a2 * c.level[1] + d4 * c.level[3] + hiss + inR;
+            float sumLeft = a1 * c.level[0] + d3 + hiss + inL;
+            float sumRight = a2 * c.level[1] + d4 + hiss + inR;
 
             // The delay's second feedback path returns here, at the filter input.
             const float returned = delay.toFilterInput();
@@ -562,8 +598,8 @@ void Voice::renderBlock(float* left, float* right, const float* externalLeft,
             // the manual's order: filter, amplifier, distortion, then the delay - fed from here,
             // summed to mono, so it echoes only what the amplifier let through
             if (patchData.distortionPlace == DistortionPlace::afterAmplifier) {
-                outLeft = distortion.process(outLeft);
-                outRight = distortion.process(outRight);
+                outLeft = distortion.process(outLeft, 0);
+                outRight = distortion.process(outRight, 1);
             }
             const float echo = delay.process((outLeft + outRight) * 0.5f);
             tailPeak = std::fmax(tailPeak, std::fabs(echo));

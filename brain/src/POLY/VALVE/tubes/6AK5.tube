@@ -1,0 +1,15 @@
+# 6AK5 (5654, EF95, 6Zh1P): a small sharp pentode, Metasonix's favourite. Fitted for the METASONIX cell.
+name          6AK5
+kind          pentode
+mu            48.48
+ex            1.1
+kg            103.92
+kp            118.4
+kvb           10
+share         0.25      # the screen's share of the current
+max.volts     180
+max.watts     1.7
+current       2.5e-3
+supply        150
+screen        75
+heater.amps   0.175

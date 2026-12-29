@@ -8,14 +8,15 @@ signals the ring modulator multiplies.
 
 | Part | Where |
 |---|---|
-| The cell: values, routing, MIDI, meters | [brain/cells/vacmod/main.cpp](../../../brain/cells/vacmod/main.cpp) |
-| The board: `vacmod::Circuit` (tubes, the pair, Q1, the clipper, B+, the 556) | [brain/cells/vacmod/VacMod.hpp](../../../brain/cells/vacmod/VacMod.hpp), [VacMod.cpp](../../../brain/cells/vacmod/VacMod.cpp) |
+| The cell: values, routing, MIDI, meters | [brain/src/MIXER/VACMOD/main.cpp](../../../brain/src/MIXER/VACMOD/main.cpp) |
+| The board: `vacmod::Circuit` (tubes, the pair, Q1, the clipper, B+, the 556) | [brain/src/MIXER/VACMOD/VacMod.hpp](../../../brain/src/MIXER/VACMOD/VacMod.hpp), [VacMod.cpp](../../../brain/src/MIXER/VACMOD/VacMod.cpp) |
 | Tests | [test_vacmod.cpp](../../../brain/test/test_vacmod.cpp) (the board), [test_vacmod_cell.cpp](../../../brain/test/test_vacmod_cell.cpp) (the cell against the board, and MIDI), the VACMOD block of [test_cellrack.cpp](../../../brain/test/test_cellrack.cpp) (MIDI from the hub to a slot) |
 
 It describes itself as `ring modulator`, a stereo pair in and out, and takes notes, controllers
-and pitch bend (`vacmod --describe`). It has no panel of its own: the core makes one from its
-values, by group; MODULATOR, CARRIER and CLIP are combo boxes (`cell::combo`: a tap drops the
-choices down).
+and pitch bend (`vacmod --describe`). It has a rack strip and a full view
+([panel.lua](../../../brain/src/MIXER/VACMOD/panel.lua), [the rack strips](../cells.md#the-rack-strips)).
+Both draw the modulator, the carrier and their product; MODULATOR, CARRIER and CLIP step on the strip
+at a tap on their left or right half. The MIDI values are in the full view only.
 
 ## Routing: LEFT is the carrier
 
@@ -40,10 +41,8 @@ pulse longer than the period divides the pitch, the console's steps).
 
 ## MIDI: the APC played
 
-MIDI reaches the cell from the hub's **VACMOD** destination (a track's or the 1601's MIDI OUT set
-to it): `CellRack::midiIn` passes each message to every insert cell that takes its kind, and each
-VACMOD keeps what is on its CHANNEL (OFF, OMNI, 1..16). With CHANNEL off the APC runs free at
-PITCH.
+Notes reach the cell on its own line, patched on MIX > ROUTING ([routing.md](../routing.md)), on any channel.
+APC says whether it listens: PLAYED, or FREE, running at PITCH. Patching notes to it turns it to PLAYED.
 
 - **Notes** set the APC's pitch (the last one held, as the board's astable rate), and with NOTES
   on GATE open it while held and close it when none is (smoothed, no click); on HOLD it keeps

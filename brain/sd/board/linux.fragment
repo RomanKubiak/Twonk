@@ -22,10 +22,7 @@ CONFIG_SND_USB_AUDIO=m
 CONFIG_SND_SEQUENCER=m
 CONFIG_SND_VIRMIDI=m
 
-# the Zero's USB network and console (it is the gadget; the core is the host)
-CONFIG_USB_USBNET=m
-CONFIG_USB_NET_CDCETHER=m
-CONFIG_USB_NET_RNDIS_HOST=m
+# the USB serial consoles (the mixer's, the Teensys')
 CONFIG_USB_ACM=m
 
 # the controls

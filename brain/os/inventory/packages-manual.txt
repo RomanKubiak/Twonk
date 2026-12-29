@@ -36,6 +36,7 @@ ed
 ethtool
 fbset
 fdisk
+faust
 ffmpeg
 file
 findutils
@@ -208,7 +209,6 @@ raspi-config
 raspi-firmware
 raspi-utils
 readline-common
-rpiboot
 rpicam-apps-lite
 rpi-cloud-init-mods
 rpi-connect-lite

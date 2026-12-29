@@ -1,0 +1,68 @@
+# 2K2M's own presets, for the effect list and the selector beside its panel. "preset NAME", then "id value";
+# a value not named is its default.
+preset Vocal Leveller
+input 0.68
+thresh 0.55
+attack 0.1
+release 0.35
+drive 0.35
+preset Bass Hold
+input 0.7
+thresh 0.45
+attack 0.2
+release 0.45
+drive 0.45
+sc.hpf 1
+preset Drum Bus Grit
+input 0.75
+thresh 0.5
+attack 0.3
+release 0.15
+drive 0.65
+screen 1
+output 0.68
+preset Smash, in Parallel
+input 0.9
+thresh 0.2
+attack 0
+release 0.1
+drive 0.8
+screen 1
+mix 0.4
+output 0.6
+preset Mix Warmth
+input 0.52
+thresh 0.75
+attack 0.15
+release 0.4
+drive 0.4
+preset Just the Tubes
+input 0.72
+thresh 1
+drive 0.6
+output 0.75
+preset Starved
+input 0.78
+thresh 0.7
+drive 0.9
+bias 0.85
+screen 1
+output 0.72
+preset Slow Breath
+input 0.62
+thresh 0.3
+attack 0.25
+release 0.8
+drive 0.4
+preset Two Mono Channels
+input 0.68
+thresh 0.5
+stereo 2
+drive 0.45
+preset Sidechain Pump
+input 0.7
+thresh 0.3
+attack 0
+release 0.45
+sidechain 1
+drive 0.4

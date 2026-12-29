@@ -1,0 +1,57 @@
+# EQ's own presets, for the effect list and the selector beside its panel. "preset NAME", then "id value";
+# a value not named is its default.
+preset Clean Up the Lows
+locut 0.22
+preset Kick: Weight and Click
+low 0.6667
+mid 0.3333
+midfreq 0.38
+high 0.6
+preset Snare: Body and Crack
+low 0.5667
+mid 0.6333
+midfreq 0.33
+high 0.6333
+locut 0.35
+preset Hats: Air
+high 0.6667
+locut 0.75
+preset Vocal Presence
+low 0.4333
+mid 0.6
+midfreq 0.75
+high 0.6
+locut 0.45
+preset Take Out the Box
+mid 0.3
+midfreq 0.33
+preset Take Out the Harsh
+mid 0.3333
+midfreq 0.77
+high 0.4667
+preset Smile
+low 0.6667
+mid 0.4
+midfreq 0.5
+high 0.6667
+preset Dark and Soft
+low 0.5667
+high 0.3
+hicut 0.6
+preset Small Speaker
+low 0.1667
+mid 0.7
+midfreq 0.55
+high 0.2333
+locut 0.7
+hicut 0.45
+preset Bass: Growl
+low 0.6
+mid 0.6333
+midfreq 0.45
+hicut 0.75
+preset Mix Gloss
+low 0.5333
+mid 0.4667
+midfreq 0.4
+high 0.5667

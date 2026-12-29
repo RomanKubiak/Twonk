@@ -1,0 +1,80 @@
+# DRIVE's own presets, for the effect list and the selector beside its panel. "preset NAME", then "id value";
+# a value not named is its default.
+preset Edge of Breakup
+model 1
+drive 0.25
+tone 0.55
+level 0.5
+preset Tube Screaming Diodes
+model 1
+drive 0.65
+tone 0.6
+level 0.42
+locut 0.45
+preset Germanium Warmth
+model 2
+drive 0.35
+tone 0.45
+level 0.68
+preset Rat
+model 3
+drive 0.6
+tone 0.5
+level 0.45
+preset Rat on the Floor
+model 3
+drive 0.95
+tone 0.35
+level 0.42
+preset Muff Wall
+model 4
+drive 0.8
+tone 0.5
+level 0.8
+preset Muff Bass
+model 4
+drive 0.6
+tone 0.3
+level 0.8
+mix 0.6
+preset Tone Bender
+model 6
+drive 0.7
+tone 0.5
+level 0.25
+preset Dying Battery
+model 6
+drive 0.9
+tone 0.3
+level 0.22
+gate 0.8
+preset Wavefolder
+model 5
+drive 0.45
+tone 0.6
+level 0.5
+preset Wavefolder Metal
+model 5
+drive 0.9
+tone 0.7
+level 0.42
+locut 0.4
+preset Hard Clip Drums
+model 0
+drive 0.5
+tone 0.6
+level 0.4
+preset Drum Crunch, in Parallel
+model 3
+drive 0.55
+tone 0.5
+level 0.65
+mix 0.35
+locut 0.35
+preset Transistor Radio
+model 0
+drive 0.7
+tone 0.5
+level 0.45
+locut 0.75
+hicut 0.65

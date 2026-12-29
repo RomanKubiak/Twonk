@@ -1,0 +1,4 @@
+# No transformers: the ring modulator is driven straight.
+name          WIRE
+kind          transformer
+low           0

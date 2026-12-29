@@ -1,6 +1,6 @@
 // The SWARM drone: silent until triggered, the pitch where the ribbon puts it, the voices
 // spread by the swarm ribbon and the cluster presets, the trigger switches as the guide has them.
-#include "Swarmatron.hpp"
+#include "DRONE/Swarmatron.hpp"
 
 #include <cmath>
 #include <cstdio>

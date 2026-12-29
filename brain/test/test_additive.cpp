@@ -1,6 +1,6 @@
 // PARTIALS, the additive synth: pitch, the spectrum's controls, no aliasing, the envelope,
 // the outside levels (FEEDBACK) - and what eight voices of 128 partials cost.
-#include "Additive.hpp"
+#include "DRONE/Additive.hpp"
 
 #include <chrono>
 #include <cmath>

@@ -1,0 +1,3 @@
+https://github.com/sunskiefer/SHER, 0.1.4
+commit 9c4e1897e5bc63dc27b00feb824fd5a8c6ec1cd3 (2026-12-12)
+from src/; nothing here is changed

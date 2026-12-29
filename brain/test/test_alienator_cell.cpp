@@ -1,8 +1,8 @@
 // The ALIENATOR cell end to end (built next to this test as alienator_test): what it says it is
 // (--describe), its texts, its output against alien::Unit run here on the same transport (the
 // rhythm's gate on the beat), its meters (the word's bits, the gate) and the LFO.
-#include "Alienator.hpp"
-#include "CellHost.hpp"
+#include "MIXER/ALIENATOR/Alienator.hpp"
+#include "CELLS/CellHost.hpp"
 
 #include <algorithm>
 #include <chrono>

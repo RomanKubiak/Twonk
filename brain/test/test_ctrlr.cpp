@@ -102,13 +102,16 @@ int main()
             std::printf("%-24s %3zu parameters, %zu pages, %s\n", d->name.c_str(), d->params.size(), d->pages.size(),
                         d->resources.count("icon") ? "icon" : "no icon");
             // every parameter, at every end, builds something - but an action (a script parameter
-            // whose minimum is "at rest", like the XIAO's STORE) may build nothing there
-            for (std::size_t p = 0; p < d->params.size(); ++p)
-                for (const int v : {d->params[p].min, d->params[p].max}) {
-                    Messages m;
-                    CHECK(d->messages(static_cast<int>(p), v, d->channel, m));
-                    CHECK(!m.empty() || (v == d->params[p].min && d->params[p].scriptRef >= 0));
-                }
+            // whose minimum is "at rest", like the XIAO's STORE) may build nothing there, and a
+            // sheet (a script parameter the panel only keeps, like a Doepfer's knobs) nothing at all
+            for (std::size_t p = 0; p < d->params.size(); ++p) {
+                Messages low, high;
+                CHECK(d->messages(static_cast<int>(p), d->params[p].min, d->channel, low));
+                CHECK(d->messages(static_cast<int>(p), d->params[p].max, d->channel, high));
+                const bool script = d->params[p].scriptRef >= 0;
+                CHECK(!high.empty() || (script && low.empty()));
+                CHECK(!low.empty() || script);
+            }
         }
     }
 
@@ -424,6 +427,62 @@ int main()
         CHECK(host.updated["drum_level"] == 127);
         xs->run(xs->onParam.at("drum_note"), host, 36, &why);
         CHECK(host.updated["drum_level"] == 50);
+        CHECK(why.empty());
+    } else {
+        std::printf("  %s\n", error.c_str());
+        CHECK(false);
+    }
+
+    // the Doepfer panels: set up by program changes, notes and controllers in learn mode, or by remote
+    if (const auto m = ctrlr::load("../ctrlr6/mcv4/mcv4.json", error)) {
+        CHECK(m->keyboard);
+        CHECK((build(*m, "curve", 1, 1) == Messages{{0xC0, 19}}));   // program change #20: Hz/V
+        CHECK((build(*m, "assign", 3, 2) == Messages{{0xC1, 17}}));   // #18: stack
+        CHECK((build(*m, "ref_note", 48, 3) == Messages{{0x92, 48, 100}, {0x82, 48, 0}}));
+        CHECK((build(*m, "cv4_cc", 32, 1).empty()));   // not a controller it takes
+        CHECK((build(*m, "cv2", 90, 1) == Messages{{0xD0, 90}}));
+        FakeHost host(*m);
+        std::string why;
+        m->run(m->onParam.at("cv4_cc"), host, 74, &why);
+        CHECK((build(*m, "cv4", 64, 5) == Messages{{0xB4, 74, 64}}));
+        CHECK(why.empty());
+    } else {
+        std::printf("  %s\n", error.c_str());
+        CHECK(false);
+    }
+    if (const auto de = ctrlr::load("../ctrlr6/dark-energy-2/dark-energy-2.json", error)) {
+        CHECK((build(*de, "assign", 5, 1) == Messages{{0xC0, 19}}));   // arpeggiator, hold
+        CHECK((build(*de, "arp_sync", 1, 1) == Messages{{0xC0, 22}}));
+        CHECK((build(*de, "arp_tempo", 0, 1) == Messages{{0xB0, 1, 0}}));
+        CHECK((build(*de, "vcf_freq", 70, 1).empty()));   // the front panel: kept, never sent
+    } else {
+        std::printf("  %s\n", error.c_str());
+        CHECK(false);
+    }
+    if (const auto a5 = ctrlr::load("../ctrlr6/a190-5/a190-5.json", error)) {
+        CHECK((build(*a5, "mode", 3, 1).empty()));
+        FakeHost host(*a5);
+        std::string why;
+        a5->run(a5->onParam.at("v3_channel"), host, 9, &why);
+        CHECK((build(*a5, "v3_cv3", 50, 1) == Messages{{0xB8, 1, 50}}));   // on voice 3's channel, CC 1
+        a5->run(a5->onParam.at("v3_cv3src"), host, 128, &why);
+        CHECK((build(*a5, "v3_cv3", 50, 1) == Messages{{0xD8, 50}}));   // aftertouch
+        CHECK(why.empty());
+    } else {
+        std::printf("  %s\n", error.c_str());
+        CHECK(false);
+    }
+    if (const auto q = ctrlr::load("../ctrlr6/maq16-3/maq16-3.json", error)) {
+        // remote on channel 16 by default: the row chosen first, then what changes
+        CHECK((build(*q, "r2_mode", 3, 1) == Messages{{0xCF, 1}, {0xCF, 11}}));   // row 2, random
+        CHECK((build(*q, "r1_last", 8, 1) == Messages{{0xCF, 0}, {0xCF, 71}}));
+        CHECK((build(*q, "r3_s16", 0, 1) == Messages{{0x8F, 83, 0}}));
+        CHECK((build(*q, "r1_gate", 40, 1) == Messages{{0xBF, 7, 40}}));
+        CHECK((build(*q, "dump", 1, 1) == Messages{{0xF0, 0x00, 0x20, 0x20, 0x10, 0x00, 0x23, 0x00, 0x00, 0xF7}}));
+        FakeHost host(*q);
+        std::string why;
+        q->run(q->onParam.at("remote_ch"), host, 5, &why);
+        CHECK((build(*q, "tempo", 100, 1) == Messages{{0xB4, 3, 100}}));
         CHECK(why.empty());
     } else {
         std::printf("  %s\n", error.c_str());

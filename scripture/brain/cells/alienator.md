@@ -7,9 +7,9 @@ into the cell unchanged, and the face became the cell's Lua.
 
 | Part | Where |
 |---|---|
-| The cell: values, LFO, meters | [brain/cells/alienator/main.cpp](../../../brain/cells/alienator/main.cpp) |
-| The sound: `alien::Unit` | [brain/cells/alienator/Alienator.hpp](../../../brain/cells/alienator/Alienator.hpp), [Alienator.cpp](../../../brain/cells/alienator/Alienator.cpp) |
-| Its panel, the pedal's face drawn whole ([Panels](../cells.md#panels)) | [brain/cells/alienator/panel.lua](../../../brain/cells/alienator/panel.lua) |
+| The cell: values, LFO, meters | [brain/src/MIXER/ALIENATOR/main.cpp](../../../brain/src/MIXER/ALIENATOR/main.cpp) |
+| The sound: `alien::Unit` | [brain/src/MIXER/ALIENATOR/Alienator.hpp](../../../brain/src/MIXER/ALIENATOR/Alienator.hpp), [Alienator.cpp](../../../brain/src/MIXER/ALIENATOR/Alienator.cpp) |
+| Its panel, the pedal's face drawn whole ([Panels](../cells.md#panels)) | [brain/src/MIXER/ALIENATOR/panel.lua](../../../brain/src/MIXER/ALIENATOR/panel.lua) |
 | Tests | [test_alienator.cpp](../../../brain/test/test_alienator.cpp) (the DSP), [test_alienator_cell.cpp](../../../brain/test/test_alienator_cell.cpp) (the cell, against the DSP on the same beat), the ALIENATOR block of [test_cellui.cpp](../../../brain/test/test_cellui.cpp) (the panel's taps) |
 
 It describes itself as `distortion`, a stereo pair in and out, no MIDI (`alienator --describe`).
@@ -58,22 +58,15 @@ levels).
 
 ## The panel
 
-`panel.lua` draws the pedal's face whole (no JSON), in the tall row the mixer gives an ALIENATOR
-slot:
+A rack strip and a full view ([the rack strips](../cells.md#the-rack-strips)). Both have:
 
-- the six knobs (CUTOFF, RESO, INPUT DRIVE, OUTPUT, SAMPLE RATE, MIX) on blue shapes joined to
-  the selector; the LFO's target knob gets a red halo that breathes with it;
-- round the selector, the eight modes with their LEDs: a tap on a mode chooses it, steady; on the
-  chosen one it switches steady / blinking. The chosen LED blinks with the `gate` meter;
-- the knob in the middle steps like the pedal's encoder, each mode steady, then blinking, then
-  the next: dragged (18 px a step) or tapped (one step);
-- inside, the word's ring: bit 11 at the top, clockwise to bit 0. The bits BITS keeps are lit by
-  their toggling (decaying), the rest dark; a tap sets BITS down to that bit (BINARY: takes that
-  bit out). With the LFO on BITS its edge breathes;
-- at the right the readout (mode, bits, STEADY or RHYTHM and its period) and ORIENTATION, its
-  round button switching PRE / POST;
-- the TIME column: PERIOD with a light on each of its steps, the LFO's shape over one cycle with
-  its phase running through it and a dot at its value, DEPTH, TARGET, SHAPE and LENGTH.
+- the word's twelve bits, bit 11 first: the ones BITS keeps light as they toggle; a tap on one sets BITS down
+  to it (BINARY: takes that bit out);
+- a sketch of a wave through the chosen MODE, BITS and SAMPLE RATE;
+- RHYTHM with a lamp that follows the `gate` meter, the filter's ORIENTATION, and the knobs.
+
+The full view adds the LFO: its shape over one cycle with the beat running through it, DEPTH, TARGET, SHAPE and
+LENGTH; and PERIOD.
 
 ## Sessions from before
 

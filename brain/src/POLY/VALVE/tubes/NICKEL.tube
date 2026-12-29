@@ -1,0 +1,6 @@
+# A line transformer with a nickel core: wide and nearly clean. An estimate, no make.
+name          NICKEL
+kind          transformer
+low           8
+high          40000
+full          5

@@ -1,0 +1,3 @@
+https://github.com/hergezod/Nijimon-Bell
+commit e1750d52b42c1f3063dfd1c1ec94a55314d70404 (2026-10-01), version 0.3.6
+src/dsp/*, src/State.h and assets/*.svg, unchanged

@@ -1,0 +1,88 @@
+# FILTER's own presets, for the effect list and the selector beside its panel. "preset NAME", then "id value";
+# a value not named is its default.
+preset Ladder Warm Low Pass
+mode 1
+cutoff 0.62
+reso 0.15
+drive 0.25
+preset Ladder Squelch
+mode 1
+cutoff 0.45
+reso 0.82
+drive 0.35
+preset Sub Only
+mode 1
+cutoff 0.26
+reso 0.1
+preset Telephone
+mode 5
+cutoff 0.62
+reso 0.45
+drive 0.3
+preset Thin the Lows
+mode 2
+cutoff 0.33
+reso 0.05
+preset High Pass Whistle
+mode 3
+cutoff 0.5
+reso 0.75
+preset Driven Band
+mode 4
+cutoff 0.55
+reso 0.55
+drive 0.7
+preset Polivoks Scream
+model 1
+polimode 0
+cutoff 0.5
+reso 0.8
+drive 0.5
+preset Polivoks Band
+model 1
+polimode 1
+cutoff 0.55
+reso 0.6
+drive 0.3
+preset Polivoks Half and Half
+model 1
+polimode 2
+blend 0.5
+cutoff 0.5
+reso 0.5
+drive 0.2
+preset Sallen-Key Bite
+model 2
+cutoff 0.55
+reso 0.7
+drive 0.4
+preset Clean State Variable
+model 3
+svfmode 0
+cutoff 0.7
+reso 0.2
+preset Notch
+model 3
+svfmode 3
+cutoff 0.6
+reso 0.4
+preset Clean Band
+model 3
+svfmode 4
+cutoff 0.6
+reso 0.6
+preset Acid Line
+model 4
+cutoff 0.42
+reso 0.85
+drive 0.3
+preset Acid Closed
+model 4
+cutoff 0.3
+reso 0.6
+preset Fed Back Dirt
+mode 1
+cutoff 0.58
+reso 0.4
+drive 0.6
+feedback 0.4

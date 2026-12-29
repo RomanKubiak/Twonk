@@ -31,7 +31,9 @@ echo "== packages the instrument needs"
 # the subset of inventory/packages-manual.txt twonk uses; the full list is there
 PKGS="i2c-tools gpiod python3-libgpiod python3-spidev python3-smbus2 python3-rtmidi python3-dbus
       bluez pi-bluetooth picotool teensy-loader-cli uhubctl rsync sox libasound2-dev ifupdown
-      libsdl2-2.0-0 libegl1 libegl-mesa0 libgbm1 libgles2 libgl1-mesa-dri mesa-libgallium systemd-coredump"
+      libsdl2-2.0-0 libegl1 libegl-mesa0 libgbm1 libgles2 libgl1-mesa-dri mesa-libgallium systemd-coredump
+      g++ faust bluez-alsa-utils libasound2-plugin-bluez"
+# (g++ and faust: for Faust modules of one's own in the 99€ rack)
 # (a Lite image has no Mesa: SDL then fails with "EGL not initialized" - it loads EGL at run time,
 #  so ldd on the app does not show it)
 run apt-get update
@@ -83,16 +85,34 @@ put etc/rpi/swap.conf.d/90-twonk.conf /etc/rpi/swap.conf.d/90-twonk.conf
 put etc/udev/rules.d/90-twonk-ads1115.rules /etc/udev/rules.d/90-twonk-ads1115.rules
 # the 21" monitor's touch controller also shows up as a mouse that breaks multitouch: hidden
 put etc/udev/rules.d/90-twonk-touch.rules /etc/udev/rules.d/90-twonk-touch.rules
+# the 8.8" DSI strip's backlight, for its LIGHT button (the panel itself: brain/build.sh strip-on)
+put etc/udev/rules.d/90-twonk-backlight.rules /etc/udev/rules.d/90-twonk-backlight.rules
+# the media drive on USB: mounted again when it drops off the bus and comes back (brain/build.sh install-media)
+put etc/udev/rules.d/91-twonk-media.rules /etc/udev/rules.d/91-twonk-media.rules
+put etc/systemd/system/twonk-media.service /etc/systemd/system/twonk-media.service
+put usr/local/sbin/twonk-media /usr/local/sbin/twonk-media
+run chmod 755 /usr/local/sbin/twonk-media
 run udevadm control --reload
+
+echo "== the files on the network (SMB): \\\\$(hostname)\\twonk"
+put etc/samba/smb.conf /etc/samba/smb.conf
+put etc/systemd/system/smbd.service.d/twonk.conf /etc/systemd/system/smbd.service.d/twonk.conf
+put srv/twonk/README.txt /srv/twonk/README.txt
+put usr/local/sbin/twonk-share /usr/local/sbin/twonk-share
+run chmod 755 /usr/local/sbin/twonk-share
+run /usr/local/sbin/twonk-share "$USER_NAME"
 
 echo "== services"
 put etc/systemd/system/twonk.service /etc/systemd/system/twonk.service
+put etc/systemd/system/twonk.service.d/wait-hdmi.conf /etc/systemd/system/twonk.service.d/wait-hdmi.conf
 put etc/systemd/system/twonk-blemidi.service /etc/systemd/system/twonk-blemidi.service
 put etc/systemd/system/getty@tty1.service.d/autologin.conf /etc/systemd/system/getty@tty1.service.d/autologin.conf
 if [ -d "$HERE/opt/twonk-blemidi" ]; then
     run mkdir -p /opt/twonk-blemidi
     run cp -a "$HERE/opt/twonk-blemidi/." /opt/twonk-blemidi/
 fi
+put etc/systemd/system/bluealsa.service.d/twonk.conf /etc/systemd/system/bluealsa.service.d/twonk.conf   # Bluetooth headphones
+run systemctl disable --now bluealsa-aplay.service   # it would play phones through the sound card
 run systemctl daemon-reload
 run systemctl enable twonk.service twonk-blemidi.service
 
@@ -110,6 +130,7 @@ cat <<EOF
 == by hand
 - userdata/home/atom/.local/share/twonk (next to this script)
   -> $HOME_DIR/.local/share/twonk (sessions, settings)
+- the share's password: sudo smbpasswd -a twonk
 - SSH host keys, to keep the same host identity: secrets/etc/ssh/ssh_host_* -> /etc/ssh/
 - the app: brain/build.sh deploy $USER_NAME@<this host>, then brain/build.sh install-service
 - the XIAO MIDI Synthesizer's bridge (ALSA port "XIAO Synth"): limbs/xiaosynth/build.sh bridge-on $USER_NAME@<this host>

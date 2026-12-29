@@ -1,0 +1,5 @@
+# The USB audio interface (TI PCM2902, 2 in 2 out) also has a HID interface for volume keys it does
+# not have. Polling it takes a slot of the C2's one USB bus just where a camera's isochronous
+# transfer (3 x 1024 bytes every 125 us) has to go: the camera then fails to start with ENOSPC.
+# Switched off; the audio interfaces stay.
+ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_interface", ATTR{bInterfaceClass}=="03", ATTRS{idVendor}=="08bb", ATTR{authorized}="0"

@@ -38,7 +38,7 @@ public:
     /// @param tap which tap, 0 - 3.
     /// @param seconds its delay time, clamped to what the buffer holds.
     /// @param level its level, 0..1.
-    void setTap(int tap, float seconds, float level);
+    void setTap(int tap, float seconds, float level, bool moving = false);
 
     /// @brief Set the two feedback paths.
     /// @param toDelay how much of the summed taps returns to the line's input.

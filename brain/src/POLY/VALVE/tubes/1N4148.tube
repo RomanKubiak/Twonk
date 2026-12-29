@@ -1,0 +1,6 @@
+# 1N4148: silicon. Nothing comes through until the carrier has 0.6 V: harder, with a gap.
+name          1N4148
+kind          diode
+is            2.52e-9
+n             1.752
+rs            0.568

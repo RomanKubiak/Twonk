@@ -27,8 +27,8 @@ struct lua_State;
 
 /// @brief libctrlr's version (major.minor.patch), the same as its CMake project's.
 #define CTRLR_VERSION_MAJOR 1
-#define CTRLR_VERSION_MINOR 0
-#define CTRLR_VERSION_PATCH 0
+#define CTRLR_VERSION_MINOR 0   ///< @brief See @ref CTRLR_VERSION_MAJOR.
+#define CTRLR_VERSION_PATCH 0   ///< @brief See @ref CTRLR_VERSION_MAJOR.
 
 /// @file ctrlr.hpp
 /// @brief libctrlr's one public header. A ctrlr6 device file: one JSON file per device, describing its MIDI implementation
@@ -131,19 +131,19 @@ namespace ctrlr {
 class CTRLR_API HookHost {
 public:
     virtual ~HookHost() = default;
-    virtual int var(const std::string& name) = 0;
-    virtual void setVar(const std::string& name, int value) = 0;
+    virtual int var(const std::string& name) = 0;   ///< the panel's var @p name, 0 when there is none
+    virtual void setVar(const std::string& name, int value) = 0;   ///< set it, which runs its onVar when it changes
     virtual int param(const std::string& id) = 0;   ///< -1 when there is none
-    virtual void setParam(const std::string& id, int value) = 0;
+    virtual void setParam(const std::string& id, int value) = 0;   ///< set it and send it to the device
     /// @brief Set a parameter to what the device itself reported: shown, not sent back to it.
     virtual void updateParam(const std::string& id, int value) = 0;
-    virtual void show(const std::string& element, bool shown) = 0;
-    virtual void label(const std::string& element, const std::string& text) = 0;
-    virtual void bind(const std::string& element, const std::string& param) = 0;
-    virtual void colour(const std::string& element, const std::string& colour) = 0;
-    virtual void display(int line, const std::string& text) = 0;
-    virtual void page(const std::string& name) = 0;
-    virtual void send(const std::vector<unsigned char>& bytes) = 0;
+    virtual void show(const std::string& element, bool shown) = 0;   ///< show or hide the element; this and the four below reach it by its id, in this instance alone
+    virtual void label(const std::string& element, const std::string& text) = 0;   ///< its label, in place of the file's
+    virtual void bind(const std::string& element, const std::string& param) = 0;   ///< the parameter it works on, in place of the file's
+    virtual void colour(const std::string& element, const std::string& colour) = 0;   ///< its colour: "#rrggbb", "print", "dim" or "accent"
+    virtual void display(int line, const std::string& text) = 0;   ///< write line 1 or 2 of the display; any other is ignored
+    virtual void page(const std::string& name) = 0;   ///< go to the page called so; nothing when there is none
+    virtual void send(const std::vector<unsigned char>& bytes) = 0;   ///< bytes to the instance's MIDI OUT, as they are
     virtual int channel() = 0;   ///< 1-16
     virtual void clock(bool on) = 0;            ///< send MIDI clock to the instance's MIDI OUT, or stop
     virtual long long ticks() = 0;              ///< clock ticks it has had since START, -1 when it gets none
@@ -152,14 +152,18 @@ public:
     virtual std::string look() = 0;             ///< the instance's look's name ("DARK"), "" when the file has none
 };
 
+/// @brief The MIDI message a parameter is sent as; none: it sends nothing (a parameter someone else owns, see
+///        @ref loadPanel).
 enum class Type { cc, cc14, nrpn, rpn, program, pitchbend, sysex, none };
 
 /// @brief One parameter of the device and the message that sets it.
 struct CTRLR_API Param {
-    std::string id, name;
-    Type type = Type::cc;
-    int number = 0;
-    int min = 0, max = 127, def = 0;
+    /// The key hooks, presets and controls name it by ...
+    std::string id, name;   ///< ... and its name on the screen.
+    Type type = Type::cc;   ///< The message it is sent as.
+    int number = 0;   ///< The controller's, NRPN's or RPN's number.
+    /// The lowest value, the highest ...
+    int min = 0, max = 127, def = 0;   ///< ... and the one it starts at.
     int center = -1;                     ///< shown relative to it (a pan's 64), -1 for none
     std::vector<std::string> options;    ///< a name for each value from min, for a switch
     std::vector<std::string> sysex;      ///< the static message's tokens
@@ -172,40 +176,51 @@ struct CTRLR_API Param {
     std::string text(int value) const;
 };
 
+/// @brief One control of a group on a page of panels.
 struct Control {
-    std::string param, label, widget = "knob", style;
+    /// The id of its parameter, or of the meter or canvas it is; its label ("": the parameter's name); its widget
+    /// ("knob", "switch", "canvas", "meter", "" for the parameter's own).
+    std::string param, label, widget = "knob", style;   ///< How a knob looks, by name.
     int index = -1;                      ///< the parameter, resolved
 };
 
+/// @brief Controls under a title on a panel.
 struct Group {
-    std::string title;
+    std::string title;   ///< Its heading; a tap plays @c notes.
     std::vector<int> notes;              ///< what its title plays, one per note map (-1: nothing)
-    std::vector<Control> controls;
+    std::vector<Control> controls;   ///< In the order they are laid out.
 };
 
+/// @brief A box of groups, one of a row on its page.
 struct Panel {
-    std::string title;
-    float width = 1.0f;
-    std::string ink, background, accent; ///< "#rrggbb", empty for the app's theme
-    std::vector<Group> groups;
+    std::string title;   ///< Its heading.
+    float width = 1.0f;   ///< Its share of the row, beside the others'.
+    /// Its colours: the print, the ground ...
+    std::string ink, background, accent; ///< ... and the accent: "#rrggbb", empty for the app's theme
+    std::vector<Group> groups;   ///< In the order they are laid out.
 };
 
 /// @brief One thing on a front-panel page (see the file's description).
 struct Element {
-    std::string type, id;
-    float x = 0, y = 0, w = 0, h = 0;
+    /// Which kind of element it is ("knob", "key"), ...
+    std::string type, id;   ///< ... and the name hooks reach it by, "" for none.
+    /// Its left edge (a "pos" element's centre), in the page's design units; then its top, width ...
+    float x = 0, y = 0, w = 0, h = 0;   ///< ... and height.
     std::string param;                   ///< a knob's or key's parameter id, perhaps with "{var}" in it
     std::string paramY;                  ///< a joystick's up-down parameter ("param" is its left-right)
     std::string meter;                   ///< a meter's reading, by the owner's id (a cell's panel)
     std::string var;                     ///< what a key, led, list or var knob works on
     int value = 0;                       ///< the var's value a key sets and lights on
-    int min = 0, max = 127;              ///< a var knob's range
+    /// A var knob's lowest value ...
+    int min = 0, max = 127;              ///< ... and highest.
     std::vector<std::string> items;      ///< a var knob's or list's names
-    std::string label, text, colour, align = "left", led = "red", style, action;
-    float size = 12.0f;
+    /// What is printed at it.
+    std::string label, text, colour, align = "left", led = "red", style, action;   ///< What a key does: "sendAll" or "page:<name>".
+    float size = 12.0f;   ///< A text's height, in the page's design units.
     int rows = 0;                        ///< a list's rows per column
-    bool wheels = false;
-    int litRef = -1, tapRef = -1;        ///< a key's scripts
+    bool wheels = false;   ///< A keyboard has pitch and mod wheels.
+    /// A key's compiled "lit" script ...
+    int litRef = -1, tapRef = -1;        ///< ... and its "tap" script; -1 for none.
     bool bipolar = false;                ///< a slider's trail runs from its middle
     std::string cap;                     ///< a slider's cap colour: blue teal salmon yellow grey red
     std::string table;                   ///< a wave's resource: int16 samples, one equal row per value of its param
@@ -213,39 +228,44 @@ struct Element {
     std::vector<int> whenIn;             ///< ... holds one of these
 };
 
+/// @brief One page of the device: a row of panels, or a front panel of elements placed on it.
 struct Page {
-    std::string name;
-    std::vector<Panel> panels;
+    std::string name;   ///< On its tab.
+    std::vector<Panel> panels;   ///< Of a page of panels.
     // a front-panel page
-    bool absolute = false;
-    float designW = 0, designH = 0, cellW = 76, cellH = 100;
-    std::string background;
-    std::map<std::string, std::string> theme;
-    std::vector<Element> elements;
+    bool absolute = false;   ///< It is a front panel: @c elements count, not @c panels.
+    /// The front panel's width, in units of its own; then its height and the width of a knob's cell ...
+    float designW = 0, designH = 0, cellW = 76, cellH = 100;   ///< ... and the cell's height.
+    std::string background;   ///< Its ground, "#rrggbb".
+    std::map<std::string, std::string> theme;   ///< Colours by role ("box", "print").
+    std::vector<Element> elements;   ///< Of a front panel, in the order they are drawn.
 };
 
 /// @brief One of a device's looks: the same panel in other colours ("LIGHT", "DARK").
 struct Look {
-    std::string name;
+    std::string name;   ///< As the panel's chooser shows it.
     std::string background;              ///< a front panel's background
     std::map<std::string, std::string> theme;   ///< over each front panel's own theme
-    std::string ink, panelBackground, accent;   ///< over each plain panel's colours
+    /// Over each plain panel's print, its ground ...
+    std::string ink, panelBackground, accent;   ///< ... and its accent.
     std::string texture;                 ///< "speckle": flecks over the background
 };
 
 /// @brief A stored sound: values by parameter id (any not named go to their defaults).
 struct Preset {
-    std::string name;
-    std::map<std::string, int> values;
+    std::string name;   ///< As the list of presets shows it.
+    std::map<std::string, int> values;   ///< By parameter id.
     int program = -1;                    ///< a program change with it, -1 for none
     bool whole = true;                   ///< false: parameters it does not name are left as they are
     bool user = false;                   ///< saved here, not shipped in the device file
 };
 
+/// @brief A kind of screen the panel is made for, as the file says; nothing in the library acts on it.
 struct Target {
-    std::string name;
-    int width = 0, height = 0;
-    std::vector<std::string> capabilities;
+    std::string name;   ///< "desktop", "touch", "mobile" or "plugin".
+    /// Its width ...
+    int width = 0, height = 0;   ///< ... and height, in pixels.
+    std::vector<std::string> capabilities;   ///< As the file lists them.
 };
 
 /// @brief A loaded device file.
@@ -256,27 +276,32 @@ public:
     Device(const Device&) = delete;
     Device& operator=(const Device&) = delete;
 
-    std::string path, dir;               ///< the file, and the directory its resources are in
-    std::string id, name, manufacturer, model;
-    int channel = 1, programs = 0;
-    int banks = 0, bankCc = 0;           ///< program banks, and the CC choosing one (sent before each Program Change)
+    /// The file ...
+    std::string path, dir;               ///< ... and the directory its resources are in.
+    /// Its key; the file's name when it names none.
+    std::string id, name, manufacturer, model;   ///< The model, as its maker calls it.
+    /// The MIDI channel it is on unless told otherwise, 1-16.
+    int channel = 1, programs = 0;   ///< How many programs it has, 0 for none.
+    /// How many banks of programs, 0-128 (0: none) ...
+    int banks = 0, bankCc = 0;           ///< ... and the CC choosing one (sent before each Program Change).
     std::string port;                    ///< "oddy" | "evo": where a new instance sends, "" for nowhere yet
     bool channelPerInstance = false;     ///< instance N on channel N (the board's voices)
     int maxInstances = 0;                ///< how many instances it may have (the board's voices), 0: no limit
-    std::vector<Param> params;
-    std::unordered_map<std::string, int> byId;
-    std::vector<Target> targets;
+    std::vector<Param> params;   ///< In the file's order; an index of a parameter is one in here.
+    std::unordered_map<std::string, int> byId;   ///< Each parameter's index, by its id.
+    std::vector<Target> targets;   ///< The screens it is made for.
     std::map<std::string, std::string> resources;   ///< name -> absolute path
-    std::vector<std::string> noteMaps;
-    bool keyboard = false;
-    std::vector<Page> pages;
+    std::vector<std::string> noteMaps;   ///< The note maps' names; a group has a note for each.
+    bool keyboard = false;   ///< Whether its page has a keyboard to play it.
+    std::vector<Page> pages;   ///< In the order of their tabs.
     std::map<std::string, int> vars;     ///< the panel's state and where it starts
     int onLoad = -1;                     ///< hooks, compiled
     int onTick = -1;                     ///< while the instance takes the clock: each frame the tick count moved
     int onProgramIn = -1;                ///< a Program Change came in from the device
     int onSysex = -1;                    ///< a SysEx message came in from the device (with `bytes`)
     int onNrpn = -1;                     ///< an NRPN no parameter takes came in (with `bytes`: number MSB, LSB, data MSB, LSB)
-    std::map<std::string, int> onVar, onParam;
+    /// Compiled hooks by var name ...
+    std::map<std::string, int> onVar, onParam;   ///< ... and by parameter id.
     std::vector<Look> looks;             ///< none: the panel as its pages colour it
     std::vector<Preset> presets;         ///< the file's, then the ones saved by the user
 
@@ -284,7 +309,7 @@ public:
     ///        string (run for @p host, so it can read the other parameters), else Param::text.
     std::string text(int index, int value, HookHost* host, std::string* error = nullptr) const;
 
-    int find(const std::string& paramId) const;
+    int find(const std::string& paramId) const;   ///< The index of parameter @p paramId, -1 when there is none.
     /// @brief Run hook @p ref for @p host with @p value. @return its result as a bool (for
     ///        "lit"), false (with @p error) when it failed.
     bool run(int ref, HookHost& host, int value, std::string* error = nullptr) const;
@@ -321,6 +346,7 @@ CTRLR_API std::vector<std::string> catalogue(const std::string& root);
 
 /// @brief Where the device files are (ctrlr6/ next to the binary, or the repo's). Set at start-up.
 CTRLR_API void setFolder(const std::string& dir);
+/// @brief The folder @ref setFolder set.
 CTRLR_API const std::string& folder();
 
 }  // namespace ctrlr

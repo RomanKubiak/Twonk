@@ -3,8 +3,8 @@
 // last one set - otherwise a preset sounds different depending on its
 // predecessor, which is worse than having none.
 #include "ParamInfo.hpp"
-#include "SynthPatches.hpp"
-#include "SynthPresets.hpp"
+#include "CTRLR/SynthPatches.hpp"
+#include "CTRLR/SynthPresets.hpp"
 
 #include <cmath>
 #include <cstdio>

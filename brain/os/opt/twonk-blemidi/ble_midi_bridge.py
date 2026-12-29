@@ -53,7 +53,7 @@ ADV_PATH = APP_PATH + '/advertisement0'
 AGENT_PATH = APP_PATH + '/agent'
 LOCAL_NAME = 'twonk'
 
-# ALSA port names the twonk core exposes (see brain/src/MidiControl.cpp).
+# ALSA port names the twonk core exposes (see brain/src/CONTROL/MidiControl.cpp).
 CORE_IN = ('twonk', 'twonk in')           # core reads from here  <- we write
 CORE_FEEDBACK = ('twonk', 'twonk feedback')  # core writes here     -> we read
 

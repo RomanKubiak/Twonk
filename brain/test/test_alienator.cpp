@@ -1,6 +1,6 @@
 // The ALIENATOR decimator: every mode stays finite and bounded, MAGNITUDE at 1 bit gives two
 // levels, the sample rate holds, and the rhythm opens and closes on the beat.
-#include "Alienator.hpp"
+#include "MIXER/ALIENATOR/Alienator.hpp"
 
 #include <cmath>
 #include <cstdio>

@@ -37,7 +37,7 @@ static bool touch_try(const char *dev) {
     g_touch.down = false;
     char name[64] = "?";
     ioctl(fd, EVIOCGNAME(sizeof name), name);
-    printf("zeroapp: touch %s (%s)%s\n", dev, name, mt ? " multitouch" : "");
+    printf("c2app: touch %s (%s)%s\n", dev, name, mt ? " multitouch" : "");
     return true;
 }
 
@@ -86,7 +86,7 @@ static bool touch_poll(float now) {
     if (n < 0 && errno != EAGAIN && errno != EINTR) {   // unplugged
         close(g_touch.fd);
         g_touch.fd = -1;
-        printf("zeroapp: touch gone\n");
+        printf("c2app: touch gone\n");
         if (g_touch.down) { g_touch.down = false; return true; }
     }
     if (g_touch.x < 0.0f) g_touch.x = 0.0f; else if (g_touch.x > 1.0f) g_touch.x = 1.0f;

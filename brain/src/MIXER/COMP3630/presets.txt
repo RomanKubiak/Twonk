@@ -1,0 +1,85 @@
+# 3630's presets, Twonk's own. "preset NAME", then "id value"; a value not named is its default. They are
+# linked unless they say so, and then channel A's controls are both sides'.
+preset Bus Glue
+a.thresh 0.6
+a.ratio 0.25
+a.attack 0.6
+a.release 0.5
+a.output 0.62
+preset French Pump
+a.ratio 0.8
+a.attack 0.05
+a.release 0.62
+a.detector 1
+a.knee 1
+a.thresh 0.5
+a.output 0.87
+preset Drum Smash
+a.ratio 1
+a.attack 0.5
+a.release 0.2
+a.detector 1
+a.knee 1
+a.thresh 0.4
+a.output 0.9
+preset Parallel Crush
+a.thresh 0.2
+a.ratio 0.9
+a.attack 0.1
+a.release 0.3
+a.detector 1
+mix 0.4
+a.output 0.92
+preset Snap Attack
+a.thresh 0.45
+a.ratio 0.6
+a.attack 0.9
+a.release 0.3
+a.output 0.64
+a.detector 1
+a.knee 1
+preset Bass Level
+a.thresh 0.5
+a.ratio 0.55
+a.attack 0.6
+a.release 0.55
+a.output 0.7
+preset Peak Stop
+a.thresh 0.8
+a.ratio 1
+a.attack 0
+a.release 0.25
+a.detector 1
+a.knee 1
+a.output 0.6
+preset Soft Leveller
+a.thresh 0.3
+a.ratio 0.2
+a.attack 0.7
+a.release 0.8
+a.output 0.72
+preset Gated Room
+a.ratio 0.75
+a.attack 0.3
+a.release 0.3
+a.gate 0.6
+a.rate 0.15
+a.thresh 0.45
+a.output 0.86
+preset Noise Gate
+a.ratio 0
+a.gate 0.3
+a.rate 0.4
+preset Duck by Sidechain
+sidechain 1
+a.thresh 0.4
+a.ratio 0.85
+a.attack 0.1
+a.release 0.55
+a.detector 1
+a.knee 1
+preset Hot Input
+input 12
+a.thresh 0.75
+a.ratio 0.5
+a.output 0.35

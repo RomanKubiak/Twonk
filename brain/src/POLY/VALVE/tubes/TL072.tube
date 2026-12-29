@@ -1,0 +1,9 @@
+# TL072: two JFET op-amps, the usual thing in a synthesizer: fast, clean.
+# Typical figures for +-15 V.
+name          TL072
+kind          opamp
+bandwidth     3e+06
+slew          1.3e+07     # volts a second
+high          13.5
+low           -13.5
+crossover     0

@@ -1,5 +1,5 @@
 // MidiDecoder: lines for the common messages, and the (N)RPN line once all four have come in.
-#include "MidiMonitor.hpp"
+#include "MIDI/MidiMonitor.hpp"
 
 #include <cstdio>
 #include <cstdlib>

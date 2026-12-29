@@ -10,8 +10,8 @@
 #   ./sd.sh image            (re)build the container image only
 #
 # The build tree is big (10-15 GB), so it lives outside the repo: OUT, by default
-# /data/devel/twonk-br/core-sd. Downloads are shared with the Zero's build (eyes/c2/build/dl),
-# and so is the Buildroot checkout (the eyes/c2/buildroot submodule).
+# /data/devel/twonk-br/core-sd. Downloads go to eyes/c2/build/dl; the
+# Buildroot checkout is the eyes/c2/buildroot submodule.
 set -euo pipefail
 
 cd "$(dirname "$0")"

@@ -1,0 +1,13 @@
+# ECC82 / 12AU7, Norman Koren's published numbers
+name          ECC82
+kind          triode
+mu            21.5
+ex            1.3
+kg1           1180
+kp            84
+kvb           300
+max.volts     300
+max.watts     2.75
+current       2.5e-3
+heater.amps   0.3
+sections      2

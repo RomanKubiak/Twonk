@@ -1,6 +1,6 @@
 // The drone's worst case on the bench: SIZE and DENSITY at the top, the pool full. Not a test.
-#include "Drone.hpp"
-#include "Looper.hpp"
+#include "DRONE/Drone.hpp"
+#include "LOOP/Looper.hpp"
 
 #include <chrono>
 #include <cmath>

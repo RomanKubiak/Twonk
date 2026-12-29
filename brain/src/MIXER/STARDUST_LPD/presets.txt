@@ -1,0 +1,79 @@
+# STARDUST's own presets, for the effect list and the selector beside its panel. "preset NAME", then "id value";
+# a value not named is its default.
+preset Mix Polish
+bass.gain 0.2
+treble.gain 0.2
+mb.thresh 0.6
+mb.ratio 0.35
+wb.thresh 0.75
+wb.ratio 0.4
+preset Loud and Flat
+bass.gain 0.35
+treble.gain 0.3
+mb.input 0.55
+mb.thresh 0.45
+mb.ratio 0.7
+wb.input 0.55
+wb.thresh 0.8
+wb.ratio 1
+preset Drum Bus Weight
+bass.freq 0.2
+bass.q 0.8
+bass.gain 0.5
+mb.thresh 0.55
+mb.ratio 0.55
+mb.attack 0.4
+wb.thresh 0.75
+wb.ratio 0.6
+preset Kick Sub
+bass.freq 0.1
+bass.q 1
+bass.gain 0.7
+bass.phase 1
+stereo.wide 0
+treble.gain 0
+wb.thresh 0.8
+preset Bass Tight
+bass.freq 0.5
+bass.q 0.4
+bass.gain 0.35
+stereo.wide 0
+treble.gain 0.1
+mb.thresh 0.5
+mb.ratio 0.55
+preset Wide Pad
+stereo.wide 0.9
+stereo.delay 0.75
+bass.gain 0.2
+treble.gain 0.35
+wb.thresh 0.8
+preset Mono Maker's Opposite
+stereo.wide 1
+stereo.delay 0.4
+bass.gain 0.1
+treble.gain 0.25
+wb.thresh 0.85
+preset Air
+bass.gain 0.05
+treble.freq 0.7
+treble.q 0.3
+treble.gain 0.6
+wb.thresh 0.8
+preset Slow Pump
+mb.thresh 0.4
+mb.ratio 0.6
+mb.release 0.6
+wb.thresh 0.45
+wb.ratio 0.8
+wb.attack 0.4
+wb.release 0.55
+wb.output 0.56
+preset Crushed Bands
+bass.gain 0.45
+mb.input 0.6
+mb.thresh 0.25
+mb.ratio 1
+mb.attack 0.1
+mb.release 0.2
+mb.output 0.57
+wb.thresh 0.75

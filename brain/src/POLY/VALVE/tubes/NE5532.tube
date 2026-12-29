@@ -1,0 +1,9 @@
+# NE5532: two bipolar op-amps for audio: the cleanest here.
+# Typical figures for +-15 V.
+name          NE5532
+kind          opamp
+bandwidth     1e+07
+slew          9e+06     # volts a second
+high          13
+low           -13
+crossover     0

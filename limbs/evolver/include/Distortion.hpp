@@ -32,13 +32,16 @@ public:
 
     /// @brief Shape one sample.
     /// @param in the input sample.
+    /// @param channel 0 left, 1 right: each its own lowpass.
     /// @return the distorted sample.
-    float process(float in) const;
+    float process(float in, int channel);
 
 private:
     float drive = 1.0f;         ///< gain into the diodes
     float makeUp = 1.0f;        ///< what brings the level back afterwards
     bool bypass = true;
+    bool dark = false;          ///< the lowpass is in: from amount 2 up
+    float s1[2] = {}, s2[2] = {};
 };
 
 /// @brief The "hack": trashing the signal, quite rudely.

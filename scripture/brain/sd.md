@@ -34,13 +34,13 @@ The build also works without those files. atom has passwordless sudo.
 On the build server (`atom@192.168.41.1`):
 
 ```
-cd ~/Documents/DipTrace/Projects/Twonk/core/sd
+cd brain/sd
 ./sd.sh                 # first run: a few hours
 ```
 
 - Everything runs in a podman container (`Containerfile`).
-- The Buildroot checkout is the Zero's submodule (`eyes/c2/buildroot`), and the downloads are
-  shared with it (`eyes/c2/build/dl`).
+- The Buildroot checkout is the submodule `eyes/c2/buildroot`, and the downloads go to
+  `eyes/c2/build/dl`.
 - The build tree is 10-15 GB, so it lives at `/data/devel/twonk-br/core-sd`. Set `OUT=` to
   move it.
 - Results go to `images/`, which is not in git: the SD image and `SHA256SUMS`.
@@ -78,7 +78,7 @@ EEPROM on the core currently has `BOOT_ORDER=0xf41`: USB first, then SD.
   behave as before.
 - To check it: `uname -v` shows `PREEMPT_RT`.
 - Interrupts run as threads at SCHED_FIFO 50, below the app's audio threads (70-80; see
-  `brain/include/Realtime.hpp`). The USB controllers' threads must sit above those, or the audio
+  `brain/src/CORE/Realtime.hpp`). The USB controllers' threads must sit above those, or the audio
   threads preempt them and isochronous packets are lost. `twonk.service` raises the host
   controller's thread (`irq/*-xhci_hcd`: every USB device) to 90. Without the xHCI one, a linked mixer makes both it
   and the US-16x08 stall and reopen every few seconds, video capture drops to about 1 fps and

@@ -1,0 +1,8 @@
+Copied from https://github.com/pichenettes/eurorack (see docs/upstream.md
+for commits). From that repository's README:
+
+  Code (STM32F projects): MIT license.
+  Hardware: cc-by-sa-3.0
+
+All files here carry Emilie Gillet's MIT notice in their headers.
+stmlib/LICENSE is stmlib's own licence file.

@@ -1,6 +1,6 @@
 // The BLAST drum model: each rhythm instrument sounds, stays in range and comes to rest; the
 // firmware effects (drill, freeze, falls, LFOs) do what they say.
-#include "BlastDrum.hpp"
+#include "DRUMS/BLAST/BlastDrum.hpp"
 
 #include <algorithm>
 #include <cmath>

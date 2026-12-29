@@ -1,0 +1,5 @@
+lemus, https://github.com/lemus-dev/lemus
+commit e4bb29fd52
+machines/hr16/core: analog.*, dm3ag.* and resampler.h of it, as they came but for two things: analog.cpp
+included board.h, which it does not use and which is not here, and resampler.h works the coefficients between two
+phases out once for all the channels. AGPL-3.0 (LICENSE).

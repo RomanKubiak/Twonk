@@ -1,4 +1,4 @@
-# Buildroot host environment for the core's Pi 4 image (as the Zero's, plus what the core's
+# Buildroot host environment for the core's Pi 4 image (Buildroot's own needs, plus what the core's
 # packages want on the host: cmake comes from Buildroot itself).
 FROM docker.io/library/debian:trixie-slim
 

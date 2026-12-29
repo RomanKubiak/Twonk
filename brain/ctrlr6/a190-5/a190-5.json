@@ -1,0 +1,483 @@
+{
+ "format": "ctrlr6",
+ "version": 1,
+ "device": {
+  "id": "a190-5",
+  "name": "A-190-5",
+  "manufacturer": "Doepfer",
+  "model": "A-190-5 MIDI/USB-to-CV/Gate interface",
+  "channel": 1,
+  "programs": 0
+ },
+ "midi": {
+  "parameters": [
+   {
+    "id": "mode",
+    "name": "Mode",
+    "type": "sysex",
+    "min": 0,
+    "max": 5,
+    "default": 0,
+    "script": "return {{}}",
+    "options": [
+     "01 UNISON 1+2+3+4",
+     "02 MONO/UNI 1+2;3+4",
+     "03 MONO 1;2;3;4",
+     "04 POLY 1-2-3-4",
+     "05 POLY 1+2-3+4",
+     "06 POLY 1-2-1;3-4-3"
+    ]
+   },
+   {
+    "id": "v1_channel",
+    "name": "Voice 1 Channel",
+    "type": "sysex",
+    "min": 1,
+    "max": 16,
+    "default": 1,
+    "script": "return {{}}"
+   },
+   {
+    "id": "v1_ref",
+    "name": "Voice 1 Refnote",
+    "type": "sysex",
+    "min": 0,
+    "max": 127,
+    "default": 36,
+    "script": "return {{}}",
+    "display": "return noteName(value)"
+   },
+   {
+    "id": "v1_retrig",
+    "name": "Voice 1 Retrigger",
+    "type": "sysex",
+    "min": 0,
+    "max": 50,
+    "default": 0,
+    "script": "return {{}}",
+    "display": "return value == 0 and 'OFF' or (value .. ' MS')"
+   },
+   {
+    "id": "v1_cv3src",
+    "name": "Voice 1 CV3",
+    "type": "sysex",
+    "min": 0,
+    "max": 128,
+    "default": 1,
+    "script": "return {{}}",
+    "display": "return value == 128 and 'AFTERTOUCH' or ('CC ' .. value)"
+   },
+   {
+    "id": "v2_channel",
+    "name": "Voice 2 Channel",
+    "type": "sysex",
+    "min": 1,
+    "max": 16,
+    "default": 2,
+    "script": "return {{}}"
+   },
+   {
+    "id": "v2_ref",
+    "name": "Voice 2 Refnote",
+    "type": "sysex",
+    "min": 0,
+    "max": 127,
+    "default": 36,
+    "script": "return {{}}",
+    "display": "return noteName(value)"
+   },
+   {
+    "id": "v2_retrig",
+    "name": "Voice 2 Retrigger",
+    "type": "sysex",
+    "min": 0,
+    "max": 50,
+    "default": 0,
+    "script": "return {{}}",
+    "display": "return value == 0 and 'OFF' or (value .. ' MS')"
+   },
+   {
+    "id": "v2_cv3src",
+    "name": "Voice 2 CV3",
+    "type": "sysex",
+    "min": 0,
+    "max": 128,
+    "default": 1,
+    "script": "return {{}}",
+    "display": "return value == 128 and 'AFTERTOUCH' or ('CC ' .. value)"
+   },
+   {
+    "id": "v3_channel",
+    "name": "Voice 3 Channel",
+    "type": "sysex",
+    "min": 1,
+    "max": 16,
+    "default": 3,
+    "script": "return {{}}"
+   },
+   {
+    "id": "v3_ref",
+    "name": "Voice 3 Refnote",
+    "type": "sysex",
+    "min": 0,
+    "max": 127,
+    "default": 36,
+    "script": "return {{}}",
+    "display": "return noteName(value)"
+   },
+   {
+    "id": "v3_retrig",
+    "name": "Voice 3 Retrigger",
+    "type": "sysex",
+    "min": 0,
+    "max": 50,
+    "default": 0,
+    "script": "return {{}}",
+    "display": "return value == 0 and 'OFF' or (value .. ' MS')"
+   },
+   {
+    "id": "v3_cv3src",
+    "name": "Voice 3 CV3",
+    "type": "sysex",
+    "min": 0,
+    "max": 128,
+    "default": 1,
+    "script": "return {{}}",
+    "display": "return value == 128 and 'AFTERTOUCH' or ('CC ' .. value)"
+   },
+   {
+    "id": "v4_channel",
+    "name": "Voice 4 Channel",
+    "type": "sysex",
+    "min": 1,
+    "max": 16,
+    "default": 4,
+    "script": "return {{}}"
+   },
+   {
+    "id": "v4_ref",
+    "name": "Voice 4 Refnote",
+    "type": "sysex",
+    "min": 0,
+    "max": 127,
+    "default": 36,
+    "script": "return {{}}",
+    "display": "return noteName(value)"
+   },
+   {
+    "id": "v4_retrig",
+    "name": "Voice 4 Retrigger",
+    "type": "sysex",
+    "min": 0,
+    "max": 50,
+    "default": 0,
+    "script": "return {{}}",
+    "display": "return value == 0 and 'OFF' or (value .. ' MS')"
+   },
+   {
+    "id": "v4_cv3src",
+    "name": "Voice 4 CV3",
+    "type": "sysex",
+    "min": 0,
+    "max": 128,
+    "default": 1,
+    "script": "return {{}}",
+    "display": "return value == 128 and 'AFTERTOUCH' or ('CC ' .. value)"
+   },
+   {
+    "id": "v1_cv3",
+    "name": "Voice 1 CV3 Value",
+    "type": "sysex",
+    "min": 0,
+    "max": 127,
+    "default": 0,
+    "script": "local s, c = CV3SRC[1], CH[1] - 1\nif s == 128 then return {0xD0 | c, value} end\nreturn {0xB0 | c, s, value}"
+   },
+   {
+    "id": "v2_cv3",
+    "name": "Voice 2 CV3 Value",
+    "type": "sysex",
+    "min": 0,
+    "max": 127,
+    "default": 0,
+    "script": "local s, c = CV3SRC[2], CH[2] - 1\nif s == 128 then return {0xD0 | c, value} end\nreturn {0xB0 | c, s, value}"
+   },
+   {
+    "id": "v3_cv3",
+    "name": "Voice 3 CV3 Value",
+    "type": "sysex",
+    "min": 0,
+    "max": 127,
+    "default": 0,
+    "script": "local s, c = CV3SRC[3], CH[3] - 1\nif s == 128 then return {0xD0 | c, value} end\nreturn {0xB0 | c, s, value}"
+   },
+   {
+    "id": "v4_cv3",
+    "name": "Voice 4 CV3 Value",
+    "type": "sysex",
+    "min": 0,
+    "max": 127,
+    "default": 0,
+    "script": "local s, c = CV3SRC[4], CH[4] - 1\nif s == 128 then return {0xD0 | c, value} end\nreturn {0xB0 | c, s, value}"
+   }
+  ]
+ },
+ "ui": {
+  "targets": [
+   {
+    "name": "desktop",
+    "width": 1920,
+    "height": 1080,
+    "capabilities": [
+     "mouse",
+     "keyboard",
+     "hover"
+    ]
+   },
+   {
+    "name": "touch",
+    "width": 1280,
+    "height": 800,
+    "capabilities": [
+     "touch",
+     "multitouch"
+    ]
+   }
+  ],
+  "resources": {
+   "icon": "icon.svg"
+  },
+  "keyboard": true,
+  "pages": [
+   {
+    "name": "PANEL",
+    "panels": [
+     {
+      "title": "SETUP - ON THE MODULE: RETURN EDITS, < > CHANGE, SAVE IN THE MENU AFTER THE VERSION",
+      "width": 2.2,
+      "ink": "#141414",
+      "background": "#cfd2d4",
+      "accent": "#2a5bd7",
+      "groups": [
+       {
+        "title": "MODE",
+        "controls": [
+         {
+          "param": "mode",
+          "label": "MODE",
+          "style": "silver",
+          "widget": "switch"
+         }
+        ]
+       },
+       {
+        "title": "VOICE 1",
+        "controls": [
+         {
+          "param": "v1_channel",
+          "label": "CHANNEL",
+          "style": "black"
+         },
+         {
+          "param": "v1_ref",
+          "label": "REFNOTE",
+          "style": "black"
+         },
+         {
+          "param": "v1_retrig",
+          "label": "RETRIG",
+          "style": "black"
+         },
+         {
+          "param": "v1_cv3src",
+          "label": "CV3 FROM",
+          "style": "blue"
+         }
+        ]
+       },
+       {
+        "title": "VOICE 2",
+        "controls": [
+         {
+          "param": "v2_channel",
+          "label": "CHANNEL",
+          "style": "black"
+         },
+         {
+          "param": "v2_ref",
+          "label": "REFNOTE",
+          "style": "black"
+         },
+         {
+          "param": "v2_retrig",
+          "label": "RETRIG",
+          "style": "black"
+         },
+         {
+          "param": "v2_cv3src",
+          "label": "CV3 FROM",
+          "style": "blue"
+         }
+        ]
+       },
+       {
+        "title": "VOICE 3",
+        "controls": [
+         {
+          "param": "v3_channel",
+          "label": "CHANNEL",
+          "style": "black"
+         },
+         {
+          "param": "v3_ref",
+          "label": "REFNOTE",
+          "style": "black"
+         },
+         {
+          "param": "v3_retrig",
+          "label": "RETRIG",
+          "style": "black"
+         },
+         {
+          "param": "v3_cv3src",
+          "label": "CV3 FROM",
+          "style": "blue"
+         }
+        ]
+       },
+       {
+        "title": "VOICE 4",
+        "controls": [
+         {
+          "param": "v4_channel",
+          "label": "CHANNEL",
+          "style": "black"
+         },
+         {
+          "param": "v4_ref",
+          "label": "REFNOTE",
+          "style": "black"
+         },
+         {
+          "param": "v4_retrig",
+          "label": "RETRIG",
+          "style": "black"
+         },
+         {
+          "param": "v4_cv3src",
+          "label": "CV3 FROM",
+          "style": "blue"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "title": "PLAY - CV3 OF EACH VOICE",
+      "width": 0.8,
+      "ink": "#141414",
+      "background": "#cfd2d4",
+      "accent": "#2a5bd7",
+      "groups": [
+       {
+        "title": "CV3 (ROW D)",
+        "controls": [
+         {
+          "param": "v1_cv3",
+          "label": "VOICE 1",
+          "style": "blue"
+         },
+         {
+          "param": "v2_cv3",
+          "label": "VOICE 2",
+          "style": "blue"
+         },
+         {
+          "param": "v3_cv3",
+          "label": "VOICE 3",
+          "style": "blue"
+         },
+         {
+          "param": "v4_cv3",
+          "label": "VOICE 4",
+          "style": "blue"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "hooks": {
+  "lib": "local names = {'C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'}\nfunction noteName(n) return names[n % 12 + 1] .. tostring(n // 12 - 1) end\n-- a program change by the manual's number, counted from 1\nfunction pc(channel, n) return {0xC0 | channel, (n - 1) & 0x7F} end\nCH = {1, 2, 3, 4}   -- each voice's channel and CV3 source, as on the sheet\nCV3SRC = {1, 1, 1, 1}\n",
+  "onLoad": "for v = 1, 4 do CH[v] = param.get('v' .. v .. '_channel') or v; CV3SRC[v] = param.get('v' .. v .. '_cv3src') or 1 end",
+  "onParam": {
+   "v1_channel": "CH[1] = value",
+   "v1_cv3src": "CV3SRC[1] = value",
+   "v2_channel": "CH[2] = value",
+   "v2_cv3src": "CV3SRC[2] = value",
+   "v3_channel": "CH[3] = value",
+   "v3_cv3src": "CV3SRC[3] = value",
+   "v4_channel": "CH[4] = value",
+   "v4_cv3src": "CV3SRC[4] = value"
+  }
+ },
+ "presets": [
+  {
+   "name": "4 VOICE POLY",
+   "whole": true,
+   "values": {
+    "mode": 3,
+    "v1_channel": 1,
+    "v1_ref": 36,
+    "v1_retrig": 0,
+    "v1_cv3src": 1,
+    "v2_channel": 1,
+    "v2_ref": 36,
+    "v2_retrig": 0,
+    "v2_cv3src": 1,
+    "v3_channel": 1,
+    "v3_ref": 36,
+    "v3_retrig": 0,
+    "v3_cv3src": 1,
+    "v4_channel": 1,
+    "v4_ref": 36,
+    "v4_retrig": 0,
+    "v4_cv3src": 1,
+    "v1_cv3": 0,
+    "v2_cv3": 0,
+    "v3_cv3": 0,
+    "v4_cv3": 0
+   }
+  },
+  {
+   "name": "4 X MONO",
+   "whole": true,
+   "values": {
+    "mode": 2,
+    "v1_channel": 1,
+    "v1_ref": 36,
+    "v1_retrig": 0,
+    "v1_cv3src": 1,
+    "v2_channel": 2,
+    "v2_ref": 36,
+    "v2_retrig": 0,
+    "v2_cv3src": 1,
+    "v3_channel": 3,
+    "v3_ref": 36,
+    "v3_retrig": 0,
+    "v3_cv3src": 1,
+    "v4_channel": 4,
+    "v4_ref": 36,
+    "v4_retrig": 0,
+    "v4_cv3src": 1,
+    "v1_cv3": 0,
+    "v2_cv3": 0,
+    "v3_cv3": 0,
+    "v4_cv3": 0
+   }
+  }
+ ]
+}

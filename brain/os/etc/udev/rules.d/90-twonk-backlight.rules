@@ -1,0 +1,2 @@
+# twonk: let the video group dim the 8.8" DSI strip (its LIGHT button); the file is root's otherwise.
+ACTION=="add", SUBSYSTEM=="backlight", RUN+="/bin/sh -c 'chgrp video /sys%p/brightness && chmod g+w /sys%p/brightness'"

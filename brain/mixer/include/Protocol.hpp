@@ -89,7 +89,7 @@ inline std::uint8_t peakByte(float peak)
 inline float peakDb(std::uint8_t b) { return b == 0 ? -120.0f : static_cast<float>(b) / 127.0f * 66.0f - 60.0f; }
 inline std::uint8_t reductionByte(float db) { const float q = -db * 4.0f; return static_cast<std::uint8_t>(q < 0 ? 0 : (q > 127 ? 127 : q)); }
 
-/// @return the bytes written (@ref metersLength).
+/// @return the bytes written (@c metersLength).
 inline std::size_t buildMeters(std::uint8_t* out, const float* inPeaks, const float* outPeaks, const float* reductionDb)
 {
     std::size_t n = head(out, meters);

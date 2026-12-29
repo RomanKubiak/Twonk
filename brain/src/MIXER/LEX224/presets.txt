@@ -1,0 +1,150 @@
+# LEX224's presets: the units' 28 programs as they are, then Twonk's own. "preset NAME", then "id value"; a
+# fader not named is as the program has it (its values are the remote's 0 to 255).
+preset 01 SMALL HALL B
+program 0
+preset 02 VOCAL PLATE
+program 1
+preset 03 LARGE HALL B
+program 2
+preset 04 ACOUSTIC CHAMBER
+program 3
+preset 05 PERC PLATE A
+program 4
+preset 06 SMALL HALL A
+program 5
+preset 07 CONCERT HALL
+program 6
+preset 08 BRIGHT HALL
+program 7
+preset 09 DARK HALL
+program 8
+preset 10 PLATE
+program 9
+preset 11 ROOM
+program 10
+preset 12 RICH CHAMBER
+program 11
+preset 13 SMALL ROOM
+program 12
+preset 14 CHAMBER
+program 13
+preset 15 DARK CHAMBER
+program 14
+preset 16 INVERSE ROOM
+program 15
+preset 17 SMALL PLATE
+program 16
+preset 18 CD PLATE A
+program 17
+preset 19 CD PLATE B
+program 18
+preset 20 RICH PLATE
+program 19
+preset 21 CHORUS+ECHO
+program 20
+preset 22 RESON. CHORDS
+program 21
+preset 23 MULTIBAND DLY
+program 22
+preset 24 HALL / HALL
+program 23
+preset 25 PLATE / PLATE
+program 24
+preset 26 PLATE / HALL
+program 25
+preset 27 PLATE / CHORUS
+program 26
+preset 28 RICH SPLIT
+program 27
+preset FROZEN LAKE
+program 6
+mix 0.5
+space 1
+lf 230
+mid 225
+treble 120
+depth 200
+chorus 200
+preset GATED TILES
+program 10
+mix 0.45
+lf 150
+mid 150
+lf.stop 8
+mid.stop 8
+stop.delay 40
+definition 60
+preset SNARE PLATE 224
+program 4
+mix 0.3
+lf 72
+mid 80
+treble 248
+predelay 18
+preset VOCAL PLATE LONG
+program 1
+mix 0.3
+lf 136
+mid 144
+treble 200
+predelay 60
+preset CATHEDRAL 224
+program 2
+mix 0.45
+lf 224
+mid 216
+treble 136
+depth 190
+predelay 60
+preset RUSTED DIRT HALL
+program 5
+mix 0.5
+space 0.6
+dirt 1
+lf 190
+mid 180
+input 6
+preset HALF SPEED PLATE
+program 9
+mix 0.45
+space 1
+dirt 0.4
+lf 170
+mid 180
+preset DARK DRONE
+program 8
+mix 0.6
+space 0.7
+lf 240
+mid 225
+treble 60
+chorus 230
+preset BACKWARDS ROOM
+program 15
+mix 0.7
+input 3
+preset PRISM CHORDS
+program 21
+mix 0.5
+preset SIX ECHOES
+program 22
+mix 0.45
+aux1 40
+aux2 80
+extra1 120
+extra2 120
+extra5 80
+preset WIDE DOUBLER
+program 20
+mix 0.4
+preset TWO ROOMS
+program 23
+mix 0.4
+lf 90
+mid 90
+preset TINY BOX
+program 12
+mix 0.35
+lf 40
+mid 40
+depth 10

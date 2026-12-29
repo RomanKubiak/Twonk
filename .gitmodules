@@ -1,7 +1,4 @@
-[submodule "JUCE"]
-	path = JUCE
-	url = https://github.com/juce-framework/JUCE.git
-[submodule "zero2w/buildroot"]
+[submodule "eyes/c2/buildroot"]
 	path = eyes/c2/buildroot
 	url = https://gitlab.com/buildroot.org/buildroot.git
 [submodule "core/third_party/imgui"]
@@ -16,3 +13,9 @@
 [submodule "prophet/upstream"]
 	path = limbs/prophet/upstream
 	url = https://github.com/Michi71/PicoVintageSynthCollection.git
+[submodule "brain/cells/lex224/upstream"]
+	path = brain/src/MIXER/LEX224/upstream
+	url = https://github.com/temaniak/cineolX.git
+[submodule "JUCE"]
+	path = JUCE
+	url = https://github.com/juce-framework/JUCE.git

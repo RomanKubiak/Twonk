@@ -1,0 +1,4 @@
+lemus, https://github.com/lemus-dev/lemus
+commit e4bb29fd52
+machines/r100/core: analog.*, pcm.*, metronome.*, resampler.h and stateio.h of it, but for resampler.h as they
+came: there the coefficients between two phases are worked out once for all the channels. AGPL-3.0 (LICENSE).

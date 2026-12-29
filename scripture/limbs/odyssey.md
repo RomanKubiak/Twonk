@@ -36,7 +36,7 @@ fitted to something that fits in the sample loop:
 |---|---|---|
 | `RAT` | the GGG *Rodent*, a replica of the LM308 ProCo RAT (version B) | clipper within 14 mV |
 | `MUFF` | Sovtek "green Russian" Big Muff v7C, from Kit Rae's trace | stage within 12 mV |
-| `FOLD` | this project's own [wavefolder](../../wavefolder) module | knee within 42 mV |
+| `FOLD` | this project's own wavefolder module | knee within 42 mV |
 
 The reason these carry filters and not just curves: a memoryless curve cannot
 tell a RAT from a Big Muff. Saturators in series collapse into another
@@ -95,7 +95,7 @@ BOOTSEL while plugging in only when the board runs firmware without the reset
 interface.
 
 Same pinned-podman model as `pico/`. The container uses Pico SDK 2.1.1 with the
-`tinyusb` submodule (`PICO_SDK_TAG` in [Containerfile](Containerfile)); run
+`tinyusb` submodule (`PICO_SDK_TAG` in [Containerfile](../../limbs/odyssey/Containerfile)); run
 `limbs/odyssey/build.sh image` after changing it.
 
 ## Voice (modelled on the ARP Odyssey)

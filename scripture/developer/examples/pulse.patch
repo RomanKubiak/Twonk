@@ -1,0 +1,155 @@
+diff --git a/brain/CMakeLists.txt b/brain/CMakeLists.txt
+index b7e55a2..70e66ea 100644
+--- a/brain/CMakeLists.txt
++++ b/brain/CMakeLists.txt
+@@ -183,6 +183,7 @@ add_executable(twonk
+     src/DRONE/Additive.cpp
+     src/DRONE/Drone.cpp
+     src/DRONE/DroneView.cpp
++    src/PULSE/PulseView.cpp
+     src/DRONE/PartialsPanel.cpp
+     src/DRONE/Swarmatron.cpp
+     src/DRONE/SwarmatronPanel.cpp
+diff --git a/brain/src/CORE/App.cpp b/brain/src/CORE/App.cpp
+index dd8fb9e..161790a 100644
+--- a/brain/src/CORE/App.cpp
++++ b/brain/src/CORE/App.cpp
+@@ -22,6 +22,7 @@ App::App(Options options)
+     , ctrlrView(params, midiHub)
+     , coreModView(engine, params, transport)
+     , droneView(engine, params)
++    , pulseView(params, transport)
+     , mixerView(engine, sequencer, params, packs)
+     , videoView(video, modSources, grabber)
+     , modView(modMatrix)
+@@ -34,7 +35,7 @@ App::App(Options options)
+     , settingsView(engine, odyssey, prefs, controlProbe, adcCalibration)
+     , transportBar(transport, sequencer, params, sessionDialog, sessionStore, odyssey)
+     , positionBar(sequencer)
+-    , menuBar({&x0xView, &acidView, &polyView, &rack99View, &notesView, &chipView, &looperView, &ctrlrView, &coreModView, &droneView, &mixGroup, &videoView, &settingsView})
++    , menuBar({&x0xView, &acidView, &polyView, &rack99View, &notesView, &chipView, &looperView, &ctrlrView, &coreModView, &droneView, &pulseView, &mixGroup, &videoView, &settingsView})
+ {
+ }
+ 
+diff --git a/brain/src/CORE/App.hpp b/brain/src/CORE/App.hpp
+index a59e5bf..2c0b74b 100644
+--- a/brain/src/CORE/App.hpp
++++ b/brain/src/CORE/App.hpp
+@@ -47,6 +47,7 @@
+ #include "MOD/CoreModView.hpp"
+ #include "CTRLR/CtrlrView.hpp"
+ #include "DRONE/DroneView.hpp"
++#include "PULSE/PulseView.hpp"
+ #include "NOTES/HIVE/HiveView.hpp"
+ #include "UI/PlaceholderView.hpp"
+ #include "CONTROL/AdcCalibration.hpp"
+@@ -519,6 +520,7 @@ private:
+     CtrlrView ctrlrView;          ///< The CTRLR screen: editors for outboard gear, from the ctrlr6/ device files.
+     CoreModView coreModView;      ///< The MOD screen: the core's LFOs and envelopes, routed to the effects.
+     DroneView droneView;          ///< The DRONE screen: grains or wavetables from the loops.
++    PulseView pulseView;          ///< The PULSE screen: a lamp on the beat.
+     int evolverParamBase = -1;    ///< Index of "evo.1.0"; the 512 Evolver parameters follow it.
+     int evolverStepBase = -1;     ///< Index of "evo.1.s0"; the 256 sequencer steps follow it.
+     bool evoWasPaused = false;    ///< The transport was paused (not stopped) last frame: CONTINUE, not START.
+diff --git a/brain/src/CORE/AppParameters.cpp b/brain/src/CORE/AppParameters.cpp
+index fe4b7da..8dea493 100644
+--- a/brain/src/CORE/AppParameters.cpp
++++ b/brain/src/CORE/AppParameters.cpp
+@@ -95,6 +95,7 @@ void App::registerParameters()
+     // the visualizer's own parameters (shader, slot bases, route amounts) go last, so the track
+     // layout above stays index-stable; the mod sources then list every non-video parameter
+     video.registerParameters();
++    PulseView::registerParameters(params);
+     modSources.build(params, tracks);
+     registerModSignals();
+     registerEvolverParameters();   // after the mod sources: a SysEx stream per frame is no modulation target
+diff --git a/brain/src/PULSE/PulseView.cpp b/brain/src/PULSE/PulseView.cpp
+new file mode 100644
+index 0000000..a41e400
+--- /dev/null
++++ b/brain/src/PULSE/PulseView.cpp
+@@ -0,0 +1,52 @@
++#include "PulseView.hpp"
++
++#include "CORE/Parameters.hpp"
++#include "TRANSPORT/Transport.hpp"
++#include "UI/Theme.hpp"
++#include "UI/Widgets/Knob.hpp"
++
++#include <algorithm>
++#include <cmath>
++#include <cstdio>
++
++/// @file PulseView.cpp
++/// @brief The PULSE page: see PulseView.hpp.
++
++void PulseView::registerParameters(Parameters& params)
++{
++    params.add("pulse.every", "Every", ParamKind::integer, 1, 16, 1, 1, ParamRole::none, -1);
++    params.add("pulse.decay", "Decay", ParamKind::real, 0, 1, 0.01f, 0.5f, ParamRole::none, -1);
++}
++
++void PulseView::draw(ImVec2 pos, ImVec2 size)
++{
++    Parameter *every = params.find("pulse.every"), *decay = params.find("pulse.decay");
++    if (!every || !decay) return;
++
++    // the lamp: how long ago the last lit beat was
++    const TransportLine::Snapshot line = transport.snapshot();
++    float light = 0.0f;
++    if (line.running) {
++        const double beat = line.tickAt(transport.now()) / TransportLine::ppqn, since = std::fmod(beat, every->intValue());
++        light = static_cast<float>(std::exp(-since * (12.0 - 11.0 * static_cast<double>(decay->value()))));
++    }
++    ImDrawList* const d = ImGui::GetWindowDrawList();
++    const ImVec2 middle(pos.x + size.x * 0.5f, pos.y + size.y * 0.4f);
++    const float radius = std::min(size.x, size.y) * 0.25f;
++    d->AddNgonFilled(middle, radius, Theme::accent(Theme::idleAlpha + light * (1.0f - Theme::idleAlpha)), 6);
++    d->AddNgon(middle, radius, Theme::ink(Theme::outlineAlpha), 6, Theme::px(2.0f));
++
++    // the controls: a widget shows a value and says when a finger changed it; the parameter keeps it
++    const ImVec2 cell(Theme::px(90.0f), Theme::px(100.0f));
++    ImGui::PushID("pulse");
++    ImGui::SetCursorScreenPos(ImVec2(middle.x - cell.x * 1.1f, pos.y + size.y - cell.y - Theme::px(20.0f)));
++    float turned = every->normalized();
++    char text[16];
++    std::snprintf(text, sizeof text, every->intValue() == 1 ? "BEAT" : "%d BEATS", every->intValue());
++    if (widgets::knob("every", cell, &turned, "EVERY", text)) every->setNormalized(turned);
++    ImGui::SetCursorScreenPos(ImVec2(middle.x + cell.x * 0.1f, pos.y + size.y - cell.y - Theme::px(20.0f)));
++    turned = decay->normalized();
++    std::snprintf(text, sizeof text, "%.0f%%", static_cast<double>(turned) * 100.0);
++    if (widgets::knob("decay", cell, &turned, "DECAY", text)) decay->setNormalized(turned);
++    ImGui::PopID();
++}
+diff --git a/brain/src/PULSE/PulseView.hpp b/brain/src/PULSE/PulseView.hpp
+new file mode 100644
+index 0000000..8a7a5cb
+--- /dev/null
++++ b/brain/src/PULSE/PulseView.hpp
+@@ -0,0 +1,26 @@
++#pragma once
++
++#include "UI/View.hpp"
++
++class Parameters;
++class Transport;
++
++/// @file PulseView.hpp
++/// @brief The PULSE page: the developer guide's example of a page (scripture/developer/page.md).
++
++/// @brief A lamp that lights on the beat, every EVERY-th one, and dies away as slowly as DECAY says.
++class PulseView : public View {
++public:
++    PulseView(Parameters& params, Transport& transport) : params(params), transport(transport) {}
++
++    /// @brief Its two parameters. Before the settings and the session are read, so that these find them.
++    static void registerParameters(Parameters& params);
++
++    const char* name() const override { return "PULSE"; }
++    TabColours tabColours() const override { return {{IM_COL32(255, 226, 52, 255), IM_COL32(255, 52, 176, 255)}, 2, false}; }
++    void draw(ImVec2 pos, ImVec2 size) override;
++
++private:
++    Parameters& params;
++    Transport& transport;
++};

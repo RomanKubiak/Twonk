@@ -35,13 +35,17 @@ server as `twonk-os-20261114/15.tar.gz`.)
 | Device | Path / address | Used by | Notes |
 |---|---|---|---|
 | Touch panel QDtech MPI5001 (5", 800×480 HDMI) | HDMI-A-1; touch `/dev/input/event0` | the app (SDL KMS/DRM, finger events) | mode forced in `cmdline.txt`: `video=HDMI-A-1:800x480M@60`. No software backlight: no `/sys/class/backlight`, DDC/CI not implemented by the panel |
+| Waveshare 8.8" DSI LCD (480×1920, Goodix touch) | DSI-1 (the DISPLAY port) | the app's strip: see [screens.md](screens.md) | off until `brain/build.sh strip-on HOST`; backlight in `/sys/class/backlight`, opened to the `video` group by `90-twonk-backlight.rules` |
 | Audio: Burr-Brown/TI PCM2902 "USB Audio CODEC" | ALSA card `CODEC` (number varies) | engine output and input | ALSA's default (`/etc/asound.conf`) points at it by name. The engine opens "default" by that name only: with no device given, miniaudio would quietly try `hw:0,0`, and card 0 is whatever enumerated first (on 2026-12-13 the mixer, on a port of its own, which the engine then took from MixerLink). When "default" does not open (no CODEC plugged in), the engine takes the first card that opens, never the mixer's: the US-16x08 |
 | odyssey synth board (RP2350) | USB `cafe:4005`; ALSA seq client `odyssey synth` | `OdysseyLink`: notes, SysEx params, telemetry on ch 16 | flashed with `picotool` (`odyssey/flash.sh`) |
 | Teensy (sound engine) | USB `16c0:0489` "Teensy MIDI" | MIDI | was not enumerating at the time of the backup |
 | Adafruit NeoSlider (seesaw, ATtiny817) | I2C bus 1, **0x30** | SETTINGS > CONTROL (`ControlProbe`, thread `hui-i2c`) | seesaw product 5295; slider on seesaw ADC pin 18 |
 | ADS1115 ADC | I2C bus 1, **0x48**; IIO `iio:device0` (`ti-ads1015`) | CONTROL and MOD: joystick on **A1..A3**, A0 free | overlay `ads1115,addr=0x48`. The driver starts at ±2.048 V, short of a 3.3 V joystick: SETTINGS > CONTROL > RANGE sets ±4.096 V (kept in `prefs.conf`, re-applied at each start), which `../../brain/os/etc/udev/rules.d/90-twonk-ads1115.rules` lets the `i2c` group do. Each input's usable MIN/MAX is calibrated there too |
+| SparkFun Grid-EYE (Panasonic AMG8833, 8×8 thermal camera) | I2C bus 1, **0x69** (0x68 with its jumper) | `QwiicDevices`, thread `i2c-qwiic`: the DRONE page's preview and PARTIALS' levels, see [qwiic.md](qwiic.md) | read ten times a second, only while its picture is wanted |
+| SparkFun Qwiic Alphanumeric Display (VK16K33) | I2C bus 1, **0x70** | `QwiicDevices`: CPU load, CPU temperature and memory in turn | two seconds each; dark when the app stops |
+| Bluetooth controllers | `/dev/input/event*` with bus type 5 | `BtPads` reads them, `Bluetooth` pairs them, see [controllers.md](controllers.md) | paired on CONFIG > CONTROL > BLUETOOTH |
 | Waveshare High-Precision AD/DA board | SPI0 `/dev/spidev0.0` | CONTROL (`hui-spi-in`, `hui-dac-out`) | ADS1256: CS **GPIO22**, DRDY **GPIO17**, RESET GPIO18; DAC8532: CS **GPIO23** |
-| MCP23017 on the IO HAT | I2C bus 1, **0x21** | nothing since the Zero went (it pulled the Zero's RUN pad) | **not answering at the time of the backup** — check the IO HAT is fitted |
+| MCP23017 on the IO HAT | I2C bus 1, **0x21** | nothing | **not answering at the time of the backup** — check the IO HAT is fitted |
 | Ethernet | `eth0`, DHCP (192.168.41.184, fixed by MAC on the build server's DHCP) | ifupdown + dhcpcd (`/etc/network/interfaces`, `networking.service`); NetworkManager is purged | |
 | Wi-Fi / Bluetooth | Wi-Fi off (`dtoverlay=disable-wifi`); Bluetooth `hciuart` | `twonk-blemidi` advertises BLE-MIDI and bridges to ALSA | Wi-Fi off since 2026-12-13; Bluetooth stays |
 
@@ -64,6 +68,29 @@ after a crash or a watchdog reset, the Teensy's CrashReport. Printing the report
 without something listening when the mixer comes back the reason for a restart is lost. A mixer
 that drops off the bus and returns about 7 s later has restarted: its CrashReport (or the lack
 of one: a power dip leaves none) is in `journalctl -t mixer` just after the drop.
+
+## The media drive (USB)
+
+`/media/ssd` is mounted by UUID from `/etc/fstab`; the app's MEDIA STORAGE folder is on it. When a
+USB drive drops off the bus it comes back under another name (`sda`, then `sdb`), and its old mount
+stays on the folder, giving I/O errors, while a program has one of its files open. So that it
+comes back by itself (`brain/build.sh install-media HOST`):
+
+- `91-twonk-media.rules` starts `twonk-media.service` each time a disk comes or goes. Its script,
+  `/usr/local/sbin/twonk-media`, lets go of a dead mount (`umount -l`) and mounts the drive again as
+  fstab says. `journalctl -u twonk-media` lists every time it happened.
+- The app looks at the folder every second (`MediaWatch`). While the drive is away, sessions,
+  autosaves and new drum packs go to the app's data folder on the SD card, and kits chosen are read
+  from the copy beside the program; the ones playing are in memory. The state is saved there at once,
+  with any named save the drive did not take.
+- Once the drive has stayed for three seconds the app goes back to it: the state on the screen is
+  saved there, and named sessions and drum packs saved meanwhile are copied to it (one whose name is
+  taken gets `-2`). If the app was started without the drive and nothing was changed or played, the
+  last session on the drive is opened instead.
+
+Loops and racks saved while it was away stay in the data folder's `loops/`. The drive's enclosure is
+an RTL9210B (`0bda:9210`) in a USB 3 port. On 2026-12-21 it dropped off twice, once together with the
+hubs: `journalctl -k | grep "USB disconnect"`.
 
 ## The big monitor's touch
 

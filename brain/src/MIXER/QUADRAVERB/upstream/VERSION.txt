@@ -1,0 +1,3 @@
+lemus, https://github.com/lemus-dev/lemus
+commit 60d0c5c8114b4fd6bf36fffa73fc5350adb0fd76 (tag al-comp-3630-v0.1.2)
+machines/qv/core, unchanged. AGPL-3.0 (LICENSE); i8031.* are MAME's, BSD-3-Clause.

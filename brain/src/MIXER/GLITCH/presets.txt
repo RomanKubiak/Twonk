@@ -1,0 +1,162 @@
+# GLITCH's own presets, for the effect list and the selector beside its panel. "preset NAME", then "id value";
+# a value not named is its default.
+preset Retrig at the Bar's End
+a.1 0
+a.2 0
+a.3 0
+a.4 83793
+a.5 0
+a.6 0
+a.7 83700
+a.8 83793
+repeat 4
+decay 0.3
+preset Tape Stop Every Two
+a.1 0
+a.2 0
+a.3 0
+a.4 0
+a.5 0
+a.6 0
+a.7 27931
+a.8 27931
+stop 0.85
+spin 0.15
+preset Backwards Answer
+a.1 0
+a.2 139655
+a.3 0
+a.4 0
+a.5 0
+a.6 139655
+a.7 0
+a.8 558155
+back 0
+preset Rising Roll
+a.1 0
+a.2 0
+a.3 0
+a.4 0
+a.5 0
+a.6 0
+a.7 83793
+a.8 83793
+repeat 5
+pitch 2
+decay 0.05
+preset Gate Chop
+a.1 195517
+a.2 195517
+a.3 195517
+a.4 195517
+a.5 195517
+a.6 195517
+a.7 195517
+a.8 195517
+gate 2
+width 0.45
+smooth 0.2
+preset Triplet Gate
+a.1 195517
+a.2 195517
+a.3 195517
+a.4 195517
+a.5 195517
+a.6 195517
+a.7 195517
+a.8 195517
+gate 4
+width 0.5
+step 3
+preset Crushed Offbeats
+a.1 167400
+a.2 167400
+a.3 167400
+a.4 167400
+a.5 167400
+a.6 167400
+a.7 167400
+a.8 167580
+rate 0.45
+bits 4
+preset Dub Throws
+a.1 0
+a.2 223200
+a.3 223448
+a.4 0
+a.5 0
+a.6 0
+a.7 223200
+a.8 223448
+time 2
+feedback 0.8
+splash 0.8
+preset Spring Hits
+a.1 0
+a.2 12
+a.3 0
+a.4 0
+a.5 0
+a.6 12
+a.7 0
+a.8 10800
+coil 0.6
+tail 0.7
+splash 0.9
+preset Ring Machine
+a.1 1860
+a.2 0
+a.3 60
+a.4 55800
+a.5 1860
+a.6 0
+a.7 2
+a.8 55860
+freq 0.55
+sweep 0.4
+preset Slice Salad
+a.1 111724
+a.2 0
+a.3 111724
+a.4 124
+a.5 111724
+a.6 0
+a.7 124
+a.8 111724
+slice 2
+reach 12
+preset Stretch and Dive
+a.1 0
+a.2 0
+a.3 251379
+a.4 0
+a.5 0
+a.6 0
+a.7 363103
+a.8 363103
+stretch 4
+grain 90
+drop -24
+glide 0.9
+preset Everything, Sometimes
+a.1 809534
+a.2 809534
+a.3 809534
+a.4 809534
+a.5 809534
+a.6 809534
+a.7 809534
+a.8 809534
+amount 0.45
+seed 7
+preset Never the Same Bar
+a.1 783029
+a.2 809100
+a.3 783029
+a.4 809970
+a.5 809100
+a.6 26129
+a.7 809129
+a.8 809999
+amount 0.8
+seed 23

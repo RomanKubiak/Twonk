@@ -3,7 +3,7 @@
 // modulator across the grids comes through scaled by the tail's standing current - a balance
 // trim with a null, the oscillator's pitch and its stepped divisions, feedback and clipping
 // doing something, and what it costs.
-#include "VacMod.hpp"
+#include "MIXER/VACMOD/VacMod.hpp"
 
 #include <algorithm>
 #include <chrono>

@@ -4,6 +4,7 @@
 #   ./build.sh firmware [ENV]            firmware through PlatformIO; ENV teensy41 (44.1 kHz, default) or teensy41_48k
 #   ./build.sh upload [ENV]              build and flash a Teensy attached to this machine
 #   ./build.sh upload-on HOST [ENV]      build here, flash the Teensy attached to HOST (e.g. the core)
+#   ./build.sh debug HOST COMMAND        a debug command to the mixer on HOST (? lists them), its answer from the journal
 #   ./build.sh clean                     remove build outputs
 set -euo pipefail
 
@@ -23,6 +24,12 @@ case "${1:-test}" in
         ssh "$host" "for p in /dev/serial/by-id/*twonk_mixer* /dev/serial/by-id/*groovecan_mixer*; do [ -e \"\$p\" ] && stty -F \"\$p\" 134 2>/dev/null; done;
                      for try in 1 2 3; do teensy_loader_cli --mcu=TEENSY41 -w -v /tmp/mixer-$env.hex && exit 0; sleep 1; done; exit 1"
         ;;
+    debug)
+        host=${2:?usage: $0 debug HOST COMMAND}
+        # the console service reads the port into the journal; the answer is taken from there
+        ssh "$host" "since=\$(date +%s); for p in /dev/serial/by-id/*twonk_mixer*; do [ -e \"\$p\" ] || { echo no mixer; exit 1; }; echo '${3:-?}' > \"\$p\"; done;
+                     sleep 5; journalctl -t mixer --no-pager -o cat --since @\$since"
+        ;;
     clean)    make -C test clean; rm -rf .pio ;;
-    *)        sed -n '2,7p' "$0"; exit 1 ;;
+    *)        sed -n '2,8p' "$0"; exit 1 ;;
 esac

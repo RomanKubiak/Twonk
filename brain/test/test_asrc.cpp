@@ -1,7 +1,7 @@
 // AsrcStream: a sine from a 44.1 kHz clock to a 48 kHz one (and back), the clocks a little off
 // and the two sides in blocks of their own sizes: no gaps, the pitch right, and clean.
 // g++ -std=c++20 -O2 -Iinclude test/test_asrc.cpp -o /tmp/test_asrc && /tmp/test_asrc
-#include "Asrc.hpp"
+#include "AUDIO/Asrc.hpp"
 
 #include <cstdio>
 #include <memory>

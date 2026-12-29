@@ -108,9 +108,9 @@ void Engine::routeVoice(int index, int pair, float toMaster) {
 void Engine::runSequencer() {
     const Sequencer::Events e = seq.advance(audioBlock, fs);
     // a stopped sequencer applies nothing - on the unit a step's value moves its destination only
-    // while the rows run (or the keys step them); stopped, step 1's value is not held there
+    // while the rows run; stopped, step 1's value is not held there
     // (measured: Seq 1 on OscAll Freq, step 1 at 6 - 100, the pitch does not move)
-    const bool applying = seq.running() || seq.triggerMode() == Trigger::keyStep;
+    const bool applying = seq.running();
     for (Voice& v : voices)
         for (int r = 0; r < Sequencer::rows; r++)
             v.setController(static_cast<ModSource>(static_cast<int>(ModSource::sequence1) + r), applying ? seq.value(r) : 0.0f);
@@ -122,8 +122,12 @@ void Engine::runSequencer() {
     for (int i = 0; i < voiceCount; i++) {
         Voice& v = voices[i];
         if (any ? !v.active() : i != 0) continue;
-        if (e.gateOn) v.noteOn(v.note(), lastVelocity);
-        else if (!(seq.keysTrigger() && seq.held() > 0)) v.noteOff(v.note());   // a key still down holds it
+        if (e.gateOn) {
+            v.noteOn(noKey ? 0 : v.note(), lastVelocity);
+            v.setKeyless(noKey);
+        } else {
+            v.noteOff(v.note());   // one gate for keys and steps: a step's end closes it under a held key too
+        }
     }
 }
 
@@ -256,6 +260,7 @@ void Engine::noteOn(std::uint8_t note, std::uint8_t velocity) {
     const int at = chain.assign(note, velocity);
     if (at < 0 || at >= voiceCount) return;
     lastVelocity = velocity;
+    noKey = false;
     const bool keys = seq.keyDown();   // counts the key, and says whether keys gate the envelopes
     if (voiceCount == 1) {   // a mono voice: Key Mode picks which held key it plays
         for (int i = 0; i < heldCount; ++i)
@@ -263,6 +268,7 @@ void Engine::noteOn(std::uint8_t note, std::uint8_t velocity) {
                 for (int k = i; k + 1 < heldCount; ++k) held[static_cast<std::size_t>(k)] = held[static_cast<std::size_t>(k + 1)],
                                                          heldVelocity[static_cast<std::size_t>(k)] = heldVelocity[static_cast<std::size_t>(k + 1)];
                 --heldCount;
+                seq.keyUp();   // the same key counts once
                 break;
             }
         if (heldCount < static_cast<int>(held.size())) {
@@ -284,11 +290,12 @@ void Engine::noteOn(std::uint8_t note, std::uint8_t velocity) {
 }
 
 void Engine::noteOff(std::uint8_t note) {
-    const int at = chain.release(note);
-    if (at < 0 || at >= voiceCount) return;
-    if (voiceCount == 1) {
+    int at = chain.release(note);
+    if (voiceCount == 1) {   // the chain knows only the last of the keys on a voice; the list knows them all
         int i = 0;
         while (i < heldCount && held[static_cast<std::size_t>(i)] != note) ++i;
+        if (i < heldCount) at = 0;
+        if (at != 0) return;
         if (i < heldCount) {
             for (int k = i; k + 1 < heldCount; ++k) held[static_cast<std::size_t>(k)] = held[static_cast<std::size_t>(k + 1)],
                                                      heldVelocity[static_cast<std::size_t>(k)] = heldVelocity[static_cast<std::size_t>(k + 1)];
@@ -300,16 +307,19 @@ void Engine::noteOff(std::uint8_t note) {
             const int want = chooseKey();
             std::uint8_t vel = lastVelocity;
             for (int k = 0; k < heldCount; ++k) if (held[static_cast<std::size_t>(k)] == want) vel = heldVelocity[static_cast<std::size_t>(k)];
-            if (keyMode % 2 == 1 && seq.keysTrigger()) voices[0].noteOn(static_cast<std::uint8_t>(want), vel);
+            if ((keyMode == 1 || keyMode == 3) && seq.keysTrigger())   // Last Retrig only slides back, as the unit does
+                voices[0].noteOn(static_cast<std::uint8_t>(want), vel);
             else voices[0].setNote(static_cast<std::uint8_t>(want), vel);
             return;
         }
     }
+    if (at < 0 || at >= voiceCount) return;
     seq.keyUp();
     if (seq.keysTrigger()) voices[at].noteOff(note);   // otherwise the step's gate ends it
 }
 
 void Engine::allNotesOff() {
+    noKey = voiceCount == 1;   // the unit forgets the key: the steps then play the oscillators' own frequency
     heldCount = 0;
     for (Voice& v : voices) v.noteOff(v.note());
     chain.reset();

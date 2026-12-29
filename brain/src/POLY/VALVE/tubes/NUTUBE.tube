@@ -1,0 +1,18 @@
+# Korg Nutube 6P1: a twin triode made like a fluorescent display. Fitted to its data sheet's curves up to 30 V and
+# 200 uA, within some 15 %; over 30 V it is a guess. Its grid rests over its cathode.
+name          NUTUBE 6P1
+kind          triode
+mu            21.55
+ex            3.07
+kg            459331
+kp            538.8
+kvb           18.77
+gridk         2.1e-6
+max.volts     80
+max.watts     0.0017
+current       50e-6
+supply        30
+heater.volts  0.7
+heater.amps   0.034
+sections      2
+direct        1         # its heater is its cathode

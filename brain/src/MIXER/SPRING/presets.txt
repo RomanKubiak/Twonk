@@ -1,0 +1,122 @@
+# SPRING's presets: tanks long and short, surf, dub and a few that are no tank at all, as the insert's
+# preset list shows them. "preset NAME", then "id value" (each 0..1 as the knob is: Spring.cpp's mappings).
+preset Long Tank 3-Spring
+length 0.2672
+decay 0.6567
+damp 0.6697
+shape 0.9000
+scatter 0.4500
+chaos 0.1500
+tone 0.5500
+width 0.6000
+drive 0.4000
+predelay 0.0000
+mix 0.4500
+preset Surf Drip
+length 0.2672
+decay 0.7006
+damp 0.6123
+shape 1.0000
+scatter 0.4500
+chaos 0.2000
+tone 0.6000
+width 0.6000
+drive 0.8000
+predelay 0.0000
+mix 0.5500
+preset Amp Combo
+length 0.1139
+decay 0.5110
+damp 0.6914
+shape 0.8533
+scatter 0.3000
+chaos 0.1500
+tone 0.5000
+width 0.5000
+drive 0.2500
+predelay 0.0000
+mix 0.2500
+preset Small Box
+length 0.0000
+decay 0.3433
+damp 0.5638
+shape 0.8000
+scatter 0.6000
+chaos 0.2500
+tone 0.4500
+width 0.5000
+drive 0.2000
+predelay 0.0000
+mix 0.3000
+preset Long Studio Tank
+length 0.7782
+decay 0.8023
+damp 0.8304
+shape 0.7000
+scatter 0.6000
+chaos 0.3000
+tone 0.5500
+width 1.0000
+drive 0.2000
+predelay 0.1000
+mix 0.3500
+preset Dub Spring
+length 0.4771
+decay 0.8543
+damp 0.5064
+shape 0.9533
+scatter 0.5000
+chaos 0.3500
+tone 0.4000
+width 0.8000
+drive 0.6500
+predelay 0.2500
+mix 0.5000
+preset Dark Wash
+length 0.6532
+decay 0.9700
+damp 0.2755
+shape 0.7533
+scatter 0.6000
+chaos 0.5000
+tone 0.3000
+width 1.0000
+drive 0.3000
+predelay 0.1500
+mix 0.6000
+preset Chirpless Room
+length 0.3522
+decay 0.4590
+damp 0.9426
+shape 0.5000
+scatter 0.8000
+chaos 0.3000
+tone 0.5500
+width 0.9000
+drive 0.2000
+predelay 0.0500
+mix 0.3000
+preset Reverse Chirp
+length 0.3979
+decay 0.6047
+damp 0.7245
+shape 0.1000
+scatter 0.5000
+chaos 0.2000
+tone 0.5000
+width 0.7000
+drive 0.3000
+predelay 0.0000
+mix 0.4000
+preset Kick The Tank
+length 0.3010
+decay 0.7387
+damp 0.5638
+shape 0.9533
+scatter 0.5000
+chaos 0.7000
+tone 0.5000
+width 0.7000
+drive 1.0000
+predelay 0.0000
+mix 0.5000

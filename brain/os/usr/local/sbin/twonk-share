@@ -1,0 +1,28 @@
+#!/bin/sh
+# The share's folder and its server, once its files are in place (brain/build.sh install-share, os/restore.sh). Run as root;
+# running it again does no harm. The files are those of the app's user: atom unless given (then in smb.conf too).
+set -e
+user=${1:-atom}
+home=$(getent passwd "$user" | cut -d: -f6)
+media=/media/ssd/twonk
+if ! command -v smbd > /dev/null; then
+    apt-get update
+    # (Dpkg: keep the smb.conf that is there already)
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends -o Dpkg::Options::=--force-confold samba samba-common-bin
+fi
+# who logs in to the share: no shell, no home, no Unix password
+getent passwd twonk > /dev/null || useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin twonk
+install -d -m 755 /srv/twonk
+install -d -o "$user" -g "$user" "$home/twonk/cartridges" "$home/twonk/fv1" "$home/twonk/cells" "$home/twonk/cells/99E"
+ln -sfn "$home/twonk/cartridges" /srv/twonk/DX7
+ln -sfn "$home/twonk/fv1" /srv/twonk/FV-1
+ln -sfn "$home/twonk/cells" /srv/twonk/CELLS
+ln -sfn "$media/loops" /srv/twonk/LOOPS
+ln -sfn "$media/slicer" /srv/twonk/SLICER
+testparm -s > /dev/null
+systemctl daemon-reload
+# only the file server: no NetBIOS names, no domain controller
+for s in nmbd samba-ad-dc winbind; do systemctl disable --now "$s" 2> /dev/null || true; done
+systemctl enable smbd
+systemctl restart smbd
+pdbedit -L -u twonk > /dev/null 2>&1 || echo "NO PASSWORD YET for the share: sudo smbpasswd -a twonk"

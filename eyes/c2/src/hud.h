@@ -5,16 +5,17 @@
 // finished picture (one quad, its own viewport). It is drawn after the scaling, at the screen's
 // size, so it stays sharp; the core's HDMI grabber sees it too.
 //
-// On with ZEROAPP_HUD=1 (zeroapp.service on the C2 sets it), or from the core: /zero/hud ,f 1 / 0.
+// On with C2APP_HUD=1 (c2app.service on the C2 sets it), or from the core: /c2/hud ,f 1 / 0.
 //
 //   FPS 41.7  FRAME 24.0 MAX 39.1     frames drawn a second; ms per frame, mean and worst
 //   DRAW 20.3  FLIP 3.7 MS            ms until eglSwapBuffers returned; ms waiting for the flip
-//   CPU 38% (CORE 71%) SELF 27%       all cores; the busiest one; zeroapp itself (of one core)
+//   CPU 38% (CORE 71%) SELF 27%       all cores; the busiest one; c2app itself (of one core)
 //   LOAD 1.09  1536 MHZ  48 C         load average; CPU clock; SoC temperature
 //   GPU 744 MHZ (MAX 744)  MEM 1450M  the Mali's clock (devfreq) and its top; memory available
 //                                     (lima reports no GPU busy time: DRAW high while the CPU
 //                                     is idle and the clock is at its top means the GPU is full)
-//   CAM 29.9 FPS 480X320              the grabber's frames a second (OFF without one)
+//   CAM 8.3 FPS 640X480 MICROSCOPE    the camera's frames a second (OFF without one; what is wrong
+//                                     when it will not start)
 //   OSC 120/S  LAST 0.0 S             messages from the core a second; since the last one
 //   HEX.FRAG 512X300 FX VHS           the shader, the size it is drawn at, the post effects
 #pragma once
@@ -126,12 +127,12 @@ static long long hud_read_ll(const char *path, long long dflt) {
 }
 
 static void hud_init(GLuint (*build)(const char *)) {
-    const char *env = getenv("ZEROAPP_HUD");
+    const char *env = getenv("C2APP_HUD");
     g_hud.on = env && atoi(env) != 0;
     g_hud.prog = build("precision mediump float;\nuniform sampler2D u_tex;\nuniform vec2 u_origin, u_size;\n"
                        "void main() { vec2 p = (gl_FragCoord.xy - u_origin) / u_size;\n"
                        "  gl_FragColor = texture2D(u_tex, vec2(p.x, 1.0 - p.y)); }\n");
-    if (!g_hud.prog) { fprintf(stderr, "zeroapp: overlay shader failed - no overlay\n"); return; }
+    if (!g_hud.prog) { fprintf(stderr, "c2app: overlay shader failed - no overlay\n"); return; }
     g_hud.origin_loc = glGetUniformLocation(g_hud.prog, "u_origin");
     g_hud.size_loc = glGetUniformLocation(g_hud.prog, "u_size");
     glUseProgram(g_hud.prog);
@@ -158,8 +159,8 @@ static void hud_init(GLuint (*build)(const char *)) {
 
 // One frame's times, in seconds: from start to start, drawing (until eglSwapBuffers returned), the
 // wait for the page flip.
+// Always, the overlay on or not: the core's preview shows the same numbers (/c2/stats).
 static void hud_frame(float frame, float draw, float flip) {
-    if (!g_hud.on) return;
     g_hud.frames++;
     g_hud.frame_sum += frame;
     if (frame > g_hud.frame_max) g_hud.frame_max = frame;
@@ -191,7 +192,7 @@ static void hud_cpu(float pct[5]) {
     fclose(f);
 }
 
-// zeroapp's own CPU since the last call, in percent of one core; -1 the first time.
+// c2app's own CPU since the last call, in percent of one core; -1 the first time.
 static float hud_self(float now) {
     FILE *f = fopen("/proc/self/stat", "r");
     if (!f) return -1.0f;
@@ -213,8 +214,13 @@ static float hud_self(float now) {
 
 // Make the text again (every 0.5 s). @p osc_count: the OSC messages so far; @p osc_age: seconds
 // since the last; @p pw x @p ph: the size the shader is drawn at.
-static void hud_update(float now, unsigned osc_count, float osc_age, int pw, int ph, const char *shader, const char *chain) {
-    if (!g_hud.prog || now - g_hud.last < 0.5f) return;
+// The text last made, for the core's preview too (main.c sends it as /c2/stats).
+static char g_hud_lines[HUD_ROWS][128];
+
+// Twice a second: the text from the numbers since the last time, and the overlay's texture from it
+// when the overlay is on. True when it made new text.
+static bool hud_update(float now, unsigned osc_count, float osc_age, int pw, int ph, const char *shader, const char *chain) {
+    if (!g_hud.prog || now - g_hud.last < 0.5f) return false;
     const float span = g_hud.last > 0.0f ? now - g_hud.last : 0.0f;
     g_hud.last = now;
 
@@ -263,13 +269,16 @@ static void hud_update(float now, unsigned osc_count, float osc_age, int pw, int
 
     const int cf = g_cam.frames - g_hud.cam_frames;
     g_hud.cam_frames = g_cam.frames;
-    if (g_cam.fd >= 0) snprintf(lines[5], sizeof lines[5], "CAM %.1f FPS %dX%d", span > 0.0f ? (float)cf / span : 0.0f, g_cam.w, g_cam.h);
+    if (g_cam.fd >= 0) snprintf(lines[5], sizeof lines[5], "CAM %.1f FPS %dX%d %s", span > 0.0f ? (float)cf / span : 0.0f, g_cam.w, g_cam.h, cam_name());
+    else if (g_cam.error[0]) snprintf(lines[5], sizeof lines[5], "CAM %s", g_cam.error);
     else snprintf(lines[5], sizeof lines[5], "CAM OFF");
 
     const unsigned oc = osc_count - g_hud.osc_count;
     g_hud.osc_count = osc_count;
     snprintf(lines[6], sizeof lines[6], "OSC %.0f/S  LAST %.1f S", span > 0.0f ? (float)oc / span : 0.0f, osc_age);
     snprintf(lines[7], sizeof lines[7], "%.20s %dX%d%s%.20s", shader, pw, ph, chain[0] ? " FX " : "", chain);
+    memcpy(g_hud_lines, lines, sizeof g_hud_lines);
+    if (!g_hud.on) return true;
 
     memset(g_hud.pix, 0, sizeof g_hud.pix);
     for (int y = 0; y < HUD_H; y++)
@@ -280,6 +289,7 @@ static void hud_update(float now, unsigned osc_count, float osc_age, int pw, int
     glBindTexture(GL_TEXTURE_2D, g_hud.tex);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, HUD_W, HUD_H, GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE, g_hud.pix);
+    return true;
 }
 
 // Over the finished picture on the screen (framebuffer 0, @p sw x @p sh): the box in the top-right

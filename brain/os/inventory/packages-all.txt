@@ -805,7 +805,6 @@ rpi-swap					install
 rpi-systemd-config				install
 rpi-update					install
 rpi-usb-gadget					install
-rpiboot						install
 rpicam-apps-core				install
 rpicam-apps-lite				install
 rpieepromab					install

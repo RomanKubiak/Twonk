@@ -16,6 +16,14 @@ constexpr float stepAt[17] = {0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 30, 40, 60
 constexpr float gainDb[17] = {0, 0, 4.9f, 7.3f, 9.4f, 11.3f, 13.1f, 16.3f, 19.3f, 21.9f, 25.3f, 29.5f, 33, 35, 38, 40, 42};
 constexpr float ceiling = 1.77f;       ///< where it clips, in the voice's units
 
+/// From amount 2 up a lowpass comes in whatever the level, a saw at osc level 30 or 100 alike: -3 dB
+/// at 5.9 kHz, -7.6 at 8.4, -27 at 16.8, which is a two-pole Butterworth through the bilinear
+/// transform at 48 kHz within half a dB at nineteen harmonics (evo_sound.py parts3, 2026-12-27).
+/// tan(pi x 5920 / 48000) and what follows from it:
+constexpr float g = 0.40803f, root2 = 1.41421356f;
+constexpr float norm = 1.0f / (1.0f + root2 * g + g * g);
+constexpr float b0 = g * g * norm, a1 = 2.0f * (g * g - 1.0f) * norm, a2 = (1.0f - root2 * g + g * g) * norm;
+
 }  // namespace
 
 void Distortion::set(float amount) {
@@ -27,13 +35,19 @@ void Distortion::set(float amount) {
     const float t = (a - stepAt[i]) / (stepAt[i + 1] - stepAt[i]);
     drive = std::pow(10.0f, (gainDb[i] + (gainDb[i + 1] - gainDb[i]) * t) / 20.0f);
     makeUp = 1.0f;
+    dark = a > 1.5f;
 }
 
-float Distortion::process(float in) const {
+float Distortion::process(float in, int channel) {
     if (bypass) return in;
     const float z = in * drive / ceiling;
     const float z2 = z * z;
-    return ceiling * z / std::sqrt(std::sqrt(1.0f + z2 * z2));   // z / (1 + z^4)^(1/4): soft knee, firm ceiling
+    const float x = ceiling * z / std::sqrt(std::sqrt(1.0f + z2 * z2));   // z / (1 + z^4)^(1/4): soft knee, firm ceiling
+    if (!dark) return x;
+    const float y = b0 * x + s1[channel];
+    s1[channel] = 2.0f * b0 * x - a1 * y + s2[channel];
+    s2[channel] = b0 * x - a2 * y;
+    return y;
 }
 
 void Hack::set(int steps) {

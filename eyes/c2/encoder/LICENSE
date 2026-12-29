@@ -1,0 +1,62 @@
+Copyright (C) 2026 Artur Bondarenko
+
+Every source file says which licence it is under, in an SPDX-License-Identifier
+line. The licence texts are in LICENSES/. This notice is not legal advice.
+
+  GPL-2.0-or-later  kmod/, tool/, hosttools/, harden/, jpeg/,
+                    re/hcodec_regmap.txt, data/charts/ (charts.py, the chart
+                    data tables and their README) (LICENSES/GPL-2.0-or-later.txt).
+                    jpeg/vendor_jpegenc.* and the kmod/ vendor parts keep their
+                    Amlogic notices.
+  GPL-2.0-only      v4l2/amvenc_v4l2.c (LICENSES/GPL-2.0-only.txt). It follows
+                    devkeviny/meson-gxl-codecs (GPL-2.0) and compiles in
+                    kmod/amvenc.c, so the built V4L2 module is GPL-2.0-only.
+                    v4l2/Makefile, v4l2/rc.h and v4l2/test_rc.c are
+                    GPL-2.0-or-later.
+  GPL-2.0-or-later  dec/*.c, dec/*.h: the mainline meson_vdec staging driver
+                    (BayLibre and LibreELEC authors; their notices are kept)
+                    with our changes.
+  GPL-2.0-only      dec/Makefile, dec/Kconfig, dec/build.sh.
+  same as patched   patches/decoder-stability.patch (dec/), patches/encoder-shared-registers.patch
+                    (kmod/, v4l2/): each hunk is under the licence of the file it
+                    changes.
+  0BSD              re/tools/, firmware/fetch-and-verify.py (LICENSES/0BSD.txt).
+  see below         re/patches/: our headers and added lines are
+                    GPL-2.0-or-later (LICENSES/GPL-2.0-or-later.txt); the
+                    context lines are disassembled Amlogic firmware, which no
+                    licence here covers.
+  0BSD and          re/ext/amlogic-video-codec-re/, Copyright (c) 2021 Forest
+  CC-BY-SA-4.0      Crossman: the software (disasm.py, Makefile) under its own
+                    LICENSE.txt (0BSD); its notes and README (Notes.md,
+                    README.md) under CC-BY-SA-4.0 (LICENSES/CC-BY-SA-4.0.txt).
+  documentation     each document has the licence of the code it sits with
+                    (re/*.md 0BSD, dec/README.md GPL-2.0-or-later). Documents
+                    not next to any code (README.md and the top-level notes)
+                    are GPL-2.0-or-later.
+
+Why GPL-2.0-or-later for kmod/ and tool/: kmod/vendor_encoder.inc,
+kmod/vendor_encoder.h, kmod/hcodec_regs.h and kmod/dos_regs.h are taken from
+Amlogic's Linux kernel sources, which Amlogic released under "GPL version 2 or
+(at your option) any later version". Their Amlogic copyright notices are kept
+in those files. The rest of the module is compiled together with them and runs
+in the kernel, so it uses the same licence. The C files in tool/ already carry
+GPL-2.0-or-later; the helper scripts there and in hosttools/ follow their
+directory.
+
+AMLOGIC FIRMWARE: NO LICENCE IS GRANTED.
+
+This repository contains no Amlogic firmware. The encoder ucode is downloaded by
+the user from a public third-party source (firmware/fetch-and-verify.py lists
+the URLs and sha256 values). Amlogic publishes it without a licence that we know
+of.
+
+The patches in re/patches/ are text diffs against a disassembly of that ucode.
+Each hunk contains a few lines of disassembled Amlogic code as context, and
+applying a patch produces a modified Amlogic binary. The licences above cover
+only our own work in this repository: the tools, the patch headers and the lines
+we wrote. They grant no rights in the Amlogic firmware, in its disassembly, or in
+any binary built from it. Downloading, modifying, loading or redistributing the
+firmware is the user's own decision and responsibility.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND. Loading a kernel
+module or a modified ucode can hang or crash the device.

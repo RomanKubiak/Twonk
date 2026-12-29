@@ -1,7 +1,7 @@
 // On the core, with the twonk service stopped: the Tascam class's own path (the driver's
 // controls, then the HIGH band over usbfs) - every control to its default, then each
 // "channel field value" given, e.g.  hwset 8 4 1 13 24 14 15   (IN 9: EQ on, HIGH +12 dB, freq 15)
-#include "Tascam.hpp"
+#include "MIXER/Tascam.hpp"
 #include <chrono>
 #include <cstdlib>
 #include <thread>

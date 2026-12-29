@@ -1,0 +1,109 @@
+# The manual's pictures: name | caption | where they belong | environment | arguments
+#
+# where: brain/src/<UNIT>, brain/src/<UNIT>/<NAME>, limbs/<name>: the wiki puts the picture on that code's page.
+# scripture/tools/shots.sh makes them all, or only the names given to it.
+
+# ---- pages
+drums|The DRUMS page: a kit's tracks, sixteen steps each|brain/src/DRUMS||--view DRUMS --play --frames 40
+drums-track|A sampled track opened: its sound, filter and envelope|brain/src/DRUMS brain/src/SAMPLER||--view DRUMS --expand 0
+drums-machines|The picker of kits|brain/src/SAMPLER|TWONK_DRUM_TABS=1,machines|--view DRUMS
+drums-tabs|A new kit tab: the machines by maker|brain/src/DRUMS|TWONK_DRUM_TABS=+|--view DRUMS
+drums-locks|What a parameter lock can hold|brain/src/DRUMS|TWONK_DRUM_TABS=1,lock|--view DRUMS
+drums-step|A step's menu|brain/src/DRUMS||--view DRUMS --step-menu 0:4
+drums-synth|A drum synth track opened|brain/src/DRUMS||--view DRUMS --add-track drumsynth --expand 8
+drums-models|The drum synth's models|brain/src/DRUMS|TWONK_DRUM_MODELS=1|--view DRUMS --add-track drumsynth --expand 8
+drums-midi|A MIDI track opened|brain/src/DRUMS||--view DRUMS --add-track midi --expand 32
+tr707|The TR-707 on a tab of its own|brain/src/DRUMS/TR707|TWONK_DRUM_TABS=cell:tr707|--view DRUMS --frames 200
+hr16b|The HR-16:B|brain/src/DRUMS/HR16B|TWONK_DRUM_TABS=cell:hr16b|--view DRUMS --frames 200
+r100|The R-100|brain/src/DRUMS/R100|TWONK_DRUM_TABS=cell:r100|--view DRUMS --frames 200
+ry30|The RY30|brain/src/DRUMS/RY30|TWONK_DRUM_TABS=cell:ry30|--view DRUMS --frames 200
+machina|MACHINA|brain/src/DRUMS/MACHINA|TWONK_DRUM_TABS=cell:machina|--view DRUMS --frames 200
+acid|The ACID page: the 303s|brain/src/ACID||--view ACID --play --frames 60
+acid-random|A 303's RANDOM page|brain/src/ACID||--view ACID --tb-view 1
+acid-mc202|The MC-202|brain/src/ACID|TWONK_ACID_MC202=1|--view ACID
+acid-proone|The Pro-One|brain/src/ACID brain/src/ACID/PROONE|TWONK_ACID_PROONE=1 TWONK_PROONE_SEQ=1|--view ACID --set proone.1.here=1 --frames 120
+acid-wasp|The Wasp|brain/src/ACID brain/src/ACID/WASP|TWONK_ACID_WASP=1 TWONK_WASP_SEQ=1|--view ACID --set wasp.1.here=1 --frames 120
+acid-pif|The PIF|brain/src/ACID brain/src/ACID/PIF|TWONK_ACID_PIF=1 TWONK_PIF_SEQ=1|--view ACID --set pif.1.here=1 --frames 120
+acid-laika|The Laika|brain/src/ACID brain/src/ACID/LAIKA|TWONK_ACID_LAIKA=1|--view ACID --set laika.1.here=1 --frames 120
+acid-lama|The Lama, singing|brain/src/ACID brain/src/ACID/LAMA|TWONK_ACID_LAMA=1 TWONK_LAMA_DEMO=1|--view ACID --set lama.1.here=1 --frames 120
+poly-m1|The M1|brain/src/POLY/KORGM1||--view POLY --set poly.1.synth=2 --frames 200
+poly-virus|The VIRUS C|brain/src/POLY/VIRUSC||--view POLY --set poly.1.synth=3 --frames 200
+poly-valve|The VALVE|brain/src/POLY/VALVE||--view POLY --set poly.1.synth=4 --frames 200
+poly-pro600|The PRO-600|brain/src/POLY brain/src/POLY/PRO600||--view POLY --set poly.1.synth=5 --frames 200
+poly-dexed|The DEXED|brain/src/POLY/DEXED||--view POLY --set poly.1.synth=6 --frames 200
+poly-jd990|The JD-990|brain/src/POLY/JD990||--view POLY --set poly.1.synth=1 --frames 200
+poly-seq|The keyboard and the sequencer under a POLY synth|brain/src/POLY|TWONK_POLY_LOWER=seq|--view POLY --set poly.1.synth=4 --frames 200
+rack99-empty|The 99€ page before there is a module|brain/src/99E||--view 99E --set e99.here=1 --frames 200
+rack99-patches|Its patches|brain/src/99E/MODULAR|TWONK_DRAG='830,595>830,595'|--view 99E --set e99.here=1 --frames 200
+rack99|The rack with the MONO SYNTH patch|brain/src/99E brain/src/99E/MODULAR|TWONK_DRAG='830,595>830,595 1085,610>1085,610'|--view 99E --set e99.here=1 --frames 260
+notes-add|The NOTES page's sequencers|brain/src/NOTES|TWONK_DRAG='198,106>198,106'|--view NOTES --frames 80
+notes-1601|The 1601|brain/src/NOTES brain/src/NOTES/SEQ1601|TWONK_DRAG='198,106>198,106 130,204>130,204'|--view NOTES --frames 200
+notes-schaltwerk|The Schaltwerk|brain/src/NOTES brain/src/NOTES/SCHALTWERK|TWONK_DRAG='198,106>198,106 130,260>130,260'|--view NOTES --frames 200
+notes-hive|The HIVE|brain/src/NOTES brain/src/NOTES/HIVE|TWONK_DRAG='198,106>198,106 130,316>130,316'|--view NOTES --frames 200
+notes-darktime|The Dark Time|brain/src/NOTES brain/src/NOTES/DARKTIME|TWONK_DRAG='198,106>198,106 130,372>130,372'|--view NOTES --frames 200
+roll|The piano roll|brain/src/ROLL|TWONK_ROLL_DEMO=lane|--view NOTES
+chip|The CHIP page|brain/src/CHIP||--view CHIP --chip-demo
+loop|The LOOP page: a loop in the editor|brain/src/LOOP||--view LOOP --loop-demo
+loop-slicer|The SLICER|brain/src/LOOP brain/src/LOOP/SLICER|TWONK_SLICER_DEMO=1|--view LOOP --loop-demo
+ctrlr|The CTRLR page|brain/src/CTRLR|TWONK_CTRLR_DEVICE=oddy|--view CTRLR
+ctrlr-evolver|The Evolver's editor|brain/src/CTRLR limbs/evolver|TWONK_CTRLR_DEVICE=evolver|--view CTRLR
+mod|The MOD page: LFOs, envelopes, routes|brain/src/MOD||--view MOD
+drone|The DRONE page|brain/src/DRONE||--view DRONE
+drone-swarm|The SWARM|brain/src/DRONE|TWONK_DRONE_SWARM=1|--view DRONE
+drone-partials|PARTIALS|brain/src/DRONE|TWONK_DRONE_PARTIALS=1 TWONK_PARTIALS_DEMO=1|--view DRONE
+mix|The mixer|brain/src/MIX||--view MIX --loop-demo --play --frames 60
+mix-fx|A strip's effects|brain/src/MIX||--view MIX --effects 0 --set track.0.fx1.type=30 --set track.0.fx2.type=29 --frames 200
+mix-pick|The picker of effects and their presets|brain/src/MIX brain/src/CELLS||--view MIX --effects 0 --set track.0.fx1.type=30 --effect-list track.0.fx1 --frames 200
+mix-presets|A strip's presets|brain/src/MIX||--view MIX --strip-presets 0
+mix-routing|ROUTING|brain/src/MIX|TWONK_DRAG='547,99>547,99'|--view MIX --frames 80
+mix-routing-midi|ROUTING, its MIDI side|brain/src/MIX|TWONK_ROUTING_MIDI=1 TWONK_DRAG='547,99>547,99'|--view MIX --frames 80
+mix-mxr|The MXR tab: the hardware mixer|brain/src/MIX|TWONK_DRAG='236,99>236,99'|--view MIX --frames 80
+mix-tascam|The TASCAM tab: the US-16x08|brain/src/MIX|TWONK_DRAG='391,99>391,99'|--view MIX --frames 80
+vj|The VJ page|brain/src/VJ eyes/c2|TWONK_OSC_TARGET=127.0.0.1:9000 python3 tools/fake_c2.py /shaders|--view VJ --frames 120
+vj-edit|A shader parameter's modulation|brain/src/VJ|TWONK_OSC_TARGET=127.0.0.1:9000 python3 tools/fake_c2.py /shaders|--view VJ --video-edit 0 --frames 120
+config-audio|CONFIG > AUDIO|brain/src/CONFIG||--view CONFIG --settings-tab 0
+config-midi|CONFIG > MIDI|brain/src/CONFIG||--view CONFIG --settings-tab 1
+config-control|CONFIG > CONTROL|brain/src/CONTROL|TWONK_PAD_DEMO=1|--view CONFIG --settings-tab 2
+config-locations|CONFIG > LOCATIONS|brain/src/CONFIG||--view CONFIG --settings-tab 3
+config-ui|CONFIG > UI|brain/src/CONFIG||--view CONFIG --settings-tab 4
+config-mod|CONFIG > MOD: a route, its amount and its destination|brain/src/MOD|TWONK_DRAG='1858,145>1858,145 1300,182>1300,182 140,226>140,226 400,126>400,126 650,276>650,276 940,126>940,126'|--view CONFIG --settings-tab 5 --frames 145
+config-network|CONFIG > NETWORK|brain/src/NETWORK||--view CONFIG --settings-tab 6
+config-cells|CONFIG > CELLS|brain/src/CELLS||--view CONFIG --settings-tab 7 --set track.0.fx1.type=30 --frames 200
+picker|A parameter picked by its path|brain/src/CORE brain/src/UI|TWONK_DRAG='1858,145>1858,145 1300,182>1300,182 140,226>140,226 400,126>400,126 650,276>650,276'|--view CONFIG --settings-tab 5 --set wasp.1.here=1 --frames 125
+session|Saving a session: its name|brain/src/SESSION||--view DRUMS --dialog save --session-dir /tmp
+chip-game|GAME SFX, the sounds of NEON SIEGE|brain/src/CHIP brain/src/GAME|TWONK_CHIP_SLOT=9|--view CHIP --chip-demo
+strip-3|The strip screen: the XY PAD|brain/src/UI|TWONK_STRIP=3 TWONK_PAD_DEMO=1|--view DRUMS --frames 60
+strip-0|The strip screen: MIXER|brain/src/UI|TWONK_STRIP=0|--view DRUMS
+strip-1|The strip screen: DRUMS|brain/src/UI|TWONK_STRIP=1|--view DRUMS
+strip-2|The strip screen: ROUTES|brain/src/UI|TWONK_STRIP=2|--view DRUMS
+
+# ---- the inserts, each with its panel open
+fx-filter|FILTER|brain/src/MIXER/FILTER|TWONK_FULL=track.0.fx1|--view MIX --effects 0 --set track.0.fx1.type=1 --frames 200
+fx-eq|EQ|brain/src/MIXER/EQ|TWONK_FULL=track.0.fx1|--view MIX --effects 0 --set track.0.fx1.type=2 --frames 200
+fx-comp|COMP|brain/src/MIXER/COMP|TWONK_FULL=track.0.fx1|--view MIX --effects 0 --set track.0.fx1.type=3 --frames 200
+fx-drive|DRIVE|brain/src/MIXER/DRIVE|TWONK_FULL=track.0.fx1|--view MIX --effects 0 --set track.0.fx1.type=4 --frames 200
+fx-plate|REVERB|brain/src/MIXER/PLATE|TWONK_FULL=track.0.fx1|--view MIX --effects 0 --set track.0.fx1.type=5 --frames 200
+fx-stardust_lpd|STARDUST|brain/src/MIXER/STARDUST_LPD|TWONK_FULL=track.0.fx1|--view MIX --effects 0 --set track.0.fx1.type=6 --frames 200
+fx-vacmod|VACMOD|brain/src/MIXER/VACMOD|TWONK_FULL=track.0.fx1|--view MIX --effects 0 --set track.0.fx1.type=7 --frames 200
+fx-bbd|BBD|brain/src/MIXER/BBD|TWONK_FULL=track.0.fx1|--view MIX --effects 0 --set track.0.fx1.type=8 --frames 200
+fx-tube2k2m|2K2M|brain/src/MIXER/TUBE2K2M|TWONK_FULL=track.0.fx1|--view MIX --effects 0 --set track.0.fx1.type=9 --frames 200
+fx-spring|SPRING|brain/src/MIXER/SPRING|TWONK_FULL=track.0.fx1|--view MIX --effects 0 --set track.0.fx1.type=10 --frames 200
+fx-alienator|ALIENATOR|brain/src/MIXER/ALIENATOR|TWONK_FULL=track.0.fx1|--view MIX --effects 0 --set track.0.fx1.type=11 --frames 200
+fx-drop|DROP|brain/src/MIXER/DROP|TWONK_FULL=track.0.fx1|--view MIX --effects 0 --set track.0.fx1.type=12 --frames 200
+fx-grains|GRAINS|brain/src/MIXER/GRAINS|TWONK_FULL=track.0.fx1|--view MIX --effects 0 --set track.0.fx1.type=13 --frames 200
+fx-tresonator|T-RESONATOR|brain/src/MIXER/TRESONATOR|TWONK_FULL=track.0.fx1|--view MIX --effects 0 --set track.0.fx1.type=14 --frames 200
+fx-glitch|GLITCH|brain/src/MIXER/GLITCH|TWONK_FULL=track.0.fx1|--view MIX --effects 0 --set track.0.fx1.type=15 --frames 200
+fx-openrig|OPENRIG|brain/src/MIXER/OPENRIG|TWONK_FULL=track.0.fx1|--view MIX --effects 0 --set track.0.fx1.type=16 --frames 200
+fx-sher|SHER|brain/src/MIXER/SHER|TWONK_FULL=track.0.fx1|--view MIX --effects 0 --set track.0.fx1.type=17 --frames 200
+fx-tuner|TUNER|brain/src/MIXER/TUNER|TWONK_FULL=track.0.fx1|--view MIX --effects 0 --set track.0.fx1.type=19 --frames 200
+fx-resonator|RESONATOR|brain/src/MIXER/RESONATOR|TWONK_FULL=track.0.fx1|--view MIX --effects 0 --set track.0.fx1.type=20 --frames 200
+fx-comb|COMB|brain/src/MIXER/COMB|TWONK_FULL=track.0.fx1|--view MIX --effects 0 --set track.0.fx1.type=21 --frames 200
+fx-ps101|PS-101|brain/src/MIXER/PS101|TWONK_FULL=track.0.fx1|--view MIX --effects 0 --set track.0.fx1.type=22 --frames 200
+fx-metasonix|METASONIX|brain/src/MIXER/METASONIX|TWONK_FULL=track.0.fx1|--view MIX --effects 0 --set track.0.fx1.type=23 --frames 200
+fx-comp3630|3630|brain/src/MIXER/COMP3630|TWONK_FULL=track.0.fx1|--view MIX --effects 0 --set track.0.fx1.type=24 --frames 200
+fx-bbe362|BBE 362|brain/src/MIXER/BBE362|TWONK_FULL=track.0.fx1|--view MIX --effects 0 --set track.0.fx1.type=25 --frames 200
+fx-quadraverb|QUADRAVERB|brain/src/MIXER/QUADRAVERB|TWONK_FULL=track.0.fx1|--view MIX --effects 0 --set track.0.fx1.type=26 --frames 200
+fx-lex224|LEX 224|brain/src/MIXER/LEX224|TWONK_FULL=track.0.fx1|--view MIX --effects 0 --set track.0.fx1.type=28 --frames 200
+fx-delay|DELAY|brain/src/MIXER/DELAY|TWONK_FULL=track.0.fx1|--view MIX --effects 0 --set track.0.fx1.type=29 --frames 200
+fx-riot|RIOT|brain/src/MIXER/RIOT|TWONK_FULL=track.0.fx1|--view MIX --effects 0 --set track.0.fx1.type=30 --frames 200
+fx-endless|ENDLESS|brain/src/MIXER/ENDLESS|TWONK_FULL=track.0.fx1|--view MIX --effects 0 --set track.0.fx1.type=31 --frames 200

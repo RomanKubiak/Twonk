@@ -1,0 +1,6 @@
+# A small steel transformer: thin in the bass, and it fills up on loud low notes. An estimate, no make.
+name          STEEL
+kind          transformer
+low           45
+high          14000
+full          1.2

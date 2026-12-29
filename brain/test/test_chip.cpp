@@ -1,6 +1,6 @@
 // The CHIP slots: every chip makes a sound when played, falls silent when released, and what
 // each costs, in a percent of one core at 48 kHz (with four notes held).
-#include "ChipRack.hpp"
+#include "CHIP/ChipRack.hpp"
 
 #include <algorithm>
 #include <filesystem>

@@ -1,0 +1,14 @@
+# 6N1P-EV: the Soviet twin triode of the VACMOD board. The numbers are its cell's, fitted at 250 V, -4.5 V, 7.5 mA.
+name          6N1P
+kind          triode
+mu            35
+ex            1.4
+kg            520       # (kg1 is the same as SPICE models give it: twice kg)
+kp            300
+kvb           300
+max.volts     300
+max.watts     2.2
+current       2.5e-3    # what one half is made to pass at most
+supply        150
+heater.amps   0.6
+sections      2

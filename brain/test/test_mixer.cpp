@@ -1,6 +1,6 @@
 // The mixer's audio inputs: every channel of the device carried through, and the strips they
 // make - a mono strip per channel, or one stereo strip per linked pair.
-#include "ChannelMixer.hpp"
+#include "MIXER/ChannelMixer.hpp"
 
 #include <cmath>
 #include <cstdio>
@@ -27,7 +27,7 @@ int main()
     std::vector<float> in(frames * channels);
     for (unsigned i = 0; i < frames; ++i)
         for (unsigned c = 0; c < channels; ++c) in[i * channels + c] = 0.1f * static_cast<float>(c + 1);
-    mixer.pushInput(in.data(), frames, channels);
+    mixer.pushInput(in.data(), nullptr, frames, channels);
     mixer.beginBlock(frames);
     ck("the device's channels are counted", mixer.inputChannels() == 4);
     bool each = true;
@@ -76,9 +76,40 @@ int main()
     ck("the mixer's inputs come after the interface's", ChannelMixer::isInputTrack(ChannelMixer::inputTrack(16)) && ChannelMixer::isMxrTrack(ChannelMixer::inputTrack(16)) &&
                                                              ChannelMixer::inputOf(ChannelMixer::inputTrack(31)) == 31 && ChannelMixer::inputOf(ChannelMixer::inputTrack(5)) == 5);
     ck("...the last tracks but the groups", ChannelMixer::inputTrack(31) == ChannelMixer::groupTrack(0) - 1 && !ChannelMixer::isInputTrack(ChannelMixer::waspTrack()));
-    ck("...their parameters are \"mxr.N\"", mixerTrackOwner(ChannelMixer::inputTrack(16)) == "mxr.1" && mixerTrackOwner(ChannelMixer::groupTrack(0) - 1) == "mxr.16" && mixerTrackOwner(ChannelMixer::trackCount - 1) == "group.8" &&
+    ck("...their parameters are \"mxr.N\"", mixerTrackOwner(ChannelMixer::inputTrack(16)) == "mxr.1" && mixerTrackOwner(ChannelMixer::groupTrack(0) - 1) == "mxr.16" && mixerTrackOwner(ChannelMixer::groupTrack(7)) == "group.8" && mixerTrackOwner(ChannelMixer::gameTrack()) == "game.1" &&
+                                                ChannelMixer::polyTrack() == ChannelMixer::gameTrack() + 1 && ChannelMixer::polyTrack() == ChannelMixer::firstMachineTrack() - 1 - ChannelMixer::moreSynthTracks && mixerTrackOwner(ChannelMixer::polyTrack()) == "poly.1" && ChannelMixer::trackName(ChannelMixer::polyTrack()) == "POLY" &&
                                                 mixerTrackOwner(ChannelMixer::waspTrack()) == "wasp.1" &&
                                                 mixerTrackOwner(ChannelMixer::pifTrack()) == "pif.1" && mixerTrackOwner(ChannelMixer::laikaTrack()) == "laika.1");
+    {   // the synths that come and go: every one a track of its own, the further ones the last
+        bool own = true;
+        int last = 0;
+        for (int k = 0; k < synths::kinds; ++k)
+            for (int i = 0; i < synths::each; ++i) {
+                const int t = ChannelMixer::synthTrack(k, i);
+                const synths::Id id = ChannelMixer::synthOf(t);
+                own = own && id.kind == k && id.index == i && mixerTrackOwner(t) == synths::owner(k, i);
+                last = std::max(last, t);
+            }
+        ck("each synth has a track, named after it", own && last == ChannelMixer::trackCount - 1 && ChannelMixer::synthTrack(synths::poly, synths::each - 1) == ChannelMixer::firstMachineTrack() - 1 && ChannelMixer::synthOf(ChannelMixer::gameTrack()).kind < 0 &&
+                                                         mixerTrackOwner(ChannelMixer::proOneTrack(1)) == "proone.2" && ChannelMixer::trackName(ChannelMixer::synthTrack(synths::laika, 3)) == "LAIKA 4");
+    }
+    {   // the drum machines' outputs: a strip each
+        const int bass = ChannelMixer::machineTrack(drm::tr707, 0), ride = ChannelMixer::machineTrack(drm::tr707, 9);
+        ck("a drum machine's outputs have a strip each", mixerTrackOwner(bass) == "tr707.bass" && ChannelMixer::trackName(bass) == "707 BASS" &&
+                                                            mixerTrackOwner(ride) == "tr707.ride" && ride == bass + 9 && ChannelMixer::machineOf(ride) == drm::tr707);
+        bool each = true;
+        for (int m = 0; m < drm::machines; ++m)
+            for (int o = 0; o < drm::outsOf(m); ++o) {
+                const int t = ChannelMixer::machineTrack(m, o);
+                each = each && drm::list[m].outs[o].id && ChannelMixer::machineOf(t) == m && mixerTrackOwner(t) == std::string(drm::list[m].id) + "." + drm::list[m].outs[o].id;
+            }
+        ck("...every machine's", each && ChannelMixer::trackName(ChannelMixer::machineTrack(drm::r100, 8)) == "R100 STEREO");
+        ck("...after every other", bass == ChannelMixer::firstMachineTrack() && ChannelMixer::machineOf(bass - 1) < 0 &&
+                                       ChannelMixer::synthOf(bass).kind < 0 && ChannelMixer::machineOf(ChannelMixer::rackTrack(0) - 1) == drm::ry30);
+        const int out = ChannelMixer::rackTrack(3);
+        ck("the 99€ page's outputs come after them, then the later machines', then the Acid Lamas'", out + 1 == ChannelMixer::machineTrack(drm::machina, 0) && ChannelMixer::machineTrack(drm::machina, 4) + 1 == ChannelMixer::synthTrack(synths::lama, 0) && ChannelMixer::synthTrack(synths::lama, 3) == ChannelMixer::trackCount - 1 && mixerTrackOwner(out) == "e99.out4" && ChannelMixer::trackName(out) == "99€ OUT 4" &&
+                                                     ChannelMixer::rackOutOf(out) == 3 && ChannelMixer::rackOutOf(ChannelMixer::rackTrack(0) - 1) < 0 && ChannelMixer::machineOf(out) < 0);
+    }
     ck("...their names \"MXR 3-4\"", ChannelMixer::inputStripName(18, true) == "MXR 3-4");
     {
         constexpr unsigned n = 64;

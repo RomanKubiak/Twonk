@@ -1,0 +1,20 @@
+// What the models of the rack's FILTERS module have in common: jacks in volts, the cutoff by knob, V/OCT and FM.
+// A model's inputs are IN, V/OCT, FM 1, FM 2, RES; its outputs OUT, BP, HP, NOTCH (the last three the Oberheim's only).
+
+sr = min(192000.0, max(1.0, fconstant(int fSamplingFreq, <math.h>)));
+smooth(x) = step ~ _ with { step(y) = y + (x - y) * (1 - exp(0.0 - 250.0/sr)); };
+
+octaves = smooth(10*hslider("cutoff", 0.7, 0, 1, 0.001));         // 16 Hz to 16 kHz
+fm1 = smooth(hslider("fm1", 0, -1, 1, 0.001));                    // octaves a volt
+fm2 = smooth(hslider("fm2", 0, -1, 1, 0.001));
+res = smooth(hslider("res", 0, 0, 1, 0.001));
+gain(decibels) = smooth(exp(0.11512925*decibels*hslider("drive", 0, 0, 1, 0.001)));   // DRIVE, up to so many dB
+
+hertz(voct, cv1, cv2) = max(16.0, min(min(20000.0, 0.45*sr), 16.0*exp(0.69314718*min(11, octaves + voct + cv1*fm1 + cv2*fm2))));
+resonance(cv) = min(1, max(0, res + 0.1*cv));
+
+// near tanh, 12 V at most
+bend(v) = 12*t*(27 + t*t)/(27 + 9*t*t) with { t = min(3, max(-3, v/12)); };
+
+// a model without a bend in it (they are linear): it has one before it, for DRIVE, and one after it, for the supply
+linear(model, q, in, voct, cv1, cv2, cvres) = bend(in*gain(24)) : model(hertz(voct, cv1, cv2), q(resonance(cvres))) : bend <: _, *(0), *(0), *(0);

@@ -1,0 +1,155 @@
+diff --git a/brain/src/99E/MODULAR/Describe.hpp b/brain/src/99E/MODULAR/Describe.hpp
+--- a/brain/src/99E/MODULAR/Describe.hpp
++++ b/brain/src/99E/MODULAR/Describe.hpp
+@@ -13,2 +13,3 @@
+ #include "Scope.hpp"
++#include "Slew.hpp"
+ #include "Spin.hpp"
+@@ -25,3 +26,3 @@ inline const Panel& panelOf(Kind kind)
+                                               babyPanel(), envelatorPanel(), borgPanel(), mixolatorPanel(), wogglePanel(), ownPanel(),
+-                                              sequantizerPanel(), jagPanel(), classicPanel(), cityPanel(), omniPanel()};   // in Kind's order
++                                              sequantizerPanel(), jagPanel(), classicPanel(), cityPanel(), omniPanel(), slewPanel()};   // in Kind's order
+     return all[static_cast<std::size_t>(kind)];
+diff --git a/brain/src/99E/MODULAR/Rack.hpp b/brain/src/99E/MODULAR/Rack.hpp
+--- a/brain/src/99E/MODULAR/Rack.hpp
++++ b/brain/src/99E/MODULAR/Rack.hpp
+@@ -20,3 +20,3 @@ namespace rack {
+ 
+-enum Kind : int { collide4, midiCv, mult, audioIo, cvMidi, bxr, vco, vcf, adsr, lfo, vca, mixer, filters, scope, decay, bbd, spinFv1, baby, envelator, borg, mixolator, woggle, own, sequantizer, jag, classic, city, omni, kinds };
++enum Kind : int { collide4, midiCv, mult, audioIo, cvMidi, bxr, vco, vcf, adsr, lfo, vca, mixer, filters, scope, decay, bbd, spinFv1, baby, envelator, borg, mixolator, woggle, own, sequantizer, jag, classic, city, omni, slew, kinds };
+ constexpr int faustCount = 13;   ///< The programs there are in Faust (Faust.hpp).
+@@ -52,2 +52,3 @@ inline constexpr Place list[] = {
+     {sequantizer, "sq2", "SEQUANTIZER 2"}, {jag, "jg2", "JAG 2"}, {classic, "cl2", "CLASSIC VCO 2"}, {city, "wc2", "WAVEFORM CITY 2"}, {omni, "om2", "OMNI FILTER 2"},
++    {slew, "sl1", "SLEW 1"},
+ };
+diff --git a/brain/src/99E/MODULAR/Slew.hpp b/brain/src/99E/MODULAR/Slew.hpp
+new file mode 100644
+--- /dev/null
++++ b/brain/src/99E/MODULAR/Slew.hpp
+@@ -0,0 +1,55 @@
++#pragma once
++
++#include "Dsp.hpp"
++#include "Rack.hpp"
++
++/// @file Slew.hpp
++/// @brief SLEW: its output follows its input no faster than RISE and FALL let it. Glide for a pitch, soft edges for a gate.
++namespace rack {
++
++class Slew final : public Module {
++public:
++    enum Knob { rise, fall };      // the order in slewPanel(), here and below
++    enum Setting { range };
++    enum In { iIn, iCv };
++    enum Out { oOut };
++
++    void prepare(double r) override { rate = r, clear(); }
++    void clear() override { now = 0.0, out = {}; }
++    void set(const float* k, const float* s) override
++    {
++        slow = s[range] > 0.5f;
++        up = seconds(k[rise]), down = seconds(k[fall]);   // the costly part here, not in sample()
++    }
++    void sample(int) override
++    {
++        const double x = std::clamp(in[iIn], -rail, rail);
++        const double time = (x > now ? up : down) * exp2(in[iCv]);   // CV: a volt more, twice the time
++        const double step = 10.0 / (time * rate);                    // the time is for 10 V
++        now += std::clamp(x - now, -step, step);
++        out[oOut] = now;
++    }
++    bool text(bool knob, int, float v, char* to, std::size_t size) const override
++    {
++        if (!knob) return false;   // RANGE has its names
++        const double t = seconds(v);
++        std::snprintf(to, size, t < 1.0 ? "%.0f ms" : "%.2f s", t < 1.0 ? 1000.0 * t : t);
++        return true;
++    }
++
++private:
++    double seconds(float k) const { return (slow ? 0.01 : 0.001) * std::pow(1000.0, static_cast<double>(k)); }
++    double rate = 48000.0, up = 0.01, down = 0.01, now = 0.0;
++    bool slow = false;
++};
++
++inline Panel slewPanel()
++{
++    return {"sl",
++            {{"rise", "RISE", 0, 1, 0.5f}, {"fall", "FALL", 0, 1, 0.5f}},   // knobs: id, label, least, most, default
++            {{"range", "RANGE", 0, 1, 0, {"FAST", "SLOW"}}},                // settings: with names it is a choice
++            {{"in", "IN"}, {"cv", "CV"}},                                   // inputs
++            {{"out", "OUT"}}};                                              // outputs
++}
++
++}  // namespace rack
+diff --git a/brain/src/99E/MODULAR/main.cpp b/brain/src/99E/MODULAR/main.cpp
+--- a/brain/src/99E/MODULAR/main.cpp
++++ b/brain/src/99E/MODULAR/main.cpp
+@@ -36,2 +36,3 @@ public:
+             case scope: put<Scope>(m); break;
++            case slew: put<Slew>(m); break;
+             case spinFv1: put<Spin>(m, chips); break;
+@@ -44,3 +45,3 @@ public:
+         // each has its inputs from this sample; in a ring of cables, and where they are free, they go in this order
+-        constexpr std::array ranks{audioIo, midiCv, decay, woggle, lfo, jag, baby, sequantizer, envelator, adsr, vco, classic, city, mixer, borg, vcf, filters, omni, mixolator, vca, bbd, spinFv1, collide4, bxr, own, mult, cvMidi, scope};
++        constexpr std::array ranks{audioIo, midiCv, decay, woggle, lfo, jag, baby, sequantizer, envelator, adsr, slew, vco, classic, city, mixer, borg, vcf, filters, omni, mixolator, vca, bbd, spinFv1, collide4, bxr, own, mult, cvMidi, scope};
+         static_assert(ranks.size() == static_cast<std::size_t>(kinds), "a kind the order does not have would never run");
+diff --git a/brain/src/99E/MODULAR/panel.lua b/brain/src/99E/MODULAR/panel.lua
+--- a/brain/src/99E/MODULAR/panel.lua
++++ b/brain/src/99E/MODULAR/panel.lua
+@@ -13,3 +13,3 @@ local list = { "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "io1", "c
+   "en1", "bo1", "mi1", "wo1", "en2", "bo2", "mi2", "wo2", "ow1", "ow2", "ow3", "ow4", "ow5", "ow6", "ow7", "ow8",
+-  "sq1", "jg1", "cl1", "wc1", "om1", "sq2", "jg2", "cl2", "wc2", "om2" }
++  "sq1", "jg1", "cl1", "wc1", "om1", "sq2", "jg2", "cl2", "wc2", "om2", "sl1" }
+ local EACH = 16
+@@ -105,2 +105,4 @@ for n = 1, 8 do
+ end
++kinds.sl = { name = "SLEW", hp = 8, colour = yellow, ins = lineOf(8 * HP, 634, { { "in", "IN", "cv" }, { "cv", "CV", "cv" } }),
++  outs = lineOf(8 * HP, 760, { { "out", "OUT", "cv" } }) }
+ local function kindOf(id) return own[id] or kinds[id:sub(1, 2)] end
+@@ -909,2 +911,13 @@ end
+ 
++function bodies.sl(id, w)   -- id: "sl1"; w: the panel's width; everything in the module's own coordinates, 880 high
++  local function k(name) return id .. "." .. name end
++  field(k("range"), 8, 62, w - 16, 50, yellow, "RANGE")
++  turn(k("rise"), w * 0.28, 230, 38, yellow, "RISE") turn(k("fall"), w * 0.72, 230, 38, yellow, "FALL")
++  local up, down = 0.05 + 0.4 * param.get(k("rise")), 0.05 + 0.4 * param.get(k("fall"))
++  window(14, 360, w - 28, 160, yellow, function(t)   -- t from 0 to 1; the height from -1 to 1
++    if t < 0.5 then return min(1, t / up) * 1.6 - 0.8 end
++    return max(0, 1 - (t - 0.5) / down) * 1.6 - 0.8
++  end)
++end
++
+ -- a module written in Faust, which can be another program while it plays, has Faust's name at its top right (their logo, in
+@@ -1796,2 +1809,3 @@ for _, o in ipairs({ { "en", "WIARD 331: TWO ENVELOPES THAT CAN CYCLE, AN ADSR O
+ offers[#offers + 1] = { "bd", "BUCKET BRIGADE: FLANGER, ECHO, PLUCKED STRINGS" }
++offers[#offers + 1] = { "sl", "FOLLOWS A VOLTAGE NO FASTER THAN YOU LET IT" }
+ offers[#offers + 1] = { "ow", "YOUR OWN: A FOLDER WITH A PROGRAM AND A PANEL" }
+diff --git a/brain/test/test_modular.cpp b/brain/test/test_modular.cpp
+--- a/brain/test/test_modular.cpp
++++ b/brain/test/test_modular.cpp
+@@ -1267,2 +1267,15 @@ void fv1Is()
+ 
++void slewIs()
++{
++    std::puts("SLEW:");
++    Rig r({"io1", "sl1"});                                          // these are in the rack, in this order
++    r.feed = [](int, long n) { return n < 24000 ? 0.0 : 0.5; };     // strip A, of full scale: 0 V, then 5 V
++    r.cable("io1.a", "sl1.in"), r.set("sl1.rise", 1);               // a second for 10 V
++    CHECK(r.text("sl1.rise") == "1.00 s" && r.text("sl1.range") == "FAST");
++    r.fed = 0, r.probe("sl1.out"), r.run(0.75);                     // hear it on strip 1, DC and all
++    near("a quarter of a second after the step, V", r.out[0].back() * 10, 2.5, 0.05);
++    r.run(0.5);
++    near("... and there", r.out[0].back() * 10, 5, 0.01);
++}
++
+ void scopeIs()
+@@ -1919,3 +1932,3 @@ void storm()
+     // every input driven by whatever is there, at random, feedback included: it stays finite and in the rails
+-    Rig r({"io1", "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "cm1", "bx1", "bx2", "vf1", "vo1", "lf1", "va1", "ad1", "mx1", "vo2", "vo3", "vf2", "ad2", "ad3", "lf2", "va2", "va3", "mx2", "fl1", "fl2", "sc1", "sc2", "dc1", "dc2", "bd1", "bd2", "fv1", "fv2", "ba1", "en1", "bo1", "mi1", "wo1", "en2", "bo2", "mi2", "wo2", "sq1", "jg1", "cl1", "wc1", "om1", "sq2", "jg2", "cl2", "wc2", "om2"});
++    Rig r({"io1", "co1", "co2", "mc1", "mc2", "mu1", "mu2", "mu3", "mu4", "cm1", "bx1", "bx2", "vf1", "vo1", "lf1", "va1", "ad1", "mx1", "vo2", "vo3", "vf2", "ad2", "ad3", "lf2", "va2", "va3", "mx2", "fl1", "fl2", "sc1", "sc2", "dc1", "dc2", "bd1", "bd2", "fv1", "fv2", "ba1", "en1", "bo1", "mi1", "wo1", "en2", "bo2", "mi2", "wo2", "sq1", "jg1", "cl1", "wc1", "om1", "sq2", "jg2", "cl2", "wc2", "om2", "sl1"});
+     r.feed = [](int c, long n) { return std::sin(0.1 * (c + 1) * static_cast<double>(n)); };
+@@ -2202,2 +2215,3 @@ int main(int argc, char** argv)
+         [] { fv1Is(); },
++        [] { slewIs(); },
+         [] { scopeIs(); },

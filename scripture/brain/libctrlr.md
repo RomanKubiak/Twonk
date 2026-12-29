@@ -18,7 +18,7 @@ What it does:
 - Reads and writes user presets (`ctrlr::loadPresets` / `ctrlr::savePresets`).
 
 The library has no UI. The program draws `Device::pages` itself, the way
-`brain/src/CtrlrView.cpp` does with ImGui.
+`brain/src/CTRLR/CtrlrView.cpp` does with ImGui.
 
 ## Layout
 
@@ -104,7 +104,7 @@ device->messages(index, 24, device->channel, out, &error);   // the SysEx that s
 ```
 
 To use the panel's hooks, derive a class from `ctrlr::HookHost` and pass it to `Device::run`.
-`brain/include/CtrlrView.hpp` is a complete host.
+`brain/src/CTRLR/CtrlrView.hpp` is a complete host.
 
 `ctrlr::loadPanel(text, name, params, error)` reads a panel for parameters someone else owns,
 from a string: the given parameters stand in for "midi", and the document may have no "device",

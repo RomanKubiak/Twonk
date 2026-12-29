@@ -1,9 +1,9 @@
 // The MOD routes: [source] [amount] [destination], parameter or control at either end.
 
-#include "AdcCalibration.hpp"
-#include "ModMatrix.hpp"
-#include "Parameters.hpp"
-#include "Prefs.hpp"
+#include "CONTROL/AdcCalibration.hpp"
+#include "MOD/ModMatrix.hpp"
+#include "CORE/Parameters.hpp"
+#include "SESSION/Prefs.hpp"
 
 #include <algorithm>
 #include <cmath>

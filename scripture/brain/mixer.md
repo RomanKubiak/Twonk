@@ -45,7 +45,7 @@ From the board's *Technical Notes* and *Commissioning Notes* (V1.0, 2025):
 2. **Nothing to cut for 16x16.** The DI/DO 0R jumpers on the back stay as they come; they
    are only re-routed for boards 3 and 4 (32x32). Both boards share one TDM line: each codec
    only drives its own slots and goes Hi-Z otherwise. The 47 ohm clock resistors and the
-   3.3k I2C pull-ups (R8, R10) are right for two boards; only four boards would need changes.
+   3.3k I2C pull-ups (R4 on SCL, R6 on SDA) are right for two boards; only four boards would need changes.
 
 3. **Headers.** Use the supplied long-pin 14-pin female headers on both boards so the Teensy
    signals pass through, and stack on 12 mm x M3 spacers. The 5x2 power header (long-pin
@@ -74,8 +74,51 @@ From the board's *Technical Notes* and *Commissioning Notes* (V1.0, 2025):
    mux are sometimes fitted rotated on JLCPCB-assembled boards. Check their pin 1 before
    powering up.
 
-At power-on the serial port (115200) prints `setup: 2 board(s), ...`, and the library lists
-the muxes it found. `1 board(s)` means the address jumpers are the same, or one is open.
+## The jacks
+
+[body/hardware/io16.md](../body/hardware/io16.md): a board with 16 mono inputs and 16 mono outputs, the
+parts each needs, and the eight ribbons to the two audio boards.
+
+## The serial port
+
+The firmware says what it finds at power-on, and takes commands. On the core the console service
+(`twonk-mixer-console`) keeps it in the journal: `journalctl -t mixer`. Send a command from the build host
+with `mixer/build.sh debug atom@twonk scan`, or on the core with
+`echo scan > /dev/serial/by-id/usb-twonk_twonk_mixer_*`.
+
+At power-on, in order:
+
+| Line | Says |
+|---|---|
+| `setup: twonk mixer, built ...` | the firmware's build, the Teensy, its temperature; then why it started |
+| `i2c lines:` | the voltage SDA and SCL rest at, and how fast they rise. A powered board pulls them to about 3.2 V; near 0 V: no board in contact, no power on it, or a chip holding the line - a second line then says which: OPEN (a bad contact or joint, no pull-up) or HELD LOW (a short, or a chip) |
+| `reset: mux 0x71 answers before, silent while held, answers after` | the reset line (pin 22) reaches that board. ANSWERS while held: it does not |
+| `i2c scan at 400 kHz: 0x71 20/20` | who answers, and how often of 20. A device answers every time; answers by chance are only counted, and mean SDA is disturbed. Again at 100 kHz: a bus that only works there is marginal |
+| `board 0x71 (A2 A1 A0 = 0 0 1): mux 20/20, codec 1 ok, ...` | each board, and each of its codecs through the mux. 0x70 and 0x71 always have a line |
+| `codec 1 (ch 1- 2): TDM offset 1, ADC L on ...` | each codec's registers read back after the set-up |
+| `setup: ok - 1 board(s), 4 of 4 codecs up` | ok only when every codec holds what it was given |
+
+Until 2026-12-15 the "ok" came from the codec library, whose `enable()` says true whatever
+happens, and the scan asked each address once, so it listed glitches (0x23, 0x2D, 0x2E...) as devices.
+
+Every 5 s a status line: the CPU, the boards found at the start and those that answer now, the
+codecs. A board that stops answering, or starts, gets a line of its own.
+
+| Command | Does |
+|---|---|
+| `scan` | the I2C lines, the bus and the boards again; the audio goes on |
+| `codecs` | every codec's registers |
+| `levels` | a second of each analogue input as the TDM link delivers it: peak, rms, DC. STILL: the slot never changes, so no codec converts there (a working one always has a little noise) |
+| `t3` | a 440 Hz tone at -20 dBFS on analogue output 3 for 3 s instead of what it plays, and the inputs' levels meanwhile: with a cable from an output to an input, the whole path |
+| `reset` | resets the boards and sets them up again, for a board plugged in or changed; the outputs drop out meanwhile |
+| `quiet` | the status line off, and on again |
+
+The first letter is enough; `?` lists them. Any other line is passed over: Linux opens a serial
+port with its echo on, and the mixer's own lines come back to it.
+
+**One board found with two plugged in:** the same address on both (they answer as one, and nothing
+on the bus tells them apart), an address jumper left open, or no power or a wrongly fitted mux on
+one. Plug each in alone: its `board 0x7n` line is its address.
 
 ## Building
 

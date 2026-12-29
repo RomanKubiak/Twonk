@@ -1,0 +1,8 @@
+gearmulator, https://github.com/dsp56300/gearmulator
+commit 315ae460e503a3fa92d310d6b8746c9cc2e41f2d, GPL-3.0 (LICENSE.md)
+
+What its JD-990 ("Jade") needs of source/, under the same paths: ronaldo/jade/jadeLib without its device,
+plugin and editor; ronaldo/custom_chips; the H8/570 core and the DSP56300 emulator in cpu/, with asmjit's
+AArch64 half (its own licence, zlib); parts of framework/.
+
+Changed: ronaldo/custom_chips/ep/ep_emulator.h, EPEmulator::activeMask() added.

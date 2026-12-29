@@ -1,0 +1,14 @@
+# ECC88 / 6DJ8, Norman Koren's published numbers. Near to the Soviet 6N23P.
+name          ECC88
+kind          triode
+mu            28
+ex            1.3
+kg1           330
+kp            320
+kvb           300
+max.volts     130
+max.watts     1.8
+current       5e-3
+supply        100
+heater.amps   0.365
+sections      2
