@@ -1,0 +1,68 @@
+# COMP's own presets, for the effect list and the selector beside its panel. "preset NAME", then "id value";
+# a value not named is its default.
+preset Gentle Glue
+thresh 0.6667
+ratio 0.3
+attack 0.8
+release 0.55
+makeup 0.05
+preset Drum Bus
+thresh 0.6333
+ratio 0.5
+attack 0.75
+release 0.5
+makeup 0.12
+preset Drum Smash, in Parallel
+thresh 0.3667
+ratio 0.8
+attack 0.5
+release 0.45
+makeup 0.5
+mix 0.4
+preset Snap
+thresh 0.5667
+ratio 0.55
+attack 0.85
+release 0.4
+makeup 0.13
+preset Bass Leveller
+thresh 0.5667
+ratio 0.5
+attack 0.7
+release 0.6
+makeup 0.2
+preset Vocal
+thresh 0.6
+ratio 0.42
+attack 0.6
+release 0.55
+makeup 0.15
+preset Peak Catcher
+thresh 0.8667
+ratio 1
+attack 0.1
+release 0.4
+preset Pumping
+thresh 0.4333
+ratio 0.75
+attack 0.5
+release 0.72
+makeup 0.45
+preset Sustain Pad
+thresh 0.4
+ratio 0.55
+attack 0.5
+release 0.8
+makeup 0.42
+preset Sidechain Duck
+thresh 0.4667
+ratio 0.8
+attack 0.4
+release 0.65
+sidechain 1
+preset Sidechain Duck, Soft
+thresh 0.5667
+ratio 0.45
+attack 0.55
+release 0.7
+sidechain 1

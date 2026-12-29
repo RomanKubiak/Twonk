@@ -399,26 +399,26 @@ endfunction()
 # (GPL-3.0, so this program is too) and the 303s' filter (Open303's, above); its Lua only shows the chosen model's values
 twonk_cell(filter SOURCES cells/filter/main.cpp cells/filter/LadderFilter.cpp cells/filter/VaFilter.cpp
            third_party/open303/Source/DSPCode/rosic_TeeBeeFilter.cpp third_party/open303/Source/DSPCode/rosic_OnePoleFilter.cpp
-           RACK LUA cells/filter/panel.lua)
+           RACK LUA cells/filter/panel.lua PRESETS cells/filter/presets.txt)
 target_include_directories(filter PRIVATE ${CMAKE_SOURCE_DIR}/cells/filter)
 target_include_directories(filter SYSTEM PRIVATE ${CMAKE_SOURCE_DIR}/third_party/open303/Source/DSPCode)
-twonk_cell(eq SOURCES cells/eq/main.cpp src/Equalizer.cpp RACK LUA cells/eq/panel.lua)
-twonk_cell(comp SOURCES cells/comp/main.cpp src/Compressor.cpp RACK LUA cells/comp/panel.lua)
+twonk_cell(eq SOURCES cells/eq/main.cpp src/Equalizer.cpp RACK LUA cells/eq/panel.lua PRESETS cells/eq/presets.txt)
+twonk_cell(comp SOURCES cells/comp/main.cpp src/Compressor.cpp RACK LUA cells/comp/panel.lua PRESETS cells/comp/presets.txt)
 twonk_cell(drive SOURCES cells/drive/main.cpp src/ToneBender.cpp ${ODYSSEY_INCLUDE}/../src/Drive.cpp
-           RACK LUA cells/drive/panel.lua)
+           RACK LUA cells/drive/panel.lua PRESETS cells/drive/presets.txt)
 target_include_directories(drive PRIVATE ${ODYSSEY_INCLUDE})
-twonk_cell(plate SOURCES cells/plate/main.cpp cells/plate/Plate.cpp RACK LUA cells/plate/panel.lua)
+twonk_cell(plate SOURCES cells/plate/main.cpp cells/plate/Plate.cpp RACK LUA cells/plate/panel.lua PRESETS cells/plate/presets.txt)
 target_include_directories(plate PRIVATE ${CMAKE_SOURCE_DIR}/cells/plate)
 
 # stardust_lpd: the STARDUST inserts (koswir's emulation of Arguru's Stardust 1.5.1, MIT)
 twonk_cell(stardust_lpd SOURCES cells/stardust_lpd/main.cpp
-           RACK LUA cells/stardust_lpd/panel.lua)
+           RACK LUA cells/stardust_lpd/panel.lua PRESETS cells/stardust_lpd/presets.txt)
 target_include_directories(stardust_lpd PRIVATE ${CMAKE_SOURCE_DIR}/cells/stardust_lpd)
-twonk_cell(alienator SOURCES cells/alienator/main.cpp cells/alienator/Alienator.cpp RACK LUA cells/alienator/panel.lua)
+twonk_cell(alienator SOURCES cells/alienator/main.cpp cells/alienator/Alienator.cpp RACK LUA cells/alienator/panel.lua PRESETS cells/alienator/presets.txt)
 target_include_directories(alienator PRIVATE ${CMAKE_SOURCE_DIR}/cells/alienator)
-twonk_cell(vacmod SOURCES cells/vacmod/main.cpp cells/vacmod/VacMod.cpp RACK LUA cells/vacmod/panel.lua)
+twonk_cell(vacmod SOURCES cells/vacmod/main.cpp cells/vacmod/VacMod.cpp RACK LUA cells/vacmod/panel.lua PRESETS cells/vacmod/presets.txt)
 target_include_directories(vacmod PRIVATE ${CMAKE_SOURCE_DIR}/cells/vacmod)
-twonk_cell(tube2k2m SOURCES cells/tube2k2m/main.cpp cells/tube2k2m/Tube2k2m.cpp RACK LUA cells/tube2k2m/panel.lua)
+twonk_cell(tube2k2m SOURCES cells/tube2k2m/main.cpp cells/tube2k2m/Tube2k2m.cpp RACK LUA cells/tube2k2m/panel.lua PRESETS cells/tube2k2m/presets.txt)
 target_include_directories(tube2k2m PRIVATE ${CMAKE_SOURCE_DIR}/cells/tube2k2m)
 twonk_cell(spring SOURCES cells/spring/main.cpp cells/spring/Spring.cpp RACK LUA cells/spring/panel.lua PRESETS cells/spring/presets.txt)
 target_include_directories(spring PRIVATE ${CMAKE_SOURCE_DIR}/cells/spring)
@@ -441,7 +441,7 @@ twonk_cell(hive SOURCES cells/hive/main.cpp src/HivePlayer.cpp src/Hive.cpp src/
 twonk_cell(darktime SOURCES cells/darktime/main.cpp src/DarkTime.cpp src/StepSeq.cpp src/Parameters.cpp src/Seq1601.cpp src/KeyTrigger.cpp)
 twonk_cell(bbd SOURCES cells/bbd/main.cpp cells/bbd/BucketBrigade.cpp RACK LUA cells/bbd/panel.lua PRESETS cells/bbd/presets.txt)
 target_include_directories(bbd PRIVATE ${CMAKE_SOURCE_DIR}/cells/bbd)
-twonk_cell(drop SOURCES cells/drop/main.cpp cells/drop/DropShifter.cpp RACK LUA cells/drop/panel.lua)
+twonk_cell(drop SOURCES cells/drop/main.cpp cells/drop/DropShifter.cpp RACK LUA cells/drop/panel.lua PRESETS cells/drop/presets.txt)
 target_include_directories(drop PRIVATE ${CMAKE_SOURCE_DIR}/cells/drop)
 
 # The DRUMSYNTH models, a cell each (cell/Drum.hpp, cells/runtime/Drum.hpp): ATTACK and BLAST are
@@ -481,17 +481,17 @@ set_source_files_properties(cells/meshdrum/MeshDrum.cpp PROPERTIES COMPILE_OPTIO
 twonk_cell(acousticdrum SOURCES cells/acousticdrum/main.cpp cells/acousticdrum/AcousticDrum.cpp)
 target_include_directories(acousticdrum PRIVATE ${CMAKE_SOURCE_DIR}/cells/acousticdrum)
 set_source_files_properties(cells/acousticdrum/AcousticDrum.cpp PROPERTIES COMPILE_OPTIONS "-O3")
-twonk_cell(grains SOURCES cells/grains/main.cpp cells/grains/Granulator.cpp RACK LUA cells/grains/panel.lua)
+twonk_cell(grains SOURCES cells/grains/main.cpp cells/grains/Granulator.cpp RACK LUA cells/grains/panel.lua PRESETS cells/grains/presets.txt)
 target_include_directories(grains PRIVATE ${CMAKE_SOURCE_DIR}/cells/grains)
-twonk_cell(tresonator SOURCES cells/tresonator/main.cpp cells/tresonator/Resonator.cpp RACK LUA cells/tresonator/panel.lua)
+twonk_cell(tresonator SOURCES cells/tresonator/main.cpp cells/tresonator/Resonator.cpp RACK LUA cells/tresonator/panel.lua PRESETS cells/tresonator/presets.txt)
 target_include_directories(tresonator PRIVATE ${CMAKE_SOURCE_DIR}/cells/tresonator)
 twonk_cell(glitch SOURCES cells/glitch/main.cpp cells/glitch/Glitcher.cpp cells/alienator/Alienator.cpp cells/bbd/BucketBrigade.cpp
-           cells/spring/Spring.cpp cells/drop/DropShifter.cpp src/ToneBender.cpp ${ODYSSEY_INCLUDE}/../src/Drive.cpp RACK LUA cells/glitch/panel.lua)
+           cells/spring/Spring.cpp cells/drop/DropShifter.cpp src/ToneBender.cpp ${ODYSSEY_INCLUDE}/../src/Drive.cpp RACK LUA cells/glitch/panel.lua PRESETS cells/glitch/presets.txt)
 target_include_directories(glitch PRIVATE ${CMAKE_SOURCE_DIR}/cells/glitch ${CMAKE_SOURCE_DIR}/cells/alienator ${CMAKE_SOURCE_DIR}/cells/bbd
                            ${CMAKE_SOURCE_DIR}/cells/spring ${CMAKE_SOURCE_DIR}/cells/drop ${ODYSSEY_INCLUDE})
 
 # TUNER: a guitar and bass tuner, its panel in GLITCH's pixels
-twonk_cell(tuner SOURCES cells/tuner/main.cpp cells/tuner/Detector.cpp RACK LUA cells/tuner/panel.lua)
+twonk_cell(tuner SOURCES cells/tuner/main.cpp cells/tuner/Detector.cpp RACK LUA cells/tuner/panel.lua PRESETS cells/tuner/presets.txt)
 target_include_directories(tuner PRIVATE ${CMAKE_SOURCE_DIR}/cells/tuner)
 
 # RESONATOR: Mutable Instruments Rings (MIT) as stevelittlefish/unracked-vst's Resonator plays it,
@@ -870,7 +870,7 @@ endif()
 
 # OPENRIG: the three distortion pedals of Siryu6/openrig-fx, ported from its Rust. GPL-3.0-or-later,
 # so as with GEONKICK nothing of it goes near the twonk target (cells/openrig/README.md).
-twonk_cell(openrig SOURCES cells/openrig/main.cpp cells/openrig/Pedals.cpp cells/openrig/Dsp.cpp RACK LUA cells/openrig/panel.lua)
+twonk_cell(openrig SOURCES cells/openrig/main.cpp cells/openrig/Pedals.cpp cells/openrig/Dsp.cpp RACK LUA cells/openrig/panel.lua PRESETS cells/openrig/presets.txt)
 target_include_directories(openrig PRIVATE ${CMAKE_SOURCE_DIR}/cells/openrig)
 
 # SHER: sunskiefer/SHER's dual filterbank, its engine vendored under cells/sher/upstream. PolyForm

@@ -1,0 +1,23 @@
+# TUNER's own presets, for the effect list and the selector beside its panel. "preset NAME", then "id value";
+# a value not named is its default.
+preset Guitar
+tuning 1
+preset Guitar, Half Down
+tuning 2
+preset Guitar, Drop D
+tuning 3
+preset Bass, Four Strings
+tuning 9
+preset Bass, Five Strings
+tuning 10
+preset Any Note
+tuning 0
+preset Any Note, A at 432
+tuning 0
+a4 432
+preset Any Note, A at 415
+tuning 0
+a4 415
+preset Guitar, Muted while Tuning
+tuning 1
+mute 1

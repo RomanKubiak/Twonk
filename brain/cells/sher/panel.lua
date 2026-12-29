@@ -67,9 +67,9 @@ local function load_(i)
   end
   chosen = i
 end
-local function changed()
+local function changed(i)
   settings = settings or param.list()
-  local p = presets[chosen][2]
+  local p = presets[i or chosen][2]
   for _, id in ipairs(settings) do
     if not skip[id] and abs(param.get(id) - (p[id] or param.info(id).default)) > 0.002 * max(1, abs(param.get(id))) then return true end
   end
@@ -103,7 +103,14 @@ local function plain(label, x, y, w, h, c)   -- a key on the top edge
   write(label, x + 2, y + h / 2, w - 4, 2.5, hit and coal or white, 0)
   return hit
 end
-local function check() if frame % 10 == 0 or not checked then edited, checked = changed(), true end end
+local function check()
+  if frame % 10 ~= 0 and checked then return end
+  edited = changed()
+  if edited and (frame % 30 == 0 or not checked) then   -- another of them put in from outside: the selector on the ear, a session
+    for i = 1, #presets do if not changed(i) then chosen, edited = i, false break end end
+  end
+  checked = true
+end
 local function go(i) load_((i - 1) % #presets + 1) edited = false end
 local function hertz() local hz = meter.get("hertz") return hz <= 0 and "-" or hz >= 1000 and string.format("%.2f KHZ", hz / 1000) or string.format("%.0f HZ", hz) end
 

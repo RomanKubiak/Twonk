@@ -528,9 +528,22 @@ feedback 0.97
 ```
 
 Each `preset NAME` is followed by its values, by the cell's own ids; one it does not name is its
-default. A cell's own preset named Default or Init is not listed: DEFAULT is it. Today COMB
-(11), RESONATOR (13), SHER (96, made with its Lua table by tools/sher_presets.py), SPRING (10), BBD (13)
-PS-101 (13), METASONIX (17) and DELAY (21) carry some.
+default. A cell's own preset named Default or Init is not listed: DEFAULT is it. Every insert
+carries some, in its `presets.txt` (SHER's is made with its Lua table by tools/sher_presets.py). A new insert should
+too: `make run-test_insert_sounds` plays each one, and fails for a value the cell doesn't have, for silence, and for
+one that comes out more than 12 dB louder than what went in.
+
+### The selector
+
+Each insert has its presets on its ear, the strip at the left, in the rack view and the full view alike
+(`MixerView::drawPresetSelector`):
+
+- **The window** has the preset's name: with a `*` once a value has been changed, DEFAULT for the cell's defaults,
+  YOUR OWN for values that come from no preset. A tap opens the effect list at the presets, where SAVE is.
+- **`<` and `>`** put the one before or after it in, round over DEFAULT.
+- **In the full view** the rest of the ear is the list of them.
+
+A session keeps the values, not the name. After loading one, the name is found again by the values.
 
 SAVE THIS SLOT'S SETTINGS AS A PRESET (when the slot has the effect) names the slot's values
 that are not their defaults on the keys, and keeps them in `insert-presets.conf` beside the

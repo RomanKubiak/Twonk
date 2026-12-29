@@ -14,7 +14,7 @@ TESTS = test_locks test_xypad test_clockin test_keyarp test_recorder test_keytri
         test_drone test_swarmatron test_proone test_proone_board test_mc202 test_wasp test_pif test_additive test_schaltwerk \
         test_2k2m test_spring test_hive test_alienator test_mididecode test_videofx test_cell test_cellui \
         test_cellrack test_alienator_cell test_vacmod_cell test_2k2m_cell test_spring_cell test_bbd \
-        test_inserts_cell test_screens test_synth_cell test_drop test_grains test_tresonator test_glitch test_openrig test_sher test_tuner test_resonator test_comb test_delay test_slicer test_ps101 test_filter test_metasonix test_lemus test_arcade test_machina test_machina_cell
+        test_inserts_cell test_screens test_synth_cell test_drop test_grains test_tresonator test_glitch test_openrig test_sher test_tuner test_resonator test_comb test_delay test_insert_sounds test_slicer test_ps101 test_filter test_metasonix test_lemus test_arcade test_machina test_machina_cell
 
 # These need a ROM that is not in the repository (cells/ROMS.md): left out without it.
 LX_BANKS = $(and $(wildcard ../cells/lex224/upstream/native-hall/desktop/runtime.hpp),$(wildcard ../cells/lex224/rom/lex224.bank),$(wildcard ../cells/lex224/rom/lex224xl.bank))
@@ -155,7 +155,7 @@ stardust_rack_test: ../cells/stardust_lpd/main.cpp ../cells/stardust_lpd/Stardus
 
 # the ALIENATOR cell, built as a plain program next to its test as stardust_lpd is
 alienator_test: ../cells/alienator/main.cpp ../cells/alienator/Alienator.cpp ../cells/alienator/Alienator.hpp ../cells/alienator/panel.lua $(RACK_LUA) ../cells/runtime/Cell.cpp ../cells/runtime/Cell.hpp ../cells/runtime/Sections.S ../include/cell/Abi.hpp
-	$(CC) -c -o sections_al.o $(RACK_DEFS) -DCELL_UI_LUA='"$(abspath ../cells/alienator/panel.lua)"' ../cells/runtime/Sections.S
+	$(CC) -c -o sections_al.o $(RACK_DEFS) -DCELL_UI_LUA='"$(abspath ../cells/alienator/panel.lua)"' -DCELL_PRESETS='"$(abspath ../cells/alienator/presets.txt)"' ../cells/runtime/Sections.S
 	$(PROGRAM) $(CXXFLAGS) -I../include -I../cells/runtime -I../cells/alienator -o $@ ../cells/alienator/main.cpp ../cells/alienator/Alienator.cpp ../cells/runtime/Cell.cpp sections_al.o -lpthread
 
 test_alienator_cell: test_alienator_cell.cpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp alienator_test
@@ -200,7 +200,7 @@ test_grains: test_grains.cpp ../cells/grains/Granulator.cpp ../cells/grains/Gran
 
 # the two ladders and delays, on the bench and as their cell
 tresonator_test: ../cells/tresonator/main.cpp ../cells/tresonator/Resonator.cpp ../cells/tresonator/Resonator.hpp ../cells/runtime/Limiter.hpp ../cells/tresonator/panel.lua $(RACK_LUA) $(CELL_DEPS)
-	$(CC) -c -o sections_tr.o $(RACK_DEFS) -DCELL_UI_LUA='"$(abspath ../cells/tresonator/panel.lua)"' ../cells/runtime/Sections.S
+	$(CC) -c -o sections_tr.o $(RACK_DEFS) -DCELL_UI_LUA='"$(abspath ../cells/tresonator/panel.lua)"' -DCELL_PRESETS='"$(abspath ../cells/tresonator/presets.txt)"' ../cells/runtime/Sections.S
 	$(PROGRAM) $(CXXFLAGS) -I../include -I../cells/runtime -I../cells/tresonator -o $@ ../cells/tresonator/main.cpp ../cells/tresonator/Resonator.cpp ../cells/runtime/Cell.cpp sections_tr.o -lpthread
 test_tresonator: test_tresonator.cpp ../cells/tresonator/Resonator.cpp ../cells/tresonator/Resonator.hpp ../cells/runtime/Limiter.hpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp tresonator_test
 	$(PROGRAM) $(CXXFLAGS) -O2 $(SAN) $(INC) -I../cells/runtime -I../cells/tresonator -o $@ test_tresonator.cpp ../cells/tresonator/Resonator.cpp ../src/CellHost.cpp -lpthread
@@ -211,7 +211,7 @@ GLITCH_SRC = ../cells/glitch/Glitcher.cpp ../cells/alienator/Alienator.cpp ../ce
 GLITCH_INC = -I../cells/glitch -I../cells/alienator -I../cells/bbd -I../cells/spring -I../cells/drop -I../../limbs/odyssey/include
 GLITCH_DEPS = $(GLITCH_SRC) ../cells/glitch/Glitcher.hpp ../cells/alienator/Alienator.hpp ../cells/bbd/BucketBrigade.hpp ../cells/spring/Spring.hpp ../cells/drop/DropShifter.hpp ../include/ToneBender.hpp
 glitch_test: ../cells/glitch/main.cpp $(GLITCH_DEPS) ../cells/glitch/panel.lua $(RACK_LUA) $(CELL_DEPS)
-	$(CC) -c -o sections_gl.o $(RACK_DEFS) -DCELL_UI_LUA='"$(abspath ../cells/glitch/panel.lua)"' ../cells/runtime/Sections.S
+	$(CC) -c -o sections_gl.o $(RACK_DEFS) -DCELL_UI_LUA='"$(abspath ../cells/glitch/panel.lua)"' -DCELL_PRESETS='"$(abspath ../cells/glitch/presets.txt)"' ../cells/runtime/Sections.S
 	$(PROGRAM) $(CXXFLAGS) -I../include -I../cells/runtime $(GLITCH_INC) -o $@ ../cells/glitch/main.cpp $(GLITCH_SRC) ../cells/runtime/Cell.cpp sections_gl.o -lpthread
 test_glitch: test_glitch.cpp $(GLITCH_DEPS) ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp glitch_test
 	$(PROGRAM) $(CXXFLAGS) -O2 $(SAN) $(INC) $(GLITCH_INC) -o $@ test_glitch.cpp $(GLITCH_SRC) ../src/CellHost.cpp -lpthread
@@ -312,7 +312,7 @@ test_cell: test_cell.cpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/
 # the tuner: its ear on the bench, and as its cell
 TUNER_DEPS = ../cells/tuner/Detector.cpp ../cells/tuner/Detector.hpp
 tuner_test: ../cells/tuner/main.cpp $(TUNER_DEPS) ../cells/tuner/panel.lua $(RACK_LUA) $(CELL_DEPS)
-	$(CC) -c -o sections_tu.o $(RACK_DEFS) -DCELL_UI_LUA='"$(abspath ../cells/tuner/panel.lua)"' ../cells/runtime/Sections.S
+	$(CC) -c -o sections_tu.o $(RACK_DEFS) -DCELL_UI_LUA='"$(abspath ../cells/tuner/panel.lua)"' -DCELL_PRESETS='"$(abspath ../cells/tuner/presets.txt)"' ../cells/runtime/Sections.S
 	$(PROGRAM) $(CXXFLAGS) -I../include -I../cells/runtime -I../cells/tuner -o $@ ../cells/tuner/main.cpp ../cells/tuner/Detector.cpp ../cells/runtime/Cell.cpp sections_tu.o -lpthread
 test_tuner: test_tuner.cpp $(TUNER_DEPS) ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp tuner_test
 	$(PROGRAM) $(CXXFLAGS) -O2 $(SAN) $(INC) -I../cells/tuner -o $@ test_tuner.cpp ../cells/tuner/Detector.cpp ../src/CellHost.cpp -lpthread
@@ -354,6 +354,11 @@ test_resonator: test_resonator.cpp ../src/CellHost.cpp ../include/CellHost.hpp .
 comb_test: ../cells/comb/main.cpp ../cells/comb/upstream/CombFilterDSP.hpp ../cells/comb/panel.lua $(RACK_LUA) ../cells/comb/presets.txt $(CELL_DEPS)
 	$(CC) -c -o sections_cb.o $(RACK_DEFS) -DCELL_UI_LUA='"$(abspath ../cells/comb/panel.lua)"' -DCELL_PRESETS='"$(abspath ../cells/comb/presets.txt)"' ../cells/runtime/Sections.S
 	$(PROGRAM) $(CXXFLAGS) -O2 -I../include -I../cells/runtime -I../cells/comb/upstream -o $@ ../cells/comb/main.cpp ../cells/runtime/Cell.cpp sections_cb.o -lpthread
+# every insert's own presets, played
+SOUND_CELLS = $(foreach c,filter eq comp drive plate stardust_lpd alienator vacmod tube2k2m drop grains tresonator glitch openrig tuner spring bbd delay ps101 comb resonator metasonix comp3630 bbe362,$(c)_test)
+test_insert_sounds: test_insert_sounds.cpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp $(wildcard ../cells/*/presets.txt) $(SOUND_CELLS)
+	$(PROGRAM) $(CXXFLAGS) -O2 $(SAN) $(INC) -o $@ test_insert_sounds.cpp ../src/CellHost.cpp -lpthread
+
 # the DELAY: its taps on the sample, its loop, its freeze, through the cell
 delay_test: ../cells/delay/main.cpp ../cells/delay/Delay.hpp ../cells/delay/presets.txt $(CELL_DEPS) sections_rack_delay.o
 	$(PROGRAM) $(CXXFLAGS) -O2 -I../include -I../cells/runtime -o $@ ../cells/delay/main.cpp ../cells/runtime/Cell.cpp sections_rack_delay.o -lpthread
@@ -574,7 +579,7 @@ test_cellui: test_cellui.cpp valve_test pro600_test dexed_test modular_test $(CE
 
 # the rack finds the cell where the app would: cells/stardust_lpd (TWONK_CELLS=./cells)
 CELLRACK_SRC = ../src/CellRack.cpp ../src/SynthCell.cpp $(SYNTH_UNITS) ../src/LoopCell.cpp ../src/ChannelMixer.cpp ../src/ExternalLoop.cpp ../src/LevelMeter.cpp ../src/CellCatalog.cpp ../src/CellHost.cpp ../src/Parameters.cpp ../src/Effects.cpp ../src/Equalizer.cpp ../src/Compressor.cpp $(CELLUI_SRC)
-test_insert_presets: test_insert_presets.cpp ../src/InsertPresets.cpp ../include/InsertPresets.hpp $(CELLRACK_SRC) resonator_test comb_test delay_test sher_test spring_test bbd_test ps101_test metasonix_test comp3630_test bbe362_test $(if $(QV_ROM),quadraverb_test) $(if $(LX_BANKS),lex224_test) $(if $(JD_ROM),jd990_test) $(if $(M1_HERE),korgm1_test) $(if $(VC_ROM),virusc_test) lua.a
+test_insert_presets: test_insert_presets.cpp ../src/InsertPresets.cpp ../include/InsertPresets.hpp $(CELLRACK_SRC) resonator_test comb_test filter_test glitch_test openrig_test delay_test sher_test spring_test bbd_test ps101_test metasonix_test comp3630_test bbe362_test $(if $(QV_ROM),quadraverb_test) $(if $(LX_BANKS),lex224_test) $(if $(JD_ROM),jd990_test) $(if $(M1_HERE),korgm1_test) $(if $(VC_ROM),virusc_test) lua.a
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) $(CELLUI_INC) -o $@ test_insert_presets.cpp ../src/InsertPresets.cpp $(CELLRACK_SRC) lua.a -lpthread
 
 test_cellrack: test_cellrack.cpp valve_test pro600_test dexed_test modular_test $(if $(JD_ROM),jd990_test) $(if $(M1_HERE),korgm1_test) $(if $(VC_ROM),virusc_test) $(CELLRACK_SRC) ../include/CellMidi.hpp ../include/CellRack.hpp ../include/CellHost.hpp ../include/CellUi.hpp ../include/cell/Abi.hpp ../include/LoopCell.hpp stardust_lpd_test alienator_test vacmod_test tube2k2m_test spring_test bbd_test drop_test grains_test tresonator_test glitch_test openrig_test sher_test tuner_test delay_test $(INSERT_CELLS) lua.a

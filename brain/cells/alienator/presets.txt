@@ -1,0 +1,87 @@
+# ALIENATOR's own presets, for the effect list and the selector beside its panel. "preset NAME", then "id value";
+# a value not named is its default.
+preset Twelve Bit Sampler
+drive 0.1
+rate 0.9
+bits 12
+cutoff 0.9
+preset Old Sampler, Pitched Down
+drive 0.2
+rate 0.72
+bits 9
+cutoff 0.8
+preset Eight Bit Console
+drive 0.2
+rate 0.75
+bits 6
+mode 1
+preset Game Over
+drive 0.3
+rate 0.6
+bits 3
+mode 1
+rhythm 1
+period 1
+output 0.58
+preset Rate Sweep
+drive 0.25
+rate 0.65
+bits 8
+lfo.depth 0.7
+lfo.target 0
+lfo.shape 0
+lfo.length 5
+preset Stepped Rate
+drive 0.25
+rate 0.6
+bits 8
+lfo.depth 0.8
+lfo.target 0
+lfo.shape 4
+lfo.length 1
+preset Folded Robot
+drive 0.45
+rate 0.7
+bits 6
+mode 2
+cutoff 0.8
+output 0.52
+preset Deep Fold
+drive 0.6
+rate 0.85
+bits 5
+mode 5
+cutoff 0.75
+output 0.55
+preset Swapped Bits
+drive 0.35
+rate 0.8
+bits 7
+mode 6
+cutoff 0.8
+output 0.55
+mix 0.7
+preset Acid Bits
+drive 0.4
+rate 0.8
+bits 6
+cutoff 0.6
+reso 0.7
+lfo.depth 0.6
+lfo.target 1
+lfo.shape 2
+lfo.length 3
+preset Gated Static
+drive 0.5
+rate 0.45
+bits 4
+mode 1
+rhythm 1
+period 2
+mix 0.6
+preset Dust, in Parallel
+drive 0.4
+rate 0.55
+bits 5
+cutoff 0.75
+mix 0.3

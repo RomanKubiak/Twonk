@@ -1,0 +1,68 @@
+# DROP's own presets, for the effect list and the selector beside its panel. "preset NAME", then "id value";
+# a value not named is its default.
+preset Octave Down
+shift -12
+preset Octave Down, Clean
+shift -12
+rate 48
+bits 16
+tone 1
+preset Two Octaves Down
+shift -24
+window 70
+tone 0.6
+preset Sub Under It
+shift -12
+rate 48
+bits 16
+tone 0.35
+mix 0.5
+preset Fifth Below
+shift -5
+rate 48
+bits 16
+tone 0.9
+mix 0.5
+preset Octave Up
+shift 12
+rate 48
+bits 16
+tone 1
+window 30
+preset Power Chord
+shift 7
+rate 48
+bits 16
+tone 0.8
+mix 0.45
+preset Detune
+shift 0
+fine 12
+step 1
+rate 48
+bits 16
+tone 1
+mix 0.5
+preset Slow Whammy Dive
+shift -24
+glide 0.8
+window 50
+preset Slowed Tape
+shift -5
+rate 22
+bits 12
+tone 0.6
+window 70
+preset Demon
+shift -9
+rate 16
+bits 9
+tone 0.5
+window 55
+preset Broken Chipmunk
+shift 9
+rate 11
+bits 6
+splice 1
+window 18
+tone 0.8

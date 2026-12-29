@@ -1,0 +1,133 @@
+# T-RESONATOR's own presets, for the effect list and the selector beside its panel. "preset NAME", then "id value";
+# a value not named is its default.
+preset Filtered Echo
+program 4
+para.1 0.85
+para.2 0.95
+delay.in.1 0.6
+delay.in.2 0.6
+delay.fb.1 0.55
+delay.fb.2 0.55
+cutoff.1 0.7
+cutoff.2 0.7
+mix 0.6
+level -2
+preset Slow Twin Sweep
+intensity 0.6
+lfo.rate 0.15
+env.1 0.5
+env.2 -0.5
+cutoff.1 0.6
+cutoff.2 0.6
+feedback.1 0.35
+feedback.2 0.35
+level 6
+preset Envelope Quack
+intensity -0.8
+lfo.rate 0.05
+env.1 0.5
+env.2 0.5
+cutoff.1 0.45
+cutoff.2 0.45
+feedback.1 0.45
+feedback.2 0.45
+level 6
+preset Pipes
+program 2
+para.1 0.6
+para.2 0.75
+delay.in.1 0.6
+delay.in.2 0.6
+delay.fb.1 0.75
+delay.fb.2 0.75
+cutoff.1 0.8
+cutoff.2 0.8
+mix 0.7
+level -11
+preset Fifths and Octaves
+program 3
+para.1 0.65
+para.2 0.65
+delay.in.1 0.6
+delay.in.2 0.6
+delay.fb.1 0.7
+delay.fb.2 0.7
+cutoff.1 0.75
+cutoff.2 0.75
+mix 0.7
+level -7
+preset Deep Drum Bass
+cutoff.1 0.3
+cutoff.2 0.3
+feedback.1 -0.45
+feedback.2 -0.45
+mix 0.7
+level 6
+preset Filters Talking
+cutoff.1 0.55
+cutoff.2 0.45
+feedback.1 0.5
+feedback.2 0.5
+fm.21 0.35
+fm.12 0.35
+mix 0.8
+level 5
+preset Whistle Duet
+gain 0.45
+cutoff.1 0.55
+cutoff.2 0.62
+feedback.1 0.68
+feedback.2 0.68
+fm.12 0.1
+intensity 0.3
+lfo.rate 0.3
+env.1 0.15
+env.2 -0.15
+level -6
+mix 0.6
+preset Flanged Resonance
+program 1
+para.1 0.25
+para.2 0.2
+delay.in.1 0.6
+delay.in.2 0.6
+delay.fb.1 0.4
+delay.fb.2 0.4
+cutoff.1 0.7
+cutoff.2 0.7
+feedback.1 0.3
+feedback.2 0.3
+intensity 0.7
+preset Chorus Room
+program 0
+para.1 0.3
+para.2 0.6
+delay.in.1 0.6
+delay.in.2 0.6
+cutoff.1 0.8
+cutoff.2 0.8
+intensity 0.5
+level -4
+preset Reverb with Teeth
+program 7
+para.1 0.3
+para.2 0.7
+delay.in.1 0.6
+delay.in.2 0.6
+delay.fb.1 0.3
+delay.fb.2 0.3
+cutoff.1 0.65
+cutoff.2 0.65
+feedback.1 0.4
+feedback.2 0.4
+mix 0.5
+preset Rolling Tremor
+cutoff.1 0.5
+cutoff.2 0.5
+intensity 1
+lfo.rate 0.65
+env.1 0.35
+env.2 0.35
+feedback.1 0.3
+feedback.2 0.3
+level 5

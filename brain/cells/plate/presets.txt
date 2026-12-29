@@ -1,0 +1,86 @@
+# PLATE's own presets, for the effect list and the selector beside its panel. "preset NAME", then "id value";
+# a value not named is its default.
+preset Small Room
+decay 0.2
+damp 0.55
+predelay 0
+size 0.25
+mod 0.1
+mix 0.25
+preset Drum Room
+decay 0.3
+damp 0.45
+predelay 0.05
+size 0.4
+mod 0.1
+mix 0.25
+preset Bright Plate
+decay 0.55
+damp 0.1
+predelay 0.1
+size 0.7
+mod 0.25
+mix 0.3
+preset Dark Plate
+decay 0.65
+damp 0.75
+predelay 0.15
+size 0.8
+mod 0.3
+mix 0.35
+preset Vocal Plate
+decay 0.55
+damp 0.35
+predelay 0.4
+size 0.7
+mod 0.3
+mix 0.25
+preset Snare Splash
+decay 0.4
+damp 0.2
+predelay 0.02
+size 0.5
+mod 0.15
+mix 0.3
+preset Long Hall
+decay 0.82
+damp 0.45
+predelay 0.3
+size 1
+mod 0.35
+mix 0.35
+preset Cathedral
+decay 0.92
+damp 0.55
+predelay 0.5
+size 1
+mod 0.4
+mix 0.4
+preset Endless Pad
+decay 0.98
+damp 0.6
+predelay 0.1
+size 1
+mod 0.6
+mix 0.5
+preset Metal Pipe
+decay 0.7
+damp 0
+predelay 0
+size 0.05
+mod 0
+mix 0.4
+preset Seasick
+decay 0.75
+damp 0.4
+predelay 0.1
+size 0.6
+mod 1
+mix 0.45
+preset All Wet, for a Send
+decay 0.7
+damp 0.4
+predelay 0.2
+size 0.9
+mod 0.35
+mix 1

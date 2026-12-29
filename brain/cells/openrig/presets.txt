@@ -1,0 +1,101 @@
+# OPENRIG's own presets, for the effect list and the selector beside its panel. "preset NAME", then "id value";
+# a value not named is its default.
+preset Clean Push
+green.on 1
+drive.on 0
+black.on 0
+green.drive 20
+green.tone 55
+green.level 3
+preset Classic Green
+green.on 1
+drive.on 0
+black.on 0
+green.drive 55
+green.tone 55
+preset Tight Metal
+green.on 1
+drive.on 0
+black.on 1
+green.drive 10
+green.tone 65
+green.tight 80
+green.level 4
+black.dist 65
+black.tone 55
+black.level 6
+preset Black Box
+green.on 0
+drive.on 0
+black.on 1
+black.dist 60
+black.tone 50
+black.level 6
+preset Black Box, LEDs
+green.on 0
+drive.on 0
+black.on 1
+black.dist 55
+black.tone 45
+black.diodes 1
+black.level 5
+preset Overdrive
+green.on 0
+drive.on 1
+black.on 0
+drive.mode 1
+drive.drive 50
+drive.tone 55
+drive.level 4
+preset Fuzz
+green.on 0
+drive.on 1
+black.on 0
+drive.mode 3
+drive.drive 75
+drive.tone 45
+drive.level 6
+preset Bass Fuzz, in Parallel
+green.on 0
+drive.on 1
+black.on 0
+drive.mode 3
+drive.drive 60
+drive.tone 35
+drive.bass 6
+drive.level 2
+mix 50
+preset Boost
+green.on 0
+drive.on 1
+black.on 0
+drive.mode 0
+drive.drive 30
+drive.tone 50
+drive.level -3
+preset All Three
+green.on 1
+drive.on 1
+black.on 1
+green.drive 30
+drive.mode 2
+drive.drive 45
+drive.level 0
+black.dist 40
+black.level 6
+preset Synth Grit
+green.on 1
+drive.on 0
+black.on 0
+green.voicing 1
+green.drive 40
+green.tone 60
+mix 70
+preset Lopsided
+green.on 1
+drive.on 0
+black.on 0
+green.voicing 2
+green.drive 70
+green.tone 45
+green.level -2

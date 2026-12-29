@@ -1,0 +1,70 @@
+# VACMOD's own presets, for the effect list and the selector beside its panel. "preset NAME", then "id value";
+# a value not named is its default.
+preset Slow Wobble
+carrier 1
+modulator 1
+car.freq 0.05
+apc.pitch 0.1
+drive 0.25
+output 0.38
+preset Bell Ring
+modulator 0
+carrier 1
+car.freq 0.72
+drive 0.25
+car.level 0.8
+output 0.88
+preset Robot Voice
+modulator 0
+carrier 1
+car.freq 0.28
+drive 0.35
+car.level 0.8
+output 0.75
+preset Low Growl
+modulator 0
+carrier 1
+car.freq 0.12
+drive 0.5
+clip 2
+preset Radio Between Stations
+modulator 0
+carrier 1
+car.freq 0.85
+drive 0.3
+balance 0.6
+output 0.8
+preset Left times Right
+modulator 0
+carrier 0
+drive 0.4
+preset Self Eating
+modulator 0
+carrier 1
+car.freq 0.45
+drive 0.5
+feedback 0.7
+clip 2
+output 0.6
+preset Atari Punk
+modulator 1
+carrier 0
+apc.pitch 0.35
+apc.pulse 0.2
+drive 0.4
+output 0.55
+preset Punk in Step
+modulator 2
+carrier 0
+apc.pitch 0.6
+apc.pulse 0.12
+drive 0.45
+output 0.35
+preset Broken Diodes
+modulator 0
+carrier 1
+car.freq 0.6
+balance 0.85
+drive 0.7
+clip 1
+output 0.38

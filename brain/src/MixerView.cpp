@@ -31,6 +31,7 @@
 #include <vector>
 #include <initializer_list>
 #include <cmath>
+#include <cstring>
 #include <cstdio>
 
 namespace {
@@ -1819,16 +1820,8 @@ void MixerView::drawInsert(const std::string& owner, int insert, ImVec2 pos, ImV
             pickSaving = false;
             pickSaid.clear();
         }
-        const auto known = slotPreset.find(p);
-        const bool withPreset = known != slotPreset.end() && known->second.first == type->intValue() && !device;
         const std::string label = device ? device->name : nameOf(type->intValue());
-        if (withPreset) {
-            const float mid = a.y + choiceH * 0.56f;
-            widgets::textCentered(ImVec2(a.x + 2.0f, a.y), ImVec2(b.x - 2.0f, mid), label.c_str(), Theme::px(14.0f), Theme::ink(Theme::textAlpha));
-            widgets::textCentered(ImVec2(a.x + 2.0f, mid - Theme::px(2.0f)), ImVec2(b.x - 2.0f, b.y - Theme::px(3.0f)), known->second.second.c_str(), Theme::px(11.0f), Theme::ink(Theme::labelAlpha));
-        } else {
-            widgets::textCentered(a, b, label.c_str(), Theme::px(14.0f), Theme::ink(Theme::textAlpha));
-        }
+        widgets::textCentered(a, b, label.c_str(), Theme::px(14.0f), Theme::ink(Theme::textAlpha));
     }
 
     // the order: up runs it earlier in the chain, down later
@@ -1882,9 +1875,13 @@ void MixerView::drawInsert(const std::string& owner, int insert, ImVec2 pos, ImV
     const float x = x0;
     CellRack::Panel panel = cells->panel(p);
     if (Parameter* sc = panel.sidechain; sc && !sc->retired() && sc->intValue() > 0) {   // what the ROUTING page feeds it
-        const float y = in.y + choiceH + gap + moveH + Theme::px(5.0f);
-        widgets::textLeft(ImVec2(in.x, y), ImVec2(in.x + leftW, y + Theme::px(16.0f)), ("SIDECHAIN  " + sc->options()[static_cast<std::size_t>(sc->intValue())]).c_str(),
+        const float y = pos.y + Theme::px(rack ? 7.0f : 10.0f);   // beside the slot's name
+        widgets::textLeft(ImVec2(pos.x + Theme::px(104.0f), y), ImVec2(pos.x + earW - Theme::px(6.0f), y + Theme::px(18.0f)), ("SC " + sc->options()[static_cast<std::size_t>(sc->intValue())]).c_str(),
                           Theme::px(11.0f), Theme::ink(Theme::labelAlpha));
+    }
+    if (insertPresets) {   // its presets, between the order and the foot
+        const float y = in.y + choiceH + gap + moveH + Theme::px(8.0f), foot = pos.y + size.y - Theme::px(rack ? 30.0f : 10.0f) - moveH;
+        if (foot - y > Theme::px(60.0f)) drawPresetSelector(p, type->intValue(), ImVec2(in.x, y), leftW, foot - Theme::px(7.0f) - y);
     }
     if (rack) {   // its strip, or its full view
         if (size.x - earW > Theme::px(240.0f))
@@ -2195,6 +2192,160 @@ void MixerView::putPreset(const std::string& slot, int t, const std::vector<std:
         for (const auto& [id, v] : values) params.stash(prefix + id, v);
         type->set(static_cast<float>(t));
     }
+}
+
+std::vector<std::pair<std::string, int>> MixerView::presetNames(int type) const
+{
+    std::vector<std::pair<std::string, int>> out;
+    if (!insertPresets) return out;
+    const std::vector<InsertPresets::Preset>& all = insertPresets->of(type);
+    for (std::size_t i = 0; i < all.size(); ++i) {
+        std::string n = all[i].name;
+        for (char& c : n) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        if (all[i].mine || (n != "default" && n != "init")) out.emplace_back(all[i].name, static_cast<int>(i));
+    }
+    return out;
+}
+
+void MixerView::choosePreset(const std::string& slot, int type, int which)
+{
+    static const std::vector<std::pair<std::string, float>> defaults;
+    const std::vector<std::pair<std::string, int>> names = presetNames(type);
+    if (which < 0 || which >= static_cast<int>(names.size())) {
+        putPreset(slot, type, defaults);
+        slotPreset.erase(slot);
+    } else {
+        const auto& [name, at] = names[static_cast<std::size_t>(which)];
+        putPreset(slot, type, insertPresets->of(type)[static_cast<std::size_t>(at)].values);
+        slotPreset[slot] = {type, name};
+    }
+    presetSeen.erase(slot);
+}
+
+const MixerView::PresetSeen& MixerView::seePreset(const std::string& slot, int type)
+{
+    PresetSeen& seen = presetSeen[slot];
+    const double now = ImGui::GetTime();
+    if (seen.type == type && seen.layout == params.layoutVersion() && (seen.changes == Parameter::changes() || now - seen.when < 0.3)) return seen;
+    const char* key = CellRack::key(type);
+    if (seen.type != type || seen.layout != params.layoutVersion()) {
+        seen.values.clear();
+        const std::string prefix = slot + "." + (key ? key : "") + ".";
+        for (int i = 0; key && i < params.count(); ++i) {
+            Parameter& q = params.at(i);
+            if (!q.retired() && q.id().rfind(prefix, 0) == 0 && !CellRack::isRouting(q.id())) seen.values.push_back(&q);
+        }
+    }
+    seen.type = type, seen.layout = params.layoutVersion(), seen.changes = Parameter::changes(), seen.when = now;
+    const std::size_t cut = slot.size() + (key ? std::strlen(key) : 0) + 2;
+    const auto isIt = [&](const std::vector<std::pair<std::string, float>>& preset) {
+        for (const Parameter* q : seen.values) {
+            float want = q->defaultValue();
+            for (const auto& [id, v] : preset)
+                if (q->id().compare(cut, std::string::npos, id) == 0) {
+                    want = std::clamp(v, q->min(), q->max());
+                    break;
+                }
+            if (std::fabs(q->value() - want) > 1e-4f + 1e-4f * (q->max() - q->min()) * (q->max() > 1000.0f ? 0.0f : 1.0f)) return false;
+        }
+        return true;
+    };
+    seen.changed = false;
+    // the one it was given; the defaults; else any that has just these values (a session does not say which it was)
+    const auto known = slotPreset.find(slot);
+    const bool given = known != slotPreset.end() && known->second.first == type;
+    const std::vector<InsertPresets::Preset>& all = insertPresets->of(type);
+    if (given)
+        for (const InsertPresets::Preset& p : all)
+            if (p.name == known->second.second && isIt(p.values)) return seen.name = p.name, seen;
+    if (isIt({})) return seen.name.clear(), seen;
+    for (const InsertPresets::Preset& p : all)
+        if (isIt(p.values)) {
+            slotPreset[slot] = {type, p.name};
+            return seen.name = p.name, seen;
+        }
+    seen.name = given ? known->second.second : std::string();
+    seen.changed = true;
+    return seen;
+}
+
+void MixerView::drawPresetSelector(const std::string& slot, int type, ImVec2 pos, float width, float height)
+{
+    const PresetSeen& seen = seePreset(slot, type);
+    const std::vector<std::pair<std::string, int>> names = presetNames(type);
+    const int count = static_cast<int>(names.size());
+    int now = -1;   // DEFAULT
+    for (int i = 0; i < count && !seen.name.empty(); ++i)
+        if (names[static_cast<std::size_t>(i)].first == seen.name) now = i;
+    const std::string shown = !seen.name.empty() ? seen.name + (seen.changed ? " *" : "") : seen.changed ? "YOUR OWN" : "DEFAULT";
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const ImU32 pink = IM_COL32(255, 61, 154, 255), dark = IM_COL32(20, 6, 13, 255);
+    const float gap = Theme::px(5.0f), nameH = Theme::px(28.0f), stepH = std::min(Theme::px(34.0f), height - nameH - gap), stepW = Theme::px(56.0f);
+    ImGui::PushID("presets");
+
+    // the window with the name, as on the units' own fronts: a tap opens the effect list at the presets
+    const ImVec2 end(pos.x + width, pos.y + nameH);
+    ImGui::SetCursorScreenPos(pos);
+    if (ImGui::InvisibleButton("name", ImVec2(width, nameH))) {
+        pickSlot = slot;
+        pickType = type;
+        pickCategory = InsertPresets::categoryOf(type);
+        pickSaving = false;
+        pickSaid.clear();
+    }
+    dl->AddRectFilled(pos, end, dark, Theme::px(3.0f));
+    for (float y = pos.y + 2.0f; y < end.y - 1.0f; y += Theme::px(4.0f)) dl->AddLine(ImVec2(pos.x + 1.0f, y), ImVec2(end.x - 1.0f, y), IM_COL32(255, 61, 154, 18));
+    dl->AddRect(pos, end, ImGui::IsItemActive() ? pink : IM_COL32(120, 40, 80, 255), Theme::px(3.0f), Theme::px(1.5f));
+    float letters = Theme::px(14.0f);
+    const auto wide = [&] { return ImGui::GetFont()->CalcTextSizeA(letters, 10000.0f, 0.0f, shown.c_str()).x; };
+    while (wide() > width - Theme::px(10.0f) && letters > Theme::px(9.0f)) letters -= Theme::px(0.5f);
+    dl->PushClipRect(pos, end, true);
+    widgets::textCentered(pos, end, shown.c_str(), letters, pink);
+    dl->PopClipRect();
+
+    // one back, one on, round over DEFAULT
+    const float stepY = end.y + gap;
+    const auto go = [&](int by) { choosePreset(slot, type, (now + 1 + by + count + 1) % (count + 1) - 1); };
+    int step = 0, picked = -2;
+    ImGui::SetCursorScreenPos(ImVec2(pos.x, stepY));
+    if (widgets::button("back", "<", ImVec2(stepW, stepH), false, count == 0)) step = -1;
+    ImGui::SetCursorScreenPos(ImVec2(pos.x + width - stepW, stepY));
+    if (widgets::button("on", ">", ImVec2(stepW, stepH), false, count == 0)) step = 1;
+    char where[24];
+    std::snprintf(where, sizeof where, "%d / %d", now + 1, count);
+    widgets::textCentered(ImVec2(pos.x + stepW, stepY), ImVec2(pos.x + width - stepW, stepY + stepH * 0.5f), "PRESET", Theme::px(10.0f), Theme::ink(Theme::labelAlpha));
+    widgets::textCentered(ImVec2(pos.x + stepW, stepY + stepH * 0.42f), ImVec2(pos.x + width - stepW, stepY + stepH), where, Theme::px(12.0f), Theme::ink(Theme::textAlpha));
+
+    // the full view's ear has room for all of them
+    const float listY = stepY + stepH + gap * 2.0f, listH = pos.y + height - listY;
+    if (listH > Theme::px(120.0f)) {
+        const widgets::ScrollStyle scroll;
+        const float rowH = Theme::px(34.0f);
+        ImGui::SetCursorScreenPos(ImVec2(pos.x, listY));
+        ImGui::BeginChild("list", ImVec2(width, listH), ImGuiChildFlags_None, ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_AlwaysVerticalScrollbar);
+        const ImVec2 origin = ImGui::GetCursorScreenPos();
+        const float w = width - scroll.width - gap;
+        for (int i = -1; i < count; ++i) {
+            const ImVec2 at(origin.x, origin.y + static_cast<float>(i + 1) * (rowH + Theme::px(3.0f)));
+            if (!ImGui::IsRectVisible(at, ImVec2(at.x + w, at.y + rowH))) continue;
+            ImGui::PushID(i);
+            ImGui::SetCursorScreenPos(at);
+            const std::string& name = i < 0 ? std::string("DEFAULT") : names[static_cast<std::size_t>(i)].first;
+            const bool lit = i == now && (i >= 0 || !seen.changed);
+            if (widgets::button("p", "", ImVec2(w, rowH), lit)) picked = i;
+            const ImU32 ink = lit ? IM_COL32(24, 22, 29, 255) : Theme::ink(Theme::textAlpha);
+            float size = Theme::px(13.0f);
+            while (ImGui::GetFont()->CalcTextSizeA(size, 10000.0f, 0.0f, name.c_str()).x > w - Theme::px(8.0f) && size > Theme::px(9.0f)) size -= Theme::px(0.5f);
+            widgets::textCentered(at, ImVec2(at.x + w, at.y + rowH), name.c_str(), size, ink);
+            ImGui::PopID();
+        }
+        ImGui::SetCursorScreenPos(ImVec2(origin.x, origin.y + static_cast<float>(count + 1) * (rowH + Theme::px(3.0f))));
+        ImGui::Dummy(ImVec2(w, 1.0f));
+        ImGui::EndChild();
+    }
+    ImGui::PopID();
+    if (step != 0) go(step);
+    else if (picked >= -1) choosePreset(slot, type, picked);
 }
 
 std::vector<std::pair<std::string, float>> MixerView::cellValues(const std::string& slot) const

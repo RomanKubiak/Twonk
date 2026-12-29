@@ -363,7 +363,7 @@ int main()
             if (f >> id >> v) values[id] = v;
         }
         play();
-        CHECK(count == 21);
+        CHECK(count == 41);
     }
     CHECK(host.lateBlocks() == 0);
     std::printf(failures ? "\n%d FAILED\n" : "\ntest_delay: all passed\n", failures);

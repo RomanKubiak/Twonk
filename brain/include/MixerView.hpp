@@ -222,4 +222,23 @@ private:
     bool pickShift = true;       ///< The keys give capitals.
     /// The preset last put in each slot, with its effect: shown under the effect's name while it is still in.
     std::map<std::string, std::pair<int, std::string>> slotPreset;
+    /// What a slot's preset selector says: the preset its values are, or the one they come from and that they have
+    /// been changed; looked at again at most a few times a second, when a value has moved.
+    struct PresetSeen {
+        std::uint64_t layout = ~std::uint64_t{0}, changes = ~std::uint64_t{0};
+        int type = -1;
+        double when = -10.0;
+        std::vector<class Parameter*> values;   ///< the slot's, without what the ROUTING page patches
+        std::string name;                       ///< "": the defaults
+        bool changed = false;                   ///< not (any longer) as the preset has them
+    };
+    std::map<std::string, PresetSeen> presetSeen;
+    const PresetSeen& seePreset(const std::string& slot, int type);
+    /// @brief The presets of effect @p type as the lists show them: without a cell's own "Default", which DEFAULT is.
+    std::vector<std::pair<std::string, int>> presetNames(int type) const;   ///< name, its place in InsertPresets::of
+    /// @brief Put preset @p which of @ref presetNames in slot @p slot, -1 the defaults.
+    void choosePreset(const std::string& slot, int type, int which);
+    /// @brief The selector on an insert's ear, from @p pos down: the preset's name, < and >; and the list of them
+    ///        in what is left of @p height, when that is enough.
+    void drawPresetSelector(const std::string& slot, int type, ImVec2 pos, float width, float height);
 };
