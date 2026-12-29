@@ -99,7 +99,7 @@ within 0.2 dB at 100 Hz (`test_filter`).
   compensation capacitor, the data sheet's open-loop gain of 200k at any ISET, and rail clamps.
 
 There is no published SPICE model of the 776. Like the KT315 cards behind the Laika and PIF
-([SovietParts.hpp](../../../brain/include/SovietParts.hpp)), this one is made from the data
+([SovietParts.hpp](../../../brain/src/ACID/SovietParts.hpp)), this one is made from the data
 sheet's structure and figures, not measured.
 
 [fit.cpp](../../../brain/tools/polivoks/fit.cpp) runs ngspice and the model on the same inputs
@@ -161,7 +161,7 @@ They cost more when driven hard. A mono signal halves it.
 
 ## TB-303: Open303's
 
-`rosic::TeeBeeFilter`, the class the brain's 303s play ([Tb303.cpp](../../../brain/src/Tb303.cpp)),
+`rosic::TeeBeeFilter`, the class the brain's 303s play ([Tb303.cpp](../../../brain/src/ACID/Tb303.cpp)),
 from the same submodule and run as Open303 runs it: its `TB_303` mode (four coupled stages, after
 the diode ladder), the 150 Hz high pass in the resonance's path, four times the sample rate.
 

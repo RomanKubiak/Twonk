@@ -341,7 +341,7 @@ def build_pack(zip_path, pack_id):
     # that note's velocity so the track's note velocity picks the variation.
     # The amp envelope is CC-controllable live (the core sends these CCs from the track's ADSR
     # sliders): base value + a _oncc depth, with set_cc defaults matching the sliders' defaults so
-    # the sound is sane before the core sends anything. CC map (must match App.cpp):
+    # the sound is sane before the core sends anything. CC map (must match brain/src/SAMPLER/SampleCc.hpp):
     #   73 attack  75 decay  79 sustain  72 release  74 cutoff  71 resonance
     # The filter itself (fil_type/cutoff/resonance) is injected per track by the core, since the
     # filter type cannot be changed through a CC - OFF means no filter line at all.
@@ -432,7 +432,7 @@ def build_kit(kit_id):
             raise SystemExit(f"{kit_id}: no regions on note {note} ({name})")
         sounds.append((note, name, len(zones[note])))
 
-    # same <control> and <global> as a machine (App.cpp's track CCs), then the kit's own groups
+    # same <control> and <global> as a machine (AppDrums.cpp's track CCs), then the kit's own groups
     lines = [f"// {kit_id} drum kit - every piece on its General MIDI note, velocity layers and round robins",
              "// @STYLE@"] + MACHINE_HEAD + body
     at = lines.index("// @STYLE@")

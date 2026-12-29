@@ -6,9 +6,9 @@ set, so a pattern of 16 equal hats stays that, and AMOUNT at 0 (or the preset OF
 
 | Part | Where |
 |---|---|
-| The presets and what they do to a step | [Groove.hpp](../../brain/include/Groove.hpp), [Groove.cpp](../../brain/src/Groove.cpp) |
-| A step as it plays (`Track::playing`), the make-up gain (`Track::grooveGain`) | [Track.cpp](../../brain/src/Track.cpp) |
-| The box on a track's page | `SequencerView::drawGroove`, [SequencerView.cpp](../../brain/src/SequencerView.cpp) |
+| The presets and what they do to a step | [Groove.hpp](../../brain/src/DRUMS/Groove.hpp), [Groove.cpp](../../brain/src/DRUMS/Groove.cpp) |
+| A step as it plays (`Track::playing`), the make-up gain (`Track::grooveGain`) | [Track.cpp](../../brain/src/DRUMS/Track.cpp) |
+| The box on a track's page | `SequencerView::drawGroove`, [SequencerView.cpp](../../brain/src/DRUMS/SequencerView.cpp) |
 | Tests | [test_groove.cpp](../../brain/test/test_groove.cpp) |
 
 ## The box

@@ -1,0 +1,57 @@
+#pragma once
+
+#include "Lama.hpp"
+#include "CELLS/SynthCell.hpp"
+#include "UI/Widgets/Keyboard.hpp"
+#include "UI/Widgets/Neon.hpp"
+#include "imgui.h"
+
+#include <array>
+#include <string>
+
+class Engine;
+class Parameter;
+class Parameters;
+
+/// @brief The ACID LAMA's face: a neon monk before a synthwave sun, his mouth, brows and halo moved by what he sings,
+///        the pad that sings under a finger, the knobs; under them his keys or his sequencer.
+///
+/// Drawn after the idea of AudioNerdz's Delay Lama (a singing monk over a pad and a few knobs); the picture is our own.
+class LamaPanel {
+public:
+    /// @param index which of the ACID LAMAs, from 0.
+    LamaPanel(Engine& engine, Parameters& params, int index) : engine(engine), params(params), index(index) {}
+    void draw(ImVec2 pos, ImVec2 size, bool seq);
+
+private:
+    Parameter* p(int control) const;
+    int sw(int control) const;
+    void face(float height, float wide, bool keysShown);
+    void scene(float x, float y, float w, float h);
+    void monk(float cx, float top, float s);
+    void pad(float x, float y, float w, float h);
+    void presetBar(float x, float y, float w, float h);
+    void knob(int control, float x, float y, float r, ImU32 colour, float room = 0.0f);
+    void pick(int control, float x, float y, float w, float h, ImU32 colour);   ///< a switch: its name over it, a tap its next position
+    void keyboard(float x, float y, float w, float h);
+    void sequencer(ImVec2 pos, ImVec2 size);
+    void choosePreset(int k);
+
+    Engine& engine;
+    Parameters& params;
+    int index;
+    widgets::Neon ui;
+    widgets::Keyboard keys{12, 127, 22, 2};
+    int heldKey = -1;
+    bool padHeld = false;
+    int preset = 0;                      ///< the one last chosen
+    std::array<double, 16> jumped{};
+    int painting = -1;                   ///< the sequencer's page whose bars are drawn over
+    // what the picture shows, a little behind what is sung
+    float vowel = 0.5f, pitch = 48.0f, level = 0.0f, open = 0.0f, third = 0.0f;
+    int trick = 0;
+    double blink = 0.0;
+    std::array<double, 6> rings{};       ///< when each echo ring set out
+    int nextRing = 0;
+    bool wasGate = false;
+};

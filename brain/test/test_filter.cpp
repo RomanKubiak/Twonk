@@ -4,7 +4,7 @@
 // POLIVOKS screams with its pot at the foot, the TB-303 is the 303s' own filter, nothing blows up driven hard with the loop fed back,
 // and a mono block gives two equal channels.
 #include "Acid.hpp"
-#include "CellHost.hpp"
+#include "CELLS/CellHost.hpp"
 #include "Polivoks.hpp"
 
 #include <algorithm>

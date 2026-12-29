@@ -29,7 +29,7 @@ struct Colour { float r, g, b, a; };
 constexpr Colour rgb(int r, int g, int b) { return {r / 255.0f, g / 255.0f, b / 255.0f, 1.0f}; }
 Colour alpha(Colour c, float a) { c.a *= std::clamp(a, 0.0f, 1.0f); return c; }
 
-// the strip's palette (brain/include/Widgets/Glitch.hpp)
+// the strip's palette (brain/src/UI/Widgets/Glitch.hpp)
 constexpr Colour plate = rgb(10, 8, 16), panel = rgb(20, 16, 30);
 constexpr Colour pink = rgb(255, 60, 200), cyan = rgb(40, 230, 255), lime = rgb(170, 255, 60);
 constexpr Colour purple = rgb(170, 90, 255), amber = rgb(255, 176, 40), white = rgb(240, 240, 255), red = rgb(255, 50, 70);

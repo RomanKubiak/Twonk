@@ -6,7 +6,7 @@
 #include <memory>
 
 #include "Cell.hpp"
-#include "Equalizer.hpp"
+#include "AUDIO/Equalizer.hpp"
 
 namespace {
 

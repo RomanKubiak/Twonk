@@ -1,10 +1,10 @@
 #include "Drum.hpp"
-#include "DrumModels.hpp"
+#include "DRUMS/DrumModels.hpp"
 
 #include <optional>
 
 /// @file rackattack/main.cpp
-/// @brief The ATTACK cell: one voice of the Waldorf RackAttack model (src/RackDrum.cpp), as the
+/// @brief The ATTACK cell: one voice of the Waldorf RackAttack model (src/DRUMS/RackDrum.cpp), as the
 ///        DRUMSYNTH tracks play it.
 ///
 /// Its controls are the ATTACK parameters of a drum voice, DrumSynth::raO1Shape to raTranspose, in

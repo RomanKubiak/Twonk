@@ -1,6 +1,6 @@
 # The keyboards' arpeggiator
 
-The strip over every on-screen keyboard (`KeyArp`, drawn by `src/ArpStrip.cpp`):
+The strip over every on-screen keyboard (`KeyArp`, drawn by `src/NOTES/ArpStrip.cpp`):
 
 | Control | |
 |---|---|
@@ -23,5 +23,5 @@ latched are not: a session opened lets go of them, and with ARP or LATCH on it w
 One from before this gives the defaults.
 
 The scales are what twelve semitones can play. The maqams built on quarter tones (Rast, Bayati,
-Sikah, Saba) are left out for that reason. The table is in `src/KeyArp.cpp`. Tests: `test_keyarp`,
+Sikah, Saba) are left out for that reason. The table is in `src/NOTES/KeyArp.cpp`. Tests: `test_keyarp`,
 `test_session`.

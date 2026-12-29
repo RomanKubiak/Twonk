@@ -30,7 +30,7 @@ fi
 ssh "$host" 'mkdir -p c2app/src c2app/shaders && rm -f c2app/shaders/*.frag'
 scp -q src/main.c src/camera.h src/touch.h src/hud.h src/game.h src/game.cpp src/gamefont.h "$host":c2app/src/
 # NEON SIEGE's rules are the brain's own (game.cpp draws them here)
-scp -q ../../brain/include/ArcadeGame.hpp ../../brain/include/ArcadeSynth.hpp ../../brain/src/ArcadeGame.cpp "$host":c2app/src/
+scp -q ../../brain/src/GAME/ArcadeGame.hpp ../../brain/src/GAME/ArcadeSynth.hpp ../../brain/src/GAME/ArcadeGame.cpp "$host":c2app/src/
 scp -q ../shaders/*.frag "$host":c2app/shaders/
 scp -q armbian/c2app.service armbian/90-twonk-codec.rules "$host":c2app/
 ssh "$host" 'cd c2app &&

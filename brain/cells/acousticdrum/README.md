@@ -32,9 +32,9 @@ against 3 to 9. The soft hits and the snare's wires are the weakest part.
 
 ## The tables
 
-`include/cell/AcousticDrums.inc`, shared with the panel, is written by the fit (about a minute):
+`src/CELLS/cell/AcousticDrums.inc`, shared with the panel, is written by the fit (about a minute):
 
-    python3 tools/acousticdrum/fit.py samples/kits/osdk include/cell/AcousticDrums.inc WAV_DIR
+    python3 tools/acousticdrum/fit.py samples/kits/osdk src/CELLS/cell/AcousticDrums.inc WAV_DIR
 
 WAV_DIR (optional) gets each drum recorded, then modelled, soft, middle and hard, to compare by ear.
 Another kit needs only its file names in the list at the top of fit.py (at least five hits a drum).

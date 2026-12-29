@@ -8,7 +8,7 @@ and costing nothing, while it is flat or out of the way. Until 2026-12-14 it ran
 | Part | Where |
 |---|---|
 | The cell: values, texts, meters | [brain/cells/eq/main.cpp](../../../brain/cells/eq/main.cpp) |
-| The EQ: `fx::Equalizer`, shared with the channel strip | [brain/include/Equalizer.hpp](../../../brain/include/Equalizer.hpp), [brain/src/Equalizer.cpp](../../../brain/src/Equalizer.cpp) |
+| The EQ: `fx::Equalizer`, shared with the channel strip | [brain/src/AUDIO/Equalizer.hpp](../../../brain/src/AUDIO/Equalizer.hpp), [brain/src/AUDIO/Equalizer.cpp](../../../brain/src/AUDIO/Equalizer.cpp) |
 | Tests | [test_inserts_cell.cpp](../../../brain/test/test_inserts_cell.cpp) (the cell against the EQ), [test_effects.cpp](../../../brain/test/test_effects.cpp) (the strip's) |
 
 It describes itself as `eq`, a stereo pair in and out, and has a rack strip and a full view

@@ -1,6 +1,6 @@
 // The mixer's audio inputs: every channel of the device carried through, and the strips they
 // make - a mono strip per channel, or one stereo strip per linked pair.
-#include "ChannelMixer.hpp"
+#include "MIX/ChannelMixer.hpp"
 
 #include <cmath>
 #include <cstdio>

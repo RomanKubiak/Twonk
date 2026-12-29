@@ -1,6 +1,6 @@
 // The ACID LAMA: its pitch, its vowels' formants, the slide and the keys, the wheel, the pad, the sequencer, the
 // filter, the echo's two times, the glitch box, that every control's ends are sane, and every preset's level.
-#include "Lama.hpp"
+#include "ACID/Lama.hpp"
 
 #include <chrono>
 #include <cmath>

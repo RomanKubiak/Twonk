@@ -1,9 +1,9 @@
 // SHA-256 / HMAC / PBKDF2 against published vectors, the FLAC encoder round trip, and the loop
 // recorder cutting whole loops on the transport's boundaries.
-#include "LoopRecorder.hpp"
-#include "MasterTap.hpp"
-#include "Sha256.hpp"
-#include "TransportLine.hpp"
+#include "LOOP/LoopRecorder.hpp"
+#include "AUDIO/MasterTap.hpp"
+#include "CORE/Sha256.hpp"
+#include "TRANSPORT/TransportLine.hpp"
 
 #include <sndfile.h>
 

@@ -21,10 +21,10 @@ Left out:
 
 | Part | Where |
 |---|---|
-| What the core and the cell share: the kit, the sample's two banks, the fields | [brain/include/cell/Slicer.hpp](../../../brain/include/cell/Slicer.hpp) |
+| What the core and the cell share: the kit, the sample's two banks, the fields | [brain/src/CELLS/cell/Slicer.hpp](../../../brain/src/CELLS/cell/Slicer.hpp) |
 | The cell: 16 voices, each a cubic read, an ADSR and a state-variable filter | [brain/cells/slicer/main.cpp](../../../brain/cells/slicer/main.cpp) |
-| The kit and its edits, handed to the cell (`Slicer`); the cell's stand-in (`SlicerCell`) | [brain/include/Slicer.hpp](../../../brain/include/Slicer.hpp), [brain/src/Slicer.cpp](../../../brain/src/Slicer.cpp) |
-| The tab | [brain/include/SlicerView.hpp](../../../brain/include/SlicerView.hpp), [brain/src/SlicerView.cpp](../../../brain/src/SlicerView.cpp) |
+| The kit and its edits, handed to the cell (`Slicer`); the cell's stand-in (`SlicerCell`) | [brain/src/LOOP/Slicer.hpp](../../../brain/src/LOOP/Slicer.hpp), [brain/src/LOOP/Slicer.cpp](../../../brain/src/LOOP/Slicer.cpp) |
+| The tab | [brain/src/LOOP/SlicerView.hpp](../../../brain/src/LOOP/SlicerView.hpp), [brain/src/LOOP/SlicerView.cpp](../../../brain/src/LOOP/SlicerView.cpp) |
 | The test: the edits, the files, and the real cell playing the right frames | [brain/test/test_slicer.cpp](../../../brain/test/test_slicer.cpp) (`make run-test_slicer`) |
 
 ## Getting a sample in

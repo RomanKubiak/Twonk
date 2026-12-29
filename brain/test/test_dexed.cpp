@@ -20,7 +20,7 @@
 #include "../cells/dexed/main.cpp"
 #undef main
 
-#include "CellHost.hpp"
+#include "CELLS/CellHost.hpp"
 
 namespace {
 

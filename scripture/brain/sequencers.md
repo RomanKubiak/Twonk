@@ -66,8 +66,8 @@ Tests: `make run-test_keytrigger run-test_seqcell` in `brain/test`.
 
 Every synth of the POLY page has a sequencer of its own under its panel (`SEQUENCER`, at the right of the tabs; `KEYS` is
 the keyboard; the lit one touched again gives the panel the whole page). It is not one of the NOTES page's cells: it runs in
-the core ([PolySeq.hpp](../../brain/include/PolySeq.hpp), its panel
-[PolySeqView.cpp](../../brain/src/PolySeqView.cpp)). `FULL` gives it the page, with the row to
+the core ([PolySeq.hpp](../../brain/src/POLY/PolySeq.hpp), its panel
+[PolySeqView.cpp](../../brain/src/POLY/PolySeqView.cpp)). `FULL` gives it the page, with the row to
 [record](recording.md) a MIDI keyboard.
 
 It has four lanes, a note of a chord on each, and up to 64 steps. A note is a bar as long as it sounds: 1 step to all 64.

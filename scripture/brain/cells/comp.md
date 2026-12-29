@@ -9,7 +9,7 @@ source. As a cell it gained a sidechain.
 | Part | Where |
 |---|---|
 | The cell: values, texts, meters, the sidechain | [brain/cells/comp/main.cpp](../../../brain/cells/comp/main.cpp) |
-| The compressor: `fx::Compressor`, shared with the channel strip | [brain/include/Compressor.hpp](../../../brain/include/Compressor.hpp), [brain/src/Compressor.cpp](../../../brain/src/Compressor.cpp) |
+| The compressor: `fx::Compressor`, shared with the channel strip | [brain/src/AUDIO/Compressor.hpp](../../../brain/src/AUDIO/Compressor.hpp), [brain/src/AUDIO/Compressor.cpp](../../../brain/src/AUDIO/Compressor.cpp) |
 | Tests | [test_inserts_cell.cpp](../../../brain/test/test_inserts_cell.cpp) (the cell against the compressor, EXTERNAL), [test_effects.cpp](../../../brain/test/test_effects.cpp) (the strip's, the key) |
 
 It describes itself as `compressor`, with four channels in (the slot's pair, then the sidechain:

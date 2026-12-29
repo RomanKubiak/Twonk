@@ -1,5 +1,5 @@
 -- COMP's panel, on the rack kit (cells/runtime/rack.lua): its strip and its full view. The curve is the one
--- of brain/src/Compressor.cpp, -60 .. 0 dB; beside it the gain taken away over the last seconds.
+-- of brain/src/AUDIO/Compressor.cpp, -60 .. 0 dB; beside it the gain taken away over the last seconds.
 
 local function threshold() return -60 + 60 * param.get("thresh") end
 local function slope() local v = param.get("ratio") return v >= 0.99 and 0 or (1 - v) ^ 2 end

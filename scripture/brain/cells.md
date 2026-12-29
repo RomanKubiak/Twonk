@@ -51,21 +51,21 @@ track), [drive](cells/drive.md), the DRIVE (the odyssey board's models and the T
 [plate](cells/plate.md), the REVERB (Dattorro's plate). Every insert effect is a cell now but
 [EXTERNAL](external.md), which goes out to an effect on the desk; only the
 channel strips' EQ and compressor still run inside the core (`fx::Slot::setStrip`): they are the
-same sources as the EQ and COMP cells ([Equalizer.hpp](../../brain/include/Equalizer.hpp),
-[Compressor.hpp](../../brain/include/Compressor.hpp)), and a process for each of the hundreds of
+same sources as the EQ and COMP cells ([Equalizer.hpp](../../brain/src/AUDIO/Equalizer.hpp),
+[Compressor.hpp](../../brain/src/AUDIO/Compressor.hpp)), and a process for each of the hundreds of
 strips would be too many.
 
 | Part | Where |
 |---|---|
-| The shared layout and the futex calls, used by both sides | [brain/include/cell/Abi.hpp](../../brain/include/cell/Abi.hpp) |
-| The core's side of one cell: start, watch, restart, the audio pipeline | [brain/include/CellHost.hpp](../../brain/include/CellHost.hpp), [brain/src/CellHost.cpp](../../brain/src/CellHost.cpp) |
-| The cells of the insert slots: one per slot, its values as the slot's parameters | [brain/include/CellRack.hpp](../../brain/include/CellRack.hpp), [brain/src/CellRack.cpp](../../brain/src/CellRack.cpp) |
+| The shared layout and the futex calls, used by both sides | [brain/src/CELLS/cell/Abi.hpp](../../brain/src/CELLS/cell/Abi.hpp) |
+| The core's side of one cell: start, watch, restart, the audio pipeline | [brain/src/CELLS/CellHost.hpp](../../brain/src/CELLS/CellHost.hpp), [brain/src/CELLS/CellHost.cpp](../../brain/src/CELLS/CellHost.cpp) |
+| The cells of the insert slots: one per slot, its values as the slot's parameters | [brain/src/CELLS/CellRack.hpp](../../brain/src/CELLS/CellRack.hpp), [brain/src/CELLS/CellRack.cpp](../../brain/src/CELLS/CellRack.cpp) |
 | The runtime every cell links (`cell::run`), and its panel sections | [brain/cells/runtime/](../../brain/cells/runtime/) |
-| A cell's panel: its sections read, its JSON and Lua, the made panel | [brain/include/CellUi.hpp](../../brain/include/CellUi.hpp), [brain/src/CellUi.cpp](../../brain/src/CellUi.cpp) |
-| ... drawn on the mixer page | [brain/include/CellPanelView.hpp](../../brain/include/CellPanelView.hpp), [brain/src/CellPanelView.cpp](../../brain/src/CellPanelView.cpp) |
+| A cell's panel: its sections read, its JSON and Lua, the made panel | [brain/src/CELLS/CellUi.hpp](../../brain/src/CELLS/CellUi.hpp), [brain/src/CELLS/CellUi.cpp](../../brain/src/CELLS/CellUi.cpp) |
+| ... drawn on the mixer page | [brain/src/CELLS/CellPanelView.hpp](../../brain/src/CELLS/CellPanelView.hpp), [brain/src/CELLS/CellPanelView.cpp](../../brain/src/CELLS/CellPanelView.cpp) |
 | The cells | `brain/cells/<name>/`, built to `build/aarch64/cells/<name>`, deployed to `~/twonk/cells/<name>` |
-| The catalog: every program in the cells folder asked what it is (`--describe`), by category | [brain/include/CellCatalog.hpp](../../brain/include/CellCatalog.hpp), [brain/src/CellCatalog.cpp](../../brain/src/CellCatalog.cpp) |
-| The cells' raw MIDI devices and device list (RtMidi, ALSA) | [brain/include/CellMidi.hpp](../../brain/include/CellMidi.hpp), [brain/src/CellMidi.cpp](../../brain/src/CellMidi.cpp) |
+| The catalog: every program in the cells folder asked what it is (`--describe`), by category | [brain/src/CELLS/CellCatalog.hpp](../../brain/src/CELLS/CellCatalog.hpp), [brain/src/CELLS/CellCatalog.cpp](../../brain/src/CELLS/CellCatalog.cpp) |
+| The cells' raw MIDI devices and device list (RtMidi, ALSA) | [brain/src/CELLS/CellMidi.hpp](../../brain/src/CELLS/CellMidi.hpp), [brain/src/CELLS/CellMidi.cpp](../../brain/src/CELLS/CellMidi.cpp) |
 | The tests, against the real stardust_lpd | [brain/test/test_cell.cpp](../../brain/test/test_cell.cpp) (the IPC), [brain/test/test_cellui.cpp](../../brain/test/test_cellui.cpp) (the panels), [brain/test/test_cellrack.cpp](../../brain/test/test_cellrack.cpp) (the slots), [brain/test/test_alienator_cell.cpp](../../brain/test/test_alienator_cell.cpp) (a second cell, its transport), [brain/test/test_vacmod_cell.cpp](../../brain/test/test_vacmod_cell.cpp) (a cell that takes MIDI), [brain/test/test_2k2m_cell.cpp](../../brain/test/test_2k2m_cell.cpp) (a cell that takes a sidechain), [brain/test/test_spring_cell.cpp](../../brain/test/test_spring_cell.cpp) (the SPRING and BBD cells), [brain/test/test_inserts_cell.cpp](../../brain/test/test_inserts_cell.cpp) (the LADDER, EQ, COMP, DRIVE and REVERB cells), [brain/test/test_drop.cpp](../../brain/test/test_drop.cpp) (the DROP), [brain/test/test_grains.cpp](../../brain/test/test_grains.cpp) (the GRAINS), [brain/test/test_tresonator.cpp](../../brain/test/test_tresonator.cpp) (the T-RESONATOR), [brain/test/test_glitch.cpp](../../brain/test/test_glitch.cpp) (the GLITCH), [brain/test/test_openrig.cpp](../../brain/test/test_openrig.cpp) (the OPENRIG), [brain/test/test_sher.cpp](../../brain/test/test_sher.cpp) (the SHER), [brain/test/test_tuner.cpp](../../brain/test/test_tuner.cpp) (the TUNER), [brain/test/test_resonator.cpp](../../brain/test/test_resonator.cpp) (the RESONATOR), [brain/test/test_comb.cpp](../../brain/test/test_comb.cpp) (the COMB), [brain/test/test_ps101.cpp](../../brain/test/test_ps101.cpp) (the PS-101), [brain/test/test_filter.cpp](../../brain/test/test_filter.cpp) (the FILTER), [brain/test/test_metasonix.cpp](../../brain/test/test_metasonix.cpp) (the METASONIX), [brain/test/test_lemus.cpp](../../brain/test/test_lemus.cpp) (the 3630 and the BBE 362), [brain/test/test_quadraverb.cpp](../../brain/test/test_quadraverb.cpp) (the QUADRAVERB, when its ROM is there), [brain/test/test_jd990.cpp](../../brain/test/test_jd990.cpp) (the JD-990, likewise), [brain/test/test_korgm1.cpp](../../brain/test/test_korgm1.cpp) (the M1, likewise), [brain/test/test_tr707.cpp](../../brain/test/test_tr707.cpp) (the TR-707, likewise), [brain/test/test_valve.cpp](../../brain/test/test_valve.cpp) (the VALVE), [brain/test/test_pro600.cpp](../../brain/test/test_pro600.cpp) (the PRO-600), [brain/test/test_dexed.cpp](../../brain/test/test_dexed.cpp) (the DEXED), [brain/test/test_modular.cpp](../../brain/test/test_modular.cpp) (the 99€ rack); `make test_cell test_cellui test_cellrack test_alienator_cell test_vacmod_cell test_2k2m_cell test_spring_cell test_inserts_cell test_drop test_grains test_tresonator test_glitch test_openrig test_sher test_tuner test_resonator test_comb test_ps101 test_filter test_metasonix test_lemus test_valve test_pro600 test_modular` in brain/test |
 
 ## A cell per slot
@@ -206,16 +206,16 @@ the ACID page and its MIDI OUT destination, as it had when it ran inside the cor
 **They come and go.** An empty project has none of them, and none of the POLY page's: no cell runs. `+ ADD` on the
 page brings one, `REMOVE` (tapped twice) takes it away with everything it was set to, its strip's effects too.
 There can be four of each ACID synth, and four on the POLY page, whichever they are: the ceiling is `synths::each` in
-[Synths.hpp](../../brain/include/Synths.hpp), as each has a mixer track, a MIDI destination and a sequencer target of
+[Synths.hpp](../../brain/src/CELLS/Synths.hpp), as each has a mixer track, a MIDI destination and a sequencer target of
 its own (WASP, WASP 2...). The numbers past the first of each kind come after all the older ones, which old sessions
 count on. `<owner>.here` says one is there; a session from before it has those that were switched on. The 303s and
 the MC-202 are not cells: they run in the core and their tabs stay.
 
 | Part | Where |
 |---|---|
-| The core's stand-ins: `InstrumentCell`, `SynthCell<S>`, `ProOneCell` | [brain/include/SynthCell.hpp](../../brain/include/SynthCell.hpp), [brain/src/SynthCell.cpp](../../brain/src/SynthCell.cpp) |
+| The core's stand-ins: `InstrumentCell`, `SynthCell<S>`, `ProOneCell` | [brain/src/CELLS/SynthCell.hpp](../../brain/src/CELLS/SynthCell.hpp), [brain/src/CELLS/SynthCell.cpp](../../brain/src/CELLS/SynthCell.cpp) |
 | The cell's side: a synth class run from the panel block | [brain/cells/runtime/Instrument.hpp](../../brain/cells/runtime/Instrument.hpp) |
-| Which control and state is which, for both | [brain/include/cell/Instrument.hpp](../../brain/include/cell/Instrument.hpp) |
+| Which control and state is which, for both | [brain/src/CELLS/cell/Instrument.hpp](../../brain/src/CELLS/cell/Instrument.hpp) |
 | The test: each cell against the same synth run in the test, sample for sample | [brain/test/test_synth_cell.cpp](../../brain/test/test_synth_cell.cpp) (`make test_synth_cell`) |
 
 - **A stand-in, not a new interface.** `SynthCell<Wasp>` has the calls the `Wasp` class has
@@ -250,7 +250,7 @@ The POLY page's synths, today the [jd990](cells/jd990.md), the [korgm1](cells/ko
 the [valve](cells/valve.md), the [pro600](cells/pro600.md) and the [dexed](cells/dexed.md), are not of this kind: they have far more values than the
 panel block and a panel of their own, so each is an ordinary slot's cell in a slot past the inserts
 (`CellRack::polySlot`), taken in two halves like these. Another one for the page: a cell as for a slot, and its
-type at the end of `polyTypes` in [CellRack.cpp](../../brain/src/CellRack.cpp); one that is no insert as well stands
+type at the end of `polyTypes` in [CellRack.cpp](../../brain/src/CELLS/CellRack.cpp); one that is no insert as well stands
 in `polySynths` there, with a type past the inserts' and the drum machines'.
 
 **Under each of them** the page has KEYS (the pitch and mod wheels, the arpeggiator's strip, a keyboard that takes every
@@ -523,7 +523,7 @@ effect's. DEFAULT is the effect as its cell describes it. EMPTY takes the effect
 the EMPTY button at the foot of every insert's strip in the effects view.
 
 A cell's own presets are in its `.twonk.presets` section, read from the program file the first
-time the list shows them, without starting it ([InsertPresets](../../brain/include/InsertPresets.hpp)):
+time the list shows them, without starting it ([InsertPresets](../../brain/src/CELLS/InsertPresets.hpp)):
 
 ```
 # a note

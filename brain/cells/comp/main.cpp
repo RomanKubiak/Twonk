@@ -11,7 +11,7 @@
 #include <memory>
 
 #include "Cell.hpp"
-#include "Compressor.hpp"
+#include "AUDIO/Compressor.hpp"
 
 namespace {
 

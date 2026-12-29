@@ -1,4 +1,4 @@
-// NEON SIEGE on the C2: the brain's game (brain/src/ArcadeGame.cpp, copied over by install.sh)
+// NEON SIEGE on the C2: the brain's game (brain/src/GAME/ArcadeGame.cpp, copied over by install.sh)
 // run here and drawn over a shader that asks for it ("@game" in its source), into the frame the
 // post effects read - so the game is one more picture for the VJ page. The touch screen plays it;
 // its sounds are the brain's (/c2/sfx: the core's synth, on the GAME strip).
@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-// a sound the game asks for: Sound's index (brain/include/ArcadeSynth.hpp), pan -1..1, pitch, gain
+// a sound the game asks for: Sound's index (brain/src/GAME/ArcadeSynth.hpp), pan -1..1, pitch, gain
 struct game_cue { int sound; float pan, pitch, gain; };
 
 // The drawing program. 0 on success, else -1 (g_gl_error-like text in @p error).

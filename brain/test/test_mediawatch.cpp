@@ -1,8 +1,8 @@
 // The media folder's drive coming and going, with a folder that is renamed away and back; the
 // kits' paths following it; and a named save that could not be written, handed back.
-#include "MediaWatch.hpp"
-#include "SamplePacks.hpp"
-#include "SessionStore.hpp"
+#include "CORE/MediaWatch.hpp"
+#include "SAMPLER/SamplePacks.hpp"
+#include "SESSION/SessionStore.hpp"
 
 #include <unistd.h>
 

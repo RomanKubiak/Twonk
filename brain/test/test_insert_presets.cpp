@@ -1,10 +1,10 @@
 // The insert effects' presets (InsertPresets): the ones the RESONATOR, COMB and SHER cells carry,
 // read from their programs without starting them, name only values their cells have; the user's are
 // kept, replaced, deleted and read back; every insert type is filed in a category.
-#include "CellHost.hpp"
-#include "CellRack.hpp"
-#include "Effects.hpp"
-#include "InsertPresets.hpp"
+#include "CELLS/CellHost.hpp"
+#include "CELLS/CellRack.hpp"
+#include "AUDIO/Effects.hpp"
+#include "CELLS/InsertPresets.hpp"
 
 #include <chrono>
 #include <cstdio>

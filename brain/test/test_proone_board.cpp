@@ -9,7 +9,7 @@
 #include <cstdio>
 #include <vector>
 
-#include "ProOneBoard.hpp"
+#include "ACID/ProOneBoard.hpp"
 
 namespace {
 

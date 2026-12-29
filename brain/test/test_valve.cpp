@@ -5,7 +5,7 @@
 #include "../cells/valve/main.cpp"
 #undef main
 
-#include "CellHost.hpp"
+#include "CELLS/CellHost.hpp"
 
 #include <algorithm>
 #include <atomic>

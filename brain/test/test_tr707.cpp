@@ -5,7 +5,7 @@
 #include "../cells/tr707/main.cpp"
 #undef main
 
-#include "CellHost.hpp"
+#include "CELLS/CellHost.hpp"
 
 #include <chrono>
 #include <cstdio>

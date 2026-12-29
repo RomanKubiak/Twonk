@@ -37,9 +37,9 @@ a drum.
 
 ## As a DRUMSYNTH model
 
-It is the WEIRD model of the drum tracks: a cell for each voice that plays it (`src/DrumSynth.cpp`).
+It is the WEIRD model of the drum tracks: a cell for each voice that plays it (`src/DRUMS/DrumSynth.cpp`).
 The controls, their names, ranges and defaults (a kick: a 60 Hz sine swept down, a touch of noise, a
-little drive) are the core's, `wd.*` in `src/DrumParams.cpp`, and they arrive as the core keeps
+little drive) are the core's, `wd.*` in `src/DRUMS/DrumParams.cpp`, and they arrive as the core keeps
 them: a choice as its index, times in seconds, frequencies in Hz, the rest in 0..1. A hit comes at
-its own frame (`include/cell/Drum.hpp`): its level is the velocity, its pitch moves the oscillator,
+its own frame (`src/CELLS/cell/Drum.hpp`): its level is the velocity, its pitch moves the oscillator,
 and the envelopes let go when its gate runs out.

@@ -2,7 +2,7 @@
 // and the exciter with STRIKE and STRUM on the beat when nothing comes in; MIX at 0 gives back the sound
 // a fixed time late, to the sample; every model, the string synth and four voices stay finite and in range;
 // a NaN in costs nothing lasting; what a block costs.
-#include "CellHost.hpp"
+#include "CELLS/CellHost.hpp"
 
 #include <algorithm>
 #include <chrono>

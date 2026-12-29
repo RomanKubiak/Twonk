@@ -9,7 +9,7 @@ Measured on the brain (Pi 4) on 2026-12-28, the 99€ page with four Wiard modul
 
 What was done, the largest first:
 
-- **Triangles go straight to OpenGL** ([GlDraw.cpp](../../brain/src/GlDraw.cpp)). `SDL_RenderGeometry` takes every triangle apart into corners of its own and copies
+- **Triangles go straight to OpenGL** ([GlDraw.cpp](../../brain/src/UI/GlDraw.cpp)). `SDL_RenderGeometry` takes every triangle apart into corners of its own and copies
   them twice; that was more than half of it. Now ImGui's lists go over as they are, in the context SDL's renderer has, whose state is put back
   after. Only where that renderer is `opengles2`; `TWONK_SDL_DRAW=1` has SDL draw as before. The two pictures were compared on the brain: the same.
 - **What stands still stays on the graphics chip.** What a panel draws in `draw.keep` is turned into triangles once (`gldraw::Still`); after that it is one call a frame.

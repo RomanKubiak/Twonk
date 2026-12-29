@@ -1,6 +1,6 @@
 // The Bluetooth controllers' controls as mod sources: what a node's capabilities become, the
 // sticks' middle, a remote's keys, motion at rest.
-#include "BtPads.hpp"
+#include "CONTROL/BtPads.hpp"
 
 #include <cmath>
 #include <cstdio>

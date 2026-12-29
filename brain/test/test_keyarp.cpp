@@ -1,6 +1,6 @@
 // The keyboards' arpeggiator: what each mode and scale plays, the steps on the transport's
 // divisions, FREE from 0.1 Hz, and that no note is left on.
-#include "KeyArp.hpp"
+#include "NOTES/KeyArp.hpp"
 
 #include <cmath>
 #include <cstdio>

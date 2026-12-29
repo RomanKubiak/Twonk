@@ -40,10 +40,10 @@ it is chosen again. MIDI tracks have none, and the mixer's faders and pans are n
 
 | Part | Where |
 |---|---|
-| Lanes and steps | [brain/include/ParamLock.hpp](../../brain/include/ParamLock.hpp), kept in `Track` |
-| What can be locked, and where it goes | [brain/include/ParamLocks.hpp](../../brain/include/ParamLocks.hpp) |
-| To a cell | [brain/include/cell/Lock.hpp](../../brain/include/cell/Lock.hpp) |
-| The sampler's controllers | [brain/include/CcLocks.hpp](../../brain/include/CcLocks.hpp) |
+| Lanes and steps | [brain/src/DRUMS/ParamLock.hpp](../../brain/src/DRUMS/ParamLock.hpp), kept in `Track` |
+| What can be locked, and where it goes | [brain/src/DRUMS/ParamLocks.hpp](../../brain/src/DRUMS/ParamLocks.hpp) |
+| To a cell | [brain/src/CELLS/cell/Lock.hpp](../../brain/src/CELLS/cell/Lock.hpp) |
+| The sampler's controllers | [brain/src/SAMPLER/CcLocks.hpp](../../brain/src/SAMPLER/CcLocks.hpp) |
 | Tests | `test_locks`, `test_drum_cells`, `test_session` |
 
 `App::triggerSteps` queues a step's locks with its hits, a tenth of a second ahead. Each lock is sent with its

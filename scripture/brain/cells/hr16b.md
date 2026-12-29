@@ -13,7 +13,7 @@ strips on the mixer, OUT 1 and OUT 2.
 | A board's own rate to the core's, hits on their sample, rest | [BoardPlayer.hpp](../../../brain/cells/runtime/BoardPlayer.hpp) |
 | The unit's chip, DAC and filters | [upstream](../../../brain/cells/hr16b/upstream/VERSION.txt) |
 | The panel, on the neon kit | [panel.lua](../../../brain/cells/hr16b/panel.lua), [neon.lua](../../../brain/cells/runtime/neon.lua) |
-| Every drum machine's sounds, notes and outputs | [DrumMachines.hpp](../../../brain/include/DrumMachines.hpp) |
+| Every drum machine's sounds, notes and outputs | [DrumMachines.hpp](../../../brain/src/DRUMS/DrumMachines.hpp) |
 | Tests | [test_hr16b.cpp](../../../brain/test/test_hr16b.cpp), [BoardRig.hpp](../../../brain/test/BoardRig.hpp); its tracks and strips in [test_session.cpp](../../../brain/test/test_session.cpp) and [test_mixer.cpp](../../../brain/test/test_mixer.cpp) |
 
 ## The panel

@@ -3,7 +3,7 @@
 // every knob of it moves the sound and none of it leaves it unstable; the model changes without a NaN;
 // the CV jack (a knob's volts, the sidechain) and the TM-1's sidechain carrier work; a NaN in comes
 // back; every preset stays sane. The cost of each model is printed.
-#include "CellHost.hpp"
+#include "CELLS/CellHost.hpp"
 #include "Tubes.hpp"
 
 #include <algorithm>

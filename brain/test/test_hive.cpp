@@ -1,6 +1,6 @@
 // The HIVE's model: the outline's step counts, the metre functions against their published
 // values, and the generators.
-#include "Hive.hpp"
+#include "NOTES/Hive.hpp"
 
 #include <cstdio>
 #include <string>

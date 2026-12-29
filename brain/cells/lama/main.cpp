@@ -1,4 +1,4 @@
-#include "Lama.hpp"
+#include "ACID/Lama.hpp"
 #include "Instrument.hpp"
 
 /// @file lama/main.cpp

@@ -1,8 +1,8 @@
 /// @file test_external.cpp
 /// @brief The EXTERNAL insert through the mixer, with a cable (a delay and a gain) for the effect.
-#include "ChannelMixer.hpp"
-#include "Effects.hpp"
-#include "ExternalDevices.hpp"
+#include "MIX/ChannelMixer.hpp"
+#include "AUDIO/Effects.hpp"
+#include "MIX/ExternalDevices.hpp"
 
 #include <algorithm>
 #include <cmath>

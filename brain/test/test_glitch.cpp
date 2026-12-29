@@ -1,7 +1,7 @@
 // The GLITCH insert: the sequencer on the bench (cells/glitch/Glitcher.hpp) - the patterns' packing,
 // the steps' timing on the beat, each effect, RANDOM and AMOUNT, the pads, blocks of any length -
 // then the cell against it, sample for sample.
-#include "CellHost.hpp"
+#include "CELLS/CellHost.hpp"
 #include "Glitcher.hpp"
 
 #include <algorithm>

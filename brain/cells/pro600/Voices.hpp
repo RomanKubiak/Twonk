@@ -10,8 +10,8 @@
 #include <cstdint>
 
 #include "Lanes.hpp"
-#include "ProOneBoard.hpp"
-#include "ProOneCircuit.hpp"
+#include "ACID/ProOneBoard.hpp"
+#include "ACID/ProOneCircuit.hpp"
 
 namespace p6 {
 

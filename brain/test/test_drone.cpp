@@ -1,5 +1,5 @@
 // The drone synth: grains from a recording, a wavetable at its note, the scan, the gate.
-#include "Drone.hpp"
+#include "DRONE/Drone.hpp"
 
 #include <cmath>
 #include <cstdio>

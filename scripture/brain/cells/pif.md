@@ -1,7 +1,7 @@
 # pif: the PIF
 
-The ACID page's PIF ([Pif.hpp](../../../brain/include/Pif.hpp),
-[Pif.cpp](../../../brain/src/Pif.cpp)) in a process of its own:
+The ACID page's PIF ([Pif.hpp](../../../brain/src/ACID/Pif.hpp),
+[Pif.cpp](../../../brain/src/ACID/Pif.cpp)) in a process of its own:
 [main.cpp](../../../brain/cells/pif/main.cpp). It is one of the [instrument cells](../cells.md#instruments-abi-10): started while the synth is there and on,
 its panel, parameters, MIDI destination and mixer track the core's.
 

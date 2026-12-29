@@ -1,7 +1,7 @@
 // The POLY page's sequencer: its notes, its time, its session line, the recorder's hand on it.
-#include "PolySeq.hpp"
+#include "POLY/PolySeq.hpp"
 
-#include "KeyArp.hpp"
+#include "NOTES/KeyArp.hpp"
 
 #include <cmath>
 #include <cstdio>

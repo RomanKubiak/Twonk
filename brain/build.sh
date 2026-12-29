@@ -29,10 +29,9 @@ ensure_image() { podman image exists "$IMAGE" || image; }
 run() {
     local tty=; [ -t 0 ] && tty=-it
     # ../limbs/odyssey and ../limbs/evolver are mounted read-only because the synth protocol and
-    # parameter table headers are shared with the firmware rather than copied; ../eyes holds the
-    # video sources (eyes/video) the app compiles in, found from /src as ../eyes.
+    # parameter table headers are shared with the firmware rather than copied.
     podman run --rm $tty --userns=keep-id -v "$PWD":/src:Z \
-        -v "$PWD/../limbs/odyssey":/odyssey:Z,ro -v "$PWD/../limbs/evolver":/evolver:Z,ro -v "$PWD/mixer":/mixer:Z,ro -v "$PWD/../food":/food:Z,ro -v "$PWD/../eyes":/eyes:Z,ro -v "$PWD/ctrlr6":/ctrlr6:Z,ro -w /src "$@"
+        -v "$PWD/../limbs/odyssey":/odyssey:Z,ro -v "$PWD/../limbs/evolver":/evolver:Z,ro -v "$PWD/mixer":/mixer:Z,ro -v "$PWD/../food":/food:Z,ro -v "$PWD/ctrlr6":/ctrlr6:Z,ro -w /src "$@"
 }
 submodules() { [ -f third_party/imgui/imgui.h ] || git submodule update --init third_party/imgui; }
 

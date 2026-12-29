@@ -2,11 +2,11 @@
 // 303 and the looper keeping time from that line - every step on its exact frame, whatever the
 // block sizes, with SHUFFLE and through a tempo change. (The sequencer's own steps are scheduled
 // from the same line, frame = line.frameAt(tick), and the engine plays each on its frame.)
-#include "Clock.hpp"
-#include "Looper.hpp"
-#include "Tb303.hpp"
-#include "Transport.hpp"
-#include "TransportLine.hpp"
+#include "TRANSPORT/Clock.hpp"
+#include "LOOP/Looper.hpp"
+#include "ACID/Tb303.hpp"
+#include "TRANSPORT/Transport.hpp"
+#include "TRANSPORT/TransportLine.hpp"
 
 #include <cmath>
 #include <cstdio>

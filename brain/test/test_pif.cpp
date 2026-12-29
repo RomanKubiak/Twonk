@@ -1,7 +1,7 @@
 // The PIF and the Laika: the multivibrator against ngspice's runs of the pifpaf netlist, the PIF's
 // controls (and that it has no others), the Laika's sections.
-#include "Laika.hpp"
-#include "Pif.hpp"
+#include "ACID/Laika.hpp"
+#include "ACID/Pif.hpp"
 
 #include <chrono>
 #include <cstdio>

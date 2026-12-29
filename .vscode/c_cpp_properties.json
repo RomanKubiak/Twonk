@@ -4,7 +4,11 @@
         {
             "name": "twonk core",
             "includePath": [
-                "${workspaceFolder}/brain/include",
+                "${workspaceFolder}/brain/src",
+                "${workspaceFolder}/brain/src/CELLS",
+                "${workspaceFolder}/limbs/odyssey/include",
+                "${workspaceFolder}/limbs/evolver/include",
+                "${workspaceFolder}/brain/mixer/include",
                 "${workspaceFolder}/brain/third_party/imgui",
                 "${workspaceFolder}/brain/third_party/imgui/backends",
                 "${workspaceFolder}/brain/third_party/miniaudio",

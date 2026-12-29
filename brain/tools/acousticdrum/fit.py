@@ -2,7 +2,7 @@
 """Fit the ACOUSTIC drum model (cells/acousticdrum) to recordings of a real kit.
 
 Reads the Open Source Drum Kit (Real Music Media, public domain; brain/samples/kits/osdk, fetched by
-samples/tools/build_packs.py) and writes include/cell/AcousticDrums.inc: for each drum its modes
+samples/tools/build_packs.py) and writes src/CELLS/cell/AcousticDrums.inc: for each drum its modes
 (frequency, decay, phase, level at a soft, a middle and a hard hit), the noise the modes leave
 (sixteen bands, each a fast and a slow decay) and how far its pitch falls after a hit. No recorded
 sample is in it: about 700 numbers a drum.

@@ -1,8 +1,8 @@
 // SYNC: MIDI. A clock with jitter goes through the follower, and the app's own transport is kept to
 // it a frame at a time: the tempo, the phase, START / CONTINUE / STOP, a tempo turned, a clock lost.
-#include "ClockFollower.hpp"
-#include "MidiSync.hpp"
-#include "Transport.hpp"
+#include "TRANSPORT/ClockFollower.hpp"
+#include "MIDI/MidiSync.hpp"
+#include "TRANSPORT/Transport.hpp"
 
 #include <algorithm>
 #include <cmath>

@@ -1,11 +1,11 @@
 // The NOTES page's sequencers as cells (cells/seq1601, schaltwerk, hive, darktime) through the
 // core's side of them (SeqCell): what the cell plays is what the core would, event for event; a
 // cell that is late or not up yet costs nothing; a crashed one lets go of its notes and comes back.
-#include "DarkTime.hpp"
-#include "HivePlayer.hpp"
-#include "Parameters.hpp"
-#include "Schaltwerk.hpp"
-#include "SeqCell.hpp"
+#include "NOTES/DarkTime.hpp"
+#include "NOTES/HivePlayer.hpp"
+#include "CORE/Parameters.hpp"
+#include "NOTES/Schaltwerk.hpp"
+#include "NOTES/SeqCell.hpp"
 
 #include <chrono>
 #include <cstdio>

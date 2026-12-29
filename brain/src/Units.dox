@@ -1,0 +1,77 @@
+/// @file Units.dox
+/// @brief What each folder of brain/src is for; the table of README.md, for Doxygen.
+
+/// @dir CORE
+/// @brief The application: App, in one file for each of its concerns (AppParameters.cpp, AppNotes.cpp...), the parameter registry, what is in use and by which path, small containers, realtime helpers
+
+/// @dir AUDIO
+/// @brief The audio engine and what works on samples: EQ, compressor, meters, resampling, headphones
+
+/// @dir TRANSPORT
+/// @brief The clock, the transport line everything reads its time from, the bar at the top
+
+/// @dir MIDI
+/// @brief Ports, their coming and going, clock in and out, thru, monitor, controllers played live
+
+/// @dir CONTROL
+/// @brief Hardware controls: GPIO and I2C, Bluetooth pads, Qwiic devices, incoming control changes
+
+/// @dir NETWORK
+/// @brief Network settings, the jam session client
+
+/// @dir SESSION
+/// @brief Sessions saved and loaded, preferences
+
+/// @dir UI
+/// @brief The view interface, theme, screens, menu; UI/Widgets has every control that is drawn
+
+/// @dir CELLS
+/// @brief Cells, the plugins that are processes: host, catalog, rack, panels, presets. CELLS/cell is what a cell is built against
+
+/// @dir DRUMS
+/// @brief DRUMS: the step sequencer, tracks, locks, groove, drum synths, drum machines
+
+/// @dir SAMPLER
+/// @brief Sample packs and their player
+
+/// @dir ACID
+/// @brief ACID: TB-303s, MC-202, Pro-One, Wasp, PIF, Laika, Lama
+
+/// @dir POLY
+/// @brief POLY: the page and its sequencer. The synths are cells, in ../cells
+
+/// @dir 99E
+/// @brief 99E: the modular rack's page. The modules are in ../cells/modular
+
+/// @dir NOTES
+/// @brief NOTES: the 1601, Schaltwerk, HIVE and Dark Time, the arpeggiator, the note recorder
+
+/// @dir ROLL
+/// @brief The piano roll, its patterns and tools
+
+/// @dir CHIP
+/// @brief CHIP: sound chips and their editors
+
+/// @dir LOOP
+/// @brief LOOP: looper, loop files, recorder, slicer
+
+/// @dir CTRLR
+/// @brief CTRLR: editors of the instruments outside, the Evolver's and the odyssey's links
+
+/// @dir MOD
+/// @brief MOD: LFOs, envelopes, routes, the XY pad
+
+/// @dir DRONE
+/// @brief DRONE: drones, SWARM, PARTIALS
+
+/// @dir MIX
+/// @brief MIX: channel strips, routing, the hardware mixer, the Tascam, external effects
+
+/// @dir VJ
+/// @brief VJ: control of the picture on the C2, camera, video encoding
+
+/// @dir CONFIG
+/// @brief CONFIG: settings, the state of the devices
+
+/// @dir GAME
+/// @brief NEON SIEGE, the game in the CHIP page

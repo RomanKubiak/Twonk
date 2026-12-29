@@ -1,4 +1,4 @@
-#include "Schaltwerk.hpp"
+#include "NOTES/Schaltwerk.hpp"
 #include "SeqProcessor.hpp"
 
 /// @file schaltwerk/main.cpp

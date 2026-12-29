@@ -10,7 +10,7 @@ into the cell unchanged.
 |---|---|
 | The cell: values, texts, meters | [brain/cells/drive/main.cpp](../../../brain/cells/drive/main.cpp) |
 | The board's models: `odyssey::Drive` | [limbs/odyssey/include/Drive.hpp](../../../limbs/odyssey/include/Drive.hpp), [limbs/odyssey/src/Drive.cpp](../../../limbs/odyssey/src/Drive.cpp) |
-| The Tone Bender, its gate and cuts: `ToneBender` | [brain/include/ToneBender.hpp](../../../brain/include/ToneBender.hpp), [brain/src/ToneBender.cpp](../../../brain/src/ToneBender.cpp) |
+| The Tone Bender, its gate and cuts: `ToneBender` | [brain/src/AUDIO/ToneBender.hpp](../../../brain/src/AUDIO/ToneBender.hpp), [brain/src/AUDIO/ToneBender.cpp](../../../brain/src/AUDIO/ToneBender.cpp) |
 | Tests | [test_inserts_cell.cpp](../../../brain/test/test_inserts_cell.cpp) (the cell against the board's RAT, every model bounded and not a bypass) |
 
 It describes itself as `distortion`, a stereo pair in and out, and has a rack strip and a full view

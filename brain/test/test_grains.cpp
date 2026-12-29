@@ -1,7 +1,7 @@
 // The GRAINS insert: the granulator on the bench (cells/grains/Granulator.hpp) - where grains play
 // from, their pitch and direction, FREEZE, the clock and the grid, the limiter - then the cell
 // against it, sample for sample.
-#include "CellHost.hpp"
+#include "CELLS/CellHost.hpp"
 #include "Granulator.hpp"
 
 #include <algorithm>

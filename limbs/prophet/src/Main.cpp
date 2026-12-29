@@ -187,7 +187,7 @@ int main() {
         }
 #endif
 
-        // the load for the core's top bar (brain/src/DeviceStatus.cpp), once a second: not into the
+        // the load for the core's top bar (brain/src/CONFIG/DeviceStatus.cpp), once a second: not into the
         // middle of a dump
         if (now - lastStatus >= 1000 && !controller.sending() && prophet::usbmidi::room() >= 8) {
             lastStatus = now;

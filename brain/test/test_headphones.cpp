@@ -1,8 +1,8 @@
 // The Bluetooth headphones without any: what is taken for headphones, when they are gone after,
 // and a PCM that fails. With a snd-aloop pair the sound too:
 //   TWONK_TEST_PCM=hw:Loopback,0,0 TWONK_TEST_CAPTURE=hw:Loopback,1,0 ./test_headphones
-#include "Bluetooth.hpp"
-#include "BtHeadphones.hpp"
+#include "CONTROL/Bluetooth.hpp"
+#include "AUDIO/BtHeadphones.hpp"
 
 #include <algorithm>
 #include <alsa/asoundlib.h>

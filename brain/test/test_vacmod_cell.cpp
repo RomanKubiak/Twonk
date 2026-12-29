@@ -2,7 +2,7 @@
 // for sample the board's simulation (VacMod.hpp) run here, both outputs the same; and MIDI
 // playing the APC: a note opens it at its pitch, the bend moves it, the mod wheel widens the
 // pulse, the note's end closes it, and a note on another channel does nothing.
-#include "CellHost.hpp"
+#include "CELLS/CellHost.hpp"
 #include "VacMod.hpp"
 
 #include <algorithm>

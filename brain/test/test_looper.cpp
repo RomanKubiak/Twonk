@@ -1,6 +1,6 @@
 // The looper: what it hears, what a grab takes, and that a loop plays in step with the clock.
-#include "LoopFiles.hpp"
-#include "Looper.hpp"
+#include "LOOP/LoopFiles.hpp"
+#include "LOOP/Looper.hpp"
 
 #include <algorithm>
 #include <cmath>

@@ -10,7 +10,7 @@
 #include "Drive.hpp"
 #include "DropShifter.hpp"
 #include "Spring.hpp"
-#include "ToneBender.hpp"
+#include "AUDIO/ToneBender.hpp"
 
 /// @file Glitcher.hpp
 /// @brief The GLITCH insert: a pattern of steps on the transport, each passing the sound or

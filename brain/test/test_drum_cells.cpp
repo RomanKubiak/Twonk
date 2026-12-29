@@ -3,13 +3,13 @@
 // itself, every model silent before its hit's frame and sounding from it, a model's cell only up
 // while its voice is in use, and a model switched away from ringing out in its cell.
 #include "AcousticDrum.hpp"
-#include "BlastDrum.hpp"
-#include "DrumModels.hpp"
-#include "DrumPresets.hpp"
-#include "DrumSynth.hpp"
+#include "DRUMS/BlastDrum.hpp"
+#include "DRUMS/DrumModels.hpp"
+#include "DRUMS/DrumPresets.hpp"
+#include "DRUMS/DrumSynth.hpp"
 #include "dsp/CowbellEngine.h"
-#include "RackDrum.hpp"
-#include "SynthCell.hpp"
+#include "DRUMS/RackDrum.hpp"
+#include "CELLS/SynthCell.hpp"
 
 #include <algorithm>
 #include <cmath>

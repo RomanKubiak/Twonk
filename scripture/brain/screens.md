@@ -1,7 +1,7 @@
 # The brain's screens
 
 Up to three, each with its own touch. The app looks at the displays once, as it starts, and goes by
-their shape (`brain/include/Screens.hpp`), since KMS gives SDL no usable names:
+their shape (`brain/src/UI/Screens.hpp`), since KMS gives SDL no usable names:
 
 | Screen | Display | Chosen as | Touch (by name) | Shows |
 |---|---|---|---|---|

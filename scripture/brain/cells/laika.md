@@ -1,7 +1,7 @@
 # laika: the LAIKA
 
-The ACID page's Laika ([Laika.hpp](../../../brain/include/Laika.hpp),
-[Laika.cpp](../../../brain/src/Laika.cpp)) in a process of its own:
+The ACID page's Laika ([Laika.hpp](../../../brain/src/ACID/Laika.hpp),
+[Laika.cpp](../../../brain/src/ACID/Laika.cpp)) in a process of its own:
 [main.cpp](../../../brain/cells/laika/main.cpp). It is one of the [instrument cells](../cells.md#instruments-abi-10): started while the synth is there and on,
 its panel, parameters, MIDI destination and mixer track the core's.
 

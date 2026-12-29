@@ -1,8 +1,8 @@
 // Which display is the main screen, the small panel and the strip, and the turned strip's
 // geometry: what is drawn and what a finger touches have to agree.
 
-#include "Backlight.hpp"
-#include "Screens.hpp"
+#include "UI/Backlight.hpp"
+#include "UI/Screens.hpp"
 
 #include <cmath>
 #include <cstdio>

@@ -1,10 +1,10 @@
 #include "Drum.hpp"
-#include "DrumModels.hpp"
+#include "DRUMS/DrumModels.hpp"
 
 #include <optional>
 
 /// @file blast/main.cpp
-/// @brief The BLAST cell: one voice of the Blast Beats model (src/BlastDrum.cpp), an OPL3 rhythm
+/// @brief The BLAST cell: one voice of the Blast Beats model (src/DRUMS/BlastDrum.cpp), an OPL3 rhythm
 ///        instrument on a chip of its own, as the DRUMSYNTH tracks play it.
 ///
 /// Its controls are the BLAST parameters of a drum voice, DrumSynth::bbInstrument to bbWiggle; the

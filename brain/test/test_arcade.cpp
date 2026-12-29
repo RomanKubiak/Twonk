@@ -1,7 +1,7 @@
 // The strip's GAME: its sound effects synth and NEON SIEGE's rules.
 
-#include "ArcadeGame.hpp"
-#include "ArcadeSynth.hpp"
+#include "GAME/ArcadeGame.hpp"
+#include "GAME/ArcadeSynth.hpp"
 
 #include <algorithm>
 #include <cmath>

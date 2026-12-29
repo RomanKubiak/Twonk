@@ -7,13 +7,13 @@
 // board. Run it again whenever those change:
 //
 //   g++ -std=c++17 -Iinclude -I../limbs/odyssey/include -Ithird_party/json tools/oddy_ctrlr.cpp
-//       src/SynthPatches.cpp src/SynthPresets.cpp -o /tmp/oddy_ctrlr && /tmp/oddy_ctrlr ctrlr6/oddy/oddy.json
+//       src/CTRLR/SynthPatches.cpp src/CTRLR/SynthPresets.cpp -o /tmp/oddy_ctrlr && /tmp/oddy_ctrlr ctrlr6/oddy/oddy.json
 //
 // test_ctrlr checks every message the file builds against odyssey::sysexSet.
 
 #include "ParamInfo.hpp"
-#include "SynthPatches.hpp"
-#include "SynthPresets.hpp"
+#include "CTRLR/SynthPatches.hpp"
+#include "CTRLR/SynthPresets.hpp"
 #include "json.hpp"
 
 #include <algorithm>

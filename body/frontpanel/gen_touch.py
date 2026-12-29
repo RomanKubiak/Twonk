@@ -21,7 +21,7 @@ strip, top to bottom:
 
     hexagon touch button  ->  vertical touch slider
 
-The whole panel follows the hexagonal design language of the RPi3B software (brain/include/Widgets: a
+The whole panel follows the hexagonal design language of the RPi3B software (brain/src/UI/Widgets: a
 pointy-top hexagon per step, a bottom-filled hexagon per slider). So the button is a pointy-top
 hexagon pad, and the slider's light bar is a thin DASHED ZIG-ZAG slot -- a Z running the length of
 the slider, milled with a fine tool -- instead of a few big windows. A 5 mm wide WS2812B-2020 strip
@@ -190,7 +190,7 @@ def strips():
 
 
 def hex_points(cx, cy, r):
-    """Six corners of a pointy-top hexagon, same convention as brain/src/Widgets/Common.cpp."""
+    """Six corners of a pointy-top hexagon, same convention as brain/src/UI/Widgets/Common.cpp."""
     return [(cx + r * math.cos((i + 0.5) * math.pi / 3.0),
              cy + r * math.sin((i + 0.5) * math.pi / 3.0)) for i in range(6)] \
         + [(cx + r * math.cos(0.5 * math.pi / 3.0), cy + r * math.sin(0.5 * math.pi / 3.0))]

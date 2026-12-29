@@ -1,7 +1,7 @@
 // The T-RESONATOR insert: the network on the bench (cells/tresonator/Resonator.hpp) - the filters'
 // slope and whistle, the positive feedback's bass, the matrix, the delays and reverbs, the
 // modulation, the bypass, the limiter - then the cell against it, sample for sample.
-#include "CellHost.hpp"
+#include "CELLS/CellHost.hpp"
 #include "Resonator.hpp"
 
 #include <algorithm>

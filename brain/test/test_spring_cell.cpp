@@ -2,7 +2,7 @@
 // it wraps (Spring.hpp, BucketBrigade.hpp) run here at its defaults, SHAKE knocking the tank from
 // silence, and the BBD's TIME gliding when it is moved (no step, as a turned clock does).
 #include "BucketBrigade.hpp"
-#include "CellHost.hpp"
+#include "CELLS/CellHost.hpp"
 #include "Spring.hpp"
 
 #include <algorithm>

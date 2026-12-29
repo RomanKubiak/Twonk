@@ -1,4 +1,4 @@
-#include "Wasp.hpp"
+#include "ACID/Wasp.hpp"
 #include "Instrument.hpp"
 
 /// @file wasp/main.cpp

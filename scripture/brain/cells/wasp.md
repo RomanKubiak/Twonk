@@ -1,7 +1,7 @@
 # wasp: the WASP
 
-The ACID page's EDP Wasp ([Wasp.hpp](../../../brain/include/Wasp.hpp),
-[Wasp.cpp](../../../brain/src/Wasp.cpp)) in a process of its own:
+The ACID page's EDP Wasp ([Wasp.hpp](../../../brain/src/ACID/Wasp.hpp),
+[Wasp.cpp](../../../brain/src/ACID/Wasp.cpp)) in a process of its own:
 [main.cpp](../../../brain/cells/wasp/main.cpp). It is one of the [instrument cells](../cells.md#instruments-abi-10): started while the synth is there and on,
 its panel, parameters, MIDI destination and mixer track the core's.
 

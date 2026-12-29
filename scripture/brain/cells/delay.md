@@ -76,7 +76,7 @@ moves with it. The display shows the controller of the knob touched last.
 | 74 | CUTOFF of all four: what a MIDI track's CUT steps send |
 | 75, 76, 77 | SPREAD, DUCK, MIX |
 
-The rule is `cell::midiKnobs`, in [Abi.hpp](../../../brain/include/cell/Abi.hpp): controller 20 + n turns value n.
+The rule is `cell::midiKnobs`, in [Abi.hpp](../../../brain/src/CELLS/cell/Abi.hpp): controller 20 + n turns value n.
 Any insert can ask for it. The mod matrix reaches all 58 values as well, as it does for every cell's first 64.
 
 ## Notes
@@ -84,6 +84,6 @@ Any insert can ask for it. The mod matrix reaches all 58 values as well, as it d
 - A tap that stands still is read on whole samples, so a repeat is as bright as the sound that went in. Only a moving
   one is read between samples (a cubic).
 - A bus or a group with a DELAY on it runs on for 45 s after it falls silent, not 2 s: a repeat may still be on its
-  way (`restAfter` in [ChannelMixer.cpp](../../../brain/src/ChannelMixer.cpp)).
+  way (`restAfter` in [ChannelMixer.cpp](../../../brain/src/MIX/ChannelMixer.cpp)).
 - The line takes 17 MB of memory at 48 kHz.
 - On the brain (Cortex-A72) one tap takes 1.4 % of a core, four with everything moving 3.6 % (measured 2026-12-29).

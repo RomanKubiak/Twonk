@@ -1,11 +1,11 @@
 // A keyboard that drops off USB with keys down (LivePlay, MidiThru): a second program ("bench keys") stands in for it
 // through ALSA's own sequencer. Whatever it held is let go: the notes where each began, the pedal, the bend. Needs
 // /dev/snd/seq; skipped without it.
-#include "LivePlay.hpp"
-#include "MidiHub.hpp"
-#include "MidiPortWatch.hpp"
-#include "MidiThru.hpp"
-#include "Prefs.hpp"
+#include "MIDI/LivePlay.hpp"
+#include "MIDI/MidiHub.hpp"
+#include "MIDI/MidiPortWatch.hpp"
+#include "MIDI/MidiThru.hpp"
+#include "SESSION/Prefs.hpp"
 
 #include <alsa/asoundlib.h>
 

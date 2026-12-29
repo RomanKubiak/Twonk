@@ -1,9 +1,9 @@
 // The MIDI clock against the transport: START at the anchor from the top; from mid-song SONG
 // POSITION + CONTINUE on the next 16th, the ticks then on the transport's grid; STOP; and the
 // clock carrying on while stopped. Needs ALSA (RtMidi): built and run on the core -
-//   g++ -std=c++17 -D__LINUX_ALSA__ -I../include -I../third_party/rtmidi test_midiclock.cpp ../src/MidiHub.cpp \n//       ../src/Prefs.cpp ../third_party/rtmidi/RtMidi.cpp -lasound -lpthread
-#include "MidiHub.hpp"
-#include "Prefs.hpp"
+//   g++ -std=c++17 -D__LINUX_ALSA__ -I../src -I../src/CELLS -I../third_party/rtmidi test_midiclock.cpp ../src/MIDI/MidiHub.cpp \n//       ../src/SESSION/Prefs.cpp ../third_party/rtmidi/RtMidi.cpp -lasound -lpthread
+#include "MIDI/MidiHub.hpp"
+#include "SESSION/Prefs.hpp"
 
 #include <chrono>
 #include <cmath>

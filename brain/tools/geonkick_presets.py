@@ -6,7 +6,7 @@
 Reads the preset packs (geonkick/presets/*.tar, *.tar.xz, straight from the archives) and writes
 two files under the brain directory given:
 
-    src/GeonkickKits.inc         one make(...) preset per .gkick for DrumPresets.cpp: the values
+    src/DRUMS/GeonkickKits.inc         one make(...) preset per .gkick for DrumPresets.cpp: the values
                                  the knobs hold (DrumSynth gk.*), and SHAPE, the preset's number
     cells/geonkick/Shapes.inc    what the knobs do not hold, for the cell to load by SHAPE: every
                                  envelope, the envelopes' apply types, FM amounts, noise seeds,

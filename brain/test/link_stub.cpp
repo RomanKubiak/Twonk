@@ -2,7 +2,7 @@
 /// @brief A recording stand-in for OdysseyLink, so the roll can be played with no board.
 ///
 /// Same header as the real one, so SynthPlayer is tested exactly as it is built.
-#include "OdysseyLink.hpp"
+#include "CTRLR/OdysseyLink.hpp"
 
 #include "link_stub.hpp"
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The BELL panel's pictures: Nijimon Bell's own SVGs (cells/nijimonbell/upstream/assets: the car, the
-city, the unicorn; see its README for where they come from) as 8-bit sprites -> src/NijimonSprites.inc.
+city, the unicorn; see its README for where they come from) as 8-bit sprites -> src/DRUMS/NijimonSprites.inc.
 
 Each SVG is drawn by rsvg-convert at a small size (the sprite's pixels are the panel's "8-bit" blocks),
 its see-through pixels dropped, its colours cut to a palette of at most 16, and each row written as runs

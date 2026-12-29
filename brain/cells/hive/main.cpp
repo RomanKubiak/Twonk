@@ -1,4 +1,4 @@
-#include "HivePlayer.hpp"
+#include "NOTES/HivePlayer.hpp"
 #include "SeqProcessor.hpp"
 
 /// @file hive/main.cpp

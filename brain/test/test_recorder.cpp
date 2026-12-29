@@ -1,6 +1,6 @@
-#include "NoteRecorder.hpp"
-#include "Parameters.hpp"
-#include "StepSeq.hpp"
+#include "NOTES/NoteRecorder.hpp"
+#include "CORE/Parameters.hpp"
+#include "NOTES/StepSeq.hpp"
 
 #include <cmath>
 #include <cstdio>

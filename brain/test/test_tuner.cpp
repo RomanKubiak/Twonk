@@ -1,7 +1,7 @@
 // The TUNER insert: its pitch detector on the bench (cells/tuner/Detector.hpp) - every note at three
 // rates, with overtones louder than the note, in hiss, quiet; what is no pitch; blocks of any
 // length - then the cell: the sound untouched, MUTE, its meters and texts.
-#include "CellHost.hpp"
+#include "CELLS/CellHost.hpp"
 #include "Detector.hpp"
 
 #include <algorithm>

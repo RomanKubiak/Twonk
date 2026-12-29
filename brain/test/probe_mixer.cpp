@@ -3,9 +3,9 @@
 // the level, and what is not the sine. Built with the aarch64 compiler, linked with MixerLink.cpp
 // and miniaudio:
 //   aarch64-linux-gnu-g++ -std=c++20 -O3 -Iinclude -Ithird_party/miniaudio test/probe_mixer.cpp
-//       src/MixerLink.cpp third_party/miniaudio/miniaudio.cpp -ldl -lm -lpthread -o probe_mixer
+//       src/MIX/MixerLink.cpp third_party/miniaudio/miniaudio.cpp -ldl -lm -lpthread -o probe_mixer
 // The mixer's routing: aseqsend -p "twonk mixer" "F0 7D 67 6D 01 40 00 1E 62 F7" (and 0B 0A for 1E 62 after).
-#include "MixerLink.hpp"
+#include "MIX/MixerLink.hpp"
 
 #include <algorithm>
 #include <chrono>

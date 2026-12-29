@@ -25,7 +25,7 @@ DSP is plain C with no dependency but the C library and pthreads.
 ## Why it is a cell, and why that matters
 
 A cell is a **process of its own**. The core starts it, feeds it through a shared memfd and futexes
-(`include/cell/Abi.hpp`), and links none of its code. Geonkick's GPL-3.0 therefore covers this
+(`src/CELLS/cell/Abi.hpp`), and links none of its code. Geonkick's GPL-3.0 therefore covers this
 folder and the program built from it, and stops at that boundary: the core is a separate program
 that talks to it at arm's length, as it does to twenty other cells through the same generic
 contract.
@@ -62,11 +62,11 @@ done only when PRESET changes.
 ## As a DRUMSYNTH model
 
 It is the GEONKICK model of the drum tracks: a cell for each voice that plays it, started while the
-track is in use (`src/DrumSynth.cpp`). The controls, their names, ranges and defaults are the core's
-(`gk.*` in `src/DrumParams.cpp`), and they arrive as the core keeps them: a switch or a choice as
+track is in use (`src/DRUMS/DrumSynth.cpp`). The controls, their names, ranges and defaults are the core's
+(`gk.*` in `src/DRUMS/DrumParams.cpp`), and they arrive as the core keeps them: a switch or a choice as
 its index, a frequency in Hz, the length in seconds, a pitch in semitones, a filter's Q and a
 drive as upstream's knobs give them (1..1000, 1..63), amplitudes 0..4, the rest in 0..1. A hit
-comes over the MIDI ring at its own frame (`include/cell/Drum.hpp`); it strikes key 69 plus its
+comes over the MIDI ring at its own frame (`src/CELLS/cell/Drum.hpp`); it strikes key 69 plus its
 pitch with the output tuned, so a step's pitch is heard, and lets the key go when its gate runs out
 (which NOTE OFF playback hears). A preset whose output is not tuned plays its own pitch whatever the
 step's. The wave choice SAMPLE plays the sample the preset brought, and is silent without one.
@@ -78,7 +78,7 @@ one voice in one slot — which is also how the drum tracks are built, a voice t
 
 `tools/geonkick_presets.py` reads upstream's preset packs (`presets/*.tar*` of a geonkick checkout,
 the commit in `upstream/VERSION.txt`) and writes the GEONKICK presets of the drum tracks
-(`src/GeonkickKits.inc`: the knobs) and their shapes (`Shapes.inc`: what the knobs do not hold):
+(`src/DRUMS/GeonkickKits.inc`: the knobs) and their shapes (`Shapes.inc`: what the knobs do not hold):
 102 presets, filed in the picker under their pack.
 
 Each pack carries its licence in the README inside its archive (the repository's `presets/` folder

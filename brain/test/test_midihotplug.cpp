@@ -4,9 +4,9 @@
 // again (the same name AND numbers included, which a list of names cannot tell apart), that a
 // device back mid-song is told where it is, and that a STOP survives allNotesOff. Prints the
 // clock's tempo and jitter as a device would see them. Needs /dev/snd/seq; skipped without it.
-#include "MidiHub.hpp"
-#include "MidiPortWatch.hpp"
-#include "Prefs.hpp"
+#include "MIDI/MidiHub.hpp"
+#include "MIDI/MidiPortWatch.hpp"
+#include "SESSION/Prefs.hpp"
 
 #include <alsa/asoundlib.h>
 

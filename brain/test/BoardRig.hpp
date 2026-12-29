@@ -1,8 +1,8 @@
 #pragma once
 // What the tests of the drum machines whose cells are on cells/runtime/BoardPlayer.hpp share: the cell alone in
 // blocks of any length, what every such machine must do, and the built cell through the host.
-#include "CellHost.hpp"
-#include "DrumMachines.hpp"
+#include "CELLS/CellHost.hpp"
+#include "DRUMS/DrumMachines.hpp"
 
 #include <chrono>
 #include <cstdio>

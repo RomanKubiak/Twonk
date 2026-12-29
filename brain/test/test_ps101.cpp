@@ -2,7 +2,7 @@
 // all-passes put them, as deep as the spec's -20 dB with DEPTH clockwise; DEPTH counter-clockwise is flat;
 // IN/OUT and the power switch let the input through; the oscillator, the follower (on the input and on the
 // sidechain) and REMOTE move the control voltage; MAIN + AUX and TWO UNITS; a NaN; every preset stays sane.
-#include "CellHost.hpp"
+#include "CELLS/CellHost.hpp"
 
 #include <algorithm>
 #include <chrono>

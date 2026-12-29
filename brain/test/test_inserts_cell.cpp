@@ -1,13 +1,13 @@
 // The core's old inserts as cells - ladder, eq, comp, drive and plate: each one's scan
 // (--describe), the cell sample for sample the unit it wraps run here at its defaults, the
 // compressor ducked by its sidechain (EXTERNAL), and every drive model bounded and not a bypass.
-#include "CellHost.hpp"
-#include "Compressor.hpp"
+#include "CELLS/CellHost.hpp"
+#include "AUDIO/Compressor.hpp"
 #include "Drive.hpp"
-#include "Equalizer.hpp"
+#include "AUDIO/Equalizer.hpp"
 #include "LadderFilter.hpp"
 #include "Plate.hpp"
-#include "ToneBender.hpp"
+#include "AUDIO/ToneBender.hpp"
 
 #include <algorithm>
 #include <chrono>

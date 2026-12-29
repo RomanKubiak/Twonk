@@ -78,7 +78,7 @@ EEPROM on the core currently has `BOOT_ORDER=0xf41`: USB first, then SD.
   behave as before.
 - To check it: `uname -v` shows `PREEMPT_RT`.
 - Interrupts run as threads at SCHED_FIFO 50, below the app's audio threads (70-80; see
-  `brain/include/Realtime.hpp`). The USB controllers' threads must sit above those, or the audio
+  `brain/src/CORE/Realtime.hpp`). The USB controllers' threads must sit above those, or the audio
   threads preempt them and isochronous packets are lost. `twonk.service` raises the host
   controller's thread (`irq/*-xhci_hcd`: every USB device) to 90. Without the xHCI one, a linked mixer makes both it
   and the US-16x08 stall and reopen every few seconds, video capture drops to about 1 fps and

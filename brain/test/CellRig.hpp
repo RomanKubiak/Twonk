@@ -1,7 +1,7 @@
 #pragma once
 // An insert's cell through CellHost, for its test: values set by name, blocks run in time with a tempo, and what
 // there is to measure in what comes out.
-#include "CellHost.hpp"
+#include "CELLS/CellHost.hpp"
 
 #include <chrono>
 #include <cmath>

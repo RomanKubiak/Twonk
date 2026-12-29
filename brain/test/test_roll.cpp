@@ -1,8 +1,8 @@
 // The piano roll's tools, the parameters its notes hold and the sounds they start.
-#include "NoteLinks.hpp"
-#include "NoteSampler.hpp"
-#include "Parameters.hpp"
-#include "RollTools.hpp"
+#include "ROLL/NoteLinks.hpp"
+#include "ROLL/NoteSampler.hpp"
+#include "CORE/Parameters.hpp"
+#include "ROLL/RollTools.hpp"
 
 #include <algorithm>
 #include <cmath>

@@ -1,8 +1,8 @@
 // The pickers' lists: which parameters are of something in use (InUse), and the path each is found by (ParamPath).
 
-#include "InUse.hpp"
-#include "ParamPath.hpp"
-#include "Parameters.hpp"
+#include "CORE/InUse.hpp"
+#include "CORE/ParamPath.hpp"
+#include "CORE/Parameters.hpp"
 
 #include <cstdio>
 #include <set>

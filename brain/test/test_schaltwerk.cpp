@@ -1,6 +1,6 @@
 // The Schaltwerk: steps in the track's time with its gate, the run modes, patterns changing with
 // the master track, links, songs, the panel's menus and display, the arpeggiator, the memory.
-#include "Schaltwerk.hpp"
+#include "NOTES/Schaltwerk.hpp"
 
 #include <cstdio>
 #include <string>

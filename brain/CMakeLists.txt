@@ -30,7 +30,7 @@ add_library(imgui STATIC
     ${IMGUI_DIR}/backends/imgui_impl_sdlrenderer2.cpp
 )
 target_include_directories(imgui PUBLIC ${IMGUI_DIR} ${IMGUI_DIR}/backends)
-# IMGUI_ENABLE_TEST_ENGINE only compiles ImGui's item hooks in; src/IdCheck.cpp implements them
+# IMGUI_ENABLE_TEST_ENGINE only compiles ImGui's item hooks in; src/UI/IdCheck.cpp implements them
 # and they run only with TWONK_IDCHECK set (a flag ImGui checks before each call)
 target_compile_definitions(imgui PUBLIC IMGUI_DISABLE_OBSOLETE_FUNCTIONS IMGUI_ENABLE_TEST_ENGINE)
 target_link_libraries(imgui PUBLIC PkgConfig::SDL2)
@@ -89,222 +89,255 @@ target_include_directories(liquidsfz PUBLIC ${CMAKE_SOURCE_DIR}/third_party/liqu
 target_link_libraries(liquidsfz PUBLIC PkgConfig::SNDFILE Threads::Threads)
 
 add_executable(twonk
-    src/App.cpp
-    src/GlDraw.cpp
-    src/Png.cpp
-    src/Clock.cpp
-    src/Engine.cpp
-    src/Main.cpp
-    src/MenuBar.cpp
-    src/MidiControl.cpp
-    src/ModSources.cpp
-    ../eyes/video/src/OscSender.cpp
-    src/Parameters.cpp
-    src/PlaceholderView.cpp
-    src/PositionBar.cpp
-    src/SamplePacks.cpp
-    src/SystemStats.cpp
-    src/DeviceIcons.cpp
-    src/Sequencer.cpp
-    src/SequencerView.cpp
-    src/ParamLocks.cpp
-    src/SamplerView.cpp
-    src/DrumSynth.cpp
-    src/DrumParams.cpp
-    src/RackDrum.cpp
-    src/DrumPresets.cpp
-    src/DrumSynthView.cpp
-    src/DrumModelPanels.cpp
-    src/BellPanel.cpp
-    src/Effects.cpp
-    src/Equalizer.cpp
-    src/Compressor.cpp
-    src/GpioMonitor.cpp
-    src/Hive.cpp
-    src/HiveView.cpp
-    src/CellHost.cpp
-    src/CellCatalog.cpp
-    src/CellMidi.cpp
-    src/CellRack.cpp
-    src/LoopCell.cpp
-    src/MixerLink.cpp
-    src/MxrControl.cpp
-    src/MxrView.cpp
-    src/TabGroupView.cpp
-    src/NotesView.cpp
-    src/KeyArp.cpp
-    src/NoteRecorder.cpp
-    src/RecordStrip.cpp
-    src/ArpStrip.cpp
-    src/DarkTime.cpp
-    src/HivePlayer.cpp
-    src/KeyTrigger.cpp
-    src/KeyStrip.cpp
-    src/NoteRoutes.cpp
-    src/Synths.cpp
-    src/Widgets/DeviceTabs.cpp
-    src/NoteSources.cpp
-    src/SeqRecord.cpp
-    src/DarkTimeView.cpp
-    src/MidiHub.cpp
-    src/MidiTrackView.cpp
-    src/MachineTrackView.cpp
-    src/X0xView.cpp
-    src/VoiceMidiOut.cpp
-    src/CellUi.cpp
-    src/CellPanelView.cpp
-    src/ChannelMixer.cpp
-    src/ExternalDevices.cpp
-    src/ExternalInserts.cpp
-    src/ExternalLoop.cpp
-    src/SettingsView.cpp
-    src/SfzEngine.cpp
-    src/Theme.cpp
-    src/Groove.cpp
-    src/Track.cpp
-    src/Transport.cpp
-    src/Sha256.cpp
-    src/LoopRecorder.cpp
-    src/NetClient.cpp
-    ../eyes/video/src/Streamer.cpp
-    src/HwH264.cpp
-    src/Network.cpp
-    src/TransportBar.cpp
-    ../eyes/video/src/VideoControl.cpp
-    ../eyes/video/src/VideoView.cpp
-    src/LevelMeter.cpp
-    src/MixerView.cpp
-    src/Widgets/Fader.cpp
-    src/Widgets/Glitch.cpp
-    src/Widgets/Neon.cpp
-    src/Widgets/Touch.cpp
-    src/ModEngine.cpp
-    src/CoreModView.cpp
-    ../eyes/video/src/VideoCapture.cpp
-    src/Drone.cpp
-    src/Swarmatron.cpp
-    src/SwarmatronPanel.cpp
-    src/DroneView.cpp
-    src/Session.cpp
-    src/SessionStore.cpp
-    src/Prefs.cpp
-    src/ControlProbe.cpp
-    src/QwiicDevices.cpp
-    src/PadNode.cpp
-    src/BtPads.cpp
-    src/Bluetooth.cpp
-    src/BtHeadphones.cpp
-    src/ControllersPanel.cpp
-    src/ThermalPicture.cpp
-    src/AdcCalibration.cpp
-    src/ModMatrix.cpp
-    src/InUse.cpp
-    src/ParamPath.cpp
-    src/AppPaths.cpp
-    src/ModView.cpp
-    src/XyPad.cpp
-    src/XyPadView.cpp
-    src/SessionDialog.cpp
-    src/OdysseyLink.cpp
-    src/Seq1601.cpp
-    src/Schaltwerk.cpp
-    src/SchaltwerkView.cpp
-    src/AcidView.cpp
-    src/SynthCell.cpp
-    src/ProOne.cpp
-    src/ProOneBoard.cpp
-    src/StepSeq.cpp
-    src/ProOnePanel.cpp
-    src/Mc202.cpp
-    src/Mc202Panel.cpp
-    src/Wasp.cpp
-    src/WaspPanel.cpp
-    src/Pif.cpp
-    src/Laika.cpp
-    src/Lama.cpp
-    src/LamaPanel.cpp
-    src/PolySeq.cpp
-    src/PolySeqView.cpp
-    src/PifPanel.cpp
-    src/Additive.cpp
-    src/PartialsPanel.cpp
-    src/ToneBender.cpp
-    src/Tascam.cpp
-    src/LivePlay.cpp
-    src/LiveKeys.cpp
-    src/MidiDecoder.cpp
-    src/MidiMonitor.cpp
-    src/MidiPortWatch.cpp
-    src/MediaWatch.cpp
-    src/SeqInputs.cpp
-    src/ClockFollower.cpp
-    src/MidiClockIn.cpp
-    src/MidiThru.cpp
-    src/RoutingView.cpp
-    src/DeviceStatus.cpp
-    src/SynthPatches.cpp
-    src/SynthPresets.cpp
-    src/SynthPattern.cpp
-    src/SynthPlayer.cpp
-    src/RollTools.cpp
-    src/RollNotes.cpp
-    src/RollView.cpp
-    src/NoteLinks.cpp
-    src/NoteSampler.cpp
-    src/Widgets/Common.cpp
-    src/Widgets/Text.cpp
-    src/Widgets/Button.cpp
-    src/Widgets/IconButton.cpp
-    src/Widgets/Overlay.cpp
-    src/Widgets/PathPicker.cpp
-    src/Widgets/HexStep.cpp
-    src/Widgets/HexOptions.cpp
-    src/Widgets/Stepper.cpp
-    src/Widgets/Choice.cpp
-    src/Widgets/Knob.cpp
-    src/Widgets/Hardware.cpp
-    src/EvolverLink.cpp
-    src/EvolverView.cpp
-    src/Arp1601View.cpp
-    src/IdCheck.cpp
-    src/Looper.cpp
-    src/LooperView.cpp
-    src/Slicer.cpp
-    src/SlicerView.cpp
-    src/Chip.cpp
-    src/ChipYamaha.cpp
-    src/ChipSid.cpp
-    src/ChipPsg.cpp
-    src/ChipCasio.cpp
-    src/ChipEsq1.cpp
-    src/ChipSpeech.cpp
-    src/ChipRack.cpp
-    src/ChipView.cpp
-    src/PolyView.cpp
-    src/Rack99View.cpp
-    src/ChipEditors.cpp
-    src/ChipEsqEditor.cpp
-    src/ChipGameSfx.cpp
-    src/ArcadeSynth.cpp
-    src/ArcadeGame.cpp
-    src/ArcadeView.cpp
-    src/CtrlrView.cpp
-    src/StallWatch.cpp
-    src/LoopFiles.cpp
-    src/Tb303.cpp
-    src/Tb303Bank.cpp
-    src/StripPresets.cpp
-    src/InsertPresets.cpp
-    src/Tb303View.cpp
-    src/Widgets/Slider.cpp
-    src/Widgets/PanelSlider.cpp
-    src/Widgets/PanelSwitch.cpp
-    src/Widgets/BipolarSlider.cpp
-    src/Widgets/HexSlider.cpp
-    src/Widgets/HexPetal.cpp
-    src/Widgets/HexIconButton.cpp
-    src/Widgets/Group.cpp
-    src/Widgets/Keyboard.cpp
+    # 99E
+    src/99E/Rack99View.cpp
+    # ACID
+    src/ACID/AcidView.cpp
+    src/ACID/Laika.cpp
+    src/ACID/Lama.cpp
+    src/ACID/LamaPanel.cpp
+    src/ACID/Mc202.cpp
+    src/ACID/Mc202Panel.cpp
+    src/ACID/Pif.cpp
+    src/ACID/PifPanel.cpp
+    src/ACID/ProOne.cpp
+    src/ACID/ProOneBoard.cpp
+    src/ACID/ProOnePanel.cpp
+    src/ACID/Tb303.cpp
+    src/ACID/Tb303Bank.cpp
+    src/ACID/Tb303View.cpp
+    src/ACID/Wasp.cpp
+    src/ACID/WaspPanel.cpp
+    # AUDIO
+    src/AUDIO/BtHeadphones.cpp
+    src/AUDIO/Compressor.cpp
+    src/AUDIO/Effects.cpp
+    src/AUDIO/Engine.cpp
+    src/AUDIO/Equalizer.cpp
+    src/AUDIO/LevelMeter.cpp
+    src/AUDIO/ToneBender.cpp
+    # CELLS
+    src/CELLS/CellCatalog.cpp
+    src/CELLS/CellHost.cpp
+    src/CELLS/CellMidi.cpp
+    src/CELLS/CellPanelView.cpp
+    src/CELLS/CellRack.cpp
+    src/CELLS/CellUi.cpp
+    src/CELLS/InsertPresets.cpp
+    src/CELLS/SynthCell.cpp
+    src/CELLS/Synths.cpp
+    # CHIP
+    src/CHIP/Chip.cpp
+    src/CHIP/ChipCasio.cpp
+    src/CHIP/ChipEditors.cpp
+    src/CHIP/ChipEsq1.cpp
+    src/CHIP/ChipEsqEditor.cpp
+    src/CHIP/ChipGameSfx.cpp
+    src/CHIP/ChipPsg.cpp
+    src/CHIP/ChipRack.cpp
+    src/CHIP/ChipSid.cpp
+    src/CHIP/ChipSpeech.cpp
+    src/CHIP/ChipView.cpp
+    src/CHIP/ChipYamaha.cpp
+    # CONFIG
+    src/CONFIG/DeviceStatus.cpp
+    src/CONFIG/SettingsView.cpp
+    src/CONFIG/SystemStats.cpp
+    # CONTROL
+    src/CONTROL/AdcCalibration.cpp
+    src/CONTROL/Bluetooth.cpp
+    src/CONTROL/BtPads.cpp
+    src/CONTROL/ControlProbe.cpp
+    src/CONTROL/ControllersPanel.cpp
+    src/CONTROL/GpioMonitor.cpp
+    src/CONTROL/MidiControl.cpp
+    src/CONTROL/PadNode.cpp
+    src/CONTROL/QwiicDevices.cpp
+    # CORE
+    src/CORE/App.cpp
+    src/CORE/AppControl.cpp
+    src/CORE/AppDrums.cpp
+    src/CORE/AppMidi.cpp
+    src/CORE/AppNotes.cpp
+    src/CORE/AppParameters.cpp
+    src/CORE/AppPaths.cpp
+    src/CORE/AppScreens.cpp
+    src/CORE/AppSessions.cpp
+    src/CORE/AppSettings.cpp
+    src/CORE/InUse.cpp
+    src/CORE/Main.cpp
+    src/CORE/MediaWatch.cpp
+    src/CORE/ParamPath.cpp
+    src/CORE/Parameters.cpp
+    src/CORE/Png.cpp
+    src/CORE/Sha256.cpp
+    src/CORE/StallWatch.cpp
+    # CTRLR
+    src/CTRLR/CtrlrView.cpp
+    src/CTRLR/EvolverLink.cpp
+    src/CTRLR/EvolverView.cpp
+    src/CTRLR/OdysseyLink.cpp
+    src/CTRLR/SynthPatches.cpp
+    src/CTRLR/SynthPresets.cpp
+    # DRONE
+    src/DRONE/Additive.cpp
+    src/DRONE/Drone.cpp
+    src/DRONE/DroneView.cpp
+    src/DRONE/PartialsPanel.cpp
+    src/DRONE/Swarmatron.cpp
+    src/DRONE/SwarmatronPanel.cpp
+    src/DRONE/ThermalPicture.cpp
+    # DRUMS
+    src/DRUMS/BellPanel.cpp
+    src/DRUMS/DrumModelPanels.cpp
+    src/DRUMS/DrumParams.cpp
+    src/DRUMS/DrumPresets.cpp
+    src/DRUMS/DrumSynth.cpp
+    src/DRUMS/DrumSynthView.cpp
+    src/DRUMS/Groove.cpp
+    src/DRUMS/MachineTrackView.cpp
+    src/DRUMS/MidiTrackView.cpp
+    src/DRUMS/ParamLocks.cpp
+    src/DRUMS/RackDrum.cpp
+    src/DRUMS/Sequencer.cpp
+    src/DRUMS/SequencerView.cpp
+    src/DRUMS/Track.cpp
+    src/DRUMS/X0xView.cpp
+    # GAME
+    src/GAME/ArcadeGame.cpp
+    src/GAME/ArcadeSynth.cpp
+    src/GAME/ArcadeView.cpp
+    # LOOP
+    src/LOOP/LoopCell.cpp
+    src/LOOP/LoopFiles.cpp
+    src/LOOP/LoopRecorder.cpp
+    src/LOOP/Looper.cpp
+    src/LOOP/LooperView.cpp
+    src/LOOP/Slicer.cpp
+    src/LOOP/SlicerView.cpp
+    # MIDI
+    src/MIDI/LiveKeys.cpp
+    src/MIDI/LivePlay.cpp
+    src/MIDI/MidiClockIn.cpp
+    src/MIDI/MidiDecoder.cpp
+    src/MIDI/MidiHub.cpp
+    src/MIDI/MidiMonitor.cpp
+    src/MIDI/MidiPortWatch.cpp
+    src/MIDI/MidiThru.cpp
+    src/MIDI/SeqInputs.cpp
+    src/MIDI/VoiceMidiOut.cpp
+    # MIX
+    src/MIX/ChannelMixer.cpp
+    src/MIX/ExternalDevices.cpp
+    src/MIX/ExternalInserts.cpp
+    src/MIX/ExternalLoop.cpp
+    src/MIX/MixerLink.cpp
+    src/MIX/MixerView.cpp
+    src/MIX/MxrControl.cpp
+    src/MIX/MxrView.cpp
+    src/MIX/RoutingView.cpp
+    src/MIX/StripPresets.cpp
+    src/MIX/Tascam.cpp
+    # MOD
+    src/MOD/CoreModView.cpp
+    src/MOD/ModEngine.cpp
+    src/MOD/ModMatrix.cpp
+    src/MOD/ModSources.cpp
+    src/MOD/ModView.cpp
+    src/MOD/XyPad.cpp
+    src/MOD/XyPadView.cpp
+    # NETWORK
+    src/NETWORK/NetClient.cpp
+    src/NETWORK/Network.cpp
+    # NOTES
+    src/NOTES/Arp1601View.cpp
+    src/NOTES/ArpStrip.cpp
+    src/NOTES/DarkTime.cpp
+    src/NOTES/DarkTimeView.cpp
+    src/NOTES/Hive.cpp
+    src/NOTES/HivePlayer.cpp
+    src/NOTES/HiveView.cpp
+    src/NOTES/KeyArp.cpp
+    src/NOTES/KeyStrip.cpp
+    src/NOTES/KeyTrigger.cpp
+    src/NOTES/NoteRecorder.cpp
+    src/NOTES/NoteRoutes.cpp
+    src/NOTES/NoteSources.cpp
+    src/NOTES/NotesView.cpp
+    src/NOTES/RecordStrip.cpp
+    src/NOTES/Schaltwerk.cpp
+    src/NOTES/SchaltwerkView.cpp
+    src/NOTES/Seq1601.cpp
+    src/NOTES/SeqRecord.cpp
+    src/NOTES/StepSeq.cpp
+    # POLY
+    src/POLY/PolySeq.cpp
+    src/POLY/PolySeqView.cpp
+    src/POLY/PolyView.cpp
+    # ROLL
+    src/ROLL/NoteLinks.cpp
+    src/ROLL/NoteSampler.cpp
+    src/ROLL/RollNotes.cpp
+    src/ROLL/RollTools.cpp
+    src/ROLL/RollView.cpp
+    src/ROLL/SynthPattern.cpp
+    src/ROLL/SynthPlayer.cpp
+    # SAMPLER
+    src/SAMPLER/SamplePacks.cpp
+    src/SAMPLER/SamplerView.cpp
+    src/SAMPLER/SfzEngine.cpp
+    # SESSION
+    src/SESSION/Prefs.cpp
+    src/SESSION/Session.cpp
+    src/SESSION/SessionDialog.cpp
+    src/SESSION/SessionStore.cpp
+    # TRANSPORT
+    src/TRANSPORT/Clock.cpp
+    src/TRANSPORT/ClockFollower.cpp
+    src/TRANSPORT/PositionBar.cpp
+    src/TRANSPORT/Transport.cpp
+    src/TRANSPORT/TransportBar.cpp
+    # UI
+    src/UI/DeviceIcons.cpp
+    src/UI/GlDraw.cpp
+    src/UI/IdCheck.cpp
+    src/UI/MenuBar.cpp
+    src/UI/PlaceholderView.cpp
+    src/UI/TabGroupView.cpp
+    src/UI/Theme.cpp
+    src/UI/Widgets/BipolarSlider.cpp
+    src/UI/Widgets/Button.cpp
+    src/UI/Widgets/Choice.cpp
+    src/UI/Widgets/Common.cpp
+    src/UI/Widgets/DeviceTabs.cpp
+    src/UI/Widgets/Fader.cpp
+    src/UI/Widgets/Glitch.cpp
+    src/UI/Widgets/Group.cpp
+    src/UI/Widgets/Hardware.cpp
+    src/UI/Widgets/HexIconButton.cpp
+    src/UI/Widgets/HexOptions.cpp
+    src/UI/Widgets/HexPetal.cpp
+    src/UI/Widgets/HexSlider.cpp
+    src/UI/Widgets/HexStep.cpp
+    src/UI/Widgets/IconButton.cpp
+    src/UI/Widgets/Keyboard.cpp
+    src/UI/Widgets/Knob.cpp
+    src/UI/Widgets/Neon.cpp
+    src/UI/Widgets/Overlay.cpp
+    src/UI/Widgets/PanelSlider.cpp
+    src/UI/Widgets/PanelSwitch.cpp
+    src/UI/Widgets/PathPicker.cpp
+    src/UI/Widgets/Slider.cpp
+    src/UI/Widgets/Stepper.cpp
+    src/UI/Widgets/Text.cpp
+    src/UI/Widgets/Touch.cpp
+    # VJ
+    src/VJ/HwH264.cpp
+    src/VJ/OscSender.cpp
+    src/VJ/Streamer.cpp
+    src/VJ/VideoCapture.cpp
+    src/VJ/VideoControl.cpp
+    src/VJ/VideoView.cpp
 )
 
 # The synth protocol and parameter table are shared with the odyssey firmware
@@ -328,8 +361,9 @@ if(EXISTS /mixer/include/MixerSpec.hpp)
 else()
     set(MIXER_INCLUDE ${CMAKE_SOURCE_DIR}/mixer/include)
 endif()
-# the video sources live with the rest of the video code, in eyes/video
-target_include_directories(twonk PRIVATE include ${CMAKE_SOURCE_DIR}/../eyes/video/include ${ODYSSEY_INCLUDE} ${EVOLVER_INCLUDE} ${MIXER_INCLUDE})
+# A header is named with its unit, "MIX/MixerView.hpp", or bare from inside the unit. src/CELLS holds cell/, what
+# the cells are built against ("cell/Abi.hpp").
+target_include_directories(twonk PRIVATE src src/CELLS ${ODYSSEY_INCLUDE} ${EVOLVER_INCLUDE} ${MIXER_INCLUDE})
 target_sources(twonk PRIVATE ${EVOLVER_INCLUDE}/../src/SysEx.cpp ${EVOLVER_INCLUDE}/../src/Params.cpp)
 
 # Open303 (Robin Schmidt, MIT): the TB-303 voice and its acid sequencer, as a submodule. The
@@ -349,10 +383,10 @@ target_link_libraries(twonk PRIVATE imgui audio_backends liquidsfz chipemu ctrlr
 target_link_options(twonk PRIVATE -rdynamic)
 
 # The cells: plugins as processes of their own, which the core starts, feeds through shared memory
-# and restarts (include/cell/Abi.hpp, CellHost). Each is built into cells/ next to the binary,
+# and restarts (src/CELLS/cell/Abi.hpp, CellHost). Each is built into cells/ next to the binary,
 # where CellHost::defaultPath looks for it.
 add_library(cell_runtime STATIC cells/runtime/Cell.cpp)
-target_include_directories(cell_runtime PUBLIC ${CMAKE_SOURCE_DIR}/cells/runtime ${CMAKE_SOURCE_DIR}/include)
+target_include_directories(cell_runtime PUBLIC ${CMAKE_SOURCE_DIR}/cells/runtime ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/src/CELLS)
 target_compile_options(cell_runtime PRIVATE -Wall -Wextra)
 target_link_libraries(cell_runtime PUBLIC Threads::Threads)
 
@@ -415,9 +449,9 @@ twonk_cell(filter SOURCES cells/filter/main.cpp cells/filter/LadderFilter.cpp ce
            RACK LUA cells/filter/panel.lua PRESETS cells/filter/presets.txt)
 target_include_directories(filter PRIVATE ${CMAKE_SOURCE_DIR}/cells/filter)
 target_include_directories(filter SYSTEM PRIVATE ${CMAKE_SOURCE_DIR}/third_party/open303/Source/DSPCode)
-twonk_cell(eq SOURCES cells/eq/main.cpp src/Equalizer.cpp RACK LUA cells/eq/panel.lua PRESETS cells/eq/presets.txt)
-twonk_cell(comp SOURCES cells/comp/main.cpp src/Compressor.cpp RACK LUA cells/comp/panel.lua PRESETS cells/comp/presets.txt)
-twonk_cell(drive SOURCES cells/drive/main.cpp src/ToneBender.cpp ${ODYSSEY_INCLUDE}/../src/Drive.cpp
+twonk_cell(eq SOURCES cells/eq/main.cpp src/AUDIO/Equalizer.cpp RACK LUA cells/eq/panel.lua PRESETS cells/eq/presets.txt)
+twonk_cell(comp SOURCES cells/comp/main.cpp src/AUDIO/Compressor.cpp RACK LUA cells/comp/panel.lua PRESETS cells/comp/presets.txt)
+twonk_cell(drive SOURCES cells/drive/main.cpp src/AUDIO/ToneBender.cpp ${ODYSSEY_INCLUDE}/../src/Drive.cpp
            RACK LUA cells/drive/panel.lua PRESETS cells/drive/presets.txt)
 target_include_directories(drive PRIVATE ${ODYSSEY_INCLUDE})
 twonk_cell(plate SOURCES cells/plate/main.cpp cells/plate/Plate.cpp RACK LUA cells/plate/panel.lua PRESETS cells/plate/presets.txt)
@@ -437,22 +471,22 @@ twonk_cell(spring SOURCES cells/spring/main.cpp cells/spring/Spring.cpp RACK LUA
 target_include_directories(spring PRIVATE ${CMAKE_SOURCE_DIR}/cells/spring)
 # the ACID page's synths, as cells (cells/runtime/Instrument.hpp). The core links their sources as
 # well, for the tables of their controls; it runs them only here
-twonk_cell(proone SOURCES cells/proone/main.cpp src/ProOne.cpp src/ProOneBoard.cpp src/StepSeq.cpp src/ToneBender.cpp)
-set_source_files_properties(src/ProOneBoard.cpp PROPERTIES COMPILE_OPTIONS "-O3")   # 192 kHz: a tenth of a core on the Pi
-twonk_cell(wasp SOURCES cells/wasp/main.cpp src/Wasp.cpp src/StepSeq.cpp)
-twonk_cell(pif SOURCES cells/pif/main.cpp src/Pif.cpp src/StepSeq.cpp)
-twonk_cell(laika SOURCES cells/laika/main.cpp src/Laika.cpp src/StepSeq.cpp)
-twonk_cell(lama SOURCES cells/lama/main.cpp src/Lama.cpp src/StepSeq.cpp)
+twonk_cell(proone SOURCES cells/proone/main.cpp src/ACID/ProOne.cpp src/ACID/ProOneBoard.cpp src/NOTES/StepSeq.cpp src/AUDIO/ToneBender.cpp)
+set_source_files_properties(src/ACID/ProOneBoard.cpp PROPERTIES COMPILE_OPTIONS "-O3")   # 192 kHz: a tenth of a core on the Pi
+twonk_cell(wasp SOURCES cells/wasp/main.cpp src/ACID/Wasp.cpp src/NOTES/StepSeq.cpp)
+twonk_cell(pif SOURCES cells/pif/main.cpp src/ACID/Pif.cpp src/NOTES/StepSeq.cpp)
+twonk_cell(laika SOURCES cells/laika/main.cpp src/ACID/Laika.cpp src/NOTES/StepSeq.cpp)
+twonk_cell(lama SOURCES cells/lama/main.cpp src/ACID/Lama.cpp src/NOTES/StepSeq.cpp)
 # the LOOP page's SLICER (after INTERSECT, GPL-3.0): its kit in the shared memory, cell/Slicer.hpp
 twonk_cell(slicer SOURCES cells/slicer/main.cpp)
 # the NOTES page's sequencers, as cells (cells/runtime/SeqProcessor.hpp): one process for each on the page.
 # The core has them too: they are its model of what the panel shows, and it plays a stretch itself
 # when a cell is late with it
-twonk_cell(seq1601 SOURCES cells/seq1601/main.cpp src/Seq1601.cpp src/KeyTrigger.cpp)
-twonk_cell(schaltwerk SOURCES cells/schaltwerk/main.cpp src/Schaltwerk.cpp src/Seq1601.cpp src/KeyTrigger.cpp)
+twonk_cell(seq1601 SOURCES cells/seq1601/main.cpp src/NOTES/Seq1601.cpp src/NOTES/KeyTrigger.cpp)
+twonk_cell(schaltwerk SOURCES cells/schaltwerk/main.cpp src/NOTES/Schaltwerk.cpp src/NOTES/Seq1601.cpp src/NOTES/KeyTrigger.cpp)
 target_include_directories(schaltwerk SYSTEM PRIVATE ${CMAKE_SOURCE_DIR}/third_party/json)
-twonk_cell(hive SOURCES cells/hive/main.cpp src/HivePlayer.cpp src/Hive.cpp src/Seq1601.cpp src/KeyTrigger.cpp)
-twonk_cell(darktime SOURCES cells/darktime/main.cpp src/DarkTime.cpp src/StepSeq.cpp src/Parameters.cpp src/Seq1601.cpp src/KeyTrigger.cpp)
+twonk_cell(hive SOURCES cells/hive/main.cpp src/NOTES/HivePlayer.cpp src/NOTES/Hive.cpp src/NOTES/Seq1601.cpp src/NOTES/KeyTrigger.cpp)
+twonk_cell(darktime SOURCES cells/darktime/main.cpp src/NOTES/DarkTime.cpp src/NOTES/StepSeq.cpp src/CORE/Parameters.cpp src/NOTES/Seq1601.cpp src/NOTES/KeyTrigger.cpp)
 twonk_cell(bbd SOURCES cells/bbd/main.cpp cells/bbd/BucketBrigade.cpp RACK LUA cells/bbd/panel.lua PRESETS cells/bbd/presets.txt)
 target_include_directories(bbd PRIVATE ${CMAKE_SOURCE_DIR}/cells/bbd)
 twonk_cell(drop SOURCES cells/drop/main.cpp cells/drop/DropShifter.cpp RACK LUA cells/drop/panel.lua PRESETS cells/drop/presets.txt)
@@ -461,8 +495,8 @@ target_include_directories(drop PRIVATE ${CMAKE_SOURCE_DIR}/cells/drop)
 # The DRUMSYNTH models, a cell each (cell/Drum.hpp, cells/runtime/Drum.hpp): ATTACK and BLAST are
 # the core's own RackDrum and BlastDrum, their settings made from the parameters as DrumModels.hpp
 # says, the same mapping the core used to play them with.
-twonk_cell(rackattack SOURCES cells/rackattack/main.cpp src/RackDrum.cpp src/DrumParams.cpp)
-twonk_cell(blast SOURCES cells/blast/main.cpp src/BlastDrum.cpp src/RackDrum.cpp src/DrumParams.cpp)
+twonk_cell(rackattack SOURCES cells/rackattack/main.cpp src/DRUMS/RackDrum.cpp src/DRUMS/DrumParams.cpp)
+twonk_cell(blast SOURCES cells/blast/main.cpp src/DRUMS/BlastDrum.cpp src/DRUMS/RackDrum.cpp src/DRUMS/DrumParams.cpp)
 target_link_libraries(blast PRIVATE chipemu)   # ymfm's OPL3 (only that is pulled out of the archive)
 
 # GEONKICK: geonkick's percussion synthesis, vendored under cells/geonkick/upstream. It is GPL-3.0,
@@ -500,7 +534,7 @@ target_include_directories(grains PRIVATE ${CMAKE_SOURCE_DIR}/cells/grains)
 twonk_cell(tresonator SOURCES cells/tresonator/main.cpp cells/tresonator/Resonator.cpp RACK LUA cells/tresonator/panel.lua PRESETS cells/tresonator/presets.txt)
 target_include_directories(tresonator PRIVATE ${CMAKE_SOURCE_DIR}/cells/tresonator)
 twonk_cell(glitch SOURCES cells/glitch/main.cpp cells/glitch/Glitcher.cpp cells/alienator/Alienator.cpp cells/bbd/BucketBrigade.cpp
-           cells/spring/Spring.cpp cells/drop/DropShifter.cpp src/ToneBender.cpp ${ODYSSEY_INCLUDE}/../src/Drive.cpp RACK LUA cells/glitch/panel.lua PRESETS cells/glitch/presets.txt)
+           cells/spring/Spring.cpp cells/drop/DropShifter.cpp src/AUDIO/ToneBender.cpp ${ODYSSEY_INCLUDE}/../src/Drive.cpp RACK LUA cells/glitch/panel.lua PRESETS cells/glitch/presets.txt)
 target_include_directories(glitch PRIVATE ${CMAKE_SOURCE_DIR}/cells/glitch ${CMAKE_SOURCE_DIR}/cells/alienator ${CMAKE_SOURCE_DIR}/cells/bbd
                            ${CMAKE_SOURCE_DIR}/cells/spring ${CMAKE_SOURCE_DIR}/cells/drop ${ODYSSEY_INCLUDE})
 
@@ -790,8 +824,8 @@ file(GLOB VALVE_TUBES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/cells/valve/tubes/*)
 set_source_files_properties(cells/valve/main.cpp PROPERTIES COMPILE_OPTIONS "-O3")
 set_source_files_properties(cells/valve/Tubes.S PROPERTIES COMPILE_OPTIONS "-Wa,-I${CMAKE_SOURCE_DIR}/cells/valve/tubes" OBJECT_DEPENDS "${VALVE_TUBES}")
 
-# PRO-600: six voices of the Pro-One's board (src/ProOneBoard.cpp, as the ACID page's) as a Prophet-600
-twonk_cell(pro600 SOURCES cells/pro600/main.cpp src/ProOneBoard.cpp LUA cells/pro600/panel.lua LUA_LIB cells/runtime/neon.lua LUA_DATA cells/pro600/presets.lua)
+# PRO-600: six voices of the Pro-One's board (src/ACID/ProOneBoard.cpp, as the ACID page's) as a Prophet-600
+twonk_cell(pro600 SOURCES cells/pro600/main.cpp src/ACID/ProOneBoard.cpp LUA cells/pro600/panel.lua LUA_LIB cells/runtime/neon.lua LUA_DATA cells/pro600/presets.lua)
 set_target_properties(pro600 PROPERTIES CXX_STANDARD 20)
 target_include_directories(pro600 PRIVATE ${CMAKE_SOURCE_DIR}/cells/pro600)
 set_source_files_properties(cells/pro600/main.cpp PROPERTIES COMPILE_OPTIONS "-O3")
@@ -901,7 +935,7 @@ if(CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64")
     # The core's CPU: the Pi 4's Cortex-A72. ARMv8.0 with CRC like the A53 of the Pi 3 it was
     # tuned for before, so the code runs on either; only the scheduling is the A72's. (An RK3588
     # board would take cortex-a76.cortex-a55.) The cells' shared memory needs no LSE atomics: no
-    # word there is ever read-modified-written (include/cell/Abi.hpp).
+    # word there is ever read-modified-written (src/CELLS/cell/Abi.hpp).
     set(TWONK_CPU "cortex-a72" CACHE STRING "-mcpu for the aarch64 build")
     foreach(t twonk imgui audio_backends liquidsfz chipemu ctrlr_lua ctrlr_static cell_runtime stardust_lpd)
         target_compile_options(${t} PRIVATE -mcpu=${TWONK_CPU})

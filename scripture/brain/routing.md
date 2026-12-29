@@ -28,13 +28,13 @@ A destination with several voices (ODDY, EVO, the 303s, CHIP, DRUMS, 99€) asks
 Each effect that takes notes, or control changes for its knobs, has a line of its own, FX 1 to FX 16 (`<slot>.<key>.midi.line`, given by
 `CellRack::giveLines` when the effect is put in, kept by the session). The line is a MIDI destination and a
 target of the sequencers, named after the effect ("FX 3 RESONATOR"), so notes reach that one effect whatever
-channel they are on. The names are in [FxLines.hpp](../../brain/include/FxLines.hpp). The old VACMOD destination, now
+channel they are on. The names are in [FxLines.hpp](../../brain/src/CELLS/FxLines.hpp). The old VACMOD destination, now
 ALL FX, still plays every effect at once in sessions that use it; no list offers it.
 
 Presets leave out where an insert's sidechain and notes come from: that belongs to the session.
 
 ## Code
 
-[RoutingView](../../brain/include/RoutingView.hpp) draws and patches; `CellRack::ports` lists the effects;
-[NoteRoutes](../../brain/include/NoteRoutes.hpp) turns a sequencer's target into a jack and a voice;
-[Synths](../../brain/include/Synths.hpp) says which synths are there.
+[RoutingView](../../brain/src/MIX/RoutingView.hpp) draws and patches; `CellRack::ports` lists the effects;
+[NoteRoutes](../../brain/src/NOTES/NoteRoutes.hpp) turns a sequencer's target into a jack and a voice;
+[Synths](../../brain/src/CELLS/Synths.hpp) says which synths are there.

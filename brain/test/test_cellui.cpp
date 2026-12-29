@@ -1,6 +1,6 @@
 // CellUi: a cell's panel sections read back from its program, the panel the core makes from
 // the parameters' widget types, and the Lua's hooks and drawing.
-#include "CellUi.hpp"
+#include "CELLS/CellUi.hpp"
 #include "Cell.hpp"
 #include "../cells/quadraverb/Describe.hpp"
 #include "../cells/jd990/Describe.hpp"

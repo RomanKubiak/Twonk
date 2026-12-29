@@ -1,7 +1,7 @@
 // The 3630 and BBE 362 inserts: lemus's circuits (cells/comp3630/upstream, cells/bbe362/upstream) run
 // alone against their cells, the same to the bit; then what the cells add - the sidechain, STEREO LINK,
 // MIX, POWER passing the dry sound, resting on silence - the texts, the presets, a NaN.
-#include "CellHost.hpp"
+#include "CELLS/CellHost.hpp"
 #include "a3630/core/unit.h"
 #include "bbe362/core/unit.h"
 

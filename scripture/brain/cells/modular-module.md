@@ -522,7 +522,7 @@ its knobs, what it costs.
 **A module costs** its knobs + its settings + its inputs + 1 for its place; a new Faust program 1 more. SLEW and FOLD take 6 each.
 Every further copy (`sl2`) costs the same again, without the Faust program's.
 
-**When the values run out**, the test says so: `rack::layout().count <= cell::maxParams`. Then, in `brain/include/cell/Abi.hpp`:
+**When the values run out**, the test says so: `rack::layout().count <= cell::maxParams`. Then, in `brain/src/CELLS/cell/Abi.hpp`:
 
 1. raise `maxParams`, in steps of 64, and add 1 to `abiVersion`;
 2. rebuild every test program: `cd brain/test && make clean && make`;

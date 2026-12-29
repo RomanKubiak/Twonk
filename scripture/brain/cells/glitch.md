@@ -9,7 +9,7 @@ per-effect filter, pan, mix and gain of the original left out, and the panel is 
 | The cell: values, texts, meters | [brain/cells/glitch/main.cpp](../../../brain/cells/glitch/main.cpp) |
 | The sequencer and the effects: `glitch::Glitcher` | [brain/cells/glitch/Glitcher.hpp](../../../brain/cells/glitch/Glitcher.hpp), [Glitcher.cpp](../../../brain/cells/glitch/Glitcher.cpp) |
 | CRUSH's converter: ALIENATOR's `alien::Unit` | [brain/cells/alienator/Alienator.hpp](../../../brain/cells/alienator/Alienator.hpp) |
-| DRIVE's pedals: the odyssey board's `odyssey::Drive` and the Pro-One's `ToneBender`, as in the DRIVE insert | [limbs/odyssey/include/Drive.hpp](../../../limbs/odyssey/include/Drive.hpp), [brain/include/ToneBender.hpp](../../../brain/include/ToneBender.hpp) |
+| DRIVE's pedals: the odyssey board's `odyssey::Drive` and the Pro-One's `ToneBender`, as in the DRIVE insert | [limbs/odyssey/include/Drive.hpp](../../../limbs/odyssey/include/Drive.hpp), [brain/src/AUDIO/ToneBender.hpp](../../../brain/src/AUDIO/ToneBender.hpp) |
 | BBD, SPRING, DROP: the engines of the inserts of those names | [BucketBrigade.hpp](../../../brain/cells/bbd/BucketBrigade.hpp), [Spring.hpp](../../../brain/cells/spring/Spring.hpp), [DropShifter.hpp](../../../brain/cells/drop/DropShifter.hpp) |
 | The panel | [brain/cells/glitch/panel.lua](../../../brain/cells/glitch/panel.lua) |
 | Tests | [test_glitch.cpp](../../../brain/test/test_glitch.cpp) (the packing, the timing, each effect, RANDOM and AMOUNT, the pads, the cell against the sequencer), the panel in [test_cellui.cpp](../../../brain/test/test_cellui.cpp) |

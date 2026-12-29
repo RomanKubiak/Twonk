@@ -1,7 +1,7 @@
 // When the odyssey board is unplugged and plugged back in, sending to its old ALSA
 // port does not fail, so the link has to notice for itself. LinkWatch is that decision.
 
-#include "LinkWatch.hpp"
+#include "CORE/LinkWatch.hpp"
 
 #include <cstdio>
 

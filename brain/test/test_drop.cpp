@@ -1,6 +1,6 @@
 // The DROP insert: the shifter on the bench (cells/drop/DropShifter.hpp) - the pitch it makes, the
 // splices' smoothness, DROP off and GLIDE, the crush - then the cell against it, sample for sample.
-#include "CellHost.hpp"
+#include "CELLS/CellHost.hpp"
 #include "DropShifter.hpp"
 
 #include <algorithm>

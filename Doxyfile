@@ -7,10 +7,10 @@ OUTPUT_DIRECTORY       = scripture/api
 HTML_OUTPUT            = html
 CREATE_SUBDIRS         = NO
 INPUT                  = README.md scripture \
-                         brain/include brain/src brain/tools brain/cells \
+                         brain/src brain/tools brain/cells \
                          brain/libctrlr/include brain/libctrlr/src \
                          brain/mixer/include brain/mixer/src \
-                         eyes/video/include eyes/video/src eyes/c2/src \
+                         eyes/c2/src \
                          limbs/evolver/include limbs/evolver/src \
                          limbs/odyssey/include limbs/odyssey/src \
                          limbs/prophet/include limbs/prophet/src limbs/prophet/tools \
@@ -18,7 +18,7 @@ INPUT                  = README.md scripture \
                          limbs/xiaosynth/firmware/src
 USE_MDFILE_AS_MAINPAGE = README.md
 IMAGE_PATH             = scripture/limbs/amnesia
-FILE_PATTERNS          = *.hpp *.h *.cpp *.c *.inc *.md
+FILE_PATTERNS          = *.hpp *.h *.cpp *.c *.inc *.dox *.md
 RECURSIVE              = YES
 EXCLUDE_PATTERNS       = */third_party/* */build/* */.pio/* */upstream/* */vst2/*
 EXTENSION_MAPPING      = inc=C++

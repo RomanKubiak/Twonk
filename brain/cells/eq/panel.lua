@@ -1,5 +1,5 @@
 -- EQ's panel, on the rack kit (cells/runtime/rack.lua): its strip and its full view. The curve is what the
--- filters of brain/src/Equalizer.cpp do, 20 Hz .. 20 kHz, +-24 dB.
+-- filters of brain/src/AUDIO/Equalizer.cpp do, 20 Hz .. 20 kHz, +-24 dB.
 
 local cos = math.cos
 -- a section's gain in dB at w, as the cookbook has it: b0, b1, b2, a0, a1, a2

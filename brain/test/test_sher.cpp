@@ -14,7 +14,7 @@
 #include "../cells/sher/main.cpp"
 #undef main
 
-#include "CellHost.hpp"
+#include "CELLS/CellHost.hpp"
 #include "sher_keys.h"
 #include "sher_presets.h"
 

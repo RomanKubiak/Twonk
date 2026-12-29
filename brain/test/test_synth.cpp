@@ -1,8 +1,8 @@
 // The piano roll model and its playback. Notes here have length, so the player
 // has to release what it started - the failure modes are a stuck note and a
 // dropped one, and both are silent unless something checks.
-#include "SynthPattern.hpp"
-#include "SynthPlayer.hpp"
+#include "ROLL/SynthPattern.hpp"
+#include "ROLL/SynthPlayer.hpp"
 
 #include "link_stub.hpp"
 

@@ -6,7 +6,7 @@
 #include "../cells/jd990/main.cpp"
 #undef main
 
-#include "CellHost.hpp"
+#include "CELLS/CellHost.hpp"
 
 #include <atomic>
 #include <chrono>

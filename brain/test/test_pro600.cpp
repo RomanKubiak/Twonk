@@ -19,14 +19,14 @@
 #include <thread>
 #include <vector>
 #define private public   // the voices' phases and drift, to begin as the board does
-#include "ProOneBoard.hpp"
+#include "ACID/ProOneBoard.hpp"
 #include "../cells/pro600/Voices.hpp"
 #undef private
 #define main pro600Main
 #include "../cells/pro600/main.cpp"
 #undef main
 
-#include "CellHost.hpp"
+#include "CELLS/CellHost.hpp"
 
 namespace {
 

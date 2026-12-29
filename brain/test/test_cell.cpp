@@ -2,7 +2,7 @@
 // stardust_lpd_test): its output, one block late, sample for sample against StardustCore run here;
 // its descriptor, texts and meters; a cell killed, then one frozen, each started again with its
 // values; dry blocks while it is down.
-#include "CellHost.hpp"
+#include "CELLS/CellHost.hpp"
 #include "StardustCore.h"
 
 #include <algorithm>

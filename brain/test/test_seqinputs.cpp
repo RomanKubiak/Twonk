@@ -1,6 +1,6 @@
 // Many MIDI inputs on one ALSA client, and the clock from one of them, against the real sequencer.
-#include "MidiClockIn.hpp"
-#include "SeqInputs.hpp"
+#include "MIDI/MidiClockIn.hpp"
+#include "MIDI/SeqInputs.hpp"
 
 #include <alsa/asoundlib.h>
 

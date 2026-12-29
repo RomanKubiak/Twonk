@@ -1,8 +1,8 @@
 // The X/Y pad: three fingers, three points; their physics, and the take with all three.
 
-#include "ModMatrix.hpp"
-#include "Parameters.hpp"
-#include "XyPad.hpp"
+#include "MOD/ModMatrix.hpp"
+#include "CORE/Parameters.hpp"
+#include "MOD/XyPad.hpp"
 
 #include <algorithm>
 #include <cmath>

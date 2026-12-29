@@ -1,4 +1,4 @@
-#include "Laika.hpp"
+#include "ACID/Laika.hpp"
 #include "Instrument.hpp"
 
 /// @file laika/main.cpp

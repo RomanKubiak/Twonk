@@ -18,22 +18,22 @@ The VST3 wrapper, the ThorVG editor and the build are left out; the brain draws 
 
 ## As a DRUMSYNTH model
 
-It is the BELL model of the drum tracks: a cell for each voice that plays it (`src/DrumSynth.cpp`).
+It is the BELL model of the drum tracks: a cell for each voice that plays it (`src/DRUMS/DrumSynth.cpp`).
 Its controls are the plugin's five knobs in its order (BITE, DECAY, TONE, DRIVE, GAIN, 0..1, ids
 `nb.*`), and TUNE, ours: the plugin is played by the MIDI note (C4 is 540/800 Hz), a drum track
 by its step's pitch, so TUNE (-24..+24 semitones) and the step's pitch are added to C4. A hit's
 level is the note's velocity; its cutoff moves TONE, its decay DECAY and its reso BITE by up to
 half their range, for that hit alone (what GROOVE moves over a pattern).
 
-Presets (`src/DrumPresets.cpp`, group NIJIMON BELL): the plugin's five, MIDNIGHT FART to SMOKE
+Presets (`src/DRUMS/DrumPresets.cpp`, group NIJIMON BELL): the plugin's five, MIDNIGHT FART to SMOKE
 VOMIT, and five tunings of ours (group TUNED). test_drum_cells plays each of the ten through the
 core and compares it with the engine alone: the same, sample for sample.
 
 ## The panel
 
-`src/BellPanel.cpp` draws the plugin's editor in the brain's glitch style: its three pictures turned
+`src/DRUMS/BellPanel.cpp` draws the plugin's editor in the brain's glitch style: its three pictures turned
 into 8-bit sprites by `tools/nijimon_sprites.py` (rsvg-convert, then runs of one colour in
-`src/NijimonSprites.inc`), with a neon edge, the city's windows flickering and the scene reflected on
+`src/DRUMS/NijimonSprites.inc`), with a neon edge, the city's windows flickering and the scene reflected on
 the road in scanlines; the burnout smokes harder and the picture tears (rows jump, the colours split)
 when the track's level jumps, which is a hit. Under it, or beside it on a wide panel: the preset
 (where there is room; the model bar above has it too), the six knobs with upstream's ring of ticks,

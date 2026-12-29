@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Turn the drum kits of a Twisted Electrons Blast Beats SD card into drum synth presets.
 
-    python3 brain/tools/blast_kits.py food/blastbeats-factory-card.zip > brain/src/BlastKits.inc
+    python3 brain/tools/blast_kits.py food/blastbeats-factory-card.zip > brain/src/DRUMS/BlastKits.inc
 
 Reads /KITS/BANKn/DRUMn.BB straight from the card's zip and prints one BLAST preset per voice of
 each kit (KICK, SNARE, TOM, C.HAT, O.HAT, CYMBAL) as make(...) lines for DrumPresets.cpp. A voice

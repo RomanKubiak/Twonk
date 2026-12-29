@@ -1,7 +1,7 @@
 // Every insert's own presets (cells/<name>/presets.txt) played through its cell, a bar of drums and a chord into each:
 // the values are ones it has, in their range; what comes out is there, is finite and is not far louder than what went in.
 // "./test_insert_sounds NAME..." plays only those, "-v" writes each preset's level.
-#include "CellHost.hpp"
+#include "CELLS/CellHost.hpp"
 
 #include <algorithm>
 #include <chrono>

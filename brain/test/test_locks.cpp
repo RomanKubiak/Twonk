@@ -2,9 +2,9 @@
 // blocks are, over the one that is set, and is back by itself; notes keep their frames. The cell is this program
 // again: its output is its values.
 #include "Cell.hpp"
-#include "CcLocks.hpp"
-#include "CellHost.hpp"
-#include "ParamLock.hpp"
+#include "SAMPLER/CcLocks.hpp"
+#include "CELLS/CellHost.hpp"
+#include "DRUMS/ParamLock.hpp"
 #include "cell/Lock.hpp"
 
 #include <chrono>

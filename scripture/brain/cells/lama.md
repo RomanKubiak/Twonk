@@ -1,8 +1,8 @@
 # lama: the ACID LAMA
 
 A singing monk on the ACID page: one voice that sings vowels, played on the keys or with a finger on his pad, and put
-through what the rest of the page is for. [Lama.hpp](../../../brain/include/Lama.hpp),
-[Lama.cpp](../../../brain/src/Lama.cpp), his face [LamaPanel.cpp](../../../brain/src/LamaPanel.cpp), the process
+through what the rest of the page is for. [Lama.hpp](../../../brain/src/ACID/Lama.hpp),
+[Lama.cpp](../../../brain/src/ACID/Lama.cpp), his face [LamaPanel.cpp](../../../brain/src/ACID/LamaPanel.cpp), the process
 [main.cpp](../../../brain/cells/lama/main.cpp). It is one of the
 [instrument cells](../cells.md#instruments-abi-10): up to four, `lama.1.*` to `lama.4.*`, each with a mixer track (ACID
 LAMA, ACID LAMA 2...) and a MIDI OUT destination.
@@ -38,7 +38,7 @@ glitch box works on slips his picture the same way.
 
 On the pad SCALE lays the notes on a scale (from C) and SPAN is its width, one to three octaves; FREE slides between them.
 
-SEQUENCER is the one the Pro-One, the Wasp and the PIF have ([StepSeq.hpp](../../../brain/include/StepSeq.hpp)): three
+SEQUENCER is the one the Pro-One, the Wasp and the PIF have ([StepSeq.hpp](../../../brain/src/NOTES/StepSeq.hpp)): three
 pages of sixteen values, here PITCH, VOWEL and CUTOFF to begin with, drawn as bars. DICE THE PAGE throws new ones, on a
 pitch page out of a minor chord and its neighbours.
 

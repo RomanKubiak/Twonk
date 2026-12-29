@@ -1,8 +1,8 @@
 // The thermal camera's picture as PARTIALS' levels, the small display's characters, and the
 // Prophet's status message.
-#include "DeviceStatus.hpp"
-#include "QwiicDevices.hpp"
-#include "ThermalPartials.hpp"
+#include "CONFIG/DeviceStatus.hpp"
+#include "CONTROL/QwiicDevices.hpp"
+#include "DRONE/ThermalPartials.hpp"
 
 #include <algorithm>
 #include <cstdio>

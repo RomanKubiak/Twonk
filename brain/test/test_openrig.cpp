@@ -11,7 +11,7 @@
 #include <thread>
 #include <vector>
 
-#include "CellHost.hpp"
+#include "CELLS/CellHost.hpp"
 #include "Pedals.hpp"
 
 static int failures = 0;

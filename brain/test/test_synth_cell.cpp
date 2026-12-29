@@ -2,7 +2,7 @@
 // (SynthCell): each one sample for sample the synth run here, with notes, bend and its step
 // sequencer on the transport; what it shows; the Pro-One's memory there and back, and kept over a
 // restart; stopped when it is off.
-#include "SynthCell.hpp"
+#include "CELLS/SynthCell.hpp"
 
 #include <algorithm>
 #include <cmath>

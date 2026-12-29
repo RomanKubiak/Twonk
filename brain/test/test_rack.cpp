@@ -1,9 +1,9 @@
 // The ATTACK drum model (the RackAttack): the scales are the manual's, the oscillators, crack,
 // filter and envelopes do what they say, and every factory sound plays, stays in range and stops.
-#include "DrumModels.hpp"
-#include "DrumPresets.hpp"
-#include "DrumSynth.hpp"
-#include "RackDrum.hpp"
+#include "DRUMS/DrumModels.hpp"
+#include "DRUMS/DrumPresets.hpp"
+#include "DRUMS/DrumSynth.hpp"
+#include "DRUMS/RackDrum.hpp"
 
 #include <algorithm>
 #include <cmath>

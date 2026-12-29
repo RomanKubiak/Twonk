@@ -1,11 +1,11 @@
 // CellRack: a cell per slot whose effect is one, started and stopped with the slot's type; the
 // slot's values registered from what the cell describes (a session's waiting in the stash), its
 // panel made from its program's sections, and all of it retired after it.
-#include "CellMidi.hpp"
-#include "CellRack.hpp"
-#include "LoopCell.hpp"
-#include "Effects.hpp"
-#include "Parameters.hpp"
+#include "CELLS/CellMidi.hpp"
+#include "CELLS/CellRack.hpp"
+#include "LOOP/LoopCell.hpp"
+#include "AUDIO/Effects.hpp"
+#include "CORE/Parameters.hpp"
 
 #include <algorithm>
 #include <chrono>

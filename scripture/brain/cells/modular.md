@@ -26,7 +26,7 @@ into it, its outputs are mixer strips, notes come in as CV and gates and go out 
 | MULT, AUDIO I/O, CV > MIDI | [Utility.hpp](../../../brain/cells/modular/Utility.hpp) |
 | Filters, sine, clipping, doubling the rate, the 90 degree network | [Dsp.hpp](../../../brain/cells/modular/Dsp.hpp) |
 | The page; the factory's patches | [panel.lua](../../../brain/cells/modular/panel.lua), [patches.lua](../../../brain/cells/modular/patches.lua) |
-| The core's side: the tab, the strips, the values outside the cell | [Rack99.hpp](../../../brain/include/Rack99.hpp), [Rack99View.cpp](../../../brain/src/Rack99View.cpp), `App::followRack`, `App::rackMidiOut`, `CellRack::addRack` |
+| The core's side: the tab, the strips, the values outside the cell | [Rack99.hpp](../../../brain/src/99E/Rack99.hpp), [Rack99View.cpp](../../../brain/src/99E/Rack99View.cpp), `App::followRack`, `App::rackMidiOut`, `CellRack::addRack` |
 | Tests | [test_modular.cpp](../../../brain/test/test_modular.cpp); the page's in [test_cellui.cpp](../../../brain/test/test_cellui.cpp), the core's side in [test_cellrack.cpp](../../../brain/test/test_cellrack.cpp) |
 
 ## Using it

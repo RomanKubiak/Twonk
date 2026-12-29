@@ -6,11 +6,11 @@ and the master can have one; there are 8 at a time, and a slot beyond them passe
 
 | Part | Where |
 |---|---|
-| One slot's loop: levels, the dry signal's delay, the measuring | [ExternalLoop.hpp](../../brain/include/ExternalLoop.hpp), [ExternalLoop.cpp](../../brain/src/ExternalLoop.cpp) |
-| The loops, the inputs they take and the outputs they send to (`runLoop`) | [ChannelMixer.cpp](../../brain/src/ChannelMixer.cpp) |
-| The slots' parameters `<slot>.ext.*`, MEASURE's answers | [ExternalInserts.cpp](../../brain/src/ExternalInserts.cpp) |
-| The devices by name | [ExternalDevices.cpp](../../brain/src/ExternalDevices.cpp) |
-| The panel, the devices' page | `MixerView::drawExternal`, `drawDevices`, [MixerView.cpp](../../brain/src/MixerView.cpp) |
+| One slot's loop: levels, the dry signal's delay, the measuring | [ExternalLoop.hpp](../../brain/src/MIX/ExternalLoop.hpp), [ExternalLoop.cpp](../../brain/src/MIX/ExternalLoop.cpp) |
+| The loops, the inputs they take and the outputs they send to (`runLoop`) | [ChannelMixer.cpp](../../brain/src/MIX/ChannelMixer.cpp) |
+| The slots' parameters `<slot>.ext.*`, MEASURE's answers | [ExternalInserts.cpp](../../brain/src/MIX/ExternalInserts.cpp) |
+| The devices by name | [ExternalDevices.cpp](../../brain/src/MIX/ExternalDevices.cpp) |
+| The panel, the devices' page | `MixerView::drawExternal`, `drawDevices`, [MixerView.cpp](../../brain/src/MIX/MixerView.cpp) |
 | Tests | [test_external.cpp](../../brain/test/test_external.cpp) |
 
 It is the one insert that is not a cell: it needs the device's channels, which only the core has.
@@ -50,7 +50,7 @@ picking it there puts the effect in with all of that set and ON.
 - Two slots with the same device use the same cables: the panel says so.
 
 They are this brain's, not a session's: `external-devices.conf` beside the preferences
-([ExternalDevices.hpp](../../brain/include/ExternalDevices.hpp)).
+([ExternalDevices.hpp](../../brain/src/MIX/ExternalDevices.hpp)).
 
 ## The round trip
 

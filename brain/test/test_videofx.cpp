@@ -3,10 +3,10 @@
 // C2's picture and stats coming back over the network (played by a socket here), and its touch
 // screen as modulation sources.
 
-#include "ModSources.hpp"
-#include "OscSender.hpp"
-#include "Parameters.hpp"
-#include "VideoControl.hpp"
+#include "MOD/ModSources.hpp"
+#include "VJ/OscSender.hpp"
+#include "CORE/Parameters.hpp"
+#include "VJ/VideoControl.hpp"
 
 #include <arpa/inet.h>
 #include <netinet/in.h>

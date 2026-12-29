@@ -1,6 +1,6 @@
 // The COMB insert: NULL JSFX's engine (cells/comb/upstream) run alone against its cell, for each of
 // the eleven factory presets (presets.txt) - the same to the bit - then MIX, NOTE, the texts, and a NaN.
-#include "CellHost.hpp"
+#include "CELLS/CellHost.hpp"
 #include "CombFilterDSP.hpp"
 
 #include <chrono>
