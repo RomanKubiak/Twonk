@@ -45,6 +45,8 @@ int InsertPresets::categoryOf(int type)
     case fx::tube2k2m:
     case fx::comp3630:
     case fx::bbe362:
+    case fx::riot:
+    case fx::endless:
     case fx::stardust: return 1;
     case fx::drive:
     case fx::openrig:

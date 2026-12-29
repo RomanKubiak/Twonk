@@ -20,7 +20,7 @@ EXTERNAL). Taking the cable out leaves the detector with silence.
 | Column | Jacks |
 |---|---|
 | Sources | the MIDI inputs, each lane of the NOTES devices, the roll's voices, the MIDI tracks, the 303s, the 99€ rack's CV > MIDI |
-| EFFECTS | the inserts that take notes (VACMOD, RESONATOR, SHER, JD-990) or control changes (DELAY) |
+| EFFECTS | the inserts that take notes (VACMOD, RESONATOR, SHER, JD-990) or control changes (DELAY, RIOT, ENDLESS) |
 | Destinations | the instruments there are: outboard, CHIP slots in use, the synths of ACID and POLY, the 99€ rack, the enabled devices |
 
 A destination with several voices (ODDY, EVO, the 303s, CHIP, DRUMS, 99€) asks which one.

@@ -741,7 +741,7 @@ int main(int, char** argv)
     // somewhere in the full view (the FILTER's with the model it goes with)
     {
         std::vector<const char*> racks = {"bbd", "filter", "spring", "stardust_rack", "tube2k2m", "drive", "openrig", "vacmod", "ps101", "drop", "grains", "eq", "comp", "plate",
-                                          "alienator", "tresonator", "glitch", "sher", "tuner", "resonator", "comb", "delay", "metasonix", "comp3630", "bbe362"};
+                                          "alienator", "tresonator", "glitch", "sher", "tuner", "resonator", "comb", "delay", "riot", "endless", "metasonix", "comp3630", "bbe362"};
         if (std::ifstream("./quadraverb_test")) racks.push_back("quadraverb");
         if (std::ifstream("./lex224_test")) racks.push_back("lex224");
         for (const char* rack : racks)

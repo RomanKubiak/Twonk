@@ -64,6 +64,8 @@ const std::array<TypeInfo, typeCount>& types()
         t[jd990].name = "JD-990";
         t[lex224].name = "LEX 224";
         t[delay].name = "DELAY";
+        t[riot].name = "RIOT";
+        t[endless].name = "ENDLESS";
         return t;
     }();
     return list;

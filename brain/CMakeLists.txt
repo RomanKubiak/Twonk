@@ -521,6 +521,9 @@ set_source_files_properties(${RINGS_SOURCES} ${RINGS}/mb/mb_resample.cpp PROPERT
 twonk_cell(comb SOURCES cells/comb/main.cpp RACK LUA cells/comb/panel.lua PRESETS cells/comb/presets.txt)
 # DELAY: a digital delay of up to 40 s with four filtered taps, in time with the clock
 twonk_cell(delay SOURCES cells/delay/main.cpp RACK LUA cells/delay/panel.lua PRESETS cells/delay/presets.txt)
+# RIOT: a compressor for drums, with its own dirt; ENDLESS: a sustainer that holds a note's partials
+twonk_cell(riot SOURCES cells/riot/main.cpp RACK LUA cells/riot/panel.lua PRESETS cells/riot/presets.txt)
+twonk_cell(endless SOURCES cells/endless/main.cpp RACK LUA cells/endless/panel.lua PRESETS cells/endless/presets.txt)
 # PS-101: the Eventide Instant Phaser, from its manual and schematic; its rack face in Lua
 twonk_cell(ps101 SOURCES cells/ps101/main.cpp RACK LUA cells/ps101/panel.lua PRESETS cells/ps101/presets.txt)
 # METASONIX: the TX-1, TX-2, TM-1 and TM-7 tube units as netlists solved sample by sample; -O3, which

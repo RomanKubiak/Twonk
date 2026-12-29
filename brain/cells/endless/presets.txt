@@ -1,0 +1,127 @@
+# ENDLESS's own presets, for the effect list. "preset NAME", then "id value"; a value not named is its default.
+preset Long Lead
+preset Always On
+length 1
+preset Pedal Only
+sustain 0.55
+ring 0
+attack 0.45
+preset Red Box
+sustain 0.65
+ring 0
+attack 0.6
+tone -0.1
+gate 0.5
+preset Squashed Clean
+sustain 0.8
+ring 0
+attack 0.15
+tone 0.1
+preset Magnet Bow
+sustain 0.6
+length 1
+bloom 0.6
+attack 0.1
+damp 0.4
+preset Slow Bow
+sustain 0.55
+length 1
+bloom 0.85
+attack 0.05
+drift 0.25
+tone -0.2
+preset Bowed Octaves
+sustain 0.55
+length 1
+bloom 0.6
+down 0.35
+up 0.25
+drift 0.2
+preset Fuzz for Ever
+sustain 0.6
+length 1
+heat 0.7
+tone -0.25
+down 0
+gate 0.5
+level -0.15
+preset Warm Heat
+sustain 0.5
+length 0.75
+heat 0.35
+tone -0.2
+level -0.1
+preset Two Minute Tail
+length 0.98
+bloom 0.3
+drift 0.3
+width 0.7
+preset Bass Drone
+sustain 0.5
+length 1
+damp 0.7
+down 0.3
+width 0
+drift 0.05
+tone -0.35
+preset Stacked Choir
+sustain 0.45
+length 0.85
+notes 1
+bloom 0.6
+up 0.3
+drift 0.5
+width 1
+level -0.2
+preset Frozen Chord
+sustain 0.4
+length 1
+notes 1
+bloom 0.45
+drift 0.35
+width 0.8
+level -0.2
+preset Glass Organ
+sustain 0.6
+length 1
+up 0.7
+bloom 0.35
+attack 0.1
+drift 0.1
+tone 0.2
+level -0.2
+preset Church Floor
+sustain 0.55
+length 1
+down 0.8
+bloom 0.55
+drift 0.2
+width 0.6
+tone -0.3
+level -0.15
+preset Piano Without End
+sustain 0.35
+length 0.8
+attack 0.7
+bloom 0.3
+damp 0.4
+preset Seasick
+sustain 0.5
+length 0.9
+drift 1
+width 1
+bloom 0.4
+preset Behind the Note
+sustain 0.3
+length 0.6
+ring 0.45
+mix 0.6
+bloom 0.5
+preset Broken Amplifier
+sustain 0.75
+length 0.85
+heat 1
+up 0.4
+tone -0.4
+gate 0.6
+level -0.25
