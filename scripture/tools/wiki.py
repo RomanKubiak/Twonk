@@ -391,7 +391,7 @@ def main():
     a.add_argument('--check', action='store_true')
     o = a.parse_args()
     if os.path.isdir(o.out):
-        if os.listdir(o.out) and not os.path.exists(os.path.join(o.out, '_Sidebar.md')):
+        if set(os.listdir(o.out)) - {'.git'} and not os.path.exists(os.path.join(o.out, '_Sidebar.md')):
             sys.exit(f'{o.out} holds something that is not a wiki: not touched')
         for f in os.listdir(o.out):   # a clone's .git stays
             if f != '.git':
