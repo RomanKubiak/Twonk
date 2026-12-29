@@ -16,6 +16,3 @@
 [submodule "brain/cells/lex224/upstream"]
 	path = brain/src/MIXER/LEX224/upstream
 	url = https://github.com/temaniak/cineolX.git
-[submodule "JUCE"]
-	path = JUCE
-	url = https://github.com/juce-framework/JUCE.git
