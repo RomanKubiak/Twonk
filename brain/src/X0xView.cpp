@@ -2,6 +2,7 @@
 
 #include "ChannelMixer.hpp"
 
+#include "ParamLocks.hpp"
 #include "Parameters.hpp"
 #include "StepGrid.hpp"
 #include "Theme.hpp"
@@ -87,6 +88,7 @@ void X0xView::drawProperties(int index, ImVec2 pos, ImVec2 size)
         pickerHost = &view;
         groovePicker = view.groovePicker;
         view.groovePicker = false;
+        lockPicker = -2;
         pickerGroup = -1;
     }
 }
@@ -315,6 +317,8 @@ void X0xView::script(const std::string& steps)
             addMachineTab(drm::ofTab(step));
         else if (step == "edit" && !listedTracks().empty())   // the first track's own page
             setExpanded(listedTracks().front(), true, false);
+        else if (step.rfind("lock", 0) == 0)   // once its cell is there: what can be locked comes with it
+            waitingLocks.push_back(step.size() > 4 ? std::atoi(step.c_str() + 4) : -1);
         else if (step == "panel")
             panelShown = !panelShown;
         else if (packs.findMachine(step) >= 0)
@@ -333,6 +337,24 @@ void X0xView::notify(const std::string& text)
 void X0xView::draw(ImVec2 pos, ImVec2 size)
 {
     tabs.prune(sequencer);
+    if (!waitingLocks.empty() && locks && !listedTracks().empty()) {
+        const int track = listedTracks().front();
+        const std::vector<plock::Choice> all = locks->choices(track);
+        if (all.size() > 1) {
+            for (const int c : std::exchange(waitingLocks, {})) {
+                if (c < 0) openLockPicker(track, -1);
+                if (c < 0 || c >= static_cast<int>(all.size())) continue;
+                plock::Lane lane;
+                lane.param = all[static_cast<std::size_t>(c)].id;
+                for (int s = c % 3; s < 16; s += 3) {
+                    lane.turn(s, true);
+                    lane.setValue(s, static_cast<float>(s) / 15.0f);
+                    lane.step[static_cast<std::size_t>(s)].ratchet = s % 4 == 0 ? 4 : 1;
+                }
+                sequencer.tracks()[static_cast<std::size_t>(track)].locks().push_back(std::move(lane));
+            }
+        }
+    }
     if (ownsTrack(editingTrack)) {   // a track's own page: the whole view, no tabs
         SequencerView::draw(pos, size);
     } else {

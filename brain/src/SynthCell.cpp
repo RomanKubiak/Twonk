@@ -84,6 +84,7 @@ void InstrumentCell::begin(unsigned int frames, const cell::Transport& now)
     const bool up = h && h->live();
     const unsigned tail = noteTail.load(std::memory_order_acquire);
     unsigned head = noteHead.load(std::memory_order_relaxed);
+    const std::size_t holds = std::exchange(heldCount, 0);
     if (!up || !sounding.load(std::memory_order_relaxed)) {   // nobody to play them: the notes are gone
         noteHead.store(tail, std::memory_order_release);
         timedCount = 0;
@@ -101,6 +102,7 @@ void InstrumentCell::begin(unsigned int frames, const cell::Transport& now)
     for (int c = 0; c < cell::ctlCount; ++c)
         if (c != cell::ctlMemorySets && (c < controlCount || c >= cell::ctlOn))
             panel.control[c].store(control(c), std::memory_order_relaxed);
+    for (std::size_t i = 0; i < holds; ++i) panel.control[held[i].first].store(held[i].second, std::memory_order_relaxed);
     panel.control[cell::ctlMemorySets].store(sets, std::memory_order_release);
 
     cell::Transport t = now;

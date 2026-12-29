@@ -107,6 +107,7 @@ add_executable(twonk
     src/DeviceIcons.cpp
     src/Sequencer.cpp
     src/SequencerView.cpp
+    src/ParamLocks.cpp
     src/SamplerView.cpp
     src/DrumSynth.cpp
     src/DrumParams.cpp

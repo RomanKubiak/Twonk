@@ -1,6 +1,7 @@
 #include "Widgets/Touch.hpp"
 #include "SequencerView.hpp"
 
+#include "ParamLocks.hpp"
 #include "Parameters.hpp"
 #include "SamplePacks.hpp"
 #include "StepGrid.hpp"
@@ -110,6 +111,7 @@ void SequencerView::openStepMenu(int trackIndex, int step)
 {
     menuTrack = trackIndex;
     menuStep = std::clamp(step, 0, Track::maxSteps - 1);
+    menuLane = -1;
     menuPress = -1;
     menuAnchorPending = true;
 }
@@ -131,16 +133,17 @@ void SequencerView::draw(ImVec2 pos, ImVec2 size)
         // next frame) - otherwise drawProperties(-1) indexes the parameter list out of bounds.
         const int idx = editingTrack;
         ImVec2 rowPos(pos.x, pos.y + Theme::px(rowGap));
-        const float rowH = drawTrackRow(tracks[static_cast<std::size_t>(idx)], idx, rowPos, size.x, true);
+        float rowH = drawTrackRow(tracks[static_cast<std::size_t>(idx)], idx, rowPos, size.x, true);
+        rowH += drawLaneEditor(tracks[static_cast<std::size_t>(idx)], idx, ImVec2(rowPos.x, rowPos.y + rowH), ImVec2(size.x, size.y - rowH));
         updateGesture();
         const ImVec2 propPos(pos.x, rowPos.y + rowH);
         const ImVec2 propSize(size.x, pos.y + size.y - propPos.y);
-        if (!pickerOpen) groovePicker = false;
+        if (!pickerOpen) groovePicker = false, lockPicker = -2;
         drawProperties(idx, propPos, propSize);
         if (pickerOpen)
-            drawPicker(idx, pos, size);
+            drawPicker(lockPicker > -2 ? lockTrack : idx, pos, size);
         if (menuTrack >= 0)
-            drawStepMenu(pos, size);
+            menuLane >= 0 ? drawLockMenu(pos, size) : drawStepMenu(pos, size);
         if (removeAsk >= 0)
             drawRemoveAsk(pos, size);
         return;
@@ -155,7 +158,10 @@ void SequencerView::draw(ImVec2 pos, ImVec2 size)
     // a copy: a row may remove its track
     const std::vector<int> lane = listedTracks();
     for (int i : lane)
+    {
         rowPos.y += drawTrackRow(tracks[static_cast<std::size_t>(i)], i, rowPos, width, false);
+        rowPos.y += drawLanes(tracks[static_cast<std::size_t>(i)], i, rowPos, width);
+    }
 
     // the empty space under the last track adds one, while there are any left to add
     if (roomToAdd()) {
@@ -171,7 +177,7 @@ void SequencerView::draw(ImVec2 pos, ImVec2 size)
 
     // touch: dragging the list scrolls it (taps were suppressed by widgets::isTap) - unless the
     // drag started on a step and went sideways, which paints steps instead
-    const bool stepGesture = gesture == Gesture::pending || gesture == Gesture::paint || gesture == Gesture::consumed;
+    const bool stepGesture = gesture == Gesture::pending || gesture == Gesture::paint || gesture == Gesture::consumed || gesture == Gesture::value;
     if (!stepGesture && menuTrack < 0 &&
         ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) &&
         ImGui::IsMouseDragging(ImGuiMouseButton_Left, Theme::px(14.0f)))
@@ -179,7 +185,9 @@ void SequencerView::draw(ImVec2 pos, ImVec2 size)
 
     ImGui::EndChild();
     if (menuTrack >= 0)
-        drawStepMenu(pos, size);
+        menuLane >= 0 ? drawLockMenu(pos, size) : drawStepMenu(pos, size);
+    if (pickerOpen && lockPicker > -2 && ownsTrack(lockTrack))   // a lane's name tapped
+        drawPicker(lockTrack, pos, size);
     if (removeAsk >= 0)
         drawRemoveAsk(pos, size);
     if (addAsk)
@@ -286,12 +294,14 @@ void SequencerView::drawRemoveAsk(ImVec2 pos, ImVec2 size)
     drawList->AddRect(p0, p1, Theme::ink(Theme::outlineAlpha), Theme::px(9.0f), Theme::px(2.0f));
 
     const TrackNames names = trackNames(removeAsk >= 0 ? removeAsk : 0);
-    const std::string question = "REMOVE " + names.title + (names.subtitle.empty() ? "" : " " + names.subtitle) + "?";
+    const plock::Lane* lane = laneOf(removeAsk, removeLane);
+    const std::string question = lane ? "REMOVE THE LOCK OF " + locks->name(removeAsk, lane->param) + "?"
+                                      : "REMOVE " + names.title + (names.subtitle.empty() ? "" : " " + names.subtitle) + "?";
     const float pad = Theme::px(14.0f);
     widgets::textCentered(ImVec2(p0.x, p0.y + pad), ImVec2(p1.x, p0.y + pad + Theme::px(24.0f)), question.c_str(), Theme::px(18.0f),
                           Theme::ink(Theme::textAlpha));
     widgets::textCentered(ImVec2(p0.x, p0.y + pad + Theme::px(26.0f)), ImVec2(p1.x, p0.y + pad + Theme::px(44.0f)),
-                          "ITS STEPS, SOUND AND MIXER SETTINGS ARE CLEARED", Theme::px(11.0f), Theme::ink(Theme::labelAlpha));
+                          lane ? "ITS STEPS GO WITH IT, THE VALUE STAYS AS IT IS SET" : "ITS STEPS, SOUND AND MIXER SETTINGS ARE CLEARED", Theme::px(11.0f), Theme::ink(Theme::labelAlpha));
     const float buttonH = Theme::px(44.0f);
     const float buttonW = (panelSize.x - 3.0f * pad) * 0.5f;
     const float by = p1.y - pad - buttonH;
@@ -302,12 +312,18 @@ void SequencerView::drawRemoveAsk(ImVec2 pos, ImVec2 size)
     if (widgets::button("removeyes", "REMOVE", ImVec2(buttonW, buttonH), true) && removeAsk >= 0) {
         const int track = removeAsk;
         removeAsk = -1;
-        if (editingTrack == track)
-            editingTrack = -1;
         if (menuTrack == track)
             menuTrack = -1;
         pickerOpen = false;
-        sequencer.removeTrack(track);
+        if (lane) {
+            std::vector<plock::Lane>& all = sequencer.tracks()[static_cast<std::size_t>(track)].locks();
+            all.erase(all.begin() + removeLane);
+            gesture = Gesture::none;   // its lane may be another now
+        } else {
+            if (editingTrack == track)
+                editingTrack = -1;
+            sequencer.removeTrack(track);
+        }
     }
     ImGui::EndChild();
 }
@@ -346,6 +362,7 @@ void SequencerView::drawHeader(Track& track, int index, ImVec2 pos, float width,
     if (ImGui::IsItemActive() && !headerHeld && widgets::isTap() && io.MouseDownDuration[ImGuiMouseButton_Left] >= longPressSeconds) {
         headerHeld = true;
         removeAsk = index;
+        removeLane = -1;
     }
     const bool longPressed = headerHeld;
     if (ImGui::IsItemDeactivated())
@@ -369,7 +386,7 @@ void SequencerView::drawSteps(Track& track, int trackIndex, ImVec2 pos, float wi
         const int step = firstStep + column;
         // a nudged step is drawn where it sounds: moved by its fraction of a step
         const Track::Step& placed = track.stepAt(std::min(step, Track::maxSteps - 1));
-        const bool moving = gesture == Gesture::nudge && pressTrack == trackIndex && pressStep == step;
+        const bool moving = gesture == Gesture::nudge && pressLane < 0 && pressTrack == trackIndex && pressStep == step;
         const float x = StepGrid::stepX(pos.x, width, column) + (step < track.length() ? placed.nudge * stepSpacing : 0.0f);
         if (step >= track.length()) {
             // beyond the track length: a faint marker, not editable
@@ -385,7 +402,7 @@ void SequencerView::drawSteps(Track& track, int trackIndex, ImVec2 pos, float wi
         look.on = data.on;
         look.playhead = track.position() == step;
         look.grouped = (column / Sequencer::stepsPerBeat) % 2 == 0;
-        look.selected = menuTrack == trackIndex && menuStep == step;
+        look.selected = menuTrack == trackIndex && menuLane < 0 && menuStep == step;
         look.tweaked = data.level != 1.0f || data.pitch != 0 || data.cutoff != 0.0f || data.reso != 0.0f ||
                        data.decay != 0.0f || data.inputMod != 0;
         look.level = track.playingNow(step).level;   // as it will play, its GROOVE on it
@@ -411,6 +428,7 @@ void SequencerView::drawSteps(Track& track, int trackIndex, ImVec2 pos, float wi
             gesture = Gesture::pending;
             pressTrack = trackIndex;
             pressStep = step;
+            pressLane = -1;
             pressPos = ImGui::GetIO().MouseClickedPos[ImGuiMouseButton_Left];
         }
         cells.push_back({trackIndex, step, ImVec2(x + cellWidth * 0.5f, pos.y + cellSize.y * 0.5f),
@@ -427,7 +445,9 @@ const StepCell* SequencerView::cellAt(ImVec2 point) const
         const float dx = point.x - cell.center.x;
         const float dy = point.y - cell.center.y;
         const float d = dx * dx + dy * dy;
-        if (d <= cell.radius * cell.radius && (!best || d < bestDistance)) {
+        if (cell.lane >= 0) {
+            if (std::fabs(dx) <= cell.half.x && std::fabs(dy) <= cell.half.y) return &cell;
+        } else if (d <= cell.radius * cell.radius && (!best || d < bestDistance)) {
             best = &cell;
             bestDistance = d;
         }
@@ -450,8 +470,15 @@ void SequencerView::updateGesture()
             return;
         }
         Track& track = tracks[static_cast<std::size_t>(pressTrack)];
+        plock::Lane* const lane = laneOf(pressTrack, pressLane);
+        if (pressLane >= 0 && !lane) {
+            gesture = Gesture::none;
+            return;
+        }
+        const bool lit = lane ? lane->step[static_cast<std::size_t>(pressStep)].on : track.step(pressStep);
         if (!io.MouseDown[ImGuiMouseButton_Left]) {  // released without moving: a tap
-            track.toggleStep(pressStep);
+            if (lane) lane->turn(pressStep, !lit);
+            else track.toggleStep(pressStep);
             gesture = Gesture::none;
             return;
         }
@@ -461,16 +488,20 @@ void SequencerView::updateGesture()
         if (dx * dx + dy * dy > slop * slop) {
             if (std::fabs(dx) >= std::fabs(dy)) {
                 // sideways: paint the opposite of the first step's state, starting with it
-                paintOn = !track.step(pressStep);
-                track.setStep(pressStep, paintOn);
+                paintOn = !lit;
+                if (lane) lane->turn(pressStep, paintOn);
+                else track.setStep(pressStep, paintOn);
                 gesture = Gesture::paint;
+            } else if (lane && lit) {
+                valueStart = lane->step[static_cast<std::size_t>(pressStep)].value;
+                gesture = Gesture::value;
             } else {
                 gesture = Gesture::scroll;
             }
-        } else if (io.MouseDownDuration[ImGuiMouseButton_Left] >= longPressSeconds && [&] {
+        } else if (io.MouseDownDuration[ImGuiMouseButton_Left] >= longPressSeconds && !lane && [&] {
                        // a second finger held on (or right beside) the same step: move it in time
                        for (const StepCell& cell : cells)
-                           if (cell.track == pressTrack && cell.step == pressStep)
+                           if (cell.track == pressTrack && cell.lane < 0 && cell.step == pressStep)
                                for (const widgets::touch::Finger* f : widgets::touch::down()) {
                                    const float fx = f->pos.x - cell.center.x, fy = f->pos.y - cell.center.y;
                                    if (fx * fx + fy * fy <= cell.radius * cell.radius * 6.0f) return true;
@@ -481,10 +512,11 @@ void SequencerView::updateGesture()
             gesture = Gesture::nudge;
         } else if (io.MouseDownDuration[ImGuiMouseButton_Left] >= longPressSeconds) {
             for (const StepCell& cell : cells)
-                if (cell.track == pressTrack && cell.step == pressStep)
+                if (cell.track == pressTrack && cell.lane == pressLane && cell.step == pressStep)
                     menuAnchor = cell.center;
             menuTrack = pressTrack;
             menuStep = pressStep;
+            menuLane = pressLane;
             menuPress = -1;
             gesture = Gesture::consumed;
         }
@@ -495,9 +527,20 @@ void SequencerView::updateGesture()
             gesture = Gesture::none;
             return;
         }
-        if (const StepCell* cell = cellAt(io.MousePos))
-            tracks[static_cast<std::size_t>(cell->track)].setStep(cell->step, paintOn);
+        if (const StepCell* cell = cellAt(io.MousePos); cell && (cell->lane >= 0) == (pressLane >= 0)) {   // steps with steps, locks with locks
+            if (plock::Lane* lane = laneOf(cell->track, cell->lane)) lane->turn(cell->step, paintOn);
+            else if (cell->lane < 0) tracks[static_cast<std::size_t>(cell->track)].setStep(cell->step, paintOn);
+        }
         return;
+    case Gesture::value: {
+        plock::Lane* lane = validPress() ? laneOf(pressTrack, pressLane) : nullptr;
+        if (!io.MouseDown[ImGuiMouseButton_Left] || !lane) {
+            gesture = Gesture::none;
+            return;
+        }
+        lane->setValue(pressStep, valueStart - (io.MousePos.y - pressPos.y) / Theme::px(petalTravel));
+        return;
+    }
     case Gesture::nudge: {
         if (!io.MouseDown[ImGuiMouseButton_Left] || !validPress()) {
             gesture = Gesture::none;
@@ -519,6 +562,256 @@ void SequencerView::updateGesture()
     }
 }
 
+// ---- parameter locks -----------------------------------------------------------------------------
+
+namespace {
+/// @brief A lane's colour: they go round these, so two under one track are told apart.
+ImU32 laneColour(int lane)
+{
+    constexpr ImU32 colours[] = {IM_COL32(0, 214, 230, 255), IM_COL32(255, 64, 170, 255), IM_COL32(170, 230, 40, 255),
+                                 IM_COL32(255, 170, 30, 255), IM_COL32(150, 110, 255, 255), IM_COL32(60, 150, 255, 255)};
+    return colours[static_cast<std::size_t>(lane) % (sizeof colours / sizeof colours[0])];
+}
+
+/// @brief A lock as a bar as high as its value; with STUTTER, one for each part, over the half it holds.
+void drawLock(ImVec2 p0, ImVec2 p1, const plock::Step& step, float value, ImU32 colour, bool grouped, bool playhead, bool selected, const char* text)
+{
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const float round = Theme::px(4.0f);
+    dl->AddRectFilled(p0, p1, Theme::mix(Theme::background(), colour, step.on ? 0.30f : grouped ? 0.13f : 0.07f), round);
+    if (step.on) {
+        const int parts = std::max(1, step.ratchet);
+        const float w = (p1.x - p0.x) / static_cast<float>(parts);
+        const float top = p1.y - std::max(Theme::px(3.0f), (p1.y - p0.y) * value);
+        const ImU32 fill = Theme::mix(Theme::background(), colour, playhead ? 1.0f : 0.72f);
+        for (int i = 0; i < parts; ++i) {
+            const float x = p0.x + w * static_cast<float>(i);
+            dl->AddRectFilled(ImVec2(x, top), ImVec2(parts == 1 ? p1.x : x + w * 0.5f, p1.y), fill, parts == 1 ? round : 0.0f);
+        }
+        const float size = std::min(Theme::px(14.0f), (p1.y - p0.y) * 0.45f);
+        const ImVec2 t = widgets::textSize(text, size);
+        const float fit = std::min(1.0f, (p1.x - p0.x - Theme::px(4.0f)) / std::max(1.0f, t.x));
+        const ImVec2 mid((p0.x + p1.x) * 0.5f, (p0.y + p1.y) * 0.5f);
+        // on a plate of its own: the bar's edge runs through it at any height
+        dl->AddRectFilled(ImVec2(mid.x - t.x * fit * 0.5f - Theme::px(3.0f), mid.y - size * 0.6f), ImVec2(mid.x + t.x * fit * 0.5f + Theme::px(3.0f), mid.y + size * 0.6f),
+                          IM_COL32(0, 0, 0, 150), Theme::px(3.0f));
+        widgets::textCentered(ImVec2(p0.x, mid.y - size * 0.6f), ImVec2(p1.x, mid.y + size * 0.6f), text, size * fit, IM_COL32_WHITE);
+    }
+    if (playhead || selected) dl->AddRect(p0, p1, playhead ? colour : Theme::accent(Theme::enabledAlpha), round, Theme::px(2.0f));
+}
+}  // namespace
+
+float SequencerView::laneHeight(float width) { return std::max(StepGrid::rowHeight(width) * 0.62f, Theme::px(30.0f)); }
+
+plock::Lane* SequencerView::laneOf(int track, int lane) const
+{
+    if (!locks || track < 0 || track >= static_cast<int>(sequencer.tracks().size()) || lane < 0) return nullptr;
+    std::vector<plock::Lane>& all = sequencer.tracks()[static_cast<std::size_t>(track)].locks();
+    return lane < static_cast<int>(all.size()) ? &all[static_cast<std::size_t>(lane)] : nullptr;
+}
+
+void SequencerView::openLockPicker(int index, int lane)
+{
+    if (!locks || !ownsTrack(index)) return;
+    lockChoices = locks->choices(index);
+    if (lockChoices.empty()) return;
+    lockGroups.clear();
+    for (const plock::Choice& c : lockChoices)
+        if (std::find(lockGroups.begin(), lockGroups.end(), c.group) == lockGroups.end()) lockGroups.push_back(c.group);
+    lockPicker = std::max(-1, lane);
+    lockTrack = index;
+    groovePicker = false;
+    pickerGroup = -1;
+    pickerOpen = true;
+}
+
+float SequencerView::drawLanes(Track& track, int index, ImVec2 pos, float width)
+{
+    if (!locks) return 0.0f;
+    const float h = laneHeight(width), gap = Theme::px(rowGap), cellW = StepGrid::cellWidth(width);
+    const int firstStep = sequencer.page() * Sequencer::stepsPerPage;
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    ImGui::PushID(index);
+    ImGui::PushID("locks");
+    for (int l = 0; l < static_cast<int>(track.locks().size()); ++l) {
+        plock::Lane& lane = track.locks()[static_cast<std::size_t>(l)];
+        const float y = pos.y + static_cast<float>(l) * (h + gap);
+        const ImU32 colour = laneColour(l);
+        ImGui::PushID(l);
+
+        // its name: a tap asks for another parameter, holding it whether to remove the lane
+        const ImVec2 n0(StepGrid::headerX(pos.x) + Theme::px(8.0f), y), n1(StepGrid::headerX(pos.x) + cellW - Theme::px(2.0f), y + h);
+        ImGui::SetCursorScreenPos(n0);
+        ImGui::InvisibleButton("name", ImVec2(n1.x - n0.x, n1.y - n0.y));
+        const bool held = ImGui::IsItemActive() && widgets::isTap();
+        if (held && !headerHeld && ImGui::GetIO().MouseDownDuration[ImGuiMouseButton_Left] >= longPressSeconds) {
+            headerHeld = true;
+            removeAsk = index;
+            removeLane = l;
+        }
+        if (ImGui::IsItemDeactivated()) {
+            if (!headerHeld && widgets::isTap()) openLockPicker(index, l);
+            headerHeld = false;
+        }
+        dl->AddRectFilled(n0, n1, Theme::mix(Theme::background(), colour, held ? 0.6f : 0.26f), Theme::px(4.0f));
+        dl->AddRectFilled(n0, ImVec2(n0.x + Theme::px(4.0f), n1.y), colour);
+        const std::string name = locks->name(index, lane.param);
+        const float size = std::min(Theme::px(14.0f), h * 0.45f);
+        const float fit = std::min(1.0f, (n1.x - n0.x - Theme::px(12.0f)) / std::max(1.0f, widgets::textSize(name.c_str(), size).x));
+        widgets::textCentered(ImVec2(n0.x + Theme::px(4.0f), n0.y), n1, name.c_str(), size * fit, Theme::ink(Theme::textAlpha));
+
+        for (int column = 0; column < Sequencer::stepsPerPage; ++column) {
+            const int s = firstStep + column;
+            const float x = StepGrid::stepX(pos.x, width, column);
+            const ImVec2 p0(x + Theme::px(2.0f), y), p1(x + cellW - Theme::px(2.0f), y + h);
+            if (s >= track.length()) {
+                widgets::hexMarker(ImVec2((p0.x + p1.x) * 0.5f, (p0.y + p1.y) * 0.5f), h * 0.12f, Theme::mix(Theme::background(), colour, 0.2f));
+                continue;
+            }
+            const plock::Step& step = lane.step[static_cast<std::size_t>(s)];
+            ImGui::PushID(s);
+            ImGui::SetCursorScreenPos(p0);
+            ImGui::InvisibleButton("lock", ImVec2(p1.x - p0.x, p1.y - p0.y));   // taps are updateGesture's
+            if (ImGui::IsItemActivated() && menuTrack < 0) {
+                gesture = Gesture::pending;
+                pressTrack = index;
+                pressStep = s;
+                pressLane = l;
+                pressPos = ImGui::GetIO().MouseClickedPos[ImGuiMouseButton_Left];
+            }
+            const bool moving = gesture == Gesture::value && pressTrack == index && pressLane == l && pressStep == s;
+            drawLock(p0, p1, step, std::max(0.0f, step.value), colour, (column / Sequencer::stepsPerBeat) % 2 == 0, track.position() == s,
+                     moving || (menuTrack == index && menuLane == l && menuStep == s),
+                     step.on ? locks->text(index, lane.param, step.value).c_str() : "");
+            cells.push_back({index, s, ImVec2((p0.x + p1.x) * 0.5f, (p0.y + p1.y) * 0.5f), h * 0.5f, l, ImVec2((p1.x - p0.x) * 0.5f, h * 0.5f)});
+            ImGui::PopID();
+        }
+        ImGui::PopID();
+    }
+    ImGui::PopID();
+    ImGui::PopID();
+    return static_cast<float>(track.locks().size()) * (h + gap);
+}
+
+float SequencerView::drawLaneEditor(Track& track, int index, ImVec2 pos, ImVec2 size)
+{
+    if (!locks || Sequencer::kindOf(index) == Sequencer::Kind::midi) return 0.0f;
+    float y = pos.y;
+    if (const std::size_t count = track.locks().size(); count > 0) {
+        const float all = static_cast<float>(count) * (laneHeight(size.x) + Theme::px(rowGap));
+        const float h = std::min(all, size.y * 0.42f);
+        ImGui::SetCursorScreenPos(pos);
+        ImGui::BeginChild("lanes", ImVec2(size.x, h), ImGuiChildFlags_None, ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar);
+        const ImVec2 at = ImGui::GetCursorScreenPos();
+        drawLanes(track, index, at, size.x);
+        ImGui::SetCursorScreenPos(at);
+        ImGui::Dummy(ImVec2(1.0f, all));
+        const bool onStep = gesture == Gesture::pending || gesture == Gesture::paint || gesture == Gesture::consumed || gesture == Gesture::value;
+        if (!onStep && menuTrack < 0 && ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem) &&
+            ImGui::IsMouseDragging(ImGuiMouseButton_Left, Theme::px(dragSlop)))
+            ImGui::SetScrollY(ImGui::GetScrollY() - ImGui::GetIO().MouseDelta.y);
+        ImGui::EndChild();
+        y += h + Theme::px(rowGap);
+    }
+    const float h = Theme::px(32.0f), w = Theme::px(230.0f);
+    const float x = StepGrid::headerX(pos.x);
+    ImGui::SetCursorScreenPos(ImVec2(x, y));
+    if (widgets::button("addlock", "+   PARAMETER LOCK", ImVec2(w, h))) openLockPicker(index, -1);
+    widgets::textLeft(ImVec2(x + w + Theme::px(14.0f), y), ImVec2(pos.x + size.x - StepGrid::margin(), y + h),
+                      track.locks().empty() ? "A LANE THAT HOLDS ONE OF THE SOUND'S VALUES FOR A STEP" : "TAP: ON / OFF  -  DRAG UP / DOWN: ITS VALUE  -  HOLD: STUTTER  -  HOLD ITS NAME: REMOVE",
+                      Theme::px(11.0f), Theme::ink(Theme::labelAlpha));
+    return y + h + Theme::px(4.0f) - pos.y;
+}
+
+void SequencerView::drawLockMenu(ImVec2 pos, ImVec2 size)
+{
+    plock::Lane* lane = laneOf(menuTrack, menuLane);
+    if (!lane || menuStep < 0 || menuStep >= plock::steps) {
+        menuTrack = -1;
+        return;
+    }
+    plock::Step& step = lane->step[static_cast<std::size_t>(menuStep)];
+    const ImU32 colour = laneColour(menuLane);
+    const Theme::AccentScope accent(colour);
+    ImGui::SetCursorScreenPos(pos);
+    ImGui::BeginChild("lockmenu", size, ImGuiChildFlags_None,
+                      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoBackground);
+    const ImU32 veil = (Theme::background() & ~IM_COL32_A_MASK) | (static_cast<ImU32>(200) << IM_COL32_A_SHIFT);
+    ImGui::GetWindowDrawList()->AddRectFilled(pos, ImVec2(pos.x + size.x, pos.y + size.y), veil);
+
+    // VALUE left of the step, STUTTER right of it, hexagons that touch like the step menu's
+    const float radius = std::min(Theme::px(62.0f), size.y / 4.0f);
+    const float spacing = radius * 1.7320508f, pad = Theme::px(24.0f);
+    const ImVec2 center(std::clamp(menuAnchor.x, pos.x + spacing * 1.5f + pad, pos.x + size.x - spacing * 1.5f - pad),
+                        std::clamp(menuAnchor.y, pos.y + radius + pad, pos.y + size.y - radius - pad));
+    const ImVec2 centers[3] = {ImVec2(center.x - spacing, center.y), ImVec2(center.x + spacing, center.y), center};
+    const float value = step.value < 0.0f ? lane->last : step.value;
+
+    ImGui::SetCursorScreenPos(pos);
+    ImGui::InvisibleButton("lockmenucatch", size);
+    const ImGuiIO& io = ImGui::GetIO();
+    if (ImGui::IsItemActivated()) {
+        menuPress = -2;
+        float best = radius * radius;
+        for (int i = 0; i < 3; ++i) {
+            const float dx = io.MousePos.x - centers[i].x, dy = io.MousePos.y - centers[i].y;
+            if (dx * dx + dy * dy < best) {
+                best = dx * dx + dy * dy;
+                menuPress = i;
+            }
+        }
+        menuMoved = false;
+        menuValue = menuPress == 0 ? value : static_cast<float>(step.ratchet);
+    }
+    if (ImGui::IsItemActive() && (menuPress == 0 || menuPress == 1)) {
+        const float slop = Theme::px(dragSlop);
+        if (io.MouseDragMaxDistanceSqr[ImGuiMouseButton_Left] > slop * slop) menuMoved = true;
+        const float moved = -(io.MousePos.y - io.MouseClickedPos[ImGuiMouseButton_Left].y) / Theme::px(petalTravel);
+        if (menuMoved && menuPress == 0) lane->setValue(menuStep, menuValue + moved);
+        if (menuMoved && menuPress == 1)
+            step.ratchet = std::clamp(static_cast<int>(std::lround(menuValue + moved * static_cast<float>(Track::maxRatchet - 1))), 1, Track::maxRatchet);
+    }
+    if (ImGui::IsItemDeactivated()) {
+        if (!menuMoved) {
+            if (menuPress == -2) menuTrack = -1;   // beside it: close
+            else if (menuPress == 2) lane->turn(menuStep, !step.on);
+            else if (menuPress == 1) step.ratchet = 1;
+            else if (menuPress == 0) lane->setValue(menuStep, locks->standing(lane->param));   // as it is set now
+        }
+        menuPress = -1;
+    }
+
+    const std::string text = locks->text(menuTrack >= 0 ? menuTrack : 0, lane->param, value);
+    widgets::StepLook look;
+    look.colors = {Theme::mix(Theme::background(), colour, 0.2f), Theme::mix(Theme::background(), colour, 0.2f), colour, colour, colour};
+    look.on = step.on;
+    look.selected = true;
+    look.pieces = step.ratchet;
+    widgets::drawStep(center, radius * 0.95f, look, menuPress == 2);
+    char label[32];
+    std::snprintf(label, sizeof label, "STEP %d", menuStep + 1);
+    widgets::textCentered(ImVec2(center.x - radius, center.y + radius * 0.42f), ImVec2(center.x + radius, center.y + radius * 0.8f), label, Theme::px(11.0f),
+                          step.on && step.ratchet == 1 ? Theme::contrastOn(colour) : Theme::ink(Theme::textAlpha));
+    widgets::PetalLook petal;
+    petal.label = "VALUE";
+    petal.valueText = text.c_str();
+    petal.value = value;
+    petal.active = menuPress == 0 && menuMoved;
+    petal.changed = true;
+    widgets::hexPetal(centers[0], radius, petal);
+    std::snprintf(label, sizeof label, step.ratchet == 1 ? "1" : "x%d", step.ratchet);
+    petal.label = "STUTTER";
+    petal.valueText = label;
+    petal.value = static_cast<float>(step.ratchet - 1) / static_cast<float>(Track::maxRatchet - 1);
+    petal.active = menuPress == 1 && menuMoved;
+    petal.changed = step.ratchet != 1;
+    widgets::hexPetal(centers[1], radius, petal);
+    const float hintY = center.y - radius - Theme::px(20.0f);
+    widgets::textCentered(ImVec2(pos.x, hintY), ImVec2(pos.x + size.x, hintY + Theme::px(16.0f)), "DRAG UP / DOWN  -  TAP VALUE: AS IT IS SET NOW  -  TAP OUTSIDE TO CLOSE",
+                          Theme::px(11.0f), Theme::ink(Theme::labelAlpha));
+    ImGui::EndChild();
+}
+
 void SequencerView::drawStepMenu(ImVec2 pos, ImVec2 size)
 {
     std::vector<Track>& tracks = sequencer.tracks();
@@ -531,7 +824,7 @@ void SequencerView::drawStepMenu(ImVec2 pos, ImVec2 size)
     if (menuAnchorPending) {  // opened programmatically: centre on the step's cell, else the view
         menuAnchor = ImVec2(pos.x + size.x * 0.5f, pos.y + size.y * 0.5f);
         for (const StepCell& cell : cells)
-            if (cell.track == menuTrack && cell.step == menuStep)
+            if (cell.track == menuTrack && cell.lane < 0 && cell.step == menuStep)
                 menuAnchor = cell.center;
         menuAnchorPending = false;
     }
@@ -793,6 +1086,7 @@ void SequencerView::drawGroove(int index, ImVec2 pos, ImVec2 size)
     if (widgets::button("preset", name.c_str(), ImVec2(presetW, rowH), on)) {
         pickerOpen = true;
         groovePicker = true;
+        lockPicker = -2;
         pickerGroup = -1;
     }
     x += presetW + gap;
@@ -874,15 +1168,26 @@ void SequencerView::drawGroove(int index, ImVec2 pos, ImVec2 size)
     ImGui::PopID();
 }
 
-std::string SequencerView::listKey(int index) const { return groovePicker ? "groove" : pickerListKey(index); }
-int SequencerView::listCount(int index) const { return groovePicker ? groove::presetCount() : pickerCount(index); }
-int SequencerView::listGroupCount(int index) const { return groovePicker ? groove::groupCount() : pickerGroupCount(index); }
-std::string SequencerView::listGroupName(int index, int group) const { return groovePicker ? groove::groupName(group) : pickerGroupName(index, group); }
-int SequencerView::listGroupOf(int index, int item) const { return groovePicker ? groove::presetGroup(item) : pickerGroupOf(index, item); }
-std::string SequencerView::listName(int index, int item) const { return groovePicker ? groove::presetName(item) : pickerName(index, item); }
+std::string SequencerView::listKey(int index) const { return lockPicker > -2 ? "lock" + std::to_string(static_cast<int>(Sequencer::kindOf(index))) : groovePicker ? "groove" : pickerListKey(index); }
+int SequencerView::listCount(int index) const { return lockPicker > -2 ? static_cast<int>(lockChoices.size()) : groovePicker ? groove::presetCount() : pickerCount(index); }
+int SequencerView::listGroupCount(int index) const { return lockPicker > -2 ? static_cast<int>(lockGroups.size()) : groovePicker ? groove::groupCount() : pickerGroupCount(index); }
+std::string SequencerView::listGroupName(int index, int group) const { return lockPicker > -2 ? lockGroups[static_cast<std::size_t>(group)] : groovePicker ? groove::groupName(group) : pickerGroupName(index, group); }
+int SequencerView::listGroupOf(int index, int item) const
+{
+    if (lockPicker > -2)
+        return static_cast<int>(std::find(lockGroups.begin(), lockGroups.end(), lockChoices[static_cast<std::size_t>(item)].group) - lockGroups.begin());
+    return groovePicker ? groove::presetGroup(item) : pickerGroupOf(index, item);
+}
+std::string SequencerView::listName(int index, int item) const { return lockPicker > -2 ? lockChoices[static_cast<std::size_t>(item)].label : groovePicker ? groove::presetName(item) : pickerName(index, item); }
 
 int SequencerView::listCurrent(int index) const
 {
+    if (lockPicker > -2) {
+        const plock::Lane* lane = laneOf(lockTrack, lockPicker);
+        for (std::size_t i = 0; lane && i < lockChoices.size(); ++i)
+            if (lockChoices[i].id == lane->param) return static_cast<int>(i);
+        return -1;
+    }
     if (!groovePicker) return pickerCurrent(index);
     const Parameter* p = grooveParam(index, groove::preset);
     return p ? p->intValue() : -1;
@@ -890,6 +1195,18 @@ int SequencerView::listCurrent(int index) const
 
 void SequencerView::listChoose(int index, int item)
 {
+    if (lockPicker > -2) {
+        const std::string& id = lockChoices[static_cast<std::size_t>(item)].id;
+        if (plock::Lane* lane = laneOf(lockTrack, lockPicker)) {   // it locks another now, its steps as they are
+            lane->param = id;
+        } else {
+            plock::Lane made;
+            made.param = id;
+            made.last = locks->standing(id);
+            sequencer.tracks()[static_cast<std::size_t>(lockTrack)].locks().push_back(std::move(made));
+        }
+        return;
+    }
     if (!groovePicker) {
         pickerChoose(index, item);
         return;
@@ -905,6 +1222,7 @@ void SequencerView::listChoose(int index, int item)
 void SequencerView::drawPicker(int index, ImVec2 pos, ImVec2 size)
 {
     const Theme::AccentScope accent(trackPalette(index).accent);
+    if (lockPicker > -2 && lockChoices.size() < 2) openLockPicker(lockTrack, lockPicker);   // its cell is still coming up
 
     // The picker is its own full-view child window, submitted after the properties child so it
     // composites on top of it (drawing into the parent window's list would sit behind that child).
@@ -939,9 +1257,9 @@ void SequencerView::drawPicker(int index, ImVec2 pos, ImVec2 size)
 
     const float headH = Theme::px(44.0f);
     widgets::textLeft(ImVec2(panelMin.x + pad, panelMin.y), ImVec2(panelMin.x + Theme::px(200.0f), panelMin.y + headH),
-                      (groovePicker ? "GROOVE" : pickerTitle()), Theme::px(17.0f), Theme::ink(Theme::textAlpha));
-    const std::string back = groovePicker ? std::string() : pickerBackName(index);
-    if (!groovePicker && pickerStaysOpen(index))   // between the heading and SORT, where there is room
+                      (lockPicker > -2 ? "LOCK WHAT?" : groovePicker ? "GROOVE" : pickerTitle()), Theme::px(17.0f), Theme::ink(Theme::textAlpha));
+    const std::string back = groovePicker || lockPicker > -2 ? std::string() : pickerBackName(index);
+    if (!groovePicker && lockPicker == -2 && pickerStaysOpen(index))   // between the heading and SORT, where there is room
         widgets::textLeft(ImVec2(panelMin.x + Theme::px(150.0f), panelMin.y), ImVec2(panelMax.x - pad - Theme::px(back.empty() ? 270.0f : 430.0f), panelMin.y + headH),
                           "A TAP PUTS IT ON THE TRACK AND PLAYS IT", Theme::px(12.0f), Theme::ink(Theme::labelAlpha));
     const float closeW = Theme::px(80.0f);
@@ -1054,7 +1372,7 @@ void SequencerView::drawPicker(int index, ImVec2 pos, ImVec2 size)
                 listChoose(index, i);
                 const bool another = listKey(index) != list;
                 if (another) pickerGroup = -1;   // it led to another list
-                if (groovePicker || !pickerStaysOpen(index)) {
+                if (groovePicker || lockPicker > -2 || !pickerStaysOpen(index)) {
                     pickerOpen = false;
                     pickerGroup = -1;
                 }

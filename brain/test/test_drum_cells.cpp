@@ -61,13 +61,13 @@ bool waitFor(DrumSynth& d, int v, int m, bool up)
 }
 
 /// Plays @p blocks blocks, the hit at @ref hitFrame of the second, into left and right.
-void play(DrumSynth& d, int voice, int blocks, std::vector<float>& left, std::vector<float>& right)
+void play(DrumSynth& d, int voice, int blocks, std::vector<float>& left, std::vector<float>& right, bool strike = true)
 {
     std::vector<float> out(frames * 2);
     left.assign(static_cast<std::size_t>(blocks) * frames, 0.0f);
     right = left;
     for (int b = 0; b < blocks; ++b) {
-        if (b == 1) {
+        if (b == 1 && strike) {
             DrumSynth::Hit hit;
             hit.level = 1.0f;   // on a 14-bit step (cell/Drum.hpp), so the comparisons below can be exact
             hit.gate = rate / 8;
@@ -176,6 +176,37 @@ int main()
         ck("blast", "silent before the hit's frame", peak(left, 0, frames + hitFrame) == 0.0f);
         ck("blast", "sounding from it", peak(left, frames + hitFrame, left.size()) > 0.0f);
         ck("blast", "sample for sample the core's own", worst < 1e-6f);
+    }
+    // --- a parameter lock: as if set to it, for as long as it holds ---
+    {
+        const int first = DrumSynth::firstParam(DrumSynth::modelBlast), count = DrumSynth::controlCount(DrumSynth::modelBlast);
+        const auto& set = DrumPresets::at(presetOf(DrumSynth::modelBlast)).values;
+        const auto energy = [&] {
+            play(d, 0, blocks, left, right);
+            double e = 0.0;
+            for (const float x : left) e += static_cast<double>(x) * static_cast<double>(x);
+            play(d, 0, 4 * blocks, left, right, false);   // it rings out
+            return e;
+        };
+        const double plain = energy();
+        int found = 0;
+        for (int p = first; p < first + count && found < 3; ++p) {
+            const float at = set[static_cast<std::size_t>(p)];
+            const float other = at > (DrumSynth::info(p).min + DrumSynth::info(p).max) * 0.5f ? DrumSynth::info(p).min : DrumSynth::info(p).max;
+            d.setParam(0, p, other);
+            const double moved = energy();
+            d.setParam(0, p, at);
+            if (std::fabs(std::log(moved + 1e-9) - std::log(plain)) < 0.7) continue;   // one that makes little difference
+            ++found;
+            d.lock(0, p, other, hitFrame, static_cast<std::uint32_t>(3 * blocks) * frames);
+            const double locked = energy();
+            d.lock(0, p, other, 0, 1);   // over before the hit
+            const double after = energy();
+            std::printf("           %-10s plain %.2f, set %.2f, locked %.2f, after %.2f\n", DrumSynth::info(p).id, plain, moved, locked, after);
+            ck("lock", "a hit under it is as if it were set", std::fabs(std::log(locked + 1e-9) - std::log(moved + 1e-9)) < 0.2);
+            ck("lock", "it lets go by itself", std::fabs(std::log(after) - std::log(plain)) < 0.2);
+        }
+        ck("lock", "values that make a difference were tried", found > 0);
     }
     // --- GEONKICK, WEIRDDRUMS and BELL, at their defaults ---
     for (int model : {DrumSynth::modelGeonkick, DrumSynth::modelWeirdDrums, DrumSynth::modelBell, DrumSynth::modelMesh, DrumSynth::modelAcoustic}) {

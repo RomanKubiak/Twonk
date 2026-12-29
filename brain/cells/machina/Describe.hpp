@@ -5,31 +5,10 @@
 #include <cstdio>
 
 #include "Cell.hpp"
+#include "Models.hpp"
 
 namespace ma {
 
-constexpr int tracks = 16, channels = 6;   ///< MAIN left and right, then C, D, E and F.
-constexpr int firstNote = 36;
-
-/// @brief A drum: the number machina::makeDrum has for it (the Machinedrum's), its name, and how many steps of its
-///        PTCH knob go to an octave (0: it has no pitch).
-struct Model {
-    int machine;
-    const char* name;
-    float octave;
-};
-constexpr Model models[] = {   // kept in sessions: add at the end
-    {0, "OFF", 0},
-    {1, "GND SN", 16}, {2, "GND NS", 0}, {3, "GND IM", 0},
-    {16, "TRX BD", 64}, {17, "TRX SD", 130}, {18, "TRX XT", 64}, {19, "TRX CP", 0}, {20, "TRX RS", 130}, {21, "TRX CB", 430}, {22, "TRX CH", 0},
-    {23, "TRX OH", 0}, {24, "TRX CY", 0}, {25, "TRX MA", 0}, {26, "TRX CL", 85}, {27, "TRX XC", 64}, {28, "TRX B2", 64},
-    {32, "EFM BD", 32}, {33, "EFM SD", 51.2f}, {34, "EFM XT", 64}, {35, "EFM CP", 23.3f}, {36, "EFM RS", 32}, {37, "EFM CB", 51.2f},
-    {38, "EFM HH", 51.2f}, {39, "EFM CY", 51.2f}};
-constexpr int modelCount = static_cast<int>(sizeof models / sizeof models[0]);
-
-/// @brief A track's values, one track after another behind the trim: its drum, the drum's eight knobs, then the
-///        effects in machina::Track's order (the last of them the volume), pan and output.
-enum Of { oModel, oSynth, oEffect = oSynth + 8, oPan = oEffect + 10, oOut, perTrack };
 enum ParamId { pTrim, pTrack, paramCount = pTrack + tracks * perTrack };
 constexpr int at(int track, int of) { return pTrack + track * perTrack + of; }
 

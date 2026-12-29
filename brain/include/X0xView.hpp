@@ -81,7 +81,8 @@ public:
     /// @brief Remove tab @p tab and its tracks.
     void removeTab(int tab);
     /// @brief For screenshots: comma-separated steps - a pack's id makes its kit tab, "empty" an
-    ///        empty one, a number shows that tab (0 MAIN), "+", "save" and "remove" open those asks.
+    ///        empty one, a number shows that tab (0 MAIN), "+", "save" and "remove" open those asks;
+    ///        "lock" the first track's list of parameters to lock, "lock3" a lane of its third.
     void script(const std::string& steps);
 
 protected:
@@ -131,6 +132,7 @@ private:
     mutable MidiTrackView midi;
     mutable MachineTrackView machine;
     std::function<void(const std::string&, ImVec2, ImVec2)> machinePanel;   ///< See @ref setMachinePanel.
+    std::vector<int> waitingLocks;         ///< The script's "lock" (-1: the list) and "lock3" (that choice, on some steps).
     bool panelShown = false;               ///< On a small screen, the machine's panel in place of its tracks.
     SequencerView* pickerHost = nullptr;   ///< The kind whose panel opened the picker.
     SamplePacks& packs;                    ///< The packs a tab is made from (not owned).

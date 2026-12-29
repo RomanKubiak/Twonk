@@ -163,6 +163,11 @@ public:
     /// Within a block the hits of one voice must come in non-decreasing @p frame order.
     void hit(int voice, const Hit& hit, unsigned int frame);
 
+    /// @brief Hold parameter @p param of a voice at @p value (as @ref setParam takes it) from @p frame of the next
+    ///        @ref begin block for @p frames. The cells read their controls once a block, so it is held for the
+    ///        whole of the block it begins in, and let go for the one it ends in. Audio thread.
+    void lock(int voice, int param, float value, unsigned int frame, std::uint32_t frames);
+
     /// @brief Send each voice through @p mixer as its drum synth track (not owned). Before start.
     void setMixer(ChannelMixer* mixer);
 

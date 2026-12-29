@@ -1,10 +1,12 @@
 #pragma once
 
 #include "Groove.hpp"
+#include "ParamLock.hpp"
 
 #include <array>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 /// @brief One sequencer lane.
 ///
@@ -94,6 +96,10 @@ public:
     int output() const { return audioOutput; }   ///< @brief Output number (1..8) the steps route to.
     void setOutput(int output);                  ///< @brief Set the output number.
 
+    /// @brief The track's parameter locks: lanes that run with its steps (ParamLock.hpp).
+    std::vector<plock::Lane>& locks() { return lockLanes; }
+    const std::vector<plock::Lane>& locks() const { return lockLanes; }
+
     /// @brief The track's GROOVE: what is done to its steps as they are played.
     groove::Settings& groove() { return grooveSettings; }
     const groove::Settings& groove() const { return grooveSettings; }
@@ -126,4 +132,6 @@ private:
     int currentStep = -1;                   ///< Current step, -1 while stopped.
     std::int64_t passTick = 0;              ///< Where the running pass of the pattern began.
     groove::Settings grooveSettings;        ///< see @ref groove
+    std::vector<plock::Lane> lockLanes;     ///< see @ref locks
+    static_assert(plock::steps == maxSteps);
 };

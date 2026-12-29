@@ -35,6 +35,7 @@ reference to [api/](api/) (not kept in git).
 - [brain/cells/modular-module.md](brain/cells/modular-module.md) — writing a module for it, in C++ or in Faust and Lua: a guide with examples, testing and deploying
 - [brain/test.md](brain/test.md) — the host tests, built and run in parallel
 - [brain/tb303.md](brain/tb303.md) — the 303s' patterns and their RANDOM page
+- [brain/locks.md](brain/locks.md): parameter locks, lanes under a drum track that hold a value for a step
 - [brain/cells/stardust_lpd.md](brain/cells/stardust_lpd.md) — the STARDUST insert
 - [brain/tools/ble-midi.md](brain/tools/ble-midi.md)
 

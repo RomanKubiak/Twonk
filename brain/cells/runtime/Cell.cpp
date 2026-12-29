@@ -1,4 +1,5 @@
 #include "Cell.hpp"
+#include "cell/Lock.hpp"
 
 #include <algorithm>
 #include <bitset>
@@ -145,7 +146,9 @@ void serve(Shared& shm, const Descriptor& d, int index, Processor& p, int priori
             in.meter[m].store(meters[m], std::memory_order_relaxed);
         }
     };
-    MidiEvent midi[midiSlots];
+    MidiEvent midi[midiSlots], part[midiSlots];
+    Locks locks;              // the parameter locks (cell/Lock.hpp)
+    float locked[maxParams];
     float moved[maxParams];   // the values with the block's modulation
     bool modded = false;      // the block before was modulated
     std::uint32_t last = lane.request.load(std::memory_order_acquire);
@@ -204,7 +207,8 @@ void serve(Shared& shm, const Descriptor& d, int index, Processor& p, int priori
         if (fresh)
             writeMoved();   // the set values' texts, not the moved ones
         unsigned int midiCount = 0;
-        while (midiCount < static_cast<unsigned int>(midiSlots) && in.midiIn.pop(midi[midiCount])) ++midiCount;
+        while (midiCount < static_cast<unsigned int>(midiSlots) && in.midiIn.pop(midi[midiCount]))
+            if (!locks.take(midi[midiCount])) ++midiCount;
         if (b.flags & laneReset)
             p.reset();
 
@@ -223,7 +227,38 @@ void serve(Shared& shm, const Descriptor& d, int index, Processor& p, int priori
         io.states = shm.panel.state;
         io.extra = shm.extraBytes ? static_cast<void*>(&shm + 1) : nullptr;
         io.traces = in.trace;
-        p.process(io);
+        if (!locks.any()) {
+            p.process(io);
+        } else {   // the block in pieces, cut where a lock begins or ends; the values as set are the ones shown
+            const float* const under = mask ? moved : values;
+            p.setBase(values, static_cast<int>(d.paramCount));
+            const Io whole = io;
+            for (std::uint32_t at = 0; at < whole.frames;) {
+                locks.moveTo(at);
+                std::copy_n(under, d.paramCount, locked);
+                locks.over(locked, d);
+                p.setParams(locked, static_cast<int>(d.paramCount));
+                const std::uint32_t end = locks.nextChange(whole.frames);
+                io.frames = end - at;
+                for (int c = 0; c < maxChannels; ++c) io.in[c] = b.in[c] + at;
+                for (int c = 0; c < maxChannelsOut; ++c) io.out[c] = b.out[c] + at;
+                io.midiCount = 0;
+                for (unsigned int m = 0; m < midiCount; ++m) {
+                    if (midi[m].frame < at && at > 0) continue;
+                    if (midi[m].frame >= end && end < whole.frames) continue;
+                    part[io.midiCount] = midi[m];
+                    part[io.midiCount++].frame = midi[m].frame - at;
+                }
+                io.midi = part;
+                io.transport.beat = whole.transport.beat + whole.transport.beatsPerFrame * at;
+                io.transport.frame = whole.transport.frame + at;
+                if (at > 0) io.transport.flags &= ~transportMoved;
+                p.process(io);
+                at = end;
+            }
+            locks.endBlock(whole.frames);
+            modded = true;   // the next block sets them afresh
+        }
         lastBlock = std::chrono::steady_clock::now();
         if (p.changed())
             writeTexts(in, p, d, values);

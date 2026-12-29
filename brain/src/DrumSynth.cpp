@@ -35,6 +35,15 @@ struct Voice {
     std::array<std::unique_ptr<InstrumentCell>, DrumSynth::modelCount> cells;
     std::array<Queued, maxHitsPerBlock> queued;
     std::size_t queuedCount = 0;
+    /// @brief A parameter lock that holds, or begins in the next block.
+    struct Lock {
+        int param = 0;
+        float value = 0.0f;
+        std::uint64_t left = 0;   ///< Frames from the next block's start to its end.
+        bool fresh = true;
+    };
+    std::array<Lock, 64> locks{};
+    std::size_t lockCount = 0;
 
     /// @brief Each model's cell on while it is the one this voice plays and the track is in use.
     void refresh()
@@ -114,6 +123,17 @@ void DrumSynth::hit(int voice, const Hit& hit, unsigned int frame)
         v.queued[v.queuedCount++] = Voice::Queued{hit, frame};
 }
 
+void DrumSynth::lock(int voice, int param, float value, unsigned int frame, std::uint32_t frames)
+{
+    if (voice < 0 || voice >= voiceCount || param < 0 || param >= paramCount || param == model || frames == 0) return;
+    Voice& v = impl->voices[static_cast<std::size_t>(voice)];
+    if (v.lockCount == v.locks.size()) {   // the oldest makes room
+        std::copy(v.locks.begin() + 1, v.locks.end(), v.locks.begin());
+        --v.lockCount;
+    }
+    v.locks[v.lockCount++] = {param, value, static_cast<std::uint64_t>(frame) + frames, true};
+}
+
 void DrumSynth::setMixer(ChannelMixer* mixer)
 {
     impl->mixer = mixer;
@@ -138,6 +158,17 @@ void DrumSynth::begin(unsigned int frameCount, const cell::Transport& transport)
             for (int e = 0; e < n; ++e) now.sendAt(events[e]);
         }
         v.queuedCount = 0;
+        std::size_t kept = 0;
+        const int m = v.model.load(std::memory_order_relaxed);
+        for (std::size_t l = 0; l < v.lockCount; ++l) {   // the newest last: it is the one heard
+            Voice::Lock k = v.locks[l];
+            if ((k.fresh || k.left >= frameCount) && modelOf(k.param) == m) now.hold(k.param - firstParam(m), cellValue(k.param, k.value));
+            if (k.left <= frameCount) continue;
+            k.left -= frameCount;
+            k.fresh = false;
+            v.locks[kept++] = k;
+        }
+        v.lockCount = kept;
         for (auto& c : v.cells) c->begin(frameCount, transport);
     }
 }

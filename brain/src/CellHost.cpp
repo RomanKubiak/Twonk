@@ -1,4 +1,5 @@
 #include "CellHost.hpp"
+#include "cell/Lock.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -530,6 +531,16 @@ int CellHost::trace(int instance, int index, float* out, int capacity) const
 bool CellHost::sendMidi(int instance, const cell::MidiEvent& event)
 {
     return impl->shm && instance >= 0 && instance < instances() && impl->shm->instance[instance].midiIn.push(event);
+}
+
+bool CellHost::sendLock(int instance, std::uint32_t at, int index, float value, std::uint32_t frames)
+{
+    if (index < 0 || index >= cell::maxParams) return false;
+    cell::MidiEvent events[cell::lockEvents];
+    cell::encodeLock({at, static_cast<std::uint32_t>(index), value, frames}, events);
+    for (const cell::MidiEvent& e : events)
+        if (!sendMidi(instance, e)) return false;
+    return true;
 }
 
 bool CellHost::receiveMidi(int instance, cell::MidiEvent& event)

@@ -9,7 +9,7 @@ CXXFLAGS ?= -O1 -g -std=c++17 -Wall -Wextra -Werror
 SAN       = -fsanitize=address,undefined
 INC       = -I../include -I../../eyes/video/include -I../../limbs/odyssey/include -I.
 
-TESTS = test_xypad test_clockin test_keyarp test_recorder test_keytrigger test_seqcell test_pads test_headphones test_thermal test_mediawatch test_insert_presets test_external test_groove test_blast test_rack test_drumcell test_drum_cells test_synth test_seq test_session test_presets test_linkwatch test_effects \
+TESTS = test_locks test_xypad test_clockin test_keyarp test_recorder test_keytrigger test_seqcell test_pads test_headphones test_thermal test_mediawatch test_insert_presets test_external test_groove test_blast test_rack test_drumcell test_drum_cells test_synth test_seq test_session test_presets test_linkwatch test_effects \
         test_modmatrix test_looper test_chip test_ctrlr test_vacmod test_transport test_mixer test_mod \
         test_drone test_swarmatron test_proone test_proone_board test_mc202 test_wasp test_pif test_additive test_schaltwerk \
         test_2k2m test_spring test_hive test_alienator test_mididecode test_videofx test_cell test_cellui \
@@ -301,6 +301,10 @@ drumcells/acousticdrum: $(AD)/main.cpp $(AD)/AcousticDrum.cpp $(AD)/AcousticDrum
 DRUMS_SRC = ../src/DrumSynth.cpp ../src/DrumParams.cpp ../src/DrumPresets.cpp ../src/RackDrum.cpp ../src/BlastDrum.cpp ../src/SynthCell.cpp ../src/CellHost.cpp $(SYNTH_UNITS) ../src/ChannelMixer.cpp ../src/ExternalLoop.cpp ../src/Effects.cpp ../src/Equalizer.cpp ../src/Compressor.cpp ../src/LevelMeter.cpp
 test_drum_cells: test_drum_cells.cpp $(AD)/AcousticDrum.cpp $(DRUMS_SRC) ../include/DrumSynth.hpp ../include/SynthCell.hpp chipemu.a drumcells/rackattack drumcells/blast drumcells/weirddrums drumcells/geonkick drumcells/nijimonbell drumcells/meshdrum drumcells/acousticdrum
 	$(PROGRAM) $(CXXFLAGS) $(INC) $(CHIP_INC) -I$(NB)/upstream -I$(AD) -o $@ test_drum_cells.cpp $(AD)/AcousticDrum.cpp $(DRUMS_SRC) $(NB)/upstream/dsp/CowbellEngine.cpp $(NB)/upstream/dsp/CowbellVoice.cpp chipemu.a -lpthread
+
+# parameter locks: this program is its own cell
+test_locks: test_locks.cpp ../src/CellHost.cpp ../cells/runtime/Cell.cpp ../include/cell/Lock.hpp ../include/ParamLock.hpp ../include/CcLocks.hpp ../include/CellHost.hpp
+	$(PROGRAM) $(CXXFLAGS) $(INC) -I../cells/runtime -o $@ test_locks.cpp ../src/CellHost.cpp ../cells/runtime/Cell.cpp -lpthread
 
 test_cell: test_cell.cpp ../src/CellHost.cpp ../include/CellHost.hpp ../include/cell/Abi.hpp stardust_lpd_test
 	$(PROGRAM) $(CXXFLAGS) $(SAN) $(INC) -I../cells/stardust_lpd -o $@ test_cell.cpp ../src/CellHost.cpp -lpthread

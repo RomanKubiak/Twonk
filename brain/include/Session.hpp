@@ -32,6 +32,8 @@ public:
 ///     machine 0 tr808                      a track's machine and sound, by name, so saves
 ///     sound 0 kick                         survive packs being added or removed
 ///     step 0 4 on level=0.5 ratchet=3      only steps that are on or have their own settings
+///     lock 0 track.0.sample.cutoff last=0.5  a lane of parameter locks: its track, what it locks
+///     lockstep 0 0 4 on value=0.25 ratchet=4 a step of it: track, lane, step (ParamLock.hpp)
 ///     v shader=hex.frag                    visualizer routing (see VideoControl)
 ///     roll 0 16 2 0                        a synth voice's length, division and mute
 ///     note 0 4 60 2 100                    one note: voice, step, pitch, length, velocity

@@ -245,6 +245,25 @@ std::string Session::captureCore() const
                 appendField(out, "nudge", step.nudge);
             out += '\n';
         }
+        const std::vector<plock::Lane>& locks = tracks[t].locks();
+        for (std::size_t l = 0; l < locks.size(); ++l) {   // a lane, then its steps
+            out += "lock " + std::to_string(t) + " " + locks[l].param;
+            appendField(out, "last", locks[l].last);
+            out += '\n';
+            for (int s = 0; s < plock::steps; ++s) {
+                const plock::Step& step = locks[l].step[static_cast<std::size_t>(s)];
+                if (!step.on && step.value < 0.0f && step.ratchet == 1)
+                    continue;
+                out += "lockstep " + std::to_string(t) + " " + std::to_string(l) + " " + std::to_string(s);
+                if (step.on)
+                    out += " on";
+                if (step.value >= 0.0f)
+                    appendField(out, "value", step.value);
+                if (step.ratchet != 1)
+                    appendField(out, "ratchet", static_cast<float>(step.ratchet));
+                out += '\n';
+            }
+        }
     }
     out += captureSynth();
     if (mods)
@@ -372,9 +391,11 @@ void Session::apply(const std::string& body)
     std::vector<LegacyDiv> legacyDivs;
     std::vector<NewDiv> newDivs;
     std::vector<Track>& tracks = sequencer.tracks();
-    for (Track& track : tracks)
+    for (Track& track : tracks) {
         for (int s = 0; s < Track::maxSteps; ++s)
             track.stepAt(s) = Track::Step{};
+        track.locks().clear();
+    }
 
     // the synth rolls and patches start clean too, so a file never inherits what
     // happened to be loaded before it
@@ -615,6 +636,30 @@ void Session::apply(const std::string& body)
                 else if (key == "nudge") step.nudge = value;
             }
             track.clampStep(s);
+        } else if (kind == "lock") {
+            int t = -1;
+            plock::Lane lane;
+            std::string field;
+            if (!(fields >> t >> lane.param) || t < 0 || t >= trackCount)
+                continue;
+            if (fields >> field && field.rfind("last=", 0) == 0)
+                lane.last = std::clamp(static_cast<float>(std::atof(field.c_str() + 5)), 0.0f, 1.0f);
+            tracks[static_cast<std::size_t>(t)].locks().push_back(std::move(lane));
+        } else if (kind == "lockstep") {
+            int t = -1, l = -1, s = -1;
+            if (!(fields >> t >> l >> s) || t < 0 || t >= trackCount || s < 0 || s >= plock::steps)
+                continue;
+            std::vector<plock::Lane>& locks = tracks[static_cast<std::size_t>(t)].locks();
+            if (l < 0 || l >= static_cast<int>(locks.size()))
+                continue;
+            plock::Step& step = locks[static_cast<std::size_t>(l)].step[static_cast<std::size_t>(s)];
+            std::string field;
+            while (fields >> field) {
+                if (field == "on") step.on = true;
+                else if (field.rfind("value=", 0) == 0) step.value = std::clamp(static_cast<float>(std::atof(field.c_str() + 6)), 0.0f, 1.0f);
+                else if (field.rfind("ratchet=", 0) == 0) step.ratchet = std::clamp(std::atoi(field.c_str() + 8), 1, Track::maxRatchet);
+            }
+            if (step.on && step.value < 0.0f) step.value = locks[static_cast<std::size_t>(l)].last;
         }
     }
     // An old session's six-way DIV, where the file has no division on the new table: carried

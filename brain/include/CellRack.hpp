@@ -19,6 +19,7 @@
 
 namespace fx { struct Timing; }
 #include "../cells/runtime/Hit.hpp"
+#include "ParamLock.hpp"
 #include "CellUi.hpp"
 #include "ChannelMixer.hpp"
 
@@ -82,6 +83,11 @@ public:
     /// @brief A hit of a drum machine, on stream frame @p frame (0: at once). Any thread.
     ///        @p shape: its step's own pitch, decay and filter.
     void machineNote(int machine, int note, int velocity, std::uint64_t frame, const hit::Shape& shape = {});
+    /// @brief A parameter lock: the value a drum machine's cell has registered as @p param (its cellParam index) held at
+    ///        @p value from stream frame @p frame for @p frames, then as it is set again. Control thread.
+    void machineLock(const Parameter& param, float value, std::uint64_t frame, std::uint32_t frames);
+    /// @brief The values of drum machine @p machine that can be locked, with their names and groups. Control thread.
+    std::vector<plock::Choice> machineChoices(int machine) const;
     /// @brief Its cell's output @p channel, after its @ref polyEnd; null: none. Audio thread.
     const float* machineOut(int machine, int channel) const;
     /// @brief The slot number of a POLY page's synth, for the mod routes: after the inserts and the drone.
@@ -313,15 +319,20 @@ private:
         std::uint64_t frame;
         std::uint8_t note, velocity;
         hit::Shape shape;
+        int param = -1;   ///< A parameter lock instead of a hit: the cell's own index,
+        float value = 0.0f;
+        std::uint32_t frames = 0;   ///< and how long it holds.
     };
     struct Timed {
         std::mutex writers;
-        std::array<TimedNote, 512> ring{};
+        std::vector<TimedNote> ring = std::vector<TimedNote>(4096);   ///< A lookahead's: sixteen tracks' locks with STUTTER are many.
         std::atomic<unsigned> head{0}, tail{0};
-        std::array<TimedNote, 512> waiting{};   ///< The audio thread's: by frame.
+        std::vector<TimedNote> waiting = std::vector<TimedNote>(4096);   ///< The audio thread's: by frame.
         std::size_t count = 0;
     };
     std::array<Timed, drm::machines> timed;
+    static constexpr int locksPerBlock = 60;   ///< The cell's MIDI ring has room for the notes beside these.
+    void queue(int machine, const TimedNote& event);
     void sendTimed(int machine, CellHost* host, std::uint64_t from, unsigned int frames);
     std::vector<std::pair<std::chrono::steady_clock::time_point, std::unique_ptr<CellHost>>> stopping;
     bool warnedFull = false;

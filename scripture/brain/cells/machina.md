@@ -35,5 +35,5 @@ none); DECAY, CUT and RESO go over the track as on [the 707](tr707.md).
 
 ## Not there yet
 
-The Machinedrum's LFOs, a value for any knob on any step, its delay and reverb sends, mute groups, the P-I and E12
+The Machinedrum's LFOs, its delay and reverb sends, mute groups, the P-I and E12
 machines, and its factory kits.

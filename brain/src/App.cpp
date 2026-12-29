@@ -1,5 +1,6 @@
 #include "GlDraw.hpp"
 #include "App.hpp"
+#include "SampleCc.hpp"
 
 #include "CellPanelView.hpp"
 
@@ -120,10 +121,10 @@ float uiScaleFor(int width, int height)
 }
 // MIDI CCs the sample engine listens on for live filter/envelope control (must match the _oncc
 // numbers baked into the generated SFZ by samples/tools/build_packs.py and writeTrackSfz()).
-constexpr int kCcRelease = 72, kCcReso = 71, kCcAttack = 73, kCcCutoff = 74, kCcDecay = 75, kCcSustain = 79;
+constexpr int kCcRelease = samplecc::release, kCcReso = samplecc::reso, kCcAttack = samplecc::attack, kCcCutoff = samplecc::cutoff, kCcDecay = samplecc::decay, kCcSustain = samplecc::sustain;
 /// Per-step hit level (amplitude) on sample tracks. writeTrackSfz() maps it with amplitude_oncc76
 /// (defaulting to full) - the MIDI velocity is not used for level since it picks the variation.
-constexpr int kCcLevel = 76;
+constexpr int kCcLevel = samplecc::level;
 
 /// The kit every track starts on: its machine, and each track's sound (matching Sequencer's demo pattern).
 constexpr const char* defaultMachine = "tr808";
@@ -135,7 +136,7 @@ constexpr auto engineRetrySlowInterval = std::chrono::seconds(10);  ///< Between
 constexpr auto audioStallLimit = std::chrono::milliseconds(1500);   ///< No audio this long: the device is gone.
 
 /// @brief A normalized value in [0, 1] as a MIDI CC value.
-int toCc(float normalized) { return std::clamp(static_cast<int>(std::lround(normalized * 127.0f)), 0, 127); }
+int toCc(float normalized) { return samplecc::from(normalized); }
 
 /// @brief A real/normalized parameter as a MIDI CC value in [0, 127].
 int toCc(const Parameter& param) { return toCc(param.normalized()); }
@@ -382,6 +383,8 @@ bool App::init()
         userPacksAdded();   // the new machine is the last
         return std::string();
     };
+    x0xView.setLocks(&paramLocks);
+    stripDrums.setLocks(&paramLocks);
     x0xView.setSavePack(savePack);
     stripDrums.setSavePack(savePack);
     // a drum preset tapped in its picker is heard: one hit, a moment later, when its new values
@@ -972,7 +975,8 @@ void App::drawFrame()
     }
     ImGui_ImplSDLRenderer2_NewFrame();
     ImGui_ImplSDL2_NewFrame();
-    // screenshots: "x,y>x,y ...", drags on the whole screen from frame 60 on, twelve frames each (a tap: twice the same place)
+    // screenshots: "x,y>x,y ...", drags on the whole screen from frame 60 on, twelve frames each (a tap: twice the same place;
+    // the last with a ! after it: held)
     if (static const char* const drags = options.screenshotPath.empty() ? nullptr : std::getenv("TWONK_DRAG"); drags) {
         const int frame = ImGui::GetFrameCount() - 60;
         float x0 = 0.0f, y0 = 0.0f, x1 = 0.0f, y1 = 0.0f;
@@ -982,7 +986,7 @@ void App::drawFrame()
             const float t = std::clamp(static_cast<float>(frame % 12 - 2) / 6.0f, 0.0f, 1.0f);
             ImGui::GetIO().AddMousePosEvent(x0 + t * (x1 - x0), y0 + t * (y1 - y0));
             if (frame % 12 == 1) ImGui::GetIO().AddMouseButtonEvent(0, true);
-            if (frame % 12 == 10) ImGui::GetIO().AddMouseButtonEvent(0, false);
+            if (frame % 12 == 10 && at[used] != '!') ImGui::GetIO().AddMouseButtonEvent(0, false);
         }
     }
     ImGui::NewFrame();
@@ -1272,23 +1276,36 @@ void App::triggerSteps()
             for (int bi = 0; bi < boundaryCount; ++bi) {
             const std::int64_t boundary = boundaries[bi];
             const int step = static_cast<int>((boundary / ticksPerStep) % std::max(1, tracks[i].length()));
-            if (!tracks[i].step(step) || tracks[i].isMuted() || !sequencer.isActive(static_cast<int>(i)))
+            const bool locked = std::any_of(tracks[i].locks().begin(), tracks[i].locks().end(),
+                                            [&](const plock::Lane& l) { return l.step[static_cast<std::size_t>(step)].on; });
+            if ((!tracks[i].step(step) && !locked) || tracks[i].isMuted() || !sequencer.isActive(static_cast<int>(i)))
                 continue;
 
             const int track = static_cast<int>(i);
             const Track::Step data = tracks[i].playing(step, boundary);   // with its GROOVE
-            // where it sounds: its nudge, and SWING on every second step
-            float offset = data.nudge;
-            if (step % 2 == 1) offset += static_cast<float>(tracks[i].swing() - 50) / 50.0f;
-            const float limit = static_cast<float>(half) / static_cast<float>(std::max(1, ticksPerStep));
-            offset = std::clamp(offset, -limit, 0.5f);
-            const double at = line.frameAt(static_cast<double>(boundary) + static_cast<double>(offset) * ticksPerStep);
-            const std::uint64_t frame = at <= 0.0 ? 0 : static_cast<std::uint64_t>(std::llround(at));
+            // where a step sounds: its nudge, and SWING on every second step
+            const auto placeOf = [&](const Track::Step& s, int which, std::int64_t tickOfIt) {
+                float offset = s.nudge;
+                if (which % 2 == 1) offset += static_cast<float>(tracks[i].swing() - 50) / 50.0f;
+                const float limit = static_cast<float>(half) / static_cast<float>(std::max(1, ticksPerStep));
+                offset = std::clamp(offset, -limit, 0.5f);
+                return line.frameAt(static_cast<double>(tickOfIt) + static_cast<double>(offset) * ticksPerStep);
+            };
+            const auto whole = [](double f) { return f <= 0.0 ? std::uint64_t{0} : static_cast<std::uint64_t>(std::llround(f)); };
+            const double at = placeOf(data, step, boundary);
+            const std::uint64_t frame = whole(at);
             // through an effect on the desk it comes back late: played as much ahead, it is heard in time
             const bool ofMachine = Sequencer::kindOf(track) == Sequencer::Kind::machine;
             if (ofMachine && !machineTrackHeard(track)) continue;
             const std::uint64_t ahead = externals.earlyFrames(ofMachine ? machineStrip(track) : track);
             const std::uint64_t played = frame > ahead ? frame - ahead : 0;
+            if (locked) {   // the parameter locks, before the hit: until the next step's place
+                const std::int64_t after = boundary + ticksPerStep;
+                const int next = static_cast<int>((after / ticksPerStep) % std::max(1, tracks[i].length()));
+                const std::uint64_t end = whole(placeOf(tracks[i].playing(next, after), next, after));
+                paramLocks.play(tracks[i], track, step, played, end > ahead ? end - ahead : 0);
+            }
+            if (!tracks[i].step(step)) continue;
             // a ratcheted step splits its length into equal sub-hits, each on its own sample
             const double stepSeconds = static_cast<double>(ticksPerStep) / Clock::ppqn * 60.0 / std::max(1.0, line.bpm);
             const double stepFrames = static_cast<double>(ticksPerStep) / ticksPerFrame;
@@ -1297,7 +1314,7 @@ void App::triggerSteps()
             float level = data.level;
             triggerMidi(track, data, stepSeconds, hits, secondsUntilHeard(at));   // its MIDI OUT, when it has one
             if (ofMachine) {
-                pendingHits.push_back({frame, track, triggerMachine(track, data, stepFrames, hits, played)});
+                pendingHits.push_back({frame, track, triggerMachine(track, data, stepFrames, hits, played, step)});
                 continue;
             }
             if (Sequencer::kindOf(track) == Sequencer::Kind::midi) {
@@ -1307,7 +1324,7 @@ void App::triggerSteps()
             if (data.inputMod != 0)
                 engine.inputMod(track, data.inputMod, data.inputModDepth, stepSeconds, played);
             if (Sequencer::kindOf(track) == Sequencer::Kind::sampler) {
-                level = triggerSample(track, data, stepFrames, hits, played);
+                level = triggerSample(track, data, stepFrames, hits, played, step);
                 if (level < 0.0f)
                     continue;
             } else {
@@ -1385,20 +1402,25 @@ bool App::machineTrackHeard(int track)
     return true;
 }
 
-float App::triggerMachine(int track, const Track::Step& data, double stepFrames, int hits, std::uint64_t frame)
+float App::triggerMachine(int track, const Track::Step& data, double stepFrames, int hits, std::uint64_t frame, int step)
 {
     const int slot = Sequencer::slotOf(track);
     const drm::Sound* sound = drm::soundOf(slot);
     if (!sound) return 0.0f;
-    const float level = static_cast<float>(params.at(trackParamIndex(track, pMachineVelocity)).intValue()) / 127.0f * data.level;
-    const int velocity = std::clamp(static_cast<int>(std::lround(level * 127.0f)), 1, 127);
-    for (int h = 0; h < hits; ++h)
-        cellRack.machineNote(drm::machineOfTrack(slot), sound->note, velocity, frame + static_cast<std::uint64_t>(std::llround(stepFrames * h / hits)),
+    const Parameter& hard = params.at(trackParamIndex(track, pMachineVelocity));
+    const Track& steps = sequencer.tracks()[static_cast<std::size_t>(track)];
+    float level = 0.0f;
+    for (int h = 0; h < hits; ++h) {
+        const float hit = ParamLocks::at(steps, step, hard, static_cast<double>(h) / hits).value_or(hard.value()) / 127.0f * data.level;
+        level = std::max(level, hit);
+        cellRack.machineNote(drm::machineOfTrack(slot), sound->note, std::clamp(static_cast<int>(std::lround(hit * 127.0f)), 1, 127),
+                             frame + static_cast<std::uint64_t>(std::llround(stepFrames * h / hits)),
                              {static_cast<float>(data.pitch), data.decay, data.cutoff, data.reso});
+    }
     return level;
 }
 
-float App::triggerSample(int track, const Track::Step& data, double stepFrames, int hits, std::uint64_t frame)
+float App::triggerSample(int track, const Track::Step& data, double stepFrames, int hits, std::uint64_t frame, int step)
 {
     auto offset = [&](float base, float delta) { return std::clamp(base + delta, 0.0f, 1.0f); };
 
@@ -1409,9 +1431,9 @@ float App::triggerSample(int track, const Track::Step& data, double stepFrames, 
         ? -1 : packs.clampSound(machine, params.at(trackParamIndex(track, pSound)).intValue());
     if (soundIdx < 0)
         return -1.0f;
-    const int note = packs.machines()[static_cast<std::size_t>(machine)]
-                         .sounds[static_cast<std::size_t>(soundIdx)].note;
-    const int velocity = params.at(trackParamIndex(track, pVelocity)).intValue();
+    const Track& steps = sequencer.tracks()[static_cast<std::size_t>(track)];
+    const Parameter& hard = params.at(trackParamIndex(track, pVelocity));
+    const Parameter& which = params.at(trackParamIndex(track, pSound));
     const int slot = Sequencer::slotOf(track);
     // The step's tone goes out as the track's controllers before the hit (they are per track in
     // the SFZ synth, so every hit restates them and an untouched step plays the plain track
@@ -1422,9 +1444,17 @@ float App::triggerSample(int track, const Track::Step& data, double stepFrames, 
     engine.sampleCc(slot, kCcReso, toCc(offset(params.at(trackParamIndex(track, pReso)).normalized(), data.reso)), frame);
     engine.sampleCc(slot, kCcDecay, toCc(offset(params.at(trackParamIndex(track, pEnvD)).normalized(), data.decay)), frame);
     engine.samplePitchBend(slot, 8192 + static_cast<int>(std::lround(data.pitch / 12.0f * 8191.0f)), frame);
-    for (int h = 0; h < hits; ++h)
+    int loudest = 0;
+    for (int h = 0; h < hits; ++h) {   // the locks of what a hit takes with it: looked up for each
+        const double phase = static_cast<double>(h) / hits;
+        const auto sound = ParamLocks::at(steps, step, which, phase);
+        const int note = packs.machines()[static_cast<std::size_t>(machine)]
+                             .sounds[static_cast<std::size_t>(sound ? packs.clampSound(machine, static_cast<int>(*sound)) : soundIdx)].note;
+        const int velocity = static_cast<int>(ParamLocks::at(steps, step, hard, phase).value_or(hard.value()));
+        loudest = std::max(loudest, velocity);
         engine.sampleNoteOnAt(slot, note, velocity, frame + static_cast<std::uint64_t>(std::llround(stepFrames * h / hits)));
-    return static_cast<float>(velocity) / 127.0f * data.level;
+    }
+    return static_cast<float>(loudest) / 127.0f * data.level;
 }
 
 void App::triggerMidi(int track, const Track::Step& data, double stepSeconds, int hits, double delay)

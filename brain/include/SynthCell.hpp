@@ -13,6 +13,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <utility>
 
 /// @file SynthCell.hpp
 /// @brief The core's stand-ins for the synths that run as cells (the Pro-One, the Wasp, the PIF and
@@ -66,6 +67,11 @@ public:
         timed[timedCount++] = event;
         return true;
     }
+    /// @brief Control @p c at @p v for the coming block only, over what it is set to (a parameter lock).
+    void hold(int c, float v)
+    {
+        if (c >= 0 && c < controlCount && heldCount < held.size()) held[heldCount++] = {c, v};
+    }
     /// @brief The block is @p frames from @p now: hand it to the cell. Never waits.
     void begin(unsigned int frames, const cell::Transport& now);
     /// @brief Its sound, waited for until @p deadlineNs (CellHost::nowNs).
@@ -103,6 +109,8 @@ private:
     // the audio thread's own
     std::array<cell::MidiEvent, 128> timed{};   ///< see sendAt
     std::size_t timedCount = 0;
+    std::array<std::pair<int, float>, 64> held{};   ///< see hold
+    std::size_t heldCount = 0;
     CellHost* blockHost = nullptr;   ///< where this block went, null: nowhere
     CellHost* memoryHost = nullptr;  ///< the cell the memory's version below is of
     unsigned int memoryGeneration = 0;

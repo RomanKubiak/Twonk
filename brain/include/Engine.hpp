@@ -108,6 +108,10 @@ public:
     void drumHit(int voice, DrumSynth::Hit hit, double gateSeconds, double delaySeconds = 0.0);
     /// @brief The same at frame @p frame of the sample clock.
     void drumHitAt(int voice, DrumSynth::Hit hit, double gateSeconds, std::uint64_t frame);
+    /// @brief A parameter lock of a drum synth voice: @p param at @p value from stream frame @p frame for @p frames.
+    void drumLock(int voice, int param, float value, std::uint64_t frame, std::uint32_t frames);
+    /// @brief The same of a sampler slot's controller @p cc: what it is set to meanwhile is heard once it is over.
+    void sampleLock(int slot, int cc, int value, std::uint64_t frame, std::uint32_t frames);
 
     /// @brief Modulate a track's sound with the audio input for one step. Lock-free; control thread.
     /// @param mode Track::Step::inputMod (0 does nothing).

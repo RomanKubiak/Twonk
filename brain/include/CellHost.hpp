@@ -83,6 +83,8 @@ public:
     int takeMeters(int instance, float* out, int capacity);
     /// @brief Waveform @p index of @p instance into @p out: how many points, 0 for none, -1 while it is being written.
     int trace(int instance, int index, float* out, int capacity) const;
+    /// @brief Hold parameter @p index at @p value for @p frames from @p at in the next block (cell/Lock.hpp).
+    bool sendLock(int instance, std::uint32_t at, int index, float value, std::uint32_t frames);
     /// @brief A MIDI message to @p instance, for its next block. One producer thread only.
     bool sendMidi(int instance, const cell::MidiEvent& event);
     /// @brief A MIDI message from @p instance. One consumer thread only.

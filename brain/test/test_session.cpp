@@ -589,6 +589,38 @@ int main()
         session.setModMatrix(nullptr);
     }
 
+    // the parameter locks: lanes, their steps, and none left of what was there before
+    {
+        Sequencer sq;
+        Parameters p;
+        VideoControl vid(p, sources, osc);
+        vid.registerParameters();
+        SynthPlayer sy;
+        SynthPatches pa;
+        Session session(sq, p, packs, vid, sy, pa);
+        std::vector<plock::Lane>& locks = sq.tracks()[0].locks();
+        locks.resize(2);
+        locks[0].param = "track.0.sample.cutoff";
+        locks[0].turn(3, true);
+        locks[0].setValue(3, 0.25f);
+        locks[0].step[3].ratchet = 4;
+        locks[0].turn(63, true);
+        locks[0].turn(63, false);   // off, its value kept
+        locks[1].param = "machina.ma.t1.s3";
+        const std::string text = session.capture();
+        locks.clear();
+        sq.tracks()[1].locks().resize(3);
+        session.apply(text);
+        ck("the lanes come back", locks.size() == 2 && locks[0].param == "track.0.sample.cutoff" && locks[1].param == "machina.ma.t1.s3" && sq.tracks()[1].locks().empty());
+        ck("...with their steps", locks.size() == 2 && locks[0].step[3].on && std::fabs(locks[0].step[3].value - 0.25f) < 0.001f && locks[0].step[3].ratchet == 4 &&
+                                      !locks[0].step[63].on && std::fabs(locks[0].step[63].value - 0.25f) < 0.001f && std::fabs(locks[0].last - 0.25f) < 0.001f && !locks[0].step[0].on);
+        ck("...and are written the same again", session.capture() == text);
+        sq.tracks()[0].locks()[0].param = "x";
+        sq.addTrack(Sequencer::Kind::sampler);
+        sq.removeTrack(0);
+        ck("a track removed takes its lanes along", sq.tracks()[0].locks().empty());
+    }
+
     // the 303s' RANDOM page: APPLY is a switch, and writes only for changes made while it is on
     {
         Tb303Bank::Live apply;

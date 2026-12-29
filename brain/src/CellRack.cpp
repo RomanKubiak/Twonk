@@ -151,15 +151,47 @@ void CellRack::polyMod(int index, int param, float depth, const float* source, u
     p.mask |= std::uint64_t{1} << param;
 }
 
-void CellRack::machineNote(int machine, int note, int velocity, std::uint64_t frame, const hit::Shape& shape)
+void CellRack::queue(int machine, const TimedNote& event)
 {
     if (machine < 0 || machine >= drm::machines) return;
     Timed& t = timed[static_cast<std::size_t>(machine)];
     const std::lock_guard<std::mutex> lock(t.writers);
     const unsigned head = t.head.load(std::memory_order_relaxed);
     if (head - t.tail.load(std::memory_order_acquire) >= t.ring.size()) return;
-    t.ring[head % t.ring.size()] = {frame, static_cast<std::uint8_t>(std::clamp(note, 0, 127)), static_cast<std::uint8_t>(std::clamp(velocity, 1, 127)), shape};
+    t.ring[head % t.ring.size()] = event;
     t.head.store(head + 1, std::memory_order_release);
+}
+
+void CellRack::machineNote(int machine, int note, int velocity, std::uint64_t frame, const hit::Shape& shape)
+{
+    queue(machine, {frame, static_cast<std::uint8_t>(std::clamp(note, 0, 127)), static_cast<std::uint8_t>(std::clamp(velocity, 1, 127)), shape});
+}
+
+void CellRack::machineLock(const Parameter& param, float value, std::uint64_t frame, std::uint32_t frames)
+{
+    if (param.role() != ParamRole::cellParam || frames == 0) return;
+    const int slot = param.index() / cell::maxParams, ours = param.index() % cell::maxParams;
+    const auto it = cells.find(slot);
+    if (it == cells.end() || ours >= static_cast<int>(it->second.bound.size())) return;
+    const int b = it->second.bound[static_cast<std::size_t>(ours)];
+    if (b < 0) return;
+    TimedNote n{frame, 0, 0, {}};
+    n.param = b;
+    n.value = value;
+    n.frames = frames;
+    queue(slot - polySlot(polyCount), n);
+}
+
+std::vector<plock::Choice> CellRack::machineChoices(int machine) const
+{
+    std::vector<plock::Choice> out;
+    const auto it = cells.find(polySlot(polyCount + machine));
+    if (it == cells.end() || !it->second.registered) return out;
+    for (std::uint32_t i = 0; i < it->second.desc.paramCount; ++i) {
+        const cell::ParamInfo& p = it->second.desc.params[i];
+        out.push_back({it->second.prefix + "." + it->second.key + "." + p.id, p.label, p.group});
+    }
+    return out;
 }
 
 void CellRack::sendTimed(int machine, CellHost* host, std::uint64_t from, unsigned int frames)
@@ -174,15 +206,29 @@ void CellRack::sendTimed(int machine, CellHost* host, std::uint64_t from, unsign
         t.waiting[at] = n;
     }
     t.tail.store(tail, std::memory_order_release);
-    std::size_t done = 0;
+    std::size_t done = 0, kept = 0;
+    int locks = 0;
     for (; done < t.count && t.waiting[done].frame < from + frames; ++done) {   // with no cell to take them they are let go
-        const TimedNote& n = t.waiting[done];
+        const TimedNote n = t.waiting[done];
         if (!host) continue;
         const std::uint32_t at = n.frame <= from ? 0u : static_cast<std::uint32_t>(n.frame - from);
+        if (n.param >= 0) {
+            if (locks++ >= locksPerBlock) {   // the next block takes what is left of it
+                const std::uint64_t end = n.frame + n.frames, next = from + frames;
+                if (end <= next) continue;
+                TimedNote& later = t.waiting[kept++];
+                later = n;
+                later.frame = next;
+                later.frames = static_cast<std::uint32_t>(end - next);
+                continue;
+            }
+            host->sendLock(0, at, n.param, n.value, n.frames);
+            continue;
+        }
         hit::write(n.shape, n.note, n.velocity, [&](std::uint8_t a, std::uint8_t b, std::uint8_t c) { host->sendMidi(0, {at, {a, b, c, 0}}); });
     }
-    std::copy(t.waiting.begin() + static_cast<std::ptrdiff_t>(done), t.waiting.begin() + static_cast<std::ptrdiff_t>(t.count), t.waiting.begin());
-    t.count -= done;
+    std::copy(t.waiting.begin() + static_cast<std::ptrdiff_t>(done), t.waiting.begin() + static_cast<std::ptrdiff_t>(t.count), t.waiting.begin() + static_cast<std::ptrdiff_t>(kept));
+    t.count -= done - kept;
 }
 
 const float* CellRack::machineOut(int machine, int channel) const

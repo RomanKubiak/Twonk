@@ -10,6 +10,7 @@
 
 class Parameters;
 class Parameter;
+class ParamLocks;
 
 /// @brief A step cell drawn this frame (screen position), used to hit-test touches.
 struct StepCell {
@@ -17,6 +18,8 @@ struct StepCell {
     int step;       ///< Step index.
     ImVec2 center;  ///< Centre on screen.
     float radius;   ///< Hexagon circumradius.
+    int lane = -1;  ///< The parameter lock lane it is of, -1: the track itself.
+    ImVec2 half{};  ///< A lane's cell: half its size.
 };
 
 /// @brief A step-sequencer screen (x0x): per track a hexagon naming it and 16 hexagon steps of the page.
@@ -58,6 +61,11 @@ public:
 
     /// @brief Open the step menu of @p step on @p trackIndex (as a long press on it would).
     void openStepMenu(int trackIndex, int step);
+
+    /// @brief What the parameter lock lanes can lock, and its names and values (not owned); null: no lanes.
+    void setLocks(const ParamLocks* l) { locks = l; }
+    /// @brief The list of parameters to lock, for lane @p lane of track @p index (-1: a new one).
+    void openLockPicker(int index, int lane);
 
     /// @brief Until a list is given its own order: every choice A to Z (true), or filed by
     ///        group in the choices' own order (the old global Prefs::pickerSort).
@@ -120,10 +128,12 @@ protected:
     /// @brief ADD TRACK was tapped: add one of this screen's kind, or ask which kind.
     virtual void addTrackTapped();
 
+    const ParamLocks* locks = nullptr;   ///< See @ref setLocks.
     Sequencer& sequencer;     ///< Edited sequencer (not owned).
     Parameters& params;       ///< Parameters the panels edit (not owned).
     bool pickerOpen = false;  ///< The picker overlay is showing.
     bool groovePicker = false;///< The picker lists the GROOVE presets, not the screen's own choices.
+    int lockPicker = -2;      ///< The lock lane the picker is for, -1: a new one, -2: it lists something else.
     int pickerGroup = -1;     ///< The group the picker shows; -1: the chosen item's, when it opens.
     int pickerGroupTrack = -1;///< The track @ref pickerGroup was picked for.
 
@@ -143,6 +153,17 @@ private:
 
     /// @brief Draw one track row (options hexagon + 16 step hexagons). @return its height.
     float drawTrackRow(Track& track, int index, ImVec2 pos, float width, bool editing);
+    /// @name The parameter locks (ParamLock.hpp): a lane under the track for each, its steps as bars that show the
+    ///       value; a tap turns one on or off, dragging sideways paints, up or down on a lit one sets its value,
+    ///       and holding it opens VALUE and STUTTER.
+    /// @{
+    static float laneHeight(float width);
+    float drawLanes(Track& track, int index, ImVec2 pos, float width);   ///< @return their height.
+    /// @brief In edit mode: the lanes, scrolling when they are many, and + PARAMETER LOCK. @return their height.
+    float drawLaneEditor(Track& track, int index, ImVec2 pos, ImVec2 size);
+    void drawLockMenu(ImVec2 pos, ImVec2 size);
+    plock::Lane* laneOf(int track, int lane) const;
+    /// @}
     void drawHeader(Track& track, int index, ImVec2 pos, float width, bool editing);  ///< @brief Options hexagon.
     void drawSteps(Track& track, int trackIndex, ImVec2 pos, float width);  ///< @brief The 16 step hexagons.
     /// @brief The full-screen picker overlay.
@@ -171,6 +192,10 @@ private:
     bool allKinds = false;   ///< Every kind: the x0x screen.
     bool addAsk = false;     ///< The kind of a new track is being asked for.
     int removeAsk = -1;      ///< Track whose removal is being asked about, or -1.
+    int removeLane = -1;     ///< ...or of this lock lane of it only.
+    std::vector<plock::Choice> lockChoices;   ///< What the lock picker lists.
+    std::vector<std::string> lockGroups;      ///< ...and their groups.
+    int lockTrack = -1;      ///< Its track.
     bool headerHeld = false; ///< The current press on a track's hexagon became a long press.
     int editingTrack = -1;   ///< Track in full-screen edit mode, or -1 for the list.
 
@@ -181,11 +206,14 @@ private:
         paint,     ///< Sideways drag: setting every crossed step to @ref paintOn.
         scroll,    ///< Vertical drag: the list scrolls, steps are left alone.
         consumed,  ///< Long press opened the menu: ignore the rest of this touch.
+        value,     ///< Up or down on a lit lock: its value.
         nudge,     ///< Two fingers held on a step: the first moves it in time.
     };
     Gesture gesture = Gesture::none;  ///< Current step gesture.
     int pressTrack = -1;              ///< Track of the step the finger went down on.
     int pressStep = -1;               ///< That step's index.
+    int pressLane = -1;               ///< Its lock lane, -1: the track itself.
+    float valueStart = 0.0f;          ///< The lock's value when the drag began.
     ImVec2 pressPos{};                ///< Where the finger went down.
     bool paintOn = false;             ///< State painted onto crossed steps.
     std::vector<StepCell> cells;       ///< Step cells drawn this frame, for hit-testing.
@@ -194,6 +222,7 @@ private:
     float stepSpacing = 0.0f;         ///< pixels from one step to the next, as drawn
     float nudgeStart = 0.0f;          ///< the step's nudge when the move began
     int menuStep = -1;                ///< Step the menu edits.
+    int menuLane = -1;                ///< The lock lane it is of, -1: the track itself.
     ImVec2 menuAnchor{};              ///< Centre of that step on screen when the menu opened.
     bool menuAnchorPending = false;   ///< Opened without a touch: anchor on the step's cell once drawn.
     int menuPress = -1;               ///< Petal (0-5), 6 = middle, -2 = outside, -1 = no touch.

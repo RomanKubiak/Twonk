@@ -1,4 +1,5 @@
 #include "Engine.hpp"
+#include "CcLocks.hpp"
 #include "CellRack.hpp"
 #include "MasterTap.hpp"
 #include "Realtime.hpp"
@@ -44,7 +45,7 @@ namespace {
 
 /// @brief A trigger crossing from the control thread to the audio thread through the queue.
 struct NoteEvent {
-    enum class Type { on, off, cc, bend, drum, modOn, modOff };  ///< Note on/off, CC or pitch bend for an SFZ slot, or a drum synth hit.
+    enum class Type { on, off, cc, bend, drum, modOn, modOff, drumLock, ccLock, ccFree };  ///< Note on/off, CC or pitch bend for an SFZ slot, or a drum synth hit.
     Type type = Type::on;                   ///< What this event does.
     int slot = 0;                           ///< SFZ slot (= track), or drum synth voice.
     int key = 0;                            ///< MIDI key, CC number, or the 14-bit bend value.
@@ -52,7 +53,8 @@ struct NoteEvent {
     std::uint64_t at = 0;                   ///< The frame it plays on (the sample clock); 0 or past: at once.
     std::uint32_t order = 0;                ///< Pushed order, to keep a step's controllers before its note.
     DrumSynth::Hit hit{};                   ///< What a drum synth hit plays.
-    float amount = 0.0f;                    ///< Depth of an input modulation start.
+    float amount = 0.0f;                    ///< Depth of an input modulation start, or a drum lock's value.
+    std::uint32_t frames = 0;               ///< How long a lock holds; a controller's: its number, for both its ends.
 };
 
 /// @brief The audio period asked for: TWONK_PERIOD frames, or 128.
@@ -260,6 +262,7 @@ struct Engine::Impl {
     std::array<NoteEvent, 4096> pending{};
     std::size_t pendingCount = 0;           ///< Used entries of @ref pending.
     std::array<NoteEvent, 4096> due{};      ///< Scratch: pending events falling due this block.
+    CcLocks<Sequencer::samplerCapacity> ccLocks;   ///< The sampler's controllers, with the parameter locks.
     std::atomic<std::uint64_t> frames{0};   ///< Sample clock: frames rendered since start.
     std::atomic<std::uint32_t> pushed{0};   ///< Events pushed, for their order.
     std::atomic<std::uint32_t> late{0};     ///< Events that came after their frame was rendered: the lookahead too short.
@@ -827,7 +830,16 @@ void Engine::Impl::dispatch(const NoteEvent& event, unsigned int frame)
 {
     switch (event.type) {
     case NoteEvent::Type::cc:
-        sfz.sendCc(event.slot, event.key, event.value, frame);
+        sfz.sendCc(event.slot, event.key, ccLocks.set(event.slot, event.key, event.value), frame);
+        return;
+    case NoteEvent::Type::ccLock:
+        sfz.sendCc(event.slot, event.key, ccLocks.hold(event.slot, event.key, event.value, event.frames), frame);
+        return;
+    case NoteEvent::Type::ccFree:
+        sfz.sendCc(event.slot, event.key, ccLocks.free(event.slot, event.key, event.frames), frame);
+        return;
+    case NoteEvent::Type::drumLock:
+        drums.lock(event.slot, event.key, event.amount, frame, event.frames);
         return;
     case NoteEvent::Type::bend:
         sfz.pitchBend(event.slot, event.key, frame);
@@ -1108,6 +1120,36 @@ void Engine::drumHitAt(int voice, DrumSynth::Hit hit, double gateSeconds, std::u
     event.at = frame;
     event.hit = hit;
     impl->push(event);
+}
+
+void Engine::drumLock(int voice, int param, float value, std::uint64_t frame, std::uint32_t frames)
+{
+    NoteEvent e;
+    e.type = NoteEvent::Type::drumLock;
+    e.slot = voice;
+    e.key = param;
+    e.amount = value;
+    e.at = frame;
+    e.frames = frames;
+    impl->push(e);
+}
+
+void Engine::sampleLock(int slot, int cc, int value, std::uint64_t frame, std::uint32_t frames)
+{
+    if (slot < 0 || slot >= Sequencer::samplerCapacity || cc < 0 || cc > 127 || frames == 0) return;
+    static std::uint32_t nextId = 1;   // control thread only
+    NoteEvent e;
+    e.type = NoteEvent::Type::ccLock;
+    e.slot = slot;
+    e.key = cc;
+    e.value = value;
+    e.at = frame;
+    e.frames = nextId++;
+    NoteEvent end = e;
+    end.type = NoteEvent::Type::ccFree;
+    end.at = (frame > 0 ? frame : impl->frames.load(std::memory_order_relaxed)) + frames;
+    impl->push(e);
+    impl->push(end);
 }
 
 void Engine::inputMod(int track, int mode, float depth, double lengthSeconds, std::uint64_t frame)

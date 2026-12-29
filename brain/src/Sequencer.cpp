@@ -80,6 +80,7 @@ void Sequencer::removeTrack(int track)
     Track& t = trackList[static_cast<std::size_t>(track)];
     for (int s = 0; s < Track::maxSteps; ++s)
         t.stepAt(s) = Track::Step{};
+    t.locks().clear();
     ++layoutCount;
 }
 
